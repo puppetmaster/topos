@@ -230,6 +230,27 @@
   stack(spacing: ll.gap, ..ll.items.slice(ll.cut)),
   ..if extra == none { () } else { (extra.at(1),) })
 
+// Page d'illustrations : jusqu'à 3 images côte à côte, centrées, aussi grandes
+// que possible, chacune avec sa légende et son crédit.
+#let illus-caption(il, w) = if il.caption != "" or il.credit != "" {
+  block(width: w, above: 2mm, align(center, text(size: 7.5pt * k, style: "italic", fill: c-muted)[#md(il.caption)#if il.credit != "" [ (#il.credit)]]))
+}
+#let illustration-page(ils) = {
+  let n = ils.len()
+  let cap = 12mm
+  let slot = (cw - (n - 1) * gut) / n
+  // même hauteur pour toutes, bornée par la page et par la largeur de chaque case
+  let hgt = calc.min(ch - cap, ..ils.map(il => slot * il.h / il.w))
+  block(width: cw, height: ch, align(center + horizon, stack(dir: ltr, spacing: gut,
+    ..ils.map(il => {
+      let w = hgt * il.w / il.h
+      box(width: w, {
+        box(width: w, radius: 4.5mm * k, clip: true, image(il.file, width: w))
+        illus-caption(il, w)
+      })
+    }))))
+}
+
 #let sector-pages(sec) = context {
   pagebreak(weak: true)
   [#metadata(none)#label("sec-" + sec.slug)]
@@ -248,6 +269,7 @@
     let ratio = mainp.w / mainp.h
     (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7).find(s => cw * s / ratio + head-h + cap-h + desc-h + l1.h + 4mm <= ch)
   }
+  let first-placed = false
   if mainp != none and fit-scale != none {
     // photo et liste sur la même page
     let w = cw * fit-scale
@@ -278,14 +300,18 @@
     // une troisième colonne accueille l'illustration, si la liste tient à côté
     let placed = if il == none { none } else {
       (1.0, 0.8, 0.65, 0.5).map(f => {
-        let iw = calc.min(colw * 0.85 * f, (ch - head-h - desc-h) * il.w / il.h)
+        // largeur bornée par la colonne et par la hauteur disponible, légende déduite
+        let w0 = colw * 0.85 * f
+        let cap = measure(illus-caption(il, w0)).height + 3mm
+        let iw = calc.min(w0, (ch - head-h - desc-h - cap) * il.w / il.h)
         (iw: iw, ll: fit-list((cw - iw - 2 * gut) / 2))
       }).find(p => p.ll != none)
     }
     if placed != none {
+      first-placed = true
       two-cols(placed.ll, w: (cw - placed.iw - 2 * gut) / 2, extra: (placed.iw, {
         box(width: placed.iw, radius: 4.5mm * k, clip: true, image(il.file, width: placed.iw))
-        if il.caption != "" or il.credit != "" { block(width: placed.iw, text(size: 6.5pt * k, style: "italic", fill: c-muted)[#md(il.caption)#if il.credit != "" [ (#il.credit)]]) }
+        illus-caption(il, placed.iw)
       }))
     } else {
       let ll = fit-list(colw)
@@ -300,6 +326,13 @@
     let ratio = p.w / p.h
     let w = calc.min(cw, (ch - cap-h) * ratio)
     block(width: cw, height: ch, align(center + horizon, { draw-photo(p, w, w / ratio); photo-caption(p) }))
+  }
+  // Aucune illustration n'est perdue : celles qui n'ont pas trouvé place à côté
+  // de la liste (ou au-delà de la première) remplissent des pages dédiées.
+  let rest = sec.illustrations.slice(if first-placed { 1 } else { 0 })
+  for chunk in rest.chunks(3) {
+    pagebreak()
+    illustration-page(chunk)
   }
 }
 #for sec in data.sectors { sector-pages(sec) }

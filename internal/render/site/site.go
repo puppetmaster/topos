@@ -79,6 +79,7 @@ type SectorView struct {
 	NumRoutes                         int
 	Histogram                         []HistView
 	Photos                            []*PhotoView
+	Illustrations                     []*IllustrationView
 	Routes                            []*RouteView
 	Thumb                             *Image
 	URL                               string // relatif à la racine du site
@@ -100,6 +101,13 @@ type PhotoView struct {
 	Aspect   float64
 	VBW, VBH int // viewBox du SVG
 	Lines    []*LineView
+}
+
+// IllustrationView : image décorative d'un secteur, avec légende et crédit.
+type IllustrationView struct {
+	Image   Image
+	Caption template.HTML
+	Credit  string
 }
 
 // LineView : tracé SVG d'une voie.
@@ -322,6 +330,17 @@ func (b *builder) build() (*Page, error) {
 				pv.Lines = append(pv.Lines, lineView(lv, pv))
 			}
 		}
+		for i, il := range s.Illustrations {
+			img, err := b.images(il.Abs, fmt.Sprintf("%s-illus%d", s.Slug, i))
+			if err != nil {
+				return nil, err
+			}
+			img.Alt = il.Caption
+			if img.Alt == "" {
+				img.Alt = s.Name
+			}
+			sv.Illustrations = append(sv.Illustrations, &IllustrationView{Image: *img, Caption: mdInline(il.Caption), Credit: il.Credit})
+		}
 		for _, r := range s.Routes {
 			color := rc.Theme.BandColor(r.Parsed.Band)
 			g := r.Grade
@@ -404,7 +423,7 @@ func labels(lang string) map[string]string {
 			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
 			"no_result": "Aucune voie ne correspond.", "published": "Parution", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
-			"panorama": "Vue d'ensemble", "tap_hint": "Touchez une voie pour la mettre en évidence.",
+			"panorama": "Vue d'ensemble", "illustrations": "Illustrations", "tap_hint": "Touchez une voie pour la mettre en évidence.",
 		}
 	}
 	return map[string]string{
@@ -415,7 +434,7 @@ func labels(lang string) map[string]string {
 		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
 		"no_result": "No matching route.", "published": "Published", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
-		"panorama": "Overview", "tap_hint": "Tap a route to highlight it.",
+		"panorama": "Overview", "illustrations": "Illustrations", "tap_hint": "Tap a route to highlight it.",
 	}
 }
 

@@ -176,3 +176,10 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .row[data-band="5"] { --band: var(--band-5); } .row[data-band="6"] { --band: var(--band-6); }
 .row[data-band="7"] { --band: var(--band-7); } .row[data-band="8"] { --band: var(--band-8); }
 .row[data-band="9"] { --band: var(--band-9); } .row[data-band="?"] { --band: var(--band-unknown); }
+
+/* Illustrations d'un secteur : galerie centrée, hauteurs harmonisées. */
+.illustrations { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.25rem; margin: 2rem 0 1rem; }
+.illustration { margin: 0; flex: 0 1 auto; max-width: min(100%, 28rem); }
+.illustration img { display: block; width: auto; max-width: 100%; height: auto; max-height: 26rem; margin: 0 auto; border-radius: 14px; box-shadow: 0 2px 10px rgb(0 0 0 / .15); }
+.illustration figcaption { text-align: center; }
+@media print { .illustrations { break-inside: avoid; } .illustration img { max-height: 8cm; box-shadow: none; } }
