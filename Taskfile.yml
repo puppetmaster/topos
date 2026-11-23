@@ -1,0 +1,300 @@
+# Taskfile du projet topo — https://taskfile.dev
+#
+#   task              liste des tâches
+#   task dev          vérifications rapides + build
+#   task ci           tout ce que doit passer une PR
+#   task topo:serve   éditeur + aperçu sur l'exemple (TOPO=… pour un autre topo)
+#   task release VERSION=v0.1.0
+#
+version: "3"
+
+vars:
+  BIN_DIR: bin
+  BIN: "{{.BIN_DIR}}/topo{{exeExt}}"
+  DIST: dist
+  PKG: ./cmd/topo
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  LDFLAGS: -s -w -X main.version={{.VERSION}}
+  PLATFORMS: linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64
+  # Topo sur lequel agissent les tâches topo:* (surcharger : task topo:build TOPO=~/topos/x)
+  TOPO: examples/bouilland
+  OUT: '{{.TOPO}}/build'
+  ADDR: 127.0.0.1:8080
+  # Publication du site
+  PAGES_REMOTE: origin
+  PAGES_BRANCH: gh-pages
+
+env:
+  CGO_ENABLED: "0"
+
+tasks:
+  default:
+    desc: Liste des tâches
+    silent: true
+    cmds:
+      - task --list
+
+  # ───────────────────────────── Développement ─────────────────────────────
+
+  deps:
+    desc: Télécharge et range les dépendances Go
+    cmds:
+      - go mod download
+      - go mod tidy
+
+  fmt:
+    desc: Formate le code (gofmt -s)
+    cmds:
+      - gofmt -s -w cmd internal themes
+
+  fmt:check:
+    desc: Échoue si du code n'est pas formaté
+    silent: true
+    cmds:
+      - |
+        out=$(gofmt -s -l cmd internal themes)
+        if [ -n "$out" ]; then echo "Fichiers non formatés :"; echo "$out"; exit 1; fi
+
+  vet:
+    desc: go vet
+    cmds:
+      - go vet ./...
+
+  lint:
+    desc: Analyse statique (golangci-lint, sinon staticcheck)
+    cmds:
+      - |
+        # Un linter compilé avec un Go plus ancien que celui du module ne peut pas
+        # analyser le code : on le signale clairement au lieu d'échouer.
+        stale() {
+          echo "⚠  $1 a été compilé avec un Go trop ancien pour ce module — lint ignoré."
+          echo "   Mettre à jour : go install $2@latest"
+        }
+        if command -v golangci-lint >/dev/null; then
+          out=$(golangci-lint run ./... 2>&1) && { echo "$out"; exit 0; }
+          if echo "$out" | grep -q "lower than the targeted Go version"; then
+            stale golangci-lint github.com/golangci/golangci-lint/v2/cmd/golangci-lint
+          else echo "$out"; exit 1; fi
+        elif command -v staticcheck >/dev/null; then
+          out=$(staticcheck ./... 2>&1) && { echo "$out"; exit 0; }
+          if echo "$out" | grep -q "Staticcheck was built with"; then
+            stale staticcheck honnef.co/go/tools/cmd/staticcheck
+          else echo "$out"; exit 1; fi
+        else
+          echo "⚠  ni golangci-lint ni staticcheck installé — lint ignoré."
+        fi
+
+  test:
+    desc: Tests unitaires
+    cmds:
+      - go test ./... {{.CLI_ARGS}}
+
+  test:race:
+    desc: Tests avec détecteur de concurrence
+    env:
+      CGO_ENABLED: "1"
+    cmds:
+      - go test -race ./...
+
+  cover:
+    desc: Couverture de tests (rapport HTML dans coverage.html)
+    cmds:
+      - go test -coverprofile=coverage.out ./...
+      - go tool cover -func=coverage.out | tail -1
+      - go tool cover -html=coverage.out -o coverage.html
+    generates:
+      - coverage.out
+      - coverage.html
+
+  vuln:
+    desc: Recherche de vulnérabilités connues (govulncheck)
+    cmds:
+      - go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  build:
+    desc: Compile le binaire dans bin/
+    sources:
+      - "**/*.go"
+      - go.mod
+      - go.sum
+      - themes/**/*
+      - internal/editor/web/**/*
+    generates:
+      - "{{.BIN}}"
+    cmds:
+      - go build -trimpath -ldflags '{{.LDFLAGS}}' -o {{.BIN}} {{.PKG}}
+      - "{{.BIN}} version"
+
+  install:
+    desc: Installe topo dans $GOBIN (ou ~/go/bin)
+    cmds:
+      - go install -trimpath -ldflags '{{.LDFLAGS}}' {{.PKG}}
+
+  run:
+    desc: "Lance topo avec des arguments : task run -- check examples/bouilland"
+    cmds:
+      - go run {{.PKG}} {{.CLI_ARGS}}
+
+  dev:
+    desc: Boucle rapide — format, vet, tests, build
+    cmds:
+      - task: fmt
+      - task: vet
+      - task: test
+      - task: build
+
+  ci:
+    desc: Vérifications complètes (à faire passer avant chaque commit/PR)
+    cmds:
+      - task: fmt:check
+      - task: vet
+      - task: lint
+      - task: test
+      - task: build
+      - task: topo:check
+      - task: topo:build
+
+  clean:
+    desc: Supprime binaires, archives, couverture et sorties de l'exemple
+    cmds:
+      - rm -rf {{.BIN_DIR}} {{.DIST}} coverage.out coverage.html
+      - rm -rf examples/*/build
+
+  # ───────────────────────────── Topos ─────────────────────────────
+
+  topo:new:
+    desc: "Crée un nouveau topo : task topo:new DIR=~/topos/mon-topo"
+    requires:
+      vars: [DIR]
+    cmds:
+      - go run {{.PKG}} init {{.DIR}}
+
+  topo:sector:
+    desc: "Ajoute un secteur : task topo:sector NAME='Les petites voies' [TOPO=…]"
+    requires:
+      vars: [NAME]
+    cmds:
+      - go run {{.PKG}} new-sector {{.TOPO}} "{{.NAME}}"
+
+  topo:check:
+    desc: Valide le topo (TOPO=…, défaut examples/bouilland)
+    cmds:
+      - go run {{.PKG}} check {{.TOPO}}
+
+  topo:build:
+    desc: Génère PDF + site du topo
+    cmds:
+      - go run {{.PKG}} build {{.TOPO}} -o {{.OUT}}
+
+  topo:pdf:
+    desc: Génère uniquement le PDF
+    cmds:
+      - go run {{.PKG}} build {{.TOPO}} --pdf -o {{.OUT}}
+
+  topo:site:
+    desc: Génère uniquement le site
+    cmds:
+      - go run {{.PKG}} build {{.TOPO}} --site -o {{.OUT}}
+
+  topo:serve:
+    desc: Éditeur de tracés + aperçu en direct (ADDR=…, défaut 127.0.0.1:8080)
+    interactive: true
+    cmds:
+      - go run {{.PKG}} serve {{.TOPO}} --addr {{.ADDR}} {{.CLI_ARGS}}
+
+  topo:open:
+    desc: Ouvre le PDF et le site générés
+    deps: [topo:build]
+    cmds:
+      - xdg-open {{.OUT}}/site/index.html >/dev/null 2>&1 &
+      - xdg-open {{.OUT}}/pdf/*.pdf >/dev/null 2>&1 &
+
+  # ───────────────────────────── Publication du site d'un topo ─────────────────────────────
+
+  publish:pages:
+    desc: "Publie le site du topo sur la branche gh-pages (GitHub Pages) — PAGES_REMOTE, PAGES_BRANCH"
+    deps: [topo:site]
+    preconditions:
+      - sh: git remote get-url {{.PAGES_REMOTE}} >/dev/null 2>&1
+        msg: "Remote git '{{.PAGES_REMOTE}}' introuvable (git remote add origin …)"
+    vars:
+      URL:
+        sh: git remote get-url {{.PAGES_REMOTE}} 2>/dev/null || true
+    cmds:
+      - |
+        set -e
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        cp -r {{.OUT}}/site/. "$tmp"/
+        touch "$tmp/.nojekyll"
+        cd "$tmp"
+        git init -q -b {{.PAGES_BRANCH}}
+        git add -A
+        git -c user.name="$(git -C "{{.ROOT_DIR}}" config user.name)" \
+            -c user.email="$(git -C "{{.ROOT_DIR}}" config user.email)" \
+            commit -q -m "Publication du topo ({{.VERSION}})"
+        git push -f "{{.URL}}" {{.PAGES_BRANCH}}
+        echo "Site poussé sur {{.PAGES_BRANCH}} de {{.URL}}"
+
+  publish:rsync:
+    desc: "Publie le site du topo par rsync : task publish:rsync DEST=user@hote:/var/www/topo"
+    deps: [topo:site]
+    requires:
+      vars: [DEST]
+    cmds:
+      - rsync -avz --delete {{.OUT}}/site/ {{.DEST}}
+
+  # ───────────────────────────── Release de l'outil ─────────────────────────────
+
+  dist:
+    desc: Binaires multi-plateformes + archives + sommes SHA-256 dans dist/
+    cmds:
+      - rm -rf {{.DIST}} && mkdir -p {{.DIST}}
+      - for: { var: PLATFORMS, split: " " }
+        task: dist:one
+        vars: { PLATFORM: "{{.ITEM}}" }
+      - cd {{.DIST}} && sha256sum *.tar.gz *.zip > SHA256SUMS
+      - ls -lh {{.DIST}}
+
+  dist:one:
+    internal: true
+    vars:
+      GOOS: '{{index (splitList "/" .PLATFORM) 0}}'
+      GOARCH: '{{index (splitList "/" .PLATFORM) 1}}'
+      NAME: topo_{{.VERSION}}_{{.GOOS}}_{{.GOARCH}}
+      EXE: '{{if eq .GOOS "windows"}}.exe{{end}}'
+    env:
+      GOOS: "{{.GOOS}}"
+      GOARCH: "{{.GOARCH}}"
+    cmds:
+      - mkdir -p {{.DIST}}/{{.NAME}}
+      - go build -trimpath -ldflags '{{.LDFLAGS}}' -o {{.DIST}}/{{.NAME}}/topo{{.EXE}} {{.PKG}}
+      - cp README.md DESIGN.md {{.DIST}}/{{.NAME}}/
+      - |
+        cd {{.DIST}}
+        {{if eq .GOOS "windows"}}zip -qr {{.NAME}}.zip {{.NAME}}{{else}}tar czf {{.NAME}}.tar.gz {{.NAME}}{{end}}
+        rm -rf {{.NAME}}
+
+  release:
+    desc: "Tag + archives + release GitHub : task release VERSION=v0.1.0"
+    requires:
+      vars: [VERSION]
+    preconditions:
+      - sh: '[[ "{{.VERSION}}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]'
+        msg: "VERSION doit être au format vX.Y.Z (reçu : {{.VERSION}})"
+      - sh: test -z "$(git status --porcelain)"
+        msg: "L'arbre de travail n'est pas propre : commitez d'abord."
+      - sh: "! git rev-parse -q --verify refs/tags/{{.VERSION}} >/dev/null"
+        msg: "Le tag {{.VERSION}} existe déjà."
+      - sh: git remote get-url origin >/dev/null 2>&1
+        msg: "Aucun remote 'origin' configuré."
+      - sh: gh auth status >/dev/null 2>&1
+        msg: "gh n'est pas authentifié (gh auth login)."
+    cmds:
+      - task: ci
+      - git tag -a {{.VERSION}} -m "topo {{.VERSION}}"
+      - task: dist
+        vars: { VERSION: "{{.VERSION}}" }
+      - git push origin {{.VERSION}}
+      - gh release create {{.VERSION}} {{.DIST}}/*.tar.gz {{.DIST}}/*.zip {{.DIST}}/SHA256SUMS --title "topo {{.VERSION}}" --generate-notes

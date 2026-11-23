@@ -20,6 +20,9 @@ import (
 	"github.com/puppetmaster/topos/internal/theme"
 )
 
+// version est injectée à la compilation : -ldflags "-X main.version=v1.2.3".
+var version = "dev"
+
 const usage = `topo — topos d'escalade en données
 
 Usage :
@@ -31,6 +34,7 @@ Usage :
                                   (par défaut les deux ; dossier = <dir>/build)
   topo serve [dir] [--addr a] [--pdf]
                                   aperçu du site (rechargement auto) + éditeur de tracés sur /edit
+  topo version                    affiche la version
 `
 
 func main() {
@@ -50,6 +54,8 @@ func main() {
 		err = cmdBuild(args)
 	case "serve":
 		err = cmdServe(args)
+	case "version", "--version":
+		fmt.Println("topo", version)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:

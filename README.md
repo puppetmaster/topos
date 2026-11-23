@@ -81,4 +81,17 @@ Le plus simple : copier `themes/default` et ne garder que ce que l'on modifie.
 
 ## Développement
 
-`go test ./...` ; images redimensionnées mises en cache dans `build/.cache`.
+Les tâches courantes passent par [Task](https://taskfile.dev) (`task` pour la liste complète) :
+
+| Tâche | Rôle |
+|---|---|
+| `task dev` | format, vet, tests, build — boucle rapide |
+| `task ci` | toutes les vérifications + génération de l'exemple |
+| `task build` / `task install` | binaire dans `bin/` / dans `$GOBIN` |
+| `task topo:serve [TOPO=…]` | éditeur + aperçu (défaut : `examples/bouilland`) |
+| `task topo:build` / `topo:pdf` / `topo:site` | génération |
+| `task publish:pages` | publie le site du topo sur la branche `gh-pages` |
+| `task publish:rsync DEST=user@hote:/chemin` | publie le site sur un serveur |
+| `task release VERSION=v0.1.0` | tag, binaires multi-plateformes, release GitHub |
+
+Images redimensionnées mises en cache dans `build/.cache`.
