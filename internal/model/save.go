@@ -118,13 +118,13 @@ func writeDoc(path string, doc *yaml.Node) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer os.Remove(tmp.Name())
+	defer func() { _ = os.Remove(tmp.Name()) }() // sans effet après le Rename
 	if _, err := tmp.Write(buf.Bytes()); err != nil {
-		tmp.Close()
+		_ = tmp.Close() // l'erreur d'écriture prime
 		return 0, err
 	}
 	if err := tmp.Sync(); err != nil {
-		tmp.Close()
+		_ = tmp.Close() // l'erreur de synchronisation prime
 		return 0, err
 	}
 	if err := tmp.Close(); err != nil {

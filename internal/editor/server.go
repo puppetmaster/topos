@@ -430,7 +430,9 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		delete(s.subs, ch)
 		s.subMu.Unlock()
 	}()
-	fmt.Fprint(w, "retry: 1000\n\n")
+	if _, err := fmt.Fprint(w, "retry: 1000\n\n"); err != nil {
+		return
+	}
 	fl.Flush()
 	ka := time.NewTicker(20 * time.Second)
 	defer ka.Stop()
@@ -441,10 +443,14 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		case <-s.done:
 			return
 		case m := <-ch:
-			fmt.Fprintf(w, "data: %s\n\n", m)
+			if _, err := fmt.Fprintf(w, "data: %s\n\n", m); err != nil {
+				return // client déconnecté
+			}
 			fl.Flush()
 		case <-ka.C:
-			fmt.Fprint(w, ": ka\n\n")
+			if _, err := fmt.Fprint(w, ": ka\n\n"); err != nil {
+				return // client déconnecté
+			}
 			fl.Flush()
 		}
 	}
@@ -465,9 +471,9 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusServiceUnavailable)
 		if berr != "" {
-			fmt.Fprintf(w, "<!doctype html><meta charset=utf-8><title>Erreur</title><body style=\"font-family:system-ui\"><h1>Le site n'a pas pu être construit</h1><pre>%s</pre>%s</body>", html.EscapeString(berr), reloadSnippet)
+			_, _ = fmt.Fprintf(w, "<!doctype html><meta charset=utf-8><title>Erreur</title><body style=\"font-family:system-ui\"><h1>Le site n'a pas pu être construit</h1><pre>%s</pre>%s</body>", html.EscapeString(berr), reloadSnippet)
 		} else {
-			fmt.Fprint(w, "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=1><title>Construction…</title><body style=\"font-family:system-ui\">Construction du site en cours…</body>")
+			_, _ = fmt.Fprint(w, "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=1><title>Construction…</title><body style=\"font-family:system-ui\">Construction du site en cours…</body>")
 		}
 		return
 	}

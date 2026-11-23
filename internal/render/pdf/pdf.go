@@ -251,15 +251,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 	}
 	d.Intro = mdtypst.Blocks(t.Intro)
 	for _, a := range t.Authors {
-		c := Credit{Role: a.Role, Names: []string{}}
-		for _, n := range a.Names {
-			c.Names = append(c.Names, n)
-		}
-		d.Authors = append(d.Authors, c)
+		d.Authors = append(d.Authors, Credit{Role: a.Role, Names: append([]string{}, a.Names...)})
 	}
-	for _, o := range t.Openers() {
-		d.Openers = append(d.Openers, o)
-	}
+	d.Openers = append(d.Openers, t.Openers()...)
 
 	unknownOpener := labels(t.Lang)["unknown"]
 	for _, s := range t.Sectors {

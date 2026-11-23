@@ -162,7 +162,7 @@ func convert(s string) string {
 			b.WriteString("#link(" + String(url) + ")[" + Escape(url) + "]" + guard)
 			i = e + 1
 		case (c == '*' || c == '_') && i+1 < n && s[i+1] == c:
-			if j := closing(s, i+2, s[i:i+2]); j > 0 && !(c == '_' && (wordRune(s, i-1) || wordRune(s, j+2))) {
+			if j := closing(s, i+2, s[i:i+2]); j > 0 && !intraword(s, c, i, j+2) {
 				b.WriteString("#strong[" + convert(s[i+2:j]) + "]" + guard)
 				i = j + 2
 				continue
@@ -170,7 +170,7 @@ func convert(s string) string {
 			b.WriteString(Escape(string(c)))
 			i++
 		case c == '*' || c == '_':
-			if j := closing(s, i+1, s[i:i+1]); j > 0 && !(c == '_' && (wordRune(s, i-1) || wordRune(s, j+1))) {
+			if j := closing(s, i+1, s[i:i+1]); j > 0 && !intraword(s, c, i, j+1) {
 				b.WriteString("#emph[" + convert(s[i+1:j]) + "]" + guard)
 				i = j + 1
 				continue
@@ -247,8 +247,24 @@ func parseLink(s string, i int) (end int, url string, ok bool) {
 	return 0, "", false
 }
 
+// intraword indique un « _ » collé à un mot (ex. snake_case) : il ne doit pas
+// ouvrir d'emphase. Les « * » ne sont jamais concernés.
+func intraword(s string, c byte, open, close int) bool {
+	return c == '_' && (wordRune(s, open-1) || wordRune(s, close))
+}
+
+// hasAutolinkScheme indique si s commence par un lien automatique « <http…> ».
+func hasAutolinkScheme(s string) bool {
+	for _, p := range []string{"<http://", "<https://", "<mailto:"} {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	return false
+}
+
 func autolinkEnd(s string, i int) int {
-	if !(strings.HasPrefix(s[i:], "<http://") || strings.HasPrefix(s[i:], "<https://") || strings.HasPrefix(s[i:], "<mailto:")) {
+	if !hasAutolinkScheme(s[i:]) {
 		return -1
 	}
 	if j := strings.IndexByte(s[i:], '>'); j > 0 && !strings.ContainsAny(s[i:i+j], " \n") {

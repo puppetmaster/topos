@@ -70,7 +70,7 @@ func (c *Cache) Variants(src string, widths []int, quality int) ([]Variant, erro
 				return nil, err
 			}
 			img, _, err = image.Decode(f)
-			f.Close()
+			_ = f.Close() // lecture seule
 			if err != nil {
 				return nil, fmt.Errorf("%s : %w", src, err)
 			}
@@ -82,7 +82,7 @@ func (c *Cache) Variants(src string, widths []int, quality int) ([]Variant, erro
 		}
 		seen[tw] = true
 		th := img.Bounds().Dy() * tw / srcW
-		var dst image.Image = img
+		dst := image.Image(img)
 		if tw != srcW {
 			rgba := image.NewRGBA(image.Rect(0, 0, tw, th))
 			xdraw.CatmullRom.Scale(rgba, rgba.Bounds(), img, img.Bounds(), xdraw.Over, nil)
@@ -101,7 +101,7 @@ func cached(path string) (Variant, bool) {
 	if err != nil {
 		return Variant{}, false
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // lecture seule
 	cfg, _, err := image.DecodeConfig(f)
 	if err != nil {
 		return Variant{}, false
@@ -116,11 +116,12 @@ func writeJPEG(path string, img image.Image, q int) error {
 		return err
 	}
 	if err := jpeg.Encode(f, img, &jpeg.Options{Quality: q}); err != nil {
-		f.Close()
-		os.Remove(tmp)
+		_ = f.Close()
+		_ = os.Remove(tmp)
 		return err
 	}
 	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
 	return os.Rename(tmp, path)
@@ -135,13 +136,13 @@ func Copy(dst, src string) error {
 	if err != nil {
 		return err
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }() // lecture seule
 	out, err := os.Create(dst)
 	if err != nil {
 		return err
 	}
 	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
+		_ = out.Close() // l'erreur de copie prime
 		return err
 	}
 	return out.Close()

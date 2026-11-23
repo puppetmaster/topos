@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/puppetmaster/topos/internal/geom"
@@ -337,9 +338,8 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 404, "secteur introuvable")
 		return
 	}
-	var mtime int64
-	fmt.Sscan(r.FormValue("mtime"), &mtime)
-	if mtime == 0 {
+	mtime, err := strconv.ParseInt(r.FormValue("mtime"), 10, 64)
+	if err != nil || mtime == 0 {
 		apiError(w, 400, "mtime manquant")
 		return
 	}
@@ -348,7 +348,7 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "fichier manquant")
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // lecture seule
 	data, err := io.ReadAll(io.LimitReader(f, maxUpload+1))
 	if err != nil || len(data) > maxUpload {
 		apiError(w, 413, "image trop volumineuse (max %d Mo)", maxUpload>>20)
@@ -398,9 +398,9 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 500, "%v", err)
 		return
 	}
-	defer os.Remove(tmp.Name())
+	defer func() { _ = os.Remove(tmp.Name()) }() // sans effet après le Rename
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
+		_ = tmp.Close() // l'erreur d'écriture prime
 		apiError(w, 500, "%v", err)
 		return
 	}
