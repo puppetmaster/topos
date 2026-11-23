@@ -1,0 +1,71 @@
+{{define "index"}}<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+{{template "head" .}}
+</head>
+<body class="home">
+{{template "header" .}}
+<main id="main">
+  {{with .Cover}}
+  <section class="hero">
+    <img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" fetchpriority="high">
+    <div class="hero-text{{if not $.CoverTitle}} sr-only{{end}}">
+      <h1>{{$.Topo.Title}}</h1>
+      {{if $.Topo.Subtitle}}<p class="subtitle">{{$.Topo.Subtitle}}</p>{{end}}
+    </div>
+  </section>
+  {{else}}
+  <section class="hero hero-plain"><div class="hero-text"><h1>{{.Topo.Title}}</h1>{{if .Topo.Subtitle}}<p class="subtitle">{{.Topo.Subtitle}}</p>{{end}}</div></section>
+  {{end}}
+
+  <div class="wrap">
+    {{if .Intro}}<section class="intro" aria-label="{{.Labels.intro}}">{{.Intro}}</section>{{end}}
+
+    {{with .Panorama}}
+    <figure class="panorama">
+      <img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 1100px) 1100px, 100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" loading="lazy">
+      {{if $.PanoramaCaption}}<figcaption>{{$.PanoramaCaption}}</figcaption>{{end}}
+    </figure>
+    {{end}}
+
+    <section aria-labelledby="sectors-title">
+      <h2 id="sectors-title">{{.Labels.sectors}}</h2>
+      <ul class="cards">
+        {{range .Sectors}}
+        <li class="card">
+          <a href="{{$.Root}}{{.URL}}">
+            {{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
+            <span class="card-body">
+              <span class="card-title">{{.Name}}</span>
+              <span class="card-meta">{{.NumRoutes}} {{$.Labels.routes}}</span>
+              <span class="histo" role="img" aria-label="{{range .Histogram}}{{.Count}}×{{.Band}} {{end}}">{{range .Histogram}}<span style="flex:{{.Count}};background:{{.Color}}" title="{{.Band}} : {{.Count}}"></span>{{end}}</span>
+            </span>
+          </a>
+        </li>
+        {{end}}
+      </ul>
+      <p><a class="button" href="{{.Root}}voies.html">{{.Labels.view_routes}}</a>{{if .MapURL}} <a class="button secondary" href="{{.MapURL}}" rel="noopener">{{.Labels.map}}</a>{{end}}</p>
+    </section>
+
+    {{if .Openers}}
+    <section class="openers" aria-labelledby="openers-title">
+      <h2 id="openers-title">{{.Labels.openers}}</h2>
+      <ul>{{range .Openers}}<li>{{.}}</li>{{end}}</ul>
+    </section>
+    {{end}}
+
+    <section class="credits" aria-labelledby="credits-title">
+      <h2 id="credits-title">{{.Labels.credits}}</h2>
+      <dl>
+        {{range .Authors}}<dt>{{.Role}}</dt><dd>{{join .Names ", "}}</dd>
+        {{end}}
+        {{if .Date}}<dt>{{.Labels.published}}</dt><dd>{{.Date}}</dd>{{end}}
+        {{if .Topo.License}}<dt>{{.Labels.license}}</dt><dd>{{if .LicenseURL}}<a href="{{.LicenseURL}}" rel="license">{{.Topo.License}}</a>{{else}}{{.Topo.License}}{{end}}</dd>{{end}}
+      </dl>
+    </section>
+  </div>
+</main>
+{{template "footer" .}}
+</body>
+</html>
+{{end}}

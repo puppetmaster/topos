@@ -1,0 +1,29 @@
+{{define "head"}}<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{.Title}}</title>
+{{if .Topo.Subtitle}}<meta name="description" content="{{.Topo.Title}} — {{.Topo.Subtitle}}">{{end}}
+<link rel="stylesheet" href="{{.Root}}assets/style.css">
+<style>{{.ThemeCSS}}</style>
+<script src="{{.Root}}assets/topo.js" defer></script>
+{{end}}
+
+{{define "header"}}<a class="skip" href="#main">{{.Labels.skip}}</a>
+<header class="site-header">
+  <a class="brand" href="{{.Root}}index.html">{{.Topo.Title}}</a>
+  <nav aria-label="Navigation">
+    <ul>
+      {{range .Sectors}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Sector (eq $.Sector.Slug .Slug)}} aria-current="page"{{end}}>{{.Name}}</a></li>
+      {{end}}
+      <li><a href="{{.Root}}voies.html"{{if eq .Body "routes"}} aria-current="page"{{end}}>{{.Labels.route_index}}</a></li>
+    </ul>
+  </nav>
+</header>
+{{end}}
+
+{{define "footer"}}<footer class="site-footer">
+  <p>{{.Topo.Title}}{{if .Date}} · {{.Date}}{{end}}{{if .Topo.License}} · {{if .LicenseURL}}<a href="{{.LicenseURL}}" rel="license">{{.Topo.License}}</a>{{else}}{{.Topo.License}}{{end}}{{end}}</p>
+</footer>
+{{end}}
+
+{{define "gradebadge"}}<span class="grade" style="--c:{{.Color}};--t:{{.TextColor}}">{{.Grade}}</span>{{end}}

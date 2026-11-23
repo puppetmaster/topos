@@ -1,0 +1,21 @@
+# Thème par défaut : l'esprit du topo de Bouilland.
+name: default
+fonts:
+  title: Kalam        # titres manuscrits
+  body: Open Sans     # textes et listes de voies
+colors:
+  text: "#1c1c1c"
+  muted: "#666666"
+  background: "#ffffff"
+  accent: "#1f6fb5"
+  badge: "#8e1b1b"     # pastille de date sur la couverture
+  # une couleur par bande de cotation
+  bands:
+    "3": "#c9a6e4"    # violet clair
+    "4": "#f4c900"    # jaune
+    "5": "#1b8a2a"    # vert
+    "6": "#1565d8"    # bleu
+    "7": "#f0680d"    # orange
+    "8": "#d8201f"    # rouge
+    "9": "#151515"    # noir
+    "?": "#7d7d7d"    # gris

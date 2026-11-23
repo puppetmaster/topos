@@ -1,0 +1,39 @@
+{{define "voies"}}<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+{{template "head" .}}
+</head>
+<body class="routes">
+{{template "header" .}}
+<main id="main" class="wrap">
+  <h1>{{.Labels.route_index}}</h1>
+  <form class="tools" role="search" onsubmit="return false">
+    <label class="sr-only" for="q">{{.Labels.search}}</label>
+    <input id="q" type="search" placeholder="{{.Labels.search}}" autocomplete="off" data-search>
+    <label class="sort js-only" hidden>{{.Labels.sort}}
+      <select data-sort>
+        <option value="name">{{.Labels.by_name}}</option>
+        <option value="grade">{{.Labels.by_grade}}</option>
+        <option value="sector">{{.Labels.by_sector}}</option>
+      </select>
+    </label>
+  </form>
+  <p class="count" aria-live="polite" data-count>{{len .Routes}} {{.Labels.routes}}</p>
+  <ul class="route-index" data-list>
+    {{range .Routes}}
+    <li class="row" data-name="{{.Name}}" data-num="{{.Num}}" data-sector="{{.Sector.Name}}" data-grade="{{.Grade}}" data-rank="{{.Rank}}" data-opener="{{.Openers}}" data-band="{{.Band}}">
+      <a href="{{$.Root}}{{.Sector.URL}}#{{.ID}}">
+        <span class="row-name">{{.Name}}</span>
+        <span class="row-sector">{{.Sector.Name}} · {{.Num}}</span>
+        <span class="row-opener">{{.Openers}}</span>
+        {{template "gradebadge" .}}
+      </a>
+    </li>
+    {{end}}
+  </ul>
+  <p class="empty" data-empty hidden>{{.Labels.no_result}}</p>
+</main>
+{{template "footer" .}}
+</body>
+</html>
+{{end}}

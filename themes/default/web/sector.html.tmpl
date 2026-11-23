@@ -1,0 +1,62 @@
+{{define "sector"}}<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+{{template "head" .}}
+</head>
+<body class="sector">
+{{template "header" .}}
+{{with .Sector}}
+<main id="main" class="wrap wide">
+  <header class="sector-head">
+    <h1>{{.Name}}</h1>
+    <p class="meta">{{.NumRoutes}} {{$.Labels.routes}}{{if .Orientation}} · {{$.Labels.orientation}} {{.Orientation}}{{end}}{{if .Approach}} · {{$.Labels.approach}} : {{.Approach}}{{end}}</p>
+    {{if .Description}}<div class="description">{{.Description}}</div>{{end}}
+  </header>
+
+  <div class="chips" role="group" aria-label="{{$.Labels.filter}}" hidden data-chips>
+    {{range $.Bands}}<button type="button" class="chip" data-band="{{.Key}}" aria-pressed="false" style="--c:{{.Color}};--t:{{.Text}}">{{.Key}}</button>
+    {{end}}
+  </div>
+
+  {{range $i, $p := .Photos}}
+  <figure class="photo">
+    <div class="photo-wrap" style="aspect-ratio:{{$p.Image.W}} / {{$p.Image.H}}">
+      <img src="{{rel $.Root $p.Image.Src}}" srcset="{{relset $.Root $p.Image.Srcset}}" sizes="(min-width: 1250px) 1200px, 100vw" width="{{$p.Image.W}}" height="{{$p.Image.H}}" alt="{{$p.Image.Alt}}"{{if gt $i 0}} loading="lazy"{{else}} fetchpriority="high"{{end}}>
+      <svg class="overlay" viewBox="0 0 {{$p.VBW}} {{$p.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        {{range $p.Lines}}<g class="line" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path class="halo{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/><path class="stroke{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/></g>
+        {{end}}
+      </svg>
+      {{range $p.Lines}}{{$l := .}}{{range .Relays}}<span class="relay" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" style="left:{{pct .X}}%;top:{{pct .Y}}%"></span>{{end}}
+      <a class="badge" href="#{{.RouteID}}" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}}" aria-label="{{$.Labels.route}} {{.Num}} — {{.Label}}">{{.Num}}</a>
+      {{end}}
+    </div>
+    {{if or $p.Caption $p.Credit}}<figcaption>{{$p.Caption}}{{if and $p.Caption $p.Credit}} — {{end}}{{if $p.Credit}}{{$.Labels.photo}} : {{$p.Credit}}{{end}}</figcaption>{{end}}
+  </figure>
+  {{end}}
+
+  <p class="hint js-only" hidden>{{$.Labels.tap_hint}}</p>
+
+  <ol class="routes">
+    {{range .Routes}}
+    <li class="route{{if .HasLine}} has-line{{end}}{{if eq .Status "project"}} is-project{{end}}{{if eq .Status "closed"}} is-closed{{end}}" id="{{.ID}}" data-route="{{.ID}}" data-band="{{.Band}}" style="--c:{{.Color}};--t:{{.TextColor}}">
+      <div class="route-head">
+        <span class="route-num">{{.Num}}</span>
+        <h2 class="route-name">{{.Name}}</h2>
+        {{template "gradebadge" .}}
+      </div>
+      {{if .Desc}}<p class="route-desc">{{.Desc}}</p>{{end}}
+      <p class="route-foot">{{if .Meta}}<span class="route-meta">{{.Meta}}</span>{{end}}<span class="route-opener">{{.Openers}}</span></p>
+    </li>
+    {{end}}
+  </ol>
+
+  <nav class="pager" aria-label="Secteurs">
+    {{if $.Prev}}<a class="prev" rel="prev" href="{{$.Prev.Slug}}.html"><span>← {{$.Labels.prev}}</span> {{$.Prev.Name}}</a>{{else}}<span></span>{{end}}
+    {{if $.Next}}<a class="next" rel="next" href="{{$.Next.Slug}}.html"><span>{{$.Labels.next}} →</span> {{$.Next.Name}}</a>{{end}}
+  </nav>
+</main>
+{{end}}
+{{template "footer" .}}
+</body>
+</html>
+{{end}}

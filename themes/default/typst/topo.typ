@@ -1,0 +1,315 @@
+// Gabarit Typst du thème par défaut : lit data.json (écrit par `topo build`).
+#let data = json("data.json")
+
+// ---- format et mesures -------------------------------------------------
+#let a5 = data.paper == "a5"
+#let land = data.orientation == "landscape"
+#let (short, long) = if a5 { (148mm, 210mm) } else { (210mm, 297mm) }
+#let pw = if land { long } else { short }
+#let ph = if land { short } else { long }
+#let k = if a5 { 0.78 } else { 1.0 }          // échelle des tailles de texte
+#let mg = 12mm * k
+#let mg-bottom = mg + 3mm
+#let cw = pw - 2 * mg                           // largeur utile
+#let ch = ph - mg - mg-bottom                   // hauteur utile
+#let gut = 8mm * k                              // gouttière entre colonnes
+#let colw = (cw - gut) / 2
+
+// ---- couleurs et polices ----------------------------------------------
+#let c-text = rgb(data.colors.text)
+#let c-muted = rgb(data.colors.muted)
+#let c-accent = rgb(data.colors.accent)
+#let c-badge = rgb(data.colors.badge)
+#let f-title = data.fonts.title
+#let f-body = data.fonts.body
+#let L = data.labels
+
+#set document(title: data.title)
+#set text(font: f-body, size: 9pt * k, lang: data.lang, fill: c-text)
+#set par(justify: false, leading: 0.55em)
+
+// ---- briques -----------------------------------------------------------
+#let md(s) = eval(s, mode: "markup")
+
+#let title-rule(title, size: 20pt) = grid(
+  columns: (1fr, auto, 1fr), column-gutter: 4mm, align: horizon,
+  line(length: 100%, stroke: 0.9pt + c-accent),
+  text(font: f-title, weight: "bold", size: size * k, title),
+  line(length: 100%, stroke: 0.9pt + c-accent),
+)
+
+#let grade-badge(r, size: 7.8pt) = box(
+  fill: rgb(r.color), radius: 1.1mm, inset: (x: 1.6mm, y: 0.7mm),
+  text(fill: rgb(r.text), weight: "bold", size: size * k, r.grade),
+)
+
+// Entrée de voie : numéro - nom, pastille de cotation, description, ouvreur à
+// droite en italique, filet de la couleur de bande. `s` = échelle du texte.
+#let route-entry(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1mm * k * s), {
+  set par(spacing: 0pt, leading: 0.5em)
+  set block(spacing: 0pt)
+  grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
+    text(weight: "bold", style: "italic", size: 9.4pt * k * s)[#r.num - #r.name#if r.meta != "" { text(weight: "regular", size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }],
+    grade-badge(r, size: 7.8pt * s))
+  v(0.8mm * s)
+  grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + top, right + bottom),
+    text(size: 7.9pt * k * s, style: "italic", md(r.desc)),
+    text(size: 7.9pt * k * s, style: "italic", weight: "bold", r.openers))
+  v(1.1mm * s)
+  line(length: 100%, stroke: 0.9pt + rgb(r.color))
+})
+#let route-gap = 2.4mm * k
+
+// Photo arrondie avec tracés : contour blanc sous le trait coloré, relais en
+// cercles blancs, pastille numérotée au pied de chaque ligne.
+#let draw-photo(ph, w, h, title: none) = {
+  let pt(x, y) = (x * w, y * h)
+  let path(ln, stroke) = place(top + left, curve(
+    stroke: stroke,
+    curve.move(pt(..ln.start)),
+    ..ln.segs.map(s => curve.cubic(pt(s.at(0), s.at(1)), pt(s.at(2), s.at(3)), pt(s.at(4), s.at(5)))),
+  ))
+  let lw = 2.9pt * k * (w / cw)       // épaisseur proportionnelle à la photo
+  let lw = calc.max(1.8pt, calc.min(lw, 3.3pt))
+  box(width: w, height: h, radius: 4.5mm * k, clip: true, {
+    image(ph.file, width: w, height: h)
+    let dots = (array: (0pt, lw * 2.4), phase: 0pt)
+    for ln in ph.lines { path(ln, (paint: white, thickness: lw + 1.8pt, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
+    for ln in ph.lines {
+      path(ln, (paint: rgb(ln.color), thickness: lw, cap: "round", join: "round", dash: if ln.dotted { dots } else { none }))
+    }
+    let rr = 1.75mm * k
+    for ln in ph.lines {
+      for p in ln.relays {
+        place(top + left, dx: p.at(0) * w - rr, dy: p.at(1) * h - rr,
+          circle(radius: rr, fill: white, stroke: 0.8pt + rgb("#222222")))
+      }
+    }
+    let bw = 5.4mm * k
+    for ln in ph.lines {
+      place(top + left, dx: ln.label.at(0) * w - bw / 2, dy: ln.label.at(1) * h - bw / 2,
+        box(width: bw, height: bw, fill: white, radius: 1.2mm * k, stroke: 1.2pt + rgb(ln.color),
+          align(center + horizon, text(font: f-title, weight: "bold", size: 9.5pt * k, fill: black, top-edge: "cap-height", bottom-edge: "baseline", ln.num))))
+    }
+    if title != none {
+      place(top + center, dy: 3mm * k,
+        text(font: f-title, weight: "bold", size: 26pt * k, fill: black, stroke: 0.9pt + white, title))
+    }
+  })
+}
+
+#let photo-caption(p) = if p.caption != "" or p.credit != "" {
+  v(1.2mm)
+  align(right, text(size: 7pt * k, style: "italic", fill: c-muted)[#md(p.caption)#if p.caption != "" and p.credit != "" [ — ]#if p.credit != "" [#L.photo : #p.credit]])
+}
+
+// Répartition de hauteurs en deux colonnes : indice de coupure minimisant la plus haute.
+#let best-split(hs) = {
+  let total = hs.sum(default: 0pt)
+  let best = 0
+  let best-h = total
+  let acc = 0pt
+  for (i, h) in hs.enumerate() {
+    acc += h
+    let m = if acc > total - acc { acc } else { total - acc }
+    if m < best-h { best-h = m; best = i + 1 }
+  }
+  (best, best-h)
+}
+
+// ---- couverture ----------------------------------------------------------
+#set page(width: pw, height: ph, margin: 0pt, footer: none)
+#if data.cover != "" {
+  image(data.cover, width: pw, height: ph, fit: "cover")
+  if data.cover_title {
+    place(left + horizon, dx: 16mm,
+      rotate(-90deg, reflow: true, origin: center + horizon, stack(dir: ttb, spacing: 4mm,
+        text(font: f-title, weight: "bold", size: 76pt * k, fill: white, stroke: 2.5pt + rgb("#3a2010"), data.title),
+        if data.subtitle != "" { text(font: f-title, size: 18pt * k, fill: white, data.subtitle) },
+        text(size: 12pt * k, fill: white, data.authors.filter(a => a.role == "Auteur").map(a => a.names.join(", ")).join(", ")),
+      )))
+    if data.date != "" {
+      place(top + right, dx: 24mm, dy: -24mm, circle(radius: 38mm * k, fill: c-badge))
+      place(top + right, dx: -9mm, dy: 9mm, text(font: f-title, size: 13pt * k, fill: white, data.date))
+    }
+  }
+} else {
+  align(center + horizon, text(font: f-title, size: 60pt, data.title))
+}
+
+// ---- pages courantes -------------------------------------------------------
+#set page(margin: (x: mg, top: mg, bottom: mg-bottom), footer-descent: 3mm,
+  footer: context align(right, text(size: 8pt * k, fill: c-muted)[#counter(page).display() / #counter(page).final().first()]))
+
+// Présentation : titre, introduction, panorama, ouvreurs.
+#context {
+  let head = {
+    title-rule(L.topo_of + " " + data.title, size: 18pt)
+    if data.subtitle != "" { align(center, text(size: 9pt * k, fill: c-muted, style: "italic", data.subtitle)) }
+    v(4mm * k)
+    align(center, block(width: 88%, text(size: 9pt * k, style: "italic", md(data.intro))))
+    v(4mm * k)
+  }
+  let openers = if data.openers.len() > 0 {
+    let n = calc.ceil(data.openers.len() / 2)
+    v(3mm * k)
+    align(center, text(size: 9pt * k)[#L.openers])
+    v(1.5mm * k)
+    align(center, block(grid(columns: (auto, auto), column-gutter: 22mm, align: left,
+      stack(spacing: 1.6mm, ..data.openers.slice(0, n).map(o => [• #h(1mm) #o])),
+      stack(spacing: 1.6mm, ..data.openers.slice(n).map(o => [• #h(1mm) #o])))))
+  }
+  head
+  if data.panorama != none {
+    let used = measure(block(width: cw, head)).height + measure(block(width: cw, openers)).height + 12mm
+    let w = calc.min(cw, (ch - used) * data.panorama.w / data.panorama.h)
+    align(center, box(width: w, radius: 4.5mm * k, clip: true, image(data.panorama.file, width: w)))
+    if data.panorama.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))) }
+  }
+  openers
+}
+
+// Crédits et table des secteurs.
+#pagebreak()
+#{
+  let maxc = calc.max(..data.sectors.map(s => calc.max(..s.histogram.map(b => b.count))))
+  grid(columns: (1fr, 1.25fr), column-gutter: 14mm * k,
+    {
+      title-rule(L.credits, size: 17pt)
+      v(5mm)
+      grid(columns: (auto, 1fr), column-gutter: 5mm, row-gutter: 3.5mm, align: (right + top, left + top),
+        ..data.authors.map(a => (strong(a.role + " :"), stack(spacing: 1.5mm, ..a.names))).flatten(),
+        ..if data.date != "" { (strong(L.published + " :"), data.date) } else { () })
+      if data.license != "" {
+        v(7mm)
+        align(center)[
+          #L.license \
+          #strong(data.license) \
+          #if data.license_url != "" { link(data.license_url, text(fill: c-accent, size: 8pt * k, data.license_url)) }
+        ]
+      }
+    },
+    {
+      title-rule(L.sectors, size: 17pt)
+      v(5mm)
+      for sec in data.sectors {
+        block(breakable: false, below: 4.5mm, grid(columns: (1fr, auto), column-gutter: 5mm, align: (left + horizon, right + bottom),
+          {
+            context {
+              let pg = counter(page).at(label("sec-" + sec.slug)).first()
+              link(label("sec-" + sec.slug), strong(sec.name))
+              h(1fr)
+              text(fill: c-muted, size: 8pt * k)[#L.page #pg]
+            }
+            linebreak()
+            text(size: 7.8pt * k, fill: c-muted)[#sec.num_routes #L.routes#if sec.orientation != "" [ · #sec.orientation]]
+          },
+          stack(dir: ltr, spacing: 0.8mm, ..sec.histogram.map(b => align(bottom,
+            if b.count > 0 { stack(dir: ttb, spacing: 0.3mm,
+              text(size: 5.5pt, fill: c-muted, str(b.count)),
+              rect(width: 3.4mm * k, height: 9mm * k * b.count / maxc, fill: rgb(b.color), radius: 0.4mm)) }
+            else { rect(width: 3.4mm * k, height: 0.6mm, fill: luma(225)) })))
+        ))
+      }
+    })
+}
+
+// ---- secteurs ------------------------------------------------------------
+// Liste de voies mise en forme à l'échelle s dans des colonnes de largeur w :
+// renvoie les entrées, l'indice de coupure entre les deux colonnes et la hauteur.
+#let list-layout(sec, s, w) = {
+  let items = sec.routes.map(r => route-entry(r, s))
+  let gap = route-gap * s
+  let hs = items.map(it => measure(block(width: w, it)).height + gap)
+  let (cut, h) = best-split(hs)
+  (items: items, cut: cut, h: h, gap: gap)
+}
+#let two-cols(ll, w: colw, extra: none) = grid(
+  columns: if extra == none { (w, w) } else { (w, w, extra.at(0)) }, column-gutter: gut, align: top,
+  stack(spacing: ll.gap, ..ll.items.slice(0, ll.cut)),
+  stack(spacing: ll.gap, ..ll.items.slice(ll.cut)),
+  ..if extra == none { () } else { (extra.at(1),) })
+
+#let sector-pages(sec) = context {
+  pagebreak(weak: true)
+  [#metadata(none)#label("sec-" + sec.slug)]
+  let desc = if sec.description != "" or sec.approach != "" {
+    block(width: cw, below: 3mm * k, {
+      if sec.description != "" { text(size: 8.5pt * k, md(sec.description)) }
+      if sec.approach != "" { text(size: 8pt * k, fill: c-muted)[ #strong[Approche :] #md(sec.approach)] }
+    })
+  }
+  let desc-h = if desc == none { 0pt } else { measure(desc).height + 3mm }
+  let head-h = 14mm * k
+  let cap-h = 9mm
+  let mainp = if sec.photos.len() > 0 { sec.photos.first() } else { none }
+  let l1 = list-layout(sec, 1.0, colw)
+  let fit-scale = if mainp == none or sec.illustrations.len() > 0 { none } else {
+    let ratio = mainp.w / mainp.h
+    (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7).find(s => cw * s / ratio + head-h + cap-h + desc-h + l1.h + 4mm <= ch)
+  }
+  if mainp != none and fit-scale != none {
+    // photo et liste sur la même page
+    let w = cw * fit-scale
+    title-rule(sec.name, size: 17pt)
+    v(3mm)
+    align(center, draw-photo(mainp, w, w * mainp.h / mainp.w))
+    photo-caption(mainp)
+    v(3mm)
+    desc
+    if l1.h <= ch { two-cols(l1) } else { columns(2, gutter: gut, stack(spacing: l1.gap, ..l1.items)) }
+  } else {
+    if mainp != none {
+      let ratio = mainp.w / mainp.h
+      let w = calc.min(cw, (ch - cap-h) * ratio)
+      block(width: cw, height: ch, align(center + horizon, {
+        draw-photo(mainp, w, w / ratio, title: if mainp.no_title { none } else { sec.name })
+        photo-caption(mainp)
+      }))
+      pagebreak()
+    }
+    title-rule(sec.name, size: 17pt)
+    v(3mm)
+    desc
+    let room = ch - head-h - desc-h - 4mm
+    // texte agrandi tant qu'il reste de la place (jusqu'à +30 %)
+    let fit-list(w) = (1.3, 1.2, 1.1, 1.0).map(s => list-layout(sec, s, w)).find(l => l.h <= room)
+    let il = if sec.illustrations.len() > 0 { sec.illustrations.first() } else { none }
+    // une troisième colonne accueille l'illustration, si la liste tient à côté
+    let placed = if il == none { none } else {
+      (1.0, 0.8, 0.65, 0.5).map(f => {
+        let iw = calc.min(colw * 0.85 * f, (ch - head-h - desc-h) * il.w / il.h)
+        (iw: iw, ll: fit-list((cw - iw - 2 * gut) / 2))
+      }).find(p => p.ll != none)
+    }
+    if placed != none {
+      two-cols(placed.ll, w: (cw - placed.iw - 2 * gut) / 2, extra: (placed.iw, {
+        box(width: placed.iw, radius: 4.5mm * k, clip: true, image(il.file, width: placed.iw))
+        if il.caption != "" or il.credit != "" { block(width: placed.iw, text(size: 6.5pt * k, style: "italic", fill: c-muted)[#md(il.caption)#if il.credit != "" [ (#il.credit)]]) }
+      }))
+    } else {
+      let ll = fit-list(colw)
+      if ll != none { two-cols(ll) } else {
+        let l = list-layout(sec, 1.0, colw)
+        columns(2, gutter: gut, stack(spacing: l.gap, ..l.items))
+      }
+    }
+  }
+  for p in sec.photos.slice(calc.min(1, sec.photos.len())) {
+    pagebreak()
+    let ratio = p.w / p.h
+    let w = calc.min(cw, (ch - cap-h) * ratio)
+    block(width: cw, height: ch, align(center + horizon, { draw-photo(p, w, w / ratio); photo-caption(p) }))
+  }
+}
+#for sec in data.sectors { sector-pages(sec) }
+
+// ---- index alphabétique -------------------------------------------------
+#pagebreak(weak: true)
+#title-rule(L.index, size: 17pt)
+#v(3mm)
+#columns(3, gutter: 7mm, for e in data.index {
+  block(breakable: false, below: 1.8mm * k, width: 100%, grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
+    [#strong(e.name) \ #text(size: 6.8pt * k, fill: c-muted)[#e.sector · #e.num · #context { L.page + " " + str(counter(page).at(label("sec-" + e.slug)).first()) }]],
+    grade-badge((color: e.color, text: e.text, grade: e.grade), size: 7pt)))
+})

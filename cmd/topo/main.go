@@ -1,0 +1,271 @@
+// Commande topo : écrit des topos d'escalade (YAML + Markdown + photos) et
+// produit un PDF (Typst) et un site web statique.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+
+	"github.com/puppetmaster/topos/internal/editor"
+	"github.com/puppetmaster/topos/internal/imgproc"
+	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/render"
+	"github.com/puppetmaster/topos/internal/render/pdf"
+	"github.com/puppetmaster/topos/internal/render/site"
+	"github.com/puppetmaster/topos/internal/theme"
+)
+
+const usage = `topo — topos d'escalade en données
+
+Usage :
+  topo init <dir>                 squelette de topo
+  topo new-sector <dir> <nom>     nouveau fichier secteur
+  topo check [dir]                validation du topo
+  topo build [dir] [--pdf] [--site] [-o dossier]
+                                  génère <dossier>/pdf/<slug>.pdf et <dossier>/site/
+                                  (par défaut les deux ; dossier = <dir>/build)
+  topo serve [dir] [--addr a] [--pdf]
+                                  aperçu du site (rechargement auto) + éditeur de tracés sur /edit
+`
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Fprint(os.Stderr, usage)
+		os.Exit(2)
+	}
+	var err error
+	switch cmd, args := os.Args[1], os.Args[2:]; cmd {
+	case "init":
+		err = cmdInit(args)
+	case "new-sector":
+		err = cmdNewSector(args)
+	case "check":
+		err = cmdCheck(args)
+	case "build":
+		err = cmdBuild(args)
+	case "serve":
+		err = cmdServe(args)
+	case "help", "-h", "--help":
+		fmt.Print(usage)
+	default:
+		fmt.Fprintf(os.Stderr, "commande inconnue %q\n\n%s", cmd, usage)
+		os.Exit(2)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "topo:", err)
+		os.Exit(1)
+	}
+}
+
+// parseArgs accepte options et arguments positionnels mélangés.
+func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
+	var pos []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		args = fs.Args()
+		if len(args) == 0 {
+			return pos, nil
+		}
+		pos = append(pos, args[0])
+		args = args[1:]
+	}
+}
+
+func dirArg(pos []string) string {
+	if len(pos) > 0 {
+		return pos[0]
+	}
+	return "."
+}
+
+func cmdCheck(args []string) error {
+	fs := flag.NewFlagSet("check", flag.ContinueOnError)
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	t, err := model.Load(dirArg(pos))
+	if err != nil {
+		return err
+	}
+	nerr := 0
+	for _, is := range t.Check() {
+		fmt.Println(is)
+		if !is.Warning {
+			nerr++
+		}
+	}
+	routes := 0
+	for _, s := range t.Sectors {
+		routes += len(s.Routes)
+	}
+	if nerr > 0 {
+		return fmt.Errorf("%d erreur(s)", nerr)
+	}
+	fmt.Printf("ok : %q, %d secteur(s), %d voie(s)\n", t.Title, len(t.Sectors), routes)
+	return nil
+}
+
+func cmdBuild(args []string) error {
+	fs := flag.NewFlagSet("build", flag.ContinueOnError)
+	doPDF := fs.Bool("pdf", false, "générer le PDF")
+	doSite := fs.Bool("site", false, "générer le site")
+	out := fs.String("o", "", "dossier de sortie (défaut : <topo>/build)")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if !*doPDF && !*doSite {
+		*doPDF, *doSite = true, true
+	}
+	dir := dirArg(pos)
+	t, err := model.Load(dir)
+	if err != nil {
+		return err
+	}
+	for _, is := range t.Check() {
+		if !is.Warning {
+			return fmt.Errorf("le topo est invalide (lancez `topo check`) : %s", is)
+		}
+	}
+	th, err := theme.Load(t.Dir, t.Theme)
+	if err != nil {
+		return err
+	}
+	outDir := *out
+	if outDir == "" {
+		outDir = filepath.Join(t.Dir, "build")
+	}
+	if outDir, err = filepath.Abs(outDir); err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	cache := &imgproc.Cache{Dir: filepath.Join(outDir, ".cache", "img")}
+	logf := func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) }
+
+	var rs []render.Renderer
+	if *doPDF {
+		rs = append(rs, pdf.Renderer{})
+	}
+	if *doSite {
+		rs = append(rs, site.Renderer{})
+	}
+	for _, r := range rs {
+		rc := &render.Context{Topo: t, Theme: th, OutDir: filepath.Join(outDir, r.Name()), Cache: cache, Logf: logf}
+		if err := r.Render(ctx, rc); err != nil {
+			return fmt.Errorf("%s : %w", r.Name(), err)
+		}
+	}
+	return nil
+}
+
+func cmdServe(args []string) error {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	addr := fs.String("addr", "127.0.0.1:8080", "adresse d'écoute")
+	doPDF := fs.Bool("pdf", false, "reconstruire aussi le PDF (servi sur /topo.pdf)")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	return editor.Serve(ctx, editor.Options{
+		Dir: dirArg(pos), Addr: *addr, PDF: *doPDF,
+		Logf: func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) },
+		Ready: func(a string) {
+			fmt.Printf("topo serve : aperçu http://%s/  ·  éditeur http://%s/edit  (Ctrl+C pour arrêter)\n", a, a)
+		},
+	})
+}
+
+func cmdInit(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage : topo init <dir>")
+	}
+	dir := args[0]
+	if _, err := os.Stat(filepath.Join(dir, "topo.yaml")); err == nil {
+		return fmt.Errorf("%s/topo.yaml existe déjà", dir)
+	}
+	title := strings.Title(strings.ReplaceAll(filepath.Base(dir), "-", " ")) //nolint:staticcheck
+	files := map[string]string{
+		"topo.yaml": fmt.Sprintf(`title: %s
+subtitle: Falaise
+date: %s
+lang: fr
+grading: french        # french | uiaa | yds | font
+theme: default
+# cover: images/cover.jpg
+# panorama: { image: images/panorama.jpg, caption: Vue d'ensemble }
+authors:
+  - { role: Auteur, names: [Votre nom] }
+license: CC BY-NC-SA 4.0
+intro: intro.md
+pdf: { paper: a4, orientation: landscape }
+`, title, "2025-01"),
+		"intro.md":                        "Présentation de la falaise, accès, conseils.\n",
+		"sectors/01-premier-secteur.yaml": sectorTemplate("Premier secteur"),
+		"images/.gitkeep":                 "",
+	}
+	for name, content := range files {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			return err
+		}
+	}
+	fmt.Printf("topo créé dans %s : ajoutez des photos dans images/ puis `topo check %s`\n", dir, dir)
+	return nil
+}
+
+func sectorTemplate(name string) string {
+	return fmt.Sprintf(`name: %s
+description: |
+  Description du secteur (Markdown).
+photos:
+  - id: main
+    file: ../images/photo.jpg
+routes:
+  - num: "1"
+    name: Première voie
+    grade: 5a
+    description: Description courte.
+    openers: [Nom Prénom]
+    line:
+      photo: main
+      points: [[0.30, 0.95], [0.32, 0.60], [0.33, 0.20]]
+`, name)
+}
+
+func cmdNewSector(args []string) error {
+	if len(args) < 2 {
+		return fmt.Errorf("usage : topo new-sector <dir> <nom>")
+	}
+	dir, name := args[0], strings.Join(args[1:], " ")
+	slug := model.Slugify(name)
+	if slug == "" {
+		return fmt.Errorf("nom de secteur invalide")
+	}
+	existing, _ := filepath.Glob(filepath.Join(dir, "sectors", "*.y*ml"))
+	path := filepath.Join(dir, "sectors", fmt.Sprintf("%02d-%s.yaml", len(existing)+1, slug))
+	if _, err := os.Stat(path); err == nil {
+		return fmt.Errorf("%s existe déjà", path)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, []byte(sectorTemplate(name)), 0o644); err != nil {
+		return err
+	}
+	fmt.Println("créé", path)
+	return nil
+}
