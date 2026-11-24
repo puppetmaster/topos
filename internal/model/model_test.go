@@ -10,7 +10,7 @@ func TestLoadExample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(topo.Sectors) != 2 || topo.Slug != "bouilland" {
+	if len(topo.Sectors) != 3 || topo.Slug != "bouilland" {
 		t.Fatalf("secteurs=%d slug=%s", len(topo.Sectors), topo.Slug)
 	}
 	for _, is := range topo.Check() {
