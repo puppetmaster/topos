@@ -111,6 +111,8 @@ routes:
       photo: main
       points: [[0.12, 0.95], [0.13, 0.60], [0.15, 0.20]]   # x,y normalisés, origine haut-gauche, du pied au sommet
       belays: [2, {at: 5, type: rappel}] # relais intermédiaires : entier (type par défaut) ou {at, type}
+      nodes:                            # optionnel : nœuds à poignées (voir « Nœuds à poignées ») ; absent = tous auto
+        - {at: 1, type: smooth, in: [0.01, 0.08], out: [-0.01, -0.10]}
       top: moulinette                   # optionnel : type du dernier point (toujours un relais)
       label: [0.11, 0.97]               # optionnel : position du numéro (défaut = 1er point)
       grade_pos: [0.12, 0.5]            # optionnel : position de la cotation (défaut = automatique)
@@ -194,6 +196,115 @@ lettre « R »).
   « Type de relais » pour un relais ou le dernier point ; le thème se règle dans la page Apparence
   (`overrides.belay.default`). Tout passe par l'historique et `Ctrl+S`, l'aperçu PDF suit.
 
+### Nœuds à poignées (`line.nodes`)
+
+Un tracé est lissé par Catmull-Rom ; chaque point peut en plus recevoir des **poignées** de Bézier, comme dans un
+éditeur vectoriel. `points` ne change pas ; `nodes` est une liste facultative (modèle : `belays`) :
+
+```yaml
+line:
+  points: [[0.12, 0.95], [0.13, 0.60], [0.15, 0.20]]
+  nodes:
+    - {at: 1, type: smooth, in: [0.01, 0.08], out: [-0.01, -0.10]}
+```
+
+- `at` : indice du point (dans `points`, doublons compris). `type` : `smooth` (poignées alignées, longueurs libres),
+  `symmetric` (alignées, même longueur), `corner` (indépendantes). Pas d'entrée = nœud **auto** : tangente
+  Catmull-Rom actuelle, calculée sur les positions voisines (non modifiée par les poignées des voisins). `auto`
+  n'est pas une valeur écrite.
+- `in` (côté point précédent) et `out` (côté point suivant) : décalages **relatifs** au nœud, en coordonnées
+  normalisées (x fraction de la largeur, y fraction de la hauteur). Point de contrôle = nœud + décalage. Nœud
+  intérieur `smooth`/`symmetric` : `in` et `out` obligatoires. Premier nœud : seul `out` sert ; dernier : seul `in`
+  (l'autre est toléré, ignoré au rendu, conservé à l'enregistrement). `corner` : poignées facultatives ; absente =
+  point de contrôle confondu avec le nœud (deux `corner` sans poignées voisins donnent un segment droit).
+- Calcul (`geom.SmoothNodes`) : pour le segment i → i+1, `C1` = point i + `out` si le nœud i impose `out`, sinon
+  la valeur Catmull-Rom ; `C2` = point i+1 + `in` si le nœud i+1 impose `in`. Le calcul applique les poignées telles
+  quelles : alignement et longueurs ne sont jamais corrigés au rendu. Une poignée absente d'un nœud `smooth` ou
+  `symmetric` retombe sur l'auto ; sur un `corner` elle est nulle. Une poignée non finie est ignorée. Les poignées
+  sont converties en pixels (x × aspect) comme les positions : résultat identique bit à bit à l'ancien lissage sans nœud
+  (test `TestSmoothNodesSansNoeudIdentique`). `Length`, `PointAlong`, `OffsetAlong` échantillonnent la courbe : une
+  tangente nulle ou une boucle donne des échantillons confondus (gérés), jamais de NaN.
+- **Points fusionnés** : les points consécutifs identiques (distance pixels ≤ 1e-9) sont fusionnés pour le lissage.
+  Règle : les indices de `nodes` restent ceux de `points` d'origine ; un groupe de points fusionnés prend le premier
+  nœud défini parmi ses indices (le plus petit), les autres sont ignorés. `geom.Spans` donne, par segment, `From` =
+  dernier indice du groupe de départ et `To` = premier du groupe d'arrivée (`To == From+1` sans doublon).
+- `Check` (`model.CheckNodes`) : erreurs : indice hors des points ou en double, type inconnu, poignée obligatoire
+  manquante, valeur non finie ou |v| > 1. Avertissements : `smooth`/`symmetric` aux poignées non colinéaires et
+  opposées (écart > ≈ 3° et > 3e-4 de largeur), `symmetric` aux longueurs différentes (> 2 % et > 3e-4), mesurés en
+  pixels (aspect de la photo : `Photo.Width/Height`) ; ces deux contrôles sont omis si les dimensions de la photo sont
+  inconnues.
+- `save.go` : `setNodes`, style flux, 4 décimales, triés par indice ; liste inchangée (aux arrondis près) = nœud YAML non
+  touché (commentaires gardés) ; `[]` retire la clé ; `nil` ne touche pas à la clé existante (client qui ignore les
+  nœuds) mais refuse (`InvalidError`, 400) un enregistrement dont les points n'ont plus de place pour un nœud existant.
+- Rendu : `render.LineInput.Nodes` → `Layout` → `LineView.Segs` : PDF, site et éditeur en profitent ; `render.GeomNodes`
+  convertit le modèle en nœuds de géométrie.
+- API éditeur : voir « API éditeur : nœuds », plus bas.
+
+#### API éditeur : nœuds
+
+`GET /api/sector/{slug}` : chaque `routes[].line` porte `"nodes"` (toujours une liste, `[]` sans nœud) :
+
+```json
+"line": {"photo":"p1","points":[[0.1,0.9],[0.2,0.5],[0.3,0.2]],"belays":[],
+  "nodes":[{"at":1,"type":"smooth","in":[0.01,0.08],"out":[-0.01,-0.1]},{"at":2,"type":"corner","in":null,"out":null}], ...}
+```
+
+`POST /api/sector/{slug}` : même forme. `nodes` absent ou `null` = ne pas toucher aux nœuds du fichier ; `[]` = les
+retirer. Erreurs 400 : plus de nœuds que de points, `at` hors des points ou en double, type inconnu, poignée
+obligatoire manquante, valeur non finie ou |v| > 1. Les nœuds doivent suivre les points : un client qui insère ou
+supprime des points DOIT renuméroter `nodes`. L'éditeur web (étape 2) renumérote `nodes` dans `insertPoint`/`removePoint` et envoie toujours la liste. Le serveur ne déplace, n'insère
+ni ne supprime jamais de points de lui-même (le retrait d'une photo est refusé tant qu'un tracé s'y trouve) : pas de
+nœud orphelin créé côté serveur.
+
+`POST /api/smooth` : chaque élément de `lines` accepte en plus `"nodes": [ … ]` (même forme, optionnel ; mêmes
+validations, `at` relatif au tableau `points` envoyé). La réponse, par `key`, gagne `segs` :
+
+```json
+{"a": {"d":"M100.00 450.00 C…", "grade_pos":[0.3,0.5], "grade_scale":1, "badge_scale":1,
+  "segs":[{"from":0,"to":1,"p0":[0.1,0.9],"c1":[0.13,0.85],"c2":[0.28,0.65],"p1":[0.3,0.6]}, …]}}
+```
+
+`segs` : segments de Bézier **effectifs** (poignées imposées ou auto), coordonnées normalisées arrondies à 1e-6, dans
+l'ordre du tracé ; `d` en est la version SVG en pixels. Les poignées d'un nœud auto se lisent donc dans `segs` :
+`out` = `c1 - p0` du segment qui part du point, `in` = `c2 - p1` du segment qui y arrive. `from`/`to` : indices dans
+`points` des extrémités. Sans doublon `to = from+1` et `segs[k]` va du point k au point k+1. Avec des points
+consécutifs identiques fusionnés (ex. points 1 et 2 confondus : 4 points distincts → 3 segments), `from` est le dernier
+indice du groupe de départ et `to` le premier du groupe d'arrivée (ex. `{0,1}`, `{2,3}`, `{3,4}`). Pour insérer un
+point par de Casteljau sur `segs[k]` : scinder le segment à t, insérer le nouveau point à l'indice `to`, puis
+renuméroter les `nodes` dont `at >= to` ; le nœud de l'extrémité de départ reçoit comme `out` la moitié de segment
+gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la scission). Un client qui n'envoie pas
+`nodes` obtient un tracé tout auto, comme avant.
+
+#### Interface éditeur : nœuds (étape 2, `edit.js`, `edit.css`)
+
+- **Un seul couple de fonctions** modifie les points : `insertPoint(l, at, p)` et `removePoint(l, i)` renumérotent
+  `belays` et `nodes`, puis `normalizeNodes` garantit l'invariant du serveur (nœud intérieur smooth/symmetric : `in` et
+  `out` ; premier : `out` ; dernier : `in`) : une poignée manquante est complétée (opposée de l'autre côté, longueur égale
+  pour `symmetric`, tiers de la distance au voisin pour `smooth`, à défaut tangente du voisinage). Moins de deux
+  points : plus de nœud. Clic en fin de tracé, Maj+clic, insertion sur la courbe, clic droit, Suppr passent tous par là.
+- **Segments effectifs** : `ensurePaths` demande `/api/smooth` avec les `nodes` de chaque voie ; `freshSegs(r)` renvoie
+  `segs` seulement si la clé de la ligne (points + nœuds) n'a pas changé depuis la requête, sinon `segsOf(r)` les redemande
+  (une requête, une voie). Les poignées d'un nœud auto, l'insertion sur la courbe et le gel des poignées au changement de
+  type en dépendent.
+- **Poignées** : seul le nœud sélectionné (`S.selPt`) de la voie sélectionnée en montre, dans une couche au-dessus des
+  cotations ; taille d'écran constante (k = 1/zoom), zone de prise de 20 px, réduite pour une poignée très courte afin
+  de ne jamais recouvrir le point (zoomer la sépare). Priorité de prise : poignée > point > pastille/cotation > tracé > fond.
+  Le marqueur du point suit le type ; sur un relais, une petite marque s'ajoute au symbole.
+- **Glisser une poignée** : alignements calculés en pixels (S.W, S.H), bornes |v| ≤ 1, 4 décimales, une entrée d'annulation.
+  Pendant le glisser aucune requête : la courbe vient d'une copie des `segs` modifiée localement (`S.local`, valable tant
+  que la clé de la ligne ne change pas) ; une réponse du serveur arrivant pendant le glisser est ignorée, une seule requête
+  part au relâchement.
+- **Type** (`nodeFor`) : auto → autre type fige les poignées effectives (la forme ne change pas) ; symétrique moyenne
+  les longueurs ; lisse aligne sur `out` ; angle garde les valeurs ; auto supprime l'entrée ; « Retirer les poignées » =
+  angle sans poignée. Raccourci `N` / `Maj+N` (libre : `S`, `Z`, `Y`, `P`, `B`, `G`, `F`, `H`, `V`, `A`, `C` sont pris).
+- **Insertion sans déformation** (Maj+clic à moins de 14 px écran de la courbe) : de Casteljau sur le segment `segs[k]`
+  le plus proche (normalisé : l'opération est affine, l'aspect ne compte pas). Nouveau point à l'indice `to`, nœud lisse
+  `in = D − P`, `out = E − P` ; voisin de départ `out = A − p0`, voisin d'arrivée `in = C − p1` (A…E : points
+  intermédiaires de Casteljau). Voisin auto → lisse avec l'autre poignée figée ; symétrique → lisse ; angle reste angle.
+  Écart mesuré avec la courbe d'origine < 1e-4 en normalisé. Loin de la courbe : insertion sur le segment de polyligne.
+- Barre sous la photo : `.nodegrp` (boutons à `aria-pressed`, icônes seules, libellés si la place ≥ 1000 px), repliée sur
+  sa propre ligne (réservée) quand la zone photo fait moins de 560 px (aperçu PDF ouvert).
+
 ### Superposition (`photos[].overlay`)
 
 Pour une photo qui porte déjà des tracés peints, `overlay` règle ce que les rendus dessinent par-dessus
@@ -225,8 +336,10 @@ Un projet (`status: project`) est tracé en pointillés.
 
 ## Géométrie partagée PDF / web
 
-`internal/geom.Smooth(points) []Bezier` : spline Catmull-Rom centripète convertie
-en segments cubiques, en coordonnées normalisées. Le **même** résultat alimente :
+`internal/geom.SmoothNodes(points, nodes, aspect) []Bezier` (`Smooth`/`SmoothAspect` = sans nœud) : spline
+Catmull-Rom centripète convertie en segments cubiques, en coordonnées normalisées, calculée dans l'espace pixels
+(x × aspect). Les points de contrôle imposés par des nœuds à poignées remplacent ceux du Catmull-Rom (voir
+« Nœuds à poignées »). Le **même** résultat alimente :
 
 - le web : `<svg viewBox="0 0 W H">` superposé à la photo (W/H = ratio de l'image),
   chaque voie = `<path>` avec contour blanc sous le trait coloré (lisibilité sur rocher),

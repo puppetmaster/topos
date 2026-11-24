@@ -34,8 +34,12 @@ type lineJSON struct {
 	// Belays : relais intermédiaires ; type vide = défaut du thème. Top : type du
 	// relais final (vide = défaut du thème).
 	Belays []model.Belay `json:"belays"`
-	Top    string        `json:"top"`
-	Label  *[2]float64   `json:"label"`
+	// Nodes : nœuds à poignées (voir model.Node) ; les points sans entrée sont
+	// auto. Absent ou null à l'enregistrement : nœuds existants conservés tels
+	// quels (voir model.SectorEdit) ; [] : tous retirés. La lecture renvoie toujours une liste.
+	Nodes []model.Node `json:"nodes"`
+	Top   string       `json:"top"`
+	Label *[2]float64  `json:"label"`
 	// GradePos : position imposée de la cotation (nil : placement automatique).
 	GradePos *[2]float64 `json:"grade_pos"`
 	// Nom de la voie écrit le long du tracé (voir model.Line).
@@ -299,7 +303,7 @@ func (s *Server) sectorView(t *model.Topo, th *theme.Theme, sec *model.Sector) s
 			rj.Pitches = append(rj.Pitches, pitchJSON{Orig: j, Grade: p.Grade, Length: p.Length, Band: pg.Band, Color: pg.Color, Text: pg.Text})
 		}
 		if l := r.Line; l != nil {
-			rj.Line = &lineJSON{Photo: l.Photo, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Top: l.Top, Label: l.Label, GradePos: l.GradePos,
+			rj.Line = &lineJSON{Photo: l.Photo, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, GradePos: l.GradePos,
 				Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
 		}
 		v.Routes = append(v.Routes, rj)
@@ -604,6 +608,17 @@ func (s *Server) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) 
 				return edit, badReqf("voie %q : type de relais final %q inconnu", rj.Num, rj.Line.Top)
 			}
 			l.Belays, l.Top = rj.Line.Belays, rj.Line.Top
+			if rj.Line.Nodes != nil {
+				if len(rj.Line.Nodes) > len(rj.Line.Points) {
+					return edit, badReqf("voie %q : trop de nœuds", rj.Num)
+				}
+				for _, is := range model.CheckNodes(rj.Line.Nodes, len(rj.Line.Points), 0) {
+					if !is.Warning {
+						return edit, badReqf("voie %q : %s", rj.Num, is.Msg)
+					}
+				}
+				l.Nodes = rj.Line.Nodes
+			}
 			if rj.Line.Label != nil {
 				l.Label = &[2]float64{clamp(rj.Line.Label[0]), clamp(rj.Line.Label[1])}
 			}
@@ -891,6 +906,8 @@ type smoothLine struct {
 	Label    *[2]float64  `json:"label"`
 	Grade    string       `json:"grade"`
 	GradePos *[2]float64  `json:"grade_pos"`
+	// Nodes : nœuds à poignées (absent : tous auto), voir model.Node.
+	Nodes []model.Node `json:"nodes"`
 	// Belays, Top : relais (obstacles du placement des cotations).
 	Belays []model.Belay `json:"belays"`
 	Top    string        `json:"top"`
@@ -914,9 +931,38 @@ type smoothRequest struct {
 	TextScale *model.TextScale `json:"text_scale"`
 }
 
+// smoothSeg est un segment de Bézier cubique effectif, en coordonnées normalisées
+// (arrondies à 1e-6). From et To sont les indices (dans les points envoyés) de
+// ses extrémités : To == From+1, sauf si des points consécutifs identiques ont
+// été fusionnés (From = dernier point du groupe de départ, To = premier du
+// groupe d'arrivée). Insérer un point sur ce segment se fait à l'indice To.
+type smoothSeg struct {
+	From int        `json:"from"`
+	To   int        `json:"to"`
+	P0   [2]float64 `json:"p0"`
+	C1   [2]float64 `json:"c1"`
+	C2   [2]float64 `json:"c2"`
+	P1   [2]float64 `json:"p1"`
+}
+
+func segsJSON(segs []geom.Bezier, spans []geom.Span) []smoothSeg {
+	r6 := func(p geom.Point) [2]float64 { return [2]float64{model.Round6(p.X), model.Round6(p.Y)} }
+	out := make([]smoothSeg, len(segs))
+	for i, s := range segs {
+		out[i] = smoothSeg{P0: r6(s.P0), C1: r6(s.C1), C2: r6(s.C2), P1: r6(s.P1)}
+		if i < len(spans) {
+			out[i].From, out[i].To = spans[i].From, spans[i].To
+		}
+	}
+	return out
+}
+
 type smoothResult struct {
 	D        string     `json:"d"`         // chemin SVG, en pixels de l'image
 	GradePos [2]float64 `json:"grade_pos"` // centre de la cotation, normalisé
+	// Segs : les segments de Bézier effectifs du tracé, en coordonnées
+	// normalisées (voir smoothSeg).
+	Segs []smoothSeg `json:"segs"`
 	// Nom le long du tracé : ligne de base (chemin SVG polyligne, en pixels de
 	// l'image, dans le sens de lecture) et facteur de taille du texte.
 	NamePath  string  `json:"name_path,omitempty"`
@@ -986,7 +1032,17 @@ func (s *Server) handleSmooth(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		in[i] = render.LineInput{Points: pts, Label: clampPair(l.Label), Grade: l.Grade, GradePos: clampPair(l.GradePos),
+		if len(l.Nodes) > len(l.Points) {
+			apiError(w, 400, "trop de nœuds")
+			return
+		}
+		for _, is := range model.CheckNodes(l.Nodes, len(l.Points), 0) {
+			if !is.Warning {
+				apiError(w, 400, "%s", is.Msg)
+				return
+			}
+		}
+		in[i] = render.LineInput{Points: pts, Nodes: l.Nodes, Label: clampPair(l.Label), Grade: l.Grade, GradePos: clampPair(l.GradePos),
 			Belays: l.Belays, Top: l.Top,
 			NameText: strings.TrimSpace(l.Name), NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
 	}
@@ -995,7 +1051,11 @@ func (s *Server) handleSmooth(w http.ResponseWriter, r *http.Request) {
 		if g.Segs == nil {
 			continue
 		}
-		res := smoothResult{D: pathData(g.Segs, req.W, req.H), GradePos: [2]float64{g.GradePos.X, g.GradePos.Y},
+		ptsG := make([]geom.Point, len(in[i].Points))
+		for j, q := range in[i].Points {
+			ptsG[j] = geom.Point{X: q[0], Y: q[1]}
+		}
+		res := smoothResult{D: pathData(g.Segs, req.W, req.H), Segs: segsJSON(g.Segs, geom.Spans(ptsG, req.W/req.H)), GradePos: [2]float64{g.GradePos.X, g.GradePos.Y},
 			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale}
 		if g.NameText != "" && len(g.NamePath) >= 2 {
 			res.NamePath, res.NameScale = polyData(g.NamePath, req.W, req.H), g.NameScale

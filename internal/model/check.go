@@ -118,7 +118,11 @@ func (t *Topo) Check() []Issue {
 		}
 		slugs[s.Slug] = where
 		ids := map[string]bool{}
+		aspects := map[string]float64{} // 0 : dimensions de la photo inconnues
 		for _, p := range s.Photos {
+			if p.Width > 0 && p.Height > 0 {
+				aspects[p.ID] = p.Aspect()
+			}
 			if p.ID == "" {
 				errf(where, "photo %s sans id", p.File)
 			} else if !ValidID(p.ID) {
@@ -218,6 +222,13 @@ func (t *Topo) Check() []Issue {
 				seenBelay[b.At] = true
 				if b.Type != "" && !belay.Valid(b.Type) {
 					errf(rw, "relais %d : type %q inconnu (%s)", b.At, b.Type, strings.Join(belay.IDs(), "|"))
+				}
+			}
+			for _, ni := range CheckNodes(l.Nodes, len(l.Points), aspects[l.Photo]) {
+				if ni.Warning {
+					warnf(rw, "%s", ni.Msg)
+				} else {
+					errf(rw, "%s", ni.Msg)
 				}
 			}
 			if l.Top != "" && !belay.Valid(l.Top) {

@@ -176,8 +176,11 @@ const HELP_COMMON = ['Général', [
 const HELP_SECTOR = [
   ['Tracé', [
     ['Clic sur la photo', 'ajouter un point à la voie sélectionnée (du pied au sommet)'],
-    ['Maj + clic', 'insérer un point sur le segment le plus proche'],
-    ['Glisser un point', 'le déplacer'],
+    ['Maj + clic', 'insérer un point : près de la courbe, sans la déformer (le nouveau nœud est lisse) ; ailleurs, sur le segment le plus proche'],
+    ['Glisser un point', 'le déplacer (ses poignées le suivent)'],
+    ['Glisser une poignée', 'courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante'],
+    ['Alt + glisser une poignée', 'poignée indépendante : le nœud devient un angle'],
+    ['N · Maj + N', 'type du nœud sélectionné suivant · précédent (auto, lisse, symétrique, angle) ; mêmes boutons sous la photo, dont « Retirer les poignées »'],
     ['Clic droit · Suppr · Retour arrière', 'retirer le point survolé (ou sélectionné)'],
     ['B', 'relais (oui/non) sur le point survolé ou sélectionné'],
     ['Maj + B', 'type de relais suivant (relais, moulinette, rappel, chaîné, non reliés, arbre, sommet, à équiper) ; le dernier point est toujours un relais'],
@@ -411,7 +414,7 @@ async function editorPage(slug) {
     // références : sélection et affichage = interface seulement ; opacité, calage, ajout/retrait = données (historique, enregistrement)
     refOrig: new Map(), illOrig: new Map(), pitchOrig: new Map(), refSel: null, refVisible: true, refCompare: false, align: false, calib: null, refKey: null, refT: 0, ptr: null,
     belayDefault: data.belay_default || 'relais', belayTypes: data.belay_types || [],
-    hideLines: false, filter: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, saving: false, extChanged: false, W: 1, H: 1,
+    hideLines: false, local: null, dragHandle: false, filter: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, saving: false, extChanged: false, W: 1, H: 1,
   };
   const grades = new Map(); // cotation -> {band,color,text}
   // dernière géométrie calculée par le serveur pour la photo affichée : id de voie -> {d, grade_pos}
@@ -564,7 +567,7 @@ async function editorPage(slug) {
       h('button', { class: 'btn sm icon', title: 'Zoom −', 'aria-label': 'Zoom arrière', onclick: () => zoomBy(1 / 1.3) }, '−'), el.zoom,
       h('button', { class: 'btn sm icon', title: 'Zoom +', 'aria-label': 'Zoom avant', onclick: () => zoomBy(1.3) }, '+'),
       h('button', { class: 'btn sm', title: 'Ajuster à la fenêtre (F)', onclick: fit }, 'Ajuster')),
-    el.bufbox, el.hidden, el.stageNote, el.hint);
+    el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du nœud sélectionné', hidden: true }), el.bufbox, el.hidden, el.stageNote, el.hint);
 
   // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
   el.overlay = h('select', { title: 'Ce que le PDF et le site dessinent sur la photo', onchange: ev => {
@@ -856,29 +859,67 @@ async function editorPage(slug) {
   // La position automatique d'une cotation dépend de toutes les voies de la photo :
   // on redemande donc la géométrie de la photo entière dès qu'un tracé, une pastille,
   // une cotation (texte ou position) change.
-  function layoutItems() {
-    return S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length >= 2)
-      .map(r => ({ key: String(r.id), points: r.line.points, label: r.line.label || null, grade: r.grade || '', grade_pos: r.line.grade_pos || null,
-        name: r.line.name ? (r.name || '') : '', name_at: r.line.name_at || 0, name_side: r.line.name_side || '', name_size: r.line.name_size || 0,
-        belays: r.line.belays, top: r.line.top || '' }));
+  // une ligne telle que l'attend /api/smooth (points, nœuds, relais : tout ce qui change la courbe ou la cotation)
+  function lineItem(r) {
+    return { key: String(r.id), points: r.line.points, nodes: r.line.nodes || [], label: r.line.label || null, grade: r.grade || '', grade_pos: r.line.grade_pos || null,
+      name: r.line.name ? (r.name || '') : '', name_at: r.line.name_at || 0, name_side: r.line.name_side || '', name_size: r.line.name_size || 0,
+      belays: r.line.belays, top: r.line.top || '' };
   }
+  function layoutItems() {
+    return S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length >= 2).map(lineItem);
+  }
+  // clé d'une ligne pour la courbe : points + nœuds. Les segments reçus (ou calculés localement) ne servent qu'à
+  // une ligne dont la clé n'a pas changé depuis.
+  const lineKey = l => JSON.stringify([l.points, l.nodes || []]);
+  let layoutKeys = new Map(); // id de voie (texte) -> lineKey de la requête dont vient layout
   function ensurePaths() {
+    // pendant le glisser d'une poignée la courbe est calculée localement (S.local) : aucune requête
+    if (S.dragHandle) return;
     if (inflight) { queued = true; return; }
     const lines = layoutItems();
     if (!lines.length) return;
     const text_scale = tscale(photo());
     const sig = JSON.stringify([S.photoId, S.W, S.H, lines, text_scale]);
     if (sig === layoutSig) return;
+    const keys = new Map(lines.map(li => [li.key, lineKey(li)]));
     inflight = true;
     api('/api/smooth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w: S.W, h: S.H, lines, text_scale }) })
-      .then(res => { layout = new Map(Object.entries(res)); layoutSig = sig; })
+      .then(res => {
+        if (S.dragHandle) return; // réponse périmée : un glisser de poignée a commencé entre-temps
+        layout = new Map(Object.entries(res)); layoutKeys = keys; layoutSig = sig;
+        if (S.local && keys.get(String(S.local.id)) === S.local.key) S.local = null;
+      })
       .catch(e => toast('Lissage : ' + e.message, 'err'))
       .finally(() => { inflight = false; renderSvg(); if (queued) { queued = false; ensurePaths(); } });
   }
+  // segments de Bézier effectifs d'une voie, seulement s'ils correspondent à son état actuel (sinon null)
+  function freshSegs(r) {
+    const l = r.line;
+    if (!l || l.points.length < 2) return null;
+    const key = lineKey(l);
+    if (S.local && S.local.id === r.id && S.local.key === key) return S.local.segs;
+    const g = layout.get(String(r.id));
+    return g && g.segs && layoutKeys.get(String(r.id)) === key ? g.segs : null;
+  }
+  // idem, en les demandant au serveur si besoin ; null si la voie a changé pendant l'attente ou en cas d'échec
+  async function segsOf(r) {
+    const f = freshSegs(r);
+    if (f) return f;
+    const l = r.line;
+    if (!l || l.points.length < 2) return null;
+    const key = lineKey(l), item = lineItem(r);
+    try {
+      const res = await api('/api/smooth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w: S.W, h: S.H, lines: [item], text_scale: tscale(photo()) }) });
+      const g = res[item.key];
+      return g && r.line === l && lineKey(l) === key ? g.segs : null;
+    } catch (e) { toast('Lissage : ' + e.message, 'err'); return null; }
+  }
   function polyD(l) { return 'M' + l.points.map(p => `${p[0] * S.W} ${p[1] * S.H}`).join(' L'); }
+  const segsD = segs => segs.map((q, i) => (i ? '' : `M${q.p0[0] * S.W} ${q.p0[1] * S.H} `) + `C${q.c1[0] * S.W} ${q.c1[1] * S.H} ${q.c2[0] * S.W} ${q.c2[1] * S.H} ${q.p1[0] * S.W} ${q.p1[1] * S.H}`).join(' ');
   function pathOf(r) {
     const l = r.line;
     if (l.points.length < 2) return '';
+    if (S.local && S.local.id === r.id && S.local.key === lineKey(l)) return S.local.d;
     const g = layout.get(String(r.id));
     return g ? g.d : polyD(l);
   }
@@ -944,17 +985,161 @@ async function editorPage(slug) {
     box._icon.replaceChildren(belaySymbol(t || S.belayDefault, 1, 1, 20));
   }
 
+  // ----- nœuds à poignées (line.nodes) -----
+  // line.nodes : [{ at, type: smooth|symmetric|corner, in, out }] ; in / out : décalage [dx, dy] normalisé relatif au
+  // point (null = absente). Un point sans entrée est « auto » (tangente Catmull-Rom calculée par le serveur).
+  // Règles du serveur : nœud intérieur smooth/symmetric : in ET out ; premier : out ; dernier : in ; |v| <= 1.
+  // Les alignements se calculent en PIXELS (S.W, S.H), jamais en normalisé : la photo n'est pas carrée.
+  const NODE_TYPES = ['auto', 'smooth', 'symmetric', 'corner'];
+  const NODE_LABEL = { auto: 'Auto', smooth: 'Lisse', symmetric: 'Symétrique', corner: 'Angle' };
+  const samePt = (a, b) => a[0] === b[0] && a[1] === b[1];
+  // points consécutifs identiques (fusionnés pour le lissage) : [premier, dernier] indice du groupe de i
+  function groupOf(l, i) {
+    let a = i, b = i;
+    while (a > 0 && samePt(l.points[a - 1], l.points[i])) a--;
+    while (b < l.points.length - 1 && samePt(l.points[b + 1], l.points[i])) b++;
+    return [a, b];
+  }
+  // nœud qui s'applique au point i (le premier défini du groupe, comme le serveur) ou null (auto)
+  function getNode(l, i) {
+    const [a, b] = groupOf(l, i);
+    return (l.nodes || []).find(nd => nd.at >= a && nd.at <= b) || null;
+  }
+  const nodeType = (l, i) => { const nd = getNode(l, i); return nd ? nd.type : 'auto'; };
+  function putNode(l, nd) {
+    const list = l.nodes || (l.nodes = []);
+    const j = list.findIndex(x => x.at === nd.at);
+    if (j >= 0) list[j] = nd; else { list.push(nd); list.sort((p, q) => p.at - q.at); }
+    return nd;
+  }
+  function dropNode(l, nd) { l.nodes = (l.nodes || []).filter(x => x !== nd); }
+  // vecteurs : normalisé <-> pixels, bornes, arrondi
+  const toPx = v => [v[0] * S.W, v[1] * S.H];
+  const lenPx = v => Math.hypot(v[0] * S.W, v[1] * S.H);
+  function fromPx(p) {
+    let v = [p[0] / S.W, p[1] / S.H];
+    const m = Math.max(Math.abs(v[0]), Math.abs(v[1]));
+    if (m > 1) v = [v[0] / m, v[1] / m]; // |v| <= 1 sans changer la direction
+    return [r4(v[0]), r4(v[1])];
+  }
+  const nonZero = v => !!v && lenPx(v) > 1e-6;
+  // poignée « raisonnable » quand rien n'est calculable : tangente du voisinage, tiers de la distance au voisin
+  function fallbackHandle(l, i, side) {
+    const n = l.points.length, p = toPx(l.points[i]);
+    const q = toPx(l.points[side === 'out' ? Math.min(n - 1, i + 1) : Math.max(0, i - 1)]);
+    const prev = toPx(l.points[Math.max(0, i - 1)]), next = toPx(l.points[Math.min(n - 1, i + 1)]);
+    let t = [next[0] - prev[0], next[1] - prev[1]], tl = Math.hypot(t[0], t[1]);
+    const dist = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (!(tl > 0)) return [0, 0];
+    const f = (side === 'out' ? 1 : -1) * dist / 3 / tl;
+    return fromPx([t[0] * f, t[1] * f]);
+  }
+  // poignées effectives du point i (groupe fusionné compris) : lues dans les segments du serveur ; sans segments, calculées.
+  // Un côté qui n'existe pas (pas de segment : premier, dernier) vaut null.
+  function effHandles(l, i, segs) {
+    const [a, b] = groupOf(l, i), n = l.points.length;
+    let inH = null, outH = null;
+    if (segs) {
+      const so = segs.find(q => q.from === b), si = segs.find(q => q.to === a);
+      if (so) outH = [r4(so.c1[0] - so.p0[0]), r4(so.c1[1] - so.p0[1])];
+      if (si) inH = [r4(si.c2[0] - si.p1[0]), r4(si.c2[1] - si.p1[1])];
+    } else {
+      if (b < n - 1) outH = fallbackHandle(l, i, 'out');
+      if (a > 0) inH = fallbackHandle(l, i, 'in');
+    }
+    return { in: inH, out: outH };
+  }
+  // complète les poignées obligatoires manquantes d'un nœud smooth/symmetric (à l'insertion d'un point après le dernier, etc.)
+  function completeNode(l, nd) {
+    const n = l.points.length;
+    for (const side of ['in', 'out']) {
+      const need = side === 'in' ? nd.at > 0 : nd.at < n - 1;
+      if (!need || nd[side]) continue;
+      const opp = nd[side === 'in' ? 'out' : 'in'];
+      if (nonZero(opp)) {
+        const nb = l.points[nd.at + (side === 'out' ? 1 : -1)], p = l.points[nd.at];
+        const o = toPx(opp), ol = Math.hypot(o[0], o[1]);
+        const L = nd.type === 'symmetric' ? ol : Math.hypot((nb[0] - p[0]) * S.W, (nb[1] - p[1]) * S.H) / 3;
+        nd[side] = fromPx([-o[0] / ol * L, -o[1] / ol * L]);
+      } else nd[side] = fallbackHandle(l, nd.at, side);
+    }
+  }
+  // garde les nœuds valides après toute modification des points : sans nœud orphelin ni poignée obligatoire manquante
+  function normalizeNodes(l) {
+    const n = l.points.length;
+    if (n < 2) { l.nodes = []; return; }
+    l.nodes = (l.nodes || []).filter(nd => nd.at >= 0 && nd.at < n);
+    for (const nd of l.nodes) if (nd.type !== 'corner') completeNode(l, nd);
+  }
+  // SEUL point d'entrée pour insérer / supprimer un point : renumérote relais et nœuds
+  function insertPoint(l, at, p) {
+    l.points.splice(at, 0, p);
+    l.belays = l.belays.map(b => ({ at: b.at >= at ? b.at + 1 : b.at, type: b.type }));
+    if (l.nodes) l.nodes = l.nodes.map(nd => ({ ...nd, at: nd.at >= at ? nd.at + 1 : nd.at }));
+    normalizeNodes(l);
+  }
+  function removePoint(l, i) {
+    l.points.splice(i, 1);
+    l.belays = l.belays.filter(b => b.at !== i).map(b => ({ at: b.at > i ? b.at - 1 : b.at, type: b.type }));
+    if (l.nodes) l.nodes = l.nodes.filter(nd => nd.at !== i).map(nd => ({ ...nd, at: nd.at > i ? nd.at - 1 : nd.at }));
+    normalizeNodes(l);
+  }
+  // poignées à dessiner pour le point i : [{ side, v, auto }] (v : décalage normalisé), seulement les côtés qui existent et non nuls
+  function handlesOf(r, i) {
+    const l = r.line, n = l.points.length, nd = getNode(l, i), [a, b] = groupOf(l, i);
+    const out = [];
+    const src = nd ? { in: nd.in, out: nd.out } : effHandles(l, i, freshSegs(r));
+    if (!nd && !freshSegs(r)) return out;
+    for (const side of ['in', 'out']) {
+      if (side === 'in' ? a === 0 : b === n - 1) continue;
+      if (nonZero(src[side])) out.push({ side, v: src[side], auto: !nd });
+    }
+    return out;
+  }
+
+  // marqueur d'un point selon le type de son nœud : auto = rond, lisse = carré arrondi, symétrique = carré arrondi
+  // avec point central, angle = losange. s : demi-taille ; attrs : attributs du tracé ; ink : couleur du point central.
+  function nodeShape(type, cx, cy, s, attrs, ink) {
+    if (type === 'smooth' || type === 'symmetric') {
+      const q = s * 0.9, shape = sv('rect', { x: cx - q, y: cy - q, width: 2 * q, height: 2 * q, rx: q * 0.38, ...attrs });
+      return type === 'smooth' ? [shape] : [shape, sv('circle', { cx, cy, r: q * 0.36, fill: ink, 'pointer-events': 'none' })];
+    }
+    if (type === 'corner') {
+      const q = s * 1.3;
+      return [sv('path', { d: `M${cx} ${cy - q}L${cx + q} ${cy}L${cx} ${cy + q}L${cx - q} ${cy}Z`, 'stroke-linejoin': 'round', ...attrs })];
+    }
+    return [sv('circle', { cx, cy, r: s, ...attrs })];
+  }
+  // poignées d'un nœud : trait fin + petit rond (halo clair sous un contour sombre : lisibles sur photo claire et sombre),
+  // pointillé et atténué pour les poignées auto (effectives, lues dans les segments du serveur). La zone de prise fait
+  // 20 px de diamètre ; si la poignée est tout près du point, elle est réduite pour ne jamais recouvrir le point.
+  function handleMarks(r, i, k) {
+    const l = r.line, p = l.points[i], cx = p[0] * S.W, cy = p[1] * S.H, out = [];
+    for (const hd of handlesOf(r, i)) {
+      const hx = cx + hd.v[0] * S.W, hy = cy + hd.v[1] * S.H, len = lenPx(hd.v) * S.view.s; // longueur à l'écran
+      const dash = hd.auto ? `${3 * k} ${3 * k}` : null, op = hd.auto ? 0.8 : 1;
+      out.push(
+        sv('line', { x1: cx, y1: cy, x2: hx, y2: hy, stroke: '#fff', 'stroke-width': 3.4 * k, 'stroke-opacity': 0.75 * op, 'stroke-dasharray': dash, 'pointer-events': 'none' }),
+        sv('line', { x1: cx, y1: cy, x2: hx, y2: hy, stroke: '#111', 'stroke-width': 1.3 * k, 'stroke-opacity': op, 'stroke-dasharray': dash, 'pointer-events': 'none' }),
+        sv('circle', { cx: hx, cy: hy, r: 6.6 * k, fill: 'none', stroke: '#fff', 'stroke-width': 1.8 * k, 'stroke-opacity': 0.85, 'pointer-events': 'none' }),
+        sv('circle', { class: 'hdv', cx: hx, cy: hy, r: 4.8 * k, fill: hd.auto ? 'rgba(255,255,255,.4)' : '#fff', stroke: '#111', 'stroke-width': 2 * k, 'stroke-opacity': op, 'pointer-events': 'none' }));
+      const hr = len >= 19 ? 10 : len - 9;
+      if (hr >= 3) out.push(sv('circle', { class: 'hd', 'data-handle': hd.side, cx: hx, cy: hy, r: hr * k, fill: 'transparent' }));
+    }
+    return out;
+  }
+
   // ----- rendu SVG -----
   let svgQueued = false;
   function scheduleSvg() { if (!svgQueued) { svgQueued = true; requestAnimationFrame(() => { svgQueued = false; renderSvg(); }); } }
 
   function renderSvg() {
-    syncBelayBox();
+    syncBelayBox(); syncNodeBar();
     if (!photo() || S.hideLines) { el.ov.replaceChildren(...(photo() ? calibMarkers(1 / S.view.s) : [])); return; }
     ensurePaths();
     const k = 1 / S.view.s;
     const sel = S.sel;
-    const out = [], tags = [];
+    const out = [], tags = [], top = [];
     const routes = S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
     routes.sort((a, b) => (a.id === sel) - (b.id === sel));
     for (const r of routes) {
@@ -1012,18 +1197,23 @@ async function editorPage(slug) {
         l.points.forEach((p, i) => {
           const cx = p[0] * S.W, cy = p[1] * S.H;
           const active = i === S.selPt, hov = i === S.hoverPt, bel = rel.has(i);
+          const nt = nodeType(l, i);
           if (bel) {
-            // relais : la poignée entoure le symbole (anneau de la voie quand le point est actif ou survolé)
+            // relais : la poignée entoure le symbole (anneau de la voie quand le point est actif ou survolé) ;
+            // un nœud non auto y ajoute une petite marque de type, en haut à droite du symbole
             g.append(sv('circle', { class: 'pt', 'data-pt': i, cx, cy, r: bsz / 2 + 3 * k, fill: 'transparent', stroke: active ? col : hov ? '#fff' : 'none', 'stroke-width': 2.5 * k }));
+            if (nt !== 'auto') g.append(...nodeShape(nt, cx + bsz / 2, cy - bsz / 2, 4.5 * k, { fill: '#fff', stroke: '#111', 'stroke-width': 1.6 * k, 'pointer-events': 'none' }, active ? col : '#111'));
             return;
           }
           const rr = (active || hov ? 8 : 6) * k;
-          g.append(sv('circle', { class: 'pt', 'data-pt': i, cx, cy, r: rr, fill: active ? col : '#fff', stroke: active ? '#fff' : col, 'stroke-width': 2.5 * k }));
+          g.append(...nodeShape(nt, cx, cy, rr, { class: 'pt', 'data-pt': i, fill: active ? col : '#fff', stroke: active ? '#fff' : col, 'stroke-width': 2.5 * k }, active ? '#fff' : col));
         });
+        // poignées du nœud sélectionné : couche tout au-dessus (même des cotations), prise prioritaire, taille constante à l'écran
+        if (l.points.length >= 2 && S.selPt != null && l.points[S.selPt]) top.push(...handleMarks(r, S.selPt, k));
       }
       out.push(g);
     }
-    el.ov.replaceChildren(...out, ...tags, ...calibMarkers(k));
+    el.ov.replaceChildren(...out, ...tags, ...top, ...calibMarkers(k));
   }
 
   // ----- liste & formulaire -----
@@ -1342,7 +1532,8 @@ async function editorPage(slug) {
     if (S.align) { el.hint.textContent = 'Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter'; return; }
     el.hint.textContent = !r ? 'Sélectionnez une voie : liste, ou numéro + Entrée, ou Alt-clic sur son tracé'
       : (!r.line || !r.line.points.length) ? `Voie ${r.num} : cliquez sur la photo du pied vers le sommet`
-        : 'Clic : ajouter · Maj-clic : insérer · glisser : déplacer · clic droit : retirer · B : relais · Maj+B : type';
+        : S.selPt != null && r.line.points.length >= 2 ? 'Glisser une poignée (Alt : indépendante) · N : type du nœud · Maj-clic sur le tracé : insérer · clic droit : retirer · B : relais'
+          : 'Clic : ajouter · Maj-clic : insérer · glisser : déplacer · clic droit : retirer · N : type du nœud · B : relais';
   }
 
   // ----- actions sur les voies -----
@@ -1396,16 +1587,26 @@ async function editorPage(slug) {
 
   // ----- actions sur les points -----
   function ensureLine(r) {
-    if (!r.line) r.line = { photo: S.photoId, points: [], belays: [], top: '', label: null, grade_pos: null };
+    if (!r.line) r.line = { photo: S.photoId, points: [], belays: [], nodes: [], top: '', label: null, grade_pos: null };
+    if (!r.line.nodes) r.line.nodes = [];
     return r.line;
   }
-  function addPoint(ev, shift) {
+  // Clic : ajoute un point en fin de tracé. Maj+clic : près de la courbe, insère un point SANS la déformer
+  // (de Casteljau sur le segment le plus proche) ; loin de la courbe, insère un point sur le segment de polyligne le plus proche.
+  const SNAP_PX = 14; // distance écran max à la courbe pour l'insertion sans déformation
+  async function addPoint(ev, shift) {
     const r = selRoute();
     if (!r) return toast('Sélectionnez d\'abord une voie');
     const [x, y] = toNorm(ev);
     if (x < 0 || x > 1 || y < 0 || y > 1) return;
     const l = r.line;
     if (l && l.points.length && l.photo !== S.photoId) return toast('Le tracé de cette voie est sur une autre photo', 'warn');
+    if (shift && l && l.points.length >= 2) {
+      const segs = await segsOf(r);
+      if (r.line !== l || selRoute() !== r) return; // la voie a changé pendant l'attente
+      const hit = segs && nearestOnCurve(segs, x * S.W, y * S.H);
+      if (hit && hit.dist * S.view.s <= SNAP_PX) { insertOnCurve(r, segs, hit); return; }
+    }
     pushHistory();
     const line = ensureLine(r);
     line.photo = S.photoId;
@@ -1418,8 +1619,7 @@ async function editorPage(slug) {
         if (d < best) { best = d; at = i + 1; }
       }
     }
-    line.points.splice(at, 0, p);
-    line.belays = line.belays.map(b => ({ at: b.at >= at ? b.at + 1 : b.at, type: b.type }));
+    insertPoint(line, at, p);
     S.selPt = at;
     renderList(); renderSvg(); updateStatus(); updateHint();
   }
@@ -1428,17 +1628,176 @@ async function editorPage(slug) {
     const t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
   }
-  function removePoint(i) {
+  // point de la courbe (segments effectifs, normalisés) le plus proche de (px, py) en pixels : { k, t, dist (px image) }
+  function nearestOnCurve(segs, px, py) {
+    const at = (q, t) => {
+      const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+      return [(a * q.p0[0] + b * q.c1[0] + c * q.c2[0] + d * q.p1[0]) * S.W, (a * q.p0[1] + b * q.c1[1] + c * q.c2[1] + d * q.p1[1]) * S.H];
+    };
+    const dist = (q, t) => { const m = at(q, t); return Math.hypot(m[0] - px, m[1] - py); };
+    let best = null;
+    segs.forEach((q, k) => {
+      const N = 48;
+      let bt = 0, bd = Infinity;
+      for (let j = 0; j <= N; j++) { const d = dist(q, j / N); if (d < bd) { bd = d; bt = j / N; } }
+      let lo = Math.max(0, bt - 1 / N), hi = Math.min(1, bt + 1 / N); // affinage par recherche ternaire
+      for (let it = 0; it < 30; it++) {
+        const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+        if (dist(q, m1) < dist(q, m2)) hi = m2; else lo = m1;
+      }
+      const t = (lo + hi) / 2, d = dist(q, t);
+      if (!best || d < best.dist) best = { k, t, dist: d };
+    });
+    return best;
+  }
+  // Insertion sans déformation : de Casteljau coupe le segment en deux Bézier qui reproduisent exactement la courbe.
+  // Le nouveau nœud est lisse ; les deux voisins reçoivent, côté du nouveau point, la poignée de leur demi-segment
+  // (un voisin auto devient lisse avec ses poignées figées ; symétrique devient lisse, longueurs différentes ; angle reste angle).
+  function insertOnCurve(r, segs, hit) {
+    const l = r.line, q = segs[hit.k], t = hit.t;
+    const lerp = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const A = lerp(q.p0, q.c1), B = lerp(q.c1, q.c2), C = lerp(q.c2, q.p1), D = lerp(A, B), E = lerp(B, C), P = lerp(D, E);
+    const Pr = [r4(P[0]), r4(P[1])];
+    const rel = (a, o) => [a[0] - o[0], a[1] - o[1]];
+    const effFrom = effHandles(l, q.from, segs), effTo = effHandles(l, q.to, segs); // avant renumérotation
+    pushHistory();
+    insertPoint(l, q.to, Pr);
+    putNode(l, { at: q.to, type: 'smooth', in: fromPx(toPx(rel(D, Pr))), out: fromPx(toPx(rel(E, Pr))) });
+    const retarget = (idx, side, v, eff) => {
+      let nd = getNode(l, idx);
+      if (!nd) nd = putNode(l, { at: idx, type: 'smooth', in: eff.in, out: eff.out }); // auto -> lisse, poignées figées
+      else if (nd.type === 'symmetric') nd.type = 'smooth';
+      nd[side] = nonZero(v) || nd.type !== 'corner' ? fromPx(toPx(v)) : null;
+    };
+    retarget(q.from, 'out', rel(A, q.p0), effFrom);
+    retarget(q.to + 1, 'in', rel(C, q.p1), effTo);
+    normalizeNodes(l);
+    S.selPt = q.to;
+    renderList(); renderSvg(); updateStatus(); updateHint();
+  }
+  // Retire le point i de la voie sélectionnée (clic droit, Suppr) : relais et nœuds renumérotés ; les voisins gardent leurs poignées
+  function deletePoint(i) {
     const r = selRoute();
     if (!r || !r.line || i == null || !r.line.points[i]) return;
     pushHistory();
-    const l = r.line;
-    l.points.splice(i, 1);
-    l.belays = l.belays.filter(b => b.at !== i).map(b => ({ at: b.at > i ? b.at - 1 : b.at, type: b.type }));
-    if (!l.points.length) r.line = null;
+    removePoint(r.line, i);
+    if (!r.line.points.length) r.line = null;
     S.selPt = null; S.hoverPt = null;
     renderList(); renderSvg(); updateStatus(); updateHint();
   }
+  // ----- glisser une poignée -----
+  // auto : devient lisse, l'autre poignée figée à sa valeur effective (alignée) ; lisse : l'opposée reste alignée et garde sa
+  // longueur ; symétrique : l'opposée en miroir ; angle : seule la poignée tirée bouge. Alt : indépendante, le nœud devient angle.
+  // Pendant le glisser la courbe est recalculée localement à partir des segments du serveur (S.local) : pas de requête.
+  function startHandle(side) {
+    const r = selRoute(), i = S.selPt;
+    if (!r || !r.line || i == null || !r.line.points[i]) return null;
+    const l = r.line, segs = freshSegs(r), nd = getNode(l, i);
+    const eff = effHandles(l, i, segs);
+    const other = side === 'in' ? 'out' : 'in';
+    const base = nd ? { in: nd.in, out: nd.out } : eff;
+    return { r, i, side, other, base, otherLen: base[other] ? lenPx(base[other]) : 0, segs: segs ? JSON.parse(JSON.stringify(segs)) : null };
+  }
+  function dragHandle(d, ev) {
+    const l = d.r.line; if (!l || !l.points[d.i]) return;
+    const p = l.points[d.i], [x, y] = toNorm(ev);
+    const v = fromPx(toPx([x - p[0], y - p[1]]));
+    let nd = getNode(l, d.i);
+    if (!nd) nd = putNode(l, { at: d.i, type: 'smooth', in: d.base.in, out: d.base.out }); // auto -> lisse
+    if (ev.altKey) nd.type = 'corner';
+    nd[d.side] = v;
+    const n = l.points.length, hasOther = d.other === 'in' ? d.i > 0 : d.i < n - 1;
+    if (hasOther && nd.type === 'symmetric') nd[d.other] = fromPx(toPx(v).map(c => -c));
+    else if (hasOther && nd.type === 'smooth') {
+      const pv = toPx(v), pl = Math.hypot(pv[0], pv[1]);
+      if (pl > 1e-9) nd[d.other] = fromPx(pv.map(c => -c / pl * d.otherLen)); // sinon : direction inchangée
+    }
+    // courbe locale : seuls les segments voisins du nœud changent (les poignées d'un nœud ne touchent pas l'auto des voisins)
+    if (d.segs) {
+      const [a, b] = groupOf(l, d.i);
+      const so = d.segs.find(q => q.from === b), si = d.segs.find(q => q.to === a);
+      if (so) so.c1 = [so.p0[0] + (nd.out ? nd.out[0] : 0), so.p0[1] + (nd.out ? nd.out[1] : 0)];
+      if (si) si.c2 = [si.p1[0] + (nd.in ? nd.in[0] : 0), si.p1[1] + (nd.in ? nd.in[1] : 0)];
+      S.local = { id: d.r.id, key: lineKey(l), segs: d.segs, d: segsD(d.segs) };
+      S.dragHandle = true;
+    }
+    scheduleSvg(); updateStatus();
+  }
+
+  // ----- type du nœud -----
+  // Renvoie le nœud (ou null = auto) qu'il faut écrire pour que le point i prenne ce type SANS changer la forme de la courbe :
+  // les poignées effectives sont figées (symétrique : longueurs moyennées ; lisse : alignées sur la poignée « out »).
+  function nodeFor(l, i, type, segs) {
+    if (type === 'auto') return null;
+    const n = l.points.length, cur = getNode(l, i), eff = effHandles(l, i, segs);
+    const needIn = i > 0, needOut = i < n - 1;
+    let vin = cur ? cur.in : eff.in, vout = cur ? cur.out : eff.out;
+    if (type !== 'corner') {
+      if (needIn && !nonZero(vin)) vin = nonZero(eff.in) ? eff.in : fallbackHandle(l, i, 'in');
+      if (needOut && !nonZero(vout)) vout = nonZero(eff.out) ? eff.out : fallbackHandle(l, i, 'out');
+    }
+    if (!needIn) vin = null;
+    if (!needOut) vout = null;
+    if (type !== 'corner' && vin && vout) {
+      const pi = toPx(vin), po = toPx(vout), li = Math.hypot(pi[0], pi[1]), lo = Math.hypot(po[0], po[1]);
+      const dir = lo > 0 ? [po[0] / lo, po[1] / lo] : [-pi[0] / li, -pi[1] / li];
+      const lin = type === 'symmetric' ? (li + lo) / 2 : li, lout = type === 'symmetric' ? (li + lo) / 2 : lo;
+      vin = fromPx([-dir[0] * lin, -dir[1] * lin]); vout = fromPx([dir[0] * lout, dir[1] * lout]);
+    }
+    if (type === 'corner') { vin = nonZero(vin) ? vin : null; vout = nonZero(vout) ? vout : null; }
+    return { at: cur ? cur.at : i, type, in: vin, out: vout };
+  }
+  async function setNodeType(i, type, removeHandles) {
+    const r = selRoute();
+    if (!r || !r.line || i == null || !r.line.points[i]) return toast('Sélectionnez un point de la voie');
+    const l = r.line;
+    if (l.points.length < 2) return toast('Un nœud demande au moins deux points', 'warn');
+    if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+    const segs = await segsOf(r);
+    if (r.line !== l || S.selPt !== i || selRoute() !== r) return; // l'état a changé pendant l'attente du serveur
+    const cur = getNode(l, i);
+    const nd = removeHandles ? { at: cur ? cur.at : i, type: 'corner', in: null, out: null } : nodeFor(l, i, type, segs);
+    if (JSON.stringify(nd) === JSON.stringify(cur)) return;
+    pushHistory();
+    if (cur) dropNode(l, cur);
+    if (nd) putNode(l, nd);
+    renderSvg(); updateStatus(); updateHint();
+  }
+  function cycleNodeType(d) {
+    const r = selRoute(), i = S.selPt;
+    if (!r || !r.line || i == null || !r.line.points[i]) return toast('Sélectionnez un point de la voie');
+    const t = nodeType(r.line, i), nt = NODE_TYPES[(NODE_TYPES.indexOf(t) + d + NODE_TYPES.length) % NODE_TYPES.length];
+    setNodeType(i, nt).then(() => { if (nodeType(r.line || {}, i) === nt) toast('Nœud : ' + NODE_LABEL[nt].toLowerCase()); });
+  }
+  // icônes de la barre (SVG en trait, couleur du texte)
+  const NODE_ICONS = {
+    auto: () => [sv('circle', { cx: 8, cy: 8, r: 4.6 })],
+    smooth: () => [sv('rect', { x: 3.4, y: 3.4, width: 9.2, height: 9.2, rx: 3 })],
+    symmetric: () => [sv('rect', { x: 3.4, y: 3.4, width: 9.2, height: 9.2, rx: 3 }), sv('circle', { cx: 8, cy: 8, r: 1.6, fill: 'currentColor', stroke: 'none' })],
+    corner: () => [sv('path', { d: 'M8 2.6L13.4 8L8 13.4L2.6 8Z', 'stroke-linejoin': 'round' })],
+    none: () => [sv('path', { d: 'M2.5 13.5L13.5 2.5' }), sv('circle', { cx: 2.5, cy: 13.5, r: 1.6, fill: 'currentColor' }), sv('circle', { cx: 13.5, cy: 2.5, r: 1.6, fill: 'currentColor' })],
+  };
+  function initNodeBar() {
+    const mk = (key, label, title, fn, type) => h('button', { class: 'btn sm ib nb', type: 'button', 'data-nb': key, 'aria-pressed': type ? 'false' : null, title, 'aria-label': label, onclick: fn },
+      sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' }, ...NODE_ICONS[key]()),
+      h('span', { class: 'lb' }, label));
+    const hintTxt = { auto: 'tangente automatique', smooth: 'poignées alignées', symmetric: 'poignées alignées et de même longueur', corner: 'poignées indépendantes' };
+    el.nodeBtns = NODE_TYPES.map(t => mk(t, NODE_LABEL[t], `${NODE_LABEL[t]} : ${hintTxt[t]} (N : type suivant)`, () => setNodeType(S.selPt, t), true));
+    el.nodeNone = mk('none', 'Retirer les poignées', 'Retirer les poignées : angle sans poignées (segment droit)', () => setNodeType(S.selPt, 'corner', true));
+    el.nodeNone.querySelector('.lb').hidden = true;
+    el.nodeBar.replaceChildren(...el.nodeBtns, el.nodeNone);
+  }
+  // groupe de boutons visible seulement si un nœud de la voie sélectionnée est sélectionné
+  function syncNodeBar() {
+    const r = selRoute(), l = r && r.line;
+    const on = !!(l && l.photo === S.photoId && l.points.length >= 2 && S.selPt != null && l.points[S.selPt] && photo() && !S.hideLines);
+    el.nodeBar.hidden = !on;
+    if (!on) return;
+    const nd = getNode(l, S.selPt), t = nd ? nd.type : 'auto';
+    for (const b of el.nodeBtns) b.setAttribute('aria-pressed', String(b.dataset.nb === t));
+    el.nodeNone.disabled = t === 'corner' && !(nd && (nd.in || nd.out));
+  }
+
   function toggleBelay(i) {
     const r = selRoute();
     if (!r || !r.line || i == null || !r.line.points[i]) return toast('Survolez ou sélectionnez un point de la voie');
@@ -1472,7 +1831,7 @@ async function editorPage(slug) {
     ev.preventDefault();
     if (S.align || S.calib) return;
     const pt = ev.target.closest && ev.target.closest('[data-pt]');
-    if (pt) removePoint(+pt.dataset.pt);
+    if (pt) deletePoint(+pt.dataset.pt);
   });
   el.stage.addEventListener('pointerdown', ev => {
     if (!photo()) return;
@@ -1489,8 +1848,9 @@ async function editorPage(slug) {
     if (S.calib) { down.type = 'calib'; return; } // le clic est traité au relâchement
     if (S.align && curRef()) { down.type = 'align'; down.t0 = curRef().transform.slice(); down.p0 = toNorm(ev); return; }
     const t = ev.target.closest ? ev.target : ev.target.parentNode;
-    const pt = t.closest('[data-pt]'), bd = t.closest('[data-badge]'), gt = t.closest('[data-gtag]'), nt = t.closest('[data-ntag]');
-    if (nt) { down.type = 'ntag'; down.id = +nt.dataset.ntag; }
+    const pt = t.closest('[data-pt]'), bd = t.closest('[data-badge]'), gt = t.closest('[data-gtag]'), nt = t.closest('[data-ntag]'), hd = t.closest('[data-handle]');
+    if (hd) { down.type = 'handle'; down.h = startHandle(hd.dataset.handle); if (!down.h) down = null; }
+    else if (nt) { down.type = 'ntag'; down.id = +nt.dataset.ntag; }
     else if (pt) { down.type = 'pt'; down.idx = +pt.dataset.pt; S.selPt = down.idx; renderSvg(); }
     else if (bd) { down.type = 'badge'; down.id = +bd.dataset.badge; }
     else if (gt) { down.type = 'gtag'; down.id = +gt.dataset.gtag; }
@@ -1506,7 +1866,7 @@ async function editorPage(slug) {
     const dx = ev.clientX - down.x, dy = ev.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) > 3) {
       down.moved = true;
-      if (down.type === 'pt' || down.type === 'badge' || down.type === 'gtag' || down.type === 'ntag' || down.type === 'align') { pushHistory(); S.refKey = null; }
+      if (down.type === 'pt' || down.type === 'badge' || down.type === 'gtag' || down.type === 'ntag' || down.type === 'align' || down.type === 'handle') { pushHistory(); S.refKey = null; }
     }
     if (!down.moved) return;
     // glisser sur le fond (ou un tracé) déplace la vue ; un simple clic sans
@@ -1522,6 +1882,8 @@ async function editorPage(slug) {
       const [x, y] = toNorm(ev);
       r.transform = [r4(down.t0[0] + x - down.p0[0]), r4(down.t0[1] + y - down.p0[1]), down.t0[2], down.t0[3]];
       applyRef(); renderRefPanel(); updateStatus();
+    } else if (down.type === 'handle') {
+      dragHandle(down.h, ev);
     } else if (down.type === 'pt') {
       const r = selRoute(); if (!r || !r.line) return;
       const [x, y] = toNorm(ev);
@@ -1567,6 +1929,7 @@ async function editorPage(slug) {
     const d = down; down = null;
     if (!d) return;
     if (d.type === 'pt') { renderSvg(); updateHint(); return; }
+    if (d.type === 'handle') { S.dragHandle = false; renderSvg(); updateHint(); return; }
     if (d.type === 'badge' || d.type === 'gtag' || d.type === 'ntag') {
       if (!d.moved) selectRoute(d.id); else { renderForm(); renderSvg(); }
       return;
@@ -1583,7 +1946,7 @@ async function editorPage(slug) {
     addPoint(d.ev, d.shift);
   };
   el.stage.addEventListener('pointerup', endPointer);
-  el.stage.addEventListener('pointercancel', () => { down = null; el.stage.classList.remove('panning'); });
+  el.stage.addEventListener('pointercancel', () => { if (S.dragHandle) { S.dragHandle = false; renderSvg(); } down = null; el.stage.classList.remove('panning'); });
   el.stage.addEventListener('pointerleave', () => { if (S.hoverPt != null && !down) { S.hoverPt = null; renderSvg(); } });
 
   // ----- clavier -----
@@ -1615,7 +1978,7 @@ async function editorPage(slug) {
     if (k === '/') { ev.preventDefault(); if (S.sel != null) deselect(); showTab('routes'); el.filter.focus(); el.filter.select(); return; }
     if (k === 'Escape') {
       if (S.calib || S.align) { leaveModes(); return; }
-      if (S.buf) setBuf(''); else if (S.selPt != null) { S.selPt = null; renderSvg(); } else if (S.sel != null) deselect();
+      if (S.buf) setBuf(''); else if (S.selPt != null) { S.selPt = null; renderSvg(); updateHint(); } else if (S.sel != null) deselect();
       return;
     }
     if (k === 'Enter') {
@@ -1628,12 +1991,12 @@ async function editorPage(slug) {
       return;
     }
     if (k === 'Backspace' && S.buf) { ev.preventDefault(); setBuf(S.buf.slice(0, -1)); return; }
-    if (S.hideLines && (k === 'Delete' || k === 'Backspace' || k === 'b' || k === 'B' || k === 'g' || k === 'G')) {
+    if (S.hideLines && (k === 'Delete' || k === 'Backspace' || k === 'b' || k === 'B' || k === 'g' || k === 'G' || k === 'n' || k === 'N')) {
       ev.preventDefault(); return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
     }
     if (k === 'Delete' || k === 'Backspace') {
       ev.preventDefault();
-      removePoint(S.hoverPt != null ? S.hoverPt : S.selPt);
+      deletePoint(S.hoverPt != null ? S.hoverPt : S.selPt);
       return;
     }
     if (k === 'ArrowDown' || k === 'ArrowUp') {
@@ -1652,6 +2015,7 @@ async function editorPage(slug) {
     if (S.align && (k === ',' || k === '.')) { rotateKey(k === '.' ? 0.25 : -0.25); return; }
     if (k === 'g' || k === 'G') { resetGradePos(); return; }
     if (k === 'b' || k === 'B') { const i = S.hoverPt != null ? S.hoverPt : S.selPt; if (ev.shiftKey) cycleBelay(i); else toggleBelay(i); return; }
+    if (k === 'n' || k === 'N') { cycleNodeType(ev.shiftKey ? -1 : 1); return; }
     if (k === 'f' || k === 'F') { fit(); return; }
     if (k === '+' || k === '=') { zoomBy(1.3); return; }
     if (k === '-') { zoomBy(1 / 1.3); return; }
@@ -1941,6 +2305,7 @@ async function editorPage(slug) {
   }
 
   // ----- démarrage -----
+  initNodeBar();
   showTab('routes');
   loadPhoto();
   renderAll();

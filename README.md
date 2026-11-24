@@ -134,8 +134,10 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
 | Raccourci | Action |
 |---|---|
 | clic sur la photo | ajouter un point (du pied au sommet) à la voie sélectionnée |
-| `Maj`+clic | insérer un point sur le segment le plus proche |
-| glisser un point / la pastille | déplacer le point / le numéro (`label`) |
+| `Maj`+clic | insérer un point : près de la courbe, **sans la déformer** (le nouveau nœud est lisse, ses voisins gardent la forme) ; loin, sur le segment le plus proche |
+| glisser un point / la pastille | déplacer le point (ses poignées le suivent) / le numéro (`label`) |
+| glisser une poignée | courbe du nœud sélectionné (voir « Nœuds à poignées ») ; `Alt` : poignée indépendante, le nœud devient un angle |
+| `N`, `Maj`+`N` | type du nœud sélectionné suivant / précédent : auto, lisse, symétrique, angle (mêmes boutons sous la photo, plus « Retirer les poignées ») |
 | glisser la cotation | déplacer la cotation écrite sur le tracé (`grade_pos`) ; position calculée comme dans le PDF et le site |
 | glisser le nom | déplacer le nom écrit le long du tracé (`name_at`) ; case « Nom le long du tracé », côté et curseur dans le formulaire |
 | `G` | cotation de la voie sélectionnée : retour à la position automatique (bouton « Cotation : position auto ») |
@@ -156,7 +158,16 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
 | `Ctrl+S` | enregistrer |
 | `P` | afficher / masquer l'**aperçu PDF** fidèle du brouillon (voir ci-dessous ; aussi sur les pages Topo et Apparence) |
 | `?` | afficher / masquer l'aide des raccourcis (toutes les pages de l'éditeur) |
-| `?` | aide des raccourcis |
+
+### Nœuds à poignées
+
+Un point sélectionné montre ses poignées (traits fins, petits ronds de taille constante à l'écran ; en pointillé pour un
+nœud **auto**, dont elles sont lues sur la courbe calculée). Le marqueur indique le type : rond = auto, carré arrondi =
+lisse, carré arrondi pointé = symétrique, losange = angle. Tirer une poignée d'un nœud auto le rend lisse ; lisse :
+l'autre poignée reste alignée ; symétrique : elle suit en miroir ; angle : seule la poignée tirée bouge (`Alt` fait de
+n'importe quel nœud un angle). Changer le type (boutons sous la photo ou `N`) ne déforme jamais la courbe, sauf pour
+symétrique (longueurs moyennées) ou lisse depuis un angle non aligné. « Retirer les poignées » donne un angle sans
+poignées (segment droit). Insérer, supprimer ou annuler un point renumérote les nœuds ; rien n'est enregistré avant `Ctrl+S`.
 
 ### Images de référence
 
@@ -211,6 +222,15 @@ mon-topo/ topo.yaml  intro.md  sectors/01-xxx.yaml  images/
   vectoriels et identiques dans le PDF, le site, l'éditeur et l'aperçu PDF ; leur taille suit celle des pastilles
   (`text.badge`). Une **légende** liste sous la photo les seuls types utilisés (rien si seul le relais simple l'est ;
   absente si l'`overlay` n'est pas `full`). `topo check` refuse un type inconnu, un indice hors des points ou en double.
+  **Nœuds à poignées** : par défaut le tracé est lissé automatiquement ; `nodes` règle les poignées de certains points
+  (`at` : indice du point ; `in`/`out` : décalages relatifs, en coordonnées normalisées, côté point précédent / suivant) :
+  ```yaml
+  nodes:
+    - {at: 1, type: smooth, in: [0.01, 0.08], out: [-0.01, -0.10]}
+  ```
+  Types : `smooth` (poignées alignées), `symmetric` (alignées et de même longueur), `corner` (indépendantes ; sans
+  poignée, angle vif). Un point sans entrée est auto. `topo check` refuse un indice hors des points, un doublon, un
+  type inconnu ou une poignée manquante, et avertit si des poignées `smooth`/`symmetric` ne sont pas alignées.
   `grade_pos` (position de la cotation) et le **nom le long du tracé** :
   ```yaml
   line:

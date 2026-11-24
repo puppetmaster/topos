@@ -90,7 +90,9 @@ func PhotoScales(th *theme.Theme, p *model.Photo) Scales {
 // LineInput décrit un tracé tel qu'il est écrit dans le YAML (ou saisi dans
 // l'éditeur) : de quoi calculer sa géométrie finale.
 type LineInput struct {
-	Points   [][2]float64
+	Points [][2]float64
+	// Nodes : poignées imposées de certains points (nil : tous auto).
+	Nodes    []model.Node
 	Label    *[2]float64 // position imposée de la pastille, ou nil
 	Grade    string      // cotation de la voie (vide : « ? »)
 	GradePos *[2]float64 // position imposée de la cotation, ou nil
@@ -195,6 +197,32 @@ type LineGeom struct {
 	Relays []Relay
 }
 
+// GeomNodes convertit les nœuds du modèle en nœuds de géométrie. Un type
+// inconnu (Check le refuse) est traité comme corner : poignées prises telles quelles.
+func GeomNodes(nodes []model.Node) []geom.Node {
+	if len(nodes) == 0 {
+		return nil
+	}
+	out := make([]geom.Node, len(nodes))
+	for i, n := range nodes {
+		g := geom.Node{At: n.At, Kind: geom.KindCorner}
+		switch n.Type {
+		case model.NodeSmooth:
+			g.Kind = geom.KindSmooth
+		case model.NodeSymmetric:
+			g.Kind = geom.KindSymmetric
+		}
+		if n.In != nil {
+			g.In, g.HasIn = geom.Point{X: n.In[0], Y: n.In[1]}, true
+		}
+		if n.Out != nil {
+			g.Out, g.HasOut = geom.Point{X: n.Out[0], Y: n.Out[1]}, true
+		}
+		out[i] = g
+	}
+	return out
+}
+
 // Layout calcule la géométrie de tous les tracés d'une photo (aspect =
 // largeur/hauteur) : lissage, pastilles, et placement des cotations qui évite
 // les chevauchements entre elles. C'est la seule implémentation : le PDF, le
@@ -217,7 +245,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		for j, q := range l.Points {
 			pts[j] = geom.Point{X: q[0], Y: q[1]}
 		}
-		lv := LineView{Segs: geom.SmoothAspect(pts, aspect), Label: pts[0], Grade: l.Grade}
+		lv := LineView{Segs: geom.SmoothNodes(pts, GeomNodes(l.Nodes), aspect), Label: pts[0], Grade: l.Grade}
 		if lv.Grade == "" {
 			lv.Grade = "?"
 		}
@@ -264,7 +292,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			continue
 		}
 		routes = append(routes, r)
-		in = append(in, LineInput{Points: l.Points, Label: l.Label, Grade: r.Grade, GradePos: l.GradePos,
+		in = append(in, LineInput{Points: l.Points, Nodes: l.Nodes, Label: l.Label, Grade: r.Grade, GradePos: l.GradePos,
 			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize(),
 			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault()})
 	}

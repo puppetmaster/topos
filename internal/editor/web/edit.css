@@ -154,8 +154,9 @@ a.card:focus-visible { outline-offset: -2px; }
 #world img.ref { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 50% 50%; pointer-events: none; }
 #ov { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 #ov .hit { pointer-events: stroke; cursor: pointer; fill: none; stroke: transparent; }
-#ov .pt, #ov .badge { pointer-events: all; }
+#ov .pt, #ov .badge, #ov .hd { pointer-events: all; }
 #ov .pt { cursor: move; }
+#ov .hd { cursor: crosshair; }
 #ov .badge { cursor: grab; }
 #ov .ntag text { font-family: var(--font-title); font-weight: 700; text-anchor: start; dominant-baseline: alphabetic; pointer-events: all; cursor: grab; }
 #stage.aligning #ov .ntag, #stage.aligning #ov .ntag text { pointer-events: none; }
@@ -166,12 +167,22 @@ a.card:focus-visible { outline-offset: -2px; }
 
 /* barre sous la photo : zoom, saisie du numéro, avertissements, indication du mode (ne recouvre jamais la photo) */
 .stagebar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s3); min-height: 2.6rem; padding: var(--s1) var(--s3); background: var(--surface); border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
-.zoomgrp { display: inline-flex; align-items: center; gap: var(--s1); }
+.zoomgrp { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+/* type du nœud sélectionné : icônes seules (libellé accessible + infobulle), libellés visibles si la place le permet */
+.stagecol { container: stagecol / inline-size; }
+.nodegrp { display: inline-flex; align-items: center; gap: var(--s1); flex: none; padding-left: var(--s3); border-left: 1px solid var(--border); }
+.nodegrp .btn.nb { min-width: var(--ctl-h-sm); padding: 0 var(--s2); gap: var(--s1); }
+.nodegrp .btn.nb svg { flex: none; }
+.nodegrp .btn.nb .lb { display: none; }
+.nodegrp .btn.nb:last-child { margin-left: var(--s1); }
+/* étroit (aperçu PDF ouvert) : les boutons passent sur leur propre ligne, qui reste réservée pour que la photo ne saute pas */
+@container stagecol (max-width: 560px) { .nodegrp { flex: 1 1 100%; flex-wrap: wrap; padding-left: 0; border-left: 0; } .nodegrp[hidden] { display: inline-flex !important; visibility: hidden; } }
+@container stagecol (min-width: 1000px) { .nodegrp .btn.nb:not(:last-child) .lb { display: inline; } }
 .zoomgrp .zoom { min-width: 3.2rem; text-align: center; color: var(--fg); font-variant-numeric: tabular-nums; }
 .stagebar .buf { background: var(--accent); color: var(--accent-fg); padding: .1rem .7rem; border-radius: var(--r); font-weight: 700; font-size: 14px; }
 .chip.warnchip { display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); padding: 0 var(--s2); border: 1px solid var(--warn); border-radius: var(--r); background: transparent; color: var(--warn); font-size: 12px; font-weight: 600; }
 button.chip.warnchip { cursor: pointer; }
-.hint { flex: 1 1 14rem; min-width: 0; text-align: right; line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hint { flex: 1 1 9rem; min-width: 0; text-align: right; line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hint.mode { flex: 1 1 14rem; color: var(--accent-fg); background: var(--accent); padding: .2rem .7rem; border-radius: var(--r); font-weight: 600; text-align: left; }
 
 /* colonne de droite : onglets, une seule zone de défilement par onglet */

@@ -216,9 +216,12 @@ type Line struct {
 	Points [][2]float64 `yaml:"points"`
 	// Belays : relais intermédiaires (indices de points). Le dernier point est
 	// toujours un relais, dont Top donne le type.
-	Belays []Belay     `yaml:"belays,omitempty"`
-	Top    string      `yaml:"top,omitempty"`
-	Label  *[2]float64 `yaml:"label,omitempty"`
+	Belays []Belay `yaml:"belays,omitempty"`
+	// Nodes : poignées imposées de certains points (voir Node). Un point sans
+	// entrée est un nœud auto : tangente calculée sur les positions voisines.
+	Nodes []Node      `yaml:"nodes,omitempty"`
+	Top   string      `yaml:"top,omitempty"`
+	Label *[2]float64 `yaml:"label,omitempty"`
 	// GradePos place la cotation écrite sur le tracé ; par défaut au milieu du tracé.
 	GradePos *[2]float64 `yaml:"grade_pos,omitempty"`
 	// NameOnLine écrit le nom de la voie le long du tracé (du pied vers le haut).
@@ -278,6 +281,85 @@ func beNode(b Belay) *yaml.Node {
 		{Kind: yaml.ScalarNode, Tag: "!!str", Value: "at"}, {Kind: yaml.ScalarNode, Tag: "!!int", Value: fmt.Sprint(b.At)},
 		{Kind: yaml.ScalarNode, Tag: "!!str", Value: "type"}, {Kind: yaml.ScalarNode, Tag: "!!str", Value: b.Type},
 	}}
+}
+
+// Types de nœud (Node.Type). Un nœud auto n'a pas d'entrée : « auto » n'est pas
+// une valeur écrite.
+const (
+	NodeSmooth    = "smooth"    // poignées alignées, longueurs libres
+	NodeSymmetric = "symmetric" // alignées et de même longueur
+	NodeCorner    = "corner"    // poignées indépendantes
+)
+
+// NodeTypes liste les types de nœud valides.
+func NodeTypes() []string { return []string{NodeSmooth, NodeSymmetric, NodeCorner} }
+
+// ValidNodeType indique si t est un type de nœud valide.
+func ValidNodeType(t string) bool { return t == NodeSmooth || t == NodeSymmetric || t == NodeCorner }
+
+// Node : nœud à poignées au point At (indice dans Points) du tracé. In et Out
+// sont des décalages RELATIFS au point, en coordonnées normalisées (x fraction
+// de la largeur, y fraction de la hauteur) ; In côté point précédent, Out côté
+// point suivant. Nil = poignée absente. Pour smooth/symmetric, les poignées
+// d'un nœud intérieur sont obligatoires ; au premier point seul Out sert, au
+// dernier seul In (l'autre est toléré, ignoré au rendu, mais conservé). Pour
+// corner elles sont facultatives : absente = point de contrôle confondu avec le
+// nœud. YAML : { at: 1, type: smooth, in: [0.01, 0.08], out: [-0.01, -0.10] }.
+type Node struct {
+	At   int         `json:"at"`
+	Type string      `json:"type"`
+	In   *[2]float64 `json:"in"`
+	Out  *[2]float64 `json:"out"`
+}
+
+// UnmarshalYAML lit { at, type, in, out } de façon stricte : « at » est
+// obligatoire, toute autre clé est refusée.
+func (nd *Node) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return fmt.Errorf("ligne %d : nœud attendu ({ at, type, in, out })", n.Line)
+	}
+	var full struct {
+		At   *int        `yaml:"at"`
+		Type string      `yaml:"type"`
+		In   *[2]float64 `yaml:"in"`
+		Out  *[2]float64 `yaml:"out"`
+	}
+	if err := strictDecode(n, &full); err != nil {
+		return fmt.Errorf("ligne %d : nœud : %w", n.Line, err)
+	}
+	if full.At == nil {
+		return fmt.Errorf("ligne %d : nœud sans « at »", n.Line)
+	}
+	*nd = Node{At: *full.At, Type: full.Type, In: full.In, Out: full.Out}
+	return nil
+}
+
+// strictDecode décode n dans v en refusant les clés inconnues.
+func strictDecode(n *yaml.Node, v any) error {
+	b, err := yaml.Marshal(n)
+	if err != nil {
+		return err
+	}
+	return strictUnmarshal(b, v)
+}
+
+// MarshalYAML écrit le nœud en style flux, poignées à 4 décimales.
+func (nd Node) MarshalYAML() (any, error) { return nodeNode(nd), nil }
+
+func nodeNode(nd Node) *yaml.Node {
+	m := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle, Content: []*yaml.Node{
+		{Kind: yaml.ScalarNode, Tag: "!!str", Value: "at"}, {Kind: yaml.ScalarNode, Tag: "!!int", Value: fmt.Sprint(nd.At)},
+		{Kind: yaml.ScalarNode, Tag: "!!str", Value: "type"}, {Kind: yaml.ScalarNode, Tag: "!!str", Value: nd.Type},
+	}}
+	for _, h := range []struct {
+		k string
+		v *[2]float64
+	}{{"in", nd.In}, {"out", nd.Out}} {
+		if h.v != nil {
+			m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: h.k}, pairNode(*h.v))
+		}
+	}
+	return m
 }
 
 // EffNameSize renvoie le facteur de taille du nom (1 si absent).

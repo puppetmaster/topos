@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -141,7 +142,7 @@ type RefEdit struct {
 var (
 	sectorKeyOrder = []string{"name", "description", "approach", "orientation", "photos", "illustrations", "routes"}
 	routeKeyOrder  = []string{"num", "name", "grade", "description", "openers", "status", "length", "pitches", "line"}
-	lineKeyOrder   = []string{"photo", "points", "belays", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
+	lineKeyOrder   = []string{"photo", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references"}
 	illKeyOrder    = []string{"file", "caption", "credit"}
 	pitchKeyOrder  = []string{"grade", "length"}
@@ -782,6 +783,9 @@ func applyRoute(n *yaml.Node, r Route, nphotos int) error {
 			mapSet(ln, "belays", seq, lineKeyOrder)
 		}
 	}
+	if err := setNodes(ln, l.Nodes, len(l.Points)); err != nil {
+		return err
+	}
 	if l.Top != "" && !belay.Valid(l.Top) {
 		return fmt.Errorf("type de relais %q inconnu", l.Top)
 	}
@@ -871,10 +875,13 @@ func fmtNum(x float64) string {
 // Round4 arrondit à 4 décimales.
 func Round4(x float64) float64 { return math.Round(x*1e4) / 1e4 }
 
+// Round6 arrondit à 6 décimales (précision des coordonnées renvoyées par l'API).
+func Round6(x float64) float64 { return math.Round(x*1e6) / 1e6 }
+
 // fmtFloat formate un flottant YAML ; les entiers gardent ".0" pour rester
 // des !!float (sinon yaml.v3 écrirait une étiquette explicite).
 func fmtFloat(x float64) string {
-	s := strconv.FormatFloat(Round4(x), 'f', -1, 64)
+	s := strconv.FormatFloat(Round4(x)+0, 'f', -1, 64)
 	if !strings.Contains(s, ".") {
 		s += ".0"
 	}
@@ -925,6 +932,71 @@ func setPoints(ln *yaml.Node, pts [][2]float64) {
 		seq.Content = append(seq.Content, pairNode(p))
 	}
 	mapSet(ln, "points", seq, lineKeyOrder)
+}
+
+// setNodes écrit nodes (style flux, 4 décimales, triés par indice). nil = ne pas
+// toucher à la clé existante (client qui ignore les nœuds) ; elle doit alors
+// rester cohérente avec les npoints points, sinon erreur : jamais de nœud
+// orphelin ni de perte silencieuse. Liste vide : clé retirée. Liste inchangée
+// (aux arrondis près) : nœud YAML non touché, commentaires compris.
+func setNodes(ln *yaml.Node, nodes []Node, npoints int) error {
+	if nodes == nil {
+		_, cur := mapGet(ln, "nodes")
+		if cur == nil || cur.Kind != yaml.SequenceNode {
+			return nil
+		}
+		for _, c := range cur.Content {
+			var old Node
+			if err := c.Decode(&old); err != nil {
+				return invalidf("nodes illisible : %v", err)
+			}
+			if old.At < 0 || old.At >= npoints {
+				return invalidf("le nœud %d n'a plus de point : envoyez « nodes » avec les points modifiés", old.At)
+			}
+		}
+		return nil
+	}
+	list := append([]Node(nil), nodes...)
+	sort.SliceStable(list, func(i, j int) bool { return list[i].At < list[j].At })
+	for _, is := range CheckNodes(list, npoints, 0) {
+		if !is.Warning {
+			return invalidf("%s", is.Msg)
+		}
+	}
+	if len(list) == 0 {
+		mapDel(ln, "nodes")
+		return nil
+	}
+	if _, cur := mapGet(ln, "nodes"); cur != nil && cur.Kind == yaml.SequenceNode && len(cur.Content) == len(list) {
+		same := true
+		for i, c := range cur.Content {
+			var old Node
+			if err := c.Decode(&old); err != nil || !sameNode(old, list[i]) {
+				same = false
+				break
+			}
+		}
+		if same {
+			return nil
+		}
+	}
+	seq := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+	for _, nd := range list {
+		seq.Content = append(seq.Content, nodeNode(nd))
+	}
+	mapSet(ln, "nodes", seq, lineKeyOrder)
+	return nil
+}
+
+// sameNode compare deux nœuds aux arrondis d'écriture près (4 décimales).
+func sameNode(a, b Node) bool {
+	same := func(p, q *[2]float64) bool {
+		if p == nil || q == nil {
+			return p == q
+		}
+		return Round4(p[0]) == Round4(q[0]) && Round4(p[1]) == Round4(q[1])
+	}
+	return a.At == b.At && a.Type == b.Type && same(a.In, b.In) && same(a.Out, b.Out)
 }
 
 // ---- utilitaires yaml.Node ----
