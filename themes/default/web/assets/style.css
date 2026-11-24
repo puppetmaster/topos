@@ -97,10 +97,13 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .chip[aria-pressed="true"] { background: var(--c); color: var(--t); }
 .chip:focus-visible, .badge:focus-visible, .route:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .photo { margin: 0 0 1rem; }
-.photo-wrap { position: relative; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); background: #888; container-type: inline-size; }
+.photo-wrap { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; position: relative; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); background: #888; container-type: inline-size; }
 .photo-wrap img { width: 100%; height: 100%; object-fit: cover; }
-.overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .line path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: opacity .15s; }
+.line .halo, .line .stroke { pointer-events: none; }
+/* zone de contact invisible, plus large que le trait (souris et doigt) */
+.line .hit { stroke: transparent; stroke-width: 22px; pointer-events: stroke; }
 .line .halo { stroke: var(--halo); stroke-width: 6.5px; }
 .line .stroke { stroke: var(--c); stroke-width: 3.2px; }
 .line .halo.dotted { stroke-dasharray: 0.1 9; stroke-width: 8px; }
@@ -119,6 +122,7 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .photo-wrap .line.is-active .stroke { stroke-width: 5px; }
 .badge.is-active { transform: translate(-50%, -50%) scale(1.3); z-index: 2; }
 .photo-wrap.is-filtering .line.is-off, .photo-wrap.is-filtering .relay.is-off, .photo-wrap.is-filtering .badge.is-off, .photo-wrap.is-filtering .grade-tag.is-off, .photo-wrap.is-filtering .name-tag.is-off { opacity: .08; pointer-events: none; }
+.photo-wrap .line.is-off .hit, .photo-wrap .name-tag.is-off text { pointer-events: none; }
 
 /* overlay: badges | none — tracés présents mais masqués ; révélés (voie active) au survol, au toucher ou au focus.
    Sans JS rien n'est affiché. visibility (et non opacity) : pas de focus ni de survol sur un élément masqué. */
@@ -169,6 +173,7 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 
 /* impression */
 @media print {
+  .route-tip { display: none !important; }
   :root { --bg: #fff; --surface: #fff; --fg: #000; --muted: #444; --halo: #fff; }
   body { font-size: 10pt; }
   .site-header, .chips, .hint, .pager, .tools, .skip, .site-footer, .button { display: none !important; }
@@ -195,11 +200,22 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 @media print { .illustrations { break-inside: avoid; } .illustration img { max-height: 8cm; box-shadow: none; } }
 
 /* Cotation écrite sur le tracé : manuscrite, couleur de la voie, halo blanc. */
-.grade-tag { position: absolute; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; color: var(--c); font: 700 calc(clamp(.7rem, 1.75cqw, 1.2rem) * var(--grade-scale, 1))/1 var(--font-title); -webkit-text-stroke: .22em #fff; paint-order: stroke fill; transition: opacity .15s, transform .15s; }
+.grade-tag { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; color: var(--c); font: 700 calc(clamp(.7rem, 1.75cqw, 1.2rem) * var(--grade-scale, 1))/1 var(--font-title); -webkit-text-stroke: .22em #fff; paint-order: stroke fill; transition: opacity .15s, transform .15s; }
 .grade-tag.is-active { transform: translate(-50%, -50%) scale(1.2); z-index: 2; }
 
 /* Nom de la voie écrit le long du tracé (SVG textPath) : même style que la cotation.
    Le corps (font-size) est un attribut en unités du viewBox, pour suivre l'échelle de la photo. */
-.name-tag { pointer-events: none; transition: opacity .15s; }
-.name-tag .name-path { fill: none; stroke: none; }
+.name-tag { transition: opacity .15s; }
+.name-tag .name-path { fill: none; stroke: none; pointer-events: none; }
 .name-tag text { fill: var(--c); font-family: var(--font-title); font-weight: 700; stroke: #fff; stroke-width: .22em; stroke-linejoin: round; paint-order: stroke fill; white-space: pre; }
+
+/* Infobulle de voie (créée par topo.js, clonée depuis la fiche de la liste). La transition est coupée par la règle
+   prefers-reduced-motion plus haut. Souris : insensible au pointeur ; tactile : active (lien « Voir dans la liste »). */
+.route-tip { position: fixed; left: 0; top: 0; z-index: 30; width: max-content; max-width: min(320px, 90vw); padding: .55rem .8rem .5rem; background: var(--surface); color: var(--fg); border-radius: 10px; border-bottom: 3px solid var(--c, var(--border)); box-shadow: 0 0 0 1px var(--border), var(--shadow), 0 8px 24px rgb(0 0 0 / .18); font-size: .9rem; line-height: 1.4; pointer-events: none; opacity: 0; transition: opacity .12s; }
+.route-tip.is-open { opacity: 1; }
+.route-tip.is-touch { pointer-events: auto; }
+.route-tip .route-head { gap: .5rem; }
+.route-tip .route-name { font-size: 1rem; }
+.route-tip .route-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; font-size: .88rem; }
+.route-tip .route-foot { flex-wrap: wrap; font-size: .8rem; }
+.route-tip-go { display: inline-block; margin-top: .35rem; font-size: .82rem; }

@@ -180,3 +180,55 @@ func TestSiteOutputDropsInnerSymlinks(t *testing.T) {
 		t.Errorf("la cible du lien a été écrasée : %q", b)
 	}
 }
+
+// Infobulle de voie : chemin de contact `.hit` dans chaque tracé, libellés passés au JS par data-*
+// (pas de script en ligne), libellé de l'aide tactile à jour, feuille de style et script publiés.
+func TestSectorTooltipMarkup(t *testing.T) {
+	topo, err := model.Load(filepath.Join("..", "..", "..", "examples", "bouilland"))
+	if err != nil {
+		t.Skipf("exemple indisponible : %v", err)
+	}
+	th, err := theme.Load(topo.Dir, topo.Theme, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "site")
+	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+	defer func() { _ = cache.Close() }()
+	rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, Logf: func(string, ...any) {}}
+	if err := (Renderer{}).Render(context.Background(), rc); err != nil {
+		t.Fatal(err)
+	}
+	pages, _ := filepath.Glob(filepath.Join(out, "secteurs", "*.html"))
+	if len(pages) == 0 {
+		t.Fatal("aucune page secteur")
+	}
+	found := false
+	for _, p := range pages {
+		b, _ := os.ReadFile(p)
+		s := string(b)
+		if strings.Contains(s, `class="line"`) {
+			found = true
+			if !strings.Contains(s, `<path class="hit" d="`) {
+				t.Errorf("%s : chemin .hit absent des tracés", p)
+			}
+		}
+		if !strings.Contains(s, `data-see-in-list="`) || strings.Contains(s, `data-see-in-list=""`) {
+			t.Errorf("%s : data-see-in-list absent ou vide", p)
+		}
+	}
+	if !found {
+		t.Skip("aucun tracé dans l'exemple")
+	}
+	css, _ := os.ReadFile(filepath.Join(out, "assets", "style.css"))
+	js, _ := os.ReadFile(filepath.Join(out, "assets", "topo.js"))
+	if !strings.Contains(string(css), ".route-tip") || !strings.Contains(string(js), "route-tip") {
+		t.Error("infobulle absente de style.css ou topo.js")
+	}
+	for _, lang := range []string{"fr", "en"} {
+		l := labels(lang)
+		if l["see_in_list"] == "" || l["tap_hint"] == "" {
+			t.Errorf("labels %s : see_in_list ou tap_hint manquant", lang)
+		}
+	}
+}

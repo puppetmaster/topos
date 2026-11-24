@@ -237,6 +237,10 @@ mon-topo/ topo.yaml  intro.md  sectors/01-xxx.yaml  images/
   révèlent rien. Dans l'**éditeur**, les tracés sont toujours dessinés (ils doivent rester modifiables) ; le
   onglet « Secteur » a un sélecteur « Superposition » (annulable, enregistré par `Ctrl+S`) et un avertissement
   « Tracés masqués dans le PDF et le site » (dans la barre sous la photo) quand l'overlay n'est pas `full`. `topo check` refuse toute autre valeur.
+  **Infobulle de voie sur le site** (JavaScript, amélioration progressive) : souris, survol d'un tracé, d'une pastille ou
+  d'un nom/cotation ; clavier, focus d'une pastille (Échap ferme) ; tactile, **appui court** (l'infobulle reste ouverte, un
+  tap ailleurs la ferme) ; **appui long** (~450 ms) ou lien « Voir dans la liste » : épingle la voie et défile jusqu'à sa
+  fiche. Son contenu est le clone de la fiche de la liste (aucune donnée en double).
 - **Taille du texte sur les tracés** (cotations, noms, pastilles numérotées) : des **facteurs multiplicatifs** (1 = taille
   de base, bornes 0,3 à 3), à trois niveaux ; le plus précis l'emporte et les facteurs se multiplient
   (thème × photo × voie, la voie ne portant que le nom).

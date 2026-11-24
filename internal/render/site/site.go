@@ -565,7 +565,7 @@ func labels(lang string) map[string]string {
 			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
 			"no_result": "Aucune voie ne correspond.", "published": "Parution", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
-			"panorama": "Vue d'ensemble", "belay_legend": "Légende des relais", "illustrations": "Illustrations", "tap_hint": "Touchez une voie pour la mettre en évidence.",
+			"panorama": "Vue d'ensemble", "belay_legend": "Légende des relais", "illustrations": "Illustrations", "tap_hint": "Touchez une voie pour voir ses infos, appui long pour la retrouver dans la liste.", "see_in_list": "Voir dans la liste",
 		}
 	}
 	return map[string]string{
@@ -576,7 +576,7 @@ func labels(lang string) map[string]string {
 		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
 		"no_result": "No matching route.", "published": "Published", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
-		"panorama": "Overview", "belay_legend": "Belay legend", "illustrations": "Illustrations", "tap_hint": "Tap a route to highlight it.",
+		"panorama": "Overview", "belay_legend": "Belay legend", "illustrations": "Illustrations", "tap_hint": "Tap a route to see its info, long-press to find it in the list.", "see_in_list": "See in list",
 	}
 }
 

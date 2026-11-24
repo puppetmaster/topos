@@ -6,7 +6,7 @@
 <body class="sector">
 {{template "header" .}}
 {{with .Sector}}
-<main id="main" class="wrap wide">
+<main id="main" class="wrap wide" data-see-in-list="{{$.Labels.see_in_list}}">
   {{if .BelaySprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.BelaySprite}}</svg>{{end}}
   <header class="sector-head">
     <h1>{{.Name}}</h1>
@@ -24,7 +24,7 @@
     <div class="photo-wrap{{$p.OverlayClass}}" style="aspect-ratio:{{$p.Image.W}} / {{$p.Image.H}};--grade-scale:{{$p.Scale $p.GradeScale}};--badge-scale:{{$p.Scale $p.BadgeScale}}">
       <img src="{{rel $.Root $p.Image.Src}}" srcset="{{relset $.Root $p.Image.Srcset}}" sizes="(min-width: 1250px) 1200px, 100vw" width="{{$p.Image.W}}" height="{{$p.Image.H}}" alt="{{$p.Image.Alt}}"{{if gt $i 0}} loading="lazy"{{else}} fetchpriority="high"{{end}}>
       <svg class="overlay" viewBox="0 0 {{$p.VBW}} {{$p.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        {{range $p.Lines}}<g class="line" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path class="halo{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/><path class="stroke{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/></g>
+        {{range $p.Lines}}<g class="line" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path class="halo{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/><path class="stroke{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/><path class="hit" d="{{.Path}}"/></g>
         {{if .NamePath}}<g class="name-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path id="name-{{.RouteID}}" class="name-path" d="{{.NamePath}}"/><text font-size="{{printf "%.2f" .NameFont}}"><textPath href="#name-{{.RouteID}}" startOffset="50%" text-anchor="middle">{{.NameText}}</textPath></text></g>{{end}}
         {{end}}
       </svg>

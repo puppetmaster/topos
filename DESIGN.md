@@ -275,6 +275,9 @@ en italique ; filet de 1 pt de la couleur de bande.
   Survol/tap d'une voie dans la liste ↔ mise en évidence du tracé (les autres
   s'estompent) et inversement ; filtre par bande de cotation ; lien direct
   `#voie-12` ; navigation secteur précédent/suivant ;
+  infobulle de voie (`div.route-tip` créée par `topo.js`, clone de la fiche `li.route`, libellés via `data-see-in-list` sur
+  `main`) : souris = survol, tactile = appui court (`pointer*`, appui long 450 ms / tolérance 10 px = épingle + défilement,
+  clic suivant neutralisé), clavier = focus-visible + Échap ; chaque `g.line` porte un `path.hit` invisible de 22 px ;
 - `voies.html` : index de toutes les voies, recherche instantanée et tri ;
 - images responsives (`srcset` 800/1600/2400 px), `loading=lazy` ;
 - mobile d'abord, mode sombre automatique, CSS d'impression ;
