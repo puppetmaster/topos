@@ -1,7 +1,6 @@
 {
   "skip_paths": ["path1"],
   "path_num": {"path13": "10", "path14": "11", "path26": "23", "path26-7": "24", "path26-7-6": "25"},
-  "prepend": {"10": {"path": "path12"}, "11": {"path": "path12"}},
   "label_pref": {"23": "small", "24": "small", "25": "small"},
   "name_on_line": ["12"],
   "missing": {"9": {"name": "?", "grade": "5c", "description": "À compléter (voie absente de l'ancien topo)."}},

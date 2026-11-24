@@ -345,7 +345,7 @@ def main():
     s.add_argument('--csv', required=True); s.add_argument('--name', required=True)
     s.add_argument('--photo-file', required=True); s.add_argument('--credit', default='')
     s.add_argument('--description', default=''); s.add_argument('--orientation', default='')
-    s.add_argument('--overrides'); s.add_argument('--no-title', action='store_true', default=True)
+    s.add_argument('--overrides'); s.add_argument('--no-title', action='store_true', help='ne pas écrire le titre (déjà peint dans la photo)')
     s.add_argument('--no-grade-pos', action='store_true')
     a = ap.parse_args()
     {'photo': cmd_photo, 'sector': cmd_sector}[a.cmd](a)
