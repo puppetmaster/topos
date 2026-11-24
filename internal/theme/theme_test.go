@@ -268,3 +268,57 @@ func TestThemeTextScale(t *testing.T) {
 		}
 	}
 }
+
+func TestCloseReleasesUserTheme(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "theme.yaml"), []byte("name: Test\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "extra.txt"), []byte("ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	th, err := Load(dir, ".", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := th.ReadFile("extra.txt"); err != nil || string(b) != "ok" {
+		t.Fatalf("lecture avant Close : %q %v", b, err)
+	}
+	if err := th.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := th.ReadFile("extra.txt"); err == nil {
+		t.Fatal("lecture après Close : le dossier est encore ouvert")
+	}
+	if err := th.Close(); err != nil { // idempotent
+		t.Fatal(err)
+	}
+}
+
+func TestThemeBelayDefault(t *testing.T) {
+	th, err := Load(t.TempDir(), "default", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Belay.Default != "relais" || th.BelayDefault() != "relais" {
+		t.Errorf("défaut embarqué : %+v", th.Belay)
+	}
+	topo := t.TempDir()
+	for _, id := range []string{"relais", "moulinette", "rappel", "chaine", "non_relie", "arbre", "sommet", "a_equiper"} {
+		writeTheme(t, filepath.Join(topo, "th"), map[string]string{"theme.yaml": "belay:\n  default: " + id + "\n"})
+		th, err := Load(topo, "th", false)
+		if err != nil || th.BelayDefault() != id {
+			t.Errorf("%s : %v", id, err)
+		}
+	}
+	for _, v := range []string{"lune", "\"\"", "Relais", "\"x}</style>\""} {
+		writeTheme(t, filepath.Join(topo, "bad"), map[string]string{"theme.yaml": "belay:\n  default: " + v + "\n"})
+		if _, err := Load(topo, "bad", false); err == nil || !strings.Contains(err.Error(), "belay.default") {
+			t.Errorf("belay.default = %s accepté (%v)", v, err)
+		}
+	}
+	writeTheme(t, filepath.Join(topo, "bad"), map[string]string{"theme.yaml": "belay:\n  defaut: rappel\n"})
+	if _, err := Load(topo, "bad", false); err == nil {
+		t.Error("clé inconnue acceptée")
+	}
+}

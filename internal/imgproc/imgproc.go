@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"image"
+	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
 	"io"
@@ -19,6 +20,7 @@ import (
 	"sync"
 
 	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/webp"
 
 	"github.com/puppetmaster/topos/internal/safefs"
 )

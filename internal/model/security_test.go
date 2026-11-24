@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/puppetmaster/topos/internal/imgproc"
+	"github.com/puppetmaster/topos/internal/safefs"
 	"github.com/puppetmaster/topos/internal/testimg"
 )
 
@@ -227,5 +228,23 @@ func TestLoadRefusesHugeImage(t *testing.T) {
 	_, err := Load(dir)
 	if !errors.Is(err, imgproc.ErrTooLarge) {
 		t.Fatalf("Load = %v ; attendu image trop grande", err)
+	}
+}
+
+// topo.yaml ne doit pas pouvoir être un lien vers un fichier extérieur.
+func TestLoadRejectsEscapingTopoYAML(t *testing.T) {
+	base := t.TempDir()
+	dir := filepath.Join(base, "topo")
+	if err := os.MkdirAll(filepath.Join(dir, "sectors"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(base, "secret.yaml")
+	write(t, outside, "title: secret\n")
+	if err := os.Symlink(outside, filepath.Join(dir, "topo.yaml")); err != nil {
+		t.Skipf("symlink indisponible : %v", err)
+	}
+	_, err := Load(dir)
+	if err == nil || !errors.Is(err, safefs.ErrEscape) {
+		t.Fatalf("Load = %v ; ErrEscape attendu", err)
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/puppetmaster/topos/internal/testimg"
 )
 
 func TestCheckReferences(t *testing.T) {
@@ -20,8 +22,8 @@ func TestCheckReferences(t *testing.T) {
 		}
 	}
 	write("topo.yaml", "title: T\ncover: images/a.jpg\n")
-	write("images/a.jpg", "x")
-	write("images/refs/ok.jpg", "x")
+	write("images/a.jpg", string(testimg.BombPNG(1, 1)))
+	write("images/refs/ok.jpg", string(testimg.BombPNG(1, 1)))
 	write("sectors/01-a.yaml", `name: A
 photos:
   - id: main
@@ -71,7 +73,7 @@ func TestCheckOverlay(t *testing.T) {
 		}
 	}
 	write("topo.yaml", "title: T\ncover: a.jpg\n")
-	write("a.jpg", "x")
+	write("a.jpg", string(testimg.BombPNG(1, 1)))
 	write("sectors/01-a.yaml", `name: A
 photos:
   - id: p1
@@ -116,7 +118,7 @@ func TestCheckNameOnLine(t *testing.T) {
 		}
 	}
 	write("topo.yaml", "title: T\ncover: a.jpg\n")
-	write("a.jpg", "x")
+	write("a.jpg", string(testimg.BombPNG(1, 1)))
 	write("sectors/01-a.yaml", `name: A
 photos:
   - id: p
@@ -139,5 +141,36 @@ routes:
 	}
 	if len(msgs) != 3 || !strings.Contains(msgs[0], "voie \"2\"") || !strings.Contains(msgs[1], "voie \"3\"") || !strings.Contains(msgs[2], "name_side \"top\"") {
 		t.Fatalf("erreurs : %q", msgs)
+	}
+}
+
+func TestCheckRejectsBadImageFormat(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "sectors"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "images"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(rel, s string) {
+		if err := os.WriteFile(filepath.Join(dir, rel), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("topo.yaml", "title: T\ncover: images/a.jpg\n")
+	write("images/a.jpg", "pas une image")
+	write("sectors/01-a.yaml", "name: A\nroutes: []\n")
+	topo, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, is := range topo.Check() {
+		if !is.Warning && strings.Contains(is.Msg, "image illisible") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("format invalide non signalé : %+v", topo.Check())
 	}
 }

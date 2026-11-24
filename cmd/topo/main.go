@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/puppetmaster/topos/internal/editor"
 	"github.com/puppetmaster/topos/internal/imgproc"
@@ -152,6 +153,7 @@ func cmdBuild(args []string) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = th.Close() }()
 	outDir := *out
 	if outDir == "" {
 		outDir = filepath.Join(t.Dir, "build")
@@ -246,6 +248,17 @@ func cmdServe(args []string) error {
 	})
 }
 
+// titleWords met une majuscule à chaque mot (strings.Title est déprécié).
+func titleWords(s string) string {
+	words := strings.Fields(s)
+	for i, w := range words {
+		r := []rune(w)
+		r[0] = unicode.ToUpper(r[0])
+		words[i] = string(r)
+	}
+	return strings.Join(words, " ")
+}
+
 func cmdInit(args []string) error {
 	if len(args) != 1 {
 		return fmt.Errorf("usage : topo init <dir>")
@@ -254,7 +267,7 @@ func cmdInit(args []string) error {
 	if _, err := os.Stat(filepath.Join(dir, "topo.yaml")); err == nil {
 		return fmt.Errorf("%s/topo.yaml existe déjà", dir)
 	}
-	title := strings.Title(strings.ReplaceAll(filepath.Base(dir), "-", " ")) //nolint:staticcheck
+	title := titleWords(strings.ReplaceAll(filepath.Base(dir), "-", " "))
 	files := map[string]string{
 		"topo.yaml": fmt.Sprintf(`title: %s
 subtitle: Falaise
@@ -271,7 +284,7 @@ intro: intro.md
 pdf: { paper: a4, orientation: landscape }
 `, title, "2025-01"),
 		"intro.md":                        "Présentation de la falaise, accès, conseils.\n",
-		"sectors/01-premier-secteur.yaml": sectorTemplate("Premier secteur"),
+		"sectors/01-premier-secteur.yaml": model.SectorTemplate("Premier secteur", true),
 		"images/.gitkeep":                 "",
 	}
 	root, err := safefs.OpenDir(dir)
@@ -289,48 +302,15 @@ pdf: { paper: a4, orientation: landscape }
 	return nil
 }
 
-func sectorTemplate(name string) string {
-	return fmt.Sprintf(`name: %s
-description: |
-  Description du secteur (Markdown).
-photos:
-  - id: main
-    file: ../images/photo.jpg
-routes:
-  - num: "1"
-    name: Première voie
-    grade: 5a
-    description: Description courte.
-    openers: [Nom Prénom]
-    line:
-      photo: main
-      points: [[0.30, 0.95], [0.32, 0.60], [0.33, 0.20]]
-`, name)
-}
-
 func cmdNewSector(args []string) error {
 	if len(args) < 2 {
 		return fmt.Errorf("usage : topo new-sector <dir> <nom>")
 	}
 	dir, name := args[0], strings.Join(args[1:], " ")
-	slug := model.Slugify(name)
-	if slug == "" {
-		return fmt.Errorf("nom de secteur invalide")
-	}
-	existing, _ := filepath.Glob(filepath.Join(dir, "sectors", "*.y*ml"))
-	rel := filepath.ToSlash(filepath.Join("sectors", fmt.Sprintf("%02d-%s.yaml", len(existing)+1, slug)))
-	path := filepath.Join(dir, filepath.FromSlash(rel))
-	root, err := safefs.OpenDir(dir)
+	rel, err := model.CreateSector(dir, name, true)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = root.Close() }() // rien en attente d'écriture
-	if _, err := root.Lstat(rel); err == nil {
-		return fmt.Errorf("%s existe déjà", path)
-	}
-	if err := safefs.WriteFile(root, rel, []byte(sectorTemplate(name)), 0o644); err != nil {
-		return err
-	}
-	fmt.Println("créé", path)
+	fmt.Println("créé", filepath.Join(dir, filepath.FromSlash(rel)))
 	return nil
 }

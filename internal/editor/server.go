@@ -5,7 +5,7 @@ package editor
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha1"
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
 	"encoding/hex"
@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
@@ -69,12 +70,15 @@ type Server struct {
 
 	trigger chan struct{}
 	done    chan struct{}
+	wg      sync.WaitGroup
 
 	subMu sync.Mutex
 	subs  map[chan string]struct{}
 
 	pdfMu   sync.Mutex
 	pdfPath string
+
+	prev previewState // aperçu PDF du brouillon (voir preview_api.go)
 
 	allowedHosts map[string]bool // éditeur : jamais de requête avec un autre Host
 	previewHosts map[string]bool // aperçu : idem
@@ -84,14 +88,19 @@ type Server struct {
 	secMu        sync.Map // chemin du secteur -> *sync.Mutex
 	cache        *imgproc.Cache
 
-	// tailles de texte du thème, mises en cache à chaque reconstruction :
+	// cache de Topo + Theme : un chargement par serveur, invalidé à chaque écriture.
+	loadMu      sync.Mutex
+	cachedTopo  *model.Topo
+	cachedTheme *theme.Theme
+
+	// tailles de texte du thème, mises à chaque reconstruction :
 	// /api/smooth est appelé à chaque déplacement de point et ne doit pas
 	// recharger tout le topo (lecture des YAML, dimensions des images).
 	textMu   sync.RWMutex
 	textDefs *theme.Text
 }
 
-// themeText renvoie les tailles de texte du thème (cache, sinon chargement).
+// themeText renvoie les tailles de texte du thème (depuis le cache du serveur).
 func (s *Server) themeText() (theme.Text, error) {
 	s.textMu.RLock()
 	c := s.textDefs
@@ -116,7 +125,10 @@ func (s *Server) setThemeText(t theme.Text) {
 // tokenCookiePrefix préfixe le cookie (HttpOnly, SameSite=Strict) qui porte le
 // jeton ; le port d'écoute y est ajouté (les cookies ne sont pas isolés par
 // port : deux instances sur le même hôte ne doivent pas partager le leur).
-const tokenCookiePrefix = "topo_token_"
+const (
+	tokenCookiePrefix = "topo_token_"
+	maxSubscribers    = 256 // flux SSE simultanés
+)
 
 func tokenCookieName(port string) string { return tokenCookiePrefix + port }
 
@@ -134,7 +146,11 @@ func New(opts Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	if st, err := os.Stat(filepath.Join(dir, "topo.yaml")); err != nil || st.IsDir() {
+	topoPath, err := safefs.Resolve(dir, dir, "topo.yaml")
+	if err != nil {
+		return nil, fmt.Errorf("%s ne contient pas de topo.yaml : %w", dir, err)
+	}
+	if st, err := os.Stat(topoPath); err != nil || st.IsDir() {
 		return nil, fmt.Errorf("%s ne contient pas de topo.yaml", dir)
 	}
 	logf := opts.Logf
@@ -143,7 +159,7 @@ func New(opts Options) (*Server, error) {
 	}
 	// Le cache vit dans le dossier de cache de l'utilisateur ; à défaut, sous
 	// <topo>/build (jamais dans /tmp, partagé entre utilisateurs).
-	h := sha1.Sum([]byte(dir))
+	h := sha256.Sum256([]byte(dir))
 	cacheDir := ""
 	if base, err := os.UserCacheDir(); err == nil {
 		cacheDir = filepath.Join(base, "topo", "serve-"+hex.EncodeToString(h[:6]))
@@ -178,11 +194,14 @@ func Serve(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
+	runCtx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
 	ln, err := net.Listen("tcp", opts.Addr)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = s.cache.Close() }() // libère le dossier de cache à l'arrêt
+	defer s.clearPreview()                 // les pages d'aperçu ne survivent pas au serveur
 	// L'aperçu (le site, dont le JavaScript du thème) est servi sur un autre port que
 	// l'éditeur : autre origine, donc ses scripts ne peuvent pas appeler l'API d'écriture.
 	pln, err := listenPreview(ln.Addr().String())
@@ -201,22 +220,32 @@ func Serve(ctx context.Context, opts Options) error {
 		s.logf("attention : écoute sur %s, accessible hors de cette machine ; l'accès exige un jeton (ci-dessous) et l'éditeur écrit dans vos fichiers", ln.Addr())
 	}
 	s.trigger <- struct{}{} // construction initiale, en arrière-plan
-	go s.watch(ctx)
-	go s.buildLoop(ctx)
+	s.wg.Add(2)
+	go func() { defer s.wg.Done(); s.watch(runCtx) }()
+	go func() { defer s.wg.Done(); s.buildLoop(runCtx) }()
 
-	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
-	psrv := &http.Server{Handler: s.PreviewHandler(), ReadHeaderTimeout: 10 * time.Second}
+	newSrv := func(h http.Handler) *http.Server {
+		return &http.Server{
+			Handler:           h,
+			ReadHeaderTimeout: 10 * time.Second,
+			IdleTimeout:       60 * time.Second,
+			MaxHeaderBytes:    1 << 20,
+		}
+	}
+	srv := newSrv(s.Handler())
+	psrv := newSrv(s.PreviewHandler())
 	errc := make(chan error, 2)
 	go func() { errc <- srv.Serve(ln) }()
 	go func() { errc <- psrv.Serve(pln) }()
 	if opts.Ready != nil {
 		opts.Ready(ln.Addr().String(), pln.Addr().String(), s.token)
 	}
+	var serveErr error
 	select {
-	case err := <-errc:
-		return err
-	case <-ctx.Done():
+	case serveErr = <-errc:
+	case <-runCtx.Done():
 	}
+	cancelRun()
 	close(s.done)
 	sh, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -226,7 +255,13 @@ func Serve(ctx context.Context, opts Options) error {
 	if err := psrv.Shutdown(sh); err != nil {
 		_ = psrv.Close()
 	}
-	return nil
+	s.wg.Wait() // watch et constructions (Typst annulé par runCtx) terminés
+	s.loadMu.Lock()
+	if s.cachedTheme != nil {
+		_ = s.cachedTheme.Close()
+	}
+	s.loadMu.Unlock()
+	return serveErr
 }
 
 // listenPreview ouvre l'écouteur de l'aperçu : même hôte que l'éditeur, port
@@ -257,8 +292,22 @@ func isLoopback(listen string) bool {
 	if err != nil {
 		return false
 	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+	if host == "localhost" {
+		return true
+	}
+	ips, err := net.LookupIP(host)
+	if err != nil || len(ips) == 0 {
+		return false
+	}
+	for _, ip := range ips {
+		if !ip.IsLoopback() {
+			return false
+		}
+	}
+	return true
 }
 
 // setAllowedHosts fixe les en-têtes Host acceptés (anti DNS-rebinding), toujours :
@@ -302,6 +351,8 @@ func hostsFor(listen string, extra ...string) (map[string]bool, string) {
 		} else {
 			names = append(names, fmtIP(ip))
 		}
+	} else if ip == nil && host != "" {
+		names = append(names, host) // écoute sur un nom d'hôte (mabox.lan…)
 	}
 	names = append(names, extra...)
 	for _, h := range names {
@@ -325,6 +376,7 @@ func hostsFor(listen string, extra ...string) (map[string]bool, string) {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	web, _ := fs.Sub(webFS, "web")
+	mux.HandleFunc("GET /_edit/belays.svg", handleBelaySprite)
 	mux.Handle("GET /_edit/", http.StripPrefix("/_edit/", noCache(editorCSP(http.FileServerFS(web)))))
 	page := func(w http.ResponseWriter, r *http.Request) {
 		b, _ := fs.ReadFile(web, "edit.html")
@@ -337,12 +389,27 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /edit/{slug}", page)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/edit", http.StatusSeeOther) })
 	mux.HandleFunc("GET /api/topo", s.handleTopo)
+	mux.HandleFunc("GET /api/topo/meta", s.handleTopoMeta)
+	mux.HandleFunc("POST /api/topo", jsonOnly(s.handleTopoSave))
+	mux.HandleFunc("GET /api/topo/grading-impact", s.handleGradingImpact)
+	mux.HandleFunc("POST /api/topo/upload", s.handleTopoUpload)
+	mux.HandleFunc("GET /api/theme", s.handleThemeGet)
+	mux.HandleFunc("POST /api/theme", jsonOnly(s.handleThemeSave))
+	mux.HandleFunc("GET /api/theme/font/{name}", s.handleThemeFont)
+	mux.HandleFunc("GET /api/images", s.handleImages)
+	mux.HandleFunc("GET /api/license", s.handleLicense)
+	mux.HandleFunc("POST /api/markdown", jsonOnly(s.handleMarkdown))
 	mux.HandleFunc("GET /api/sector/{slug}", s.handleSectorGet)
 	mux.HandleFunc("POST /api/sector/{slug}", jsonOnly(s.handleSectorSave))
 	mux.HandleFunc("POST /api/sector/{slug}/photo", s.handlePhotoUpload)
+	mux.HandleFunc("POST /api/sector/{slug}/delete", jsonOnly(s.handleSectorDelete))
+	mux.HandleFunc("POST /api/sectors", jsonOnly(s.handleSectorCreate))
+	mux.HandleFunc("POST /api/sectors/order", jsonOnly(s.handleSectorOrder))
 	mux.HandleFunc("POST /api/smooth", jsonOnly(s.handleSmooth))
 	mux.HandleFunc("GET /api/grade", s.handleGrade)
 	mux.HandleFunc("GET /media/{path...}", s.handleMedia)
+	mux.HandleFunc("POST /api/preview", jsonOnly(s.handlePreview))
+	mux.HandleFunc("GET /api/preview/{id}/{name}", s.handlePreviewImage)
 	return s.guard(mux, s.allowedHosts, s.editorPort)
 }
 
@@ -363,6 +430,15 @@ func (s *Server) PreviewHandler() http.Handler {
 	mux.HandleFunc("GET /topo.pdf", s.handlePDF)
 	mux.HandleFunc("GET /", s.handleSite)
 	return s.guard(mux, s.previewHosts, s.previewPort)
+}
+
+// handleBelaySprite sert les symboles de relais (internal/belay), les mêmes que
+// ceux du site : l'éditeur les pose par <use href="/_edit/belays.svg#bel-…">.
+func handleBelaySprite(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Content-Security-Policy", editorCSPValue)
+	_, _ = w.Write([]byte(belay.SpriteSVG()))
 }
 
 func noCache(h http.Handler) http.Handler {
@@ -478,8 +554,28 @@ func safeRedirectPath(p string) string {
 
 // ---- construction et surveillance ----
 
-// loadTopo charge le topo et son thème.
+// invalidateLoad décharge le cache Topo/Theme (et ferme le thème chargé).
+func (s *Server) invalidateLoad() {
+	s.loadMu.Lock()
+	if s.cachedTheme != nil {
+		_ = s.cachedTheme.Close()
+	}
+	s.cachedTopo = nil
+	s.cachedTheme = nil
+	s.loadMu.Unlock()
+}
+
+// loadTopo charge le topo et son thème, depuis le cache du serveur jusqu'à un
+// écriture (invalidation explicite) ; le dernier thème chargé reste la propriété
+// du serveur, il n'est pas partagé avec l'appelant.
 func (s *Server) loadTopo() (*model.Topo, *theme.Theme, error) {
+	s.loadMu.Lock()
+	if s.cachedTopo != nil && s.cachedTheme != nil {
+		t, th := s.cachedTopo, s.cachedTheme
+		s.loadMu.Unlock()
+		return t, th, nil
+	}
+	s.loadMu.Unlock()
 	t, err := model.Load(s.dir)
 	if err != nil {
 		return nil, nil, err
@@ -488,6 +584,18 @@ func (s *Server) loadTopo() (*model.Topo, *theme.Theme, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	s.loadMu.Lock()
+	if s.cachedTopo != nil && s.cachedTheme != nil {
+		_ = th.Close()
+		t, th = s.cachedTopo, s.cachedTheme
+	} else {
+		if s.cachedTheme != nil {
+			_ = s.cachedTheme.Close()
+		}
+		s.cachedTopo = t
+		s.cachedTheme = th
+	}
+	s.loadMu.Unlock()
 	return t, th, nil
 }
 
@@ -498,7 +606,7 @@ func (s *Server) loadTopo() (*model.Topo, *theme.Theme, error) {
 func previewIssues(t *model.Topo) []model.Issue {
 	var out []model.Issue
 	for _, is := range t.Check() {
-		if is.Warning || strings.HasPrefix(is.Msg, "line.points doit contenir") || strings.Contains(is.Where, " référence ") {
+		if is.Warning || is.Code == model.IssueCodeLinePoints || is.Code == model.IssueCodeReference {
 			continue
 		}
 		out = append(out, is)
@@ -506,8 +614,8 @@ func previewIssues(t *model.Topo) []model.Issue {
 	return out
 }
 
-func (s *Server) rebuild() error {
-	err := s.rebuildSite()
+func (s *Server) rebuild(ctx context.Context) error {
+	err := s.rebuildSite(ctx)
 	s.mu.Lock()
 	if err != nil {
 		s.buildErr = err.Error()
@@ -523,11 +631,13 @@ func (s *Server) rebuild() error {
 	return nil
 }
 
-func (s *Server) rebuildSite() error {
+func (s *Server) rebuildSite(ctx context.Context) error {
 	t, th, err := s.loadTopo()
 	if err != nil {
 		return err
 	}
+	s.loadMu.Lock()
+	defer s.loadMu.Unlock()
 	s.setThemeText(th.Text) // le thème a pu changer : on rafraîchit le cache
 	if issues := previewIssues(t); len(issues) > 0 {
 		return fmt.Errorf("topo invalide : %s", issues[0])
@@ -546,7 +656,7 @@ func (s *Server) rebuildSite() error {
 	if err := safefs.Adopt(out); err != nil {
 		return err
 	}
-	if err := (site.Renderer{}).Render(context.Background(), rc); err != nil {
+	if err := (site.Renderer{}).Render(ctx, rc); err != nil {
 		_ = os.RemoveAll(out)
 		return err
 	}
@@ -555,20 +665,22 @@ func (s *Server) rebuildSite() error {
 	s.siteDir = out
 	s.mu.Unlock()
 	if old != "" {
-		// laisse le temps aux requêtes en cours
-		go func() { time.Sleep(5 * time.Second); _ = os.RemoveAll(old) }()
+		// laisse le temps aux requêtes en cours (une minuterie par reconstruction)
+		time.AfterFunc(5*time.Second, func() { _ = os.RemoveAll(old) })
 	}
 	s.logf("site reconstruit en %s", time.Since(start).Round(time.Millisecond))
 	return nil
 }
 
-func (s *Server) rebuildPDF() {
+func (s *Server) rebuildPDF(ctx context.Context) {
 	s.pdfMu.Lock()
 	defer s.pdfMu.Unlock()
 	t, th, err := s.loadTopo()
 	if err != nil {
 		return
 	}
+	s.loadMu.Lock()
+	defer s.loadMu.Unlock()
 	if issues := previewIssues(t); len(issues) > 0 {
 		return
 	}
@@ -582,7 +694,7 @@ func (s *Server) rebuildPDF() {
 		s.logf("PDF : %v", err)
 		return
 	}
-	if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
+	if err := (pdf.Renderer{}).Render(ctx, rc); err != nil {
 		s.logf("PDF : %v", err)
 		return
 	}
@@ -594,7 +706,7 @@ func (s *Server) rebuildPDF() {
 
 func (s *Server) buildLoop(ctx context.Context) {
 	if s.opts.PDF {
-		go s.rebuildPDF()
+		s.rebuildPDF(ctx)
 	}
 	for {
 		select {
@@ -602,16 +714,20 @@ func (s *Server) buildLoop(ctx context.Context) {
 			return
 		case <-s.trigger:
 		}
-		time.Sleep(150 * time.Millisecond) // regroupe les écritures successives
+		select { // regroupe les écritures successives
+		case <-ctx.Done():
+			return
+		case <-time.After(150 * time.Millisecond):
+		}
 		select {
 		case <-s.trigger:
 		default:
 		}
-		if err := s.rebuild(); err != nil {
+		if err := s.rebuild(ctx); err != nil {
 			s.logf("construction : %v", err)
 		}
 		if s.opts.PDF {
-			s.rebuildPDF()
+			s.rebuildPDF(ctx)
 		}
 	}
 }
@@ -660,6 +776,7 @@ func (s *Server) watch(ctx context.Context) {
 		cur := s.signature()
 		if !sameSig(prev, cur) {
 			prev = cur
+			s.invalidateLoad()
 			select {
 			case s.trigger <- struct{}{}:
 			default:
@@ -703,6 +820,11 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	ch := make(chan string, 4)
 	s.subMu.Lock()
+	if len(s.subs) >= maxSubscribers {
+		s.subMu.Unlock()
+		http.Error(w, "trop de connexions", http.StatusServiceUnavailable)
+		return
+	}
 	s.subs[ch] = struct{}{}
 	s.subMu.Unlock()
 	defer func() {
@@ -813,12 +935,10 @@ func (s *Server) handlePDF(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, p)
 }
 
-var imageExts = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true, ".gif": true}
-
 // handleMedia sert une image du topo (chemin relatif au dossier du topo).
 func (s *Server) handleMedia(w http.ResponseWriter, r *http.Request) {
 	rel := r.PathValue("path")
-	if !imageExts[strings.ToLower(filepath.Ext(rel))] {
+	if !model.IsRaster(rel) {
 		http.NotFound(w, r)
 		return
 	}
@@ -828,6 +948,22 @@ func (s *Server) handleMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-cache")
+	// ?w=N : vignette JPEG (cache d'images, plafonds de pixels vérifiés avant décodage),
+	// pour les grilles de choix d'image de l'éditeur.
+	if ws := r.URL.Query().Get("w"); ws != "" {
+		n, err := strconv.Atoi(ws)
+		if err != nil || n < 32 || n > 1600 {
+			http.Error(w, "largeur invalide", http.StatusBadRequest)
+			return
+		}
+		v, err := s.cache.Resize(full, n, 75)
+		if err != nil {
+			http.Error(w, "vignette impossible", http.StatusUnprocessableEntity)
+			return
+		}
+		http.ServeFile(w, r, v.Path)
+		return
+	}
 	http.ServeFile(w, r, full)
 }
 

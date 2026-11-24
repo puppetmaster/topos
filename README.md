@@ -34,19 +34,85 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
   démarrage). Le JavaScript d'un thème tourne sur l'origine de l'aperçu et ne peut donc pas appeler l'éditeur.
 - **Aperçu** : le site est reconstruit à chaque modification d'un fichier du topo (surveillance toutes les
   500 ms, `build/` ignoré) et les pages ouvertes se rechargent seules.
-- **Éditeur** (`/edit`) : choisir un secteur, puis photo en grand à gauche, voies à droite (pastille de
-  cotation, repère « ∅ » si la voie n'a pas de tracé), formulaire de la voie sélectionnée (num, nom, cotation,
-  description, ouvreurs, statut, longueur), ajout / suppression / déplacement de voies, nom et description du
-  secteur, ajout d'une photo (`+ Photo`, JPEG/PNG, copiée dans `images/`). Les tracés sont lissés par le serveur
-  avec le même code que le PDF et le site.
+- **Éditeur** (`/edit`) : une barre de navigation en haut (onglets « Secteurs », « Topo » et « Apparence »),
+  puis le choix d'un secteur, la photo en grand à gauche et les voies à droite (pastille de cotation, repère « ∅ »
+  si la voie n'a pas de tracé). Les tracés sont lissés par le serveur avec le même code que le PDF et le site.
+  Le formulaire de la voie couvre num, nom, cotation, description, ouvreurs, statut, longueur et **longueurs**
+  (grande voie : liste de cotation + longueur en m, ajout / retrait / ordre ; chaque cotation est lue avec le système
+  de cotation du topo et colorée comme celle de la voie ; une cotation illisible est refusée à l'enregistrement).
+  La colonne de droite a des panneaux repliables :
+  - **Secteur** : nom (le fichier n'est pas renommé, l'adresse `/edit/<secteur>` non plus), approche, orientation
+    (N, NE, E, SE, S, SO, O, NO suggérées, texte libre), description Markdown, superposition, taille du texte, et la
+    **gestion des secteurs** (voir plus bas) ;
+  - **Photos** : légende, crédit, case « Titre déjà dans la photo » (`no_title`), ordre (↑ ↓), **retrait** de la photo
+    du secteur (confirmation ; si des voies y ont un tracé, l'éditeur propose de retirer ces tracés avec elle ; le
+    fichier image n'est jamais supprimé), **remplacement de l'image** en gardant l'identifiant, les références et les tracés
+    (le nouveau fichier est copié sous un nom neuf, l'ancien reste sur le disque ; un avertissement apparaît si les
+    proportions changent, les tracés étant en coordonnées relatives), et `+ Photo` (JPEG/PNG/WebP/GIF copiée dans `images/`) ;
+  - **Illustrations** : miniature, légende, crédit, ajout par envoi (copiée dans `images/`), ordre, retrait (YAML
+    seulement : le fichier est gardé) ;
+  - **Référence** : calques de calage (voir plus bas).
 - **Enregistrer** (`Ctrl+S`) réécrit le YAML du secteur en conservant au mieux l'ordre des clés, les
   commentaires et les champs non édités ; points écrits sur une ligne, arrondis à 4 décimales. Écriture atomique,
   ancienne version gardée dans `<secteur>.yaml.bak`. Si le fichier a changé sur le disque depuis son chargement,
   l'enregistrement est refusé et l'éditeur propose de recharger. Un avertissement apparaît si l'on quitte avec des
-  modifications non enregistrées.
+  modifications non enregistrées. Tout ce qui précède, sauf la gestion des secteurs, est un brouillon : annulable
+  (`Ctrl+Z`), signalé « non enregistré », écrit en une fois par `Ctrl+S` (approche, orientation, photos : légende, crédit,
+  `no_title`, ordre, retrait ; illustrations ; longueurs), commentaires et champs inconnus conservés. Les envois d'images
+  (`+ Photo`, remplacement) sont immédiats ; une illustration ou une référence envoyée n'entre dans le YAML qu'à l'enregistrement.
+- **Gestion des secteurs** (page « Secteurs » : boutons sur chaque carte, ou panneau « Secteur » de l'éditeur) : actions
+  **immédiates**, hors annulation, chacune confirmée et refusée tant que le secteur ouvert a des modifications non
+  enregistrées (l'éditeur propose d'enregistrer d'abord). *Nouveau secteur* : crée `sectors/NN-nom.yaml` (secteur vide,
+  `NN` = plus grand numéro + 1, même code que `topo new-sector`). *Réordonner* : écrit la liste `sectors:` de `topo.yaml`
+  (créée si absente ; commentaires et autres clés conservés, `topo.yaml.bak`, écriture atomique, refus si `topo.yaml`
+  a changé sur le disque). *Supprimer* : il faut taper le nom du secteur ; le fichier (et son `.bak`) est **déplacé** dans
+  `<topo>/.corbeille/` sous un nom daté, jamais effacé ; le dernier secteur ne peut pas être supprimé. Si `topo.yaml` a
+  une liste `sectors:`, création et suppression la tiennent à jour.
+- **Page « Topo »** (`/edit/_topo`) : formulaire de `topo.yaml` et de l'introduction, enregistré en une fois
+  (« Enregistrer » ou `Ctrl+S`), avec annuler / rétablir, indicateur « non enregistré » et avertissement avant de quitter.
+  Champs : titre, sous-titre, date (`AAAA-MM` ou `AAAA-MM-JJ`), langue (fr/en), **système de cotation** (changer
+  réinterprète toutes les cotations sans les convertir : un essai à blanc compte celles qui deviendraient illisibles et
+  une confirmation est demandée), papier (A4/A5) et orientation du PDF, licence (liste de licences Creative Commons ou
+  texte libre, avec l'adresse résolue comme le font le site et le PDF), lieu (latitude / longitude, lien
+  « Voir sur OpenStreetMap »), couverture (+ case « Superposer le titre et les auteurs ») et panorama (+ légende) :
+  une image se choisit dans une grille des images de `images/` ou s'envoie (mêmes plafonds que les photos de secteur ;
+  « Aucune » retire la clé), crédits (rôles avec leurs noms séparés par des virgules ; ajout, retrait, ordre) avec,
+  pour information, les ouvreurs agrégés des voies, ordre des secteurs (glisser ou flèches ; **immédiat**, hors
+  annulation) et introduction (Markdown à gauche, aperçu à droite, même analyseur et mêmes règles de liens que le site ;
+  le fichier `intro.md` est créé et `intro:` ajouté s'il n'existe pas). `topo.yaml` est édité en conservant commentaires,
+  ordre des clés et clés non touchées ; une clé vidée ou remise à sa valeur par défaut est retirée ; `.bak` et écriture
+  atomique ; refus (409) si `topo.yaml` ou l'introduction ont changé sur le disque. Un lien symbolique n'est jamais suivi
+  (un fichier d'introduction qui en est un n'est pas écrit). Une donnée refusée par la validation renvoie 400 avec son
+  message français, sur toutes les écritures (secteur ou topo).
 - **Sécurité** : écoute sur 127.0.0.1 par défaut ; sur une autre adresse (`--addr`), un jeton d'accès est exigé
-  (voir « Sécurité » plus bas) ; seuls les YAML de secteurs et `images/` sont écrits, tout chemin sortant du
+  (voir « Sécurité » plus bas) ; seuls les YAML de secteurs, `topo.yaml` (liste `sectors:` seulement), `.corbeille/` et `images/` sont écrits, tout chemin sortant du
   dossier du topo est refusé.
+- **Aperçu PDF fidèle** (bouton « Aperçu PDF » de l'en-tête, touche `P` hors d'un champ ; sur les pages Secteur, Topo et
+  Apparence) : un panneau à droite, redimensionnable (glisser son bord, ou `←`/`→` sur la poignée), montre le **vrai rendu
+  Typst** du **brouillon non enregistré**, page par page, ajusté à la largeur avec zoom (`−`/`+`), nombre de pages et
+  durée du rendu. Sur un secteur : les pages de ce secteur seul (sans numérotation, pied de page « aperçu ») avec vos
+  tracés, tailles de texte, voies, photos et illustrations en cours ; sur la page Topo : couverture, présentation et
+  crédits avec le brouillon du formulaire ; sur la page Apparence : un secteur représentatif (celui qui couvre le plus de
+  bandes) avec les valeurs en cours. Le rendu se rafraîchit ~800 ms après le dernier changement (et après annuler /
+  rétablir), ou tout de suite avec « Rafraîchir » ; l'éditeur reste utilisable pendant le rendu, et une demande plus
+  récente annule celle en cours. Rien n'est écrit dans le topo : le brouillon est appliqué en mémoire. L'ouverture et la
+  largeur du panneau sont mémorisées (`localStorage`). Typst doit être installé ; ses erreurs s'affichent dans le panneau.
+- **Page « Apparence »** (`/edit/_theme`) : couleurs, tailles de texte et polices du thème, avec un **aperçu en direct** (tracés
+  fictifs, un par bande, avec pastille numérotée, cotation et nom écrits en couleur de bande avec halo, pastilles de
+  la liste des voies, page d'exemple du PDF) qui suit chaque réglage avant l'enregistrement. On y règle, par bande de
+  cotation (plus « ? »), le fond et le texte (couleur ou « auto » = blanc/noir le plus lisible) avec le **rapport de
+  contraste WCAG** (avertissement sous 4,5:1) ; le texte, le texte secondaire, le fond, l'accent et la pastille de date ;
+  les tailles `text` (cotations, noms, pastilles, de 0,3 à 3 ; chaque photo (`text_scale`) et chaque voie (`name_size`)
+  les multiplient) ; les polices des titres et du texte, limitées à celles que le site **et** le PDF peuvent utiliser
+  (thème embarqué + `fonts/` du thème du topo). Chaque réglage a son « réinitialiser » (retire la surcharge : retour au
+  thème par défaut). L'enregistrement (`Ctrl+S`, annuler/rétablir, avertissement avant de quitter, bandeau de conflit)
+  n'écrit que des **surcharges**, dans un thème local du topo : sans `theme:` (ou avec `default`), la première
+  sauvegarde crée `<topo>/theme/theme.yaml` (seules les valeurs modifiées) et ajoute `theme: theme` à `topo.yaml` ;
+  si le topo a déjà un dossier de thème, son `theme.yaml` est modifié sur place (commentaires conservés, `.bak`).
+  Un thème externe (`--allow-external-theme`), embarqué autre que `default` ou passant par un lien symbolique est
+  affiché en **lecture seule**. Le thème embarqué n'est jamais modifié. Le site et l'éditeur de secteur se mettent
+  à jour tout seuls après l'enregistrement ; le texte, le fond et la pastille de date ne concernent que le PDF (le site
+  garde sa palette claire/sombre).
 
 | Raccourci | Action |
 |---|---|
@@ -57,11 +123,12 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
 | glisser le nom | déplacer le nom écrit le long du tracé (`name_at`) ; case « Nom le long du tracé », côté et curseur dans le formulaire |
 | `G` | cotation de la voie sélectionnée : retour à la position automatique (bouton « Cotation : position auto ») |
 | clic droit, `Suppr`, `←` (retour arrière) | retirer le point survolé ou sélectionné |
-| `B` | relais oui/non sur le point survolé ou sélectionné |
+| `B` | relais oui/non sur le point survolé ou sélectionné (le dernier point est toujours un relais) |
+| `Maj`+`B` | type de relais suivant sur ce point (voir « Types de relais ») ; liste « Type de relais » dans le formulaire quand un relais est sélectionné |
 | numéro puis `Entrée` | sélectionner une voie ; `↑`/`↓` : voie précédente/suivante |
 | `Alt`+clic sur un tracé | sélectionner cette voie |
 | `Échap` | désélectionner (point, puis voie) |
-| molette ; `Espace`+glisser ou bouton du milieu | zoom ; déplacement de la photo |
+| molette ; glisser sur la photo, `Maj`+molette (aussi `Espace`+glisser, bouton du milieu) | zoom ; déplacement de la photo (un simple clic sans bouger ajoute un point) |
 | `F`, `+`, `-` | ajuster, zoomer, dézoomer |
 | `H` | masquer / afficher tous les tracés, pastilles et cotations (pour comparer avec la photo ; affichage seulement, non enregistré ; indicateur dans la barre du haut) |
 | `V` | afficher / masquer l'image de référence |
@@ -70,6 +137,7 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
 | `A` | mode Caler (voir ci-dessous) ; `Échap` pour en sortir |
 | `Ctrl+Z`, `Ctrl+Maj+Z` | annuler, rétablir (historique de la session) |
 | `Ctrl+S` | enregistrer |
+| `P` | afficher / masquer l'**aperçu PDF** fidèle du brouillon (voir ci-dessous ; aussi sur les pages Topo et Apparence) |
 | `?` | aide des raccourcis |
 
 ### Images de référence
@@ -93,7 +161,7 @@ photos:
 centre de la référence. `topo check` signale un fichier manquant, une opacité hors de [0,1] ou une échelle ≤ 0.
 
 Dans l'éditeur, le panneau « Référence » de la colonne de droite permet de choisir la référence de la photo
-courante (ou « Aucune »), régler l'opacité, la masquer, **importer** une image (JPEG/PNG, copiée dans
+courante (ou « Aucune »), régler l'opacité, la masquer, **importer** une image (JPEG/PNG/WebP/GIF, copiée dans
 `images/refs/`), la **retirer** (du YAML seulement, le fichier est conservé) ou réinitialiser son calage.
 La référence est dessinée entre la photo et les tracés, qui restent au premier plan et modifiables.
 Choix de la référence, opacité, calage, ajout et retrait sont annulables (`Ctrl+Z`) et écrits par `Ctrl+S`.
@@ -112,7 +180,19 @@ mon-topo/ topo.yaml  intro.md  sectors/01-xxx.yaml  images/
 - `topo.yaml` : titre, cotation (`french|uiaa|yds|font`), thème, couverture, panorama, crédits, licence,
   `cover_title: false` si l'image de couverture contient déjà son titre.
 - `sectors/*.yaml` : photos, illustrations, voies. Une voie porte un tracé `line` : points normalisés
-  (0..1, origine en haut à gauche, du pied au sommet), `belays` (relais), `label` (position du numéro).
+  (0..1, origine en haut à gauche, du pied au sommet), `belays` (relais), `top` (type du relais final), `label` (position du numéro).
+  **Relais typés** : un relais est un entier (type par défaut du thème) ou `{at, type}` ; `top` donne le type du
+  dernier point (toujours un relais) :
+  ```yaml
+  belays: [3, {at: 6, type: rappel}]
+  top: moulinette
+  ```
+  Types : `relais` (cercle blanc, défaut), `moulinette` (cercle et flèche ↓), `rappel` (cercle et « R »), `chaine`
+  (disque noir à anneau blanc), `non_relie` (deux points), `arbre` (sapin), `sommet` (triangle), `a_equiper` (cercle en
+  pointillés). Le défaut se règle dans le thème (`belay: {default: relais}`, page Apparence). Les symboles sont
+  vectoriels et identiques dans le PDF, le site, l'éditeur et l'aperçu PDF ; leur taille suit celle des pastilles
+  (`text.badge`). Une **légende** liste sous la photo les seuls types utilisés (rien si seul le relais simple l'est ;
+  absente si l'`overlay` n'est pas `full`). `topo check` refuse un type inconnu, un indice hors des points ou en double.
   `grade_pos` (position de la cotation) et le **nom le long du tracé** :
   ```yaml
   line:
@@ -166,8 +246,10 @@ mon-topo/ topo.yaml  intro.md  sectors/01-xxx.yaml  images/
 ## Thèmes
 
 `theme: ./mon-theme` : tout fichier absent est repris du thème embarqué (`themes/default`).
-Fichiers surchargeables : `theme.yaml` (couleurs par bande, polices, taille du texte `text`), `typst/topo.typ` (PDF),
+Fichiers surchargeables (à la main, ou page « Apparence » de `topo serve` pour `theme.yaml`) : `theme.yaml` (couleurs par bande, polices, taille du texte `text`), `typst/topo.typ` (PDF),
 `web/*.html.tmpl`, `web/assets/style.css`, `web/assets/topo.js`, `fonts/*`.
+Une police ajoutée dans `fonts/` (`.ttf` ou `.otf`) est utilisable par `fonts.title` / `fonts.body` : le PDF lit tout le dossier
+(Typst) et le site en reçoit une déclaration `@font-face` dans `assets/theme.css`.
 Le plus simple : copier `themes/default` et ne garder que ce que l'on modifie.
 
 ## Sécurité
@@ -181,6 +263,7 @@ Modèle : outil mono-utilisateur local ; les topos et thèmes reçus (git, zip) 
 - Noms de fichiers : les noms réservés de Windows (`CON`, `NUL`, `COM1`…, avec ou sans extension) et les noms se terminant par un point ou une espace sont refusés dans les chemins du topo, sur toutes les plateformes.
 - Liens Markdown : sur le site, les liens relatifs, les ancres (`#id`) et les adresses `http`, `https`, `mailto` sont conservés ; tout autre schéma (`javascript:`, `data:`, `file:`…) et les liens `//hôte` sont remplacés par leur texte. Dans le PDF, seuls les liens absolus `http`, `https`, `mailto` sont actifs (un lien relatif n'a pas de cible sur papier : il reste du texte).
 - `topo serve` écoute sur `127.0.0.1` par défaut. Avec `--addr` non-loopback, un **jeton d'accès** aléatoire est généré et affiché dans l'URL de démarrage (`?token=…`, mis en cookie à la première visite) ; l'en-tête `Host` doit correspondre (`--allow-host` pour d'autres noms) ; le cookie (`topo_token_<port>`, HttpOnly, SameSite=Strict) est propre à chaque port. Les écritures exigent une `Origin` identique à celle de l'éditeur, et l'aperçu du site (autre port, donc autre origine, en lecture seule) n'expose pas l'API.
+- **Aperçu PDF** (`POST /api/preview`, `GET /api/preview/<id>/p-N.png`) : mêmes contrôles que les écritures (`Host`, jeton, `Origin`, `application/json`) ; brouillon limité à 2 Mio, au plus 40 demandes par 10 s, un seul rendu à la fois ; aucune écriture dans le topo (le brouillon est calculé et chargé en mémoire) ; les images vont dans un dossier par requête du cache du serveur (4 conservés, tous supprimés à l'arrêt), lues par `os.Root` avec un nom contrôlé par expression régulière.
 - Typst est lancé avec un délai maximal (5 min, `--typst-timeout` ou `TOPO_TYPST_TIMEOUT`) et sans dossier de paquets ; il n'a pas d'option hors ligne, le réseau lui est coupé par un proxy factice.
 - Le site généré porte une CSP (`script-src 'self'`).
 

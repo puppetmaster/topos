@@ -7,6 +7,7 @@
 {{template "header" .}}
 {{with .Sector}}
 <main id="main" class="wrap wide">
+  {{if .BelaySprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.BelaySprite}}</svg>{{end}}
   <header class="sector-head">
     <h1>{{.Name}}</h1>
     <p class="meta">{{.NumRoutes}} {{$.Labels.routes}}{{if .Orientation}} · {{$.Labels.orientation}} {{.Orientation}}{{end}}{{if .Approach}} · {{$.Labels.approach}} : {{.Approach}}{{end}}</p>
@@ -29,10 +30,11 @@
       </svg>
       {{range $p.Lines}}<span class="grade-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .GradePos.X}}%;top:{{pct .GradePos.Y}}%;--c:{{.Color}}" aria-hidden="true">{{.Grade}}</span>
       {{end}}
-      {{range $p.Lines}}{{$l := .}}{{range .Relays}}<span class="relay" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" style="left:{{pct .X}}%;top:{{pct .Y}}%"></span>{{end}}
+      {{range $p.Lines}}{{$l := .}}{{range .Relays}}<svg class="relay" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" data-belay="{{.Type}}" style="left:{{pct .X}}%;top:{{pct .Y}}%" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}
       <a class="badge" href="#{{.RouteID}}" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}}" aria-label="{{$.Labels.route}} {{.Num}} — {{.Label}}">{{.Num}}</a>
       {{end}}
     </div>
+    {{if $p.Legend}}<ul class="belay-legend" aria-label="{{$.Labels.belay_legend}}">{{range $p.Legend}}<li><svg class="belay-sym" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{.Label}}</li>{{end}}</ul>{{end}}
     {{if or $p.Caption $p.Credit}}<figcaption>{{$p.Caption}}{{if and $p.Caption $p.Credit}} — {{end}}{{if $p.Credit}}{{$.Labels.photo}} : {{$p.Credit}}{{end}}</figcaption>{{end}}
   </figure>
   {{end}}

@@ -9,6 +9,10 @@ text:
   grade: 1.0   # cotations sur les tracés
   name: 1.0    # noms le long des tracés
   badge: 1.0   # pastilles numérotées
+# Relais : type des relais que la voie ne précise pas (line.belays, line.top).
+# relais | moulinette | rappel | chaine | non_relie | arbre | sommet | a_equiper
+belay:
+  default: relais
 colors:
   text: "#1c1c1c"
   muted: "#666666"

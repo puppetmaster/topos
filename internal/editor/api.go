@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	_ "image/jpeg" // décodeurs pour la validation des envois
 	_ "image/png"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/geom"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
@@ -29,8 +31,11 @@ import (
 type lineJSON struct {
 	Photo  string       `json:"photo"`
 	Points [][2]float64 `json:"points"`
-	Belays []int        `json:"belays"`
-	Label  *[2]float64  `json:"label"`
+	// Belays : relais intermédiaires ; type vide = défaut du thème. Top : type du
+	// relais final (vide = défaut du thème).
+	Belays []model.Belay `json:"belays"`
+	Top    string        `json:"top"`
+	Label  *[2]float64   `json:"label"`
 	// GradePos : position imposée de la cotation (nil : placement automatique).
 	GradePos *[2]float64 `json:"grade_pos"`
 	// Nom de la voie écrit le long du tracé (voir model.Line).
@@ -42,19 +47,42 @@ type lineJSON struct {
 }
 
 type routeJSON struct {
-	Orig        int       `json:"orig"`
-	Num         string    `json:"num"`
-	Name        string    `json:"name"`
-	Grade       string    `json:"grade"`
-	Description string    `json:"description"`
-	Openers     []string  `json:"openers"`
-	Status      string    `json:"status"`
-	Length      int       `json:"length"`
-	Pitches     int       `json:"pitches"` // lecture seule : nombre de longueurs
-	Band        string    `json:"band"`
-	Color       string    `json:"color"`
-	Text        string    `json:"text"`
-	Line        *lineJSON `json:"line"`
+	Orig        int      `json:"orig"`
+	Num         string   `json:"num"`
+	Name        string   `json:"name"`
+	Grade       string   `json:"grade"`
+	Description string   `json:"description"`
+	Openers     []string `json:"openers"`
+	Status      string   `json:"status"`
+	Length      int      `json:"length"`
+	// Pitches : longueurs (grandes voies). À l'enregistrement, absent = inchangé,
+	// liste vide = longueurs retirées.
+	Pitches []pitchJSON `json:"pitches"`
+	Band    string      `json:"band"`
+	Color   string      `json:"color"`
+	Text    string      `json:"text"`
+	Line    *lineJSON   `json:"line"`
+}
+
+// pitchJSON est une longueur d'une grande voie ; Band, Color et Text (lecture
+// seule) donnent la couleur de sa cotation.
+type pitchJSON struct {
+	Orig   int    `json:"orig"`
+	Grade  string `json:"grade"`
+	Length int    `json:"length"`
+	Band   string `json:"band,omitempty"`
+	Color  string `json:"color,omitempty"`
+	Text   string `json:"text,omitempty"`
+}
+
+// illJSON est une illustration du secteur.
+type illJSON struct {
+	File    string `json:"file"`
+	Caption string `json:"caption"`
+	Credit  string `json:"credit"`
+	URL     string `json:"url"`
+	W       int    `json:"w"`
+	H       int    `json:"h"`
 }
 
 // refJSON est une image de référence (calque d'édition) d'une photo.
@@ -72,6 +100,8 @@ type photoJSON struct {
 	ID      string `json:"id"`
 	File    string `json:"file"`
 	Caption string `json:"caption"`
+	Credit  string `json:"credit"`
+	NoTitle bool   `json:"no_title"`
 	URL     string `json:"url"`
 	W       int    `json:"w"`
 	H       int    `json:"h"`
@@ -83,19 +113,28 @@ type photoJSON struct {
 }
 
 type sectorJSON struct {
-	Slug        string      `json:"slug"`
-	Name        string      `json:"name"`
-	Description string      `json:"description"`
-	MTime       int64       `json:"mtime,string"`
-	Photos      []photoJSON `json:"photos"`
-	Routes      []routeJSON `json:"routes"`
-	Issues      []string    `json:"issues"`
+	Slug          string      `json:"slug"`
+	File          string      `json:"file"` // nom du fichier YAML (non renommé avec le secteur)
+	Name          string      `json:"name"`
+	Description   string      `json:"description"`
+	Approach      string      `json:"approach"`
+	Orientation   string      `json:"orientation"`
+	MTime         int64       `json:"mtime,string"`
+	Photos        []photoJSON `json:"photos"`
+	Illustrations []illJSON   `json:"illustrations"`
+	Routes        []routeJSON `json:"routes"`
+	Issues        []string    `json:"issues"`
+	// BelayDefault : type des relais sans type propre (belay.default du thème).
+	BelayDefault string `json:"belay_default"`
+	// BelayTypes : types de relais proposés (ordre canonique, libellés français).
+	BelayTypes []belayChoice `json:"belay_types"`
 }
 
 type gradeJSON struct {
 	Band  string `json:"band"`
 	Color string `json:"color"`
 	Text  string `json:"text"`
+	Valid bool   `json:"valid"` // cotation lisible dans le système du topo
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -109,9 +148,23 @@ func apiError(w http.ResponseWriter, code int, format string, a ...any) {
 	writeJSON(w, code, map[string]string{"error": fmt.Sprintf(format, a...)})
 }
 
+// apiWriteError traduit l'erreur d'une écriture du modèle : conflit 409,
+// donnée refusée par la validation 400, le reste 500.
+func apiWriteError(w http.ResponseWriter, err error, conflictMsg string) {
+	var invalid *model.InvalidError
+	switch {
+	case errors.Is(err, model.ErrConflict):
+		apiError(w, 409, "%v : %s", err, conflictMsg)
+	case errors.As(err, &invalid):
+		apiError(w, 400, "%v", err)
+	default:
+		apiError(w, 500, "%v", err)
+	}
+}
+
 func gradeInfo(t *model.Topo, th *theme.Theme, g string) gradeJSON {
-	parsed, _ := t.System.Parse(g)
-	return gradeJSON{Band: parsed.Band, Color: th.BandColor(parsed.Band), Text: th.BandText(parsed.Band)}
+	parsed, ok := t.System.Parse(g)
+	return gradeJSON{Band: parsed.Band, Color: th.BandColor(parsed.Band), Text: th.BandText(parsed.Band), Valid: ok}
 }
 
 // ---- handlers ----
@@ -133,6 +186,7 @@ func (s *Server) handleTopo(w http.ResponseWriter, r *http.Request) {
 	}
 	type sec struct {
 		Slug   string `json:"slug"`
+		File   string `json:"file"`
 		Name   string `json:"name"`
 		Routes int    `json:"routes"`
 		Drawn  int    `json:"drawn"`
@@ -141,7 +195,7 @@ func (s *Server) handleTopo(w http.ResponseWriter, r *http.Request) {
 	}
 	secs := []sec{}
 	for _, x := range t.Sectors {
-		e := sec{Slug: x.Slug, Name: x.Name, Routes: len(x.Routes), Photos: len(x.Photos)}
+		e := sec{Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Photos: len(x.Photos)}
 		for _, rt := range x.Routes {
 			if rt.Line != nil && len(rt.Line.Points) >= 2 {
 				e.Drawn++
@@ -156,7 +210,12 @@ func (s *Server) handleTopo(w http.ResponseWriter, r *http.Request) {
 	berr := s.buildErr
 	hasPDF := s.pdfPath != ""
 	s.mu.RUnlock()
+	topoMTime := int64(0)
+	if st, err := os.Stat(filepath.Join(s.dir, "topo.yaml")); err == nil {
+		topoMTime = st.ModTime().UnixNano()
+	}
 	writeJSON(w, 200, map[string]any{
+		"topoMTime": strconv.FormatInt(topoMTime, 10), "manualOrder": len(t.Order) > 0, "trashDir": model.TrashDir,
 		"title": t.Title, "subtitle": t.Subtitle, "grading": t.System.Name(),
 		"fonts": th.Fonts, "text": th.Text, "bands": bands, "sectors": secs, "buildError": berr,
 		"pdf": s.opts.PDF, "pdfReady": hasPDF, "previewPort": s.previewPort,
@@ -209,12 +268,14 @@ func urlEscape(s string) string {
 
 func (s *Server) sectorView(t *model.Topo, th *theme.Theme, sec *model.Sector) sectorJSON {
 	st, _ := os.Stat(sec.Path)
-	v := sectorJSON{Slug: sec.Slug, Name: sec.Name, Description: sec.Description, Photos: []photoJSON{}, Routes: []routeJSON{}, Issues: []string{}}
+	v := sectorJSON{Slug: sec.Slug, File: filepath.Base(sec.Path), Name: sec.Name, Description: sec.Description,
+		Approach: sec.Approach, Orientation: sec.Orientation,
+		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
 	if st != nil {
 		v.MTime = st.ModTime().UnixNano()
 	}
 	for _, p := range sec.Photos {
-		pj := photoJSON{ID: p.ID, File: p.File, Caption: p.Caption, URL: s.mediaURL(p.Abs), W: p.Width, H: p.Height, Overlay: p.EffOverlay(), TextScale: p.TextScale.Eff(), References: []refJSON{}}
+		pj := photoJSON{ID: p.ID, File: p.File, Caption: p.Caption, Credit: p.Credit, NoTitle: p.NoTitle, URL: s.mediaURL(p.Abs), W: p.Width, H: p.Height, Overlay: p.EffOverlay(), TextScale: p.TextScale.Eff(), References: []refJSON{}}
 		for _, ref := range p.References {
 			pj.References = append(pj.References, refJSON{
 				File: ref.File, Label: ref.Label, URL: s.mediaURL(ref.Abs), W: ref.Width, H: ref.Height,
@@ -223,15 +284,22 @@ func (s *Server) sectorView(t *model.Topo, th *theme.Theme, sec *model.Sector) s
 		}
 		v.Photos = append(v.Photos, pj)
 	}
+	for _, il := range sec.Illustrations {
+		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
+	}
 	for i, r := range sec.Routes {
 		g := gradeInfo(t, th, r.Grade)
 		rj := routeJSON{
 			Orig: i, Num: r.Num, Name: r.Name, Grade: r.Grade, Description: r.Description,
-			Openers: append([]string{}, r.Openers...), Status: r.Status, Length: r.Length, Pitches: len(r.Pitches),
+			Openers: append([]string{}, r.Openers...), Status: r.Status, Length: r.Length, Pitches: []pitchJSON{},
 			Band: g.Band, Color: g.Color, Text: g.Text,
 		}
+		for j, p := range r.Pitches {
+			pg := gradeInfo(t, th, p.Grade)
+			rj.Pitches = append(rj.Pitches, pitchJSON{Orig: j, Grade: p.Grade, Length: p.Length, Band: pg.Band, Color: pg.Color, Text: pg.Text})
+		}
 		if l := r.Line; l != nil {
-			rj.Line = &lineJSON{Photo: l.Photo, Points: append([][2]float64{}, l.Points...), Belays: append([]int{}, l.Belays...), Label: l.Label, GradePos: l.GradePos,
+			rj.Line = &lineJSON{Photo: l.Photo, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Top: l.Top, Label: l.Label, GradePos: l.GradePos,
 				Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
 		}
 		v.Routes = append(v.Routes, rj)
@@ -267,8 +335,19 @@ type refSaveJSON struct {
 	Transform []float64 `json:"transform"`
 }
 
+type illSaveJSON struct {
+	Orig    int    `json:"orig"`
+	File    string `json:"file"`
+	Caption string `json:"caption"`
+	Credit  string `json:"credit"`
+}
+
 type photoSaveJSON struct {
 	ID string `json:"id"`
+	// Caption, Credit, NoTitle : absent = inchangé.
+	Caption *string `json:"caption"`
+	Credit  *string `json:"credit"`
+	NoTitle *bool   `json:"no_title"`
 	// Overlay : full | badges | none ; absent = inchangé.
 	Overlay *string `json:"overlay"`
 	// TextScale : facteurs de taille du texte de la photo ; absent = inchangé.
@@ -280,8 +359,34 @@ type saveRequest struct {
 	MTime       int64           `json:"mtime,string"`
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
+	Approach    *string         `json:"approach"`    // absent = inchangé
+	Orientation *string         `json:"orientation"` // absent = inchangé
 	Routes      []routeJSON     `json:"routes"`
 	Photos      []photoSaveJSON `json:"photos"`
+	// PhotoOrder : photos à garder, dans l'ordre ; une photo absente est retirée
+	// du YAML (son fichier image reste). Absent = inchangé.
+	PhotoOrder []string `json:"photo_order"`
+	// Illustrations : liste complète ; absent = inchangé, [] = toutes retirées.
+	Illustrations *[]illSaveJSON `json:"illustrations"`
+}
+
+// Plafonds des champs texte d'un secteur.
+const (
+	maxCaption     = 500
+	maxCredit      = 200
+	maxApproach    = 300
+	maxOrientation = 40
+)
+
+// oneLine vérifie un champ texte sur une ligne, de longueur bornée.
+func oneLine(what, v string, max int) error {
+	if len([]rune(v)) > max {
+		return fmt.Errorf("%s : %d caractères au plus", what, max)
+	}
+	if strings.ContainsAny(v, "\r\n") {
+		return fmt.Errorf("%s : une seule ligne", what)
+	}
+	return nil
 }
 
 // referenceEdits valide les références envoyées par l'éditeur : photo connue,
@@ -297,7 +402,21 @@ func (s *Server) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mo
 		if !known[pj.ID] {
 			return nil, fmt.Errorf("photo %q inconnue", pj.ID)
 		}
-		pe := model.PhotoEdit{ID: pj.ID}
+		pe := model.PhotoEdit{ID: pj.ID, NoTitle: pj.NoTitle}
+		if pj.Caption != nil {
+			if err := oneLine("légende de la photo "+pj.ID, *pj.Caption, maxCaption); err != nil {
+				return nil, err
+			}
+			c := strings.TrimSpace(*pj.Caption)
+			pe.Caption = &c
+		}
+		if pj.Credit != nil {
+			if err := oneLine("crédit de la photo "+pj.ID, *pj.Credit, maxCredit); err != nil {
+				return nil, err
+			}
+			c := strings.TrimSpace(*pj.Credit)
+			pe.Credit = &c
+		}
 		if pj.Overlay != nil {
 			if !model.ValidOverlay(*pj.Overlay) {
 				return nil, fmt.Errorf("photo %q : overlay %q inconnu (full|badges|none)", pj.ID, *pj.Overlay)
@@ -314,15 +433,7 @@ func (s *Server) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mo
 		}
 		for i, rj := range pj.References {
 			where := fmt.Sprintf("photo %q, référence %d", pj.ID, i+1)
-			if rj.File == "" || !imageExts[strings.ToLower(filepath.Ext(rj.File))] {
-				return nil, fmt.Errorf("%s : fichier image invalide", where)
-			}
-			abs := filepath.Join(filepath.Dir(sec.Path), filepath.FromSlash(rj.File))
-			rel, err := filepath.Rel(s.dir, abs)
-			if err != nil {
-				return nil, fmt.Errorf("%s : %w", where, ErrEscape)
-			}
-			if _, err := SafeJoin(s.dir, filepath.ToSlash(rel)); err != nil {
+			if err := s.checkImageRef(sec, rj.File, false); err != nil {
 				return nil, fmt.Errorf("%s : %w", where, err)
 			}
 			if !(rj.Opacity >= 0 && rj.Opacity <= 1) {
@@ -353,11 +464,171 @@ func (s *Server) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mo
 	return out, nil
 }
 
+// checkImageRef valide un fichier image référencé par un secteur (chemin relatif
+// à son fichier) : extension d'image, confiné au dossier du topo (liens
+// compris) et, avec mustExist, fichier ordinaire existant.
+func (s *Server) checkImageRef(sec *model.Sector, file string, mustExist bool) error {
+	if file == "" || len(file) > 512 || !model.IsRaster(file) {
+		return errors.New("fichier image invalide")
+	}
+	abs := filepath.Join(filepath.Dir(sec.Path), filepath.FromSlash(file))
+	rel, err := filepath.Rel(s.dir, abs)
+	if err != nil {
+		return ErrEscape
+	}
+	full, err := SafeJoin(s.dir, filepath.ToSlash(rel))
+	if err != nil {
+		return err
+	}
+	if mustExist {
+		if st, err := os.Stat(full); err != nil || !st.Mode().IsRegular() {
+			return errors.New("fichier image introuvable")
+		}
+	}
+	return nil
+}
+
 func clamp(x float64) float64 {
 	if math.IsNaN(x) {
 		return 0
 	}
 	return geom.Clamp01(x)
+}
+
+// badRequest : entrée refusée par la validation (réponse 400).
+type badRequest struct{ msg string }
+
+func (e *badRequest) Error() string { return e.msg }
+
+func badReqf(format string, a ...any) error { return &badRequest{msg: fmt.Sprintf(format, a...)} }
+
+// sectorEdit valide une requête d'enregistrement de secteur et la traduit en
+// SectorEdit (enregistrement et aperçu PDF partagent cette validation). Les
+// erreurs de validation sont des *badRequest.
+func (s *Server) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (edit model.SectorEdit, _ error) {
+	// photos du secteur une fois l'enregistrement fait (la liste d'ordre retire les absentes)
+	photoIDs := map[string]bool{}
+	if req.PhotoOrder != nil {
+		for _, id := range req.PhotoOrder {
+			photoIDs[id] = true
+		}
+	} else {
+		for _, p := range sec.Photos {
+			photoIDs[p.ID] = true
+		}
+	}
+	edit = model.SectorEdit{Name: strings.TrimSpace(req.Name), Description: req.Description, PhotoOrder: req.PhotoOrder}
+	if err := oneLine("nom", edit.Name, 200); err != nil {
+		return edit, badReqf("%v", err)
+	}
+	if req.Approach != nil {
+		if err := oneLine("approche", *req.Approach, maxApproach); err != nil {
+			return edit, badReqf("%v", err)
+		}
+		a := strings.TrimSpace(*req.Approach)
+		edit.Approach = &a
+	}
+	if req.Orientation != nil {
+		if err := oneLine("orientation", *req.Orientation, maxOrientation); err != nil {
+			return edit, badReqf("%v", err)
+		}
+		o := strings.TrimSpace(*req.Orientation)
+		edit.Orientation = &o
+	}
+	if req.Illustrations != nil {
+		list := []model.IllustrationEdit{}
+		if len(*req.Illustrations) > 200 {
+			return edit, badReqf("trop d'illustrations")
+		}
+		for i, ij := range *req.Illustrations {
+			if err := s.checkImageRef(sec, ij.File, true); err != nil {
+				return edit, badReqf("illustration %d : %v", i+1, err)
+			}
+			if err := oneLine(fmt.Sprintf("légende de l'illustration %d", i+1), ij.Caption, maxCaption); err != nil {
+				return edit, badReqf("%v", err)
+			}
+			if err := oneLine(fmt.Sprintf("crédit de l'illustration %d", i+1), ij.Credit, maxCredit); err != nil {
+				return edit, badReqf("%v", err)
+			}
+			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit})
+		}
+		edit.Illustrations = &list
+	}
+	for _, rj := range req.Routes {
+		switch rj.Status {
+		case "", "project", "closed":
+		default:
+			return edit, badReqf("voie %q : statut %q inconnu", rj.Num, rj.Status)
+		}
+		re := model.RouteEdit{Orig: rj.Orig, Route: model.Route{
+			Num: strings.TrimSpace(rj.Num), Name: strings.TrimSpace(rj.Name), Grade: strings.TrimSpace(rj.Grade),
+			Description: rj.Description, Openers: rj.Openers, Status: rj.Status, Length: rj.Length,
+		}}
+		if rj.Pitches != nil {
+			if len(rj.Pitches) > model.MaxPitches {
+				return edit, badReqf("voie %q : trop de longueurs (%d au plus)", rj.Num, model.MaxPitches)
+			}
+			list := make([]model.PitchEdit, 0, len(rj.Pitches))
+			for i, pj := range rj.Pitches {
+				g := strings.TrimSpace(pj.Grade)
+				if _, ok := t.System.Parse(g); g == "" || !ok {
+					return edit, badReqf("voie %q : longueur %d : cotation illisible %q (système %s)", rj.Num, i+1, pj.Grade, t.System.Name())
+				}
+				if pj.Length < 0 || pj.Length > model.MaxPitchLength {
+					return edit, badReqf("voie %q : longueur %d : la longueur doit être dans [0, %d] m", rj.Num, i+1, model.MaxPitchLength)
+				}
+				list = append(list, model.PitchEdit{Orig: pj.Orig, Grade: g, Length: pj.Length})
+			}
+			re.PitchList = &list
+		}
+		if rj.Line != nil {
+			if rj.Line.Photo != "" && !photoIDs[rj.Line.Photo] {
+				return edit, badReqf("voie %q : photo %q inconnue ou retirée (retirez d'abord son tracé)", rj.Num, rj.Line.Photo)
+			}
+			l := &model.Line{Photo: rj.Line.Photo}
+			for _, p := range rj.Line.Points {
+				l.Points = append(l.Points, [2]float64{clamp(p[0]), clamp(p[1])})
+			}
+			if len(rj.Line.Belays) > len(rj.Line.Points) {
+				return edit, badReqf("voie %q : trop de relais", rj.Num)
+			}
+			for _, b := range rj.Line.Belays {
+				if b.At < 0 || b.At >= len(rj.Line.Points) {
+					return edit, badReqf("voie %q : relais %d hors des points", rj.Num, b.At)
+				}
+				if b.Type != "" && !belay.Valid(b.Type) {
+					return edit, badReqf("voie %q : type de relais %q inconnu", rj.Num, b.Type)
+				}
+			}
+			if rj.Line.Top != "" && !belay.Valid(rj.Line.Top) {
+				return edit, badReqf("voie %q : type de relais final %q inconnu", rj.Num, rj.Line.Top)
+			}
+			l.Belays, l.Top = rj.Line.Belays, rj.Line.Top
+			if rj.Line.Label != nil {
+				l.Label = &[2]float64{clamp(rj.Line.Label[0]), clamp(rj.Line.Label[1])}
+			}
+			if rj.Line.GradePos != nil {
+				l.GradePos = &[2]float64{clamp(rj.Line.GradePos[0]), clamp(rj.Line.GradePos[1])}
+			}
+			if !model.ValidNameSide(rj.Line.NameSide) {
+				return edit, badReqf("voie %q : name_side %q inconnu (left|right|on)", rj.Num, rj.Line.NameSide)
+			}
+			if at := rj.Line.NameAt; at != nil && !(*at > 0 && *at < 1) {
+				return edit, badReqf("voie %q : name_at doit être dans ]0,1[", rj.Num)
+			}
+			if sz := rj.Line.NameSize; sz != nil && !model.ValidTextScale(*sz) {
+				return edit, badReqf("voie %q : name_size doit être dans [%v, %v]", rj.Num, model.MinTextScale, model.MaxTextScale)
+			}
+			l.NameOnLine, l.NameAt, l.NameSide, l.NameSize = rj.Line.Name, rj.Line.NameAt, rj.Line.NameSide, rj.Line.NameSize
+			re.Line = l
+		}
+		edit.Routes = append(edit.Routes, re)
+	}
+	var err error
+	if edit.Photos, err = s.referenceEdits(sec, req.Photos); err != nil {
+		return edit, badReqf("%v", err)
+	}
+	return edit, nil
 }
 
 func (s *Server) handleSectorSave(w http.ResponseWriter, r *http.Request) {
@@ -381,56 +652,8 @@ func (s *Server) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "mtime manquant")
 		return
 	}
-	photoIDs := map[string]bool{}
-	for _, p := range sec.Photos {
-		photoIDs[p.ID] = true
-	}
-	edit := model.SectorEdit{Name: strings.TrimSpace(req.Name), Description: req.Description}
-	for _, rj := range req.Routes {
-		switch rj.Status {
-		case "", "project", "closed":
-		default:
-			apiError(w, 400, "voie %q : statut %q inconnu", rj.Num, rj.Status)
-			return
-		}
-		re := model.RouteEdit{Orig: rj.Orig, Route: model.Route{
-			Num: strings.TrimSpace(rj.Num), Name: strings.TrimSpace(rj.Name), Grade: strings.TrimSpace(rj.Grade),
-			Description: rj.Description, Openers: rj.Openers, Status: rj.Status, Length: rj.Length,
-		}}
-		if rj.Line != nil {
-			if rj.Line.Photo != "" && !photoIDs[rj.Line.Photo] {
-				apiError(w, 400, "voie %q : photo %q inconnue", rj.Num, rj.Line.Photo)
-				return
-			}
-			l := &model.Line{Photo: rj.Line.Photo}
-			for _, p := range rj.Line.Points {
-				l.Points = append(l.Points, [2]float64{clamp(p[0]), clamp(p[1])})
-			}
-			l.Belays = rj.Line.Belays
-			if rj.Line.Label != nil {
-				l.Label = &[2]float64{clamp(rj.Line.Label[0]), clamp(rj.Line.Label[1])}
-			}
-			if rj.Line.GradePos != nil {
-				l.GradePos = &[2]float64{clamp(rj.Line.GradePos[0]), clamp(rj.Line.GradePos[1])}
-			}
-			if !model.ValidNameSide(rj.Line.NameSide) {
-				apiError(w, 400, "voie %q : name_side %q inconnu (left|right|on)", rj.Num, rj.Line.NameSide)
-				return
-			}
-			if at := rj.Line.NameAt; at != nil && !(*at > 0 && *at < 1) {
-				apiError(w, 400, "voie %q : name_at doit être dans ]0,1[", rj.Num)
-				return
-			}
-			if sz := rj.Line.NameSize; sz != nil && !model.ValidTextScale(*sz) {
-				apiError(w, 400, "voie %q : name_size doit être dans [%v, %v]", rj.Num, model.MinTextScale, model.MaxTextScale)
-				return
-			}
-			l.NameOnLine, l.NameAt, l.NameSide, l.NameSize = rj.Line.Name, rj.Line.NameAt, rj.Line.NameSide, rj.Line.NameSize
-			re.Line = l
-		}
-		edit.Routes = append(edit.Routes, re)
-	}
-	if edit.Photos, err = s.referenceEdits(sec, req.Photos); err != nil {
+	edit, err := s.sectorEdit(t, sec, &req)
+	if err != nil {
 		apiError(w, 400, "%v", err)
 		return
 	}
@@ -439,13 +662,10 @@ func (s *Server) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 	_, err = model.SaveSector(sec.Path, edit, req.MTime)
 	unlock()
 	if err != nil {
-		if errors.Is(err, model.ErrConflict) {
-			apiError(w, 409, "%v : rechargez le secteur pour récupérer ses modifications (vos changements non enregistrés seraient perdus)", err)
-			return
-		}
-		apiError(w, 500, "%v", err)
+		apiWriteError(w, err, "rechargez le secteur pour récupérer ses modifications (vos changements non enregistrés seraient perdus)")
 		return
 	}
+	s.invalidateLoad()
 	s.respondSector(w, sec.Slug)
 }
 
@@ -466,10 +686,63 @@ func (s *Server) respondSector(w http.ResponseWriter, slug string) {
 
 const maxUpload = 40 << 20
 
-// handlePhotoUpload reçoit une image : par défaut une photo du secteur (copiée
-// dans images/ et ajoutée au YAML) ; avec kind=reference, une image de
-// référence copiée dans images/refs/ — le YAML n'est alors pas touché : le
-// client l'ajoute à ses modifications et l'écrit avec « Enregistrer ».
+// imageUpload : image reçue par un formulaire multipart, déjà contrôlée.
+type imageUpload struct {
+	data []byte
+	cfg  image.Config
+	ext  string // .jpg ou .png
+	stem string // nom de fichier nettoyé (peut être vide)
+}
+
+// readImageUpload lit le champ « file » : taille bornée, dimensions lues avant
+// tout décodage (plafonds de imgproc), format JPEG ou PNG. Écrit la réponse
+// d'erreur et renvoie false en cas de refus. Commun à tous les envois d'images.
+func readImageUpload(w http.ResponseWriter, r *http.Request) (imageUpload, bool) {
+	f, hdr, err := r.FormFile("file")
+	if err != nil {
+		apiError(w, 400, "fichier manquant")
+		return imageUpload{}, false
+	}
+	defer func() { _ = f.Close() }() // lecture seule
+	data, err := io.ReadAll(io.LimitReader(f, maxUpload+1))
+	if err != nil || len(data) > maxUpload {
+		apiError(w, 413, "image trop volumineuse (max %d Mo)", maxUpload>>20)
+		return imageUpload{}, false
+	}
+	// Dimensions lues avant tout décodage : plafonds de pixels (bombe de décompression).
+	cfg, format, err := imgproc.Probe(bytes.NewReader(data))
+	if errors.Is(err, imgproc.ErrTooLarge) {
+		apiError(w, 413, "%v", err)
+		return imageUpload{}, false
+	}
+	ext := ""
+	switch format {
+	case "jpeg":
+		ext = ".jpg"
+	case "png", "gif", "webp":
+		ext = "." + format
+	}
+	if err != nil || ext == "" {
+		apiError(w, 400, "format d'image non pris en charge (JPEG, PNG, WebP ou GIF)")
+		return imageUpload{}, false
+	}
+	stem := model.Slugify(strings.TrimSuffix(filepath.Base(hdr.Filename), filepath.Ext(hdr.Filename)))
+	if len(stem) > 60 {
+		stem = strings.Trim(stem[:60], "-")
+	}
+	return imageUpload{data: data, cfg: cfg, ext: ext, stem: stem}, true
+}
+
+// handlePhotoUpload reçoit une image (JPEG ou PNG, plafonds de imgproc) :
+//   - par défaut (kind=photo) : une photo du secteur, copiée dans images/ et
+//     ajoutée au YAML ;
+//   - kind=replace&photo=<id> : nouvelle image de la photo <id> (copiée sous un
+//     nom neuf dans images/, le YAML pointe dessus ; l'ancien fichier reste) ;
+//   - kind=reference : une image de référence copiée dans images/refs/ ;
+//   - kind=illustration : une illustration copiée dans images/.
+//
+// Pour reference et illustration le YAML n'est pas touché : le client l'ajoute
+// à ses modifications et l'écrit avec « Enregistrer ».
 func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxUpload+(1<<20))
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
@@ -487,52 +760,38 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 404, "secteur introuvable")
 		return
 	}
-	isRef := false
-	switch r.FormValue("kind") {
-	case "", "photo":
-	case "reference":
-		isRef = true
+	kind := r.FormValue("kind")
+	var replaceID string
+	switch kind {
+	case "", "photo", "reference", "illustration":
+	case "replace":
+		replaceID = r.FormValue("photo")
+		if sec.Photo(replaceID) == nil {
+			apiError(w, 400, "photo %q inconnue", replaceID)
+			return
+		}
 	default:
 		apiError(w, 400, "type d'envoi inconnu")
 		return
 	}
+	isRef := kind == "reference"
+	isIll := kind == "illustration"
 	mtime, err := strconv.ParseInt(r.FormValue("mtime"), 10, 64)
 	if err != nil || mtime == 0 {
 		apiError(w, 400, "mtime manquant")
 		return
 	}
-	f, hdr, err := r.FormFile("file")
-	if err != nil {
-		apiError(w, 400, "fichier manquant")
+	up, ok := readImageUpload(w, r)
+	if !ok {
 		return
 	}
-	defer func() { _ = f.Close() }() // lecture seule
-	data, err := io.ReadAll(io.LimitReader(f, maxUpload+1))
-	if err != nil || len(data) > maxUpload {
-		apiError(w, 413, "image trop volumineuse (max %d Mo)", maxUpload>>20)
-		return
-	}
-	// Dimensions lues avant tout décodage : plafonds de pixels (bombe de décompression).
-	cfg, format, err := imgproc.Probe(bytes.NewReader(data))
-	if errors.Is(err, imgproc.ErrTooLarge) {
-		apiError(w, 413, "%v", err)
-		return
-	}
-	if err != nil || (format != "jpeg" && format != "png") {
-		apiError(w, 400, "format d'image non pris en charge (JPEG ou PNG)")
-		return
-	}
-	ext := ".jpg"
-	if format == "png" {
-		ext = ".png"
-	}
-	stem := model.Slugify(strings.TrimSuffix(filepath.Base(hdr.Filename), filepath.Ext(hdr.Filename)))
-	if len(stem) > 60 {
-		stem = strings.Trim(stem[:60], "-")
-	}
+	data, cfg, ext, stem := up.data, up.cfg, up.ext, up.stem
 	subdir, defStem := "images", "photo"
-	if isRef {
+	switch {
+	case isRef:
 		subdir, defStem = "images/refs", "reference"
+	case isIll:
+		defStem = "illustration"
 	}
 	if stem == "" {
 		stem = defStem
@@ -566,6 +825,30 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dst := filepath.Join(s.dir, filepath.FromSlash(dstRel))
+	if isIll {
+		rel, err := filepath.Rel(filepath.Dir(sec.Path), dst)
+		if err != nil {
+			_ = root.Remove(dstRel)
+			apiError(w, 500, "%v", err)
+			return
+		}
+		writeJSON(w, 200, illJSON{File: filepath.ToSlash(rel), URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height})
+		return
+	}
+	if replaceID != "" {
+		rel, err := filepath.Rel(filepath.Dir(sec.Path), dst)
+		if err == nil {
+			_, err = model.ReplacePhotoFile(sec.Path, replaceID, filepath.ToSlash(rel), mtime)
+		}
+		if err != nil {
+			_ = root.Remove(dstRel)
+			apiWriteError(w, err, "rechargez le secteur")
+			return
+		}
+		s.invalidateLoad()
+		s.respondSector(w, sec.Slug)
+		return
+	}
 	if isRef {
 		rel, err := filepath.Rel(filepath.Dir(sec.Path), dst)
 		if err != nil {
@@ -594,13 +877,10 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := model.AddPhoto(sec.Path, model.Photo{ID: id, File: filepath.ToSlash(rel), Caption: strings.TrimSpace(r.FormValue("caption"))}, mtime); err != nil {
 		_ = root.Remove(dstRel)
-		if errors.Is(err, model.ErrConflict) {
-			apiError(w, 409, "%v : rechargez le secteur", err)
-			return
-		}
-		apiError(w, 500, "%v", err)
+		apiWriteError(w, err, "rechargez le secteur")
 		return
 	}
+	s.invalidateLoad()
 	s.respondSector(w, sec.Slug)
 }
 
@@ -611,6 +891,9 @@ type smoothLine struct {
 	Label    *[2]float64  `json:"label"`
 	Grade    string       `json:"grade"`
 	GradePos *[2]float64  `json:"grade_pos"`
+	// Belays, Top : relais (obstacles du placement des cotations).
+	Belays []model.Belay `json:"belays"`
+	Top    string        `json:"top"`
 	// Nom écrit le long du tracé : texte (vide : désactivé), centre (fraction de
 	// la longueur, 0 : défaut) et côté (left|right|on).
 	Name     string  `json:"name"`
@@ -693,7 +976,18 @@ func (s *Server) handleSmooth(w http.ResponseWriter, r *http.Request) {
 			apiError(w, 400, "name_size hors de [%v, %v]", model.MinTextScale, model.MaxTextScale)
 			return
 		}
+		if len(l.Belays) > len(l.Points) || (l.Top != "" && !belay.Valid(l.Top)) {
+			apiError(w, 400, "relais invalides")
+			return
+		}
+		for _, b := range l.Belays {
+			if b.Type != "" && !belay.Valid(b.Type) {
+				apiError(w, 400, "type de relais %q inconnu", b.Type)
+				return
+			}
+		}
 		in[i] = render.LineInput{Points: pts, Label: clampPair(l.Label), Grade: l.Grade, GradePos: clampPair(l.GradePos),
+			Belays: l.Belays, Top: l.Top,
 			NameText: strings.TrimSpace(l.Name), NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
 	}
 	out := make(map[string]smoothResult, len(in))

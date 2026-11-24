@@ -17,6 +17,7 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 
+	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/geom"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
@@ -119,7 +120,10 @@ type SectorView struct {
 	Illustrations                     []*IllustrationView
 	Routes                            []*RouteView
 	Thumb                             *Image
-	URL                               string // relatif à la racine du site
+	// BelaySprite : <symbol> des types de relais utilisés dans le secteur
+	// (internal/belay), posés par <use href="#bel-…">.
+	BelaySprite template.HTML
+	URL         string // relatif à la racine du site
 }
 
 // HistView : part d'une bande dans le secteur.
@@ -145,6 +149,18 @@ type PhotoView struct {
 	// nom, lui, est dessiné dans le SVG : son corps tient déjà compte du facteur.
 	GradeScale, BadgeScale float64
 	Lines                  []*LineView
+	// Legend : types de relais utilisés sur la photo (hors overlay full : vide,
+	// les symboles n'étant pas affichés au repos).
+	Legend []LegendItem
+}
+
+// LegendItem : un type de relais de la légende.
+type LegendItem struct{ Type, Label string }
+
+// RelayView : un relais (position en % de la photo) et son type.
+type RelayView struct {
+	X, Y float64
+	Type string
 }
 
 // Scale écrit un facteur de taille pour une variable CSS (3 chiffres significatifs).
@@ -181,7 +197,7 @@ type LineView struct {
 	RouteID, Num, Label, Band, Color, TextColor string
 	Path                                        string
 	Dotted                                      bool
-	Relays                                      []PctPoint
+	Relays                                      []RelayView
 	LabelPos                                    PctPoint
 	Grade                                       string
 	GradePos                                    PctPoint
@@ -341,6 +357,7 @@ func (b *builder) build() (*Page, error) {
 	}
 	// variables CSS du thème
 	var css strings.Builder
+	css.WriteString(rc.Theme.FontFaceCSS()) // polices ajoutées par le thème du topo
 	css.WriteString(":root{")
 	// ordre trié : la table Go n'a pas d'ordre fixe, le site doit être reproductible
 	bandKeys := make([]string, 0, len(rc.Theme.Colors.Bands))
@@ -390,6 +407,7 @@ func (b *builder) build() (*Page, error) {
 			sv.Histogram = append(sv.Histogram, HistView{h.Band, rc.Theme.BandColor(h.Band), h.Count, 100 * float64(h.Count) / float64(len(s.Routes))})
 		}
 		photoByID := map[string]*PhotoView{}
+		usedBelays := map[string]bool{}
 		for i := range s.Photos {
 			ph := &s.Photos[i]
 			if !model.ValidID(ph.ID) {
@@ -414,9 +432,27 @@ func (b *builder) build() (*Page, error) {
 				th.Alt = s.Name
 				sv.Thumb = &th
 			}
-			for _, lv := range render.Lines(rc, s, ph) {
+			lvs := render.Lines(rc, s, ph)
+			for _, lv := range lvs {
 				pv.Lines = append(pv.Lines, lineView(lv, pv))
+				for _, r := range lv.Relays {
+					usedBelays[r.Type] = true
+				}
 			}
+			if pv.Overlay == model.OverlayFull {
+				for _, id := range render.LegendTypes(lvs) {
+					pv.Legend = append(pv.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
+				}
+			}
+		}
+		var ids []string
+		for _, id := range belay.IDs() {
+			if usedBelays[id] {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) > 0 {
+			sv.BelaySprite = template.HTML(belay.Symbols(ids...)) // SVG constant de internal/belay
 		}
 		for i, il := range s.Illustrations {
 			img, err := b.images(il.Abs, fmt.Sprintf("%s-illus%d", s.Slug, i))
@@ -501,7 +537,7 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 		Grade:    lv.Grade, GradePos: PctPoint{lv.GradePos.X * 100, lv.GradePos.Y * 100},
 	}
 	for _, r := range lv.Relays {
-		v.Relays = append(v.Relays, PctPoint{r.X * 100, r.Y * 100})
+		v.Relays = append(v.Relays, RelayView{r.Pos.X * 100, r.Pos.Y * 100, r.Type})
 	}
 	if lv.NameText != "" && len(lv.NamePath) >= 2 {
 		var np strings.Builder
@@ -529,7 +565,7 @@ func labels(lang string) map[string]string {
 			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
 			"no_result": "Aucune voie ne correspond.", "published": "Parution", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
-			"panorama": "Vue d'ensemble", "illustrations": "Illustrations", "tap_hint": "Touchez une voie pour la mettre en évidence.",
+			"panorama": "Vue d'ensemble", "belay_legend": "Légende des relais", "illustrations": "Illustrations", "tap_hint": "Touchez une voie pour la mettre en évidence.",
 		}
 	}
 	return map[string]string{
@@ -540,21 +576,11 @@ func labels(lang string) map[string]string {
 		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
 		"no_result": "No matching route.", "published": "Published", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
-		"panorama": "Overview", "illustrations": "Illustrations", "tap_hint": "Tap a route to highlight it.",
+		"panorama": "Overview", "belay_legend": "Belay legend", "illustrations": "Illustrations", "tap_hint": "Tap a route to highlight it.",
 	}
 }
 
-func licenseURL(l string) string {
-	l = strings.ToLower(strings.TrimSpace(l))
-	if !strings.HasPrefix(l, "cc ") {
-		return ""
-	}
-	f := strings.Fields(l[3:])
-	if len(f) < 2 {
-		return ""
-	}
-	return fmt.Sprintf("https://creativecommons.org/licenses/%s/%s/", f[0], f[len(f)-1])
-}
+func licenseURL(l string) string { return model.LicenseURL(l) }
 
 // copyAssets publie les ressources du thème (web/assets, fonts) dont
 // l'extension est autorisée, plus theme.css (variables du thème).

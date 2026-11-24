@@ -3,6 +3,7 @@
 package theme
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,9 +14,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/safefs"
 	"github.com/puppetmaster/topos/themes"
@@ -33,8 +36,28 @@ type Theme struct {
 	Fonts  Fonts  `yaml:"fonts"`
 	Colors Colors `yaml:"colors"`
 	Text   Text   `yaml:"text"`
+	Belay  Belay  `yaml:"belay"`
 
 	layers []fs.FS // du plus prioritaire au moins prioritaire
+
+	mu    sync.Mutex
+	roots []*os.Root // dossiers de thème ouverts (à fermer par Close)
+
+	fontsOnce sync.Once
+	faces     []FontFace
+}
+
+// Close libère les descripteurs des thèmes utilisateur ouverts par Load.
+// Le thème ne doit plus être lu après Close.
+func (t *Theme) Close() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var err error
+	for _, r := range t.roots {
+		err = errors.Join(err, r.Close())
+	}
+	t.roots = nil
+	return err
 }
 
 // Fonts : familles de polices.
@@ -50,6 +73,20 @@ type Text struct {
 	Grade float64 `yaml:"grade" json:"grade"` // cotations sur les tracés
 	Name  float64 `yaml:"name" json:"name"`   // noms le long des tracés
 	Badge float64 `yaml:"badge" json:"badge"` // pastilles numérotées
+}
+
+// Belay : réglages des relais. Default est le type des relais que la voie ne
+// précise pas (voir internal/belay).
+type Belay struct {
+	Default string `yaml:"default" json:"default"`
+}
+
+// BelayDefault renvoie le type de relais par défaut du thème (belay.Default si vide).
+func (t *Theme) BelayDefault() string {
+	if t.Belay.Default == "" {
+		return belay.Default
+	}
+	return t.Belay.Default
 }
 
 // Colors : couleurs du thème.
@@ -113,15 +150,10 @@ func NormalizeHex(h string) string {
 // d'un thème utilisateur sont lus par os.Root : un lien symbolique qui sort du
 // dossier du thème est refusé. Les couleurs et polices sont validées.
 func Load(baseDir, name string, allowExternal bool) (*Theme, error) {
-	def, err := fs.Sub(themes.FS, "default")
+	t, err := newDefault()
 	if err != nil {
 		return nil, err
 	}
-	t := &Theme{}
-	if err := yaml.Unmarshal(mustRead(def, "theme.yaml"), t); err != nil {
-		return nil, fmt.Errorf("theme.yaml embarqué : %w", err)
-	}
-	t.layers = []fs.FS{def}
 	if name == "" || name == "default" {
 		return t, t.validate()
 	}
@@ -153,13 +185,20 @@ func Load(baseDir, name string, allowExternal bool) (*Theme, error) {
 	if err != nil {
 		return nil, err
 	}
-	// ouvert pour la durée du processus (le thème est lu à chaque rendu)
+	// Le dossier reste ouvert tant que le thème est utilisé : Close le libère.
+	// Il est fermé ici si le chargement échoue.
+	t.roots = append(t.roots, root)
 	sub := root.FS()
 	t.layers = append([]fs.FS{sub}, t.layers...)
 	if err := t.overlayYAML(sub); err != nil {
+		_ = t.Close()
 		return nil, err
 	}
-	return t, t.validate()
+	if err := t.validate(); err != nil {
+		_ = t.Close()
+		return nil, err
+	}
+	return t, nil
 }
 
 // validate refuse toute valeur de thème qui pourrait sortir du contexte CSS,
@@ -200,6 +239,9 @@ func (t *Theme) validate() error {
 			return fmt.Errorf("thème : text.%s = %v hors de [%v, %v]", n, v, model.MinTextScale, model.MaxTextScale)
 		}
 	}
+	if !belay.Valid(t.Belay.Default) {
+		return fmt.Errorf("thème : belay.default %q inconnu (%s)", t.Belay.Default, strings.Join(belay.IDs(), "|"))
+	}
 	for n, f := range map[string]string{"title": t.Fonts.Title, "body": t.Fonts.Body} {
 		if !fontRe.MatchString(f) {
 			return errors.New("thème : police " + n + " invalide " + strconv.Quote(f))
@@ -213,7 +255,9 @@ func (t *Theme) overlayYAML(f fs.FS) error {
 	if err != nil {
 		return nil // pas de theme.yaml : on garde les valeurs par défaut
 	}
-	return yaml.Unmarshal(b, t) // fusionne dans les valeurs existantes
+	dec := yaml.NewDecoder(bytes.NewReader(b))
+	dec.KnownFields(true) // une faute de frappe dans le thème est une erreur
+	return dec.Decode(t)  // fusionne dans les valeurs existantes
 }
 
 func mustRead(f fs.FS, name string) []byte {
@@ -280,6 +324,9 @@ func (t *Theme) band(band string) BandStyle {
 	}
 	return t.Colors.Bands["?"]
 }
+
+// StyleOf renvoie le style brut d'une bande (texte vide : automatique).
+func (t *Theme) StyleOf(band string) BandStyle { return t.band(band) }
 
 // BandColor renvoie la couleur de fond d'une bande.
 func (t *Theme) BandColor(band string) string { return t.band(band).BG }

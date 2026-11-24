@@ -1,0 +1,241 @@
+package editor
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/puppetmaster/topos/internal/belay"
+	"github.com/puppetmaster/topos/internal/grade"
+	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/theme"
+)
+
+// Page « Apparence » : couleurs, tailles de texte et polices du thème. La page
+// montre le thème effectif (thème embarqué + thème du topo) et n'écrit que dans
+// un thème local du topo (<topo>/theme/theme.yaml), jamais dans le thème
+// embarqué ni hors du topo. Lecture : GET /api/theme ; écriture : POST /api/theme
+// (JSON, surcharges seulement, null = retirer la surcharge).
+
+type themeBandJSON struct {
+	BG       string `json:"bg"`
+	Text     string `json:"text"` // couleur effective du texte
+	Explicit bool   `json:"explicit_text"`
+}
+
+type themeValues struct {
+	Fonts  theme.Fonts              `json:"fonts"`
+	Colors map[string]string        `json:"colors"`
+	Bands  map[string]themeBandJSON `json:"bands"`
+	Text   theme.Text               `json:"text"`
+	Belay  theme.Belay              `json:"belay"`
+}
+
+func valuesOf(th *theme.Theme, bands []string) themeValues {
+	c := th.Colors
+	v := themeValues{
+		Fonts: th.Fonts, Text: th.Text, Belay: theme.Belay{Default: th.BelayDefault()}, Bands: map[string]themeBandJSON{},
+		Colors: map[string]string{"text": c.Text, "muted": c.Muted, "background": c.Background, "accent": c.Accent, "badge": c.Badge},
+	}
+	for _, b := range bands {
+		st := th.StyleOf(b)
+		v.Bands[b] = themeBandJSON{BG: st.BG, Text: th.BandText(b), Explicit: st.Text != ""}
+	}
+	return v
+}
+
+type bandSample struct {
+	Key    string `json:"key"`
+	Sample string `json:"sample"` // une cotation de cette bande, pour l'aperçu
+}
+
+// bandSamples : bandes du système de cotation (+ « ? ») avec un exemple de cotation.
+func bandSamples(sys grade.System) []bandSample {
+	out := []bandSample{}
+	for _, b := range append(sys.Bands(), grade.Unknown) {
+		sample := b
+		for _, c := range []string{b + "a+", b + "a", b + "b", b} {
+			if g, ok := sys.Parse(c); ok && g.Band == b && !g.IsUnknown() {
+				sample = c
+				break
+			}
+		}
+		out = append(out, bandSample{b, sample})
+	}
+	return out
+}
+
+type fontFaceJSON struct {
+	File   string `json:"file"`
+	URL    string `json:"url"`
+	Weight int    `json:"weight"`
+	Italic bool   `json:"italic"`
+}
+
+type fontFamilyJSON struct {
+	Family string         `json:"family"`
+	Faces  []fontFaceJSON `json:"faces"`
+}
+
+func fontFamilies(th *theme.Theme) []fontFamilyJSON {
+	out := []fontFamilyJSON{}
+	idx := map[string]int{}
+	for _, f := range th.FontFaces() {
+		i, ok := idx[f.Family]
+		if !ok {
+			i = len(out)
+			idx[f.Family] = i
+			out = append(out, fontFamilyJSON{Family: f.Family, Faces: []fontFaceJSON{}})
+		}
+		out[i].Faces = append(out[i].Faces, fontFaceJSON{File: f.File, URL: "/api/theme/font/" + f.File[len("fonts/"):], Weight: f.Weight, Italic: f.Italic})
+	}
+	// ordre alphabétique des familles (FontFaces est trié par fichier)
+	slices.SortFunc(out, func(a, b fontFamilyJSON) int { return strings.Compare(a.Family, b.Family) })
+	return out
+}
+
+// themeState lit l'état de la page Apparence depuis le disque.
+func (s *Server) themeState() (map[string]any, error) {
+	t, th, err := s.loadTopo()
+	if err != nil {
+		return nil, err
+	}
+	def, err := theme.Defaults()
+	if err != nil {
+		return nil, err
+	}
+	tg := theme.Resolve(s.dir, t.Theme)
+	bs := bandSamples(t.System)
+	keys := make([]string, 0, len(bs))
+	for _, b := range bs {
+		keys = append(keys, b.Key)
+	}
+	over := theme.Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}}
+	themeMTime := "0"
+	if tg.Mode == theme.ModeLocal {
+		if over, err = theme.ReadOverridden(tg.File); err != nil {
+			return nil, err
+		}
+		if st, err := os.Stat(tg.File); err == nil {
+			themeMTime = strconv.FormatInt(st.ModTime().UnixNano(), 10)
+		}
+	}
+	return map[string]any{
+		"mode": tg.Mode, "reason": tg.Reason, "theme": t.Theme, "dir": tg.Rel, "title": t.Title,
+		"topo_mtime": strconv.FormatInt(s.topoMTime(), 10), "theme_mtime": themeMTime,
+		"effective": valuesOf(th, keys), "defaults": valuesOf(def, keys), "overridden": over,
+		"bands": bs, "fonts": fontFamilies(th),
+		"limits": map[string]float64{"text_min": model.MinTextScale, "text_max": model.MaxTextScale},
+		"belays": belayChoices(),
+	}, nil
+}
+
+// handleThemeGet : GET /api/theme.
+func (s *Server) handleThemeGet(w http.ResponseWriter, r *http.Request) {
+	m, err := s.themeState()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	writeJSON(w, 200, m)
+}
+
+type themeSaveRequest struct {
+	Mode       string               `json:"mode"`
+	TopoMTime  int64                `json:"topo_mtime,string"`
+	ThemeMTime int64                `json:"theme_mtime,string"`
+	Overrides  model.ThemeOverrides `json:"overrides"`
+}
+
+// handleThemeSave : POST /api/theme — voir theme.Save.
+func (s *Server) handleThemeSave(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	var req themeSaveRequest
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide : %v", err)
+		return
+	}
+	if req.Mode == theme.ModeEmbedded && req.TopoMTime == 0 {
+		apiError(w, 400, "topo_mtime manquant")
+		return
+	}
+	t, _, err := s.loadTopo()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	unlock := s.topoLock()
+	_, err = theme.Save(s.dir, t.Theme, req.Mode, req.Overrides, req.TopoMTime, req.ThemeMTime)
+	unlock()
+	s.invalidateLoad()
+	if err != nil {
+		apiWriteError(w, err, "rechargez la page pour récupérer les modifications (vos changements non enregistrés seraient perdus)")
+		return
+	}
+	m, err := s.themeState()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	writeJSON(w, 200, m)
+}
+
+var fontNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}\.(ttf|otf)$`)
+
+// handleThemeFont : GET /api/theme/font/{name} — police du dossier fonts/ du thème
+// (embarquée ou du topo), pour les aperçus de la page Apparence. Seules les polices
+// reconnues par le thème sont servies, lues par os.Root.
+func (s *Server) handleThemeFont(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if !fontNameRe.MatchString(name) {
+		http.NotFound(w, r)
+		return
+	}
+	_, th, err := s.loadTopo()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	known := false
+	for _, f := range th.FontFaces() {
+		if f.File == "fonts/"+name {
+			known = true
+		}
+	}
+	if !known {
+		http.NotFound(w, r)
+		return
+	}
+	b, err := th.ReadFile("fonts/" + name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	ct := "font/ttf"
+	if name[len(name)-4:] == ".otf" {
+		ct = "font/otf"
+	}
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Cache-Control", "no-cache")
+	_, _ = w.Write(b)
+}
+
+type belayChoice struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// belayChoices : types de relais proposés (ordre canonique), libellés français.
+func belayChoices() []belayChoice {
+	out := []belayChoice{}
+	for _, id := range belay.IDs() {
+		out = append(out, belayChoice{id, belay.Label(id, "fr")})
+	}
+	return out
+}

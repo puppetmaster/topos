@@ -8,7 +8,6 @@ import (
 	_ "image/png"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -24,15 +23,36 @@ func sortStrings(s []string, less func(a, b string) bool) {
 	sort.Slice(s, func(i, j int) bool { return less(s[i], s[j]) })
 }
 
+// Draft : fichiers remplacés en mémoire pour un aperçu (rien n'est écrit sur le disque).
+type Draft struct {
+	TopoYAML []byte            // contenu de topo.yaml (nil : lu sur le disque)
+	Sectors  map[string][]byte // chemin du fichier secteur (tel que chargé) -> YAML
+	Intro    *string           // texte de l'introduction (nil : lu sur le disque)
+}
+
 // Load charge un topo depuis son dossier.
-func Load(dir string) (*Topo, error) {
+func Load(dir string) (*Topo, error) { return LoadDraft(dir, nil) }
+
+// LoadDraft charge un topo comme Load, mais avec les fichiers de d (s'il n'est pas
+// nil) à la place de ceux du disque. Les images référencées restent lues sur le
+// disque, avec les mêmes contrôles de confinement.
+func LoadDraft(dir string, d *Draft) (*Topo, error) {
+	if d == nil {
+		d = &Draft{}
+	}
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "topo.yaml"))
+	topoPath, err := safefs.Resolve(dir, dir, "topo.yaml")
 	if err != nil {
-		return nil, fmt.Errorf("lecture de topo.yaml : %w", err)
+		return nil, fmt.Errorf("topo.yaml : %w", err)
+	}
+	data := d.TopoYAML
+	if data == nil {
+		if data, err = os.ReadFile(topoPath); err != nil {
+			return nil, fmt.Errorf("lecture de topo.yaml : %w", err)
+		}
 	}
 	t := &Topo{}
 	if err := strictUnmarshal(data, t); err != nil {
@@ -64,11 +84,15 @@ func Load(dir string) (*Topo, error) {
 		if err != nil {
 			return nil, refErr("topo.yaml", "intro", t.IntroFile, err)
 		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return nil, fmt.Errorf("intro : %w", err)
+		if d.Intro != nil {
+			t.Intro = *d.Intro
+		} else {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return nil, fmt.Errorf("intro : %w", err)
+			}
+			t.Intro = string(b)
 		}
-		t.Intro = string(b)
 	}
 	if t.Cover != "" {
 		if t.CoverAbs, err = safefs.Resolve(dir, dir, t.Cover); err != nil {
@@ -107,7 +131,12 @@ func Load(dir string) (*Topo, error) {
 		if err != nil {
 			return nil, refErr("topo.yaml", "sectors", f, err)
 		}
-		s, err := LoadSectorIn(dir, sp, t.System)
+		var s *Sector
+		if b, ok := d.Sectors[sp]; ok {
+			s, err = LoadSectorData(dir, sp, b, t.System)
+		} else {
+			s, err = LoadSectorIn(dir, sp, t.System)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -146,13 +175,19 @@ func LoadSectorIn(topoDir, path string, sys grade.System) (*Sector, error) {
 	if err != nil {
 		return nil, err
 	}
+	return LoadSectorData(topoDir, path, data, sys)
+}
+
+// LoadSectorData est LoadSectorIn pour un contenu YAML déjà lu (path ne sert
+// qu'à situer le secteur et ses images).
+func LoadSectorData(topoDir, path string, data []byte, sys grade.System) (*Sector, error) {
+	var err error
 	s := &Sector{}
 	if err := strictUnmarshal(data, s); err != nil {
 		return nil, fmt.Errorf("%s : %w", filepath.Base(path), err)
 	}
 	s.Path = path
-	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	s.Slug = Slugify(regexp.MustCompile(`^\d+[-_]`).ReplaceAllString(base, ""))
+	s.Slug = SectorSlug(filepath.Base(path))
 	if s.Slug == "" {
 		s.Slug = Slugify(s.Name)
 	}

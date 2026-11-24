@@ -15,6 +15,7 @@ const (
 	gradeHeight    = 0.020 // hauteur d'une ligne de cotation
 	gradeCharWidth = 0.012 // largeur moyenne d'un caractère
 	badgeSize      = 0.026 // pastille numérotée (carré)
+	relaySize      = 0.020 // symbole de relais (carré), à l'échelle des pastilles
 )
 
 // Fractions de longueur essayées, du milieu vers les extrémités du tracé.
@@ -42,6 +43,11 @@ func gradeBox(text string, c geom.Point, aspect, scale float64) box {
 
 func badgeBox(c geom.Point, aspect, scale float64) box {
 	hw, hh := scale*badgeSize/2, scale*badgeSize*aspect/2
+	return box{c.X - hw, c.Y - hh, c.X + hw, c.Y + hh}
+}
+
+func relayBox(c geom.Point, aspect, scale float64) box {
+	hw, hh := scale*relaySize/2, scale*relaySize*aspect/2
 	return box{c.X - hw, c.Y - hh, c.X + hw, c.Y + hh}
 }
 

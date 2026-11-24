@@ -105,7 +105,11 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .line .stroke { stroke: var(--c); stroke-width: 3.2px; }
 .line .halo.dotted { stroke-dasharray: 0.1 9; stroke-width: 8px; }
 .line .stroke.dotted { stroke-dasharray: 0.1 9; stroke-width: 5px; }
-.relay { position: absolute; width: clamp(9px, 1.5cqw, 16px); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; border: 2px solid #222; transition: opacity .15s; }
+.belay-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.relay { position: absolute; width: calc(clamp(13px, 2cqw, 22px) * var(--badge-scale, 1)); aspect-ratio: 1; transform: translate(-50%, -50%); overflow: visible; transition: opacity .15s; }
+.belay-legend { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin: .5rem 0 0; padding: 0; font-size: .82rem; color: var(--muted); }
+.belay-legend li { display: inline-flex; align-items: center; gap: .35rem; }
+.belay-sym { width: 1.3rem; height: 1.3rem; flex: none; padding: 1px; background: #fff; border-radius: 5px; }
 .badge { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: calc(clamp(18px, 2.7cqw, 30px) * var(--badge-scale, 1)); height: calc(clamp(18px, 2.7cqw, 30px) * var(--badge-scale, 1)); padding: 0 .15em; background: #fff; color: #111; border: 2px solid var(--c); border-radius: 22%; font: 700 calc(clamp(.65rem, 1.6cqw, 1.05rem) * var(--badge-scale, 1))/1 var(--font-title); text-decoration: none; transition: opacity .15s, transform .15s; }
 .badge:hover { transform: translate(-50%, -50%) scale(1.15); }
 

@@ -82,7 +82,7 @@ func TestSaveEditPointsAddRemoveReorder(t *testing.T) {
 	// points de la voie 1 : modifiés, avec relais et arrondis
 	e.Routes[0].Line.Points = [][2]float64{{0.123456, 0.95}, {0.2, 0.5}, {0.3, 0.1}}
 	e.Routes[0].Line.Points = append(e.Routes[0].Line.Points, [2]float64{1, 0})
-	e.Routes[0].Line.Belays = []int{1}
+	e.Routes[0].Line.Belays = []Belay{{At: 1}}
 	e.Routes[0].Line.Label = nil
 	// voie 3 : nouveau tracé sans photo explicite (secteur à une photo)
 	e.Routes[2].Line = &Line{Photo: "main", Points: [][2]float64{{0.5, 0.9}, {0.5, 0.2}}}

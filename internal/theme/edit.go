@@ -1,0 +1,435 @@
+package theme
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/puppetmaster/topos/internal/belay"
+	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/themes"
+)
+
+// Édition d'un thème local par l'éditeur (page « Apparence ») : jamais le thème
+// embarqué, jamais un fichier hors du dossier du topo.
+
+// Modes d'un thème vis-à-vis de l'éditeur.
+const (
+	ModeEmbedded = "embedded" // thème embarqué « default » : la première sauvegarde crée <topo>/theme/
+	ModeLocal    = "local"    // dossier de thème dans le topo : theme.yaml est modifié sur place
+	ModeExternal = "external" // lecture seule (thème externe, embarqué autre que default, lien symbolique)
+)
+
+// LocalDirName : dossier créé dans le topo par la première sauvegarde.
+const LocalDirName = "theme"
+
+// Target désigne où une modification du thème est écrite.
+type Target struct {
+	Mode   string
+	Reason string // explication de la lecture seule (ModeExternal)
+	Rel    string // dossier du thème relatif au topo, séparateur « / »
+	File   string // chemin absolu de theme.yaml
+}
+
+// Resolve détermine le mode du thème `name` (valeur de topo.yaml) du topo topoDir.
+func Resolve(topoDir, name string) Target {
+	ext := func(reason string) Target { return Target{Mode: ModeExternal, Reason: reason} }
+	if name == "" || name == "default" {
+		return Target{Mode: ModeEmbedded, Rel: LocalDirName, File: filepath.Join(topoDir, LocalDirName, "theme.yaml")}
+	}
+	if sub, err := fs.Sub(themes.FS, name); err == nil {
+		if _, err := fs.Stat(sub, "theme.yaml"); err == nil {
+			return ext("le thème « " + name + " » est embarqué dans topo : il n'est pas modifiable")
+		}
+	}
+	dir := name
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(topoDir, dir)
+	}
+	dir = filepath.Clean(dir)
+	rel, err := filepath.Rel(topoDir, dir)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return ext("le thème « " + name + " » est situé hors du dossier du topo (thème externe)")
+	}
+	realDir, err1 := filepath.EvalSymlinks(dir)
+	realBase, err2 := filepath.EvalSymlinks(topoDir)
+	if err1 != nil || err2 != nil || !safefs.Within(realBase, realDir) {
+		return ext("le thème « " + name + " » est situé hors du dossier du topo (thème externe)")
+	}
+	root, err := os.OpenRoot(topoDir)
+	if err != nil {
+		return ext(err.Error())
+	}
+	defer func() { _ = root.Close() }() // lecture seule
+	if rel != "." {
+		if err := safefs.CheckNoSymlinks(root, filepath.ToSlash(rel)); err != nil {
+			return ext("le dossier du thème passe par un lien symbolique : modification refusée")
+		}
+	}
+	file := filepath.Join(dir, "theme.yaml")
+	if st, err := os.Lstat(file); err == nil && st.Mode()&fs.ModeSymlink != 0 {
+		return ext("theme.yaml est un lien symbolique : modification refusée")
+	}
+	return Target{Mode: ModeLocal, Rel: filepath.ToSlash(rel), File: file}
+}
+
+// newDefault charge le thème embarqué par défaut.
+func newDefault() (*Theme, error) {
+	def, err := fs.Sub(themes.FS, "default")
+	if err != nil {
+		return nil, err
+	}
+	t := &Theme{}
+	if err := yaml.Unmarshal(mustRead(def, "theme.yaml"), t); err != nil {
+		return nil, fmt.Errorf("theme.yaml embarqué : %w", err)
+	}
+	t.layers = []fs.FS{def}
+	return t, nil
+}
+
+// Defaults renvoie les valeurs du thème embarqué.
+func Defaults() (*Theme, error) {
+	t, err := newDefault()
+	if err != nil {
+		return nil, err
+	}
+	return t, t.validate()
+}
+
+// FromYAML : thème embarqué + surcharge b (même lecture stricte que Load).
+func FromYAML(b []byte) (*Theme, error) {
+	t, err := newDefault()
+	if err != nil {
+		return nil, err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(b))
+	dec.KnownFields(true)
+	if err := dec.Decode(t); err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	return t, t.validate()
+}
+
+// Overridden : clés présentes dans un theme.yaml local.
+type Overridden struct {
+	Colors []string `json:"colors"`
+	Bands  []string `json:"bands"`
+	Text   []string `json:"text"`
+	Fonts  []string `json:"fonts"`
+	Belay  []string `json:"belay"`
+}
+
+// ReadOverridden liste les clés écrites dans file (absent : rien). Le fichier est lu
+// par os.Root (aucun lien sortant n'est suivi).
+func ReadOverridden(file string) (Overridden, error) {
+	o := Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}}
+	root, err := os.OpenRoot(filepath.Dir(file))
+	if err != nil {
+		return o, nil // dossier absent
+	}
+	defer func() { _ = root.Close() }() // lecture seule
+	b, err := root.ReadFile(filepath.Base(file))
+	if err != nil {
+		return o, nil
+	}
+	var d struct {
+		Fonts  map[string]any `yaml:"fonts"`
+		Text   map[string]any `yaml:"text"`
+		Colors map[string]any `yaml:"colors"`
+		Belay  map[string]any `yaml:"belay"`
+	}
+	if err := yaml.Unmarshal(b, &d); err != nil {
+		return o, err
+	}
+	keys := func(m map[string]any) []string {
+		out := []string{}
+		for k := range m {
+			out = append(out, k)
+		}
+		slices.Sort(out)
+		return out
+	}
+	o.Fonts, o.Text, o.Belay = keys(d.Fonts), keys(d.Text), keys(d.Belay)
+	if bm, ok := d.Colors["bands"].(map[string]any); ok {
+		o.Bands = keys(bm)
+	}
+	for _, k := range keys(d.Colors) {
+		if k != "bands" {
+			o.Colors = append(o.Colors, k)
+		}
+	}
+	return o, nil
+}
+
+var colorKeys = []string{"text", "muted", "background", "accent", "badge"}
+
+func bad(format string, a ...any) error { return &model.InvalidError{Err: fmt.Errorf(format, a...)} }
+
+// checkOverrides valide et normalise ov ; families : polices acceptées.
+func checkOverrides(ov *model.ThemeOverrides, families []string) error {
+	for k, v := range ov.Colors {
+		if !slices.Contains(colorKeys, k) {
+			return bad("couleur inconnue %q", k)
+		}
+		if v == nil {
+			continue
+		}
+		n := NormalizeHex(*v)
+		if !colorRe.MatchString(n) {
+			return bad("couleur %s invalide %q (attendu #rrggbb)", k, *v)
+		}
+		ov.Colors[k] = &n
+	}
+	for k, v := range ov.Bands {
+		if !bandRe.MatchString(k) {
+			return bad("nom de bande invalide %q", k)
+		}
+		if v == nil {
+			continue
+		}
+		b := model.ThemeBand{BG: NormalizeHex(v.BG), Text: NormalizeHex(v.Text)}
+		if !colorRe.MatchString(b.BG) {
+			return bad("couleur de fond de la bande %s invalide %q (attendu #rrggbb)", k, v.BG)
+		}
+		if b.Text != "" && !colorRe.MatchString(b.Text) {
+			return bad("couleur de texte de la bande %s invalide %q (attendu #rrggbb ou vide : automatique)", k, v.Text)
+		}
+		ov.Bands[k] = &b
+	}
+	for k, v := range ov.Text {
+		if k != "grade" && k != "name" && k != "badge" {
+			return bad("taille de texte inconnue %q", k)
+		}
+		if v != nil && !model.ValidTextScale(*v) {
+			return bad("taille « %s » : %v hors de [%v, %v]", k, *v, model.MinTextScale, model.MaxTextScale)
+		}
+	}
+	for k, v := range ov.Belay {
+		if k != "default" {
+			return bad("réglage de relais inconnu %q", k)
+		}
+		if v != nil && !belay.Valid(*v) {
+			return bad("type de relais %q inconnu (%s)", *v, strings.Join(belay.IDs(), ", "))
+		}
+	}
+	for k, v := range ov.Fonts {
+		if k != "title" && k != "body" {
+			return bad("police inconnue %q", k)
+		}
+		if v != nil && !slices.Contains(families, *v) {
+			return bad("police « %s » indisponible : choisissez parmi %s", *v, strings.Join(families, ", "))
+		}
+	}
+	return nil
+}
+
+// SaveResult : dates de modification (ns) après l'enregistrement.
+type SaveResult struct {
+	TopoMTime, ThemeMTime int64
+}
+
+const newThemeHeader = "Thème local de ce topo : seules les valeurs modifiées par rapport au thème par défaut\n" +
+	"sont écrites ici (page « Apparence » de `topo serve`)."
+
+// Save écrit ov (voir model.ThemeOverrides) dans le thème local du topo.
+// Mode embedded : crée <topo>/theme/theme.yaml puis règle `theme: theme` dans
+// topo.yaml (topoMTime doit être sa date de modification). Mode local : modifie
+// theme.yaml sur place (themeMTime : sa date, 0 s'il n'existe pas encore).
+// expectMode est le mode vu par l'éditeur : un autre mode est un conflit.
+// Le résultat fusionné est validé comme Load avant toute écriture.
+func Save(topoDir, themeName, expectMode string, ov model.ThemeOverrides, topoMTime, themeMTime int64) (SaveResult, error) {
+	tg := Resolve(topoDir, themeName)
+	if tg.Mode != expectMode {
+		return SaveResult{}, fmt.Errorf("%w : le thème a changé (mode %s au lieu de %s)", model.ErrConflict, tg.Mode, expectMode)
+	}
+	if tg.Mode == ModeExternal {
+		return SaveResult{}, bad("thème en lecture seule : %s", tg.Reason)
+	}
+	// polices proposées : thème embarqué + dossier fonts/ du thème local s'il existe
+	loadName := "default"
+	if tg.Mode == ModeLocal {
+		loadName = themeName
+	}
+	th, err := Load(topoDir, loadName, false)
+	if err != nil {
+		return SaveResult{}, err
+	}
+	families := th.FontFamilies()
+	_ = th.Close()
+	if err := checkOverrides(&ov, families); err != nil {
+		return SaveResult{}, err
+	}
+	valid := func(b []byte) error {
+		_, err := FromYAML(b)
+		return err
+	}
+	if tg.Mode == ModeLocal {
+		if _, err := os.Lstat(tg.File); errors.Is(err, fs.ErrNotExist) {
+			return createLocalFile(topoDir, tg, ov, valid, themeMTime)
+		}
+		mt, err := model.EditYAMLFile(tg.File, themeMTime, func(root *yaml.Node) { model.ApplyThemeOverrides(root, ov) }, valid)
+		if err != nil {
+			return SaveResult{}, err
+		}
+		return SaveResult{ThemeMTime: mt}, nil
+	}
+	// embarqué : rien à écrire si aucune valeur
+	if !ov.HasValues() {
+		return SaveResult{TopoMTime: topoMTime}, nil
+	}
+	if _, err := os.Lstat(tg.File); err == nil {
+		return SaveResult{}, bad("%s/theme.yaml existe déjà : déclarez « theme: %s » dans topo.yaml (page Topo ou à la main) pour l'utiliser", LocalDirName, LocalDirName)
+	}
+	data, err := newThemeBytes(ov, valid)
+	if err != nil {
+		return SaveResult{}, err
+	}
+	mt, err := model.SetTopoTheme(topoDir, LocalDirName, topoMTime, func() (func(), error) {
+		return writeNewThemeFile(topoDir, tg.Rel, data)
+	})
+	if err != nil {
+		return SaveResult{}, err
+	}
+	st, err := os.Stat(tg.File)
+	if err != nil {
+		return SaveResult{}, err
+	}
+	return SaveResult{TopoMTime: mt, ThemeMTime: st.ModTime().UnixNano()}, nil
+}
+
+func newThemeBytes(ov model.ThemeOverrides, valid func([]byte) error) ([]byte, error) {
+	doc := model.NewThemeDoc(newThemeHeader)
+	model.ApplyThemeOverrides(doc.Content[0], ov)
+	return model.EncodeDoc(doc, valid)
+}
+
+// createLocalFile : le dossier du thème (local) existe mais sans theme.yaml.
+func createLocalFile(topoDir string, tg Target, ov model.ThemeOverrides, valid func([]byte) error, themeMTime int64) (SaveResult, error) {
+	if themeMTime != 0 {
+		return SaveResult{}, model.ErrConflict
+	}
+	if !ov.HasValues() {
+		return SaveResult{}, nil
+	}
+	data, err := newThemeBytes(ov, valid)
+	if err != nil {
+		return SaveResult{}, err
+	}
+	if _, err := writeNewThemeFile(topoDir, tg.Rel, data); err != nil {
+		return SaveResult{}, err
+	}
+	st, err := os.Stat(tg.File)
+	if err != nil {
+		return SaveResult{}, err
+	}
+	return SaveResult{ThemeMTime: st.ModTime().UnixNano()}, nil
+}
+
+// writeNewThemeFile crée <rel>/theme.yaml sous topoDir (par os.Root : aucun lien
+// n'est suivi) ; la fonction renvoyée annule la création.
+func writeNewThemeFile(topoDir, rel string, data []byte) (func(), error) {
+	root, err := os.OpenRoot(topoDir)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }() // chaque écriture est terminée
+	file := rel + "/theme.yaml"
+	if rel == "." {
+		file = "theme.yaml"
+	}
+	createdDir := false
+	if _, err := root.Lstat(rel); errors.Is(err, fs.ErrNotExist) {
+		createdDir = true
+	}
+	if _, err := root.Lstat(file); err == nil {
+		return nil, bad("%s existe déjà", file)
+	}
+	if err := safefs.WriteFile(root, file, data, 0o644); err != nil {
+		if errors.Is(err, safefs.ErrSymlink) || errors.Is(err, safefs.ErrEscape) {
+			return nil, bad("%v", err)
+		}
+		return nil, err
+	}
+	undo := func() {
+		r, err := os.OpenRoot(topoDir)
+		if err != nil {
+			return
+		}
+		defer func() { _ = r.Close() }() // annulation au mieux
+		if createdDir {
+			_ = safefs.RemoveAll(r, rel)
+		} else {
+			_ = r.Remove(file)
+		}
+	}
+	return undo, nil
+}
+
+// Draft charge le thème `name` du topo et y applique les surcharges ov en
+// mémoire (aperçu de la page « Apparence ») : mêmes validations et même fusion
+// que Save, mais rien n'est écrit. Les fichiers (gabarits, polices) viennent du
+// thème chargé. Le thème renvoyé appartient à l'appelant (Close). Un thème en
+// lecture seule (externe) refuse les surcharges.
+func Draft(topoDir, name string, allowExternal bool, ov model.ThemeOverrides) (*Theme, error) {
+	th, err := Load(topoDir, name, allowExternal)
+	if err != nil {
+		return nil, err
+	}
+	tg := Resolve(topoDir, name)
+	if !ov.HasValues() && !hasNulls(ov) {
+		return th, nil
+	}
+	fail := func(err error) (*Theme, error) {
+		_ = th.Close()
+		return nil, err
+	}
+	if tg.Mode == ModeExternal {
+		return fail(bad("thème en lecture seule : %s", tg.Reason))
+	}
+	if err := checkOverrides(&ov, th.FontFamilies()); err != nil {
+		return fail(err)
+	}
+	var doc *yaml.Node
+	if tg.Mode == ModeLocal {
+		if root, err := os.OpenRoot(filepath.Dir(tg.File)); err == nil {
+			b, rerr := root.ReadFile(filepath.Base(tg.File))
+			_ = root.Close() // lecture seule
+			if rerr == nil {
+				var d yaml.Node
+				if err := yaml.Unmarshal(b, &d); err != nil {
+					return fail(err)
+				}
+				if d.Kind == yaml.DocumentNode && len(d.Content) == 1 && d.Content[0].Kind == yaml.MappingNode {
+					doc = &d
+				}
+			}
+		}
+	}
+	if doc == nil {
+		doc = model.NewThemeDoc("")
+	}
+	model.ApplyThemeOverrides(doc.Content[0], ov)
+	b, err := model.EncodeDoc(doc, func(b []byte) error { _, err := FromYAML(b); return err })
+	if err != nil {
+		return fail(err)
+	}
+	d, err := FromYAML(b)
+	if err != nil {
+		return fail(err)
+	}
+	th.Fonts, th.Colors, th.Text, th.Belay = d.Fonts, d.Colors, d.Text, d.Belay
+	return th, nil
+}
+
+func hasNulls(ov model.ThemeOverrides) bool {
+	return len(ov.Colors)+len(ov.Bands)+len(ov.Text)+len(ov.Fonts)+len(ov.Belay) > 0
+}

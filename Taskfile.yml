@@ -158,6 +158,8 @@ tasks:
       - task: vet
       - task: lint
       - task: test
+      - task: test:race
+      - task: vuln
       - task: build
       - task: topo:check
       - task: topo:build

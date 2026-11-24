@@ -5,15 +5,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/mdtypst"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
@@ -34,6 +36,71 @@ func typstTimeout(rc *render.Context) time.Duration {
 		}
 	}
 	return DefaultTypstTimeout
+}
+
+// MaxPreviewPages : nombre maximal de pages rendues par un aperçu.
+const MaxPreviewPages = 12
+
+// Scopes de data.json (champ "scope", lu par le gabarit) ; "" = document complet.
+const (
+	ScopeFront  = "front"
+	ScopeSector = "sector"
+	ScopeSample = "sample"
+)
+
+// ParseScope décode rc.PDFScope : "" (complet), "front", "sample" ou
+// "sector:<slug>" (slug valide).
+func ParseScope(s string) (kind, slug string, err error) {
+	switch {
+	case s == "":
+		return "", "", nil
+	case s == ScopeFront || s == ScopeSample:
+		return s, "", nil
+	case strings.HasPrefix(s, "sector:"):
+		slug = strings.TrimPrefix(s, "sector:")
+		if !model.ValidSlug(slug) {
+			return "", "", fmt.Errorf("périmètre : identifiant de secteur invalide %q", slug)
+		}
+		return ScopeSector, slug, nil
+	}
+	return "", "", fmt.Errorf("périmètre inconnu %q (front, sample ou sector:<slug>)", s)
+}
+
+// sampleSector choisit le secteur le plus représentatif du thème : parmi ceux
+// qui ont une photo portant au moins un tracé, celui dont les voies couvrent le
+// plus de bandes de cotation (le premier en cas d'égalité) ; à défaut, le
+// premier qui a une photo, sinon le premier.
+func sampleSector(secs []*model.Sector) *model.Sector {
+	var best, withPhoto *model.Sector
+	bestN := 0
+	for _, s := range secs {
+		if len(s.Photos) == 0 {
+			continue
+		}
+		if withPhoto == nil {
+			withPhoto = s
+		}
+		bands := map[string]bool{}
+		drawn := false
+		for _, r := range s.Routes {
+			bands[r.Parsed.Band] = true
+			if r.Line != nil && len(r.Line.Points) >= 2 {
+				drawn = true
+			}
+		}
+		if drawn && len(bands) > bestN {
+			best, bestN = s, len(bands)
+		}
+	}
+	switch {
+	case best != nil:
+		return best
+	case withPhoto != nil:
+		return withPhoto
+	case len(secs) > 0:
+		return secs[0]
+	}
+	return nil
 }
 
 // Renderer est le rendu PDF (via Typst).
@@ -93,8 +160,14 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 		"compile", "--root", rc.OutDir, "--font-path", filepath.Join(rc.OutDir, "fonts"), "--ignore-system-fonts",
 		"--package-path", filepath.Join(rc.OutDir, pkgs, "local"),
 		"--package-cache-path", filepath.Join(rc.OutDir, pkgs, "cache"),
-		"topo.typ", out,
 	}
+	if rc.PreviewPPI > 0 {
+		// aperçu : une image par page, au plus MaxPreviewPages
+		out = "p-{0p}.png"
+		args = append(args, "--format", "png", "--ppi", strconv.Itoa(rc.PreviewPPI),
+			"--pages", "1-"+strconv.Itoa(MaxPreviewPages))
+	}
+	args = append(args, "topo.typ", out)
 	tctx, cancel := context.WithTimeout(ctx, typstTimeout(rc))
 	defer cancel()
 	cmd := exec.CommandContext(tctx, typst, args...)
@@ -116,7 +189,9 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if s := strings.TrimSpace(stderr.String()); s != "" {
 		rc.Logf("typst : %s", s)
 	}
-	rc.Logf("PDF : %s", filepath.Join(rc.OutDir, out))
+	if rc.PreviewPPI == 0 {
+		rc.Logf("PDF : %s", filepath.Join(rc.OutDir, out))
+	}
 	return nil
 }
 
@@ -127,6 +202,7 @@ type Data struct {
 	Title       string            `json:"title"`
 	Subtitle    string            `json:"subtitle"`
 	Date        string            `json:"date"`
+	Scope       string            `json:"scope,omitempty"` // aperçu partiel : front | sector | sample (absent : complet)
 	Lang        string            `json:"lang"`
 	License     string            `json:"license"`
 	LicenseURL  string            `json:"license_url"`
@@ -204,6 +280,9 @@ type Photo struct {
 	// facteur après les bornes min/max de la taille de base.
 	TextScale TextScale `json:"text_scale"`
 	Lines     []Line    `json:"lines"`
+	// Legend : types de relais à légender sous la photo (vide : aucune légende,
+	// toujours le cas hors overlay full).
+	Legend []LegendItem `json:"legend"`
 }
 
 // TextScale : facteurs de taille du texte d'une photo.
@@ -222,6 +301,19 @@ type Illustration struct {
 	Credit  string `json:"credit"`
 }
 
+// Relay : un relais (position normalisée) et son type (internal/belay).
+type Relay struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Type string  `json:"type"`
+}
+
+// LegendItem : un type de relais utilisé sur la photo, avec son libellé.
+type LegendItem struct {
+	Type  string `json:"type"`
+	Label string `json:"label"`
+}
+
 // Line : tracé d'une voie (coordonnées normalisées ; segments = c1x c1y c2x c2y x y).
 type Line struct {
 	Num      string       `json:"num"`
@@ -230,7 +322,7 @@ type Line struct {
 	Dotted   bool         `json:"dotted"`
 	Start    [2]float64   `json:"start"`
 	Segs     [][6]float64 `json:"segs"`
-	Relays   [][2]float64 `json:"relays"`
+	Relays   []Relay      `json:"relays"`
 	Label    [2]float64   `json:"label"`
 	Grade    string       `json:"grade"`
 	GradePos [2]float64   `json:"grade_pos"`
@@ -273,6 +365,22 @@ type IndexEntry struct {
 // BuildData prépare les images et le modèle résolu pour Typst.
 func BuildData(rc *render.Context) (*Data, error) {
 	t := rc.Topo
+	kind, slug, err := ParseScope(rc.PDFScope)
+	if err != nil {
+		return nil, err
+	}
+	var chosen *model.Sector // secteur rendu par les périmètres sector et sample
+	switch kind {
+	case ScopeSector:
+		if chosen = t.Sector(slug); chosen == nil {
+			return nil, fmt.Errorf("secteur %q introuvable", slug)
+		}
+	case ScopeSample:
+		if chosen = sampleSector(t.Sectors); chosen == nil {
+			return nil, errors.New("aucun secteur à montrer")
+		}
+	}
+	front := kind == "" || kind == ScopeFront // couverture, présentation, crédits
 	root := rc.Out
 	if root == nil {
 		var err error
@@ -286,8 +394,12 @@ func BuildData(rc *render.Context) (*Data, error) {
 	}
 	// fichier PDF-prêt : max 3000 px de large, JPEG q85. name ne contient que
 	// des identifiants validés (slug de secteur, id de photo).
+	maxW := 3000
+	if rc.PreviewPPI > 0 {
+		maxW = 1800 // un aperçu n'a pas besoin de la pleine définition
+	}
 	prep := func(src, name string) (string, int, int, error) {
-		v, err := rc.Cache.Resize(src, 3000, 85)
+		v, err := rc.Cache.Resize(src, maxW, 85)
 		if err != nil {
 			return "", 0, 0, err
 		}
@@ -298,6 +410,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 	}
 
 	d := &Data{
+		Scope: kind,
 		Title: t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
 		LicenseURL: licenseURL(t.License), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts,
@@ -311,21 +424,23 @@ func BuildData(rc *render.Context) (*Data, error) {
 	for _, k := range keys {
 		d.Bands = append(d.Bands, Band{k, rc.Theme.BandColor(k), rc.Theme.BandText(k)})
 	}
-	if t.Cover != "" {
+	if t.Cover != "" && front {
 		f, _, _, err := prep(t.CoverAbs, "cover")
 		if err != nil {
 			return nil, err
 		}
 		d.Cover = f
 	}
-	if t.Panorama != nil {
+	if t.Panorama != nil && front {
 		f, w, h, err := prep(t.Panorama.Abs, "panorama")
 		if err != nil {
 			return nil, err
 		}
 		d.Panorama = &Panorama{f, w, h, mdtypst.Inline(t.Panorama.Caption)}
 	}
-	d.Intro = mdtypst.Blocks(t.Intro)
+	if front {
+		d.Intro = mdtypst.Blocks(t.Intro)
+	}
 	for _, a := range t.Authors {
 		d.Authors = append(d.Authors, Credit{Role: a.Role, Names: append([]string{}, a.Names...)})
 	}
@@ -344,6 +459,13 @@ func BuildData(rc *render.Context) (*Data, error) {
 		for _, h := range t.Histogram(s) {
 			ds.Histogram = append(ds.Histogram, HistBar{h.Band, rc.Theme.BandColor(h.Band), h.Count})
 		}
+		if kind == ScopeFront {
+			d.Sectors = append(d.Sectors, ds) // la table des secteurs seule : ni photos ni voies
+			continue
+		}
+		if chosen != nil && s != chosen {
+			continue
+		}
 		for i := range s.Photos {
 			p := &s.Photos[i]
 			if !model.ValidID(p.ID) {
@@ -353,19 +475,25 @@ func BuildData(rc *render.Context) (*Data, error) {
 			if err != nil {
 				return nil, err
 			}
-			dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Lines: []Line{}}
+			dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Lines: []Line{}, Legend: []LegendItem{}}
 			sc := render.PhotoScales(rc.Theme, p)
 			dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
-			for _, lv := range render.Lines(rc, s, p) {
+			lvs := render.Lines(rc, s, p)
+			if dp.Overlay == model.OverlayFull {
+				for _, id := range render.LegendTypes(lvs) {
+					dp.Legend = append(dp.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
+				}
+			}
+			for _, lv := range lvs {
 				l := Line{Num: lv.Route.Num, Color: lv.Color, Text: lv.TextColor, Dotted: lv.Dotted,
-					Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: [][2]float64{},
+					Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: []Relay{},
 					Grade: lv.Grade, GradePos: [2]float64{lv.GradePos.X, lv.GradePos.Y}}
 				l.Start = [2]float64{lv.Segs[0].P0.X, lv.Segs[0].P0.Y}
 				for _, sg := range lv.Segs {
 					l.Segs = append(l.Segs, [6]float64{sg.C1.X, sg.C1.Y, sg.C2.X, sg.C2.Y, sg.P1.X, sg.P1.Y})
 				}
 				for _, r := range lv.Relays {
-					l.Relays = append(l.Relays, [2]float64{r.X, r.Y})
+					l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
 				}
 				if lv.NameText != "" && len(lv.NamePath) >= 2 {
 					l.NameText, l.NameFactor = lv.NameText, lv.NameFactor
@@ -433,15 +561,7 @@ func meta(r *model.Route) string {
 	return strings.Join(parts, " · ")
 }
 
-var ccRe = regexp.MustCompile(`(?i)^CC[ -]((?:BY|NC|SA|ND)(?:[- ](?:NC|SA|ND))*)[ -](\d\.\d)$`)
-
-func licenseURL(l string) string {
-	m := ccRe.FindStringSubmatch(strings.TrimSpace(l))
-	if m == nil {
-		return ""
-	}
-	return fmt.Sprintf("https://creativecommons.org/licenses/%s/%s/", strings.ToLower(strings.ReplaceAll(m[1], " ", "-")), m[2])
-}
+func licenseURL(l string) string { return model.LicenseURL(l) }
 
 var monthsFR = []string{"Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"}
 var monthsEN = []string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
@@ -463,12 +583,12 @@ func labels(lang string) map[string]string {
 		return map[string]string{
 			"unknown": "Inconnu", "openers": "Les voies ont été ouvertes par :", "credits": "Crédits",
 			"published": "Parution", "license": "Document sous licence", "sectors": "Secteurs",
-			"index": "Index des voies", "routes": "voies", "page": "p.", "topo_of": "Topo de", "photo": "Photo",
+			"index": "Index des voies", "routes": "voies", "page": "p.", "topo_of": "Topo de", "photo": "Photo", "preview": "aperçu",
 		}
 	}
 	return map[string]string{
 		"unknown": "Unknown", "openers": "Routes opened by:", "credits": "Credits",
 		"published": "Published", "license": "Licensed under", "sectors": "Sectors",
-		"index": "Route index", "routes": "routes", "page": "p.", "topo_of": "Topo of", "photo": "Photo",
+		"index": "Route index", "routes": "routes", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview",
 	}
 }

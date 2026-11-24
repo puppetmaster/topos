@@ -24,6 +24,14 @@
 #let f-body = data.fonts.body
 #let L = data.labels
 
+// Périmètre : absent = document complet ; sinon aperçu partiel de l'éditeur
+// (`front` : couverture, présentation, crédits ; `sector` et `sample` : les
+// pages du ou des secteurs fournis, sans numérotation).
+#let scope = data.at("scope", default: "")
+#let show-front = scope in ("", "front")
+#let show-sectors = scope != "front"
+#let show-index = scope == ""
+
 #set document(title: data.title)
 #set text(font: f-body, size: 9pt * k, lang: data.lang, fill: c-text)
 #set par(justify: false, leading: 0.55em)
@@ -60,8 +68,51 @@
 })
 #let route-gap = 2.4mm * k
 
-// Photo arrondie avec tracés : contour blanc sous le trait coloré, relais en
-// cercles blancs, pastille numérotée au pied de chaque ligne.
+// Symboles de relais (types de internal/belay) : boîte d × d, géométrie en
+// unités de 1/24 comme les symboles SVG du site et de l'éditeur ; trait noir,
+// fond blanc, formes natives (aucune police).
+#let bel-ink = rgb("#222222")
+#let relay-symbol(t, d) = {
+  let u = d / 24
+  let sw = 2.2 * u
+  let st = (paint: bel-ink, thickness: sw, join: "round", cap: "round")
+  let disc(cx, cy, r, fill: white, stroke: st) = place(top + left, dx: (cx - r) * u, dy: (cy - r) * u,
+    circle(radius: r * u, fill: fill, stroke: stroke))
+  let seg(pts, stroke: st) = place(top + left, curve(stroke: stroke,
+    curve.move((pts.at(0).at(0) * u, pts.at(0).at(1) * u)),
+    ..pts.slice(1).map(q => curve.line((q.at(0) * u, q.at(1) * u)))))
+  let poly(pts, fill: white, stroke: st) = place(top + left, polygon(fill: fill, stroke: stroke,
+    ..pts.map(q => (q.at(0) * u, q.at(1) * u))))
+  box(width: d, height: d, {
+    if t == "moulinette" {
+      disc(12, 12, 10)
+      seg(((12, 6.5), (12, 17)))
+      seg(((7.8, 12.8), (12, 17), (16.2, 12.8)))
+    } else if t == "rappel" {
+      disc(12, 12, 10)
+      place(center + horizon, text(font: f-body, weight: "bold", size: 14.5 * u, fill: bel-ink,
+        top-edge: "cap-height", bottom-edge: "baseline", "R"))
+    } else if t == "chaine" {
+      disc(12, 12, 10, fill: bel-ink)
+      disc(12, 12, 4.8, fill: none, stroke: (paint: white, thickness: sw))
+    } else if t == "non_relie" {
+      disc(6.6, 12, 3.8)
+      disc(17.4, 12, 3.8)
+    } else if t == "arbre" {
+      poly(((12, 1.8), (17.4, 9.6), (14.6, 9.6), (20, 17.6), (4, 17.6), (9.4, 9.6), (6.6, 9.6)))
+      place(top + left, dx: 10.4 * u, dy: 17.6 * u, rect(width: 3.2 * u, height: 4.6 * u, fill: bel-ink, stroke: none))
+    } else if t == "sommet" {
+      poly(((12, 3), (21.4, 20.4), (2.6, 20.4)))
+    } else if t == "a_equiper" {
+      disc(12, 12, 10, stroke: (paint: bel-ink, thickness: sw, dash: (array: (3.6 * u, 2.9 * u), phase: 0pt)))
+    } else {
+      disc(12, 12, 10)
+    }
+  })
+}
+
+// Photo arrondie avec tracés : contour blanc sous le trait coloré, relais
+// (symbole selon leur type), pastille numérotée au pied de chaque ligne.
 #let draw-photo(ph, w, h, title: none) = {
   let pt(x, y) = (x * w, y * h)
   let path(ln, stroke) = place(top + left, curve(
@@ -140,11 +191,11 @@
           }
         }
       }
-      let rr = 1.75mm * k
+      // relais : symbole du type, à l'échelle des pastilles (text_scale.badge)
+      let rd = 4.4mm * k * tsc.at("badge", default: 1.0)
       for ln in ph.lines {
         for p in ln.relays {
-          place(top + left, dx: p.at(0) * w - rr, dy: p.at(1) * h - rr,
-            circle(radius: rr, fill: white, stroke: 0.8pt + rgb("#222222")))
+          place(top + left, dx: p.x * w - rd / 2, dy: p.y * h - rd / 2, relay-symbol(p.at("type", default: "relais"), rd))
         }
       }
     }
@@ -162,9 +213,24 @@
   })
 }
 
-#let photo-caption(p) = if p.caption != "" or p.credit != "" {
-  v(1.2mm)
-  align(right, text(size: 7pt * k, style: "italic", fill: c-muted)[#md(p.caption)#if p.caption != "" and p.credit != "" [ — ]#if p.credit != "" [#L.photo : #p.credit]])
+// Légende des types de relais utilisés sur la photo (absente : rien).
+#let photo-legend(p) = {
+  let lg = p.at("legend", default: ())
+  if lg.len() > 0 {
+    let d = 3.6mm * k
+    align(center, block(width: cw, text(size: 6.8pt * k, fill: c-muted,
+      lg.map(e => box(baseline: 25%, relay-symbol(e.type, d)) + h(1mm) + e.label).join(h(3.5mm)))))
+  }
+}
+// Hauteur réservée par la légende (0 sans légende), à lire dans un contexte.
+#let legend-h(p) = if p.at("legend", default: ()).len() > 0 { measure(photo-legend(p)).height + 1.5mm } else { 0pt }
+
+#let photo-caption(p) = {
+  if p.at("legend", default: ()).len() > 0 { v(1.5mm); photo-legend(p) }
+  if p.caption != "" or p.credit != "" {
+    v(1.2mm)
+    align(right, text(size: 7pt * k, style: "italic", fill: c-muted)[#md(p.caption)#if p.caption != "" and p.credit != "" [ — ]#if p.credit != "" [#L.photo : #p.credit]])
+  }
 }
 
 // Répartition de hauteurs en deux colonnes : indice de coupure minimisant la plus haute.
@@ -183,7 +249,7 @@
 
 // ---- couverture ----------------------------------------------------------
 #set page(width: pw, height: ph, margin: 0pt, footer: none)
-#if data.cover != "" {
+#if show-front and data.cover != "" {
   image(data.cover, width: pw, height: ph, fit: "cover")
   if data.cover_title {
     place(left + horizon, dx: 16mm,
@@ -197,16 +263,20 @@
       place(top + right, dx: -9mm, dy: 9mm, text(font: f-title, size: 13pt * k, fill: white, data.date))
     }
   }
-} else {
+} else if show-front {
   align(center + horizon, text(font: f-title, size: 60pt, data.title))
 }
 
 // ---- pages courantes -------------------------------------------------------
 #set page(margin: (x: mg, top: mg, bottom: mg-bottom), footer-descent: 3mm,
-  footer: context align(right, text(size: 8pt * k, fill: c-muted)[#counter(page).display() / #counter(page).final().first()]))
+  footer: if scope == "" or scope == "front" {
+    context align(right, text(size: 8pt * k, fill: c-muted)[#counter(page).display() / #counter(page).final().first()])
+  } else {
+    align(right, text(size: 8pt * k, fill: c-muted, L.at("preview", default: "aperçu")))
+  })
 
 // Présentation : titre, introduction, panorama, ouvreurs.
-#context {
+#if show-front { context {
   let head = {
     title-rule(L.topo_of + " " + data.title, size: 18pt)
     if data.subtitle != "" { align(center, text(size: 9pt * k, fill: c-muted, style: "italic", data.subtitle)) }
@@ -231,11 +301,11 @@
     if data.panorama.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))) }
   }
   openers
-}
+} }
 
 // Crédits et table des secteurs.
-#pagebreak()
-#{
+#if show-front { pagebreak() }
+#if show-front {
   let maxc = calc.max(..data.sectors.map(s => calc.max(..s.histogram.map(b => b.count))))
   grid(columns: (1fr, 1.25fr), column-gutter: 14mm * k,
     {
@@ -259,12 +329,14 @@
       for sec in data.sectors {
         block(breakable: false, below: 4.5mm, grid(columns: (1fr, auto), column-gutter: 5mm, align: (left + horizon, right + bottom),
           {
-            context {
-              let pg = counter(page).at(label("sec-" + sec.slug)).first()
-              link(label("sec-" + sec.slug), strong(sec.name))
-              h(1fr)
-              text(fill: c-muted, size: 8pt * k)[#L.page #pg]
-            }
+            if scope == "" {
+              context {
+                let pg = counter(page).at(label("sec-" + sec.slug)).first()
+                link(label("sec-" + sec.slug), strong(sec.name))
+                h(1fr)
+                text(fill: c-muted, size: 8pt * k)[#L.page #pg]
+              }
+            } else { strong(sec.name) }
             linebreak()
             text(size: 7.8pt * k, fill: c-muted)[#sec.num_routes #L.routes#if sec.orientation != "" [ · #sec.orientation]]
           },
@@ -331,7 +403,7 @@
   let l1 = list-layout(sec, 1.0, colw)
   let fit-scale = if mainp == none or sec.illustrations.len() > 0 { none } else {
     let ratio = mainp.w / mainp.h
-    (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7).find(s => cw * s / ratio + head-h + cap-h + desc-h + l1.h + 4mm <= ch)
+    (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7).find(s => cw * s / ratio + head-h + cap-h + legend-h(mainp) + desc-h + l1.h + 4mm <= ch)
   }
   let first-placed = false
   if mainp != none and fit-scale != none {
@@ -347,7 +419,7 @@
   } else {
     if mainp != none {
       let ratio = mainp.w / mainp.h
-      let w = calc.min(cw, (ch - cap-h) * ratio)
+      let w = calc.min(cw, (ch - cap-h - legend-h(mainp)) * ratio)
       block(width: cw, height: ch, align(center + horizon, {
         draw-photo(mainp, w, w / ratio, title: if mainp.no_title { none } else { sec.name })
         photo-caption(mainp)
@@ -388,7 +460,7 @@
   for p in sec.photos.slice(calc.min(1, sec.photos.len())) {
     pagebreak()
     let ratio = p.w / p.h
-    let w = calc.min(cw, (ch - cap-h) * ratio)
+    let w = calc.min(cw, (ch - cap-h - legend-h(p)) * ratio)
     block(width: cw, height: ch, align(center + horizon, { draw-photo(p, w, w / ratio); photo-caption(p) }))
   }
   // Aucune illustration n'est perdue : celles qui n'ont pas trouvé place à côté
@@ -399,14 +471,14 @@
     illustration-page(chunk)
   }
 }
-#for sec in data.sectors { sector-pages(sec) }
+#if show-sectors { for sec in data.sectors { sector-pages(sec) } }
 
 // ---- index alphabétique -------------------------------------------------
-#pagebreak(weak: true)
-#title-rule(L.index, size: 17pt)
-#v(3mm)
-#columns(3, gutter: 7mm, for e in data.index {
+#if show-index { pagebreak(weak: true) }
+#if show-index { title-rule(L.index, size: 17pt) }
+#if show-index { v(3mm) }
+#if show-index { columns(3, gutter: 7mm, for e in data.index {
   block(breakable: false, below: 1.8mm * k, width: 100%, grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
     [#strong(e.name) \ #text(size: 6.8pt * k, fill: c-muted)[#e.sector · #e.num · #context { L.page + " " + str(counter(page).at(label("sec-" + e.slug)).first()) }]],
     grade-badge((color: e.color, text: e.text, grade: e.grade), size: 7pt)))
-})
+}) }

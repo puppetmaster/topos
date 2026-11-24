@@ -53,6 +53,117 @@ let topo = null; // /api/topo
 // L'aperçu du site est sur un autre port (autre origine que l'API d'écriture).
 const previewURL = p => location.protocol + '//' + location.hostname + ':' + topo.previewPort + p;
 
+// ---------- navigation de l'éditeur ----------
+// Barre de navigation commune à toutes les pages de l'éditeur. Pour ajouter une
+// page : une entrée dans NAV (id, libellé, href) et sa fonction dans PAGES, sous la
+// clé du segment d'URL — toujours préfixé par « _ » (/edit/_topo, /edit/_theme…) :
+// un identifiant de secteur ne commence jamais par « _ », donc aucun conflit avec
+// /edit/{secteur}. La page reçoit #app vide et appelle navBar(son id) dans son en-tête.
+const NAV = [
+  { id: 'secteurs', label: 'Secteurs', href: '/edit' },
+  { id: 'topo', label: 'Topo', href: '/edit/_topo' },
+  { id: 'theme', label: 'Apparence', href: '/edit/_theme' },
+];
+// Les pages sont des fichiers web/*.js chargés APRÈS edit.js (voir edit.html) qui
+// s'inscrivent ici, de façon synchrone, à leur chargement (topo.js : PAGES['_topo']).
+const PAGES = {};
+// guard (facultatif) : appelée avec l'adresse visée avant de quitter la page ; false
+// annule la navigation (la page peut alors proposer de quitter, puis naviguer elle-même).
+function navBar(active, guard) {
+  return h('nav', { class: 'mainnav', 'aria-label': 'Sections de l\'éditeur' }, NAV.map(n => h('a', {
+    class: 'navlink', href: n.href, 'aria-current': n.id === active ? 'page' : null,
+    onclick: guard ? ev => { if (!guard(n.href)) ev.preventDefault(); } : null,
+  }, n.label)));
+}
+
+// ---------- boîte de dialogue ----------
+// Remplace confirm() : promesse résolue par null (annulé) ou par les valeurs saisies
+// (tableau de chaînes, dans l'ordre de o.fields). o : { title, body (nœuds), fields
+// [{ label, value, placeholder, maxlength }], valid(values) -> bool, confirm, danger }.
+function dialog(o) {
+  return new Promise(resolve => {
+    const prev = document.activeElement;
+    const inputs = (o.fields || []).map(f => h('input', { type: 'text', value: f.value || '', placeholder: f.placeholder || '', maxlength: f.maxlength || 200,
+      autocomplete: 'off', 'aria-label': f.label, oninput: sync, onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); ok(); } } }));
+    const vals = () => inputs.map(i => i.value);
+    const okBtn = h('button', { class: 'btn ' + (o.danger ? 'danger solid' : 'primary'), onclick: () => ok() }, o.confirm || 'OK');
+    const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) done(null); } },
+      h('div', { class: 'box small', role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title },
+        h('h2', null, o.title), ...(o.body || []),
+        ...(o.fields || []).map((f, i) => h('label', { class: 'dlgfield' }, f.label, inputs[i])),
+        h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'), okBtn)));
+    function sync() { okBtn.disabled = !!(o.valid && !o.valid(vals())); }
+    function ok() { if (!okBtn.disabled) done(vals()); }
+    function onkey(ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(null); }
+    }
+    function done(v) {
+      document.removeEventListener('keydown', onkey, true);
+      box.remove();
+      if (prev && prev.focus) prev.focus();
+      resolve(v);
+    }
+    document.addEventListener('keydown', onkey, true);
+    document.body.append(box);
+    sync();
+    (inputs[0] || okBtn).focus();
+  });
+}
+
+// ---------- gestion des secteurs (actions immédiates sur topo.yaml / sectors/) ----------
+const jsonPost = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+async function refreshTopo() { topo = await api('/api/topo'); }
+
+// Crée un secteur vide ; renvoie son identifiant, ou null (annulé / échec).
+async function createSectorFlow() {
+  const r = await dialog({
+    title: 'Nouveau secteur', confirm: 'Créer',
+    body: [h('p', { class: 'note' }, 'Un fichier sectors/NN-nom.yaml est créé (secteur vide) ; ajoutez-y ensuite photos et voies.')],
+    fields: [{ label: 'Nom du secteur', placeholder: 'ex. Grand mur', maxlength: 120 }],
+    valid: v => v[0].trim() !== '',
+  });
+  if (!r) return null;
+  try {
+    const res = await jsonPost('/api/sectors', { name: r[0].trim(), topo_mtime: topo.topoMTime });
+    await refreshTopo();
+    toast('Secteur créé : ' + res.file);
+    return res.slug;
+  } catch (e) { toast('Création impossible : ' + e.message, 'err'); return null; }
+}
+
+// Supprime (déplace dans .corbeille/) après saisie du nom ; renvoie true si fait.
+async function deleteSectorFlow(sec) {
+  const r = await dialog({
+    title: 'Supprimer le secteur', confirm: 'Supprimer', danger: true,
+    body: [
+      h('p', null, 'Le fichier ', h('code', null, sec.file), ' sera déplacé dans ', h('code', null, topo.trashDir + '/'), ' (rien n\'est effacé : vous pouvez le remettre à la main).'),
+      h('p', null, 'Pour confirmer, tapez le nom du secteur : ', h('strong', null, sec.name)),
+    ],
+    fields: [{ label: 'Nom du secteur', maxlength: 200 }],
+    valid: v => v[0] === sec.name,
+  });
+  if (!r) return false;
+  try {
+    const res = await jsonPost('/api/sector/' + encodeURIComponent(sec.slug) + '/delete', { name: r[0], topo_mtime: topo.topoMTime });
+    await refreshTopo();
+    toast('Secteur déplacé dans ' + res.trashed);
+    return true;
+  } catch (e) { toast('Suppression impossible : ' + e.message, 'err'); return false; }
+}
+
+// Déplace le secteur slug de d rangs (−1 : plus tôt) ; renvoie true si fait.
+async function moveSectorFlow(slug, d) {
+  const slugs = topo.sectors.map(s => s.slug);
+  const i = slugs.indexOf(slug), j = i + d;
+  if (i < 0 || j < 0 || j >= slugs.length) return false;
+  [slugs[i], slugs[j]] = [slugs[j], slugs[i]];
+  try {
+    await jsonPost('/api/sectors/order', { slugs, topo_mtime: topo.topoMTime });
+    await refreshTopo();
+    return true;
+  } catch (e) { toast('Réordonnancement impossible : ' + e.message, 'err'); return false; }
+}
+
 // ---------- routage ----------
 (async function main() {
   try { topo = await api('/api/topo'); } catch (e) {
@@ -60,7 +171,14 @@ const previewURL = p => location.protocol + '//' + location.hostname + ':' + top
     return;
   }
   const m = location.pathname.match(/^\/edit\/([^/]+)\/?$/);
-  if (m) await editorPage(decodeURIComponent(m[1])); else pickerPage();
+  if (!m) { pickerPage(); return; }
+  const key = decodeURIComponent(m[1]);
+  if (key.startsWith('_')) {
+    if (PAGES[key]) await PAGES[key]();
+    else $('#app').append(h('p', { style: { padding: '2rem' } }, 'Page inconnue : ' + key + ' — ', h('a', { href: '/edit' }, 'retour')));
+    return;
+  }
+  await editorPage(key);
 })();
 
 // ---------- sélecteur de secteur ----------
@@ -68,18 +186,28 @@ function pickerPage() {
   document.title = 'Éditeur — ' + topo.title;
   const app = $('#app');
   app.className = '';
-  const cards = topo.sectors.map(s => h('a', { class: 'card', href: '/edit/' + encodeURIComponent(s.slug) },
-    h('div', { class: 'thumb', style: s.cover ? { backgroundImage: `url("${s.cover}")` } : {} }),
-    h('div', { class: 'body' },
-      h('h2', null, s.name),
-      h('div', { class: 'meta' }, `${s.routes} voie${s.routes > 1 ? 's' : ''} · ${s.drawn} tracée${s.drawn > 1 ? 's' : ''} · ${s.photos} photo${s.photos > 1 ? 's' : ''}`),
-      h('div', { class: 'bar' }, h('i', { style: { width: (s.routes ? 100 * s.drawn / s.routes : 0) + '%' } })))));
+  const n = topo.sectors.length;
+  const tools = (s, i) => h('div', { class: 'cardtools' },
+    h('button', { class: 'btn sm icon', title: 'Monter', 'aria-label': 'Monter ' + s.name, disabled: i === 0, onclick: async () => { if (await moveSectorFlow(s.slug, -1)) pickerPage(); } }, '↑'),
+    h('button', { class: 'btn sm icon', title: 'Descendre', 'aria-label': 'Descendre ' + s.name, disabled: i === n - 1, onclick: async () => { if (await moveSectorFlow(s.slug, 1)) pickerPage(); } }, '↓'),
+    h('button', { class: 'btn sm icon danger', title: 'Supprimer ce secteur…', 'aria-label': 'Supprimer ' + s.name, disabled: n <= 1, onclick: async () => { if (await deleteSectorFlow(s)) pickerPage(); } }, '🗑'));
+  const cards = topo.sectors.map((s, i) => h('div', { class: 'cardwrap' },
+    h('a', { class: 'card', href: '/edit/' + encodeURIComponent(s.slug) },
+      h('div', { class: 'thumb', style: s.cover ? { backgroundImage: `url("${s.cover}")` } : {} }),
+      h('div', { class: 'body' },
+        h('h2', null, s.name),
+        h('div', { class: 'meta' }, `${s.routes} voie${s.routes > 1 ? 's' : ''} · ${s.drawn} tracée${s.drawn > 1 ? 's' : ''} · ${s.photos} photo${s.photos > 1 ? 's' : ''}`),
+        h('div', { class: 'bar' }, h('i', { style: { width: (s.routes ? 100 * s.drawn / s.routes : 0) + '%' } })))),
+    tools(s, i)));
   app.replaceChildren(h('div', { class: 'picker' },
     h('header', null,
       h('h1', null, topo.title),
-      h('span', { class: 'sub' }, 'Éditeur de tracés — choisissez un secteur'),
+      navBar('secteurs'),
+      h('span', { class: 'sp' }),
+      h('button', { class: 'btn primary', onclick: async () => { const slug = await createSectorFlow(); if (slug) location.href = '/edit/' + encodeURIComponent(slug); } }, '+ Nouveau secteur'),
       h('a', { class: 'btn', href: previewURL('/'), target: '_blank', rel: 'noopener' }, 'Aperçu du site'),
       topo.pdf ? h('a', { class: 'btn', href: previewURL('/topo.pdf'), target: '_blank', rel: 'noopener' }, 'PDF') : null),
+    h('p', { class: 'sub' }, 'Éditeur de tracés — choisissez un secteur.' + (topo.manualOrder ? '' : ' Les secteurs sont classés par nom de fichier ; les réordonner écrit une liste « sectors: » dans topo.yaml.')),
     topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
     h('div', { class: 'cards' }, cards)));
 }
@@ -96,11 +224,12 @@ async function editorPage(slug) {
   // ----- état -----
   let uid = 1;
   const S = {
-    slug, mtime: data.mtime, name: '', description: '', photos: data.photos, routes: [],
+    slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', photos: data.photos, illustrations: [], routes: [], file: data.file,
     photoId: null, sel: null, selPt: null, hoverPt: null,
     view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedJSON: '',
     // références : sélection et affichage = interface seulement ; opacité, calage, ajout/retrait = données (historique, enregistrement)
-    refOrig: new Map(), refSel: null, refVisible: true, refCompare: false, align: false, calib: null, refKey: null, refT: 0, ptr: null,
+    refOrig: new Map(), illOrig: new Map(), pitchOrig: new Map(), refSel: null, refVisible: true, refCompare: false, align: false, calib: null, refKey: null, refT: 0, ptr: null,
+    belayDefault: data.belay_default || 'relais', belayTypes: data.belay_types || [],
     hideLines: false, buf: '', bufTimer: 0, space: false, typing: false, saving: false, extChanged: false, W: 1, H: 1,
   };
   const grades = new Map(); // cotation -> {band,color,text}
@@ -119,8 +248,17 @@ async function editorPage(slug) {
       }),
     }));
   }
+  const wrapPitches = (pitches, orig) => (pitches || []).map(pi => {
+    const pid = uid++;
+    if (orig) orig.set(pid, pi.orig);
+    if (pi.color) grades.set(pi.grade, { band: pi.band, color: pi.color, text: pi.text });
+    return { pid, grade: pi.grade, length: pi.length || 0, band: pi.band, color: pi.color, text: pi.text };
+  });
   function loadFrom(d) {
-    S.name = d.name; S.description = d.description; S.mtime = d.mtime;
+    S.name = d.name; S.description = d.description; S.mtime = d.mtime; S.file = d.file;
+    S.approach = d.approach || ''; S.orientation = d.orientation || '';
+    S.illOrig = new Map(); S.pitchOrig = new Map();
+    S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', url: il.url, w: il.w, h: il.h }; });
     S.refOrig = new Map(); S.photos = wrapPhotos(d.photos);
     S.refSel = null; S.align = false; S.calib = null;
     S.origById = new Map();
@@ -128,27 +266,32 @@ async function editorPage(slug) {
       const id = uid++;
       S.origById.set(id, i);
       grades.set(r.grade, { band: r.band, color: r.color, text: r.text });
-      return { id, num: r.num, name: r.name, grade: r.grade, description: r.description, openers: r.openers, status: r.status, length: r.length, pitches: r.pitches, band: r.band, color: r.color, text: r.text, line: r.line };
+      return { id, num: r.num, name: r.name, grade: r.grade, description: r.description, openers: r.openers, status: r.status, length: r.length, pitches: wrapPitches(r.pitches, S.pitchOrig), band: r.band, color: r.color, text: r.text, line: r.line };
     });
   }
   loadFrom(data);
 
+  const photoPayload = p => ({
+    id: p.id,
+    caption: p.caption || '', credit: p.credit || '', no_title: !!p.no_title,
+    overlay: p.overlay || 'full',
+    text_scale: tscale(p),
+    references: p.references.map(r => ({
+      orig: S.refOrig.has(r.rid) ? S.refOrig.get(r.rid) : -1,
+      file: r.file, label: r.label, opacity: r.opacity, transform: r.transform,
+    })),
+  });
   const payload = () => ({
-    name: S.name, description: S.description,
+    name: S.name, description: S.description, approach: S.approach, orientation: S.orientation,
     routes: S.routes.map(r => ({
       orig: S.origById.has(r.id) ? S.origById.get(r.id) : -1,
       num: r.num, name: r.name, grade: r.grade, description: r.description, openers: r.openers,
       status: r.status, length: r.length || 0, line: r.line,
+      pitches: (r.pitches || []).map(pi => ({ orig: S.pitchOrig.has(pi.pid) ? S.pitchOrig.get(pi.pid) : -1, grade: pi.grade, length: pi.length || 0 })),
     })),
-    photos: S.photos.map(p => ({
-      id: p.id,
-      overlay: p.overlay || 'full',
-      text_scale: tscale(p),
-      references: p.references.map(r => ({
-        orig: S.refOrig.has(r.rid) ? S.refOrig.get(r.rid) : -1,
-        file: r.file, label: r.label, opacity: r.opacity, transform: r.transform,
-      })),
-    })),
+    photos: S.photos.map(photoPayload),
+    photo_order: S.photos.map(p => p.id),
+    illustrations: S.illustrations.map(il => ({ orig: S.illOrig.has(il.iid) ? S.illOrig.get(il.iid) : -1, file: il.file, caption: il.caption, credit: il.credit })),
   });
   // facteurs de taille du texte de la photo (1 par défaut), arrondis comme le serveur
   const r2 = x => Math.round(x * 100) / 100;
@@ -171,14 +314,16 @@ async function editorPage(slug) {
   })();
 
   // ----- historique -----
-  const snap = () => JSON.stringify({ name: S.name, description: S.description, routes: S.routes, sel: S.sel, refs: S.photos.map(p => [p.id, p.references, p.overlay || 'full', tscale(p)]) });
+  const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, routes: S.routes, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
   function restore(js) {
     const d = JSON.parse(js);
-    S.name = d.name; S.description = d.description; S.routes = d.routes;
-    for (const [id, refs, ov, ts] of d.refs) { const p = S.photos.find(q => q.id === id); if (p) { p.references = refs; p.overlay = ov; p.text_scale = ts; } }
+    S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.routes = d.routes; S.illustrations = d.illustrations;
+    // le fichier image d'une photo (remplacement) n'est pas annulable : on garde l'actuel
+    S.photos = d.photos.map(rp => { const cur = S.photos.find(q => q.id === rp.id); return cur ? { ...rp, file: cur.file, url: cur.url, w: cur.w, h: cur.h } : rp; });
     S.refKey = null;
     S.sel = S.routes.some(r => r.id === d.sel) ? d.sel : null;
     S.selPt = null; S.hoverPt = null;
+    if (!photo()) { S.photoId = S.photos[0] ? S.photos[0].id : null; S.refSel = null; S.align = false; S.calib = null; loadPhoto(); } else renderPhotoSel();
     renderAll();
   }
   function pushHistory() {
@@ -204,7 +349,7 @@ async function editorPage(slug) {
   el.undo = h('button', { class: 'btn icon', title: 'Annuler (Ctrl+Z)', onclick: undo }, '↶');
   el.redo = h('button', { class: 'btn icon', title: 'Rétablir (Ctrl+Maj+Z)', onclick: redo }, '↷');
   el.photoSel = h('select', { title: 'Photo', onchange: ev => setPhoto(ev.target.value) });
-  el.upload = h('input', { type: 'file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadPhoto });
+  el.upload = h('input', { type: 'file', id: 'f-upload', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadPhoto });
   el.banner = h('div');
   el.sectorSel = h('select', { title: 'Secteur', onchange: ev => { if (guardLeave()) location.href = '/edit/' + encodeURIComponent(ev.target.value); else ev.target.value = slug; } },
     topo.sectors.map(s => h('option', { value: s.slug, selected: s.slug === slug }, s.name)));
@@ -212,10 +357,12 @@ async function editorPage(slug) {
   el.hidden = h('span', { class: 'hiddenflag', hidden: true, title: 'H : afficher les tracés' }, '◌ Tracés masqués (H)');
   el.top = h('div', { class: 'topbar' },
     h('a', { class: 'brand', href: '/edit', title: 'Tous les secteurs', onclick: ev => { if (!guardLeave()) ev.preventDefault(); } }, topo.title),
+    navBar('secteurs', guardLeave),
     el.sectorSel, el.photoSel,
     h('button', { class: 'btn', title: 'Ajouter une photo au secteur', onclick: () => el.upload.click() }, '+ Photo'), el.upload,
     h('span', { class: 'sp' }), el.hidden, el.status, el.undo, el.redo,
     h('a', { class: 'btn', href: previewURL('/secteurs/' + encodeURIComponent(slug) + '.html'), target: '_blank', rel: 'noopener', title: 'Aperçu du site' }, 'Aperçu'),
+    PV.attach({ scope: () => 'sector:' + slug, draft: () => ({ sector: payload() }) }),
     el.save,
     h('button', { class: 'btn icon', title: 'Raccourcis (?)', onclick: toggleHelp }, '?'));
 
@@ -270,14 +417,63 @@ async function editorPage(slug) {
       return h('label', null, label + ' ', val, h('span', { class: 'rangerow' }, inp, reset));
     }),
     el.textNote = h('p', { class: 'note', hidden: true }));
-  el.sname = h('input', { type: 'text', oninput: ev => field(() => { S.name = ev.target.value; }) });
-  el.sdesc = h('textarea', { rows: 3, oninput: ev => field(() => { S.description = ev.target.value; }) });
+  el.sname = h('input', { type: 'text', id: 'f-sname', maxlength: 200, oninput: ev => field(() => { S.name = ev.target.value; }) });
+  el.sfile = h('p', { class: 'note', id: 'f-sfile' });
+  el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: 'ex. 5 min depuis le parking', oninput: ev => field(() => { S.approach = ev.target.value; }) });
+  el.sorient = h('input', { type: 'text', id: 'f-orientation', maxlength: 40, list: 'orientations', placeholder: 'ex. S, NE…', oninput: ev => field(() => { S.orientation = ev.target.value; }) });
+  el.orientList = h('datalist', { id: 'orientations' }, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(v => h('option', { value: v })));
+  el.sdesc = h('textarea', { rows: 3, id: 'f-sdesc', oninput: ev => field(() => { S.description = ev.target.value; }) });
   el.list = h('ul', { id: 'routes', role: 'listbox', 'aria-label': 'Voies' });
   el.form = h('div', { class: 'form' });
+
+  // gestion des secteurs : actions immédiates (hors historique), refusées tant que ce secteur a des modifications non enregistrées
+  async function needClean(what) {
+    if (!dirty()) return true;
+    const r = await dialog({ title: 'Modifications non enregistrées', confirm: 'Enregistrer',
+      body: [h('p', null, what + ' : enregistrez d\'abord les modifications de ce secteur.')] });
+    if (!r) return false;
+    await save();
+    return !dirty();
+  }
+  const mySector = () => topo.sectors.find(x => x.slug === slug) || { slug, name: S.name, file: S.file };
+  function syncSectorSel() {
+    el.sectorSel.replaceChildren(...topo.sectors.map(x => h('option', { value: x.slug, selected: x.slug === slug }, x.name)));
+    const i = topo.sectors.findIndex(x => x.slug === slug);
+    el.secUp.disabled = i <= 0; el.secDown.disabled = i < 0 || i >= topo.sectors.length - 1;
+    el.secDel.disabled = topo.sectors.length <= 1;
+  }
+  async function moveMySector(d) {
+    if (!await needClean('Réordonner les secteurs')) return;
+    if (await moveSectorFlow(slug, d)) { syncSectorSel(); toast('Ordre des secteurs enregistré dans topo.yaml'); }
+  }
+  el.secUp = h('button', { class: 'btn sm', id: 'sec-up', title: 'Placer ce secteur avant le précédent', onclick: () => moveMySector(-1) }, '↑ Monter');
+  el.secDown = h('button', { class: 'btn sm', id: 'sec-down', title: 'Placer ce secteur après le suivant', onclick: () => moveMySector(1) }, '↓ Descendre');
+  el.secNew = h('button', { class: 'btn sm', id: 'sec-new', onclick: async () => {
+    if (!await needClean('Créer un secteur')) return;
+    const sl = await createSectorFlow(); if (sl) location.href = '/edit/' + encodeURIComponent(sl);
+  } }, '+ Nouveau secteur');
+  el.secDel = h('button', { class: 'btn sm danger', id: 'sec-del', title: 'Déplacer ce secteur dans la corbeille', onclick: async () => {
+    if (!await needClean('Supprimer ce secteur')) return;
+    if (await deleteSectorFlow({ ...mySector(), name: S.name, file: S.file })) location.href = '/edit';
+  } }, 'Supprimer ce secteur…');
+
+  el.photosBody = h('div', { class: 'panelbody' });
+  el.illBody = h('div', { class: 'panelbody' });
+  el.replaceFile = h('input', { type: 'file', id: 'f-replace-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadReplace });
+  el.illFile = h('input', { type: 'file', id: 'f-ill-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadIllustration });
+  el.panels = h('div', { class: 'panels' },
+    h('details', { class: 'sector', id: 'panel-sector' }, h('summary', null, 'Secteur'),
+      h('label', null, 'Nom', el.sname), el.sfile,
+      h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach), h('label', null, 'Orientation', el.sorient)),
+      h('label', null, 'Description (Markdown)', el.sdesc), el.overlayBox, el.textBox,
+      h('div', { class: 'mgmt' }, h('h3', null, 'Gestion des secteurs'),
+        h('div', { class: 'actions' }, el.secUp, el.secDown, el.secNew, el.secDel),
+        h('p', { class: 'note' }, 'Actions immédiates (hors annulation), écrites dans topo.yaml et sectors/. Un secteur supprimé est déplacé dans ' + topo.trashDir + '/.'))),
+    h('details', { class: 'sector', id: 'panel-photos' }, h('summary', null, 'Photos'), el.photosBody, el.replaceFile),
+    h('details', { class: 'sector', id: 'panel-ill' }, h('summary', null, 'Illustrations'), el.illBody, el.illFile),
+    buildRefPanel(), el.orientList);
   el.side = h('aside', { class: 'side' },
-    h('details', { class: 'sector' }, h('summary', null, 'Secteur'),
-      h('label', null, 'Nom', el.sname), h('label', null, 'Description (Markdown)', el.sdesc), el.overlayBox, el.textBox),
-    buildRefPanel(),
+    el.panels,
     h('div', { class: 'listhead' }, h('span', null, 'Voies'),
       h('button', { class: 'btn sm', onclick: addRoute, title: 'Ajouter une voie (après la sélection)' }, '+ Voie')),
     el.list, el.form);
@@ -323,6 +519,7 @@ async function editorPage(slug) {
     el.undo.disabled = !S.undo.length;
     el.redo.disabled = !S.redo.length;
     document.title = (d ? '● ' : '') + S.name + ' — éditeur';
+    PV.notify();
   }
   function guardLeave() { return !dirty() || confirm('Des modifications ne sont pas enregistrées. Quitter quand même ?'); }
   window.addEventListener('beforeunload', ev => { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } });
@@ -370,6 +567,12 @@ async function editorPage(slug) {
       else refEdit('rot', x => setTransform(x, RefMath.rotateAround(x.transform, refG(x), d > 0 ? 0.25 : -0.25, piv)));
       return;
     }
+    if (ev.shiftKey || (!ev.ctrlKey && Math.abs(ev.deltaX) > Math.abs(ev.deltaY))) {
+      // Maj+molette, ou balayage horizontal du pavé tactile : défilement horizontal
+      const d = (ev.deltaY || ev.deltaX) * (ev.deltaMode === 1 ? 16 : 1);
+      S.view.tx -= d; applyView(); scheduleSvg();
+      return;
+    }
     const r = el.stage.getBoundingClientRect();
     zoomAt(Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0015)), ev.clientX - r.left, ev.clientY - r.top);
   }, { passive: false });
@@ -384,11 +587,14 @@ async function editorPage(slug) {
     loadPhoto();
     renderAll();
   }
+  function renderPhotoSel() {
+    el.photoSel.replaceChildren(...S.photos.map((q, i) => h('option', { value: q.id, selected: q.id === S.photoId }, q.caption ? `${i + 1}. ${q.caption}` : `Photo ${i + 1} (${q.id})`)));
+    el.photoSel.hidden = S.photos.length < 2;
+  }
   function loadPhoto() {
     const p = photo();
     el.empty.hidden = !!p;
-    el.photoSel.replaceChildren(...S.photos.map((q, i) => h('option', { value: q.id, selected: q.id === S.photoId }, q.caption ? `${i + 1}. ${q.caption}` : `Photo ${i + 1} (${q.id})`)));
-    el.photoSel.hidden = S.photos.length < 2;
+    renderPhotoSel();
     if (!p) { el.img.removeAttribute('src'); return; }
     S.W = p.w || 1000; S.H = p.h || 1000;
     sizeWorld();
@@ -418,7 +624,8 @@ async function editorPage(slug) {
   function layoutItems() {
     return S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length >= 2)
       .map(r => ({ key: String(r.id), points: r.line.points, label: r.line.label || null, grade: r.grade || '', grade_pos: r.line.grade_pos || null,
-        name: r.line.name ? (r.name || '') : '', name_at: r.line.name_at || 0, name_side: r.line.name_side || '', name_size: r.line.name_size || 0 }));
+        name: r.line.name ? (r.name || '') : '', name_at: r.line.name_at || 0, name_side: r.line.name_side || '', name_size: r.line.name_size || 0,
+        belays: r.line.belays, top: r.line.top || '' }));
   }
   function ensurePaths() {
     if (inflight) { queued = true; return; }
@@ -449,11 +656,65 @@ async function editorPage(slug) {
     return g ? g.grade_pos : null;
   }
 
+  // ----- relais typés -----
+  // line.belays : [{ at, type }] (type vide : défaut du thème) ; line.top : type du relais final.
+  const BELAY_SIZE = 20;   // côté du symbole (px écran, à l'échelle des pastilles)
+  const BELAY_SPRITE = '/_edit/belays.svg#bel-';
+  // Map point -> type ('' = défaut du thème), relais final compris
+  function relayTypes(l) {
+    const m = new Map();
+    for (const b of l.belays) if (!m.has(b.at)) m.set(b.at, b.type || '');
+    const last = l.points.length - 1;
+    if (last >= 0) m.set(last, l.top || m.get(last) || '');
+    return m;
+  }
+  function belaySymbol(type, x, y, size) {
+    return sv('use', { href: BELAY_SPRITE + type, x, y, width: size, height: size, 'pointer-events': 'none' });
+  }
+  const belayLabel = t => { const b = S.belayTypes.find(x => x.id === t); return b ? b.label : t; };
+  // type effectif du relais au point i (null : pas un relais)
+  function belayAt(l, i) {
+    const m = relayTypes(l);
+    return m.has(i) ? m.get(i) : null;
+  }
+  function setBelayType(l, i, t) {
+    if (i === l.points.length - 1) { l.top = t; return; }
+    const b = l.belays.find(x => x.at === i);
+    if (b) b.type = t;
+  }
+  // « Type de relais » : visible quand le point sélectionné est un relais (ou le dernier point)
+  function syncBelayBox() {
+    const box = el.belayBox;
+    if (!box || !box.isConnected) return;
+    const r = selRoute(), l = r && r.line;
+    const t = l && S.selPt != null && l.points[S.selPt] ? belayAt(l, S.selPt) : null;
+    if (t === null) { box.hidden = true; box.dataset.key = ''; return; }
+    box.hidden = false;
+    const key = [r.id, S.selPt, l.points.length].join(':');
+    if (box.dataset.key !== key) {
+      box.dataset.key = key;
+      const sel = h('select', { id: 'f-belaytype', 'aria-label': 'Type de relais',
+        onchange: ev => { field(() => setBelayType(l, S.selPt, ev.target.value)); } },
+        h('option', { value: '' }, 'Par défaut du thème (' + belayLabel(S.belayDefault) + ')'),
+        S.belayTypes.map(b => h('option', { value: b.id }, b.label)));
+      const icon = sv('svg', { class: 'belayicon', width: 22, height: 22, viewBox: '0 0 22 22', 'aria-hidden': 'true' });
+      box.replaceChildren(
+        h('label', null, 'Type de relais (point ' + (S.selPt + 1) + (S.selPt === l.points.length - 1 ? ', sommet' : '') + ')',
+          h('span', { class: 'rangerow' }, icon, sel)),
+        h('p', { class: 'note' }, 'B : relais oui/non · Maj+B : type suivant'));
+      box._sel = sel; box._icon = icon;
+    }
+    const cur = t === '' ? '' : t;
+    if (box._sel.value !== cur) box._sel.value = cur;
+    box._icon.replaceChildren(belaySymbol(t || S.belayDefault, 1, 1, 20));
+  }
+
   // ----- rendu SVG -----
   let svgQueued = false;
   function scheduleSvg() { if (!svgQueued) { svgQueued = true; requestAnimationFrame(() => { svgQueued = false; renderSvg(); }); } }
 
   function renderSvg() {
+    syncBelayBox();
     if (!photo() || S.hideLines) { el.ov.replaceChildren(...(photo() ? calibMarkers(1 / S.view.s) : [])); return; }
     ensurePaths();
     const k = 1 / S.view.s;
@@ -476,11 +737,14 @@ async function editorPage(slug) {
             'stroke-dasharray': r.status === 'project' ? `${8 * k} ${6 * k}` : null,
           }));
       }
-      // relais : points marqués + dernier point
-      const rel = new Set(l.belays); rel.add(l.points.length - 1);
-      for (const i of rel) {
+      // relais : symbole du type (mêmes dessins que le site et le PDF), dernier point compris ;
+      // taille proportionnelle à celle des pastilles. Le relais final prend line.top, à défaut le
+      // type d'un relais écrit sur ce point, à défaut le type par défaut du thème.
+      const rel = relayTypes(l);
+      const bsz = BELAY_SIZE * k * effScale(photo(), 'badge');
+      for (const [i, t] of rel) {
         const p = l.points[i]; if (!p) continue;
-        g.append(sv('circle', { cx: p[0] * S.W, cy: p[1] * S.H, r: (isSel ? 6 : 5) * k, fill: col, stroke: '#fff', 'stroke-width': 2 * k }));
+        g.append(belaySymbol(t || S.belayDefault, p[0] * S.W - bsz / 2, p[1] * S.H - bsz / 2, bsz));
       }
       // pastille numérotée
       const lp = l.label || l.points[0];
@@ -513,9 +777,13 @@ async function editorPage(slug) {
         l.points.forEach((p, i) => {
           const cx = p[0] * S.W, cy = p[1] * S.H;
           const active = i === S.selPt, hov = i === S.hoverPt, bel = rel.has(i);
+          if (bel) {
+            // relais : la poignée entoure le symbole (anneau de la voie quand le point est actif ou survolé)
+            g.append(sv('circle', { class: 'pt', 'data-pt': i, cx, cy, r: bsz / 2 + 3 * k, fill: 'transparent', stroke: active ? col : hov ? '#fff' : 'none', 'stroke-width': 2.5 * k }));
+            return;
+          }
           const rr = (active || hov ? 8 : 6) * k;
           g.append(sv('circle', { class: 'pt', 'data-pt': i, cx, cy, r: rr, fill: active ? col : '#fff', stroke: active ? '#fff' : col, 'stroke-width': 2.5 * k }));
-          if (bel) g.append(sv('circle', { cx, cy, r: rr + 4 * k, fill: 'none', stroke: '#fff', 'stroke-width': 1.5 * k, 'pointer-events': 'none' }));
         });
       }
       out.push(g);
@@ -591,8 +859,9 @@ async function editorPage(slug) {
         h('label', null, 'Longueur (m)', h('input', { type: 'number', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }))),
       h('label', null, 'Ouvreurs (séparés par des virgules)', h('input', { type: 'text', value: r.openers.join(', '), oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
       h('label', null, 'Description', h('textarea', { rows: 3, value: r.description, oninput: bind('description') })),
-      r.pitches ? h('p', { style: { color: 'var(--muted)', fontSize: '12px' } }, `${r.pitches} longueur(s) définie(s) dans le YAML (conservées).`) : null,
+      pitchControls(r),
       r.line ? nameControls(r) : null,
+      r.line ? (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })) : null,
       h('div', { class: 'actions' },
         h('button', { class: 'btn sm', onclick: () => moveRoute(-1), disabled: idx === 0, title: 'Monter' }, '↑'),
         h('button', { class: 'btn sm', onclick: () => moveRoute(1), disabled: idx === S.routes.length - 1, title: 'Descendre' }, '↓'),
@@ -601,6 +870,7 @@ async function editorPage(slug) {
         r.line ? h('button', { class: 'btn sm', id: 'f-gradeauto', onclick: resetGradePos, disabled: !r.line.grade_pos, title: 'Remettre la cotation à sa position automatique (G)' }, 'Cotation : position auto') : null,
         r.line ? h('button', { class: 'btn sm', onclick: clearLine }, 'Effacer le tracé') : null,
         h('button', { class: 'btn sm danger', onclick: deleteRoute }, 'Supprimer la voie'))].filter(Boolean));
+    syncBelayBox();
   }
   // nom de la voie écrit le long du tracé : case, côté, position (name_at)
   function nameControls(r) {
@@ -628,9 +898,180 @@ async function editorPage(slug) {
         h('label', null, 'Position (glisser le nom aussi)', at)),
       h('label', null, 'Taille du nom ', sizeVal, h('span', { class: 'rangerow' }, size, sizeReset)));
   }
+  // longueurs (grandes voies) : liste de { cotation, longueur } ; la couleur de chaque cotation vient du serveur, comme pour la cotation de la voie
+  function pitchControls(r) {
+    const list = r.pitches || (r.pitches = []);
+    const totalEl = h('span', { class: 'muted', id: 'f-pitch-total' });
+    const syncTotal = () => { const t = list.reduce((a, p) => a + (p.length || 0), 0); totalEl.textContent = t ? `Σ ${t} m` : ''; };
+    syncTotal();
+    const rows = list.map((pi, i) => {
+      const badge = h('span', { class: 'gradebadge', style: { background: pi.color || unknownBand().color } });
+      const mark = bad => { gin.classList.toggle('bad', !!bad); gin.title = bad ? 'Cotation illisible pour ce système de cotation' : ''; };
+      const gin = h('input', { type: 'text', class: 'f-pitch-grade', value: pi.grade, maxlength: 20, 'aria-label': `Cotation de la longueur ${i + 1}`,
+        oninput: async ev => {
+          field(() => { pi.grade = ev.target.value.trim(); const c = grades.get(pi.grade); if (c) Object.assign(pi, { band: c.band, color: c.color, text: c.text }); badge.style.background = pi.color || unknownBand().color; });
+          const asked = pi.grade;
+          mark(!asked);
+          if (!asked) return;
+          try {
+            const info = await fetchGrade(asked);
+            if (pi.grade !== asked) return; // saisie plus récente
+            Object.assign(pi, { band: info.band, color: info.color, text: info.text });
+            badge.style.background = info.color; mark(info.valid === false);
+          } catch (e) { /* ignoré */ }
+        } });
+      mark(!pi.grade);
+      const len = h('input', { type: 'number', class: 'f-pitch-len', min: 0, max: 5000, step: 1, value: pi.length || '', placeholder: 'm', 'aria-label': `Longueur ${i + 1} en mètres`,
+        oninput: ev => { field(() => { pi.length = Math.max(0, parseInt(ev.target.value, 10) || 0); }); syncTotal(); } });
+      return h('div', { class: 'pitchrow', 'data-pitch': i },
+        h('span', { class: 'pitchn' }, 'L' + (i + 1)), h('span', { class: 'pitchg' }, badge, gin), len,
+        h('button', { class: 'btn sm icon', title: 'Monter', 'aria-label': 'Monter la longueur ' + (i + 1), disabled: i === 0, onclick: () => movePitch(r, i, -1) }, '↑'),
+        h('button', { class: 'btn sm icon', title: 'Descendre', 'aria-label': 'Descendre la longueur ' + (i + 1), disabled: i === list.length - 1, onclick: () => movePitch(r, i, 1) }, '↓'),
+        h('button', { class: 'btn sm icon danger', title: 'Retirer cette longueur', 'aria-label': 'Retirer la longueur ' + (i + 1), onclick: () => removePitch(r, i) }, '×'));
+    });
+    return h('div', { class: 'pitchbox' },
+      h('div', { class: 'pitchhead' }, h('h3', { title: 'Grande voie : une cotation et une longueur par longueur' }, 'Longueurs'), totalEl,
+        h('button', { class: 'btn sm', id: 'f-pitch-add', onclick: () => addPitch(r) }, '+ Longueur')),
+      ...rows,
+      list.length ? null : h('p', { class: 'note' }, 'Voie d\'une seule longueur. « + Longueur » pour décrire une grande voie.'));
+  }
+  function addPitch(r) {
+    pushHistory();
+    const list = r.pitches || (r.pitches = []);
+    const g = list.length ? list[list.length - 1].grade : r.grade;
+    const c = grades.get(g) || {};
+    list.push({ pid: uid++, grade: g || '', length: 0, band: c.band, color: c.color, text: c.text });
+    renderForm(); updateStatus();
+    const ins = el.form.querySelectorAll('.f-pitch-grade'); if (ins.length) { const l = ins[ins.length - 1]; l.focus(); l.select(); }
+  }
+  function movePitch(r, i, d) {
+    const j = i + d, list = r.pitches;
+    if (j < 0 || j >= list.length) return;
+    pushHistory(); [list[i], list[j]] = [list[j], list[i]];
+    renderForm(); updateStatus();
+  }
+  function removePitch(r, i) { pushHistory(); r.pitches.splice(i, 1); renderForm(); updateStatus(); }
+
+  // ----- panneau Photos : légende, crédit, « titre déjà dans la photo », ordre, retrait, remplacement du fichier -----
+  function renderPhotosPanel() {
+    const n = S.photos.length;
+    const items = S.photos.map((p, i) => {
+      const used = S.routes.filter(r => r.line && r.line.photo === p.id).length;
+      return h('div', { class: 'item' + (p.id === S.photoId ? ' cur' : ''), 'data-photo': p.id },
+        h('div', { class: 'itemhead' },
+          h('button', { class: 'thumbbtn', title: 'Afficher cette photo', 'aria-label': 'Afficher la photo ' + p.id, onclick: () => { if (p.id !== S.photoId) setPhoto(p.id); } }, h('img', { src: p.url, alt: '' })),
+          h('div', { class: 'iteminfo' }, h('strong', null, `${i + 1}. ${p.id}`), h('span', { class: 'muted' }, `${p.w}×${p.h} · ${used} tracé${used > 1 ? 's' : ''}`)),
+          h('div', { class: 'itemtools' },
+            h('button', { class: 'btn sm icon f-photo-up', title: 'Monter', 'aria-label': 'Monter la photo ' + p.id, disabled: i === 0, onclick: () => movePhoto(i, -1) }, '↑'),
+            h('button', { class: 'btn sm icon f-photo-down', title: 'Descendre', 'aria-label': 'Descendre la photo ' + p.id, disabled: i === n - 1, onclick: () => movePhoto(i, 1) }, '↓'),
+            h('button', { class: 'btn sm icon danger f-photo-del', title: 'Retirer la photo du secteur (le fichier image est conservé)', 'aria-label': 'Retirer la photo ' + p.id, onclick: () => deletePhoto(p.id) }, '×'))),
+        h('input', { type: 'text', class: 'f-photo-caption', placeholder: 'Légende', maxlength: 500, 'aria-label': 'Légende de la photo ' + p.id, value: p.caption || '',
+          oninput: ev => field(() => { p.caption = ev.target.value; renderPhotoSel(); }) }),
+        h('input', { type: 'text', class: 'f-photo-credit', placeholder: 'Crédit (auteur de la photo)', maxlength: 200, 'aria-label': 'Crédit de la photo ' + p.id, value: p.credit || '',
+          oninput: ev => field(() => { p.credit = ev.target.value; }) }),
+        h('div', { class: 'itemfoot' },
+          h('label', { class: 'inline' }, h('input', { type: 'checkbox', class: 'f-photo-notitle', checked: !!p.no_title, onchange: ev => field(() => { p.no_title = ev.target.checked; }) }), 'Titre déjà dans la photo'),
+          h('button', { class: 'btn sm f-photo-replace', title: 'Remplacer le fichier image en gardant l\'identifiant, les tracés et les références', onclick: () => { S.replaceId = p.id; el.replaceFile.click(); } }, 'Remplacer l\'image…')));
+    });
+    el.photosBody.replaceChildren(...items,
+      ...(n ? [] : [h('p', { class: 'note' }, 'Aucune photo.')]),
+      h('div', { class: 'actions' }, h('button', { class: 'btn sm', id: 'f-photo-add', onclick: () => el.upload.click() }, '+ Photo')));
+  }
+  function movePhoto(i, d) {
+    const j = i + d;
+    if (j < 0 || j >= S.photos.length) return;
+    pushHistory(); [S.photos[i], S.photos[j]] = [S.photos[j], S.photos[i]];
+    renderPhotoSel(); renderPhotosPanel(); updateStatus();
+  }
+  async function deletePhoto(id) {
+    const p = S.photos.find(q => q.id === id); if (!p) return;
+    const refs = S.routes.filter(r => r.line && r.line.photo === id);
+    const body = refs.length
+      ? [h('p', null, `${refs.length} voie${refs.length > 1 ? 's ont' : ' a'} un tracé sur cette photo (${refs.map(r => r.num).join(', ')}).`),
+        h('p', null, 'Les tracés seront retirés avec la photo ; les voies restent dans le secteur. L\'image n\'est jamais supprimée du disque. Annulable (Ctrl+Z) tant que vous n\'avez pas enregistré.')]
+      : [h('p', null, 'La photo est retirée du secteur ; le fichier image n\'est pas supprimé du disque. Annulable (Ctrl+Z) tant que vous n\'avez pas enregistré.')];
+    const r = await dialog({ title: `Retirer la photo « ${p.id} »`, body, danger: true, confirm: refs.length ? 'Retirer la photo et les tracés' : 'Retirer la photo' });
+    if (!r) return;
+    pushHistory();
+    for (const rt of refs) rt.line = null;
+    S.photos = S.photos.filter(q => q.id !== id);
+    S.selPt = null; S.hoverPt = null;
+    if (S.photoId === id) { S.photoId = S.photos[0] ? S.photos[0].id : null; S.refSel = null; S.align = false; S.calib = null; loadPhoto(); }
+    else renderPhotoSel();
+    renderAll();
+  }
+  async function uploadReplace(ev) {
+    const f = ev.target.files[0]; ev.target.value = '';
+    const id = S.replaceId;
+    if (!f || !id) return;
+    const fd = new FormData();
+    fd.append('kind', 'replace'); fd.append('photo', id); fd.append('mtime', String(S.mtime)); fd.append('file', f);
+    try {
+      toast('Envoi de ' + f.name + '…');
+      const res = await api('/api/sector/' + encodeURIComponent(slug) + '/photo', { method: 'POST', body: fd });
+      const np = res.photos.find(q => q.id === id), p = S.photos.find(q => q.id === id);
+      if (!np || !p) throw new Error('réponse inattendue');
+      const old = p.w && p.h ? p.w / p.h : 0, nw = np.w && np.h ? np.w / np.h : 0;
+      Object.assign(p, { file: np.file, url: np.url, w: np.w, h: np.h });
+      S.mtime = res.mtime;
+      if (S.photoId === id) loadPhoto();
+      renderPhotosPanel();
+      toast('Image remplacée (le fichier précédent est conservé sur le disque)');
+      if (old && nw && Math.abs(old - nw) / old > 0.01 && S.routes.some(r => r.line && r.line.photo === id)) {
+        toast('Proportions différentes : les tracés sont en coordonnées relatives, vérifiez-les', 'warn');
+      }
+    } catch (e) {
+      if (e.status === 409) conflict(e.message); else toast('Remplacement impossible : ' + e.message, 'err');
+    }
+  }
+
+  // ----- panneau Illustrations : images décoratives (légende, crédit, ordre, retrait ; fichiers jamais supprimés) -----
+  function renderIllPanel() {
+    const n = S.illustrations.length;
+    const items = S.illustrations.map((il, i) => h('div', { class: 'item', 'data-ill': i },
+      h('div', { class: 'itemhead' },
+        h('div', { class: 'thumbbtn static' }, h('img', { src: il.url, alt: '' })),
+        h('div', { class: 'iteminfo' }, h('strong', null, `${i + 1}. ${il.file.split('/').pop()}`), h('span', { class: 'muted' }, il.w ? `${il.w}×${il.h}` : '')),
+        h('div', { class: 'itemtools' },
+          h('button', { class: 'btn sm icon f-ill-up', title: 'Monter', 'aria-label': 'Monter l\'illustration ' + (i + 1), disabled: i === 0, onclick: () => moveIll(i, -1) }, '↑'),
+          h('button', { class: 'btn sm icon f-ill-down', title: 'Descendre', 'aria-label': 'Descendre l\'illustration ' + (i + 1), disabled: i === n - 1, onclick: () => moveIll(i, 1) }, '↓'),
+          h('button', { class: 'btn sm icon danger f-ill-del', title: 'Retirer du secteur (le fichier image est conservé)', 'aria-label': 'Retirer l\'illustration ' + (i + 1), onclick: () => removeIll(i) }, '×'))),
+      h('input', { type: 'text', class: 'f-ill-caption', placeholder: 'Légende', maxlength: 500, 'aria-label': 'Légende de l\'illustration ' + (i + 1), value: il.caption,
+        oninput: ev => field(() => { il.caption = ev.target.value; }) }),
+      h('input', { type: 'text', class: 'f-ill-credit', placeholder: 'Crédit', maxlength: 200, 'aria-label': 'Crédit de l\'illustration ' + (i + 1), value: il.credit,
+        oninput: ev => field(() => { il.credit = ev.target.value; }) })));
+    el.illBody.replaceChildren(...items,
+      ...(n ? [] : [h('p', { class: 'note' }, 'Aucune illustration. Elles comblent les espaces libres du PDF et s\'affichent sous les voies sur le site.')]),
+      h('div', { class: 'actions' }, h('button', { class: 'btn sm', id: 'f-ill-add', onclick: () => el.illFile.click() }, '+ Illustration')));
+  }
+  function moveIll(i, d) {
+    const j = i + d;
+    if (j < 0 || j >= S.illustrations.length) return;
+    pushHistory(); [S.illustrations[i], S.illustrations[j]] = [S.illustrations[j], S.illustrations[i]];
+    renderIllPanel(); updateStatus();
+  }
+  function removeIll(i) { pushHistory(); S.illustrations.splice(i, 1); renderIllPanel(); updateStatus(); }
+  async function uploadIllustration(ev) {
+    const f = ev.target.files[0]; ev.target.value = '';
+    if (!f) return;
+    const fd = new FormData();
+    fd.append('kind', 'illustration'); fd.append('mtime', String(S.mtime)); fd.append('file', f);
+    try {
+      toast('Envoi de ' + f.name + '…');
+      const res = await api('/api/sector/' + encodeURIComponent(slug) + '/photo', { method: 'POST', body: fd });
+      pushHistory();
+      S.illustrations.push({ iid: uid++, file: res.file, caption: '', credit: '', url: res.url, w: res.w, h: res.h });
+      renderIllPanel(); updateStatus();
+      toast('Illustration ajoutée : enregistrez pour la conserver');
+    } catch (e) {
+      if (e.status === 409) conflict(e.message); else toast('Envoi impossible : ' + e.message, 'err');
+    }
+  }
+
   function renderAll() {
-    el.sname.value = S.name; el.sdesc.value = S.description;
-    refSync(); syncOverlay(); syncText();
+    el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.sorient.value = S.orientation;
+    el.sfile.textContent = `Fichier ${S.file} : renommer le secteur ne change ni ce nom de fichier ni l'adresse /edit/${slug}.`;
+    refSync(); syncOverlay(); syncText(); renderPhotosPanel(); renderIllPanel(); syncSectorSel();
     renderList(); renderForm(); renderSvg(); updateHint(); updateStatus();
   }
   function updateHint() {
@@ -640,7 +1081,7 @@ async function editorPage(slug) {
     if (S.align) { el.hint.textContent = 'Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter'; return; }
     el.hint.textContent = !r ? 'Sélectionnez une voie : liste, ou numéro + Entrée, ou Alt-clic sur son tracé'
       : (!r.line || !r.line.points.length) ? `Voie ${r.num} : cliquez sur la photo du pied vers le sommet`
-        : 'Clic : ajouter · Maj-clic : insérer · glisser : déplacer · clic droit : retirer · B : relais';
+        : 'Clic : ajouter · Maj-clic : insérer · glisser : déplacer · clic droit : retirer · B : relais · Maj+B : type';
   }
 
   // ----- actions sur les voies -----
@@ -661,7 +1102,7 @@ async function editorPage(slug) {
   }
   function addRoute() {
     pushHistory();
-    const nr = { id: uid++, num: nextNum(), name: 'Nouvelle voie', grade: '', description: '', openers: [], status: '', length: 0, pitches: 0, band: '?', color: unknownBand().color, text: unknownBand().text, line: null };
+    const nr = { id: uid++, num: nextNum(), name: 'Nouvelle voie', grade: '', description: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, line: null };
     applyGrade(nr);
     const i = S.routes.findIndex(r => r.id === S.sel);
     S.routes.splice(i >= 0 ? i + 1 : S.routes.length, 0, nr);
@@ -693,7 +1134,7 @@ async function editorPage(slug) {
 
   // ----- actions sur les points -----
   function ensureLine(r) {
-    if (!r.line) r.line = { photo: S.photoId, points: [], belays: [], label: null, grade_pos: null };
+    if (!r.line) r.line = { photo: S.photoId, points: [], belays: [], top: '', label: null, grade_pos: null };
     return r.line;
   }
   function addPoint(ev, shift) {
@@ -716,7 +1157,7 @@ async function editorPage(slug) {
       }
     }
     line.points.splice(at, 0, p);
-    line.belays = line.belays.map(b => (b >= at ? b + 1 : b));
+    line.belays = line.belays.map(b => ({ at: b.at >= at ? b.at + 1 : b.at, type: b.type }));
     S.selPt = at;
     renderList(); renderSvg(); updateStatus(); updateHint();
   }
@@ -731,7 +1172,7 @@ async function editorPage(slug) {
     pushHistory();
     const l = r.line;
     l.points.splice(i, 1);
-    l.belays = l.belays.filter(b => b !== i).map(b => (b > i ? b - 1 : b));
+    l.belays = l.belays.filter(b => b.at !== i).map(b => ({ at: b.at > i ? b.at - 1 : b.at, type: b.type }));
     if (!l.points.length) r.line = null;
     S.selPt = null; S.hoverPt = null;
     renderList(); renderSvg(); updateStatus(); updateHint();
@@ -739,11 +1180,27 @@ async function editorPage(slug) {
   function toggleBelay(i) {
     const r = selRoute();
     if (!r || !r.line || i == null || !r.line.points[i]) return toast('Survolez ou sélectionnez un point de la voie');
-    if (i === r.line.points.length - 1) return toast('Le dernier point est toujours un relais');
+    if (i === r.line.points.length - 1) return toast('Le dernier point est toujours un relais (Maj+B : changer son type)');
     pushHistory();
     const l = r.line;
-    l.belays = l.belays.includes(i) ? l.belays.filter(b => b !== i) : [...l.belays, i].sort((a, b) => a - b);
+    l.belays = l.belays.some(b => b.at === i) ? l.belays.filter(b => b.at !== i) : [...l.belays, { at: i, type: '' }].sort((a, b) => a.at - b.at);
     renderSvg(); updateStatus();
+  }
+  // Maj+B : type de relais suivant (dans l'ordre de la légende) sur le point survolé ou sélectionné ;
+  // le type par défaut du thème s'écrit « vide », jamais en dur.
+  function cycleBelay(i) {
+    const r = selRoute();
+    if (!r || !r.line || i == null || !r.line.points[i]) return toast('Survolez ou sélectionnez un point de la voie');
+    const cur = belayAt(r.line, i);
+    if (cur === null) return toast('Ce point n\'est pas un relais (B : en faire un relais)');
+    const ids = S.belayTypes.map(b => b.id);
+    const eff = cur || S.belayDefault;
+    const next = ids[(ids.indexOf(eff) + 1) % ids.length];
+    pushHistory();
+    setBelayType(r.line, i, next === S.belayDefault ? '' : next);
+    S.selPt = i;
+    renderSvg(); updateStatus();
+    toast('Relais : ' + belayLabel(next));
   }
 
   // ----- pointeur -----
@@ -790,6 +1247,12 @@ async function editorPage(slug) {
       if (down.type === 'pt' || down.type === 'badge' || down.type === 'gtag' || down.type === 'ntag' || down.type === 'align') { pushHistory(); S.refKey = null; }
     }
     if (!down.moved) return;
+    // glisser sur le fond (ou un tracé) déplace la vue ; un simple clic sans
+    // bouger ajoute toujours un point (traité au relâchement)
+    if (down.type === 'bg') {
+      down.type = 'pan'; down.tx = S.view.tx; down.ty = S.view.ty;
+      el.stage.classList.add('panning');
+    }
     if (down.type === 'pan') {
       S.view.tx = down.tx + dx; S.view.ty = down.ty + dy; applyView();
     } else if (down.type === 'align') {
@@ -876,6 +1339,7 @@ async function editorPage(slug) {
   });
   window.addEventListener('blur', () => { S.space = false; el.stage.classList.remove('pan'); endCompare(); });
   document.addEventListener('keydown', ev => {
+    if ($('.modal.dlg')) return; // une boîte de dialogue est ouverte : elle gère ses touches
     const mod = ev.ctrlKey || ev.metaKey;
     const k = ev.key;
     if (mod && (k === 's' || k === 'S')) { ev.preventDefault(); save(); return; }
@@ -926,7 +1390,7 @@ async function editorPage(slug) {
     if ((k === 'c' || k === 'C') && curRef()) { if (!S.refCompare) { S.refCompare = true; applyRef(); } return; }
     if (S.align && (k === ',' || k === '.')) { rotateKey(k === '.' ? 0.25 : -0.25); return; }
     if (k === 'g' || k === 'G') { resetGradePos(); return; }
-    if (k === 'b' || k === 'B') { toggleBelay(S.hoverPt != null ? S.hoverPt : S.selPt); return; }
+    if (k === 'b' || k === 'B') { const i = S.hoverPt != null ? S.hoverPt : S.selPt; if (ev.shiftKey) cycleBelay(i); else toggleBelay(i); return; }
     if (k === 'f' || k === 'F') { fit(); return; }
     if (k === '+' || k === '=') { zoomBy(1.3); return; }
     if (k === '-') { zoomBy(1 / 1.3); return; }
@@ -1129,6 +1593,7 @@ async function editorPage(slug) {
       ['Glisser un point', 'le déplacer'],
       ['Clic droit · Suppr · Retour arrière', 'retirer le point survolé (ou sélectionné)'],
       ['B', 'relais (oui/non) sur le point survolé ou sélectionné'],
+      ['Maj + B', 'type de relais suivant (relais, moulinette, rappel, chaîné, non reliés, arbre, sommet, à équiper) ; le dernier point est toujours un relais'],
       ['Glisser la pastille', 'déplacer le numéro (label)'],
       ['Glisser la cotation', 'déplacer la cotation écrite sur le tracé (grade_pos)'],
       ['Glisser le nom', 'faire glisser le nom écrit le long du tracé (name_at)'],
@@ -1138,7 +1603,7 @@ async function editorPage(slug) {
       ['Alt + clic sur un tracé', 'sélectionner cette voie'],
       ['Échap', 'désélectionner point, puis voie'],
       ['Molette', 'zoom autour du curseur'],
-      ['Espace + glisser · bouton du milieu', 'déplacer la photo'],
+      ['glisser sur la photo · Maj + molette', 'déplacer la photo (aussi Espace + glisser, bouton du milieu)'],
       ['F · + · −', 'ajuster · zoomer · dézoomer'],
       ['H', 'masquer / afficher tous les tracés, pastilles et cotations (comparer avec la photo ; non enregistré)'],
       ['V', 'afficher / masquer l\'image de référence'],
@@ -1150,6 +1615,7 @@ async function editorPage(slug) {
       ['Échap', 'quitter le mode Caler / le calage 2 points'],
       ['Ctrl+Z · Ctrl+Maj+Z', 'annuler · rétablir'],
       ['Ctrl+S', 'enregistrer'],
+      ['P', 'afficher / masquer l\'aperçu PDF fidèle du brouillon (rendu Typst de ce secteur, sans enregistrer)'],
       ['?', 'afficher / masquer cette aide'],
     ].map(([a, b]) => h('tr', null, h('td', null, ...a.split(' · ').flatMap((x, i) => [i ? ' ' : '', h('kbd', null, x)])), h('td', null, b)));
     document.body.append(h('div', { class: 'modal', onclick: ev => { if (ev.target.classList.contains('modal')) closeHelp(); } },
@@ -1177,9 +1643,13 @@ async function editorPage(slug) {
         const cr = old[i];
         if (!cr) return;
         S.origById.set(cr.id, i);
-        grades.set(sr.grade, { band: sr.band, color: sr.color, text: sr.text });
-        Object.assign(cr, { band: sr.band, color: sr.color, text: sr.text, pitches: sr.pitches });
+        grades.set(sr.grade, { band: sr.band, color: sr.color, text: sr.text, valid: true });
+        Object.assign(cr, { band: sr.band, color: sr.color, text: sr.text });
+        // les longueurs reviennent dans le même ordre : leur position dans le fichier est mise à jour
+        (cr.pitches || []).forEach((pi, j) => { S.pitchOrig.set(pi.pid, j); const sp = sr.pitches[j]; if (sp) Object.assign(pi, { band: sp.band, color: sp.color, text: sp.text }); });
       });
+      S.illOrig = new Map(); S.illustrations.forEach((il, i) => S.illOrig.set(il.iid, i));
+      const ts = topo.sectors.find(x => x.slug === slug); if (ts) ts.name = res.name;
       S.mtime = res.mtime;
       S.refOrig = new Map();
       for (const p of S.photos) p.references.forEach((r, i) => S.refOrig.set(r.rid, i));
@@ -1232,7 +1702,12 @@ async function editorPage(slug) {
       toast('Envoi de ' + f.name + '…');
       const res = await api('/api/sector/' + encodeURIComponent(slug) + '/photo', { method: 'POST', body: fd });
       const have = new Set(S.photos.map(p => p.id));
-      S.photos = [...S.photos, ...wrapPhotos(res.photos.filter(p => !have.has(p.id)))];
+      const added = wrapPhotos(res.photos.filter(p => !have.has(p.id)));
+      S.photos = [...S.photos, ...added];
+      // la photo est déjà dans le fichier : elle fait partie de l'état enregistré (sinon le secteur paraîtrait modifié)
+      const sv0 = JSON.parse(S.savedJSON);
+      for (const p of added) { sv0.photos.push(photoPayload(p)); sv0.photo_order.push(p.id); }
+      S.savedJSON = JSON.stringify(sv0);
       S.mtime = res.mtime;
       S.photoId = S.photos[S.photos.length - 1].id;
       S.refSel = null; S.align = false; S.calib = null;
@@ -1247,5 +1722,5 @@ async function editorPage(slug) {
   // ----- démarrage -----
   loadPhoto();
   renderAll();
-  window.__topoEditor = { S, payload, selectRoute, save, RefMath, curRef, undo, redo }; // pour les tests automatisés
+  window.__topoEditor = { S, payload, dirty, selectRoute, save, RefMath, curRef, undo, redo }; // pour les tests automatisés
 }

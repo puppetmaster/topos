@@ -355,3 +355,46 @@ func TestTextScaleAPIRoundTrip(t *testing.T) {
 		t.Errorf("/api/topo text : %v %+v", err, tp.Text)
 	}
 }
+
+// Une donnée refusée par la validation du modèle est une 400, pas une 500.
+func TestInvalidEditIs400(t *testing.T) {
+	s, dir := newTestServer(t)
+	st, err := os.Stat(filepath.Join(dir, "sectors", "01-a.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := `{"mtime":"` + itoa(st.ModTime().UnixNano()) + `","name":"A","description":"","routes":[{"orig":5,"num":"1","name":"V"}]}`
+	w := do(s, "POST", "/api/sector/a", nil, body)
+	if w.Code != 400 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if !strings.Contains(w.Body.String(), "référence d'origine") {
+		t.Errorf("message : %s", w.Body)
+	}
+}
+
+func TestLoopbackAndHostnameHosts(t *testing.T) {
+	for _, a := range []string{"127.0.0.1:8080", "[::1]:8080", "localhost:8080"} {
+		if !isLoopback(a) {
+			t.Errorf("isLoopback(%q) = false", a)
+		}
+	}
+	if isLoopback("192.0.2.1:8080") {
+		t.Error("adresse publique vue comme locale")
+	}
+	allowed, port := hostsFor("mabox.lan:9000")
+	if port != "9000" || !allowed["mabox.lan:9000"] {
+		t.Errorf("hostname d'écoute absent : %v", allowed)
+	}
+}
+
+func TestEventsSubscriberCap(t *testing.T) {
+	s, _ := newTestServer(t)
+	for i := 0; i < maxSubscribers; i++ {
+		s.subs[make(chan string)] = struct{}{}
+	}
+	w := doPreview(s, "GET", "/_events", nil, "")
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("%d", w.Code)
+	}
+}

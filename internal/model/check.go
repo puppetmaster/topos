@@ -5,6 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
+
+	"github.com/puppetmaster/topos/internal/belay"
+	"github.com/puppetmaster/topos/internal/imgproc"
 )
 
 var (
@@ -19,9 +23,17 @@ func ValidID(id string) bool { return idRe.MatchString(id) }
 // ValidSlug indique si s est un identifiant de secteur acceptable (nom de fichier, URL).
 func ValidSlug(s string) bool { return slugRe.MatchString(s) }
 
-// Issue est un problème détecté par Check.
+// Codes stables des problèmes dont l'éditeur adapte le comportement.
+const (
+	IssueCodeLinePoints = "line.points" // tracé en cours d'édition (moins de 2 points)
+	IssueCodeReference  = "reference"   // image de référence (utilisée seulement par l'éditeur)
+)
+
+// Issue est un problème détecté par Check. Code catégorise les problèmes que
+// l'éditeur traite différemment ; il ne dépend pas du texte de Msg.
 type Issue struct {
 	Warning bool
+	Code    string
 	Where   string
 	Msg     string
 }
@@ -38,24 +50,46 @@ func (i Issue) String() string {
 // illisibles, points hors [0,1], photo inconnue…
 func (t *Topo) Check() []Issue {
 	var out []Issue
-	errf := func(where, f string, a ...any) { out = append(out, Issue{false, where, fmt.Sprintf(f, a...)}) }
-	warnf := func(where, f string, a ...any) { out = append(out, Issue{true, where, fmt.Sprintf(f, a...)}) }
+	errfC := func(code, where, f string, a ...any) {
+		out = append(out, Issue{Code: code, Where: where, Msg: fmt.Sprintf(f, a...)})
+	}
+	errf := func(where, f string, a ...any) { errfC("", where, f, a...) }
+	warnf := func(where, f string, a ...any) {
+		out = append(out, Issue{Warning: true, Where: where, Msg: fmt.Sprintf(f, a...)})
+	}
 
 	if t.Title == "" {
 		errf("topo.yaml", "title est obligatoire")
 	}
-	exists := func(where, abs string) {
+	if !ValidDate(t.Date) {
+		errf("topo.yaml", "date %q invalide (AAAA-MM ou AAAA-MM-JJ)", t.Date)
+	}
+	if !ValidLang(t.Lang) {
+		errf("topo.yaml", "lang %q inconnue (fr|en)", t.Lang)
+	}
+	if t.Location != nil {
+		if err := CheckLocation(t.Location.Lat, t.Location.Lon); err != nil {
+			errf("topo.yaml", "location : %v", err)
+		}
+	}
+	// checkImage vérifie la présence puis le format et les plafonds (le rendu
+	// décode l'image : un fichier renommé .jpg doit être refusé ici, pas au build).
+	checkImage := func(where, abs string) {
 		if _, err := os.Stat(abs); err != nil {
 			errf(where, "image introuvable : %s", abs)
+			return
+		}
+		if _, _, err := imgproc.ProbeFile(abs); err != nil {
+			errf(where, "image illisible : %s : %v", abs, err)
 		}
 	}
 	if t.Cover != "" {
-		exists("topo.yaml", t.CoverAbs)
+		checkImage("topo.yaml", t.CoverAbs)
 	} else {
 		warnf("topo.yaml", "pas de cover")
 	}
 	if t.Panorama != nil {
-		exists("topo.yaml", t.Panorama.Abs)
+		checkImage("topo.yaml", t.Panorama.Abs)
 	}
 	switch t.PDF.Paper {
 	case "a4", "a5":
@@ -94,7 +128,7 @@ func (t *Topo) Check() []Issue {
 				errf(where, "photo id %q en double", p.ID)
 			}
 			ids[p.ID] = true
-			exists(where, p.Abs)
+			checkImage(where, p.Abs)
 			if !ValidOverlay(p.Overlay) {
 				errf(where, "photo %q : overlay %q inconnu (full|badges|none)", p.ID, p.Overlay)
 			}
@@ -111,24 +145,26 @@ func (t *Topo) Check() []Issue {
 			for j, ref := range p.References {
 				rwh := fmt.Sprintf("%s photo %q référence %d", where, p.ID, j+1)
 				if ref.File == "" {
-					errf(rwh, "référence sans file")
+					errfC(IssueCodeReference, rwh, "référence sans file")
 				} else if _, err := os.Stat(ref.Abs); err != nil {
-					errf(rwh, "image de référence introuvable : %s", ref.Abs)
+					errfC(IssueCodeReference, rwh, "image de référence introuvable : %s", ref.Abs)
+				} else if _, _, err := imgproc.ProbeFile(ref.Abs); err != nil {
+					errfC(IssueCodeReference, rwh, "image de référence illisible : %s : %v", ref.Abs, err)
 				}
 				if o := ref.EffOpacity(); !(o >= 0 && o <= 1) {
-					errf(rwh, "référence : opacity %v hors [0,1]", o)
+					errfC(IssueCodeReference, rwh, "référence : opacity %v hors [0,1]", o)
 				}
 				if ref.Transform != nil {
 					if len(ref.Transform) != 4 {
-						errf(rwh, "référence : transform doit contenir 4 nombres [dx, dy, échelle, rotation]")
+						errfC(IssueCodeReference, rwh, "référence : transform doit contenir 4 nombres [dx, dy, échelle, rotation]")
 					} else if sc := ref.Transform[2]; !(sc > 0) {
-						errf(rwh, "référence : échelle de transform %v doit être > 0", sc)
+						errfC(IssueCodeReference, rwh, "référence : échelle de transform %v doit être > 0", sc)
 					}
 				}
 			}
 		}
 		for _, il := range s.Illustrations {
-			exists(where, il.Abs)
+			checkImage(where, il.Abs)
 		}
 		nums := map[string]bool{}
 		for _, r := range s.Routes {
@@ -164,17 +200,28 @@ func (t *Topo) Check() []Issue {
 				errf(rw, "line.photo %q inconnue", l.Photo)
 			}
 			if len(l.Points) < 2 {
-				errf(rw, "line.points doit contenir au moins 2 points")
+				errfC(IssueCodeLinePoints, rw, "line.points doit contenir au moins 2 points")
 			}
 			for i, p := range l.Points {
 				if p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
 					errf(rw, "point %d hors [0,1] : %v", i, p)
 				}
 			}
+			seenBelay := map[int]bool{}
 			for _, b := range l.Belays {
-				if b < 0 || b >= len(l.Points) {
-					errf(rw, "relais %d hors des points", b)
+				if b.At < 0 || b.At >= len(l.Points) {
+					errf(rw, "relais %d hors des points", b.At)
 				}
+				if seenBelay[b.At] {
+					errf(rw, "relais %d en double", b.At)
+				}
+				seenBelay[b.At] = true
+				if b.Type != "" && !belay.Valid(b.Type) {
+					errf(rw, "relais %d : type %q inconnu (%s)", b.At, b.Type, strings.Join(belay.IDs(), "|"))
+				}
+			}
+			if l.Top != "" && !belay.Valid(l.Top) {
+				errf(rw, "line.top %q inconnu (%s)", l.Top, strings.Join(belay.IDs(), "|"))
 			}
 			if l.Label != nil && (l.Label[0] < 0 || l.Label[0] > 1 || l.Label[1] < 0 || l.Label[1] > 1) {
 				errf(rw, "line.label hors [0,1]")

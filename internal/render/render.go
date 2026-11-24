@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/geom"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
@@ -26,6 +27,13 @@ type Context struct {
 	Logf  func(format string, a ...any)
 	// TypstTimeout borne l'appel à typst (0 : TOPO_TYPST_TIMEOUT ou 5 minutes).
 	TypstTimeout time.Duration
+	// PDFScope restreint le PDF (aperçu de l'éditeur) : "" = document complet,
+	// "front" (couverture, présentation, crédits), "sector:<slug>" ou "sample"
+	// (un secteur représentatif). Voir pdf.ParseScope.
+	PDFScope string
+	// PreviewPPI > 0 : rend les pages en PNG (<OutDir>/p-NN.png) à cette
+	// résolution au lieu d'un PDF (aperçu de l'éditeur).
+	PreviewPPI int
 }
 
 // Renderer produit une sortie à partir d'un topo.
@@ -41,7 +49,7 @@ type LineView struct {
 	TextColor string
 	Dotted    bool
 	Segs      []geom.Bezier
-	Relays    []geom.Point
+	Relays    []Relay    // relais intermédiaires puis relais final, du pied au sommet
 	Label     geom.Point // centre de la pastille numérotée
 	Grade     string     // cotation écrite sur le tracé (« ? » si inconnue)
 	GradePos  geom.Point // centre de la cotation
@@ -94,6 +102,80 @@ type LineInput struct {
 	// NameSize : facteur de taille du nom propre à la voie (0 = 1), multiplié
 	// par Scales.Name.
 	NameSize float64
+	// Belays, Top, DefaultBelay : relais de la voie (voir model.Line). Le type
+	// des relais sans type propre est DefaultBelay (vide : belay.Default).
+	Belays       []model.Belay
+	Top          string
+	DefaultBelay string
+}
+
+// Relay : un relais et son type (identifiant de internal/belay).
+type Relay struct {
+	Pos  geom.Point
+	Type string
+}
+
+// ResolveRelays renvoie les relais d'un tracé : chaque relais intermédiaire
+// valide, puis le dernier point, qui est toujours un relais. Un type vide
+// prend def (belay.Default si vide ou inconnu) ; le type du relais final est
+// top, à défaut celui d'un relais écrit sur le dernier point, à défaut def.
+func ResolveRelays(pts [][2]float64, belays []model.Belay, top, def string) []Relay {
+	if !belay.Valid(def) {
+		def = belay.Default
+	}
+	valid := func(t string) bool { return t != "" && belay.Valid(t) }
+	types := map[int]string{}
+	for _, b := range belays {
+		if b.At < 0 || b.At >= len(pts) {
+			continue
+		}
+		if _, dup := types[b.At]; dup {
+			continue
+		}
+		t := def
+		if valid(b.Type) {
+			t = b.Type
+		}
+		types[b.At] = t
+	}
+	last := len(pts) - 1
+	var out []Relay
+	for j, q := range pts {
+		t, ok := types[j]
+		if j == last {
+			switch {
+			case valid(top):
+				t = top
+			case !ok:
+				t = def
+			}
+		} else if !ok {
+			continue
+		}
+		out = append(out, Relay{Pos: geom.Point{X: q[0], Y: q[1]}, Type: t})
+	}
+	return out
+}
+
+// LegendTypes renvoie, dans l'ordre canonique, les types de relais à légender
+// pour ces tracés : ceux qui sont utilisés, rien si seul le relais simple l'est.
+func LegendTypes(lines []LineView) []string {
+	used := map[string]bool{}
+	for _, lv := range lines {
+		for _, r := range lv.Relays {
+			used[r.Type] = true
+		}
+	}
+	var out []string
+	for _, id := range belay.IDs() {
+		if used[id] {
+			out = append(out, id)
+		}
+	}
+	if len(out) == 1 && out[0] == belay.Default {
+		return nil
+	}
+	return out
 }
 
 // LineGeom est la géométrie d'un tracé : béziers lissés, centre de la
@@ -109,6 +191,8 @@ type LineGeom struct {
 	NameScale float64
 	// NameFactor, GradeScale, BadgeScale : voir LineView.
 	NameFactor, GradeScale, BadgeScale float64
+	// Relays : voir LineView.
+	Relays []Relay
 }
 
 // Layout calcule la géométrie de tous les tracés d'une photo (aspect =
@@ -145,6 +229,10 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		if l.Label != nil {
 			lv.Label = geom.Point{X: l.Label[0], Y: l.Label[1]}
 		}
+		lv.Relays = ResolveRelays(l.Points, l.Belays, l.Top, l.DefaultBelay)
+		for _, r := range lv.Relays {
+			obs = append(obs, relayBox(r.Pos, aspect, sc.Badge))
+		}
 		views = append(views, lv)
 		obs = append(obs, nameAlong(&views[len(views)-1], l, aspect, sc.Name*one(l.NameSize))...)
 		fixed = append(fixed, l.GradePos != nil)
@@ -154,7 +242,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	for k, lv := range views {
 		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Grade: lv.Grade, GradePos: lv.GradePos,
 			NameText: lv.NameText, NamePath: lv.NamePath, NameScale: lv.NameScale, NameFactor: lv.NameFactor,
-			GradeScale: sc.Grade, BadgeScale: sc.Badge}
+			GradeScale: sc.Grade, BadgeScale: sc.Badge, Relays: lv.Relays}
 	}
 	return out
 }
@@ -177,12 +265,12 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		}
 		routes = append(routes, r)
 		in = append(in, LineInput{Points: l.Points, Label: l.Label, Grade: r.Grade, GradePos: l.GradePos,
-			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize()})
+			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize(),
+			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault()})
 	}
 	var out []LineView
 	for i, g := range Layout(in, p.Aspect(), PhotoScales(rc.Theme, p)) {
 		r := routes[i]
-		l := r.Line
 		lv := LineView{
 			Route:     r,
 			Color:     rc.Theme.BandColor(r.Parsed.Band),
@@ -195,15 +283,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			NameText:  g.NameText, NamePath: g.NamePath, NameScale: g.NameScale, NameFactor: g.NameFactor,
 			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
 		}
-		seen := map[int]bool{len(l.Points) - 1: true}
-		for _, b := range l.Belays {
-			seen[b] = true
-		}
-		for j, q := range l.Points {
-			if seen[j] {
-				lv.Relays = append(lv.Relays, geom.Point{X: q[0], Y: q[1]})
-			}
-		}
+		lv.Relays = g.Relays
 		out = append(out, lv)
 	}
 	return out

@@ -14,6 +14,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/safefs"
 )
 
@@ -35,12 +36,62 @@ func LockSector(path string) (unlock func()) {
 // ErrConflict : le fichier a été modifié depuis son chargement.
 var ErrConflict = errors.New("le fichier a été modifié en dehors de l'éditeur")
 
+// InvalidError : la modification demandée est refusée par la validation (donnée
+// saisie incorrecte, résultat qui ne serait plus un topo valide). Son message est
+// en français et destiné à l'utilisateur ; l'éditeur le renvoie en 400 (une
+// erreur d'entrée-sortie, elle, reste une 500).
+type InvalidError struct{ Err error }
+
+func (e *InvalidError) Error() string { return e.Err.Error() }
+func (e *InvalidError) Unwrap() error { return e.Err }
+
+// invalid enveloppe err (nil reste nil) dans une InvalidError.
+func invalid(err error) error {
+	if err == nil {
+		return nil
+	}
+	var ie *InvalidError
+	if errors.As(err, &ie) || errors.Is(err, ErrConflict) {
+		return err
+	}
+	return &InvalidError{Err: err}
+}
+
+func invalidf(format string, a ...any) error { return &InvalidError{Err: fmt.Errorf(format, a...)} }
+
 // RouteEdit est une voie à écrire. Orig est la position de la voie dans le
 // fichier chargé (-1 pour une voie nouvelle) : la voie réutilise alors son
 // nœud YAML, ce qui préserve commentaires et champs inconnus (pitches…).
 type RouteEdit struct {
 	Orig int `json:"orig"`
 	Route
+	// PitchList : longueurs à écrire (pitches). Nil = ne pas toucher (les
+	// longueurs du YAML, commentaires compris, sont conservées) ; liste vide =
+	// retirer la clé.
+	PitchList *[]PitchEdit `json:"-"`
+}
+
+// PitchEdit est une longueur à écrire. Orig est sa position dans la liste
+// chargée (-1 pour une longueur nouvelle) : le nœud YAML est alors réutilisé.
+type PitchEdit struct {
+	Orig   int    `json:"orig"`
+	Grade  string `json:"grade"`
+	Length int    `json:"length"`
+}
+
+// Plafonds des longueurs d'une voie.
+const (
+	MaxPitches     = 100
+	MaxPitchLength = 5000 // m
+)
+
+// IllustrationEdit est une illustration à écrire. Orig : position dans la liste
+// chargée (-1 pour une nouvelle), le nœud YAML est alors réutilisé.
+type IllustrationEdit struct {
+	Orig    int    `json:"orig"`
+	File    string `json:"file"`
+	Caption string `json:"caption"`
+	Credit  string `json:"credit"`
 }
 
 // SectorEdit est l'état éditable d'un secteur.
@@ -48,15 +99,29 @@ type SectorEdit struct {
 	Name        string      `json:"name"`
 	Description string      `json:"description"`
 	Routes      []RouteEdit `json:"routes"`
-	// Photos : références à écrire, par photo. Nil = ne rien toucher ; une
+	// Approach, Orientation : nil = ne pas toucher ; chaîne vide = retirer la clé.
+	Approach    *string `json:"approach,omitempty"`
+	Orientation *string `json:"orientation,omitempty"`
+	// Photos : modifications à écrire, par photo. Nil = ne rien toucher ; une
 	// photo absente de la liste n'est pas modifiée.
 	Photos []PhotoEdit `json:"photos,omitempty"`
+	// PhotoOrder : identifiants des photos à garder, dans l'ordre voulu. Nil = ne
+	// pas toucher ; une photo absente de la liste est retirée du YAML (jamais son
+	// fichier image). Refusé si une voie du résultat trace encore sur une photo retirée.
+	PhotoOrder []string `json:"photo_order,omitempty"`
+	// Illustrations : liste complète à écrire. Nil = ne pas toucher ; liste vide =
+	// retirer la clé. Les fichiers images ne sont jamais supprimés.
+	Illustrations *[]IllustrationEdit `json:"illustrations,omitempty"`
 }
 
 // PhotoEdit est l'état éditable des références d'une photo (identifiée par id).
 // Les références absentes de la liste sont retirées du YAML (jamais le fichier image).
 type PhotoEdit struct {
 	ID string `json:"id"`
+	// Caption, Credit, NoTitle : nil = ne pas toucher ; vide / faux = clé retirée.
+	Caption *string `json:"caption,omitempty"`
+	Credit  *string `json:"credit,omitempty"`
+	NoTitle *bool   `json:"no_title,omitempty"`
 	// Overlay : full | badges | none (vide = full, clé retirée du YAML).
 	// Nil = ne pas toucher.
 	Overlay *string `json:"overlay,omitempty"`
@@ -76,8 +141,10 @@ type RefEdit struct {
 var (
 	sectorKeyOrder = []string{"name", "description", "approach", "orientation", "photos", "illustrations", "routes"}
 	routeKeyOrder  = []string{"num", "name", "grade", "description", "openers", "status", "length", "pitches", "line"}
-	lineKeyOrder   = []string{"photo", "points", "belays", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
+	lineKeyOrder   = []string{"photo", "points", "belays", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references"}
+	illKeyOrder    = []string{"file", "caption", "credit"}
+	pitchKeyOrder  = []string{"grade", "length"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}
 )
 
@@ -95,9 +162,22 @@ func SaveSector(path string, e SectorEdit, modTimeNano int64) (int64, error) {
 	}
 	root := doc.Content[0]
 	if err := applySector(root, e); err != nil {
-		return 0, err
+		return 0, invalid(err)
 	}
 	return writeDoc(path, doc)
+}
+
+// SectorYAML calcule en mémoire le YAML qu'écrirait SaveSector pour e, sans
+// contrôle de conflit et sans rien écrire (aperçu d'un brouillon).
+func SectorYAML(path string, e SectorEdit) ([]byte, error) {
+	doc, err := readDoc(path, 0)
+	if err != nil {
+		return nil, err
+	}
+	if err := applySector(doc.Content[0], e); err != nil {
+		return nil, invalid(err)
+	}
+	return encodeDoc(doc, func(b []byte) error { return strictUnmarshal(b, &Sector{}) })
 }
 
 // AddPhoto ajoute une photo à la liste photos d'un secteur (même principe).
@@ -118,6 +198,27 @@ func AddPhoto(path string, p Photo, modTimeNano int64) (int64, error) {
 	return writeDoc(path, doc)
 }
 
+// ReplacePhotoFile fait pointer la photo id vers un autre fichier (relatif au
+// fichier du secteur) ; l'identifiant, les légendes, les références et les
+// tracés sont conservés. L'ancien fichier image n'est pas touché.
+func ReplacePhotoFile(path, id, file string, modTimeNano int64) (int64, error) {
+	defer LockSector(path)()
+	doc, err := readDoc(path, modTimeNano)
+	if err != nil {
+		return 0, err
+	}
+	_, seq := mapGet(doc.Content[0], "photos")
+	if seq != nil && seq.Kind == yaml.SequenceNode {
+		for _, c := range seq.Content {
+			if _, v := mapGet(c, "id"); c.Kind == yaml.MappingNode && v != nil && v.Value == id {
+				setStr(c, "file", file, false, photoKeyOrder)
+				return writeDoc(path, doc)
+			}
+		}
+	}
+	return 0, fmt.Errorf("photo %q inconnue", id)
+}
+
 func readDoc(path string, modTimeNano int64) (*yaml.Node, error) {
 	st, err := os.Stat(path)
 	if err != nil {
@@ -135,25 +236,45 @@ func readDoc(path string, modTimeNano int64) (*yaml.Node, error) {
 		return nil, fmt.Errorf("%s : %w", filepath.Base(path), err)
 	}
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
-		return nil, fmt.Errorf("%s : un secteur doit être une table YAML", filepath.Base(path))
+		return nil, fmt.Errorf("%s : doit être une table YAML", filepath.Base(path))
 	}
 	return &doc, nil
 }
 
 func writeDoc(path string, doc *yaml.Node) (int64, error) {
+	return writeDocValid(path, doc, func(b []byte) error { return strictUnmarshal(b, &Sector{}) })
+}
+
+// writeDocValid écrit doc (atomiquement, avec .bak) si valid accepte le YAML produit.
+func writeDocValid(path string, doc *yaml.Node, valid func([]byte) error) (int64, error) {
+	b, err := encodeDoc(doc, valid)
+	if err != nil {
+		return 0, err
+	}
+	return writeBytes(path, b)
+}
+
+// encodeDoc sérialise doc ; valid doit accepter le résultat (garde-fou : le
+// fichier produit reste un topo ou un secteur valide).
+func encodeDoc(doc *yaml.Node, valid func([]byte) error) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
 	if err := enc.Encode(doc); err != nil {
-		return 0, err
+		return nil, err
 	}
 	if err := enc.Close(); err != nil {
-		return 0, err
+		return nil, err
 	}
-	// Garde-fou : le résultat doit rester un secteur valide.
-	if err := strictUnmarshal(buf.Bytes(), &Sector{}); err != nil {
-		return 0, fmt.Errorf("résultat invalide, rien n'a été écrit : %w", err)
+	if err := valid(buf.Bytes()); err != nil {
+		return nil, invalidf("résultat invalide, rien n'a été écrit : %v", err)
 	}
+	return buf.Bytes(), nil
+}
+
+// writeBytes remplace path par data (atomiquement, ancienne version dans
+// path.bak), sans suivre de lien, et renvoie la nouvelle date de modification.
+func writeBytes(path string, data []byte) (int64, error) {
 	// Toutes les écritures se font dans le dossier du secteur, par fichier
 	// temporaire + renommage : un lien (.bak, fichier secteur) est remplacé et
 	// jamais suivi.
@@ -179,7 +300,7 @@ func writeDoc(path string, doc *yaml.Node) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if _, err := w.Write(buf.Bytes()); err != nil {
+	if _, err := w.Write(data); err != nil {
 		w.Abort()
 		return 0, err
 	}
@@ -207,7 +328,20 @@ func writeDoc(path string, doc *yaml.Node) (int64, error) {
 func applySector(root *yaml.Node, e SectorEdit) error {
 	setStr(root, "name", e.Name, false, sectorKeyOrder)
 	setStr(root, "description", e.Description, true, sectorKeyOrder)
+	if e.Approach != nil {
+		setStr(root, "approach", strings.TrimSpace(*e.Approach), true, sectorKeyOrder)
+	}
+	if e.Orientation != nil {
+		setStr(root, "orientation", strings.TrimSpace(*e.Orientation), true, sectorKeyOrder)
+	}
 	if err := applyPhotos(root, e.Photos); err != nil {
+		return err
+	}
+	removed, before, err := applyPhotoOrder(root, e.PhotoOrder)
+	if err != nil {
+		return err
+	}
+	if err := applyIllustrations(root, e.Illustrations); err != nil {
 		return err
 	}
 
@@ -236,9 +370,181 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 		if err := applyRoute(n, re.Route, nphotos); err != nil {
 			return fmt.Errorf("voie %q : %w", re.Num, err)
 		}
+		if re.PitchList != nil {
+			if err := applyPitches(n, *re.PitchList); err != nil {
+				return fmt.Errorf("voie %q : %w", re.Num, err)
+			}
+		}
+		if id := lineRef(n, removed, before); id != "" {
+			return fmt.Errorf("voie %q : son tracé est sur la photo %q, qui est retirée (retirez d'abord le tracé)", re.Num, id)
+		}
 		content = append(content, n)
 	}
 	routes.Content = content
+	return nil
+}
+
+// lineRef renvoie l'identifiant de la photo retirée sur laquelle la voie n trace
+// encore, "" sinon. Sans clé photo, le tracé est sur l'unique photo d'avant
+// (before) quand il n'y en avait qu'une.
+func lineRef(n *yaml.Node, removed map[string]bool, before []string) string {
+	_, ln := mapGet(n, "line")
+	if ln == nil || ln.Kind != yaml.MappingNode || len(removed) == 0 {
+		return ""
+	}
+	if _, ph := mapGet(ln, "photo"); ph != nil {
+		if removed[ph.Value] {
+			return ph.Value
+		}
+		return ""
+	}
+	if len(before) == 1 && removed[before[0]] {
+		return before[0]
+	}
+	return ""
+}
+
+// applyPhotoOrder range les photos selon ids (nil : rien) et retire les absentes.
+// Renvoie les identifiants retirés et la liste d'identifiants d'avant.
+func applyPhotoOrder(root *yaml.Node, ids []string) (map[string]bool, []string, error) {
+	_, seq := mapGet(root, "photos")
+	var before []string
+	byID := map[string]*yaml.Node{}
+	if seq != nil && seq.Kind == yaml.SequenceNode {
+		for _, c := range seq.Content {
+			if _, v := mapGet(c, "id"); c.Kind == yaml.MappingNode && v != nil {
+				before = append(before, v.Value)
+				byID[v.Value] = c
+			}
+		}
+	}
+	if ids == nil {
+		return nil, before, nil
+	}
+	var content []*yaml.Node
+	kept := map[string]bool{}
+	for _, id := range ids {
+		n, ok := byID[id]
+		if !ok {
+			return nil, nil, fmt.Errorf("photo %q inconnue", id)
+		}
+		if kept[id] {
+			return nil, nil, fmt.Errorf("photo %q en double dans l'ordre", id)
+		}
+		kept[id] = true
+		content = append(content, n)
+	}
+	removed := map[string]bool{}
+	for _, id := range before {
+		if !kept[id] {
+			removed[id] = true
+		}
+	}
+	switch {
+	case len(content) == 0 && seq != nil:
+		mapDel(root, "photos")
+	case seq != nil:
+		seq.Content = content
+	}
+	return removed, before, nil
+}
+
+// applyIllustrations écrit la liste des illustrations (nil : rien).
+func applyIllustrations(root *yaml.Node, list *[]IllustrationEdit) error {
+	if list == nil {
+		return nil
+	}
+	_, cur := mapGet(root, "illustrations")
+	var old []*yaml.Node
+	if cur != nil && cur.Kind == yaml.SequenceNode {
+		old = append(old, cur.Content...)
+	}
+	if len(*list) == 0 {
+		mapDel(root, "illustrations")
+		return nil
+	}
+	var content []*yaml.Node
+	used := map[int]bool{}
+	for i, ie := range *list {
+		var n *yaml.Node
+		if ie.Orig >= 0 {
+			if ie.Orig >= len(old) || used[ie.Orig] {
+				return fmt.Errorf("illustration %d : référence d'origine %d invalide", i+1, ie.Orig)
+			}
+			used[ie.Orig] = true
+			n = old[ie.Orig]
+		} else {
+			n = &yaml.Node{Kind: yaml.MappingNode}
+		}
+		if n.Kind != yaml.MappingNode {
+			return fmt.Errorf("illustration %d : n'est pas une table YAML", i+1)
+		}
+		if ie.File == "" {
+			return fmt.Errorf("illustration %d : file manquant", i+1)
+		}
+		setStr(n, "file", ie.File, false, illKeyOrder)
+		setStr(n, "caption", strings.TrimSpace(ie.Caption), true, illKeyOrder)
+		setStr(n, "credit", strings.TrimSpace(ie.Credit), true, illKeyOrder)
+		content = append(content, n)
+	}
+	if cur == nil || cur.Kind != yaml.SequenceNode {
+		cur = &yaml.Node{Kind: yaml.SequenceNode}
+		mapSet(root, "illustrations", cur, sectorKeyOrder)
+	}
+	cur.Content = content
+	return nil
+}
+
+// applyPitches écrit les longueurs de la voie n (liste vide : clé retirée).
+func applyPitches(n *yaml.Node, list []PitchEdit) error {
+	if len(list) > MaxPitches {
+		return fmt.Errorf("trop de longueurs (%d au plus)", MaxPitches)
+	}
+	_, cur := mapGet(n, "pitches")
+	var old []*yaml.Node
+	if cur != nil && cur.Kind == yaml.SequenceNode {
+		old = append(old, cur.Content...)
+	}
+	if len(list) == 0 {
+		mapDel(n, "pitches")
+		return nil
+	}
+	var content []*yaml.Node
+	used := map[int]bool{}
+	for i, pe := range list {
+		g := strings.TrimSpace(pe.Grade)
+		if g == "" {
+			return fmt.Errorf("longueur %d : cotation manquante", i+1)
+		}
+		if pe.Length < 0 || pe.Length > MaxPitchLength {
+			return fmt.Errorf("longueur %d : longueur hors de [0, %d] m", i+1, MaxPitchLength)
+		}
+		var pn *yaml.Node
+		if pe.Orig >= 0 {
+			if pe.Orig >= len(old) || used[pe.Orig] {
+				return fmt.Errorf("longueur %d : référence d'origine %d invalide", i+1, pe.Orig)
+			}
+			used[pe.Orig] = true
+			pn = old[pe.Orig]
+		} else {
+			pn = &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
+		}
+		if pn.Kind != yaml.MappingNode {
+			return fmt.Errorf("longueur %d : n'est pas une table YAML", i+1)
+		}
+		setStr(pn, "grade", g, false, pitchKeyOrder)
+		if pe.Length > 0 {
+			setScalar(pn, "length", strconv.Itoa(pe.Length), "!!int", pitchKeyOrder)
+		} else {
+			mapDel(pn, "length")
+		}
+		content = append(content, pn)
+	}
+	if cur == nil || cur.Kind != yaml.SequenceNode {
+		cur = &yaml.Node{Kind: yaml.SequenceNode}
+		mapSet(n, "pitches", cur, routeKeyOrder)
+	}
+	cur.Content = content
 	return nil
 }
 
@@ -260,6 +566,19 @@ func applyPhotos(root *yaml.Node, photos []PhotoEdit) error {
 		}
 		if pn == nil {
 			return fmt.Errorf("photo %q inconnue", pe.ID)
+		}
+		if pe.Caption != nil {
+			setStr(pn, "caption", strings.TrimSpace(*pe.Caption), true, photoKeyOrder)
+		}
+		if pe.Credit != nil {
+			setStr(pn, "credit", strings.TrimSpace(*pe.Credit), true, photoKeyOrder)
+		}
+		if pe.NoTitle != nil {
+			if *pe.NoTitle {
+				setScalar(pn, "no_title", "true", "!!bool", photoKeyOrder)
+			} else {
+				mapDel(pn, "no_title")
+			}
 		}
 		if pe.Overlay != nil {
 			if !ValidOverlay(*pe.Overlay) {
@@ -426,21 +745,27 @@ func applyRoute(n *yaml.Node, r Route, nphotos int) error {
 		setStr(ln, "photo", l.Photo, true, lineKeyOrder)
 	}
 	setPoints(ln, l.Points)
-	var belays []int
+	var belays []Belay
+	seenAt := map[int]bool{}
 	for _, b := range l.Belays {
-		if b >= 0 && b < len(l.Points) {
-			belays = append(belays, b)
+		if b.At < 0 || b.At >= len(l.Points) || seenAt[b.At] {
+			continue
 		}
+		if b.Type != "" && !belay.Valid(b.Type) {
+			return fmt.Errorf("type de relais %q inconnu", b.Type)
+		}
+		seenAt[b.At] = true
+		belays = append(belays, b)
 	}
 	if len(belays) == 0 {
 		mapDel(ln, "belays")
 	} else {
 		_, cur := mapGet(ln, "belays")
-		same := false
-		if cur != nil && cur.Kind == yaml.SequenceNode && len(cur.Content) == len(belays) {
-			same = true
+		same := cur != nil && cur.Kind == yaml.SequenceNode && len(cur.Content) == len(belays)
+		if same {
 			for i, c := range cur.Content {
-				if v, err := strconv.Atoi(c.Value); err != nil || v != belays[i] {
+				var old Belay
+				if err := c.Decode(&old); err != nil || old != belays[i] {
 					same = false
 				}
 			}
@@ -448,11 +773,19 @@ func applyRoute(n *yaml.Node, r Route, nphotos int) error {
 		if !same {
 			seq := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
 			for _, b := range belays {
-				seq.Content = append(seq.Content, scalarNode(strconv.Itoa(b), "!!int"))
+				if b.Type == "" {
+					seq.Content = append(seq.Content, scalarNode(strconv.Itoa(b.At), "!!int"))
+				} else {
+					seq.Content = append(seq.Content, beNode(b))
+				}
 			}
 			mapSet(ln, "belays", seq, lineKeyOrder)
 		}
 	}
+	if l.Top != "" && !belay.Valid(l.Top) {
+		return fmt.Errorf("type de relais %q inconnu", l.Top)
+	}
+	setStr(ln, "top", l.Top, true, lineKeyOrder)
 	if l.Label == nil {
 		mapDel(ln, "label")
 	} else {

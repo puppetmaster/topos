@@ -41,6 +41,12 @@ routes:
 
 func overlayTopo(t *testing.T) (*render.Context, string) {
 	t.Helper()
+	return topoWith(t, overlaySector, "title: T\n")
+}
+
+// topoWith charge un topo temporaire (topo.yaml donné, un secteur « a » sur une photo p.jpg).
+func topoWith(t *testing.T, sector, topoYAML string) (*render.Context, string) {
+	t.Helper()
 	dir := filepath.Join(t.TempDir(), "topo")
 	for _, d := range []string{"sectors", "images"} {
 		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
@@ -55,7 +61,7 @@ func overlayTopo(t *testing.T) (*render.Context, string) {
 		t.Fatal(err)
 	}
 	_ = f.Close()
-	for n, c := range map[string]string{"topo.yaml": "title: T\n", "sectors/01-a.yaml": overlaySector} {
+	for n, c := range map[string]string{"topo.yaml": topoYAML, "sectors/01-a.yaml": sector} {
 		if err := os.WriteFile(filepath.Join(dir, n), []byte(c), 0o644); err != nil {
 			t.Fatal(err)
 		}

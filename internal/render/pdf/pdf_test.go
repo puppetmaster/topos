@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/puppetmaster/topos/internal/safefs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -116,5 +117,79 @@ func TestPDFRejectsUnsafePhotoID(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(out, "..", "pwn.jpg")); err == nil {
 		t.Error("fichier écrit hors de la sortie")
+	}
+}
+
+func TestParseScope(t *testing.T) {
+	for in, want := range map[string][2]string{
+		"": {"", ""}, "front": {"front", ""}, "sample": {"sample", ""}, "sector:td-moins": {"sector", "td-moins"},
+	} {
+		k, s, err := pdf.ParseScope(in)
+		if err != nil || k != want[0] || s != want[1] {
+			t.Errorf("%q : %q %q %v", in, k, s, err)
+		}
+	}
+	for _, bad := range []string{"all", "sector:", "sector:../x", "sector:A B", "Front", "sector:a/b"} {
+		if _, _, err := pdf.ParseScope(bad); err == nil {
+			t.Errorf("%q accepté", bad)
+		}
+	}
+}
+
+// pngPages rend l'exemple (copie lue en place, rien n'y est écrit) à 40 ppi dans
+// un dossier temporaire et renvoie le nombre de pages.
+func pngPages(t *testing.T, cache *imgproc.Cache, topo *model.Topo, th *theme.Theme, scope string) int {
+	t.Helper()
+	out := filepath.Join(t.TempDir(), "out")
+	rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, Logf: func(string, ...any) {},
+		TypstTimeout: 2 * time.Minute, PDFScope: scope, PreviewPPI: 40}
+	if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
+		t.Fatalf("%q : %v", scope, err)
+	}
+	m, _ := filepath.Glob(filepath.Join(out, "p-*.png"))
+	return len(m)
+}
+
+// Un périmètre ne rend que ses pages : couverture + présentation + crédits
+// (front), les pages d'un secteur, mais jamais l'index ni les autres secteurs.
+func TestScopesRenderSubsets(t *testing.T) {
+	if _, err := exec.LookPath("typst"); err != nil {
+		t.Skip("typst absent")
+	}
+	topo, err := model.Load(filepath.Join("..", "..", "..", "examples", "bouilland"))
+	if err != nil {
+		t.Skip("exemple bouilland indisponible : ", err)
+	}
+	th, err := theme.Load(topo.Dir, topo.Theme, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = th.Close() }()
+	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")} // partagé : les images ne sont redimensionnées qu'une fois
+	defer func() { _ = cache.Close() }()
+	full := pngPages(t, cache, topo, th, "") // pas de périmètre : tout le document
+	front := pngPages(t, cache, topo, th, "front")
+	sum := front
+	for _, s := range topo.Sectors {
+		n := pngPages(t, cache, topo, th, "sector:"+s.Slug)
+		if n < 1 || n >= full {
+			t.Errorf("secteur %s : %d pages (document : %d)", s.Slug, n, full)
+		}
+		sum += n
+	}
+	if front < 1 || front >= full {
+		t.Errorf("front : %d pages (document : %d)", front, full)
+	}
+	// le document = front + secteurs + index (une page ici)
+	if sum >= full || full-sum < 1 {
+		t.Errorf("front %d + secteurs = %d ; document %d (l'index doit manquer)", front, sum, full)
+	}
+	if n := pngPages(t, cache, topo, th, "sample"); n < 1 || n >= full {
+		t.Errorf("sample : %d pages", n)
+	}
+	// secteur inconnu
+	rc := &render.Context{Topo: topo, Theme: th, OutDir: filepath.Join(t.TempDir(), "o"), Cache: cache, Logf: func(string, ...any) {}, PDFScope: "sector:nope", PreviewPPI: 40}
+	if err := (pdf.Renderer{}).Render(context.Background(), rc); err == nil {
+		t.Error("secteur inconnu accepté")
 	}
 }

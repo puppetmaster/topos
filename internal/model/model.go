@@ -6,6 +6,10 @@
 package model
 
 import (
+	"fmt"
+
+	"gopkg.in/yaml.v3"
+
 	"github.com/puppetmaster/topos/internal/grade"
 )
 
@@ -210,8 +214,11 @@ type Pitch struct {
 type Line struct {
 	Photo  string       `yaml:"photo,omitempty"`
 	Points [][2]float64 `yaml:"points"`
-	Belays []int        `yaml:"belays,omitempty"`
-	Label  *[2]float64  `yaml:"label,omitempty"`
+	// Belays : relais intermédiaires (indices de points). Le dernier point est
+	// toujours un relais, dont Top donne le type.
+	Belays []Belay     `yaml:"belays,omitempty"`
+	Top    string      `yaml:"top,omitempty"`
+	Label  *[2]float64 `yaml:"label,omitempty"`
 	// GradePos place la cotation écrite sur le tracé ; par défaut au milieu du tracé.
 	GradePos *[2]float64 `yaml:"grade_pos,omitempty"`
 	// NameOnLine écrit le nom de la voie le long du tracé (du pied vers le haut).
@@ -223,6 +230,54 @@ type Line struct {
 	// NameSize : facteur de taille du nom de cette voie (nil = 1), multiplié par
 	// ceux du thème et de la photo.
 	NameSize *float64 `yaml:"name_size,omitempty"`
+}
+
+// Belay : un relais intermédiaire, au point At du tracé. Type vide : type par
+// défaut du thème (belay.default). Dans le YAML : un entier (type par défaut)
+// ou { at: 6, type: rappel }.
+type Belay struct {
+	At   int    `json:"at"`
+	Type string `json:"type"`
+}
+
+// UnmarshalYAML accepte un entier ou un dictionnaire { at, type }.
+func (b *Belay) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		var at int
+		if err := n.Decode(&at); err != nil {
+			return fmt.Errorf("ligne %d : relais attendu (entier ou { at, type }) : %w", n.Line, err)
+		}
+		*b = Belay{At: at}
+		return nil
+	}
+	var full struct {
+		At   *int   `yaml:"at"`
+		Type string `yaml:"type"`
+	}
+	if err := n.Decode(&full); err != nil {
+		return err
+	}
+	if full.At == nil {
+		return fmt.Errorf("ligne %d : relais sans « at »", n.Line)
+	}
+	*b = Belay{At: *full.At, Type: full.Type}
+	return nil
+}
+
+// MarshalYAML écrit un entier quand le type est vide, sinon { at, type } en
+// style flux.
+func (b Belay) MarshalYAML() (any, error) {
+	if b.Type == "" {
+		return b.At, nil
+	}
+	return beNode(b), nil
+}
+
+func beNode(b Belay) *yaml.Node {
+	return &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle, Content: []*yaml.Node{
+		{Kind: yaml.ScalarNode, Tag: "!!str", Value: "at"}, {Kind: yaml.ScalarNode, Tag: "!!int", Value: fmt.Sprint(b.At)},
+		{Kind: yaml.ScalarNode, Tag: "!!str", Value: "type"}, {Kind: yaml.ScalarNode, Tag: "!!str", Value: b.Type},
+	}}
 }
 
 // EffNameSize renvoie le facteur de taille du nom (1 si absent).
