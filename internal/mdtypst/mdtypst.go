@@ -6,6 +6,8 @@ package mdtypst
 import (
 	"strings"
 	"unicode"
+
+	"github.com/puppetmaster/topos/internal/urlpolicy"
 )
 
 // guard termine une expression "#fonction[...]" pour que le texte qui suit
@@ -138,7 +140,11 @@ func convert(s string) string {
 		atStart = false
 		switch {
 		case c == '\\' && i+1 < n && isPunct(s[i+1]):
-			b.WriteString(Escape(s[i+1 : i+2]))
+			if s[i+1] == '/' {
+				b.WriteString(`\/`) // « \/\/ » ne doit pas redonner un commentaire //
+			} else {
+				b.WriteString(Escape(s[i+1 : i+2]))
+			}
 			i += 2
 		case c == '`':
 			if j := strings.IndexByte(s[i+1:], '`'); j >= 0 {
@@ -149,9 +155,16 @@ func convert(s string) string {
 			b.WriteString("\\`")
 			i++
 		case c == '[':
-			if end, url, ok := parseLink(s, i); ok {
-				b.WriteString("#link(" + String(url) + ")[" + convert(s[i+1:end]) + "]" + guard)
-				i = end + 2 + len(url) + 1
+			if end, url, next, ok := parseLink(s, i); ok {
+				// PDF : seules les URL absolues (http, https, mailto) deviennent des liens ;
+				// un lien relatif ou une ancre n'a pas de cible dans un document imprimé et
+				// reste du texte simple (le site, lui, les conserve : urlpolicy.AllowedSite).
+				if urlpolicy.Allowed(url) {
+					b.WriteString("#link(" + String(url) + ")[" + convert(s[i+1:end]) + "]" + guard)
+				} else {
+					b.WriteString(convert(s[i+1 : end])) // schéma non autorisé : texte seul
+				}
+				i = next
 				continue
 			}
 			b.WriteString("\\[")
@@ -194,9 +207,12 @@ func convert(s string) string {
 				j++
 			}
 			ch := s[i:j]
-			if start && (ch == "-" || ch == "+" || ch == "=" || ch == "/") {
+			switch {
+			case start && (ch == "-" || ch == "+" || ch == "=" || ch == "/"):
 				b.WriteString("\\" + ch)
-			} else {
+			case ch == "/" && i+1 < n && (s[i+1] == '/' || s[i+1] == '*'):
+				b.WriteString(`\/`) // « // » et « /* » ouvriraient un commentaire Typst
+			default:
 				b.WriteString(Escape(ch))
 			}
 			i = j
@@ -224,7 +240,7 @@ func closing(s string, from int, marker string) int {
 }
 
 // parseLink reconnaît "[texte](url)" ; renvoie l'index du "]" et l'URL.
-func parseLink(s string, i int) (end int, url string, ok bool) {
+func parseLink(s string, i int) (end int, url string, next int, ok bool) {
 	depth := 0
 	for j := i; j < len(s); j++ {
 		switch s[j] {
@@ -237,14 +253,14 @@ func parseLink(s string, i int) (end int, url string, ok bool) {
 			if depth == 0 {
 				if j+1 < len(s) && s[j+1] == '(' {
 					if k := strings.IndexByte(s[j+2:], ')'); k >= 0 {
-						return j, strings.TrimSpace(s[j+2 : j+2+k]), true
+						return j, strings.TrimSpace(s[j+2 : j+2+k]), j + 2 + k + 1, true
 					}
 				}
-				return 0, "", false
+				return 0, "", 0, false
 			}
 		}
 	}
-	return 0, "", false
+	return 0, "", 0, false
 }
 
 // intraword indique un « _ » collé à un mot (ex. snake_case) : il ne doit pas

@@ -83,7 +83,7 @@
       routes.forEach(function (r) { r.classList.toggle('is-off', any && !active[r.dataset.band]); });
       wraps.forEach(function (w) {
         w.classList.toggle('is-filtering', any);
-        $$('.line, .relay, .badge', w).forEach(function (e) { e.classList.toggle('is-off', any && !active[e.dataset.band]); });
+        $$('.line, .relay, .badge, .grade-tag, .name-tag', w).forEach(function (e) { e.classList.toggle('is-off', any && !active[e.dataset.band]); });
       });
       if (pinned && any) {
         var p = document.getElementById(pinned);
@@ -130,6 +130,8 @@
       sector: function (a, b) { return a.dataset.sector.localeCompare(b.dataset.sector) || (parseFloat(a.dataset.num) - parseFloat(b.dataset.num)); }
     };
     q.addEventListener('input', update);
+    // pas de script en ligne (CSP) : on neutralise ici l'envoi du formulaire de recherche
+    if (q.form) q.form.addEventListener('submit', function (e) { e.preventDefault(); });
     if (sel) sel.addEventListener('change', function () {
       rows.slice().sort(cmp[sel.value]).forEach(function (r) { list.appendChild(r); });
     });

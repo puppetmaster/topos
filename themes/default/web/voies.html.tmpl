@@ -7,7 +7,7 @@
 {{template "header" .}}
 <main id="main" class="wrap">
   <h1>{{.Labels.route_index}}</h1>
-  <form class="tools" role="search" onsubmit="return false">
+  <form class="tools" role="search">
     <label class="sr-only" for="q">{{.Labels.search}}</label>
     <input id="q" type="search" placeholder="{{.Labels.search}}" autocomplete="off" data-search>
     <label class="sort js-only" hidden>{{.Labels.sort}}

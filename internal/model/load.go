@@ -2,8 +2,8 @@ package model
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
-	"image"
 	_ "image/jpeg" // décodeurs pour DecodeConfig
 	_ "image/png"
 	"os"
@@ -16,6 +16,8 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/puppetmaster/topos/internal/grade"
+	"github.com/puppetmaster/topos/internal/imgproc"
+	"github.com/puppetmaster/topos/internal/safefs"
 )
 
 func sortStrings(s []string, less func(a, b string) bool) {
@@ -56,12 +58,33 @@ func Load(dir string) (*Topo, error) {
 	if t.System, err = grade.Get(t.Grading); err != nil {
 		return nil, err
 	}
+	// Toute référence de fichier du topo reste dans son dossier (liens compris).
 	if t.IntroFile != "" {
-		b, err := os.ReadFile(filepath.Join(dir, t.IntroFile))
+		p, err := safefs.Resolve(dir, dir, t.IntroFile)
+		if err != nil {
+			return nil, refErr("topo.yaml", "intro", t.IntroFile, err)
+		}
+		b, err := os.ReadFile(p)
 		if err != nil {
 			return nil, fmt.Errorf("intro : %w", err)
 		}
 		t.Intro = string(b)
+	}
+	if t.Cover != "" {
+		if t.CoverAbs, err = safefs.Resolve(dir, dir, t.Cover); err != nil {
+			return nil, refErr("topo.yaml", "cover", t.Cover, err)
+		}
+		if err := checkSize("topo.yaml", "cover", t.CoverAbs); err != nil {
+			return nil, err
+		}
+	}
+	if t.Panorama != nil && t.Panorama.Image != "" {
+		if t.Panorama.Abs, err = safefs.Resolve(dir, dir, t.Panorama.Image); err != nil {
+			return nil, refErr("topo.yaml", "panorama.image", t.Panorama.Image, err)
+		}
+		if err := checkSize("topo.yaml", "panorama.image", t.Panorama.Abs); err != nil {
+			return nil, err
+		}
 	}
 	files := t.Order
 	if len(files) == 0 {
@@ -80,7 +103,11 @@ func Load(dir string) (*Topo, error) {
 		}
 	}
 	for _, f := range files {
-		s, err := LoadSector(filepath.Join(dir, f), t.System)
+		sp, err := safefs.Resolve(dir, dir, filepath.ToSlash(f))
+		if err != nil {
+			return nil, refErr("topo.yaml", "sectors", f, err)
+		}
+		s, err := LoadSectorIn(dir, sp, t.System)
 		if err != nil {
 			return nil, err
 		}
@@ -89,8 +116,32 @@ func Load(dir string) (*Topo, error) {
 	return t, nil
 }
 
-// LoadSector charge un secteur. sys peut être nil (cotations non interprétées).
+// refErr décrit une référence de fichier refusée.
+func refErr(where, field, value string, err error) error {
+	if errors.Is(err, safefs.ErrEscape) {
+		return fmt.Errorf("%s : %s %q sort du dossier du topo (chemin absolu, « .. » ou lien symbolique refusés)", where, field, value)
+	}
+	return fmt.Errorf("%s : %s %q : %w", where, field, value, err)
+}
+
+// checkSize refuse une image dont les dimensions dépassent les plafonds.
+// Une image absente ou illisible n'est pas ici une erreur (c'est Check qui la signale).
+func checkSize(where, field, abs string) error {
+	if _, _, err := imgproc.ProbeFile(abs); errors.Is(err, imgproc.ErrTooLarge) {
+		return fmt.Errorf("%s : %s %q : %w", where, field, filepath.Base(abs), err)
+	}
+	return nil
+}
+
+// LoadSector charge un secteur d'un topo dont le dossier est le parent du
+// dossier du secteur (sectors/x.yaml). sys peut être nil (cotations non interprétées).
 func LoadSector(path string, sys grade.System) (*Sector, error) {
+	return LoadSectorIn(filepath.Dir(filepath.Dir(path)), path, sys)
+}
+
+// LoadSectorIn charge un secteur ; les fichiers qu'il référence doivent rester
+// dans topoDir. sys peut être nil (cotations non interprétées).
+func LoadSectorIn(topoDir, path string, sys grade.System) (*Sector, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -106,15 +157,39 @@ func LoadSector(path string, sys grade.System) (*Sector, error) {
 		s.Slug = Slugify(s.Name)
 	}
 	sdir := filepath.Dir(path)
+	where := filepath.Base(path)
+	// resolve confine une référence au topo puis lit les dimensions de l'image.
+	resolve := func(field, file string) (string, int, int, error) {
+		if file == "" {
+			return "", 0, 0, nil // « sans file » est signalé par Check
+		}
+		abs, err := safefs.Resolve(topoDir, sdir, file)
+		if err != nil {
+			return "", 0, 0, refErr(where, field, file, err)
+		}
+		w, h, err := imageSize(abs)
+		if err != nil {
+			return "", 0, 0, fmt.Errorf("%s : %s %q : %w", where, field, file, err)
+		}
+		return abs, w, h, nil
+	}
 	for i := range s.Photos {
 		p := &s.Photos[i]
-		p.Abs = filepath.Join(sdir, p.File)
-		p.Width, p.Height = imageSize(p.Abs)
+		if p.Abs, p.Width, p.Height, err = resolve("photos.file", p.File); err != nil {
+			return nil, err
+		}
+		for j := range p.References {
+			ref := &p.References[j]
+			if ref.Abs, ref.Width, ref.Height, err = resolve("references.file", ref.File); err != nil {
+				return nil, err
+			}
+		}
 	}
 	for i := range s.Illustrations {
 		il := &s.Illustrations[i]
-		il.Abs = filepath.Join(sdir, il.File)
-		il.Width, il.Height = imageSize(il.Abs)
+		if il.Abs, il.Width, il.Height, err = resolve("illustrations.file", il.File); err != nil {
+			return nil, err
+		}
 	}
 	for _, r := range s.Routes {
 		if r.Line != nil && r.Line.Photo == "" && len(s.Photos) == 1 {
@@ -133,17 +208,17 @@ func strictUnmarshal(data []byte, v any) error {
 	return dec.Decode(v)
 }
 
-func imageSize(path string) (w, h int) {
-	f, err := os.Open(path)
-	if err != nil {
-		return 0, 0
+// imageSize lit les dimensions de l'image sans la décoder. Une image absente
+// ou illisible donne 0×0 (Check la signale) ; une image trop grande est une erreur.
+func imageSize(path string) (w, h int, err error) {
+	cfg, _, err := imgproc.ProbeFile(path)
+	if errors.Is(err, imgproc.ErrTooLarge) {
+		return 0, 0, err
 	}
-	defer func() { _ = f.Close() }() // lecture seule
-	cfg, _, err := image.DecodeConfig(f)
 	if err != nil {
-		return 0, 0
+		return 0, 0, nil
 	}
-	return cfg.Width, cfg.Height
+	return cfg.Width, cfg.Height, nil
 }
 
 // Slugify produit un identifiant ASCII minuscule pour une URL ou un fichier.

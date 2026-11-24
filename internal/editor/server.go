@@ -4,17 +4,23 @@ package editor
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha1"
+	"crypto/subtle"
 	"embed"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"html"
 	"io/fs"
+	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -24,6 +30,7 @@ import (
 	"github.com/puppetmaster/topos/internal/render"
 	"github.com/puppetmaster/topos/internal/render/pdf"
 	"github.com/puppetmaster/topos/internal/render/site"
+	"github.com/puppetmaster/topos/internal/safefs"
 	"github.com/puppetmaster/topos/internal/theme"
 )
 
@@ -36,8 +43,16 @@ type Options struct {
 	Addr string // adresse d'écoute (défaut 127.0.0.1:8080)
 	PDF  bool   // reconstruire aussi le PDF (servi sur /topo.pdf)
 	Logf func(format string, a ...any)
-	// Ready est appelé avec l'adresse effective une fois l'écoute démarrée.
-	Ready func(addr string)
+	// AllowExternalTheme autorise un thème situé hors du dossier du topo.
+	AllowExternalTheme bool
+	// AllowedHosts : noms d'hôte supplémentaires acceptés dans l'en-tête Host.
+	AllowedHosts []string
+	// TypstTimeout borne typst (0 : TOPO_TYPST_TIMEOUT ou 5 minutes).
+	TypstTimeout time.Duration
+	// Ready est appelé avec les adresses effectives de l'éditeur (API d'écriture) et
+	// de l'aperçu (site, autre port donc autre origine), une fois l'écoute démarrée
+	// et, pour une écoute non-loopback, le jeton d'accès à fournir (?token=…).
+	Ready func(editorAddr, previewAddr, token string)
 }
 
 // Server est le serveur d'édition.
@@ -61,7 +76,56 @@ type Server struct {
 	pdfMu   sync.Mutex
 	pdfPath string
 
-	allowedHosts map[string]bool // nil : pas de contrôle
+	allowedHosts map[string]bool // éditeur : jamais de requête avec un autre Host
+	previewHosts map[string]bool // aperçu : idem
+	editorPort   string          // ports d'écoute (l'aperçu et l'API n'ont pas la même origine)
+	previewPort  string
+	token        string   // non vide : écoute non-loopback, jeton exigé sur toute requête
+	secMu        sync.Map // chemin du secteur -> *sync.Mutex
+	cache        *imgproc.Cache
+
+	// tailles de texte du thème, mises en cache à chaque reconstruction :
+	// /api/smooth est appelé à chaque déplacement de point et ne doit pas
+	// recharger tout le topo (lecture des YAML, dimensions des images).
+	textMu   sync.RWMutex
+	textDefs *theme.Text
+}
+
+// themeText renvoie les tailles de texte du thème (cache, sinon chargement).
+func (s *Server) themeText() (theme.Text, error) {
+	s.textMu.RLock()
+	c := s.textDefs
+	s.textMu.RUnlock()
+	if c != nil {
+		return *c, nil
+	}
+	_, th, err := s.loadTopo()
+	if err != nil {
+		return theme.Text{}, err
+	}
+	s.setThemeText(th.Text)
+	return th.Text, nil
+}
+
+func (s *Server) setThemeText(t theme.Text) {
+	s.textMu.Lock()
+	s.textDefs = &t
+	s.textMu.Unlock()
+}
+
+// tokenCookiePrefix préfixe le cookie (HttpOnly, SameSite=Strict) qui porte le
+// jeton ; le port d'écoute y est ajouté (les cookies ne sont pas isolés par
+// port : deux instances sur le même hôte ne doivent pas partager le leur).
+const tokenCookiePrefix = "topo_token_"
+
+func tokenCookieName(port string) string { return tokenCookiePrefix + port }
+
+// lockSector sérialise « contrôle de conflit + écriture » d'un secteur.
+func (s *Server) lockSector(path string) func() {
+	m, _ := s.secMu.LoadOrStore(filepath.Clean(path), &sync.Mutex{})
+	mu := m.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 // New prépare un serveur (sans écouter) ; Handler expose les routes.
@@ -77,16 +141,23 @@ func New(opts Options) (*Server, error) {
 	if logf == nil {
 		logf = func(string, ...any) {}
 	}
-	base, err := os.UserCacheDir()
-	if err != nil {
-		base = os.TempDir()
-	}
+	// Le cache vit dans le dossier de cache de l'utilisateur ; à défaut, sous
+	// <topo>/build (jamais dans /tmp, partagé entre utilisateurs).
 	h := sha1.Sum([]byte(dir))
+	cacheDir := ""
+	if base, err := os.UserCacheDir(); err == nil {
+		cacheDir = filepath.Join(base, "topo", "serve-"+hex.EncodeToString(h[:6]))
+	} else {
+		cacheDir = filepath.Join(dir, "build", ".cache", "serve")
+		if err := safefs.CheckOutputDir(dir, cacheDir); err != nil {
+			return nil, err
+		}
+	}
 	s := &Server{
 		dir:      dir,
 		opts:     opts,
 		logf:     logf,
-		cacheDir: filepath.Join(base, "topo", "serve-"+hex.EncodeToString(h[:6])),
+		cacheDir: cacheDir,
 		trigger:  make(chan struct{}, 1),
 		done:     make(chan struct{}),
 		subs:     map[chan string]struct{}{},
@@ -94,6 +165,7 @@ func New(opts Options) (*Server, error) {
 	if err := os.MkdirAll(s.cacheDir, 0o755); err != nil {
 		return nil, err
 	}
+	s.cache = &imgproc.Cache{Dir: filepath.Join(s.cacheDir, "img")}
 	return s, nil
 }
 
@@ -110,16 +182,35 @@ func Serve(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	s.setAllowedHosts(ln.Addr().String())
+	defer func() { _ = s.cache.Close() }() // libère le dossier de cache à l'arrêt
+	// L'aperçu (le site, dont le JavaScript du thème) est servi sur un autre port que
+	// l'éditeur : autre origine, donc ses scripts ne peuvent pas appeler l'API d'écriture.
+	pln, err := listenPreview(ln.Addr().String())
+	if err != nil {
+		_ = ln.Close()
+		return err
+	}
+	s.setAllowedHosts(ln.Addr().String(), opts.AllowedHosts...)
+	s.setPreviewHosts(pln.Addr().String(), opts.AllowedHosts...)
+	if !isLoopback(ln.Addr().String()) {
+		if s.token, err = newToken(); err != nil {
+			_ = ln.Close()
+			_ = pln.Close()
+			return err
+		}
+		s.logf("attention : écoute sur %s, accessible hors de cette machine ; l'accès exige un jeton (ci-dessous) et l'éditeur écrit dans vos fichiers", ln.Addr())
+	}
 	s.trigger <- struct{}{} // construction initiale, en arrière-plan
 	go s.watch(ctx)
 	go s.buildLoop(ctx)
 
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
-	errc := make(chan error, 1)
+	psrv := &http.Server{Handler: s.PreviewHandler(), ReadHeaderTimeout: 10 * time.Second}
+	errc := make(chan error, 2)
 	go func() { errc <- srv.Serve(ln) }()
+	go func() { errc <- psrv.Serve(pln) }()
 	if opts.Ready != nil {
-		opts.Ready(ln.Addr().String())
+		opts.Ready(ln.Addr().String(), pln.Addr().String(), s.token)
 	}
 	select {
 	case err := <-errc:
@@ -132,54 +223,146 @@ func Serve(ctx context.Context, opts Options) error {
 	if err := srv.Shutdown(sh); err != nil {
 		_ = srv.Close()
 	}
+	if err := psrv.Shutdown(sh); err != nil {
+		_ = psrv.Close()
+	}
 	return nil
 }
 
-// setAllowedHosts limite les en-têtes Host acceptés (anti DNS-rebinding) quand
-// l'écoute est locale.
-func (s *Server) setAllowedHosts(listen string) {
-	host, port, err := net.SplitHostPort(listen)
+// listenPreview ouvre l'écouteur de l'aperçu : même hôte que l'éditeur, port
+// suivant, ou un port libre choisi par le système si celui-là est pris.
+func listenPreview(editorAddr string) (net.Listener, error) {
+	host, port, err := net.SplitHostPort(editorAddr)
 	if err != nil {
-		return
+		return nil, err
 	}
-	ip := net.ParseIP(host)
-	if ip == nil || !ip.IsLoopback() {
-		s.logf("attention : écoute sur %s, accessible hors de cette machine ; l'éditeur n'a aucune authentification", listen)
-		return
-	}
-	s.allowedHosts = map[string]bool{}
-	for _, h := range []string{"localhost", "127.0.0.1", "[::1]"} {
-		s.allowedHosts[h+":"+port] = true
-		if port == "80" {
-			s.allowedHosts[h] = true
+	if n, err := strconv.Atoi(port); err == nil && n > 0 && n < 65535 {
+		if ln, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(n+1))); err == nil {
+			return ln, nil
 		}
 	}
+	return net.Listen("tcp", net.JoinHostPort(host, "0"))
 }
 
-// Handler renvoie le routeur HTTP.
+func newToken() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b[:]), nil
+}
+
+func isLoopback(listen string) bool {
+	host, _, err := net.SplitHostPort(listen)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// setAllowedHosts fixe les en-têtes Host acceptés (anti DNS-rebinding), toujours :
+// les noms de boucle locale et l'adresse d'écoute exacte (pour 0.0.0.0 ou ::, les
+// adresses des interfaces et le nom de la machine), plus extra. Chaque nom est
+// accepté avec le port d'écoute uniquement.
+func (s *Server) setAllowedHosts(listen string, extra ...string) {
+	s.allowedHosts, s.editorPort = hostsFor(listen, extra...)
+}
+
+// setPreviewHosts est setAllowedHosts pour l'écouteur de l'aperçu.
+func (s *Server) setPreviewHosts(listen string, extra ...string) {
+	s.previewHosts, s.previewPort = hostsFor(listen, extra...)
+}
+
+func hostsFor(listen string, extra ...string) (map[string]bool, string) {
+	allowed := map[string]bool{}
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return allowed, ""
+	}
+	names := []string{"localhost", "127.0.0.1", "[::1]"}
+	fmtIP := func(ip net.IP) string {
+		if ip.To4() == nil {
+			return "[" + ip.String() + "]"
+		}
+		return ip.String()
+	}
+	if ip := net.ParseIP(host); ip != nil && !ip.IsLoopback() {
+		if ip.IsUnspecified() {
+			if addrs, err := net.InterfaceAddrs(); err == nil {
+				for _, a := range addrs {
+					if ipn, ok := a.(*net.IPNet); ok {
+						names = append(names, fmtIP(ipn.IP))
+					}
+				}
+			}
+			if hn, err := os.Hostname(); err == nil {
+				names = append(names, hn)
+			}
+		} else {
+			names = append(names, fmtIP(ip))
+		}
+	}
+	names = append(names, extra...)
+	for _, h := range names {
+		if h == "" {
+			continue
+		}
+		if _, _, err := net.SplitHostPort(h); err == nil {
+			allowed[h] = true // hôte:port explicite
+			continue
+		}
+		allowed[h+":"+port] = true
+		if port == "80" {
+			allowed[h] = true
+		}
+	}
+	return allowed, port
+}
+
+// Handler renvoie le routeur de l'éditeur (pages /edit, API d'écriture, médias).
+// Le site lui-même n'y est pas servi : voir PreviewHandler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /_events", s.handleEvents)
 	web, _ := fs.Sub(webFS, "web")
-	mux.Handle("GET /_edit/", http.StripPrefix("/_edit/", noCache(http.FileServerFS(web))))
+	mux.Handle("GET /_edit/", http.StripPrefix("/_edit/", noCache(editorCSP(http.FileServerFS(web)))))
 	page := func(w http.ResponseWriter, r *http.Request) {
 		b, _ := fs.ReadFile(web, "edit.html")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Content-Security-Policy", editorCSPValue)
 		_, _ = w.Write(b)
 	}
 	mux.HandleFunc("GET /edit", page)
 	mux.HandleFunc("GET /edit/{slug}", page)
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/edit", http.StatusSeeOther) })
 	mux.HandleFunc("GET /api/topo", s.handleTopo)
 	mux.HandleFunc("GET /api/sector/{slug}", s.handleSectorGet)
-	mux.HandleFunc("POST /api/sector/{slug}", s.handleSectorSave)
+	mux.HandleFunc("POST /api/sector/{slug}", jsonOnly(s.handleSectorSave))
 	mux.HandleFunc("POST /api/sector/{slug}/photo", s.handlePhotoUpload)
-	mux.HandleFunc("POST /api/smooth", s.handleSmooth)
+	mux.HandleFunc("POST /api/smooth", jsonOnly(s.handleSmooth))
 	mux.HandleFunc("GET /api/grade", s.handleGrade)
 	mux.HandleFunc("GET /media/{path...}", s.handleMedia)
+	return s.guard(mux, s.allowedHosts, s.editorPort)
+}
+
+// PreviewHandler renvoie le routeur de l'aperçu : le site généré (avec le
+// JavaScript du thème), le rechargement automatique et le PDF, en lecture
+// seule. Il tourne sur un autre port que l'éditeur, donc sur une autre origine :
+// une page ou un script du site ne peut pas appeler l'API d'écriture (l'en-tête
+// Origin de ses requêtes est refusé par l'éditeur, et ses lectures sont bloquées
+// par le navigateur faute d'en-têtes CORS).
+func (s *Server) PreviewHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /_events", s.handleEvents)
+	mux.HandleFunc("GET /_reload.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write([]byte(s.reloadScript()))
+	})
 	mux.HandleFunc("GET /topo.pdf", s.handlePDF)
-	mux.HandleFunc("/", s.handleSite)
-	return s.guard(mux)
+	mux.HandleFunc("GET /", s.handleSite)
+	return s.guard(mux, s.previewHosts, s.previewPort)
 }
 
 func noCache(h http.Handler) http.Handler {
@@ -189,21 +372,108 @@ func noCache(h http.Handler) http.Handler {
 	})
 }
 
-// guard refuse les Host inattendus et les requêtes d'écriture venant d'une autre origine.
-func (s *Server) guard(next http.Handler) http.Handler {
+// editorCSPValue : politique des pages de l'éditeur (aucun script ni style en ligne).
+const editorCSPValue = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; " +
+	"connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+func editorCSP(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.allowedHosts != nil && !s.allowedHosts[r.Host] {
+		w.Header().Set("Content-Security-Policy", editorCSPValue)
+		h.ServeHTTP(w, r)
+	})
+}
+
+// jsonOnly refuse un corps qui n'est pas du JSON (pas de requête « simple » inter-origine).
+func jsonOnly(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+			apiError(w, http.StatusUnsupportedMediaType, "Content-Type application/json requis")
+			return
+		}
+		h(w, r)
+	}
+}
+
+// guard applique, dans l'ordre : en-têtes de sécurité, contrôle de Host (toujours),
+// jeton d'accès (écoute non-loopback), puis contrôle d'origine des requêtes d'écriture.
+func (s *Server) guard(next http.Handler, hosts map[string]bool, port string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Content-Security-Policy", "frame-ancestors 'none'")
+		if !hosts[r.Host] {
 			http.Error(w, "hôte non autorisé", http.StatusForbidden)
 			return
 		}
+		if s.token != "" && !s.authorized(w, r, port) {
+			return
+		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			if o := r.Header.Get("Origin"); o != "" && !strings.HasSuffix(o, "//"+r.Host) {
-				http.Error(w, "origine non autorisée", http.StatusForbidden)
+			// Origin doit valoir exactement schéma + hôte + port du serveur ; sans
+			// Origin, seul Sec-Fetch-Site: same-origin est accepté.
+			if o := r.Header.Get("Origin"); o != "" {
+				if o != "http://"+r.Host {
+					http.Error(w, "origine non autorisée", http.StatusForbidden)
+					return
+				}
+			} else if r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+				http.Error(w, "origine absente", http.StatusForbidden)
 				return
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// authorized vérifie le jeton (cookie du port d'écoute). Une visite en GET avec
+// ?token=… le dépose en cookie puis redirige vers un chemin du même site, sans
+// jeton. Renvoie false si la réponse est faite.
+func (s *Server) authorized(w http.ResponseWriter, r *http.Request, port string) bool {
+	eq := func(v string) bool { return subtle.ConstantTimeCompare([]byte(v), []byte(s.token)) == 1 }
+	if c, err := r.Cookie(tokenCookieName(port)); err == nil && eq(c.Value) {
+		return true
+	}
+	if q := r.URL.Query(); r.Method == http.MethodGet && eq(q.Get("token")) {
+		// Un seul jeton pour les deux écouteurs : le cookie est posé pour chacun
+		// (nom propre au port), sans quoi le lien éditeur <-> aperçu redemanderait le jeton.
+		seen := map[string]bool{}
+		for _, p := range []string{port, s.editorPort, s.previewPort} {
+			if p == "" || seen[p] {
+				continue
+			}
+			seen[p] = true
+			http.SetCookie(w, &http.Cookie{Name: tokenCookieName(p), Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		}
+		q.Del("token")
+		u := url.URL{Path: safeRedirectPath(r.URL.Path), RawQuery: q.Encode()}
+		http.Redirect(w, r, u.String(), http.StatusSeeOther)
+		return false
+	}
+	http.Error(w, "jeton d'accès manquant ou invalide (ouvrez l'adresse affichée au démarrage, avec ?token=…)", http.StatusForbidden)
+	return false
+}
+
+// safeRedirectPath ne renvoie qu'un chemin du même site : commence par un seul
+// « / », sans « // », antislash, caractère de contrôle ni schéma ; sinon « / ».
+func safeRedirectPath(p string) string {
+	if p == "" || p[0] != '/' || strings.HasPrefix(p, "//") || strings.ContainsAny(p, "\\\x00\r\n\t") {
+		return "/"
+	}
+	for _, r := range p {
+		if r < 0x20 || r == 0x7f {
+			return "/"
+		}
+	}
+	c := path.Clean(p)
+	if strings.HasPrefix(c, "//") || c == "." {
+		return "/"
+	}
+	if strings.HasSuffix(p, "/") && c != "/" {
+		c += "/" // « /secteurs/ » doit rester un dossier
+	}
+	return c
 }
 
 // ---- construction et surveillance ----
@@ -214,7 +484,7 @@ func (s *Server) loadTopo() (*model.Topo, *theme.Theme, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	th, err := theme.Load(t.Dir, t.Theme)
+	th, err := theme.Load(t.Dir, t.Theme, s.opts.AllowExternalTheme)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -223,11 +493,12 @@ func (s *Server) loadTopo() (*model.Topo, *theme.Theme, error) {
 
 // previewIssues renvoie les erreurs bloquantes pour l'aperçu. Un tracé de
 // moins de 2 points (brouillon en cours d'édition) n'en est pas une : le
-// rendu l'ignore.
+// rendu l'ignore. Les images de référence ne servent qu'à l'éditeur : un
+// problème à leur sujet ne bloque pas l'aperçu.
 func previewIssues(t *model.Topo) []model.Issue {
 	var out []model.Issue
 	for _, is := range t.Check() {
-		if is.Warning || strings.HasPrefix(is.Msg, "line.points doit contenir") {
+		if is.Warning || strings.HasPrefix(is.Msg, "line.points doit contenir") || strings.Contains(is.Where, " référence ") {
 			continue
 		}
 		out = append(out, is)
@@ -257,6 +528,7 @@ func (s *Server) rebuildSite() error {
 	if err != nil {
 		return err
 	}
+	s.setThemeText(th.Text) // le thème a pu changer : on rafraîchit le cache
 	if issues := previewIssues(t); len(issues) > 0 {
 		return fmt.Errorf("topo invalide : %s", issues[0])
 	}
@@ -266,10 +538,14 @@ func (s *Server) rebuildSite() error {
 	s.mu.Unlock()
 	rc := &render.Context{
 		Topo: t, Theme: th, OutDir: out,
-		Cache: &imgproc.Cache{Dir: filepath.Join(s.cacheDir, "img")},
+		Cache: s.cache,
 		Logf:  func(string, ...any) {},
 	}
 	start := time.Now()
+	// le cache d'aperçu appartient à topo (anciennes versions : sans marqueur)
+	if err := safefs.Adopt(out); err != nil {
+		return err
+	}
 	if err := (site.Renderer{}).Render(context.Background(), rc); err != nil {
 		_ = os.RemoveAll(out)
 		return err
@@ -298,10 +574,14 @@ func (s *Server) rebuildPDF() {
 	}
 	rc := &render.Context{
 		Topo: t, Theme: th, OutDir: filepath.Join(s.cacheDir, "pdf"),
-		Cache: &imgproc.Cache{Dir: filepath.Join(s.cacheDir, "img")},
-		Logf:  func(string, ...any) {},
+		Cache: s.cache, TypstTimeout: s.opts.TypstTimeout,
+		Logf: func(string, ...any) {},
 	}
 	start := time.Now()
+	if err := safefs.Adopt(rc.OutDir); err != nil {
+		s.logf("PDF : %v", err)
+		return
+	}
 	if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
 		s.logf("PDF : %v", err)
 		return
@@ -458,10 +738,19 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 
 // ---- site, PDF, médias ----
 
-const reloadSnippet = `<script>(function(){try{var es=new EventSource('/_events');es.onmessage=function(e){if(e.data==='reload')location.reload()};` +
-	`var m=location.pathname.match(/\/secteurs\/([^\/]+)\.html$/);var a=document.createElement('a');a.href='/edit'+(m?'/'+m[1]:'');a.textContent='✎ Éditer';` +
-	`a.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99;background:#1f6fb5;color:#fff;padding:6px 12px;border-radius:999px;font:600 13px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)';` +
-	`document.addEventListener('DOMContentLoaded',function(){document.body.appendChild(a)})}catch(e){}})()</script>`
+// reloadSnippet charge le script de rechargement automatique ; il est servi sur
+// /_reload.js (pas de script en ligne : les pages du site ont une CSP stricte).
+const reloadSnippet = `<script src="/_reload.js"></script>`
+
+// reloadScript : EventSource vers l'aperçu (même origine) et lien « Éditer » vers
+// l'éditeur, qui est sur un autre port.
+func (s *Server) reloadScript() string {
+	return `(function(){try{var es=new EventSource('/_events');es.onmessage=function(e){if(e.data==='reload')location.reload()};` +
+		`var m=location.pathname.match(/\/secteurs\/([^\/]+)\.html$/);var a=document.createElement('a');` +
+		`a.href=location.protocol+'//'+location.hostname+':` + s.editorPort + `/edit'+(m?'/'+m[1]:'');a.textContent='✎ Éditer';a.rel='noopener';` +
+		`a.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99;background:#1f6fb5;color:#fff;padding:6px 12px;border-radius:999px;font:600 13px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)';` +
+		`document.addEventListener('DOMContentLoaded',function(){document.body.appendChild(a)})}catch(e){}})()`
+}
 
 func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()

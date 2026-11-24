@@ -1,9 +1,13 @@
 // Package imgproc redimensionne les images (PDF : ≤ 3000 px ; web : srcset) avec
-// un cache indexé sur le chemin, la date de modification et la taille de la source.
+// un cache indexé sur le contenu de la source (sha256), la largeur et la qualité.
+//
+// Avant tout décodage, les dimensions sont lues (image.DecodeConfig) et
+// comparées aux plafonds de limits.go. Le cache n'est écrit que par
+// safefs (fichier temporaire + renommage, aucun lien suivi).
 package imgproc
 
 import (
-	"crypto/sha1"
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"image"
@@ -12,8 +16,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 
 	xdraw "golang.org/x/image/draw"
+
+	"github.com/puppetmaster/topos/internal/safefs"
 )
 
 // Variant est une version redimensionnée d'une image.
@@ -22,12 +29,78 @@ type Variant struct {
 	Width, Height int
 }
 
-// Cache de redimensionnements.
-type Cache struct{ Dir string }
+// Cache de redimensionnements. La valeur zéro (avec Dir) est utilisable ; le
+// dossier est créé à la première utilisation. Close libère la racine ouverte.
+type Cache struct {
+	Dir string
 
-func (c *Cache) key(src string, fi os.FileInfo, w, q int) string {
-	h := sha1.Sum([]byte(fmt.Sprintf("%s|%d|%d|%d|%d", src, fi.ModTime().UnixNano(), fi.Size(), w, q)))
-	return filepath.Join(c.Dir, hex.EncodeToString(h[:8])+fmt.Sprintf("-%d.jpg", w))
+	mu     sync.Mutex
+	root   *os.Root
+	hashes map[string]srcHash
+}
+
+type srcHash struct {
+	mtime, size int64
+	sum         string
+}
+
+// Close libère le descripteur du dossier de cache.
+func (c *Cache) Close() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.root == nil {
+		return nil
+	}
+	err := c.root.Close()
+	c.root = nil
+	return err
+}
+
+func (c *Cache) open() (*os.Root, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.root != nil {
+		return c.root, nil
+	}
+	r, err := safefs.OpenDir(c.Dir)
+	if err != nil {
+		return nil, err
+	}
+	c.root = r
+	return r, nil
+}
+
+// contentHash renvoie le sha256 de la source ; il n'est recalculé que si la
+// date de modification ou la taille ont changé.
+func (c *Cache) contentHash(src string, fi os.FileInfo) (string, error) {
+	c.mu.Lock()
+	if h, ok := c.hashes[src]; ok && h.mtime == fi.ModTime().UnixNano() && h.size == fi.Size() {
+		c.mu.Unlock()
+		return h.sum, nil
+	}
+	c.mu.Unlock()
+	f, err := os.Open(src)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = f.Close() }() // lecture seule
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	sum := hex.EncodeToString(h.Sum(nil))
+	c.mu.Lock()
+	if c.hashes == nil {
+		c.hashes = map[string]srcHash{}
+	}
+	c.hashes[src] = srcHash{fi.ModTime().UnixNano(), fi.Size(), sum}
+	c.mu.Unlock()
+	return sum, nil
+}
+
+func key(sum string, w, q int) string {
+	h := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%d", sum, w, q)))
+	return hex.EncodeToString(h[:12]) + fmt.Sprintf("-%d.jpg", w)
 }
 
 // Resize produit une version de src large d'au plus maxW pixels (jamais agrandie).
@@ -47,7 +120,15 @@ func (c *Cache) Variants(src string, widths []int, quality int) ([]Variant, erro
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(c.Dir, 0o755); err != nil {
+	if _, _, err := ProbeFile(src); err != nil {
+		return nil, fmt.Errorf("%s : %w", src, err)
+	}
+	root, err := c.open()
+	if err != nil {
+		return nil, err
+	}
+	sum, err := c.contentHash(src, fi)
+	if err != nil {
 		return nil, err
 	}
 	var (
@@ -58,8 +139,8 @@ func (c *Cache) Variants(src string, widths []int, quality int) ([]Variant, erro
 	)
 	for _, w := range widths {
 		// Largeur effective connue seulement après décodage ; on tente le cache sur w demandé.
-		path := c.key(src, fi, w, quality)
-		if v, ok := cached(path); ok && !seen[v.Width] {
+		name := key(sum, w, quality)
+		if v, ok := cached(root, c.Dir, name); ok && !seen[v.Width] {
 			seen[v.Width] = true
 			out = append(out, v)
 			continue
@@ -88,16 +169,20 @@ func (c *Cache) Variants(src string, widths []int, quality int) ([]Variant, erro
 			xdraw.CatmullRom.Scale(rgba, rgba.Bounds(), img, img.Bounds(), xdraw.Over, nil)
 			dst = rgba
 		}
-		if err := writeJPEG(path, dst, quality); err != nil {
+		if err := writeJPEG(root, name, dst, quality); err != nil {
 			return nil, err
 		}
-		out = append(out, Variant{Path: path, Width: tw, Height: th})
+		out = append(out, Variant{Path: filepath.Join(c.Dir, name), Width: tw, Height: th})
 	}
 	return out, nil
 }
 
-func cached(path string) (Variant, bool) {
-	f, err := os.Open(path)
+func cached(root *os.Root, dir, name string) (Variant, bool) {
+	st, err := root.Lstat(name)
+	if err != nil || !st.Mode().IsRegular() { // un lien dans le cache n'est jamais lu
+		return Variant{}, false
+	}
+	f, err := root.Open(name)
 	if err != nil {
 		return Variant{}, false
 	}
@@ -106,44 +191,40 @@ func cached(path string) (Variant, bool) {
 	if err != nil {
 		return Variant{}, false
 	}
-	return Variant{Path: path, Width: cfg.Width, Height: cfg.Height}, true
+	return Variant{Path: filepath.Join(dir, name), Width: cfg.Width, Height: cfg.Height}, true
 }
 
-func writeJPEG(path string, img image.Image, q int) error {
-	tmp := path + ".tmp"
-	f, err := os.Create(tmp)
+func writeJPEG(root *os.Root, name string, img image.Image, q int) error {
+	w, err := safefs.Create(root, name, 0o644)
 	if err != nil {
 		return err
 	}
-	if err := jpeg.Encode(f, img, &jpeg.Options{Quality: q}); err != nil {
-		_ = f.Close()
-		_ = os.Remove(tmp)
+	if err := jpeg.Encode(w, img, &jpeg.Options{Quality: q}); err != nil {
+		w.Abort()
 		return err
 	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, path)
+	return w.Commit()
 }
 
-// Copy copie un fichier (création des dossiers parents, écrasement).
-func Copy(dst, src string) error {
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+// CopyTo copie la variante v (lue dans le cache, sans suivre de lien sortant)
+// vers dstName sous dst, atomiquement.
+func (c *Cache) CopyTo(dst *os.Root, dstName string, v Variant) error {
+	root, err := c.open()
+	if err != nil {
 		return err
 	}
-	in, err := os.Open(src)
+	name := filepath.Base(v.Path)
+	st, err := root.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if !st.Mode().IsRegular() {
+		return fmt.Errorf("%w : %s", safefs.ErrSymlink, v.Path)
+	}
+	in, err := root.Open(name)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = in.Close() }() // lecture seule
-	out, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close() // l'erreur de copie prime
-		return err
-	}
-	return out.Close()
+	return safefs.CopyFrom(dst, dstName, in, 0o644)
 }

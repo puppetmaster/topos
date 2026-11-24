@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+
+	"github.com/puppetmaster/topos/internal/safefs"
 	"testing"
 )
 
@@ -29,7 +31,7 @@ func TestSafeJoin(t *testing.T) {
 			t.Errorf("SafeJoin(%q) : %v", p, err)
 			continue
 		}
-		if !within(root, got) {
+		if !safefs.Within(root, got) {
 			t.Errorf("SafeJoin(%q) = %q hors de la racine", p, got)
 		}
 	}

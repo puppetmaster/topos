@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"encoding/json"
+	"github.com/puppetmaster/topos/internal/model"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -28,21 +30,50 @@ func newTestServer(t *testing.T) (*Server, string) {
 	s, err := New(Options{Dir: dir})
 	must(err)
 	s.setAllowedHosts("127.0.0.1:8080")
+	s.setPreviewHosts("127.0.0.1:8081")
 	return s, dir
 }
 
 func do(s *Server, method, url string, headers map[string]string, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, url, strings.NewReader(body))
 	r.Host = "127.0.0.1:8080"
+	if method != "GET" && method != "HEAD" {
+		// comme un navigateur : Origin du serveur et corps JSON (sauf indication contraire ;
+		// une valeur vide supprime l'en-tête)
+		r.Header.Set("Origin", "http://127.0.0.1:8080")
+		r.Header.Set("Content-Type", "application/json")
+	}
 	for k, v := range headers {
-		if k == "Host" {
+		switch {
+		case k == "Host":
 			r.Host = v
-			continue
+		case v == "":
+			r.Header.Del(k)
+		default:
+			r.Header.Set(k, v)
 		}
-		r.Header.Set(k, v)
 	}
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, r)
+	return w
+}
+
+// doPreview envoie une requête à l'écouteur de l'aperçu (127.0.0.1:8081).
+func doPreview(s *Server, method, url string, headers map[string]string, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, url, strings.NewReader(body))
+	r.Host = "127.0.0.1:8081"
+	for k, v := range headers {
+		switch {
+		case k == "Host":
+			r.Host = v
+		case v == "":
+			r.Header.Del(k)
+		default:
+			r.Header.Set(k, v)
+		}
+	}
+	w := httptest.NewRecorder()
+	s.PreviewHandler().ServeHTTP(w, r)
 	return w
 }
 
@@ -97,3 +128,230 @@ func TestSaveOnlyTouchesSectorFile(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+func TestSmoothReturnsGradePositions(t *testing.T) {
+	s, _ := newTestServer(t)
+	body := `{"w":1000,"h":1000,"lines":[` +
+		`{"key":"a","points":[[0.3,0.9],[0.3,0.1]],"label":null,"grade":"6a","grade_pos":null},` +
+		`{"key":"b","points":[[0.6,0.9],[0.6,0.1]],"label":null,"grade":"7a","grade_pos":[0.7,0.4]},` +
+		`{"key":"c","points":[[0.5,0.5]],"grade":"5a"}]}`
+	w := do(s, "POST", "/api/smooth", nil, body)
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	var res map[string]smoothResult
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 2 || res["a"].D == "" || res["a"].GradePos[0] < 0.29 || res["a"].GradePos[0] > 0.31 {
+		t.Errorf("tracé automatique : %+v", res)
+	}
+	if res["b"].GradePos != [2]float64{0.7, 0.4} {
+		t.Errorf("position imposée non conservée : %+v", res["b"])
+	}
+}
+
+func TestOverlayAPIRoundTrip(t *testing.T) {
+	s, dir := newTestServer(t)
+	sector := filepath.Join(dir, "sectors", "01-a.yaml")
+	if err := os.WriteFile(filepath.Join(dir, "images", "p.jpg"), jpegBytes(t, 120, 80), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sector, []byte("name: A\nphotos:\n  - id: main\n    file: ../images/p.jpg\nroutes: []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	get := func() (photoJSON, string) {
+		w := do(s, "GET", "/api/sector/a", nil, "")
+		if w.Code != 200 {
+			t.Fatalf("GET : %d %s", w.Code, w.Body)
+		}
+		var v sectorJSON
+		if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+			t.Fatal(err)
+		}
+		return v.Photos[0], itoa(v.MTime)
+	}
+	post := func(mtime, overlay string) int {
+		body := `{"mtime":"` + mtime + `","name":"A","description":"","routes":[],"photos":[{"id":"main","overlay":` + overlay + `,"references":[]}]}`
+		return do(s, "POST", "/api/sector/a", nil, body).Code
+	}
+	p, mt := get()
+	if p.Overlay != "full" {
+		t.Fatalf("défaut : %q", p.Overlay)
+	}
+	if c := post(mt, `"hidden"`); c != 400 {
+		t.Errorf("overlay invalide : %d", c)
+	}
+	if b, _ := os.ReadFile(sector); strings.Contains(string(b), "overlay") {
+		t.Error("fichier modifié par une requête refusée")
+	}
+	if c := post(mt, `"none"`); c != 200 {
+		t.Fatalf("POST none : %d", c)
+	}
+	if b, _ := os.ReadFile(sector); !strings.Contains(string(b), "overlay: none") {
+		t.Errorf("non écrit :\n%s", b)
+	}
+	p, mt = get()
+	if p.Overlay != "none" {
+		t.Fatalf("relecture : %q", p.Overlay)
+	}
+	if c := post(mt, `"full"`); c != 200 {
+		t.Fatalf("POST full : %d", c)
+	}
+	if b, _ := os.ReadFile(sector); strings.Contains(string(b), "overlay") {
+		t.Errorf("clé conservée pour full :\n%s", b)
+	}
+	if p, _ = get(); p.Overlay != "full" {
+		t.Errorf("relecture full : %q", p.Overlay)
+	}
+}
+
+func TestSmoothReturnsNamePath(t *testing.T) {
+	s, _ := newTestServer(t)
+	body := `{"w":1000,"h":500,"lines":[` +
+		`{"key":"a","points":[[0.3,0.9],[0.3,0.1]],"grade":"6a","name":"La TD-","name_at":0.6,"name_side":"left"},` +
+		`{"key":"b","points":[[0.6,0.9],[0.6,0.1]],"grade":"7a"}]}`
+	w := do(s, "POST", "/api/smooth", nil, body)
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	var res map[string]smoothResult
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(res["a"].NamePath, "M") || !strings.Contains(res["a"].NamePath, " L") || res["a"].NameScale <= 0 {
+		t.Errorf("nom absent : %+v", res["a"])
+	}
+	if res["b"].NamePath != "" {
+		t.Errorf("voie sans nom : %+v", res["b"])
+	}
+	if w := do(s, "POST", "/api/smooth", nil, `{"w":1,"h":1,"lines":[{"key":"a","points":[[0,0],[1,1]],"name":"x","name_side":"top"}]}`); w.Code != 400 {
+		t.Errorf("côté invalide : %d", w.Code)
+	}
+}
+
+func TestSaveNameOnLineValidation(t *testing.T) {
+	s, dir := newTestServer(t)
+	st, _ := os.Stat(filepath.Join(dir, "sectors", "01-a.yaml"))
+	post := func(extra string) (int, string) {
+		st, _ = os.Stat(filepath.Join(dir, "sectors", "01-a.yaml"))
+		body := `{"mtime":"` + itoa(st.ModTime().UnixNano()) + `","name":"A","description":"","routes":[{"orig":0,"num":"1","name":"V","line":{"photo":"","points":[[0.1,0.9],[0.2,0.1]],"belays":[],"label":null,` + extra + `}}]}`
+		w := do(s, "POST", "/api/sector/a", nil, body)
+		b, _ := os.ReadFile(filepath.Join(dir, "sectors", "01-a.yaml"))
+		return w.Code, string(b)
+	}
+	if c, _ := post(`"name":true,"name_at":1.5`); c != 400 {
+		t.Errorf("name_at invalide : %d", c)
+	}
+	if c, _ := post(`"name":true,"name_side":"haut"`); c != 400 {
+		t.Errorf("name_side invalide : %d", c)
+	}
+	c, b := post(`"name":true,"name_at":0.4,"name_side":"right"`)
+	if c != 200 || !strings.Contains(b, "name: true") || !strings.Contains(b, "name_at: 0.4") || !strings.Contains(b, "name_side: right") {
+		t.Errorf("écriture : %d\n%s", c, b)
+	}
+}
+
+func TestSmoothAcceptsTextScale(t *testing.T) {
+	s, _ := newTestServer(t)
+	line := func(extra string) string {
+		return `{"key":"a","points":[[0.5,0.9],[0.5,0.1]],"grade":"6a","name":"Le nom","name_at":0.5,"name_side":"left"` + extra + `}`
+	}
+	smooth := func(scale, extra string) (map[string]smoothResult, int) {
+		body := `{"w":1000,"h":1000,` + scale + `"lines":[` + line(extra) + `]}`
+		w := do(s, "POST", "/api/smooth", nil, body)
+		var res map[string]smoothResult
+		_ = json.Unmarshal(w.Body.Bytes(), &res)
+		return res, w.Code
+	}
+	base, c := smooth("", "")
+	if c != 200 {
+		t.Fatalf("%d", c)
+	}
+	if r := base["a"]; r.GradeScale != 1 || r.BadgeScale != 1 || r.NameScale != 1 {
+		t.Errorf("défauts : %+v", r)
+	}
+	big, _ := smooth(`"text_scale":{"grade":2,"name":1.5,"badge":0.5},`, `,"name_size":2`)
+	r := big["a"]
+	if r.GradeScale != 2 || r.BadgeScale != 0.5 || r.NameScale != 3 {
+		t.Errorf("facteurs : %+v", r)
+	}
+	if r.NamePath == base["a"].NamePath {
+		t.Error("le chemin du nom n'a pas changé")
+	}
+	for _, bad := range []struct{ scale, extra string }{
+		{`"text_scale":{"grade":0.1,"name":1,"badge":1},`, ""},
+		{`"text_scale":{"grade":1,"name":4,"badge":1},`, ""},
+		{`"text_scale":{"grade":1,"name":1,"badge":0},`, ""},
+		{"", `,"name_size":3.5`},
+		{"", `,"name_size":-1`},
+	} {
+		if _, c := smooth(bad.scale, bad.extra); c != 400 {
+			t.Errorf("%s %s : code %d", bad.scale, bad.extra, c)
+		}
+	}
+}
+
+func TestTextScaleAPIRoundTrip(t *testing.T) {
+	s, dir := newTestServer(t)
+	sector := filepath.Join(dir, "sectors", "01-a.yaml")
+	if err := os.WriteFile(filepath.Join(dir, "images", "p.jpg"), jpegBytes(t, 120, 80), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sector, []byte("name: A\nphotos:\n  - id: main\n    file: ../images/p.jpg\nroutes:\n  - num: \"1\"\n    name: V\n    grade: 6a\n    line: { photo: main, points: [[0.1, 0.9], [0.2, 0.1]], name: true }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	get := func() (sectorJSON, string) {
+		w := do(s, "GET", "/api/sector/a", nil, "")
+		var v sectorJSON
+		if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil || w.Code != 200 {
+			t.Fatalf("GET : %d %v %s", w.Code, err, w.Body)
+		}
+		return v, itoa(v.MTime)
+	}
+	post := func(mtime, ts, size string) int {
+		body := `{"mtime":"` + mtime + `","name":"A","description":"","routes":[{"orig":0,"num":"1","name":"V","grade":"6a","line":{"photo":"main","points":[[0.1,0.9],[0.2,0.1]],"belays":[],"label":null,"name":true,"name_size":` + size + `}}],` +
+			`"photos":[{"id":"main","text_scale":` + ts + `,"references":[]}]}`
+		return do(s, "POST", "/api/sector/a", nil, body).Code
+	}
+	v, mt := get()
+	if v.Photos[0].TextScale != (model.TextScale{Grade: 1, Name: 1, Badge: 1}) || v.Routes[0].Line.NameSize != nil {
+		t.Fatalf("défauts : %+v %v", v.Photos[0].TextScale, v.Routes[0].Line.NameSize)
+	}
+	before, _ := os.ReadFile(sector)
+	if c := post(mt, `{"grade":5,"name":1,"badge":1}`, "null"); c != 400 {
+		t.Errorf("text_scale invalide : %d", c)
+	}
+	if c := post(mt, `{"grade":1,"name":1,"badge":1}`, "0.1"); c != 400 {
+		t.Errorf("name_size invalide : %d", c)
+	}
+	if after, _ := os.ReadFile(sector); string(after) != string(before) {
+		t.Error("fichier modifié par une requête refusée")
+	}
+	if c := post(mt, `{"grade":1.5,"name":1.2,"badge":0.8}`, "1.3"); c != 200 {
+		t.Fatalf("POST : %d", c)
+	}
+	b, _ := os.ReadFile(sector)
+	if !strings.Contains(string(b), "grade: 1.5") || !strings.Contains(string(b), "badge: 0.8") || !strings.Contains(string(b), "name_size: 1.3") {
+		t.Errorf("non écrit :\n%s", b)
+	}
+	v, mt = get()
+	if v.Photos[0].TextScale != (model.TextScale{Grade: 1.5, Name: 1.2, Badge: 0.8}) || v.Routes[0].Line.NameSize == nil || *v.Routes[0].Line.NameSize != 1.3 {
+		t.Fatalf("relecture : %+v %v", v.Photos[0].TextScale, v.Routes[0].Line.NameSize)
+	}
+	// retour à 1 : clés retirées
+	if c := post(mt, `{"grade":1,"name":1,"badge":1}`, "null"); c != 200 {
+		t.Fatalf("POST 1 : %d", c)
+	}
+	if b, _ = os.ReadFile(sector); strings.Contains(string(b), "text_scale") || strings.Contains(string(b), "name_size") {
+		t.Errorf("clés conservées :\n%s", b)
+	}
+	// /api/topo expose les défauts du thème
+	w := do(s, "GET", "/api/topo", nil, "")
+	var tp struct {
+		Text struct{ Grade, Name, Badge float64 } `json:"text"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &tp); err != nil || tp.Text.Grade != 1 || tp.Text.Name != 1 || tp.Text.Badge != 1 {
+		t.Errorf("/api/topo text : %v %+v", err, tp.Text)
+	}
+}

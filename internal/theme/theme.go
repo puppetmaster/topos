@@ -3,18 +3,28 @@
 package theme
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/safefs"
 	"github.com/puppetmaster/topos/themes"
+)
+
+var (
+	colorRe = regexp.MustCompile(`^#[0-9a-f]{6}([0-9a-f]{2})?$`)
+	fontRe  = regexp.MustCompile(`^[\p{L}\p{N} ._'-]{1,64}$`)
+	bandRe  = regexp.MustCompile(`^[A-Za-z0-9?]{1,8}$`)
 )
 
 // Theme est un thème résolu.
@@ -22,6 +32,7 @@ type Theme struct {
 	Name   string `yaml:"name"`
 	Fonts  Fonts  `yaml:"fonts"`
 	Colors Colors `yaml:"colors"`
+	Text   Text   `yaml:"text"`
 
 	layers []fs.FS // du plus prioritaire au moins prioritaire
 }
@@ -32,18 +43,76 @@ type Fonts struct {
 	Body  string `yaml:"body" json:"body"`
 }
 
-// Colors : couleurs du thème.
-type Colors struct {
-	Text       string            `yaml:"text"`
-	Muted      string            `yaml:"muted"`
-	Background string            `yaml:"background"`
-	Accent     string            `yaml:"accent"`
-	Badge      string            `yaml:"badge"`
-	Bands      map[string]string `yaml:"bands"`
+// Text : facteurs multiplicatifs de la taille du texte écrit sur les tracés
+// (1 = taille de base), valeur par défaut du topo ; chaque photo et chaque voie
+// peut l'ajuster (voir model.TextScale).
+type Text struct {
+	Grade float64 `yaml:"grade" json:"grade"` // cotations sur les tracés
+	Name  float64 `yaml:"name" json:"name"`   // noms le long des tracés
+	Badge float64 `yaml:"badge" json:"badge"` // pastilles numérotées
 }
 
-// Load charge le thème "name" : nom embarqué ou chemin (relatif à baseDir).
-func Load(baseDir, name string) (*Theme, error) {
+// Colors : couleurs du thème.
+type Colors struct {
+	Text       string               `yaml:"text"`
+	Muted      string               `yaml:"muted"`
+	Background string               `yaml:"background"`
+	Accent     string               `yaml:"accent"`
+	Badge      string               `yaml:"badge"`
+	Bands      map[string]BandStyle `yaml:"bands"`
+}
+
+// BandStyle : couleurs d'une bande de cotation. Dans theme.yaml on écrit soit
+// une simple couleur de fond ("#008000"), soit { bg: "#008000", text: "#ffffff" }.
+// Sans couleur de texte, on prend le blanc ou le noir le plus lisible.
+type BandStyle struct {
+	BG   string `yaml:"bg"`
+	Text string `yaml:"text"`
+}
+
+// UnmarshalYAML accepte la forme courte (fond seul) ou la forme complète.
+func (b *BandStyle) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		b.BG, b.Text = NormalizeHex(n.Value), ""
+		return nil
+	}
+	var full struct {
+		BG   string `yaml:"bg"`
+		Text string `yaml:"text"`
+	}
+	if err := n.Decode(&full); err != nil {
+		return err
+	}
+	if full.BG == "" {
+		return fmt.Errorf("ligne %d : couleur de bande sans « bg »", n.Line)
+	}
+	b.BG, b.Text = NormalizeHex(full.BG), NormalizeHex(full.Text)
+	return nil
+}
+
+// NormalizeHex écrit une couleur sous la forme "#rrggbb" : ajoute le « # »
+// manquant, passe en minuscules, développe #rgb en #rrggbb et retire un canal alpha opaque ("ff").
+func NormalizeHex(h string) string {
+	h = strings.ToLower(strings.TrimSpace(h))
+	if h == "" {
+		return ""
+	}
+	h = "#" + strings.TrimPrefix(h, "#")
+	if len(h) == 4 { // #rgb -> #rrggbb
+		h = string([]byte{'#', h[1], h[1], h[2], h[2], h[3], h[3]})
+	}
+	if len(h) == 9 && strings.HasSuffix(h, "ff") {
+		h = h[:7]
+	}
+	return h
+}
+
+// Load charge le thème "name" : nom embarqué ou chemin (relatif à baseDir, le
+// dossier du topo). Un thème est du code (gabarits HTML, JS, Typst) : un dossier
+// qui sort de baseDir est refusé sauf si allowExternal est vrai. Les fichiers
+// d'un thème utilisateur sont lus par os.Root : un lien symbolique qui sort du
+// dossier du thème est refusé. Les couleurs et polices sont validées.
+func Load(baseDir, name string, allowExternal bool) (*Theme, error) {
 	def, err := fs.Sub(themes.FS, "default")
 	if err != nil {
 		return nil, err
@@ -54,12 +123,15 @@ func Load(baseDir, name string) (*Theme, error) {
 	}
 	t.layers = []fs.FS{def}
 	if name == "" || name == "default" {
-		return t, nil
+		return t, t.validate()
 	}
 	if sub, err := fs.Sub(themes.FS, name); err == nil {
 		if _, err := fs.Stat(sub, "theme.yaml"); err == nil {
 			t.layers = append([]fs.FS{sub}, t.layers...)
-			return t, t.overlayYAML(sub)
+			if err := t.overlayYAML(sub); err != nil {
+				return nil, err
+			}
+			return t, t.validate()
 		}
 	}
 	dir := name
@@ -69,9 +141,71 @@ func Load(baseDir, name string) (*Theme, error) {
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("thème %q introuvable (%s)", name, dir)
 	}
-	sub := os.DirFS(dir)
+	if !allowExternal {
+		realDir, err1 := filepath.EvalSymlinks(dir)
+		realBase, err2 := filepath.EvalSymlinks(baseDir)
+		if err1 != nil || err2 != nil || !safefs.Within(realBase, realDir) {
+			return nil, fmt.Errorf("thème %q refusé : il se trouve hors du dossier du topo (un thème est du code ; "+
+				"n'utilisez --allow-external-theme que pour un thème de confiance)", name)
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	// ouvert pour la durée du processus (le thème est lu à chaque rendu)
+	sub := root.FS()
 	t.layers = append([]fs.FS{sub}, t.layers...)
-	return t, t.overlayYAML(sub)
+	if err := t.overlayYAML(sub); err != nil {
+		return nil, err
+	}
+	return t, t.validate()
+}
+
+// validate refuse toute valeur de thème qui pourrait sortir du contexte CSS,
+// SVG ou Typst où elle est insérée.
+func (t *Theme) validate() error {
+	color := func(what, v string, allowEmpty bool) error {
+		if v == "" && allowEmpty {
+			return nil
+		}
+		if !colorRe.MatchString(v) {
+			return fmt.Errorf("thème : couleur %s invalide %q (attendu #rrggbb ou #rrggbbaa)", what, v)
+		}
+		return nil
+	}
+	c := &t.Colors
+	for _, f := range []struct {
+		n string
+		v *string
+	}{{"text", &c.Text}, {"muted", &c.Muted}, {"background", &c.Background}, {"accent", &c.Accent}, {"badge", &c.Badge}} {
+		*f.v = NormalizeHex(*f.v)
+		if err := color(f.n, *f.v, false); err != nil {
+			return err
+		}
+	}
+	for k, b := range c.Bands {
+		if !bandRe.MatchString(k) {
+			return fmt.Errorf("thème : nom de bande invalide %q", k)
+		}
+		if err := color("bands."+k+".bg", b.BG, false); err != nil {
+			return err
+		}
+		if err := color("bands."+k+".text", b.Text, true); err != nil {
+			return err
+		}
+	}
+	for n, v := range map[string]float64{"grade": t.Text.Grade, "name": t.Text.Name, "badge": t.Text.Badge} {
+		if !model.ValidTextScale(v) { // NaN refusé aussi
+			return fmt.Errorf("thème : text.%s = %v hors de [%v, %v]", n, v, model.MinTextScale, model.MaxTextScale)
+		}
+	}
+	for n, f := range map[string]string{"title": t.Fonts.Title, "body": t.Fonts.Body} {
+		if !fontRe.MatchString(f) {
+			return errors.New("thème : police " + n + " invalide " + strconv.Quote(f))
+		}
+	}
+	return nil
 }
 
 func (t *Theme) overlayYAML(f fs.FS) error {
@@ -93,8 +227,13 @@ func mustRead(f fs.FS, name string) []byte {
 // ReadFile lit un fichier du thème (surcharge utilisateur prioritaire).
 func (t *Theme) ReadFile(name string) ([]byte, error) {
 	for _, l := range t.layers {
-		if b, err := fs.ReadFile(l, name); err == nil {
+		b, err := fs.ReadFile(l, name)
+		if err == nil {
 			return b, nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			// p. ex. lien symbolique sortant du dossier du thème : refusé, sans repli
+			return nil, fmt.Errorf("fichier de thème %s refusé : %w", name, err)
 		}
 	}
 	return nil, fmt.Errorf("fichier de thème introuvable : %s", name)
@@ -119,30 +258,39 @@ func (t *Theme) Files(prefix string) []string {
 	return out
 }
 
-// Export écrit les fichiers du thème sous prefix dans dstDir (en gardant les chemins).
-func (t *Theme) Export(prefix, dstDir string) error {
+// Export écrit les fichiers du thème sous prefix dans dst (en gardant les
+// chemins), sans suivre de lien symbolique.
+func (t *Theme) Export(prefix string, dst *os.Root) error {
 	for _, f := range t.Files(prefix) {
 		b, err := t.ReadFile(f)
 		if err != nil {
 			return err
 		}
-		dst := filepath.Join(dstDir, filepath.FromSlash(f))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(dst, b, 0o644); err != nil {
+		if err := safefs.WriteFile(dst, f, b, 0o644); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// BandColor renvoie la couleur d'une bande (gris pour une bande inconnue).
-func (t *Theme) BandColor(band string) string {
-	if c, ok := t.Colors.Bands[band]; ok {
-		return c
+// band renvoie le style d'une bande (celui de « ? » pour une bande inconnue).
+func (t *Theme) band(band string) BandStyle {
+	if s, ok := t.Colors.Bands[band]; ok {
+		return s
 	}
 	return t.Colors.Bands["?"]
+}
+
+// BandColor renvoie la couleur de fond d'une bande.
+func (t *Theme) BandColor(band string) string { return t.band(band).BG }
+
+// BandText renvoie la couleur du texte posé sur une bande : celle du thème si
+// elle est donnée, sinon le blanc ou le noir le plus lisible.
+func (t *Theme) BandText(band string) string {
+	if s := t.band(band); s.Text != "" {
+		return s.Text
+	}
+	return TextOn(t.BandColor(band))
 }
 
 // TextOn renvoie "#ffffff" ou "#111111" selon le contraste avec le fond hex.

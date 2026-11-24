@@ -11,7 +11,7 @@ func init() { register(french{}) }
 type french struct{}
 
 func (french) Name() string    { return "french" }
-func (french) Bands() []string { return []string{"3", "4", "5", "6", "7", "8", "9"} }
+func (french) Bands() []string { return []string{"2", "3", "4", "5", "6", "7", "8", "9"} }
 
 var frenchRe = regexp.MustCompile(`^([1-9])([abc])?(\+)?$`)
 

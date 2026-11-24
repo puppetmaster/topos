@@ -1,0 +1,270 @@
+package theme
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+)
+
+func TestNormalizeHex(t *testing.T) {
+	cases := map[string]string{
+		"cfff88ff":   "#cfff88", // « # » manquant + alpha opaque
+		"#0055D4FF":  "#0055d4",
+		"#720072":    "#720072",
+		"#11223380":  "#11223380", // alpha non opaque conservé
+		"  #ABCDEF ": "#abcdef",
+		"":           "",
+		"#FFF":       "#ffffff", // forme courte
+		"0a5":        "#00aa55",
+		"#fffff":     "#fffff", // longueur invalide : laissée telle quelle (refusée ensuite)
+	}
+	for in, want := range cases {
+		if got := NormalizeHex(in); got != want {
+			t.Errorf("NormalizeHex(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestBandStyleForms(t *testing.T) {
+	var c Colors
+	src := `
+bands:
+  "5": "#008000"
+  "6": { bg: "0055d4ff", text: "#FFFFFF" }
+  "?": { bg: "#cccccc" }
+`
+	if err := yaml.Unmarshal([]byte(src), &c); err != nil {
+		t.Fatal(err)
+	}
+	th := &Theme{Colors: c}
+	checks := []struct{ band, bg, text string }{
+		{"5", "#008000", TextOn("#008000")}, // forme courte : texte automatique
+		{"6", "#0055d4", "#ffffff"},         // forme complète
+		{"?", "#cccccc", TextOn("#cccccc")}, // texte absent : automatique
+		{"x", "#cccccc", TextOn("#cccccc")}, // bande inconnue → « ? »
+	}
+	for _, c := range checks {
+		if got := th.BandColor(c.band); got != c.bg {
+			t.Errorf("BandColor(%q) = %q, want %q", c.band, got, c.bg)
+		}
+		if got := th.BandText(c.band); got != c.text {
+			t.Errorf("BandText(%q) = %q, want %q", c.band, got, c.text)
+		}
+	}
+}
+
+func TestBandStyleRequiresBG(t *testing.T) {
+	var c Colors
+	if err := yaml.Unmarshal([]byte("bands:\n  \"5\": { text: \"#fff\" }\n"), &c); err == nil {
+		t.Fatal("une bande sans bg devrait être refusée")
+	}
+}
+
+func TestDefaultThemeBands(t *testing.T) {
+	th, err := Load(".", "default", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// couleurs de référence du topo de Bouilland
+	want := map[string][2]string{
+		"2": {"#cfff88", "#000000"}, "3": {"#e7b9ff", "#ffffff"}, "4": {"#f1d750", "#000000"},
+		"5": {"#008000", "#ffffff"}, "6": {"#0055d4", "#ffffff"}, "7": {"#ff6600", "#ffffff"},
+		"8": {"#800000", "#ffffff"}, "9": {"#720072", "#ffffff"}, "?": {"#cccccc", "#000000"},
+	}
+	for b, w := range want {
+		if th.BandColor(b) != w[0] || th.BandText(b) != w[1] {
+			t.Errorf("bande %s = %s/%s, want %s/%s", b, th.BandColor(b), th.BandText(b), w[0], w[1])
+		}
+	}
+}
+
+func TestUserThemeOverridesOneBand(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "theme.yaml"), []byte("colors:\n  bands:\n    \"6\": \"#123456\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	th, err := Load(dir, ".", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := th.BandColor("6"); got != "#123456" {
+		t.Errorf("bande 6 surchargée = %q", got)
+	}
+	if got := th.BandColor("7"); got != "#ff6600" {
+		t.Errorf("bande 7 héritée du thème embarqué = %q", got)
+	}
+}
+
+func writeTheme(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for n, c := range files {
+		p := filepath.Join(dir, n)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// F03 : un lien symbolique du thème qui sort de son dossier n'est jamais lu ni exporté.
+func TestThemeOutgoingSymlinkRefused(t *testing.T) {
+	secret := filepath.Join(t.TempDir(), "secret.txt")
+	if err := os.WriteFile(secret, []byte("TOP-SECRET"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	topo := t.TempDir()
+	writeTheme(t, filepath.Join(topo, "th"), map[string]string{"theme.yaml": "name: th\n"})
+	for _, l := range []string{"web/assets/leak.css", "typst/leak.typ", "fonts/leak.ttf"} {
+		p := filepath.Join(topo, "th", l)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(secret, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// lien relatif qui remonte hors du thème
+	if err := os.Symlink("../../../"+filepath.Base(filepath.Dir(secret))+"/secret.txt", filepath.Join(topo, "th", "web", "up.css")); err != nil {
+		t.Fatal(err)
+	}
+	th, err := Load(topo, "th", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"web/assets/leak.css", "typst/leak.typ", "fonts/leak.ttf", "web/up.css"} {
+		if b, err := th.ReadFile(f); err == nil {
+			t.Errorf("ReadFile(%s) a lu %q hors du thème", f, b)
+		}
+	}
+	out, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = out.Close() }()
+	if err := th.Export("fonts", out); err == nil {
+		t.Error("Export aurait dû échouer sur un lien sortant")
+	}
+	if _, err := os.Stat(filepath.Join(out.Name(), "fonts", "leak.ttf")); err == nil {
+		t.Error("le fichier visé par le lien a été exporté")
+	}
+}
+
+// Un lien interne au thème (qui reste dans son dossier) reste utilisable.
+func TestThemeInternalSymlinkAllowed(t *testing.T) {
+	topo := t.TempDir()
+	writeTheme(t, filepath.Join(topo, "th"), map[string]string{"theme.yaml": "name: th\n", "web/assets/a.css": "body{}"})
+	if err := os.Symlink("a.css", filepath.Join(topo, "th", "web", "assets", "b.css")); err != nil {
+		t.Fatal(err)
+	}
+	th, err := Load(topo, "th", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := th.ReadFile("web/assets/b.css"); err != nil || string(b) != "body{}" {
+		t.Errorf("lien interne : %q %v", b, err)
+	}
+}
+
+// F03 : un thème hors du dossier du topo exige --allow-external-theme.
+func TestExternalThemeNeedsOptIn(t *testing.T) {
+	topo := t.TempDir()
+	ext := t.TempDir()
+	writeTheme(t, ext, map[string]string{"theme.yaml": "name: ext\n"})
+	if _, err := Load(topo, ext, false); err == nil {
+		t.Error("thème à chemin absolu hors du topo accepté")
+	}
+	rel, _ := filepath.Rel(topo, ext)
+	if _, err := Load(topo, rel, false); err == nil {
+		t.Error("thème « ../… » accepté")
+	}
+	if _, err := Load(topo, ext, true); err != nil {
+		t.Errorf("thème externe refusé malgré l'option : %v", err)
+	}
+	// un lien dans le topo vers un thème extérieur est un thème extérieur
+	if err := os.Symlink(ext, filepath.Join(topo, "lien")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(topo, "lien", false); err == nil {
+		t.Error("lien vers un thème extérieur accepté")
+	}
+	// thème dans le topo : accepté
+	writeTheme(t, filepath.Join(topo, "mien"), map[string]string{"theme.yaml": "name: mien\n"})
+	if _, err := Load(topo, "mien", false); err != nil {
+		t.Errorf("thème du topo refusé : %v", err)
+	}
+}
+
+// F10 : couleurs et polices validées au chargement.
+func TestThemeValueValidation(t *testing.T) {
+	bad := map[string]string{
+		"accent":      "colors:\n  accent: \"red\"\n",
+		"injection":   "colors:\n  accent: \"#fff;}</style><script>alert(1)</script>\"\n",
+		"bande":       "colors:\n  bands:\n    \"6\": \"#12345\"\n",
+		"bande texte": "colors:\n  bands:\n    \"6\": { bg: \"#123456\", text: \"url(x)\" }\n",
+		"nom bande":   "colors:\n  bands:\n    \"a;b\": \"#123456\"\n",
+		"police":      "fonts:\n  title: \"x\\\"}</style>\"\n",
+		"police vide": "fonts:\n  body: \"\"\n",
+		"badge":       "colors:\n  badge: \"#12\"\n",
+	}
+	for name, y := range bad {
+		topo := t.TempDir()
+		writeTheme(t, filepath.Join(topo, "th"), map[string]string{"theme.yaml": y})
+		if _, err := Load(topo, "th", false); err == nil {
+			t.Errorf("%s : thème invalide accepté", name)
+		}
+	}
+	good := "colors:\n  accent: \"1F6FB5\"\n  badge: \"#fff\"\n  bands:\n    \"6\": { bg: \"#0055D4FF\", text: \"#11223380\" }\n    \"7\": \"#0af\"\nfonts:\n  title: \"Open Sans\"\n"
+	topo := t.TempDir()
+	writeTheme(t, filepath.Join(topo, "th"), map[string]string{"theme.yaml": good})
+	th, err := Load(topo, "th", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Colors.Badge != "#ffffff" || th.BandColor("7") != "#00aaff" {
+		t.Errorf("couleurs #rgb : %q %q", th.Colors.Badge, th.BandColor("7"))
+	}
+	if th.Colors.Accent != "#1f6fb5" || th.BandColor("6") != "#0055d4" || th.BandText("6") != "#11223380" {
+		t.Errorf("valeurs normalisées : %q %q %q", th.Colors.Accent, th.BandColor("6"), th.BandText("6"))
+	}
+}
+
+func TestThemeTextScale(t *testing.T) {
+	// défauts du thème embarqué
+	th, err := Load(t.TempDir(), "default", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Text != (Text{Grade: 1, Name: 1, Badge: 1}) {
+		t.Errorf("défauts : %+v", th.Text)
+	}
+	// fusion par clé : une clé absente garde sa valeur
+	topo := t.TempDir()
+	writeTheme(t, filepath.Join(topo, "th"), map[string]string{"theme.yaml": "text:\n  grade: 1.5\n  badge: 0.8\n"})
+	th, err = Load(topo, "th", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Text != (Text{Grade: 1.5, Name: 1, Badge: 0.8}) {
+		t.Errorf("fusion : %+v", th.Text)
+	}
+	// bornes [0,3 ; 3] incluses ; hors bornes refusé
+	for _, y := range []string{"0.3", "3", "3.0", "1"} {
+		writeTheme(t, filepath.Join(topo, "ok"), map[string]string{"theme.yaml": "text:\n  name: " + y + "\n"})
+		if _, err := Load(topo, "ok", false); err != nil {
+			t.Errorf("%s refusé : %v", y, err)
+		}
+	}
+	for _, y := range []string{"0.29", "3.01", "0", "-1", ".nan", ".inf"} {
+		for _, k := range []string{"grade", "name", "badge"} {
+			writeTheme(t, filepath.Join(topo, "bad"), map[string]string{"theme.yaml": "text:\n  " + k + ": " + y + "\n"})
+			if _, err := Load(topo, "bad", false); err == nil || !strings.Contains(err.Error(), "text."+k) {
+				t.Errorf("text.%s = %s accepté (%v)", k, y, err)
+			}
+		}
+	}
+}

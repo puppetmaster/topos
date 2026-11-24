@@ -1,0 +1,456 @@
+// Package safefs regroupe les opérations de fichiers qui ne doivent jamais
+// suivre un lien symbolique : un topo partagé (git, zip) peut contenir des
+// liens qui pointent vers des fichiers de l'utilisateur.
+//
+// Les écritures passent par os.Root (les liens sortants sont refusés par le
+// système) et par un fichier temporaire suivi d'un renommage : le renommage
+// remplace un éventuel lien au lieu d'écrire dans sa cible. Les suppressions
+// et créations de dossiers refusent tout composant de chemin qui est un lien.
+package safefs
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+)
+
+// ErrSymlink : un composant du chemin est un lien symbolique.
+var ErrSymlink = errors.New("lien symbolique refusé")
+
+// ErrEscape : le chemin demandé sort du dossier du topo.
+var ErrEscape = errors.New("chemin hors du dossier du topo")
+
+// ErrReserved : nom de composant interdit (périphérique réservé de Windows,
+// point ou espace final). Refusé sur toutes les plateformes : un topo partagé
+// doit rester utilisable partout, et lire « CON » bloquerait sous Windows.
+var ErrReserved = errors.New("nom de fichier réservé ou invalide")
+
+var reservedDevices = map[string]bool{"CON": true, "PRN": true, "AUX": true, "NUL": true, "CONIN$": true, "CONOUT$": true}
+
+// checkComponents refuse les composants de rel (séparateurs "/" ou "\\") qui sont
+// des noms de périphériques Windows (CON, PRN, AUX, NUL, COM1–9, LPT1–9, avec
+// n'importe quelle extension, sans tenir compte de la casse) ou qui se
+// terminent par un point ou une espace.
+func checkComponents(rel string) error {
+	for _, c := range strings.FieldsFunc(rel, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if c == "." || c == ".." {
+			continue
+		}
+		if strings.HasSuffix(c, ".") || strings.HasSuffix(c, " ") {
+			return fmt.Errorf("%w : %q (point ou espace final)", ErrReserved, c)
+		}
+		stem, _, _ := strings.Cut(c, ".")
+		stem = strings.ToUpper(strings.TrimRight(stem, " "))
+		if reservedDevices[stem] || (len([]rune(stem)) == 4 && (strings.HasPrefix(stem, "COM") || strings.HasPrefix(stem, "LPT")) &&
+			strings.ContainsRune("123456789¹²³", []rune(stem)[3])) {
+			return fmt.Errorf("%w : %q (périphérique Windows)", ErrReserved, c)
+		}
+	}
+	return nil
+}
+
+// Join joint rel (séparateur "/" ou natif) à root et refuse tout chemin
+// qui en sortirait : absolu, "..", octet nul, ou lien symbolique pointant
+// à l'extérieur (le chemin réel doit rester dans le chemin réel de root).
+// Le chemin résultant peut ne pas exister encore.
+func Join(root, rel string) (string, error) {
+	if rel == "" || strings.ContainsRune(rel, 0) || strings.Contains(rel, "\\") {
+		return "", ErrEscape
+	}
+	if err := checkComponents(rel); err != nil {
+		return "", err
+	}
+	rel = filepath.FromSlash(rel)
+	if filepath.IsAbs(rel) || filepath.VolumeName(rel) != "" {
+		return "", ErrEscape
+	}
+	clean := filepath.Clean(rel)
+	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return "", ErrEscape
+	}
+	full := filepath.Join(root, clean)
+	rootReal, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", err
+	}
+	// Résout le plus long préfixe existant (les liens symboliques comptent).
+	probe := full
+	for {
+		real, err := filepath.EvalSymlinks(probe)
+		if err == nil {
+			if !Within(rootReal, real) {
+				return "", ErrEscape
+			}
+			break
+		}
+		if !os.IsNotExist(err) {
+			return "", err
+		}
+		parent := filepath.Dir(probe)
+		if parent == probe {
+			return "", ErrEscape
+		}
+		probe = parent
+	}
+	return full, nil
+}
+
+// Within indique si p est root ou se trouve dessous (chemins déjà nettoyés).
+func Within(root, p string) bool {
+	r, err := filepath.Rel(root, p)
+	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
+}
+
+// Resolve résout la référence ref d'un fichier du topo : ref est relative à
+// baseDir (le dossier du fichier qui la contient) et le résultat doit rester
+// dans topoDir, liens symboliques résolus compris. Renvoie le chemin absolu.
+func Resolve(topoDir, baseDir, ref string) (string, error) {
+	if ref == "" || strings.ContainsRune(ref, 0) || strings.Contains(ref, "\\") ||
+		filepath.IsAbs(filepath.FromSlash(ref)) || filepath.VolumeName(ref) != "" {
+		return "", ErrEscape
+	}
+	if err := checkComponents(ref); err != nil {
+		return "", err
+	}
+	abs := filepath.Join(baseDir, filepath.FromSlash(ref))
+	rel, err := filepath.Rel(topoDir, abs)
+	if err != nil {
+		return "", ErrEscape
+	}
+	if rel == "." {
+		return abs, nil
+	}
+	return Join(topoDir, filepath.ToSlash(rel))
+}
+
+// local valide un nom relatif à un Root et le normalise en "/".
+func local(name string) (string, error) {
+	if name == "" || strings.ContainsRune(name, 0) {
+		return "", ErrEscape
+	}
+	n := path.Clean(filepath.ToSlash(name))
+	if n == "." {
+		return ".", nil
+	}
+	if !filepath.IsLocal(filepath.FromSlash(n)) {
+		return "", ErrEscape
+	}
+	return n, nil
+}
+
+// CheckNoSymlinks vérifie qu'aucun composant existant de name n'est un lien.
+func CheckNoSymlinks(root *os.Root, name string) error {
+	n, err := local(name)
+	if err != nil || n == "." {
+		return err
+	}
+	parts := strings.Split(n, "/")
+	for i := range parts {
+		p := strings.Join(parts[:i+1], "/")
+		st, err := root.Lstat(p)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if st.Mode()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("%w : %s", ErrSymlink, filepath.Join(root.Name(), filepath.FromSlash(p)))
+		}
+	}
+	return nil
+}
+
+// MkdirAll crée name (et ses parents) sous root, en refusant les liens.
+func MkdirAll(root *os.Root, name string, perm fs.FileMode) error {
+	if err := CheckNoSymlinks(root, name); err != nil {
+		return err
+	}
+	n, err := local(name)
+	if err != nil {
+		return err
+	}
+	return root.MkdirAll(n, perm)
+}
+
+// RemoveAll supprime name sous root ; refuse si name ou l'un de ses
+// composants est un lien symbolique. Un chemin absent n'est pas une erreur.
+func RemoveAll(root *os.Root, name string) error {
+	if err := CheckNoSymlinks(root, name); err != nil {
+		return err
+	}
+	n, err := local(name)
+	if err != nil {
+		return err
+	}
+	if n == "." {
+		return errors.New("refus de supprimer la racine")
+	}
+	return root.RemoveAll(n)
+}
+
+func tmpName(dir string) (string, error) {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return path.Join(dir, ".topo-"+hex.EncodeToString(b[:])+".tmp"), nil
+}
+
+// Writer écrit un fichier de façon atomique : les données vont dans un
+// fichier temporaire du même dossier, renommé par Commit.
+type Writer struct {
+	root *os.Root
+	f    *os.File
+	tmp  string
+	dst  string
+	mode fs.FileMode
+}
+
+// Create prépare l'écriture de name sous root (dossiers parents créés, liens
+// refusés). Le fichier final n'apparaît qu'au Commit ; Abort annule.
+func Create(root *os.Root, name string, mode fs.FileMode) (*Writer, error) {
+	n, err := local(name)
+	if err != nil || n == "." {
+		return nil, errors.Join(ErrEscape, err)
+	}
+	dir := path.Dir(n)
+	if err := MkdirAll(root, dir, 0o755); err != nil {
+		return nil, err
+	}
+	// le fichier final lui-même peut être un lien : le renommage le remplace.
+	for range 10 {
+		tmp, err := tmpName(dir)
+		if err != nil {
+			return nil, err
+		}
+		f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &Writer{root: root, f: f, tmp: tmp, dst: n, mode: mode}, nil
+	}
+	return nil, errors.New("création du fichier temporaire impossible")
+}
+
+// Write implémente io.Writer.
+func (w *Writer) Write(b []byte) (int, error) { return w.f.Write(b) }
+
+// Abort ferme et supprime le fichier temporaire.
+func (w *Writer) Abort() {
+	if w.f != nil {
+		_ = w.f.Close() // abandon : l'erreur n'a pas d'intérêt
+		_ = w.root.Remove(w.tmp)
+		w.f = nil
+	}
+}
+
+// Commit synchronise, applique le mode puis renomme sur la destination.
+func (w *Writer) Commit() error {
+	if w.f == nil {
+		return errors.New("écriture déjà terminée")
+	}
+	f := w.f
+	w.f = nil
+	fail := func(err error) error {
+		_ = f.Close() // l'erreur d'origine prime
+		_ = w.root.Remove(w.tmp)
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		return fail(err)
+	}
+	if err := f.Close(); err != nil {
+		_ = w.root.Remove(w.tmp)
+		return err
+	}
+	if err := w.root.Chmod(w.tmp, w.mode); err != nil {
+		_ = w.root.Remove(w.tmp)
+		return err
+	}
+	if err := w.root.Rename(w.tmp, w.dst); err != nil {
+		_ = w.root.Remove(w.tmp)
+		return err
+	}
+	return nil
+}
+
+// WriteFile écrit data dans name sous root, atomiquement et sans suivre de lien.
+func WriteFile(root *os.Root, name string, data []byte, mode fs.FileMode) error {
+	w, err := Create(root, name, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := w.Write(data); err != nil {
+		w.Abort()
+		return err
+	}
+	return w.Commit()
+}
+
+// CopyFrom écrit le contenu de r dans name sous root (atomique).
+func CopyFrom(root *os.Root, name string, r io.Reader, mode fs.FileMode) error {
+	w, err := Create(root, name, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(w, r); err != nil {
+		w.Abort()
+		return err
+	}
+	return w.Commit()
+}
+
+// Reserve réserve un nom libre dir/stem+ext (puis stem-2+ext, stem-3+ext…) en
+// le créant avec O_EXCL : deux réservations concurrentes n'obtiennent jamais
+// le même nom. Le fichier créé est vide ; l'appelant le remplace par un
+// renommage (WriteFile) ou le supprime.
+func Reserve(root *os.Root, dir, stem, ext string) (string, error) {
+	if err := MkdirAll(root, dir, 0o755); err != nil {
+		return "", err
+	}
+	name := stem + ext
+	for n := 2; n < 10000; n++ {
+		f, err := root.OpenFile(path.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err == nil {
+			if err := f.Close(); err != nil {
+				return "", err
+			}
+			return path.Join(dir, name), nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", err
+		}
+		name = fmt.Sprintf("%s-%d%s", stem, n, ext)
+	}
+	return "", errors.New("aucun nom libre")
+}
+
+// CheckOutputDir vérifie qu'un dossier de sortie n'est pas détourné par un
+// lien symbolique : le dernier composant de dir et tous ceux situés sous
+// trusted (le dossier du topo) ne doivent pas être des liens. Les composants
+// au-dessus de trusted (choisis par l'utilisateur) ne sont pas contrôlés.
+func CheckOutputDir(trusted, dir string) error {
+	dir = filepath.Clean(dir)
+	var chain []string
+	if rel, err := filepath.Rel(trusted, dir); err == nil && Within(trusted, dir) && rel != "." {
+		cur := trusted
+		for _, p := range strings.Split(rel, string(filepath.Separator)) {
+			cur = filepath.Join(cur, p)
+			chain = append(chain, cur)
+		}
+	} else {
+		chain = []string{dir}
+	}
+	for _, p := range chain {
+		st, err := os.Lstat(p)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if st.Mode()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("%w : %s (dossier de sortie)", ErrSymlink, p)
+		}
+		if !st.IsDir() {
+			return fmt.Errorf("%s n'est pas un dossier", p)
+		}
+	}
+	return nil
+}
+
+// OpenDir crée dir si besoin et l'ouvre comme racine ; refuse un lien en
+// dernier composant.
+func OpenDir(dir string) (*os.Root, error) {
+	if st, err := os.Lstat(dir); err == nil && st.Mode()&fs.ModeSymlink != 0 {
+		return nil, fmt.Errorf("%w : %s", ErrSymlink, dir)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	if st, err := os.Lstat(dir); err != nil || st.Mode()&fs.ModeSymlink != 0 {
+		return nil, fmt.Errorf("%w : %s", ErrSymlink, dir)
+	}
+	return os.OpenRoot(dir)
+}
+
+// Marker est le fichier posé dans un dossier de sortie créé par topo : sans
+// lui, un dossier non vide n'est jamais vidé (il peut contenir des fichiers de
+// l'utilisateur, par exemple lorsque -o désigne un dossier existant).
+const Marker = ".topo-output"
+
+// ErrNotOwned : le dossier existe, n'est pas vide et n'a pas été créé par topo.
+var ErrNotOwned = errors.New("dossier non vide qui n'a pas été créé par topo")
+
+func hasMarker(dir string) bool {
+	st, err := os.Lstat(filepath.Join(dir, Marker))
+	return err == nil && st.Mode().IsRegular()
+}
+
+// Adopt marque dir comme appartenant à topo s'il existe déjà (dossier de
+// sortie créé par une version antérieure, ou dossier de cache propre à topo).
+// Un lien ou un fichier est ignoré (ResetDir les refusera).
+func Adopt(dir string) error {
+	st, err := os.Lstat(dir)
+	if err != nil || !st.IsDir() {
+		return nil
+	}
+	if hasMarker(dir) {
+		return nil
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }() // rien en attente d'écriture
+	return WriteFile(root, Marker, []byte("dossier géré par topo : son contenu est recréé à chaque génération\n"), 0o644)
+}
+
+// ResetDir recrée dir vide et l'ouvre comme racine. Refuse un lien (dir
+// lui-même ou un composant déjà présent sous dir), et refuse de vider un
+// dossier non vide qui ne porte pas le marqueur de topo (ErrNotOwned) : rien
+// de ce que topo n'a pas créé n'est supprimé. Le dossier recréé reçoit le marqueur.
+func ResetDir(dir string) (*os.Root, error) {
+	st, err := os.Lstat(dir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return nil, err
+	case st.Mode()&fs.ModeSymlink != 0:
+		return nil, fmt.Errorf("%w : %s", ErrSymlink, dir)
+	case !st.IsDir():
+		return nil, fmt.Errorf("%s n'est pas un dossier", dir)
+	default:
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return nil, err
+		}
+		if len(entries) > 0 && !hasMarker(dir) {
+			return nil, fmt.Errorf("%w : %s contient déjà des fichiers ; topo ne supprime que ce qu'il a créé. Choisissez un dossier de sortie neuf ou vide (option -o)", ErrNotOwned, dir)
+		}
+		// os.RemoveAll ne suit pas les liens rencontrés dessous : il les supprime.
+		if err := os.RemoveAll(dir); err != nil {
+			return nil, err
+		}
+	}
+	root, err := OpenDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := WriteFile(root, Marker, []byte("dossier géré par topo : son contenu est recréé à chaque génération\n"), 0o644); err != nil {
+		_ = root.Close() // l'erreur d'origine prime
+		return nil, err
+	}
+	return root, nil
+}

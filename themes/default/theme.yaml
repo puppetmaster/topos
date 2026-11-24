@@ -3,19 +3,28 @@ name: default
 fonts:
   title: Kalam        # titres manuscrits
   body: Open Sans     # textes et listes de voies
+# Taille du texte écrit sur les tracés : facteurs multiplicatifs (1 = taille de
+# base, bornes 0,3 à 3), ajustables par photo (text_scale) et par voie (name_size).
+text:
+  grade: 1.0   # cotations sur les tracés
+  name: 1.0    # noms le long des tracés
+  badge: 1.0   # pastilles numérotées
 colors:
   text: "#1c1c1c"
   muted: "#666666"
   background: "#ffffff"
   accent: "#1f6fb5"
   badge: "#8e1b1b"     # pastille de date sur la couverture
-  # une couleur par bande de cotation
+  # Une couleur par bande de cotation : fond (bg) et texte des pastilles.
+  # Forme courte possible : "5": "#008000" (texte noir ou blanc choisi
+  # automatiquement selon le contraste).
   bands:
-    "3": "#c9a6e4"    # violet clair
-    "4": "#f4c900"    # jaune
-    "5": "#1b8a2a"    # vert
-    "6": "#1565d8"    # bleu
-    "7": "#f0680d"    # orange
-    "8": "#d8201f"    # rouge
-    "9": "#151515"    # noir
-    "?": "#7d7d7d"    # gris
+    "2": { bg: "#cfff88", text: "#000000" }   # vert pomme
+    "3": { bg: "#e7b9ff", text: "#ffffff" }   # lilas
+    "4": { bg: "#f1d750", text: "#000000" }   # jaune
+    "5": { bg: "#008000", text: "#ffffff" }   # vert
+    "6": { bg: "#0055d4", text: "#ffffff" }   # bleu
+    "7": { bg: "#ff6600", text: "#ffffff" }   # orange
+    "8": { bg: "#800000", text: "#ffffff" }   # bordeaux
+    "9": { bg: "#720072", text: "#ffffff" }   # violet
+    "?": { bg: "#cccccc", text: "#000000" }   # inconnue

@@ -20,12 +20,15 @@
 
   {{range $i, $p := .Photos}}
   <figure class="photo">
-    <div class="photo-wrap" style="aspect-ratio:{{$p.Image.W}} / {{$p.Image.H}}">
+    <div class="photo-wrap{{$p.OverlayClass}}" style="aspect-ratio:{{$p.Image.W}} / {{$p.Image.H}};--grade-scale:{{$p.Scale $p.GradeScale}};--badge-scale:{{$p.Scale $p.BadgeScale}}">
       <img src="{{rel $.Root $p.Image.Src}}" srcset="{{relset $.Root $p.Image.Srcset}}" sizes="(min-width: 1250px) 1200px, 100vw" width="{{$p.Image.W}}" height="{{$p.Image.H}}" alt="{{$p.Image.Alt}}"{{if gt $i 0}} loading="lazy"{{else}} fetchpriority="high"{{end}}>
       <svg class="overlay" viewBox="0 0 {{$p.VBW}} {{$p.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         {{range $p.Lines}}<g class="line" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path class="halo{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/><path class="stroke{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/></g>
+        {{if .NamePath}}<g class="name-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path id="name-{{.RouteID}}" class="name-path" d="{{.NamePath}}"/><text font-size="{{printf "%.2f" .NameFont}}"><textPath href="#name-{{.RouteID}}" startOffset="50%" text-anchor="middle">{{.NameText}}</textPath></text></g>{{end}}
         {{end}}
       </svg>
+      {{range $p.Lines}}<span class="grade-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .GradePos.X}}%;top:{{pct .GradePos.Y}}%;--c:{{.Color}}" aria-hidden="true">{{.Grade}}</span>
+      {{end}}
       {{range $p.Lines}}{{$l := .}}{{range .Relays}}<span class="relay" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" style="left:{{pct .X}}%;top:{{pct .Y}}%"></span>{{end}}
       <a class="badge" href="#{{.RouteID}}" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}}" aria-label="{{$.Labels.route}} {{.Num}} — {{.Label}}">{{.Num}}</a>
       {{end}}
@@ -34,7 +37,7 @@
   </figure>
   {{end}}
 
-  <p class="hint js-only" hidden>{{$.Labels.tap_hint}}</p>
+  {{if .HasReveal}}<p class="hint js-only" hidden>{{$.Labels.tap_hint}}</p>{{end}}
 
   <ol class="routes">
     {{range .Routes}}

@@ -73,24 +73,88 @@
   let lw = calc.max(1.8pt, calc.min(lw, 3.3pt))
   box(width: w, height: h, radius: 4.5mm * k, clip: true, {
     image(ph.file, width: w, height: h)
-    let dots = (array: (0pt, lw * 2.4), phase: 0pt)
-    for ln in ph.lines { path(ln, (paint: white, thickness: lw + 1.8pt, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
-    for ln in ph.lines {
-      path(ln, (paint: rgb(ln.color), thickness: lw, cap: "round", join: "round", dash: if ln.dotted { dots } else { none }))
-    }
-    let rr = 1.75mm * k
-    for ln in ph.lines {
-      for p in ln.relays {
-        place(top + left, dx: p.at(0) * w - rr, dy: p.at(1) * h - rr,
-          circle(radius: rr, fill: white, stroke: 0.8pt + rgb("#222222")))
+    // overlay : full (tout) | badges (pastilles seules) | none (photo nue) ;
+    // absent = full (anciens data.json)
+    let ov = ph.at("overlay", default: "full")
+    if ov == "full" {
+      let dots = (array: (0pt, lw * 2.4), phase: 0pt)
+      for ln in ph.lines { path(ln, (paint: white, thickness: lw + 1.8pt, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
+      for ln in ph.lines {
+        path(ln, (paint: rgb(ln.color), thickness: lw, cap: "round", join: "round", dash: if ln.dotted { dots } else { none }))
+      }
+      // cotations écrites sur le tracé, à la couleur de la voie, avec un halo blanc
+      // facteurs de taille du texte (thème × photo) : appliqués après les bornes
+      let tsc = ph.at("text_scale", default: (:))
+      let gs = calc.max(8pt, calc.min(13pt * k * (w / cw), 13pt)) * tsc.at("grade", default: 1.0)
+      for ln in ph.lines {
+        let g(fill, stroke) = text(font: f-title, weight: "bold", size: gs, fill: fill, stroke: stroke,
+          top-edge: "cap-height", bottom-edge: "baseline", ln.grade)
+        let halo = g(white, (paint: white, thickness: gs * 0.22, join: "round"))
+        let sz = measure(halo)
+        let at(body) = place(top + left, dx: ln.grade_pos.at(0) * w - sz.width / 2,
+          dy: ln.grade_pos.at(1) * h - sz.height / 2, body)
+        at(halo)
+        at(g(rgb(ln.color), none))
+      }
+      // nom de la voie écrit le long du tracé : Typst n'a pas de texte sur chemin,
+      // chaque lettre est donc posée (et tournée) sur la polyligne name_path ; halo
+      // blanc sous toutes les lettres, puis la couleur de la voie.
+      for ln in ph.lines {
+        if ln.at("name_path", default: ()).len() < 2 { continue }
+        let sz = calc.max(6pt, ln.name_size * w) * ln.at("name_factor", default: 1.0)
+        let pts = ln.name_path.map(p => (p.at(0) * w / 1pt, p.at(1) * h / 1pt))
+        let cum = (0.0,)
+        for i in range(1, pts.len()) {
+          cum.push(cum.last() + calc.sqrt(calc.pow(pts.at(i).at(0) - pts.at(i - 1).at(0), 2) + calc.pow(pts.at(i).at(1) - pts.at(i - 1).at(1), 2)))
+        }
+        let plen = cum.last()
+        let chars = ln.name_text.clusters()
+        let glyph(c, fill, stroke) = text(font: f-title, weight: "bold", size: sz, fill: fill, stroke: stroke,
+          top-edge: "cap-height", bottom-edge: "baseline", c)
+        let gw = chars.map(c => measure(glyph(c, black, none)).width / 1pt)
+        let capsz = measure(glyph("H", black, none)).height
+        let start = plen / 2 - gw.sum() / 2
+        // point et tangente à l'abscisse curviligne s (prolongées au-delà des extrémités)
+        let at-len(s) = {
+          let i = 1
+          while i < pts.len() - 1 and cum.at(i) < s { i += 1 }
+          let (x0, y0) = pts.at(i - 1)
+          let (x1, y1) = pts.at(i)
+          let seg = cum.at(i) - cum.at(i - 1)
+          let u = if seg > 0 { (s - cum.at(i - 1)) / seg } else { 0 }
+          (x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, calc.atan2(x1 - x0, y1 - y0))
+        }
+        let items = ()
+        let off = start
+        for (c, cwid) in chars.zip(gw) {
+          let (x, y, a) = at-len(off + cwid / 2)
+          items.push((c, cwid, x, y, a))
+          off += cwid
+        }
+        for pass in (0, 1) {
+          for (c, cwid, x, y, a) in items {
+            if c.trim() == "" { continue }
+            let body = if pass == 0 { glyph(c, white, (paint: white, thickness: sz * 0.22, join: "round")) } else { glyph(c, rgb(ln.color), none) }
+            place(top + left, dx: x * 1pt - cwid * 1pt / 2, dy: y * 1pt - capsz,
+              rotate(a, origin: bottom + center, body))
+          }
+        }
+      }
+      let rr = 1.75mm * k
+      for ln in ph.lines {
+        for p in ln.relays {
+          place(top + left, dx: p.at(0) * w - rr, dy: p.at(1) * h - rr,
+            circle(radius: rr, fill: white, stroke: 0.8pt + rgb("#222222")))
+        }
       }
     }
-    let bw = 5.4mm * k
-    for ln in ph.lines {
+    let bsc = ph.at("text_scale", default: (:)).at("badge", default: 1.0)
+    let bw = 5.4mm * k * bsc
+    if ov != "none" { for ln in ph.lines {
       place(top + left, dx: ln.label.at(0) * w - bw / 2, dy: ln.label.at(1) * h - bw / 2,
-        box(width: bw, height: bw, fill: white, radius: 1.2mm * k, stroke: 1.2pt + rgb(ln.color),
-          align(center + horizon, text(font: f-title, weight: "bold", size: 9.5pt * k, fill: black, top-edge: "cap-height", bottom-edge: "baseline", ln.num))))
-    }
+        box(width: bw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + rgb(ln.color),
+          align(center + horizon, text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: black, top-edge: "cap-height", bottom-edge: "baseline", ln.num))))
+    } }
     if title != none {
       place(top + center, dy: 3mm * k,
         text(font: f-title, weight: "bold", size: 26pt * k, fill: black, stroke: 0.9pt + white, title))

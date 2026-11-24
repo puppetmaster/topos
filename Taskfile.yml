@@ -21,12 +21,18 @@ vars:
   TOPO: examples/bouilland
   OUT: '{{.TOPO}}/build'
   ADDR: 127.0.0.1:8080
-  # Publication du site
-  PAGES_REMOTE: origin
+  # Publication du site : PAGES_REMOTE est obligatoire (nom d'un remote du dépôt du projet, voir publish:pages)
   PAGES_BRANCH: gh-pages
 
+# Toute valeur fournie par l'utilisateur passe par l'environnement et se lit en
+# "$TK_…" (entre guillemets) dans les commandes : jamais de {{.VAR}} interpolé dans
+# un script shell, sinon $(…) ou un guillemet dans la valeur serait exécuté.
 env:
   CGO_ENABLED: "0"
+  TK_TOPO: "{{.TOPO}}"
+  TK_OUT: "{{.OUT}}"
+  TK_ADDR: "{{.ADDR}}"
+  TK_ROOT: "{{.ROOT_DIR}}"
 
 tasks:
   default:
@@ -110,7 +116,8 @@ tasks:
   vuln:
     desc: Recherche de vulnérabilités connues (govulncheck)
     cmds:
-      - go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      # version épinglée (pas de @latest) ; le module est téléchargé par go run
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
   build:
     desc: Compile le binaire dans bin/
@@ -167,83 +174,147 @@ tasks:
     desc: "Crée un nouveau topo : task topo:new DIR=~/topos/mon-topo"
     requires:
       vars: [DIR]
+    env:
+      TK_DIR: "{{.DIR}}"
     cmds:
-      - go run {{.PKG}} init {{.DIR}}
+      - go run {{.PKG}} init "$TK_DIR"
 
   topo:sector:
     desc: "Ajoute un secteur : task topo:sector NAME='Les petites voies' [TOPO=…]"
     requires:
       vars: [NAME]
+    env:
+      TK_NAME: "{{.NAME}}"
     cmds:
-      - go run {{.PKG}} new-sector {{.TOPO}} "{{.NAME}}"
+      - go run {{.PKG}} new-sector "$TK_TOPO" "$TK_NAME"
 
   topo:check:
     desc: Valide le topo (TOPO=…, défaut examples/bouilland)
     cmds:
-      - go run {{.PKG}} check {{.TOPO}}
+      - go run {{.PKG}} check "$TK_TOPO"
 
   topo:build:
     desc: Génère PDF + site du topo
     cmds:
-      - go run {{.PKG}} build {{.TOPO}} -o {{.OUT}}
+      - go run {{.PKG}} build "$TK_TOPO" -o "$TK_OUT"
 
   topo:pdf:
     desc: Génère uniquement le PDF
     cmds:
-      - go run {{.PKG}} build {{.TOPO}} --pdf -o {{.OUT}}
+      - go run {{.PKG}} build "$TK_TOPO" --pdf -o "$TK_OUT"
 
   topo:site:
     desc: Génère uniquement le site
     cmds:
-      - go run {{.PKG}} build {{.TOPO}} --site -o {{.OUT}}
+      - go run {{.PKG}} build "$TK_TOPO" --site -o "$TK_OUT"
 
   topo:serve:
     desc: Éditeur de tracés + aperçu en direct (ADDR=…, défaut 127.0.0.1:8080)
     interactive: true
     cmds:
-      - go run {{.PKG}} serve {{.TOPO}} --addr {{.ADDR}} {{.CLI_ARGS}}
+      - go run {{.PKG}} serve "$TK_TOPO" --addr "$TK_ADDR" {{.CLI_ARGS}}
 
   topo:open:
     desc: Ouvre le PDF et le site générés
     deps: [topo:build]
     cmds:
-      - xdg-open {{.OUT}}/site/index.html >/dev/null 2>&1 &
-      - xdg-open {{.OUT}}/pdf/*.pdf >/dev/null 2>&1 &
+      - xdg-open "$TK_OUT"/site/index.html >/dev/null 2>&1 &
+      - xdg-open "$TK_OUT"/pdf/*.pdf >/dev/null 2>&1 &
 
   # ───────────────────────────── Publication du site d'un topo ─────────────────────────────
 
   publish:pages:
-    desc: "Publie le site du topo sur la branche gh-pages (GitHub Pages) — PAGES_REMOTE, PAGES_BRANCH"
-    deps: [topo:site]
-    preconditions:
-      - sh: git remote get-url {{.PAGES_REMOTE}} >/dev/null 2>&1
-        msg: "Remote git '{{.PAGES_REMOTE}}' introuvable (git remote add origin …)"
+    desc: "Publie le site du topo sur une branche dédiée (GitHub Pages) : PAGES_REMOTE=<remote du dépôt du projet> obligatoire, PAGES_BRANCH (jamais main/master)"
+    prompt: "Pousser le site en FORCE (git push -f) sur la branche {{.PAGES_BRANCH}} de {{.PAGES_URL_SHOWN}} (remote {{.PAGES_REMOTE}}) ? Son historique sera réécrit."
+    requires:
+      vars: [PAGES_REMOTE]
     vars:
-      URL:
-        sh: git remote get-url {{.PAGES_REMOTE}} 2>/dev/null || true
+      # URL du remote du dépôt du PROJET (jamais celui du topo), identifiants retirés : schéma://hôte/chemin
+      PAGES_URL_SHOWN:
+        sh: |
+          # (les variables dynamiques ne voient pas env: ; shellQuote neutralise tout caractère spécial)
+          u=$(git -C {{.ROOT_DIR | shellQuote}} remote get-url -- {{.PAGES_REMOTE | shellQuote}} 2>/dev/null) || { echo "(remote introuvable)"; exit 0; }
+          case "$u" in
+            *://*) printf '%s\n' "$u" | sed -E 's#^([A-Za-z][A-Za-z0-9+.-]*://)[^/@]*@#\1#' ;;
+            *@*:*) h="${u#*@}"; printf 'ssh://%s/%s\n' "${h%%:*}" "${h#*:}" ;;
+            [A-Za-z0-9.-]*:*) printf 'ssh://%s/%s\n' "${u%%:*}" "${u#*:}" ;;
+            *) printf '%s\n' "$u" ;;
+          esac
+    env:
+      TK_PAGES_REMOTE: "{{.PAGES_REMOTE}}"
+      TK_PAGES_BRANCH: "{{.PAGES_BRANCH}}"
+      TK_VERSION: "{{.VERSION}}"
+    preconditions:
+      - sh: |
+          b="$TK_PAGES_BRANCH"; l=$(printf '%s' "$b" | tr 'A-Z' 'a-z')
+          [[ "$b" =~ ^[A-Za-z0-9._/-]+$ ]] || exit 1
+          case "$l" in main|master|head|refs/*|heads/*) exit 1 ;; esac
+          git check-ref-format --branch "$b" >/dev/null 2>&1
+        msg: "PAGES_BRANCH ({{.PAGES_BRANCH}}) doit être une branche dédiée au site (caractères A-Z a-z 0-9 . _ / - seulement), jamais main, master ou HEAD."
+      - sh: |
+          [[ "$TK_PAGES_REMOTE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
+        msg: "PAGES_REMOTE doit être le NOM d'un remote du dépôt du projet (pas une URL) : task publish:pages PAGES_REMOTE=origin"
+      - sh: git -C "$TK_ROOT" remote get-url -- "$TK_PAGES_REMOTE" >/dev/null 2>&1
+        msg: "Remote git '{{.PAGES_REMOTE}}' introuvable dans le dépôt du projet {{.ROOT_DIR}} (jamais celui du topo) : git remote add …"
     cmds:
+      - task: topo:site
       - |
         set -e
+        # L'URL du remote peut contenir des identifiants : jamais affichée (voir le prompt).
+        url=$(git -C "$TK_ROOT" remote get-url -- "$TK_PAGES_REMOTE")
+        name=$(git -C "$TK_ROOT" config user.name || true)
+        email=$(git -C "$TK_ROOT" config user.email || true)
         tmp=$(mktemp -d)
         trap 'rm -rf "$tmp"' EXIT
-        cp -r {{.OUT}}/site/. "$tmp"/
+        cp -r "$TK_OUT"/site/. "$tmp"/
         touch "$tmp/.nojekyll"
         cd "$tmp"
-        git init -q -b {{.PAGES_BRANCH}}
+        git init -q -b "$TK_PAGES_BRANCH"
         git add -A
-        git -c user.name="$(git -C "{{.ROOT_DIR}}" config user.name)" \
-            -c user.email="$(git -C "{{.ROOT_DIR}}" config user.email)" \
-            commit -q -m "Publication du topo ({{.VERSION}})"
-        git push -f "{{.URL}}" {{.PAGES_BRANCH}}
-        echo "Site poussé sur {{.PAGES_BRANCH}} de {{.URL}}"
+        git -c user.name="$name" -c user.email="$email" commit -q -m "Publication du topo ($TK_VERSION)"
+        git push -f -- "$url" "refs/heads/$TK_PAGES_BRANCH:refs/heads/$TK_PAGES_BRANCH"
+        echo "Site poussé sur la branche $TK_PAGES_BRANCH du remote $TK_PAGES_REMOTE"
 
   publish:rsync:
     desc: "Publie le site du topo par rsync : task publish:rsync DEST=user@hote:/var/www/topo"
-    deps: [topo:site]
+    prompt: "rsync --delete-after vers {{.DEST}} : les fichiers distants absents du site seront SUPPRIMÉS. Continuer ?"
     requires:
       vars: [DEST]
+    env:
+      TK_DEST: "{{.DEST}}"
+    preconditions:
+      - sh: |
+          d="$TK_DEST"
+          # vide, option, démon rsync, caractère de contrôle
+          [ -n "$d" ] || exit 1
+          case "$d" in -*|rsync://*|*::*) exit 1 ;; esac
+          if [[ "$d" =~ [[:cntrl:]] ]]; then exit 1; fi
+          # distant (« hôte:chemin », le « : » précède le premier « / ») ou local
+          pre="${d%%/*}"
+          remote=0
+          case "$pre" in *:*) remote=1; p="${d#*:}" ;; *) p="$d" ;; esac
+          # « ~ » et « ~utilisateur » seuls : un dossier personnel
+          if [[ "$p" =~ ^~[^/]*/*$ ]]; then exit 1; fi
+          p=$(printf '%s' "$p" | tr -s '/')
+          # composants « . » et « .. » refusés : le chemin doit être déjà normalisé
+          case "/$p/" in */./*|*/../*) exit 1 ;; esac
+          q="${p%/}"
+          [ -n "$q" ] || exit 1
+          # racine, dossiers système de premier niveau, dossiers personnels
+          if [[ "$q" =~ ^/(etc|usr|bin|sbin|lib|lib32|lib64|libx32|var|boot|dev|proc|sys|run|opt|srv|mnt|media|tmp|home|root|Users|Library|System|Applications|Volumes|private)$ ]]; then exit 1; fi
+          if [[ "$q" =~ ^/(home|Users)/[^/]+$ ]]; then exit 1; fi
+          if [ "$remote" = 0 ]; then
+            r=$(realpath -m -- "$q" 2>/dev/null) || exit 1
+            if [ "$r" = "/" ]; then exit 1; fi
+            if [ "$r" = "${HOME%/}" ]; then exit 1; fi
+            if [ "$r" = "$(dirname "${HOME%/}")" ]; then exit 1; fi
+            if [[ "$r" =~ ^/(etc|usr|bin|sbin|lib|lib32|lib64|libx32|var|boot|dev|proc|sys|run|opt|srv|mnt|media|tmp|home|root|Users|Library|System|Applications|Volumes|private)$ ]]; then exit 1; fi
+          fi
+          exit 0
+        msg: "DEST ({{.DEST}}) est vide, la racine, un dossier système (/etc, /usr, /var, /home…), un dossier personnel, ou contient « . » / « .. » : indiquez un chemin normalisé vers un dossier de publication dédié."
     cmds:
-      - rsync -avz --delete {{.OUT}}/site/ {{.DEST}}
+      - task: topo:site
+      - rsync -avz --delete-after -- "$TK_OUT"/site/ "$TK_DEST"
 
   # ───────────────────────────── Release de l'outil ─────────────────────────────
 

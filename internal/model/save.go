@@ -9,9 +9,28 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/puppetmaster/topos/internal/safefs"
 )
+
+// sectorLocks : un verrou par fichier secteur, pour que « contrôle de conflit
+// + écriture » soit atomique entre requêtes concurrentes.
+var sectorLocks sync.Map
+
+// LockSector verrouille le fichier secteur path et renvoie la fonction de
+// déverrouillage. SaveSector et AddPhoto prennent déjà ce verrou : les
+// appelants qui enchaînent plusieurs opérations (envoi d'une photo) l'utilisent
+// avec un verrou à eux (voir editor) ou s'en remettent à l'atomicité de chacune.
+func LockSector(path string) (unlock func()) {
+	m, _ := sectorLocks.LoadOrStore(filepath.Clean(path), &sync.Mutex{})
+	mu := m.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
 
 // ErrConflict : le fichier a été modifié depuis son chargement.
 var ErrConflict = errors.New("le fichier a été modifié en dehors de l'éditeur")
@@ -29,13 +48,37 @@ type SectorEdit struct {
 	Name        string      `json:"name"`
 	Description string      `json:"description"`
 	Routes      []RouteEdit `json:"routes"`
+	// Photos : références à écrire, par photo. Nil = ne rien toucher ; une
+	// photo absente de la liste n'est pas modifiée.
+	Photos []PhotoEdit `json:"photos,omitempty"`
+}
+
+// PhotoEdit est l'état éditable des références d'une photo (identifiée par id).
+// Les références absentes de la liste sont retirées du YAML (jamais le fichier image).
+type PhotoEdit struct {
+	ID string `json:"id"`
+	// Overlay : full | badges | none (vide = full, clé retirée du YAML).
+	// Nil = ne pas toucher.
+	Overlay *string `json:"overlay,omitempty"`
+	// TextScale : facteurs de taille du texte de la photo (forme scalaire si les
+	// trois sont égaux, clé retirée s'ils valent tous 1). Nil = ne pas toucher.
+	TextScale  *TextScale `json:"text_scale,omitempty"`
+	References []RefEdit  `json:"references"`
+}
+
+// RefEdit est une référence à écrire. Orig est sa position dans la liste
+// chargée (-1 pour une référence nouvelle) : le nœud YAML est alors réutilisé.
+type RefEdit struct {
+	Orig int `json:"orig"`
+	Reference
 }
 
 var (
 	sectorKeyOrder = []string{"name", "description", "approach", "orientation", "photos", "illustrations", "routes"}
 	routeKeyOrder  = []string{"num", "name", "grade", "description", "openers", "status", "length", "pitches", "line"}
-	lineKeyOrder   = []string{"photo", "points", "belays", "label"}
-	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title"}
+	lineKeyOrder   = []string{"photo", "points", "belays", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
+	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references"}
+	refKeyOrder    = []string{"file", "label", "opacity", "transform"}
 )
 
 // SaveSector réécrit le fichier YAML d'un secteur à partir de e, en éditant
@@ -45,6 +88,7 @@ var (
 // + renommage) et l'ancienne version est conservée dans <fichier>.bak.
 // Renvoie la nouvelle date de modification (ns).
 func SaveSector(path string, e SectorEdit, modTimeNano int64) (int64, error) {
+	defer LockSector(path)()
 	doc, err := readDoc(path, modTimeNano)
 	if err != nil {
 		return 0, err
@@ -58,6 +102,7 @@ func SaveSector(path string, e SectorEdit, modTimeNano int64) (int64, error) {
 
 // AddPhoto ajoute une photo à la liste photos d'un secteur (même principe).
 func AddPhoto(path string, p Photo, modTimeNano int64) (int64, error) {
+	defer LockSector(path)()
 	doc, err := readDoc(path, modTimeNano)
 	if err != nil {
 		return 0, err
@@ -109,40 +154,52 @@ func writeDoc(path string, doc *yaml.Node) (int64, error) {
 	if err := strictUnmarshal(buf.Bytes(), &Sector{}); err != nil {
 		return 0, fmt.Errorf("résultat invalide, rien n'a été écrit : %w", err)
 	}
-	if old, err := os.ReadFile(path); err == nil {
-		if err := os.WriteFile(path+".bak", old, 0o644); err != nil {
+	// Toutes les écritures se font dans le dossier du secteur, par fichier
+	// temporaire + renommage : un lien (.bak, fichier secteur) est remplacé et
+	// jamais suivi.
+	dir, base := filepath.Split(path)
+	root, err := os.OpenRoot(filepath.Clean(dir))
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = root.Close() }() // aucune écriture en attente
+	mode := os.FileMode(0o644)
+	var oldMTime time.Time
+	if st, err := root.Stat(base); err == nil {
+		mode = st.Mode().Perm()
+		oldMTime = st.ModTime()
+	}
+	if old, err := root.ReadFile(base); err == nil {
+		// la sauvegarde garde le mode du fichier d'origine (un secteur en 0600 reste privé)
+		if err := safefs.WriteFile(root, base+".bak", old, mode); err != nil {
 			return 0, fmt.Errorf("écriture de la sauvegarde : %w", err)
 		}
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".topo-*.tmp")
+	w, err := safefs.Create(root, base, mode)
 	if err != nil {
 		return 0, err
 	}
-	defer func() { _ = os.Remove(tmp.Name()) }() // sans effet après le Rename
-	if _, err := tmp.Write(buf.Bytes()); err != nil {
-		_ = tmp.Close() // l'erreur d'écriture prime
+	if _, err := w.Write(buf.Bytes()); err != nil {
+		w.Abort()
 		return 0, err
 	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close() // l'erreur de synchronisation prime
+	if err := w.Commit(); err != nil {
 		return 0, err
 	}
-	if err := tmp.Close(); err != nil {
-		return 0, err
-	}
-	mode := os.FileMode(0o644)
-	if st, err := os.Stat(path); err == nil {
-		mode = st.Mode().Perm()
-	}
-	if err := os.Chmod(tmp.Name(), mode); err != nil {
-		return 0, err
-	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		return 0, err
-	}
-	st, err := os.Stat(path)
+	st, err := root.Stat(base)
 	if err != nil {
 		return 0, err
+	}
+	// La date de modification doit changer à chaque écriture, même sur un
+	// système de fichiers à horloge grossière : c'est ce qui détecte les conflits.
+	if !oldMTime.IsZero() && !st.ModTime().After(oldMTime) {
+		nm := oldMTime.Add(time.Microsecond)
+		if err := root.Chtimes(base, nm, nm); err != nil {
+			return 0, err
+		}
+		if st, err = root.Stat(base); err != nil {
+			return 0, err
+		}
 	}
 	return st.ModTime().UnixNano(), nil
 }
@@ -150,6 +207,9 @@ func writeDoc(path string, doc *yaml.Node) (int64, error) {
 func applySector(root *yaml.Node, e SectorEdit) error {
 	setStr(root, "name", e.Name, false, sectorKeyOrder)
 	setStr(root, "description", e.Description, true, sectorKeyOrder)
+	if err := applyPhotos(root, e.Photos); err != nil {
+		return err
+	}
 
 	routes := ensureSeq(root, "routes", sectorKeyOrder)
 	old := append([]*yaml.Node(nil), routes.Content...)
@@ -180,6 +240,156 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 	}
 	routes.Content = content
 	return nil
+}
+
+// applyPhotos écrit les références des photos listées.
+func applyPhotos(root *yaml.Node, photos []PhotoEdit) error {
+	if len(photos) == 0 {
+		return nil
+	}
+	_, seq := mapGet(root, "photos")
+	for _, pe := range photos {
+		var pn *yaml.Node
+		if seq != nil && seq.Kind == yaml.SequenceNode {
+			for _, c := range seq.Content {
+				if _, id := mapGet(c, "id"); c.Kind == yaml.MappingNode && id != nil && id.Value == pe.ID {
+					pn = c
+					break
+				}
+			}
+		}
+		if pn == nil {
+			return fmt.Errorf("photo %q inconnue", pe.ID)
+		}
+		if pe.Overlay != nil {
+			if !ValidOverlay(*pe.Overlay) {
+				return fmt.Errorf("photo %q : overlay %q inconnu (full|badges|none)", pe.ID, *pe.Overlay)
+			}
+			o := *pe.Overlay
+			if o == OverlayFull {
+				o = ""
+			}
+			setStr(pn, "overlay", o, true, photoKeyOrder)
+		}
+		if pe.TextScale != nil {
+			if err := setTextScale(pn, *pe.TextScale); err != nil {
+				return fmt.Errorf("photo %q : %w", pe.ID, err)
+			}
+		}
+		if err := applyReferences(pn, pe.References); err != nil {
+			return fmt.Errorf("photo %q : %w", pe.ID, err)
+		}
+	}
+	return nil
+}
+
+func applyReferences(pn *yaml.Node, refs []RefEdit) error {
+	_, cur := mapGet(pn, "references")
+	var old []*yaml.Node
+	if cur != nil && cur.Kind == yaml.SequenceNode {
+		old = append(old, cur.Content...)
+	}
+	if len(refs) == 0 {
+		mapDel(pn, "references")
+		return nil
+	}
+	var content []*yaml.Node
+	used := map[int]bool{}
+	for i, re := range refs {
+		var n *yaml.Node
+		if re.Orig >= 0 {
+			if re.Orig >= len(old) || used[re.Orig] {
+				return fmt.Errorf("référence %d : référence d'origine %d invalide", i+1, re.Orig)
+			}
+			used[re.Orig] = true
+			n = old[re.Orig]
+		} else {
+			n = &yaml.Node{Kind: yaml.MappingNode}
+		}
+		if n.Kind != yaml.MappingNode {
+			return fmt.Errorf("référence %d : n'est pas une table YAML", i+1)
+		}
+		if re.File == "" {
+			return fmt.Errorf("référence %d : file manquant", i+1)
+		}
+		o := re.EffOpacity()
+		if !(o >= 0 && o <= 1) {
+			return fmt.Errorf("référence %d : opacité hors [0,1]", i+1)
+		}
+		t := re.EffTransform()
+		for _, v := range t {
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				return fmt.Errorf("référence %d : calage invalide", i+1)
+			}
+		}
+		if !(t[2] > 0) {
+			return fmt.Errorf("référence %d : l'échelle doit être > 0", i+1)
+		}
+		setStr(n, "file", re.File, false, refKeyOrder)
+		setStr(n, "label", re.Label, true, refKeyOrder)
+		setOpacity(n, o)
+		setTransform(n, t)
+		content = append(content, n)
+	}
+	if cur == nil || cur.Kind != yaml.SequenceNode {
+		cur = &yaml.Node{Kind: yaml.SequenceNode}
+		mapSet(pn, "references", cur, photoKeyOrder)
+	}
+	cur.Content = content
+	return nil
+}
+
+// Round2 arrondit à 2 décimales.
+func Round2(x float64) float64 { return math.Round(x*1e2) / 1e2 }
+
+// setOpacity écrit opacity ; la valeur par défaut (0,5) supprime la clé, sauf
+// si elle y figure déjà à l'identique.
+func setOpacity(n *yaml.Node, o float64) {
+	o = Round4(o)
+	if _, cur := mapGet(n, "opacity"); cur != nil && cur.Kind == yaml.ScalarNode {
+		if v, err := strconv.ParseFloat(cur.Value, 64); err == nil && Round4(v) == o {
+			return
+		}
+	}
+	if o == DefaultReferenceOpacity {
+		mapDel(n, "opacity")
+		return
+	}
+	mapSet(n, "opacity", scalarNode(fmtFloat(o), "!!float"), refKeyOrder)
+}
+
+// setTransform écrit transform en style flux (dx, dy, échelle à 4 décimales,
+// rotation à 2) ; l'identité supprime la clé.
+func setTransform(n *yaml.Node, t [4]float64) {
+	vals := [4]float64{Round4(t[0]), Round4(t[1]), Round4(t[2]), Round2(t[3])}
+	if _, cur := mapGet(n, "transform"); cur != nil && cur.Kind == yaml.SequenceNode && len(cur.Content) == 4 {
+		same := true
+		for i, c := range cur.Content {
+			v, err := strconv.ParseFloat(c.Value, 64)
+			if err != nil || roundTransform(i, v) != vals[i] {
+				same = false
+			}
+		}
+		if same {
+			return
+		}
+	}
+	if vals == IdentityTransform {
+		mapDel(n, "transform")
+		return
+	}
+	seq := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+	for i, v := range vals {
+		seq.Content = append(seq.Content, scalarNode(fmtFloat(roundTransform(i, v)), "!!float"))
+	}
+	mapSet(n, "transform", seq, refKeyOrder)
+}
+
+func roundTransform(i int, v float64) float64 {
+	if i == 3 {
+		return Round2(v)
+	}
+	return Round4(v)
 }
 
 func applyRoute(n *yaml.Node, r Route, nphotos int) error {
@@ -248,7 +458,81 @@ func applyRoute(n *yaml.Node, r Route, nphotos int) error {
 	} else {
 		setPair(ln, "label", *l.Label)
 	}
+	if l.GradePos == nil {
+		mapDel(ln, "grade_pos")
+	} else {
+		setPair(ln, "grade_pos", *l.GradePos)
+	}
+	if l.NameOnLine {
+		setScalar(ln, "name", "true", "!!bool", lineKeyOrder)
+	} else {
+		mapDel(ln, "name")
+	}
+	if l.NameAt == nil || Round2(*l.NameAt) == DefaultNameAt {
+		mapDel(ln, "name_at")
+	} else {
+		setScalar(ln, "name_at", fmtNum(*l.NameAt), "!!float", lineKeyOrder)
+	}
+	if l.NameSize != nil {
+		if !ValidTextScale(*l.NameSize) {
+			return fmt.Errorf("name_size %v hors de [%v, %v]", *l.NameSize, MinTextScale, MaxTextScale)
+		}
+	}
+	if l.NameSize == nil || Round2(*l.NameSize) == 1 {
+		mapDel(ln, "name_size")
+	} else {
+		setScalar(ln, "name_size", fmtNum(*l.NameSize), "!!float", lineKeyOrder)
+	}
+	if l.NameSide == "" || l.NameSide == DefaultNameSide {
+		mapDel(ln, "name_side")
+	} else {
+		setStr(ln, "name_side", l.NameSide, true, lineKeyOrder)
+	}
 	return nil
+}
+
+// setTextScale écrit text_scale : clé retirée si tout vaut 1, forme scalaire si
+// les trois facteurs sont égaux, table { grade, name, badge } sinon. Une valeur
+// inchangée (aux arrondis près) garde sa forme et ses commentaires.
+func setTextScale(pn *yaml.Node, ts TextScale) error {
+	for _, v := range []float64{ts.Grade, ts.Name, ts.Badge} {
+		if !finite(v) || !ValidTextScale(v) {
+			return fmt.Errorf("text_scale %v hors de [%v, %v]", v, MinTextScale, MaxTextScale)
+		}
+	}
+	ts = ts.round2()
+	if _, cur := mapGet(pn, "text_scale"); cur != nil {
+		var old TextScale
+		if err := cur.Decode(&old); err == nil && old.Valid() && old.round2() == ts {
+			return nil
+		}
+	}
+	if ts.IsOne() {
+		mapDel(pn, "text_scale")
+		return nil
+	}
+	if ts.Grade == ts.Name && ts.Name == ts.Badge {
+		mapSet(pn, "text_scale", scalarNode(fmtNum(ts.Grade), "!!float"), photoKeyOrder)
+		return nil
+	}
+	m := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
+	for _, f := range []struct {
+		k string
+		v float64
+	}{{"grade", ts.Grade}, {"name", ts.Name}, {"badge", ts.Badge}} {
+		m.Content = append(m.Content, scalarNode(f.k, "!!str"), scalarNode(fmtNum(f.v), "!!float"))
+	}
+	mapSet(pn, "text_scale", m, photoKeyOrder)
+	return nil
+}
+
+// fmtNum formate un flottant YAML à 2 décimales (sans zéros inutiles).
+func fmtNum(x float64) string {
+	s := strconv.FormatFloat(Round2(x), 'f', -1, 64)
+	if !strings.Contains(s, ".") {
+		s += ".0"
+	}
+	return s
 }
 
 // Round4 arrondit à 4 décimales.

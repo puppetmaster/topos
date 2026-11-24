@@ -7,19 +7,56 @@ import (
 	"fmt"
 	"html/template"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 
 	"github.com/puppetmaster/topos/internal/geom"
-	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
+	"github.com/puppetmaster/topos/internal/safefs"
 	"github.com/puppetmaster/topos/internal/theme"
 )
+
+// CSP est la politique de sécurité du site généré (meta http-equiv). Aucun
+// script en ligne. style-src garde 'unsafe-inline' : les gabarits positionnent
+// pastilles, relais et cotations par des attributs style="left:…;--c:…" (des
+// dizaines par page) ; les convertir en classes générées alourdirait fortement
+// le CSS et casserait les thèmes existants. Le risque est faible : une feuille
+// de style en ligne ne peut pas exécuter de script (script-src 'self'), les
+// couleurs sont validées au chargement du thème (#rrggbb) et le reste est
+// numérique ou échappé par html/template.
+const CSP = "default-src 'self'; img-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+	"font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+
+var headRe = regexp.MustCompile(`(?i)<head[^>]*>`)
+
+// withSecurityMeta insère la CSP et la politique de Referer au début du <head>.
+func withSecurityMeta(html []byte) []byte {
+	loc := headRe.FindIndex(html)
+	if loc == nil {
+		return html
+	}
+	meta := `<meta http-equiv="Content-Security-Policy" content="` + CSP + `">` + "\n" +
+		`<meta name="referrer" content="no-referrer">`
+	out := make([]byte, 0, len(html)+len(meta)+1)
+	out = append(out, html[:loc[1]]...)
+	out = append(out, '\n')
+	out = append(out, meta...)
+	return append(out, html[loc[1]:]...)
+}
+
+// extensions de fichiers que le thème peut publier dans assets/.
+var assetExts = map[string]bool{
+	".css": true, ".js": true, ".woff2": true, ".woff": true, ".ttf": true, ".otf": true,
+	".svg": true, ".png": true, ".jpg": true, ".jpeg": true, ".webp": true, ".ico": true,
+}
 
 // Largeurs du srcset et qualité JPEG du site.
 var (
@@ -100,7 +137,36 @@ type PhotoView struct {
 	Credit   string
 	Aspect   float64
 	VBW, VBH int // viewBox du SVG
-	Lines    []*LineView
+	// Overlay : full | badges | none. Avec badges ou none, les tracés (et relais,
+	// cotations) sont émis mais masqués par CSS, révélés au survol d'une voie.
+	Overlay string
+	// GradeScale, BadgeScale : facteurs effectifs (thème × photo) de la taille des
+	// cotations et des pastilles, exposés en variables CSS sur .photo-wrap. Le
+	// nom, lui, est dessiné dans le SVG : son corps tient déjà compte du facteur.
+	GradeScale, BadgeScale float64
+	Lines                  []*LineView
+}
+
+// Scale écrit un facteur de taille pour une variable CSS (3 chiffres significatifs).
+func (p *PhotoView) Scale(v float64) string { return strconv.FormatFloat(v, 'g', 3, 64) }
+
+// OverlayClass est la classe CSS de .photo-wrap pour cet overlay (vide si full).
+func (p *PhotoView) OverlayClass() string {
+	switch p.Overlay {
+	case model.OverlayBadges, model.OverlayNone:
+		return " overlay-" + p.Overlay
+	}
+	return ""
+}
+
+// HasReveal indique si le secteur a au moins un tracé à mettre en évidence.
+func (s *SectorView) HasReveal() bool {
+	for _, p := range s.Photos {
+		if len(p.Lines) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // IllustrationView : image décorative d'un secteur, avec légende et crédit.
@@ -117,6 +183,12 @@ type LineView struct {
 	Dotted                                      bool
 	Relays                                      []PctPoint
 	LabelPos                                    PctPoint
+	Grade                                       string
+	GradePos                                    PctPoint
+	// Nom écrit le long du tracé : ligne de base (chemin SVG, unités du viewBox),
+	// corps du texte (unités du viewBox). NamePath vide : pas de nom.
+	NameText, NamePath string
+	NameFont           float64
 }
 
 // PctPoint : position en pourcentage de la photo.
@@ -138,18 +210,21 @@ type RouteView struct {
 func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 	t := rc.Topo
 	out := rc.OutDir
-	if err := os.RemoveAll(out); err != nil {
+	// le site est recréé à chaque génération ; aucun lien symbolique n'est suivi
+	root, err := safefs.ResetDir(out)
+	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Join(out, "secteurs"), 0o755); err != nil {
+	defer func() { _ = root.Close() }() // rien en attente d'écriture
+	if err := safefs.MkdirAll(root, "secteurs", 0o755); err != nil {
 		return err
 	}
-	b := &builder{rc: rc}
+	b := &builder{rc: rc, root: root}
 	page, err := b.build()
 	if err != nil {
 		return err
 	}
-	if err := b.copyAssets(); err != nil {
+	if err := b.copyAssets(string(page.ThemeCSS)); err != nil {
 		return err
 	}
 	tpl, err := loadTemplates(rc.Theme)
@@ -161,8 +236,7 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 		if err := tpl.ExecuteTemplate(&buf, tplName, p); err != nil {
 			return fmt.Errorf("gabarit %s : %w", tplName, err)
 		}
-		dst := filepath.Join(out, filepath.FromSlash(name))
-		return os.WriteFile(dst, buf.Bytes(), 0o644)
+		return safefs.WriteFile(root, name, withSecurityMeta(buf.Bytes()), 0o644)
 	}
 	page.Body = "home"
 	if err := write("index.html", "index", page); err != nil {
@@ -195,7 +269,8 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 }
 
 type builder struct {
-	rc *render.Context
+	rc   *render.Context
+	root *os.Root
 }
 
 func routeID(num string) string {
@@ -204,7 +279,7 @@ func routeID(num string) string {
 	return "voie-" + model.Slugify(n)
 }
 
-var md = goldmark.New(goldmark.WithExtensions(extension.Linkify))
+var md = goldmark.New(goldmark.WithExtensions(extension.Linkify), linkPolicy())
 
 func mdBlock(s string) template.HTML {
 	if strings.TrimSpace(s) == "" {
@@ -233,7 +308,7 @@ func (b *builder) images(src, name string) (*Image, error) {
 	var parts []string
 	for _, v := range vs {
 		fn := fmt.Sprintf("%s-%d.jpg", name, v.Width)
-		if err := imgproc.Copy(filepath.Join(b.rc.OutDir, "images", fn), v.Path); err != nil {
+		if err := b.rc.Cache.CopyTo(b.root, path.Join("images", fn), v); err != nil {
 			return nil, err
 		}
 		parts = append(parts, fmt.Sprintf("images/%s %dw", fn, v.Width))
@@ -267,28 +342,33 @@ func (b *builder) build() (*Page, error) {
 	// variables CSS du thème
 	var css strings.Builder
 	css.WriteString(":root{")
-	for k, v := range rc.Theme.Colors.Bands {
-		fmt.Fprintf(&css, "--band-%s:%s;--band-%s-text:%s;", cssKey(k), v, cssKey(k), theme.TextOn(v))
+	// ordre trié : la table Go n'a pas d'ordre fixe, le site doit être reproductible
+	bandKeys := make([]string, 0, len(rc.Theme.Colors.Bands))
+	for k := range rc.Theme.Colors.Bands {
+		bandKeys = append(bandKeys, k)
+	}
+	sort.Strings(bandKeys)
+	for _, k := range bandKeys {
+		fmt.Fprintf(&css, "--band-%s:%s;--band-%s-text:%s;", cssKey(k), rc.Theme.BandColor(k), cssKey(k), rc.Theme.BandText(k))
 	}
 	fmt.Fprintf(&css, "--accent:%s;--font-title:%q;--font-body:%q;", rc.Theme.Colors.Accent, rc.Theme.Fonts.Title, rc.Theme.Fonts.Body)
 	css.WriteString("}")
 	p.ThemeCSS = template.CSS(css.String())
 	for _, k := range append(t.System.Bands(), "?") {
-		c := rc.Theme.BandColor(k)
-		p.Bands = append(p.Bands, BandView{k, c, theme.TextOn(c)})
+		p.Bands = append(p.Bands, BandView{k, rc.Theme.BandColor(k), rc.Theme.BandText(k)})
 	}
 	if t.Location != nil {
 		p.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", t.Location.Lat, t.Location.Lon, t.Location.Lat, t.Location.Lon)
 	}
 	var err error
 	if t.Cover != "" {
-		if p.Cover, err = b.images(filepath.Join(t.Dir, t.Cover), "cover"); err != nil {
+		if p.Cover, err = b.images(t.CoverAbs, "cover"); err != nil {
 			return nil, err
 		}
 		p.Cover.Alt = t.Title
 	}
 	if t.Panorama != nil {
-		if p.Panorama, err = b.images(filepath.Join(t.Dir, t.Panorama.Image), "panorama"); err != nil {
+		if p.Panorama, err = b.images(t.Panorama.Abs, "panorama"); err != nil {
 			return nil, err
 		}
 		p.Panorama.Alt = t.Panorama.Caption
@@ -296,6 +376,9 @@ func (b *builder) build() (*Page, error) {
 	}
 	unknown := p.Labels["unknown"]
 	for _, s := range t.Sectors {
+		if !model.ValidSlug(s.Slug) {
+			return nil, fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
+		}
 		sv := &SectorView{
 			Slug: s.Slug, Name: s.Name, Approach: s.Approach, Orientation: s.Orientation,
 			Description: mdBlock(s.Description), NumRoutes: len(s.Routes), URL: "secteurs/" + s.Slug + ".html",
@@ -309,6 +392,9 @@ func (b *builder) build() (*Page, error) {
 		photoByID := map[string]*PhotoView{}
 		for i := range s.Photos {
 			ph := &s.Photos[i]
+			if !model.ValidID(ph.ID) {
+				return nil, fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, ph.ID)
+			}
 			img, err := b.images(ph.Abs, s.Slug+"-"+ph.ID)
 			if err != nil {
 				return nil, err
@@ -317,7 +403,9 @@ func (b *builder) build() (*Page, error) {
 			if ph.Caption != "" {
 				img.Alt = ph.Caption
 			}
-			pv := &PhotoView{ID: ph.ID, Image: *img, Caption: mdInline(ph.Caption), Credit: ph.Credit, Aspect: ph.Aspect(), VBW: 1000}
+			pv := &PhotoView{ID: ph.ID, Image: *img, Caption: mdInline(ph.Caption), Credit: ph.Credit, Aspect: ph.Aspect(), VBW: 1000, Overlay: ph.EffOverlay()}
+			sc := render.PhotoScales(rc.Theme, ph)
+			pv.GradeScale, pv.BadgeScale = sc.Grade, sc.Badge
 			pv.VBH = int(1000/ph.Aspect() + 0.5)
 			photoByID[ph.ID] = pv
 			sv.Photos = append(sv.Photos, pv)
@@ -353,7 +441,7 @@ func (b *builder) build() (*Page, error) {
 			}
 			rv := &RouteView{
 				ID: routeID(r.Num), Num: r.Num, Name: r.Name, Grade: g, Band: r.Parsed.Band, Color: color,
-				TextColor: theme.TextOn(color), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
+				TextColor: rc.Theme.BandText(r.Parsed.Band), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
 				Status: r.Status, Sector: sv, HasLine: r.Line != nil && photoByID[r.Line.Photo] != nil, Rank: r.Parsed.Rank,
 			}
 			sv.Routes = append(sv.Routes, rv)
@@ -392,6 +480,10 @@ func routeMeta(r *model.Route) string {
 	return strings.Join(parts, " · ")
 }
 
+// nameFontUnits : corps des noms écrits sur les tracés dans un viewBox de 1000
+// de large, soit celui des cotations (1,75 % de la largeur de la photo).
+const nameFontUnits = 17.5
+
 func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	w, h := float64(pv.VBW), float64(pv.VBH)
 	var d strings.Builder
@@ -406,9 +498,23 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 		RouteID: routeID(lv.Route.Num), Num: lv.Route.Num, Label: lv.Route.Name, Band: lv.Route.Parsed.Band,
 		Color: lv.Color, TextColor: lv.TextColor, Path: d.String(), Dotted: lv.Dotted,
 		LabelPos: PctPoint{lv.Label.X * 100, lv.Label.Y * 100},
+		Grade:    lv.Grade, GradePos: PctPoint{lv.GradePos.X * 100, lv.GradePos.Y * 100},
 	}
 	for _, r := range lv.Relays {
 		v.Relays = append(v.Relays, PctPoint{r.X * 100, r.Y * 100})
+	}
+	if lv.NameText != "" && len(lv.NamePath) >= 2 {
+		var np strings.Builder
+		for i, q := range lv.NamePath {
+			if i == 0 {
+				np.WriteString("M")
+			} else {
+				np.WriteString(" L")
+			}
+			np.WriteString(f(q))
+		}
+		v.NameText, v.NamePath = lv.NameText, np.String()
+		v.NameFont = nameFontUnits * lv.NameScale * w / 1000
 	}
 	return v
 }
@@ -450,35 +556,33 @@ func licenseURL(l string) string {
 	return fmt.Sprintf("https://creativecommons.org/licenses/%s/%s/", f[0], f[len(f)-1])
 }
 
-func (b *builder) copyAssets() error {
+// copyAssets publie les ressources du thème (web/assets, fonts) dont
+// l'extension est autorisée, plus theme.css (variables du thème).
+func (b *builder) copyAssets(css string) error {
 	th := b.rc.Theme
-	out := b.rc.OutDir
-	for _, f := range th.Files("web/assets") {
+	if err := safefs.WriteFile(b.root, "assets/theme.css", []byte(css), 0o644); err != nil {
+		return err
+	}
+	copyOne := func(f, dst string) error {
+		if !assetExts[strings.ToLower(path.Ext(f))] {
+			return nil // extension non autorisée : jamais publiée
+		}
 		data, err := th.ReadFile(f)
 		if err != nil {
 			return err
 		}
-		dst := filepath.Join(out, "assets", strings.TrimPrefix(f, "web/assets/"))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(dst, data, 0o644); err != nil {
+		return safefs.WriteFile(b.root, dst, data, 0o644)
+	}
+	for _, f := range th.Files("web/assets") {
+		if err := copyOne(f, path.Join("assets", strings.TrimPrefix(f, "web/assets/"))); err != nil {
 			return err
 		}
 	}
 	for _, f := range th.Files("fonts") {
-		if !strings.HasSuffix(f, ".ttf") && !strings.HasSuffix(f, ".woff2") {
+		if ext := strings.ToLower(path.Ext(f)); ext != ".ttf" && ext != ".woff2" && ext != ".woff" && ext != ".otf" {
 			continue
 		}
-		data, err := th.ReadFile(f)
-		if err != nil {
-			return err
-		}
-		dst := filepath.Join(out, "assets", f)
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(dst, data, 0o644); err != nil {
+		if err := copyOne(f, path.Join("assets", f)); err != nil {
 			return err
 		}
 	}

@@ -30,17 +30,21 @@ type Topo struct {
 	Order      []string   `yaml:"sectors,omitempty"`
 
 	// Champs résolus au chargement.
-	Dir     string       `yaml:"-"`
-	Slug    string       `yaml:"-"`
-	Intro   string       `yaml:"-"` // Markdown de intro.md
-	System  grade.System `yaml:"-"`
-	Sectors []*Sector    `yaml:"-"`
+	Dir   string `yaml:"-"`
+	Slug  string `yaml:"-"`
+	Intro string `yaml:"-"` // Markdown de intro.md
+	// CoverAbs : chemin absolu (confiné au topo) de la couverture, vide sans cover.
+	CoverAbs string       `yaml:"-"`
+	System   grade.System `yaml:"-"`
+	Sectors  []*Sector    `yaml:"-"`
 }
 
 // Panorama est l'image d'ensemble.
 type Panorama struct {
 	Image   string `yaml:"image"`
 	Caption string `yaml:"caption,omitempty"`
+
+	Abs string `yaml:"-"` // chemin absolu, confiné au topo
 }
 
 // Location : coordonnées du site (lien OpenStreetMap).
@@ -83,10 +87,82 @@ type Photo struct {
 	Caption string `yaml:"caption,omitempty"`
 	Credit  string `yaml:"credit,omitempty"`
 	NoTitle bool   `yaml:"no_title,omitempty"` // la photo contient déjà son titre
+	// Overlay : ce que le PDF et le site dessinent sur la photo (full | badges
+	// | none ; vide = full). Pour les photos qui portent déjà des tracés peints.
+	Overlay string `yaml:"overlay,omitempty"`
+	// TextScale : facteurs de taille du texte écrit sur les tracés de cette
+	// photo (cotations, noms, pastilles), multipliés par ceux du thème. Nil = 1.
+	TextScale *TextScale `yaml:"text_scale,omitempty"`
+	// References : images de calque (tracés d'un autre ouvreur…), réservées à
+	// l'éditeur. Jamais utilisées par le PDF ni par le site.
+	References []Reference `yaml:"references,omitempty"`
 
 	Abs    string `yaml:"-"` // chemin absolu
 	Width  int    `yaml:"-"`
 	Height int    `yaml:"-"`
+}
+
+// Valeurs de Photo.Overlay.
+const (
+	OverlayFull   = "full"
+	OverlayBadges = "badges"
+	OverlayNone   = "none"
+)
+
+// ValidOverlay indique si o est une valeur d'overlay acceptable (vide = full).
+func ValidOverlay(o string) bool {
+	switch o {
+	case "", OverlayFull, OverlayBadges, OverlayNone:
+		return true
+	}
+	return false
+}
+
+// EffOverlay renvoie l'overlay effectif (full si vide).
+func (p Photo) EffOverlay() string {
+	if p.Overlay == "" {
+		return OverlayFull
+	}
+	return p.Overlay
+}
+
+// Valeurs par défaut d'une référence.
+const DefaultReferenceOpacity = 0.5
+
+// Reference est une image de calque superposée à une photo dans l'éditeur.
+//
+// Transform = [dx, dy, échelle, rotation°] : dx et dy en fraction de la largeur
+// et de la hauteur de la photo (coin haut-gauche de la référence), échelle
+// relative à « la référence ajustée à la largeur de la photo », rotation en
+// degrés (sens horaire) autour du centre de la référence. Absent = identité.
+type Reference struct {
+	File      string    `yaml:"file"` // relatif au fichier du secteur
+	Label     string    `yaml:"label,omitempty"`
+	Opacity   *float64  `yaml:"opacity,omitempty"` // 0..1, défaut 0,5
+	Transform []float64 `yaml:"transform,omitempty"`
+
+	Abs    string `yaml:"-"`
+	Width  int    `yaml:"-"`
+	Height int    `yaml:"-"`
+}
+
+// IdentityTransform est le calage par défaut d'une référence.
+var IdentityTransform = [4]float64{0, 0, 1, 0}
+
+// EffOpacity renvoie l'opacité effective (défaut 0,5).
+func (r Reference) EffOpacity() float64 {
+	if r.Opacity == nil {
+		return DefaultReferenceOpacity
+	}
+	return *r.Opacity
+}
+
+// EffTransform renvoie le calage effectif (identité si absent ou mal formé).
+func (r Reference) EffTransform() [4]float64 {
+	if len(r.Transform) != 4 {
+		return IdentityTransform
+	}
+	return [4]float64{r.Transform[0], r.Transform[1], r.Transform[2], r.Transform[3]}
 }
 
 // Aspect renvoie largeur/hauteur (1 si inconnu).
@@ -136,6 +212,56 @@ type Line struct {
 	Points [][2]float64 `yaml:"points"`
 	Belays []int        `yaml:"belays,omitempty"`
 	Label  *[2]float64  `yaml:"label,omitempty"`
+	// GradePos place la cotation écrite sur le tracé ; par défaut au milieu du tracé.
+	GradePos *[2]float64 `yaml:"grade_pos,omitempty"`
+	// NameOnLine écrit le nom de la voie le long du tracé (du pied vers le haut).
+	NameOnLine bool `yaml:"name,omitempty"`
+	// NameAt : centre du texte, en fraction de la longueur du tracé (défaut 0,62).
+	NameAt *float64 `yaml:"name_at,omitempty"`
+	// NameSide : left (défaut) | right | on — à gauche / à droite du trait, ou dessus.
+	NameSide string `yaml:"name_side,omitempty"`
+	// NameSize : facteur de taille du nom de cette voie (nil = 1), multiplié par
+	// ceux du thème et de la photo.
+	NameSize *float64 `yaml:"name_size,omitempty"`
+}
+
+// EffNameSize renvoie le facteur de taille du nom (1 si absent).
+func (l *Line) EffNameSize() float64 {
+	if l.NameSize == nil {
+		return 1
+	}
+	return *l.NameSize
+}
+
+// Valeurs par défaut de l'écriture du nom le long du tracé.
+const (
+	DefaultNameAt   = 0.62
+	DefaultNameSide = "left"
+)
+
+// ValidNameSide indique si s est un côté de nom valide (vide = défaut).
+func ValidNameSide(s string) bool {
+	switch s {
+	case "", "left", "right", "on":
+		return true
+	}
+	return false
+}
+
+// EffNameAt renvoie la position du nom (défaut DefaultNameAt).
+func (l *Line) EffNameAt() float64 {
+	if l.NameAt == nil {
+		return DefaultNameAt
+	}
+	return *l.NameAt
+}
+
+// EffNameSide renvoie le côté du nom (défaut DefaultNameSide).
+func (l *Line) EffNameSide() string {
+	if l.NameSide == "" {
+		return DefaultNameSide
+	}
+	return l.NameSide
 }
 
 // ShowCoverTitle indique si le titre doit être superposé à la couverture.

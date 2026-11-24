@@ -12,12 +12,29 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/puppetmaster/topos/internal/mdtypst"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
+	"github.com/puppetmaster/topos/internal/safefs"
 	"github.com/puppetmaster/topos/internal/theme"
 )
+
+// DefaultTypstTimeout est la durée maximale d'un appel à typst.
+const DefaultTypstTimeout = 5 * time.Minute
+
+func typstTimeout(rc *render.Context) time.Duration {
+	if rc.TypstTimeout > 0 {
+		return rc.TypstTimeout
+	}
+	if v := os.Getenv("TOPO_TYPST_TIMEOUT"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			return d
+		}
+	}
+	return DefaultTypstTimeout
+}
 
 // Renderer est le rendu PDF (via Typst).
 type Renderer struct{}
@@ -27,9 +44,15 @@ func (Renderer) Name() string { return "pdf" }
 
 // Render implémente render.Renderer.
 func (Renderer) Render(ctx context.Context, rc *render.Context) error {
-	if err := os.MkdirAll(rc.OutDir, 0o755); err != nil {
+	// build/pdf est recréé à chaque génération (comme build/site) : tout ce qui
+	// s'y trouvait, liens symboliques compris, est supprimé sans être suivi.
+	root, err := safefs.ResetDir(rc.OutDir)
+	if err != nil {
 		return err
 	}
+	defer func() { _ = root.Close() }() // rien en attente d'écriture
+	rc.Out = root
+	defer func() { rc.Out = nil }()
 	data, err := BuildData(rc)
 	if err != nil {
 		return err
@@ -38,7 +61,7 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(rc.OutDir, "data.json"), js, 0o644); err != nil {
+	if err := safefs.WriteFile(root, "data.json", js, 0o644); err != nil {
 		return err
 	}
 	// Gabarit(s) Typst du thème, aplatis à côté de data.json ; polices.
@@ -47,24 +70,47 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(rc.OutDir, filepath.Base(f)), b, 0o644); err != nil {
+		if err := safefs.WriteFile(root, filepath.Base(f), b, 0o644); err != nil {
 			return err
 		}
 	}
-	if err := rc.Theme.Export("fonts", rc.OutDir); err != nil {
+	if err := rc.Theme.Export("fonts", root); err != nil {
 		return err
 	}
 	typst, err := exec.LookPath("typst")
 	if err != nil {
 		return fmt.Errorf("typst introuvable dans le PATH (nécessaire pour le PDF) : %w", err)
 	}
+	// Dossiers de paquets vides : un gabarit de thème ne peut rien importer de local.
+	pkgs := ".packages"
+	for _, d := range []string{pkgs + "/local", pkgs + "/cache"} {
+		if err := safefs.MkdirAll(root, d, 0o755); err != nil {
+			return err
+		}
+	}
 	out := rc.Topo.Slug + ".pdf"
-	args := []string{"compile", "--root", rc.OutDir, "--font-path", filepath.Join(rc.OutDir, "fonts"), "--ignore-system-fonts", "topo.typ", out}
-	cmd := exec.CommandContext(ctx, typst, args...)
+	args := []string{
+		"compile", "--root", rc.OutDir, "--font-path", filepath.Join(rc.OutDir, "fonts"), "--ignore-system-fonts",
+		"--package-path", filepath.Join(rc.OutDir, pkgs, "local"),
+		"--package-cache-path", filepath.Join(rc.OutDir, pkgs, "cache"),
+		"topo.typ", out,
+	}
+	tctx, cancel := context.WithTimeout(ctx, typstTimeout(rc))
+	defer cancel()
+	cmd := exec.CommandContext(tctx, typst, args...)
 	cmd.Dir = rc.OutDir
+	// Typst n'a pas d'option « hors ligne » : les paquets @preview sont téléchargés
+	// au besoin. On le prive de réseau en le faisant passer par un proxy inexistant.
+	cmd.Env = append(os.Environ(),
+		"HTTP_PROXY=http://127.0.0.1:1", "HTTPS_PROXY=http://127.0.0.1:1", "ALL_PROXY=http://127.0.0.1:1",
+		"http_proxy=http://127.0.0.1:1", "https_proxy=http://127.0.0.1:1", "all_proxy=http://127.0.0.1:1",
+		"NO_PROXY=", "no_proxy=")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		if tctx.Err() == context.DeadlineExceeded {
+			return fmt.Errorf("typst compile : délai dépassé (%s) ; TOPO_TYPST_TIMEOUT ou --typst-timeout pour l'allonger", typstTimeout(rc))
+		}
 		return fmt.Errorf("typst compile : %w\n%s", err, stderr.String())
 	}
 	if s := strings.TrimSpace(stderr.String()); s != "" {
@@ -151,7 +197,20 @@ type Photo struct {
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
 	NoTitle bool   `json:"no_title"`
-	Lines   []Line `json:"lines"`
+	// Overlay : full | badges | none (ce que le gabarit dessine sur la photo).
+	Overlay string `json:"overlay"`
+	// TextScale : facteurs effectifs (thème × photo) de la taille des cotations,
+	// des noms et des pastilles ; 1 = taille de base. Le gabarit applique le
+	// facteur après les bornes min/max de la taille de base.
+	TextScale TextScale `json:"text_scale"`
+	Lines     []Line    `json:"lines"`
+}
+
+// TextScale : facteurs de taille du texte d'une photo.
+type TextScale struct {
+	Grade float64 `json:"grade"`
+	Name  float64 `json:"name"`
+	Badge float64 `json:"badge"`
 }
 
 // Illustration décorative.
@@ -165,14 +224,25 @@ type Illustration struct {
 
 // Line : tracé d'une voie (coordonnées normalisées ; segments = c1x c1y c2x c2y x y).
 type Line struct {
-	Num    string       `json:"num"`
-	Color  string       `json:"color"`
-	Text   string       `json:"text"`
-	Dotted bool         `json:"dotted"`
-	Start  [2]float64   `json:"start"`
-	Segs   [][6]float64 `json:"segs"`
-	Relays [][2]float64 `json:"relays"`
-	Label  [2]float64   `json:"label"`
+	Num      string       `json:"num"`
+	Color    string       `json:"color"`
+	Text     string       `json:"text"`
+	Dotted   bool         `json:"dotted"`
+	Start    [2]float64   `json:"start"`
+	Segs     [][6]float64 `json:"segs"`
+	Relays   [][2]float64 `json:"relays"`
+	Label    [2]float64   `json:"label"`
+	Grade    string       `json:"grade"`
+	GradePos [2]float64   `json:"grade_pos"`
+	// Nom écrit le long du tracé : texte, ligne de base (polyligne normalisée,
+	// dans le sens de lecture) et corps en fraction de la largeur de la photo.
+	// Absents : pas de nom. name_size est le corps de base (réduction automatique
+	// comprise, sans le facteur utilisateur), name_factor le facteur thème ×
+	// photo × voie à appliquer ensuite.
+	NameText   string       `json:"name_text,omitempty"`
+	NamePath   [][2]float64 `json:"name_path,omitempty"`
+	NameSize   float64      `json:"name_size,omitempty"`
+	NameFactor float64      `json:"name_factor,omitempty"`
 }
 
 // Route voie ; Desc est du balisage Typst (Markdown converti), le reste du texte brut.
@@ -203,18 +273,25 @@ type IndexEntry struct {
 // BuildData prépare les images et le modèle résolu pour Typst.
 func BuildData(rc *render.Context) (*Data, error) {
 	t := rc.Topo
-	img := filepath.Join(rc.OutDir, "img")
-	if err := os.RemoveAll(img); err != nil {
+	root := rc.Out
+	if root == nil {
+		var err error
+		if root, err = safefs.OpenDir(rc.OutDir); err != nil {
+			return nil, err
+		}
+		defer func() { _ = root.Close() }() // rien en attente d'écriture
+	}
+	if err := safefs.RemoveAll(root, "img"); err != nil {
 		return nil, err
 	}
-	// fichier PDF-prêt : max 3000 px de large, JPEG q85.
+	// fichier PDF-prêt : max 3000 px de large, JPEG q85. name ne contient que
+	// des identifiants validés (slug de secteur, id de photo).
 	prep := func(src, name string) (string, int, int, error) {
 		v, err := rc.Cache.Resize(src, 3000, 85)
 		if err != nil {
 			return "", 0, 0, err
 		}
-		dst := filepath.Join(img, name+".jpg")
-		if err := copyFile(dst, v.Path); err != nil {
+		if err := rc.Cache.CopyTo(root, "img/"+name+".jpg", v); err != nil {
 			return "", 0, 0, err
 		}
 		return "img/" + name + ".jpg", v.Width, v.Height, nil
@@ -232,18 +309,17 @@ func BuildData(rc *render.Context) (*Data, error) {
 	}
 	keys := append(t.System.Bands(), "?")
 	for _, k := range keys {
-		c := rc.Theme.BandColor(k)
-		d.Bands = append(d.Bands, Band{k, c, theme.TextOn(c)})
+		d.Bands = append(d.Bands, Band{k, rc.Theme.BandColor(k), rc.Theme.BandText(k)})
 	}
 	if t.Cover != "" {
-		f, _, _, err := prep(filepath.Join(t.Dir, t.Cover), "cover")
+		f, _, _, err := prep(t.CoverAbs, "cover")
 		if err != nil {
 			return nil, err
 		}
 		d.Cover = f
 	}
 	if t.Panorama != nil {
-		f, w, h, err := prep(filepath.Join(t.Dir, t.Panorama.Image), "panorama")
+		f, w, h, err := prep(t.Panorama.Abs, "panorama")
 		if err != nil {
 			return nil, err
 		}
@@ -257,6 +333,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 
 	unknownOpener := labels(t.Lang)["unknown"]
 	for _, s := range t.Sectors {
+		if !model.ValidSlug(s.Slug) {
+			return nil, fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
+		}
 		ds := Sector{
 			Name: s.Name, Slug: s.Slug, Description: mdtypst.Blocks(s.Description),
 			Approach: mdtypst.Inline(s.Approach), Orientation: s.Orientation, NumRoutes: len(s.Routes),
@@ -267,20 +346,33 @@ func BuildData(rc *render.Context) (*Data, error) {
 		}
 		for i := range s.Photos {
 			p := &s.Photos[i]
+			if !model.ValidID(p.ID) {
+				return nil, fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, p.ID)
+			}
 			f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", s.Slug, p.ID))
 			if err != nil {
 				return nil, err
 			}
-			dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Lines: []Line{}}
+			dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Lines: []Line{}}
+			sc := render.PhotoScales(rc.Theme, p)
+			dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
 			for _, lv := range render.Lines(rc, s, p) {
 				l := Line{Num: lv.Route.Num, Color: lv.Color, Text: lv.TextColor, Dotted: lv.Dotted,
-					Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: [][2]float64{}}
+					Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: [][2]float64{},
+					Grade: lv.Grade, GradePos: [2]float64{lv.GradePos.X, lv.GradePos.Y}}
 				l.Start = [2]float64{lv.Segs[0].P0.X, lv.Segs[0].P0.Y}
 				for _, sg := range lv.Segs {
 					l.Segs = append(l.Segs, [6]float64{sg.C1.X, sg.C1.Y, sg.C2.X, sg.C2.Y, sg.P1.X, sg.P1.Y})
 				}
 				for _, r := range lv.Relays {
 					l.Relays = append(l.Relays, [2]float64{r.X, r.Y})
+				}
+				if lv.NameText != "" && len(lv.NamePath) >= 2 {
+					l.NameText, l.NameFactor = lv.NameText, lv.NameFactor
+					l.NameSize = render.NameFontSize * lv.NameScale / lv.NameFactor
+					for _, q := range lv.NamePath {
+						l.NamePath = append(l.NamePath, [2]float64{q.X, q.Y})
+					}
 				}
 				dp.Lines = append(dp.Lines, l)
 			}
@@ -305,7 +397,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 			}
 			dr := Route{
 				Num: r.Num, Name: r.Name, Grade: g,
-				Band: r.Parsed.Band, Color: color, Text: theme.TextOn(color),
+				Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
 				Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status,
 			}
 			ds.Routes = append(ds.Routes, dr)
@@ -339,17 +431,6 @@ func meta(r *model.Route) string {
 		parts = append(parts, "fermée")
 	}
 	return strings.Join(parts, " · ")
-}
-
-func copyFile(dst, src string) error {
-	b, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(dst, b, 0o644)
 }
 
 var ccRe = regexp.MustCompile(`(?i)^CC[ -]((?:BY|NC|SA|ND)(?:[- ](?:NC|SA|ND))*)[ -](\d\.\d)$`)

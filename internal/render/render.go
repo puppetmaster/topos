@@ -4,6 +4,9 @@ package render
 
 import (
 	"context"
+	"os"
+	"strings"
+	"time"
 
 	"github.com/puppetmaster/topos/internal/geom"
 	"github.com/puppetmaster/topos/internal/imgproc"
@@ -16,8 +19,13 @@ type Context struct {
 	Topo   *model.Topo
 	Theme  *theme.Theme
 	OutDir string // dossier de sortie du rendu (ex. build/pdf)
-	Cache  *imgproc.Cache
-	Logf   func(format string, a ...any)
+	// Out est la racine (os.Root) de OutDir : toutes les écritures y passent,
+	// sans suivre de lien symbolique. Le rendu la crée (vidée) s'il ne la reçoit pas.
+	Out   *os.Root
+	Cache *imgproc.Cache
+	Logf  func(format string, a ...any)
+	// TypstTimeout borne l'appel à typst (0 : TOPO_TYPST_TIMEOUT ou 5 minutes).
+	TypstTimeout time.Duration
 }
 
 // Renderer produit une sortie à partir d'un topo.
@@ -35,39 +43,165 @@ type LineView struct {
 	Segs      []geom.Bezier
 	Relays    []geom.Point
 	Label     geom.Point // centre de la pastille numérotée
+	Grade     string     // cotation écrite sur le tracé (« ? » si inconnue)
+	GradePos  geom.Point // centre de la cotation
+	// Nom écrit le long du tracé (NameText vide : aucun).
+	NameText  string
+	NamePath  []geom.Point // ligne de base du texte, dans le sens de lecture
+	NameScale float64      // taille du texte relative à NameFontSize (facteur × réduction auto)
+	// NameFactor : part de NameScale choisie par l'utilisateur (thème × photo ×
+	// voie) ; NameScale / NameFactor est la réduction automatique (≤ 1).
+	NameFactor float64
+	// GradeScale, BadgeScale : facteurs effectifs (thème × photo) de la taille
+	// des cotations et des pastilles numérotées.
+	GradeScale, BadgeScale float64
+}
+
+// Scales : facteurs effectifs de taille du texte d'une photo (thème × photo ;
+// 0 = 1). Name est le facteur des noms avant celui de la voie (LineInput.NameSize).
+type Scales struct{ Grade, Name, Badge float64 }
+
+func one(v float64) float64 {
+	if v > 0 {
+		return v
+	}
+	return 1
+}
+
+// PhotoScales renvoie les facteurs effectifs de la photo p : ceux du thème
+// multipliés par ceux de la photo.
+func PhotoScales(th *theme.Theme, p *model.Photo) Scales {
+	ps := p.TextScale.Eff()
+	return Scales{
+		Grade: one(th.Text.Grade) * ps.Grade,
+		Name:  one(th.Text.Name) * ps.Name,
+		Badge: one(th.Text.Badge) * ps.Badge,
+	}
+}
+
+// LineInput décrit un tracé tel qu'il est écrit dans le YAML (ou saisi dans
+// l'éditeur) : de quoi calculer sa géométrie finale.
+type LineInput struct {
+	Points   [][2]float64
+	Label    *[2]float64 // position imposée de la pastille, ou nil
+	Grade    string      // cotation de la voie (vide : « ? »)
+	GradePos *[2]float64 // position imposée de la cotation, ou nil
+	// Nom écrit le long du tracé : texte (vide : désactivé), centre en fraction
+	// de la longueur (0 : défaut) et côté (left|right|on, vide : left).
+	NameText string
+	NameAt   float64
+	NameSide string
+	// NameSize : facteur de taille du nom propre à la voie (0 = 1), multiplié
+	// par Scales.Name.
+	NameSize float64
+}
+
+// LineGeom est la géométrie d'un tracé : béziers lissés, centre de la
+// pastille et de la cotation.
+type LineGeom struct {
+	Segs     []geom.Bezier
+	Label    geom.Point
+	Grade    string
+	GradePos geom.Point
+	// Nom le long du tracé : voir LineView.
+	NameText  string
+	NamePath  []geom.Point
+	NameScale float64
+	// NameFactor, GradeScale, BadgeScale : voir LineView.
+	NameFactor, GradeScale, BadgeScale float64
+}
+
+// Layout calcule la géométrie de tous les tracés d'une photo (aspect =
+// largeur/hauteur) : lissage, pastilles, et placement des cotations qui évite
+// les chevauchements entre elles. C'est la seule implémentation : le PDF, le
+// site et l'éditeur l'appellent. sc donne les facteurs de taille du texte
+// (thème × photo, voir PhotoScales) : les boîtes d'encombrement des cotations,
+// des pastilles et des noms les utilisent. Le résultat est indexé comme in ; les tracés
+// de moins de 2 points ont une géométrie vide (Segs nil) et sont ignorés.
+func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
+	sc = Scales{Grade: one(sc.Grade), Name: one(sc.Name), Badge: one(sc.Badge)}
+	out := make([]LineGeom, len(in))
+	var views []LineView
+	var fixed []bool // cotation placée à la main (grade_pos) ?
+	var idx []int
+	var obs []box // encombrement des noms écrits le long des tracés
+	for i, l := range in {
+		if len(l.Points) < 2 {
+			continue
+		}
+		pts := make([]geom.Point, len(l.Points))
+		for j, q := range l.Points {
+			pts[j] = geom.Point{X: q[0], Y: q[1]}
+		}
+		lv := LineView{Segs: geom.SmoothAspect(pts, aspect), Label: pts[0], Grade: l.Grade}
+		if lv.Grade == "" {
+			lv.Grade = "?"
+		}
+		// cotation au milieu visuel du tracé, sauf position imposée
+		lv.GradePos = geom.PointAlong(lv.Segs, 0.5, aspect)
+		if l.GradePos != nil {
+			lv.GradePos = geom.Point{X: l.GradePos[0], Y: l.GradePos[1]}
+		}
+		if l.Label != nil {
+			lv.Label = geom.Point{X: l.Label[0], Y: l.Label[1]}
+		}
+		views = append(views, lv)
+		obs = append(obs, nameAlong(&views[len(views)-1], l, aspect, sc.Name*one(l.NameSize))...)
+		fixed = append(fixed, l.GradePos != nil)
+		idx = append(idx, i)
+	}
+	placeGrades(views, fixed, aspect, obs, sc)
+	for k, lv := range views {
+		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Grade: lv.Grade, GradePos: lv.GradePos,
+			NameText: lv.NameText, NamePath: lv.NamePath, NameScale: lv.NameScale, NameFactor: lv.NameFactor,
+			GradeScale: sc.Grade, BadgeScale: sc.Badge}
+	}
+	return out
+}
+
+func nameText(r *model.Route) string {
+	if r.Line == nil || !r.Line.NameOnLine {
+		return ""
+	}
+	return strings.TrimSpace(r.Name)
 }
 
 // Lines calcule les tracés des voies du secteur portés par la photo.
 func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
-	var out []LineView
+	var routes []*model.Route
+	var in []LineInput
 	for _, r := range s.Routes {
 		l := r.Line
 		if l == nil || l.Photo != p.ID || len(l.Points) < 2 {
 			continue
 		}
-		pts := make([]geom.Point, len(l.Points))
-		for i, q := range l.Points {
-			pts[i] = geom.Point{X: q[0], Y: q[1]}
-		}
-		color := rc.Theme.BandColor(r.Parsed.Band)
+		routes = append(routes, r)
+		in = append(in, LineInput{Points: l.Points, Label: l.Label, Grade: r.Grade, GradePos: l.GradePos,
+			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize()})
+	}
+	var out []LineView
+	for i, g := range Layout(in, p.Aspect(), PhotoScales(rc.Theme, p)) {
+		r := routes[i]
+		l := r.Line
 		lv := LineView{
 			Route:     r,
-			Color:     color,
-			TextColor: theme.TextOn(color),
+			Color:     rc.Theme.BandColor(r.Parsed.Band),
+			TextColor: rc.Theme.BandText(r.Parsed.Band),
 			Dotted:    r.IsProject(),
-			Segs:      geom.SmoothAspect(pts, p.Aspect()),
-			Label:     pts[0],
+			Segs:      g.Segs,
+			Label:     g.Label,
+			Grade:     g.Grade,
+			GradePos:  g.GradePos,
+			NameText:  g.NameText, NamePath: g.NamePath, NameScale: g.NameScale, NameFactor: g.NameFactor,
+			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
 		}
-		if l.Label != nil {
-			lv.Label = geom.Point{X: l.Label[0], Y: l.Label[1]}
-		}
-		seen := map[int]bool{len(pts) - 1: true}
+		seen := map[int]bool{len(l.Points) - 1: true}
 		for _, b := range l.Belays {
 			seen[b] = true
 		}
-		for i := range pts {
-			if seen[i] {
-				lv.Relays = append(lv.Relays, pts[i])
+		for j, q := range l.Points {
+			if seen[j] {
+				lv.Relays = append(lv.Relays, geom.Point{X: q[0], Y: q[1]})
 			}
 		}
 		out = append(out, lv)

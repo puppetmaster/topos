@@ -4,7 +4,20 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 )
+
+var (
+	idRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+	slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,127}$`)
+)
+
+// ValidID indique si id est un identifiant de photo acceptable : il sert à
+// construire des noms de fichiers et ne doit jamais contenir de séparateur.
+func ValidID(id string) bool { return idRe.MatchString(id) }
+
+// ValidSlug indique si s est un identifiant de secteur acceptable (nom de fichier, URL).
+func ValidSlug(s string) bool { return slugRe.MatchString(s) }
 
 // Issue est un problème détecté par Check.
 type Issue struct {
@@ -37,12 +50,12 @@ func (t *Topo) Check() []Issue {
 		}
 	}
 	if t.Cover != "" {
-		exists("topo.yaml", filepath.Join(t.Dir, t.Cover))
+		exists("topo.yaml", t.CoverAbs)
 	} else {
 		warnf("topo.yaml", "pas de cover")
 	}
 	if t.Panorama != nil {
-		exists("topo.yaml", filepath.Join(t.Dir, t.Panorama.Image))
+		exists("topo.yaml", t.Panorama.Abs)
 	}
 	switch t.PDF.Paper {
 	case "a4", "a5":
@@ -63,6 +76,9 @@ func (t *Topo) Check() []Issue {
 		if s.Name == "" {
 			errf(where, "name est obligatoire")
 		}
+		if !ValidSlug(s.Slug) {
+			errf(where, "identifiant de secteur %q invalide (a-z, 0-9 et « - » ; donnez un name ou renommez le fichier)", s.Slug)
+		}
 		if prev, dup := slugs[s.Slug]; dup {
 			errf(where, "identifiant de secteur %q déjà utilisé par %s", s.Slug, prev)
 		}
@@ -71,12 +87,45 @@ func (t *Topo) Check() []Issue {
 		for _, p := range s.Photos {
 			if p.ID == "" {
 				errf(where, "photo %s sans id", p.File)
+			} else if !ValidID(p.ID) {
+				errf(where, "photo id %q invalide (attendu : a-z, 0-9, « _ » et « - », 64 caractères au plus, commençant par une lettre ou un chiffre)", p.ID)
 			}
 			if ids[p.ID] {
 				errf(where, "photo id %q en double", p.ID)
 			}
 			ids[p.ID] = true
 			exists(where, p.Abs)
+			if !ValidOverlay(p.Overlay) {
+				errf(where, "photo %q : overlay %q inconnu (full|badges|none)", p.ID, p.Overlay)
+			}
+			if ts := p.TextScale; ts != nil {
+				for _, f := range []struct {
+					k string
+					v float64
+				}{{"grade", ts.Grade}, {"name", ts.Name}, {"badge", ts.Badge}} {
+					if !ValidTextScale(f.v) {
+						errf(where, "photo %q : text_scale.%s %v hors de [%v, %v]", p.ID, f.k, f.v, MinTextScale, MaxTextScale)
+					}
+				}
+			}
+			for j, ref := range p.References {
+				rwh := fmt.Sprintf("%s photo %q référence %d", where, p.ID, j+1)
+				if ref.File == "" {
+					errf(rwh, "référence sans file")
+				} else if _, err := os.Stat(ref.Abs); err != nil {
+					errf(rwh, "image de référence introuvable : %s", ref.Abs)
+				}
+				if o := ref.EffOpacity(); !(o >= 0 && o <= 1) {
+					errf(rwh, "référence : opacity %v hors [0,1]", o)
+				}
+				if ref.Transform != nil {
+					if len(ref.Transform) != 4 {
+						errf(rwh, "référence : transform doit contenir 4 nombres [dx, dy, échelle, rotation]")
+					} else if sc := ref.Transform[2]; !(sc > 0) {
+						errf(rwh, "référence : échelle de transform %v doit être > 0", sc)
+					}
+				}
+			}
 		}
 		for _, il := range s.Illustrations {
 			exists(where, il.Abs)
@@ -129,6 +178,15 @@ func (t *Topo) Check() []Issue {
 			}
 			if l.Label != nil && (l.Label[0] < 0 || l.Label[0] > 1 || l.Label[1] < 0 || l.Label[1] > 1) {
 				errf(rw, "line.label hors [0,1]")
+			}
+			if l.NameAt != nil && !(*l.NameAt > 0 && *l.NameAt < 1) {
+				errf(rw, "line.name_at %v hors de ]0,1[", *l.NameAt)
+			}
+			if l.NameSize != nil && !ValidTextScale(*l.NameSize) {
+				errf(rw, "line.name_size %v hors de [%v, %v]", *l.NameSize, MinTextScale, MaxTextScale)
+			}
+			if !ValidNameSide(l.NameSide) {
+				errf(rw, "line.name_side %q inconnu (left|right|on)", l.NameSide)
 			}
 		}
 	}
