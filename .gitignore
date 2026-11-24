@@ -7,3 +7,4 @@ coverage.out
 coverage.html
 .task/
 *.pid
+__pycache__/

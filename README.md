@@ -305,3 +305,5 @@ Les tâches courantes passent par [Task](https://taskfile.dev) (`task` pour la l
 | `task release VERSION=v0.1.0` | tag, binaires multi-plateformes, release GitHub |
 
 Images redimensionnées mises en cache dans `build/.cache`.
+
+Migration des anciens topos Typst/Inkscape (« shiroa ») : scripts Python dans [`tools/shiroa/`](tools/shiroa/README.md) (photo propre, tracés vectoriels et voies du CSV vers un secteur YAML).
