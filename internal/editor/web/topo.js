@@ -432,8 +432,7 @@ PAGES['_topo'] = async function topoPage() {
   function refreshUI() {
     PV.notify();
     const d = dirty();
-    el.status.textContent = saving ? 'Enregistrement…' : d ? '● Modifications non enregistrées' : '✓ Enregistré';
-    el.status.className = 'status ' + (d ? 'dirty' : 'ok');
+    setStatus(el.status, saving ? 'saving' : d ? 'dirty' : 'ok');
     const bad = Object.keys(errs).length > 0;
     el.save.disabled = saving || !d || bad;
     el.save.title = bad ? 'Corrigez les champs en erreur' : 'Enregistrer (Ctrl+S)';
@@ -521,24 +520,18 @@ PAGES['_topo'] = async function topoPage() {
   });
 
   // ----- page -----
-  el.status = h('span', { class: 'status', 'aria-live': 'polite' });
-  el.undo = h('button', { class: 'btn', title: 'Annuler (Ctrl+Z hors d\'un champ)', onclick: undo }, '↶ Annuler');
-  el.redo = h('button', { class: 'btn', title: 'Rétablir (Ctrl+Maj+Z)', onclick: redo }, '↷ Rétablir');
-  el.save = h('button', { class: 'btn primary', onclick: save }, 'Enregistrer');
+  el.status = statusEl();
+  el.undo = undoBtn(undo);
+  el.redo = redoBtn(redo);
+  el.save = saveBtn(save);
   el.banner = h('div');
   el.body = h('div', { class: 'topobody' });
-  app.replaceChildren(h('div', { class: 'topopage' },
-    h('header', { class: 'tophead' },
-      h('h1', null, meta.title),
-      navBar('topo', guard),
-      h('span', { class: 'sp' }), el.status, el.undo, el.redo,
-      h('a', { class: 'btn', href: previewURL('/'), target: '_blank', rel: 'noopener' }, 'Aperçu du site'),
-      topo.pdf ? h('a', { class: 'btn', href: previewURL('/topo.pdf'), target: '_blank', rel: 'noopener' }, 'PDF') : null,
-      PV.attach({ scope: () => 'front', draft: pvDraft }),
-      el.save),
-    el.banner,
-    topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
-    el.body));
+  app.replaceChildren(h('div', { class: 'shell' },
+    appHeader({ active: 'topo', guard, status: el.status, undo: el.undo, redo: el.redo, pv: PV.attach({ scope: () => 'front', draft: pvDraft }), save: el.save }),
+    h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
+      el.banner,
+      topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
+      el.body))));
   buildBody(); validate(); refreshUI();
   document.title = 'Topo — éditeur';
 };

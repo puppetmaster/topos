@@ -31,7 +31,7 @@ const PV = (function () {
   function layout() {
     document.documentElement.style.setProperty('--pvw', st.open && cfg ? width() + 'px' : '0px');
     document.body.classList.toggle('pv-open', !!(st.open && cfg));
-    if (btn) { btn.setAttribute('aria-pressed', String(st.open)); btn.classList.toggle('on', st.open); }
+    if (btn) btn.setAttribute('aria-pressed', String(st.open));
   }
 
   function setBusy(b) {
@@ -177,7 +177,8 @@ const PV = (function () {
       cfg = c;
       if (!pane) build();
       el.scope.textContent = SCOPE_NOTE[c.scope().split(':')[0]] || '';
-      btn = h('button', { class: 'btn pvtoggle', title: 'Aperçu PDF fidèle du brouillon (P)', 'aria-pressed': String(st.open), onclick: () => open(!st.open) }, 'Aperçu PDF');
+      btn = ibtn('▤', 'Aperçu PDF', { c: 'c3 pvtoggle', title: 'Aperçu PDF fidèle du brouillon (P)', onclick: () => open(!st.open) });
+      btn.setAttribute('aria-pressed', String(st.open));
       layout();
       if (st.open) { pane.hidden = false; render(false); }
       return btn;

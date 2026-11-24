@@ -314,6 +314,15 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   `model.TrashSector`, le nom exact du secteur est exigé). L'ordre vit dans `sectors:` de `topo.yaml`
   (`model.SaveTopoOrder` : édition `yaml.Node`, `.bak`, écriture atomique, conflit par date de modification
   `topo_mtime`) ; création/suppression tiennent la liste à jour si elle existe. Tout passe par le verrou de `topo.yaml`.
+- *Composants communs* (`edit.js`, avant les pages) : `appHeader()` construit l'en-tête de **toutes** les pages (marque,
+  onglets, contrôles de la page, état, annuler/rétablir, voir le site, aperçu PDF, enregistrer, aide) ; `ibtn()`/`ilink()`
+  font des boutons icône + libellé dont le libellé se replie par *container query* sur la largeur de l'en-tête
+  (classes `c1`…`c4`, `.appbar` dans `edit.css`) ; `statusEl()`/`setStatus()` l'indicateur d'état ; `kebab()` le menu ⋯ ;
+  `toggleHelp()` l'aide, commune à toutes les pages (`HELP_COMMON`, complétée par `HELP_SECTOR` sur un secteur). Les
+  pages à défilement utilisent `.shell` > `.pagescroll` > `.pagewrap` (largeur maximale commune, 88 rem). Éditeur de secteur :
+  barre sous la photo (`.stagebar`), colonne de droite en onglets ARIA (`showTab`, `TABS`), onglet Voies = liste
+  filtrable (`visibleRoutes`) ou fiche (`syncRoutesView`). Jetons d'espacement `--s1…--s6`, rayons `--r-sm/--r/--radius`,
+  hauteurs `--ctl-h`; couleurs de texte sur fond d'alerte `--on-danger/--on-warn` (contraste vérifié clair et sombre).
 - *Navigation* : `NAV` / `PAGES` dans `edit.js`. Une page = une entrée de `NAV` + une fonction dans `PAGES['_nom']`
   (URL `/edit/_nom`, préfixe `_` réservé : jamais un identifiant de secteur).
 

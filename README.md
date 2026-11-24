@@ -34,13 +34,28 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
   démarrage). Le JavaScript d'un thème tourne sur l'origine de l'aperçu et ne peut donc pas appeler l'éditeur.
 - **Aperçu** : le site est reconstruit à chaque modification d'un fichier du topo (surveillance toutes les
   500 ms, `build/` ignoré) et les pages ouvertes se rechargent seules.
-- **Éditeur** (`/edit`) : une barre de navigation en haut (onglets « Secteurs », « Topo » et « Apparence »),
-  puis le choix d'un secteur, la photo en grand à gauche et les voies à droite (pastille de cotation, repère « ∅ »
-  si la voie n'a pas de tracé). Les tracés sont lissés par le serveur avec le même code que le PDF et le site.
+- **En-tête commun** (toutes les pages, toujours dans le même ordre) : nom du topo, onglets « Secteurs », « Topo » et
+  « Apparence », contrôles de la page (sur un secteur : choix du secteur, de la photo et « + Photo »), état
+  (« Enregistré » / « Non enregistré »), Annuler / Rétablir, **Voir le site** (aperçu du site, nouvel onglet),
+  « Télécharger le PDF » (avec `--pdf`), **Aperçu PDF** (bouton à bascule, enfoncé quand le panneau est ouvert),
+  **Enregistrer** et « ? » (aide : raccourcis, `?` sur toutes les pages). Sur les fenêtres étroites, les libellés se
+  replient progressivement en icônes (infobulle et nom accessible conservés) ; l'en-tête ne passe sur deux lignes que si
+  la place manque vraiment (aperçu PDF ouvert sur une petite fenêtre).
+- **Accueil** (`/edit`) : résumé du topo (titre, nombre de secteurs, de voies, de voies tracées, de photos ; liens
+  « Modifier le topo », « Télécharger le PDF »), puis une carte par secteur : photo, nombre de voies
+  et de photos, barre « 12/12 voies tracées » (rapport voies tracées / voies du secteur) et menu **⋯** (« Monter »,
+  « Descendre », « Supprimer… » ; la suppression demande de taper le nom). Sans secteur : « Créer votre premier secteur ».
+- **Éditeur de secteur** (`/edit/<secteur>`) : la photo en grand à gauche, avec sous elle une barre fine (zoom, saisie
+  d'un numéro, avertissements, indication du mode : rien ne recouvre la photo), et à droite cinq **onglets** (une seule
+  zone de défilement par onglet, comptes sur les onglets : voies, photos, illustrations, références de la photo). Les tracés sont lissés par le serveur avec le même code que le PDF et le site.
   Le formulaire de la voie couvre num, nom, cotation, description, ouvreurs, statut, longueur et **longueurs**
   (grande voie : liste de cotation + longueur en m, ajout / retrait / ordre ; chaque cotation est lue avec le système
   de cotation du topo et colorée comme celle de la voie ; une cotation illisible est refusée à l'enregistrement).
-  La colonne de droite a des panneaux repliables :
+  Les onglets de la colonne de droite :
+  - **Voies** (onglet par défaut) : liste filtrable (champ « Filtrer » : numéro, nom ou cotation, sans tenir compte de
+    la casse ni des accents ; `/` y place le curseur ; `Entrée` ouvre la première voie trouvée), avec pastille de
+    cotation et repère « ∅ » si la voie n'a pas de tracé. Choisir une voie remplace la liste par sa **fiche** (« ← Toutes
+    les voies » ou `Échap` pour revenir, ‹ › pour passer à la voie voisine) ;
   - **Secteur** : nom (le fichier n'est pas renommé, l'adresse `/edit/<secteur>` non plus), approche, orientation
     (N, NE, E, SE, S, SO, O, NO suggérées, texte libre), description Markdown, superposition, taille du texte, et la
     **gestion des secteurs** (voir plus bas) ;
@@ -60,7 +75,7 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
   (`Ctrl+Z`), signalé « non enregistré », écrit en une fois par `Ctrl+S` (approche, orientation, photos : légende, crédit,
   `no_title`, ordre, retrait ; illustrations ; longueurs), commentaires et champs inconnus conservés. Les envois d'images
   (`+ Photo`, remplacement) sont immédiats ; une illustration ou une référence envoyée n'entre dans le YAML qu'à l'enregistrement.
-- **Gestion des secteurs** (page « Secteurs » : boutons sur chaque carte, ou panneau « Secteur » de l'éditeur) : actions
+- **Gestion des secteurs** (page « Secteurs » : menu ⋯ de chaque carte, ou onglet « Secteur » de l'éditeur) : actions
   **immédiates**, hors annulation, chacune confirmée et refusée tant que le secteur ouvert a des modifications non
   enregistrées (l'éditeur propose d'enregistrer d'abord). *Nouveau secteur* : crée `sectors/NN-nom.yaml` (secteur vide,
   `NN` = plus grand numéro + 1, même code que `topo new-sector`). *Réordonner* : écrit la liste `sectors:` de `topo.yaml`
@@ -100,12 +115,14 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
 - **Page « Apparence »** (`/edit/_theme`) : couleurs, tailles de texte et polices du thème, avec un **aperçu en direct** (tracés
   fictifs, un par bande, avec pastille numérotée, cotation et nom écrits en couleur de bande avec halo, pastilles de
   la liste des voies, page d'exemple du PDF) qui suit chaque réglage avant l'enregistrement. On y règle, par bande de
-  cotation (plus « ? »), le fond et le texte (couleur ou « auto » = blanc/noir le plus lisible) avec le **rapport de
-  contraste WCAG** (avertissement sous 4,5:1) ; le texte, le texte secondaire, le fond, l'accent et la pastille de date ;
+  cotation (plus « ? », bandes affichées en grille de deux colonnes sur grand écran), le fond et le texte (couleur ou « auto » = blanc/noir le plus lisible) avec le **rapport de
+  contraste WCAG** (avertissement sous 4,5:1, avec un bouton « Utiliser du texte noir / blanc » qui fixe le texte à la
+  couleur la plus lisible sur le fond de la bande) ; le texte, le texte secondaire, le fond, l'accent et la pastille de date ;
   les tailles `text` (cotations, noms, pastilles, de 0,3 à 3 ; chaque photo (`text_scale`) et chaque voie (`name_size`)
   les multiplient) ; les polices des titres et du texte, limitées à celles que le site **et** le PDF peuvent utiliser
   (thème embarqué + `fonts/` du thème du topo). Chaque réglage a son « réinitialiser » (retire la surcharge : retour au
-  thème par défaut). L'enregistrement (`Ctrl+S`, annuler/rétablir, avertissement avant de quitter, bandeau de conflit)
+  thème par défaut). Un bandeau en une phrase dit si le thème est le thème par défaut, un thème local ou en lecture
+  seule ; les chemins techniques (`theme/theme.yaml`, `theme: theme`) sont dans son lien « Détails ». L'enregistrement (`Ctrl+S`, annuler/rétablir, avertissement avant de quitter, bandeau de conflit)
   n'écrit que des **surcharges**, dans un thème local du topo : sans `theme:` (ou avec `default`), la première
   sauvegarde crée `<topo>/theme/theme.yaml` (seules les valeurs modifiées) et ajoute `theme: theme` à `topo.yaml` ;
   si le topo a déjà un dossier de thème, son `theme.yaml` est modifié sur place (commentaires conservés, `.bak`).
@@ -125,12 +142,12 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
 | clic droit, `Suppr`, `←` (retour arrière) | retirer le point survolé ou sélectionné |
 | `B` | relais oui/non sur le point survolé ou sélectionné (le dernier point est toujours un relais) |
 | `Maj`+`B` | type de relais suivant sur ce point (voir « Types de relais ») ; liste « Type de relais » dans le formulaire quand un relais est sélectionné |
-| numéro puis `Entrée` | sélectionner une voie ; `↑`/`↓` : voie précédente/suivante |
+| numéro puis `Entrée` | sélectionner une voie ; `↑`/`↓` : voie précédente/suivante ; `/` : filtrer la liste des voies |
 | `Alt`+clic sur un tracé | sélectionner cette voie |
 | `Échap` | désélectionner (point, puis voie) |
 | molette ; glisser sur la photo, `Maj`+molette (aussi `Espace`+glisser, bouton du milieu) | zoom ; déplacement de la photo (un simple clic sans bouger ajoute un point) |
 | `F`, `+`, `-` | ajuster, zoomer, dézoomer |
-| `H` | masquer / afficher tous les tracés, pastilles et cotations (pour comparer avec la photo ; affichage seulement, non enregistré ; indicateur dans la barre du haut) |
+| `H` | masquer / afficher tous les tracés, pastilles et cotations (pour comparer avec la photo ; affichage seulement, non enregistré ; indicateur « Tracés masqués » dans la barre sous la photo, cliquable) |
 | `V` | afficher / masquer l'image de référence |
 | `C` (maintenu) | référence à 100 % d'opacité, pour comparer ; relâcher restaure |
 | `[`, `]` | opacité de la référence −0,1 / +0,1 |
@@ -138,6 +155,7 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
 | `Ctrl+Z`, `Ctrl+Maj+Z` | annuler, rétablir (historique de la session) |
 | `Ctrl+S` | enregistrer |
 | `P` | afficher / masquer l'**aperçu PDF** fidèle du brouillon (voir ci-dessous ; aussi sur les pages Topo et Apparence) |
+| `?` | afficher / masquer l'aide des raccourcis (toutes les pages de l'éditeur) |
 | `?` | aide des raccourcis |
 
 ### Images de référence
@@ -160,7 +178,7 @@ photos:
 « la référence ajustée à la largeur de la photo » ; la rotation (degrés, sens horaire) se fait autour du
 centre de la référence. `topo check` signale un fichier manquant, une opacité hors de [0,1] ou une échelle ≤ 0.
 
-Dans l'éditeur, le panneau « Référence » de la colonne de droite permet de choisir la référence de la photo
+Dans l'éditeur, l'onglet « Référence » de la colonne de droite permet de choisir la référence de la photo
 courante (ou « Aucune »), régler l'opacité, la masquer, **importer** une image (JPEG/PNG/WebP/GIF, copiée dans
 `images/refs/`), la **retirer** (du YAML seulement, le fichier est conservé) ou réinitialiser son calage.
 La référence est dessinée entre la photo et les tracés, qui restent au premier plan et modifiables.
@@ -217,8 +235,8 @@ mon-topo/ topo.yaml  intro.md  sectors/01-xxx.yaml  images/
   n'apparaissent, pour la seule voie concernée, qu'au survol, au toucher ou au focus d'une voie de la liste (et
   au survol d'une pastille en mode `badges`). Sans JavaScript, rien n'est affiché ; les filtres de cotation ne
   révèlent rien. Dans l'**éditeur**, les tracés sont toujours dessinés (ils doivent rester modifiables) ; le
-  panneau « Secteur » a un sélecteur « Superposition » (annulable, enregistré par `Ctrl+S`) et un avertissement
-  « Tracés masqués dans le PDF et le site » quand l'overlay n'est pas `full`. `topo check` refuse toute autre valeur.
+  onglet « Secteur » a un sélecteur « Superposition » (annulable, enregistré par `Ctrl+S`) et un avertissement
+  « Tracés masqués dans le PDF et le site » (dans la barre sous la photo) quand l'overlay n'est pas `full`. `topo check` refuse toute autre valeur.
 - **Taille du texte sur les tracés** (cotations, noms, pastilles numérotées) : des **facteurs multiplicatifs** (1 = taille
   de base, bornes 0,3 à 3), à trois niveaux ; le plus précis l'emporte et les facteurs se multiplient
   (thème × photo × voie, la voie ne portant que le nom).
@@ -237,7 +255,7 @@ mon-topo/ topo.yaml  intro.md  sectors/01-xxx.yaml  images/
   ```
   Les boîtes d'encombrement (cotations, pastilles, noms) et l'écart du nom au trait suivent la taille réelle : les
   cotations s'écartent comme avant, un nom trop long pour son tracé rétrécit toujours. `topo check` refuse un facteur hors de
-  [0,3 ; 3] ; le thème est refusé au chargement. Dans l'**éditeur**, le panneau « Secteur » a un groupe « Taille du texte » (trois
+  [0,3 ; 3] ; le thème est refusé au chargement. Dans l'**éditeur**, l'onglet « Secteur » a un groupe « Taille du texte » (trois
   curseurs, 0,3 à 3 par pas de 0,05, bouton ⟲ pour revenir à 1) et le formulaire de voie un curseur « Taille du nom »
   (actif si le nom est écrit sur le tracé) ; annulable, enregistré par `Ctrl+S`, aperçu immédiat. Les clés valant 1
   ne sont pas écrites (`text_scale` en forme scalaire quand les trois facteurs sont égaux).

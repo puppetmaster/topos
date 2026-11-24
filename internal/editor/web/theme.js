@@ -216,18 +216,34 @@ PAGES['_theme'] = async function themePage() {
     return svg;
   }
 
+  // Contraste de la bande + correction en un clic : texte noir ou blanc, le plus lisible sur le fond de la bande.
   function contrastInfo(k) {
     const box = h('span', { class: 'contrast' });
+    const msg = h('span');
+    const fix = h('button', { class: 'btn sm', id: 'fix-' + k, onclick: () => {
+      const bg = ThemeColor.norm(bandEff(k).bg);
+      F.bands[k].text = betterText(bg);
+      changed(true); sync();
+    } });
+    box.append(msg, fix);
     const upd = () => {
       const b = bandEff(k);
       const c = ThemeColor.contrast(b.bg, b.text);
       const ok = c >= MIN_CONTRAST;
       box.className = 'contrast ' + (ok ? 'ok' : 'warn');
-      box.textContent = (ok ? '✓ ' : '⚠ ') + 'contraste ' + c.toFixed(1).replace('.', ',') + ':1' + (ok ? '' : ' (moins de 4,5:1 : texte difficile à lire)');
+      msg.textContent = (ok ? '✓ ' : '⚠ ') + 'contraste ' + c.toFixed(1).replace('.', ',') + ':1' + (ok ? '' : ' (moins de 4,5:1 : texte difficile à lire)');
+      const best = betterText(b.bg);
+      fix.hidden = ok || readOnly();
+      fix.textContent = 'Utiliser du texte ' + (best === '#ffffff' ? 'blanc' : 'noir');
+      fix.title = 'Fixe la couleur du texte de la bande ' + (k === '?' ? '« ? »' : k) + ' à ' + best + ' (contraste ' + ThemeColor.contrast(b.bg, best).toFixed(1).replace('.', ',') + ':1)';
     };
     upd();
     syncers.push(upd);
     return box;
+  }
+  // noir (#111111) ou blanc : celui qui a le meilleur contraste avec le fond
+  function betterText(bg) {
+    return ThemeColor.contrast(bg, '#111111') >= ThemeColor.contrast(bg, '#ffffff') ? '#111111' : '#ffffff';
   }
 
   function bandsCard() {
@@ -256,7 +272,7 @@ PAGES['_theme'] = async function themePage() {
     });
     return card('Bandes de cotation',
       h('p', { class: 'note' }, 'Fond (bg) : couleur du tracé, de la cotation écrite sur la photo et de la pastille. Texte : couleur des chiffres de la pastille ; « auto » choisit le blanc ou le noir le plus lisible (même calcul que le site et le PDF). La cotation sur la photo est dessinée en Kalam avec un halo blanc, comme sur les tracés.'),
-      ...rows);
+      h('div', { class: 'bandgrid' }, ...rows));
   }
 
   const errNodes = [];
@@ -414,16 +430,17 @@ PAGES['_theme'] = async function themePage() {
 
   // ----- construction -----
   function modeBanner() {
+    const details = (...kids) => h('details', { class: 'techdetails' }, h('summary', null, 'Détails'), h('p', null, ...kids));
     if (meta.mode === 'external') {
-      return h('div', { class: 'banner warn' }, h('span', null, h('strong', null, 'Lecture seule. '), meta.reason + '. ',
-        'Pour modifier l\'apparence ici, copiez le thème dans le dossier du topo et déclarez-le dans topo.yaml (theme: …), ou modifiez son theme.yaml à la main.'));
+      return h('div', { class: 'banner warn' }, h('span', null, h('strong', null, 'Lecture seule. '), meta.reason + '.'),
+        details('Pour modifier l\'apparence ici, copiez le thème dans le dossier du topo et déclarez-le dans topo.yaml (theme: …), ou modifiez son theme.yaml à la main.'));
     }
     if (meta.mode === 'embedded') {
-      return h('div', { class: 'banner info' }, h('span', null, 'Thème par défaut. Les valeurs affichées sont celles du thème embarqué ; à la première modification, ',
-        h('code', null, 'theme/theme.yaml'), ' est créé dans le topo (seules les valeurs modifiées y sont écrites) et ', h('code', null, 'theme: theme'), ' est ajouté à topo.yaml.'));
+      return h('div', { class: 'banner info' }, h('span', null, 'Vous utilisez le thème par défaut. Modifiez les réglages ci-dessous : vos choix sont gardés dans votre topo, le thème par défaut reste intact.'),
+        details('À la première modification, ', h('code', null, 'theme/theme.yaml'), ' est créé dans le topo (seules les valeurs modifiées y sont écrites) et ', h('code', null, 'theme: theme'), ' est ajouté à topo.yaml.'));
     }
-    return h('div', { class: 'banner info' }, h('span', null, 'Thème local : ', h('code', null, meta.dir + '/theme.yaml'),
-      ' est modifié sur place (commentaires conservés, ancienne version dans theme.yaml.bak). Les valeurs retirées reviennent à celles du thème par défaut.'));
+    return h('div', { class: 'banner info' }, h('span', null, 'Vous personnalisez le thème de ce topo. Un réglage réinitialisé revient à la valeur du thème par défaut.'),
+      details('Le fichier ', h('code', null, meta.dir + '/theme.yaml'), ' est modifié sur place (commentaires conservés, ancienne version dans theme.yaml.bak).'));
   }
 
   function buildBody() {
@@ -441,8 +458,7 @@ PAGES['_theme'] = async function themePage() {
     PV.notify();
     const d = dirty();
     const bad = Object.keys(errs).length > 0;
-    el.status.textContent = readOnly() ? 'Lecture seule' : saving ? 'Enregistrement…' : d ? '● Modifications non enregistrées' : '✓ Enregistré';
-    el.status.className = 'status ' + (readOnly() ? '' : d ? 'dirty' : 'ok');
+    setStatus(el.status, readOnly() ? 'ro' : saving ? 'saving' : d ? 'dirty' : 'ok');
     el.save.disabled = readOnly() || saving || !d || bad;
     el.save.title = bad ? 'Corrigez les valeurs en erreur' : 'Enregistrer (Ctrl+S)';
     el.undo.disabled = readOnly() || !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
@@ -499,28 +515,23 @@ PAGES['_theme'] = async function themePage() {
   });
 
   // ----- page -----
-  el.status = h('span', { class: 'status', 'aria-live': 'polite' });
-  el.undo = h('button', { class: 'btn', title: 'Annuler (Ctrl+Z hors d\'un champ)', onclick: undo }, '↶ Annuler');
-  el.redo = h('button', { class: 'btn', title: 'Rétablir (Ctrl+Maj+Z)', onclick: redo }, '↷ Rétablir');
-  el.save = h('button', { class: 'btn primary', onclick: save }, 'Enregistrer');
+  el.status = statusEl();
+  el.undo = undoBtn(undo);
+  el.redo = redoBtn(redo);
+  el.save = saveBtn(save);
   el.banner = h('div');
   el.banner2 = h('div');
   el.body = h('div', { class: 'topobody themebody' });
   adopt(meta);
   el.banner2.append(modeBanner());
-  app.replaceChildren(h('div', { class: 'topopage' },
-    h('header', { class: 'tophead' },
-      h('h1', null, meta.title),
-      navBar('theme', guard),
-      h('span', { class: 'sp' }), el.status, el.undo, el.redo,
-      h('a', { class: 'btn', href: previewURL('/'), target: '_blank', rel: 'noopener' }, 'Aperçu du site'),
-      topo.pdf ? h('a', { class: 'btn', href: previewURL('/topo.pdf'), target: '_blank', rel: 'noopener' }, 'PDF') : null,
-      PV.attach({ scope: () => 'sample', draft: () => (Object.keys(errs).length ? null : { theme: overrides() }) }),
-      el.save),
-    el.banner,
-    el.banner2,
-    topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
-    el.body));
+  app.replaceChildren(h('div', { class: 'shell' },
+    appHeader({ active: 'theme', guard, status: el.status, undo: el.undo, redo: el.redo, save: el.save,
+      pv: PV.attach({ scope: () => 'sample', draft: () => (Object.keys(errs).length ? null : { theme: overrides() }) }) }),
+    h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
+      el.banner,
+      el.banner2,
+      topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
+      el.body))));
   buildBody();
   document.title = 'Apparence — éditeur';
   window.__topoTheme = { F: () => F, ThemeColor, overrides, save, undo, redo, dirty, meta: () => meta };  // pour les tests automatisés
