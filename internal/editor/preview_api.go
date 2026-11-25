@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -65,11 +66,19 @@ type previewState struct {
 // d'un secteur, Topo celle de la page Topo, Theme celle de la page Apparence ; tous
 // sont facultatifs (un absent = l'état enregistré).
 type previewRequest struct {
-	Scope  string                `json:"scope"` // front | sample | sector:<slug>
+	Scope  string                `json:"scope"` // front | sample | sector:<slug> | sector:<site>/<slug>
 	PPI    int                   `json:"ppi"`
 	Sector *saveRequest          `json:"sector"`
 	Topo   *topoSaveRequest      `json:"topo"`
 	Theme  *model.ThemeOverrides `json:"theme"`
+	// Site : brouillon de la page d'un site (même forme que son enregistrement, plus
+	// l'identifiant du site) ; périmètre front ou sample.
+	Site *previewSite `json:"site"`
+}
+
+type previewSite struct {
+	Slug string `json:"slug"`
+	siteSaveRequest
 }
 
 func (s *Server) previewBase() string { return filepath.Join(s.cacheDir, "preview") }
@@ -151,11 +160,14 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 
 	t, th, err := s.previewModel(&req, kind, slug)
 	if err != nil {
+		var amb *errAmbiguous
 		var bad *badRequest
 		var inv *model.InvalidError
 		switch {
 		case errors.Is(err, errNotFound):
 			apiError(w, 404, "secteur introuvable")
+		case errors.As(err, &amb):
+			apiError(w, 409, "%v", err)
 		case errors.As(err, &bad), errors.As(err, &inv):
 			apiError(w, 400, "%v", err)
 		default:
@@ -236,10 +248,14 @@ func (s *Server) previewModel(req *previewRequest, kind, slug string) (*model.To
 		return nil, nil, err
 	}
 	d := &model.Draft{}
+	site, secSlug := "", slug
+	if a, b, ok := strings.Cut(slug, "/"); ok {
+		site, secSlug = a, b
+	}
 	if req.Sector != nil {
-		sec, err := s.sectorPath(saved, slug)
+		_, sec, err := s.sectorPath(saved, site, secSlug)
 		if err != nil {
-			return nil, nil, errNotFound
+			return nil, nil, err
 		}
 		edit, err := s.sectorEdit(saved, sec, req.Sector)
 		if err != nil {
@@ -250,15 +266,49 @@ func (s *Server) previewModel(req *previewRequest, kind, slug string) (*model.To
 			return nil, nil, err
 		}
 		d.Sectors = map[string][]byte{sec.Path: b}
-	} else if kind == pdf.ScopeSector && saved.Sector(slug) == nil {
-		return nil, nil, errNotFound
+	} else if kind == pdf.ScopeSector {
+		if _, _, err := s.sectorPath(saved, site, secSlug); err != nil {
+			return nil, nil, err
+		}
 	}
 	if req.Topo != nil {
-		b, intro, err := model.TopoYAML(s.dir, topoEditFrom(req.Topo))
+		te, st, se, err := s.splitTopoEdit(saved, req.Topo)
+		if err != nil {
+			return nil, nil, err
+		}
+		b, intro, err := model.TopoYAML(s.dir, te)
 		if err != nil {
 			return nil, nil, err
 		}
 		d.TopoYAML, d.Intro = b, intro
+		if se != nil {
+			sb, err := model.SiteYAML(s.dir, st, *se)
+			if err != nil {
+				return nil, nil, err
+			}
+			d.Sites = map[string][]byte{st.Path: sb}
+		}
+	}
+	if req.Site != nil {
+		st := saved.Site(req.Site.Slug)
+		if st == nil {
+			return nil, nil, errNotFound
+		}
+		if st.Implicit {
+			return nil, nil, badReqf("un site implicite n'a pas de site.yaml : son brouillon est celui de la page Topo")
+		}
+		se, err := s.siteEditFrom(st, &req.Site.siteSaveRequest)
+		if err != nil {
+			return nil, nil, err
+		}
+		sb, err := model.SiteYAML(s.dir, st, se)
+		if err != nil {
+			return nil, nil, err
+		}
+		if d.Sites == nil {
+			d.Sites = map[string][]byte{}
+		}
+		d.Sites[st.Path] = sb
 	}
 	t, err := model.LoadDraft(s.dir, d)
 	if err != nil {

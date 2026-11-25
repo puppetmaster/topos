@@ -184,7 +184,7 @@ func TestSiteOverlayModes(t *testing.T) {
 
 func TestSiteNoHintWithoutLines(t *testing.T) {
 	rc, out := overlayTopo(t)
-	p := rc.Topo.Sectors[0]
+	p := rc.Topo.Sites[0].Sectors[0]
 	for _, r := range p.Routes {
 		r.Line = nil
 	}

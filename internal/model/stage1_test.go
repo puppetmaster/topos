@@ -419,8 +419,8 @@ func TestSaveTopoOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(topo.Sectors) != 3 || topo.Sectors[0].Slug != "a" || topo.Sectors[1].Slug != "c" || topo.Sectors[2].Slug != "b" {
-		t.Fatalf("ordre : %v", topo.Sectors)
+	if len(topo.Sites[0].Sectors) != 3 || topo.Sites[0].Sectors[0].Slug != "a" || topo.Sites[0].Sectors[1].Slug != "c" || topo.Sites[0].Sectors[2].Slug != "b" {
+		t.Fatalf("ordre : %v", topo.Sites[0].Sectors)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "topo.yaml.bak")); err != nil {
 		t.Error("pas de .bak")
@@ -446,8 +446,8 @@ func TestSaveTopoOrderCreatesList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if topo.Sectors[0].Slug != "b" || topo.PDF.Paper != "a4" {
-		t.Errorf("%v", topo.Sectors)
+	if topo.Sites[0].Sectors[0].Slug != "b" || topo.PDF.Paper != "a4" {
+		t.Errorf("%v", topo.Sites[0].Sectors)
 	}
 	if out := readFile(t, filepath.Join(dir, "topo.yaml")); !strings.Contains(out, "# fin") {
 		t.Errorf("commentaire perdu :\n%s", out)
@@ -468,13 +468,13 @@ func TestCreateSector(t *testing.T) {
 		t.Fatal(err)
 	}
 	var found *Sector
-	for _, s := range topo.Sectors {
+	for _, s := range topo.Sites[0].Sectors {
 		if s.Slug == "grand-mur-ete" {
 			found = s
 		}
 	}
 	if found == nil || found.Name != "Grand Mur : été" {
-		t.Fatalf("secteur non rechargé : %+v", topo.Sectors)
+		t.Fatalf("secteur non rechargé : %+v", topo.Sites[0].Sectors)
 	}
 	if issues := topo.Check(); len(issues) > 0 {
 		for _, is := range issues {
@@ -535,7 +535,7 @@ func TestTrashSector(t *testing.T) {
 		t.Error(".bak non déplacé")
 	}
 	topo, err := Load(dir)
-	if err != nil || len(topo.Sectors) != 1 {
+	if err != nil || len(topo.Sites[0].Sectors) != 1 {
 		t.Fatalf("%v %v", err, topo)
 	}
 	// refus : hors dossier, pas YAML, absent

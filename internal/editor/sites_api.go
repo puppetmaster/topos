@@ -1,0 +1,373 @@
+package editor
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"strconv"
+
+	"github.com/puppetmaster/topos/internal/model"
+)
+
+// Gestion des sites (topo à un ou plusieurs sites d'escalade). Mêmes protections
+// que les autres écritures (Host, Origin, jeton, JSON exigé, corps borné,
+// contrôle de conflit sur la date de modification) ; les actions de gestion sont
+// sérialisées par le verrou de topo.yaml.
+//
+//	GET  /api/sites                      -> { sites: [...], topoMTime, manualOrder, multi }
+//	POST /api/sites          {name, sector?, topo_mtime}  crée sites/<slug>/ (+ un premier secteur)
+//	POST /api/sites/order    {slugs, topo_mtime}          ordre des sites (`sites:` de topo.yaml)
+//	GET  /api/site/{site}                -> métadonnées du site (voir siteJSON)
+//	POST /api/site/{site}    {mtime, name, description, approach, location, panorama}
+//	POST /api/site/{site}/delete {name, topo_mtime}       dossier du site mis à la corbeille
+//	POST /api/migrate        {dry_run?}                    convertit un topo hérité (topo migrate)
+//
+// Les secteurs d'un site : /api/site/{site}/sector/{slug}[/photo|/delete],
+// /api/site/{site}/sectors et /api/site/{site}/sectors/order (mêmes traitements
+// que les routes sans site, qui restent valables quand le slug est unique).
+
+const maxSiteBody = 256 << 10
+
+// siteJSON : un site et ses métadonnées. MTime est la date de modification
+// (ns, chaîne) de File (site.yaml, ou topo.yaml pour un site implicite).
+type siteJSON struct {
+	Slug        string         `json:"slug"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Approach    string         `json:"approach"`
+	Implicit    bool           `json:"implicit"`
+	File        string         `json:"file"`
+	MTime       int64          `json:"mtime,string"`
+	Location    *locJSON       `json:"location"`
+	Panorama    *panoJSON      `json:"panorama"`
+	Sectors     []sectorRef    `json:"sectors"`
+	Routes      int            `json:"routes"`
+	Limits      map[string]int `json:"limits"`
+}
+
+// siteSaveRequest : état complet de site.yaml (voir model.SiteEdit). Les chemins
+// d'image sont relatifs au dossier du topo (comme ceux de /api/images).
+type siteSaveRequest struct {
+	MTime       int64     `json:"mtime,string"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Approach    string    `json:"approach"`
+	Location    *locJSON  `json:"location"`
+	Panorama    *panoJSON `json:"panorama"`
+}
+
+func (s *Server) siteView(t *model.Topo, st *model.Site) siteJSON {
+	v := siteJSON{
+		Slug: st.Slug, Name: st.Name, Description: st.Description, Approach: st.Approach, Implicit: st.Implicit,
+		File: s.mustRel(st.Path), Sectors: []sectorRef{}, Routes: st.NumRoutes(),
+		Limits: map[string]int{"name": model.MaxSiteName, "approach": model.MaxSiteApproach, "description": model.MaxSiteDescription, "caption": model.MaxCaptionLen},
+	}
+	if fi, err := os.Stat(st.Path); err == nil {
+		v.MTime = fi.ModTime().UnixNano()
+	}
+	if l := st.Location; l != nil {
+		v.Location = &locJSON{Lat: l.Lat, Lon: l.Lon}
+	}
+	if p := st.Panorama; p != nil && p.Image != "" {
+		img := p.Image
+		if rel, err := s.relTopo(p.Abs); err == nil {
+			img = rel
+		}
+		v.Panorama = &panoJSON{Image: img, Caption: p.Caption, URL: s.mediaURL(p.Abs)}
+	}
+	for _, x := range st.Sectors {
+		v.Sectors = append(v.Sectors, sectorRef{st.Slug, x.Slug, x.Name})
+	}
+	return v
+}
+
+// handleSites : GET /api/sites.
+func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
+	t, _, err := s.loadTopo()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	out := []siteJSON{}
+	for _, st := range t.Sites {
+		out = append(out, s.siteView(t, st))
+	}
+	writeJSON(w, 200, map[string]any{
+		"sites": out, "topoMTime": strconv.FormatInt(s.topoMTime(), 10), "manualOrder": len(t.SiteOrder) > 0,
+		"multi": t.MultiSite(), "legacy": len(t.Sites) == 1 && t.Sites[0].Implicit,
+	})
+}
+
+// handleSiteGet : GET /api/site/{site}.
+func (s *Server) handleSiteGet(w http.ResponseWriter, r *http.Request) {
+	t, _, err := s.loadTopo()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	st := t.Site(r.PathValue("site"))
+	if st == nil {
+		apiError(w, 404, "site introuvable")
+		return
+	}
+	writeJSON(w, 200, s.siteView(t, st))
+}
+
+// handleSiteSave : POST /api/site/{site} — voir model.SaveSite.
+func (s *Server) handleSiteSave(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxSiteBody)
+	var req siteSaveRequest
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide : %v", err)
+		return
+	}
+	if req.MTime == 0 {
+		apiError(w, 400, "mtime manquant")
+		return
+	}
+	defer s.topoLock()()
+	t, _, err := s.loadTopo()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	st := t.Site(r.PathValue("site"))
+	if st == nil {
+		apiError(w, 404, "site introuvable")
+		return
+	}
+	if st.Implicit {
+		apiError(w, 400, "ce topo est au format hérité : ses métadonnées sont dans topo.yaml (POST /api/topo) ; convertissez-le (POST /api/migrate) pour avoir des sites")
+		return
+	}
+	e, err := s.siteEditFrom(st, &req)
+	if err != nil {
+		apiError(w, 400, "%v", err)
+		return
+	}
+	_, err = model.SaveSite(s.dir, st, e, req.MTime)
+	s.invalidateLoad()
+	if err != nil {
+		apiWriteError(w, err, "rechargez le site pour récupérer ses modifications (vos changements non enregistrés seraient perdus)")
+		return
+	}
+	t, _, err = s.loadTopo()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	st = t.Site(st.Slug)
+	if st == nil {
+		apiError(w, 500, "site introuvable après écriture")
+		return
+	}
+	writeJSON(w, 200, s.siteView(t, st))
+}
+
+// siteEditFrom traduit la requête d'enregistrement d'un site en SiteEdit (le
+// panorama passe d'un chemin relatif au topo à un chemin relatif au site).
+func (s *Server) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEdit, error) {
+	e := model.SiteEdit{Name: req.Name, Description: req.Description, Approach: req.Approach}
+	if l := req.Location; l != nil {
+		e.Location = &model.Location{Lat: l.Lat, Lon: l.Lon}
+	}
+	if p := req.Panorama; p != nil && p.Image != "" {
+		rel, err := filepath.Rel(st.Dir, filepath.Join(s.dir, filepath.FromSlash(p.Image)))
+		if err != nil {
+			return e, badReqf("panorama : chemin d'image invalide")
+		}
+		e.Panorama = &model.Panorama{Image: filepath.ToSlash(rel), Caption: p.Caption}
+	} else if p != nil && p.Caption != "" {
+		e.Panorama = &model.Panorama{Caption: p.Caption} // refusé par la validation : légende sans image
+	}
+	return e, nil
+}
+
+type sitesReq struct {
+	Name      string   `json:"name"`
+	Sector    string   `json:"sector"`
+	Slugs     []string `json:"slugs"`
+	TopoMTime int64    `json:"topo_mtime,string"`
+}
+
+func decodeSitesReq(w http.ResponseWriter, r *http.Request) (sitesReq, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	var req sitesReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide : %v", err)
+		return req, false
+	}
+	return req, true
+}
+
+// handleSiteCreate : POST /api/sites {name, sector?} — crée sites/<slug>/site.yaml
+// et un premier secteur, et ajoute le site à `sites:` de topo.yaml si la liste existe.
+func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeSitesReq(w, r)
+	if !ok {
+		return
+	}
+	if _, _, err := model.ValidSiteName(req.Name); err != nil {
+		apiError(w, 400, "%v", err)
+		return
+	}
+	defer s.topoLock()()
+	t, _, err := s.loadTopo()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	if len(t.Sites) == 1 && t.Sites[0].Implicit {
+		apiError(w, 400, "ce topo est au format hérité (un seul site implicite) : convertissez-le d'abord (POST /api/migrate)")
+		return
+	}
+	_, slug, _ := model.ValidSiteName(req.Name)
+	if t.Site(slug) != nil {
+		apiError(w, 400, "un site « %s » existe déjà", slug)
+		return
+	}
+	slug, sectorRel, err := model.CreateSite(s.dir, req.Name, req.Sector, false)
+	if err != nil {
+		apiError(w, 400, "%v", err)
+		return
+	}
+	if len(t.SiteOrder) > 0 {
+		var slugs []string
+		for _, st := range t.Sites {
+			slugs = append(slugs, st.Slug)
+		}
+		if _, err := model.SaveSiteListOrder(s.dir, append(slugs, slug), req.TopoMTime); err != nil {
+			s.removeFile(path.Join(model.SitesDir, slug)) // sans entrée dans `sites:`, il ne serait pas chargé
+			s.failSectors(w, err)
+			return
+		}
+	}
+	s.invalidateLoad()
+	s.sectorsOK(w, nil, map[string]any{"site": slug, "slug": model.SectorSlug(path.Base(sectorRel)), "file": sectorRel})
+}
+
+// handleSiteOrder : POST /api/sites/order {slugs, topo_mtime} — ordre des sites
+// (permutation des sites existants), écrit dans `sites:` de topo.yaml.
+func (s *Server) handleSiteOrder(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeSitesReq(w, r)
+	if !ok {
+		return
+	}
+	if req.TopoMTime == 0 {
+		apiError(w, 400, "topo_mtime manquant")
+		return
+	}
+	defer s.topoLock()()
+	t, _, err := s.loadTopo()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	if len(t.Sites) == 1 && t.Sites[0].Implicit {
+		apiError(w, 400, "ce topo est au format hérité : pas d'ordre de sites")
+		return
+	}
+	if len(req.Slugs) != len(t.Sites) {
+		apiError(w, 400, "la liste doit contenir exactement les %d sites existants", len(t.Sites))
+		return
+	}
+	seen := map[string]bool{}
+	for _, sl := range req.Slugs {
+		if t.Site(sl) == nil || seen[sl] {
+			apiError(w, 400, "site %q inconnu ou en double", sl)
+			return
+		}
+		seen[sl] = true
+	}
+	if _, err := model.SaveSiteListOrder(s.dir, req.Slugs, req.TopoMTime); err != nil {
+		s.failSectors(w, err)
+		return
+	}
+	s.invalidateLoad()
+	s.sectorsOK(w, nil, nil)
+}
+
+// handleSiteDelete : POST /api/site/{site}/delete {name, topo_mtime} — « name »
+// est le nom exact du site (confirmation). Le dossier du site est déplacé dans
+// <topo>/.corbeille/, jamais supprimé ; refus pour le dernier site et pour le
+// site implicite d'un topo hérité.
+func (s *Server) handleSiteDelete(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeSitesReq(w, r)
+	if !ok {
+		return
+	}
+	defer s.topoLock()()
+	t, _, err := s.loadTopo()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	st := t.Site(r.PathValue("site"))
+	if st == nil {
+		apiError(w, 404, "site introuvable")
+		return
+	}
+	if req.Name != st.Name {
+		apiError(w, 400, "confirmation : le nom saisi ne correspond pas au nom du site")
+		return
+	}
+	trashed, err := model.DeleteSite(t, st.Slug, req.TopoMTime)
+	if err != nil {
+		s.invalidateLoad()
+		s.failSectors(w, err)
+		return
+	}
+	s.invalidateLoad()
+	s.sectorsOK(w, nil, map[string]any{"trashed": trashed})
+}
+
+// handleMigrate : POST /api/migrate {dry_run?} — convertit un topo hérité (voir
+// model.Migrate / `topo migrate`) ; dry_run renvoie le plan sans rien écrire.
+func (s *Server) handleMigrate(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	var req struct {
+		DryRun bool `json:"dry_run"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide : %v", err)
+		return
+	}
+	s.migMu.Lock() // plus aucune écriture en cours ni nouvelle : voir Server.migMu
+	defer s.migMu.Unlock()
+	defer s.topoLock()()
+	p, err := model.PlanMigrate(s.dir)
+	if err != nil {
+		apiError(w, 400, "%v", err)
+		return
+	}
+	if !req.DryRun {
+		if err := p.Apply(); err != nil {
+			s.invalidateLoad()
+			apiError(w, 500, "%v", err)
+			return
+		}
+		s.invalidateLoad()
+	}
+	type move struct {
+		From string `json:"from"`
+		To   string `json:"to"`
+	}
+	moves := []move{}
+	for _, m := range p.Moves {
+		moves = append(moves, move{m.From, m.To})
+	}
+	nz := func(l []string) []string {
+		if l == nil {
+			return []string{}
+		}
+		return l
+	}
+	writeJSON(w, 200, map[string]any{
+		"dry_run": req.DryRun, "site": p.Slug, "name": p.Name, "moves": moves, "rewrites": nz(p.Rewrites),
+		"kept": nz(p.Kept), "unreferenced": nz(p.Unreferenced), "topoMTime": strconv.FormatInt(s.topoMTime(), 10),
+	})
+}

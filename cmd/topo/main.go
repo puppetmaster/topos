@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -28,8 +29,10 @@ var version = "dev"
 const usage = `topo — topos d'escalade en données
 
 Usage :
-  topo init <dir>                 squelette de topo
-  topo new-sector <dir> <nom>     nouveau fichier secteur
+  topo init <dir>                 squelette de topo (un site, un secteur) ; alias : topo new
+  topo new-sector <dir> [--site s] <nom>
+                                  nouveau fichier secteur (dans le site s s'il y en a plusieurs)
+  topo migrate [--dry-run] <dir>  convertit un topo hérité (sectors/ à la racine) au format à sites
   topo check [dir]                validation du topo
   topo build [dir] [--pdf] [--site] [-o dossier] [--allow-external-theme] [--typst-timeout d]
                                   génère <dossier>/pdf/<slug>.pdf et <dossier>/site/
@@ -50,8 +53,10 @@ func main() {
 	}
 	var err error
 	switch cmd, args := os.Args[1], os.Args[2:]; cmd {
-	case "init":
+	case "init", "new":
 		err = cmdInit(args)
+	case "migrate":
+		err = cmdMigrate(args)
 	case "new-sector":
 		err = cmdNewSector(args)
 	case "check":
@@ -115,13 +120,13 @@ func cmdCheck(args []string) error {
 		}
 	}
 	routes := 0
-	for _, s := range t.Sectors {
+	for _, s := range t.AllSectors() {
 		routes += len(s.Routes)
 	}
 	if nerr > 0 {
 		return fmt.Errorf("%d erreur(s)", nerr)
 	}
-	fmt.Printf("ok : %q, %d secteur(s), %d voie(s)\n", t.Title, len(t.Sectors), routes)
+	fmt.Printf("ok : %q, %d site(s), %d secteur(s), %d voie(s)\n", t.Title, len(t.Sites), t.NumSectors(), routes)
 	return nil
 }
 
@@ -268,6 +273,11 @@ func cmdInit(args []string) error {
 		return fmt.Errorf("%s/topo.yaml existe déjà", dir)
 	}
 	title := titleWords(strings.ReplaceAll(filepath.Base(dir), "-", " "))
+	slug := model.Slugify(title)
+	if !model.ValidSlug(slug) || model.ReservedSiteSlug(slug) {
+		slug = "site"
+	}
+	site := path.Join(model.SitesDir, slug)
 	files := map[string]string{
 		"topo.yaml": fmt.Sprintf(`title: %s
 subtitle: Falaise
@@ -276,16 +286,23 @@ lang: fr
 grading: french        # french | uiaa | yds | font
 theme: default
 # cover: images/cover.jpg
-# panorama: { image: images/panorama.jpg, caption: Vue d'ensemble }
 authors:
   - { role: Auteur, names: [Votre nom] }
 license: CC BY-NC-SA 4.0
 intro: intro.md
 pdf: { paper: a4, orientation: landscape }
-`, title, "2025-01"),
-		"intro.md":                        "Présentation de la falaise, accès, conseils.\n",
-		"sectors/01-premier-secteur.yaml": model.SectorTemplate("Premier secteur", true),
-		"images/.gitkeep":                 "",
+# sites: [%s]          # ordre des sites (sinon : ordre alphabétique des dossiers de sites/)
+`, title, "2025-01", slug),
+		"intro.md": "Présentation du topo : accès, conseils.\n",
+		path.Join(site, model.SiteFile): fmt.Sprintf(`name: %s
+description: |
+  Présentation du site (Markdown).
+approach: Accès depuis le parking
+# location: { lat: 45.0, lon: 5.0 }
+# panorama: { image: images/panorama.jpg, caption: Vue d'ensemble }
+`, title),
+		path.Join(site, "sectors/01-premier-secteur.yaml"): model.SectorTemplate("Premier secteur", true),
+		path.Join(site, "images/.gitkeep"):                 "",
 	}
 	root, err := safefs.OpenDir(dir)
 	if err != nil {
@@ -298,19 +315,66 @@ pdf: { paper: a4, orientation: landscape }
 			return err
 		}
 	}
-	fmt.Printf("topo créé dans %s : ajoutez des photos dans images/ puis `topo check %s`\n", dir, dir)
+	fmt.Printf("topo créé dans %s (site %s) : ajoutez des photos dans %s/images/ puis `topo check %s`\n", dir, slug, site, dir)
+	return nil
+}
+
+func cmdMigrate(args []string) error {
+	fs := flag.NewFlagSet("migrate", flag.ContinueOnError)
+	dry := fs.Bool("dry-run", false, "affiche le plan sans rien modifier")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) != 1 {
+		return fmt.Errorf("usage : topo migrate [--dry-run] <dir>")
+	}
+	p, err := model.Migrate(pos[0], *dry)
+	if err != nil {
+		return err
+	}
+	fmt.Print(p.Describe())
+	if *dry {
+		fmt.Println("--dry-run : rien n'a été modifié")
+	} else {
+		fmt.Printf("topo converti : site %q dans %s ; lancez `topo check %s`\n", p.Slug, filepath.Join(p.Dir, model.SitesDir, p.Slug), pos[0])
+	}
 	return nil
 }
 
 func cmdNewSector(args []string) error {
-	if len(args) < 2 {
-		return fmt.Errorf("usage : topo new-sector <dir> <nom>")
-	}
-	dir, name := args[0], strings.Join(args[1:], " ")
-	rel, err := model.CreateSector(dir, name, true)
+	fs := flag.NewFlagSet("new-sector", flag.ContinueOnError)
+	siteSlug := fs.String("site", "", "site du nouveau secteur (obligatoire s'il y en a plusieurs)")
+	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
-	fmt.Println("créé", filepath.Join(dir, filepath.FromSlash(rel)))
+	if len(pos) < 2 {
+		return fmt.Errorf("usage : topo new-sector <dir> [--site s] <nom>")
+	}
+	dir, name := pos[0], strings.Join(pos[1:], " ")
+	t, err := model.Load(dir)
+	if err != nil {
+		return err
+	}
+	var st *model.Site
+	switch {
+	case *siteSlug != "":
+		if st = t.Site(*siteSlug); st == nil {
+			return fmt.Errorf("site %q inconnu", *siteSlug)
+		}
+	case len(t.Sites) == 1:
+		st = t.Sites[0]
+	default:
+		return fmt.Errorf("ce topo a %d sites : précisez --site", len(t.Sites))
+	}
+	rel, err := model.CreateSectorIn(st.Dir, name, true)
+	if err != nil {
+		return err
+	}
+	fmt.Println("créé", filepath.Join(st.Dir, filepath.FromSlash(rel)))
+	if len(st.Order) > 0 {
+		fmt.Printf("attention : %s liste les secteurs (`sectors:`) : ajoutez-y %s\n", filepath.Base(st.Path), filepath.Base(rel))
+	}
 	return nil
 }

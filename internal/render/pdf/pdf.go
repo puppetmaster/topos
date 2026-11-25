@@ -48,8 +48,10 @@ const (
 	ScopeSample = "sample"
 )
 
-// ParseScope décode rc.PDFScope : "" (complet), "front", "sample" ou
-// "sector:<slug>" (slug valide).
+// ParseScope décode rc.PDFScope : "" (complet), "front", "sample", "sector:<slug>"
+// ou "sector:<site>/<slug>" (identifiants valides ; le site est facultatif tant
+// que le slug du secteur est unique dans le topo). Pour ce dernier, slug vaut
+// « <site>/<slug> ».
 func ParseScope(s string) (kind, slug string, err error) {
 	switch {
 	case s == "":
@@ -58,18 +60,40 @@ func ParseScope(s string) (kind, slug string, err error) {
 		return s, "", nil
 	case strings.HasPrefix(s, "sector:"):
 		slug = strings.TrimPrefix(s, "sector:")
-		if !model.ValidSlug(slug) {
-			return "", "", fmt.Errorf("périmètre : identifiant de secteur invalide %q", slug)
+		for _, part := range strings.Split(slug, "/") {
+			if !model.ValidSlug(part) || strings.Count(slug, "/") > 1 {
+				return "", "", fmt.Errorf("périmètre : identifiant de secteur invalide %q", slug)
+			}
 		}
 		return ScopeSector, slug, nil
 	}
-	return "", "", fmt.Errorf("périmètre inconnu %q (front, sample ou sector:<slug>)", s)
+	return "", "", fmt.Errorf("périmètre inconnu %q (front, sample, sector:<slug> ou sector:<site>/<slug>)", s)
 }
 
 // sampleSector choisit le secteur le plus représentatif du thème : parmi ceux
 // qui ont une photo portant au moins un tracé, celui dont les voies couvrent le
 // plus de bandes de cotation (le premier en cas d'égalité) ; à défaut, le
 // premier qui a une photo, sinon le premier.
+// findScopeSector retrouve le secteur d'un périmètre « sector:<slug> » ou
+// « sector:<site>/<slug> ».
+func findScopeSector(t *model.Topo, slug string) (*model.Sector, error) {
+	if site, sec, ok := strings.Cut(slug, "/"); ok {
+		if st := t.Site(site); st != nil {
+			if s := st.Sector(sec); s != nil {
+				return s, nil
+			}
+		}
+		return nil, fmt.Errorf("secteur %q introuvable", slug)
+	}
+	switch refs := t.FindSectors(slug); len(refs) {
+	case 0:
+		return nil, fmt.Errorf("secteur %q introuvable", slug)
+	case 1:
+		return refs[0].Sector, nil
+	}
+	return nil, fmt.Errorf("plusieurs sites ont un secteur %q : précisez « <site>/%s »", slug, slug)
+}
+
 func sampleSector(secs []*model.Sector) *model.Sector {
 	var best, withPhoto *model.Sector
 	bestN := 0
@@ -220,6 +244,25 @@ type Data struct {
 	Openers     []string          `json:"openers"`
 	Sectors     []Sector          `json:"sectors"`
 	Index       []IndexEntry      `json:"index"`
+	// Sites : présent seulement pour un topo à plusieurs sites (absent avec un
+	// seul : data.json est alors celui d'avant les sites). Chaque secteur et
+	// chaque entrée d'index porte le slug de son site ("site").
+	Sites []Site `json:"sites,omitempty"`
+}
+
+// Site : un site d'un topo à plusieurs sites, avec l'ouverture de ses pages.
+type Site struct {
+	Name        string    `json:"name"`
+	Slug        string    `json:"slug"`
+	Description string    `json:"description"`
+	Approach    string    `json:"approach"`
+	Panorama    *Panorama `json:"panorama"`
+	// Position : « 45.1234, 6.5678 » (texte libre pour la page d'ouverture) ; vide sans location.
+	Position  string `json:"position"`
+	MapURL    string `json:"map_url"`
+	NumRoutes int    `json:"num_routes"`
+	// Sectors : slugs des secteurs du site (le détail est dans data.sectors).
+	Sectors []string `json:"sectors"`
 }
 
 // Band : couleur d'une bande de cotation.
@@ -245,8 +288,13 @@ type Credit struct {
 
 // Sector secteur.
 type Sector struct {
-	Name          string         `json:"name"`
-	Slug          string         `json:"slug"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+	// Site : slug du site (topo à plusieurs sites seulement). Key : identifiant
+	// unique du secteur dans le document (« <site>-<secteur> », ancre des renvois
+	// de page) ; vide avec un seul site, où le slug suffit.
+	Site          string         `json:"site,omitempty"`
+	Key           string         `json:"key,omitempty"`
 	Description   string         `json:"description"`
 	Approach      string         `json:"approach"`
 	Orientation   string         `json:"orientation"`
@@ -360,6 +408,9 @@ type IndexEntry struct {
 	Text   string `json:"text"`
 	Sector string `json:"sector"`
 	Slug   string `json:"slug"`
+	// Site, Key : voir Sector (topo à plusieurs sites seulement).
+	Site string `json:"site,omitempty"`
+	Key  string `json:"key,omitempty"`
 }
 
 // BuildData prépare les images et le modèle résolu pour Typst.
@@ -372,14 +423,20 @@ func BuildData(rc *render.Context) (*Data, error) {
 	var chosen *model.Sector // secteur rendu par les périmètres sector et sample
 	switch kind {
 	case ScopeSector:
-		if chosen = t.Sector(slug); chosen == nil {
-			return nil, fmt.Errorf("secteur %q introuvable", slug)
+		var err error
+		if chosen, err = findScopeSector(t, slug); err != nil {
+			return nil, err
 		}
 	case ScopeSample:
-		if chosen = sampleSector(t.Sectors); chosen == nil {
+		var all []*model.Sector
+		for _, s := range t.AllSectors() {
+			all = append(all, s)
+		}
+		if chosen = sampleSector(all); chosen == nil {
 			return nil, errors.New("aucun secteur à montrer")
 		}
 	}
+	multi := t.MultiSite()
 	front := kind == "" || kind == ScopeFront // couverture, présentation, crédits
 	root := rc.Out
 	if root == nil {
@@ -420,6 +477,11 @@ func BuildData(rc *render.Context) (*Data, error) {
 			"background": rc.Theme.Colors.Background, "accent": rc.Theme.Colors.Accent, "badge": rc.Theme.Colors.Badge,
 		},
 	}
+	if multi { // libellés propres aux topos à plusieurs sites (data.json d'un seul site : inchangé)
+		for k, v := range multiLabels(t.Lang) {
+			d.Labels[k] = v
+		}
+	}
 	keys := append(t.System.Bands(), "?")
 	for _, k := range keys {
 		d.Bands = append(d.Bands, Band{k, rc.Theme.BandColor(k), rc.Theme.BandText(k)})
@@ -431,12 +493,18 @@ func BuildData(rc *render.Context) (*Data, error) {
 		}
 		d.Cover = f
 	}
-	if t.Panorama != nil && front {
-		f, w, h, err := prep(t.Panorama.Abs, "panorama")
+	// panorama du document : celui du topo ; avec un seul site, celui du site s'il
+	// en a un (topo hérité : celui de topo.yaml, le même).
+	pano := t.Panorama
+	if !multi && t.Sites[0].Panorama != nil {
+		pano = t.Sites[0].Panorama
+	}
+	if pano != nil && front {
+		f, w, h, err := prep(pano.Abs, "panorama")
 		if err != nil {
 			return nil, err
 		}
-		d.Panorama = &Panorama{f, w, h, mdtypst.Inline(t.Panorama.Caption)}
+		d.Panorama = &Panorama{f, w, h, mdtypst.Inline(pano.Caption)}
 	}
 	if front {
 		d.Intro = mdtypst.Blocks(t.Intro)
@@ -447,95 +515,138 @@ func BuildData(rc *render.Context) (*Data, error) {
 	d.Openers = append(d.Openers, t.Openers()...)
 
 	unknownOpener := labels(t.Lang)["unknown"]
-	for _, s := range t.Sectors {
-		if !model.ValidSlug(s.Slug) {
-			return nil, fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
-		}
-		ds := Sector{
-			Name: s.Name, Slug: s.Slug, Description: mdtypst.Blocks(s.Description),
-			Approach: mdtypst.Inline(s.Approach), Orientation: s.Orientation, NumRoutes: len(s.Routes),
-			Histogram: []HistBar{}, Photos: []Photo{}, Illustrations: []Illustration{}, Routes: []Route{},
-		}
-		for _, h := range t.Histogram(s) {
-			ds.Histogram = append(ds.Histogram, HistBar{h.Band, rc.Theme.BandColor(h.Band), h.Count})
-		}
-		if kind == ScopeFront {
-			d.Sectors = append(d.Sectors, ds) // la table des secteurs seule : ni photos ni voies
-			continue
-		}
-		if chosen != nil && s != chosen {
-			continue
-		}
-		for i := range s.Photos {
-			p := &s.Photos[i]
-			if !model.ValidID(p.ID) {
-				return nil, fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, p.ID)
+	siteRank := map[string]int{}
+	for si, st := range t.Sites {
+		siteRank[st.Slug] = si
+		var ds0 *Site
+		if multi {
+			if !model.ValidSlug(st.Slug) {
+				return nil, fmt.Errorf("identifiant de site invalide %q", st.Slug)
 			}
-			f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", s.Slug, p.ID))
-			if err != nil {
-				return nil, err
+			ds0 = &Site{
+				Name: st.Name, Slug: st.Slug, Description: mdtypst.Blocks(st.Description), Approach: mdtypst.Inline(st.Approach),
+				NumRoutes: st.NumRoutes(), Sectors: []string{},
 			}
-			dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Lines: []Line{}, Legend: []LegendItem{}}
-			sc := render.PhotoScales(rc.Theme, p)
-			dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
-			lvs := render.Lines(rc, s, p)
-			if dp.Overlay == model.OverlayFull {
-				for _, id := range render.LegendTypes(lvs) {
-					dp.Legend = append(dp.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
-				}
+			if loc := st.Location; loc != nil {
+				ds0.Position = fmt.Sprintf("%.5f, %.5f", loc.Lat, loc.Lon)
+				ds0.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", loc.Lat, loc.Lon, loc.Lat, loc.Lon)
 			}
-			for _, lv := range lvs {
-				l := Line{Num: lv.Route.Num, Color: lv.Color, Text: lv.TextColor, Dotted: lv.Dotted,
-					Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: []Relay{},
-					Grade: lv.Grade, GradePos: [2]float64{lv.GradePos.X, lv.GradePos.Y}}
-				l.Start = [2]float64{lv.Segs[0].P0.X, lv.Segs[0].P0.Y}
-				for _, sg := range lv.Segs {
-					l.Segs = append(l.Segs, [6]float64{sg.C1.X, sg.C1.Y, sg.C2.X, sg.C2.Y, sg.P1.X, sg.P1.Y})
+			if st.Panorama != nil && front {
+				f, w, h, err := prep(st.Panorama.Abs, st.Slug+"-panorama")
+				if err != nil {
+					return nil, err
 				}
-				for _, r := range lv.Relays {
-					l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
+				ds0.Panorama = &Panorama{f, w, h, mdtypst.Inline(st.Panorama.Caption)}
+			}
+			d.Sites = append(d.Sites, *ds0)
+		}
+		for _, s := range st.Sectors {
+			if !model.ValidSlug(s.Slug) {
+				return nil, fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
+			}
+			ds := Sector{
+				Name: s.Name, Slug: s.Slug, Description: mdtypst.Blocks(s.Description),
+				Approach: mdtypst.Inline(s.Approach), Orientation: s.Orientation, NumRoutes: len(s.Routes),
+				Histogram: []HistBar{}, Photos: []Photo{}, Illustrations: []Illustration{}, Routes: []Route{},
+			}
+			imgPrefix := s.Slug // nom des images : unique dans le document
+			if multi {
+				ds.Site, ds.Key = st.Slug, st.Slug+"-"+s.Slug
+				imgPrefix = ds.Key
+			}
+			for _, h := range t.Histogram(s) {
+				ds.Histogram = append(ds.Histogram, HistBar{h.Band, rc.Theme.BandColor(h.Band), h.Count})
+			}
+			if kind == ScopeFront {
+				d.Sectors = append(d.Sectors, ds) // la table des secteurs seule : ni photos ni voies
+				continue
+			}
+			if chosen != nil && s != chosen {
+				continue
+			}
+			for i := range s.Photos {
+				p := &s.Photos[i]
+				if !model.ValidID(p.ID) {
+					return nil, fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, p.ID)
 				}
-				if lv.NameText != "" && len(lv.NamePath) >= 2 {
-					l.NameText, l.NameFactor = lv.NameText, lv.NameFactor
-					l.NameSize = render.NameFontSize * lv.NameScale / lv.NameFactor
-					for _, q := range lv.NamePath {
-						l.NamePath = append(l.NamePath, [2]float64{q.X, q.Y})
+				f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", imgPrefix, p.ID))
+				if err != nil {
+					return nil, err
+				}
+				dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Lines: []Line{}, Legend: []LegendItem{}}
+				sc := render.PhotoScales(rc.Theme, p)
+				dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
+				lvs := render.Lines(rc, s, p)
+				if dp.Overlay == model.OverlayFull {
+					for _, id := range render.LegendTypes(lvs) {
+						dp.Legend = append(dp.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
 					}
 				}
-				dp.Lines = append(dp.Lines, l)
+				for _, lv := range lvs {
+					l := Line{Num: lv.Route.Num, Color: lv.Color, Text: lv.TextColor, Dotted: lv.Dotted,
+						Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: []Relay{},
+						Grade: lv.Grade, GradePos: [2]float64{lv.GradePos.X, lv.GradePos.Y}}
+					l.Start = [2]float64{lv.Segs[0].P0.X, lv.Segs[0].P0.Y}
+					for _, sg := range lv.Segs {
+						l.Segs = append(l.Segs, [6]float64{sg.C1.X, sg.C1.Y, sg.C2.X, sg.C2.Y, sg.P1.X, sg.P1.Y})
+					}
+					for _, r := range lv.Relays {
+						l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
+					}
+					if lv.NameText != "" && len(lv.NamePath) >= 2 {
+						l.NameText, l.NameFactor = lv.NameText, lv.NameFactor
+						l.NameSize = render.NameFontSize * lv.NameScale / lv.NameFactor
+						for _, q := range lv.NamePath {
+							l.NamePath = append(l.NamePath, [2]float64{q.X, q.Y})
+						}
+					}
+					dp.Lines = append(dp.Lines, l)
+				}
+				ds.Photos = append(ds.Photos, dp)
 			}
-			ds.Photos = append(ds.Photos, dp)
+			for i, il := range s.Illustrations {
+				f, w, h, err := prep(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
+				if err != nil {
+					return nil, err
+				}
+				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit})
+			}
+			for _, r := range s.Routes {
+				color := rc.Theme.BandColor(r.Parsed.Band)
+				g := r.Grade
+				if g == "" {
+					g = "?"
+				}
+				op := unknownOpener
+				if len(r.Openers) > 0 {
+					op = strings.Join(r.Openers, ", ")
+				}
+				dr := Route{
+					Num: r.Num, Name: r.Name, Grade: g,
+					Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
+					Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status,
+				}
+				ds.Routes = append(ds.Routes, dr)
+				d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key})
+			}
+			d.Sectors = append(d.Sectors, ds)
 		}
-		for i, il := range s.Illustrations {
-			f, w, h, err := prep(il.Abs, fmt.Sprintf("%s-illus%d", s.Slug, i))
-			if err != nil {
-				return nil, err
-			}
-			ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit})
-		}
-		for _, r := range s.Routes {
-			color := rc.Theme.BandColor(r.Parsed.Band)
-			g := r.Grade
-			if g == "" {
-				g = "?"
-			}
-			op := unknownOpener
-			if len(r.Openers) > 0 {
-				op = strings.Join(r.Openers, ", ")
-			}
-			dr := Route{
-				Num: r.Num, Name: r.Name, Grade: g,
-				Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
-				Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status,
-			}
-			ds.Routes = append(ds.Routes, dr)
-			d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, color, dr.Text, ds.Name, s.Slug})
-		}
-		d.Sectors = append(d.Sectors, ds)
 	}
+	// l'index est alphabétique ; avec plusieurs sites, site par site
 	sort.SliceStable(d.Index, func(i, j int) bool {
-		return model.Slugify(d.Index[i].Name) < model.Slugify(d.Index[j].Name)
+		a, b := d.Index[i], d.Index[j]
+		if si, sj := siteRank[a.Site], siteRank[b.Site]; si != sj {
+			return si < sj
+		}
+		return model.Slugify(a.Name) < model.Slugify(b.Name)
 	})
+	for i := range d.Sites {
+		for _, ds := range d.Sectors {
+			if ds.Site == d.Sites[i].Slug {
+				d.Sites[i].Sectors = append(d.Sites[i].Sectors, ds.Key)
+			}
+		}
+	}
 	return d, nil
 }
 
@@ -576,6 +687,14 @@ func formatDate(s, lang string) string {
 		names = monthsFR
 	}
 	return fmt.Sprintf("%s %d", names[m-1], y)
+}
+
+// multiLabels : libellés des pages d'ouverture de site et de l'index par site.
+func multiLabels(lang string) map[string]string {
+	if lang == "fr" {
+		return map[string]string{"sites": "Sites", "access": "Accès", "position": "Position", "sector_table": "Secteurs du site"}
+	}
+	return map[string]string{"sites": "Sites", "access": "Access", "position": "Position", "sector_table": "Sectors of the site"}
 }
 
 func labels(lang string) map[string]string {

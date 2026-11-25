@@ -84,7 +84,7 @@ func scaleTopo(t *testing.T) (*render.Context, string) {
 
 func TestPhotoScalesCombineThemeAndPhoto(t *testing.T) {
 	rc, _ := scaleTopo(t)
-	ph := rc.Topo.Sectors[0].Photos
+	ph := rc.Topo.Sites[0].Sectors[0].Photos
 	for i, want := range []render.Scales{{Grade: 2, Name: 1, Badge: 1}, {Grade: 1, Name: 0.5, Badge: 0.5}, {Grade: 3, Name: 1.2, Badge: 0.8}} {
 		// thème : grade 2, name 1, badge 1 ; photo : voir scaleSector
 		got := render.PhotoScales(rc.Theme, &ph[i])
@@ -96,7 +96,7 @@ func TestPhotoScalesCombineThemeAndPhoto(t *testing.T) {
 
 func TestLinesCarryEffectiveScales(t *testing.T) {
 	rc, _ := scaleTopo(t)
-	s := rc.Topo.Sectors[0]
+	s := rc.Topo.Sites[0].Sectors[0]
 	l := render.Lines(rc, s, &s.Photos[0])[0]
 	if l.GradeScale != 2 || l.BadgeScale != 1 {
 		t.Errorf("échelles = %v %v", l.GradeScale, l.BadgeScale)

@@ -129,7 +129,7 @@ type OpenerCount struct {
 // qu'agrègent le site et le PDF.
 func (t *Topo) OpenerCounts() []OpenerCount {
 	counts := map[string]int{}
-	for _, s := range t.Sectors {
+	for _, s := range t.AllSectors() {
 		for _, r := range s.Routes {
 			for _, o := range r.Openers {
 				counts[o]++
@@ -167,7 +167,7 @@ func (t *Topo) GradeImpact(sys grade.System) GradeImpact {
 			gi.Examples = append(gi.Examples, fmt.Sprintf("%s · %s : %s", sec.Name, label, g))
 		}
 	}
-	for _, s := range t.Sectors {
+	for _, s := range t.AllSectors() {
 		for _, r := range s.Routes {
 			label := strings.TrimSpace(r.Num + " " + r.Name)
 			check(s, label, r.Grade)
@@ -230,10 +230,16 @@ func oneLineField(what, v string, max int) error {
 // checkImageFile vérifie une image référencée par topo.yaml : extension JPEG ou
 // PNG, fichier ordinaire du dossier du topo (liens compris), plafonds de pixels.
 func checkImageFile(topoDir, what, rel string) error {
+	return checkImageFileIn(topoDir, topoDir, what, rel)
+}
+
+// checkImageFileIn est checkImageFile pour une référence relative à baseDir
+// (le dossier du fichier YAML qui la contient, dans le topo).
+func checkImageFileIn(topoDir, baseDir, what, rel string) error {
 	if len(rel) > 512 || !IsRaster(rel) {
 		return fmt.Errorf("%s : image JPEG, PNG, WebP ou GIF attendue", what)
 	}
-	abs, err := safefs.Resolve(topoDir, topoDir, rel)
+	abs, err := safefs.Resolve(topoDir, baseDir, rel)
 	if err != nil {
 		return fmt.Errorf("%s %q : %w", what, rel, err)
 	}

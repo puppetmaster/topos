@@ -59,6 +59,9 @@ var assetExts = map[string]bool{
 	".svg": true, ".png": true, ".jpg": true, ".jpeg": true, ".webp": true, ".ico": true,
 }
 
+// multiOnlyAssets : ressources du thème que seuls les topos à plusieurs sites publient.
+var multiOnlyAssets = map[string]bool{"sites.css": true}
+
 // Largeurs du srcset et qualité JPEG du site.
 var (
 	webWidths  = []int{800, 1600, 2400}
@@ -95,8 +98,14 @@ type Page struct {
 	Date            string
 	Sector          *SectorView // page de secteur
 	Prev, Next      *SectorView
-	Routes          []*RouteView // page voies.html
-	Body            string       // classe du <body>
+	// Multi : plusieurs sites (accueil en cartes de sites, <site>/index.html,
+	// <site>/<secteur>.html). Avec un seul site, rien de tout cela n'existe : le
+	// site généré est celui d'avant les sites (secteurs/<secteur>.html).
+	Multi  bool
+	Sites  []*SiteView
+	Site   *SiteView    // page de site, et site du secteur d'une page de secteur
+	Routes []*RouteView // page voies.html
+	Body   string       // classe du <body>
 }
 
 // BandView décrit une bande de cotation (filtres, légende).
@@ -110,8 +119,24 @@ type Image struct {
 	Alt    string
 }
 
+// SiteView est un site d'escalade prêt à afficher (topos à plusieurs sites).
+type SiteView struct {
+	Slug, Name, Approach string
+	Description          template.HTML
+	MapURL               string
+	Panorama             *Image
+	PanoramaCaption      template.HTML
+	Sectors              []*SectorView
+	NumSectors           int
+	NumRoutes            int
+	Histogram            []HistView
+	Thumb                *Image
+	URL                  string // <site>/index.html, relatif à la racine du site
+}
+
 // SectorView est un secteur prêt à afficher.
 type SectorView struct {
+	Site                              *SiteView
 	Slug, Name, Approach, Orientation string
 	Description                       template.HTML
 	NumRoutes                         int
@@ -218,6 +243,9 @@ type RouteView struct {
 	Sector                                       *SectorView
 	HasLine                                      bool
 	Rank                                         int
+	// SectorKey et SectorLabel : le secteur dans l'index des voies ; avec
+	// plusieurs sites, précédé du nom du site (recherche et tri par site).
+	SectorKey, SectorLabel string
 }
 
 // ---- rendu ----
@@ -232,20 +260,25 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 		return err
 	}
 	defer func() { _ = root.Close() }() // rien en attente d'écriture
-	if err := safefs.MkdirAll(root, "secteurs", 0o755); err != nil {
-		return err
+	if !t.MultiSite() {
+		if err := safefs.MkdirAll(root, "secteurs", 0o755); err != nil {
+			return err
+		}
 	}
 	b := &builder{rc: rc, root: root}
 	page, err := b.build()
 	if err != nil {
 		return err
 	}
-	if err := b.copyAssets(string(page.ThemeCSS)); err != nil {
+	if err := b.copyAssets(string(page.ThemeCSS), page.Multi); err != nil {
 		return err
 	}
 	tpl, err := loadTemplates(rc.Theme)
 	if err != nil {
 		return err
+	}
+	if page.Multi && tpl.Lookup("site") == nil {
+		return fmt.Errorf("le thème ne fournit pas le gabarit web/site.html.tmpl, nécessaire pour un topo à plusieurs sites")
 	}
 	write := func(name string, tplName string, p *Page) error {
 		var buf bytes.Buffer
@@ -264,23 +297,43 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if err := write("voies.html", "voies", &vp); err != nil {
 		return err
 	}
-	for i, s := range page.Sectors {
-		sp := *page
-		sp.Root = "../"
-		sp.Body = "sector"
-		sp.Sector = s
-		sp.Title = s.Name + " — " + t.Title
-		if i > 0 {
-			sp.Prev = page.Sectors[i-1]
+	for _, sv := range page.Sites {
+		if page.Multi {
+			stp := *page
+			stp.Root = "../"
+			stp.Body = "site"
+			stp.Site = sv
+			stp.Title = sv.Name + " — " + t.Title
+			if err := write(sv.URL, "site", &stp); err != nil {
+				return err
+			}
 		}
-		if i < len(page.Sectors)-1 {
-			sp.Next = page.Sectors[i+1]
-		}
-		if err := write("secteurs/"+s.Slug+".html", "sector", &sp); err != nil {
-			return err
+		for i, s := range sv.Sectors {
+			sp := *page
+			sp.Root = "../"
+			sp.Body = "sector"
+			sp.Sector = s
+			sp.Site = sv
+			sp.Title = s.Name + " — " + t.Title
+			if page.Multi {
+				sp.Title = s.Name + " — " + sv.Name + " — " + t.Title
+			}
+			if i > 0 {
+				sp.Prev = sv.Sectors[i-1]
+			}
+			if i < len(sv.Sectors)-1 {
+				sp.Next = sv.Sectors[i+1]
+			}
+			if err := write(s.URL, "sector", &sp); err != nil {
+				return err
+			}
 		}
 	}
-	rc.Logf("site : %s (%d secteurs)", filepath.Join(out, "index.html"), len(page.Sectors))
+	if page.Multi {
+		rc.Logf("site : %s (%d sites, %d secteurs)", filepath.Join(out, "index.html"), len(page.Sites), len(page.Sectors))
+	} else {
+		rc.Logf("site : %s (%d secteurs)", filepath.Join(out, "index.html"), len(page.Sectors))
+	}
 	return nil
 }
 
@@ -374,9 +427,7 @@ func (b *builder) build() (*Page, error) {
 	for _, k := range append(t.System.Bands(), "?") {
 		p.Bands = append(p.Bands, BandView{k, rc.Theme.BandColor(k), rc.Theme.BandText(k)})
 	}
-	if t.Location != nil {
-		p.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", t.Location.Lat, t.Location.Lon, t.Location.Lat, t.Location.Lon)
-	}
+	p.Multi = t.MultiSite()
 	var err error
 	if t.Cover != "" {
 		if p.Cover, err = b.images(t.CoverAbs, "cover"); err != nil {
@@ -384,106 +435,158 @@ func (b *builder) build() (*Page, error) {
 		}
 		p.Cover.Alt = t.Title
 	}
-	if t.Panorama != nil {
-		if p.Panorama, err = b.images(t.Panorama.Abs, "panorama"); err != nil {
+	// panorama du topo : celle de la page d'accueil ; avec un seul site, c'est
+	// celle du site s'il en a une (topo hérité : celle de topo.yaml, la même).
+	pano := t.Panorama
+	if !p.Multi && t.Sites[0].Panorama != nil {
+		pano = t.Sites[0].Panorama
+	}
+	if pano != nil {
+		if p.Panorama, err = b.images(pano.Abs, "panorama"); err != nil {
 			return nil, err
 		}
-		p.Panorama.Alt = t.Panorama.Caption
-		p.PanoramaCaption = mdInline(t.Panorama.Caption)
+		p.Panorama.Alt = pano.Caption
+		p.PanoramaCaption = mdInline(pano.Caption)
 	}
 	unknown := p.Labels["unknown"]
-	for _, s := range t.Sectors {
-		if !model.ValidSlug(s.Slug) {
-			return nil, fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
+	for _, st := range t.Sites {
+		if !model.ValidSlug(st.Slug) {
+			return nil, fmt.Errorf("identifiant de site invalide %q", st.Slug)
 		}
-		sv := &SectorView{
-			Slug: s.Slug, Name: s.Name, Approach: s.Approach, Orientation: s.Orientation,
-			Description: mdBlock(s.Description), NumRoutes: len(s.Routes), URL: "secteurs/" + s.Slug + ".html",
+		stv := &SiteView{
+			Slug: st.Slug, Name: st.Name, Approach: st.Approach, Description: mdBlock(st.Description),
+			NumSectors: len(st.Sectors), NumRoutes: st.NumRoutes(), URL: st.Slug + "/index.html",
 		}
-		for _, h := range t.Histogram(s) {
-			if h.Count == 0 {
-				continue
-			}
-			sv.Histogram = append(sv.Histogram, HistView{h.Band, rc.Theme.BandColor(h.Band), h.Count, 100 * float64(h.Count) / float64(len(s.Routes))})
+		if loc := st.Location; loc != nil {
+			stv.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", loc.Lat, loc.Lon, loc.Lat, loc.Lon)
 		}
-		photoByID := map[string]*PhotoView{}
-		usedBelays := map[string]bool{}
-		for i := range s.Photos {
-			ph := &s.Photos[i]
-			if !model.ValidID(ph.ID) {
-				return nil, fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, ph.ID)
-			}
-			img, err := b.images(ph.Abs, s.Slug+"-"+ph.ID)
-			if err != nil {
+		if p.Multi && st.Panorama != nil {
+			if stv.Panorama, err = b.images(st.Panorama.Abs, st.Slug+"-panorama"); err != nil {
 				return nil, err
 			}
-			img.Alt = fmt.Sprintf("%s — %s", s.Name, p.Labels["photo"])
-			if ph.Caption != "" {
-				img.Alt = ph.Caption
+			stv.Panorama.Alt = st.Panorama.Caption
+			stv.PanoramaCaption = mdInline(st.Panorama.Caption)
+		}
+		if !p.Multi {
+			p.MapURL = stv.MapURL
+		}
+		siteCounts := map[string]int{}
+		for _, s := range st.Sectors {
+			if !model.ValidSlug(s.Slug) {
+				return nil, fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
 			}
-			pv := &PhotoView{ID: ph.ID, Image: *img, Caption: mdInline(ph.Caption), Credit: ph.Credit, Aspect: ph.Aspect(), VBW: 1000, Overlay: ph.EffOverlay()}
-			sc := render.PhotoScales(rc.Theme, ph)
-			pv.GradeScale, pv.BadgeScale = sc.Grade, sc.Badge
-			pv.VBH = int(1000/ph.Aspect() + 0.5)
-			photoByID[ph.ID] = pv
-			sv.Photos = append(sv.Photos, pv)
-			if sv.Thumb == nil {
-				th := *img
-				th.Alt = s.Name
-				sv.Thumb = &th
+			imgPrefix := s.Slug
+			sv := &SectorView{
+				Site: stv,
+				Slug: s.Slug, Name: s.Name, Approach: s.Approach, Orientation: s.Orientation,
+				Description: mdBlock(s.Description), NumRoutes: len(s.Routes), URL: "secteurs/" + s.Slug + ".html",
 			}
-			lvs := render.Lines(rc, s, ph)
-			for _, lv := range lvs {
-				pv.Lines = append(pv.Lines, lineView(lv, pv))
-				for _, r := range lv.Relays {
-					usedBelays[r.Type] = true
+			if p.Multi {
+				imgPrefix = st.Slug + "-" + s.Slug
+				sv.URL = st.Slug + "/" + s.Slug + ".html"
+			}
+			for _, h := range t.Histogram(s) {
+				if h.Count == 0 {
+					continue
+				}
+				sv.Histogram = append(sv.Histogram, HistView{h.Band, rc.Theme.BandColor(h.Band), h.Count, 100 * float64(h.Count) / float64(len(s.Routes))})
+			}
+			photoByID := map[string]*PhotoView{}
+			usedBelays := map[string]bool{}
+			for i := range s.Photos {
+				ph := &s.Photos[i]
+				if !model.ValidID(ph.ID) {
+					return nil, fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, ph.ID)
+				}
+				img, err := b.images(ph.Abs, imgPrefix+"-"+ph.ID)
+				if err != nil {
+					return nil, err
+				}
+				img.Alt = fmt.Sprintf("%s — %s", s.Name, p.Labels["photo"])
+				if ph.Caption != "" {
+					img.Alt = ph.Caption
+				}
+				pv := &PhotoView{ID: ph.ID, Image: *img, Caption: mdInline(ph.Caption), Credit: ph.Credit, Aspect: ph.Aspect(), VBW: 1000, Overlay: ph.EffOverlay()}
+				sc := render.PhotoScales(rc.Theme, ph)
+				pv.GradeScale, pv.BadgeScale = sc.Grade, sc.Badge
+				pv.VBH = int(1000/ph.Aspect() + 0.5)
+				photoByID[ph.ID] = pv
+				sv.Photos = append(sv.Photos, pv)
+				if sv.Thumb == nil {
+					th := *img
+					th.Alt = s.Name
+					sv.Thumb = &th
+				}
+				lvs := render.Lines(rc, s, ph)
+				for _, lv := range lvs {
+					pv.Lines = append(pv.Lines, lineView(lv, pv))
+					for _, r := range lv.Relays {
+						usedBelays[r.Type] = true
+					}
+				}
+				if pv.Overlay == model.OverlayFull {
+					for _, id := range render.LegendTypes(lvs) {
+						pv.Legend = append(pv.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
+					}
 				}
 			}
-			if pv.Overlay == model.OverlayFull {
-				for _, id := range render.LegendTypes(lvs) {
-					pv.Legend = append(pv.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
+			var ids []string
+			for _, id := range belay.IDs() {
+				if usedBelays[id] {
+					ids = append(ids, id)
 				}
 			}
+			if len(ids) > 0 {
+				sv.BelaySprite = template.HTML(belay.Symbols(ids...)) // SVG constant de internal/belay
+			}
+			for i, il := range s.Illustrations {
+				img, err := b.images(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
+				if err != nil {
+					return nil, err
+				}
+				img.Alt = il.Caption
+				if img.Alt == "" {
+					img.Alt = s.Name
+				}
+				sv.Illustrations = append(sv.Illustrations, &IllustrationView{Image: *img, Caption: mdInline(il.Caption), Credit: il.Credit})
+			}
+			for _, r := range s.Routes {
+				color := rc.Theme.BandColor(r.Parsed.Band)
+				g := r.Grade
+				if g == "" {
+					g = "?"
+				}
+				op := unknown
+				if len(r.Openers) > 0 {
+					op = strings.Join(r.Openers, ", ")
+				}
+				rv := &RouteView{
+					ID: routeID(r.Num), Num: r.Num, Name: r.Name, Grade: g, Band: r.Parsed.Band, Color: color,
+					TextColor: rc.Theme.BandText(r.Parsed.Band), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
+					Status: r.Status, Sector: sv, HasLine: r.Line != nil && photoByID[r.Line.Photo] != nil, Rank: r.Parsed.Rank,
+					SectorKey: s.Name, SectorLabel: s.Name,
+				}
+				if p.Multi {
+					rv.SectorKey, rv.SectorLabel = st.Name+" — "+s.Name, st.Name+" · "+s.Name
+				}
+				sv.Routes = append(sv.Routes, rv)
+				p.Routes = append(p.Routes, rv)
+			}
+			for _, h := range t.Histogram(s) {
+				siteCounts[h.Band] += h.Count
+			}
+			if stv.Thumb == nil && sv.Thumb != nil {
+				stv.Thumb = sv.Thumb
+			}
+			stv.Sectors = append(stv.Sectors, sv)
+			p.Sectors = append(p.Sectors, sv)
 		}
-		var ids []string
-		for _, id := range belay.IDs() {
-			if usedBelays[id] {
-				ids = append(ids, id)
+		for _, bk := range append(t.System.Bands(), "?") {
+			if n := siteCounts[bk]; n > 0 {
+				stv.Histogram = append(stv.Histogram, HistView{bk, rc.Theme.BandColor(bk), n, 100 * float64(n) / float64(stv.NumRoutes)})
 			}
 		}
-		if len(ids) > 0 {
-			sv.BelaySprite = template.HTML(belay.Symbols(ids...)) // SVG constant de internal/belay
-		}
-		for i, il := range s.Illustrations {
-			img, err := b.images(il.Abs, fmt.Sprintf("%s-illus%d", s.Slug, i))
-			if err != nil {
-				return nil, err
-			}
-			img.Alt = il.Caption
-			if img.Alt == "" {
-				img.Alt = s.Name
-			}
-			sv.Illustrations = append(sv.Illustrations, &IllustrationView{Image: *img, Caption: mdInline(il.Caption), Credit: il.Credit})
-		}
-		for _, r := range s.Routes {
-			color := rc.Theme.BandColor(r.Parsed.Band)
-			g := r.Grade
-			if g == "" {
-				g = "?"
-			}
-			op := unknown
-			if len(r.Openers) > 0 {
-				op = strings.Join(r.Openers, ", ")
-			}
-			rv := &RouteView{
-				ID: routeID(r.Num), Num: r.Num, Name: r.Name, Grade: g, Band: r.Parsed.Band, Color: color,
-				TextColor: rc.Theme.BandText(r.Parsed.Band), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
-				Status: r.Status, Sector: sv, HasLine: r.Line != nil && photoByID[r.Line.Photo] != nil, Rank: r.Parsed.Rank,
-			}
-			sv.Routes = append(sv.Routes, rv)
-			p.Routes = append(p.Routes, rv)
-		}
-		p.Sectors = append(p.Sectors, sv)
+		p.Sites = append(p.Sites, stv)
 	}
 	sort.SliceStable(p.Routes, func(i, j int) bool {
 		return model.Slugify(p.Routes[i].Name) < model.Slugify(p.Routes[j].Name)
@@ -565,7 +668,7 @@ func labels(lang string) map[string]string {
 			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
 			"no_result": "Aucune voie ne correspond.", "published": "Parution", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
-			"panorama": "Vue d'ensemble", "belay_legend": "Légende des relais", "illustrations": "Illustrations", "tap_hint": "Touchez une voie pour voir ses infos, appui long pour la retrouver dans la liste.", "see_in_list": "Voir dans la liste",
+			"panorama": "Vue d'ensemble", "sites": "Sites", "sectors_lc": "secteurs", "site": "Site", "breadcrumb": "Fil d'Ariane", "sectors_of": "Secteurs", "site_index": "Retour au site", "access": "Accès", "belay_legend": "Légende des relais", "illustrations": "Illustrations", "tap_hint": "Touchez une voie pour voir ses infos, appui long pour la retrouver dans la liste.", "see_in_list": "Voir dans la liste",
 		}
 	}
 	return map[string]string{
@@ -576,7 +679,7 @@ func labels(lang string) map[string]string {
 		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
 		"no_result": "No matching route.", "published": "Published", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
-		"panorama": "Overview", "belay_legend": "Belay legend", "illustrations": "Illustrations", "tap_hint": "Tap a route to see its info, long-press to find it in the list.", "see_in_list": "See in list",
+		"panorama": "Overview", "sites": "Sites", "sectors_lc": "sectors", "site": "Site", "breadcrumb": "Breadcrumb", "sectors_of": "Sectors", "site_index": "Back to the site", "access": "Access", "belay_legend": "Belay legend", "illustrations": "Illustrations", "tap_hint": "Tap a route to see its info, long-press to find it in the list.", "see_in_list": "See in list",
 	}
 }
 
@@ -584,7 +687,7 @@ func licenseURL(l string) string { return model.LicenseURL(l) }
 
 // copyAssets publie les ressources du thème (web/assets, fonts) dont
 // l'extension est autorisée, plus theme.css (variables du thème).
-func (b *builder) copyAssets(css string) error {
+func (b *builder) copyAssets(css string, multi bool) error {
 	th := b.rc.Theme
 	if err := safefs.WriteFile(b.root, "assets/theme.css", []byte(css), 0o644); err != nil {
 		return err
@@ -600,6 +703,9 @@ func (b *builder) copyAssets(css string) error {
 		return safefs.WriteFile(b.root, dst, data, 0o644)
 	}
 	for _, f := range th.Files("web/assets") {
+		if multiOnlyAssets[path.Base(f)] && !multi {
+			continue // un seul site : le site généré reste celui d'avant les sites
+		}
 		if err := copyOne(f, path.Join("assets", strings.TrimPrefix(f, "web/assets/"))); err != nil {
 			return err
 		}

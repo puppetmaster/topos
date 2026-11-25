@@ -117,6 +117,7 @@ type photoJSON struct {
 }
 
 type sectorJSON struct {
+	Site          string      `json:"site"` // slug du site (un topo hérité a un site implicite)
 	Slug          string      `json:"slug"`
 	File          string      `json:"file"` // nom du fichier YAML (non renommé avec le secteur)
 	Name          string      `json:"name"`
@@ -189,6 +190,7 @@ func (s *Server) handleTopo(w http.ResponseWriter, r *http.Request) {
 		bands = append(bands, bandJSON{b, th.BandColor(b), th.BandText(b)})
 	}
 	type sec struct {
+		Site   string `json:"site"`
 		Slug   string `json:"slug"`
 		File   string `json:"file"`
 		Name   string `json:"name"`
@@ -197,18 +199,37 @@ func (s *Server) handleTopo(w http.ResponseWriter, r *http.Request) {
 		Photos int    `json:"photos"`
 		Cover  string `json:"cover"`
 	}
+	type siteEntry struct {
+		Slug     string `json:"slug"`
+		Name     string `json:"name"`
+		Implicit bool   `json:"implicit"`
+		MTime    string `json:"mtime"` // date de site.yaml (ns) ; "0" pour un site implicite
+		Routes   int    `json:"routes"`
+		Drawn    int    `json:"drawn"`
+		Photos   int    `json:"photos"`
+		Sectors  []sec  `json:"sectors"`
+	}
 	secs := []sec{}
-	for _, x := range t.Sectors {
-		e := sec{Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Photos: len(x.Photos)}
-		for _, rt := range x.Routes {
-			if rt.Line != nil && len(rt.Line.Points) >= 2 {
-				e.Drawn++
+	sites := []siteEntry{}
+	for _, st := range t.Sites {
+		se := siteEntry{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: s.siteMTime(st), Sectors: []sec{}}
+		for _, x := range st.Sectors {
+			e := sec{Site: st.Slug, Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Photos: len(x.Photos)}
+			for _, rt := range x.Routes {
+				if rt.Line != nil && len(rt.Line.Points) >= 2 {
+					e.Drawn++
+				}
 			}
+			if len(x.Photos) > 0 {
+				e.Cover = s.mediaURL(x.Photos[0].Abs)
+			}
+			secs = append(secs, e)
+			se.Sectors = append(se.Sectors, e)
+			se.Routes += e.Routes
+			se.Drawn += e.Drawn
+			se.Photos += e.Photos
 		}
-		if len(x.Photos) > 0 {
-			e.Cover = s.mediaURL(x.Photos[0].Abs)
-		}
-		secs = append(secs, e)
+		sites = append(sites, se)
 	}
 	s.mu.RLock()
 	berr := s.buildErr
@@ -219,30 +240,78 @@ func (s *Server) handleTopo(w http.ResponseWriter, r *http.Request) {
 		topoMTime = st.ModTime().UnixNano()
 	}
 	writeJSON(w, 200, map[string]any{
-		"topoMTime": strconv.FormatInt(topoMTime, 10), "manualOrder": len(t.Order) > 0, "trashDir": model.TrashDir,
+		"topoMTime": strconv.FormatInt(topoMTime, 10), "manualOrder": manualOrder(t), "trashDir": model.TrashDir,
 		"title": t.Title, "subtitle": t.Subtitle, "grading": t.System.Name(),
-		"fonts": th.Fonts, "text": th.Text, "bands": bands, "sectors": secs, "buildError": berr,
+		"fonts": th.Fonts, "text": th.Text, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": berr,
 		"pdf": s.opts.PDF, "pdfReady": hasPDF, "previewPort": s.previewPort,
 	})
 }
 
-// sectorPath retrouve le fichier du secteur ; il doit rester dans le topo.
-func (s *Server) sectorPath(t *model.Topo, slug string) (*model.Sector, error) {
-	sec := t.Sector(slug)
+// errAmbiguous : plusieurs sites ont un secteur de ce slug.
+type errAmbiguous struct{ slug string }
+
+func (e *errAmbiguous) Error() string {
+	return fmt.Sprintf("plusieurs sites ont un secteur « %s » : utilisez /api/site/<site>/sector/%s", e.slug, e.slug)
+}
+
+// sectorPath retrouve le site et le fichier du secteur ; il doit rester dans le
+// topo. site vide : le secteur de ce slug, s'il est unique dans le topo
+// (errAmbiguous sinon).
+func (s *Server) sectorPath(t *model.Topo, site, slug string) (*model.Site, *model.Sector, error) {
+	var st *model.Site
+	var sec *model.Sector
+	if site != "" {
+		if st = t.Site(site); st == nil {
+			return nil, nil, errNotFound
+		}
+		sec = st.Sector(slug)
+	} else {
+		switch refs := t.FindSectors(slug); len(refs) {
+		case 0:
+		case 1:
+			st, sec = refs[0].Site, refs[0].Sector
+		default:
+			return nil, nil, &errAmbiguous{slug}
+		}
+	}
 	if sec == nil {
-		return nil, errNotFound
+		return nil, nil, errNotFound
 	}
 	rel, err := filepath.Rel(s.dir, sec.Path)
 	if err != nil {
-		return nil, ErrEscape
+		return nil, nil, ErrEscape
 	}
 	if _, err := SafeJoin(s.dir, filepath.ToSlash(rel)); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if ext := strings.ToLower(filepath.Ext(sec.Path)); ext != ".yaml" && ext != ".yml" {
-		return nil, fmt.Errorf("%s n'est pas un fichier YAML", sec.Path)
+		return nil, nil, fmt.Errorf("%s n'est pas un fichier YAML", sec.Path)
 	}
-	return sec, nil
+	return st, sec, nil
+}
+
+// sectorFail écrit la réponse d'un secteur introuvable (404) ou ambigu (409).
+func sectorFail(w http.ResponseWriter, err error) {
+	var amb *errAmbiguous
+	if errors.As(err, &amb) {
+		apiError(w, 409, "%v", err)
+		return
+	}
+	apiError(w, 404, "secteur introuvable")
+}
+
+// manualOrder indique que l'ordre des secteurs est écrit dans le fichier du site
+// (un seul site : `sectors:` ; plusieurs sites : l'un d'eux au moins ou `sites:`).
+func manualOrder(t *model.Topo) bool {
+	if len(t.SiteOrder) > 0 {
+		return true
+	}
+	for _, st := range t.Sites {
+		if len(st.Order) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) mediaURL(abs string) string {
@@ -270,9 +339,9 @@ func urlEscape(s string) string {
 	return b.String()
 }
 
-func (s *Server) sectorView(t *model.Topo, th *theme.Theme, sec *model.Sector) sectorJSON {
+func (s *Server) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec *model.Sector) sectorJSON {
 	st, _ := os.Stat(sec.Path)
-	v := sectorJSON{Slug: sec.Slug, File: filepath.Base(sec.Path), Name: sec.Name, Description: sec.Description,
+	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Name: sec.Name, Description: sec.Description,
 		Approach: sec.Approach, Orientation: sec.Orientation,
 		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
 	if st != nil {
@@ -308,7 +377,7 @@ func (s *Server) sectorView(t *model.Topo, th *theme.Theme, sec *model.Sector) s
 		}
 		v.Routes = append(v.Routes, rj)
 	}
-	base := filepath.Base(sec.Path)
+	base := t.SiteWhere(site, filepath.Base(sec.Path))
 	for _, is := range t.Check() {
 		if !is.Warning && strings.HasPrefix(is.Where, base) {
 			v.Issues = append(v.Issues, is.Where+" : "+is.Msg)
@@ -323,12 +392,12 @@ func (s *Server) handleSectorGet(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 500, "%v", err)
 		return
 	}
-	sec, err := s.sectorPath(t, r.PathValue("slug"))
+	st, sec, err := s.sectorPath(t, r.PathValue("site"), r.PathValue("slug"))
 	if err != nil {
-		apiError(w, 404, "secteur introuvable")
+		sectorFail(w, err)
 		return
 	}
-	writeJSON(w, 200, s.sectorView(t, th, sec))
+	writeJSON(w, 200, s.sectorView(t, th, st, sec))
 }
 
 type refSaveJSON struct {
@@ -658,9 +727,9 @@ func (s *Server) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 500, "%v", err)
 		return
 	}
-	sec, err := s.sectorPath(t, r.PathValue("slug"))
+	st, sec, err := s.sectorPath(t, r.PathValue("site"), r.PathValue("slug"))
 	if err != nil {
-		apiError(w, 404, "secteur introuvable")
+		sectorFail(w, err)
 		return
 	}
 	if req.MTime == 0 {
@@ -681,22 +750,22 @@ func (s *Server) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.invalidateLoad()
-	s.respondSector(w, sec.Slug)
+	s.respondSector(w, st.Slug, sec.Slug)
 }
 
 // respondSector recharge le secteur depuis le disque et le renvoie.
-func (s *Server) respondSector(w http.ResponseWriter, slug string) {
+func (s *Server) respondSector(w http.ResponseWriter, site, slug string) {
 	t, th, err := s.loadTopo()
 	if err != nil {
 		apiError(w, 500, "%v", err)
 		return
 	}
-	sec, err := s.sectorPath(t, slug)
+	st, sec, err := s.sectorPath(t, site, slug)
 	if err != nil {
 		apiError(w, 500, "secteur introuvable après écriture")
 		return
 	}
-	writeJSON(w, 200, s.sectorView(t, th, sec))
+	writeJSON(w, 200, s.sectorView(t, th, st, sec))
 }
 
 const maxUpload = 40 << 20
@@ -770,9 +839,9 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 500, "%v", err)
 		return
 	}
-	sec, err := s.sectorPath(t, r.PathValue("slug"))
+	st, sec, err := s.sectorPath(t, r.PathValue("site"), r.PathValue("slug"))
 	if err != nil {
-		apiError(w, 404, "secteur introuvable")
+		sectorFail(w, err)
 		return
 	}
 	kind := r.FormValue("kind")
@@ -801,10 +870,17 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data, cfg, ext, stem := up.data, up.cfg, up.ext, up.stem
-	subdir, defStem := "images", "photo"
+	// les images d'un site vont dans son dossier images/ (celui du topo pour un topo hérité)
+	imgDir := "images"
+	if !st.Implicit {
+		if rel, err := filepath.Rel(s.dir, st.Dir); err == nil {
+			imgDir = path.Join(filepath.ToSlash(rel), "images")
+		}
+	}
+	subdir, defStem := imgDir, "photo"
 	switch {
 	case isRef:
-		subdir, defStem = "images/refs", "reference"
+		subdir, defStem = imgDir+"/refs", "reference"
 	case isIll:
 		defStem = "illustration"
 	}
@@ -861,7 +937,7 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.invalidateLoad()
-		s.respondSector(w, sec.Slug)
+		s.respondSector(w, st.Slug, sec.Slug)
 		return
 	}
 	if isRef {
@@ -896,7 +972,7 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.invalidateLoad()
-	s.respondSector(w, sec.Slug)
+	s.respondSector(w, st.Slug, sec.Slug)
 }
 
 // smoothLine est un tracé de la photo affichée : mêmes champs que render.LineInput.

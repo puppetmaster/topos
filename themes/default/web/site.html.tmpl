@@ -1,0 +1,56 @@
+{{define "breadcrumb"}}<nav class="breadcrumb" aria-label="{{.Labels.breadcrumb}}">
+    <ol>
+      <li><a href="{{.Root}}index.html">{{.Labels.home}}</a></li>
+      {{if .Sector}}<li><a href="{{.Root}}{{.Site.URL}}">{{.Site.Name}}</a></li>
+      <li aria-current="page">{{.Sector.Name}}</li>{{else}}<li aria-current="page">{{.Site.Name}}</li>{{end}}
+    </ol>
+  </nav>{{end}}
+
+{{define "site"}}<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+{{template "head" .}}
+</head>
+<body class="site">
+{{template "header" .}}
+{{with .Site}}
+<main id="main" class="wrap">
+  {{template "breadcrumb" $}}
+  <header class="site-head">
+    <h1>{{.Name}}</h1>
+    <p class="meta">{{.NumSectors}} {{$.Labels.sectors_lc}} · {{.NumRoutes}} {{$.Labels.routes}}{{if .Approach}} · {{$.Labels.access}} : {{.Approach}}{{end}}</p>
+    {{if .Description}}<div class="description">{{.Description}}</div>{{end}}
+    {{if .MapURL}}<p><a class="button secondary" href="{{.MapURL}}" rel="noopener noreferrer">{{$.Labels.map}}</a></p>{{end}}
+  </header>
+
+  {{with .Panorama}}
+  <figure class="panorama">
+    <img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 1100px) 1100px, 100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" loading="lazy">
+    {{if $.Site.PanoramaCaption}}<figcaption>{{$.Site.PanoramaCaption}}</figcaption>{{end}}
+  </figure>
+  {{end}}
+
+  <section aria-labelledby="sectors-title">
+    <h2 id="sectors-title">{{$.Labels.sectors_of}}</h2>
+    <ul class="cards">
+      {{range .Sectors}}
+      <li class="card">
+        <a href="{{$.Root}}{{.URL}}">
+          {{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
+          <span class="card-body">
+            <span class="card-title">{{.Name}}</span>
+            <span class="card-meta">{{.NumRoutes}} {{$.Labels.routes}}</span>
+            <span class="histo" role="img" aria-label="{{range .Histogram}}{{.Count}}×{{.Band}} {{end}}">{{range .Histogram}}<span style="flex:{{.Count}};background:{{.Color}}" title="{{.Band}} : {{.Count}}"></span>{{end}}</span>
+          </span>
+        </a>
+      </li>
+      {{end}}
+    </ul>
+    <p><a class="button" href="{{$.Root}}voies.html">{{$.Labels.view_routes}}</a></p>
+  </section>
+</main>
+{{end}}
+{{template "footer" .}}
+</body>
+</html>
+{{end}}

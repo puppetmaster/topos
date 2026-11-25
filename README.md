@@ -14,8 +14,9 @@ Pour le PDF, `typst` (≥ 0.13) doit être dans le `PATH`. Les polices (Kalam, O
 ## Démarrage rapide
 
 ```sh
-topo init mon-topo                 # squelette
-topo new-sector mon-topo "Petit mur"
+topo init mon-topo                 # squelette : un site, un secteur
+topo new-sector mon-topo "Petit mur"            # --site <site> s'il y a plusieurs sites
+topo migrate mon-topo              # topo hérité (sectors/ à la racine) -> format à sites (--dry-run : le plan seul)
 topo check mon-topo                # valide numéros, images, cotations, points
 topo build mon-topo                # -> mon-topo/build/pdf/<slug>.pdf et mon-topo/build/site/
 topo build mon-topo --site -o /tmp/out
@@ -41,11 +42,26 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
   **Enregistrer** et « ? » (aide : raccourcis, `?` sur toutes les pages). Sur les fenêtres étroites, les libellés se
   replient progressivement en icônes (infobulle et nom accessible conservés) ; l'en-tête ne passe sur deux lignes que si
   la place manque vraiment (aperçu PDF ouvert sur une petite fenêtre).
-- **Accueil** (`/edit`) : résumé du topo (titre, nombre de secteurs, de voies, de voies tracées, de photos ; liens
-  « Modifier le topo », « Télécharger le PDF »), puis une carte par secteur : photo, nombre de voies
-  et de photos, barre « 12/12 voies tracées » (rapport voies tracées / voies du secteur) et menu **⋯** (« Monter »,
-  « Descendre », « Supprimer… » ; la suppression demande de taper le nom). Sans secteur : « Créer votre premier secteur ».
-- **Éditeur de secteur** (`/edit/<secteur>`) : la photo en grand à gauche, avec sous elle une barre fine (zoom, saisie
+- **Accueil** (`/edit`) : résumé du topo (titre, nombre de sites, de secteurs, de voies, de voies tracées, de photos ; liens
+  « Modifier le topo », « Télécharger le PDF », **« + Site »**), puis **un bloc par site** (nom, totaux, « + Secteur »,
+  « Modifier le site » et menu ⋯ : « Monter », « Descendre », « Supprimer… ») contenant une carte par secteur : photo,
+  nombre de voies et de photos, barre « 12/12 voies tracées » et menu **⋯** (« Monter », « Descendre », « Supprimer… »).
+  Supprimer un site ou un secteur demande de taper son nom et le déplace dans `.corbeille/` ; un topo garde au moins un
+  site, un site au moins un secteur (le menu l'explique). Avec un seul site, la présentation reste sobre ; le nom du site
+  est affiché. Les anciennes adresses `/edit/<secteur>` redirigent vers `/edit/<site>/<secteur>` (page de choix si
+  plusieurs sites ont un secteur de ce nom).
+- **Page d'un site** (`/edit/_site/<site>`, depuis l'accueil ou le fil « Site › secteur » d'un secteur) : nom, **description**
+  (Markdown, aperçu à côté), **accès**, position (latitude / longitude), **panorama** (image du site ou du topo, ou envoyée
+  dans le dossier du site, avec légende) et ordre des secteurs (immédiat), plus la suppression du site. Même mécanique
+  que la page « Topo » : `Ctrl+S`, annuler / rétablir, état, refus en cas de conflit (`site.yaml` modifié dehors),
+  avertissement avant de quitter, aperçu PDF du brouillon.
+- **Topo hérité et conversion** : un topo au format hérité (`sectors/` à la racine) n'a qu'un site implicite ; l'éditeur
+  fonctionne avec les deux formats et ne convertit **jamais** de lui-même. « + Site » (ou le bouton « Convertir au format à
+  sites » de la page du site) montre d'abord le plan (fichiers déplacés, chemins réécrits, images laissées en place, comme
+  `topo migrate --dry-run`) et ne convertit qu'après confirmation. Un enregistrement fait pendant la conversion n'est pas
+  perdu. Avec plusieurs sites, la page « Topo » renvoie vers les pages des sites pour la position et le panorama de site
+  (le panorama général du topo reste) et règle l'ordre des sites et des secteurs.
+- **Éditeur de secteur** (`/edit/<site>/<secteur>` ; en-tête : choix du secteur groupé par site) : la photo en grand à gauche, avec sous elle une barre fine (zoom, saisie
   d'un numéro, avertissements, indication du mode : rien ne recouvre la photo), et à droite cinq **onglets** (une seule
   zone de défilement par onglet, comptes sur les onglets : voies, photos, illustrations, références de la photo). Les tracés sont lissés par le serveur avec le même code que le PDF et le site.
   Le formulaire de la voie couvre num, nom, cotation, description, ouvreurs, statut, longueur et **longueurs**
@@ -56,7 +72,7 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
     la casse ni des accents ; `/` y place le curseur ; `Entrée` ouvre la première voie trouvée), avec pastille de
     cotation et repère « ∅ » si la voie n'a pas de tracé. Choisir une voie remplace la liste par sa **fiche** (« ← Toutes
     les voies » ou `Échap` pour revenir, ‹ › pour passer à la voie voisine) ;
-  - **Secteur** : nom (le fichier n'est pas renommé, l'adresse `/edit/<secteur>` non plus), approche, orientation
+  - **Secteur** : nom (le fichier n'est pas renommé, l'adresse `/edit/<site>/<secteur>` non plus), approche, orientation
     (N, NE, E, SE, S, SO, O, NO suggérées, texte libre), description Markdown, superposition, taille du texte, et la
     **gestion des secteurs** (voir plus bas) ;
   - **Photos** : légende, crédit, case « Titre déjà dans la photo » (`no_title`), ordre (↑ ↓), **retrait** de la photo
@@ -78,11 +94,12 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
 - **Gestion des secteurs** (page « Secteurs » : menu ⋯ de chaque carte, ou onglet « Secteur » de l'éditeur) : actions
   **immédiates**, hors annulation, chacune confirmée et refusée tant que le secteur ouvert a des modifications non
   enregistrées (l'éditeur propose d'enregistrer d'abord). *Nouveau secteur* : crée `sectors/NN-nom.yaml` (secteur vide,
-  `NN` = plus grand numéro + 1, même code que `topo new-sector`). *Réordonner* : écrit la liste `sectors:` de `topo.yaml`
-  (créée si absente ; commentaires et autres clés conservés, `topo.yaml.bak`, écriture atomique, refus si `topo.yaml`
+  `NN` = plus grand numéro + 1, même code que `topo new-sector`). *Réordonner* : écrit la liste `sectors:` du site (`site.yaml`, `topo.yaml` pour un topo hérité)
+  (créée si absente ; commentaires et autres clés conservés, `.bak`, écriture atomique, refus si ce fichier
   a changé sur le disque). *Supprimer* : il faut taper le nom du secteur ; le fichier (et son `.bak`) est **déplacé** dans
-  `<topo>/.corbeille/` sous un nom daté, jamais effacé ; le dernier secteur ne peut pas être supprimé. Si `topo.yaml` a
-  une liste `sectors:`, création et suppression la tiennent à jour.
+  `<topo>/.corbeille/` sous un nom daté, jamais effacé ; le dernier secteur ne peut pas être supprimé. Si le site a
+  une liste `sectors:`, création et suppression la tiennent à jour. Ces actions concernent le site du secteur ouvert
+  (l'onglet « Secteur » le rappelle). Déplacer un secteur d'un site à un autre n'est pas proposé.
 - **Page « Topo »** (`/edit/_topo`) : formulaire de `topo.yaml` et de l'introduction, enregistré en une fois
   (« Enregistrer » ou `Ctrl+S`), avec annuler / rétablir, indicateur « non enregistré » et avertissement avant de quitter.
   Champs : titre, sous-titre, date (`AAAA-MM` ou `AAAA-MM-JJ`), langue (fr/en), **système de cotation** (changer
@@ -135,18 +152,21 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
 |---|---|
 | clic sur la photo | ajouter un point (du pied au sommet) à la voie sélectionnée |
 | `Maj`+clic | insérer un point : près de la courbe, **sans la déformer** (le nouveau nœud est lisse, ses voisins gardent la forme) ; loin, sur le segment le plus proche |
-| glisser un point / la pastille | déplacer le point (ses poignées le suivent) / le numéro (`label`) |
+| glisser un point / la pastille | déplacer le point (ses poignées le suivent) / le numéro (`label`) ; un nœud sélectionné avec d'autres les entraîne tous (voir « Plusieurs nœuds ») |
 | glisser une poignée | courbe du nœud sélectionné (voir « Nœuds à poignées ») ; `Alt` : poignée indépendante, le nœud devient un angle |
-| `N`, `Maj`+`N` | type du nœud sélectionné suivant / précédent : auto, lisse, symétrique, angle (mêmes boutons sous la photo, plus « Retirer les poignées ») |
+| `N`, `Maj`+`N` | type du ou des nœuds sélectionnés suivant / précédent : auto, lisse, symétrique, angle (mêmes boutons sous la photo, plus « Retirer les poignées ») |
 | glisser la cotation | déplacer la cotation écrite sur le tracé (`grade_pos`) ; position calculée comme dans le PDF et le site |
 | glisser le nom | déplacer le nom écrit le long du tracé (`name_at`) ; case « Nom le long du tracé », côté et curseur dans le formulaire |
 | `G` | cotation de la voie sélectionnée : retour à la position automatique (bouton « Cotation : position auto ») |
-| clic droit, `Suppr`, `←` (retour arrière) | retirer le point survolé ou sélectionné |
-| `B` | relais oui/non sur le point survolé ou sélectionné (le dernier point est toujours un relais) |
+| clic droit, `Suppr`, `←` (retour arrière) | retirer le point survolé ou sélectionné ; plusieurs nœuds sélectionnés : `Suppr` les retire tous |
+| `B` | relais oui/non sur le point survolé ou sélectionné (le dernier point est toujours un relais) ; plusieurs nœuds sélectionnés : si tous sont déjà des relais on les retire, sinon ils le deviennent tous |
 | `Maj`+`B` | type de relais suivant sur ce point (voir « Types de relais ») ; liste « Type de relais » dans le formulaire quand un relais est sélectionné |
 | numéro puis `Entrée` | sélectionner une voie ; `↑`/`↓` : voie précédente/suivante ; `/` : filtrer la liste des voies |
 | `Alt`+clic sur un tracé | sélectionner cette voie |
-| `Échap` | désélectionner (point, puis voie) |
+| `Ctrl`/`Cmd`+clic sur un nœud, `Ctrl`+glisser sur le fond, `Ctrl+A` | sélection multiple de nœuds (voir « Plusieurs nœuds ») |
+| `M` (maintenu) | sans aimant, le temps du geste (voir « Voies qui partagent des points ») |
+| `Alt`+glisser un nœud | déplacer ce nœud dans cette voie seulement (voir « Voies qui partagent des points ») |
+| `Échap` | désélectionner (nœuds, puis voie) |
 | molette ; glisser sur la photo, `Maj`+molette (aussi `Espace`+glisser, bouton du milieu) | zoom ; déplacement de la photo (un simple clic sans bouger ajoute un point) |
 | `F`, `+`, `-` | ajuster, zoomer, dézoomer |
 | `H` | masquer / afficher tous les tracés, pastilles et cotations (pour comparer avec la photo ; affichage seulement, non enregistré ; indicateur « Tracés masqués » dans la barre sous la photo, cliquable) |
@@ -168,6 +188,52 @@ l'autre poignée reste alignée ; symétrique : elle suit en miroir ; angle : se
 n'importe quel nœud un angle). Changer le type (boutons sous la photo ou `N`) ne déforme jamais la courbe, sauf pour
 symétrique (longueurs moyennées) ou lisse depuis un angle non aligné. « Retirer les poignées » donne un angle sans
 poignées (segment droit). Insérer, supprimer ou annuler un point renumérote les nœuds ; rien n'est enregistré avant `Ctrl+S`.
+
+### Plusieurs nœuds
+
+Sur la voie sélectionnée : `Ctrl`/`Cmd`+clic sur un nœud l'ajoute à la sélection ou l'en retire ; `Ctrl`+glisser sur le fond
+trace un rectangle qui **remplace** la sélection (avec `Maj`, il s'y ajoute) ; `Ctrl+A` sélectionne tous les nœuds de la voie ;
+un clic simple sur un nœud non sélectionné le sélectionne seul ; `Échap` vide la sélection. Un simple clic sur le fond avec
+`Ctrl` vide aussi la sélection (sans ajouter de point). Le pan (glisser sur le fond), `Maj`+clic (insérer) et `Alt`+clic
+(changer de voie) gardent leur rôle. Les sélections ne sont pas dans l'historique.
+
+- **Glisser** un nœud sélectionné déplace tous les nœuds sélectionnés du même décalage, bornés ensemble dans la photo (le
+  groupe n'est pas déformé) ; une entrée d'annulation par geste.
+- `Suppr` les retire tous (relais et nœuds renumérotés ; une voie sans point n'a plus de tracé, comme avant).
+- Les boutons de type, `N`/`Maj`+`N` et « Retirer les poignées » s'appliquent à tous. Types différents : les boutons des
+  types présents sont « mixtes » (`aria-pressed="mixed"`) ; `N` part du type du premier nœud sélectionné.
+- `B` : si tous les nœuds sélectionnés (sauf le dernier point, toujours relais) sont déjà des relais, on les retire ; sinon
+  ils deviennent tous des relais. `Maj`+`B` : tous les relais sélectionnés prennent le type qui suit celui du premier.
+- Les poignées ne s'affichent que pour un seul nœud sélectionné.
+
+### Voies qui partagent des points
+
+Pour un départ commun, une traversée ou un relais commun au sommet, les voies d'une même photo peuvent avoir des nœuds de
+même position (à 4 décimales).
+
+- **Aimant** (bouton « Aimant » sous la photo, actif par défaut, réglage mémorisé dans le navigateur) : un nœud ajouté ou
+  déplacé **seul** s'accroche à un nœud d'une **autre** voie de la photo situé à moins de 10 px d'écran ; un anneau et le
+  numéro de la voie montrent la cible. Maintenir `M` désactive l'aimant le temps du geste (`Ctrl`, `Alt` et `Maj` ont déjà un
+  autre rôle). Pas d'aimant pour un groupe de nœuds ni pour l'insertion (`Maj`+clic).
+- **Points partagés** : un nœud confondu avec des nœuds d'autres voies est marqué d'un anneau pointillé ; sélectionné, la
+  barre sous la photo indique « Partagé avec 10, 11 » et propose « Déplacer ensemble » (actif par défaut) : glisser le nœud
+  déplace aussi les nœuds confondus des autres voies, relais communs au sommet compris (leurs poignées, relatives, suivent) ;
+  une seule entrée d'annulation. `Alt`+glisser un nœud (ou la bascule désactivée) ne déplace que cette voie ; `Alt`+clic sur
+  un tracé change toujours de voie (un clic n'est pas un glisser).
+- **Départ commun avec…** (fiche de la voie) : reprend le début du tracé d'une autre voie de la photo, du pied jusqu'au point
+  de sa courbe le plus proche du pied de la voie courante, puis enchaîne avec le tracé courant. La découpe de la courbe est
+  exacte (de Casteljau, aux 4 décimales du fichier près) ; le pied de la voie courante est remplacé par ce point de jonction
+  (sa pastille reste où elle était) ; les relais de la partie reprise ne sont pas copiés. L'aperçu s'affiche avant de valider ;
+  refus clair si le point le plus proche est au pied de l'autre voie (rien à reprendre) ou si elle n'a pas de tracé.
+
+### Simplifier un tracé
+
+« **Simplifier…** » (fiche de la voie, au moins 3 points) remplace le tracé par une courbe équivalente à **moins de points**
+(ajustement de courbes de Bézier, type Schneider, sur la courbe telle qu'elle est dessinée). Le curseur règle la tolérance
+en pixels de la photo ; l'aperçu montre le nouveau tracé et ses points par-dessus l'ancien atténué, avec « 33 → 9 points,
+écart max 1,2 px photo ». Les extrémités, les relais et les nœuds « angle » sont conservés exactement ; l'écart maximal ne
+dépasse jamais la tolérance (mesuré, arrondi à 4 décimales compris) ; la pastille, la cotation imposée et le nom ne
+changent pas. Appliquer / Annuler (`Échap`) ; `Entrée` applique ; une seule entrée d'annulation.
 
 ### Images de référence
 
@@ -203,12 +269,33 @@ Choix de la référence, opacité, calage, ajout et retrait sont annulables (`Ct
 
 ## Format
 
+Un topo contient **un ou plusieurs sites** d'escalade (au moins un). Un site (ex. Bouilland) contient plusieurs
+**secteurs** (ex. Dernier cri, Les enfants rois) ; un secteur contient des **voies**.
+
 ```
-mon-topo/ topo.yaml  intro.md  sectors/01-xxx.yaml  images/
+mon-topo/
+  topo.yaml                       titre, cotation, thème, couverture, crédits, licence, intro, pdf, panorama ; sites: (ordre, facultatif)
+  intro.md
+  sites/<slug>/site.yaml          name (obligatoire), description, approach, location, panorama ; sectors: (ordre, facultatif)
+  sites/<slug>/sectors/01-xxx.yaml
+  sites/<slug>/images/            (une image peut aussi rester dans images/ du topo : tout reste dans le dossier du topo)
 ```
-- `topo.yaml` : titre, cotation (`french|uiaa|yds|font`), thème, couverture, panorama, crédits, licence,
-  `cover_title: false` si l'image de couverture contient déjà son titre.
-- `sectors/*.yaml` : photos, illustrations, voies. Une voie porte un tracé `line` : points normalisés
+- `topo.yaml` : titre, cotation (`french|uiaa|yds|font`), thème, couverture, panorama (vue générale du topo), crédits,
+  licence, `cover_title: false` si l'image de couverture contient déjà son titre ; `sites: [bouilland, autre]`
+  (facultatif) donne l'ordre des sites, sinon ordre alphabétique des dossiers de `sites/` qui contiennent un `site.yaml`.
+  `location:` et `sectors:` n'y sont **pas** permis (ils sont dans `site.yaml`).
+- `sites/<slug>/site.yaml` : `name`, `description` (Markdown), `approach` (accès), `location: {lat, lon}` (lien carte),
+  `panorama: {image, caption}` (chemin relatif au dossier du site), `sectors:` (ordre des secteurs). Le slug du site est
+  le nom du dossier (`a-z`, `0-9`, `-` ; `assets`, `images` et `secteurs` sont réservés). Les slugs de secteur sont
+  uniques dans un site ; deux sites peuvent avoir un secteur de même slug.
+- **Format hérité** (`sectors/` à la racine, pas de `sites/`) : toujours lu, comme un site implicite (nom = titre du
+  topo, `location`, `panorama` et `sectors` de `topo.yaml`). `topo migrate <dir>` le convertit ; mélanger les deux
+  formats (`sites/` avec des sites et `sectors/` avec des secteurs) est refusé.
+- Avec **un seul site**, le site web et le PDF sont ceux d'un topo sans niveau « site » (mêmes URL, mêmes pages). Avec
+  **plusieurs**, l'accueil montre les cartes des sites, chaque site a sa page (`<site>/index.html` : description, accès,
+  carte, panorama, secteurs), ses secteurs sont sous `<site>/<secteur>.html`, avec fil d'Ariane ; le PDF a une page
+  d'ouverture par site, et la table des matières comme l'index des voies sont groupés par site.
+- `sites/<slug>/sectors/*.yaml` : photos, illustrations, voies (chemins d'images relatifs au fichier du secteur). Une voie porte un tracé `line` : points normalisés
   (0..1, origine en haut à gauche, du pied au sommet), `belays` (relais), `top` (type du relais final), `label` (position du numéro).
   **Relais typés** : un relais est un entier (type par défaut du thème) ou `{at, type}` ; `top` donne le type du
   dernier point (toujours un relais) :

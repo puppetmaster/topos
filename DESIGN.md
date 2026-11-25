@@ -25,8 +25,8 @@ cotation colorées par niveau, ouvreur aligné à droite, filet coloré sous cha
 ## Arborescence du dépôt
 
 ```
-cmd/topo/main.go            CLI (init, new-sector, check, build, serve)
-internal/model/             types, chargement YAML, validation
+cmd/topo/main.go            CLI (init, new-sector, migrate, check, build, serve)
+internal/model/             types, chargement YAML, validation (sites, secteurs), migrate
 internal/grade/             systèmes de cotation (rang, bande de couleur)
 internal/geom/              lissage Catmull-Rom -> Bézier cubiques, utilitaires
 internal/imgproc/           redimensionnement JPEG (web: srcset, pdf: ≤ 300 dpi)
@@ -44,13 +44,58 @@ examples/bouilland/         topo d'exemple (2 secteurs repris du PDF)
 
 ## Format d'un topo (projet utilisateur)
 
+Un topo = 1..n **sites** d'escalade ; un site = plusieurs **secteurs** ; un secteur = des voies.
+
 ```
 mon-topo/
   topo.yaml
   intro.md                  (optionnel, Markdown)
-  sectors/01-petites-voies.yaml ...   (ordre = ordre alphabétique des fichiers, ou liste explicite dans topo.yaml)
-  images/
+  sites/<slug>/site.yaml    name, description, approach, location, panorama, sectors: (ordre, facultatif)
+  sites/<slug>/sectors/01-petites-voies.yaml ...   (ordre = ordre alphabétique des fichiers, ou `sectors:` de site.yaml)
+  sites/<slug>/images/      (ou images/ à la racine : tout reste confiné au dossier du topo)
+  .corbeille/               sites et secteurs supprimés depuis l'éditeur (jamais détruits)
 ```
+
+### Modèle (`internal/model`)
+
+`Topo{… Sites []*Site, SiteOrder, LegacyLocation, LegacyOrder}` ; `Site{Name, Description, Approach, Location,
+Panorama, Order, Sectors + Slug, Dir, Path, Implicit}`. `Topo.Sectors` n'existe plus : `AllSectors()` (itérateur
+`site, secteur`), `SectorRefs()`, `Site(slug)`, `FindSectors(slug)`, `SiteOf(secteur)`, `MultiSite()`, `NumSectors()`.
+
+- **Deux formats, un modèle.** Le format à sites (`sites/<slug>/site.yaml`, slug = nom du dossier, validé comme un slug
+  de secteur ; `assets`, `images`, `secteurs` réservés) et le format hérité (`sectors/` à la racine, pas de `sites/`) :
+  ce dernier est lu comme **un site implicite** (`Implicit`, nom = titre du topo, `Dir` = dossier du topo, `Path` =
+  `topo.yaml`, `location`, `panorama` et `sectors:` de `topo.yaml`). Les deux à la fois : erreur de chargement ;
+  `location:` ou `sectors:` dans un `topo.yaml` à sites : erreur qui renvoie vers `site.yaml`. `panorama` de `topo.yaml`
+  reste permis (vue générale du topo).
+- **Ordre.** `sites:` de `topo.yaml`, sinon dossiers de `sites/` ayant un `site.yaml` par ordre alphabétique ;
+  `sectors:` de `site.yaml` (de `topo.yaml` pour un site implicite), sinon fichiers de `sectors/` par ordre alphabétique.
+  Un nom sans dossier désigne un fichier de `sectors/` du site ; les chemins d'images d'un secteur sont relatifs à
+  son fichier, ceux de `panorama` de `site.yaml` au dossier du site.
+- **Check.** Zéro site : « aucun site » (le topo se charge, l'éditeur reste utilisable) ; site sans secteur : « aucun
+  secteur » (même gravité qu'avant) ; `name` du site obligatoire, slug valide et non réservé, `location`, `panorama`.
+  Slugs de secteur uniques **dans un site** (deux sites peuvent avoir un secteur `dernier-cri`). Avec plusieurs sites,
+  `Where` est préfixé du site (`bouilland/01-x.yaml voie "3"`, `bouilland/site.yaml`) — `Topo.SiteWhere`.
+- **Confinement.** Chaque fichier (site.yaml, secteurs, images) passe par `safefs.Resolve` : liens symboliques qui
+  sortent du topo refusés ; écritures par `safefs`/`os.Root`.
+- **Écritures.** `SaveSite`/`SiteYAML` (arbre yaml.v3 : commentaires, clés inconnues et `sectors:` conservés, `.bak`,
+  conflit par date), `SaveSiteOrder` (`sectors:` du fichier du site, `topo.yaml` si implicite), `SaveSiteListOrder`
+  (`sites:`), `CreateSectorIn`, `CreateSite` (dossier + `site.yaml` + premier secteur), `TrashSector`, `TrashSite` /
+  `DeleteSite` (dossier entier déplacé dans `.corbeille/<horodatage>-site-<slug>` ; refus pour le dernier site et pour un
+  site implicite). `Draft` accepte aussi le contenu de `site.yaml` (aperçu).
+
+### `topo migrate <dir> [--dry-run]`
+
+Convertit un topo hérité (`model.PlanMigrate` puis `Apply`). Crée `sites/<slug du titre>/` avec `site.yaml` (`name` =
+titre ; `location`, `panorama`, `sectors` **déplacés** de `topo.yaml` avec leurs commentaires), déplace `sectors/*.yaml`
+(listés ou non) et toutes les images référencées **uniquement** par les secteurs ou par le panorama déplacé, en
+gardant leur chemin relatif (la racine du topo devient celle du site : les références des secteurs restent justes).
+Couverture, images de l'introduction et images aussi utilisées ailleurs **restent** en place ; les chemins des YAML qui
+les désignent sont réécrits (`../../../images/x.jpg`). `.bak`, `.corbeille`, thème : inchangés. Images que rien ne
+référence : laissées en place, listées. Tout est vérifié **avant** de toucher au disque (le topo se charge et passe
+Check sans erreur, il est hérité, `sites/` n'existe pas, aucun fichier à déplacer n'est un lien symbolique) ; rien
+n'est écrasé ; en cas d'échec à une étape, ou si le résultat ne se recharge pas à l'identique (mêmes voies, Check ok),
+tout est refait à l'envers. Le site et les données PDF qui en sortent sont identiques à ceux de l'avant-migration.
 
 ### `topo.yaml`
 
@@ -72,10 +117,25 @@ authors:
 license: CC BY-NC-SA 4.0
 intro: intro.md
 pdf: { paper: a4, orientation: landscape }   # a4|a5 , landscape|portrait
-sectors: []              # optionnel : ordre explicite (noms de fichiers)
+sites: [bouilland]       # optionnel : ordre des sites (noms de dossiers de sites/)
 ```
 
-### `sectors/<slug>.yaml`
+Format à sites : pas de `location:` ni de `sectors:` ici (erreur : ils sont dans `site.yaml`). Format hérité :
+`location:` et `sectors: []` (ordre explicite, noms de fichiers) restent permis et décrivent le site implicite.
+
+### `sites/<slug>/site.yaml`
+
+```yaml
+name: Bouilland                  # obligatoire
+description: |                   # Markdown
+  Falaise de Côte-d'Or…
+approach: 10 min depuis le parking
+location: { lat: 47.21, lon: 4.78 }   # lien carte OSM
+panorama: { image: images/panorama.jpg, caption: Vue d'ensemble }   # relatif au dossier du site
+sectors: [01-les-enfants-rois.yaml]   # optionnel : ordre (noms ou chemins relatifs au dossier du site)
+```
+
+### `sites/<slug>/sectors/<slug>.yaml`
 
 ```yaml
 name: Les enfants rois
@@ -305,6 +365,73 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
 - Barre sous la photo : `.nodegrp` (boutons à `aria-pressed`, icônes seules, libellés si la place ≥ 1000 px), repliée sur
   sa propre ligne (réservée) quand la zone photo fait moins de 560 px (aperçu PDF ouvert).
 
+#### Simplification d'un tracé : `geom.Simplify`, `POST /api/simplify`
+
+`internal/geom/simplify.go` remplace un tracé par une courbe équivalente à moins de points.
+
+- **Entrée** : points, nœuds (comme `SmoothNodes`), indices obligatoires (relais), dimensions de la photo en pixels,
+  tolérance en pixels. La courbe EFFECTIVE (`SmoothNodes`, poignées auto comprises) est convertie en pixels et échantillonnée
+  (pas 0,4 px ; le pas grossit pour que le tout reste sous 60 000 échantillons).
+- **Points de passage obligatoires** : les deux extrémités, chaque point qui porte un relais, chaque nœud `corner` (exacts, un
+  `corner` reste `corner`). Entre deux points obligatoires, la portion est ajustée par des Bézier cubiques (méthode de
+  Schneider, *Graphics Gems I* : moindres carrés sur les longueurs de poignées, reparamétrage de Newton, découpe au point le
+  plus éloigné, tangentes de départ et d'arrivée lues sur la courbe d'origine, tangente continue aux points de coupe).
+  Un ajustement est refusé s'il boucle (la tangente tourne de presque un demi-tour) ou si une poignée dépasse [-1, 1].
+- **Garantie** : le candidat est arrondi à 4 décimales (points et poignées), tracé par `SmoothNodes` comme le fera le rendu,
+  puis comparé à la courbe d'origine par l'écart de Hausdorff dans les deux sens (échantillonnage dense, distance à la
+  polyligne via une grille). Il n'est retenu que si l'écart est <= tolérance ; sinon on réessaie avec 0,9 ; 0,6 ; 0,35 ; 0,2 fois
+  la tolérance, puis la portion d'origine est gardée telle quelle (poignées figées). `MaxErr` est l'écart mesuré. Au-dessous
+  de quelques dixièmes de pixel l'arrondi à 4 décimales peut lui-même dépasser la tolérance (limite : 0,1 px côté API).
+- **Sortie** : jamais plus de points qu'au départ ; un nœud explicite par point (`smooth` si les poignées sont alignées et
+  opposées, `corner` sinon ou si imposé ; poignée nulle d'un `corner` omise) ; `Index` : indice d'origine -> indice nouveau
+  des points obligatoires (renumérotation des relais). Points confondus consécutifs : fusionnés comme au rendu ; deux relais
+  sur des points confondus restent deux points confondus. Moins de 3 points distincts, valeurs non finies : tracé inchangé.
+  Coût borné (budget de travail d'ajustement, échantillons plafonnés) : ~2 s au pire pour 5 000 points en marche aléatoire.
+
+`POST /api/simplify` (mêmes protections que `/api/smooth` : Origin stricte, JSON seulement, corps <= 4 Mio, <= 5 000 points) :
+
+```json
+{"w":4638,"h":2982,"points":[[0.39,0.98], …],"nodes":[…],"belays":[{"at":10,"type":""}],"tolerance":3}
+→ {"points":[…],"nodes":[{"at":0,"type":"smooth","in":null,"out":[…]}, …],"belays":[{"at":4,"type":""}],
+   "max_error":2.81,"segs":[…]}
+```
+
+`tolerance` : pixels de la photo, dans [0,1 ; 1000] (400 sinon, comme pour des dimensions de photo invalides ou plus de 5 000 points). `belays` : relais de la ligne, renvoyés renumérotés (mêmes
+types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` : la courbe effective du résultat, comme
+`/api/smooth` (pour l'aperçu). Au moins 2 points ; < 3 : renvoyé tel quel, `max_error` 0.
+
+#### Interface éditeur : sélection multiple, voies communes, outils (`edit.js`)
+
+- **Sélection** : `S.selPts` (indices triés de la voie sélectionnée) ; `S.selPt` est un accesseur (l'unique nœud, sinon `null` ;
+  l'écrire sélectionne ce seul nœud), donc le code d'avant (poignées, relais, saisie…) ne voit un nœud « sélectionné » que s'il
+  est seul. Pas dans l'historique, vidée par undo/redo, changement de voie ou de photo.
+- **Pointeur** (`pointerdown`) : nœud : Ctrl/Cmd bascule (`down.ctrl`), sinon sélection unique (en gardant le groupe si le
+  nœud en fait partie, réduit au relâchement sans glisser) ; fond ou tracé avec Ctrl/Cmd : rectangle (`down.type = 'rect'`,
+  `.selrect`), au relâchement remplace la sélection (Maj : ajoute) ; Ctrl+clic sans glisser : vide ou, sur le tracé d'une autre
+  voie, la sélectionne (comme Alt+clic). Le pan, Maj+clic, Alt+clic, la poignée, la pastille, la cotation et le nom gardent
+  leur priorité et leur rôle. `contextmenu` ignore Ctrl+clic (macOS).
+- **Glisser** (`startPtDrag`, `dragPoints`) : un seul nœud : sous le pointeur, borné, aimant ; groupe : décalage commun (arrondi à
+  4 décimales une seule fois, donc groupe non déformé) borné pour que tous restent dans la photo. Les nœuds confondus des autres
+  voies de la photo (`otherPoints`, clé = position texte) sont déplacés à la même position si `S.moveTogether` et pas Alt ; un
+  seul `pushHistory` au premier mouvement. Alt+glisser un nœud ne change jamais de voie : le changement de voie par Alt se
+  décide au relâchement d'un clic sans mouvement, sur un tracé, jamais sur un nœud.
+- **Aimant** : `magnetFind` (autre voie de la photo, 10 px d'écran, `S.magnet` -> anneau + numéro dans la couche du dessus) ;
+  actif au survol (pour un clic qui ajoute), au glisser d'un seul nœud (les nœuds qui bougent avec lui sont exclus) ; pas pour
+  Maj+clic, groupes, Ctrl/Alt ; `M` maintenu (`S.noMagnet`) ou l'interrupteur (`localStorage` `topo.edit.magnet`) le coupent.
+- **Types, relais** : `setNodeTypes(idxs, type)` (un `pushHistory`), `toggleBelaySel`, `cycleBelaySel` ; `aria-pressed="mixed"`
+  pour les types présents quand ils diffèrent.
+- **Outils** (`S.tool`, panneau `#toolbox` en tête de la fiche) : `openSimplify` (curseur, requêtes antidatées par `seq`,
+  aperçu `S.tool.preview` dessiné par `previewMarks`), `openCommon` / `buildCommon`. Pendant qu'un panneau est ouvert : photo
+  non modifiable (le glisser déplace la vue), raccourcis inactifs sauf `Échap` (annule, focus rendu au bouton) et `Entrée`
+  (applique) ; un changement de voie, de photo, un undo/redo ou « Effacer le tracé » le ferme.
+- **Départ commun** (`buildCommon`) : segments effectifs de l'autre voie (`segsOf`), point de sa courbe le plus proche du pied
+  (`nearestOnCurve`) ; refus si ce point est à moins de 2 px du pied de l'autre voie ; sinon de Casteljau au paramètre trouvé
+  (comme `insertOnCurve` : le nœud de départ du segment reçoit `out = A - p0`, un nœud auto est figé en lisse ; le nouveau
+  nœud de jonction reçoit `in = D - P`). À moins de 0,5 px d'une extrémité du segment, on prend le point existant. Le pied de la
+  voie courante est remplacé par la jonction (`out` = poignée effective sortante de la voie courante ; `smooth` si alignée,
+  `corner` sinon), les relais de la partie reprise ne sont pas copiés, ceux de la voie courante sont renumérotés, la pastille
+  est fixée à l'ancien pied si elle suivait le pied. L'aperçu demande la courbe à `/api/smooth`.
+
 ### Superposition (`photos[].overlay`)
 
 Pour une photo qui porte déjà des tracés peints, `overlay` règle ce que les rendus dessinent par-dessus
@@ -367,13 +494,22 @@ Mise en page par défaut (A4 paysage) :
 - pied de page `n/total`.
 
 Périmètre (`render.Context.PDFScope`, champ `scope` de `data.json`, absent pour un build complet) : `front`
-(couverture, présentation, crédits ; la table des secteurs sans numéros de page), `sector:<slug>` (les pages de ce
+(couverture, présentation, crédits ; la table des secteurs sans numéros de page), `sector:<slug>` ou `sector:<site>/<slug>` (les pages de ce
 secteur) ou `sample` (le secteur le plus représentatif : photo portant des tracés et le plus de bandes). Le gabarit lit
 `data.at("scope", default: "")` : vide = document complet inchangé ; sinon couverture / présentation / crédits
 (`show-front`), pages de secteurs (`show-sectors`) et index (`show-index`) sont activés à la carte et le pied de page
 est « aperçu » (pas de total). `pdf.BuildData` n'écrit alors que les images utiles. `render.Context.PreviewPPI > 0`
 rend des PNG (`typst compile --format png --ppi N --pages 1-12 p-{0p}.png`, numéros complétés au nombre de chiffres du
 total) au lieu d'un PDF, images redimensionnées à 1800 px ; mêmes options hors-ligne et même délai que le PDF.
+
+**Plusieurs sites** (`data.sites` présent ; absent avec un seul site, `data.json` et le PDF sont alors ceux d'avant les
+sites, octet pour octet) : chaque site de `data.sites` (`name`, `slug`, `description`, `approach`, `position`, `map_url`,
+`panorama`, `num_routes`, `sectors` = clés de ses secteurs) a une **page d'ouverture** (nom, description, accès,
+position, panorama, table de ses secteurs avec numéro de page) avant ses secteurs ; chaque secteur et chaque entrée de
+l'index portent `site` (slug) et `key` (`<site>-<secteur>`, ancre des renvois de page et préfixe des images `img/`,
+uniques dans le document) ; la table des matières (crédits) et l'index alphabétique sont **groupés par site** (l'index
+reste trié par nom dans chaque site). Libellés supplémentaires dans `labels` (`sites`, `access`, `position`). Les
+périmètres d'aperçu n'ajoutent pas de page d'ouverture.
 
 Entrée de voie : `num - Nom` (gras italique) … pastille de cotation (fond = couleur
 de bande, texte blanc/noir selon contraste) ; description ; ouvreurs alignés à droite
@@ -396,12 +532,28 @@ en italique ; filet de 1 pt de la couleur de bande.
 - mobile d'abord, mode sombre automatique, CSS d'impression ;
 - aucun framework, `topo.js` < 10 Ko, fonctionne sans JS (tracés statiques visibles).
 
+**Plusieurs sites** (`Page.Multi`). Avec un seul site, rien de ce qui suit n'existe : URL, pages, HTML et assets sont
+ceux d'avant les sites (octet pour octet ; le panorama est celui du site s'il en a un, sinon celui du topo). Avec
+plusieurs :
+- `index.html` : couverture, intro, panorama du topo, **cartes des sites** (vignette, secteurs, voies, histogramme) ;
+- `<site>/index.html` (gabarit `site`) : fil d'Ariane, nom, description, accès, carte OSM, panorama, cartes des secteurs ;
+- `<site>/<secteur>.html` : fil d'Ariane `Accueil › Site › Secteur`, précédent/suivant **dans le site** ; images
+  nommées `<site>-<secteur>-<photo>-<largeur>.jpg` (uniques) ;
+- `voies.html` : toutes les voies de tous les sites ; la colonne secteur devient « Site · Secteur · n » et `data-sector`
+  « Site — Secteur » : la recherche trouve un site, le tri par secteur groupe par site (`topo.js` inchangé) ;
+- navigation : un lien par site (`aria-current` sur le site courant) puis l'index des voies ;
+- `assets/sites.css` (fil d'Ariane, page de site) n'est publié et chargé que dans ce cas (`multiOnlyAssets`) ;
+- libellés fr/en : `sites`, `sectors_lc`, `access`, `breadcrumb`… Les gabarits d'un thème local qui ne connaissent pas
+  les sites continuent de fonctionner (`Page.Sectors` reste la liste de tous les secteurs, avec leur `URL`) ; un thème
+  doit fournir `site.html.tmpl` (le thème embarqué le fait) pour un topo à plusieurs sites, sinon `build` s'arrête avec
+  un message clair. Les `<site>` sont des slugs : `assets`, `images`, `secteurs` sont réservés (Check).
+
 ## Éditeur (phase 2)
 
 `topo serve [dir]` : serveur local (éditeur sur 127.0.0.1:8080) qui
 - sert le site reconstruit à chaque modification (watch fichiers, rechargement auto) sur un second port (8081,
   autre origine : le JavaScript du thème ne peut pas appeler l'API d'écriture) ;
-- `/edit` : choix du secteur → photo en grand, liste des voies à côté.
+- `/edit` : accueil (sites, secteurs) → secteur `/edit/<site>/<secteur>` : photo en grand, liste des voies à côté.
   Sélectionner une voie, cliquer sur la photo pour ajouter des points (du pied
   au sommet), glisser pour déplacer, clic droit/Suppr pour retirer, `R` marquer
   relais, déplacer la pastille ; formulaire pour les champs de la voie (dont les
@@ -410,6 +562,114 @@ en italique ; filet de 1 pt de la couleur de bande.
   d'un autre ouvreur (calage manuel ou sur 2 points, `internal/geom/align.go`) ;
   annuler (Ctrl+Z) ; enregistrer → réécrit le YAML du secteur en
   préservant au mieux l'ordre et les commentaires (yaml.v3 `Node`).
+
+### Sites : API éditeur et interface (étapes 1 et 2)
+
+Un topo à un site (hérité ou à sites) marche **sans changement visible** : les routes `/api/sector/{slug}`,
+`/api/sectors`… restent valables. Avec plusieurs sites, une route sans site répond **409** si le slug existe dans
+plusieurs sites (`plusieurs sites ont un secteur « x » : utilisez /api/site/<site>/sector/x`), **404** s'il n'existe
+pas ; les routes qui créent ou ordonnent (`POST /api/sectors`, `/api/sectors/order`) répondent **400** (précisez le site).
+Mêmes protections que le reste de l'API d'écriture (en-tête Host, Origin ou `Sec-Fetch-Site`, jeton, `jsonOnly`,
+corps bornés, conflit par date de modification en chaîne, un verrou de gestion par topo).
+
+`GET /api/topo` et `GET /api/topo/meta` ajoutent `sites` et `multi` ; `sectors` reste la liste plate de tous les
+secteurs, chaque entrée portant son `site` :
+
+```json
+{ "multi": true,
+  "sites": [ { "slug": "bouilland", "name": "Bouilland", "implicit": false,
+               "sectors": [ { "site": "bouilland", "slug": "dernier-cri", "name": "Dernier cri",
+                              "file": "01-dernier-cri.yaml", "routes": 25, "drawn": 25, "photos": 1, "cover": "/media/…" } ] } ],
+  "sectors": [ { "site": "bouilland", "slug": "dernier-cri", … } ] }
+```
+(`/api/topo` : entrées complètes comme ci-dessus ; `/api/topo/meta` : `{site, slug, name}` seulement.) `GET /api/sector/…`
+renvoie en plus `"site": "<slug>"` (un topo hérité a un site implicite : slug du titre).
+
+Secteurs d'un site (mêmes traitements et mêmes corps que les routes sans site) :
+
+| Route | Corps / réponse |
+| --- | --- |
+| `GET /api/site/{site}/sector/{slug}` | secteur (champ `site`) |
+| `POST /api/site/{site}/sector/{slug}` | enregistrement (`mtime`…), comme `/api/sector/{slug}` |
+| `POST /api/site/{site}/sector/{slug}/photo` | envoi d'image (`kind=photo|replace|reference|illustration`) ; les images vont dans `sites/<site>/images/` |
+| `POST /api/site/{site}/sector/{slug}/delete` | `{"name":"<nom exact>","topo_mtime":"…","site_mtime":"…"}` → `{"trashed":".corbeille/…-<site>-NN-x.yaml","topoMTime","siteMTime"}` ; le site garde au moins un secteur |
+| `POST /api/site/{site}/sectors` | `{"name"}` → `{"site","slug","file":"sites/<site>/sectors/NN-x.yaml","topoMTime","siteMTime"}` ; ajoute le fichier à `sectors:` si la liste existe |
+| `POST /api/site/{site}/sectors/order` | `{"slugs":[…],"site_mtime":"…"}` (`topo_mtime` pour un site implicite) → `sectors:` de `site.yaml` |
+
+Sites :
+
+| Route | Corps / réponse |
+| --- | --- |
+| `GET /api/sites` | `{"sites":[siteJSON…],"topoMTime","manualOrder","multi","legacy"}` |
+| `GET /api/site/{site}` | `siteJSON` |
+| `POST /api/site/{site}` | `{"mtime":"…","name","description","approach","location":{"lat","lon"}\|null,"panorama":{"image","caption"}\|null}` (état complet ; champ inconnu refusé) → `siteJSON` ; 400 pour un site implicite |
+| `POST /api/sites` | `{"name","sector"?,"topo_mtime"?}` → `{"site","slug","file",…}` ; crée `sites/<slug>/site.yaml` + un premier secteur ; 400 : nom invalide ou réservé, site existant, topo hérité (migrer d'abord) |
+| `POST /api/sites/order` | `{"slugs":[…],"topo_mtime":"…"}` (permutation de tous les sites) → écrit `sites:` de `topo.yaml` |
+| `POST /api/site/{site}/delete` | `{"name":"<nom exact>","topo_mtime"?}` → `{"trashed":".corbeille/<horodatage>-site-<slug>"}` ; dossier déplacé, jamais détruit ; 400 pour le dernier site et pour le site implicite |
+| `POST /api/migrate` | `{"dry_run"?: true}` → `{"dry_run","site","name","moves":[{"from","to"}],"rewrites":[…],"kept":[…],"unreferenced":[…],"topoMTime"}` ; convertit un topo hérité (voir `topo migrate`), 400 sinon |
+
+```json
+siteJSON = { "slug": "bouilland", "name": "Bouilland", "description": "Markdown…", "approach": "10 min…",
+             "implicit": false, "file": "sites/bouilland/site.yaml", "mtime": "1764000000000000000",
+             "location": {"lat": 47.1, "lon": 4.7} | null,
+             "panorama": {"image": "images/p.jpg", "caption": "…", "url": "/media/…"} | null,   // image relative au TOPO
+             "sectors": [ {"site","slug","name"} ], "routes": 60,
+             "limits": {"name": 120, "approach": 300, "description": 65536, "caption": 500} }
+```
+Les erreurs sont `{"error": "…"}` : 400 validation, 404 inconnu, 409 conflit de date (`mtime`/`topo_mtime`/`site_mtime`
+périmé) ou secteur ambigu. Les chemins d'image de l'API sont relatifs au dossier du topo (comme `/api/images`) ; le
+serveur les convertit en chemins relatifs au dossier du site dans `site.yaml`.
+
+Page « Topo » d'un topo à **un seul** site de `sites/` : `location` et `panorama` de `/api/topo/meta` sont ceux du
+site (le site si présent, sinon le panorama du topo) et `POST /api/topo` les écrit dans `site.yaml` (retirés de
+`topo.yaml`), après contrôle préalable de `site.yaml` ; avec **plusieurs** sites, `location` est refusée (400, par
+site) et `panorama` reste celui de `topo.yaml`. Aperçu PDF : `scope` accepte `sector:<site>/<slug>` (409 si `sector:<slug>`
+est ambigu) ; les brouillons de secteur, de topo et de site (`site.yaml` d'un topo à un site) sont appliqués en mémoire.
+
+### Sites : interface de l'éditeur (étape 2)
+
+- **Adresses** (`edit.js`, `main()`) : `/edit` accueil ; `/edit/<site>/<secteur>` secteur ; `/edit/_site/<site>` page d'un
+  site (le préfixe `_` est réservé : `_site` n'est jamais un identifiant de site, donc aucune collision avec un secteur,
+  `_topo` ou `_theme`) ; `/edit/_topo`, `/edit/_theme`. L'ancienne adresse `/edit/<secteur>` redirige (`location.replace`)
+  si le slug est unique dans le topo, sinon affiche une page de choix (`choicePage`) ; inconnu : message. Le serveur sert
+  la même page pour toutes ces adresses (`GET /edit/{slug}`, `/edit/{site}/{slug}`, `/edit/_site/{site}`). Toutes les
+  requêtes d'un secteur passent par `/api/site/{site}/sector/{slug}` (lecture, enregistrement, photos, supprimer) et
+  `/api/site/{site}/sectors[/order]` (`secAPI`, `siteAPI` dans `edit.js`) ; l'état d'une page (annuler, conflit, non
+  enregistré) est celui de la page, donc propre à `site/secteur` : deux secteurs de même slug dans deux sites sont deux
+  états distincts, écrits chacun dans son fichier. L'aperçu PDF d'un secteur a le périmètre `sector:<site>/<slug>`.
+- **Accueil** : résumé du topo (sites, secteurs, voies, tracées, photos ; « Modifier le topo », PDF, **+ Site**), puis un
+  bloc par site (`.siteblock`) : nom (lien vers la page du site), totaux, « + Secteur », « Modifier le site », menu ⋯
+  (Modifier le site, Monter, Descendre, Supprimer…), cartes de ses secteurs. Un seul site : même présentation, titre de
+  site plus discret. Supprimer un site : il faut taper son nom, le dossier va dans `.corbeille/` ; désactivé pour le dernier
+  site, avec l'explication écrite dans le menu (`kebab` accepte `note`). `GET /api/topo` ajoute à chaque site `mtime`
+  (date de `site.yaml`, `"0"` pour un site implicite), `routes`, `drawn`, `photos` ; `/api/topo/meta` ajoute `mtime`.
+- **Page Site** (`site.js`, `PAGES['_site']`) : nom, accès, description (Markdown, aperçu par `POST /api/markdown`),
+  position, panorama (image choisie parmi `sites/<site>/images/` et `images/`, ou envoyée dans le dossier du site :
+  `GET /api/images?site=<slug>`, `POST /api/topo/upload` avec `site=<slug>`), ordre des secteurs (immédiat), suppression du
+  site. Mêmes mécanismes que la page Topo : annuler / rétablir par instantanés, état, `Ctrl+S`, avertissement avant de quitter,
+  conflit de date (409 à l'enregistrement, et détection toutes les 4 s d'un `site.yaml` modifié dehors : enregistrement
+  bloqué, « Recharger depuis le disque »). Aperçu PDF : le brouillon part dans `previewRequest.site` `{slug, …corps d'un
+  enregistrement}`, appliqué en mémoire (`model.SiteYAML` → `Draft.Sites`) ; périmètre `front`. **Site implicite** (topo
+  hérité) : lecture seule (nom = titre du topo, position et panorama = page Topo, description et accès indisponibles),
+  ordre des secteurs possible (écrit dans `topo.yaml`), bouton « Convertir au format à sites ».
+- **Conversion** (`convertFlow`) : jamais automatique. Proposée par « + Site » (accueil, topo hérité : la conversion
+  précède la création) et par la page Site implicite. Dialogue : plan de `POST /api/migrate {"dry_run":true}` (fichiers
+  déplacés, chemins réécrits, images laissées en place ou sans référence), confirmation explicite, puis
+  `POST /api/migrate {}`. Refus (sans appel) si la page appelante signale des modifications non enregistrées
+  (`isDirty`). L'identifiant du site créé (slug du titre) est celui qu'avait le site implicite : les adresses
+  `/edit/<site>/<secteur>` restent valables après la conversion.
+- **Verrou de conversion** (`Server.migMu`, `RWMutex`) : toute écriture (enregistrement de secteur, photos, secteurs, sites,
+  topo, thème) et les lectures de secteur / de `/api/topo` tiennent le verrou **partagé** pendant tout le traitement, y compris
+  la lecture du topo qui désigne les fichiers ; `POST /api/migrate` tient le verrou **exclusif**. Un enregistrement n'écrit donc
+  jamais à l'ancien emplacement d'un fichier en cours de déplacement : il passe avant (et la conversion déplace son
+  résultat) ou après (il vise le nouvel emplacement, ou 409 si le fichier a été réécrit). `TestMigrateVersusConcurrentSaves`.
+- **Page Topo** : plusieurs sites → la carte « Lieu » devient un renvoi vers les pages des sites, le panorama est celui
+  du topo (« Panorama du topo ») ; la carte « Ordre des secteurs » devient « Ordre des sites et des secteurs » (liste des
+  sites : `POST /api/sites/order`, secteurs de chaque site : `…/sectors/order`).
+- **Lien « ✎ Éditer » de l'aperçu** (`reloadScript`) : `/<site>/<secteur>.html` → `/edit/<site>/<secteur>`,
+  `/<site>/index.html` → `/edit/_site/<site>`, `/secteurs/<secteur>.html` (un seul site) → `/edit/<secteur>` (redirigé).
+- **Hors périmètre** : déplacer un secteur d'un site à un autre (il faudrait réécrire les chemins d'images et déplacer
+  les fichiers entre deux dossiers de site : non trivial).
 
 ### Édition complète d'un secteur (étape 1)
 
@@ -526,10 +786,12 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
 ## Commandes
 
 ```
-topo init <dir>                 squelette de topo
-topo new-sector <dir> <nom>     nouveau fichier secteur
+topo init <dir>                 squelette de topo (un site, un secteur) ; alias : topo new
+topo new-sector <dir> [--site s] <nom>   nouveau fichier secteur (--site obligatoire s'il y a plusieurs sites)
+topo migrate [--dry-run] <dir>  convertit un topo hérité (sectors/ à la racine) au format à sites
 topo check [dir]                validation : numéros en double, images manquantes,
-                                cotations illisibles, points hors [0,1], photo inconnue
+                                cotations illisibles, points hors [0,1], photo inconnue ;
+                                « ok : "T", N site(s), M secteur(s), K voie(s) »
 topo build [dir] [--pdf] [--site] [-o build]   (par défaut les deux)
 topo serve [dir] [--addr]       éditeur + aperçu (phase 2)
 ```

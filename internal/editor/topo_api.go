@@ -90,12 +90,26 @@ func (s *Server) topoMeta() (map[string]any, error) {
 	if t.Cover != "" {
 		m["cover_url"] = s.mediaURL(t.CoverAbs)
 	}
+	// Un topo à un seul site : la page Topo montre (et écrit) la position et le
+	// panorama de ce site, comme avant les sites. Plusieurs sites : le panorama
+	// du topo ; la position est propre à chaque site (/api/site/{site}).
 	m["panorama"] = nil
-	if p := t.Panorama; p != nil && p.Image != "" {
-		m["panorama"] = panoJSON{Image: p.Image, Caption: p.Caption, URL: s.mediaURL(p.Abs)}
+	pano, loc := t.Panorama, (*model.Location)(nil)
+	if len(t.Sites) == 1 {
+		loc = t.Sites[0].Location
+		if p := t.Sites[0].Panorama; p != nil {
+			pano = p
+		}
+	}
+	if p := pano; p != nil && p.Image != "" {
+		img := p.Image
+		if rel, err := s.relTopo(p.Abs); err == nil {
+			img = rel // relatif au topo, comme les images proposées par /api/images
+		}
+		m["panorama"] = panoJSON{Image: img, Caption: p.Caption, URL: s.mediaURL(p.Abs)}
 	}
 	m["location"] = nil
-	if l := t.Location; l != nil {
+	if l := loc; l != nil {
 		m["location"] = locJSON{Lat: l.Lat, Lon: l.Lon}
 	}
 	credits := []creditJSON{}
@@ -123,20 +137,72 @@ func (s *Server) topoMeta() (map[string]any, error) {
 	}
 	m["intro"] = intro
 	m["sectors"] = s.sectorList(t)
+	m["sites"] = s.siteList(t)
+	m["multi"] = t.MultiSite()
 	return m, nil
 }
 
 type sectorRef struct {
+	Site string `json:"site"`
 	Slug string `json:"slug"`
 	Name string `json:"name"`
 }
 
+// siteRef : un site et ses secteurs (liste de /api/topo et /api/topo/meta).
+type siteRef struct {
+	Slug     string      `json:"slug"`
+	Name     string      `json:"name"`
+	Implicit bool        `json:"implicit"`
+	MTime    string      `json:"mtime"` // date de site.yaml (ns) ; "0" pour un site implicite
+	Sectors  []sectorRef `json:"sectors"`
+}
+
+// sectorList : tous les secteurs, site par site (chaque entrée porte son site).
 func (s *Server) sectorList(t *model.Topo) []sectorRef {
 	out := []sectorRef{}
-	for _, x := range t.Sectors {
-		out = append(out, sectorRef{x.Slug, x.Name})
+	for st, x := range t.AllSectors() {
+		out = append(out, sectorRef{st.Slug, x.Slug, x.Name})
 	}
 	return out
+}
+
+func (s *Server) siteList(t *model.Topo) []siteRef {
+	out := []siteRef{}
+	for _, st := range t.Sites {
+		sr := siteRef{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: s.siteMTime(st), Sectors: []sectorRef{}}
+		for _, x := range st.Sectors {
+			sr.Sectors = append(sr.Sectors, sectorRef{st.Slug, x.Slug, x.Name})
+		}
+		out = append(out, sr)
+	}
+	return out
+}
+
+// splitTopoEdit traduit la requête de la page Topo en TopoEdit et, selon le
+// format, en SiteEdit : avec un seul site de sites/, la position et le panorama de
+// la page Topo sont ceux du site (écrits dans site.yaml, retirés de topo.yaml) ;
+// avec plusieurs sites, la position est refusée (elle est propre à chaque site).
+func (s *Server) splitTopoEdit(t *model.Topo, req *topoSaveRequest) (model.TopoEdit, *model.Site, *model.SiteEdit, error) {
+	te := topoEditFrom(req)
+	switch {
+	case t.MultiSite():
+		if te.Location != nil {
+			return te, nil, nil, badReqf("location : à régler dans le site (PUT /api/site/{site})")
+		}
+	case len(t.Sites) == 1 && !t.Sites[0].Implicit:
+		st := t.Sites[0]
+		se := &model.SiteEdit{Name: st.Name, Description: st.Description, Approach: st.Approach, Location: te.Location}
+		if p := te.Panorama; p != nil && p.Image != "" {
+			rel, err := filepath.Rel(st.Dir, filepath.Join(s.dir, filepath.FromSlash(p.Image)))
+			if err != nil {
+				return te, nil, nil, badReqf("panorama : chemin d'image invalide")
+			}
+			se.Panorama = &model.Panorama{Image: filepath.ToSlash(rel), Caption: p.Caption}
+		}
+		te.Location, te.Panorama = nil, nil
+		return te, st, se, nil
+	}
+	return te, nil, nil, nil
 }
 
 // handleTopoMeta : GET /api/topo/meta.
@@ -185,9 +251,26 @@ func (s *Server) handleTopoSave(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "topo_mtime manquant")
 		return
 	}
-	e := topoEditFrom(&req)
+	t, _, err := s.loadTopo()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	e, st, se, err := s.splitTopoEdit(t, &req)
+	if err != nil {
+		apiError(w, 400, "%v", err)
+		return
+	}
 	unlock := s.topoLock()
-	_, err := model.SaveTopo(s.dir, e, req.TopoMTime)
+	if se != nil { // contrôle préalable : rien n'est écrit si le site refuse
+		_, err = model.SiteYAML(s.dir, st, *se)
+	}
+	if err == nil {
+		_, err = model.SaveTopo(s.dir, e, req.TopoMTime)
+	}
+	if err == nil && se != nil {
+		_, err = model.SaveSite(s.dir, st, *se, 0)
+	}
 	unlock()
 	s.invalidateLoad()
 	if err != nil {
@@ -245,62 +328,78 @@ type imageEntry struct {
 
 const maxImageList = 500
 
-// handleImages : GET /api/images — images du dossier images/ (niveau supérieur,
-// fichiers ordinaires seulement : ni lien symbolique, ni sous-dossier, ni rien
-// hors de images/), avec leurs dimensions. Lecture par os.Root.
+// imageDirs : dossiers d'images proposés : celui du site demandé (?site=<slug>,
+// site de sites/ seulement) puis images/ à la racine du topo. Chemins relatifs au topo.
+func (s *Server) imageDirs(siteSlug string) []string {
+	dirs := []string{}
+	if siteSlug != "" {
+		if t, _, err := s.loadTopo(); err == nil {
+			if st := t.Site(siteSlug); st != nil && !st.Implicit {
+				dirs = append(dirs, path.Join(s.mustRel(st.Dir), "images"))
+			}
+		}
+	}
+	return append(dirs, "images")
+}
+
+// handleImages : GET /api/images[?site=<slug>] — images du dossier images/ du site
+// (s'il est demandé) et de celui du topo (niveau supérieur, fichiers ordinaires
+// seulement : ni lien symbolique, ni sous-dossier, ni rien hors de ces dossiers),
+// avec leurs dimensions. Lecture par os.Root.
 func (s *Server) handleImages(w http.ResponseWriter, r *http.Request) {
 	out := []imageEntry{}
-	if _, err := SafeJoin(s.dir, "images"); err != nil {
-		writeJSON(w, 200, map[string]any{"images": out})
-		return
-	}
 	root, err := os.OpenRoot(s.dir)
 	if err != nil {
 		apiError(w, 500, "%v", err)
 		return
 	}
 	defer func() { _ = root.Close() }() // lecture seule
-	d, err := root.Open("images")
-	if err != nil {
-		writeJSON(w, 200, map[string]any{"images": out}) // pas de dossier, ou lien refusé
-		return
-	}
-	defer func() { _ = d.Close() }()
-	entries, err := d.ReadDir(-1)
-	if err != nil {
-		apiError(w, 500, "%v", err)
-		return
-	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
-	for _, e := range entries {
-		if len(out) >= maxImageList {
-			break
-		}
-		name := e.Name()
-		if !e.Type().IsRegular() || strings.HasPrefix(name, ".") || !model.IsRaster(name) {
+	for _, dir := range s.imageDirs(r.URL.Query().Get("site")) {
+		if _, err := SafeJoin(s.dir, dir); err != nil {
 			continue
 		}
-		rel := path.Join("images", name)
-		f, err := root.Open(rel)
+		d, err := root.Open(dir)
 		if err != nil {
-			continue
+			continue // pas de dossier, ou lien refusé
 		}
-		cfg, _, perr := imgproc.Probe(f)
-		var size int64
-		if st, err := f.Stat(); err == nil {
-			size = st.Size()
+		entries, err := d.ReadDir(-1)
+		_ = d.Close()
+		if err != nil {
+			apiError(w, 500, "%v", err)
+			return
 		}
-		_ = f.Close()
-		if perr != nil && !errors.Is(perr, imgproc.ErrTooLarge) {
-			continue // illisible : pas une image
+		sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
+		for _, e := range entries {
+			if len(out) >= maxImageList {
+				break
+			}
+			name := e.Name()
+			if !e.Type().IsRegular() || strings.HasPrefix(name, ".") || !model.IsRaster(name) {
+				continue
+			}
+			rel := path.Join(dir, name)
+			f, err := root.Open(rel)
+			if err != nil {
+				continue
+			}
+			cfg, _, perr := imgproc.Probe(f)
+			var size int64
+			if st, err := f.Stat(); err == nil {
+				size = st.Size()
+			}
+			_ = f.Close()
+			if perr != nil && !errors.Is(perr, imgproc.ErrTooLarge) {
+				continue // illisible : pas une image
+			}
+			u := s.mediaURL(filepath.Join(s.dir, filepath.FromSlash(rel)))
+			out = append(out, imageEntry{Path: rel, URL: u, Thumb: u + "?w=240", W: cfg.Width, H: cfg.Height, Size: size})
 		}
-		u := s.mediaURL(filepath.Join(s.dir, filepath.FromSlash(rel)))
-		out = append(out, imageEntry{Path: rel, URL: u, Thumb: u + "?w=240", W: cfg.Width, H: cfg.Height, Size: size})
 	}
 	writeJSON(w, 200, map[string]any{"images": out})
 }
 
-// handleTopoUpload : POST /api/topo/upload (multipart : file, kind=cover|panorama)
+// handleTopoUpload : POST /api/topo/upload (multipart : file, kind=cover|panorama,
+// site=<slug> facultatif : l'image va dans le dossier images/ de ce site)
 // — même chemin de réception que les photos de secteur (mêmes plafonds, nom
 // réservé par création exclusive, écriture par safefs) ; l'image est copiée dans
 // images/ et le YAML n'est pas touché : la page l'écrit avec « Enregistrer ».
@@ -324,7 +423,16 @@ func (s *Server) handleTopoUpload(w http.ResponseWriter, r *http.Request) {
 	if stem == "" {
 		stem = kind
 	}
-	if _, err := SafeJoin(s.dir, "images"); err != nil {
+	imgDir := "images"
+	if site := r.FormValue("site"); site != "" {
+		dirs := s.imageDirs(site)
+		if len(dirs) < 2 {
+			apiError(w, 400, "site inconnu, ou topo au format hérité (images/ à la racine)")
+			return
+		}
+		imgDir = dirs[0]
+	}
+	if _, err := SafeJoin(s.dir, imgDir); err != nil {
 		apiError(w, 403, "dossier images refusé")
 		return
 	}
@@ -334,7 +442,7 @@ func (s *Server) handleTopoUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = root.Close() }()
-	dstRel, err := safefs.Reserve(root, "images", stem, up.ext)
+	dstRel, err := safefs.Reserve(root, imgDir, stem, up.ext)
 	if err != nil {
 		apiError(w, 500, "%v", err)
 		return

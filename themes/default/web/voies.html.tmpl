@@ -21,10 +21,10 @@
   <p class="count" aria-live="polite" data-count>{{len .Routes}} {{.Labels.routes}}</p>
   <ul class="route-index" data-list>
     {{range .Routes}}
-    <li class="row" data-name="{{.Name}}" data-num="{{.Num}}" data-sector="{{.Sector.Name}}" data-grade="{{.Grade}}" data-rank="{{.Rank}}" data-opener="{{.Openers}}" data-band="{{.Band}}">
+    <li class="row" data-name="{{.Name}}" data-num="{{.Num}}" data-sector="{{.SectorKey}}" data-grade="{{.Grade}}" data-rank="{{.Rank}}" data-opener="{{.Openers}}" data-band="{{.Band}}">
       <a href="{{$.Root}}{{.Sector.URL}}#{{.ID}}">
         <span class="row-name">{{.Name}}</span>
-        <span class="row-sector">{{.Sector.Name}} · {{.Num}}</span>
+        <span class="row-sector">{{.SectorLabel}} · {{.Num}}</span>
         <span class="row-opener">{{.Openers}}</span>
         {{template "gradebadge" .}}
       </a>

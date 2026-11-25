@@ -138,7 +138,7 @@ func TestSecurityHeaders(t *testing.T) {
 		t.Errorf("CSP de l'éditeur : %s", csp)
 	}
 	w := doPreview(s, "GET", "/_reload.js", nil, "")
-	if !strings.Contains(w.Body.String(), "EventSource") || !strings.Contains(w.Body.String(), ":8080/edit") {
+	if !strings.Contains(w.Body.String(), "EventSource") || !strings.Contains(w.Body.String(), ":8080'+e") {
 		t.Errorf("/_reload.js : %s", w.Body)
 	}
 }
@@ -286,7 +286,7 @@ func TestPreviewOriginCannotWrite(t *testing.T) {
 	st, _ := os.Stat(secPath)
 	body := `{"mtime":` + itoa(st.ModTime().UnixNano()) + `,"name":"PIRATE"}`
 	// comme le ferait le JavaScript d'un thème servi sur http://127.0.0.1:8081
-	for _, u := range []string{"/api/sector/a", "/api/smooth"} {
+	for _, u := range []string{"/api/sector/a", "/api/smooth", "/api/simplify"} {
 		w := do(s, "POST", u, map[string]string{"Origin": "http://127.0.0.1:8081", "Sec-Fetch-Site": "same-site"}, body)
 		if w.Code != 403 {
 			t.Errorf("POST %s depuis l'origine de l'aperçu : %d", u, w.Code)
@@ -301,7 +301,7 @@ func TestPreviewOriginCannotWrite(t *testing.T) {
 			t.Errorf("l'aperçu sert %s %s", c.m, c.u)
 		}
 	}
-	for _, u := range []string{"/api/sector/a", "/api/smooth"} {
+	for _, u := range []string{"/api/sector/a", "/api/smooth", "/api/simplify"} {
 		w := doPreview(s, "POST", u, map[string]string{"Origin": "http://127.0.0.1:8081", "Content-Type": "application/json"}, body)
 		if w.Code == 200 {
 			t.Errorf("POST %s accepté sur l'aperçu", u)

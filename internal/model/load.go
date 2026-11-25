@@ -27,6 +27,7 @@ func sortStrings(s []string, less func(a, b string) bool) {
 type Draft struct {
 	TopoYAML []byte            // contenu de topo.yaml (nil : lu sur le disque)
 	Sectors  map[string][]byte // chemin du fichier secteur (tel que chargé) -> YAML
+	Sites    map[string][]byte // chemin du fichier site.yaml (tel que chargé) -> YAML
 	Intro    *string           // texte de l'introduction (nil : lu sur le disque)
 }
 
@@ -110,39 +111,164 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 			return nil, err
 		}
 	}
-	files := t.Order
-	if len(files) == 0 {
-		for _, pat := range []string{"*.yaml", "*.yml"} {
-			m, _ := filepath.Glob(filepath.Join(dir, "sectors", pat))
-			for _, f := range m {
-				files = append(files, filepath.Join("sectors", filepath.Base(f)))
-			}
-		}
-		sort.Strings(files)
-	} else {
-		for i, f := range files {
-			if filepath.Dir(f) == "." {
-				files[i] = filepath.Join("sectors", f)
-			}
+	if err := t.loadSites(dir, topoPath, d); err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
+// SitesDir est le dossier (sous celui du topo) qui contient les sites.
+const SitesDir = "sites"
+
+// SiteFile est le fichier de métadonnées d'un site.
+const SiteFile = "site.yaml"
+
+// globYAML liste les fichiers YAML de dir/sub, triés, en chemins relatifs à dir.
+func globYAML(dir, sub string) []string {
+	var files []string
+	for _, pat := range []string{"*.yaml", "*.yml"} {
+		m, _ := filepath.Glob(filepath.Join(dir, sub, pat))
+		for _, f := range m {
+			files = append(files, filepath.Join(sub, filepath.Base(f)))
 		}
 	}
-	for _, f := range files {
-		sp, err := safefs.Resolve(dir, dir, filepath.ToSlash(f))
+	sort.Strings(files)
+	return files
+}
+
+// discoverSites liste (triés) les dossiers de sites/ qui contiennent un site.yaml
+// ordinaire ; hasDir indique que sites/ existe.
+func discoverSites(dir string) (slugs []string, hasDir bool) {
+	entries, err := os.ReadDir(filepath.Join(dir, SitesDir))
+	if err != nil {
+		return nil, false
+	}
+	for _, e := range entries {
+		if st, err := os.Stat(filepath.Join(dir, SitesDir, e.Name(), SiteFile)); err == nil && st.Mode().IsRegular() {
+			slugs = append(slugs, e.Name())
+		}
+	}
+	sort.Strings(slugs)
+	return slugs, true
+}
+
+// loadSites remplit t.Sites : les sites de sites/ (format à sites) ou, à défaut,
+// un site implicite fait de topo.yaml et de sectors/ (format hérité).
+func (t *Topo) loadSites(dir, topoPath string, d *Draft) error {
+	found, hasDir := discoverSites(dir)
+	legacyFiles := t.LegacyOrder
+	if len(legacyFiles) == 0 {
+		legacyFiles = globYAML(dir, "sectors")
+	}
+	multi := len(t.SiteOrder) > 0 || len(found) > 0 || (hasDir && len(legacyFiles) == 0)
+	if !multi {
+		return t.loadImplicitSite(dir, topoPath, d, legacyFiles)
+	}
+	if t.LegacyLocation != nil {
+		return errors.New("topo.yaml : « location » appartient à sites/<site>/site.yaml dans le format à sites (« topo migrate » convertit un topo hérité)")
+	}
+	if len(legacyFiles) > 0 {
+		return errors.New("format mixte : sites/ contient des sites et sectors/ (ou « sectors: » de topo.yaml) des secteurs ; " +
+			"déplacez ces secteurs dans sites/<site>/sectors/ (« sectors: » se met dans site.yaml)")
+	}
+	slugs := found
+	if len(t.SiteOrder) > 0 {
+		slugs = nil
+		seen := map[string]bool{}
+		for _, e := range t.SiteOrder {
+			if e == "" || strings.ContainsAny(e, "/\\") || e == "." || e == ".." {
+				return fmt.Errorf("topo.yaml : sites : %q n'est pas un nom de dossier de site", e)
+			}
+			if seen[e] {
+				return fmt.Errorf("topo.yaml : sites : %q en double", e)
+			}
+			seen[e] = true
+			slugs = append(slugs, e)
+		}
+	}
+	for _, slug := range slugs {
+		st, err := t.loadSite(dir, d, slug)
 		if err != nil {
-			return nil, refErr("topo.yaml", "sectors", f, err)
+			return err
+		}
+		t.Sites = append(t.Sites, st)
+	}
+	return nil
+}
+
+func (t *Topo) loadImplicitSite(dir, topoPath string, d *Draft, files []string) error {
+	st := &Site{
+		Name: t.Title, Slug: t.Slug, Dir: dir, Path: topoPath, Implicit: true,
+		Location: t.LegacyLocation, Panorama: t.Panorama, Order: t.LegacyOrder,
+	}
+	if err := st.loadSectors(dir, d, files, t.System, "topo.yaml"); err != nil {
+		return err
+	}
+	t.Sites = []*Site{st}
+	return nil
+}
+
+// loadSite charge sites/<slug>/site.yaml et les secteurs du site.
+func (t *Topo) loadSite(dir string, d *Draft, slug string) (*Site, error) {
+	rel := SitesDir + "/" + slug + "/" + SiteFile
+	where := SitesDir + "/" + slug + "/" + SiteFile
+	sp, err := safefs.Resolve(dir, dir, rel)
+	if err != nil {
+		return nil, refErr("topo.yaml", "sites", slug, err)
+	}
+	data, ok := d.Sites[sp]
+	if !ok {
+		if data, err = os.ReadFile(sp); err != nil {
+			return nil, fmt.Errorf("site %q : %s introuvable ou illisible : %w", slug, rel, err)
+		}
+	}
+	st := &Site{}
+	if err := strictUnmarshal(data, st); err != nil {
+		return nil, fmt.Errorf("%s : %w", where, err)
+	}
+	st.Slug, st.Dir, st.Path = slug, filepath.Dir(sp), sp
+	if st.Panorama != nil && st.Panorama.Image != "" {
+		if st.Panorama.Abs, err = safefs.Resolve(dir, st.Dir, st.Panorama.Image); err != nil {
+			return nil, refErr(where, "panorama.image", st.Panorama.Image, err)
+		}
+		if err := checkSize(where, "panorama.image", st.Panorama.Abs); err != nil {
+			return nil, err
+		}
+	}
+	files := st.Order
+	if len(files) == 0 {
+		files = globYAML(st.Dir, "sectors")
+	}
+	if err := st.loadSectors(dir, d, files, t.System, where); err != nil {
+		return nil, err
+	}
+	return st, nil
+}
+
+// loadSectors charge les secteurs listés (chemins relatifs au dossier du site ;
+// un nom sans dossier désigne un fichier de sectors/).
+func (st *Site) loadSectors(topoDir string, d *Draft, files []string, sys grade.System, where string) error {
+	for _, f := range files {
+		f = filepath.ToSlash(f)
+		if !strings.Contains(f, "/") {
+			f = "sectors/" + f
+		}
+		sp, err := safefs.Resolve(topoDir, st.Dir, f)
+		if err != nil {
+			return refErr(where, "sectors", f, err)
 		}
 		var s *Sector
 		if b, ok := d.Sectors[sp]; ok {
-			s, err = LoadSectorData(dir, sp, b, t.System)
+			s, err = LoadSectorData(topoDir, sp, b, sys)
 		} else {
-			s, err = LoadSectorIn(dir, sp, t.System)
+			s, err = LoadSectorIn(topoDir, sp, sys)
 		}
 		if err != nil {
-			return nil, err
+			return err
 		}
-		t.Sectors = append(t.Sectors, s)
+		st.Sectors = append(st.Sectors, s)
 	}
-	return t, nil
+	return nil
 }
 
 // refErr décrit une référence de fichier refusée.

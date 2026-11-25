@@ -7,13 +7,16 @@ package model
 
 import (
 	"fmt"
+	"iter"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/puppetmaster/topos/internal/grade"
 )
 
-// Topo est le topo complet (topo.yaml + secteurs).
+// Topo est le topo complet : topo.yaml, ses sites et leurs secteurs. Un topo
+// contient un ou plusieurs sites d'escalade (Sites, jamais vide pour un topo
+// valide) ; un site contient des secteurs, un secteur des voies.
 type Topo struct {
 	Title    string `yaml:"title"`
 	Subtitle string `yaml:"subtitle,omitempty"`
@@ -24,14 +27,22 @@ type Topo struct {
 	Cover    string `yaml:"cover,omitempty"`
 	// CoverTitle : superposer titre et auteurs sur la couverture (défaut : oui).
 	// À désactiver si l\'image de couverture contient déjà son titre.
-	CoverTitle *bool      `yaml:"cover_title,omitempty"`
-	Panorama   *Panorama  `yaml:"panorama,omitempty"`
-	Location   *Location  `yaml:"location,omitempty"`
-	Authors    []Credit   `yaml:"authors,omitempty"`
-	License    string     `yaml:"license,omitempty"`
-	IntroFile  string     `yaml:"intro,omitempty"`
-	PDF        PDFOptions `yaml:"pdf,omitempty"`
-	Order      []string   `yaml:"sectors,omitempty"`
+	CoverTitle *bool `yaml:"cover_title,omitempty"`
+	// Panorama : vue générale du topo (permise dans les deux formats). Dans un
+	// topo hérité, c'est aussi celle de l'unique site implicite.
+	Panorama  *Panorama  `yaml:"panorama,omitempty"`
+	Authors   []Credit   `yaml:"authors,omitempty"`
+	License   string     `yaml:"license,omitempty"`
+	IntroFile string     `yaml:"intro,omitempty"`
+	PDF       PDFOptions `yaml:"pdf,omitempty"`
+	// SiteOrder : `sites:` (slugs, dans l'ordre) ; vide = dossiers de sites/ par ordre alphabétique.
+	SiteOrder []string `yaml:"sites,omitempty"`
+	// LegacyLocation et LegacyOrder (`location:` et `sectors:`) n'existent que
+	// dans le format hérité, où ils décrivent le site implicite ; le format à
+	// sites les refuse (ils sont dans site.yaml). Après chargement, lisez-les
+	// dans Sites[i].Location et Sites[i].Order.
+	LegacyLocation *Location `yaml:"location,omitempty"`
+	LegacyOrder    []string  `yaml:"sectors,omitempty"`
 
 	// Champs résolus au chargement.
 	Dir   string `yaml:"-"`
@@ -40,7 +51,121 @@ type Topo struct {
 	// CoverAbs : chemin absolu (confiné au topo) de la couverture, vide sans cover.
 	CoverAbs string       `yaml:"-"`
 	System   grade.System `yaml:"-"`
-	Sectors  []*Sector    `yaml:"-"`
+	// Sites : au moins un. Dans un topo hérité, un seul site implicite (voir Site.Implicit).
+	Sites []*Site `yaml:"-"`
+}
+
+// Site est un site d'escalade (sites/<slug>/site.yaml) : un ensemble de
+// secteurs avec sa description, son accès, sa position et son panorama. Un
+// topo hérité (sectors/ à la racine) est lu comme un site implicite : nom = titre
+// du topo, métadonnées = topo.yaml.
+type Site struct {
+	Name        string    `yaml:"name"`
+	Description string    `yaml:"description,omitempty"`
+	Approach    string    `yaml:"approach,omitempty"`
+	Location    *Location `yaml:"location,omitempty"`
+	Panorama    *Panorama `yaml:"panorama,omitempty"`
+	// Order : `sectors:` (fichiers, dans l'ordre) ; vide = ordre alphabétique des fichiers de sectors/.
+	Order []string `yaml:"sectors,omitempty"`
+
+	// Champs résolus.
+	Slug string `yaml:"-"` // nom du dossier ; pour un site implicite, identifiant du titre du topo
+	Dir  string `yaml:"-"` // dossier du site (celui du topo pour un site implicite)
+	Path string `yaml:"-"` // fichier de métadonnées : site.yaml, ou topo.yaml si implicite
+	// Implicit : site du format hérité (aucun site.yaml ; métadonnées dans topo.yaml).
+	Implicit bool      `yaml:"-"`
+	Sectors  []*Sector `yaml:"-"`
+}
+
+// SectorRef désigne un secteur avec son site.
+type SectorRef struct {
+	Site   *Site
+	Sector *Sector
+}
+
+// AllSectors parcourt tous les secteurs du topo, site par site, dans l'ordre.
+func (t *Topo) AllSectors() iter.Seq2[*Site, *Sector] {
+	return func(yield func(*Site, *Sector) bool) {
+		for _, st := range t.Sites {
+			for _, s := range st.Sectors {
+				if !yield(st, s) {
+					return
+				}
+			}
+		}
+	}
+}
+
+// SectorRefs renvoie tous les secteurs avec leur site, dans l'ordre.
+func (t *Topo) SectorRefs() []SectorRef {
+	var out []SectorRef
+	for st, s := range t.AllSectors() {
+		out = append(out, SectorRef{st, s})
+	}
+	return out
+}
+
+// NumSectors renvoie le nombre de secteurs de tous les sites.
+func (t *Topo) NumSectors() int {
+	n := 0
+	for _, st := range t.Sites {
+		n += len(st.Sectors)
+	}
+	return n
+}
+
+// MultiSite indique que le topo a plusieurs sites (accueil en cartes de sites,
+// URL <site>/<secteur>.html, messages de Check préfixés du site).
+func (t *Topo) MultiSite() bool { return len(t.Sites) > 1 }
+
+// Site renvoie le site de ce slug.
+func (t *Topo) Site(slug string) *Site {
+	for _, st := range t.Sites {
+		if st.Slug == slug {
+			return st
+		}
+	}
+	return nil
+}
+
+// FindSectors renvoie les secteurs dont le slug ou le nom est key (un par site au plus).
+func (t *Topo) FindSectors(key string) []SectorRef {
+	var out []SectorRef
+	for _, st := range t.Sites {
+		if s := st.Sector(key); s != nil {
+			out = append(out, SectorRef{st, s})
+		}
+	}
+	return out
+}
+
+// SiteOf renvoie le site qui contient le secteur s (nil sinon).
+func (t *Topo) SiteOf(s *Sector) *Site {
+	for st, x := range t.AllSectors() {
+		if x == s {
+			return st
+		}
+	}
+	return nil
+}
+
+// Sector renvoie le secteur de ce nom ou de ce slug dans le site.
+func (st *Site) Sector(key string) *Sector {
+	for _, s := range st.Sectors {
+		if s.Slug == key || s.Name == key {
+			return s
+		}
+	}
+	return nil
+}
+
+// NumRoutes renvoie le nombre de voies du site.
+func (st *Site) NumRoutes() int {
+	n := 0
+	for _, s := range st.Sectors {
+		n += len(s.Routes)
+	}
+	return n
 }
 
 // Panorama est l'image d'ensemble.
@@ -407,16 +532,6 @@ func (t *Topo) ShowCoverTitle() bool { return t.CoverTitle == nil || *t.CoverTit
 // IsProject indique une voie en projet.
 func (r *Route) IsProject() bool { return r.Status == "project" }
 
-// Sector renvoie le secteur de ce nom ou de ce slug.
-func (t *Topo) Sector(key string) *Sector {
-	for _, s := range t.Sectors {
-		if s.Slug == key || s.Name == key {
-			return s
-		}
-	}
-	return nil
-}
-
 // Photo renvoie la photo d'identifiant id.
 func (s *Sector) Photo(id string) *Photo {
 	for i := range s.Photos {
@@ -452,7 +567,7 @@ type BandCount struct {
 // Openers liste tous les ouvreurs, triés par nombre de voies décroissant puis nom.
 func (t *Topo) Openers() []string {
 	counts := map[string]int{}
-	for _, s := range t.Sectors {
+	for _, s := range t.AllSectors() {
 		for _, r := range s.Routes {
 			for _, o := range r.Openers {
 				counts[o]++

@@ -127,7 +127,7 @@ function appHeader(o) {
     h('button', { class: 'btn icon helpbtn', title: 'Raccourcis clavier (?)', 'aria-label': 'Raccourcis clavier', onclick: () => toggleHelp() }, '?')));
 }
 
-// Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title } | '-'] ; Échap, clic ailleurs, flèches.
+// Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title, note (explication visible sous le libellé) } | '-'] ; Échap, clic ailleurs, flèches.
 let openMenu = null;
 function closeMenu(refocus) {
   if (!openMenu) return;
@@ -142,7 +142,7 @@ function kebab(label, items) {
     closeMenu();
     const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': label }, items.map(it => it === '-' ? h('hr', { role: 'separator' }) : h('button', {
       class: 'menuitem' + (it.danger ? ' danger' : ''), role: 'menuitem', disabled: it.disabled, title: it.title, onclick: e => { e.stopPropagation(); closeMenu(); it.onclick(); },
-    }, it.label)));
+    }, it.label, it.note ? h('span', { class: 'menunote' }, it.note) : null)));
     btn.parentNode.append(menu);
     const r = menu.getBoundingClientRect();
     if (r.bottom > window.innerHeight - 8 && btn.getBoundingClientRect().top > r.height) menu.classList.add('up');
@@ -173,21 +173,42 @@ const HELP_COMMON = ['Général', [
   ['P', 'afficher / masquer l\'aperçu PDF fidèle du brouillon (rendu Typst, sans enregistrer)'],
   ['?', 'afficher / masquer cette aide'],
 ]];
+const HELP_SITES = ['Sites et secteurs', [
+  ['+ Site · + Secteur', 'ajouter un site (un topo hérité propose d\'abord de passer au format à sites) ou un secteur dans un site'],
+  ['⋯ d\'un site ou d\'un secteur', 'monter, descendre, supprimer (déplacé dans la corbeille : rien n\'est effacé) ; un topo garde au moins un site, un site au moins un secteur'],
+  ['Modifier le site', 'page du site (/edit/_site/nom) : description, accès, position, panorama, ordre des secteurs'],
+]];
 const HELP_SECTOR = [
   ['Tracé', [
     ['Clic sur la photo', 'ajouter un point à la voie sélectionnée (du pied au sommet)'],
     ['Maj + clic', 'insérer un point : près de la courbe, sans la déformer (le nouveau nœud est lisse) ; ailleurs, sur le segment le plus proche'],
-    ['Glisser un point', 'le déplacer (ses poignées le suivent)'],
+    ['Glisser un point', 'le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)'],
     ['Glisser une poignée', 'courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante'],
     ['Alt + glisser une poignée', 'poignée indépendante : le nœud devient un angle'],
-    ['N · Maj + N', 'type du nœud sélectionné suivant · précédent (auto, lisse, symétrique, angle) ; mêmes boutons sous la photo, dont « Retirer les poignées »'],
-    ['Clic droit · Suppr · Retour arrière', 'retirer le point survolé (ou sélectionné)'],
-    ['B', 'relais (oui/non) sur le point survolé ou sélectionné'],
-    ['Maj + B', 'type de relais suivant (relais, moulinette, rappel, chaîné, non reliés, arbre, sommet, à équiper) ; le dernier point est toujours un relais'],
+    ['N · Maj + N', 'type du ou des nœuds sélectionnés suivant · précédent (auto, lisse, symétrique, angle) ; mêmes boutons sous la photo, dont « Retirer les poignées » ; plusieurs nœuds de types différents : boutons « mixtes »'],
+    ['Clic droit · Suppr · Retour arrière', 'retirer le point survolé (ou sélectionné) ; plusieurs nœuds sélectionnés : Suppr les retire tous (clic droit : celui visé)'],
+    ['B', 'relais (oui/non) sur le point survolé ou sélectionné ; plusieurs nœuds : si tous sont déjà des relais on les retire, sinon ils le deviennent tous'],
+    ['Maj + B', 'type de relais suivant (relais, moulinette, rappel, chaîné, non reliés, arbre, sommet, à équiper) ; le dernier point est toujours un relais ; plusieurs : le type qui suit celui du premier relais sélectionné, pour tous'],
     ['Glisser la pastille', 'déplacer le numéro (label)'],
     ['Glisser la cotation', 'déplacer la cotation écrite sur le tracé (grade_pos)'],
     ['Glisser le nom', 'faire glisser le nom écrit le long du tracé (name_at)'],
     ['G', 'cotation de la voie sélectionnée : retour à la position automatique'],
+  ]],
+  ['Plusieurs nœuds', [
+    ['Ctrl + clic · Cmd + clic', 'ajouter un nœud à la sélection ou l\'en retirer (un clic simple sur un nœud non sélectionné le sélectionne seul)'],
+    ['Ctrl + glisser sur la photo', 'rectangle de sélection : remplace la sélection ; avec Maj, s\'y ajoute'],
+    ['Ctrl + A', 'sélectionner tous les nœuds de la voie sélectionnée'],
+    ['Échap', 'vider la sélection de nœuds (puis, au second appui, désélectionner la voie)'],
+    ['Poignées', 'affichées seulement quand un seul nœud est sélectionné'],
+  ]],
+  ['Voies communes', [
+    ['Aimant (bouton sous la photo)', 'un nœud posé ou déplacé seul s\'accroche à un nœud d\'une autre voie de la photo à moins de 10 px (anneau et numéro de la voie) ; réglage mémorisé'],
+    ['M (maintenu)', 'sans aimant, le temps du geste (Ctrl, Alt et Maj ont déjà un autre rôle)'],
+    ['Nœud partagé', 'nœud confondu (4 décimales) avec des nœuds d\'autres voies : « Partagé avec 10, 11 » ; relais communs au sommet compris'],
+    ['Déplacer ensemble (bouton, actif par défaut)', 'glisser un nœud partagé déplace aussi ceux des autres voies, poignées relatives comprises ; une seule entrée d\'annulation'],
+    ['Alt + glisser un nœud', 'ne déplace que cette voie (Alt + clic sur un tracé change toujours de voie ; un clic n\'est pas un glisser)'],
+    ['Départ commun avec…', 'dans la fiche de la voie : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer'],
+    ['Simplifier…', 'dans la fiche de la voie : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
   ]],
   ['Voies', [
     ['Numéro puis Entrée', 'sélectionner une voie (ex. 12 ↵)'],
@@ -215,7 +236,7 @@ const HELP_SECTOR = [
 function closeHelp() { const m = $('.modal.help'); if (m) { m.remove(); if (m._prev && m._prev.focus) m._prev.focus(); } }
 function toggleHelp() {
   if ($('.modal.help')) return closeHelp();
-  const sections = [...(helpSector ? HELP_SECTOR : []), HELP_COMMON];
+  const sections = [...(helpSector ? HELP_SECTOR : []), HELP_COMMON, HELP_SITES];
   const rows = sections.flatMap(([title, list]) => [
     h('tr', { class: 'helpsec' }, h('th', { colspan: 2, scope: 'colgroup' }, title)),
     ...list.map(([a, b]) => h('tr', null, h('td', null, ...a.split(' · ').flatMap((x, i) => [i ? ' ' : '', h('kbd', null, x)])), h('td', null, b))),
@@ -236,7 +257,7 @@ document.addEventListener('keydown', ev => {
 // ---------- boîte de dialogue ----------
 // Remplace confirm() : promesse résolue par null (annulé) ou par les valeurs saisies
 // (tableau de chaînes, dans l'ordre de o.fields). o : { title, body (nœuds), fields
-// [{ label, value, placeholder, maxlength }], valid(values) -> bool, confirm, danger }.
+// [{ label, value, placeholder, maxlength }], valid(values) -> bool, confirm, danger, wide, hideCancel }.
 function dialog(o) {
   return new Promise(resolve => {
     const prev = document.activeElement;
@@ -245,10 +266,10 @@ function dialog(o) {
     const vals = () => inputs.map(i => i.value);
     const okBtn = h('button', { class: 'btn ' + (o.danger ? 'danger solid' : 'primary'), onclick: () => ok() }, o.confirm || 'OK');
     const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) done(null); } },
-      h('div', { class: 'box small', role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title },
+      h('div', { class: 'box ' + (o.wide ? 'medium' : 'small'), role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title },
         h('h2', null, o.title), ...(o.body || []),
         ...(o.fields || []).map((f, i) => h('label', { class: 'dlgfield' }, f.label, inputs[i])),
-        h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'), okBtn)));
+        h('p', { class: 'dlgactions' }, o.hideCancel ? null : h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'), okBtn)));
     function sync() { okBtn.disabled = !!(o.valid && !o.valid(vals())); }
     function ok() { if (!okBtn.disabled) done(vals()); }
     function onkey(ev) {
@@ -267,21 +288,38 @@ function dialog(o) {
   });
 }
 
-// ---------- gestion des secteurs (actions immédiates sur topo.yaml / sectors/) ----------
+// ---------- adresses ----------
+// Pages : /edit (accueil), /edit/_topo, /edit/_theme, /edit/_site/<site> (page d'un site : « _site » ne peut pas
+// être un identifiant de site), /edit/<site>/<secteur>. L'ancienne adresse /edit/<secteur> redirige (voir main).
+const enc = encodeURIComponent;
+const secURL = (site, slug) => '/edit/' + enc(site) + '/' + enc(slug);
+const secAPI = (site, slug) => '/api/site/' + enc(site) + '/sector/' + enc(slug);
+const siteURL = slug => '/edit/_site/' + enc(slug);
+const siteAPI = slug => '/api/site/' + enc(slug);
+const siteOf = slug => (topo.sites || []).find(x => x.slug === slug) || null;
+const isLegacy = () => topo.sites.length === 1 && topo.sites[0].implicit; // format hérité : un site implicite
+// adresse du site généré (aperçu) : plusieurs sites -> /<site>/…, un seul -> chemins d'avant les sites
+const previewSectorPath = (site, slug) => topo.multi ? '/' + enc(site) + '/' + enc(slug) + '.html' : '/secteurs/' + enc(slug) + '.html';
+const previewSitePath = site => topo.multi ? '/' + enc(site) + '/index.html' : '/';
+// dates de modification attendues par les routes d'ordre et de création de secteurs d'un site
+const listTimes = st => ({ topo_mtime: topo.topoMTime, site_mtime: st.mtime });
+
+// ---------- gestion des sites et des secteurs (actions immédiates sur topo.yaml, site.yaml, sectors/) ----------
 const jsonPost = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 async function refreshTopo() { topo = await api('/api/topo'); }
+const inSite = (st, text) => topo.multi ? text + ' (site ' + st.name + ')' : text;
 
-// Crée un secteur vide ; renvoie son identifiant, ou null (annulé / échec).
-async function createSectorFlow() {
+// Crée un secteur vide dans le site st ; renvoie son identifiant, ou null (annulé / échec).
+async function createSectorFlow(st) {
   const r = await dialog({
     title: 'Nouveau secteur', confirm: 'Créer',
-    body: [h('p', { class: 'note' }, 'Un fichier sectors/NN-nom.yaml est créé (secteur vide) ; ajoutez-y ensuite photos et voies.')],
+    body: [h('p', { class: 'note' }, 'Un fichier sectors/NN-nom.yaml est créé' + (topo.multi ? ' dans le site « ' + st.name + ' »' : '') + ' (secteur vide) ; ajoutez-y ensuite photos et voies.')],
     fields: [{ label: 'Nom du secteur', placeholder: 'ex. Grand mur', maxlength: 120 }],
     valid: v => v[0].trim() !== '',
   });
   if (!r) return null;
   try {
-    const res = await jsonPost('/api/sectors', { name: r[0].trim(), topo_mtime: topo.topoMTime });
+    const res = await jsonPost(siteAPI(st.slug) + '/sectors', { name: r[0].trim(), ...listTimes(st) });
     await refreshTopo();
     toast('Secteur créé : ' + res.file);
     return res.slug;
@@ -289,7 +327,13 @@ async function createSectorFlow() {
 }
 
 // Supprime (déplace dans .corbeille/) après saisie du nom ; renvoie true si fait.
-async function deleteSectorFlow(sec) {
+async function deleteSectorFlow(st, sec) {
+  const last = st.sectors.length <= 1;
+  if (last) {
+    await dialog({ title: 'Suppression impossible', confirm: 'OK', hideCancel: true,
+      body: [h('p', null, (topo.multi ? 'Le site « ' + st.name + ' »' : 'Le topo') + ' doit garder au moins un secteur : créez-en un autre avant de supprimer celui-ci.')] });
+    return false;
+  }
   const r = await dialog({
     title: 'Supprimer le secteur', confirm: 'Supprimer', danger: true,
     body: [
@@ -301,24 +345,127 @@ async function deleteSectorFlow(sec) {
   });
   if (!r) return false;
   try {
-    const res = await jsonPost('/api/sector/' + encodeURIComponent(sec.slug) + '/delete', { name: r[0], topo_mtime: topo.topoMTime });
+    const res = await jsonPost(secAPI(st.slug, sec.slug) + '/delete', { name: r[0], ...listTimes(st) });
     await refreshTopo();
     toast('Secteur déplacé dans ' + res.trashed);
     return true;
   } catch (e) { toast('Suppression impossible : ' + e.message, 'err'); return false; }
 }
 
-// Déplace le secteur slug de d rangs (−1 : plus tôt) ; renvoie true si fait.
-async function moveSectorFlow(slug, d) {
-  const slugs = topo.sectors.map(s => s.slug);
+// Déplace le secteur slug du site st de d rangs (−1 : plus tôt) ; renvoie true si fait.
+async function moveSectorFlow(st, slug, d) {
+  const slugs = st.sectors.map(s => s.slug);
   const i = slugs.indexOf(slug), j = i + d;
   if (i < 0 || j < 0 || j >= slugs.length) return false;
   [slugs[i], slugs[j]] = [slugs[j], slugs[i]];
   try {
-    await jsonPost('/api/sectors/order', { slugs, topo_mtime: topo.topoMTime });
+    await jsonPost(siteAPI(st.slug) + '/sectors/order', { slugs, ...listTimes(st) });
     await refreshTopo();
     return true;
   } catch (e) { toast('Réordonnancement impossible : ' + e.message, 'err'); return false; }
+}
+
+// Déplace le site slug de d rangs ; renvoie true si fait.
+async function moveSiteFlow(slug, d) {
+  const slugs = topo.sites.map(s => s.slug);
+  const i = slugs.indexOf(slug), j = i + d;
+  if (i < 0 || j < 0 || j >= slugs.length) return false;
+  [slugs[i], slugs[j]] = [slugs[j], slugs[i]];
+  try {
+    await jsonPost('/api/sites/order', { slugs, topo_mtime: topo.topoMTime });
+    await refreshTopo();
+    return true;
+  } catch (e) { toast('Réordonnancement impossible : ' + e.message, 'err'); return false; }
+}
+
+// Crée un site (dossier sites/<slug>/ + un premier secteur) ; renvoie son identifiant, ou null (annulé / échec).
+// Un topo hérité doit d'abord être converti (convertFlow) : jamais automatiquement.
+async function createSiteFlow(isDirty) {
+  if (isLegacy() && !await convertFlow({ isDirty, why: 'Pour ajouter un site, ce topo doit d\'abord passer au format à sites.' })) return null;
+  const r = await dialog({
+    title: 'Nouveau site', confirm: 'Créer',
+    body: [h('p', { class: 'note' }, 'Un site d\'escalade (falaise, massif) regroupe des secteurs. Un dossier sites/nom/ est créé avec son premier secteur ; description, accès, position et panorama se règlent ensuite sur la page du site.')],
+    fields: [{ label: 'Nom du site', placeholder: 'ex. Falaise du Moulin', maxlength: 120 }, { label: 'Premier secteur (facultatif)', placeholder: 'Premier secteur', maxlength: 120 }],
+    valid: v => v[0].trim() !== '',
+  });
+  if (!r) return null;
+  try {
+    const res = await jsonPost('/api/sites', { name: r[0].trim(), sector: r[1].trim(), topo_mtime: topo.topoMTime });
+    await refreshTopo();
+    toast('Site créé : ' + res.file.replace(/\/sectors\/.*/, '/'));
+    return res.site;
+  } catch (e) { toast('Création impossible : ' + e.message, 'err'); return null; }
+}
+
+// Supprime un site (dossier entier déplacé dans .corbeille/) après saisie de son nom ; renvoie true si fait.
+async function deleteSiteFlow(st) {
+  if (topo.sites.length <= 1) {
+    await dialog({ title: 'Suppression impossible', confirm: 'OK', hideCancel: true, body: [h('p', null, 'Un topo contient au moins un site : créez-en un autre avant de supprimer « ' + st.name + ' ».')] });
+    return false;
+  }
+  const n = st.sectors.length;
+  const r = await dialog({
+    title: 'Supprimer le site', confirm: 'Supprimer', danger: true,
+    body: [
+      h('p', null, 'Le dossier ', h('code', null, 'sites/' + st.slug + '/'), ' (' + plural(n, 'secteur', 'secteurs') + ', ' + plural(st.routes || 0, 'voie', 'voies') + ', photos) sera déplacé dans ',
+        h('code', null, topo.trashDir + '/'), ' : rien n\'est effacé, vous pouvez le remettre à la main.'),
+      h('p', null, 'Pour confirmer, tapez le nom du site : ', h('strong', null, st.name)),
+    ],
+    fields: [{ label: 'Nom du site', maxlength: 200 }],
+    valid: v => v[0] === st.name,
+  });
+  if (!r) return false;
+  try {
+    const res = await jsonPost(siteAPI(st.slug) + '/delete', { name: r[0], topo_mtime: topo.topoMTime });
+    await refreshTopo();
+    toast('Site déplacé dans ' + res.trashed);
+    return true;
+  } catch (e) { toast('Suppression impossible : ' + e.message, 'err'); return false; }
+}
+
+// Conversion d'un topo hérité au format à sites : plan (essai à blanc), confirmation explicite, puis conversion.
+// o : { isDirty() -> bool (modifications non enregistrées dans cet onglet : refus), why }. Renvoie l'identifiant du site créé par la conversion, ou false.
+async function convertFlow(o) {
+  o = o || {};
+  if (o.isDirty && o.isDirty()) {
+    await dialog({ title: 'Modifications non enregistrées', confirm: 'OK', hideCancel: true,
+      body: [h('p', null, 'Enregistrez ou annulez d\'abord vos modifications : la conversion déplace des fichiers et recharge l\'éditeur.')] });
+    return false;
+  }
+  let plan;
+  try { plan = await jsonPost('/api/migrate', { dry_run: true }); } catch (e) {
+    await dialog({ title: 'Conversion impossible', confirm: 'OK', hideCancel: true, body: [h('p', null, e.message)] });
+    return false;
+  }
+  const list = (title, items, note) => items.length ? h('details', { class: 'plan' }, h('summary', null, title + ' (' + items.length + ')'),
+    note ? h('p', { class: 'note' }, note) : null, h('ul', null, items.map(x => h('li', null, h('code', null, x))))) : null;
+  const sectors = plan.moves.filter(m => /^sectors\//.test(m.from)).length;
+  const r = await dialog({
+    title: 'Passer au format à sites', confirm: 'Convertir ce topo', wide: true,
+    body: [
+      o.why ? h('p', null, o.why) : null,
+      h('p', null, 'Les secteurs et leurs images seront rangés dans un site « ', h('strong', null, plan.name), ' » (dossier ', h('code', null, 'sites/' + plan.site + '/'),
+        '). Les voies, les tracés, le site web et le PDF restent identiques.'),
+      h('p', { class: 'note' }, plan.moves.length + ' fichier' + (plan.moves.length > 1 ? 's' : '') + ' déplacé' + (plan.moves.length > 1 ? 's' : '') + ' (dont ' + plural(sectors, 'secteur', 'secteurs') + ').'
+        + ' Rien n\'est effacé ; si une étape échoue, tout est remis comme avant. Un enregistrement fait pendant la conversion n\'est pas perdu.'),
+      list('Fichiers déplacés', plan.moves.map(m => m.from + ' → ' + m.to)),
+      list('Chemins d\'images réécrits', plan.rewrites),
+      list('Images laissées en place', plan.kept, 'Elles servent aussi à la couverture, à l\'introduction ou ailleurs.'),
+      list('Images que rien ne référence', plan.unreferenced, 'Laissées en place.'),
+      h('p', { class: 'note' }, 'Cette conversion ne se défait pas d\'un clic : si le dossier est suivi avec git, pensez à valider vos modifications avant.'),
+    ].filter(Boolean),
+  });
+  if (!r) return false;
+  try {
+    const res = await jsonPost('/api/migrate', {});
+    await refreshTopo();
+    toast('Topo converti : ' + res.moves.length + ' fichiers déplacés dans sites/' + res.site + '/');
+    return res.site;
+  } catch (e) {
+    toast('Conversion impossible : ' + e.message, 'err');
+    try { await refreshTopo(); } catch (e2) { /* ignoré */ }
+    return false;
+  }
 }
 
 // ---------- routage ----------
@@ -327,47 +474,106 @@ async function moveSectorFlow(slug, d) {
     $('#app').append(h('p', { style: { padding: '2rem' } }, 'Impossible de charger le topo : ' + e.message));
     return;
   }
-  const m = location.pathname.match(/^\/edit\/([^/]+)\/?$/);
-  if (!m) { pickerPage(); return; }
-  const key = decodeURIComponent(m[1]);
-  if (key.startsWith('_')) {
-    if (PAGES[key]) await PAGES[key]();
-    else $('#app').append(h('p', { style: { padding: '2rem' } }, 'Page inconnue : ' + key + ' — ', h('a', { href: '/edit' }, 'retour')));
+  const parts = location.pathname.replace(/^\/edit\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const missing = what => $('#app').append(h('p', { style: { padding: '2rem' } }, what + ' — ', h('a', { href: '/edit' }, 'retour')));
+  if (!parts.length) { pickerPage(); return; }
+  if (parts[0].startsWith('_')) {
+    const page = PAGES[parts[0]];
+    if (!page || parts.length > 2 || (parts.length === 2 && parts[0] !== '_site')) missing('Page inconnue : ' + parts.join('/'));
+    else await page(parts[1]);
     return;
   }
-  await editorPage(key);
+  if (parts.length === 2) { await editorPage(parts[0], parts[1]); return; }
+  if (parts.length > 2) { missing('Adresse inconnue'); return; }
+  // ancienne adresse /edit/<secteur> : on redirige si le secteur est unique, sinon on propose le choix
+  const found = topo.sectors.filter(x => x.slug === parts[0]);
+  if (found.length === 1) { location.replace(secURL(found[0].site, found[0].slug)); return; }
+  if (found.length > 1) { choicePage(parts[0], found); return; }
+  missing('Secteur introuvable : ' + parts[0]);
 })();
 
-// ---------- sélecteur de secteur (accueil) ----------
+// Page de choix : l'adresse /edit/<secteur> désigne des secteurs de même identifiant dans plusieurs sites.
+function choicePage(slug, found) {
+  document.title = 'Quel secteur ? — éditeur';
+  const app = $('#app');
+  app.className = '';
+  app.replaceChildren(h('div', { class: 'shell' }, appHeader({ active: 'secteurs' }),
+    h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
+      h('h1', null, 'Quel secteur ouvrir ?'),
+      h('p', { class: 'helpline' }, 'Plusieurs sites ont un secteur « ' + slug + ' » : cette ancienne adresse ne suffit plus. Choisissez le site.'),
+      h('ul', { class: 'choicelist' }, found.map(x => {
+        const st = siteOf(x.site);
+        return h('li', null, h('a', { class: 'btn', href: secURL(x.site, x.slug) }, h('strong', null, x.name), h('span', { class: 'muted' }, ' — site ' + (st ? st.name : x.site))));
+      }))))));
+}
+
+// ---------- accueil : sites et secteurs ----------
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
-function pickerPage(focusSlug) {
+function pickerPage(focus) {
   document.title = 'Éditeur — ' + topo.title;
   const app = $('#app');
   app.className = '';
-  const secs = topo.sectors, n = secs.length;
-  const tot = secs.reduce((a, s) => ({ routes: a.routes + s.routes, drawn: a.drawn + s.drawn, photos: a.photos + s.photos }), { routes: 0, drawn: 0, photos: 0 });
-  const create = async () => { const slug = await createSectorFlow(); if (slug) location.href = '/edit/' + encodeURIComponent(slug); };
-  const reorder = async (s, d) => { if (await moveSectorFlow(s.slug, d)) pickerPage(s.slug); };
-  const card = (s, i) => h('article', { class: 'cardwrap', 'data-slug': s.slug },
-    h('a', { class: 'card', href: '/edit/' + encodeURIComponent(s.slug), 'aria-label': 'Ouvrir le secteur ' + s.name },
-      h('div', { class: 'thumb', style: s.cover ? { backgroundImage: `url("${s.cover}")` } : {} }),
-      h('div', { class: 'body' },
-        h('h2', null, s.name),
-        h('div', { class: 'meta' }, plural(s.routes, 'voie', 'voies') + ' · ' + plural(s.photos, 'photo', 'photos')),
-        s.routes ? h('div', { class: 'prog' },
-          h('div', { class: 'proglabel' }, h('span', null, `${s.drawn}/${s.routes} ${s.routes > 1 ? 'voies tracées' : 'voie tracée'}`), s.drawn < s.routes ? h('span', null, `${s.routes - s.drawn} à tracer`) : h('span', null, '✓')),
-          h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Voies tracées', 'aria-valuemin': 0, 'aria-valuemax': s.routes, 'aria-valuenow': s.drawn },
-            h('i', { class: s.drawn >= s.routes ? 'full' : '', style: { width: 100 * s.drawn / s.routes + '%' } }))) : h('div', { class: 'prog proglabel' }, 'Aucune voie pour l\'instant'))),
-    h('div', { class: 'cardfoot' }, h('span', null, `Secteur ${i + 1} sur ${n}`),
-      kebab('Actions du secteur ' + s.name, [
-        { label: 'Monter', disabled: i === 0, onclick: () => reorder(s, -1) },
-        { label: 'Descendre', disabled: i === n - 1, onclick: () => reorder(s, 1) },
-        '-',
-        { label: 'Supprimer…', danger: true, disabled: n <= 1, title: n <= 1 ? 'Le dernier secteur ne peut pas être supprimé' : 'Déplacer ce secteur dans la corbeille', onclick: async () => { if (await deleteSectorFlow(s)) pickerPage(); } },
-      ])));
-  const techHelp = 'Les secteurs sont des fichiers sectors/NN-nom.yaml. ' + (topo.manualOrder
-    ? 'L\'ordre est celui de la liste « sectors: » de topo.yaml ; « Monter » / « Descendre » la réécrit.'
-    : 'Ils sont classés par nom de fichier ; « Monter » / « Descendre » écrit une liste « sectors: » dans topo.yaml.');
+  const sites = topo.sites, multi = sites.length > 1, nSites = sites.length;
+  const tot = topo.sectors.reduce((a, s) => ({ routes: a.routes + s.routes, drawn: a.drawn + s.drawn, photos: a.photos + s.photos }), { routes: 0, drawn: 0, photos: 0 });
+  const nSec = topo.sectors.length;
+  const redraw = f => pickerPage(f);
+  const addSector = async st => { const slug = await createSectorFlow(st); if (slug) location.href = secURL(st.slug, slug); };
+  const addSite = async () => {
+    const wasLegacy = isLegacy();
+    const slug = await createSiteFlow();
+    if (slug) location.href = siteURL(slug);
+    else if (wasLegacy && !isLegacy()) redraw(); // converti, mais site non créé : l'accueil montre le nouveau format
+  };
+  const reorderSec = async (st, s, d) => { if (await moveSectorFlow(st, s.slug, d)) redraw({ site: st.slug, slug: s.slug }); };
+  const card = (st, s, i) => {
+    const n = st.sectors.length;
+    return h('article', { class: 'cardwrap', 'data-site': st.slug, 'data-slug': s.slug },
+      h('a', { class: 'card', href: secURL(st.slug, s.slug), 'aria-label': 'Ouvrir le secteur ' + s.name + (multi ? ' du site ' + st.name : '') },
+        h('div', { class: 'thumb', style: s.cover ? { backgroundImage: `url("${s.cover}")` } : {} }),
+        h('div', { class: 'body' },
+          h('h3', null, s.name),
+          h('div', { class: 'meta' }, plural(s.routes, 'voie', 'voies') + ' · ' + plural(s.photos, 'photo', 'photos')),
+          s.routes ? h('div', { class: 'prog' },
+            h('div', { class: 'proglabel' }, h('span', null, `${s.drawn}/${s.routes} ${s.routes > 1 ? 'voies tracées' : 'voie tracée'}`), s.drawn < s.routes ? h('span', null, `${s.routes - s.drawn} à tracer`) : h('span', null, '✓')),
+            h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Voies tracées', 'aria-valuemin': 0, 'aria-valuemax': s.routes, 'aria-valuenow': s.drawn },
+              h('i', { class: s.drawn >= s.routes ? 'full' : '', style: { width: 100 * s.drawn / s.routes + '%' } }))) : h('div', { class: 'prog proglabel' }, 'Aucune voie pour l\'instant'))),
+      h('div', { class: 'cardfoot' }, h('span', null, `Secteur ${i + 1} sur ${n}`),
+        kebab('Actions du secteur ' + s.name + (multi ? ' (site ' + st.name + ')' : ''), [
+          { label: 'Monter', disabled: i === 0, onclick: () => reorderSec(st, s, -1) },
+          { label: 'Descendre', disabled: i === n - 1, onclick: () => reorderSec(st, s, 1) },
+          '-',
+          { label: 'Supprimer…', danger: true, disabled: n <= 1, note: n <= 1 ? (multi ? 'Un site garde au moins un secteur' : 'Le dernier secteur est conservé') : null,
+            onclick: async () => { if (await deleteSectorFlow(st, s)) redraw(); } },
+        ])));
+  };
+  const siteBlock = (st, i) => {
+    const n = sites.length;
+    const stats = [plural(st.sectors.length, 'secteur', 'secteurs'), plural(st.routes, 'voie', 'voies'), `${st.drawn}/${st.routes} tracées`];
+    return h('section', { class: 'siteblock' + (multi ? ' multi' : ''), 'data-site': st.slug, 'aria-labelledby': 'sh-' + st.slug },
+      h('header', { class: 'sitehead' },
+        h('div', { class: 'sitetitle' },
+          h('h2', { id: 'sh-' + st.slug }, h('span', { class: 'sitelabel' }, multi ? 'Site' : 'Site d\'escalade'), h('a', { href: siteURL(st.slug), title: 'Page du site : description, accès, position, panorama' }, st.name)),
+          h('p', { class: 'sitestats' }, stats.join(' · '))),
+        h('div', { class: 'siteacts' },
+          h('button', { class: 'btn sm', onclick: () => addSector(st) }, '+ Secteur'),
+          h('a', { class: 'btn sm', href: siteURL(st.slug) }, 'Modifier le site'),
+          h('span', { class: 'kebabbox' }, kebab('Actions du site ' + st.name, [
+            { label: 'Modifier le site', onclick: () => { location.href = siteURL(st.slug); } },
+            { label: 'Monter', disabled: i === 0 || st.implicit, onclick: async () => { if (await moveSiteFlow(st.slug, -1)) redraw({ site: st.slug }); } },
+            { label: 'Descendre', disabled: i === n - 1 || st.implicit, onclick: async () => { if (await moveSiteFlow(st.slug, 1)) redraw({ site: st.slug }); } },
+            '-',
+            { label: 'Supprimer…', danger: true, disabled: n <= 1, note: n <= 1 ? 'Un topo contient au moins un site' : null, onclick: async () => { if (await deleteSiteFlow(st)) redraw(); } },
+          ])))),
+      st.sectors.length ? h('div', { class: 'cards' }, st.sectors.map((s, j) => card(st, s, j)))
+        : h('div', { class: 'emptystate' },
+          h('h3', null, 'Aucun secteur dans ce site'),
+          h('p', null, 'Un secteur regroupe une ou plusieurs photos de falaise et leurs voies.'),
+          h('button', { class: 'btn primary', onclick: () => addSector(st) }, 'Créer le premier secteur')));
+  };
+  const techHelp = (isLegacy() ? 'Format hérité : un seul site, les secteurs sont des fichiers sectors/NN-nom.yaml. « + Site » propose de convertir le topo au format à sites. ' :
+    'Chaque site est un dossier sites/nom/ (site.yaml et sectors/NN-nom.yaml). ') + (topo.manualOrder
+    ? 'L\'ordre est celui des listes « sites: » (topo.yaml) et « sectors: » (site.yaml) ; « Monter » / « Descendre » les réécrit.'
+    : 'Ils sont classés par nom de fichier ; « Monter » / « Descendre » écrit la liste d\'ordre correspondante.');
   app.replaceChildren(h('div', { class: 'shell' },
     appHeader({ active: 'secteurs' }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
@@ -377,45 +583,61 @@ function pickerPage(focusSlug) {
           h('h1', null, topo.title),
           topo.subtitle ? h('p', { class: 'subtitle' }, topo.subtitle) : null,
           h('div', { class: 'sumstats' },
-            h('span', { class: 'stat' }, h('b', null, n), n > 1 ? 'secteurs' : 'secteur'),
+            h('span', { class: 'stat' }, h('b', null, nSites), nSites > 1 ? 'sites' : 'site'),
+            h('span', { class: 'stat' }, h('b', null, nSec), nSec > 1 ? 'secteurs' : 'secteur'),
             h('span', { class: 'stat' }, h('b', null, tot.routes), tot.routes > 1 ? 'voies' : 'voie'),
             h('span', { class: 'stat', title: 'Voies dont le tracé est dessiné sur une photo' }, h('b', null, `${tot.drawn}/${tot.routes}`), 'tracées'),
             h('span', { class: 'stat' }, h('b', null, tot.photos), tot.photos > 1 ? 'photos' : 'photo'))),
         h('div', { class: 'sumlinks' },
           h('a', { class: 'btn', href: '/edit/_topo' }, 'Modifier le topo'),
           pdfLink(), // « Voir le site » est déjà dans la barre du haut
-          n ? h('button', { class: 'btn primary', onclick: create }, '+ Nouveau secteur') : null)),
-      n ? h('p', { class: 'helpline' }, 'Choisissez un secteur pour tracer ses voies sur les photos. Vous pouvez changer l\'ordre des secteurs depuis le menu ⋯ de chaque carte.',
+          h('button', { class: 'btn primary', id: 'add-site', onclick: addSite, title: isLegacy() ? 'Ajouter un second site (propose d\'abord de convertir le topo au format à sites)' : 'Ajouter un site d\'escalade' }, '+ Site'))),
+      nSec ? h('p', { class: 'helpline' }, 'Choisissez un secteur pour tracer ses voies sur les photos. Les menus ⋯ changent l\'ordre ou suppriment un site ou un secteur.',
         h('button', { class: 'infobtn', title: techHelp, 'aria-label': 'Détails : ' + techHelp }, 'i')) : null,
-      n ? h('div', { class: 'cards' }, secs.map(card))
+      nSites ? sites.map(siteBlock)
         : h('div', { class: 'emptystate' },
           h('div', { class: 'big', 'aria-hidden': 'true' }, '⛰'),
-          h('h2', null, 'Aucun secteur pour l\'instant'),
-          h('p', null, 'Un secteur regroupe une ou plusieurs photos de falaise et leurs voies. Créez le premier, puis ajoutez-y des photos et tracez les voies à la souris.'),
-          h('button', { class: 'btn primary', onclick: create }, 'Créer votre premier secteur'))))));
-  if (focusSlug) { const k = $(`.cardwrap[data-slug="${CSS.escape(focusSlug)}"] .kebab`); if (k) k.focus(); }
+          h('h2', null, 'Aucun site pour l\'instant'),
+          h('p', null, 'Un topo contient au moins un site d\'escalade. Créez le premier, puis ajoutez-y des secteurs.'),
+          h('button', { class: 'btn primary', onclick: addSite }, 'Créer votre premier site'))))));
+  if (focus) {
+    const sel = focus.slug ? `.cardwrap[data-site="${CSS.escape(focus.site)}"][data-slug="${CSS.escape(focus.slug)}"] .kebab` : `.siteblock[data-site="${CSS.escape(focus.site)}"] .kebabbox .kebab`;
+    const k = $(sel); if (k) k.focus();
+  }
 }
 
 // ---------- éditeur ----------
-async function editorPage(slug) {
+async function editorPage(site, slug) {
+  const API = secAPI(site, slug); // toutes les requêtes du secteur passent par la route de son site
   let data;
-  try { data = await api('/api/sector/' + encodeURIComponent(slug)); } catch (e) {
-    $('#app').append(h('p', { style: { padding: '2rem' } }, 'Secteur introuvable : ' + slug + ' — ', h('a', { href: '/edit' }, 'retour')));
+  try { data = await api(API); } catch (e) {
+    $('#app').append(h('p', { style: { padding: '2rem' } }, 'Secteur introuvable : ' + site + '/' + slug + ' — ', h('a', { href: '/edit' }, 'retour')));
     return;
   }
-  document.title = data.name + ' — éditeur';
+  const siteName = () => (siteOf(site) || { name: site }).name;
+  const titleOf = () => S.name + (topo.multi ? ' — ' + siteName() : '') + ' — éditeur';
+  document.title = data.name + (topo.multi ? ' — ' + siteName() : '') + ' — éditeur';
 
   // ----- état -----
   let uid = 1;
   const S = {
-    slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', photos: data.photos, illustrations: [], routes: [], file: data.file,
-    photoId: null, sel: null, selPt: null, hoverPt: null,
+    site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', photos: data.photos, illustrations: [], routes: [], file: data.file,
+    photoId: null, sel: null, selPts: [], hoverPt: null,
+    magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null,
     view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedJSON: '',
     // références : sélection et affichage = interface seulement ; opacité, calage, ajout/retrait = données (historique, enregistrement)
     refOrig: new Map(), illOrig: new Map(), pitchOrig: new Map(), refSel: null, refVisible: true, refCompare: false, align: false, calib: null, refKey: null, refT: 0, ptr: null,
     belayDefault: data.belay_default || 'relais', belayTypes: data.belay_types || [],
     hideLines: false, local: null, dragHandle: false, filter: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, saving: false, extChanged: false, W: 1, H: 1,
   };
+  // S.selPts : indices (triés) des nœuds sélectionnés de la voie sélectionnée. S.selPt (un seul nœud, ou null s'il y en a 0
+  // ou plusieurs) reste l'interface historique : l'écrire remplace la sélection par ce seul nœud.
+  Object.defineProperty(S, 'selPt', {
+    get() { return this.selPts.length === 1 ? this.selPts[0] : null; },
+    set(v) { this.selPts = v == null ? [] : [v]; },
+  });
+  const setSelPts = arr => { S.selPts = [...new Set(arr)].sort((a, b) => a - b); };
+  try { S.magnetOn = localStorage.getItem('topo.edit.magnet') !== '0'; } catch (e) { /* stockage indisponible : actif */ }
   const grades = new Map(); // cotation -> {band,color,text}
   // dernière géométrie calculée par le serveur pour la photo affichée : id de voie -> {d, grade_pos}
   let layout = new Map(), layoutSig = '';
@@ -506,7 +728,7 @@ async function editorPage(slug) {
     S.photos = d.photos.map(rp => { const cur = S.photos.find(q => q.id === rp.id); return cur ? { ...rp, file: cur.file, url: cur.url, w: cur.w, h: cur.h } : rp; });
     S.refKey = null;
     S.sel = S.routes.some(r => r.id === d.sel) ? d.sel : null;
-    S.selPt = null; S.hoverPt = null;
+    S.selPt = null; S.hoverPt = null; S.magnet = null; closeTool();
     if (!photo()) { S.photoId = S.photos[0] ? S.photos[0].id : null; S.refSel = null; S.align = false; S.calib = null; loadPhoto(); } else renderPhotoSel();
     renderAll();
   }
@@ -535,15 +757,28 @@ async function editorPage(slug) {
   el.photoSel = h('select', { title: 'Photo', onchange: ev => setPhoto(ev.target.value) });
   el.upload = h('input', { type: 'file', id: 'f-upload', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadPhoto });
   el.banner = h('div');
-  el.sectorSel = h('select', { title: 'Secteur', onchange: ev => { if (guardLeave()) location.href = '/edit/' + encodeURIComponent(ev.target.value); else ev.target.value = slug; } },
-    topo.sectors.map(s => h('option', { value: s.slug, selected: s.slug === slug }, s.name)));
+  const cur = site + '/' + slug;
+  el.sectorSel = h('select', { title: 'Secteur', 'aria-label': topo.multi ? 'Secteur (groupés par site)' : 'Secteur', onchange: ev => {
+    const v = ev.target.value.split('/');
+    if (guardLeave()) location.href = secURL(v[0], v[1]); else ev.target.value = cur;
+  } });
+  // plusieurs sites : secteurs groupés par site (optgroup) ; un seul : liste simple
+  const sectorOptions = () => topo.multi
+    ? topo.sites.map(st => h('optgroup', { label: st.name }, st.sectors.map(x => h('option', { value: st.slug + '/' + x.slug, selected: st.slug + '/' + x.slug === cur }, x.name))))
+    : topo.sectors.map(x => h('option', { value: x.site + '/' + x.slug, selected: x.site + '/' + x.slug === cur }, x.name));
+  el.sectorSel.replaceChildren(...sectorOptions());
+  // fil « site › secteur » en tête du panneau de droite (plusieurs sites seulement) : lien vers la page du site
+  el.crumbSec = h('strong', { class: 'crumbsec' }, data.name);
+  el.crumb = topo.multi ? h('nav', { class: 'sitecrumb', 'aria-label': 'Site et secteur' }, h('span', { class: 'crumblabel' }, 'Site'),
+    h('a', { class: 'crumbsite', href: siteURL(site), title: 'Page du site ' + siteName(), onclick: ev => { if (!guardLeave()) ev.preventDefault(); } }, siteName()),
+    h('span', { class: 'crumbsep', 'aria-hidden': 'true' }, '›'), el.crumbSec) : null;
 
   el.hidden = h('button', { class: 'chip warnchip', hidden: true, title: 'Afficher de nouveau les tracés (H)', onclick: () => toggleHideLines() }, '◌ Tracés masqués · H pour afficher');
   el.top = appHeader({
-    active: 'secteurs', guard: guardLeave, sector: true, site: '/secteurs/' + encodeURIComponent(slug) + '.html',
+    active: 'secteurs', guard: guardLeave, sector: true, site: previewSectorPath(site, slug),
     controls: [el.sectorSel, el.photoSel, ibtn('+', 'Photo', { c: 'c4', aria: 'Ajouter une photo au secteur', title: 'Ajouter une photo au secteur', onclick: () => el.upload.click() }), el.upload],
     status: el.status, undo: el.undo, redo: el.redo,
-    pv: PV.attach({ scope: () => 'sector:' + slug, draft: () => ({ sector: payload() }) }),
+    pv: PV.attach({ scope: () => 'sector:' + site + '/' + slug, draft: () => ({ sector: payload() }) }),
     save: el.save,
   });
 
@@ -560,14 +795,30 @@ async function editorPage(slug) {
   el.hint = h('div', { class: 'hint' });
   el.stageNote = h('span', { class: 'chip warnchip', hidden: true }, 'Tracés masqués dans le PDF et le site');
   el.empty = h('div', { class: 'empty', hidden: true }, 'Ce secteur n\'a pas de photo : ajoutez-en une avec « + Photo ».');
-  el.stage = h('div', { id: 'stage' }, el.world, el.empty);
+  el.selRect = h('div', { class: 'selrect', hidden: true });
+  el.stage = h('div', { id: 'stage' }, el.world, el.empty, el.selRect);
+  // indication des nœuds partagés : pastille posée sur le coin de la photo (la barre du bas garde une hauteur stable)
+  el.sharedGrp = h('div', { class: 'sharedgrp', role: 'group', 'aria-label': 'Nœud partagé avec d\'autres voies', hidden: true },
+      el.sharedTxt = h('span', { class: 'sharedtxt' }),
+      el.togetherBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-together', 'aria-pressed': 'true', onclick: toggleTogether,
+        title: 'Déplacer ensemble : glisser ce nœud déplace aussi les nœuds confondus des autres voies (Alt + glisser : cette voie seulement)' },
+        sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' },
+          sv('circle', { cx: 6, cy: 8, r: 3.6 }), sv('circle', { cx: 10, cy: 8, r: 3.6 })),
+        h('span', { class: 'lb' }, 'Déplacer ensemble')));
   // barre sous la photo : elle ne recouvre jamais la photo (zoom, saisie d'un numéro, avertissements, indication du mode)
   el.bar = h('div', { class: 'stagebar' },
     h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' },
       h('button', { class: 'btn sm icon', title: 'Zoom −', 'aria-label': 'Zoom arrière', onclick: () => zoomBy(1 / 1.3) }, '−'), el.zoom,
       h('button', { class: 'btn sm icon', title: 'Zoom +', 'aria-label': 'Zoom avant', onclick: () => zoomBy(1.3) }, '+'),
       h('button', { class: 'btn sm', title: 'Ajuster à la fenêtre (F)', onclick: fit }, 'Ajuster')),
-    el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du nœud sélectionné', hidden: true }), el.bufbox, el.hidden, el.stageNote, el.hint);
+    el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true }),
+    h('div', { class: 'magnetgrp' },
+      el.magnetBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-magnet', 'aria-pressed': String(S.magnetOn), onclick: toggleMagnet,
+        title: 'Aimant : un point posé ou déplacé s\'accroche à un nœud d\'une autre voie de la photo, à moins de 10 px (maintenir M : sans aimant)' },
+        sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' },
+          sv('path', { d: 'M3 14V7a5 5 0 0 1 10 0v7M3 11h3M10 11h3', 'stroke-linejoin': 'round' })),
+        h('span', { class: 'lb' }, 'Aimant'))),
+    el.bufbox, el.hidden, el.stageNote, el.hint);
 
   // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
   el.overlay = h('select', { title: 'Ce que le PDF et le site dessinent sur la photo', onchange: ev => {
@@ -618,27 +869,30 @@ async function editorPage(slug) {
     await save();
     return !dirty();
   }
-  const mySector = () => topo.sectors.find(x => x.slug === slug) || { slug, name: S.name, file: S.file };
+  const mySite = () => siteOf(site);
+  const mySector = () => { const st = mySite(); return (st && st.sectors.find(x => x.slug === slug)) || { slug, name: S.name, file: S.file }; };
   function syncSectorSel() {
-    el.sectorSel.replaceChildren(...topo.sectors.map(x => h('option', { value: x.slug, selected: x.slug === slug }, x.name)));
-    const i = topo.sectors.findIndex(x => x.slug === slug);
-    el.secUp.disabled = i <= 0; el.secDown.disabled = i < 0 || i >= topo.sectors.length - 1;
-    el.secDel.disabled = topo.sectors.length <= 1;
+    el.sectorSel.replaceChildren(...sectorOptions());
+    const st = mySite(), n = st ? st.sectors.length : 0, i = st ? st.sectors.findIndex(x => x.slug === slug) : -1;
+    el.secUp.disabled = i <= 0; el.secDown.disabled = i < 0 || i >= n - 1;
+    el.secDel.disabled = n <= 1;
+    el.secDelNote.hidden = n > 1;
   }
   async function moveMySector(d) {
     if (!await needClean('Réordonner les secteurs')) return;
-    if (await moveSectorFlow(slug, d)) { syncSectorSel(); toast('Ordre des secteurs enregistré dans topo.yaml'); }
+    if (await moveSectorFlow(mySite(), slug, d)) { syncSectorSel(); toast('Ordre des secteurs enregistré' + (mySite().implicit ? ' dans topo.yaml' : ' dans site.yaml')); }
   }
   el.secUp = h('button', { class: 'btn sm', id: 'sec-up', title: 'Placer ce secteur avant le précédent', onclick: () => moveMySector(-1) }, '↑ Monter');
   el.secDown = h('button', { class: 'btn sm', id: 'sec-down', title: 'Placer ce secteur après le suivant', onclick: () => moveMySector(1) }, '↓ Descendre');
   el.secNew = h('button', { class: 'btn sm', id: 'sec-new', onclick: async () => {
     if (!await needClean('Créer un secteur')) return;
-    const sl = await createSectorFlow(); if (sl) location.href = '/edit/' + encodeURIComponent(sl);
+    const sl = await createSectorFlow(mySite()); if (sl) location.href = secURL(site, sl);
   } }, '+ Nouveau secteur');
   el.secDel = h('button', { class: 'btn sm danger', id: 'sec-del', title: 'Déplacer ce secteur dans la corbeille', onclick: async () => {
     if (!await needClean('Supprimer ce secteur')) return;
-    if (await deleteSectorFlow({ ...mySector(), name: S.name, file: S.file })) location.href = '/edit';
+    if (await deleteSectorFlow(mySite(), { ...mySector(), name: S.name, file: S.file })) location.href = '/edit';
   } }, 'Supprimer ce secteur…');
+  el.secDelNote = h('p', { class: 'note', hidden: true }, topo.multi ? 'Un site garde au moins un secteur : créez-en un autre pour pouvoir supprimer celui-ci.' : 'Le topo garde au moins un secteur : créez-en un autre pour pouvoir supprimer celui-ci.');
 
   el.photosBody = h('div', { class: 'panelbody' });
   el.illBody = h('div', { class: 'panelbody' });
@@ -664,15 +918,17 @@ async function editorPage(slug) {
     h('div', { class: 'detailhead' },
       h('button', { class: 'btn sm', id: 'f-back', title: 'Revenir à la liste des voies (Échap)', onclick: () => deselect() }, '← Toutes les voies'),
       h('span', { class: 'sp' }), el.prevRoute, el.nextRoute),
-    h('div', { class: 'detailtitle' }, el.dPill, el.dName), el.form);
+    h('div', { class: 'detailtitle' }, el.dPill, el.dName),
+    el.toolBox = h('section', { class: 'toolbox', id: 'toolbox', role: 'group', hidden: true }), el.form);
 
   const sectorPanel = [
     h('label', null, 'Nom', el.sname), el.sfile,
     h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach), h('label', null, 'Orientation', el.sorient)),
     h('label', null, 'Description (Markdown)', el.sdesc), el.overlayBox, el.textBox,
-    h('div', { class: 'mgmt' }, h('h3', null, 'Gestion des secteurs'),
-      h('div', { class: 'actions' }, el.secUp, el.secDown, el.secNew, el.secDel),
-      h('p', { class: 'note' }, 'Actions immédiates (hors annulation), écrites dans topo.yaml et sectors/. Un secteur supprimé est déplacé dans ' + topo.trashDir + '/.')),
+    h('div', { class: 'mgmt' }, h('h3', null, topo.multi ? 'Gestion des secteurs du site' : 'Gestion des secteurs'),
+      topo.multi ? h('p', { class: 'note sitelink' }, 'Site : ', h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave()) ev.preventDefault(); } }, siteName())) : null,
+      h('div', { class: 'actions' }, el.secUp, el.secDown, el.secNew, el.secDel), el.secDelNote,
+      h('p', { class: 'note' }, 'Actions immédiates (hors annulation), écrites dans ' + (mySite() && mySite().implicit ? 'topo.yaml et sectors/' : 'le site (site.yaml et sectors/)') + '. Un secteur supprimé est déplacé dans ' + topo.trashDir + '/.')),
     el.orientList];
   const TABS = [
     ['routes', 'Voies', [el.listView, el.detailView], true],
@@ -688,11 +944,11 @@ async function editorPage(slug) {
       onclick: () => showTab(id), onkeydown: ev => tabKey(ev, id) }, label, el.tabBadge[id]);
     el.tabPanel[id] = h('div', { class: 'tabpanel' + (flush ? ' flush' : ''), id: 'tp-' + id, role: 'tabpanel', 'aria-labelledby': 'tab-' + id, hidden: true }, ...kids);
   }
-  el.side = h('aside', { class: 'side', 'aria-label': 'Voies et réglages du secteur' },
+  el.side = h('aside', { class: 'side', 'aria-label': 'Voies et réglages du secteur' }, el.crumb,
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
 
-  el.editor = h('div', { class: 'editor' }, el.top, el.banner, h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.stage, el.bar), el.side));
+  el.editor = h('div', { class: 'editor' }, el.top, el.banner, h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.stage, el.bar, el.sharedGrp), el.side));
   app.replaceChildren(el.editor);
 
   function showTab(id, focus) {
@@ -756,7 +1012,8 @@ async function editorPage(slug) {
     el.save.disabled = S.saving || !d;
     el.undo.disabled = !S.undo.length;
     el.redo.disabled = !S.redo.length;
-    document.title = (d ? '● ' : '') + S.name + ' — éditeur';
+    el.crumbSec.textContent = S.name;
+    document.title = (d ? '● ' : '') + titleOf();
     PV.notify();
   }
   function guardLeave() { return !dirty() || confirm('Des modifications ne sont pas enregistrées. Quitter quand même ?'); }
@@ -818,6 +1075,7 @@ async function editorPage(slug) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.needFit) fit(); });
 
   function setPhoto(id) {
+    closeTool(); S.magnet = null;
     S.photoId = id;
     S.refSel = null; S.align = false; S.calib = null;
     const r = selRoute();
@@ -1133,20 +1391,29 @@ async function editorPage(slug) {
   let svgQueued = false;
   function scheduleSvg() { if (!svgQueued) { svgQueued = true; requestAnimationFrame(() => { svgQueued = false; renderSvg(); }); } }
 
+  // boutons « Simplifier… » et « Départ commun avec… » de la fiche : disponibles selon le nombre de points du tracé
+  function syncLineTools() {
+    const r = selRoute(), l = r && r.line, s1 = $('#f-simplify', el.form), s2 = $('#f-common', el.form);
+    if (s1) { s1.disabled = !l || l.points.length < 3; s1.title = s1.disabled ? 'Il faut au moins 3 points pour simplifier' : 'Remplacer le tracé par une courbe à moins de points (aperçu avant d\'appliquer)'; }
+    if (s2) { s2.disabled = !l || !l.points.length; s2.title = s2.disabled ? 'Posez d\'abord le pied de la voie' : 'Reprendre le début du tracé d\'une autre voie de la photo (départ commun)'; }
+  }
   function renderSvg() {
-    syncBelayBox(); syncNodeBar();
+    syncBelayBox(); syncNodeBar(); syncShared(); syncLineTools();
     if (!photo() || S.hideLines) { el.ov.replaceChildren(...(photo() ? calibMarkers(1 / S.view.s) : [])); return; }
     ensurePaths();
     const k = 1 / S.view.s;
     const sel = S.sel;
     const out = [], tags = [], top = [];
+    const selSet = new Set(S.selPts), tool = S.tool && S.tool.preview ? S.tool : null;
+    const selR = selRoute(), others = selR && selR.line && selR.line.photo === S.photoId ? otherPoints(selR.id) : null; // nœuds des autres voies (partage)
     const routes = S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
     routes.sort((a, b) => (a.id === sel) - (b.id === sel));
     for (const r of routes) {
       const l = r.line, isSel = r.id === sel, dim = sel != null && !isSel;
       const col = r.color || unknownBand().color;
       const w = isSel ? 4.5 : 3, wh = w + 3;
-      const g = sv('g', { opacity: dim ? 0.4 : 1 });
+      const previewing = !!(tool && tool.rid === r.id);
+      const g = sv('g', { opacity: dim ? 0.4 : previewing ? 0.3 : 1 });
       if (l.points.length >= 2) {
         const d = pathOf(r);
         g.append(
@@ -1196,8 +1463,15 @@ async function editorPage(slug) {
       if (isSel) {
         l.points.forEach((p, i) => {
           const cx = p[0] * S.W, cy = p[1] * S.H;
-          const active = i === S.selPt, hov = i === S.hoverPt, bel = rel.has(i);
+          const active = selSet.has(i), hov = i === S.hoverPt, bel = rel.has(i);
           const nt = nodeType(l, i);
+          if (previewing) { // aperçu en cours : l'ancien tracé garde de petits points atténués, non saisissables
+            g.append(sv('circle', { cx, cy, r: 3.4 * k, fill: '#fff', 'fill-opacity': 0.75, stroke: '#111', 'stroke-opacity': 0.55, 'stroke-width': k, 'pointer-events': 'none' }));
+            return;
+          }
+          // nœud partagé avec une autre voie : anneau en pointillé sous le marqueur
+          if (others && others.has(ptKey(p))) g.append(sv('circle', { cx, cy, r: 12.5 * k, fill: 'none', stroke: '#fff', 'stroke-width': 1.8 * k, 'stroke-dasharray': `${3 * k} ${2.5 * k}`, 'stroke-opacity': 0.95, 'pointer-events': 'none' }),
+            sv('circle', { cx, cy, r: 12.5 * k, fill: 'none', stroke: '#111', 'stroke-width': 0.8 * k, 'stroke-dasharray': `${3 * k} ${2.5 * k}`, 'stroke-opacity': 0.55, 'pointer-events': 'none' }));
           if (bel) {
             // relais : la poignée entoure le symbole (anneau de la voie quand le point est actif ou survolé) ;
             // un nœud non auto y ajoute une petite marque de type, en haut à droite du symbole
@@ -1209,11 +1483,93 @@ async function editorPage(slug) {
           g.append(...nodeShape(nt, cx, cy, rr, { class: 'pt', 'data-pt': i, fill: active ? col : '#fff', stroke: active ? '#fff' : col, 'stroke-width': 2.5 * k }, active ? '#fff' : col));
         });
         // poignées du nœud sélectionné : couche tout au-dessus (même des cotations), prise prioritaire, taille constante à l'écran
-        if (l.points.length >= 2 && S.selPt != null && l.points[S.selPt]) top.push(...handleMarks(r, S.selPt, k));
+        if (!previewing && l.points.length >= 2 && S.selPt != null && l.points[S.selPt]) top.push(...handleMarks(r, S.selPt, k));
+        if (previewing) top.push(...previewMarks(tool, col, w, k));
       }
       out.push(g);
     }
+    if (S.magnet) top.push(...magnetMarks(S.magnet, k));
     el.ov.replaceChildren(...out, ...tags, ...top, ...calibMarkers(k));
+  }
+
+  // aperçu d'un outil (Simplifier, Départ commun) : nouveau tracé plein par-dessus l'ancien atténué, et ses points
+  function previewMarks(tool, col, w, k) {
+    const pv = tool.preview, out = [];
+    if (!pv || !pv.segs || !pv.segs.length) return out;
+    const d = segsD(pv.segs);
+    out.push(sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': (w + 3) * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
+      sv('path', { d, fill: 'none', stroke: col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
+    pv.points.forEach((p, i) => {
+      const nd = (pv.nodes || []).find(x => x.at === i);
+      out.push(...nodeShape(nd ? nd.type : 'auto', p[0] * S.W, p[1] * S.H, 6.5 * k, { fill: '#fff', stroke: col, 'stroke-width': 2.6 * k, 'pointer-events': 'none' }, col));
+    });
+    if (pv.joint != null && pv.points[pv.joint]) {
+      const p = pv.points[pv.joint];
+      out.push(sv('circle', { cx: p[0] * S.W, cy: p[1] * S.H, r: 13 * k, fill: 'none', stroke: '#fff', 'stroke-width': 3.4 * k, 'pointer-events': 'none' }),
+        sv('circle', { cx: p[0] * S.W, cy: p[1] * S.H, r: 13 * k, fill: 'none', stroke: '#e8590c', 'stroke-width': 2 * k, 'pointer-events': 'none' }));
+    }
+    return out;
+  }
+  // aimant : anneau sur le nœud visé et numéro de la ou des voies qui le portent
+  function magnetMarks(m, k) {
+    const x = m.pos[0] * S.W, y = m.pos[1] * S.H, label = (m.nums.length > 1 ? 'voies ' : 'voie ') + m.nums.join(', ');
+    return [
+      sv('circle', { cx: x, cy: y, r: 11 * k, fill: 'none', stroke: '#111', 'stroke-width': 5 * k, 'stroke-opacity': 0.7, 'pointer-events': 'none' }),
+      sv('circle', { cx: x, cy: y, r: 11 * k, fill: 'none', stroke: '#ffd43b', 'stroke-width': 3 * k, 'pointer-events': 'none' }),
+      sv('text', { class: 'magnetlabel', x: x + 16 * k, y: y - 16 * k, fill: '#fff', stroke: '#111', 'stroke-width': 3.4 * k, 'stroke-linejoin': 'round', 'paint-order': 'stroke', 'font-size': 13 * k, 'text-anchor': 'start', 'pointer-events': 'none' }, label),
+    ];
+  }
+
+  // ----- nœuds partagés entre voies de la même photo, aimant -----
+  const ptKey = p => p[0] + ',' + p[1]; // positions à 4 décimales : l'égalité de texte est l'égalité des nœuds
+  // nœuds des autres voies de la photo : position -> [{ r, j }]
+  function otherPoints(selId) {
+    const m = new Map();
+    for (const r2 of S.routes) {
+      if (r2.id === selId || !r2.line || r2.line.photo !== S.photoId) continue;
+      r2.line.points.forEach((q, j) => { const key = ptKey(q), a = m.get(key); if (a) a.push({ r: r2, j }); else m.set(key, [{ r: r2, j }]); });
+    }
+    return m;
+  }
+  // indication « partagé avec … » et bouton « Déplacer ensemble » : visibles si un nœud sélectionné est confondu avec un nœud d'une autre voie
+  function syncShared() {
+    const r = selRoute(), l = r && r.line, nums = [];
+    if (l && l.photo === S.photoId && S.selPts.length && photo() && !S.hideLines && !S.tool) {
+      const others = otherPoints(r.id), seen = new Set();
+      for (const i of S.selPts) for (const o of others.get(ptKey(l.points[i] || [])) || []) if (!seen.has(o.r.id)) { seen.add(o.r.id); nums.push(o.r.num); }
+    }
+    el.sharedGrp.hidden = !nums.length;
+    if (!nums.length) return;
+    const txt = (S.selPts.length > 1 ? 'Partagés avec ' : 'Partagé avec ') + nums.join(', ');
+    el.sharedTxt.textContent = txt; el.sharedTxt.title = txt;
+    el.togetherBtn.setAttribute('aria-pressed', String(S.moveTogether));
+  }
+  function toggleTogether() { S.moveTogether = !S.moveTogether; syncShared(); toast(S.moveTogether ? 'Déplacer ensemble : actif' : 'Déplacer ensemble : cette voie seulement'); }
+  function toggleMagnet() {
+    S.magnetOn = !S.magnetOn; S.magnet = null;
+    el.magnetBtn.setAttribute('aria-pressed', String(S.magnetOn));
+    try { localStorage.setItem('topo.edit.magnet', S.magnetOn ? '1' : '0'); } catch (e) { /* ignoré */ }
+    renderSvg(); toast(S.magnetOn ? 'Aimant actif' : 'Aimant désactivé');
+  }
+  const MAGNET_PX = 10; // portée de l'aimant, en pixels d'écran
+  const magnetActive = () => S.magnetOn && !S.noMagnet;
+  // nœud d'une AUTRE voie de la photo le plus proche de pos (normalisé) à moins de MAGNET_PX pixels d'écran :
+  // { pos, nums (voies portant un nœud à cette position), key } ou null. skip : Set de « idVoie:indice » à ignorer.
+  function magnetFind(pos, skip) {
+    const r = selRoute(); if (!r) return null;
+    let best = null, bd = MAGNET_PX / S.view.s;
+    for (const r2 of S.routes) {
+      if (r2.id === r.id || !r2.line || r2.line.photo !== S.photoId) continue;
+      r2.line.points.forEach((q, j) => {
+        if (skip && skip.has(r2.id + ':' + j)) return;
+        const d = Math.hypot((q[0] - pos[0]) * S.W, (q[1] - pos[1]) * S.H);
+        if (d <= bd) { bd = d; best = q; }
+      });
+    }
+    if (!best) return null;
+    const nums = [];
+    for (const o of otherPoints(r.id).get(ptKey(best)) || []) if (!nums.includes(o.r.num) && !(skip && skip.has(o.r.id + ':' + o.j))) nums.push(o.r.num);
+    return { pos: best.slice(), nums, key: ptKey(best) };
   }
 
   // ----- liste & formulaire -----
@@ -1310,6 +1666,7 @@ async function editorPage(slug) {
         h('label', null, 'Longueur (m)', h('input', { type: 'number', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }))),
       h('label', null, 'Ouvreurs (séparés par des virgules)', h('input', { type: 'text', value: r.openers.join(', '), oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
       h('label', null, 'Description', h('textarea', { rows: 3, value: r.description, oninput: bind('description') })),
+      r.line ? lineTools(r) : null,
       pitchControls(r),
       r.line ? nameControls(r) : null,
       r.line ? (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })) : null,
@@ -1459,7 +1816,7 @@ async function editorPage(slug) {
     fd.append('kind', 'replace'); fd.append('photo', id); fd.append('mtime', String(S.mtime)); fd.append('file', f);
     try {
       toast('Envoi de ' + f.name + '…');
-      const res = await api('/api/sector/' + encodeURIComponent(slug) + '/photo', { method: 'POST', body: fd });
+      const res = await api(API + '/photo', { method: 'POST', body: fd });
       const np = res.photos.find(q => q.id === id), p = S.photos.find(q => q.id === id);
       if (!np || !p) throw new Error('réponse inattendue');
       const old = p.w && p.h ? p.w / p.h : 0, nw = np.w && np.h ? np.w / np.h : 0;
@@ -1509,7 +1866,7 @@ async function editorPage(slug) {
     fd.append('kind', 'illustration'); fd.append('mtime', String(S.mtime)); fd.append('file', f);
     try {
       toast('Envoi de ' + f.name + '…');
-      const res = await api('/api/sector/' + encodeURIComponent(slug) + '/photo', { method: 'POST', body: fd });
+      const res = await api(API + '/photo', { method: 'POST', body: fd });
       pushHistory();
       S.illustrations.push({ iid: uid++, file: res.file, caption: '', credit: '', url: res.url, w: res.w, h: res.h });
       renderIllPanel(); updateStatus();
@@ -1521,7 +1878,7 @@ async function editorPage(slug) {
 
   function renderAll() {
     el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.sorient.value = S.orientation;
-    el.sfile.textContent = `Fichier ${S.file} : renommer le secteur ne change ni ce nom de fichier ni l'adresse /edit/${slug}.`;
+    el.sfile.textContent = `Fichier ${S.file} : renommer le secteur ne change ni ce nom de fichier ni l'adresse /edit/${site}/${slug}.`;
     refSync(); syncOverlay(); syncText(); renderPhotosPanel(); renderIllPanel(); syncSectorSel();
     renderList(); renderForm(); renderSvg(); updateHint(); updateStatus();
   }
@@ -1532,19 +1889,21 @@ async function editorPage(slug) {
     if (S.align) { el.hint.textContent = 'Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter'; return; }
     el.hint.textContent = !r ? 'Sélectionnez une voie : liste, ou numéro + Entrée, ou Alt-clic sur son tracé'
       : (!r.line || !r.line.points.length) ? `Voie ${r.num} : cliquez sur la photo du pied vers le sommet`
+        : S.selPts.length > 1 ? `${S.selPts.length} nœuds : glisser = déplacer ensemble · Suppr · N : type · B : relais · Échap : désélectionner`
         : S.selPt != null && r.line.points.length >= 2 ? 'Glisser une poignée (Alt : indépendante) · N : type du nœud · Maj-clic sur le tracé : insérer · clic droit : retirer · B : relais'
           : 'Clic : ajouter · Maj-clic : insérer · glisser : déplacer · clic droit : retirer · N : type du nœud · B : relais';
   }
 
   // ----- actions sur les voies -----
   function selectRoute(id) {
+    closeTool(); S.magnet = null;
     if (S.tab !== 'routes') showTab('routes');
     S.sel = id; S.selPt = null; S.hoverPt = null;
     const r = selRoute();
     if (r && r.line && r.line.photo !== S.photoId && S.photos.some(p => p.id === r.line.photo)) { S.photoId = r.line.photo; loadPhoto(); }
     renderList(); renderForm(); renderSvg(); updateHint();
   }
-  function deselect() { S.sel = null; S.selPt = null; renderList(); renderForm(); renderSvg(); updateHint(); }
+  function deselect() { closeTool(); S.magnet = null; S.sel = null; S.selPt = null; renderList(); renderForm(); renderSvg(); updateHint(); }
 
   function nextNum() {
     const used = new Set(S.routes.map(r => r.num));
@@ -1577,7 +1936,7 @@ async function editorPage(slug) {
     [S.routes[i], S.routes[j]] = [S.routes[j], S.routes[i]];
     renderList(); renderForm(); updateStatus();
   }
-  function clearLine() { const r = selRoute(); if (!r) return; pushHistory(); r.line = null; S.selPt = null; renderAll(); }
+  function clearLine() { const r = selRoute(); if (!r) return; closeTool(); pushHistory(); r.line = null; S.selPt = null; renderAll(); }
   function resetGradePos() {
     const r = selRoute();
     if (!r || !r.line || !r.line.grade_pos) return;
@@ -1608,9 +1967,12 @@ async function editorPage(slug) {
       if (hit && hit.dist * S.view.s <= SNAP_PX) { insertOnCurve(r, segs, hit); return; }
     }
     pushHistory();
+    const hadLine = !!r.line;
     const line = ensureLine(r);
     line.photo = S.photoId;
-    const p = [r4(x), r4(y)];
+    let p = [r4(x), r4(y)];
+    if (!shift && magnetActive()) { const m = magnetFind([x, y]); if (m) p = m.pos; } // aimant : sur le nœud d'une autre voie
+    S.magnet = null;
     let at = line.points.length;
     if (shift && line.points.length >= 2) {
       let best = Infinity;
@@ -1621,6 +1983,7 @@ async function editorPage(slug) {
     }
     insertPoint(line, at, p);
     S.selPt = at;
+    if (!hadLine) renderForm(); // la voie vient d'avoir un tracé : sa fiche gagne les réglages du tracé
     renderList(); renderSvg(); updateStatus(); updateHint();
   }
   function distSeg(px, py, ax, ay, bx, by) {
@@ -1681,9 +2044,20 @@ async function editorPage(slug) {
     if (!r || !r.line || i == null || !r.line.points[i]) return;
     pushHistory();
     removePoint(r.line, i);
-    if (!r.line.points.length) r.line = null;
+    if (!r.line.points.length) { r.line = null; renderForm(); }
     S.selPt = null; S.hoverPt = null;
     renderList(); renderSvg(); updateStatus(); updateHint();
+  }
+  // Retire plusieurs points d'un coup (Suppr sur une sélection) : une seule entrée d'annulation, relais et nœuds renumérotés
+  function deleteSelection() {
+    const r = selRoute(), idx = S.selPts.slice().filter(i => r && r.line && r.line.points[i]);
+    if (!r || !idx.length) return;
+    pushHistory();
+    for (const i of idx.sort((a, b) => b - a)) removePoint(r.line, i);
+    if (!r.line.points.length) { r.line = null; renderForm(); }
+    S.selPt = null; S.hoverPt = null;
+    renderList(); renderSvg(); updateStatus(); updateHint();
+    toast(idx.length + ' points retirés');
   }
   // ----- glisser une poignée -----
   // auto : devient lisse, l'autre poignée figée à sa valeur effective (alignée) ; lisse : l'opposée reste alignée et garde sa
@@ -1724,6 +2098,182 @@ async function editorPage(slug) {
     scheduleSvg(); updateStatus();
   }
 
+  // ----- outils sur le tracé : Simplifier…, Départ commun avec… -----
+  // Un panneau (S.tool, el.toolBox en tête de la fiche) montre un aperçu sur la photo (S.tool.preview) avant d'appliquer ;
+  // Échap annule, Entrée applique, un seul pas d'annulation. Pendant qu'il est ouvert la photo n'est plus modifiable.
+  const fmt1 = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  function lineTools(r) {
+    const l = r.line, few = l.points.length < 3;
+    return h('div', { class: 'namebox linetools' },
+      h('h3', null, 'Tracé'),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn sm', id: 'f-simplify', disabled: few, onclick: openSimplify,
+          title: few ? 'Il faut au moins 3 points pour simplifier' : 'Remplacer le tracé par une courbe à moins de points (aperçu avant d\'appliquer)' }, 'Simplifier…'),
+        h('button', { class: 'btn sm', id: 'f-common', disabled: !l.points.length, onclick: openCommon,
+          title: l.points.length ? 'Reprendre le début du tracé d\'une autre voie de la photo (départ commun)' : 'Posez d\'abord le pied de la voie' }, 'Départ commun avec…')));
+  }
+  function closeTool(refocus) {
+    const t = S.tool; if (!t) return;
+    S.tool = null; clearTimeout(t.timer);
+    el.toolBox.hidden = true; el.toolBox.replaceChildren();
+    renderSvg();
+    if (refocus) { const b = $(t.opener); if (b) b.focus(); }
+  }
+  // ouvre le panneau : t = { kind, rid, opener (sélecteur du bouton à refocaliser), apply(), focus (élément) }
+  function showTool(t, title, ...kids) {
+    closeTool();
+    showTab('routes');
+    S.tool = t; S.magnet = null;
+    el.toolBox.setAttribute('aria-label', title);
+    el.toolBox.replaceChildren(h('h3', null, title), ...kids);
+    el.toolBox.hidden = false;
+    el.tabPanel.routes.scrollTop = 0;
+    renderSvg();
+    if (t.focus) t.focus.focus();
+  }
+  const toolButtons = (apply, label) => h('div', { class: 'actions' }, apply, h('button', { class: 'btn', type: 'button', id: 'f-tool-cancel', onclick: () => closeTool(true) }, 'Annuler'));
+
+  function openSimplify() {
+    const r = selRoute(); if (!r || !r.line) return;
+    if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+    const l = r.line;
+    if (l.points.length < 3) return toast('Il faut au moins 3 points pour simplifier', 'warn');
+    const val = h('span', { class: 'val' }), res = h('p', { class: 'toolres', 'aria-live': 'polite' }, 'Calcul…');
+    const slider = h('input', { type: 'range', id: 'f-simpl-tol', min: 0.5, max: 30, step: 0.5, value: S.simplifyTol || 3, 'aria-label': 'Tolérance de simplification, en pixels de la photo',
+      oninput: () => { tool.preview = null; apply.disabled = true; val.textContent = fmt1(+slider.value) + ' px'; clearTimeout(tool.timer); tool.timer = setTimeout(run, 120); } });
+    const apply = h('button', { class: 'btn primary', type: 'button', id: 'f-simpl-apply', disabled: true, onclick: () => tool.apply() }, 'Appliquer');
+    const tool = { kind: 'simplify', rid: r.id, preview: null, opener: '#f-simplify', seq: 0, timer: 0, focus: slider, apply: () => {
+      const d = tool.res; if (S.tool !== tool || !d || d.points.length >= l.points.length || r.line !== l) return;
+      pushHistory();
+      l.points = d.points; l.nodes = d.nodes; l.belays = d.belays; // étiquette, cotation imposée, nom, sommet : inchangés
+      const n0 = tool.n0;
+      closeTool(); S.selPt = null;
+      renderAll(); toast(`Tracé simplifié : ${n0} → ${d.points.length} points`);
+      const b = $('#f-simplify'); if (b) b.focus();
+    } };
+    tool.n0 = l.points.length;
+    async function run() {
+      const my = ++tool.seq, t = +slider.value;
+      S.simplifyTol = t; val.textContent = fmt1(t) + ' px';
+      let d;
+      try { d = await jsonPost('/api/simplify', { w: S.W, h: S.H, points: l.points, nodes: l.nodes || [], belays: l.belays, tolerance: t }); } catch (e) {
+        if (S.tool === tool && my === tool.seq) res.textContent = 'Simplification impossible : ' + e.message;
+        return;
+      }
+      if (S.tool !== tool || my !== tool.seq) return; // périmé
+      tool.res = d; tool.preview = { segs: d.segs, points: d.points, nodes: d.nodes };
+      const fewer = d.points.length < l.points.length;
+      res.textContent = `${l.points.length} → ${d.points.length} points, écart max ${fmt1(d.max_error)} px photo` + (fewer ? '' : ' : rien à simplifier à cette tolérance');
+      apply.disabled = !fewer;
+      renderSvg();
+    }
+    showTool(tool, 'Simplifier le tracé',
+      h('label', null, 'Tolérance ', val, slider),
+      res,
+      h('p', { class: 'note' }, 'Même courbe avec moins de points : l\'écart ne dépasse jamais la tolérance (en pixels de la photo). Extrémités, relais et angles sont conservés ; pastille et cotation ne bougent pas. Aperçu sur la photo : nouveau tracé plein, ancien atténué.'),
+      toolButtons(apply));
+    val.textContent = fmt1(+slider.value) + ' px';
+    run();
+  }
+
+  // Départ commun : reprend le début du tracé de l'autre voie, du pied jusqu'au point de sa courbe le plus proche du pied de
+  // la voie courante (découpe exacte de Casteljau), puis enchaîne avec le tracé courant (son pied est remplacé par ce point).
+  // Renvoie { line, nPre, off (écart pied -> point repris, px photo), joint } ou { error }.
+  function buildCommon(r, o, segsO, segsR) {
+    const lo = o.line, lr = r.line, foot = lr.points[0];
+    if (lr.points.length >= 2 && !segsR) return { error: 'Impossible de calculer la courbe de cette voie.' };
+    const hit = nearestOnCurve(segsO, foot[0] * S.W, foot[1] * S.H);
+    if (!hit) return { error: `La voie ${o.num} n'a pas de tracé exploitable.` };
+    const q = segsO[hit.k], t = hit.t;
+    const lerp = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const A = lerp(q.p0, q.c1), B = lerp(q.c1, q.c2), C = lerp(q.c2, q.p1), D = lerp(A, B), E = lerp(B, C), P = lerp(D, E);
+    const Pr = [r4(P[0]), r4(P[1])];
+    const dpx = (a, b) => Math.hypot((a[0] - b[0]) * S.W, (a[1] - b[1]) * S.H);
+    if (dpx(Pr, lo.points[0]) < 2) return { error: `Le pied de la voie ${r.num} est au plus près du pied de la voie ${o.num} : il n'y a rien à reprendre.` };
+    const rel = (a, c) => fromPx(toPx([a[0] - c[0], a[1] - c[1]]));
+    // coupe : au point d'une extrémité du segment si on y tombe (< 0,5 px), sinon de Casteljau au milieu du segment
+    let e, split = false;
+    if (dpx(Pr, q.p0) < 0.5) e = q.from; else if (dpx(Pr, q.p1) < 0.5) e = q.to; else { e = q.from; split = true; }
+    const [ga] = groupOf(lo, e), effE = effHandles(lo, e, segsO);
+    const prefixPts = lo.points.slice(0, e + 1).map(p => p.slice());
+    const prefixNodes = (lo.nodes || []).filter(nd => nd.at < ga).map(nd => ({ ...nd, in: nd.in && nd.in.slice(), out: nd.out && nd.out.slice() }));
+    let jIn;
+    if (split) {
+      const nd0 = getNode(lo, e);
+      const nd = nd0 ? { ...nd0, in: nd0.in && nd0.in.slice(), out: null } : { at: e, type: 'smooth', in: effE.in, out: null };
+      if (nd.type === 'symmetric') nd.type = 'smooth';
+      nd.out = rel(A, q.p0);
+      if (e === 0) nd.in = null;
+      prefixNodes.push(nd);
+      prefixPts.push(Pr);
+      jIn = rel(D, Pr);
+    } else jIn = effE.in;
+    const nPre = prefixPts.length, jIdx = nPre - 1, shift = jIdx; // un point de la voie courante d'indice i >= 1 devient i + shift
+    const jOut = lr.points.length >= 2 ? effHandles(lr, 0, segsR).out : null;
+    // type du nœud de jonction : lisse si les poignées sont alignées et opposées, angle sinon
+    let jt = 'corner';
+    if (nonZero(jIn) && nonZero(jOut)) {
+      const a = toPx(jIn), b = toPx(jOut), la = Math.hypot(a[0], a[1]), lb = Math.hypot(b[0], b[1]);
+      if (a[0] * b[0] + a[1] * b[1] < 0 && Math.abs(a[0] * b[1] - a[1] * b[0]) / (la * lb) <= 0.04) jt = 'smooth';
+    } else if (!jOut && nonZero(jIn)) jt = 'smooth';
+    const join = { at: jIdx, type: jt, in: nonZero(jIn) || jt === 'smooth' ? jIn : null, out: nonZero(jOut) || (jt === 'smooth' && jOut) ? jOut : null };
+    const rNodes = (lr.nodes || []).filter(nd => nd.at >= 1).map(nd => ({ ...nd, in: nd.in && nd.in.slice(), out: nd.out && nd.out.slice(), at: nd.at + shift }));
+    const points = [...prefixPts, ...lr.points.slice(1).map(p => p.slice())];
+    const belays = lr.belays.map(b => ({ at: b.at === 0 ? jIdx : b.at + shift, type: b.type })).sort((a, b) => a.at - b.at);
+    const line = { ...lr, points, nodes: [...prefixNodes, join, ...rNodes], belays, label: lr.label || foot.slice() };
+    return { line, nPre, off: dpx(foot, Pr), joint: jIdx };
+  }
+  function openCommon() {
+    const r = selRoute(); if (!r || !r.line) return;
+    if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+    if (!r.line.points.length) return toast('Posez d\'abord le pied de la voie (un clic sur la photo) : le départ commun part de là', 'warn');
+    const cands = S.routes.filter(o => o.id !== r.id && o.line && o.line.photo === S.photoId && o.line.points.length);
+    const msg = h('p', { class: 'toolres', 'aria-live': 'polite' });
+    const apply = h('button', { class: 'btn primary', type: 'button', id: 'f-common-apply', disabled: true, onclick: () => tool.apply() }, 'Appliquer');
+    const sel = h('select', { id: 'f-common-sel', 'aria-label': 'Voie avec laquelle partager le départ', onchange: () => compute(+sel.value) },
+      h('option', { value: '' }, cands.length ? 'Choisir une voie…' : 'Aucune autre voie tracée sur cette photo'),
+      cands.map(o => h('option', { value: o.id, disabled: o.line.points.length < 2 }, `${o.num} — ${o.name || '(sans nom)'}` + (o.line.points.length < 2 ? ' (tracé incomplet)' : ''))));
+    const tool = { kind: 'common', rid: r.id, preview: null, opener: '#f-common', seq: 0, timer: 0, focus: sel, apply: () => {
+      const c = tool.cand; if (S.tool !== tool || !c || r.line !== tool.line) return;
+      pushHistory();
+      Object.assign(r.line, { points: c.line.points, nodes: c.line.nodes, belays: c.line.belays, label: c.line.label });
+      closeTool(); S.selPt = null;
+      renderAll(); toast('Départ commun appliqué');
+      const b = $('#f-common'); if (b) b.focus();
+    } };
+    tool.line = r.line;
+    async function compute(id) {
+      const my = ++tool.seq, o = S.routes.find(x => x.id === id);
+      tool.preview = null; tool.cand = null; apply.disabled = true; msg.removeAttribute('role');
+      if (!o) { msg.textContent = ''; renderSvg(); return; }
+      msg.textContent = 'Calcul…';
+      const segsO = o.line && o.line.points.length >= 2 ? await segsOf(o) : null;
+      const segsR = r.line.points.length >= 2 ? await segsOf(r) : null;
+      if (S.tool !== tool || my !== tool.seq) return;
+      const c = segsO ? buildCommon(r, o, segsO, segsR) : { error: `La voie ${o.num} n'a pas de tracé : rien à reprendre.` };
+      if (c.error) { msg.textContent = c.error; msg.setAttribute('role', 'alert'); renderSvg(); return; }
+      let segs;
+      try {
+        const item = { ...lineItem({ ...r, line: c.line }), key: 'preview' };
+        const sm = await api('/api/smooth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w: S.W, h: S.H, lines: [item], text_scale: tscale(photo()) }) });
+        segs = sm.preview && sm.preview.segs;
+      } catch (e) { msg.textContent = 'Aperçu impossible : ' + e.message; return; }
+      if (S.tool !== tool || my !== tool.seq) return;
+      tool.cand = c;
+      tool.preview = { segs, points: c.line.points, nodes: c.line.nodes, joint: c.joint };
+      const n0 = r.line.points.length;
+      msg.textContent = `${plural(c.nPre, 'point repris', 'points repris')} de la voie ${o.num}, du pied jusqu'au point le plus proche du pied de la voie ${r.num} (à ${fmt1(c.off)} px), puis le tracé actuel : ${n0} → ${c.line.points.length} points. Les relais de la voie ${o.num} ne sont pas copiés.`;
+      apply.disabled = false;
+      renderSvg();
+    }
+    showTool(tool, 'Départ commun',
+      h('label', null, 'Partager le départ avec', sel),
+      msg,
+      h('p', { class: 'note' }, 'Le début du tracé de l\'autre voie est repris à l\'identique (découpe exacte de la courbe), puis le tracé de la voie continue depuis ce point ; son pied est remplacé. La pastille reste où elle est.'),
+      toolButtons(apply));
+    if (!cands.length) msg.textContent = 'Aucune autre voie n\'a de tracé sur cette photo : rien à reprendre.';
+  }
+
   // ----- type du nœud -----
   // Renvoie le nœud (ou null = auto) qu'il faut écrire pour que le point i prenne ce type SANS changer la forme de la courbe :
   // les poignées effectives sont figées (symétrique : longueurs moyennées ; lisse : alignées sur la poignée « out »).
@@ -1747,27 +2297,33 @@ async function editorPage(slug) {
     if (type === 'corner') { vin = nonZero(vin) ? vin : null; vout = nonZero(vout) ? vout : null; }
     return { at: cur ? cur.at : i, type, in: vin, out: vout };
   }
-  async function setNodeType(i, type, removeHandles) {
+  // Applique un type à tous les nœuds idxs (une entrée d'annulation) ; removeHandles : angle sans poignée.
+  async function setNodeTypes(idxs, type, removeHandles) {
     const r = selRoute();
-    if (!r || !r.line || i == null || !r.line.points[i]) return toast('Sélectionnez un point de la voie');
+    if (!r || !r.line || !idxs.length || idxs.some(i => !r.line.points[i])) return toast('Sélectionnez un point de la voie');
     const l = r.line;
     if (l.points.length < 2) return toast('Un nœud demande au moins deux points', 'warn');
     if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
     const segs = await segsOf(r);
-    if (r.line !== l || S.selPt !== i || selRoute() !== r) return; // l'état a changé pendant l'attente du serveur
-    const cur = getNode(l, i);
-    const nd = removeHandles ? { at: cur ? cur.at : i, type: 'corner', in: null, out: null } : nodeFor(l, i, type, segs);
-    if (JSON.stringify(nd) === JSON.stringify(cur)) return;
+    if (r.line !== l || selRoute() !== r || JSON.stringify(S.selPts) !== JSON.stringify(idxs)) return; // l'état a changé pendant l'attente du serveur
+    const ch = [];
+    for (const i of idxs) {
+      const cur = getNode(l, i);
+      const nd = removeHandles ? { at: cur ? cur.at : i, type: 'corner', in: null, out: null } : nodeFor(l, i, type, segs);
+      if (JSON.stringify(nd) !== JSON.stringify(cur)) ch.push({ cur, nd });
+    }
+    if (!ch.length) return;
     pushHistory();
-    if (cur) dropNode(l, cur);
-    if (nd) putNode(l, nd);
+    for (const c of ch) if (c.cur) dropNode(l, c.cur);
+    for (const c of ch) if (c.nd) putNode(l, c.nd);
     renderSvg(); updateStatus(); updateHint();
   }
+  // N : type suivant, à partir du type du premier nœud sélectionné, appliqué à tous
   function cycleNodeType(d) {
-    const r = selRoute(), i = S.selPt;
-    if (!r || !r.line || i == null || !r.line.points[i]) return toast('Sélectionnez un point de la voie');
-    const t = nodeType(r.line, i), nt = NODE_TYPES[(NODE_TYPES.indexOf(t) + d + NODE_TYPES.length) % NODE_TYPES.length];
-    setNodeType(i, nt).then(() => { if (nodeType(r.line || {}, i) === nt) toast('Nœud : ' + NODE_LABEL[nt].toLowerCase()); });
+    const r = selRoute(), idx = S.selPts.slice();
+    if (!r || !r.line || !idx.length || !r.line.points[idx[0]]) return toast('Sélectionnez un point de la voie');
+    const t = nodeType(r.line, idx[0]), nt = NODE_TYPES[(NODE_TYPES.indexOf(t) + d + NODE_TYPES.length) % NODE_TYPES.length];
+    setNodeTypes(idx, nt).then(() => { if (idx.every(i => nodeType(r.line || {}, i) === nt)) toast((idx.length > 1 ? idx.length + ' nœuds : ' : 'Nœud : ') + NODE_LABEL[nt].toLowerCase()); });
   }
   // icônes de la barre (SVG en trait, couleur du texte)
   const NODE_ICONS = {
@@ -1782,20 +2338,23 @@ async function editorPage(slug) {
       sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' }, ...NODE_ICONS[key]()),
       h('span', { class: 'lb' }, label));
     const hintTxt = { auto: 'tangente automatique', smooth: 'poignées alignées', symmetric: 'poignées alignées et de même longueur', corner: 'poignées indépendantes' };
-    el.nodeBtns = NODE_TYPES.map(t => mk(t, NODE_LABEL[t], `${NODE_LABEL[t]} : ${hintTxt[t]} (N : type suivant)`, () => setNodeType(S.selPt, t), true));
-    el.nodeNone = mk('none', 'Retirer les poignées', 'Retirer les poignées : angle sans poignées (segment droit)', () => setNodeType(S.selPt, 'corner', true));
+    el.nodeBtns = NODE_TYPES.map(t => mk(t, NODE_LABEL[t], `${NODE_LABEL[t]} : ${hintTxt[t]} (N : type suivant)`, () => setNodeTypes(S.selPts.slice(), t), true));
+    el.nodeNone = mk('none', 'Retirer les poignées', 'Retirer les poignées : angle sans poignées (segment droit)', () => setNodeTypes(S.selPts.slice(), 'corner', true));
     el.nodeNone.querySelector('.lb').hidden = true;
-    el.nodeBar.replaceChildren(...el.nodeBtns, el.nodeNone);
+    el.nodeCount = h('span', { class: 'sr', 'aria-live': 'polite' }); // lu par les lecteurs d'écran ; le nombre est visible dans l'indication de la barre
+    el.nodeBar.replaceChildren(el.nodeCount, ...el.nodeBtns, el.nodeNone);
   }
-  // groupe de boutons visible seulement si un nœud de la voie sélectionnée est sélectionné
+  // groupe de boutons visible seulement si au moins un nœud de la voie sélectionnée est sélectionné ; il agit sur tous
+  // les nœuds sélectionnés. Types différents : les types présents sont en état « mixed ».
   function syncNodeBar() {
-    const r = selRoute(), l = r && r.line;
-    const on = !!(l && l.photo === S.photoId && l.points.length >= 2 && S.selPt != null && l.points[S.selPt] && photo() && !S.hideLines);
+    const r = selRoute(), l = r && r.line, idx = S.selPts;
+    const on = !!(l && l.photo === S.photoId && l.points.length >= 2 && idx.length && idx.every(i => l.points[i]) && photo() && !S.hideLines);
     el.nodeBar.hidden = !on;
     if (!on) return;
-    const nd = getNode(l, S.selPt), t = nd ? nd.type : 'auto';
-    for (const b of el.nodeBtns) b.setAttribute('aria-pressed', String(b.dataset.nb === t));
-    el.nodeNone.disabled = t === 'corner' && !(nd && (nd.in || nd.out));
+    const types = new Set(idx.map(i => nodeType(l, i)));
+    for (const b of el.nodeBtns) b.setAttribute('aria-pressed', types.has(b.dataset.nb) ? (types.size > 1 ? 'mixed' : 'true') : 'false');
+    el.nodeNone.disabled = idx.every(i => { const nd = getNode(l, i); return nd && nd.type === 'corner' && !(nd.in || nd.out); });
+    el.nodeCount.textContent = idx.length > 1 ? idx.length + ' nœuds sélectionnés' : '';
   }
 
   function toggleBelay(i) {
@@ -1806,6 +2365,30 @@ async function editorPage(slug) {
     const l = r.line;
     l.belays = l.belays.some(b => b.at === i) ? l.belays.filter(b => b.at !== i) : [...l.belays, { at: i, type: '' }].sort((a, b) => a.at - b.at);
     renderSvg(); updateStatus();
+  }
+  // B sur plusieurs nœuds : si tous (hors dernier point, toujours relais) sont déjà des relais, on les retire tous ; sinon on
+  // en fait des relais de tous. Une seule entrée d'annulation.
+  function toggleBelaySel() {
+    const r = selRoute(); if (!r || !r.line) return;
+    const l = r.line, last = l.points.length - 1, idx = S.selPts.filter(i => l.points[i] && i !== last);
+    if (!idx.length) return toast('Le dernier point est toujours un relais (Maj+B : changer son type)');
+    const all = idx.every(i => l.belays.some(b => b.at === i));
+    pushHistory();
+    l.belays = all ? l.belays.filter(b => !idx.includes(b.at)) : [...l.belays, ...idx.filter(i => !l.belays.some(b => b.at === i)).map(i => ({ at: i, type: '' }))].sort((a, b) => a.at - b.at);
+    renderSvg(); updateStatus();
+    toast(all ? idx.length + ' relais retirés' : 'Relais sur ' + idx.length + ' nœuds');
+  }
+  // Maj+B sur plusieurs nœuds : tous les relais sélectionnés prennent le type qui suit celui du premier d'entre eux
+  function cycleBelaySel() {
+    const r = selRoute(); if (!r || !r.line) return;
+    const l = r.line, rel = S.selPts.filter(i => l.points[i] && belayAt(l, i) !== null);
+    if (!rel.length) return toast('Aucun relais dans la sélection (B : en faire des relais)');
+    const ids = S.belayTypes.map(b => b.id), eff = belayAt(l, rel[0]) || S.belayDefault;
+    const next = ids[(ids.indexOf(eff) + 1) % ids.length];
+    pushHistory();
+    for (const i of rel) setBelayType(l, i, next === S.belayDefault ? '' : next);
+    renderSvg(); updateStatus();
+    toast('Relais : ' + belayLabel(next));
   }
   // Maj+B : type de relais suivant (dans l'ordre de la légende) sur le point survolé ou sélectionné ;
   // le type par défaut du thème s'écrit « vide », jamais en dur.
@@ -1829,7 +2412,8 @@ async function editorPage(slug) {
   const panning = () => S.space;
   el.stage.addEventListener('contextmenu', ev => {
     ev.preventDefault();
-    if (S.align || S.calib) return;
+    if (S.align || S.calib || S.tool) return;
+    if (ev.ctrlKey && ev.button === 0) return; // Ctrl + clic (macOS) : sélection multiple, pas un clic droit
     const pt = ev.target.closest && ev.target.closest('[data-pt]');
     if (pt) deletePoint(+pt.dataset.pt);
   });
@@ -1837,7 +2421,8 @@ async function editorPage(slug) {
     if (!photo()) return;
     if (ev.button === 2) return;
     el.stage.setPointerCapture(ev.pointerId);
-    down = { x: ev.clientX, y: ev.clientY, moved: false, target: ev.target, shift: ev.shiftKey, alt: ev.altKey || ev.ctrlKey || ev.metaKey, type: 'bg', ev };
+    // alt : Alt (ou Ctrl / Cmd) change de voie quand on clique sur un tracé ; Ctrl / Cmd sert en plus à la sélection multiple
+    down = { x: ev.clientX, y: ev.clientY, moved: false, target: ev.target, shift: ev.shiftKey, alt: ev.altKey || ev.ctrlKey || ev.metaKey, ctrl: ev.ctrlKey || ev.metaKey, type: 'bg', ev };
     if (ev.button === 1 || (ev.button === 0 && panning())) {
       ev.preventDefault();
       down.type = 'pan'; down.tx = S.view.tx; down.ty = S.view.ty;
@@ -1845,28 +2430,54 @@ async function editorPage(slug) {
       return;
     }
     if (ev.button !== 0) { down = null; return; }
+    if (S.tool) { down.block = true; return; } // un panneau d'outil est ouvert : la photo ne se modifie plus (glisser = déplacer la vue)
     if (S.calib) { down.type = 'calib'; return; } // le clic est traité au relâchement
     if (S.align && curRef()) { down.type = 'align'; down.t0 = curRef().transform.slice(); down.p0 = toNorm(ev); return; }
     const t = ev.target.closest ? ev.target : ev.target.parentNode;
     const pt = t.closest('[data-pt]'), bd = t.closest('[data-badge]'), gt = t.closest('[data-gtag]'), nt = t.closest('[data-ntag]'), hd = t.closest('[data-handle]');
     if (hd) { down.type = 'handle'; down.h = startHandle(hd.dataset.handle); if (!down.h) down = null; }
     else if (nt) { down.type = 'ntag'; down.id = +nt.dataset.ntag; }
-    else if (pt) { down.type = 'pt'; down.idx = +pt.dataset.pt; S.selPt = down.idx; renderSvg(); }
+    else if (pt) {
+      // Ctrl / Cmd + clic : ajoute le nœud à la sélection ou l'en retire (puis, s'il en fait partie, glisser déplace le groupe).
+      // Clic simple sur un nœud non sélectionné : sélection unique. Sur un nœud déjà sélectionné : la sélection est gardée
+      // (pour glisser le groupe) et se réduit à ce nœud au relâchement si l'on n'a pas glissé.
+      down.type = 'pt'; down.idx = +pt.dataset.pt;
+      if (down.ctrl) {
+        const had = S.selPts.includes(down.idx);
+        setSelPts(had ? S.selPts.filter(i => i !== down.idx) : [...S.selPts, down.idx]);
+        if (had) down.type = 'noop';
+      } else if (!S.selPts.includes(down.idx)) setSelPts([down.idx]);
+      else if (S.selPts.length > 1) down.reduce = true;
+      renderSvg(); updateHint();
+    }
     else if (bd) { down.type = 'badge'; down.id = +bd.dataset.badge; }
     else if (gt) { down.type = 'gtag'; down.id = +gt.dataset.gtag; }
+    else if (down.ctrl && selectableRoute()) { down.type = 'rect'; down.add = ev.shiftKey; } // Ctrl + glisser sur le fond : rectangle de sélection
   });
+  // voie sélectionnée dont les nœuds sont sélectionnables (visibles, sur la photo affichée)
+  function selectableRoute() {
+    const r = selRoute();
+    return r && r.line && r.line.photo === S.photoId && r.line.points.length && !S.hideLines && !S.align && !S.calib ? r : null;
+  }
   el.stage.addEventListener('pointermove', ev => {
     S.ptr = photo() ? toNorm(ev) : null;
     if (!down) {
       const pt = ev.target.closest && ev.target.closest('[data-pt]');
       const i = pt ? +pt.dataset.pt : null;
-      if (i !== S.hoverPt) { S.hoverPt = i; renderSvg(); }
+      // aimant : anneau sur le nœud d'une autre voie qu'un clic accrocherait (pas sur un objet existant, ni Maj / Ctrl / Alt)
+      let m = null;
+      if (S.ptr && selRoute() && !S.tool && magnetActive() && !S.hideLines && !S.align && !S.calib && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey
+        && !(ev.target.closest && ev.target.closest('[data-pt],[data-handle],[data-badge],[data-gtag],[data-ntag]')) && S.ptr[0] >= 0 && S.ptr[0] <= 1 && S.ptr[1] >= 0 && S.ptr[1] <= 1) m = magnetFind(S.ptr);
+      const mk = m ? m.key : null, was = S.magnet ? S.magnet.key : null;
+      if (mk !== was) S.magnet = m;
+      if (i !== S.hoverPt || mk !== was) { S.hoverPt = i; renderSvg(); }
       return;
     }
     const dx = ev.clientX - down.x, dy = ev.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) > 3) {
       down.moved = true;
       if (down.type === 'pt' || down.type === 'badge' || down.type === 'gtag' || down.type === 'ntag' || down.type === 'align' || down.type === 'handle') { pushHistory(); S.refKey = null; }
+      if (down.type === 'pt') down.drag = startPtDrag(down, ev);
     }
     if (!down.moved) return;
     // glisser sur le fond (ou un tracé) déplace la vue ; un simple clic sans
@@ -1885,10 +2496,9 @@ async function editorPage(slug) {
     } else if (down.type === 'handle') {
       dragHandle(down.h, ev);
     } else if (down.type === 'pt') {
-      const r = selRoute(); if (!r || !r.line) return;
-      const [x, y] = toNorm(ev);
-      r.line.points[down.idx] = [r4(clamp01(x)), r4(clamp01(y))];
-      scheduleSvg(); updateStatus();
+      dragPoints(down.drag, ev);
+    } else if (down.type === 'rect') {
+      drawSelRect(down, ev);
     } else if (down.type === 'badge') {
       const r = route(down.id); if (!r || !r.line) return;
       const [x, y] = toNorm(ev);
@@ -1905,6 +2515,61 @@ async function editorPage(slug) {
       scheduleSvg(); updateStatus();
     }
   });
+  // ----- glisser des nœuds -----
+  // Un nœud sélectionné entraîne tous les nœuds sélectionnés (bornés ensemble dans la photo, sans déformer le groupe). Les
+  // nœuds confondus des autres voies de la photo suivent (« Déplacer ensemble », sauf Alt). Un seul nœud déplacé : aimant.
+  function startPtDrag(d, ev) {
+    const r = selRoute(); if (!r || !r.line) return null;
+    const l = r.line;
+    const idxs = S.selPts.includes(d.idx) ? S.selPts.slice() : [d.idx];
+    const orig = idxs.map(i => l.points[i].slice());
+    const solo = d.ev.altKey || ev.altKey; // Alt : cette voie seulement
+    const partners = [];
+    if (S.moveTogether && !solo) {
+      const others = otherPoints(r.id);
+      idxs.forEach((i, kk) => { for (const o of others.get(ptKey(l.points[i])) || []) partners.push({ line: o.r.line, j: o.j, kk, id: o.r.id }); });
+    }
+    return { r, l, idxs, orig, partners, skip: new Set(partners.map(p => p.id + ':' + p.j)), p0: toNorm(d.ev) };
+  }
+  function dragPoints(g, ev) {
+    if (!g || !g.l || g.r !== selRoute() || g.r.line !== g.l) return;
+    const [x, y] = toNorm(ev);
+    let dx, dy;
+    if (g.idxs.length === 1) {
+      // un seul nœud : posé sous le pointeur, borné à la photo, accroché par l'aimant
+      let t = [clamp01(x), clamp01(y)];
+      S.magnet = null;
+      if (magnetActive()) { const m = magnetFind(t, g.skip); if (m) { t = m.pos; S.magnet = m; } }
+      dx = t[0] - g.orig[0][0]; dy = t[1] - g.orig[0][1];
+    } else {
+      // groupe : même décalage pour tous, borné pour que tous restent dans la photo
+      const xs = g.orig.map(p => p[0]), ys = g.orig.map(p => p[1]);
+      dx = Math.max(-Math.min(...xs), Math.min(1 - Math.max(...xs), x - g.p0[0]));
+      dy = Math.max(-Math.min(...ys), Math.min(1 - Math.max(...ys), y - g.p0[1]));
+    }
+    dx = r4(dx); dy = r4(dy);
+    const at = kk => [r4(g.orig[kk][0] + dx), r4(g.orig[kk][1] + dy)];
+    g.idxs.forEach((i, kk) => { g.l.points[i] = at(kk); });
+    for (const p of g.partners) if (p.line && p.line.points[p.j]) p.line.points[p.j] = at(p.kk);
+    scheduleSvg(); updateStatus();
+  }
+  // rectangle de sélection (Ctrl + glisser sur le fond) : tracé dans la zone de la photo, sélectionne au relâchement
+  function drawSelRect(d, ev) {
+    const sr = el.stage.getBoundingClientRect();
+    const x0 = Math.min(d.x, ev.clientX) - sr.left, y0 = Math.min(d.y, ev.clientY) - sr.top;
+    Object.assign(el.selRect.style, { left: x0 + 'px', top: y0 + 'px', width: Math.abs(ev.clientX - d.x) + 'px', height: Math.abs(ev.clientY - d.y) + 'px' });
+    el.selRect.hidden = false;
+  }
+  function endSelRect(d, ev) {
+    el.selRect.hidden = true;
+    const r = selectableRoute(); if (!r) return;
+    const wr = el.world.getBoundingClientRect();
+    const nx = cx => (cx - wr.left) / wr.width, ny = cy => (cy - wr.top) / wr.height;
+    const x0 = Math.min(nx(d.x), nx(ev.clientX)), x1 = Math.max(nx(d.x), nx(ev.clientX)), y0 = Math.min(ny(d.y), ny(ev.clientY)), y1 = Math.max(ny(d.y), ny(ev.clientY));
+    const inside = r.line.points.map((p, i) => (p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1 ? i : -1)).filter(i => i >= 0);
+    setSelPts(d.add ? [...S.selPts, ...inside] : inside);
+    renderSvg(); updateHint();
+  }
   // fraction (0..1) de la longueur du tracé lissé la plus proche du point normalisé p :
   // on projette sur le chemin affiché (le navigateur sait mesurer un chemin SVG ; la
   // géométrie, elle, reste calculée par le serveur).
@@ -1928,7 +2593,17 @@ async function editorPage(slug) {
     el.stage.classList.remove('panning');
     const d = down; down = null;
     if (!d) return;
-    if (d.type === 'pt') { renderSvg(); updateHint(); return; }
+    if (d.block) return;
+    if (d.type === 'noop') return;
+    if (d.type === 'rect') {
+      if (d.moved) { endSelRect(d, ev); return; }
+      // Ctrl + clic sans glisser : sur le tracé d'une autre voie, la sélectionne ; ailleurs, vide la sélection de nœuds
+      const t0 = d.target.closest ? d.target : d.target.parentNode, hit0 = t0.closest('[data-route]');
+      if (hit0 && +hit0.dataset.route !== S.sel) { selectRoute(+hit0.dataset.route); return; }
+      setSelPts([]); S.magnet = null; renderSvg(); updateHint();
+      return;
+    }
+    if (d.type === 'pt') { if (!d.moved && d.reduce) setSelPts([d.idx]); S.magnet = null; renderSvg(); updateHint(); return; }
     if (d.type === 'handle') { S.dragHandle = false; renderSvg(); updateHint(); return; }
     if (d.type === 'badge' || d.type === 'gtag' || d.type === 'ntag') {
       if (!d.moved) selectRoute(d.id); else { renderForm(); renderSvg(); }
@@ -1946,8 +2621,8 @@ async function editorPage(slug) {
     addPoint(d.ev, d.shift);
   };
   el.stage.addEventListener('pointerup', endPointer);
-  el.stage.addEventListener('pointercancel', () => { if (S.dragHandle) { S.dragHandle = false; renderSvg(); } down = null; el.stage.classList.remove('panning'); });
-  el.stage.addEventListener('pointerleave', () => { if (S.hoverPt != null && !down) { S.hoverPt = null; renderSvg(); } });
+  el.stage.addEventListener('pointercancel', () => { if (S.dragHandle) { S.dragHandle = false; renderSvg(); } down = null; S.magnet = null; el.selRect.hidden = true; el.stage.classList.remove('panning'); });
+  el.stage.addEventListener('pointerleave', () => { if ((S.hoverPt != null || S.magnet) && !down) { S.hoverPt = null; S.magnet = null; renderSvg(); } });
 
   // ----- clavier -----
   function setBuf(b) {
@@ -1958,27 +2633,45 @@ async function editorPage(slug) {
     if (b) S.bufTimer = setTimeout(() => setBuf(''), 3000);
   }
   const endCompare = () => { if (S.refCompare) { S.refCompare = false; applyRef(); } };
+  // M maintenu : sans aimant (Ctrl est pris par la sélection multiple, Alt par « cette voie seulement », Maj par l'insertion)
+  function setNoMagnet(v) { if (S.noMagnet === v) return; S.noMagnet = v; if (v && S.magnet) { S.magnet = null; renderSvg(); } }
   document.addEventListener('keyup', ev => {
     if (ev.code === 'Space') { S.space = false; el.stage.classList.remove('pan'); }
     if (ev.key === 'c' || ev.key === 'C') endCompare();
+    if (ev.key === 'm' || ev.key === 'M') setNoMagnet(false);
   });
-  window.addEventListener('blur', () => { S.space = false; el.stage.classList.remove('pan'); endCompare(); });
+  window.addEventListener('blur', () => { S.space = false; el.stage.classList.remove('pan'); endCompare(); setNoMagnet(false); });
   document.addEventListener('keydown', ev => {
     if ($('.modal.dlg')) return; // une boîte de dialogue est ouverte : elle gère ses touches
     const mod = ev.ctrlKey || ev.metaKey;
     const k = ev.key;
     if (mod && (k === 's' || k === 'S')) { ev.preventDefault(); save(); return; }
+    if (S.tool) { // un panneau d'outil est ouvert : Échap annule, Entrée applique (depuis le curseur), les autres raccourcis sont inactifs
+      if (k === 'Escape') { ev.preventDefault(); closeTool(true); }
+      else if (k === 'Enter' && (ev.target === document.body || (ev.target.type === 'range'))) { ev.preventDefault(); S.tool.apply(); }
+      return;
+    }
     if (isTyping(ev.target)) { if (k === 'Escape') ev.target.blur(); return; }
+    if (mod && !ev.shiftKey && !ev.altKey && (k === 'a' || k === 'A')) { // Ctrl+A : tous les nœuds de la voie sélectionnée
+      const r = selRoute();
+      if (!r || !r.line || !r.line.points.length) return;
+      ev.preventDefault();
+      if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+      if (!selectableRoute()) return;
+      setSelPts(r.line.points.map((_, i) => i)); renderSvg(); updateHint();
+      return;
+    }
     if (mod && (k === 'z' || k === 'Z')) { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
     if (mod && (k === 'y' || k === 'Y')) { ev.preventDefault(); redo(); return; }
     // [ et ] : sur clavier AZERTY ils s'obtiennent avec AltGr (Ctrl+Alt)
     if ((k === '[' || k === ']') && !ev.metaKey && !(ev.ctrlKey && !ev.altKey)) { ev.preventDefault(); stepOpacity(k === ']' ? 0.1 : -0.1); return; }
     if (mod || ev.altKey) return;
+    if ((k === 'm' || k === 'M') && !ev.repeat) { setNoMagnet(true); return; }
     if (ev.code === 'Space') { ev.preventDefault(); S.space = true; el.stage.classList.add('pan'); return; }
     if (k === '/') { ev.preventDefault(); if (S.sel != null) deselect(); showTab('routes'); el.filter.focus(); el.filter.select(); return; }
     if (k === 'Escape') {
       if (S.calib || S.align) { leaveModes(); return; }
-      if (S.buf) setBuf(''); else if (S.selPt != null) { S.selPt = null; renderSvg(); updateHint(); } else if (S.sel != null) deselect();
+      if (S.buf) setBuf(''); else if (S.selPts.length) { S.selPt = null; renderSvg(); updateHint(); } else if (S.sel != null) deselect();
       return;
     }
     if (k === 'Enter') {
@@ -1996,7 +2689,7 @@ async function editorPage(slug) {
     }
     if (k === 'Delete' || k === 'Backspace') {
       ev.preventDefault();
-      deletePoint(S.hoverPt != null ? S.hoverPt : S.selPt);
+      if (S.selPts.length > 1) deleteSelection(); else deletePoint(S.hoverPt != null ? S.hoverPt : S.selPt);
       return;
     }
     if (k === 'ArrowDown' || k === 'ArrowUp') {
@@ -2014,7 +2707,10 @@ async function editorPage(slug) {
     if ((k === 'c' || k === 'C') && curRef()) { if (!S.refCompare) { S.refCompare = true; applyRef(); } return; }
     if (S.align && (k === ',' || k === '.')) { rotateKey(k === '.' ? 0.25 : -0.25); return; }
     if (k === 'g' || k === 'G') { resetGradePos(); return; }
-    if (k === 'b' || k === 'B') { const i = S.hoverPt != null ? S.hoverPt : S.selPt; if (ev.shiftKey) cycleBelay(i); else toggleBelay(i); return; }
+    if (k === 'b' || k === 'B') {
+      if (S.selPts.length > 1) { if (ev.shiftKey) cycleBelaySel(); else toggleBelaySel(); return; }
+      const i = S.hoverPt != null ? S.hoverPt : S.selPt; if (ev.shiftKey) cycleBelay(i); else toggleBelay(i); return;
+    }
     if (k === 'n' || k === 'N') { cycleNodeType(ev.shiftKey ? -1 : 1); return; }
     if (k === 'f' || k === 'F') { fit(); return; }
     if (k === '+' || k === '=') { zoomBy(1.3); return; }
@@ -2196,7 +2892,7 @@ async function editorPage(slug) {
     fd.append('kind', 'reference'); fd.append('mtime', String(S.mtime)); fd.append('file', f);
     try {
       toast('Envoi de ' + f.name + '…');
-      const res = await api('/api/sector/' + encodeURIComponent(slug) + '/photo', { method: 'POST', body: fd });
+      const res = await api(API + '/photo', { method: 'POST', body: fd });
       pushHistory(); S.refKey = null;
       const r = { rid: uid++, file: res.file, label: f.name.replace(/\.[^.]+$/, ''), url: res.url, w: res.w, h: res.h, opacity: res.opacity, transform: res.transform.slice() };
       p.references.push(r);
@@ -2220,7 +2916,7 @@ async function editorPage(slug) {
     S.saving = true; updateStatus();
     try {
       const body = JSON.stringify({ mtime: S.mtime, ...payload() });
-      const res = await api('/api/sector/' + encodeURIComponent(slug), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+      const res = await api(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
       // les voies reviennent dans le même ordre : on associe les identifiants
       const old = S.routes;
       S.origById = new Map();
@@ -2234,7 +2930,8 @@ async function editorPage(slug) {
         (cr.pitches || []).forEach((pi, j) => { S.pitchOrig.set(pi.pid, j); const sp = sr.pitches[j]; if (sp) Object.assign(pi, { band: sp.band, color: sp.color, text: sp.text }); });
       });
       S.illOrig = new Map(); S.illustrations.forEach((il, i) => S.illOrig.set(il.iid, i));
-      const ts = topo.sectors.find(x => x.slug === slug); if (ts) ts.name = res.name;
+      for (const ts of topo.sectors) if (ts.site === site && ts.slug === slug) ts.name = res.name;
+      const sts = mySite(), sec = sts && sts.sectors.find(x => x.slug === slug); if (sec) sec.name = res.name;
       S.mtime = res.mtime;
       S.refOrig = new Map();
       for (const p of S.photos) p.references.forEach((r, i) => S.refOrig.set(r.rid, i));
@@ -2257,7 +2954,7 @@ async function editorPage(slug) {
   async function reloadFromDisk() {
     if (dirty() && !confirm('Abandonner vos modifications non enregistrées et recharger le fichier ?')) return;
     try {
-      const d = await api('/api/sector/' + encodeURIComponent(slug));
+      const d = await api(API);
       loadFrom(d);
       S.savedJSON = payloadJSON(); S.undo = []; S.redo = []; S.sel = null; S.selPt = null; S.extChanged = false;
       if (!S.photos.some(p => p.id === S.photoId)) S.photoId = S.photos[0] && S.photos[0].id;
@@ -2268,7 +2965,7 @@ async function editorPage(slug) {
   async function pollExternal() {
     if (S.saving || S.extChanged || document.hidden) return;
     try {
-      const d = await api('/api/sector/' + encodeURIComponent(slug));
+      const d = await api(API);
       if (d.mtime !== S.mtime && !S.saving) {
         S.extChanged = true;
         conflict('Le fichier du secteur a été modifié en dehors de l\'éditeur. L\'enregistrement est bloqué tant que vous n\'avez pas rechargé.');
@@ -2285,7 +2982,7 @@ async function editorPage(slug) {
     fd.append('mtime', String(S.mtime)); fd.append('file', f);
     try {
       toast('Envoi de ' + f.name + '…');
-      const res = await api('/api/sector/' + encodeURIComponent(slug) + '/photo', { method: 'POST', body: fd });
+      const res = await api(API + '/photo', { method: 'POST', body: fd });
       const have = new Set(S.photos.map(p => p.id));
       const added = wrapPhotos(res.photos.filter(p => !have.has(p.id)));
       S.photos = [...S.photos, ...added];

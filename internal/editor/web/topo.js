@@ -5,6 +5,103 @@
    Aucun innerHTML : tout le DOM est construit par h() ; l'aperçu Markdown vient d'un
    arbre JSON de types fermés (POST /api/markdown), jamais de HTML. */
 
+// ----- composants partagés avec la page Site (site.js) -----
+const parseCoord = s => { s = s.trim().replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; };
+function fld(label, input, ...extra) { return h('label', { class: 'fld' }, h('span', { class: 'lbl' }, label), input, ...extra); }
+function card(title, ...kids) { return h('section', { class: 'tcard' }, h('h2', null, title), ...kids); }
+// mount : zone d'une carte re-rendue seule (le reste du formulaire garde le focus)
+function mount(fn) {
+  const box = h('div', { class: 'mount' });
+  box.update = () => box.replaceChildren(...[].concat(fn()).filter(x => x != null && x !== false));
+  box.update();
+  return box;
+}
+
+const thumb = u => u && u.startsWith('/media/') ? u + (u.includes('?') ? '' : '?w=240') : u;
+const fmtSize = n => n > 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
+
+// Choix d'une image : grille des images de images/ ou envoi d'une nouvelle.
+// Résout { path, url } (choix), 'none' (« aucune ») ou null (annulé).
+function pickImage(kind, current, site) {
+  return new Promise(resolve => {
+    const prev = document.activeElement;
+    const grid = h('div', { class: 'imggrid', role: 'listbox', 'aria-label': 'Images disponibles' }, h('p', { class: 'note' }, 'Chargement…'));
+    const msg = h('p', { class: 'note', 'aria-live': 'polite' });
+    const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', hidden: true, onchange: upload });
+    const upBtn = h('button', { class: 'btn primary', onclick: () => file.click() }, 'Envoyer une image…');
+    const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) done(null); } },
+      h('div', { class: 'box wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': kind === 'cover' ? 'Choisir la couverture' : 'Choisir le panorama' },
+        h('h2', null, kind === 'cover' ? 'Image de couverture' : 'Image de panorama'),
+        h('p', { class: 'note' }, (site ? 'Images du site et du dossier images/ du topo. Un envoi les ajoute à celles du site' : 'Images du dossier images/. Un envoi les y ajoute') + ' (JPEG, PNG, WebP ou GIF ; plafonds de taille habituels).'),
+        grid, msg,
+        h('p', { class: 'dlgactions' }, upBtn, file, h('button', { class: 'btn', onclick: () => done('none') }, 'Aucune image'), h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'))));
+    function onkey(ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(null); } }
+    function done(v) { document.removeEventListener('keydown', onkey, true); box.remove(); if (prev && prev.focus) prev.focus(); resolve(v); }
+    async function upload() {
+      const f = file.files[0];
+      if (!f) return;
+      const fd = new FormData();
+      fd.append('kind', kind); fd.append('file', f); if (site) fd.append('site', site);
+      upBtn.disabled = true; msg.textContent = 'Envoi…';
+      try {
+        const r = await api('/api/topo/upload', { method: 'POST', body: fd });
+        done({ path: r.path, url: r.url });
+      } catch (e) { msg.textContent = 'Envoi impossible : ' + e.message; msg.classList.add('warn'); upBtn.disabled = false; }
+    }
+    document.addEventListener('keydown', onkey, true);
+    document.body.append(box);
+    upBtn.focus();
+    api('/api/images' + (site ? '?site=' + encodeURIComponent(site) : '')).then(r => {
+      if (!r.images.length) { grid.replaceChildren(h('p', { class: 'note' }, 'Aucune image dans images/ : envoyez-en une.')); return; }
+      grid.replaceChildren(...r.images.map(im => h('button', { class: 'imgcell' + (im.path === current ? ' cur' : ''), role: 'option', 'aria-selected': im.path === current,
+        title: im.path, onclick: () => done({ path: im.path, url: im.url }) },
+        h('img', { src: im.thumb, alt: '', loading: 'lazy', decoding: 'async' }),
+        h('span', { class: 'imgname' }, im.path.replace(/^images\//, '')),
+        h('span', { class: 'imgmeta' }, `${im.w}×${im.h} · ${fmtSize(im.size)}`))));
+    }).catch(e => { grid.replaceChildren(h('p', { class: 'note warn' }, 'Liste impossible : ' + e.message)); });
+  });
+}
+
+const HREF_OK = /^(https?:\/\/|mailto:)/i;
+function mdNode(n) {
+  const kids = () => (n.c || []).map(mdNode);
+  switch (n.t) {
+    case 'p': return h('p', null, kids());
+    case 'h': return h('h' + Math.min(6, Math.max(1, n.l || 1)), null, kids());
+    case 'ul': return h('ul', null, kids());
+    case 'ol': return h('ol', { start: n.s || 1 }, kids());
+    case 'li': return h('li', null, kids());
+    case 'bq': return h('blockquote', null, kids());
+    case 'pre': return h('pre', null, h('code', null, n.x || ''));
+    case 'hr': return h('hr');
+    case 'br': return h('br');
+    case 't': return document.createTextNode(n.x || '');
+    case 'em': return h('em', null, kids());
+    case 'strong': return h('strong', null, kids());
+    case 'code': return h('code', null, n.x || '');
+    case 'a':
+      if (n.href && HREF_OK.test(n.href)) return h('a', { href: n.href, target: '_blank', rel: 'noopener noreferrer' }, kids());
+      return h('span', { class: 'lnk', title: n.to ? 'Lien relatif : ' + n.to : '' }, kids());
+    default: return null; // type inconnu : ignoré
+  }
+}
+
+// Liste réordonnable (glisser ou flèches) : items [{ key, name }] ; onOrder(nouvel ordre des clés).
+function orderList(items, onOrder) {
+  let dragFrom = -1;
+  return h('ol', { class: 'seclist' }, items.map((s, i) => {
+    const move = d => { const k = items.map(x => x.key); [k[i], k[i + d]] = [k[i + d], k[i]]; onOrder(k); };
+    return h('li', { class: 'secitem', draggable: true,
+      ondragstart: ev => { dragFrom = i; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', s.key); },
+      ondragover: ev => { if (dragFrom >= 0) { ev.preventDefault(); ev.currentTarget.classList.add('over'); } },
+      ondragleave: ev => ev.currentTarget.classList.remove('over'),
+      ondrop: ev => { ev.preventDefault(); const from = dragFrom; dragFrom = -1; ev.currentTarget.classList.remove('over'); if (from < 0 || from === i) return; const k = items.map(x => x.key); const [m] = k.splice(from, 1); k.splice(i, 0, m); onOrder(k); },
+      ondragend: () => { dragFrom = -1; } },
+      h('span', { class: 'grip', 'aria-hidden': 'true' }, '⠿'), h('span', { class: 'secname' }, s.name),
+      h('button', { class: 'btn sm icon', title: 'Monter', 'aria-label': 'Monter ' + s.name, disabled: i === 0, onclick: () => move(-1) }, '↑'),
+      h('button', { class: 'btn sm icon', title: 'Descendre', 'aria-label': 'Descendre ' + s.name, disabled: i === items.length - 1, onclick: () => move(1) }, '↓'));
+  }));
+}
 PAGES['_topo'] = async function topoPage() {
   const app = $('#app');
   app.className = '';
@@ -73,7 +170,6 @@ PAGES['_topo'] = async function topoPage() {
 
   // ----- validation (miroir de model.SaveTopo ; le serveur reste l'autorité) -----
   const errs = {};
-  const parseCoord = s => { s = s.trim().replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; };
   function validDate(s) {
     if (s === '') return true;
     const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(s);
@@ -113,8 +209,6 @@ PAGES['_topo'] = async function topoPage() {
     return node;
   }
 
-  // ----- petits composants -----
-  function fld(label, input, ...extra) { return h('label', { class: 'fld' }, h('span', { class: 'lbl' }, label), input, ...extra); }
   function textField(key, label, o) {
     o = o || {};
     const inp = h('input', { type: 'text', value: F[key], maxlength: o.max, placeholder: o.placeholder || '', autocomplete: 'off', spellcheck: o.spell !== false,
@@ -126,15 +220,6 @@ PAGES['_topo'] = async function topoPage() {
       options.map(([v, t]) => h('option', { value: v, selected: v === F[key] }, t)));
     return fld(label, sel);
   }
-  function card(title, ...kids) { return h('section', { class: 'tcard' }, h('h2', null, title), ...kids); }
-  // mount : zone d'une carte re-rendue seule (le reste du formulaire garde le focus)
-  function mount(fn) {
-    const box = h('div', { class: 'mount' });
-    box.update = () => box.replaceChildren(...[].concat(fn()).filter(x => x != null && x !== false));
-    box.update();
-    return box;
-  }
-
   // ----- système de cotation : essai à blanc -----
   let impact = null, impactSeq = 0, impactTimer = 0;
   function scheduleImpact() {
@@ -209,51 +294,6 @@ PAGES['_topo'] = async function topoPage() {
   }
 
   // ----- images (couverture, panorama) -----
-  const thumb = u => u && u.startsWith('/media/') ? u + (u.includes('?') ? '' : '?w=240') : u;
-  const fmtSize = n => n > 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
-
-  // Choix d'une image : grille des images de images/ ou envoi d'une nouvelle.
-  // Résout { path, url } (choix), 'none' (« aucune ») ou null (annulé).
-  function pickImage(kind, current) {
-    return new Promise(resolve => {
-      const prev = document.activeElement;
-      const grid = h('div', { class: 'imggrid', role: 'listbox', 'aria-label': 'Images disponibles' }, h('p', { class: 'note' }, 'Chargement…'));
-      const msg = h('p', { class: 'note', 'aria-live': 'polite' });
-      const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', hidden: true, onchange: upload });
-      const upBtn = h('button', { class: 'btn primary', onclick: () => file.click() }, 'Envoyer une image…');
-      const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) done(null); } },
-        h('div', { class: 'box wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': kind === 'cover' ? 'Choisir la couverture' : 'Choisir le panorama' },
-          h('h2', null, kind === 'cover' ? 'Image de couverture' : 'Image de panorama'),
-          h('p', { class: 'note' }, 'Images du dossier images/. Un envoi les y ajoute (JPEG, PNG, WebP ou GIF ; plafonds de taille habituels).'),
-          grid, msg,
-          h('p', { class: 'dlgactions' }, upBtn, file, h('button', { class: 'btn', onclick: () => done('none') }, 'Aucune image'), h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'))));
-      function onkey(ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(null); } }
-      function done(v) { document.removeEventListener('keydown', onkey, true); box.remove(); if (prev && prev.focus) prev.focus(); resolve(v); }
-      async function upload() {
-        const f = file.files[0];
-        if (!f) return;
-        const fd = new FormData();
-        fd.append('kind', kind); fd.append('file', f);
-        upBtn.disabled = true; msg.textContent = 'Envoi…';
-        try {
-          const r = await api('/api/topo/upload', { method: 'POST', body: fd });
-          done({ path: r.path, url: r.url });
-        } catch (e) { msg.textContent = 'Envoi impossible : ' + e.message; msg.classList.add('warn'); upBtn.disabled = false; }
-      }
-      document.addEventListener('keydown', onkey, true);
-      document.body.append(box);
-      upBtn.focus();
-      api('/api/images').then(r => {
-        if (!r.images.length) { grid.replaceChildren(h('p', { class: 'note' }, 'Aucune image dans images/ : envoyez-en une.')); return; }
-        grid.replaceChildren(...r.images.map(im => h('button', { class: 'imgcell' + (im.path === current ? ' cur' : ''), role: 'option', 'aria-selected': im.path === current,
-          title: im.path, onclick: () => done({ path: im.path, url: im.url }) },
-          h('img', { src: im.thumb, alt: '', loading: 'lazy', decoding: 'async' }),
-          h('span', { class: 'imgname' }, im.path.replace(/^images\//, '')),
-          h('span', { class: 'imgmeta' }, `${im.w}×${im.h} · ${fmtSize(im.size)}`))));
-      }).catch(e => { grid.replaceChildren(h('p', { class: 'note warn' }, 'Liste impossible : ' + e.message)); });
-    });
-  }
-
   function imageRow(kind, pathKey, urlKey, label) {
     return mount(() => {
       const has = F[pathKey] !== '';
@@ -271,6 +311,12 @@ PAGES['_topo'] = async function topoPage() {
             has ? h('button', { class: 'btn sm danger', onclick: () => { F[pathKey] = ''; F[urlKey] = ''; if (kind === 'panorama') F.panoCaption = ''; changed(true); el.images.update(); } }, 'Aucune') : null)));
     });
   }
+  // Plusieurs sites : la position et le panorama d'un site se règlent sur sa page ; le panorama d'ici est celui du topo entier.
+  function sitesNoteCard() {
+    return card('Lieu',
+      h('p', { class: 'note' }, 'Ce topo a plusieurs sites : la position (latitude, longitude), le panorama, la description et l\'accès de chaque site se règlent sur sa page.'),
+      h('ul', { class: 'sitelinks' }, topo.sites.map(st => h('li', null, h('a', { href: siteURL(st.slug), onclick: ev => { if (!guard(siteURL(st.slug))) ev.preventDefault(); } }, st.name)))));
+  }
   function imagesCard() {
     el.images = mount(() => {
       const ct = h('input', { type: 'checkbox', checked: F.coverTitle, disabled: F.cover === '', onchange: () => { F.coverTitle = ct.checked; changed(true); } });
@@ -281,8 +327,9 @@ PAGES['_topo'] = async function topoPage() {
         h('label', { class: 'chk' }, ct, ' Superposer le titre et les auteurs à la couverture'),
         h('p', { class: 'note' }, 'À décocher si l\'image de couverture contient déjà son titre.'),
         h('hr'),
-        imageRow('panorama', 'panoImage', 'panoURL', 'Panorama'),
+        imageRow('panorama', 'panoImage', 'panoURL', meta.multi ? 'Panorama du topo' : 'Panorama'),
         fld('Légende', cap),
+        meta.multi ? h('p', { class: 'note' }, 'Vue générale du topo entier. Chaque site a son propre panorama, sur sa page.') : null,
       ];
     });
     return card('Images', el.images);
@@ -321,63 +368,43 @@ PAGES['_topo'] = async function topoPage() {
       ops);
   }
 
-  // ----- ordre des secteurs (action immédiate, non annulable) -----
-  let sectors = meta.sectors.slice();
-  async function reorder(slugs) {
+  // ----- ordre des sites et des secteurs (actions immédiates, non annulables) -----
+  // Un seul site : l'ordre de ses secteurs. Plusieurs : l'ordre des sites, puis celui des secteurs de chacun.
+  async function applyOrder(url, body, writesTopo, done) {
     try {
-      const r = await jsonPost('/api/sectors/order', { slugs, topo_mtime: mtime });
-      mtime = r.topoMTime; topo.topoMTime = r.topoMTime;
-      const bySlug = new Map(sectors.map(s => [s.slug, s]));
-      sectors = slugs.map(s => bySlug.get(s));
+      const r = await jsonPost(url, body);
+      if (writesTopo) mtime = r.topoMTime; // topo.yaml vient d'être réécrit par cette action
       await refreshTopo();
-      el.sectors.update();
-      toast('Ordre des secteurs enregistré dans topo.yaml');
+      if (writesTopo) topo.topoMTime = mtime;
+      el.orders.update();
+      toast(done);
     } catch (e) { handleErr(e, 'Réordonnancement impossible'); }
   }
-  function sectorsCard() {
-    let dragFrom = -1;
-    el.sectors = mount(() => h('ol', { class: 'seclist' }, sectors.map((s, i) => {
-      const move = d => { const sl = sectors.map(x => x.slug); [sl[i], sl[i + d]] = [sl[i + d], sl[i]]; reorder(sl); };
-      return h('li', { class: 'secitem', draggable: true,
-        ondragstart: ev => { dragFrom = i; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', s.slug); },
-        ondragover: ev => { if (dragFrom >= 0) { ev.preventDefault(); ev.currentTarget.classList.add('over'); } },
-        ondragleave: ev => ev.currentTarget.classList.remove('over'),
-        ondrop: ev => { ev.preventDefault(); const from = dragFrom; dragFrom = -1; if (from < 0 || from === i) return; const sl = sectors.map(x => x.slug); const [m] = sl.splice(from, 1); sl.splice(i, 0, m); reorder(sl); },
-        ondragend: () => { dragFrom = -1; } },
-        h('span', { class: 'grip', 'aria-hidden': 'true' }, '⠿'), h('span', { class: 'secname' }, s.name),
-        h('button', { class: 'btn sm icon', title: 'Monter', 'aria-label': 'Monter ' + s.name, disabled: i === 0, onclick: () => move(-1) }, '↑'),
-        h('button', { class: 'btn sm icon', title: 'Descendre', 'aria-label': 'Descendre ' + s.name, disabled: i === sectors.length - 1, onclick: () => move(1) }, '↓'));
-    })));
-    return card('Ordre des secteurs',
-      h('p', { class: 'note' }, 'Glissez ou utilisez les flèches. L\'ordre s\'écrit tout de suite dans topo.yaml (liste « sectors: ») : cette action n\'est pas annulable avec « Annuler ».'),
-      el.sectors);
+  function sectorsOrder(st) {
+    return orderList(st.sectors.map(x => ({ key: x.slug, name: x.name })),
+      slugs => applyOrder(siteAPI(st.slug) + '/sectors/order', { slugs, ...listTimes(st) }, st.implicit,
+        'Ordre des secteurs enregistré dans ' + (st.implicit ? 'topo.yaml' : 'site.yaml')));
+  }
+  function ordersCard() {
+    el.orders = mount(() => {
+      if (topo.sites.length <= 1) {
+        const st = topo.sites[0];
+        return st ? [
+          h('p', { class: 'note' }, 'Glissez ou utilisez les flèches. L\'ordre s\'écrit tout de suite dans ' + (st.implicit ? 'topo.yaml (liste « sectors: »)' : 'site.yaml (liste « sectors: »)') + ' : cette action n\'est pas annulable avec « Annuler ».'),
+          sectorsOrder(st)] : h('p', { class: 'note' }, 'Aucun secteur.');
+      }
+      return [
+        h('p', { class: 'note' }, 'Glissez ou utilisez les flèches. L\'ordre s\'écrit tout de suite (liste « sites: » de topo.yaml, « sectors: » de chaque site.yaml) : ces actions ne sont pas annulables avec « Annuler ».'),
+        h('h3', null, 'Sites'),
+        orderList(topo.sites.map(x => ({ key: x.slug, name: x.name })), slugs => applyOrder('/api/sites/order', { slugs, topo_mtime: mtime }, true, 'Ordre des sites enregistré dans topo.yaml')),
+        ...topo.sites.flatMap(st => [h('h3', null, 'Secteurs de « ' + st.name + ' »'), sectorsOrder(st)]),
+      ];
+    });
+    return card(topo.sites.length > 1 ? 'Ordre des sites et des secteurs' : 'Ordre des secteurs', el.orders);
   }
 
   // ----- introduction : Markdown + aperçu (même analyseur que le site) -----
   let prevSeq = 0, prevTimer = 0;
-  const HREF_OK = /^(https?:\/\/|mailto:)/i;
-  function mdNode(n) {
-    const kids = () => (n.c || []).map(mdNode);
-    switch (n.t) {
-      case 'p': return h('p', null, kids());
-      case 'h': return h('h' + Math.min(6, Math.max(1, n.l || 1)), null, kids());
-      case 'ul': return h('ul', null, kids());
-      case 'ol': return h('ol', { start: n.s || 1 }, kids());
-      case 'li': return h('li', null, kids());
-      case 'bq': return h('blockquote', null, kids());
-      case 'pre': return h('pre', null, h('code', null, n.x || ''));
-      case 'hr': return h('hr');
-      case 'br': return h('br');
-      case 't': return document.createTextNode(n.x || '');
-      case 'em': return h('em', null, kids());
-      case 'strong': return h('strong', null, kids());
-      case 'code': return h('code', null, n.x || '');
-      case 'a':
-        if (n.href && HREF_OK.test(n.href)) return h('a', { href: n.href, target: '_blank', rel: 'noopener noreferrer' }, kids());
-        return h('span', { class: 'lnk', title: n.to ? 'Lien relatif : ' + n.to : '' }, kids());
-      default: return null; // type inconnu : ignoré
-    }
-  }
   function schedulePreview() {
     clearTimeout(prevTimer);
     prevTimer = setTimeout(async () => {
@@ -416,14 +443,14 @@ PAGES['_topo'] = async function topoPage() {
           selectField('lang', 'Langue', meta.langs.map(l => [l, l === 'fr' ? 'Français' : 'English']))),
         grading, el.gradeWarn),
       imagesCard(),
-      locationCard(),
+      meta.multi ? sitesNoteCard() : locationCard(),
       card('PDF',
         h('div', { class: 'row2' },
           selectField('pdfPaper', 'Papier', meta.papers.map(p => [p, p.toUpperCase()])),
           selectField('pdfOri', 'Orientation', meta.orientations.map(o => [o, o === 'landscape' ? 'Paysage' : 'Portrait'])))),
       licenseCard(),
       creditsCard(),
-      sectorsCard());
+      ordersCard());
     el.body.replaceChildren(left, introCard());
     scheduleLicense(); schedulePreview();
   }
@@ -487,8 +514,9 @@ PAGES['_topo'] = async function topoPage() {
       const m = await jsonPost('/api/topo', body);
       saving = false;
       adopt(m);
-      sectors = m.sectors.slice();
       setBanner('');
+      await refreshTopo(); // dates et noms des sites (la page Topo peut écrire site.yaml ou le titre du site implicite)
+      topo.topoMTime = m.topo_mtime;
       buildBody(); validate(); refreshUI(); scheduleImpact();
       toast('Topo enregistré');
       checkBuild();

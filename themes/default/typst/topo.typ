@@ -31,6 +31,11 @@
 #let show-front = scope in ("", "front")
 #let show-sectors = scope != "front"
 #let show-index = scope == ""
+// Topo à plusieurs sites : data.sites est présent (absent avec un seul site, le
+// document est alors celui d'avant les sites).
+#let sites = data.at("sites", default: ())
+#let multi = sites.len() > 0
+#let sec-key(e) = e.at("key", default: e.slug)   // ancre d'un secteur (unique dans le document)
 
 #set document(title: data.title)
 #set text(font: f-body, size: 9pt * k, lang: data.lang, fill: c-text)
@@ -304,9 +309,40 @@
 } }
 
 // Crédits et table des secteurs.
+#let maxc = calc.max(..data.sectors.map(s => calc.max(..s.histogram.map(b => b.count))))
+// Ligne de la table des secteurs : nom (lien et page), nombre de voies, histogramme.
+#let sector-row(sec) = block(breakable: false, below: 4.5mm, grid(columns: (1fr, auto), column-gutter: 5mm, align: (left + horizon, right + bottom),
+  {
+    if scope == "" {
+      context {
+        let pg = counter(page).at(label("sec-" + sec-key(sec))).first()
+        link(label("sec-" + sec-key(sec)), strong(sec.name))
+        h(1fr)
+        text(fill: c-muted, size: 8pt * k)[#L.page #pg]
+      }
+    } else { strong(sec.name) }
+    linebreak()
+    text(size: 7.8pt * k, fill: c-muted)[#sec.num_routes #L.routes#if sec.orientation != "" [ · #sec.orientation]]
+  },
+  stack(dir: ltr, spacing: 0.8mm, ..sec.histogram.map(b => align(bottom,
+    if b.count > 0 { stack(dir: ttb, spacing: 0.3mm,
+      text(size: 5.5pt, fill: c-muted, str(b.count)),
+      rect(width: 3.4mm * k, height: 9mm * k * b.count / maxc, fill: rgb(b.color), radius: 0.4mm)) }
+    else { rect(width: 3.4mm * k, height: 0.6mm, fill: luma(225)) })))
+))
+// Sites : secteurs d'un site, dans data.sectors (seuls ceux présents : un aperçu partiel n'en a pas tous).
+#let site-sectors(st) = data.sectors.filter(sec => sec.at("site", default: "") == st.slug)
+// Nom du site dans la table : lien vers sa page d'ouverture, avec le numéro de page.
+#let site-heading(st) = if scope == "" {
+  context {
+    let pg = counter(page).at(label("site-" + st.slug)).first()
+    link(label("site-" + st.slug), text(font: f-title, weight: "bold", size: 12pt * k, st.name))
+    h(1fr)
+    text(fill: c-muted, size: 8pt * k)[#L.page #pg]
+  }
+} else { text(font: f-title, weight: "bold", size: 12pt * k, st.name) }
 #if show-front { pagebreak() }
 #if show-front {
-  let maxc = calc.max(..data.sectors.map(s => calc.max(..s.histogram.map(b => b.count))))
   grid(columns: (1fr, 1.25fr), column-gutter: 14mm * k,
     {
       title-rule(L.credits, size: 17pt)
@@ -324,28 +360,16 @@
       }
     },
     {
-      title-rule(L.sectors, size: 17pt)
+      title-rule(if multi { L.sites } else { L.sectors }, size: 17pt)
       v(5mm)
-      for sec in data.sectors {
-        block(breakable: false, below: 4.5mm, grid(columns: (1fr, auto), column-gutter: 5mm, align: (left + horizon, right + bottom),
-          {
-            if scope == "" {
-              context {
-                let pg = counter(page).at(label("sec-" + sec.slug)).first()
-                link(label("sec-" + sec.slug), strong(sec.name))
-                h(1fr)
-                text(fill: c-muted, size: 8pt * k)[#L.page #pg]
-              }
-            } else { strong(sec.name) }
-            linebreak()
-            text(size: 7.8pt * k, fill: c-muted)[#sec.num_routes #L.routes#if sec.orientation != "" [ · #sec.orientation]]
-          },
-          stack(dir: ltr, spacing: 0.8mm, ..sec.histogram.map(b => align(bottom,
-            if b.count > 0 { stack(dir: ttb, spacing: 0.3mm,
-              text(size: 5.5pt, fill: c-muted, str(b.count)),
-              rect(width: 3.4mm * k, height: 9mm * k * b.count / maxc, fill: rgb(b.color), radius: 0.4mm)) }
-            else { rect(width: 3.4mm * k, height: 0.6mm, fill: luma(225)) })))
-        ))
+      if multi {
+        for st in sites {
+          block(breakable: false, below: 2.5mm, site-heading(st))
+          for sec in site-sectors(st) { sector-row(sec) }
+          v(2mm)
+        }
+      } else {
+        for sec in data.sectors { sector-row(sec) }
       }
     })
 }
@@ -389,7 +413,7 @@
 
 #let sector-pages(sec) = context {
   pagebreak(weak: true)
-  [#metadata(none)#label("sec-" + sec.slug)]
+  [#metadata(none)#label("sec-" + sec-key(sec))]
   let desc = if sec.description != "" or sec.approach != "" {
     block(width: cw, below: 3mm * k, {
       if sec.description != "" { text(size: 8.5pt * k, md(sec.description)) }
@@ -471,14 +495,64 @@
     illustration-page(chunk)
   }
 }
-#if show-sectors { for sec in data.sectors { sector-pages(sec) } }
+// Page d'ouverture d'un site (topo à plusieurs sites) : nom, description, accès,
+// position, panorama et table de ses secteurs.
+#let site-opening(st) = context {
+  pagebreak(weak: true)
+  [#metadata(none)#label("site-" + st.slug)]
+  let head = {
+    title-rule(st.name, size: 22pt)
+    v(3mm * k)
+    if st.approach != "" or st.position != "" {
+      align(center, text(size: 8.5pt * k, fill: c-muted)[
+        #if st.approach != "" [#strong(L.access + " :") #md(st.approach)]#if st.approach != "" and st.position != "" [ · ]#if st.position != "" [#L.position : #st.position]])
+      v(2mm * k)
+    }
+    if st.description != "" { block(width: cw, text(size: 9pt * k, md(st.description))) }
+  }
+  let table = {
+    v(2mm * k)
+    grid(columns: (1fr, 1fr), column-gutter: 14mm * k, row-gutter: 0pt,
+      ..site-sectors(st).map(sec => sector-row(sec)))
+  }
+  head
+  if st.panorama != none {
+    let used = measure(block(width: cw, head)).height + measure(block(width: cw, table)).height + 12mm
+    let w = calc.min(cw, (ch - used) * st.panorama.w / st.panorama.h)
+    if w > 40mm {
+      align(center, box(width: w, radius: 4.5mm * k, clip: true, image(st.panorama.file, width: w)))
+      if st.panorama.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(st.panorama.caption))) }
+    }
+  }
+  table
+}
+#if show-sectors {
+  if multi {
+    for st in sites {
+      if scope == "" { site-opening(st) }
+      for sec in site-sectors(st) { sector-pages(sec) }
+    }
+  } else {
+    for sec in data.sectors { sector-pages(sec) }
+  }
+}
 
 // ---- index alphabétique -------------------------------------------------
 #if show-index { pagebreak(weak: true) }
 #if show-index { title-rule(L.index, size: 17pt) }
 #if show-index { v(3mm) }
-#if show-index { columns(3, gutter: 7mm, for e in data.index {
-  block(breakable: false, below: 1.8mm * k, width: 100%, grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
-    [#strong(e.name) \ #text(size: 6.8pt * k, fill: c-muted)[#e.sector · #e.num · #context { L.page + " " + str(counter(page).at(label("sec-" + e.slug)).first()) }]],
-    grade-badge((color: e.color, text: e.text, grade: e.grade), size: 7pt)))
-}) }
+#let index-entry(e) = block(breakable: false, below: 1.8mm * k, width: 100%, grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
+  [#strong(e.name) \ #text(size: 6.8pt * k, fill: c-muted)[#e.sector · #e.num · #context { L.page + " " + str(counter(page).at(label("sec-" + sec-key(e))).first()) }]],
+  grade-badge((color: e.color, text: e.text, grade: e.grade), size: 7pt)))
+#if show-index {
+  if multi {
+    // un index par site : un nom de voie reste proche de son site
+    for st in sites {
+      block(breakable: false, below: 2mm, text(font: f-title, weight: "bold", size: 12pt * k, st.name))
+      columns(3, gutter: 7mm, for e in data.index.filter(e => e.at("site", default: "") == st.slug) { index-entry(e) })
+      v(3mm)
+    }
+  } else {
+    columns(3, gutter: 7mm, for e in data.index { index-entry(e) })
+  }
+}

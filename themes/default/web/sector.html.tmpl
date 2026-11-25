@@ -7,7 +7,8 @@
 {{template "header" .}}
 {{with .Sector}}
 <main id="main" class="wrap wide" data-see-in-list="{{$.Labels.see_in_list}}">
-  {{if .BelaySprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.BelaySprite}}</svg>{{end}}
+  {{if .BelaySprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.BelaySprite}}</svg>{{end}}{{if $.Multi}}
+  {{template "breadcrumb" $}}{{end}}
   <header class="sector-head">
     <h1>{{.Name}}</h1>
     <p class="meta">{{.NumRoutes}} {{$.Labels.routes}}{{if .Orientation}} · {{$.Labels.orientation}} {{.Orientation}}{{end}}{{if .Approach}} · {{$.Labels.approach}} : {{.Approach}}{{end}}</p>

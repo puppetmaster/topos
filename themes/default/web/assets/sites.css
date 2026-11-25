@@ -1,0 +1,12 @@
+/* Topos à plusieurs sites : fil d'Ariane et page de site. Chargé seulement
+   quand le topo a plusieurs sites (le site généré d'un topo à un seul site n'en
+   a pas besoin). */
+.breadcrumb { margin: 0 0 1rem; font-size: .9rem; }
+.breadcrumb ol { display: flex; flex-wrap: wrap; gap: .25rem .5rem; list-style: none; margin: 0; padding: 0; color: var(--muted); }
+.breadcrumb li + li::before { content: "›"; margin-right: .5rem; color: var(--muted); }
+.breadcrumb a { color: var(--link); text-decoration: none; }
+.breadcrumb a:hover { text-decoration: underline; }
+.breadcrumb [aria-current] { color: var(--fg); }
+.site-head .meta { color: var(--muted); margin: 0 0 1rem; }
+.site-head .description { max-width: 46rem; }
+@media print { .breadcrumb { display: none !important; } }

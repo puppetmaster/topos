@@ -110,7 +110,7 @@ func TestPDFRefusesSymlinkedOutputDir(t *testing.T) {
 // F05 : un identifiant de photo hostile n'est jamais utilisé dans un nom de fichier.
 func TestPDFRejectsUnsafePhotoID(t *testing.T) {
 	topo, th := newTopo(t)
-	topo.Sectors[0].Photos = []model.Photo{{ID: "../../../pwn", File: "x.jpg", Abs: filepath.Join(topo.Dir, "x.jpg")}}
+	topo.Sites[0].Sectors[0].Photos = []model.Photo{{ID: "../../../pwn", File: "x.jpg", Abs: filepath.Join(topo.Dir, "x.jpg")}}
 	out := filepath.Join(t.TempDir(), "pdf")
 	if err := render1(t, topo, th, out); err == nil {
 		t.Fatal("identifiant hostile accepté")
@@ -122,14 +122,14 @@ func TestPDFRejectsUnsafePhotoID(t *testing.T) {
 
 func TestParseScope(t *testing.T) {
 	for in, want := range map[string][2]string{
-		"": {"", ""}, "front": {"front", ""}, "sample": {"sample", ""}, "sector:td-moins": {"sector", "td-moins"},
+		"": {"", ""}, "front": {"front", ""}, "sample": {"sample", ""}, "sector:td-moins": {"sector", "td-moins"}, "sector:site-a/td-moins": {"sector", "site-a/td-moins"},
 	} {
 		k, s, err := pdf.ParseScope(in)
 		if err != nil || k != want[0] || s != want[1] {
 			t.Errorf("%q : %q %q %v", in, k, s, err)
 		}
 	}
-	for _, bad := range []string{"all", "sector:", "sector:../x", "sector:A B", "Front", "sector:a/b"} {
+	for _, bad := range []string{"all", "sector:", "sector:../x", "sector:A B", "Front", "sector:a/b/c", "sector:a/", "sector:/b", "sector:a/B"} {
 		if _, _, err := pdf.ParseScope(bad); err == nil {
 			t.Errorf("%q accepté", bad)
 		}
@@ -170,7 +170,7 @@ func TestScopesRenderSubsets(t *testing.T) {
 	full := pngPages(t, cache, topo, th, "") // pas de périmètre : tout le document
 	front := pngPages(t, cache, topo, th, "front")
 	sum := front
-	for _, s := range topo.Sectors {
+	for _, s := range topo.Sites[0].Sectors {
 		n := pngPages(t, cache, topo, th, "sector:"+s.Slug)
 		if n < 1 || n >= full {
 			t.Errorf("secteur %s : %d pages (document : %d)", s.Slug, n, full)

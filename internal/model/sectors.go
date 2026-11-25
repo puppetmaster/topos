@@ -26,7 +26,7 @@ const TrashDir = ".corbeille"
 const MaxSectorName = 120
 
 var topoKeyOrder = []string{"title", "subtitle", "date", "lang", "grading", "theme", "cover", "cover_title",
-	"panorama", "location", "authors", "license", "intro", "pdf", "sectors"}
+	"panorama", "location", "authors", "license", "intro", "pdf", "sites", "sectors"}
 
 var numPrefixRe = regexp.MustCompile(`^\d+[-_]`)
 
@@ -97,17 +97,23 @@ routes:
 `, n)
 }
 
-// CreateSector crée sectors/NN-slug.yaml dans le dossier du topo (NN : plus grand
-// numéro existant + 1) et renvoie son chemin relatif (« sectors/NN-slug.yaml »).
-// Refuse un nom dont l'identifiant existe déjà. Le fichier est écrit par safefs
-// (aucun lien suivi). Ne touche pas à `sectors:` de topo.yaml : voir SaveTopoOrder.
+// CreateSector crée sectors/NN-slug.yaml dans le dossier du topo hérité : voir CreateSectorIn.
 func CreateSector(topoDir, name string, example bool) (string, error) {
+	return CreateSectorIn(topoDir, name, example)
+}
+
+// CreateSectorIn crée sectors/NN-slug.yaml dans siteDir (le dossier du site, ou
+// celui du topo hérité ; NN : plus grand numéro existant + 1) et renvoie son
+// chemin relatif à siteDir (« sectors/NN-slug.yaml »). Refuse un nom dont
+// l'identifiant existe déjà dans ce site. Le fichier est écrit par safefs
+// (aucun lien suivi). Ne touche pas à `sectors:` : voir SaveSiteOrder.
+func CreateSectorIn(siteDir, name string, example bool) (string, error) {
 	name, err := ValidSectorName(name)
 	if err != nil {
 		return "", err
 	}
 	slug := Slugify(name)
-	existing, _ := filepath.Glob(filepath.Join(topoDir, "sectors", "*.y*ml"))
+	existing, _ := filepath.Glob(filepath.Join(siteDir, "sectors", "*.y*ml"))
 	maxNum := 0
 	for _, f := range existing {
 		b := filepath.Base(f)
@@ -121,7 +127,7 @@ func CreateSector(topoDir, name string, example bool) (string, error) {
 		}
 	}
 	rel := path.Join("sectors", fmt.Sprintf("%02d-%s.yaml", maxNum+1, slug))
-	root, err := safefs.OpenDir(topoDir)
+	root, err := safefs.OpenDir(siteDir)
 	if err != nil {
 		return "", err
 	}
@@ -163,6 +169,9 @@ func TrashSector(topoDir, rel string) (string, error) {
 	}
 	stamp := time.Now().UTC().Format("20060102-150405")
 	base := path.Base(rel)
+	if parts := strings.Split(rel, "/"); len(parts) > 2 && parts[0] == SitesDir {
+		base = parts[1] + "-" + base // le site d'origine reste lisible dans la corbeille
+	}
 	name := stamp + "-" + base
 	for n := 2; ; n++ {
 		if _, err := root.Lstat(path.Join(TrashDir, name)); errors.Is(err, fs.ErrNotExist) {
@@ -183,14 +192,43 @@ func TrashSector(topoDir, rel string) (string, error) {
 	return dst, nil
 }
 
-// SaveTopoOrder écrit `sectors:` de topo.yaml : files = chemins relatifs
-// (« sectors/NN-x.yaml »), dans l'ordre voulu. L'arbre yaml.v3 est édité :
-// commentaires, ordre des clés et champs inconnus sont conservés ; la forme des
-// entrées existantes (nom seul ou chemin) aussi. Si modTimeNano != 0, topo.yaml
-// doit avoir cette date de modification (sinon ErrConflict). Écriture atomique
-// avec sauvegarde topo.yaml.bak. Renvoie la nouvelle date de modification (ns).
+// SaveTopoOrder écrit `sectors:` de topo.yaml d'un topo hérité : voir SaveOrder.
 func SaveTopoOrder(topoDir string, files []string, modTimeNano int64) (int64, error) {
-	p := filepath.Join(topoDir, "topo.yaml")
+	return saveOrder(filepath.Join(topoDir, "topo.yaml"), topoDir, "sectors", files, modTimeNano,
+		func(b []byte) error { return strictUnmarshal(b, &Topo{}) })
+}
+
+// SaveSiteOrder écrit `sectors:` du fichier de métadonnées du site (site.yaml,
+// ou topo.yaml pour un site implicite) : files = chemins relatifs au dossier du
+// site (« sectors/NN-x.yaml »), dans l'ordre voulu. L'arbre yaml.v3 est édité :
+// commentaires, ordre des clés et champs inconnus sont conservés ; la forme des
+// entrées existantes (nom seul ou chemin) aussi. Si modTimeNano != 0, le fichier
+// doit avoir cette date de modification (sinon ErrConflict). Écriture atomique
+// avec sauvegarde .bak. Renvoie la nouvelle date de modification (ns).
+func SaveSiteOrder(st *Site, files []string, modTimeNano int64) (int64, error) {
+	valid := func(b []byte) error { return strictUnmarshal(b, &Site{}) }
+	if st.Implicit {
+		valid = func(b []byte) error { return strictUnmarshal(b, &Topo{}) }
+	}
+	return saveOrder(st.Path, st.Dir, "sectors", files, modTimeNano, valid)
+}
+
+// SaveSiteListOrder écrit `sites:` de topo.yaml (slugs des dossiers de sites,
+// dans l'ordre voulu) ; mêmes garanties que SaveSiteOrder.
+func SaveSiteListOrder(topoDir string, slugs []string, modTimeNano int64) (int64, error) {
+	for _, sl := range slugs {
+		if !ValidSlug(sl) {
+			return 0, invalidf("%q n'est pas un identifiant de site", sl)
+		}
+	}
+	return saveOrder(filepath.Join(topoDir, "topo.yaml"), topoDir, "sites", slugs, modTimeNano,
+		func(b []byte) error { return strictUnmarshal(b, &Topo{}) })
+}
+
+// saveOrder réécrit la liste key (sectors ou sites) de metaPath. baseDir est le
+// dossier auquel se rapportent les entrées de `sectors:`.
+func saveOrder(metaPath, baseDir, key string, files []string, modTimeNano int64, valid func([]byte) error) (int64, error) {
+	p := metaPath
 	defer LockSector(p)()
 	doc, err := readDoc(p, modTimeNano)
 	if err != nil {
@@ -199,12 +237,15 @@ func SaveTopoOrder(topoDir string, files []string, modTimeNano int64) (int64, er
 	seen := map[string]bool{}
 	var rels []string
 	for _, f := range files {
-		r := SectorFileRel(f)
-		if ext := strings.ToLower(path.Ext(r)); ext != ".yaml" && ext != ".yml" {
-			return 0, invalidf("%q n'est pas un fichier YAML", f)
-		}
-		if _, err := safefs.Join(topoDir, r); err != nil {
-			return 0, invalidf("%q : %v", f, err)
+		r := f
+		if key == "sectors" {
+			r = SectorFileRel(f)
+			if ext := strings.ToLower(path.Ext(r)); ext != ".yaml" && ext != ".yml" {
+				return 0, invalidf("%q n'est pas un fichier YAML", f)
+			}
+			if _, err := safefs.Join(baseDir, r); err != nil {
+				return 0, invalidf("%q : %v", f, err)
+			}
 		}
 		if seen[r] {
 			return 0, invalidf("%q en double", f)
@@ -213,15 +254,21 @@ func SaveTopoOrder(topoDir string, files []string, modTimeNano int64) (int64, er
 		rels = append(rels, r)
 	}
 	root := doc.Content[0]
-	_, seq := mapGet(root, "sectors")
+	_, seq := mapGet(root, key)
 	old := map[string]*yaml.Node{}
 	bare := true // forme des nouvelles entrées : nom seul si les existantes le sont
+	norm := func(v string) string {
+		if key == "sectors" {
+			return SectorFileRel(v)
+		}
+		return v
+	}
 	if seq != nil && seq.Kind == yaml.SequenceNode {
 		for i, c := range seq.Content {
 			if c.Kind != yaml.ScalarNode {
-				return 0, invalidf("sectors : entrée qui n'est pas un nom de fichier")
+				return 0, invalidf("%s : entrée qui n'est pas un nom de fichier", key)
 			}
-			old[SectorFileRel(c.Value)] = c
+			old[norm(c.Value)] = c
 			if i == 0 {
 				bare = !strings.Contains(c.Value, "/")
 			}
@@ -234,17 +281,17 @@ func SaveTopoOrder(topoDir string, files []string, modTimeNano int64) (int64, er
 			continue
 		}
 		v := r
-		if bare && path.Dir(r) == "sectors" {
+		if key == "sectors" && bare && path.Dir(r) == "sectors" {
 			v = path.Base(r)
 		}
 		content = append(content, scalarNode(v, "!!str"))
 	}
 	if seq == nil || seq.Kind != yaml.SequenceNode {
 		seq = &yaml.Node{Kind: yaml.SequenceNode}
-		mapSet(root, "sectors", seq, topoKeyOrder)
+		mapSet(root, key, seq, topoKeyOrder)
 	} else if seq.Style&yaml.FlowStyle != 0 && len(content) == 0 {
 		seq.Style = 0
 	}
 	seq.Content = content
-	return writeDocValid(p, doc, func(b []byte) error { return strictUnmarshal(b, &Topo{}) })
+	return writeDocValid(p, doc, valid)
 }

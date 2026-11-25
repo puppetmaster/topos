@@ -5,7 +5,8 @@
 {{if .Topo.Subtitle}}<meta name="description" content="{{.Topo.Title}} — {{.Topo.Subtitle}}">{{end}}
 <link rel="stylesheet" href="{{.Root}}assets/style.css">
 <link rel="stylesheet" href="{{.Root}}assets/theme.css">
-<script src="{{.Root}}assets/topo.js" defer></script>
+{{if .Multi}}<link rel="stylesheet" href="{{.Root}}assets/sites.css">
+{{end}}<script src="{{.Root}}assets/topo.js" defer></script>
 {{end}}
 
 {{define "header"}}<a class="skip" href="#main">{{.Labels.skip}}</a>
@@ -13,8 +14,9 @@
   <a class="brand" href="{{.Root}}index.html">{{.Topo.Title}}</a>
   <nav aria-label="Navigation">
     <ul>
-      {{range .Sectors}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Sector (eq $.Sector.Slug .Slug)}} aria-current="page"{{end}}>{{.Name}}</a></li>
-      {{end}}
+      {{if .Multi}}{{range .Sites}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Site (eq $.Site.Slug .Slug)}} aria-current="page"{{end}}>{{.Name}}</a></li>
+      {{end}}{{else}}{{range .Sectors}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Sector (eq $.Sector.Slug .Slug)}} aria-current="page"{{end}}>{{.Name}}</a></li>
+      {{end}}{{end}}
       <li><a href="{{.Root}}voies.html"{{if eq .Body "routes"}} aria-current="page"{{end}}>{{.Labels.route_index}}</a></li>
     </ul>
   </nav>

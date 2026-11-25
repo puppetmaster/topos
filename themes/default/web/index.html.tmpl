@@ -28,7 +28,24 @@
     </figure>
     {{end}}
 
-    <section aria-labelledby="sectors-title">
+    {{if .Multi}}<section aria-labelledby="sites-title">
+      <h2 id="sites-title">{{.Labels.sites}}</h2>
+      <ul class="cards">
+        {{range .Sites}}
+        <li class="card">
+          <a href="{{$.Root}}{{.URL}}">
+            {{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
+            <span class="card-body">
+              <span class="card-title">{{.Name}}</span>
+              <span class="card-meta">{{.NumSectors}} {{$.Labels.sectors_lc}} · {{.NumRoutes}} {{$.Labels.routes}}</span>
+              <span class="histo" role="img" aria-label="{{range .Histogram}}{{.Count}}×{{.Band}} {{end}}">{{range .Histogram}}<span style="flex:{{.Count}};background:{{.Color}}" title="{{.Band}} : {{.Count}}"></span>{{end}}</span>
+            </span>
+          </a>
+        </li>
+        {{end}}
+      </ul>
+      <p><a class="button" href="{{.Root}}voies.html">{{.Labels.view_routes}}</a></p>
+    </section>{{else}}<section aria-labelledby="sectors-title">
       <h2 id="sectors-title">{{.Labels.sectors}}</h2>
       <ul class="cards">
         {{range .Sectors}}
@@ -45,7 +62,7 @@
         {{end}}
       </ul>
       <p><a class="button" href="{{.Root}}voies.html">{{.Labels.view_routes}}</a>{{if .MapURL}} <a class="button secondary" href="{{.MapURL}}" rel="noopener noreferrer">{{.Labels.map}}</a>{{end}}</p>
-    </section>
+    </section>{{end}}
 
     {{if .Openers}}
     <section class="openers" aria-labelledby="openers-title">

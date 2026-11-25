@@ -86,7 +86,13 @@ type Server struct {
 	previewPort  string
 	token        string   // non vide : écoute non-loopback, jeton exigé sur toute requête
 	secMu        sync.Map // chemin du secteur -> *sync.Mutex
-	cache        *imgproc.Cache
+	// migMu : toute écriture (secteur, photo, site, topo, thème) tient le verrou
+	// partagé du début à la fin, y compris la lecture du topo qui désigne ses
+	// fichiers ; la conversion au format à sites (qui déplace ces fichiers) tient
+	// le verrou exclusif. Une écriture ne vise donc jamais un fichier en cours de
+	// déplacement : elle passe avant la conversion (et celle-ci la reprend) ou après.
+	migMu sync.RWMutex
+	cache *imgproc.Cache
 
 	// cache de Topo + Theme : un chargement par serveur, invalidé à chaque écriture.
 	loadMu      sync.Mutex
@@ -138,6 +144,15 @@ func (s *Server) lockSector(path string) func() {
 	mu := m.(*sync.Mutex)
 	mu.Lock()
 	return mu.Unlock
+}
+
+// shared enveloppe une route d'écriture : verrou partagé de migMu (voir ce champ).
+func (s *Server) shared(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		s.migMu.RLock()
+		defer s.migMu.RUnlock()
+		h(w, r)
+	}
 }
 
 // New prépare un serveur (sans écouter) ; Handler expose les routes.
@@ -386,26 +401,40 @@ func (s *Server) Handler() http.Handler {
 		_, _ = w.Write(b)
 	}
 	mux.HandleFunc("GET /edit", page)
-	mux.HandleFunc("GET /edit/{slug}", page)
+	mux.HandleFunc("GET /edit/{slug}", page)        // /edit/_topo, /edit/_theme ; ancien lien /edit/<secteur>
+	mux.HandleFunc("GET /edit/{site}/{slug}", page) // secteur d'un site
+	mux.HandleFunc("GET /edit/_site/{site}", page)  // page d'un site (« _site » : jamais un identifiant de site)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/edit", http.StatusSeeOther) })
-	mux.HandleFunc("GET /api/topo", s.handleTopo)
+	mux.HandleFunc("GET /api/topo", s.shared(s.handleTopo))
 	mux.HandleFunc("GET /api/topo/meta", s.handleTopoMeta)
-	mux.HandleFunc("POST /api/topo", jsonOnly(s.handleTopoSave))
+	mux.HandleFunc("POST /api/topo", jsonOnly(s.shared(s.handleTopoSave)))
 	mux.HandleFunc("GET /api/topo/grading-impact", s.handleGradingImpact)
-	mux.HandleFunc("POST /api/topo/upload", s.handleTopoUpload)
+	mux.HandleFunc("POST /api/topo/upload", s.shared(s.handleTopoUpload))
 	mux.HandleFunc("GET /api/theme", s.handleThemeGet)
-	mux.HandleFunc("POST /api/theme", jsonOnly(s.handleThemeSave))
+	mux.HandleFunc("POST /api/theme", jsonOnly(s.shared(s.handleThemeSave)))
 	mux.HandleFunc("GET /api/theme/font/{name}", s.handleThemeFont)
 	mux.HandleFunc("GET /api/images", s.handleImages)
 	mux.HandleFunc("GET /api/license", s.handleLicense)
 	mux.HandleFunc("POST /api/markdown", jsonOnly(s.handleMarkdown))
-	mux.HandleFunc("GET /api/sector/{slug}", s.handleSectorGet)
-	mux.HandleFunc("POST /api/sector/{slug}", jsonOnly(s.handleSectorSave))
-	mux.HandleFunc("POST /api/sector/{slug}/photo", s.handlePhotoUpload)
-	mux.HandleFunc("POST /api/sector/{slug}/delete", jsonOnly(s.handleSectorDelete))
-	mux.HandleFunc("POST /api/sectors", jsonOnly(s.handleSectorCreate))
-	mux.HandleFunc("POST /api/sectors/order", jsonOnly(s.handleSectorOrder))
+	// secteurs : routes sans site (le slug doit être unique dans le topo) et routes d'un site
+	for _, prefix := range []string{"/api", "/api/site/{site}"} {
+		mux.HandleFunc("GET "+prefix+"/sector/{slug}", s.shared(s.handleSectorGet)) // lecture cohérente pendant une conversion
+		mux.HandleFunc("POST "+prefix+"/sector/{slug}", jsonOnly(s.shared(s.handleSectorSave)))
+		mux.HandleFunc("POST "+prefix+"/sector/{slug}/photo", s.shared(s.handlePhotoUpload))
+		mux.HandleFunc("POST "+prefix+"/sector/{slug}/delete", jsonOnly(s.shared(s.handleSectorDelete)))
+		mux.HandleFunc("POST "+prefix+"/sectors", jsonOnly(s.shared(s.handleSectorCreate)))
+		mux.HandleFunc("POST "+prefix+"/sectors/order", jsonOnly(s.shared(s.handleSectorOrder)))
+	}
+	// sites
+	mux.HandleFunc("GET /api/sites", s.handleSites)
+	mux.HandleFunc("POST /api/sites", jsonOnly(s.shared(s.handleSiteCreate)))
+	mux.HandleFunc("POST /api/sites/order", jsonOnly(s.shared(s.handleSiteOrder)))
+	mux.HandleFunc("GET /api/site/{site}", s.handleSiteGet)
+	mux.HandleFunc("POST /api/site/{site}", jsonOnly(s.shared(s.handleSiteSave)))
+	mux.HandleFunc("POST /api/site/{site}/delete", jsonOnly(s.shared(s.handleSiteDelete)))
+	mux.HandleFunc("POST /api/migrate", jsonOnly(s.handleMigrate))
 	mux.HandleFunc("POST /api/smooth", jsonOnly(s.handleSmooth))
+	mux.HandleFunc("POST /api/simplify", jsonOnly(s.handleSimplify))
 	mux.HandleFunc("GET /api/grade", s.handleGrade)
 	mux.HandleFunc("GET /media/{path...}", s.handleMedia)
 	mux.HandleFunc("POST /api/preview", jsonOnly(s.handlePreview))
@@ -865,11 +894,19 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 const reloadSnippet = `<script src="/_reload.js"></script>`
 
 // reloadScript : EventSource vers l'aperçu (même origine) et lien « Éditer » vers
-// l'éditeur, qui est sur un autre port.
+// l'éditeur, qui est sur un autre port. Le lien ouvre ce qu'affiche la page :
+//   - /<site>/<secteur>.html (plusieurs sites) -> /edit/<site>/<secteur> ;
+//   - /<site>/index.html (page d'un site)       -> /edit/_site/<site> ;
+//   - /secteurs/<secteur>.html (un seul site)   -> /edit/<secteur> (l'éditeur retrouve le site) ;
+//   - ailleurs                                   -> /edit.
 func (s *Server) reloadScript() string {
 	return `(function(){try{var es=new EventSource('/_events');es.onmessage=function(e){if(e.data==='reload')location.reload()};` +
-		`var m=location.pathname.match(/\/secteurs\/([^\/]+)\.html$/);var a=document.createElement('a');` +
-		`a.href=location.protocol+'//'+location.hostname+':` + s.editorPort + `/edit'+(m?'/'+m[1]:'');a.textContent='✎ Éditer';a.rel='noopener';` +
+		`var p=location.pathname,e='/edit',m;` +
+		`if(m=p.match(/^\/secteurs\/([^\/]+)\.html$/))e+='/'+m[1];` +
+		`else if(m=p.match(/^\/([^\/]+)\/index\.html$/))e+='/_site/'+m[1];` +
+		`else if(m=p.match(/^\/([^\/]+)\/([^\/]+)\.html$/))e+='/'+m[1]+'/'+m[2];` +
+		`var a=document.createElement('a');` +
+		`a.href=location.protocol+'//'+location.hostname+':` + s.editorPort + `'+e;a.textContent='✎ Éditer';a.rel='noopener';` +
 		`a.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99;background:#1f6fb5;color:#fff;padding:6px 12px;border-radius:999px;font:600 13px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)';` +
 		`document.addEventListener('DOMContentLoaded',function(){document.body.appendChild(a)})}catch(e){}})()`
 }

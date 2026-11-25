@@ -97,11 +97,11 @@ func TestPreviewDraftIsInMemoryOnly(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got.Pages) != 1 || !strings.HasPrefix(got.Pages[0], "/api/preview/") {
 		t.Fatalf("réponse : %v %s", err, w.Body)
 	}
-	if rc := rcs[0]; rc.Topo.Title != "Titre brouillon" || rc.Topo.Sectors[0].Name != "A bis" ||
-		rc.Topo.Sectors[0].Routes[0].Name != "Nouveau nom" || rc.Topo.Intro != "Un mot.\n" ||
+	if rc := rcs[0]; rc.Topo.Title != "Titre brouillon" || rc.Topo.Sites[0].Sectors[0].Name != "A bis" ||
+		rc.Topo.Sites[0].Sectors[0].Routes[0].Name != "Nouveau nom" || rc.Topo.Intro != "Un mot.\n" ||
 		rc.Theme.BandColor("6") != "#ab0000" || rc.PDFScope != "sector:a" || rc.PreviewPPI != defaultPreviewPPI {
 		t.Errorf("brouillon non appliqué : titre=%q secteur=%q voie=%q intro=%q bande=%q scope=%q ppi=%d",
-			rc.Topo.Title, rc.Topo.Sectors[0].Name, rc.Topo.Sectors[0].Routes[0].Name, rc.Topo.Intro, rc.Theme.BandColor("6"), rc.PDFScope, rc.PreviewPPI)
+			rc.Topo.Title, rc.Topo.Sites[0].Sectors[0].Name, rc.Topo.Sites[0].Sectors[0].Routes[0].Name, rc.Topo.Intro, rc.Theme.BandColor("6"), rc.PDFScope, rc.PreviewPPI)
 	}
 	// l'image est servie
 	if g := do(s, "GET", strings.SplitN(got.Pages[0], "?", 2)[0], nil, ""); g.Code != 200 || g.Header().Get("Content-Type") != "image/png" {
@@ -112,7 +112,7 @@ func TestPreviewDraftIsInMemoryOnly(t *testing.T) {
 		t.Errorf("le dossier du topo a changé :\n%s", d)
 	}
 	// et le topo enregistré est toujours celui du disque
-	if tp, _, err := s.loadTopo(); err != nil || tp.Title != "T" || tp.Sectors[0].Name != "A" {
+	if tp, _, err := s.loadTopo(); err != nil || tp.Title != "T" || tp.Sites[0].Sectors[0].Name != "A" {
 		t.Errorf("topo enregistré modifié : %v", err)
 	}
 }
