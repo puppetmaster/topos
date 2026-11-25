@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -161,7 +162,7 @@ var (
 // Renvoie la nouvelle date de modification (ns).
 func SaveSector(path string, e SectorEdit, modTimeNano int64) (int64, error) {
 	defer LockSector(path)()
-	doc, err := readDoc(path, modTimeNano)
+	doc, base, err := readDoc(path, modTimeNano)
 	if err != nil {
 		return 0, err
 	}
@@ -169,13 +170,13 @@ func SaveSector(path string, e SectorEdit, modTimeNano int64) (int64, error) {
 	if err := applySector(root, e); err != nil {
 		return 0, invalid(err)
 	}
-	return writeDoc(path, doc)
+	return writeDoc(path, doc, base)
 }
 
 // SectorYAML calcule en mémoire le YAML qu'écrirait SaveSector pour e, sans
 // contrôle de conflit et sans rien écrire (aperçu d'un brouillon).
 func SectorYAML(path string, e SectorEdit) ([]byte, error) {
-	doc, err := readDoc(path, 0)
+	doc, _, err := readDoc(path, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +189,7 @@ func SectorYAML(path string, e SectorEdit) ([]byte, error) {
 // AddPhoto ajoute une photo à la liste photos d'un secteur (même principe).
 func AddPhoto(path string, p Photo, modTimeNano int64) (int64, error) {
 	defer LockSector(path)()
-	doc, err := readDoc(path, modTimeNano)
+	doc, base, err := readDoc(path, modTimeNano)
 	if err != nil {
 		return 0, err
 	}
@@ -200,7 +201,7 @@ func AddPhoto(path string, p Photo, modTimeNano int64) (int64, error) {
 	setStr(m, "caption", p.Caption, true, photoKeyOrder)
 	setStr(m, "credit", p.Credit, true, photoKeyOrder)
 	photos.Content = append(photos.Content, m)
-	return writeDoc(path, doc)
+	return writeDoc(path, doc, base)
 }
 
 // ReplacePhotoFile fait pointer la photo id vers un autre fichier (relatif au
@@ -208,7 +209,7 @@ func AddPhoto(path string, p Photo, modTimeNano int64) (int64, error) {
 // tracés sont conservés. L'ancien fichier image n'est pas touché.
 func ReplacePhotoFile(path, id, file string, modTimeNano int64) (int64, error) {
 	defer LockSector(path)()
-	doc, err := readDoc(path, modTimeNano)
+	doc, base, err := readDoc(path, modTimeNano)
 	if err != nil {
 		return 0, err
 	}
@@ -217,46 +218,89 @@ func ReplacePhotoFile(path, id, file string, modTimeNano int64) (int64, error) {
 		for _, c := range seq.Content {
 			if _, v := mapGet(c, "id"); c.Kind == yaml.MappingNode && v != nil && v.Value == id {
 				setStr(c, "file", file, false, photoKeyOrder)
-				return writeDoc(path, doc)
+				return writeDoc(path, doc, base)
 			}
 		}
 	}
 	return 0, fmt.Errorf("photo %q inconnue", id)
 }
 
-func readDoc(path string, modTimeNano int64) (*yaml.Node, error) {
-	st, err := os.Stat(path)
-	if err != nil {
-		return nil, err
+// ReadFileStable lit path et renvoie son contenu avec la date de modification (ns)
+// de CE contenu : la date est lue avant, puis vérifiée après la lecture (même
+// fichier, même date, même taille) ; sinon on recommence. Une date qui n'est pas
+// celle du contenu renvoyé laisserait un client écraser une version qu'il n'a
+// jamais vue : en cas de doute, ErrConflict.
+func ReadFileStable(path string) ([]byte, int64, error) {
+	return readStable(os.Stat, os.ReadFile, path)
+}
+
+func readStable(stat func(string) (fs.FileInfo, error), read func(string) ([]byte, error), name string) ([]byte, int64, error) {
+	for range 5 {
+		st1, err := stat(name)
+		if err != nil {
+			return nil, 0, err
+		}
+		hook("read:after-stat")
+		data, err := read(name)
+		if err != nil {
+			return nil, 0, err
+		}
+		st2, err := stat(name)
+		if err != nil {
+			return nil, 0, err
+		}
+		if os.SameFile(st1, st2) && st1.ModTime().Equal(st2.ModTime()) && st1.Size() == st2.Size() {
+			return data, st1.ModTime().UnixNano(), nil
+		}
 	}
-	if modTimeNano != 0 && st.ModTime().UnixNano() != modTimeNano {
-		return nil, ErrConflict
+	return nil, 0, ErrConflict
+}
+
+// TestHook : point d'arrêt des tests (nil hors tests). Appelé avec le nom du
+// point : « read:after-stat » (entre la date et la lecture d'un fichier),
+// « write:before-commit » (juste avant le renommage d'une écriture),
+// « write:after-commit » (juste après).
+var TestHook func(point string)
+
+func hook(point string) {
+	if h := TestHook; h != nil {
+		h(point)
 	}
-	data, err := os.ReadFile(path)
+}
+
+// readDoc lit le fichier YAML path ; si modTimeNano != 0 il doit avoir cette date
+// (ErrConflict sinon). Renvoie aussi la date de modification du contenu lu : à
+// repasser à writeBytes, qui vérifie qu'elle n'a pas changé au moment d'écrire.
+func readDoc(path string, modTimeNano int64) (*yaml.Node, int64, error) {
+	data, mt, err := ReadFileStable(path)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	if modTimeNano != 0 && mt != modTimeNano {
+		return nil, 0, ErrConflict
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("%s : %w", filepath.Base(path), err)
+		return nil, 0, fmt.Errorf("%s : %w", filepath.Base(path), err)
 	}
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
-		return nil, fmt.Errorf("%s : doit être une table YAML", filepath.Base(path))
+		return nil, 0, fmt.Errorf("%s : doit être une table YAML", filepath.Base(path))
 	}
-	return &doc, nil
+	return &doc, mt, nil
 }
 
-func writeDoc(path string, doc *yaml.Node) (int64, error) {
-	return writeDocValid(path, doc, func(b []byte) error { return strictUnmarshal(b, &Sector{}) })
+func writeDoc(path string, doc *yaml.Node, base int64) (int64, error) {
+	return writeDocValid(path, doc, base, func(b []byte) error { return strictUnmarshal(b, &Sector{}) })
 }
 
 // writeDocValid écrit doc (atomiquement, avec .bak) si valid accepte le YAML produit.
-func writeDocValid(path string, doc *yaml.Node, valid func([]byte) error) (int64, error) {
+// base : date du contenu dont doc est tiré (0 = pas de contrôle), voir writeBytes.
+func writeDocValid(path string, doc *yaml.Node, base int64, valid func([]byte) error) (int64, error) {
 	b, err := encodeDoc(doc, valid)
 	if err != nil {
 		return 0, err
 	}
-	return writeBytes(path, b)
+	return writeBytes(path, b, base)
 }
 
 // encodeDoc sérialise doc ; valid doit accepter le résultat (garde-fou : le
@@ -277,13 +321,35 @@ func encodeDoc(doc *yaml.Node, valid func([]byte) error) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// writeBytes remplace path par data (atomiquement, ancienne version dans
-// path.bak), sans suivre de lien, et renvoie la nouvelle date de modification.
-func writeBytes(path string, data []byte) (int64, error) {
+// bakDone : fichiers dont la sauvegarde .bak de la session a déjà été faite (voir writeBytes).
+var bakDone sync.Map
+
+// writeBytes remplace path par data (atomiquement), sans suivre de lien, et
+// renvoie la nouvelle date de modification.
+//
+// Sauvegarde : <fichier>.bak garde l'état d'AVANT la première modification de
+// ce fichier par ce processus (donc par session d'édition) ; les écritures
+// suivantes ne la touchent plus. Avec l'enregistrement automatique, une
+// sauvegarde réécrite à chaque fois ne vaudrait rien.
+//
+// Écriture inchangée : si data est identique au contenu actuel, rien n'est
+// écrit (ni fichier, ni .bak, ni date de modification) ; la date renvoyée est
+// celle du contenu lu (jamais celle d'une version qu'on n'a pas comparée).
+//
+// base : date du contenu dont data est tiré (celle que readDoc a renvoyée).
+// Si elle n'est pas nulle, le fichier doit encore l'avoir au moment d'écrire
+// (ErrConflict sinon) : une modification faite hors de l'éditeur entre la
+// lecture et l'écriture n'est jamais écrasée.
+//
+// Date : posée sur le fichier temporaire AVANT le renommage (jamais d'instant
+// où le nouveau contenu porte l'ancienne date) ; strictement postérieure à celle
+// de l'ancien contenu même sur un système de fichiers à horloge grossière. La
+// valeur renvoyée est celle du fichier écrit, relue sur le temporaire.
+func writeBytes(path string, data []byte, base int64) (int64, error) {
 	// Toutes les écritures se font dans le dossier du secteur, par fichier
 	// temporaire + renommage : un lien (.bak, fichier secteur) est remplacé et
 	// jamais suivi.
-	dir, base := filepath.Split(path)
+	dir, name := filepath.Split(path)
 	root, err := os.OpenRoot(filepath.Clean(dir))
 	if err != nil {
 		return 0, err
@@ -291,17 +357,39 @@ func writeBytes(path string, data []byte) (int64, error) {
 	defer func() { _ = root.Close() }() // aucune écriture en attente
 	mode := os.FileMode(0o644)
 	var oldMTime time.Time
-	if st, err := root.Stat(base); err == nil {
-		mode = st.Mode().Perm()
-		oldMTime = st.ModTime()
+	old, oldNano, oldErr := readStable(root.Stat, root.ReadFile, name)
+	if oldErr == nil {
+		oldMTime = time.Unix(0, oldNano)
+		if st, err := root.Stat(name); err == nil {
+			mode = st.Mode().Perm()
+		}
 	}
-	if old, err := root.ReadFile(base); err == nil {
+	if errors.Is(oldErr, ErrConflict) {
+		return 0, oldErr // fichier qui change sous nos yeux
+	}
+	if base != 0 {
+		if oldErr == nil && oldNano != base {
+			return 0, ErrConflict
+		}
+		if oldErr != nil {
+			// lien vers un fichier hors du dossier (remplacé, jamais suivi) : la date de
+			// référence est celle de sa cible, lue comme readDoc l'a lue
+			if st, err := os.Stat(path); err != nil || st.ModTime().UnixNano() != base {
+				return 0, ErrConflict
+			}
+		}
+	}
+	if oldErr == nil && bytes.Equal(old, data) {
+		return oldNano, nil // aucun changement réel
+	}
+	if _, done := bakDone.LoadOrStore(filepath.Clean(path), true); !done && oldErr == nil {
 		// la sauvegarde garde le mode du fichier d'origine (un secteur en 0600 reste privé)
-		if err := safefs.WriteFile(root, base+".bak", old, mode); err != nil {
+		if err := safefs.WriteFile(root, name+".bak", old, mode); err != nil {
+			bakDone.Delete(filepath.Clean(path))
 			return 0, fmt.Errorf("écriture de la sauvegarde : %w", err)
 		}
 	}
-	w, err := safefs.Create(root, base, mode)
+	w, err := safefs.Create(root, name, mode)
 	if err != nil {
 		return 0, err
 	}
@@ -309,25 +397,21 @@ func writeBytes(path string, data []byte) (int64, error) {
 		w.Abort()
 		return 0, err
 	}
-	if err := w.Commit(); err != nil {
-		return 0, err
+	nm := time.Now()
+	if !oldMTime.IsZero() && !nm.After(oldMTime) {
+		nm = oldMTime.Add(time.Microsecond)
 	}
-	st, err := root.Stat(base)
-	if err != nil {
-		return 0, err
-	}
-	// La date de modification doit changer à chaque écriture, même sur un
-	// système de fichiers à horloge grossière : c'est ce qui détecte les conflits.
-	if !oldMTime.IsZero() && !st.ModTime().After(oldMTime) {
-		nm := oldMTime.Add(time.Microsecond)
-		if err := root.Chtimes(base, nm, nm); err != nil {
-			return 0, err
-		}
-		if st, err = root.Stat(base); err != nil {
-			return 0, err
+	hook("write:before-commit")
+	// Dernier contrôle, au plus près du renommage : le fichier n'a pas bougé depuis la lecture.
+	if oldErr == nil {
+		if st, err := root.Stat(name); err != nil || st.ModTime().UnixNano() != oldNano {
+			w.Abort()
+			return 0, ErrConflict
 		}
 	}
-	return st.ModTime().UnixNano(), nil
+	mt, err := w.CommitAt(nm)
+	hook("write:after-commit")
+	return mt, err
 }
 
 func applySector(root *yaml.Node, e SectorEdit) error {

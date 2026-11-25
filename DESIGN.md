@@ -639,6 +639,14 @@ la falaise, partagée ; *secteur* ; *page web* = le site Internet généré d'un
   seul `buildLoop`, regroupement 150 ms). Message SSE `reload:<topo>` (le script de la page filtre sur sa clé).
   `reloadScriptFor` fabrique le lien « ✎ Éditer » : `/edit/topo/<t>`, `/edit/site/<s>?topo=<t>`, `/edit/site/<s>/<secteur>?topo=<t>`
   (pour un topo à un seul site, le script embarque son identifiant : `/secteurs/<x>.html` n'indique pas le site).
+- **Cohérence contenu / date** (`model.ReadFileStable`, `writeBytes`) : `Topo.MTime`, `Topo.IntroMTime`, `Site.MTime`, `Sector.MTime` sont les dates
+  des fichiers **telles que lues** (date relevée avant la lecture, revérifiée après avec `os.SameFile` ; sinon `ErrConflict`) ; les API
+  renvoient ces valeurs, jamais un `os.Stat` fait après coup, et `Topo.Stale()` / `Workspace.Stale()` (dates relues) invalident le cache d'une vue
+  dès qu'un fichier a changé. `writeBytes(path, data, base)` refuse (409) si le fichier n'a plus la date `base` de sa lecture, relit et compare
+  juste avant le renommage, pose la date sur le **fichier temporaire** (`safefs.Writer.CommitAt`, strictement après l'ancienne) puis renomme, et
+  renvoie la date de CET écriture ; une écriture inchangée renvoie la date du contenu comparé. Les réponses d'enregistrement
+  (secteur, site, topo + introduction, thème, listes de sites et de secteurs) portent la date de leur propre écriture. `model.TestHook` donne des
+  points d'arrêt déterministes aux tests (`internal/editor/consistency_test.go`). `scrubPaths` retire les chemins absolus de toute erreur d'API.
 - **Verrous** : `migMu` exclusif pour les opérations structurelles (`Server.exclusive` : créer/supprimer/dupliquer topos et
   sites, liste de sites d'un topo, `convert`, `migrate`), partagé pour toute sauvegarde (`Server.shared`) ; `model.LockSector`
   par fichier. Deux topos qui partagent un site et l'enregistrent ensemble : sérialisés par le verrou du fichier, le second,
@@ -993,6 +1001,35 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   car `decode()` ne répond pas dans un onglet masqué), erreurs en `textContent`. Secteur : `payload()` d'`edit.js`,
   notifié par `updateStatus` ; Topo : même corps que l'enregistrement sans dates (`null` si le formulaire est invalide) ;
   Apparence : `overrides()` de `theme.js`.
+
+### Simplicité d'usage : outils, fiche courte, enregistrement automatique
+
+Principe : rien n'est supprimé, le rare est rangé (repliés, menus). Fichiers : `web/autosave.js` (moteur commun),
+`web/edit.js` (en-tête, secteur), `web/topo.js`, `web/site.js`, `web/theme.js` (pages à formulaire).
+
+- **Outils de la photo** (`S.mode` : `select` | `draw` | `belay` | `erase`, touches `S T R E`). Le clic sur la photo n'ajoute un
+  point que dans `draw` (`addPoint(ev, shift, draw)` ; double-clic détecté par `S.lastAdd`, sans doublon ; clic sur le
+  dernier point = Terminer). En `select`, `Maj`+clic insère (`insertOnCurve` / segment le plus proche). Un tracé à un seul
+  point est « en cours » : retiré en quittant `draw`, et jamais envoyé au serveur (voir `snapshot`). Fiche : `renderForm`
+  (courte) ; le contenu de « Plus d'options » n'est construit qu'à l'ouverture. Menus : `kebab(label, items, {text, id})`
+  (positionnés en `fixed`, éléments cochables, icônes).
+- **Moteur d'enregistrement** (`Autosave.create({ snapshot, saved, send, onState, onConflict, readOnly })`). La page fournit
+  `snapshot()` → `{ key, body, problems }` : `body` est ce qui serait écrit, les parties invalides y gardent leur dernière
+  valeur enregistrée (`problems` dit lesquelles) ; `key` sert à la comparaison (sans les `orig` pour un secteur) ;
+  `send(snap, {keepalive})` écrit et mémorise la clé **envoyée** (pas celle de l'état courant : l'utilisateur modifie pendant
+  la requête ; les positions `orig` se déduisent de l'état capturé dans `snapshot`). États : `ok`, `pending`, `saving`,
+  `blocked` (« Non enregistré : raison »), `offline` (essais à 2, 4, 8, 15 s), `conflict`, `ro`. Délai 1 s (10 s au plus en
+  saisie continue) ; `flush()` immédiat (changement de page, de voie, `visibilitychange`, `pagehide`, `Ctrl+S`, actions
+  immédiates comme l'envoi d'une photo : `AS.pause()` / `resume()`). Une requête à la fois (`loop`), `keepalive` sous ~55 Ko.
+  Refus 400 : la même version n'est pas renvoyée. Conflit : 409 ou détection toutes les 4 s (`pollExternal`, protégée par un
+  compteur `seq` contre nos propres écritures) → `setConflict` ; *Recharger* relit, *Garder ma version* montre les différences
+  (`diffWithDisk`, `diffFields`), remet à zéro les positions `orig` devenues douteuses et renvoie tout. Les pages à formulaire
+  ne reconstruisent plus leur formulaire après enregistrement (pas de perte de focus, l'historique est conservé) ;
+  le changement de système de cotation est confirmé au moment du choix.
+- **Sauvegarde `.bak`** (`model.writeBytes`) : l'état d'avant la première modification **de ce fichier par ce processus**
+  (`bakDone`), plus réécrit ensuite ; une écriture identique au contenu actuel n'écrit rien (ni date, ni `.bak`).
+- **Reconstruction** : `Options.BuildQuiet` (5 s pour `topo serve`) ; `markDirtySoft` (changement de fichier) attend le calme,
+  `markDirty` (première demande) non ; une construction en cours est abandonnée si un fichier change encore.
 
 ## Commandes
 

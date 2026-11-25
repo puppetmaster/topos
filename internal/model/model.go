@@ -56,6 +56,13 @@ type Topo struct {
 	// PDF) ; topo de bibliothèque : nom de son dossier.
 	Slug  string `yaml:"-"`
 	Intro string `yaml:"-"` // Markdown de intro.md
+	// MTime : date de modification (ns) de topo.yaml TEL QU'IL A ÉTÉ LU, relevée
+	// avant la lecture (0 : topo en mémoire). IntroMTime : idem pour l'introduction
+	// (IntroAbs). Les éditeurs renvoient ces dates, jamais une date relue après :
+	// elles désignent le contenu chargé, y compris quand il vient d'un cache.
+	MTime      int64  `yaml:"-"`
+	IntroMTime int64  `yaml:"-"`
+	IntroAbs   string `yaml:"-"`
 	// CoverAbs : chemin absolu (confiné au topo) de la couverture, vide sans cover.
 	CoverAbs string       `yaml:"-"`
 	System   grade.System `yaml:"-"`
@@ -80,9 +87,10 @@ type Site struct {
 	Order []string `yaml:"sectors,omitempty"`
 
 	// Champs résolus.
-	Slug string `yaml:"-"` // nom du dossier ; pour un site implicite, identifiant du titre du topo
-	Dir  string `yaml:"-"` // dossier du site (celui du topo pour un site implicite)
-	Path string `yaml:"-"` // fichier de métadonnées : site.yaml, ou topo.yaml si implicite
+	MTime int64  `yaml:"-"` // date (ns) de site.yaml telle que lue ; site implicite : celle de topo.yaml
+	Slug  string `yaml:"-"` // nom du dossier ; pour un site implicite, identifiant du titre du topo
+	Dir   string `yaml:"-"` // dossier du site (celui du topo pour un site implicite)
+	Path  string `yaml:"-"` // fichier de métadonnées : site.yaml, ou topo.yaml si implicite
 	// Root : dossier hors duquel aucun fichier du site (secteurs, images, panorama)
 	// ne peut être lu ni écrit : celui du topo pour un topo autonome, le dossier du
 	// site lui-même pour un site de bibliothèque (un site ne dépend ni d'un topo ni
@@ -228,6 +236,8 @@ type Sector struct {
 	// Champs résolus.
 	Slug string `yaml:"-"`
 	Path string `yaml:"-"` // chemin absolu du fichier YAML
+	// MTime : date (ns) du fichier telle que lue (relevée avant la lecture ; 0 : brouillon en mémoire).
+	MTime int64 `yaml:"-"`
 }
 
 // Photo d'un secteur sur laquelle on trace les voies.

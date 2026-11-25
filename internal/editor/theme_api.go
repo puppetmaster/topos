@@ -2,9 +2,9 @@ package editor
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -119,16 +119,21 @@ func (s *scope) themeState() (map[string]any, error) {
 	over := theme.Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}}
 	themeMTime := "0"
 	if tg.Mode == theme.ModeLocal {
-		if over, err = theme.ReadOverridden(tg.File); err != nil {
+		// surcharges + date du MÊME contenu ; ce doit être le fichier d'où vient le thème
+		// effectif (th) : sinon la page montrerait un thème et enverrait la date d'un autre
+		var mt int64
+		if over, mt, err = theme.ReadOverriddenAt(tg.File); err != nil {
 			return nil, err
 		}
-		if st, err := os.Stat(tg.File); err == nil {
-			themeMTime = strconv.FormatInt(st.ModTime().UnixNano(), 10)
+		if mt != s.v.themeDate() {
+			s.invalidateLoad()
+			return nil, errThemeMoved
 		}
+		themeMTime = strconv.FormatInt(mt, 10)
 	}
 	return map[string]any{
 		"mode": tg.Mode, "reason": tg.Reason, "theme": t.Theme, "dir": tg.Rel, "title": t.Title,
-		"topo_mtime": strconv.FormatInt(s.topoMTime(), 10), "theme_mtime": themeMTime,
+		"topo_mtime": strconv.FormatInt(t.MTime, 10), "theme_mtime": themeMTime,
 		"effective": valuesOf(th, keys), "defaults": valuesOf(def, keys), "overridden": over,
 		"bands": bs, "fonts": fontFamilies(th, s.v.key),
 		"limits": map[string]float64{"text_min": model.MinTextScale, "text_max": model.MaxTextScale},
@@ -136,9 +141,22 @@ func (s *scope) themeState() (map[string]any, error) {
 	}, nil
 }
 
+var errThemeMoved = errors.New("le thème a changé pendant la lecture : réessayez")
+
+// themeStateRetry : themeState, avec quelques essais si le fichier du thème change pendant la lecture.
+func (s *scope) themeStateRetry() (map[string]any, error) {
+	for range 4 {
+		m, err := s.themeState()
+		if !errors.Is(err, errThemeMoved) {
+			return m, err
+		}
+	}
+	return nil, errThemeMoved
+}
+
 // handleThemeGet : GET /api/theme.
 func (s *scope) handleThemeGet(w http.ResponseWriter, r *http.Request) {
-	m, err := s.themeState()
+	m, err := s.themeStateRetry()
 	if err != nil {
 		apiError(w, 500, "%v", err)
 		return
@@ -176,17 +194,24 @@ func (s *scope) handleThemeSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	unlock := s.topoLock()
-	_, err = theme.Save(s.dir, t.Theme, req.Mode, req.Overrides, req.TopoMTime, req.ThemeMTime)
+	res, err := theme.Save(s.dir, t.Theme, req.Mode, req.Overrides, req.TopoMTime, req.ThemeMTime)
 	unlock()
 	s.invalidateLoad()
 	if err != nil {
 		apiWriteError(w, err, "rechargez la page pour récupérer les modifications (vos changements non enregistrés seraient perdus)")
 		return
 	}
-	m, err := s.themeState()
+	m, err := s.themeStateRetry()
 	if err != nil {
 		apiError(w, 500, "%v", err)
 		return
+	}
+	// dates de NOS écritures, jamais celles d'une version plus récente que le client n'a pas vue
+	if res.TopoMTime != 0 {
+		m["topo_mtime"] = strconv.FormatInt(res.TopoMTime, 10)
+	}
+	if res.ThemeMTime != 0 {
+		m["theme_mtime"] = strconv.FormatInt(res.ThemeMTime, 10)
 	}
 	writeJSON(w, 200, m)
 }

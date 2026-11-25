@@ -271,6 +271,13 @@ func (s *scope) previewModel(req *previewRequest, kind, slug string) (*model.Top
 			return nil, nil, err
 		}
 	}
+	if s.v.provisional != "" {
+		// topo provisoire (site dans aucun topo) : son topo.yaml n'existe qu'en mémoire
+		if req.Topo != nil {
+			return nil, nil, badReqf("ce site n'est dans aucun topo : il n'y a pas de page du topo à prévisualiser")
+		}
+		d.TopoYAML = s.provisionalTopoYAML(s.v.provisional)
+	}
 	if req.Topo != nil {
 		te, st, se, err := s.splitTopoEdit(saved, req.Topo)
 		if err != nil {

@@ -56,8 +56,9 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 		return nil, fmt.Errorf("topo.yaml : %w", err)
 	}
 	data := d.TopoYAML
+	var topoMTime int64
 	if data == nil {
-		if data, err = os.ReadFile(topoPath); err != nil {
+		if data, topoMTime, err = ReadFileStable(topoPath); err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				if hint := WrongDirHint(dir); hint != "" {
 					return nil, errors.New(hint)
@@ -71,6 +72,7 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 		return nil, fmt.Errorf("topo.yaml : %w", err)
 	}
 	t.Dir = dir
+	t.MTime = topoMTime
 	if libDir, ok := LibraryOf(dir); ok {
 		// topo d'une bibliothèque : son identifiant est le nom de son dossier
 		t.LibDir = libDir
@@ -102,17 +104,18 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 	// Toute référence de fichier du topo reste dans son dossier (liens compris).
 	if t.IntroFile != "" {
 		p, err := safefs.Resolve(dir, dir, t.IntroFile)
+		t.IntroAbs = p
 		if err != nil {
 			return nil, refErr("topo.yaml", "intro", t.IntroFile, err)
 		}
 		if d.Intro != nil {
 			t.Intro = *d.Intro
 		} else {
-			b, err := os.ReadFile(p)
+			b, mt, err := ReadFileStable(p)
 			if err != nil {
 				return nil, fmt.Errorf("intro : %w", err)
 			}
-			t.Intro = string(b)
+			t.Intro, t.IntroMTime = string(b), mt
 		}
 	}
 	if t.Cover != "" {
@@ -225,6 +228,7 @@ func (t *Topo) loadImplicitSite(dir, topoPath string, d *Draft, files []string) 
 		Location: t.LegacyLocation, Panorama: t.Panorama, Order: t.LegacyOrder,
 	}
 	st.Root = dir
+	st.MTime = t.MTime
 	if err := st.loadSectors(dir, d, files, t.System, "topo.yaml", "topo"); err != nil {
 		return err
 	}
@@ -250,9 +254,10 @@ func (t *Topo) loadSite(dir string, d *Draft, slug string) (*Site, error) {
 func (t *Topo) readSite(root, sp, slug, rel string, d *Draft, scope string) (*Site, error) {
 	where := rel
 	data, ok := d.Sites[sp]
+	var siteMTime int64
 	if !ok {
 		var err error
-		if data, err = os.ReadFile(sp); err != nil {
+		if data, siteMTime, err = ReadFileStable(sp); err != nil {
 			return nil, fmt.Errorf("site %q : %s introuvable ou illisible : %w", slug, rel, err)
 		}
 	}
@@ -261,6 +266,7 @@ func (t *Topo) readSite(root, sp, slug, rel string, d *Draft, scope string) (*Si
 		return nil, fmt.Errorf("%s : %w", where, err)
 	}
 	st.Slug, st.Dir, st.Path, st.Root = slug, filepath.Dir(sp), sp, root
+	st.MTime = siteMTime
 	if st.Panorama != nil && st.Panorama.Image != "" {
 		var err error
 		if st.Panorama.Abs, err = safefs.Resolve(root, st.Dir, st.Panorama.Image); err != nil {
@@ -297,8 +303,11 @@ func (st *Site) loadSectors(root string, d *Draft, files []string, sys grade.Sys
 			s, err = loadSectorData(root, sp, b, sys, scope)
 		} else {
 			var b []byte
-			if b, err = os.ReadFile(sp); err == nil {
-				s, err = loadSectorData(root, sp, b, sys, scope)
+			var mt int64
+			if b, mt, err = ReadFileStable(sp); err == nil {
+				if s, err = loadSectorData(root, sp, b, sys, scope); err == nil {
+					s.MTime = mt
+				}
 			}
 		}
 		if err != nil {

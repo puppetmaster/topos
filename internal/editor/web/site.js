@@ -16,8 +16,8 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   try { meta = await api(siteAPI(slug)); } catch (e) { fail('Site introuvable : ' + slug + ' (' + e.message + ')'); return; }
 
   // ----- état -----
-  let F, savedJSON = '', lastSnap = '', pendingBefore = null, snapTimer = 0;
-  let undoStack = [], redoStack = [], saving = false, mtime = '', extChanged = false;
+  let F, savedJSON = '', lastSnap = '', pendingBefore = null, snapTimer = 0, savedKey = '', savedF = null, sending = false, seq = 0;
+  let undoStack = [], redoStack = [], mtime = '';
   const lim = meta.limits;
   const el = {};
   const errEls = [];
@@ -33,10 +33,18 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     meta = m; mtime = m.mtime;
     F = formFrom(m);
     savedJSON = lastSnap = JSON.stringify(F);
-    pendingBefore = null; undoStack = []; redoStack = []; extChanged = false;
+    pendingBefore = null; undoStack = []; redoStack = [];
+    savedF = JSON.parse(savedJSON); savedKey = JSON.stringify(bodyFrom(savedF));
+  }
+  // Contenu de la page tel qu'envoyé à l'enregistrement (sans la date) à partir de f : sert aussi à l'aperçu PDF du brouillon.
+  function bodyFrom(f) {
+    return {
+      name: f.name, description: f.description, approach: f.approach, warning: f.warning,
+      location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
+      panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption } : null,
+    };
   }
   adopt(meta);
-  const dirty = () => !implicit() && JSON.stringify(F) !== savedJSON;
 
   // ----- historique (instantanés ; une séance de saisie = un point) -----
   function commit() {
@@ -96,14 +104,14 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     return card('Identité',
       implicit()
         ? h('div', null, fld('Nom du site', h('input', { type: 'text', value: F.name, disabled: true })),
-          h('p', { class: 'note' }, 'Un topo au format hérité n\'a qu\'un site, qui porte le titre du topo : ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'le modifier dans les informations du topo'), '.'))
-        : textField('name', 'Nom du site', { max: lim.name, note: 'Renommer le site ne change pas son identifiant (« ' + meta.slug + ' »), donc ni son dossier ni son adresse.' }),
+          h('p', { class: 'note' }, 'Un topo de l\'ancien format n\'a qu\'un site, qui porte le titre du topo : ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'le modifier dans les informations du topo'), '.'))
+        : textField('name', 'Nom du site', { max: lim.name, note: 'Le nom change à l\'écran, pas l\'adresse de la page.' }),
       implicit()
         ? h('div', null, fld('Accès', h('input', { type: 'text', disabled: true })), convertNote())
-        : textField('approach', 'Accès', { max: lim.approach, placeholder: 'ex. 5 min depuis le parking du Moulin', note: 'Marche d\'approche, parking : affiché sur la page du site et dans le PDF.' }),
+        : textField('approach', 'Accès', { max: lim.approach, placeholder: 'ex. 5 min depuis le parking du Moulin', note: 'Marche d\'approche, parking.' }),
       implicit()
-        ? h('div', null, fld('Interdiction / avertissement', h('input', { type: 'text', disabled: true })), h('p', { class: 'note' }, 'Un topo au format hérité n\'a pas de site.yaml : l\'avertissement du site est disponible après la conversion. Écrivez-le en attendant sur le secteur.'))
-        : textField('warning', 'Interdiction / avertissement', { max: lim.warning, placeholder: 'ex. Falaise fermée pour travaux jusqu\'au 30/06.', note: 'Affiché en rouge dans le PDF et le site, en haut de chaque secteur. Vaut pour tout le site.' }));
+        ? h('div', null, fld('Interdiction / avertissement', h('input', { type: 'text', disabled: true })), h('p', { class: 'note' }, 'Ce topo est dans l\'ancien format : l\'avertissement du site est disponible après la conversion. Écrivez-le en attendant sur le secteur.'))
+        : textField('warning', 'Interdiction / avertissement', { max: lim.warning, placeholder: 'ex. Falaise fermée pour travaux jusqu\'au 30/06.', note: 'Affiché en rouge en haut de chaque secteur, dans le PDF et la page web.' }));
   }
   function locationCard() {
     const mk = (key, label, ph) => {
@@ -122,7 +130,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       errSlot('lat', lat), errSlot('lon', lon),
       implicit()
         ? h('p', { class: 'note' }, 'La position de ce topo se règle dans la ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.')
-        : h('p', { class: 'note' }, 'Degrés décimaux, séparateur « . » ou « , ». Videz les deux champs pour retirer la position. Le site en tire un lien OpenStreetMap.'),
+        : h('p', { class: 'note' }, 'Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer la position.'),
       el.osm);
   }
   function panoramaCard() {
@@ -135,7 +143,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
         h('div', { class: 'imgrow' },
           h('div', { class: 'imgprev' }, has && F.panoURL ? h('img', { src: thumb(F.panoURL), alt: 'Panorama du site' }) : h('span', { class: 'note' }, 'aucune')),
           h('div', { class: 'imginfo' },
-            h('strong', null, 'Panorama'), h('code', null, has ? F.panoImage.replace(/^sites\/[^/]+\//, '') : '—'),
+            h('strong', null, 'Panorama'),
             implicit() ? null : h('div', { class: 'imgbtns' },
               h('button', { class: 'btn sm', id: 'pano-pick', onclick: async () => {
                 const r = await pickImage('panorama', F.panoImage, slug);
@@ -154,7 +162,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     const sc = WS.sites.find(x => x.slug === slug) || { slug, name: meta.name, sectors: meta.sectors.length, routes: meta.routes, used_by: [] };
     const used = !WS.standalone && sc.used_by.length > 0;
     return card('Supprimer le site',
-      h('p', { class: 'note' }, 'Le dossier du site est déplacé dans la corbeille (' + topo.trashDir + '/ ; secteurs, photos et voies comprises) : rien n\'est effacé.'),
+      h('p', { class: 'note' }, 'Le site va à la corbeille avec ses secteurs, photos et voies : rien n\'est effacé.'),
       h('button', { class: 'btn danger', id: 'site-del', disabled: !WS.standalone ? false : WS.sites.length <= 1, onclick: async () => {
         if (await deleteSiteFlow(sc)) { dropGuard(); location.href = '/edit/sites'; }
       } }, 'Supprimer ce site…'),
@@ -163,10 +171,10 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   }
   function convertCard() {
     return h('section', { class: 'tcard convert' }, h('h2', null, 'Format du topo'),
-      h('p', null, 'Ce topo est au format hérité : un seul site, implicite, dont les métadonnées sont dans topo.yaml. Pour décrire plusieurs sites, convertissez-le au format à sites.'),
+      h('p', null, 'Ce topo est dans l\'ancien format : il n\'a qu\'un seul site. Pour en décrire plusieurs, convertissez-le.'),
       h('div', { class: 'convertacts' },
         h('button', { class: 'btn primary', id: 'convert', onclick: async () => {
-          const sl = await convertFlow({ isDirty: dirty });
+          const sl = await convertFlow({ isDirty: () => false });
           if (sl) { dropGuard(); location.href = siteURL(sl); }
         } }, 'Convertir au format à sites'),
         h('span', { class: 'note' }, 'Le plan est montré avant toute modification ; rien n\'est converti sans votre accord.')));
@@ -187,115 +195,113 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     }, 250);
   }
   function descriptionCard() {
-    const ta = h('textarea', { class: 'mdedit', id: 'f-sdescription', value: F.description, spellcheck: true, disabled: implicit(), 'aria-label': 'Description du site (Markdown)', placeholder: 'Présentation du site, en Markdown…',
+    const ta = h('textarea', { class: 'mdedit', id: 'f-sdescription', value: F.description, spellcheck: true, disabled: implicit(), 'aria-label': 'Description du site', placeholder: 'Présentez le site : l\'ambiance, le rocher, les conseils…',
       oninput: () => { F.description = ta.value; changed(); schedulePreview(); } });
     el.preview = h('div', { class: 'mdprev', 'aria-label': 'Aperçu de la description' });
     return h('section', { class: 'tcard intro' }, h('h2', null, 'Description'),
-      implicit() ? convertNote() : h('p', { class: 'note' }, 'Markdown ; mêmes règles de liens que le site (http, https, mailto ; le HTML brut est ignoré). Affichée sur la page du site et dans le PDF.'),
+      implicit() ? convertNote() : h('p', { class: 'note' }, 'Affichée sur la page du site et dans le PDF.'),
+      implicit() ? null : mdToolbar(ta, () => {}),
       h('div', { class: 'mdsplit' }, ta, el.preview));
   }
 
   function buildBody() {
     errEls.length = 0;
     el.body.replaceChildren(
-      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), locationCard(), panoramaCard(), dangerCard()),
+      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(),
+        moreFold('Position, panorama, suppression…', 'site.more', 'Lieu sur la carte, vue d\'ensemble et suppression du site.', locationCard(), panoramaCard(), dangerCard())),
       descriptionCard());
     schedulePreview();
   }
 
+  // ----- enregistrement automatique (voir autosave.js) -----
+  // Les champs invalides gardent leur dernière valeur enregistrée : le reste de la page s'enregistre quand même.
+  function snapshot() {
+    const f = { ...F }, problems = Object.values(errs);
+    if (errs.name) f.name = savedF.name;
+    if (errs.lat || errs.lon) { f.lat = savedF.lat; f.lon = savedF.lon; }
+    const body = bodyFrom(f);
+    return { key: JSON.stringify(body), body, problems, f };
+  }
+  async function send(snap, o) {
+    sending = true; seq++;
+    try {
+      const m = await api(siteAPI(slug), { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!(o && o.keepalive), body: JSON.stringify({ mtime, ...snap.body }) });
+      mtime = m.mtime; meta = { ...meta, name: m.name, mtime: m.mtime };
+      savedKey = snap.key; savedF = snap.f; savedJSON = JSON.stringify(snap.f);
+      setBanner('');
+      refreshTopo().catch(() => {}); // nom du site dans les listes
+      api('/api/workspace').then(w => { WS = w; }).catch(() => {});
+    } finally { sending = false; seq++; }
+  }
+  const AS = Autosave.create({
+    readOnly: implicit, snapshot, saved: () => savedKey, send,
+    onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok' && i.state !== 'ro', 'Informations', meta.name, 'Sites'); } },
+    onConflict: () => conflict(),
+  });
+
   // ----- en-tête et état -----
   function refreshUI() {
     PV.notify();
-    const d = dirty();
-    setStatus(el.status, implicit() ? 'ro' : saving ? 'saving' : d ? 'dirty' : 'ok');
-    const bad = Object.keys(errs).length > 0;
-    el.save.disabled = implicit() || saving || !d || bad || extChanged;
-    el.save.title = implicit() ? 'Lecture seule : convertissez le topo pour modifier le site' : bad ? 'Corrigez les champs en erreur' : 'Enregistrer (Ctrl+S)';
     el.undo.disabled = implicit() || !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
     el.redo.disabled = implicit() || !redoStack.length;
-    setTitle(d, 'Informations', meta.name, 'Sites');
     el.titleName.textContent = meta.name;
     const cn = $('.crumbbar li.lv-site .cname'); if (cn) cn.textContent = meta.name;
+    AS.touch();
   }
   function setBanner(msg, ...buttons) {
     el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, h('span', null, msg), ...buttons)] : []));
   }
-  function conflict(msg) {
-    setBanner(msg || 'Le fichier du site a été modifié sur le disque.',
-      h('button', { class: 'btn sm', id: 'site-reload', onclick: reloadFromDisk }, 'Recharger depuis le disque'),
-      h('button', { class: 'btn sm', onclick: () => setBanner('') }, 'Garder mon travail ouvert'));
-  }
-  function handleErr(e, what) {
-    if (e.status === 409) conflict(e.message); else toast(what + ' : ' + e.message, 'err');
+  // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (ni écrasement, ni boucle)
+  function conflict() {
+    el.banner.replaceChildren(Autosave.conflictBar('site', reloadFromDisk, keepMine));
+    refreshUI();
   }
   async function reloadFromDisk() {
-    if (dirty() && !confirm('Abandonner vos modifications non enregistrées et recharger le fichier ?')) return;
+    if (AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
+      body: [h('p', null, 'Vos modifications de ce site qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
     try {
       const m = await api(siteAPI(slug));
       await refreshTopo();
       adopt(m);
-      setBanner(''); buildBody(); validate(); refreshUI(); toast('Rechargé');
+      setBanner(''); AS.clearConflict(); buildBody(); validate(); refreshUI(); toast('Site rechargé');
     } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
   }
-  // modification externe : surveillance légère de la date du fichier (comme pour un secteur)
+  async function keepMine() {
+    let m;
+    try { m = await api(siteAPI(slug)); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
+    const lines = Autosave.diffFields(formFrom(m), F, { name: 'Nom', approach: 'Accès', warning: 'Interdiction', lat: 'Latitude', lon: 'Longitude', description: 'Description', panoImage: 'Image du panorama', panoCaption: 'Légende du panorama' });
+    if (!await Autosave.keepDialog(lines)) return;
+    mtime = m.mtime; savedKey = '';
+    setBanner(''); AS.clearConflict(); toast('Votre version remplace celle du disque');
+  }
+  // modification externe : surveillance légère de la date du fichier (sans jamais confondre avec nos propres enregistrements)
   async function pollExternal() {
-    if (saving || extChanged || document.hidden || implicit()) return;
+    if (document.hidden || implicit() || sending || AS.inConflict()) return;
+    const s0 = seq;
     try {
       const m = await api(siteAPI(slug));
-      if (m.mtime !== mtime && !saving) {
-        extChanged = true; refreshUI();
-        conflict('Le fichier du site a été modifié en dehors de l\'éditeur. L\'enregistrement est bloqué tant que vous n\'avez pas rechargé.');
-      }
+      if (sending || seq !== s0 || AS.inConflict()) return;
+      if (m.mtime !== mtime) AS.setConflict('Le site a été modifié en dehors de cet écran.');
     } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
   }
   setInterval(pollExternal, 4000);
   window.addEventListener('focus', pollExternal);
 
-  // Contenu de la page tel qu'envoyé à l'enregistrement (sans la date) : sert aussi à l'aperçu PDF du brouillon.
-  function draftBody() {
-    return {
-      name: F.name, description: F.description, approach: F.approach, warning: F.warning,
-      location: F.lat.trim() !== '' ? { lat: parseCoord(F.lat), lon: parseCoord(F.lon) } : null,
-      panorama: F.panoImage ? { image: F.panoImage, caption: F.panoCaption } : null,
-    };
-  }
+  const draftBody = () => bodyFrom(F);
   function pvDraft() {
     if (implicit()) return {};
     if (Object.keys(errs).length) return null;
     return { site: { slug, ...draftBody() } };
   }
 
-  async function save() {
-    commit();
-    if (implicit() || saving || !dirty() || Object.keys(errs).length || extChanged) return;
-    saving = true; refreshUI();
-    try {
-      const m = await jsonPost(siteAPI(slug), { mtime, ...draftBody() });
-      saving = false;
-      adopt(m);
-      await refreshTopo(); // nom du site dans les listes
-      try { WS = await api('/api/workspace'); } catch (e) { /* ignoré */ }
-      setBanner('');
-      buildBody(); validate(); refreshUI();
-      toast('Site enregistré');
-    } catch (e) { saving = false; handleErr(e, 'Enregistrement impossible'); refreshUI(); }
-  }
-
   // ----- navigation et clavier -----
-  function guard(href) {
-    commit();
-    if (!dirty()) return true;
-    dialog({ title: 'Quitter sans enregistrer ?', confirm: 'Quitter', danger: true,
-      body: [h('p', null, 'Des modifications du site ne sont pas enregistrées ; elles seraient perdues.')] }).then(r => { if (r) { dropGuard(); location.href = href; } });
-    return false;
-  }
-  const onBeforeUnload = ev => { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } };
-  const dropGuard = () => window.removeEventListener('beforeunload', onBeforeUnload);
-  window.addEventListener('beforeunload', onBeforeUnload);
+  const leave = Autosave.guardFor(AS, 'de ce site');
+  const guard = href => { commit(); return leave(href); };
+  const dropGuard = () => AS.drop();
   document.addEventListener('keydown', ev => {
     if (document.querySelector('.modal')) return;
     const mod = ev.ctrlKey || ev.metaKey;
-    if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); save(); return; }
+    if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); commit(); AS.flush().then(ok => toast(ok ? 'Enregistré' : 'Pas enregistré : ' + (AS.reason() || 'voir le bandeau'), ok ? '' : 'warn')); return; }
     if (mod && !isTyping(ev.target) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
     if (mod && !isTyping(ev.target) && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); }
   });
@@ -304,18 +310,17 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   el.status = statusEl();
   el.undo = undoBtn(undo);
   el.redo = redoBtn(redo);
-  el.save = saveBtn(save);
   el.banner = h('div');
   el.body = h('div', { class: 'topobody sitebody' });
   app.replaceChildren(h('div', { class: 'shell' },
     appHeader({ active: 'sites', guard, status: el.status, undo: el.undo, redo: el.redo, web: previewSitePath(slug),
       crumbs: siteCrumbs(slug, meta.name, 'Informations'), crumbExtra: previewWith(slug, guard), tabs: siteTabs(slug, 'infos'), tabsLabel: 'Sections du site',
-      pv: PV.attach({ scope: () => 'front', draft: pvDraft }), save: el.save }),
+      pv: PV.attach({ scope: () => 'front', draft: pvDraft }) }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,
       topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
       sharedBanner(slug),
-      h('div', { class: 'pagehead lv-site' }, h('h1', null, lvChip('site'), el.titleName = h('span', { class: 'ptitle' }, meta.name))),
+      h('div', { class: 'pagehead lv-site' }, h('h1', null, el.titleName = h('span', { class: 'ptitle' }, meta.name))),
       el.body))));
   buildBody(); validate(); refreshUI();
   setTitle(false, 'Informations', meta.name, 'Sites');

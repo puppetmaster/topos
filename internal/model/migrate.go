@@ -43,6 +43,7 @@ type MigratePlan struct {
 
 	siteRel   string // sites/<slug>
 	topoData  []byte // nouveau topo.yaml
+	topoMTime int64  // date de topo.yaml au moment du plan : changée, la conversion est refusée (ErrConflict)
 	topoOld   []byte
 	siteData  []byte            // site.yaml
 	sectorOut map[string][]byte // ancien chemin relatif -> contenu réécrit (absent : déplacé tel quel)
@@ -153,7 +154,7 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 		if err := safefs.CheckNoSymlinks(root, f); err != nil {
 			return nil, err
 		}
-		doc, err := readDoc(filepath.Join(dir, filepath.FromSlash(f)), 0)
+		doc, _, err := readDoc(filepath.Join(dir, filepath.FromSlash(f)), 0)
 		if err != nil {
 			return nil, err
 		}
@@ -167,11 +168,12 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 			refd[rel(abs)] = true
 		}
 	}
-	topoDoc, err := readDoc(filepath.Join(dir, "topo.yaml"), 0)
+	topoDoc, topoMT, err := readDoc(filepath.Join(dir, "topo.yaml"), 0)
 	if err != nil {
 		return nil, err
 	}
-	if p.topoOld, err = os.ReadFile(filepath.Join(dir, "topo.yaml")); err != nil {
+	p.topoMTime = topoMT
+	if p.topoOld, _, err = ReadFileStable(filepath.Join(dir, "topo.yaml")); err != nil {
 		return nil, err
 	}
 	top := topoDoc.Content[0]
@@ -415,7 +417,7 @@ func (p *MigratePlan) Apply() (err error) {
 		}
 	}
 	// topo.yaml : sans location, panorama ni sectors (ancienne version dans topo.yaml.bak)
-	if _, err := writeBytes(filepath.Join(p.Dir, "topo.yaml"), p.topoData); err != nil {
+	if _, err := writeBytes(filepath.Join(p.Dir, "topo.yaml"), p.topoData, p.topoMTime); err != nil {
 		return err
 	}
 	undo = append(undo, func() { _ = safefs.WriteFile(root, "topo.yaml", p.topoOld, 0o644) })

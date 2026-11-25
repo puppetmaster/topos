@@ -253,7 +253,7 @@ func EditYAMLFile(path string, modTime int64, edit func(root *yaml.Node), valid 
 	if modTime == 0 {
 		return 0, ErrConflict
 	}
-	doc, err := readDoc(path, modTime)
+	doc, base, err := readDoc(path, modTime)
 	if err != nil {
 		return 0, err
 	}
@@ -267,9 +267,9 @@ func EditYAMLFile(path string, modTime int64, edit func(root *yaml.Node), valid 
 		return 0, err
 	}
 	if string(before) == string(after) {
-		return st.ModTime().UnixNano(), nil
+		return base, nil // date du contenu lu
 	}
-	return writeBytes(path, after)
+	return writeBytes(path, after, base)
 }
 
 // SetTopoTheme règle la clé `theme:` de topo.yaml (commentaires conservés,
@@ -282,7 +282,7 @@ func SetTopoTheme(topoDir, value string, modTime int64, prepare func() (undo fun
 	if modTime == 0 {
 		return 0, ErrConflict
 	}
-	doc, err := readDoc(p, modTime)
+	doc, base, err := readDoc(p, modTime)
 	if err != nil {
 		return 0, err
 	}
@@ -295,7 +295,7 @@ func SetTopoTheme(topoDir, value string, modTime int64, prepare func() (undo fun
 	if err != nil {
 		return 0, err
 	}
-	mt, err := writeBytes(p, after)
+	mt, err := writeBytes(p, after, base)
 	if err != nil {
 		if undo != nil {
 			undo()

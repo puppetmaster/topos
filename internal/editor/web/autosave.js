@@ -1,0 +1,189 @@
+'use strict';
+/* Enregistrement automatique, commun à toutes les pages d'édition (secteur, informations du site,
+   informations du topo, apparence). Chargé après edit.js, avant les pages.
+
+   Une page décrit son état par Autosave.create({ snapshot, saved, send, onState, readOnly }) :
+   - snapshot() : { key, problems } — key est le texte (JSON) de ce qui serait écrit ; problems la liste des
+     raisons pour lesquelles une partie de la page ne peut pas être enregistrée pour l'instant (champ
+     invalide, tracé à un seul point…). La page y remplace ces parties par leur dernière valeur enregistrée :
+     le reste s'enregistre quand même, jamais un état invalide ;
+   - saved() : la clé de ce que le serveur a déjà ;
+   - send(snap, { keepalive }) : écrit snap (POST) et, en cas de succès, mémorise sa clé (jamais celle de l'état
+     courant : la page a pu changer pendant l'envoi). Une erreur porte .status (409 : fichier changé ailleurs) ;
+   - onState(info) : { state, text } à afficher (voir STATUS_TEXT dans edit.js).
+
+   Règles : ~1 s après la dernière modification (10 s au plus pendant une saisie continue) ; tout de suite
+   (flush) au changement de page, de voie ou d'onglet, au passage en arrière-plan et à la fermeture
+   (requête « keepalive » : elle survit à la page tant qu'elle tient dans 64 Ko) ; une seule requête à la fois,
+   les modifications arrivées entre-temps sont fusionnées dans la suivante ; serveur injoignable : nouveaux
+   essais espacés (2, 4, 8, 15 s), rien n'est perdu tant que la page est ouverte ; conflit (409) : plus aucun
+   enregistrement jusqu'au choix de l'utilisateur ; refus du serveur (400) : la même version n'est pas
+   renvoyée en boucle. */
+const Autosave = (function () {
+  const DELAY = 1000, MAXWAIT = 10000, KEEPALIVE_MAX = 55000, RETRY = [2000, 4000, 8000, 15000];
+
+  function create(cfg) {
+    let timer = 0, firstTouch = 0, loop = null, again = false, saving = false, inflight = null;
+    let conflict = null, paused = 0, offline = null, refused = null, dropped = false;
+    const stats = { requests: 0 };
+    const inert = () => !!(cfg.readOnly && cfg.readOnly());
+
+    function info(snap0) {
+      if (inert()) return { state: 'ro', text: 'Lecture seule' };
+      if (conflict) return { state: 'conflict', text: 'Conflit : modifié ailleurs' };
+      if (saving) return { state: 'saving', text: 'Enregistrement…' };
+      const snap = snap0 || cfg.snapshot();
+      if (offline) return { state: 'offline', text: 'Non enregistré : serveur injoignable (nouvel essai dans ' + Math.ceil(offline.in / 1000) + ' s)' };
+      if (refused && refused.key === snap.key) return { state: 'blocked', text: 'Non enregistré : ' + refused.msg };
+      if (snap.problems.length) return { state: 'blocked', text: 'Non enregistré : ' + snap.problems[0] };
+      if (snap.key !== cfg.saved()) return { state: 'pending', text: 'Enregistrement…' };
+      return { state: 'ok', text: 'Enregistré' };
+    }
+    const emit = snap => { const i = info(snap); api.state = i; if (cfg.onState) cfg.onState(i); return i; };
+
+    function schedule() {
+      const now = Date.now();
+      if (!firstTouch) firstTouch = now;
+      clearTimeout(timer);
+      timer = setTimeout(() => { run(); }, Math.max(0, Math.min(DELAY, firstTouch + MAXWAIT - now)));
+    }
+
+    async function step() {
+      clearTimeout(timer); timer = 0; firstTouch = 0;
+      if (inert() || conflict || paused) return;
+      const snap = cfg.snapshot();
+      if (snap.key === cfg.saved() || (refused && refused.key === snap.key)) return;
+      saving = true; inflight = snap.key; stats.requests++; emit();
+      try {
+        await cfg.send(snap, { keepalive: snap.key.length < KEEPALIVE_MAX });
+        offline = null; refused = null;
+      } catch (e) {
+        if (e && e.status === 409) { conflict = e.message || 'Le fichier a changé ailleurs.'; if (cfg.onConflict) cfg.onConflict(conflict); }
+        else if (e && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) refused = { key: snap.key, msg: (e.message || 'refusé par le serveur') };
+        else {
+          const n = offline ? offline.n + 1 : 1, wait = RETRY[Math.min(n - 1, RETRY.length - 1)];
+          if (offline) clearInterval(offline.tick);
+          offline = { n, in: wait, tick: 0, msg: e && e.message };
+          const t0 = Date.now();
+          offline.tick = setInterval(() => { if (offline) { offline.in = Math.max(0, wait - (Date.now() - t0)); emit(); } }, 1000);
+          clearTimeout(timer); timer = setTimeout(() => { if (offline) clearInterval(offline.tick); run(); }, wait);
+        }
+      } finally { saving = false; inflight = null; emit(); }
+    }
+    function run() {
+      if (loop) { again = true; return loop; }
+      loop = (async () => {
+        try { do { again = false; await step(); } while (again); } finally { loop = null; emit(); }
+      })();
+      return loop;
+    }
+
+    const api = {
+      state: { state: 'ok', text: 'Enregistré' }, stats,
+      /* la page a changé (ou peut-être changé) : planifie l'enregistrement et met l'état à jour */
+      touch() {
+        if (inert() || dropped) return emit();
+        const snap = cfg.snapshot();
+        if (snap.key !== cfg.saved() && !conflict && !paused && !offline && !(refused && refused.key === snap.key)) schedule();
+        return emit(snap);
+      },
+      /* enregistre tout de suite ; résout vrai si tout est enregistré (rien en attente, rien d'impossible) */
+      async flush() {
+        clearTimeout(timer); timer = 0; firstTouch = 0;
+        if (offline) { clearInterval(offline.tick); offline = null; }
+        for (let i = 0; i < 4; i++) {
+          await run();
+          const snap = cfg.snapshot();
+          if (snap.key === cfg.saved() || conflict || paused || (refused && refused.key === snap.key) || offline) break;
+        }
+        emit();
+        return api.ok();
+      },
+      ok() {
+        if (inert()) return true;
+        if (conflict || offline) return false;
+        const snap = cfg.snapshot();
+        return !snap.problems.length && snap.key === cfg.saved() && !(refused && refused.key === snap.key);
+      },
+      /* reste-t-il quelque chose de non enregistré (en attente, en cours ou impossible) ? */
+      hasUnsaved() {
+        if (inert()) return false;
+        const snap = cfg.snapshot();
+        return snap.key !== cfg.saved() || snap.problems.length > 0 || saving;
+      },
+      /* raison lisible de ce qui ne s'enregistre pas (chaîne vide si rien) */
+      reason() { const i = info(); return i.state === 'ok' || i.state === 'pending' || i.state === 'saving' ? '' : i.text.replace(/^Non enregistré : /, ''); },
+      /* au départ : reste-t-il du non enregistrable (à signaler) ? Lance l'envoi de ce qui peut l'être. */
+      leaving() {
+        if (inert() || dropped) return false;
+        if (!conflict && !paused) { clearTimeout(timer); run(); }
+        const snap = cfg.snapshot();
+        if (conflict || offline || snap.problems.length) return true;
+        if (refused && refused.key === snap.key) return true;
+        if (inflight !== null && inflight !== snap.key) return true; // envoi en cours d'une version plus ancienne : la suite n'aurait plus le temps de partir
+        return (saving || snap.key !== cfg.saved()) && snap.key.length >= KEEPALIVE_MAX; // trop gros pour survivre à la page
+      },
+      pause() { paused++; },
+      resume() { if (paused) paused--; if (!paused) api.touch(); },
+      /* conflit réglé par l'utilisateur : reprend l'enregistrement (après Recharger ou Garder ma version) */
+      clearConflict() { conflict = null; refused = null; if (offline) { clearInterval(offline.tick); offline = null; } api.touch(); },
+      inConflict: () => !!conflict,
+      /* un conflit découvert ailleurs qu'à l'enregistrement (le fichier a changé pendant l'édition) */
+      setConflict(msg) { if (conflict) return; clearTimeout(timer); conflict = msg || 'Le fichier a changé ailleurs.'; if (cfg.onConflict) cfg.onConflict(conflict); emit(); },
+      /* plus aucun avertissement ni envoi (navigation décidée par l'utilisateur) */
+      drop() { dropped = true; clearTimeout(timer); },
+    };
+    // arrière-plan, fermeture : on envoie sans attendre
+    document.addEventListener('visibilitychange', () => { if (document.hidden && !dropped) api.leaving(); });
+    window.addEventListener('pagehide', () => { if (!dropped) api.leaving(); });
+    window.addEventListener('beforeunload', ev => { if (api.leaving()) { ev.preventDefault(); ev.returnValue = ''; } });
+    window.addEventListener('online', () => { if (offline) { clearTimeout(timer); clearInterval(offline.tick); offline = null; run(); } });
+    return api;
+  }
+
+  /* Garde de navigation d'une page : renvoie guard(href) -> bool pour les liens internes. Tout est enregistré
+     d'abord ; s'il reste du non enregistrable, l'utilisateur choisit de rester ou de quitter. */
+  function guardFor(as, what) {
+    return href => {
+      if (!as.hasUnsaved()) return true;
+      as.flush().then(async ok => {
+        if (ok) { as.drop(); location.href = href; return; }
+        const why = as.reason();
+        const r = await dialog({ title: 'Quitter sans tout enregistrer ?', confirm: 'Quitter quand même', danger: true,
+          body: [h('p', null, 'Une partie des modifications ' + what + ' n\'est pas enregistrée' + (why ? ' : ' + why + '.' : '.'))] });
+        if (r) { as.drop(); location.href = href; }
+      });
+      return false;
+    };
+  }
+
+  /* Bandeau de conflit : « Ce <quoi> a changé ailleurs » + Recharger / Garder ma version. */
+  function conflictBar(what, onReload, onKeep) {
+    return h('div', { class: 'banner conflict', role: 'alert' },
+      h('span', null, h('strong', null, 'Ce ' + what + ' a changé ailleurs.'), ' L\'enregistrement automatique est suspendu : rien n\'est écrasé tant que vous n\'avez pas choisi.'),
+      h('button', { class: 'btn sm', id: 'conflict-reload', onclick: onReload }, 'Recharger'),
+      h('button', { class: 'btn sm', id: 'conflict-keep', onclick: onKeep }, 'Garder ma version'));
+  }
+
+  /* « Garder ma version » : montre ce que le disque contient de différent (lignes) et demande confirmation. */
+  async function keepDialog(lines) {
+    return dialog({ title: 'Garder votre version ?', confirm: 'Remplacer par ma version', danger: true, wide: true,
+      body: [h('p', null, 'La version qui est sur le disque sera remplacée par la vôtre. Voici ce qui est différent :'),
+        lines.length ? h('ul', { class: 'difflist' }, lines.slice(0, 40).map(x => h('li', null, x))) : h('p', { class: 'note' }, 'Aucune différence visible : seule la date du fichier a changé.'),
+        lines.length > 40 ? h('p', { class: 'note' }, '… et ' + (lines.length - 40) + ' autres différences.') : null].filter(Boolean) });
+  }
+
+  /* Différences champ par champ entre deux objets simples (disque, ma version), libellés dans labels. */
+  function diffFields(disk, mine, labels) {
+    const out = [];
+    for (const [k, label] of Object.entries(labels)) {
+      const a = JSON.stringify(disk[k]), b = JSON.stringify(mine[k]);
+      if (a === b) continue;
+      const show = v => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s == null || s === '' ? '(vide)' : (s.length > 60 ? s.slice(0, 57) + '…' : s); };
+      out.push(label + ' : sur le disque « ' + show(disk[k]) + ' », chez vous « ' + show(mine[k]) + ' »');
+    }
+    return out;
+  }
+
+  return { create, guardFor, conflictBar, keepDialog, diffFields, DELAY, MAXWAIT, KEEPALIVE_MAX };
+})();

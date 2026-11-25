@@ -46,6 +46,7 @@ type topoView struct {
 	loadMu      sync.Mutex
 	cachedTopo  *model.Topo
 	cachedTheme *theme.Theme
+	themeMT     int64    // date du fichier du thème local au chargement (0 : aucun), relevée avant la lecture
 	lastSites   []string // sites du topo au dernier chargement réussi
 
 	// tailles de texte du thème, mises à jour à chaque reconstruction :
@@ -64,6 +65,13 @@ type topoView struct {
 	pdfPath string
 }
 
+// themeDate : date du fichier du thème local d'où vient le thème chargé (0 : aucun).
+func (v *topoView) themeDate() int64 {
+	v.loadMu.Lock()
+	defer v.loadMu.Unlock()
+	return v.themeMT
+}
+
 func (v *topoView) themeText() (theme.Text, bool) {
 	v.textMu.RLock()
 	defer v.textMu.RUnlock()
@@ -79,12 +87,11 @@ func (v *topoView) setThemeText(t theme.Text) {
 	v.textMu.Unlock()
 }
 
-// invalidate décharge le cache Topo/Theme (et ferme le thème chargé).
+// invalidate décharge le cache. Le thème n'est pas fermé ici : une construction ou un
+// aperçu en cours peut encore le lire (les enregistrements automatiques invalident
+// souvent) ; ses descripteurs (os.Root) sont rendus quand plus rien ne l'utilise.
 func (v *topoView) invalidate() {
 	v.loadMu.Lock()
-	if v.cachedTheme != nil {
-		_ = v.cachedTheme.Close()
-	}
 	v.cachedTopo, v.cachedTheme = nil, nil
 	v.loadMu.Unlock()
 }
@@ -169,24 +176,27 @@ func isFile(p string) bool {
 func (s *Server) loadView(v *topoView) (*model.Topo, *theme.Theme, error) {
 	v.loadMu.Lock()
 	if v.cachedTopo != nil && v.cachedTheme != nil {
-		t, th := v.cachedTopo, v.cachedTheme
-		v.loadMu.Unlock()
-		return t, th, nil
+		// Un fichier modifié depuis sa lecture (hors de l'éditeur, ou lecture qui a
+		// croisé une écriture) rend le cache faux : on recharge. Les dates renvoyées
+		// aux clients sont celles du contenu chargé, jamais relevées après coup.
+		if !v.cachedTopo.Stale() && themeFileMTime(v.cachedTopo) == v.themeMT {
+			t, th := v.cachedTopo, v.cachedTheme
+			v.loadMu.Unlock()
+			return t, th, nil
+		}
+		v.cachedTopo, v.cachedTheme = nil, nil // thème non fermé : voir invalidate
 	}
 	v.loadMu.Unlock()
 	dir := s.topoDirOf(v.key)
 	var d *model.Draft
 	if v.provisional != "" {
-		name := v.provisional
-		if ss := s.siteSummary(v.provisional); ss != nil && ss.Name != "" {
-			name = ss.Name
-		}
-		d = &model.Draft{TopoYAML: []byte("title: " + yamlQuote(name) + "\nsubtitle: Aperçu provisoire (aucun topo n'utilise ce site)\nsites: [" + v.provisional + "]\n")}
+		d = &model.Draft{TopoYAML: s.provisionalTopoYAML(v.provisional)}
 	}
 	t, err := model.LoadDraft(dir, d)
 	if err != nil {
 		return nil, nil, err
 	}
+	themeMT := themeFileMTime(t) // avant la lecture du thème
 	th, err := theme.Load(t.Dir, t.Theme, s.opts.AllowExternalTheme)
 	if err != nil {
 		return nil, nil, err
@@ -196,11 +206,9 @@ func (s *Server) loadView(v *topoView) (*model.Topo, *theme.Theme, error) {
 		_ = th.Close()
 		t, th = v.cachedTopo, v.cachedTheme
 	} else {
-		if v.cachedTheme != nil {
-			_ = v.cachedTheme.Close()
-		}
 		v.cachedTopo = t
 		v.cachedTheme = th
+		v.themeMT = themeMT
 		v.lastSites = v.lastSites[:0]
 		for _, st := range t.Sites {
 			v.lastSites = append(v.lastSites, st.Slug)
@@ -208,6 +216,29 @@ func (s *Server) loadView(v *topoView) (*model.Topo, *theme.Theme, error) {
 	}
 	v.loadMu.Unlock()
 	return t, th, nil
+}
+
+// themeFileMTime : date du fichier du thème local du topo (0 : thème embarqué ou absent).
+func themeFileMTime(t *model.Topo) int64 {
+	tg := theme.Resolve(t.Dir, t.Theme)
+	if tg.Mode != theme.ModeLocal || tg.File == "" {
+		return 0
+	}
+	if st, err := os.Stat(tg.File); err == nil {
+		return st.ModTime().UnixNano()
+	}
+	return 0
+}
+
+// provisionalTopoYAML : topo.yaml (en mémoire) du topo provisoire qui montre un site qu'aucun
+// topo n'utilise. Tout chargement de cette vue, aperçu PDF d'un brouillon compris, le
+// passe à LoadDraft : le dossier du topo provisoire n'existe pas sur le disque.
+func (s *Server) provisionalTopoYAML(site string) []byte {
+	name := site
+	if ss := s.siteSummary(site); ss != nil && ss.Name != "" {
+		name = ss.Name
+	}
+	return []byte("title: " + yamlQuote(name) + "\nsubtitle: Aperçu provisoire (aucun topo n'utilise ce site)\nsites: [" + site + "]\n")
 }
 
 func yamlQuote(s string) string { return strconv.Quote(s) } // une chaîne entre guillemets doubles est un scalaire YAML valide
@@ -225,7 +256,7 @@ func (s *Server) siteSummary(slug string) *model.SiteSummary {
 func (s *Server) workspace() (*model.Workspace, error) {
 	s.wsMu.Lock()
 	defer s.wsMu.Unlock()
-	if s.ws != nil {
+	if s.ws != nil && !s.ws.Stale() {
 		return s.ws, nil
 	}
 	ws, err := model.OpenWorkspace(s.dir)
@@ -374,16 +405,45 @@ func (s *Server) requestBuild(v *topoView) {
 	s.markDirty(v.key)
 }
 
+// markDirty demande une reconstruction sans attendre (première demande de la page web ou du PDF).
 func (s *Server) markDirty(keys ...string) {
 	s.dirtyMu.Lock()
 	for _, k := range keys {
 		s.dirty[k] = true
+		s.urgent[k] = true
 	}
 	s.dirtyMu.Unlock()
+	s.poke()
+}
+
+// markDirtySoft demande une reconstruction après un changement de fichier : elle attend
+// que les écritures se calment (Options.BuildQuiet), pour ne pas être relancée à chaque
+// enregistrement automatique.
+func (s *Server) markDirtySoft(keys ...string) {
+	s.dirtyMu.Lock()
+	for _, k := range keys {
+		s.dirty[k] = true
+	}
+	s.lastSoft = time.Now()
+	s.dirtyMu.Unlock()
+	s.poke()
+}
+
+func (s *Server) poke() {
 	select {
 	case s.trigger <- struct{}{}:
 	default:
 	}
+}
+
+// quietWait renvoie le temps qu'il reste à attendre avant de reconstruire (0 : maintenant).
+func (s *Server) quietWait() time.Duration {
+	s.dirtyMu.Lock()
+	defer s.dirtyMu.Unlock()
+	if len(s.urgent) > 0 || s.opts.BuildQuiet <= 0 {
+		return 0
+	}
+	return max(0, s.opts.BuildQuiet-time.Since(s.lastSoft))
 }
 
 func (s *Server) takeDirty() []string {
@@ -394,6 +454,7 @@ func (s *Server) takeDirty() []string {
 		keys = append(keys, k)
 	}
 	s.dirty = map[string]bool{}
+	s.urgent = map[string]bool{}
 	return keys
 }
 
@@ -414,6 +475,9 @@ func previewIssues(t *model.Topo) []model.Issue {
 
 func (s *Server) rebuild(ctx context.Context, v *topoView) error {
 	err := s.rebuildSite(ctx, v)
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err() // construction abandonnée (un changement plus récent la remplace) : pas une erreur du topo
+	}
 	v.mu.Lock()
 	if err != nil {
 		v.buildErr = err.Error()
@@ -509,6 +573,19 @@ func (s *Server) buildLoop(ctx context.Context) {
 			return
 		case <-s.trigger:
 		}
+		// attend que les écritures se calment (enregistrement automatique : une rafale d'écritures = une construction)
+		for {
+			w := s.quietWait()
+			if w <= 0 {
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-s.trigger:
+			case <-time.After(w):
+			}
+		}
 		select { // regroupe les écritures successives
 		case <-ctx.Done():
 			return
@@ -518,20 +595,44 @@ func (s *Server) buildLoop(ctx context.Context) {
 		case <-s.trigger:
 		default:
 		}
-		for _, key := range s.takeDirty() {
-			if ctx.Err() != nil {
-				return
+		keys := s.takeDirty()
+		// un changement de fichier survenu pendant la construction l'abandonne : elle repart après le calme
+		bctx, cancel := context.WithCancel(ctx)
+		stop := make(chan struct{})
+		if s.opts.BuildQuiet > 0 {
+			go func() {
+				select {
+				case <-s.trigger:
+					cancel()
+				case <-stop:
+				case <-bctx.Done():
+				}
+			}()
+		}
+		for i, key := range keys {
+			if bctx.Err() != nil {
+				s.markDirtySoft(keys[i:]...)
+				break
 			}
 			if !s.topoKeyExists(key) {
 				continue
 			}
 			v := s.view(key)
-			if err := s.rebuild(ctx, v); err != nil {
+			if err := s.rebuild(bctx, v); err != nil {
+				if bctx.Err() != nil {
+					s.markDirtySoft(keys[i:]...)
+					break
+				}
 				s.logf("construction de %s : %v", key, err)
 			}
-			if s.opts.PDF {
-				s.rebuildPDF(ctx, v)
+			if s.opts.PDF && bctx.Err() == nil {
+				s.rebuildPDF(bctx, v)
 			}
+		}
+		close(stop)
+		cancel()
+		if ctx.Err() != nil {
+			return
 		}
 	}
 }
@@ -659,7 +760,7 @@ func (s *Server) watch(ctx context.Context) {
 			}
 		}
 		if len(rebuild) > 0 {
-			s.markDirty(rebuild...)
+			s.markDirtySoft(rebuild...)
 		}
 		// la liste des topos ou des sites a pu changer : les pages d'accueil le demandent
 		s.broadcast("workspace")
@@ -885,7 +986,7 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLibraryIndex(w http.ResponseWriter, r *http.Request) {
 	ws, err := s.workspace()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, scrubPaths(err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

@@ -1,8 +1,10 @@
 package theme
 
 import (
+	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -68,17 +70,43 @@ func TestDefaultThemeBands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// couleurs de référence du topo de Bouilland
+	// couleurs de référence du topo de Bouilland, sauf le texte des bandes 3 et 7 (noir : le blanc
+	// ne donnait que 1,6:1 et 2,9:1 ; chaque bande doit atteindre 4,5:1, WCAG AA)
 	want := map[string][2]string{
-		"2": {"#cfff88", "#000000"}, "3": {"#e7b9ff", "#ffffff"}, "4": {"#f1d750", "#000000"},
-		"5": {"#008000", "#ffffff"}, "6": {"#0055d4", "#ffffff"}, "7": {"#ff6600", "#ffffff"},
+		"2": {"#cfff88", "#000000"}, "3": {"#e7b9ff", "#000000"}, "4": {"#f1d750", "#000000"},
+		"5": {"#008000", "#ffffff"}, "6": {"#0055d4", "#ffffff"}, "7": {"#ff6600", "#000000"},
 		"8": {"#800000", "#ffffff"}, "9": {"#720072", "#ffffff"}, "?": {"#cccccc", "#000000"},
 	}
 	for b, w := range want {
 		if th.BandColor(b) != w[0] || th.BandText(b) != w[1] {
 			t.Errorf("bande %s = %s/%s, want %s/%s", b, th.BandColor(b), th.BandText(b), w[0], w[1])
 		}
+		if r := contrastRatio(th.BandColor(b), th.BandText(b)); r < 4.5 {
+			t.Errorf("bande %s : contraste %.2f:1 (4,5:1 au moins)", b, r)
+		}
 	}
+}
+
+// contrastRatio : rapport de contraste WCAG de deux couleurs « #rrggbb ».
+func contrastRatio(a, b string) float64 {
+	lum := func(h string) float64 {
+		var c [3]float64
+		for i := range c {
+			v, _ := strconv.ParseInt(h[1+2*i:3+2*i], 16, 32)
+			f := float64(v) / 255
+			if f <= 0.03928 {
+				c[i] = f / 12.92
+			} else {
+				c[i] = math.Pow((f+0.055)/1.055, 2.4)
+			}
+		}
+		return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2]
+	}
+	x, y := lum(a), lum(b)
+	if x < y {
+		x, y = y, x
+	}
+	return (x + 0.05) / (y + 0.05)
 }
 
 func TestUserThemeOverridesOneBand(t *testing.T) {

@@ -398,7 +398,7 @@ func cmdServe(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	return editor.Serve(ctx, editor.Options{
-		Dir: dirArg(pos), Addr: *addr, PDF: *doPDF,
+		Dir: dirArg(pos), Addr: *addr, PDF: *doPDF, BuildQuiet: 5 * time.Second,
 		AllowExternalTheme: *allowExt, AllowedHosts: hosts, TypstTimeout: *typstTimeout,
 		Logf: func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) },
 		Ready: func(editorAddr, previewAddr, token string) {

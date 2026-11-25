@@ -36,21 +36,23 @@ function sv(tag, attrs, ...kids) {
 // d'aperçu) est automatiquement préfixé par /api/t/<topo>/… : les pages ne connaissent que les anciennes adresses.
 const CTX = { topo: null };
 const NO_CTX = /^\/api\/(workspace|library\/|preview\/)/;
+const ctxURL = url => (CTX.topo && url.startsWith('/api/') && !NO_CTX.test(url) ? '/api/t/' + encodeURIComponent(CTX.topo) + url.slice(4) : url);
 async function api(url, opts) {
-  if (CTX.topo && url.startsWith('/api/') && !NO_CTX.test(url)) url = '/api/t/' + encodeURIComponent(CTX.topo) + url.slice(4);
-  const r = await fetch(url, opts);
+  const r = await fetch(ctxURL(url), opts);
   let j = null;
   try { j = await r.json(); } catch (e) { /* corps non JSON */ }
   if (!r.ok) throw Object.assign(new Error((j && j.error) || r.statusText), { status: r.status });
   return j;
 }
 
-function toast(msg, kind) {
+// action (facultative) : { label, onclick } : un bouton dans le message (« Annuler »), qui le laisse plus longtemps.
+function toast(msg, kind, action) {
   let box = $('#toasts');
   if (!box) { box = h('div', { id: 'toasts', 'aria-live': 'polite' }); document.body.append(box); }
   const t = h('div', { class: 'toast ' + (kind || '') }, msg);
+  if (action) t.append(' ', h('button', { type: 'button', class: 'toastbtn', onclick: () => { t.remove(); action.onclick(); } }, action.label));
   box.append(t);
-  setTimeout(() => t.remove(), kind === 'err' ? 7000 : 2600);
+  setTimeout(() => t.remove(), kind === 'err' ? 7000 : action ? 8000 : 2600);
 }
 
 const isTyping = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -93,7 +95,7 @@ function lvIcon(level) {
     LEVELS[level].paths.map(d => sv('path', { d })));
 }
 // Pastille de niveau : icône + mot (« Topo », « Site », « Secteur »).
-const lvChip = level => h('span', { class: 'lvchip lv-' + level }, lvIcon(level), h('span', null, LEVELS[level].word));
+const lvChip = level => h('span', { class: 'lvchip lv-' + level }, lvIcon(level), h('span', { class: 'lvword' }, LEVELS[level].word));
 // Logo de l'application : un rond bleu et une voie (comme l'icône de l'onglet).
 const logo = () => sv('svg', { class: 'logo', viewBox: '0 0 32 32', width: 24, height: 24, 'aria-hidden': 'true', focusable: 'false' },
   sv('circle', { cx: 16, cy: 16, r: 15, fill: 'currentColor' }),
@@ -105,7 +107,7 @@ const setTitle = (dirty, ...parts) => { document.title = (dirty ? '● ' : '') +
 function crumbBar(items, guard, extra) {
   const lis = items.map((it, i) => {
     const last = i === items.length - 1;
-    const inner = [it.level ? lvChip(it.level) : null, h('span', { class: 'cname' }, it.label)];
+    const inner = [it.level ? lvChip(it.level) : null, it.node || h('span', { class: 'cname' }, it.label)];
     return h('li', { class: 'crumb' + (it.level ? ' lv-' + it.level : '') }, last || !it.href ? h('span', { 'aria-current': last ? 'page' : null }, ...inner)
       : h('a', { href: it.href, onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, ...inner));
   });
@@ -119,6 +121,52 @@ function tabBar(t, label, guard) {
 }
 
 // ---------- composants communs : boutons, état, en-tête, menu, aide ----------
+// Barre de mise en forme d'un champ de texte (Gras, Italique, Lien, Liste) : écrit la syntaxe pour vous, sans qu'il faille la
+// connaître. Ctrl+B et Ctrl+I marchent aussi. ta : le <textarea> ; after() : à appeler après chaque changement du texte.
+function mdToolbar(ta, after) {
+  const apply = fn => { ta.focus(); fn(ta); ta.dispatchEvent(new Event('input', { bubbles: true })); if (after) after(); };
+  const wrap = (a, b, ph) => apply(t => {
+    const s = t.selectionStart, e = t.selectionEnd, sel = t.value.slice(s, e) || ph;
+    t.setRangeText(a + sel + b, s, e, 'select');
+    t.setSelectionRange(s + a.length, s + a.length + sel.length);
+  });
+  const link = () => apply(t => {
+    const s = t.selectionStart, e = t.selectionEnd, sel = t.value.slice(s, e) || 'texte du lien';
+    const url = 'https://';
+    t.setRangeText('[' + sel + '](' + url + ')', s, e, 'end');
+    const u = s + sel.length + 3; t.setSelectionRange(u, u + url.length);
+  });
+  const list = () => apply(t => {
+    const s = t.value.lastIndexOf('\n', t.selectionStart - 1) + 1; let e = t.value.indexOf('\n', t.selectionEnd); if (e < 0) e = t.value.length;
+    const lines = t.value.slice(s, e).split('\n').map(l => (/^\s*[-*] /.test(l) ? l : '- ' + l));
+    t.setRangeText(lines.join('\n'), s, e, 'select');
+  });
+  const btn = (label, title, fn, cls) => h('button', { type: 'button', class: 'btn sm mdbtn ' + (cls || ''), title, 'aria-label': title, onclick: fn }, label);
+  ta.addEventListener('keydown', ev => {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'b') { ev.preventDefault(); wrap('**', '**', 'texte en gras'); } else if (k === 'i') { ev.preventDefault(); wrap('*', '*', 'texte en italique'); }
+  });
+  return h('div', { class: 'mdtools', role: 'toolbar', 'aria-label': 'Mise en forme du texte' },
+    btn('Gras', 'Gras (Ctrl+B)', () => wrap('**', '**', 'texte en gras'), 'b'), btn('Italique', 'Italique (Ctrl+I)', () => wrap('*', '*', 'texte en italique'), 'i'),
+    btn('Lien', 'Insérer un lien', link), btn('Liste', 'Mettre en liste à puces', list),
+    infoTip('Écrivez comme dans un message. Choisissez un mot puis cliquez sur Gras, Italique ou Lien ; Liste met une puce devant chaque ligne. Seuls les liens http, https et mailto sont gardés ; le reste du code est ignoré.', 'Aide sur la mise en forme'));
+}
+
+// Petit « i » : un clic (ou Entrée) montre une phrase de détail technique, un autre clic ou Échap la referme.
+// Sert à garder les noms de fichiers et de champs hors de l'écran principal.
+function infoTip(text, label) {
+  const pop = h('span', { class: 'tip', role: 'note', hidden: true }, text);
+  const b = h('button', { type: 'button', class: 'infobtn', 'aria-label': label || 'Détail technique', 'aria-expanded': 'false',
+    onclick: ev => { ev.stopPropagation(); const opening = pop.hidden; closeTips(); pop.hidden = !opening; b.setAttribute('aria-expanded', String(opening)); } }, 'i');
+  return h('span', { class: 'tipwrap' }, b, pop);
+}
+function closeTips() {
+  for (const p of document.querySelectorAll('.tip:not([hidden])')) { p.hidden = true; const b = p.previousSibling; if (b && b.setAttribute) b.setAttribute('aria-expanded', 'false'); }
+}
+document.addEventListener('click', closeTips);
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeTips(); });
+
 // Bouton icône + libellé. Le libellé se replie (CSS, classes c1…c4 : voir « .apphead » dans edit.css) quand
 // l'en-tête est étroit ; le nom accessible et l'infobulle restent. o : { title, id, c, disabled, onclick }.
 function ibtn(ico, label, o) {
@@ -131,34 +179,52 @@ function ilink(ico, label, href, o) {
   return h('a', { class: 'btn ib ' + (o.c || ''), href, target: '_blank', rel: 'noopener', title: o.title || label, 'aria-label': label + ' (nouvel onglet)' },
     h('span', { class: 'ico', 'aria-hidden': 'true' }, ico), h('span', { class: 'lb' }, label));
 }
-const webLink = path => ilink('↗', 'Voir la page web', previewURL(path), { c: 'c2', title: 'Voir la page web du topo dans un nouvel onglet' });
-const pdfLink = () => (topo && topo.pdf && CTX.topo ? ilink('⤓', 'Télécharger le PDF', previewURL('/topo.pdf'), { c: 'c2', title: 'Télécharger le PDF du topo' }) : null);
 // Indicateur d'état : texte complet, version courte et simple pastille selon la largeur (CSS) ; lu en entier par les lecteurs d'écran.
+// Enregistrement automatique : « Enregistré », « Enregistrement… », « Non enregistré : raison » (voir autosave.js).
 const STATUS_TEXT = {
   dirty: ['●', 'Modifications non enregistrées', 'Non enregistré'],
   ok: ['✓', 'Enregistré', 'Enregistré'],
   saving: ['…', 'Enregistrement…', 'Enregistrement…'],
+  pending: ['…', 'Enregistrement…', 'Enregistrement…'],
+  blocked: ['⚠', 'Non enregistré', 'Non enregistré'],
+  offline: ['⚠', 'Non enregistré', 'Non enregistré'],
+  conflict: ['⚠', 'Conflit', 'Conflit'],
   ro: ['⊘', 'Lecture seule', 'Lecture seule'],
 };
 function statusEl() {
   return h('span', { class: 'status', role: 'status' }, h('span', { class: 'sd', 'aria-hidden': 'true' }), h('span', { class: 'sl', 'aria-hidden': 'true' }),
     h('span', { class: 'ss', 'aria-hidden': 'true' }), h('span', { class: 'sr' }));
 }
-function setStatus(el, kind) {
+// kind : clé de STATUS_TEXT ; text : texte complet à la place du texte par défaut (la raison d'un « Non enregistré »)
+function setStatus(el, kind, text) {
   const [g, long, short] = STATUS_TEXT[kind];
-  el.className = 'status ' + (kind === 'dirty' || kind === 'ok' ? kind : '');
-  el.title = long;
-  el.children[0].textContent = g; el.children[1].textContent = long; el.children[2].textContent = short; el.children[3].textContent = long;
+  const warn = kind === 'blocked' || kind === 'offline' || kind === 'conflict';
+  el.className = 'status ' + (kind === 'ok' ? 'ok' : kind === 'dirty' ? 'dirty' : warn ? 'warn' : kind === 'saving' || kind === 'pending' ? 'busy' : '');
+  const full = text || long;
+  el.title = full;
+  el.children[0].textContent = g; el.children[1].textContent = full; el.children[2].textContent = short; el.children[3].textContent = full;
 }
-const undoBtn = fn => ibtn('↶', 'Annuler', { c: 'c1', title: 'Annuler (Ctrl+Z)', onclick: fn });
-const redoBtn = fn => ibtn('↷', 'Rétablir', { c: 'c1', title: 'Rétablir (Ctrl+Maj+Z)', onclick: fn });
-const saveBtn = fn => h('button', { class: 'btn primary', title: 'Enregistrer (Ctrl+S)', onclick: fn }, 'Enregistrer');
+// Annuler / Rétablir : icône seule (nom accessible et infobulle)
+const undoBtn = fn => ibtn('↶', 'Annuler', { c: 'c0', title: 'Annuler (Ctrl+Z)', onclick: fn });
+const redoBtn = fn => ibtn('↷', 'Rétablir', { c: 'c0', title: 'Rétablir (Ctrl+Maj+Z)', onclick: fn });
 
 // En-tête commun à toutes les pages, toujours dans le même ordre : marque « Topo », navigation Topos | Sites, contrôles
-// de la page (o.controls), ressort, état, annuler / rétablir, voir la page web, [PDF], aperçu PDF (o.pv), enregistrer, aide ;
-// puis le fil d'Ariane (o.crumbs, avec o.crumbExtra à droite) et les onglets (o.tabs).
+// de la page (o.controls), ressort, état d'enregistrement, annuler / rétablir, « Aperçu » (menu), aide ;
+// puis le fil d'Ariane (o.crumbs, avec o.crumbExtra à droite) et les onglets (o.tabs). Il n'y a plus de bouton
+// Enregistrer : tout s'enregistre tout seul (Ctrl+S force).
 // o : { active ('topos' | 'sites'), guard, controls[], status, undo, redo, web (chemin sur la page web du topo ; défaut « / »
-// quand la page a un topo ; null : aucun lien), pv, save, sector (aide du secteur), crumbs, crumbExtra, tabs, tabsLabel }.
+// quand la page a un topo ; null : aucun lien), pv (aperçu PDF attaché : voir PV.attach), sector (aide du secteur),
+// previewItems (entrées ajoutées au menu Aperçu), crumbs, crumbExtra, tabs, tabsLabel }.
+function previewMenu(o, web) {
+  const items = () => [
+    o.pv ? { label: PV.isOpen() ? 'Masquer l\'aperçu PDF' : 'Aperçu PDF à côté de la page', note: 'raccourci : P', onclick: () => PV.toggle() } : null,
+    web == null ? null : { label: 'Voir la page web', note: 'dans un nouvel onglet', onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
+    topo && topo.pdf && CTX.topo ? { label: 'Télécharger le PDF', onclick: () => window.open(previewURL('/topo.pdf'), '_blank', 'noopener') } : null,
+    ...(o.previewItems ? ['-', ...o.previewItems()] : []),
+  ].filter(Boolean);
+  if (!items().length) return null;
+  return h('span', { class: 'kebabbox' }, kebab('Aperçu', items, { text: 'Aperçu ▾', cls: 'btn ib previewbtn', title: 'Voir le résultat : aperçu PDF, page web, PDF' }));
+}
 function appHeader(o) {
   helpSector = !!o.sector;
   const web = o.web === undefined ? (CTX.topo ? '/' : null) : o.web;
@@ -168,13 +234,16 @@ function appHeader(o) {
     o.controls && o.controls.length ? h('div', { class: 'headctl' }, ...o.controls) : null,
     h('span', { class: 'sp' }),
     o.status, o.undo, o.redo,
-    web == null ? null : webLink(web), pdfLink(), o.pv, o.save,
-    h('button', { class: 'btn icon helpbtn', title: 'Raccourcis clavier (?)', 'aria-label': 'Raccourcis clavier', onclick: () => toggleHelp() }, '?')),
+    previewMenu(o, web),
+    h('button', { class: 'btn icon helpbtn', title: 'Aide et raccourcis (?)', 'aria-label': 'Aide et raccourcis', onclick: () => toggleHelp() }, '?')),
     o.crumbs ? crumbBar(o.crumbs, o.guard, o.crumbExtra) : null,
     o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard) : null);
 }
 
-// Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title, note (explication visible sous le libellé) } | '-'] ; Échap, clic ailleurs, flèches.
+// Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title, note (explication visible sous le libellé),
+// checked (case à cocher : true / false), icon (nœud placé avant le libellé), keep (le menu reste ouvert) } | '-'] ;
+// Échap, clic ailleurs, flèches. items peut être une fonction (liste calculée à l'ouverture). o : { text, cls, title }
+// pour un bouton à texte (« Aperçu ▾ ») au lieu du « ⋯ ».
 let openMenu = null;
 function closeMenu(refocus) {
   if (!openMenu) return;
@@ -182,21 +251,27 @@ function closeMenu(refocus) {
   openMenu = null; menu.remove(); btn.setAttribute('aria-expanded', 'false');
   if (refocus) btn.focus();
 }
-function kebab(label, items) {
-  const btn = h('button', { class: 'btn sm icon kebab', title: label, 'aria-label': label, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: ev => {
+function kebab(label, items, o) {
+  o = o || {};
+  const build = () => (typeof items === 'function' ? items() : items);
+  const btn = h('button', { class: o.cls || 'btn sm icon kebab', id: o.id, title: o.title || label, 'aria-label': label, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: ev => {
     ev.stopPropagation();
     if (openMenu && openMenu.btn === btn) return closeMenu(true);
     closeMenu();
-    const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': label }, items.map(it => it === '-' ? h('hr', { role: 'separator' }) : h('button', {
-      class: 'menuitem' + (it.danger ? ' danger' : ''), role: 'menuitem', disabled: it.disabled, title: it.title, onclick: e => { e.stopPropagation(); closeMenu(); it.onclick(); },
-    }, it.label, it.note ? h('span', { class: 'menunote' }, it.note) : null)));
+    const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': label }, build().map(it => it === '-' ? h('hr', { role: 'separator' }) : h('button', {
+      class: 'menuitem' + (it.danger ? ' danger' : ''), role: it.checked == null ? 'menuitem' : 'menuitemcheckbox', 'aria-checked': it.checked == null ? null : String(!!it.checked),
+      disabled: it.disabled, title: it.title, onclick: e => { e.stopPropagation(); if (!it.keep) closeMenu(true); it.onclick(); },
+    }, it.checked == null ? null : h('span', { class: 'mcheck', 'aria-hidden': 'true' }, it.checked ? '✓' : ''), it.icon || null, h('span', { class: 'mlabel' }, it.label), it.note ? h('span', { class: 'menunote' }, it.note) : null)));
     btn.parentNode.append(menu);
-    const r = menu.getBoundingClientRect();
-    if (r.bottom > window.innerHeight - 8 && btn.getBoundingClientRect().top > r.height) menu.classList.add('up');
+    // posé à l'écran (jamais rogné par une zone à défilement) : sous le bouton, aligné à droite, ou au-dessus s'il n'y a pas de place
+    menu.style.position = 'fixed'; menu.style.right = 'auto'; menu.style.bottom = 'auto';
+    const br = btn.getBoundingClientRect(), mr = menu.getBoundingClientRect();
+    menu.style.left = Math.min(Math.max(8, br.right - mr.width), window.innerWidth - mr.width - 8) + 'px';
+    menu.style.top = (br.bottom + mr.height + 8 > window.innerHeight ? Math.max(8, br.top - mr.height - 4) : br.bottom + 4) + 'px';
     btn.setAttribute('aria-expanded', 'true');
     openMenu = { btn, menu };
     const first = $('.menuitem:not(:disabled)', menu); if (first) first.focus();
-  } }, '⋯');
+  } }, o.text || '⋯');
   return btn;
 }
 document.addEventListener('click', () => closeMenu());
@@ -216,7 +291,7 @@ document.addEventListener('keydown', ev => {
 let helpSector = false;
 const HELP_COMMON = ['Général', [
   ['Ctrl+Z · Ctrl+Maj+Z', 'annuler · rétablir (hors d\'un champ de texte)'],
-  ['Ctrl+S', 'enregistrer'],
+  ['Ctrl+S', 'enregistrer tout de suite (sinon, c\'est automatique, une seconde après la dernière modification)'],
   ['P', 'afficher / masquer l\'aperçu PDF fidèle du brouillon (rendu Typst, sans enregistrer)'],
   ['?', 'afficher / masquer cette aide'],
 ]];
@@ -229,10 +304,32 @@ const HELP_SITES = ['Topos, sites et secteurs', [
   ['Aperçu avec', 'un site partagé s\'affiche avec le thème, la cotation et la mise en page d\'un des topos qui l\'utilisent (à choisir) ; sans topo : un topo provisoire en mémoire'],
   ['Voir la page web', 'la page web du topo (générée à la demande, rechargée toute seule), dans un nouvel onglet'],
 ]];
+// Les 8 lignes essentielles (aide du secteur) ; le reste est replié sous « Tous les raccourcis ».
+const HELP_ESSENTIAL_SECTOR = [
+  ['T · Tracer', 'choisir la voie, cliquer du pied au sommet, puis « Terminer » (Entrée ou double-clic)'],
+  ['S · Sélection', 'cliquer une voie pour la choisir ; glisser un point, une pastille ou une cotation pour le déplacer'],
+  ['R · Relais', 'cliquer un point du tracé : relais oui ou non (le type se choisit dans la barre)'],
+  ['E · Gomme', 'cliquer un point pour le retirer'],
+  ['Molette · glisser le fond', 'zoomer · déplacer la photo ; F : tout voir'],
+  ['Ctrl+Z · Ctrl+Maj+Z', 'annuler · rétablir (même après l\'enregistrement)'],
+  ['Enregistrement', 'automatique ; Ctrl+S pour le faire tout de suite'],
+  ['P · ?', 'aperçu PDF · cette aide'],
+];
+const HELP_ESSENTIAL_PAGE = [
+  ['Enregistrement', 'automatique, une seconde après la dernière modification ; Ctrl+S pour le faire tout de suite'],
+  ['Ctrl+Z · Ctrl+Maj+Z', 'annuler · rétablir (même après l\'enregistrement ; hors d\'un champ de texte)'],
+  ['P', 'aperçu PDF du brouillon'],
+  ['?', 'cette aide'],
+];
 const HELP_SECTOR = [
+  ['Outils', [
+    ['S · T · R · E', 'outil Sélection (par défaut) · Tracer · Relais · Gomme ; la photo ne reçoit un point que dans l\'outil Tracer'],
+    ['Tracer', 'clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger ; « Recommencer » (annulable)'],
+    ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
+    ['Gomme', 'clic sur un point : le retirer (une voie garde au moins 2 points ; pour tout effacer : Outils avancés)'],
+  ]],
   ['Tracé', [
-    ['Clic sur la photo', 'ajouter un point à la voie sélectionnée (du pied au sommet)'],
-    ['Maj + clic', 'insérer un point : près de la courbe, sans la déformer (le nouveau nœud est lisse) ; ailleurs, sur le segment le plus proche'],
+    ['Maj + clic', 'outil Sélection : insérer un point près de la courbe, sans la déformer (le nouveau nœud est lisse) ; ailleurs, sur le segment le plus proche'],
     ['Glisser un point', 'le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)'],
     ['Glisser une poignée', 'courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante'],
     ['Alt + glisser une poignée', 'poignée indépendante : le nœud devient un angle'],
@@ -253,20 +350,20 @@ const HELP_SECTOR = [
     ['Poignées', 'affichées seulement quand un seul nœud est sélectionné'],
   ]],
   ['Voies communes', [
-    ['Aimant (bouton sous la photo)', 'un nœud posé ou déplacé seul s\'accroche à un nœud d\'une autre voie de la photo à moins de 10 px (anneau et numéro de la voie) ; réglage mémorisé'],
+    ['Aimant (Outils avancés, actif par défaut)', 'un nœud posé ou déplacé seul s\'accroche à un nœud d\'une autre voie de la photo à moins de 10 px (anneau et numéro de la voie) ; réglage mémorisé'],
     ['M (maintenu)', 'sans aimant, le temps du geste (Ctrl, Alt et Maj ont déjà un autre rôle)'],
     ['Nœud partagé', 'nœud confondu (4 décimales) avec des nœuds d\'autres voies : « Partagé avec 10, 11 » ; relais communs au sommet compris'],
     ['Déplacer ensemble (bouton, actif par défaut)', 'glisser un nœud partagé déplace aussi ceux des autres voies, poignées relatives comprises ; une seule entrée d\'annulation'],
     ['Alt + glisser un nœud', 'ne déplace que cette voie (Alt + clic sur un tracé change toujours de voie ; un clic n\'est pas un glisser)'],
-    ['Départ commun avec…', 'dans la fiche de la voie : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer'],
-    ['Simplifier…', 'dans la fiche de la voie : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
+    ['Départ commun avec…', 'Outils avancés : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer'],
+    ['Simplifier…', 'Outils avancés : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
   ]],
   ['Voies', [
     ['Numéro puis Entrée', 'sélectionner une voie (ex. 12 ↵)'],
     ['/', 'filtrer la liste des voies (par numéro, nom ou cotation)'],
     ['↑ / ↓', 'voie précédente / suivante'],
     ['Alt + clic sur un tracé', 'sélectionner cette voie'],
-    ['Échap', 'désélectionner point, puis voie (retour à la liste)'],
+    ['Échap', 'désélectionner point, puis voie (retour à la liste) ; dans Tracer : terminer le tracé'],
   ]],
   ['Photo', [
     ['Molette', 'zoom autour du curseur'],
@@ -278,21 +375,36 @@ const HELP_SECTOR = [
     ['V', 'afficher / masquer l\'image de référence'],
     ['C', 'maintenu : référence à 100 % d\'opacité (comparer)'],
     ['[ · ]', 'opacité de la référence −0,1 · +0,1'],
-    ['A', 'mode Caler : le clic n\'ajoute plus de point, glisser déplace la référence'],
+    ['A', 'mode Caler : glisser déplace la référence'],
     ['Maj + molette', 'mode Caler : échelle autour du curseur'],
     ['Alt + molette · , · .', 'mode Caler : rotation par pas de 0,25°'],
     ['Échap', 'quitter le mode Caler / le calage 2 points'],
   ]],
 ];
 function closeHelp() { const m = $('.modal.help'); if (m) { m.remove(); if (m._prev && m._prev.focus) m._prev.focus(); } }
+// Une phrase d'aide pour la page ouverte (en tête de l'aide « ? »).
+function pageHelp() {
+  const p = location.pathname.replace(/\/+$/, '');
+  if (helpSector) return 'Choisissez une voie, puis l\'outil Tracer : touchez la photo du pied au sommet. Tout s\'enregistre tout seul.';
+  if (/\/edit\/topo\/[^/]+\/_apparence$/.test(p)) return 'Choisissez une palette, une taille de texte et une écriture : l\'aperçu se met à jour tout de suite.';
+  if (/\/edit\/topo\/[^/]+\/_infos$/.test(p)) return 'Titre, introduction et réglages du topo. Tout s\'enregistre tout seul.';
+  if (/\/edit\/topo\/[^/]+$/.test(p)) return 'Les sites de ce topo, dans l\'ordre de publication : glissez la poignée pour changer l\'ordre.';
+  if (/\/edit\/site\/[^/]+\/_infos$/.test(p)) return 'Nom, description et accès du site. Tout s\'enregistre tout seul.';
+  if (/\/edit\/site\/[^/]+$/.test(p)) return 'Les secteurs de ce site : ouvrez-en un pour tracer ses voies.';
+  if (p === '/edit/sites') return 'Un site est une falaise, partagée entre vos topos. « + Site » en crée un.';
+  if (p === '/edit') return 'Chaque carte est un topo : le document que vous publiez. « + Topo » en crée un.';
+  return '';
+}
 function toggleHelp() {
   if ($('.modal.help')) return closeHelp();
-  const sections = [...(helpSector ? HELP_SECTOR : []), HELP_COMMON, HELP_SITES];
-  const rows = sections.flatMap(([title, list]) => [
-    h('tr', { class: 'helpsec' }, h('th', { colspan: 2, scope: 'colgroup' }, title)),
-    ...list.map(([a, b]) => h('tr', null, h('td', null, ...a.split(' · ').flatMap((x, i) => [i ? ' ' : '', h('kbd', null, x)])), h('td', null, b))),
-  ]);
-  const box = h('div', { class: 'box', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Raccourcis clavier', tabindex: -1 }, h('h2', null, 'Raccourcis clavier'), h('table', null, rows),
+  const keys = a => a.split(' · ').flatMap((x, i) => [i ? ' ' : '', h('kbd', null, x)]);
+  const rowsOf = list => list.map(([a, b]) => h('tr', null, h('td', null, ...keys(a)), h('td', null, b)));
+  const all = [...(helpSector ? HELP_SECTOR : []), HELP_COMMON, HELP_SITES];
+  const allRows = all.flatMap(([title, list]) => [h('tr', { class: 'helpsec' }, h('th', { colspan: 2, scope: 'colgroup' }, title)), ...rowsOf(list)]);
+  const box = h('div', { class: 'box', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Aide', tabindex: -1 }, h('h2', null, 'Aide'),
+    pageHelp() ? h('p', { class: 'helplead' }, pageHelp()) : null,
+    h('table', { class: 'helpmain' }, rowsOf(helpSector ? HELP_ESSENTIAL_SECTOR : HELP_ESSENTIAL_PAGE)),
+    h('details', { class: 'helpall' }, h('summary', null, 'Tous les raccourcis'), h('table', null, allRows)),
     h('p', { style: { textAlign: 'right', margin: '1rem 0 0' } }, h('button', { class: 'btn', onclick: closeHelp }, 'Fermer')));
   const m = h('div', { class: 'modal help', onclick: ev => { if (ev.target === m) closeHelp(); } }, box);
   m._prev = document.activeElement;
@@ -377,7 +489,7 @@ const inSite = (st, text) => topo.multi ? text + ' (site ' + st.name + ')' : tex
 async function createSectorFlow(st) {
   const r = await dialog({
     title: 'Nouveau secteur', confirm: 'Créer',
-    body: [h('p', { class: 'note' }, 'Un fichier sectors/NN-nom.yaml est créé' + (topo.multi ? ' dans le site « ' + st.name + ' »' : '') + ' (secteur vide) ; ajoutez-y ensuite photos et voies.')],
+    body: [h('p', { class: 'note' }, 'Un secteur vide est créé' + (topo.multi ? ' dans le site « ' + st.name + ' »' : '') + ' : ajoutez-y ensuite des photos et des voies.')],
     fields: [{ label: 'Nom du secteur', placeholder: 'ex. Grand mur', maxlength: 120 }],
     valid: v => v[0].trim() !== '',
   });
@@ -417,16 +529,19 @@ async function deleteSectorFlow(st, sec) {
 }
 
 // Déplace le secteur slug du site st de d rangs (−1 : plus tôt) ; renvoie true si fait.
-async function moveSectorFlow(st, slug, d) {
+// Place le secteur slug à la position `to` (0 = premier) ; lève l'erreur du serveur (l'appelant remet l'ancien ordre).
+async function moveSectorTo(st, slug, to) {
   const slugs = st.sectors.map(s => s.slug);
-  const i = slugs.indexOf(slug), j = i + d;
-  if (i < 0 || j < 0 || j >= slugs.length) return false;
-  [slugs[i], slugs[j]] = [slugs[j], slugs[i]];
-  try {
-    await jsonPost(siteAPI(st.slug) + '/sectors/order', { slugs, ...listTimes(st) });
-    await refreshTopo();
-    return true;
-  } catch (e) { toast('Réordonnancement impossible : ' + e.message, 'err'); return false; }
+  const i = slugs.indexOf(slug);
+  if (i < 0 || to < 0 || to >= slugs.length || i === to) return;
+  slugs.splice(to, 0, slugs.splice(i, 1)[0]);
+  await jsonPost(siteAPI(st.slug) + '/sectors/order', { slugs, ...listTimes(st) });
+  await refreshTopo();
+}
+async function moveSectorFlow(st, slug, d) {
+  const i = st.sectors.findIndex(s => s.slug === slug);
+  if (i < 0 || i + d < 0 || i + d >= st.sectors.length) return false;
+  try { await moveSectorTo(st, slug, i + d); return true; } catch (e) { toast('Réordonnancement impossible : ' + e.message, 'err'); return false; }
 }
 
 // Conversion d'un topo hérité au format à sites : plan (essai à blanc), confirmation explicite, puis conversion.
@@ -451,7 +566,7 @@ async function convertFlow(o) {
     body: [
       o.why ? h('p', null, o.why) : null,
       h('p', null, 'Les secteurs et leurs images seront rangés dans un site « ', h('strong', null, plan.name), ' » (dossier ', h('code', null, 'sites/' + plan.site + '/'),
-        '). Les voies, les tracés, le site web et le PDF restent identiques.'),
+        '). Les voies, les tracés, la page web et le PDF restent identiques.'),
       h('p', { class: 'note' }, plan.moves.length + ' fichier' + (plan.moves.length > 1 ? 's' : '') + ' déplacé' + (plan.moves.length > 1 ? 's' : '') + ' (dont ' + plural(sectors, 'secteur', 'secteurs') + ').'
         + ' Rien n\'est effacé ; si une étape échoue, tout est remis comme avant. Un enregistrement fait pendant la conversion n\'est pas perdu.'),
       list('Fichiers déplacés', plan.moves.map(m => m.from + ' → ' + m.to)),
@@ -603,11 +718,13 @@ async function editorPage(site, slug) {
     site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file,
     photoId: null, sel: null, selPts: [], hoverPt: null,
     magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null,
-    view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedJSON: '',
+    // outil de la photo : select (défaut) | draw (Tracer) | belay (Relais) | erase (Gomme) ; belayPick : type posé par l'outil Relais ('' = défaut du thème)
+    mode: 'select', belayPick: '', adv: false, more: false, insHover: null, lastAdd: null, sending: false, seq: 0,
+    view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedP: null, savedKey: '',
     // références : sélection et affichage = interface seulement ; opacité, calage, ajout/retrait = données (historique, enregistrement)
     refOrig: new Map(), illOrig: new Map(), pitchOrig: new Map(), refSel: null, refVisible: true, refCompare: false, align: false, calib: null, refKey: null, refT: 0, ptr: null,
     belayDefault: data.belay_default || 'relais', belayTypes: data.belay_types || [],
-    hideLines: false, local: null, dragHandle: false, filter: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, saving: false, extChanged: false, W: 1, H: 1,
+    hideLines: false, local: null, dragHandle: false, filter: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, W: 1, H: 1,
   };
   // S.selPts : indices (triés) des nœuds sélectionnés de la voie sélectionnée. S.selPt (un seul nœud, ou null s'il y en a 0
   // ou plusieurs) reste l'interface historique : l'écrire remplace la sélection par ce seul nœud.
@@ -617,6 +734,9 @@ async function editorPage(site, slug) {
   });
   const setSelPts = arr => { S.selPts = [...new Set(arr)].sort((a, b) => a - b); };
   try { S.magnetOn = localStorage.getItem('topo.edit.magnet') !== '0'; } catch (e) { /* stockage indisponible : actif */ }
+  try { S.adv = localStorage.getItem('topo.edit.adv') === '1'; S.more = localStorage.getItem('topo.edit.more') === '1'; } catch (e) { /* stockage indisponible : repliés */ }
+  const pref = (k, v) => { try { localStorage.setItem('topo.edit.' + k, v ? '1' : '0'); } catch (e) { /* ignoré */ } };
+  const WARN_MAX = 200, WARN_COLOR = '#b3001b';
   const grades = new Map(); // cotation -> {band,color,text}
   // dernière géométrie calculée par le serveur pour la photo affichée : id de voie -> {d, grade_pos}
   let layout = new Map(), layoutSig = '';
@@ -684,9 +804,74 @@ async function editorPage(site, slug) {
   const tscale = p => { const t = p.text_scale || {}; return { grade: r2(t.grade || 1), name: r2(t.name || 1), badge: r2(t.badge || 1) }; };
   // facteurs effectifs : thème (topo.text) × photo
   const effScale = (p, k) => ((topo.text && topo.text[k]) || 1) * (p ? tscale(p)[k] : 1);
-  const payloadJSON = () => JSON.stringify(payload());
-  S.savedJSON = payloadJSON();
-  const dirty = () => payloadJSON() !== S.savedJSON;
+  // ----- enregistrement automatique : ce qui s'écrit, et quand (voir autosave.js) -----
+  // clé de comparaison : ce qui serait écrit, sans les positions dans le fichier (orig), qui changent à chaque enregistrement
+  const keyOf = p => JSON.stringify(p, (k, v) => (k === 'orig' ? undefined : v));
+  S.savedP = payload(); S.savedKey = keyOf(S.savedP);
+  const gradeState = g => { g = (g || '').trim(); if (!g) return 'ok'; const c = grades.get(g); return !c ? 'checking' : c.valid === false ? 'bad' : 'ok'; };
+  // L'état courant, où les parties qui ne peuvent pas s'enregistrer maintenant (tracé à un seul point, cotation illisible,
+  // texte trop long…) gardent leur dernière valeur enregistrée : le reste s'écrit, jamais un état invalide.
+  function snapshot() {
+    const full = payload(), probs = [], sv = S.savedP, pitchSubst = [];
+    const savedRoute = r => (r.orig >= 0 && sv.routes[r.orig]) || null;
+    const routes = full.routes.map((r, i) => {
+      let out = r; const sr = savedRoute(r), lab = 'voie ' + r.num;
+      const fix = (patch, why) => { out = { ...out, ...patch }; probs.push(why); };
+      if (r.line && r.line.points.length === 1) fix({ line: sr ? sr.line : null }, 'le tracé de la ' + lab + ' n\'a qu\'un point (il en faut 2 au moins)');
+      const gs = gradeState(r.grade);
+      if (gs !== 'ok') fix({ grade: sr ? sr.grade : '' }, gs === 'bad' ? 'cotation illisible « ' + r.grade + ' » (' + lab + ')' : 'cotation de la ' + lab + ' en cours de vérification');
+      if ((r.warning || '').length > WARN_MAX) fix({ warning: sr ? sr.warning : '' }, 'interdiction trop longue (' + lab + ' : ' + WARN_MAX + ' signes au plus)');
+      if (r.pitches.some(pi => !pi.grade.trim() || gradeState(pi.grade) !== 'ok')) {
+        pitchSubst[i] = true;
+        fix({ pitches: sr ? sr.pitches.map((pi, j) => ({ ...pi, orig: j })) : [] }, 'cotation illisible dans une longueur (' + lab + ')');
+      }
+      return out;
+    });
+    const body = { ...full, routes };
+    if (!full.name.trim()) { body.name = sv.name; probs.push('le nom du secteur est vide'); }
+    if (full.warning.length > WARN_MAX) { body.warning = sv.warning; probs.push('interdiction du secteur trop longue (' + WARN_MAX + ' signes au plus)'); }
+    return {
+      key: keyOf(body), body, problems: probs, pitchSubst,
+      // l'état tel qu'envoyé : l'utilisateur continue à modifier pendant la requête, les positions dans le fichier s'en déduisent
+      ids: S.routes.map(r => r.id), pitchIds: S.routes.map(r => (r.pitches || []).map(pi => pi.pid)),
+      illIds: S.illustrations.map(il => il.iid), refIds: S.photos.map(p => p.references.map(rf => rf.rid)),
+    };
+  }
+  async function send(snap, o) {
+    S.sending = true; S.seq++;
+    try {
+      const res = await api(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!(o && o.keepalive), body: JSON.stringify({ mtime: S.mtime, ...snap.body }) });
+      S.origById = new Map();
+      res.routes.forEach((sr, i) => {
+        const id = snap.ids[i]; if (id == null) return;
+        S.origById.set(id, i);
+        grades.set(sr.grade, { band: sr.band, color: sr.color, text: sr.text, valid: true });
+        const cr = route(id);
+        if (cr) Object.assign(cr, { band: sr.band, color: sr.color, text: sr.text });
+        if (snap.pitchSubst[i]) return; // longueurs non écrites : leurs positions dans le fichier n'ont pas changé
+        snap.pitchIds[i].forEach((pid, j) => {
+          S.pitchOrig.set(pid, j);
+          const pi = cr && cr.pitches.find(x => x.pid === pid), sp = sr.pitches[j];
+          if (pi && sp) Object.assign(pi, { band: sp.band, color: sp.color, text: sp.text });
+        });
+      });
+      S.illOrig = new Map(snap.illIds.map((iid, i) => [iid, i]));
+      S.refOrig = new Map(); snap.refIds.forEach(rids => rids.forEach((rid, i) => S.refOrig.set(rid, i)));
+      for (const ts of topo.sectors) if (ts.site === site && ts.slug === slug) ts.name = res.name;
+      const sts = mySite(), sec = sts && sts.sectors.find(x => x.slug === slug); if (sec) sec.name = res.name;
+      S.mtime = res.mtime;
+      S.savedP = snap.body; S.savedKey = snap.key;
+      if (el.banner) el.banner.replaceChildren();
+      if (res.issues && res.issues.length) toast('Attention : ' + res.issues.slice(0, 3).join(' ; '), 'warn');
+      renderList(); renderSvg();
+    } finally { S.sending = false; S.seq++; }
+  }
+  const AS = Autosave.create({
+    snapshot, saved: () => S.savedKey, send,
+    onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); titleOf(i.state !== 'ok'); } },
+    onConflict: msg => showConflict(msg),
+  });
+  const guardLeave = Autosave.guardFor(AS, 'de ce secteur');
 
   // bande « ? » : couleurs de repli des voies sans cotation connue (fournies par le thème)
   const unknownBand = () => topo.bands.find(b => b.key === '?') || { color: '#cccccc', text: '#000000' };
@@ -730,41 +915,51 @@ async function editorPage(site, slug) {
   // ----- DOM -----
   const app = $('#app');
   const el = {};
+  const svgIco = kids => sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' }, ...kids);
   el.status = statusEl();
-  el.save = saveBtn(() => save());
   el.undo = undoBtn(undo);
   el.redo = redoBtn(redo);
-  el.photoSel = h('select', { title: 'Photo', onchange: ev => setPhoto(ev.target.value) });
-  el.upload = h('input', { type: 'file', id: 'f-upload', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadPhoto });
+  el.photoSel = h('select', { id: 'f-photosel', title: 'Photo affichée', 'aria-label': 'Photo affichée', onchange: ev => setPhoto(ev.target.value) });
+  el.upload = h('input', { type: 'file', id: 'f-upload', accept: 'image/jpeg,image/png', hidden: true, onchange: ev => { const f = ev.target.files[0]; ev.target.value = ''; uploadPhotoFile(f); } });
   el.banner = h('div');
   const cur = site + '/' + slug;
-  // secteurs de CE site seulement ; en dernier, un accès aux autres sites (leur page : on n'y mélange pas leurs secteurs)
-  el.sectorSel = h('select', { title: 'Secteur de ce site', 'aria-label': 'Secteur de ce site', onchange: ev => {
+  // secteurs de CE site, puis la page du site et les autres sites (leur page : on n'y mélange pas leurs secteurs)
+  el.sectorSel = h('select', { id: 'f-sectorsel', title: 'Changer de secteur', 'aria-label': 'Secteur affiché : en choisir un autre', onchange: ev => {
     const v = ev.target.value;
     if (v === cur) return;
-    if (!guardLeave()) { ev.target.value = cur; return; }
-    location.href = v.startsWith('site:') ? siteURL(v.slice(5)) : secURL(site, v);
+    const href = v.startsWith('site:') ? siteURL(v.slice(5)) : secURL(site, v);
+    if (!guardLeave(href)) ev.target.value = cur;
+    else location.href = href;
   } });
   const sectorOptions = () => {
     const st = siteOf(site);
     const others = (WS.sites || []).filter(x => x.slug !== site && !x.error);
     return [h('optgroup', { label: 'Secteurs du site ' + siteName() }, (st ? st.sectors : []).map(x => h('option', { value: x.slug, selected: x.slug === slug }, x.name))),
-      others.length ? h('optgroup', { label: 'Autres sites' }, others.map(x => h('option', { value: 'site:' + x.slug }, '→ ' + x.name))) : null].filter(Boolean);
+      h('optgroup', { label: 'Ailleurs' }, h('option', { value: 'site:' + site }, '↑ Page du site « ' + siteName() + ' »'), others.map(x => h('option', { value: 'site:' + x.slug }, '→ ' + x.name)))];
   };
   el.sectorSel.replaceChildren(...sectorOptions());
 
-  el.hidden = h('button', { class: 'chip warnchip', hidden: true, title: 'Afficher de nouveau les tracés (H)', onclick: () => toggleHideLines() }, '◌ Tracés masqués · H pour afficher');
+  // « Aperçu avec le topo … » : seulement s'il y a plusieurs topos qui utilisent le site
+  function previewItems() {
+    const sc = libMode() ? (WS.sites || []).find(x => x.slug === site) : null;
+    if (!sc || sc.used_by.length < 2) return [];
+    return sc.used_by.map(t => ({ label: 'Avec le topo « ' + t.title + ' »', checked: t.slug === CTX.topo, onclick: () => {
+      if (t.slug === CTX.topo) return;
+      const u = new URL(location.href); u.searchParams.set('topo', t.slug);
+      try { localStorage.setItem(pvKey(site), t.slug); } catch (e) { /* stockage indisponible */ }
+      const href = u.pathname + u.search;
+      if (guardLeave(href)) location.href = href;
+    } }));
+  }
+
   el.top = appHeader({
     active: 'sites', guard: guardLeave, sector: true, web: previewSectorPath(site, slug),
-    crumbs: [{ label: 'Sites', href: '/edit/sites' }, { label: siteName(), href: siteURL(site), level: 'site' }, { label: data.name, level: 'sector' }],
-    crumbExtra: previewWith(site, guardLeave),
-    controls: [el.sectorSel, el.photoSel, ibtn('+', 'Photo', { c: 'c4', aria: 'Ajouter une photo au secteur', title: 'Ajouter une photo au secteur', onclick: () => el.upload.click() }), el.upload],
+    crumbs: [{ label: siteName(), href: siteURL(site), level: 'site' }, { label: data.name, level: 'sector', node: el.sectorSel }],
+    previewItems,
     status: el.status, undo: el.undo, redo: el.redo,
-    pv: PV.attach({ scope: () => 'sector:' + site + '/' + slug, draft: () => ({ sector: payload() }) }),
-    save: el.save,
+    pv: PV.attach({ empty: () => !S.photos.length && !S.routes.length, scope: () => 'sector:' + site + '/' + slug, draft: () => (S.photos.length && S.routes.length ? { sector: snapshot().body } : null) }),
   });
 
-  el.crumbSec = $('.crumbbar [aria-current="page"] .cname', el.top); // nom du secteur au fil d'Ariane (suit la saisie)
   el.img = h('img', { alt: '', draggable: false });
   el.ref = h('img', { class: 'ref', alt: '', draggable: false, onload: () => {
     const r = curRef();
@@ -774,12 +969,22 @@ async function editorPage(site, slug) {
   el.ov.id = 'ov';
   el.world = h('div', { id: 'world' }, el.img, el.ref, el.ov);
   el.zoom = h('span', { class: 'zoom', 'aria-live': 'off' }, '100%');
+  const Z_MIN = 0.02, Z_MAX = 12, zToV = z => Math.round(Math.log(z) * 100), vToZ = v => Math.exp(v / 100);
+  el.zoomRange = h('input', { type: 'range', id: 'f-zoom', class: 'zoomrange', min: zToV(Z_MIN), max: zToV(Z_MAX), step: 1, value: 0, 'aria-label': 'Zoom de la photo', title: 'Zoom (molette de la souris, touches + et −)',
+    oninput: ev => { const r = el.stage.getBoundingClientRect(); zoomAt(vToZ(+ev.target.value) / S.view.s, r.width / 2, r.height / 2); } });
   el.bufbox = h('span', { class: 'buf', hidden: true });
-  el.hint = h('div', { class: 'hint' });
-  el.stageNote = h('span', { class: 'chip warnchip', hidden: true }, 'Tracés masqués dans le PDF et le site');
-  el.empty = h('div', { class: 'empty', hidden: true }, 'Ce secteur n\'a pas de photo : ajoutez-en une avec « + Photo ».');
+  el.stageNote = h('span', { class: 'chip warnchip', hidden: true }, 'Tracés masqués dans le PDF et la page web');
+  el.hidden = h('button', { class: 'chip warnchip', hidden: true, title: 'Afficher de nouveau les tracés (H)', onclick: () => toggleHideLines() }, '◌ Tracés masqués · H pour afficher');
   el.selRect = h('div', { class: 'selrect', hidden: true });
-  el.stage = h('div', { id: 'stage' }, el.world, el.empty, el.selRect);
+  // photo absente : zone où l'on dépose une photo (ou que l'on remplace par le choix d'un fichier)
+  el.empty = h('div', { class: 'empty', hidden: true },
+    h('div', { class: 'dropbox' },
+      svgIco([sv('rect', { x: 2, y: 3, width: 12, height: 10, rx: 1.5 }), sv('path', { d: 'M2.5 11l3-3 2.5 2 2-1.5L13.5 11' }), sv('circle', { cx: 10.6, cy: 6, r: 1 })]),
+      h('p', { class: 'droptitle' }, 'Déposez une photo ici ou choisissez un fichier'),
+      h('button', { class: 'btn primary', id: 'f-pick-photo', onclick: () => el.upload.click() }, 'Choisir une photo…'),
+      h('p', { class: 'note' }, 'Image JPEG ou PNG : de préférence la falaise vue de face.')));
+  el.dropHint = h('div', { class: 'drophint', hidden: true, 'aria-hidden': 'true' }, 'Déposez la photo pour l\'ajouter au secteur');
+  el.stage = h('div', { id: 'stage', class: 'm-select' }, el.world, el.empty, el.selRect, el.dropHint);
   // indication des nœuds partagés : pastille posée sur le coin de la photo (la barre du bas garde une hauteur stable)
   el.sharedGrp = h('div', { class: 'sharedgrp', role: 'group', 'aria-label': 'Nœud partagé avec d\'autres voies', hidden: true },
       el.sharedTxt = h('span', { class: 'sharedtxt' }),
@@ -788,20 +993,39 @@ async function editorPage(site, slug) {
         sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' },
           sv('circle', { cx: 6, cy: 8, r: 3.6 }), sv('circle', { cx: 10, cy: 8, r: 3.6 })),
         h('span', { class: 'lb' }, 'Déplacer ensemble')));
-  // barre sous la photo : elle ne recouvre jamais la photo (zoom, saisie d'un numéro, avertissements, indication du mode)
+
+  // ----- outils de la photo : Sélection, Tracer, Relais, Gomme (un seul actif à la fois) -----
+  const TOOLS = [
+    { id: 'select', label: 'Sélection', key: 'S', tip: 'choisir une voie, déplacer un point, une pastille ou une cotation', ico: () => [sv('path', { d: 'M3.5 2.5l8 4.6-3.6 1-1.8 3.4z' })] },
+    { id: 'draw', label: 'Tracer', key: 'T', tip: 'poser les points d\'une voie, du pied au sommet', ico: () => [sv('path', { d: 'M2.5 13.5C4 8 6.5 11 8 7s3.5-3 5.5-4.5' }), sv('circle', { cx: 2.8, cy: 13.2, r: 1.4, fill: 'currentColor', stroke: 'none' })] },
+    { id: 'belay', label: 'Relais', key: 'R', tip: 'mettre ou retirer un relais sur un point du tracé', ico: () => [sv('circle', { cx: 8, cy: 8, r: 5 }), sv('circle', { cx: 8, cy: 8, r: 1.8, fill: 'currentColor', stroke: 'none' })] },
+    { id: 'erase', label: 'Gomme', key: 'E', tip: 'retirer un point du tracé', ico: () => [sv('path', { d: 'M9.5 2.8l4 4-6 6H4.6L2.6 10.3z' }), sv('path', { d: 'M6 6.2l4 4M8 13.2h6' })] },
+  ];
+  el.toolBtns = {};
+  el.finishBtn = h('button', { class: 'btn sm primary', type: 'button', id: 'f-finish', onclick: () => finishDraw() }, '✓ Terminer');
+  el.restartBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-restart', title: 'Effacer le tracé de cette voie et le refaire (Ctrl+Z pour revenir)', onclick: () => restartLine() }, 'Recommencer le tracé');
+  el.belayMenu = kebab('Type de relais posé par l\'outil', () => S.belayTypes.map(b => ({
+    label: b.label, checked: b.id === (S.belayPick || S.belayDefault), icon: sv('svg', { class: 'belayico', width: 20, height: 20, viewBox: '0 0 22 22', 'aria-hidden': 'true' }, belaySymbol(b.id, 1, 1, 20)),
+    onclick: () => pickBelay(b.id),
+  })), { text: '…', cls: 'btn sm ib belaymenu', title: 'Choisir le type de relais' });
+  el.belayMenuBox = h('span', { class: 'kebabbox' }, el.belayMenu);
+  el.toolHelp = h('span', { class: 'toolhelp', id: 'f-toolhelp', 'aria-live': 'polite' });
+  el.toolExtra = h('div', { class: 'toolextra' });
+  el.toolbar = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Outils de la photo' },
+    h('div', { class: 'toolgrp' }, TOOLS.map(t => el.toolBtns[t.id] = h('button', { class: 'btn tool', type: 'button', 'data-tool': t.id, 'aria-pressed': String(t.id === S.mode), 'aria-keyshortcuts': t.key,
+      title: `${t.label} (${t.key}) : ${t.tip}`, onclick: () => setMode(t.id) }, svgIco(t.ico()), h('span', { class: 'lb' }, t.label)))),
+    el.toolHelp, el.toolExtra);
+  el.guide = h('div', { class: 'guide', hidden: true });
+
+  // barre sous la photo : zoom, Ajuster, nœud sélectionné ; elle ne recouvre jamais la photo
+  el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true });
+  el.nodeMenu = kebab('Type du nœud sélectionné', () => nodeMenuItems(), { text: 'Nœud ▾', cls: 'btn sm ib nodemenu', title: 'Type du nœud sélectionné : auto, lisse, symétrique, angle' });
+  el.nodeMenuBox = h('span', { class: 'kebabbox', hidden: true }, el.nodeMenu);
+  el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);
   el.bar = h('div', { class: 'stagebar' },
-    h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' },
-      h('button', { class: 'btn sm icon', title: 'Zoom −', 'aria-label': 'Zoom arrière', onclick: () => zoomBy(1 / 1.3) }, '−'), el.zoom,
-      h('button', { class: 'btn sm icon', title: 'Zoom +', 'aria-label': 'Zoom avant', onclick: () => zoomBy(1.3) }, '+'),
-      h('button', { class: 'btn sm', title: 'Ajuster à la fenêtre (F)', onclick: fit }, 'Ajuster')),
-    el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true }),
-    h('div', { class: 'magnetgrp' },
-      el.magnetBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-magnet', 'aria-pressed': String(S.magnetOn), onclick: toggleMagnet,
-        title: 'Aimant : un point posé ou déplacé s\'accroche à un nœud d\'une autre voie de la photo, à moins de 10 px (maintenir M : sans aimant)' },
-        sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' },
-          sv('path', { d: 'M3 14V7a5 5 0 0 1 10 0v7M3 11h3M10 11h3', 'stroke-linejoin': 'round' })),
-        h('span', { class: 'lb' }, 'Aimant'))),
-    el.bufbox, el.hidden, el.stageNote, el.hint);
+    h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' }, el.zoomRange, el.zoom,
+      h('button', { class: 'btn sm', id: 'f-fit', title: 'Tout voir (F)', onclick: fit }, 'Ajuster')),
+    el.photoBox, el.nodeBar, el.nodeMenuBox, el.bufbox, el.hidden, el.stageNote);
 
   // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
   el.overlay = h('select', { title: 'Ce que le PDF et le site dessinent sur la photo', onchange: ev => {
@@ -809,13 +1033,12 @@ async function editorPage(site, slug) {
     pushHistory(); p.overlay = ev.target.value; ev.target.blur();
     syncOverlay(); updateStatus();
   } },
-    [['full', 'complète'], ['badges', 'pastilles seules'], ['none', 'aucune']].map(([v, t]) => h('option', { value: v }, t)));
-  el.overlayNote = h('p', { class: 'note', hidden: true }, 'Tracés masqués dans le PDF et le site');
-  el.overlayBox = h('div', { class: 'overlaybox' }, h('label', null, 'Superposition : ', el.overlay), el.overlayNote);
+    [['full', 'tracés et pastilles'], ['badges', 'pastilles seules'], ['none', 'rien']].map(([v, t]) => h('option', { value: v }, t)));
+  el.overlayNote = h('p', { class: 'note', hidden: true }, 'Tracés masqués dans le PDF et la page web');
+  el.overlayBox = h('div', { class: 'overlaybox' }, h('label', null, 'Montrer dans le PDF et la page web : ', el.overlay), el.overlayNote);
   // taille du texte écrit sur les tracés de la photo courante (facteurs, 1 = taille du thème)
-  const WARN_MAX = 200, WARN_COLOR = '#b3001b';
   const WARN_EXAMPLE = 'ex. Escalade interdite du 15/02 au 15/06.';
-  const WARN_HELP = 'Affiché en rouge dans le PDF et le site.';
+  const WARN_HELP = 'Affiché en rouge dans le PDF et la page web.';
   const TEXT_SLIDERS = [['grade', 'Cotations'], ['name', 'Noms'], ['badge', 'Pastilles']];
   el.tsRows = {};
   el.textBox = h('div', { class: 'textbox' }, h('h3', null, 'Taille du texte'),
@@ -838,23 +1061,22 @@ async function editorPage(site, slug) {
     }),
     el.textNote = h('p', { class: 'note', hidden: true }));
   el.sname = h('input', { type: 'text', id: 'f-sname', maxlength: 200, oninput: ev => field(() => { S.name = ev.target.value; }) });
-  el.sfile = h('p', { class: 'note', id: 'f-sfile' });
   el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: 'ex. 5 min depuis le parking', oninput: ev => field(() => { S.approach = ev.target.value; }) });
   el.sorient = h('input', { type: 'text', id: 'f-orientation', maxlength: 40, list: 'orientations', placeholder: 'ex. S, NE…', oninput: ev => field(() => { S.orientation = ev.target.value; }) });
   el.orientList = h('datalist', { id: 'orientations' }, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(v => h('option', { value: v })));
   el.swarn = h('input', { type: 'text', id: 'f-swarn', maxlength: WARN_MAX, placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-swarn-note', oninput: ev => field(() => { S.warning = ev.target.value; }) });
   el.sdesc = h('textarea', { rows: 3, id: 'f-sdesc', oninput: ev => field(() => { S.description = ev.target.value; }) });
   el.list = h('ul', { id: 'routes', role: 'listbox', 'aria-label': 'Voies' });
+  sortable(el.list, { itemSel: 'li', key: e => e.dataset.id, label: e => 'Voie ' + ((S.routes.find(r => String(r.id) === e.dataset.id) || {}).num || ''),
+    enabled: () => !!el.listDnD, undo: false, onMove: (from, to) => moveRouteTo(from, to) });
   el.form = h('div', { class: 'form' });
 
-  // gestion des secteurs : actions immédiates (hors historique), refusées tant que ce secteur a des modifications non enregistrées
-  async function needClean(what) {
-    if (!dirty()) return true;
-    const r = await dialog({ title: 'Modifications non enregistrées', confirm: 'Enregistrer',
-      body: [h('p', null, what + ' : enregistrez d\'abord les modifications de ce secteur.')] });
-    if (!r) return false;
-    await save();
-    return !dirty();
+  // gestion des secteurs : actions immédiates (hors historique) ; ce secteur est d'abord enregistré
+  async function settle(what) {
+    if (await AS.flush()) return true;
+    await dialog({ title: 'Enregistrement impossible pour l\'instant', confirm: 'OK', hideCancel: true,
+      body: [h('p', null, what + ' : ce secteur doit d\'abord être enregistré.'), h('p', { class: 'note' }, AS.reason() ? 'Raison : ' + AS.reason() + '.' : '')] });
+    return false;
   }
   const mySite = () => siteOf(site);
   const mySector = () => { const st = mySite(); return (st && st.sectors.find(x => x.slug === slug)) || { slug, name: S.name, file: S.file }; };
@@ -866,18 +1088,18 @@ async function editorPage(site, slug) {
     el.secDelNote.hidden = n > 1;
   }
   async function moveMySector(d) {
-    if (!await needClean('Réordonner les secteurs')) return;
-    if (await moveSectorFlow(mySite(), slug, d)) { syncSectorSel(); toast('Ordre des secteurs enregistré' + (mySite().implicit ? ' dans topo.yaml' : ' dans site.yaml')); }
+    if (!await settle('Réordonner les secteurs')) return;
+    if (await moveSectorFlow(mySite(), slug, d)) { syncSectorSel(); toast('Ordre des secteurs enregistré'); }
   }
   el.secUp = h('button', { class: 'btn sm', id: 'sec-up', title: 'Placer ce secteur avant le précédent', onclick: () => moveMySector(-1) }, '↑ Monter');
   el.secDown = h('button', { class: 'btn sm', id: 'sec-down', title: 'Placer ce secteur après le suivant', onclick: () => moveMySector(1) }, '↓ Descendre');
   el.secNew = h('button', { class: 'btn sm', id: 'sec-new', onclick: async () => {
-    if (!await needClean('Créer un secteur')) return;
-    const sl = await createSectorFlow(mySite()); if (sl) location.href = secURL(site, sl);
+    if (!await settle('Créer un secteur')) return;
+    const sl = await createSectorFlow(mySite()); if (sl) { AS.drop(); location.href = secURL(site, sl); }
   } }, '+ Nouveau secteur');
-  el.secDel = h('button', { class: 'btn sm danger', id: 'sec-del', title: 'Déplacer ce secteur dans la corbeille', onclick: async () => {
-    if (!await needClean('Supprimer ce secteur')) return;
-    if (await deleteSectorFlow(mySite(), { ...mySector(), name: S.name, file: S.file })) location.href = siteURL(site);
+  el.secDel = h('button', { class: 'btn sm danger', id: 'sec-del', title: 'Mettre ce secteur à la corbeille', onclick: async () => {
+    if (!await settle('Supprimer ce secteur')) return;
+    if (await deleteSectorFlow(mySite(), { ...mySector(), name: S.name, file: S.file })) { AS.drop(); location.href = siteURL(site); }
   } }, 'Supprimer ce secteur…');
   el.secDelNote = h('p', { class: 'note', hidden: true }, topo.multi ? 'Un site garde au moins un secteur : créez-en un autre pour pouvoir supprimer celui-ci.' : 'Le topo garde au moins un secteur : créez-en un autre pour pouvoir supprimer celui-ci.');
 
@@ -885,7 +1107,7 @@ async function editorPage(site, slug) {
   el.illBody = h('div', { class: 'panelbody' });
   el.replaceFile = h('input', { type: 'file', id: 'f-replace-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadReplace });
   el.illFile = h('input', { type: 'file', id: 'f-ill-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadIllustration });
-  // ----- colonne de droite : onglets Voies / Secteur / Photos / Illustrations / Référence -----
+  // ----- colonne de droite : deux onglets, Voies et Secteur -----
   el.filter = h('input', { type: 'search', id: 'f-filter', placeholder: 'Filtrer : numéro ou nom', 'aria-label': 'Filtrer les voies par numéro ou nom', autocomplete: 'off',
     oninput: ev => { S.filter = ev.target.value; renderList(); },
     onkeydown: ev => {
@@ -896,34 +1118,51 @@ async function editorPage(site, slug) {
   el.listEmpty = h('p', { class: 'listempty', hidden: true });
   el.dPill = h('span', { class: 'pill' });
   el.dName = h('span', { class: 'nm' });
-  el.prevRoute = h('button', { class: 'btn sm icon', id: 'f-prev', title: 'Voie précédente (↑)', 'aria-label': 'Voie précédente', onclick: () => stepRoute(-1) }, '‹');
-  el.nextRoute = h('button', { class: 'btn sm icon', id: 'f-next', title: 'Voie suivante (↓)', 'aria-label': 'Voie suivante', onclick: () => stepRoute(1) }, '›');
+  el.routeMenu = kebab('Autres actions de la voie', () => {
+    const i = S.routes.findIndex(r => r.id === S.sel);
+    return [
+      { label: '↑ Monter dans la liste', disabled: i <= 0, onclick: () => moveRoute(-1) },
+      { label: '↓ Descendre dans la liste', disabled: i < 0 || i >= S.routes.length - 1, onclick: () => moveRoute(1) },
+      '-',
+      { label: 'Supprimer la voie…', danger: true, onclick: () => deleteRoute() },
+    ];
+  }, { title: 'Monter, descendre, supprimer la voie' });
   el.listView = h('div', { id: 'listview' },
-    h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn', id: 'f-addroute', onclick: addRoute, title: 'Ajouter une voie (après la sélection)' }, '+ Voie')),
+    h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn primary', id: 'f-addroute', onclick: addRoute, title: 'Ajouter une voie (après la sélection)' }, '+ Voie')),
     el.count, el.listEmpty, el.list);
   el.detailView = h('div', { id: 'detailview', hidden: true },
     h('div', { class: 'detailhead' },
       h('button', { class: 'btn sm', id: 'f-back', title: 'Revenir à la liste des voies (Échap)', onclick: () => deselect() }, '← Toutes les voies'),
-      h('span', { class: 'sp' }), el.prevRoute, el.nextRoute),
+      h('span', { class: 'sp' }), h('span', { class: 'kebabbox' }, el.routeMenu)),
     h('div', { class: 'detailtitle' }, el.dPill, el.dName),
     el.toolBox = h('section', { class: 'toolbox', id: 'toolbox', role: 'group', hidden: true }), el.form);
 
-  const sectorPanel = [
-    h('label', null, 'Nom', el.sname), el.sfile,
-    h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach), h('label', null, 'Orientation', el.sorient)),
-    h('label', { class: 'warnfield' }, 'Interdiction / avertissement', el.swarn), h('p', { class: 'note', id: 'f-swarn-note' }, WARN_HELP + ' Vaut pour tout le secteur.'),
-    h('label', null, 'Description (Markdown)', el.sdesc), el.overlayBox, el.textBox,
-    h('div', { class: 'mgmt' }, h('h3', null, topo.multi ? 'Gestion des secteurs du site' : 'Gestion des secteurs'),
-      h('p', { class: 'note sitelink' }, 'Site : ', h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave()) ev.preventDefault(); } }, siteName())),
+  // sections repliables de l'onglet Secteur : le rare est rangé
+  el.secCount = {};
+  const section = (id, title, kids, open) => {
+    const cnt = h('span', { class: 'seccount', hidden: true });
+    el.secCount[id] = cnt;
+    return h('details', { class: 'sect', id: 'sec-' + id, open: open || null }, h('summary', null, h('span', { class: 'sectitle' }, title), cnt), h('div', { class: 'secbody' }, ...kids));
+  };
+  el.secMore = section('more', 'Plus d\'options', [
+    h('label', { class: 'warnfield' }, 'Interdiction / avertissement du secteur', el.swarn), h('p', { class: 'note', id: 'f-swarn-note' }, WARN_HELP + ' Vaut pour tout le secteur.'),
+    h('div', { class: 'mgmt' }, h('h3', null, topo.multi ? 'Secteurs du site' : 'Secteurs'),
       h('div', { class: 'actions' }, el.secUp, el.secDown, el.secNew, el.secDel), el.secDelNote,
-      h('p', { class: 'note' }, 'Actions immédiates (hors annulation), écrites dans ' + (mySite() && mySite().implicit ? 'topo.yaml et sectors/' : 'le site (site.yaml et sectors/)') + '. Un secteur supprimé est déplacé dans ' + topo.trashDir + '/.')),
+      h('p', { class: 'note' }, 'Ces actions sont immédiates (pas d\'annulation). Un secteur supprimé est mis à la corbeille : rien n\'est effacé.'))]);
+  const sectorPanel = [
+    h('label', null, 'Nom du secteur', el.sname),
+    h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach), h('label', null, 'Orientation', el.sorient)),
+    mdToolbar(el.sdesc, () => {}),
+    h('label', null, 'Description', el.sdesc),
+    section('photos', 'Photos', [el.photosBody, el.replaceFile], true),
+    section('display', 'Affichage sur la photo', [el.overlayBox, el.textBox]),
+    section('ill', 'Illustrations', [el.illBody, el.illFile]),
+    section('ref', 'Image de référence', [buildRefPanel()]),
+    el.secMore,
     el.orientList];
   const TABS = [
     ['routes', 'Voies', [el.listView, el.detailView], true],
     ['sector', 'Secteur', sectorPanel],
-    ['photos', 'Photos', [el.photosBody, el.replaceFile]],
-    ['ill', 'Illustrations', [el.illBody, el.illFile]],
-    ['ref', 'Référence', [buildRefPanel()]],
   ];
   el.tabBadge = {}; el.tabBtn = {}; el.tabPanel = {};
   for (const [id, label, kids, flush] of TABS) {
@@ -932,14 +1171,57 @@ async function editorPage(site, slug) {
       onclick: () => showTab(id), onkeydown: ev => tabKey(ev, id) }, label, el.tabBadge[id]);
     el.tabPanel[id] = h('div', { class: 'tabpanel' + (flush ? ' flush' : ''), id: 'tp-' + id, role: 'tabpanel', 'aria-labelledby': 'tab-' + id, hidden: true }, ...kids);
   }
+  // Petit écran (≤ 900 px) : la photo est en haut, le panneau en bas ; cette glissière (souris, doigt, flèches) règle sa
+  // hauteur, et le bouton la replie (la photo prend toute la place) ou la rouvre.
+  const SIDE_KEY = 'topo.sideh';
+  const sideMax = () => Math.max(160, Math.round(el.editor.getBoundingClientRect().height * 0.8));
+  const SIDE_MIN = 52;
+  let sideH = 0;
+  try { sideH = +sessionStorage.getItem(SIDE_KEY) || 0; } catch (e) { /* stockage indisponible */ }
+  const setSideH = (px, keep) => {
+    sideH = Math.round(Math.min(Math.max(px, SIDE_MIN), sideMax()));
+    el.main.style.setProperty('--side-h', sideH + 'px');
+    el.sideToggle.setAttribute('aria-expanded', String(sideH > SIDE_MIN + 8));
+    el.sideToggle.textContent = sideH > SIDE_MIN + 8 ? '▾ Replier la liste' : '▴ Voies et réglages';
+    if (!keep) { try { sessionStorage.setItem(SIDE_KEY, String(sideH)); } catch (e) { /* ignoré */ } }
+  };
+  el.sideToggle = h('button', { type: 'button', class: 'btn sm sidetoggle', onclick: () => setSideH(sideH > SIDE_MIN + 8 ? SIDE_MIN : Math.round(el.editor.getBoundingClientRect().height * 0.45)) });
+  el.sideGrip = h('div', { class: 'sidegrip' },
+    h('div', { class: 'gripbar', role: 'separator', 'aria-orientation': 'horizontal', tabindex: 0, 'aria-label': 'Hauteur du panneau : glisser, ou flèches haut et bas',
+      onkeydown: ev => { if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); setSideH(sideH + (ev.key === 'ArrowUp' ? 40 : -40)); } },
+      onpointerdown: ev => {
+        ev.preventDefault(); const g = ev.currentTarget; g.setPointerCapture(ev.pointerId);
+        const y0 = ev.clientY, h0 = sideH;
+        const mv = e => setSideH(h0 + (y0 - e.clientY), true);
+        const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); setSideH(sideH); };
+        g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+      } }, h('span', { 'aria-hidden': 'true' })),
+    el.sideToggle);
   el.side = h('aside', { class: 'side', 'aria-label': 'Voies et réglages du secteur' },
+    el.sideGrip,
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
 
-  el.editor = h('div', { class: 'editor' }, el.top, el.banner, h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.stage, el.bar, el.sharedGrp), el.side));
+  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.sharedGrp), el.bar), el.side);
+  el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
   app.replaceChildren(el.editor);
+  setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * (window.innerWidth <= 600 ? 0.36 : 0.42)) || 300, true);
 
+  // Photos : un fichier glissé n'importe où sur l'écran est ajouté au secteur
+  const hasFiles = ev => ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files');
+  let dragDepth = 0;
+  el.editor.addEventListener('dragenter', ev => { if (hasFiles(ev)) { ev.preventDefault(); dragDepth++; el.dropHint.hidden = false; el.stage.classList.add('dropping'); } });
+  el.editor.addEventListener('dragover', ev => { if (hasFiles(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
+  el.editor.addEventListener('dragleave', ev => { if (hasFiles(ev) && --dragDepth <= 0) { dragDepth = 0; el.dropHint.hidden = true; el.stage.classList.remove('dropping'); } });
+  el.editor.addEventListener('drop', async ev => {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault(); dragDepth = 0; el.dropHint.hidden = true; el.stage.classList.remove('dropping');
+    for (const f of [...ev.dataTransfer.files]) await uploadPhotoFile(f);
+  });
+
+  const SECT_OF = { photos: 'photos', ill: 'ill', ref: 'ref' };
   function showTab(id, focus) {
+    if (SECT_OF[id]) { const d = $('#sec-' + SECT_OF[id]); if (d) d.open = true; id = 'sector'; }
     S.tab = id;
     for (const [tid] of TABS) {
       const on = tid === id;
@@ -956,11 +1238,28 @@ async function editorPage(site, slug) {
     if (j < 0) return;
     ev.preventDefault(); showTab(ids[j], true);
   }
-  // pastilles de comptage sur les onglets
+  // compteurs : le nombre de voies sur l'onglet, celui des photos, illustrations et références sur leurs sections
   function renderTabs() {
     const p = photo();
-    const counts = { routes: S.routes.length, photos: S.photos.length, ill: S.illustrations.length, ref: p ? p.references.length : 0 };
-    for (const [id, n] of Object.entries(counts)) { el.tabBadge[id].hidden = !n; el.tabBadge[id].textContent = n; }
+    el.tabBadge.routes.hidden = !S.routes.length; el.tabBadge.routes.textContent = S.routes.length;
+    for (const [id, n] of Object.entries({ photos: S.photos.length, ill: S.illustrations.length, ref: p ? p.references.length : 0 })) { el.secCount[id].hidden = !n; el.secCount[id].textContent = n; }
+  }
+
+  // étapes guidées d'un secteur neuf : photo, voie, tracé ; elles disparaissent d'elles-mêmes
+  function syncGuide() {
+    const hasPhoto = S.photos.length > 0, hasRoute = S.routes.length > 0, drawn = S.routes.some(r => r.line && r.line.points.length >= 2);
+    if (hasPhoto && hasRoute && drawn) S.guideDone = true;
+    el.guide.hidden = !!S.guideDone;
+    if (S.guideDone) return;
+    const r = selRoute();
+    const step = (n, label, done, now, action) => h('li', { class: done ? 'done' : now ? 'now' : '', 'aria-current': now ? 'step' : null },
+      h('span', { class: 'stepn', 'aria-hidden': 'true' }, done ? '✓' : String(n)), h('span', { class: 'steptxt' }, label), now ? action : null);
+    el.guide.replaceChildren(h('ol', { class: 'steps', 'aria-label': 'Pour commencer' },
+      step(1, 'Photo', hasPhoto, !hasPhoto, h('span', { class: 'stepnote' }, 'déposez-la dans la zone ci-dessous')),
+      step(2, 'Voie', hasRoute, hasPhoto && !hasRoute, h('button', { class: 'btn sm primary', id: 'f-guide-route', onclick: addRoute }, 'Ajoutez la première voie')),
+      step(3, 'Tracé', drawn, hasPhoto && hasRoute && !drawn, r && !(r.line && r.line.points.length >= 2)
+        ? h('button', { class: 'btn sm primary', id: 'f-guide-draw', onclick: () => startDraw(r) }, 'Tracer cette voie')
+        : h('span', { class: 'stepnote' }, 'choisissez une voie, puis « Tracer »'))));
   }
 
   // sélecteur et avertissement de superposition pour la photo courante
@@ -994,18 +1293,13 @@ async function editorPage(site, slug) {
 
   // ----- état & statut -----
   function updateStatus() {
-    const d = dirty();
-    setStatus(el.status, S.saving ? 'saving' : d ? 'dirty' : 'ok');
-    renderTabs();
-    el.save.disabled = S.saving || !d;
+    renderTabs(); syncGuide();
     el.undo.disabled = !S.undo.length;
     el.redo.disabled = !S.redo.length;
-    el.crumbSec.textContent = S.name;
-    titleOf(d);
+    const o = el.sectorSel.selectedOptions[0]; if (o && o.value === slug) o.textContent = S.name || '(sans nom)';
+    AS.touch();
     PV.notify();
   }
-  function guardLeave() { return !dirty() || confirm('Des modifications ne sont pas enregistrées. Quitter quand même ?'); }
-  window.addEventListener('beforeunload', ev => { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } });
 
   // field : modification d'un champ de formulaire (un seul point d'historique par séance de saisie)
   function field(fn) {
@@ -1020,6 +1314,7 @@ async function editorPage(site, slug) {
     const v = S.view;
     el.world.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.s})`;
     el.zoom.textContent = Math.round(v.s * 100) + '%';
+    if (el.zoomRange && +el.zoomRange.value !== zToV(v.s)) el.zoomRange.value = zToV(v.s);
   }
   function fit() {
     const r = el.stage.getBoundingClientRect();
@@ -1033,7 +1328,7 @@ async function editorPage(site, slug) {
   }
   function zoomAt(f, cx, cy) {
     const v = S.view;
-    const ns = Math.max(0.02, Math.min(12, v.s * f));
+    const ns = Math.max(Z_MIN, Math.min(Z_MAX, v.s * f));
     f = ns / v.s;
     v.tx = cx - (cx - v.tx) * f; v.ty = cy - (cy - v.ty) * f; v.s = ns;
     applyView(); scheduleSvg();
@@ -1073,7 +1368,7 @@ async function editorPage(site, slug) {
   }
   function renderPhotoSel() {
     el.photoSel.replaceChildren(...S.photos.map((q, i) => h('option', { value: q.id, selected: q.id === S.photoId }, q.caption ? `${i + 1}. ${q.caption}` : `Photo ${i + 1} (${q.id})`)));
-    el.photoSel.hidden = S.photos.length < 2;
+    el.photoBox.hidden = S.photos.length < 2;
   }
   function loadPhoto() {
     const p = photo();
@@ -1379,14 +1674,8 @@ async function editorPage(site, slug) {
   let svgQueued = false;
   function scheduleSvg() { if (!svgQueued) { svgQueued = true; requestAnimationFrame(() => { svgQueued = false; renderSvg(); }); } }
 
-  // boutons « Simplifier… » et « Départ commun avec… » de la fiche : disponibles selon le nombre de points du tracé
-  function syncLineTools() {
-    const r = selRoute(), l = r && r.line, s1 = $('#f-simplify', el.form), s2 = $('#f-common', el.form);
-    if (s1) { s1.disabled = !l || l.points.length < 3; s1.title = s1.disabled ? 'Il faut au moins 3 points pour simplifier' : 'Remplacer le tracé par une courbe à moins de points (aperçu avant d\'appliquer)'; }
-    if (s2) { s2.disabled = !l || !l.points.length; s2.title = s2.disabled ? 'Posez d\'abord le pied de la voie' : 'Reprendre le début du tracé d\'une autre voie de la photo (départ commun)'; }
-  }
   function renderSvg() {
-    syncBelayBox(); syncNodeBar(); syncShared(); syncLineTools();
+    syncBelayBox(); syncNodeBar(); syncShared(); syncAdvButtons();
     if (!photo() || S.hideLines) { el.ov.replaceChildren(...(photo() ? calibMarkers(1 / S.view.s) : [])); return; }
     ensurePaths();
     const k = 1 / S.view.s;
@@ -1401,7 +1690,8 @@ async function editorPage(site, slug) {
       const col = r.color || unknownBand().color;
       const w = isSel ? 4.5 : 3, wh = w + 3;
       const previewing = !!(tool && tool.rid === r.id);
-      const g = sv('g', { opacity: dim ? 0.4 : previewing ? 0.3 : 1 });
+      // photo petite (tablette, téléphone) : une voie choisie met les autres presque en retrait, pour que ses pastilles et sa cotation se lisent
+      const g = sv('g', { opacity: dim ? (el.stage.clientWidth < 600 ? 0.12 : 0.4) : previewing ? 0.3 : 1 });
       if (l.points.length >= 2) {
         const d = pathOf(r);
         g.append(
@@ -1412,7 +1702,7 @@ async function editorPage(site, slug) {
             'stroke-dasharray': r.status === 'project' ? `${8 * k} ${6 * k}` : null,
           }));
       }
-      // relais : symbole du type (mêmes dessins que le site et le PDF), dernier point compris ;
+      // relais : symbole du type (mêmes dessins que la page web et le PDF), dernier point compris ;
       // taille proportionnelle à celle des pastilles. Le relais final prend line.top, à défaut le
       // type d'un relais écrit sur ce point, à défaut le type par défaut du thème.
       const rel = relayTypes(l);
@@ -1435,7 +1725,7 @@ async function editorPage(site, slug) {
           sv('circle', { cx: wx, cy: by, r: wr, fill: WARN_COLOR, stroke: '#fff', 'stroke-width': 1.5 * k }),
           sv('rect', { x: wx - wr * 0.62, y: by - wr * 0.2, width: wr * 1.24, height: wr * 0.4, rx: wr * 0.08, fill: '#fff' })));
       }
-      // cotation écrite sur le tracé : Kalam gras, couleur de la voie, halo blanc (comme le site)
+      // cotation écrite sur le tracé : Kalam gras, couleur de la voie, halo blanc (comme la page web)
       const gp = gradePosOf(r);
       if (gp) {
         const fs = 0.0175 * S.W * effScale(photo(), 'grade');
@@ -1460,6 +1750,7 @@ async function editorPage(site, slug) {
           const cx = p[0] * S.W, cy = p[1] * S.H;
           const active = selSet.has(i), hov = i === S.hoverPt, bel = rel.has(i);
           const nt = nodeType(l, i);
+          if (COARSE() && !previewing) g.append(sv('circle', { class: 'pt', 'data-pt': i, cx, cy, r: 22 * k, fill: 'transparent', stroke: 'none' })); // cible large pour le doigt
           if (previewing) { // aperçu en cours : l'ancien tracé garde de petits points atténués, non saisissables
             g.append(sv('circle', { cx, cy, r: 3.4 * k, fill: '#fff', 'fill-opacity': 0.75, stroke: '#111', 'stroke-opacity': 0.55, 'stroke-width': k, 'pointer-events': 'none' }));
             return;
@@ -1480,6 +1771,20 @@ async function editorPage(site, slug) {
         // poignées du nœud sélectionné : couche tout au-dessus (même des cotations), prise prioritaire, taille constante à l'écran
         if (!previewing && l.points.length >= 2 && S.selPt != null && l.points[S.selPt]) top.push(...handleMarks(r, S.selPt, k));
         if (previewing) top.push(...previewMarks(tool, col, w, k));
+        // outil Tracer : trait provisoire du dernier point jusqu'au pointeur (ou au nœud visé par l'aimant) ;
+        // près du tracé existant, un anneau annonce qu'un clic y insérera un point
+        if (S.mode === 'draw' && !previewing && l.points.length >= 1 && S.ptr && !S.dragHandle) {
+          if (S.insHover) {
+            const x = S.insHover[0] * S.W, y = S.insHover[1] * S.H;
+            top.push(sv('circle', { cx: x, cy: y, r: 9 * k, fill: 'none', stroke: '#fff', 'stroke-width': 4 * k, 'pointer-events': 'none' }),
+              sv('circle', { cx: x, cy: y, r: 9 * k, fill: 'none', stroke: col, 'stroke-width': 2 * k, 'pointer-events': 'none' }));
+          } else if (S.ptr[0] >= 0 && S.ptr[0] <= 1 && S.ptr[1] >= 0 && S.ptr[1] <= 1) {
+            const lp2 = l.points[l.points.length - 1], tg = S.magnet ? S.magnet.pos : S.ptr;
+            const a = { x1: lp2[0] * S.W, y1: lp2[1] * S.H, x2: tg[0] * S.W, y2: tg[1] * S.H, 'stroke-linecap': 'round', 'pointer-events': 'none' };
+            top.push(sv('line', { ...a, stroke: '#fff', 'stroke-width': (w + 3) * k, 'stroke-opacity': 0.8 }),
+              sv('line', { ...a, stroke: col, 'stroke-width': w * k, 'stroke-dasharray': `${7 * k} ${6 * k}` }));
+          }
+        }
       }
       out.push(g);
     }
@@ -1542,7 +1847,6 @@ async function editorPage(site, slug) {
   function toggleTogether() { S.moveTogether = !S.moveTogether; syncShared(); toast(S.moveTogether ? 'Déplacer ensemble : actif' : 'Déplacer ensemble : cette voie seulement'); }
   function toggleMagnet() {
     S.magnetOn = !S.magnetOn; S.magnet = null;
-    el.magnetBtn.setAttribute('aria-pressed', String(S.magnetOn));
     try { localStorage.setItem('topo.edit.magnet', S.magnetOn ? '1' : '0'); } catch (e) { /* ignoré */ }
     renderSvg(); toast(S.magnetOn ? 'Aimant actif' : 'Aimant désactivé');
   }
@@ -1586,11 +1890,13 @@ async function editorPage(site, slug) {
   }
   function renderList() {
     const vis = visibleRoutes(), q = S.filter.trim();
+    const canSort = !q && S.routes.length > 1;
     el.list.replaceChildren(...vis.map(r => h('li', {
-      class: r.id === S.sel ? 'sel' : '', role: 'option', tabindex: 0, 'aria-selected': r.id === S.sel, 'data-id': r.id, title: r.description || '',
+      class: r.id === S.sel ? 'sel' : '', role: 'option', tabindex: 0, 'aria-selected': String(r.id === S.sel), 'data-id': r.id, title: r.description || '',
       onclick: () => selectRoute(r.id),
       onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); selectRoute(r.id); } },
     },
+      canSort ? sortHandle('la voie ' + (r.num || r.name || '')) : null,
       h('span', { class: 'pill', style: { background: r.color, color: r.text } }, r.num),
       h('span', { class: 'nm' }, r.name || '(sans nom)'),
       warned(r) ? warnSign() : null,
@@ -1598,6 +1904,7 @@ async function editorPage(site, slug) {
       r.status === 'project' ? h('span', { class: 'tag', title: 'projet' }, 'projet') : null,
       r.status === 'closed' ? h('span', { class: 'tag', title: 'fermée' }, 'fermée') : null,
       h('span', { class: 'gr' }, r.grade || ''))));
+    el.listDnD = canSort;
     el.count.hidden = !q;
     el.count.textContent = `${vis.length} voie${vis.length > 1 ? 's' : ''} sur ${S.routes.length}`;
     el.listEmpty.hidden = vis.length > 0;
@@ -1611,12 +1918,6 @@ async function editorPage(site, slug) {
     if (!r) return;
     el.dPill.textContent = r.num; el.dPill.style.background = r.color; el.dPill.style.color = r.text;
     el.dName.textContent = r.name || '(sans nom)';
-    const i = S.routes.indexOf(r);
-    el.prevRoute.disabled = i <= 0; el.nextRoute.disabled = i >= S.routes.length - 1;
-  }
-  function stepRoute(d) {
-    const i = S.routes.findIndex(r => r.id === S.sel), j = i + d;
-    if (i >= 0 && j >= 0 && j < S.routes.length) selectRoute(S.routes[j].id);
   }
 
   async function fetchGrade(g) {
@@ -1630,6 +1931,8 @@ async function editorPage(site, slug) {
     if (g) { r.band = g.band; r.color = g.color; r.text = g.text; }
   }
 
+  // fiche courte : numéro, nom, cotation, ouvreurs, description (et l'interdiction si elle est remplie) ;
+  // le reste est rangé sous « Plus d'options » (replié, état mémorisé) et « Outils avancés »
   function renderForm() {
     const r = selRoute();
     syncRoutesView();
@@ -1642,42 +1945,66 @@ async function editorPage(site, slug) {
     if (!r) { el.form.replaceChildren(); return; }
     const bind = (prop, conv) => ev => field(() => { r[prop] = conv ? conv(ev.target.value) : ev.target.value; });
     const gbadge = h('span', { class: 'gradebadge', style: { background: r.color } });
-    const idx = S.routes.indexOf(r);
-    el.form.replaceChildren(...[
-      h('div', { class: 'row' },
-        h('label', null, 'Num', h('input', { type: 'text', value: r.num, id: 'f-num', oninput: bind('num') })),
-        h('label', null, 'Nom', h('input', { type: 'text', value: r.name, id: 'f-name', oninput: bind('name') }))),
-      h('div', { class: 'row3' },
-        h('label', null, 'Cotation', gbadge, h('input', {
-          type: 'text', value: r.grade, id: 'f-grade', oninput: async ev => {
-            field(() => { r.grade = ev.target.value.trim(); applyGrade(r); gbadge.style.background = r.color; });
-            const asked = r.grade;
-            try {
-              const g = await fetchGrade(asked);
-              if (r.grade !== asked) return; // saisie plus récente
-              applyGrade(r); gbadge.style.background = g.color; renderList(); renderSvg();
-            } catch (e) { /* ignoré */ }
-          },
-        })),
-        h('label', null, 'Statut', h('select', { onchange: bind('status') },
-          [['', 'normale'], ['project', 'projet'], ['closed', 'fermée']].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))),
-        h('label', null, 'Longueur (m)', h('input', { type: 'number', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }))),
-      h('label', null, 'Ouvreurs (séparés par des virgules)', h('input', { type: 'text', value: r.openers.join(', '), oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
+    const gradeErr = h('p', { class: 'fielderr', id: 'f-grade-err', role: 'alert', hidden: true });
+    const gradeIn = h('input', {
+      type: 'text', value: r.grade, id: 'f-grade', 'aria-describedby': 'f-grade-err', autocomplete: 'off', oninput: async ev => {
+        field(() => { r.grade = ev.target.value.trim(); applyGrade(r); gbadge.style.background = r.color; });
+        const asked = r.grade;
+        try {
+          const g = await fetchGrade(asked);
+          if (r.grade !== asked) return; // saisie plus récente
+          applyGrade(r); gbadge.style.background = g.color; renderList(); renderSvg();
+          showGradeState(); updateStatus();
+        } catch (e) { /* ignoré */ }
+      },
+    });
+    // cotation illisible : dite près du champ, et non enregistrée tant qu'elle ne l'est pas
+    function showGradeState() {
+      const bad = gradeState(r.grade) === 'bad';
+      gradeIn.classList.toggle('bad', bad);
+      gradeErr.hidden = !bad;
+      gradeErr.textContent = bad ? 'Cotation illisible : « ' + r.grade + ' » n\'est pas reconnue. Elle ne sera pas enregistrée tant qu\'elle n\'est pas corrigée.' : '';
+    }
+    showGradeState();
+    const warnField = () => [
       h('label', { class: 'warnfield' }, 'Interdiction / avertissement', h('input', { type: 'text', id: 'f-warning', maxlength: WARN_MAX, value: r.warning || '', placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-warning-note', oninput: bind('warning') })),
       h('p', { class: 'note', id: 'f-warning-note' }, WARN_HELP + (S.warning || S.siteWarning ? ' Le secteur ou le site a déjà un avertissement : cette voie le porte aussi.' : '')),
-      h('label', null, 'Description', h('textarea', { rows: 3, value: r.description, oninput: bind('description') })),
-      r.line ? lineTools(r) : null,
+    ];
+    const hasWarn = !!(r.warning || '').trim();
+    const ln = r.line, n = ln ? ln.points.length : 0;
+    el.advBtn = kebab('Outils avancés', advItems, { text: 'Outils avancés ▾', cls: 'btn sm ib', id: 'f-adv', title: 'Nœuds, simplifier, départ commun, aimant, effacer le tracé…' });
+    // le contenu du repliable n'est construit que lorsqu'on l'ouvre : rien de caché ne reste dans la page
+    const moreBody = () => [
+      h('div', { class: 'row2' },
+        h('label', null, 'Statut', h('select', { id: 'f-status', onchange: bind('status') },
+          [['', 'normale'], ['project', 'projet'], ['closed', 'fermée']].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))),
+        h('label', null, 'Longueur (m)', h('input', { type: 'number', id: 'f-length', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }))),
+      ...(hasWarn ? [] : warnField()),
       pitchControls(r),
       r.line ? nameControls(r) : null,
       r.line ? (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })) : null,
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn sm', onclick: () => moveRoute(-1), disabled: idx === 0, title: 'Monter la voie dans la liste' }, '↑ Monter'),
-        h('button', { class: 'btn sm', onclick: () => moveRoute(1), disabled: idx === S.routes.length - 1, title: 'Descendre la voie dans la liste' }, '↓ Descendre'),
-        h('button', { class: 'btn sm', onclick: addRoute, title: 'Ajouter une voie après celle-ci' }, '+ Voie'),
-        r.line && r.line.label ? h('button', { class: 'btn sm', onclick: resetLabel, title: 'Remettre la pastille au pied de la voie' }, 'Pastille ⟲') : null,
-        r.line ? h('button', { class: 'btn sm', id: 'f-gradeauto', onclick: resetGradePos, disabled: !r.line.grade_pos, title: 'Remettre la cotation à sa position automatique (G)' }, 'Cotation : position auto') : null,
-        r.line ? h('button', { class: 'btn sm', onclick: clearLine }, 'Effacer le tracé') : null),
-      h('div', { class: 'actions danger' }, h('button', { class: 'btn sm danger', onclick: deleteRoute }, 'Supprimer la voie'))].filter(Boolean));
+      h('div', { class: 'actions' }, h('span', { class: 'kebabbox' }, el.advBtn))].filter(Boolean);
+    const more = h('details', { class: 'more', id: 'f-more', open: S.more || null, ontoggle: ev => {
+      S.more = ev.target.open; pref('more', S.more);
+      if (S.more && ev.target.children.length < 2) { ev.target.append(...moreBody()); syncBelayBox(); }
+    } }, h('summary', null, 'Plus d\'options'));
+    if (S.more) more.append(...moreBody());
+    const nameIn = h('input', { type: 'text', value: r.name, id: 'f-name', oninput: bind('name'), onkeydown: ev => {
+      if (ev.key === 'Enter' && !r.line) { ev.preventDefault(); const b = $('#f-draw-route'); if (b) b.focus(); }
+    } });
+    el.form.replaceChildren(...[
+      h('div', { class: 'row' },
+        h('label', null, 'Numéro', h('input', { type: 'text', value: r.num, id: 'f-num', oninput: bind('num') })),
+        h('label', null, 'Nom', nameIn)),
+      h('div', { class: 'row2c' },
+        h('label', null, 'Cotation', gbadge, gradeIn),
+        h('label', null, 'Ouvreur(s)', h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: 'séparés par des virgules', oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) }))),
+      gradeErr,
+      h('label', null, 'Description', h('textarea', { rows: 2, id: 'f-desc', value: r.description, oninput: bind('description') })),
+      ...(hasWarn ? warnField() : []),
+      n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé de cette voie' : 'Tracer cette voie'),
+        h('span', { class: 'note' }, n ? 'Un seul point posé pour l\'instant.' : 'Cliquez ensuite sur la photo, du pied au sommet.')) : null,
+      more].filter(Boolean));
     syncBelayBox();
   }
   // nom de la voie écrit le long du tracé : case, côté, position (name_at)
@@ -1760,30 +2087,36 @@ async function editorPage(site, slug) {
   }
   function removePitch(r, i) { pushHistory(); r.pitches.splice(i, 1); renderForm(); updateStatus(); }
 
-  // ----- panneau Photos : légende, crédit, « titre déjà dans la photo », ordre, retrait, remplacement du fichier -----
+  // ----- section Photos : vignettes, ajout ; réglages de la photo affichée (légende, crédit, ordre, retrait, remplacement) -----
   function renderPhotosPanel() {
-    const n = S.photos.length;
-    const items = S.photos.map((p, i) => {
-      const used = S.routes.filter(r => r.line && r.line.photo === p.id).length;
-      return h('div', { class: 'item' + (p.id === S.photoId ? ' cur' : ''), 'data-photo': p.id },
-        h('div', { class: 'itemhead' },
-          h('button', { class: 'thumbbtn', title: 'Afficher cette photo', 'aria-label': 'Afficher la photo ' + p.id, onclick: () => { if (p.id !== S.photoId) setPhoto(p.id); } }, h('img', { src: p.url, alt: '' })),
-          h('div', { class: 'iteminfo' }, h('strong', null, `${i + 1}. ${p.id}`), h('span', { class: 'muted' }, `${p.w}×${p.h} · ${used} tracé${used > 1 ? 's' : ''}`)),
-          h('div', { class: 'itemtools' },
-            h('button', { class: 'btn sm icon f-photo-up', title: 'Monter', 'aria-label': 'Monter la photo ' + p.id, disabled: i === 0, onclick: () => movePhoto(i, -1) }, '↑'),
-            h('button', { class: 'btn sm icon f-photo-down', title: 'Descendre', 'aria-label': 'Descendre la photo ' + p.id, disabled: i === n - 1, onclick: () => movePhoto(i, 1) }, '↓'),
-            h('button', { class: 'btn sm icon danger f-photo-del', title: 'Retirer la photo du secteur (le fichier image est conservé)', 'aria-label': 'Retirer la photo ' + p.id, onclick: () => deletePhoto(p.id) }, '×'))),
-        h('input', { type: 'text', class: 'f-photo-caption', placeholder: 'Légende', maxlength: 500, 'aria-label': 'Légende de la photo ' + p.id, value: p.caption || '',
-          oninput: ev => field(() => { p.caption = ev.target.value; renderPhotoSel(); }) }),
-        h('input', { type: 'text', class: 'f-photo-credit', placeholder: 'Crédit (auteur de la photo)', maxlength: 200, 'aria-label': 'Crédit de la photo ' + p.id, value: p.credit || '',
-          oninput: ev => field(() => { p.credit = ev.target.value; }) }),
-        h('div', { class: 'itemfoot' },
-          h('label', { class: 'inline' }, h('input', { type: 'checkbox', class: 'f-photo-notitle', checked: !!p.no_title, onchange: ev => field(() => { p.no_title = ev.target.checked; }) }), 'Titre déjà dans la photo'),
-          h('button', { class: 'btn sm f-photo-replace', title: 'Remplacer le fichier image en gardant l\'identifiant, les tracés et les références', onclick: () => { S.replaceId = p.id; el.replaceFile.click(); } }, 'Remplacer l\'image…')));
-    });
-    el.photosBody.replaceChildren(...items,
-      ...(n ? [] : [h('p', { class: 'note' }, 'Aucune photo.')]),
-      h('div', { class: 'actions' }, h('button', { class: 'btn sm', id: 'f-photo-add', onclick: () => el.upload.click() }, '+ Photo')));
+    const n = S.photos.length, p = photo();
+    const wasOpen = !!(el.photosBody.querySelector('.photoopts') || {}).open;
+    const thumbs = h('div', { class: 'thumbs' },
+      ...S.photos.map((q, i) => h('button', { class: 'thumbbtn big' + (q.id === S.photoId ? ' cur' : ''), 'data-photo': q.id, type: 'button', 'aria-pressed': String(q.id === S.photoId),
+        title: q.caption || 'Photo ' + (i + 1), 'aria-label': 'Afficher la photo ' + (i + 1) + (q.caption ? ' : ' + q.caption : ''), onclick: () => { if (q.id !== S.photoId) setPhoto(q.id); } },
+      h('img', { src: q.url, alt: '' }), h('span', { class: 'thumbn', 'aria-hidden': 'true' }, String(i + 1)))),
+      h('button', { class: 'thumbadd', id: 'f-photo-add', type: 'button', title: 'Ajouter une photo (ou la déposer n\'importe où sur la page)', 'aria-label': 'Ajouter une photo', onclick: () => el.upload.click() },
+        h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), h('span', { class: 'lb' }, 'Ajouter')));
+    let item = null;
+    if (p) {
+      const i = S.photos.indexOf(p), used = S.routes.filter(r => r.line && r.line.photo === p.id).length;
+      item = h('details', { class: 'photoopts', open: wasOpen || null }, h('summary', null, 'Réglages de la photo ' + (i + 1)),
+        h('div', { class: 'item cur', 'data-photo': p.id },
+          h('div', { class: 'itemhead' },
+            h('div', { class: 'iteminfo' }, h('strong', null, `Photo ${i + 1}`), h('span', { class: 'muted' }, `${p.w}×${p.h} · ${used} tracé${used > 1 ? 's' : ''}`)),
+            h('div', { class: 'itemtools' },
+              h('button', { class: 'btn sm icon f-photo-up', title: 'Monter', 'aria-label': 'Monter la photo ' + (i + 1), disabled: i === 0, onclick: () => movePhoto(i, -1) }, '↑'),
+              h('button', { class: 'btn sm icon f-photo-down', title: 'Descendre', 'aria-label': 'Descendre la photo ' + (i + 1), disabled: i === n - 1, onclick: () => movePhoto(i, 1) }, '↓'),
+              h('button', { class: 'btn sm icon danger f-photo-del', title: 'Retirer la photo du secteur (le fichier image est conservé)', 'aria-label': 'Retirer la photo ' + (i + 1), onclick: () => deletePhoto(p.id) }, '×'))),
+          h('input', { type: 'text', class: 'f-photo-caption', placeholder: 'Légende', maxlength: 500, 'aria-label': 'Légende de la photo ' + (i + 1), value: p.caption || '',
+            oninput: ev => field(() => { p.caption = ev.target.value; renderPhotoSel(); }) }),
+          h('input', { type: 'text', class: 'f-photo-credit', placeholder: 'Crédit (auteur de la photo)', maxlength: 200, 'aria-label': 'Crédit de la photo ' + (i + 1), value: p.credit || '',
+            oninput: ev => field(() => { p.credit = ev.target.value; }) }),
+          h('div', { class: 'itemfoot' },
+            h('label', { class: 'inline' }, h('input', { type: 'checkbox', class: 'f-photo-notitle', checked: !!p.no_title, onchange: ev => field(() => { p.no_title = ev.target.checked; }) }), 'Titre déjà dans la photo'),
+            h('button', { class: 'btn sm f-photo-replace', title: 'Remplacer l\'image en gardant les tracés et les références', onclick: () => { S.replaceId = p.id; el.replaceFile.click(); } }, 'Remplacer l\'image…'))));
+    }
+    el.photosBody.replaceChildren(thumbs, ...(n ? [] : [h('p', { class: 'note' }, 'Aucune photo : ajoutez-en une, ou déposez-la sur la page.')]), item);
   }
   function movePhoto(i, d) {
     const j = i + d;
@@ -1796,9 +2129,9 @@ async function editorPage(site, slug) {
     const refs = S.routes.filter(r => r.line && r.line.photo === id);
     const body = refs.length
       ? [h('p', null, `${refs.length} voie${refs.length > 1 ? 's ont' : ' a'} un tracé sur cette photo (${refs.map(r => r.num).join(', ')}).`),
-        h('p', null, 'Les tracés seront retirés avec la photo ; les voies restent dans le secteur. L\'image n\'est jamais supprimée du disque. Annulable (Ctrl+Z) tant que vous n\'avez pas enregistré.')]
-      : [h('p', null, 'La photo est retirée du secteur ; le fichier image n\'est pas supprimé du disque. Annulable (Ctrl+Z) tant que vous n\'avez pas enregistré.')];
-    const r = await dialog({ title: `Retirer la photo « ${p.id} »`, body, danger: true, confirm: refs.length ? 'Retirer la photo et les tracés' : 'Retirer la photo' });
+        h('p', null, 'Les tracés seront retirés avec la photo ; les voies restent dans le secteur. L\'image n\'est jamais supprimée. Vous pouvez annuler (Ctrl+Z).')]
+      : [h('p', null, 'La photo est retirée du secteur ; l\'image n\'est pas supprimée. Vous pouvez annuler (Ctrl+Z).')];
+    const r = await dialog({ title: 'Retirer cette photo ?', body, danger: true, confirm: refs.length ? 'Retirer la photo et les tracés' : 'Retirer la photo' });
     if (!r) return;
     pushHistory();
     for (const rt of refs) rt.line = null;
@@ -1808,13 +2141,21 @@ async function editorPage(site, slug) {
     else renderPhotoSel();
     renderAll();
   }
+  // un envoi qui écrit le fichier du secteur (photo, remplacement) : on enregistre d'abord, l'enregistrement automatique attend
+  async function withUpload(what, fn) {
+    if (!await settle(what)) return;
+    AS.pause();
+    try { await fn(); } catch (e) {
+      if (e.status === 409) AS.setConflict(e.message); else toast(what + ' impossible : ' + e.message, 'err');
+    } finally { AS.resume(); }
+  }
   async function uploadReplace(ev) {
     const f = ev.target.files[0]; ev.target.value = '';
     const id = S.replaceId;
     if (!f || !id) return;
-    const fd = new FormData();
-    fd.append('kind', 'replace'); fd.append('photo', id); fd.append('mtime', String(S.mtime)); fd.append('file', f);
-    try {
+    await withUpload('Remplacement de l\'image', async () => {
+      const fd = new FormData();
+      fd.append('kind', 'replace'); fd.append('photo', id); fd.append('mtime', String(S.mtime)); fd.append('file', f);
       toast('Envoi de ' + f.name + '…');
       const res = await api(API + '/photo', { method: 'POST', body: fd });
       const np = res.photos.find(q => q.id === id), p = S.photos.find(q => q.id === id);
@@ -1824,32 +2165,30 @@ async function editorPage(site, slug) {
       S.mtime = res.mtime;
       if (S.photoId === id) loadPhoto();
       renderPhotosPanel();
-      toast('Image remplacée (le fichier précédent est conservé sur le disque)');
+      toast('Image remplacée (l\'ancienne est conservée sur le disque)');
       if (old && nw && Math.abs(old - nw) / old > 0.01 && S.routes.some(r => r.line && r.line.photo === id)) {
         toast('Proportions différentes : les tracés sont en coordonnées relatives, vérifiez-les', 'warn');
       }
-    } catch (e) {
-      if (e.status === 409) conflict(e.message); else toast('Remplacement impossible : ' + e.message, 'err');
-    }
+    });
   }
 
-  // ----- panneau Illustrations : images décoratives (légende, crédit, ordre, retrait ; fichiers jamais supprimés) -----
+  // ----- section Illustrations : images décoratives (légende, crédit, ordre, retrait ; fichiers jamais supprimés) -----
   function renderIllPanel() {
     const n = S.illustrations.length;
     const items = S.illustrations.map((il, i) => h('div', { class: 'item', 'data-ill': i },
       h('div', { class: 'itemhead' },
         h('div', { class: 'thumbbtn static' }, h('img', { src: il.url, alt: '' })),
-        h('div', { class: 'iteminfo' }, h('strong', null, `${i + 1}. ${il.file.split('/').pop()}`), h('span', { class: 'muted' }, il.w ? `${il.w}×${il.h}` : '')),
+        h('div', { class: 'iteminfo' }, h('strong', null, `Illustration ${i + 1}`), h('span', { class: 'muted' }, il.w ? `${il.w}×${il.h}` : '')),
         h('div', { class: 'itemtools' },
           h('button', { class: 'btn sm icon f-ill-up', title: 'Monter', 'aria-label': 'Monter l\'illustration ' + (i + 1), disabled: i === 0, onclick: () => moveIll(i, -1) }, '↑'),
           h('button', { class: 'btn sm icon f-ill-down', title: 'Descendre', 'aria-label': 'Descendre l\'illustration ' + (i + 1), disabled: i === n - 1, onclick: () => moveIll(i, 1) }, '↓'),
-          h('button', { class: 'btn sm icon danger f-ill-del', title: 'Retirer du secteur (le fichier image est conservé)', 'aria-label': 'Retirer l\'illustration ' + (i + 1), onclick: () => removeIll(i) }, '×'))),
+          h('button', { class: 'btn sm icon danger f-ill-del', title: 'Retirer du secteur (l\'image est conservée)', 'aria-label': 'Retirer l\'illustration ' + (i + 1), onclick: () => removeIll(i) }, '×'))),
       h('input', { type: 'text', class: 'f-ill-caption', placeholder: 'Légende', maxlength: 500, 'aria-label': 'Légende de l\'illustration ' + (i + 1), value: il.caption,
         oninput: ev => field(() => { il.caption = ev.target.value; }) }),
       h('input', { type: 'text', class: 'f-ill-credit', placeholder: 'Crédit', maxlength: 200, 'aria-label': 'Crédit de l\'illustration ' + (i + 1), value: il.credit,
         oninput: ev => field(() => { il.credit = ev.target.value; }) })));
     el.illBody.replaceChildren(...items,
-      ...(n ? [] : [h('p', { class: 'note' }, 'Aucune illustration. Elles comblent les espaces libres du PDF et s\'affichent sous les voies sur le site.')]),
+      ...(n ? [] : [h('p', { class: 'note' }, 'Aucune illustration. Elles comblent les espaces libres du PDF et s\'affichent sous les voies sur la page web.')]),
       h('div', { class: 'actions' }, h('button', { class: 'btn sm', id: 'f-ill-add', onclick: () => el.illFile.click() }, '+ Illustration')));
   }
   function moveIll(i, d) {
@@ -1862,48 +2201,160 @@ async function editorPage(site, slug) {
   async function uploadIllustration(ev) {
     const f = ev.target.files[0]; ev.target.value = '';
     if (!f) return;
-    const fd = new FormData();
-    fd.append('kind', 'illustration'); fd.append('mtime', String(S.mtime)); fd.append('file', f);
-    try {
+    await withUpload('Envoi de l\'illustration', async () => {
+      const fd = new FormData();
+      fd.append('kind', 'illustration'); fd.append('mtime', String(S.mtime)); fd.append('file', f);
       toast('Envoi de ' + f.name + '…');
       const res = await api(API + '/photo', { method: 'POST', body: fd });
       pushHistory();
       S.illustrations.push({ iid: uid++, file: res.file, caption: '', credit: '', url: res.url, w: res.w, h: res.h });
       renderIllPanel(); updateStatus();
-      toast('Illustration ajoutée : enregistrez pour la conserver');
-    } catch (e) {
-      if (e.status === 409) conflict(e.message); else toast('Envoi impossible : ' + e.message, 'err');
-    }
+      toast('Illustration ajoutée');
+    });
   }
 
   function renderAll() {
     el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.sorient.value = S.orientation; el.swarn.value = S.warning;
-    el.sfile.textContent = `Fichier ${S.file} : renommer le secteur ne change ni ce nom de fichier ni l'adresse /edit/${site}/${slug}.`;
+    if (S.warning && !$('#sec-more').open) $('#sec-more').open = true;
     refSync(); syncOverlay(); syncText(); renderPhotosPanel(); renderIllPanel(); syncSectorSel();
-    renderList(); renderForm(); renderSvg(); updateHint(); updateStatus();
+    renderList(); renderForm(); renderSvg(); syncMode(); updateStatus();
   }
+  // une phrase d'aide, une seule ligne, selon l'outil
   function updateHint() {
-    const r = selRoute();
-    el.hint.classList.toggle('mode', !!(S.align || S.calib));
-    if (S.calib) { el.hint.textContent = CALIB_STEPS[S.calib.step] + ' — Échap : annuler'; return; }
-    if (S.align) { el.hint.textContent = 'Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter'; return; }
-    el.hint.textContent = !r ? 'Sélectionnez une voie : liste, ou numéro + Entrée, ou Alt-clic sur son tracé'
-      : (!r.line || !r.line.points.length) ? `Voie ${r.num} : cliquez sur la photo du pied vers le sommet`
-        : S.selPts.length > 1 ? `${S.selPts.length} nœuds : glisser = déplacer ensemble · Suppr · N : type · B : relais · Échap : désélectionner`
-        : S.selPt != null && r.line.points.length >= 2 ? 'Glisser une poignée (Alt : indépendante) · N : type du nœud · Maj-clic sur le tracé : insérer · clic droit : retirer · B : relais'
-          : 'Clic : ajouter · Maj-clic : insérer · glisser : déplacer · clic droit : retirer · N : type du nœud · B : relais';
+    const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
+    el.toolbar.classList.toggle('mode', !!(S.align || S.calib));
+    let t;
+    if (S.calib) t = CALIB_STEPS[S.calib.step] + ' — Échap : annuler';
+    else if (S.align) t = 'Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter';
+    else if (S.mode === 'draw') t = !r ? 'Choisissez la voie à tracer.' : !n ? `Voie ${r.num} : cliquez du pied de la voie vers le sommet.` : n === 1 ? 'Cliquez le point suivant, en montant vers le sommet.' : 'Continuez vers le sommet, puis « Terminer » (Entrée ou double-clic).';
+    else if (S.mode === 'belay') t = !r ? 'Cliquez le tracé d\'une voie pour la choisir, puis un de ses points.' : 'Cliquez un point : relais ou non. Cliquez le tracé : nouveau point relais.';
+    else if (S.mode === 'erase') t = !r ? 'Cliquez le tracé d\'une voie pour la choisir, puis le point à retirer.' : 'Cliquez un point pour le retirer.';
+    else t = !r ? 'Cliquez sur une voie pour la choisir.' : S.selPts.length > 1 ? `${S.selPts.length} points choisis : glissez-les ensemble · Suppr : les retirer.` : 'Glissez un point pour le déplacer · Maj+clic sur le tracé : ajouter un point.';
+    el.toolHelp.textContent = t; el.toolHelp.title = t;
   }
+
+  // ----- outils de la photo -----
+  const cursorOf = { select: 'm-select', draw: 'm-draw', belay: 'm-belay', erase: 'm-erase' };
+  function syncMode() {
+    const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
+    for (const t of TOOLS) { const b = el.toolBtns[t.id]; b.setAttribute('aria-pressed', String(S.mode === t.id)); b.disabled = !photo(); }
+    for (const [m, c] of Object.entries(cursorOf)) el.stage.classList.toggle(c, S.mode === m);
+    el.finishBtn.disabled = n < 2; el.finishBtn.title = n < 2 ? 'Posez au moins 2 points (pied, puis sommet)' : 'Terminer le tracé (Entrée)';
+    const t = S.belayPick || S.belayDefault;
+    el.belayMenu.replaceChildren(sv('svg', { class: 'belayico', width: 18, height: 18, viewBox: '0 0 22 22', 'aria-hidden': 'true' }, belaySymbol(t, 1, 1, 20)), h('span', null, 'Type : ' + belayLabel(t) + ' ▾'));
+    el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn] : S.mode === 'belay' ? [el.belayMenuBox] : []).filter(Boolean));
+    updateHint();
+  }
+  // Un seul point posé est un tracé en cours : quand on quitte l'outil Tracer, il est retiré (annulable)
+  function dropLonePoint() {
+    const r = selRoute();
+    if (S.mode !== 'draw' || !r || !r.line || r.line.points.length !== 1) return;
+    pushHistory(); r.line = null; S.selPt = null; renderForm(); renderList();
+  }
+  function setMode(m) {
+    if (m === S.mode) { if (m !== 'select') setMode('select'); return; }
+    closeTool();
+    dropLonePoint();
+    S.mode = m; S.magnet = null; S.hoverPt = null; S.insHover = null; S.lastAdd = null;
+    if (S.align || S.calib) { S.align = false; S.calib = null; refChanged(); }
+    syncMode(); renderSvg(); renderForm(); syncGuide();
+    if (m === 'draw' && !selRoute()) askRoute();
+  }
+  // « Quelle voie ? » : l'outil Tracer a besoin d'une voie ; on propose celles qui n'ont pas de tracé, ou une nouvelle
+  async function askRoute() {
+    const free = S.routes.filter(r => !r.line || r.line.points.length < 2);
+    const r = await dialog({
+      title: 'Quelle voie voulez-vous tracer ?', confirm: 'Nouvelle voie',
+      body: ctl => [free.length
+        ? h('ul', { class: 'choicelist routepick' }, free.map(x => h('li', null, h('button', { class: 'btn', type: 'button', 'data-pick': x.id, onclick: () => ctl.close({ id: x.id }) },
+          h('span', { class: 'pill', style: { background: x.color, color: x.text } }, x.num), h('span', { class: 'nm' }, x.name || '(sans nom)')))))
+        : h('p', { class: 'note' }, S.routes.length ? 'Toutes les voies ont déjà un tracé.' : 'Il n\'y a pas encore de voie dans ce secteur.')],
+    });
+    if (S.mode !== 'draw') return;
+    if (!r) { setMode('select'); return; }
+    if (r.id != null) { selectRoute(r.id); return; }
+    addRoute(true);
+  }
+  function startDraw(r) {
+    if (r && S.sel !== r.id) selectRoute(r.id);
+    if (S.mode !== 'draw') setMode('draw'); else syncMode();
+    el.stage.focus && el.stage.focus();
+  }
+  // Terminer : au moins 2 points ; sinon on reste dans l'outil. force (Échap) : le point seul est retiré.
+  function finishDraw(force) {
+    const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
+    if (S.mode !== 'draw') return;
+    if (n === 1 && !force) { toast('Posez au moins 2 points : le pied, puis le sommet.', 'warn'); return; }
+    setMode('select');
+    if (n >= 2) toast('Tracé terminé');
+  }
+  function restartLine() {
+    const r = selRoute(); if (!r || !r.line) return;
+    closeTool(); pushHistory(); r.line = null; S.selPt = null; S.insHover = null;
+    renderAll(); toast('Tracé effacé : vous pouvez le refaire (Ctrl+Z pour le retrouver)');
+  }
+  // outil Relais : clic sur un point = relais ou non ; le type posé est choisi dans la barre
+  function pickBelay(id) {
+    S.belayPick = id === S.belayDefault ? '' : id;
+    const r = selRoute(), l = r && r.line;
+    if (l && S.selPt != null && l.points[S.selPt] && belayAt(l, S.selPt) !== null) { pushHistory(); setBelayType(l, S.selPt, S.belayPick); renderSvg(); updateStatus(); }
+    syncMode();
+  }
+  function belayClick(i) {
+    const r = selRoute(); if (!r || !r.line || !r.line.points[i]) return;
+    const l = r.line, last = l.points.length - 1;
+    pushHistory();
+    if (i === last) { l.top = S.belayPick; toast('Relais du sommet : ' + belayLabel(S.belayPick || S.belayDefault)); }
+    else if (l.belays.some(b => b.at === i)) { l.belays = l.belays.filter(b => b.at !== i); toast('Relais retiré'); }
+    else { l.belays = [...l.belays, { at: i, type: S.belayPick }].sort((a, b) => a.at - b.at); toast('Relais posé : ' + belayLabel(S.belayPick || S.belayDefault)); }
+    S.selPt = i; renderSvg(); renderForm(); updateStatus(); updateHint();
+  }
+  // outil Gomme : clic sur un point = le retirer ; jamais toute la voie d'un clic
+  function eraseClick(i) {
+    const r = selRoute(); if (!r || !r.line || !r.line.points[i]) return;
+    if (r.line.points.length <= 2) return toast('Une voie garde au moins 2 points. Pour effacer tout le tracé : Outils avancés › Effacer le tracé.', 'warn');
+    deletePoint(i);
+  }
+  // Outils avancés : rare, rangé dans un menu
+  function advItems() {
+    const r = selRoute(), l = r && r.line, sel = S.selPts.length > 0 && !!l;
+    const t = sel ? new Set(S.selPts.map(i => nodeType(l, i))) : new Set();
+    return [
+      { label: 'Boutons de nœud sous la photo', note: 'type du nœud choisi : auto, lisse, symétrique, angle', checked: S.adv, keep: false, onclick: () => { S.adv = !S.adv; pref('adv', S.adv); renderSvg(); } },
+      { label: 'Aimant (s\'accrocher aux autres voies)', checked: S.magnetOn, onclick: toggleMagnet },
+      '-',
+      ...NODE_TYPES.map(nt => ({ label: 'Nœud : ' + NODE_LABEL[nt].toLowerCase(), disabled: !sel, checked: sel && t.size === 1 && t.has(nt) ? true : false, onclick: () => setNodeTypes(S.selPts.slice(), nt) })),
+      { label: 'Retirer les poignées du nœud', disabled: !sel, onclick: () => setNodeTypes(S.selPts.slice(), 'corner', true) },
+      '-',
+      { label: 'Simplifier le tracé…', disabled: !l || l.points.length < 3, note: !l || l.points.length < 3 ? 'il faut au moins 3 points' : null, onclick: openSimplify },
+      { label: 'Départ commun avec une autre voie…', disabled: !l || !l.points.length, onclick: openCommon },
+      '-',
+      { label: 'Cotation : position automatique', disabled: !l || !l.grade_pos, onclick: resetGradePos },
+      { label: 'Pastille : retour au pied de la voie', disabled: !l || !l.label, onclick: resetLabel },
+      { label: 'Effacer le tracé', danger: true, disabled: !l, onclick: clearLine },
+    ];
+  }
+  function nodeMenuItems() {
+    const r = selRoute(), l = r && r.line, idx = S.selPts;
+    const types = new Set(l ? idx.map(i => nodeType(l, i)) : []);
+    return [
+      ...NODE_TYPES.map(nt => ({ label: NODE_LABEL[nt], checked: types.size === 1 && types.has(nt), onclick: () => setNodeTypes(S.selPts.slice(), nt) })),
+      '-',
+      { label: 'Retirer les poignées', onclick: () => setNodeTypes(S.selPts.slice(), 'corner', true) },
+    ];
+  }
+  const syncAdvButtons = () => {};
 
   // ----- actions sur les voies -----
   function selectRoute(id) {
-    closeTool(); S.magnet = null;
+    closeTool(); dropLonePoint(); S.magnet = null; S.insHover = null;
     if (S.tab !== 'routes') showTab('routes');
     S.sel = id; S.selPt = null; S.hoverPt = null;
     const r = selRoute();
     if (r && r.line && r.line.photo !== S.photoId && S.photos.some(p => p.id === r.line.photo)) { S.photoId = r.line.photo; loadPhoto(); }
-    renderList(); renderForm(); renderSvg(); updateHint();
+    renderList(); renderForm(); renderSvg(); syncMode(); syncGuide();
   }
-  function deselect() { closeTool(); S.magnet = null; S.sel = null; S.selPt = null; renderList(); renderForm(); renderSvg(); updateHint(); }
+  function deselect() { closeTool(); dropLonePoint(); S.magnet = null; S.insHover = null; S.sel = null; S.selPt = null; renderList(); renderForm(); renderSvg(); syncMode(); syncGuide(); }
 
   function nextNum() {
     const used = new Set(S.routes.map(r => r.num));
@@ -1912,7 +2363,9 @@ async function editorPage(site, slug) {
     while (used.has(String(n))) n++;
     return String(n);
   }
-  function addRoute() {
+  // « + Voie » : numéro suivant, focus sur le nom ; la fiche propose ensuite « Tracer cette voie »
+  function addRoute(keepMode) {
+    if (keepMode !== true) dropLonePoint();
     pushHistory();
     const nr = { id: uid++, num: nextNum(), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, line: null };
     applyGrade(nr);
@@ -1922,9 +2375,11 @@ async function editorPage(site, slug) {
     updateStatus();
     const inp = $('#f-name'); if (inp) { inp.focus(); inp.select(); }
   }
-  function deleteRoute() {
+  async function deleteRoute() {
     const r = selRoute(); if (!r) return;
-    if (!confirm(`Supprimer la voie « ${r.num} — ${r.name} » ?`)) return;
+    const ok = await dialog({ title: 'Supprimer cette voie ?', confirm: 'Supprimer', danger: true,
+      body: [h('p', null, 'La voie ', h('strong', null, `${r.num} — ${r.name || '(sans nom)'}`), ' et son tracé seront supprimés. Vous pouvez annuler (Ctrl+Z).')] });
+    if (!ok || selRoute() !== r) return;
     pushHistory();
     S.routes = S.routes.filter(x => x.id !== r.id);
     deselect(); updateStatus();
@@ -1936,7 +2391,14 @@ async function editorPage(site, slug) {
     [S.routes[i], S.routes[j]] = [S.routes[j], S.routes[i]];
     renderList(); renderForm(); updateStatus();
   }
-  function clearLine() { const r = selRoute(); if (!r) return; closeTool(); pushHistory(); r.line = null; S.selPt = null; renderAll(); }
+  // glisser-déposer (ou flèches sur la poignée) : la voie `from` passe à la place `to` ; Ctrl+Z l'annule
+  function moveRouteTo(from, to) {
+    if (from === to || from < 0 || to < 0 || from >= S.routes.length || to >= S.routes.length) return;
+    pushHistory();
+    S.routes.splice(to, 0, S.routes.splice(from, 1)[0]);
+    renderList(); renderForm(); updateStatus();
+  }
+  function clearLine() { const r = selRoute(); if (!r) return; closeTool(); pushHistory(); r.line = null; S.selPt = null; renderAll(); toast('Tracé effacé (Ctrl+Z pour le retrouver)'); }
   function resetGradePos() {
     const r = selRoute();
     if (!r || !r.line || !r.line.grade_pos) return;
@@ -1950,21 +2412,27 @@ async function editorPage(site, slug) {
     if (!r.line.nodes) r.line.nodes = [];
     return r.line;
   }
-  // Clic : ajoute un point en fin de tracé. Maj+clic : près de la courbe, insère un point SANS la déformer
-  // (de Casteljau sur le segment le plus proche) ; loin de la courbe, insère un point sur le segment de polyligne le plus proche.
+  // Outil Tracer : un clic ajoute un point en fin de tracé ; sur le tracé existant (à moins de 14 px), il en insère un SANS
+  // déformer la courbe (de Casteljau sur le segment le plus proche, le nouveau nœud est lisse). Outil Sélection, Maj+clic :
+  // même insertion ; loin de la courbe, elle se fait sur le segment de polyligne le plus proche.
   const SNAP_PX = 14; // distance écran max à la courbe pour l'insertion sans déformation
-  async function addPoint(ev, shift) {
+  async function addPoint(ev, shift, draw) {
     const r = selRoute();
     if (!r) return toast('Sélectionnez d\'abord une voie');
     const [x, y] = toNorm(ev);
     if (x < 0 || x > 1 || y < 0 || y > 1) return;
     const l = r.line;
     if (l && l.points.length && l.photo !== S.photoId) return toast('Le tracé de cette voie est sur une autre photo', 'warn');
-    if (shift && l && l.points.length >= 2) {
+    // double-clic : le second clic tombe sur le premier point, on ne pose pas de doublon (l'appelant termine)
+    if (draw && l && l.points.length) {
+      const lp = l.points[l.points.length - 1], px = Math.hypot((lp[0] - x) * S.W, (lp[1] - y) * S.H) * S.view.s;
+      if (px < 5 && S.lastAdd && Date.now() - S.lastAdd < 600) return 'dbl';
+    }
+    if ((shift || draw) && l && l.points.length >= 2) {
       const segs = await segsOf(r);
       if (r.line !== l || selRoute() !== r) return; // la voie a changé pendant l'attente
       const hit = segs && nearestOnCurve(segs, x * S.W, y * S.H);
-      if (hit && hit.dist * S.view.s <= SNAP_PX) { insertOnCurve(r, segs, hit); return; }
+      if (hit && hit.dist * S.view.s <= SNAP_PX) { insertOnCurve(r, segs, hit); return hit; }
     }
     pushHistory();
     const hadLine = !!r.line;
@@ -1972,9 +2440,9 @@ async function editorPage(site, slug) {
     line.photo = S.photoId;
     let p = [r4(x), r4(y)];
     if (!shift && magnetActive()) { const m = magnetFind([x, y]); if (m) p = m.pos; } // aimant : sur le nœud d'une autre voie
-    S.magnet = null;
+    S.magnet = null; S.insHover = null;
     let at = line.points.length;
-    if (shift && line.points.length >= 2) {
+    if (shift && !draw && line.points.length >= 2) {
       let best = Infinity;
       for (let i = 0; i < line.points.length - 1; i++) {
         const d = distSeg(x * S.W, y * S.H, line.points[i][0] * S.W, line.points[i][1] * S.H, line.points[i + 1][0] * S.W, line.points[i + 1][1] * S.H);
@@ -1982,9 +2450,9 @@ async function editorPage(site, slug) {
       }
     }
     insertPoint(line, at, p);
-    S.selPt = at;
-    if (!hadLine) renderForm(); // la voie vient d'avoir un tracé : sa fiche gagne les réglages du tracé
-    renderList(); renderSvg(); updateStatus(); updateHint();
+    S.selPt = at; S.lastAdd = Date.now();
+    if (!hadLine || line.points.length <= 2) renderForm(); // la voie vient d'avoir un tracé : sa fiche s'en ressent
+    renderList(); renderSvg(); updateStatus(); syncMode();
   }
   function distSeg(px, py, ax, ay, bx, by) {
     const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
@@ -2102,16 +2570,6 @@ async function editorPage(site, slug) {
   // Un panneau (S.tool, el.toolBox en tête de la fiche) montre un aperçu sur la photo (S.tool.preview) avant d'appliquer ;
   // Échap annule, Entrée applique, un seul pas d'annulation. Pendant qu'il est ouvert la photo n'est plus modifiable.
   const fmt1 = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-  function lineTools(r) {
-    const l = r.line, few = l.points.length < 3;
-    return h('div', { class: 'namebox linetools' },
-      h('h3', null, 'Tracé'),
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn sm', id: 'f-simplify', disabled: few, onclick: openSimplify,
-          title: few ? 'Il faut au moins 3 points pour simplifier' : 'Remplacer le tracé par une courbe à moins de points (aperçu avant d\'appliquer)' }, 'Simplifier…'),
-        h('button', { class: 'btn sm', id: 'f-common', disabled: !l.points.length, onclick: openCommon,
-          title: l.points.length ? 'Reprendre le début du tracé d\'une autre voie de la photo (départ commun)' : 'Posez d\'abord le pied de la voie' }, 'Départ commun avec…')));
-  }
   function closeTool(refocus) {
     const t = S.tool; if (!t) return;
     S.tool = null; clearTimeout(t.timer);
@@ -2142,14 +2600,14 @@ async function editorPage(site, slug) {
     const slider = h('input', { type: 'range', id: 'f-simpl-tol', min: 0.5, max: 30, step: 0.5, value: S.simplifyTol || 3, 'aria-label': 'Tolérance de simplification, en pixels de la photo',
       oninput: () => { tool.preview = null; apply.disabled = true; val.textContent = fmt1(+slider.value) + ' px'; clearTimeout(tool.timer); tool.timer = setTimeout(run, 120); } });
     const apply = h('button', { class: 'btn primary', type: 'button', id: 'f-simpl-apply', disabled: true, onclick: () => tool.apply() }, 'Appliquer');
-    const tool = { kind: 'simplify', rid: r.id, preview: null, opener: '#f-simplify', seq: 0, timer: 0, focus: slider, apply: () => {
+    const tool = { kind: 'simplify', rid: r.id, preview: null, opener: '#f-adv', seq: 0, timer: 0, focus: slider, apply: () => {
       const d = tool.res; if (S.tool !== tool || !d || d.points.length >= l.points.length || r.line !== l) return;
       pushHistory();
       l.points = d.points; l.nodes = d.nodes; l.belays = d.belays; // étiquette, cotation imposée, nom, sommet : inchangés
       const n0 = tool.n0;
       closeTool(); S.selPt = null;
       renderAll(); toast(`Tracé simplifié : ${n0} → ${d.points.length} points`);
-      const b = $('#f-simplify'); if (b) b.focus();
+      const b = $('#f-adv'); if (b) b.focus();
     } };
     tool.n0 = l.points.length;
     async function run() {
@@ -2233,13 +2691,13 @@ async function editorPage(site, slug) {
     const sel = h('select', { id: 'f-common-sel', 'aria-label': 'Voie avec laquelle partager le départ', onchange: () => compute(+sel.value) },
       h('option', { value: '' }, cands.length ? 'Choisir une voie…' : 'Aucune autre voie tracée sur cette photo'),
       cands.map(o => h('option', { value: o.id, disabled: o.line.points.length < 2 }, `${o.num} — ${o.name || '(sans nom)'}` + (o.line.points.length < 2 ? ' (tracé incomplet)' : ''))));
-    const tool = { kind: 'common', rid: r.id, preview: null, opener: '#f-common', seq: 0, timer: 0, focus: sel, apply: () => {
+    const tool = { kind: 'common', rid: r.id, preview: null, opener: '#f-adv', seq: 0, timer: 0, focus: sel, apply: () => {
       const c = tool.cand; if (S.tool !== tool || !c || r.line !== tool.line) return;
       pushHistory();
       Object.assign(r.line, { points: c.line.points, nodes: c.line.nodes, belays: c.line.belays, label: c.line.label });
       closeTool(); S.selPt = null;
       renderAll(); toast('Départ commun appliqué');
-      const b = $('#f-common'); if (b) b.focus();
+      const b = $('#f-adv'); if (b) b.focus();
     } };
     tool.line = r.line;
     async function compute(id) {
@@ -2348,8 +2806,11 @@ async function editorPage(site, slug) {
   // les nœuds sélectionnés. Types différents : les types présents sont en état « mixed ».
   function syncNodeBar() {
     const r = selRoute(), l = r && r.line, idx = S.selPts;
-    const on = !!(l && l.photo === S.photoId && l.points.length >= 2 && idx.length && idx.every(i => l.points[i]) && photo() && !S.hideLines);
+    const ok = !!(l && l.photo === S.photoId && l.points.length >= 2 && idx.length && idx.every(i => l.points[i]) && photo() && !S.hideLines);
+    // boutons de nœud : seulement avec « Outils avancés › Boutons de nœud » ; sinon un petit menu « Nœud ▾ » près du nœud choisi
+    const on = ok && S.adv;
     el.nodeBar.hidden = !on;
+    el.nodeMenuBox.hidden = !(ok && !S.adv);
     if (!on) return;
     const types = new Set(idx.map(i => nodeType(l, i)));
     for (const b of el.nodeBtns) b.setAttribute('aria-pressed', types.has(b.dataset.nb) ? (types.size > 1 ? 'mixed' : 'true') : 'false');
@@ -2409,6 +2870,44 @@ async function editorPage(site, slug) {
 
   // ----- pointeur -----
   let down = null;
+  // Écran tactile : un doigt = comme la souris (toucher = sélectionner ou poser un point, glisser un point, glisser le fond =
+  // déplacer la vue) ; deux doigts = pincer pour zoomer ET déplacer la vue. Le geste à deux doigts n'écrit jamais rien.
+  let lastTouch = false;
+  const COARSE = () => lastTouch || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const tpts = new Map();
+  let gest = null;
+  const stageXY = (x, y) => { const r = el.stage.getBoundingClientRect(); return [x - r.left, y - r.top]; };
+  const gestState = () => { const [a, b] = [...tpts.values()]; const [ax, ay] = stageXY(a.x, a.y), [bx, by] = stageXY(b.x, b.y); return { d: Math.max(1, Math.hypot(ax - bx, ay - by)), cx: (ax + bx) / 2, cy: (ay + by) / 2 }; };
+  el.stage.addEventListener('pointerdown', ev => {
+    lastTouch = ev.pointerType === 'touch' || ev.pointerType === 'pen';
+    if (ev.pointerType !== 'touch') return;
+    tpts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (tpts.size === 1) return;
+    // un point ou une étiquette déjà en cours de déplacement garde la main (le 2e doigt est ignoré)
+    if (down && down.moved && down.type !== 'pan' && down.type !== 'bg') { ev.stopImmediatePropagation(); return; }
+    if (down) { el.stage.classList.remove('panning'); down = null; }
+    try { el.stage.setPointerCapture(ev.pointerId); } catch (e) { /* ignoré */ }
+    if (tpts.size === 2) { gest = { ...gestState(), v0: { ...S.view } }; }
+    ev.stopImmediatePropagation(); ev.preventDefault();
+  }, true);
+  el.stage.addEventListener('pointermove', ev => {
+    if (ev.pointerType !== 'touch' || !tpts.has(ev.pointerId)) return;
+    tpts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (!gest || tpts.size < 2) return;
+    const n = gestState(), v = S.view, k0 = gest.v0;
+    const ns = Math.max(Z_MIN, Math.min(Z_MAX, k0.s * n.d / gest.d)), f = ns / k0.s;
+    v.s = ns; v.tx = n.cx - (gest.cx - k0.tx) * f; v.ty = n.cy - (gest.cy - k0.ty) * f;
+    applyView(); scheduleSvg();
+    ev.stopImmediatePropagation(); ev.preventDefault();
+  }, true);
+  const endTouch = ev => {
+    if (ev.pointerType !== 'touch' || !tpts.has(ev.pointerId)) return;
+    const wasGesture = !!gest;
+    tpts.delete(ev.pointerId);
+    if (wasGesture) { if (tpts.size < 2) gest = null; down = null; el.stage.classList.remove('panning'); ev.stopImmediatePropagation(); }
+  };
+  el.stage.addEventListener('pointerup', endTouch, true);
+  el.stage.addEventListener('pointercancel', endTouch, true);
   const panning = () => S.space;
   el.stage.addEventListener('contextmenu', ev => {
     ev.preventDefault();
@@ -2435,8 +2934,12 @@ async function editorPage(site, slug) {
     if (S.align && curRef()) { down.type = 'align'; down.t0 = curRef().transform.slice(); down.p0 = toNorm(ev); return; }
     const t = ev.target.closest ? ev.target : ev.target.parentNode;
     const pt = t.closest('[data-pt]'), bd = t.closest('[data-badge]'), gt = t.closest('[data-gtag]'), nt = t.closest('[data-ntag]'), hd = t.closest('[data-handle]');
-    if (hd) { down.type = 'handle'; down.h = startHandle(hd.dataset.handle); if (!down.h) down = null; }
+    const m = S.mode;
+    if (hd && m !== 'belay' && m !== 'erase') { down.type = 'handle'; down.h = startHandle(hd.dataset.handle); if (!down.h) down = null; }
+    else if ((nt || bd || gt) && m !== 'select') { down.type = 'pick'; down.id = +(nt || bd || gt).dataset[nt ? 'ntag' : bd ? 'badge' : 'gtag']; }
     else if (nt) { down.type = 'ntag'; down.id = +nt.dataset.ntag; }
+    else if (pt && m === 'belay') { down.type = 'belay-pt'; down.idx = +pt.dataset.pt; }
+    else if (pt && m === 'erase') { down.type = 'erase-pt'; down.idx = +pt.dataset.pt; }
     else if (pt) {
       // Ctrl / Cmd + clic : ajoute le nœud à la sélection ou l'en retire (puis, s'il en fait partie, glisser déplace le groupe).
       // Clic simple sur un nœud non sélectionné : sélection unique. Sur un nœud déjà sélectionné : la sélection est gardée
@@ -2452,7 +2955,7 @@ async function editorPage(site, slug) {
     }
     else if (bd) { down.type = 'badge'; down.id = +bd.dataset.badge; }
     else if (gt) { down.type = 'gtag'; down.id = +gt.dataset.gtag; }
-    else if (down.ctrl && selectableRoute()) { down.type = 'rect'; down.add = ev.shiftKey; } // Ctrl + glisser sur le fond : rectangle de sélection
+    else if (down.ctrl && m === 'select' && selectableRoute()) { down.type = 'rect'; down.add = ev.shiftKey; } // Ctrl + glisser sur le fond : rectangle de sélection
   });
   // voie sélectionnée dont les nœuds sont sélectionnables (visibles, sur la photo affichée)
   function selectableRoute() {
@@ -2464,17 +2967,28 @@ async function editorPage(site, slug) {
     if (!down) {
       const pt = ev.target.closest && ev.target.closest('[data-pt]');
       const i = pt ? +pt.dataset.pt : null;
-      // aimant : anneau sur le nœud d'une autre voie qu'un clic accrocherait (pas sur un objet existant, ni Maj / Ctrl / Alt)
-      let m = null;
-      if (S.ptr && selRoute() && !S.tool && magnetActive() && !S.hideLines && !S.align && !S.calib && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey
-        && !(ev.target.closest && ev.target.closest('[data-pt],[data-handle],[data-badge],[data-gtag],[data-ntag]')) && S.ptr[0] >= 0 && S.ptr[0] <= 1 && S.ptr[1] >= 0 && S.ptr[1] <= 1) m = magnetFind(S.ptr);
+      // aimant : anneau sur le nœud d'une autre voie qu'un clic accrocherait (outil Tracer ; pas sur un objet existant, ni Maj / Ctrl / Alt)
+      let m = null, ins = null;
+      const free = S.ptr && selRoute() && S.mode === 'draw' && !S.tool && !S.hideLines && !S.align && !S.calib && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey
+        && !(ev.target.closest && ev.target.closest('[data-pt],[data-handle],[data-badge],[data-gtag],[data-ntag]')) && S.ptr[0] >= 0 && S.ptr[0] <= 1 && S.ptr[1] >= 0 && S.ptr[1] <= 1;
+      if (free && magnetActive()) m = magnetFind(S.ptr);
+      // près du tracé existant : un clic y insérera un point
+      if (free && !m) {
+        const r = selRoute(), segs = r.line && r.line.points.length >= 2 ? freshSegs(r) : null, hit = segs && nearestOnCurve(segs, S.ptr[0] * S.W, S.ptr[1] * S.H);
+        if (hit && hit.dist * S.view.s <= SNAP_PX) {
+          const q = segs[hit.k], u = 1 - hit.t, a = u * u * u, b2 = 3 * u * u * hit.t, c = 3 * u * hit.t * hit.t, d = hit.t * hit.t * hit.t;
+          ins = [a * q.p0[0] + b2 * q.c1[0] + c * q.c2[0] + d * q.p1[0], a * q.p0[1] + b2 * q.c1[1] + c * q.c2[1] + d * q.p1[1]];
+        }
+      }
       const mk = m ? m.key : null, was = S.magnet ? S.magnet.key : null;
       if (mk !== was) S.magnet = m;
-      if (i !== S.hoverPt || mk !== was) { S.hoverPt = i; renderSvg(); }
+      const insChanged = (ins ? ins.join() : '') !== (S.insHover ? S.insHover.join() : '');
+      S.insHover = ins;
+      if (i !== S.hoverPt || mk !== was || insChanged || (S.mode === 'draw' && selRoute())) { S.hoverPt = i; if (S.mode === 'draw') scheduleSvg(); else renderSvg(); }
       return;
     }
     const dx = ev.clientX - down.x, dy = ev.clientY - down.y;
-    if (!down.moved && Math.hypot(dx, dy) > 3) {
+    if (!down.moved && Math.hypot(dx, dy) > (down.ev && down.ev.pointerType === 'touch' ? 9 : 3)) {
       down.moved = true;
       if (down.type === 'pt' || down.type === 'badge' || down.type === 'gtag' || down.type === 'ntag' || down.type === 'align' || down.type === 'handle') { pushHistory(); S.refKey = null; }
       if (down.type === 'pt') down.drag = startPtDrag(down, ev);
@@ -2603,7 +3117,14 @@ async function editorPage(site, slug) {
       setSelPts([]); S.magnet = null; renderSvg(); updateHint();
       return;
     }
-    if (d.type === 'pt') { if (!d.moved && d.reduce) setSelPts([d.idx]); S.magnet = null; renderSvg(); updateHint(); return; }
+    if (d.type === 'pt') {
+      if (!d.moved && d.reduce) setSelPts([d.idx]);
+      S.magnet = null; renderSvg(); updateHint();
+      // outil Tracer : cliquer le dernier point (le second clic d'un double-clic) termine le tracé
+      const r = selRoute();
+      if (!d.moved && S.mode === 'draw' && r && r.line && r.line.points.length >= 2 && d.idx === r.line.points.length - 1) finishDraw();
+      return;
+    }
     if (d.type === 'handle') { S.dragHandle = false; renderSvg(); updateHint(); return; }
     if (d.type === 'badge' || d.type === 'gtag' || d.type === 'ntag') {
       if (!d.moved) selectRoute(d.id); else { renderForm(); renderSvg(); }
@@ -2611,15 +3132,56 @@ async function editorPage(site, slug) {
     }
     if (d.type === 'align') return;
     if (d.type === 'calib') { if (!d.moved) calibClick(d.ev); return; }
+    if (d.type === 'belay-pt') { if (!d.moved) belayClick(d.idx); return; }
+    if (d.type === 'erase-pt') { if (!d.moved) eraseClick(d.idx); return; }
+    if (d.type === 'pick') { if (!d.moved) selectRoute(d.id); return; }
     if (d.type === 'pan' || d.moved) return;
     // clic sur le fond ou sur un tracé
     const t = d.target.closest ? d.target : d.target.parentNode;
-    const hit = t.closest('[data-route]');
-    if (hit && (S.sel == null || d.alt)) { selectRoute(+hit.dataset.route); return; }
-    if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
-    if (S.sel == null) return toast('Sélectionnez d\'abord une voie (liste ou numéro + Entrée)');
-    addPoint(d.ev, d.shift);
+    const hit = t.closest('[data-route]'), hitId = hit ? +hit.dataset.route : null;
+    if (S.hideLines && S.mode !== 'select') return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+    switch (S.mode) {
+      case 'draw': {
+        if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+        if (S.sel == null) { askRoute(); return; }
+        addPoint(d.ev, false, true).then(res => { if (res === 'dbl') finishDraw(); });
+        return;
+      }
+      case 'belay': {
+        if (S.sel == null || (hitId != null && hitId !== S.sel)) { if (hitId != null) selectRoute(hitId); return; }
+        const r = selRoute();
+        if (hitId == null || !r || !r.line || r.line.points.length < 2) return;
+        const [x, y] = toNorm(d.ev);
+        segsOf(r).then(segs => {
+          if (!segs || selRoute() !== r) return;
+          const h2 = nearestOnCurve(segs, x * S.W, y * S.H);
+          if (!h2 || h2.dist * S.view.s > SNAP_PX) return;
+          insertOnCurve(r, segs, h2);
+          const at = S.selPt;
+          if (at != null && at < r.line.points.length - 1) { r.line.belays = [...r.line.belays, { at, type: S.belayPick }].sort((a, b) => a.at - b.at); }
+          renderSvg(); renderForm(); updateStatus(); toast('Point relais posé');
+        });
+        return;
+      }
+      case 'erase': {
+        if (hitId != null && hitId !== S.sel) selectRoute(hitId);
+        return;
+      }
+      default: {
+        // outil Sélection : jamais d'ajout de point par un simple clic
+        if (hitId != null) { if (hitId !== S.sel) selectRoute(hitId); else if (d.shift) shiftInsert(d); return; }
+        if (d.shift && S.sel != null) { shiftInsert(d); return; }
+        if (S.selPts.length) { setSelPts([]); S.magnet = null; renderSvg(); updateHint(); return; }
+        if (S.sel != null) deselect();
+      }
+    }
   };
+  // Maj+clic (outil Sélection) : insère un point sur la voie choisie
+  function shiftInsert(d) {
+    if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+    if (S.sel == null) return;
+    addPoint(d.ev, true, false);
+  }
   el.stage.addEventListener('pointerup', endPointer);
   el.stage.addEventListener('pointercancel', () => { if (S.dragHandle) { S.dragHandle = false; renderSvg(); } down = null; S.magnet = null; el.selRect.hidden = true; el.stage.classList.remove('panning'); });
   el.stage.addEventListener('pointerleave', () => { if ((S.hoverPt != null || S.magnet) && !down) { S.hoverPt = null; S.magnet = null; renderSvg(); } });
@@ -2671,6 +3233,8 @@ async function editorPage(site, slug) {
     if (k === '/') { ev.preventDefault(); if (S.sel != null) deselect(); showTab('routes'); el.filter.focus(); el.filter.select(); return; }
     if (k === 'Escape') {
       if (S.calib || S.align) { leaveModes(); return; }
+      if (S.mode === 'draw') { finishDraw(true); return; }
+      if (S.mode !== 'select' && !S.buf) { setMode('select'); return; }
       if (S.buf) setBuf(''); else if (S.selPts.length) { S.selPt = null; renderSvg(); updateHint(); } else if (S.sel != null) deselect();
       return;
     }
@@ -2680,7 +3244,7 @@ async function editorPage(site, slug) {
         const r = S.routes.find(x => String(x.num).toLowerCase() === q);
         setBuf('');
         if (r) selectRoute(r.id); else toast('Pas de voie numéro ' + q);
-      }
+      } else if (S.mode === 'draw') finishDraw();
       return;
     }
     if (k === 'Backspace' && S.buf) { ev.preventDefault(); setBuf(S.buf.slice(0, -1)); return; }
@@ -2701,6 +3265,9 @@ async function editorPage(site, slug) {
       return;
     }
     if (/^[0-9]$/.test(k) || (S.buf && /^[a-zA-Z'’]$/.test(k))) { setBuf(S.buf + k); return; }
+    // outils de la photo : S Sélection, T Tracer, R Relais, E Gomme (G, N, B, M, V, C, A, H, F, P étaient déjà pris)
+    const goTool = { s: 'select', t: 'draw', r: 'belay', e: 'erase' }[k.toLowerCase()];
+    if (goTool && k.length === 1 && photo()) { if (S.mode !== goTool) setMode(goTool); return; }
     if (k === 'v' || k === 'V') { toggleRefVisible(); return; }
     if (k === 'h' || k === 'H') { toggleHideLines(); return; }
     if (k === 'a' || k === 'A') { toggleAlign(); return; }
@@ -2781,12 +3348,12 @@ async function editorPage(site, slug) {
     el.refFile = h('input', { type: 'file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadRef });
     el.refImport = h('button', { class: 'btn sm', onclick: () => { if (!photo()) return toast('Ce secteur n\'a pas de photo', 'warn'); el.refFile.click(); } }, 'Importer une référence');
     el.refBox = h('div', { class: 'refpanel' },
-      h('p', { class: 'note', style: { marginTop: 0 } }, 'Image de référence superposée à la photo affichée, à caler pour comparer (touches V, C, A, [ ]).'),
+      h('p', { class: 'note', style: { marginTop: 0 } }, 'Une autre image posée sur la photo, à caler pour comparer (touches V, C, A, [ ]).'),
       h('label', null, 'Affichée', el.refSel),
       h('label', { class: 'inline', style: { marginTop: '.75rem' } }, el.refShow, 'Visible (V) · maintenir C : 100 %'),
       h('label', null, 'Libellé', el.refLabel),
       h('label', null, 'Opacité ', el.refOpVal, el.refOp),
-      h('div', { class: 'row4' }, num(0, 'dx', 0.001), num(1, 'dy', 0.001), num(2, 'échelle', 0.01, 0.02), num(3, 'rot. °', 0.25)),
+      h('div', { class: 'row4' }, num(0, 'Décalage →', 0.001), num(1, 'Décalage ↓', 0.001), num(2, 'Taille', 0.01, 0.02), num(3, 'Rotation °', 0.25)),
       h('div', { class: 'actions' }, el.refAlign, el.refCalib, el.refReset),
       h('div', { class: 'actions' }, el.refImport, el.refDel), el.refFile);
     return el.refBox;
@@ -2810,7 +3377,7 @@ async function editorPage(site, slug) {
     el.refAlign.classList.toggle('active', S.align);
     el.refCalib.classList.toggle('active', !!S.calib);
   }
-  function needRef() { if (curRef()) return true; toast('Choisissez ou importez d\'abord une référence (onglet « Référence »)', 'warn'); return false; }
+  function needRef() { if (curRef()) return true; toast('Choisissez ou importez d\'abord une image de référence (onglet Secteur › Image de référence)', 'warn'); return false; }
   function toggleAlign() {
     if (S.align) { S.align = false; refChanged(); return; }
     if (!needRef()) return;
@@ -2888,9 +3455,9 @@ async function editorPage(site, slug) {
     const f = ev.target.files[0]; ev.target.value = '';
     const p = photo();
     if (!f || !p) return;
-    const fd = new FormData();
-    fd.append('kind', 'reference'); fd.append('mtime', String(S.mtime)); fd.append('file', f);
-    try {
+    await withUpload('Envoi de la référence', async () => {
+      const fd = new FormData();
+      fd.append('kind', 'reference'); fd.append('mtime', String(S.mtime)); fd.append('file', f);
       toast('Envoi de ' + f.name + '…');
       const res = await api(API + '/photo', { method: 'POST', body: fd });
       pushHistory(); S.refKey = null;
@@ -2898,107 +3465,104 @@ async function editorPage(site, slug) {
       p.references.push(r);
       S.refSel = r.rid; S.refVisible = true;
       refChanged();
-      toast('Référence ajoutée : enregistrez pour la conserver');
-    } catch (e) {
-      if (e.status === 409) conflict(e.message); else toast('Envoi impossible : ' + e.message, 'err');
-    }
+      toast('Référence ajoutée');
+    });
   }
 
-  // ----- enregistrement -----
-  function banner(kind, msg, ...buttons) {
-    el.banner.replaceChildren();
-    if (!msg) return;
-    el.banner.replaceChildren(h('div', { class: 'banner ' + (kind || '') }, h('span', null, msg), ...buttons));
-  }
-  async function save() {
-    if (S.saving) return;
-    if (!dirty()) return toast('Rien à enregistrer');
-    S.saving = true; updateStatus();
-    try {
-      const body = JSON.stringify({ mtime: S.mtime, ...payload() });
-      const res = await api(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
-      // les voies reviennent dans le même ordre : on associe les identifiants
-      const old = S.routes;
-      S.origById = new Map();
-      res.routes.forEach((sr, i) => {
-        const cr = old[i];
-        if (!cr) return;
-        S.origById.set(cr.id, i);
-        grades.set(sr.grade, { band: sr.band, color: sr.color, text: sr.text, valid: true });
-        Object.assign(cr, { band: sr.band, color: sr.color, text: sr.text });
-        // les longueurs reviennent dans le même ordre : leur position dans le fichier est mise à jour
-        (cr.pitches || []).forEach((pi, j) => { S.pitchOrig.set(pi.pid, j); const sp = sr.pitches[j]; if (sp) Object.assign(pi, { band: sp.band, color: sp.color, text: sp.text }); });
-      });
-      S.illOrig = new Map(); S.illustrations.forEach((il, i) => S.illOrig.set(il.iid, i));
-      for (const ts of topo.sectors) if (ts.site === site && ts.slug === slug) ts.name = res.name;
-      const sts = mySite(), sec = sts && sts.sectors.find(x => x.slug === slug); if (sec) sec.name = res.name;
-      S.mtime = res.mtime;
-      S.refOrig = new Map();
-      for (const p of S.photos) p.references.forEach((r, i) => S.refOrig.set(r.rid, i));
-      S.savedJSON = payloadJSON();
-      S.extChanged = false;
-      banner();
-      toast('Enregistré');
-      if (res.issues && res.issues.length) toast('Attention : ' + res.issues.slice(0, 3).join(' ; '), 'warn');
-    } catch (e) {
-      if (e.status === 409) conflict(e.message); else toast('Échec de l\'enregistrement : ' + e.message, 'err');
-    } finally {
-      S.saving = false; renderList(); renderSvg(); updateStatus();
-    }
-  }
-  function conflict(msg) {
-    banner('', msg || 'Le fichier a été modifié sur le disque.',
-      h('button', { class: 'btn sm', onclick: reloadFromDisk }, 'Recharger depuis le disque'),
-      h('button', { class: 'btn sm', onclick: () => banner() }, 'Garder mon travail ouvert'));
+  // ----- enregistrement automatique : conflit, rechargement, envoi de photos (l'envoi lui-même : snapshot() et send(), plus haut) -----
+  // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (jamais d'écrasement, jamais de boucle).
+  function showConflict() {
+    el.banner.replaceChildren(Autosave.conflictBar('secteur', reloadFromDisk, keepMine));
+    updateStatus();
   }
   async function reloadFromDisk() {
-    if (dirty() && !confirm('Abandonner vos modifications non enregistrées et recharger le fichier ?')) return;
+    if (AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
+      body: [h('p', null, 'Vos modifications de ce secteur qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
     try {
       const d = await api(API);
       loadFrom(d);
-      S.savedJSON = payloadJSON(); S.undo = []; S.redo = []; S.sel = null; S.selPt = null; S.extChanged = false;
+      S.savedP = payload(); S.savedKey = keyOf(S.savedP); S.undo = []; S.redo = []; S.sel = null; S.selPt = null; S.guideDone = false;
       if (!S.photos.some(p => p.id === S.photoId)) S.photoId = S.photos[0] && S.photos[0].id;
-      banner(); loadPhoto(); renderAll(); toast('Rechargé');
+      el.banner.replaceChildren(); AS.clearConflict(); loadPhoto(); renderAll(); toast('Secteur rechargé');
     } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
   }
-  // modification externe : surveillance légère de la date du fichier
+  // ce qui est sur le disque et que « Garder ma version » remplacerait (voie par voie, par numéro)
+  function diffWithDisk(d) {
+    const lines = Autosave.diffFields(
+      { name: d.name, description: d.description || '', approach: d.approach || '', orientation: d.orientation || '', warning: d.warning || '' },
+      { name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning },
+      { name: 'Nom du secteur', description: 'Description du secteur', approach: 'Approche', orientation: 'Orientation', warning: 'Interdiction du secteur' });
+    const mine = new Map(S.routes.map(r => [String(r.num), r]));
+    const labels = { name: 'nom', grade: 'cotation', description: 'description', status: 'statut', length: 'longueur', warning: 'interdiction' };
+    const diskNums = new Set();
+    for (const dr of d.routes) {
+      diskNums.add(String(dr.num));
+      const m = mine.get(String(dr.num));
+      if (!m) { lines.push('Voie ' + dr.num + ' « ' + (dr.name || 'sans nom') + ' » : sur le disque seulement, elle sera supprimée'); continue; }
+      const ch = Object.entries(labels).filter(([k]) => String(dr[k] == null ? '' : dr[k]) !== String(m[k] == null ? '' : m[k])).map(([, l]) => l);
+      if (JSON.stringify(dr.openers || []) !== JSON.stringify(m.openers || [])) ch.push('ouvreurs');
+      if (JSON.stringify(dr.line || null) !== JSON.stringify(m.line || null)) ch.push('tracé');
+      if (JSON.stringify((dr.pitches || []).map(p => [p.grade, p.length])) !== JSON.stringify((m.pitches || []).map(p => [p.grade, p.length]))) ch.push('longueurs');
+      if (ch.length) lines.push('Voie ' + dr.num + ' « ' + (m.name || dr.name) + ' » : ' + ch.join(', ') + ' différent' + (ch.length > 1 ? 's' : ''));
+    }
+    for (const r of S.routes) if (!diskNums.has(String(r.num))) lines.push('Voie ' + r.num + ' « ' + (r.name || 'sans nom') + ' » : ajoutée chez vous, elle sera créée');
+    const dp = new Set(d.photos.map(p => p.id)), mp = new Set(S.photos.map(p => p.id));
+    for (const id of dp) if (!mp.has(id)) lines.push('Photo « ' + id + ' » : sur le disque seulement, elle sera retirée du secteur');
+    return lines;
+  }
+  async function keepMine() {
+    let d;
+    try { d = await api(API); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
+    if (!await Autosave.keepDialog(diffWithDisk(d))) return;
+    // les positions des voies dans le fichier ont pu changer : on ne garde que celles qui désignent encore la même voie
+    const sameAt = (list, i, key, val) => list[i] && String(list[i][key]) === String(val);
+    for (const r of S.routes) {
+      const o = S.origById.get(r.id), sr = o != null ? S.savedP.routes[o] : null;
+      if (o == null || !sr || !sameAt(d.routes, o, 'num', sr.num)) { S.origById.delete(r.id); for (const pi of r.pitches || []) S.pitchOrig.delete(pi.pid); }
+    }
+    for (const il of S.illustrations) { const o = S.illOrig.get(il.iid); if (o == null || !sameAt(d.illustrations, o, 'file', il.file)) S.illOrig.delete(il.iid); }
+    for (const p of S.photos) {
+      const dp = d.photos.find(x => x.id === p.id);
+      for (const rf of p.references) { const o = S.refOrig.get(rf.rid); if (!dp || o == null || !sameAt(dp.references || [], o, 'file', rf.file)) S.refOrig.delete(rf.rid); }
+    }
+    S.mtime = d.mtime; S.savedKey = ''; // tout est renvoyé
+    el.banner.replaceChildren(); AS.clearConflict(); toast('Votre version remplace celle du disque');
+  }
+  // modification externe : surveillance légère de la date du fichier (sans jamais confondre avec nos propres enregistrements)
   async function pollExternal() {
-    if (S.saving || S.extChanged || document.hidden) return;
+    if (document.hidden || S.sending || AS.inConflict()) return;
+    const seq = S.seq;
     try {
       const d = await api(API);
-      if (d.mtime !== S.mtime && !S.saving) {
-        S.extChanged = true;
-        conflict('Le fichier du secteur a été modifié en dehors de l\'éditeur. L\'enregistrement est bloqué tant que vous n\'avez pas rechargé.');
-      }
+      if (S.sending || S.seq !== seq || AS.inConflict()) return; // un enregistrement a eu lieu pendant la lecture
+      if (d.mtime !== S.mtime) AS.setConflict('Le secteur a été modifié en dehors de cet écran.');
     } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
   }
   setInterval(pollExternal, 4000);
   window.addEventListener('focus', pollExternal);
 
-  async function uploadPhoto(ev) {
-    const f = ev.target.files[0]; ev.target.value = '';
+  // Ajout d'une photo (bouton, zone de dépôt, glisser-déposer) : elle est tout de suite dans le fichier du secteur
+  async function uploadPhotoFile(f) {
     if (!f) return;
-    const fd = new FormData();
-    fd.append('mtime', String(S.mtime)); fd.append('file', f);
-    try {
+    if (!/^image\/(jpeg|png)$/.test(f.type) && !/\.(jpe?g|png)$/i.test(f.name)) return toast('« ' + f.name + ' » n\'est pas une photo JPEG ou PNG.', 'warn');
+    await withUpload('Ajout de la photo', async () => {
+      const fd = new FormData();
+      fd.append('mtime', String(S.mtime)); fd.append('file', f);
       toast('Envoi de ' + f.name + '…');
       const res = await api(API + '/photo', { method: 'POST', body: fd });
       const have = new Set(S.photos.map(p => p.id));
       const added = wrapPhotos(res.photos.filter(p => !have.has(p.id)));
       S.photos = [...S.photos, ...added];
-      // la photo est déjà dans le fichier : elle fait partie de l'état enregistré (sinon le secteur paraîtrait modifié)
-      const sv0 = JSON.parse(S.savedJSON);
-      for (const p of added) { sv0.photos.push(photoPayload(p)); sv0.photo_order.push(p.id); }
-      S.savedJSON = JSON.stringify(sv0);
+      // la photo est déjà dans le fichier : elle fait partie de l'état enregistré
+      for (const p of added) { S.savedP.photos.push(photoPayload(p)); S.savedP.photo_order.push(p.id); }
+      S.savedKey = keyOf(S.savedP);
       S.mtime = res.mtime;
       S.photoId = S.photos[S.photos.length - 1].id;
       S.refSel = null; S.align = false; S.calib = null;
       if (S.sel != null) { S.sel = null; S.selPt = null; }
       loadPhoto(); renderAll();
       toast('Photo ajoutée');
-    } catch (e) {
-      if (e.status === 409) conflict(e.message); else toast('Envoi impossible : ' + e.message, 'err');
-    }
+    });
   }
 
   // ----- démarrage -----
@@ -3006,5 +3570,5 @@ async function editorPage(site, slug) {
   showTab('routes');
   loadPhoto();
   renderAll();
-  window.__topoEditor = { S, payload, dirty, selectRoute, save, RefMath, curRef, undo, redo, showTab }; // pour les tests automatisés
+  window.__topoEditor = { S, payload, snapshot, AS, selectRoute, flush: () => AS.flush(), RefMath, curRef, undo, redo, showTab, setMode, grades }; // pour les tests automatisés
 }

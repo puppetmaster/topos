@@ -11,26 +11,37 @@
    <img> dont l'adresse vient du serveur, les erreurs sont du texte (textContent). */
 const PV = (function () {
   const KEY = 'topo.pv';
+  /* « ouvert » ne se garde que le temps de l'onglet (sessionStorage) : une nouvelle fenêtre, un nouveau
+     secteur vide ne s'ouvrent jamais sur l'aperçu tout seuls. La largeur, elle, se garde. */
+  const OPEN_KEY = 'topo.pv.open';
+  const OVERLAY_MAX = 1180; // en dessous, l'aperçu se pose PAR-DESSUS la page au lieu de la rétrécir
   const MIN_W = 260, DEBOUNCE = 800;
   const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
   const st = { open: false, w: 520, zoom: 1 };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || '{}');
-    if (typeof s.open === 'boolean') st.open = s.open;
     if (Number.isFinite(s.w)) st.w = Math.min(Math.max(s.w, MIN_W), 2000);
     if (ZOOMS.includes(s.zoom)) st.zoom = s.zoom;
   } catch (e) { /* stockage indisponible : valeurs par défaut */ }
-  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignoré */ } };
+  try { st.open = sessionStorage.getItem(OPEN_KEY) === '1'; } catch (e) { /* stockage indisponible */ }
+  const persist = () => {
+    try { localStorage.setItem(KEY, JSON.stringify({ w: st.w, zoom: st.zoom })); sessionStorage.setItem(OPEN_KEY, st.open ? '1' : '0'); } catch (e) { /* ignoré */ }
+  };
 
   let cfg = null, pane = null, btn = null;
   let timer = 0, seq = 0, ctrl = null, lastKey = '', retry = 0;
   const el = {};
 
-  const maxW = () => Math.max(MIN_W, window.innerWidth - 320);
-  const width = () => Math.min(Math.max(st.w, MIN_W), maxW());
+  const overlay = () => window.innerWidth < OVERLAY_MAX;
+  const maxW = () => overlay() ? Math.max(240, window.innerWidth - 48) : Math.max(MIN_W, window.innerWidth - 320);
+  const width = () => Math.min(Math.max(st.w, overlay() ? 240 : MIN_W), maxW());
   function layout() {
-    document.documentElement.style.setProperty('--pvw', st.open && cfg ? width() + 'px' : '0px');
-    document.body.classList.toggle('pv-open', !!(st.open && cfg));
+    const on = !!(st.open && cfg);
+    // --pvw : largeur retirée à la page (0 en superposition) ; --pvpw : largeur du panneau
+    document.documentElement.style.setProperty('--pvw', on && !overlay() ? width() + 'px' : '0px');
+    document.documentElement.style.setProperty('--pvpw', on ? width() + 'px' : '0px');
+    document.body.classList.toggle('pv-open', on && !overlay());
+    document.body.classList.toggle('pv-over', on && overlay());
     if (btn) btn.setAttribute('aria-pressed', String(st.open));
   }
 
@@ -60,7 +71,7 @@ const PV = (function () {
   async function render(force) {
     if (!st.open || !cfg) return;
     const d = cfg.draft();
-    if (d === null) { setNote('Corrigez les erreurs du formulaire pour mettre l\'aperçu à jour.'); return; }
+    if (d === null) { setNote('L\'aperçu se met à jour dès que la page est complète et sans erreur.'); return; }
     setNote('');
     const key = JSON.stringify({ scope: cfg.scope(), ppi: ppiFor(), ...d });
     if (!force && key === lastKey) return;
@@ -150,7 +161,7 @@ const PV = (function () {
       h('div', { class: 'pvhead' },
         h('strong', null, 'Aperçu PDF'), el.stats, h('span', { class: 'sp' }),
         el.zoomOut, el.zoomLabel, el.zoomIn, el.refresh,
-        h('button', { class: 'btn sm icon', title: 'Fermer (P)', 'aria-label': 'Fermer l\'aperçu', onclick: () => open(false) }, '×')),
+        h('button', { class: 'btn sm pvclose', title: 'Fermer l\'aperçu (P ou Échap)', 'aria-label': 'Fermer l\'aperçu', onclick: () => open(false) }, h('span', { 'aria-hidden': 'true' }, '×'), ' Fermer')),
       el.scope, el.note, el.err,
       h('div', { class: 'pvbody' }, el.pages, el.spin));
     document.body.append(pane);
@@ -163,6 +174,11 @@ const PV = (function () {
     sample: 'Un secteur du topo avec les valeurs en cours (brouillon non enregistré).',
   };
 
+  // superposé à la page : Échap le referme (à côté de la page, Échap garde son sens habituel dans l'éditeur)
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape' || !cfg || !st.open || !overlay() || document.querySelector('.modal') || document.querySelector('.menu')) return;
+    ev.preventDefault(); open(false);
+  });
   document.addEventListener('keydown', ev => {
     if (!cfg || ev.ctrlKey || ev.metaKey || ev.altKey || ev.key.toLowerCase() !== 'p') return;
     if (isTyping(ev.target) || document.querySelector('.modal')) return;
@@ -180,6 +196,8 @@ const PV = (function () {
       btn = ibtn('▤', 'Aperçu PDF', { c: 'c3 pvtoggle', title: 'Aperçu PDF fidèle du brouillon (P)', onclick: () => open(!st.open) });
       btn.setAttribute('aria-pressed', String(st.open));
       layout();
+      // un secteur encore vide (ni photo ni voie) ne s'ouvre jamais sur l'aperçu tout seul
+      if (st.open && c.empty && c.empty()) { st.open = false; persist(); layout(); btn.setAttribute('aria-pressed', 'false'); }
       if (st.open) { pane.hidden = false; render(false); }
       return btn;
     },
@@ -187,5 +205,6 @@ const PV = (function () {
     notify() { if (st.open && cfg) schedule(false); },
     refresh() { clearTimeout(timer); return render(true); },
     isOpen: () => st.open,
+    toggle() { open(!st.open); },
   };
 })();

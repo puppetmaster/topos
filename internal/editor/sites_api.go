@@ -3,7 +3,6 @@ package editor
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -68,9 +67,7 @@ func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
 		File: s.mustRel(st.Path), Sectors: []sectorRef{}, Routes: st.NumRoutes(),
 		Limits: map[string]int{"name": model.MaxSiteName, "approach": model.MaxSiteApproach, "description": model.MaxSiteDescription, "caption": model.MaxCaptionLen, "warning": model.MaxWarningLen},
 	}
-	if fi, err := os.Stat(st.Path); err == nil {
-		v.MTime = fi.ModTime().UnixNano()
-	}
+	v.MTime = st.MTime // date du contenu chargé, voir sectorView
 	if l := st.Location; l != nil {
 		v.Location = &locJSON{Lat: l.Lat, Lon: l.Lon}
 	}
@@ -99,7 +96,7 @@ func (s *scope) handleSites(w http.ResponseWriter, r *http.Request) {
 		out = append(out, s.siteView(t, st))
 	}
 	writeJSON(w, 200, map[string]any{
-		"sites": out, "topoMTime": strconv.FormatInt(s.topoMTime(), 10), "manualOrder": len(t.SiteOrder) > 0,
+		"sites": out, "topoMTime": strconv.FormatInt(t.MTime, 10), "manualOrder": len(t.SiteOrder) > 0,
 		"multi": t.MultiSite(), "legacy": len(t.Sites) == 1 && t.Sites[0].Implicit,
 	})
 }
@@ -153,7 +150,7 @@ func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "%v", err)
 		return
 	}
-	_, err = model.SaveSite(s.siteBase(st), st, e, req.MTime)
+	mt, err := model.SaveSite(s.siteBase(st), st, e, req.MTime)
 	s.invalidateLoad()
 	if err != nil {
 		apiWriteError(w, err, "rechargez le site pour récupérer ses modifications (vos changements non enregistrés seraient perdus)")
@@ -169,7 +166,9 @@ func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 500, "site introuvable après écriture")
 		return
 	}
-	writeJSON(w, 200, s.siteView(t, st))
+	v := s.siteView(t, st)
+	v.MTime = mt // la date de NOTRE écriture, jamais celle d'une version plus récente
+	writeJSON(w, 200, v)
 }
 
 // siteEditFrom traduit la requête d'enregistrement d'un site en SiteEdit (le
@@ -250,19 +249,20 @@ func (s *scope) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "%v", err)
 		return
 	}
+	var wrote int64
 	if len(t.SiteOrder) > 0 {
 		var slugs []string
 		for _, st := range t.Sites {
 			slugs = append(slugs, st.Slug)
 		}
-		if _, err := model.SaveSiteListOrder(s.dir, append(slugs, slug), req.TopoMTime); err != nil {
+		if wrote, err = model.SaveSiteListOrder(s.dir, append(slugs, slug), req.TopoMTime); err != nil {
 			s.removeFile(path.Join(model.SitesDir, slug)) // sans entrée dans `sites:`, il ne serait pas chargé
 			s.failSectors(w, err)
 			return
 		}
 	}
 	s.invalidateLoad()
-	s.sectorsOK(w, nil, map[string]any{"site": slug, "slug": model.SectorSlug(path.Base(sectorRel)), "file": sectorRel})
+	s.sectorsOK(w, t, nil, wrote, map[string]any{"site": slug, "slug": model.SectorSlug(path.Base(sectorRel)), "file": sectorRel})
 }
 
 // handleSiteOrder : POST /api/sites/order {slugs, topo_mtime} — ordre des sites
@@ -302,12 +302,13 @@ func (s *scope) handleSiteOrder(w http.ResponseWriter, r *http.Request) {
 		}
 		seen[sl] = true
 	}
-	if _, err := model.SaveSiteListOrder(s.dir, req.Slugs, req.TopoMTime); err != nil {
+	wrote, err := model.SaveSiteListOrder(s.dir, req.Slugs, req.TopoMTime)
+	if err != nil {
 		s.failSectors(w, err)
 		return
 	}
 	s.invalidateLoad()
-	s.sectorsOK(w, nil, nil)
+	s.sectorsOK(w, t, nil, wrote, nil)
 }
 
 // handleSiteDelete : POST /api/site/{site}/delete {name, topo_mtime} — « name »
@@ -338,14 +339,14 @@ func (s *scope) handleSiteDelete(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "confirmation : le nom saisi ne correspond pas au nom du site")
 		return
 	}
-	trashed, err := model.DeleteSite(t, st.Slug, req.TopoMTime)
+	trashed, wrote, err := model.DeleteSiteAt(t, st.Slug, req.TopoMTime)
 	if err != nil {
 		s.invalidateLoad()
 		s.failSectors(w, err)
 		return
 	}
 	s.invalidateLoad()
-	s.sectorsOK(w, nil, map[string]any{"trashed": trashed})
+	s.sectorsOK(w, t, nil, wrote, map[string]any{"trashed": trashed})
 }
 
 // handleMigrate : POST /api/migrate {dry_run?} — convertit un topo hérité (voir
@@ -371,6 +372,7 @@ func (s *scope) handleMigrate(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "%v", err)
 		return
 	}
+	var topoMT int64
 	if !req.DryRun {
 		if err := p.Apply(); err != nil {
 			s.invalidateLoad()
@@ -378,6 +380,11 @@ func (s *scope) handleMigrate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.invalidateLoad()
+		if t, _, err := s.loadTopo(); err == nil {
+			topoMT = t.MTime // topo.yaml tel que la conversion l'a écrit
+		}
+	} else {
+		topoMT = p.TopoMTime()
 	}
 	type move struct {
 		From string `json:"from"`
@@ -395,6 +402,6 @@ func (s *scope) handleMigrate(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{
 		"dry_run": req.DryRun, "site": p.Slug, "name": p.Name, "moves": moves, "rewrites": nz(p.Rewrites),
-		"kept": nz(p.Kept), "unreferenced": nz(p.Unreferenced), "topoMTime": strconv.FormatInt(s.topoMTime(), 10),
+		"kept": nz(p.Kept), "unreferenced": nz(p.Unreferenced), "topoMTime": strconv.FormatInt(topoMT, 10),
 	})
 }

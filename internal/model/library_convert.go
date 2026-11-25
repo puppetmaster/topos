@@ -422,7 +422,7 @@ func planSiteRefs(topoDir string, st *Site, cs *ConvertSite) error {
 	assigned := map[string]string{} // source (relative au topo) -> images/<nom>
 	for _, f := range names {
 		abs := filepath.Join(st.Dir, filepath.FromSlash(f))
-		doc, err := readDoc(abs, 0)
+		doc, _, err := readDoc(abs, 0)
 		if err != nil {
 			if f == SiteFile {
 				return err

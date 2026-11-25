@@ -126,7 +126,7 @@ func SaveSite(topoDir string, st *Site, e SiteEdit, modTimeNano int64) (int64, e
 		return 0, invalidf("le site implicite d'un topo hérité n'a pas de site.yaml (convertissez le topo avec « topo migrate »)")
 	}
 	defer LockSector(st.Path)()
-	doc, err := readDoc(st.Path, modTimeNano)
+	doc, base, err := readDoc(st.Path, modTimeNano)
 	if err != nil {
 		return 0, err
 	}
@@ -145,13 +145,9 @@ func SaveSite(topoDir string, st *Site, e SiteEdit, modTimeNano int64) (int64, e
 		return 0, err
 	}
 	if string(before) == string(after) {
-		fi, err := os.Stat(st.Path)
-		if err != nil {
-			return 0, err
-		}
-		return fi.ModTime().UnixNano(), nil
+		return base, nil // date du contenu lu
 	}
-	return writeBytes(st.Path, after)
+	return writeBytes(st.Path, after, base)
 }
 
 // SiteYAML calcule en mémoire le site.yaml qu'écrirait SaveSite (aperçu d'un
@@ -160,7 +156,7 @@ func SiteYAML(topoDir string, st *Site, e SiteEdit) ([]byte, error) {
 	if st.Implicit {
 		return nil, invalidf("site implicite : pas de site.yaml")
 	}
-	doc, err := readDoc(st.Path, 0)
+	doc, _, err := readDoc(st.Path, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -300,17 +296,25 @@ func TrashSite(topoDir, slug string) (string, error) {
 // nul ; retour arrière si le déplacement échoue). Refuse le dernier site et le
 // site implicite d'un topo hérité. t est le topo chargé.
 func DeleteSite(t *Topo, slug string, topoMTime int64) (string, error) {
+	trashed, _, err := DeleteSiteAt(t, slug, topoMTime)
+	return trashed, err
+}
+
+// DeleteSiteAt est DeleteSite et renvoie aussi la date de topo.yaml après l'opération
+// (celle de l'écriture de `sites:` ; sinon celle du contenu chargé).
+func DeleteSiteAt(t *Topo, slug string, topoMTime int64) (string, int64, error) {
 	st := t.Site(slug)
 	switch {
 	case st == nil:
-		return "", invalidf("site %q inconnu", slug)
+		return "", 0, invalidf("site %q inconnu", slug)
 	case st.Implicit:
-		return "", invalidf("le site implicite d'un topo hérité ne peut pas être supprimé")
+		return "", 0, invalidf("le site implicite d'un topo hérité ne peut pas être supprimé")
 	case len(t.Sites) <= 1:
-		return "", invalidf("un topo doit garder au moins un site")
+		return "", 0, invalidf("un topo doit garder au moins un site")
 	}
 	defer LockSector(st.Path)() // pas d'enregistrement du site pendant le déplacement
 	var before []string
+	topoM := t.MTime
 	if len(t.SiteOrder) > 0 {
 		before = append(before, t.SiteOrder...)
 		var after []string
@@ -319,16 +323,18 @@ func DeleteSite(t *Topo, slug string, topoMTime int64) (string, error) {
 				after = append(after, s)
 			}
 		}
-		if _, err := SaveSiteListOrder(t.Dir, after, topoMTime); err != nil {
-			return "", err
+		mt, err := SaveSiteListOrder(t.Dir, after, topoMTime)
+		if err != nil {
+			return "", 0, err
 		}
+		topoM = mt
 	}
 	trashed, err := TrashSite(t.Dir, slug)
 	if err != nil {
 		if before != nil {
 			_, _ = SaveSiteListOrder(t.Dir, before, 0) // retour arrière
 		}
-		return "", err
+		return "", 0, err
 	}
-	return trashed, nil
+	return trashed, topoM, nil
 }

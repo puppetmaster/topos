@@ -465,7 +465,7 @@ func (s *Server) handleLibrarySiteDelete(w http.ResponseWriter, r *http.Request)
 			titles = append(titles, "« "+title+" »")
 		}
 		writeJSON(w, 400, map[string]any{
-			"error":   fmt.Sprintf("Suppression refusée : le site « %s » est utilisé dans %s. Retirez-le d'abord de chacun de ces topos.", ss.Name, strings.Join(titles, ", ")),
+			"error":   scrubPaths(fmt.Sprintf("Suppression refusée : le site « %s » est utilisé dans %s. Retirez-le d'abord de chacun de ces topos.", ss.Name, strings.Join(titles, ", "))),
 			"used_by": used,
 		})
 		return

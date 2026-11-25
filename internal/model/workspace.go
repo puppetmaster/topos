@@ -61,7 +61,7 @@ func virtualLibrary(t *Topo) *Library {
 	l := &Library{Dir: t.Dir, Name: t.Title, Virtual: true}
 	ts := &TopoSummary{Slug: t.Slug, Dir: t.Dir, Title: t.Title, Subtitle: t.Subtitle, Topo: t,
 		Sectors: t.NumSectors(), peekOK: true}
-	_, _, _, ts.MTime, _ = peekTopo(t.Dir)
+	ts.MTime = t.MTime
 	for _, st := range t.Sites {
 		ts.SiteSlugs = append(ts.SiteSlugs, st.Slug)
 		ss := &SiteSummary{Slug: st.Slug, Dir: st.Dir, Name: st.Name, Site: st, Sectors: len(st.Sectors),

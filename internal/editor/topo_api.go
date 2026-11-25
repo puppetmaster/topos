@@ -67,6 +67,9 @@ type topoSaveRequest struct {
 	Authors    []creditJSON `json:"authors"`
 	PDF        pdfJSON      `json:"pdf"`
 	Intro      *introJSON   `json:"intro"` // absent = introduction inchangée
+	// IntroMTime : date de l'introduction chez le client (renvoyée telle quelle quand
+	// l'introduction n'est pas réécrite : la réponse ne donne jamais une date qu'il n'a pas vue).
+	IntroMTime int64 `json:"intro_mtime,string"`
 }
 
 // topoMeta lit l'état de la page Topo depuis le disque.
@@ -76,7 +79,7 @@ func (s *scope) topoMeta() (map[string]any, error) {
 		return nil, err
 	}
 	m := map[string]any{
-		"topo_mtime": strconv.FormatInt(s.topoMTime(), 10),
+		"topo_mtime": strconv.FormatInt(t.MTime, 10),
 		"title":      t.Title, "subtitle": t.Subtitle, "date": t.Date, "lang": t.Lang,
 		"grading": t.System.Name(), "theme": t.Theme,
 		"license": t.License, "license_url": model.LicenseURL(t.License),
@@ -127,14 +130,7 @@ func (s *scope) topoMeta() (map[string]any, error) {
 	}
 	m["openers"] = openers
 	// introduction : fichier désigné par `intro:` ; sinon vide (créé à l'enregistrement)
-	intro := map[string]any{"text": t.Intro, "file": t.IntroFile, "mtime": "0"}
-	if t.IntroFile != "" {
-		if abs, err := safefs.Resolve(s.dir, s.dir, t.IntroFile); err == nil {
-			if st, err := os.Stat(abs); err == nil {
-				intro["mtime"] = strconv.FormatInt(st.ModTime().UnixNano(), 10)
-			}
-		}
-	}
+	intro := map[string]any{"text": t.Intro, "file": t.IntroFile, "mtime": strconv.FormatInt(t.IntroMTime, 10)}
 	m["intro"] = intro
 	m["sectors"] = s.sectorList(t)
 	m["sites"] = s.siteList(t)
@@ -169,7 +165,7 @@ func (s *scope) sectorList(t *model.Topo) []sectorRef {
 func (s *scope) siteList(t *model.Topo) []siteRef {
 	out := []siteRef{}
 	for _, st := range t.Sites {
-		sr := siteRef{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: s.siteMTime(st), Sectors: []sectorRef{}}
+		sr := siteRef{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: siteMTime(st), Sectors: []sectorRef{}}
 		for _, x := range st.Sectors {
 			sr.Sectors = append(sr.Sectors, sectorRef{st.Slug, x.Slug, x.Name})
 		}
@@ -265,14 +261,18 @@ func (s *scope) handleTopoSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	unlock := s.topoLock()
-	if se != nil { // contrôle préalable : rien n'est écrit si le site refuse
-		_, err = model.SiteYAML(s.dir, st, *se)
+	if se != nil { // contrôle préalable : rien n'est écrit si le site refuse ou a changé
+		if err = model.CheckUnchanged(st.Path, st.MTime); err == nil {
+			_, err = model.SiteYAML(s.dir, st, *se)
+		}
 	}
+	var topoMT, introMT int64
 	if err == nil {
-		_, err = model.SaveTopo(s.dir, e, req.TopoMTime)
+		topoMT, introMT, err = model.SaveTopoAt(s.dir, e, req.TopoMTime)
 	}
 	if err == nil && se != nil {
-		_, err = model.SaveSite(s.dir, st, *se, 0)
+		// le site a la date qu'il avait au chargement : modifié depuis, il n'est pas écrasé
+		_, err = model.SaveSite(s.dir, st, *se, st.MTime)
 	}
 	unlock()
 	s.invalidateLoad()
@@ -284,6 +284,16 @@ func (s *scope) handleTopoSave(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		apiError(w, 500, "%v", err)
 		return
+	}
+	// dates de NOS écritures (jamais celles d'une version plus récente, que le client n'a pas vue)
+	m["topo_mtime"] = strconv.FormatInt(topoMT, 10)
+	if intro, ok := m["intro"].(map[string]any); ok {
+		switch {
+		case introMT != 0:
+			intro["mtime"] = strconv.FormatInt(introMT, 10)
+		case req.IntroMTime != 0:
+			intro["mtime"] = strconv.FormatInt(req.IntroMTime, 10)
+		}
 	}
 	writeJSON(w, 200, m)
 }

@@ -62,11 +62,12 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   l'en-tête, un **fil d'Ariane** dont chaque niveau est un lien (`Topos › Côte-d'Or › Apparence`, `Sites › Arcenant › Ultime
   atome`). Chaque niveau a une icône, une couleur et un mot constants (**Topo**, **Site**, **Secteur** : jamais la couleur
   seule), de sorte que l'on voit d'un coup d'œil dans quel topo, quel site ou quel secteur on est.
-- **En-tête commun** (toutes les pages, toujours dans le même ordre) : marque, navigation, contrôles de la page (sur un
-  secteur : choix du secteur, de la photo et « + Photo »), état (« Enregistré » / « Non enregistré »), Annuler / Rétablir,
-  **Voir la page web** (nouvel onglet), « Télécharger le PDF » (avec `--pdf`), **Aperçu PDF** (bouton à bascule),
-  **Enregistrer** et « ? » (aide : raccourcis, `?` sur toutes les pages). Sur les fenêtres étroites, les libellés se
-  replient progressivement en icônes (infobulle et nom accessible conservés).
+- **En-tête commun** (toutes les pages, toujours dans le même ordre) : marque, navigation, état d'enregistrement
+  (« Enregistré » / « Enregistrement… » / « Non enregistré : raison »), Annuler / Rétablir (icônes, infobulle),
+  **Aperçu ▾** (menu : aperçu PDF à côté de la page, page web, PDF avec `--pdf`, et « Avec le topo … » seulement quand
+  plusieurs topos utilisent le site) et « ? » (aide : 8 lignes essentielles, « Tous les raccourcis » replié). **Il n'y a
+  plus de bouton Enregistrer** : voir « Enregistrement automatique ». Sur un secteur, le sélecteur de secteur est dans le fil
+  d'Ariane (avec la page du site et les autres sites).
 - **Topos** (`/edit`, l'accueil) : le nom de la bibliothèque, une **carte par topo** (couverture ou vignette de repli,
   titre, sous-titre, liste à puces des sites inclus, nombres de sites, de secteurs et de voies), « **+ Topo** » (titre, sites
   à cocher dans l'ordre voulu) et le menu ⋯ d'une carte : « Dupliquer… », « Renommer… » (seul le titre change), « Supprimer… »
@@ -104,36 +105,54 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   convertir) sont exclusives ; les enregistrements de fichiers sont concurrents. Deux topos qui partagent un site peuvent
   l'enregistrer en même temps : aucune modification n'est perdue (le second enregistrement obsolète est refusé, 409, et
   l'éditeur propose de recharger).
-- **Éditeur de secteur** (`/edit/site/<site>/<secteur>` ; fil `Sites › Site › Secteur`, « Aperçu avec », en-tête : choix d'un secteur **du site**, plus un accès aux autres sites) : la photo en grand à gauche, avec sous elle une barre fine (zoom, saisie
-  d'un numéro, avertissements, indication du mode : rien ne recouvre la photo), et à droite cinq **onglets** (une seule
-  zone de défilement par onglet, comptes sur les onglets : voies, photos, illustrations, références de la photo). Les tracés sont lissés par le serveur avec le même code que le PDF et le site.
-  Le formulaire de la voie couvre num, nom, cotation, description, ouvreurs, statut, longueur et **longueurs**
-  (grande voie : liste de cotation + longueur en m, ajout / retrait / ordre ; chaque cotation est lue avec le système
-  de cotation du topo et colorée comme celle de la voie ; une cotation illisible est refusée à l'enregistrement).
-  Les onglets de la colonne de droite :
-  - **Voies** (onglet par défaut) : liste filtrable (champ « Filtrer » : numéro, nom ou cotation, sans tenir compte de
-    la casse ni des accents ; `/` y place le curseur ; `Entrée` ouvre la première voie trouvée), avec pastille de
-    cotation et repère « ∅ » si la voie n'a pas de tracé. Choisir une voie remplace la liste par sa **fiche** (« ← Toutes
-    les voies » ou `Échap` pour revenir, ‹ › pour passer à la voie voisine) ;
-  - **Secteur** : nom (le fichier n'est pas renommé, l'adresse `/edit/<site>/<secteur>` non plus), approche, orientation
-    (N, NE, E, SE, S, SO, O, NO suggérées, texte libre), description Markdown, superposition, taille du texte, et la
-    **gestion des secteurs** (voir plus bas) ;
-  - **Photos** : légende, crédit, case « Titre déjà dans la photo » (`no_title`), ordre (↑ ↓), **retrait** de la photo
-    du secteur (confirmation ; si des voies y ont un tracé, l'éditeur propose de retirer ces tracés avec elle ; le
-    fichier image n'est jamais supprimé), **remplacement de l'image** en gardant l'identifiant, les références et les tracés
-    (le nouveau fichier est copié sous un nom neuf, l'ancien reste sur le disque ; un avertissement apparaît si les
-    proportions changent, les tracés étant en coordonnées relatives), et `+ Photo` (JPEG/PNG/WebP/GIF copiée dans `images/`) ;
-  - **Illustrations** : miniature, légende, crédit, ajout par envoi (copiée dans `images/`), ordre, retrait (YAML
-    seulement : le fichier est gardé) ;
-  - **Référence** : calques de calage (voir plus bas).
-- **Enregistrer** (`Ctrl+S`) réécrit le YAML du secteur en conservant au mieux l'ordre des clés, les
-  commentaires et les champs non édités ; points écrits sur une ligne, arrondis à 4 décimales. Écriture atomique,
-  ancienne version gardée dans `<secteur>.yaml.bak`. Si le fichier a changé sur le disque depuis son chargement,
-  l'enregistrement est refusé et l'éditeur propose de recharger. Un avertissement apparaît si l'on quitte avec des
-  modifications non enregistrées. Tout ce qui précède, sauf la gestion des secteurs, est un brouillon : annulable
-  (`Ctrl+Z`), signalé « non enregistré », écrit en une fois par `Ctrl+S` (approche, orientation, photos : légende, crédit,
-  `no_title`, ordre, retrait ; illustrations ; longueurs), commentaires et champs inconnus conservés. Les envois d'images
-  (`+ Photo`, remplacement) sont immédiats ; une illustration ou une référence envoyée n'entre dans le YAML qu'à l'enregistrement.
+- **Dates de modification** : toute date renvoyée à l'éditeur est celle du **contenu renvoyé** (relevée avant la lecture,
+  vérifiée après ; mémorisée au chargement, cache compris), jamais un `stat` fait ensuite ; la réponse d'un
+  enregistrement porte la date de **sa propre écriture** (posée sur le fichier temporaire avant le renommage : le nouveau
+  contenu n'a jamais l'ancienne date), jamais celle d'une version plus récente. Un doute (fichier qui change pendant la lecture,
+  modifié entre la lecture et le renommage, modifié à la main) donne **409**, jamais un écrasement. Le cache de chaque topo
+  est invalidé dès qu'un fichier lu a changé de date. Les erreurs montrées à l'écran ne contiennent jamais de chemin absolu.
+- **Éditeur de secteur** (`/edit/site/<site>/<secteur>` ; fil `Site › secteur`) : la photo en grand à gauche, avec au-dessus
+  une **barre d'outils** (`Sélection`, `Tracer`, `Relais`, `Gomme` : un seul actif, `aria-pressed`, curseur adapté, une phrase
+  d'aide par outil) et dessous une barre fine (zoom, Ajuster, photo affichée s'il y en a plusieurs) ; à droite deux
+  **onglets**, `Voies` et `Secteur`. Les tracés sont lissés par le serveur avec le même code que le PDF et le site.
+  - **Outils** (touches `S`, `T`, `R`, `E` ; `G`, `N`, `B`, `M`, `V`, `C`, `A`, `H`, `F`, `P` restent prises). *Sélection*
+    (défaut) : clic sur une voie (tracé, pastille, nom) = la choisir ; glisser un point, une pastille, une cotation, un nom ou
+    une poignée = le déplacer ; glisser le fond = déplacer la vue ; clic dans le vide = désélectionner (les points d'abord) ;
+    **jamais d'ajout de point par un clic** (raccourcis conservés : `Maj`+clic insère un point, clic droit / `Suppr` retire,
+    `N`, `B`, `M`, `Alt`, `Ctrl`…). *Tracer* : il faut une voie (sinon « Quelle voie ? » : celles sans tracé, ou une nouvelle) ;
+    clics du pied au sommet avec trait provisoire jusqu'au pointeur ; **Terminer** (bouton, `Entrée`, `Échap`, double-clic ou
+    clic sur le dernier point ; un point seul est retiré) ; sur un tracé existant, clic sur le trait = insérer un point sans
+    déformer, clic au-delà = prolonger, **Recommencer le tracé** (annulable). *Relais* : clic sur un point = relais oui/non
+    (type choisi dans la barre, icône + nom), clic sur le trait = nouveau point relais. *Gomme* : clic sur un point = le
+    retirer (une voie garde au moins 2 points ; effacer tout le tracé est dans Outils avancés).
+  - **Voies** : liste filtrable (`/`, `Entrée`), bouton unique **+ Voie** (numéro suivant, curseur sur le nom, puis « Tracer
+    cette voie » en évidence). La **fiche** est courte : numéro, nom, cotation, ouvreur(s), description (et l'interdiction si
+    elle est remplie), « ← Toutes les voies » et ⋯ (monter, descendre, supprimer). **Plus d'options** (replié, état mémorisé) :
+    statut, longueur, longueurs multiples (une cotation illisible n'est pas enregistrée et le dit près du champ),
+    interdiction, nom le long du tracé, et le menu **Outils avancés** (boutons de nœud sous la photo, aimant — actif par
+    défaut —, type du nœud, retirer les poignées, simplifier, départ commun, position automatique de la cotation / de la
+    pastille, effacer le tracé). Sans ce menu, un petit « Nœud ▾ » apparaît près du nœud choisi.
+  - **Secteur** : nom, approche, orientation, description ; sections repliables **Photos** (vignettes, `+ Ajouter`, réglages
+    de la photo : légende, crédit, ordre, retrait, remplacement), **Affichage sur la photo** (superposition, taille du texte),
+    **Illustrations**, **Image de référence** (calques de calage, voir plus bas) et **Plus d'options** (interdiction du
+    secteur, gestion des secteurs).
+  - **Secteur vide** : une grande zone « Déposez une photo ici ou choisissez un fichier » ; des étapes (photo, voie, tracé)
+    guident le début puis disparaissent. Un fichier photo glissé sur l'écran est ajouté à tout moment.
+- **Enregistrement automatique** (secteur, informations du site et du topo, apparence) : environ 1 s après la dernière
+  modification, tout de suite au changement de page, de voie ou d'onglet, au passage en arrière-plan et à la fermeture
+  (requête `keepalive`, jusqu'à ~55 Ko ; au-delà l'éditeur prévient s'il reste du non enregistré) ; `Ctrl+S` le force.
+  Une seule requête à la fois par fichier, les modifications suivantes sont fusionnées. **Jamais d'état invalide** : un champ
+  invalide (cotation illisible, latitude, date, couleur en cours de frappe, interdiction trop longue, tracé à un point) garde
+  sa dernière valeur enregistrée, le reste s'écrit, et l'état dit « Non enregistré : raison » (aussi près du champ). Annuler /
+  Rétablir marchent après un enregistrement (et enregistrent à leur tour) ; une frappe continue est une seule étape.
+  Serveur injoignable : nouveaux essais espacés (2, 4, 8, 15 s), rien n'est perdu tant que la page est ouverte. **Fichier
+  modifié ailleurs** (autre onglet, autre éditeur de texte) : bandeau « Ce secteur a changé ailleurs » avec *Recharger* ou
+  *Garder ma version* (la liste de ce qui sera remplacé est montrée) ; l'enregistrement automatique est suspendu, rien n'est
+  écrasé. Le fichier `.bak` garde l'état d'**avant la première modification de la session** (par fichier et par processus
+  `topo serve`) et n'est plus réécrit ensuite ; une écriture qui ne change rien n'écrit rien. Un changement de fichier ne
+  relance la reconstruction de la page web qu'après ~5 s de calme (une construction en cours est abandonnée).
+  Les envois d'images (photo, remplacement, illustration, référence) et la gestion des secteurs sont immédiats et vident
+  d'abord la file d'enregistrement.
 - **Gestion des secteurs** (page « Secteurs » : menu ⋯ de chaque carte, ou onglet « Secteur » de l'éditeur) : actions
   **immédiates**, hors annulation, chacune confirmée et refusée tant que le secteur ouvert a des modifications non
   enregistrées (l'éditeur propose d'enregistrer d'abord). *Nouveau secteur* : crée `sectors/NN-nom.yaml` (secteur vide,
@@ -162,6 +181,13 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
 - **Sécurité** : écoute sur 127.0.0.1 par défaut ; sur une autre adresse (`--addr`), un jeton d'accès est exigé
   (voir « Sécurité » plus bas) ; seuls les YAML de secteurs, `topo.yaml` (liste `sectors:` seulement), `.corbeille/` et `images/` sont écrits, tout chemin sortant du
   dossier du topo est refusé.
+- **Ordonner** (sites d'un topo, secteurs d'un site, voies, ...) : glisser la poignée ⠿ (souris, doigt, stylet), ou flèches sur la
+  poignée (Début / Fin aux extrémités), ou menu ⋯ « Monter » / « Descendre ». Pour un site ou un secteur (écrit tout de suite) : message
+  « Annuler », et un refus du serveur (conflit) remet l'ordre précédent à l'écran. Pour les voies : Ctrl+Z, comme le reste du secteur.
+- **Petits écrans** (≤ 900 px) : la photo en haut et le panneau en bas ; une glissière (glisser, flèches, ou bouton « Replier la liste »)
+  règle sa hauteur. Outils avec leur mot, cibles d'au moins 40 px. **Au doigt** : toucher = sélectionner ou poser un point, glisser un
+  point ou le fond, **pincer** pour zoomer, **deux doigts** pour déplacer la vue (ce geste n'écrit jamais rien) ; Tracer, Relais et Gomme
+  marchent au toucher, au stylet aussi. Téléphone (390 px) : consultation et petites corrections, sans débordement.
 - **Aperçu PDF fidèle** (bouton « Aperçu PDF » de l'en-tête, touche `P` hors d'un champ ; sur les pages Secteur, Site, Informations et
   Apparence) : un panneau à droite, redimensionnable (glisser son bord, ou `←`/`→` sur la poignée), montre le **vrai rendu
   Typst** du **brouillon non enregistré**, page par page, ajusté à la largeur avec zoom (`−`/`+`), nombre de pages et
@@ -171,8 +197,16 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   bandes) avec les valeurs en cours. Le rendu se rafraîchit ~800 ms après le dernier changement (et après annuler /
   rétablir), ou tout de suite avec « Rafraîchir » ; l'éditeur reste utilisable pendant le rendu, et une demande plus
   récente annule celle en cours. Rien n'est écrit dans le topo : le brouillon est appliqué en mémoire. L'ouverture et la
-  largeur du panneau sont mémorisées (`localStorage`). Typst doit être installé ; ses erreurs s'affichent dans le panneau.
-- **Onglet « Apparence » d'un topo** (`/edit/topo/<topo>/_apparence`) : couleurs, tailles de texte et polices du thème, avec un **aperçu en direct** (tracés
+  largeur du panneau sont mémorisées (`localStorage`) ; l'ouverture ne l'est que le temps de l'onglet, et jamais pour un secteur encore vide. Sous
+  1180 px, le panneau se pose **par-dessus** la page (Échap ou « Fermer » le referme). Un site qu'aucun topo n'utilise s'affiche avec un
+  topo provisoire en mémoire, aperçu PDF compris. Typst doit être installé ; ses erreurs s'affichent dans le panneau.
+- **Apparence, version simple** (`/edit/topo/<topo>/_apparence`) : cinq **palettes** prêtes à l'emploi (*Classique* = le thème par
+  défaut, *Contrasté*, *Daltonisme*, *Doux*, *Dégradé* ; chaque couleur de niveau est vérifiée avec ses chiffres : 4,5:1 au moins
+  (WCAG AA), 7:1 pour *Contrasté*), la **taille du texte** (Petit / Normal / Grand), l'**écriture** (Manuscrite ou Sobre), le type de
+  relais par défaut et un **grand aperçu réel** (une page du PDF rendue avec ces réglages). Choisir une palette est **une** annulation
+  et n'écrit que ce qui diffère du thème par défaut ; des couleurs personnelles sont reconnues (« Personnalisée ») et ne sont jamais
+  remplacées sans confirmation. Tout le détail ci-dessous est sous « Réglages détaillés » (replié).
+- **Onglet « Apparence » d'un topo, réglages détaillés** : couleurs, tailles de texte et polices du thème, avec un **aperçu en direct** (tracés
   fictifs, un par bande, avec pastille numérotée, cotation et nom écrits en couleur de bande avec halo, pastilles de
   la liste des voies, page d'exemple du PDF) qui suit chaque réglage avant l'enregistrement. On y règle, par bande de
   cotation (plus « ? », bandes affichées en grille de deux colonnes sur grand écran), le fond et le texte (couleur ou « auto » = blanc/noir le plus lisible) avec le **rapport de
@@ -504,6 +538,9 @@ topo migrate --library mes-topos --rename-site bouilland=bouilland-2024 --rename
 ## Thèmes
 
 `theme: ./mon-theme` : tout fichier absent est repris du thème embarqué (`themes/default`).
+Le thème par défaut garantit un contraste d'au moins 4,5:1 entre chaque bande de cotation et son texte (texte noir sur les bandes 3 et 7 ;
+le blanc y donnait 1,6:1 et 2,9:1) : un test le vérifie.
+
 Fichiers surchargeables (à la main, ou onglet « Apparence » de `topo serve` pour `theme.yaml`) : `theme.yaml` (couleurs par bande, polices, taille du texte `text`), `typst/topo.typ` (PDF),
 `web/*.html.tmpl`, `web/assets/style.css`, `web/assets/topo.js`, `fonts/*`.
 Une police ajoutée dans `fonts/` (`.ttf` ou `.otf`) est utilisable par `fonts.title` / `fonts.body` : le PDF lit tout le dossier

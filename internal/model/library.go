@@ -332,13 +332,10 @@ func listDirs(dir string) ([]string, error) {
 
 // peekTopo lit le titre, le sous-titre et `sites:` de topo.yaml sans rien valider.
 func peekTopo(dir string) (title, subtitle string, sites []string, mtime int64, ok bool) {
-	p := filepath.Join(dir, "topo.yaml")
-	if st, err := os.Stat(p); err == nil {
-		mtime = st.ModTime().UnixNano()
-	}
-	data, err := os.ReadFile(p)
+	// la date est celle du contenu lu (relevée avant la lecture)
+	data, mtime, err := ReadFileStable(filepath.Join(dir, "topo.yaml"))
 	if err != nil {
-		return "", "", nil, mtime, false
+		return "", "", nil, 0, false
 	}
 	var v struct {
 		Title    string   `yaml:"title"`
@@ -374,6 +371,9 @@ func loadTopoSummary(lib, slug string) *TopoSummary {
 		return ts
 	}
 	ts.Topo, ts.Title = t, t.Title
+	if t.MTime != 0 {
+		ts.MTime = t.MTime // date du contenu chargé
+	}
 	ts.Sectors = t.NumSectors()
 	for _, s := range t.AllSectors() {
 		ts.Routes += len(s.Routes)
@@ -407,6 +407,9 @@ func loadSiteSummary(lib, slug string) *SiteSummary {
 		return ss
 	}
 	ss.Site, ss.Name = st, st.Name
+	if st.MTime != 0 {
+		ss.MTime = st.MTime // date du contenu chargé
+	}
 	ss.Sectors = len(st.Sectors)
 	ss.Routes = st.NumRoutes()
 	return ss

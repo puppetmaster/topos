@@ -230,7 +230,7 @@ func SaveSiteListOrder(topoDir string, slugs []string, modTimeNano int64) (int64
 func saveOrder(metaPath, baseDir, key string, files []string, modTimeNano int64, valid func([]byte) error) (int64, error) {
 	p := metaPath
 	defer LockSector(p)()
-	doc, err := readDoc(p, modTimeNano)
+	doc, base, err := readDoc(p, modTimeNano)
 	if err != nil {
 		return 0, err
 	}
@@ -293,5 +293,5 @@ func saveOrder(metaPath, baseDir, key string, files []string, modTimeNano int64,
 		seq.Style = 0
 	}
 	seq.Content = content
-	return writeDocValid(p, doc, valid)
+	return writeDocValid(p, doc, base, valid)
 }

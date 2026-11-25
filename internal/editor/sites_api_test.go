@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -475,8 +476,11 @@ func TestMigrateVersusConcurrentSaves(t *testing.T) {
 		var wg sync.WaitGroup
 		stop := make(chan struct{})
 		var mu sync.Mutex
-		last, bad := "", []string{}
-		saver := func() {
+		// dernier enregistrement accepté, dans l'ordre réel des écritures (date renvoyée) et non des réponses
+		last, lastM, bad := "", int64(0), []string{}
+		// noms distincts par enregistreur : un enregistrement identique au fichier n'écrit rien et
+		// ne change pas sa date, donc l'ordre des réponses ne dirait plus lequel est le dernier
+		saver := func(who string) {
 			defer wg.Done()
 			for i := 0; ; i++ {
 				select {
@@ -493,13 +497,22 @@ func TestMigrateVersusConcurrentSaves(t *testing.T) {
 					return
 				}
 				_ = json.Unmarshal(w.Body.Bytes(), &sec)
-				name := "N" + itoa(int64(round)) + "-" + itoa(int64(i))
+				name := "N" + who + itoa(int64(round)) + "-" + itoa(int64(i))
 				body := `{"mtime":"` + itoa(sec.MTime) + `","name":"` + name + `","description":"","routes":[{"orig":0,"num":"1","name":"V"}]}`
 				w = do(s, "POST", "/api/sector/a", nil, body)
 				mu.Lock()
 				switch w.Code {
 				case 200:
-					last = name
+					var res struct {
+						MTime string `json:"mtime"`
+					}
+					_ = json.Unmarshal(w.Body.Bytes(), &res)
+					m, err := strconv.ParseInt(res.MTime, 10, 64)
+					if err != nil {
+						bad = append(bad, "mtime "+w.Body.String())
+					} else if m > lastM {
+						last, lastM = name, m
+					}
 				case 409:
 				default:
 					bad = append(bad, "POST "+itoa(int64(w.Code))+" "+w.Body.String())
@@ -508,8 +521,8 @@ func TestMigrateVersusConcurrentSaves(t *testing.T) {
 			}
 		}
 		wg.Add(2)
-		go saver()
-		go saver()
+		go saver("a")
+		go saver("b")
 		time.Sleep(time.Duration(round%5) * 3 * time.Millisecond)
 		mig := do(s, "POST", "/api/migrate", nil, `{}`)
 		time.Sleep(20 * time.Millisecond)

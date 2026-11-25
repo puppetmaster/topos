@@ -113,31 +113,36 @@ func (s *scope) mustRelRoot(abs string) string {
 	return rel
 }
 
-func (s *scope) topoMTime() int64 {
-	if st, err := os.Stat(filepath.Join(s.dir, "topo.yaml")); err == nil {
-		return st.ModTime().UnixNano()
-	}
-	return 0
-}
-
-// siteMTime : date de modification de site.yaml (chaîne, ns) ; "0" pour un site
-// implicite (sa liste de secteurs est dans topo.yaml) ou un fichier illisible.
-func (s *scope) siteMTime(st *model.Site) string {
+// siteMTime : date de modification de site.yaml (chaîne, ns) TELLE QUE LUE au
+// chargement ; "0" pour un site implicite (sa liste de secteurs est dans topo.yaml).
+// Jamais un os.Stat fait maintenant : voir sectorView.
+func siteMTime(st *model.Site) string {
 	if st.Implicit {
 		return "0"
 	}
-	if fi, err := os.Stat(st.Path); err == nil {
-		return strconv.FormatInt(fi.ModTime().UnixNano(), 10)
-	}
-	return "0"
+	return strconv.FormatInt(st.MTime, 10)
 }
 
-func (s *scope) sectorsOK(w http.ResponseWriter, st *model.Site, extra map[string]any) {
-	m := map[string]any{"topoMTime": strconv.FormatInt(s.topoMTime(), 10)}
+// sectorsOK répond à une écriture de l'ordre ou de la liste des secteurs/sites.
+// Les dates sont celles du contenu chargé (t, st), remplacées par celle de
+// l'écriture qu'on vient de faire (wrote : fichier du site si st n'est pas nil,
+// topo.yaml sinon ; un site implicite écrit topo.yaml) : le client n'adopte jamais
+// la date d'une version qu'il n'a pas vue.
+func (s *scope) sectorsOK(w http.ResponseWriter, t *model.Topo, st *model.Site, wrote int64, extra map[string]any) {
+	topoM, siteM := t.MTime, int64(0)
 	if st != nil && !st.Implicit {
-		if fi, err := os.Stat(st.Path); err == nil {
-			m["siteMTime"] = strconv.FormatInt(fi.ModTime().UnixNano(), 10)
+		siteM = st.MTime
+	}
+	if wrote != 0 {
+		if st != nil && !st.Implicit {
+			siteM = wrote
+		} else {
+			topoM = wrote
 		}
+	}
+	m := map[string]any{"topoMTime": strconv.FormatInt(topoM, 10)}
+	if st != nil && !st.Implicit {
+		m["siteMTime"] = strconv.FormatInt(siteM, 10)
 	}
 	for k, v := range extra {
 		m[k] = v
@@ -181,10 +186,11 @@ func (s *scope) handleSectorCreate(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "%v", err)
 		return
 	}
+	var wrote int64
 	if len(st.Order) > 0 {
 		files, err := s.sectorRels(st, st.Sectors)
 		if err == nil {
-			_, err = model.SaveSiteOrder(st, append(files, rel), req.listMTime(st))
+			wrote, err = model.SaveSiteOrder(st, append(files, rel), req.listMTime(st))
 		}
 		if err != nil {
 			s.removeFile(path.Join(s.mustRel(st.Dir), rel)) // sans entrée dans `sectors:`, le fichier ne serait pas chargé
@@ -194,7 +200,7 @@ func (s *scope) handleSectorCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	s.invalidateLoad()
 	rt, _ := s.relTopo(filepath.Join(st.Dir, filepath.FromSlash(rel)))
-	s.sectorsOK(w, st, map[string]any{"site": st.Slug, "slug": model.SectorSlug(filepath.Base(rel)), "file": rt})
+	s.sectorsOK(w, t, st, wrote, map[string]any{"site": st.Slug, "slug": model.SectorSlug(filepath.Base(rel)), "file": rt})
 }
 
 // mustRel : chemin d'un dossier relatif au topo (« . » si c'est le topo).
@@ -255,6 +261,7 @@ func (s *scope) handleSectorDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var before []string
+	var wrote int64
 	if len(st.Order) > 0 {
 		if before, err = s.sectorRels(st, st.Sectors); err != nil {
 			apiError(w, 500, "%v", err)
@@ -272,7 +279,7 @@ func (s *scope) handleSectorDelete(w http.ResponseWriter, r *http.Request) {
 				after = append(after, f)
 			}
 		}
-		if _, err := model.SaveSiteOrder(st, after, req.listMTime(st)); err != nil {
+		if wrote, err = model.SaveSiteOrder(st, after, req.listMTime(st)); err != nil {
 			s.failSectors(w, err)
 			return
 		}
@@ -286,7 +293,7 @@ func (s *scope) handleSectorDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.invalidateLoad()
-	s.sectorsOK(w, st, map[string]any{"trashed": trashed})
+	s.sectorsOK(w, t, st, wrote, map[string]any{"trashed": trashed})
 }
 
 // handleSectorOrder : POST /api/sectors/order {slugs} (ou /api/site/{site}/sectors/order)
@@ -333,10 +340,11 @@ func (s *scope) handleSectorOrder(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 500, "%v", err)
 		return
 	}
-	if _, err := model.SaveSiteOrder(st, files, mt); err != nil {
+	wrote, err := model.SaveSiteOrder(st, files, mt)
+	if err != nil {
 		s.failSectors(w, err)
 		return
 	}
 	s.invalidateLoad()
-	s.sectorsOK(w, st, nil)
+	s.sectorsOK(w, t, st, wrote, nil)
 }

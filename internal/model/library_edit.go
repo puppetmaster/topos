@@ -235,19 +235,15 @@ func (l *Library) RenameTopo(slug, title string, modTimeNano int64) (int64, erro
 // renameTitle réécrit `title:` de topo.yaml (arbre yaml.v3, .bak, atomique).
 func renameTitle(p, title string, modTimeNano int64) (int64, error) {
 	defer LockSector(p)()
-	doc, err := readDoc(p, modTimeNano)
+	doc, base, err := readDoc(p, modTimeNano)
 	if err != nil {
 		return 0, err
 	}
 	if _, cur := mapGet(doc.Content[0], "title"); cur != nil && cur.Value == title {
-		st, err := os.Stat(p)
-		if err != nil {
-			return 0, err
-		}
-		return st.ModTime().UnixNano(), nil
+		return base, nil // date du contenu lu
 	}
 	setStr(doc.Content[0], "title", title, false, topoKeyOrder)
-	return writeDocValid(p, doc, func(b []byte) error { return strictUnmarshal(b, &Topo{}) })
+	return writeDocValid(p, doc, base, func(b []byte) error { return strictUnmarshal(b, &Topo{}) })
 }
 
 func (l *Library) topoFile(slug string) (string, error) {
@@ -484,19 +480,15 @@ func (l *Library) RenameSite(slug, name string, modTimeNano int64) (int64, error
 	}
 	p := filepath.Join(l.Dir, SitesDir, slug, SiteFile)
 	defer LockSector(p)()
-	doc, err := readDoc(p, modTimeNano)
+	doc, base, err := readDoc(p, modTimeNano)
 	if err != nil {
 		return 0, err
 	}
 	if _, cur := mapGet(doc.Content[0], "name"); cur != nil && cur.Value == name {
-		st, err := os.Stat(p)
-		if err != nil {
-			return 0, err
-		}
-		return st.ModTime().UnixNano(), nil
+		return base, nil // date du contenu lu
 	}
 	setStr(doc.Content[0], "name", name, false, siteKeyOrder)
-	return writeDocValid(p, doc, func(b []byte) error { return strictUnmarshal(b, &Site{}) })
+	return writeDocValid(p, doc, base, func(b []byte) error { return strictUnmarshal(b, &Site{}) })
 }
 
 // DeleteSite met le site à la corbeille de la bibliothèque. Refusé, avec la liste

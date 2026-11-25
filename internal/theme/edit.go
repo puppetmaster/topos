@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -131,15 +132,22 @@ type Overridden struct {
 // ReadOverridden liste les clés écrites dans file (absent : rien). Le fichier est lu
 // par os.Root (aucun lien sortant n'est suivi).
 func ReadOverridden(file string) (Overridden, error) {
+	o, _, err := ReadOverriddenAt(file)
+	return o, err
+}
+
+// ReadOverriddenAt est ReadOverridden et renvoie la date de modification (ns) du
+// contenu lu (relevée avant la lecture et vérifiée après) ; 0 si le fichier est absent.
+func ReadOverriddenAt(file string) (Overridden, int64, error) {
 	o := Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}}
 	root, err := os.OpenRoot(filepath.Dir(file))
 	if err != nil {
-		return o, nil // dossier absent
+		return o, 0, nil // dossier absent
 	}
 	defer func() { _ = root.Close() }() // lecture seule
-	b, err := root.ReadFile(filepath.Base(file))
+	b, mtime, err := model.ReadStableIn(root, filepath.Base(file))
 	if err != nil {
-		return o, nil
+		return o, 0, nil
 	}
 	var d struct {
 		Fonts  map[string]any `yaml:"fonts"`
@@ -148,7 +156,7 @@ func ReadOverridden(file string) (Overridden, error) {
 		Belay  map[string]any `yaml:"belay"`
 	}
 	if err := yaml.Unmarshal(b, &d); err != nil {
-		return o, err
+		return o, mtime, err
 	}
 	keys := func(m map[string]any) []string {
 		out := []string{}
@@ -167,7 +175,7 @@ func ReadOverridden(file string) (Overridden, error) {
 			o.Colors = append(o.Colors, k)
 		}
 	}
-	return o, nil
+	return o, mtime, nil
 }
 
 var colorKeys = []string{"text", "muted", "background", "accent", "badge"}
@@ -293,17 +301,16 @@ func Save(topoDir, themeName, expectMode string, ov model.ThemeOverrides, topoMT
 	if err != nil {
 		return SaveResult{}, err
 	}
+	var themeMT int64
 	mt, err := model.SetTopoTheme(topoDir, LocalDirName, topoMTime, func() (func(), error) {
-		return writeNewThemeFile(topoDir, tg.Rel, data)
+		undo, tm, err := writeNewThemeFile(topoDir, tg.Rel, data)
+		themeMT = tm
+		return undo, err
 	})
 	if err != nil {
 		return SaveResult{}, err
 	}
-	st, err := os.Stat(tg.File)
-	if err != nil {
-		return SaveResult{}, err
-	}
-	return SaveResult{TopoMTime: mt, ThemeMTime: st.ModTime().UnixNano()}, nil
+	return SaveResult{TopoMTime: mt, ThemeMTime: themeMT}, nil
 }
 
 func newThemeBytes(ov model.ThemeOverrides, valid func([]byte) error) ([]byte, error) {
@@ -324,22 +331,19 @@ func createLocalFile(topoDir string, tg Target, ov model.ThemeOverrides, valid f
 	if err != nil {
 		return SaveResult{}, err
 	}
-	if _, err := writeNewThemeFile(topoDir, tg.Rel, data); err != nil {
-		return SaveResult{}, err
-	}
-	st, err := os.Stat(tg.File)
+	_, themeMT, err := writeNewThemeFile(topoDir, tg.Rel, data)
 	if err != nil {
 		return SaveResult{}, err
 	}
-	return SaveResult{ThemeMTime: st.ModTime().UnixNano()}, nil
+	return SaveResult{ThemeMTime: themeMT}, nil
 }
 
 // writeNewThemeFile crée <rel>/theme.yaml sous topoDir (par os.Root : aucun lien
 // n'est suivi) ; la fonction renvoyée annule la création.
-func writeNewThemeFile(topoDir, rel string, data []byte) (func(), error) {
+func writeNewThemeFile(topoDir, rel string, data []byte) (func(), int64, error) {
 	root, err := os.OpenRoot(topoDir)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer func() { _ = root.Close() }() // chaque écriture est terminée
 	file := rel + "/theme.yaml"
@@ -351,13 +355,14 @@ func writeNewThemeFile(topoDir, rel string, data []byte) (func(), error) {
 		createdDir = true
 	}
 	if _, err := root.Lstat(file); err == nil {
-		return nil, bad("%s existe déjà", file)
+		return nil, 0, bad("%s existe déjà", file)
 	}
-	if err := safefs.WriteFile(root, file, data, 0o644); err != nil {
+	mtime, err := writeNew(root, file, data)
+	if err != nil {
 		if errors.Is(err, safefs.ErrSymlink) || errors.Is(err, safefs.ErrEscape) {
-			return nil, bad("%v", err)
+			return nil, 0, bad("%v", err)
 		}
-		return nil, err
+		return nil, 0, err
 	}
 	undo := func() {
 		r, err := os.OpenRoot(topoDir)
@@ -371,7 +376,20 @@ func writeNewThemeFile(topoDir, rel string, data []byte) (func(), error) {
 			_ = r.Remove(file)
 		}
 	}
-	return undo, nil
+	return undo, mtime, nil
+}
+
+// writeNew écrit un nouveau fichier et renvoie la date posée avant le renommage.
+func writeNew(root *os.Root, name string, data []byte) (int64, error) {
+	w, err := safefs.Create(root, name, 0o644)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := w.Write(data); err != nil {
+		w.Abort()
+		return 0, err
+	}
+	return w.CommitAt(time.Now())
 }
 
 // Draft charge le thème `name` du topo et y applique les surcharges ov en

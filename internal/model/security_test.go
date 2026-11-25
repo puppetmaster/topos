@@ -108,8 +108,10 @@ func TestConcurrentSavesExactlyOneSucceeds(t *testing.T) {
 func TestSaveAlwaysChangesMTime(t *testing.T) {
 	p := writeSample(t)
 	prev := int64(0)
-	for range 5 {
-		mt, err := SaveSector(p, edit(t, p), 0)
+	for i := range 5 {
+		e := edit(t, p)
+		e.Name = "Nom " + string(rune('A'+i)) // un changement réel à chaque écriture
+		mt, err := SaveSector(p, e, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

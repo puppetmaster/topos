@@ -19,6 +19,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // ErrSymlink : un composant du chemin est un lien symbolique.
@@ -257,32 +258,55 @@ func (w *Writer) Abort() {
 
 // Commit synchronise, applique le mode puis renomme sur la destination.
 func (w *Writer) Commit() error {
+	_, err := w.commit(nil)
+	return err
+}
+
+// CommitAt est Commit avec une date de modification posée sur le fichier
+// temporaire avant le renommage : le fichier n'apparaît jamais sous une autre
+// date. Renvoie la date (ns) du fichier écrit, telle que le système l'a retenue.
+func (w *Writer) CommitAt(t time.Time) (int64, error) { return w.commit(&t) }
+
+func (w *Writer) commit(at *time.Time) (int64, error) {
 	if w.f == nil {
-		return errors.New("écriture déjà terminée")
+		return 0, errors.New("écriture déjà terminée")
 	}
 	f := w.f
 	w.f = nil
-	fail := func(err error) error {
+	fail := func(err error) (int64, error) {
 		_ = f.Close() // l'erreur d'origine prime
 		_ = w.root.Remove(w.tmp)
-		return err
+		return 0, err
 	}
 	if err := f.Sync(); err != nil {
 		return fail(err)
 	}
 	if err := f.Close(); err != nil {
 		_ = w.root.Remove(w.tmp)
-		return err
+		return 0, err
 	}
 	if err := w.root.Chmod(w.tmp, w.mode); err != nil {
 		_ = w.root.Remove(w.tmp)
-		return err
+		return 0, err
+	}
+	var mtime int64
+	if at != nil {
+		if err := w.root.Chtimes(w.tmp, *at, *at); err != nil {
+			_ = w.root.Remove(w.tmp)
+			return 0, err
+		}
+		st, err := w.root.Stat(w.tmp)
+		if err != nil {
+			_ = w.root.Remove(w.tmp)
+			return 0, err
+		}
+		mtime = st.ModTime().UnixNano()
 	}
 	if err := w.root.Rename(w.tmp, w.dst); err != nil {
 		_ = w.root.Remove(w.tmp)
-		return err
+		return 0, err
 	}
-	return nil
+	return mtime, nil
 }
 
 // WriteFile écrit data dans name sous root, atomiquement et sans suivre de lien.

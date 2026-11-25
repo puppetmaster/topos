@@ -47,6 +47,10 @@ type Options struct {
 	AllowedHosts []string
 	// TypstTimeout borne typst (0 : TOPO_TYPST_TIMEOUT ou 5 minutes).
 	TypstTimeout time.Duration
+	// BuildQuiet : après un changement de fichier, durée de calme à attendre avant de
+	// reconstruire la page web et le PDF (l'enregistrement automatique écrit souvent) ;
+	// une construction en cours est abandonnée si un fichier change encore. 0 : aucune attente.
+	BuildQuiet time.Duration
 	// Ready est appelé avec les adresses effectives de l'éditeur (API d'écriture) et
 	// de l'aperçu (pages web, autre port donc autre origine), une fois l'écoute démarrée
 	// et, pour une écoute non-loopback, le jeton d'accès à fournir (?token=…).
@@ -73,9 +77,12 @@ type Server struct {
 
 	dirtyMu sync.Mutex
 	dirty   map[string]bool // vues à reconstruire (page web, PDF)
-	trigger chan struct{}
-	done    chan struct{}
-	wg      sync.WaitGroup
+	urgent  map[string]bool // parmi elles, celles à reconstruire sans attendre le calme
+	// lastSoft : dernier changement de fichier signalé (voir markDirtySoft)
+	lastSoft time.Time
+	trigger  chan struct{}
+	done     chan struct{}
+	wg       sync.WaitGroup
 
 	subMu sync.Mutex
 	subs  map[chan string]struct{}
@@ -178,6 +185,7 @@ func New(opts Options) (*Server, error) {
 	} else if _, err := model.OpenLibrary(dir); err != nil {
 		return nil, err
 	}
+	addScrubRoot(dir, opts.Dir)
 	logf := opts.Logf
 	if logf == nil {
 		logf = func(string, ...any) {}
@@ -202,6 +210,7 @@ func New(opts Options) (*Server, error) {
 		cacheDir:   cacheDir,
 		views:      map[string]*topoView{},
 		dirty:      map[string]bool{},
+		urgent:     map[string]bool{},
 		trigger:    make(chan struct{}, 1),
 		done:       make(chan struct{}),
 		subs:       map[chan string]struct{}{},

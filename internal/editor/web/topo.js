@@ -10,6 +10,14 @@ const parseCoord = s => { s = s.trim().replace(',', '.'); return /^-?\d+(\.\d+)?
 function fld(label, input, ...extra) { return h('label', { class: 'fld' }, h('span', { class: 'lbl' }, label), input, ...extra); }
 function card(title, ...kids) { return h('section', { class: 'tcard' }, h('h2', null, title), ...kids); }
 // mount : zone d'une carte re-rendue seule (le reste du formulaire garde le focus)
+// « Plus de réglages » : le reste de la page, replié (l'état ouvert / fermé se garde le temps de l'onglet)
+function moreFold(title, memo, hint, ...cards) {
+  const d = h('details', { class: 'moredetail', id: 'more-' + memo.replace('.', '-') }, h('summary', null, title), hint ? h('p', { class: 'note' }, hint) : null, h('div', { class: 'tcol' }, ...cards));
+  try { d.open = sessionStorage.getItem('topo.' + memo) === '1'; } catch (e) { /* stockage indisponible */ }
+  d.addEventListener('toggle', () => { try { sessionStorage.setItem('topo.' + memo, d.open ? '1' : '0'); } catch (e) { /* ignoré */ } });
+  return d;
+}
+
 function mount(fn) {
   const box = h('div', { class: 'mount' });
   box.update = () => box.replaceChildren(...[].concat(fn()).filter(x => x != null && x !== false));
@@ -113,8 +121,8 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
 
   // ----- état -----
   // F : tout ce que le formulaire édite (instantanés JSON = historique et détection des changements).
-  let F, savedJSON = '', lastSnap = '', pendingBefore = null, snapTimer = 0;
-  let undoStack = [], redoStack = [], saving = false, mtime = '', introMTime = '0', introLoaded = '';
+  let F, savedJSON = '', lastSnap = '', pendingBefore = null, snapTimer = 0, savedKey = '', savedF = null, sending = false, seq = 0;
+  let undoStack = [], redoStack = [], mtime = '', introMTime = '0', introLoaded = '';
   let licOther = false;
   const lim = meta.limits;
   const el = {};          // éléments utiles
@@ -132,11 +140,26 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       intro: m.intro.text,
     };
   }
+  // Contenu de la page tel qu'envoyé à l'enregistrement (sans les dates de modification) : sert aussi à l'aperçu PDF du brouillon.
+  function bodyFrom(f) {
+    return {
+      title: f.title, subtitle: f.subtitle, date: f.date, lang: f.lang, grading: f.grading, license: f.license,
+      cover: f.cover, cover_title: f.coverTitle,
+      panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption } : null,
+      location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
+      authors: f.authors.map(a => ({ orig: a.orig, role: a.role, names: splitNames(a.names) })),
+      pdf: { paper: f.pdfPaper, orientation: f.pdfOri },
+    };
+  }
+  const splitNames = s => s.split(',').map(x => x.trim()).filter(Boolean);
+  // clé de comparaison : tout ce qui s'écrit, introduction comprise (sans les positions des auteurs dans le fichier)
+  const keyOf = f => JSON.stringify([bodyFrom(f), f.intro], (k, v) => (k === 'orig' ? undefined : v));
   function adopt(m) {
     meta = m; mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text;
     F = formFrom(m);
     savedJSON = lastSnap = JSON.stringify(F);
     pendingBefore = null; undoStack = []; redoStack = [];
+    savedF = JSON.parse(savedJSON); savedKey = keyOf(savedF);
     licOther = F.license !== '' && !meta.licenses.includes(F.license);
     topo.topoMTime = m.topo_mtime;
     topo.title = m.title; // le fil d'Ariane suit le titre enregistré
@@ -145,7 +168,6 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   adopt(meta);
   const grading0 = () => meta.grading; // système de cotation enregistré
 
-  const dirty = () => JSON.stringify(F) !== savedJSON;
 
   // ----- historique (instantanés ; une séance de saisie = un point) -----
   function commit() {
@@ -203,7 +225,6 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       for (const i of e.inputs) i.classList.toggle('bad', !!msg);
     }
   }
-  const splitNames = s => s.split(',').map(x => x.trim()).filter(Boolean);
   // errSlot : emplacement du message d'erreur d'un champ (clé de errs)
   function errSlot(key, ...inputs) {
     const node = h('div', { class: 'fielderr', role: 'alert', hidden: true });
@@ -217,8 +238,12 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       oninput: () => { F[key] = inp.value; changed(); o.after && o.after(); } });
     return h('div', null, fld(label, inp), errSlot(key, inp), o.note ? h('p', { class: 'note' }, o.note) : null);
   }
-  function selectField(key, label, options, after) {
-    const sel = h('select', { onchange: () => { F[key] = sel.value; changed(true); after && after(); } },
+  function selectField(key, label, options, after, confirmFn) {
+    const sel = h('select', { onchange: async () => {
+      const v = sel.value;
+      if (confirmFn && !(await confirmFn(v))) { sel.value = F[key]; return; }
+      F[key] = v; changed(true); after && after();
+    } },
       options.map(([v, t]) => h('option', { value: v, selected: v === F[key] }, t)));
     return fld(label, sel);
   }
@@ -241,7 +266,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     if (!impact) out.push(h('p', { class: 'note' }, 'Vérification…'));
     else if (impact.error) out.push(h('p', { class: 'note warn' }, impact.error));
     else if (impact.unreadable === 0) out.push(h('p', { class: 'note ok' }, `Les ${impact.total} cotations existantes restent lisibles.`));
-    else out.push(h('p', { class: 'note warn strong' }, `${impact.unreadable} cotation${impact.unreadable > 1 ? 's' : ''} sur ${impact.total} ne seraient plus lisibles (le site et le PDF refuseraient de se construire tant qu'elles ne sont pas corrigées).`),
+    else out.push(h('p', { class: 'note warn strong' }, `${impact.unreadable} cotation${impact.unreadable > 1 ? 's' : ''} sur ${impact.total} ne seraient plus lisibles (la page web et le PDF refuseraient de se construire tant qu'elles ne sont pas corrigées).`),
       h('ul', { class: 'exlist' }, impact.examples.map(x => h('li', null, x))));
     return out;
   }
@@ -272,7 +297,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     el.licInfo = mount(() => {
       if (F.license.trim() === '') return h('p', { class: 'note' }, 'Aucune licence affichée.');
       if (!licURL) return h('p', { class: 'note' }, 'Texte libre : affiché tel quel, sans lien.');
-      return h('p', { class: 'note' }, 'Adresse utilisée dans le site et le PDF : ', h('a', { href: licURL, target: '_blank', rel: 'noopener noreferrer' }, licURL));
+      return h('p', { class: 'note' }, 'Adresse utilisée dans la page web et le PDF : ', h('a', { href: licURL, target: '_blank', rel: 'noopener noreferrer' }, licURL));
     });
     return card('Licence', el.licBox, el.licInfo);
   }
@@ -291,18 +316,19 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     return card('Lieu',
       h('div', { class: 'row2' }, fld('Latitude (°)', lat), fld('Longitude (°)', lon)),
       errSlot('lat', lat), errSlot('lon', lon),
-      h('p', { class: 'note' }, 'Degrés décimaux, séparateur « . » ou « , ». Videz les deux champs pour retirer le lieu. Le site en tire un lien OpenStreetMap.'),
+      h('p', { class: 'note' }, 'Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer le lieu.'),
       el.osm);
   }
 
   // ----- images (couverture, panorama) -----
+  const GRADING_LABEL = { french: 'Française (6a, 7b+…)', uiaa: 'UIAA (V, VII+…)', yds: 'Américaine YDS (5.10a…)', font: 'Fontainebleau (6A, 7B+…)' };
   function imageRow(kind, pathKey, urlKey, label) {
     return mount(() => {
       const has = F[pathKey] !== '';
       return h('div', { class: 'imgrow' },
         h('div', { class: 'imgprev' }, has && F[urlKey] ? h('img', { src: thumb(F[urlKey]), alt: label }) : h('span', { class: 'note' }, 'aucune')),
         h('div', { class: 'imginfo' },
-          h('strong', null, label), h('code', null, has ? F[pathKey] : '—'),
+          h('strong', null, label),
           h('div', { class: 'imgbtns' },
             h('button', { class: 'btn sm', onclick: async () => {
               const r = await pickImage(kind, F[pathKey]);
@@ -366,7 +392,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       h('p', { class: 'note' }, 'Chaque rôle apparaît sur la page de crédits du PDF et du site, dans cet ordre.'),
       el.credits,
       h('h3', null, 'Ouvreurs des voies (information)'),
-      h('p', { class: 'note' }, 'Calculés à partir des voies de tous les secteurs, comme le site et le PDF le font ; à modifier dans l\'éditeur de secteur.'),
+      h('p', { class: 'note' }, 'Calculés à partir des voies de tous les secteurs, comme la page web et le PDF le font ; à modifier dans l\'éditeur de secteur.'),
       ops);
   }
 
@@ -385,14 +411,14 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     }, 250);
   }
   function introCard() {
-    const ta = h('textarea', { class: 'mdedit', value: F.intro, spellcheck: true, 'aria-label': 'Introduction (Markdown)', placeholder: 'Introduction du topo, en Markdown…',
+    const ta = h('textarea', { class: 'mdedit', value: F.intro, spellcheck: true, 'aria-label': 'Introduction', placeholder: 'Présentez votre topo : la région, l\'esprit, les conseils…',
       oninput: () => { F.intro = ta.value; changed(); schedulePreview(); } });
     el.introTA = ta;
     el.preview = h('div', { class: 'mdprev', 'aria-label': 'Aperçu de l\'introduction' });
-    const file = meta.intro.file || 'intro.md';
     return h('section', { class: 'tcard intro' }, h('h2', null, 'Introduction'),
-      h('p', { class: 'note' }, meta.intro.file ? ['Fichier ', h('code', null, file), '.'] : 'Aucun fichier d\'introduction : il sera créé (intro.md) et déclaré dans topo.yaml à l\'enregistrement.',
-        ' Markdown ; mêmes règles de liens que le site (http, https, mailto ; le HTML brut est ignoré).'),
+      h('p', { class: 'note' }, 'Texte affiché au début du topo, sur la page web et dans le PDF.',
+        infoTip(meta.intro.file ? 'Ce texte est écrit dans le fichier ' + meta.intro.file + ' du topo (format Markdown).' : 'Un fichier d\'introduction (intro.md) sera créé dans le topo et déclaré dans topo.yaml au premier enregistrement.')),
+      mdToolbar(ta, () => {}),
       h('div', { class: 'mdsplit' }, ta, el.preview));
   }
 
@@ -400,7 +426,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function buildBody() {
     errEls.length = 0;
     el.gradeWarn = mount(gradeWarning);
-    const grading = selectField('grading', 'Système de cotation', meta.gradings.map(g => [g, g]), () => { scheduleImpact(); el.gradeWarn.update(); });
+    const grading = selectField('grading', 'Système de cotation', meta.gradings.map(g => [g, GRADING_LABEL[g] || g]), () => { scheduleImpact(); el.gradeWarn.update(); }, confirmGrading);
     const left = h('div', { class: 'tcol' },
       card('Identité',
         textField('title', 'Titre', { max: lim.title }),
@@ -409,50 +435,114 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
           textField('date', 'Date de parution', { placeholder: 'AAAA-MM', max: 10, spell: false }),
           selectField('lang', 'Langue', meta.langs.map(l => [l, l === 'fr' ? 'Français' : 'English']))),
         grading, el.gradeWarn),
-      imagesCard(),
-      meta.multi ? sitesNoteCard() : locationCard(),
-      card('PDF',
-        h('div', { class: 'row2' },
-          selectField('pdfPaper', 'Papier', meta.papers.map(p => [p, p.toUpperCase()])),
-          selectField('pdfOri', 'Orientation', meta.orientations.map(o => [o, o === 'landscape' ? 'Paysage' : 'Portrait'])))),
-      licenseCard(),
-      creditsCard());
+      moreFold('Couverture, crédits, licence, PDF…', 'topo.more', 'Couverture, panorama, lieu, format du PDF, licence et crédits.',
+        imagesCard(),
+        meta.multi ? sitesNoteCard() : locationCard(),
+        card('PDF',
+          h('div', { class: 'row2' },
+            selectField('pdfPaper', 'Papier', meta.papers.map(p => [p, p.toUpperCase()])),
+            selectField('pdfOri', 'Orientation', meta.orientations.map(o => [o, o === 'landscape' ? 'Paysage' : 'Portrait'])))),
+        licenseCard(),
+        creditsCard()));
     el.body.replaceChildren(left, introCard());
     scheduleLicense(); schedulePreview();
   }
 
+  // Changer de système de cotation relit toutes les cotations : on le confirme tout de suite, avant que rien ne s'enregistre
+  async function confirmGrading(v) {
+    if (v === grading0()) return true;
+    let im;
+    try { im = await api('/api/topo/grading-impact?grading=' + encodeURIComponent(v)); } catch (e) { toast(e.message, 'err'); return false; }
+    return !!await dialog({
+      title: 'Changer le système de cotation ?', confirm: 'Changer', danger: im.unreadable > 0,
+      body: [h('p', null, `Toutes les cotations seront relues comme « ${v} » (sans conversion).`),
+        h('p', { class: im.unreadable ? 'note warn strong' : 'note' }, im.unreadable ? `${im.unreadable} cotation(s) sur ${im.total} ne seront plus lisibles : la page web et le PDF ne se construiront plus tant qu'elles ne sont pas corrigées.` : `Les ${im.total} cotations existantes restent lisibles.`)],
+    });
+  }
+
+  // ----- enregistrement automatique (voir autosave.js) -----
+  // Les champs invalides gardent leur dernière valeur enregistrée : le reste de la page s'enregistre quand même.
+  function snapshot() {
+    const f = { ...F }, problems = Object.values(errs);
+    if (errs.title) f.title = savedF.title;
+    if (errs.date) f.date = savedF.date;
+    if (errs.lat || errs.lon) { f.lat = savedF.lat; f.lon = savedF.lon; }
+    if (Object.keys(errs).some(k => /^(role|names)\d+$/.test(k))) f.authors = savedF.authors;
+    const body = bodyFrom(f);
+    if (f.intro !== introLoaded) body.intro = { text: f.intro, mtime: introMTime };
+    return { key: keyOf(f), body, problems, f };
+  }
+  async function send(snap, o) {
+    sending = true; seq++;
+    try {
+      const m = await api('/api/topo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!(o && o.keepalive), body: JSON.stringify({ topo_mtime: mtime, intro_mtime: introMTime, ...snap.body }) });
+      mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = snap.f.intro;
+      meta = { ...meta, grading: snap.f.grading, title: m.title, topo_mtime: m.topo_mtime };
+      topo.topoMTime = m.topo_mtime; topo.title = m.title; // le fil d'Ariane suit le titre enregistré
+      const cn = $('.crumbbar li.lv-topo .cname'); if (cn) cn.textContent = m.title;
+      savedKey = snap.key; savedF = snap.f; savedJSON = JSON.stringify(snap.f);
+      setBanner('');
+      refreshTopo().then(() => { topo.topoMTime = mtime; }).catch(() => {}); // dates et noms des sites (la page Topo peut écrire site.yaml ou le titre du site implicite)
+      scheduleImpact(); checkBuild();
+    } finally { sending = false; seq++; }
+  }
+  const AS = Autosave.create({
+    snapshot, saved: () => savedKey, send,
+    onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok', 'Informations', topo.title, 'Topos'); } },
+    onConflict: () => conflict(),
+  });
+
   // ----- en-tête et état -----
   function refreshUI() {
     PV.notify();
-    const d = dirty();
-    setStatus(el.status, saving ? 'saving' : d ? 'dirty' : 'ok');
-    const bad = Object.keys(errs).length > 0;
-    el.save.disabled = saving || !d || bad;
-    el.save.title = bad ? 'Corrigez les champs en erreur' : 'Enregistrer (Ctrl+S)';
     el.undo.disabled = !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
     el.redo.disabled = !redoStack.length;
-    setTitle(d, 'Informations', topo.title, 'Topos');
+    AS.touch();
   }
-  function setBanner(msg, reload) {
-    el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, msg, reload ? h('button', { class: 'btn sm', onclick: () => location.reload() }, 'Recharger la page') : null)] : []));
+  function setBanner(msg) {
+    el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, msg)] : []));
   }
-  function handleErr(e, what) {
-    if (e.status === 409) setBanner('Conflit : ' + e.message, true);
-    else toast(what + ' : ' + e.message, 'err');
+  // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (ni écrasement, ni boucle)
+  function conflict() {
+    el.banner.replaceChildren(Autosave.conflictBar('topo', reloadFromDisk, keepMine));
+    refreshUI();
   }
+  async function reloadFromDisk() {
+    if (AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
+      body: [h('p', null, 'Vos modifications de ce topo qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
+    try {
+      const m = await api('/api/topo/meta');
+      await refreshTopo();
+      adopt(m);
+      setBanner(''); AS.clearConflict(); buildBody(); validate(); refreshUI(); toast('Topo rechargé');
+    } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
+  }
+  async function keepMine() {
+    let m;
+    try { m = await api('/api/topo/meta'); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
+    const d = formFrom(m);
+    const lines = Autosave.diffFields(d, F, { title: 'Titre', subtitle: 'Sous-titre', date: 'Date', lang: 'Langue', grading: 'Système de cotation', license: 'Licence', cover: 'Couverture', coverTitle: 'Titre sur la couverture',
+      panoImage: 'Panorama', panoCaption: 'Légende du panorama', lat: 'Latitude', lon: 'Longitude', pdfPaper: 'Papier', pdfOri: 'Orientation du PDF', authors: 'Auteurs', intro: 'Introduction' });
+    if (!await Autosave.keepDialog(lines)) return;
+    mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text; savedKey = '';
+    // les auteurs sont reconnus par leur position dans le fichier : on ne garde que celle qui désigne le même auteur
+    for (const a of F.authors) { const da = m.authors.find(x => x.orig === a.orig); if (!da || da.role !== (savedF.authors.find(x => x.orig === a.orig) || {}).role) a.orig = -1; }
+    setBanner(''); AS.clearConflict(); toast('Votre version remplace celle du disque');
+  }
+  // modification externe : surveillance légère de la date du fichier (sans jamais confondre avec nos propres enregistrements)
+  async function pollExternal() {
+    if (document.hidden || sending || AS.inConflict()) return;
+    const s0 = seq;
+    try {
+      const m = await api('/api/topo/meta');
+      if (sending || seq !== s0 || AS.inConflict()) return;
+      if (m.topo_mtime !== mtime || m.intro.mtime !== introMTime) AS.setConflict('Le topo a été modifié en dehors de cet écran.');
+    } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
+  }
+  setInterval(pollExternal, 4000);
+  window.addEventListener('focus', pollExternal);
 
-  // Contenu de la page tel qu'envoyé à l'enregistrement (sans les dates de modification) :
-  // sert aussi à l'aperçu PDF du brouillon.
-  function draftBody() {
-    return {
-      title: F.title, subtitle: F.subtitle, date: F.date, lang: F.lang, grading: F.grading, license: F.license,
-      cover: F.cover, cover_title: F.coverTitle,
-      panorama: F.panoImage ? { image: F.panoImage, caption: F.panoCaption } : null,
-      location: F.lat.trim() !== '' ? { lat: parseCoord(F.lat), lon: parseCoord(F.lon) } : null,
-      authors: F.authors.map(a => ({ orig: a.orig, role: a.role, names: splitNames(a.names) })),
-      pdf: { paper: F.pdfPaper, orientation: F.pdfOri },
-    };
-  }
+  const draftBody = () => bodyFrom(F);
   function pvDraft() {
     if (Object.keys(errs).length) return null;
     const t = draftBody();
@@ -460,34 +550,6 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     return { topo: t };
   }
 
-  async function save() {
-    commit();
-    if (saving || !dirty() || Object.keys(errs).length) return;
-    if (F.grading !== grading0()) {
-      let im = impact;
-      if (!im || im.error) { try { im = await api('/api/topo/grading-impact?grading=' + encodeURIComponent(F.grading)); } catch (e) { toast(e.message, 'err'); return; } }
-      const r = await dialog({
-        title: 'Changer le système de cotation ?', confirm: 'Changer et enregistrer', danger: im.unreadable > 0,
-        body: [h('p', null, `Toutes les cotations seront relues comme « ${F.grading} » (sans conversion).`),
-          h('p', { class: im.unreadable ? 'note warn strong' : 'note' }, im.unreadable ? `${im.unreadable} cotation(s) sur ${im.total} ne seront plus lisibles : le site et le PDF ne se construiront plus tant qu'elles ne sont pas corrigées.` : `Les ${im.total} cotations existantes restent lisibles.`)],
-      });
-      if (!r) return;
-    }
-    const body = { topo_mtime: mtime, ...draftBody() };
-    if (F.intro !== introLoaded) body.intro = { text: F.intro, mtime: introMTime };
-    saving = true; refreshUI();
-    try {
-      const m = await jsonPost('/api/topo', body);
-      saving = false;
-      adopt(m);
-      setBanner('');
-      await refreshTopo(); // dates et noms des sites (la page Topo peut écrire site.yaml ou le titre du site implicite)
-      topo.topoMTime = m.topo_mtime;
-      buildBody(); validate(); refreshUI(); scheduleImpact();
-      toast('Topo enregistré');
-      checkBuild();
-    } catch (e) { saving = false; handleErr(e, 'Enregistrement impossible'); refreshUI(); }
-  }
   // Le site se reconstruit tout seul après l'écriture (surveillance des fichiers) : on signale un échec.
   async function checkBuild() {
     await new Promise(r => setTimeout(r, 1800));
@@ -495,20 +557,12 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   }
 
   // ----- navigation et clavier -----
-  function guard(href) {
-    commit();
-    if (!dirty()) return true;
-    dialog({ title: 'Quitter sans enregistrer ?', confirm: 'Quitter', danger: true,
-      body: [h('p', null, 'Des modifications du topo ne sont pas enregistrées ; elles seraient perdues.')] }).then(r => { if (r) { dropGuard(); location.href = href; } });
-    return false;
-  }
-  const onBeforeUnload = ev => { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } };
-  const dropGuard = () => window.removeEventListener('beforeunload', onBeforeUnload);
-  window.addEventListener('beforeunload', onBeforeUnload);
+  const leave = Autosave.guardFor(AS, 'de ce topo');
+  const guard = href => { commit(); return leave(href); };
   document.addEventListener('keydown', ev => {
     if (document.querySelector('.modal')) return;
     const mod = ev.ctrlKey || ev.metaKey;
-    if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); save(); return; }
+    if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); commit(); AS.flush().then(ok => toast(ok ? 'Enregistré' : 'Pas enregistré : ' + (AS.reason() || 'voir le bandeau'), ok ? '' : 'warn')); return; }
     if (mod && !isTyping(ev.target) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
     if (mod && !isTyping(ev.target) && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); }
   });
@@ -517,11 +571,10 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   el.status = statusEl();
   el.undo = undoBtn(undo);
   el.redo = redoBtn(redo);
-  el.save = saveBtn(save);
   el.banner = h('div');
   el.body = h('div', { class: 'topobody' });
   app.replaceChildren(h('div', { class: 'shell' },
-    appHeader({ active: 'topos', guard, status: el.status, undo: el.undo, redo: el.redo, pv: PV.attach({ scope: () => 'front', draft: pvDraft }), save: el.save,
+    appHeader({ active: 'topos', guard, status: el.status, undo: el.undo, redo: el.redo, pv: PV.attach({ scope: () => 'front', draft: pvDraft }),
       crumbs: [{ label: 'Topos', href: '/edit' }, { label: topo.title, href: topoURL(key), level: 'topo' }, { label: 'Informations' }], tabs: topoTabs(key, 'infos'), tabsLabel: 'Sections du topo' }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,

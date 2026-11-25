@@ -160,7 +160,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 }
 
 func apiError(w http.ResponseWriter, code int, format string, a ...any) {
-	writeJSON(w, code, map[string]string{"error": fmt.Sprintf(format, a...)})
+	writeJSON(w, code, map[string]string{"error": scrubPaths(fmt.Sprintf(format, a...))})
 }
 
 // apiWriteError traduit l'erreur d'une écriture du modèle : conflit 409,
@@ -225,7 +225,7 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 	secs := []sec{}
 	sites := []siteEntry{}
 	for _, st := range t.Sites {
-		se := siteEntry{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: s.siteMTime(st), Sectors: []sec{}, Warn: render.SiteHasWarning(st)}
+		se := siteEntry{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: siteMTime(st), Sectors: []sec{}, Warn: render.SiteHasWarning(st)}
 		for _, x := range st.Sectors {
 			e := sec{Site: st.Slug, Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Photos: len(x.Photos), Warn: render.SectorHasWarning(st, x)}
 			for _, rt := range x.Routes {
@@ -248,16 +248,13 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 	berr := s.v.buildErr
 	hasPDF := s.v.pdfPath != ""
 	s.v.mu.RUnlock()
-	topoMTime := int64(0)
-	if st, err := os.Stat(filepath.Join(s.dir, "topo.yaml")); err == nil {
-		topoMTime = st.ModTime().UnixNano()
-	}
+	topoMTime := t.MTime // date du contenu chargé (jamais relevée après coup)
 	writeJSON(w, 200, map[string]any{
 		"key": s.v.key, "slug": t.Slug, "standalone": s.standalone, "inLibrary": s.lib, "provisional": s.v.provisional != "",
 		"legacy":    len(t.Sites) == 1 && t.Sites[0].Implicit,
 		"topoMTime": strconv.FormatInt(topoMTime, 10), "manualOrder": manualOrder(t), "trashDir": model.TrashDir,
 		"title": t.Title, "subtitle": t.Subtitle, "grading": t.System.Name(),
-		"fonts": th.Fonts, "text": th.Text, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": berr,
+		"fonts": th.Fonts, "text": th.Text, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": scrubPaths(berr),
 		"pdf": s.opts.PDF, "pdfReady": hasPDF, "previewPort": s.previewPort,
 	})
 }
@@ -344,13 +341,12 @@ func urlEscape(s string) string {
 }
 
 func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec *model.Sector) sectorJSON {
-	st, _ := os.Stat(sec.Path)
 	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Name: sec.Name, Description: sec.Description,
 		Approach: sec.Approach, Orientation: sec.Orientation, Warning: sec.Warning, SiteWarning: site.Warning,
 		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
-	if st != nil {
-		v.MTime = st.ModTime().UnixNano()
-	}
+	// date du contenu chargé (relevée avant sa lecture, cache compris), jamais un os.Stat
+	// fait maintenant : une écriture entre-temps associerait l'ancien contenu à une date neuve.
+	v.MTime = sec.MTime
 	for _, p := range sec.Photos {
 		pj := photoJSON{ID: p.ID, File: p.File, Caption: p.Caption, Credit: p.Credit, NoTitle: p.NoTitle, URL: s.mediaURL(p.Abs), W: p.Width, H: p.Height, Overlay: p.EffOverlay(), TextScale: p.TextScale.Eff(), References: []refJSON{}}
 		for _, ref := range p.References {
@@ -776,29 +772,45 @@ func (s *scope) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 	}
 	// contrôle de conflit + écriture : un seul enregistrement à la fois par secteur
 	unlock := s.lockSector(sec.Path)
-	_, err = model.SaveSector(sec.Path, edit, req.MTime)
+	mt, err := model.SaveSector(sec.Path, edit, req.MTime)
 	unlock()
+	s.invalidateLoad()
 	if err != nil {
 		apiWriteError(w, err, "rechargez le secteur pour récupérer ses modifications (vos changements non enregistrés seraient perdus)")
 		return
 	}
-	s.invalidateLoad()
-	s.respondSector(w, st.Slug, sec.Slug)
+	s.respondSector(w, st.Slug, sec.Slug, mt)
 }
 
-// respondSector recharge le secteur depuis le disque et le renvoie.
-func (s *scope) respondSector(w http.ResponseWriter, site, slug string) {
-	t, th, err := s.loadTopo()
-	if err != nil {
-		s.failLoad(w, err)
+// respondSector recharge le secteur et le renvoie. mt est la date de l'écriture
+// qu'on vient de faire : c'est CELLE-LÀ que le client adopte, jamais celle d'une
+// version plus récente (écrite par un autre) qu'il n'a pas vue : son enregistrement
+// suivant sera alors un conflit (409) et rien n'est écrasé. Si le chargement
+// renvoie un contenu plus ancien que notre écriture (lecture commencée avant
+// elle), on recharge une fois.
+func (s *scope) respondSector(w http.ResponseWriter, site, slug string, mt int64) {
+	for try := 0; ; try++ {
+		t, th, err := s.loadTopo()
+		if err != nil {
+			s.failLoad(w, err)
+			return
+		}
+		st, sec, err := s.sectorPath(t, site, slug)
+		if err != nil {
+			apiError(w, 500, "secteur introuvable après écriture")
+			return
+		}
+		if mt != 0 && sec.MTime < mt && try < 2 {
+			s.invalidateLoad()
+			continue
+		}
+		v := s.sectorView(t, th, st, sec)
+		if mt != 0 {
+			v.MTime = mt
+		}
+		writeJSON(w, 200, v)
 		return
 	}
-	st, sec, err := s.sectorPath(t, site, slug)
-	if err != nil {
-		apiError(w, 500, "secteur introuvable après écriture")
-		return
-	}
-	writeJSON(w, 200, s.sectorView(t, th, st, sec))
 }
 
 const maxUpload = 40 << 20
@@ -928,7 +940,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	// Contrôle de la date du secteur, réservation du nom et écriture sont faits
 	// sous le verrou du secteur : un seul envoi ou enregistrement à la fois.
 	defer s.lockSector(sec.Path)()
-	if st, err := os.Stat(sec.Path); err != nil || st.ModTime().UnixNano() != mtime {
+	if err := model.CheckUnchanged(sec.Path, mtime); err != nil {
 		apiError(w, 409, "%v : rechargez le secteur", model.ErrConflict)
 		return
 	}
@@ -961,9 +973,10 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if replaceID != "" {
+		var newMT int64
 		rel, err := filepath.Rel(filepath.Dir(sec.Path), dst)
 		if err == nil {
-			_, err = model.ReplacePhotoFile(sec.Path, replaceID, filepath.ToSlash(rel), mtime)
+			newMT, err = model.ReplacePhotoFile(sec.Path, replaceID, filepath.ToSlash(rel), mtime)
 		}
 		if err != nil {
 			_ = root.Remove(dstRel)
@@ -971,7 +984,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.invalidateLoad()
-		s.respondSector(w, st.Slug, sec.Slug)
+		s.respondSector(w, st.Slug, sec.Slug, newMT)
 		return
 	}
 	if isRef {
@@ -1000,13 +1013,14 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 500, "%v", err)
 		return
 	}
-	if _, err := model.AddPhoto(sec.Path, model.Photo{ID: id, File: filepath.ToSlash(rel), Caption: strings.TrimSpace(r.FormValue("caption"))}, mtime); err != nil {
+	newMT, err := model.AddPhoto(sec.Path, model.Photo{ID: id, File: filepath.ToSlash(rel), Caption: strings.TrimSpace(r.FormValue("caption"))}, mtime)
+	if err != nil {
 		_ = root.Remove(dstRel)
 		apiWriteError(w, err, "rechargez le secteur")
 		return
 	}
 	s.invalidateLoad()
-	s.respondSector(w, st.Slug, sec.Slug)
+	s.respondSector(w, st.Slug, sec.Slug, newMT)
 }
 
 // smoothLine est un tracé de la photo affichée : mêmes champs que render.LineInput.

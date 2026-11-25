@@ -479,3 +479,56 @@ func TestSaveNameOnLine(t *testing.T) {
 		t.Errorf("name non effacé :\n%s", b)
 	}
 }
+
+// Une écriture qui ne change rien n'écrit rien : ni fichier, ni date de modification, ni .bak.
+func TestSaveUnchangedWritesNothing(t *testing.T) {
+	p := writeSample(t)
+	e := edit(t, p)
+	e.Name = "Premier nom"
+	mt1, err := SaveSector(p, e, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b1, _ := os.ReadFile(p)
+	bak1, _ := os.ReadFile(p + ".bak")
+	mt2, err := SaveSector(p, e, mt1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mt2 != mt1 {
+		t.Errorf("date de modification changée par une écriture sans changement : %d -> %d", mt1, mt2)
+	}
+	if b2, _ := os.ReadFile(p); string(b2) != string(b1) {
+		t.Error("fichier réécrit sans changement")
+	}
+	if bak2, _ := os.ReadFile(p + ".bak"); string(bak2) != string(bak1) {
+		t.Error(".bak modifié par une écriture sans changement")
+	}
+	// un fichier jamais modifié par l'éditeur n'a pas de .bak tant qu'on n'y écrit rien de nouveau
+	if _, err := os.Stat(p + ".bak"); err != nil {
+		t.Error("pas de .bak après la première modification")
+	}
+}
+
+// Le .bak garde l'état d'avant la PREMIÈRE modification de la session et n'est plus réécrit ensuite.
+func TestBakKeepsStateBeforeFirstModification(t *testing.T) {
+	p := writeSample(t)
+	orig, _ := os.ReadFile(p)
+	for i, name := range []string{"Un", "Deux", "Trois"} {
+		e := edit(t, p)
+		e.Name = name
+		if _, err := SaveSector(p, e, 0); err != nil {
+			t.Fatal(err)
+		}
+		bak, err := os.ReadFile(p + ".bak")
+		if err != nil {
+			t.Fatalf("écriture %d : pas de .bak : %v", i+1, err)
+		}
+		if string(bak) != string(orig) {
+			t.Fatalf("écriture %d : le .bak n'est plus l'état d'origine :\n%s", i+1, bak)
+		}
+	}
+	if cur, _ := os.ReadFile(p); string(cur) == string(orig) || !strings.Contains(string(cur), "Trois") {
+		t.Error("le fichier doit porter la dernière modification")
+	}
+}

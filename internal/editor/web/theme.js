@@ -53,9 +53,9 @@ PAGES['topo-theme'] = async function themePage(key) {
   const MIN_CONTRAST = 4.5;
   const COLOR_KEYS = [
     ['text', 'Texte', 'PDF'],
-    ['muted', 'Texte secondaire', 'PDF'],
+    ['muted', 'Texte discret', 'PDF'],
     ['background', 'Fond', 'PDF'],
-    ['accent', 'Accent', 'site et PDF'],
+    ['accent', 'Couleur d\'accent', 'page web et PDF'],
     ['badge', 'Pastille de date (couverture)', 'PDF'],
   ];
   const TEXT_KEYS = [
@@ -69,8 +69,8 @@ PAGES['topo-theme'] = async function themePage(key) {
   // ----- état -----
   // F : valeurs effectives en cours d'édition (instantanés JSON = historique et détection
   // des changements). Une valeur égale à celle du thème embarqué n'est pas une surcharge.
-  let F, D, savedJSON = '', lastSnap = '', pendingBefore = null, snapTimer = 0;
-  let undoStack = [], redoStack = [], saving = false;
+  let F, D, savedJSON = '', lastSnap = '', pendingBefore = null, snapTimer = 0, sending = false, seq = 0;
+  let undoStack = [], redoStack = [];
   const el = {};
   const readOnly = () => meta.mode === 'external';
 
@@ -89,7 +89,6 @@ PAGES['topo-theme'] = async function themePage(key) {
     registerFonts();
   }
 
-  const dirty = () => JSON.stringify(F) !== savedJSON;
 
   // ----- historique -----
   function commit() {
@@ -139,10 +138,10 @@ PAGES['topo-theme'] = async function themePage(key) {
   let errs = {};
   function validate() {
     errs = {};
-    for (const [k] of COLOR_KEYS) if (!ThemeColor.valid(ThemeColor.norm(F.colors[k]))) errs['c.' + k] = 'Couleur invalide (#rrggbb).';
+    for (const [k] of COLOR_KEYS) if (!ThemeColor.valid(ThemeColor.norm(F.colors[k]))) errs['c.' + k] = 'Couleur invalide : écrivez-la comme #1f6fb5.';
     for (const [k, b] of Object.entries(F.bands)) {
-      if (!ThemeColor.valid(ThemeColor.norm(b.bg))) errs['b.' + k] = 'Couleur de fond invalide (#rrggbb).';
-      else if (b.text !== '' && !ThemeColor.valid(ThemeColor.norm(b.text))) errs['bt.' + k] = 'Couleur de texte invalide (#rrggbb).';
+      if (!ThemeColor.valid(ThemeColor.norm(b.bg))) errs['b.' + k] = 'Couleur invalide : écrivez-la comme #1f6fb5.';
+      else if (b.text !== '' && !ThemeColor.valid(ThemeColor.norm(b.text))) errs['bt.' + k] = 'Couleur des chiffres invalide : écrivez-la comme #ffffff.';
     }
     for (const [k] of TEXT_KEYS) {
       const v = F.text[k];
@@ -152,9 +151,11 @@ PAGES['topo-theme'] = async function themePage(key) {
     if (!meta.belays.some(b => b.id === F.belay.default)) errs['r.default'] = 'Type de relais inconnu.';
   }
 
+  const FF = () => F;
   // ----- diff : surcharges à envoyer -----
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  function overrides() {
+  function overrides(f) {
+    const F = f || FF();
     const S = JSON.parse(savedJSON);
     const o = { colors: {}, bands: {}, text: {}, fonts: {}, belay: {} };
     for (const [k] of COLOR_KEYS) if (F.colors[k] !== S.colors[k]) o.colors[k] = ThemeColor.norm(F.colors[k]) === D.colors[k] ? null : ThemeColor.norm(F.colors[k]);
@@ -167,6 +168,76 @@ PAGES['topo-theme'] = async function themePage(key) {
     if (F.belay.default !== S.belay.default) o.belay.default = F.belay.default === D.belay.default ? null : F.belay.default;
     return o;
   }
+
+  // ----- palettes prêtes à l'emploi -----
+  // Une palette donne la couleur de fond de chaque niveau (8 niveaux + « ? ») ; la couleur des chiffres est
+  // toujours le noir ou le blanc le plus lisible (contraste vérifié : 4,5:1 au moins, 7:1 pour « Contrasté »).
+  // « Classique » = les couleurs d'origine du thème par défaut (D). Les autres suivent la position des niveaux.
+  const PALETTES = [
+    { id: 'classique', name: 'Classique', desc: 'Les couleurs d\'origine.', min: 4.5 },
+    { id: 'contraste', name: 'Contrasté', desc: 'Très lisible, même en plein soleil.', min: 7,
+      cols: ['#c6f26f', '#ffe14d', '#ffa21a', '#005f00', '#0033cc', '#a81d00', '#5c0000', '#4b004b', '#d0d0d0'] },
+    { id: 'dalton', name: 'Daltonisme', desc: 'Se distinguent aussi sans voir le rouge et le vert.', min: 4.5,
+      cols: ['#56b4e9', '#009e73', '#f0e442', '#e69f00', '#d55e00', '#cc79a7', '#0072b2', '#000000', '#cccccc'] },
+    { id: 'doux', name: 'Doux', desc: 'Pastel, discret sur la photo.', min: 4.5,
+      cols: ['#d3f0c4', '#e6d4f5', '#fbeab0', '#b6e0c8', '#b3d0f2', '#fbc9a6', '#e8b4b4', '#c9b2d9', '#dddddd'] },
+    { id: 'degrade', name: 'Dégradé', desc: 'Du clair au foncé : plus c\'est dur, plus c\'est sombre.', min: 4.5,
+      cols: ['#dcecfb', '#b9d8f5', '#8fc0ee', '#62a3e0', '#3a82c8', '#1f62a8', '#134a85', '#0b3263', '#cccccc'] },
+  ];
+  // niveaux d'une palette pour les bandes de CE topo (le système de cotation peut en avoir plus ou moins de 8)
+  function paletteBands(p) {
+    if (!p.cols) return JSON.parse(JSON.stringify(D.bands));
+    const keys = meta.bands.map(b => b.key).filter(k => k !== '?');
+    const n = keys.length, out = {};
+    keys.forEach((k, i) => {
+      const c = p.cols[n <= 1 ? 0 : Math.round(i * 7 / (n - 1))];
+      out[k] = { bg: c, text: betterText(c) };
+    });
+    if (meta.bands.some(b => b.key === '?')) out['?'] = { bg: p.cols[8], text: betterText(p.cols[8]) };
+    return out;
+  }
+  // palette dont les niveaux sont ceux en cours (fond ET chiffres) ; 'custom' : réglages personnels
+  function currentPalette() {
+    const eff = k => { const b = bandEff(k); return b.bg + '/' + b.text; };
+    for (const p of PALETTES) {
+      const pb = paletteBands(p);
+      if (Object.keys(F.bands).every(k => {
+        const q = pb[k]; if (!q) return false;
+        const bg = ThemeColor.norm(q.bg), tx = q.text === '' ? ThemeColor.textOn(bg) : ThemeColor.norm(q.text);
+        return eff(k) === bg + '/' + tx;
+      })) return p.id;
+    }
+    return 'custom';
+  }
+  // contraste le plus faible d'une palette (chaque niveau avec ses chiffres)
+  function paletteWorst(p) {
+    return Math.min(...Object.values(paletteBands(p)).map(b => ThemeColor.contrast(ThemeColor.norm(b.bg), b.text === '' ? ThemeColor.textOn(ThemeColor.norm(b.bg)) : ThemeColor.norm(b.text))));
+  }
+  async function applyPalette(id) {
+    const p = PALETTES.find(x => x.id === id);
+    if (!p || readOnly() || currentPalette() === id) return;
+    if (currentPalette() === 'custom' && !await dialog({ title: 'Remplacer vos couleurs ?', confirm: 'Remplacer', body: [
+      h('p', null, 'Vos couleurs personnelles seront remplacées par la palette « ' + p.name + ' ». Le bouton Annuler (Ctrl+Z) les rétablit.')] })) return;
+    commit();
+    F.bands = paletteBands(p);
+    changed(true); buildBody();
+  }
+
+  const SIZES = [['Petit', 0.85], ['Normal', 1], ['Grand', 1.25]];
+  const sizeNow = () => {
+    const v = F.text;
+    for (const [n, f] of SIZES) if ([v.grade, v.name, v.badge].every(x => Math.abs(x - f) < 0.001)) return n;
+    return 'custom';
+  };
+  const FONT_CHOICES = [
+    { id: 'main', name: 'Manuscrite', desc: 'Titres à la main, texte net (par défaut).', title: () => D.fonts.title, body: () => D.fonts.body },
+    { id: 'plain', name: 'Sobre', desc: 'Une seule police, sans fantaisie.', title: () => D.fonts.body, body: () => D.fonts.body },
+  ];
+  const fontNow = () => {
+    for (const c of FONT_CHOICES) if (F.fonts.title === c.title() && F.fonts.body === c.body()) return c.id;
+    return 'custom';
+  };
+  const fontOK = c => meta.fonts.some(f => f.family === c.title()) && meta.fonts.some(f => f.family === c.body());
 
   // ----- composants -----
   function card(title, ...kids) { return h('section', { class: 'tcard' }, h('h2', null, title), ...kids); }
@@ -203,7 +274,7 @@ PAGES['topo-theme'] = async function themePage(key) {
 
   // pastille de cotation + cotation écrite sur le tracé (Kalam, halo blanc), en SVG
   function gradeSwatch(k, sample) {
-    const svg = sv('svg', { class: 'gswatch', viewBox: '0 0 150 38', width: 150, height: 38, role: 'img', 'aria-label': 'Aperçu de la bande ' + k });
+    const svg = sv('svg', { class: 'gswatch', viewBox: '0 0 150 38', width: 150, height: 38, role: 'img', 'aria-label': 'Aperçu du niveau ' + k });
     svg.update = () => {
       const b = bandEff(k);
       svg.replaceChildren(
@@ -231,10 +302,10 @@ PAGES['topo-theme'] = async function themePage(key) {
       const c = ThemeColor.contrast(b.bg, b.text);
       const ok = c >= MIN_CONTRAST;
       box.className = 'contrast ' + (ok ? 'ok' : 'warn');
-      msg.textContent = (ok ? '✓ ' : '⚠ ') + 'contraste ' + c.toFixed(1).replace('.', ',') + ':1' + (ok ? '' : ' (moins de 4,5:1 : texte difficile à lire)');
+      msg.textContent = (ok ? '✓ ' : '⚠ ') + 'contraste ' + c.toFixed(1).replace('.', ',') + ':1' + (ok ? '' : ' (trop faible : difficile à lire)');
       const best = betterText(b.bg);
       fix.hidden = ok || readOnly();
-      fix.textContent = 'Utiliser du texte ' + (best === '#ffffff' ? 'blanc' : 'noir');
+      fix.textContent = 'Utiliser des chiffres ' + (best === '#ffffff' ? 'blanc' : 'noir');
       fix.title = 'Fixe la couleur du texte de la bande ' + (k === '?' ? '« ? »' : k) + ' à ' + best + ' (contraste ' + ThemeColor.contrast(b.bg, best).toFixed(1).replace('.', ',') + ':1)';
     };
     upd();
@@ -248,7 +319,7 @@ PAGES['topo-theme'] = async function themePage(key) {
 
   function bandsCard() {
     const rows = meta.bands.map(({ key, sample }) => {
-      const auto = h('input', { type: 'checkbox', disabled: readOnly(), 'aria-label': 'Texte automatique, bande ' + key,
+      const auto = h('input', { type: 'checkbox', disabled: readOnly(), 'aria-label': 'Chiffres automatiques, niveau ' + key,
         onchange: () => {
           if (auto.checked) F.bands[key].text = '';
           else F.bands[key].text = ThemeColor.textOn(ThemeColor.norm(F.bands[key].bg));
@@ -256,22 +327,22 @@ PAGES['topo-theme'] = async function themePage(key) {
         } });
       syncers.push(() => { auto.checked = F.bands[key].text === ''; auto.disabled = readOnly(); });
       auto.checked = F.bands[key].text === '';
-      const bgRow = colorRow('Fond, bande ' + key, () => F.bands[key].bg, v => { F.bands[key].bg = v; });
-      const txRow = colorRow('Texte, bande ' + key, () => F.bands[key].text === '' ? bandEff(key).text : F.bands[key].text,
+      const bgRow = colorRow('Couleur, niveau ' + key, () => F.bands[key].bg, v => { F.bands[key].bg = v; });
+      const txRow = colorRow('Chiffres, niveau ' + key, () => F.bands[key].text === '' ? bandEff(key).text : F.bands[key].text,
         v => { F.bands[key].text = v; }, { disabled: () => F.bands[key].text === '' });
       return h('div', { class: 'bandrow' },
-        h('div', { class: 'bandname' }, h('strong', null, key === '?' ? '?' : 'Bande ' + key), h('span', { class: 'note' }, key === '?' ? 'cotation inconnue' : '')),
+        h('div', { class: 'bandname' }, h('strong', null, key === '?' ? '?' : 'Niveau ' + key), h('span', { class: 'note' }, key === '?' ? 'cotation inconnue' : '')),
         h('div', { class: 'bandctl' },
-          h('span', { class: 'lbl' }, 'Fond'), bgRow,
-          h('span', { class: 'lbl' }, 'Texte'), txRow,
-          h('label', { class: 'chk autochk' }, auto, 'auto'),
-          resetBtn('la bande ' + key, () => same(F.bands[key], D.bands[key]), () => { F.bands[key] = { ...D.bands[key] }; })),
+          h('span', { class: 'lbl' }, 'Couleur'), bgRow,
+          h('span', { class: 'lbl' }, 'Chiffres'), txRow,
+          h('label', { class: 'chk autochk' }, auto, 'automatique'),
+          resetBtn('le niveau ' + key, () => same(F.bands[key], D.bands[key]), () => { F.bands[key] = { ...D.bands[key] }; })),
         gradeSwatch(key, sample),
         contrastInfo(key),
         errSlot('b.' + key), errSlot('bt.' + key));
     });
-    return card('Bandes de cotation',
-      h('p', { class: 'note' }, 'Fond (bg) : couleur du tracé, de la cotation écrite sur la photo et de la pastille. Texte : couleur des chiffres de la pastille ; « auto » choisit le blanc ou le noir le plus lisible (même calcul que le site et le PDF). La cotation sur la photo est dessinée en Kalam avec un halo blanc, comme sur les tracés.'),
+    return card('Couleur de chaque niveau',
+      h('p', { class: 'note' }, 'La couleur sert au tracé, à la cotation écrite sur la photo et à la pastille ; « automatique » choisit des chiffres noirs ou blancs, selon le plus lisible. Un message prévient quand le texte est difficile à lire.'),
       h('div', { class: 'bandgrid' }, ...rows));
   }
 
@@ -284,7 +355,7 @@ PAGES['topo-theme'] = async function themePage(key) {
 
   function colorsCard() {
     return card('Autres couleurs',
-      h('p', { class: 'note' }, 'Le texte, le texte secondaire, le fond et la pastille de date servent au PDF ; le site garde sa palette claire/sombre. L\'accent colore le site et le PDF.'),
+      h('p', { class: 'note' }, 'Texte, fond et pastille de date servent au PDF ; la page web garde ses teintes claires et sombres. L\'accent colore la page web et le PDF.'),
       ...COLOR_KEYS.map(([k, label, used]) => h('div', { class: 'cfield' },
         h('span', { class: 'lbl' }, label, h('span', { class: 'note used' }, ' (' + used + ')')),
         colorRow(label, () => F.colors[k], v => { F.colors[k] = v; }),
@@ -293,8 +364,8 @@ PAGES['topo-theme'] = async function themePage(key) {
   }
 
   function textCard() {
-    return card('Tailles du texte',
-      h('p', { class: 'note' }, `Facteurs multiplicatifs (1 = taille de base, de ${meta.limits.text_min} à ${meta.limits.text_max}), valeur par défaut du topo. Chaque photo peut les ajuster (text_scale, dans l'éditeur de secteur) et chaque voie le nom écrit sur son tracé (name_size) : les facteurs se multiplient.`),
+    return card('Tailles du texte (une par une)',
+      h('p', { class: 'note' }, `Facteurs de taille (1 = taille normale, de ${meta.limits.text_min} à ${meta.limits.text_max}). Chaque photo et chaque voie peut encore ajuster le sien : les facteurs se multiplient.`),
       ...TEXT_KEYS.map(([k, label]) => {
         const range = h('input', { type: 'range', min: meta.limits.text_min, max: meta.limits.text_max, step: 0.05, 'aria-label': label, disabled: readOnly(),
           oninput: () => { F.text[k] = Math.round(parseFloat(range.value) * 100) / 100; changed(); } });
@@ -316,8 +387,8 @@ PAGES['topo-theme'] = async function themePage(key) {
   }
 
   function fontsCard() {
-    return card('Polices',
-      h('p', { class: 'note' }, 'Seules les polices disponibles pour le site et pour le PDF sont proposées : celles du thème embarqué et celles du dossier fonts/ du thème du topo (fichiers .ttf ou .otf).'),
+    return card('Polices (une par une)',
+      h('p', { class: 'note' }, 'Les polices proposées sont celles que la page web et le PDF savent afficher.'),
       ...FONT_KEYS.map(([k, label]) => {
         const sel = h('select', { 'aria-label': label, disabled: readOnly(), onchange: () => { F.fonts[k] = sel.value; changed(true); } },
           meta.fonts.map(f => h('option', { value: f.family, selected: f.family === F.fonts[k] }, f.family)));
@@ -350,13 +421,82 @@ PAGES['topo-theme'] = async function themePage(key) {
     };
     upd();
     syncers.push(upd);
-    return card('Relais',
-      h('p', { class: 'note' }, 'Type des relais que la voie ne précise pas : tous les relais intermédiaires (belays: [3]) et le relais final (top). Une voie peut le choisir point par point dans l\'éditeur de secteur (B, Maj+B). Les mêmes symboles sont dessinés sur le site et dans le PDF ; une légende liste les types utilisés sur chaque photo.'),
+    return card('Type de relais',
+      h('p', { class: 'note' }, 'Utilisé pour les relais dont la voie ne précise pas le type (chaque voie peut choisir le sien dans l\'éditeur). Les mêmes symboles sont dessinés sur la page web et dans le PDF.'),
       h('div', { class: 'cfield fontfield' },
         h('span', { class: 'lbl' }, 'Type par défaut'), sel,
         resetBtn('le type de relais', () => F.belay.default === D.belay.default, () => { F.belay.default = D.belay.default; }),
         errSlot('r.default')),
       swatches);
+  }
+
+  // ----- réglages simples : palette, taille du texte, police, relais -----
+  function choiceBtn(content, o) {
+    const b = h('button', { type: 'button', class: 'choice' + (o.cls ? ' ' + o.cls : ''), 'aria-pressed': 'false', id: o.id, title: o.title, disabled: o.disabled, onclick: o.onclick }, ...content);
+    syncers.push(() => { b.setAttribute('aria-pressed', String(o.on())); b.disabled = readOnly() || (o.disabled && true); });
+    return b;
+  }
+  function paletteCard() {
+    const buttons = PALETTES.map(p => {
+      const pb = paletteBands(p);
+      const sw = h('span', { class: 'palsw' }, meta.bands.map(({ key, sample }) => {
+        const q = pb[key] || { bg: '#cccccc', text: '#111111' };
+        const s = h('span', { class: 'pill' }, key === '?' ? '?' : sample.replace(/[a-c][+]?$/, ''));
+        s.style.backgroundColor = q.bg; s.style.color = q.text === '' ? ThemeColor.textOn(ThemeColor.norm(q.bg)) : q.text;
+        return s;
+      }));
+      return choiceBtn([h('strong', null, p.name), h('span', { class: 'note' }, p.desc), sw], { id: 'pal-' + p.id, cls: 'palchoice', on: () => currentPalette() === p.id, onclick: () => applyPalette(p.id) });
+    });
+    const custom = h('p', { class: 'note customnote', id: 'pal-custom', hidden: true }, h('strong', null, 'Personnalisée. '), 'Vos propres couleurs sont gardées ; choisir une palette les remplace (vous pourrez annuler).');
+    syncers.push(() => { custom.hidden = currentPalette() !== 'custom'; });
+    return card('Couleurs des niveaux', h('div', { class: 'choices pal' }, ...buttons), custom);
+  }
+  function sizeCard() {
+    const btns = SIZES.map(([n, f]) => choiceBtn([n], { id: 'size-' + n.toLowerCase(), cls: 'sizechoice', on: () => sizeNow() === n,
+      onclick: () => { commit(); F.text.grade = F.text.name = F.text.badge = f; changed(true); sync(); } }));
+    const note = h('p', { class: 'note', hidden: true }, 'Tailles personnalisées (voir « Réglages détaillés »).');
+    syncers.push(() => { note.hidden = sizeNow() !== 'custom'; });
+    return card('Taille du texte sur les photos', h('div', { class: 'choices size', role: 'group', 'aria-label': 'Taille du texte' }, ...btns), note);
+  }
+  function fontChoiceCard() {
+    const btns = FONT_CHOICES.map(c => {
+      const sample = h('span', { class: 'fontsample' }, SAMPLE_TEXT);
+      const upd = () => { sample.style.fontFamily = stack(c.title(), 'cursive'); sample.style.fontWeight = '700'; };
+      upd(); syncers.push(upd);
+      return choiceBtn([h('strong', null, c.name), h('span', { class: 'note' }, c.desc), sample], { id: 'font-' + c.id, cls: 'fontchoice', disabled: !fontOK(c), on: () => fontNow() === c.id,
+        onclick: () => { commit(); F.fonts.title = c.title(); F.fonts.body = c.body(); changed(true); sync(); } });
+    });
+    const note = h('p', { class: 'note', hidden: true }, 'Polices personnalisées (voir « Réglages détaillés »).');
+    syncers.push(() => { note.hidden = fontNow() !== 'custom'; });
+    return card('Écriture', h('div', { class: 'choices fonts' }, ...btns), note);
+  }
+
+  // ----- aperçu réel : une page du PDF rendue par Typst avec les réglages en cours -----
+  let pvTimer = 0, pvCtrl = null, pvSeq = 0, pvKey = '';
+  function realPreview(force) {
+    if (!el.real) return;
+    clearTimeout(pvTimer);
+    pvTimer = setTimeout(async () => {
+      if (Object.keys(errs).length) return;
+      const body = JSON.stringify({ scope: 'sample', ppi: 130, theme: overrides() });
+      if (!force && body === pvKey) return;
+      pvKey = body;
+      if (pvCtrl) pvCtrl.abort();
+      const my = ++pvSeq; pvCtrl = new AbortController();
+      el.realBusy.hidden = false;
+      try {
+        const res = await api('/api/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: pvCtrl.signal });
+        const im = h('img', { alt: 'Aperçu d\'une page du PDF avec ces réglages', draggable: false });
+        await new Promise((ok, ko) => { im.onload = ok; im.onerror = () => ko(new Error('image illisible')); im.src = res.pages[0]; });
+        if (my !== pvSeq) return;
+        el.realBox.replaceChildren(im); el.realErr.hidden = true;
+      } catch (e) {
+        if (my !== pvSeq || e.name === 'AbortError') return;
+        pvKey = '';
+        if (e.status === 409) return;
+        el.realErr.textContent = 'Aperçu de la page indisponible pour l\'instant (' + e.message + '). Les tracés ci-dessus restent exacts.'; el.realErr.hidden = false;
+      } finally { if (my === pvSeq) el.realBusy.hidden = true; }
+    }, 700);
   }
 
   // ----- aperçu : bande de photo fictive et page d'exemple, avec les valeurs en cours -----
@@ -365,7 +505,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     const n = bands.length;
     const W = 1000, H = 440;
     const gs = F.text.grade, ns = F.text.name, bs = F.text.badge;
-    const svg = sv('svg', { class: 'strip', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Aperçu : tracés fictifs, un par bande de cotation' });
+    const svg = sv('svg', { class: 'strip', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Aperçu : tracés fictifs, un par niveau' });
     // fausse falaise (valeurs fixes : c'est la photo, pas le thème)
     svg.append(sv('rect', { width: W, height: H, fill: '#8f877a' }),
       sv('polygon', { points: `0,0 ${W},0 ${W},150 640,230 300,120 0,200`, fill: '#a69e90' }),
@@ -430,65 +570,123 @@ PAGES['topo-theme'] = async function themePage(key) {
 
   // ----- construction -----
   function modeBanner() {
-    const details = (...kids) => h('details', { class: 'techdetails' }, h('summary', null, 'Détails'), h('p', null, ...kids));
     if (meta.mode === 'external') {
       return h('div', { class: 'banner warn' }, h('span', null, h('strong', null, 'Lecture seule. '), meta.reason + '.'),
-        details('Pour modifier l\'apparence ici, copiez le thème dans le dossier du topo et déclarez-le dans topo.yaml (theme: …), ou modifiez son theme.yaml à la main.'));
+        infoTip('Pour modifier l\'apparence ici, copiez le thème dans le dossier du topo et déclarez-le dans topo.yaml (theme: …), ou modifiez son theme.yaml à la main.', 'Comment modifier ce thème'));
     }
-    if (meta.mode === 'embedded') {
-      return h('div', { class: 'banner info' }, h('span', null, 'Vous utilisez le thème par défaut. Modifiez les réglages ci-dessous : vos choix sont gardés dans votre topo, le thème par défaut reste intact.'),
-        details('À la première modification, ', h('code', null, 'theme/theme.yaml'), ' est créé dans le topo (seules les valeurs modifiées y sont écrites) et ', h('code', null, 'theme: theme'), ' est ajouté à topo.yaml.'));
-    }
-    return h('div', { class: 'banner info' }, h('span', null, 'Vous personnalisez le thème de ce topo. Un réglage réinitialisé revient à la valeur du thème par défaut.'),
-      details('Le fichier ', h('code', null, meta.dir + '/theme.yaml'), ' est modifié sur place (commentaires conservés, ancienne version dans theme.yaml.bak).'));
+    const tech = meta.mode === 'embedded'
+      ? 'À la première modification, theme/theme.yaml est créé dans le topo (seules les valeurs modifiées y sont écrites) et « theme: theme » est ajouté à topo.yaml. Le thème d\'origine reste intact.'
+      : 'Le fichier ' + meta.dir + '/theme.yaml est modifié sur place (commentaires conservés, ancienne version dans theme.yaml.bak). Seules les valeurs différentes du thème d\'origine y sont écrites.';
+    return h('p', { class: 'note themenote' }, 'Vos choix s\'enregistrent tout seuls, pour ce topo.', infoTip(tech));
   }
 
   function buildBody() {
     syncers.length = 0; errNodes.length = 0;
     el.preview = h('div', { class: 'previewbox' });
-    const previewWrap = h('div', { class: 'tcol previewcol' }, h('section', { class: 'tcard' }, h('h2', null, 'Aperçu en direct'),
-      h('p', { class: 'note' }, 'Tracés fictifs avec les valeurs en cours (non enregistrées) : tracé, cotation et nom écrits en couleur de bande avec halo, pastille numérotée, pastilles de la liste des voies, page du PDF.'), el.preview));
+    el.realBox = h('div', { class: 'realbox' }, h('p', { class: 'note' }, 'Préparation de l\'aperçu…'));
+    el.realBusy = h('span', { class: 'pvspinline', role: 'status', hidden: true }, 'mise à jour…');
+    el.realErr = h('p', { class: 'note warn', role: 'alert', hidden: true });
+    el.real = true;
+    const previewWrap = h('div', { class: 'tcol previewcol' },
+      h('section', { class: 'tcard' }, h('h2', null, 'Aperçu ', el.realBusy), el.realBox, el.realErr,
+        h('p', { class: 'note' }, 'Une page du PDF avec vos réglages.')));
+    const detail = h('details', { class: 'moredetail', id: 'detail-settings' },
+      h('summary', null, 'Réglages détaillés'),
+      h('p', { class: 'note' }, 'Chaque couleur, chaque taille et chaque police, une par une.'),
+      h('section', { class: 'tcard' }, h('h2', null, 'Sur la photo, avec vos réglages'), el.preview),
+      h('div', { class: 'tcol' }, bandsCard(), colorsCard(), textCard(), fontsCard()));
+    try { detail.open = sessionStorage.getItem('topo.theme.detail') === '1'; } catch (e) { /* stockage indisponible */ }
+    detail.addEventListener('toggle', () => { try { sessionStorage.setItem('topo.theme.detail', detail.open ? '1' : '0'); } catch (e) { /* ignoré */ } });
     el.body.replaceChildren(
-      h('div', { class: 'tcol' }, bandsCard(), colorsCard(), textCard(), fontsCard(), belayCard()),
+      h('div', { class: 'tcol' }, paletteCard(), sizeCard(), fontChoiceCard(), belayCard(), detail),
       previewWrap);
     sync();
+    realPreview(true);
   }
 
-  function refreshUI() {
-    PV.notify();
-    const d = dirty();
-    const bad = Object.keys(errs).length > 0;
-    setStatus(el.status, readOnly() ? 'ro' : saving ? 'saving' : d ? 'dirty' : 'ok');
-    el.save.disabled = readOnly() || saving || !d || bad;
-    el.save.title = bad ? 'Corrigez les valeurs en erreur' : 'Enregistrer (Ctrl+S)';
-    el.undo.disabled = readOnly() || !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
-    el.redo.disabled = readOnly() || !redoStack.length;
-    setTitle(d, 'Apparence', topo.title, 'Topos');
+  // ----- enregistrement automatique (voir autosave.js) -----
+  // Les valeurs invalides (couleur en cours de frappe…) gardent leur dernière valeur enregistrée : le reste s'enregistre.
+  function snapshot() {
+    const S0 = JSON.parse(savedJSON), f = JSON.parse(JSON.stringify(F)), problems = Object.values(errs);
+    for (const k of Object.keys(errs)) {
+      const [g, n] = [k.slice(0, k.indexOf('.')), k.slice(k.indexOf('.') + 1)];
+      if (g === 'c') f.colors[n] = S0.colors[n];
+      else if (g === 'b') f.bands[n] = S0.bands[n];
+      else if (g === 'bt') f.bands[n] = { ...f.bands[n], text: S0.bands[n].text };
+      else if (g === 't') f.text[n] = S0.text[n];
+      else if (g === 'f') f.fonts[n] = S0.fonts[n];
+      else if (g === 'r') f.belay[n] = S0.belay[n];
+    }
+    return { key: JSON.stringify(f), body: { mode: meta.mode, topo_mtime: meta.topo_mtime, theme_mtime: meta.theme_mtime, overrides: overrides(f) }, problems, f };
   }
-  function setBanner(msg, reload) {
-    el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, msg, reload ? h('button', { class: 'btn sm', onclick: () => location.reload() }, 'Recharger la page') : null)] : []));
-  }
-  function handleErr(e, what) {
-    if (e.status === 409) setBanner('Conflit : ' + e.message, true);
-    else { setBanner(what + ' : ' + e.message); toast(what + ' : ' + e.message, 'err'); }
-  }
-
-  async function save() {
-    commit();
-    if (readOnly() || saving || !dirty() || Object.keys(errs).length) return;
-    const body = { mode: meta.mode, topo_mtime: meta.topo_mtime, theme_mtime: meta.theme_mtime, overrides: overrides() };
-    saving = true; refreshUI();
+  async function send(snap, o) {
+    sending = true; seq++;
     try {
-      const m = await jsonPost('/api/theme', body);
-      saving = false;
-      adopt(m);
+      const m = await api('/api/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!(o && o.keepalive), body: JSON.stringify(snap.body) });
+      meta = m; topo.topoMTime = m.topo_mtime;
+      savedJSON = JSON.stringify(snap.f); savedKey = snap.key;
+      registerFonts();
       setBanner('');
       el.banner2.replaceChildren(modeBanner());
-      buildBody();
-      toast('Apparence enregistrée');
       checkBuild();
-    } catch (e) { saving = false; handleErr(e, 'Enregistrement impossible'); refreshUI(); }
+    } finally { sending = false; seq++; }
   }
+  let savedKey = '';
+  const AS = Autosave.create({
+    readOnly: readOnly, snapshot, saved: () => savedKey, send,
+    onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok' && i.state !== 'ro', 'Apparence', topo.title, 'Topos'); } },
+    onConflict: () => conflict(),
+  });
+
+  function refreshUI() {
+    realPreview();
+    el.undo.disabled = readOnly() || !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
+    el.redo.disabled = readOnly() || !redoStack.length;
+    AS.touch();
+  }
+  function setBanner(msg) {
+    el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, msg)] : []));
+  }
+  // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (ni écrasement, ni boucle)
+  function conflict() {
+    el.banner.replaceChildren(Autosave.conflictBar('thème', reloadFromDisk, keepMine));
+    refreshUI();
+  }
+  async function reloadFromDisk() {
+    if (AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
+      body: [h('p', null, 'Vos modifications de l\'apparence qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
+    try {
+      const m = await api('/api/theme');
+      adopt(m); savedKey = JSON.stringify(F);
+      setBanner(''); AS.clearConflict(); el.banner2.replaceChildren(modeBanner()); buildBody(); toast('Apparence rechargée');
+    } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
+  }
+  async function keepMine() {
+    let m;
+    try { m = await api('/api/theme'); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
+    const d = shape(m.effective), lines = [];
+    for (const [k, l] of COLOR_KEYS) if (d.colors[k] !== F.colors[k]) lines.push(`Couleur « ${l} » : sur le disque ${d.colors[k]}, chez vous ${F.colors[k]}`);
+    for (const k of Object.keys(F.bands)) if (JSON.stringify(d.bands[k]) !== JSON.stringify(F.bands[k])) lines.push(`Niveau ${k} : couleurs différentes`);
+    for (const [k, l] of TEXT_KEYS) if (d.text[k] !== F.text[k]) lines.push(`${l} : sur le disque ×${d.text[k]}, chez vous ×${F.text[k]}`);
+    for (const [k, l] of FONT_KEYS) if (d.fonts[k] !== F.fonts[k]) lines.push(`${l} : sur le disque ${d.fonts[k]}, chez vous ${F.fonts[k]}`);
+    if (d.belay.default !== F.belay.default) lines.push(`Type de relais par défaut : sur le disque ${d.belay.default}, chez vous ${F.belay.default}`);
+    if (!await Autosave.keepDialog(lines)) return;
+    // les surcharges se calculent par rapport à ce qui est sur le disque : c'est lui, désormais, l'état enregistré
+    meta = m; savedJSON = JSON.stringify(d); savedKey = ''; topo.topoMTime = m.topo_mtime;
+    setBanner(''); AS.clearConflict(); el.banner2.replaceChildren(modeBanner()); toast('Votre version remplace celle du disque');
+  }
+  async function pollExternal() {
+    if (document.hidden || readOnly() || sending || AS.inConflict()) return;
+    const s0 = seq;
+    try {
+      const m = await api('/api/theme');
+      if (sending || seq !== s0 || AS.inConflict()) return;
+      if (m.theme_mtime !== meta.theme_mtime || m.topo_mtime !== meta.topo_mtime) AS.setConflict('L\'apparence a été modifiée en dehors de cet écran.');
+    } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
+  }
+  setInterval(pollExternal, 4000);
+  window.addEventListener('focus', pollExternal);
+
   // Le site se reconstruit tout seul après l'écriture : on signale un échec.
   async function checkBuild() {
     await new Promise(r => setTimeout(r, 1800));
@@ -496,20 +694,12 @@ PAGES['topo-theme'] = async function themePage(key) {
   }
 
   // ----- navigation et clavier -----
-  function guard(href) {
-    commit();
-    if (!dirty()) return true;
-    dialog({ title: 'Quitter sans enregistrer ?', confirm: 'Quitter', danger: true,
-      body: [h('p', null, 'Des modifications de l\'apparence ne sont pas enregistrées ; elles seraient perdues.')] }).then(r => { if (r) { dropGuard(); location.href = href; } });
-    return false;
-  }
-  const onBeforeUnload = ev => { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } };
-  const dropGuard = () => window.removeEventListener('beforeunload', onBeforeUnload);
-  window.addEventListener('beforeunload', onBeforeUnload);
+  const leave = Autosave.guardFor(AS, 'de l\'apparence');
+  const guard = href => { commit(); return leave(href); };
   document.addEventListener('keydown', ev => {
     if (document.querySelector('.modal')) return;
     const mod = ev.ctrlKey || ev.metaKey;
-    if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); save(); return; }
+    if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); commit(); AS.flush().then(ok => toast(ok ? 'Enregistré' : 'Pas enregistré : ' + (AS.reason() || 'voir le bandeau'), ok ? '' : 'warn')); return; }
     if (mod && !isTyping(ev.target) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
     if (mod && !isTyping(ev.target) && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); }
   });
@@ -518,16 +708,14 @@ PAGES['topo-theme'] = async function themePage(key) {
   el.status = statusEl();
   el.undo = undoBtn(undo);
   el.redo = redoBtn(redo);
-  el.save = saveBtn(save);
   el.banner = h('div');
   el.banner2 = h('div');
   el.body = h('div', { class: 'topobody themebody' });
-  adopt(meta);
+  adopt(meta); savedKey = JSON.stringify(F);
   el.banner2.append(modeBanner());
   app.replaceChildren(h('div', { class: 'shell' },
-    appHeader({ active: 'topos', guard, status: el.status, undo: el.undo, redo: el.redo, save: el.save,
-      crumbs: [{ label: 'Topos', href: '/edit' }, { label: topo.title, href: topoURL(key), level: 'topo' }, { label: 'Apparence' }], tabs: topoTabs(key, 'theme'), tabsLabel: 'Sections du topo',
-      pv: PV.attach({ scope: () => 'sample', draft: () => (Object.keys(errs).length ? null : { theme: overrides() }) }) }),
+    appHeader({ active: 'topos', guard, status: el.status, undo: el.undo, redo: el.redo,
+      crumbs: [{ label: 'Topos', href: '/edit' }, { label: topo.title, href: topoURL(key), level: 'topo' }, { label: 'Apparence' }], tabs: topoTabs(key, 'theme'), tabsLabel: 'Sections du topo' }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,
       el.banner2,
@@ -535,5 +723,5 @@ PAGES['topo-theme'] = async function themePage(key) {
       el.body))));
   buildBody();
   setTitle(false, 'Apparence', topo.title, 'Topos');
-  window.__topoTheme = { F: () => F, ThemeColor, overrides, save, undo, redo, dirty, meta: () => meta };  // pour les tests automatisés
+  window.__topoTheme = { F: () => F, ThemeColor, overrides, AS, undo, redo, meta: () => meta, PALETTES, paletteBands, paletteWorst, currentPalette, applyPalette };  // pour les tests automatisés
 };
