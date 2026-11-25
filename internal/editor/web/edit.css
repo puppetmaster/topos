@@ -514,3 +514,12 @@ body.pv-drag { cursor: col-resize; user-select: none; }
 .toolres[role="alert"] { color: var(--danger); font-weight: 600; }
 .toolbox .actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
 .form .linetools { margin-top: var(--s3); }
+
+/* Interdictions et avertissements : sens interdit en CSS (disque rouge, barre blanche), jamais la couleur seule. */
+.wsign { display: inline-block; flex: none; width: 1.15em; height: 1.15em; vertical-align: -.2em; border-radius: 50%; background: linear-gradient(#fff, #fff) center / 62% 20% no-repeat, #b3001b; box-shadow: 0 0 0 1px #fff; }
+.warntxt { color: #b3001b; font-weight: 700; }
+@media (prefers-color-scheme: dark) { .warntxt { color: #ff9b9b; } }
+#routes .wsign { align-self: center; }
+.warnfield { color: inherit; }
+.warnfield input { border-color: var(--input-border); }
+.warnfield input:not(:placeholder-shown) { border-color: #b3001b; box-shadow: inset 3px 0 0 #b3001b; }

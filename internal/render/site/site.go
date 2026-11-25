@@ -106,6 +106,34 @@ type Page struct {
 	Site   *SiteView    // page de site, et site du secteur d'une page de secteur
 	Routes []*RouteView // page voies.html
 	Body   string       // classe du <body>
+	// HomeBanner : avertissement du site d'un topo à un seul site, en haut de
+	// l'accueil (avec plusieurs sites il est sur la page du site). Nil sans avertissement.
+	HomeBanner *BannerView
+}
+
+// BannerView : bandeau d'interdiction (div role="note") d'une page ; nil sans avertissement.
+type BannerView struct {
+	Label string // mot affiché avec le symbole, nom accessible du bandeau
+	Items []WarnView
+}
+
+// WarnView : une ligne du bandeau. Prefix (« Voies 11, 12 », texte brut) est vide
+// pour un site ou un secteur ; Text est du HTML issu du Markdown en ligne (échappé).
+type WarnView struct {
+	Scope, Prefix string
+	Text          template.HTML
+}
+
+// banner construit le bandeau de ces avertissements (nil si vide).
+func banner(items []render.WarningItem, lang string, labels map[string]string) *BannerView {
+	if len(items) == 0 {
+		return nil
+	}
+	b := &BannerView{Label: labels["warning"]}
+	for _, w := range items {
+		b.Items = append(b.Items, WarnView{Scope: w.Scope, Prefix: w.Prefix(lang), Text: mdInline(w.Text)})
+	}
+	return b
 }
 
 // BandView décrit une bande de cotation (filtres, légende).
@@ -127,11 +155,15 @@ type SiteView struct {
 	Panorama             *Image
 	PanoramaCaption      template.HTML
 	Sectors              []*SectorView
-	NumSectors           int
-	NumRoutes            int
-	Histogram            []HistView
-	Thumb                *Image
-	URL                  string // <site>/index.html, relatif à la racine du site
+	// Banner : avertissement du site (page du site) ; Warn : un avertissement touche
+	// le site (le sien, un secteur ou une voie : sens interdit sur sa carte).
+	Banner     *BannerView
+	Warn       bool
+	NumSectors int
+	NumRoutes  int
+	Histogram  []HistView
+	Thumb      *Image
+	URL        string // <site>/index.html, relatif à la racine du site
 }
 
 // SectorView est un secteur prêt à afficher.
@@ -144,7 +176,11 @@ type SectorView struct {
 	Photos                            []*PhotoView
 	Illustrations                     []*IllustrationView
 	Routes                            []*RouteView
-	Thumb                             *Image
+	// Banner : avertissements du secteur (site, secteur, voies regroupées) ; Warn :
+	// un avertissement touche le secteur (sens interdit sur sa carte).
+	Banner *BannerView
+	Warn   bool
+	Thumb  *Image
 	// BelaySprite : <symbol> des types de relais utilisés dans le secteur
 	// (internal/belay), posés par <use href="#bel-…">.
 	BelaySprite template.HTML
@@ -230,6 +266,12 @@ type LineView struct {
 	// corps du texte (unités du viewBox). NamePath vide : pas de nom.
 	NameText, NamePath string
 	NameFont           float64
+	// Warned : la voie est concernée par un avertissement (le sien, celui du
+	// secteur ou du site) ; WarnSide : côté de la pastille du sens interdit (r|l|t|b).
+	Warned   bool
+	WarnSide string
+	// WarnOwn : la voie porte son propre avertissement (liseré rouge du tracé).
+	WarnOwn bool
 }
 
 // PctPoint : position en pourcentage de la photo.
@@ -243,6 +285,10 @@ type RouteView struct {
 	Sector                                       *SectorView
 	HasLine                                      bool
 	Rank                                         int
+	// Warn : voie concernée par un avertissement (symbole) ; WarnText : son
+	// avertissement propre (HTML du Markdown en ligne).
+	Warn     bool
+	WarnText template.HTML
 	// SectorKey et SectorLabel : le secteur dans l'index des voies ; avec
 	// plusieurs sites, précédé du nom du site (recherche et tri par site).
 	SectorKey, SectorLabel string
@@ -260,6 +306,7 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 		return err
 	}
 	defer func() { _ = root.Close() }() // rien en attente d'écriture
+	render.CheckWarningTemplates(rc, "web/sector.html.tmpl")
 	if !t.MultiSite() {
 		if err := safefs.MkdirAll(root, "secteurs", 0o755); err != nil {
 			return err
@@ -421,7 +468,7 @@ func (b *builder) build() (*Page, error) {
 	for _, k := range bandKeys {
 		fmt.Fprintf(&css, "--band-%s:%s;--band-%s-text:%s;", cssKey(k), rc.Theme.BandColor(k), cssKey(k), rc.Theme.BandText(k))
 	}
-	fmt.Fprintf(&css, "--accent:%s;--font-title:%q;--font-body:%q;", rc.Theme.Colors.Accent, rc.Theme.Fonts.Title, rc.Theme.Fonts.Body)
+	fmt.Fprintf(&css, "--accent:%s;--warning:%s;--font-title:%q;--font-body:%q;", rc.Theme.Colors.Accent, rc.Theme.WarningColor(), rc.Theme.Fonts.Title, rc.Theme.Fonts.Body)
 	css.WriteString("}")
 	p.ThemeCSS = template.CSS(css.String())
 	for _, k := range append(t.System.Bands(), "?") {
@@ -457,6 +504,10 @@ func (b *builder) build() (*Page, error) {
 			Slug: st.Slug, Name: st.Name, Approach: st.Approach, Description: mdBlock(st.Description),
 			NumSectors: len(st.Sectors), NumRoutes: st.NumRoutes(), URL: st.Slug + "/index.html",
 		}
+		stv.Banner, stv.Warn = banner(render.SiteWarnings(st), t.Lang, p.Labels), render.SiteHasWarning(st)
+		if !p.Multi {
+			p.HomeBanner = stv.Banner
+		}
 		if loc := st.Location; loc != nil {
 			stv.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", loc.Lat, loc.Lon, loc.Lat, loc.Lon)
 		}
@@ -481,6 +532,7 @@ func (b *builder) build() (*Page, error) {
 				Slug: s.Slug, Name: s.Name, Approach: s.Approach, Orientation: s.Orientation,
 				Description: mdBlock(s.Description), NumRoutes: len(s.Routes), URL: "secteurs/" + s.Slug + ".html",
 			}
+			sv.Banner, sv.Warn = banner(render.SectorWarnings(st, s), t.Lang, p.Labels), render.SectorHasWarning(st, s)
 			if p.Multi {
 				imgPrefix = st.Slug + "-" + s.Slug
 				sv.URL = st.Slug + "/" + s.Slug + ".html"
@@ -569,6 +621,7 @@ func (b *builder) build() (*Page, error) {
 				if p.Multi {
 					rv.SectorKey, rv.SectorLabel = st.Name+" — "+s.Name, st.Name+" · "+s.Name
 				}
+				rv.Warn, rv.WarnText = render.RouteWarned(st, s, r), mdInline(render.WarningText(r.Warning))
 				sv.Routes = append(sv.Routes, rv)
 				p.Routes = append(p.Routes, rv)
 			}
@@ -635,7 +688,7 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	}
 	v := &LineView{
 		RouteID: routeID(lv.Route.Num), Num: lv.Route.Num, Label: lv.Route.Name, Band: lv.Route.Parsed.Band,
-		Color: lv.Color, TextColor: lv.TextColor, Path: d.String(), Dotted: lv.Dotted,
+		Color: lv.Color, TextColor: lv.TextColor, Path: d.String(), Dotted: lv.Dotted, Warned: lv.Warned, WarnSide: lv.WarnSide, WarnOwn: lv.WarnOwn,
 		LabelPos: PctPoint{lv.Label.X * 100, lv.Label.Y * 100},
 		Grade:    lv.Grade, GradePos: PctPoint{lv.GradePos.X * 100, lv.GradePos.Y * 100},
 	}
@@ -661,7 +714,7 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 func labels(lang string) map[string]string {
 	if lang == "fr" {
 		return map[string]string{
-			"routes": "voies", "route": "voie", "sectors": "Secteurs", "unknown": "Inconnu", "photo": "Photo",
+			"warning": "Attention", "routes": "voies", "route": "voie", "sectors": "Secteurs", "unknown": "Inconnu", "photo": "Photo",
 			"all": "Toutes", "filter": "Filtrer par cotation", "route_index": "Index des voies", "search": "Rechercher une voie…",
 			"prev": "Secteur précédent", "next": "Secteur suivant", "home": "Accueil", "map": "Voir sur la carte",
 			"credits": "Crédits", "license": "Licence", "openers": "Les voies ont été ouvertes par", "approach": "Approche",
@@ -672,7 +725,7 @@ func labels(lang string) map[string]string {
 		}
 	}
 	return map[string]string{
-		"routes": "routes", "route": "route", "sectors": "Sectors", "unknown": "Unknown", "photo": "Photo",
+		"warning": "Warning", "routes": "routes", "route": "route", "sectors": "Sectors", "unknown": "Unknown", "photo": "Photo",
 		"all": "All", "filter": "Filter by grade", "route_index": "Route index", "search": "Search a route…",
 		"prev": "Previous sector", "next": "Next sector", "home": "Home", "map": "Show on map",
 		"credits": "Credits", "license": "License", "openers": "Routes opened by", "approach": "Approach",

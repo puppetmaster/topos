@@ -140,6 +140,9 @@ func (t *Topo) Check() []Issue {
 		} else if ReservedSiteSlug(st.Slug) {
 			errf(sw, "identifiant de site %q réservé (il serait confondu avec un dossier du site généré)", st.Slug)
 		}
+		if err := ValidWarning(st.Warning); err != nil {
+			errf(sw, "warning : %v", err)
+		}
 		if st.Location != nil {
 			if err := CheckLocation(st.Location.Lat, st.Location.Lon); err != nil {
 				errf(sw, "location : %v", err)
@@ -170,6 +173,9 @@ func (t *Topo) Check() []Issue {
 				errf(where, "identifiant de secteur %q déjà utilisé par %s", s.Slug, prev)
 			}
 			slugs[s.Slug] = where
+			if err := ValidWarning(s.Warning); err != nil {
+				errf(where, "warning : %v", err)
+			}
 			ids := map[string]bool{}
 			aspects := map[string]float64{} // 0 : dimensions de la photo inconnues
 			for _, p := range s.Photos {
@@ -233,6 +239,9 @@ func (t *Topo) Check() []Issue {
 					errf(rw, "numéro en double")
 				}
 				nums[r.Num] = true
+				if err := ValidWarning(r.Warning); err != nil {
+					errf(rw, "warning : %v", err)
+				}
 				if r.Name == "" {
 					errf(rw, "name est obligatoire")
 				}

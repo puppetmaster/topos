@@ -33,36 +33,40 @@ const maxSiteBody = 256 << 10
 // siteJSON : un site et ses métadonnées. MTime est la date de modification
 // (ns, chaîne) de File (site.yaml, ou topo.yaml pour un site implicite).
 type siteJSON struct {
-	Slug        string         `json:"slug"`
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Approach    string         `json:"approach"`
-	Implicit    bool           `json:"implicit"`
-	File        string         `json:"file"`
-	MTime       int64          `json:"mtime,string"`
-	Location    *locJSON       `json:"location"`
-	Panorama    *panoJSON      `json:"panorama"`
-	Sectors     []sectorRef    `json:"sectors"`
-	Routes      int            `json:"routes"`
-	Limits      map[string]int `json:"limits"`
+	Slug        string `json:"slug"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Approach    string `json:"approach"`
+	// Warning : avertissement du site (site.yaml seulement : toujours vide pour un site implicite).
+	Warning  string         `json:"warning"`
+	Implicit bool           `json:"implicit"`
+	File     string         `json:"file"`
+	MTime    int64          `json:"mtime,string"`
+	Location *locJSON       `json:"location"`
+	Panorama *panoJSON      `json:"panorama"`
+	Sectors  []sectorRef    `json:"sectors"`
+	Routes   int            `json:"routes"`
+	Limits   map[string]int `json:"limits"`
 }
 
 // siteSaveRequest : état complet de site.yaml (voir model.SiteEdit). Les chemins
 // d'image sont relatifs au dossier du topo (comme ceux de /api/images).
 type siteSaveRequest struct {
-	MTime       int64     `json:"mtime,string"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	Approach    string    `json:"approach"`
-	Location    *locJSON  `json:"location"`
-	Panorama    *panoJSON `json:"panorama"`
+	MTime       int64  `json:"mtime,string"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Approach    string `json:"approach"`
+	// Warning : absent (ou null) = inchangé, "" = retiré (un client ancien ne l'efface pas).
+	Warning  *string   `json:"warning"`
+	Location *locJSON  `json:"location"`
+	Panorama *panoJSON `json:"panorama"`
 }
 
 func (s *Server) siteView(t *model.Topo, st *model.Site) siteJSON {
 	v := siteJSON{
-		Slug: st.Slug, Name: st.Name, Description: st.Description, Approach: st.Approach, Implicit: st.Implicit,
+		Slug: st.Slug, Name: st.Name, Description: st.Description, Approach: st.Approach, Warning: st.Warning, Implicit: st.Implicit,
 		File: s.mustRel(st.Path), Sectors: []sectorRef{}, Routes: st.NumRoutes(),
-		Limits: map[string]int{"name": model.MaxSiteName, "approach": model.MaxSiteApproach, "description": model.MaxSiteDescription, "caption": model.MaxCaptionLen},
+		Limits: map[string]int{"name": model.MaxSiteName, "approach": model.MaxSiteApproach, "description": model.MaxSiteDescription, "caption": model.MaxCaptionLen, "warning": model.MaxWarningLen},
 	}
 	if fi, err := os.Stat(st.Path); err == nil {
 		v.MTime = fi.ModTime().UnixNano()
@@ -172,6 +176,13 @@ func (s *Server) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 // panorama passe d'un chemin relatif au topo à un chemin relatif au site).
 func (s *Server) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEdit, error) {
 	e := model.SiteEdit{Name: req.Name, Description: req.Description, Approach: req.Approach}
+	if req.Warning != nil {
+		w, err := checkWarning("avertissement du site", *req.Warning)
+		if err != nil {
+			return e, err
+		}
+		e.Warning = &w
+	}
 	if l := req.Location; l != nil {
 		e.Location = &model.Location{Lat: l.Lat, Lon: l.Lon}
 	}

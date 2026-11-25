@@ -6,8 +6,11 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"iter"
+	"unicode"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 
@@ -60,7 +63,10 @@ type Topo struct {
 // topo hérité (sectors/ à la racine) est lu comme un site implicite : nom = titre
 // du topo, métadonnées = topo.yaml.
 type Site struct {
-	Name        string    `yaml:"name"`
+	Name string `yaml:"name"`
+	// Warning : interdiction ou avertissement de sécurité qui vaut pour tout le
+	// site (voir ValidWarning). Seul site.yaml le porte : un site implicite n'en a pas.
+	Warning     string    `yaml:"warning,omitempty"`
 	Description string    `yaml:"description,omitempty"`
 	Approach    string    `yaml:"approach,omitempty"`
 	Location    *Location `yaml:"location,omitempty"`
@@ -196,7 +202,9 @@ type PDFOptions struct {
 
 // Sector est un secteur (sectors/<slug>.yaml).
 type Sector struct {
-	Name          string         `yaml:"name"`
+	Name string `yaml:"name"`
+	// Warning : interdiction ou avertissement valant pour tout le secteur (voir ValidWarning).
+	Warning       string         `yaml:"warning,omitempty"`
 	Description   string         `yaml:"description,omitempty"`
 	Approach      string         `yaml:"approach,omitempty"`
 	Orientation   string         `yaml:"orientation,omitempty"`
@@ -315,9 +323,11 @@ type Illustration struct {
 
 // Route est une voie.
 type Route struct {
-	Num         string   `yaml:"num"`
-	Name        string   `yaml:"name"`
-	Grade       string   `yaml:"grade,omitempty"`
+	Num   string `yaml:"num"`
+	Name  string `yaml:"name"`
+	Grade string `yaml:"grade,omitempty"`
+	// Warning : interdiction ou avertissement propre à cette voie (voir ValidWarning).
+	Warning     string   `yaml:"warning,omitempty"`
 	Description string   `yaml:"description,omitempty"`
 	Openers     []string `yaml:"openers,omitempty"`
 	Status      string   `yaml:"status,omitempty"` // project | closed
@@ -585,4 +595,26 @@ func (t *Topo) Openers() []string {
 		return a < b
 	})
 	return names
+}
+
+// MaxWarningLen : longueur maximale (en caractères) d'un `warning` ; c'est une
+// phrase, pas un paragraphe.
+const MaxWarningLen = 200
+
+// ValidWarning vérifie le texte d'un `warning` : au plus MaxWarningLen
+// caractères, UTF-8 valide, une seule ligne et aucun caractère de contrôle. Le
+// texte vide est valide (aucun avertissement). Du Markdown en ligne est permis.
+func ValidWarning(s string) error {
+	if !utf8.ValidString(s) {
+		return errors.New("texte invalide (UTF-8 attendu)")
+	}
+	if utf8.RuneCountInString(s) > MaxWarningLen {
+		return fmt.Errorf("%d caractères au plus", MaxWarningLen)
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			return errors.New("une seule ligne, sans caractère de contrôle")
+		}
+	}
+	return nil
 }

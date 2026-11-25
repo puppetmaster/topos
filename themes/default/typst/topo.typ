@@ -20,6 +20,8 @@
 #let c-muted = rgb(data.colors.muted)
 #let c-accent = rgb(data.colors.accent)
 #let c-badge = rgb(data.colors.badge)
+// Interdictions et avertissements : couleur du thème (absente : data.json sans avertissement).
+#let c-warn = rgb(data.colors.at("warning", default: "#b3001b"))
 #let f-title = data.fonts.title
 #let f-body = data.fonts.body
 #let L = data.labels
@@ -56,18 +58,51 @@
   text(fill: rgb(r.text), weight: "bold", size: size * k, r.grade),
 )
 
+// ---- interdictions et avertissements ------------------------------------
+// Sens interdit dessiné (disque plein, barre blanche) : ni émoji ni police. `ring` :
+// liseré blanc, pour qu'il reste visible sur la photo et sur le bandeau.
+#let no-entry(d, ring: false) = box(width: d, height: d, {
+  place(top + left, circle(radius: d / 2, fill: c-warn, stroke: if ring { 0.7pt + white } else { none }))
+  place(center + horizon, rect(width: d * 0.62, height: d * 0.2, fill: white, radius: d * 0.04))
+})
+#let warn-word = L.at("warning", default: "Attention")
+// Bandeau rouge plein, texte blanc gras (11 pt en A4, 9,9 pt en A5) : le
+// mot et le symbole portent le sens, pas la couleur seule. `items` : lignes de data.json.
+#let warn-size = 11pt * (if a5 { 0.9 } else { 1.0 })
+#let warn-banner(items, w) = if items.len() == 0 { none } else {
+  block(width: w, fill: c-warn, radius: 1.6mm, inset: (x: 3mm, y: 2.2mm), breakable: false, above: 0pt, below: 0pt,
+    grid(columns: (auto, 1fr), column-gutter: 3.2mm, align: left + horizon,
+      no-entry(9.5mm, ring: true),
+      text(fill: white, weight: "bold", size: warn-size, {
+        set par(leading: 0.42em, spacing: 0pt)
+        stack(spacing: 1.1mm,
+          text(size: warn-size * 0.9, tracking: 0.06em, upper(warn-word)),
+          ..items.map(it => [#if it.at("prefix", default: "") != "" [#it.prefix : ]#md(it.text)]))
+      })))
+}
+#let warn-gap = 2.5mm
+// Hauteur (bandeau + espace dessous) à réserver ; 0 sans avertissement. À lire dans un contexte.
+#let warn-h(items, w) = if items.len() == 0 { 0pt } else { measure(warn-banner(items, w)).height + warn-gap }
+#let warn-top(items, w) = if items.len() > 0 { warn-banner(items, w); v(warn-gap) }
+// Petit sens interdit dans une ligne de texte.
+#let inline-no-entry(d) = box(baseline: 12%, no-entry(d))
+
 // Entrée de voie : numéro - nom, pastille de cotation, description, ouvreur à
 // droite en italique, filet de la couleur de bande. `s` = échelle du texte.
 #let route-entry(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1mm * k * s), {
   set par(spacing: 0pt, leading: 0.5em)
   set block(spacing: 0pt)
   grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
-    text(weight: "bold", style: "italic", size: 9.4pt * k * s)[#r.num - #r.name#if r.meta != "" { text(weight: "regular", size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }],
+    text(weight: "bold", style: "italic", size: 9.4pt * k * s)[#if r.at("warn", default: false) { inline-no-entry(3.4mm * k * s); h(1mm) }#r.num - #r.name#if r.meta != "" { text(weight: "regular", size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }],
     grade-badge(r, size: 7.8pt * s))
   v(0.8mm * s)
   grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + top, right + bottom),
     text(size: 7.9pt * k * s, style: "italic", md(r.desc)),
     text(size: 7.9pt * k * s, style: "italic", weight: "bold", r.openers))
+  if r.at("warn_text", default: "") != "" {
+    v(0.8mm * s)
+    text(size: 8.4pt * k * s, weight: "bold", fill: c-warn, md(r.warn_text))
+  }
   v(1.1mm * s)
   line(length: 100%, stroke: 0.9pt + rgb(r.color))
 })
@@ -134,7 +169,10 @@
     let ov = ph.at("overlay", default: "full")
     if ov == "full" {
       let dots = (array: (0pt, lw * 2.4), phase: 0pt)
-      for ln in ph.lines { path(ln, (paint: white, thickness: lw + 1.8pt, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
+      let warned(ln) = ln.at("warn_own", default: false)
+      // voies concernées par un avertissement : liseré rouge entre le halo blanc et le trait
+      for ln in ph.lines { path(ln, (paint: white, thickness: lw + if warned(ln) { 4.8pt } else { 1.8pt }, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
+      for ln in ph.lines.filter(warned) { path(ln, (paint: c-warn, thickness: lw + 3pt, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
       for ln in ph.lines {
         path(ln, (paint: rgb(ln.color), thickness: lw, cap: "round", join: "round", dash: if ln.dotted { dots } else { none }))
       }
@@ -213,6 +251,15 @@
       place(top + left, dx: ln.label.at(0) * w - lw / 2, dy: ln.label.at(1) * h - bw / 2,
         box(width: lw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + rgb(ln.color),
           align(center + horizon, num)))
+      // petit sens interdit accolé à la pastille, du côté choisi par le Go (warn_side)
+      if ln.at("warn", default: false) {
+        let wd = bw * 0.84
+        let g = 0.5mm * k
+        let (bx, by) = (ln.label.at(0) * w, ln.label.at(1) * h)
+        let side = ln.at("warn_side", default: "r")
+        let (dx, dy) = if side == "l" { (bx - lw / 2 - g - wd, by - wd / 2) } else if side == "t" { (bx - wd / 2, by - bw / 2 - g - wd) } else if side == "b" { (bx - wd / 2, by + bw / 2 + g) } else { (bx + lw / 2 + g, by - wd / 2) }
+        place(top + left, dx: dx, dy: dy, no-entry(wd, ring: true))
+      }
     } }
     if title != none {
       place(top + center, dy: 3mm * k,
@@ -286,6 +333,7 @@
 // Présentation : titre, introduction, panorama, ouvreurs.
 #if show-front { context {
   let head = {
+    warn-top(data.at("warnings", default: ()), cw)
     title-rule(L.topo_of + " " + data.title, size: 18pt)
     if data.subtitle != "" { align(center, text(size: 9pt * k, fill: c-muted, style: "italic", data.subtitle)) }
     v(4mm * k)
@@ -326,6 +374,7 @@
     } else { strong(sec.name) }
     linebreak()
     text(size: 7.8pt * k, fill: c-muted)[#sec.num_routes #L.routes#if sec.orientation != "" [ · #sec.orientation]]
+    if sec.at("warn", default: false) { text(size: 7.8pt * k, weight: "bold", fill: c-warn)[ · #inline-no-entry(3mm * k) #warn-word] }
   },
   stack(dir: ltr, spacing: 0.8mm, ..sec.histogram.map(b => align(bottom,
     if b.count > 0 { stack(dir: ttb, spacing: 0.3mm,
@@ -338,12 +387,13 @@
 // Nom du site dans la table : lien vers sa page d'ouverture, avec le numéro de page.
 #let site-heading(st) = if scope == "" {
   context {
+    if st.at("warn", default: false) { inline-no-entry(3.4mm * k); h(1mm) }
     let pg = counter(page).at(label("site-" + st.slug)).first()
     link(label("site-" + st.slug), text(font: f-title, weight: "bold", size: 12pt * k, st.name))
     h(1fr)
     text(fill: c-muted, size: 8pt * k)[#L.page #pg]
   }
-} else { text(font: f-title, weight: "bold", size: 12pt * k, st.name) }
+} else { if st.at("warn", default: false) { inline-no-entry(3.4mm * k); h(1mm) }; text(font: f-title, weight: "bold", size: 12pt * k, st.name) }
 #if show-front { pagebreak() }
 #if show-front {
   grid(columns: (1fr, 1.25fr), column-gutter: 14mm * k,
@@ -426,16 +476,32 @@
   let desc-h = if desc == none { 0pt } else { measure(desc).height + 3mm }
   let head-h = 14mm * k
   let cap-h = 9mm
+  // bandeau d'interdiction : en haut de chaque page de photo et de la page de liste
+  let wi = sec.at("warnings", default: ())
+  let wb-h = warn-h(wi, cw)
+  // page de photo seule : bandeau en haut, photo réduite pour lui laisser la place, centrée dans le reste
+  let photo-page(p, title: none) = {
+    let ratio = p.w / p.h
+    let w = calc.min(cw, (ch - cap-h - legend-h(p) - wb-h) * ratio)
+    block(width: cw, height: ch, {
+      warn-top(wi, cw)
+      block(width: cw, height: ch - wb-h, above: 0pt, align(center + horizon, {
+        draw-photo(p, w, w / ratio, title: title)
+        photo-caption(p)
+      }))
+    })
+  }
   let mainp = if sec.photos.len() > 0 { sec.photos.first() } else { none }
   let l1 = list-layout(sec, 1.0, colw)
   let fit-scale = if mainp == none or sec.illustrations.len() > 0 { none } else {
     let ratio = mainp.w / mainp.h
-    (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7).find(s => cw * s / ratio + head-h + cap-h + legend-h(mainp) + desc-h + l1.h + 4mm <= ch)
+    (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7).find(s => cw * s / ratio + head-h + cap-h + legend-h(mainp) + desc-h + l1.h + wb-h + 4mm <= ch)
   }
   let first-placed = false
   if mainp != none and fit-scale != none {
     // photo et liste sur la même page
     let w = cw * fit-scale
+    warn-top(wi, cw)
     title-rule(sec.name, size: 17pt)
     v(3mm)
     align(center, draw-photo(mainp, w, w * mainp.h / mainp.w))
@@ -445,18 +511,14 @@
     if l1.h <= ch { two-cols(l1) } else { columns(2, gutter: gut, stack(spacing: l1.gap, ..l1.items)) }
   } else {
     if mainp != none {
-      let ratio = mainp.w / mainp.h
-      let w = calc.min(cw, (ch - cap-h - legend-h(mainp)) * ratio)
-      block(width: cw, height: ch, align(center + horizon, {
-        draw-photo(mainp, w, w / ratio, title: if mainp.no_title { none } else { sec.name })
-        photo-caption(mainp)
-      }))
+      photo-page(mainp, title: if mainp.no_title { none } else { sec.name })
       pagebreak()
     }
+    warn-top(wi, cw)
     title-rule(sec.name, size: 17pt)
     v(3mm)
     desc
-    let room = ch - head-h - desc-h - 4mm
+    let room = ch - head-h - desc-h - wb-h - 4mm
     // texte agrandi tant qu'il reste de la place (jusqu'à +30 %)
     let fit-list(w) = (1.3, 1.2, 1.1, 1.0).map(s => list-layout(sec, s, w)).find(l => l.h <= room)
     let il = if sec.illustrations.len() > 0 { sec.illustrations.first() } else { none }
@@ -466,7 +528,7 @@
         // largeur bornée par la colonne et par la hauteur disponible, légende déduite
         let w0 = colw * 0.85 * f
         let cap = measure(illus-caption(il, w0)).height + 3mm
-        let iw = calc.min(w0, (ch - head-h - desc-h - cap) * il.w / il.h)
+        let iw = calc.min(w0, (ch - head-h - desc-h - wb-h - cap) * il.w / il.h)
         (iw: iw, ll: fit-list((cw - iw - 2 * gut) / 2))
       }).find(p => p.ll != none)
     }
@@ -486,9 +548,7 @@
   }
   for p in sec.photos.slice(calc.min(1, sec.photos.len())) {
     pagebreak()
-    let ratio = p.w / p.h
-    let w = calc.min(cw, (ch - cap-h - legend-h(p)) * ratio)
-    block(width: cw, height: ch, align(center + horizon, { draw-photo(p, w, w / ratio); photo-caption(p) }))
+    photo-page(p)
   }
   // Aucune illustration n'est perdue : celles qui n'ont pas trouvé place à côté
   // de la liste (ou au-delà de la première) remplissent des pages dédiées.
@@ -504,6 +564,7 @@
   pagebreak(weak: true)
   [#metadata(none)#label("site-" + st.slug)]
   let head = {
+    warn-top(st.at("warnings", default: ()), cw)
     title-rule(st.name, size: 22pt)
     v(3mm * k)
     if st.approach != "" or st.position != "" {
@@ -545,7 +606,7 @@
 #if show-index { title-rule(L.index, size: 17pt) }
 #if show-index { v(3mm) }
 #let index-entry(e) = block(breakable: false, below: 1.8mm * k, width: 100%, grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
-  [#strong(e.name) \ #text(size: 6.8pt * k, fill: c-muted)[#e.sector · #e.num · #context { L.page + " " + str(counter(page).at(label("sec-" + sec-key(e))).first()) }]],
+  [#if e.at("warn", default: false) { inline-no-entry(3mm * k); h(0.8mm) }#strong(e.name) \ #text(size: 6.8pt * k, fill: c-muted)[#e.sector · #e.num · #context { L.page + " " + str(counter(page).at(label("sec-" + sec-key(e))).first()) }]],
   grade-badge((color: e.color, text: e.text, grade: e.grade), size: 7pt)))
 #if show-index {
   if multi {

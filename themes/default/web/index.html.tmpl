@@ -18,7 +18,7 @@
   <section class="hero hero-plain"><div class="hero-text"><h1>{{.Topo.Title}}</h1>{{if .Topo.Subtitle}}<p class="subtitle">{{.Topo.Subtitle}}</p>{{end}}</div></section>
   {{end}}
 
-  <div class="wrap">
+  <div class="wrap">{{with .HomeBanner}}{{template "warnbanner" .}}{{end}}
     {{if .Intro}}<section class="intro" aria-label="{{.Labels.intro}}">{{.Intro}}</section>{{end}}
 
     {{with .Panorama}}
@@ -37,7 +37,7 @@
             {{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
             <span class="card-body">
               <span class="card-title">{{.Name}}</span>
-              <span class="card-meta">{{.NumSectors}} {{$.Labels.sectors_lc}} · {{.NumRoutes}} {{$.Labels.routes}}</span>
+              <span class="card-meta">{{.NumSectors}} {{$.Labels.sectors_lc}} · {{.NumRoutes}} {{$.Labels.routes}}</span>{{if .Warn}}<span class="card-warn">{{template "warnsign" $.Labels.warning}} {{$.Labels.warning}}</span>{{end}}
               <span class="histo" role="img" aria-label="{{range .Histogram}}{{.Count}}×{{.Band}} {{end}}">{{range .Histogram}}<span style="flex:{{.Count}};background:{{.Color}}" title="{{.Band}} : {{.Count}}"></span>{{end}}</span>
             </span>
           </a>
@@ -54,7 +54,7 @@
             {{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
             <span class="card-body">
               <span class="card-title">{{.Name}}</span>
-              <span class="card-meta">{{.NumRoutes}} {{$.Labels.routes}}</span>
+              <span class="card-meta">{{.NumRoutes}} {{$.Labels.routes}}</span>{{if .Warn}}<span class="card-warn">{{template "warnsign" $.Labels.warning}} {{$.Labels.warning}}</span>{{end}}
               <span class="histo" role="img" aria-label="{{range .Histogram}}{{.Count}}×{{.Band}} {{end}}">{{range .Histogram}}<span style="flex:{{.Count}};background:{{.Color}}" title="{{.Band}} : {{.Count}}"></span>{{end}}</span>
             </span>
           </a>

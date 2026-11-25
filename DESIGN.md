@@ -127,6 +127,7 @@ Format à sites : pas de `location:` ni de `sectors:` ici (erreur : ils sont dan
 
 ```yaml
 name: Bouilland                  # obligatoire
+warning: Falaise fermée jusqu'au 30/06.   # facultatif : interdiction valant pour tout le site (voir « Interdictions »)
 description: |                   # Markdown
   Falaise de Côte-d'Or…
 approach: 10 min depuis le parking
@@ -139,6 +140,7 @@ sectors: [01-les-enfants-rois.yaml]   # optionnel : ordre (noms ou chemins relat
 
 ```yaml
 name: Les enfants rois
+warning: Secteur interdit du 15/02 au 15/06.   # optionnel : tout le secteur (voir « Interdictions »)
 description: |           # Markdown, optionnel
   Petit secteur idéal pour les enfants.
 approach: 5 min depuis le parking   # optionnel
@@ -162,6 +164,7 @@ routes:
     grade: 6c+           # "?" ou absent = inconnu ; "7a+/b" accepté
     description: Petit pilier ardu.     # Markdown inline
     openers: [Luc Pillet]               # vide = « Inconnu »
+    warning: Escalade interdite du 15/02 au 15/06.   # optionnel : interdiction de cette voie
     status: project                     # optionnel : project | closed
     length: 25                          # m, optionnel
     pitches:                            # optionnel (grandes voies)
@@ -180,6 +183,54 @@ routes:
       name_at: 0.6                      # optionnel : centre du texte, fraction de la longueur du tracé ]0,1[ (défaut 0.62)
       name_side: left                   # optionnel : left (défaut) | right | on — à gauche / à droite du trait (en allant du pied au sommet), ou dessus
 ```
+
+### Interdictions et avertissements (`warning`)
+
+Champ facultatif `warning: "texte"` sur `site.yaml`, un secteur et une voie (`model.Site.Warning`, `Sector.Warning`,
+`Route.Warning`). Pas de date structurée, aucune logique qui le masque selon la date : écrit = affiché.
+
+- **Modèle.** `model.ValidWarning` : UTF-8 valide, `MaxWarningLen` = 200 caractères, aucune rune de contrôle (donc une
+  seule ligne). `Check` le contrôle aux trois niveaux (`warning : …`). Le topo hérité (site implicite) n'a pas de
+  warning de site : `Topo` n'a pas le champ, la lecture stricte refuse `warning:` dans `topo.yaml`.
+- **Écriture.** `SectorEdit.Warning`, `RouteEdit.WarningText` et `SiteEdit.Warning` sont des `*string` : `nil` = ne pas
+  toucher à la clé (un client qui ignore le champ n'efface rien), `""` = retirer, sinon texte rogné et validé
+  (`InvalidError`, 400). Arbre yaml.v3 : commentaires conservés, clé placée après `name` (secteur, site) ou `grade`
+  (voie) ; valeur inchangée = octets inchangés. Les brouillons d'aperçu passent par les mêmes `SectorYAML` / `SiteYAML`.
+- **Cumul : `render.SectorWarnings(site, secteur)`** (`internal/render/warning.go`), partagé par le PDF et le site :
+  site, secteur, puis voies regroupées par texte identique (`WarningItem{Scope, Text, Nums}`, `Prefix(lang)` →
+  « Voies 11, 12 » / « Voie 11 »), un texte déjà affiché plus haut n'étant pas répété. `RouteWarned`,
+  `SectorHasWarning`, `SiteHasWarning` donnent les marques (voie, carte de secteur, carte de site).
+- **Marque sur la photo.** `Layout` (`LineInput.Warn`) choisit pour chaque voie concernée le côté de sa pastille
+  (`LineGeom.WarnSide` : `r|l|t|b`) où poser un petit sens interdit : le premier côté qui reste dans la photo et ne
+  recouvre ni pastille, ni relais, ni nom, ni autre marque ; les marques sont des obstacles de `placeGrades`. Les tailles
+  utilisées sont volontairement généreuses (la pastille du PDF fait 5,4 mm quelle que soit la photo). Dans un amas de
+  pastilles très serré, le côté le moins gênant est pris : un recouvrement partiel reste possible. `LineView.WarnOwn`
+  (avertissement propre à la voie) ajoute un liseré rouge au tracé.
+- **Données PDF.** `data.json` n'a **aucun** champ ni libellé d'avertissement quand rien n'en porte (tous `omitempty`, et
+  `colors.warning` / `labels.warning` ajoutés seulement s'il y en a) : un topo sans avertissement donne les mêmes pages à
+  l'identique. Sinon : `sectors[].warnings[{scope,prefix,text}]`, `sectors[].warn`, `routes[].warn`/`warn_text`,
+  `lines[].warn`/`warn_side`/`warn_own`, `index[].warn`, `sites[].warnings`/`warn`, `warnings` (site d'un topo à un seul
+  site, page de présentation). `topo.typ` : `no-entry` (disque `c-warn` et barre blanche, ni émoji ni police), `warn-banner`
+  (bandeau plein, texte blanc gras 11 pt, 9,9 pt en A5), `warn-h` (hauteur réservée) ; `photo-page` réduit la photo de la
+  hauteur du bandeau, qui est aussi réservé dans le test « photo et liste sur la même page » et dans la place de la liste.
+- **Site.** `Page.HomeBanner` (topo à un seul site), `SiteView.Banner`/`Warn`, `SectorView.Banner`/`Warn`,
+  `RouteView.Warn`/`WarnText`, `LineView.Warned`/`WarnSide`/`WarnOwn`. Gabarit `warnbanner` (`<div class="warning"
+  role="note" aria-label="Attention">`) et `warnsign` (`role="img"` avec libellé) ; le sens interdit est dessiné en CSS
+  (dégradés : la CSP interdit les images `data:`), `data-warn="r|l|t|b"` sur la pastille (pseudo-élément), `.line.warn`
+  pour le liseré. Sans avertissement les gabarits n'émettent pas un octet de plus (les `{{if}}` sont en ligne). La couleur
+  est `--warning` dans `assets/theme.css`.
+- **Thème.** `colors.warning` (`theme.DefaultWarning` `#b3001b`, contraste 7,3 avec le blanc) : vide = défaut (un thème
+  local ancien se charge sans erreur) ; `validate` refuse une couleur non opaque ou dont `theme.Contrast` avec le blanc
+  est inférieur à `WarningMinContrast` (4,5, WCAG AA). Le mode sombre du site garde le fond rouge et le texte blanc ;
+  le texte rouge sur fond de page est éclairci par `color-mix`. La page Apparence ne l'édite pas (à la main dans
+  `theme.yaml`).
+- **API éditeur.** `GET /api/sector/…` : `warning`, `site_warning`, `routes[].warning` (toujours une chaîne) et
+  `routes[].warned` ; `POST` : `warning` du secteur et `routes[].warning` absents ou `null` = inchangés, `""` = retirés ;
+  400 clair (« avertissement du secteur : 200 caractères au plus », « voie "11" : avertissement : une seule ligne… »).
+  `GET/POST /api/site/{site}` : `warning` (idem, `limits.warning`) ; `GET /api/topo` : `warn` sur les secteurs et les
+  sites. Éditeur : champ « Interdiction / avertissement » (fiche de voie, onglet Secteur, page Site), dans l'historique
+  (`warning` est dans l'instantané de `snap()`), `Ctrl+S`, conflit de date comme les autres champs ; sens interdit
+  (`.wsign`, dessiné en CSS ou en SVG) dans la liste des voies, sur les pastilles de la photo et sur les cartes de l'accueil.
 
 ### Nom le long du tracé (`line.name`)
 

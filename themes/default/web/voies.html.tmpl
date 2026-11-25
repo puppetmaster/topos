@@ -23,7 +23,7 @@
     {{range .Routes}}
     <li class="row" data-name="{{.Name}}" data-num="{{.Num}}" data-sector="{{.SectorKey}}" data-grade="{{.Grade}}" data-rank="{{.Rank}}" data-opener="{{.Openers}}" data-band="{{.Band}}">
       <a href="{{$.Root}}{{.Sector.URL}}#{{.ID}}">
-        <span class="row-name">{{.Name}}</span>
+        <span class="row-name">{{.Name}}{{if .Warn}} {{template "warnsign" $.Labels.warning}}{{end}}</span>
         <span class="row-sector">{{.SectorLabel}} · {{.Num}}</span>
         <span class="row-opener">{{.Openers}}</span>
         {{template "gradebadge" .}}

@@ -19,6 +19,10 @@ colors:
   background: "#ffffff"
   accent: "#1f6fb5"
   badge: "#8e1b1b"     # pastille de date sur la couverture
+  # Interdictions et avertissements (`warning:` d'un site, secteur ou voie) :
+  # fond des bandeaux et du sens interdit, texte blanc dessus. Contraste avec le
+  # blanc : 4,5 au moins (WCAG AA), sinon le thème est refusé.
+  warning: "#b3001b"
   # Une couleur par bande de cotation : fond (bg) et texte des pastilles.
   # Forme courte possible : "5": "#008000" (texte noir ou blanc choisi
   # automatiquement selon le contraste).

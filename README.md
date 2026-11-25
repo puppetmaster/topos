@@ -288,6 +288,34 @@ mon-topo/
   `panorama: {image, caption}` (chemin relatif au dossier du site), `sectors:` (ordre des secteurs). Le slug du site est
   le nom du dossier (`a-z`, `0-9`, `-` ; `assets`, `images` et `secteurs` sont réservés). Les slugs de secteur sont
   uniques dans un site ; deux sites peuvent avoir un secteur de même slug.
+- **Interdictions et avertissements** : `warning: "texte"` (facultatif) sur un site (`site.yaml`), un secteur ou une voie.
+  Une phrase de 200 caractères au plus, sur une ligne, sans caractère de contrôle, Markdown en ligne permis comme dans
+  les légendes (pas de bloc) ; à guillemeter dès qu'elle contient « : ». Pas de date structurée et **aucune logique de
+  date** : un avertissement écrit est toujours affiché, c'est à l'auteur de le retirer. Absent ou vide : rien, rendu
+  inchangé. Un topo hérité (site implicite) n'a pas de `warning` de site (`topo.yaml` le refuse) : mettez-le sur les
+  secteurs.
+  ```yaml
+  name: Ultime atome
+  warning: "Secteur interdit du 15/02 au 15/06 pour cause de nidification."   # tout le secteur
+  routes:
+    - num: "11"
+      name: Conduite à gauche
+      warning: Escalade interdite du 15/02 au 15/06.                          # cette voie
+  ```
+  **Cumul** (une seule implémentation, `internal/render`, pour le PDF et le site) : la page d'un secteur affiche
+  l'avertissement du site, celui du secteur, puis ceux des voies regroupés par texte identique (« Voies 11, 12 : … »,
+  « Voie 11 : … »), sans répéter un texte déjà affiché à un niveau supérieur. **PDF** : bandeau rouge plein, texte blanc
+  gras de 11 pt (A4) avec un sens interdit dessiné et le mot « Attention » (lisible en noir et blanc), en haut de chaque
+  page de photo et de la page de liste, la photo se réduisant pour lui laisser la place ; les voies concernées (toutes
+  si le secteur ou le site l'est) ont un petit sens interdit accolé à leur pastille, celles qui ont leur propre
+  avertissement un liseré rouge autour du tracé et leur texte en rouge dans la liste ; symbole aussi sur la page
+  d'ouverture du site, dans les tables de secteurs et dans l'index. **Site** : bandeau `role="note"` en haut de la
+  page (visible sans JavaScript, contraste AA en clair et en sombre, imprimé), mêmes marques sur les pastilles, les
+  tracés, la liste (donc l'infobulle), l'index des voies et les cartes de secteur et de site. **Éditeur** : champ
+  « Interdiction / avertissement » dans la fiche de la voie, l'onglet Secteur et la page Site, sens interdit sur la
+  liste des voies, les pastilles de la photo et les cartes de l'accueil. La couleur est `colors.warning` du thème
+  (défaut `#b3001b` ; refusée si son contraste avec le texte blanc est inférieur à 4,5 ; absente d'un thème ancien :
+  couleur par défaut).
 - **Format hérité** (`sectors/` à la racine, pas de `sites/`) : toujours lu, comme un site implicite (nom = titre du
   topo, `location`, `panorama` et `sectors` de `topo.yaml`). `topo migrate <dir>` le convertit ; mélanger les deux
   formats (`sites/` avec des sites et `sectors/` avec des secteurs) est refusé.

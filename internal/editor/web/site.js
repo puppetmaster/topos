@@ -25,7 +25,7 @@ PAGES['_site'] = async function sitePage(slug) {
   const implicit = () => meta.implicit;
 
   const formFrom = m => ({
-    name: m.name, description: m.description || '', approach: m.approach || '',
+    name: m.name, description: m.description || '', approach: m.approach || '', warning: m.warning || '',
     lat: m.location ? String(m.location.lat) : '', lon: m.location ? String(m.location.lon) : '',
     panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
   });
@@ -101,7 +101,10 @@ PAGES['_site'] = async function sitePage(slug) {
         : textField('name', 'Nom du site', { max: lim.name, note: 'Renommer le site ne change pas son dossier ni son adresse (sites/' + meta.slug + '/).' }),
       implicit()
         ? h('div', null, fld('Accès', h('input', { type: 'text', disabled: true })), convertNote())
-        : textField('approach', 'Accès', { max: lim.approach, placeholder: 'ex. 5 min depuis le parking du Moulin', note: 'Marche d\'approche, parking : affiché sur la page du site et dans le PDF.' }));
+        : textField('approach', 'Accès', { max: lim.approach, placeholder: 'ex. 5 min depuis le parking du Moulin', note: 'Marche d\'approche, parking : affiché sur la page du site et dans le PDF.' }),
+      implicit()
+        ? h('div', null, fld('Interdiction / avertissement', h('input', { type: 'text', disabled: true })), h('p', { class: 'note' }, 'Un topo au format hérité n\'a pas de site.yaml : l\'avertissement du site est disponible après la conversion. Écrivez-le en attendant sur le secteur.'))
+        : textField('warning', 'Interdiction / avertissement', { max: lim.warning, placeholder: 'ex. Falaise fermée pour travaux jusqu\'au 30/06.', note: 'Affiché en rouge dans le PDF et le site, en haut de chaque secteur. Vaut pour tout le site.' }));
   }
   function locationCard() {
     const mk = (key, label, ph) => {
@@ -271,7 +274,7 @@ PAGES['_site'] = async function sitePage(slug) {
   // Contenu de la page tel qu'envoyé à l'enregistrement (sans la date) : sert aussi à l'aperçu PDF du brouillon.
   function draftBody() {
     return {
-      name: F.name, description: F.description, approach: F.approach,
+      name: F.name, description: F.description, approach: F.approach, warning: F.warning,
       location: F.lat.trim() !== '' ? { lat: parseCoord(F.lat), lon: parseCoord(F.lon) } : null,
       panorama: F.panoImage ? { image: F.panoImage, caption: F.panoCaption } : null,
     };

@@ -59,6 +59,12 @@ type routeJSON struct {
 	Openers     []string `json:"openers"`
 	Status      string   `json:"status"`
 	Length      int      `json:"length"`
+	// Warning : interdiction ou avertissement propre à la voie. À l'enregistrement,
+	// absent (ou null) = inchangé, "" = retiré ; la lecture le renvoie toujours.
+	// Warned (lecture seule) : la voie est concernée par un avertissement, le sien
+	// ou celui de son secteur ou de son site.
+	Warning *string `json:"warning"`
+	Warned  bool    `json:"warned"`
 	// Pitches : longueurs (grandes voies). À l'enregistrement, absent = inchangé,
 	// liste vide = longueurs retirées.
 	Pitches []pitchJSON `json:"pitches"`
@@ -117,13 +123,17 @@ type photoJSON struct {
 }
 
 type sectorJSON struct {
-	Site          string      `json:"site"` // slug du site (un topo hérité a un site implicite)
-	Slug          string      `json:"slug"`
-	File          string      `json:"file"` // nom du fichier YAML (non renommé avec le secteur)
-	Name          string      `json:"name"`
-	Description   string      `json:"description"`
-	Approach      string      `json:"approach"`
-	Orientation   string      `json:"orientation"`
+	Site        string `json:"site"` // slug du site (un topo hérité a un site implicite)
+	Slug        string `json:"slug"`
+	File        string `json:"file"` // nom du fichier YAML (non renommé avec le secteur)
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Approach    string `json:"approach"`
+	Orientation string `json:"orientation"`
+	// Warning : avertissement du secteur ; SiteWarning (lecture seule) : celui de
+	// son site, pour que l'éditeur marque les voies concernées.
+	Warning       string      `json:"warning"`
+	SiteWarning   string      `json:"site_warning"`
 	MTime         int64       `json:"mtime,string"`
 	Photos        []photoJSON `json:"photos"`
 	Illustrations []illJSON   `json:"illustrations"`
@@ -198,6 +208,8 @@ func (s *Server) handleTopo(w http.ResponseWriter, r *http.Request) {
 		Drawn  int    `json:"drawn"`
 		Photos int    `json:"photos"`
 		Cover  string `json:"cover"`
+		// Warn : un avertissement touche le secteur (site, secteur ou voie).
+		Warn bool `json:"warn"`
 	}
 	type siteEntry struct {
 		Slug     string `json:"slug"`
@@ -208,13 +220,14 @@ func (s *Server) handleTopo(w http.ResponseWriter, r *http.Request) {
 		Drawn    int    `json:"drawn"`
 		Photos   int    `json:"photos"`
 		Sectors  []sec  `json:"sectors"`
+		Warn     bool   `json:"warn"` // un avertissement touche le site
 	}
 	secs := []sec{}
 	sites := []siteEntry{}
 	for _, st := range t.Sites {
-		se := siteEntry{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: s.siteMTime(st), Sectors: []sec{}}
+		se := siteEntry{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: s.siteMTime(st), Sectors: []sec{}, Warn: render.SiteHasWarning(st)}
 		for _, x := range st.Sectors {
-			e := sec{Site: st.Slug, Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Photos: len(x.Photos)}
+			e := sec{Site: st.Slug, Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Photos: len(x.Photos), Warn: render.SectorHasWarning(st, x)}
 			for _, rt := range x.Routes {
 				if rt.Line != nil && len(rt.Line.Points) >= 2 {
 					e.Drawn++
@@ -342,7 +355,7 @@ func urlEscape(s string) string {
 func (s *Server) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec *model.Sector) sectorJSON {
 	st, _ := os.Stat(sec.Path)
 	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Name: sec.Name, Description: sec.Description,
-		Approach: sec.Approach, Orientation: sec.Orientation,
+		Approach: sec.Approach, Orientation: sec.Orientation, Warning: sec.Warning, SiteWarning: site.Warning,
 		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
 	if st != nil {
 		v.MTime = st.ModTime().UnixNano()
@@ -362,7 +375,9 @@ func (s *Server) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, se
 	}
 	for i, r := range sec.Routes {
 		g := gradeInfo(t, th, r.Grade)
+		warning := r.Warning
 		rj := routeJSON{
+			Warning: &warning, Warned: render.RouteWarned(site, sec, r),
 			Orig: i, Num: r.Num, Name: r.Name, Grade: r.Grade, Description: r.Description,
 			Openers: append([]string{}, r.Openers...), Status: r.Status, Length: r.Length, Pitches: []pitchJSON{},
 			Band: g.Band, Color: g.Color, Text: g.Text,
@@ -434,6 +449,7 @@ type saveRequest struct {
 	Description string          `json:"description"`
 	Approach    *string         `json:"approach"`    // absent = inchangé
 	Orientation *string         `json:"orientation"` // absent = inchangé
+	Warning     *string         `json:"warning"`     // absent = inchangé, "" = retiré
 	Routes      []routeJSON     `json:"routes"`
 	Photos      []photoSaveJSON `json:"photos"`
 	// PhotoOrder : photos à garder, dans l'ordre ; une photo absente est retirée
@@ -460,6 +476,16 @@ func oneLine(what, v string, max int) error {
 		return fmt.Errorf("%s : une seule ligne", what)
 	}
 	return nil
+}
+
+// checkWarning valide le texte d'un avertissement (une seule ligne, MaxWarningLen
+// caractères, sans caractère de contrôle) et le renvoie nettoyé ; erreur *badRequest.
+func checkWarning(what, v string) (string, error) {
+	v = strings.TrimSpace(v)
+	if err := model.ValidWarning(v); err != nil {
+		return "", badReqf("%s : %v", what, err)
+	}
+	return v, nil
 }
 
 // referenceEdits valide les références envoyées par l'éditeur : photo connue,
@@ -608,6 +634,13 @@ func (s *Server) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) 
 		o := strings.TrimSpace(*req.Orientation)
 		edit.Orientation = &o
 	}
+	if req.Warning != nil {
+		w, err := checkWarning("avertissement du secteur", *req.Warning)
+		if err != nil {
+			return edit, err
+		}
+		edit.Warning = &w
+	}
 	if req.Illustrations != nil {
 		list := []model.IllustrationEdit{}
 		if len(*req.Illustrations) > 200 {
@@ -633,7 +666,15 @@ func (s *Server) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) 
 		default:
 			return edit, badReqf("voie %q : statut %q inconnu", rj.Num, rj.Status)
 		}
-		re := model.RouteEdit{Orig: rj.Orig, Route: model.Route{
+		var warnText *string
+		if rj.Warning != nil {
+			w, err := checkWarning(fmt.Sprintf("voie %q : avertissement", rj.Num), *rj.Warning)
+			if err != nil {
+				return edit, err
+			}
+			warnText = &w
+		}
+		re := model.RouteEdit{WarningText: warnText, Orig: rj.Orig, Route: model.Route{
 			Num: strings.TrimSpace(rj.Num), Name: strings.TrimSpace(rj.Name), Grade: strings.TrimSpace(rj.Grade),
 			Description: rj.Description, Openers: rj.Openers, Status: rj.Status, Length: rj.Length,
 		}}

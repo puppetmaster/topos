@@ -8,7 +8,7 @@
 {{with .Sector}}
 <main id="main" class="wrap wide" data-see-in-list="{{$.Labels.see_in_list}}">
   {{if .BelaySprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.BelaySprite}}</svg>{{end}}{{if $.Multi}}
-  {{template "breadcrumb" $}}{{end}}
+  {{template "breadcrumb" $}}{{end}}{{with .Banner}}{{template "warnbanner" .}}{{end}}
   <header class="sector-head">
     <h1>{{.Name}}</h1>
     <p class="meta">{{.NumRoutes}} {{$.Labels.routes}}{{if .Orientation}} · {{$.Labels.orientation}} {{.Orientation}}{{end}}{{if .Approach}} · {{$.Labels.approach}} : {{.Approach}}{{end}}</p>
@@ -25,14 +25,14 @@
     <div class="photo-wrap{{$p.OverlayClass}}" style="aspect-ratio:{{$p.Image.W}} / {{$p.Image.H}};--grade-scale:{{$p.Scale $p.GradeScale}};--badge-scale:{{$p.Scale $p.BadgeScale}}">
       <img src="{{rel $.Root $p.Image.Src}}" srcset="{{relset $.Root $p.Image.Srcset}}" sizes="(min-width: 1250px) 1200px, 100vw" width="{{$p.Image.W}}" height="{{$p.Image.H}}" alt="{{$p.Image.Alt}}"{{if gt $i 0}} loading="lazy"{{else}} fetchpriority="high"{{end}}>
       <svg class="overlay" viewBox="0 0 {{$p.VBW}} {{$p.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        {{range $p.Lines}}<g class="line" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path class="halo{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/><path class="stroke{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/><path class="hit" d="{{.Path}}"/></g>
+        {{range $p.Lines}}<g class="line{{if .WarnOwn}} warn{{end}}" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path class="halo{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/><path class="stroke{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/><path class="hit" d="{{.Path}}"/></g>
         {{if .NamePath}}<g class="name-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path id="name-{{.RouteID}}" class="name-path" d="{{.NamePath}}"/><text font-size="{{printf "%.2f" .NameFont}}"><textPath href="#name-{{.RouteID}}" startOffset="50%" text-anchor="middle">{{.NameText}}</textPath></text></g>{{end}}
         {{end}}
       </svg>
       {{range $p.Lines}}<span class="grade-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .GradePos.X}}%;top:{{pct .GradePos.Y}}%;--c:{{.Color}}" aria-hidden="true">{{.Grade}}</span>
       {{end}}
       {{range $p.Lines}}{{$l := .}}{{range .Relays}}<svg class="relay" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" data-belay="{{.Type}}" style="left:{{pct .X}}%;top:{{pct .Y}}%" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}
-      <a class="badge" href="#{{.RouteID}}" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}}" aria-label="{{$.Labels.route}} {{.Num}} — {{.Label}}">{{.Num}}</a>
+      <a class="badge" href="#{{.RouteID}}" data-route="{{.RouteID}}" data-band="{{.Band}}"{{if .Warned}} data-warn="{{.WarnSide}}"{{end}} style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}}" aria-label="{{$.Labels.route}} {{.Num}} — {{.Label}}{{if .Warned}} — {{$.Labels.warning}}{{end}}">{{.Num}}</a>
       {{end}}
     </div>
     {{if $p.Legend}}<ul class="belay-legend" aria-label="{{$.Labels.belay_legend}}">{{range $p.Legend}}<li><svg class="belay-sym" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{.Label}}</li>{{end}}</ul>{{end}}
@@ -46,10 +46,10 @@
     {{range .Routes}}
     <li class="route{{if .HasLine}} has-line{{end}}{{if eq .Status "project"}} is-project{{end}}{{if eq .Status "closed"}} is-closed{{end}}" id="{{.ID}}" data-route="{{.ID}}" data-band="{{.Band}}" style="--c:{{.Color}};--t:{{.TextColor}}">
       <div class="route-head">
-        <span class="route-num">{{.Num}}</span>
+        <span class="route-num">{{.Num}}</span>{{if .Warn}}{{template "warnsign" $.Labels.warning}}{{end}}
         <h2 class="route-name">{{.Name}}</h2>
         {{template "gradebadge" .}}
-      </div>
+      </div>{{if .WarnText}}<p class="route-warn">{{.WarnText}}</p>{{end}}
       {{if .Desc}}<p class="route-desc">{{.Desc}}</p>{{end}}
       <p class="route-foot">{{if .Meta}}<span class="route-meta">{{.Meta}}</span>{{end}}<span class="route-opener">{{.Openers}}</span></p>
     </li>

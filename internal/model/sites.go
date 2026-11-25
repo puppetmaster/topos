@@ -24,13 +24,15 @@ const (
 	MaxSiteDescription = 64 << 10
 )
 
-var siteKeyOrder = []string{"name", "description", "approach", "location", "panorama", "sectors"}
+var siteKeyOrder = []string{"name", "warning", "description", "approach", "location", "panorama", "sectors"}
 
 // SiteEdit est l'état éditable de site.yaml : tous les champs sont toujours
 // fournis ; une valeur vide retire la clé. `sectors:` n'est pas touché (voir
 // SaveSiteOrder).
 type SiteEdit struct {
 	Name, Description, Approach string
+	// Warning : nil = ne pas toucher à `warning` ; chaîne vide = retirer la clé.
+	Warning *string
 	// Location : nil retire la clé.
 	Location *Location
 	// Panorama : nil retire la clé ; une légende sans image est refusée.
@@ -50,6 +52,11 @@ func (e *SiteEdit) validate() error {
 	}
 	if len(e.Description) > MaxSiteDescription || !utf8.ValidString(e.Description) || strings.ContainsRune(e.Description, 0) {
 		return fmt.Errorf("description : texte invalide ou trop long (%d Ko au plus)", MaxSiteDescription>>10)
+	}
+	if e.Warning != nil {
+		if err := ValidWarning(strings.TrimSpace(*e.Warning)); err != nil {
+			return fmt.Errorf("avertissement : %w", err)
+		}
 	}
 	if e.Location != nil {
 		if err := CheckLocation(e.Location.Lat, e.Location.Lon); err != nil {
@@ -75,6 +82,9 @@ func applySite(topoDir, siteDir string, root *yaml.Node, e SiteEdit) error {
 	}
 	setStr(root, "description", desc, true, siteKeyOrder)
 	setStr(root, "approach", strings.TrimSpace(e.Approach), true, siteKeyOrder)
+	if e.Warning != nil {
+		setStr(root, "warning", strings.TrimSpace(*e.Warning), true, siteKeyOrder)
+	}
 	if e.Location == nil {
 		mapDel(root, "location")
 	} else {

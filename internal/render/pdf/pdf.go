@@ -144,6 +144,7 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 	defer func() { _ = root.Close() }() // rien en attente d'écriture
 	rc.Out = root
 	defer func() { rc.Out = nil }()
+	render.CheckWarningTemplates(rc, "typst/topo.typ")
 	data, err := BuildData(rc)
 	if err != nil {
 		return err
@@ -248,6 +249,26 @@ type Data struct {
 	// seul : data.json est alors celui d'avant les sites). Chaque secteur et
 	// chaque entrée d'index porte le slug de son site ("site").
 	Sites []Site `json:"sites,omitempty"`
+	// Warnings : avertissement du site pour un topo à un seul site (page de
+	// présentation) ; absent sans avertissement, comme les autres champs d'avertissement.
+	Warnings []WarnItem `json:"warnings,omitempty"`
+}
+
+// WarnItem : une ligne de bandeau d'interdiction. Prefix (« Voies 11, 12 », texte
+// brut) est vide pour un site ou un secteur ; Text est du balisage Typst.
+type WarnItem struct {
+	Scope  string `json:"scope"`
+	Prefix string `json:"prefix,omitempty"`
+	Text   string `json:"text"`
+}
+
+// warnItems convertit les avertissements d'un secteur pour le gabarit.
+func warnItems(items []render.WarningItem, lang string) []WarnItem {
+	var out []WarnItem
+	for _, w := range items {
+		out = append(out, WarnItem{Scope: w.Scope, Prefix: w.Prefix(lang), Text: mdtypst.Inline(w.Text)})
+	}
+	return out
 }
 
 // Site : un site d'un topo à plusieurs sites, avec l'ouverture de ses pages.
@@ -263,6 +284,10 @@ type Site struct {
 	NumRoutes int    `json:"num_routes"`
 	// Sectors : slugs des secteurs du site (le détail est dans data.sectors).
 	Sectors []string `json:"sectors"`
+	// Warnings : avertissement du site ; Warn : un avertissement touche le site
+	// (le sien, un secteur ou une voie). Absents sans avertissement.
+	Warnings []WarnItem `json:"warnings,omitempty"`
+	Warn     bool       `json:"warn,omitempty"`
 }
 
 // Band : couleur d'une bande de cotation.
@@ -303,6 +328,10 @@ type Sector struct {
 	Photos        []Photo        `json:"photos"`
 	Illustrations []Illustration `json:"illustrations"`
 	Routes        []Route        `json:"routes"`
+	// Warnings : bandeau du secteur (site, secteur, voies regroupées) ; Warn : un
+	// avertissement touche le secteur. Absents sans avertissement.
+	Warnings []WarnItem `json:"warnings,omitempty"`
+	Warn     bool       `json:"warn,omitempty"`
 }
 
 // HistBar : voies d'une bande.
@@ -383,6 +412,12 @@ type Line struct {
 	NamePath   [][2]float64 `json:"name_path,omitempty"`
 	NameSize   float64      `json:"name_size,omitempty"`
 	NameFactor float64      `json:"name_factor,omitempty"`
+	// Warn : la voie est concernée par un avertissement (le sien, celui du secteur
+	// ou du site) ; WarnSide : côté de la pastille où poser le sens interdit.
+	Warn     bool   `json:"warn,omitempty"`
+	WarnSide string `json:"warn_side,omitempty"`
+	// WarnOwn : la voie porte son propre avertissement (liseré rouge du tracé).
+	WarnOwn bool `json:"warn_own,omitempty"`
 }
 
 // Route voie ; Desc est du balisage Typst (Markdown converti), le reste du texte brut.
@@ -397,6 +432,10 @@ type Route struct {
 	Openers string `json:"openers"`
 	Meta    string `json:"meta"`
 	Status  string `json:"status"`
+	// Warn : voie concernée par un avertissement (le sien, celui du secteur ou du
+	// site) ; WarnText : son avertissement propre (balisage Typst). Absents sinon.
+	Warn     bool   `json:"warn,omitempty"`
+	WarnText string `json:"warn_text,omitempty"`
 }
 
 // IndexEntry : ligne de l'index alphabétique.
@@ -411,6 +450,8 @@ type IndexEntry struct {
 	// Site, Key : voir Sector (topo à plusieurs sites seulement).
 	Site string `json:"site,omitempty"`
 	Key  string `json:"key,omitempty"`
+	// Warn : voie concernée par un avertissement.
+	Warn bool `json:"warn,omitempty"`
 }
 
 // BuildData prépare les images et le modèle résolu pour Typst.
@@ -477,6 +518,13 @@ func BuildData(rc *render.Context) (*Data, error) {
 			"background": rc.Theme.Colors.Background, "accent": rc.Theme.Colors.Accent, "badge": rc.Theme.Colors.Badge,
 		},
 	}
+	if anyWarning(t) { // rien n'est ajouté à data.json sans avertissement
+		d.Colors["warning"] = rc.Theme.WarningColor()
+		d.Labels["warning"] = render.WarningLabels(t.Lang)["warning"]
+		if !multi {
+			d.Warnings = warnItems(render.SiteWarnings(t.Sites[0]), t.Lang)
+		}
+	}
 	if multi { // libellés propres aux topos à plusieurs sites (data.json d'un seul site : inchangé)
 		for k, v := range multiLabels(t.Lang) {
 			d.Labels[k] = v
@@ -527,6 +575,8 @@ func BuildData(rc *render.Context) (*Data, error) {
 				Name: st.Name, Slug: st.Slug, Description: mdtypst.Blocks(st.Description), Approach: mdtypst.Inline(st.Approach),
 				NumRoutes: st.NumRoutes(), Sectors: []string{},
 			}
+			ds0.Warnings = warnItems(render.SiteWarnings(st), t.Lang)
+			ds0.Warn = render.SiteHasWarning(st)
 			if loc := st.Location; loc != nil {
 				ds0.Position = fmt.Sprintf("%.5f, %.5f", loc.Lat, loc.Lon)
 				ds0.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", loc.Lat, loc.Lon, loc.Lat, loc.Lon)
@@ -549,6 +599,8 @@ func BuildData(rc *render.Context) (*Data, error) {
 				Approach: mdtypst.Inline(s.Approach), Orientation: s.Orientation, NumRoutes: len(s.Routes),
 				Histogram: []HistBar{}, Photos: []Photo{}, Illustrations: []Illustration{}, Routes: []Route{},
 			}
+			ds.Warnings = warnItems(render.SectorWarnings(st, s), t.Lang)
+			ds.Warn = render.SectorHasWarning(st, s)
 			imgPrefix := s.Slug // nom des images : unique dans le document
 			if multi {
 				ds.Site, ds.Key = st.Slug, st.Slug+"-"+s.Slug
@@ -593,6 +645,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 					for _, r := range lv.Relays {
 						l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
 					}
+					l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
 					if lv.NameText != "" && len(lv.NamePath) >= 2 {
 						l.NameText, l.NameFactor = lv.NameText, lv.NameFactor
 						l.NameSize = render.NameFontSize * lv.NameScale / lv.NameFactor
@@ -626,8 +679,12 @@ func BuildData(rc *render.Context) (*Data, error) {
 					Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
 					Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status,
 				}
+				dr.Warn = render.RouteWarned(st, s, r)
+				if w := render.WarningText(r.Warning); w != "" {
+					dr.WarnText = mdtypst.Inline(w)
+				}
 				ds.Routes = append(ds.Routes, dr)
-				d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key})
+				d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, dr.Warn})
 			}
 			d.Sectors = append(d.Sectors, ds)
 		}
@@ -648,6 +705,16 @@ func BuildData(rc *render.Context) (*Data, error) {
 		}
 	}
 	return d, nil
+}
+
+// anyWarning indique qu'un site, un secteur ou une voie du topo porte un avertissement.
+func anyWarning(t *model.Topo) bool {
+	for _, st := range t.Sites {
+		if render.SiteHasWarning(st) {
+			return true
+		}
+	}
+	return false
 }
 
 func meta(r *model.Route) string {

@@ -28,4 +28,8 @@
 </footer>
 {{end}}
 
+{{define "warnbanner"}}<div class="warning" role="note" aria-label="{{.Label}}"><span class="warn-sign" aria-hidden="true"></span><div class="warn-body"><strong class="warn-word">{{.Label}}</strong><ul>{{range .Items}}<li>{{if .Prefix}}<strong>{{.Prefix}} :</strong> {{end}}{{.Text}}</li>{{end}}</ul></div></div>{{end}}
+
+{{define "warnsign"}}<span class="warn-sign" role="img" aria-label="{{.}}" title="{{.}}"></span>{{end}}
+
 {{define "gradebadge"}}<span class="grade" style="--c:{{.Color}};--t:{{.TextColor}}">{{.Grade}}</span>{{end}}

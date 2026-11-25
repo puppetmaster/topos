@@ -70,6 +70,9 @@ type RouteEdit struct {
 	// longueurs du YAML, commentaires compris, sont conservées) ; liste vide =
 	// retirer la clé.
 	PitchList *[]PitchEdit `json:"-"`
+	// WarningText : nil = ne pas toucher à `warning` (un client qui ignore le
+	// champ ne l'efface pas) ; chaîne vide = retirer la clé. Prime sur Route.Warning.
+	WarningText *string `json:"-"`
 }
 
 // PitchEdit est une longueur à écrire. Orig est sa position dans la liste
@@ -100,9 +103,10 @@ type SectorEdit struct {
 	Name        string      `json:"name"`
 	Description string      `json:"description"`
 	Routes      []RouteEdit `json:"routes"`
-	// Approach, Orientation : nil = ne pas toucher ; chaîne vide = retirer la clé.
+	// Approach, Orientation, Warning : nil = ne pas toucher ; chaîne vide = retirer la clé.
 	Approach    *string `json:"approach,omitempty"`
 	Orientation *string `json:"orientation,omitempty"`
+	Warning     *string `json:"warning,omitempty"`
 	// Photos : modifications à écrire, par photo. Nil = ne rien toucher ; une
 	// photo absente de la liste n'est pas modifiée.
 	Photos []PhotoEdit `json:"photos,omitempty"`
@@ -140,8 +144,8 @@ type RefEdit struct {
 }
 
 var (
-	sectorKeyOrder = []string{"name", "description", "approach", "orientation", "photos", "illustrations", "routes"}
-	routeKeyOrder  = []string{"num", "name", "grade", "description", "openers", "status", "length", "pitches", "line"}
+	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "photos", "illustrations", "routes"}
+	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line"}
 	lineKeyOrder   = []string{"photo", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references"}
 	illKeyOrder    = []string{"file", "caption", "credit"}
@@ -335,6 +339,13 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 	if e.Orientation != nil {
 		setStr(root, "orientation", strings.TrimSpace(*e.Orientation), true, sectorKeyOrder)
 	}
+	if e.Warning != nil {
+		w := strings.TrimSpace(*e.Warning)
+		if err := ValidWarning(w); err != nil {
+			return fmt.Errorf("warning du secteur : %w", err)
+		}
+		setStr(root, "warning", w, true, sectorKeyOrder)
+	}
 	if err := applyPhotos(root, e.Photos); err != nil {
 		return err
 	}
@@ -370,6 +381,13 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 		}
 		if err := applyRoute(n, re.Route, nphotos); err != nil {
 			return fmt.Errorf("voie %q : %w", re.Num, err)
+		}
+		if re.WarningText != nil {
+			w := strings.TrimSpace(*re.WarningText)
+			if err := ValidWarning(w); err != nil {
+				return fmt.Errorf("voie %q : warning : %w", re.Num, err)
+			}
+			setStr(n, "warning", w, true, routeKeyOrder)
 		}
 		if re.PitchList != nil {
 			if err := applyPitches(n, *re.PitchList); err != nil {

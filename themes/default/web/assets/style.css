@@ -17,6 +17,8 @@
   --radius: 14px;
   --gutter: clamp(1rem, 4vw, 2rem);
   --halo: #fff;
+  --warning: #b3001b;          /* fond des interdictions (thème : colors.warning), texte blanc dessus */
+  --warn-ink: var(--warning);  /* texte d'avertissement sur fond de page */
   --font-title: "Kalam", "Comic Sans MS", cursive;
   --font-body: "Open Sans", system-ui, sans-serif;
   color-scheme: light dark;
@@ -25,6 +27,7 @@
   :root {
     --bg: #14161a; --surface: #1d2026; --fg: #ececec; --muted: #a0a4ab; --border: #2c3038;
     --link: #7ab8f0; --shadow: 0 1px 3px rgb(0 0 0 / .5); --halo: #101216;
+    --warn-ink: color-mix(in srgb, var(--warning) 45%, #fff);
   }
 }
 
@@ -219,3 +222,29 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .6
 .route-tip .route-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; font-size: .88rem; }
 .route-tip .route-foot { flex-wrap: wrap; font-size: .8rem; }
 .route-tip-go { display: inline-block; margin-top: .35rem; font-size: .82rem; }
+
+/* Interdictions et avertissements (`warning:` d'un site, secteur ou voie) : bandeau rouge plein, texte blanc gras
+   (contraste AA vérifié par le thème), sens interdit dessiné en CSS (disque + barre : ni image ni police). Le mot
+   « Attention » et le symbole portent le sens, pas la couleur seule. */
+.warn-sign { display: inline-block; flex: none; width: 1.2em; height: 1.2em; vertical-align: -.22em; border-radius: 50%; background: linear-gradient(#fff, #fff) center / 62% 20% no-repeat, var(--warning); box-shadow: 0 0 0 .09em #fff; }
+.warning { display: flex; align-items: center; gap: 1rem; margin: 0 0 1.25rem; padding: .8rem 1.1rem; background: var(--warning); color: #fff; border-radius: var(--radius); font-weight: 700; font-size: 1.05rem; line-height: 1.4; box-shadow: var(--shadow); }
+.warning .warn-sign { width: 2.6rem; height: 2.6rem; box-shadow: 0 0 0 3px #fff; vertical-align: baseline; }
+.warning .warn-word { display: block; font-size: .82rem; letter-spacing: .08em; text-transform: uppercase; }
+.warning ul { list-style: none; margin: .1rem 0 0; padding: 0; }
+.warning li + li { margin-top: .2rem; }
+.warning a { color: #fff; }
+.route-warn { margin: .3rem 0 0; color: var(--warn-ink); font-weight: 700; font-size: .93rem; }
+.route-head .warn-sign { align-self: center; }
+.card-warn { display: inline-flex; align-items: center; gap: .4em; margin-top: .35rem; color: var(--warn-ink); font-weight: 700; font-size: .88rem; }
+.card-body .card-warn { display: flex; }
+.row-name .warn-sign { width: 1.05em; height: 1.05em; margin-left: .25em; }
+/* tracé de voie concernée : liseré rouge à la place du halo blanc ; sens interdit accolé à la pastille (côté choisi par le générateur) */
+.line.warn .halo { stroke: var(--warning); stroke-width: 8.5px; }
+.badge { --bs: calc(clamp(18px, 2.7cqw, 30px) * var(--badge-scale, 1)); }
+.badge[data-warn]::after { content: ""; position: absolute; width: calc(var(--bs) * .84); height: calc(var(--bs) * .84); border-radius: 50%; background: linear-gradient(#fff, #fff) center / 62% 20% no-repeat, var(--warning); box-shadow: 0 0 0 1.5px #fff; pointer-events: none; }
+.badge[data-warn="r"]::after { left: calc(100% + 4px); top: 50%; margin-top: calc(var(--bs) * -.42); }
+.badge[data-warn="l"]::after { right: calc(100% + 4px); top: 50%; margin-top: calc(var(--bs) * -.42); }
+.badge[data-warn="t"]::after { bottom: calc(100% + 4px); left: 50%; margin-left: calc(var(--bs) * -.42); }
+.badge[data-warn="b"]::after { top: calc(100% + 4px); left: 50%; margin-left: calc(var(--bs) * -.42); }
+@media (max-width: 30rem) { .warning { gap: .75rem; padding: .7rem .85rem; font-size: 1rem; } .warning .warn-sign { width: 2.1rem; height: 2.1rem; } }
+@media print { .warning { box-shadow: none; break-inside: avoid; } }

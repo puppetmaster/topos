@@ -63,6 +63,15 @@ type LineView struct {
 	// GradeScale, BadgeScale : facteurs effectifs (thème × photo) de la taille
 	// des cotations et des pastilles numérotées.
 	GradeScale, BadgeScale float64
+	// Warned : la voie est concernée par un avertissement (le sien, celui du
+	// secteur ou du site). WarnSide : côté de la pastille où poser le petit sens
+	// interdit (SideRight…), vide si Warned est faux.
+	Warned   bool
+	WarnSide string
+	// WarnOwn : la voie porte elle-même un `warning` (le tracé reçoit alors un
+	// liseré rouge ; les voies concernées par le seul avertissement de leur secteur
+	// ou de leur site n'ont que le sens interdit, pour ne pas noyer la photo).
+	WarnOwn bool
 }
 
 // Scales : facteurs effectifs de taille du texte d'une photo (thème × photo ;
@@ -109,6 +118,9 @@ type LineInput struct {
 	Belays       []model.Belay
 	Top          string
 	DefaultBelay string
+	// Warn : la voie est concernée par un avertissement (voir RouteWarned) ; Layout
+	// choisit alors le côté de sa pastille où poser le sens interdit.
+	Warn bool
 }
 
 // Relay : un relais et son type (identifiant de internal/belay).
@@ -195,6 +207,8 @@ type LineGeom struct {
 	NameFactor, GradeScale, BadgeScale float64
 	// Relays : voir LineView.
 	Relays []Relay
+	// WarnSide : voir LineView ("" sans avertissement).
+	WarnSide string
 }
 
 // GeomNodes convertit les nœuds du modèle en nœuds de géométrie. Un type
@@ -236,6 +250,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	var views []LineView
 	var fixed []bool // cotation placée à la main (grade_pos) ?
 	var idx []int
+	var warned []bool
 	var obs []box // encombrement des noms écrits le long des tracés
 	for i, l := range in {
 		if len(l.Points) < 2 {
@@ -264,13 +279,15 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		views = append(views, lv)
 		obs = append(obs, nameAlong(&views[len(views)-1], l, aspect, sc.Name*one(l.NameSize))...)
 		fixed = append(fixed, l.GradePos != nil)
+		warned = append(warned, l.Warn)
 		idx = append(idx, i)
 	}
-	placeGrades(views, fixed, aspect, obs, sc)
+	sides, marks := placeWarnMarks(views, warned, aspect, obs, sc)
+	placeGrades(views, fixed, aspect, append(obs, marks...), sc)
 	for k, lv := range views {
 		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Grade: lv.Grade, GradePos: lv.GradePos,
 			NameText: lv.NameText, NamePath: lv.NamePath, NameScale: lv.NameScale, NameFactor: lv.NameFactor,
-			GradeScale: sc.Grade, BadgeScale: sc.Badge, Relays: lv.Relays}
+			GradeScale: sc.Grade, BadgeScale: sc.Badge, Relays: lv.Relays, WarnSide: sides[k]}
 	}
 	return out
 }
@@ -286,6 +303,7 @@ func nameText(r *model.Route) string {
 func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	var routes []*model.Route
 	var in []LineInput
+	st := rc.Topo.SiteOf(s)
 	for _, r := range s.Routes {
 		l := r.Line
 		if l == nil || l.Photo != p.ID || len(l.Points) < 2 {
@@ -294,7 +312,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		routes = append(routes, r)
 		in = append(in, LineInput{Points: l.Points, Nodes: l.Nodes, Label: l.Label, Grade: r.Grade, GradePos: l.GradePos,
 			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize(),
-			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault()})
+			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault(), Warn: RouteWarned(st, s, r)})
 	}
 	var out []LineView
 	for i, g := range Layout(in, p.Aspect(), PhotoScales(rc.Theme, p)) {
@@ -312,6 +330,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
 		}
 		lv.Relays = g.Relays
+		lv.Warned, lv.WarnSide, lv.WarnOwn = g.WarnSide != "", g.WarnSide, WarningText(r.Warning) != ""
 		out = append(out, lv)
 	}
 	return out

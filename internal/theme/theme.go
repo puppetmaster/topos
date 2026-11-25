@@ -91,12 +91,32 @@ func (t *Theme) BelayDefault() string {
 
 // Colors : couleurs du thème.
 type Colors struct {
-	Text       string               `yaml:"text"`
-	Muted      string               `yaml:"muted"`
-	Background string               `yaml:"background"`
-	Accent     string               `yaml:"accent"`
-	Badge      string               `yaml:"badge"`
-	Bands      map[string]BandStyle `yaml:"bands"`
+	Text       string `yaml:"text"`
+	Muted      string `yaml:"muted"`
+	Background string `yaml:"background"`
+	Accent     string `yaml:"accent"`
+	Badge      string `yaml:"badge"`
+	// Warning : fond des bandeaux d'interdiction et du sens interdit (texte blanc
+	// dessus). Vide : DefaultWarning. Le contraste avec le blanc doit atteindre
+	// WarningMinContrast (WCAG AA).
+	Warning string               `yaml:"warning"`
+	Bands   map[string]BandStyle `yaml:"bands"`
+}
+
+// DefaultWarning est la couleur des avertissements quand le thème n'en donne pas
+// (thèmes locaux anciens) : un rouge dont le contraste avec le blanc dépasse 7.
+const DefaultWarning = "#b3001b"
+
+// WarningMinContrast : contraste minimal (WCAG AA, texte normal) du blanc sur la
+// couleur des avertissements.
+const WarningMinContrast = 4.5
+
+// WarningColor renvoie la couleur des avertissements (DefaultWarning si vide).
+func (t *Theme) WarningColor() string {
+	if t.Colors.Warning == "" {
+		return DefaultWarning
+	}
+	return t.Colors.Warning
 }
 
 // BandStyle : couleurs d'une bande de cotation. Dans theme.yaml on écrit soit
@@ -221,6 +241,18 @@ func (t *Theme) validate() error {
 		*f.v = NormalizeHex(*f.v)
 		if err := color(f.n, *f.v, false); err != nil {
 			return err
+		}
+	}
+	c.Warning = NormalizeHex(c.Warning)
+	if c.Warning != "" {
+		if err := color("warning", c.Warning, false); err != nil {
+			return err
+		}
+		if len(c.Warning) != 7 {
+			return fmt.Errorf("thème : colors.warning %q doit être opaque (#rrggbb)", c.Warning)
+		}
+		if cr := Contrast("#ffffff", c.Warning); cr < WarningMinContrast {
+			return fmt.Errorf("thème : colors.warning %q : contraste %.1f avec le texte blanc, %.1f au moins attendu (WCAG AA)", c.Warning, cr, WarningMinContrast)
 		}
 	}
 	for k, b := range c.Bands {
@@ -355,6 +387,28 @@ func TextOn(hex string) string {
 		return "#111111"
 	}
 	return "#ffffff"
+}
+
+// luminance : luminance relative WCAG d'une couleur hex.
+func luminance(hex string) float64 {
+	r, g, b := parseHex(hex)
+	lin := func(c float64) float64 {
+		c /= 255
+		if c <= 0.03928 {
+			return c / 12.92
+		}
+		return math.Pow((c+0.055)/1.055, 2.4)
+	}
+	return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b)
+}
+
+// Contrast renvoie le rapport de contraste WCAG (1 à 21) entre deux couleurs hex.
+func Contrast(a, b string) float64 {
+	la, lb := luminance(a), luminance(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
 }
 
 func parseHex(h string) (r, g, b float64) {

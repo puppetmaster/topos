@@ -532,7 +532,7 @@ function pickerPage(focus) {
         h('div', { class: 'thumb', style: s.cover ? { backgroundImage: `url("${s.cover}")` } : {} }),
         h('div', { class: 'body' },
           h('h3', null, s.name),
-          h('div', { class: 'meta' }, plural(s.routes, 'voie', 'voies') + ' · ' + plural(s.photos, 'photo', 'photos')),
+          h('div', { class: 'meta' }, plural(s.routes, 'voie', 'voies') + ' · ' + plural(s.photos, 'photo', 'photos'), s.warn ? [' ', warnSign('Interdiction ou avertissement sur ce secteur'), h('span', { class: 'warntxt' }, ' Interdiction')] : null),
           s.routes ? h('div', { class: 'prog' },
             h('div', { class: 'proglabel' }, h('span', null, `${s.drawn}/${s.routes} ${s.routes > 1 ? 'voies tracées' : 'voie tracée'}`), s.drawn < s.routes ? h('span', null, `${s.routes - s.drawn} à tracer`) : h('span', null, '✓')),
             h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Voies tracées', 'aria-valuemin': 0, 'aria-valuemax': s.routes, 'aria-valuenow': s.drawn },
@@ -553,7 +553,7 @@ function pickerPage(focus) {
       h('header', { class: 'sitehead' },
         h('div', { class: 'sitetitle' },
           h('h2', { id: 'sh-' + st.slug }, h('span', { class: 'sitelabel' }, multi ? 'Site' : 'Site d\'escalade'), h('a', { href: siteURL(st.slug), title: 'Page du site : description, accès, position, panorama' }, st.name)),
-          h('p', { class: 'sitestats' }, stats.join(' · '))),
+          h('p', { class: 'sitestats' }, stats.join(' · '), st.warn ? [' · ', warnSign('Interdiction ou avertissement sur ce site'), h('span', { class: 'warntxt' }, ' Interdiction')] : null)),
         h('div', { class: 'siteacts' },
           h('button', { class: 'btn sm', onclick: () => addSector(st) }, '+ Secteur'),
           h('a', { class: 'btn sm', href: siteURL(st.slug) }, 'Modifier le site'),
@@ -606,6 +606,10 @@ function pickerPage(focus) {
   }
 }
 
+// Sens interdit (disque rouge, barre blanche : dessiné en CSS) qui marque une voie, un secteur ou un site concerné
+// par une interdiction ou un avertissement ; le texte alternatif porte le sens, pas la couleur seule.
+const warnSign = (label) => h('span', { class: 'wsign', role: 'img', 'aria-label': label || 'Interdiction ou avertissement', title: label || 'Interdiction ou avertissement' });
+
 // ---------- éditeur ----------
 async function editorPage(site, slug) {
   const API = secAPI(site, slug); // toutes les requêtes du secteur passent par la route de son site
@@ -621,7 +625,7 @@ async function editorPage(site, slug) {
   // ----- état -----
   let uid = 1;
   const S = {
-    site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', photos: data.photos, illustrations: [], routes: [], file: data.file,
+    site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file,
     photoId: null, sel: null, selPts: [], hoverPt: null,
     magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null,
     view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedJSON: '',
@@ -663,6 +667,7 @@ async function editorPage(site, slug) {
   function loadFrom(d) {
     S.name = d.name; S.description = d.description; S.mtime = d.mtime; S.file = d.file;
     S.approach = d.approach || ''; S.orientation = d.orientation || '';
+    S.warning = d.warning || ''; S.siteWarning = d.site_warning || '';
     S.illOrig = new Map(); S.pitchOrig = new Map();
     S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', url: il.url, w: il.w, h: il.h }; });
     S.refOrig = new Map(); S.photos = wrapPhotos(d.photos);
@@ -672,7 +677,7 @@ async function editorPage(site, slug) {
       const id = uid++;
       S.origById.set(id, i);
       grades.set(r.grade, { band: r.band, color: r.color, text: r.text });
-      return { id, num: r.num, name: r.name, grade: r.grade, description: r.description, openers: r.openers, status: r.status, length: r.length, pitches: wrapPitches(r.pitches, S.pitchOrig), band: r.band, color: r.color, text: r.text, line: r.line };
+      return { id, num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers, status: r.status, length: r.length, pitches: wrapPitches(r.pitches, S.pitchOrig), band: r.band, color: r.color, text: r.text, line: r.line };
     });
   }
   loadFrom(data);
@@ -688,10 +693,10 @@ async function editorPage(site, slug) {
     })),
   });
   const payload = () => ({
-    name: S.name, description: S.description, approach: S.approach, orientation: S.orientation,
+    name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning,
     routes: S.routes.map(r => ({
       orig: S.origById.has(r.id) ? S.origById.get(r.id) : -1,
-      num: r.num, name: r.name, grade: r.grade, description: r.description, openers: r.openers,
+      num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers,
       status: r.status, length: r.length || 0, line: r.line,
       pitches: (r.pitches || []).map(pi => ({ orig: S.pitchOrig.has(pi.pid) ? S.pitchOrig.get(pi.pid) : -1, grade: pi.grade, length: pi.length || 0 })),
     })),
@@ -720,10 +725,10 @@ async function editorPage(site, slug) {
   })();
 
   // ----- historique -----
-  const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, routes: S.routes, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
+  const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning, routes: S.routes, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
   function restore(js) {
     const d = JSON.parse(js);
-    S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.routes = d.routes; S.illustrations = d.illustrations;
+    S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.warning = d.warning || ''; S.routes = d.routes; S.illustrations = d.illustrations;
     // le fichier image d'une photo (remplacement) n'est pas annulable : on garde l'actuel
     S.photos = d.photos.map(rp => { const cur = S.photos.find(q => q.id === rp.id); return cur ? { ...rp, file: cur.file, url: cur.url, w: cur.w, h: cur.h } : rp; });
     S.refKey = null;
@@ -830,6 +835,9 @@ async function editorPage(site, slug) {
   el.overlayNote = h('p', { class: 'note', hidden: true }, 'Tracés masqués dans le PDF et le site');
   el.overlayBox = h('div', { class: 'overlaybox' }, h('label', null, 'Superposition : ', el.overlay), el.overlayNote);
   // taille du texte écrit sur les tracés de la photo courante (facteurs, 1 = taille du thème)
+  const WARN_MAX = 200, WARN_COLOR = '#b3001b';
+  const WARN_EXAMPLE = 'ex. Escalade interdite du 15/02 au 15/06.';
+  const WARN_HELP = 'Affiché en rouge dans le PDF et le site.';
   const TEXT_SLIDERS = [['grade', 'Cotations'], ['name', 'Noms'], ['badge', 'Pastilles']];
   el.tsRows = {};
   el.textBox = h('div', { class: 'textbox' }, h('h3', null, 'Taille du texte'),
@@ -856,6 +864,7 @@ async function editorPage(site, slug) {
   el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: 'ex. 5 min depuis le parking', oninput: ev => field(() => { S.approach = ev.target.value; }) });
   el.sorient = h('input', { type: 'text', id: 'f-orientation', maxlength: 40, list: 'orientations', placeholder: 'ex. S, NE…', oninput: ev => field(() => { S.orientation = ev.target.value; }) });
   el.orientList = h('datalist', { id: 'orientations' }, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(v => h('option', { value: v })));
+  el.swarn = h('input', { type: 'text', id: 'f-swarn', maxlength: WARN_MAX, placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-swarn-note', oninput: ev => field(() => { S.warning = ev.target.value; }) });
   el.sdesc = h('textarea', { rows: 3, id: 'f-sdesc', oninput: ev => field(() => { S.description = ev.target.value; }) });
   el.list = h('ul', { id: 'routes', role: 'listbox', 'aria-label': 'Voies' });
   el.form = h('div', { class: 'form' });
@@ -924,6 +933,7 @@ async function editorPage(site, slug) {
   const sectorPanel = [
     h('label', null, 'Nom', el.sname), el.sfile,
     h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach), h('label', null, 'Orientation', el.sorient)),
+    h('label', { class: 'warnfield' }, 'Interdiction / avertissement', el.swarn), h('p', { class: 'note', id: 'f-swarn-note' }, WARN_HELP + ' Vaut pour tout le secteur.'),
     h('label', null, 'Description (Markdown)', el.sdesc), el.overlayBox, el.textBox,
     h('div', { class: 'mgmt' }, h('h3', null, topo.multi ? 'Gestion des secteurs du site' : 'Gestion des secteurs'),
       topo.multi ? h('p', { class: 'note sitelink' }, 'Site : ', h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave()) ev.preventDefault(); } }, siteName())) : null,
@@ -1440,6 +1450,13 @@ async function editorPage(site, slug) {
       g.append(sv('g', { class: 'badge', 'data-badge': r.id },
         sv('circle', { cx: bx, cy: by, r: br, fill: col, stroke: '#fff', 'stroke-width': 2 * k }),
         sv('text', { x: bx, y: by, fill: r.text || unknownBand().text, 'font-size': (String(r.num).length > 2 ? 9 : 12) * k * bsc }, String(r.num))));
+      // voie concernée par une interdiction : petit sens interdit accolé à la pastille (à droite, ou à gauche près du bord)
+      if (warned(r)) {
+        const wr = br * 0.84, wx = bx + br + wr + 2 * k > S.W ? bx - br - wr - 2 * k : bx + br + wr + 2 * k;
+        g.append(sv('g', { class: 'wmark', 'data-wmark': r.id, 'pointer-events': 'none' },
+          sv('circle', { cx: wx, cy: by, r: wr, fill: WARN_COLOR, stroke: '#fff', 'stroke-width': 1.5 * k }),
+          sv('rect', { x: wx - wr * 0.62, y: by - wr * 0.2, width: wr * 1.24, height: wr * 0.4, rx: wr * 0.08, fill: '#fff' })));
+      }
       // cotation écrite sur le tracé : Kalam gras, couleur de la voie, halo blanc (comme le site)
       const gp = gradePosOf(r);
       if (gp) {
@@ -1573,6 +1590,8 @@ async function editorPage(site, slug) {
   }
 
   // ----- liste & formulaire -----
+  // voie concernée par une interdiction : la sienne, celle du secteur ou celle du site
+  function warned(r) { return !!((r.warning || '').trim() || (S.warning || '').trim() || (S.siteWarning || '').trim()); }
   function lineTag(r) {
     if (!r.line || r.line.points.length < 2) return h('span', { class: 'tag noline', title: r.line ? 'tracé incomplet (< 2 points)' : 'pas de tracé' }, r.line ? '1 pt' : '∅ pas de tracé');
     if (r.line.photo !== S.photoId) {
@@ -1596,6 +1615,7 @@ async function editorPage(site, slug) {
     },
       h('span', { class: 'pill', style: { background: r.color, color: r.text } }, r.num),
       h('span', { class: 'nm' }, r.name || '(sans nom)'),
+      warned(r) ? warnSign() : null,
       lineTag(r),
       r.status === 'project' ? h('span', { class: 'tag', title: 'projet' }, 'projet') : null,
       r.status === 'closed' ? h('span', { class: 'tag', title: 'fermée' }, 'fermée') : null,
@@ -1665,6 +1685,8 @@ async function editorPage(site, slug) {
           [['', 'normale'], ['project', 'projet'], ['closed', 'fermée']].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))),
         h('label', null, 'Longueur (m)', h('input', { type: 'number', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }))),
       h('label', null, 'Ouvreurs (séparés par des virgules)', h('input', { type: 'text', value: r.openers.join(', '), oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
+      h('label', { class: 'warnfield' }, 'Interdiction / avertissement', h('input', { type: 'text', id: 'f-warning', maxlength: WARN_MAX, value: r.warning || '', placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-warning-note', oninput: bind('warning') })),
+      h('p', { class: 'note', id: 'f-warning-note' }, WARN_HELP + (S.warning || S.siteWarning ? ' Le secteur ou le site a déjà un avertissement : cette voie le porte aussi.' : '')),
       h('label', null, 'Description', h('textarea', { rows: 3, value: r.description, oninput: bind('description') })),
       r.line ? lineTools(r) : null,
       pitchControls(r),
@@ -1877,7 +1899,7 @@ async function editorPage(site, slug) {
   }
 
   function renderAll() {
-    el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.sorient.value = S.orientation;
+    el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.sorient.value = S.orientation; el.swarn.value = S.warning;
     el.sfile.textContent = `Fichier ${S.file} : renommer le secteur ne change ni ce nom de fichier ni l'adresse /edit/${site}/${slug}.`;
     refSync(); syncOverlay(); syncText(); renderPhotosPanel(); renderIllPanel(); syncSectorSel();
     renderList(); renderForm(); renderSvg(); updateHint(); updateStatus();
@@ -1914,7 +1936,7 @@ async function editorPage(site, slug) {
   }
   function addRoute() {
     pushHistory();
-    const nr = { id: uid++, num: nextNum(), name: 'Nouvelle voie', grade: '', description: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, line: null };
+    const nr = { id: uid++, num: nextNum(), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, line: null };
     applyGrade(nr);
     const i = S.routes.findIndex(r => r.id === S.sel);
     S.routes.splice(i >= 0 ? i + 1 : S.routes.length, 0, nr);
