@@ -6,6 +6,10 @@ Sous-commandes :
   sector  extrait tracés / relais / pastilles / cotations, associe aux voies du CSV,
           écrit sectors/NN-xxx.yaml et un tableau de contrôle (stdout)
 
+Options de `sector` : --nodes (tracés en nœuds à poignées fidèles aux Béziers du SVG, simplifiés par
+tools/shiroa/simplify ; --tol px, --photo-width px), --report rapport.json, --approach, --description-file.
+Options de `photo` : --image-id (n'affiche que cette image : photo sans tracé), --also-ids, --area-rect @Calque.
+
 Exemple (Dernier cri) :
   python3 svg2topo.py photo  --svg dernier-cri-sous-sol-view.svg --keep Fond \
       --area-rect rect2 --width 3423 --out images/dernier-cri.jpg
@@ -23,6 +27,21 @@ Fichier d'overrides (JSON, tout est optionnel) :
   name_on_line    ["12"]                      voies dont le nom est écrit le long du tracé
   missing         {"9": {"name": "?", "grade": "5c", "description": "..."}}   voies sans ligne CSV
   max_points      16
+  Options ajoutées pour Arcenant (toutes facultatives, sans effet si absentes) :
+  pastille_fills  ["#ffffff", "#000000"]      fonds de pastille acceptés (défaut : blanc seulement)
+  project         ["18"]                      voies en projet (status: project, tracé en pointillés)
+  grade           {"15": "?"}                 remplace la cotation du CSV (cotation illisible pour topo)
+  grade_match     {"6": "4a"}                texte de cotation SVG à utiliser pour grade_pos quand plusieurs
+  grade_xy        {"7": [321, 349]}              position de la cotation en unités page du SVG
+  no_grade_pos    ["3"]                       pas de position de cotation pour ces voies
+  route_desc_replace {"11": ["avant", "après"]}  remplace un fragment de la description CSV
+  route_desc_prepend {"11": "**…**"}          texte ajouté en tête de la description de la voie
+  name_auto       true                        nom en le long du tracé si un texte du SVG porte le nom de la voie
+  name_side/name_at {"12": "left"} / {"12": 0.6}  côté et position imposés du nom
+  show_hidden_layers true                     lit aussi les calques masqués (display:none) qui correspondent à --layers
+  join            {"19": ["path19"]}               tracé prolongé par un autre chemin, relié au relais le plus proche (relais intermédiaire)
+  pastille_alias  {"b": "11b"}                texte de pastille à lire comme ce numéro
+  relay_dist_max  45                          distance maximale tracé -> relais (unités affichage, défaut 45)
 Les coordonnées sont normalisées sur la zone d'export (0..1, origine haut-gauche).
 """
 import argparse, csv, json, math, os, re, subprocess, sys, tempfile
@@ -37,16 +56,21 @@ INK = sx.INK
 # ───────────────────────────── zone d'export ─────────────────────────────
 
 def rect_page(svg, rid):
-    """Rectangle (x0, y0, w, h) en coordonnées page d'un <rect id=rid> (transform composés)."""
+    """Rectangle (x0, y0, w, h) en coordonnées page d'un <rect id=rid> (transform composés).
+    rid = "@Calque" : premier <rect> contenu dans le calque de ce nom."""
     root = ET.parse(svg).getroot()
-    def walk(e, m):
+    inlayer = rid[1:] if rid.startswith('@') else None
+    def walk(e, m, lay=None):
         for c in e:
             cm = sx.mul(m, sx.parse_transform(c.get('transform')))
-            if c.get('id') == rid and c.tag.endswith('rect'):
+            cl = lay
+            if c.get(INK + 'groupmode') == 'layer':
+                cl = (c.get(INK + 'label') or '').strip()
+            if c.tag.endswith('rect') and ((inlayer is None and c.get('id') == rid) or (inlayer is not None and cl == inlayer)):
                 x, y, w, h = [float(c.get(k)) for k in ('x', 'y', 'width', 'height')]
                 p0 = sx.apply(cm, x, y); p1 = sx.apply(cm, x + w, y + h)
                 return (min(p0[0], p1[0]), min(p0[1], p1[1]), abs(p1[0]-p0[0]), abs(p1[1]-p0[1]))
-            r = walk(c, cm)
+            r = walk(c, cm, cl)
             if r:
                 return r
     r = walk(root, sx.ID)
@@ -72,7 +96,29 @@ def cmd_photo(a):
     ET.register_namespace('', 'http://www.w3.org/2000/svg')
     tree = ET.parse(a.svg); root = tree.getroot()
     keep = [k.strip() for k in a.keep.split(',')]
-    for g in root:
+    if a.image_id:
+        keep_ids = {a.image_id} | {k.strip() for k in (a.also_ids or '').split(',') if k.strip()}
+        def show_only(e):
+            """vrai si e est, ou contient, un élément à garder ; masque le reste."""
+            found = False
+            for c in list(e):
+                tag = c.tag.split('}')[-1]
+                if tag in ('defs', 'namedview', 'metadata', 'title', 'desc') or 'sodipodi' in c.tag:
+                    continue
+                if c.get('id') in keep_ids:
+                    hit = True
+                    for d in c.iter():
+                        if d is not c and d.get('style'):
+                            d.set('style', re.sub(r'display:\w+;?', '', d.get('style')))
+                else:
+                    hit = show_only(c)
+                st = re.sub(r'display:\w+;?', '', c.get('style') or '')
+                c.set('style', st + ';display:' + ('inline' if hit else 'none'))
+                found = found or hit
+            return found
+        show_only(root)
+    else:
+      for g in root:
         if g.tag.endswith('}g'):
             lab = (g.get(INK + 'label') or '').strip()
             st = g.get('style') or ''
@@ -151,42 +197,139 @@ def norm_grade(g):
     return g.strip().replace(' ', '')
 
 
+def canon_grade(g):
+    """Forme comparable d'une cotation : sans « ? », « 6c/+ » -> « 6c/6c+ », « 6a+/b » -> « 6a+/6b »."""
+    g = g.strip().replace(' ', '').rstrip('?')
+    m = re.fullmatch(r'(\d)([abc])(\+?)/(\+|[abc]\+?)', g)
+    if m:
+        d, l, p, alt = m.groups()
+        alt = (d + l + '+') if alt == '+' else (d + alt)
+        return d + l + p + '/' + alt
+    return g
+
+
+def topo_grade(g):
+    """Cotation du CSV écrite pour topo (lisible par le système français) ; '' si inchangée."""
+    c = g.strip()
+    if c in ('', '?', '??'):
+        return '?'
+    if re.fullmatch(r'\d\?', c):
+        return c[0]               # « 8? » : degré connu, lettre inconnue
+    return canon_grade(c)
+
+
 # ───────────────────────────── secteur ─────────────────────────────
+
+def norm_num(n):
+    """« 12 bis » -> « 12bis » ; « 11 b » -> « 11b »."""
+    return re.sub(r'\s+', '', n.strip()).lower()
+
+
+def num_key(n):
+    m = re.match(r'(\d+)(.*)', n)
+    return (int(m.group(1)), m.group(2)) if m else (10**6, n)
+
+
+NUM_RE = re.compile(r'\d+\s?(?:bis|ter|[a-z])?')
+
+
+def plain(s):
+    import unicodedata
+    s = unicodedata.normalize('NFD', s.lower())
+    return re.sub(r'[^a-z0-9]+', '', ''.join(c for c in s if unicodedata.category(c) != 'Mn'))
+
+
+def poly_len(pts):
+    return sum(math.hypot(pts[i+1][0]-pts[i][0], pts[i+1][1]-pts[i][1]) for i in range(len(pts)-1))
+
+
+def along(pts, p):
+    """Fraction de la longueur du tracé du point le plus proche de p, et côté (+1 gauche, -1 droite du sens de marche, y vers le bas)."""
+    tot = poly_len(pts) or 1
+    best = (1e18, 0, 0); acc = 0
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i+1]
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        l2 = dx*dx + dy*dy
+        t = 0 if l2 == 0 else max(0, min(1, ((p[0]-a[0])*dx + (p[1]-a[1])*dy) / l2))
+        qx, qy = a[0] + t*dx, a[1] + t*dy
+        d = math.hypot(p[0]-qx, p[1]-qy)
+        if d < best[0]:
+            cross = dx*(p[1]-qy) - dy*(p[0]-qx)
+            best = (d, acc + t*math.sqrt(l2), cross)
+        acc += math.sqrt(l2)
+    return best[1] / tot, best[2], best[0]
+
+
+def run_simplify(routes, w, h, tol):
+    cmd = os.environ.get('TOPO_SIMPLIFY')
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    argv = cmd.split() if cmd else ['go', 'run', './tools/shiroa/simplify']
+    r = subprocess.run(argv, input=json.dumps(dict(w=w, h=h, tol=tol, routes=routes)), capture_output=True, text=True,
+                       cwd=None if cmd else root)
+    if r.returncode:
+        sys.exit('simplify : ' + r.stderr)
+    return {o['id']: o for o in json.loads(r.stdout)}
+
 
 def cmd_sector(a):
     ov = json.load(open(a.overrides)) if a.overrides else {}
     x0, y0, W, H = get_area(a)
     aspect = W / H
     S = 1400 / W  # seulement pour l'affichage des distances
-    ex = sx.extract(a.svg, a.layers)
+    ex = sx.extract(a.svg, a.layers, show_hidden=bool(ov.get('show_hidden_layers')))
+    relay_max = ov.get('relay_dist_max', 45)
+    pfills = [f.lower() for f in ov.get('pastille_fills', ['#ffffff'])]
 
     def nx(p):
         return ((p[0] - x0) / W, (p[1] - y0) / H)
 
+    # CSV
+    rows = []
+    with open(a.csv, encoding='utf-8-sig', newline='') as f:
+        for r in csv.DictReader(f, delimiter=';'):
+            rows.append({k: (v or '').strip() for k, v in r.items()})
+    csvn = {norm_num(r['id']): r for r in rows}
+
+    extra = {n for n in set(csvn) | {norm_num(v) for v in ov.get('path_num', {}).values()} if not n.isdigit()}
     # pastilles : texte numérique -> rect le plus proche
     pastilles = []
+    rects_ok = [r for r in ex['rects'] if (r['fill'] or '').lower() in pfills]
+    alias = ov.get('pastille_alias', {})
     for t in ex['texts']:
-        if not re.fullmatch(r'\d+', t['text']):
+        if t['text'] in alias:
+            t = dict(t, text=alias[t['text']])
+        if not (re.fullmatch(r'\d+', t['text']) or norm_num(t['text']) in extra):
             continue
         cy = t['y'] - 0.35 * t['size']
-        r = min((r for r in ex['rects'] if r['fill'] == '#ffffff'), key=lambda r: math.hypot(r['x']-t['x'], r['y']-cy))
-        pastilles.append(dict(num=t['text'], x=r['x'], y=r['y'], w=r['w'], stroke=r['stroke']))
+        r = min(rects_ok, key=lambda r: math.hypot(r['x']-t['x'], r['y']-cy))
+        if a.nodes and math.hypot(r['x']-t['x'], r['y']-cy) > 1.2 * r['w']:
+            # pastille sans rectangle propre (ex. « 12bis » dessinée en chemin) : position du texte, couleur du rectangle le plus proche
+            pastilles.append(dict(num=norm_num(t['text']), x=t['x'], y=cy, w=r['w'], stroke=r['stroke'], own=True))
+            continue
+        pastilles.append(dict(num=norm_num(t['text']), x=r['x'], y=r['y'], w=r['w'], stroke=r['stroke']))
     # cotations
     grades = [t for t in ex['texts'] if re.fullmatch(r'\d[abc][+]?(/[abc+]+)?', t['text'])]
+    if a.nodes:  # textes hors de la zone d'export (légendes, palettes) ignorés
+        grades = [t for t in grades if x0 <= t['x'] <= x0 + W and y0 <= t['y'] <= y0 + H]
     relays = [e for e in ex['ellipses'] if e['fill'] == '#ffffff' and e['stroke'] == '#000000']
 
     skip = set(ov.get('skip_paths', []))
+    forced = ov.get('path_num', {})
     paths = []
     for p in ex['paths']:
-        if p['id'] in skip or p['stroke'].lower() == '#ffffff':
+        if p['id'] in skip or (p['stroke'].lower() == '#ffffff' and p['id'] not in forced):
             continue
-        pts = p['pts']
+        pts = p['pts']; nodes = p.get('nodes')
+        p = dict(p, stroke=ov.get('color_alias', {}).get(p['stroke'].lower(), p['stroke']))
         if pts[0][1] < pts[-1][1]:  # du pied (bas) vers le haut
             pts = pts[::-1]
-        paths.append(dict(p, pts=pts))
+            if nodes:
+                nodes = [(x, y, o, i) for x, y, i, o in nodes[::-1]]
+        paths.append(dict(p, pts=pts, nodes=nodes))
 
     # association tracé -> numéro : plus proche pastille du pied, de même couleur ; glouton
-    forced = ov.get('path_num', {})
+    forced = {k: norm_num(v) for k, v in forced.items()}
     big = [q for q in pastilles if q['w'] > 0.9 * max(r['w'] for r in pastilles)]
     cand = []
     for i, p in enumerate(paths):
@@ -215,14 +358,8 @@ def cmd_sector(a):
             d, n = min(ps)
             svg_grade.setdefault(n, []).append((g['text'], gp, d))
 
-    # CSV
-    rows = []
-    with open(a.csv, encoding='utf-8', newline='') as f:
-        for r in csv.DictReader(f, delimiter=';'):
-            rows.append({k: (v or '').strip() for k, v in r.items()})
-    csvn = {r['id']: r for r in rows}
     miss = ov.get('missing', {})
-    allnums = sorted(set(csvn) | set(byn), key=lambda s: int(re.match(r'\d+', s).group()))
+    allnums = sorted(set(csvn) | set(byn), key=num_key)
 
     # lignes
     routes = []
@@ -238,21 +375,67 @@ def cmd_sector(a):
             info.update(name=m.get('name', '?'), grade=m.get('grade', '?'), desc=m.get('description', ''), ouv=m.get('openers', ''))
         else:
             info.update(name='?', grade='?', desc='', ouv='')
+        info['csv_grade'] = info['grade']
+        if a.nodes:
+            info['grade'] = topo_grade(info['grade'])
+        if n in ov.get('grade', {}):
+            info['grade'] = ov['grade'][n]
+        for old_, new_ in [ov['route_desc_replace'][n]] if n in ov.get('route_desc_replace', {}) else []:
+            info['desc'] = info['desc'].replace(old_, new_)
+        if n in ov.get('route_desc_prepend', {}):
+            info['desc'] = ov['route_desc_prepend'][n] + (' ' + info['desc'] if info['desc'] else '')
+        info['path_id'] = p['id'] if p else None
         if p:
             pts = list(p['pts'])
+            nodes = list(p['nodes']) if p.get('nodes') else None
             if n in ov.get('prepend', {}):
                 base = next(q for q in paths if q['id'] == ov['prepend'][n]['path'])['pts']
                 j = min(range(len(base)), key=lambda k: math.hypot(base[k][0]-pts[0][0], base[k][1]-pts[0][1]))
                 pts = base[:j+1] + pts
+                nodes = None
             # relais : le plus proche du sommet
             end = pts[-1]
-            rl = min(relays, key=lambda e: math.hypot(e['x']-end[0], e['y']-end[1]))
-            dist = math.hypot(rl['x']-end[0], rl['y']-end[1]) * S
-            info['relay_dist'] = round(dist)
-            npts = [nx(q) for q in pts]
-            if dist < 45:
-                npts[-1] = nx((rl['x'], rl['y']))
-            info['points'] = simplify(npts, aspect, ov.get('max_points', 16))
+            rl = min(relays, key=lambda e: math.hypot(e['x']-end[0], e['y']-end[1])) if relays else None
+            dist = math.hypot(rl['x']-end[0], rl['y']-end[1]) * S if rl else 1e9
+            info['relay_dist'] = round(dist) if rl else '-'
+            snap = rl is not None and dist < relay_max
+            joins = ov.get('join', {}).get(n)
+            if joins and a.nodes:
+                # tracé en deux (ou plus) morceaux reliés par un relais : le relais le plus proche de la fin du morceau
+                cur = [list(x) for x in nodes]
+                info['join_idx'] = []
+                for jid in joins:
+                    nxt = next(q for q in paths if q['id'] == jid)
+                    rj = min(relays, key=lambda e: math.hypot(e['x']-cur[-1][0], e['y']-cur[-1][1]))
+                    cur[-1][0], cur[-1][1] = rj['x'], rj['y']
+                    nn_ = [list(x) for x in nxt['nodes']]
+                    cur[-1][3] = nn_[0][3]
+                    info['join_idx'].append(len(cur) - 1)
+                    cur += nn_[1:]
+                nodes = [tuple(x) for x in cur]
+                pts = [(x, y) for x, y, _, _ in nodes]
+                end = pts[-1]
+                rl = min(relays, key=lambda e: math.hypot(e['x']-end[0], e['y']-end[1])) if relays else None
+                dist = math.hypot(rl['x']-end[0], rl['y']-end[1]) * S if rl else 1e9
+                info['relay_dist'] = round(dist) if rl else '-'
+                snap = rl is not None and dist < relay_max
+            if a.nodes and nodes:
+                info['anchors'] = [nx((x, y)) for x, y, _, _ in nodes]
+                if snap:
+                    info['anchors'][-1] = nx((rl['x'], rl['y']))
+                info['handles'] = [((hi[0] / W, hi[1] / H), (ho[0] / W, ho[1] / H)) for _, _, hi, ho in nodes]
+                info['raw'] = [nx(q) for q in pts]
+            else:
+                npts = [nx(q) for q in pts]
+                if snap:
+                    npts[-1] = nx((rl['x'], rl['y']))
+                if a.nodes:
+                    info['anchors'] = simplify(npts, aspect, 400, gapmax=1e9) if len(npts) > 400 else npts
+                    info['handles'] = None
+                    info['raw'] = npts
+                else:
+                    info['points'] = simplify(npts, aspect, ov.get('max_points', 16))
+            info['_pts'] = pts
             # pastille
             qs = [q for q in pastilles if q['num'] == n]
             pref = ov.get('label_pref', {}).get(n)
@@ -267,40 +450,121 @@ def cmd_sector(a):
             # cotation
             sg = svg_grade.get(n, [])
             info['svg_grade'] = '/'.join(g[0] for g in sg) if sg else ''
+            if a.nodes and r:
+                # texte de cotation proche du tracé et de même valeur que le CSV (couleur indifférente)
+                want = canon_grade(r['cote'])
+                cs = [(poly_dist((g['x'], g['y'] - 0.35 * g['size']), pts), g) for g in ex['texts']
+                      if re.fullmatch(r"\d[abc]?[+]?(/[abc+0-9]+)?\s?\??", g['text'].strip()) and canon_grade(g['text']) == want
+                      and x0 <= g['x'] <= x0 + W and y0 <= g['y'] <= y0 + H]
+                cs = [c for c in cs if c[0] * S < 90]
+                if cs:
+                    d_, g_ = min(cs, key=lambda c: c[0])
+                    sg = [(g_['text'], (g_['x'], g_['y'] - 0.35 * g_['size']), d_)]
+                    info['svg_grade'] = g_['text']
             if sg:
-                info['grade_pos'] = nx(sg[0][1])
+                pick = [g for g in sg if g[0] == ov.get('grade_match', {}).get(n)]
+                info['grade_pos'] = nx((pick or sg)[0][1])
+            if n in ov.get('grade_xy', {}):
+                info['grade_pos'] = nx(ov['grade_xy'][n])
+            # nom écrit le long du tracé : texte sur chemin (textPath) du tracé, ou texte portant le nom
+            if ov.get('name_auto') and r:
+                pn = plain(r['name'])
+                done = False
+                for t in ex['texts']:
+                    if t.get('tp') and t['tp'] == p['id'] and plain(t['text']):
+                        # position approchée du centre du texte : espaces de tête + demi-longueur estimée
+                        fs = t['size']
+                        raw = t['raw']
+                        lead = len(raw) - len(raw.lstrip())
+                        body = raw.strip()
+                        wid = 0.26 * fs * lead + 0.26 * fs * body.count(' ') + 0.52 * fs * len(body.replace(' ', ''))
+                        L_ = poly_len(pts)
+                        info['name_auto'] = (round(min(0.9, max(0.1, (0.26 * fs * lead + (wid - 0.26 * fs * lead) / 2) / L_)), 2), 'left', 0, t['text'])
+                        done = True
+                        break
+                if not done:
+                    for t in ex['texts']:
+                        if len(plain(t['text'])) > 3 and plain(t['text']) == pn and not t.get('tp'):
+                            fr, cross, d = along(pts, (t['x'], t['y'] - 0.35 * t['size']))
+                            if d * S > 80:
+                                continue
+                            info['name_auto'] = (round(fr, 2), 'left' if cross < 0 else 'right', round(d * S), t['text'])
+                            break
         routes.append(info)
-        table.append((n, p['id'] if p else '-', info.get('svg_grade', '-'), info['grade'] if (r or n in miss) else '(absent CSV)',
-                      info.get('relay_dist', '-'), len(info.get('points', []))))
+        table.append((n, p['id'] if p else '-', info.get('svg_grade', '-'), info['csv_grade'] if (r or n in miss) else '(absent CSV)',
+                      info.get('relay_dist', '-'), len(info.get('points', info.get('anchors', [])))))
 
-    print('%-4s %-12s %-8s %-10s %-6s %s' % ('num', 'tracé', 'cote SVG', 'cote CSV', 'relais', 'pts'))
+    # ─── simplification fidèle (nœuds à poignées) ───
+    report = {}
+    if a.nodes:
+        pw = a.photo_width; ph = pw / aspect
+        req = []
+        for r in routes:
+            if 'anchors' not in r:
+                continue
+            anc = [(max(0, min(1, x)), max(0, min(1, y))) for x, y in r['anchors']]
+            nds = []
+            if r['handles']:
+                for k, (hi, ho) in enumerate(r['handles']):
+                    nds.append(dict(at=k, **({'in': list(hi)} if (hi[0] or hi[1]) else {}), **({'out': list(ho)} if (ho[0] or ho[1]) else {})))
+            req.append(dict(id=r['num'], points=[list(p) for p in anc], nodes=nds, must=[len(anc) - 1] + r.get('join_idx', [])))
+        res = run_simplify(req, pw, ph, a.tol)
+        for r in routes:
+            if r['num'] in res:
+                o = res[r['num']]
+                r['points'] = [tuple(p) for p in o['points']]
+                r['nodes_out'] = o['nodes']
+                r['max_err'] = o['max_err']
+                r['belays_out'] = sorted(o['index'][str(j)] for j in r.get('join_idx', []))
+                r['n_raw'] = len(r['anchors'])
+                report[r['num']] = dict(path=r['path_id'], n_raw=r['n_raw'], n_out=len(r['points']), max_err=round(o['max_err'], 2),
+                                        relay_dist=r.get('relay_dist'), svg_grade=r.get('svg_grade'), csv_grade=r['csv_grade'])
+        for k, t in enumerate(table):
+            table[k] = t[:5] + (len(next(r for r in routes if r['num'] == t[0]).get('points', [])),)
+
+    fw = 5 if a.nodes else 4
+    print(('%-' + str(fw) + 's %-12s %-8s %-10s %-6s %s') % ('num', 'tracé', 'cote SVG', 'cote CSV', 'relais', 'pts'))
     for t in table:
         flag = ''
-        if t[2] not in ('-', '') and norm_grade(t[2]) != norm_grade(str(t[3])):
+        if t[2] not in ('-', '') and canon_grade(t[2]) != canon_grade(str(t[3])):
             flag = '  <== DÉSACCORD'
         if t[2] in ('-', '') and t[1] != '-':
             flag = '  <== pas de cotation SVG'
-        print('%-4s %-12s %-8s %-10s %-6s %s%s' % (*t, flag))
+        r = next(x for x in routes if x['num'] == t[0])
+        if r.get('max_err') is not None:
+            flag += '  err=%.2fpx (%d -> %d)' % (r['max_err'], r['n_raw'], len(r['points']))
+        if r.get('name_auto'):
+            flag += '  nom-sur-tracé%s' % (r['name_auto'],)
+        print(('%-' + str(fw) + 's %-12s %-8s %-10s %-6s %s%s') % (*t, flag))
     unassigned = [p['id'] for i, p in enumerate(paths) if i not in num_of]
     if unassigned:
         print('tracés non associés :', unassigned)
+    if a.report:
+        json.dump(dict(routes=report, unassigned=unassigned, area=[x0, y0, W, H]), open(a.report, 'w'), ensure_ascii=False, indent=1)
 
     # ─── YAML ───
     def q(s):
         return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
     def pt(p):
         return '[%.4f, %.4f]' % (max(0, min(1, p[0])), max(0, min(1, p[1])))
+    def vec(p):
+        return '[%.4f, %.4f]' % (p[0], p[1])
     L = []
     L.append('name: ' + a.name)
-    if a.description:
-        L.append('description: |'); L += ['  ' + l for l in a.description.splitlines()]
+    desc = a.description
+    if a.description_file:
+        desc = open(a.description_file, encoding='utf-8').read().rstrip('\n')
+    if desc:
+        L.append('description: |'); L += [('  ' + l) if l else '' for l in desc.splitlines()]
+    if a.approach:
+        L.append('approach: ' + q(a.approach))
     if a.orientation:
         L.append('orientation: ' + a.orientation)
     L.append('photos:')
     L.append('  - id: main')
     L.append('    file: ' + a.photo_file)
     if a.credit:
-        L.append('    credit: ' + a.credit)
+        L.append('    credit: ' + q(a.credit) if a.nodes else '    credit: ' + a.credit)
     L.append('    no_title: true # le titre est déjà peint dans la photo' if a.no_title else '')
     if not a.no_title:
         L.pop()
@@ -309,22 +573,48 @@ def cmd_sector(a):
         L.append('  - num: "%s"' % r['num'])
         L.append('    name: ' + q(r['name']))
         L.append('    grade: ' + (r['grade'] if re.fullmatch(r'[0-9][abc][+]?(/[abc+]+)?', r['grade']) else q(r['grade'])))
+        if r['num'] in ov.get('project', []):
+            L.append('    status: project')
         if r['desc']:
             L.append('    description: ' + q(r['desc']))
-        ouv = [o.strip() for o in re.split(r'\s+et\s+', r['ouv']) if o.strip() and o.strip().lower() != 'inconnu']
+        ouv = [o.strip() for o in re.split(r'\s+et\s+|/', r['ouv']) if o.strip() and o.strip().lower() != 'inconnu'] if a.nodes else \
+              [o.strip() for o in re.split(r'\s+et\s+', r['ouv']) if o.strip() and o.strip().lower() != 'inconnu']
         if ouv:
             L.append('    openers: [' + ', '.join(ouv) + ']')
         if 'points' in r:
             L.append('    line:')
             L.append('      photo: main')
-            L.append('      points:')
-            L += ['        - ' + pt(p) for p in r['points']]
+            if a.nodes:
+                L.append('      points:')
+                L += ['        - ' + vec(p) for p in r['points']]
+                if r.get('nodes_out'):
+                    L.append('      nodes:')
+                    for nd in r['nodes_out']:
+                        s_ = '{at: %d, type: %s' % (nd['at'], nd['type'])
+                        if nd.get('in'):
+                            s_ += ', in: ' + vec(nd['in'])
+                        if nd.get('out'):
+                            s_ += ', out: ' + vec(nd['out'])
+                        L.append('        - ' + s_ + '}')
+            else:
+                L.append('      points:')
+                L += ['        - ' + pt(p) for p in r['points']]
+            if r.get('belays_out'):
+                L.append('      belays: [' + ', '.join(str(b) for b in r['belays_out']) + ']')
             if r.get('label'):
                 L.append('      label: ' + pt(r['label']))
-            if r.get('grade_pos') and not a.no_grade_pos:
+            if r.get('grade_pos') and not a.no_grade_pos and r['num'] not in ov.get('no_grade_pos', []):
                 L.append('      grade_pos: ' + pt(r['grade_pos']))
-            if r['num'] in ov.get('name_on_line', []):
+            auto = bool(r.get('name_auto') and ov.get('name_auto'))
+            if r['num'] in ov.get('name_on_line', []) or auto:
                 L.append('      name: true')
+                na = r.get('name_auto')
+                at = ov.get('name_at', {}).get(r['num'], na[0] if auto else None)
+                side = ov.get('name_side', {}).get(r['num'], na[1] if auto else None)
+                if at is not None:
+                    L.append('      name_at: %s' % at)
+                if side and side != 'left':
+                    L.append('      name_side: %s' % side)
     open(a.out, 'w', encoding='utf-8').write('\n'.join(L) + '\n')
     print('écrit :', a.out)
 
@@ -340,6 +630,7 @@ def main():
     p = sub.choices['photo']
     p.add_argument('--keep', default='Fond', help='labels de calques visibles (séparés par des virgules)')
     p.add_argument('--width', type=int, default=3400); p.add_argument('--quality', type=int, default=90)
+    p.add_argument('--image-id', help="n'afficher que l'image de cet id (photo sans aucun tracé)"); p.add_argument('--also-ids', help='autres ids à garder visibles (séparés par des virgules)')
     s = sub.choices['sector']
     s.add_argument('--layers', required=True, help='regex (fullmatch) sur les labels de calques à lire')
     s.add_argument('--csv', required=True); s.add_argument('--name', required=True)
@@ -347,6 +638,10 @@ def main():
     s.add_argument('--description', default=''); s.add_argument('--orientation', default='')
     s.add_argument('--overrides'); s.add_argument('--no-title', action='store_true', help='ne pas écrire le titre (déjà peint dans la photo)')
     s.add_argument('--no-grade-pos', action='store_true')
+    s.add_argument('--nodes', action='store_true', help='tracés en nœuds à poignées (Béziers du SVG, simplifiés par tools/shiroa/simplify)')
+    s.add_argument('--tol', type=float, default=2.0, help='tolérance de simplification, px de la photo (avec --nodes)')
+    s.add_argument('--photo-width', type=float, default=3000, help='largeur de la photo exportée, px (avec --nodes)')
+    s.add_argument('--report'); s.add_argument('--approach', default=''); s.add_argument('--description-file')
     a = ap.parse_args()
     {'photo': cmd_photo, 'sector': cmd_sector}[a.cmd](a)
 

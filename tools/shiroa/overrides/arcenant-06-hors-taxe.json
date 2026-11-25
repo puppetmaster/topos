@@ -1,0 +1,10 @@
+{
+  "show_hidden_layers": true,
+  "pastille_fills": ["#ffffff", "#000000"],
+  "pastille_alias": {"b": "11b"},
+  "path_num": {"path1": "1", "path2": "2", "path3": "3", "path4": "4", "path5": "5", "path6": "6", "path7": "7", "path7-6": "8", "path7-6-6": "9",
+               "path8": "10", "path9": "11", "path10": "11b", "path11": "12", "path12": "13", "path13": "14", "path14": "15", "path15": "16",
+               "path16": "17", "path17": "18", "path18": "19"},
+  "skip_paths": ["path20", "path19"],
+  "color_alias": {"#1a62d0": "#0055d4"}
+}

@@ -1,0 +1,7 @@
+{
+  "show_hidden_layers": true,
+  "pastille_fills": ["#ffffff", "#000000"],
+  "skip_paths": ["path9"],
+  "path_num": {"path7": "7", "path12": "11", "path13": "12", "path14": "13", "path15": "14", "path16": "15", "path18": "17", "path19": "18"},
+  "grade_match": {"16": "6a"}
+}

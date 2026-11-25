@@ -1,0 +1,5 @@
+{
+  "pastille_fills": ["#ffffff", "#000000"],
+  "skip_paths": ["path1-2"],
+  "path_num": {"path1": "1", "path2": "2", "path3": "3", "path4": "4", "path5": "5", "path6": "6", "path7": "7"}
+}

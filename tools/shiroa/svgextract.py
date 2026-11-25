@@ -119,11 +119,75 @@ def flatten_path(d, n=12):
     return subs
 
 
+def path_nodes(d, m):
+    """d SVG → liste de sous-chemins exacts : [(x, y, in, out)] avec in/out = décalages des poignées
+    (côté point précédent / suivant), transformés par la matrice m. None si le chemin contient des
+    arcs ou des commandes non gérées (retomber sur l'aplatissement)."""
+    toks = re.findall(r'[MmLlHhVvCcSsQqTtZzAa]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?', d)
+    i = 0; cmd = None; cur = (0.0, 0.0); start = (0.0, 0.0); lastc = None
+    subs = []; nodes = []   # nodes : [x, y, in(dx,dy), out(dx,dy)] en coordonnées locales
+    def num():
+        nonlocal i
+        v = float(toks[i]); i += 1; return v
+    def seg(p1, p2, p3):
+        nodes[-1][3] = (p1[0] - cur[0], p1[1] - cur[1])
+        nodes.append([p3[0], p3[1], (p2[0] - p3[0], p2[1] - p3[1]), (0.0, 0.0)])
+    while i < len(toks):
+        if re.match(r'[A-Za-z]', toks[i]):
+            cmd = toks[i]; i += 1
+            if cmd in 'Zz':
+                if nodes:
+                    subs.append(nodes); nodes = []
+                cur = start; lastc = None
+                continue
+        if cmd in 'Aa':
+            return None
+        rel = cmd.islower(); C = cmd.upper()
+        ox, oy = cur if rel else (0.0, 0.0)
+        if C == 'M':
+            x, y = num() + ox, num() + oy
+            if nodes:
+                subs.append(nodes)
+            nodes = [[x, y, (0.0, 0.0), (0.0, 0.0)]]; cur = start = (x, y); cmd = 'l' if rel else 'L'; lastc = None
+        elif C in 'LHV':
+            if C == 'L':
+                x, y = num() + ox, num() + oy
+            elif C == 'H':
+                x = num() + (cur[0] if rel else 0); y = cur[1]
+            else:
+                y = num() + (cur[1] if rel else 0); x = cur[0]
+            seg(cur, (x, y), (x, y)); cur = (x, y); lastc = None
+        elif C == 'C':
+            p1 = (num() + ox, num() + oy); p2 = (num() + ox, num() + oy); p3 = (num() + ox, num() + oy)
+            seg(p1, p2, p3); cur = p3; lastc = p2
+        elif C == 'S':
+            p1 = (2*cur[0] - lastc[0], 2*cur[1] - lastc[1]) if lastc else cur
+            p2 = (num() + ox, num() + oy); p3 = (num() + ox, num() + oy)
+            seg(p1, p2, p3); cur = p3; lastc = p2
+        elif C == 'Q':
+            q = (num() + ox, num() + oy); p3 = (num() + ox, num() + oy)
+            p1 = (cur[0] + 2/3*(q[0]-cur[0]), cur[1] + 2/3*(q[1]-cur[1]))
+            p2 = (p3[0] + 2/3*(q[0]-p3[0]), p3[1] + 2/3*(q[1]-p3[1]))
+            seg(p1, p2, p3); cur = p3; lastc = None
+        else:
+            return None
+    if nodes:
+        subs.append(nodes)
+    out = []
+    for sp in subs:
+        o = []
+        for x, y, hi, ho in sp:
+            px, py = apply(m, x, y)
+            o.append((px, py, (m[0]*hi[0] + m[2]*hi[1], m[1]*hi[0] + m[3]*hi[1]), (m[0]*ho[0] + m[2]*ho[1], m[1]*ho[0] + m[3]*ho[1])))
+        out.append(o)
+    return out
+
+
 def text_of(e):
     return ''.join(e.itertext()).strip()
 
 
-def extract(svg, layer_re):
+def extract(svg, layer_re, show_hidden=False):
     """Renvoie dict(paths, ellipses, rects, texts) pour les calques dont le label matche layer_re."""
     root = ET.parse(svg).getroot()
     res = dict(paths=[], ellipses=[], rects=[], texts=[])
@@ -135,7 +199,8 @@ def extract(svg, layer_re):
             if tag in ('defs', 'namedview', 'metadata') or c.tag.startswith('{http://sodipodi'):
                 continue
             st = parse_style(c)
-            if st.get('display') == 'none':
+            islayer = tag == 'g' and c.get(INK + 'groupmode') == 'layer'
+            if st.get('display') == 'none' and not (show_hidden and islayer):
                 continue
             cm = mul(m, parse_transform(c.get('transform')))
             il, ly = inlayer, layer
@@ -151,20 +216,27 @@ def extract(svg, layer_re):
             if tag == 'path':
                 if st.get('fill', '') == 'none' and st.get('stroke', 'none') not in ('none', ''):
                     subs = flatten_path(c.get('d'))
-                    for sp in subs:
+                    try:
+                        exact = path_nodes(c.get('d'), cm)
+                    except Exception:
+                        exact = None
+                    if exact is not None and len(exact) != len(subs):
+                        exact = None
+                    for k, sp in enumerate(subs):
                         pts = [apply(cm, x, y) for x, y in sp]
                         res['paths'].append(dict(id=c.get('id'), stroke=st['stroke'], dash=st.get('stroke-dasharray', 'none'),
-                                                 width=st.get('stroke-width'), pts=pts, layer=ly))
+                                                 width=st.get('stroke-width'), pts=pts, layer=ly,
+                                                 nodes=exact[k] if exact else None))
             elif tag in ('ellipse', 'circle'):
                 cx, cy = float(c.get('cx')), float(c.get('cy'))
                 rx = float(c.get('rx') or c.get('r')); ry = float(c.get('ry') or c.get('r'))
                 x, y = apply(cm, cx, cy); s = scale_of(cm)
-                res['ellipses'].append(dict(id=c.get('id'), x=x, y=y, rx=rx*s, ry=ry*s, fill=st.get('fill'), stroke=st.get('stroke')))
+                res['ellipses'].append(dict(id=c.get('id'), x=x, y=y, rx=rx*s, ry=ry*s, fill=st.get('fill'), stroke=st.get('stroke'), layer=ly))
             elif tag == 'rect':
                 x, y, w, h = [float(c.get(k)) for k in ('x', 'y', 'width', 'height')]
                 p = [apply(cm, x, y), apply(cm, x + w, y + h)]
                 res['rects'].append(dict(id=c.get('id'), x=(p[0][0]+p[1][0])/2, y=(p[0][1]+p[1][1])/2,
-                                         w=abs(p[1][0]-p[0][0]), h=abs(p[1][1]-p[0][1]), fill=st.get('fill'), stroke=st.get('stroke')))
+                                         w=abs(p[1][0]-p[0][0]), h=abs(p[1][1]-p[0][1]), fill=st.get('fill'), stroke=st.get('stroke'), layer=ly))
             elif tag == 'text':
                 t = text_of(c)
                 ts = c.find(NS + 'tspan')
@@ -174,7 +246,11 @@ def extract(svg, layer_re):
                 if ts is not None and ts.get('style') and re.search(r'font-size:([\d.]+)', ts.get('style')):
                     fs = float(re.search(r'font-size:([\d.]+)', ts.get('style')).group(1))
                 px, py = apply(cm, x, y)
-                res['texts'].append(dict(id=c.get('id'), text=t, x=px, y=py, size=fs*scale_of(cm), fill=st.get('fill')))
+                tp = c.find('.//' + NS + 'textPath')
+                res['texts'].append(dict(id=c.get('id'), text=t, x=px, y=py, size=fs*scale_of(cm), fill=st.get('fill'), layer=ly,
+                                         raw=''.join(c.itertext()),
+                                         tp=((tp.get('{http://www.w3.org/1999/xlink}href') or tp.get('href') or '').lstrip('#') if tp is not None else None),
+                                         startoff=(tp.get('startOffset') if tp is not None else None)))
     walk(root, ID, False, '')
     return res
 

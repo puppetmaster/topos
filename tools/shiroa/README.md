@@ -47,8 +47,28 @@ l'ancien topo ; la cible est ici le site `examples/bouilland/sites/bouilland`.
    (description, orientation, accès, crédit photo).
 
 `--area-rect` désigne le rectangle du SVG qui délimite la zone exportée (celle de l'ancien
-`…-view.jpg`) ; `--layers` est une expression régulière sur les noms de calques à lire
-(exclure ceux d'un autre secteur présent dans le même fichier).
+`…-view.jpg`) : un identifiant (`rect2`) ou `@Calque` (premier rectangle de ce calque) ; `--area x,y,w,h`
+(unités du SVG) quand la vue est la page entière ou un recadrage sans rectangle. `--layers` est une expression
+régulière sur les noms de calques à lire (exclure ceux d'un autre secteur présent dans le même fichier ; les
+sous-calques doivent aussi correspondre : `Left|Right|Voies|Labels`).
+
+### Photo sans aucun tracé : `--image-id`
+
+Quand le SVG empile plusieurs images dans un même calque (photo brute, version retouchée, version avec tracés
+peints), `photo --image-id <id>` n'affiche que cette image (celle de la vue de référence : la dernière visible) et masque
+tout le reste, y compris les flèches, ellipses, cadres et titres vectoriels. `--also-ids a,b` garde d'autres éléments.
+Les images embarquées se listent avec un script d'inspection (`<image id=… width=…>`).
+
+### Tracés en nœuds à poignées : `sector --nodes`
+
+Sans `--nodes`, les tracés sont aplatis puis simplifiés (Ramer-Douglas-Peucker). Avec `--nodes`, les Béziers du SVG
+sont lus **exactement** (points + poignées), puis passés à `tools/shiroa/simplify` (le même code que « Simplifier… »
+de l'éditeur, `internal/geom/simplify.go`) : le tracé écrit a un `points` + `nodes` et un écart maximal **mesuré** en
+pixels d'une photo de `--photo-width` (3000 par défaut) pour la tolérance `--tol` (2 px par défaut). Le programme Go est
+lancé par `go run ./tools/shiroa/simplify` depuis la racine du dépôt ; `TOPO_SIMPLIFY=/chemin/binaire` impose un binaire
+déjà compilé. `--report fichier.json` écrit, par voie : chemin SVG, points avant/après, écart, distance au relais.
+Le dernier point est déplacé au centre du relais le plus proche (< `relay_dist_max`) : plusieurs voies qui finissent
+au même relais ont alors des points sommet identiques. Cet accrochage n'est **pas** compris dans l'écart mesuré.
 
 ## Overrides
 
@@ -62,7 +82,38 @@ Les cas ambigus se corrigent dans un fichier JSON (tout est optionnel), voir
 - `label_pref` : choix de la pastille quand un numéro en a plusieurs (`small`, `big`, `top`) ;
 - `name_on_line` : voies dont le nom est écrit le long du tracé ;
 - `missing` : voies tracées mais absentes du CSV ;
-- `max_points` : nombre maximal de points par tracé après simplification.
+- `max_points` : nombre maximal de points par tracé après simplification (sans `--nodes`).
+
+Ajouts (tous facultatifs ; sans effet sur l'import de Dernier cri) :
+
+- `show_hidden_layers` : lit aussi les calques masqués (`display:none`) qui correspondent à `--layers` ;
+- `pastille_fills` : fonds de pastille acceptés (défaut `["#ffffff"]`) ; `pastille_alias` : `{"b": "11b"}` lit un
+  texte comme tel numéro de voie ; une pastille sans rectangle propre (ex. « 12bis ») prend la position de son texte ;
+- `color_alias` : `{"#1a62d0": "#0055d4"}` rapproche deux couleurs de tracé presque identiques ;
+- `project` : voies en projet (`status: project`, tracé en pointillés par le rendu) ;
+- `grade` : cotation imposée ; `grade_match` / `grade_xy` / `no_grade_pos` : choix ou position de la cotation écrite ;
+- `route_desc_prepend` / `route_desc_replace` : texte ajouté ou remplacé dans la description de voies (ex. interdictions
+  de nidification en gras) ;
+- `name_auto` : écrit le nom le long du tracé quand le SVG porte un texte sur chemin (`textPath`) de ce tracé (position
+  estimée avec les espaces de tête du texte) ou un texte égal au nom de la voie ; `name_at` / `name_side` les imposent ;
+- `join` : `{"19": ["path19"]}` prolonge un tracé par un autre chemin relié au relais le plus proche (relais intermédiaire) ;
+- `relay_dist_max` : distance maximale tracé → relais pour l'accrochage (défaut 45, unités d'affichage).
+
+Avec `--nodes`, une cotation du CSV illisible pour `topo` est écrite sous une forme lue par le système français
+(`6c/+` → `6c/6c+`, `8?` → `8`, `6c ?` → `6c`, `??` → `?`) ; la valeur d'origine reste dans le tableau de contrôle. Les ids
+du CSV avec espace (`12 bis`, `11 b`) deviennent `12bis`, `11b`.
+
+## Un site entier : Arcenant
+
+`import_arcenant.py` enchaîne `photo` et `sector --nodes` pour les 13 secteurs d'Arcenant (réglages dans `SECTORS`,
+corrections dans `overrides/arcenant-NN-*.json`), écrit `sites/arcenant/site.yaml` (ordre des secteurs, panorama) :
+
+```bash
+SH=… python3 -I tools/shiroa/import_arcenant.py --topo <dossier du topo> [--only 02,05] [--tol 2] [--report-dir …]
+```
+
+Les textes (descriptions, interdiction de nidification) viennent de `arcenant.typ`, de `src/arcenant/*.typ` et du texte
+peint dans le SVG ; rien n'est écrit qui ne soit pas dans les sources.
 
 ## Limites
 
@@ -71,3 +122,7 @@ Les cas ambigus se corrigent dans un fichier JSON (tout est optionnel), voir
 - La simplification (Ramer-Douglas-Peucker) donne un tracé fidèle mais pas identique.
 - Unités du SVG : mm ou px seulement.
 - Départs communs et pastilles multiples demandent des overrides.
+- Un seul tracé par voie : les variantes dessinées à part (branches, pointillés « combinaison ») ne sont pas importées.
+- Les éléments vectoriels informatifs (flèches d'accès, « Nid », zone interdite, cadre de titre) ne sont pas dans la
+  photo exportée par `--image-id` : ils sont à reporter dans les textes.
+- Une image de fond qui porte déjà un filigrane ou un cadre est exportée telle quelle.

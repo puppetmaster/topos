@@ -1,0 +1,7 @@
+{
+  "show_hidden_layers": true,
+  "name_auto": true,
+  "pastille_fills": ["#ffffff", "#000000"],
+  "skip_paths": ["path4", "path18"],
+  "path_num": {"path16": "12bis"}
+}
