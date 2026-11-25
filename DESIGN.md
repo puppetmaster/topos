@@ -1031,6 +1031,35 @@ Principe : rien n'est supprimé, le rare est rangé (repliés, menus). Fichiers 
 - **Reconstruction** : `Options.BuildQuiet` (5 s pour `topo serve`) ; `markDirtySoft` (changement de fichier) attend le calme,
   `markDirty` (première demande) non ; une construction en cours est abandonnée si un fichier change encore.
 
+### Renumérotation des voies
+
+`web/renum.js` (fonctions pures, sans DOM, chargé avant `edit.js` ; `testdata/renum_test.js` lancé par `TestRenumJS`) :
+un numéro est une chaîne `^(\d+)(.*)$` (base + suffixe gardé tel quel) ; sans base entière (`A`, `L1`, vide), il n'est jamais
+touché. Tout se calcule **par valeur de base**, jamais par position (l'ordre de la liste peut différer de l'ordre des numéros ;
+`Les enfants rois` : 1 2 4 5 5' 6 3 7…) et renvoie des changements `{ id, avant, apres }` ; `null` si le résultat contiendrait
+un doublon (rien n'est alors changé).
+- `planInsert` (⋯ › « + Voie après celle-ci », ou « + Voie » avec une voie sélectionnée ; voie de base N, pas la dernière de la liste ;
+  sans sélection : max + 1, comme avant ; la liste n'est visible que sans sélection, d'où l'entrée du menu de la fiche) : N+1, avec décalage +1 des bases ≥ N+1 si elle
+  est prise (variante comprise) ; `alt` = N + premier suffixe libre (« Plutôt 10b »).
+- `planDelete` : voie sans suffixe, plus de variante de sa base, bases supérieures −1 ; supprimer `11b` ne décale rien.
+- `planMove` (champ Numéro validé par `change`, pas à chaque frappe ; ancien numéro mémorisé au `focus`) : base B déjà prise =
+  déplacement (B < A : [B, A−1] +1 ; B > A : [A+1, B] −1). Si la base A reste occupée (variantes) ou n'existait pas, c'est une
+  insertion en B (bases ≥ B +1) pour ne jamais produire de doublon. La voie garde le suffixe saisi.
+- `planReorder` (glisser, flèches sur la poignée, ↑↓ du menu ; liste APRÈS le déplacement) : la voie prend la base de la
+  voisine qu'elle a dépassée (la suivante si elle monte, la précédente si elle descend) puis `planMove`. Rien si la voie est
+  une variante, si l'une des deux n'a pas de base, ou si la liste n'est pas dans l'ordre des numéros à cet endroit (monter
+  vers un numéro plus grand) ; « Garder les numéros » ne garde que l'ordre. Une seule étape d'historique.
+- `planOrder` (⋯ › « Renuméroter dans l'ordre de la liste… », dialogue d'aperçu, toute la liste) :
+  bases séquentielles depuis la plus petite ; une variante reprend la base de la voie sans suffixe qui la précède (sinon, ou si
+  ce numéro existe déjà : nouvelle base, qui sert alors d'ancre aux variantes suivantes). Idempotent.
+- `citesChanged` : motifs « voie(s) 12 », « n° 12 », « 12 à 14 » sur les numéros changés → le message ajoute « Vérifiez les
+  textes qui citent des numéros » ; les textes ne sont jamais réécrits.
+Dans `edit.js`, chaque opération est **une** étape d'historique (`pushHistory` avant, un seul `updateStatus` donc un seul
+enregistrement automatique : l'enregistrement envoie la liste entière, les voies sont identifiées par `orig`, pas par numéro).
+Les boutons des messages (« Plutôt… », « Garder les numéros », « Annuler ») agissent dans la même étape d'historique si rien
+d'autre n'a été fait depuis (`histSame`), sinon en nouvelle étape, en ne remettant que les numéros qui n'ont pas bougé.
+Les ancres de la page web (`#voie-<numéro>`) suivent les numéros : une renumérotation les change.
+
 ## Commandes
 
 ```

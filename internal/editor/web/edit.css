@@ -733,6 +733,9 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
 .photoopts > summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: var(--s1) 0; }
 .photoopts .item { margin-top: var(--s2); }
 .choicelist.routepick { max-height: 50vh; overflow: auto; }
+.renumlist { list-style: none; margin: var(--s3) 0 0; padding: 0; max-height: 45vh; overflow: auto; display: grid; gap: var(--s1, .25rem); font-variant-numeric: tabular-nums; }
+.renumlist .was { color: var(--muted, inherit); text-decoration: line-through; }
+.renumlist .nm { color: var(--muted, inherit); }
 .choicelist.routepick .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-height: 800px) { .form .row2c, .form .row { margin-top: var(--s2); } .form > label { margin-top: var(--s2); } }
 .stagecol > .guide { grid-row: 1; } .stagecol > .toolbar { grid-row: 2; } .stagecol > .stagewrap { grid-row: 3; } .stagecol > .stagebar { grid-row: 4; }

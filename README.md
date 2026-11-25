@@ -184,6 +184,18 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
 - **Ordonner** (sites d'un topo, secteurs d'un site, voies, ...) : glisser la poignée ⠿ (souris, doigt, stylet), ou flèches sur la
   poignée (Début / Fin aux extrémités), ou menu ⋯ « Monter » / « Descendre ». Pour un site ou un secteur (écrit tout de suite) : message
   « Annuler », et un refus du serveur (conflit) remet l'ordre précédent à l'écran. Pour les voies : Ctrl+Z, comme le reste du secteur.
+- **Numéros des voies** : ⋯ › « + Voie après celle-ci » (fiche d'une voie) donne à la nouvelle voie le numéro qui suit celui de la voie choisie (N+1), comme « + Voie » quand une voie est sélectionnée ; sans sélection, « + Voie » prend le plus grand numéro + 1. Si N+1 est
+  déjà pris, les voies de numéro ≥ N+1 avancent d'un cran (leurs variantes `11b`, `12bis`, `5'` aussi) et un message le
+  dit, avec « Plutôt 10b » (aucun décalage). Supprimer la voie `11` (sans variante restante) fait remonter les suivantes
+  (« Garder les numéros »). Saisir à la main un numéro déjà pris déplace la voie : celles qui sont entre l'ancienne et la
+  nouvelle place se décalent (« Annuler »). Monter ou descendre une voie dans la liste (poignée, flèches, ↑↓ du menu) fait
+  de même : remontée au-dessus de la `11`, la `15` devient `11` et les `11` à `14` deviennent `12` à `15` (« Garder les
+  numéros » ne garde que le nouvel ordre) ; une variante (`11b`) déplacée, ou une liste qui n'est pas dans l'ordre des
+  numéros à cet endroit, ne change aucun numéro. ⋯ › « Renuméroter dans l'ordre de la liste… » remet toute la liste en
+  ordre, avec un aperçu avant d'appliquer. Le calcul se fait par valeur de numéro, jamais par position ; les numéros sans
+  chiffre en tête (`A`, `L1`) ne bougent pas ; un texte qui cite des numéros n'est jamais réécrit (le message invite à le
+  vérifier). Chaque opération est une seule étape pour Ctrl+Z. **Attention : les liens vers une voie de la page web
+  (`#voie-<numéro>`) suivent le numéro : après une renumérotation, ceux déjà partagés ne visent plus la même voie.**
 - **Petits écrans** (≤ 900 px) : la photo en haut et le panneau en bas ; une glissière (glisser, flèches, ou bouton « Replier la liste »)
   règle sa hauteur. Outils avec leur mot, cibles d'au moins 40 px. **Au doigt** : toucher = sélectionner ou poser un point, glisser un
   point ou le fond, **pincer** pour zoomer, **deux doigts** pour déplacer la vue (ce geste n'écrit jamais rien) ; Tracer, Relais et Gomme

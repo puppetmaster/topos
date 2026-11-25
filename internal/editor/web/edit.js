@@ -360,6 +360,7 @@ const HELP_SECTOR = [
   ]],
   ['Voies', [
     ['Numéro puis Entrée', 'sélectionner une voie (ex. 12 ↵)'],
+    ['+ Voie · numéro saisi · ⋯', '⋯ › « + Voie après celle-ci » prend le numéro suivant la voie choisie et décale les suivantes s\'il est pris (« Plutôt 10b » : sans décalage) ; supprimer une voie referme le trou (« Garder les numéros ») ; saisir un numéro déjà pris déplace la voie (« Annuler ») ; monter ou descendre une voie dans la liste lui donne le numéro de celle qu\'elle dépasse (« Garder les numéros ») ; ⋯ › Renuméroter dans l\'ordre de la liste'],
     ['/', 'filtrer la liste des voies (par numéro, nom ou cotation)'],
     ['↑ / ↓', 'voie précédente / suivante'],
     ['Alt + clic sur un tracé', 'sélectionner cette voie'],
@@ -385,7 +386,7 @@ function closeHelp() { const m = $('.modal.help'); if (m) { m.remove(); if (m._p
 // Une phrase d'aide pour la page ouverte (en tête de l'aide « ? »).
 function pageHelp() {
   const p = location.pathname.replace(/\/+$/, '');
-  if (helpSector) return 'Choisissez une voie, puis l\'outil Tracer : touchez la photo du pied au sommet. Tout s\'enregistre tout seul.';
+  if (helpSector) return 'Choisissez une voie, puis l\'outil Tracer : touchez la photo du pied au sommet ; « + Voie » insère après la voie choisie et décale les numéros suivants si besoin. Tout s\'enregistre tout seul.';
   if (/\/edit\/topo\/[^/]+\/_apparence$/.test(p)) return 'Choisissez une palette, une taille de texte et une écriture : l\'aperçu se met à jour tout de suite.';
   if (/\/edit\/topo\/[^/]+\/_infos$/.test(p)) return 'Titre, introduction et réglages du topo. Tout s\'enregistre tout seul.';
   if (/\/edit\/topo\/[^/]+$/.test(p)) return 'Les sites de ce topo, dans l\'ordre de publication : glissez la poignée pour changer l\'ordre.';
@@ -1121,19 +1122,27 @@ async function editorPage(site, slug) {
   el.routeMenu = kebab('Autres actions de la voie', () => {
     const i = S.routes.findIndex(r => r.id === S.sel);
     return [
+      { label: '+ Voie après celle-ci', note: 'prend le numéro suivant ; décale les suivantes si besoin', onclick: () => addRoute() },
+      '-',
       { label: '↑ Monter dans la liste', disabled: i <= 0, onclick: () => moveRoute(-1) },
       { label: '↓ Descendre dans la liste', disabled: i < 0 || i >= S.routes.length - 1, onclick: () => moveRoute(1) },
+      { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, onclick: () => renumberInOrder() },
       '-',
       { label: 'Supprimer la voie…', danger: true, onclick: () => deleteRoute() },
     ];
-  }, { title: 'Monter, descendre, supprimer la voie' });
+  }, { title: 'Ajouter une voie après celle-ci, monter, descendre, renuméroter, supprimer' });
+  el.listMenu = kebab('Autres actions sur la liste des voies', () => [
+    { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, note: 'toute la liste, avec un aperçu', onclick: () => renumberInOrder() },
+  ], { id: 'f-listmenu', title: 'Renuméroter dans l\'ordre de la liste' });
   el.listView = h('div', { id: 'listview' },
-    h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn primary', id: 'f-addroute', onclick: addRoute, title: 'Ajouter une voie (après la sélection)' }, '+ Voie')),
+    h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn primary', id: 'f-addroute', onclick: addRoute, title: 'Ajouter une voie (après la sélection ; les numéros suivants se décalent si besoin)' }, '+ Voie'), h('span', { class: 'kebabbox' }, el.listMenu)),
     el.count, el.listEmpty, el.list);
   el.detailView = h('div', { id: 'detailview', hidden: true },
     h('div', { class: 'detailhead' },
       h('button', { class: 'btn sm', id: 'f-back', title: 'Revenir à la liste des voies (Échap)', onclick: () => deselect() }, '← Toutes les voies'),
-      h('span', { class: 'sp' }), h('span', { class: 'kebabbox' }, el.routeMenu)),
+      h('span', { class: 'sp' }),
+      h('button', { class: 'btn sm', id: 'f-addafter', title: 'Ajouter une voie juste après celle-ci : elle prend le numéro suivant, les suivantes se décalent si besoin', onclick: () => addRoute() }, '+ Voie après'),
+      h('span', { class: 'kebabbox' }, el.routeMenu)),
     h('div', { class: 'detailtitle' }, el.dPill, el.dName),
     el.toolBox = h('section', { class: 'toolbox', id: 'toolbox', role: 'group', hidden: true }), el.form);
 
@@ -1944,6 +1953,7 @@ async function editorPage(site, slug) {
     S.shownSel = r ? S.sel : null;
     if (!r) { el.form.replaceChildren(); return; }
     const bind = (prop, conv) => ev => field(() => { r[prop] = conv ? conv(ev.target.value) : ev.target.value; });
+    let numBefore = r.num;
     const gbadge = h('span', { class: 'gradebadge', style: { background: r.color } });
     const gradeErr = h('p', { class: 'fielderr', id: 'f-grade-err', role: 'alert', hidden: true });
     const gradeIn = h('input', {
@@ -1994,7 +2004,9 @@ async function editorPage(site, slug) {
     } });
     el.form.replaceChildren(...[
       h('div', { class: 'row' },
-        h('label', null, 'Numéro', h('input', { type: 'text', value: r.num, id: 'f-num', oninput: bind('num') })),
+        h('label', null, 'Numéro', h('input', { type: 'text', value: r.num, id: 'f-num', oninput: bind('num'),
+          // numéro d'avant la saisie ; la renumérotation des voisines se décide à la validation (change), jamais à chaque frappe
+          onfocus: () => { numBefore = r.num; }, onchange: () => { const b = numBefore; numBefore = r.num; numTyped(r, b); } })),
         h('label', null, 'Nom', nameIn)),
       h('div', { class: 'row2c' },
         h('label', null, 'Cotation', gbadge, gradeIn),
@@ -2363,17 +2375,67 @@ async function editorPage(site, slug) {
     while (used.has(String(n))) n++;
     return String(n);
   }
-  // « + Voie » : numéro suivant, focus sur le nom ; la fiche propose ensuite « Tracer cette voie »
+
+  // ----- renumérotation automatique (calculs purs : renum.js ; une opération = une étape d'historique) -----
+  // Applique des changements { id, avant, apres } ; revert : remet « avant » aux voies qui n'ont pas bougé depuis.
+  function applyNums(changes, revert) {
+    const by = new Map(S.routes.map(r => [r.id, r]));
+    for (const c of changes) {
+      const r = by.get(c.id);
+      if (!r) continue;
+      if (revert) { if (r.num === c.apres) r.num = c.avant; } else r.num = c.apres;
+    }
+  }
+  const refreshNums = () => { renderList(); renderForm(); renderSvg(); updateStatus(); };
+  // Étape d'historique que l'opération vient d'ajouter (pour savoir si rien n'a changé depuis).
+  const histTop = () => ({ n: S.undo.length, top: S.undo[S.undo.length - 1], redo: S.redo.length });
+  const histSame = t => t.n === S.undo.length && t.top === S.undo[S.undo.length - 1] && t.redo === S.redo.length;
+  // Retouche après coup (« Plutôt 10b », « Garder les numéros ») : si rien d'autre n'a été fait, dans la même étape
+  // d'historique (un seul Ctrl+Z revient à l'état d'origine) ; sinon, en nouvelle étape.
+  function amend(tok, fn) {
+    if (!histSame(tok)) pushHistory();
+    fn(); refreshNums();
+  }
+  // Annulation d'une opération : Ctrl+Z si c'est toujours la dernière étape, sinon retour des numéros concernés.
+  function undoOp(tok, fn) {
+    if (histSame(tok)) undo(); else { pushHistory(); fn(); refreshNums(); }
+  }
+  // Les textes du secteur citent-ils les numéros changés ? (on ne les réécrit jamais)
+  function citesNums(changes) {
+    return Renum.citesChanged([S.description, S.warning, ...S.routes.flatMap(r => [r.description, r.warning])], changes);
+  }
+  const CHECK_TEXTS = 'Vérifiez les textes qui citent des numéros.';
+  const withCheck = (msg, changes) => msg + (citesNums(changes) ? ' ' + CHECK_TEXTS : '');
+
+  // « + Voie » : après la voie sélectionnée (de base N), la nouvelle voie prend N+1 ; si N+1 est pris, les bases ≥ N+1
+  // font +1 (variantes comprises). Rien de sélectionné ou dernière voie de la liste : numéro suivant (max + 1).
+  // La fiche propose ensuite « Tracer cette voie ».
   function addRoute(keepMode) {
     if (keepMode !== true) dropLonePoint();
     pushHistory();
-    const nr = { id: uid++, num: nextNum(), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, line: null };
-    applyGrade(nr);
     const i = S.routes.findIndex(r => r.id === S.sel);
+    let plan = i >= 0 && i < S.routes.length - 1 ? Renum.planInsert(S.routes, S.routes[i].num) : null;
+    if (plan && Renum.conflicts(S.routes, plan.changes)) plan = null; // jamais de doublon : numéro suivant, sans décalage
+    const changes = plan ? plan.changes : [];
+    const nr = { id: uid++, num: plan ? plan.num : nextNum(), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, line: null };
+    applyNums(changes);
+    applyGrade(nr);
     S.routes.splice(i >= 0 ? i + 1 : S.routes.length, 0, nr);
+    const tok = histTop();
     selectRoute(nr.id);
     updateStatus();
     const inp = $('#f-name'); if (inp) { inp.focus(); inp.select(); }
+    if (!changes.length) return;
+    const alt = plan.alt;
+    toast(withCheck(`Voie ${nr.num} insérée : ${Renum.describe(changes)}.`, changes), '', !alt ? null : { label: 'Plutôt ' + alt, onclick: () => {
+      if (!S.routes.includes(nr)) return toast('La voie insérée n\'existe plus.', 'warn');
+      amend(tok, () => {
+        applyNums(changes, true);
+        const b = Renum.parse(alt).base, s = Renum.freeVariant(S.routes.filter(r => r !== nr), b);
+        nr.num = s == null ? nr.num : Renum.fmt(b, s);
+      });
+      toast(`Voie ${nr.num} insérée, les autres numéros sont inchangés.`);
+    } });
   }
   async function deleteRoute() {
     const r = selRoute(); if (!r) return;
@@ -2381,22 +2443,70 @@ async function editorPage(site, slug) {
       body: [h('p', null, 'La voie ', h('strong', null, `${r.num} — ${r.name || '(sans nom)'}`), ' et son tracé seront supprimés. Vous pouvez annuler (Ctrl+Z).')] });
     if (!ok || selRoute() !== r) return;
     pushHistory();
+    // une voie « 11 » sans variante restante : les bases suivantes remontent d'un cran ; supprimer « 11b » ne décale rien
+    const changes = Renum.planDelete(S.routes, r);
     S.routes = S.routes.filter(x => x.id !== r.id);
+    applyNums(changes);
     deselect(); updateStatus();
+    if (!changes.length) return;
+    const tok = histTop();
+    toast(withCheck(`Voie ${r.num} supprimée : ${Renum.describe(changes)}.`, changes), '', { label: 'Garder les numéros', onclick: () => amend(tok, () => applyNums(changes, true)) });
+  }
+  // Numéro saisi à la main (validé : Entrée ou sortie du champ), `avant` : numéro d'avant la saisie. Vers une base déjà
+  // prise : c'est un déplacement (B < A : les bases B…A−1 font +1 ; B > A : A+1…B font −1). Le numéro saisi est gardé tel quel.
+  function numTyped(r, avant) {
+    if (r.num === avant || !S.routes.includes(r)) return;
+    const changes = Renum.planMove(S.routes, r.id, avant, r.num);
+    if (!changes || !changes.length) return;
+    applyNums(changes);
+    S.typing = false;
+    const tok = histTop(), now = r.num;
+    renderList(); renderSvg(); updateStatus();
+    toast(withCheck(`Voie ${avant} passée en ${now} : ${Renum.describe(changes)}.`, changes), '', { label: 'Annuler', onclick: () => undoOp(tok, () => {
+      applyNums(changes, true); if (r.num === now) r.num = avant;
+    }) });
+  }
+  // Menu ⋯ : « Renuméroter dans l'ordre de la liste… » (toute la liste) ; aperçu avant d'appliquer.
+  async function renumberInOrder() {
+    const changes = Renum.planOrder(S.routes);
+    const byId = new Map(S.routes.map(r => [r.id, r]));
+    const ok = await dialog({ title: 'Renuméroter dans l\'ordre de la liste', wide: true, confirm: changes.length ? 'Renuméroter' : 'Fermer', hideCancel: !changes.length,
+      body: changes.length ? [
+        h('p', null, `${changes.length} voie${changes.length > 1 ? 's changent' : ' change'} de numéro. Les numéros commencent à la plus petite base actuelle ; une voie à suffixe (b, bis, ') suit celle qui la précède ; les numéros sans chiffre en tête restent. Vous pouvez annuler (Ctrl+Z).`),
+        h('ul', { class: 'renumlist', id: 'renum-preview' }, changes.map(c => h('li', null,
+          h('span', { class: 'was' }, c.avant), ' → ', h('strong', null, c.apres), ' ', h('span', { class: 'nm' }, (byId.get(c.id) || {}).name || '(sans nom)'))))]
+        : [h('p', null, 'Aucun changement : les numéros suivent déjà l\'ordre de la liste.')] });
+    if (!ok || !changes.length) return;
+    // la liste n'a pas pu changer pendant le dialogue (modal) ; on le vérifie quand même
+    if (changes.some(c => (byId.get(c.id) || {}).num !== c.avant)) return toast('La liste a changé : recommencez.', 'warn');
+    pushHistory();
+    applyNums(changes);
+    refreshNums();
+    const tok = histTop();
+    toast(withCheck(`${changes.length} voie${changes.length > 1 ? 's renumérotées' : ' renumérotée'}.`, changes), '', { label: 'Annuler', onclick: () => undoOp(tok, () => applyNums(changes, true)) });
   }
   function moveRoute(d) {
-    const i = S.routes.findIndex(r => r.id === S.sel), j = i + d;
-    if (i < 0 || j < 0 || j >= S.routes.length) return;
-    pushHistory();
-    [S.routes[i], S.routes[j]] = [S.routes[j], S.routes[i]];
-    renderList(); renderForm(); updateStatus();
+    const i = S.routes.findIndex(r => r.id === S.sel);
+    moveRouteTo(i, i + d);
   }
-  // glisser-déposer (ou flèches sur la poignée) : la voie `from` passe à la place `to` ; Ctrl+Z l'annule
+  // glisser-déposer, flèches sur la poignée, ↑↓ du menu : la voie `from` passe à la place `to` et prend le numéro de
+  // la voie qu'elle dépasse, les autres se décalent (Renum.planReorder) ; une seule étape (Ctrl+Z annule tout),
+  // « Garder les numéros » ne garde que le nouvel ordre.
   function moveRouteTo(from, to) {
     if (from === to || from < 0 || to < 0 || from >= S.routes.length || to >= S.routes.length) return;
     pushHistory();
+    const r = S.routes[from];
     S.routes.splice(to, 0, S.routes.splice(from, 1)[0]);
-    renderList(); renderForm(); updateStatus();
+    const plan = Renum.planReorder(S.routes, r.id, to, to < from);
+    const avant = r.num;
+    if (plan) { applyNums(plan.changes); r.num = plan.num; }
+    renderList(); renderForm(); renderSvg(); updateStatus();
+    if (!plan) return;
+    const tok = histTop(), now = r.num, changes = plan.changes;
+    toast(withCheck(`Voie ${avant} devenue ${now} : ${Renum.describe(changes)}.`, changes), '', { label: 'Garder les numéros', onclick: () => {
+      if (!S.routes.includes(r)) return;
+      amend(tok, () => { applyNums(changes, true); if (r.num === now) r.num = avant; });
+    } });
   }
   function clearLine() { const r = selRoute(); if (!r) return; closeTool(); pushHistory(); r.line = null; S.selPt = null; renderAll(); toast('Tracé effacé (Ctrl+Z pour le retrouver)'); }
   function resetGradePos() {
