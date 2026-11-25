@@ -18,13 +18,13 @@ tracés sont incrustés dans la photo et sont à refaire dans l'éditeur.
 ## Utilisation
 
 Lancer avec `python3 -I` (isolé) depuis la racine du dépôt. `SH` désigne le dossier de
-l'ancien topo ; la cible est ici l'exemple `examples/bouilland`.
+l'ancien topo ; la cible est ici le site `examples/bouilland/sites/bouilland`.
 
 1. Photo propre (calque « Fond » seul, sur la zone d'export) :
 
    ```bash
    python3 -I tools/shiroa/svg2topo.py photo --svg "$SH/images/bouilland/svg/dernier-cri-sous-sol-view.svg" \
-       --keep Fond --area-rect rect2 --width 3423 --out examples/bouilland/images/dernier-cri.jpg
+       --keep Fond --area-rect rect2 --width 3423 --out examples/bouilland/sites/bouilland/images/dernier-cri.jpg
    ```
 
 2. Secteur (tracés, relais, pastilles, cotations associés aux voies du CSV) :
@@ -35,7 +35,7 @@ l'ancien topo ; la cible est ici l'exemple `examples/bouilland`.
        --csv "$SH/data/bouilland/dernier-cri.csv" --name 'Dernier cri' \
        --photo-file ../images/dernier-cri.jpg \
        --overrides tools/shiroa/overrides/bouilland-dernier-cri.json \
-       --out examples/bouilland/sectors/03-dernier-cri.yaml
+       --out examples/bouilland/sites/bouilland/sectors/03-dernier-cri.yaml
    ```
 
    Le script affiche un tableau de contrôle : numéro → tracé → cotation du SVG et du CSV,
