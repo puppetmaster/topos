@@ -40,7 +40,7 @@ type simplifyResponse struct {
 
 // handleSimplify remplace un tracé par une courbe équivalente à moins de points
 // (geom.Simplify) : extrémités, relais et nœuds corner conservés, écart max <= tolerance.
-func (s *Server) handleSimplify(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSimplify(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
 	var req simplifyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

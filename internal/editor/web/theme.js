@@ -41,12 +41,12 @@ const ThemeColor = (() => {
   return { norm, valid, lum, textOn, contrast, pick };
 })();
 
-PAGES['_theme'] = async function themePage() {
+PAGES['topo-theme'] = async function themePage(key) {
   const app = $('#app');
   app.className = '';
   let meta;
   try { meta = await api('/api/theme'); } catch (e) {
-    app.append(h('p', { style: { padding: '2rem' } }, 'Impossible de charger le thème : ' + e.message + ' — ', h('a', { href: '/edit' }, 'retour')));
+    errorPage('Apparence indisponible', 'Impossible de charger le thème de ce topo : ' + e.message, null, { label: 'Topos', href: '/edit' });
     return;
   }
 
@@ -463,7 +463,7 @@ PAGES['_theme'] = async function themePage() {
     el.save.title = bad ? 'Corrigez les valeurs en erreur' : 'Enregistrer (Ctrl+S)';
     el.undo.disabled = readOnly() || !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
     el.redo.disabled = readOnly() || !redoStack.length;
-    document.title = (d ? '● ' : '') + 'Apparence — éditeur';
+    setTitle(d, 'Apparence', topo.title, 'Topos');
   }
   function setBanner(msg, reload) {
     el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, msg, reload ? h('button', { class: 'btn sm', onclick: () => location.reload() }, 'Recharger la page') : null)] : []));
@@ -525,7 +525,8 @@ PAGES['_theme'] = async function themePage() {
   adopt(meta);
   el.banner2.append(modeBanner());
   app.replaceChildren(h('div', { class: 'shell' },
-    appHeader({ active: 'theme', guard, status: el.status, undo: el.undo, redo: el.redo, save: el.save,
+    appHeader({ active: 'topos', guard, status: el.status, undo: el.undo, redo: el.redo, save: el.save,
+      crumbs: [{ label: 'Topos', href: '/edit' }, { label: topo.title, href: topoURL(key), level: 'topo' }, { label: 'Apparence' }], tabs: topoTabs(key, 'theme'), tabsLabel: 'Sections du topo',
       pv: PV.attach({ scope: () => 'sample', draft: () => (Object.keys(errs).length ? null : { theme: overrides() }) }) }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,
@@ -533,6 +534,6 @@ PAGES['_theme'] = async function themePage() {
       topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
       el.body))));
   buildBody();
-  document.title = 'Apparence — éditeur';
+  setTitle(false, 'Apparence', topo.title, 'Topos');
   window.__topoTheme = { F: () => F, ThemeColor, overrides, save, undo, redo, dirty, meta: () => meta };  // pour les tests automatisés
 };

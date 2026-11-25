@@ -9,9 +9,7 @@ import (
 	"crypto/subtle"
 	"embed"
 	"encoding/hex"
-	"errors"
 	"fmt"
-	"html"
 	"io/fs"
 	"mime"
 	"net"
@@ -28,11 +26,7 @@ import (
 	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
-	"github.com/puppetmaster/topos/internal/render"
-	"github.com/puppetmaster/topos/internal/render/pdf"
-	"github.com/puppetmaster/topos/internal/render/site"
 	"github.com/puppetmaster/topos/internal/safefs"
-	"github.com/puppetmaster/topos/internal/theme"
 )
 
 //go:embed web
@@ -40,9 +34,12 @@ var webFS embed.FS
 
 // Options configure le serveur.
 type Options struct {
-	Dir  string // dossier du topo
+	// Dir : ce que l'éditeur ouvre. Une bibliothèque (library.yaml) ; un de ses topos
+	// ou sites (la bibliothèque s'ouvre alors sur celui-ci : voir EditPath) ; ou un
+	// topo autonome.
+	Dir  string
 	Addr string // adresse d'écoute (défaut 127.0.0.1:8080)
-	PDF  bool   // reconstruire aussi le PDF (servi sur /topo.pdf)
+	PDF  bool   // reconstruire aussi le PDF (servi sur /topo.pdf, ou /<topo>/topo.pdf)
 	Logf func(format string, a ...any)
 	// AllowExternalTheme autorise un thème situé hors du dossier du topo.
 	AllowExternalTheme bool
@@ -51,32 +48,37 @@ type Options struct {
 	// TypstTimeout borne typst (0 : TOPO_TYPST_TIMEOUT ou 5 minutes).
 	TypstTimeout time.Duration
 	// Ready est appelé avec les adresses effectives de l'éditeur (API d'écriture) et
-	// de l'aperçu (site, autre port donc autre origine), une fois l'écoute démarrée
+	// de l'aperçu (pages web, autre port donc autre origine), une fois l'écoute démarrée
 	// et, pour une écoute non-loopback, le jeton d'accès à fournir (?token=…).
 	Ready func(editorAddr, previewAddr, token string)
 }
 
-// Server est le serveur d'édition.
+// Server est le serveur d'édition d'un espace de travail : une bibliothèque de
+// topos et de sites, ou un topo autonome (présenté comme une bibliothèque d'un seul
+// topo). Chaque topo a sa vue (topoView : chargement, page web, PDF) créée à la
+// demande ; chaque requête de l'API est résolue en scope (voir views.go).
 type Server struct {
-	dir      string // dossier du topo (absolu)
-	opts     Options
-	cacheDir string
-	logf     func(string, ...any)
+	dir        string // dossier ouvert (absolu) : racine de la bibliothèque ou dossier du topo autonome
+	standalone bool   // topo autonome
+	soleKey    string // topo autonome : identifiant stable de son topo dans l'API (nom de son dossier)
+	opts       Options
+	cacheDir   string
+	logf       func(string, ...any)
 
-	mu       sync.RWMutex
-	siteDir  string
-	gen      int
-	buildErr string
+	wsMu sync.Mutex
+	ws   *model.Workspace // espace de travail relu à la demande (nil : à relire)
 
+	viewMu sync.Mutex
+	views  map[string]*topoView
+
+	dirtyMu sync.Mutex
+	dirty   map[string]bool // vues à reconstruire (page web, PDF)
 	trigger chan struct{}
 	done    chan struct{}
 	wg      sync.WaitGroup
 
 	subMu sync.Mutex
 	subs  map[chan string]struct{}
-
-	pdfMu   sync.Mutex
-	pdfPath string
 
 	prev previewState // aperçu PDF du brouillon (voir preview_api.go)
 
@@ -88,44 +90,13 @@ type Server struct {
 	secMu        sync.Map // chemin du secteur -> *sync.Mutex
 	// migMu : toute écriture (secteur, photo, site, topo, thème) tient le verrou
 	// partagé du début à la fin, y compris la lecture du topo qui désigne ses
-	// fichiers ; la conversion au format à sites (qui déplace ces fichiers) tient
-	// le verrou exclusif. Une écriture ne vise donc jamais un fichier en cours de
-	// déplacement : elle passe avant la conversion (et celle-ci la reprend) ou après.
+	// fichiers ; les opérations structurelles (conversion au format à sites ou en
+	// bibliothèque, création, suppression, duplication de topos et de sites, liste des
+	// sites d'un topo) tiennent le verrou exclusif. Une écriture ne vise donc jamais un
+	// fichier en cours de déplacement : elle passe avant l'opération (et celle-ci la
+	// reprend) ou après.
 	migMu sync.RWMutex
 	cache *imgproc.Cache
-
-	// cache de Topo + Theme : un chargement par serveur, invalidé à chaque écriture.
-	loadMu      sync.Mutex
-	cachedTopo  *model.Topo
-	cachedTheme *theme.Theme
-
-	// tailles de texte du thème, mises à chaque reconstruction :
-	// /api/smooth est appelé à chaque déplacement de point et ne doit pas
-	// recharger tout le topo (lecture des YAML, dimensions des images).
-	textMu   sync.RWMutex
-	textDefs *theme.Text
-}
-
-// themeText renvoie les tailles de texte du thème (depuis le cache du serveur).
-func (s *Server) themeText() (theme.Text, error) {
-	s.textMu.RLock()
-	c := s.textDefs
-	s.textMu.RUnlock()
-	if c != nil {
-		return *c, nil
-	}
-	_, th, err := s.loadTopo()
-	if err != nil {
-		return theme.Text{}, err
-	}
-	s.setThemeText(th.Text)
-	return th.Text, nil
-}
-
-func (s *Server) setThemeText(t theme.Text) {
-	s.textMu.Lock()
-	s.textDefs = &t
-	s.textMu.Unlock()
 }
 
 // tokenCookiePrefix préfixe le cookie (HttpOnly, SameSite=Strict) qui porte le
@@ -155,25 +126,64 @@ func (s *Server) shared(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// exclusive enveloppe une route structurelle : verrou exclusif de migMu.
+func (s *Server) exclusive(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		s.migMu.Lock()
+		defer s.migMu.Unlock()
+		h(w, r)
+	}
+}
+
+// EditPath renvoie l'adresse (chemin) de l'éditeur à ouvrir pour dir : la page du
+// topo ou du site quand dir est un topo ou un site de bibliothèque, l'accueil sinon.
+func EditPath(dir string) string {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "/edit"
+	}
+	switch kind, _, _ := model.Classify(abs); kind {
+	case model.KindLibraryTopo:
+		return "/edit/topo/" + urlEscape(filepath.Base(abs))
+	case model.KindLibrarySite:
+		return "/edit/site/" + urlEscape(filepath.Base(abs))
+	}
+	return "/edit"
+}
+
 // New prépare un serveur (sans écouter) ; Handler expose les routes.
 func New(opts Options) (*Server, error) {
 	dir, err := filepath.Abs(opts.Dir)
 	if err != nil {
 		return nil, err
 	}
-	topoPath, err := safefs.Resolve(dir, dir, "topo.yaml")
-	if err != nil {
-		return nil, fmt.Errorf("%s ne contient pas de topo.yaml : %w", dir, err)
+	standalone := true
+	switch kind, lib, kerr := model.Classify(dir); {
+	case kerr != nil:
+		return nil, kerr
+	case kind == model.KindLibrary:
+		standalone = false
+	case kind == model.KindLibraryTopo || kind == model.KindLibrarySite:
+		// la bibliothèque s'ouvre sur ce topo ou ce site
+		dir, standalone = lib, false
 	}
-	if st, err := os.Stat(topoPath); err != nil || st.IsDir() {
-		return nil, fmt.Errorf("%s ne contient pas de topo.yaml", dir)
+	if standalone {
+		topoPath, err := safefs.Resolve(dir, dir, "topo.yaml")
+		if err != nil {
+			return nil, fmt.Errorf("%s ne contient pas de topo.yaml : %w", dir, err)
+		}
+		if st, err := os.Stat(topoPath); err != nil || st.IsDir() {
+			return nil, fmt.Errorf("%s ne contient pas de topo.yaml", dir)
+		}
+	} else if _, err := model.OpenLibrary(dir); err != nil {
+		return nil, err
 	}
 	logf := opts.Logf
 	if logf == nil {
 		logf = func(string, ...any) {}
 	}
 	// Le cache vit dans le dossier de cache de l'utilisateur ; à défaut, sous
-	// <topo>/build (jamais dans /tmp, partagé entre utilisateurs).
+	// <dossier>/build (jamais dans /tmp, partagé entre utilisateurs).
 	h := sha256.Sum256([]byte(dir))
 	cacheDir := ""
 	if base, err := os.UserCacheDir(); err == nil {
@@ -185,13 +195,22 @@ func New(opts Options) (*Server, error) {
 		}
 	}
 	s := &Server{
-		dir:      dir,
-		opts:     opts,
-		logf:     logf,
-		cacheDir: cacheDir,
-		trigger:  make(chan struct{}, 1),
-		done:     make(chan struct{}),
-		subs:     map[chan string]struct{}{},
+		dir:        dir,
+		standalone: standalone,
+		opts:       opts,
+		logf:       logf,
+		cacheDir:   cacheDir,
+		views:      map[string]*topoView{},
+		dirty:      map[string]bool{},
+		trigger:    make(chan struct{}, 1),
+		done:       make(chan struct{}),
+		subs:       map[chan string]struct{}{},
+	}
+	if standalone {
+		s.soleKey = model.Slugify(filepath.Base(dir))
+		if !model.ValidSlug(s.soleKey) {
+			s.soleKey = "topo"
+		}
 	}
 	if err := os.MkdirAll(s.cacheDir, 0o755); err != nil {
 		return nil, err
@@ -200,7 +219,7 @@ func New(opts Options) (*Server, error) {
 	return s, nil
 }
 
-// Serve construit le site, écoute et surveille le dossier jusqu'à l'annulation de ctx.
+// Serve construit la page web, écoute et surveille le dossier jusqu'à l'annulation de ctx.
 func Serve(ctx context.Context, opts Options) error {
 	if opts.Addr == "" {
 		opts.Addr = "127.0.0.1:8080"
@@ -217,7 +236,7 @@ func Serve(ctx context.Context, opts Options) error {
 	}
 	defer func() { _ = s.cache.Close() }() // libère le dossier de cache à l'arrêt
 	defer s.clearPreview()                 // les pages d'aperçu ne survivent pas au serveur
-	// L'aperçu (le site, dont le JavaScript du thème) est servi sur un autre port que
+	// L'aperçu (la page web, dont le JavaScript du thème) est servi sur un autre port que
 	// l'éditeur : autre origine, donc ses scripts ne peuvent pas appeler l'API d'écriture.
 	pln, err := listenPreview(ln.Addr().String())
 	if err != nil {
@@ -234,7 +253,9 @@ func Serve(ctx context.Context, opts Options) error {
 		}
 		s.logf("attention : écoute sur %s, accessible hors de cette machine ; l'accès exige un jeton (ci-dessous) et l'éditeur écrit dans vos fichiers", ln.Addr())
 	}
-	s.trigger <- struct{}{} // construction initiale, en arrière-plan
+	if s.standalone {
+		s.requestBuild(s.view(s.soleKey)) // construction initiale, en arrière-plan
+	}
 	s.wg.Add(2)
 	go func() { defer s.wg.Done(); s.watch(runCtx) }()
 	go func() { defer s.wg.Done(); s.buildLoop(runCtx) }()
@@ -271,11 +292,7 @@ func Serve(ctx context.Context, opts Options) error {
 		_ = psrv.Close()
 	}
 	s.wg.Wait() // watch et constructions (Typst annulé par runCtx) terminés
-	s.loadMu.Lock()
-	if s.cachedTheme != nil {
-		_ = s.cachedTheme.Close()
-	}
-	s.loadMu.Unlock()
+	s.closeViews()
 	return serveErr
 }
 
@@ -386,8 +403,24 @@ func hostsFor(listen string, extra ...string) (map[string]bool, string) {
 	return allowed, port
 }
 
-// Handler renvoie le routeur de l'éditeur (pages /edit, API d'écriture, médias).
-// Le site lui-même n'y est pas servi : voir PreviewHandler.
+// Handler renvoie le routeur de l'éditeur (pages /edit, API, médias). Les pages
+// web des topos n'y sont pas servies : voir PreviewHandler.
+//
+// Adresses des pages (l'application les résout côté navigateur) :
+//
+//	/edit                        accueil : les topos
+//	/edit/sites                  tous les sites
+//	/edit/topo/<topo>[/_infos|/_apparence]
+//	/edit/site/<site>[/_infos]   (?topo=<topo> : topo de l'aperçu)
+//	/edit/site/<site>/<secteur>
+//	/edit/_topo, /edit/_theme, /edit/_site/<site>, /edit/<site>/<secteur>, /edit/<secteur>
+//	                             anciennes adresses, redirigées par la page
+//
+// API : /api/workspace et /api/library/… (espace de travail : topos, sites,
+// création, suppression, conversion) ; /api/t/<topo>/… (tout ce qui concerne un topo
+// et ses sites : mêmes routes que les anciennes /api/…, qui restent valables pour un
+// topo autonome). <topo> est l'identifiant d'un topo, ou « _<site> » pour l'aperçu
+// provisoire d'un site qu'aucun topo n'utilise.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	web, _ := fs.Sub(webFS, "web")
@@ -401,62 +434,103 @@ func (s *Server) Handler() http.Handler {
 		_, _ = w.Write(b)
 	}
 	mux.HandleFunc("GET /edit", page)
-	mux.HandleFunc("GET /edit/{slug}", page)        // /edit/_topo, /edit/_theme ; ancien lien /edit/<secteur>
-	mux.HandleFunc("GET /edit/{site}/{slug}", page) // secteur d'un site
-	mux.HandleFunc("GET /edit/_site/{site}", page)  // page d'un site (« _site » : jamais un identifiant de site)
+	mux.HandleFunc("GET /edit/{a}", page)
+	mux.HandleFunc("GET /edit/{a}/{b}", page)
+	mux.HandleFunc("GET /edit/{a}/{b}/{c}", page)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/edit", http.StatusSeeOther) })
-	mux.HandleFunc("GET /api/topo", s.shared(s.handleTopo))
-	mux.HandleFunc("GET /api/topo/meta", s.handleTopoMeta)
-	mux.HandleFunc("POST /api/topo", jsonOnly(s.shared(s.handleTopoSave)))
-	mux.HandleFunc("GET /api/topo/grading-impact", s.handleGradingImpact)
-	mux.HandleFunc("POST /api/topo/upload", s.shared(s.handleTopoUpload))
-	mux.HandleFunc("GET /api/theme", s.handleThemeGet)
-	mux.HandleFunc("POST /api/theme", jsonOnly(s.shared(s.handleThemeSave)))
-	mux.HandleFunc("GET /api/theme/font/{name}", s.handleThemeFont)
-	mux.HandleFunc("GET /api/images", s.handleImages)
-	mux.HandleFunc("GET /api/license", s.handleLicense)
-	mux.HandleFunc("POST /api/markdown", jsonOnly(s.handleMarkdown))
-	// secteurs : routes sans site (le slug doit être unique dans le topo) et routes d'un site
-	for _, prefix := range []string{"/api", "/api/site/{site}"} {
-		mux.HandleFunc("GET "+prefix+"/sector/{slug}", s.shared(s.handleSectorGet)) // lecture cohérente pendant une conversion
-		mux.HandleFunc("POST "+prefix+"/sector/{slug}", jsonOnly(s.shared(s.handleSectorSave)))
-		mux.HandleFunc("POST "+prefix+"/sector/{slug}/photo", s.shared(s.handlePhotoUpload))
-		mux.HandleFunc("POST "+prefix+"/sector/{slug}/delete", jsonOnly(s.shared(s.handleSectorDelete)))
-		mux.HandleFunc("POST "+prefix+"/sectors", jsonOnly(s.shared(s.handleSectorCreate)))
-		mux.HandleFunc("POST "+prefix+"/sectors/order", jsonOnly(s.shared(s.handleSectorOrder)))
-	}
-	// sites
-	mux.HandleFunc("GET /api/sites", s.handleSites)
-	mux.HandleFunc("POST /api/sites", jsonOnly(s.shared(s.handleSiteCreate)))
-	mux.HandleFunc("POST /api/sites/order", jsonOnly(s.shared(s.handleSiteOrder)))
-	mux.HandleFunc("GET /api/site/{site}", s.handleSiteGet)
-	mux.HandleFunc("POST /api/site/{site}", jsonOnly(s.shared(s.handleSiteSave)))
-	mux.HandleFunc("POST /api/site/{site}/delete", jsonOnly(s.shared(s.handleSiteDelete)))
-	mux.HandleFunc("POST /api/migrate", jsonOnly(s.handleMigrate))
-	mux.HandleFunc("POST /api/smooth", jsonOnly(s.handleSmooth))
-	mux.HandleFunc("POST /api/simplify", jsonOnly(s.handleSimplify))
-	mux.HandleFunc("GET /api/grade", s.handleGrade)
-	mux.HandleFunc("GET /media/{path...}", s.handleMedia)
-	mux.HandleFunc("POST /api/preview", jsonOnly(s.handlePreview))
+
+	// espace de travail
+	mux.HandleFunc("GET /api/workspace", s.handleWorkspace)
+	mux.HandleFunc("POST /api/library/topos", jsonOnly(s.exclusive(s.handleTopoCreate)))
+	mux.HandleFunc("POST /api/library/topos/{topo}/rename", jsonOnly(s.shared(s.handleTopoRename)))
+	mux.HandleFunc("POST /api/library/topos/{topo}/duplicate", jsonOnly(s.exclusive(s.handleTopoDuplicate)))
+	mux.HandleFunc("POST /api/library/topos/{topo}/delete", jsonOnly(s.exclusive(s.handleTopoDelete)))
+	mux.HandleFunc("POST /api/library/topos/{topo}/sites", jsonOnly(s.exclusive(s.handleTopoSites)))
+	mux.HandleFunc("POST /api/library/sites", jsonOnly(s.exclusive(s.handleLibrarySiteCreate)))
+	mux.HandleFunc("POST /api/library/sites/{site}/delete", jsonOnly(s.exclusive(s.handleLibrarySiteDelete)))
+	mux.HandleFunc("POST /api/library/convert", jsonOnly(s.exclusive(s.handleConvertLibrary)))
 	mux.HandleFunc("GET /api/preview/{id}/{name}", s.handlePreviewImage)
+
+	// un topo : /api/t/{topo}/… ; sans préfixe (/api/…) : l'unique topo d'un topo autonome
+	sc := func(h func(*scope, http.ResponseWriter, *http.Request)) http.HandlerFunc { return s.scoped(h) }
+	for _, p := range []string{"/api", "/api/t/{topo}"} {
+		mux.HandleFunc("GET "+p+"/topo", s.shared(sc((*scope).handleTopo)))
+		mux.HandleFunc("GET "+p+"/topo/meta", sc((*scope).handleTopoMeta))
+		mux.HandleFunc("POST "+p+"/topo", jsonOnly(s.shared(sc((*scope).handleTopoSave))))
+		mux.HandleFunc("GET "+p+"/topo/grading-impact", sc((*scope).handleGradingImpact))
+		mux.HandleFunc("POST "+p+"/topo/upload", s.shared(sc((*scope).handleTopoUpload)))
+		mux.HandleFunc("GET "+p+"/theme", sc((*scope).handleThemeGet))
+		mux.HandleFunc("POST "+p+"/theme", jsonOnly(s.shared(sc((*scope).handleThemeSave))))
+		mux.HandleFunc("GET "+p+"/theme/font/{name}", sc((*scope).handleThemeFont))
+		mux.HandleFunc("GET "+p+"/images", sc((*scope).handleImages))
+		mux.HandleFunc("GET "+p+"/license", s.handleLicense)
+		mux.HandleFunc("POST "+p+"/markdown", jsonOnly(s.handleMarkdown))
+		// secteurs : routes sans site (le slug doit être unique dans le topo) et routes d'un site
+		for _, sp := range []string{p, p + "/site/{site}"} {
+			mux.HandleFunc("GET "+sp+"/sector/{slug}", s.shared(sc((*scope).handleSectorGet))) // lecture cohérente pendant une conversion
+			mux.HandleFunc("POST "+sp+"/sector/{slug}", jsonOnly(s.shared(sc((*scope).handleSectorSave))))
+			mux.HandleFunc("POST "+sp+"/sector/{slug}/photo", s.shared(sc((*scope).handlePhotoUpload)))
+			mux.HandleFunc("POST "+sp+"/sector/{slug}/delete", jsonOnly(s.shared(sc((*scope).handleSectorDelete))))
+			mux.HandleFunc("POST "+sp+"/sectors", jsonOnly(s.shared(sc((*scope).handleSectorCreate))))
+			mux.HandleFunc("POST "+sp+"/sectors/order", jsonOnly(s.shared(sc((*scope).handleSectorOrder))))
+		}
+		// sites du topo
+		mux.HandleFunc("GET "+p+"/sites", sc((*scope).handleSites))
+		mux.HandleFunc("POST "+p+"/sites", jsonOnly(s.shared(sc((*scope).handleSiteCreate))))
+		mux.HandleFunc("POST "+p+"/sites/order", jsonOnly(s.shared(sc((*scope).handleSiteOrder))))
+		mux.HandleFunc("GET "+p+"/site/{site}", sc((*scope).handleSiteGet))
+		mux.HandleFunc("POST "+p+"/site/{site}", jsonOnly(s.shared(sc((*scope).handleSiteSave))))
+		mux.HandleFunc("POST "+p+"/site/{site}/delete", jsonOnly(s.shared(sc((*scope).handleSiteDelete))))
+		mux.HandleFunc("POST "+p+"/migrate", jsonOnly(s.exclusive(sc((*scope).handleMigrate))))
+		mux.HandleFunc("POST "+p+"/smooth", jsonOnly(sc((*scope).handleSmooth)))
+		mux.HandleFunc("POST "+p+"/simplify", jsonOnly(sc((*scope).handleSimplify)))
+		mux.HandleFunc("GET "+p+"/grade", sc((*scope).handleGrade))
+		mux.HandleFunc("POST "+p+"/preview", jsonOnly(sc((*scope).handlePreview)))
+	}
+	// médias : confinés au dossier d'un site, ou d'un topo (jamais l'un dans l'autre) ;
+	// topo autonome : tout son dossier
+	mux.HandleFunc("GET /media/site/{site}/{path...}", s.handleMediaSite)
+	mux.HandleFunc("GET /media/topo/{topo}/{path...}", s.handleMediaTopo)
+	mux.HandleFunc("GET /media/{path...}", s.handleMedia)
 	return s.guard(mux, s.allowedHosts, s.editorPort)
 }
 
-// PreviewHandler renvoie le routeur de l'aperçu : le site généré (avec le
-// JavaScript du thème), le rechargement automatique et le PDF, en lecture
-// seule. Il tourne sur un autre port que l'éditeur, donc sur une autre origine :
-// une page ou un script du site ne peut pas appeler l'API d'écriture (l'en-tête
-// Origin de ses requêtes est refusé par l'éditeur, et ses lectures sont bloquées
-// par le navigateur faute d'en-têtes CORS).
+// PreviewHandler renvoie le routeur de l'aperçu : les pages web des topos (avec le
+// JavaScript du thème), le rechargement automatique et les PDF, en lecture seule.
+// Topo autonome : sa page web à la racine. Bibliothèque : la page web de chaque topo
+// sous /<topo>/ (générée à la demande) et, à la racine, la liste des topos. Il tourne
+// sur un autre port que l'éditeur, donc sur une autre origine : une page ou un
+// script d'un topo ne peut pas appeler l'API d'écriture (l'en-tête Origin de ses
+// requêtes est refusé par l'éditeur, et ses lectures sont bloquées par le navigateur
+// faute d'en-têtes CORS).
 func (s *Server) PreviewHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /_events", s.handleEvents)
 	mux.HandleFunc("GET /_reload.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = w.Write([]byte(s.reloadScript()))
+		key := ""
+		if s.standalone {
+			key = s.soleKey
+		}
+		_, _ = w.Write([]byte(s.reloadScriptFor(key)))
 	})
-	mux.HandleFunc("GET /topo.pdf", s.handlePDF)
+	if s.standalone {
+		mux.HandleFunc("GET /topo.pdf", s.handlePDF)
+	} else {
+		mux.HandleFunc("GET /{topo}/_events", s.handleEvents)
+		mux.HandleFunc("GET /{topo}/_reload.js", func(w http.ResponseWriter, r *http.Request) {
+			key := r.PathValue("topo")
+			if !s.topoKeyExists(key) {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-cache")
+			_, _ = w.Write([]byte(s.reloadScriptFor(key)))
+		})
+		mux.HandleFunc("GET /{topo}/topo.pdf", s.handlePDF)
+	}
 	mux.HandleFunc("GET /", s.handleSite)
 	return s.guard(mux, s.previewHosts, s.previewPort)
 }
@@ -580,428 +654,3 @@ func safeRedirectPath(p string) string {
 	}
 	return c
 }
-
-// ---- construction et surveillance ----
-
-// invalidateLoad décharge le cache Topo/Theme (et ferme le thème chargé).
-func (s *Server) invalidateLoad() {
-	s.loadMu.Lock()
-	if s.cachedTheme != nil {
-		_ = s.cachedTheme.Close()
-	}
-	s.cachedTopo = nil
-	s.cachedTheme = nil
-	s.loadMu.Unlock()
-}
-
-// loadTopo charge le topo et son thème, depuis le cache du serveur jusqu'à un
-// écriture (invalidation explicite) ; le dernier thème chargé reste la propriété
-// du serveur, il n'est pas partagé avec l'appelant.
-func (s *Server) loadTopo() (*model.Topo, *theme.Theme, error) {
-	s.loadMu.Lock()
-	if s.cachedTopo != nil && s.cachedTheme != nil {
-		t, th := s.cachedTopo, s.cachedTheme
-		s.loadMu.Unlock()
-		return t, th, nil
-	}
-	s.loadMu.Unlock()
-	t, err := model.Load(s.dir)
-	if err != nil {
-		return nil, nil, err
-	}
-	th, err := theme.Load(t.Dir, t.Theme, s.opts.AllowExternalTheme)
-	if err != nil {
-		return nil, nil, err
-	}
-	s.loadMu.Lock()
-	if s.cachedTopo != nil && s.cachedTheme != nil {
-		_ = th.Close()
-		t, th = s.cachedTopo, s.cachedTheme
-	} else {
-		if s.cachedTheme != nil {
-			_ = s.cachedTheme.Close()
-		}
-		s.cachedTopo = t
-		s.cachedTheme = th
-	}
-	s.loadMu.Unlock()
-	return t, th, nil
-}
-
-// previewIssues renvoie les erreurs bloquantes pour l'aperçu. Un tracé de
-// moins de 2 points (brouillon en cours d'édition) n'en est pas une : le
-// rendu l'ignore. Les images de référence ne servent qu'à l'éditeur : un
-// problème à leur sujet ne bloque pas l'aperçu.
-func previewIssues(t *model.Topo) []model.Issue {
-	var out []model.Issue
-	for _, is := range t.Check() {
-		if is.Warning || is.Code == model.IssueCodeLinePoints || is.Code == model.IssueCodeReference {
-			continue
-		}
-		out = append(out, is)
-	}
-	return out
-}
-
-func (s *Server) rebuild(ctx context.Context) error {
-	err := s.rebuildSite(ctx)
-	s.mu.Lock()
-	if err != nil {
-		s.buildErr = err.Error()
-	} else {
-		s.buildErr = ""
-	}
-	s.mu.Unlock()
-	if err != nil {
-		s.broadcast("error")
-		return err
-	}
-	s.broadcast("reload")
-	return nil
-}
-
-func (s *Server) rebuildSite(ctx context.Context) error {
-	t, th, err := s.loadTopo()
-	if err != nil {
-		return err
-	}
-	s.loadMu.Lock()
-	defer s.loadMu.Unlock()
-	s.setThemeText(th.Text) // le thème a pu changer : on rafraîchit le cache
-	if issues := previewIssues(t); len(issues) > 0 {
-		return fmt.Errorf("topo invalide : %s", issues[0])
-	}
-	s.mu.Lock()
-	s.gen++
-	out := filepath.Join(s.cacheDir, fmt.Sprintf("site-%d", s.gen))
-	s.mu.Unlock()
-	rc := &render.Context{
-		Topo: t, Theme: th, OutDir: out,
-		Cache: s.cache,
-		Logf:  func(string, ...any) {},
-	}
-	start := time.Now()
-	// le cache d'aperçu appartient à topo (anciennes versions : sans marqueur)
-	if err := safefs.Adopt(out); err != nil {
-		return err
-	}
-	if err := (site.Renderer{}).Render(ctx, rc); err != nil {
-		_ = os.RemoveAll(out)
-		return err
-	}
-	s.mu.Lock()
-	old := s.siteDir
-	s.siteDir = out
-	s.mu.Unlock()
-	if old != "" {
-		// laisse le temps aux requêtes en cours (une minuterie par reconstruction)
-		time.AfterFunc(5*time.Second, func() { _ = os.RemoveAll(old) })
-	}
-	s.logf("site reconstruit en %s", time.Since(start).Round(time.Millisecond))
-	return nil
-}
-
-func (s *Server) rebuildPDF(ctx context.Context) {
-	s.pdfMu.Lock()
-	defer s.pdfMu.Unlock()
-	t, th, err := s.loadTopo()
-	if err != nil {
-		return
-	}
-	s.loadMu.Lock()
-	defer s.loadMu.Unlock()
-	if issues := previewIssues(t); len(issues) > 0 {
-		return
-	}
-	rc := &render.Context{
-		Topo: t, Theme: th, OutDir: filepath.Join(s.cacheDir, "pdf"),
-		Cache: s.cache, TypstTimeout: s.opts.TypstTimeout,
-		Logf: func(string, ...any) {},
-	}
-	start := time.Now()
-	if err := safefs.Adopt(rc.OutDir); err != nil {
-		s.logf("PDF : %v", err)
-		return
-	}
-	if err := (pdf.Renderer{}).Render(ctx, rc); err != nil {
-		s.logf("PDF : %v", err)
-		return
-	}
-	s.mu.Lock()
-	s.pdfPath = filepath.Join(rc.OutDir, t.Slug+".pdf")
-	s.mu.Unlock()
-	s.logf("PDF reconstruit en %s", time.Since(start).Round(time.Millisecond))
-}
-
-func (s *Server) buildLoop(ctx context.Context) {
-	if s.opts.PDF {
-		s.rebuildPDF(ctx)
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-s.trigger:
-		}
-		select { // regroupe les écritures successives
-		case <-ctx.Done():
-			return
-		case <-time.After(150 * time.Millisecond):
-		}
-		select {
-		case <-s.trigger:
-		default:
-		}
-		if err := s.rebuild(ctx); err != nil {
-			s.logf("construction : %v", err)
-		}
-		if s.opts.PDF {
-			s.rebuildPDF(ctx)
-		}
-	}
-}
-
-// signature décrit l'état des fichiers surveillés.
-func (s *Server) signature() map[string]string {
-	sig := map[string]string{}
-	_ = filepath.WalkDir(s.dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		name := d.Name()
-		if p != s.dir && strings.HasPrefix(name, ".") {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if d.IsDir() {
-			if p == filepath.Join(s.dir, "build") {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if strings.HasSuffix(name, ".bak") || strings.HasSuffix(name, ".tmp") {
-			return nil
-		}
-		if info, err := d.Info(); err == nil {
-			sig[p] = fmt.Sprintf("%d/%d", info.ModTime().UnixNano(), info.Size())
-		}
-		return nil
-	})
-	return sig
-}
-
-func (s *Server) watch(ctx context.Context) {
-	prev := s.signature()
-	tick := time.NewTicker(500 * time.Millisecond)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
-		cur := s.signature()
-		if !sameSig(prev, cur) {
-			prev = cur
-			s.invalidateLoad()
-			select {
-			case s.trigger <- struct{}{}:
-			default:
-			}
-		}
-	}
-}
-
-func sameSig(a, b map[string]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if b[k] != v {
-			return false
-		}
-	}
-	return true
-}
-
-// ---- événements (rechargement automatique) ----
-
-func (s *Server) broadcast(msg string) {
-	s.subMu.Lock()
-	defer s.subMu.Unlock()
-	for c := range s.subs {
-		select {
-		case c <- msg:
-		default:
-		}
-	}
-}
-
-func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
-	fl, ok := w.(http.Flusher)
-	if !ok {
-		http.Error(w, "flux non supporté", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	ch := make(chan string, 4)
-	s.subMu.Lock()
-	if len(s.subs) >= maxSubscribers {
-		s.subMu.Unlock()
-		http.Error(w, "trop de connexions", http.StatusServiceUnavailable)
-		return
-	}
-	s.subs[ch] = struct{}{}
-	s.subMu.Unlock()
-	defer func() {
-		s.subMu.Lock()
-		delete(s.subs, ch)
-		s.subMu.Unlock()
-	}()
-	if _, err := fmt.Fprint(w, "retry: 1000\n\n"); err != nil {
-		return
-	}
-	fl.Flush()
-	ka := time.NewTicker(20 * time.Second)
-	defer ka.Stop()
-	for {
-		select {
-		case <-r.Context().Done():
-			return
-		case <-s.done:
-			return
-		case m := <-ch:
-			if _, err := fmt.Fprintf(w, "data: %s\n\n", m); err != nil {
-				return // client déconnecté
-			}
-			fl.Flush()
-		case <-ka.C:
-			if _, err := fmt.Fprint(w, ": ka\n\n"); err != nil {
-				return // client déconnecté
-			}
-			fl.Flush()
-		}
-	}
-}
-
-// ---- site, PDF, médias ----
-
-// reloadSnippet charge le script de rechargement automatique ; il est servi sur
-// /_reload.js (pas de script en ligne : les pages du site ont une CSP stricte).
-const reloadSnippet = `<script src="/_reload.js"></script>`
-
-// reloadScript : EventSource vers l'aperçu (même origine) et lien « Éditer » vers
-// l'éditeur, qui est sur un autre port. Le lien ouvre ce qu'affiche la page :
-//   - /<site>/<secteur>.html (plusieurs sites) -> /edit/<site>/<secteur> ;
-//   - /<site>/index.html (page d'un site)       -> /edit/_site/<site> ;
-//   - /secteurs/<secteur>.html (un seul site)   -> /edit/<secteur> (l'éditeur retrouve le site) ;
-//   - ailleurs                                   -> /edit.
-func (s *Server) reloadScript() string {
-	return `(function(){try{var es=new EventSource('/_events');es.onmessage=function(e){if(e.data==='reload')location.reload()};` +
-		`var p=location.pathname,e='/edit',m;` +
-		`if(m=p.match(/^\/secteurs\/([^\/]+)\.html$/))e+='/'+m[1];` +
-		`else if(m=p.match(/^\/([^\/]+)\/index\.html$/))e+='/_site/'+m[1];` +
-		`else if(m=p.match(/^\/([^\/]+)\/([^\/]+)\.html$/))e+='/'+m[1]+'/'+m[2];` +
-		`var a=document.createElement('a');` +
-		`a.href=location.protocol+'//'+location.hostname+':` + s.editorPort + `'+e;a.textContent='✎ Éditer';a.rel='noopener';` +
-		`a.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99;background:#1f6fb5;color:#fff;padding:6px 12px;border-radius:999px;font:600 13px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)';` +
-		`document.addEventListener('DOMContentLoaded',function(){document.body.appendChild(a)})}catch(e){}})()`
-}
-
-func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
-	s.mu.RLock()
-	root, berr := s.siteDir, s.buildErr
-	s.mu.RUnlock()
-	if root == "" {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusServiceUnavailable)
-		if berr != "" {
-			_, _ = fmt.Fprintf(w, "<!doctype html><meta charset=utf-8><title>Erreur</title><body style=\"font-family:system-ui\"><h1>Le site n'a pas pu être construit</h1><pre>%s</pre>%s</body>", html.EscapeString(berr), reloadSnippet)
-		} else {
-			_, _ = fmt.Fprint(w, "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=1><title>Construction…</title><body style=\"font-family:system-ui\">Construction du site en cours…</body>")
-		}
-		return
-	}
-	p := r.URL.Path
-	if strings.HasSuffix(p, "/") {
-		p += "index.html"
-	}
-	full, err := SafeJoin(root, strings.TrimPrefix(p, "/"))
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if st, err := os.Stat(full); err == nil && st.IsDir() {
-		http.Redirect(w, r, strings.TrimSuffix(r.URL.Path, "/")+"/", http.StatusMovedPermanently)
-		return
-	}
-	if strings.HasSuffix(full, ".html") {
-		b, err := os.ReadFile(full)
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		doc := string(b)
-		if i := strings.LastIndex(doc, "</body>"); i >= 0 {
-			doc = doc[:i] + reloadSnippet + doc[i:]
-		} else {
-			doc += reloadSnippet
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = w.Write([]byte(doc))
-		return
-	}
-	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeFile(w, r, full)
-}
-
-func (s *Server) handlePDF(w http.ResponseWriter, r *http.Request) {
-	s.mu.RLock()
-	p := s.pdfPath
-	s.mu.RUnlock()
-	if p == "" {
-		msg := "PDF non disponible (lancez `topo serve --pdf`, typst requis)."
-		http.Error(w, msg, http.StatusNotFound)
-		return
-	}
-	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeFile(w, r, p)
-}
-
-// handleMedia sert une image du topo (chemin relatif au dossier du topo).
-func (s *Server) handleMedia(w http.ResponseWriter, r *http.Request) {
-	rel := r.PathValue("path")
-	if !model.IsRaster(rel) {
-		http.NotFound(w, r)
-		return
-	}
-	full, err := SafeJoin(s.dir, rel)
-	if err != nil {
-		http.Error(w, "chemin refusé", http.StatusForbidden)
-		return
-	}
-	w.Header().Set("Cache-Control", "no-cache")
-	// ?w=N : vignette JPEG (cache d'images, plafonds de pixels vérifiés avant décodage),
-	// pour les grilles de choix d'image de l'éditeur.
-	if ws := r.URL.Query().Get("w"); ws != "" {
-		n, err := strconv.Atoi(ws)
-		if err != nil || n < 32 || n > 1600 {
-			http.Error(w, "largeur invalide", http.StatusBadRequest)
-			return
-		}
-		v, err := s.cache.Resize(full, n, 75)
-		if err != nil {
-			http.Error(w, "vignette impossible", http.StatusUnprocessableEntity)
-			return
-		}
-		http.ServeFile(w, r, v.Path)
-		return
-	}
-	http.ServeFile(w, r, full)
-}
-
-var errNotFound = errors.New("introuvable")

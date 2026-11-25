@@ -7,10 +7,10 @@
    lecture seule, avec le bouton « Convertir au format à sites ».
    Aucun innerHTML : tout le DOM est construit par h(). */
 
-PAGES['_site'] = async function sitePage(slug) {
+PAGES['site-infos'] = async function siteInfosPage(slug) {
   const app = $('#app');
   app.className = '';
-  const fail = msg => app.append(h('p', { style: { padding: '2rem' } }, msg + ' — ', h('a', { href: '/edit' }, 'retour')));
+  const fail = msg => errorPage('Site indisponible', msg, null, { active: 'sites', label: 'Sites', href: '/edit/sites' });
   if (!slug) { fail('Site non précisé'); return; }
   let meta;
   try { meta = await api(siteAPI(slug)); } catch (e) { fail('Site introuvable : ' + slug + ' (' + e.message + ')'); return; }
@@ -37,7 +37,6 @@ PAGES['_site'] = async function sitePage(slug) {
   }
   adopt(meta);
   const dirty = () => !implicit() && JSON.stringify(F) !== savedJSON;
-  const siteEntry = () => siteOf(slug); // entrée de /api/topo : secteurs, totaux, date (ordre, suppression)
 
   // ----- historique (instantanés ; une séance de saisie = un point) -----
   function commit() {
@@ -97,8 +96,8 @@ PAGES['_site'] = async function sitePage(slug) {
     return card('Identité',
       implicit()
         ? h('div', null, fld('Nom du site', h('input', { type: 'text', value: F.name, disabled: true })),
-          h('p', { class: 'note' }, 'Un topo au format hérité n\'a qu\'un site, qui porte le titre du topo : ', h('a', { href: '/edit/_topo' }, 'le modifier dans la page Topo'), '.'))
-        : textField('name', 'Nom du site', { max: lim.name, note: 'Renommer le site ne change pas son dossier ni son adresse (sites/' + meta.slug + '/).' }),
+          h('p', { class: 'note' }, 'Un topo au format hérité n\'a qu\'un site, qui porte le titre du topo : ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'le modifier dans les informations du topo'), '.'))
+        : textField('name', 'Nom du site', { max: lim.name, note: 'Renommer le site ne change pas son identifiant (« ' + meta.slug + ' »), donc ni son dossier ni son adresse.' }),
       implicit()
         ? h('div', null, fld('Accès', h('input', { type: 'text', disabled: true })), convertNote())
         : textField('approach', 'Accès', { max: lim.approach, placeholder: 'ex. 5 min depuis le parking du Moulin', note: 'Marche d\'approche, parking : affiché sur la page du site et dans le PDF.' }),
@@ -122,7 +121,7 @@ PAGES['_site'] = async function sitePage(slug) {
       h('div', { class: 'row2' }, fld('Latitude (°)', lat), fld('Longitude (°)', lon)),
       errSlot('lat', lat), errSlot('lon', lon),
       implicit()
-        ? h('p', { class: 'note' }, 'La position de ce topo se règle dans la ', h('a', { href: '/edit/_topo' }, 'page Topo'), '.')
+        ? h('p', { class: 'note' }, 'La position de ce topo se règle dans la ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.')
         : h('p', { class: 'note' }, 'Degrés décimaux, séparateur « . » ou « , ». Videz les deux champs pour retirer la position. Le site en tire un lien OpenStreetMap.'),
       el.osm);
   }
@@ -136,7 +135,7 @@ PAGES['_site'] = async function sitePage(slug) {
         h('div', { class: 'imgrow' },
           h('div', { class: 'imgprev' }, has && F.panoURL ? h('img', { src: thumb(F.panoURL), alt: 'Panorama du site' }) : h('span', { class: 'note' }, 'aucune')),
           h('div', { class: 'imginfo' },
-            h('strong', null, 'Panorama'), h('code', null, has ? F.panoImage : '—'),
+            h('strong', null, 'Panorama'), h('code', null, has ? F.panoImage.replace(/^sites\/[^/]+\//, '') : '—'),
             implicit() ? null : h('div', { class: 'imgbtns' },
               h('button', { class: 'btn sm', id: 'pano-pick', onclick: async () => {
                 const r = await pickImage('panorama', F.panoImage, slug);
@@ -146,41 +145,21 @@ PAGES['_site'] = async function sitePage(slug) {
               } }, has ? 'Changer…' : 'Choisir…'),
               has ? h('button', { class: 'btn sm danger', onclick: clear }, 'Aucune') : null))),
         fld('Légende', cap),
-        implicit() ? h('p', { class: 'note' }, 'Le panorama de ce topo se règle dans la ', h('a', { href: '/edit/_topo' }, 'page Topo'), '.') : null,
+        implicit() ? h('p', { class: 'note' }, 'Le panorama de ce topo se règle dans la ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.') : null,
       ];
     });
     return card('Panorama', el.pano);
   }
-  function sectorsCard() {
-    el.orders = mount(() => {
-      const st = siteEntry();
-      if (!st || !st.sectors.length) return h('p', { class: 'note' }, 'Aucun secteur dans ce site.');
-      return [
-        h('p', { class: 'note' }, 'Glissez ou utilisez les flèches. L\'ordre s\'écrit tout de suite dans ' + (implicit() ? 'topo.yaml' : 'site.yaml') + ' (liste « sectors: ») : cette action n\'est pas annulable avec « Annuler ».'),
-        orderList(st.sectors.map(x => ({ key: x.slug, name: x.name })), reorder),
-        h('ul', { class: 'sitelinks' }, st.sectors.map(x => h('li', null, h('a', { href: secURL(slug, x.slug), onclick: ev => { if (!guard(secURL(slug, x.slug))) ev.preventDefault(); } }, 'Éditer « ' + x.name + ' »')))),
-      ];
-    });
-    return card('Secteurs du site', el.orders);
-  }
-  async function reorder(slugs) {
-    try {
-      const r = await jsonPost(siteAPI(slug) + '/sectors/order', { slugs, topo_mtime: topo.topoMTime, site_mtime: implicit() ? '0' : mtime });
-      if (!implicit()) mtime = r.siteMTime || mtime; // site.yaml vient d'être réécrit par cette action
-      await refreshTopo();
-      if (implicit()) topo.topoMTime = r.topoMTime;
-      el.orders.update();
-      toast('Ordre des secteurs enregistré');
-    } catch (e) { handleErr(e, 'Réordonnancement impossible'); }
-  }
   function dangerCard() {
-    const last = topo.sites.length <= 1;
+    const sc = WS.sites.find(x => x.slug === slug) || { slug, name: meta.name, sectors: meta.sectors.length, routes: meta.routes, used_by: [] };
+    const used = !WS.standalone && sc.used_by.length > 0;
     return card('Supprimer le site',
-      h('p', { class: 'note' }, 'Le dossier du site est déplacé dans ' + topo.trashDir + '/ (secteurs, photos et voies comprises) : rien n\'est effacé.'),
-      h('button', { class: 'btn danger', id: 'site-del', disabled: last, onclick: async () => {
-        if (await deleteSiteFlow(siteEntry())) { dropGuard(); location.href = '/edit'; }
+      h('p', { class: 'note' }, 'Le dossier du site est déplacé dans la corbeille (' + topo.trashDir + '/ ; secteurs, photos et voies comprises) : rien n\'est effacé.'),
+      h('button', { class: 'btn danger', id: 'site-del', disabled: !WS.standalone ? false : WS.sites.length <= 1, onclick: async () => {
+        if (await deleteSiteFlow(sc)) { dropGuard(); location.href = '/edit/sites'; }
       } }, 'Supprimer ce site…'),
-      last ? h('p', { class: 'note' }, 'Un topo contient au moins un site : créez-en un autre pour pouvoir supprimer celui-ci.') : null);
+      used ? h('p', { class: 'note' }, 'Ce site est utilisé dans ' + plural(sc.used_by.length, 'topo', 'topos') + ' : la suppression sera refusée tant qu\'il y figure (« Retirer du topo », onglet Sites du topo).') : null,
+      WS.standalone && WS.sites.length <= 1 ? h('p', { class: 'note' }, 'Un topo contient au moins un site : créez-en un autre pour pouvoir supprimer celui-ci.') : null);
   }
   function convertCard() {
     return h('section', { class: 'tcard convert' }, h('h2', null, 'Format du topo'),
@@ -219,7 +198,7 @@ PAGES['_site'] = async function sitePage(slug) {
   function buildBody() {
     errEls.length = 0;
     el.body.replaceChildren(
-      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), locationCard(), panoramaCard(), sectorsCard(), dangerCard()),
+      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), locationCard(), panoramaCard(), dangerCard()),
       descriptionCard());
     schedulePreview();
   }
@@ -234,8 +213,9 @@ PAGES['_site'] = async function sitePage(slug) {
     el.save.title = implicit() ? 'Lecture seule : convertissez le topo pour modifier le site' : bad ? 'Corrigez les champs en erreur' : 'Enregistrer (Ctrl+S)';
     el.undo.disabled = implicit() || !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
     el.redo.disabled = implicit() || !redoStack.length;
-    document.title = (d ? '● ' : '') + meta.name + ' — site — éditeur';
+    setTitle(d, 'Informations', meta.name, 'Sites');
     el.titleName.textContent = meta.name;
+    const cn = $('.crumbbar li.lv-site .cname'); if (cn) cn.textContent = meta.name;
   }
   function setBanner(msg, ...buttons) {
     el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, h('span', null, msg), ...buttons)] : []));
@@ -294,6 +274,7 @@ PAGES['_site'] = async function sitePage(slug) {
       saving = false;
       adopt(m);
       await refreshTopo(); // nom du site dans les listes
+      try { WS = await api('/api/workspace'); } catch (e) { /* ignoré */ }
       setBanner('');
       buildBody(); validate(); refreshUI();
       toast('Site enregistré');
@@ -327,13 +308,15 @@ PAGES['_site'] = async function sitePage(slug) {
   el.banner = h('div');
   el.body = h('div', { class: 'topobody sitebody' });
   app.replaceChildren(h('div', { class: 'shell' },
-    appHeader({ active: 'secteurs', guard, status: el.status, undo: el.undo, redo: el.redo, site: previewSitePath(slug),
+    appHeader({ active: 'sites', guard, status: el.status, undo: el.undo, redo: el.redo, web: previewSitePath(slug),
+      crumbs: siteCrumbs(slug, meta.name, 'Informations'), crumbExtra: previewWith(slug, guard), tabs: siteTabs(slug, 'infos'), tabsLabel: 'Sections du site',
       pv: PV.attach({ scope: () => 'front', draft: pvDraft }), save: el.save }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,
       topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
-      h('h1', { class: 'pagetitle' }, h('span', { class: 'sitelabel' }, 'Site'), el.titleName = h('span', null, meta.name)),
+      sharedBanner(slug),
+      h('div', { class: 'pagehead lv-site' }, h('h1', null, lvChip('site'), el.titleName = h('span', { class: 'ptitle' }, meta.name))),
       el.body))));
   buildBody(); validate(); refreshUI();
-  document.title = meta.name + ' — site — éditeur';
+  setTitle(false, 'Informations', meta.name, 'Sites');
 };

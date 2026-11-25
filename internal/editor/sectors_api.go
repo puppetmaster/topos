@@ -18,7 +18,10 @@ import (
 // sérialisées par le verrou de topo.yaml.
 
 // topoLock sérialise les actions de gestion des secteurs.
-func (s *Server) topoLock() func() {
+func (s *scope) topoLock() func() {
+	if s.lib { // sites partagés : une seule action de gestion à la fois dans la bibliothèque
+		return s.lockSector(filepath.Join(s.root, model.LibraryFile))
+	}
 	return s.lockSector(filepath.Join(s.dir, "topo.yaml"))
 }
 
@@ -71,7 +74,7 @@ func targetSite(w http.ResponseWriter, t *model.Topo, r *http.Request) *model.Si
 
 // sectorRels renvoie les chemins relatifs au dossier du site (« sectors/x.yaml »)
 // des secteurs chargés, dans l'ordre du site.
-func (s *Server) sectorRels(st *model.Site, secs []*model.Sector) ([]string, error) {
+func (s *scope) sectorRels(st *model.Site, secs []*model.Sector) ([]string, error) {
 	var out []string
 	for _, sec := range secs {
 		rel, err := filepath.Rel(st.Dir, sec.Path)
@@ -84,7 +87,7 @@ func (s *Server) sectorRels(st *model.Site, secs []*model.Sector) ([]string, err
 }
 
 // relTopo : chemin d'un fichier relatif au dossier du topo.
-func (s *Server) relTopo(abs string) (string, error) {
+func (s *scope) relTopo(abs string) (string, error) {
 	rel, err := filepath.Rel(s.dir, abs)
 	if err != nil {
 		return "", ErrEscape
@@ -92,7 +95,25 @@ func (s *Server) relTopo(abs string) (string, error) {
 	return filepath.ToSlash(rel), nil
 }
 
-func (s *Server) topoMTime() int64 {
+// relRoot : chemin d'un fichier de site relatif à la racine des sites (le dossier du
+// topo autonome, ou la bibliothèque : « sites/<site>/images/x.jpg »).
+func (s *scope) relRoot(abs string) (string, error) {
+	rel, err := filepath.Rel(s.root, abs)
+	if err != nil {
+		return "", ErrEscape
+	}
+	return filepath.ToSlash(rel), nil
+}
+
+func (s *scope) mustRelRoot(abs string) string {
+	rel, err := s.relRoot(abs)
+	if err != nil {
+		return "."
+	}
+	return rel
+}
+
+func (s *scope) topoMTime() int64 {
 	if st, err := os.Stat(filepath.Join(s.dir, "topo.yaml")); err == nil {
 		return st.ModTime().UnixNano()
 	}
@@ -101,7 +122,7 @@ func (s *Server) topoMTime() int64 {
 
 // siteMTime : date de modification de site.yaml (chaîne, ns) ; "0" pour un site
 // implicite (sa liste de secteurs est dans topo.yaml) ou un fichier illisible.
-func (s *Server) siteMTime(st *model.Site) string {
+func (s *scope) siteMTime(st *model.Site) string {
 	if st.Implicit {
 		return "0"
 	}
@@ -111,7 +132,7 @@ func (s *Server) siteMTime(st *model.Site) string {
 	return "0"
 }
 
-func (s *Server) sectorsOK(w http.ResponseWriter, st *model.Site, extra map[string]any) {
+func (s *scope) sectorsOK(w http.ResponseWriter, st *model.Site, extra map[string]any) {
 	m := map[string]any{"topoMTime": strconv.FormatInt(s.topoMTime(), 10)}
 	if st != nil && !st.Implicit {
 		if fi, err := os.Stat(st.Path); err == nil {
@@ -124,14 +145,14 @@ func (s *Server) sectorsOK(w http.ResponseWriter, st *model.Site, extra map[stri
 	writeJSON(w, 200, m)
 }
 
-func (s *Server) failSectors(w http.ResponseWriter, err error) {
+func (s *scope) failSectors(w http.ResponseWriter, err error) {
 	apiWriteError(w, err, "rechargez la page pour récupérer les modifications de topo.yaml ou de site.yaml")
 }
 
 // handleSectorCreate : POST /api/sectors {name} (topo à un site) ou POST
 // /api/site/{site}/sectors {name} — crée sectors/NN-slug.yaml (secteur vide)
 // dans le site et, si le fichier du site a une liste `sectors:`, l'y ajoute.
-func (s *Server) handleSectorCreate(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSectorCreate(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeSectorsReq(w, r)
 	if !ok {
 		return
@@ -144,7 +165,7 @@ func (s *Server) handleSectorCreate(w http.ResponseWriter, r *http.Request) {
 	defer s.topoLock()()
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	st := targetSite(w, t, r)
@@ -177,8 +198,8 @@ func (s *Server) handleSectorCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 // mustRel : chemin d'un dossier relatif au topo (« . » si c'est le topo).
-func (s *Server) mustRel(abs string) string {
-	rel, err := s.relTopo(abs)
+func (s *scope) mustRel(abs string) string {
+	rel, err := s.relRoot(abs)
 	if err != nil {
 		return "."
 	}
@@ -186,8 +207,8 @@ func (s *Server) mustRel(abs string) string {
 }
 
 // removeFile retire un fichier que l'éditeur vient de créer (retour arrière).
-func (s *Server) removeFile(rel string) {
-	root, err := os.OpenRoot(s.dir)
+func (s *scope) removeFile(rel string) {
+	root, err := os.OpenRoot(s.root)
 	if err != nil {
 		return
 	}
@@ -199,7 +220,7 @@ func (s *Server) removeFile(rel string) {
 // — « name » doit être le nom exact du secteur (confirmation). Le fichier est
 // déplacé dans <topo>/.corbeille/, jamais supprimé ; il est retiré de `sectors:`
 // s'il y figure. Un site garde au moins un secteur.
-func (s *Server) handleSectorDelete(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSectorDelete(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeSectorsReq(w, r)
 	if !ok {
 		return
@@ -207,7 +228,7 @@ func (s *Server) handleSectorDelete(w http.ResponseWriter, r *http.Request) {
 	defer s.topoLock()()
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	st, sec, err := s.sectorPath(t, r.PathValue("site"), r.PathValue("slug"))
@@ -228,7 +249,7 @@ func (s *Server) handleSectorDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer s.lockSector(sec.Path)() // pas d'enregistrement du secteur pendant le déplacement
-	rel, err := s.relTopo(sec.Path)
+	rel, err := s.relRoot(sec.Path)
 	if err != nil {
 		apiError(w, 500, "%v", ErrEscape)
 		return
@@ -256,7 +277,7 @@ func (s *Server) handleSectorDelete(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	trashed, err := model.TrashSector(s.dir, rel)
+	trashed, err := model.TrashSector(s.root, rel)
 	if err != nil {
 		if before != nil {
 			_, _ = model.SaveSiteOrder(st, before, 0) // retour arrière
@@ -272,7 +293,7 @@ func (s *Server) handleSectorDelete(w http.ResponseWriter, r *http.Request) {
 // — nouvel ordre des secteurs du site (permutation des secteurs existants),
 // écrit dans `sectors:` du fichier du site (créée si absente) ; contrôle de
 // conflit sur ce fichier.
-func (s *Server) handleSectorOrder(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSectorOrder(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeSectorsReq(w, r)
 	if !ok {
 		return
@@ -280,7 +301,7 @@ func (s *Server) handleSectorOrder(w http.ResponseWriter, r *http.Request) {
 	defer s.topoLock()()
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	st := targetSite(w, t, r)

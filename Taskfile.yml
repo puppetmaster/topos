@@ -3,7 +3,7 @@
 #   task              liste des tâches
 #   task dev          vérifications rapides + build
 #   task ci           tout ce que doit passer une PR
-#   task topo:serve   éditeur + aperçu sur l'exemple (TOPO=… pour un autre topo)
+#   task topo:serve   éditeur + pages web sur l'exemple (TOPO=… : un topo, une bibliothèque, ou <biblio>/topos/x)
 #   task release VERSION=v0.1.0
 #
 version: "3"
@@ -17,9 +17,15 @@ vars:
     sh: git describe --tags --always --dirty 2>/dev/null || echo dev
   LDFLAGS: -s -w -X main.version={{.VERSION}}
   PLATFORMS: linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64
-  # Topo sur lequel agissent les tâches topo:* (surcharger : task topo:build TOPO=~/topos/x)
+  # Topo sur lequel agissent les tâches topo:* (surcharger : task topo:build TOPO=~/topos/x).
+  # TOPO peut aussi être une bibliothèque (topo:check, topo:build : tous ses topos ;
+  # TOPO=<biblio>/topos/x : un seul) ; topo:serve ouvre aussi une bibliothèque (ou <biblio>/topos/x, <biblio>/sites/y) ;
+  # topo:open et publish:* veulent un topo.
   TOPO: examples/bouilland
-  OUT: '{{.TOPO}}/build'
+  # Dossier de sortie : vide = <topo>/build (bibliothèque : <topo>/build de chaque topo).
+  OUT: ""
+  # Site visé par topo:sector quand TOPO est une bibliothèque (ou un topo à plusieurs sites).
+  SITE: ""
   ADDR: 127.0.0.1:8080
   # Publication du site : PAGES_REMOTE est obligatoire (nom d'un remote du dépôt du projet, voir publish:pages)
   PAGES_BRANCH: gh-pages
@@ -31,6 +37,7 @@ env:
   CGO_ENABLED: "0"
   TK_TOPO: "{{.TOPO}}"
   TK_OUT: "{{.OUT}}"
+  TK_SITE: "{{.SITE}}"
   TK_ADDR: "{{.ADDR}}"
   TK_ROOT: "{{.ROOT_DIR}}"
 
@@ -188,7 +195,7 @@ tasks:
     env:
       TK_NAME: "{{.NAME}}"
     cmds:
-      - go run {{.PKG}} new-sector "$TK_TOPO" "$TK_NAME"
+      - go run {{.PKG}} new-sector "$TK_TOPO" ${TK_SITE:+--site "$TK_SITE"} "$TK_NAME"
 
   topo:check:
     desc: Valide le topo (TOPO=…, défaut examples/bouilland)
@@ -198,17 +205,17 @@ tasks:
   topo:build:
     desc: Génère PDF + site du topo
     cmds:
-      - go run {{.PKG}} build "$TK_TOPO" -o "$TK_OUT"
+      - go run {{.PKG}} build "$TK_TOPO" ${TK_OUT:+-o "$TK_OUT"}
 
   topo:pdf:
     desc: Génère uniquement le PDF
     cmds:
-      - go run {{.PKG}} build "$TK_TOPO" --pdf -o "$TK_OUT"
+      - go run {{.PKG}} build "$TK_TOPO" --pdf ${TK_OUT:+-o "$TK_OUT"}
 
   topo:site:
-    desc: Génère uniquement le site
+    desc: Génère uniquement la page web (site/)
     cmds:
-      - go run {{.PKG}} build "$TK_TOPO" --site -o "$TK_OUT"
+      - go run {{.PKG}} build "$TK_TOPO" --site ${TK_OUT:+-o "$TK_OUT"}
 
   topo:serve:
     desc: Éditeur de tracés + aperçu en direct (ADDR=…, défaut 127.0.0.1:8080)
@@ -220,8 +227,10 @@ tasks:
     desc: Ouvre le PDF et le site générés
     deps: [topo:build]
     cmds:
-      - xdg-open "$TK_OUT"/site/index.html >/dev/null 2>&1 &
-      - xdg-open "$TK_OUT"/pdf/*.pdf >/dev/null 2>&1 &
+      - |
+        out="${TK_OUT:-$TK_TOPO/build}"
+        xdg-open "$out"/site/index.html >/dev/null 2>&1 &
+        xdg-open "$out"/pdf/*.pdf >/dev/null 2>&1 &
 
   # ───────────────────────────── Publication du site d'un topo ─────────────────────────────
 
@@ -268,7 +277,7 @@ tasks:
         email=$(git -C "$TK_ROOT" config user.email || true)
         tmp=$(mktemp -d)
         trap 'rm -rf "$tmp"' EXIT
-        cp -r "$TK_OUT"/site/. "$tmp"/
+        cp -r "${TK_OUT:-$TK_TOPO/build}"/site/. "$tmp"/
         touch "$tmp/.nojekyll"
         cd "$tmp"
         git init -q -b "$TK_PAGES_BRANCH"
@@ -316,7 +325,7 @@ tasks:
         msg: "DEST ({{.DEST}}) est vide, la racine, un dossier système (/etc, /usr, /var, /home…), un dossier personnel, ou contient « . » / « .. » : indiquez un chemin normalisé vers un dossier de publication dédié."
     cmds:
       - task: topo:site
-      - rsync -avz --delete-after -- "$TK_OUT"/site/ "$TK_DEST"
+      - rsync -avz --delete-after -- "${TK_OUT:-$TK_TOPO/build}"/site/ "$TK_DEST"
 
   # ───────────────────────────── Release de l'outil ─────────────────────────────
 

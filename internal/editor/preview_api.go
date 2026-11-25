@@ -106,7 +106,7 @@ func cancelled(w http.ResponseWriter) {
 }
 
 // handlePreview : POST /api/preview.
-func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handlePreview(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxPreviewBody)
 	var req previewRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -242,7 +242,7 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 
 // previewModel construit, en mémoire, le topo et le thème du brouillon. Le thème
 // renvoyé appartient à l'appelant (Close).
-func (s *Server) previewModel(req *previewRequest, kind, slug string) (*model.Topo, *theme.Theme, error) {
+func (s *scope) previewModel(req *previewRequest, kind, slug string) (*model.Topo, *theme.Theme, error) {
 	saved, _, err := s.loadTopo()
 	if err != nil {
 		return nil, nil, err
@@ -301,7 +301,7 @@ func (s *Server) previewModel(req *previewRequest, kind, slug string) (*model.To
 		if err != nil {
 			return nil, nil, err
 		}
-		sb, err := model.SiteYAML(s.dir, st, se)
+		sb, err := model.SiteYAML(s.siteBase(st), st, se)
 		if err != nil {
 			return nil, nil, err
 		}

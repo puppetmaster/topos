@@ -3,6 +3,7 @@ package editor
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
@@ -81,7 +82,8 @@ type fontFamilyJSON struct {
 	Faces  []fontFaceJSON `json:"faces"`
 }
 
-func fontFamilies(th *theme.Theme) []fontFamilyJSON {
+// fontFamilies : les polices du thème ; leurs adresses passent par la route du topo (/api/t/<topo>/theme/font/…).
+func fontFamilies(th *theme.Theme, key string) []fontFamilyJSON {
 	out := []fontFamilyJSON{}
 	idx := map[string]int{}
 	for _, f := range th.FontFaces() {
@@ -91,7 +93,7 @@ func fontFamilies(th *theme.Theme) []fontFamilyJSON {
 			idx[f.Family] = i
 			out = append(out, fontFamilyJSON{Family: f.Family, Faces: []fontFaceJSON{}})
 		}
-		out[i].Faces = append(out[i].Faces, fontFaceJSON{File: f.File, URL: "/api/theme/font/" + f.File[len("fonts/"):], Weight: f.Weight, Italic: f.Italic})
+		out[i].Faces = append(out[i].Faces, fontFaceJSON{File: f.File, URL: "/api/t/" + url.PathEscape(key) + "/theme/font/" + f.File[len("fonts/"):], Weight: f.Weight, Italic: f.Italic})
 	}
 	// ordre alphabétique des familles (FontFaces est trié par fichier)
 	slices.SortFunc(out, func(a, b fontFamilyJSON) int { return strings.Compare(a.Family, b.Family) })
@@ -99,7 +101,7 @@ func fontFamilies(th *theme.Theme) []fontFamilyJSON {
 }
 
 // themeState lit l'état de la page Apparence depuis le disque.
-func (s *Server) themeState() (map[string]any, error) {
+func (s *scope) themeState() (map[string]any, error) {
 	t, th, err := s.loadTopo()
 	if err != nil {
 		return nil, err
@@ -128,14 +130,14 @@ func (s *Server) themeState() (map[string]any, error) {
 		"mode": tg.Mode, "reason": tg.Reason, "theme": t.Theme, "dir": tg.Rel, "title": t.Title,
 		"topo_mtime": strconv.FormatInt(s.topoMTime(), 10), "theme_mtime": themeMTime,
 		"effective": valuesOf(th, keys), "defaults": valuesOf(def, keys), "overridden": over,
-		"bands": bs, "fonts": fontFamilies(th),
+		"bands": bs, "fonts": fontFamilies(th, s.v.key),
 		"limits": map[string]float64{"text_min": model.MinTextScale, "text_max": model.MaxTextScale},
 		"belays": belayChoices(),
 	}, nil
 }
 
 // handleThemeGet : GET /api/theme.
-func (s *Server) handleThemeGet(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleThemeGet(w http.ResponseWriter, r *http.Request) {
 	m, err := s.themeState()
 	if err != nil {
 		apiError(w, 500, "%v", err)
@@ -152,7 +154,7 @@ type themeSaveRequest struct {
 }
 
 // handleThemeSave : POST /api/theme — voir theme.Save.
-func (s *Server) handleThemeSave(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleThemeSave(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	var req themeSaveRequest
 	dec := json.NewDecoder(r.Body)
@@ -165,9 +167,12 @@ func (s *Server) handleThemeSave(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "topo_mtime manquant")
 		return
 	}
+	if s.provisional(w) {
+		return
+	}
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	unlock := s.topoLock()
@@ -191,7 +196,7 @@ var fontNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}\.(ttf|otf)$`)
 // handleThemeFont : GET /api/theme/font/{name} — police du dossier fonts/ du thème
 // (embarquée ou du topo), pour les aperçus de la page Apparence. Seules les polices
 // reconnues par le thème sont servies, lues par os.Root.
-func (s *Server) handleThemeFont(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleThemeFont(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if !fontNameRe.MatchString(name) {
 		http.NotFound(w, r)
@@ -199,7 +204,7 @@ func (s *Server) handleThemeFont(w http.ResponseWriter, r *http.Request) {
 	}
 	_, th, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	known := false

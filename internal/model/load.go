@@ -6,6 +6,7 @@ import (
 	"fmt"
 	_ "image/jpeg" // décodeurs pour DecodeConfig
 	_ "image/png"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -46,12 +47,22 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 		return nil, err
 	}
 	topoPath, err := safefs.Resolve(dir, dir, "topo.yaml")
+	if err != nil && d.TopoYAML != nil && errors.Is(err, fs.ErrNotExist) {
+		// topo qui n'existe qu'en mémoire (aperçu provisoire d'un site de bibliothèque) :
+		// aucun fichier de ce dossier n'est lu
+		topoPath, err = filepath.Join(dir, "topo.yaml"), nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("topo.yaml : %w", err)
 	}
 	data := d.TopoYAML
 	if data == nil {
 		if data, err = os.ReadFile(topoPath); err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				if hint := WrongDirHint(dir); hint != "" {
+					return nil, errors.New(hint)
+				}
+			}
 			return nil, fmt.Errorf("lecture de topo.yaml : %w", err)
 		}
 	}
@@ -60,9 +71,18 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 		return nil, fmt.Errorf("topo.yaml : %w", err)
 	}
 	t.Dir = dir
-	t.Slug = Slugify(t.Title)
-	if t.Slug == "" {
-		t.Slug = "topo"
+	if libDir, ok := LibraryOf(dir); ok {
+		// topo d'une bibliothèque : son identifiant est le nom de son dossier
+		t.LibDir = libDir
+		t.Slug = filepath.Base(dir)
+		if !ValidSlug(t.Slug) {
+			return nil, fmt.Errorf("nom de dossier de topo %q invalide (a-z, 0-9 et « - » : renommez le dossier)", t.Slug)
+		}
+	} else {
+		t.Slug = Slugify(t.Title)
+		if t.Slug == "" {
+			t.Slug = "topo"
+		}
 	}
 	if t.Lang == "" {
 		t.Lang = "fr"
@@ -155,6 +175,9 @@ func discoverSites(dir string) (slugs []string, hasDir bool) {
 // loadSites remplit t.Sites : les sites de sites/ (format à sites) ou, à défaut,
 // un site implicite fait de topo.yaml et de sectors/ (format hérité).
 func (t *Topo) loadSites(dir, topoPath string, d *Draft) error {
+	if t.InLibrary() {
+		return t.loadLibrarySites(dir, d)
+	}
 	found, hasDir := discoverSites(dir)
 	legacyFiles := t.LegacyOrder
 	if len(legacyFiles) == 0 {
@@ -201,23 +224,34 @@ func (t *Topo) loadImplicitSite(dir, topoPath string, d *Draft, files []string) 
 		Name: t.Title, Slug: t.Slug, Dir: dir, Path: topoPath, Implicit: true,
 		Location: t.LegacyLocation, Panorama: t.Panorama, Order: t.LegacyOrder,
 	}
-	if err := st.loadSectors(dir, d, files, t.System, "topo.yaml"); err != nil {
+	st.Root = dir
+	if err := st.loadSectors(dir, d, files, t.System, "topo.yaml", "topo"); err != nil {
 		return err
 	}
 	t.Sites = []*Site{st}
 	return nil
 }
 
-// loadSite charge sites/<slug>/site.yaml et les secteurs du site.
+// loadSite charge sites/<slug>/site.yaml et les secteurs du site (topo autonome :
+// tout reste confiné au dossier du topo).
 func (t *Topo) loadSite(dir string, d *Draft, slug string) (*Site, error) {
 	rel := SitesDir + "/" + slug + "/" + SiteFile
-	where := SitesDir + "/" + slug + "/" + SiteFile
 	sp, err := safefs.Resolve(dir, dir, rel)
 	if err != nil {
 		return nil, refErr("topo.yaml", "sites", slug, err)
 	}
+	return t.readSite(dir, sp, slug, rel, d, "topo")
+}
+
+// readSite lit le site.yaml sp et les secteurs du site. root est le dossier hors
+// duquel aucun fichier du site ne peut être lu : celui du topo (topo autonome) ou
+// celui du site (bibliothèque) ; scope (« topo » ou « site ») nomme ce dossier
+// dans les messages. rel est le chemin de site.yaml tel qu'il est affiché.
+func (t *Topo) readSite(root, sp, slug, rel string, d *Draft, scope string) (*Site, error) {
+	where := rel
 	data, ok := d.Sites[sp]
 	if !ok {
+		var err error
 		if data, err = os.ReadFile(sp); err != nil {
 			return nil, fmt.Errorf("site %q : %s introuvable ou illisible : %w", slug, rel, err)
 		}
@@ -226,10 +260,11 @@ func (t *Topo) loadSite(dir string, d *Draft, slug string) (*Site, error) {
 	if err := strictUnmarshal(data, st); err != nil {
 		return nil, fmt.Errorf("%s : %w", where, err)
 	}
-	st.Slug, st.Dir, st.Path = slug, filepath.Dir(sp), sp
+	st.Slug, st.Dir, st.Path, st.Root = slug, filepath.Dir(sp), sp, root
 	if st.Panorama != nil && st.Panorama.Image != "" {
-		if st.Panorama.Abs, err = safefs.Resolve(dir, st.Dir, st.Panorama.Image); err != nil {
-			return nil, refErr(where, "panorama.image", st.Panorama.Image, err)
+		var err error
+		if st.Panorama.Abs, err = safefs.Resolve(root, st.Dir, st.Panorama.Image); err != nil {
+			return nil, refErrScope(scope, where, "panorama.image", st.Panorama.Image, err)
 		}
 		if err := checkSize(where, "panorama.image", st.Panorama.Abs); err != nil {
 			return nil, err
@@ -239,7 +274,7 @@ func (t *Topo) loadSite(dir string, d *Draft, slug string) (*Site, error) {
 	if len(files) == 0 {
 		files = globYAML(st.Dir, "sectors")
 	}
-	if err := st.loadSectors(dir, d, files, t.System, where); err != nil {
+	if err := st.loadSectors(root, d, files, t.System, where, scope); err != nil {
 		return nil, err
 	}
 	return st, nil
@@ -247,21 +282,24 @@ func (t *Topo) loadSite(dir string, d *Draft, slug string) (*Site, error) {
 
 // loadSectors charge les secteurs listés (chemins relatifs au dossier du site ;
 // un nom sans dossier désigne un fichier de sectors/).
-func (st *Site) loadSectors(topoDir string, d *Draft, files []string, sys grade.System, where string) error {
+func (st *Site) loadSectors(root string, d *Draft, files []string, sys grade.System, where, scope string) error {
 	for _, f := range files {
 		f = filepath.ToSlash(f)
 		if !strings.Contains(f, "/") {
 			f = "sectors/" + f
 		}
-		sp, err := safefs.Resolve(topoDir, st.Dir, f)
+		sp, err := safefs.Resolve(root, st.Dir, f)
 		if err != nil {
-			return refErr(where, "sectors", f, err)
+			return refErrScope(scope, where, "sectors", f, err)
 		}
 		var s *Sector
 		if b, ok := d.Sectors[sp]; ok {
-			s, err = LoadSectorData(topoDir, sp, b, sys)
+			s, err = loadSectorData(root, sp, b, sys, scope)
 		} else {
-			s, err = LoadSectorIn(topoDir, sp, sys)
+			var b []byte
+			if b, err = os.ReadFile(sp); err == nil {
+				s, err = loadSectorData(root, sp, b, sys, scope)
+			}
 		}
 		if err != nil {
 			return err
@@ -273,8 +311,18 @@ func (st *Site) loadSectors(topoDir string, d *Draft, files []string, sys grade.
 
 // refErr décrit une référence de fichier refusée.
 func refErr(where, field, value string, err error) error {
+	return refErrScope("topo", where, field, value, err)
+}
+
+// refErrScope est refErr pour un fichier confiné au dossier du « topo » ou du
+// « site » (bibliothèque : un site ne lit que ses propres fichiers).
+func refErrScope(scope, where, field, value string, err error) error {
 	if errors.Is(err, safefs.ErrEscape) {
-		return fmt.Errorf("%s : %s %q sort du dossier du topo (chemin absolu, « .. » ou lien symbolique refusés)", where, field, value)
+		extra := ""
+		if scope == "site" {
+			extra = " ; un site de bibliothèque ne lit que ses propres fichiers (copiez l'image dans son dossier images/)"
+		}
+		return fmt.Errorf("%s : %s %q sort du dossier du %s (chemin absolu, « .. » ou lien symbolique refusés)%s", where, field, value, scope, extra)
 	}
 	return fmt.Errorf("%s : %s %q : %w", where, field, value, err)
 }
@@ -307,6 +355,12 @@ func LoadSectorIn(topoDir, path string, sys grade.System) (*Sector, error) {
 // LoadSectorData est LoadSectorIn pour un contenu YAML déjà lu (path ne sert
 // qu'à situer le secteur et ses images).
 func LoadSectorData(topoDir, path string, data []byte, sys grade.System) (*Sector, error) {
+	return loadSectorData(topoDir, path, data, sys, "topo")
+}
+
+// loadSectorData : scope (« topo » ou « site ») nomme dans les messages le
+// dossier root qui confine les fichiers du secteur.
+func loadSectorData(topoDir, path string, data []byte, sys grade.System, scope string) (*Sector, error) {
 	var err error
 	s := &Sector{}
 	if err := strictUnmarshal(data, s); err != nil {
@@ -326,7 +380,7 @@ func LoadSectorData(topoDir, path string, data []byte, sys grade.System) (*Secto
 		}
 		abs, err := safefs.Resolve(topoDir, sdir, file)
 		if err != nil {
-			return "", 0, 0, refErr(where, field, file, err)
+			return "", 0, 0, refErrScope(scope, where, field, file, err)
 		}
 		w, h, err := imageSize(abs)
 		if err != nil {

@@ -34,9 +34,10 @@ func ReservedSiteSlug(s string) bool {
 }
 
 // SiteWhere préfixe d'un nom de fichier le site qui le contient, dans les
-// messages de Check : seulement s'il y a plusieurs sites (« bouilland/site.yaml »).
+// messages de Check : seulement s'il y a plusieurs sites (« bouilland/site.yaml »),
+// toujours pour un topo de bibliothèque.
 func (t *Topo) SiteWhere(st *Site, file string) string {
-	if len(t.Sites) > 1 {
+	if len(t.Sites) > 1 || t.InLibrary() {
 		return st.Slug + "/" + file
 	}
 	return file
@@ -52,14 +53,34 @@ const (
 // l'éditeur traite différemment ; il ne dépend pas du texte de Msg.
 type Issue struct {
 	Warning bool
-	Code    string
-	Where   string
-	Msg     string
+	// Info : simple information (site qu'aucun topo n'utilise…) ; implique Warning,
+	// donc ne bloque jamais.
+	Info  bool
+	Code  string
+	Where string
+	Msg   string
+
+	scope issueScope
 }
+
+// issueScope classe les problèmes pour la vérification d'une bibliothèque : ce qui
+// relève du topo (topo.yaml), des sites (partagés, vérifiés une seule fois) et des
+// cotations (propres au système de chaque topo).
+type issueScope uint8
+
+const (
+	scopeMeta  issueScope = 1 << iota // topo.yaml, aucun site, papier…
+	scopeData                         // sites, secteurs, voies, images
+	scopeGrade                        // cotations lues dans le système du topo
+	scopeAll   = scopeMeta | scopeData | scopeGrade
+)
 
 func (i Issue) String() string {
 	lvl := "erreur"
-	if i.Warning {
+	switch {
+	case i.Info:
+		lvl = "information"
+	case i.Warning:
 		lvl = "avertissement"
 	}
 	return fmt.Sprintf("%s: %s: %s", lvl, i.Where, i.Msg)
@@ -67,14 +88,24 @@ func (i Issue) String() string {
 
 // Check valide le topo : numéros en double, images manquantes, cotations
 // illisibles, points hors [0,1], photo inconnue…
-func (t *Topo) Check() []Issue {
+func (t *Topo) Check() []Issue { return t.check(scopeAll) }
+
+// check est Check limité aux problèmes de la catégorie want (voir issueScope).
+func (t *Topo) check(want issueScope) []Issue {
 	var out []Issue
+	sc := scopeMeta
+	emit := func(is Issue) {
+		is.scope = sc
+		if sc&want != 0 {
+			out = append(out, is)
+		}
+	}
 	errfC := func(code, where, f string, a ...any) {
-		out = append(out, Issue{Code: code, Where: where, Msg: fmt.Sprintf(f, a...)})
+		emit(Issue{Code: code, Where: where, Msg: fmt.Sprintf(f, a...)})
 	}
 	errf := func(where, f string, a ...any) { errfC("", where, f, a...) }
 	warnf := func(where, f string, a ...any) {
-		out = append(out, Issue{Warning: true, Where: where, Msg: fmt.Sprintf(f, a...)})
+		emit(Issue{Warning: true, Where: where, Msg: fmt.Sprintf(f, a...)})
 	}
 
 	if t.Title == "" {
@@ -123,6 +154,7 @@ func (t *Topo) Check() []Issue {
 	if len(t.Sites) == 0 {
 		errf("topo.yaml", "aucun site (créez sites/<nom>/site.yaml)")
 	}
+	sc = scopeData
 	for _, st := range t.Sites {
 		if st.Implicit {
 			// métadonnées déjà contrôlées sous topo.yaml (location, panorama)
@@ -245,13 +277,25 @@ func (t *Topo) Check() []Issue {
 				if r.Name == "" {
 					errf(rw, "name est obligatoire")
 				}
-				if _, ok := t.System.Parse(r.Grade); !ok {
-					errf(rw, "cotation illisible %q (système %s)", r.Grade, t.System.Name())
-				}
-				for _, p := range r.Pitches {
-					if _, ok := t.System.Parse(p.Grade); !ok {
-						errf(rw, "cotation de longueur illisible %q", p.Grade)
+				if t.System != nil {
+					sc = scopeGrade
+					if _, ok := t.System.Parse(r.Grade); !ok {
+						if t.InLibrary() { // le site est partagé : dire quel topo ne sait pas le lire
+							errf(rw, "cotation illisible %q (système %s du topo %q)", r.Grade, t.System.Name(), t.Slug)
+						} else {
+							errf(rw, "cotation illisible %q (système %s)", r.Grade, t.System.Name())
+						}
 					}
+					for _, p := range r.Pitches {
+						if _, ok := t.System.Parse(p.Grade); !ok {
+							if t.InLibrary() {
+								errf(rw, "cotation de longueur illisible %q (système %s du topo %q)", p.Grade, t.System.Name(), t.Slug)
+							} else {
+								errf(rw, "cotation de longueur illisible %q", p.Grade)
+							}
+						}
+					}
+					sc = scopeData
 				}
 				switch r.Status {
 				case "", "project", "closed":

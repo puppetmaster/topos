@@ -62,7 +62,7 @@ type siteSaveRequest struct {
 	Panorama *panoJSON `json:"panorama"`
 }
 
-func (s *Server) siteView(t *model.Topo, st *model.Site) siteJSON {
+func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
 	v := siteJSON{
 		Slug: st.Slug, Name: st.Name, Description: st.Description, Approach: st.Approach, Warning: st.Warning, Implicit: st.Implicit,
 		File: s.mustRel(st.Path), Sectors: []sectorRef{}, Routes: st.NumRoutes(),
@@ -76,7 +76,7 @@ func (s *Server) siteView(t *model.Topo, st *model.Site) siteJSON {
 	}
 	if p := st.Panorama; p != nil && p.Image != "" {
 		img := p.Image
-		if rel, err := s.relTopo(p.Abs); err == nil {
+		if rel, err := s.relRoot(p.Abs); err == nil {
 			img = rel
 		}
 		v.Panorama = &panoJSON{Image: img, Caption: p.Caption, URL: s.mediaURL(p.Abs)}
@@ -88,10 +88,10 @@ func (s *Server) siteView(t *model.Topo, st *model.Site) siteJSON {
 }
 
 // handleSites : GET /api/sites.
-func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSites(w http.ResponseWriter, r *http.Request) {
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	out := []siteJSON{}
@@ -105,10 +105,10 @@ func (s *Server) handleSites(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleSiteGet : GET /api/site/{site}.
-func (s *Server) handleSiteGet(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSiteGet(w http.ResponseWriter, r *http.Request) {
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	st := t.Site(r.PathValue("site"))
@@ -120,7 +120,7 @@ func (s *Server) handleSiteGet(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleSiteSave : POST /api/site/{site} — voir model.SaveSite.
-func (s *Server) handleSiteSave(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxSiteBody)
 	var req siteSaveRequest
 	dec := json.NewDecoder(r.Body)
@@ -136,7 +136,7 @@ func (s *Server) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 	defer s.topoLock()()
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	st := t.Site(r.PathValue("site"))
@@ -153,7 +153,7 @@ func (s *Server) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "%v", err)
 		return
 	}
-	_, err = model.SaveSite(s.dir, st, e, req.MTime)
+	_, err = model.SaveSite(s.siteBase(st), st, e, req.MTime)
 	s.invalidateLoad()
 	if err != nil {
 		apiWriteError(w, err, "rechargez le site pour récupérer ses modifications (vos changements non enregistrés seraient perdus)")
@@ -161,7 +161,7 @@ func (s *Server) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 	}
 	t, _, err = s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	st = t.Site(st.Slug)
@@ -174,7 +174,7 @@ func (s *Server) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 
 // siteEditFrom traduit la requête d'enregistrement d'un site en SiteEdit (le
 // panorama passe d'un chemin relatif au topo à un chemin relatif au site).
-func (s *Server) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEdit, error) {
+func (s *scope) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEdit, error) {
 	e := model.SiteEdit{Name: req.Name, Description: req.Description, Approach: req.Approach}
 	if req.Warning != nil {
 		w, err := checkWarning("avertissement du site", *req.Warning)
@@ -187,7 +187,7 @@ func (s *Server) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteE
 		e.Location = &model.Location{Lat: l.Lat, Lon: l.Lon}
 	}
 	if p := req.Panorama; p != nil && p.Image != "" {
-		rel, err := filepath.Rel(st.Dir, filepath.Join(s.dir, filepath.FromSlash(p.Image)))
+		rel, err := filepath.Rel(st.Dir, filepath.Join(s.root, filepath.FromSlash(p.Image)))
 		if err != nil {
 			return e, badReqf("panorama : chemin d'image invalide")
 		}
@@ -217,7 +217,7 @@ func decodeSitesReq(w http.ResponseWriter, r *http.Request) (sitesReq, bool) {
 
 // handleSiteCreate : POST /api/sites {name, sector?} — crée sites/<slug>/site.yaml
 // et un premier secteur, et ajoute le site à `sites:` de topo.yaml si la liste existe.
-func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeSitesReq(w, r)
 	if !ok {
 		return
@@ -226,10 +226,14 @@ func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "%v", err)
 		return
 	}
+	if s.lib {
+		apiError(w, 400, "bibliothèque : les sites d'un topo se règlent dans la liste de ses sites (/api/library/topos/<topo>/sites)")
+		return
+	}
 	defer s.topoLock()()
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	if len(t.Sites) == 1 && t.Sites[0].Implicit {
@@ -263,7 +267,7 @@ func (s *Server) handleSiteCreate(w http.ResponseWriter, r *http.Request) {
 
 // handleSiteOrder : POST /api/sites/order {slugs, topo_mtime} — ordre des sites
 // (permutation des sites existants), écrit dans `sites:` de topo.yaml.
-func (s *Server) handleSiteOrder(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSiteOrder(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeSitesReq(w, r)
 	if !ok {
 		return
@@ -272,10 +276,14 @@ func (s *Server) handleSiteOrder(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "topo_mtime manquant")
 		return
 	}
+	if s.lib {
+		apiError(w, 400, "bibliothèque : les sites d'un topo se règlent dans la liste de ses sites (/api/library/topos/<topo>/sites)")
+		return
+	}
 	defer s.topoLock()()
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	if len(t.Sites) == 1 && t.Sites[0].Implicit {
@@ -306,15 +314,19 @@ func (s *Server) handleSiteOrder(w http.ResponseWriter, r *http.Request) {
 // est le nom exact du site (confirmation). Le dossier du site est déplacé dans
 // <topo>/.corbeille/, jamais supprimé ; refus pour le dernier site et pour le
 // site implicite d'un topo hérité.
-func (s *Server) handleSiteDelete(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSiteDelete(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeSitesReq(w, r)
 	if !ok {
+		return
+	}
+	if s.lib {
+		apiError(w, 400, "bibliothèque : un site se supprime depuis la liste des sites (/api/library/sites/<site>/delete), s'il n'est dans aucun topo")
 		return
 	}
 	defer s.topoLock()()
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	st := t.Site(r.PathValue("site"))
@@ -338,7 +350,7 @@ func (s *Server) handleSiteDelete(w http.ResponseWriter, r *http.Request) {
 
 // handleMigrate : POST /api/migrate {dry_run?} — convertit un topo hérité (voir
 // model.Migrate / `topo migrate`) ; dry_run renvoie le plan sans rien écrire.
-func (s *Server) handleMigrate(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleMigrate(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	var req struct {
 		DryRun bool `json:"dry_run"`
@@ -347,8 +359,12 @@ func (s *Server) handleMigrate(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "requête invalide : %v", err)
 		return
 	}
-	s.migMu.Lock() // plus aucune écriture en cours ni nouvelle : voir Server.migMu
-	defer s.migMu.Unlock()
+	if s.lib {
+		apiError(w, 400, "bibliothèque : ce topo est déjà au format à sites")
+		return
+	}
+	// le verrou exclusif de migMu est pris par la route (voir Handler) : plus aucune
+	// écriture en cours ni nouvelle
 	defer s.topoLock()()
 	p, err := model.PlanMigrate(s.dir)
 	if err != nil {

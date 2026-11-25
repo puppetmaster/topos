@@ -536,14 +536,14 @@ func TestMigrateVersusConcurrentSaves(t *testing.T) {
 
 func TestEditorPagesAndReloadLink(t *testing.T) {
 	s, _ := sitesServer(t, twoSiteFiles())
-	for _, u := range []string{"/edit", "/edit/_topo", "/edit/_site/a", "/edit/a/x", "/edit/x"} {
+	for _, u := range []string{"/edit", "/edit/sites", "/edit/topo/t", "/edit/topo/t/_infos", "/edit/site/a/x", "/edit/_topo", "/edit/_site/a", "/edit/a/x", "/edit/x"} {
 		if w := do(s, "GET", u, nil, ""); w.Code != 200 || !strings.Contains(w.Body.String(), "edit.js") {
 			t.Errorf("GET %s : %d", u, w.Code)
 		}
 	}
 	// le lien « Éditer » de l'aperçu ouvre ce que la page montre
 	js := s.reloadScript()
-	for _, want := range []string{`/^\/secteurs\/([^\/]+)\.html$/`, `/^\/([^\/]+)\/index\.html$/`, `e+='/_site/'+m[1]`, `e+='/'+m[1]+'/'+m[2]`} {
+	for _, want := range []string{`/^\/secteurs\/([^\/]+)\.html$/`, `/^\/([^\/]+)\/index\.html$/`, `e='/edit/site/'+m[1]+u`, `e='/edit/site/'+m[1]+'/'+m[2]+u`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("reloadScript sans %s :\n%s", want, js)
 		}

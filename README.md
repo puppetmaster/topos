@@ -21,47 +21,90 @@ topo check mon-topo                # valide numéros, images, cotations, points
 topo build mon-topo                # -> mon-topo/build/pdf/<slug>.pdf et mon-topo/build/site/
 topo build mon-topo --site -o /tmp/out
 ```
+Plusieurs topos qui partagent des sites : une **bibliothèque** (voir « Bibliothèque de sites partagés ») :
+```sh
+topo init --library mes-topos                       # library.yaml + sites/ + topos/
+topo new-site mes-topos "Bouilland"                 # un site (dossier + site.yaml + premier secteur)
+topo new-topo mes-topos "Bouilland seul" --sites bouilland
+topo new-sector mes-topos --site bouilland "Petit mur"
+topo check mes-topos                                # tous les topos et tous les sites
+topo build mes-topos                                # tous les topos : mes-topos/topos/<topo>/build ; --topo x pour un seul
+topo migrate --library mes-topos mon-topo           # copie un topo autonome dans la bibliothèque (--dry-run : le plan)
+```
 Exemple complet : `go run ./cmd/topo build examples/bouilland` (ouvrez `build/site/index.html`, aucun serveur requis).
 Pour tracer les voies à la souris : `topo serve` (voir « Éditeur » ci-dessous).
 
-## Éditeur et aperçu : `topo serve`
+## Éditeur : `topo serve`
+
+L'application s'appelle **Topo**. Son vocabulaire est le même partout :
+
+- un **topo** est le document que l'on publie : titre, informations, apparence, et un ou plusieurs sites choisis ;
+- un **site** (d'escalade) est la falaise : des secteurs, leurs photos et leurs voies. Un site est **partagé** : il peut
+  figurer dans plusieurs topos et n'est corrigé qu'une fois ;
+- un **secteur** est un ensemble de photos et de voies d'un site ;
+- la **page web** d'un topo est le site Internet généré (on ne dit jamais « le site » pour cela) ; le **PDF** est le topo imprimable.
 
 ```sh
-topo serve mon-topo                       # éditeur http://127.0.0.1:8080/edit ; aperçu du site http://127.0.0.1:8081/
-topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le PDF (/topo.pdf sur le port de l'aperçu, typst requis)
+topo serve ma-biblio                      # éditeur http://127.0.0.1:8080/edit ; pages web http://127.0.0.1:8081/<topo>/
+topo serve ma-biblio/topos/cote-d-or      # la bibliothèque s'ouvre directement sur ce topo (ma-biblio/sites/arcenant : sur ce site)
+topo serve mon-topo                       # topo autonome : même interface, un seul topo
+topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi les PDF (/<topo>/topo.pdf sur le port des pages web, typst requis)
 ```
-- **Deux ports, deux origines** : l'éditeur et son API d'écriture sont sur le port de `--addr` (8080), l'aperçu
-  du site sur le port suivant (8081, ou un port libre si celui-ci est pris ; les deux adresses sont affichées au
-  démarrage). Le JavaScript d'un thème tourne sur l'origine de l'aperçu et ne peut donc pas appeler l'éditeur.
-- **Aperçu** : le site est reconstruit à chaque modification d'un fichier du topo (surveillance toutes les
-  500 ms, `build/` ignoré) et les pages ouvertes se rechargent seules.
-- **En-tête commun** (toutes les pages, toujours dans le même ordre) : nom du topo, onglets « Secteurs », « Topo » et
-  « Apparence », contrôles de la page (sur un secteur : choix du secteur, de la photo et « + Photo »), état
-  (« Enregistré » / « Non enregistré »), Annuler / Rétablir, **Voir le site** (aperçu du site, nouvel onglet),
-  « Télécharger le PDF » (avec `--pdf`), **Aperçu PDF** (bouton à bascule, enfoncé quand le panneau est ouvert),
+- **Deux ports, deux origines** : l'éditeur et son API d'écriture sont sur le port de `--addr` (8080), les pages web
+  sur le port suivant (8081, ou un port libre si celui-ci est pris ; les deux adresses sont affichées au démarrage).
+  Le JavaScript d'un thème tourne sur l'origine des pages web et ne peut donc pas appeler l'éditeur.
+- **Pages web** : celle de chaque topo est servie sous `/<topo>/` (à la racine pour un topo autonome ; la racine d'une
+  bibliothèque liste ses topos). Elle est **générée à la demande** (au premier affichage), puis reconstruite et rechargée
+  toute seule quand un fichier qui la concerne change (surveillance toutes les 500 ms, `build/` ignoré). Modifier un site
+  partagé ne reconstruit que les topos qui l'utilisent et dont la page web a déjà été ouverte : jamais tous les topos à
+  chaque frappe. Le lien « ✎ Éditer » de la page web ouvre ce qu'elle montre (topo, site ou secteur).
+- **Navigation** : en tête, la marque **Topo** (retour à l'accueil) et deux entrées, **Topos** et **Sites** ; sous
+  l'en-tête, un **fil d'Ariane** dont chaque niveau est un lien (`Topos › Côte-d'Or › Apparence`, `Sites › Arcenant › Ultime
+  atome`). Chaque niveau a une icône, une couleur et un mot constants (**Topo**, **Site**, **Secteur** : jamais la couleur
+  seule), de sorte que l'on voit d'un coup d'œil dans quel topo, quel site ou quel secteur on est.
+- **En-tête commun** (toutes les pages, toujours dans le même ordre) : marque, navigation, contrôles de la page (sur un
+  secteur : choix du secteur, de la photo et « + Photo »), état (« Enregistré » / « Non enregistré »), Annuler / Rétablir,
+  **Voir la page web** (nouvel onglet), « Télécharger le PDF » (avec `--pdf`), **Aperçu PDF** (bouton à bascule),
   **Enregistrer** et « ? » (aide : raccourcis, `?` sur toutes les pages). Sur les fenêtres étroites, les libellés se
-  replient progressivement en icônes (infobulle et nom accessible conservés) ; l'en-tête ne passe sur deux lignes que si
-  la place manque vraiment (aperçu PDF ouvert sur une petite fenêtre).
-- **Accueil** (`/edit`) : résumé du topo (titre, nombre de sites, de secteurs, de voies, de voies tracées, de photos ; liens
-  « Modifier le topo », « Télécharger le PDF », **« + Site »**), puis **un bloc par site** (nom, totaux, « + Secteur »,
-  « Modifier le site » et menu ⋯ : « Monter », « Descendre », « Supprimer… ») contenant une carte par secteur : photo,
-  nombre de voies et de photos, barre « 12/12 voies tracées » et menu **⋯** (« Monter », « Descendre », « Supprimer… »).
-  Supprimer un site ou un secteur demande de taper son nom et le déplace dans `.corbeille/` ; un topo garde au moins un
-  site, un site au moins un secteur (le menu l'explique). Avec un seul site, la présentation reste sobre ; le nom du site
-  est affiché. Les anciennes adresses `/edit/<secteur>` redirigent vers `/edit/<site>/<secteur>` (page de choix si
-  plusieurs sites ont un secteur de ce nom).
-- **Page d'un site** (`/edit/_site/<site>`, depuis l'accueil ou le fil « Site › secteur » d'un secteur) : nom, **description**
-  (Markdown, aperçu à côté), **accès**, position (latitude / longitude), **panorama** (image du site ou du topo, ou envoyée
-  dans le dossier du site, avec légende) et ordre des secteurs (immédiat), plus la suppression du site. Même mécanique
-  que la page « Topo » : `Ctrl+S`, annuler / rétablir, état, refus en cas de conflit (`site.yaml` modifié dehors),
-  avertissement avant de quitter, aperçu PDF du brouillon.
-- **Topo hérité et conversion** : un topo au format hérité (`sectors/` à la racine) n'a qu'un site implicite ; l'éditeur
-  fonctionne avec les deux formats et ne convertit **jamais** de lui-même. « + Site » (ou le bouton « Convertir au format à
-  sites » de la page du site) montre d'abord le plan (fichiers déplacés, chemins réécrits, images laissées en place, comme
-  `topo migrate --dry-run`) et ne convertit qu'après confirmation. Un enregistrement fait pendant la conversion n'est pas
-  perdu. Avec plusieurs sites, la page « Topo » renvoie vers les pages des sites pour la position et le panorama de site
-  (le panorama général du topo reste) et règle l'ordre des sites et des secteurs.
-- **Éditeur de secteur** (`/edit/<site>/<secteur>` ; en-tête : choix du secteur groupé par site) : la photo en grand à gauche, avec sous elle une barre fine (zoom, saisie
+  replient progressivement en icônes (infobulle et nom accessible conservés).
+- **Topos** (`/edit`, l'accueil) : le nom de la bibliothèque, une **carte par topo** (couverture ou vignette de repli,
+  titre, sous-titre, liste à puces des sites inclus, nombres de sites, de secteurs et de voies), « **+ Topo** » (titre, sites
+  à cocher dans l'ordre voulu) et le menu ⋯ d'une carte : « Dupliquer… », « Renommer… » (seul le titre change), « Supprimer… »
+  (taper le titre ; le dossier va dans `.corbeille/`, les sites ne sont pas touchés). Un topo qui ne se charge pas est
+  présenté en erreur (message lisible et fichier à corriger) sans empêcher d'ouvrir les autres. Une bibliothèque vide
+  explique les trois étapes : créer un site, créer un topo, générer la page web et le PDF.
+- **Page d'un topo** (`/edit/topo/<topo>`), trois onglets : **Sites** (par défaut), **Informations** et **Apparence**.
+  L'onglet *Sites* liste, dans l'ordre de publication, les sites du topo en cartes larges (panorama, nom, nombres de
+  secteurs et de voies, interdictions, « Aussi utilisé dans : … », secteurs repliables en vignettes) avec « Ouvrir le
+  site », « Monter » / « Descendre » et « **Retirer du topo** » (qui ne supprime jamais le site ; un topo garde au moins un
+  site, le bouton l'explique). « **+ Ajouter un site** » choisit dans la bibliothèque ou en crée un nouveau (ajouté au topo).
+- **Sites** (`/edit/sites`) : une carte par site (panorama, nom, secteurs, voies, interdiction, « Utilisé dans : A, B » ou
+  « Dans aucun topo »), « **+ Site** », et la suppression (nom à taper), **refusée avec la liste des topos** tant qu'un topo
+  utilise le site, ou si le `topo.yaml` d'un topo est illisible (on ne saurait pas s'il l'utilise).
+- **Page d'un site** (`/edit/site/<site>`), deux onglets : **Secteurs** (une carte par secteur : photo, voies, barre
+  « 12/12 voies tracées », menu ⋯ « Monter » / « Descendre » / « Supprimer… ») et **Informations** (nom, **description**
+  en Markdown, **accès**, interdiction, position, **panorama**, suppression). Quand le site sert à plusieurs topos, un
+  bandeau le rappelle : « Modifié ici, changé dans : A, B ». Même mécanique que les autres formulaires : `Ctrl+S`,
+  annuler / rétablir, refus en cas de conflit (`site.yaml` modifié dehors), avertissement avant de quitter.
+- **Aperçu avec** : un site partagé se dessine avec le thème, le système de cotation et la mise en page d'un topo (les
+  couleurs des cotations, l'aperçu PDF, la page web). Sur la page d'un site et dans l'éditeur de secteur, « Aperçu avec : »
+  choisit le topo (mémorisé par site ; `?topo=<topo>` dans l'adresse). Un site qu'aucun topo n'utilise s'affiche avec un **topo
+  provisoire** créé en mémoire (thème par défaut) : l'éditeur le dit.
+- **Topo autonome** : même interface, avec un seul topo et ses sites. « + Topo » et le partage de sites sont désactivés
+  avec une explication et un bouton « **Convertir en bibliothèque…** » : le topo et ses sites sont **copiés** dans un dossier
+  frère (que vous nommez ; le plan est montré avant la copie, les sources ne sont jamais modifiées), puis l'éditeur indique
+  la commande à lancer (`topo serve <dossier>`). Un topo au format hérité (`sectors/` à la racine) n'a qu'un site implicite ;
+  l'éditeur fonctionne avec les deux formats et ne convertit **jamais** de lui-même : « + Créer un site » (ou le bouton
+  « Convertir au format à sites » de la page du site) montre d'abord le plan (fichiers déplacés, chemins réécrits, images
+  laissées en place, comme `topo migrate --dry-run`) et ne convertit qu'après confirmation. Un enregistrement fait pendant
+  la conversion n'est pas perdu.
+- **Anciennes adresses** : `/edit/_topo`, `/edit/_theme`, `/edit/_site/<site>`, `/edit/<site>/<secteur>` et
+  `/edit/<secteur>` redirigent vers les nouvelles (page de choix si plusieurs sites ont un secteur de ce nom).
+- **Concurrence** : les opérations qui changent la composition (créer, supprimer, dupliquer, changer les sites d'un topo,
+  convertir) sont exclusives ; les enregistrements de fichiers sont concurrents. Deux topos qui partagent un site peuvent
+  l'enregistrer en même temps : aucune modification n'est perdue (le second enregistrement obsolète est refusé, 409, et
+  l'éditeur propose de recharger).
+- **Éditeur de secteur** (`/edit/site/<site>/<secteur>` ; fil `Sites › Site › Secteur`, « Aperçu avec », en-tête : choix d'un secteur **du site**, plus un accès aux autres sites) : la photo en grand à gauche, avec sous elle une barre fine (zoom, saisie
   d'un numéro, avertissements, indication du mode : rien ne recouvre la photo), et à droite cinq **onglets** (une seule
   zone de défilement par onglet, comptes sur les onglets : voies, photos, illustrations, références de la photo). Les tracés sont lissés par le serveur avec le même code que le PDF et le site.
   Le formulaire de la voie couvre num, nom, cotation, description, ouvreurs, statut, longueur et **longueurs**
@@ -100,7 +143,7 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
   `<topo>/.corbeille/` sous un nom daté, jamais effacé ; le dernier secteur ne peut pas être supprimé. Si le site a
   une liste `sectors:`, création et suppression la tiennent à jour. Ces actions concernent le site du secteur ouvert
   (l'onglet « Secteur » le rappelle). Déplacer un secteur d'un site à un autre n'est pas proposé.
-- **Page « Topo »** (`/edit/_topo`) : formulaire de `topo.yaml` et de l'introduction, enregistré en une fois
+- **Onglet « Informations » d'un topo** (`/edit/topo/<topo>/_infos`) : formulaire de `topo.yaml` et de l'introduction, enregistré en une fois
   (« Enregistrer » ou `Ctrl+S`), avec annuler / rétablir, indicateur « non enregistré » et avertissement avant de quitter.
   Champs : titre, sous-titre, date (`AAAA-MM` ou `AAAA-MM-JJ`), langue (fr/en), **système de cotation** (changer
   réinterprète toutes les cotations sans les convertir : un essai à blanc compte celles qui deviendraient illisibles et
@@ -119,17 +162,17 @@ topo serve mon-topo --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi le
 - **Sécurité** : écoute sur 127.0.0.1 par défaut ; sur une autre adresse (`--addr`), un jeton d'accès est exigé
   (voir « Sécurité » plus bas) ; seuls les YAML de secteurs, `topo.yaml` (liste `sectors:` seulement), `.corbeille/` et `images/` sont écrits, tout chemin sortant du
   dossier du topo est refusé.
-- **Aperçu PDF fidèle** (bouton « Aperçu PDF » de l'en-tête, touche `P` hors d'un champ ; sur les pages Secteur, Topo et
+- **Aperçu PDF fidèle** (bouton « Aperçu PDF » de l'en-tête, touche `P` hors d'un champ ; sur les pages Secteur, Site, Informations et
   Apparence) : un panneau à droite, redimensionnable (glisser son bord, ou `←`/`→` sur la poignée), montre le **vrai rendu
   Typst** du **brouillon non enregistré**, page par page, ajusté à la largeur avec zoom (`−`/`+`), nombre de pages et
   durée du rendu. Sur un secteur : les pages de ce secteur seul (sans numérotation, pied de page « aperçu ») avec vos
-  tracés, tailles de texte, voies, photos et illustrations en cours ; sur la page Topo : couverture, présentation et
+  tracés, tailles de texte, voies, photos et illustrations en cours ; sur les onglets Informations et Sites d'un topo et sur la page d'un site : couverture, présentation et
   crédits avec le brouillon du formulaire ; sur la page Apparence : un secteur représentatif (celui qui couvre le plus de
   bandes) avec les valeurs en cours. Le rendu se rafraîchit ~800 ms après le dernier changement (et après annuler /
   rétablir), ou tout de suite avec « Rafraîchir » ; l'éditeur reste utilisable pendant le rendu, et une demande plus
   récente annule celle en cours. Rien n'est écrit dans le topo : le brouillon est appliqué en mémoire. L'ouverture et la
   largeur du panneau sont mémorisées (`localStorage`). Typst doit être installé ; ses erreurs s'affichent dans le panneau.
-- **Page « Apparence »** (`/edit/_theme`) : couleurs, tailles de texte et polices du thème, avec un **aperçu en direct** (tracés
+- **Onglet « Apparence » d'un topo** (`/edit/topo/<topo>/_apparence`) : couleurs, tailles de texte et polices du thème, avec un **aperçu en direct** (tracés
   fictifs, un par bande, avec pastille numérotée, cotation et nom écrits en couleur de bande avec halo, pastilles de
   la liste des voies, page d'exemple du PDF) qui suit chaque réglage avant l'enregistrement. On y règle, par bande de
   cotation (plus « ? », bandes affichées en grille de deux colonnes sur grand écran), le fond et le texte (couleur ou « auto » = blanc/noir le plus lisible) avec le **rapport de
@@ -400,10 +443,68 @@ mon-topo/
   ne sont pas écrites (`text_scale` en forme scalaire quand les trois facteurs sont égaux).
 - Les tracés sont lissés (Catmull-Rom centripète) et identiques dans le PDF et le site.
 
+## Bibliothèque de sites partagés
+
+Une **bibliothèque** réunit des sites et des topos qui en choisissent : un site est écrit et corrigé une seule fois,
+puis figure dans autant de topos que l'on veut (un topo « Bouilland », un topo « Arcenant », un topo « les deux »).
+
+```
+mes-topos/
+  library.yaml                    name (obligatoire) ; c'est ce fichier qui fait de ce dossier une bibliothèque
+  sites/<site>/site.yaml          inchangé : name, description, approach, location, panorama, warning ; sectors: (ordre)
+  sites/<site>/sectors/01-xxx.yaml
+  sites/<site>/images/            les images d'un site vivent dans SON dossier
+  topos/<topo>/topo.yaml          comme un topo autonome, plus « sites: » (obligatoire)
+  topos/<topo>/{intro.md,images/,theme/}   couverture, introduction, thème : propres au topo
+  topos/<topo>/build/             sorties du topo (pdf/, site/)
+  .corbeille/                     sites et topos supprimés depuis l'éditeur (jamais détruits)
+```
+- `sites: [arcenant, bouilland]` de `topo.yaml` est **obligatoire** : au moins un site, noms de dossiers de `sites/`, sans
+  doublon, dans l'ordre voulu. Le topo n'a ni `sites/`, ni `sectors/`, ni `location:` à lui (erreur claire).
+- L'identifiant d'un topo est le nom de son dossier (`a-z`, `0-9`, `-`) : le PDF s'appelle `<topo>.pdf`. Le titre
+  (`title:`) est libre et peut changer sans renommer le dossier. `grading:` (système de cotation) reste **au topo** : si un site
+  contient une cotation illisible dans le système d'un topo, `topo check` le dit avec le nom du topo.
+- **Confinement** : un fichier d'un site (photo, référence, illustration, panorama, secteur) reste dans le dossier de CE
+  site : un site ne lit ni un autre site, ni un topo ; un topo ne lit que son propre dossier (couverture, introduction,
+  panorama, thème). Chemins absolus, `..` qui sortent et liens symboliques sortants sont refusés comme avant.
+- `topo check <biblio>` vérifie tous les topos (champs, liste de sites, cotations) et tous les sites, **une seule fois**
+  même s'ils servent à plusieurs topos. Un topo cassé n'empêche pas d'ouvrir la bibliothèque : il est signalé, les autres
+  sont vérifiés. Un site qu'aucun topo n'utilise est une simple **information**. `topo check <biblio>/topos/<topo>` ne
+  vérifie que ce topo et ses sites.
+- `topo serve <biblio>` ouvre l'éditeur sur toute la bibliothèque (voir « Éditeur ») ; `topo serve <biblio>/topos/x` ou
+  `<biblio>/sites/y` l'ouvre sur ce topo ou ce site. Un site ne se supprime pas tant qu'un topo l'utilise.
+- `topo build <biblio>` vérifie tout, puis génère **tous** les topos dans `<biblio>/topos/<topo>/build` (`-o dossier` :
+  `<dossier>/<topo>`) ; `--topo x` ou `topo build <biblio>/topos/x` n'en génère qu'un. Rien n'est généré si un topo est invalide.
+  Le PDF et le site d'un topo de bibliothèque sont ceux d'un topo autonome de mêmes sites (un site : mêmes pages qu'un topo
+  sans niveau « site » ; plusieurs : page d'ouverture par site).
+- Mauvais dossier : donner un site, ou la bibliothèque là où un topo est attendu (et inversement), donne un message qui dit
+  quel dossier fournir.
+
+### Convertir des topos autonomes : `topo migrate --library`
+
+```sh
+topo migrate --library mes-topos --dry-run bouilland arcenant     # le plan seul
+topo migrate --library mes-topos bouilland arcenant               # copie
+topo migrate --library mes-topos --rename-site bouilland=bouilland-2024 --rename-topo bouilland=bouilland-2024 vieux/bouilland
+```
+- Par **copie** vers une bibliothèque neuve ou existante (qui est complétée) : les topos sources ne sont **jamais modifiés ni
+  supprimés**, et la cible doit être hors des sources. Chaque site d'un topo source devient un site de la bibliothèque,
+  chaque topo un topo qui liste ses sites (même ordre). Couverture, introduction, `images/` et thème du topo sont copiés ; ni
+  `build/`, ni `.corbeille/`, ni `.bak`. Un topo au format hérité (`sectors/` à la racine) est d'abord migré **sur une copie
+  temporaire**.
+- Une image qu'un site partageait hors de son dossier (`../../../images/x.jpg`, ou l'image d'un autre site) est **copiée** dans
+  l'`images/` du site et son chemin réécrit.
+- Conflit d'identifiant (site ou topo déjà présent dans la bibliothèque ou donné par deux sources) : refus, rien n'est écrasé ;
+  `--rename-site a=b` (ou `topo/a=b` pour un seul topo source) et `--rename-topo a=b` règlent le conflit ; `--name` nomme une
+  bibliothèque neuve.
+- Tout est construit dans un dossier de préparation, **vérifié** (les topos se chargent, `check` sans erreur, mêmes nombres de
+  voies que les sources), puis mis en place ; au moindre échec tout ce qui a été créé est retiré. Le site et le PDF d'un topo
+  converti sont identiques à ceux de l'original.
+
 ## Thèmes
 
 `theme: ./mon-theme` : tout fichier absent est repris du thème embarqué (`themes/default`).
-Fichiers surchargeables (à la main, ou page « Apparence » de `topo serve` pour `theme.yaml`) : `theme.yaml` (couleurs par bande, polices, taille du texte `text`), `typst/topo.typ` (PDF),
+Fichiers surchargeables (à la main, ou onglet « Apparence » de `topo serve` pour `theme.yaml`) : `theme.yaml` (couleurs par bande, polices, taille du texte `text`), `typst/topo.typ` (PDF),
 `web/*.html.tmpl`, `web/assets/style.css`, `web/assets/topo.js`, `fonts/*`.
 Une police ajoutée dans `fonts/` (`.ttf` ou `.otf`) est utilisable par `fonts.title` / `fonts.body` : le PDF lit tout le dossier
 (Typst) et le site en reçoit une déclaration `@font-face` dans `assets/theme.css`.
@@ -414,12 +515,12 @@ Le plus simple : copier `themes/default` et ne garder que ce que l'on modifie.
 Modèle : outil mono-utilisateur local ; les topos et thèmes reçus (git, zip) ne sont pas de confiance.
 
 - **Un thème est du code** (gabarits HTML, JS, Typst) : n'utilisez que des thèmes de source sûre. Un thème situé hors du dossier du topo est refusé, sauf avec `--allow-external-theme` (`build` et `serve`). Les liens symboliques sortants d'un thème sont refusés et seules les extensions css, js, woff2, woff, ttf, otf, svg, png, jpg, jpeg, webp, ico sont publiées dans `assets/`.
-- Les chemins du topo (`intro`, `cover`, `panorama`, `sectors:`, photos, références, illustrations) doivent rester dans son dossier ; les identifiants de photo suivent `^[a-z0-9][a-z0-9_-]{0,63}$`. Sinon `topo check` / `build` / `serve` s'arrêtent avec un message.
+- Les chemins du topo (`intro`, `cover`, `panorama`, `sectors:`, photos, références, illustrations) doivent rester dans son dossier (dans une bibliothèque : ceux d'un site dans le dossier de ce site, ceux d'un topo dans celui du topo) ; les identifiants de photo suivent `^[a-z0-9][a-z0-9_-]{0,63}$`. Sinon `topo check` / `build` / `serve` s'arrêtent avec un message.
 - Aucune écriture ne suit un lien symbolique ; `build/` (ou `-o`) en lien symbolique est refusé. Images limitées à 80 Mpx, 20 000 px par côté et 512 Mo de mémoire décodée (un PNG 16 bits compte 8 octets par pixel : à enregistrer en 8 bits).
 - `topo build -o <dossier>` ne supprime que ce que topo a créé : `<dossier>/site` et `<dossier>/pdf` sont recréés à chaque génération et portent un marqueur `.topo-output` ; s'ils existent, ne sont pas vides et n'ont pas ce marqueur, la génération est refusée (choisissez un dossier neuf). Le dossier par défaut `<topo>/build` est géré par topo.
 - Noms de fichiers : les noms réservés de Windows (`CON`, `NUL`, `COM1`…, avec ou sans extension) et les noms se terminant par un point ou une espace sont refusés dans les chemins du topo, sur toutes les plateformes.
 - Liens Markdown : sur le site, les liens relatifs, les ancres (`#id`) et les adresses `http`, `https`, `mailto` sont conservés ; tout autre schéma (`javascript:`, `data:`, `file:`…) et les liens `//hôte` sont remplacés par leur texte. Dans le PDF, seuls les liens absolus `http`, `https`, `mailto` sont actifs (un lien relatif n'a pas de cible sur papier : il reste du texte).
-- `topo serve` écoute sur `127.0.0.1` par défaut. Avec `--addr` non-loopback, un **jeton d'accès** aléatoire est généré et affiché dans l'URL de démarrage (`?token=…`, mis en cookie à la première visite) ; l'en-tête `Host` doit correspondre (`--allow-host` pour d'autres noms) ; le cookie (`topo_token_<port>`, HttpOnly, SameSite=Strict) est propre à chaque port. Les écritures exigent une `Origin` identique à celle de l'éditeur, et l'aperçu du site (autre port, donc autre origine, en lecture seule) n'expose pas l'API.
+- `topo serve` écoute sur `127.0.0.1` par défaut. Avec `--addr` non-loopback, un **jeton d'accès** aléatoire est généré et affiché dans l'URL de démarrage (`?token=…`, mis en cookie à la première visite) ; l'en-tête `Host` doit correspondre (`--allow-host` pour d'autres noms) ; le cookie (`topo_token_<port>`, HttpOnly, SameSite=Strict) est propre à chaque port. Les écritures exigent une `Origin` identique à celle de l'éditeur, et les pages web (autre port, donc autre origine, en lecture seule) n'exposent pas l'API.
 - **Aperçu PDF** (`POST /api/preview`, `GET /api/preview/<id>/p-N.png`) : mêmes contrôles que les écritures (`Host`, jeton, `Origin`, `application/json`) ; brouillon limité à 2 Mio, au plus 40 demandes par 10 s, un seul rendu à la fois ; aucune écriture dans le topo (le brouillon est calculé et chargé en mémoire) ; les images vont dans un dossier par requête du cache du serveur (4 conservés, tous supprimés à l'arrêt), lues par `os.Root` avec un nom contrôlé par expression régulière.
 - Typst est lancé avec un délai maximal (5 min, `--typst-timeout` ou `TOPO_TYPST_TIMEOUT`) et sans dossier de paquets ; il n'a pas d'option hors ligne, le réseau lui est coupé par un proxy factice.
 - Le site généré porte une CSP (`script-src 'self'`).
@@ -433,8 +534,9 @@ Les tâches courantes passent par [Task](https://taskfile.dev) (`task` pour la l
 | `task dev` | format, vet, tests, build — boucle rapide |
 | `task ci` | toutes les vérifications + génération de l'exemple |
 | `task build` / `task install` | binaire dans `bin/` / dans `$GOBIN` |
-| `task topo:serve [TOPO=…]` | éditeur + aperçu (défaut : `examples/bouilland`) |
-| `task topo:build` / `topo:pdf` / `topo:site` | génération |
+| `task topo:serve [TOPO=…]` | éditeur + aperçu (défaut : `examples/bouilland`) ; un topo autonome |
+| `task topo:check` / `topo:build` / `topo:pdf` / `topo:site` | vérification, génération ; `TOPO` peut être une bibliothèque (tous ses topos) ou `<biblio>/topos/x` ; `OUT` vide = `<topo>/build` |
+| `task topo:sector NAME=… [SITE=…]` | nouveau secteur (`SITE` pour une bibliothèque ou plusieurs sites) |
 | `task publish:pages PAGES_REMOTE=origin` | publie le site du topo sur la branche `gh-pages` ; `PAGES_REMOTE` (nom d'un remote du dépôt du projet, jamais celui du topo) est obligatoire, l'URL (sans identifiants) est affichée avant confirmation |
 | `task publish:rsync DEST=user@hote:/chemin` | publie le site sur un serveur (refuse `/`, les dossiers système et personnels, `.` et `..`) |
 | `task release VERSION=v0.1.0` | tag, binaires multi-plateformes, release GitHub |

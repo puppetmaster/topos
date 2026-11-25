@@ -102,12 +102,12 @@ function orderList(items, onOrder) {
       h('button', { class: 'btn sm icon', title: 'Descendre', 'aria-label': 'Descendre ' + s.name, disabled: i === items.length - 1, onclick: () => move(1) }, '↓'));
   }));
 }
-PAGES['_topo'] = async function topoPage() {
+PAGES['topo-infos'] = async function topoInfosPage(key) {
   const app = $('#app');
   app.className = '';
   let meta;
   try { meta = await api('/api/topo/meta'); } catch (e) {
-    app.append(h('p', { style: { padding: '2rem' } }, 'Impossible de charger topo.yaml : ' + e.message + ' — ', h('a', { href: '/edit' }, 'retour')));
+    errorPage('Informations indisponibles', 'Impossible de charger les informations de ce topo : ' + e.message, null, { label: 'Topos', href: '/edit' });
     return;
   }
 
@@ -139,6 +139,8 @@ PAGES['_topo'] = async function topoPage() {
     pendingBefore = null; undoStack = []; redoStack = [];
     licOther = F.license !== '' && !meta.licenses.includes(F.license);
     topo.topoMTime = m.topo_mtime;
+    topo.title = m.title; // le fil d'Ariane suit le titre enregistré
+    const cn = $('.crumbbar li.lv-topo .cname'); if (cn) cn.textContent = m.title;
   }
   adopt(meta);
   const grading0 = () => meta.grading; // système de cotation enregistré
@@ -311,10 +313,10 @@ PAGES['_topo'] = async function topoPage() {
             has ? h('button', { class: 'btn sm danger', onclick: () => { F[pathKey] = ''; F[urlKey] = ''; if (kind === 'panorama') F.panoCaption = ''; changed(true); el.images.update(); } }, 'Aucune') : null)));
     });
   }
-  // Plusieurs sites : la position et le panorama d'un site se règlent sur sa page ; le panorama d'ici est celui du topo entier.
+  // Plusieurs sites (ou bibliothèque) : la position et le panorama d'un site se règlent sur sa page ; le panorama d'ici est celui du topo entier.
   function sitesNoteCard() {
     return card('Lieu',
-      h('p', { class: 'note' }, 'Ce topo a plusieurs sites : la position (latitude, longitude), le panorama, la description et l\'accès de chaque site se règlent sur sa page.'),
+      h('p', { class: 'note' }, (topo.inLibrary ? 'Les sites sont partagés entre topos : ' : 'Ce topo a plusieurs sites : ') + 'la position (latitude, longitude), le panorama, la description et l\'accès de chaque site se règlent sur sa page' + (topo.inLibrary ? ' (le changement vaut dans tous les topos qui utilisent le site).' : '.')),
       h('ul', { class: 'sitelinks' }, topo.sites.map(st => h('li', null, h('a', { href: siteURL(st.slug), onclick: ev => { if (!guard(siteURL(st.slug))) ev.preventDefault(); } }, st.name)))));
   }
   function imagesCard() {
@@ -368,41 +370,6 @@ PAGES['_topo'] = async function topoPage() {
       ops);
   }
 
-  // ----- ordre des sites et des secteurs (actions immédiates, non annulables) -----
-  // Un seul site : l'ordre de ses secteurs. Plusieurs : l'ordre des sites, puis celui des secteurs de chacun.
-  async function applyOrder(url, body, writesTopo, done) {
-    try {
-      const r = await jsonPost(url, body);
-      if (writesTopo) mtime = r.topoMTime; // topo.yaml vient d'être réécrit par cette action
-      await refreshTopo();
-      if (writesTopo) topo.topoMTime = mtime;
-      el.orders.update();
-      toast(done);
-    } catch (e) { handleErr(e, 'Réordonnancement impossible'); }
-  }
-  function sectorsOrder(st) {
-    return orderList(st.sectors.map(x => ({ key: x.slug, name: x.name })),
-      slugs => applyOrder(siteAPI(st.slug) + '/sectors/order', { slugs, ...listTimes(st) }, st.implicit,
-        'Ordre des secteurs enregistré dans ' + (st.implicit ? 'topo.yaml' : 'site.yaml')));
-  }
-  function ordersCard() {
-    el.orders = mount(() => {
-      if (topo.sites.length <= 1) {
-        const st = topo.sites[0];
-        return st ? [
-          h('p', { class: 'note' }, 'Glissez ou utilisez les flèches. L\'ordre s\'écrit tout de suite dans ' + (st.implicit ? 'topo.yaml (liste « sectors: »)' : 'site.yaml (liste « sectors: »)') + ' : cette action n\'est pas annulable avec « Annuler ».'),
-          sectorsOrder(st)] : h('p', { class: 'note' }, 'Aucun secteur.');
-      }
-      return [
-        h('p', { class: 'note' }, 'Glissez ou utilisez les flèches. L\'ordre s\'écrit tout de suite (liste « sites: » de topo.yaml, « sectors: » de chaque site.yaml) : ces actions ne sont pas annulables avec « Annuler ».'),
-        h('h3', null, 'Sites'),
-        orderList(topo.sites.map(x => ({ key: x.slug, name: x.name })), slugs => applyOrder('/api/sites/order', { slugs, topo_mtime: mtime }, true, 'Ordre des sites enregistré dans topo.yaml')),
-        ...topo.sites.flatMap(st => [h('h3', null, 'Secteurs de « ' + st.name + ' »'), sectorsOrder(st)]),
-      ];
-    });
-    return card(topo.sites.length > 1 ? 'Ordre des sites et des secteurs' : 'Ordre des secteurs', el.orders);
-  }
-
   // ----- introduction : Markdown + aperçu (même analyseur que le site) -----
   let prevSeq = 0, prevTimer = 0;
   function schedulePreview() {
@@ -449,8 +416,7 @@ PAGES['_topo'] = async function topoPage() {
           selectField('pdfPaper', 'Papier', meta.papers.map(p => [p, p.toUpperCase()])),
           selectField('pdfOri', 'Orientation', meta.orientations.map(o => [o, o === 'landscape' ? 'Paysage' : 'Portrait'])))),
       licenseCard(),
-      creditsCard(),
-      ordersCard());
+      creditsCard());
     el.body.replaceChildren(left, introCard());
     scheduleLicense(); schedulePreview();
   }
@@ -465,7 +431,7 @@ PAGES['_topo'] = async function topoPage() {
     el.save.title = bad ? 'Corrigez les champs en erreur' : 'Enregistrer (Ctrl+S)';
     el.undo.disabled = !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
     el.redo.disabled = !redoStack.length;
-    document.title = (d ? '● ' : '') + 'Topo — éditeur';
+    setTitle(d, 'Informations', topo.title, 'Topos');
   }
   function setBanner(msg, reload) {
     el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, msg, reload ? h('button', { class: 'btn sm', onclick: () => location.reload() }, 'Recharger la page') : null)] : []));
@@ -555,11 +521,12 @@ PAGES['_topo'] = async function topoPage() {
   el.banner = h('div');
   el.body = h('div', { class: 'topobody' });
   app.replaceChildren(h('div', { class: 'shell' },
-    appHeader({ active: 'topo', guard, status: el.status, undo: el.undo, redo: el.redo, pv: PV.attach({ scope: () => 'front', draft: pvDraft }), save: el.save }),
+    appHeader({ active: 'topos', guard, status: el.status, undo: el.undo, redo: el.redo, pv: PV.attach({ scope: () => 'front', draft: pvDraft }), save: el.save,
+      crumbs: [{ label: 'Topos', href: '/edit' }, { label: topo.title, href: topoURL(key), level: 'topo' }, { label: 'Informations' }], tabs: topoTabs(key, 'infos'), tabsLabel: 'Sections du topo' }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,
       topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
       el.body))));
   buildBody(); validate(); refreshUI();
-  document.title = 'Topo — éditeur';
+  setTitle(false, 'Informations', topo.title, 'Topos');
 };

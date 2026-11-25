@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/puppetmaster/topos/internal/editor"
@@ -29,17 +30,31 @@ var version = "dev"
 const usage = `topo — topos d'escalade en données
 
 Usage :
-  topo init <dir>                 squelette de topo (un site, un secteur) ; alias : topo new
+  topo init <dir>                 squelette de topo autonome (un site, un secteur) ; alias : topo new
+  topo init --library <dir> [--name n]
+                                  bibliothèque vide (sites partagés + topos qui en choisissent)
+  topo new-topo <biblio> <titre> [--sites a,b]
+                                  nouveau topo de la bibliothèque, avec des sites existants
+  topo new-site <biblio> <nom>    nouveau site dans la bibliothèque
   topo new-sector <dir> [--site s] <nom>
-                                  nouveau fichier secteur (dans le site s s'il y en a plusieurs)
+                                  nouveau fichier secteur (dir : topo ou bibliothèque ; --site s
+                                  obligatoire s'il y a plusieurs sites)
   topo migrate [--dry-run] <dir>  convertit un topo hérité (sectors/ à la racine) au format à sites
-  topo check [dir]                validation du topo
-  topo build [dir] [--pdf] [--site] [-o dossier] [--allow-external-theme] [--typst-timeout d]
+  topo migrate --library <cible> [--name n] [--rename-site a=b] [--rename-topo a=b] [--dry-run] <topo>...
+                                  copie un ou plusieurs topos autonomes dans une bibliothèque (nouvelle
+                                  ou existante) ; les sources ne sont jamais modifiées
+  topo check [dir]                validation d'un topo, ou de toute une bibliothèque (topos et sites)
+  topo build [dir] [--pdf] [--site] [-o dossier] [--topo t] [--allow-external-theme] [--typst-timeout d]
                                   génère <dossier>/pdf/<slug>.pdf et <dossier>/site/
-                                  (par défaut les deux ; dossier = <dir>/build)
+                                  (par défaut les deux ; dossier = <dir>/build) ; bibliothèque : tous ses
+                                  topos (<biblio>/topos/<t>/build, ou <dossier>/<t> avec -o), --topo t pour
+                                  un seul ; <biblio>/topos/<t> en construit un seul
   topo serve [dir] [--addr a] [--pdf] [--allow-external-theme] [--allow-host h,…] [--typst-timeout d]
-                                  aperçu du site (rechargement auto) + éditeur de tracés sur /edit
-                                  (écoute réseau : un jeton d'accès est exigé, affiché au démarrage)
+                                  éditeur sur /edit (topos, sites, secteurs, tracés) + pages web des topos
+                                  avec rechargement auto ; dir : une bibliothèque, un de ses topos
+                                  (<biblio>/topos/x) ou sites (<biblio>/sites/y : la bibliothèque s'ouvre
+                                  dessus), ou un topo autonome (écoute réseau : un jeton d'accès est
+                                  exigé, affiché au démarrage)
   topo version                    affiche la version
 
 Un thème est du code (gabarits HTML, JS, Typst) : n'utilisez que des thèmes de confiance.
@@ -59,6 +74,10 @@ func main() {
 		err = cmdMigrate(args)
 	case "new-sector":
 		err = cmdNewSector(args)
+	case "new-topo":
+		err = cmdNewTopo(args)
+	case "new-site":
+		err = cmdNewSite(args)
 	case "check":
 		err = cmdCheck(args)
 	case "build":
@@ -102,13 +121,61 @@ func dirArg(pos []string) string {
 	return "."
 }
 
+// kvFlag est une option répétable « a=b » (--rename-site a=b --rename-site c=d).
+type kvFlag map[string]string
+
+func (k kvFlag) String() string { return fmt.Sprint(map[string]string(k)) }
+
+func (k kvFlag) Set(v string) error {
+	a, b, ok := strings.Cut(v, "=")
+	if !ok || strings.TrimSpace(a) == "" || strings.TrimSpace(b) == "" {
+		return fmt.Errorf("%q : attendu « ancien=nouveau »", v)
+	}
+	k[strings.TrimSpace(a)] = strings.TrimSpace(b)
+	return nil
+}
+
+// loadChecked charge un topo (autonome ou de bibliothèque) et refuse une erreur de Check.
+func loadChecked(dir string) (*model.Topo, error) {
+	t, err := model.Load(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, is := range t.Check() {
+		if !is.Warning {
+			return nil, fmt.Errorf("le topo %s est invalide (lancez `topo check`) : %s", t.Slug, is)
+		}
+	}
+	return t, nil
+}
+
+// wrongSite refuse un dossier de site de bibliothèque donné à la place d'un topo ou d'une bibliothèque.
+func wrongSite(dir string, kind model.DirKind, lib string) error {
+	if kind == model.KindLibrarySite {
+		return fmt.Errorf("%s est un site de la bibliothèque %s : donnez la bibliothèque (%s) ou l'un de ses topos (%s)",
+			dir, lib, lib, filepath.Join(lib, model.ToposDir, "<topo>"))
+	}
+	return nil
+}
+
 func cmdCheck(args []string) error {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
-	t, err := model.Load(dirArg(pos))
+	dir := dirArg(pos)
+	kind, lib, err := model.Classify(dir)
+	if err != nil {
+		return err
+	}
+	if err := wrongSite(dir, kind, lib); err != nil {
+		return err
+	}
+	if kind == model.KindLibrary {
+		return checkLibrary(dir)
+	}
+	t, err := model.Load(dir)
 	if err != nil {
 		return err
 	}
@@ -130,11 +197,44 @@ func cmdCheck(args []string) error {
 	return nil
 }
 
+// checkLibrary vérifie tous les topos et tous les sites d'une bibliothèque.
+func checkLibrary(dir string) error {
+	l, err := model.OpenLibrary(dir)
+	if err != nil {
+		return err
+	}
+	nerr := 0
+	for _, is := range l.Check() {
+		fmt.Println(is)
+		if !is.Warning {
+			nerr++
+		}
+	}
+	routes := 0
+	for _, s := range l.Sites {
+		routes += s.Routes
+	}
+	if nerr > 0 {
+		return fmt.Errorf("%d erreur(s)", nerr)
+	}
+	fmt.Printf("ok : bibliothèque %q, %d topo(s), %d site(s), %d voie(s)\n", l.Name, len(l.Topos), len(l.Sites), routes)
+	return nil
+}
+
+// buildOpts regroupe les options de génération d'un topo.
+type buildOpts struct {
+	pdf, site    bool
+	out          string // -o (vide : <topo>/build) ; bibliothèque : <out>/<topo>
+	allowExt     bool
+	typstTimeout time.Duration
+}
+
 func cmdBuild(args []string) error {
 	fs := flag.NewFlagSet("build", flag.ContinueOnError)
 	doPDF := fs.Bool("pdf", false, "générer le PDF")
 	doSite := fs.Bool("site", false, "générer le site")
-	out := fs.String("o", "", "dossier de sortie (défaut : <topo>/build) ; <dossier>/site et <dossier>/pdf sont recréés à chaque génération (refusé s'ils existent, non vides, sans avoir été créés par topo)")
+	out := fs.String("o", "", "dossier de sortie (défaut : <topo>/build ; bibliothèque : <topo>/build de chaque topo, ou <dossier>/<topo> avec -o) ; <dossier>/site et <dossier>/pdf sont recréés à chaque génération (refusé s'ils existent, non vides, sans avoir été créés par topo)")
+	only := fs.String("topo", "", "bibliothèque : ne générer que ce topo (identifiant du dossier dans topos/)")
 	allowExt := fs.Bool("allow-external-theme", false, "autorise un thème situé hors du dossier du topo (thème de confiance seulement)")
 	typstTimeout := fs.Duration("typst-timeout", 0, "durée maximale de typst (défaut : TOPO_TYPST_TIMEOUT ou 5m)")
 	pos, err := parseArgs(fs, args)
@@ -144,25 +244,85 @@ func cmdBuild(args []string) error {
 	if !*doPDF && !*doSite {
 		*doPDF, *doSite = true, true
 	}
+	o := buildOpts{pdf: *doPDF, site: *doSite, out: *out, allowExt: *allowExt, typstTimeout: *typstTimeout}
 	dir := dirArg(pos)
-	t, err := model.Load(dir)
+	kind, lib, err := model.Classify(dir)
 	if err != nil {
 		return err
 	}
-	for _, is := range t.Check() {
-		if !is.Warning {
-			return fmt.Errorf("le topo est invalide (lancez `topo check`) : %s", is)
+	if err := wrongSite(dir, kind, lib); err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if kind != model.KindLibrary {
+		if *only != "" {
+			return fmt.Errorf("--topo ne s'applique qu'à une bibliothèque (%s n'en est pas une)", dir)
+		}
+		t, err := loadChecked(dir)
+		if err != nil {
+			return err
+		}
+		outDir := o.out
+		if outDir == "" {
+			outDir = filepath.Join(t.Dir, "build")
+		}
+		return buildTopo(ctx, t, o, outDir)
+	}
+	l, err := model.OpenLibrary(dir)
+	if err != nil {
+		return err
+	}
+	var todo []*model.TopoSummary
+	for _, ts := range l.Topos {
+		if *only == "" || ts.Slug == *only {
+			todo = append(todo, ts)
 		}
 	}
-	th, err := theme.Load(t.Dir, t.Theme, *allowExt)
+	switch {
+	case *only != "" && len(todo) == 0:
+		return fmt.Errorf("topo %q inconnu dans la bibliothèque %q", *only, l.Name)
+	case len(todo) == 0:
+		return fmt.Errorf("la bibliothèque %q n'a aucun topo : créez-en un avec `topo new-topo %s <titre>`", l.Name, dir)
+	}
+	// tout est vérifié avant de générer quoi que ce soit
+	topos := make([]*model.Topo, 0, len(todo))
+	var bad []string
+	for _, ts := range todo {
+		if ts.Err != nil {
+			bad = append(bad, fmt.Sprintf("topo %s : %v", ts.Slug, ts.Err))
+			continue
+		}
+		t, err := loadChecked(ts.Dir)
+		if err != nil {
+			bad = append(bad, err.Error())
+			continue
+		}
+		topos = append(topos, t)
+	}
+	if len(bad) > 0 {
+		return fmt.Errorf("rien n'a été généré : %s", strings.Join(bad, " ; "))
+	}
+	for _, t := range topos {
+		outDir := filepath.Join(t.Dir, "build")
+		if o.out != "" {
+			outDir = filepath.Join(o.out, t.Slug)
+		}
+		fmt.Printf("topo %s\n", t.Slug)
+		if err := buildTopo(ctx, t, o, outDir); err != nil {
+			return fmt.Errorf("topo %s : %w", t.Slug, err)
+		}
+	}
+	return nil
+}
+
+// buildTopo génère le PDF et/ou le site de t dans outDir/pdf et outDir/site.
+func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) error {
+	th, err := theme.Load(t.Dir, t.Theme, o.allowExt)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = th.Close() }()
-	outDir := *out
-	if outDir == "" {
-		outDir = filepath.Join(t.Dir, "build")
-	}
 	if outDir, err = filepath.Abs(outDir); err != nil {
 		return err
 	}
@@ -195,21 +355,19 @@ func cmdBuild(args []string) error {
 			}
 		}
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
 	cache := &imgproc.Cache{Dir: cacheDir}
 	defer func() { _ = cache.Close() }() // lecture seule côté cache à ce stade
 	logf := func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) }
 
 	var rs []render.Renderer
-	if *doPDF {
+	if o.pdf {
 		rs = append(rs, pdf.Renderer{})
 	}
-	if *doSite {
+	if o.site {
 		rs = append(rs, site.Renderer{})
 	}
 	for _, r := range rs {
-		rc := &render.Context{Topo: t, Theme: th, OutDir: filepath.Join(outDir, r.Name()), Cache: cache, Logf: logf, TypstTimeout: *typstTimeout}
+		rc := &render.Context{Topo: t, Theme: th, OutDir: filepath.Join(outDir, r.Name()), Cache: cache, Logf: logf, TypstTimeout: o.typstTimeout}
 		if err := r.Render(ctx, rc); err != nil {
 			return fmt.Errorf("%s : %w", r.Name(), err)
 		}
@@ -226,6 +384,9 @@ func cmdServe(args []string) error {
 	typstTimeout := fs.Duration("typst-timeout", 0, "durée maximale de typst (défaut : TOPO_TYPST_TIMEOUT ou 5m)")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
+		return err
+	}
+	if _, _, err := model.Classify(dirArg(pos)); err != nil {
 		return err
 	}
 	var hosts []string
@@ -247,8 +408,8 @@ func cmdServe(args []string) error {
 			if token != "" {
 				q = "?token=" + token // écoute réseau : le jeton est exigé, il est mis en cookie à la première visite
 			}
-			// aperçu (site) et éditeur (API d'écriture) : deux ports, donc deux origines
-			fmt.Printf("topo serve : aperçu http://%s/%s  ·  éditeur http://%s/edit%s  (Ctrl+C pour arrêter)\n", fix(previewAddr), q, fix(editorAddr), q)
+			// pages web (aperçu) et éditeur (API d'écriture) : deux ports, donc deux origines
+			fmt.Printf("topo serve : éditeur http://%s%s%s  ·  pages web http://%s/%s  (Ctrl+C pour arrêter)\n", fix(editorAddr), editor.EditPath(dirArg(pos)), q, fix(previewAddr), q)
 		},
 	})
 }
@@ -265,12 +426,28 @@ func titleWords(s string) string {
 }
 
 func cmdInit(args []string) error {
-	if len(args) != 1 {
-		return fmt.Errorf("usage : topo init <dir>")
+	fs := flag.NewFlagSet("init", flag.ContinueOnError)
+	lib := fs.Bool("library", false, "crée une bibliothèque (sites partagés + topos) au lieu d'un topo autonome")
+	name := fs.String("name", "", "nom de la bibliothèque (avec --library ; défaut : nom du dossier)")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
 	}
-	dir := args[0]
+	if len(pos) != 1 {
+		return fmt.Errorf("usage : topo init [--library [--name n]] <dir>")
+	}
+	dir := pos[0]
+	if *lib {
+		return initLibrary(dir, *name)
+	}
+	if *name != "" {
+		return fmt.Errorf("--name n'a de sens qu'avec --library")
+	}
 	if _, err := os.Stat(filepath.Join(dir, "topo.yaml")); err == nil {
 		return fmt.Errorf("%s/topo.yaml existe déjà", dir)
+	}
+	if _, err := os.Stat(filepath.Join(dir, model.LibraryFile)); err == nil {
+		return fmt.Errorf("%s est une bibliothèque : `topo new-topo` y crée un topo", dir)
 	}
 	title := titleWords(strings.ReplaceAll(filepath.Base(dir), "-", " "))
 	slug := model.Slugify(title)
@@ -319,15 +496,118 @@ approach: Accès depuis le parking
 	return nil
 }
 
-func cmdMigrate(args []string) error {
-	fs := flag.NewFlagSet("migrate", flag.ContinueOnError)
-	dry := fs.Bool("dry-run", false, "affiche le plan sans rien modifier")
+func initLibrary(dir, name string) error {
+	if name == "" {
+		name = titleWords(strings.ReplaceAll(filepath.Base(filepath.Clean(dir)), "-", " "))
+	}
+	if err := model.CreateLibrary(dir, name); err != nil {
+		return err
+	}
+	fmt.Printf("bibliothèque %q créée dans %s : `topo new-site %s <nom>` puis `topo new-topo %s <titre> --sites <site>`\n", name, dir, dir, dir)
+	return nil
+}
+
+func cmdNewTopo(args []string) error {
+	fs := flag.NewFlagSet("new-topo", flag.ContinueOnError)
+	sites := fs.String("sites", "", "sites du topo, séparés par des virgules (défaut : l'unique site de la bibliothèque)")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
+	if len(pos) < 2 {
+		return fmt.Errorf("usage : topo new-topo <biblio> <titre> [--sites a,b]")
+	}
+	dir, title := pos[0], strings.Join(pos[1:], " ")
+	l, err := openLibraryArg(dir)
+	if err != nil {
+		return err
+	}
+	var list []string
+	for _, s := range strings.Split(*sites, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			list = append(list, s)
+		}
+	}
+	if len(list) == 0 {
+		switch len(l.Sites) {
+		case 1:
+			list = []string{l.Sites[0].Slug}
+		case 0:
+			return fmt.Errorf("la bibliothèque n'a aucun site : créez-en un avec `topo new-site %s <nom>`", dir)
+		default:
+			var names []string
+			for _, s := range l.Sites {
+				names = append(names, s.Slug)
+			}
+			return fmt.Errorf("la bibliothèque a %d sites (%s) : précisez --sites a,b", len(l.Sites), strings.Join(names, ", "))
+		}
+	}
+	slug, err := l.CreateTopo(title, list)
+	if err != nil {
+		return err
+	}
+	fmt.Println("créé", filepath.Join(l.Dir, model.ToposDir, slug), "(sites :", strings.Join(list, ", ")+")")
+	return nil
+}
+
+func cmdNewSite(args []string) error {
+	fs := flag.NewFlagSet("new-site", flag.ContinueOnError)
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) < 2 {
+		return fmt.Errorf("usage : topo new-site <biblio> <nom>")
+	}
+	l, err := openLibraryArg(pos[0])
+	if err != nil {
+		return err
+	}
+	slug, _, err := l.CreateSite(strings.Join(pos[1:], " "), "", false)
+	if err != nil {
+		return err
+	}
+	fmt.Println("créé", filepath.Join(l.Dir, model.SitesDir, slug), "(ajoutez-le à un topo : `topo new-topo` ou « sites: » de son topo.yaml)")
+	return nil
+}
+
+// openLibraryArg ouvre la bibliothèque dir ; un autre dossier est refusé avec son explication.
+func openLibraryArg(dir string) (*model.Library, error) {
+	kind, lib, err := model.Classify(dir)
+	if err != nil {
+		return nil, err
+	}
+	switch kind {
+	case model.KindLibrary:
+		return model.OpenLibrary(dir)
+	case model.KindLibraryTopo, model.KindLibrarySite:
+		return nil, fmt.Errorf("%s est dans la bibliothèque %s : donnez la racine de la bibliothèque", dir, lib)
+	case model.KindStandalone:
+		return nil, fmt.Errorf("%s est un topo autonome, pas une bibliothèque (%s) : `topo init --library <dir>` en crée une, `topo migrate --library <dir> %s` y copie ce topo", dir, model.LibraryFile, dir)
+	}
+	return nil, fmt.Errorf("%s n'est pas une bibliothèque (%s introuvable) : `topo init --library %s` en crée une", dir, model.LibraryFile, dir)
+}
+
+func cmdMigrate(args []string) error {
+	fs := flag.NewFlagSet("migrate", flag.ContinueOnError)
+	dry := fs.Bool("dry-run", false, "affiche le plan sans rien modifier")
+	library := fs.String("library", "", "copie les topos autonomes donnés dans cette bibliothèque (créée si besoin) au lieu de convertir sur place")
+	name := fs.String("name", "", "avec --library : nom d'une bibliothèque nouvelle (défaut : nom du dossier)")
+	renSite, renTopo := kvFlag{}, kvFlag{}
+	fs.Var(renSite, "rename-site", "avec --library : renomme un site (a=b, ou topo/a=b) en cas de conflit ; répétable")
+	fs.Var(renTopo, "rename-topo", "avec --library : renomme un topo (a=b) en cas de conflit ; répétable")
+	pos, err := parseArgs(fs, args)
+	if err != nil {
+		return err
+	}
+	if *library != "" {
+		return migrateToLibrary(*library, pos, model.ConvertOptions{Name: *name, RenameSite: renSite, RenameTopo: renTopo}, *dry)
+	}
+	if *name != "" || len(renSite) > 0 || len(renTopo) > 0 {
+		return fmt.Errorf("--name, --rename-site et --rename-topo ne servent qu'avec --library")
+	}
 	if len(pos) != 1 {
-		return fmt.Errorf("usage : topo migrate [--dry-run] <dir>")
+		return fmt.Errorf("usage : topo migrate [--dry-run] <dir>   ou   topo migrate --library <cible> <topo> [<topo> …]")
 	}
 	p, err := model.Migrate(pos[0], *dry)
 	if err != nil {
@@ -338,6 +618,23 @@ func cmdMigrate(args []string) error {
 		fmt.Println("--dry-run : rien n'a été modifié")
 	} else {
 		fmt.Printf("topo converti : site %q dans %s ; lancez `topo check %s`\n", p.Slug, filepath.Join(p.Dir, model.SitesDir, p.Slug), pos[0])
+	}
+	return nil
+}
+
+func migrateToLibrary(target string, sources []string, opt model.ConvertOptions, dry bool) error {
+	if len(sources) == 0 {
+		return fmt.Errorf("usage : topo migrate --library <cible> <topo>... (aucun topo à convertir)")
+	}
+	p, err := model.ConvertToLibrary(target, sources, opt, dry)
+	if err != nil {
+		return err
+	}
+	fmt.Print(p.Describe())
+	if dry {
+		fmt.Println("--dry-run : rien n'a été créé ni modifié")
+	} else {
+		fmt.Printf("bibliothèque %s : %d topo(s), %d site(s) créés ; sources inchangées ; lancez `topo check %s`\n", p.Target, len(p.Topos), len(p.Sites), target)
 	}
 	return nil
 }
@@ -353,20 +650,50 @@ func cmdNewSector(args []string) error {
 		return fmt.Errorf("usage : topo new-sector <dir> [--site s] <nom>")
 	}
 	dir, name := pos[0], strings.Join(pos[1:], " ")
-	t, err := model.Load(dir)
+	kind, lib, err := model.Classify(dir)
 	if err != nil {
 		return err
 	}
+	if err := wrongSite(dir, kind, lib); err != nil {
+		return err
+	}
 	var st *model.Site
-	switch {
-	case *siteSlug != "":
-		if st = t.Site(*siteSlug); st == nil {
-			return fmt.Errorf("site %q inconnu", *siteSlug)
+	if kind == model.KindLibrary {
+		l, err := model.OpenLibrary(dir)
+		if err != nil {
+			return err
 		}
-	case len(t.Sites) == 1:
-		st = t.Sites[0]
-	default:
-		return fmt.Errorf("ce topo a %d sites : précisez --site", len(t.Sites))
+		var cands []*model.SiteSummary
+		for _, s := range l.Sites {
+			if s.Err == nil && (*siteSlug == "" || s.Slug == *siteSlug) {
+				cands = append(cands, s)
+			}
+		}
+		switch {
+		case *siteSlug != "" && len(cands) == 0:
+			return fmt.Errorf("site %q inconnu (ou cassé) dans la bibliothèque %q", *siteSlug, l.Name)
+		case len(cands) == 1:
+			st = cands[0].Site
+		case len(cands) == 0:
+			return fmt.Errorf("la bibliothèque n'a aucun site : `topo new-site %s <nom>`", dir)
+		default:
+			return fmt.Errorf("cette bibliothèque a %d sites : précisez --site", len(cands))
+		}
+	} else {
+		t, err := model.Load(dir)
+		if err != nil {
+			return err
+		}
+		switch {
+		case *siteSlug != "":
+			if st = t.Site(*siteSlug); st == nil {
+				return fmt.Errorf("site %q inconnu", *siteSlug)
+			}
+		case len(t.Sites) == 1:
+			st = t.Sites[0]
+		default:
+			return fmt.Errorf("ce topo a %d sites : précisez --site", len(t.Sites))
+		}
 	}
 	rel, err := model.CreateSectorIn(st.Dir, name, true)
 	if err != nil {

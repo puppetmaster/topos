@@ -25,8 +25,9 @@ cotation colorées par niveau, ouvreur aligné à droite, filet coloré sous cha
 ## Arborescence du dépôt
 
 ```
-cmd/topo/main.go            CLI (init, new-sector, migrate, check, build, serve)
-internal/model/             types, chargement YAML, validation (sites, secteurs), migrate
+cmd/topo/main.go            CLI (init, new-topo, new-site, new-sector, migrate, check, build, serve)
+internal/model/             types, chargement YAML, validation (sites, secteurs), migrate ;
+                            library*.go : bibliothèques de sites partagés, écritures, conversion ; workspace.go
 internal/grade/             systèmes de cotation (rang, bande de couleur)
 internal/geom/              lissage Catmull-Rom -> Bézier cubiques, utilitaires
 internal/imgproc/           redimensionnement JPEG (web: srcset, pdf: ≤ 300 dpi)
@@ -503,6 +504,164 @@ Pour une photo qui porte déjà des tracés peints, `overlay` règle ce que les 
 - Éditeur : l'API porte `overlay` (GET et POST, validé côté serveur) ; les tracés sont toujours dessinés. Le raccourci
   `H` masque temporairement tracés, pastilles et cotations (état d'interface, jamais enregistré).
 
+## Bibliothèque de sites partagés
+
+Une application pour construire **plusieurs topos** à partir de **sites** que l'on écrit une seule fois. Une
+bibliothèque est un dossier (`library.yaml`) qui contient les sites et les topos ; un topo choisit ses sites dans une
+liste ordonnée. Le topo autonome (un dossier avec `topo.yaml` et `sites/`, ou le format hérité) reste lu et rendu **à
+l'octet près** comme avant.
+
+```
+<biblio>/library.yaml                 name (obligatoire) ; marqueur de bibliothèque (LibraryMeta, lecture stricte)
+<biblio>/sites/<site>/site.yaml       inchangé (+ sectors/, images/)
+<biblio>/topos/<topo>/topo.yaml       comme aujourd'hui ; sites: [arcenant, bouilland] OBLIGATOIRE
+<biblio>/topos/<topo>/{intro.md,images/,theme/,build/}
+<biblio>/.corbeille/                  sites et topos supprimés (<horodatage>-site-<slug>, <horodatage>-topo-<slug>)
+```
+
+### Modèle (`library.go`, `workspace.go`)
+
+- **Détection.** `model.LibraryOf(dir)` : le parent de `dir` s'appelle `topos` et le grand-parent contient `library.yaml`
+  (fichier ordinaire). `model.Load(dir)` fait le reste : `Topo.LibDir` (racine de la bibliothèque, `InLibrary()`),
+  `Topo.Slug` = **nom du dossier** (validé ; pour un topo autonome, toujours l'identifiant du titre : le nom du PDF ne
+  change pas). `Classify(dir)` donne la nature d'un dossier (`KindStandalone`, `KindLibrary`, `KindLibraryTopo`,
+  `KindLibrarySite`, `KindUnknown` ; `library.yaml` et `topo.yaml` ensemble = erreur) et `WrongDirHint` le message qui dit quoi
+  donner à la place (utilisé par `Load`, `check`, `build`, `serve`…).
+- **Chargement d'un topo de bibliothèque** (`Topo.loadLibrarySites`) : `sites/` ou `sectors/` dans le dossier du topo,
+  `location:`, `sectors:` : erreurs claires ; `sites:` absent ou vide, slug invalide ou réservé, doublon, site inconnu
+  (la liste des sites disponibles est donnée) : erreurs. Chaque site est lu par `Topo.readSite` — le même code que le format
+  à sites — avec **`Site.Root` = dossier du site** (pour un topo autonome `Site.Root` = dossier du topo). Le site est chargé
+  avec le système de cotation de CE topo (`Route.Parsed`) : un même site est donc relu une fois par topo, jamais partagé en mémoire.
+- **Confinement.** Fichiers d'un site (secteurs, photos, références, illustrations, panorama, liste `sectors:`) : racine de
+  `safefs.Resolve` = dossier du site (`refErrScope("site", …)` ajoute « un site de bibliothèque ne lit que ses propres
+  fichiers »). Fichiers du topo (couverture, introduction, panorama, thème : `theme.Load(t.Dir, …)`) : dossier du topo. Un
+  site n'est ni un topo ni un autre site ; `sites/`, `topos/`, `sites/<s>` et `topos/<t>` en lien symbolique sont refusés.
+  Écritures : `os.Root`, jamais de lien suivi (`safefs`). Sorties : `topos/<t>/build` (`CheckOutputDir(t.Dir, …)`,
+  marqueur `.topo-output`, cache d'images dans `build/.cache`) comme pour un topo autonome.
+- **`Library{Dir, Name, Virtual, Topos []*TopoSummary, Sites []*SiteSummary}`** (`OpenLibrary(dir)`) : seule une bibliothèque
+  inutilisable (library.yaml absent/invalide) est une erreur. `TopoSummary{Slug, Dir, Title, Subtitle, SiteSlugs, MTime, Err,
+  Topo, Sectors, Routes}` existe **même si le topo est cassé** (`Err` ≠ nil, `Topo` nil ; titre et `sites:` lus sans validation) ;
+  `SiteSummary{Slug, Dir, Name, MTime, Err, Site, Sectors, Routes, UsedBy}` (site chargé sans cotations). `Library.UsedBy(site)`,
+  `Topo(slug)`, `Site(slug)`, `LoadTopo(slug)`.
+- **`Library.Check()`** : par topo, `topo.yaml` et cotations (`Topo.check(scopeMeta|scopeGrade)`, le message nomme le topo :
+  `cotation illisible "6a" (système yds du topo "t3")`), par site, **une seule fois**, tout le reste (`scopeData` : champs,
+  secteurs, voies, images ; `Where` = `sites/<site>/<fichier>`). Erreurs : topo qui ne se charge pas, topo sans site,
+  site inconnu, doublon, site cassé. **Information** (`Issue.Info`, implique `Warning`, jamais bloquante) : site qu'aucun topo
+  n'utilise. `Topo.Check()` = `check(scopeAll)` : inchangé pour un topo autonome (`Issue.scope` est interne).
+- **`Workspace`** (`OpenWorkspace(dir)`) : la vue que l'éditeur ouvrira. Une bibliothèque, ou — pour un seul code — un topo
+  autonome présenté comme une `Library` **virtuelle** (`Virtual`, un `TopoSummary` chargé, ses sites) avec `Standalone`.
+  `Workspace.Check()`, `Reload()`, et les écritures ci-dessous (`CreateSite`, `DeleteSite`, `RenameSite`, `RenameTopo`,
+  `SetTopoSites` ; `CreateTopo`, `DeleteTopo`, `DuplicateTopo` répondent `ErrStandalone`). Un topo ou un site de bibliothèque
+  est refusé avec « ouvrez la bibliothèque ».
+
+### Écritures (`library_edit.go`)
+
+Mêmes principes que `SaveSite`/`SaveTopo` : arbre `yaml.Node` (commentaires et clés inconnues conservés), `.bak`, écriture
+atomique, conflit (`ErrConflict`) si une date de modification non nulle ne correspond plus, jamais d'écrasement (nom pris =
+erreur), rien n'est détruit (corbeille de la bibliothèque), refus de données invalides en `InvalidError`.
+
+| Fonction | Effet |
+| --- | --- |
+| `CreateLibrary(dir, name)` | `library.yaml`, `sites/`, `topos/` ; refuse un dossier qui a déjà library.yaml, topo.yaml, sites ou topos |
+| `(*Library).CreateTopo(title, sites) (slug, err)` | `topos/<slug>/{topo.yaml,intro.md}` ; rechargé et vérifié, retiré si échec |
+| `RenameTopo(slug, title, mtime)` | `title:` seulement (le dossier ne change pas) |
+| `DuplicateTopo(slug, title) (slug, err)` | copie à côté puis renommage (sans build/ ni .bak, lien symbolique refusé), mêmes sites |
+| `SetTopoSites(slug, sites, mtime)` | liste ordonnée : ajouter, retirer, réordonner ; refus de la vider, doublon, site inconnu |
+| `DeleteTopo(slug)` | → `.corbeille/<horodatage>-topo-<slug>` ; la confirmation du nom est à faire côté API |
+| `CreateSite(name, firstSector, example)` | `sites/<slug>/` (même code que pour un topo autonome) |
+| `RenameSite(slug, name, mtime)` | `name:` de `site.yaml` seulement |
+| `DeleteSite(slug)` | refusé avec `*SiteInUseError{Site, Topos}` (reconnu comme `*InvalidError`) si un topo le liste (`sites:` lu même d'un topo cassé) ; sinon `.corbeille/<horodatage>-site-<slug>` |
+
+**Verrous.** `LockLibrary(dir)` (= `LockSector(dir/library.yaml)`) protège la composition (création, suppression, duplication,
+liste de sites) ; l'édition d'un fichier tient `LockSector` du fichier, comme `SaveSector`. **Ordre : bibliothèque d'abord,
+fichiers ensuite.** Côté éditeur, ces opérations sont « structurelles » : verrou de migration (`Server.migMu`) exclusif ;
+les enregistrements de fichier gardent le verrou partagé. Pour enregistrer un site de bibliothèque avec `SaveSite`/`applySite`,
+passer `Site.Root` (et non le dossier du topo) comme racine de confinement.
+
+### Conversion (`library_convert.go`) : `topo migrate --library <cible> <topo>...`
+
+`PlanConvert(target, sources, ConvertOptions{Name, RenameSite, RenameTopo})` → `ConvertPlan` (`Describe`, `Apply`, `Close`) ;
+`ConvertToLibrary(…, dryRun)` enchaîne. **Copie** : les sources ne sont jamais ouvertes en écriture.
+
+1. *Plan* (rien n'est écrit) : sources distinctes, cible hors des sources (ni dedans, ni autour), cible = bibliothèque
+   existante ou dossier absent/vide ; chaque source est un topo autonome qui se charge, passe `Check` sans erreur, n'a pas de
+   lien symbolique à copier et dont le thème local est dans le topo. Format hérité : copié dans un dossier temporaire
+   (`os.MkdirTemp`, retiré par `Close`) et migré par `Migrate` — la source n'est pas touchée. Identifiants : site et topo
+   (`Slugify(titre)`) ; conflit avec la cible ou entre sources = refus avec la commande `--rename-site a=b` (ou `topo/a=b`) /
+   `--rename-topo a=b` ; renommage sans objet = erreur. Les images qu'un site référence **hors de son dossier** sont repérées
+   (`planSiteRefs`) pour être copiées dans son `images/` (nom libre, `-2`…) avec réécriture du chemin du YAML.
+2. *Application* : préparation dans `<cible>/.convert-<aléa>/` (sites copiés sans `.bak`, images partagées copiées, chemins
+   réécrits ; topos copiés sans `sites/`, `sectors/`, `build/`, `.corbeille/`, `.bak`, avec `sites:` écrit), **vérification de la
+   préparation** (chargement, `Check` sans erreur, mêmes nombres de voies par topo et par site), mise en place par `Rename`
+   (jamais d'écrasement), `library.yaml` en dernier pour une cible neuve, nouvelle vérification en place. Au moindre échec :
+   éléments mis en place retirés, préparation retirée, dossiers créés pour la cible retirés s'ils sont vides. Verrou
+   `LockLibrary(cible)`. `convertHooks` simule une panne (tests). Résultat vérifié : le site et `data.json`/pages PDF d'un topo
+   converti sont identiques à ceux de l'original.
+
+### Éditeur et bibliothèque (étape 2 : serveur et interface)
+
+`topo serve` ouvre une bibliothèque, un de ses topos ou sites (la bibliothèque s'ouvre dessus : `editor.EditPath`), ou un topo
+autonome (`Workspace.Standalone`, présenté comme une bibliothèque d'un seul topo : même interface, mêmes routes).
+
+**Vocabulaire** (code, interface, README) : *topo* = le document (informations, apparence, sites choisis) ; *site* (d'escalade) =
+la falaise, partagée ; *secteur* ; *page web* = le site Internet généré d'un topo (jamais « le site »). L'application s'appelle
+« Topo » ; `<title>` = « Ultime atome · Arcenant · Topo ».
+
+**Serveur** (`internal/editor`)
+- `Server` est l'espace de travail : `dir` (racine de la bibliothèque ou dossier du topo autonome), `workspace()` (un
+  `model.Workspace` relu à la demande, invalidé par toute écriture et par le surveillant de fichiers), un registre de **vues**.
+- Une **vue** (`topoView`, `views.go`) est l'état d'UN topo : topo et thème chargés (cache invalidé à chaque écriture), page web
+  générée, PDF, erreur de construction. Clés : identifiant du topo (nom de son dossier), `Server.soleKey` (topo autonome :
+  nom du dossier, **stable** quand le titre change), ou `_<site>` : le **topo provisoire** d'un site qu'aucun topo n'utilise
+  (`LoadDraft` d'un `topo.yaml` fabriqué en mémoire, thème par défaut, dossier fictif `topos/sans-topo`, jamais créé ni
+  écrit ; aucun identifiant de topo ne commence par « _ »).
+- Une **portée** (`scope`) est ce que voit une requête : la vue, `dir` (dossier du topo : `topo.yaml`, introduction, thème,
+  images du topo) et `root` (racine des chemins de site : le dossier du topo autonome, ou la **bibliothèque**) ; `siteBase(site)`
+  confine les écritures d'un site (son propre dossier en bibliothèque : `SaveSite`, envois de photos, contrôle des images
+  de référence). Tous les gestionnaires de l'ancien éditeur sont des méthodes de `scope` (même code, résolu par
+  `Server.scoped`) ; `topoLock()` est le verrou du fichier de liste (topo autonome) ou de la bibliothèque.
+- **Routes** (`Handler`) : `/api/workspace` (cartes de topos et de sites : couverture, sites inclus, « utilisé par », erreurs
+  lisibles avec le fichier à corriger) ; `/api/library/…` (créer, renommer, dupliquer, supprimer un topo ; ses sites ; créer,
+  supprimer un site ; `convert`) ; `/api/t/{topo}/…` : **toutes** les anciennes routes `/api/…` (topo, theme, images, secteurs,
+  sites, smooth, simplify, grade, preview…), qui restent valables sans préfixe pour un topo autonome (400 en bibliothèque).
+  La page de l'application (`/edit`, `/edit/{a}[/{b}[/{c}]]`) est unique : JS résout l'adresse. Les polices du thème passent
+  par `/api/t/{topo}/theme/font/…`.
+- **Médias confinés** : `/media/site/{site}/…` (racine = dossier du site), `/media/topo/{topo}/…` (racine = dossier du topo),
+  `/media/…` (topo autonome seulement). `mediaURL` fabrique l'adresse d'après le chemin absolu ; aucune route ne lit d'un site
+  à un topo, ni d'un site à un autre (`SafeJoin` : absolu, `..`, liens).
+- **Protections** inchangées et communes (`guard`) : Host, jeton, Origin, `jsonOnly`, corps bornés, CSP, mtime/409.
+- **Pages web** (`PreviewHandler`) : topo autonome à la racine ; bibliothèque : `/<topo>/…` (`/{topo}/_events`,
+  `/{topo}/_reload.js`, `/{topo}/topo.pdf`), la racine liste les topos (noms échappés). **Génération à la demande** : la première
+  requête marque la vue « voulue » (`requestBuild`) et répond 503 « Construction… » (rafraîchi toutes les secondes). Le
+  surveillant (`signature` de toute la bibliothèque, hors `build/`) calcule les vues touchées par les fichiers modifiés
+  (`changedKeys` : `sites/<s>/…` → topos dont la dernière liste de sites contient `s`, et `_<s>` ; `topos/<t>/…` → `t` ;
+  tout autre fichier → tous), invalide leur cache et ne reconstruit que celles qui sont « voulues » (une file `dirty`, un
+  seul `buildLoop`, regroupement 150 ms). Message SSE `reload:<topo>` (le script de la page filtre sur sa clé).
+  `reloadScriptFor` fabrique le lien « ✎ Éditer » : `/edit/topo/<t>`, `/edit/site/<s>?topo=<t>`, `/edit/site/<s>/<secteur>?topo=<t>`
+  (pour un topo à un seul site, le script embarque son identifiant : `/secteurs/<x>.html` n'indique pas le site).
+- **Verrous** : `migMu` exclusif pour les opérations structurelles (`Server.exclusive` : créer/supprimer/dupliquer topos et
+  sites, liste de sites d'un topo, `convert`, `migrate`), partagé pour toute sauvegarde (`Server.shared`) ; `model.LockSector`
+  par fichier. Deux topos qui partagent un site et l'enregistrent ensemble : sérialisés par le verrou du fichier, le second,
+  fondé sur une date périmée, est refusé (409) : rien n'est perdu (test `TestSharedSectorConcurrentSaves`).
+- **Suppressions** : `Library.DeleteSite` refuse tant qu'un topo l'utilise (`SiteInUseError`, liste des topos avec leurs titres
+  dans la réponse) **et** si un `topo.yaml` existe mais est illisible (on ne sait pas s'il utilise le site) ; supprimer un
+  secteur d'un site de bibliothèque le met dans `<biblio>/.corbeille/`.
+- **Conversion** (`POST /api/library/convert {name, dry_run}`, topo autonome seulement) : cible = dossier **frère** du dossier
+  ouvert (un simple nom validé : pas de chemin, de `..`, de point initial), qui ne doit pas exister ; `ConvertToLibrary` copie,
+  les sources ne sont jamais modifiées (test d'empreinte) ; la réponse donne le plan, le chemin et la commande `topo serve`.
+
+**Interface** (`internal/editor/web`) — pas de framework, DOM construit par `h()`, jamais d'`innerHTML`
+- `edit.js` : utilitaires, `api()` (qui préfixe automatiquement tout `/api/…` par `/api/t/<topo de contexte>/…` : `CTX.topo`),
+  `appHeader` (marque, navigation Topos | Sites, contrôles, état, actions, puis `crumbBar` et `tabBar`), niveaux `LEVELS`
+  (`lvChip` : icône SVG + mot + couleur `--lv-topo/site/sector`, AA clair et sombre), routage (`main`), anciennes adresses,
+  `dialog()` (corps et pied fonctionnels : `ctl.sync()`), éditeur de secteur.
+- `library.js` : pages Topos, Sites, topo (onglet Sites), site (onglet Secteurs), `previewWith` (« Aperçu avec »), flux de création,
+  renommage, duplication, suppression, ajout et retrait de sites, conversion. `topo.js` (Informations), `theme.js` (Apparence),
+  `site.js` (Informations d'un site) : mêmes formulaires qu'avant, avec fil d'Ariane et onglets.
+- **Topo de contexte** d'une page de site : `?topo=`, sinon le dernier choisi pour ce site (`localStorage`), sinon le premier
+  topo qui l'utilise, sinon le topo provisoire. Un choix recharge la page (garde « modifications non enregistrées »).
+- Ne fait PAS : choisir une partie des secteurs d'un site dans un topo ; déplacer un secteur entre sites.
+
 ## Cotation et couleurs
 
 `internal/grade` : chaque système fournit `Parse(s) (Grade, ok)` avec un **rang**
@@ -602,9 +761,11 @@ plusieurs :
 ## Éditeur (phase 2)
 
 `topo serve [dir]` : serveur local (éditeur sur 127.0.0.1:8080) qui
-- sert le site reconstruit à chaque modification (watch fichiers, rechargement auto) sur un second port (8081,
-  autre origine : le JavaScript du thème ne peut pas appeler l'API d'écriture) ;
-- `/edit` : accueil (sites, secteurs) → secteur `/edit/<site>/<secteur>` : photo en grand, liste des voies à côté.
+- sert la page web de chaque topo, générée à la demande et reconstruite à chaque modification (watch fichiers, rechargement
+  auto), sur un second port (8081, autre origine : le JavaScript du thème ne peut pas appeler l'API d'écriture) ;
+- `/edit` : Topos → page d'un topo → site → secteur `/edit/site/<site>/<secteur>` (anciennement `/edit/<site>/<secteur>`) : photo
+  en grand, liste des voies à côté. Voir « Éditeur et bibliothèque » pour la navigation, les routes `/api/t/<topo>/…` et les vues ;
+  les sections ci-dessous décrivent l'éditeur d'un topo (leurs routes `/api/…` sont aussi servies sous `/api/t/<topo>/…`).
   Sélectionner une voie, cliquer sur la photo pour ajouter des points (du pied
   au sommet), glisser pour déplacer, clic droit/Suppr pour retirer, `R` marquer
   relais, déplacer la pastille ; formulaire pour les champs de la voie (dont les
@@ -679,12 +840,11 @@ est ambigu) ; les brouillons de secteur, de topo et de site (`site.yaml` d'un to
 
 ### Sites : interface de l'éditeur (étape 2)
 
-- **Adresses** (`edit.js`, `main()`) : `/edit` accueil ; `/edit/<site>/<secteur>` secteur ; `/edit/_site/<site>` page d'un
-  site (le préfixe `_` est réservé : `_site` n'est jamais un identifiant de site, donc aucune collision avec un secteur,
-  `_topo` ou `_theme`) ; `/edit/_topo`, `/edit/_theme`. L'ancienne adresse `/edit/<secteur>` redirige (`location.replace`)
-  si le slug est unique dans le topo, sinon affiche une page de choix (`choicePage`) ; inconnu : message. Le serveur sert
-  la même page pour toutes ces adresses (`GET /edit/{slug}`, `/edit/{site}/{slug}`, `/edit/_site/{site}`). Toutes les
-  requêtes d'un secteur passent par `/api/site/{site}/sector/{slug}` (lecture, enregistrement, photos, supprimer) et
+- **Adresses** (`edit.js`, `main()`) : voir « Éditeur et bibliothèque » (`/edit`, `/edit/sites`, `/edit/topo/<topo>[/_infos|/_apparence]`,
+  `/edit/site/<site>[/_infos|/<secteur>]`). Le préfixe `_` est réservé : jamais un identifiant de topo, de site ou de secteur. Les
+  anciennes adresses (`/edit/_topo`, `/edit/_theme`, `/edit/_site/<site>`, `/edit/<site>/<secteur>`, `/edit/<secteur>`) redirigent
+  (`location.replace`) ; `/edit/<secteur>` : si le slug est unique, sinon page de choix (`choicePage`) ; inconnu : message. Le
+  serveur sert la même page pour toutes ces adresses (`GET /edit/{a}[/{b}[/{c}]]`). Toutes les requêtes d'un secteur passent par `/api/site/{site}/sector/{slug}` (lecture, enregistrement, photos, supprimer) et
   `/api/site/{site}/sectors[/order]` (`secAPI`, `siteAPI` dans `edit.js`) ; l'état d'une page (annuler, conflit, non
   enregistré) est celui de la page, donc propre à `site/secteur` : deux secteurs de même slug dans deux sites sont deux
   états distincts, écrits chacun dans son fichier. L'aperçu PDF d'un secteur a le périmètre `sector:<site>/<slug>`.
@@ -714,11 +874,11 @@ est ambigu) ; les brouillons de secteur, de topo et de site (`site.yaml` d'un to
   la lecture du topo qui désigne les fichiers ; `POST /api/migrate` tient le verrou **exclusif**. Un enregistrement n'écrit donc
   jamais à l'ancien emplacement d'un fichier en cours de déplacement : il passe avant (et la conversion déplace son
   résultat) ou après (il vise le nouvel emplacement, ou 409 si le fichier a été réécrit). `TestMigrateVersusConcurrentSaves`.
-- **Page Topo** : plusieurs sites → la carte « Lieu » devient un renvoi vers les pages des sites, le panorama est celui
-  du topo (« Panorama du topo ») ; la carte « Ordre des secteurs » devient « Ordre des sites et des secteurs » (liste des
-  sites : `POST /api/sites/order`, secteurs de chaque site : `…/sectors/order`).
-- **Lien « ✎ Éditer » de l'aperçu** (`reloadScript`) : `/<site>/<secteur>.html` → `/edit/<site>/<secteur>`,
-  `/<site>/index.html` → `/edit/_site/<site>`, `/secteurs/<secteur>.html` (un seul site) → `/edit/<secteur>` (redirigé).
+- **Informations du topo** : plusieurs sites (ou bibliothèque) → la carte « Lieu » devient un renvoi vers les pages des sites, le
+  panorama est celui du topo (« Panorama du topo ») ; l'ordre des sites se règle dans l'onglet Sites du topo (`POST /api/sites/order`
+  pour un topo autonome, `POST /api/library/topos/<topo>/sites` en bibliothèque), celui des secteurs dans l'onglet Secteurs d'un site.
+- **Lien « ✎ Éditer » de la page web** (`reloadScriptFor`) : `/<site>/<secteur>.html` → `/edit/site/<site>/<secteur>`,
+  `/<site>/index.html` → `/edit/site/<site>`, `/secteurs/<secteur>.html` (un seul site) → `/edit/site/<l'unique site>/<secteur>`.
 - **Hors périmètre** : déplacer un secteur d'un site à un autre (il faudrait réécrire les chemins d'images et déplacer
   les fichiers entre deux dossiers de site : non trivial).
 
@@ -750,10 +910,10 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   barre sous la photo (`.stagebar`), colonne de droite en onglets ARIA (`showTab`, `TABS`), onglet Voies = liste
   filtrable (`visibleRoutes`) ou fiche (`syncRoutesView`). Jetons d'espacement `--s1…--s6`, rayons `--r-sm/--r/--radius`,
   hauteurs `--ctl-h`; couleurs de texte sur fond d'alerte `--on-danger/--on-warn` (contraste vérifié clair et sombre).
-- *Navigation* : `NAV` / `PAGES` dans `edit.js`. Une page = une entrée de `NAV` + une fonction dans `PAGES['_nom']`
-  (URL `/edit/_nom`, préfixe `_` réservé : jamais un identifiant de secteur).
+- *Navigation* : `NAV` (Topos | Sites), `PAGES`, `crumbBar` et `tabBar` dans `edit.js`. Une page = une fonction dans `PAGES[...]` appelée
+  par `main()` selon l'adresse (préfixe `_` réservé : jamais un identifiant).
 
-### Page « Topo » (étape 2)
+### Onglet « Informations » d'un topo (étape 2 ; anciennement page « Topo »)
 
 - *Lecture* `GET /api/topo/meta` (valeurs effectives, `topo_mtime`, `intro.mtime`, ouvreurs agrégés par
   `Topo.OpenerCounts`, listes de choix) ; *écriture* `POST /api/topo` (JSON strict, champs inconnus refusés, état complet de
@@ -780,7 +940,7 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   avec les mtimes en chaînes (409 → bandeau « Recharger ») ; modèle d'état : `F` + instantanés JSON (annuler/rétablir),
   `mount()` pour re-rendre une carte seule, aucune donnée du serveur dans `innerHTML`.
 
-### Page « Apparence » (étape 3)
+### Onglet « Apparence » d'un topo (étape 3 ; anciennement page « Apparence »)
 
 - *Cibles* (`theme.Resolve`) : `embedded` (thème `default` : la première sauvegarde crée `<topo>/theme/theme.yaml` puis règle
   `theme: theme`), `local` (dossier du thème dans le topo, sans lien symbolique, `theme.yaml` modifié sur place),
@@ -837,14 +997,21 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
 ## Commandes
 
 ```
-topo init <dir>                 squelette de topo (un site, un secteur) ; alias : topo new
-topo new-sector <dir> [--site s] <nom>   nouveau fichier secteur (--site obligatoire s'il y a plusieurs sites)
+topo init <dir>                 squelette de topo autonome (un site, un secteur) ; alias : topo new
+topo init --library <dir> [--name n]   bibliothèque vide
+topo new-topo <biblio> <titre> [--sites a,b]   nouveau topo de la bibliothèque (--sites facultatif s'il n'y a qu'un site)
+topo new-site <biblio> <nom>    nouveau site dans la bibliothèque
+topo new-sector <dir> [--site s] <nom>   nouveau fichier secteur (dir : topo ou bibliothèque ; --site obligatoire
+                                         s'il y a plusieurs sites)
 topo migrate [--dry-run] <dir>  convertit un topo hérité (sectors/ à la racine) au format à sites
+topo migrate --library <cible> [--name n] [--rename-site a=b] [--rename-topo a=b] [--dry-run] <topo>...
+                                copie des topos autonomes dans une bibliothèque (sources intactes)
 topo check [dir]                validation : numéros en double, images manquantes,
                                 cotations illisibles, points hors [0,1], photo inconnue ;
-                                « ok : "T", N site(s), M secteur(s), K voie(s) »
-topo build [dir] [--pdf] [--site] [-o build]   (par défaut les deux)
-topo serve [dir] [--addr]       éditeur + aperçu (phase 2)
+                                « ok : "T", N site(s), M secteur(s), K voie(s) » ; bibliothèque : tous les topos et
+                                tous les sites, « ok : bibliothèque "B", N topo(s), M site(s), K voie(s) »
+topo build [dir] [--pdf] [--site] [-o build] [--topo t]   (par défaut les deux) ; bibliothèque : tous les topos
+topo serve [dir] [--addr]       éditeur + aperçu (phase 2) ; topo autonome seulement
 ```
 
 ## Extensibilité

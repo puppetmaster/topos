@@ -31,7 +31,13 @@ function sv(tag, attrs, ...kids) {
   return el;
 }
 
+// Contexte : le topo dont l'application parle (CTX.topo : identifiant d'un topo, ou « _<site> » : topo provisoire
+// d'un site qu'aucun topo n'utilise). Tout appel /api/… (sauf l'espace de travail, la bibliothèque et les images
+// d'aperçu) est automatiquement préfixé par /api/t/<topo>/… : les pages ne connaissent que les anciennes adresses.
+const CTX = { topo: null };
+const NO_CTX = /^\/api\/(workspace|library\/|preview\/)/;
 async function api(url, opts) {
+  if (CTX.topo && url.startsWith('/api/') && !NO_CTX.test(url)) url = '/api/t/' + encodeURIComponent(CTX.topo) + url.slice(4);
   const r = await fetch(url, opts);
   let j = null;
   try { j = await r.json(); } catch (e) { /* corps non JSON */ }
@@ -49,23 +55,23 @@ function toast(msg, kind) {
 
 const isTyping = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 
-let topo = null; // /api/topo
-// L'aperçu du site est sur un autre port (autre origine que l'API d'écriture).
-const previewURL = p => location.protocol + '//' + location.hostname + ':' + topo.previewPort + p;
+let topo = null; // /api/topo du topo de contexte (CTX.topo)
+let WS = null;   // /api/workspace : la bibliothèque (ou le topo autonome) : ses topos et ses sites
+// Les pages web sont sur un autre port (autre origine que l'API d'écriture) ; bibliothèque : sous /<topo>/.
+const previewURL = p => location.protocol + '//' + location.hostname + ':' + (topo || WS).previewPort + (WS && !WS.standalone && CTX.topo ? '/' + encodeURIComponent(CTX.topo) : '') + p;
 
 // ---------- navigation de l'éditeur ----------
-// Barre de navigation commune à toutes les pages de l'éditeur. Pour ajouter une
-// page : une entrée dans NAV (id, libellé, href) et sa fonction dans PAGES, sous la
-// clé du segment d'URL — toujours préfixé par « _ » (/edit/_topo, /edit/_theme…) :
-// un identifiant de secteur ne commence jamais par « _ », donc aucun conflit avec
-// /edit/{secteur}. La page reçoit #app vide et appelle navBar(son id) dans son en-tête.
+// Vocabulaire : « topo » = le document (informations, apparence, sites choisis) ; « site » (d'escalade) = la falaise,
+// partagée par les topos qui la choisissent ; « secteur » = un ensemble de photos et de voies d'un site ; « page web »
+// = le site Internet généré d'un topo. Navigation principale : Topos | Sites ; sous l'en-tête, un fil d'Ariane
+// (chaque niveau cliquable) ; un niveau a une icône, une couleur et un mot constants (LEVELS).
 const NAV = [
-  { id: 'secteurs', label: 'Secteurs', href: '/edit' },
-  { id: 'topo', label: 'Topo', href: '/edit/_topo' },
-  { id: 'theme', label: 'Apparence', href: '/edit/_theme' },
+  { id: 'topos', label: 'Topos', href: '/edit' },
+  { id: 'sites', label: 'Sites', href: '/edit/sites' },
 ];
-// Les pages sont des fichiers web/*.js chargés APRÈS edit.js (voir edit.html) qui
-// s'inscrivent ici, de façon synchrone, à leur chargement (topo.js : PAGES['_topo']).
+// Les pages sont des fichiers web/*.js chargés APRÈS edit.js (voir edit.html) qui s'inscrivent ici, de façon
+// synchrone, à leur chargement (library.js : PAGES.topos, PAGES.sites, PAGES.topo, PAGES.site ; topo.js :
+// PAGES['topo-infos'] ; theme.js : PAGES['topo-theme'] ; site.js : PAGES['site-infos']). La page reçoit #app vide.
 const PAGES = {};
 // guard (facultatif) : appelée avec l'adresse visée avant de quitter la page ; false
 // annule la navigation (la page peut alors proposer de quitter, puis naviguer elle-même).
@@ -74,6 +80,42 @@ function navBar(active, guard) {
     class: 'navlink', href: n.href, 'aria-current': n.id === active ? 'page' : null,
     onclick: guard ? ev => { if (!guard(n.href)) ev.preventDefault(); } : null,
   }, n.label)));
+}
+
+// Niveaux : mot, icône (SVG, jamais la couleur seule) et couleur (--lv-…, AA en clair et en sombre) constants.
+const LEVELS = {
+  topo: { word: 'Topo', paths: ['M3 3.5h6a2 2 0 0 1 2 2V13a1.5 1.5 0 0 0-1.5-1.5H3z', 'M13 3.5H7'] },
+  site: { word: 'Site', paths: ['M1.5 13 6 4.5 8.5 9 10 7l4.5 6z'] },
+  sector: { word: 'Secteur', paths: ['M2 3.5h12v9H2z', 'M2 10l3.5-3 3 2.5 2-1.5L14 11'] },
+};
+function lvIcon(level) {
+  return sv('svg', { class: 'lvico', viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' },
+    LEVELS[level].paths.map(d => sv('path', { d })));
+}
+// Pastille de niveau : icône + mot (« Topo », « Site », « Secteur »).
+const lvChip = level => h('span', { class: 'lvchip lv-' + level }, lvIcon(level), h('span', null, LEVELS[level].word));
+// Logo de l'application : un rond bleu et une voie (comme l'icône de l'onglet).
+const logo = () => sv('svg', { class: 'logo', viewBox: '0 0 32 32', width: 24, height: 24, 'aria-hidden': 'true', focusable: 'false' },
+  sv('circle', { cx: 16, cy: 16, r: 15, fill: 'currentColor' }),
+  sv('path', { d: 'M9 24 C12 14 14 12 16 8 S 21 6 23 7', stroke: '#fff', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }));
+// Titre de l'onglet : « Ultime atome · Arcenant · Topo ».
+const setTitle = (dirty, ...parts) => { document.title = (dirty ? '● ' : '') + parts.filter(Boolean).join(' · ') + ' · Topo'; };
+
+// Fil d'Ariane : items [{ label, href, level }] ; le dernier est la page courante (pas de lien). extra : contrôle à droite.
+function crumbBar(items, guard, extra) {
+  const lis = items.map((it, i) => {
+    const last = i === items.length - 1;
+    const inner = [it.level ? lvChip(it.level) : null, h('span', { class: 'cname' }, it.label)];
+    return h('li', { class: 'crumb' + (it.level ? ' lv-' + it.level : '') }, last || !it.href ? h('span', { 'aria-current': last ? 'page' : null }, ...inner)
+      : h('a', { href: it.href, onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, ...inner));
+  });
+  return h('div', { class: 'crumbbar' }, h('nav', { class: 'crumbs', 'aria-label': 'Fil d\'Ariane' }, h('ol', null, ...lis)), extra || null);
+}
+// Onglets d'une page : { items: [{ id, label, href }], active }.
+function tabBar(t, label, guard) {
+  return h('nav', { class: 'tabbar', 'aria-label': label || 'Sections de la page' }, t.items.map(it => h('a', {
+    class: 'ptab', href: it.href, 'aria-current': it.id === t.active ? 'page' : null,
+    onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, it.label)));
 }
 
 // ---------- composants communs : boutons, état, en-tête, menu, aide ----------
@@ -89,8 +131,8 @@ function ilink(ico, label, href, o) {
   return h('a', { class: 'btn ib ' + (o.c || ''), href, target: '_blank', rel: 'noopener', title: o.title || label, 'aria-label': label + ' (nouvel onglet)' },
     h('span', { class: 'ico', 'aria-hidden': 'true' }, ico), h('span', { class: 'lb' }, label));
 }
-const siteLink = path => ilink('↗', 'Voir le site', previewURL(path), { c: 'c2', title: 'Voir le site dans un nouvel onglet' });
-const pdfLink = () => (topo.pdf ? ilink('⤓', 'Télécharger le PDF', previewURL('/topo.pdf'), { c: 'c2', title: 'Télécharger le PDF du topo' }) : null);
+const webLink = path => ilink('↗', 'Voir la page web', previewURL(path), { c: 'c2', title: 'Voir la page web du topo dans un nouvel onglet' });
+const pdfLink = () => (topo && topo.pdf && CTX.topo ? ilink('⤓', 'Télécharger le PDF', previewURL('/topo.pdf'), { c: 'c2', title: 'Télécharger le PDF du topo' }) : null);
 // Indicateur d'état : texte complet, version courte et simple pastille selon la largeur (CSS) ; lu en entier par les lecteurs d'écran.
 const STATUS_TEXT = {
   dirty: ['●', 'Modifications non enregistrées', 'Non enregistré'],
@@ -112,19 +154,24 @@ const undoBtn = fn => ibtn('↶', 'Annuler', { c: 'c1', title: 'Annuler (Ctrl+Z)
 const redoBtn = fn => ibtn('↷', 'Rétablir', { c: 'c1', title: 'Rétablir (Ctrl+Maj+Z)', onclick: fn });
 const saveBtn = fn => h('button', { class: 'btn primary', title: 'Enregistrer (Ctrl+S)', onclick: fn }, 'Enregistrer');
 
-// En-tête commun à toutes les pages, toujours dans le même ordre : marque, onglets, contrôles de la page (o.controls),
-// ressort, état, annuler / rétablir, voir le site, [PDF], aperçu PDF (o.pv), enregistrer, aide.
-// o : { active, guard, controls[], status, undo, redo, site (chemin sur l'aperçu), pv, save, sector (aide du secteur) }.
+// En-tête commun à toutes les pages, toujours dans le même ordre : marque « Topo », navigation Topos | Sites, contrôles
+// de la page (o.controls), ressort, état, annuler / rétablir, voir la page web, [PDF], aperçu PDF (o.pv), enregistrer, aide ;
+// puis le fil d'Ariane (o.crumbs, avec o.crumbExtra à droite) et les onglets (o.tabs).
+// o : { active ('topos' | 'sites'), guard, controls[], status, undo, redo, web (chemin sur la page web du topo ; défaut « / »
+// quand la page a un topo ; null : aucun lien), pv, save, sector (aide du secteur), crumbs, crumbExtra, tabs, tabsLabel }.
 function appHeader(o) {
   helpSector = !!o.sector;
+  const web = o.web === undefined ? (CTX.topo ? '/' : null) : o.web;
   return h('div', { class: 'appbar' }, h('header', { class: 'apphead' },
-    h('a', { class: 'brand', href: '/edit', title: 'Tous les secteurs', onclick: o.guard ? ev => { if (!o.guard('/edit')) ev.preventDefault(); } : null }, topo.title),
+    h('a', { class: 'brand', href: '/edit', title: 'Topo : accueil (tous les topos)', 'aria-label': 'Topo : accueil', onclick: o.guard ? ev => { if (!o.guard('/edit')) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, 'Topo')),
     navBar(o.active, o.guard),
     o.controls && o.controls.length ? h('div', { class: 'headctl' }, ...o.controls) : null,
     h('span', { class: 'sp' }),
     o.status, o.undo, o.redo,
-    siteLink(o.site || '/'), pdfLink(), o.pv, o.save,
-    h('button', { class: 'btn icon helpbtn', title: 'Raccourcis clavier (?)', 'aria-label': 'Raccourcis clavier', onclick: () => toggleHelp() }, '?')));
+    web == null ? null : webLink(web), pdfLink(), o.pv, o.save,
+    h('button', { class: 'btn icon helpbtn', title: 'Raccourcis clavier (?)', 'aria-label': 'Raccourcis clavier', onclick: () => toggleHelp() }, '?')),
+    o.crumbs ? crumbBar(o.crumbs, o.guard, o.crumbExtra) : null,
+    o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard) : null);
 }
 
 // Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title, note (explication visible sous le libellé) } | '-'] ; Échap, clic ailleurs, flèches.
@@ -173,10 +220,14 @@ const HELP_COMMON = ['Général', [
   ['P', 'afficher / masquer l\'aperçu PDF fidèle du brouillon (rendu Typst, sans enregistrer)'],
   ['?', 'afficher / masquer cette aide'],
 ]];
-const HELP_SITES = ['Sites et secteurs', [
-  ['+ Site · + Secteur', 'ajouter un site (un topo hérité propose d\'abord de passer au format à sites) ou un secteur dans un site'],
-  ['⋯ d\'un site ou d\'un secteur', 'monter, descendre, supprimer (déplacé dans la corbeille : rien n\'est effacé) ; un topo garde au moins un site, un site au moins un secteur'],
-  ['Modifier le site', 'page du site (/edit/_site/nom) : description, accès, position, panorama, ordre des secteurs'],
+const HELP_SITES = ['Topos, sites et secteurs', [
+  ['Topos · Sites', 'un topo choisit un ou plusieurs sites d\'escalade de la bibliothèque ; un site (une falaise) peut servir à plusieurs topos et n\'est corrigé qu\'une fois'],
+  ['Fil d\'Ariane', 'sous l\'en-tête : Topos › topo › onglet, ou Sites › site › secteur ; chaque niveau est un lien (le niveau courant est en gras)'],
+  ['+ Topo · + Site · + Secteur', 'créer un topo (titre et sites choisis), un site d\'escalade ou un secteur ; un topo hérité propose d\'abord de passer au format à sites'],
+  ['Retirer du topo', 'ôte un site d\'un topo sans le supprimer (il reste dans la bibliothèque et dans les autres topos) ; un topo garde au moins un site'],
+  ['⋯ d\'une carte', 'monter, descendre, renommer, dupliquer, supprimer (déplacé dans la corbeille : rien n\'est effacé) ; un site utilisé par un topo ne se supprime pas'],
+  ['Aperçu avec', 'un site partagé s\'affiche avec le thème, la cotation et la mise en page d\'un des topos qui l\'utilisent (à choisir) ; sans topo : un topo provisoire en mémoire'],
+  ['Voir la page web', 'la page web du topo (générée à la demande, rechargée toute seule), dans un nouvel onglet'],
 ]];
 const HELP_SECTOR = [
   ['Tracé', [
@@ -258,6 +309,8 @@ document.addEventListener('keydown', ev => {
 // Remplace confirm() : promesse résolue par null (annulé) ou par les valeurs saisies
 // (tableau de chaînes, dans l'ordre de o.fields). o : { title, body (nœuds), fields
 // [{ label, value, placeholder, maxlength }], valid(values) -> bool, confirm, danger, wide, hideCancel }.
+// body peut être une fonction (ctl) -> nœuds ; after(ctl) -> nœuds placés sous les champs : ctl.sync() recalcule la validité
+// (cases à cocher…), ctl.close(v) ferme en résolvant v.
 function dialog(o) {
   return new Promise(resolve => {
     const prev = document.activeElement;
@@ -265,12 +318,15 @@ function dialog(o) {
       autocomplete: 'off', 'aria-label': f.label, oninput: sync, onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); ok(); } } }));
     const vals = () => inputs.map(i => i.value);
     const okBtn = h('button', { class: 'btn ' + (o.danger ? 'danger solid' : 'primary'), onclick: () => ok() }, o.confirm || 'OK');
+    const ctl = { sync: () => sync(), close: v => done(v) };
+    const bodyNodes = typeof o.body === 'function' ? o.body(ctl) : (o.body || []);
     const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) done(null); } },
       h('div', { class: 'box ' + (o.wide ? 'medium' : 'small'), role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title },
-        h('h2', null, o.title), ...(o.body || []),
+        h('h2', null, o.title), ...bodyNodes,
         ...(o.fields || []).map((f, i) => h('label', { class: 'dlgfield' }, f.label, inputs[i])),
+        ...(o.after ? [].concat(o.after(ctl)) : []),
         h('p', { class: 'dlgactions' }, o.hideCancel ? null : h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'), okBtn)));
-    function sync() { okBtn.disabled = !!(o.valid && !o.valid(vals())); }
+    function sync() { okBtn.disabled = !!(o.valid && !o.valid(vals(), ctl)); }
     function ok() { if (!okBtn.disabled) done(vals()); }
     function onkey(ev) {
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(null); }
@@ -289,20 +345,28 @@ function dialog(o) {
 }
 
 // ---------- adresses ----------
-// Pages : /edit (accueil), /edit/_topo, /edit/_theme, /edit/_site/<site> (page d'un site : « _site » ne peut pas
-// être un identifiant de site), /edit/<site>/<secteur>. L'ancienne adresse /edit/<secteur> redirige (voir main).
+// Pages : /edit (Topos), /edit/sites (Sites), /edit/topo/<topo> (onglet Sites), /edit/topo/<topo>/_infos (Informations),
+// /edit/topo/<topo>/_apparence, /edit/site/<site> (onglet Secteurs), /edit/site/<site>/_infos, /edit/site/<site>/<secteur>
+// (?topo=<topo> : topo de l'aperçu). Les « _… » ne sont jamais des identifiants de secteur. Anciennes adresses
+// (/edit/_topo, /edit/_theme, /edit/_site/<site>, /edit/<site>/<secteur>, /edit/<secteur>) : redirigées par main().
 const enc = encodeURIComponent;
-const secURL = (site, slug) => '/edit/' + enc(site) + '/' + enc(slug);
+const libMode = () => !!WS && !WS.standalone;
+// topo de l'aperçu à reporter dans l'adresse (pas pour le topo provisoire « _<site> »)
+const topoQ = () => (libMode() && CTX.topo && !CTX.topo.startsWith('_') ? '?topo=' + enc(CTX.topo) : '');
+const topoURL = (t, tab) => '/edit/topo/' + enc(t) + (tab ? '/' + tab : '');
+const siteURL = (slug, tab) => '/edit/site/' + enc(slug) + (tab ? '/' + tab : '') + topoQ();
+const secURL = (site, slug) => '/edit/site/' + enc(site) + '/' + enc(slug) + topoQ();
 const secAPI = (site, slug) => '/api/site/' + enc(site) + '/sector/' + enc(slug);
-const siteURL = slug => '/edit/_site/' + enc(slug);
 const siteAPI = slug => '/api/site/' + enc(slug);
 const siteOf = slug => (topo.sites || []).find(x => x.slug === slug) || null;
 const isLegacy = () => topo.sites.length === 1 && topo.sites[0].implicit; // format hérité : un site implicite
-// adresse du site généré (aperçu) : plusieurs sites -> /<site>/…, un seul -> chemins d'avant les sites
+// adresse de la page web générée : plusieurs sites -> /<site>/…, un seul -> chemins d'avant les sites
 const previewSectorPath = (site, slug) => topo.multi ? '/' + enc(site) + '/' + enc(slug) + '.html' : '/secteurs/' + enc(slug) + '.html';
 const previewSitePath = site => topo.multi ? '/' + enc(site) + '/index.html' : '/';
 // dates de modification attendues par les routes d'ordre et de création de secteurs d'un site
 const listTimes = st => ({ topo_mtime: topo.topoMTime, site_mtime: st.mtime });
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+const nameOf = (slug, list) => ((list || []).find(x => x.slug === slug) || { name: slug }).name;
 
 // ---------- gestion des sites et des secteurs (actions immédiates sur topo.yaml, site.yaml, sectors/) ----------
 const jsonPost = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -365,64 +429,6 @@ async function moveSectorFlow(st, slug, d) {
   } catch (e) { toast('Réordonnancement impossible : ' + e.message, 'err'); return false; }
 }
 
-// Déplace le site slug de d rangs ; renvoie true si fait.
-async function moveSiteFlow(slug, d) {
-  const slugs = topo.sites.map(s => s.slug);
-  const i = slugs.indexOf(slug), j = i + d;
-  if (i < 0 || j < 0 || j >= slugs.length) return false;
-  [slugs[i], slugs[j]] = [slugs[j], slugs[i]];
-  try {
-    await jsonPost('/api/sites/order', { slugs, topo_mtime: topo.topoMTime });
-    await refreshTopo();
-    return true;
-  } catch (e) { toast('Réordonnancement impossible : ' + e.message, 'err'); return false; }
-}
-
-// Crée un site (dossier sites/<slug>/ + un premier secteur) ; renvoie son identifiant, ou null (annulé / échec).
-// Un topo hérité doit d'abord être converti (convertFlow) : jamais automatiquement.
-async function createSiteFlow(isDirty) {
-  if (isLegacy() && !await convertFlow({ isDirty, why: 'Pour ajouter un site, ce topo doit d\'abord passer au format à sites.' })) return null;
-  const r = await dialog({
-    title: 'Nouveau site', confirm: 'Créer',
-    body: [h('p', { class: 'note' }, 'Un site d\'escalade (falaise, massif) regroupe des secteurs. Un dossier sites/nom/ est créé avec son premier secteur ; description, accès, position et panorama se règlent ensuite sur la page du site.')],
-    fields: [{ label: 'Nom du site', placeholder: 'ex. Falaise du Moulin', maxlength: 120 }, { label: 'Premier secteur (facultatif)', placeholder: 'Premier secteur', maxlength: 120 }],
-    valid: v => v[0].trim() !== '',
-  });
-  if (!r) return null;
-  try {
-    const res = await jsonPost('/api/sites', { name: r[0].trim(), sector: r[1].trim(), topo_mtime: topo.topoMTime });
-    await refreshTopo();
-    toast('Site créé : ' + res.file.replace(/\/sectors\/.*/, '/'));
-    return res.site;
-  } catch (e) { toast('Création impossible : ' + e.message, 'err'); return null; }
-}
-
-// Supprime un site (dossier entier déplacé dans .corbeille/) après saisie de son nom ; renvoie true si fait.
-async function deleteSiteFlow(st) {
-  if (topo.sites.length <= 1) {
-    await dialog({ title: 'Suppression impossible', confirm: 'OK', hideCancel: true, body: [h('p', null, 'Un topo contient au moins un site : créez-en un autre avant de supprimer « ' + st.name + ' ».')] });
-    return false;
-  }
-  const n = st.sectors.length;
-  const r = await dialog({
-    title: 'Supprimer le site', confirm: 'Supprimer', danger: true,
-    body: [
-      h('p', null, 'Le dossier ', h('code', null, 'sites/' + st.slug + '/'), ' (' + plural(n, 'secteur', 'secteurs') + ', ' + plural(st.routes || 0, 'voie', 'voies') + ', photos) sera déplacé dans ',
-        h('code', null, topo.trashDir + '/'), ' : rien n\'est effacé, vous pouvez le remettre à la main.'),
-      h('p', null, 'Pour confirmer, tapez le nom du site : ', h('strong', null, st.name)),
-    ],
-    fields: [{ label: 'Nom du site', maxlength: 200 }],
-    valid: v => v[0] === st.name,
-  });
-  if (!r) return false;
-  try {
-    const res = await jsonPost(siteAPI(st.slug) + '/delete', { name: r[0], topo_mtime: topo.topoMTime });
-    await refreshTopo();
-    toast('Site déplacé dans ' + res.trashed);
-    return true;
-  } catch (e) { toast('Suppression impossible : ' + e.message, 'err'); return false; }
-}
-
 // Conversion d'un topo hérité au format à sites : plan (essai à blanc), confirmation explicite, puis conversion.
 // o : { isDirty() -> bool (modifications non enregistrées dans cet onglet : refus), why }. Renvoie l'identifiant du site créé par la conversion, ou false.
 async function convertFlow(o) {
@@ -469,141 +475,110 @@ async function convertFlow(o) {
 }
 
 // ---------- routage ----------
-(async function main() {
-  try { topo = await api('/api/topo'); } catch (e) {
-    $('#app').append(h('p', { style: { padding: '2rem' } }, 'Impossible de charger le topo : ' + e.message));
+const errorPage = (title, msg, file, back) => {
+  document.title = title + ' · Topo';
+  $('#app').replaceChildren(h('div', { class: 'shell' }, appHeader({ active: back && back.active || 'topos', web: null, crumbs: [{ label: back && back.label || 'Topos', href: back && back.href || '/edit' }, { label: title }] }),
+    h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
+      h('div', { class: 'banner', role: 'alert' }, h('div', null, h('strong', null, title), h('p', { class: 'errmsg' }, msg),
+        file ? h('p', { class: 'note' }, 'Fichier à corriger : ', h('code', null, file)) : null)),
+      h('p', null, h('a', { class: 'btn', href: back && back.href || '/edit' }, '← ' + (back && back.label || 'Topos')))))));
+};
+
+const RESERVED_TOP = new Set(['sites', 'topo', 'site']);
+async function main() {
+  const app = $('#app');
+  try { WS = await api('/api/workspace'); } catch (e) {
+    app.append(h('p', { style: { padding: '2rem' } }, 'Impossible d\'ouvrir ce dossier : ' + e.message));
     return;
+  }
+  if (WS.standalone) { // topo autonome : un seul topo, son identifiant est stable ; il doit se charger
+    CTX.topo = WS.topos[0].slug;
+    try { topo = await api('/api/topo'); } catch (e) { errorPage('Ce topo ne peut pas s\'ouvrir', WS.topos[0].error || e.message, WS.topos[0].error_file || null); return; }
   }
   const parts = location.pathname.replace(/^\/edit\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-  const missing = what => $('#app').append(h('p', { style: { padding: '2rem' } }, what + ' — ', h('a', { href: '/edit' }, 'retour')));
-  if (!parts.length) { pickerPage(); return; }
-  if (parts[0].startsWith('_')) {
-    const page = PAGES[parts[0]];
-    if (!page || parts.length > 2 || (parts.length === 2 && parts[0] !== '_site')) missing('Page inconnue : ' + parts.join('/'));
-    else await page(parts[1]);
+  const go = href => location.replace(href);
+  // ----- anciennes adresses -----
+  if (parts[0] === '_topo' || parts[0] === '_theme') {
+    const tab = parts[0] === '_topo' ? '_infos' : '_apparence';
+    const key = CTX.topo || (WS.topos.length === 1 ? WS.topos[0].slug : null);
+    go(key ? topoURL(key, tab) : '/edit');
     return;
   }
-  if (parts.length === 2) { await editorPage(parts[0], parts[1]); return; }
-  if (parts.length > 2) { missing('Adresse inconnue'); return; }
-  // ancienne adresse /edit/<secteur> : on redirige si le secteur est unique, sinon on propose le choix
-  const found = topo.sectors.filter(x => x.slug === parts[0]);
-  if (found.length === 1) { location.replace(secURL(found[0].site, found[0].slug)); return; }
-  if (found.length > 1) { choicePage(parts[0], found); return; }
-  missing('Secteur introuvable : ' + parts[0]);
-})();
+  if (parts[0] === '_site' && parts.length === 2) { go('/edit/site/' + enc(parts[1]) + '/_infos'); return; }
+  if (parts.length === 2 && !RESERVED_TOP.has(parts[0]) && !parts[0].startsWith('_')) { go('/edit/site/' + enc(parts[0]) + '/' + enc(parts[1])); return; }
+  if (parts.length === 1 && !RESERVED_TOP.has(parts[0]) && !parts[0].startsWith('_')) { await legacySector(parts[0]); return; }
+  // ----- pages -----
+  if (!parts.length) { await PAGES.topos(); return; }
+  if (parts[0] === 'sites' && parts.length === 1) { await PAGES.sites(); return; }
+  if (parts[0] === 'topo' && parts.length >= 2 && parts.length <= 3) {
+    const tab = { undefined: '', _infos: '-infos', _apparence: '-theme' }[parts[2]];
+    if (tab === undefined) { errorPage('Page inconnue', 'Cette adresse ne mène à aucune page de l\'éditeur.'); return; }
+    const ts = WS.topos.find(x => x.slug === parts[1]);
+    if (!ts) { errorPage('Topo introuvable', 'Aucun topo « ' + parts[1] + ' » dans ce dossier.'); return; }
+    if (ts.error) { errorPage('Ce topo ne peut pas s\'ouvrir', ts.error, ts.error_file || null); return; } // déjà connu : pas de requête vouée à l'échec
+    CTX.topo = ts.slug;
+    try { topo = await api('/api/topo'); } catch (e) { errorPage('Ce topo ne peut pas s\'ouvrir', e.message, ts.error_file || null); return; }
+    await PAGES['topo' + tab](ts.slug);
+    return;
+  }
+  if (parts[0] === 'site' && parts.length >= 2 && parts.length <= 3) {
+    const sc = WS.sites.find(x => x.slug === parts[1]);
+    const back = { active: 'sites', label: 'Sites', href: '/edit/sites' };
+    if (!sc) { errorPage('Site introuvable', 'Aucun site « ' + parts[1] + ' » dans ce dossier.', null, back); return; }
+    if (sc.error) { errorPage('Ce site ne peut pas s\'ouvrir', sc.error, sc.error_file, back); return; }
+    CTX.topo = chooseTopoFor(sc);
+    try { topo = await api('/api/topo'); } catch (e) { errorPage('Aperçu impossible', 'Le topo « ' + CTX.topo + ' » qui sert à l\'aperçu de ce site ne se charge pas : ' + e.message, null, back); return; }
+    if (parts.length === 2) await PAGES.site(parts[1]);
+    else if (parts[2] === '_infos') await PAGES['site-infos'](parts[1]);
+    else if (parts[2].startsWith('_')) errorPage('Page inconnue', 'Cette adresse ne mène à aucune page de l\'éditeur.', null, back);
+    else await editorPage(parts[1], parts[2]);
+    return;
+  }
+  errorPage('Page inconnue', 'Cette adresse ne mène à aucune page de l\'éditeur.');
+}
+// les pages (library.js, topo.js, site.js, theme.js) sont chargées après ce fichier : on démarre quand tout est là
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', main); else main();
+
+// Topo qui sert à prévisualiser un site : celui de ?topo=, sinon le dernier choisi pour ce site, sinon le premier qui
+// l'utilise, sinon le topo provisoire « _<site> » (aucun topo n'utilise ce site). Topo autonome : son unique topo.
+const pvKey = slug => 'topo.pvtopo.' + slug;
+function chooseTopoFor(sc) {
+  if (WS.standalone) return WS.topos[0].slug;
+  const used = sc.used_by.map(x => x.slug);
+  const want = new URLSearchParams(location.search).get('topo');
+  if (want && used.includes(want)) return want;
+  try { const m = localStorage.getItem(pvKey(sc.slug)); if (m && used.includes(m)) return m; } catch (e) { /* stockage indisponible */ }
+  return used[0] || '_' + sc.slug;
+}
+
+// Ancienne adresse /edit/<secteur> : redirige si le secteur est unique, sinon propose le choix.
+async function legacySector(slug) {
+  const found = [];
+  for (const ts of WS.topos) {
+    if (ts.error) continue;
+    try {
+      const prev = CTX.topo; CTX.topo = ts.slug;
+      const t = await api('/api/topo');
+      CTX.topo = prev;
+      for (const x of t.sectors) if ((x.slug === slug) && !found.some(f => f.site === x.site && f.slug === x.slug)) found.push(x);
+    } catch (e) { /* topo illisible : ignoré */ }
+  }
+  CTX.topo = WS.standalone ? WS.topos[0].slug : null;
+  if (found.length === 1) { location.replace('/edit/site/' + enc(found[0].site) + '/' + enc(found[0].slug)); return; }
+  if (found.length > 1) { choicePage(slug, found); return; }
+  errorPage('Secteur introuvable', 'Aucun secteur « ' + slug + ' ».', null, { active: 'sites', label: 'Sites', href: '/edit/sites' });
+}
 
 // Page de choix : l'adresse /edit/<secteur> désigne des secteurs de même identifiant dans plusieurs sites.
 function choicePage(slug, found) {
-  document.title = 'Quel secteur ? — éditeur';
+  setTitle(false, 'Quel secteur ?');
   const app = $('#app');
   app.className = '';
-  app.replaceChildren(h('div', { class: 'shell' }, appHeader({ active: 'secteurs' }),
+  app.replaceChildren(h('div', { class: 'shell' }, appHeader({ active: 'sites', web: null, crumbs: [{ label: 'Sites', href: '/edit/sites' }, { label: 'Quel secteur ?' }] }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       h('h1', null, 'Quel secteur ouvrir ?'),
       h('p', { class: 'helpline' }, 'Plusieurs sites ont un secteur « ' + slug + ' » : cette ancienne adresse ne suffit plus. Choisissez le site.'),
-      h('ul', { class: 'choicelist' }, found.map(x => {
-        const st = siteOf(x.site);
-        return h('li', null, h('a', { class: 'btn', href: secURL(x.site, x.slug) }, h('strong', null, x.name), h('span', { class: 'muted' }, ' — site ' + (st ? st.name : x.site))));
-      }))))));
-}
-
-// ---------- accueil : sites et secteurs ----------
-const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
-function pickerPage(focus) {
-  document.title = 'Éditeur — ' + topo.title;
-  const app = $('#app');
-  app.className = '';
-  const sites = topo.sites, multi = sites.length > 1, nSites = sites.length;
-  const tot = topo.sectors.reduce((a, s) => ({ routes: a.routes + s.routes, drawn: a.drawn + s.drawn, photos: a.photos + s.photos }), { routes: 0, drawn: 0, photos: 0 });
-  const nSec = topo.sectors.length;
-  const redraw = f => pickerPage(f);
-  const addSector = async st => { const slug = await createSectorFlow(st); if (slug) location.href = secURL(st.slug, slug); };
-  const addSite = async () => {
-    const wasLegacy = isLegacy();
-    const slug = await createSiteFlow();
-    if (slug) location.href = siteURL(slug);
-    else if (wasLegacy && !isLegacy()) redraw(); // converti, mais site non créé : l'accueil montre le nouveau format
-  };
-  const reorderSec = async (st, s, d) => { if (await moveSectorFlow(st, s.slug, d)) redraw({ site: st.slug, slug: s.slug }); };
-  const card = (st, s, i) => {
-    const n = st.sectors.length;
-    return h('article', { class: 'cardwrap', 'data-site': st.slug, 'data-slug': s.slug },
-      h('a', { class: 'card', href: secURL(st.slug, s.slug), 'aria-label': 'Ouvrir le secteur ' + s.name + (multi ? ' du site ' + st.name : '') },
-        h('div', { class: 'thumb', style: s.cover ? { backgroundImage: `url("${s.cover}")` } : {} }),
-        h('div', { class: 'body' },
-          h('h3', null, s.name),
-          h('div', { class: 'meta' }, plural(s.routes, 'voie', 'voies') + ' · ' + plural(s.photos, 'photo', 'photos'), s.warn ? [' ', warnSign('Interdiction ou avertissement sur ce secteur'), h('span', { class: 'warntxt' }, ' Interdiction')] : null),
-          s.routes ? h('div', { class: 'prog' },
-            h('div', { class: 'proglabel' }, h('span', null, `${s.drawn}/${s.routes} ${s.routes > 1 ? 'voies tracées' : 'voie tracée'}`), s.drawn < s.routes ? h('span', null, `${s.routes - s.drawn} à tracer`) : h('span', null, '✓')),
-            h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Voies tracées', 'aria-valuemin': 0, 'aria-valuemax': s.routes, 'aria-valuenow': s.drawn },
-              h('i', { class: s.drawn >= s.routes ? 'full' : '', style: { width: 100 * s.drawn / s.routes + '%' } }))) : h('div', { class: 'prog proglabel' }, 'Aucune voie pour l\'instant'))),
-      h('div', { class: 'cardfoot' }, h('span', null, `Secteur ${i + 1} sur ${n}`),
-        kebab('Actions du secteur ' + s.name + (multi ? ' (site ' + st.name + ')' : ''), [
-          { label: 'Monter', disabled: i === 0, onclick: () => reorderSec(st, s, -1) },
-          { label: 'Descendre', disabled: i === n - 1, onclick: () => reorderSec(st, s, 1) },
-          '-',
-          { label: 'Supprimer…', danger: true, disabled: n <= 1, note: n <= 1 ? (multi ? 'Un site garde au moins un secteur' : 'Le dernier secteur est conservé') : null,
-            onclick: async () => { if (await deleteSectorFlow(st, s)) redraw(); } },
-        ])));
-  };
-  const siteBlock = (st, i) => {
-    const n = sites.length;
-    const stats = [plural(st.sectors.length, 'secteur', 'secteurs'), plural(st.routes, 'voie', 'voies'), `${st.drawn}/${st.routes} tracées`];
-    return h('section', { class: 'siteblock' + (multi ? ' multi' : ''), 'data-site': st.slug, 'aria-labelledby': 'sh-' + st.slug },
-      h('header', { class: 'sitehead' },
-        h('div', { class: 'sitetitle' },
-          h('h2', { id: 'sh-' + st.slug }, h('span', { class: 'sitelabel' }, multi ? 'Site' : 'Site d\'escalade'), h('a', { href: siteURL(st.slug), title: 'Page du site : description, accès, position, panorama' }, st.name)),
-          h('p', { class: 'sitestats' }, stats.join(' · '), st.warn ? [' · ', warnSign('Interdiction ou avertissement sur ce site'), h('span', { class: 'warntxt' }, ' Interdiction')] : null)),
-        h('div', { class: 'siteacts' },
-          h('button', { class: 'btn sm', onclick: () => addSector(st) }, '+ Secteur'),
-          h('a', { class: 'btn sm', href: siteURL(st.slug) }, 'Modifier le site'),
-          h('span', { class: 'kebabbox' }, kebab('Actions du site ' + st.name, [
-            { label: 'Modifier le site', onclick: () => { location.href = siteURL(st.slug); } },
-            { label: 'Monter', disabled: i === 0 || st.implicit, onclick: async () => { if (await moveSiteFlow(st.slug, -1)) redraw({ site: st.slug }); } },
-            { label: 'Descendre', disabled: i === n - 1 || st.implicit, onclick: async () => { if (await moveSiteFlow(st.slug, 1)) redraw({ site: st.slug }); } },
-            '-',
-            { label: 'Supprimer…', danger: true, disabled: n <= 1, note: n <= 1 ? 'Un topo contient au moins un site' : null, onclick: async () => { if (await deleteSiteFlow(st)) redraw(); } },
-          ])))),
-      st.sectors.length ? h('div', { class: 'cards' }, st.sectors.map((s, j) => card(st, s, j)))
-        : h('div', { class: 'emptystate' },
-          h('h3', null, 'Aucun secteur dans ce site'),
-          h('p', null, 'Un secteur regroupe une ou plusieurs photos de falaise et leurs voies.'),
-          h('button', { class: 'btn primary', onclick: () => addSector(st) }, 'Créer le premier secteur')));
-  };
-  const techHelp = (isLegacy() ? 'Format hérité : un seul site, les secteurs sont des fichiers sectors/NN-nom.yaml. « + Site » propose de convertir le topo au format à sites. ' :
-    'Chaque site est un dossier sites/nom/ (site.yaml et sectors/NN-nom.yaml). ') + (topo.manualOrder
-    ? 'L\'ordre est celui des listes « sites: » (topo.yaml) et « sectors: » (site.yaml) ; « Monter » / « Descendre » les réécrit.'
-    : 'Ils sont classés par nom de fichier ; « Monter » / « Descendre » écrit la liste d\'ordre correspondante.');
-  app.replaceChildren(h('div', { class: 'shell' },
-    appHeader({ active: 'secteurs' }),
-    h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
-      topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
-      h('section', { class: 'summary', 'aria-label': 'Résumé du topo' },
-        h('div', null,
-          h('h1', null, topo.title),
-          topo.subtitle ? h('p', { class: 'subtitle' }, topo.subtitle) : null,
-          h('div', { class: 'sumstats' },
-            h('span', { class: 'stat' }, h('b', null, nSites), nSites > 1 ? 'sites' : 'site'),
-            h('span', { class: 'stat' }, h('b', null, nSec), nSec > 1 ? 'secteurs' : 'secteur'),
-            h('span', { class: 'stat' }, h('b', null, tot.routes), tot.routes > 1 ? 'voies' : 'voie'),
-            h('span', { class: 'stat', title: 'Voies dont le tracé est dessiné sur une photo' }, h('b', null, `${tot.drawn}/${tot.routes}`), 'tracées'),
-            h('span', { class: 'stat' }, h('b', null, tot.photos), tot.photos > 1 ? 'photos' : 'photo'))),
-        h('div', { class: 'sumlinks' },
-          h('a', { class: 'btn', href: '/edit/_topo' }, 'Modifier le topo'),
-          pdfLink(), // « Voir le site » est déjà dans la barre du haut
-          h('button', { class: 'btn primary', id: 'add-site', onclick: addSite, title: isLegacy() ? 'Ajouter un second site (propose d\'abord de convertir le topo au format à sites)' : 'Ajouter un site d\'escalade' }, '+ Site'))),
-      nSec ? h('p', { class: 'helpline' }, 'Choisissez un secteur pour tracer ses voies sur les photos. Les menus ⋯ changent l\'ordre ou suppriment un site ou un secteur.',
-        h('button', { class: 'infobtn', title: techHelp, 'aria-label': 'Détails : ' + techHelp }, 'i')) : null,
-      nSites ? sites.map(siteBlock)
-        : h('div', { class: 'emptystate' },
-          h('div', { class: 'big', 'aria-hidden': 'true' }, '⛰'),
-          h('h2', null, 'Aucun site pour l\'instant'),
-          h('p', null, 'Un topo contient au moins un site d\'escalade. Créez le premier, puis ajoutez-y des secteurs.'),
-          h('button', { class: 'btn primary', onclick: addSite }, 'Créer votre premier site'))))));
-  if (focus) {
-    const sel = focus.slug ? `.cardwrap[data-site="${CSS.escape(focus.site)}"][data-slug="${CSS.escape(focus.slug)}"] .kebab` : `.siteblock[data-site="${CSS.escape(focus.site)}"] .kebabbox .kebab`;
-    const k = $(sel); if (k) k.focus();
-  }
+      h('ul', { class: 'choicelist' }, found.map(x => h('li', null, h('a', { class: 'btn', href: '/edit/site/' + enc(x.site) + '/' + enc(x.slug) }, h('strong', null, x.name), h('span', { class: 'muted' }, ' — site ' + nameOf(x.site, WS.sites))))))))));
 }
 
 // Sens interdit (disque rouge, barre blanche : dessiné en CSS) qui marque une voie, un secteur ou un site concerné
@@ -619,8 +594,8 @@ async function editorPage(site, slug) {
     return;
   }
   const siteName = () => (siteOf(site) || { name: site }).name;
-  const titleOf = () => S.name + (topo.multi ? ' — ' + siteName() : '') + ' — éditeur';
-  document.title = data.name + (topo.multi ? ' — ' + siteName() : '') + ' — éditeur';
+  const titleOf = dirty => setTitle(dirty, S.name, siteName());
+  setTitle(false, data.name, siteName());
 
   // ----- état -----
   let uid = 1;
@@ -763,30 +738,33 @@ async function editorPage(site, slug) {
   el.upload = h('input', { type: 'file', id: 'f-upload', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadPhoto });
   el.banner = h('div');
   const cur = site + '/' + slug;
-  el.sectorSel = h('select', { title: 'Secteur', 'aria-label': topo.multi ? 'Secteur (groupés par site)' : 'Secteur', onchange: ev => {
-    const v = ev.target.value.split('/');
-    if (guardLeave()) location.href = secURL(v[0], v[1]); else ev.target.value = cur;
+  // secteurs de CE site seulement ; en dernier, un accès aux autres sites (leur page : on n'y mélange pas leurs secteurs)
+  el.sectorSel = h('select', { title: 'Secteur de ce site', 'aria-label': 'Secteur de ce site', onchange: ev => {
+    const v = ev.target.value;
+    if (v === cur) return;
+    if (!guardLeave()) { ev.target.value = cur; return; }
+    location.href = v.startsWith('site:') ? siteURL(v.slice(5)) : secURL(site, v);
   } });
-  // plusieurs sites : secteurs groupés par site (optgroup) ; un seul : liste simple
-  const sectorOptions = () => topo.multi
-    ? topo.sites.map(st => h('optgroup', { label: st.name }, st.sectors.map(x => h('option', { value: st.slug + '/' + x.slug, selected: st.slug + '/' + x.slug === cur }, x.name))))
-    : topo.sectors.map(x => h('option', { value: x.site + '/' + x.slug, selected: x.site + '/' + x.slug === cur }, x.name));
+  const sectorOptions = () => {
+    const st = siteOf(site);
+    const others = (WS.sites || []).filter(x => x.slug !== site && !x.error);
+    return [h('optgroup', { label: 'Secteurs du site ' + siteName() }, (st ? st.sectors : []).map(x => h('option', { value: x.slug, selected: x.slug === slug }, x.name))),
+      others.length ? h('optgroup', { label: 'Autres sites' }, others.map(x => h('option', { value: 'site:' + x.slug }, '→ ' + x.name))) : null].filter(Boolean);
+  };
   el.sectorSel.replaceChildren(...sectorOptions());
-  // fil « site › secteur » en tête du panneau de droite (plusieurs sites seulement) : lien vers la page du site
-  el.crumbSec = h('strong', { class: 'crumbsec' }, data.name);
-  el.crumb = topo.multi ? h('nav', { class: 'sitecrumb', 'aria-label': 'Site et secteur' }, h('span', { class: 'crumblabel' }, 'Site'),
-    h('a', { class: 'crumbsite', href: siteURL(site), title: 'Page du site ' + siteName(), onclick: ev => { if (!guardLeave()) ev.preventDefault(); } }, siteName()),
-    h('span', { class: 'crumbsep', 'aria-hidden': 'true' }, '›'), el.crumbSec) : null;
 
   el.hidden = h('button', { class: 'chip warnchip', hidden: true, title: 'Afficher de nouveau les tracés (H)', onclick: () => toggleHideLines() }, '◌ Tracés masqués · H pour afficher');
   el.top = appHeader({
-    active: 'secteurs', guard: guardLeave, sector: true, site: previewSectorPath(site, slug),
+    active: 'sites', guard: guardLeave, sector: true, web: previewSectorPath(site, slug),
+    crumbs: [{ label: 'Sites', href: '/edit/sites' }, { label: siteName(), href: siteURL(site), level: 'site' }, { label: data.name, level: 'sector' }],
+    crumbExtra: previewWith(site, guardLeave),
     controls: [el.sectorSel, el.photoSel, ibtn('+', 'Photo', { c: 'c4', aria: 'Ajouter une photo au secteur', title: 'Ajouter une photo au secteur', onclick: () => el.upload.click() }), el.upload],
     status: el.status, undo: el.undo, redo: el.redo,
     pv: PV.attach({ scope: () => 'sector:' + site + '/' + slug, draft: () => ({ sector: payload() }) }),
     save: el.save,
   });
 
+  el.crumbSec = $('.crumbbar [aria-current="page"] .cname', el.top); // nom du secteur au fil d'Ariane (suit la saisie)
   el.img = h('img', { alt: '', draggable: false });
   el.ref = h('img', { class: 'ref', alt: '', draggable: false, onload: () => {
     const r = curRef();
@@ -899,7 +877,7 @@ async function editorPage(site, slug) {
   } }, '+ Nouveau secteur');
   el.secDel = h('button', { class: 'btn sm danger', id: 'sec-del', title: 'Déplacer ce secteur dans la corbeille', onclick: async () => {
     if (!await needClean('Supprimer ce secteur')) return;
-    if (await deleteSectorFlow(mySite(), { ...mySector(), name: S.name, file: S.file })) location.href = '/edit';
+    if (await deleteSectorFlow(mySite(), { ...mySector(), name: S.name, file: S.file })) location.href = siteURL(site);
   } }, 'Supprimer ce secteur…');
   el.secDelNote = h('p', { class: 'note', hidden: true }, topo.multi ? 'Un site garde au moins un secteur : créez-en un autre pour pouvoir supprimer celui-ci.' : 'Le topo garde au moins un secteur : créez-en un autre pour pouvoir supprimer celui-ci.');
 
@@ -936,7 +914,7 @@ async function editorPage(site, slug) {
     h('label', { class: 'warnfield' }, 'Interdiction / avertissement', el.swarn), h('p', { class: 'note', id: 'f-swarn-note' }, WARN_HELP + ' Vaut pour tout le secteur.'),
     h('label', null, 'Description (Markdown)', el.sdesc), el.overlayBox, el.textBox,
     h('div', { class: 'mgmt' }, h('h3', null, topo.multi ? 'Gestion des secteurs du site' : 'Gestion des secteurs'),
-      topo.multi ? h('p', { class: 'note sitelink' }, 'Site : ', h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave()) ev.preventDefault(); } }, siteName())) : null,
+      h('p', { class: 'note sitelink' }, 'Site : ', h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave()) ev.preventDefault(); } }, siteName())),
       h('div', { class: 'actions' }, el.secUp, el.secDown, el.secNew, el.secDel), el.secDelNote,
       h('p', { class: 'note' }, 'Actions immédiates (hors annulation), écrites dans ' + (mySite() && mySite().implicit ? 'topo.yaml et sectors/' : 'le site (site.yaml et sectors/)') + '. Un secteur supprimé est déplacé dans ' + topo.trashDir + '/.')),
     el.orientList];
@@ -954,7 +932,7 @@ async function editorPage(site, slug) {
       onclick: () => showTab(id), onkeydown: ev => tabKey(ev, id) }, label, el.tabBadge[id]);
     el.tabPanel[id] = h('div', { class: 'tabpanel' + (flush ? ' flush' : ''), id: 'tp-' + id, role: 'tabpanel', 'aria-labelledby': 'tab-' + id, hidden: true }, ...kids);
   }
-  el.side = h('aside', { class: 'side', 'aria-label': 'Voies et réglages du secteur' }, el.crumb,
+  el.side = h('aside', { class: 'side', 'aria-label': 'Voies et réglages du secteur' },
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
 
@@ -1023,7 +1001,7 @@ async function editorPage(site, slug) {
     el.undo.disabled = !S.undo.length;
     el.redo.disabled = !S.redo.length;
     el.crumbSec.textContent = S.name;
-    document.title = (d ? '● ' : '') + titleOf();
+    titleOf(d);
     PV.notify();
   }
   function guardLeave() { return !dirty() || confirm('Des modifications ne sont pas enregistrées. Quitter quand même ?'); }

@@ -184,10 +184,10 @@ func gradeInfo(t *model.Topo, th *theme.Theme, g string) gradeJSON {
 
 // ---- handlers ----
 
-func (s *Server) handleTopo(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 	t, th, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	type bandJSON struct {
@@ -244,15 +244,17 @@ func (s *Server) handleTopo(w http.ResponseWriter, r *http.Request) {
 		}
 		sites = append(sites, se)
 	}
-	s.mu.RLock()
-	berr := s.buildErr
-	hasPDF := s.pdfPath != ""
-	s.mu.RUnlock()
+	s.v.mu.RLock()
+	berr := s.v.buildErr
+	hasPDF := s.v.pdfPath != ""
+	s.v.mu.RUnlock()
 	topoMTime := int64(0)
 	if st, err := os.Stat(filepath.Join(s.dir, "topo.yaml")); err == nil {
 		topoMTime = st.ModTime().UnixNano()
 	}
 	writeJSON(w, 200, map[string]any{
+		"key": s.v.key, "slug": t.Slug, "standalone": s.standalone, "inLibrary": s.lib, "provisional": s.v.provisional != "",
+		"legacy":    len(t.Sites) == 1 && t.Sites[0].Implicit,
 		"topoMTime": strconv.FormatInt(topoMTime, 10), "manualOrder": manualOrder(t), "trashDir": model.TrashDir,
 		"title": t.Title, "subtitle": t.Subtitle, "grading": t.System.Name(),
 		"fonts": th.Fonts, "text": th.Text, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": berr,
@@ -270,7 +272,7 @@ func (e *errAmbiguous) Error() string {
 // sectorPath retrouve le site et le fichier du secteur ; il doit rester dans le
 // topo. site vide : le secteur de ce slug, s'il est unique dans le topo
 // (errAmbiguous sinon).
-func (s *Server) sectorPath(t *model.Topo, site, slug string) (*model.Site, *model.Sector, error) {
+func (s *scope) sectorPath(t *model.Topo, site, slug string) (*model.Site, *model.Sector, error) {
 	var st *model.Site
 	var sec *model.Sector
 	if site != "" {
@@ -290,11 +292,12 @@ func (s *Server) sectorPath(t *model.Topo, site, slug string) (*model.Site, *mod
 	if sec == nil {
 		return nil, nil, errNotFound
 	}
-	rel, err := filepath.Rel(s.dir, sec.Path)
+	base := s.siteBase(st)
+	rel, err := filepath.Rel(base, sec.Path)
 	if err != nil {
 		return nil, nil, ErrEscape
 	}
-	if _, err := SafeJoin(s.dir, filepath.ToSlash(rel)); err != nil {
+	if _, err := SafeJoin(base, filepath.ToSlash(rel)); err != nil {
 		return nil, nil, err
 	}
 	if ext := strings.ToLower(filepath.Ext(sec.Path)); ext != ".yaml" && ext != ".yml" {
@@ -327,18 +330,6 @@ func manualOrder(t *model.Topo) bool {
 	return false
 }
 
-func (s *Server) mediaURL(abs string) string {
-	rel, err := filepath.Rel(s.dir, abs)
-	if err != nil || strings.HasPrefix(rel, "..") {
-		return ""
-	}
-	parts := strings.Split(filepath.ToSlash(rel), "/")
-	for i, p := range parts {
-		parts[i] = urlEscape(p)
-	}
-	return "/media/" + strings.Join(parts, "/")
-}
-
 func urlEscape(s string) string {
 	var b strings.Builder
 	for _, c := range []byte(s) {
@@ -352,7 +343,7 @@ func urlEscape(s string) string {
 	return b.String()
 }
 
-func (s *Server) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec *model.Sector) sectorJSON {
+func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec *model.Sector) sectorJSON {
 	st, _ := os.Stat(sec.Path)
 	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Name: sec.Name, Description: sec.Description,
 		Approach: sec.Approach, Orientation: sec.Orientation, Warning: sec.Warning, SiteWarning: site.Warning,
@@ -401,10 +392,10 @@ func (s *Server) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, se
 	return v
 }
 
-func (s *Server) handleSectorGet(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSectorGet(w http.ResponseWriter, r *http.Request) {
 	t, th, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	st, sec, err := s.sectorPath(t, r.PathValue("site"), r.PathValue("slug"))
@@ -491,7 +482,7 @@ func checkWarning(what, v string) (string, error) {
 // referenceEdits valide les références envoyées par l'éditeur : photo connue,
 // fichier image dans le dossier du topo, opacité dans [0,1], calage fini avec
 // une échelle > 0.
-func (s *Server) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]model.PhotoEdit, error) {
+func (s *scope) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]model.PhotoEdit, error) {
 	known := map[string]bool{}
 	for _, p := range sec.Photos {
 		known[p.ID] = true
@@ -566,16 +557,17 @@ func (s *Server) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mo
 // checkImageRef valide un fichier image référencé par un secteur (chemin relatif
 // à son fichier) : extension d'image, confiné au dossier du topo (liens
 // compris) et, avec mustExist, fichier ordinaire existant.
-func (s *Server) checkImageRef(sec *model.Sector, file string, mustExist bool) error {
+func (s *scope) checkImageRef(sec *model.Sector, file string, mustExist bool) error {
 	if file == "" || len(file) > 512 || !model.IsRaster(file) {
 		return errors.New("fichier image invalide")
 	}
 	abs := filepath.Join(filepath.Dir(sec.Path), filepath.FromSlash(file))
-	rel, err := filepath.Rel(s.dir, abs)
+	base := s.siteBaseOf(sec.Path)
+	rel, err := filepath.Rel(base, abs)
 	if err != nil {
 		return ErrEscape
 	}
-	full, err := SafeJoin(s.dir, filepath.ToSlash(rel))
+	full, err := SafeJoin(base, filepath.ToSlash(rel))
 	if err != nil {
 		return err
 	}
@@ -604,7 +596,7 @@ func badReqf(format string, a ...any) error { return &badRequest{msg: fmt.Sprint
 // sectorEdit valide une requête d'enregistrement de secteur et la traduit en
 // SectorEdit (enregistrement et aperçu PDF partagent cette validation). Les
 // erreurs de validation sont des *badRequest.
-func (s *Server) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (edit model.SectorEdit, _ error) {
+func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (edit model.SectorEdit, _ error) {
 	// photos du secteur une fois l'enregistrement fait (la liste d'ordre retire les absentes)
 	photoIDs := map[string]bool{}
 	if req.PhotoOrder != nil {
@@ -756,7 +748,7 @@ func (s *Server) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) 
 	return edit, nil
 }
 
-func (s *Server) handleSectorSave(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
 	var req saveRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -765,7 +757,7 @@ func (s *Server) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 	}
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	st, sec, err := s.sectorPath(t, r.PathValue("site"), r.PathValue("slug"))
@@ -795,10 +787,10 @@ func (s *Server) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 }
 
 // respondSector recharge le secteur depuis le disque et le renvoie.
-func (s *Server) respondSector(w http.ResponseWriter, site, slug string) {
+func (s *scope) respondSector(w http.ResponseWriter, site, slug string) {
 	t, th, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	st, sec, err := s.sectorPath(t, site, slug)
@@ -868,7 +860,7 @@ func readImageUpload(w http.ResponseWriter, r *http.Request) (imageUpload, bool)
 //
 // Pour reference et illustration le YAML n'est pas touché : le client l'ajoute
 // à ses modifications et l'écrit avec « Enregistrer ».
-func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxUpload+(1<<20))
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		apiError(w, 400, "envoi invalide : %v", err)
@@ -877,7 +869,7 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = r.MultipartForm.RemoveAll() }() // fichiers temporaires du formulaire
 	t, _, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	st, sec, err := s.sectorPath(t, r.PathValue("site"), r.PathValue("slug"))
@@ -912,9 +904,10 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	data, cfg, ext, stem := up.data, up.cfg, up.ext, up.stem
 	// les images d'un site vont dans son dossier images/ (celui du topo pour un topo hérité)
+	imgBase := s.siteBase(st) // dossier du topo (autonome) ou du site (bibliothèque) : rien n'est écrit ailleurs
 	imgDir := "images"
 	if !st.Implicit {
-		if rel, err := filepath.Rel(s.dir, st.Dir); err == nil {
+		if rel, err := filepath.Rel(imgBase, st.Dir); err == nil {
 			imgDir = path.Join(filepath.ToSlash(rel), "images")
 		}
 	}
@@ -928,7 +921,7 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	if stem == "" {
 		stem = defStem
 	}
-	if _, err := SafeJoin(s.dir, subdir); err != nil {
+	if _, err := SafeJoin(imgBase, subdir); err != nil {
 		apiError(w, 403, "dossier images refusé")
 		return
 	}
@@ -939,7 +932,7 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 409, "%v : rechargez le secteur", model.ErrConflict)
 		return
 	}
-	root, err := os.OpenRoot(s.dir)
+	root, err := os.OpenRoot(imgBase)
 	if err != nil {
 		apiError(w, 500, "%v", err)
 		return
@@ -956,7 +949,7 @@ func (s *Server) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 500, "%v", err)
 		return
 	}
-	dst := filepath.Join(s.dir, filepath.FromSlash(dstRel))
+	dst := filepath.Join(imgBase, filepath.FromSlash(dstRel))
 	if isIll {
 		rel, err := filepath.Rel(filepath.Dir(sec.Path), dst)
 		if err != nil {
@@ -1099,7 +1092,7 @@ func clampPair(p *[2]float64) *[2]float64 {
 // handleSmooth renvoie, pour chaque tracé de la photo, le chemin SVG lissé et la
 // position de la cotation, calculés par render.Layout : exactement ce que
 // produisent le PDF et le site.
-func (s *Server) handleSmooth(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
 	var req smoothRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -1208,10 +1201,10 @@ func pathData(segs []geom.Bezier, w, h float64) string {
 	return d.String()
 }
 
-func (s *Server) handleGrade(w http.ResponseWriter, r *http.Request) {
+func (s *scope) handleGrade(w http.ResponseWriter, r *http.Request) {
 	t, th, err := s.loadTopo()
 	if err != nil {
-		apiError(w, 500, "%v", err)
+		s.failLoad(w, err)
 		return
 	}
 	writeJSON(w, 200, gradeInfo(t, th, r.URL.Query().Get("g")))

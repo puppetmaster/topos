@@ -48,7 +48,12 @@ type Topo struct {
 	LegacyOrder    []string  `yaml:"sectors,omitempty"`
 
 	// Champs résolus au chargement.
-	Dir   string `yaml:"-"`
+	Dir string `yaml:"-"`
+	// LibDir : racine de la bibliothèque (library.yaml) quand ce topo en est un
+	// (<biblio>/topos/<slug>) ; vide pour un topo autonome. Voir InLibrary.
+	LibDir string `yaml:"-"`
+	// Slug : identifiant du topo. Topo autonome : identifiant du titre (nom du
+	// PDF) ; topo de bibliothèque : nom de son dossier.
 	Slug  string `yaml:"-"`
 	Intro string `yaml:"-"` // Markdown de intro.md
 	// CoverAbs : chemin absolu (confiné au topo) de la couverture, vide sans cover.
@@ -78,6 +83,11 @@ type Site struct {
 	Slug string `yaml:"-"` // nom du dossier ; pour un site implicite, identifiant du titre du topo
 	Dir  string `yaml:"-"` // dossier du site (celui du topo pour un site implicite)
 	Path string `yaml:"-"` // fichier de métadonnées : site.yaml, ou topo.yaml si implicite
+	// Root : dossier hors duquel aucun fichier du site (secteurs, images, panorama)
+	// ne peut être lu ni écrit : celui du topo pour un topo autonome, le dossier du
+	// site lui-même pour un site de bibliothèque (un site ne dépend ni d'un topo ni
+	// d'un autre site).
+	Root string `yaml:"-"`
 	// Implicit : site du format hérité (aucun site.yaml ; métadonnées dans topo.yaml).
 	Implicit bool      `yaml:"-"`
 	Sectors  []*Sector `yaml:"-"`
@@ -119,6 +129,9 @@ func (t *Topo) NumSectors() int {
 	}
 	return n
 }
+
+// InLibrary indique que le topo vit dans une bibliothèque de sites partagés.
+func (t *Topo) InLibrary() bool { return t.LibDir != "" }
 
 // MultiSite indique que le topo a plusieurs sites (accueil en cartes de sites,
 // URL <site>/<secteur>.html, messages de Check préfixés du site).
