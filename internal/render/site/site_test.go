@@ -5,6 +5,7 @@ import (
 	"github.com/puppetmaster/topos/internal/safefs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -187,6 +188,11 @@ func TestSectorTooltipMarkup(t *testing.T) {
 	topo, err := model.Load(filepath.Join("..", "..", "..", "examples", "bouilland"))
 	if err != nil {
 		t.Skipf("exemple indisponible : %v", err)
+	}
+	// un seul site : l'exemple en compte plusieurs, et ses pages sont alors rangées par site
+	topo.Sites = slices.DeleteFunc(topo.Sites, func(s *model.Site) bool { return s.Slug != "bouilland" })
+	if len(topo.Sites) != 1 {
+		t.Skip("site bouilland absent de l'exemple")
 	}
 	th, err := theme.Load(topo.Dir, topo.Theme, false)
 	if err != nil {

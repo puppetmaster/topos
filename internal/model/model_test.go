@@ -10,8 +10,14 @@ func TestLoadExample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(topo.Sites[0].Sectors) != 3 || topo.Slug != "bouilland" {
-		t.Fatalf("secteurs=%d slug=%s", len(topo.Sites[0].Sectors), topo.Slug)
+	// l'exemple évolue (sites, secteurs) : pas de comptage exact
+	if len(topo.Sites) == 0 || topo.Slug != "bouilland" {
+		t.Fatalf("sites=%d slug=%s", len(topo.Sites), topo.Slug)
+	}
+	for _, s := range topo.Sites {
+		if len(s.Sectors) == 0 {
+			t.Errorf("site %s sans secteur", s.Slug)
+		}
 	}
 	for _, is := range topo.Check() {
 		if !is.Warning {

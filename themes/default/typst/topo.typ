@@ -207,9 +207,12 @@
     let bsc = ph.at("text_scale", default: (:)).at("badge", default: 1.0)
     let bw = 5.4mm * k * bsc
     if ov != "none" { for ln in ph.lines {
-      place(top + left, dx: ln.label.at(0) * w - bw / 2, dy: ln.label.at(1) * h - bw / 2,
-        box(width: bw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + rgb(ln.color),
-          align(center + horizon, text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: black, top-edge: "cap-height", bottom-edge: "baseline", ln.num))))
+      let num = text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: black, top-edge: "cap-height", bottom-edge: "baseline", ln.num)
+      // carrée, élargie pour un numéro long (« 12bis »)
+      let lw = calc.max(bw, if ln.num.clusters().len() > 2 { measure(num).width + 1.6mm * k * bsc } else { 0pt })
+      place(top + left, dx: ln.label.at(0) * w - lw / 2, dy: ln.label.at(1) * h - bw / 2,
+        box(width: lw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + rgb(ln.color),
+          align(center + horizon, num)))
     } }
     if title != none {
       place(top + center, dy: 3mm * k,
@@ -512,12 +515,12 @@
   }
   let table = {
     v(2mm * k)
-    grid(columns: (1fr, 1fr), column-gutter: 14mm * k, row-gutter: 0pt,
+    grid(columns: (1fr, 1fr), column-gutter: 14mm * k, row-gutter: 2.8mm * k,
       ..site-sectors(st).map(sec => sector-row(sec)))
   }
   head
   if st.panorama != none {
-    let used = measure(block(width: cw, head)).height + measure(block(width: cw, table)).height + 12mm
+    let used = measure(block(width: cw, head)).height + measure(block(width: cw, table)).height + 22mm // légende du panorama et espacements
     let w = calc.min(cw, (ch - used) * st.panorama.w / st.panorama.h)
     if w > 40mm {
       align(center, box(width: w, radius: 4.5mm * k, clip: true, image(st.panorama.file, width: w)))
