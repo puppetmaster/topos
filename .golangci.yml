@@ -1,0 +1,50 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard   # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - errorlint
+    - gocritic
+    - gosec
+  settings:
+    gocritic:
+      # niveau modéré : le jeu par défaut (diagnostic + style non opinionated), sans les tags « experimental »/« opinionated »
+      enabled-tags:
+        - diagnostic
+        - style
+      disabled-tags:
+        - experimental
+        - opinionated
+        - performance
+    gosec:
+      excludes:
+        # Ces règles sont des faux positifs pour un outil local dont les chemins sont validés par
+        # safefs/model (confinement dans le dossier du topo) :
+        - G301 # modes de dossier 0o755 : dossiers de travail de l'utilisateur, pas de secret
+        - G304 # lecture de fichier à chemin variable : c'est le but de l'outil (chemins confinés par safefs)
+        - G306 # modes de fichier : fichiers de topo destinés à être lisibles/versionnés
+        - G302 # idem pour OpenFile
+        - G703 # traversée de chemin par analyse de teinte : les chemins passent par SafeJoin / safefs / os.Root, que l'analyse ne voit pas
+  exclusions:
+    presets:
+      - comments
+      - std-error-handling
+    rules:
+      # Les tests écrivent et lisent librement dans des dossiers temporaires.
+      - path: _test\.go
+        linters:
+          - gosec
+          - gocritic
+      # Fichiers hors périmètre de cette passe (modifiés en parallèle) : faux positifs justifiés, ciblés par texte.
+      - path: internal/render/pdf/pdf\.go
+        linters: [gosec]
+        text: "G204" # typst lancé sans shell, arguments construits par le programme
+      - path: internal/render/site/offline\.go
+        linters: [gosec]
+        text: "G115" # composantes d'une couleur #rrggbb déjà bornées
+      - path: internal/render/site/site\.go
+        linters: [gosec]
+        text: "G203" # template.HTML : contenu échappé ou assaini juste avant

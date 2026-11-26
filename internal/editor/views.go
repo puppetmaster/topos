@@ -995,7 +995,7 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !strings.Contains(strings.TrimPrefix(p, "/"), "/") {
-			http.Redirect(w, r, "/"+seg+"/", http.StatusMovedPermanently)
+			http.Redirect(w, r, "/"+seg+"/", http.StatusMovedPermanently) //nolint:gosec // G710 : seg est une clé de topo existante (topoKeyExists), chemin relatif au site
 			return
 		}
 		v = s.view(seg)
@@ -1012,7 +1012,7 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusServiceUnavailable)
 		if berr != "" {
-			_, _ = fmt.Fprintf(w, "<!doctype html><meta charset=utf-8><title>Erreur</title><body style=\"font-family:system-ui\"><h1>La page web n'a pas pu être construite</h1><pre>%s</pre>%s</body>", html.EscapeString(berr), snippet)
+			_, _ = fmt.Fprintf(w, "<!doctype html><meta charset=utf-8><title>Erreur</title><body style=\"font-family:system-ui\"><h1>La page web n'a pas pu être construite</h1><pre>%s</pre>%s</body>", html.EscapeString(berr), snippet) //nolint:gosec // G705 : berr échappé ; snippet est un script interne
 		} else {
 			_, _ = fmt.Fprint(w, "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=1><title>Construction…</title><body style=\"font-family:system-ui\">Construction de la page web en cours…</body>")
 		}
@@ -1027,7 +1027,7 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if st, err := os.Stat(full); err == nil && st.IsDir() {
-		http.Redirect(w, r, strings.TrimSuffix(r.URL.Path, "/")+"/", http.StatusMovedPermanently)
+		http.Redirect(w, r, strings.TrimSuffix(r.URL.Path, "/")+"/", http.StatusMovedPermanently) //nolint:gosec // G710 : chemin déjà résolu par SafeJoin, jamais d'hôte
 		return
 	}
 	if strings.HasSuffix(full, ".html") {
@@ -1044,7 +1044,7 @@ func (s *Server) handleSite(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = w.Write([]byte(doc))
+		_, _ = w.Write([]byte(doc)) //nolint:gosec // G705 : page produite par le serveur, pas par la requête
 		return
 	}
 	w.Header().Set("Cache-Control", "no-cache")

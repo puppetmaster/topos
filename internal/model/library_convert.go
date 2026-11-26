@@ -794,6 +794,7 @@ func (p *ConvertPlan) verify(lib string) error {
 		}
 		for i, st := range nt.Sites {
 			for _, cs := range p.Sites {
+				//nolint:gocritic // badCond : faux positif (égalité à deux valeurs voulues)
 				if cs.Slug == t.Sites[i] && cs.Slug == st.Slug && st.NumRoutes() != cs.Routes {
 					return fmt.Errorf("site %q : %d voie(s) au lieu de %d", cs.Slug, st.NumRoutes(), cs.Routes)
 				}

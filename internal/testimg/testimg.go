@@ -18,7 +18,7 @@ func bombPNG(w, h uint32, depth, colorType byte) []byte {
 	var b bytes.Buffer
 	b.WriteString("\x89PNG\r\n\x1a\n")
 	chunk := func(typ string, data []byte) {
-		_ = binary.Write(&b, binary.BigEndian, uint32(len(data)))
+		_ = binary.Write(&b, binary.BigEndian, uint32(len(data))) //nolint:gosec // G115 : petits PNG de test
 		body := append([]byte(typ), data...)
 		b.Write(body)
 		_ = binary.Write(&b, binary.BigEndian, crc32.ChecksumIEEE(body))

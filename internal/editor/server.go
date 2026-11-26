@@ -638,7 +638,8 @@ func (s *Server) authorized(w http.ResponseWriter, r *http.Request, port string)
 				continue
 			}
 			seen[p] = true
-			http.SetCookie(w, &http.Cookie{Name: tokenCookieName(p), Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+			// Secure impossible : l'éditeur est servi en http (loopback ou réseau de confiance).
+			http.SetCookie(w, &http.Cookie{Name: tokenCookieName(p), Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode}) //nolint:gosec // G124 : voir ci-dessus
 		}
 		q.Del("token")
 		u := url.URL{Path: safeRedirectPath(r.URL.Path), RawQuery: q.Encode()}
