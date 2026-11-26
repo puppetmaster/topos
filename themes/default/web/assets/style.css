@@ -109,6 +109,13 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .line .hit { stroke: transparent; stroke-width: 22px; pointer-events: stroke; }
 .line .halo { stroke: var(--halo); stroke-width: 6.5px; }
 .line .stroke { stroke: var(--c); stroke-width: 3.2px; }
+/* grande voie : halo translucide continu sous le contour blanc et les morceaux colorés (un par longueur) ; réglé par le thème */
+.line .grand-halo { stroke: var(--pitch-halo, #000); stroke-opacity: var(--pitch-halo-o, .5); stroke-width: calc(var(--pitch-halo-w, 5) * 3.2px); pointer-events: none; }
+.photo-wrap .line.is-active .grand-halo { stroke-width: calc(var(--pitch-halo-w, 5) * 5px); }
+.halo-sym { width: 2.4rem; height: 1.2rem; flex: none; border-radius: 5px; background: #8c8c8c; }
+.halo-sym path { fill: none; stroke-linecap: round; stroke-width: 3.2px; }
+.halo-sym .hs-halo { stroke: var(--pitch-halo, #000); stroke-opacity: var(--pitch-halo-o, .5); stroke-width: 11px; }
+.halo-sym .hs-white { stroke: #fff; stroke-width: 5.5px; }
 .line .halo.dotted { stroke-dasharray: 0.1 9; stroke-width: 8px; }
 .line .stroke.dotted { stroke-dasharray: 0.1 9; stroke-width: 5px; }
 .belay-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }

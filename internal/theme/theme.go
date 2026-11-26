@@ -87,7 +87,24 @@ type Belay struct {
 // photo, au milieu de chaque longueur (défaut : oui ; false les masque).
 type Pitches struct {
 	Labels *bool `yaml:"labels"`
+	// Halo : bande continue sous toute la grande voie, du pied au sommet.
+	Halo Halo `yaml:"halo"`
 }
+
+// Halo : la bande translucide qui distingue une grande voie d'une voie d'une
+// longueur et unit ses longueurs. Color : #rrggbb ; Width : largeur totale en
+// multiple de l'épaisseur du trait (0 : pas de halo) ; Opacity : de 0 à 1.
+type Halo struct {
+	Color   string  `yaml:"color" json:"color"`
+	Width   float64 `yaml:"width" json:"width"`
+	Opacity float64 `yaml:"opacity" json:"opacity"`
+}
+
+// MaxHaloWidth : borne haute de Halo.Width.
+const MaxHaloWidth = 12.0
+
+// Visible indique si le halo se dessine (largeur et opacité non nulles).
+func (h Halo) Visible() bool { return h.Width > 0 && h.Opacity > 0 && h.Color != "" }
 
 // PitchLabels indique si les étiquettes de longueurs sont affichées.
 func (t *Theme) PitchLabels() bool { return t.Pitches.Labels == nil || *t.Pitches.Labels }
@@ -276,6 +293,17 @@ func (t *Theme) validate() error {
 		if err := color("bands."+k+".text", b.Text, true); err != nil {
 			return err
 		}
+	}
+	h := &t.Pitches.Halo
+	h.Color = NormalizeHex(h.Color)
+	if h.Color != "" && (!colorRe.MatchString(h.Color) || len(h.Color) != 7) {
+		return fmt.Errorf("thème : pitches.halo.color invalide %q (attendu #rrggbb ; l'opacité se règle à part)", h.Color)
+	}
+	if !(h.Width >= 0 && h.Width <= MaxHaloWidth) {
+		return fmt.Errorf("thème : pitches.halo.width = %v hors de [0, %v]", h.Width, MaxHaloWidth)
+	}
+	if !(h.Opacity >= 0 && h.Opacity <= 1) {
+		return fmt.Errorf("thème : pitches.halo.opacity = %v hors de [0, 1]", h.Opacity)
 	}
 	for n, v := range map[string]float64{"grade": t.Text.Grade, "name": t.Text.Name, "badge": t.Text.Badge} {
 		if !model.ValidTextScale(v) { // NaN refusé aussi

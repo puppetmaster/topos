@@ -363,7 +363,30 @@ longueur reste valide et se rend comme avant.
   étiquetable (tracé sans morceau), la cotation de la voie reste. `data.json` : `routes[].pitches[]` et
   `lines[].pitch_labels[]` (`text`, `grade`, `color`, `x`, `y`). Option de thème : `pitches: {labels: false}` : la
   voie se comporte comme une voie simple (une cotation de voie = cotation effective, max des longueurs ; aucune
-  étiquette L) ; le tableau reste.
+  étiquette L) ; le tableau reste (et le tracé n'a plus ni morceaux colorés ni halo).
+- **Tracé : couleur par longueur et halo.** Le tracé d'une grande voie est découpé aux relais en morceaux
+  (`render.PitchPiece`, `LineView.PitchPieces` : un par longueur, recouvrant tous les segments ; un morceau de raccord
+  à la couleur de la voie comble tout segment qu'aucune longueur ne couvre, donc jamais de trou). Chaque morceau est
+  dessiné **à la couleur de SA cotation** (même palette que les étiquettes ; longueur sans cotation : couleur de la
+  voie, c'est-à-dire sa cotation effective), bouts arrondis : au raccord, le morceau suivant recouvre le bout du
+  précédent, et le symbole du relais, plus large que le trait, masque la jonction. Sous le contour blanc habituel passe
+  un **halo continu**, du pied au sommet, sur le chemin entier : c'est lui qui distingue une grande voie d'une voie
+  d'une longueur et qui unit ses morceaux de couleurs différentes. Réglage du thème :
+  `pitches: {halo: {color, width, opacity}}`, défaut `#000000`, `5`, `0.5` : une bande noire translucide, large de
+  5 fois l'épaisseur du trait (donc ~1,7 fois plus que le contour blanc). Choix : le blanc existe déjà (contour de
+  chaque tracé) et se perd sur le calcaire clair des falaises, alors qu'un voile sombre ressort sur le rocher clair et
+  garde un liseré visible sur la végétation ; il est translucide et dessiné **sous** tous les contours blancs et
+  traits : le halo d'une voie ne masque jamais un trait voisin (1, 1bis, 2 serrées restent lisibles) et deux halos qui se
+  recouvrent s'assombrissent seulement. `width: 0` (ou `opacity: 0`) supprime le halo, les morceaux restent colorés ;
+  `width` va de 0 à 12 ; `color` est un `#rrggbb` (l'opacité se règle à part). Même rendu partout : PDF
+  (`data.json` : `pitch_halo` ; `lines[].pieces[]` = `color`, `start`, `segs`), site (variables CSS `--pitch-halo`,
+  `--pitch-halo-w`, `--pitch-halo-o` dans `theme.css`, chemin `.grand-halo` sous `.halo`, un `.stroke` par morceau avec
+  sa couleur ; la voie surlignée garde ses couleurs et son halo s'élargit ; le morceau surligné `.pitch-seg` prend la
+  couleur de la longueur) et éditeur (`pitch_pieces`, `pitch_halo` envoyés avec le secteur ; `.grandhalo` et
+  `.pitchseg` dans le SVG ; la longueur sélectionnée garde son surlignage blanc/coloré par-dessus). Légende : sous une
+  photo (overlay complet) qui porte une grande voie, une entrée « Grande voie » avec un échantillon du halo
+  (`legend` de `data.json` : type `halo`) s'ajoute aux types de relais, ou forme seule la légende ; absente si le halo
+  est supprimé.
 - Site : même tableau dans la fiche (`table.pitches`), étiquettes `.pitch-tag` (`.pt-n` « L2 », `.pt-g` cotation ; couleur de la cotation) sur la photo et morceaux `.pitch-seg`
   (SVG) liés aux lignes par `data-pr` (voie) et `data-pitch` (L1…) ; survoler, mettre au point ou cliquer une ligne
   du tableau, ou survoler une étiquette, surligne le morceau (clic : épingle ; `aria-pressed`).

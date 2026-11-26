@@ -218,11 +218,22 @@
     if ov == "full" {
       let dots = (array: (0pt, lw * 2.4), phase: 0pt)
       let warned(ln) = ln.at("warn_own", default: false)
+      // grande voie : halo translucide continu (du pied au sommet) sous les contours
+      // blancs, donc sans jamais masquer un trait voisin ; réglé par le thème (pitch_halo)
+      let ph-halo = data.at("pitch_halo", default: none)
+      if ph-halo != none {
+        for ln in ph.lines.filter(l => l.at("pieces", default: ()).len() > 0) {
+          path(ln, (paint: rgb(ph-halo.color).transparentize((1 - ph-halo.opacity) * 100%), thickness: lw * ph-halo.width, cap: "round", join: "round"))
+        }
+      }
       // voies concernées par un avertissement : liseré rouge entre le halo blanc et le trait
       for ln in ph.lines { path(ln, (paint: white, thickness: lw + if warned(ln) { 4.8pt } else { 1.8pt }, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
       for ln in ph.lines.filter(warned) { path(ln, (paint: c-warn, thickness: lw + 3pt, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
       for ln in ph.lines {
-        path(ln, (paint: rgb(ln.color), thickness: lw, cap: "round", join: "round", dash: if ln.dotted { dots } else { none }))
+        let st(c) = (paint: rgb(c), thickness: lw, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })
+        // grande voie : chaque morceau (entre deux relais) à la couleur de sa cotation
+        let pcs = ln.at("pieces", default: ())
+        if pcs.len() > 0 { for pc in pcs { path(pc, st(pc.color)) } } else { path(ln, st(ln.color)) }
       }
       // cotations écrites sur le tracé, à la couleur de la voie, avec un halo blanc
       // facteurs de taille du texte (thème × photo) : appliqués après les bornes
@@ -338,13 +349,31 @@
   })
 }
 
+// Échantillon du halo des grandes voies pour la légende : trois bouts de trait aux
+// couleurs de cotations, bout à bout, sur la bande du halo.
+#let halo-sample(d) = {
+  let hl = data.at("pitch_halo", default: none)
+  let lwd = d * 0.2
+  let hc = if hl == none { white } else { rgb(hl.color).transparentize((1 - hl.opacity) * 100%) }
+  box(width: d * 1.6, height: d, {
+    // fond de photo neutre pour que la bande translucide se voie
+    place(top + left, rect(width: d * 1.6, height: d, fill: luma(150), radius: 0.6mm * k))
+    let ln(c, stroke) = place(top + left, curve(stroke: stroke, curve.move((d * 0.2, d * 0.5)), curve.line((d * 1.4, d * 0.5))))
+    ln(none, (paint: hc, thickness: if hl == none { lwd } else { lwd * hl.width }, cap: "round"))
+    ln(none, (paint: white, thickness: lwd * 1.5, cap: "round"))
+    for (i, c) in ("#008000", "#0055d4", "#f1d750").enumerate() {
+      place(top + left, curve(stroke: (paint: rgb(c), thickness: lwd, cap: "round"), curve.move((d * (0.2 + 0.4 * i), d * 0.5)), curve.line((d * (0.6 + 0.4 * i), d * 0.5))))
+    }
+  })
+}
+
 // Légende des types de relais utilisés sur la photo (absente : rien).
 #let photo-legend(p) = {
   let lg = p.at("legend", default: ())
   if lg.len() > 0 {
     let d = 3.6mm * k
     align(center, block(width: cw, text(size: 6.8pt * k, fill: c-muted,
-      lg.map(e => box(baseline: 25%, relay-symbol(e.type, d)) + h(1mm) + e.label).join(h(3.5mm)))))
+      lg.map(e => box(baseline: 25%, if e.type == "halo" { halo-sample(d) } else { relay-symbol(e.type, d) }) + h(if e.type == "halo" { 2mm } else { 1mm }) + e.label).join(h(3.5mm)))))
   }
 }
 // Hauteur réservée par la légende (0 sans légende), à lire dans un contexte.

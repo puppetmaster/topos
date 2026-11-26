@@ -72,6 +72,26 @@ func TestPDFDataGrandeVoie(t *testing.T) {
 	if lines[0].Grade != "" || lines[1].Grade != "6a" || len(lines[1].PitchLabels) != 0 {
 		t.Errorf("cotations de tracé : %q %q", lines[0].Grade, lines[1].Grade)
 	}
+	// tracé en morceaux, un par longueur, chacun à la couleur de sa cotation ; la voie simple reste d'un trait
+	pcs := lines[0].Pieces
+	if len(pcs) != 3 || pcs[0].Color != pl[0].Color || pcs[1].Color != pl[1].Color || pcs[2].Color != pl[2].Color || pcs[0].Color == pcs[1].Color {
+		t.Errorf("morceaux : %+v", pcs)
+	}
+	n := 0
+	for _, p := range pcs {
+		n += len(p.Segs)
+	}
+	if n != len(lines[0].Segs) || len(lines[1].Pieces) != 0 {
+		t.Errorf("segments des morceaux : %d sur %d ; voie simple : %d", n, len(lines[0].Segs), len(lines[1].Pieces))
+	}
+	// halo du thème dans data.json, entrée « Grande voie » dans la légende de la photo
+	if d.PitchHalo == nil || d.PitchHalo.Color != "#000000" || d.PitchHalo.Width != 5 || d.PitchHalo.Opacity != 0.5 {
+		t.Errorf("halo : %+v", d.PitchHalo)
+	}
+	lg := d.Sectors[0].Photos[0].Legend
+	if len(lg) != 1 || lg[0].Type != "halo" || lg[0].Label != "Grande voie" {
+		t.Errorf("légende : %+v", lg)
+	}
 	if !strings.Contains(string(js), `"pitch_labels"`) || !strings.Contains(string(js), `"pitches"`) {
 		t.Error("data.json sans pitches ni pitch_labels")
 	}
@@ -88,6 +108,9 @@ func TestPDFDataPitchLabelsOption(t *testing.T) {
 	if len(d.Sectors[0].Routes[0].Pitches) != 3 {
 		t.Error("le tableau doit rester affiché")
 	}
+	if strings.Contains(string(js), `"pieces"`) || d.PitchHalo == nil || len(d.Sectors[0].Photos[0].Legend) != 0 {
+		t.Error("voie simple : ni morceaux ni légende du halo")
+	}
 	// comme une voie simple : cotation effective (max des longueurs), aucune étiquette L
 	if g := d.Sectors[0].Photos[0].Lines[0].Grade; g != "6b" {
 		t.Errorf("cotation de la voie = %q, attendu 6b", g)
@@ -103,5 +126,19 @@ func TestPDFDataWithoutPitchesIsUnchanged(t *testing.T) {
 		if strings.Contains(string(js), bad) {
 			t.Errorf("data.json contient %q sans grande voie", bad)
 		}
+	}
+}
+
+func TestPDFDataPitchHaloOff(t *testing.T) {
+	d, js, _, err := buildData(t, writeSites(t, gvPDFFiles("name: th\npitches:\n  halo:\n    width: 0\n")), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.PitchHalo != nil || strings.Contains(string(js), "pitch_halo") || len(d.Sectors[0].Photos[0].Legend) != 0 {
+		t.Error("halo présent malgré width: 0")
+	}
+	// les morceaux colorés restent
+	if len(d.Sectors[0].Photos[0].Lines[0].Pieces) != 3 {
+		t.Error("morceaux colorés attendus sans halo")
 	}
 }

@@ -753,7 +753,7 @@ async function editorPage(site, slug) {
     view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedP: null, savedKey: '',
     // références : sélection et affichage = interface seulement ; opacité, calage, ajout/retrait = données (historique, enregistrement)
     refOrig: new Map(), illOrig: new Map(), pitchOrig: new Map(), pitchSel: null, bw: new Map(), refSel: null, refVisible: true, refCompare: false, align: false, calib: null, refKey: null, refT: 0, ptr: null,
-    belayDefault: data.belay_default || 'relais', belayTypes: data.belay_types || [],
+    belayDefault: data.belay_default || 'relais', pitchPieces: data.pitch_pieces !== false, pitchHalo: data.pitch_halo || null, belayTypes: data.belay_types || [],
     hideLines: false, local: null, dragHandle: false, filter: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, W: 1, H: 1,
   };
   // S.selPts : indices (triés) des nœuds sélectionnés de la voie sélectionnée. S.selPt (un seul nœud, ou null s'il y en a 0
@@ -1758,7 +1758,15 @@ async function editorPage(site, slug) {
       const previewing = !!(tool && tool.rid === r.id);
       // photo petite (tablette, téléphone) : une voie choisie met les autres presque en retrait, pour que ses pastilles et sa cotation se lisent
       const g = sv('g', { opacity: dim ? (el.stage.clientWidth < 600 ? 0.12 : 0.4) : previewing ? 0.3 : 1 });
-      const pg = isSel ? pitchGeom(r) : null;
+      // grande voie : morceaux colorés par cotation + halo continu (comme le PDF et la page web) ;
+      // pg sert aussi aux étiquettes et au surlignage d'une longueur de la voie choisie
+      const pgAll = S.pitchPieces ? pitchGeom(r) : null, pg = isSel ? pgAll : null;
+      const dashed = r.status === 'project' ? `${8 * k} ${6 * k}` : null;
+      const pieces = pgAll ? pgAll.filter(Boolean) : [];
+      if (l.points.length >= 2 && pieces.length && S.pitchHalo) {
+        const hh = S.pitchHalo;
+        g.append(sv('path', { class: 'grandhalo', d: pathOf(r), fill: 'none', stroke: hh.color, 'stroke-opacity': hh.opacity, 'stroke-width': w * hh.width * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
+      }
       if (pg) {
         const cur = pg.find(x => x && x.pid === S.pitchSel);
         if (cur) g.append(sv('path', { d: cur.d, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.85, 'stroke-width': 17 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
@@ -1768,11 +1776,13 @@ async function editorPage(site, slug) {
         const d = pathOf(r);
         g.append(
           sv('path', { class: 'hit', 'data-route': r.id, d, 'stroke-width': 16 * k, 'stroke-linecap': 'round' }),
-          sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
-          sv('path', {
-            'data-line': r.id, d, fill: 'none', stroke: col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-            'stroke-dasharray': r.status === 'project' ? `${8 * k} ${6 * k}` : null,
-          }));
+          sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+        // longueurs sans morceau (plus de longueurs que de relais, ou l'inverse) : le tracé garde la couleur de la voie
+        const covered = pieces.length && pieces.length === belayEnds(l).length;
+        g.append(sv('path', { 'data-line': r.id, d, fill: 'none', stroke: covered ? 'none' : col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
+        for (const x of pieces) {
+          g.append(sv('path', { class: 'pitchseg', d: x.d, fill: 'none', stroke: x.color || col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
+        }
       }
       // relais : symbole du type (mêmes dessins que la page web et le PDF), dernier point compris ;
       // taille proportionnelle à celle des pastilles. Le relais final prend line.top, à défaut le
@@ -2317,7 +2327,7 @@ async function editorPage(site, slug) {
         d = 'M' + pts.map(p => `${p[0] * S.W} ${p[1] * S.H}`).join(' L');
         const m = pts[pts.length >> 1]; mid = [m[0] * S.W, m[1] * S.H];
       }
-      return { pid: pi.pid, n: i + 1, d, mid };
+      return { pid: pi.pid, n: i + 1, d, mid, color: pi.color };
     });
     return out;
   }

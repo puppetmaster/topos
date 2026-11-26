@@ -230,14 +230,19 @@ func TestExternalThemeNeedsOptIn(t *testing.T) {
 // F10 : couleurs et polices validées au chargement.
 func TestThemeValueValidation(t *testing.T) {
 	bad := map[string]string{
-		"accent":      "colors:\n  accent: \"red\"\n",
-		"injection":   "colors:\n  accent: \"#fff;}</style><script>alert(1)</script>\"\n",
-		"bande":       "colors:\n  bands:\n    \"6\": \"#12345\"\n",
-		"bande texte": "colors:\n  bands:\n    \"6\": { bg: \"#123456\", text: \"url(x)\" }\n",
-		"nom bande":   "colors:\n  bands:\n    \"a;b\": \"#123456\"\n",
-		"police":      "fonts:\n  title: \"x\\\"}</style>\"\n",
-		"police vide": "fonts:\n  body: \"\"\n",
-		"badge":       "colors:\n  badge: \"#12\"\n",
+		"accent":       "colors:\n  accent: \"red\"\n",
+		"injection":    "colors:\n  accent: \"#fff;}</style><script>alert(1)</script>\"\n",
+		"bande":        "colors:\n  bands:\n    \"6\": \"#12345\"\n",
+		"bande texte":  "colors:\n  bands:\n    \"6\": { bg: \"#123456\", text: \"url(x)\" }\n",
+		"nom bande":    "colors:\n  bands:\n    \"a;b\": \"#123456\"\n",
+		"police":       "fonts:\n  title: \"x\\\"}</style>\"\n",
+		"police vide":  "fonts:\n  body: \"\"\n",
+		"badge":        "colors:\n  badge: \"#12\"\n",
+		"halo couleur": "pitches:\n  halo:\n    color: \"red\"\n",
+		"halo alpha":   "pitches:\n  halo:\n    color: \"#00000080\"\n",
+		"halo largeur": "pitches:\n  halo:\n    width: 99\n",
+		"halo négatif": "pitches:\n  halo:\n    width: -1\n",
+		"halo opacité": "pitches:\n  halo:\n    opacity: 1.5\n",
 	}
 	for name, y := range bad {
 		topo := t.TempDir()
@@ -348,5 +353,34 @@ func TestThemeBelayDefault(t *testing.T) {
 	writeTheme(t, filepath.Join(topo, "bad"), map[string]string{"theme.yaml": "belay:\n  defaut: rappel\n"})
 	if _, err := Load(topo, "bad", false); err == nil {
 		t.Error("clé inconnue acceptée")
+	}
+}
+
+func TestThemePitchHalo(t *testing.T) {
+	th, err := Load(t.TempDir(), "default", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := th.Pitches.Halo
+	if !h.Visible() || h.Color != "#000000" || h.Width != 5 || h.Opacity != 0.5 {
+		t.Errorf("halo par défaut : %+v", h)
+	}
+	// un thème local ne réécrit que ce qu'il donne ; width: 0 supprime le halo
+	topo := t.TempDir()
+	writeTheme(t, filepath.Join(topo, "th"), map[string]string{"theme.yaml": "pitches:\n  halo:\n    color: \"#FFF\"\n    opacity: 0.6\n"})
+	th, err = Load(topo, "th", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h := th.Pitches.Halo; h.Color != "#ffffff" || h.Width != 5 || h.Opacity != 0.6 {
+		t.Errorf("halo local : %+v", h)
+	}
+	writeTheme(t, filepath.Join(topo, "th0"), map[string]string{"theme.yaml": "pitches:\n  halo:\n    width: 0\n"})
+	th, err = Load(topo, "th0", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.Pitches.Halo.Visible() {
+		t.Error("width: 0 doit supprimer le halo")
 	}
 }

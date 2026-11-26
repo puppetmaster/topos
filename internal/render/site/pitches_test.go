@@ -56,6 +56,19 @@ func TestSiteGrandeVoie(t *testing.T) {
 	if n := strings.Count(page, `class="pitch-seg"`); n != 3 {
 		t.Errorf("%d morceaux", n)
 	}
+	// tracé en morceaux colorés (un trait par longueur, couleur de sa cotation) sous un halo continu
+	if n := strings.Count(page, `class="grand-halo"`); n != 1 {
+		t.Errorf("%d halos, attendu 1 (la grande voie seule)", n)
+	}
+	if n := strings.Count(page, `<path class="stroke" style="--c:`); n != 3 {
+		t.Errorf("%d morceaux colorés, attendu 3", n)
+	}
+	if !strings.Contains(page, `class="halo-sym"`) || !strings.Contains(page, "Grande voie</li>") {
+		t.Error("légende : entrée « Grande voie » absente")
+	}
+	if !strings.Contains(string(files["assets/style.css"]), ".grand-halo") || !strings.Contains(string(files["assets/theme.css"]), "--pitch-halo:#000000;--pitch-halo-w:5;--pitch-halo-o:0.5") {
+		t.Error("variables CSS du halo absentes")
+	}
 	// chaque étiquette porte la cotation de sa longueur ; une seule cotation de tracé (la voie simple)
 	for _, want := range []string{`<span class="pt-n">L1</span><span class="pt-g">5c</span>`, `<span class="pt-n">L2</span><span class="pt-g">6b</span>`} {
 		if !strings.Contains(page, want) {
@@ -91,6 +104,9 @@ func TestSitePitchLabelsOption(t *testing.T) {
 	}
 	if !strings.Contains(page, `<tr class="pitch"`) {
 		t.Error("le tableau doit rester affiché")
+	}
+	if strings.Contains(page, `class="grand-halo"`) || strings.Contains(page, "halo-sym") {
+		t.Error("halo présent malgré pitches.labels: false")
 	}
 	if n := strings.Count(page, `class="grade-tag"`); n != 2 || !strings.Contains(page, `>6b</span>`) {
 		t.Errorf("%d cotations de tracé, attendu 2 (cotation effective 6b incluse)", n)

@@ -74,6 +74,10 @@ type LineView struct {
 	WarnOwn bool
 	// PitchLabels : étiquettes des longueurs d'une grande voie (voir PitchLabel).
 	PitchLabels []PitchLabel
+	// PitchPieces : le tracé d'une grande voie découpé aux relais, chaque morceau
+	// à la couleur de sa cotation ; ils recouvrent tous les segments (vide : voie
+	// simple, tracée d'une seule couleur, sans halo).
+	PitchPieces []PitchPiece
 }
 
 // Scales : facteurs effectifs de taille du texte d'une photo (thème × photo ;
@@ -219,6 +223,8 @@ type LineGeom struct {
 	WarnSide string
 	// PitchLabels : étiquettes des longueurs (vide sauf grande voie).
 	PitchLabels []PitchLabel
+	// PitchPieces : morceaux colorés de la grande voie (voir LineView).
+	PitchPieces []PitchPiece
 }
 
 // GeomNodes convertit les nœuds du modèle en nœuds de géométrie. Un type
@@ -263,6 +269,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	var warned []bool
 	var pgrades [][]string
 	var pranges [][][2]int
+	var ppieces [][]PitchPiece
 	var obs []box // encombrement des noms écrits le long des tracés
 	for i, l := range in {
 		if len(l.Points) < 2 {
@@ -304,6 +311,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 			}
 		}
 		pranges = append(pranges, rg)
+		ppieces = append(ppieces, pitchPieces(rg, l.PitchGrades, len(lv.Segs)))
 		pgrades = append(pgrades, l.PitchGrades)
 		views = append(views, lv)
 		obs = append(obs, nameAlong(&views[len(views)-1], l, aspect, sc.Name*one(l.NameSize))...)
@@ -317,7 +325,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	for k, lv := range views {
 		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Grade: lv.Grade, GradePos: lv.GradePos,
 			NameText: lv.NameText, NamePath: lv.NamePath, NameScale: lv.NameScale, NameFactor: lv.NameFactor,
-			GradeScale: sc.Grade, BadgeScale: sc.Badge, Relays: lv.Relays, WarnSide: sides[k], PitchLabels: labels[k]}
+			GradeScale: sc.Grade, BadgeScale: sc.Badge, Relays: lv.Relays, WarnSide: sides[k], PitchLabels: labels[k], PitchPieces: ppieces[k]}
 	}
 	return out
 }
@@ -366,7 +374,15 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			NameText:  g.NameText, NamePath: g.NamePath, NameScale: g.NameScale, NameFactor: g.NameFactor,
 			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
 		}
-		lv.Relays, lv.PitchLabels = g.Relays, g.PitchLabels
+		lv.Relays, lv.PitchLabels, lv.PitchPieces = g.Relays, g.PitchLabels, g.PitchPieces
+		for k := range lv.PitchPieces {
+			pp := &lv.PitchPieces[k]
+			pp.Color = lv.Color
+			if pp.Grade != "" {
+				pg, _ := rc.Topo.System.Parse(pp.Grade)
+				pp.Color = rc.Theme.BandColor(pg.Band)
+			}
+		}
 		for k := range lv.PitchLabels {
 			pl := &lv.PitchLabels[k]
 			pl.Color, pl.TextColor = lv.Color, lv.TextColor

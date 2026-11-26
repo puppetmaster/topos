@@ -147,6 +147,11 @@ type sectorJSON struct {
 	Issues        []string    `json:"issues"`
 	// BelayDefault : type des relais sans type propre (belay.default du thème).
 	BelayDefault string `json:"belay_default"`
+	// PitchPieces : une grande voie se dessine en morceaux colorés par cotation
+	// (faux si le thème masque les étiquettes de longueurs : voie simple).
+	PitchPieces bool `json:"pitch_pieces"`
+	// PitchHalo : halo des grandes voies du thème (absent : aucun).
+	PitchHalo *theme.Halo `json:"pitch_halo,omitempty"`
 	// BelayTypes : types de relais proposés (ordre canonique, libellés français).
 	BelayTypes []belayChoice `json:"belay_types"`
 }
@@ -352,6 +357,11 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Name: sec.Name, Description: sec.Description,
 		Approach: sec.Approach, Orientation: sec.Orientation, Warning: sec.Warning, SiteWarning: site.Warning,
 		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
+	v.PitchPieces = th.PitchLabels()
+	if v.PitchPieces && th.Pitches.Halo.Visible() {
+		h := th.Pitches.Halo
+		v.PitchHalo = &h
+	}
 	// date du contenu chargé (relevée avant sa lecture, cache compris), jamais un os.Stat
 	// fait maintenant : une écriture entre-temps associerait l'ancien contenu à une date neuve.
 	v.MTime = sec.MTime

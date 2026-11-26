@@ -150,3 +150,69 @@ func placePitchLabels(lines []LineView, grades [][]string, ranges [][][2]int, as
 	}
 	return out
 }
+
+// PitchPiece est un morceau du tracé d'une grande voie (Segs[Seg0:Seg1]) dessiné
+// à la couleur de sa cotation. Index est le rang de la longueur (0 = L1), -1 pour
+// un morceau de raccord qui ne porte aucune longueur ; Grade est vide si la
+// longueur n'a pas de cotation, Color (remplie par Lines) est alors celle de la voie.
+type PitchPiece struct {
+	Index      int
+	Grade      string
+	Color      string
+	Seg0, Seg1 int
+}
+
+// pitchPieces découpe les nSegs segments d'une voie en morceaux colorés : un par
+// longueur (ranges), dans l'ordre du tracé, plus des morceaux de raccord (Index
+// -1, couleur de la voie) pour tout segment qu'aucune longueur ne couvre, de sorte
+// que le tracé n'a jamais de trou. nil si la voie n'est pas étiquetée (ranges nil).
+func pitchPieces(ranges [][2]int, grades []string, nSegs int) []PitchPiece {
+	if ranges == nil {
+		return nil
+	}
+	var out []PitchPiece
+	next := 0
+	fill := func(to int) {
+		if to > next {
+			out = append(out, PitchPiece{Index: -1, Seg0: next, Seg1: to})
+			next = to
+		}
+	}
+	for j, r := range ranges {
+		if r[1] <= r[0] || r[0] < next || r[1] > nSegs {
+			continue
+		}
+		fill(r[0])
+		g := ""
+		if j < len(grades) {
+			g = grades[j]
+		}
+		out = append(out, PitchPiece{Index: j, Grade: g, Seg0: r[0], Seg1: r[1]})
+		next = r[1]
+	}
+	fill(nSegs)
+	return out
+}
+
+// HasPitchHalo indique si l'un des tracés est une grande voie dessinée en
+// morceaux colorés (donc avec le halo du thème, s'il est visible).
+func HasPitchHalo(lines []LineView) bool {
+	for _, lv := range lines {
+		if len(lv.PitchPieces) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// HaloLegendType : identifiant de l'entrée « Grande voie » dans les légendes
+// (à côté des types de relais, qui ont leur propre identifiant).
+const HaloLegendType = "halo"
+
+// HaloLegendLabel : libellé de l'entrée de légende du halo.
+func HaloLegendLabel(lang string) string {
+	if lang == "fr" {
+		return "Grande voie"
+	}
+	return "Multi-pitch route"
+}

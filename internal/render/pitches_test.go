@@ -110,3 +110,41 @@ func TestPitchLabelsOffKeepsRouteGrade(t *testing.T) {
 		t.Error("ni cotation ni étiquette")
 	}
 }
+
+func TestPitchPieces(t *testing.T) {
+	g := Layout([]LineInput{gvLine(0.3, 3)}, 1.5, Scales{})[0]
+	if len(g.PitchPieces) != 3 {
+		t.Fatalf("%d morceaux", len(g.PitchPieces))
+	}
+	// les morceaux se suivent sans trou ni chevauchement et couvrent tous les segments
+	next := 0
+	for j, p := range g.PitchPieces {
+		if p.Seg0 != next || p.Seg1 <= p.Seg0 || p.Index != j {
+			t.Errorf("morceau %d : %+v (suivant attendu %d)", j, p, next)
+		}
+		next = p.Seg1
+	}
+	if next != len(g.Segs) {
+		t.Errorf("couvre %d segments sur %d", next, len(g.Segs))
+	}
+	if g.PitchPieces[0].Grade != "5a" || g.PitchPieces[1].Grade != "" {
+		t.Errorf("cotations : %+v", g.PitchPieces)
+	}
+}
+
+func TestPitchPiecesFillsGaps(t *testing.T) {
+	// longueur dégénérée au milieu : un morceau de raccord (couleur de la voie) comble le trou
+	got := pitchPieces([][2]int{{0, 2}, {0, 0}, {3, 5}}, []string{"5a", "6a", "6b"}, 6)
+	want := []PitchPiece{{Index: 0, Grade: "5a", Seg0: 0, Seg1: 2}, {Index: -1, Seg0: 2, Seg1: 3}, {Index: 2, Grade: "6b", Seg0: 3, Seg1: 5}, {Index: -1, Seg0: 5, Seg1: 6}}
+	if len(got) != len(want) {
+		t.Fatalf("%+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("morceau %d : %+v, attendu %+v", i, got[i], want[i])
+		}
+	}
+	if pitchPieces(nil, nil, 4) != nil {
+		t.Error("voie simple : aucun morceau attendu")
+	}
+}

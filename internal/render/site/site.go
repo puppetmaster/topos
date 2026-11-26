@@ -301,7 +301,14 @@ type LineView struct {
 	WarnOwn bool
 	// Pitches : morceaux d'une grande voie (étiquette « L1 » et tracé du morceau).
 	Pitches []PitchSegView
+	// Pieces : tracé d'une grande voie découpé aux relais, chaque morceau à la
+	// couleur de sa cotation (vide : voie simple). Halo : la voie porte le halo.
+	Pieces []PieceView
+	Halo   bool
 }
+
+// PieceView : un morceau coloré du tracé (chemin SVG, couleur de sa cotation).
+type PieceView struct{ Path, Color string }
 
 // PitchSegView : un morceau de tracé entre deux relais et son étiquette « L1 6a ».
 // N : « L1 » ; Path : son chemin SVG (unités du viewBox) ; Pos : centre de
@@ -529,6 +536,9 @@ func (b *builder) build() (*Page, error) {
 		fmt.Fprintf(&css, "--band-%s:%s;--band-%s-text:%s;", cssKey(k), rc.Theme.BandColor(k), cssKey(k), rc.Theme.BandText(k))
 	}
 	fmt.Fprintf(&css, "--accent:%s;--warning:%s;--font-title:%q;--font-body:%q;", rc.Theme.Colors.Accent, rc.Theme.WarningColor(), rc.Theme.Fonts.Title, rc.Theme.Fonts.Body)
+	if h := rc.Theme.Pitches.Halo; h.Visible() { // halo des grandes voies (couleur, largeur en multiple du trait, opacité)
+		fmt.Fprintf(&css, "--pitch-halo:%s;--pitch-halo-w:%s;--pitch-halo-o:%s;", h.Color, strconv.FormatFloat(h.Width, 'f', -1, 64), strconv.FormatFloat(h.Opacity, 'f', -1, 64))
+	}
 	css.WriteString("}")
 	p.ThemeCSS = template.CSS(css.String())
 	for _, k := range append(t.System.Bands(), "?") {
@@ -635,7 +645,9 @@ func (b *builder) build() (*Page, error) {
 				}
 				lvs := render.Lines(rc, s, ph)
 				for _, lv := range lvs {
-					pv.Lines = append(pv.Lines, lineView(lv, pv))
+					lw := lineView(lv, pv)
+					lw.Halo = len(lw.Pieces) > 0 && rc.Theme.Pitches.Halo.Visible()
+					pv.Lines = append(pv.Lines, lw)
 					for _, r := range lv.Relays {
 						usedBelays[r.Type] = true
 					}
@@ -643,6 +655,9 @@ func (b *builder) build() (*Page, error) {
 				if pv.Overlay == model.OverlayFull {
 					for _, id := range render.LegendTypes(lvs) {
 						pv.Legend = append(pv.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
+					}
+					if rc.Theme.Pitches.Halo.Visible() && render.HasPitchHalo(lvs) {
+						pv.Legend = append(pv.Legend, LegendItem{Type: render.HaloLegendType, Label: render.HaloLegendLabel(t.Lang)})
 					}
 				}
 			}
@@ -766,6 +781,9 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	for _, r := range lv.Relays {
 		v.Relays = append(v.Relays, RelayView{r.Pos.X * 100, r.Pos.Y * 100, r.Type})
 	}
+	for _, pc := range lv.PitchPieces {
+		v.Pieces = append(v.Pieces, PieceView{Path: segPath(lv.Segs[pc.Seg0:pc.Seg1]), Color: pc.Color})
+	}
 	for _, pl := range lv.PitchLabels {
 		v.Pitches = append(v.Pitches, PitchSegView{N: pl.Text, Grade: pl.Grade, Color: pl.Color, Path: segPath(lv.Segs[pl.Seg0:pl.Seg1]), Pos: PctPoint{pl.Pos.X * 100, pl.Pos.Y * 100}})
 	}
@@ -795,7 +813,7 @@ func labels(lang string) map[string]string {
 			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
 			"no_result": "Aucune voie ne correspond.", "published": "Parution", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
-			"panorama": "Vue d'ensemble", "sites": "Sites", "sectors_lc": "secteurs", "site": "Site", "breadcrumb": "Fil d'Ariane", "sectors_of": "Secteurs", "site_index": "Retour au site", "access": "Accès", "belay_legend": "Légende des relais", "illustrations": "Illustrations", "offline_wait": "Mise en cache pour l'usage hors ligne…", "offline_ready": "Disponible hors ligne",
+			"panorama": "Vue d'ensemble", "sites": "Sites", "sectors_lc": "secteurs", "site": "Site", "breadcrumb": "Fil d'Ariane", "sectors_of": "Secteurs", "site_index": "Retour au site", "access": "Accès", "belay_legend": "Légende", "illustrations": "Illustrations", "offline_wait": "Mise en cache pour l'usage hors ligne…", "offline_ready": "Disponible hors ligne",
 			"parking": "Parking", "foot": "Pied de la falaise", "site_point": "Position du site",
 			"route_parking": "Itinéraire vers le parking", "route_foot": "Itinéraire vers le pied de la falaise", "route_site": "Itinéraire vers le site",
 			"google_maps": "Google Maps", "maps_app": "Application de cartes", "copy": "Copier les coordonnées", "copy_short": "Copier", "copied": "Copié",
@@ -812,7 +830,7 @@ func labels(lang string) map[string]string {
 		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
 		"no_result": "No matching route.", "published": "Published", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
-		"panorama": "Overview", "sites": "Sites", "sectors_lc": "sectors", "site": "Site", "breadcrumb": "Breadcrumb", "sectors_of": "Sectors", "site_index": "Back to the site", "access": "Access", "belay_legend": "Belay legend", "illustrations": "Illustrations", "offline_wait": "Caching for offline use…", "offline_ready": "Available offline",
+		"panorama": "Overview", "sites": "Sites", "sectors_lc": "sectors", "site": "Site", "breadcrumb": "Breadcrumb", "sectors_of": "Sectors", "site_index": "Back to the site", "access": "Access", "belay_legend": "Legend", "illustrations": "Illustrations", "offline_wait": "Caching for offline use…", "offline_ready": "Available offline",
 		"parking": "Parking", "foot": "Foot of the cliff", "site_point": "Site position",
 		"route_parking": "Directions to the parking", "route_foot": "Directions to the foot of the cliff", "route_site": "Directions to the site",
 		"google_maps": "Google Maps", "maps_app": "Maps app", "copy": "Copy coordinates", "copy_short": "Copy", "copied": "Copied",

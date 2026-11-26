@@ -236,10 +236,12 @@ type Data struct {
 	Orientation string            `json:"orientation"`
 	Labels      map[string]string `json:"labels"`
 	Fonts       theme.Fonts       `json:"fonts"`
-	Colors      map[string]string `json:"colors"`
-	Bands       []Band            `json:"bands"`
-	Cover       string            `json:"cover"`
-	CoverTitle  bool              `json:"cover_title"`
+	// PitchHalo : halo des grandes voies (absent : aucun).
+	PitchHalo  *theme.Halo       `json:"pitch_halo,omitempty"`
+	Colors     map[string]string `json:"colors"`
+	Bands      []Band            `json:"bands"`
+	Cover      string            `json:"cover"`
+	CoverTitle bool              `json:"cover_title"`
 	// CoverArt : images de la couverture générée (sans image de couverture) : le panorama
 	// du topo ou d'un site, sinon jusqu'à quatre photos de secteurs différents ; vide : aplat.
 	CoverArt []Panorama   `json:"cover_art"`
@@ -497,6 +499,17 @@ type Line struct {
 	WarnOwn bool `json:"warn_own,omitempty"`
 	// PitchLabels : étiquettes des longueurs d'une grande voie (absentes sinon).
 	PitchLabels []PitchLabel `json:"pitch_labels,omitempty"`
+	// Pieces : une grande voie dessinée en morceaux entre relais, chacun à la
+	// couleur de sa cotation (absents : trait d'une seule couleur, Color) ; la voie
+	// reçoit alors le halo (PitchHalo).
+	Pieces []Piece `json:"pieces,omitempty"`
+}
+
+// Piece : un morceau du tracé d'une grande voie (même forme que Line.Start/Segs).
+type Piece struct {
+	Color string       `json:"color"`
+	Start [2]float64   `json:"start"`
+	Segs  [][6]float64 `json:"segs"`
 }
 
 // Route voie ; Desc est du balisage Typst (Markdown converti), le reste du texte brut.
@@ -613,6 +626,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		return "img/" + name + ".jpg", v.Width, v.Height, nil
 	}
 
+	haloOn := rc.Theme.Pitches.Halo.Visible()
 	d := &Data{
 		Scope: kind,
 		Title: t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
@@ -623,6 +637,10 @@ func BuildData(rc *render.Context) (*Data, error) {
 			"text": rc.Theme.Colors.Text, "muted": rc.Theme.Colors.Muted,
 			"background": rc.Theme.Colors.Background, "accent": rc.Theme.Colors.Accent, "badge": rc.Theme.Colors.Badge,
 		},
+	}
+	if haloOn {
+		h := rc.Theme.Pitches.Halo
+		d.PitchHalo = &h
 	}
 	if anyWarning(t) { // rien n'est ajouté à data.json sans avertissement
 		d.Colors["warning"] = rc.Theme.WarningColor()
@@ -756,6 +774,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 					for _, id := range render.LegendTypes(lvs) {
 						dp.Legend = append(dp.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
 					}
+					if haloOn && render.HasPitchHalo(lvs) {
+						dp.Legend = append(dp.Legend, LegendItem{Type: render.HaloLegendType, Label: render.HaloLegendLabel(t.Lang)})
+					}
 				}
 				for _, lv := range lvs {
 					l := Line{Num: lv.Route.Num, Color: lv.Color, Text: lv.TextColor, Dotted: lv.Dotted,
@@ -769,6 +790,14 @@ func BuildData(rc *render.Context) (*Data, error) {
 						l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
 					}
 					l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
+					for _, pc := range lv.PitchPieces {
+						sg := lv.Segs[pc.Seg0:pc.Seg1]
+						p := Piece{Color: pc.Color, Start: [2]float64{sg[0].P0.X, sg[0].P0.Y}}
+						for _, b := range sg {
+							p.Segs = append(p.Segs, [6]float64{b.C1.X, b.C1.Y, b.C2.X, b.C2.Y, b.P1.X, b.P1.Y})
+						}
+						l.Pieces = append(l.Pieces, p)
+					}
 					for _, pl := range lv.PitchLabels {
 						l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, Grade: pl.Grade, Color: pl.Color, X: pl.Pos.X, Y: pl.Pos.Y})
 					}
