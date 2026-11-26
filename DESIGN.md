@@ -40,7 +40,7 @@ themes/default/             thème embarqué (go:embed)
   fonts/                    Kalam, Open Sans (OFL) — copiés dans le site et passés à typst
   typst/topo.typ            gabarit Typst principal (lit data.json)
   web/*.html.tmpl, web/assets/{style.css, topo.js}
-examples/bouilland/         topo d'exemple (2 secteurs repris du PDF)
+examples/demo/             topo de démonstration autonome (1 site, 2 secteurs, images synthétiques)
 ```
 
 ## Format d'un topo (projet utilisateur)

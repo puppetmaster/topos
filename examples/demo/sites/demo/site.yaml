@@ -1,0 +1,5 @@
+name: Falaise de démonstration
+description: |
+  Falaise imaginaire de deux secteurs : un mur d'échauffement équipé et un pilier de grandes voies.
+approach: 10 min de marche depuis le parking fictif.
+location: {lat: 45.00, lon: 5.00}

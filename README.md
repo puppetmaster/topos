@@ -31,7 +31,7 @@ topo check mes-topos                                # tous les topos et tous les
 topo build mes-topos                                # tous les topos : mes-topos/topos/<topo>/build ; --topo x pour un seul
 topo migrate --library mes-topos mon-topo           # copie un topo autonome dans la bibliothèque (--dry-run : le plan)
 ```
-Exemple complet : `go run ./cmd/topo build examples/bouilland` (ouvrez `build/site/index.html`, aucun serveur requis).
+Exemple complet : `go run ./cmd/topo build examples/demo` (ouvrez `build/site/index.html`, aucun serveur requis).
 Pour tracer les voies à la souris : `topo serve` (voir « Éditeur » ci-dessous).
 
 ## Éditeur : `topo serve`
@@ -651,7 +651,7 @@ Les tâches courantes passent par [Task](https://taskfile.dev) (`task` pour la l
 | `task dev` | format, vet, tests, build — boucle rapide |
 | `task ci` | toutes les vérifications + génération de l'exemple |
 | `task build` / `task install` | binaire dans `bin/` / dans `$GOBIN` |
-| `task topo:serve [TOPO=…]` | éditeur + aperçu (défaut : `examples/bouilland`) ; un topo autonome |
+| `task topo:serve [TOPO=…]` | éditeur + aperçu (défaut : `examples/demo`) ; un topo autonome |
 | `task topo:check` / `topo:build` / `topo:pdf` / `topo:site` | vérification, génération ; `TOPO` peut être une bibliothèque (tous ses topos) ou `<biblio>/topos/x` ; `OUT` vide = `<topo>/build` |
 | `task topo:sector NAME=… [SITE=…]` | nouveau secteur (`SITE` pour une bibliothèque ou plusieurs sites) |
 | `task publish:pages PAGES_REMOTE=origin` | publie le site du topo sur la branche `gh-pages` ; `PAGES_REMOTE` (nom d'un remote du dépôt du projet, jamais celui du topo) est obligatoire, l'URL (sans identifiants) est affichée avant confirmation |

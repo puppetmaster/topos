@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"testing"
 	"time"
 
@@ -157,14 +156,12 @@ func TestScopesRenderSubsets(t *testing.T) {
 	if _, err := exec.LookPath("typst"); err != nil {
 		t.Skip("typst absent")
 	}
-	topo, err := model.Load(filepath.Join("..", "..", "..", "examples", "bouilland"))
+	topo, err := model.Load(filepath.Join("..", "..", "..", "examples", "demo"))
 	if err != nil {
-		t.Skip("exemple bouilland indisponible : ", err)
+		t.Fatal(err)
 	}
-	// un seul site : l'exemple en compte plusieurs, et l'aperçu PNG est plafonné en pages
-	topo.Sites = slices.DeleteFunc(topo.Sites, func(s *model.Site) bool { return s.Slug != "bouilland" })
 	if len(topo.Sites) != 1 {
-		t.Skip("site bouilland absent de l'exemple")
+		t.Fatalf("l'exemple demo doit compter un seul site (aperçu PNG plafonné en pages) : %d", len(topo.Sites))
 	}
 	th, err := theme.Load(topo.Dir, topo.Theme, false)
 	if err != nil {

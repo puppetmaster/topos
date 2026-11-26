@@ -1,0 +1,45 @@
+name: Pilier de la Vigie
+description: |
+  Pilier de rocher compact : une grande voie en trois longueurs et quelques voies courtes.
+photos:
+  - id: main
+    file: ../images/pilier-vigie.jpg
+routes:
+  - num: "1"
+    name: Le grand pilier
+    description: Belle grande voie en trois longueurs, relais sur chaîne.
+    pitches:
+      - {grade: 5b, length: 30, bolts: 9}
+      - {grade: 6a, length: 35, bolts: 11, description: Beau **pilier** déversant.}
+      - {grade: 5c, length: 25, bolts: 7}
+    line:
+      photo: main
+      points: [[0.20, 0.92], [0.21, 0.76], [0.20, 0.62], [0.22, 0.50], [0.21, 0.36], [0.23, 0.22], [0.22, 0.08]]
+      belays: [2, 4]
+      label: [0.20, 0.96]
+  - num: "2"
+    name: Rappel facile
+    grade: 5a
+    length: 25
+    description: Voie courte, descente en rappel depuis le relais.
+    line:
+      photo: main
+      points: [[0.45, 0.92], [0.46, 0.70], [0.45, 0.48], [0.47, 0.30]]
+      top: rappel
+      label: [0.45, 0.96]
+  - num: "3"
+    name: Le toit de la Vigie
+    grade: 6c
+    length: 28
+    line:
+      photo: main
+      points: [[0.64, 0.92], [0.65, 0.68], [0.63, 0.46], [0.65, 0.22]]
+      label: [0.64, 0.96]
+  - num: "4"
+    name: Dalle d'été
+    grade: 4a
+    length: 20
+    line:
+      photo: main
+      points: [[0.82, 0.92], [0.83, 0.66], [0.82, 0.42], [0.83, 0.25]]
+      label: [0.82, 0.96]

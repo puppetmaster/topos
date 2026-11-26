@@ -1,0 +1,58 @@
+name: Mur d'échauffement
+description: |
+  Mur équipé de 4c à 7a, idéal pour se mettre en jambes.
+photos:
+  - id: main
+    file: ../images/mur-echauffement.jpg
+routes:
+  - num: "1"
+    name: Première marche
+    grade: 4c
+    description: Dalle facile aux bonnes prises.
+    line:
+      photo: main
+      points: [[0.10, 0.88], [0.11, 0.65], [0.10, 0.42], [0.12, 0.15]]
+      label: [0.10, 0.93]
+  - num: "2"
+    name: Petit fil
+    grade: 5a
+    length: 20
+    line:
+      photo: main
+      points: [[0.24, 0.88], [0.25, 0.60], [0.23, 0.35], [0.24, 0.14]]
+      label: [0.24, 0.93]
+  - num: "3"
+    name: La fissure
+    grade: 5c
+    length: 22
+    description: Suit une fissure évidente.
+    line:
+      photo: main
+      points: [[0.38, 0.88], [0.40, 0.62], [0.39, 0.38], [0.41, 0.13]]
+      label: [0.38, 0.93]
+  - num: "4"
+    name: Réglettes
+    grade: 6a
+    length: 22
+    openers: [Équipe Topo]
+    line:
+      photo: main
+      points: [[0.54, 0.88], [0.55, 0.64], [0.57, 0.40], [0.56, 0.14]]
+      label: [0.54, 0.93]
+  - num: "5"
+    name: Surplomb
+    grade: 6b+
+    length: 24
+    description: Un petit toit à mi-hauteur.
+    line:
+      photo: main
+      points: [[0.70, 0.88], [0.69, 0.60], [0.72, 0.38], [0.71, 0.12]]
+      label: [0.70, 0.93]
+  - num: "6"
+    name: Dernier mot
+    grade: 7a
+    length: 24
+    line:
+      photo: main
+      points: [[0.86, 0.88], [0.85, 0.62], [0.87, 0.36], [0.86, 0.12]]
+      label: [0.86, 0.93]

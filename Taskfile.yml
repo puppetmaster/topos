@@ -21,7 +21,7 @@ vars:
   # TOPO peut aussi être une bibliothèque (topo:check, topo:build : tous ses topos ;
   # TOPO=<biblio>/topos/x : un seul) ; topo:serve ouvre aussi une bibliothèque (ou <biblio>/topos/x, <biblio>/sites/y) ;
   # topo:open et publish:* veulent un topo.
-  TOPO: examples/bouilland
+  TOPO: examples/demo
   # Dossier de sortie : vide = <topo>/build (bibliothèque : <topo>/build de chaque topo).
   OUT: ""
   # Site visé par topo:sector quand TOPO est une bibliothèque (ou un topo à plusieurs sites).
@@ -146,7 +146,7 @@ tasks:
       - go install -trimpath -ldflags '{{.LDFLAGS}}' {{.PKG}}
 
   run:
-    desc: "Lance topo avec des arguments : task run -- check examples/bouilland"
+    desc: "Lance topo avec des arguments : task run -- check examples/demo"
     cmds:
       - go run {{.PKG}} {{.CLI_ARGS}}
 
@@ -198,7 +198,7 @@ tasks:
       - go run {{.PKG}} new-sector "$TK_TOPO" ${TK_SITE:+--site "$TK_SITE"} "$TK_NAME"
 
   topo:check:
-    desc: Valide le topo (TOPO=…, défaut examples/bouilland)
+    desc: Valide le topo (TOPO=…, défaut examples/demo)
     cmds:
       - go run {{.PKG}} check "$TK_TOPO"
 

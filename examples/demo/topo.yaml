@@ -1,0 +1,10 @@
+title: Topo de démonstration
+subtitle: Falaise de démonstration
+date: 2026-01
+lang: fr
+grading: french
+authors:
+  - {role: Auteur, names: [Équipe Topo]}
+license: CC0 1.0
+intro: intro.md
+pdf: {paper: a4, orientation: landscape}

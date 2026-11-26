@@ -5,7 +5,6 @@ import (
 	"github.com/puppetmaster/topos/internal/safefs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -185,14 +184,13 @@ func TestSiteOutputDropsInnerSymlinks(t *testing.T) {
 // Infobulle de voie : chemin de contact `.hit` dans chaque tracé, libellés passés au JS par data-*
 // (pas de script en ligne), libellé de l'aide tactile à jour, feuille de style et script publiés.
 func TestSectorTooltipMarkup(t *testing.T) {
-	topo, err := model.Load(filepath.Join("..", "..", "..", "examples", "bouilland"))
+	topo, err := model.Load(filepath.Join("..", "..", "..", "examples", "demo"))
 	if err != nil {
-		t.Skipf("exemple indisponible : %v", err)
+		t.Fatal(err)
 	}
-	// un seul site : l'exemple en compte plusieurs, et ses pages sont alors rangées par site
-	topo.Sites = slices.DeleteFunc(topo.Sites, func(s *model.Site) bool { return s.Slug != "bouilland" })
+	// un seul site : avec plusieurs, les pages seraient rangées par site
 	if len(topo.Sites) != 1 {
-		t.Skip("site bouilland absent de l'exemple")
+		t.Fatalf("l'exemple demo doit compter un seul site : %d", len(topo.Sites))
 	}
 	th, err := theme.Load(topo.Dir, topo.Theme, false)
 	if err != nil {
@@ -224,7 +222,7 @@ func TestSectorTooltipMarkup(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Skip("aucun tracé dans l'exemple")
+		t.Fatal("aucun tracé dans l'exemple")
 	}
 	css, _ := os.ReadFile(filepath.Join(out, "assets", "style.css"))
 	js, _ := os.ReadFile(filepath.Join(out, "assets", "topo.js"))

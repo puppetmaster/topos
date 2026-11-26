@@ -6,7 +6,7 @@ import (
 )
 
 func TestLoadExample(t *testing.T) {
-	topo, err := Load(filepath.Join("..", "..", "examples", "bouilland"))
+	topo, err := Load(filepath.Join("..", "..", "examples", "demo"))
 	if err != nil {
 		t.Fatal(err)
 	}
