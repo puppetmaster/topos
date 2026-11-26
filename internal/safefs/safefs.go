@@ -18,6 +18,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -309,6 +310,70 @@ func (w *Writer) commit(at *time.Time) (int64, error) {
 	return mtime, nil
 }
 
+// CopyFromAt est CopyFrom avec la date de modification t posée avant le renommage.
+func CopyFromAt(root *os.Root, name string, r io.Reader, mode fs.FileMode, t time.Time) error {
+	w, err := Create(root, name, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(w, r); err != nil {
+		w.Abort()
+		return err
+	}
+	_, err = w.CommitAt(t)
+	return err
+}
+
+// Prune supprime sous root/dir tout ce qui n'est pas dans keep (chemins relatifs
+// à root, avec "/"), sous-dossiers compris ; un lien est supprimé lui-même, jamais
+// suivi. Un dossier dir absent n'est pas une erreur.
+func Prune(root *os.Root, dir string, keep map[string]bool) error {
+	if err := CheckNoSymlinks(root, dir); err != nil {
+		return err
+	}
+	n, err := local(dir)
+	if err != nil || n == "." {
+		return errors.Join(ErrEscape, err)
+	}
+	d, err := root.Open(n)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	entries, err := d.ReadDir(-1)
+	_ = d.Close() // lecture seule
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		p := path.Join(n, e.Name())
+		if keep[p] {
+			continue
+		}
+		if e.IsDir() { // un dossier dont une entrée est gardée reste
+			sub := false
+			for k := range keep {
+				if strings.HasPrefix(k, p+"/") {
+					sub = true
+					break
+				}
+			}
+			if sub {
+				if err := Prune(root, p, keep); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		if err := root.RemoveAll(p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // WriteFile écrit data dans name sous root, atomiquement et sans suivre de lien.
 func WriteFile(root *os.Root, name string, data []byte, mode fs.FileMode) error {
 	w, err := Create(root, name, mode)
@@ -479,7 +544,12 @@ func RemoveOutput(dir string) error {
 // dossier non vide qui ne porte pas le marqueur de topo (ErrNotOwned) : rien
 // de ce que topo n'a pas créé n'est supprimé. Le marqueur est posé à côté de
 // dir (voir Marker) : le dossier recréé ne contient que ce que le rendu y écrit.
-func ResetDir(dir string) (*os.Root, error) {
+func ResetDir(dir string) (*os.Root, error) { return ResetDirKeep(dir) }
+
+// ResetDirKeep est ResetDir en conservant les sous-dossiers keep (noms de premier
+// niveau, ex. "images") : ils servent de cache d'une génération à la suivante
+// (voir Prune). Un composant keep qui est un lien ou un fichier est supprimé.
+func ResetDirKeep(dir string, keep ...string) (*os.Root, error) {
 	st, err := os.Lstat(dir)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -498,8 +568,21 @@ func ResetDir(dir string) (*os.Root, error) {
 			return nil, fmt.Errorf("%w : %s contient déjà des fichiers ; topo ne supprime que ce qu'il a créé. Choisissez un dossier de sortie neuf ou vide (option -o)", ErrNotOwned, dir)
 		}
 		// os.RemoveAll ne suit pas les liens rencontrés dessous : il les supprime.
-		if err := os.RemoveAll(dir); err != nil {
-			return nil, err
+		if len(keep) == 0 {
+			if err := os.RemoveAll(dir); err != nil {
+				return nil, err
+			}
+		} else {
+			for _, e := range entries {
+				if slices.Contains(keep, e.Name()) {
+					if st, err := os.Lstat(filepath.Join(dir, e.Name())); err == nil && st.IsDir() {
+						continue
+					}
+				}
+				if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
 	root, err := OpenDir(dir)

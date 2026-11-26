@@ -228,7 +228,17 @@ func New(opts Options) (*Server, error) {
 	if err := os.MkdirAll(s.cacheDir, 0o755); err != nil {
 		return nil, err
 	}
-	s.cache = &imgproc.Cache{Dir: filepath.Join(s.cacheDir, "img")}
+	// cache d'images durable, partagé avec `topo build` ; à défaut, propre au serveur
+	imgDir, err := imgproc.DefaultDir()
+	if err != nil {
+		imgDir = filepath.Join(s.cacheDir, "img")
+	}
+	s.cache = &imgproc.Cache{Dir: imgDir}
+	if res, ran, err := s.cache.AutoPurge(); err != nil {
+		logf("purge du cache d'images : %v", err)
+	} else if ran && res.Removed > 0 {
+		logf("cache d'images purgé : %s", res)
+	}
 	return s, nil
 }
 

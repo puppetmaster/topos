@@ -386,8 +386,17 @@ type RouteView struct {
 func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	t := rc.Topo
 	out := rc.OutDir
-	// le site est recréé à chaque génération ; aucun lien symbolique n'est suivi
-	root, err := safefs.ResetDir(out)
+	// images calculées en parallèle d'abord ; le rendu les retrouve dans le cache
+	if err := render.WarmImages(ctx, rc, webWidths, webQuality); err != nil {
+		return err
+	}
+	if err := render.WarmImages(ctx, rc, []int{thumbWidth}, webQuality); err != nil { // vignettes des cartes
+		return err
+	}
+	// le site est recréé à chaque génération (aucun lien symbolique n'est suivi),
+	// sauf images/ : les images inchangées ne sont pas recopiées, les autres sont
+	// supprimées une fois le site construit.
+	root, err := safefs.ResetDirKeep(out, "images")
 	if err != nil {
 		return err
 	}
@@ -398,9 +407,12 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 			return err
 		}
 	}
-	b := &builder{rc: rc, root: root}
+	b := &builder{rc: rc, root: root, written: map[string]bool{}}
 	page, err := b.build()
 	if err != nil {
+		return err
+	}
+	if err := safefs.Prune(root, "images", b.written); err != nil {
 		return err
 	}
 	page.Offline = !r.NoOffline
@@ -483,6 +495,8 @@ type builder struct {
 	cached []string
 	// published : variante du cache d'images -> fichier déjà publié (dédoublonnage).
 	published map[string]string
+	// written : fichiers d'images/ de cette génération (les autres sont élagués).
+	written map[string]bool
 }
 
 func routeID(num string) string {
@@ -529,6 +543,7 @@ func (b *builder) publish(name string, v imgproc.Variant) (string, error) {
 		b.published = map[string]string{}
 	}
 	b.published[key] = rel
+	b.written[rel] = true
 	return rel, nil
 }
 

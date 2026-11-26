@@ -128,6 +128,11 @@ func sampleSector(secs []*model.Sector) *model.Sector {
 	return nil
 }
 
+const (
+	pdfMaxWidth = 3000 // largeur maximale des images du PDF (≈ 300 dpi)
+	pdfQuality  = 85
+)
+
 // Renderer est le rendu PDF (via Typst).
 type Renderer struct{}
 
@@ -138,7 +143,14 @@ func (Renderer) Name() string { return "pdf" }
 func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 	// build/pdf est recréé à chaque génération (comme build/site) : tout ce qui
 	// s'y trouvait, liens symboliques compris, est supprimé sans être suivi.
-	root, err := safefs.ResetDir(rc.OutDir)
+	// Seul img/ survit : les images inchangées ne sont pas recopiées, les autres
+	// sont supprimées une fois les données construites.
+	if rc.PDFScope == "" && rc.PreviewPPI == 0 {
+		if err := render.WarmImages(ctx, rc, []int{pdfMaxWidth}, pdfQuality); err != nil {
+			return err
+		}
+	}
+	root, err := safefs.ResetDirKeep(rc.OutDir, "img")
 	if err != nil {
 		return err
 	}
@@ -147,6 +159,9 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 	defer func() { rc.Out = nil }()
 	render.CheckWarningTemplates(rc, "typst/topo.typ")
 	data, err := BuildData(rc)
+	if err == nil {
+		err = safefs.Prune(root, "img", data.written)
+	}
 	if err != nil {
 		return err
 	}
@@ -225,6 +240,7 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 
 // Data est le contenu de data.json.
 type Data struct {
+	written     map[string]bool   // fichiers img/ de cette génération (non sérialisé)
 	Title       string            `json:"title"`
 	Subtitle    string            `json:"subtitle"`
 	Date        string            `json:"date"`
@@ -606,30 +622,35 @@ func BuildData(rc *render.Context) (*Data, error) {
 		}
 		defer func() { _ = root.Close() }() // rien en attente d'écriture
 	}
-	if err := safefs.RemoveAll(root, "img"); err != nil {
-		return nil, err
+	written := map[string]bool{}
+	if rc.Out == nil { // appel direct : pas de Render pour élaguer img/
+		if err := safefs.RemoveAll(root, "img"); err != nil {
+			return nil, err
+		}
 	}
 	// fichier PDF-prêt : max 3000 px de large, JPEG q85. name ne contient que
 	// des identifiants validés (slug de secteur, id de photo).
-	maxW := 3000
+	maxW := pdfMaxWidth
 	if rc.PreviewPPI > 0 {
 		maxW = 1800 // un aperçu n'a pas besoin de la pleine définition
 	}
 	prep := func(src, name string) (string, int, int, error) {
-		v, err := rc.Cache.Resize(src, maxW, 85)
+		v, err := rc.Cache.Resize(src, maxW, pdfQuality)
 		if err != nil {
 			return "", 0, 0, err
 		}
 		if err := rc.Cache.CopyTo(root, "img/"+name+".jpg", v); err != nil {
 			return "", 0, 0, err
 		}
+		written["img/"+name+".jpg"] = true
 		return "img/" + name + ".jpg", v.Width, v.Height, nil
 	}
 
 	haloOn := rc.Theme.Pitches.Halo.Visible()
 	d := &Data{
-		Scope: kind,
-		Title: t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
+		written: written,
+		Scope:   kind,
+		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
 		LicenseURL: licenseURL(t.License), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts,
 		CoverTitle: t.ShowCoverTitle(), CoverArt: []Panorama{}, Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},

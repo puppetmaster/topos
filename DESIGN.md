@@ -30,7 +30,7 @@ internal/model/             types, chargement YAML, validation (sites, secteurs)
                             library*.go : bibliothèques de sites partagés, écritures, conversion ; workspace.go
 internal/grade/             systèmes de cotation (rang, bande de couleur)
 internal/geom/              lissage Catmull-Rom -> Bézier cubiques, utilitaires
-internal/imgproc/           redimensionnement JPEG (web: srcset, pdf: ≤ 300 dpi)
+internal/imgproc/           redimensionnement JPEG (web: srcset, pdf: ≤ 300 dpi), cache durable, préchauffage parallèle, purge
 internal/render/            interface Renderer + contexte commun
 internal/render/pdf/        génère build/pdf/data.json + appelle typst
 internal/render/site/       génère build/site/ via html/template
@@ -683,7 +683,7 @@ l'octet près** comme avant.
   fichiers »). Fichiers du topo (couverture, introduction, panorama, thème : `theme.Load(t.Dir, …)`) : dossier du topo. Un
   site n'est ni un topo ni un autre site ; `sites/`, `topos/`, `sites/<s>` et `topos/<t>` en lien symbolique sont refusés.
   Écritures : `os.Root`, jamais de lien suivi (`safefs`). Sorties : `topos/<t>/build` (`CheckOutputDir(t.Dir, …)`,
-  marqueur `.topo-output`, cache d'images dans `build/.cache`) comme pour un topo autonome.
+  marqueur `.topo-output`, cache d'images durable hors de `build/`, voir « Cache d'images ») comme pour un topo autonome.
 - **`Library{Dir, Name, Virtual, Topos []*TopoSummary, Sites []*SiteSummary}`** (`OpenLibrary(dir)`) : seule une bibliothèque
   inutilisable (library.yaml absent/invalide) est une erreur. `TopoSummary{Slug, Dir, Title, Subtitle, SiteSlugs, MTime, Err,
   Topo, Sectors, Routes}` existe **même si le topo est cassé** (`Err` ≠ nil, `Topo` nil ; titre et `sites:` lus sans validation) ;
@@ -878,6 +878,40 @@ périmètres d'aperçu n'ajoutent pas de page d'ouverture.
 Entrée de voie : `num - Nom` (gras italique) … pastille de cotation (fond = couleur
 de bande, texte blanc/noir selon contraste) ; description ; ouvreurs alignés à droite
 en italique ; filet de 1 pt de la couleur de bande.
+
+## Cache d'images (`internal/imgproc`)
+
+- **Emplacement** : `$TOPO_CACHE_DIR` s'il est défini, sinon `os.UserCacheDir()/topo/img` (`imgproc.DefaultDir`) ; partagé par
+  `topo build` (tous les topos, tous les `-o`) et `topo serve` (qui garde ses sorties dans `serve-<hash>/`). Sans dossier de
+  cache utilisateur, `build` retombe sur `<sortie>/.cache/img`, `serve` sur `serve-<hash>/img`. Le dossier est ouvert par
+  `safefs.OpenDir` (jamais un lien) et tout passe par `os.Root`.
+- **Clés** : `sha256(version de l'algorithme | sha256 du contenu | largeur demandée | qualité)` ; fichier
+  `<24 hexa>-<largeur>.jpg`. `algoVersion` s'incrémente dès que le calcul des pixels change. Écritures atomiques (`safefs.Create`
+  + renommage) : deux processus peuvent calculer la même variante, le dernier renommage gagne, jamais de fichier partiel.
+- **Index des sources** (`index.json` dans le cache) : par chemin absolu, sha256 + dimensions déjà contrôlées contre les
+  plafonds, repris seulement si taille, mtime **et ctime** n'ont pas bougé (le ctime ne se pose pas à la main ; pas
+  d'index sur les plateformes sans ctime). Un build à chaud ne hache ni ne sonde donc plus les sources, et ne rouvre pas
+  les variantes (leurs dimensions se déduisent de celles de la source). Écrit à `Close`/`Flush`, fusionné avec le disque.
+- **Cascade** : pour une image, la plus large variante vient de la source, chacune des autres de la précédente (en mémoire,
+  RGBA, sans repasser par du JPEG) : 2400 → 1600 → 800. Mesuré sur 3 photos réelles (3000 px) : SSIM direct/cascade
+  ≥ 0,9994, PSNR ≥ 49 dB (sous le bruit de JPEG q80). Le résultat ne dépend pas de ce qui est déjà en cache (une largeur
+  présente mais utile aux suivantes est recalculée sans être réécrite).
+- **Redimensionneur** : `xdraw.CatmullRom.NewScaler` mis en cache par jeu de dimensions (son tampon intermédiaire de
+  32 o × largeur × hauteur source, plusieurs centaines de Mo, n'est plus réalloué à chaque variante).
+- **Préchauffage** (`Cache.Warm`, `render.WarmImages`) : au début de `Render` (site, et PDF complet), toutes les sources
+  de `render.ImageSources` sont calculées en parallèle (`min(NumCPU, 8)` tâches) ; le rendu retrouve les variantes dans le
+  cache. Un `singleflight` maison regroupe les demandes identiques. Mémoire bornée : un budget (`BudgetBytes`, 1,25 Gio estimés
+  = bitmap + tampon du noyau + image réduite par calcul en cours ; un calcul plus gros passe seul) et
+  `debug.SetMemoryLimit(2 Gio)` dans `build` et `serve` (sauf `GOMEMLIMIT`). Une image illisible n'arrête pas le reste : le rendu
+  la signale à sa place.
+- **Purge** : à la fin de `build` et au démarrage de `serve`, au plus une fois par jour (`.purge`), suppression des
+  variantes non utilisées depuis 60 jours (`DefaultMaxAge`) puis des plus anciennes au-delà de 4 Gio (`DefaultMaxBytes`),
+  et des temporaires abandonnés depuis plus d'une heure. L'usage « touche » la variante (mtime, au plus une fois par mois).
+  Seuls les fichiers réguliers nommés comme une variante (ou `.topo-*.tmp`) sont supprimés, par `os.Root`. Supprimer le
+  dossier à la main est toujours sans danger.
+- **Copies vers la sortie** : `CopyTo` ne recopie pas un fichier identique (même taille, même mtime que la variante ; la copie
+  reçoit le mtime de la variante). `build/site/images` et `build/pdf/img` survivent à `ResetDirKeep` ; ce qui n'a pas été
+  produit par la génération est élagué ensuite (`safefs.Prune`).
 
 ## Site web statique
 

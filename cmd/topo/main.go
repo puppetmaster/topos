@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"time"
 	"unicode"
@@ -331,15 +332,23 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 	defaultOut := outDir == filepath.Join(t.Dir, "build")
 	// Un topo partagé peut contenir build/ (ou un sous-dossier) en lien symbolique :
 	// on refuse avant de supprimer ou d'écrire quoi que ce soit.
-	cacheDir := filepath.Join(outDir, ".cache", "img")
+	// cache d'images durable, hors du dossier de sortie (voir imgproc.DefaultDir) ;
+	// à défaut de dossier de cache utilisateur : <sortie>/.cache/img
+	cacheDir, err := imgproc.DefaultDir()
+	inOut := err != nil
+	if inOut {
+		cacheDir = filepath.Join(outDir, ".cache", "img")
+	}
 	if err := safefs.CheckOutputDir(t.Dir, outDir); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return err
 	}
-	if err := safefs.CheckOutputDir(outDir, cacheDir); err != nil {
-		return err
+	if inOut {
+		if err := safefs.CheckOutputDir(outDir, cacheDir); err != nil {
+			return err
+		}
 	}
 	for _, r := range []string{"site", "pdf"} {
 		if err := safefs.CheckOutputDir(outDir, filepath.Join(outDir, r)); err != nil {
@@ -356,7 +365,12 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 		}
 	}
 	cache := &imgproc.Cache{Dir: cacheDir}
-	defer func() { _ = cache.Close() }() // lecture seule côté cache à ce stade
+	defer func() {
+		if err := cache.Close(); err != nil { // enregistre l'index des sources
+			fmt.Fprintln(os.Stderr, "topo : cache d'images :", err)
+		}
+	}()
+	limitMemory()
 	logf := func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) }
 
 	var rs []render.Renderer
@@ -372,10 +386,25 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			return fmt.Errorf("%s : %w", r.Name(), err)
 		}
 	}
+	// purge légère (au plus une fois par jour) : sans conséquence si elle échoue
+	if res, ran, err := cache.AutoPurge(); err != nil {
+		fmt.Fprintln(os.Stderr, "topo : purge du cache d'images :", err)
+	} else if ran && res.Removed > 0 {
+		logf("cache d'images purgé : %s", res)
+	}
 	return nil
 }
 
+// limitMemory : la parallélisation des images garde de gros tampons ; le GC doit
+// serrer avant de gonfler (sauf si l'utilisateur a fixé GOMEMLIMIT).
+func limitMemory() {
+	if os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(2 << 30)
+	}
+}
+
 func cmdServe(args []string) error {
+	limitMemory()
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:8080", "adresse d'écoute")
 	doPDF := fs.Bool("pdf", false, "reconstruire aussi le PDF (servi sur /topo.pdf)")

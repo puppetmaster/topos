@@ -675,7 +675,11 @@ Les tâches courantes passent par [Task](https://taskfile.dev) (`task` pour la l
 | `task publish:rsync DEST=user@hote:/chemin` | publie le site sur un serveur (refuse `/`, les dossiers système et personnels, `.` et `..`) |
 | `task release VERSION=v0.1.0` | tag, binaires multi-plateformes, release GitHub |
 
-Images redimensionnées mises en cache dans `build/.cache`.
+Cache d'images : les redimensionnements sont mis en cache hors du dossier de sortie, dans le dossier de cache de
+l'utilisateur (`~/.cache/topo/img` sous Linux), partagé entre `build` et `serve` : un `-o` neuf ou un `rm -rf build` ne
+repart donc pas de zéro. `TOPO_CACHE_DIR=/chemin` choisit un autre dossier. Les images sont calculées en parallèle
+(jusqu'à 8 tâches, mémoire bornée). Purge automatique, au plus une fois par jour : variantes inutilisées depuis 60 jours,
+puis les plus anciennes au-delà de 4 Gio ; supprimer le dossier à la main est toujours sans danger.
 
 **Publier le site seul dans un dépôt public séparé.** `task publish:pages` ne pousse que le contenu de `build/site` (plus un `.nojekyll`) : un commit unique, sans historique, poussé en force sur la branche `PAGES_BRANCH` (défaut `gh-pages`, jamais `main`/`master`) du remote `PAGES_REMOTE` du dépôt du projet. Pour ne rien exposer des sources (YAML, photos d'origine, `.corbeille/`, `.bak`), ajoutez le dépôt public vide comme remote : `git remote add site git@github.com:moi/mon-topo-site.git`, puis `task publish:pages TOPO=mon-topo PAGES_REMOTE=site`, et activez GitHub Pages sur la branche `gh-pages`. Le commit est signé d'une identité neutre (`topo <topo@users.noreply.github.com>`), jamais de votre `user.name`/`user.email` ; pour une autre : `PAGES_AUTHOR_NAME=… PAGES_AUTHOR_EMAIL=… task publish:pages …`.
 
