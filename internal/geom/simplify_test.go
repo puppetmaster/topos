@@ -98,7 +98,11 @@ func checkSimplified(t *testing.T, name string, pts []Point, nodes []Node, must 
 
 func TestSimplifyRealRoute(t *testing.T) {
 	prev := len(voie13) + 1
-	for _, tol := range []float64{0.5, 1, 2, 3, 6, 12, 25} {
+	tols := []float64{0.5, 1, 2, 3, 6, 12, 25}
+	if testing.Short() {
+		tols = []float64{1, 6, 25} // -short : sous-ensemble ; la CI complète garde toute la série
+	}
+	for _, tol := range tols {
 		r := checkSimplified(t, "voie 13", voie13, nil, nil, w13, h13, tol)
 		t.Logf("tolérance %5.1f px : %d -> %d points, écart max %.2f", tol, len(voie13), len(r.Points), r.MaxErr)
 		if len(r.Points) > prev {
@@ -172,7 +176,11 @@ func TestSimplifyDegenerate(t *testing.T) {
 		a := float64(i) / 40 * 2 * math.Pi
 		loop = append(loop, Point{round4(0.5 + 0.2*math.Sin(a)), round4(0.5 + 0.15*math.Sin(2*a))})
 	}
-	for _, tol := range []float64{1, 4, 15} {
+	huitTols := []float64{1, 4, 15}
+	if testing.Short() {
+		huitTols = []float64{4}
+	}
+	for _, tol := range huitTols {
 		checkSimplified(t, "huit", loop, nil, nil, 1000, 800, tol)
 	}
 	// spirale serrée
@@ -207,13 +215,17 @@ func TestSimplifyScribble(t *testing.T) {
 	// 5000 points en marche aléatoire (pire cas : rien n'est lisse) : coût borné, tolérance annoncée tenue
 	x, y, seed := 0.5, 0.5, uint32(12345)
 	rnd := func() float64 { seed = seed*1664525 + 1013904223; return float64(seed>>8)/float64(1<<24) - 0.5 }
+	n, tols := 5000, []float64{0.3, 2, 40}
+	if testing.Short() {
+		n, tols = 1000, []float64{2} // -short : la CI complète garde le pire cas
+	}
 	var pts []Point
-	for i := 0; i < 5000; i++ {
+	for i := 0; i < n; i++ {
 		x = math.Min(0.99, math.Max(0.01, x+0.02*rnd()))
 		y = math.Min(0.99, math.Max(0.01, y+0.02*rnd()))
 		pts = append(pts, Point{round4(x), round4(y)})
 	}
-	for _, tol := range []float64{0.3, 2, 40} {
+	for _, tol := range tols {
 		r := Simplify(pts, nil, nil, 4638, 2982, tol)
 		if len(r.Points) > len(pts) || r.MaxErr > tol+1e-6 {
 			t.Errorf("tol %v : %d points, écart %.3f", tol, len(r.Points), r.MaxErr)
