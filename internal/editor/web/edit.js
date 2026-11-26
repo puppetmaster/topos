@@ -1710,57 +1710,6 @@ async function editorPage(site, slug) {
     return out;
   }
 
-  // Chemin du nom pour l'aperçu. Le serveur décale le tracé d'un cran perpendiculaire ; dans un coude serré, du côté
-  // intérieur, ce décalage se replie sur lui-même (boucle, demi-tour) et les lettres s'écrasent ou se chevauchent.
-  // L'éditeur nettoie donc la ligne reçue (aucune donnée modifiée) : demi-tours retirés, rééchantillonnage régulier,
-  // lissage sur ~2 corps de texte, puis prolongement droit des deux bouts pour que le dernier mot ne soit pas coupé.
-  function calmNamePath(d, fs) {
-    const nums = (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
-    let pts = [];
-    for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i], nums[i + 1]]);
-    if (pts.length < 4) return d;
-    // 1. demi-tours : on saute un point qui fait reculer par rapport à la direction d'ensemble locale
-    const kept = [pts[0]];
-    for (let i = 1; i < pts.length; i++) {
-      const a = kept[kept.length - 1], b = pts[i], ref = pts[Math.min(i + 3, pts.length - 1)], pa = kept.length > 1 ? kept[kept.length - 2] : null;
-      const vx = b[0] - a[0], vy = b[1] - a[1];
-      if (pa && vx * (a[0] - pa[0]) + vy * (a[1] - pa[1]) < 0) continue; // fait demi-tour sur le segment précédent
-      if (i < pts.length - 1 && vx * (ref[0] - a[0]) + vy * (ref[1] - a[1]) < 0) continue; // recule par rapport à la suite
-      kept.push(b);
-    }
-    if (kept.length < 3) return d;
-    pts = kept;
-    // 2. rééchantillonnage régulier (pas = 0,3 corps)
-    const step = Math.max(fs * 0.3, 1), cum = [0];
-    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    const total = cum[cum.length - 1];
-    if (total < step * 4) return d;
-    const m = Math.max(Math.round(total / step), 4), rs = [];
-    for (let k = 0, j = 1; k <= m; k++) {
-      const t = total * k / m;
-      while (j < pts.length - 1 && cum[j] < t) j++;
-      const f = cum[j] > cum[j - 1] ? (t - cum[j - 1]) / (cum[j] - cum[j - 1]) : 0;
-      rs.push([pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * f, pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * f]);
-    }
-    // 3. lissage (moyenne glissante sur ~2 corps, bouts fixes), deux passes
-    const win = Math.max(1, Math.round(fs * 1.0 / (total / m)));
-    let sm = rs;
-    for (let pass = 0; pass < 2; pass++) {
-      sm = sm.map((q, i) => {
-        if (i === 0 || i === sm.length - 1) return q;
-        const w = Math.min(win, i, sm.length - 1 - i);
-        let x = 0, y = 0;
-        for (let u = -w; u <= w; u++) { x += sm[i + u][0]; y += sm[i + u][1]; }
-        return [x / (2 * w + 1), y / (2 * w + 1)];
-      });
-    }
-    // 4. prolongement droit des deux bouts (12 % de la longueur chacun)
-    const ext = total * 0.12, ends = [[sm[0], sm[Math.min(2, sm.length - 1)]], [sm[sm.length - 1], sm[Math.max(sm.length - 3, 0)]]];
-    const mk = ([e, n]) => { const l = Math.hypot(e[0] - n[0], e[1] - n[1]) || 1; return [e[0] + (e[0] - n[0]) / l * ext, e[1] + (e[1] - n[1]) / l * ext]; };
-    sm = [mk(ends[0]), ...sm, mk(ends[1])];
-    return 'M' + sm.map(q => q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' L');
-  }
-
   // Pastilles de l'aperçu : taille minimale lisible (rayon 9 px écran, ce qui vaut ~0,8 de la taille normale) et, quand deux
   // pastilles se chevauchent (photo petite : téléphone, zoom faible), la seconde est décalée au plus près, avec un petit
   // fil vers la vraie position. Affichage seulement : les positions enregistrées (line.label) ne changent jamais.
@@ -1853,12 +1802,13 @@ async function editorPage(site, slug) {
             'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
           }, r.grade || '?')));
       }
-      // nom écrit le long du tracé : textPath sur la ligne de base calculée par le serveur
+      // nom écrit le long du tracé : textPath sur la ligne de base calculée par le serveur (même chemin que le PDF et la page web :
+      // écart borné dans les coudes, lissé, bouts prolongés ; geom.OffsetAlongOpts)
       const ng = l.name && layout.get(String(r.id));
       if (ng && ng.name_path && r.name) {
         const fs = Math.max(0.0175 * S.W * (ng.name_scale || 1), 11 * k), pid = 'ename-' + r.id;
         tags.push(sv('g', { class: 'ntag', 'data-ntag': r.id, opacity: dim ? 0.4 : 1 },
-          sv('path', { id: pid, d: calmNamePath(ng.name_path, fs), fill: 'none', stroke: 'none' }),
+          sv('path', { id: pid, d: ng.name_path, fill: 'none', stroke: 'none' }),
           sv('text', {
             fill: col, stroke: '#fff', 'stroke-width': 0.22 * fs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
           }, sv('textPath', { href: '#' + pid, startOffset: '50%', 'text-anchor': 'middle' }, r.name))));

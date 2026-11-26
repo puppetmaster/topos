@@ -81,3 +81,83 @@ func TestOffsetAlongClampedAndEmpty(t *testing.T) {
 		t.Error("attendu nil")
 	}
 }
+
+// parallèle repliée ? un point dont le sens s'inverse par rapport au précédent
+// (par rapport à la direction d'ensemble locale) trahit une boucle.
+func foldedPath(path []Point, aspect float64) bool {
+	for i := 2; i < len(path); i++ {
+		ax, ay := path[i-1].X-path[i-2].X, (path[i-1].Y-path[i-2].Y)/aspect
+		bx, by := path[i].X-path[i-1].X, (path[i].Y-path[i-1].Y)/aspect
+		if ax*bx+ay*by < 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func TestOffsetAlongTightBend(t *testing.T) {
+	const aspect = 1.0
+	// coude à angle droit très serré, écart plus grand que le rayon
+	segs := lineSegs([]Point{{0.3, 0.9}, {0.3, 0.52}, {0.34, 0.5}, {0.7, 0.5}}, aspect)
+	for _, off := range []float64{0.04, -0.04} {
+		path := OffsetAlongOpts(segs, aspect, 0.5, off, 0.5, OffsetOpts{Smooth: 0.04, MinLen: 0.5})
+		if len(path) < 4 {
+			t.Fatalf("off %v : trop peu de points", off)
+		}
+		if foldedPath(path, aspect) {
+			t.Errorf("off %v : parallèle repliée", off)
+		}
+		for _, p := range path {
+			if math.IsNaN(p.X) || math.IsNaN(p.Y) {
+				t.Fatalf("NaN")
+			}
+		}
+	}
+	// sans nettoyage de lissage, l'écart borné suffit à éviter le repli
+	if foldedPath(OffsetAlong(segs, aspect, 0.5, 0.04, 0.5), aspect) {
+		t.Error("OffsetAlong replié à l'intérieur du coude")
+	}
+}
+
+func TestOffsetAlongHairpin(t *testing.T) {
+	const aspect = 1.0
+	segs := lineSegs([]Point{{0.4, 0.9}, {0.4, 0.3}, {0.43, 0.3}, {0.43, 0.9}}, aspect)
+	for _, off := range []float64{0.03, -0.03} {
+		path := OffsetAlongOpts(segs, aspect, 0.5, off, 0.6, OffsetOpts{Smooth: 0.04, MinLen: 0.6})
+		if len(path) < 2 || foldedPath(path, aspect) {
+			t.Errorf("off %v : demi-tour mal géré (%d points)", off, len(path))
+		}
+		if pathLen(path) < 0.6-1e-9 {
+			t.Errorf("off %v : chemin plus court que le texte : %v", off, pathLen(path))
+		}
+	}
+}
+
+func TestOffsetAlongStraightUnchangedByOpts(t *testing.T) {
+	const aspect = 0.75
+	segs := lineSegs([]Point{{0.5, 0.9}, {0.55, 0.1}}, aspect)
+	a := OffsetAlong(segs, aspect, 0.5, 0.02, 0.3)
+	b := OffsetAlongOpts(segs, aspect, 0.5, 0.02, 0.3, OffsetOpts{Smooth: 0.04, MinLen: 0.3})
+	if len(a) != len(b) {
+		t.Fatalf("%d != %d points", len(a), len(b))
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			t.Fatalf("point %d : %v != %v", i, a[i], b[i])
+		}
+	}
+}
+
+func TestOffsetAlongShortPathExtended(t *testing.T) {
+	segs := lineSegs([]Point{{0.5, 0.9}, {0.5, 0.8}}, 1)
+	p := OffsetAlongOpts(segs, 1, 0.5, 0.01, 1, OffsetOpts{MinLen: 0.3})
+	if l := pathLen(p); l < 0.3-1e-9 {
+		t.Errorf("longueur %v < 0.3", l)
+	}
+	// prolongement droit, dans l'axe
+	for _, q := range p {
+		if math.Abs(q.X-0.49) > 1e-9 {
+			t.Fatalf("x = %v", q.X)
+		}
+	}
+}

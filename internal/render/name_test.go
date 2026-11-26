@@ -155,3 +155,57 @@ func TestLayoutNameBigShrinksToFit(t *testing.T) {
 		t.Errorf("échelle = %v (facteur %v)", g.NameScale, g.NameFactor)
 	}
 }
+
+// pas de repli : aucun segment ne repart en arrière par rapport au précédent
+func nameFolded(path []geom.Point, aspect float64) bool {
+	for i := 2; i < len(path); i++ {
+		ax, ay := path[i-1].X-path[i-2].X, (path[i-1].Y-path[i-2].Y)/aspect
+		bx, by := path[i].X-path[i-1].X, (path[i].Y-path[i-1].Y)/aspect
+		if ax*bx+ay*by < 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func nameLenA(path []geom.Point, aspect float64) float64 {
+	var l float64
+	for i := 1; i < len(path); i++ {
+		l += math.Hypot(path[i].X-path[i-1].X, (path[i].Y-path[i-1].Y)/aspect)
+	}
+	return l
+}
+
+func TestLayoutNameTightBendAndHairpin(t *testing.T) {
+	for name, pts := range map[string][][2]float64{
+		"coude serré": {{0.3, 0.9}, {0.3, 0.55}, {0.33, 0.5}, {0.7, 0.48}},
+		"demi-tour":   {{0.4, 0.9}, {0.4, 0.3}, {0.43, 0.3}, {0.43, 0.9}},
+	} {
+		for _, side := range []string{"left", "right", "on"} {
+			g := Layout([]LineInput{{Points: pts, NameText: "Génération Edlinger", NameAt: 0.5, NameSide: side}}, 1.5, Scales{})[0]
+			if len(g.NamePath) < 2 || nameFolded(g.NamePath, 1.5) {
+				t.Errorf("%s/%s : chemin du nom replié (%d points)", name, side, len(g.NamePath))
+			}
+			if l, want := nameLenA(g.NamePath, 1.5), 19*nameCharWidth*g.NameScale; l < want {
+				t.Errorf("%s/%s : chemin plus court que le texte : %.4f < %.4f", name, side, l, want)
+			}
+		}
+	}
+}
+
+// un tracé droit n'est pas modifié par le nettoyage : même chemin que la parallèle brute
+func TestLayoutNameStraightUnchanged(t *testing.T) {
+	pts := [][2]float64{{0.5, 0.9}, {0.52, 0.1}}
+	g := Layout([]LineInput{{Points: pts, NameText: "La TD-", NameAt: 0.6, NameSide: "left"}}, 1.3, Scales{})[0]
+	segs := g.Segs
+	pathLen := math.Min(6*nameCharWidth*1.25, geom.Length(segs, 1.3))
+	raw := geom.OffsetAlong(segs, 1.3, 0.6, nameGap, pathLen)
+	if len(raw) != len(g.NamePath) {
+		t.Fatalf("%d points au lieu de %d", len(g.NamePath), len(raw))
+	}
+	for i := range raw { // sens inversé ? non : le tracé monte, pas de retournement
+		if raw[i] != g.NamePath[i] {
+			t.Fatalf("point %d : %v != %v", i, g.NamePath[i], raw[i])
+		}
+	}
+}

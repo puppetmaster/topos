@@ -101,7 +101,9 @@ func nameAlong(lv *LineView, in LineInput, aspect, factor float64) []box {
 			off = gap + cap
 		}
 	}
-	path := geom.OffsetAlong(lv.Segs, aspect, at, off, pathLen)
+	// parallèle nettoyée : écart borné dans les coudes serrés, lissage sur ~2 corps,
+	// bouts prolongés si le texte déborde (le tracé droit reste inchangé)
+	path := geom.OffsetAlongOpts(lv.Segs, aspect, at, off, pathLen, geom.OffsetOpts{Smooth: 2 * fs, MinRadius: 2.5 * fs, MinLen: textLen * namePad})
 	if len(path) < 2 {
 		return nil
 	}
