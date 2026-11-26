@@ -26,6 +26,7 @@ import (
 	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/render"
 	"github.com/puppetmaster/topos/internal/safefs"
 )
 
@@ -88,6 +89,9 @@ type Server struct {
 	subs  map[chan string]struct{}
 
 	prev previewState // aperçu PDF du brouillon (voir preview_api.go)
+	// renderPDF : moteur du PDF complet (typst par défaut ; remplaçable dans les tests)
+	renderPDF func(ctx context.Context, rc *render.Context) error
+	bg        context.Context // vit autant que Serve : les constructions du PDF à la demande n'appartiennent pas à une requête
 
 	allowedHosts map[string]bool // éditeur : jamais de requête avec un autre Host
 	previewHosts map[string]bool // aperçu : idem
@@ -239,6 +243,7 @@ func Serve(ctx context.Context, opts Options) error {
 	}
 	runCtx, cancelRun := context.WithCancel(ctx)
 	defer cancelRun()
+	s.bg = runCtx
 	ln, err := net.Listen("tcp", opts.Addr)
 	if err != nil {
 		return err
@@ -495,6 +500,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST "+p+"/simplify", jsonOnly(sc((*scope).handleSimplify)))
 		mux.HandleFunc("GET "+p+"/grade", sc((*scope).handleGrade))
 		mux.HandleFunc("POST "+p+"/preview", jsonOnly(sc((*scope).handlePreview)))
+		mux.HandleFunc("POST "+p+"/pdf", jsonOnly(sc((*scope).handlePDFBuild)))
 	}
 	// médias : confinés au dossier d'un site, ou d'un topo (jamais l'un dans l'autre) ;
 	// topo autonome : tout son dossier

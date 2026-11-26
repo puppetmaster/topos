@@ -319,7 +319,38 @@
     }
   }
 } else if show-front {
-  align(center + horizon, text(font: f-title, size: 60pt, data.title))
+  // Couverture générée (aucune image de couverture) : fond = panorama ou mosaïque de photos du topo,
+  // sinon aplat de la couleur d'accent ; titre, sous-titre, auteurs et date sur un cartouche lisible.
+  let art = data.at("cover_art", default: ())
+  let tile(a) = image(a.file, width: 100%, height: 100%, fit: "cover")
+  let g = 1.2mm
+  if art.len() == 0 {
+    block(width: pw, height: ph, fill: c-accent)
+  } else if art.len() == 1 {
+    block(width: pw, height: ph, clip: true, tile(art.at(0)))
+  } else if art.len() == 2 {
+    block(width: pw, height: ph, grid(columns: if land { (1fr, 1fr) } else { (1fr,) }, rows: if land { (ph,) } else { (ph / 2 - g / 2, ph / 2 - g / 2) },
+      gutter: g, ..art.map(tile)))
+  } else if art.len() == 3 {
+    block(width: pw, height: ph, grid(columns: (1.4fr, 1fr), rows: (ph / 2 - g / 2, ph / 2 - g / 2), gutter: g,
+      grid.cell(rowspan: 2, tile(art.at(0))), tile(art.at(1)), tile(art.at(2))))
+  } else {
+    block(width: pw, height: ph, grid(columns: (1fr, 1fr), rows: (ph / 2 - g / 2, ph / 2 - g / 2), gutter: g, ..art.map(tile)))
+  }
+  if art.len() > 0 { place(top + left, rect(width: pw, height: ph, fill: black.transparentize(62%))) }
+  let by = data.authors.filter(a => a.role == "Auteur").map(a => a.names.join(", ")).join(", ")
+  place(center + horizon, block(width: calc.min(pw * 0.78, 190mm), fill: rgb(data.colors.background),
+    radius: 5mm * k, inset: (x: 14mm * k, y: 12mm * k), {
+      set align(center)
+      line(length: 100%, stroke: 1.2pt + c-accent)
+      v(7mm * k)
+      text(font: f-title, weight: "bold", size: 42pt * k, data.title)
+      if data.subtitle != "" { v(3mm * k); text(font: f-title, size: 17pt * k, fill: c-muted, style: "italic", data.subtitle) }
+      if by != "" { v(7mm * k); text(size: 12pt * k, by) }
+      if data.date != "" { v(6mm * k); box(fill: c-badge, radius: 10mm, inset: (x: 5mm * k, y: 1.8mm * k), text(font: f-title, size: 12pt * k, fill: white, data.date)) }
+      v(7mm * k)
+      line(length: 100%, stroke: 1.2pt + c-accent)
+    }))
 }
 
 // ---- pages courantes -------------------------------------------------------
@@ -334,7 +365,8 @@
 #if show-front { context {
   let head = {
     warn-top(data.at("warnings", default: ()), cw)
-    title-rule(L.topo_of + " " + data.title, size: 18pt)
+    // pas de préfixe quand le titre commence déjà par « Topo » ou « Topos » (« Topos du pays Beaunois »)
+    title-rule(if data.title.contains(regex("(?i)^\\s*topos?\\b")) { data.title } else { L.topo_of + " " + data.title }, size: 18pt)
     if data.subtitle != "" { align(center, text(size: 9pt * k, fill: c-muted, style: "italic", data.subtitle)) }
     v(4mm * k)
     align(center, block(width: 88%, text(size: 9pt * k, style: "italic", md(data.intro))))
@@ -417,7 +449,8 @@
       v(5mm)
       if multi {
         for st in sites {
-          block(breakable: false, below: 2.5mm, site-heading(st))
+          // sticky : le nom d'un site ne reste jamais seul en bas de page, sans ses premiers secteurs
+          block(sticky: true, breakable: false, below: 2.5mm, site-heading(st))
           for sec in site-sectors(st) { sector-row(sec) }
           v(2mm)
         }
@@ -612,7 +645,7 @@
   if multi {
     // un index par site : un nom de voie reste proche de son site
     for st in sites {
-      block(breakable: false, below: 2mm, text(font: f-title, weight: "bold", size: 12pt * k, st.name))
+      block(sticky: true, breakable: false, below: 2mm, text(font: f-title, weight: "bold", size: 12pt * k, st.name))
       columns(3, gutter: 7mm, for e in data.index.filter(e => e.at("site", default: "") == st.slug) { index-entry(e) })
       v(3mm)
     }

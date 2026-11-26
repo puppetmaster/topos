@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/puppetmaster/topos/internal/model"
@@ -63,6 +64,25 @@ type topoView struct {
 
 	pdfMu   sync.Mutex
 	pdfPath string
+	// PDF à la demande : invGen compte les invalidations (toute écriture, tout changement de
+	// fichier) ; pdfFor est la valeur d'invGen à laquelle pdfPath a été construit (sous mu).
+	// pdfPath n'est à jour que si pdfFor == invGen. flight : construction en cours.
+	invGen atomic.Int64
+	pdfFor int64
+	flight *pdfFlight
+}
+
+// pdfFlight : une construction du PDF en cours ; les demandes simultanées l'attendent.
+type pdfFlight struct {
+	done chan struct{}
+	err  error
+}
+
+// pdfFresh : le PDF construit correspond aux fichiers actuels.
+func (v *topoView) pdfFresh() bool {
+	v.mu.RLock()
+	defer v.mu.RUnlock()
+	return v.pdfPath != "" && v.pdfFor == v.invGen.Load()
 }
 
 // themeDate : date du fichier du thème local d'où vient le thème chargé (0 : aucun).
@@ -91,6 +111,7 @@ func (v *topoView) setThemeText(t theme.Text) {
 // aperçu en cours peut encore le lire (les enregistrements automatiques invalident
 // souvent) ; ses descripteurs (os.Root) sont rendus quand plus rien ne l'utilise.
 func (v *topoView) invalidate() {
+	v.invGen.Add(1)
 	v.loadMu.Lock()
 	v.cachedTopo, v.cachedTheme = nil, nil
 	v.loadMu.Unlock()
@@ -534,17 +555,18 @@ func (s *Server) rebuildSite(ctx context.Context, v *topoView) error {
 	return nil
 }
 
-func (s *Server) rebuildPDF(ctx context.Context, v *topoView) {
+func (s *Server) rebuildPDF(ctx context.Context, v *topoView) error {
 	v.pdfMu.Lock()
 	defer v.pdfMu.Unlock()
+	gen := v.invGen.Load() // avant le chargement : une écriture survenue ensuite rend ce PDF obsolète
 	t, th, err := s.loadView(v)
 	if err != nil {
-		return
+		return err
 	}
 	v.loadMu.Lock()
 	defer v.loadMu.Unlock()
 	if issues := previewIssues(t); len(issues) > 0 {
-		return
+		return fmt.Errorf("topo invalide : %s", issues[0])
 	}
 	rc := &render.Context{
 		Topo: t, Theme: th, OutDir: filepath.Join(s.cacheDir, "pdf-"+v.key),
@@ -554,17 +576,64 @@ func (s *Server) rebuildPDF(ctx context.Context, v *topoView) {
 	start := time.Now()
 	if err := safefs.Adopt(rc.OutDir); err != nil {
 		s.logf("PDF : %v", err)
-		return
+		return err
 	}
-	if err := (pdf.Renderer{}).Render(ctx, rc); err != nil {
+	renderFn := s.renderPDF
+	if renderFn == nil {
+		renderFn = (pdf.Renderer{}).Render
+	}
+	if err := renderFn(ctx, rc); err != nil {
 		s.logf("PDF de %s : %v", v.key, err)
-		return
+		return err
 	}
 	v.mu.Lock()
 	v.pdfPath = filepath.Join(rc.OutDir, t.Slug+".pdf")
+	v.pdfFor = gen
 	v.mu.Unlock()
 	s.logf("PDF de %s reconstruit en %s", v.key, time.Since(start).Round(time.Millisecond))
+	return nil
 }
+
+// ensurePDF garantit un PDF à jour pour la vue : le renvoie tel quel s'il l'est, sinon le
+// construit (rebuildPDF, le même moteur que --pdf) ou attend la construction déjà en cours
+// (une seule par topo). La construction ne dépend pas de la requête : un client qui se
+// déconnecte n'interrompt pas ceux qui attendent le même PDF.
+func (s *Server) ensurePDF(ctx context.Context, v *topoView) error {
+	for range 3 { // une écriture pendant la construction la rend obsolète : on recommence
+		if v.pdfFresh() {
+			return nil
+		}
+		v.mu.Lock()
+		f := v.flight
+		if f == nil {
+			f = &pdfFlight{done: make(chan struct{})}
+			v.flight = f
+			bg := s.bg
+			if bg == nil {
+				bg = context.Background()
+			}
+			go func() {
+				f.err = s.rebuildPDF(bg, v)
+				v.mu.Lock()
+				v.flight = nil
+				v.mu.Unlock()
+				close(f.done)
+			}()
+		}
+		v.mu.Unlock()
+		select {
+		case <-f.done:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		if f.err != nil {
+			return f.err
+		}
+	}
+	return errPDFChanging
+}
+
+var errPDFChanging = errors.New("les fichiers ont changé pendant la construction du PDF : réessayez")
 
 func (s *Server) buildLoop(ctx context.Context) {
 	for {
@@ -626,7 +695,7 @@ func (s *Server) buildLoop(ctx context.Context) {
 				s.logf("construction de %s : %v", key, err)
 			}
 			if s.opts.PDF && bctx.Err() == nil {
-				s.rebuildPDF(bctx, v)
+				_ = s.rebuildPDF(bctx, v)
 			}
 		}
 		close(stop)
@@ -1017,11 +1086,12 @@ func (s *Server) handlePDF(w http.ResponseWriter, r *http.Request) {
 	v.mu.RLock()
 	p, wanted := v.pdfPath, v.wanted
 	v.mu.RUnlock()
-	if p == "" {
+	// sans --pdf, rien ne tient le PDF à jour : un PDF obsolète n'est jamais servi comme à jour
+	if p == "" || (!s.opts.PDF && !v.pdfFresh()) {
 		if s.opts.PDF && !wanted {
 			s.requestBuild(v)
 		}
-		msg := "PDF non disponible (lancez `topo serve --pdf`, typst requis)."
+		msg := "PDF absent ou obsolète : demandez-le depuis l'éditeur (Aperçu ▾, « PDF complet »)."
 		if s.opts.PDF {
 			msg = "PDF en cours de construction : rechargez dans un instant."
 		}

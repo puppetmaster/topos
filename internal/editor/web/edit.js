@@ -215,15 +215,44 @@ const redoBtn = fn => ibtn('↷', 'Rétablir', { c: 'c0', title: 'Rétablir (Ctr
 // o : { active ('topos' | 'sites'), guard, controls[], status, undo, redo, web (chemin sur la page web du topo ; défaut « / »
 // quand la page a un topo ; null : aucun lien), pv (aperçu PDF attaché : voir PV.attach), sector (aide du secteur),
 // previewItems (entrées ajoutées au menu Aperçu), crumbs, crumbExtra, tabs, tabsLabel }.
+// PDF complet du topo. Avec --pdf, le serveur le tient à jour : on l'ouvre. Sinon il est construit à la demande
+// (POST /api/pdf, 10 à 30 s) ; une seule construction à la fois, un deuxième clic attend la même.
+const fullPDFAvailable = () => !!(topo && CTX.topo && (topo.pdf || topo.typst));
+let pdfRun = null;
+function fullPDF() {
+  // l'onglet s'ouvre tout de suite (un clic ; après la construction le navigateur pourrait bloquer l'ouverture)
+  const tab = window.open('', '_blank');
+  const say = msg => { try { if (tab) { tab.document.title = 'PDF'; tab.document.body.textContent = msg; } } catch (e) { /* onglet fermé */ } };
+  if (topo.pdf) {
+    if (tab) { tab.opener = null; tab.location.href = previewURL('/topo.pdf'); }
+    return Promise.resolve();
+  }
+  if (tab) tab.opener = null;
+  say('Construction du PDF…');
+  if (!pdfRun) {
+    const t0 = Date.now();
+    const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, 'Construction du PDF… 0 s'));
+    document.body.append(bar);
+    const tick = setInterval(() => { bar.lastChild.textContent = 'Construction du PDF… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
+    pdfRun = api('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .finally(() => { clearInterval(tick); bar.remove(); pdfRun = null; });
+  }
+  return pdfRun.then(res => {
+    if (tab && !tab.closed) tab.location.href = previewURL(res.url); else window.open(previewURL(res.url), '_blank', 'noopener');
+  }, e => {
+    try { if (tab) tab.close(); } catch (x) { /* ignoré */ }
+    toast('PDF : ' + e.message, 'err');
+  });
+}
 function previewMenu(o, web) {
   const items = () => [
     o.pv ? { label: PV.isOpen() ? 'Masquer l\'aperçu PDF' : 'Aperçu PDF à côté de la page', note: 'raccourci : P', onclick: () => PV.toggle() } : null,
     web == null ? null : { label: 'Voir la page web', note: 'dans un nouvel onglet', onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
-    topo && topo.pdf && CTX.topo ? { label: 'Télécharger le PDF', onclick: () => window.open(previewURL('/topo.pdf'), '_blank', 'noopener') } : null,
+    fullPDFAvailable() ? { label: 'PDF complet', note: topo.pdf ? 'toutes les pages' : 'construit à la demande', onclick: () => fullPDF() } : null,
     ...(o.previewItems ? ['-', ...o.previewItems()] : []),
   ].filter(Boolean);
   if (!items().length) return null;
-  return h('span', { class: 'kebabbox' }, kebab('Aperçu', items, { text: 'Aperçu ▾', cls: 'btn ib previewbtn', title: 'Voir le résultat : aperçu PDF, page web, PDF' }));
+  return h('span', { class: 'kebabbox' }, kebab('Aperçu', items, { text: 'Aperçu ▾', cls: 'btn ib previewbtn', title: 'Voir le résultat : aperçu PDF, page web, PDF complet' }));
 }
 function appHeader(o) {
   helpSector = !!o.sector;

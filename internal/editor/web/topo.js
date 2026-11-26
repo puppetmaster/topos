@@ -345,15 +345,31 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       h('p', { class: 'note' }, (topo.inLibrary ? 'Les sites sont partagés entre topos : ' : 'Ce topo a plusieurs sites : ') + 'la position (latitude, longitude), le panorama, la description et l\'accès de chaque site se règlent sur sa page' + (topo.inLibrary ? ' (le changement vaut dans tous les topos qui utilisent le site).' : '.')),
       h('ul', { class: 'sitelinks' }, topo.sites.map(st => h('li', null, h('a', { href: siteURL(st.slug), onclick: ev => { if (!guard(siteURL(st.slug))) ev.preventDefault(); } }, st.name)))));
   }
+  let coverOwn = null, coverStash = null; // coverOwn : choix « Mon image » avant d'avoir choisi le fichier
   function imagesCard() {
     el.images = mount(() => {
-      const ct = h('input', { type: 'checkbox', checked: F.coverTitle, disabled: F.cover === '', onchange: () => { F.coverTitle = ct.checked; changed(true); } });
+      // Couverture : générée (titre, auteurs, date sur une mosaïque de photos du topo, son panorama ou un aplat de la couleur
+      // d'accent) ou image fournie ; « l'image contient déjà le titre » = cover_title: false.
+      const own = coverOwn || F.cover !== '';
+      const ct = h('input', { type: 'checkbox', checked: !F.coverTitle, onchange: () => { F.coverTitle = !ct.checked; changed(true); } });
+      const mode = (value, label, hint) => {
+        const r = h('input', { type: 'radio', name: 'covermode', checked: own === value, onchange: () => {
+          coverOwn = value;
+          if (!value) { coverStash = { path: F.cover, url: F.coverURL }; F.cover = ''; F.coverURL = ''; F.coverTitle = true; }
+          else if (coverStash && coverStash.path) { F.cover = coverStash.path; F.coverURL = coverStash.url; }
+          changed(true); el.images.update();
+        } });
+        return h('label', { class: 'chk' }, r, ' ', h('strong', null, label), ' ', h('span', { class: 'note' }, hint));
+      };
       const cap = h('input', { type: 'text', value: F.panoCaption, maxlength: lim.caption, disabled: F.panoImage === '', placeholder: 'Légende du panorama', autocomplete: 'off', 'aria-label': 'Légende du panorama',
         oninput: () => { F.panoCaption = cap.value; changed(); } });
       return [
-        imageRow('cover', 'cover', 'coverURL', 'Couverture'),
-        h('label', { class: 'chk' }, ct, ' Superposer le titre et les auteurs à la couverture'),
-        h('p', { class: 'note' }, 'À décocher si l\'image de couverture contient déjà son titre.'),
+        h('div', { role: 'radiogroup', 'aria-label': 'Couverture du PDF' },
+          mode(false, 'Couverture générée', ': titre, sous-titre, auteurs et date sur une mosaïque de vos photos (ou le panorama).'),
+          mode(true, 'Mon image', ': une image de couverture à vous.')),
+        own ? imageRow('cover', 'cover', 'coverURL', 'Image de couverture') : null,
+        own ? h('label', { class: 'chk' }, ct, ' L\'image contient déjà le titre (ne pas le superposer)') : null,
+        own && F.cover === '' ? h('p', { class: 'note warn' }, 'Aucune image choisie : le PDF utilise la couverture générée.') : null,
         h('hr'),
         imageRow('panorama', 'panoImage', 'panoURL', meta.multi ? 'Panorama du topo' : 'Panorama'),
         fld('Légende', cap),

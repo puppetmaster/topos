@@ -64,7 +64,7 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   seule), de sorte que l'on voit d'un coup d'œil dans quel topo, quel site ou quel secteur on est.
 - **En-tête commun** (toutes les pages, toujours dans le même ordre) : marque, navigation, état d'enregistrement
   (« Enregistré » / « Enregistrement… » / « Non enregistré : raison »), Annuler / Rétablir (icônes, infobulle),
-  **Aperçu ▾** (menu : aperçu PDF à côté de la page, page web, PDF avec `--pdf`, et « Avec le topo … » seulement quand
+  **Aperçu ▾** (menu : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
   plusieurs topos utilisent le site) et « ? » (aide : 8 lignes essentielles, « Tous les raccourcis » replié). **Il n'y a
   plus de bouton Enregistrer** : voir « Enregistrement automatique ». Sur un secteur, le sélecteur de secteur est dans le fil
   d'Ariane (avec la page du site et les autres sites).
@@ -370,7 +370,8 @@ mon-topo/
   sites/<slug>/images/            (une image peut aussi rester dans images/ du topo : tout reste dans le dossier du topo)
 ```
 - `topo.yaml` : titre, cotation (`french|uiaa|yds|font`), thème, couverture, panorama (vue générale du topo), crédits,
-  licence, `cover_title: false` si l'image de couverture contient déjà son titre ; `sites: [bouilland, autre]`
+  licence, `cover_title: false` si l'image de couverture contient déjà son titre ; sans `cover:`, le PDF a une couverture générée
+  (titre, sous-titre, auteurs, date sur une mosaïque de photos du topo, sinon son panorama, sinon un aplat de la couleur d'accent) ; `sites: [bouilland, autre]`
   (facultatif) donne l'ordre des sites, sinon ordre alphabétique des dossiers de `sites/` qui contiennent un `site.yaml`.
   `location:` et `sectors:` n'y sont **pas** permis (ils sont dans `site.yaml`).
 - `sites/<slug>/site.yaml` : `name`, `description` (Markdown), `approach` (accès), `location: {lat, lon}` (lien carte),
@@ -570,6 +571,7 @@ Modèle : outil mono-utilisateur local ; les topos et thèmes reçus (git, zip) 
 - Noms de fichiers : les noms réservés de Windows (`CON`, `NUL`, `COM1`…, avec ou sans extension) et les noms se terminant par un point ou une espace sont refusés dans les chemins du topo, sur toutes les plateformes.
 - Liens Markdown : sur le site, les liens relatifs, les ancres (`#id`) et les adresses `http`, `https`, `mailto` sont conservés ; tout autre schéma (`javascript:`, `data:`, `file:`…) et les liens `//hôte` sont remplacés par leur texte. Dans le PDF, seuls les liens absolus `http`, `https`, `mailto` sont actifs (un lien relatif n'a pas de cible sur papier : il reste du texte).
 - `topo serve` écoute sur `127.0.0.1` par défaut. Avec `--addr` non-loopback, un **jeton d'accès** aléatoire est généré et affiché dans l'URL de démarrage (`?token=…`, mis en cookie à la première visite) ; l'en-tête `Host` doit correspondre (`--allow-host` pour d'autres noms) ; le cookie (`topo_token_<port>`, HttpOnly, SameSite=Strict) est propre à chaque port. Les écritures exigent une `Origin` identique à celle de l'éditeur, et les pages web (autre port, donc autre origine, en lecture seule) n'exposent pas l'API.
+- **PDF complet à la demande** (`POST /api/pdf`, entrée « PDF complet » du menu Aperçu ; sans `--pdf`) : construit le PDF de ce topo avec le moteur de `--pdf` (une construction à la fois par topo, les demandes simultanées l'attendent), puis le PDF est servi en lecture seule sur le port des pages web. Mêmes contrôles que les écritures ; un PDF devenu obsolète (fichiers modifiés depuis) est reconstruit, jamais servi comme à jour ; erreurs typst sans chemin absolu. L'« Aperçu PDF » d'un topo ne montre que les premières pages.
 - **Aperçu PDF** (`POST /api/preview`, `GET /api/preview/<id>/p-N.png`) : mêmes contrôles que les écritures (`Host`, jeton, `Origin`, `application/json`) ; brouillon limité à 2 Mio, au plus 40 demandes par 10 s, un seul rendu à la fois ; aucune écriture dans le topo (le brouillon est calculé et chargé en mémoire) ; les images vont dans un dossier par requête du cache du serveur (4 conservés, tous supprimés à l'arrêt), lues par `os.Root` avec un nom contrôlé par expression régulière.
 - Typst est lancé avec un délai maximal (5 min, `--typst-timeout` ou `TOPO_TYPST_TIMEOUT`) et sans dossier de paquets ; il n'a pas d'option hors ligne, le réseau lui est coupé par un proxy factice.
 - Le site généré porte une CSP (`script-src 'self'`).

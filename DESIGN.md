@@ -1088,3 +1088,16 @@ topo serve [dir] [--addr]       éditeur + aperçu (phase 2) ; topo autonome seu
   implémentant l'interface `System`.
 - **Sorties** : `render.Renderer { Name() string; Render(ctx, *model.Topo, outDir) error }`
   — un futur rendu (EPUB, JSON public, carte…) s'ajoute sans toucher au reste.
+
+
+### PDF complet à la demande, couverture générée
+
+- `POST /api/pdf` (et `/api/t/<topo>/pdf`, JSON seulement) : `ensurePDF` (views.go) renvoie le PDF s'il est à jour, sinon lance
+  `rebuildPDF` (le moteur de `--pdf`) ou attend la construction déjà en cours (`topoView.flight`, une par topo, détachée de la
+  requête). Péremption : `topoView.invGen` compte les invalidations, `pdfFor` est le compteur du PDF construit ; sans `--pdf`,
+  `handlePDF` ne sert qu'un PDF à jour (404 sinon). Réponse `{url, ms}` ; erreurs : 422 (typst), 501 (typst absent), 409 (fichiers
+  modifiés pendant la construction, après 3 essais). `/api/topo` expose `typst`.
+- Couverture : sans `cover:`, `data.json` porte `cover_art` (mosaïque de 3-4 premières photos de secteurs différents, sinon
+  panorama, sinon rien : aplat) ; `topo.typ` dessine le fond, un voile et un cartouche titre / sous-titre / auteurs / date.
+- Gabarit : le titre de l'introduction n'est pas préfixé par « Topo de » s'il commence déjà par « Topo(s) » ; le titre d'un site
+  (table des sites, index) est `sticky`, donc jamais seul en bas de page.

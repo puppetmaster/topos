@@ -239,12 +239,15 @@ type Data struct {
 	Bands       []Band            `json:"bands"`
 	Cover       string            `json:"cover"`
 	CoverTitle  bool              `json:"cover_title"`
-	Panorama    *Panorama         `json:"panorama"`
-	Intro       string            `json:"intro"`
-	Authors     []Credit          `json:"authors"`
-	Openers     []string          `json:"openers"`
-	Sectors     []Sector          `json:"sectors"`
-	Index       []IndexEntry      `json:"index"`
+	// CoverArt : images de la couverture générée (sans image de couverture) : le panorama
+	// du topo ou d'un site, sinon jusqu'à quatre photos de secteurs différents ; vide : aplat.
+	CoverArt []Panorama   `json:"cover_art"`
+	Panorama *Panorama    `json:"panorama"`
+	Intro    string       `json:"intro"`
+	Authors  []Credit     `json:"authors"`
+	Openers  []string     `json:"openers"`
+	Sectors  []Sector     `json:"sectors"`
+	Index    []IndexEntry `json:"index"`
 	// Sites : présent seulement pour un topo à plusieurs sites (absent avec un
 	// seul : data.json est alors celui d'avant les sites). Chaque secteur et
 	// chaque entrée d'index porte le slug de son site ("site").
@@ -512,7 +515,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		Title: t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
 		LicenseURL: licenseURL(t.License), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts,
-		CoverTitle: t.ShowCoverTitle(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
+		CoverTitle: t.ShowCoverTitle(), CoverArt: []Panorama{}, Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
 			"text": rc.Theme.Colors.Text, "muted": rc.Theme.Colors.Muted,
 			"background": rc.Theme.Colors.Background, "accent": rc.Theme.Colors.Accent, "badge": rc.Theme.Colors.Badge,
@@ -553,6 +556,15 @@ func BuildData(rc *render.Context) (*Data, error) {
 			return nil, err
 		}
 		d.Panorama = &Panorama{f, w, h, mdtypst.Inline(pano.Caption)}
+	}
+	if front && t.Cover == "" {
+		art, err := coverArt(t, pano, prep)
+		if err != nil {
+			return nil, err
+		}
+		if len(art) > 0 {
+			d.CoverArt = art
+		}
 	}
 	if front {
 		d.Intro = mdtypst.Blocks(t.Intro)
@@ -777,4 +789,39 @@ func labels(lang string) map[string]string {
 		"published": "Published", "license": "Licensed under", "sectors": "Sectors",
 		"index": "Route index", "routes": "routes", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview",
 	}
+}
+
+// coverArt choisit les images de la couverture générée : une mosaïque de photos prises
+// dans des secteurs différents (la première photo de chacun, quatre au plus, trois au
+// moins), sinon un panorama (celui du document, sinon celui du premier site qui en a un),
+// sinon les photos disponibles ; rien : aplat de couleur.
+func coverArt(t *model.Topo, pano *model.Panorama, prep func(src, name string) (string, int, int, error)) ([]Panorama, error) {
+	if pano == nil {
+		for _, st := range t.Sites {
+			if st.Panorama != nil {
+				pano = st.Panorama
+				break
+			}
+		}
+	}
+	var srcs []string
+	for _, st := range t.Sites {
+		for _, sec := range st.Sectors {
+			if len(sec.Photos) > 0 && len(srcs) < 4 {
+				srcs = append(srcs, sec.Photos[0].Abs)
+			}
+		}
+	}
+	if len(srcs) < 3 && pano != nil {
+		srcs = []string{pano.Abs}
+	}
+	var out []Panorama
+	for i, src := range srcs {
+		f, w, h, err := prep(src, "cover-art-"+strconv.Itoa(i))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Panorama{File: f, Width: w, Height: h})
+	}
+	return out, nil
 }

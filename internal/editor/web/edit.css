@@ -913,3 +913,6 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
 @media (max-width: 900px), (pointer: coarse) { .apphead .btn.ib, .apphead .brand { min-width: 40px; } .apphead .brand { justify-content: center; } }
 
 .modal.help .helplead { margin: 0 0 var(--s3); font-size: 15px; }
+
+/* construction du PDF complet à la demande */
+.pdfbusy { position: fixed; left: 16px; bottom: 16px; z-index: 60; display: flex; align-items: center; gap: .6rem; padding: .6rem .9rem; border-radius: 8px; background: var(--surface); color: var(--fg); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: .9rem; }

@@ -307,9 +307,9 @@ func TestLibraryCheck(t *testing.T) {
 			f["topos/t3/topo.yaml"] = "title: T3\ngrading: yds\nsites: [a]\ncover: images/cover.jpg\n"
 			f["topos/t3/images/cover.jpg"] = ""
 		}, 1, 0, 0, []string{`du topo "t3"`, "yds"}, []string{`du topo "t1"`, `du topo "t2"`}},
-		{"topo sans couverture : avertissement du topo", func(f map[string]string) {
+		{"topo sans couverture : couverture générée, aucun avertissement", func(f map[string]string) {
 			f["topos/t1/topo.yaml"] = "title: T1\nsites: [a]\n"
-		}, 0, 1, 0, []string{"topos/t1/topo.yaml: pas de cover"}, nil},
+		}, 0, 0, 0, nil, []string{"pas de cover"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

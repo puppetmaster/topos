@@ -98,7 +98,7 @@ const PV = (function () {
       el.pages.replaceChildren(...imgs.map(im => h('figure', { class: 'pvpage' }, im)));
       applyZoom();
       setStats(res.pages.length, res.ms);
-      setNote(res.truncated ? 'Aperçu limité aux premières pages.' : '');
+      setNote(res.truncated ? 'Aperçu limité aux premières pages : « PDF complet » donne le document entier.' : '');
       setBusy(false);
     } catch (e) {
       if (my !== seq) return; // remplacée par une requête plus récente
@@ -156,11 +156,13 @@ const PV = (function () {
     el.note = h('p', { class: 'pvnote', hidden: true });
     el.pages = h('div', { class: 'pvpages' });
     el.scope = h('p', { class: 'pvscope' });
+    el.title = h('strong', null, 'Aperçu PDF');
+    el.full = h('button', { class: 'btn sm', title: 'Construire et ouvrir le PDF de tout le topo', hidden: true, onclick: () => fullPDF() }, 'PDF complet');
     pane = h('aside', { class: 'pvpane', 'aria-label': 'Aperçu PDF', hidden: true },
       grip(),
       h('div', { class: 'pvhead' },
-        h('strong', null, 'Aperçu PDF'), el.stats, h('span', { class: 'sp' }),
-        el.zoomOut, el.zoomLabel, el.zoomIn, el.refresh,
+        el.title, el.stats, h('span', { class: 'sp' }),
+        el.full, el.zoomOut, el.zoomLabel, el.zoomIn, el.refresh,
         h('button', { class: 'btn sm pvclose', title: 'Fermer l\'aperçu (P ou Échap)', 'aria-label': 'Fermer l\'aperçu', onclick: () => open(false) }, h('span', { 'aria-hidden': 'true' }, '×'), ' Fermer')),
       el.scope, el.note, el.err,
       h('div', { class: 'pvbody' }, el.pages, el.spin));
@@ -170,7 +172,7 @@ const PV = (function () {
 
   const SCOPE_NOTE = {
     sector: 'Pages de ce secteur seul (brouillon non enregistré), sans numérotation.',
-    front: 'Couverture, présentation et crédits (brouillon non enregistré).',
+    front: 'Aperçu des premières pages seulement : couverture, présentation, crédits et table des sites (brouillon non enregistré). Le PDF complet est le bouton « PDF complet ».',
     sample: 'Un secteur du topo avec les valeurs en cours (brouillon non enregistré).',
   };
 
@@ -192,7 +194,10 @@ const PV = (function () {
     attach(c) {
       cfg = c;
       if (!pane) build();
-      el.scope.textContent = SCOPE_NOTE[c.scope().split(':')[0]] || '';
+      const kind = c.scope().split(':')[0];
+      el.scope.textContent = SCOPE_NOTE[kind] || '';
+      el.title.textContent = kind === 'front' ? 'Aperçu des premières pages' : 'Aperçu PDF';
+      el.full.hidden = !fullPDFAvailable();
       btn = ibtn('▤', 'Aperçu PDF', { c: 'c3 pvtoggle', title: 'Aperçu PDF fidèle du brouillon (P)', onclick: () => open(!st.open) });
       btn.setAttribute('aria-pressed', String(st.open));
       layout();

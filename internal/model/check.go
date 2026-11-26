@@ -133,10 +133,8 @@ func (t *Topo) check(want issueScope) []Issue {
 			errf(where, "image illisible : %s : %v", abs, err)
 		}
 	}
-	if t.Cover != "" {
+	if t.Cover != "" { // sans image : couverture générée, rien à signaler
 		checkImage("topo.yaml", t.CoverAbs)
-	} else {
-		warnf("topo.yaml", "pas de cover")
 	}
 	if t.Panorama != nil {
 		checkImage("topo.yaml", t.Panorama.Abs)
