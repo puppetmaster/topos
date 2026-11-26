@@ -1,0 +1,35 @@
+{
+ "path_num": {
+  "path4-4-6-7-6-5-9": "11",
+  "path1": "22bis",
+  "path28-91-0-5-9-0-0": "26",
+  "path30-2-4-7-4-9-6": "26bis",
+  "path27-5-96-8-0-5-3-9": "25bis",
+  "path31-2-0-6-4-0-2": "27",
+  "path1-7-2-1-9-6-7-0": "28",
+  "path32-6-2-1-8-0-2": "29",
+  "path2-6-5-2-5-4-6": "8",
+  "path2-1-5-7-0-2-2-7": "9"
+ },
+ "missing": {
+  "25bis": {
+   "name": "Variante de La pipistrelle dormeuse",
+   "grade": "?",
+   "description": "Départ à gauche de « La pipistrelle dormeuse » (« 24 bis » dans la description de la voie 25) : la dalle est nettement plus dure."
+  }
+ },
+ "project": [
+  "11",
+  "22bis",
+  "25bis",
+  "26bis",
+  "29"
+ ],
+ "grade": {
+  "11": "?",
+  "26bis": "?",
+  "29": "?",
+  "22bis": "8"
+ },
+ "name_auto": true
+}
