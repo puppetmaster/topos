@@ -7,10 +7,13 @@
 <link rel="icon" type="image/png" href="{{.Root}}assets/icon-192.png">
 <link rel="apple-touch-icon" href="{{.Root}}assets/icon-180.png">
 <meta name="theme-color" content="{{.ThemeColor}}">
-{{end}}<link rel="stylesheet" href="{{.Root}}assets/style.css">
+{{end}}<link rel="preload" href="{{.Root}}assets/fonts/OpenSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{.Root}}assets/fonts/OpenSans-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{.Root}}assets/fonts/Kalam-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{.Root}}assets/style.css">
 <link rel="stylesheet" href="{{.Root}}assets/theme.css">
-{{if .Multi}}<link rel="stylesheet" href="{{.Root}}assets/sites.css">
-{{end}}<script src="{{.Root}}assets/topo.js" defer></script>
+<noscript><style>.js-only,[data-chips],[data-copy]{display:none!important}</style></noscript>
+<script src="{{.Root}}assets/topo.js" defer></script>
 {{end}}
 
 {{define "header"}}<a class="skip" href="#main">{{.Labels.skip}}</a>
@@ -45,7 +48,7 @@
     {{range .Points}}
     <li class="point">
       <p class="point-head"><strong>{{.Title}}</strong> <code class="coords">{{.Coords}}</code>
-        <button type="button" class="copy" hidden data-copy="{{.Coords}}" data-done="{{$.Labels.copied}}" aria-label="{{$.Labels.copy}} : {{.Title}}">{{$.Labels.copy_short}}</button></p>
+        <button type="button" class="copy" data-copy="{{.Coords}}" data-done="{{$.Labels.copied}}" aria-label="{{$.Labels.copy}} : {{.Title}}">{{$.Labels.copy_short}}</button></p>
       <p class="point-links"><a class="button" href="{{.OSM}}" rel="noopener noreferrer">{{.RouteLabel}}</a>
         <a class="button secondary" href="{{.Google}}" rel="noopener noreferrer">{{$.Labels.google_maps}}</a>
         <a class="button secondary" href="{{.Geo}}">{{$.Labels.maps_app}}</a>

@@ -15,7 +15,7 @@
     {{if .Description}}<div class="description">{{.Description}}</div>{{end}}
   </header>
 
-  <div class="chips" role="group" aria-label="{{$.Labels.filter}}" hidden data-chips>
+  <div class="chips" role="group" aria-label="{{$.Labels.filter}}" data-chips>
     {{range $.Bands}}<button type="button" class="chip" data-band="{{.Key}}" aria-pressed="false" style="--c:{{.Color}};--t:{{.Text}}">{{.Key}}</button>
     {{end}}
   </div>
@@ -47,7 +47,7 @@
   </figure>
   {{end}}
 
-  {{if .HasReveal}}<p class="hint js-only" hidden>{{$.Labels.tap_hint}}</p>{{end}}
+  {{if .HasReveal}}<p class="hint js-only">{{$.Labels.tap_hint}}</p>{{end}}
 
   <ol class="routes">
     {{range .Routes}}

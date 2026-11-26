@@ -167,7 +167,10 @@ func TestSingleSiteOutputUnchangedByFormat(t *testing.T) {
 		}
 	}
 	if _, ok := fl["assets/sites.css"]; ok {
-		t.Error("sites.css ne doit pas être publié pour un seul site")
+		t.Error("sites.css n'est plus publié à part")
+	}
+	if strings.Contains(string(fl["assets/theme.css"]), ".breadcrumb") {
+		t.Error("un seul site : la feuille des topos à plusieurs sites ne doit pas être dans theme.css")
 	}
 	for _, want := range []string{"index.html", "voies.html", "secteurs/a.html", "secteurs/b.html"} {
 		if _, ok := fl[want]; !ok {
@@ -192,7 +195,7 @@ func twoSiteTopo(t *testing.T) string {
 func TestTwoSitesPagesAndLinks(t *testing.T) {
 	out, topo := renderDir(t, twoSiteTopo(t))
 	files := fileList(t, out)
-	for _, want := range []string{"index.html", "voies.html", "assets/sites.css", "alpha/index.html", "alpha/x.html", "alpha/y.html", "beta/index.html", "beta/x.html"} {
+	for _, want := range []string{"index.html", "voies.html", "alpha/index.html", "alpha/x.html", "alpha/y.html", "beta/index.html", "beta/x.html"} {
 		if _, ok := files[want]; !ok {
 			t.Errorf("manque %s : %v", want, names(files))
 		}
@@ -202,20 +205,35 @@ func TestTwoSitesPagesAndLinks(t *testing.T) {
 			t.Errorf("plusieurs sites : pas de secteurs/ à la racine (%s)", n)
 		}
 	}
-	// images : un nom unique par (site, secteur, photo), pas d'écrasement entre « x »
-	for _, prefix := range []string{"images/alpha-x-main-", "images/beta-x-main-", "images/alpha-y-main-", "images/alpha-panorama-", "images/cover-"} {
-		found := false
-		for n := range files {
-			found = found || strings.HasPrefix(n, prefix)
+	// images : toutes les sources de cette fixture ont les mêmes octets, une seule
+	// copie est publiée ; chaque image référencée par une page existe.
+	imgRe := regexp.MustCompile(`images/[^" ,]+\.jpg`)
+	for n, b := range files {
+		if !strings.HasSuffix(n, ".html") {
+			continue
 		}
-		if !found {
-			t.Errorf("aucune image %s* : %v", prefix, names(files))
+		for _, ref := range imgRe.FindAllString(string(b), -1) {
+			if _, ok := files[ref]; !ok {
+				t.Errorf("%s référence %s, absent du site", n, ref)
+			}
 		}
+	}
+	if th := string(files["assets/theme.css"]); !strings.Contains(th, ".breadcrumb") {
+		t.Error("plusieurs sites : la feuille des sites doit être fusionnée dans theme.css")
+	}
+	nImg := 0
+	for n := range files {
+		if strings.HasPrefix(n, "images/") && strings.HasSuffix(n, "-60.jpg") {
+			nImg++
+		}
+	}
+	if nImg != 1 {
+		t.Errorf("%d copies de la même image publiées ; attendu 1", nImg)
 	}
 	home, siteP, sec, voies := string(files["index.html"]), string(files["alpha/index.html"]), string(files["alpha/x.html"]), string(files["voies.html"])
 	for what, c := range map[string][]string{
 		"accueil":         {`href="alpha/index.html"`, `href="beta/index.html"`, "2 secteurs · 4 voies", "1 secteurs · 2 voies"},
-		"page de site":    {`class="breadcrumb"`, "<h1>Alpha</h1>", "Texte <strong>alpha</strong>", "Accès : 5 min", "openstreetmap", `href="../alpha/x.html"`, "Pano", `href="../assets/sites.css"`},
+		"page de site":    {`class="breadcrumb"`, "<h1>Alpha</h1>", "Texte <strong>alpha</strong>", "Accès : 5 min", "openstreetmap", `href="../alpha/x.html"`, "Pano", `href="../assets/theme.css"`},
 		"secteur":         {`class="breadcrumb"`, `href="../alpha/index.html">Alpha</a>`, `aria-current="page">X Alpha`, `rel="next" href="y.html"`},
 		"index des voies": {`data-sector="Alpha — X Alpha"`, `data-sector="Bêta — X Bêta"`, "Bêta · X Bêta · 1", `href="alpha/x.html#voie-1"`},
 	} {

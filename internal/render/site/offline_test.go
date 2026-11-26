@@ -54,7 +54,7 @@ func TestOfflineFiles(t *testing.T) {
 			t.Errorf("icône %s du manifeste absente", ic.Src)
 		}
 	}
-	// le service worker précharge chaque fichier (chemins relatifs) mais jamais les 2400 px
+	// le service worker précharge chaque fichier (chemins relatifs) mais jamais les 1600 et 2400 px
 	sw := string(files["sw.js"])
 	if strings.Contains(sw, "__VERSION__") || strings.Contains(sw, "__FILES__") {
 		t.Fatal("service worker : marqueurs non remplacés")
@@ -77,7 +77,7 @@ func TestOfflineFiles(t *testing.T) {
 		if f != "./" && files[f] == nil {
 			t.Errorf("préchargé mais non publié : %s", f)
 		}
-		if strings.Contains(f, "-2400.jpg") || strings.Contains(f, "-800.jpg") {
+		if strings.Contains(f, "-2400.jpg") || strings.Contains(f, "-1600.jpg") {
 			t.Errorf("variante non préchargée attendue : %s", f)
 		}
 	}

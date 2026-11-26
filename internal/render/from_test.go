@@ -132,7 +132,7 @@ func TestSiteFromCommonStart(t *testing.T) {
 		t.Error("ligne du nom de 21 sans L1")
 	}
 	css, _ := os.ReadFile(filepath.Join(out, "assets", "style.css"))
-	if !strings.Contains(string(css), ".line.common { visibility: hidden; }") {
+	if !strings.Contains(string(css), ".line.common{visibility:hidden;}") {
 		t.Error("style de la partie commune absent")
 	}
 }

@@ -475,7 +475,11 @@
   /* ---------- lecture hors ligne : service worker du site (publié à côté du manifeste) ---------- */
   var manifest = $('link[rel="manifest"]');
   var note = $('[data-offline]');
-  if (manifest && 'serviceWorker' in navigator) {
+  // Économiseur de données : pas d'enregistrement (donc aucun préchargement) ; un service
+  // worker déjà installé continue de servir le site, et le préchargement est de toute façon
+  // sauté par sw.js tant que l'économiseur est actif.
+  var saveData = navigator.connection && navigator.connection.saveData;
+  if (manifest && 'serviceWorker' in navigator && !saveData) {
     var showNote = function (state) {
       if (!note) return;
       note.hidden = !state;
@@ -483,14 +487,24 @@
       note.classList.toggle('is-ready', state === 'ready');
     };
     var swUrl = new URL('sw.js', new URL(manifest.getAttribute('href'), location.href)).href;
-    navigator.serviceWorker.register(swUrl).then(function (reg) {
-      var w = reg.installing;
-      if (w && !navigator.serviceWorker.controller) {
-        showNote('wait');
-        w.addEventListener('statechange', function () { if (w.state === 'redundant') showNote(null); });
-      }
-    }).catch(function () { /* hors contexte sécurisé ou refusé : le site reste utilisable en ligne */ });
-    // « prêt » : un service worker actif a terminé le préchargement (l'activation suit l'installation)
-    navigator.serviceWorker.ready.then(function () { showNote('ready'); });
+    var register = function () {
+      navigator.serviceWorker.register(swUrl).then(function (reg) {
+        var w = reg.installing;
+        if (w && !navigator.serviceWorker.controller) {
+          showNote('wait');
+          w.addEventListener('statechange', function () { if (w.state === 'redundant') showNote(null); });
+        }
+      }).catch(function () { /* hors contexte sécurisé ou refusé : le site reste utilisable en ligne */ });
+      // « prêt » : un service worker actif a terminé le préchargement (l'activation suit l'installation)
+      navigator.serviceWorker.ready.then(function () { showNote('ready'); });
+    };
+    // après le chargement et quand le navigateur est inactif : le préchargement ne
+    // concurrence ni l'image principale ni le premier affichage
+    var whenIdle = function () {
+      if (window.requestIdleCallback) requestIdleCallback(register, { timeout: 5000 });
+      else setTimeout(register, 2000);
+    };
+    if (document.readyState === 'complete') whenIdle();
+    else window.addEventListener('load', whenIdle);
   }
 })();

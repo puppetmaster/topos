@@ -10,14 +10,14 @@
   <form class="tools" role="search" aria-label="{{.Labels.route_index}}">
     <label class="sr-only" for="q">{{.Labels.search_label}}</label>
     <input id="q" type="search" placeholder="{{.Labels.search}}" autocomplete="off" enterkeyhint="search" data-search>
-    <label class="sort js-only" hidden>{{.Labels.sort}}
+    <label class="sort js-only">{{.Labels.sort}}
       <select data-sort>
         <option value="name">{{.Labels.by_name}}</option>
         <option value="grade">{{.Labels.by_grade}}</option>
         <option value="sector">{{.Labels.by_sector}}</option>
       </select>
     </label>
-    <div class="filters js-only" hidden>
+    <div class="filters js-only">
       <div class="chips" role="group" aria-label="{{.Labels.filter}}" data-chips-index>
         {{range .Bands}}<button type="button" class="chip" data-band="{{.Key}}" aria-pressed="false" style="--c:{{.Color}};--t:{{.Text}}">{{.Key}}</button>
         {{end}}

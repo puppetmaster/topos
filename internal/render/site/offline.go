@@ -19,9 +19,10 @@ import (
 
 // Lecture hors ligne : manifeste (site installable), icônes et service worker.
 // Le service worker précharge toutes les pages, feuilles de style, scripts,
-// polices et, pour chaque image, la variante par défaut (1600 px : nette sur un
-// téléphone, bien plus légère que les 2400 px, qui ne sont jamais préchargés).
-// Hors ligne, une autre taille d'une image préchargée la remplace.
+// polices, icônes et, pour chaque image, la variante 800 px (les 1600 et 2400 px
+// sont mises en cache à la volée quand la page les affiche en ligne). Hors
+// ligne, la taille en cache la plus proche remplace celle qui manque. Aucun
+// fichier caché (nom commençant par « . ») n'est préchargé.
 
 //go:embed sw.js
 var swSource string
@@ -88,17 +89,16 @@ func (b *builder) writeOffline(p *Page) error {
 	for _, f := range b.cached {
 		cachedImg[f] = true
 	}
+	var all []string // tout le site (hors sw.js), pour l'empreinte de version
 	err = fs.WalkDir(b.root.FS(), ".", func(f string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil || d.IsDir() || f == "sw.js" {
 			return err
 		}
-		switch {
-		case f == "sw.js":
-		case strings.HasPrefix(f, "images/"):
-			if cachedImg[f] {
-				files = append(files, f)
-			}
-		default:
+		all = append(all, f)
+		if isHidden(f) {
+			return nil // jamais préchargé : un hébergeur peut refuser les fichiers cachés (addAll échouerait)
+		}
+		if !strings.HasPrefix(f, "images/") || cachedImg[f] {
 			files = append(files, f)
 		}
 		return nil
@@ -107,8 +107,11 @@ func (b *builder) writeOffline(p *Page) error {
 		return err
 	}
 	sort.Strings(files[1:]) // ordre fixe : le site doit être reproductible
+	sort.Strings(all)
+	// l'empreinte couvre toutes les images publiées, pas seulement les préchargées : une
+	// image mise en cache à la volée change avec le build
 	h := sha256.New()
-	for _, f := range files[1:] {
+	for _, f := range all {
 		data, err := fs.ReadFile(b.root.FS(), f)
 		if err != nil {
 			return err
@@ -123,6 +126,16 @@ func (b *builder) writeOffline(p *Page) error {
 	}
 	sw := strings.NewReplacer("__VERSION__", hex.EncodeToString(h.Sum(nil))[:12], "__FILES__", string(list)).Replace(swSource)
 	return safefs.WriteFile(b.root, "sw.js", []byte(sw), 0o644)
+}
+
+// isHidden : un composant du chemin commence par « . » (fichier ou dossier caché).
+func isHidden(f string) bool {
+	for _, c := range strings.Split(f, "/") {
+		if strings.HasPrefix(c, ".") && c != "." {
+			return true
+		}
+	}
+	return false
 }
 
 // drawIcon dessine l'icône du site : une montagne sur fond uni (bords lissés par

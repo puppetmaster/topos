@@ -19,6 +19,7 @@ import (
 
 	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/geom"
+	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
 	"github.com/puppetmaster/topos/internal/safefs"
@@ -60,13 +61,22 @@ var assetExts = map[string]bool{
 	".svg": true, ".png": true, ".jpg": true, ".jpeg": true, ".webp": true, ".ico": true,
 }
 
-// multiOnlyAssets : ressources du thème que seuls les topos à plusieurs sites publient.
+// multiOnlyAssets : feuilles du thème que seuls les topos à plusieurs sites utilisent ;
+// leur contenu est ajouté à assets/theme.css.
 var multiOnlyAssets = map[string]bool{"sites.css": true}
 
 // Largeurs du srcset et qualité JPEG du site.
 var (
 	webWidths  = []int{800, 1600, 2400}
 	webQuality = 80
+)
+
+// Largeur de l'image par défaut (src), de celle que le service worker précharge
+// (les autres sont mises en cache à la volée) et des vignettes de cartes.
+const (
+	defaultWidth  = 1600
+	precacheWidth = 800
+	thumbWidth    = 480
 )
 
 // Renderer est le rendu du site statique.
@@ -469,8 +479,10 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 type builder struct {
 	rc   *render.Context
 	root *os.Root
-	// cached : images (variante par défaut) que le service worker précharge.
+	// cached : images (variante précachée, 800 px) que le service worker précharge.
 	cached []string
+	// published : variante du cache d'images -> fichier déjà publié (dédoublonnage).
+	published map[string]string
 }
 
 func routeID(num string) string {
@@ -500,32 +512,69 @@ func mdInline(s string) template.HTML {
 	return template.HTML(h)
 }
 
+// publish copie la variante v dans images/ sous <name>-<largeur>.jpg et renvoie
+// ce chemin. Une variante déjà publiée (même contenu : deux photos qui partagent
+// une source, comme les côtés gauche et droit d'une dalle) n'est copiée qu'une
+// fois : les images suivantes pointent vers la première copie.
+func (b *builder) publish(name string, v imgproc.Variant) (string, error) {
+	key := filepath.Base(v.Path) // nom dans le cache : empreinte de la source, largeur et qualité
+	if p, ok := b.published[key]; ok {
+		return p, nil
+	}
+	rel := fmt.Sprintf("images/%s-%d.jpg", name, v.Width)
+	if err := b.rc.Cache.CopyTo(b.root, rel, v); err != nil {
+		return "", err
+	}
+	if b.published == nil {
+		b.published = map[string]string{}
+	}
+	b.published[key] = rel
+	return rel, nil
+}
+
 func (b *builder) images(src, name string) (*Image, error) {
 	vs, err := b.rc.Cache.Variants(src, webWidths, webQuality)
 	if err != nil {
 		return nil, err
 	}
 	var parts []string
-	for _, v := range vs {
-		fn := fmt.Sprintf("%s-%d.jpg", name, v.Width)
-		if err := b.rc.Cache.CopyTo(b.root, path.Join("images", fn), v); err != nil {
+	var def imgproc.Variant
+	var defPath, prePath string
+	for i, v := range vs {
+		rel, err := b.publish(name, v)
+		if err != nil {
 			return nil, err
 		}
-		parts = append(parts, fmt.Sprintf("images/%s %dw", fn, v.Width))
-	}
-	// image par défaut : la variante 1600 (ou la plus proche)
-	def := vs[0]
-	for _, v := range vs {
-		if v.Width <= 1600 {
-			def = v
+		parts = append(parts, fmt.Sprintf("%s %dw", rel, v.Width))
+		// image par défaut : la variante 1600 (ou la plus proche) ; précache hors
+		// ligne : la variante 800 (ou la plus petite)
+		if i == 0 || v.Width <= defaultWidth {
+			def, defPath = v, rel
+		}
+		if i == 0 || v.Width <= precacheWidth {
+			prePath = rel
 		}
 	}
-	b.cached = append(b.cached, fmt.Sprintf("images/%s-%d.jpg", name, def.Width))
-	return &Image{
-		Src:    fmt.Sprintf("images/%s-%d.jpg", name, def.Width),
-		Srcset: strings.Join(parts, ", "),
-		W:      def.Width, H: def.Height,
-	}, nil
+	b.cached = append(b.cached, prePath)
+	return &Image{Src: defPath, Srcset: strings.Join(parts, ", "), W: def.Width, H: def.Height}, nil
+}
+
+// thumb ajoute au srcset d'une image la variante des vignettes de cartes
+// (thumbWidth, sizes ≈ 360 px) ; les largeurs existantes restent toutes.
+func (b *builder) thumb(src, name string, img *Image) (*Image, error) {
+	vs, err := b.rc.Cache.Variants(src, []int{thumbWidth}, webQuality)
+	if err != nil {
+		return nil, err
+	}
+	th := *img
+	if len(vs) == 1 && vs[0].Width == thumbWidth { // source plus étroite : sa seule variante est déjà dans le srcset
+		rel, err := b.publish(name, vs[0])
+		if err != nil {
+			return nil, err
+		}
+		th.Srcset = fmt.Sprintf("%s %dw, %s", rel, vs[0].Width, img.Srcset)
+	}
+	return &th, nil
 }
 
 func (b *builder) build() (*Page, error) {
@@ -657,9 +706,12 @@ func (b *builder) build() (*Page, error) {
 				photoByID[ph.ID] = pv
 				sv.Photos = append(sv.Photos, pv)
 				if sv.Thumb == nil {
-					th := *img
+					th, err := b.thumb(ph.Abs, imgPrefix+"-"+ph.ID, img)
+					if err != nil {
+						return nil, err
+					}
 					th.Alt = s.Name
-					sv.Thumb = &th
+					sv.Thumb = th
 				}
 				lvs := render.Lines(rc, s, ph)
 				for _, lv := range lvs {
@@ -878,29 +930,60 @@ func licenseURL(l string) string { return model.LicenseURL(l) }
 // l'extension est autorisée, plus theme.css (variables du thème).
 func (b *builder) copyAssets(css string, multi bool) error {
 	th := b.rc.Theme
-	if err := safefs.WriteFile(b.root, "assets/theme.css", []byte(css), 0o644); err != nil {
+	// theme.css : variables du thème + feuille des topos à plusieurs sites, en un seul
+	// fichier (une requête bloquante de moins). Un gabarit de thème utilisateur qui
+	// référence encore assets/sites.css continue de la recevoir à part.
+	legacySites := false
+	if base, err := th.ReadFile("web/base.html.tmpl"); err == nil {
+		legacySites = bytes.Contains(base, []byte("assets/sites.css"))
+	}
+	if multi {
+		for name := range multiOnlyAssets {
+			if data, err := th.ReadFile("web/assets/" + name); err == nil && strings.HasSuffix(name, ".css") {
+				css += "\n" + string(data)
+			}
+		}
+	}
+	if err := safefs.WriteFile(b.root, "assets/theme.css", []byte(minifyCSS(css)), 0o644); err != nil {
 		return err
 	}
 	copyOne := func(f, dst string) error {
-		if !assetExts[strings.ToLower(path.Ext(f))] {
+		ext := strings.ToLower(path.Ext(f))
+		if !assetExts[ext] {
 			return nil // extension non autorisée : jamais publiée
 		}
 		data, err := th.ReadFile(f)
 		if err != nil {
 			return err
 		}
+		if ext == ".css" {
+			data = []byte(minifyCSS(string(data)))
+		}
 		return safefs.WriteFile(b.root, dst, data, 0o644)
 	}
 	for _, f := range th.Files("web/assets") {
-		if multiOnlyAssets[path.Base(f)] && !multi {
-			continue // un seul site : le site généré reste celui d'avant les sites
+		if multiOnlyAssets[path.Base(f)] && (!multi || !legacySites) {
+			continue // fusionnée dans theme.css (topos à plusieurs sites seulement)
 		}
 		if err := copyOne(f, path.Join("assets", strings.TrimPrefix(f, "web/assets/"))); err != nil {
 			return err
 		}
 	}
+	// Les polices du thème embarqué (déclarées par style.css) sont publiées en WOFF2
+	// sous-ensemble (web/assets/fonts/) : leurs TTF complets restent pour Typst et
+	// l'éditeur, jamais dans le site. Les polices ajoutées par un thème utilisateur
+	// sont publiées telles quelles (FontFaceCSS les déclare).
+	builtin := map[string]bool{}
+	for _, ff := range th.FontFaces() {
+		if ff.Builtin {
+			builtin[ff.File] = true
+		}
+	}
 	for _, f := range th.Files("fonts") {
 		if ext := strings.ToLower(path.Ext(f)); ext != ".ttf" && ext != ".woff2" && ext != ".woff" && ext != ".otf" {
+			continue
+		}
+		if builtin[f] {
 			continue
 		}
 		if err := copyOne(f, path.Join("assets", f)); err != nil {
