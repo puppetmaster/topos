@@ -1453,7 +1453,7 @@ async function editorPage(site, slug) {
   function lineItem(r) {
     return { key: String(r.id), points: r.line.points, nodes: r.line.nodes || [], label: r.line.label || null, grade: effGrade(r), grade_pos: r.line.grade_pos || null,
       name: r.line.name ? (r.name || '') : '', name_at: r.line.name_at || 0, name_side: r.line.name_side || '', name_size: r.line.name_size || 0,
-      belays: r.line.belays, top: r.line.top || '' };
+      belays: r.line.belays, top: r.line.top || '', num: String(r.num), label_hint: badgeHint(r) };
   }
   function layoutItems() {
     return S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length >= 2).map(lineItem);
@@ -1469,11 +1469,12 @@ async function editorPage(site, slug) {
     const lines = layoutItems();
     if (!lines.length) return;
     const text_scale = tscale(photo());
-    const sig = JSON.stringify([S.photoId, S.W, S.H, lines, text_scale]);
+    const badge_min = badgeMin();
+    const sig = JSON.stringify([S.photoId, S.W, S.H, lines, text_scale, badge_min]);
     if (sig === layoutSig) return;
     const keys = new Map(lines.map(li => [li.key, lineKey(li)]));
     inflight = true;
-    api('/api/smooth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w: S.W, h: S.H, lines, text_scale }) })
+    api('/api/smooth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w: S.W, h: S.H, lines, text_scale, badge_min }) })
       .then(res => {
         if (S.dragHandle) return; // réponse périmée : un glisser de poignée a commencé entre-temps
         layout = new Map(Object.entries(res)); layoutKeys = keys; layoutSig = sig;
@@ -1719,31 +1720,42 @@ async function editorPage(site, slug) {
     return out;
   }
 
-  // Pastilles de l'aperçu : taille minimale lisible (rayon 9 px écran, ce qui vaut ~0,8 de la taille normale) et, quand deux
-  // pastilles se chevauchent (photo petite : téléphone, zoom faible), la seconde est décalée au plus près, avec un petit
-  // fil vers la vraie position. Affichage seulement : les positions enregistrées (line.label) ne changent jamais.
+  // Pastilles de l'aperçu : leur position vient du serveur (render.placeBadges, le même calcul que le PDF et la page
+  // web : écartées pour ne pas se recouvrir, trait de rappel vers le pied si elles s'en éloignent). Une position
+  // enregistrée (line.label) est prioritaire et ne bouge jamais. Affichage seulement : line.label n'est pas modifié.
+  // La taille dessinée est au minimum celle de 9 px de rayon (~0,8 de la taille normale) : badgeScale().
   const badgeScale = () => Math.max(effScale(photo(), 'badge'), 9 / 11);
-  function badgePlaces(routes, sel, k) {
-    const out = new Map(), r0 = 11 * k * badgeScale(), minD = 2 * r0 + 3 * k, placed = [];
-    const order = routes.slice().sort((a, b) => (b.id === sel) - (a.id === sel));
-    const free = (x, y) => x >= r0 && y >= r0 && x <= S.W - r0 && y <= S.H - r0 && placed.every(q => Math.hypot(q.x - x, q.y - y) >= minD);
-    for (const r of order) {
-      let lp = r.line.label || r.line.points[0], x0 = lp[0] * S.W, y0 = lp[1] * S.H;
-      if (!r.line.label && fromOff(r)) { // départ commun : pastille au pied de la voie commune, à droite de celle de la référence
-        const foot = effLine(r).points[0], same = o => o.line && !o.line.label && fromOff(o) && effLine(o).points[0][0] === foot[0] && effLine(o).points[0][1] === foot[1];
-        const n = S.routes.slice(0, S.routes.indexOf(r)).filter(same).length + 1;
-        x0 = foot[0] * S.W + n * minD; y0 = foot[1] * S.H;
-      }
-      let pos = { x: x0, y: y0, x0, y0, moved: false };
-      if (!free(x0, y0)) {
-        search: for (const m of [1, 1.6, 2.3]) {
-          for (let a = 0; a < 12; a++) {
-            const ang = -Math.PI / 2 + a * Math.PI / 6, x = x0 + Math.cos(ang) * minD * m, y = y0 + Math.sin(ang) * minD * m;
-            if (free(x, y)) { pos = { x, y, x0, y0, moved: true }; break search; }
-          }
-        }
-      }
-      placed.push(pos); out.set(r.id, pos);
+  const BADGE_NOMINAL = 0.026; // côté nominal d'une pastille, en part de la largeur de la photo (render.badgeSize)
+  // numéro long (« 16bis ») : pastille élargie, comme le PDF et la page web (render.badgeWidthFactor)
+  const badgeWide = r => { const n = [...String(r.num)].length; return n <= 2 ? 1 : 0.36 * n + 0.3; };
+  // facteur minimal de taille demandé au serveur pour le placement : la pastille est dessinée à taille d'écran fixe,
+  // elle occupe donc une part de photo plus grande quand la photo est petite à l'écran (0 : la taille réelle suffit)
+  function badgeMin() {
+    if (!photo() || !S.W || !S.view || !S.view.s) return 0;
+    const need = 22 * badgeScale() / (BADGE_NOMINAL * S.W * S.view.s);
+    return need <= effScale(photo(), 'badge') ? 0 : Math.min(3, Math.ceil(need * 10) / 10);
+  }
+  // pastille d'un départ commun : au pied de la voie commune (celui de la racine, ou sa pastille imposée), à droite
+  // de celle de la référence ; null pour une autre voie (même règle que render.Lines)
+  function badgeHint(r) {
+    if (r.line.label || !fromOff(r)) return null;
+    let root = r;
+    for (let i = 0; i < 9 && fromRef(root); i++) root = fromRef(root).ref;
+    const f0 = effLine(r).points[0];
+    const foot = (root !== r && root.line.label) || f0;
+    const same = o => o.line && !o.line.label && fromOff(o) && effLine(o).points[0][0] === f0[0] && effLine(o).points[0][1] === f0[1];
+    const n = S.routes.slice(0, S.routes.indexOf(r)).filter(same).length + 1;
+    return [foot[0] + n * BADGE_NOMINAL * badgeScale() * 1.08, foot[1]];
+  }
+  function badgePlaces(routes) {
+    const out = new Map();
+    for (const r of routes) {
+      const l = r.line, g = layout.get(String(r.id)), hint = badgeHint(r);
+      const foot = l.label || hint || l.points[0];
+      let pos = foot, moved = false;
+      // la réponse du serveur ne vaut que pour le pied actuel (pas pendant qu'on déplace le premier point)
+      if (!l.label && g && g.badge_pos && g.badge_foot[0] === foot[0] && g.badge_foot[1] === foot[1]) { pos = g.badge_pos; moved = g.badge_leader; }
+      out.set(r.id, { x: pos[0] * S.W, y: pos[1] * S.H, x0: foot[0] * S.W, y0: foot[1] * S.H, moved });
     }
     return out;
   }
@@ -1759,12 +1771,12 @@ async function editorPage(site, slug) {
     ensurePaths();
     const k = 1 / S.view.s;
     const sel = S.sel;
-    const out = [], tags = [], top = [];
+    const out = [], tags = [], top = [], leaders = [];
     const selSet = new Set(S.selPts), tool = S.tool && S.tool.preview ? S.tool : null;
     const selR = selRoute(), others = selR && selR.line && selR.line.photo === S.photoId ? otherPoints(selR.id) : null; // nœuds des autres voies (partage)
     const routes = S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
     routes.sort((a, b) => (a.id === sel) - (b.id === sel));
-    const badgeAt = badgePlaces(routes, sel, k);
+    const badgeAt = badgePlaces(routes);
     for (const r of routes) {
       const l = r.line, isSel = r.id === sel, dim = sel != null && !isSel;
       const col = r.color || unknownBand().color;
@@ -1818,16 +1830,19 @@ async function editorPage(site, slug) {
       }
       // pastille numérotée
       const bsc = badgeScale();
-      const bp = badgeAt.get(r.id), bx = bp.x, by = bp.y, br = 11 * k * bsc;
-      if (bp.moved) g.append(sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: '#fff', 'stroke-width': 3.2 * k, 'stroke-opacity': 0.85, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
+      const bp = badgeAt.get(r.id), bx = bp.x, by = bp.y, br = 11 * k * bsc, bwf = badgeWide(r);
+      // trait de rappel vers le pied : sous toutes les pastilles (celles des autres voies comprises)
+      if (bp.moved) leaders.push(sv('g', { opacity: g.getAttribute('opacity') },
+        sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: '#fff', 'stroke-width': 3.2 * k, 'stroke-opacity': 0.85, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
         sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: col, 'stroke-width': 1.4 * k, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
-        sv('circle', { cx: bp.x0, cy: bp.y0, r: 2.4 * k, fill: col, stroke: '#fff', 'stroke-width': 1.2 * k, 'pointer-events': 'none' }));
+        sv('circle', { cx: bp.x0, cy: bp.y0, r: 2.4 * k, fill: col, stroke: '#fff', 'stroke-width': 1.2 * k, 'pointer-events': 'none' })));
       g.append(sv('g', { class: 'badge', 'data-badge': r.id },
-        sv('circle', { cx: bx, cy: by, r: br, fill: col, stroke: '#fff', 'stroke-width': 2 * k }),
-        sv('text', { x: bx, y: by, fill: r.text || unknownBand().text, 'font-size': (String(r.num).length > 2 ? 9 : 12) * k * bsc }, String(r.num))));
+        bwf > 1 ? sv('rect', { x: bx - br * bwf, y: by - br, width: 2 * br * bwf, height: 2 * br, rx: br * 0.9, fill: col, stroke: '#fff', 'stroke-width': 2 * k })
+          : sv('circle', { cx: bx, cy: by, r: br, fill: col, stroke: '#fff', 'stroke-width': 2 * k }),
+        sv('text', { x: bx, y: by, fill: r.text || unknownBand().text, 'font-size': (bwf > 1 ? 10.5 : 12) * k * bsc }, String(r.num))));
       // voie concernée par une interdiction : petit sens interdit accolé à la pastille (à droite, ou à gauche près du bord)
       if (warned(r)) {
-        const wr = br * 0.84, wx = bx + br + wr + 2 * k > S.W ? bx - br - wr - 2 * k : bx + br + wr + 2 * k;
+        const wr = br * 0.84, bh = br * bwf, wx = bx + bh + wr + 2 * k > S.W ? bx - bh - wr - 2 * k : bx + bh + wr + 2 * k;
         g.append(sv('g', { class: 'wmark', 'data-wmark': r.id, 'pointer-events': 'none' },
           sv('circle', { cx: wx, cy: by, r: wr, fill: WARN_COLOR, stroke: '#fff', 'stroke-width': 1.5 * k }),
           sv('rect', { x: wx - wr * 0.62, y: by - wr * 0.2, width: wr * 1.24, height: wr * 0.4, rx: wr * 0.08, fill: '#fff' })));
@@ -1906,7 +1921,7 @@ async function editorPage(site, slug) {
       out.push(g);
     }
     if (S.magnet) top.push(...magnetMarks(S.magnet, k));
-    el.ov.replaceChildren(...out, ...tags, ...top, ...calibMarkers(k));
+    el.ov.replaceChildren(...leaders, ...out, ...tags, ...top, ...calibMarkers(k));
   }
 
   // aperçu d'un outil (Simplifier, Départ commun) : nouveau tracé plein par-dessus l'ancien atténué, et ses points

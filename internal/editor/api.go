@@ -1062,11 +1062,15 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 
 // smoothLine est un tracé de la photo affichée : mêmes champs que render.LineInput.
 type smoothLine struct {
-	Key      string       `json:"key"`
-	Points   [][2]float64 `json:"points"`
-	Label    *[2]float64  `json:"label"`
-	Grade    string       `json:"grade"`
-	GradePos *[2]float64  `json:"grade_pos"`
+	Key    string       `json:"key"`
+	Points [][2]float64 `json:"points"`
+	Label  *[2]float64  `json:"label"`
+	// LabelHint : position souhaitée de la pastille quand elle n'est pas imposée
+	// (départ commun : à côté de celle de la référence) ; Num : son texte (largeur).
+	LabelHint *[2]float64 `json:"label_hint"`
+	Num       string      `json:"num"`
+	Grade     string      `json:"grade"`
+	GradePos  *[2]float64 `json:"grade_pos"`
 	// Nodes : nœuds à poignées (absent : tous auto), voir model.Node.
 	Nodes []model.Node `json:"nodes"`
 	// Belays, Top : relais (obstacles du placement des cotations).
@@ -1090,6 +1094,9 @@ type smoothRequest struct {
 	// TextScale : facteurs de taille du texte propres à la photo (absent = 1) ;
 	// le serveur les multiplie par ceux du thème.
 	TextScale *model.TextScale `json:"text_scale"`
+	// BadgeMin : taille minimale (facteur) des pastilles pour le placement, quand
+	// l'éditeur les dessine plus grandes que nature sur une petite photo (0 : aucune).
+	BadgeMin float64 `json:"badge_min"`
 }
 
 // smoothSeg est un segment de Bézier cubique effectif, en coordonnées normalisées
@@ -1131,6 +1138,11 @@ type smoothResult struct {
 	// GradeScale, BadgeScale : facteurs effectifs (thème × photo).
 	GradeScale float64 `json:"grade_scale"`
 	BadgeScale float64 `json:"badge_scale"`
+	// BadgePos : centre de la pastille après placement (voir render.placeBadges) ;
+	// BadgeFoot : pied du tracé (ou position souhaitée) ; BadgeLeader : un trait de rappel les relie.
+	BadgePos    [2]float64 `json:"badge_pos"`
+	BadgeFoot   [2]float64 `json:"badge_foot"`
+	BadgeLeader bool       `json:"badge_leader"`
 }
 
 func clampPair(p *[2]float64) *[2]float64 {
@@ -1165,9 +1177,14 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sc := render.Scales{Grade: tt.Grade * ts.Grade, Name: tt.Name * ts.Name, Badge: tt.Badge * ts.Badge}
+	if req.BadgeMin < 0 || req.BadgeMin > 3 {
+		apiError(w, 400, "badge_min invalide")
+		return
+	}
+	sc.Badge = math.Max(sc.Badge, req.BadgeMin)
 	in := make([]render.LineInput, len(req.Lines))
 	for i, l := range req.Lines {
-		if len(l.Points) > 5000 || len(l.Grade) > 64 {
+		if len(l.Points) > 5000 || len(l.Num) > 64 || len(l.Grade) > 64 {
 			apiError(w, 400, "tracé trop gros")
 			return
 		}
@@ -1203,7 +1220,7 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		in[i] = render.LineInput{Points: pts, Nodes: l.Nodes, Label: clampPair(l.Label), Grade: l.Grade, GradePos: clampPair(l.GradePos),
+		in[i] = render.LineInput{Points: pts, Nodes: l.Nodes, Label: clampPair(l.Label), LabelHint: clampPair(l.LabelHint), Num: l.Num, Grade: l.Grade, GradePos: clampPair(l.GradePos),
 			Belays: l.Belays, Top: l.Top,
 			NameText: strings.TrimSpace(l.Name), NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
 	}
@@ -1217,7 +1234,8 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 			ptsG[j] = geom.Point{X: q[0], Y: q[1]}
 		}
 		res := smoothResult{D: pathData(g.Segs, req.W, req.H), Segs: segsJSON(g.Segs, geom.Spans(ptsG, req.W/req.H)), GradePos: [2]float64{g.GradePos.X, g.GradePos.Y},
-			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale}
+			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
+			BadgePos: [2]float64{model.Round6(g.Label.X), model.Round6(g.Label.Y)}, BadgeFoot: [2]float64{model.Round6(g.Foot.X), model.Round6(g.Foot.Y)}, BadgeLeader: g.Leader}
 		if g.NameText != "" && len(g.NamePath) >= 2 {
 			res.NamePath, res.NameScale = polyData(g.NamePath, req.W, req.H), g.NameScale
 		}

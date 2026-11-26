@@ -185,7 +185,7 @@ routes:
       nodes:                            # optionnel : nœuds à poignées (voir « Nœuds à poignées ») ; absent = tous auto
         - {at: 1, type: smooth, in: [0.01, 0.08], out: [-0.01, -0.10]}
       top: moulinette                   # optionnel : type du dernier point (toujours un relais)
-      label: [0.11, 0.97]               # optionnel : position du numéro (défaut = 1er point)
+      label: [0.11, 0.97]               # optionnel : position du numéro, jamais déplacée (défaut = au pied, écartée des voisines si besoin : voir « Pastilles numérotées »)
       grade_pos: [0.12, 0.5]            # optionnel : position de la cotation (défaut = automatique)
       name: true                        # optionnel : écrire le nom de la voie le long du tracé (défaut false)
       name_at: 0.6                      # optionnel : centre du texte, fraction de la longueur du tracé ]0,1[ (défaut 0.62)
@@ -291,6 +291,41 @@ Facteurs **multiplicatifs** (pas des points), bornes `[0,3 ; 3]` (`model.MinText
 - `topo check` signale chaque facteur hors bornes. Sauvegarde : `setTextScale` écrit la forme scalaire si les trois
   facteurs (arrondis à 2 décimales) sont égaux, une table sinon, retire la clé s'ils valent tous 1, laisse intact (forme et
   commentaires) un réglage inchangé ; `name_size` est omis s'il vaut 1.
+
+### Pastilles numérotées (placement automatique)
+
+`render.placeBadges` (`internal/render/badges.go`), appelé par `Layout` avant les marques d'interdiction, les cotations et
+les étiquettes de longueurs (qui s'écartent donc des pastilles *déjà placées*). Le PDF, la page web et l'éditeur
+affichent le même résultat : le Go est la seule source de vérité, l'éditeur reçoit les positions de `/api/smooth` (pas de
+portage JS à tenir à jour).
+
+- **Entrées** (par photo, toutes les voies ensemble) : `LineInput.Label` = position imposée (`line.label`), qui ne bouge
+  jamais et sert d'obstacle ; `LineInput.LabelHint` = emplacement souhaité non imposé (départ commun : à droite de la
+  pastille de la référence, voir « Départ commun ») ; sinon le pied (premier point). `LineInput.Num` = texte, d'où la
+  largeur : `badgeWidthFactor` (carrée jusqu'à 2 caractères, puis `0,36 n + 0,3` : « 16bis » ≈ 2,1 de large, comme le PDF
+  qui élargit la boîte et la page web qui a un `min-width`). Taille = `badgeSize × Scales.Badge` (fraction de la largeur).
+- **Algorithme** (déterministe) : les pastilles imposées sont posées d'abord. Les autres sont traitées de gauche à droite
+  (x du pied, puis rang). Une pastille qui ne gêne personne reste **exactement** sur son pied (un secteur aux voies
+  espacées est inchangé, même au ras du bord). Sinon, départ du pied ramené dans la photo, puis recherche de la place
+  libre la plus proche : à côté de chaque pastille gênante, à gauche, à droite, en dessous, au-dessus (puis, de proche en
+  proche, à côté de celles qui gênent à leur tour ; 600 essais au plus), la moins éloignée du pied l'emportant. Écart
+  minimal `badgeGapRatio` (0,12 pastille). Descendre coûte moitié moins qu'aller de côté (`badgeDownBias` 0,5, `badgeUpBias`
+  1) : des pieds confondus donnent une colonne vers le bas (15, 16, 16bis ; 20, 21), des pieds simplement serrés un léger
+  écart horizontal. Les pastilles déplacées restent dans la photo ; sans aucune place, la pastille reste au pied.
+- **Trait de rappel** : si la pastille est à plus de `badgeLeaderRatio` (0,75) pastille de son pied (pas pour une position
+  imposée), `LineView.Leader` est vrai et `LineView.Foot` donne le pied : PDF `lines[].leader_from` (absent sinon, donc
+  `data.json` et pages inchangés sans pastille déplacée ; trait blanc + trait couleur de voie dessinés **sous toutes**
+  les pastilles), site `<g class="leader">` (`.lh` halo blanc, `.ls` couleur ; atténué comme les tracés, masqué avec
+  `overlay: none`, visible avec `overlay: badges`), éditeur : fil sous toutes les pastilles.
+- **Éditeur** : `POST /api/smooth` accepte `num`, `label_hint` par ligne et `badge_min` (facteur plancher de taille, pour
+  une photo petite à l'écran où la pastille est dessinée à taille d'écran fixe ; arrondi au dixième, 0 = aucun, [0 ; 3]) et
+  renvoie `badge_pos` (centre), `badge_foot` (pied ou emplacement souhaité), `badge_leader`. Un `line.label` enregistré est
+  utilisé tel quel (le glisser reste fluide) ; la réponse du serveur n'est reprise que si `badge_foot` correspond au pied
+  actuel. Numéro long : pastille élargie dans l'aperçu aussi. Affichage seulement : `line.label` n'est jamais modifié.
+- Tests : `internal/render/badges_test.go` (voies espacées inchangées, pieds serrés avec numéros larges, colonne, écart
+  latéral, position imposée intacte, bords de photo, empilement quand tout est occupé, propriétés aléatoires :
+  déterminisme, aucun chevauchement hors imposées entre elles), `internal/editor/badges_api_test.go`,
+  `internal/render/site/badges_test.go`.
 
 ### Relais typés (`line.belays`, `line.top`, `belay.default`)
 
@@ -436,8 +471,8 @@ première » au lieu de retracer la partie commune.
   morceaux colorés et halo de sa partie propre ; `PitchFirst` décale les étiquettes : « L2 », pas « L1 ») ; la partie
   commune est dessinée une seule fois, par la référence, avec son unique étiquette « L1 ». `LineView.Common` (chemin de la
   référence jusqu'au relais, morceaux colorés) ne sert qu'à la mise en évidence. Pastilles : celle de la dérivée est au
-  pied de la voie commune, à droite de celle de la référence (une pastille de large par voie suivante) ; un `line.label`
-  explicite l'emporte.
+  pied de la voie commune, à droite de celle de la référence (une pastille de large par voie suivante : `LineInput.LabelHint`,
+  non imposé, donc encore écarté des voisines) ; un `line.label` explicite l'emporte.
 - **Site** : `<g class="line common">` (copie de la partie commune, invisible au repos : `.line.common { visibility:
   hidden }`) devient visible quand la voie dérivée est active (survol, focus, clic), donc survoler la voie 21 ou sa
   pastille surligne aussi la partie commune ; des `.pitch-seg` `data-pr="voie-21" data-pitch="L1"` sur la partie commune
@@ -519,6 +554,7 @@ validations, `at` relatif au tableau `points` envoyé). La réponse, par `key`, 
 
 ```json
 {"a": {"d":"M100.00 450.00 C…", "grade_pos":[0.3,0.5], "grade_scale":1, "badge_scale":1,
+  "badge_pos":[0.1,0.9], "badge_foot":[0.1,0.9], "badge_leader":false,
   "segs":[{"from":0,"to":1,"p0":[0.1,0.9],"c1":[0.13,0.85],"c2":[0.28,0.65],"p1":[0.3,0.6]}, …]}}
 ```
 

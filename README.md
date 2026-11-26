@@ -273,8 +273,14 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
 
 Photos et illustrations d'un secteur se réordonnent comme les voies : glisser la poignée (souris ou doigt), ou flèches
 `←` `→` / `↑` `↓` sur la poignée ; `Ctrl+Z` annule. Les boutons ↑ ↓ restent disponibles. Sur une petite photo (téléphone,
-zoom faible), les pastilles trop proches sont écartées à l'affichage, avec un fil vers leur vraie place, et gardent un
-rayon minimal de 9 px ; les cotations et noms ne descendent pas sous 11 px. Rien n'est enregistré de cet affichage.
+zoom faible), les pastilles gardent un rayon minimal de 9 px ; les cotations et noms ne descendent pas sous 11 px. Rien n'est
+enregistré de cet affichage.
+
+**Pastilles numérotées.** Au pied des voies serrées, les pastilles ne se recouvrent jamais : chacune reste sur le pied de sa
+voie, ou s'en écarte au minimum (en colonne vers le bas si les pieds sont confondus, sur le côté s'ils sont proches), avec un
+petit trait vers le pied quand elle s'en éloigne ; les numéros longs (« 16bis ») ont une pastille plus large. Le calcul est le
+même dans le PDF, la page web et l'éditeur. Une position posée à la main (glisser la pastille : `label`) est prioritaire et
+ne bouge jamais ; les autres pastilles s'écartent d'elle.
 
 ### Nœuds à poignées
 
