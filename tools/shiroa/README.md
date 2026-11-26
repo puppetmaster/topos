@@ -18,13 +18,13 @@ tracés sont incrustés dans la photo et sont à refaire dans l'éditeur.
 ## Utilisation
 
 Lancer avec `python3 -I` (isolé) depuis la racine du dépôt. `SH` désigne le dossier de
-l'ancien topo ; la cible est ici le site `examples/bouilland/sites/bouilland`.
+l'ancien topo ; la cible est ici le site `$DATA/sites/bouilland`, `DATA` étant le dépôt des données (par ex. `../topos-beaunois`).
 
 1. Photo propre (calque « Fond » seul, sur la zone d'export) :
 
    ```bash
    python3 -I tools/shiroa/svg2topo.py photo --svg "$SH/images/bouilland/svg/dernier-cri-sous-sol-view.svg" \
-       --keep Fond --area-rect rect2 --width 3423 --out examples/bouilland/sites/bouilland/images/dernier-cri.jpg
+       --keep Fond --area-rect rect2 --width 3423 --out $DATA/sites/bouilland/images/dernier-cri.jpg
    ```
 
 2. Secteur (tracés, relais, pastilles, cotations associés aux voies du CSV) :
@@ -35,7 +35,7 @@ l'ancien topo ; la cible est ici le site `examples/bouilland/sites/bouilland`.
        --csv "$SH/data/bouilland/dernier-cri.csv" --name 'Dernier cri' \
        --photo-file ../images/dernier-cri.jpg \
        --overrides tools/shiroa/overrides/bouilland-dernier-cri.json \
-       --out examples/bouilland/sites/bouilland/sectors/03-dernier-cri.yaml
+       --out $DATA/sites/bouilland/sectors/03-dernier-cri.yaml
    ```
 
    Le script affiche un tableau de contrôle : numéro → tracé → cotation du SVG et du CSV,
@@ -93,7 +93,7 @@ Exemple, « La Dalle à Dédé » (une photo partagée par deux secteurs, voir `
 
 ```bash
 python3 -I tools/shiroa/svg2topo.py photo --svg "$SH/images/bouilland/svg/dalle-a-dede-view.svg" \
-    --keep Fond --area-rect rect38 --width 3000 --out examples/bouilland/sites/bouilland/images/dalle-a-dede.jpg
+    --keep Fond --area-rect rect38 --width 3000 --out $DATA/sites/bouilland/images/dalle-a-dede.jpg
 python3 -I tools/shiroa/svg2topo.py sector --nodes --svg "$SH/images/bouilland/svg/dalle-a-dede-view.svg" \
     --layers Gauche --area-rect rect38 --csv "$SH/data/bouilland/dalle-a-dede-1.csv" \
     --name 'La Dalle à Dédé — gauche' --photo-file ../images/dalle-a-dede.jpg \
