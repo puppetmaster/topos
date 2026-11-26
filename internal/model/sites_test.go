@@ -697,7 +697,7 @@ func TestMigrateRefusesSymlinkedFile(t *testing.T) {
 	}
 }
 
-// parking et foot (non éditables dans l'éditeur) survivent à l'enregistrement du site.
+// parking et foot survivent à un enregistrement qui ne les fournit pas (client ancien).
 func TestSaveSiteKeepsParkingAndFoot(t *testing.T) {
 	dir := tree(t, map[string]string{
 		"topo.yaml":                 "title: T\n",

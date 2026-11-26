@@ -665,3 +665,66 @@ func TestImagesAndUploadPerSite(t *testing.T) {
 		t.Errorf("envoi à la racine : %d %s", w.Code, w.Body)
 	}
 }
+
+// parking et foot d'un site : absents de la requête = inchangés, null = retirés,
+// valeur = écrite ; hors limites = refusé.
+func TestSiteParkingAndFoot(t *testing.T) {
+	s, dir := sitesServer(t, twoSiteFiles())
+	read := func() string { b, _ := os.ReadFile(filepath.Join(dir, "sites/b/site.yaml")); return string(b) }
+	var st siteJSON
+	save := func(body string, want int) {
+		t.Helper()
+		getJSON(t, s, "/api/site/b", 200, &st)
+		post(t, s, "/api/site/b", `{"mtime":"`+itoa(st.MTime)+`","name":"Bêta",`+body+`}`, want)
+	}
+	save(`"parking":{"lat":47.0987,"lon":4.7763},"foot":{"lat":47.1,"lon":4.78}`, 200)
+	getJSON(t, s, "/api/site/b", 200, &st)
+	if st.Parking == nil || st.Parking.Lat != 47.0987 || st.Foot == nil || st.Foot.Lon != 4.78 {
+		t.Errorf("site : %+v %+v", st.Parking, st.Foot)
+	}
+	save(`"description":"x"`, 200) // clés absentes : inchangées
+	if y := read(); !strings.Contains(y, "parking:") || !strings.Contains(y, "foot:") {
+		t.Errorf("parking ou pied perdus :\n%s", y)
+	}
+	save(`"parking":null`, 200) // seul le parking est retiré
+	if y := read(); strings.Contains(y, "parking") || !strings.Contains(y, "foot:") {
+		t.Errorf("parking null :\n%s", y)
+	}
+	save(`"foot":{"lat":91,"lon":4}`, 400)
+	save(`"parking":{"lat":1,"lon":181}`, 400)
+}
+
+// page Topo d'un topo à un seul site : parking et pied vont dans le site ; topo hérité : dans topo.yaml.
+func TestTopoPageParkingAndFoot(t *testing.T) {
+	topoBody := func(dir, extra string) string {
+		return `{"topo_mtime":"` + mtStr(t, filepath.Join(dir, "topo.yaml")) + `","title":"T","lang":"fr","grading":"french","pdf":{"paper":"a4","orientation":"landscape"}` + extra + `}`
+	}
+	s, dir := sitesServer(t, map[string]string{"topo.yaml": "title: T\n", "sites/s/site.yaml": "name: S\n", "sites/s/sectors/01-a.yaml": apiSec("A")})
+	post(t, s, "/api/topo", topoBody(dir, `,"parking":{"lat":47.5,"lon":4.5},"foot":null`), 200)
+	if b, _ := os.ReadFile(filepath.Join(dir, "sites/s/site.yaml")); !strings.Contains(string(b), "parking:") {
+		t.Errorf("site.yaml sans parking :\n%s", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "topo.yaml")); strings.Contains(string(b), "parking") {
+		t.Errorf("topo.yaml :\n%s", b)
+	}
+	var meta map[string]any
+	getJSON(t, s, "/api/topo/meta", 200, &meta)
+	if p, _ := meta["parking"].(map[string]any); p["lat"] != 47.5 || meta["foot"] != nil {
+		t.Errorf("meta : %v", meta)
+	}
+	// hérité : clés de topo.yaml
+	l, ldir := sitesServer(t, map[string]string{"topo.yaml": "title: T\nfoot: {lat: 1, lon: 2}\n", "sectors/01-a.yaml": apiSec("A")})
+	post(t, l, "/api/topo", topoBody(ldir, `,"parking":{"lat":3,"lon":4}`), 200) // foot absent : conservé
+	b, _ := os.ReadFile(filepath.Join(ldir, "topo.yaml"))
+	if !strings.Contains(string(b), "parking:") || !strings.Contains(string(b), "foot:") {
+		t.Errorf("topo hérité :\n%s", b)
+	}
+	post(t, l, "/api/topo", topoBody(ldir, `,"foot":null`), 200)
+	if b, _ = os.ReadFile(filepath.Join(ldir, "topo.yaml")); strings.Contains(string(b), "foot") || !strings.Contains(string(b), "parking:") {
+		t.Errorf("topo hérité, foot null :\n%s", b)
+	}
+	// plusieurs sites : refusé
+	m, mdir := sitesServer(t, twoSiteFiles())
+	post(t, m, "/api/topo", topoBody(mdir, `,"parking":{"lat":1,"lon":2}`), 400)
+	post(t, m, "/api/topo", topoBody(mdir, `,"parking":null`), 200)
+}

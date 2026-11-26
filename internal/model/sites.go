@@ -35,6 +35,10 @@ type SiteEdit struct {
 	Warning *string
 	// Location : nil retire la clé.
 	Location *Location
+	// Parking, Foot : accès au site. ParkingSet / FootSet vrai = valeur fournie
+	// (nil retire la clé) ; faux = clé `parking:` / `foot:` non touchée.
+	Parking, Foot       *Location
+	ParkingSet, FootSet bool
 	// Panorama : nil retire la clé ; une légende sans image est refusée.
 	// L'image est relative au dossier du site.
 	Panorama *Panorama
@@ -58,10 +62,8 @@ func (e *SiteEdit) validate() error {
 			return fmt.Errorf("avertissement : %w", err)
 		}
 	}
-	if e.Location != nil {
-		if err := CheckLocation(e.Location.Lat, e.Location.Lon); err != nil {
-			return err
-		}
+	if err := checkGeo(e.Location, e.Parking, e.Foot); err != nil {
+		return err
 	}
 	if e.Panorama != nil {
 		if err := oneLineField("légende du panorama", e.Panorama.Caption, MaxCaptionLen); err != nil {
@@ -85,12 +87,12 @@ func applySite(topoDir, siteDir string, root *yaml.Node, e SiteEdit) error {
 	if e.Warning != nil {
 		setStr(root, "warning", strings.TrimSpace(*e.Warning), true, siteKeyOrder)
 	}
-	if e.Location == nil {
-		mapDel(root, "location")
-	} else {
-		lm := subMap(root, "location", siteKeyOrder)
-		setCoord(lm, "lat", e.Location.Lat)
-		setCoord(lm, "lon", e.Location.Lon)
+	setGeo(root, "location", e.Location, siteKeyOrder)
+	if e.ParkingSet {
+		setGeo(root, "parking", e.Parking, siteKeyOrder)
+	}
+	if e.FootSet {
+		setGeo(root, "foot", e.Foot, siteKeyOrder)
 	}
 	if e.Panorama == nil || strings.TrimSpace(e.Panorama.Image) == "" {
 		mapDel(root, "panorama")

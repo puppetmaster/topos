@@ -7,6 +7,47 @@
 
 // ----- composants partagés avec la page Site (site.js) -----
 const parseCoord = s => { s = s.trim().replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; };
+// Point géographique saisi dans un seul champ « latitude, longitude » (collé depuis une carte : « 47.0987, 4.7763 »).
+// Séparateurs admis : virgule, point-virgule ou espace (virgule décimale comprise : « 47,0987 4,7763 »).
+// parseGeo : null si vide, { lat, lon } si valide, { err } sinon (message clair).
+const GEO_FORMAT = 'Format attendu : latitude, longitude (ex. 47.0987, 4.7763).';
+function parseGeo(s) {
+  s = (s || '').replace(/[°()[\]]/g, ' ').trim();
+  if (s === '') return null;
+  let parts = null;
+  for (const re of [/\s*;\s*/, /\s*,\s+|\s+/, /\s*,\s*/]) {
+    const p = s.split(re);
+    if (p.length === 2 && p[0] !== '' && p[1] !== '') { parts = p; break; }
+  }
+  if (!parts) return { err: GEO_FORMAT };
+  const lat = parseCoord(parts[0]), lon = parseCoord(parts[1]);
+  if (Number.isNaN(lat) || Number.isNaN(lon)) return { err: GEO_FORMAT };
+  if (!(lat >= -90 && lat <= 90)) return { err: 'Latitude : un nombre entre −90 et 90 (la latitude se donne en premier).' };
+  if (!(lon >= -180 && lon <= 180)) return { err: 'Longitude : un nombre entre −180 et 180.' };
+  return { lat, lon };
+}
+const geoText = l => l ? l.lat + ', ' + l.lon : '';
+const geoErr = s => { const g = parseGeo(s); return g && g.err ? g.err : ''; };
+const geoBody = s => { const g = parseGeo(s); return g && !g.err ? { lat: g.lat, lon: g.lon } : null; };
+const osmLinkURL = (a, b) => `https://www.openstreetmap.org/?mlat=${a.toFixed(5)}&mlon=${b.toFixed(5)}#map=16/${a.toFixed(5)}/${b.toFixed(5)}`;
+// Champ de point géographique : get() renvoie le formulaire courant (il est remplacé par l'annulation), key sa clé,
+// changed et errSlot viennent de la page ; le message d'erreur s'affiche via validate() (errs[key]).
+function geoField(o) {
+  const inp = h('input', { type: 'text', inputMode: 'decimal', value: o.get()[o.key], placeholder: o.placeholder || 'ex. 47.0987, 4.7763', autocomplete: 'off', spellcheck: false,
+    'aria-label': o.label, disabled: !!o.disabled });
+  const link = mount(() => {
+    const g = parseGeo(o.get()[o.key]);
+    if (!g) return h('span', { class: 'note' }, 'Collez « latitude, longitude » depuis une carte pour vérifier le lieu.');
+    if (g.err) return null;
+    return h('a', { class: 'btn sm', href: osmLinkURL(g.lat, g.lon), target: '_blank', rel: 'noopener noreferrer' }, 'Voir sur OpenStreetMap ↗');
+  });
+  inp.addEventListener('input', () => { o.get()[o.key] = inp.value; o.changed(); link.update(); });
+  inp.addEventListener('change', () => { // valeur valide : écriture normalisée « lat, lon »
+    const g = parseGeo(inp.value);
+    if (g && !g.err && inp.value !== geoText(g)) { inp.value = geoText(g); o.get()[o.key] = inp.value; o.changed(); link.update(); }
+  });
+  return h('div', null, fld(o.label, inp), o.errSlot(o.key, inp), o.note ? h('p', { class: 'note' }, o.note) : null, link);
+}
 function fld(label, input, ...extra) { return h('label', { class: 'fld' }, h('span', { class: 'lbl' }, label), input, ...extra); }
 function card(title, ...kids) { return h('section', { class: 'tcard' }, h('h2', null, title), ...kids); }
 // mount : zone d'une carte re-rendue seule (le reste du formulaire garde le focus)
@@ -135,6 +176,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       cover: m.cover || '', coverURL: m.cover_url || '', coverTitle: m.cover_title,
       panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
       lat: m.location ? String(m.location.lat) : '', lon: m.location ? String(m.location.lon) : '',
+      parking: geoText(m.parking), foot: geoText(m.foot),
       pdfPaper: m.pdf.paper, pdfOri: m.pdf.orientation,
       authors: m.authors.map(a => ({ orig: a.orig, role: a.role, names: a.names.join(', ') })),
       intro: m.intro.text,
@@ -143,6 +185,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   // Contenu de la page tel qu'envoyé à l'enregistrement (sans les dates de modification) : sert aussi à l'aperçu PDF du brouillon.
   function bodyFrom(f) {
     return {
+      ...(meta.multi ? {} : { parking: geoBody(f.parking), foot: geoBody(f.foot) }), // à plusieurs sites : propres à chaque site
       title: f.title, subtitle: f.subtitle, date: f.date, lang: f.lang, grading: f.grading, license: f.license,
       cover: f.cover, cover_title: f.coverTitle,
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption } : null,
@@ -214,6 +257,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       else if (!(a >= -90 && a <= 90)) errs.lat = 'Latitude : un nombre entre −90 et 90.';
       else if (!(b >= -180 && b <= 180)) errs.lon = 'Longitude : un nombre entre −180 et 180.';
     }
+    if (!meta.multi) for (const k of ['parking', 'foot']) { const e = geoErr(F[k]); if (e) errs[k] = e; }
     F.authors.forEach((a, i) => {
       if (a.role.trim() === '') errs['role' + i] = 'Rôle vide.';
       else if (splitNames(a.names).length === 0) errs['names' + i] = 'Au moins un nom.';
@@ -318,6 +362,13 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       errSlot('lat', lat), errSlot('lon', lon),
       h('p', { class: 'note' }, 'Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer le lieu.'),
       el.osm);
+  }
+  // accès : parking de départ et pied de la falaise (un champ « latitude, longitude » chacun)
+  function accessCard() {
+    const mk = (key, label, note) => geoField({ get: () => F, key, label, changed, errSlot, note });
+    return card('Accès',
+      mk('parking', 'Parking', 'Point de départ de l\'approche : « latitude, longitude », collé depuis une carte. Videz le champ pour le retirer.'),
+      mk('foot', 'Pied de la falaise', 'Point d\'accès au pied de la falaise ; même format. Le PDF et la page web en tirent un itinéraire.'));
   }
 
   // ----- images (couverture, panorama) -----
@@ -454,6 +505,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       moreFold('Couverture, crédits, licence, PDF…', 'topo.more', 'Couverture, panorama, lieu, format du PDF, licence et crédits.',
         imagesCard(),
         meta.multi ? sitesNoteCard() : locationCard(),
+        meta.multi ? null : accessCard(),
         card('PDF',
           h('div', { class: 'row2' },
             selectField('pdfPaper', 'Papier', meta.papers.map(p => [p, p.toUpperCase()])),
@@ -483,6 +535,8 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     if (errs.title) f.title = savedF.title;
     if (errs.date) f.date = savedF.date;
     if (errs.lat || errs.lon) { f.lat = savedF.lat; f.lon = savedF.lon; }
+    if (errs.parking) f.parking = savedF.parking;
+    if (errs.foot) f.foot = savedF.foot;
     if (Object.keys(errs).some(k => /^(role|names)\d+$/.test(k))) f.authors = savedF.authors;
     const body = bodyFrom(f);
     if (f.intro !== introLoaded) body.intro = { text: f.intro, mtime: introMTime };
@@ -538,7 +592,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     try { m = await api('/api/topo/meta'); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
     const d = formFrom(m);
     const lines = Autosave.diffFields(d, F, { title: 'Titre', subtitle: 'Sous-titre', date: 'Date', lang: 'Langue', grading: 'Système de cotation', license: 'Licence', cover: 'Couverture', coverTitle: 'Titre sur la couverture',
-      panoImage: 'Panorama', panoCaption: 'Légende du panorama', lat: 'Latitude', lon: 'Longitude', pdfPaper: 'Papier', pdfOri: 'Orientation du PDF', authors: 'Auteurs', intro: 'Introduction' });
+      panoImage: 'Panorama', panoCaption: 'Légende du panorama', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', pdfPaper: 'Papier', pdfOri: 'Orientation du PDF', authors: 'Auteurs', intro: 'Introduction' });
     if (!await Autosave.keepDialog(lines)) return;
     mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text; savedKey = '';
     // les auteurs sont reconnus par leur position dans le fichier : on ne garde que celle qui désigne le même auteur

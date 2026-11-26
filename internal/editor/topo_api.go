@@ -35,6 +35,25 @@ type locJSON struct {
 	Lon float64 `json:"lon"`
 }
 
+// optLoc : coordonnées facultatives d'une requête ; Set distingue une clé absente
+// (à ne pas toucher : client ancien) d'une clé `null` (à retirer).
+type optLoc struct {
+	Set bool
+	Loc *locJSON
+}
+
+func (o *optLoc) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	return json.Unmarshal(b, &o.Loc)
+}
+
+func (o optLoc) model() *model.Location {
+	if o.Loc == nil {
+		return nil
+	}
+	return &model.Location{Lat: o.Loc.Lat, Lon: o.Loc.Lon}
+}
+
 type panoJSON struct {
 	Image   string `json:"image"`
 	Caption string `json:"caption"`
@@ -64,6 +83,8 @@ type topoSaveRequest struct {
 	CoverTitle *bool        `json:"cover_title"` // absent = oui
 	Panorama   *panoJSON    `json:"panorama"`
 	Location   *locJSON     `json:"location"`
+	Parking    optLoc       `json:"parking"` // absent = inchangé, null = retiré
+	Foot       optLoc       `json:"foot"`
 	Authors    []creditJSON `json:"authors"`
 	PDF        pdfJSON      `json:"pdf"`
 	Intro      *introJSON   `json:"intro"` // absent = introduction inchangée
@@ -111,9 +132,17 @@ func (s *scope) topoMeta() (map[string]any, error) {
 		}
 		m["panorama"] = panoJSON{Image: img, Caption: p.Caption, URL: s.mediaURL(p.Abs)}
 	}
-	m["location"] = nil
+	m["location"], m["parking"], m["foot"] = nil, nil, nil
 	if l := loc; l != nil {
 		m["location"] = locJSON{Lat: l.Lat, Lon: l.Lon}
+	}
+	if len(t.Sites) == 1 && !s.lib {
+		if l := t.Sites[0].Parking; l != nil {
+			m["parking"] = locJSON{Lat: l.Lat, Lon: l.Lon}
+		}
+		if l := t.Sites[0].Foot; l != nil {
+			m["foot"] = locJSON{Lat: l.Lat, Lon: l.Lon}
+		}
 	}
 	credits := []creditJSON{}
 	for i, c := range t.Authors {
@@ -185,9 +214,14 @@ func (s *scope) splitTopoEdit(t *model.Topo, req *topoSaveRequest) (model.TopoEd
 		if te.Location != nil {
 			return te, nil, nil, badReqf("location : à régler dans le site (PUT /api/site/{site})")
 		}
+		if req.Parking.model() != nil || req.Foot.model() != nil {
+			return te, nil, nil, badReqf("parking, foot : à régler dans le site (PUT /api/site/{site})")
+		}
+		te.ParkingSet, te.FootSet = false, false
 	case len(t.Sites) == 1 && !t.Sites[0].Implicit:
 		st := t.Sites[0]
-		se := &model.SiteEdit{Name: st.Name, Description: st.Description, Approach: st.Approach, Location: te.Location}
+		se := &model.SiteEdit{Name: st.Name, Description: st.Description, Approach: st.Approach, Location: te.Location,
+			Parking: te.Parking, Foot: te.Foot, ParkingSet: te.ParkingSet, FootSet: te.FootSet}
 		if p := te.Panorama; p != nil && p.Image != "" {
 			rel, err := filepath.Rel(st.Dir, filepath.Join(s.dir, filepath.FromSlash(p.Image)))
 			if err != nil {
@@ -196,6 +230,7 @@ func (s *scope) splitTopoEdit(t *model.Topo, req *topoSaveRequest) (model.TopoEd
 			se.Panorama = &model.Panorama{Image: filepath.ToSlash(rel), Caption: p.Caption}
 		}
 		te.Location, te.Panorama = nil, nil
+		te.Parking, te.Foot, te.ParkingSet, te.FootSet = nil, nil, false, false
 		return te, st, se, nil
 	}
 	return te, nil, nil, nil
@@ -224,6 +259,8 @@ func topoEditFrom(req *topoSaveRequest) model.TopoEdit {
 	if l := req.Location; l != nil {
 		e.Location = &model.Location{Lat: l.Lat, Lon: l.Lon}
 	}
+	e.ParkingSet, e.FootSet = req.Parking.Set, req.Foot.Set
+	e.Parking, e.Foot = req.Parking.model(), req.Foot.model()
 	for _, c := range req.Authors {
 		e.Authors = append(e.Authors, model.CreditEdit{Orig: c.Orig, Role: c.Role, Names: c.Names})
 	}

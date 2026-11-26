@@ -27,6 +27,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   const formFrom = m => ({
     name: m.name, description: m.description || '', approach: m.approach || '', warning: m.warning || '',
     lat: m.location ? String(m.location.lat) : '', lon: m.location ? String(m.location.lon) : '',
+    parking: geoText(m.parking), foot: geoText(m.foot),
     panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
   });
   function adopt(m) {
@@ -41,6 +42,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     return {
       name: f.name, description: f.description, approach: f.approach, warning: f.warning,
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
+      parking: geoBody(f.parking), foot: geoBody(f.foot),
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption } : null,
     };
   }
@@ -79,6 +81,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       else if (!(a >= -90 && a <= 90)) errs.lat = 'Latitude : un nombre entre −90 et 90.';
       else if (!(b >= -180 && b <= 180)) errs.lon = 'Longitude : un nombre entre −180 et 180.';
     }
+    for (const k of ['parking', 'foot']) { const e = geoErr(F[k]); if (e) errs[k] = e; }
     for (const e of errEls) {
       const msg = errs[e.key] || '';
       e.node.textContent = msg;
@@ -132,6 +135,14 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
         ? h('p', { class: 'note' }, 'La position de ce topo se règle dans la ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.')
         : h('p', { class: 'note' }, 'Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer la position.'),
       el.osm);
+  }
+  // accès : parking de départ et pied de la falaise (un champ « latitude, longitude » chacun)
+  function accessCard() {
+    const mk = (key, label, note) => geoField({ get: () => F, key, label, changed, errSlot, disabled: implicit(), note });
+    return card('Accès',
+      mk('parking', 'Parking', 'Point de départ de l\'approche : « latitude, longitude », collé depuis une carte. Videz le champ pour le retirer.'),
+      mk('foot', 'Pied de la falaise', 'Point d\'accès au pied de la falaise ; même format. Le PDF et la page web en tirent un itinéraire.'),
+      implicit() ? h('p', { class: 'note' }, 'Le parking et le pied de ce topo se règlent dans les ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.') : null);
   }
   function panoramaCard() {
     el.pano = mount(() => {
@@ -208,7 +219,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     errEls.length = 0;
     el.body.replaceChildren(
       h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(),
-        moreFold('Position, panorama, suppression…', 'site.more', 'Lieu sur la carte, vue d\'ensemble et suppression du site.', locationCard(), panoramaCard(), dangerCard())),
+        moreFold('Position, accès, panorama, suppression…', 'site.more', 'Lieu sur la carte, parking et pied de la falaise, vue d\'ensemble et suppression du site.', locationCard(), accessCard(), panoramaCard(), dangerCard())),
       descriptionCard());
     schedulePreview();
   }
@@ -219,6 +230,8 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     const f = { ...F }, problems = Object.values(errs);
     if (errs.name) f.name = savedF.name;
     if (errs.lat || errs.lon) { f.lat = savedF.lat; f.lon = savedF.lon; }
+    if (errs.parking) f.parking = savedF.parking;
+    if (errs.foot) f.foot = savedF.foot;
     const body = bodyFrom(f);
     return { key: JSON.stringify(body), body, problems, f };
   }
@@ -269,7 +282,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   async function keepMine() {
     let m;
     try { m = await api(siteAPI(slug)); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
-    const lines = Autosave.diffFields(formFrom(m), F, { name: 'Nom', approach: 'Accès', warning: 'Interdiction', lat: 'Latitude', lon: 'Longitude', description: 'Description', panoImage: 'Image du panorama', panoCaption: 'Légende du panorama' });
+    const lines = Autosave.diffFields(formFrom(m), F, { name: 'Nom', approach: 'Accès', warning: 'Interdiction', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', description: 'Description', panoImage: 'Image du panorama', panoCaption: 'Légende du panorama' });
     if (!await Autosave.keepDialog(lines)) return;
     mtime = m.mtime; savedKey = '';
     setBanner(''); AS.clearConflict(); toast('Votre version remplace celle du disque');

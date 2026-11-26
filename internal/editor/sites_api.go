@@ -19,7 +19,7 @@ import (
 //	POST /api/sites          {name, sector?, topo_mtime}  crée sites/<slug>/ (+ un premier secteur)
 //	POST /api/sites/order    {slugs, topo_mtime}          ordre des sites (`sites:` de topo.yaml)
 //	GET  /api/site/{site}                -> métadonnées du site (voir siteJSON)
-//	POST /api/site/{site}    {mtime, name, description, approach, location, panorama}
+//	POST /api/site/{site}    {mtime, name, description, approach, location, parking?, foot?, panorama}
 //	POST /api/site/{site}/delete {name, topo_mtime}       dossier du site mis à la corbeille
 //	POST /api/migrate        {dry_run?}                    convertit un topo hérité (topo migrate)
 //
@@ -42,6 +42,8 @@ type siteJSON struct {
 	File     string         `json:"file"`
 	MTime    int64          `json:"mtime,string"`
 	Location *locJSON       `json:"location"`
+	Parking  *locJSON       `json:"parking"`
+	Foot     *locJSON       `json:"foot"`
 	Panorama *panoJSON      `json:"panorama"`
 	Sectors  []sectorRef    `json:"sectors"`
 	Routes   int            `json:"routes"`
@@ -58,6 +60,8 @@ type siteSaveRequest struct {
 	// Warning : absent (ou null) = inchangé, "" = retiré (un client ancien ne l'efface pas).
 	Warning  *string   `json:"warning"`
 	Location *locJSON  `json:"location"`
+	Parking  optLoc    `json:"parking"` // absent = inchangé, null = retiré
+	Foot     optLoc    `json:"foot"`
 	Panorama *panoJSON `json:"panorama"`
 }
 
@@ -70,6 +74,12 @@ func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
 	v.MTime = st.MTime // date du contenu chargé, voir sectorView
 	if l := st.Location; l != nil {
 		v.Location = &locJSON{Lat: l.Lat, Lon: l.Lon}
+	}
+	if l := st.Parking; l != nil {
+		v.Parking = &locJSON{Lat: l.Lat, Lon: l.Lon}
+	}
+	if l := st.Foot; l != nil {
+		v.Foot = &locJSON{Lat: l.Lat, Lon: l.Lon}
 	}
 	if p := st.Panorama; p != nil && p.Image != "" {
 		img := p.Image
@@ -185,6 +195,7 @@ func (s *scope) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEd
 	if l := req.Location; l != nil {
 		e.Location = &model.Location{Lat: l.Lat, Lon: l.Lon}
 	}
+	e.Parking, e.Foot, e.ParkingSet, e.FootSet = req.Parking.model(), req.Foot.model(), req.Parking.Set, req.Foot.Set
 	if p := req.Panorama; p != nil && p.Image != "" {
 		rel, err := filepath.Rel(st.Dir, filepath.Join(s.root, filepath.FromSlash(p.Image)))
 		if err != nil {

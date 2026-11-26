@@ -191,6 +191,10 @@ type TopoEdit struct {
 	Panorama *Panorama
 	// Location : nil retire la clé.
 	Location *Location
+	// Parking, Foot (format hérité : clés de topo.yaml). ParkingSet / FootSet vrai =
+	// valeur fournie (nil retire la clé) ; faux = clé non touchée.
+	Parking, Foot       *Location
+	ParkingSet, FootSet bool
 	// Authors : liste complète des crédits.
 	Authors        []CreditEdit
 	License        string
@@ -285,10 +289,8 @@ func (e *TopoEdit) validate() error {
 	if !ValidOrientation(e.PDFOrientation) {
 		return fmt.Errorf("pdf.orientation %q inconnue (%s)", e.PDFOrientation, strings.Join(Orientations, "|"))
 	}
-	if e.Location != nil {
-		if err := CheckLocation(e.Location.Lat, e.Location.Lon); err != nil {
-			return err
-		}
+	if err := checkGeo(e.Location, e.Parking, e.Foot); err != nil {
+		return err
 	}
 	if e.Panorama != nil {
 		if err := oneLineField("légende du panorama", e.Panorama.Caption, MaxCaptionLen); err != nil {
@@ -466,6 +468,34 @@ func subMap(m *yaml.Node, key string, order []string) *yaml.Node {
 	return n
 }
 
+// checkGeo valide la position, le parking et le pied (nil : absent).
+func checkGeo(locs ...*Location) error {
+	names := []string{"position", "parking", "pied de la falaise"}
+	for i, l := range locs {
+		if l == nil {
+			continue
+		}
+		if err := CheckLocation(l.Lat, l.Lon); err != nil {
+			if i == 0 {
+				return err
+			}
+			return fmt.Errorf("%s : %w", names[i], err)
+		}
+	}
+	return nil
+}
+
+// setGeo écrit la clé key (`lat`/`lon`) ; l == nil la retire.
+func setGeo(root *yaml.Node, key string, l *Location, order []string) {
+	if l == nil {
+		mapDel(root, key)
+		return
+	}
+	lm := subMap(root, key, order)
+	setCoord(lm, "lat", l.Lat)
+	setCoord(lm, "lon", l.Lon)
+}
+
 func setCoord(m *yaml.Node, key string, v float64) {
 	v = math.Round(v*1e6) / 1e6
 	if _, n := mapGet(m, key); n != nil && n.Kind == yaml.ScalarNode {
@@ -526,12 +556,12 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 		setStr(pm, "caption", strings.TrimSpace(e.Panorama.Caption), true, []string{"image", "caption"})
 	}
 
-	if e.Location == nil {
-		mapDel(root, "location")
-	} else {
-		lm := subMap(root, "location", topoKeyOrder)
-		setCoord(lm, "lat", e.Location.Lat)
-		setCoord(lm, "lon", e.Location.Lon)
+	setGeo(root, "location", e.Location, topoKeyOrder)
+	if e.ParkingSet {
+		setGeo(root, "parking", e.Parking, topoKeyOrder)
+	}
+	if e.FootSet {
+		setGeo(root, "foot", e.Foot, topoKeyOrder)
 	}
 
 	pm := subMap(root, "pdf", topoKeyOrder)

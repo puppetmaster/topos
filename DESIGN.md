@@ -773,7 +773,7 @@ plusieurs :
 - Modèle : `Site.Parking` et `Site.Foot` (`*Location`, clés `parking` et `foot`), comme `location`. Topo hérité :
   `Topo.LegacyParking` / `LegacyFoot` décrivent le site implicite (refusés en format à sites et en bibliothèque, déplacés
   par `migrate`). `Check` applique `CheckLocation` aux trois points ; les erreurs portent le nom de la clé.
-  L'éditeur ne les expose pas encore : `applySite` ne touche qu'aux clés qu'il connaît, `parking` et `foot` sont conservés.
+  L'éditeur les expose (page Informations du site, page Topo d'un topo hérité ou à un seul site) : un champ « latitude, longitude » chacun ; clé absente de la requête = inchangée, `null` = retirée.
 - `render/geo.go` : liens communs (`GeoURI`, `OSMPlace`, `OSMRoute`, `GoogleRoute`, `Coords`), `AccessPoints`, `RouteTarget`
   (parking, sinon pied, sinon position). Site : `AccessView` (gabarit `access` de `base.html.tmpl`) ; l'URI `geo:` est un
   `template.URL` (html/template refuse ce schéma sinon). PDF : `data.json` porte `access` (sites et, pour un topo à un
