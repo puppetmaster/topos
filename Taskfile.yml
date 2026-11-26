@@ -29,6 +29,8 @@ vars:
   ADDR: 127.0.0.1:8080
   # Publication du site : PAGES_REMOTE est obligatoire (nom d'un remote du dépôt du projet, voir publish:pages)
   PAGES_BRANCH: gh-pages
+  # PAGES_PDF non vide : le PDF est joint au site publié (lien de téléchargement sur l'accueil)
+  PAGES_PDF: ""
   # Identité du commit de publication (neutre ; surchargeable via l'environnement)
   # PAGES_AUTHOR_NAME (défaut « topo ») et PAGES_AUTHOR_EMAIL (défaut topo@users.noreply.github.com)
 
@@ -256,6 +258,7 @@ tasks:
     env:
       TK_PAGES_REMOTE: "{{.PAGES_REMOTE}}"
       TK_PAGES_BRANCH: "{{.PAGES_BRANCH}}"
+      TK_PAGES_PDF: "{{.PAGES_PDF}}"
       TK_VERSION: "{{.VERSION}}"
     preconditions:
       - sh: |
@@ -270,7 +273,12 @@ tasks:
       - sh: git -C "$TK_ROOT" remote get-url -- "$TK_PAGES_REMOTE" >/dev/null 2>&1
         msg: "Remote git '{{.PAGES_REMOTE}}' introuvable dans le dépôt du projet {{.ROOT_DIR}} (jamais celui du topo) : git remote add …"
     cmds:
-      - task: topo:site
+      - |
+        if [ -n "$TK_PAGES_PDF" ]; then
+          go run {{.PKG}} build "$TK_TOPO" -site-pdf ${TK_OUT:+-o "$TK_OUT"}
+        else
+          go run {{.PKG}} build "$TK_TOPO" -site ${TK_OUT:+-o "$TK_OUT"}
+        fi
       - |
         set -e
         # L'URL du remote peut contenir des identifiants : jamais affichée (voir le prompt).

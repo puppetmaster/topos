@@ -20,6 +20,7 @@
 
   <div class="wrap">{{with .HomeBanner}}{{template "warnbanner" .}}{{end}}
     {{if .Intro}}<section class="intro" aria-label="{{.Labels.intro}}">{{.Intro}}</section>{{end}}
+    {{if .PDFHref}}<p class="pdf-download"><a class="button" href="{{$.Root}}{{.PDFHref}}" download type="application/pdf">{{.Labels.download_pdf}} <span class="pdf-size">({{.PDFSize}})</span></a></p>{{end}}
 
     {{with .Panorama}}
     <figure class="panorama">

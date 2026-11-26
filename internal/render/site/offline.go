@@ -98,6 +98,9 @@ func (b *builder) writeOffline(p *Page) error {
 		if isHidden(f) {
 			return nil // jamais préchargé : un hébergeur peut refuser les fichiers cachés (addAll échouerait)
 		}
+		if strings.HasSuffix(f, ".pdf") {
+			return nil // le PDF joint est lourd : téléchargé à la demande, jamais préchargé
+		}
 		if !strings.HasPrefix(f, "images/") || cachedImg[f] {
 			files = append(files, f)
 		}

@@ -84,6 +84,9 @@ type Renderer struct {
 	// NoOffline : ne publie ni service worker ni manifeste (aperçu de l'éditeur :
 	// un cache hors ligne y montrerait des pages périmées).
 	NoOffline bool
+	// PDF : chemin d'un PDF déjà généré à joindre au site (<slug>.pdf à la racine,
+	// lien de téléchargement sur l'accueil) ; vide : aucun. Jamais préchargé hors ligne.
+	PDF string
 }
 
 // Name implémente render.Renderer.
@@ -125,6 +128,8 @@ type Page struct {
 	// ThemeColor : couleur de la barre du navigateur (manifeste).
 	Offline    bool
 	ThemeColor string
+	// PDFHref, PDFSize : PDF joint au site (lien de l'accueil) et sa taille lisible.
+	PDFHref, PDFSize string
 	// Access : parking, pied de la falaise et position du site d'un topo à un seul
 	// site (avec plusieurs sites, chaque site a le sien) ; nil sans parking ni pied.
 	Access *AccessView
@@ -416,6 +421,11 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 		return err
 	}
 	page.Offline = !r.NoOffline
+	if r.PDF != "" {
+		if page.PDFHref, page.PDFSize, err = publishPDF(root, r.PDF, t.Slug+".pdf"); err != nil {
+			return err
+		}
+	}
 	if err := b.copyAssets(string(page.ThemeCSS), page.Multi); err != nil {
 		return err
 	}
@@ -910,7 +920,7 @@ func labels(lang string) map[string]string {
 			"prev": "Secteur précédent", "next": "Secteur suivant", "home": "Accueil", "map": "Voir sur la carte",
 			"credits": "Crédits", "license": "Licence", "openers": "Les voies ont été ouvertes par", "approach": "Approche",
 			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
-			"no_result": "Aucune voie ne correspond.", "published": "Parution", "sector": "Secteur", "grade": "Cotation",
+			"no_result": "Aucune voie ne correspond.", "published": "Parution", "download_pdf": "Télécharger le PDF", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
 			"panorama": "Vue d'ensemble", "sites": "Sites", "sectors_lc": "secteurs", "site": "Site", "breadcrumb": "Fil d'Ariane", "sectors_of": "Secteurs", "site_index": "Retour au site", "access": "Accès", "belay_legend": "Légende", "illustrations": "Illustrations", "offline_wait": "Mise en cache pour l'usage hors ligne…", "offline_ready": "Disponible hors ligne",
 			"parking": "Parking", "foot": "Pied de la falaise", "site_point": "Position du site",
@@ -927,7 +937,7 @@ func labels(lang string) map[string]string {
 		"prev": "Previous sector", "next": "Next sector", "home": "Home", "map": "Show on map",
 		"credits": "Credits", "license": "License", "openers": "Routes opened by", "approach": "Approach",
 		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
-		"no_result": "No matching route.", "published": "Published", "sector": "Sector", "grade": "Grade",
+		"no_result": "No matching route.", "published": "Published", "download_pdf": "Download the PDF", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
 		"panorama": "Overview", "sites": "Sites", "sectors_lc": "sectors", "site": "Site", "breadcrumb": "Breadcrumb", "sectors_of": "Sectors", "site_index": "Back to the site", "access": "Access", "belay_legend": "Legend", "illustrations": "Illustrations", "offline_wait": "Caching for offline use…", "offline_ready": "Available offline",
 		"parking": "Parking", "foot": "Foot of the cliff", "site_point": "Site position",

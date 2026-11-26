@@ -225,6 +225,7 @@ func checkLibrary(dir string) error {
 // buildOpts regroupe les options de génération d'un topo.
 type buildOpts struct {
 	pdf, site    bool
+	sitePDF      bool   // -site-pdf : PDF joint au site
 	out          string // -o (vide : <topo>/build) ; bibliothèque : <out>/<topo>
 	allowExt     bool
 	typstTimeout time.Duration
@@ -234,6 +235,7 @@ func cmdBuild(args []string) error {
 	fs := flag.NewFlagSet("build", flag.ContinueOnError)
 	doPDF := fs.Bool("pdf", false, "générer le PDF")
 	doSite := fs.Bool("site", false, "générer le site")
+	sitePDF := fs.Bool("site-pdf", false, "joindre le PDF au site (lien de téléchargement sur l'accueil ; implique -pdf et -site)")
 	out := fs.String("o", "", "dossier de sortie (défaut : <topo>/build ; bibliothèque : <topo>/build de chaque topo, ou <dossier>/<topo> avec -o) ; <dossier>/site et <dossier>/pdf sont recréés à chaque génération (refusé s'ils existent, non vides, sans avoir été créés par topo)")
 	only := fs.String("topo", "", "bibliothèque : ne générer que ce topo (identifiant du dossier dans topos/)")
 	allowExt := fs.Bool("allow-external-theme", false, "autorise un thème situé hors du dossier du topo (thème de confiance seulement)")
@@ -242,10 +244,13 @@ func cmdBuild(args []string) error {
 	if err != nil {
 		return err
 	}
+	if *sitePDF {
+		*doPDF, *doSite = true, true
+	}
 	if !*doPDF && !*doSite {
 		*doPDF, *doSite = true, true
 	}
-	o := buildOpts{pdf: *doPDF, site: *doSite, out: *out, allowExt: *allowExt, typstTimeout: *typstTimeout}
+	o := buildOpts{pdf: *doPDF, site: *doSite, sitePDF: *sitePDF, out: *out, allowExt: *allowExt, typstTimeout: *typstTimeout}
 	dir := dirArg(pos)
 	kind, lib, err := model.Classify(dir)
 	if err != nil {
@@ -378,7 +383,11 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 		rs = append(rs, pdf.Renderer{})
 	}
 	if o.site {
-		rs = append(rs, site.Renderer{})
+		sr := site.Renderer{}
+		if o.sitePDF {
+			sr.PDF = filepath.Join(outDir, "pdf", t.Slug+".pdf") // généré juste avant (pdf passe en premier)
+		}
+		rs = append(rs, sr)
 	}
 	for _, r := range rs {
 		rc := &render.Context{Topo: t, Theme: th, OutDir: filepath.Join(outDir, r.Name()), Cache: cache, Logf: logf, TypstTimeout: o.typstTimeout}
