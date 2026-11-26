@@ -50,7 +50,7 @@
 
     var hideTip = function () {
       if (tipDesc) { tipDesc.removeAttribute('aria-describedby'); tipDesc = null; }
-      tipId = null; tipTouch = false;
+      tipId = null; tipTouch = false; tipShape = null;
       tip.classList.remove('is-open', 'is-touch');
       tip.hidden = true;
     };
@@ -78,7 +78,47 @@
       }
       return true;
     };
-    // x,y : point (pointeur ou doigt) ; r : rectangle d'ancrage (pastille) ; up : préfère au-dessus (doigt)
+    // Emprise à l'écran de la voie de l'infobulle (tipShape) : points échantillonnés le long de ses
+    // tracés (partie commune d'un départ commun comprise) et boîtes de sa pastille, de ses cotations,
+    // relais et nom. L'infobulle ne doit jamais la recouvrir.
+    var tipShape = null;
+    var routeShape = function (id, wrap) {
+      var pts = [], boxes = [];
+      if (!wrap) return { pts: pts, boxes: boxes };
+      $$('[data-route="' + id + '"]', wrap).forEach(function (n) {
+        if (n.matches('g.line, g.leader')) {
+          var p = n.querySelector('path.halo') || n.querySelector('path');
+          var ctm = p && p.getScreenCTM && p.getScreenCTM();
+          if (!ctm || !p.getTotalLength) return;
+          var len = p.getTotalLength(), k = Math.min(400, Math.max(2, Math.ceil(len / 3)));
+          for (var i = 0; i <= k; i++) {
+            var q = p.getPointAtLength(len * i / k);
+            pts.push([ctm.a * q.x + ctm.c * q.y + ctm.e, ctm.b * q.x + ctm.d * q.y + ctm.f]);
+          }
+        } else {
+          var b = n.getBoundingClientRect();
+          if (b.width || b.height) boxes.push(b);
+        }
+      });
+      return { pts: pts, boxes: boxes };
+    };
+    // nombre d'éléments de la voie sous le rectangle (l, t, w, h), marge comprise (épaisseur du trait)
+    var overlap = function (s, l, t, w, h) {
+      var pad = 10, n = 0, r = l + w + pad, b = t + h + pad;
+      l -= pad; t -= pad;
+      for (var i = 0; i < s.pts.length; i++) {
+        var p = s.pts[i];
+        if (p[0] >= l && p[0] <= r && p[1] >= t && p[1] <= b) n++;
+      }
+      for (var j = 0; j < s.boxes.length; j++) {
+        var o = s.boxes[j];
+        if (o.left < r && o.right > l && o.top < b && o.bottom > t) n += 20;
+      }
+      return n;
+    };
+    // x,y : point (pointeur ou doigt) ; r : rectangle d'ancrage (pastille) ; up : préfère au-dessus (doigt).
+    // Position préférée d'abord ; si elle recouvre la voie, la place libre la plus proche (grille sur la
+    // fenêtre) ; sans place libre, la moins recouvrante.
     var place = function (x, y, r, up) {
       var vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8;
       var w = tip.offsetWidth, h = tip.offsetHeight, l, t;
@@ -86,6 +126,7 @@
         l = r.left + r.width / 2 - w / 2;
         t = r.bottom + 8;
         if (t + h > vh - m) t = r.top - 8 - h;
+        x = r.left + r.width / 2; y = r.top + r.height / 2;
       } else if (up) {
         l = x - w / 2;
         t = y - 28 - h;
@@ -95,8 +136,31 @@
         if (l + w > vw - m) l = x - 14 - w;
         if (t + h > vh - m) t = y - 12 - h;
       }
-      tip.style.left = Math.max(m, Math.min(l, vw - w - m)) + 'px';
-      tip.style.top = Math.max(m, Math.min(t, vh - h - m)) + 'px';
+      var maxL = Math.max(m, vw - w - m), maxT = Math.max(m, vh - h - m);
+      l = Math.max(m, Math.min(l, maxL));
+      t = Math.max(m, Math.min(t, maxT));
+      var s = tipShape;
+      if (s && overlap(s, l, t, w, h)) {
+        // candidats : grille de la fenêtre, triés par distance au point visé (centre de l'infobulle)
+        var cand = [], step = 24;
+        for (var ct = m; ct <= maxT; ct += step) {
+          for (var cl = m; cl <= maxL; cl += step) {
+            var dx = cl + w / 2 - x, dy = ct + h / 2 - y;
+            cand.push([dx * dx + dy * dy, cl, ct]);
+          }
+        }
+        cand.push([Infinity, maxL, maxT]);
+        cand.sort(function (a, b) { return a[0] - b[0]; });
+        var best = null, bestN = Infinity;
+        for (var c = 0; c < cand.length; c++) {
+          var n = overlap(s, cand[c][1], cand[c][2], w, h);
+          if (n < bestN) { bestN = n; best = cand[c]; }
+          if (!n) break;
+        }
+        if (best) { l = best[1]; t = best[2]; }
+      }
+      tip.style.left = l + 'px';
+      tip.style.top = t + 'px';
     };
     var openTip = function (t, x, y, touch, anchored) {
       var id = t.dataset.route;
@@ -109,6 +173,7 @@
       tipId = id; tipTouch = !!touch;
       tip.classList.toggle('is-touch', !!touch);
       tip.hidden = false;
+      tipShape = routeShape(id, wrap);
       place(x, y, anchored && bt ? bt.getBoundingClientRect() : null, touch);
       void tip.offsetWidth; // mesurée et placée avant de passer à opacité 1
       tip.classList.add('is-open');
@@ -127,6 +192,7 @@
       return n && n.closest('.photo-wrap') ? n : null;
     };
 
+    var moveAt = null, moveRaf = 0;
     // survol souris : mise en évidence + infobulle (suit le pointeur sur le tracé, ancrée à la pastille)
     document.addEventListener('pointerover', function (e) {
       if (e.pointerType !== 'mouse') return;
@@ -138,7 +204,10 @@
     document.addEventListener('pointermove', function (e) {
       if (e.pointerType !== 'mouse' || !tipId || tipTouch) return;
       var t = photoTarget(e);
-      if (t && t.dataset.route === tipId && !t.classList.contains('badge')) place(e.clientX, e.clientY, null, false);
+      if (!t || t.dataset.route !== tipId || t.classList.contains('badge')) return;
+      // une seule mise en place par image : la recherche d'une place libre a un coût
+      moveAt = [e.clientX, e.clientY];
+      if (!moveRaf) moveRaf = requestAnimationFrame(function () { moveRaf = 0; if (tipId && moveAt) place(moveAt[0], moveAt[1], null, false); });
     });
     document.addEventListener('pointerout', function (e) {
       if (e.pointerType !== 'mouse') return;
