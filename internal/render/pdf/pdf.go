@@ -488,16 +488,18 @@ type LegendItem struct {
 
 // Line : tracé d'une voie (coordonnées normalisées ; segments = c1x c1y c2x c2y x y).
 type Line struct {
-	Num      string       `json:"num"`
-	Color    string       `json:"color"`
-	Text     string       `json:"text"`
-	Dotted   bool         `json:"dotted"`
-	Start    [2]float64   `json:"start"`
-	Segs     [][6]float64 `json:"segs"`
-	Relays   []Relay      `json:"relays"`
-	Label    [2]float64   `json:"label"`
-	Grade    string       `json:"grade"`
-	GradePos [2]float64   `json:"grade_pos"`
+	Num    string       `json:"num"`
+	Color  string       `json:"color"`
+	Text   string       `json:"text"`
+	Dotted bool         `json:"dotted"`
+	Start  [2]float64   `json:"start"`
+	Segs   [][6]float64 `json:"segs"`
+	Relays []Relay      `json:"relays"`
+	Label  [2]float64   `json:"label"`
+	// LeaderFrom : la pastille est écartée de son pied ; un trait de rappel part de ce point.
+	LeaderFrom *[2]float64 `json:"leader_from,omitempty"`
+	Grade      string      `json:"grade"`
+	GradePos   [2]float64  `json:"grade_pos"`
 	// Nom écrit le long du tracé : texte, ligne de base (polyligne normalisée,
 	// dans le sens de lecture) et corps en fraction de la largeur de la photo.
 	// Absents : pas de nom. name_size est le corps de base (réduction automatique
@@ -804,6 +806,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 						Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: []Relay{},
 						Grade: lv.Grade, GradePos: [2]float64{lv.GradePos.X, lv.GradePos.Y}}
 					l.Start = [2]float64{lv.Segs[0].P0.X, lv.Segs[0].P0.Y}
+					if lv.Leader {
+						l.LeaderFrom = &[2]float64{lv.Foot.X, lv.Foot.Y}
+					}
 					for _, sg := range lv.Segs {
 						l.Segs = append(l.Segs, [6]float64{sg.C1.X, sg.C1.Y, sg.C2.X, sg.C2.Y, sg.P1.X, sg.P1.Y})
 					}

@@ -335,6 +335,15 @@
     }
     let bsc = ph.at("text_scale", default: (:)).at("badge", default: 1.0)
     let bw = 5.4mm * k * bsc
+    // traits de rappel des pastilles écartées de leur pied : tous sous les pastilles
+    if ov != "none" { for ln in ph.lines {
+      if ln.at("leader_from", default: none) != none {
+        let (fx, fy) = (ln.leader_from.at(0) * w, ln.leader_from.at(1) * h)
+        let (lx, ly) = (ln.label.at(0) * w, ln.label.at(1) * h)
+        place(top + left, line(start: (fx, fy), end: (lx, ly), stroke: (paint: white, thickness: 2.4pt * k, cap: "round")))
+        place(top + left, line(start: (fx, fy), end: (lx, ly), stroke: (paint: rgb(ln.color), thickness: 1pt * k, cap: "round")))
+      }
+    } }
     if ov != "none" { for ln in ph.lines {
       let num = text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: black, top-edge: "cap-height", bottom-edge: "baseline", ln.num)
       // carrée, élargie pour un numéro long (« 12bis »)

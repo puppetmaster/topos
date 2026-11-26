@@ -302,8 +302,11 @@ type LineView struct {
 	Dotted                                      bool
 	Relays                                      []RelayView
 	LabelPos                                    PctPoint
-	Grade                                       string
-	GradePos                                    PctPoint
+	// Leader : trait de rappel (chemin SVG, unités du viewBox) du pied du tracé à la
+	// pastille écartée ; vide si la pastille est sur son pied.
+	Leader   string
+	Grade    string
+	GradePos PctPoint
 	// Nom écrit le long du tracé : ligne de base (chemin SVG, unités du viewBox),
 	// corps du texte (unités du viewBox). NamePath vide : pas de nom.
 	NameText, NamePath string
@@ -876,6 +879,9 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 		Color: lv.Color, TextColor: lv.TextColor, Path: d.String(), Dotted: lv.Dotted, Warned: lv.Warned, WarnSide: lv.WarnSide, WarnOwn: lv.WarnOwn,
 		LabelPos: PctPoint{lv.Label.X * 100, lv.Label.Y * 100},
 		Grade:    lv.Grade, GradePos: PctPoint{lv.GradePos.X * 100, lv.GradePos.Y * 100},
+	}
+	if lv.Leader {
+		v.Leader = "M" + f(lv.Foot) + " L" + f(lv.Label)
 	}
 	for _, r := range lv.Relays {
 		v.Relays = append(v.Relays, RelayView{r.Pos.X * 100, r.Pos.Y * 100, r.Type})

@@ -50,9 +50,13 @@ type LineView struct {
 	Dotted    bool
 	Segs      []geom.Bezier
 	Relays    []Relay    // relais intermédiaires puis relais final, du pied au sommet
-	Label     geom.Point // centre de la pastille numérotée
-	Grade     string     // cotation écrite sur le tracé (« ? » si inconnue ; vide : aucune, la voie porte des étiquettes de longueurs)
-	GradePos  geom.Point // centre de la cotation
+	Label     geom.Point // centre de la pastille numérotée (après placement : voir placeBadges)
+	// Leader : la pastille a été écartée de son emplacement d'origine (Foot : pied du
+	// tracé, ou position souhaitée) : un trait de rappel les relie.
+	Leader   bool
+	Foot     geom.Point
+	Grade    string     // cotation écrite sur le tracé (« ? » si inconnue ; vide : aucune, la voie porte des étiquettes de longueurs)
+	GradePos geom.Point // centre de la cotation
 	// Nom écrit le long du tracé (NameText vide : aucun).
 	NameText  string
 	NamePath  []geom.Point // ligne de base du texte, dans le sens de lecture
@@ -127,8 +131,13 @@ func PhotoScales(th *theme.Theme, p *model.Photo) Scales {
 type LineInput struct {
 	Points [][2]float64
 	// Nodes : poignées imposées de certains points (nil : tous auto).
-	Nodes    []model.Node
-	Label    *[2]float64 // position imposée de la pastille, ou nil
+	Nodes []model.Node
+	Label *[2]float64 // position imposée de la pastille, ou nil
+	// LabelHint : position souhaitée de la pastille (au lieu du pied) quand elle n'est
+	// pas imposée ; elle peut encore s'écarter pour éviter les autres pastilles.
+	LabelHint *[2]float64
+	// Num : numéro écrit dans la pastille (sa largeur en dépend).
+	Num      string
 	Grade    string      // cotation de la voie (vide : « ? »)
 	GradePos *[2]float64 // position imposée de la cotation, ou nil
 	// Nom écrit le long du tracé : texte (vide : désactivé), centre en fraction
@@ -232,8 +241,11 @@ func LegendTypes(lines []LineView) []string {
 // LineGeom est la géométrie d'un tracé : béziers lissés, centre de la
 // pastille et de la cotation.
 type LineGeom struct {
-	Segs     []geom.Bezier
-	Label    geom.Point
+	Segs  []geom.Bezier
+	Label geom.Point
+	// Leader, Foot : voir LineView.
+	Leader   bool
+	Foot     geom.Point
 	Grade    string
 	GradePos geom.Point
 	// Nom le long du tracé : voir LineView.
@@ -296,6 +308,8 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	var fixed []bool // cotation placée à la main (grade_pos) ?
 	var idx []int
 	var warned []bool
+	var nums []string
+	var lfixed []bool // pastille placée à la main (label) ?
 	var pgrades [][]string
 	var pranges [][][2]int
 	var ppieces [][]PitchPiece
@@ -318,6 +332,9 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		lv.GradePos = geom.PointAlong(lv.Segs, 0.5, aspect)
 		if l.GradePos != nil {
 			lv.GradePos = geom.Point{X: l.GradePos[0], Y: l.GradePos[1]}
+		}
+		if l.LabelHint != nil {
+			lv.Label = geom.Point{X: l.LabelHint[0], Y: l.LabelHint[1]}
 		}
 		if l.Label != nil {
 			lv.Label = geom.Point{X: l.Label[0], Y: l.Label[1]}
@@ -355,13 +372,16 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		obs = append(obs, nameAlong(&views[len(views)-1], l, aspect, sc.Name*one(l.NameSize))...)
 		fixed = append(fixed, l.GradePos != nil)
 		warned = append(warned, l.Warn)
+		nums = append(nums, l.Num)
+		lfixed = append(lfixed, l.Label != nil)
 		idx = append(idx, i)
 	}
+	leaders := placeBadges(views, nums, lfixed, aspect, sc.Badge)
 	sides, marks := placeWarnMarks(views, warned, aspect, obs, sc)
 	placeGrades(views, fixed, aspect, append(obs, marks...), sc)
 	labels := placePitchLabels(views, pgrades, pfirst, pranges, aspect, append(obs, marks...), sc)
 	for k, lv := range views {
-		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Grade: lv.Grade, GradePos: lv.GradePos,
+		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Leader: leaders[k], Foot: lv.Foot, Grade: lv.Grade, GradePos: lv.GradePos,
 			NameText: lv.NameText, NamePath: lv.NamePath, NameScale: lv.NameScale, NameFactor: lv.NameFactor,
 			GradeScale: sc.Grade, BadgeScale: sc.Badge, Relays: lv.Relays, WarnSide: sides[k], PitchLabels: labels[k], PitchPieces: ppieces[k], BelaySegs: bsegs[k]}
 	}
@@ -456,6 +476,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		var pitchGrades []string
 		first := 0
 		label := l.Label
+		var hint *[2]float64
 		if ref, k, ok := model.FromRef(s.Routes, r); ok {
 			refs[r], ks[r], first = ref, k, k
 			foot, root := fromFoot(s.Routes, r)
@@ -465,7 +486,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 				}
 				n := seats[foot] + 1
 				seats[foot] = n
-				label = &[2]float64{foot[0] + float64(n)*badgeSize*sc.Badge*1.08, foot[1]} // à droite de la pastille de la référence
+				hint = &[2]float64{foot[0] + float64(n)*badgeSize*sc.Badge*1.08, foot[1]} // à droite de la pastille de la référence
 			}
 		}
 		if rc.Theme.PitchLabels() && r.MultiPitch() {
@@ -478,7 +499,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			pitchGrades = pitchGrades[first:]
 		}
 		routes = append(routes, r)
-		in = append(in, LineInput{Points: l.Points, Nodes: l.Nodes, Label: label, Grade: r.EffGrade(), GradePos: l.GradePos,
+		in = append(in, LineInput{Points: l.Points, Nodes: l.Nodes, Label: label, LabelHint: hint, Num: r.Num, Grade: r.EffGrade(), GradePos: l.GradePos,
 			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize(),
 			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault(), Warn: RouteWarned(st, s, r),
 			PitchGrades: pitchGrades, PitchFirst: first})
@@ -493,6 +514,8 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			Dotted:    r.IsProject(),
 			Segs:      g.Segs,
 			Label:     g.Label,
+			Leader:    g.Leader,
+			Foot:      g.Foot,
 			Grade:     g.Grade,
 			GradePos:  g.GradePos,
 			NameText:  g.NameText, NamePath: g.NamePath, NameScale: g.NameScale, NameFactor: g.NameFactor,

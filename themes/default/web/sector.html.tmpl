@@ -31,6 +31,7 @@
         {{end}}{{end}}
         {{range .Pitches}}<path class="pitch-seg" data-pr="{{$l.RouteID}}" data-pitch="{{.N}}" style="--c:{{.Color}}" d="{{.Path}}"/>
         {{end}}
+        {{if .Leader}}<g class="leader" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path class="lh" d="{{.Leader}}"/><path class="ls" d="{{.Leader}}"/></g>{{end}}
         {{if .NamePath}}<g class="name-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path id="name-{{.RouteID}}" class="name-path" d="{{.NamePath}}"/><text font-size="{{printf "%.2f" .NameFont}}"><textPath href="#name-{{.RouteID}}" startOffset="50%" text-anchor="middle">{{.NameText}}</textPath></text></g>{{end}}
         {{end}}
       </svg>
