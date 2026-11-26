@@ -26,10 +26,13 @@ func TestResetDirKeepAndPrune(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = root.Close() }()
-	for n, want := range map[string]bool{"index.html": false, "autre": false, "images/a.jpg": true, "images/sub/c.jpg": true, Marker: true} {
+	for n, want := range map[string]bool{"index.html": false, "autre": false, "images/a.jpg": true, "images/sub/c.jpg": true, Marker: false} {
 		if _, err := root.Lstat(n); (err == nil) != want {
 			t.Errorf("%s : présent=%v ; attendu %v", n, err == nil, want)
 		}
+	}
+	if _, err := os.Lstat(MarkerPath(dir)); err != nil { // marqueur voisin, jamais dans le dossier
+		t.Errorf("marqueur absent : %v", err)
 	}
 	if err := Prune(root, "images", map[string]bool{"images/a.jpg": true}); err != nil {
 		t.Fatal(err)
