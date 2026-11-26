@@ -683,3 +683,19 @@ func planIntro(topoDir string, root *yaml.Node, in *IntroEdit) (*introWrite, err
 	}
 	return iw, nil
 }
+
+// legacyGeoKeys liste les clés géographiques (location, parking, foot) présentes
+// dans topo.yaml, qui n'ont leur place que dans le format hérité.
+func legacyGeoKeys(t *Topo) []string {
+	var ks []string
+	if t.LegacyLocation != nil {
+		ks = append(ks, "location")
+	}
+	if t.LegacyParking != nil {
+		ks = append(ks, "parking")
+	}
+	if t.LegacyFoot != nil {
+		ks = append(ks, "foot")
+	}
+	return ks
+}

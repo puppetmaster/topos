@@ -277,7 +277,7 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 	siteDoc := &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode}}}
 	sm := siteDoc.Content[0]
 	setStr(sm, "name", t.Title, false, siteKeyOrder)
-	for _, key := range []string{"location", "panorama", "sectors"} {
+	for _, key := range []string{"location", "parking", "foot", "panorama", "sectors"} {
 		if i, v := mapGet(top, key); i >= 0 {
 			sm.Content = append(sm.Content, top.Content[i], v)
 			mapDel(top, key)
@@ -416,7 +416,7 @@ func (p *MigratePlan) Apply() (err error) {
 			return err
 		}
 	}
-	// topo.yaml : sans location, panorama ni sectors (ancienne version dans topo.yaml.bak)
+	// topo.yaml : sans location, parking, foot, panorama ni sectors (ancienne version dans topo.yaml.bak)
 	if _, err := writeBytes(filepath.Join(p.Dir, "topo.yaml"), p.topoData, p.topoMTime); err != nil {
 		return err
 	}

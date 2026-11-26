@@ -24,7 +24,7 @@ const (
 	MaxSiteDescription = 64 << 10
 )
 
-var siteKeyOrder = []string{"name", "warning", "description", "approach", "location", "panorama", "sectors"}
+var siteKeyOrder = []string{"name", "warning", "description", "approach", "location", "parking", "foot", "panorama", "sectors"}
 
 // SiteEdit est l'état éditable de site.yaml : tous les champs sont toujours
 // fournis ; une valeur vide retire la clé. `sectors:` n'est pas touché (voir

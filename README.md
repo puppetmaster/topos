@@ -147,7 +147,8 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   Rétablir marchent après un enregistrement (et enregistrent à leur tour) ; une frappe continue est une seule étape.
   Serveur injoignable : nouveaux essais espacés (2, 4, 8, 15 s), rien n'est perdu tant que la page est ouverte. **Fichier
   modifié ailleurs** (autre onglet, autre éditeur de texte) : bandeau « Ce secteur a changé ailleurs » avec *Recharger* ou
-  *Garder ma version* (la liste de ce qui sera remplacé est montrée) ; l'enregistrement automatique est suspendu, rien n'est
+  *Garder ma version* (la liste de ce qui sera remplacé est montrée ; les voies sont comparées par identité, nom puis tracé,
+  pas par numéro : une renumérotation se résume en « 21 voies renumérotées ») ; l'enregistrement automatique est suspendu, rien n'est
   écrasé. Le fichier `.bak` garde l'état d'**avant la première modification de la session** (par fichier et par processus
   `topo serve`) et n'est plus réécrit ensuite ; une écriture qui ne change rien n'écrit rien. Un changement de fichier ne
   relance la reconstruction de la page web qu'après ~5 s de calme (une construction en cours est abandonnée).
@@ -268,6 +269,13 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
 | `P` | afficher / masquer l'**aperçu PDF** fidèle du brouillon (voir ci-dessous ; aussi sur les pages Topo et Apparence) |
 | `?` | afficher / masquer l'aide des raccourcis (toutes les pages de l'éditeur) |
 
+### Confort de lecture et d'ordre (éditeur)
+
+Photos et illustrations d'un secteur se réordonnent comme les voies : glisser la poignée (souris ou doigt), ou flèches
+`←` `→` / `↑` `↓` sur la poignée ; `Ctrl+Z` annule. Les boutons ↑ ↓ restent disponibles. Sur une petite photo (téléphone,
+zoom faible), les pastilles trop proches sont écartées à l'affichage, avec un fil vers leur vraie place, et gardent un
+rayon minimal de 9 px ; les cotations et noms ne descendent pas sous 11 px. Rien n'est enregistré de cet affichage.
+
 ### Nœuds à poignées
 
 Un point sélectionné montre ses poignées (traits fins, petits ronds de taille constante à l'écran ; en pointillé pour un
@@ -365,7 +373,7 @@ Un topo contient **un ou plusieurs sites** d'escalade (au moins un). Un site (ex
 mon-topo/
   topo.yaml                       titre, cotation, thème, couverture, crédits, licence, intro, pdf, panorama ; sites: (ordre, facultatif)
   intro.md
-  sites/<slug>/site.yaml          name (obligatoire), description, approach, location, panorama ; sectors: (ordre, facultatif)
+  sites/<slug>/site.yaml          name (obligatoire), description, approach, location, parking, foot, panorama ; sectors: (ordre, facultatif)
   sites/<slug>/sectors/01-xxx.yaml
   sites/<slug>/images/            (une image peut aussi rester dans images/ du topo : tout reste dans le dossier du topo)
 ```
@@ -373,8 +381,9 @@ mon-topo/
   licence, `cover_title: false` si l'image de couverture contient déjà son titre ; sans `cover:`, le PDF a une couverture générée
   (titre, sous-titre, auteurs, date sur une mosaïque de photos du topo, sinon son panorama, sinon un aplat de la couleur d'accent) ; `sites: [bouilland, autre]`
   (facultatif) donne l'ordre des sites, sinon ordre alphabétique des dossiers de `sites/` qui contiennent un `site.yaml`.
-  `location:` et `sectors:` n'y sont **pas** permis (ils sont dans `site.yaml`).
+  `location:`, `parking:`, `foot:` et `sectors:` n'y sont **pas** permis (ils sont dans `site.yaml`).
 - `sites/<slug>/site.yaml` : `name`, `description` (Markdown), `approach` (accès), `location: {lat, lon}` (lien carte),
+  `parking: {lat, lon}` et `foot: {lat, lon}` (voir « Accès GPS »),
   `panorama: {image, caption}` (chemin relatif au dossier du site), `sectors:` (ordre des secteurs). Le slug du site est
   le nom du dossier (`a-z`, `0-9`, `-` ; `assets`, `images` et `secteurs` sont réservés). Les slugs de secteur sont
   uniques dans un site ; deux sites peuvent avoir un secteur de même slug.
@@ -490,6 +499,41 @@ mon-topo/
   ne sont pas écrites (`text_scale` en forme scalaire quand les trois facteurs sont égaux).
 - Les tracés sont lissés (Catmull-Rom centripète) et identiques dans le PDF et le site.
 
+## Accès GPS, recherche et lecture hors ligne
+
+**Accès GPS.** Trois points facultatifs par site, en degrés décimaux WGS 84 (`topo check` refuse une latitude hors de
+[-90, 90] ou une longitude hors de [-180, 180], ou une valeur non numérique) :
+
+```yaml
+# sites/bouilland/site.yaml (topo hérité : mêmes clés dans topo.yaml)
+location: { lat: 47.10000, lon: 4.78000 }   # position générale du site
+parking:  { lat: 47.09871, lon: 4.77632 }   # parking où l'on se gare
+foot:     { lat: 47.09934, lon: 4.77705 }   # point d'accès au pied de la falaise
+```
+
+- Page web : avec `parking` ou `foot`, une section « Accès » (page du site ; accueil pour un topo à un seul site) liste
+  chaque point avec ses coordonnées (bouton « Copier ») et les liens « Itinéraire vers le parking / le pied de la falaise »
+  (OpenStreetMap), Google Maps, « Application de cartes » (lien `geo:` : le téléphone propose son appli de cartes) et
+  « Voir sur la carte ». Ce ne sont que des liens : aucune API ni clé, rien n'est chargé depuis ces services.
+- PDF : sur la page d'ouverture de chaque site (page des secteurs pour un topo à un seul site), un code QR de l'itinéraire
+  OpenStreetMap vers le parking (à défaut le pied, à défaut `location`), avec les coordonnées du parking et du pied. Rien
+  sans coordonnées. Le QR est dessiné en vectoriel par `internal/qr` (petit encodeur sans dépendance).
+
+**Recherche et filtres.** L'« Index des voies » (`voies.html`, lien de tous les menus) cherche dans tout le topo par nom,
+numéro, secteur, cotation ou ouvreur (accents et casse ignorés), et filtre par bande de cotation (puces), site, secteur
+et longueur en mètres (masqué si aucune voie n'a de longueur). Un résultat mène à la voie de sa page de secteur. Au
+clavier : `/` va à la recherche, `↓`/`↑` parcourent les résultats, `Entrée` met le premier résultat au focus, `Échap` vide la recherche.
+L'état des filtres est dans l'adresse (`?q=…&b=5,6&site=…&sec=…&min=…&max=…`), donc partageable.
+
+**Lecture hors ligne.** `build/site/` est une application web installable (`manifest.webmanifest`, icônes
+`assets/icon-*.png` dessinées avec la couleur d'accent du thème) et un service worker (`sw.js`) précharge, à la première
+visite, toutes les pages, feuilles de style, scripts, polices et, pour chaque image, la variante 1600 px (jamais les
+2400 px). Hors réseau, une autre taille d'une image préchargée la remplace. Le cache est versionné par une empreinte du
+contenu : chaque nouveau build en crée un neuf et supprime l'ancien ; la mention « Disponible hors ligne » du pied de
+page apparaît quand tout est en cache. Tous les chemins sont relatifs : le site se publie à la racine ou dans un
+sous-dossier (GitHub Pages, rsync). Il faut HTTPS ou `localhost` (règle des navigateurs) ; sur l'exemple, environ 10 Mo
+de cache. L'aperçu de `topo serve` n'enregistre pas de service worker (il montrerait des pages périmées).
+
 ## Bibliothèque de sites partagés
 
 Une **bibliothèque** réunit des sites et des topos qui en choisissent : un site est écrit et corrigé une seule fois,
@@ -574,7 +618,7 @@ Modèle : outil mono-utilisateur local ; les topos et thèmes reçus (git, zip) 
 - **PDF complet à la demande** (`POST /api/pdf`, entrée « PDF complet » du menu Aperçu ; sans `--pdf`) : construit le PDF de ce topo avec le moteur de `--pdf` (une construction à la fois par topo, les demandes simultanées l'attendent), puis le PDF est servi en lecture seule sur le port des pages web. Mêmes contrôles que les écritures ; un PDF devenu obsolète (fichiers modifiés depuis) est reconstruit, jamais servi comme à jour ; erreurs typst sans chemin absolu. L'« Aperçu PDF » d'un topo ne montre que les premières pages.
 - **Aperçu PDF** (`POST /api/preview`, `GET /api/preview/<id>/p-N.png`) : mêmes contrôles que les écritures (`Host`, jeton, `Origin`, `application/json`) ; brouillon limité à 2 Mio, au plus 40 demandes par 10 s, un seul rendu à la fois ; aucune écriture dans le topo (le brouillon est calculé et chargé en mémoire) ; les images vont dans un dossier par requête du cache du serveur (4 conservés, tous supprimés à l'arrêt), lues par `os.Root` avec un nom contrôlé par expression régulière.
 - Typst est lancé avec un délai maximal (5 min, `--typst-timeout` ou `TOPO_TYPST_TIMEOUT`) et sans dossier de paquets ; il n'a pas d'option hors ligne, le réseau lui est coupé par un proxy factice.
-- Le site généré porte une CSP (`script-src 'self'`).
+- Le site généré porte une CSP (`script-src 'self'`, `worker-src 'self'`, `manifest-src 'self'`) : aucun script en ligne ni ressource externe ; les cartes et itinéraires sont de simples liens de navigation.
 
 ## Développement
 

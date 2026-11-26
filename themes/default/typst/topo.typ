@@ -58,6 +58,34 @@
   text(fill: rgb(r.text), weight: "bold", size: size * k, r.grade),
 )
 
+// ---- accès : coordonnées et code QR ---------------------------------------
+// Code QR dessiné en vectoriel : `rows` (data.json) est la matrice de modules
+// (« 1 » sombre), `w` la largeur du symbole sans sa zone de silence (4 modules, blanche).
+#let qr-draw(rows, w) = {
+  let n = rows.len()
+  let u = w / n
+  box(width: w + 8 * u, height: w + 8 * u, fill: white, {
+    for (y, row) in rows.enumerate() {
+      for (x, ch) in row.clusters().enumerate() {
+        if ch == "1" {
+          // léger débord : pas de filet blanc entre modules voisins
+          place(top + left, dx: (x + 4) * u, dy: (y + 4) * u,
+            rect(width: u + 0.08pt, height: u + 0.08pt, fill: black, stroke: none))
+        }
+      }
+    }
+  })
+}
+// Bloc d'accès : QR de l'itinéraire à gauche, à droite son titre, les coordonnées
+// du parking et du pied de la falaise, et la consigne.
+#let access-block(a) = block(breakable: false, inset: 0pt,
+  grid(columns: (auto, auto), column-gutter: 4mm * k, align: horizon + left,
+    qr-draw(a.qr, 22mm * k),
+    stack(spacing: 1.6mm * k,
+      text(size: 9pt * k, weight: "bold", a.route_label),
+      ..a.points.map(p => text(size: 8.5pt * k)[#strong(p.label + " :") #p.coords]),
+      text(size: 7.5pt * k, fill: c-muted, style: "italic", a.hint))))
+
 // ---- interdictions et avertissements ------------------------------------
 // Sens interdit dessiné (disque plein, barre blanche) : ni émoji ni police. `ring` :
 // liseré blanc, pour qu'il reste visible sur la photo et sur le bandeau.
@@ -456,6 +484,7 @@
         }
       } else {
         for sec in data.sectors { sector-row(sec) }
+        if data.at("access", default: none) != none { v(5mm); align(center, access-block(data.access)) }
       }
     })
 }
@@ -606,6 +635,7 @@
       v(2mm * k)
     }
     if st.description != "" { block(width: cw, text(size: 9pt * k, md(st.description))) }
+    if st.at("access", default: none) != none { v(3mm * k); align(center, access-block(st.access)) }
   }
   let table = {
     v(2mm * k)

@@ -7,9 +7,9 @@
 {{template "header" .}}
 <main id="main" class="wrap">
   <h1>{{.Labels.route_index}}</h1>
-  <form class="tools" role="search">
-    <label class="sr-only" for="q">{{.Labels.search}}</label>
-    <input id="q" type="search" placeholder="{{.Labels.search}}" autocomplete="off" data-search>
+  <form class="tools" role="search" aria-label="{{.Labels.route_index}}">
+    <label class="sr-only" for="q">{{.Labels.search_label}}</label>
+    <input id="q" type="search" placeholder="{{.Labels.search}}" autocomplete="off" enterkeyhint="search" data-search>
     <label class="sort js-only" hidden>{{.Labels.sort}}
       <select data-sort>
         <option value="name">{{.Labels.by_name}}</option>
@@ -17,11 +17,42 @@
         <option value="sector">{{.Labels.by_sector}}</option>
       </select>
     </label>
+    <div class="filters js-only" hidden>
+      <div class="chips" role="group" aria-label="{{.Labels.filter}}" data-chips-index>
+        {{range .Bands}}<button type="button" class="chip" data-band="{{.Key}}" aria-pressed="false" style="--c:{{.Color}};--t:{{.Text}}">{{.Key}}</button>
+        {{end}}
+      </div>
+      <div class="filter-row">
+        {{if .Multi}}<label>{{.Labels.site}}
+          <select data-site-filter>
+            <option value="">{{.Labels.all_sites}}</option>
+            {{range .Sites}}<option value="{{.Name}}">{{.Name}}</option>
+            {{end}}
+          </select>
+        </label>{{end}}
+        <label>{{.Labels.sector}}
+          <select data-sector-filter>
+            <option value="">{{.Labels.all_sectors}}</option>
+            {{range .Sectors}}<option value="{{if $.Multi}}{{.Site.Name}} — {{end}}{{.Name}}" data-site="{{.Site.Name}}">{{.Name}}</option>
+            {{end}}
+          </select>
+        </label>
+        <fieldset class="length">
+          <legend>{{.Labels.length}}</legend>
+          <label class="sr-only" for="len-min">{{.Labels.length}} {{.Labels.min}}</label>
+          <input id="len-min" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="{{.Labels.min}}" data-len-min>
+          <span aria-hidden="true">–</span>
+          <label class="sr-only" for="len-max">{{.Labels.length}} {{.Labels.max}}</label>
+          <input id="len-max" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="{{.Labels.max}}" data-len-max>
+        </fieldset>
+        <button type="button" class="button secondary reset" data-reset>{{.Labels.reset}}</button>
+      </div>
+    </div>
   </form>
   <p class="count" aria-live="polite" data-count>{{len .Routes}} {{.Labels.routes}}</p>
   <ul class="route-index" data-list>
     {{range .Routes}}
-    <li class="row" data-name="{{.Name}}" data-num="{{.Num}}" data-sector="{{.SectorKey}}" data-grade="{{.Grade}}" data-rank="{{.Rank}}" data-opener="{{.Openers}}" data-band="{{.Band}}">
+    <li class="row" data-name="{{.Name}}" data-num="{{.Num}}" data-sector="{{.SectorKey}}" data-grade="{{.Grade}}" data-rank="{{.Rank}}" data-opener="{{.Openers}}" data-band="{{.Band}}" data-length="{{.Length}}" data-site="{{.Sector.Site.Name}}">
       <a href="{{$.Root}}{{.Sector.URL}}#{{.ID}}">
         <span class="row-name">{{.Name}}{{if .Warn}} {{template "warnsign" $.Labels.warning}}{{end}}</span>
         <span class="row-sector">{{.SectorLabel}} · {{.Num}}</span>

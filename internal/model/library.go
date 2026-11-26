@@ -452,8 +452,8 @@ func (t *Topo) loadLibrarySites(dir string, d *Draft) error {
 	if len(globYAML(dir, "sectors")) > 0 || len(t.LegacyOrder) > 0 {
 		return errors.New("un topo de bibliothèque n'a pas de secteurs à lui (sectors/, « sectors: ») : les secteurs sont dans les sites de la bibliothèque")
 	}
-	if t.LegacyLocation != nil {
-		return errors.New("topo.yaml : « location » appartient à un site de la bibliothèque (sites/<site>/site.yaml)")
+	if ks := legacyGeoKeys(t); len(ks) > 0 {
+		return fmt.Errorf("topo.yaml : « %s » appartient à un site de la bibliothèque (sites/<site>/site.yaml)", ks[0])
 	}
 	if len(t.SiteOrder) == 0 {
 		return fmt.Errorf("topo.yaml : « sites: » est obligatoire dans une bibliothèque (au moins un site parmi %s)", librarySiteNames(t.LibDir))

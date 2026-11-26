@@ -263,7 +263,7 @@
     });
   }
 
-  /* ---------- index des voies : recherche instantanée et tri ---------- */
+  /* ---------- index des voies : recherche, filtres et tri ---------- */
   var list = $('[data-list]');
   if (list) {
     var rows = $$('.row', list);
@@ -271,32 +271,189 @@
     var sel = $('[data-sort]');
     var count = $('[data-count]');
     var empty = $('[data-empty]');
+    var chipBox = $('[data-chips-index]');
+    var siteSel = $('[data-site-filter]');
+    var secSel = $('[data-sector-filter]');
+    var lenMin = $('[data-len-min]');
+    var lenMax = $('[data-len-max]');
+    var resetBtn = $('[data-reset]');
     var unit = count.textContent.replace(/^\d+\s*/, '');
+    var bands = {};
     rows.forEach(function (r) {
       r.dataset.key = norm([r.dataset.name, r.dataset.num, r.dataset.sector, r.dataset.grade, r.dataset.opener].join(' '));
+      bands[r.dataset.band] = true;
     });
-    var update = function () {
+    // pas de puce pour une bande absente du topo
+    var chips = $$('.chip', chipBox).filter(function (c) {
+      if (bands[c.dataset.band]) return true;
+      c.parentNode.removeChild(c);
+      return false;
+    });
+    // aucune longueur renseignée : pas de filtre de longueur
+    if (lenMin && !rows.some(function (r) { return +r.dataset.length > 0; })) {
+      lenMin = lenMax = null;
+      var fs = $('.length');
+      if (fs) fs.hidden = true;
+    }
+    var active = {};
+    // options de secteur : celles du site choisi (toutes sans choix de site)
+    var secOpts = secSel ? $$('option', secSel) : [];
+    var fillSectors = function () {
+      if (!secSel) return;
+      var site = siteSel ? siteSel.value : '', cur = secSel.value;
+      secSel.textContent = '';
+      secOpts.forEach(function (o, i) {
+        if (i === 0 || !site || o.dataset.site === site) secSel.appendChild(o);
+      });
+      secSel.value = cur;
+      if (secSel.value !== cur) secSel.selectedIndex = 0;
+    };
+    var num = function (el) { var v = parseInt(el.value, 10); return isNaN(v) ? null : v; };
+    // état dans l'adresse (?q=…&b=6a,6b&site=…&sec=…&min=…&max=…) : lien partageable
+    var saveState = function () {
+      if (!window.history || !history.replaceState) return;
+      var p = new URLSearchParams();
+      if (q.value.trim()) p.set('q', q.value.trim());
+      var bs = Object.keys(active);
+      if (bs.length) p.set('b', bs.join(','));
+      if (siteSel && siteSel.value) p.set('site', siteSel.value);
+      if (secSel && secSel.value) p.set('sec', secSel.value);
+      if (lenMin && lenMin.value) p.set('min', lenMin.value);
+      if (lenMax && lenMax.value) p.set('max', lenMax.value);
+      var s = p.toString();
+      try { history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) { /* adresse non modifiable */ }
+    };
+    var update = function (keep) {
       var terms = norm(q.value).split(/\s+/).filter(Boolean), n = 0;
+      var any = Object.keys(active).length > 0;
+      var site = siteSel ? siteSel.value : '', sec = secSel ? secSel.value : '';
+      var lo = lenMin ? num(lenMin) : null, hi = lenMax ? num(lenMax) : null;
       rows.forEach(function (r) {
-        var ok = terms.every(function (t) { return r.dataset.key.indexOf(t) >= 0; });
+        var d = r.dataset, ok = terms.every(function (t) { return d.key.indexOf(t) >= 0; });
+        if (ok && any) ok = !!active[d.band];
+        if (ok && site) ok = d.site === site;
+        if (ok && sec) ok = d.sector === sec;
+        if (ok && (lo !== null || hi !== null)) {
+          var l = +d.length; // longueur inconnue (0) : écartée dès qu'on filtre sur la longueur
+          ok = l > 0 && (lo === null || l >= lo) && (hi === null || l <= hi);
+        }
         r.classList.toggle('is-off', !ok);
         if (ok) n++;
       });
       count.textContent = n + ' ' + unit;
       empty.hidden = n > 0;
+      if (!keep) saveState();
     };
     var cmp = {
       name: function (a, b) { return norm(a.dataset.name).localeCompare(norm(b.dataset.name)); },
       grade: function (a, b) { return (+b.dataset.rank) - (+a.dataset.rank) || cmp.name(a, b); },
       sector: function (a, b) { return a.dataset.sector.localeCompare(b.dataset.sector) || (parseFloat(a.dataset.num) - parseFloat(b.dataset.num)); }
     };
-    q.addEventListener('input', update);
+    q.addEventListener('input', function () { update(); });
     // pas de script en ligne (CSP) : on neutralise ici l'envoi du formulaire de recherche
-    if (q.form) q.form.addEventListener('submit', function (e) { e.preventDefault(); });
+    if (q.form) q.form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var first = $('.row:not(.is-off) a', list);
+      if (first) first.focus();
+    });
+    chips.forEach(function (c) {
+      c.addEventListener('click', function () {
+        var b = c.dataset.band, on = c.getAttribute('aria-pressed') !== 'true';
+        c.setAttribute('aria-pressed', on);
+        if (on) active[b] = true; else delete active[b];
+        update();
+      });
+    });
+    if (siteSel) siteSel.addEventListener('change', function () { fillSectors(); update(); });
+    if (secSel) secSel.addEventListener('change', function () { update(); });
+    [lenMin, lenMax].forEach(function (el) { if (el) el.addEventListener('input', function () { update(); }); });
+    if (resetBtn) resetBtn.addEventListener('click', function () {
+      q.value = '';
+      active = {};
+      chips.forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+      if (siteSel) siteSel.value = '';
+      fillSectors();
+      if (secSel) secSel.selectedIndex = 0;
+      if (lenMin) lenMin.value = '';
+      if (lenMax) lenMax.value = '';
+      update();
+      q.focus();
+    });
     if (sel) sel.addEventListener('change', function () {
       rows.slice().sort(cmp[sel.value]).forEach(function (r) { list.appendChild(r); });
     });
+    // clavier : « / » va à la recherche ; flèches bas/haut parcourent les résultats visibles ; Échap vide la recherche
+    document.addEventListener('keydown', function (e) {
+      var t = e.target, typing = t.matches && t.matches('input, select, textarea');
+      if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); q.focus(); q.select(); return; }
+      if (e.key === 'Escape' && t === q && q.value) { q.value = ''; update(); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      var links = $$('.row:not(.is-off) a', list), i = links.indexOf(t);
+      if (t === q && e.key === 'ArrowDown' && links.length) { e.preventDefault(); links[0].focus(); }
+      else if (i >= 0) {
+        e.preventDefault();
+        if (e.key === 'ArrowDown' && i + 1 < links.length) links[i + 1].focus();
+        else if (e.key === 'ArrowUp') (i > 0 ? links[i - 1] : q).focus();
+      }
+    });
+    // état initial depuis l'adresse
     var params = new URLSearchParams(location.search);
-    if (params.get('q')) { q.value = params.get('q'); update(); }
+    q.value = params.get('q') || '';
+    (params.get('b') || '').split(',').forEach(function (b) {
+      var c = chips.filter(function (x) { return x.dataset.band === b; })[0];
+      if (c) { active[b] = true; c.setAttribute('aria-pressed', 'true'); }
+    });
+    if (siteSel && params.get('site')) siteSel.value = params.get('site');
+    fillSectors();
+    if (secSel && params.get('sec')) secSel.value = params.get('sec');
+    if (lenMin) lenMin.value = params.get('min') || '';
+    if (lenMax) lenMax.value = params.get('max') || '';
+    update(true);
+  }
+
+  /* ---------- coordonnées copiables ---------- */
+  var fallbackCopy = function (txt) {
+    var ta = document.createElement('textarea');
+    ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  };
+  $$('[data-copy]').forEach(function (b) {
+    b.hidden = false;
+    var label = b.textContent;
+    b.addEventListener('click', function () {
+      var txt = b.dataset.copy, done = function () {
+        b.textContent = b.dataset.done;
+        setTimeout(function () { b.textContent = label; }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(done, function () { if (fallbackCopy(txt)) done(); });
+      } else if (fallbackCopy(txt)) done();
+    });
+  });
+
+  /* ---------- lecture hors ligne : service worker du site (publié à côté du manifeste) ---------- */
+  var manifest = $('link[rel="manifest"]');
+  var note = $('[data-offline]');
+  if (manifest && 'serviceWorker' in navigator) {
+    var showNote = function (state) {
+      if (!note) return;
+      note.hidden = !state;
+      note.textContent = state ? note.dataset[state] : '';
+      note.classList.toggle('is-ready', state === 'ready');
+    };
+    var swUrl = new URL('sw.js', new URL(manifest.getAttribute('href'), location.href)).href;
+    navigator.serviceWorker.register(swUrl).then(function (reg) {
+      var w = reg.installing;
+      if (w && !navigator.serviceWorker.controller) {
+        showNote('wait');
+        w.addEventListener('statechange', function () { if (w.state === 'redundant') showNote(null); });
+      }
+    }).catch(function () { /* hors contexte sécurisé ou refusé : le site reste utilisable en ligne */ });
+    // « prêt » : un service worker actif a terminé le préchargement (l'activation suit l'installation)
+    navigator.serviceWorker.ready.then(function () { showNote('ready'); });
   }
 })();

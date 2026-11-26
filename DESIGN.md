@@ -133,6 +133,8 @@ description: |                   # Markdown
   Falaise de Côte-d'Or…
 approach: 10 min depuis le parking
 location: { lat: 47.21, lon: 4.78 }   # lien carte OSM
+parking: { lat: 47.209, lon: 4.776 }  # facultatif : parking (lien d'itinéraire, QR du PDF)
+foot: { lat: 47.210, lon: 4.777 }     # facultatif : point d'accès au pied de la falaise
 panorama: { image: images/panorama.jpg, caption: Vue d'ensemble }   # relatif au dossier du site
 sectors: [01-les-enfants-rois.yaml]   # optionnel : ordre (noms ou chemins relatifs au dossier du site)
 ```
@@ -765,6 +767,32 @@ plusieurs :
   les sites continuent de fonctionner (`Page.Sectors` reste la liste de tous les secteurs, avec leur `URL`) ; un thème
   doit fournir `site.html.tmpl` (le thème embarqué le fait) pour un topo à plusieurs sites, sinon `build` s'arrête avec
   un message clair. Les `<site>` sont des slugs : `assets`, `images`, `secteurs` sont réservés (Check).
+
+### Accès GPS, recherche, hors ligne
+
+- Modèle : `Site.Parking` et `Site.Foot` (`*Location`, clés `parking` et `foot`), comme `location`. Topo hérité :
+  `Topo.LegacyParking` / `LegacyFoot` décrivent le site implicite (refusés en format à sites et en bibliothèque, déplacés
+  par `migrate`). `Check` applique `CheckLocation` aux trois points ; les erreurs portent le nom de la clé.
+  L'éditeur ne les expose pas encore : `applySite` ne touche qu'aux clés qu'il connaît, `parking` et `foot` sont conservés.
+- `render/geo.go` : liens communs (`GeoURI`, `OSMPlace`, `OSMRoute`, `GoogleRoute`, `Coords`), `AccessPoints`, `RouteTarget`
+  (parking, sinon pied, sinon position). Site : `AccessView` (gabarit `access` de `base.html.tmpl`) ; l'URI `geo:` est un
+  `template.URL` (html/template refuse ce schéma sinon). PDF : `data.json` porte `access` (sites et, pour un topo à un
+  seul site, racine) = `{points, route_label, hint, url, qr}` ; `qr` est la matrice (`"1"` sombre) de `internal/qr`,
+  dessinée par `qr-draw` (rectangles) dans `topo.typ`. Aucun champ sans coordonnées.
+- `internal/qr` : encodeur QR maison, octets, correction M, versions 1 à 10 (213 octets), masque choisi par pénalité ;
+  ~300 lignes plutôt qu'une dépendance (un seul usage, URL courte). Test : décodage par `zbarimg` s'il est installé
+  (toutes longueurs de 1 à 213 octets), sinon structure.
+- Index des voies : `voies.html` porte `data-length`, `data-site`, `data-sector` sur chaque ligne ; `topo.js` filtre
+  (texte, bandes, site/secteur, longueur) sans dépendance et garde l'état dans l'adresse (`history.replaceState`).
+- Hors ligne (`render/site/offline.go`, `sw.js` embarqué) : après l'écriture des pages, `writeOffline` publie
+  `manifest.webmanifest`, `assets/icon-{180,192,512}.png` (dessinées en Go) et `sw.js` dont `__VERSION__` (SHA-256 du
+  contenu des fichiers préchargés, 12 hexa) et `__FILES__` (chemins relatifs à `sw.js`) sont remplacés. Précache : tout
+  sauf `images/` ; d'`images/`, seule la variante par défaut de chaque image (`builder.cached`). Fetch : cache d'abord
+  (`ignoreSearch`, `dossier/` → `index.html`), sinon réseau (une image vue est ajoutée), sinon, hors ligne, une autre
+  taille de l'image, sinon `index.html` pour une navigation. Cache nommé `topo:<chemin du dossier>:<version>` : plusieurs
+  topos d'une même origine ne se suppriment pas. `skipWaiting` + `clients.claim` : le nouveau build prend la main à la
+  visite suivante. `topo.js` enregistre `sw.js` (à côté du lien `rel="manifest"`) et affiche `[data-offline]`.
+  `Renderer.NoOffline` (aperçu de l'éditeur) supprime manifeste, icônes et service worker.
 
 ## Éditeur (phase 2)
 

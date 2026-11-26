@@ -3,7 +3,11 @@
 <meta name="color-scheme" content="light dark">
 <title>{{.Title}}</title>
 {{if .Topo.Subtitle}}<meta name="description" content="{{.Topo.Title}} — {{.Topo.Subtitle}}">{{end}}
-<link rel="stylesheet" href="{{.Root}}assets/style.css">
+{{if .Offline}}<link rel="manifest" href="{{.Root}}manifest.webmanifest">
+<link rel="icon" type="image/png" href="{{.Root}}assets/icon-192.png">
+<link rel="apple-touch-icon" href="{{.Root}}assets/icon-180.png">
+<meta name="theme-color" content="{{.ThemeColor}}">
+{{end}}<link rel="stylesheet" href="{{.Root}}assets/style.css">
 <link rel="stylesheet" href="{{.Root}}assets/theme.css">
 {{if .Multi}}<link rel="stylesheet" href="{{.Root}}assets/sites.css">
 {{end}}<script src="{{.Root}}assets/topo.js" defer></script>
@@ -25,6 +29,7 @@
 
 {{define "footer"}}<footer class="site-footer">
   <p>{{.Topo.Title}}{{if .Date}} · {{.Date}}{{end}}{{if .Topo.License}} · {{if .LicenseURL}}<a href="{{.LicenseURL}}" rel="license">{{.Topo.License}}</a>{{else}}{{.Topo.License}}{{end}}{{end}}</p>
+  {{if .Offline}}<p class="offline" role="status" hidden data-offline data-wait="{{.Labels.offline_wait}}" data-ready="{{.Labels.offline_ready}}"></p>{{end}}
 </footer>
 {{end}}
 
@@ -33,3 +38,19 @@
 {{define "warnsign"}}<span class="warn-sign" role="img" aria-label="{{.}}" title="{{.}}"></span>{{end}}
 
 {{define "gradebadge"}}<span class="grade" style="--c:{{.Color}};--t:{{.TextColor}}">{{.Grade}}</span>{{end}}
+
+{{define "access"}}<section class="access" aria-labelledby="access-title">
+  <h2 id="access-title">{{.Labels.access}}</h2>
+  <ul class="points">
+    {{range .Points}}
+    <li class="point">
+      <p class="point-head"><strong>{{.Title}}</strong> <code class="coords">{{.Coords}}</code>
+        <button type="button" class="copy" hidden data-copy="{{.Coords}}" data-done="{{$.Labels.copied}}" aria-label="{{$.Labels.copy}} : {{.Title}}">{{$.Labels.copy_short}}</button></p>
+      <p class="point-links"><a class="button" href="{{.OSM}}" rel="noopener noreferrer">{{.RouteLabel}}</a>
+        <a class="button secondary" href="{{.Google}}" rel="noopener noreferrer">{{$.Labels.google_maps}}</a>
+        <a class="button secondary" href="{{.Geo}}">{{$.Labels.maps_app}}</a>
+        <a class="button secondary" href="{{.Place}}" rel="noopener noreferrer">{{$.Labels.map}}</a></p>
+    </li>
+    {{end}}
+  </ul>
+</section>{{end}}

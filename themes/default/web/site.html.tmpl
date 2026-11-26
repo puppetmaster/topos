@@ -23,6 +23,8 @@
     {{if .MapURL}}<p><a class="button secondary" href="{{.MapURL}}" rel="noopener noreferrer">{{$.Labels.map}}</a></p>{{end}}
   </header>
 
+  {{with .Access}}{{template "access" .}}{{end}}
+
   {{with .Panorama}}
   <figure class="panorama">
     <img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 1100px) 1100px, 100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" loading="lazy">

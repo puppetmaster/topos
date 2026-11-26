@@ -248,3 +248,32 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .6
 .badge[data-warn="b"]::after { top: calc(100% + 4px); left: 50%; margin-left: calc(var(--bs) * -.42); }
 @media (max-width: 30rem) { .warning { gap: .75rem; padding: .7rem .85rem; font-size: 1rem; } .warning .warn-sign { width: 2.1rem; height: 2.1rem; } }
 @media print { .warning { box-shadow: none; break-inside: avoid; } }
+
+/* filtres de l'index des voies */
+.filters { flex: 1 1 100%; display: grid; gap: .6rem; }
+.filters .chips { margin: 0; }
+.filter-row { display: flex; flex-wrap: wrap; gap: .6rem .9rem; align-items: end; }
+.filter-row label, .filter-row legend { display: grid; gap: .2rem; font-size: .85rem; color: var(--muted); padding: 0; }
+.filter-row select, .length input { font: inherit; padding: .5rem .6rem; border-radius: 8px; border: 2px solid var(--border); background: var(--surface); color: var(--fg); min-height: 2.75rem; max-width: 100%; }
+.length { border: 0; margin: 0; padding: 0; display: flex; align-items: end; gap: .4rem; flex-wrap: wrap; }
+.length legend { flex: 1 1 100%; }
+.length input { width: 5rem; }
+.chip { min-height: 2.5rem; }
+.button.reset { border: 0; font: inherit; font-weight: 700; cursor: pointer; min-height: 2.75rem; }
+.row a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+
+/* accès : parking, pied de la falaise, position */
+.access { margin: 1.25rem 0; }
+.points { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.point { background: var(--surface); border-radius: 10px; padding: .75rem .9rem; box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.point p { margin: 0; }
+.point-head { display: flex; flex-wrap: wrap; gap: .4rem .7rem; align-items: center; }
+.coords { font-size: .95rem; user-select: all; }
+.copy { font: inherit; font-size: .85rem; padding: .3rem .8rem; border-radius: 99px; border: 2px solid var(--link); background: transparent; color: var(--link); cursor: pointer; min-height: 2.25rem; }
+.point-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem !important; }
+.point-links .button { font-size: .9rem; padding: .5rem .9rem; }
+
+/* indication hors ligne (pied de page) */
+.offline { color: var(--muted); font-size: .85rem; margin: .25rem 0 0; }
+.offline.is-ready::before { content: "✓ "; color: var(--link); font-weight: 700; }
+@media print { .offline, .filters, .copy { display: none !important; } }

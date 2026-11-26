@@ -28,6 +28,8 @@
     </figure>
     {{end}}
 
+    {{with .Access}}{{template "access" .}}{{end}}
+
     {{if .Multi}}<section aria-labelledby="sites-title">
       <h2 id="sites-title">{{.Labels.sites}}</h2>
       <ul class="cards">

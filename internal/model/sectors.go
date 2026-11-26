@@ -26,7 +26,7 @@ const TrashDir = ".corbeille"
 const MaxSectorName = 120
 
 var topoKeyOrder = []string{"title", "subtitle", "date", "lang", "grading", "theme", "cover", "cover_title",
-	"panorama", "location", "authors", "license", "intro", "pdf", "sites", "sectors"}
+	"panorama", "location", "parking", "foot", "authors", "license", "intro", "pdf", "sites", "sectors"}
 
 var numPrefixRe = regexp.MustCompile(`^\d+[-_]`)
 

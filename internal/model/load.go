@@ -190,8 +190,8 @@ func (t *Topo) loadSites(dir, topoPath string, d *Draft) error {
 	if !multi {
 		return t.loadImplicitSite(dir, topoPath, d, legacyFiles)
 	}
-	if t.LegacyLocation != nil {
-		return errors.New("topo.yaml : « location » appartient à sites/<site>/site.yaml dans le format à sites (« topo migrate » convertit un topo hérité)")
+	if ks := legacyGeoKeys(t); len(ks) > 0 {
+		return fmt.Errorf("topo.yaml : « %s » appartient à sites/<site>/site.yaml dans le format à sites (« topo migrate » convertit un topo hérité)", ks[0])
 	}
 	if len(legacyFiles) > 0 {
 		return errors.New("format mixte : sites/ contient des sites et sectors/ (ou « sectors: » de topo.yaml) des secteurs ; " +
@@ -225,7 +225,7 @@ func (t *Topo) loadSites(dir, topoPath string, d *Draft) error {
 func (t *Topo) loadImplicitSite(dir, topoPath string, d *Draft, files []string) error {
 	st := &Site{
 		Name: t.Title, Slug: t.Slug, Dir: dir, Path: topoPath, Implicit: true,
-		Location: t.LegacyLocation, Panorama: t.Panorama, Order: t.LegacyOrder,
+		Location: t.LegacyLocation, Parking: t.LegacyParking, Foot: t.LegacyFoot, Panorama: t.Panorama, Order: t.LegacyOrder,
 	}
 	st.Root = dir
 	st.MTime = t.MTime

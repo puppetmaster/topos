@@ -117,9 +117,14 @@ func (t *Topo) check(want issueScope) []Issue {
 	if !ValidLang(t.Lang) {
 		errf("topo.yaml", "lang %q inconnue (fr|en)", t.Lang)
 	}
-	if t.LegacyLocation != nil {
-		if err := CheckLocation(t.LegacyLocation.Lat, t.LegacyLocation.Lon); err != nil {
-			errf("topo.yaml", "location : %v", err)
+	for _, g := range []struct {
+		key string
+		loc *Location
+	}{{"location", t.LegacyLocation}, {"parking", t.LegacyParking}, {"foot", t.LegacyFoot}} {
+		if g.loc != nil {
+			if err := CheckLocation(g.loc.Lat, g.loc.Lon); err != nil {
+				errf("topo.yaml", "%s : %v", g.key, err)
+			}
 		}
 	}
 	// checkImage vérifie la présence puis le format et les plafonds (le rendu
@@ -173,9 +178,15 @@ func (t *Topo) check(want issueScope) []Issue {
 		if err := ValidWarning(st.Warning); err != nil {
 			errf(sw, "warning : %v", err)
 		}
-		if st.Location != nil {
-			if err := CheckLocation(st.Location.Lat, st.Location.Lon); err != nil {
-				errf(sw, "location : %v", err)
+		for _, g := range []struct {
+			key string
+			loc *Location
+		}{{"location", st.Location}, {"parking", st.Parking}, {"foot", st.Foot}} {
+			if g.loc == nil {
+				continue
+			}
+			if err := CheckLocation(g.loc.Lat, g.loc.Lon); err != nil {
+				errf(sw, "%s : %v", g.key, err)
 			}
 		}
 		if st.Panorama != nil {

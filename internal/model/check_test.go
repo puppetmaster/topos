@@ -174,3 +174,83 @@ func TestCheckRejectsBadImageFormat(t *testing.T) {
 		t.Errorf("format invalide non signalé : %+v", topo.Check())
 	}
 }
+
+func writeGeoTopo(t *testing.T, site string) *Topo {
+	t.Helper()
+	dir := t.TempDir()
+	for rel, s := range map[string]string{
+		"topo.yaml":                 "title: T\n",
+		"sites/a/site.yaml":         "name: A\n" + site,
+		"sites/a/sectors/01-x.yaml": "name: X\nroutes:\n  - { num: \"1\", name: V, grade: 6a }\n",
+		"sites/b/site.yaml":         "name: B\n",
+		"sites/b/sectors/01-y.yaml": "name: Y\nroutes:\n  - { num: \"1\", name: W, grade: 6a }\n",
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	topo, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return topo
+}
+
+func errorsOf(topo *Topo) string {
+	var b strings.Builder
+	for _, is := range topo.Check() {
+		if !is.Warning {
+			b.WriteString(is.String() + "\n")
+		}
+	}
+	return b.String()
+}
+
+func TestCheckParkingAndFoot(t *testing.T) {
+	ok := writeGeoTopo(t, "parking: {lat: 47.09871, lon: 4.77632}\nfoot: {lat: -45, lon: 179.9}\n")
+	if e := errorsOf(ok); e != "" {
+		t.Errorf("coordonnées valides refusées : %s", e)
+	}
+	if st := ok.Sites[0]; st.Parking == nil || st.Parking.Lat != 47.09871 || st.Foot == nil || st.Foot.Lon != 179.9 {
+		t.Errorf("parking et pied mal lus : %+v %+v", st.Parking, st.Foot)
+	}
+	for _, tc := range []struct{ yaml, want string }{
+		{"parking: {lat: 91, lon: 4}\n", "parking : latitude"},
+		{"foot: {lat: 45, lon: 181}\n", "foot : longitude"},
+		{"location: {lat: 45, lon: -200}\n", "location : longitude"},
+	} {
+		if e := errorsOf(writeGeoTopo(t, tc.yaml)); !strings.Contains(e, tc.want) {
+			t.Errorf("%q : erreur attendue %q, obtenu %q", tc.yaml, tc.want, e)
+		}
+	}
+	// format : clé inconnue ou valeur non numérique refusée au chargement
+	dir := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(dir, "sites/a/sectors"), 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "topo.yaml"), []byte("title: T\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "sites/a/site.yaml"), []byte("name: A\nparking: {lat: nord, lon: 4}\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "sites/a/sectors/01-x.yaml"), []byte("name: X\nroutes:\n  - { num: \"1\", name: V, grade: 6a }\n"), 0o644)
+	if _, err := Load(dir); err == nil {
+		t.Error("latitude non numérique acceptée")
+	}
+}
+
+func TestLegacyParkingAndFoot(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(dir, "sectors"), 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "topo.yaml"), []byte("title: T\nlocation: {lat: 1, lon: 2}\nparking: {lat: 1.1, lon: 2.1}\nfoot: {lat: 99, lon: 2.2}\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "sectors/01-x.yaml"), []byte("name: X\nroutes:\n  - { num: \"1\", name: V, grade: 6a }\n"), 0o644)
+	topo, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := topo.Sites[0]; st.Parking == nil || st.Parking.Lat != 1.1 || st.Foot == nil {
+		t.Errorf("site implicite sans parking ni pied : %+v", st)
+	}
+	if e := errorsOf(topo); !strings.Contains(e, "foot : latitude") {
+		t.Errorf("pied hors bornes non signalé : %q", e)
+	}
+}

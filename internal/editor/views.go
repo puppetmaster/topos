@@ -539,7 +539,7 @@ func (s *Server) rebuildSite(ctx context.Context, v *topoView) error {
 	if err := safefs.Adopt(out); err != nil {
 		return err
 	}
-	if err := (site.Renderer{}).Render(ctx, rc); err != nil {
+	if err := (site.Renderer{NoOffline: true}).Render(ctx, rc); err != nil { // aperçu : pas de cache hors ligne
 		_ = os.RemoveAll(out)
 		return err
 	}

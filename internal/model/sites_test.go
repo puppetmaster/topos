@@ -696,3 +696,31 @@ func TestMigrateRefusesSymlinkedFile(t *testing.T) {
 		t.Error("rien ne doit être créé")
 	}
 }
+
+// parking et foot (non éditables dans l'éditeur) survivent à l'enregistrement du site.
+func TestSaveSiteKeepsParkingAndFoot(t *testing.T) {
+	dir := tree(t, map[string]string{
+		"topo.yaml":                 "title: T\n",
+		"sites/s/site.yaml":         "name: S\nparking: {lat: 47.1, lon: 4.7} # garé ici\nfoot: {lat: 47.2, lon: 4.8}\n",
+		"sites/s/sectors/01-a.yaml": sec("A"), "sites/s/images/p.jpg": ""})
+	topo, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := topo.Sites[0]
+	fi, _ := os.Stat(st.Path)
+	if _, err := SaveSite(dir, st, SiteEdit{Name: "S2", Location: &Location{Lat: 1, Lon: 2}}, fi.ModTime().UnixNano()); err != nil {
+		t.Fatal(err)
+	}
+	topo, err = Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := topo.Sites[0]; s.Parking == nil || s.Parking.Lat != 47.1 || s.Foot == nil || s.Foot.Lon != 4.8 || s.Location == nil {
+		t.Errorf("parking ou pied perdus : %+v", s)
+	}
+	b, _ := os.ReadFile(st.Path)
+	if !strings.Contains(string(b), "# garé ici") {
+		t.Errorf("commentaire perdu :\n%s", b)
+	}
+}

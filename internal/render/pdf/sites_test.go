@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -228,5 +229,76 @@ func TestPDFRendersTwoSites(t *testing.T) {
 	// couverture, présentation, crédits, 2 pages de site, 4 secteurs (au moins une page chacun), index
 	if len(pages) < 9 {
 		t.Errorf("%d pages seulement", len(pages))
+	}
+}
+
+func TestPDFDataAccessQR(t *testing.T) {
+	dir := writeSites(t, map[string]string{
+		"topo.yaml":            "title: T\n",
+		"sites/a/site.yaml":    "name: Alpha\nlocation: { lat: 47.1, lon: 4.78 }\nparking: { lat: 47.09871, lon: 4.77632 }\nfoot: { lat: 47.09934, lon: 4.77705 }\n",
+		"sites/a/images/p.jpg": "", "sites/a/sectors/01-x.yaml": pdfSectorFor("X", "Aigle"),
+		"sites/b/site.yaml": "name: Bêta\n", "sites/b/images/p.jpg": "", "sites/b/sectors/01-y.yaml": pdfSectorFor("Y", "Bison"),
+	})
+	d, js, _, err := buildData(t, dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := d.Sites[0].Access
+	if a == nil {
+		t.Fatal("pas d'accès pour un site avec coordonnées")
+	}
+	if a.RouteLabel != "Itinéraire vers le parking" || len(a.Points) != 2 || a.Points[0].Coords != "47.09871, 4.77632" {
+		t.Errorf("accès : %+v", a)
+	}
+	if !strings.Contains(a.URL, "route=%3B47.09871%2C4.77632") {
+		t.Errorf("le QR doit viser le parking : %s", a.URL)
+	}
+	n := len(a.QR)
+	if n < 21 || (n-17)%4 != 0 {
+		t.Fatalf("taille de matrice QR %d invalide", n)
+	}
+	for _, r := range a.QR {
+		if len(r) != n || strings.Trim(r, "01") != "" {
+			t.Fatalf("ligne QR invalide : %q", r)
+		}
+	}
+	if !strings.HasPrefix(a.QR[0], "1111111") { // motif de repérage
+		t.Errorf("motif de repérage absent : %s", a.QR[0])
+	}
+	if d.Sites[1].Access != nil || strings.Contains(string(js), `"access":null`) {
+		t.Error("rien ne doit être émis sans coordonnées")
+	}
+	// décodage du QR de data.json avec zbarimg quand il est installé
+	if zbar, err := exec.LookPath("zbarimg"); err == nil {
+		const scale, quiet = 8, 4
+		sz := (n + 2*quiet) * scale
+		img := image.NewGray(image.Rect(0, 0, sz, sz))
+		for i := range img.Pix {
+			img.Pix[i] = 255
+		}
+		for y, r := range a.QR {
+			for x, c := range r {
+				if c != '1' {
+					continue
+				}
+				for dy := 0; dy < scale; dy++ {
+					for dx := 0; dx < scale; dx++ {
+						img.SetGray((x+quiet)*scale+dx, (y+quiet)*scale+dy, color.Gray{})
+					}
+				}
+			}
+		}
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			t.Fatal(err)
+		}
+		f := filepath.Join(t.TempDir(), "qr.png")
+		if err := os.WriteFile(f, buf.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		got, err := exec.Command(zbar, "--quiet", "--raw", f).Output()
+		if err != nil || strings.TrimSpace(string(got)) != a.URL {
+			t.Errorf("QR décodé %q (%v), attendu %q", got, err, a.URL)
+		}
 	}
 }

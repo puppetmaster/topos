@@ -18,6 +18,7 @@ import (
 	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/mdtypst"
 	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/qr"
 	"github.com/puppetmaster/topos/internal/render"
 	"github.com/puppetmaster/topos/internal/safefs"
 	"github.com/puppetmaster/topos/internal/theme"
@@ -255,6 +256,78 @@ type Data struct {
 	// Warnings : avertissement du site pour un topo à un seul site (page de
 	// présentation) ; absent sans avertissement, comme les autres champs d'avertissement.
 	Warnings []WarnItem `json:"warnings,omitempty"`
+	Access   *Access    `json:"access,omitempty"`
+}
+
+// Access : accès d'un site sur sa page d'ouverture (ou sur la page des secteurs d'un
+// topo à un seul site) : parking et pied de la falaise en clair, code QR de l'itinéraire.
+// Absent sans aucune coordonnée.
+type Access struct {
+	// Points : parking et pied de la falaise (la position du site est déjà écrite
+	// sur la page d'ouverture).
+	Points []AccessPt `json:"points"`
+	// RouteLabel : « Itinéraire vers le parking » ; URL : lien codé dans le QR.
+	RouteLabel string `json:"route_label"`
+	Hint       string `json:"hint"` // « Scannez pour ouvrir l'itinéraire »
+	URL        string `json:"url"`
+	// QR : lignes de modules, « 1 » sombre, « 0 » clair (sans zone de silence).
+	QR []string `json:"qr"`
+}
+
+// AccessPt : un point nommé et ses coordonnées.
+type AccessPt struct {
+	Label  string `json:"label"`
+	Coords string `json:"coords"`
+}
+
+// buildAccess prépare l'accès d'un site : nil sans coordonnées. Le QR code le lien
+// d'itinéraire OpenStreetMap vers le parking, à défaut le pied de la falaise, à
+// défaut la position du site.
+func buildAccess(st *model.Site, lang string) (*Access, error) {
+	target := render.RouteTarget(st)
+	if target == nil {
+		return nil, nil
+	}
+	lb := accessLabels(lang)
+	a := &Access{Points: []AccessPt{}, RouteLabel: lb["route_"+target.Kind], Hint: lb["qr_hint"]}
+	for _, p := range render.AccessPoints(st) {
+		if p.Kind != "site" {
+			a.Points = append(a.Points, AccessPt{lb[p.Kind], render.Coords(p.Loc)})
+		}
+	}
+	a.URL = render.OSMRoute(target.Loc)
+	mat, err := qr.Encode(a.URL)
+	if err != nil {
+		return nil, fmt.Errorf("code QR du site %s : %w", st.Name, err)
+	}
+	for _, row := range mat {
+		var b strings.Builder
+		for _, d := range row {
+			if d {
+				b.WriteByte('1')
+			} else {
+				b.WriteByte('0')
+			}
+		}
+		a.QR = append(a.QR, b.String())
+	}
+	return a, nil
+}
+
+// accessLabels : libellés du bloc d'accès (data.json sans coordonnées : inchangé).
+func accessLabels(lang string) map[string]string {
+	if lang == "fr" {
+		return map[string]string{
+			"parking": "Parking", "foot": "Pied de la falaise", "site": "Site",
+			"route_parking": "Itinéraire vers le parking", "route_foot": "Itinéraire vers le pied de la falaise",
+			"route_site": "Itinéraire vers le site", "qr_hint": "Scannez pour ouvrir l'itinéraire",
+		}
+	}
+	return map[string]string{
+		"parking": "Parking", "foot": "Foot of the cliff", "site": "Site",
+		"route_parking": "Directions to the parking", "route_foot": "Directions to the foot of the cliff",
+		"route_site": "Directions to the site", "qr_hint": "Scan to open the directions",
+	}
 }
 
 // WarnItem : une ligne de bandeau d'interdiction. Prefix (« Voies 11, 12 », texte
@@ -291,6 +364,7 @@ type Site struct {
 	// (le sien, un secteur ou une voie). Absents sans avertissement.
 	Warnings []WarnItem `json:"warnings,omitempty"`
 	Warn     bool       `json:"warn,omitempty"`
+	Access   *Access    `json:"access,omitempty"`
 }
 
 // Band : couleur d'une bande de cotation.
@@ -528,6 +602,11 @@ func BuildData(rc *render.Context) (*Data, error) {
 			d.Warnings = warnItems(render.SiteWarnings(t.Sites[0]), t.Lang)
 		}
 	}
+	if !multi && front { // topo à un seul site : accès sur la page des secteurs
+		if d.Access, err = buildAccess(t.Sites[0], t.Lang); err != nil {
+			return nil, err
+		}
+	}
 	if multi { // libellés propres aux topos à plusieurs sites (data.json d'un seul site : inchangé)
 		for k, v := range multiLabels(t.Lang) {
 			d.Labels[k] = v
@@ -592,6 +671,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 			if loc := st.Location; loc != nil {
 				ds0.Position = fmt.Sprintf("%.5f, %.5f", loc.Lat, loc.Lon)
 				ds0.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", loc.Lat, loc.Lon, loc.Lat, loc.Lon)
+			}
+			if ds0.Access, err = buildAccess(st, t.Lang); err != nil {
+				return nil, err
 			}
 			if st.Panorama != nil && front {
 				f, w, h, err := prep(st.Panorama.Abs, st.Slug+"-panorama")

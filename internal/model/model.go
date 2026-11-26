@@ -44,7 +44,10 @@ type Topo struct {
 	// dans le format hérité, où ils décrivent le site implicite ; le format à
 	// sites les refuse (ils sont dans site.yaml). Après chargement, lisez-les
 	// dans Sites[i].Location et Sites[i].Order.
+	// LegacyParking et LegacyFoot (`parking:` et `foot:`) suivent la même règle.
 	LegacyLocation *Location `yaml:"location,omitempty"`
+	LegacyParking  *Location `yaml:"parking,omitempty"`
+	LegacyFoot     *Location `yaml:"foot,omitempty"`
 	LegacyOrder    []string  `yaml:"sectors,omitempty"`
 
 	// Champs résolus au chargement.
@@ -82,7 +85,11 @@ type Site struct {
 	Description string    `yaml:"description,omitempty"`
 	Approach    string    `yaml:"approach,omitempty"`
 	Location    *Location `yaml:"location,omitempty"`
-	Panorama    *Panorama `yaml:"panorama,omitempty"`
+	// Parking : parking de départ de l'approche ; Foot : point d'accès au pied de
+	// la falaise (départ des secteurs). Tous deux facultatifs, en WGS 84.
+	Parking  *Location `yaml:"parking,omitempty"`
+	Foot     *Location `yaml:"foot,omitempty"`
+	Panorama *Panorama `yaml:"panorama,omitempty"`
 	// Order : `sectors:` (fichiers, dans l'ordre) ; vide = ordre alphabétique des fichiers de sectors/.
 	Order []string `yaml:"sectors,omitempty"`
 
@@ -203,7 +210,7 @@ type Panorama struct {
 	Abs string `yaml:"-"` // chemin absolu, confiné au topo
 }
 
-// Location : coordonnées du site (lien OpenStreetMap).
+// Location : coordonnées WGS 84 (position du site, parking, pied de falaise).
 type Location struct {
 	Lat float64 `yaml:"lat"`
 	Lon float64 `yaml:"lon"`

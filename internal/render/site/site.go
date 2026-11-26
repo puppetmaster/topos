@@ -26,7 +26,8 @@ import (
 )
 
 // CSP est la politique de sécurité du site généré (meta http-equiv). Aucun
-// script en ligne. style-src garde 'unsafe-inline' : les gabarits positionnent
+// script en ligne ; manifest-src et worker-src nomment, plutôt que de les laisser
+// retomber sur default-src, le manifeste et le service worker du mode hors ligne. style-src garde 'unsafe-inline' : les gabarits positionnent
 // pastilles, relais et cotations par des attributs style="left:…;--c:…" (des
 // dizaines par page) ; les convertir en classes générées alourdirait fortement
 // le CSS et casserait les thèmes existants. Le risque est faible : une feuille
@@ -34,7 +35,7 @@ import (
 // couleurs sont validées au chargement du thème (#rrggbb) et le reste est
 // numérique ou échappé par html/template.
 const CSP = "default-src 'self'; img-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-	"font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+	"font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 var headRe = regexp.MustCompile(`(?i)<head[^>]*>`)
 
@@ -69,7 +70,11 @@ var (
 )
 
 // Renderer est le rendu du site statique.
-type Renderer struct{}
+type Renderer struct {
+	// NoOffline : ne publie ni service worker ni manifeste (aperçu de l'éditeur :
+	// un cache hors ligne y montrerait des pages périmées).
+	NoOffline bool
+}
 
 // Name implémente render.Renderer.
 func (Renderer) Name() string { return "site" }
@@ -106,6 +111,13 @@ type Page struct {
 	Site   *SiteView    // page de site, et site du secteur d'une page de secteur
 	Routes []*RouteView // page voies.html
 	Body   string       // classe du <body>
+	// Offline : le site publie manifeste et service worker (lecture hors ligne) ;
+	// ThemeColor : couleur de la barre du navigateur (manifeste).
+	Offline    bool
+	ThemeColor string
+	// Access : parking, pied de la falaise et position du site d'un topo à un seul
+	// site (avec plusieurs sites, chaque site a le sien) ; nil sans parking ni pied.
+	Access *AccessView
 	// HomeBanner : avertissement du site d'un topo à un seul site, en haut de
 	// l'accueil (avec plusieurs sites il est sur la page du site). Nil sans avertissement.
 	HomeBanner *BannerView
@@ -136,6 +148,20 @@ func banner(items []render.WarningItem, lang string, labels map[string]string) *
 	return b
 }
 
+// AccessView : points d'accès d'un site (section « Accès » de la page).
+type AccessView struct {
+	Labels map[string]string
+	Points []PointView
+}
+
+// PointView : un point (parking, pied de la falaise, position du site) et ses liens.
+type PointView struct {
+	Kind, Title, RouteLabel, Coords string
+	// Geo : URI geo: (template.URL : html/template refuse ce schéma sinon).
+	Geo                template.URL
+	Place, OSM, Google string
+}
+
 // BandView décrit une bande de cotation (filtres, légende).
 type BandView struct{ Key, Color, Text string }
 
@@ -159,6 +185,7 @@ type SiteView struct {
 	// le site (le sien, un secteur ou une voie : sens interdit sur sa carte).
 	Banner     *BannerView
 	Warn       bool
+	Access     *AccessView
 	NumSectors int
 	NumRoutes  int
 	Histogram  []HistView
@@ -292,12 +319,13 @@ type RouteView struct {
 	// SectorKey et SectorLabel : le secteur dans l'index des voies ; avec
 	// plusieurs sites, précédé du nom du site (recherche et tri par site).
 	SectorKey, SectorLabel string
+	Length                 int // longueur en mètres (0 : inconnue), filtre de l'index
 }
 
 // ---- rendu ----
 
 // Render implémente render.Renderer.
-func (Renderer) Render(ctx context.Context, rc *render.Context) error {
+func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	t := rc.Topo
 	out := rc.OutDir
 	// le site est recréé à chaque génération ; aucun lien symbolique n'est suivi
@@ -317,6 +345,7 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if err != nil {
 		return err
 	}
+	page.Offline = !r.NoOffline
 	if err := b.copyAssets(string(page.ThemeCSS), page.Multi); err != nil {
 		return err
 	}
@@ -376,6 +405,11 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 			}
 		}
 	}
+	if page.Offline {
+		if err := b.writeOffline(page); err != nil {
+			return err
+		}
+	}
 	if page.Multi {
 		rc.Logf("site : %s (%d sites, %d secteurs)", filepath.Join(out, "index.html"), len(page.Sites), len(page.Sectors))
 	} else {
@@ -387,6 +421,8 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 type builder struct {
 	rc   *render.Context
 	root *os.Root
+	// cached : images (variante par défaut) que le service worker précharge.
+	cached []string
 }
 
 func routeID(num string) string {
@@ -436,6 +472,7 @@ func (b *builder) images(src, name string) (*Image, error) {
 			def = v
 		}
 	}
+	b.cached = append(b.cached, fmt.Sprintf("images/%s-%d.jpg", name, def.Width))
 	return &Image{
 		Src:    fmt.Sprintf("images/%s-%d.jpg", name, def.Width),
 		Srcset: strings.Join(parts, ", "),
@@ -450,7 +487,7 @@ func (b *builder) build() (*Page, error) {
 		Topo: t, Lang: t.Lang, Title: t.Title, Date: t.Date, Authors: t.Authors,
 		Labels: labels(t.Lang), CoverTitle: t.ShowCoverTitle(),
 		Intro: mdBlock(t.Intro), LicenseURL: licenseURL(t.License),
-		Openers: t.Openers(),
+		Openers: t.Openers(), ThemeColor: rc.Theme.Colors.Accent,
 	}
 	if t.Title != "" && t.Subtitle != "" {
 		p.Title = t.Title + " — " + t.Subtitle
@@ -507,6 +544,10 @@ func (b *builder) build() (*Page, error) {
 		stv.Banner, stv.Warn = banner(render.SiteWarnings(st), t.Lang, p.Labels), render.SiteHasWarning(st)
 		if !p.Multi {
 			p.HomeBanner = stv.Banner
+		}
+		stv.Access = accessView(st, p.Labels)
+		if !p.Multi {
+			p.Access = stv.Access
 		}
 		if loc := st.Location; loc != nil {
 			stv.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", loc.Lat, loc.Lon, loc.Lat, loc.Lon)
@@ -616,7 +657,7 @@ func (b *builder) build() (*Page, error) {
 					ID: routeID(r.Num), Num: r.Num, Name: r.Name, Grade: g, Band: r.Parsed.Band, Color: color,
 					TextColor: rc.Theme.BandText(r.Parsed.Band), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
 					Status: r.Status, Sector: sv, HasLine: r.Line != nil && photoByID[r.Line.Photo] != nil, Rank: r.Parsed.Rank,
-					SectorKey: s.Name, SectorLabel: s.Name,
+					SectorKey: s.Name, SectorLabel: s.Name, Length: r.Length,
 				}
 				if p.Multi {
 					rv.SectorKey, rv.SectorLabel = st.Name+" — "+s.Name, st.Name+" · "+s.Name
@@ -721,7 +762,13 @@ func labels(lang string) map[string]string {
 			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
 			"no_result": "Aucune voie ne correspond.", "published": "Parution", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
-			"panorama": "Vue d'ensemble", "sites": "Sites", "sectors_lc": "secteurs", "site": "Site", "breadcrumb": "Fil d'Ariane", "sectors_of": "Secteurs", "site_index": "Retour au site", "access": "Accès", "belay_legend": "Légende des relais", "illustrations": "Illustrations", "tap_hint": "Touchez une voie pour voir ses infos, appui long pour la retrouver dans la liste.", "see_in_list": "Voir dans la liste",
+			"panorama": "Vue d'ensemble", "sites": "Sites", "sectors_lc": "secteurs", "site": "Site", "breadcrumb": "Fil d'Ariane", "sectors_of": "Secteurs", "site_index": "Retour au site", "access": "Accès", "belay_legend": "Légende des relais", "illustrations": "Illustrations", "offline_wait": "Mise en cache pour l'usage hors ligne…", "offline_ready": "Disponible hors ligne",
+			"parking": "Parking", "foot": "Pied de la falaise", "site_point": "Position du site",
+			"route_parking": "Itinéraire vers le parking", "route_foot": "Itinéraire vers le pied de la falaise", "route_site": "Itinéraire vers le site",
+			"google_maps": "Google Maps", "maps_app": "Application de cartes", "copy": "Copier les coordonnées", "copy_short": "Copier", "copied": "Copié",
+			"filters": "Filtres", "length": "Longueur (m)", "min": "mini", "max": "maxi", "all_sites": "Tous les sites", "all_sectors": "Tous les secteurs",
+			"reset": "Effacer les filtres", "search_label": "Rechercher par nom ou numéro",
+			"tap_hint": "Touchez une voie pour voir ses infos, appui long pour la retrouver dans la liste.", "see_in_list": "Voir dans la liste",
 		}
 	}
 	return map[string]string{
@@ -732,7 +779,13 @@ func labels(lang string) map[string]string {
 		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
 		"no_result": "No matching route.", "published": "Published", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
-		"panorama": "Overview", "sites": "Sites", "sectors_lc": "sectors", "site": "Site", "breadcrumb": "Breadcrumb", "sectors_of": "Sectors", "site_index": "Back to the site", "access": "Access", "belay_legend": "Belay legend", "illustrations": "Illustrations", "tap_hint": "Tap a route to see its info, long-press to find it in the list.", "see_in_list": "See in list",
+		"panorama": "Overview", "sites": "Sites", "sectors_lc": "sectors", "site": "Site", "breadcrumb": "Breadcrumb", "sectors_of": "Sectors", "site_index": "Back to the site", "access": "Access", "belay_legend": "Belay legend", "illustrations": "Illustrations", "offline_wait": "Caching for offline use…", "offline_ready": "Available offline",
+		"parking": "Parking", "foot": "Foot of the cliff", "site_point": "Site position",
+		"route_parking": "Directions to the parking", "route_foot": "Directions to the foot of the cliff", "route_site": "Directions to the site",
+		"google_maps": "Google Maps", "maps_app": "Maps app", "copy": "Copy coordinates", "copy_short": "Copy", "copied": "Copied",
+		"filters": "Filters", "length": "Length (m)", "min": "min", "max": "max", "all_sites": "All sites", "all_sectors": "All sectors",
+		"reset": "Clear filters", "search_label": "Search by name or number",
+		"tap_hint": "Tap a route to see its info, long-press to find it in the list.", "see_in_list": "See in list",
 	}
 }
 
@@ -805,4 +858,28 @@ func loadTemplates(th *theme.Theme) (*template.Template, error) {
 		return nil, fmt.Errorf("aucun gabarit web/*.tmpl dans le thème")
 	}
 	return root, nil
+}
+
+// accessView prépare la section « Accès » d'un site : nil sans parking ni pied de falaise.
+func accessView(st *model.Site, labels map[string]string) *AccessView {
+	if !render.HasAccess(st) {
+		return nil
+	}
+	av := &AccessView{Labels: labels}
+	for _, ap := range render.AccessPoints(st) {
+		l := ap.Loc
+		av.Points = append(av.Points, PointView{
+			Kind: ap.Kind, Title: labels[pointTitleKey(ap.Kind)], RouteLabel: labels["route_"+ap.Kind],
+			Coords: render.Coords(l), Geo: template.URL(render.GeoURI(l)),
+			Place: render.OSMPlace(l), OSM: render.OSMRoute(l), Google: render.GoogleRoute(l),
+		})
+	}
+	return av
+}
+
+func pointTitleKey(kind string) string {
+	if kind == "site" {
+		return "site_point"
+	}
+	return kind
 }
