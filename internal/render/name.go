@@ -32,17 +32,109 @@ const (
 	nameCap = 0.62
 )
 
+// Recherche d'une place pour le nom quand son emplacement demandé recouvre une
+// position imposée (voir nameAlong) : pas de déplacement du centre le long du
+// tracé, et déplacement maximal (fraction de la longueur du tracé).
+const (
+	nameShiftStep = 0.03
+	nameShiftMax  = 0.45
+)
+
+// nameShrinks : facteurs de réduction du corps essayés (sans jamais passer sous
+// nameMinScale) quand ni glissement ni changement de côté ne libèrent le nom.
+var nameShrinks = []float64{1, 0.8, 0.65}
+
+// namePlan : un nom placé (chemin, boîtes d'encombrement, corps).
+type namePlan struct {
+	path   []geom.Point
+	boxes  []box
+	scale  float64
+	factor float64
+	cost   float64
+}
+
 // nameAlong calcule le nom écrit le long du tracé de lv et renvoie les boîtes
 // qu'il occupe (obstacles pour les cotations).
 // factor : facteur de taille choisi par l'utilisateur (thème × photo × voie) ;
 // il agrandit le texte, sa longueur estimée et l'écart au trait.
-func nameAlong(lv *LineView, in LineInput, aspect, factor float64) []box {
+// avoid : obstacles qui ont priorité sur le nom (pastilles, cotations imposées
+// par grade_pos). Si l'emplacement demandé (name_at, name_side) en recouvre un,
+// le nom glisse le long du tracé (vers le haut puis vers le bas, par pas de
+// nameShiftStep) et, à défaut, passe de l'autre côté du trait ; sans place
+// libre il garde la position la moins recouverte. Sans recouvrement, rien ne
+// change : la position demandée est conservée à l'identique.
+func nameAlong(lv *LineView, in LineInput, aspect, factor float64, avoid []box) []box {
 	if in.NameText == "" || len(lv.Segs) == 0 {
 		return nil
 	}
 	if aspect <= 0 {
 		aspect = 1
 	}
+	at0 := in.NameAt
+	if !(at0 > 0 && at0 < 1) {
+		at0 = 0.62
+	}
+	cost := func(bs []box) float64 {
+		c := 0.0
+		for _, b := range bs {
+			for _, o := range avoid {
+				c += o.overlap(b)
+			}
+		}
+		return c
+	}
+	sides := []string{in.NameSide}
+	switch in.NameSide {
+	case "right":
+		sides = append(sides, "left")
+	case "on":
+		sides = append(sides, "left", "right")
+	default:
+		sides = append(sides, "right")
+	}
+	var best *namePlan
+	var mul float64
+	try := func(at float64, side string) bool {
+		pl := namePlace(lv, in, aspect, factor, at, side, mul)
+		if pl == nil {
+			return false
+		}
+		pl.cost = cost(pl.boxes)
+		if best == nil || pl.cost < best.cost {
+			best = pl
+		}
+		return pl.cost == 0
+	}
+search:
+	for _, mul = range nameShrinks {
+		for _, side := range sides {
+			if try(at0, side) {
+				break search
+			}
+			if len(avoid) == 0 || best == nil {
+				break search
+			}
+			for k := 1; float64(k)*nameShiftStep <= nameShiftMax+1e-9; k++ {
+				d := float64(k) * nameShiftStep
+				for _, at := range []float64{at0 + d, at0 - d} {
+					if at > 0 && at < 1 && try(at, side) {
+						break search
+					}
+				}
+			}
+		}
+	}
+	if best == nil {
+		return nil
+	}
+	lv.NameText, lv.NamePath, lv.NameScale, lv.NameFactor = in.NameText, best.path, best.scale, best.factor
+	return best.boxes
+}
+
+// namePlace place le nom au centre at (fraction de la longueur du tracé) du
+// côté side, au corps réduit par mul en plus de la réduction automatique ; nil si
+// le tracé est dégénéré.
+func namePlace(lv *LineView, in LineInput, aspect, factor, at float64, side string, mul float64) *namePlan {
 	total := geom.Length(lv.Segs, aspect)
 	if total <= 0 {
 		return nil
@@ -54,20 +146,16 @@ func nameAlong(lv *LineView, in LineInput, aspect, factor float64) []box {
 	if tl := n * nameCharWidth * factor; tl > nameMaxFill*total {
 		shrink = math.Max(nameMinScale, nameMaxFill*total/tl)
 	}
+	shrink = math.Max(nameMinScale, shrink*mul)
 	scale := factor * shrink
 	gap := nameGap * factor
 	fs := NameFontSize * scale
 	textLen := n * nameCharWidth * scale
 	pathLen := math.Min(textLen*namePad, total)
-	at := in.NameAt
-	if !(at > 0 && at < 1) {
-		at = 0.62
-	}
 	// le tronçon doit tenir entre les deux extrémités du tracé
 	half := pathLen / 2 / total
 	at = math.Min(math.Max(at, half), 1-half)
 
-	side := in.NameSide
 	// sens de lecture : du pied vers le haut, comme le dos d'un livre, même si
 	// le trait penche vers la gauche. On ne retourne le texte que si le tronçon
 	// part franchement vers la gauche (au-delà de la diagonale) ou descend.
@@ -112,7 +200,6 @@ func nameAlong(lv *LineView, in LineInput, aspect, factor float64) []box {
 			path[i], path[j] = path[j], path[i]
 		}
 	}
-	lv.NameText, lv.NamePath, lv.NameScale, lv.NameFactor = in.NameText, path, scale, factor
 
 	// boîtes d'encombrement : une par corps de texte sur tout le chemin du nom
 	// (marge comprise) — la largeur réelle des lettres peut dépasser l'estimation
@@ -136,7 +223,7 @@ func nameAlong(lv *LineView, in LineInput, aspect, factor float64) []box {
 		hh := 0.65 * fs
 		boxes = append(boxes, box{p.X - hw, p.Y - hh*aspect, p.X + hw, p.Y + hh*aspect})
 	}
-	return boxes
+	return &namePlan{path: path, boxes: boxes, scale: scale, factor: factor}
 }
 
 // nameFlip indique s'il faut retourner un nom écrit le long d'un tronçon de

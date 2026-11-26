@@ -253,7 +253,18 @@ de la voie, halo blanc, lu du pied vers le haut. Géométrie unique, en Go :
   le texte tienne, décale la ligne de base du côté voulu (les lettres s'élèvent à gauche de la ligne de base ; décalage
   recalculé si le sens est inversé) et **retourne le chemin** si le tracé part vers la gauche/le bas (texte jamais la tête
   en bas). `LineGeom` expose `NameText`, `NamePath` (ligne de base, sens de lecture), `NameScale`. Les boîtes du texte
-  servent d'obstacles à `placeGrades` : les cotations glissent le long du tracé pour éviter le nom.
+  servent d'obstacles à `placeGrades` et `placePitchLabels` : les cotations et étiquettes de longueurs automatiques
+  glissent le long du tracé pour éviter le nom.
+- **Priorités** (`Layout`) : 1. positions imposées (`line.label`, `line.grade_pos`) et pastilles placées par
+  `placeBadges` ; 2. le nom, qui s'écarte d'elles ; 3. cotations et étiquettes de longueurs automatiques, qui
+  s'écartent du nom. Règle simple : ce que l'utilisateur a posé ne bouge jamais, le nom (réglage de confort) cède
+  devant lui, et le calcul automatique de la cotation tient compte du nom final. `nameAlong(…, avoid)` : si
+  l'emplacement demandé (`name_at`, `name_side`) recouvre une pastille ou une cotation imposée, essai de `name_at` ± 0,03,
+  ± 0,06… (jusqu'à ± 0,45, vers le haut puis vers le bas) du même côté, puis de l'autre côté du trait (`on` : gauche
+  puis droite), le tout au corps normal, puis au corps réduit ×0,8 et ×0,65 (jamais sous `nameMinScale`) ; sans place
+  libre, la position la moins recouverte (la demandée en cas d'égalité). Sans recouvrement la position demandée est
+  conservée à l'identique (`name_at`/`name_side` du fichier ne sont jamais modifiés : affichage seulement). Le serveur
+  d'aperçu applique la même règle (`/api/smooth` reçoit `label`/`grade_pos`, renvoie `name_path`) : l'éditeur ne calcule rien.
 - Site : `<g class="name-tag" data-route data-band>` dans le SVG de la photo, avec un `<path id="name-…">` invisible et
   `<text><textPath href startOffset="50%" text-anchor="middle">` ; corps en unités du viewBox (1000 de large, même rapport
   que la photo : pas de déformation). Mêmes règles d'estompage / filtre que les tracés ; masqué avec `badges` et `none`

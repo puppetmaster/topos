@@ -315,7 +315,8 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	var ppieces [][]PitchPiece
 	var pfirst []int
 	var bsegs [][]int
-	var obs []box // encombrement des noms écrits le long des tracés
+	var obs []box // encombrement des relais, puis des noms écrits le long des tracés
+	var ins []LineInput
 	for i, l := range in {
 		if len(l.Points) < 2 {
 			continue
@@ -369,7 +370,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		pfirst = append(pfirst, l.PitchFirst)
 		pgrades = append(pgrades, l.PitchGrades)
 		views = append(views, lv)
-		obs = append(obs, nameAlong(&views[len(views)-1], l, aspect, sc.Name*one(l.NameSize))...)
+		ins = append(ins, l)
 		fixed = append(fixed, l.GradePos != nil)
 		warned = append(warned, l.Warn)
 		nums = append(nums, l.Num)
@@ -377,6 +378,19 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		idx = append(idx, i)
 	}
 	leaders := placeBadges(views, nums, lfixed, aspect, sc.Badge)
+	// Priorités : positions imposées (label, grade_pos) et pastilles d'abord,
+	// puis le nom le long du tracé, qui s'écarte d'elles, puis les cotations
+	// et étiquettes automatiques, qui s'écartent du nom.
+	var fixedBoxes []box
+	for i, lv := range views {
+		fixedBoxes = append(fixedBoxes, badgeBoxNum(lv.Label, nums[i], aspect, sc.Badge))
+		if fixed[i] && lv.Grade != "" {
+			fixedBoxes = append(fixedBoxes, gradeBox(lv.Grade, lv.GradePos, aspect, sc.Grade))
+		}
+	}
+	for i := range views {
+		obs = append(obs, nameAlong(&views[i], ins[i], aspect, sc.Name*one(ins[i].NameSize), fixedBoxes)...)
+	}
 	sides, marks := placeWarnMarks(views, warned, aspect, obs, sc)
 	placeGrades(views, fixed, aspect, append(obs, marks...), sc)
 	labels := placePitchLabels(views, pgrades, pfirst, pranges, aspect, append(obs, marks...), sc)

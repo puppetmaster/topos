@@ -60,3 +60,33 @@ func TestSmoothBadgePlacement(t *testing.T) {
 		t.Errorf("badge_min hors bornes : %d", w.Code)
 	}
 }
+
+// Le nom écrit le long du tracé s'écarte d'une cotation placée à la main : le
+// serveur renvoie le chemin déjà décalé (l'éditeur ne recalcule rien).
+func TestSmoothNameAvoidsManualGrade(t *testing.T) {
+	s, _ := newTestServer(t)
+	get := func(body string) smoothResult {
+		t.Helper()
+		w := do(s, "POST", "/api/smooth", nil, body)
+		if w.Code != 200 {
+			t.Fatalf("POST : %d %s", w.Code, w.Body)
+		}
+		var res map[string]smoothResult
+		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+			t.Fatal(err)
+		}
+		return res["a"]
+	}
+	line := func(extra string) string {
+		return `{"w":1500,"h":1000,"lines":[{"key":"a","num":"1","grade":"7a","name":"Préparez vos mouchoirs","name_at":0.5,` + extra +
+			`"points":[[0.5,0.9],[0.5,0.2]]}]}`
+	}
+	free := get(line(""))
+	fixed := get(line(`"grade_pos":[0.5,0.55],`))
+	if fixed.GradePos != [2]float64{0.5, 0.55} {
+		t.Errorf("cotation imposée déplacée : %v", fixed.GradePos)
+	}
+	if fixed.NamePath == "" || fixed.NamePath == free.NamePath {
+		t.Errorf("le nom aurait dû s'écarter de la cotation imposée :\n%s\n%s", free.NamePath, fixed.NamePath)
+	}
+}
