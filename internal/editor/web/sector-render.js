@@ -1,0 +1,262 @@
+'use strict';
+/* Éditeur de secteur : rendu SVG de la photo, nœuds partagés entre voies et aimant.
+   Fragment de la fermeture historique d'editorPage : ces déclarations sont de portée globale (partagées par les
+   scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initRender(), appelée par editorPage()
+   dans l'ordre des fichiers. */
+
+function scheduleSvg() { if (!svgQueued) { svgQueued = true; requestAnimationFrame(() => { svgQueued = false; renderSvg(); }); } }
+
+
+function renderSvg() {
+  syncBelayBox(); syncNodeBar(); syncShared(); syncAdvButtons();
+  if (!photo() || S.hideLines) { el.ov.replaceChildren(...(photo() ? calibMarkers(1 / S.view.s) : [])); return; }
+  syncFrom();
+  ensurePaths();
+  const k = 1 / S.view.s;
+  const sel = S.sel;
+  const out = [], tags = [], top = [], leaders = [];
+  const selSet = new Set(S.selPts), tool = S.tool && S.tool.preview ? S.tool : null;
+  const selR = selRoute(), others = selR && selR.line && selR.line.photo === S.photoId ? otherPoints(selR.id) : null; // nœuds des autres voies (partage)
+  const routes = S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
+  routes.sort((a, b) => (a.id === sel) - (b.id === sel));
+  const badgeAt = badgePlaces(routes);
+  for (const r of routes) {
+    const l = r.line, isSel = r.id === sel, dim = sel != null && !isSel;
+    const col = r.color || unknownBand().color;
+    const w = isSel ? 4.5 : 3, wh = w + 3;
+    const previewing = !!(tool && tool.rid === r.id);
+    // photo petite (tablette, téléphone) : une voie choisie met les autres presque en retrait, pour que ses pastilles et sa cotation se lisent
+    const g = sv('g', { opacity: dim ? (el.stage.clientWidth < 600 ? 0.12 : 0.4) : previewing ? 0.3 : 1 });
+    // grande voie : morceaux colorés par cotation + halo continu (comme le PDF et la page web) ;
+    // pg sert aussi aux étiquettes et au surlignage d'une longueur de la voie choisie
+    const pgAll = S.pitchPieces ? pitchGeom(r) : null, pg = isSel ? pgAll : null;
+    const dashed = r.status === 'project' ? `${8 * k} ${6 * k}` : null;
+    const pieces = pgAll ? pgAll.filter(x => x && !x.common) : [];
+    if (l.points.length >= 2 && pieces.length && S.pitchHalo) {
+      const hh = S.pitchHalo;
+      g.append(sv('path', { class: 'grandhalo', d: pathOf(r), fill: 'none', stroke: hh.color, 'stroke-opacity': hh.opacity, 'stroke-width': w * hh.width * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
+    }
+    // départ commun : la partie commune (dessinée par la référence) en pointillé discret sur la voie choisie
+    if (isSel && l.from && fromOff(r)) {
+      const cs = commonSegs(r, l.from.belay);
+      if (cs && cs.length) {
+        const cd = segsD(cs);
+        g.append(sv('path', { class: 'commonpath', d: cd, fill: 'none', stroke: '#111', 'stroke-opacity': 0.45, 'stroke-width': 4.2 * k, 'stroke-linecap': 'round', 'stroke-dasharray': `0.1 ${7 * k}`, 'pointer-events': 'none' }),
+          sv('path', { class: 'commonpath', d: cd, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.95, 'stroke-width': 2.4 * k, 'stroke-linecap': 'round', 'stroke-dasharray': `0.1 ${7 * k}`, 'pointer-events': 'none' }));
+      }
+    }
+    if (pg) {
+      const cur = pg.find(x => x && x.pid === S.pitchSel);
+      if (cur) g.append(sv('path', { d: cur.d, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.85, 'stroke-width': 17 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
+        sv('path', { class: 'pitchhl', d: cur.d, fill: 'none', stroke: col, 'stroke-opacity': 0.55, 'stroke-width': 12 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
+    }
+    if (l.points.length >= 2) {
+      const d = pathOf(r);
+      g.append(
+        sv('path', { class: 'hit', 'data-route': r.id, d, 'stroke-width': 16 * k, 'stroke-linecap': 'round' }),
+        sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+      // longueurs sans morceau (plus de longueurs que de relais, ou l'inverse) : le tracé garde la couleur de la voie
+      const covered = pieces.length && pieces.length === belayEnds(l).length;
+      g.append(sv('path', { 'data-line': r.id, d, fill: 'none', stroke: covered ? 'none' : col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
+      for (const x of pieces) {
+        g.append(sv('path', { class: 'pitchseg', d: x.d, fill: 'none', stroke: x.color || col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
+      }
+    }
+    // relais : symbole du type (mêmes dessins que la page web et le PDF), dernier point compris ;
+    // taille proportionnelle à celle des pastilles. Le relais final prend line.top, à défaut le
+    // type d'un relais écrit sur ce point, à défaut le type par défaut du thème.
+    const rel = relayTypes(l);
+    const bsz = BELAY_SIZE * k * badgeScale();
+    for (const [i, t] of rel) {
+      const p = l.points[i]; if (!p) continue;
+      g.append(belaySymbol(t || S.belayDefault, p[0] * S.W - bsz / 2, p[1] * S.H - bsz / 2, bsz));
+    }
+    // pastille numérotée
+    const bsc = badgeScale();
+    const bp = badgeAt.get(r.id), bx = bp.x, by = bp.y, br = 11 * k * bsc, bwf = badgeWide(r);
+    // trait de rappel vers le pied : sous toutes les pastilles (celles des autres voies comprises)
+    if (bp.moved) leaders.push(sv('g', { opacity: g.getAttribute('opacity') },
+      sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: '#fff', 'stroke-width': 3.2 * k, 'stroke-opacity': 0.85, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
+      sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: col, 'stroke-width': 1.4 * k, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
+      sv('circle', { cx: bp.x0, cy: bp.y0, r: 2.4 * k, fill: col, stroke: '#fff', 'stroke-width': 1.2 * k, 'pointer-events': 'none' })));
+    g.append(sv('g', { class: 'badge', 'data-badge': r.id },
+      bwf > 1 ? sv('rect', { x: bx - br * bwf, y: by - br, width: 2 * br * bwf, height: 2 * br, rx: br * 0.9, fill: col, stroke: '#fff', 'stroke-width': 2 * k })
+        : sv('circle', { cx: bx, cy: by, r: br, fill: col, stroke: '#fff', 'stroke-width': 2 * k }),
+      sv('text', { x: bx, y: by, fill: r.text || unknownBand().text, 'font-size': (bwf > 1 ? 10.5 : 12) * k * bsc }, String(r.num))));
+    // voie concernée par une interdiction : petit sens interdit accolé à la pastille (à droite, ou à gauche près du bord)
+    if (warned(r)) {
+      const wr = br * 0.84, bh = br * bwf, wx = bx + bh + wr + 2 * k > S.W ? bx - bh - wr - 2 * k : bx + bh + wr + 2 * k;
+      g.append(sv('g', { class: 'wmark', 'data-wmark': r.id, 'pointer-events': 'none' },
+        sv('circle', { cx: wx, cy: by, r: wr, fill: WARN_COLOR, stroke: '#fff', 'stroke-width': 1.5 * k }),
+        sv('rect', { x: wx - wr * 0.62, y: by - wr * 0.2, width: wr * 1.24, height: wr * 0.4, rx: wr * 0.08, fill: '#fff' })));
+    }
+    // cotation écrite sur le tracé : Kalam gras, couleur de la voie, halo blanc (comme la page web)
+    const gp = gradePosOf(r);
+    if (gp) {
+      const fs = Math.max(0.0175 * S.W * effScale(photo(), 'grade'), 11 * k);
+      tags.push(sv('g', { class: 'gtag', 'data-gtag': r.id, opacity: dim ? 0.4 : 1 },
+        sv('text', {
+          x: gp[0] * S.W, y: gp[1] * S.H, fill: col, stroke: '#fff', 'stroke-width': 0.22 * fs,
+          'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
+        }, effGrade(r) || '?')));
+    }
+    // étiquettes « L1 », « L2 »… de la voie choisie (grande voie), à côté du milieu de chaque morceau
+    if (pg) {
+      const fs = Math.max(0.014 * S.W * effScale(photo(), 'grade'), 10 * k);
+      for (const x of pg) {
+        if (!x || x.common) continue;
+        tags.push(sv('g', { class: 'ptag' + (x.pid === S.pitchSel ? ' sel' : ''), 'data-ptag': x.pid },
+          sv('text', { x: x.mid[0] + fs * 0.9, y: x.mid[1], fill: '#111', stroke: '#fff', 'stroke-width': 0.2 * fs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': x.pid === S.pitchSel ? fs * 1.25 : fs, 'font-weight': 700, 'pointer-events': 'none' }, 'L' + x.n)));
+      }
+    }
+    // nom écrit le long du tracé : textPath sur la ligne de base calculée par le serveur (même chemin que le PDF et la page web :
+    // écart borné dans les coudes, lissé, bouts prolongés ; geom.OffsetAlongOpts)
+    const ng = l.name && layout.get(String(r.id));
+    if (ng && ng.name_path && r.name) {
+      const fs = Math.max(0.0175 * S.W * (ng.name_scale || 1), 11 * k), pid = 'ename-' + r.id;
+      tags.push(sv('g', { class: 'ntag', 'data-ntag': r.id, opacity: dim ? 0.4 : 1 },
+        sv('path', { id: pid, d: ng.name_path, fill: 'none', stroke: 'none' }),
+        sv('text', {
+          fill: col, stroke: '#fff', 'stroke-width': 0.22 * fs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
+        }, sv('textPath', { href: '#' + pid, startOffset: '50%', 'text-anchor': 'middle' }, r.name))));
+    }
+    if (isSel) {
+      l.points.forEach((p, i) => {
+        const cx = p[0] * S.W, cy = p[1] * S.H;
+        const active = selSet.has(i), hov = i === S.hoverPt, bel = rel.has(i);
+        const nt = nodeType(l, i);
+        if (COARSE() && !previewing) g.append(sv('circle', { class: 'pt', 'data-pt': i, cx, cy, r: 22 * k, fill: 'transparent', stroke: 'none' })); // cible large pour le doigt
+        if (previewing) { // aperçu en cours : l'ancien tracé garde de petits points atténués, non saisissables
+          g.append(sv('circle', { cx, cy, r: 3.4 * k, fill: '#fff', 'fill-opacity': 0.75, stroke: '#111', 'stroke-opacity': 0.55, 'stroke-width': k, 'pointer-events': 'none' }));
+          return;
+        }
+        // nœud partagé avec une autre voie : anneau en pointillé sous le marqueur
+        if (others && others.has(ptKey(p))) g.append(sv('circle', { cx, cy, r: 12.5 * k, fill: 'none', stroke: '#fff', 'stroke-width': 1.8 * k, 'stroke-dasharray': `${3 * k} ${2.5 * k}`, 'stroke-opacity': 0.95, 'pointer-events': 'none' }),
+          sv('circle', { cx, cy, r: 12.5 * k, fill: 'none', stroke: '#111', 'stroke-width': 0.8 * k, 'stroke-dasharray': `${3 * k} ${2.5 * k}`, 'stroke-opacity': 0.55, 'pointer-events': 'none' }));
+        if (bel) {
+          // relais : la poignée entoure le symbole (anneau de la voie quand le point est actif ou survolé) ;
+          // un nœud non auto y ajoute une petite marque de type, en haut à droite du symbole
+          g.append(sv('circle', { class: 'pt', 'data-pt': i, cx, cy, r: bsz / 2 + 3 * k, fill: 'transparent', stroke: active ? col : hov ? '#fff' : 'none', 'stroke-width': 2.5 * k }));
+          if (nt !== 'auto') g.append(...nodeShape(nt, cx + bsz / 2, cy - bsz / 2, 4.5 * k, { fill: '#fff', stroke: '#111', 'stroke-width': 1.6 * k, 'pointer-events': 'none' }, active ? col : '#111'));
+          return;
+        }
+        const rr = (active || hov ? 8 : 6) * k;
+        g.append(...nodeShape(nt, cx, cy, rr, { class: 'pt', 'data-pt': i, fill: active ? col : '#fff', stroke: active ? '#fff' : col, 'stroke-width': 2.5 * k }, active ? '#fff' : col));
+      });
+      // poignées du nœud sélectionné : couche tout au-dessus (même des cotations), prise prioritaire, taille constante à l'écran
+      if (!previewing && l.points.length >= 2 && S.selPt != null && l.points[S.selPt]) top.push(...handleMarks(r, S.selPt, k));
+      if (previewing) top.push(...previewMarks(tool, col, w, k));
+      // outil Tracer : trait provisoire du dernier point jusqu'au pointeur (ou au nœud visé par l'aimant) ;
+      // près du tracé existant, un anneau annonce qu'un clic y insérera un point
+      if (S.mode === 'draw' && !previewing && l.points.length >= 1 && S.ptr && !S.dragHandle) {
+        if (S.insHover) {
+          const x = S.insHover[0] * S.W, y = S.insHover[1] * S.H;
+          top.push(sv('circle', { cx: x, cy: y, r: 9 * k, fill: 'none', stroke: '#fff', 'stroke-width': 4 * k, 'pointer-events': 'none' }),
+            sv('circle', { cx: x, cy: y, r: 9 * k, fill: 'none', stroke: col, 'stroke-width': 2 * k, 'pointer-events': 'none' }));
+        } else if (S.ptr[0] >= 0 && S.ptr[0] <= 1 && S.ptr[1] >= 0 && S.ptr[1] <= 1) {
+          const lp2 = l.points[l.points.length - 1], tg = S.magnet ? S.magnet.pos : S.ptr;
+          const a = { x1: lp2[0] * S.W, y1: lp2[1] * S.H, x2: tg[0] * S.W, y2: tg[1] * S.H, 'stroke-linecap': 'round', 'pointer-events': 'none' };
+          top.push(sv('line', { ...a, stroke: '#fff', 'stroke-width': (w + 3) * k, 'stroke-opacity': 0.8 }),
+            sv('line', { ...a, stroke: col, 'stroke-width': w * k, 'stroke-dasharray': `${7 * k} ${6 * k}` }));
+        }
+      }
+    }
+    out.push(g);
+  }
+  if (S.magnet) top.push(...magnetMarks(S.magnet, k));
+  el.ov.replaceChildren(...leaders, ...out, ...tags, ...top, ...calibMarkers(k));
+}
+
+
+// aperçu d'un outil (Simplifier, Départ commun) : nouveau tracé plein par-dessus l'ancien atténué, et ses points
+function previewMarks(tool, col, w, k) {
+  const pv = tool.preview, out = [];
+  if (!pv || !pv.segs || !pv.segs.length) return out;
+  const d = segsD(pv.segs);
+  out.push(sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': (w + 3) * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
+    sv('path', { d, fill: 'none', stroke: col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
+  pv.points.forEach((p, i) => {
+    const nd = (pv.nodes || []).find(x => x.at === i);
+    out.push(...nodeShape(nd ? nd.type : 'auto', p[0] * S.W, p[1] * S.H, 6.5 * k, { fill: '#fff', stroke: col, 'stroke-width': 2.6 * k, 'pointer-events': 'none' }, col));
+  });
+  if (pv.joint != null && pv.points[pv.joint]) {
+    const p = pv.points[pv.joint];
+    out.push(sv('circle', { cx: p[0] * S.W, cy: p[1] * S.H, r: 13 * k, fill: 'none', stroke: '#fff', 'stroke-width': 3.4 * k, 'pointer-events': 'none' }),
+      sv('circle', { cx: p[0] * S.W, cy: p[1] * S.H, r: 13 * k, fill: 'none', stroke: '#e8590c', 'stroke-width': 2 * k, 'pointer-events': 'none' }));
+  }
+  return out;
+}
+
+// aimant : anneau sur le nœud visé et numéro de la ou des voies qui le portent
+function magnetMarks(m, k) {
+  const x = m.pos[0] * S.W, y = m.pos[1] * S.H, label = (m.nums.length > 1 ? 'voies ' : 'voie ') + m.nums.join(', ');
+  return [
+    sv('circle', { cx: x, cy: y, r: 11 * k, fill: 'none', stroke: '#111', 'stroke-width': 5 * k, 'stroke-opacity': 0.7, 'pointer-events': 'none' }),
+    sv('circle', { cx: x, cy: y, r: 11 * k, fill: 'none', stroke: '#ffd43b', 'stroke-width': 3 * k, 'pointer-events': 'none' }),
+    sv('text', { class: 'magnetlabel', x: x + 16 * k, y: y - 16 * k, fill: '#fff', stroke: '#111', 'stroke-width': 3.4 * k, 'stroke-linejoin': 'round', 'paint-order': 'stroke', 'font-size': 13 * k, 'text-anchor': 'start', 'pointer-events': 'none' }, label),
+  ];
+}
+
+
+// ----- nœuds partagés entre voies de la même photo, aimant -----
+const ptKey = p => p[0] + ',' + p[1]; // positions à 4 décimales : l'égalité de texte est l'égalité des nœuds
+
+// nœuds des autres voies de la photo : position -> [{ r, j }]
+function otherPoints(selId) {
+  const m = new Map();
+  for (const r2 of S.routes) {
+    if (r2.id === selId || !r2.line || r2.line.photo !== S.photoId) continue;
+    r2.line.points.forEach((q, j) => { const key = ptKey(q), a = m.get(key); if (a) a.push({ r: r2, j }); else m.set(key, [{ r: r2, j }]); });
+  }
+  return m;
+}
+
+// indication « partagé avec … » et bouton « Déplacer ensemble » : visibles si un nœud sélectionné est confondu avec un nœud d'une autre voie
+function syncShared() {
+  const r = selRoute(), l = r && r.line, nums = [];
+  if (l && l.photo === S.photoId && S.selPts.length && photo() && !S.hideLines && !S.tool) {
+    const others = otherPoints(r.id), seen = new Set();
+    for (const i of S.selPts) for (const o of others.get(ptKey(l.points[i] || [])) || []) if (!seen.has(o.r.id)) { seen.add(o.r.id); nums.push(o.r.num); }
+  }
+  el.sharedGrp.hidden = !nums.length;
+  if (!nums.length) return;
+  const txt = (S.selPts.length > 1 ? 'Partagés avec ' : 'Partagé avec ') + nums.join(', ');
+  el.sharedTxt.textContent = txt; el.sharedTxt.title = txt;
+  el.togetherBtn.setAttribute('aria-pressed', String(S.moveTogether));
+}
+
+function toggleTogether() { S.moveTogether = !S.moveTogether; syncShared(); toast(S.moveTogether ? 'Déplacer ensemble : actif' : 'Déplacer ensemble : cette voie seulement'); }
+
+function toggleMagnet() {
+  S.magnetOn = !S.magnetOn; S.magnet = null;
+  try { localStorage.setItem('topo.edit.magnet', S.magnetOn ? '1' : '0'); } catch (e) { /* ignoré */ }
+  renderSvg(); toast(S.magnetOn ? 'Aimant actif' : 'Aimant désactivé');
+}
+
+const MAGNET_PX = 10; // portée de l'aimant, en pixels d'écran
+
+const magnetActive = () => S.magnetOn && !S.noMagnet;
+
+// nœud d'une AUTRE voie de la photo le plus proche de pos (normalisé) à moins de MAGNET_PX pixels d'écran :
+// { pos, nums (voies portant un nœud à cette position), key } ou null. skip : Set de « idVoie:indice » à ignorer.
+function magnetFind(pos, skip) {
+  const r = selRoute(); if (!r) return null;
+  let best = null, bd = MAGNET_PX / S.view.s;
+  for (const r2 of S.routes) {
+    if (r2.id === r.id || !r2.line || r2.line.photo !== S.photoId) continue;
+    r2.line.points.forEach((q, j) => {
+      if (skip && skip.has(r2.id + ':' + j)) return;
+      const d = Math.hypot((q[0] - pos[0]) * S.W, (q[1] - pos[1]) * S.H);
+      if (d <= bd) { bd = d; best = q; }
+    });
+  }
+  if (!best) return null;
+  const nums = [];
+  for (const o of otherPoints(r.id).get(ptKey(best)) || []) if (!nums.includes(o.r.num) && !(skip && skip.has(o.r.id + ':' + o.j))) nums.push(o.r.num);
+  return { pos: best.slice(), nums, key: ptKey(best) };
+}
+
+
+// ----- liste & formulaire -----
+// voie concernée par une interdiction : la sienne, celle du secteur ou celle du site
+function warned(r) { return !!((r.warning || '').trim() || (S.warning || '').trim() || (S.siteWarning || '').trim()); }

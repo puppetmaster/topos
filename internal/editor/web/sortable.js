@@ -1,6 +1,6 @@
 'use strict';
 /* Ordonner une liste par glisser-déposer, au clavier ou par un menu.
-   Chargé après edit.js (h, toast) et avant les pages.
+   Chargé après common.js (h, toast) et avant les pages.
 
    sortable(container, o) :
    - o.itemSel : sélecteur des éléments (enfants directs de container) ;

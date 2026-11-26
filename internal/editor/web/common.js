@@ -1,0 +1,515 @@
+'use strict';
+/* Utilitaires et composants communs à toutes les pages de l'éditeur (secteur, site, topo, apparence, accueil) : h, sv,
+   api, toast, navigation, en-tête, menus, aide, dialogue, adresses. Chargé avant tous les autres scripts de l'éditeur
+   (voir DESIGN.md, « Fichiers JavaScript de l'éditeur »). Pas de bundler ni de module : des scripts classiques,
+   dont les déclarations de premier niveau sont partagées. */
+
+// ---------- utilitaires ----------
+const $ = (sel, el = document) => el.querySelector(sel);
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === false || v == null) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k in el && k !== 'list') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(c));
+  return el;
+}
+// Élément SVG construit par attributs et textContent : aucune donnée n'est jamais
+// interprétée comme du balisage (pas d'innerHTML).
+function sv(tag, attrs, ...kids) {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v !== false && v != null) el.setAttribute(k, String(v));
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return el;
+}
+
+// Contexte : le topo dont l'application parle (CTX.topo : identifiant d'un topo, ou « _<site> » : topo provisoire
+// d'un site qu'aucun topo n'utilise). Tout appel /api/… (sauf l'espace de travail, la bibliothèque et les images
+// d'aperçu) est automatiquement préfixé par /api/t/<topo>/… : les pages ne connaissent que les anciennes adresses.
+const CTX = { topo: null };
+const NO_CTX = /^\/api\/(workspace|library\/|preview\/)/;
+const ctxURL = url => (CTX.topo && url.startsWith('/api/') && !NO_CTX.test(url) ? '/api/t/' + encodeURIComponent(CTX.topo) + url.slice(4) : url);
+async function api(url, opts) {
+  const r = await fetch(ctxURL(url), opts);
+  let j = null;
+  try { j = await r.json(); } catch (e) { /* corps non JSON */ }
+  if (!r.ok) throw Object.assign(new Error((j && j.error) || r.statusText), { status: r.status });
+  return j;
+}
+
+// action (facultative) : { label, onclick } : un bouton dans le message (« Annuler »), qui le laisse plus longtemps.
+function toast(msg, kind, action) {
+  let box = $('#toasts');
+  if (!box) { box = h('div', { id: 'toasts', 'aria-live': 'polite' }); document.body.append(box); }
+  const t = h('div', { class: 'toast ' + (kind || '') }, msg);
+  if (action) t.append(' ', h('button', { type: 'button', class: 'toastbtn', onclick: () => { t.remove(); action.onclick(); } }, action.label));
+  box.append(t);
+  setTimeout(() => t.remove(), kind === 'err' ? 7000 : action ? 8000 : 2600);
+}
+
+const isTyping = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+
+let topo = null; // /api/topo du topo de contexte (CTX.topo)
+let WS = null;   // /api/workspace : la bibliothèque (ou le topo autonome) : ses topos et ses sites
+// Les pages web sont sur un autre port (autre origine que l'API d'écriture) ; bibliothèque : sous /<topo>/.
+const previewURL = p => location.protocol + '//' + location.hostname + ':' + (topo || WS).previewPort + (WS && !WS.standalone && CTX.topo ? '/' + encodeURIComponent(CTX.topo) : '') + p;
+
+// ---------- navigation de l'éditeur ----------
+// Vocabulaire : « topo » = le document (informations, apparence, sites choisis) ; « site » (d'escalade) = la falaise,
+// partagée par les topos qui la choisissent ; « secteur » = un ensemble de photos et de voies d'un site ; « page web »
+// = le site Internet généré d'un topo. Navigation principale : Topos | Sites ; sous l'en-tête, un fil d'Ariane
+// (chaque niveau cliquable) ; un niveau a une icône, une couleur et un mot constants (LEVELS).
+const NAV = [
+  { id: 'topos', label: 'Topos', href: '/edit' },
+  { id: 'sites', label: 'Sites', href: '/edit/sites' },
+];
+// Les pages sont des fichiers web/*.js chargés APRÈS common.js (voir edit.html) qui s'inscrivent ici, de façon
+// synchrone, à leur chargement (library.js : PAGES.topos, PAGES.sites, PAGES.topo, PAGES.site ; topo.js :
+// PAGES['topo-infos'] ; theme.js : PAGES['topo-theme'] ; site.js : PAGES['site-infos']). La page reçoit #app vide.
+const PAGES = {};
+// guard (facultatif) : appelée avec l'adresse visée avant de quitter la page ; false
+// annule la navigation (la page peut alors proposer de quitter, puis naviguer elle-même).
+function navBar(active, guard) {
+  return h('nav', { class: 'mainnav', 'aria-label': 'Sections de l\'éditeur' }, NAV.map(n => h('a', {
+    class: 'navlink', href: n.href, 'aria-current': n.id === active ? 'page' : null,
+    onclick: guard ? ev => { if (!guard(n.href)) ev.preventDefault(); } : null,
+  }, n.label)));
+}
+
+// Niveaux : mot, icône (SVG, jamais la couleur seule) et couleur (--lv-…, AA en clair et en sombre) constants.
+const LEVELS = {
+  topo: { word: 'Topo', paths: ['M3 3.5h6a2 2 0 0 1 2 2V13a1.5 1.5 0 0 0-1.5-1.5H3z', 'M13 3.5H7'] },
+  site: { word: 'Site', paths: ['M1.5 13 6 4.5 8.5 9 10 7l4.5 6z'] },
+  sector: { word: 'Secteur', paths: ['M2 3.5h12v9H2z', 'M2 10l3.5-3 3 2.5 2-1.5L14 11'] },
+};
+function lvIcon(level) {
+  return sv('svg', { class: 'lvico', viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' },
+    LEVELS[level].paths.map(d => sv('path', { d })));
+}
+// Pastille de niveau : icône + mot (« Topo », « Site », « Secteur »).
+const lvChip = level => h('span', { class: 'lvchip lv-' + level }, lvIcon(level), h('span', { class: 'lvword' }, LEVELS[level].word));
+// Logo de l'application : un rond bleu et une voie (comme l'icône de l'onglet).
+const logo = () => sv('svg', { class: 'logo', viewBox: '0 0 32 32', width: 24, height: 24, 'aria-hidden': 'true', focusable: 'false' },
+  sv('circle', { cx: 16, cy: 16, r: 15, fill: 'currentColor' }),
+  sv('path', { d: 'M9 24 C12 14 14 12 16 8 S 21 6 23 7', stroke: '#fff', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }));
+// Titre de l'onglet : « Ultime atome · Arcenant · Topo ».
+const setTitle = (dirty, ...parts) => { document.title = (dirty ? '● ' : '') + parts.filter(Boolean).join(' · ') + ' · Topo'; };
+
+// Fil d'Ariane : items [{ label, href, level }] ; le dernier est la page courante (pas de lien). extra : contrôle à droite.
+function crumbBar(items, guard, extra) {
+  const lis = items.map((it, i) => {
+    const last = i === items.length - 1;
+    const inner = [it.level ? lvChip(it.level) : null, it.node || h('span', { class: 'cname' }, it.label)];
+    return h('li', { class: 'crumb' + (it.level ? ' lv-' + it.level : '') }, last || !it.href ? h('span', { 'aria-current': last ? 'page' : null }, ...inner)
+      : h('a', { href: it.href, onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, ...inner));
+  });
+  return h('div', { class: 'crumbbar' }, h('nav', { class: 'crumbs', 'aria-label': 'Fil d\'Ariane' }, h('ol', null, ...lis)), extra || null);
+}
+// Onglets d'une page : { items: [{ id, label, href }], active }.
+function tabBar(t, label, guard) {
+  return h('nav', { class: 'tabbar', 'aria-label': label || 'Sections de la page' }, t.items.map(it => h('a', {
+    class: 'ptab', href: it.href, 'aria-current': it.id === t.active ? 'page' : null,
+    onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, it.label)));
+}
+
+// ---------- composants communs : boutons, état, en-tête, menu, aide ----------
+// Barre de mise en forme d'un champ de texte (Gras, Italique, Lien, Liste) : écrit la syntaxe pour vous, sans qu'il faille la
+// connaître. Ctrl+B et Ctrl+I marchent aussi. ta : le <textarea> ; after() : à appeler après chaque changement du texte.
+function mdToolbar(ta, after) {
+  const apply = fn => { ta.focus(); fn(ta); ta.dispatchEvent(new Event('input', { bubbles: true })); if (after) after(); };
+  const wrap = (a, b, ph) => apply(t => {
+    const s = t.selectionStart, e = t.selectionEnd, sel = t.value.slice(s, e) || ph;
+    t.setRangeText(a + sel + b, s, e, 'select');
+    t.setSelectionRange(s + a.length, s + a.length + sel.length);
+  });
+  const link = () => apply(t => {
+    const s = t.selectionStart, e = t.selectionEnd, sel = t.value.slice(s, e) || 'texte du lien';
+    const url = 'https://';
+    t.setRangeText('[' + sel + '](' + url + ')', s, e, 'end');
+    const u = s + sel.length + 3; t.setSelectionRange(u, u + url.length);
+  });
+  const list = () => apply(t => {
+    const s = t.value.lastIndexOf('\n', t.selectionStart - 1) + 1; let e = t.value.indexOf('\n', t.selectionEnd); if (e < 0) e = t.value.length;
+    const lines = t.value.slice(s, e).split('\n').map(l => (/^\s*[-*] /.test(l) ? l : '- ' + l));
+    t.setRangeText(lines.join('\n'), s, e, 'select');
+  });
+  const btn = (label, title, fn, cls) => h('button', { type: 'button', class: 'btn sm mdbtn ' + (cls || ''), title, 'aria-label': title, onclick: fn }, label);
+  ta.addEventListener('keydown', ev => {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'b') { ev.preventDefault(); wrap('**', '**', 'texte en gras'); } else if (k === 'i') { ev.preventDefault(); wrap('*', '*', 'texte en italique'); }
+  });
+  return h('div', { class: 'mdtools', role: 'toolbar', 'aria-label': 'Mise en forme du texte' },
+    btn('Gras', 'Gras (Ctrl+B)', () => wrap('**', '**', 'texte en gras'), 'b'), btn('Italique', 'Italique (Ctrl+I)', () => wrap('*', '*', 'texte en italique'), 'i'),
+    btn('Lien', 'Insérer un lien', link), btn('Liste', 'Mettre en liste à puces', list),
+    infoTip('Écrivez comme dans un message. Choisissez un mot puis cliquez sur Gras, Italique ou Lien ; Liste met une puce devant chaque ligne. Seuls les liens http, https et mailto sont gardés ; le reste du code est ignoré.', 'Aide sur la mise en forme'));
+}
+
+// Petit « i » : un clic (ou Entrée) montre une phrase de détail technique, un autre clic ou Échap la referme.
+// Sert à garder les noms de fichiers et de champs hors de l'écran principal.
+function infoTip(text, label) {
+  const pop = h('span', { class: 'tip', role: 'note', hidden: true }, text);
+  const b = h('button', { type: 'button', class: 'infobtn', 'aria-label': label || 'Détail technique', 'aria-expanded': 'false',
+    onclick: ev => { ev.stopPropagation(); const opening = pop.hidden; closeTips(); pop.hidden = !opening; b.setAttribute('aria-expanded', String(opening)); } }, 'i');
+  return h('span', { class: 'tipwrap' }, b, pop);
+}
+function closeTips() {
+  for (const p of document.querySelectorAll('.tip:not([hidden])')) { p.hidden = true; const b = p.previousSibling; if (b && b.setAttribute) b.setAttribute('aria-expanded', 'false'); }
+}
+document.addEventListener('click', closeTips);
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeTips(); });
+
+// Bouton icône + libellé. Le libellé se replie (CSS, classes c1…c4 : voir « .apphead » dans edit.css) quand
+// l'en-tête est étroit ; le nom accessible et l'infobulle restent. o : { title, id, c, disabled, onclick }.
+function ibtn(ico, label, o) {
+  o = o || {};
+  return h('button', { class: 'btn ib ' + (o.c || ''), id: o.id, title: o.title || label, 'aria-label': o.aria || label, disabled: o.disabled, onclick: o.onclick },
+    h('span', { class: 'ico', 'aria-hidden': 'true' }, ico), h('span', { class: 'lb' }, label));
+}
+function ilink(ico, label, href, o) {
+  o = o || {};
+  return h('a', { class: 'btn ib ' + (o.c || ''), href, target: '_blank', rel: 'noopener', title: o.title || label, 'aria-label': label + ' (nouvel onglet)' },
+    h('span', { class: 'ico', 'aria-hidden': 'true' }, ico), h('span', { class: 'lb' }, label));
+}
+// Indicateur d'état : texte complet, version courte et simple pastille selon la largeur (CSS) ; lu en entier par les lecteurs d'écran.
+// Enregistrement automatique : « Enregistré », « Enregistrement… », « Non enregistré : raison » (voir autosave.js).
+const STATUS_TEXT = {
+  dirty: ['●', 'Modifications non enregistrées', 'Non enregistré'],
+  ok: ['✓', 'Enregistré', 'Enregistré'],
+  saving: ['…', 'Enregistrement…', 'Enregistrement…'],
+  pending: ['…', 'Enregistrement…', 'Enregistrement…'],
+  blocked: ['⚠', 'Non enregistré', 'Non enregistré'],
+  offline: ['⚠', 'Non enregistré', 'Non enregistré'],
+  conflict: ['⚠', 'Conflit', 'Conflit'],
+  ro: ['⊘', 'Lecture seule', 'Lecture seule'],
+};
+function statusEl() {
+  return h('span', { class: 'status', role: 'status' }, h('span', { class: 'sd', 'aria-hidden': 'true' }), h('span', { class: 'sl', 'aria-hidden': 'true' }),
+    h('span', { class: 'ss', 'aria-hidden': 'true' }), h('span', { class: 'sr' }));
+}
+// kind : clé de STATUS_TEXT ; text : texte complet à la place du texte par défaut (la raison d'un « Non enregistré »)
+function setStatus(el, kind, text) {
+  const [g, long, short] = STATUS_TEXT[kind];
+  const warn = kind === 'blocked' || kind === 'offline' || kind === 'conflict';
+  el.className = 'status ' + (kind === 'ok' ? 'ok' : kind === 'dirty' ? 'dirty' : warn ? 'warn' : kind === 'saving' || kind === 'pending' ? 'busy' : '');
+  const full = text || long;
+  el.title = full;
+  el.children[0].textContent = g; el.children[1].textContent = full; el.children[2].textContent = short; el.children[3].textContent = full;
+}
+// Annuler / Rétablir : icône seule (nom accessible et infobulle)
+const undoBtn = fn => ibtn('↶', 'Annuler', { c: 'c0', title: 'Annuler (Ctrl+Z)', onclick: fn });
+const redoBtn = fn => ibtn('↷', 'Rétablir', { c: 'c0', title: 'Rétablir (Ctrl+Maj+Z)', onclick: fn });
+
+// En-tête commun à toutes les pages, toujours dans le même ordre : marque « Topo », navigation Topos | Sites, contrôles
+// de la page (o.controls), ressort, état d'enregistrement, annuler / rétablir, « Aperçu » (menu), aide ;
+// puis le fil d'Ariane (o.crumbs, avec o.crumbExtra à droite) et les onglets (o.tabs). Il n'y a plus de bouton
+// Enregistrer : tout s'enregistre tout seul (Ctrl+S force).
+// o : { active ('topos' | 'sites'), guard, controls[], status, undo, redo, web (chemin sur la page web du topo ; défaut « / »
+// quand la page a un topo ; null : aucun lien), pv (aperçu PDF attaché : voir PV.attach), sector (aide du secteur),
+// previewItems (entrées ajoutées au menu Aperçu), crumbs, crumbExtra, tabs, tabsLabel }.
+// PDF complet du topo. Avec --pdf, le serveur le tient à jour : on l'ouvre. Sinon il est construit à la demande
+// (POST /api/pdf, 10 à 30 s) ; une seule construction à la fois, un deuxième clic attend la même.
+const fullPDFAvailable = () => !!(topo && CTX.topo && (topo.pdf || topo.typst));
+let pdfRun = null;
+function fullPDF() {
+  // l'onglet s'ouvre tout de suite (un clic ; après la construction le navigateur pourrait bloquer l'ouverture)
+  const tab = window.open('', '_blank');
+  const say = msg => { try { if (tab) { tab.document.title = 'PDF'; tab.document.body.textContent = msg; } } catch (e) { /* onglet fermé */ } };
+  if (topo.pdf) {
+    if (tab) { tab.opener = null; tab.location.href = previewURL('/topo.pdf'); }
+    return Promise.resolve();
+  }
+  if (tab) tab.opener = null;
+  say('Construction du PDF…');
+  if (!pdfRun) {
+    const t0 = Date.now();
+    const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, 'Construction du PDF… 0 s'));
+    document.body.append(bar);
+    const tick = setInterval(() => { bar.lastChild.textContent = 'Construction du PDF… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
+    pdfRun = api('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .finally(() => { clearInterval(tick); bar.remove(); pdfRun = null; });
+  }
+  return pdfRun.then(res => {
+    if (tab && !tab.closed) tab.location.href = previewURL(res.url); else window.open(previewURL(res.url), '_blank', 'noopener');
+  }, e => {
+    try { if (tab) tab.close(); } catch (x) { /* ignoré */ }
+    toast('PDF : ' + e.message, 'err');
+  });
+}
+function previewMenu(o, web) {
+  const items = () => [
+    o.pv ? { label: PV.isOpen() ? 'Masquer l\'aperçu PDF' : 'Aperçu PDF à côté de la page', note: 'raccourci : P', onclick: () => PV.toggle() } : null,
+    web == null ? null : { label: 'Voir la page web', note: 'dans un nouvel onglet', onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
+    fullPDFAvailable() ? { label: 'PDF complet', note: topo.pdf ? 'toutes les pages' : 'construit à la demande', onclick: () => fullPDF() } : null,
+    ...(o.previewItems ? ['-', ...o.previewItems()] : []),
+  ].filter(Boolean);
+  if (!items().length) return null;
+  return h('span', { class: 'kebabbox' }, kebab('Aperçu', items, { text: 'Aperçu ▾', cls: 'btn ib previewbtn', title: 'Voir le résultat : aperçu PDF, page web, PDF complet' }));
+}
+function appHeader(o) {
+  helpSector = !!o.sector;
+  const web = o.web === undefined ? (CTX.topo ? '/' : null) : o.web;
+  return h('div', { class: 'appbar' }, h('header', { class: 'apphead' },
+    h('a', { class: 'brand', href: '/edit', title: 'Topo : accueil (tous les topos)', 'aria-label': 'Topo : accueil', onclick: o.guard ? ev => { if (!o.guard('/edit')) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, 'Topo')),
+    navBar(o.active, o.guard),
+    o.controls && o.controls.length ? h('div', { class: 'headctl' }, ...o.controls) : null,
+    h('span', { class: 'sp' }),
+    o.status, o.undo, o.redo,
+    previewMenu(o, web),
+    h('button', { class: 'btn icon helpbtn', title: 'Aide et raccourcis (?)', 'aria-label': 'Aide et raccourcis', onclick: () => toggleHelp() }, '?')),
+    o.crumbs ? crumbBar(o.crumbs, o.guard, o.crumbExtra) : null,
+    o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard) : null);
+}
+
+// Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title, note (explication visible sous le libellé),
+// checked (case à cocher : true / false), icon (nœud placé avant le libellé), keep (le menu reste ouvert) } | '-'] ;
+// Échap, clic ailleurs, flèches. items peut être une fonction (liste calculée à l'ouverture). o : { text, cls, title }
+// pour un bouton à texte (« Aperçu ▾ ») au lieu du « ⋯ ».
+let openMenu = null;
+function closeMenu(refocus) {
+  if (!openMenu) return;
+  const { btn, menu } = openMenu;
+  openMenu = null; menu.remove(); btn.setAttribute('aria-expanded', 'false');
+  if (refocus) btn.focus();
+}
+function kebab(label, items, o) {
+  o = o || {};
+  const build = () => (typeof items === 'function' ? items() : items);
+  const btn = h('button', { class: o.cls || 'btn sm icon kebab', id: o.id, title: o.title || label, 'aria-label': label, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: ev => {
+    ev.stopPropagation();
+    if (openMenu && openMenu.btn === btn) return closeMenu(true);
+    closeMenu();
+    const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': label }, build().map(it => it === '-' ? h('hr', { role: 'separator' }) : h('button', {
+      class: 'menuitem' + (it.danger ? ' danger' : ''), role: it.checked == null ? 'menuitem' : 'menuitemcheckbox', 'aria-checked': it.checked == null ? null : String(!!it.checked),
+      disabled: it.disabled, title: it.title, onclick: e => { e.stopPropagation(); if (!it.keep) closeMenu(true); it.onclick(); },
+    }, it.checked == null ? null : h('span', { class: 'mcheck', 'aria-hidden': 'true' }, it.checked ? '✓' : ''), it.icon || null, h('span', { class: 'mlabel' }, it.label), it.note ? h('span', { class: 'menunote' }, it.note) : null)));
+    btn.parentNode.append(menu);
+    // posé à l'écran (jamais rogné par une zone à défilement) : sous le bouton, aligné à droite, ou au-dessus s'il n'y a pas de place
+    menu.style.position = 'fixed'; menu.style.right = 'auto'; menu.style.bottom = 'auto';
+    const br = btn.getBoundingClientRect(), mr = menu.getBoundingClientRect();
+    menu.style.left = Math.min(Math.max(8, br.right - mr.width), window.innerWidth - mr.width - 8) + 'px';
+    menu.style.top = (br.bottom + mr.height + 8 > window.innerHeight ? Math.max(8, br.top - mr.height - 4) : br.bottom + 4) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    openMenu = { btn, menu };
+    const first = $('.menuitem:not(:disabled)', menu); if (first) first.focus();
+  } }, o.text || '⋯');
+  return btn;
+}
+document.addEventListener('click', () => closeMenu());
+document.addEventListener('keydown', ev => {
+  if (!openMenu) return;
+  if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeMenu(true); return; }
+  if (ev.key === 'Tab') { closeMenu(); return; }
+  if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+  ev.preventDefault();
+  const items = [...openMenu.menu.querySelectorAll('.menuitem:not(:disabled)')];
+  if (!items.length) return;
+  const i = items.indexOf(document.activeElement);
+  items[(i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+}, true);
+
+// Aide : raccourcis. Commune à toutes les pages (touche ?), complétée par ceux du secteur quand une page de secteur est ouverte.
+let helpSector = false;
+const HELP_COMMON = ['Général', [
+  ['Ctrl+Z · Ctrl+Maj+Z', 'annuler · rétablir (hors d\'un champ de texte)'],
+  ['Ctrl+S', 'enregistrer tout de suite (sinon, c\'est automatique, une seconde après la dernière modification)'],
+  ['P', 'afficher / masquer l\'aperçu PDF fidèle du brouillon (rendu Typst, sans enregistrer)'],
+  ['?', 'afficher / masquer cette aide'],
+]];
+const HELP_SITES = ['Topos, sites et secteurs', [
+  ['Topos · Sites', 'un topo choisit un ou plusieurs sites d\'escalade de la bibliothèque ; un site (une falaise) peut servir à plusieurs topos et n\'est corrigé qu\'une fois'],
+  ['Fil d\'Ariane', 'sous l\'en-tête : Topos › topo › onglet, ou Sites › site › secteur ; chaque niveau est un lien (le niveau courant est en gras)'],
+  ['+ Topo · + Site · + Secteur', 'créer un topo (titre et sites choisis), un site d\'escalade ou un secteur ; un topo hérité propose d\'abord de passer au format à sites'],
+  ['Retirer du topo', 'ôte un site d\'un topo sans le supprimer (il reste dans la bibliothèque et dans les autres topos) ; un topo garde au moins un site'],
+  ['⋯ d\'une carte', 'monter, descendre, renommer, dupliquer, supprimer (déplacé dans la corbeille : rien n\'est effacé) ; un site utilisé par un topo ne se supprime pas'],
+  ['Aperçu avec', 'un site partagé s\'affiche avec le thème, la cotation et la mise en page d\'un des topos qui l\'utilisent (à choisir) ; sans topo : un topo provisoire en mémoire'],
+  ['Voir la page web', 'la page web du topo (générée à la demande, rechargée toute seule), dans un nouvel onglet'],
+]];
+// Les 8 lignes essentielles (aide du secteur) ; le reste est replié sous « Tous les raccourcis ».
+const HELP_ESSENTIAL_SECTOR = [
+  ['T · Tracer', 'choisir la voie, cliquer du pied au sommet, puis « Terminer » (Entrée ou double-clic)'],
+  ['S · Sélection', 'cliquer une voie pour la choisir ; glisser un point, une pastille ou une cotation pour le déplacer'],
+  ['R · Relais', 'cliquer un point du tracé : relais oui ou non (le type se choisit dans la barre)'],
+  ['E · Gomme', 'cliquer un point pour le retirer'],
+  ['Molette · glisser le fond', 'zoomer · déplacer la photo ; F : tout voir'],
+  ['Ctrl+Z · Ctrl+Maj+Z', 'annuler · rétablir (même après l\'enregistrement)'],
+  ['Enregistrement', 'automatique ; Ctrl+S pour le faire tout de suite'],
+  ['P · ?', 'aperçu PDF · cette aide'],
+];
+const HELP_ESSENTIAL_PAGE = [
+  ['Enregistrement', 'automatique, une seconde après la dernière modification ; Ctrl+S pour le faire tout de suite'],
+  ['Ctrl+Z · Ctrl+Maj+Z', 'annuler · rétablir (même après l\'enregistrement ; hors d\'un champ de texte)'],
+  ['P', 'aperçu PDF du brouillon'],
+  ['?', 'cette aide'],
+];
+const HELP_SECTOR = [
+  ['Outils', [
+    ['S · T · R · E', 'outil Sélection (par défaut) · Tracer · Relais · Gomme ; la photo ne reçoit un point que dans l\'outil Tracer'],
+    ['Tracer', 'clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger ; « Recommencer » (annulable)'],
+    ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
+    ['Gomme', 'clic sur un point : le retirer (une voie garde au moins 2 points ; pour tout effacer : Outils avancés)'],
+  ]],
+  ['Tracé', [
+    ['Maj + clic', 'outil Sélection : insérer un point près de la courbe, sans la déformer (le nouveau nœud est lisse) ; ailleurs, sur le segment le plus proche'],
+    ['Glisser un point', 'le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)'],
+    ['Glisser une poignée', 'courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante'],
+    ['Alt + glisser une poignée', 'poignée indépendante : le nœud devient un angle'],
+    ['N · Maj + N', 'type du ou des nœuds sélectionnés suivant · précédent (auto, lisse, symétrique, angle) ; mêmes boutons sous la photo, dont « Retirer les poignées » ; plusieurs nœuds de types différents : boutons « mixtes »'],
+    ['Clic droit · Suppr · Retour arrière', 'retirer le point survolé (ou sélectionné) ; plusieurs nœuds sélectionnés : Suppr les retire tous (clic droit : celui visé)'],
+    ['B', 'relais (oui/non) sur le point survolé ou sélectionné ; plusieurs nœuds : si tous sont déjà des relais on les retire, sinon ils le deviennent tous'],
+    ['Maj + B', 'type de relais suivant (relais, moulinette, rappel, chaîné, non reliés, arbre, sommet, à équiper) ; le dernier point est toujours un relais ; plusieurs : le type qui suit celui du premier relais sélectionné, pour tous'],
+    ['Glisser la pastille', 'déplacer le numéro (label)'],
+    ['Glisser la cotation', 'déplacer la cotation écrite sur le tracé (grade_pos)'],
+    ['Glisser le nom', 'faire glisser le nom écrit le long du tracé (name_at)'],
+    ['G', 'cotation de la voie sélectionnée : retour à la position automatique'],
+  ]],
+  ['Plusieurs nœuds', [
+    ['Ctrl + clic · Cmd + clic', 'ajouter un nœud à la sélection ou l\'en retirer (un clic simple sur un nœud non sélectionné le sélectionne seul)'],
+    ['Ctrl + glisser sur la photo', 'rectangle de sélection : remplace la sélection ; avec Maj, s\'y ajoute'],
+    ['Ctrl + A', 'sélectionner tous les nœuds de la voie sélectionnée'],
+    ['Échap', 'vider la sélection de nœuds (puis, au second appui, désélectionner la voie)'],
+    ['Poignées', 'affichées seulement quand un seul nœud est sélectionné'],
+  ]],
+  ['Voies communes', [
+    ['Aimant (Outils avancés, actif par défaut)', 'un nœud posé ou déplacé seul s\'accroche à un nœud d\'une autre voie de la photo à moins de 10 px (anneau et numéro de la voie) ; réglage mémorisé'],
+    ['M (maintenu)', 'sans aimant, le temps du geste (Ctrl, Alt et Maj ont déjà un autre rôle)'],
+    ['Nœud partagé', 'nœud confondu (4 décimales) avec des nœuds d\'autres voies : « Partagé avec 10, 11 » ; relais communs au sommet compris'],
+    ['Déplacer ensemble (bouton, actif par défaut)', 'glisser un nœud partagé déplace aussi ceux des autres voies, poignées relatives comprises ; une seule entrée d\'annulation'],
+    ['Alt + glisser un nœud', 'ne déplace que cette voie (Alt + clic sur un tracé change toujours de voie ; un clic n\'est pas un glisser)'],
+    ['Départ commun avec…', 'Outils avancés : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer'],
+    ['Simplifier…', 'Outils avancés : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
+  ]],
+  ['Voies', [
+    ['Numéro puis Entrée', 'sélectionner une voie (ex. 12 ↵)'],
+    ['+ Voie · numéro saisi · ⋯', '⋯ › « + Voie après celle-ci » prend le numéro suivant la voie choisie et décale les suivantes s\'il est pris (« Plutôt 10b » : sans décalage) ; supprimer une voie referme le trou (« Garder les numéros ») ; saisir un numéro déjà pris déplace la voie (« Annuler ») ; monter ou descendre une voie dans la liste lui donne le numéro de celle qu\'elle dépasse (« Garder les numéros ») ; ⋯ › Renuméroter dans l\'ordre de la liste'],
+    ['/', 'filtrer la liste des voies (par numéro, nom ou cotation)'],
+    ['↑ / ↓', 'voie précédente / suivante'],
+    ['Alt + clic sur un tracé', 'sélectionner cette voie'],
+    ['Échap', 'désélectionner point, puis voie (retour à la liste) ; dans Tracer : terminer le tracé'],
+  ]],
+  ['Photo', [
+    ['Molette', 'zoom autour du curseur'],
+    ['glisser sur la photo · Maj + molette', 'déplacer la photo (aussi Espace + glisser, bouton du milieu)'],
+    ['F · + · −', 'ajuster · zoomer · dézoomer'],
+    ['H', 'masquer / afficher tous les tracés, pastilles et cotations (comparer avec la photo ; non enregistré)'],
+  ]],
+  ['Référence (onglet « Référence »)', [
+    ['V', 'afficher / masquer l\'image de référence'],
+    ['C', 'maintenu : référence à 100 % d\'opacité (comparer)'],
+    ['[ · ]', 'opacité de la référence −0,1 · +0,1'],
+    ['A', 'mode Caler : glisser déplace la référence'],
+    ['Maj + molette', 'mode Caler : échelle autour du curseur'],
+    ['Alt + molette · , · .', 'mode Caler : rotation par pas de 0,25°'],
+    ['Échap', 'quitter le mode Caler / le calage 2 points'],
+  ]],
+];
+function closeHelp() { const m = $('.modal.help'); if (m) { m.remove(); if (m._prev && m._prev.focus) m._prev.focus(); } }
+// Une phrase d'aide pour la page ouverte (en tête de l'aide « ? »).
+function pageHelp() {
+  const p = location.pathname.replace(/\/+$/, '');
+  if (helpSector) return 'Choisissez une voie, puis l\'outil Tracer : touchez la photo du pied au sommet ; « + Voie » insère après la voie choisie et décale les numéros suivants si besoin. Tout s\'enregistre tout seul.';
+  if (/\/edit\/topo\/[^/]+\/_apparence$/.test(p)) return 'Choisissez une palette, une taille de texte et une écriture : l\'aperçu se met à jour tout de suite.';
+  if (/\/edit\/topo\/[^/]+\/_infos$/.test(p)) return 'Titre, introduction et réglages du topo. Tout s\'enregistre tout seul.';
+  if (/\/edit\/topo\/[^/]+$/.test(p)) return 'Les sites de ce topo, dans l\'ordre de publication : glissez la poignée pour changer l\'ordre.';
+  if (/\/edit\/site\/[^/]+\/_infos$/.test(p)) return 'Nom, description et accès du site. Tout s\'enregistre tout seul.';
+  if (/\/edit\/site\/[^/]+$/.test(p)) return 'Les secteurs de ce site : ouvrez-en un pour tracer ses voies.';
+  if (p === '/edit/sites') return 'Un site est une falaise, partagée entre vos topos. « + Site » en crée un.';
+  if (p === '/edit') return 'Chaque carte est un topo : le document que vous publiez. « + Topo » en crée un.';
+  return '';
+}
+function toggleHelp() {
+  if ($('.modal.help')) return closeHelp();
+  const keys = a => a.split(' · ').flatMap((x, i) => [i ? ' ' : '', h('kbd', null, x)]);
+  const rowsOf = list => list.map(([a, b]) => h('tr', null, h('td', null, ...keys(a)), h('td', null, b)));
+  const all = [...(helpSector ? HELP_SECTOR : []), HELP_COMMON, HELP_SITES];
+  const allRows = all.flatMap(([title, list]) => [h('tr', { class: 'helpsec' }, h('th', { colspan: 2, scope: 'colgroup' }, title)), ...rowsOf(list)]);
+  const box = h('div', { class: 'box', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Aide', tabindex: -1 }, h('h2', null, 'Aide'),
+    pageHelp() ? h('p', { class: 'helplead' }, pageHelp()) : null,
+    h('table', { class: 'helpmain' }, rowsOf(helpSector ? HELP_ESSENTIAL_SECTOR : HELP_ESSENTIAL_PAGE)),
+    h('details', { class: 'helpall' }, h('summary', null, 'Tous les raccourcis'), h('table', null, allRows)),
+    h('p', { style: { textAlign: 'right', margin: '1rem 0 0' } }, h('button', { class: 'btn', onclick: closeHelp }, 'Fermer')));
+  const m = h('div', { class: 'modal help', onclick: ev => { if (ev.target === m) closeHelp(); } }, box);
+  m._prev = document.activeElement;
+  document.body.append(m);
+  box.focus();
+}
+// « ? » ouvre l'aide sur toutes les pages, Échap la ferme (phase de capture : les autres écouteurs ne voient pas la touche).
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && $('.modal.help')) { ev.preventDefault(); ev.stopPropagation(); closeHelp(); return; }
+  if (ev.key === '?' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !isTyping(ev.target) && !$('.modal.dlg')) { ev.preventDefault(); ev.stopPropagation(); toggleHelp(); }
+}, true);
+
+// ---------- boîte de dialogue ----------
+// Remplace confirm() : promesse résolue par null (annulé) ou par les valeurs saisies
+// (tableau de chaînes, dans l'ordre de o.fields). o : { title, body (nœuds), fields
+// [{ label, value, placeholder, maxlength }], valid(values) -> bool, confirm, danger, wide, hideCancel }.
+// body peut être une fonction (ctl) -> nœuds ; after(ctl) -> nœuds placés sous les champs : ctl.sync() recalcule la validité
+// (cases à cocher…), ctl.close(v) ferme en résolvant v.
+function dialog(o) {
+  return new Promise(resolve => {
+    const prev = document.activeElement;
+    const inputs = (o.fields || []).map(f => h('input', { type: 'text', value: f.value || '', placeholder: f.placeholder || '', maxlength: f.maxlength || 200,
+      autocomplete: 'off', 'aria-label': f.label, oninput: sync, onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); ok(); } } }));
+    const vals = () => inputs.map(i => i.value);
+    const okBtn = h('button', { class: 'btn ' + (o.danger ? 'danger solid' : 'primary'), onclick: () => ok() }, o.confirm || 'OK');
+    const ctl = { sync: () => sync(), close: v => done(v) };
+    const bodyNodes = typeof o.body === 'function' ? o.body(ctl) : (o.body || []);
+    const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) done(null); } },
+      h('div', { class: 'box ' + (o.wide ? 'medium' : 'small'), role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title },
+        h('h2', null, o.title), ...bodyNodes,
+        ...(o.fields || []).map((f, i) => h('label', { class: 'dlgfield' }, f.label, inputs[i])),
+        ...(o.after ? [].concat(o.after(ctl)) : []),
+        h('p', { class: 'dlgactions' }, o.hideCancel ? null : h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'), okBtn)));
+    function sync() { okBtn.disabled = !!(o.valid && !o.valid(vals(), ctl)); }
+    function ok() { if (!okBtn.disabled) done(vals()); }
+    function onkey(ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(null); }
+    }
+    function done(v) {
+      document.removeEventListener('keydown', onkey, true);
+      box.remove();
+      if (prev && prev.focus) prev.focus();
+      resolve(v);
+    }
+    document.addEventListener('keydown', onkey, true);
+    document.body.append(box);
+    sync();
+    (inputs[0] || okBtn).focus();
+  });
+}
+
+// ---------- adresses ----------
+// Pages : /edit (Topos), /edit/sites (Sites), /edit/topo/<topo> (onglet Sites), /edit/topo/<topo>/_infos (Informations),
+// /edit/topo/<topo>/_apparence, /edit/site/<site> (onglet Secteurs), /edit/site/<site>/_infos, /edit/site/<site>/<secteur>
+// (?topo=<topo> : topo de l'aperçu). Les « _… » ne sont jamais des identifiants de secteur. Anciennes adresses
+// (/edit/_topo, /edit/_theme, /edit/_site/<site>, /edit/<site>/<secteur>, /edit/<secteur>) : redirigées par main().
+const enc = encodeURIComponent;
+const libMode = () => !!WS && !WS.standalone;
+// topo de l'aperçu à reporter dans l'adresse (pas pour le topo provisoire « _<site> »)
+const topoQ = () => (libMode() && CTX.topo && !CTX.topo.startsWith('_') ? '?topo=' + enc(CTX.topo) : '');
+const topoURL = (t, tab) => '/edit/topo/' + enc(t) + (tab ? '/' + tab : '');
+const siteURL = (slug, tab) => '/edit/site/' + enc(slug) + (tab ? '/' + tab : '') + topoQ();
+const secURL = (site, slug) => '/edit/site/' + enc(site) + '/' + enc(slug) + topoQ();
+const secAPI = (site, slug) => '/api/site/' + enc(site) + '/sector/' + enc(slug);
+const siteAPI = slug => '/api/site/' + enc(slug);
+const siteOf = slug => (topo.sites || []).find(x => x.slug === slug) || null;
+const isLegacy = () => topo.sites.length === 1 && topo.sites[0].implicit; // format hérité : un site implicite
+// adresse de la page web générée : plusieurs sites -> /<site>/…, un seul -> chemins d'avant les sites
+const previewSectorPath = (site, slug) => topo.multi ? '/' + enc(site) + '/' + enc(slug) + '.html' : '/secteurs/' + enc(slug) + '.html';
+const previewSitePath = site => topo.multi ? '/' + enc(site) + '/index.html' : '/';
+// dates de modification attendues par les routes d'ordre et de création de secteurs d'un site
+const listTimes = st => ({ topo_mtime: topo.topoMTime, site_mtime: st.mtime });
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+const nameOf = (slug, list) => ((list || []).find(x => x.slug === slug) || { name: slug }).name;
+
+
+// Sens interdit (disque rouge, barre blanche : dessiné en CSS) qui marque une voie, un secteur ou un site concerné
+// par une interdiction ou un avertissement ; le texte alternatif porte le sens, pas la couleur seule.
+const warnSign = (label) => h('span', { class: 'wsign', role: 'img', 'aria-label': label || 'Interdiction ou avertissement', title: label || 'Interdiction ou avertissement' });

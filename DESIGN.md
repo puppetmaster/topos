@@ -580,7 +580,7 @@ renuméroter les `nodes` dont `at >= to` ; le nœud de l'extrémité de départ 
 gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la scission). Un client qui n'envoie pas
 `nodes` obtient un tracé tout auto, comme avant.
 
-#### Interface éditeur : nœuds (étape 2, `edit.js`, `edit.css`)
+#### Interface éditeur : nœuds (étape 2, `sector-nodes.js`, `sector-handles.js`, `edit.css`)
 
 - **Un seul couple de fonctions** modifie les points : `insertPoint(l, at, p)` et `removePoint(l, i)` renumérotent
   `belays` et `nodes`, puis `normalizeNodes` garantit l'invariant du serveur (nœud intérieur smooth/symmetric : `in` et
@@ -645,7 +645,7 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
 types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` : la courbe effective du résultat, comme
 `/api/smooth` (pour l'aperçu). Au moins 2 points ; < 3 : renvoyé tel quel, `max_error` 0.
 
-#### Interface éditeur : sélection multiple, voies communes, outils (`edit.js`)
+#### Interface éditeur : sélection multiple, voies communes, outils (`sector-*.js`)
 
 - **Sélection** : `S.selPts` (indices triés de la voie sélectionnée) ; `S.selPt` est un accesseur (l'unique nœud, sinon `null` ;
   l'écrire sélectionne ce seul nœud), donc le code d'avant (poignées, relais, saisie…) ne voit un nœud « sélectionné » que s'il
@@ -852,10 +852,34 @@ la falaise, partagée ; *secteur* ; *page web* = le site Internet généré d'un
   les sources ne sont jamais modifiées (test d'empreinte) ; la réponse donne le plan, le chemin et la commande `topo serve`.
 
 **Interface** (`internal/editor/web`) — pas de framework, DOM construit par `h()`, jamais d'`innerHTML`
-- `edit.js` : utilitaires, `api()` (qui préfixe automatiquement tout `/api/…` par `/api/t/<topo de contexte>/…` : `CTX.topo`),
-  `appHeader` (marque, navigation Topos | Sites, contrôles, état, actions, puis `crumbBar` et `tabBar`), niveaux `LEVELS`
-  (`lvChip` : icône SVG + mot + couleur `--lv-topo/site/sector`, AA clair et sombre), routage (`main`), anciennes adresses,
-  `dialog()` (corps et pied fonctionnels : `ctl.sync()`), éditeur de secteur.
+- **Fichiers JavaScript** (`web/`, ordre de chargement de `edit.html` ; scripts classiques, ni bundler ni module ES : la CSP
+  `script-src 'self'` les autoriserait, mais un `<script>` classique garde le même chargement qu'avant et partage ses
+  déclarations de premier niveau — `const`, `let`, `function` — dans la portée globale des scripts, sans `window.x`) :
+  - `align.js`, `renum.js` : fonctions pures, sans DOM, testées sous Node (`testdata/`, `TestAlignJS`, `TestRenumJS`).
+  - `common.js` : utilitaires (`h`, `sv`, `$`, `toast`), `api()` (qui préfixe automatiquement tout `/api/…` par
+    `/api/t/<topo de contexte>/…` : `CTX.topo`), `appHeader` (marque, navigation Topos | Sites, contrôles, état, actions, puis
+    `crumbBar` et `tabBar`), niveaux `LEVELS` (`lvChip` : icône SVG + mot + couleur `--lv-topo/site/sector`, AA clair et
+    sombre), `kebab`, aide, `dialog()` (corps et pied fonctionnels : `ctl.sync()`), adresses (`secAPI`, `siteURL`…), `warnSign`.
+  - `manage.js` : actions immédiates sur les sites et secteurs (`jsonPost`, `refreshTopo`, renommer, déplacer, supprimer).
+  - `sortable.js`, `autosave.js`, `preview.js` : listes ordonnables, enregistrement automatique (`Autosave`), aperçu PDF (`PV`).
+  - `topo.js`, `site.js`, `theme.js`, `library.js` : les pages (Informations du topo, du site, Apparence, Topos/Sites…).
+  - `sector-*.js` : l'éditeur de secteur. Il tenait dans une seule fermeture (`editorPage`) ; ses déclarations sont maintenant
+    de premier niveau (état `S`, DOM `el`, fonctions) et ses instructions d'initialisation sont rangées dans une fonction
+    `init<Nom>()` par fichier, appelée dans cet ordre par `editorPage()` (`edit.js`), qui charge d'abord le secteur
+    (`site`, `slug`, `API`, `data`) :
+    `sector-state.js` (état `S`, enregistrement automatique `payload`/`send`, historique), `sector-dom.js` (construction du
+    DOM, barre d'outils, colonne de droite), `sector-view.js` (statut, zoom/panoramique, géométrie serveur), `sector-nodes.js`
+    (relais typés, nœuds à poignées), `sector-render.js` (rendu SVG, nœuds partagés, aimant), `sector-list.js` (liste et
+    formulaire d'une voie), `sector-pitches.js` (départ commun, grande voie), `sector-photos.js` (Photos, Illustrations),
+    `sector-tools.js` (outils de la photo, actions sur les voies et les points, renumérotation), `sector-handles.js` (glisser
+    une poignée, Simplifier, Départ commun avec…, type du nœud), `sector-pointer.js` (pointeur, glisser des nœuds, clavier),
+    `sector-refs.js` (images de référence), `sector-start.js` (conflit et rechargement, envoi de photos, démarrage).
+    Toute nouvelle déclaration de premier niveau doit avoir un nom unique parmi **tous** les scripts (un doublon est une
+    `SyntaxError` au chargement) ; une valeur calculée à partir de `data`, `S` ou `el` se déclare en `let x;` et s'affecte
+    dans l'`init…()` du fichier. `TestEditorPagesChromium` charge toutes les pages dans Chromium (zéro erreur console) et
+    rejoue un parcours sur un secteur de `examples/demo` (sélection, relais, départ commun, point déplacé, longueur ajoutée,
+    annuler/rétablir, autosave).
+  - `edit.js` (chargé en dernier) : routage (`main`), anciennes adresses, page de choix, `editorPage()`.
 - `library.js` : pages Topos, Sites, topo (onglet Sites), site (onglet Secteurs), `previewWith` (« Aperçu avec »), flux de création,
   renommage, duplication, suppression, ajout et retrait de sites, conversion. `topo.js` (Informations), `theme.js` (Apparence),
   `site.js` (Informations d'un site) : mêmes formulaires qu'avant, avec fil d'Ariane et onglets.
@@ -1170,12 +1194,12 @@ est ambigu) ; les brouillons de secteur, de topo et de site (`site.yaml` d'un to
 
 ### Sites : interface de l'éditeur (étape 2)
 
-- **Adresses** (`edit.js`, `main()`) : voir « Éditeur et bibliothèque » (`/edit`, `/edit/sites`, `/edit/topo/<topo>[/_infos|/_apparence]`,
+- **Adresses** (`edit.js`, `main()` ; constructeurs dans `common.js`) : voir « Éditeur et bibliothèque » (`/edit`, `/edit/sites`, `/edit/topo/<topo>[/_infos|/_apparence]`,
   `/edit/site/<site>[/_infos|/<secteur>]`). Le préfixe `_` est réservé : jamais un identifiant de topo, de site ou de secteur. Les
   anciennes adresses (`/edit/_topo`, `/edit/_theme`, `/edit/_site/<site>`, `/edit/<site>/<secteur>`, `/edit/<secteur>`) redirigent
   (`location.replace`) ; `/edit/<secteur>` : si le slug est unique, sinon page de choix (`choicePage`) ; inconnu : message. Le
   serveur sert la même page pour toutes ces adresses (`GET /edit/{a}[/{b}[/{c}]]`). Toutes les requêtes d'un secteur passent par `/api/site/{site}/sector/{slug}` (lecture, enregistrement, photos, supprimer) et
-  `/api/site/{site}/sectors[/order]` (`secAPI`, `siteAPI` dans `edit.js`) ; l'état d'une page (annuler, conflit, non
+  `/api/site/{site}/sectors[/order]` (`secAPI`, `siteAPI` dans `common.js`) ; l'état d'une page (annuler, conflit, non
   enregistré) est celui de la page, donc propre à `site/secteur` : deux secteurs de même slug dans deux sites sont deux
   états distincts, écrits chacun dans son fichier. L'aperçu PDF d'un secteur a le périmètre `sector:<site>/<slug>`.
 - **Accueil** : résumé du topo (sites, secteurs, voies, tracées, photos ; « Modifier le topo », PDF, **+ Site**), puis un
@@ -1231,7 +1255,7 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   `model.TrashSector`, le nom exact du secteur est exigé). L'ordre vit dans `sectors:` de `topo.yaml`
   (`model.SaveTopoOrder` : édition `yaml.Node`, `.bak`, écriture atomique, conflit par date de modification
   `topo_mtime`) ; création/suppression tiennent la liste à jour si elle existe. Tout passe par le verrou de `topo.yaml`.
-- *Composants communs* (`edit.js`, avant les pages) : `appHeader()` construit l'en-tête de **toutes** les pages (marque,
+- *Composants communs* (`common.js`, avant les pages) : `appHeader()` construit l'en-tête de **toutes** les pages (marque,
   onglets, contrôles de la page, état, annuler/rétablir, voir le site, aperçu PDF, enregistrer, aide) ; `ibtn()`/`ilink()`
   font des boutons icône + libellé dont le libellé se replie par *container query* sur la largeur de l'en-tête
   (classes `c1`…`c4`, `.appbar` dans `edit.css`) ; `statusEl()`/`setStatus()` l'indicateur d'état ; `kebab()` le menu ⋯ ;
@@ -1240,7 +1264,7 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   barre sous la photo (`.stagebar`), colonne de droite en onglets ARIA (`showTab`, `TABS`), onglet Voies = liste
   filtrable (`visibleRoutes`) ou fiche (`syncRoutesView`). Jetons d'espacement `--s1…--s6`, rayons `--r-sm/--r/--radius`,
   hauteurs `--ctl-h`; couleurs de texte sur fond d'alerte `--on-danger/--on-warn` (contraste vérifié clair et sombre).
-- *Navigation* : `NAV` (Topos | Sites), `PAGES`, `crumbBar` et `tabBar` dans `edit.js`. Une page = une fonction dans `PAGES[...]` appelée
+- *Navigation* : `NAV` (Topos | Sites), `PAGES`, `crumbBar` et `tabBar` dans `common.js`. Une page = une fonction dans `PAGES[...]` appelée
   par `main()` selon l'adresse (préfixe `_` réservé : jamais un identifiant).
 
 ### Onglet « Informations » d'un topo (étape 2 ; anciennement page « Topo »)
@@ -1265,7 +1289,7 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   HTML : le client construit ses éléments (`h()`), le HTML brut est supprimé, les images deviennent leur texte alternatif,
   seuls http, https et mailto deviennent des liens (`rel="noopener noreferrer"`), un lien relatif n'est qu'une indication.
   Différence connue : le PDF (mdtypst) affiche le HTML brut comme texte, le site et l'aperçu le suppriment.
-- *Ajouter une page* (étape 3, thème) : un fichier `web/<page>.js` chargé après `edit.js` dans `edit.html`, qui fait
+- *Ajouter une page* (étape 3, thème) : un fichier `web/<page>.js` chargé après `common.js` dans `edit.html`, qui fait
   `PAGES['_nom'] = async () => …` de façon synchrone ; une entrée dans `NAV` ; lecture `GET` JSON, écriture `POST` `jsonOnly`
   avec les mtimes en chaînes (409 → bandeau « Recharger ») ; modèle d'état : `F` + instantanés JSON (annuler/rétablir),
   `mount()` pour re-rendre une carte seule, aucune donnée du serveur dans `innerHTML`.
@@ -1321,14 +1345,14 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
 - *Client* (`web/preview.js`, `PV.attach({scope, draft})` + `PV.notify()`) : panneau fixe à droite (`#app` rétréci par
   `--pvw`), poignée de redimensionnement (pointeur et clavier), zoom, état dans `localStorage` (`topo.pv`), anti-rebond
   800 ms, requête dédoublonnée par clé JSON, images préchargées avant remplacement (pas de clignotement ; événement `load`,
-  car `decode()` ne répond pas dans un onglet masqué), erreurs en `textContent`. Secteur : `payload()` d'`edit.js`,
+  car `decode()` ne répond pas dans un onglet masqué), erreurs en `textContent`. Secteur : `payload()` de `sector-state.js`,
   notifié par `updateStatus` ; Topo : même corps que l'enregistrement sans dates (`null` si le formulaire est invalide) ;
   Apparence : `overrides()` de `theme.js`.
 
 ### Simplicité d'usage : outils, fiche courte, enregistrement automatique
 
 Principe : rien n'est supprimé, le rare est rangé (repliés, menus). Fichiers : `web/autosave.js` (moteur commun),
-`web/edit.js` (en-tête, secteur), `web/topo.js`, `web/site.js`, `web/theme.js` (pages à formulaire).
+`web/common.js` (en-tête), `web/sector-*.js` (secteur), `web/topo.js`, `web/site.js`, `web/theme.js` (pages à formulaire).
 
 - **Outils de la photo** (`S.mode` : `select` | `draw` | `belay` | `erase`, touches `S T R E`). Le clic sur la photo n'ajoute un
   point que dans `draw` (`addPoint(ev, shift, draw)` ; double-clic détecté par `S.lastAdd`, sans doublon ; clic sur le
@@ -1356,7 +1380,7 @@ Principe : rien n'est supprimé, le rare est rangé (repliés, menus). Fichiers 
 
 ### Renumérotation des voies
 
-`web/renum.js` (fonctions pures, sans DOM, chargé avant `edit.js` ; `testdata/renum_test.js` lancé par `TestRenumJS`) :
+`web/renum.js` (fonctions pures, sans DOM, chargé avant `common.js` ; `testdata/renum_test.js` lancé par `TestRenumJS`) :
 un numéro est une chaîne `^(\d+)(.*)$` (base + suffixe gardé tel quel) ; sans base entière (`A`, `L1`, vide), il n'est jamais
 touché. Tout se calcule **par valeur de base**, jamais par position (l'ordre de la liste peut différer de l'ordre des numéros ;
 `Les enfants rois` : 1 2 4 5 5' 6 3 7…) et renvoie des changements `{ id, avant, apres }` ; `null` si le résultat contiendrait
@@ -1377,7 +1401,7 @@ un doublon (rien n'est alors changé).
   ce numéro existe déjà : nouvelle base, qui sert alors d'ancre aux variantes suivantes). Idempotent.
 - `citesChanged` : motifs « voie(s) 12 », « n° 12 », « 12 à 14 » sur les numéros changés → le message ajoute « Vérifiez les
   textes qui citent des numéros » ; les textes ne sont jamais réécrits.
-Dans `edit.js`, chaque opération est **une** étape d'historique (`pushHistory` avant, un seul `updateStatus` donc un seul
+Dans `sector-tools.js`, chaque opération est **une** étape d'historique (`pushHistory` avant, un seul `updateStatus` donc un seul
 enregistrement automatique : l'enregistrement envoie la liste entière, les voies sont identifiées par `orig`, pas par numéro).
 Les boutons des messages (« Plutôt… », « Garder les numéros », « Annuler ») agissent dans la même étape d'historique si rien
 d'autre n'a été fait depuis (`histSame`), sinon en nouvelle étape, en ne remettant que les numéros qui n'ont pas bougé.

@@ -1,0 +1,122 @@
+'use strict';
+/* Éditeur de secteur : conflit et rechargement, envoi de photos, démarrage.
+   Fragment de la fermeture historique d'editorPage : ces déclarations sont de portée globale (partagées par les
+   scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initStart(), appelée par editorPage()
+   dans l'ordre des fichiers. */
+
+async function reloadFromDisk() {
+  if (AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
+    body: [h('p', null, 'Vos modifications de ce secteur qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
+  try {
+    const d = await api(API);
+    loadFrom(d);
+    S.savedP = payload(); S.savedKey = keyOf(S.savedP); S.undo = []; S.redo = []; S.sel = null; S.selPt = null; S.guideDone = false;
+    if (!S.photos.some(p => p.id === S.photoId)) S.photoId = S.photos[0] && S.photos[0].id;
+    el.banner.replaceChildren(); AS.clearConflict(); loadPhoto(); renderAll(); toast('Secteur rechargé');
+  } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
+}
+
+// ce qui est sur le disque et que « Garder ma version » remplacerait (voie par voie, par identité : nom puis tracé)
+function diffWithDisk(d) {
+  const lines = Autosave.diffFields(
+    { name: d.name, description: d.description || '', approach: d.approach || '', orientation: d.orientation || '', warning: d.warning || '' },
+    { name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning },
+    { name: 'Nom du secteur', description: 'Description du secteur', approach: 'Approche', orientation: 'Orientation', warning: 'Interdiction du secteur' });
+  // appariement par identité de voie (nom, puis tracé), pas par numéro : après une renumérotation, comparer par numéro
+  // listerait presque toutes les voies. En dernier recours seulement, le même numéro.
+  const labels = { name: 'nom', grade: 'cotation', description: 'description', status: 'statut', length: 'longueur', warning: 'interdiction' };
+  const norm = v => String(v == null ? '' : v).trim().toLowerCase();
+  const lineKey = r => (r.line && r.line.points ? JSON.stringify(r.line.points) : '');
+  const free = new Set(S.routes), pairs = [], lost = [];
+  const take = (dr, pick) => { const m = [...free].filter(pick); if (m.length === 1) { free.delete(m[0]); pairs.push([dr, m[0]]); return true; } return false; };
+  const steps = [
+    (dr, m) => norm(m.name) !== '' && norm(m.name) === norm(dr.name) && lineKey(m) !== '' && lineKey(m) === lineKey(dr),
+    (dr, m) => norm(m.name) !== '' && norm(m.name) === norm(dr.name),
+    (dr, m) => lineKey(m) !== '' && lineKey(m) === lineKey(dr),
+    (dr, m) => String(m.num) === String(dr.num),
+  ];
+  let todo = d.routes.slice();
+  for (const f of steps) { todo = todo.filter(dr => !take(dr, m => f(dr, m))); }
+  lost.push(...todo);
+  const renum = pairs.filter(([dr, m]) => String(dr.num) !== String(m.num)).length;
+  if (renum) lines.push(renum > 1 ? renum + ' voies renumérotées (même voie, autre numéro sur le disque)' : '1 voie renumérotée (même voie, autre numéro sur le disque)');
+  for (const [dr, m] of pairs) {
+    const ch = Object.entries(labels).filter(([k]) => String(dr[k] == null ? '' : dr[k]) !== String(m[k] == null ? '' : m[k])).map(([, l]) => l);
+    if (JSON.stringify(dr.openers || []) !== JSON.stringify(m.openers || [])) ch.push('ouvreurs');
+    if (JSON.stringify(dr.line || null) !== JSON.stringify(m.line || null)) ch.push('tracé');
+    if (JSON.stringify((dr.pitches || []).map(p => [p.grade, p.length])) !== JSON.stringify((m.pitches || []).map(p => [p.grade, p.length]))) ch.push('longueurs');
+    if (ch.length) lines.push('Voie ' + m.num + ' « ' + (m.name || dr.name || 'sans nom') + ' » : ' + (ch.length > 1 ? 'différences' : 'différence') + ' (' + ch.join(', ') + ')');
+  }
+  for (const dr of lost) lines.push('Voie ' + dr.num + ' « ' + (dr.name || 'sans nom') + ' » : sur le disque seulement, elle sera supprimée');
+  for (const r of free) lines.push('Voie ' + r.num + ' « ' + (r.name || 'sans nom') + ' » : ajoutée chez vous, elle sera créée');
+  const dp = new Set(d.photos.map(p => p.id)), mp = new Set(S.photos.map(p => p.id));
+  for (const id of dp) if (!mp.has(id)) lines.push('Photo « ' + id + ' » : sur le disque seulement, elle sera retirée du secteur');
+  return lines;
+}
+
+async function keepMine() {
+  let d;
+  try { d = await api(API); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
+  if (!await Autosave.keepDialog(diffWithDisk(d))) return;
+  // les positions des voies dans le fichier ont pu changer : on ne garde que celles qui désignent encore la même voie
+  const sameAt = (list, i, key, val) => list[i] && String(list[i][key]) === String(val);
+  for (const r of S.routes) {
+    const o = S.origById.get(r.id), sr = o != null ? S.savedP.routes[o] : null;
+    if (o == null || !sr || !sameAt(d.routes, o, 'num', sr.num)) { S.origById.delete(r.id); for (const pi of r.pitches || []) S.pitchOrig.delete(pi.pid); }
+  }
+  for (const il of S.illustrations) { const o = S.illOrig.get(il.iid); if (o == null || !sameAt(d.illustrations, o, 'file', il.file)) S.illOrig.delete(il.iid); }
+  for (const p of S.photos) {
+    const dp = d.photos.find(x => x.id === p.id);
+    for (const rf of p.references) { const o = S.refOrig.get(rf.rid); if (!dp || o == null || !sameAt(dp.references || [], o, 'file', rf.file)) S.refOrig.delete(rf.rid); }
+  }
+  S.mtime = d.mtime; S.savedKey = ''; // tout est renvoyé
+  el.banner.replaceChildren(); AS.clearConflict(); toast('Votre version remplace celle du disque');
+}
+
+// modification externe : surveillance légère de la date du fichier (sans jamais confondre avec nos propres enregistrements)
+async function pollExternal() {
+  if (document.hidden || S.sending || AS.inConflict()) return;
+  const seq = S.seq;
+  try {
+    const d = await api(API);
+    if (S.sending || S.seq !== seq || AS.inConflict()) return; // un enregistrement a eu lieu pendant la lecture
+    if (d.mtime !== S.mtime) AS.setConflict('Le secteur a été modifié en dehors de cet écran.');
+  } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
+}
+
+
+// Ajout d'une photo (bouton, zone de dépôt, glisser-déposer) : elle est tout de suite dans le fichier du secteur
+async function uploadPhotoFile(f) {
+  if (!f) return;
+  if (!/^image\/(jpeg|png)$/.test(f.type) && !/\.(jpe?g|png)$/i.test(f.name)) return toast('« ' + f.name + ' » n\'est pas une photo JPEG ou PNG.', 'warn');
+  await withUpload('Ajout de la photo', async () => {
+    const fd = new FormData();
+    fd.append('mtime', String(S.mtime)); fd.append('file', f);
+    toast('Envoi de ' + f.name + '…');
+    const res = await api(API + '/photo', { method: 'POST', body: fd });
+    const have = new Set(S.photos.map(p => p.id));
+    const added = wrapPhotos(res.photos.filter(p => !have.has(p.id)));
+    S.photos = [...S.photos, ...added];
+    // la photo est déjà dans le fichier : elle fait partie de l'état enregistré
+    for (const p of added) { S.savedP.photos.push(photoPayload(p)); S.savedP.photo_order.push(p.id); }
+    S.savedKey = keyOf(S.savedP);
+    S.mtime = res.mtime;
+    S.photoId = S.photos[S.photos.length - 1].id;
+    S.refSel = null; S.align = false; S.calib = null;
+    if (S.sel != null) { S.sel = null; S.selPt = null; }
+    loadPhoto(); renderAll();
+    toast('Photo ajoutée');
+  });
+}
+
+function initStart() {
+  setInterval(pollExternal, 4000);
+  window.addEventListener('focus', pollExternal);
+
+  // ----- démarrage -----
+  initNodeBar();
+  showTab('routes');
+  loadPhoto();
+  renderAll();
+  window.__topoEditor = { S, payload, snapshot, AS, selectRoute, flush: () => AS.flush(), RefMath, curRef, undo, redo, showTab, setMode, grades }; // pour les tests automatisés
+}

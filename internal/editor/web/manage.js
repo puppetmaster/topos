@@ -1,0 +1,111 @@
+'use strict';
+/* Gestion des sites et des secteurs : actions immédiates sur topo.yaml, site.yaml et sectors/ (renommer, déplacer,
+   créer, supprimer…), partagées par les pages Sites, Site et par l'éditeur de secteur. */
+
+const jsonPost = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+async function refreshTopo() { topo = await api('/api/topo'); }
+const inSite = (st, text) => topo.multi ? text + ' (site ' + st.name + ')' : text;
+
+// Crée un secteur vide dans le site st ; renvoie son identifiant, ou null (annulé / échec).
+async function createSectorFlow(st) {
+  const r = await dialog({
+    title: 'Nouveau secteur', confirm: 'Créer',
+    body: [h('p', { class: 'note' }, 'Un secteur vide est créé' + (topo.multi ? ' dans le site « ' + st.name + ' »' : '') + ' : ajoutez-y ensuite des photos et des voies.')],
+    fields: [{ label: 'Nom du secteur', placeholder: 'ex. Grand mur', maxlength: 120 }],
+    valid: v => v[0].trim() !== '',
+  });
+  if (!r) return null;
+  try {
+    const res = await jsonPost(siteAPI(st.slug) + '/sectors', { name: r[0].trim(), ...listTimes(st) });
+    await refreshTopo();
+    toast('Secteur créé : ' + res.file);
+    return res.slug;
+  } catch (e) { toast('Création impossible : ' + e.message, 'err'); return null; }
+}
+
+// Supprime (déplace dans .corbeille/) après saisie du nom ; renvoie true si fait.
+async function deleteSectorFlow(st, sec) {
+  const last = st.sectors.length <= 1;
+  if (last) {
+    await dialog({ title: 'Suppression impossible', confirm: 'OK', hideCancel: true,
+      body: [h('p', null, (topo.multi ? 'Le site « ' + st.name + ' »' : 'Le topo') + ' doit garder au moins un secteur : créez-en un autre avant de supprimer celui-ci.')] });
+    return false;
+  }
+  const r = await dialog({
+    title: 'Supprimer le secteur', confirm: 'Supprimer', danger: true,
+    body: [
+      h('p', null, 'Le fichier ', h('code', null, sec.file), ' sera déplacé dans ', h('code', null, topo.trashDir + '/'), ' (rien n\'est effacé : vous pouvez le remettre à la main).'),
+      h('p', null, 'Pour confirmer, tapez le nom du secteur : ', h('strong', null, sec.name)),
+    ],
+    fields: [{ label: 'Nom du secteur', maxlength: 200 }],
+    valid: v => v[0] === sec.name,
+  });
+  if (!r) return false;
+  try {
+    const res = await jsonPost(secAPI(st.slug, sec.slug) + '/delete', { name: r[0], ...listTimes(st) });
+    await refreshTopo();
+    toast('Secteur déplacé dans ' + res.trashed);
+    return true;
+  } catch (e) { toast('Suppression impossible : ' + e.message, 'err'); return false; }
+}
+
+// Déplace le secteur slug du site st de d rangs (−1 : plus tôt) ; renvoie true si fait.
+// Place le secteur slug à la position `to` (0 = premier) ; lève l'erreur du serveur (l'appelant remet l'ancien ordre).
+async function moveSectorTo(st, slug, to) {
+  const slugs = st.sectors.map(s => s.slug);
+  const i = slugs.indexOf(slug);
+  if (i < 0 || to < 0 || to >= slugs.length || i === to) return;
+  slugs.splice(to, 0, slugs.splice(i, 1)[0]);
+  await jsonPost(siteAPI(st.slug) + '/sectors/order', { slugs, ...listTimes(st) });
+  await refreshTopo();
+}
+async function moveSectorFlow(st, slug, d) {
+  const i = st.sectors.findIndex(s => s.slug === slug);
+  if (i < 0 || i + d < 0 || i + d >= st.sectors.length) return false;
+  try { await moveSectorTo(st, slug, i + d); return true; } catch (e) { toast('Réordonnancement impossible : ' + e.message, 'err'); return false; }
+}
+
+// Conversion d'un topo hérité au format à sites : plan (essai à blanc), confirmation explicite, puis conversion.
+// o : { isDirty() -> bool (modifications non enregistrées dans cet onglet : refus), why }. Renvoie l'identifiant du site créé par la conversion, ou false.
+async function convertFlow(o) {
+  o = o || {};
+  if (o.isDirty && o.isDirty()) {
+    await dialog({ title: 'Modifications non enregistrées', confirm: 'OK', hideCancel: true,
+      body: [h('p', null, 'Enregistrez ou annulez d\'abord vos modifications : la conversion déplace des fichiers et recharge l\'éditeur.')] });
+    return false;
+  }
+  let plan;
+  try { plan = await jsonPost('/api/migrate', { dry_run: true }); } catch (e) {
+    await dialog({ title: 'Conversion impossible', confirm: 'OK', hideCancel: true, body: [h('p', null, e.message)] });
+    return false;
+  }
+  const list = (title, items, note) => items.length ? h('details', { class: 'plan' }, h('summary', null, title + ' (' + items.length + ')'),
+    note ? h('p', { class: 'note' }, note) : null, h('ul', null, items.map(x => h('li', null, h('code', null, x))))) : null;
+  const sectors = plan.moves.filter(m => /^sectors\//.test(m.from)).length;
+  const r = await dialog({
+    title: 'Passer au format à sites', confirm: 'Convertir ce topo', wide: true,
+    body: [
+      o.why ? h('p', null, o.why) : null,
+      h('p', null, 'Les secteurs et leurs images seront rangés dans un site « ', h('strong', null, plan.name), ' » (dossier ', h('code', null, 'sites/' + plan.site + '/'),
+        '). Les voies, les tracés, la page web et le PDF restent identiques.'),
+      h('p', { class: 'note' }, plan.moves.length + ' fichier' + (plan.moves.length > 1 ? 's' : '') + ' déplacé' + (plan.moves.length > 1 ? 's' : '') + ' (dont ' + plural(sectors, 'secteur', 'secteurs') + ').'
+        + ' Rien n\'est effacé ; si une étape échoue, tout est remis comme avant. Un enregistrement fait pendant la conversion n\'est pas perdu.'),
+      list('Fichiers déplacés', plan.moves.map(m => m.from + ' → ' + m.to)),
+      list('Chemins d\'images réécrits', plan.rewrites),
+      list('Images laissées en place', plan.kept, 'Elles servent aussi à la couverture, à l\'introduction ou ailleurs.'),
+      list('Images que rien ne référence', plan.unreferenced, 'Laissées en place.'),
+      h('p', { class: 'note' }, 'Cette conversion ne se défait pas d\'un clic : si le dossier est suivi avec git, pensez à valider vos modifications avant.'),
+    ].filter(Boolean),
+  });
+  if (!r) return false;
+  try {
+    const res = await jsonPost('/api/migrate', {});
+    await refreshTopo();
+    toast('Topo converti : ' + res.moves.length + ' fichiers déplacés dans sites/' + res.site + '/');
+    return res.site;
+  } catch (e) {
+    toast('Conversion impossible : ' + e.message, 'err');
+    try { await refreshTopo(); } catch (e2) { /* ignoré */ }
+    return false;
+  }
+}

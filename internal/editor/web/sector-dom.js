@@ -1,0 +1,437 @@
+'use strict';
+/* Éditeur de secteur : construction du DOM (el), barre d'outils de la photo, colonne de droite (onglets Voies et Secteur).
+   Fragment de la fermeture historique d'editorPage : ces déclarations sont de portée globale (partagées par les
+   scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initDom(), appelée par editorPage()
+   dans l'ordre des fichiers. */
+
+let cur, sectorPanel, TABS;
+
+const el = {};
+
+const svgIco = kids => sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' }, ...kids);
+
+const sectorOptions = () => {
+  const st = siteOf(site);
+  const others = (WS.sites || []).filter(x => x.slug !== site && !x.error);
+  return [h('optgroup', { label: 'Secteurs du site ' + siteName() }, (st ? st.sectors : []).map(x => h('option', { value: x.slug, selected: x.slug === slug }, x.name))),
+    h('optgroup', { label: 'Ailleurs' }, h('option', { value: 'site:' + site }, '↑ Page du site « ' + siteName() + ' »'), others.map(x => h('option', { value: 'site:' + x.slug }, '→ ' + x.name)))];
+};
+
+
+// « Aperçu avec le topo … » : seulement s'il y a plusieurs topos qui utilisent le site
+function previewItems() {
+  const sc = libMode() ? (WS.sites || []).find(x => x.slug === site) : null;
+  if (!sc || sc.used_by.length < 2) return [];
+  return sc.used_by.map(t => ({ label: 'Avec le topo « ' + t.title + ' »', checked: t.slug === CTX.topo, onclick: () => {
+    if (t.slug === CTX.topo) return;
+    const u = new URL(location.href); u.searchParams.set('topo', t.slug);
+    try { localStorage.setItem(pvKey(site), t.slug); } catch (e) { /* stockage indisponible */ }
+    const href = u.pathname + u.search;
+    if (guardLeave(href)) location.href = href;
+  } }));
+}
+
+const Z_MIN = 0.02, Z_MAX = 12, zToV = z => Math.round(Math.log(z) * 100), vToZ = v => Math.exp(v / 100);
+
+
+// ----- outils de la photo : Sélection, Tracer, Relais, Gomme (un seul actif à la fois) -----
+const TOOLS = [
+  { id: 'select', label: 'Sélection', key: 'S', tip: 'choisir une voie, déplacer un point, une pastille ou une cotation', ico: () => [sv('path', { d: 'M3.5 2.5l8 4.6-3.6 1-1.8 3.4z' })] },
+  { id: 'draw', label: 'Tracer', key: 'T', tip: 'poser les points d\'une voie, du pied au sommet', ico: () => [sv('path', { d: 'M2.5 13.5C4 8 6.5 11 8 7s3.5-3 5.5-4.5' }), sv('circle', { cx: 2.8, cy: 13.2, r: 1.4, fill: 'currentColor', stroke: 'none' })] },
+  { id: 'belay', label: 'Relais', key: 'R', tip: 'mettre ou retirer un relais sur un point du tracé', ico: () => [sv('circle', { cx: 8, cy: 8, r: 5 }), sv('circle', { cx: 8, cy: 8, r: 1.8, fill: 'currentColor', stroke: 'none' })] },
+  { id: 'erase', label: 'Gomme', key: 'E', tip: 'retirer un point du tracé', ico: () => [sv('path', { d: 'M9.5 2.8l4 4-6 6H4.6L2.6 10.3z' }), sv('path', { d: 'M6 6.2l4 4M8 13.2h6' })] },
+];
+
+// taille du texte écrit sur les tracés de la photo courante (facteurs, 1 = taille du thème)
+const WARN_EXAMPLE = 'ex. Escalade interdite du 15/02 au 15/06.';
+
+const WARN_HELP = 'Affiché en rouge dans le PDF et la page web.';
+
+const TEXT_SLIDERS = [['grade', 'Cotations'], ['name', 'Noms'], ['badge', 'Pastilles']];
+
+
+// gestion des secteurs : actions immédiates (hors historique) ; ce secteur est d'abord enregistré
+async function settle(what) {
+  if (await AS.flush()) return true;
+  await dialog({ title: 'Enregistrement impossible pour l\'instant', confirm: 'OK', hideCancel: true,
+    body: [h('p', null, what + ' : ce secteur doit d\'abord être enregistré.'), h('p', { class: 'note' }, AS.reason() ? 'Raison : ' + AS.reason() + '.' : '')] });
+  return false;
+}
+
+const mySite = () => siteOf(site);
+
+const mySector = () => { const st = mySite(); return (st && st.sectors.find(x => x.slug === slug)) || { slug, name: S.name, file: S.file }; };
+
+function syncSectorSel() {
+  el.sectorSel.replaceChildren(...sectorOptions());
+  const st = mySite(), n = st ? st.sectors.length : 0, i = st ? st.sectors.findIndex(x => x.slug === slug) : -1;
+  el.secUp.disabled = i <= 0; el.secDown.disabled = i < 0 || i >= n - 1;
+  el.secDel.disabled = n <= 1;
+  el.secDelNote.hidden = n > 1;
+}
+
+async function moveMySector(d) {
+  if (!await settle('Réordonner les secteurs')) return;
+  if (await moveSectorFlow(mySite(), slug, d)) { syncSectorSel(); toast('Ordre des secteurs enregistré'); }
+}
+
+const section = (id, title, kids, open) => {
+  const cnt = h('span', { class: 'seccount', hidden: true });
+  el.secCount[id] = cnt;
+  return h('details', { class: 'sect', id: 'sec-' + id, open: open || null }, h('summary', null, h('span', { class: 'sectitle' }, title), cnt), h('div', { class: 'secbody' }, ...kids));
+};
+
+// Petit écran (≤ 900 px) : la photo est en haut, le panneau en bas ; cette glissière (souris, doigt, flèches) règle sa
+// hauteur, et le bouton la replie (la photo prend toute la place) ou la rouvre.
+const SIDE_KEY = 'topo.sideh';
+
+const sideMax = () => Math.max(160, Math.round(el.editor.getBoundingClientRect().height * 0.8));
+
+const SIDE_MIN = 52;
+
+let sideH = 0;
+
+const setSideH = (px, keep) => {
+  sideH = Math.round(Math.min(Math.max(px, SIDE_MIN), sideMax()));
+  el.main.style.setProperty('--side-h', sideH + 'px');
+  el.sideToggle.setAttribute('aria-expanded', String(sideH > SIDE_MIN + 8));
+  el.sideToggle.textContent = sideH > SIDE_MIN + 8 ? '▾ Replier la liste' : '▴ Voies et réglages';
+  if (!keep) { try { sessionStorage.setItem(SIDE_KEY, String(sideH)); } catch (e) { /* ignoré */ } }
+};
+
+
+// Photos : un fichier glissé n'importe où sur l'écran est ajouté au secteur
+const hasFiles = ev => ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files');
+
+let dragDepth = 0;
+
+
+const SECT_OF = { photos: 'photos', ill: 'ill', ref: 'ref' };
+
+function showTab(id, focus) {
+  if (SECT_OF[id]) { const d = $('#sec-' + SECT_OF[id]); if (d) d.open = true; id = 'sector'; }
+  S.tab = id;
+  for (const [tid] of TABS) {
+    const on = tid === id;
+    el.tabBtn[tid].setAttribute('aria-selected', String(on));
+    el.tabBtn[tid].tabIndex = on ? 0 : -1;
+    el.tabPanel[tid].hidden = !on;
+  }
+  if (focus) el.tabBtn[id].focus();
+}
+
+function tabKey(ev, id) {
+  const ids = TABS.map(t => t[0]);
+  const i = ids.indexOf(id);
+  const j = ev.key === 'ArrowRight' ? (i + 1) % ids.length : ev.key === 'ArrowLeft' ? (i + ids.length - 1) % ids.length : ev.key === 'Home' ? 0 : ev.key === 'End' ? ids.length - 1 : -1;
+  if (j < 0) return;
+  ev.preventDefault(); showTab(ids[j], true);
+}
+
+// compteurs : le nombre de voies sur l'onglet, celui des photos, illustrations et références sur leurs sections
+function renderTabs() {
+  const p = photo();
+  el.tabBadge.routes.hidden = !S.routes.length; el.tabBadge.routes.textContent = S.routes.length;
+  for (const [id, n] of Object.entries({ photos: S.photos.length, ill: S.illustrations.length, ref: p ? p.references.length : 0 })) { el.secCount[id].hidden = !n; el.secCount[id].textContent = n; }
+}
+
+
+// étapes guidées d'un secteur neuf : photo, voie, tracé ; elles disparaissent d'elles-mêmes
+function syncGuide() {
+  const hasPhoto = S.photos.length > 0, hasRoute = S.routes.length > 0, drawn = S.routes.some(r => r.line && r.line.points.length >= 2);
+  if (hasPhoto && hasRoute && drawn) S.guideDone = true;
+  el.guide.hidden = !!S.guideDone;
+  if (S.guideDone) return;
+  const r = selRoute();
+  const step = (n, label, done, now, action) => h('li', { class: done ? 'done' : now ? 'now' : '', 'aria-current': now ? 'step' : null },
+    h('span', { class: 'stepn', 'aria-hidden': 'true' }, done ? '✓' : String(n)), h('span', { class: 'steptxt' }, label), now ? action : null);
+  el.guide.replaceChildren(h('ol', { class: 'steps', 'aria-label': 'Pour commencer' },
+    step(1, 'Photo', hasPhoto, !hasPhoto, h('span', { class: 'stepnote' }, 'déposez-la dans la zone ci-dessous')),
+    step(2, 'Voie', hasRoute, hasPhoto && !hasRoute, h('button', { class: 'btn sm primary', id: 'f-guide-route', onclick: addRoute }, 'Ajoutez la première voie')),
+    step(3, 'Tracé', drawn, hasPhoto && hasRoute && !drawn, r && !(r.line && r.line.points.length >= 2)
+      ? h('button', { class: 'btn sm primary', id: 'f-guide-draw', onclick: () => startDraw(r) }, 'Tracer cette voie')
+      : h('span', { class: 'stepnote' }, 'choisissez une voie, puis « Tracer »'))));
+}
+
+
+// sélecteur et avertissement de superposition pour la photo courante
+function syncOverlay() {
+  const p = photo(), ov = (p && p.overlay) || 'full';
+  el.overlayBox.hidden = !p;
+  el.overlay.value = ov;
+  el.overlayNote.hidden = el.stageNote.hidden = ov === 'full';
+}
+
+function syncText() {
+  const p = photo();
+  el.textBox.hidden = !p;
+  if (!p) return;
+  const ts = tscale(p), th = topo.text || {};
+  for (const [k] of TEXT_SLIDERS) {
+    const row = el.tsRows[k];
+    row.inp.value = ts[k];
+    row.val.textContent = '×' + ts[k].toFixed(2);
+    row.reset.disabled = ts[k] === 1;
+  }
+  const mult = TEXT_SLIDERS.filter(([k]) => (th[k] || 1) !== 1).map(([k, l]) => `${l.toLowerCase()} ×${th[k]}`);
+  el.textNote.hidden = !mult.length;
+  el.textNote.textContent = mult.length ? 'Multipliés par le thème : ' + mult.join(', ') : '';
+}
+
+// H : masque tous les tracés, pastilles et cotations (affichage seulement, jamais enregistré)
+function toggleHideLines() {
+  S.hideLines = !S.hideLines;
+  el.hidden.hidden = !S.hideLines;
+  renderSvg();
+}
+
+
+// ----- état & statut -----
+function updateStatus() {
+  renderTabs(); syncGuide();
+  el.undo.disabled = !S.undo.length;
+  el.redo.disabled = !S.redo.length;
+  const o = el.sectorSel.selectedOptions[0]; if (o && o.value === slug) o.textContent = S.name || '(sans nom)';
+  AS.touch();
+  PV.notify();
+}
+
+function initDom() {
+  el.status = statusEl();
+  el.undo = undoBtn(undo);
+  el.redo = redoBtn(redo);
+  el.photoSel = h('select', { id: 'f-photosel', title: 'Photo affichée', 'aria-label': 'Photo affichée', onchange: ev => setPhoto(ev.target.value) });
+  el.upload = h('input', { type: 'file', id: 'f-upload', accept: 'image/jpeg,image/png', hidden: true, onchange: ev => { const f = ev.target.files[0]; ev.target.value = ''; uploadPhotoFile(f); } });
+  el.banner = h('div');
+  cur = site + '/' + slug;
+  // secteurs de CE site, puis la page du site et les autres sites (leur page : on n'y mélange pas leurs secteurs)
+  el.sectorSel = h('select', { id: 'f-sectorsel', title: 'Changer de secteur', 'aria-label': 'Secteur affiché : en choisir un autre', onchange: ev => {
+    const v = ev.target.value;
+    if (v === cur) return;
+    const href = v.startsWith('site:') ? siteURL(v.slice(5)) : secURL(site, v);
+    if (!guardLeave(href)) ev.target.value = cur;
+    else location.href = href;
+  } });
+  el.sectorSel.replaceChildren(...sectorOptions());
+
+  el.top = appHeader({
+    active: 'sites', guard: guardLeave, sector: true, web: previewSectorPath(site, slug),
+    crumbs: [{ label: siteName(), href: siteURL(site), level: 'site' }, { label: data.name, level: 'sector', node: el.sectorSel }],
+    previewItems,
+    status: el.status, undo: el.undo, redo: el.redo,
+    pv: PV.attach({ empty: () => !S.photos.length && !S.routes.length, scope: () => 'sector:' + site + '/' + slug, draft: () => (S.photos.length && S.routes.length ? { sector: snapshot().body } : null) }),
+  });
+
+  el.img = h('img', { alt: '', draggable: false });
+  el.ref = h('img', { class: 'ref', alt: '', draggable: false, onload: () => {
+    const r = curRef();
+    if (r && !(r.w && r.h)) { r.w = el.ref.naturalWidth; r.h = el.ref.naturalHeight; applyRef(); }
+  } });
+  el.ov = document.createElementNS(SVGNS, 'svg');
+  el.ov.id = 'ov';
+  el.world = h('div', { id: 'world' }, el.img, el.ref, el.ov);
+  el.zoom = h('span', { class: 'zoom', 'aria-live': 'off' }, '100%');
+  el.zoomRange = h('input', { type: 'range', id: 'f-zoom', class: 'zoomrange', min: zToV(Z_MIN), max: zToV(Z_MAX), step: 1, value: 0, 'aria-label': 'Zoom de la photo', title: 'Zoom (molette de la souris, touches + et −)',
+    oninput: ev => { const r = el.stage.getBoundingClientRect(); zoomAt(vToZ(+ev.target.value) / S.view.s, r.width / 2, r.height / 2); } });
+  el.bufbox = h('span', { class: 'buf', hidden: true });
+  el.stageNote = h('span', { class: 'chip warnchip', hidden: true }, 'Tracés masqués dans le PDF et la page web');
+  el.hidden = h('button', { class: 'chip warnchip', hidden: true, title: 'Afficher de nouveau les tracés (H)', onclick: () => toggleHideLines() }, '◌ Tracés masqués · H pour afficher');
+  el.selRect = h('div', { class: 'selrect', hidden: true });
+  // photo absente : zone où l'on dépose une photo (ou que l'on remplace par le choix d'un fichier)
+  el.empty = h('div', { class: 'empty', hidden: true },
+    h('div', { class: 'dropbox' },
+      svgIco([sv('rect', { x: 2, y: 3, width: 12, height: 10, rx: 1.5 }), sv('path', { d: 'M2.5 11l3-3 2.5 2 2-1.5L13.5 11' }), sv('circle', { cx: 10.6, cy: 6, r: 1 })]),
+      h('p', { class: 'droptitle' }, 'Déposez une photo ici ou choisissez un fichier'),
+      h('button', { class: 'btn primary', id: 'f-pick-photo', onclick: () => el.upload.click() }, 'Choisir une photo…'),
+      h('p', { class: 'note' }, 'Image JPEG ou PNG : de préférence la falaise vue de face.')));
+  el.dropHint = h('div', { class: 'drophint', hidden: true, 'aria-hidden': 'true' }, 'Déposez la photo pour l\'ajouter au secteur');
+  el.stage = h('div', { id: 'stage', class: 'm-select' }, el.world, el.empty, el.selRect, el.dropHint);
+  // indication des nœuds partagés : pastille posée sur le coin de la photo (la barre du bas garde une hauteur stable)
+  el.sharedGrp = h('div', { class: 'sharedgrp', role: 'group', 'aria-label': 'Nœud partagé avec d\'autres voies', hidden: true },
+      el.sharedTxt = h('span', { class: 'sharedtxt' }),
+      el.togetherBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-together', 'aria-pressed': 'true', onclick: toggleTogether,
+        title: 'Déplacer ensemble : glisser ce nœud déplace aussi les nœuds confondus des autres voies (Alt + glisser : cette voie seulement)' },
+        sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' },
+          sv('circle', { cx: 6, cy: 8, r: 3.6 }), sv('circle', { cx: 10, cy: 8, r: 3.6 })),
+        h('span', { class: 'lb' }, 'Déplacer ensemble')));
+  el.toolBtns = {};
+  el.finishBtn = h('button', { class: 'btn sm primary', type: 'button', id: 'f-finish', onclick: () => finishDraw() }, '✓ Terminer');
+  el.restartBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-restart', title: 'Effacer le tracé de cette voie et le refaire (Ctrl+Z pour revenir)', onclick: () => restartLine() }, 'Recommencer le tracé');
+  el.belayMenu = kebab('Type de relais posé par l\'outil', () => S.belayTypes.map(b => ({
+    label: b.label, checked: b.id === (S.belayPick || S.belayDefault), icon: sv('svg', { class: 'belayico', width: 20, height: 20, viewBox: '0 0 22 22', 'aria-hidden': 'true' }, belaySymbol(b.id, 1, 1, 20)),
+    onclick: () => pickBelay(b.id),
+  })), { text: '…', cls: 'btn sm ib belaymenu', title: 'Choisir le type de relais' });
+  el.belayMenuBox = h('span', { class: 'kebabbox' }, el.belayMenu);
+  el.toolHelp = h('span', { class: 'toolhelp', id: 'f-toolhelp', 'aria-live': 'polite' });
+  el.toolExtra = h('div', { class: 'toolextra' });
+  el.toolbar = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Outils de la photo' },
+    h('div', { class: 'toolgrp' }, TOOLS.map(t => el.toolBtns[t.id] = h('button', { class: 'btn tool', type: 'button', 'data-tool': t.id, 'aria-pressed': String(t.id === S.mode), 'aria-keyshortcuts': t.key,
+      title: `${t.label} (${t.key}) : ${t.tip}`, onclick: () => setMode(t.id) }, svgIco(t.ico()), h('span', { class: 'lb' }, t.label)))),
+    el.toolHelp, el.toolExtra);
+  el.guide = h('div', { class: 'guide', hidden: true });
+
+  // barre sous la photo : zoom, Ajuster, nœud sélectionné ; elle ne recouvre jamais la photo
+  el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true });
+  el.nodeMenu = kebab('Type du nœud sélectionné', () => nodeMenuItems(), { text: 'Nœud ▾', cls: 'btn sm ib nodemenu', title: 'Type du nœud sélectionné : auto, lisse, symétrique, angle' });
+  el.nodeMenuBox = h('span', { class: 'kebabbox', hidden: true }, el.nodeMenu);
+  el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);
+  el.bar = h('div', { class: 'stagebar' },
+    h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' }, el.zoomRange, el.zoom,
+      h('button', { class: 'btn sm', id: 'f-fit', title: 'Tout voir (F)', onclick: fit }, 'Ajuster')),
+    el.photoBox, el.nodeBar, el.nodeMenuBox, el.bufbox, el.hidden, el.stageNote);
+
+  // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
+  el.overlay = h('select', { title: 'Ce que le PDF et le site dessinent sur la photo', onchange: ev => {
+    const p = photo(); if (!p) return;
+    pushHistory(); p.overlay = ev.target.value; ev.target.blur();
+    syncOverlay(); updateStatus();
+  } },
+    [['full', 'tracés et pastilles'], ['badges', 'pastilles seules'], ['none', 'rien']].map(([v, t]) => h('option', { value: v }, t)));
+  el.overlayNote = h('p', { class: 'note', hidden: true }, 'Tracés masqués dans le PDF et la page web');
+  el.overlayBox = h('div', { class: 'overlaybox' }, h('label', null, 'Montrer dans le PDF et la page web : ', el.overlay), el.overlayNote);
+  el.tsRows = {};
+  el.textBox = h('div', { class: 'textbox' }, h('h3', null, 'Taille du texte'),
+    ...TEXT_SLIDERS.map(([k, label]) => {
+      const val = h('span', { class: 'val' });
+      const inp = h('input', { type: 'range', id: 'f-ts-' + k, min: 0.3, max: 3, step: 0.05, value: 1,
+        'aria-label': 'Taille des ' + label.toLowerCase(),
+        oninput: ev => {
+          const p = photo(); if (!p) return;
+          field(() => { p.text_scale = { ...tscale(p), [k]: r2(+ev.target.value) }; });
+          syncText();
+        } });
+      const reset = h('button', { class: 'btn sm', id: 'f-tsr-' + k, title: 'Revenir à 1', onclick: () => {
+        const p = photo(); if (!p || tscale(p)[k] === 1) return;
+        pushHistory(); p.text_scale = { ...tscale(p), [k]: 1 }; S.typing = false;
+        syncText(); renderSvg(); updateStatus();
+      } }, '⟲');
+      el.tsRows[k] = { inp, val, reset };
+      return h('label', null, label + ' ', val, h('span', { class: 'rangerow' }, inp, reset));
+    }),
+    el.textNote = h('p', { class: 'note', hidden: true }));
+  el.sname = h('input', { type: 'text', id: 'f-sname', maxlength: 200, oninput: ev => field(() => { S.name = ev.target.value; }) });
+  el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: 'ex. 5 min depuis le parking', oninput: ev => field(() => { S.approach = ev.target.value; }) });
+  el.sorient = h('input', { type: 'text', id: 'f-orientation', maxlength: 40, list: 'orientations', placeholder: 'ex. S, NE…', oninput: ev => field(() => { S.orientation = ev.target.value; }) });
+  el.orientList = h('datalist', { id: 'orientations' }, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(v => h('option', { value: v })));
+  el.swarn = h('input', { type: 'text', id: 'f-swarn', maxlength: WARN_MAX, placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-swarn-note', oninput: ev => field(() => { S.warning = ev.target.value; }) });
+  el.sdesc = h('textarea', { rows: 3, id: 'f-sdesc', oninput: ev => field(() => { S.description = ev.target.value; }) });
+  el.list = h('ul', { id: 'routes', role: 'listbox', 'aria-label': 'Voies' });
+  sortable(el.list, { itemSel: 'li', key: e => e.dataset.id, label: e => 'Voie ' + ((S.routes.find(r => String(r.id) === e.dataset.id) || {}).num || ''),
+    enabled: () => !!el.listDnD, undo: false, onMove: (from, to) => moveRouteTo(from, to) });
+  el.form = h('div', { class: 'form' });
+  el.secUp = h('button', { class: 'btn sm', id: 'sec-up', title: 'Placer ce secteur avant le précédent', onclick: () => moveMySector(-1) }, '↑ Monter');
+  el.secDown = h('button', { class: 'btn sm', id: 'sec-down', title: 'Placer ce secteur après le suivant', onclick: () => moveMySector(1) }, '↓ Descendre');
+  el.secNew = h('button', { class: 'btn sm', id: 'sec-new', onclick: async () => {
+    if (!await settle('Créer un secteur')) return;
+    const sl = await createSectorFlow(mySite()); if (sl) { AS.drop(); location.href = secURL(site, sl); }
+  } }, '+ Nouveau secteur');
+  el.secDel = h('button', { class: 'btn sm danger', id: 'sec-del', title: 'Mettre ce secteur à la corbeille', onclick: async () => {
+    if (!await settle('Supprimer ce secteur')) return;
+    if (await deleteSectorFlow(mySite(), { ...mySector(), name: S.name, file: S.file })) { AS.drop(); location.href = siteURL(site); }
+  } }, 'Supprimer ce secteur…');
+  el.secDelNote = h('p', { class: 'note', hidden: true }, topo.multi ? 'Un site garde au moins un secteur : créez-en un autre pour pouvoir supprimer celui-ci.' : 'Le topo garde au moins un secteur : créez-en un autre pour pouvoir supprimer celui-ci.');
+
+  el.photosBody = h('div', { class: 'panelbody' });
+  el.illBody = h('div', { class: 'panelbody' });
+  sortable(el.illBody, { itemSel: '.item', undo: false, key: e => e.dataset.iid, label: e => 'Illustration ' + (+e.dataset.ill + 1),
+    enabled: () => S.illustrations.length > 1, onMove: (from, to) => moveIllTo(from, to, true) });
+  el.replaceFile = h('input', { type: 'file', id: 'f-replace-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadReplace });
+  el.illFile = h('input', { type: 'file', id: 'f-ill-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadIllustration });
+  // ----- colonne de droite : deux onglets, Voies et Secteur -----
+  el.filter = h('input', { type: 'search', id: 'f-filter', placeholder: 'Filtrer : numéro ou nom', 'aria-label': 'Filtrer les voies par numéro ou nom', autocomplete: 'off',
+    oninput: ev => { S.filter = ev.target.value; renderList(); },
+    onkeydown: ev => {
+      if (ev.key === 'Enter') { const v = visibleRoutes(); if (v.length) { ev.preventDefault(); el.filter.blur(); selectRoute(v[0].id); } }
+      else if (ev.key === 'Escape' && el.filter.value) { ev.stopPropagation(); el.filter.value = ''; S.filter = ''; renderList(); }
+    } });
+  el.count = h('p', { class: 'listcount', hidden: true, 'aria-live': 'polite' });
+  el.listEmpty = h('p', { class: 'listempty', hidden: true });
+  el.dPill = h('span', { class: 'pill' });
+  el.dName = h('span', { class: 'nm' });
+  el.routeMenu = kebab('Autres actions de la voie', () => {
+    const i = S.routes.findIndex(r => r.id === S.sel);
+    return [
+      { label: '+ Voie après celle-ci', note: 'prend le numéro suivant ; décale les suivantes si besoin', onclick: () => addRoute() },
+      '-',
+      { label: '↑ Monter dans la liste', disabled: i <= 0, onclick: () => moveRoute(-1) },
+      { label: '↓ Descendre dans la liste', disabled: i < 0 || i >= S.routes.length - 1, onclick: () => moveRoute(1) },
+      { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, onclick: () => renumberInOrder() },
+      '-',
+      { label: 'Supprimer la voie…', danger: true, onclick: () => deleteRoute() },
+    ];
+  }, { title: 'Ajouter une voie après celle-ci, monter, descendre, renuméroter, supprimer' });
+  el.listMenu = kebab('Autres actions sur la liste des voies', () => [
+    { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, note: 'toute la liste, avec un aperçu', onclick: () => renumberInOrder() },
+  ], { id: 'f-listmenu', title: 'Renuméroter dans l\'ordre de la liste' });
+  el.listView = h('div', { id: 'listview' },
+    h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn primary', id: 'f-addroute', onclick: addRoute, title: 'Ajouter une voie (après la sélection ; les numéros suivants se décalent si besoin)' }, '+ Voie'), h('span', { class: 'kebabbox' }, el.listMenu)),
+    el.count, el.listEmpty, el.list);
+  el.detailView = h('div', { id: 'detailview', hidden: true },
+    h('div', { class: 'detailhead' },
+      h('button', { class: 'btn sm', id: 'f-back', title: 'Revenir à la liste des voies (Échap)', onclick: () => deselect() }, '← Toutes les voies'),
+      h('span', { class: 'sp' }),
+      h('button', { class: 'btn sm', id: 'f-addafter', title: 'Ajouter une voie juste après celle-ci : elle prend le numéro suivant, les suivantes se décalent si besoin', onclick: () => addRoute() }, '+ Voie après'),
+      h('span', { class: 'kebabbox' }, el.routeMenu)),
+    h('div', { class: 'detailtitle' }, el.dPill, el.dName),
+    el.toolBox = h('section', { class: 'toolbox', id: 'toolbox', role: 'group', hidden: true }), el.form);
+
+  // sections repliables de l'onglet Secteur : le rare est rangé
+  el.secCount = {};
+  el.secMore = section('more', 'Plus d\'options', [
+    h('label', { class: 'warnfield' }, 'Interdiction / avertissement du secteur', el.swarn), h('p', { class: 'note', id: 'f-swarn-note' }, WARN_HELP + ' Vaut pour tout le secteur.'),
+    h('div', { class: 'mgmt' }, h('h3', null, topo.multi ? 'Secteurs du site' : 'Secteurs'),
+      h('div', { class: 'actions' }, el.secUp, el.secDown, el.secNew, el.secDel), el.secDelNote,
+      h('p', { class: 'note' }, 'Ces actions sont immédiates (pas d\'annulation). Un secteur supprimé est mis à la corbeille : rien n\'est effacé.'))]);
+  sectorPanel = [
+    h('label', null, 'Nom du secteur', el.sname),
+    h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach), h('label', null, 'Orientation', el.sorient)),
+    mdToolbar(el.sdesc, () => {}),
+    h('label', null, 'Description', el.sdesc),
+    section('photos', 'Photos', [el.photosBody, el.replaceFile], true),
+    section('display', 'Affichage sur la photo', [el.overlayBox, el.textBox]),
+    section('ill', 'Illustrations', [el.illBody, el.illFile]),
+    section('ref', 'Image de référence', [buildRefPanel()]),
+    el.secMore,
+    el.orientList];
+  TABS = [
+    ['routes', 'Voies', [el.listView, el.detailView], true],
+    ['sector', 'Secteur', sectorPanel],
+  ];
+  el.tabBadge = {}; el.tabBtn = {}; el.tabPanel = {};
+  for (const [id, label, kids, flush] of TABS) {
+    el.tabBadge[id] = h('span', { class: 'badge', hidden: true });
+    el.tabBtn[id] = h('button', { class: 'tab', role: 'tab', id: 'tab-' + id, 'aria-controls': 'tp-' + id, 'aria-selected': 'false', tabindex: -1,
+      onclick: () => showTab(id), onkeydown: ev => tabKey(ev, id) }, label, el.tabBadge[id]);
+    el.tabPanel[id] = h('div', { class: 'tabpanel' + (flush ? ' flush' : ''), id: 'tp-' + id, role: 'tabpanel', 'aria-labelledby': 'tab-' + id, hidden: true }, ...kids);
+  }
+  try { sideH = +sessionStorage.getItem(SIDE_KEY) || 0; } catch (e) { /* stockage indisponible */ }
+  el.sideToggle = h('button', { type: 'button', class: 'btn sm sidetoggle', onclick: () => setSideH(sideH > SIDE_MIN + 8 ? SIDE_MIN : Math.round(el.editor.getBoundingClientRect().height * 0.45)) });
+  el.sideGrip = h('div', { class: 'sidegrip' },
+    h('div', { class: 'gripbar', role: 'separator', 'aria-orientation': 'horizontal', tabindex: 0, 'aria-label': 'Hauteur du panneau : glisser, ou flèches haut et bas',
+      onkeydown: ev => { if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); setSideH(sideH + (ev.key === 'ArrowUp' ? 40 : -40)); } },
+      onpointerdown: ev => {
+        ev.preventDefault(); const g = ev.currentTarget; g.setPointerCapture(ev.pointerId);
+        const y0 = ev.clientY, h0 = sideH;
+        const mv = e => setSideH(h0 + (y0 - e.clientY), true);
+        const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); setSideH(sideH); };
+        g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+      } }, h('span', { 'aria-hidden': 'true' })),
+    el.sideToggle);
+  el.side = h('aside', { class: 'side', 'aria-label': 'Voies et réglages du secteur' },
+    el.sideGrip,
+    h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
+    ...TABS.map(t => el.tabPanel[t[0]]));
+
+  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.sharedGrp), el.bar), el.side);
+  el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
+  app.replaceChildren(el.editor);
+  setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * (window.innerWidth <= 600 ? 0.36 : 0.42)) || 300, true);
+  el.editor.addEventListener('dragenter', ev => { if (hasFiles(ev)) { ev.preventDefault(); dragDepth++; el.dropHint.hidden = false; el.stage.classList.add('dropping'); } });
+  el.editor.addEventListener('dragover', ev => { if (hasFiles(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
+  el.editor.addEventListener('dragleave', ev => { if (hasFiles(ev) && --dragDepth <= 0) { dragDepth = 0; el.dropHint.hidden = true; el.stage.classList.remove('dropping'); } });
+  el.editor.addEventListener('drop', async ev => {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault(); dragDepth = 0; el.dropHint.hidden = true; el.stage.classList.remove('dropping');
+    for (const f of [...ev.dataTransfer.files]) await uploadPhotoFile(f);
+  });
+}

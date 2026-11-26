@@ -1,6 +1,6 @@
 'use strict';
 /* Page « Apparence » (/edit/_theme) : couleurs, tailles de texte et polices du thème.
-   Chargée après edit.js (h, sv, api, jsonPost, dialog, navBar, toast, topo, previewURL…) ;
+   Chargée après common.js (h, sv, api, jsonPost, dialog, navBar, toast, topo, previewURL…) ;
    s'inscrit dans PAGES. Lecture : GET /api/theme. Écriture : POST /api/theme (surcharges
    seulement ; null = retirer la surcharge), mtimes en chaînes. Le thème effectif (thème
    embarqué + thème du topo) est affiché ; seul un thème local du topo est écrit.

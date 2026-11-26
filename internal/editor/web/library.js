@@ -1,7 +1,7 @@
 'use strict';
 /* Pages « Topos » (accueil), « Sites », page d'un topo (onglet Sites) et page d'un site (onglet Secteurs), plus les
    actions qui les accompagnent (créer, renommer, dupliquer, supprimer, ajouter ou retirer un site, convertir).
-   Chargé après edit.js (h, sv, api, jsonPost, dialog, kebab, toast, appHeader, lvChip, WS, CTX, topo, PAGES, URL…) ;
+   Chargé après common.js (h, sv, api, jsonPost, dialog, kebab, toast, appHeader, lvChip, WS, CTX, topo, PAGES, URL…) ;
    s'inscrit dans PAGES (voir le routage de edit.js).
    Lecture : GET /api/workspace (tout l'espace de travail), GET /api/t/<topo>/topo (un topo).
    Écriture : /api/library/… (topos et sites : structurel, exclusif côté serveur), /api/t/<topo>/… (secteurs).
@@ -16,7 +16,7 @@ const statsLine = (...parts) => parts.filter(Boolean).join(' · ');
 // Composants
 // ---------------------------------------------------------------------------
 
-// Sens interdit : voir warnSign (edit.js). Pastille « Interdiction » avec son mot.
+// Sens interdit : voir warnSign (common.js). Pastille « Interdiction » avec son mot.
 const warnBadge = label => h('span', { class: 'warnbadge' }, warnSign(label), h('span', { class: 'warntxt' }, 'Interdiction'));
 
 // Vignette de repli d'un topo ou d'un site sans image : icône du niveau et initiale.

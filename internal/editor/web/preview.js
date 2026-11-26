@@ -1,6 +1,6 @@
 'use strict';
 /* Panneau « Aperçu PDF » : rendu fidèle (Typst) du BROUILLON de la page courante,
-   sans rien enregistrer. Chargé après edit.js (h, $, api, isTyping, toast) ; chaque
+   sans rien enregistrer. Chargé après common.js (h, $, api, isTyping, toast) ; chaque
    page (secteur, Topo, Apparence) l'attache avec PV.attach({ scope, draft }) puis
    appelle PV.notify() à chaque modification de son état.
    - scope() : 'sector:<slug>' | 'front' | 'sample' ;

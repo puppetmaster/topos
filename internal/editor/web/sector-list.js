@@ -1,0 +1,178 @@
+'use strict';
+/* Éditeur de secteur : liste des voies et formulaire d'une voie.
+   Fragment de la fermeture historique d'editorPage : ces déclarations sont de portée globale (partagées par les
+   scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initList(), appelée par editorPage()
+   dans l'ordre des fichiers. */
+
+function lineTag(r) {
+  if (!r.line || r.line.points.length < 2) return h('span', { class: 'tag noline', title: r.line ? 'tracé incomplet (< 2 points)' : 'pas de tracé' }, r.line ? '1 pt' : '∅ pas de tracé');
+  if (r.line.photo !== S.photoId) {
+    const i = S.photos.findIndex(p => p.id === r.line.photo);
+    return h('span', { class: 'tag', title: 'tracée sur une autre photo' }, 'photo ' + (i + 1));
+  }
+  return null;
+}
+
+// filtre de la liste : numéro, nom ou cotation, sans tenir compte de la casse ni des accents
+const fold = x => String(x == null ? '' : x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function visibleRoutes() {
+  const q = fold(S.filter.trim());
+  return q ? S.routes.filter(r => fold(r.num).includes(q) || fold(r.name).includes(q) || fold(effGrade(r)).includes(q)) : S.routes;
+}
+
+function renderList() {
+  const vis = visibleRoutes(), q = S.filter.trim();
+  const canSort = !q && S.routes.length > 1;
+  el.list.replaceChildren(...vis.map(r => h('li', {
+    class: r.id === S.sel ? 'sel' : '', role: 'option', tabindex: 0, 'aria-selected': String(r.id === S.sel), 'data-id': r.id, title: r.description || '',
+    onclick: () => selectRoute(r.id),
+    onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); selectRoute(r.id); } },
+  },
+    canSort ? sortHandle('la voie ' + (r.num || r.name || '')) : null,
+    h('span', { class: 'pill', style: { background: r.color, color: r.text } }, r.num),
+    h('span', { class: 'nm' }, r.name || '(sans nom)'),
+    warned(r) ? warnSign() : null,
+    lineTag(r),
+    r.status === 'project' ? h('span', { class: 'tag', title: 'projet' }, 'projet') : null,
+    r.status === 'closed' ? h('span', { class: 'tag', title: 'fermée' }, 'fermée') : null,
+    h('span', { class: 'gr' }, effGrade(r) || ''))));
+  el.listDnD = canSort;
+  el.count.hidden = !q;
+  el.count.textContent = `${vis.length} voie${vis.length > 1 ? 's' : ''} sur ${S.routes.length}`;
+  el.listEmpty.hidden = vis.length > 0;
+  el.listEmpty.textContent = S.routes.length ? `Aucune voie ne correspond à « ${q} ».` : 'Ce secteur n\'a pas encore de voie : « + Voie » pour en ajouter une.';
+  syncRoutesView();
+}
+
+// liste ou fiche : une voie sélectionnée remplace la liste par sa fiche (« ← Toutes les voies » pour revenir)
+function syncRoutesView() {
+  const r = selRoute();
+  el.listView.hidden = !!r; el.detailView.hidden = !r;
+  if (!r) return;
+  el.dPill.textContent = r.num; el.dPill.style.background = r.color; el.dPill.style.color = r.text;
+  el.dName.textContent = r.name || '(sans nom)';
+}
+
+
+async function fetchGrade(g) {
+  if (grades.has(g) && grades.get(g).rank !== undefined) return grades.get(g);
+  const info = await api('/api/grade?g=' + encodeURIComponent(g));
+  grades.set(g, info);
+  return info;
+}
+
+function applyGrade(r) {
+  const eg = effGrade(r);
+  const g = eg ? grades.get(eg) : (!(r.pitches || []).length ? Object.assign({ band: '?' }, unknownBand()) : null);
+  if (g) { r.band = g.band; r.color = g.color; r.text = g.text; }
+}
+
+
+// fiche courte : numéro, nom, cotation, ouvreurs, description (et l'interdiction si elle est remplie) ;
+// le reste est rangé sous « Plus d'options » (replié, état mémorisé) et « Outils avancés »
+function renderForm() {
+  const r = selRoute();
+  syncRoutesView();
+  // défilement de l'onglet : en haut pour une nouvelle fiche, à sa place en revenant à la liste
+  const panel = el.tabPanel.routes;
+  if (r && S.shownSel == null) S.listScroll = panel.scrollTop;
+  if (r && S.shownSel !== S.sel) panel.scrollTop = 0;
+  if (!r && S.shownSel != null) panel.scrollTop = S.listScroll || 0;
+  S.shownSel = r ? S.sel : null;
+  if (!r) { el.form.replaceChildren(); return; }
+  const bind = (prop, conv) => ev => field(() => { r[prop] = conv ? conv(ev.target.value) : ev.target.value; });
+  let numBefore = r.num;
+  const gbadge = h('span', { class: 'gradebadge', style: { background: r.color } });
+  const gradeErr = h('p', { class: 'fielderr', id: 'f-grade-err', role: 'alert', hidden: true });
+  const gradeIn = h('input', {
+    type: 'text', value: r.grade, id: 'f-grade', 'aria-describedby': 'f-grade-err', autocomplete: 'off', oninput: async ev => {
+      field(() => { r.grade = ev.target.value.trim(); applyGrade(r); gbadge.style.background = r.color; });
+      const asked = r.grade;
+      try {
+        const g = await fetchGrade(asked);
+        if (r.grade !== asked) return; // saisie plus récente
+        applyGrade(r); gbadge.style.background = g.color; renderList(); renderSvg();
+        showGradeState(); updateStatus();
+      } catch (e) { /* ignoré */ }
+    },
+  });
+  // cotation illisible : dite près du champ, et non enregistrée tant qu'elle ne l'est pas
+  function showGradeState() {
+    const bad = gradeState(r.grade) === 'bad';
+    gradeIn.classList.toggle('bad', bad);
+    gradeErr.hidden = !bad;
+    gradeErr.textContent = bad ? 'Cotation illisible : « ' + r.grade + ' » n\'est pas reconnue. Elle ne sera pas enregistrée tant qu\'elle n\'est pas corrigée.' : '';
+  }
+  showGradeState();
+  const warnField = () => [
+    h('label', { class: 'warnfield' }, 'Interdiction / avertissement', h('input', { type: 'text', id: 'f-warning', maxlength: WARN_MAX, value: r.warning || '', placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-warning-note', oninput: bind('warning') })),
+    h('p', { class: 'note', id: 'f-warning-note' }, WARN_HELP + (S.warning || S.siteWarning ? ' Le secteur ou le site a déjà un avertissement : cette voie le porte aussi.' : '')),
+  ];
+  const hasWarn = !!(r.warning || '').trim();
+  const ln = r.line, n = ln ? ln.points.length : 0;
+  el.advBtn = kebab('Outils avancés', advItems, { text: 'Outils avancés ▾', cls: 'btn sm ib', id: 'f-adv', title: 'Nœuds, simplifier, départ commun, aimant, effacer le tracé…' });
+  // le contenu du repliable n'est construit que lorsqu'on l'ouvre : rien de caché ne reste dans la page
+  const moreBody = () => [
+    h('div', { class: 'row2' },
+      h('label', null, 'Statut', h('select', { id: 'f-status', onchange: bind('status') },
+        [['', 'normale'], ['project', 'projet'], ['closed', 'fermée']].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))),
+      h('label', null, 'Longueur (m)', h('input', { type: 'number', id: 'f-length', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }))),
+    ...(hasWarn ? [] : warnField()),
+    r.line ? nameControls(r) : null,
+    r.line ? (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })) : null,
+    h('div', { class: 'actions' }, h('span', { class: 'kebabbox' }, el.advBtn))].filter(Boolean);
+  const more = h('details', { class: 'more', id: 'f-more', open: S.more || null, ontoggle: ev => {
+    S.more = ev.target.open; pref('more', S.more);
+    if (S.more && ev.target.children.length < 2) { ev.target.append(...moreBody()); syncBelayBox(); }
+  } }, h('summary', null, 'Plus d\'options'));
+  if (S.more) more.append(...moreBody());
+  const nameIn = h('input', { type: 'text', value: r.name, id: 'f-name', oninput: bind('name'), onkeydown: ev => {
+    if (ev.key === 'Enter' && !r.line) { ev.preventDefault(); const b = $('#f-draw-route'); if (b) b.focus(); }
+  } });
+  el.form.replaceChildren(...[
+    h('div', { class: 'row' },
+      h('label', null, 'Numéro', h('input', { type: 'text', value: r.num, id: 'f-num', oninput: bind('num'),
+        // numéro d'avant la saisie ; la renumérotation des voisines se décide à la validation (change), jamais à chaque frappe
+        onfocus: () => { numBefore = r.num; }, onchange: () => { const b = numBefore; numBefore = r.num; numTyped(r, b); } })),
+      h('label', null, 'Nom', nameIn)),
+    h('div', { class: 'row2c' },
+      h('label', null, 'Cotation', gbadge, gradeIn),
+      h('label', null, 'Ouvreur(s)', h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: 'séparés par des virgules', oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) }))),
+    gradeErr,
+    el.calc = h('p', { class: 'note calc', id: 'f-calc', hidden: true }),
+    h('label', null, 'Description', h('textarea', { rows: 2, id: 'f-desc', value: r.description, oninput: bind('description') })),
+    ...(hasWarn ? warnField() : []),
+    n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé de cette voie' : 'Tracer cette voie'),
+      h('span', { class: 'note' }, n ? 'Un seul point posé pour l\'instant.' : 'Cliquez ensuite sur la photo, du pied au sommet.')) : null,
+    bigwall(r),
+    more].filter(Boolean));
+  syncBelayBox(); syncCalc();
+}
+
+// nom de la voie écrit le long du tracé : case, côté, position (name_at)
+function nameControls(r) {
+  const l = r.line;
+  const on = h('input', { type: 'checkbox', id: 'f-nameon', checked: !!l.name, onchange: ev => {
+    field(() => { l.name = ev.target.checked; });
+    side.disabled = at.disabled = size.disabled = sizeReset.disabled = !l.name;
+  } });
+  const side = h('select', { id: 'f-nameside', disabled: !l.name, onchange: ev => field(() => { l.name_side = ev.target.value === 'left' ? '' : ev.target.value; }) },
+    [['left', 'à gauche du trait'], ['right', 'à droite du trait'], ['on', 'sur le trait']].map(([v, t]) => h('option', { value: v, selected: v === (l.name_side || 'left') }, t)));
+  const at = h('input', { type: 'range', id: 'f-nameat', min: 0.05, max: 0.95, step: 0.01, value: l.name_at || 0.62, disabled: !l.name,
+    oninput: ev => field(() => { l.name_at = r4(+ev.target.value); }) });
+  // taille du nom : facteur propre à la voie (1 = pas de réglage), multiplié par thème et photo
+  const sizeVal = h('span', { class: 'val' }, '×' + (l.name_size || 1).toFixed(2));
+  const size = h('input', { type: 'range', id: 'f-namesize', min: 0.3, max: 3, step: 0.05, value: l.name_size || 1, disabled: !l.name,
+    'aria-label': 'Taille du nom',
+    oninput: ev => field(() => { const v = r2(+ev.target.value); l.name_size = v === 1 ? null : v; sizeVal.textContent = '×' + v.toFixed(2); sizeReset.disabled = !l.name || !l.name_size; }) });
+  const sizeReset = h('button', { class: 'btn sm', id: 'f-namesizer', title: 'Revenir à 1', disabled: !l.name || !l.name_size, onclick: () => {
+    pushHistory(); S.typing = false; l.name_size = null; size.value = 1; sizeVal.textContent = '×1.00'; sizeReset.disabled = true; renderSvg(); updateStatus();
+  } }, '⟲');
+  return h('div', { class: 'namebox' },
+    h('label', { class: 'inline' }, on, 'Nom le long du tracé'),
+    h('div', { class: 'row2' },
+      h('label', null, 'Côté', side),
+      h('label', null, 'Position (glisser le nom aussi)', at)),
+    h('label', null, 'Taille du nom ', sizeVal, h('span', { class: 'rangerow' }, size, sizeReset)));
+}

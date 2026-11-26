@@ -1,5 +1,5 @@
 'use strict';
-/* Page « Topo » (/edit/_topo) : topo.yaml et introduction. Chargée après edit.js
+/* Page « Topo » (/edit/_topo) : topo.yaml et introduction. Chargée après common.js
    (h, api, jsonPost, dialog, navBar, toast, topo, previewURL…) ; s'inscrit dans PAGES.
    Lecture : GET /api/topo/meta. Écriture : POST /api/topo (JSON), mtimes en chaînes.
    Aucun innerHTML : tout le DOM est construit par h() ; l'aperçu Markdown vient d'un

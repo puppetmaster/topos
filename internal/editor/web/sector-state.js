@@ -1,0 +1,255 @@
+'use strict';
+/* Éditeur de secteur : état partagé (S), enregistrement automatique et historique annuler / rétablir.
+   Fragment de la fermeture historique d'editorPage : ces déclarations sont de portée globale (partagées par les
+   scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initState(), appelée par editorPage()
+   dans l'ordre des fichiers. */
+
+// le secteur ouvert (renseignés par editorPage, edit.js) et son contenu tel que le serveur l'a donné
+let site, slug, API, data;
+const siteName = () => (siteOf(site) || { name: site }).name;
+const titleOf = dirty => setTitle(dirty, S.name, siteName());
+
+let S, AS, guardLeave, app;
+
+// ----- état -----
+let uid = 1;
+
+const setSelPts = arr => { S.selPts = [...new Set(arr)].sort((a, b) => a - b); };
+
+const pref = (k, v) => { try { localStorage.setItem('topo.edit.' + k, v ? '1' : '0'); } catch (e) { /* ignoré */ } };
+
+const WARN_MAX = 200, WARN_COLOR = '#b3001b';
+
+const grades = new Map(); // cotation -> {band,color,text}
+
+// dernière géométrie calculée par le serveur pour la photo affichée : id de voie -> {d, grade_pos}
+let layout = new Map(), layoutSig = '';
+
+let inflight = false, queued = false;
+
+
+// les références reçues du serveur reçoivent un identifiant local (rid) ; S.refOrig garde leur position dans le YAML
+function wrapPhotos(photos) {
+  return photos.map(p => ({
+    ...p,
+    references: (p.references || []).map((r, i) => {
+      const rid = uid++;
+      S.refOrig.set(rid, i);
+      return { rid, file: r.file, label: r.label || '', url: r.url, w: r.w, h: r.h, opacity: r.opacity, transform: r.transform.slice() };
+    }),
+  }));
+}
+
+const wrapPitches = (pitches, orig) => (pitches || []).map(pi => {
+  const pid = uid++;
+  if (orig) orig.set(pid, pi.orig);
+  if (pi.color) grades.set(pi.grade, { band: pi.band, color: pi.color, text: pi.text, rank: pi.rank });
+  return { pid, grade: pi.grade, length: pi.length || 0, bolts: pi.bolts || 0, name: pi.name || '', description: pi.description || '', band: pi.band, color: pi.color, text: pi.text };
+});
+
+function loadFrom(d) {
+  S.name = d.name; S.description = d.description; S.mtime = d.mtime; S.file = d.file;
+  S.approach = d.approach || ''; S.orientation = d.orientation || '';
+  S.warning = d.warning || ''; S.siteWarning = d.site_warning || '';
+  S.illOrig = new Map(); S.pitchOrig = new Map();
+  S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', url: il.url, w: il.w, h: il.h }; });
+  S.refOrig = new Map(); S.photos = wrapPhotos(d.photos);
+  S.refSel = null; S.align = false; S.calib = null;
+  S.origById = new Map();
+  S.routes = d.routes.map((r, i) => {
+    const id = uid++;
+    S.origById.set(id, i);
+    if (r.grade) grades.set(r.grade, { band: r.band, color: r.color, text: r.text }); // grande voie sans cotation : la couleur vient des longueurs
+    return { id, num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers, status: r.status, length: r.length, pitches: wrapPitches(r.pitches, S.pitchOrig), band: r.band, color: r.color, text: r.text, line: r.line };
+  });
+  linkFrom();
+}
+
+// départ commun : on retient aussi l'identifiant (interne) de la voie de référence, pour suivre ses changements de numéro
+function linkFrom() {
+  for (const r of S.routes) {
+    const f = r.line && r.line.from;
+    if (f) { const ref = S.routes.find(x => String(x.num) === String(f.route)); if (ref) f.rid = ref.id; }
+  }
+}
+
+
+const photoPayload = p => ({
+  id: p.id,
+  caption: p.caption || '', credit: p.credit || '', no_title: !!p.no_title,
+  overlay: p.overlay || 'full',
+  text_scale: tscale(p),
+  references: p.references.map(r => ({
+    orig: S.refOrig.has(r.rid) ? S.refOrig.get(r.rid) : -1,
+    file: r.file, label: r.label, opacity: r.opacity, transform: r.transform,
+  })),
+});
+
+const payload = () => (syncFrom(), {
+  name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning,
+  routes: S.routes.map(r => ({
+    orig: S.origById.has(r.id) ? S.origById.get(r.id) : -1,
+    num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers,
+    status: r.status, length: r.length || 0, line: r.line,
+    pitches: (r.pitches || []).map(pi => ({ orig: S.pitchOrig.has(pi.pid) ? S.pitchOrig.get(pi.pid) : -1, grade: pi.grade, length: pi.length || 0, bolts: pi.bolts || 0, name: pi.name || '', description: pi.description || '' })),
+  })),
+  photos: S.photos.map(photoPayload),
+  photo_order: S.photos.map(p => p.id),
+  illustrations: S.illustrations.map(il => ({ orig: S.illOrig.has(il.iid) ? S.illOrig.get(il.iid) : -1, file: il.file, caption: il.caption, credit: il.credit })),
+});
+
+// facteurs de taille du texte de la photo (1 par défaut), arrondis comme le serveur
+const r2 = x => Math.round(x * 100) / 100;
+
+const tscale = p => { const t = p.text_scale || {}; return { grade: r2(t.grade || 1), name: r2(t.name || 1), badge: r2(t.badge || 1) }; };
+
+// facteurs effectifs : thème (topo.text) × photo
+const effScale = (p, k) => ((topo.text && topo.text[k]) || 1) * (p ? tscale(p)[k] : 1);
+
+// ----- enregistrement automatique : ce qui s'écrit, et quand (voir autosave.js) -----
+// clé de comparaison : ce qui serait écrit, sans les positions dans le fichier (orig), qui changent à chaque enregistrement
+const keyOf = p => JSON.stringify(p, (k, v) => (k === 'orig' ? undefined : v));
+
+const gradeState = g => { g = (g || '').trim(); if (!g) return 'ok'; const c = grades.get(g); return !c ? 'checking' : c.valid === false ? 'bad' : 'ok'; };
+
+// L'état courant, où les parties qui ne peuvent pas s'enregistrer maintenant (tracé à un seul point, cotation illisible,
+// texte trop long…) gardent leur dernière valeur enregistrée : le reste s'écrit, jamais un état invalide.
+function snapshot() {
+  const full = payload(), probs = [], sv = S.savedP, pitchSubst = [];
+  const savedRoute = r => (r.orig >= 0 && sv.routes[r.orig]) || null;
+  const routes = full.routes.map((r, i) => {
+    let out = r; const sr = savedRoute(r), lab = 'voie ' + r.num;
+    const fix = (patch, why) => { out = { ...out, ...patch }; probs.push(why); };
+    if (r.line && r.line.points.length === 1) fix({ line: sr ? sr.line : null }, 'le tracé de la ' + lab + ' n\'a qu\'un point (il en faut 2 au moins)');
+    const gs = gradeState(r.grade);
+    if (gs !== 'ok') fix({ grade: sr ? sr.grade : '' }, gs === 'bad' ? 'cotation illisible « ' + r.grade + ' » (' + lab + ')' : 'cotation de la ' + lab + ' en cours de vérification');
+    if ((r.warning || '').length > WARN_MAX) fix({ warning: sr ? sr.warning : '' }, 'interdiction trop longue (' + lab + ' : ' + WARN_MAX + ' signes au plus)');
+    if (r.pitches.some(pi => !pi.grade.trim() || gradeState(pi.grade) !== 'ok')) {
+      pitchSubst[i] = true;
+      fix({ pitches: sr ? sr.pitches.map((pi, j) => ({ ...pi, orig: j })) : [] }, 'cotation illisible dans une longueur (' + lab + ')');
+    }
+    return out;
+  });
+  const body = { ...full, routes };
+  if (!full.name.trim()) { body.name = sv.name; probs.push('le nom du secteur est vide'); }
+  if (full.warning.length > WARN_MAX) { body.warning = sv.warning; probs.push('interdiction du secteur trop longue (' + WARN_MAX + ' signes au plus)'); }
+  return {
+    key: keyOf(body), body, problems: probs, pitchSubst,
+    // l'état tel qu'envoyé : l'utilisateur continue à modifier pendant la requête, les positions dans le fichier s'en déduisent
+    ids: S.routes.map(r => r.id), pitchIds: S.routes.map(r => (r.pitches || []).map(pi => pi.pid)),
+    illIds: S.illustrations.map(il => il.iid), refIds: S.photos.map(p => p.references.map(rf => rf.rid)),
+  };
+}
+
+async function send(snap, o) {
+  S.sending = true; S.seq++;
+  try {
+    const res = await api(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!(o && o.keepalive), body: JSON.stringify({ mtime: S.mtime, ...snap.body }) });
+    S.origById = new Map();
+    res.routes.forEach((sr, i) => {
+      const id = snap.ids[i]; if (id == null) return;
+      S.origById.set(id, i);
+      grades.set(sr.grade, { rank: (grades.get(sr.grade) || {}).rank, band: sr.band, color: sr.color, text: sr.text, valid: true });
+      const cr = route(id);
+      if (cr) Object.assign(cr, { band: sr.band, color: sr.color, text: sr.text });
+      if (snap.pitchSubst[i]) return; // longueurs non écrites : leurs positions dans le fichier n'ont pas changé
+      snap.pitchIds[i].forEach((pid, j) => {
+        S.pitchOrig.set(pid, j);
+        const pi = cr && cr.pitches.find(x => x.pid === pid), sp = sr.pitches[j];
+        if (pi && sp) Object.assign(pi, { band: sp.band, color: sp.color, text: sp.text });
+      });
+    });
+    S.illOrig = new Map(snap.illIds.map((iid, i) => [iid, i]));
+    S.refOrig = new Map(); snap.refIds.forEach(rids => rids.forEach((rid, i) => S.refOrig.set(rid, i)));
+    for (const ts of topo.sectors) if (ts.site === site && ts.slug === slug) ts.name = res.name;
+    const sts = mySite(), sec = sts && sts.sectors.find(x => x.slug === slug); if (sec) sec.name = res.name;
+    S.mtime = res.mtime;
+    S.savedP = snap.body; S.savedKey = snap.key;
+    if (el.banner) el.banner.replaceChildren();
+    if (res.issues && res.issues.length) toast('Attention : ' + res.issues.slice(0, 3).join(' ; '), 'warn');
+    renderList(); renderSvg();
+  } finally { S.sending = false; S.seq++; }
+}
+
+
+// bande « ? » : couleurs de repli des voies sans cotation connue (fournies par le thème)
+const unknownBand = () => topo.bands.find(b => b.key === '?') || { color: '#cccccc', text: '#000000' };
+
+
+const route = id => S.routes.find(r => r.id === id) || null;
+
+const selRoute = () => route(S.sel);
+
+const photo = () => S.photos.find(p => p.id === S.photoId) || null;
+
+
+// ----- historique -----
+const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning, routes: S.routes, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
+
+function restore(js) {
+  const d = JSON.parse(js);
+  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.warning = d.warning || ''; S.routes = d.routes; S.illustrations = d.illustrations;
+  // le fichier image d'une photo (remplacement) n'est pas annulable : on garde l'actuel
+  S.photos = d.photos.map(rp => { const cur = S.photos.find(q => q.id === rp.id); return cur ? { ...rp, file: cur.file, url: cur.url, w: cur.w, h: cur.h } : rp; });
+  S.refKey = null;
+  S.sel = S.routes.some(r => r.id === d.sel) ? d.sel : null;
+  if (!S.routes.some(r => (r.pitches || []).some(p => p.pid === S.pitchSel))) S.pitchSel = null;
+  S.selPt = null; S.hoverPt = null; S.magnet = null; closeTool();
+  if (!photo()) { S.photoId = S.photos[0] ? S.photos[0].id : null; S.refSel = null; S.align = false; S.calib = null; loadPhoto(); } else renderPhotoSel();
+  renderAll();
+}
+
+function pushHistory() {
+  S.undo.push(snap());
+  if (S.undo.length > 300) S.undo.shift();
+  S.redo = [];
+  updateStatus();
+}
+
+function undo() {
+  if (!S.undo.length) return toast('Rien à annuler');
+  S.redo.push(snap()); restore(S.undo.pop());
+}
+
+function redo() {
+  if (!S.redo.length) return toast('Rien à rétablir');
+  S.undo.push(snap()); restore(S.redo.pop());
+}
+
+function initState() {
+  S = {
+    site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file,
+    photoId: null, sel: null, selPts: [], hoverPt: null,
+    magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null,
+    // outil de la photo : select (défaut) | draw (Tracer) | belay (Relais) | erase (Gomme) ; belayPick : type posé par l'outil Relais ('' = défaut du thème)
+    mode: 'select', belayPick: '', adv: false, more: false, insHover: null, lastAdd: null, sending: false, seq: 0,
+    view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedP: null, savedKey: '',
+    // références : sélection et affichage = interface seulement ; opacité, calage, ajout/retrait = données (historique, enregistrement)
+    refOrig: new Map(), illOrig: new Map(), pitchOrig: new Map(), pitchSel: null, bw: new Map(), refSel: null, refVisible: true, refCompare: false, align: false, calib: null, refKey: null, refT: 0, ptr: null,
+    belayDefault: data.belay_default || 'relais', pitchPieces: data.pitch_pieces !== false, pitchHalo: data.pitch_halo || null, belayTypes: data.belay_types || [],
+    hideLines: false, local: null, dragHandle: false, filter: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, W: 1, H: 1,
+  };
+  // S.selPts : indices (triés) des nœuds sélectionnés de la voie sélectionnée. S.selPt (un seul nœud, ou null s'il y en a 0
+  // ou plusieurs) reste l'interface historique : l'écrire remplace la sélection par ce seul nœud.
+  Object.defineProperty(S, 'selPt', {
+    get() { return this.selPts.length === 1 ? this.selPts[0] : null; },
+    set(v) { this.selPts = v == null ? [] : [v]; },
+  });
+  try { S.magnetOn = localStorage.getItem('topo.edit.magnet') !== '0'; } catch (e) { /* stockage indisponible : actif */ }
+  try { S.adv = localStorage.getItem('topo.edit.adv') === '1'; S.more = localStorage.getItem('topo.edit.more') === '1'; } catch (e) { /* stockage indisponible : repliés */ }
+  loadFrom(data);
+  S.savedP = payload(); S.savedKey = keyOf(S.savedP);
+  AS = Autosave.create({
+    snapshot, saved: () => S.savedKey, send,
+    onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); titleOf(i.state !== 'ok'); } },
+    onConflict: msg => showConflict(msg),
+  });
+  guardLeave = Autosave.guardFor(AS, 'de ce secteur');
+  S.photoId = (() => {
+    const first = S.routes.find(r => r.line && S.photos.some(p => p.id === r.line.photo));
+    return first ? first.line.photo : (S.photos[0] && S.photos[0].id) || null;
+  })();
+
+  // ----- DOM -----
+  app = $('#app');
+}

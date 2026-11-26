@@ -1,6 +1,6 @@
 'use strict';
 /* Enregistrement automatique, commun à toutes les pages d'édition (secteur, informations du site,
-   informations du topo, apparence). Chargé après edit.js, avant les pages.
+   informations du topo, apparence). Chargé après common.js, avant les pages.
 
    Une page décrit son état par Autosave.create({ snapshot, saved, send, onState, readOnly }) :
    - snapshot() : { key, problems } — key est le texte (JSON) de ce qui serait écrit ; problems la liste des
@@ -10,7 +10,7 @@
    - saved() : la clé de ce que le serveur a déjà ;
    - send(snap, { keepalive }) : écrit snap (POST) et, en cas de succès, mémorise sa clé (jamais celle de l'état
      courant : la page a pu changer pendant l'envoi). Une erreur porte .status (409 : fichier changé ailleurs) ;
-   - onState(info) : { state, text } à afficher (voir STATUS_TEXT dans edit.js).
+   - onState(info) : { state, text } à afficher (voir STATUS_TEXT dans common.js).
 
    Règles : ~1 s après la dernière modification (10 s au plus pendant une saisie continue) ; tout de suite
    (flush) au changement de page, de voie ou d'onglet, au passage en arrière-plan et à la fermeture

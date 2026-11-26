@@ -1,0 +1,470 @@
+'use strict';
+/* Éditeur de secteur : départ commun (line.from) et grande voie (l'« échelle » des longueurs).
+   Fragment de la fermeture historique d'editorPage : ces déclarations sont de portée globale (partagées par les
+   scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initPitches(), appelée par editorPage()
+   dans l'ordre des fichiers. */
+
+// ----- départ commun (line.from) -----
+// Le tracé propre d'une voie commence au relais k d'une autre voie (line.from = { route, belay, rid }) : son premier
+// point coïncide avec ce relais ; son chemin effectif est celui de la référence jusqu'au relais, puis le tracé propre.
+// `rid` (identifiant interne de la référence, jamais écrit) fait suivre un changement de numéro ; le serveur l'ignore.
+const routeByNum = n => S.routes.find(r => String(r.num) === String(n)) || null;
+
+function fromRef(r) {
+  const f = r.line && r.line.from;
+  if (!f) return null;
+  const ref = f.rid != null ? route(f.rid) : routeByNum(f.route);
+  return ref && ref !== r && ref.line && ref.line.photo === r.line.photo ? { ref, k: f.belay } : null;
+}
+
+// tracé effectif { points, ends } (ends : relais triés, sommet en dernier) ; null si le départ commun est inutilisable
+function effLine(r, depth = 0) {
+  const l = r.line;
+  if (!l || l.points.length < 2 || depth > 8) return null;
+  if (!l.from) return { points: l.points, ends: belayEnds(l) };
+  const fr = fromRef(r), re = fr && effLine(fr.ref, depth + 1);
+  if (!re || !(fr.k >= 1 && fr.k <= re.ends.length - 1)) return null;
+  const idx = re.ends[fr.k - 1];
+  return { points: re.points.slice(0, idx).concat(l.points), ends: re.ends.slice(0, fr.k).concat(belayEnds(l).map(e => e + idx)) };
+}
+
+// rang (k) du relais de départ commun si utilisable, sinon 0 : nombre de longueurs que la voie partage avec sa référence
+const fromOff = r => (r.line && r.line.from && fromRef(r) && effLine(r) ? r.line.from.belay : 0);
+
+// longueurs attendues : celles du tracé effectif (une par relais, sommet compris)
+const nPitches = r => (r.line ? fromOff(r) + belayEnds(r.line).length : 0);
+
+function fromPoint(r) {
+  const fr = fromRef(r), re = fr && effLine(fr.ref);
+  return re && fr.k >= 1 && fr.k <= re.ends.length - 1 ? re.points[re.ends[fr.k - 1]] : null;
+}
+
+// suit les numéros et colle le premier point propre sur le relais de la référence (le serveur fait de même à l'enregistrement)
+function syncFrom() {
+  Renum.followFrom(S.routes); // numéros suivis, référence supprimée : détachée
+  for (let pass = 0; pass < 3; pass++) {
+    for (const r of S.routes) {
+      if (!r.line || !r.line.from || !r.line.points.length) continue;
+      const p = fromPoint(r), q = r.line.points[0];
+      if (p && (q[0] !== p[0] || q[1] !== p[1])) r.line.points[0] = [p[0], p[1]];
+    }
+  }
+}
+
+// la voie `o` dépend-elle de `r` (directement ou par une chaîne) ? Refusé pour éviter les cycles.
+function dependsOn(o, r, depth = 0) {
+  const fr = depth < 9 && fromRef(o);
+  return !!fr && (fr.ref === r || dependsOn(fr.ref, r, depth + 1));
+}
+
+// choix possibles : relais intermédiaires des autres voies tracées sur la photo (ceux déjà communs se trouvent chez la racine)
+function fromOptions(r) {
+  const out = [];
+  for (const o of S.routes) {
+    if (o === r || !o.line || o.line.photo !== S.photoId || o.line.points.length < 2 || dependsOn(o, r)) continue;
+    const e = effLine(o);
+    if (!e) continue;
+    for (let k = fromOff(o) + 1; k <= e.ends.length - 1; k++) out.push({ value: o.id + '|' + k, label: `relais ${k} de la voie ${o.num}` });
+  }
+  return out;
+}
+
+// choisit (ou retire, val vide) le départ commun de la voie choisie
+function chooseFrom(r, val) {
+  pushHistory(); S.typing = false;
+  if (!val) {
+    if (r.line) r.line.from = null;
+    renderForm(); renderSvg(); renderList(); updateStatus();
+    return toast('Départ commun retiré : le tracé part de son premier point');
+  }
+  const [rid, k] = val.split('|'), ref = route(+rid);
+  if (!ref) return;
+  if (!r.line) r.line = { photo: S.photoId, points: [], belays: [], nodes: [], top: '', label: null, grade_pos: null };
+  const l = r.line;
+  l.from = { route: ref.num, belay: +k, rid: ref.id };
+  const p = fromPoint(r);
+  if (!p) { l.from = null; return toast('Ce relais n\'existe pas', 'warn'); }
+  let dropped = 0;
+  if (!l.points.length) l.points.push([p[0], p[1]]);
+  else {
+    // le point propre le plus proche du relais, s'il en est tout près, marque la fin de la partie commune : ce qui précède est retiré
+    let j = -1, best = 0.04 * S.W;
+    l.points.forEach((q, i) => { const d = Math.hypot((q[0] - p[0]) * S.W, (q[1] - p[1]) * S.H); if (d < best) { best = d; j = i; } });
+    if (j > 0) {
+      dropped = j;
+      l.points.splice(0, j);
+      l.belays = (l.belays || []).filter(b => b.at > j).map(b => ({ ...b, at: b.at - j }));
+      l.nodes = (l.nodes || []).filter(n => n.at >= j).map(n => (n.at === j ? { ...n, at: 0, type: 'corner', in: null } : { ...n, at: n.at - j })); // le nouveau premier point n'a plus de poignée d'entrée
+      S.selPt = null; S.selPts = [];
+    }
+    l.points[0] = [p[0], p[1]];
+  }
+  renderForm(); renderSvg(); renderList(); updateStatus();
+  toast(`Départ commun : relais ${k} de la voie ${ref.num}` + (dropped ? ` (${dropped} point${dropped > 1 ? 's' : ''} de la partie commune retiré${dropped > 1 ? 's' : ''})` : ''));
+}
+
+// chemin dessiné de la voie `r` du pied jusqu'à son relais effectif k : segments de la référence (récursif), null si inconnu
+function commonSegs(r, k, depth = 0) {
+  if (depth > 8 || !r.line) return null;
+  const f = r.line.from, off = f ? fromOff(r) : 0;
+  if (f && !off) return null;
+  if (f && k <= off) return commonSegs(fromRef(r).ref, k, depth + 1);
+  const own = freshSegs(r), at = belayEnds(r.line)[k - off - 1];
+  if (!own || at == null || !own.every(q => q.to !== undefined)) return null;
+  const pre = off ? commonSegs(fromRef(r).ref, off, depth + 1) : [];
+  return pre ? pre.concat(own.filter(q => q.to <= at)) : null;
+}
+
+
+// ----- grande voie : l'« échelle » des longueurs -----
+// La longueur i s'étend du relais i-1 (ou du pied) au relais i (le dernier relais est le sommet) : le lien avec le tracé
+// est implicite, par l'ordre (relais triés par position le long du tracé). Même règle que model.Line.PitchEnds.
+function belayEnds(l) {
+  if (!l || l.points.length < 2) return [];
+  const last = l.points.length - 1, seen = new Set(), ends = [];
+  for (const b of l.belays || []) if (b.at > 0 && b.at < last && !seen.has(b.at)) { seen.add(b.at); ends.push(b.at); }
+  return ends.sort((a, b) => a - b).concat(last);
+}
+
+const pitchFilled = pi => !!(pi.length || pi.bolts || (pi.name || '').trim() || (pi.description || '').trim());
+
+const newPitch = (grade, c) => ({ pid: uid++, grade, length: 0, bolts: 0, name: '', description: '', band: c && c.band, color: c && c.color, text: c && c.text });
+
+function ensureGrade(pi) {
+  if (!pi.grade) return;
+  fetchGrade(pi.grade).then(info => {
+    Object.assign(pi, { band: info.band, color: info.color, text: info.text });
+    const b = el.form.querySelector('.bwcard[data-pid="' + pi.pid + '"] .gradebadge'); if (b) b.style.background = info.color;
+    renderSvg(); syncCalc();
+  }).catch(() => { /* ignoré */ });
+}
+
+// valeurs calculées : cotation maximale des longueurs, somme des mètres (jamais écrites sans « Utiliser »)
+function calcOf(r) {
+  const list = r.pitches || [];
+  let best = null;
+  for (const pi of list) {
+    const c = grades.get(pi.grade);
+    if (c && c.rank !== undefined && c.rank >= 0 && (!best || c.rank > best.rank)) best = { grade: pi.grade, rank: c.rank };
+  }
+  return { grade: best ? best.grade : '', length: list.reduce((a, p) => a + (p.length || 0), 0), unknown: list.filter(pi => pi.grade && (grades.get(pi.grade) || {}).rank === undefined) };
+}
+
+// cotation effective : celle de la voie, à défaut le maximum des longueurs (jamais écrite sans « Utiliser »)
+function effGrade(r) { return r.grade || (r.pitches && r.pitches.length ? calcOf(r).grade : ''); }
+
+// la couleur d'une grande voie sans cotation propre suit ses longueurs : rafraîchit liste et photo si elle change
+function syncEffColor(r) {
+  if (r.grade) return;
+  const old = r.color;
+  applyGrade(r);
+  if (r.color !== old) { renderList(); renderSvg(); }
+}
+
+function syncCalc() {
+  const box = el.calc, r = selRoute();
+  if (!box || !box.isConnected || !r) return;
+  const list = r.pitches || [];
+  const cc = calcOf(r);
+  syncEffColor(r);
+  if (cc.unknown.length) { // rangs pas encore connus : on les demande, puis on recalcule
+    Promise.all(cc.unknown.map(pi => fetchGrade(pi.grade).catch(() => null))).then(() => { if (selRoute() === r && !calcOf(r).unknown.some(pi => grades.get(pi.grade) === undefined)) syncCalc(); });
+  }
+  const parts = [];
+  if (list.length >= 2 && cc.grade && cc.grade !== r.grade) parts.push(h('span', { class: 'calcitem' }, `${cc.grade} (max des longueurs)`,
+    h('button', { class: 'btn sm', id: 'f-use-grade', type: 'button', onclick: () => useCalc(r, 'grade') }, 'Utiliser')));
+  if (list.length >= 2 && cc.length > 0 && cc.length !== (r.length || 0)) parts.push(h('span', { class: 'calcitem' }, `Σ ${cc.length} m`,
+    h('button', { class: 'btn sm', id: 'f-use-length', type: 'button', onclick: () => useCalc(r, 'length') }, 'Utiliser')));
+  box.replaceChildren(...parts);
+  box.hidden = !parts.length;
+}
+
+function useCalc(r, what) {
+  const cc = calcOf(r);
+  pushHistory(); S.typing = false;
+  if (what === 'grade' && cc.grade) {
+    r.grade = cc.grade; applyGrade(r);
+    const g = $('#f-grade'); if (g) g.value = r.grade;
+    fetchGrade(r.grade).then(() => { applyGrade(r); renderList(); renderSvg(); renderForm(); }).catch(() => { /* ignoré */ });
+  }
+  if (what === 'length') { r.length = cc.length; const f = $('#f-length'); if (f) f.value = r.length; }
+  renderList(); renderSvg(); updateStatus(); syncCalc();
+}
+
+function bigwallSummary(r) {
+  const list = r.pitches || [], n = nPitches(r);
+  return list.length ? `Grande voie · ${list.length} longueur${list.length > 1 ? 's' : ''}` + (r.line && n !== list.length ? ' ⚠' : '') : 'Grande voie';
+}
+
+function pitchBanner(r) {
+  const list = r.pitches || [], l = r.line, n = nPitches(r);
+  if (!l || n === 0 || list.length === n || (!list.length && n < 2)) return null;
+  const few = list.length < n, d = Math.abs(n - list.length);
+  return h('div', { class: 'bwbanner', role: 'status', id: 'f-bw-banner' },
+    h('p', null, `${list.length} longueur${list.length > 1 ? 's' : ''} pour ${n} relais sur le tracé (sommet compris) : il faut une longueur par relais.`),
+    h('button', { class: 'btn sm', id: 'f-bw-fix', type: 'button', onclick: () => few ? addMissingPitches(r) : removeExtraPitches(r) },
+      few ? 'Ajouter les longueurs manquantes' : 'Retirer les longueurs en trop'),
+    h('span', { class: 'note' }, few ? `Ajoute ${d} longueur${d > 1 ? 's' : ''} en haut, ou placez les relais avec l'outil Relais.` : `Retire ${d} longueur${d > 1 ? 's' : ''} en haut, ou ajoutez des relais au tracé.`));
+}
+
+// « Départ commun » : la voie part du relais k d'une autre voie tracée sur la même photo
+function fromBox(r) {
+  const opts = fromOptions(r), f = r.line && r.line.from, fr = f && fromRef(r), ok = !!(fr && effLine(r));
+  const cur = f ? (fr ? fr.ref.id : (f.rid != null ? f.rid : '?')) + '|' + f.belay : '';
+  if (f && !opts.some(o => o.value === cur)) opts.unshift({ value: cur, label: `relais ${f.belay} de la voie ${f.route}` });
+  if (!f && !opts.length) return null; // rien à proposer sur cette photo
+  const sel = h('select', { id: 'f-from', 'aria-label': 'Départ commun', onchange: ev => chooseFrom(r, ev.target.value) },
+    h('option', { value: '' }, 'Aucun'), opts.map(o => h('option', { value: o.value }, o.label)));
+  sel.value = cur;
+  return h('div', { class: 'frombox' + (f && !ok ? ' bad' : '') },
+    h('label', null, 'Départ commun', sel),
+    f && !ok ? h('p', { class: 'note warn', id: 'f-from-bad' }, 'La voie de référence ou son relais n\'existe plus : le tracé n\'est pas raccordé.')
+      : f ? h('p', { class: 'note', id: 'f-from-note' }, `Le tracé propre part du relais ${f.belay} de la voie ${fr.ref.num} ; la partie commune est dessinée par cette voie (pointillé sur la photo). Décrivez toutes les longueurs, la commune comprise.`)
+        : h('p', { class: 'note' }, 'Plusieurs voies qui partent du même relais : choisissez-le ici plutôt que de retracer la longueur commune.'));
+}
+
+function bigwall(r) {
+  const list = r.pitches || (r.pitches = []), l = r.line, P = list.length;
+  const ends = belayEnds(l), last = l && l.points.length - 1, off = fromOff(r), fr = off ? fromRef(r) : null;
+  const open = S.bw.has(r.id) ? S.bw.get(r.id) : P >= 2 || !!(l && l.from);
+  const ladder = h('div', { class: 'ladder', id: 'f-ladder' });
+  const relayRow = k => { // relais qui termine la longueur k (du bas vers le haut)
+    if (k < off) return h('div', { class: 'bwrelay common' }, h('span', { class: 'bwrl' }, 'Relais ' + (k + 1)), h('span', { class: 'note' }, 'commun avec la voie ' + fr.ref.num));
+    if (!l || l.points.length < 2) return h('div', { class: 'bwrelay none' }, h('span', { class: 'note' }, k === P - 1 ? 'Sommet' : 'Relais'));
+    if (k - off >= ends.length) {
+      return h('div', { class: 'bwrelay missing' }, h('span', { class: 'note' }, 'Relais à placer sur le tracé'),
+        h('button', { class: 'btn sm', type: 'button', onclick: () => { setMode('belay'); toast('Outil Relais : cliquez sur le tracé pour poser le relais'); } }, 'Outil Relais'));
+    }
+    const at = ends[k - off], top = at === last;
+    const cur = (belayAt(l, at) || '');
+    const icon = sv('svg', { class: 'belayicon', width: 22, height: 22, viewBox: '0 0 22 22', 'aria-hidden': 'true' }, belaySymbol(cur || S.belayDefault, 1, 1, 20));
+    const sel = h('select', { class: 'f-bw-relay', 'aria-label': top ? 'Type du relais du sommet' : 'Type du relais ' + (k + 1),
+      onchange: ev => { field(() => setBelayType(l, at, ev.target.value)); icon.replaceChildren(belaySymbol(ev.target.value || S.belayDefault, 1, 1, 20)); } },
+      h('option', { value: '' }, 'Par défaut (' + belayLabel(S.belayDefault) + ')'), S.belayTypes.map(b => h('option', { value: b.id, selected: b.id === cur }, b.label)));
+    sel.value = cur;
+    return h('div', { class: 'bwrelay' + (top ? ' summit' : '') }, icon, h('span', { class: 'bwrl' }, top ? 'Sommet' : 'Relais ' + (k + 1)), sel);
+  };
+  const card = (pi, i) => {
+    const badge = h('span', { class: 'gradebadge', style: { background: pi.color || unknownBand().color } });
+    const mark = bad => { gin.classList.toggle('bad', !!bad); gin.title = bad ? 'Cotation illisible pour ce système de cotation' : ''; };
+    const gin = h('input', { type: 'text', class: 'f-pitch-grade', value: pi.grade, maxlength: 20, 'aria-label': `Cotation de la longueur ${i + 1}`,
+      oninput: async ev => {
+        field(() => { pi.grade = ev.target.value.trim(); const c = grades.get(pi.grade); if (c) Object.assign(pi, { band: c.band, color: c.color, text: c.text }); badge.style.background = pi.color || unknownBand().color; });
+        syncCalc();
+        const asked = pi.grade;
+        mark(!asked);
+        if (!asked) return;
+        try {
+          const info = await fetchGrade(asked);
+          if (pi.grade !== asked) return; // saisie plus récente
+          Object.assign(pi, { band: info.band, color: info.color, text: info.text });
+          badge.style.background = info.color; mark(info.valid === false); syncCalc();
+        } catch (e) { /* ignoré */ }
+      } });
+    mark(!pi.grade);
+    // champ numérique suivi de son unité (« m », « dég. ») : lisible même rempli
+    const num = (cls, label, ph, prop, max) => h('label', { class: 'bwnum', title: label },
+      h('input', { type: 'number', class: cls, min: 0, max, step: 1, value: pi[prop] || '', 'aria-label': `${label} de la longueur ${i + 1}`,
+        oninput: ev => { field(() => { pi[prop] = Math.max(0, parseInt(ev.target.value, 10) || 0); }); syncCalc(); } }),
+      h('span', { class: 'unit', 'aria-hidden': 'true' }, ph));
+    const desc = h('input', { type: 'text', class: 'f-pitch-desc', value: pi.description || '', maxlength: 200, placeholder: 'Description courte (Markdown)', 'aria-label': `Description de la longueur ${i + 1}`,
+      oninput: ev => field(() => { pi.description = ev.target.value; }) });
+    const pname = h('input', { type: 'text', class: 'f-pitch-name', value: pi.name || '', maxlength: 60, placeholder: 'Ex. : Le pilier', 'aria-label': `Nom de la longueur ${i + 1}`,
+      oninput: ev => field(() => { pi.name = ev.target.value; }) });
+    return h('div', { class: 'bwcard' + (i < off ? ' common' : '') + (S.pitchSel === pi.pid ? ' sel' : ''), 'data-pid': pi.pid, 'data-n': i + 1, 'data-pitch': i, tabindex: -1,
+      onfocusin: () => { if (S.pitchSel !== pi.pid) selectPitch(pi.pid); }, onclick: () => { if (S.pitchSel !== pi.pid) selectPitch(pi.pid); } },
+      h('div', { class: 'bwline' },
+        P > 1 ? sortHandle('la longueur ' + (i + 1)) : null,
+        h('span', { class: 'pitchn' }, 'L' + (i + 1)),
+        h('span', { class: 'pitchg' }, badge, gin),
+        num('f-pitch-len', 'Mètres', 'm', 'length', 5000),
+        num('f-pitch-bolts', 'Dégaines', 'dég.', 'bolts', 200),
+        h('button', { class: 'btn sm icon danger', type: 'button', title: 'Retirer cette longueur', 'aria-label': 'Retirer la longueur ' + (i + 1), onclick: ev => { ev.stopPropagation(); removePitch(r, i); } }, '×')),
+      i < off ? h('div', { class: 'bwcommon', title: 'Cette longueur est dessinée par la voie ' + fr.ref.num + ' ; sa cotation reste modifiable ici.' }, 'commune avec la voie ' + fr.ref.num) : null,
+      h('div', { class: 'bwtext' }, pname, desc));
+  };
+  for (let i = P - 1; i >= 0; i--) { ladder.append(relayRow(i), card(list[i], i)); }
+  if (P) ladder.append(h('div', { class: 'bwfoot note' }, 'Pied de la voie'));
+  if (P > 1) {
+    sortable(ladder, { itemSel: '.bwcard', key: e => e.dataset.pid, label: e => 'Longueur ' + e.dataset.n, undo: false, enabled: () => true,
+      onMove: (from, to) => movePitchTo(r, P - 1 - from, P - 1 - to) });
+  }
+  const total = list.reduce((a, p) => a + (p.length || 0), 0);
+  const det = h('details', { class: 'more bigwall', id: 'f-bigwall', open: open || null, ontoggle: ev => { S.bw.set(r.id, ev.target.open); } },
+    h('summary', null, bigwallSummary(r), total && P > 1 ? h('span', { class: 'muted' }, `Σ ${total} m`) : null),
+    fromBox(r),
+    pitchBanner(r),
+    P ? ladder : h('p', { class: 'note' }, 'Voie d\'une seule longueur. Pour une grande voie, ajoutez ses longueurs : une par relais, du pied vers le sommet.'),
+    h('div', { class: 'bwactions' }, h('button', { class: 'btn sm', id: 'f-pitch-add', type: 'button', onclick: () => addPitch(r) }, P ? '+ Longueur' : '+ Décrire les longueurs')));
+  return det;
+}
+
+function selectPitch(pid, o) {
+  S.pitchSel = pid;
+  for (const c of el.form.querySelectorAll('.bwcard')) c.classList.toggle('sel', +c.dataset.pid === pid);
+  renderSvg();
+  if (o && o.scroll) {
+    const r = selRoute(), det = $('#f-bigwall');
+    if (det && !det.open) { det.open = true; S.bw.set(r.id, true); }
+    const c = el.form.querySelector('.bwcard[data-pid="' + pid + '"]');
+    if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+// clic sur un morceau du tracé de la voie choisie : sélectionne la longueur correspondante
+function pickPitchAt(d) {
+  const r = selRoute();
+  if (!r || !r.line || (r.pitches || []).length < 2) return;
+  const [x, y] = toNorm(d.ev);
+  segsOf(r).then(segs => {
+    if (!segs || selRoute() !== r) return;
+    const hit = nearestOnCurve(segs, x * S.W, y * S.H);
+    if (!hit || hit.dist * S.view.s > 24) return;
+    const to = segs[hit.k].to, i = belayEnds(r.line).findIndex(e => to <= e) + fromOff(r);
+    if (i >= fromOff(r) && i < r.pitches.length) selectPitch(r.pitches[i].pid, { scroll: true });
+  });
+}
+
+// chemin du morceau sélectionné (et centres des étiquettes « L1 »… de la voie choisie)
+function pitchGeom(r) {
+  const l = r.line, list = r.pitches || [];
+  if (!l || l.points.length < 2 || list.length < 2) return null;
+  const ends = belayEnds(l), segs = freshSegs(r), off = fromOff(r);
+  const fr = off ? fromRef(r) : null, refPg = fr ? pitchGeom(fr.ref) : null;
+  const out = list.map((pi, i) => {
+    if (i < off) { // longueur commune : géométrie de la référence (pour le surlignage), jamais redessinée
+      const x = refPg && refPg[i];
+      return x ? { pid: pi.pid, n: i + 1, d: x.d, mid: x.mid, color: pi.color, common: true } : null;
+    }
+    if (i - off >= ends.length) return null;
+    const a = i - off ? ends[i - off - 1] : 0, b = ends[i - off];
+    const sub = segs && segs.every(q => q.to !== undefined) ? segs.filter(q => q.from >= a && q.to <= b) : null;
+    let d, mid;
+    if (sub && sub.length) {
+      d = sub.map((q, j) => (j ? '' : `M${q.p0[0] * S.W} ${q.p0[1] * S.H} `) + `C${q.c1[0] * S.W} ${q.c1[1] * S.H} ${q.c2[0] * S.W} ${q.c2[1] * S.H} ${q.p1[0] * S.W} ${q.p1[1] * S.H}`).join(' ');
+      const q = sub[sub.length >> 1], t = sub.length % 2 ? 0.5 : 0, u = 1 - t, A = u * u * u, B = 3 * u * u * t, C = 3 * u * t * t, D = t * t * t;
+      mid = [(A * q.p0[0] + B * q.c1[0] + C * q.c2[0] + D * q.p1[0]) * S.W, (A * q.p0[1] + B * q.c1[1] + C * q.c2[1] + D * q.p1[1]) * S.H];
+    } else {
+      const pts = l.points.slice(a, b + 1);
+      d = 'M' + pts.map(p => `${p[0] * S.W} ${p[1] * S.H}`).join(' L');
+      const m = pts[pts.length >> 1]; mid = [m[0] * S.W, m[1] * S.H];
+    }
+    return { pid: pi.pid, n: i + 1, d, mid, color: pi.color };
+  });
+  return out;
+}
+
+function addPitch(r) {
+  pushHistory();
+  const list = r.pitches || (r.pitches = []);
+  const g = (list.length ? list[list.length - 1].grade : r.grade) || '?';
+  const pi = newPitch(g, grades.get(g));
+  list.push(pi);
+  S.pitchSel = pi.pid; S.bw.set(r.id, true);
+  renderForm(); renderSvg(); updateStatus(); ensureGrade(pi);
+  const c = el.form.querySelector('.bwcard[data-pid="' + pi.pid + '"] .f-pitch-grade'); if (c) { c.focus(); c.select(); }
+  const l = r.line, n = nPitches(r);
+  if (l && l.points.length >= 2 && list.length > n) {
+    toast(`Longueur L${list.length} ajoutée : placez son relais sur le tracé (outil Relais).`, '', { label: 'Ajouter le relais', onclick: () => addBelayForPitch(r) });
+  }
+}
+
+// pose un relais au milieu du dernier morceau du tracé (celui de la longueur du haut)
+async function addBelayForPitch(r) {
+  const l = r.line; if (!l || l.points.length < 2) return;
+  const segs = await segsOf(r);
+  if (!segs || selRoute() !== r || r.line !== l) return;
+  const ends = belayEnds(l), a = ends.length > 1 ? ends[ends.length - 2] : 0;
+  const k = segs.findIndex(q => q.from >= a && q.to <= l.points.length - 1);
+  if (k < 0) return;
+  const sub = segs.map((q, i) => [q, i]).filter(([q]) => q.from >= a);
+  const [, kk] = sub[sub.length >> 1];
+  pushHistory();
+  insertOnCurve(r, segs, { k: kk, t: 0.5, dist: 0 });
+  const at = S.selPt;
+  if (at != null && at > 0 && at < l.points.length - 1) l.belays = [...l.belays, { at, type: '' }].sort((p, q) => p.at - q.at);
+  renderSvg(); renderForm(); updateStatus(); toast('Relais ajouté au tracé');
+}
+
+function addMissingPitches(r) {
+  const list = r.pitches || (r.pitches = []), n = nPitches(r);
+  if (list.length >= n) return;
+  pushHistory();
+  const g = (list.length ? list[list.length - 1].grade : r.grade) || '?';
+  const added = [];
+  while (list.length < n) { const pi = newPitch(g, grades.get(g)); list.push(pi); added.push(pi); }
+  S.bw.set(r.id, true); S.pitchSel = added[added.length - 1].pid;
+  renderForm(); renderSvg(); updateStatus(); added.forEach(ensureGrade);
+}
+
+async function removeExtraPitches(r) {
+  const list = r.pitches || [], n = nPitches(r);
+  if (list.length <= n) return;
+  const extra = list.slice(n);
+  if (extra.some(pitchFilled)) {
+    const ok = await dialog({ title: 'Retirer des longueurs ?', confirm: 'Retirer', danger: true,
+      body: [h('p', null, `${extra.length} longueur${extra.length > 1 ? 's' : ''} en haut ${extra.length > 1 ? 'seront retirées' : 'sera retirée'}, avec ${extra.length > 1 ? 'leurs' : 'sa'} saisie (mètres, dégaines, description).`),
+        h('p', { class: 'note' }, 'Ctrl+Z permet de revenir en arrière.')] });
+    if (!ok) return;
+  }
+  pushHistory();
+  r.pitches.splice(n);
+  if (!r.pitches.some(p => p.pid === S.pitchSel)) S.pitchSel = null;
+  renderForm(); renderSvg(); updateStatus();
+}
+
+function movePitchTo(r, from, to) {
+  const list = r.pitches;
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return;
+  pushHistory(); list.splice(to, 0, list.splice(from, 1)[0]);
+  renderForm(); renderSvg(); updateStatus();
+}
+
+async function removePitch(r, i) {
+  const pi = r.pitches[i];
+  if (pitchFilled(pi)) {
+    const ok = await dialog({ title: `Retirer la longueur L${i + 1} ?`, confirm: 'Retirer', danger: true,
+      body: [h('p', null, 'Sa saisie (mètres, dégaines, description) sera perdue.'), h('p', { class: 'note' }, 'Ctrl+Z permet de revenir en arrière.')] });
+    if (!ok) return;
+  }
+  pushHistory(); r.pitches.splice(i, 1);
+  if (S.pitchSel === pi.pid) S.pitchSel = null;
+  renderForm(); renderSvg(); updateStatus();
+}
+
+
+// ----- section Photos : vignettes, ajout ; réglages de la photo affichée (légende, crédit, ordre, retrait, remplacement) -----
+function renderPhotosPanel() {
+  const n = S.photos.length, p = photo();
+  const wasOpen = !!(el.photosBody.querySelector('.photoopts') || {}).open;
+  const thumbs = h('div', { class: 'thumbs' },
+    ...S.photos.map((q, i) => h('div', { class: 'thumbitem', 'data-photo': q.id },
+      h('button', { class: 'thumbbtn big' + (q.id === S.photoId ? ' cur' : ''), 'data-photo': q.id, type: 'button', 'aria-pressed': String(q.id === S.photoId),
+        title: q.caption || 'Photo ' + (i + 1), 'aria-label': 'Afficher la photo ' + (i + 1) + (q.caption ? ' : ' + q.caption : ''), onclick: () => { if (q.id !== S.photoId) setPhoto(q.id); } },
+      h('img', { src: q.url, alt: '' }), h('span', { class: 'thumbn', 'aria-hidden': 'true' }, String(i + 1))),
+      n > 1 ? sortHandle('la photo ' + (i + 1), 'x') : null)),
+    h('button', { class: 'thumbadd', id: 'f-photo-add', type: 'button', title: 'Ajouter une photo (ou la déposer n\'importe où sur la page)', 'aria-label': 'Ajouter une photo', onclick: () => el.upload.click() },
+      h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), h('span', { class: 'lb' }, 'Ajouter')));
+  sortable(thumbs, { itemSel: '.thumbitem', axis: 'x', undo: false, key: e => e.dataset.photo,
+    label: e => 'Photo ' + (S.photos.findIndex(q => q.id === e.dataset.photo) + 1), enabled: () => n > 1, onMove: (from, to) => movePhotoTo(from, to, true) });
+  let item = null;
+  if (p) {
+    const i = S.photos.indexOf(p), used = S.routes.filter(r => r.line && r.line.photo === p.id).length;
+    item = h('details', { class: 'photoopts', open: wasOpen || null }, h('summary', null, 'Réglages de la photo ' + (i + 1)),
+      h('div', { class: 'item cur', 'data-photo': p.id },
+        h('div', { class: 'itemhead' },
+          h('div', { class: 'iteminfo' }, h('strong', null, `Photo ${i + 1}`), h('span', { class: 'muted' }, `${p.w}×${p.h} · ${used} tracé${used > 1 ? 's' : ''}`)),
+          h('div', { class: 'itemtools' },
+            h('button', { class: 'btn sm icon f-photo-up', title: 'Monter', 'aria-label': 'Monter la photo ' + (i + 1), disabled: i === 0, onclick: () => movePhoto(i, -1) }, '↑'),
+            h('button', { class: 'btn sm icon f-photo-down', title: 'Descendre', 'aria-label': 'Descendre la photo ' + (i + 1), disabled: i === n - 1, onclick: () => movePhoto(i, 1) }, '↓'),
+            h('button', { class: 'btn sm icon danger f-photo-del', title: 'Retirer la photo du secteur (le fichier image est conservé)', 'aria-label': 'Retirer la photo ' + (i + 1), onclick: () => deletePhoto(p.id) }, '×'))),
+        h('input', { type: 'text', class: 'f-photo-caption', placeholder: 'Légende', maxlength: 500, 'aria-label': 'Légende de la photo ' + (i + 1), value: p.caption || '',
+          oninput: ev => field(() => { p.caption = ev.target.value; renderPhotoSel(); }) }),
+        h('input', { type: 'text', class: 'f-photo-credit', placeholder: 'Crédit (auteur de la photo)', maxlength: 200, 'aria-label': 'Crédit de la photo ' + (i + 1), value: p.credit || '',
+          oninput: ev => field(() => { p.credit = ev.target.value; }) }),
+        h('div', { class: 'itemfoot' },
+          h('label', { class: 'inline' }, h('input', { type: 'checkbox', class: 'f-photo-notitle', checked: !!p.no_title, onchange: ev => field(() => { p.no_title = ev.target.checked; }) }), 'Titre déjà dans la photo'),
+          h('button', { class: 'btn sm f-photo-replace', title: 'Remplacer l\'image en gardant les tracés et les références', onclick: () => { S.replaceId = p.id; el.replaceFile.click(); } }, 'Remplacer l\'image…'))));
+  }
+  el.photosBody.replaceChildren(thumbs, ...(n ? [] : [h('p', { class: 'note' }, 'Aucune photo : ajoutez-en une, ou déposez-la sur la page.')]), item);
+}
