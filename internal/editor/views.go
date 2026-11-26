@@ -307,28 +307,6 @@ func (s *Server) invalidateAll() {
 // Raccourcis du topo autonome (tests, anciennes routes).
 func (s *Server) soleView() *topoView { return s.view(s.soleKey) }
 
-func (s *Server) loadTopo() (*model.Topo, *theme.Theme, error) {
-	if !s.standalone {
-		return nil, nil, errors.New("bibliothèque : précisez le topo")
-	}
-	return s.loadView(s.soleView())
-}
-
-func (s *Server) invalidateLoad() { s.invalidateAll() }
-
-func (s *Server) themeText() (theme.Text, error) {
-	v := s.soleView()
-	if t, ok := v.themeText(); ok {
-		return t, nil
-	}
-	_, th, err := s.loadView(v)
-	if err != nil {
-		return theme.Text{}, err
-	}
-	v.setThemeText(th.Text)
-	return th.Text, nil
-}
-
 // ---- portée d'une requête ----
 
 // scope est ce qu'une requête de l'API voit : un topo (sa vue) et les dossiers où
@@ -918,9 +896,6 @@ const reloadSnippet = `<script src="/_reload.js"></script>`
 func reloadSnippetFor(prefix string) string {
 	return `<script src="` + prefix + `/_reload.js"></script>`
 }
-
-// reloadScript : script du topo autonome (voir reloadScriptFor).
-func (s *Server) reloadScript() string { return s.reloadScriptFor(s.soleKey) }
 
 // reloadScriptFor : EventSource vers l'aperçu (même origine) et lien « ✎ Éditer » vers
 // l'éditeur, qui est sur un autre port. Le lien ouvre ce qu'affiche la page :

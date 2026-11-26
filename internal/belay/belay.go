@@ -58,11 +58,6 @@ func Valid(id string) bool {
 	return slices.ContainsFunc(types, func(t Type) bool { return t.ID == id })
 }
 
-// Index renvoie le rang canonique de id (-1 si inconnu).
-func Index(id string) int {
-	return slices.IndexFunc(types, func(t Type) bool { return t.ID == id })
-}
-
 // Label renvoie le libellé de légende de id (français pour « fr », anglais sinon).
 func Label(id, lang string) string {
 	for _, t := range types {

@@ -97,11 +97,6 @@ routes:
 `, n)
 }
 
-// CreateSector crée sectors/NN-slug.yaml dans le dossier du topo hérité : voir CreateSectorIn.
-func CreateSector(topoDir, name string, example bool) (string, error) {
-	return CreateSectorIn(topoDir, name, example)
-}
-
 // CreateSectorIn crée sectors/NN-slug.yaml dans siteDir (le dossier du site, ou
 // celui du topo hérité ; NN : plus grand numéro existant + 1) et renvoie son
 // chemin relatif à siteDir (« sectors/NN-slug.yaml »). Refuse un nom dont
@@ -190,12 +185,6 @@ func TrashSector(topoDir, rel string) (string, error) {
 		_ = root.Rename(rel+".bak", dst+".bak") // la sauvegarde suit, si possible
 	}
 	return dst, nil
-}
-
-// SaveTopoOrder écrit `sectors:` de topo.yaml d'un topo hérité : voir SaveOrder.
-func SaveTopoOrder(topoDir string, files []string, modTimeNano int64) (int64, error) {
-	return saveOrder(filepath.Join(topoDir, "topo.yaml"), topoDir, "sectors", files, modTimeNano,
-		func(b []byte) error { return strictUnmarshal(b, &Topo{}) })
 }
 
 // SaveSiteOrder écrit `sectors:` du fichier de métadonnées du site (site.yaml,

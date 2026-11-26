@@ -131,13 +131,6 @@ type Overridden struct {
 	Pitches []string `json:"pitches"`
 }
 
-// ReadOverridden liste les clés écrites dans file (absent : rien). Le fichier est lu
-// par os.Root (aucun lien sortant n'est suivi).
-func ReadOverridden(file string) (Overridden, error) {
-	o, _, err := ReadOverriddenAt(file)
-	return o, err
-}
-
 // ReadOverriddenAt est ReadOverridden et renvoie la date de modification (ns) du
 // contenu lu (relevée avant la lecture et vérifiée après) ; 0 si le fichier est absent.
 func ReadOverriddenAt(file string) (Overridden, int64, error) {

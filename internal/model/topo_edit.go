@@ -326,25 +326,6 @@ func (e *TopoEdit) validate() error {
 	return nil
 }
 
-// SaveTopo réécrit topo.yaml à partir de e, en éditant l'arbre yaml.v3 : champs
-// non touchés (theme, sectors, intro…), commentaires et ordre des clés sont
-// conservés ; une clé réglée à vide ou à sa valeur par défaut est retirée ; une
-// valeur inchangée n'est pas réécrite. Mêmes règles que le chargement (dates,
-// langue, système de cotation, papier, images confinées au dossier du topo).
-//
-// Si e.Intro est fourni, le Markdown est écrit dans le fichier désigné par
-// `intro:` (intro.md, ou un nom libre dérivé, créé avec la clé si absente), par
-// safefs : atomique, avec .bak, aucun lien suivi (un fichier d'introduction qui
-// est un lien symbolique est refusé). Rien n'est écrit tant que tout n'est pas
-// valide.
-//
-// Si modTimeNano != 0, topo.yaml doit avoir cette date de modification (sinon
-// ErrConflict). Renvoie la nouvelle date de modification de topo.yaml (ns).
-func SaveTopo(topoDir string, e TopoEdit, modTimeNano int64) (int64, error) {
-	mt, _, err := SaveTopoAt(topoDir, e, modTimeNano)
-	return mt, err
-}
-
 // SaveTopoAt est SaveTopo et renvoie aussi la date de l'introduction après
 // l'opération (celle de l'écriture ; 0 si elle n'a pas été touchée : le client garde alors la sienne).
 func SaveTopoAt(topoDir string, e TopoEdit, modTimeNano int64) (int64, int64, error) {

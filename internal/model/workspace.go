@@ -73,13 +73,6 @@ func virtualLibrary(t *Topo) *Library {
 	return l
 }
 
-// Check vérifie tout l'espace de travail : Topo.Check pour un topo autonome,
-// Library.Check pour une bibliothèque.
-func (w *Workspace) Check() []Issue { return w.Library.Check() }
-
-// Reload relit le disque (après une écriture).
-func (w *Workspace) Reload() (*Workspace, error) { return OpenWorkspace(w.Dir) }
-
 // CreateSite crée un site (dossier + site.yaml + premier secteur). Topo autonome :
 // sites/<slug> du topo (hérité : refusé, « topo migrate » d'abord) ; ne touche pas à `sites:`.
 func (w *Workspace) CreateSite(name, firstSector string, example bool) (slug, sectorRel string, err error) {
@@ -98,27 +91,6 @@ func (w *Workspace) DeleteSite(slug string) (string, error) {
 		return DeleteSite(w.Library.Topos[0].Topo, slug, 0)
 	}
 	return w.Library.DeleteSite(slug)
-}
-
-// RenameSite change le nom affiché d'un site (pas son dossier). Un site implicite
-// d'un topo hérité porte le titre du topo : refusé.
-func (w *Workspace) RenameSite(slug, name string, modTimeNano int64) (int64, error) {
-	if w.Standalone {
-		t := w.Library.Topos[0].Topo
-		st := t.Site(slug)
-		switch {
-		case st == nil:
-			return 0, invalidf("site %q inconnu", slug)
-		case st.Implicit:
-			return 0, invalidf("le site implicite d'un topo hérité porte le titre du topo")
-		}
-	}
-	l := w.Library
-	if w.Standalone {
-		// même fichier, même code : sites/<slug>/site.yaml du topo
-		l = &Library{Dir: w.Dir}
-	}
-	return l.RenameSite(slug, name, modTimeNano)
 }
 
 // RenameTopo change le titre du topo (pas son dossier).

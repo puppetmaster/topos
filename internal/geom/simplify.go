@@ -97,8 +97,6 @@ func newPolyGrid(pts []Point, c float64) *polyGrid {
 	return g
 }
 
-func segDist(p, a, b Point) float64 { return math.Sqrt(segDist2(p, a, b)) }
-
 func segDist2(p, a, b Point) float64 {
 	dx, dy := b.X-a.X, b.Y-a.Y
 	l := dx*dx + dy*dy

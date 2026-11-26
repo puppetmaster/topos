@@ -147,13 +147,3 @@ func AlignFrom(routes []*Route) int {
 	}
 	return n
 }
-
-// ExpectedPitches renvoie le nombre de longueurs que doit décrire r : celui des
-// relais de son tracé effectif, sommet compris (0 : pas de tracé utilisable).
-func ExpectedPitches(routes []*Route, r *Route) int {
-	l, err := EffectiveLine(routes, r)
-	if err != nil || l == nil {
-		return 0
-	}
-	return len(l.PitchEnds())
-}

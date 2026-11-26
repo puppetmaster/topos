@@ -465,32 +465,6 @@ func (l *Library) CreateSite(name, firstSector string, example bool) (slug, sect
 	return CreateSite(l.Dir, name, firstSector, example)
 }
 
-// RenameSite change le nom affiché du site (name de site.yaml) ; le dossier ne
-// change pas. Si modTimeNano != 0, site.yaml doit avoir cette date (ErrConflict sinon).
-func (l *Library) RenameSite(slug, name string, modTimeNano int64) (int64, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return 0, invalidf("le nom du site est obligatoire")
-	}
-	if err := oneLineField("nom du site", name, MaxSiteName); err != nil {
-		return 0, invalid(err)
-	}
-	if !ValidSlug(slug) || !isRegular(filepath.Join(l.Dir, SitesDir, slug, SiteFile)) {
-		return 0, invalidf("site %q inconnu", slug)
-	}
-	p := filepath.Join(l.Dir, SitesDir, slug, SiteFile)
-	defer LockSector(p)()
-	doc, base, err := readDoc(p, modTimeNano)
-	if err != nil {
-		return 0, err
-	}
-	if _, cur := mapGet(doc.Content[0], "name"); cur != nil && cur.Value == name {
-		return base, nil // date du contenu lu
-	}
-	setStr(doc.Content[0], "name", name, false, siteKeyOrder)
-	return writeDocValid(p, doc, base, func(b []byte) error { return strictUnmarshal(b, &Site{}) })
-}
-
 // DeleteSite met le site à la corbeille de la bibliothèque. Refusé, avec la liste
 // des topos (SiteInUseError), tant qu'un topo l'utilise : `sites:` de chaque
 // topo.yaml est lu même si le topo est cassé.

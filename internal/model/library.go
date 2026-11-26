@@ -216,17 +216,6 @@ func (l *Library) UsedBy(site string) []string {
 	return out
 }
 
-// LoadTopo charge le topo de ce slug (erreur de chargement renvoyée telle quelle).
-func (l *Library) LoadTopo(slug string) (*Topo, error) {
-	if !ValidSlug(slug) {
-		return nil, fmt.Errorf("identifiant de topo %q invalide", slug)
-	}
-	if l.Topo(slug) == nil {
-		return nil, fmt.Errorf("topo %q inconnu dans la bibliothèque %q", slug, l.Name)
-	}
-	return Load(filepath.Join(l.Dir, ToposDir, slug))
-}
-
 // ValidLibraryName vérifie le nom d'une bibliothèque et le renvoie nettoyé.
 func ValidLibraryName(name string) (string, error) {
 	name = strings.TrimSpace(name)

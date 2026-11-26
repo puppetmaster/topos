@@ -345,28 +345,6 @@ func checkSize(where, field, abs string) error {
 	return nil
 }
 
-// LoadSector charge un secteur d'un topo dont le dossier est le parent du
-// dossier du secteur (sectors/x.yaml). sys peut être nil (cotations non interprétées).
-func LoadSector(path string, sys grade.System) (*Sector, error) {
-	return LoadSectorIn(filepath.Dir(filepath.Dir(path)), path, sys)
-}
-
-// LoadSectorIn charge un secteur ; les fichiers qu'il référence doivent rester
-// dans topoDir. sys peut être nil (cotations non interprétées).
-func LoadSectorIn(topoDir, path string, sys grade.System) (*Sector, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	return LoadSectorData(topoDir, path, data, sys)
-}
-
-// LoadSectorData est LoadSectorIn pour un contenu YAML déjà lu (path ne sert
-// qu'à situer le secteur et ses images).
-func LoadSectorData(topoDir, path string, data []byte, sys grade.System) (*Sector, error) {
-	return loadSectorData(topoDir, path, data, sys, "topo")
-}
-
 // loadSectorData : scope (« topo » ou « site ») nomme dans les messages le
 // dossier root qui confine les fichiers du secteur.
 func loadSectorData(topoDir, path string, data []byte, sys grade.System, scope string) (*Sector, error) {
