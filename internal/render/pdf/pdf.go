@@ -533,11 +533,15 @@ type PitchRow struct {
 	Desc   string `json:"desc,omitempty"`
 }
 
-// PitchLabel : étiquette « L1 » posée sur la photo (centre normalisé).
+// PitchLabel : étiquette « L1 » + cotation de la longueur posée sur la photo
+// (centre normalisé), à la couleur de cette cotation (Color ; celle de la voie si
+// la longueur n'a pas de cotation, Grade vide).
 type PitchLabel struct {
-	Text string  `json:"text"`
-	X    float64 `json:"x"`
-	Y    float64 `json:"y"`
+	Text  string  `json:"text"`
+	Grade string  `json:"grade,omitempty"`
+	Color string  `json:"color"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
 }
 
 // IndexEntry : ligne de l'index alphabétique.
@@ -766,7 +770,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 					}
 					l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
 					for _, pl := range lv.PitchLabels {
-						l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, X: pl.Pos.X, Y: pl.Pos.Y})
+						l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, Grade: pl.Grade, Color: pl.Color, X: pl.Pos.X, Y: pl.Pos.Y})
 					}
 					if lv.NameText != "" && len(lv.NamePath) >= 2 {
 						l.NameText, l.NameFactor = lv.NameText, lv.NameFactor

@@ -57,13 +57,20 @@ func TestPDFDataGrandeVoie(t *testing.T) {
 		t.Errorf("voie simple : %+v %q", rs[1].Pitches, rs[1].Meta)
 	}
 	var labels []string
-	for _, l := range d.Sectors[0].Photos[0].Lines {
-		for _, pl := range l.PitchLabels {
-			labels = append(labels, pl.Text)
-		}
+	lines := d.Sectors[0].Photos[0].Lines
+	for _, pl := range lines[0].PitchLabels {
+		labels = append(labels, pl.Text+" "+pl.Grade)
 	}
-	if strings.Join(labels, ",") != "L1,L2,L3" {
+	if strings.Join(labels, ",") != "L1 5c,L2 6b,L3 6a" {
 		t.Errorf("étiquettes : %v", labels)
+	}
+	// une étiquette par longueur, à la couleur de sa cotation ; plus de cotation globale
+	pl := lines[0].PitchLabels
+	if pl[0].Color == "" || pl[0].Color == pl[1].Color {
+		t.Errorf("couleurs des étiquettes : %q %q", pl[0].Color, pl[1].Color)
+	}
+	if lines[0].Grade != "" || lines[1].Grade != "6a" || len(lines[1].PitchLabels) != 0 {
+		t.Errorf("cotations de tracé : %q %q", lines[0].Grade, lines[1].Grade)
 	}
 	if !strings.Contains(string(js), `"pitch_labels"`) || !strings.Contains(string(js), `"pitches"`) {
 		t.Error("data.json sans pitches ni pitch_labels")
@@ -80,6 +87,10 @@ func TestPDFDataPitchLabelsOption(t *testing.T) {
 	}
 	if len(d.Sectors[0].Routes[0].Pitches) != 3 {
 		t.Error("le tableau doit rester affiché")
+	}
+	// comme une voie simple : cotation effective (max des longueurs), aucune étiquette L
+	if g := d.Sectors[0].Photos[0].Lines[0].Grade; g != "6b" {
+		t.Errorf("cotation de la voie = %q, attendu 6b", g)
 	}
 }
 

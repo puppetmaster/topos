@@ -280,7 +280,10 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .6
 
 /* Grande voie : étiquettes « L1 » sur la photo, tableau des longueurs dans la fiche.
    Un morceau survolé (ou sélectionné) au tableau ou sur la photo est surligné sur le tracé. */
-.pitch-tag { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; color: #111; font: 700 calc(clamp(.6rem, 1.4cqw, 1rem) * var(--grade-scale, 1))/1 var(--font-title); -webkit-text-stroke: .2em #fff; paint-order: stroke fill; transition: opacity .15s, transform .15s; }
+/* étiquette d'une longueur : « L2 » petit au-dessus de la cotation, couleur de la cotation (comme .grade-tag) */
+.pitch-tag { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; display: flex; flex-direction: column; align-items: center; gap: .12em; color: var(--c); font: 700 calc(clamp(.7rem, 1.75cqw, 1.2rem) * var(--grade-scale, 1))/1 var(--font-title); -webkit-text-stroke: .22em #fff; paint-order: stroke fill; transition: opacity .15s, transform .15s; }
+.pitch-tag .pt-n { font-size: .7em; }
+.pitch-tag .pt-n:only-child { font-size: .8em; }
 .pitch-tag.is-pitch { transform: translate(-50%, -50%) scale(1.25); z-index: 2; }
 .pitch-seg { fill: none; stroke: var(--c); stroke-width: 8px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .pitch-seg.is-pitch { opacity: .55; }

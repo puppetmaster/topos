@@ -303,12 +303,16 @@ type LineView struct {
 	Pitches []PitchSegView
 }
 
-// PitchSegView : un morceau de tracé entre deux relais. N : « L1 » ; Path : son
-// chemin SVG (unités du viewBox) ; Pos : centre de l'étiquette (% de la photo).
+// PitchSegView : un morceau de tracé entre deux relais et son étiquette « L1 6a ».
+// N : « L1 » ; Path : son chemin SVG (unités du viewBox) ; Pos : centre de
+// l'étiquette (% de la photo).
 type PitchSegView struct {
 	N    string
 	Path string
 	Pos  PctPoint
+	// Grade : cotation de la longueur (vide : aucune) ; Color : sa couleur (celle
+	// de la voie sans cotation).
+	Grade, Color string
 }
 
 // PitchRowView : une ligne du tableau des longueurs d'une grande voie.
@@ -763,7 +767,7 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 		v.Relays = append(v.Relays, RelayView{r.Pos.X * 100, r.Pos.Y * 100, r.Type})
 	}
 	for _, pl := range lv.PitchLabels {
-		v.Pitches = append(v.Pitches, PitchSegView{N: pl.Text, Path: segPath(lv.Segs[pl.Seg0:pl.Seg1]), Pos: PctPoint{pl.Pos.X * 100, pl.Pos.Y * 100}})
+		v.Pitches = append(v.Pitches, PitchSegView{N: pl.Text, Grade: pl.Grade, Color: pl.Color, Path: segPath(lv.Segs[pl.Seg0:pl.Seg1]), Pos: PctPoint{pl.Pos.X * 100, pl.Pos.Y * 100}})
 	}
 	if lv.NameText != "" && len(lv.NamePath) >= 2 {
 		var np strings.Builder

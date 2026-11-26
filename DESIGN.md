@@ -351,11 +351,20 @@ longueur reste valide et se rend comme avant.
   est différent du nombre de longueurs ; **erreur** pour une cotation de longueur illisible ou des dégaines négatives.
   Une voie sans longueur n'est jamais signalée.
 - PDF : sous l'entrée de la voie, un petit tableau (`pitch-table` : L, cotation colorée, mètres, dégaines, nom et
-  description) ; sur la photo, une étiquette « L1 »… à côté du milieu de chaque morceau. `render.Layout` les place
-  (`pitches.go`, `LineInput.Pitches`) à gauche ou à droite du trait, du milieu vers les extrémités, en évitant relais,
-  pastilles, cotations, noms, traits des tracés et autres étiquettes. `data.json` : `routes[].pitches[]` et
-  `lines[].pitch_labels[]`. Option de thème : `pitches: {labels: false}` masque les étiquettes (le tableau reste).
-- Site : même tableau dans la fiche (`table.pitches`), étiquettes `.pitch-tag` sur la photo et morceaux `.pitch-seg`
+  description) ; sur la photo, **une seule étiquette par longueur** (étiquettes activées, défaut) : « L2 » en petit
+  (0,7 × la cotation) **au-dessus** de la cotation de la longueur, deux lignes centrées, dans la couleur de cette
+  cotation et avec le même contour blanc qu'une cotation normale ; « L2 » seul (0,8 ×) si la longueur n'a pas de
+  cotation. Deux lignes plutôt qu'une « L2 6a » : l'étiquette est deux fois plus étroite, ce qui compte sur des voies
+  serrées côte à côte (1, 1bis, 2), et le lien L/cotation reste évident puisque les deux ne se séparent jamais. Elle
+  est posée à côté du milieu du morceau (entre ses relais) : `render.Layout` (`pitches.go`, `LineInput.PitchGrades` =
+  cotation de chaque longueur) la place à gauche ou à droite du trait, du milieu vers les extrémités, en évitant
+  relais, pastilles, cotations, noms, traits des tracés et autres étiquettes. **La voie n'a alors plus d'étiquette de
+  cotation globale** sur la photo (`LineGeom.Grade` vide : les étiquettes la remplacent) ; si aucun morceau n'est
+  étiquetable (tracé sans morceau), la cotation de la voie reste. `data.json` : `routes[].pitches[]` et
+  `lines[].pitch_labels[]` (`text`, `grade`, `color`, `x`, `y`). Option de thème : `pitches: {labels: false}` : la
+  voie se comporte comme une voie simple (une cotation de voie = cotation effective, max des longueurs ; aucune
+  étiquette L) ; le tableau reste.
+- Site : même tableau dans la fiche (`table.pitches`), étiquettes `.pitch-tag` (`.pt-n` « L2 », `.pt-g` cotation ; couleur de la cotation) sur la photo et morceaux `.pitch-seg`
   (SVG) liés aux lignes par `data-pr` (voie) et `data-pitch` (L1…) ; survoler, mettre au point ou cliquer une ligne
   du tableau, ou survoler une étiquette, surligne le morceau (clic : épingle ; `aria-pressed`).
 - Éditeur : section **Grande voie** dans la fiche (repliée tant que la voie n'a pas deux longueurs) : une « échelle »
@@ -365,7 +374,8 @@ longueur reste valide et se rend comme avant.
   longueurs manquantes » ou « Retirer les longueurs en trop » (confirmation si une saisie non vide serait perdue) ;
   « + Longueur » propose aussi de poser le relais sur le tracé. Réordonnancement par `sortable`, historique et
   enregistrement automatique inchangés. Indications « 6c (max des longueurs) » et « Σ 85 m » avec « Utiliser ».
-  API : `pitches[]` accepte `bolts`, `name`, `description` et renvoie `rank` (rang de la cotation).
+  API : `pitches[]` accepte `bolts`, `name`, `description` et renvoie `rank` (rang de la cotation). L'aperçu de la photo de
+  l'éditeur ne dessine pas les étiquettes L (elles sont propres aux rendus PDF et site) : il garde la cotation de la voie, déplaçable.
 
 ### Nœuds à poignées (`line.nodes`)
 

@@ -3,16 +3,22 @@ package render
 import (
 	"fmt"
 	"math"
+	"unicode/utf8"
 
 	"github.com/puppetmaster/topos/internal/geom"
 	"github.com/puppetmaster/topos/internal/model"
 )
 
-// Étiquettes « L1 », « L2 »… des longueurs d'une grande voie, posées à côté du
-// milieu de chaque morceau du tracé.
+// Étiquettes des longueurs d'une grande voie : une par morceau du tracé (entre
+// deux relais), « L2 » au-dessus de la cotation de la longueur (« L2 » seul si
+// elle n'en a pas), posée à côté du milieu du morceau. Elle remplace la
+// cotation de la voie sur la photo.
 const (
-	// pitchLabelScale : taille de l'étiquette relative à celle des cotations.
+	// pitchLabelScale : taille de « L2 » quand il est seul, relative à celle des
+	// cotations.
 	pitchLabelScale = 0.8
+	// pitchNumScale : taille de « L2 » au-dessus de la cotation (taille normale).
+	pitchNumScale = 0.7
 	// pitchLabelGap : écart entre le trait et l'étiquette.
 	pitchLabelGap = 0.005
 	// curveObstacle : demi-côté (fraction de la largeur) des petits obstacles
@@ -20,12 +26,29 @@ const (
 	curveObstacle = 0.002
 )
 
-// PitchLabel est l'étiquette d'une longueur : Text (« L1 »), centre Pos, et les
-// segments lissés du morceau, Segs[Seg0:Seg1] du tracé.
+// PitchLabel est l'étiquette d'une longueur : Text (« L1 »), Grade (cotation de
+// la longueur, vide si elle n'en a pas), centre Pos, et les segments lissés du
+// morceau, Segs[Seg0:Seg1] du tracé. Index est le rang de la longueur (0 = L1).
+// Color et TextColor (couleur de la cotation de la longueur, ou de la voie
+// sans cotation) sont remplis par Lines.
 type PitchLabel struct {
-	Text       string
-	Pos        geom.Point
-	Seg0, Seg1 int
+	Text, Grade      string
+	Index            int
+	Color, TextColor string
+	Pos              geom.Point
+	Seg0, Seg1       int
+}
+
+// pitchBox : encombrement d'une étiquette de longueur centrée en c (« L2 »
+// au-dessus de la cotation, ou « L2 » seul).
+func pitchBox(text, grade string, c geom.Point, aspect, scale float64) box {
+	if grade == "" {
+		return gradeBox(text, c, aspect, scale*pitchLabelScale)
+	}
+	w := math.Max(pitchNumScale*float64(utf8.RuneCountInString(text)), float64(utf8.RuneCountInString(grade)))
+	hw := scale * gradeCharWidth * w / 2
+	hh := scale * gradeHeight * aspect * (1 + pitchNumScale + 0.1) / 2
+	return box{c.X - hw, c.Y - hh, c.X + hw, c.Y + hh}
 }
 
 // pitchRanges convertit les morceaux du tracé (indices de points) en intervalles
@@ -57,15 +80,15 @@ func pitchSegRanges(pts [][2]float64, belays []model.Belay, segs []geom.Bezier, 
 	return out
 }
 
-// placePitchLabels pose les étiquettes des longueurs des tracés à plusieurs
-// longueurs (pitches[i] = nombre de longueurs du tracé i). Elles évitent les
-// obstacles (relais, pastilles, cotations, noms) et les traits des tracés ;
-// hide les supprime.
-func placePitchLabels(lines []LineView, in []LineInput, pitches []int, aspect float64, obstacles []box, sc Scales) [][]PitchLabel {
+// placePitchLabels pose les étiquettes des longueurs des tracés étiquetés
+// (ranges[i] = morceaux du tracé i, nil : pas d'étiquettes ; grades[i] =
+// cotation de chaque longueur). Elles évitent les obstacles (relais, pastilles,
+// cotations, noms) et les traits des tracés.
+func placePitchLabels(lines []LineView, grades [][]string, ranges [][][2]int, aspect float64, obstacles []box, sc Scales) [][]PitchLabel {
 	out := make([][]PitchLabel, len(lines))
 	any := false
-	for _, n := range pitches {
-		if n >= 2 {
+	for _, r := range ranges {
+		if r != nil {
 			any = true
 		}
 	}
@@ -75,7 +98,9 @@ func placePitchLabels(lines []LineView, in []LineInput, pitches []int, aspect fl
 	obs := append([]box(nil), obstacles...)
 	for _, lv := range lines {
 		obs = append(obs, badgeBox(lv.Label, aspect, sc.Badge))
-		obs = append(obs, gradeBox(lv.Grade, lv.GradePos, aspect, sc.Grade))
+		if lv.Grade != "" {
+			obs = append(obs, gradeBox(lv.Grade, lv.GradePos, aspect, sc.Grade))
+		}
 		for _, sg := range lv.Segs {
 			for i := 0; i <= 16; i++ {
 				p := sg.At(float64(i) / 16)
@@ -83,23 +108,17 @@ func placePitchLabels(lines []LineView, in []LineInput, pitches []int, aspect fl
 			}
 		}
 	}
-	ls := sc.Grade * pitchLabelScale
+	ls := sc.Grade
 	fracs := []float64{0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74}
 	for i, lv := range lines {
-		n := pitches[i]
-		if n < 2 {
-			continue
-		}
-		ranges := pitchSegRanges(in[i].Points, in[i].Belays, lv.Segs, aspect)
-		for j := 0; j < n && j < len(ranges); j++ {
-			r := ranges[j]
-			if r[1] <= r[0] {
+		for j, r := range ranges[i] {
+			if j >= len(grades[i]) || r[1] <= r[0] {
 				continue
 			}
-			text := fmt.Sprintf("L%d", j+1)
+			text, grade := fmt.Sprintf("L%d", j+1), grades[i][j]
 			sub := lv.Segs[r[0]:r[1]]
 			cost := func(p geom.Point) float64 {
-				b := gradeBox(text, p, aspect, ls)
+				b := pitchBox(text, grade, p, aspect, ls)
 				c := 0.0
 				for _, o := range obs {
 					c += o.overlap(b)
@@ -110,7 +129,7 @@ func placePitchLabels(lines []LineView, in []LineInput, pitches []int, aspect fl
 				}
 				return c
 			}
-			hw := gradeBox(text, geom.Point{}, aspect, ls).x1
+			hw := pitchBox(text, grade, geom.Point{}, aspect, ls).x1
 			best, bestCost := geom.Point{}, math.Inf(1)
 		search:
 			for _, f := range fracs {
@@ -125,8 +144,8 @@ func placePitchLabels(lines []LineView, in []LineInput, pitches []int, aspect fl
 					}
 				}
 			}
-			out[i] = append(out[i], PitchLabel{Text: text, Pos: best, Seg0: r[0], Seg1: r[1]})
-			obs = append(obs, gradeBox(text, best, aspect, ls))
+			out[i] = append(out[i], PitchLabel{Text: text, Grade: grade, Index: j, Pos: best, Seg0: r[0], Seg1: r[1]})
+			obs = append(obs, pitchBox(text, grade, best, aspect, ls))
 		}
 	}
 	return out

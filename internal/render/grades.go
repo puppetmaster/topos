@@ -62,14 +62,14 @@ func placeGrades(lines []LineView, fixed []bool, aspect float64, extra []box, sc
 	obstacles := append([]box(nil), extra...) // noms écrits le long des tracés
 	for i, lv := range lines {
 		obstacles = append(obstacles, badgeBox(lv.Label, aspect, sc.Badge))
-		if fixed[i] {
+		if fixed[i] && lv.Grade != "" {
 			obstacles = append(obstacles, gradeBox(lv.Grade, lv.GradePos, aspect, sc.Grade))
 		}
 	}
 	// de gauche à droite : un ordre stable donne des résultats prévisibles
 	order := make([]int, 0, len(lines))
 	for i := range lines {
-		if !fixed[i] {
+		if !fixed[i] && lines[i].Grade != "" {
 			order = append(order, i)
 		}
 	}

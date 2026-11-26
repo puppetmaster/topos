@@ -51,7 +51,7 @@ type LineView struct {
 	Segs      []geom.Bezier
 	Relays    []Relay    // relais intermédiaires puis relais final, du pied au sommet
 	Label     geom.Point // centre de la pastille numérotée
-	Grade     string     // cotation écrite sur le tracé (« ? » si inconnue)
+	Grade     string     // cotation écrite sur le tracé (« ? » si inconnue ; vide : aucune, la voie porte des étiquettes de longueurs)
 	GradePos  geom.Point // centre de la cotation
 	// Nom écrit le long du tracé (NameText vide : aucun).
 	NameText  string
@@ -123,9 +123,12 @@ type LineInput struct {
 	// Warn : la voie est concernée par un avertissement (voir RouteWarned) ; Layout
 	// choisit alors le côté de sa pastille où poser le sens interdit.
 	Warn bool
-	// Pitches : nombre de longueurs de la voie ; à partir de 2, Layout place les
-	// étiquettes « L1 »… au milieu de chaque morceau du tracé entre deux relais.
-	Pitches int
+	// PitchGrades : cotation de chaque longueur de la voie (« » : sans cotation).
+	// À partir de 2 longueurs, Layout place une étiquette « L1 6a »… au milieu de
+	// chaque morceau du tracé entre deux relais, et ne place plus de cotation
+	// pour la voie (LineGeom.Grade vide) : les étiquettes la remplacent. nil :
+	// voie simple (étiquettes désactivées, ou pas de longueurs).
+	PitchGrades []string
 }
 
 // Relay : un relais et son type (identifiant de internal/belay).
@@ -258,8 +261,8 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	var fixed []bool // cotation placée à la main (grade_pos) ?
 	var idx []int
 	var warned []bool
-	var npitch []int
-	var ins []LineInput
+	var pgrades [][]string
+	var pranges [][][2]int
 	var obs []box // encombrement des noms écrits le long des tracés
 	for i, l := range in {
 		if len(l.Points) < 2 {
@@ -285,17 +288,32 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		for _, r := range lv.Relays {
 			obs = append(obs, relayBox(r.Pos, aspect, sc.Badge))
 		}
+		// voie étiquetée : au moins un morceau existe (sinon la cotation de la voie
+		// reste) ; ses étiquettes remplacent alors la cotation de la voie
+		var rg [][2]int
+		if len(l.PitchGrades) >= 2 {
+			rg = pitchSegRanges(l.Points, l.Belays, lv.Segs, aspect)
+			labelled := false
+			for _, r := range rg {
+				labelled = labelled || r[1] > r[0]
+			}
+			if labelled {
+				lv.Grade = ""
+			} else {
+				rg = nil
+			}
+		}
+		pranges = append(pranges, rg)
+		pgrades = append(pgrades, l.PitchGrades)
 		views = append(views, lv)
 		obs = append(obs, nameAlong(&views[len(views)-1], l, aspect, sc.Name*one(l.NameSize))...)
 		fixed = append(fixed, l.GradePos != nil)
 		warned = append(warned, l.Warn)
-		npitch = append(npitch, l.Pitches)
-		ins = append(ins, l)
 		idx = append(idx, i)
 	}
 	sides, marks := placeWarnMarks(views, warned, aspect, obs, sc)
 	placeGrades(views, fixed, aspect, append(obs, marks...), sc)
-	labels := placePitchLabels(views, ins, npitch, aspect, append(obs, marks...), sc)
+	labels := placePitchLabels(views, pgrades, pranges, aspect, append(obs, marks...), sc)
 	for k, lv := range views {
 		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Grade: lv.Grade, GradePos: lv.GradePos,
 			NameText: lv.NameText, NamePath: lv.NamePath, NameScale: lv.NameScale, NameFactor: lv.NameFactor,
@@ -317,9 +335,11 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	var in []LineInput
 	st := rc.Topo.SiteOf(s)
 	for _, r := range s.Routes {
-		labelPitches := 0
-		if rc.Theme.PitchLabels() {
-			labelPitches = len(r.Pitches)
+		var pitchGrades []string
+		if rc.Theme.PitchLabels() && r.MultiPitch() {
+			for _, pt := range r.Pitches {
+				pitchGrades = append(pitchGrades, pt.Grade)
+			}
 		}
 		l := r.Line
 		if l == nil || l.Photo != p.ID || len(l.Points) < 2 {
@@ -329,7 +349,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		in = append(in, LineInput{Points: l.Points, Nodes: l.Nodes, Label: l.Label, Grade: r.EffGrade(), GradePos: l.GradePos,
 			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize(),
 			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault(), Warn: RouteWarned(st, s, r),
-			Pitches: labelPitches})
+			PitchGrades: pitchGrades})
 	}
 	var out []LineView
 	for i, g := range Layout(in, p.Aspect(), PhotoScales(rc.Theme, p)) {
@@ -347,6 +367,14 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
 		}
 		lv.Relays, lv.PitchLabels = g.Relays, g.PitchLabels
+		for k := range lv.PitchLabels {
+			pl := &lv.PitchLabels[k]
+			pl.Color, pl.TextColor = lv.Color, lv.TextColor
+			if pl.Grade != "" {
+				pg, _ := rc.Topo.System.Parse(pl.Grade)
+				pl.Color, pl.TextColor = rc.Theme.BandColor(pg.Band), rc.Theme.BandText(pg.Band)
+			}
+		}
 		lv.Warned, lv.WarnSide, lv.WarnOwn = g.WarnSide != "", g.WarnSide, WarningText(r.Warning) != ""
 		out = append(out, lv)
 	}

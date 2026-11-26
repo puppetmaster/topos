@@ -56,6 +56,15 @@ func TestSiteGrandeVoie(t *testing.T) {
 	if n := strings.Count(page, `class="pitch-seg"`); n != 3 {
 		t.Errorf("%d morceaux", n)
 	}
+	// chaque étiquette porte la cotation de sa longueur ; une seule cotation de tracé (la voie simple)
+	for _, want := range []string{`<span class="pt-n">L1</span><span class="pt-g">5c</span>`, `<span class="pt-n">L2</span><span class="pt-g">6b</span>`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("étiquette absente : %s", want)
+		}
+	}
+	if n := strings.Count(page, `class="grade-tag"`); n != 1 {
+		t.Errorf("%d cotations de tracé, attendu 1 (la voie simple)", n)
+	}
 	// cotation et longueur calculées dans la fiche (6b, 90 m) ; la voie simple n'a ni tableau ni étiquette
 	if !strings.Contains(page, `class="route-meta">90 m`) || !strings.Contains(page, ">6b</span>") {
 		t.Errorf("valeurs calculées absentes\n%s", page)
@@ -82,5 +91,8 @@ func TestSitePitchLabelsOption(t *testing.T) {
 	}
 	if !strings.Contains(page, `<tr class="pitch"`) {
 		t.Error("le tableau doit rester affiché")
+	}
+	if n := strings.Count(page, `class="grade-tag"`); n != 2 || !strings.Contains(page, `>6b</span>`) {
+		t.Errorf("%d cotations de tracé, attendu 2 (cotation effective 6b incluse)", n)
 	}
 }

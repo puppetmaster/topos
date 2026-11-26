@@ -229,6 +229,7 @@
       let tsc = ph.at("text_scale", default: (:))
       let gs = calc.max(8pt, calc.min(13pt * k * (w / cw), 13pt)) * tsc.at("grade", default: 1.0)
       for ln in ph.lines {
+        if ln.grade == "" { continue } // grande voie étiquetée : ses étiquettes de longueurs la remplacent
         let g(fill, stroke) = text(font: f-title, weight: "bold", size: gs, fill: fill, stroke: stroke,
           top-edge: "cap-height", bottom-edge: "baseline", ln.grade)
         let halo = g(white, (paint: white, thickness: gs * 0.22, join: "round"))
@@ -282,17 +283,25 @@
           }
         }
       }
-      // étiquettes des longueurs d'une grande voie (« L1 »…), discrètes : texte noir
-      // sur halo blanc, posées à côté du trait par le Go (pitch_labels)
+      // étiquettes des longueurs d'une grande voie, posées à côté du trait par le Go
+      // (pitch_labels) : « L2 » en petit au-dessus de la cotation de la longueur, dans
+      // la couleur de cette cotation, comme une cotation normale (halo blanc) ; « L2 »
+      // seul, un peu plus petit, si la longueur n'a pas de cotation. Elles remplacent
+      // la cotation de la voie.
       for ln in ph.lines {
         for pl in ln.at("pitch_labels", default: ()) {
-          let g(fill, stroke) = text(font: f-title, weight: "bold", size: gs * 0.8, fill: fill, stroke: stroke,
-            top-edge: "cap-height", bottom-edge: "baseline", pl.text)
-          let halo = g(white, (paint: white, thickness: gs * 0.18, join: "round"))
+          let g(fill, stroke) = {
+            let t(sz, body) = text(font: f-title, weight: "bold", size: sz, fill: fill, stroke: stroke,
+              top-edge: "cap-height", bottom-edge: "baseline", body)
+            if pl.at("grade", default: "") == "" { t(gs * 0.8, pl.text) } else {
+              stack(dir: ttb, spacing: gs * 0.12, align(center, t(gs * 0.7, pl.text)), align(center, t(gs, pl.grade)))
+            }
+          }
+          let halo = g(white, (paint: white, thickness: gs * 0.2, join: "round"))
           let sz = measure(halo)
           let at(body) = place(top + left, dx: pl.x * w - sz.width / 2, dy: pl.y * h - sz.height / 2, body)
           at(halo)
-          at(g(c-text, none))
+          at(g(rgb(pl.color), none))
         }
       }
       // relais : symbole du type, à l'échelle des pastilles (text_scale.badge)

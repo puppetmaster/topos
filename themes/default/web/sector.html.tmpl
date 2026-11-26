@@ -31,9 +31,9 @@
         {{if .NamePath}}<g class="name-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path id="name-{{.RouteID}}" class="name-path" d="{{.NamePath}}"/><text font-size="{{printf "%.2f" .NameFont}}"><textPath href="#name-{{.RouteID}}" startOffset="50%" text-anchor="middle">{{.NameText}}</textPath></text></g>{{end}}
         {{end}}
       </svg>
-      {{range $p.Lines}}<span class="grade-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .GradePos.X}}%;top:{{pct .GradePos.Y}}%;--c:{{.Color}}" aria-hidden="true">{{.Grade}}</span>
-      {{end}}
-      {{range $p.Lines}}{{$l := .}}{{range .Pitches}}<span class="pitch-tag" data-pr="{{$l.RouteID}}" data-pitch="{{.N}}" data-band="{{$l.Band}}" style="left:{{pct .Pos.X}}%;top:{{pct .Pos.Y}}%" aria-hidden="true">{{.N}}</span>
+      {{range $p.Lines}}{{if .Grade}}<span class="grade-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .GradePos.X}}%;top:{{pct .GradePos.Y}}%;--c:{{.Color}}" aria-hidden="true">{{.Grade}}</span>
+      {{end}}{{end}}
+      {{range $p.Lines}}{{$l := .}}{{range .Pitches}}<span class="pitch-tag" data-pr="{{$l.RouteID}}" data-pitch="{{.N}}" data-band="{{$l.Band}}" style="left:{{pct .Pos.X}}%;top:{{pct .Pos.Y}}%;--c:{{.Color}}" aria-hidden="true"><span class="pt-n">{{.N}}</span>{{if .Grade}}<span class="pt-g">{{.Grade}}</span>{{end}}</span>
       {{end}}{{end}}
       {{range $p.Lines}}{{$l := .}}{{range .Relays}}<svg class="relay" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" data-belay="{{.Type}}" style="left:{{pct .X}}%;top:{{pct .Y}}%" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}
       <a class="badge" href="#{{.RouteID}}" data-route="{{.RouteID}}" data-band="{{.Band}}"{{if .Warned}} data-warn="{{.WarnSide}}"{{end}} style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}}" aria-label="{{$.Labels.route}} {{.Num}} — {{.Label}}{{if .Warned}} — {{$.Labels.warning}}{{end}}">{{.Num}}</a>

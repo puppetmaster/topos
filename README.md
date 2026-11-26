@@ -455,8 +455,8 @@ mon-topo/
   `grade` et `length` de la voie, s'ils sont absents, sont **calculés** pour l'affichage (cotation maximale des
   longueurs, somme des mètres), sans être écrits. `topo check` avertit quand le nombre de longueurs diffère du nombre de
   relais du tracé (sommet compris). Le PDF et le site affichent un petit tableau des longueurs sous la voie et des
-  étiquettes « L1 », « L2 »… sur la photo (le site surligne le morceau d'une longueur quand on la survole) ; le thème peut
-  les masquer avec `pitches: {labels: false}`. Dans l'éditeur, la section **Grande voie** de la fiche montre une échelle
+  une étiquette par longueur sur la photo (« L2 » au-dessus de la cotation de la longueur, dans sa couleur, posée sur le morceau ; elle remplace la cotation de la voie ; le site surligne le morceau d'une longueur quand on la survole) ; le thème peut
+  les masquer avec `pitches: {labels: false}` (la voie garde alors une seule cotation, la plus haute de ses longueurs). Dans l'éditeur, la section **Grande voie** de la fiche montre une échelle
   de cartes (cotation, mètres, dégaines, nom facultatif et description), sommet en haut, et propose de compléter ou de retirer les longueurs quand elles ne correspondent plus aux
   relais.
   **Nœuds à poignées** : par défaut le tracé est lissé automatiquement ; `nodes` règle les poignées de certains points
