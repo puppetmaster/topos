@@ -54,6 +54,9 @@ function sortable(container, o) {
     const list = items();
     drag = { el, hd, pid: ev.pointerId, x0: ev.clientX, y0: ev.clientY, from: list.indexOf(el), snapshot: list.slice(), moved: false, handleOnly: !!handleSel, raf: 0 };
     if (handleSel) { ev.preventDefault(); try { hd.setPointerCapture(ev.pointerId); } catch (e) { /* ignoré */ } }
+    // déplacer un élément dans le DOM fait perdre la capture du pointeur : on suit donc le glisser sur la fenêtre,
+    // sinon un lâcher au-dessus d'une barre voisine (hors de la liste) n'arriverait jamais ici
+    window.addEventListener('pointermove', onPointerMove); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   });
   const scroller = () => { let p = container.parentElement; while (p && p !== document.body) { if (/(auto|scroll)/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) return p; p = p.parentElement; } return null; };
   function autoscroll(y) {
@@ -61,7 +64,7 @@ function sortable(container, o) {
     const r = sc.getBoundingClientRect();
     if (y < r.top + 40) sc.scrollTop -= 14; else if (y > r.bottom - 40) sc.scrollTop += 14;
   }
-  container.addEventListener('pointermove', ev => {
+  function onPointerMove(ev) {
     if (!drag || ev.pointerId !== drag.pid) return;
     if (!drag.moved) {
       if (Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) < (drag.handleOnly ? 4 : 6)) return;
@@ -85,10 +88,11 @@ function sortable(container, o) {
     const before = axis === 'x' ? ev.clientX < r.left + r.width / 2 : ev.clientY < r.top + r.height / 2;
     const ref = before ? best : best.nextElementSibling;
     if (ref !== drag.el && drag.el.nextElementSibling !== ref) container.insertBefore(drag.el, ref);
-  });
-  const end = ev => {
+  }
+  function end(ev) {
     if (!drag || (ev && ev.pointerId !== drag.pid)) return;
     const d = drag; drag = null;
+    window.removeEventListener('pointermove', onPointerMove); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
     try { d.hd.releasePointerCapture(d.pid); } catch (e) { /* ignoré */ }
     d.el.classList.remove('dragging'); container.classList.remove('sorting');
     if (!d.moved) return;
@@ -99,10 +103,8 @@ function sortable(container, o) {
     const to = items().indexOf(d.el);
     if (ev && ev.type === 'pointercancel') { container.replaceChildren(...d.snapshot.concat([...container.children].filter(c => !c.matches(o.itemSel)))); return; }
     if (to !== d.from) { const k = o.key && o.key(d.el); apply(d.from, to, d.snapshot).then(() => k && focusKey(k)); }
-  };
-  container.addEventListener('pointerup', end);
-  container.addEventListener('pointercancel', end);
-  container.addEventListener('lostpointercapture', ev => { if (drag && !drag.moved && ev.pointerId === drag.pid) drag = null; });
+  }
+  container.addEventListener('lostpointercapture', ev => { if (drag && !drag.moved && ev.pointerId === drag.pid) { drag = null; window.removeEventListener('pointermove', onPointerMove); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); } });
 
   // ----- clavier -----
   container.addEventListener('keydown', ev => {

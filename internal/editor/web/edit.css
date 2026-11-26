@@ -114,19 +114,20 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 .helpline { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s4); color: var(--muted); }
 .infobtn { flex: none; width: 1.6rem; height: 1.6rem; padding: 0; border: 1px solid var(--input-border); border-radius: 50%; background: var(--surface); color: var(--muted); cursor: help; font-size: 12px; font-weight: 700; line-height: 1; }
 .infobtn:hover { color: var(--fg); background: var(--surface2); }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s4); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--s3); }
 .cardwrap { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); transition: transform .12s, border-color .12s; }
 .cardwrap:hover, .cardwrap:focus-within { border-color: var(--accent); }
 .cardwrap:hover { transform: translateY(-2px); }
 a.card { display: flex; flex-direction: column; flex: 1; color: inherit; text-decoration: none; border-radius: var(--radius) var(--radius) 0 0; overflow: hidden; }
 a.card:focus-visible { outline-offset: -2px; }
-.card .thumb { aspect-ratio: 16/10; background: var(--surface2) center/cover no-repeat; }
-.card .body { padding: var(--s3) var(--s4) var(--s4); }
-.card h3 { font-family: var(--font-title); font-size: 1.35rem; margin: 0; line-height: 1.2; }
-.card .meta { color: var(--muted); font-size: 13px; }
-.prog { margin-top: var(--s3); }
+.card .thumb { position: relative; aspect-ratio: 16/7; background: var(--surface2) center/cover no-repeat; }
+.card .thumb .lvchip { position: absolute; left: var(--s2); top: var(--s2); background: color-mix(in srgb, var(--surface) 90%, transparent); font-size: 11px; }
+.card .body { padding: var(--s2) var(--s3) var(--s2); }
+.card h3 { font-family: var(--font-title); font-size: 1.15rem; margin: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.card .meta { color: var(--muted); font-size: 12px; }
+.prog { margin-top: var(--s1); }
 .proglabel { display: flex; justify-content: space-between; gap: var(--s2); font-size: 12px; color: var(--muted); }
-.bar { height: 6px; background: var(--surface2); border: 1px solid var(--border); border-radius: 3px; margin-top: var(--s1); overflow: hidden; }
+.bar { height: 5px; background: var(--surface2); border: 1px solid var(--border); border-radius: 3px; margin-top: var(--s1); overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--accent); }
 .bar > i.full { background: var(--ok); }
 .cardfoot { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s2) var(--s3); border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
@@ -617,7 +618,6 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .mini .mthumb { display: block; aspect-ratio: 16 / 10; border-radius: 4px; background: var(--surface2) center / cover no-repeat; }
 .mini .mname { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container page (max-width: 640px) { .sitewide { grid-template-columns: minmax(0, 1fr); } .swpano { min-height: 7rem; } }
-.card .body .lvchip { margin-bottom: var(--s1); }
 .card { --lvc: var(--lv-sector); }
 
 /* choix des sites d'un topo (cases à cocher, ordre) */
@@ -725,6 +725,11 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
 .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); gap: var(--s2); }
 .side .thumbbtn.big { position: relative; width: 100%; height: auto; aspect-ratio: 4 / 3; }
 .side .thumbbtn.big.cur { outline: 3px solid var(--accent); outline-offset: 1px; }
+.thumbitem { position: relative; min-width: 0; }
+.thumbitem.dragging { background: none; }
+.side .thumbitem .draghandle { position: absolute; right: 3px; bottom: 3px; width: 1.6rem; min-width: 0; min-height: 0; height: 1.6rem; background: rgb(0 0 0 / .62); color: #fff; }
+.side .thumbitem .draghandle:hover { background: rgb(0 0 0 / .82); }
+.side .itemhead .draghandle { margin-left: calc(var(--s1) * -1); width: 1.6rem; min-width: 0; }
 .thumbn { position: absolute; left: 3px; top: 3px; min-width: 1.3rem; padding: 0 .3rem; border-radius: 999px; background: rgb(0 0 0 / .72); color: #fff; font-size: 11px; font-weight: 700; text-align: center; }
 .thumbadd { display: grid; place-items: center; align-content: center; gap: 2px; aspect-ratio: 4 / 3; border: 2px dashed var(--input-border); border-radius: var(--r-sm); background: var(--surface); color: var(--fg); cursor: pointer; font-size: 12px; font-weight: 600; }
 .thumbadd:hover { border-color: var(--accent); }
@@ -826,7 +831,8 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
 .swmenu { position: absolute; right: var(--s2); top: var(--s2); }
 .swhead { padding-right: 2.5rem; }
 .cardfoot .draghandle { min-height: 2rem; width: 1.8rem; margin-left: calc(var(--s1) * -1); }
-.cardfoot .footnum { flex: 1; }
+.cardfoot .footnum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cards .cardfoot { padding: 2px var(--s2); }
 .toast { pointer-events: auto; }
 .sitewide.dragging, .cardwrap.dragging { transform: none; }
 
@@ -883,7 +889,8 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
   .apphead .brand { max-width: none; }
   .crumb select { max-width: 11rem; }
   .pagewrap { padding-left: var(--s3); padding-right: var(--s3); }
-  .tgrid, .sgrid, .cards { grid-template-columns: minmax(0, 1fr); }
+  .tgrid, .sgrid { grid-template-columns: minmax(0, 1fr); }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
   .mdsplit { grid-template-columns: minmax(0, 1fr) !important; }
 }
 @media (max-width: 900px) { .toolgrp { flex-wrap: wrap; } }
@@ -893,6 +900,8 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
   .zoomrange { min-height: 40px !important; }
   .side input[type=search], .side input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]) { min-height: 40px; }
   #routes .draghandle, .cardfoot .draghandle { min-height: 40px; min-width: 40px; }
+  .side .thumbitem .draghandle { width: 2.2rem; height: 2.2rem; min-width: 0; min-height: 0; }
+  .side .itemhead .draghandle { min-width: 36px; }
   .btn.sm, .btn.tool, .tab, .nodegrp .btn.nb { min-height: 40px; }
 }
 /* téléphone (≤ 600 px) : en-tête sur une ligne, fil d'Ariane sur une ligne, la photo garde sa place */

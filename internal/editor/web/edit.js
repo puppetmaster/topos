@@ -1135,6 +1135,8 @@ async function editorPage(site, slug) {
 
   el.photosBody = h('div', { class: 'panelbody' });
   el.illBody = h('div', { class: 'panelbody' });
+  sortable(el.illBody, { itemSel: '.item', undo: false, key: e => e.dataset.iid, label: e => 'Illustration ' + (+e.dataset.ill + 1),
+    enabled: () => S.illustrations.length > 1, onMove: (from, to) => moveIllTo(from, to, true) });
   el.replaceFile = h('input', { type: 'file', id: 'f-replace-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadReplace });
   el.illFile = h('input', { type: 'file', id: 'f-ill-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadIllustration });
   // ----- colonne de droite : deux onglets, Voies et Secteur -----
@@ -1708,6 +1710,81 @@ async function editorPage(site, slug) {
     return out;
   }
 
+  // Chemin du nom pour l'aperçu. Le serveur décale le tracé d'un cran perpendiculaire ; dans un coude serré, du côté
+  // intérieur, ce décalage se replie sur lui-même (boucle, demi-tour) et les lettres s'écrasent ou se chevauchent.
+  // L'éditeur nettoie donc la ligne reçue (aucune donnée modifiée) : demi-tours retirés, rééchantillonnage régulier,
+  // lissage sur ~2 corps de texte, puis prolongement droit des deux bouts pour que le dernier mot ne soit pas coupé.
+  function calmNamePath(d, fs) {
+    const nums = (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+    let pts = [];
+    for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i], nums[i + 1]]);
+    if (pts.length < 4) return d;
+    // 1. demi-tours : on saute un point qui fait reculer par rapport à la direction d'ensemble locale
+    const kept = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const a = kept[kept.length - 1], b = pts[i], ref = pts[Math.min(i + 3, pts.length - 1)], pa = kept.length > 1 ? kept[kept.length - 2] : null;
+      const vx = b[0] - a[0], vy = b[1] - a[1];
+      if (pa && vx * (a[0] - pa[0]) + vy * (a[1] - pa[1]) < 0) continue; // fait demi-tour sur le segment précédent
+      if (i < pts.length - 1 && vx * (ref[0] - a[0]) + vy * (ref[1] - a[1]) < 0) continue; // recule par rapport à la suite
+      kept.push(b);
+    }
+    if (kept.length < 3) return d;
+    pts = kept;
+    // 2. rééchantillonnage régulier (pas = 0,3 corps)
+    const step = Math.max(fs * 0.3, 1), cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const total = cum[cum.length - 1];
+    if (total < step * 4) return d;
+    const m = Math.max(Math.round(total / step), 4), rs = [];
+    for (let k = 0, j = 1; k <= m; k++) {
+      const t = total * k / m;
+      while (j < pts.length - 1 && cum[j] < t) j++;
+      const f = cum[j] > cum[j - 1] ? (t - cum[j - 1]) / (cum[j] - cum[j - 1]) : 0;
+      rs.push([pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * f, pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * f]);
+    }
+    // 3. lissage (moyenne glissante sur ~2 corps, bouts fixes), deux passes
+    const win = Math.max(1, Math.round(fs * 1.0 / (total / m)));
+    let sm = rs;
+    for (let pass = 0; pass < 2; pass++) {
+      sm = sm.map((q, i) => {
+        if (i === 0 || i === sm.length - 1) return q;
+        const w = Math.min(win, i, sm.length - 1 - i);
+        let x = 0, y = 0;
+        for (let u = -w; u <= w; u++) { x += sm[i + u][0]; y += sm[i + u][1]; }
+        return [x / (2 * w + 1), y / (2 * w + 1)];
+      });
+    }
+    // 4. prolongement droit des deux bouts (12 % de la longueur chacun)
+    const ext = total * 0.12, ends = [[sm[0], sm[Math.min(2, sm.length - 1)]], [sm[sm.length - 1], sm[Math.max(sm.length - 3, 0)]]];
+    const mk = ([e, n]) => { const l = Math.hypot(e[0] - n[0], e[1] - n[1]) || 1; return [e[0] + (e[0] - n[0]) / l * ext, e[1] + (e[1] - n[1]) / l * ext]; };
+    sm = [mk(ends[0]), ...sm, mk(ends[1])];
+    return 'M' + sm.map(q => q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' L');
+  }
+
+  // Pastilles de l'aperçu : taille minimale lisible (rayon 9 px écran, ce qui vaut ~0,8 de la taille normale) et, quand deux
+  // pastilles se chevauchent (photo petite : téléphone, zoom faible), la seconde est décalée au plus près, avec un petit
+  // fil vers la vraie position. Affichage seulement : les positions enregistrées (line.label) ne changent jamais.
+  const badgeScale = () => Math.max(effScale(photo(), 'badge'), 9 / 11);
+  function badgePlaces(routes, sel, k) {
+    const out = new Map(), r0 = 11 * k * badgeScale(), minD = 2 * r0 + 3 * k, placed = [];
+    const order = routes.slice().sort((a, b) => (b.id === sel) - (a.id === sel));
+    const free = (x, y) => x >= r0 && y >= r0 && x <= S.W - r0 && y <= S.H - r0 && placed.every(q => Math.hypot(q.x - x, q.y - y) >= minD);
+    for (const r of order) {
+      const lp = r.line.label || r.line.points[0], x0 = lp[0] * S.W, y0 = lp[1] * S.H;
+      let pos = { x: x0, y: y0, x0, y0, moved: false };
+      if (!free(x0, y0)) {
+        search: for (const m of [1, 1.6, 2.3]) {
+          for (let a = 0; a < 12; a++) {
+            const ang = -Math.PI / 2 + a * Math.PI / 6, x = x0 + Math.cos(ang) * minD * m, y = y0 + Math.sin(ang) * minD * m;
+            if (free(x, y)) { pos = { x, y, x0, y0, moved: true }; break search; }
+          }
+        }
+      }
+      placed.push(pos); out.set(r.id, pos);
+    }
+    return out;
+  }
+
   // ----- rendu SVG -----
   let svgQueued = false;
   function scheduleSvg() { if (!svgQueued) { svgQueued = true; requestAnimationFrame(() => { svgQueued = false; renderSvg(); }); } }
@@ -1723,6 +1800,7 @@ async function editorPage(site, slug) {
     const selR = selRoute(), others = selR && selR.line && selR.line.photo === S.photoId ? otherPoints(selR.id) : null; // nœuds des autres voies (partage)
     const routes = S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
     routes.sort((a, b) => (a.id === sel) - (b.id === sel));
+    const badgeAt = badgePlaces(routes, sel, k);
     for (const r of routes) {
       const l = r.line, isSel = r.id === sel, dim = sel != null && !isSel;
       const col = r.color || unknownBand().color;
@@ -1744,15 +1822,17 @@ async function editorPage(site, slug) {
       // taille proportionnelle à celle des pastilles. Le relais final prend line.top, à défaut le
       // type d'un relais écrit sur ce point, à défaut le type par défaut du thème.
       const rel = relayTypes(l);
-      const bsz = BELAY_SIZE * k * effScale(photo(), 'badge');
+      const bsz = BELAY_SIZE * k * badgeScale();
       for (const [i, t] of rel) {
         const p = l.points[i]; if (!p) continue;
         g.append(belaySymbol(t || S.belayDefault, p[0] * S.W - bsz / 2, p[1] * S.H - bsz / 2, bsz));
       }
       // pastille numérotée
-      const lp = l.label || l.points[0];
-      const bsc = effScale(photo(), 'badge');
-      const bx = lp[0] * S.W, by = lp[1] * S.H, br = 11 * k * bsc;
+      const bsc = badgeScale();
+      const bp = badgeAt.get(r.id), bx = bp.x, by = bp.y, br = 11 * k * bsc;
+      if (bp.moved) g.append(sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: '#fff', 'stroke-width': 3.2 * k, 'stroke-opacity': 0.85, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
+        sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: col, 'stroke-width': 1.4 * k, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
+        sv('circle', { cx: bp.x0, cy: bp.y0, r: 2.4 * k, fill: col, stroke: '#fff', 'stroke-width': 1.2 * k, 'pointer-events': 'none' }));
       g.append(sv('g', { class: 'badge', 'data-badge': r.id },
         sv('circle', { cx: bx, cy: by, r: br, fill: col, stroke: '#fff', 'stroke-width': 2 * k }),
         sv('text', { x: bx, y: by, fill: r.text || unknownBand().text, 'font-size': (String(r.num).length > 2 ? 9 : 12) * k * bsc }, String(r.num))));
@@ -1766,7 +1846,7 @@ async function editorPage(site, slug) {
       // cotation écrite sur le tracé : Kalam gras, couleur de la voie, halo blanc (comme la page web)
       const gp = gradePosOf(r);
       if (gp) {
-        const fs = 0.0175 * S.W * effScale(photo(), 'grade');
+        const fs = Math.max(0.0175 * S.W * effScale(photo(), 'grade'), 11 * k);
         tags.push(sv('g', { class: 'gtag', 'data-gtag': r.id, opacity: dim ? 0.4 : 1 },
           sv('text', {
             x: gp[0] * S.W, y: gp[1] * S.H, fill: col, stroke: '#fff', 'stroke-width': 0.22 * fs,
@@ -1776,9 +1856,9 @@ async function editorPage(site, slug) {
       // nom écrit le long du tracé : textPath sur la ligne de base calculée par le serveur
       const ng = l.name && layout.get(String(r.id));
       if (ng && ng.name_path && r.name) {
-        const fs = 0.0175 * S.W * (ng.name_scale || 1), pid = 'ename-' + r.id;
+        const fs = Math.max(0.0175 * S.W * (ng.name_scale || 1), 11 * k), pid = 'ename-' + r.id;
         tags.push(sv('g', { class: 'ntag', 'data-ntag': r.id, opacity: dim ? 0.4 : 1 },
-          sv('path', { id: pid, d: ng.name_path, fill: 'none', stroke: 'none' }),
+          sv('path', { id: pid, d: calmNamePath(ng.name_path, fs), fill: 'none', stroke: 'none' }),
           sv('text', {
             fill: col, stroke: '#fff', 'stroke-width': 0.22 * fs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
           }, sv('textPath', { href: '#' + pid, startOffset: '50%', 'text-anchor': 'middle' }, r.name))));
@@ -2133,11 +2213,15 @@ async function editorPage(site, slug) {
     const n = S.photos.length, p = photo();
     const wasOpen = !!(el.photosBody.querySelector('.photoopts') || {}).open;
     const thumbs = h('div', { class: 'thumbs' },
-      ...S.photos.map((q, i) => h('button', { class: 'thumbbtn big' + (q.id === S.photoId ? ' cur' : ''), 'data-photo': q.id, type: 'button', 'aria-pressed': String(q.id === S.photoId),
-        title: q.caption || 'Photo ' + (i + 1), 'aria-label': 'Afficher la photo ' + (i + 1) + (q.caption ? ' : ' + q.caption : ''), onclick: () => { if (q.id !== S.photoId) setPhoto(q.id); } },
-      h('img', { src: q.url, alt: '' }), h('span', { class: 'thumbn', 'aria-hidden': 'true' }, String(i + 1)))),
+      ...S.photos.map((q, i) => h('div', { class: 'thumbitem', 'data-photo': q.id },
+        h('button', { class: 'thumbbtn big' + (q.id === S.photoId ? ' cur' : ''), 'data-photo': q.id, type: 'button', 'aria-pressed': String(q.id === S.photoId),
+          title: q.caption || 'Photo ' + (i + 1), 'aria-label': 'Afficher la photo ' + (i + 1) + (q.caption ? ' : ' + q.caption : ''), onclick: () => { if (q.id !== S.photoId) setPhoto(q.id); } },
+        h('img', { src: q.url, alt: '' }), h('span', { class: 'thumbn', 'aria-hidden': 'true' }, String(i + 1))),
+        n > 1 ? sortHandle('la photo ' + (i + 1), 'x') : null)),
       h('button', { class: 'thumbadd', id: 'f-photo-add', type: 'button', title: 'Ajouter une photo (ou la déposer n\'importe où sur la page)', 'aria-label': 'Ajouter une photo', onclick: () => el.upload.click() },
         h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), h('span', { class: 'lb' }, 'Ajouter')));
+    sortable(thumbs, { itemSel: '.thumbitem', axis: 'x', undo: false, key: e => e.dataset.photo,
+      label: e => 'Photo ' + (S.photos.findIndex(q => q.id === e.dataset.photo) + 1), enabled: () => n > 1, onMove: (from, to) => movePhotoTo(from, to, true) });
     let item = null;
     if (p) {
       const i = S.photos.indexOf(p), used = S.routes.filter(r => r.line && r.line.photo === p.id).length;
@@ -2159,11 +2243,14 @@ async function editorPage(site, slug) {
     }
     el.photosBody.replaceChildren(thumbs, ...(n ? [] : [h('p', { class: 'note' }, 'Aucune photo : ajoutez-en une, ou déposez-la sur la page.')]), item);
   }
-  function movePhoto(i, d) {
-    const j = i + d;
-    if (j < 0 || j >= S.photos.length) return;
-    pushHistory(); [S.photos[i], S.photos[j]] = [S.photos[j], S.photos[i]];
+  function movePhoto(i, d) { movePhotoTo(i, i + d); }
+  // déplacement d'une photo (glisser, clavier ou ↑ ↓) ; le panneau est reconstruit, la poignée garde le focus
+  function movePhotoTo(from, to, keepFocus) {
+    if (from === to || from < 0 || to < 0 || from >= S.photos.length || to >= S.photos.length) return;
+    pushHistory(); S.photos.splice(to, 0, S.photos.splice(from, 1)[0]);
+    const id = S.photos[to].id;
     renderPhotoSel(); renderPhotosPanel(); updateStatus();
+    if (keepFocus) { const t = el.photosBody.querySelector(`.thumbitem[data-photo="${CSS.escape(id)}"] .draghandle`); if (t) t.focus(); }
   }
   async function deletePhoto(id) {
     const p = S.photos.find(q => q.id === id); if (!p) return;
@@ -2216,8 +2303,9 @@ async function editorPage(site, slug) {
   // ----- section Illustrations : images décoratives (légende, crédit, ordre, retrait ; fichiers jamais supprimés) -----
   function renderIllPanel() {
     const n = S.illustrations.length;
-    const items = S.illustrations.map((il, i) => h('div', { class: 'item', 'data-ill': i },
+    const items = S.illustrations.map((il, i) => h('div', { class: 'item', 'data-ill': i, 'data-iid': il.iid },
       h('div', { class: 'itemhead' },
+        n > 1 ? sortHandle('l\'illustration ' + (i + 1), 'y') : null,
         h('div', { class: 'thumbbtn static' }, h('img', { src: il.url, alt: '' })),
         h('div', { class: 'iteminfo' }, h('strong', null, `Illustration ${i + 1}`), h('span', { class: 'muted' }, il.w ? `${il.w}×${il.h}` : '')),
         h('div', { class: 'itemtools' },
@@ -2232,11 +2320,13 @@ async function editorPage(site, slug) {
       ...(n ? [] : [h('p', { class: 'note' }, 'Aucune illustration. Elles comblent les espaces libres du PDF et s\'affichent sous les voies sur la page web.')]),
       h('div', { class: 'actions' }, h('button', { class: 'btn sm', id: 'f-ill-add', onclick: () => el.illFile.click() }, '+ Illustration')));
   }
-  function moveIll(i, d) {
-    const j = i + d;
-    if (j < 0 || j >= S.illustrations.length) return;
-    pushHistory(); [S.illustrations[i], S.illustrations[j]] = [S.illustrations[j], S.illustrations[i]];
+  function moveIll(i, d) { moveIllTo(i, i + d); }
+  function moveIllTo(from, to, keepFocus) {
+    if (from === to || from < 0 || to < 0 || from >= S.illustrations.length || to >= S.illustrations.length) return;
+    pushHistory(); S.illustrations.splice(to, 0, S.illustrations.splice(from, 1)[0]);
+    const iid = S.illustrations[to].iid;
     renderIllPanel(); updateStatus();
+    if (keepFocus) { const t = el.illBody.querySelector(`.item[data-iid="${iid}"] .draghandle`); if (t) t.focus(); }
   }
   function removeIll(i) { pushHistory(); S.illustrations.splice(i, 1); renderIllPanel(); updateStatus(); }
   async function uploadIllustration(ev) {
@@ -3625,26 +3715,39 @@ async function editorPage(site, slug) {
       el.banner.replaceChildren(); AS.clearConflict(); loadPhoto(); renderAll(); toast('Secteur rechargé');
     } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
   }
-  // ce qui est sur le disque et que « Garder ma version » remplacerait (voie par voie, par numéro)
+  // ce qui est sur le disque et que « Garder ma version » remplacerait (voie par voie, par identité : nom puis tracé)
   function diffWithDisk(d) {
     const lines = Autosave.diffFields(
       { name: d.name, description: d.description || '', approach: d.approach || '', orientation: d.orientation || '', warning: d.warning || '' },
       { name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning },
       { name: 'Nom du secteur', description: 'Description du secteur', approach: 'Approche', orientation: 'Orientation', warning: 'Interdiction du secteur' });
-    const mine = new Map(S.routes.map(r => [String(r.num), r]));
+    // appariement par identité de voie (nom, puis tracé), pas par numéro : après une renumérotation, comparer par numéro
+    // listerait presque toutes les voies. En dernier recours seulement, le même numéro.
     const labels = { name: 'nom', grade: 'cotation', description: 'description', status: 'statut', length: 'longueur', warning: 'interdiction' };
-    const diskNums = new Set();
-    for (const dr of d.routes) {
-      diskNums.add(String(dr.num));
-      const m = mine.get(String(dr.num));
-      if (!m) { lines.push('Voie ' + dr.num + ' « ' + (dr.name || 'sans nom') + ' » : sur le disque seulement, elle sera supprimée'); continue; }
+    const norm = v => String(v == null ? '' : v).trim().toLowerCase();
+    const lineKey = r => (r.line && r.line.points ? JSON.stringify(r.line.points) : '');
+    const free = new Set(S.routes), pairs = [], lost = [];
+    const take = (dr, pick) => { const m = [...free].filter(pick); if (m.length === 1) { free.delete(m[0]); pairs.push([dr, m[0]]); return true; } return false; };
+    const steps = [
+      (dr, m) => norm(m.name) !== '' && norm(m.name) === norm(dr.name) && lineKey(m) !== '' && lineKey(m) === lineKey(dr),
+      (dr, m) => norm(m.name) !== '' && norm(m.name) === norm(dr.name),
+      (dr, m) => lineKey(m) !== '' && lineKey(m) === lineKey(dr),
+      (dr, m) => String(m.num) === String(dr.num),
+    ];
+    let todo = d.routes.slice();
+    for (const f of steps) { todo = todo.filter(dr => !take(dr, m => f(dr, m))); }
+    lost.push(...todo);
+    const renum = pairs.filter(([dr, m]) => String(dr.num) !== String(m.num)).length;
+    if (renum) lines.push(renum > 1 ? renum + ' voies renumérotées (même voie, autre numéro sur le disque)' : '1 voie renumérotée (même voie, autre numéro sur le disque)');
+    for (const [dr, m] of pairs) {
       const ch = Object.entries(labels).filter(([k]) => String(dr[k] == null ? '' : dr[k]) !== String(m[k] == null ? '' : m[k])).map(([, l]) => l);
       if (JSON.stringify(dr.openers || []) !== JSON.stringify(m.openers || [])) ch.push('ouvreurs');
       if (JSON.stringify(dr.line || null) !== JSON.stringify(m.line || null)) ch.push('tracé');
       if (JSON.stringify((dr.pitches || []).map(p => [p.grade, p.length])) !== JSON.stringify((m.pitches || []).map(p => [p.grade, p.length]))) ch.push('longueurs');
-      if (ch.length) lines.push('Voie ' + dr.num + ' « ' + (m.name || dr.name) + ' » : ' + ch.join(', ') + ' différent' + (ch.length > 1 ? 's' : ''));
+      if (ch.length) lines.push('Voie ' + m.num + ' « ' + (m.name || dr.name || 'sans nom') + ' » : ' + (ch.length > 1 ? 'différences' : 'différence') + ' (' + ch.join(', ') + ')');
     }
-    for (const r of S.routes) if (!diskNums.has(String(r.num))) lines.push('Voie ' + r.num + ' « ' + (r.name || 'sans nom') + ' » : ajoutée chez vous, elle sera créée');
+    for (const dr of lost) lines.push('Voie ' + dr.num + ' « ' + (dr.name || 'sans nom') + ' » : sur le disque seulement, elle sera supprimée');
+    for (const r of free) lines.push('Voie ' + r.num + ' « ' + (r.name || 'sans nom') + ' » : ajoutée chez vous, elle sera créée');
     const dp = new Set(d.photos.map(p => p.id)), mp = new Set(S.photos.map(p => p.id));
     for (const id of dp) if (!mp.has(id)) lines.push('Photo « ' + id + ' » : sur le disque seulement, elle sera retirée du secteur');
     return lines;

@@ -565,9 +565,8 @@ PAGES.site = async function sitePage(slug, focus) {
   const sc = WS.sites.find(x => x.slug === slug);
   const card = (s, i) => h('article', { class: 'cardwrap', 'data-site': st.slug, 'data-slug': s.slug },
     h('a', { class: 'card', href: secURL(st.slug, s.slug), 'aria-label': 'Ouvrir le secteur ' + s.name + ' du site ' + st.name },
-      h('div', { class: 'thumb', style: s.cover ? { backgroundImage: `url("${s.cover}")` } : {} }),
+      h('div', { class: 'thumb', style: s.cover ? { backgroundImage: `url("${s.cover}")` } : {} }, lvChip('sector')),
       h('div', { class: 'body' },
-        lvChip('sector'),
         h('h3', null, s.name),
         h('div', { class: 'meta' }, plural(s.routes, 'voie', 'voies') + ' · ' + plural(s.photos, 'photo', 'photos'), s.warn ? [' ', warnSign('Interdiction ou avertissement sur ce secteur'), h('span', { class: 'warntxt' }, ' Interdiction')] : null),
         s.routes ? h('div', { class: 'prog' },
