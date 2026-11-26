@@ -801,7 +801,7 @@ async function editorPage(site, slug) {
     S.routes = d.routes.map((r, i) => {
       const id = uid++;
       S.origById.set(id, i);
-      grades.set(r.grade, { band: r.band, color: r.color, text: r.text });
+      if (r.grade) grades.set(r.grade, { band: r.band, color: r.color, text: r.text }); // grande voie sans cotation : la couleur vient des longueurs
       return { id, num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers, status: r.status, length: r.length, pitches: wrapPitches(r.pitches, S.pitchOrig), band: r.band, color: r.color, text: r.text, line: r.line };
     });
   }
@@ -1443,7 +1443,7 @@ async function editorPage(site, slug) {
   // une cotation (texte ou position) change.
   // une ligne telle que l'attend /api/smooth (points, nœuds, relais : tout ce qui change la courbe ou la cotation)
   function lineItem(r) {
-    return { key: String(r.id), points: r.line.points, nodes: r.line.nodes || [], label: r.line.label || null, grade: r.grade || '', grade_pos: r.line.grade_pos || null,
+    return { key: String(r.id), points: r.line.points, nodes: r.line.nodes || [], label: r.line.label || null, grade: effGrade(r), grade_pos: r.line.grade_pos || null,
       name: r.line.name ? (r.name || '') : '', name_at: r.line.name_at || 0, name_side: r.line.name_side || '', name_size: r.line.name_size || 0,
       belays: r.line.belays, top: r.line.top || '' };
   }
@@ -1807,7 +1807,7 @@ async function editorPage(site, slug) {
           sv('text', {
             x: gp[0] * S.W, y: gp[1] * S.H, fill: col, stroke: '#fff', 'stroke-width': 0.22 * fs,
             'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
-          }, r.grade || '?')));
+          }, effGrade(r) || '?')));
       }
       // étiquettes « L1 », « L2 »… de la voie choisie (grande voie), à côté du milieu de chaque morceau
       if (pg) {
@@ -1970,7 +1970,7 @@ async function editorPage(site, slug) {
   const fold = x => String(x == null ? '' : x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   function visibleRoutes() {
     const q = fold(S.filter.trim());
-    return q ? S.routes.filter(r => fold(r.num).includes(q) || fold(r.name).includes(q) || fold(r.grade).includes(q)) : S.routes;
+    return q ? S.routes.filter(r => fold(r.num).includes(q) || fold(r.name).includes(q) || fold(effGrade(r)).includes(q)) : S.routes;
   }
   function renderList() {
     const vis = visibleRoutes(), q = S.filter.trim();
@@ -1987,7 +1987,7 @@ async function editorPage(site, slug) {
       lineTag(r),
       r.status === 'project' ? h('span', { class: 'tag', title: 'projet' }, 'projet') : null,
       r.status === 'closed' ? h('span', { class: 'tag', title: 'fermée' }, 'fermée') : null,
-      h('span', { class: 'gr' }, r.grade || ''))));
+      h('span', { class: 'gr' }, effGrade(r) || ''))));
     el.listDnD = canSort;
     el.count.hidden = !q;
     el.count.textContent = `${vis.length} voie${vis.length > 1 ? 's' : ''} sur ${S.routes.length}`;
@@ -2011,7 +2011,8 @@ async function editorPage(site, slug) {
     return info;
   }
   function applyGrade(r) {
-    const g = grades.get(r.grade);
+    const eg = effGrade(r);
+    const g = eg ? grades.get(eg) : (!(r.pitches || []).length ? Object.assign({ band: '?' }, unknownBand()) : null);
     if (g) { r.band = g.band; r.color = g.color; r.text = g.text; }
   }
 
@@ -2150,11 +2151,21 @@ async function editorPage(site, slug) {
     }
     return { grade: best ? best.grade : '', length: list.reduce((a, p) => a + (p.length || 0), 0), unknown: list.filter(pi => pi.grade && (grades.get(pi.grade) || {}).rank === undefined) };
   }
+  // cotation effective : celle de la voie, à défaut le maximum des longueurs (jamais écrite sans « Utiliser »)
+  function effGrade(r) { return r.grade || (r.pitches && r.pitches.length ? calcOf(r).grade : ''); }
+  // la couleur d'une grande voie sans cotation propre suit ses longueurs : rafraîchit liste et photo si elle change
+  function syncEffColor(r) {
+    if (r.grade) return;
+    const old = r.color;
+    applyGrade(r);
+    if (r.color !== old) { renderList(); renderSvg(); }
+  }
   function syncCalc() {
     const box = el.calc, r = selRoute();
     if (!box || !box.isConnected || !r) return;
     const list = r.pitches || [];
     const cc = calcOf(r);
+    syncEffColor(r);
     if (cc.unknown.length) { // rangs pas encore connus : on les demande, puis on recalcule
       Promise.all(cc.unknown.map(pi => fetchGrade(pi.grade).catch(() => null))).then(() => { if (selRoute() === r && !calcOf(r).unknown.some(pi => grades.get(pi.grade) === undefined)) syncCalc(); });
     }

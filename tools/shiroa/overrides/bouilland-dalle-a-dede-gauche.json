@@ -1,0 +1,9 @@
+{
+  "foot_dist_max": 60,
+  "path_num": {"path7": "5", "path63": "6bis"},
+  "chain": {
+    "1": ["path1", "path16"],
+    "1bis": ["path1", "path37", "path3"],
+    "2": ["path1-9", "path17", "path36"]
+  }
+}

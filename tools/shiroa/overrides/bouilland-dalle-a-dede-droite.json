@@ -1,0 +1,13 @@
+{
+  "foot_dist_max": 60,
+  "csv_num": {"16#2": "16bis"},
+  "label_xy": {"16bis": [300.0, 124.4]},
+  "chain": {
+    "14": ["path19", "path20"],
+    "16": ["path25", "path26"],
+    "16bis": ["path25", "path27"],
+    "19": ["path28", "path29"],
+    "20": ["path32", "path30"],
+    "21": ["path32", "path31"]
+  }
+}

@@ -70,6 +70,40 @@ déjà compilé. `--report fichier.json` écrit, par voie : chemin SVG, points a
 Le dernier point est déplacé au centre du relais le plus proche (< `relay_dist_max`) : plusieurs voies qui finissent
 au même relais ont alors des points sommet identiques. Cet accrochage n'est **pas** compris dans l'écart mesuré.
 
+### Grandes voies (plusieurs longueurs)
+
+Une `cote` du CSV à plusieurs valeurs séparées par des virgules (`4a,6a,6a` ; les virgules entre parenthèses ne
+comptent pas) donne une grande voie : une entrée `pitches` par valeur (grade de la longueur), et **pas** de `grade:`
+sur la voie (il se déduit des longueurs). Avec `--nodes` :
+
+- les tracés dessinés longueur par longueur (un chemin par longueur, reliés par un cercle de relais) sont mis bout à
+  bout ; le nœud de raccord est recentré sur le relais et devient un point de `belays`. Sans réglage, la suite est
+  cherchée automatiquement quand elle est unique (un seul tracé non associé qui part du relais où finit le tracé) ;
+  sinon le tableau signale « suite ambiguë » et l'override `chain` fixe la liste des tracés, du pied au sommet
+  (un même tracé peut servir à plusieurs voies : départ ou suite commune) ;
+- un cercle de relais posé **sur** un tracé (à moins de 6 unités d'affichage, loin des extrémités) reçoit un nœud
+  (découpe de Bézier) et un `belays` ;
+- contrôle : longueurs au CSV = relais intermédiaires + 1. Le tableau ajoute une colonne `long.` (`CSV/tracé`) et signale
+  `DÉSACCORD longueurs`, ainsi qu'une cotation par longueur lue dans le SVG (texte de même valeur près du morceau,
+  de la couleur du trait si possible) : `DÉSACCORD L2 : SVG 6b+, CSV 6b/+`. Une voie à une seule cote mais traversée par
+  un relais est signalée sans que ce relais soit écrit ;
+- `6c(A0/6a)` s'écrit `6c` avec la description « Avec A0 : 6a » (longueur ou voie) ; `6b-` s'écrit `6a+/b`.
+
+Exemple, « La Dalle à Dédé » (une photo partagée par deux secteurs, voir `overrides/bouilland-dalle-a-dede-*.json`) :
+
+```bash
+python3 -I tools/shiroa/svg2topo.py photo --svg "$SH/images/bouilland/svg/dalle-a-dede-view.svg" \
+    --keep Fond --area-rect rect38 --width 3000 --out examples/bouilland/sites/bouilland/images/dalle-a-dede.jpg
+python3 -I tools/shiroa/svg2topo.py sector --nodes --svg "$SH/images/bouilland/svg/dalle-a-dede-view.svg" \
+    --layers Gauche --area-rect rect38 --csv "$SH/data/bouilland/dalle-a-dede-1.csv" \
+    --name 'La Dalle à Dédé — gauche' --photo-file ../images/dalle-a-dede.jpg \
+    --overrides tools/shiroa/overrides/bouilland-dalle-a-dede-gauche.json --out …/sectors/04-la-dalle-a-dede-gauche.yaml
+```
+
+Overrides utiles : `chain`, `foot_dist_max` (une pastille doit être près du pied : les tracés de suite ne lui sont plus
+associés), `csv_num` (`{"16#2": "16bis"}` : deuxième ligne du CSV portant le même numéro), `label_xy` (pastille d'une
+variante sans pastille propre, unités page du SVG).
+
 ## Overrides
 
 L'association tracé ↔ voie se fait par proximité entre le pied du tracé et les pastilles.
@@ -122,7 +156,7 @@ peint dans le SVG ; rien n'est écrit qui ne soit pas dans les sources.
 - La simplification (Ramer-Douglas-Peucker) donne un tracé fidèle mais pas identique.
 - Unités du SVG : mm ou px seulement.
 - Départs communs et pastilles multiples demandent des overrides.
-- Un seul tracé par voie : les variantes dessinées à part (branches, pointillés « combinaison ») ne sont pas importées.
+- Les grandes voies demandent `--nodes`. Un seul tracé par voie : les variantes dessinées à part (branches, pointillés « combinaison ») ne sont pas importées.
 - Les éléments vectoriels informatifs (flèches d'accès, « Nid », zone interdite, cadre de titre) ne sont pas dans la
   photo exportée par `--image-id` : ils sont à reporter dans les textes.
 - Une image de fond qui porte déjà un filigrane ou un cadre est exportée telle quelle.
