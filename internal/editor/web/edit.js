@@ -804,6 +804,14 @@ async function editorPage(site, slug) {
       if (r.grade) grades.set(r.grade, { band: r.band, color: r.color, text: r.text }); // grande voie sans cotation : la couleur vient des longueurs
       return { id, num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers, status: r.status, length: r.length, pitches: wrapPitches(r.pitches, S.pitchOrig), band: r.band, color: r.color, text: r.text, line: r.line };
     });
+    linkFrom();
+  }
+  // départ commun : on retient aussi l'identifiant (interne) de la voie de référence, pour suivre ses changements de numéro
+  function linkFrom() {
+    for (const r of S.routes) {
+      const f = r.line && r.line.from;
+      if (f) { const ref = S.routes.find(x => String(x.num) === String(f.route)); if (ref) f.rid = ref.id; }
+    }
   }
   loadFrom(data);
 
@@ -817,7 +825,7 @@ async function editorPage(site, slug) {
       file: r.file, label: r.label, opacity: r.opacity, transform: r.transform,
     })),
   });
-  const payload = () => ({
+  const payload = () => (syncFrom(), {
     name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning,
     routes: S.routes.map(r => ({
       orig: S.origById.has(r.id) ? S.origById.get(r.id) : -1,
@@ -1720,7 +1728,12 @@ async function editorPage(site, slug) {
     const order = routes.slice().sort((a, b) => (b.id === sel) - (a.id === sel));
     const free = (x, y) => x >= r0 && y >= r0 && x <= S.W - r0 && y <= S.H - r0 && placed.every(q => Math.hypot(q.x - x, q.y - y) >= minD);
     for (const r of order) {
-      const lp = r.line.label || r.line.points[0], x0 = lp[0] * S.W, y0 = lp[1] * S.H;
+      let lp = r.line.label || r.line.points[0], x0 = lp[0] * S.W, y0 = lp[1] * S.H;
+      if (!r.line.label && fromOff(r)) { // départ commun : pastille au pied de la voie commune, à droite de celle de la référence
+        const foot = effLine(r).points[0], same = o => o.line && !o.line.label && fromOff(o) && effLine(o).points[0][0] === foot[0] && effLine(o).points[0][1] === foot[1];
+        const n = S.routes.slice(0, S.routes.indexOf(r)).filter(same).length + 1;
+        x0 = foot[0] * S.W + n * minD; y0 = foot[1] * S.H;
+      }
       let pos = { x: x0, y: y0, x0, y0, moved: false };
       if (!free(x0, y0)) {
         search: for (const m of [1, 1.6, 2.3]) {
@@ -1742,6 +1755,7 @@ async function editorPage(site, slug) {
   function renderSvg() {
     syncBelayBox(); syncNodeBar(); syncShared(); syncAdvButtons();
     if (!photo() || S.hideLines) { el.ov.replaceChildren(...(photo() ? calibMarkers(1 / S.view.s) : [])); return; }
+    syncFrom();
     ensurePaths();
     const k = 1 / S.view.s;
     const sel = S.sel;
@@ -1762,10 +1776,19 @@ async function editorPage(site, slug) {
       // pg sert aussi aux étiquettes et au surlignage d'une longueur de la voie choisie
       const pgAll = S.pitchPieces ? pitchGeom(r) : null, pg = isSel ? pgAll : null;
       const dashed = r.status === 'project' ? `${8 * k} ${6 * k}` : null;
-      const pieces = pgAll ? pgAll.filter(Boolean) : [];
+      const pieces = pgAll ? pgAll.filter(x => x && !x.common) : [];
       if (l.points.length >= 2 && pieces.length && S.pitchHalo) {
         const hh = S.pitchHalo;
         g.append(sv('path', { class: 'grandhalo', d: pathOf(r), fill: 'none', stroke: hh.color, 'stroke-opacity': hh.opacity, 'stroke-width': w * hh.width * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
+      }
+      // départ commun : la partie commune (dessinée par la référence) en pointillé discret sur la voie choisie
+      if (isSel && l.from && fromOff(r)) {
+        const cs = commonSegs(r, l.from.belay);
+        if (cs && cs.length) {
+          const cd = segsD(cs);
+          g.append(sv('path', { class: 'commonpath', d: cd, fill: 'none', stroke: '#111', 'stroke-opacity': 0.45, 'stroke-width': 4.2 * k, 'stroke-linecap': 'round', 'stroke-dasharray': `0.1 ${7 * k}`, 'pointer-events': 'none' }),
+            sv('path', { class: 'commonpath', d: cd, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.95, 'stroke-width': 2.4 * k, 'stroke-linecap': 'round', 'stroke-dasharray': `0.1 ${7 * k}`, 'pointer-events': 'none' }));
+        }
       }
       if (pg) {
         const cur = pg.find(x => x && x.pid === S.pitchSel);
@@ -1823,7 +1846,7 @@ async function editorPage(site, slug) {
       if (pg) {
         const fs = Math.max(0.014 * S.W * effScale(photo(), 'grade'), 10 * k);
         for (const x of pg) {
-          if (!x) continue;
+          if (!x || x.common) continue;
           tags.push(sv('g', { class: 'ptag' + (x.pid === S.pitchSel ? ' sel' : ''), 'data-ptag': x.pid },
             sv('text', { x: x.mid[0] + fs * 0.9, y: x.mid[1], fill: '#111', stroke: '#fff', 'stroke-width': 0.2 * fs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': x.pid === S.pitchSel ? fs * 1.25 : fs, 'font-weight': 700, 'pointer-events': 'none' }, 'L' + x.n)));
         }
@@ -2132,6 +2155,107 @@ async function editorPage(site, slug) {
         h('label', null, 'Position (glisser le nom aussi)', at)),
       h('label', null, 'Taille du nom ', sizeVal, h('span', { class: 'rangerow' }, size, sizeReset)));
   }
+  // ----- départ commun (line.from) -----
+  // Le tracé propre d'une voie commence au relais k d'une autre voie (line.from = { route, belay, rid }) : son premier
+  // point coïncide avec ce relais ; son chemin effectif est celui de la référence jusqu'au relais, puis le tracé propre.
+  // `rid` (identifiant interne de la référence, jamais écrit) fait suivre un changement de numéro ; le serveur l'ignore.
+  const routeByNum = n => S.routes.find(r => String(r.num) === String(n)) || null;
+  function fromRef(r) {
+    const f = r.line && r.line.from;
+    if (!f) return null;
+    const ref = f.rid != null ? route(f.rid) : routeByNum(f.route);
+    return ref && ref !== r && ref.line && ref.line.photo === r.line.photo ? { ref, k: f.belay } : null;
+  }
+  // tracé effectif { points, ends } (ends : relais triés, sommet en dernier) ; null si le départ commun est inutilisable
+  function effLine(r, depth = 0) {
+    const l = r.line;
+    if (!l || l.points.length < 2 || depth > 8) return null;
+    if (!l.from) return { points: l.points, ends: belayEnds(l) };
+    const fr = fromRef(r), re = fr && effLine(fr.ref, depth + 1);
+    if (!re || !(fr.k >= 1 && fr.k <= re.ends.length - 1)) return null;
+    const idx = re.ends[fr.k - 1];
+    return { points: re.points.slice(0, idx).concat(l.points), ends: re.ends.slice(0, fr.k).concat(belayEnds(l).map(e => e + idx)) };
+  }
+  // rang (k) du relais de départ commun si utilisable, sinon 0 : nombre de longueurs que la voie partage avec sa référence
+  const fromOff = r => (r.line && r.line.from && fromRef(r) && effLine(r) ? r.line.from.belay : 0);
+  // longueurs attendues : celles du tracé effectif (une par relais, sommet compris)
+  const nPitches = r => (r.line ? fromOff(r) + belayEnds(r.line).length : 0);
+  function fromPoint(r) {
+    const fr = fromRef(r), re = fr && effLine(fr.ref);
+    return re && fr.k >= 1 && fr.k <= re.ends.length - 1 ? re.points[re.ends[fr.k - 1]] : null;
+  }
+  // suit les numéros et colle le premier point propre sur le relais de la référence (le serveur fait de même à l'enregistrement)
+  function syncFrom() {
+    Renum.followFrom(S.routes); // numéros suivis, référence supprimée : détachée
+    for (let pass = 0; pass < 3; pass++) {
+      for (const r of S.routes) {
+        if (!r.line || !r.line.from || !r.line.points.length) continue;
+        const p = fromPoint(r), q = r.line.points[0];
+        if (p && (q[0] !== p[0] || q[1] !== p[1])) r.line.points[0] = [p[0], p[1]];
+      }
+    }
+  }
+  // la voie `o` dépend-elle de `r` (directement ou par une chaîne) ? Refusé pour éviter les cycles.
+  function dependsOn(o, r, depth = 0) {
+    const fr = depth < 9 && fromRef(o);
+    return !!fr && (fr.ref === r || dependsOn(fr.ref, r, depth + 1));
+  }
+  // choix possibles : relais intermédiaires des autres voies tracées sur la photo (ceux déjà communs se trouvent chez la racine)
+  function fromOptions(r) {
+    const out = [];
+    for (const o of S.routes) {
+      if (o === r || !o.line || o.line.photo !== S.photoId || o.line.points.length < 2 || dependsOn(o, r)) continue;
+      const e = effLine(o);
+      if (!e) continue;
+      for (let k = fromOff(o) + 1; k <= e.ends.length - 1; k++) out.push({ value: o.id + '|' + k, label: `relais ${k} de la voie ${o.num}` });
+    }
+    return out;
+  }
+  // choisit (ou retire, val vide) le départ commun de la voie choisie
+  function chooseFrom(r, val) {
+    pushHistory(); S.typing = false;
+    if (!val) {
+      if (r.line) r.line.from = null;
+      renderForm(); renderSvg(); renderList(); updateStatus();
+      return toast('Départ commun retiré : le tracé part de son premier point');
+    }
+    const [rid, k] = val.split('|'), ref = route(+rid);
+    if (!ref) return;
+    if (!r.line) r.line = { photo: S.photoId, points: [], belays: [], nodes: [], top: '', label: null, grade_pos: null };
+    const l = r.line;
+    l.from = { route: ref.num, belay: +k, rid: ref.id };
+    const p = fromPoint(r);
+    if (!p) { l.from = null; return toast('Ce relais n\'existe pas', 'warn'); }
+    let dropped = 0;
+    if (!l.points.length) l.points.push([p[0], p[1]]);
+    else {
+      // le point propre le plus proche du relais, s'il en est tout près, marque la fin de la partie commune : ce qui précède est retiré
+      let j = -1, best = 0.04 * S.W;
+      l.points.forEach((q, i) => { const d = Math.hypot((q[0] - p[0]) * S.W, (q[1] - p[1]) * S.H); if (d < best) { best = d; j = i; } });
+      if (j > 0) {
+        dropped = j;
+        l.points.splice(0, j);
+        l.belays = (l.belays || []).filter(b => b.at > j).map(b => ({ ...b, at: b.at - j }));
+        l.nodes = (l.nodes || []).filter(n => n.at >= j).map(n => (n.at === j ? { ...n, at: 0, type: 'corner', in: null } : { ...n, at: n.at - j })); // le nouveau premier point n'a plus de poignée d'entrée
+        S.selPt = null; S.selPts = [];
+      }
+      l.points[0] = [p[0], p[1]];
+    }
+    renderForm(); renderSvg(); renderList(); updateStatus();
+    toast(`Départ commun : relais ${k} de la voie ${ref.num}` + (dropped ? ` (${dropped} point${dropped > 1 ? 's' : ''} de la partie commune retiré${dropped > 1 ? 's' : ''})` : ''));
+  }
+  // chemin dessiné de la voie `r` du pied jusqu'à son relais effectif k : segments de la référence (récursif), null si inconnu
+  function commonSegs(r, k, depth = 0) {
+    if (depth > 8 || !r.line) return null;
+    const f = r.line.from, off = f ? fromOff(r) : 0;
+    if (f && !off) return null;
+    if (f && k <= off) return commonSegs(fromRef(r).ref, k, depth + 1);
+    const own = freshSegs(r), at = belayEnds(r.line)[k - off - 1];
+    if (!own || at == null || !own.every(q => q.to !== undefined)) return null;
+    const pre = off ? commonSegs(fromRef(r).ref, off, depth + 1) : [];
+    return pre ? pre.concat(own.filter(q => q.to <= at)) : null;
+  }
+
   // ----- grande voie : l'« échelle » des longueurs -----
   // La longueur i s'étend du relais i-1 (ou du pied) au relais i (le dernier relais est le sommet) : le lien avec le tracé
   // est implicite, par l'ordre (relais triés par position le long du tracé). Même règle que model.Line.PitchEnds.
@@ -2199,11 +2323,11 @@ async function editorPage(site, slug) {
     renderList(); renderSvg(); updateStatus(); syncCalc();
   }
   function bigwallSummary(r) {
-    const list = r.pitches || [], n = r.line ? belayEnds(r.line).length : 0;
+    const list = r.pitches || [], n = nPitches(r);
     return list.length ? `Grande voie · ${list.length} longueur${list.length > 1 ? 's' : ''}` + (r.line && n !== list.length ? ' ⚠' : '') : 'Grande voie';
   }
   function pitchBanner(r) {
-    const list = r.pitches || [], l = r.line, n = l ? belayEnds(l).length : 0;
+    const list = r.pitches || [], l = r.line, n = nPitches(r);
     if (!l || n === 0 || list.length === n || (!list.length && n < 2)) return null;
     const few = list.length < n, d = Math.abs(n - list.length);
     return h('div', { class: 'bwbanner', role: 'status', id: 'f-bw-banner' },
@@ -2212,18 +2336,34 @@ async function editorPage(site, slug) {
         few ? 'Ajouter les longueurs manquantes' : 'Retirer les longueurs en trop'),
       h('span', { class: 'note' }, few ? `Ajoute ${d} longueur${d > 1 ? 's' : ''} en haut, ou placez les relais avec l'outil Relais.` : `Retire ${d} longueur${d > 1 ? 's' : ''} en haut, ou ajoutez des relais au tracé.`));
   }
+  // « Départ commun » : la voie part du relais k d'une autre voie tracée sur la même photo
+  function fromBox(r) {
+    const opts = fromOptions(r), f = r.line && r.line.from, fr = f && fromRef(r), ok = !!(fr && effLine(r));
+    const cur = f ? (fr ? fr.ref.id : (f.rid != null ? f.rid : '?')) + '|' + f.belay : '';
+    if (f && !opts.some(o => o.value === cur)) opts.unshift({ value: cur, label: `relais ${f.belay} de la voie ${f.route}` });
+    if (!f && !opts.length) return null; // rien à proposer sur cette photo
+    const sel = h('select', { id: 'f-from', 'aria-label': 'Départ commun', onchange: ev => chooseFrom(r, ev.target.value) },
+      h('option', { value: '' }, 'Aucun'), opts.map(o => h('option', { value: o.value }, o.label)));
+    sel.value = cur;
+    return h('div', { class: 'frombox' + (f && !ok ? ' bad' : '') },
+      h('label', null, 'Départ commun', sel),
+      f && !ok ? h('p', { class: 'note warn', id: 'f-from-bad' }, 'La voie de référence ou son relais n\'existe plus : le tracé n\'est pas raccordé.')
+        : f ? h('p', { class: 'note', id: 'f-from-note' }, `Le tracé propre part du relais ${f.belay} de la voie ${fr.ref.num} ; la partie commune est dessinée par cette voie (pointillé sur la photo). Décrivez toutes les longueurs, la commune comprise.`)
+          : h('p', { class: 'note' }, 'Plusieurs voies qui partent du même relais : choisissez-le ici plutôt que de retracer la longueur commune.'));
+  }
   function bigwall(r) {
     const list = r.pitches || (r.pitches = []), l = r.line, P = list.length;
-    const ends = belayEnds(l), last = l && l.points.length - 1;
-    const open = S.bw.has(r.id) ? S.bw.get(r.id) : P >= 2;
+    const ends = belayEnds(l), last = l && l.points.length - 1, off = fromOff(r), fr = off ? fromRef(r) : null;
+    const open = S.bw.has(r.id) ? S.bw.get(r.id) : P >= 2 || !!(l && l.from);
     const ladder = h('div', { class: 'ladder', id: 'f-ladder' });
     const relayRow = k => { // relais qui termine la longueur k (du bas vers le haut)
+      if (k < off) return h('div', { class: 'bwrelay common' }, h('span', { class: 'bwrl' }, 'Relais ' + (k + 1)), h('span', { class: 'note' }, 'commun avec la voie ' + fr.ref.num));
       if (!l || l.points.length < 2) return h('div', { class: 'bwrelay none' }, h('span', { class: 'note' }, k === P - 1 ? 'Sommet' : 'Relais'));
-      if (k >= ends.length) {
+      if (k - off >= ends.length) {
         return h('div', { class: 'bwrelay missing' }, h('span', { class: 'note' }, 'Relais à placer sur le tracé'),
           h('button', { class: 'btn sm', type: 'button', onclick: () => { setMode('belay'); toast('Outil Relais : cliquez sur le tracé pour poser le relais'); } }, 'Outil Relais'));
       }
-      const at = ends[k], top = at === last;
+      const at = ends[k - off], top = at === last;
       const cur = (belayAt(l, at) || '');
       const icon = sv('svg', { class: 'belayicon', width: 22, height: 22, viewBox: '0 0 22 22', 'aria-hidden': 'true' }, belaySymbol(cur || S.belayDefault, 1, 1, 20));
       const sel = h('select', { class: 'f-bw-relay', 'aria-label': top ? 'Type du relais du sommet' : 'Type du relais ' + (k + 1),
@@ -2259,7 +2399,7 @@ async function editorPage(site, slug) {
         oninput: ev => field(() => { pi.description = ev.target.value; }) });
       const pname = h('input', { type: 'text', class: 'f-pitch-name', value: pi.name || '', maxlength: 60, placeholder: 'Ex. : Le pilier', 'aria-label': `Nom de la longueur ${i + 1}`,
         oninput: ev => field(() => { pi.name = ev.target.value; }) });
-      return h('div', { class: 'bwcard' + (S.pitchSel === pi.pid ? ' sel' : ''), 'data-pid': pi.pid, 'data-n': i + 1, 'data-pitch': i, tabindex: -1,
+      return h('div', { class: 'bwcard' + (i < off ? ' common' : '') + (S.pitchSel === pi.pid ? ' sel' : ''), 'data-pid': pi.pid, 'data-n': i + 1, 'data-pitch': i, tabindex: -1,
         onfocusin: () => { if (S.pitchSel !== pi.pid) selectPitch(pi.pid); }, onclick: () => { if (S.pitchSel !== pi.pid) selectPitch(pi.pid); } },
         h('div', { class: 'bwline' },
           P > 1 ? sortHandle('la longueur ' + (i + 1)) : null,
@@ -2268,6 +2408,7 @@ async function editorPage(site, slug) {
           num('f-pitch-len', 'Mètres', 'm', 'length', 5000),
           num('f-pitch-bolts', 'Dégaines', 'dég.', 'bolts', 200),
           h('button', { class: 'btn sm icon danger', type: 'button', title: 'Retirer cette longueur', 'aria-label': 'Retirer la longueur ' + (i + 1), onclick: ev => { ev.stopPropagation(); removePitch(r, i); } }, '×')),
+        i < off ? h('div', { class: 'bwcommon', title: 'Cette longueur est dessinée par la voie ' + fr.ref.num + ' ; sa cotation reste modifiable ici.' }, 'commune avec la voie ' + fr.ref.num) : null,
         h('div', { class: 'bwtext' }, pname, desc));
     };
     for (let i = P - 1; i >= 0; i--) { ladder.append(relayRow(i), card(list[i], i)); }
@@ -2279,6 +2420,7 @@ async function editorPage(site, slug) {
     const total = list.reduce((a, p) => a + (p.length || 0), 0);
     const det = h('details', { class: 'more bigwall', id: 'f-bigwall', open: open || null, ontoggle: ev => { S.bw.set(r.id, ev.target.open); } },
       h('summary', null, bigwallSummary(r), total && P > 1 ? h('span', { class: 'muted' }, `Σ ${total} m`) : null),
+      fromBox(r),
       pitchBanner(r),
       P ? ladder : h('p', { class: 'note' }, 'Voie d\'une seule longueur. Pour une grande voie, ajoutez ses longueurs : une par relais, du pied vers le sommet.'),
       h('div', { class: 'bwactions' }, h('button', { class: 'btn sm', id: 'f-pitch-add', type: 'button', onclick: () => addPitch(r) }, P ? '+ Longueur' : '+ Décrire les longueurs')));
@@ -2304,18 +2446,23 @@ async function editorPage(site, slug) {
       if (!segs || selRoute() !== r) return;
       const hit = nearestOnCurve(segs, x * S.W, y * S.H);
       if (!hit || hit.dist * S.view.s > 24) return;
-      const to = segs[hit.k].to, i = belayEnds(r.line).findIndex(e => to <= e);
-      if (i >= 0 && i < r.pitches.length) selectPitch(r.pitches[i].pid, { scroll: true });
+      const to = segs[hit.k].to, i = belayEnds(r.line).findIndex(e => to <= e) + fromOff(r);
+      if (i >= fromOff(r) && i < r.pitches.length) selectPitch(r.pitches[i].pid, { scroll: true });
     });
   }
   // chemin du morceau sélectionné (et centres des étiquettes « L1 »… de la voie choisie)
   function pitchGeom(r) {
     const l = r.line, list = r.pitches || [];
     if (!l || l.points.length < 2 || list.length < 2) return null;
-    const ends = belayEnds(l), segs = freshSegs(r);
+    const ends = belayEnds(l), segs = freshSegs(r), off = fromOff(r);
+    const fr = off ? fromRef(r) : null, refPg = fr ? pitchGeom(fr.ref) : null;
     const out = list.map((pi, i) => {
-      if (i >= ends.length) return null;
-      const a = i ? ends[i - 1] : 0, b = ends[i];
+      if (i < off) { // longueur commune : géométrie de la référence (pour le surlignage), jamais redessinée
+        const x = refPg && refPg[i];
+        return x ? { pid: pi.pid, n: i + 1, d: x.d, mid: x.mid, color: pi.color, common: true } : null;
+      }
+      if (i - off >= ends.length) return null;
+      const a = i - off ? ends[i - off - 1] : 0, b = ends[i - off];
       const sub = segs && segs.every(q => q.to !== undefined) ? segs.filter(q => q.from >= a && q.to <= b) : null;
       let d, mid;
       if (sub && sub.length) {
@@ -2340,7 +2487,7 @@ async function editorPage(site, slug) {
     S.pitchSel = pi.pid; S.bw.set(r.id, true);
     renderForm(); renderSvg(); updateStatus(); ensureGrade(pi);
     const c = el.form.querySelector('.bwcard[data-pid="' + pi.pid + '"] .f-pitch-grade'); if (c) { c.focus(); c.select(); }
-    const l = r.line, n = l ? belayEnds(l).length : 0;
+    const l = r.line, n = nPitches(r);
     if (l && l.points.length >= 2 && list.length > n) {
       toast(`Longueur L${list.length} ajoutée : placez son relais sur le tracé (outil Relais).`, '', { label: 'Ajouter le relais', onclick: () => addBelayForPitch(r) });
     }
@@ -2362,7 +2509,7 @@ async function editorPage(site, slug) {
     renderSvg(); renderForm(); updateStatus(); toast('Relais ajouté au tracé');
   }
   function addMissingPitches(r) {
-    const list = r.pitches || (r.pitches = []), n = belayEnds(r.line).length;
+    const list = r.pitches || (r.pitches = []), n = nPitches(r);
     if (list.length >= n) return;
     pushHistory();
     const g = (list.length ? list[list.length - 1].grade : r.grade) || '?';
@@ -2372,7 +2519,7 @@ async function editorPage(site, slug) {
     renderForm(); renderSvg(); updateStatus(); added.forEach(ensureGrade);
   }
   async function removeExtraPitches(r) {
-    const list = r.pitches || [], n = belayEnds(r.line).length;
+    const list = r.pitches || [], n = nPitches(r);
     if (list.length <= n) return;
     const extra = list.slice(n);
     if (extra.some(pitchFilled)) {
@@ -2754,13 +2901,16 @@ async function editorPage(site, slug) {
   }
   async function deleteRoute() {
     const r = selRoute(); if (!r) return;
+    const deps = S.routes.filter(x => x !== r && x.line && x.line.from && (fromRef(x) || {}).ref === r); // voies qui partent d'un relais de celle-ci
     const ok = await dialog({ title: 'Supprimer cette voie ?', confirm: 'Supprimer', danger: true,
-      body: [h('p', null, 'La voie ', h('strong', null, `${r.num} — ${r.name || '(sans nom)'}`), ' et son tracé seront supprimés. Vous pouvez annuler (Ctrl+Z).')] });
+      body: [h('p', null, 'La voie ', h('strong', null, `${r.num} — ${r.name || '(sans nom)'}`), ' et son tracé seront supprimés. Vous pouvez annuler (Ctrl+Z).'),
+        deps.length ? h('p', { class: 'note', id: 'del-from-note' }, `${deps.length > 1 ? 'Les voies' : 'La voie'} ${deps.map(x => x.num).join(', ')} ${deps.length > 1 ? 'perdent' : 'perd'} leur départ commun avec elle : leur tracé propre est conservé, mais ne part plus de la voie supprimée.`) : null] });
     if (!ok || selRoute() !== r) return;
     pushHistory();
     // une voie « 11 » sans variante restante : les bases suivantes remontent d'un cran ; supprimer « 11b » ne décale rien
     const changes = Renum.planDelete(S.routes, r);
     S.routes = S.routes.filter(x => x.id !== r.id);
+    for (const x of deps) if (x.line) x.line.from = null; // départ commun détaché, tracé propre conservé
     applyNums(changes);
     deselect(); updateStatus();
     if (!changes.length) return;

@@ -168,6 +168,20 @@ const Renum = (() => {
     return false;
   }
 
-  return { parse, fmt, bases, maxBase, shift, conflicts, freeVariant, describe, planInsert, planDelete, planMove, planReorder, planOrder, citesChanged };
+  /* 7. Départ commun (line.from = { route, belay, rid }) : la référence est suivie par identifiant (`rid`, interne,
+        jamais écrit) ; son numéro d'après renumérotation est recopié dans `route`. Référence disparue : départ commun
+        détaché (from = null, le tracé propre reste). Modifie les voies en place ; renvoie les numéros des voies détachées. */
+  function followFrom(routes) {
+    const by = new Map(routes.map(r => [r.id, r])), detached = [];
+    for (const r of routes) {
+      const f = r.line && r.line.from;
+      if (!f || f.rid == null) continue;
+      const ref = by.get(f.rid);
+      if (ref) f.route = ref.num; else { r.line.from = null; detached.push(r.num); }
+    }
+    return detached;
+  }
+
+  return { followFrom, parse, fmt, bases, maxBase, shift, conflicts, freeVariant, describe, planInsert, planDelete, planMove, planReorder, planOrder, citesChanged };
 })();
 if (typeof module !== 'undefined') module.exports = Renum;

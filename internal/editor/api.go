@@ -29,7 +29,10 @@ import (
 // ---- JSON ----
 
 type lineJSON struct {
-	Photo  string       `json:"photo"`
+	Photo string `json:"photo"`
+	// From : départ commun (voir model.From) ; les Points sont alors le tracé propre,
+	// dont le premier point est recollé sur le relais de la référence à l'enregistrement.
+	From   *model.From  `json:"from"`
 	Points [][2]float64 `json:"points"`
 	// Belays : relais intermédiaires ; type vide = défaut du thème. Top : type du
 	// relais final (vide = défaut du thème).
@@ -393,7 +396,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 				Band: pg.Band, Color: pg.Color, Text: pg.Text, Rank: pg.Rank})
 		}
 		if l := r.Line; l != nil {
-			rj.Line = &lineJSON{Photo: l.Photo, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, GradePos: l.GradePos,
+			rj.Line = &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, GradePos: l.GradePos,
 				Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
 		}
 		v.Routes = append(v.Routes, rj)
@@ -713,6 +716,15 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 				return edit, badReqf("voie %q : photo %q inconnue ou retirée (retirez d'abord son tracé)", rj.Num, rj.Line.Photo)
 			}
 			l := &model.Line{Photo: rj.Line.Photo}
+			if f := rj.Line.From; f != nil {
+				if f.Route == "" || len(f.Route) > 64 || f.Belay < 1 || f.Belay > model.MaxPitches {
+					return edit, badReqf("voie %q : départ commun invalide (voie de référence et relais ≥ 1 attendus)", rj.Num)
+				}
+				if f.Route == rj.Num {
+					return edit, badReqf("voie %q : une voie ne peut pas partir de son propre relais", rj.Num)
+				}
+				l.From = &model.From{Route: f.Route, Belay: f.Belay}
+			}
 			for _, p := range rj.Line.Points {
 				l.Points = append(l.Points, [2]float64{clamp(p[0]), clamp(p[1])})
 			}

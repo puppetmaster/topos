@@ -84,7 +84,7 @@ func pitchSegRanges(pts [][2]float64, belays []model.Belay, segs []geom.Bezier, 
 // (ranges[i] = morceaux du tracé i, nil : pas d'étiquettes ; grades[i] =
 // cotation de chaque longueur). Elles évitent les obstacles (relais, pastilles,
 // cotations, noms) et les traits des tracés.
-func placePitchLabels(lines []LineView, grades [][]string, ranges [][][2]int, aspect float64, obstacles []box, sc Scales) [][]PitchLabel {
+func placePitchLabels(lines []LineView, grades [][]string, firsts []int, ranges [][][2]int, aspect float64, obstacles []box, sc Scales) [][]PitchLabel {
 	out := make([][]PitchLabel, len(lines))
 	any := false
 	for _, r := range ranges {
@@ -115,7 +115,7 @@ func placePitchLabels(lines []LineView, grades [][]string, ranges [][][2]int, as
 			if j >= len(grades[i]) || r[1] <= r[0] {
 				continue
 			}
-			text, grade := fmt.Sprintf("L%d", j+1), grades[i][j]
+			text, grade := fmt.Sprintf("L%d", j+firsts[i]+1), grades[i][j]
 			sub := lv.Segs[r[0]:r[1]]
 			cost := func(p geom.Point) float64 {
 				b := pitchBox(text, grade, p, aspect, ls)
@@ -144,7 +144,7 @@ func placePitchLabels(lines []LineView, grades [][]string, ranges [][][2]int, as
 					}
 				}
 			}
-			out[i] = append(out[i], PitchLabel{Text: text, Grade: grade, Index: j, Pos: best, Seg0: r[0], Seg1: r[1]})
+			out[i] = append(out[i], PitchLabel{Text: text, Grade: grade, Index: j + firsts[i], Pos: best, Seg0: r[0], Seg1: r[1]})
 			obs = append(obs, pitchBox(text, grade, best, aspect, ls))
 		}
 	}
@@ -165,8 +165,10 @@ type PitchPiece struct {
 // pitchPieces découpe les nSegs segments d'une voie en morceaux colorés : un par
 // longueur (ranges), dans l'ordre du tracé, plus des morceaux de raccord (Index
 // -1, couleur de la voie) pour tout segment qu'aucune longueur ne couvre, de sorte
-// que le tracé n'a jamais de trou. nil si la voie n'est pas étiquetée (ranges nil).
-func pitchPieces(ranges [][2]int, grades []string, nSegs int) []PitchPiece {
+// que le tracé n'a jamais de trou. first : rang de la première longueur décrite
+// (0, ou k pour une voie dont le tracé propre part du relais k d'une autre voie).
+// nil si la voie n'est pas étiquetée (ranges nil).
+func pitchPieces(ranges [][2]int, grades []string, first, nSegs int) []PitchPiece {
 	if ranges == nil {
 		return nil
 	}
@@ -187,7 +189,7 @@ func pitchPieces(ranges [][2]int, grades []string, nSegs int) []PitchPiece {
 		if j < len(grades) {
 			g = grades[j]
 		}
-		out = append(out, PitchPiece{Index: j, Grade: g, Seg0: r[0], Seg1: r[1]})
+		out = append(out, PitchPiece{Index: j + first, Grade: g, Seg0: r[0], Seg1: r[1]})
 		next = r[1]
 	}
 	fill(nSegs)

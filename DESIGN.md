@@ -404,6 +404,55 @@ longueur reste valide et se rend comme avant.
   API : `pitches[]` accepte `bolts`, `name`, `description` et renvoie `rank` (rang de la cotation). L'aperçu de la photo de
   l'éditeur ne dessine pas les étiquettes L (elles sont propres aux rendus PDF et site) : il garde la cotation de la voie, déplaçable.
 
+### Départ commun (`line.from`)
+
+Deux voies peuvent partager leur première (ou leurs premières) longueur(s) : la seconde « part du relais k de la
+première » au lieu de retracer la partie commune.
+
+```yaml
+- num: "20"                       # référence : tracé complet
+  pitches: [{grade: 6a}, {grade: 6b/6b+}]
+  line: {photo: main, points: [[0.80, 0.91], [0.80, 0.74], [0.75, 0.25]], belays: [1]}
+- num: "21"
+  pitches: [{grade: 6a}, {grade: 6c+/7a}]     # TOUTES les longueurs, la commune comprise (on y met la cotation)
+  line:
+    photo: main
+    from: {route: "20", belay: 1}             # part du 1er relais intermédiaire de la voie 20
+    points: [[0.80, 0.74], [0.75, 0.68], [0.77, 0.20]]   # tracé PROPRE, du relais au sommet
+```
+
+- **Modèle** (`model.From{Route, Belay}`, `internal/model/from.go`) : `route` est le numéro d'une voie du même secteur
+  (chaîne), `belay` ≥ 1 le rang du relais intermédiaire de son tracé (dans l'ordre du tracé, sommet exclu). Le premier
+  point propre coïncide avec ce relais : `AlignFrom` le recolle au chargement et à l'enregistrement s'il est décalé.
+  Le chemin effectif (`EffectiveLine`) est celui de la référence du pied au relais, puis le tracé propre ; une référence
+  qui a elle-même un `from` fonctionne (récursif, profondeur bornée par `MaxFromDepth`, jamais de cycle). Nombre de
+  longueurs attendu = `ExpectedPitches` : relais du chemin effectif, sommet compris (k + relais propres + 1). Sans
+  `from`, rien ne change ; la clé s'écrit `from: {route: "20", belay: 1}` (style flux, après `photo`).
+- `topo check` : **erreur** pour une référence inexistante (ou la voie elle-même), un relais k inexistant, une
+  référence sur une autre photo ou sans tracé, une chaîne circulaire ; **avertissement** si une longueur commune est cotée
+  autrement que chez la référence, ou si le nombre de longueurs ne correspond pas au chemin effectif.
+- **Rendu photo** (PDF, site, aperçu) : `render.Lines` ne donne à la voie dérivée que son tracé propre (segments, relais,
+  morceaux colorés et halo de sa partie propre ; `PitchFirst` décale les étiquettes : « L2 », pas « L1 ») ; la partie
+  commune est dessinée une seule fois, par la référence, avec son unique étiquette « L1 ». `LineView.Common` (chemin de la
+  référence jusqu'au relais, morceaux colorés) ne sert qu'à la mise en évidence. Pastilles : celle de la dérivée est au
+  pied de la voie commune, à droite de celle de la référence (une pastille de large par voie suivante) ; un `line.label`
+  explicite l'emporte.
+- **Site** : `<g class="line common">` (copie de la partie commune, invisible au repos : `.line.common { visibility:
+  hidden }`) devient visible quand la voie dérivée est active (survol, focus, clic), donc survoler la voie 21 ou sa
+  pastille surligne aussi la partie commune ; des `.pitch-seg` `data-pr="voie-21" data-pitch="L1"` sur la partie commune
+  suivent le survol de « L1 » dans la ligne du nom de 21. Texte inchangé (« L1 6a → L2 6c+/7a »).
+- **Éditeur** : dans la section « Grande voie », liste « Départ commun » : « Aucun » ou « relais k de la voie n » (relais
+  intermédiaires des autres voies tracées sur la photo, hors cycle). Choisir : le premier point propre est recollé sur ce
+  relais ; si le tracé existe déjà, les points d'avant le point le plus proche du relais (à moins de 4 % de la largeur)
+  sont retirés (relais et nœuds réindexés) ; tracé vide : un point est posé. La partie commune apparaît en pointillé
+  discret sur la voie choisie ; les cartes des longueurs communes sont marquées « commune avec la voie 20 » (cotation
+  éditable) et leurs relais ne se règlent que chez la référence. « Aucun » détache (le tracé repart de son premier point).
+  La référence est suivie par un identifiant interne (`rid`, jamais écrit) : renumérotation (`Renum.followFrom`) suivie ;
+  suppression de la référence : la voie est détachée, son tracé propre conservé (la confirmation le dit). API : `from`
+  (`route`, `belay`) dans `line` (lecture et enregistrement, refusé si `belay` < 1 ou la voie se cite elle-même).
+- Importeur `tools/shiroa/svg2topo.py` : pas de détection automatique ; pour les voies qui partagent leur départ, régler
+  `from` ensuite dans l'éditeur (il tronque les points déjà tracés jusqu'au relais commun), ou tronquer les points à la main et écrire `from`.
+
 ### Nœuds à poignées (`line.nodes`)
 
 Un tracé est lissé par Catmull-Rom ; chaque point peut en plus recevoir des **poignées** de Bézier, comme dans un

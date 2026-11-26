@@ -116,6 +116,9 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .halo-sym path { fill: none; stroke-linecap: round; stroke-width: 3.2px; }
 .halo-sym .hs-halo { stroke: var(--pitch-halo, #000); stroke-opacity: var(--pitch-halo-o, .5); stroke-width: 11px; }
 .halo-sym .hs-white { stroke: #fff; stroke-width: 5.5px; }
+/* départ commun : copie de la partie commune (dessinée par la référence), visible seulement quand la voie dérivée est active */
+.line.common { visibility: hidden; }
+.photo-wrap .line.common.is-active { visibility: visible; }
 .line .halo.dotted { stroke-dasharray: 0.1 9; stroke-width: 8px; }
 .line .stroke.dotted { stroke-dasharray: 0.1 9; stroke-width: 5px; }
 .belay-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }

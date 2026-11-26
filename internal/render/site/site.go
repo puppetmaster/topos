@@ -305,6 +305,21 @@ type LineView struct {
 	// couleur de sa cotation (vide : voie simple). Halo : la voie porte le halo.
 	Pieces []PieceView
 	Halo   bool
+	// Common : partie commune d'une voie qui part du relais d'une autre (nil
+	// sinon). Dessinée une seule fois, par la référence ; cette copie, invisible au
+	// repos, ne sert qu'à la mettre en évidence quand on survole la voie.
+	Common *CommonView
+}
+
+// CommonView : le chemin de la référence jusqu'au relais de départ (Path, ou
+// Pieces colorés par longueur), et un surlignage par longueur commune (Pitches :
+// N « L1 », liés à la voie dérivée par data-pr pour le survol de sa ligne du nom).
+type CommonView struct {
+	Path    string
+	Color   string
+	Halo    bool
+	Pieces  []PieceView
+	Pitches []PitchSegView
 }
 
 // PieceView : un morceau coloré du tracé (chemin SVG, couleur de sa cotation).
@@ -650,6 +665,9 @@ func (b *builder) build() (*Page, error) {
 				for _, lv := range lvs {
 					lw := lineView(lv, pv)
 					lw.Halo = len(lw.Pieces) > 0 && rc.Theme.Pitches.Halo.Visible()
+					if lw.Common != nil {
+						lw.Common.Halo = len(lw.Common.Pieces) > 0 && rc.Theme.Pitches.Halo.Visible()
+					}
 					pv.Lines = append(pv.Lines, lw)
 					for _, r := range lv.Relays {
 						usedBelays[r.Type] = true
@@ -787,6 +805,16 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	}
 	for _, pc := range lv.PitchPieces {
 		v.Pieces = append(v.Pieces, PieceView{Path: segPath(lv.Segs[pc.Seg0:pc.Seg1]), Color: pc.Color})
+	}
+	if c := lv.Common; c != nil {
+		cv := &CommonView{Path: segPath(c.Segs), Color: c.Color}
+		for _, pc := range c.Pieces {
+			cv.Pieces = append(cv.Pieces, PieceView{Path: segPath(c.Segs[pc.Seg0:pc.Seg1]), Color: pc.Color})
+			if pc.Index >= 0 {
+				cv.Pitches = append(cv.Pitches, PitchSegView{N: fmt.Sprintf("L%d", pc.Index+1), Color: pc.Color, Path: segPath(c.Segs[pc.Seg0:pc.Seg1])})
+			}
+		}
+		v.Common = cv
 	}
 	for _, pl := range lv.PitchLabels {
 		v.Pitches = append(v.Pitches, PitchSegView{N: pl.Text, Grade: pl.Grade, Color: pl.Color, Path: segPath(lv.Segs[pl.Seg0:pl.Seg1]), Pos: PctPoint{pl.Pos.X * 100, pl.Pos.Y * 100}})

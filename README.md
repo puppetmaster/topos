@@ -460,6 +460,10 @@ mon-topo/
   les masquer avec `pitches: {labels: false}` (la voie garde alors une seule cotation, la plus haute de ses longueurs, et un tracé d'une seule couleur). Sur la photo, chaque longueur du tracé est dessinée dans la couleur de sa cotation, sur un **halo** continu du pied au sommet (liseré sombre fin autour du contour blanc) qui distingue la grande voie et unit ses longueurs ; il se règle avec `pitches: {halo: {color: "#1c1c1c", width: 2.3, opacity: 0.9}}` dans le thème (`width: 0` le supprime), et la légende des photos ajoute une entrée « Grande voie ». Dans l'éditeur, la section **Grande voie** de la fiche montre une échelle
   de cartes (cotation, mètres, dégaines, nom facultatif et description), sommet en haut, et propose de compléter ou de retirer les longueurs quand elles ne correspondent plus aux
   relais.
+  **Départ commun** : une voie qui reprend le début d'une autre s'écrit `line: {from: {route: "20", belay: 1}, points: …}` : son tracé
+  propre part du 1er relais intermédiaire de la voie 20 (son premier point y est recollé), la partie commune n'est dessinée qu'une fois
+  (étiquette « L1 » unique) ; `pitches` décrit toutes les longueurs, la commune comprise. Dans l'éditeur : « Départ commun » dans la
+  section Grande voie. Détails dans `DESIGN.md`.
   **Nœuds à poignées** : par défaut le tracé est lissé automatiquement ; `nodes` règle les poignées de certains points
   (`at` : indice du point ; `in`/`out` : décalages relatifs, en coordonnées normalisées, côté point précédent / suivant) :
   ```yaml

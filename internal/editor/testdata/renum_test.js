@@ -137,4 +137,23 @@ eq(mv(['1', 'A', '3'], 2, 1), null);                               // voisine sa
 eq(mv(ROIS.map(r => r.num), 6, 2), null);                         // Les enfants rois : la 3 remonte avant la 4, numéros déjà dans l'ordre
 eq(mv(ROIS.map(r => r.num), 0, 5), ['1', '3', '4', "4'", '5', '6', '2', ...range(7, 13)]); // la 1 descend après la 6 : 1→6, 2..6→1..5 (la 3, plus bas dans la liste, devient 2)
 eq(mv(['1', '5', '2', '3'], 3, 1), null);                          // liste pas en ordre à cet endroit : rien
+
+// 7. départ commun : suit la renumérotation par identifiant ; référence supprimée : détaché, tracé propre conservé
+{
+  const rs = [
+    { id: 1, num: '20', line: { points: [[0, 0]] } },
+    { id: 2, num: '21', line: { from: { route: '20', belay: 1, rid: 1 }, points: [[0.1, 0.1], [0.2, 0.2]] } },
+    { id: 3, num: '22', line: { from: { route: '99', belay: 1 }, points: [[0, 0]] } }, // sans rid : laissé tel quel
+  ];
+  const ch = R.planInsert(rs, '19').changes;          // insertion après la 19 : 20, 21, 22 décalent d'un cran
+  const m = new Map(ch.map(c => [c.id, c.apres]));
+  rs.forEach(r => { if (m.has(r.id)) r.num = m.get(r.id); });
+  eq(R.followFrom(rs), []);
+  eq(rs[1].line.from.route, '21', 'from.route suit le numéro de la référence');
+  eq(rs[2].line.from.route, '99');
+  const gone = R.followFrom(rs.filter(r => r.id !== 1));
+  eq(gone, ['22']);
+  eq(rs[1].line.from, null);
+  eq(rs[1].line.points.length, 2, 'le tracé propre reste');
+}
 console.log('ok');

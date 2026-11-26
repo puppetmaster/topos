@@ -134,7 +134,7 @@ func TestPitchPieces(t *testing.T) {
 
 func TestPitchPiecesFillsGaps(t *testing.T) {
 	// longueur dégénérée au milieu : un morceau de raccord (couleur de la voie) comble le trou
-	got := pitchPieces([][2]int{{0, 2}, {0, 0}, {3, 5}}, []string{"5a", "6a", "6b"}, 6)
+	got := pitchPieces([][2]int{{0, 2}, {0, 0}, {3, 5}}, []string{"5a", "6a", "6b"}, 0, 6)
 	want := []PitchPiece{{Index: 0, Grade: "5a", Seg0: 0, Seg1: 2}, {Index: -1, Seg0: 2, Seg1: 3}, {Index: 2, Grade: "6b", Seg0: 3, Seg1: 5}, {Index: -1, Seg0: 5, Seg1: 6}}
 	if len(got) != len(want) {
 		t.Fatalf("%+v", got)
@@ -144,7 +144,7 @@ func TestPitchPiecesFillsGaps(t *testing.T) {
 			t.Errorf("morceau %d : %+v, attendu %+v", i, got[i], want[i])
 		}
 	}
-	if pitchPieces(nil, nil, 4) != nil {
+	if pitchPieces(nil, nil, 0, 4) != nil {
 		t.Error("voie simple : aucun morceau attendu")
 	}
 }

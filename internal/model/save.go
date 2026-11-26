@@ -152,7 +152,7 @@ type RefEdit struct {
 var (
 	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "photos", "illustrations", "routes"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line"}
-	lineKeyOrder   = []string{"photo", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
+	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references"}
 	illKeyOrder    = []string{"file", "caption", "credit"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
@@ -419,7 +419,35 @@ func writeBytes(path string, data []byte, base int64) (int64, error) {
 	return mt, err
 }
 
+// setFrom écrit line.from en style flux ({route: "20", belay: 1}) ; clé retirée sans départ commun,
+// inchangée (style et commentaires conservés) si la valeur est la même.
+func setFrom(ln *yaml.Node, f *From) {
+	if f == nil || f.Route == "" {
+		mapDel(ln, "from")
+		return
+	}
+	if _, cur := mapGet(ln, "from"); cur != nil {
+		var old From
+		if err := cur.Decode(&old); err == nil && old == *f {
+			return
+		}
+	}
+	route := scalarNode(f.Route, "!!str")
+	route.Style = yaml.DoubleQuotedStyle
+	m := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle, Content: []*yaml.Node{
+		scalarNode("route", "!!str"), route,
+		scalarNode("belay", "!!str"), scalarNode(strconv.Itoa(f.Belay), "!!int"),
+	}}
+	mapSet(ln, "from", m, lineKeyOrder)
+}
+
 func applySector(root *yaml.Node, e SectorEdit) error {
+	// départs communs : le premier point propre est recollé sur le relais de la référence
+	rs := make([]*Route, len(e.Routes))
+	for i := range e.Routes {
+		rs[i] = &e.Routes[i].Route
+	}
+	AlignFrom(rs)
 	setStr(root, "name", e.Name, false, sectorKeyOrder)
 	setStr(root, "description", e.Description, true, sectorKeyOrder)
 	if e.Approach != nil {
@@ -865,6 +893,7 @@ func applyRoute(n *yaml.Node, r Route, nphotos int) error {
 	} else {
 		setStr(ln, "photo", l.Photo, true, lineKeyOrder)
 	}
+	setFrom(ln, l.From)
 	setPoints(ln, l.Points)
 	var belays []Belay
 	seenAt := map[int]bool{}

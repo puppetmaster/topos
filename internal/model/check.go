@@ -342,7 +342,22 @@ func (t *Topo) check(want issueScope) []Issue {
 						errf(rw, "relais %d : type %q inconnu (%s)", b.At, b.Type, strings.Join(belay.IDs(), "|"))
 					}
 				}
-				if n := len(l.PitchEnds()); len(r.Pitches) > 0 && len(r.Pitches) != n {
+				n := len(l.PitchEnds())
+				if l.From != nil {
+					eff, err := EffectiveLine(s.Routes, r)
+					if err != nil {
+						errf(rw, "line.from : %s", strings.TrimPrefix(err.Error(), ErrFrom.Error()+" : "))
+					} else {
+						n = len(eff.PitchEnds())
+						ref := s.RouteByNum(l.From.Route)
+						for j := 0; j < l.From.Belay && j < len(r.Pitches) && j < len(ref.Pitches); j++ {
+							if r.Pitches[j].Grade != ref.Pitches[j].Grade {
+								warnf(rw, "longueur L%d commune avec la voie %s : cotée %q ici, %q sur la voie %s", j+1, ref.Num, r.Pitches[j].Grade, ref.Pitches[j].Grade, ref.Num)
+							}
+						}
+					}
+				}
+				if len(r.Pitches) > 0 && len(r.Pitches) != n {
 					warnf(rw, "%d longueur(s) pour %d relais sur le tracé (sommet compris) : une longueur par relais", len(r.Pitches), n)
 				}
 				for _, ni := range CheckNodes(l.Nodes, len(l.Points), aspects[l.Photo]) {

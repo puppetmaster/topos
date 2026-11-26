@@ -26,7 +26,10 @@
       <img src="{{rel $.Root $p.Image.Src}}" srcset="{{relset $.Root $p.Image.Srcset}}" sizes="(min-width: 1250px) 1200px, 100vw" width="{{$p.Image.W}}" height="{{$p.Image.H}}" alt="{{$p.Image.Alt}}"{{if gt $i 0}} loading="lazy"{{else}} fetchpriority="high"{{end}}>
       <svg class="overlay" viewBox="0 0 {{$p.VBW}} {{$p.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         {{range $p.Lines}}<g class="line{{if .WarnOwn}} warn{{end}}{{if .Pieces}} multi{{end}}" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}">{{if .Halo}}<path class="grand-halo" d="{{.Path}}"/>{{end}}<path class="halo{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/>{{if .Pieces}}{{$d := .Dotted}}{{range .Pieces}}<path class="stroke{{if $d}} dotted{{end}}" style="--c:{{.Color}}" d="{{.Path}}"/>{{end}}{{else}}<path class="stroke{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/>{{end}}<path class="hit" d="{{.Path}}"/></g>
-        {{$l := .}}{{range .Pitches}}<path class="pitch-seg" data-pr="{{$l.RouteID}}" data-pitch="{{.N}}" style="--c:{{.Color}}" d="{{.Path}}"/>
+        {{$l := .}}{{with .Common}}<g class="line common{{if .Pieces}} multi{{end}}" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" style="--c:{{.Color}}">{{if .Halo}}<path class="grand-halo" d="{{.Path}}"/>{{end}}<path class="halo" d="{{.Path}}"/>{{if .Pieces}}{{range .Pieces}}<path class="stroke" style="--c:{{.Color}}" d="{{.Path}}"/>{{end}}{{else}}<path class="stroke" d="{{.Path}}"/>{{end}}</g>
+        {{range .Pitches}}<path class="pitch-seg" data-pr="{{$l.RouteID}}" data-pitch="{{.N}}" style="--c:{{.Color}}" d="{{.Path}}"/>
+        {{end}}{{end}}
+        {{range .Pitches}}<path class="pitch-seg" data-pr="{{$l.RouteID}}" data-pitch="{{.N}}" style="--c:{{.Color}}" d="{{.Path}}"/>
         {{end}}
         {{if .NamePath}}<g class="name-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path id="name-{{.RouteID}}" class="name-path" d="{{.NamePath}}"/><text font-size="{{printf "%.2f" .NameFont}}"><textPath href="#name-{{.RouteID}}" startOffset="50%" text-anchor="middle">{{.NameText}}</textPath></text></g>{{end}}
         {{end}}

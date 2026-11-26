@@ -389,7 +389,10 @@ type Pitch struct {
 // Line est le tracé d'une voie sur une photo, en coordonnées normalisées
 // (origine en haut à gauche), du pied au sommet.
 type Line struct {
-	Photo  string       `yaml:"photo,omitempty"`
+	Photo string `yaml:"photo,omitempty"`
+	// From : départ commun avec une autre voie (voir From). Les Points sont alors
+	// le tracé propre, à partir du relais de la référence.
+	From   *From        `yaml:"from,omitempty"`
 	Points [][2]float64 `yaml:"points"`
 	// Belays : relais intermédiaires (indices de points). Le dernier point est
 	// toujours un relais, dont Top donne le type.
