@@ -280,7 +280,7 @@ button.chip.warnchip { cursor: pointer; }
 label .val { float: right; font-variant-numeric: tabular-nums; color: var(--fg); }
 
 .side .mgmt { margin-top: var(--s5); padding-top: var(--s3); border-top: 1px dashed var(--input-border); }
-.side .mgmt h3, .pitchhead h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.side .mgmt h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .side .mgmt .actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
 .side .panelbody .actions { display: flex; gap: var(--s2); margin-top: var(--s2); }
 .side .item { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s2); margin-bottom: var(--s3); background: var(--bg); display: grid; gap: var(--s2); }
@@ -296,16 +296,36 @@ label .val { float: right; font-variant-numeric: tabular-nums; color: var(--fg);
 .side .item input[type=text] { margin-top: 0; }
 .side label.inline { display: flex; align-items: center; gap: var(--s2); color: var(--fg); margin: 0; }
 
-/* longueurs d'une grande voie */
-.form .pitchbox { margin-top: var(--s4); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r); }
-.pitchhead { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
-.pitchhead .btn { margin-left: auto; white-space: nowrap; }
-.pitchhead .muted { white-space: nowrap; }
-.pitchrow { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr) 4.4rem auto auto auto; gap: var(--s1); align-items: center; margin-bottom: var(--s1); }
-.pitchn { font: 700 12px var(--font-body); color: var(--muted); }
+/* grande voie : l'échelle des longueurs (sommet en haut, comme sur la photo) */
+.form details.bigwall { margin-top: var(--s3); }
+.form details.bigwall > summary .muted { margin-left: auto; font-weight: 400; white-space: nowrap; }
+.ladder { display: flex; flex-direction: column; gap: var(--s1); }
+.bwcard { border: 1px solid var(--border); border-radius: var(--r); padding: var(--s2); background: var(--surface); display: grid; gap: var(--s1); cursor: pointer; }
+.bwcard.sel { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.bwcard.dragging { opacity: .6; }
+.bwline { display: grid; grid-template-columns: auto auto minmax(0, 1fr) 5rem 5.6rem auto; gap: var(--s1); align-items: center; }
+.side .bwline label.bwnum { display: flex; align-items: center; gap: 3px; min-width: 0; margin: 0; color: var(--muted); }
+.bwnum input { min-width: 0; width: 100%; }
+.bwnum .unit { flex: none; font-size: 12px; color: var(--muted); }
+.bwline .draghandle { width: 1.6rem; min-height: 1.8rem; }
+.bwcard input { margin-top: 0 !important; min-width: 0; width: 100%; }
+.pitchn { font: 700 13px var(--font-body); color: var(--fg); min-width: 1.6rem; }
 .pitchg { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
 .pitchg .gradebadge { flex: none; margin: 0; }
-.pitchg input, .pitchrow input[type=number] { width: 100%; min-width: 0; margin-top: 0 !important; }
+.bwrelay { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2); min-height: 1.9rem; border-left: 3px dotted var(--border); margin-left: var(--s3); }
+.bwrelay select { flex: 1; min-width: 0; margin-top: 0 !important; }
+.bwrelay .bwrl { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.bwrelay.summit .bwrl { font-weight: 700; color: var(--fg); }
+.bwrelay.missing { border-left-style: dashed; flex-wrap: wrap; }
+.bwrelay.none { min-height: 1.2rem; }
+.bwfoot { text-align: center; }
+.bwbanner { margin: 0 0 var(--s2); padding: var(--s2) var(--s3); border: 1px solid color-mix(in srgb, var(--warn, #b7791f) 55%, var(--border)); background: color-mix(in srgb, var(--warn, #b7791f) 12%, var(--bg)); border-radius: var(--r); display: grid; gap: var(--s1); }
+.bwbanner p { margin: 0; }
+.bwbanner .btn { justify-self: start; }
+.bwactions { margin-top: var(--s2); }
+.note.calc { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); align-items: center; margin: 0; }
+.calcitem { display: inline-flex; align-items: center; gap: var(--s1); }
+#ov .ptag text { font-family: var(--font-title); }
 .side .form input.bad[type=text] { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, var(--bg)); }
 
 /* boîte de dialogue */
@@ -715,7 +735,7 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .form details.more { margin-top: var(--s4); border-top: 1px solid var(--border); padding-top: var(--s2); }
 .form details.more > summary, details.sect > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: var(--s1) 0; min-height: var(--ctl-h-sm); display: flex; align-items: center; gap: var(--s2); }
 .form details.more[open] > summary { margin-bottom: var(--s1); }
-.form details.more .pitchbox, .form details.more .namebox { margin-top: var(--s3); }
+.form details.more .namebox { margin-top: var(--s3); }
 .form details.more .actions { margin-top: var(--s3); }
 .detailhead .kebabbox { position: relative; }
 .detailhead .kebab { font-size: 1.15rem; }

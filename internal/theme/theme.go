@@ -37,6 +37,8 @@ type Theme struct {
 	Colors Colors `yaml:"colors"`
 	Text   Text   `yaml:"text"`
 	Belay  Belay  `yaml:"belay"`
+	// Pitches : réglages des grandes voies.
+	Pitches Pitches `yaml:"pitches"`
 
 	layers []fs.FS // du plus prioritaire au moins prioritaire
 
@@ -80,6 +82,15 @@ type Text struct {
 type Belay struct {
 	Default string `yaml:"default" json:"default"`
 }
+
+// Pitches : réglages des grandes voies. Labels : écrire « L1 », « L2 »… sur la
+// photo, au milieu de chaque longueur (défaut : oui ; false les masque).
+type Pitches struct {
+	Labels *bool `yaml:"labels"`
+}
+
+// PitchLabels indique si les étiquettes de longueurs sont affichées.
+func (t *Theme) PitchLabels() bool { return t.Pitches.Labels == nil || *t.Pitches.Labels }
 
 // BelayDefault renvoie le type de relais par défaut du thème (belay.Default si vide).
 func (t *Theme) BelayDefault() string {

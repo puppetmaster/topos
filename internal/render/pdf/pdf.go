@@ -495,6 +495,8 @@ type Line struct {
 	WarnSide string `json:"warn_side,omitempty"`
 	// WarnOwn : la voie porte son propre avertissement (liseré rouge du tracé).
 	WarnOwn bool `json:"warn_own,omitempty"`
+	// PitchLabels : étiquettes des longueurs d'une grande voie (absentes sinon).
+	PitchLabels []PitchLabel `json:"pitch_labels,omitempty"`
 }
 
 // Route voie ; Desc est du balisage Typst (Markdown converti), le reste du texte brut.
@@ -513,6 +515,29 @@ type Route struct {
 	// site) ; WarnText : son avertissement propre (balisage Typst). Absents sinon.
 	Warn     bool   `json:"warn,omitempty"`
 	WarnText string `json:"warn_text,omitempty"`
+	// Pitches : tableau des longueurs d'une grande voie (au moins deux), absent
+	// sinon.
+	Pitches []PitchRow `json:"pitches,omitempty"`
+}
+
+// PitchRow : une longueur d'une grande voie. N : « L1 » ; Length en mètres et
+// Bolts en dégaines (0 : non renseigné) ; Name texte brut, Desc balisage Typst.
+type PitchRow struct {
+	N      string `json:"n"`
+	Grade  string `json:"grade"`
+	Color  string `json:"color"`
+	Text   string `json:"text"`
+	Length int    `json:"length,omitempty"`
+	Bolts  int    `json:"bolts,omitempty"`
+	Name   string `json:"name,omitempty"`
+	Desc   string `json:"desc,omitempty"`
+}
+
+// PitchLabel : étiquette « L1 » posée sur la photo (centre normalisé).
+type PitchLabel struct {
+	Text string  `json:"text"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
 }
 
 // IndexEntry : ligne de l'index alphabétique.
@@ -740,6 +765,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 						l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
 					}
 					l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
+					for _, pl := range lv.PitchLabels {
+						l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, X: pl.Pos.X, Y: pl.Pos.Y})
+					}
 					if lv.NameText != "" && len(lv.NamePath) >= 2 {
 						l.NameText, l.NameFactor = lv.NameText, lv.NameFactor
 						l.NameSize = render.NameFontSize * lv.NameScale / lv.NameFactor
@@ -760,7 +788,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 			}
 			for _, r := range s.Routes {
 				color := rc.Theme.BandColor(r.Parsed.Band)
-				g := r.Grade
+				g := r.EffGrade()
 				if g == "" {
 					g = "?"
 				}
@@ -776,6 +804,15 @@ func BuildData(rc *render.Context) (*Data, error) {
 				dr.Warn = render.RouteWarned(st, s, r)
 				if w := render.WarningText(r.Warning); w != "" {
 					dr.WarnText = mdtypst.Inline(w)
+				}
+				if r.MultiPitch() {
+					for i, p := range r.Pitches {
+						pg, _ := t.System.Parse(p.Grade)
+						dr.Pitches = append(dr.Pitches, PitchRow{
+							N: fmt.Sprintf("L%d", i+1), Grade: p.Grade, Color: rc.Theme.BandColor(pg.Band), Text: rc.Theme.BandText(pg.Band),
+							Length: p.Length, Bolts: p.Bolts, Name: p.Name, Desc: mdtypst.Inline(p.Description),
+						})
+					}
 				}
 				ds.Routes = append(ds.Routes, dr)
 				d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, dr.Warn})
@@ -813,19 +850,8 @@ func anyWarning(t *model.Topo) bool {
 
 func meta(r *model.Route) string {
 	var parts []string
-	if r.Length > 0 {
-		parts = append(parts, fmt.Sprintf("%d m", r.Length))
-	}
-	if len(r.Pitches) > 0 {
-		var ps []string
-		for i, p := range r.Pitches {
-			s := fmt.Sprintf("L%d %s", i+1, p.Grade)
-			if p.Length > 0 {
-				s += fmt.Sprintf(" %d m", p.Length)
-			}
-			ps = append(ps, s)
-		}
-		parts = append(parts, strings.Join(ps, " · "))
+	if n := r.EffLength(); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d m", n))
 	}
 	if r.Status == "closed" {
 		parts = append(parts, "fermée")
@@ -863,13 +889,13 @@ func labels(lang string) map[string]string {
 		return map[string]string{
 			"unknown": "Inconnu", "openers": "Les voies ont été ouvertes par :", "credits": "Crédits",
 			"published": "Parution", "license": "Document sous licence", "sectors": "Secteurs",
-			"index": "Index des voies", "routes": "voies", "page": "p.", "topo_of": "Topo de", "photo": "Photo", "preview": "aperçu",
+			"index": "Index des voies", "routes": "voies", "bolts": "dég.", "page": "p.", "topo_of": "Topo de", "photo": "Photo", "preview": "aperçu",
 		}
 	}
 	return map[string]string{
 		"unknown": "Unknown", "openers": "Routes opened by:", "credits": "Credits",
 		"published": "Published", "license": "Licensed under", "sectors": "Sectors",
-		"index": "Route index", "routes": "routes", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview",
+		"index": "Route index", "routes": "routes", "bolts": "bolts", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview",
 	}
 }
 

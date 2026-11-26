@@ -170,9 +170,13 @@ routes:
     warning: Escalade interdite du 15/02 au 15/06.   # optionnel : interdiction de cette voie
     status: project                     # optionnel : project | closed
     length: 25                          # m, optionnel
-    pitches:                            # optionnel (grandes voies)
-      - { grade: 6a, length: 30 }
-      - { grade: 6c, length: 25 }
+    pitches:                            # optionnel (grandes voies) : une longueur par relais, du pied au sommet
+      - { grade: 6a, length: 30, bolts: 10 }
+      - grade: 6c
+        length: 25
+        bolts: 8                        # dégaines, optionnel
+        name: Le toit                   # nom de la longueur, optionnel
+        description: Toit puis **dalle** # Markdown inline court, optionnel
     line:                               # optionnel : tracé sur une photo
       photo: main
       points: [[0.12, 0.95], [0.13, 0.60], [0.15, 0.20]]   # x,y normalisés, origine haut-gauche, du pied au sommet
@@ -309,6 +313,59 @@ lettre « R »).
 - Éditeur : `B` bascule le relais, `Maj+B` fait défiler les types (le défaut du thème s'écrit « vide »), liste
   « Type de relais » pour un relais ou le dernier point ; le thème se règle dans la page Apparence
   (`overrides.belay.default`). Tout passe par l'historique et `Ctrl+S`, l'aperçu PDF suit.
+
+### Grandes voies (`pitches`)
+
+Une voie à plusieurs longueurs (au moins deux) est une **grande voie**. Le lien entre longueurs et tracé est
+**implicite, par l'ordre** : la longueur *i* est le morceau du tracé entre le relais *i−1* (ou le pied) et le relais
+*i* ; le dernier relais est le sommet (`line.top`). Les relais du tracé sont triés par position
+(`Line.PitchEnds`, `Line.PitchRanges` : hors pied, sans doublon, le dernier point en dernier) : aucun indice n'est
+stocké dans `pitches`, on réordonne les longueurs sans toucher au tracé. Un fichier sans `pitches` ou à une seule
+longueur reste valide et se rend comme avant.
+
+```yaml
+- num: "1"
+  name: Grande voie
+  # grade et length absents : calculés pour l'affichage (6b ci-dessous, 90 m), jamais écrits
+  pitches:
+    - { grade: 5c, length: 30, bolts: 9 }
+    - grade: 6b
+      length: 35
+      bolts: 11
+      name: Le pilier
+      description: Beau **pilier**, rocher fragile en haut.
+    - { grade: 6a+, length: 25 }
+  line:
+    photo: main
+    points: [[0.1, 0.9], [0.1, 0.7], [0.1, 0.5], [0.1, 0.3], [0.1, 0.1]]
+    belays: [1, {at: 3, type: rappel}]   # deux relais intermédiaires + le sommet = trois longueurs
+    top: sommet
+```
+
+- Modèle : `Pitch{Grade, Length, Bolts, Name, Description}` (tous facultatifs sauf `grade`) ; `Route.Grade` et
+  `Route.Length` restent la vérité stockée. S'ils sont vides, `Route.EffGrade()` et `EffLength()` donnent la cotation
+  maximale des longueurs (comparaison par rang, `AutoGrade`) et la somme des mètres (`AutoLength`) ; le chargement
+  remplit `GradeAuto`/`LengthAuto` et `Parsed` (donc la couleur, le tri et le filtre de l'index) à partir de ces valeurs.
+  Rien n'est écrit dans le YAML sans action explicite (bouton « Utiliser » de l'éditeur).
+- `topo check` : **avertissement** si une voie a des longueurs et un tracé dont le nombre de relais (sommet compris)
+  est différent du nombre de longueurs ; **erreur** pour une cotation de longueur illisible ou des dégaines négatives.
+  Une voie sans longueur n'est jamais signalée.
+- PDF : sous l'entrée de la voie, un petit tableau (`pitch-table` : L, cotation colorée, mètres, dégaines, nom et
+  description) ; sur la photo, une étiquette « L1 »… à côté du milieu de chaque morceau. `render.Layout` les place
+  (`pitches.go`, `LineInput.Pitches`) à gauche ou à droite du trait, du milieu vers les extrémités, en évitant relais,
+  pastilles, cotations, noms, traits des tracés et autres étiquettes. `data.json` : `routes[].pitches[]` et
+  `lines[].pitch_labels[]`. Option de thème : `pitches: {labels: false}` masque les étiquettes (le tableau reste).
+- Site : même tableau dans la fiche (`table.pitches`), étiquettes `.pitch-tag` sur la photo et morceaux `.pitch-seg`
+  (SVG) liés aux lignes par `data-pr` (voie) et `data-pitch` (L1…) ; survoler, mettre au point ou cliquer une ligne
+  du tableau, ou survoler une étiquette, surligne le morceau (clic : épingle ; `aria-pressed`).
+- Éditeur : section **Grande voie** dans la fiche (repliée tant que la voie n'a pas deux longueurs) : une « échelle »
+  du haut (sommet) vers le bas (pied) ; une carte par longueur (cotation colorée, mètres, dégaines, description) et,
+  entre deux cartes, le relais correspondant avec son type modifiable. Sélectionner une carte (ou cliquer un morceau
+  du tracé) surligne le morceau sur la photo. Si longueurs et relais diffèrent, un bandeau propose « Ajouter les
+  longueurs manquantes » ou « Retirer les longueurs en trop » (confirmation si une saisie non vide serait perdue) ;
+  « + Longueur » propose aussi de poser le relais sur le tracé. Réordonnancement par `sortable`, historique et
+  enregistrement automatique inchangés. Indications « 6c (max des longueurs) » et « Σ 85 m » avec « Utiliser ».
+  API : `pitches[]` accepte `bolts`, `name`, `description` et renvoie `rank` (rang de la cotation).
 
 ### Nœuds à poignées (`line.nodes`)
 

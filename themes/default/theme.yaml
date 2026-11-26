@@ -13,6 +13,10 @@ text:
 # relais | moulinette | rappel | chaine | non_relie | arbre | sommet | a_equiper
 belay:
   default: relais
+# Grandes voies : étiquettes « L1 », « L2 »… sur la photo, au milieu de chaque
+# longueur ; false les masque (le tableau des longueurs reste affiché).
+pitches:
+  labels: true
 colors:
   text: "#1c1c1c"
   muted: "#666666"

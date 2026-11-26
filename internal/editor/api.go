@@ -80,9 +80,15 @@ type pitchJSON struct {
 	Orig   int    `json:"orig"`
 	Grade  string `json:"grade"`
 	Length int    `json:"length"`
-	Band   string `json:"band,omitempty"`
-	Color  string `json:"color,omitempty"`
-	Text   string `json:"text,omitempty"`
+	Bolts  int    `json:"bolts"`
+	Name   string `json:"name"`
+	// Description : Markdown en ligne, court.
+	Description string `json:"description"`
+	Band        string `json:"band,omitempty"`
+	Color       string `json:"color,omitempty"`
+	Text        string `json:"text,omitempty"`
+	// Rank (lecture seule) : rang de la cotation (-1 si inconnue), pour calculer le maximum.
+	Rank int `json:"rank"`
 }
 
 // illJSON est une illustration du secteur.
@@ -150,6 +156,8 @@ type gradeJSON struct {
 	Color string `json:"color"`
 	Text  string `json:"text"`
 	Valid bool   `json:"valid"` // cotation lisible dans le système du topo
+	// Rank : rang comparable (-1 si inconnue), pour comparer des cotations.
+	Rank int `json:"rank"`
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -179,7 +187,7 @@ func apiWriteError(w http.ResponseWriter, err error, conflictMsg string) {
 
 func gradeInfo(t *model.Topo, th *theme.Theme, g string) gradeJSON {
 	parsed, ok := t.System.Parse(g)
-	return gradeJSON{Band: parsed.Band, Color: th.BandColor(parsed.Band), Text: th.BandText(parsed.Band), Valid: ok}
+	return gradeJSON{Band: parsed.Band, Color: th.BandColor(parsed.Band), Text: th.BandText(parsed.Band), Valid: ok, Rank: parsed.Rank}
 }
 
 // ---- handlers ----
@@ -371,7 +379,8 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		}
 		for j, p := range r.Pitches {
 			pg := gradeInfo(t, th, p.Grade)
-			rj.Pitches = append(rj.Pitches, pitchJSON{Orig: j, Grade: p.Grade, Length: p.Length, Band: pg.Band, Color: pg.Color, Text: pg.Text})
+			rj.Pitches = append(rj.Pitches, pitchJSON{Orig: j, Grade: p.Grade, Length: p.Length, Bolts: p.Bolts, Name: p.Name, Description: p.Description,
+				Band: pg.Band, Color: pg.Color, Text: pg.Text, Rank: pg.Rank})
 		}
 		if l := r.Line; l != nil {
 			rj.Line = &lineJSON{Photo: l.Photo, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, GradePos: l.GradePos,
@@ -679,7 +688,13 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 				if pj.Length < 0 || pj.Length > model.MaxPitchLength {
 					return edit, badReqf("voie %q : longueur %d : la longueur doit être dans [0, %d] m", rj.Num, i+1, model.MaxPitchLength)
 				}
-				list = append(list, model.PitchEdit{Orig: pj.Orig, Grade: g, Length: pj.Length})
+				if pj.Bolts < 0 || pj.Bolts > model.MaxPitchBolts {
+					return edit, badReqf("voie %q : longueur %d : les dégaines doivent être dans [0, %d]", rj.Num, i+1, model.MaxPitchBolts)
+				}
+				if len(pj.Name) > 200 || len(pj.Description) > 2000 {
+					return edit, badReqf("voie %q : longueur %d : nom ou description trop long", rj.Num, i+1)
+				}
+				list = append(list, model.PitchEdit{Orig: pj.Orig, Grade: g, Length: pj.Length, Bolts: pj.Bolts, Name: pj.Name, Description: pj.Description})
 			}
 			re.PitchList = &list
 		}

@@ -296,6 +296,9 @@ func (t *Topo) check(want issueScope) []Issue {
 						}
 					}
 					for _, p := range r.Pitches {
+						if p.Bolts < 0 {
+							errf(rw, "dégaines négatives (%d)", p.Bolts)
+						}
 						if _, ok := t.System.Parse(p.Grade); !ok {
 							if t.InLibrary() {
 								errf(rw, "cotation de longueur illisible %q (système %s du topo %q)", p.Grade, t.System.Name(), t.Slug)
@@ -338,6 +341,9 @@ func (t *Topo) check(want issueScope) []Issue {
 					if b.Type != "" && !belay.Valid(b.Type) {
 						errf(rw, "relais %d : type %q inconnu (%s)", b.At, b.Type, strings.Join(belay.IDs(), "|"))
 					}
+				}
+				if n := len(l.PitchEnds()); len(r.Pitches) > 0 && len(r.Pitches) != n {
+					warnf(rw, "%d longueur(s) pour %d relais sur le tracé (sommet compris) : une longueur par relais", len(r.Pitches), n)
 				}
 				for _, ni := range CheckNodes(l.Nodes, len(l.Points), aspects[l.Photo]) {
 					if ni.Warning {

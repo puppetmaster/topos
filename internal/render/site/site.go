@@ -299,6 +299,23 @@ type LineView struct {
 	WarnSide string
 	// WarnOwn : la voie porte son propre avertissement (liseré rouge du tracé).
 	WarnOwn bool
+	// Pitches : morceaux d'une grande voie (étiquette « L1 » et tracé du morceau).
+	Pitches []PitchSegView
+}
+
+// PitchSegView : un morceau de tracé entre deux relais. N : « L1 » ; Path : son
+// chemin SVG (unités du viewBox) ; Pos : centre de l'étiquette (% de la photo).
+type PitchSegView struct {
+	N    string
+	Path string
+	Pos  PctPoint
+}
+
+// PitchRowView : une ligne du tableau des longueurs d'une grande voie.
+type PitchRowView struct {
+	N, Grade, Color, TextColor, Name string
+	Length, Bolts                    int
+	Desc                             template.HTML
 }
 
 // PctPoint : position en pourcentage de la photo.
@@ -320,6 +337,8 @@ type RouteView struct {
 	// plusieurs sites, précédé du nom du site (recherche et tri par site).
 	SectorKey, SectorLabel string
 	Length                 int // longueur en mètres (0 : inconnue), filtre de l'index
+	// Pitches : tableau des longueurs d'une grande voie (au moins deux), vide sinon.
+	Pitches []PitchRowView
 }
 
 // ---- rendu ----
@@ -645,7 +664,7 @@ func (b *builder) build() (*Page, error) {
 			}
 			for _, r := range s.Routes {
 				color := rc.Theme.BandColor(r.Parsed.Band)
-				g := r.Grade
+				g := r.EffGrade()
 				if g == "" {
 					g = "?"
 				}
@@ -657,10 +676,19 @@ func (b *builder) build() (*Page, error) {
 					ID: routeID(r.Num), Num: r.Num, Name: r.Name, Grade: g, Band: r.Parsed.Band, Color: color,
 					TextColor: rc.Theme.BandText(r.Parsed.Band), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
 					Status: r.Status, Sector: sv, HasLine: r.Line != nil && photoByID[r.Line.Photo] != nil, Rank: r.Parsed.Rank,
-					SectorKey: s.Name, SectorLabel: s.Name, Length: r.Length,
+					SectorKey: s.Name, SectorLabel: s.Name, Length: r.EffLength(),
 				}
 				if p.Multi {
 					rv.SectorKey, rv.SectorLabel = st.Name+" — "+s.Name, st.Name+" · "+s.Name
+				}
+				if r.MultiPitch() {
+					for i, pt := range r.Pitches {
+						pg, _ := t.System.Parse(pt.Grade)
+						rv.Pitches = append(rv.Pitches, PitchRowView{
+							N: fmt.Sprintf("L%d", i+1), Grade: pt.Grade, Color: rc.Theme.BandColor(pg.Band), TextColor: rc.Theme.BandText(pg.Band),
+							Name: pt.Name, Length: pt.Length, Bolts: pt.Bolts, Desc: mdInline(pt.Description),
+						})
+					}
 				}
 				rv.Warn, rv.WarnText = render.RouteWarned(st, s, r), mdInline(render.WarningText(r.Warning))
 				sv.Routes = append(sv.Routes, rv)
@@ -697,15 +725,8 @@ func cssKey(k string) string {
 
 func routeMeta(r *model.Route) string {
 	var parts []string
-	if r.Length > 0 {
-		parts = append(parts, fmt.Sprintf("%d m", r.Length))
-	}
-	for i, pt := range r.Pitches {
-		s := fmt.Sprintf("L%d %s", i+1, pt.Grade)
-		if pt.Length > 0 {
-			s += fmt.Sprintf(" %d m", pt.Length)
-		}
-		parts = append(parts, s)
+	if n := r.EffLength(); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d m", n))
 	}
 	if r.Status == "closed" {
 		parts = append(parts, "fermée")
@@ -721,12 +742,17 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	w, h := float64(pv.VBW), float64(pv.VBH)
 	var d strings.Builder
 	f := func(p geom.Point) string { return fmt.Sprintf("%.1f %.1f", p.X*w, p.Y*h) }
-	for i, s := range lv.Segs {
-		if i == 0 {
-			d.WriteString("M" + f(s.P0))
+	segPath := func(segs []geom.Bezier) string {
+		var b strings.Builder
+		for i, s := range segs {
+			if i == 0 {
+				b.WriteString("M" + f(s.P0))
+			}
+			b.WriteString(" C" + f(s.C1) + " " + f(s.C2) + " " + f(s.P1))
 		}
-		d.WriteString(" C" + f(s.C1) + " " + f(s.C2) + " " + f(s.P1))
+		return b.String()
 	}
+	d.WriteString(segPath(lv.Segs))
 	v := &LineView{
 		RouteID: routeID(lv.Route.Num), Num: lv.Route.Num, Label: lv.Route.Name, Band: lv.Route.Parsed.Band,
 		Color: lv.Color, TextColor: lv.TextColor, Path: d.String(), Dotted: lv.Dotted, Warned: lv.Warned, WarnSide: lv.WarnSide, WarnOwn: lv.WarnOwn,
@@ -735,6 +761,9 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	}
 	for _, r := range lv.Relays {
 		v.Relays = append(v.Relays, RelayView{r.Pos.X * 100, r.Pos.Y * 100, r.Type})
+	}
+	for _, pl := range lv.PitchLabels {
+		v.Pitches = append(v.Pitches, PitchSegView{N: pl.Text, Path: segPath(lv.Segs[pl.Seg0:pl.Seg1]), Pos: PctPoint{pl.Pos.X * 100, pl.Pos.Y * 100}})
 	}
 	if lv.NameText != "" && len(lv.NamePath) >= 2 {
 		var np strings.Builder
@@ -766,7 +795,7 @@ func labels(lang string) map[string]string {
 			"parking": "Parking", "foot": "Pied de la falaise", "site_point": "Position du site",
 			"route_parking": "Itinéraire vers le parking", "route_foot": "Itinéraire vers le pied de la falaise", "route_site": "Itinéraire vers le site",
 			"google_maps": "Google Maps", "maps_app": "Application de cartes", "copy": "Copier les coordonnées", "copy_short": "Copier", "copied": "Copié",
-			"filters": "Filtres", "length": "Longueur (m)", "min": "mini", "max": "maxi", "all_sites": "Tous les sites", "all_sectors": "Tous les secteurs",
+			"bolts": "dég.", "pitches": "Longueurs", "filters": "Filtres", "length": "Longueur (m)", "min": "mini", "max": "maxi", "all_sites": "Tous les sites", "all_sectors": "Tous les secteurs",
 			"reset": "Effacer les filtres", "search_label": "Rechercher par nom ou numéro",
 			"tap_hint": "Touchez une voie pour voir ses infos, appui long pour la retrouver dans la liste.", "see_in_list": "Voir dans la liste",
 		}
@@ -783,7 +812,7 @@ func labels(lang string) map[string]string {
 		"parking": "Parking", "foot": "Foot of the cliff", "site_point": "Site position",
 		"route_parking": "Directions to the parking", "route_foot": "Directions to the foot of the cliff", "route_site": "Directions to the site",
 		"google_maps": "Google Maps", "maps_app": "Maps app", "copy": "Copy coordinates", "copy_short": "Copy", "copied": "Copied",
-		"filters": "Filters", "length": "Length (m)", "min": "min", "max": "max", "all_sites": "All sites", "all_sectors": "All sectors",
+		"bolts": "bolts", "pitches": "Pitches", "filters": "Filters", "length": "Length (m)", "min": "min", "max": "max", "all_sites": "All sites", "all_sectors": "All sectors",
 		"reset": "Clear filters", "search_label": "Search by name or number",
 		"tap_hint": "Tap a route to see its info, long-press to find it in the list.", "see_in_list": "See in list",
 	}

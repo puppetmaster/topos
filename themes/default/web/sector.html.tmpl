@@ -26,11 +26,15 @@
       <img src="{{rel $.Root $p.Image.Src}}" srcset="{{relset $.Root $p.Image.Srcset}}" sizes="(min-width: 1250px) 1200px, 100vw" width="{{$p.Image.W}}" height="{{$p.Image.H}}" alt="{{$p.Image.Alt}}"{{if gt $i 0}} loading="lazy"{{else}} fetchpriority="high"{{end}}>
       <svg class="overlay" viewBox="0 0 {{$p.VBW}} {{$p.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         {{range $p.Lines}}<g class="line{{if .WarnOwn}} warn{{end}}" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path class="halo{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/><path class="stroke{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/><path class="hit" d="{{.Path}}"/></g>
+        {{$l := .}}{{range .Pitches}}<path class="pitch-seg" data-pr="{{$l.RouteID}}" data-pitch="{{.N}}" style="--c:{{$l.Color}}" d="{{.Path}}"/>
+        {{end}}
         {{if .NamePath}}<g class="name-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}"><path id="name-{{.RouteID}}" class="name-path" d="{{.NamePath}}"/><text font-size="{{printf "%.2f" .NameFont}}"><textPath href="#name-{{.RouteID}}" startOffset="50%" text-anchor="middle">{{.NameText}}</textPath></text></g>{{end}}
         {{end}}
       </svg>
       {{range $p.Lines}}<span class="grade-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .GradePos.X}}%;top:{{pct .GradePos.Y}}%;--c:{{.Color}}" aria-hidden="true">{{.Grade}}</span>
       {{end}}
+      {{range $p.Lines}}{{$l := .}}{{range .Pitches}}<span class="pitch-tag" data-pr="{{$l.RouteID}}" data-pitch="{{.N}}" data-band="{{$l.Band}}" style="left:{{pct .Pos.X}}%;top:{{pct .Pos.Y}}%" aria-hidden="true">{{.N}}</span>
+      {{end}}{{end}}
       {{range $p.Lines}}{{$l := .}}{{range .Relays}}<svg class="relay" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" data-belay="{{.Type}}" style="left:{{pct .X}}%;top:{{pct .Y}}%" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}
       <a class="badge" href="#{{.RouteID}}" data-route="{{.RouteID}}" data-band="{{.Band}}"{{if .Warned}} data-warn="{{.WarnSide}}"{{end}} style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}}" aria-label="{{$.Labels.route}} {{.Num}} — {{.Label}}{{if .Warned}} — {{$.Labels.warning}}{{end}}">{{.Num}}</a>
       {{end}}
@@ -51,6 +55,15 @@
         {{template "gradebadge" .}}
       </div>{{if .WarnText}}<p class="route-warn">{{.WarnText}}</p>{{end}}
       {{if .Desc}}<p class="route-desc">{{.Desc}}</p>{{end}}
+      {{if .Pitches}}{{$r := .}}<table class="pitches"><caption class="sr-only">{{$.Labels.pitches}}</caption><tbody>
+        {{range .Pitches}}<tr class="pitch" tabindex="0" data-pr="{{$r.ID}}" data-pitch="{{.N}}">
+          <th scope="row">{{.N}}</th>
+          <td><span class="grade" style="--c:{{.Color}};--t:{{.TextColor}}">{{.Grade}}</span></td>
+          <td class="num">{{if .Length}}{{.Length}} m{{end}}</td>
+          <td class="num">{{if .Bolts}}{{.Bolts}} {{$.Labels.bolts}}{{end}}</td>
+          <td class="pdesc">{{if .Name}}<strong>{{.Name}}</strong>{{if .Desc}} — {{end}}{{end}}{{.Desc}}</td>
+        </tr>
+        {{end}}</tbody></table>{{end}}
       <p class="route-foot">{{if .Meta}}<span class="route-meta">{{.Meta}}</span>{{end}}<span class="route-opener">{{.Openers}}</span></p>
     </li>
     {{end}}

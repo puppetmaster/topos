@@ -366,12 +366,24 @@ type Route struct {
 	Line        *Line    `yaml:"line,omitempty"`
 
 	Parsed grade.Grade `yaml:"-"`
+	// GradeAuto, LengthAuto : valeurs calculées à partir des longueurs (cotation
+	// maximale, somme des mètres), jamais écrites ; voir EffGrade et EffLength.
+	GradeAuto  string `yaml:"-"`
+	LengthAuto int    `yaml:"-"`
 }
 
-// Pitch : une longueur d'une grande voie.
+// Pitch : une longueur d'une grande voie. La longueur i s'étend du relais i-1
+// (ou du pied du tracé) au relais i ; le dernier relais est le sommet (voir
+// Line.PitchRanges). Le lien avec le tracé est implicite, par l'ordre.
 type Pitch struct {
 	Grade  string `yaml:"grade"`
 	Length int    `yaml:"length,omitempty"`
+	// Bolts : nombre de dégaines (points) à prévoir ; 0 = non renseigné.
+	Bolts int `yaml:"bolts,omitempty"`
+	// Name : nom propre de la longueur (facultatif).
+	Name string `yaml:"name,omitempty"`
+	// Description : Markdown en ligne, court.
+	Description string `yaml:"description,omitempty"`
 }
 
 // Line est le tracé d'une voie sur une photo, en coordonnées normalisées

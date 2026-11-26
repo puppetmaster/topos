@@ -420,7 +420,8 @@ func loadSectorData(topoDir, path string, data []byte, sys grade.System, scope s
 			r.Line.Photo = s.Photos[0].ID
 		}
 		if sys != nil {
-			r.Parsed, _ = sys.Parse(r.Grade)
+			r.GradeAuto, r.LengthAuto = r.AutoGrade(sys), r.AutoLength()
+			r.Parsed, _ = sys.Parse(r.EffGrade())
 		}
 	}
 	return s, nil

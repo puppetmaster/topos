@@ -550,3 +550,39 @@ func TestBelaySpriteServed(t *testing.T) {
 		t.Error("CSP absente du sprite")
 	}
 }
+
+func TestPitchFieldsAPI(t *testing.T) {
+	s, _, sector := stage1Server(t)
+	v := getSector(t, s, "a")
+	routes := func(pitches string) string {
+		return `,"routes":[{"orig":0,"num":"1","name":"V1","grade":"6a","pitches":` + pitches + `},{"orig":1,"num":"2","name":"V2","grade":"5c"}]`
+	}
+	ok := `[{"orig":-1,"grade":"6b","length":30,"bolts":12,"name":"Pilier","description":"Beau **pilier**"},{"orig":-1,"grade":"7a","length":20}]`
+	if w := do(s, "POST", "/api/sector/a", nil, saveBody(v, routes(ok))); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	v = getSector(t, s, "a")
+	p := v.Routes[0].Pitches
+	if len(p) != 2 || p[0].Bolts != 12 || p[0].Name != "Pilier" || p[0].Description != "Beau **pilier**" || p[1].Bolts != 0 {
+		t.Fatalf("champs perdus : %+v", p)
+	}
+	// le rang de la cotation sert au calcul du maximum côté éditeur : 7a > 6b
+	if p[1].Rank <= p[0].Rank || p[0].Rank < 0 {
+		t.Errorf("rangs : %d %d", p[0].Rank, p[1].Rank)
+	}
+	if b, _ := os.ReadFile(sector); !strings.Contains(string(b), "bolts: 12") {
+		t.Errorf("bolts non écrit :\n%s", b)
+	}
+	before, _ := os.ReadFile(sector)
+	for _, pj := range []string{
+		`[{"orig":-1,"grade":"5a","bolts":-1}]`, `[{"orig":-1,"grade":"5a","bolts":` + "9999" + `}]`,
+		`[{"orig":-1,"grade":"5a","description":"` + strings.Repeat("x", 2001) + `"}]`,
+	} {
+		if code := do(s, "POST", "/api/sector/a", nil, saveBody(v, routes(pj))).Code; code != 400 {
+			t.Errorf("%.50s : %d", pj, code)
+		}
+	}
+	if after, _ := os.ReadFile(sector); string(after) != string(before) {
+		t.Error("fichier modifié par une requête refusée")
+	}
+}

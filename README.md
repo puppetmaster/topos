@@ -128,8 +128,7 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   - **Voies** : liste filtrable (`/`, `Entrée`), bouton unique **+ Voie** (numéro suivant, curseur sur le nom, puis « Tracer
     cette voie » en évidence). La **fiche** est courte : numéro, nom, cotation, ouvreur(s), description (et l'interdiction si
     elle est remplie), « ← Toutes les voies » et ⋯ (monter, descendre, supprimer). **Plus d'options** (replié, état mémorisé) :
-    statut, longueur, longueurs multiples (une cotation illisible n'est pas enregistrée et le dit près du champ),
-    interdiction, nom le long du tracé, et le menu **Outils avancés** (boutons de nœud sous la photo, aimant — actif par
+    statut, longueur, interdiction, nom le long du tracé, et le menu **Outils avancés** (boutons de nœud sous la photo, aimant — actif par
     défaut —, type du nœud, retirer les poignées, simplifier, départ commun, position automatique de la cotation / de la
     pastille, effacer le tracé). Sans ce menu, un petit « Nœud ▾ » apparaît près du nœud choisi.
   - **Secteur** : nom, approche, orientation, description ; sections repliables **Photos** (vignettes, `+ Ajouter`, réglages
@@ -436,6 +435,29 @@ mon-topo/
   vectoriels et identiques dans le PDF, le site, l'éditeur et l'aperçu PDF ; leur taille suit celle des pastilles
   (`text.badge`). Une **légende** liste sous la photo les seuls types utilisés (rien si seul le relais simple l'est ;
   absente si l'`overlay` n'est pas `full`). `topo check` refuse un type inconnu, un indice hors des points ou en double.
+  **Grandes voies** : `pitches` liste les longueurs, du pied au sommet ; la longueur *i* est le morceau du tracé entre le
+  relais *i−1* (ou le pied) et le relais *i*, le dernier étant le sommet (lien implicite, par l'ordre : aucun indice à
+  écrire). Chaque longueur a une `grade` et, facultatifs, `length` (m), `bolts` (dégaines), `name` et `description`
+  (Markdown inline court) :
+  ```yaml
+  - num: "1"
+    name: Grande voie
+    pitches:
+      - { grade: 5c, length: 30, bolts: 9 }
+      - { grade: 6b, length: 35, bolts: 11, description: Beau **pilier**. }
+      - { grade: 6a+, length: 25 }
+    line:
+      photo: main
+      points: [[0.1, 0.9], [0.1, 0.7], [0.1, 0.5], [0.1, 0.3], [0.1, 0.1]]
+      belays: [1, 3]      # deux relais + le sommet : trois longueurs
+  ```
+  `grade` et `length` de la voie, s'ils sont absents, sont **calculés** pour l'affichage (cotation maximale des
+  longueurs, somme des mètres), sans être écrits. `topo check` avertit quand le nombre de longueurs diffère du nombre de
+  relais du tracé (sommet compris). Le PDF et le site affichent un petit tableau des longueurs sous la voie et des
+  étiquettes « L1 », « L2 »… sur la photo (le site surligne le morceau d'une longueur quand on la survole) ; le thème peut
+  les masquer avec `pitches: {labels: false}`. Dans l'éditeur, la section **Grande voie** de la fiche montre une échelle
+  de cartes, sommet en haut, et propose de compléter ou de retirer les longueurs quand elles ne correspondent plus aux
+  relais.
   **Nœuds à poignées** : par défaut le tracé est lissé automatiquement ; `nodes` règle les poignées de certains points
   (`at` : indice du point ; `in`/`out` : décalages relatifs, en coordonnées normalisées, côté point précédent / suivant) :
   ```yaml

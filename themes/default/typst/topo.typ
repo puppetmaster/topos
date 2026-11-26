@@ -115,6 +115,25 @@
 // Petit sens interdit dans une ligne de texte.
 #let inline-no-entry(d) = box(baseline: 12%, no-entry(d))
 
+// Tableau des longueurs d'une grande voie (r.pitches) : L, cotation colorée,
+// mètres, dégaines, description. Absent : rien.
+#let pitch-table(r, s) = if r.at("pitches", default: ()).len() > 0 {
+  v(0.9mm * s)
+  set text(size: 7.3pt * k * s)
+  grid(columns: (auto, auto, auto, auto, 1fr), column-gutter: 2mm * k, row-gutter: 0.8mm * k * s,
+    align: (left + horizon, center + horizon, right + horizon, right + horizon, left + horizon),
+    ..r.pitches.map(p => (
+      text(weight: "bold", p.n),
+      grade-badge((color: p.color, text: p.text, grade: p.grade), size: 6.6pt * s),
+      if p.at("length", default: 0) > 0 [#p.length#sym.space.nobreak m] else [],
+      if p.at("bolts", default: 0) > 0 [#p.bolts#sym.space.nobreak#L.bolts] else [],
+      {
+        if p.at("name", default: "") != "" { strong(p.name); if p.at("desc", default: "") != "" [ — ] }
+        text(style: "italic", md(p.at("desc", default: "")))
+      },
+    )).flatten())
+}
+
 // Entrée de voie : numéro - nom, pastille de cotation, description, ouvreur à
 // droite en italique, filet de la couleur de bande. `s` = échelle du texte.
 #let route-entry(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1mm * k * s), {
@@ -131,6 +150,7 @@
     v(0.8mm * s)
     text(size: 8.4pt * k * s, weight: "bold", fill: c-warn, md(r.warn_text))
   }
+  pitch-table(r, s)
   v(1.1mm * s)
   line(length: 100%, stroke: 0.9pt + rgb(r.color))
 })
@@ -260,6 +280,19 @@
             place(top + left, dx: x * 1pt - cwid * 1pt / 2, dy: y * 1pt - capsz,
               rotate(a, origin: bottom + center, body))
           }
+        }
+      }
+      // étiquettes des longueurs d'une grande voie (« L1 »…), discrètes : texte noir
+      // sur halo blanc, posées à côté du trait par le Go (pitch_labels)
+      for ln in ph.lines {
+        for pl in ln.at("pitch_labels", default: ()) {
+          let g(fill, stroke) = text(font: f-title, weight: "bold", size: gs * 0.8, fill: fill, stroke: stroke,
+            top-edge: "cap-height", bottom-edge: "baseline", pl.text)
+          let halo = g(white, (paint: white, thickness: gs * 0.18, join: "round"))
+          let sz = measure(halo)
+          let at(body) = place(top + left, dx: pl.x * w - sz.width / 2, dy: pl.y * h - sz.height / 2, body)
+          at(halo)
+          at(g(c-text, none))
         }
       }
       // relais : symbole du type, à l'échelle des pastilles (text_scale.badge)

@@ -82,12 +82,17 @@ type PitchEdit struct {
 	Orig   int    `json:"orig"`
 	Grade  string `json:"grade"`
 	Length int    `json:"length"`
+	// Bolts, Name, Description : voir Pitch (vide ou 0 : clé retirée).
+	Bolts       int    `json:"bolts"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
 }
 
 // Plafonds des longueurs d'une voie.
 const (
 	MaxPitches     = 100
 	MaxPitchLength = 5000 // m
+	MaxPitchBolts  = 200  // dégaines par longueur
 )
 
 // IllustrationEdit est une illustration à écrire. Orig : position dans la liste
@@ -150,7 +155,7 @@ var (
 	lineKeyOrder   = []string{"photo", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references"}
 	illKeyOrder    = []string{"file", "caption", "credit"}
-	pitchKeyOrder  = []string{"grade", "length"}
+	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}
 )
 
@@ -598,6 +603,9 @@ func applyIllustrations(root *yaml.Node, list *[]IllustrationEdit) error {
 	return nil
 }
 
+// oneLine remplace les sauts de ligne par des espaces (texte court d'une longueur).
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
 // applyPitches écrit les longueurs de la voie n (liste vide : clé retirée).
 func applyPitches(n *yaml.Node, list []PitchEdit) error {
 	if len(list) > MaxPitches {
@@ -635,7 +643,17 @@ func applyPitches(n *yaml.Node, list []PitchEdit) error {
 		if pn.Kind != yaml.MappingNode {
 			return fmt.Errorf("longueur %d : n'est pas une table YAML", i+1)
 		}
+		if pe.Bolts < 0 || pe.Bolts > MaxPitchBolts {
+			return fmt.Errorf("longueur %d : dégaines hors de [0, %d]", i+1, MaxPitchBolts)
+		}
 		setStr(pn, "grade", g, false, pitchKeyOrder)
+		setStr(pn, "name", oneLine(pe.Name), true, pitchKeyOrder)
+		setStr(pn, "description", oneLine(pe.Description), true, pitchKeyOrder)
+		if pe.Bolts > 0 {
+			setScalar(pn, "bolts", strconv.Itoa(pe.Bolts), "!!int", pitchKeyOrder)
+		} else {
+			mapDel(pn, "bolts")
+		}
 		if pe.Length > 0 {
 			setScalar(pn, "length", strconv.Itoa(pe.Length), "!!int", pitchKeyOrder)
 		} else {

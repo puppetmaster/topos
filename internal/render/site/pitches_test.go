@@ -1,0 +1,86 @@
+package site
+
+import (
+	"strings"
+	"testing"
+)
+
+func gvFiles(theme string) map[string]string {
+	f := map[string]string{
+		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: Alpha\n", "sites/a/images/p.jpg": "",
+		"sites/a/sectors/01-x.yaml": `name: X
+photos:
+  - { id: main, file: ../images/p.jpg }
+routes:
+  - num: "1"
+    name: Grande
+    pitches:
+      - { grade: 5c, length: 30, bolts: 9 }
+      - { grade: 6b, length: 35, bolts: 11, name: Pilier, description: "Beau **pilier** <b>x</b>." }
+      - { grade: 6a, length: 25 }
+    line:
+      photo: main
+      points: [[0.2, 0.9], [0.2, 0.7], [0.2, 0.5], [0.2, 0.3], [0.2, 0.1]]
+      belays: [1, 3]
+  - { num: "2", name: Simple, grade: 6a, length: 20, line: { photo: main, points: [[0.6, 0.9], [0.6, 0.1]] } }
+`,
+	}
+	if theme != "" {
+		f["topo.yaml"] = "title: T\ntheme: th\n"
+		f["th/theme.yaml"] = theme
+	}
+	return f
+}
+
+func TestSiteGrandeVoie(t *testing.T) {
+	out, topo := renderDir(t, writeTree(t, gvFiles("")))
+	_ = topo
+	files := fileList(t, out)
+	page := string(files["secteurs/x.html"])
+	// tableau dans la fiche : une ligne par longueur, cotation colorée, mètres, dégaines, description
+	if n := strings.Count(page, `<tr class="pitch"`); n != 3 {
+		t.Fatalf("%d lignes de tableau\n%s", n, page)
+	}
+	for _, want := range []string{`data-pitch="L2"`, "35 m", "11 dég.", "<strong>Pilier</strong>", "<strong>pilier</strong>"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("manque %q", want)
+		}
+	}
+	if strings.Contains(page, "<b>x</b>") {
+		t.Error("HTML de la description non échappé")
+	}
+	// étiquettes et morceaux surlignables sur la photo, liés aux lignes par voie + longueur
+	if n := strings.Count(page, `class="pitch-tag"`); n != 3 {
+		t.Errorf("%d étiquettes", n)
+	}
+	if n := strings.Count(page, `class="pitch-seg"`); n != 3 {
+		t.Errorf("%d morceaux", n)
+	}
+	// cotation et longueur calculées dans la fiche (6b, 90 m) ; la voie simple n'a ni tableau ni étiquette
+	if !strings.Contains(page, `class="route-meta">90 m`) || !strings.Contains(page, ">6b</span>") {
+		t.Errorf("valeurs calculées absentes\n%s", page)
+	}
+	if strings.Count(page, `class="pitches"`) != 1 {
+		t.Error("tableau sur une voie simple")
+	}
+	// le tri et le filtre de l'index utilisent les valeurs calculées
+	idx := string(files["voies.html"])
+	if !strings.Contains(idx, `data-grade="6b"`) || !strings.Contains(idx, `data-length="90"`) {
+		t.Errorf("index : valeurs calculées absentes")
+	}
+	js, css := string(files["assets/topo.js"]), string(files["assets/style.css"])
+	if !strings.Contains(js, "data-pitch") || !strings.Contains(css, ".pitch-seg") {
+		t.Error("assets sans comportement de longueur")
+	}
+}
+
+func TestSitePitchLabelsOption(t *testing.T) {
+	out, _ := renderDir(t, writeTree(t, gvFiles("name: th\npitches:\n  labels: false\n")))
+	page := string(fileList(t, out)["secteurs/x.html"])
+	if strings.Contains(page, `class="pitch-tag"`) || strings.Contains(page, `class="pitch-seg"`) {
+		t.Error("étiquettes présentes malgré pitches.labels: false")
+	}
+	if !strings.Contains(page, `<tr class="pitch"`) {
+		t.Error("le tableau doit rester affiché")
+	}
+}

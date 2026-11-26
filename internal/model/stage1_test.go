@@ -310,10 +310,10 @@ func TestSavePitches(t *testing.T) {
 		t.Fatal(err)
 	}
 	pi := s.Routes[0].Pitches
-	if len(pi) != 3 || pi[0] != (Pitch{"6b", 30}) || pi[1] != (Pitch{"5a", 20}) || pi[2] != (Pitch{"7a", 0}) {
+	if len(pi) != 3 || pi[0] != (Pitch{Grade: "6b", Length: 30}) || pi[1] != (Pitch{Grade: "5a", Length: 20}) || pi[2] != (Pitch{Grade: "7a"}) {
 		t.Fatalf("%+v", pi)
 	}
-	if len(s.Routes[2].Pitches) != 1 || s.Routes[2].Pitches[0] != (Pitch{"5c", 15}) {
+	if len(s.Routes[2].Pitches) != 1 || s.Routes[2].Pitches[0] != (Pitch{Grade: "5c", Length: 15}) {
 		t.Fatalf("%+v", s.Routes[2].Pitches)
 	}
 	// liste vide : clé retirée

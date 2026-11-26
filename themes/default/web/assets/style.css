@@ -120,17 +120,17 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .badge:hover { transform: translate(-50%, -50%) scale(1.15); }
 
 /* mise en évidence route <-> tracé */
-.photo-wrap.has-active .line:not(.is-active), .photo-wrap.has-active .relay:not(.is-active), .photo-wrap.has-active .badge:not(.is-active), .photo-wrap.has-active .grade-tag:not(.is-active), .photo-wrap.has-active .name-tag:not(.is-active) { opacity: .22; }
+.photo-wrap.has-active .line:not(.is-active), .photo-wrap.has-active .relay:not(.is-active), .photo-wrap.has-active .badge:not(.is-active), .photo-wrap.has-active .grade-tag:not(.is-active), .photo-wrap.has-active .name-tag:not(.is-active), .photo-wrap.has-active .pitch-tag:not(.is-active) { opacity: .22; }
 .photo-wrap .line.is-active .halo { stroke-width: 9px; }
 .photo-wrap .line.is-active .stroke { stroke-width: 5px; }
 .badge.is-active { transform: translate(-50%, -50%) scale(1.3); z-index: 2; }
-.photo-wrap.is-filtering .line.is-off, .photo-wrap.is-filtering .relay.is-off, .photo-wrap.is-filtering .badge.is-off, .photo-wrap.is-filtering .grade-tag.is-off, .photo-wrap.is-filtering .name-tag.is-off { opacity: .08; pointer-events: none; }
+.photo-wrap.is-filtering .line.is-off, .photo-wrap.is-filtering .relay.is-off, .photo-wrap.is-filtering .badge.is-off, .photo-wrap.is-filtering .grade-tag.is-off, .photo-wrap.is-filtering .name-tag.is-off, .photo-wrap.is-filtering .pitch-tag.is-off { opacity: .08; pointer-events: none; }
 .photo-wrap .line.is-off .hit, .photo-wrap .name-tag.is-off text { pointer-events: none; }
 
 /* overlay: badges | none — tracés présents mais masqués ; révélés (voie active) au survol, au toucher ou au focus.
    Sans JS rien n'est affiché. visibility (et non opacity) : pas de focus ni de survol sur un élément masqué. */
-.photo-wrap.overlay-badges .line, .photo-wrap.overlay-badges .relay, .photo-wrap.overlay-badges .grade-tag, .photo-wrap.overlay-badges .name-tag,
-.photo-wrap.overlay-none .line, .photo-wrap.overlay-none .relay, .photo-wrap.overlay-none .grade-tag, .photo-wrap.overlay-none .name-tag, .photo-wrap.overlay-none .badge { visibility: hidden; }
+.photo-wrap.overlay-badges .line, .photo-wrap.overlay-badges .relay, .photo-wrap.overlay-badges .grade-tag, .photo-wrap.overlay-badges .name-tag, .photo-wrap.overlay-badges .pitch-tag,
+.photo-wrap.overlay-none .pitch-tag, .photo-wrap.overlay-none .line, .photo-wrap.overlay-none .relay, .photo-wrap.overlay-none .grade-tag, .photo-wrap.overlay-none .name-tag, .photo-wrap.overlay-none .badge { visibility: hidden; }
 .photo-wrap.overlay-badges .is-active, .photo-wrap.overlay-none .is-active { visibility: visible; }
 
 .hint { color: var(--muted); font-size: .85rem; margin: .25rem 0 1rem; }
@@ -277,3 +277,20 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .6
 .offline { color: var(--muted); font-size: .85rem; margin: .25rem 0 0; }
 .offline.is-ready::before { content: "✓ "; color: var(--link); font-weight: 700; }
 @media print { .offline, .filters, .copy { display: none !important; } }
+
+/* Grande voie : étiquettes « L1 » sur la photo, tableau des longueurs dans la fiche.
+   Un morceau survolé (ou sélectionné) au tableau ou sur la photo est surligné sur le tracé. */
+.pitch-tag { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; color: #111; font: 700 calc(clamp(.6rem, 1.4cqw, 1rem) * var(--grade-scale, 1))/1 var(--font-title); -webkit-text-stroke: .2em #fff; paint-order: stroke fill; transition: opacity .15s, transform .15s; }
+.pitch-tag.is-pitch { transform: translate(-50%, -50%) scale(1.25); z-index: 2; }
+.pitch-seg { fill: none; stroke: var(--c); stroke-width: 8px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.pitch-seg.is-pitch { opacity: .55; }
+.photo-wrap.overlay-badges .pitch-seg:not(.is-pitch), .photo-wrap.overlay-none .pitch-seg:not(.is-pitch) { visibility: hidden; }
+.pitches { width: 100%; margin: .35rem 0 0; border-collapse: collapse; font-size: .86rem; }
+.pitches th, .pitches td { padding: .18rem .4rem .18rem .3rem; text-align: left; vertical-align: middle; }
+.pitches th { font: 700 .86rem var(--font-title); white-space: nowrap; }
+.pitches td.num { text-align: right; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pitches td.pdesc { width: 100%; font-style: italic; }
+.pitches .grade { font-size: .78rem; }
+.pitches tr.pitch.is-pitch { background: color-mix(in srgb, var(--c) 18%, transparent); }
+.pitches tr.pitch:focus-visible { outline: 3px solid var(--link); outline-offset: -2px; }
+.pitches tr.pitch[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--c); }

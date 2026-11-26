@@ -20,7 +20,7 @@
     var show = function (id) {
       clear();
       if (!id) return;
-      $$('[data-route="' + id + '"]').forEach(function (e) { e.classList.add('is-active'); });
+      $$('[data-route="' + id + '"], [data-pr="' + id + '"]').forEach(function (e) { e.classList.add('is-active'); });
       wraps.forEach(function (w) { if ($('[data-route="' + id + '"]', w)) w.classList.add('has-active'); });
     };
     var pin = function (id) {
@@ -236,6 +236,43 @@
     window.addEventListener('hashchange', fromHash);
     fromHash();
 
+    /* ---------- grande voie : une longueur du tableau <-> son morceau de tracé ---------- */
+    var pitchPin = null; // { pr, n } : longueur épinglée par un clic
+    var lightPitch = function (pr, n) {
+      $$('.is-pitch').forEach(function (e) { e.classList.remove('is-pitch'); });
+      if (!pr) return;
+      $$('[data-pr="' + pr + '"][data-pitch="' + n + '"]').forEach(function (e) { e.classList.add('is-pitch'); });
+    };
+    var restorePitch = function () { if (pitchPin) lightPitch(pitchPin.pr, pitchPin.n); else lightPitch(); };
+    var pitchOf = function (e) { return e.target.closest && e.target.closest('[data-pitch]'); };
+    document.addEventListener('pointerover', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      var t = pitchOf(e);
+      if (t) lightPitch(t.dataset.pr, t.dataset.pitch);
+    });
+    document.addEventListener('pointerout', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      var t = pitchOf(e);
+      if (!t) return;
+      var to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[data-pitch]') : null;
+      if (to && to.dataset.pr === t.dataset.pr && to.dataset.pitch === t.dataset.pitch) return;
+      restorePitch();
+    });
+    document.addEventListener('focusin', function (e) { var t = pitchOf(e); if (t) lightPitch(t.dataset.pr, t.dataset.pitch); });
+    document.addEventListener('focusout', function (e) { if (pitchOf(e)) restorePitch(); });
+    document.addEventListener('click', function (e) {
+      var t = pitchOf(e);
+      if (!t) return;
+      var same = pitchPin && pitchPin.pr === t.dataset.pr && pitchPin.n === t.dataset.pitch;
+      pitchPin = same ? null : { pr: t.dataset.pr, n: t.dataset.pitch };
+      $$('tr.pitch[aria-pressed]').forEach(function (r) { r.setAttribute('aria-pressed', 'false'); });
+      if (pitchPin) $$('tr.pitch[data-pr="' + pitchPin.pr + '"][data-pitch="' + pitchPin.n + '"]').forEach(function (r) { r.setAttribute('aria-pressed', 'true'); });
+      restorePitch();
+    });
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr.pitch')) { e.preventDefault(); e.target.click(); }
+    });
+
     /* filtre par bande de cotation */
     var chips = $$('.chip');
     var active = {};
@@ -244,7 +281,7 @@
       routes.forEach(function (r) { r.classList.toggle('is-off', any && !active[r.dataset.band]); });
       wraps.forEach(function (w) {
         w.classList.toggle('is-filtering', any);
-        $$('.line, .relay, .badge, .grade-tag, .name-tag', w).forEach(function (e) { e.classList.toggle('is-off', any && !active[e.dataset.band]); });
+        $$('.line, .relay, .badge, .grade-tag, .name-tag, .pitch-tag', w).forEach(function (e) { e.classList.toggle('is-off', any && !active[e.dataset.band]); });
       });
       if (pinned && any) {
         var p = document.getElementById(pinned);
