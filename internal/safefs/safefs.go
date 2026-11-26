@@ -409,17 +409,46 @@ func OpenDir(dir string) (*os.Root, error) {
 	return os.OpenRoot(dir)
 }
 
-// Marker est le fichier posé dans un dossier de sortie créé par topo : sans
-// lui, un dossier non vide n'est jamais vidé (il peut contenir des fichiers de
+// Marker est le marqueur d'un dossier de sortie créé par topo : sans lui, un
+// dossier non vide n'est jamais vidé (il peut contenir des fichiers de
 // l'utilisateur, par exemple lorsque -o désigne un dossier existant).
+//
+// Le marqueur est posé À CÔTÉ du dossier (<parent>/.<nom>.topo-output), jamais
+// dedans : le dossier du site est publié tel quel, il ne doit contenir aucun
+// fichier caché (certains hébergeurs refusent les dotfiles, ce qui ferait échouer
+// le précache hors ligne). Les sorties des versions antérieures, qui portaient un
+// fichier .topo-output dans le dossier, restent reconnues.
 const Marker = ".topo-output"
+
+// MarkerPath est le chemin du marqueur de dir.
+func MarkerPath(dir string) string {
+	dir = filepath.Clean(dir)
+	return filepath.Join(filepath.Dir(dir), "."+filepath.Base(dir)+Marker)
+}
 
 // ErrNotOwned : le dossier existe, n'est pas vide et n'a pas été créé par topo.
 var ErrNotOwned = errors.New("dossier non vide qui n'a pas été créé par topo")
 
-func hasMarker(dir string) bool {
-	st, err := os.Lstat(filepath.Join(dir, Marker))
+func isRegular(p string) bool {
+	st, err := os.Lstat(p)
 	return err == nil && st.Mode().IsRegular()
+}
+
+// hasMarker : marqueur voisin, ou marqueur interne d'une version antérieure.
+func hasMarker(dir string) bool {
+	return isRegular(MarkerPath(dir)) || isRegular(filepath.Join(dir, Marker))
+}
+
+const markerText = "dossier géré par topo : son contenu est recréé à chaque génération\n"
+
+func writeMarker(dir string) error {
+	parent := filepath.Dir(filepath.Clean(dir))
+	root, err := os.OpenRoot(parent)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }() // rien en attente d'écriture
+	return WriteFile(root, filepath.Base(MarkerPath(dir)), []byte(markerText), 0o644)
 }
 
 // Adopt marque dir comme appartenant à topo s'il existe déjà (dossier de
@@ -433,18 +462,23 @@ func Adopt(dir string) error {
 	if hasMarker(dir) {
 		return nil
 	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return err
+	return writeMarker(dir)
+}
+
+// RemoveOutput supprime un dossier de sortie créé par topo et son marqueur.
+func RemoveOutput(dir string) error {
+	err := os.RemoveAll(dir)
+	if e := os.Remove(MarkerPath(dir)); e != nil && !errors.Is(e, fs.ErrNotExist) && err == nil {
+		err = e
 	}
-	defer func() { _ = root.Close() }() // rien en attente d'écriture
-	return WriteFile(root, Marker, []byte("dossier géré par topo : son contenu est recréé à chaque génération\n"), 0o644)
+	return err
 }
 
 // ResetDir recrée dir vide et l'ouvre comme racine. Refuse un lien (dir
 // lui-même ou un composant déjà présent sous dir), et refuse de vider un
 // dossier non vide qui ne porte pas le marqueur de topo (ErrNotOwned) : rien
-// de ce que topo n'a pas créé n'est supprimé. Le dossier recréé reçoit le marqueur.
+// de ce que topo n'a pas créé n'est supprimé. Le marqueur est posé à côté de
+// dir (voir Marker) : le dossier recréé ne contient que ce que le rendu y écrit.
 func ResetDir(dir string) (*os.Root, error) {
 	st, err := os.Lstat(dir)
 	switch {
@@ -472,7 +506,7 @@ func ResetDir(dir string) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := WriteFile(root, Marker, []byte("dossier géré par topo : son contenu est recréé à chaque génération\n"), 0o644); err != nil {
+	if err := writeMarker(dir); err != nil {
 		_ = root.Close() // l'erreur d'origine prime
 		return nil, err
 	}

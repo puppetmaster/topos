@@ -518,7 +518,7 @@ func (s *Server) rebuildSite(ctx context.Context, v *topoView) error {
 		return err
 	}
 	if err := (site.Renderer{NoOffline: true}).Render(ctx, rc); err != nil { // aperçu : pas de cache hors ligne
-		_ = os.RemoveAll(out)
+		_ = safefs.RemoveOutput(out)
 		return err
 	}
 	v.mu.Lock()
@@ -527,7 +527,7 @@ func (s *Server) rebuildSite(ctx context.Context, v *topoView) error {
 	v.mu.Unlock()
 	if old != "" {
 		// laisse le temps aux requêtes en cours (une minuterie par reconstruction)
-		time.AfterFunc(5*time.Second, func() { _ = os.RemoveAll(old) })
+		time.AfterFunc(5*time.Second, func() { _ = safefs.RemoveOutput(old) })
 	}
 	s.logf("page web de %s reconstruite en %s", v.key, time.Since(start).Round(time.Millisecond))
 	return nil

@@ -94,3 +94,78 @@ func TestReservedNamesRefused(t *testing.T) {
 		}
 	}
 }
+
+// Le marqueur d'un dossier de sortie est posé à côté, jamais dedans : le dossier
+// du site est publié tel quel et ne doit contenir aucun fichier caché.
+func TestResetDirMarkerBesideDir(t *testing.T) {
+	base := t.TempDir()
+	dir := filepath.Join(base, "site")
+	root, err := ResetDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteFile(root, "index.html", []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_ = root.Close()
+	if _, err := os.Stat(MarkerPath(dir)); err != nil {
+		t.Fatalf("marqueur voisin absent : %v", err)
+	}
+	if filepath.Base(MarkerPath(dir)) != ".site.topo-output" {
+		t.Errorf("nom du marqueur : %s", MarkerPath(dir))
+	}
+	ents, _ := os.ReadDir(dir)
+	if len(ents) != 1 || ents[0].Name() != "index.html" {
+		t.Errorf("le dossier ne doit contenir que le rendu : %v", ents)
+	}
+	// seconde génération : recréé, marqueur reconnu
+	root, err = ResetDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = root.Close()
+	if ents, _ := os.ReadDir(dir); len(ents) != 0 {
+		t.Errorf("dossier non recréé : %v", ents)
+	}
+	if err := RemoveOutput(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(MarkerPath(dir)); err == nil {
+		t.Error("RemoveOutput doit supprimer le marqueur")
+	}
+}
+
+// Un dossier non vide sans marqueur n'est jamais vidé ; l'ancien marqueur interne reste reconnu.
+func TestResetDirProtection(t *testing.T) {
+	base := t.TempDir()
+	dir := filepath.Join(base, "site")
+	_ = os.MkdirAll(dir, 0o755)
+	keep := filepath.Join(dir, "perso.txt")
+	_ = os.WriteFile(keep, []byte("x"), 0o644)
+	if _, err := ResetDir(dir); !errors.Is(err, ErrNotOwned) {
+		t.Fatalf("err = %v ; ErrNotOwned attendu", err)
+	}
+	if _, err := os.Stat(keep); err != nil {
+		t.Fatal("fichier de l'utilisateur supprimé")
+	}
+	// marqueur interne d'une version antérieure
+	_ = os.WriteFile(filepath.Join(dir, Marker), []byte("x"), 0o644)
+	root, err := ResetDir(dir)
+	if err != nil {
+		t.Fatalf("marqueur interne ancien non reconnu : %v", err)
+	}
+	_ = root.Close()
+	if _, err := os.Stat(filepath.Join(dir, Marker)); err == nil {
+		t.Error("l'ancien marqueur interne doit disparaître du dossier recréé")
+	}
+	// Adopt pose le marqueur voisin d'un dossier existant
+	other := filepath.Join(base, "pdf")
+	_ = os.MkdirAll(other, 0o755)
+	_ = os.WriteFile(filepath.Join(other, "a.pdf"), []byte("x"), 0o644)
+	if err := Adopt(other); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(MarkerPath(other)); err != nil {
+		t.Fatal(err)
+	}
+}

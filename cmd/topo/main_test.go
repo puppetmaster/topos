@@ -156,7 +156,10 @@ func TestBuildOutputKeepsTopLevelFiles(t *testing.T) {
 		mustExist(t, filepath.Join(out, "notes.txt"))
 		mustExist(t, filepath.Join(out, "autre", "x.txt"))
 		mustExist(t, filepath.Join(out, "site", "index.html"))
-		mustExist(t, filepath.Join(out, "site", ".topo-output"))
+		mustExist(t, filepath.Join(out, ".site.topo-output")) // marqueur voisin : rien de caché dans site/
+		if _, err := os.Stat(filepath.Join(out, "site", ".topo-output")); err == nil {
+			t.Error("site/ ne doit contenir aucun marqueur (dotfile publié)")
+		}
 	}
 	// un fichier posé dans site/ par topo-géré est recréé (nettoyé) à la génération suivante
 	writeFile(t, filepath.Join(out, "site", "stale.html"), "périmé")

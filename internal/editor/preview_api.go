@@ -378,6 +378,7 @@ func (s *Server) removePreviewDir(id string) error {
 		return err
 	}
 	defer func() { _ = root.Close() }() // suppression terminée
+	_ = root.Remove(filepath.Base(safefs.MarkerPath(id))) // marqueur voisin du dossier
 	return safefs.RemoveAll(root, id)
 }
 

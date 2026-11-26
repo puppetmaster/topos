@@ -339,8 +339,16 @@ func TestPreviewPrunesOldDirs(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	ents, _ := os.ReadDir(s.previewBase())
-	if len(ents) != previewKeepDirs {
-		t.Errorf("%d dossiers conservés ; attendu %d", len(ents), previewKeepDirs)
+	dirs, markers := 0, 0
+	for _, e := range ents {
+		if strings.HasPrefix(e.Name(), ".") {
+			markers++ // marqueur voisin d'un dossier
+		} else {
+			dirs++
+		}
+	}
+	if dirs != previewKeepDirs || markers != previewKeepDirs {
+		t.Errorf("%d dossiers et %d marqueurs conservés ; attendu %d de chaque", dirs, markers, previewKeepDirs)
 	}
 }
 
