@@ -635,6 +635,68 @@ contenu) ; compression gzip/brotli pour HTML, CSS, JS, JSON ; HTTPS. GitHub Page
 (aucun réglage possible) : acceptable, le service worker recharge ce qu'il précharge sans passer par ce cache. Détails
 et limites : `DESIGN.md`, section « Hébergement ».
 
+## Publication automatique
+
+À chaque push sur `main` du dépôt de **données**, GitHub reconstruit le site et le PDF et les publie sur la branche `gh-pages` d'un dépôt **public** (GitHub Pages). Trois dépôts, par exemple :
+
+| Dépôt | Visibilité | Contenu |
+|---|---|---|
+| `puppetmaster/topos` | privé | le code (ce dépôt) |
+| `puppetmaster/topos-beaunois` | privé | les données (`topo.yaml`, `sites/`…) ; **le workflow y est installé** |
+| `puppetmaster/topos-pncc` | public | seulement le site généré, branche `gh-pages` (un commit unique, signé `topo <topo@users.noreply.github.com>`) |
+
+Le modèle est [`docs/ci/publication.yml`](docs/ci/publication.yml). Il : extrait les données puis le code (référence configurable, `main` par défaut) ; installe Go (version de `go.mod`) et **Typst 0.15.1** depuis la release officielle (version et somme SHA-256 dans [`scripts/typst-release.env`](scripts/typst-release.env), vérifiée avant extraction ; les polices sont embarquées, rien d'autre à installer) ; met en cache les images redimensionnées (`TOPO_CACHE_DIR`, clé sur le hash des images) ; lance `topo check` puis `topo build -site-pdf` ; publie par [`scripts/publish-pages.sh`](scripts/publish-pages.sh), **le même script que `task publish:pages`** (identité neutre, `.nojekyll`, commit unique poussé en force, refus des fichiers cachés et des fichiers de plus de 100 Mo, URL et jeton jamais affichés). Les actions sont épinglées par SHA de commit, les permissions du `GITHUB_TOKEN` sont en lecture seule, un seul déploiement à la fois (un nouveau push annule le précédent), délai maximal 45 min.
+
+### Choix du jeton
+
+| | Fine-grained PAT (recommandé) | Deux clés de déploiement SSH |
+|---|---|---|
+| Secrets à créer | 1 (`TOPO_PUBLISH_TOKEN`) | 2 clés privées (et 2 clés publiques à déclarer) |
+| Portée | limité aux deux dépôts choisis | une clé par dépôt |
+| Lecture seule sur `topos` | **non** : les droits d'un PAT valent pour tous ses dépôts (lecture **et écriture** de `Contents` sur `topos` et `topos-pncc`) | oui (clé de déploiement sans écriture sur `topos`) |
+| Expiration | oui (≤ 1 an : à renouveler) | aucune |
+| Mise en œuvre | immédiate (`token:` de `actions/checkout`, en-tête HTTP) | `ssh-agent`, `known_hosts`, adaptation du workflow et du script |
+
+Recommandation : le **PAT**, plus simple et sûr tant qu'il est limité à ces deux dépôts et expire (le dépôt de données reste privé, seul son administrateur lit le secret). Les clés de déploiement ne se justifient que si vous voulez imposer la lecture seule sur le code. Ne créez jamais de jeton « classic » (accès à tous vos dépôts).
+
+### Pas à pas
+
+1. **Créer le jeton** : GitHub, Settings, Developer settings, Personal access tokens, *Fine-grained tokens*, *Generate new token*. Nom `topo-publication` ; *Expiration* 1 an (notez la date) ; *Resource owner* `puppetmaster` ; *Repository access* : *Only select repositories* puis `topos` et `topos-pncc` (pas les données). *Permissions* > *Repository permissions* : **Contents : Read and write** (Metadata : Read-only s'ajoute seul), rien d'autre. *Generate token* et copier la valeur (elle ne se réaffiche pas).
+2. **Ajouter le secret** dans le dépôt de données : `puppetmaster/topos-beaunois`, Settings, Secrets and variables, Actions, *New repository secret*, nom `TOPO_PUBLISH_TOKEN`, valeur = le jeton. (Ou : `gh secret set TOPO_PUBLISH_TOKEN --repo puppetmaster/topos-beaunois` et coller le jeton à l'invite.)
+3. **Copier le workflow** dans le dépôt de données, puis le pousser sur `main` :
+   ```sh
+   mkdir -p ../topos-beaunois/.github/workflows
+   cp docs/ci/publication.yml ../topos-beaunois/.github/workflows/publication.yml
+   cd ../topos-beaunois && git add .github && git commit -m "Publication automatique" && git push
+   ```
+   Si les dépôts ont d'autres noms, adaptez `TOPOS_REPO`, `PAGES_REPO` et `PAGES_BRANCH` en tête du fichier. Ce push déclenche déjà une première publication.
+4. **Activer GitHub Pages** (une fois) sur `topos-pncc` : Settings, Pages, *Source* : *Deploy from a branch*, branche `gh-pages`, dossier `/ (root)`. (Si la branche n'existe pas encore, lancez d'abord le workflow.)
+5. **Premier lancement manuel** (ou à tout moment) : dépôt de données, onglet *Actions*, workflow *publication*, *Run workflow* (champ `topos_ref` : branche, tag ou commit du code à utiliser ; `main` par défaut). En ligne de commande : `gh workflow run publication.yml --repo puppetmaster/topos-beaunois -f topos_ref=main`.
+6. **Vérifier** : l'exécution est verte ; `topos-pncc` montre un seul commit sur `gh-pages`, signé `topo` (aucune adresse personnelle) ; le site est en ligne sur `https://puppetmaster.github.io/topos-pncc/` (compter une à deux minutes de déploiement Pages ; vider le cache du navigateur) ; le bouton « Télécharger le PDF » de l'accueil fonctionne.
+
+**Quand le code change.** Le workflow ne se relance pas tout seul quand `topos` évolue : lancez-le à la main (étape 5), ou, en option, déclenchez-le depuis le code par `repository_dispatch` (type `topos-updated`, charge `{"ref":"main"}`) avec un jeton autorisé à écrire sur le dépôt de données (`gh api repos/puppetmaster/topos-beaunois/dispatches -f event_type=topos-updated`). Ce déclencheur lit le workflow de la branche par défaut du dépôt de données.
+
+**Renouveler le jeton** avant son expiration : régénérer (même nom, mêmes droits) et remplacer le secret (étape 2). Le jeton ne sert qu'à deux étapes (extraction du code, publication) et n'est jamais affiché ; en cas de fuite, le révoquer dans GitHub.
+
+### Limites de GitHub Pages
+
+- Un fichier de plus de **50 Mo** déclenche un avertissement de GitHub, au-delà de **100 Mo** le push est refusé : `publish-pages.sh` signale le premier et refuse le second (un PDF trop lourd : réduire la taille des photos ou la qualité des images du topo).
+- Un site publié ne doit pas dépasser **1 Go** (limite recommandée) ; 100 Go de bande passante par mois, 10 déploiements par heure.
+- Le dépôt de publication est public : tout ce qui est sur `gh-pages` l'est, y compris le PDF.
+
+### Si la publication échoue
+
+Ouvrir l'exécution dans l'onglet *Actions* du dépôt de données et repérer l'étape en rouge :
+- *Vérifier la présence du secret* ou *Extraire le code* (« repository not found », 403/404) : secret absent, jeton expiré ou sans accès à `topos` (étape 1 : dépôts et *Contents : Read and write*).
+- *Installer Typst* : somme incorrecte ou réseau ; la version attendue est celle de `scripts/typst-release.env`.
+- *Vérifier les données* : `topo check` signale l'erreur (même message qu'en local : `topo check <données>`).
+- *Générer le site et le PDF* : lancer le même `topo build <données> -site-pdf` en local.
+- *Publier* : « refusé » (403, protection de branche : `gh-pages` ne doit pas être protégée contre le push forcé), fichier trop gros (voir les limites), jeton sans écriture sur `topos-pncc`.
+- Rien de neuf en ligne alors que l'exécution est verte : l'onglet *Actions* de `topos-pncc` montre le déploiement Pages ; attendre, puis vider le cache du navigateur.
+Une exécution annulée (« Canceled ») est normale : un push plus récent l'a remplacée. Relancer avec *Re-run all jobs* ne coûte rien (publication idempotente).
+
+La validité du modèle se vérifie avec `task ci:publication:check` (actionlint épinglé, actions épinglées par SHA, version de Typst, permissions, secrets hors des scripts).
+
 ## Thèmes
 
 `theme: ./mon-theme` : tout fichier absent est repris du thème embarqué (`themes/default`).

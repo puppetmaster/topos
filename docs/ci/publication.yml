@@ -1,0 +1,110 @@
+# Modèle de workflow « Publication automatique » — À COPIER dans le dépôt de DONNÉES :
+#   <données>/.github/workflows/publication.yml
+# Procédure complète : README du dépôt du code, section « Publication automatique ».
+#
+# Reconstruit le site + PDF à chaque push sur main du dépôt de données (ou à la demande)
+# et le publie en commit unique sur la branche gh-pages du dépôt public.
+#
+# Secret requis dans le dépôt de données : TOPO_PUBLISH_TOKEN (fine-grained PAT, voir le README).
+# Adaptez les trois valeurs de `env` ci-dessous si les dépôts changent.
+name: publication
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      topos_ref:
+        description: Branche, tag ou commit du code (dépôt topos) à utiliser
+        default: main
+        type: string
+  # Optionnel : déclenché depuis le dépôt du code (voir le README), payload { "ref": "main" }
+  repository_dispatch:
+    types: [topos-updated]
+
+# Droits du GITHUB_TOKEN du dépôt de données : lecture seule (la publication utilise
+# TOPO_PUBLISH_TOKEN, qui est limité à deux dépôts).
+permissions:
+  contents: read
+
+# Un seul déploiement à la fois : un nouveau push annule celui en cours.
+concurrency:
+  group: publication
+  cancel-in-progress: true
+
+env:
+  TOPOS_REPO: puppetmaster/topos
+  PAGES_REPO: puppetmaster/topos-pncc
+  PAGES_BRANCH: gh-pages
+  # Cache d'images durable (variantes redimensionnées), hors des dépôts extraits.
+  TOPO_CACHE_DIR: ${{ github.workspace }}/.topo-cache
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Vérifier la présence du secret
+        env:
+          TOKEN: ${{ secrets.TOPO_PUBLISH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Secret TOPO_PUBLISH_TOKEN absent (Settings > Secrets and variables > Actions du dépôt de données)."
+            exit 1
+          fi
+
+      - name: Extraire les données
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: data
+          persist-credentials: false
+
+      - name: Extraire le code (dépôt privé)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.TOPOS_REPO }}
+          ref: ${{ inputs.topos_ref || github.event.client_payload.ref || 'main' }}
+          token: ${{ secrets.TOPO_PUBLISH_TOKEN }}
+          path: topos
+          persist-credentials: false
+
+      - name: Installer Go (version de go.mod)
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: topos/go.mod
+          cache-dependency-path: topos/go.sum
+
+      # Version et somme SHA-256 : topos/scripts/typst-release.env (source unique).
+      - name: Installer Typst (release officielle, somme vérifiée)
+        run: |
+          bash topos/scripts/install-typst.sh "$RUNNER_TEMP/typst-bin"
+          echo "$RUNNER_TEMP/typst-bin" >> "$GITHUB_PATH"
+
+      # Les polices (Kalam, Open Sans) sont embarquées dans topo et Typst est lancé avec
+      # --ignore-system-fonts : aucune police système à installer.
+      - name: Cache d'images
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.TOPO_CACHE_DIR }}
+          key: topo-img-${{ runner.os }}-${{ hashFiles('data/**/images/**') }}
+          restore-keys: |
+            topo-img-${{ runner.os }}-
+
+      - name: Compiler topo
+        working-directory: topos
+        run: go build -trimpath -o "$RUNNER_TEMP/topo" ./cmd/topo
+
+      - name: Vérifier les données
+        run: '"$RUNNER_TEMP/topo" check data'
+
+      - name: Générer le site et le PDF
+        run: '"$RUNNER_TEMP/topo" build data -site-pdf -o "$RUNNER_TEMP/out"'
+
+      # Le jeton n'est exposé qu'à cette étape, via l'environnement ; le script ne
+      # l'affiche jamais (ni l'URL, ni les en-têtes).
+      - name: Publier sur ${{ env.PAGES_REPO }} (${{ env.PAGES_BRANCH }})
+        env:
+          PAGES_URL: https://github.com/${{ env.PAGES_REPO }}.git
+          PAGES_TOKEN: ${{ secrets.TOPO_PUBLISH_TOKEN }}
+          PAGES_MESSAGE: Publication du topo (${{ github.sha }})
+        run: bash topos/scripts/publish-pages.sh "$RUNNER_TEMP/out/site"
