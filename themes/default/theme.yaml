@@ -17,14 +17,14 @@ belay:
 # longueur ; false les masque (le tableau des longueurs reste affiché).
 pitches:
   labels: true
-  # Halo des grandes voies : bande translucide continue, du pied au sommet, sous le
-  # tracé (dont chaque longueur est colorée selon sa cotation). Elle distingue une
-  # grande voie d'une voie d'une longueur. color : #rrggbb ; width : largeur totale
+  # Halo des grandes voies : liseré sombre continu, du pied au sommet, autour du
+  # contour blanc du tracé (dont chaque longueur est colorée selon sa cotation). Il
+  # distingue une grande voie d'une voie d'une longueur. color : #rrggbb ; width : largeur totale
   # en multiple de l'épaisseur du trait (0 : pas de halo) ; opacity : 0 à 1.
   halo:
-    color: "#000000"
-    width: 5
-    opacity: 0.5
+    color: "#1c1c1c"
+    width: 2.3
+    opacity: 0.9
 colors:
   text: "#1c1c1c"
   muted: "#666666"

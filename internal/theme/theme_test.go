@@ -362,7 +362,7 @@ func TestThemePitchHalo(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := th.Pitches.Halo
-	if !h.Visible() || h.Color != "#000000" || h.Width != 5 || h.Opacity != 0.5 {
+	if !h.Visible() || h.Color != "#1c1c1c" || h.Width != 2.3 || h.Opacity != 0.9 {
 		t.Errorf("halo par défaut : %+v", h)
 	}
 	// un thème local ne réécrit que ce qu'il donne ; width: 0 supprime le halo
@@ -372,7 +372,7 @@ func TestThemePitchHalo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h := th.Pitches.Halo; h.Color != "#ffffff" || h.Width != 5 || h.Opacity != 0.6 {
+	if h := th.Pitches.Halo; h.Color != "#ffffff" || h.Width != 2.3 || h.Opacity != 0.6 {
 		t.Errorf("halo local : %+v", h)
 	}
 	writeTheme(t, filepath.Join(topo, "th0"), map[string]string{"theme.yaml": "pitches:\n  halo:\n    width: 0\n"})

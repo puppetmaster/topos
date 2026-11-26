@@ -85,7 +85,7 @@ func TestPDFDataGrandeVoie(t *testing.T) {
 		t.Errorf("segments des morceaux : %d sur %d ; voie simple : %d", n, len(lines[0].Segs), len(lines[1].Pieces))
 	}
 	// halo du thème dans data.json, entrée « Grande voie » dans la légende de la photo
-	if d.PitchHalo == nil || d.PitchHalo.Color != "#000000" || d.PitchHalo.Width != 5 || d.PitchHalo.Opacity != 0.5 {
+	if d.PitchHalo == nil || d.PitchHalo.Color != "#1c1c1c" || d.PitchHalo.Width != 2.3 || d.PitchHalo.Opacity != 0.9 {
 		t.Errorf("halo : %+v", d.PitchHalo)
 	}
 	lg := d.Sectors[0].Photos[0].Legend

@@ -372,10 +372,11 @@ longueur reste valide et se rend comme avant.
   précédent, et le symbole du relais, plus large que le trait, masque la jonction. Sous le contour blanc habituel passe
   un **halo continu**, du pied au sommet, sur le chemin entier : c'est lui qui distingue une grande voie d'une voie
   d'une longueur et qui unit ses morceaux de couleurs différentes. Réglage du thème :
-  `pitches: {halo: {color, width, opacity}}`, défaut `#000000`, `5`, `0.5` : une bande noire translucide, large de
-  5 fois l'épaisseur du trait (donc ~1,7 fois plus que le contour blanc). Choix : le blanc existe déjà (contour de
-  chaque tracé) et se perd sur le calcaire clair des falaises, alors qu'un voile sombre ressort sur le rocher clair et
-  garde un liseré visible sur la végétation ; il est translucide et dessiné **sous** tous les contours blancs et
+  `pitches: {halo: {color, width, opacity}}`, défaut `#1c1c1c`, `2.3`, `0.9` : un liseré sombre fin, juste
+  plus large que le contour blanc (2,3 fois l'épaisseur du trait), qui borde toute la voie. Choix : le blanc existe déjà
+  (contour de chaque tracé) et se perd sur le calcaire clair des falaises ; une large bande noire (essai à 5 × 0,5)
+  alourdissait la photo et fondait les voies serrées en une tache sombre ; le liseré fin ressort sur le rocher clair
+  comme sur la végétation sans rien masquer ; il est translucide et dessiné **sous** tous les contours blancs et
   traits : le halo d'une voie ne masque jamais un trait voisin (1, 1bis, 2 serrées restent lisibles) et deux halos qui se
   recouvrent s'assombrissent seulement. `width: 0` (ou `opacity: 0`) supprime le halo, les morceaux restent colorés ;
   `width` va de 0 à 12 ; `color` est un `#rrggbb` (l'opacité se règle à part). Même rendu partout : PDF

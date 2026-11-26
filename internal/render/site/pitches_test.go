@@ -66,7 +66,7 @@ func TestSiteGrandeVoie(t *testing.T) {
 	if !strings.Contains(page, `class="halo-sym"`) || !strings.Contains(page, "Grande voie</li>") {
 		t.Error("légende : entrée « Grande voie » absente")
 	}
-	if !strings.Contains(string(files["assets/style.css"]), ".grand-halo") || !strings.Contains(string(files["assets/theme.css"]), "--pitch-halo:#000000;--pitch-halo-w:5;--pitch-halo-o:0.5") {
+	if !strings.Contains(string(files["assets/style.css"]), ".grand-halo") || !strings.Contains(string(files["assets/theme.css"]), "--pitch-halo:#1c1c1c;--pitch-halo-w:2.3;--pitch-halo-o:0.9") {
 		t.Error("variables CSS du halo absentes")
 	}
 	// chaque étiquette porte la cotation de sa longueur ; une seule cotation de tracé (la voie simple)
