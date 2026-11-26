@@ -265,12 +265,12 @@
       if (!t) return;
       var same = pitchPin && pitchPin.pr === t.dataset.pr && pitchPin.n === t.dataset.pitch;
       pitchPin = same ? null : { pr: t.dataset.pr, n: t.dataset.pitch };
-      $$('tr.pitch[aria-pressed]').forEach(function (r) { r.setAttribute('aria-pressed', 'false'); });
-      if (pitchPin) $$('tr.pitch[data-pr="' + pitchPin.pr + '"][data-pitch="' + pitchPin.n + '"]').forEach(function (r) { r.setAttribute('aria-pressed', 'true'); });
+      $$('.pitch[aria-pressed]').forEach(function (r) { r.setAttribute('aria-pressed', 'false'); });
+      if (pitchPin) $$('.pitch[data-pr="' + pitchPin.pr + '"][data-pitch="' + pitchPin.n + '"]').forEach(function (r) { r.setAttribute('aria-pressed', 'true'); });
       restorePitch();
     });
     document.addEventListener('keydown', function (e) {
-      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr.pitch')) { e.preventDefault(); e.target.click(); }
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.pitch')) { e.preventDefault(); e.target.click(); }
     });
 
     /* filtre par bande de cotation */

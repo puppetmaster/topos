@@ -350,8 +350,10 @@ longueur reste valide et se rend comme avant.
 - `topo check` : **avertissement** si une voie a des longueurs et un tracé dont le nombre de relais (sommet compris)
   est différent du nombre de longueurs ; **erreur** pour une cotation de longueur illisible ou des dégaines négatives.
   Une voie sans longueur n'est jamais signalée.
-- PDF : sous l'entrée de la voie, un petit tableau (`pitch-table` : L, cotation colorée, mètres, dégaines, nom et
-  description) ; sur la photo, **une seule étiquette par longueur** (étiquettes activées, défaut) : « L2 » en petit
+- PDF : les cotations des longueurs sont sur la ligne du nom, à la place de la pastille de la voie
+  (`pitch-grades` : « L1 4a → L2 6a », comme les anciens topos) ; sous l'entrée, un petit tableau (`pitch-table` : L,
+  mètres, dégaines, nom et description) ne liste que les longueurs qui disent autre chose que leur cotation
+  (`pitch-detailed`), et disparaît s'il n'y en a aucune ; sur la photo, **une seule étiquette par longueur** (étiquettes activées, défaut) : « L2 » en petit
   (0,7 × la cotation) **au-dessus** de la cotation de la longueur, deux lignes centrées, dans la couleur de cette
   cotation et avec le même contour blanc qu'une cotation normale ; « L2 » seul (0,8 ×) si la longueur n'a pas de
   cotation. Deux lignes plutôt qu'une « L2 6a » : l'étiquette est deux fois plus étroite, ce qui compte sur des voies
@@ -388,7 +390,8 @@ longueur reste valide et se rend comme avant.
   photo (overlay complet) qui porte une grande voie, une entrée « Grande voie » avec un échantillon du halo
   (`legend` de `data.json` : type `halo`) s'ajoute aux types de relais, ou forme seule la légende ; absente si le halo
   est supprimé.
-- Site : même tableau dans la fiche (`table.pitches`), étiquettes `.pitch-tag` (`.pt-n` « L2 », `.pt-g` cotation ; couleur de la cotation) sur la photo et morceaux `.pitch-seg`
+- Site : mêmes cotations sur la ligne du nom (`.pitch-grades`, chaque `.pg` porte `data-pr`/`data-pitch` comme les
+  lignes du tableau) et même tableau réduit (`table.pitches`, `RouteView.PitchDetails`), étiquettes `.pitch-tag` (`.pt-n` « L2 », `.pt-g` cotation ; couleur de la cotation) sur la photo et morceaux `.pitch-seg`
   (SVG) liés aux lignes par `data-pr` (voie) et `data-pitch` (L1…) ; survoler, mettre au point ou cliquer une ligne
   du tableau, ou survoler une étiquette, surligne le morceau (clic : épingle ; `aria-pressed`).
 - Éditeur : section **Grande voie** dans la fiche (repliée tant que la voie n'a pas deux longueurs) : une « échelle »

@@ -115,16 +115,26 @@
 // Petit sens interdit dans une ligne de texte.
 #let inline-no-entry(d) = box(baseline: 12%, no-entry(d))
 
-// Tableau des longueurs d'une grande voie (r.pitches) : L, cotation colorée,
-// mètres, dégaines, description. Absent : rien.
-#let pitch-table(r, s) = if r.at("pitches", default: ()).len() > 0 {
+// Une longueur dit-elle autre chose que sa cotation (mètres, dégaines, nom, description) ?
+#let pitch-detailed(p) = p.at("length", default: 0) > 0 or p.at("bolts", default: 0) > 0 or p.at("name", default: "") != "" or p.at("desc", default: "") != ""
+// Cotations des longueurs, sur la ligne du nom : « L1 4a → L2 6a ».
+#let pitch-grades(r, s) = {
+  let ps = r.at("pitches", default: ())
+  ps.enumerate().map(((i, p)) => box({
+    if i > 0 { text(size: 7pt * k * s, fill: c-muted)[→]; h(1.2mm * k) }
+    text(size: 7pt * k * s, weight: "bold", fill: c-muted, p.n)
+    if p.grade != "" { h(0.8mm * k); grade-badge((color: p.color, text: p.text, grade: p.grade), size: 7pt * s) }
+  })).join(h(1.2mm * k))
+}
+// Tableau des longueurs d'une grande voie : seules celles qui disent autre chose
+// que leur cotation (déjà sur la ligne du nom) : L, mètres, dégaines, description.
+#let pitch-table(r, s) = if r.at("pitches", default: ()).any(pitch-detailed) {
   v(0.9mm * s)
   set text(size: 7.3pt * k * s)
-  grid(columns: (auto, auto, auto, auto, 1fr), column-gutter: 2mm * k, row-gutter: 0.8mm * k * s,
-    align: (left + horizon, center + horizon, right + horizon, right + horizon, left + horizon),
-    ..r.pitches.map(p => (
+  grid(columns: (auto, auto, auto, 1fr), column-gutter: 2mm * k, row-gutter: 0.8mm * k * s,
+    align: (left + horizon, right + horizon, right + horizon, left + horizon),
+    ..r.pitches.filter(pitch-detailed).map(p => (
       text(weight: "bold", p.n),
-      grade-badge((color: p.color, text: p.text, grade: p.grade), size: 6.6pt * s),
       if p.at("length", default: 0) > 0 [#p.length#sym.space.nobreak m] else [],
       if p.at("bolts", default: 0) > 0 [#p.bolts#sym.space.nobreak#L.bolts] else [],
       {
@@ -141,7 +151,7 @@
   set block(spacing: 0pt)
   grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
     text(weight: "bold", style: "italic", size: 9.4pt * k * s)[#if r.at("warn", default: false) { inline-no-entry(3.4mm * k * s); h(1mm) }#r.num - #r.name#if r.meta != "" { text(weight: "regular", size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }],
-    grade-badge(r, size: 7.8pt * s))
+    if r.at("pitches", default: ()).len() > 0 { pitch-grades(r, s) } else { grade-badge(r, size: 7.8pt * s) })
   v(0.8mm * s)
   grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + top, right + bottom),
     text(size: 7.9pt * k * s, style: "italic", md(r.desc)),

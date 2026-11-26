@@ -300,7 +300,14 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .6
 .pitches th { font: 700 .86rem var(--font-title); white-space: nowrap; }
 .pitches td.num { text-align: right; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pitches td.pdesc { width: 100%; font-style: italic; }
-.pitches .grade { font-size: .78rem; }
+/* cotations des longueurs sur la ligne du nom : « L1 4a → L2 6a » */
+.pitch-grades { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .15rem .3rem; margin-left: auto; }
+.pitch-grades .pg { display: inline-flex; align-items: center; gap: .2rem; padding: .05rem .2rem; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.pitch-grades .pg-n { font: 700 .72rem var(--font-title); color: var(--muted); }
+.pitch-grades .grade { font-size: .78rem; }
+.pitch-grades .pg-sep { color: var(--muted); font-size: .75rem; }
+.pitch-grades .pg.is-pitch, .pitch-grades .pg[aria-pressed="true"] { background: color-mix(in srgb, var(--c) 18%, transparent); }
+.pitch-grades .pg:focus-visible { outline: 3px solid var(--link); outline-offset: 1px; }
 .pitches tr.pitch.is-pitch { background: color-mix(in srgb, var(--c) 18%, transparent); }
 .pitches tr.pitch:focus-visible { outline: 3px solid var(--link); outline-offset: -2px; }
 .pitches tr.pitch[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--c); }

@@ -350,6 +350,9 @@ type RouteView struct {
 	Length                 int // longueur en mètres (0 : inconnue), filtre de l'index
 	// Pitches : tableau des longueurs d'une grande voie (au moins deux), vide sinon.
 	Pitches []PitchRowView
+	// PitchDetails : une longueur au moins dit autre chose que sa cotation (mètres,
+	// dégaines, nom, description) ; sinon pas de tableau, les cotations étant sur la ligne du nom.
+	PitchDetails bool
 }
 
 // ---- rendu ----
@@ -707,6 +710,7 @@ func (b *builder) build() (*Page, error) {
 							N: fmt.Sprintf("L%d", i+1), Grade: pt.Grade, Color: rc.Theme.BandColor(pg.Band), TextColor: rc.Theme.BandText(pg.Band),
 							Name: pt.Name, Length: pt.Length, Bolts: pt.Bolts, Desc: mdInline(pt.Description),
 						})
+						rv.PitchDetails = rv.PitchDetails || pt.Length > 0 || pt.Bolts > 0 || pt.Name != "" || pt.Description != ""
 					}
 				}
 				rv.Warn, rv.WarnText = render.RouteWarned(st, s, r), mdInline(render.WarningText(r.Warning))

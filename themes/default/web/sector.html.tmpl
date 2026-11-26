@@ -52,18 +52,17 @@
       <div class="route-head">
         <span class="route-num">{{.Num}}</span>{{if .Warn}}{{template "warnsign" $.Labels.warning}}{{end}}
         <h2 class="route-name">{{.Name}}</h2>
-        {{template "gradebadge" .}}
+        {{if .Pitches}}{{$r := .}}<span class="pitch-grades">{{range $i, $p := .Pitches}}{{if $i}}<span class="pg-sep" aria-hidden="true">→</span>{{end}}<span class="pitch pg" tabindex="0" data-pr="{{$r.ID}}" data-pitch="{{.N}}"><span class="pg-n">{{.N}}</span>{{if .Grade}} <span class="grade" style="--c:{{.Color}};--t:{{.TextColor}}">{{.Grade}}</span>{{end}}</span>{{end}}</span>{{else}}{{template "gradebadge" .}}{{end}}
       </div>{{if .WarnText}}<p class="route-warn">{{.WarnText}}</p>{{end}}
       {{if .Desc}}<p class="route-desc">{{.Desc}}</p>{{end}}
-      {{if .Pitches}}{{$r := .}}<table class="pitches"><caption class="sr-only">{{$.Labels.pitches}}</caption><tbody>
-        {{range .Pitches}}<tr class="pitch" tabindex="0" data-pr="{{$r.ID}}" data-pitch="{{.N}}">
+      {{if .PitchDetails}}{{$r := .}}<table class="pitches"><caption class="sr-only">{{$.Labels.pitches}}</caption><tbody>
+        {{range .Pitches}}{{if or .Length .Bolts .Name .Desc}}<tr class="pitch" tabindex="0" data-pr="{{$r.ID}}" data-pitch="{{.N}}">
           <th scope="row">{{.N}}</th>
-          <td><span class="grade" style="--c:{{.Color}};--t:{{.TextColor}}">{{.Grade}}</span></td>
           <td class="num">{{if .Length}}{{.Length}} m{{end}}</td>
           <td class="num">{{if .Bolts}}{{.Bolts}} {{$.Labels.bolts}}{{end}}</td>
           <td class="pdesc">{{if .Name}}<strong>{{.Name}}</strong>{{if .Desc}} — {{end}}{{end}}{{.Desc}}</td>
         </tr>
-        {{end}}</tbody></table>{{end}}
+        {{end}}{{end}}</tbody></table>{{end}}
       <p class="route-foot">{{if .Meta}}<span class="route-meta">{{.Meta}}</span>{{end}}<span class="route-opener">{{.Openers}}</span></p>
     </li>
     {{end}}
