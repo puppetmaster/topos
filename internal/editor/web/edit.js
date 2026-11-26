@@ -2236,6 +2236,8 @@ async function editorPage(site, slug) {
         h('span', { class: 'unit', 'aria-hidden': 'true' }, ph));
       const desc = h('input', { type: 'text', class: 'f-pitch-desc', value: pi.description || '', maxlength: 200, placeholder: 'Description courte (Markdown)', 'aria-label': `Description de la longueur ${i + 1}`,
         oninput: ev => field(() => { pi.description = ev.target.value; }) });
+      const pname = h('input', { type: 'text', class: 'f-pitch-name', value: pi.name || '', maxlength: 60, placeholder: 'Ex. : Le pilier', 'aria-label': `Nom de la longueur ${i + 1}`,
+        oninput: ev => field(() => { pi.name = ev.target.value; }) });
       return h('div', { class: 'bwcard' + (S.pitchSel === pi.pid ? ' sel' : ''), 'data-pid': pi.pid, 'data-n': i + 1, 'data-pitch': i, tabindex: -1,
         onfocusin: () => { if (S.pitchSel !== pi.pid) selectPitch(pi.pid); }, onclick: () => { if (S.pitchSel !== pi.pid) selectPitch(pi.pid); } },
         h('div', { class: 'bwline' },
@@ -2245,7 +2247,7 @@ async function editorPage(site, slug) {
           num('f-pitch-len', 'Mètres', 'm', 'length', 5000),
           num('f-pitch-bolts', 'Dégaines', 'dég.', 'bolts', 200),
           h('button', { class: 'btn sm icon danger', type: 'button', title: 'Retirer cette longueur', 'aria-label': 'Retirer la longueur ' + (i + 1), onclick: ev => { ev.stopPropagation(); removePitch(r, i); } }, '×')),
-        desc);
+        h('div', { class: 'bwtext' }, pname, desc));
     };
     for (let i = P - 1; i >= 0; i--) { ladder.append(relayRow(i), card(list[i], i)); }
     if (P) ladder.append(h('div', { class: 'bwfoot note' }, 'Pied de la voie'));

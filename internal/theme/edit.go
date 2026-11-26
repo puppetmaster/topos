@@ -127,6 +127,8 @@ type Overridden struct {
 	Text   []string `json:"text"`
 	Fonts  []string `json:"fonts"`
 	Belay  []string `json:"belay"`
+	// Pitches : réglages des grandes voies écrits (labels).
+	Pitches []string `json:"pitches"`
 }
 
 // ReadOverridden liste les clés écrites dans file (absent : rien). Le fichier est lu
@@ -139,7 +141,7 @@ func ReadOverridden(file string) (Overridden, error) {
 // ReadOverriddenAt est ReadOverridden et renvoie la date de modification (ns) du
 // contenu lu (relevée avant la lecture et vérifiée après) ; 0 si le fichier est absent.
 func ReadOverriddenAt(file string) (Overridden, int64, error) {
-	o := Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}}
+	o := Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}, Pitches: []string{}}
 	root, err := os.OpenRoot(filepath.Dir(file))
 	if err != nil {
 		return o, 0, nil // dossier absent
@@ -154,6 +156,7 @@ func ReadOverriddenAt(file string) (Overridden, int64, error) {
 		Text   map[string]any `yaml:"text"`
 		Colors map[string]any `yaml:"colors"`
 		Belay  map[string]any `yaml:"belay"`
+		Pitch  map[string]any `yaml:"pitches"`
 	}
 	if err := yaml.Unmarshal(b, &d); err != nil {
 		return o, mtime, err
@@ -166,7 +169,7 @@ func ReadOverriddenAt(file string) (Overridden, int64, error) {
 		slices.Sort(out)
 		return out
 	}
-	o.Fonts, o.Text, o.Belay = keys(d.Fonts), keys(d.Text), keys(d.Belay)
+	o.Fonts, o.Text, o.Belay, o.Pitches = keys(d.Fonts), keys(d.Text), keys(d.Belay), keys(d.Pitch)
 	if bm, ok := d.Colors["bands"].(map[string]any); ok {
 		o.Bands = keys(bm)
 	}
@@ -227,6 +230,11 @@ func checkOverrides(ov *model.ThemeOverrides, families []string) error {
 		}
 		if v != nil && !belay.Valid(*v) {
 			return bad("type de relais %q inconnu (%s)", *v, strings.Join(belay.IDs(), ", "))
+		}
+	}
+	for k := range ov.Pitches {
+		if k != "labels" {
+			return bad("réglage de grande voie inconnu %q", k)
 		}
 	}
 	for k, v := range ov.Fonts {
@@ -444,10 +452,10 @@ func Draft(topoDir, name string, allowExternal bool, ov model.ThemeOverrides) (*
 	if err != nil {
 		return fail(err)
 	}
-	th.Fonts, th.Colors, th.Text, th.Belay = d.Fonts, d.Colors, d.Text, d.Belay
+	th.Fonts, th.Colors, th.Text, th.Belay, th.Pitches = d.Fonts, d.Colors, d.Text, d.Belay, d.Pitches
 	return th, nil
 }
 
 func hasNulls(ov model.ThemeOverrides) bool {
-	return len(ov.Colors)+len(ov.Bands)+len(ov.Text)+len(ov.Fonts)+len(ov.Belay) > 0
+	return len(ov.Colors)+len(ov.Bands)+len(ov.Text)+len(ov.Fonts)+len(ov.Belay)+len(ov.Pitches) > 0
 }

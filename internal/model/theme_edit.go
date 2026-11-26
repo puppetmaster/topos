@@ -21,6 +21,8 @@ type ThemeOverrides struct {
 	Text   map[string]*float64   `json:"text"`   // grade, name, badge
 	Fonts  map[string]*string    `json:"fonts"`  // title, body
 	Belay  map[string]*string    `json:"belay"`  // default : type de relais par défaut
+	// Pitches : réglages des grandes voies ; labels : étiquettes « L1 », « L2 »… sur les tracés.
+	Pitches map[string]*bool `json:"pitches"`
 }
 
 // ThemeBand : couleurs d'une bande. Text vide : texte automatique (contraste).
@@ -56,15 +58,21 @@ func (o ThemeOverrides) HasValues() bool {
 			return true
 		}
 	}
+	for _, v := range o.Pitches {
+		if v != nil {
+			return true
+		}
+	}
 	return false
 }
 
 var (
-	themeKeyOrder   = []string{"name", "fonts", "text", "belay", "colors"}
+	themeKeyOrder   = []string{"name", "fonts", "text", "belay", "pitches", "colors"}
 	themeColorOrder = []string{"text", "muted", "background", "accent", "badge", "bands"}
 	themeFontOrder  = []string{"title", "body"}
 	themeTextOrder  = []string{"grade", "name", "badge"}
 	themeBelayOrder = []string{"default"}
+	themePitchOrder = []string{"labels"}
 	themeBandOrder  = []string{"2", "3", "4", "5", "6", "7", "8", "9", "?"}
 )
 
@@ -141,6 +149,19 @@ func ApplyThemeOverrides(root *yaml.Node, ov ThemeOverrides) {
 		}
 		setStr(themeSection(root, "belay", themeKeyOrder, true), k, *v, false, themeBelayOrder)
 	}
+	for k, v := range ov.Pitches {
+		if v == nil {
+			if s := themeSection(root, "pitches", themeKeyOrder, false); s != nil {
+				mapDel(s, k)
+			}
+			continue
+		}
+		s := themeSection(root, "pitches", themeKeyOrder, true)
+		if _, cur := mapGet(s, k); cur != nil && cur.Kind == yaml.ScalarNode && cur.Value == strconv.FormatBool(*v) {
+			continue
+		}
+		mapSet(s, k, scalarNode(strconv.FormatBool(*v), "!!bool"), themePitchOrder)
+	}
 	for k, v := range ov.Text {
 		if v == nil {
 			if s := themeSection(root, "text", themeKeyOrder, false); s != nil {
@@ -182,7 +203,7 @@ func ApplyThemeOverrides(root *yaml.Node, ov ThemeOverrides) {
 	if c := themeSection(root, "colors", themeKeyOrder, false); c != nil {
 		dropIfEmpty(c, "bands")
 	}
-	for _, k := range []string{"fonts", "text", "belay", "colors"} {
+	for _, k := range []string{"fonts", "text", "belay", "pitches", "colors"} {
 		dropIfEmpty(root, k)
 	}
 }

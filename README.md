@@ -215,7 +215,8 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
 - **Apparence, version simple** (`/edit/topo/<topo>/_apparence`) : cinq **palettes** prêtes à l'emploi (*Classique* = le thème par
   défaut, *Contrasté*, *Daltonisme*, *Doux*, *Dégradé* ; chaque couleur de niveau est vérifiée avec ses chiffres : 4,5:1 au moins
   (WCAG AA), 7:1 pour *Contrasté*), la **taille du texte** (Petit / Normal / Grand), l'**écriture** (Manuscrite ou Sobre), le type de
-  relais par défaut et un **grand aperçu réel** (une page du PDF rendue avec ces réglages). Choisir une palette est **une** annulation
+  relais par défaut, les **étiquettes L1, L2… des grandes voies** (interrupteur : affichées par défaut, rien n'est écrit ; masquées, le
+  thème du topo reçoit `pitches: {labels: false}`) et un **grand aperçu réel** (une page du PDF rendue avec ces réglages). Choisir une palette est **une** annulation
   et n'écrit que ce qui diffère du thème par défaut ; des couleurs personnelles sont reconnues (« Personnalisée ») et ne sont jamais
   remplacées sans confirmation. Tout le détail ci-dessous est sous « Réglages détaillés » (replié).
 - **Onglet « Apparence » d'un topo, réglages détaillés** : couleurs, tailles de texte et polices du thème, avec un **aperçu en direct** (tracés
@@ -456,7 +457,7 @@ mon-topo/
   relais du tracé (sommet compris). Le PDF et le site affichent un petit tableau des longueurs sous la voie et des
   étiquettes « L1 », « L2 »… sur la photo (le site surligne le morceau d'une longueur quand on la survole) ; le thème peut
   les masquer avec `pitches: {labels: false}`. Dans l'éditeur, la section **Grande voie** de la fiche montre une échelle
-  de cartes, sommet en haut, et propose de compléter ou de retirer les longueurs quand elles ne correspondent plus aux
+  de cartes (cotation, mètres, dégaines, nom facultatif et description), sommet en haut, et propose de compléter ou de retirer les longueurs quand elles ne correspondent plus aux
   relais.
   **Nœuds à poignées** : par défaut le tracé est lissé automatiquement ; `nodes` règle les poignées de certains points
   (`at` : indice du point ; `in`/`out` : décalages relatifs, en coordonnées normalisées, côté point précédent / suivant) :

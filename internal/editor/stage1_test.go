@@ -159,6 +159,45 @@ func TestPitchesAPI(t *testing.T) {
 	}
 }
 
+// Le nom d'une longueur (champ « Nom » de la carte) : enregistré, relu, ramené sur une ligne, retiré si vide.
+func TestPitchNameAPI(t *testing.T) {
+	s, _, sector := stage1Server(t)
+	v := getSector(t, s, "a")
+	routes := func(name string) string {
+		return `,"routes":[{"orig":0,"num":"1","name":"V1","grade":"6a","pitches":[{"orig":-1,"grade":"6b","length":30,"name":` + name + `,"description":"Dalle"},{"orig":-1,"grade":"6c"}]},` +
+			`{"orig":1,"num":"2","name":"V2","grade":"5c"}]`
+	}
+	if w := do(s, "POST", "/api/sector/a", nil, saveBody(v, routes(`"Le pilier"`))); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	p := getSector(t, s, "a").Routes[0].Pitches
+	if len(p) != 2 || p[0].Name != "Le pilier" || p[0].Description != "Dalle" || p[1].Name != "" {
+		t.Fatalf("pitches : %+v", p)
+	}
+	if y, _ := os.ReadFile(sector); !strings.Contains(string(y), "name: Le pilier") {
+		t.Errorf("nom absent du YAML :\n%s", y)
+	}
+	// saisie sur plusieurs lignes : une seule ligne écrite
+	v = getSector(t, s, "a")
+	if w := do(s, "POST", "/api/sector/a", nil, saveBody(v, routes(`"Le\npilier "`))); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if p = getSector(t, s, "a").Routes[0].Pitches; strings.ContainsAny(p[0].Name, "\n") || !strings.HasPrefix(p[0].Name, "Le") {
+		t.Errorf("nom sur plusieurs lignes : %q", p[0].Name)
+	}
+	// vidé : la clé est retirée
+	v = getSector(t, s, "a")
+	if w := do(s, "POST", "/api/sector/a", nil, saveBody(v, routes(`""`))); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if p = getSector(t, s, "a").Routes[0].Pitches; p[0].Name != "" {
+		t.Errorf("nom non retiré : %q", p[0].Name)
+	}
+	if y, _ := os.ReadFile(sector); strings.Contains(string(y), "Pilier") || strings.Contains(string(y), "pilier") {
+		t.Errorf("nom resté dans le YAML :\n%s", y)
+	}
+}
+
 func TestPhotoOrderAndDeleteAPI(t *testing.T) {
 	s, _, sector := stage1Server(t)
 	v := getSector(t, s, "a")

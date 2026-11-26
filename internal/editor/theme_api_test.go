@@ -495,3 +495,70 @@ func TestThemeBelayDefaultAPI(t *testing.T) {
 		t.Errorf("surcharge non retirée :\n%s", y)
 	}
 }
+
+// Étiquettes L1, L2… des grandes voies (page Apparence) : affichées par défaut sans rien écrire ;
+// « masquées » écrit pitches.labels: false dans le thème du topo ; le retour au défaut retire la clé.
+func TestThemePitchLabelsAPI(t *testing.T) {
+	s, dir := newTestServer(t)
+	labels := func(m map[string]any, part string) bool {
+		return m[part].(map[string]any)["pitches"].(map[string]any)["labels"].(bool)
+	}
+	m := getTheme(t, s)
+	if !labels(m, "effective") || !labels(m, "defaults") {
+		t.Fatalf("défaut : %v", m["effective"])
+	}
+	// valeur inconnue ou de mauvais type : refusée, rien n'est écrit
+	for _, ov := range []string{`{"pitches":{"autre":true}}`, `{"pitches":{"labels":"non"}}`} {
+		if w := do(s, "POST", "/api/theme", nil, themeBody(m, ov)); w.Code != 400 {
+			t.Errorf("%s : %d %s", ov, w.Code, w.Body)
+		}
+	}
+	// « affichées » (le défaut) alors qu'aucune surcharge n'existe : rien n'est écrit
+	if w := do(s, "POST", "/api/theme", nil, themeBody(m, `{"pitches":{"labels":null}}`)); w.Code != 200 {
+		t.Fatalf("défaut : %d %s", w.Code, w.Body)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "theme")); err == nil {
+		t.Fatal("thème écrit pour la valeur par défaut")
+	}
+	// masquées : écrit dans le thème local du topo
+	if w := do(s, "POST", "/api/theme", nil, themeBody(m, `{"pitches":{"labels":false}}`)); w.Code != 200 {
+		t.Fatalf("POST : %d %s", w.Code, w.Body)
+	}
+	y := readFile(t, filepath.Join(dir, "theme", "theme.yaml"))
+	if !strings.Contains(y, "pitches:") || !strings.Contains(y, "labels: false") {
+		t.Errorf("theme.yaml :\n%s", y)
+	}
+	if !strings.Contains(readFile(t, filepath.Join(dir, "topo.yaml")), "theme: theme") {
+		t.Error("topo.yaml ne désigne pas le thème local")
+	}
+	m = getTheme(t, s)
+	if labels(m, "effective") || !labels(m, "defaults") || m["overridden"].(map[string]any)["pitches"].([]any)[0] != "labels" {
+		t.Errorf("relecture : %v", m)
+	}
+	th, err := theme.Load(dir, "theme", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = th.Close() }()
+	if th.PitchLabels() {
+		t.Error("le thème chargé affiche encore les étiquettes")
+	}
+	// aperçu : la surcharge est appliquée en mémoire, sans écriture
+	if d, err := theme.Draft(dir, "theme", false, model.ThemeOverrides{Pitches: map[string]*bool{"labels": ptr(true)}}); err != nil || !d.PitchLabels() {
+		t.Errorf("Draft : %v", err)
+	} else {
+		_ = d.Close()
+	}
+	// de nouveau affichées : la surcharge est retirée, et la section vide avec elle
+	if w := do(s, "POST", "/api/theme", nil, themeBody(m, `{"pitches":{"labels":null}}`)); w.Code != 200 {
+		t.Fatalf("retrait : %d %s", w.Code, w.Body)
+	}
+	if y := readFile(t, filepath.Join(dir, "theme", "theme.yaml")); strings.Contains(y, "pitches") || strings.Contains(y, "labels") {
+		t.Errorf("surcharge non retirée :\n%s", y)
+	}
+	if m = getTheme(t, s); !labels(m, "effective") || len(m["overridden"].(map[string]any)["pitches"].([]any)) != 0 {
+		t.Errorf("relecture finale : %v", m)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }

@@ -34,12 +34,18 @@ type themeValues struct {
 	Bands  map[string]themeBandJSON `json:"bands"`
 	Text   theme.Text               `json:"text"`
 	Belay  theme.Belay              `json:"belay"`
+	// Pitches : étiquettes L1, L2… affichées (valeur effective, jamais nulle).
+	Pitches themePitches `json:"pitches"`
+}
+
+type themePitches struct {
+	Labels bool `json:"labels"`
 }
 
 func valuesOf(th *theme.Theme, bands []string) themeValues {
 	c := th.Colors
 	v := themeValues{
-		Fonts: th.Fonts, Text: th.Text, Belay: theme.Belay{Default: th.BelayDefault()}, Bands: map[string]themeBandJSON{},
+		Fonts: th.Fonts, Text: th.Text, Belay: theme.Belay{Default: th.BelayDefault()}, Pitches: themePitches{Labels: th.PitchLabels()}, Bands: map[string]themeBandJSON{},
 		Colors: map[string]string{"text": c.Text, "muted": c.Muted, "background": c.Background, "accent": c.Accent, "badge": c.Badge},
 	}
 	for _, b := range bands {
@@ -116,7 +122,7 @@ func (s *scope) themeState() (map[string]any, error) {
 	for _, b := range bs {
 		keys = append(keys, b.Key)
 	}
-	over := theme.Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}}
+	over := theme.Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}, Pitches: []string{}}
 	themeMTime := "0"
 	if tg.Mode == theme.ModeLocal {
 		// surcharges + date du MÊME contenu ; ce doit être le fichier d'où vient le thème

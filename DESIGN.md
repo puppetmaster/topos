@@ -359,7 +359,7 @@ longueur reste valide et se rend comme avant.
   (SVG) liés aux lignes par `data-pr` (voie) et `data-pitch` (L1…) ; survoler, mettre au point ou cliquer une ligne
   du tableau, ou survoler une étiquette, surligne le morceau (clic : épingle ; `aria-pressed`).
 - Éditeur : section **Grande voie** dans la fiche (repliée tant que la voie n'a pas deux longueurs) : une « échelle »
-  du haut (sommet) vers le bas (pied) ; une carte par longueur (cotation colorée, mètres, dégaines, description) et,
+  du haut (sommet) vers le bas (pied) ; une carte par longueur (cotation colorée, mètres, dégaines, nom facultatif, description) et,
   entre deux cartes, le relais correspondant avec son type modifiable. Sélectionner une carte (ou cliquer un morceau
   du tracé) surligne le morceau sur la photo. Si longueurs et relais diffèrent, un bandeau propose « Ajouter les
   longueurs manquantes » ou « Retirer les longueurs en trop » (confirmation si une saisie non vide serait perdue) ;
@@ -1045,7 +1045,8 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   `theme_mtime`. `GET /api/theme/font/{name}` sert les polices reconnues du thème (aperçus ; `font-src 'self'`, objets `FontFace`
   sous des noms internes : aucun style en ligne, aucun `innerHTML`).
 - *Écriture* `POST /api/theme` (`jsonOnly` + Origin, JSON strict) `{mode, topo_mtime, theme_mtime, overrides}` ; `overrides` =
-  `model.ThemeOverrides` (`colors`, `bands`, `text`, `fonts`) ; clé absente = intacte, `null` = surcharge retirée. `theme.Save`
+  `model.ThemeOverrides` (`colors`, `bands`, `text`, `fonts`, `belay`, `pitches` : `{labels: bool}`, défaut `true`, dont la
+  valeur par défaut retire la clé et la section) ; clé absente = intacte, `null` = surcharge retirée. `theme.Save`
   valide (clés connues, `#rrggbb`, échelles 0,3 à 3, police ∈ familles disponibles) puis revalide le YAML produit avec la même
   lecture stricte que `Load` avant toute écriture. Mode `local` : `model.EditYAMLFile` (arbre `yaml.Node`, commentaires conservés,
   `.bak`, atomique, 409 si `theme_mtime` périmé, refus d'un `theme.yaml` lien). Mode `embedded` : `model.SetTopoTheme` valide

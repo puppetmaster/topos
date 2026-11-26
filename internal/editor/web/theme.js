@@ -77,7 +77,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   function shape(v) {
     const bands = {};
     for (const [k, b] of Object.entries(v.bands)) bands[k] = { bg: b.bg, text: b.explicit_text ? b.text : '' };
-    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay } };
+    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay }, pitches: { ...v.pitches } };
   }
   function adopt(m) {
     meta = m;
@@ -157,7 +157,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   function overrides(f) {
     const F = f || FF();
     const S = JSON.parse(savedJSON);
-    const o = { colors: {}, bands: {}, text: {}, fonts: {}, belay: {} };
+    const o = { colors: {}, bands: {}, text: {}, fonts: {}, belay: {}, pitches: {} };
     for (const [k] of COLOR_KEYS) if (F.colors[k] !== S.colors[k]) o.colors[k] = ThemeColor.norm(F.colors[k]) === D.colors[k] ? null : ThemeColor.norm(F.colors[k]);
     for (const k of Object.keys(F.bands)) {
       if (same(F.bands[k], S.bands[k])) continue;
@@ -166,6 +166,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     for (const [k] of TEXT_KEYS) if (F.text[k] !== S.text[k]) o.text[k] = F.text[k] === D.text[k] ? null : F.text[k];
     for (const [k] of FONT_KEYS) if (F.fonts[k] !== S.fonts[k]) o.fonts[k] = F.fonts[k] === D.fonts[k] ? null : F.fonts[k];
     if (F.belay.default !== S.belay.default) o.belay.default = F.belay.default === D.belay.default ? null : F.belay.default;
+    if (F.pitches.labels !== S.pitches.labels) o.pitches.labels = F.pitches.labels === D.pitches.labels ? null : F.pitches.labels;
     return o;
   }
 
@@ -430,6 +431,19 @@ PAGES['topo-theme'] = async function themePage(key) {
       swatches);
   }
 
+  // grandes voies : étiquettes « L1 », « L2 »… au milieu de chaque longueur, sur la photo (thème : pitches.labels)
+  function pitchesCard() {
+    const box = h('input', { type: 'checkbox', id: 'pitch-labels', disabled: readOnly(), 'aria-describedby': 'pitch-labels-note',
+      onchange: () => { F.pitches.labels = box.checked; changed(true); } });
+    const upd = () => { box.checked = F.pitches.labels; box.disabled = readOnly(); };
+    upd();
+    syncers.push(upd);
+    return card('Grandes voies',
+      h('label', { class: 'chk' }, box, 'Étiquettes L1, L2… sur les tracés des grandes voies'),
+      h('p', { class: 'note', id: 'pitch-labels-note' }, 'Désactivées, les étiquettes disparaissent de la page web et du PDF ; le tableau des longueurs reste.'),
+      h('div', { class: 'cfield' }, resetBtn('les étiquettes des longueurs', () => F.pitches.labels === D.pitches.labels, () => { F.pitches.labels = D.pitches.labels; })));
+  }
+
   // ----- réglages simples : palette, taille du texte, police, relais -----
   function choiceBtn(content, o) {
     const b = h('button', { type: 'button', class: 'choice' + (o.cls ? ' ' + o.cls : ''), 'aria-pressed': 'false', id: o.id, title: o.title, disabled: o.disabled, onclick: o.onclick }, ...content);
@@ -598,7 +612,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     try { detail.open = sessionStorage.getItem('topo.theme.detail') === '1'; } catch (e) { /* stockage indisponible */ }
     detail.addEventListener('toggle', () => { try { sessionStorage.setItem('topo.theme.detail', detail.open ? '1' : '0'); } catch (e) { /* ignoré */ } });
     el.body.replaceChildren(
-      h('div', { class: 'tcol' }, paletteCard(), sizeCard(), fontChoiceCard(), belayCard(), detail),
+      h('div', { class: 'tcol' }, paletteCard(), sizeCard(), fontChoiceCard(), belayCard(), pitchesCard(), detail),
       previewWrap);
     sync();
     realPreview(true);
@@ -670,6 +684,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     for (const [k, l] of TEXT_KEYS) if (d.text[k] !== F.text[k]) lines.push(`${l} : sur le disque ×${d.text[k]}, chez vous ×${F.text[k]}`);
     for (const [k, l] of FONT_KEYS) if (d.fonts[k] !== F.fonts[k]) lines.push(`${l} : sur le disque ${d.fonts[k]}, chez vous ${F.fonts[k]}`);
     if (d.belay.default !== F.belay.default) lines.push(`Type de relais par défaut : sur le disque ${d.belay.default}, chez vous ${F.belay.default}`);
+    if (d.pitches.labels !== F.pitches.labels) lines.push(`Étiquettes des longueurs : sur le disque ${d.pitches.labels ? 'affichées' : 'masquées'}, chez vous ${F.pitches.labels ? 'affichées' : 'masquées'}`);
     if (!await Autosave.keepDialog(lines)) return;
     // les surcharges se calculent par rapport à ce qui est sur le disque : c'est lui, désormais, l'état enregistré
     meta = m; savedJSON = JSON.stringify(d); savedKey = ''; topo.topoMTime = m.topo_mtime;

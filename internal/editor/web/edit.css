@@ -306,6 +306,8 @@ label .val { float: right; font-variant-numeric: tabular-nums; color: var(--fg);
 .bwline { display: grid; grid-template-columns: auto auto minmax(0, 1fr) 5rem 5.6rem auto; gap: var(--s1); align-items: center; }
 .side .bwline label.bwnum { display: flex; align-items: center; gap: 3px; min-width: 0; margin: 0; color: var(--muted); }
 .bwnum input { min-width: 0; width: 100%; }
+.bwtext { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s1); }
+@media (max-width: 420px) { .bwtext { grid-template-columns: minmax(0, 1fr); } }
 .bwnum .unit { flex: none; font-size: 12px; color: var(--muted); }
 .bwline .draghandle { width: 1.6rem; min-height: 1.8rem; }
 .bwcard input { margin-top: 0 !important; min-width: 0; width: 100%; }
