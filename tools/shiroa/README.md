@@ -149,6 +149,20 @@ SH=… python3 -I tools/shiroa/import_arcenant.py --topo <dossier du topo> [--on
 Les textes (descriptions, interdiction de nidification) viennent de `arcenant.typ`, de `src/arcenant/*.typ` et du texte
 peint dans le SVG ; rien n'est écrit qui ne soit pas dans les sources.
 
+## Sécurité
+
+- `SH` (dossier de l'ancien topo) est **obligatoire** pour les `import_*.py` : aucun chemin par défaut, message d'erreur
+  clair s'il manque. Les sources (CSV, SVG, JSON d'overrides) sont lues, jamais modifiées.
+- Toute valeur écrite dans un YAML (nom, fichier, crédit, numéro, ouvreurs, avertissement, orientation…) passe par
+  `svgextract.q()` : scalaire entre guillemets doubles (échappements JSON, valides en YAML). Un CSV ou un SVG piégé ne
+  peut donc pas injecter de clés YAML. Seul effet visible : `name: "Dernier cri"` au lieu de `name: Dernier cri`
+  (équivalent pour `topo`).
+- Un SVG est un fichier de **source non sûre** : Inkscape suit les `<image href="/chemin/local">` à l'export (lecture de
+  fichiers locaux). `photo` retire donc, avant l'export, tout `<image>`, `<feImage>` ou `<use>` dont le lien n'est pas
+  `data:` (ni un renvoi interne `#id`), avec un avertissement sur stderr. Les images intégrées (cas des SVG Inkscape de
+  ces topos) sont conservées.
+- Ne lancer ces scripts que sur des sources de confiance reste la règle : ils exécutent `inkscape`, `magick` et `go run`.
+
 ## Limites
 
 - Seuls les chemins `fill:none` colorés sont lus comme tracés ; une cotation dessinée en

@@ -10,7 +10,7 @@ standard seulement. Réécrit le site (les retouches faites ensuite dans l'édit
 """
 import argparse, csv, json, os, re, sys
 
-SH = os.environ.get('SH', '/home/pcaseiro/code/forge.cadoles.com/pcaseiro/topos/shiroa')
+SH = os.environ.get('SH') or sys.exit('SH obligatoire : dossier de l\'ancien topo (shiroa), ex. SH=/chemin/vers/shiroa python3 -I tools/shiroa/import_combe.py')
 SLUG = 'combe-a-la-vieille'
 BAN = 'Secteur interdit du 15/02 au 15/06.'
 
@@ -94,7 +94,7 @@ def route(r, sector, report):
         notes.append('hauteur « %s » ignorée' % haut)
     if pitches:
         L.append('    pitches:')
-        L += ['      - {grade: %s}' % p for p in pitches]
+        L += ['      - {grade: %s}' % (p if re.fullmatch(r'[0-9][abc][+]?(/[abc+]+)?', p) else q(p)) for p in pitches]
     if rid != num:
         notes.append('id « %s » -> « %s »' % (rid, num))
     if notes:

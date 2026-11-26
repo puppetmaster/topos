@@ -10,7 +10,7 @@ Attention : réécrit les secteurs (les retouches faites ensuite dans l'éditeur
 import argparse, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SH = os.environ.get('SH', '/home/pcaseiro/code/forge.cadoles.com/pcaseiro/topos/shiroa')
+SH = os.environ.get('SH') or sys.exit('SH obligatoire : dossier de l\'ancien topo (shiroa), ex. SH=/chemin/vers/shiroa python3 -I tools/shiroa/import_arcenant.py')
 CREDIT = 'Jean-Yves Salin'  # data/arcenant/credits.csv : « Photographie ; Jean-Yves Salin »
 
 # slug : name, svg, layers, area (--area-rect), image (id de l'image de fond), description, approach, extra args

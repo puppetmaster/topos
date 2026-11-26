@@ -93,12 +93,30 @@ def get_area(a):
 
 # ───────────────────────────── photo propre ─────────────────────────────
 
+def neutralize_images(root):
+    """Inkscape suit les <image href="/chemin/local"> d'un SVG à l'export : un SVG reçu pourrait ainsi lire
+    des fichiers locaux. Seules les images intégrées (data:) sont conservées ; les autres sont retirées
+    (avec un avertissement sur stderr). Vaut aussi pour <use>/<feImage> à href externe."""
+    n = 0
+    for parent in root.iter():
+        for c in list(parent):
+            tag = c.tag.split('}')[-1]
+            if tag not in ('image', 'feImage', 'use'):
+                continue
+            href = (c.get('{http://www.w3.org/1999/xlink}href') or c.get('href') or '').strip()
+            if href and not href.lower().startswith(('data:', '#')):
+                parent.remove(c); n += 1
+    if n:
+        print('attention : %d image(s) à lien externe retirée(s) du SVG (seules les images data: sont acceptées)' % n, file=sys.stderr)
+
+
 def cmd_photo(a):
     x, y, w, h = get_area(a)
     for pfx, uri in re.findall(r'xmlns:(\w+)="([^"]+)"', open(a.svg, encoding='utf-8').read(3000)):
         ET.register_namespace(pfx, uri)
     ET.register_namespace('', 'http://www.w3.org/2000/svg')
     tree = ET.parse(a.svg); root = tree.getroot()
+    neutralize_images(root)
     keep = [k.strip() for k in a.keep.split(',')]
     if a.image_id:
         keep_ids = {a.image_id} | {k.strip() for k in (a.also_ids or '').split(',') if k.strip()}
@@ -818,34 +836,35 @@ def cmd_sector(a):
         json.dump(dict(routes=report, unassigned=unassigned, area=[x0, y0, W, H]), open(a.report, 'w'), ensure_ascii=False, indent=1)
 
     # ─── YAML ───
-    def q(s):
-        return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    q = sx.q
     def pt(p):
         return '[%.4f, %.4f]' % (max(0, min(1, p[0])), max(0, min(1, p[1])))
     def vec(p):
         return '[%.4f, %.4f]' % (p[0], p[1])
     L = []
-    L.append('name: ' + a.name)
+    L.append('name: ' + q(a.name))
     desc = a.description
     if a.description_file:
         desc = open(a.description_file, encoding='utf-8').read().rstrip('\n')
-    if desc:
+    if desc and re.match(r'\s', desc):   # un bloc « | » ne peut pas commencer par une espace : scalaire entre guillemets
+        L.append('description: ' + q(desc))
+    elif desc:
         L.append('description: |'); L += [('  ' + l) if l else '' for l in desc.splitlines()]
     if a.approach:
         L.append('approach: ' + q(a.approach))
     if a.orientation:
-        L.append('orientation: ' + a.orientation)
+        L.append('orientation: ' + q(a.orientation))
     L.append('photos:')
     L.append('  - id: main')
-    L.append('    file: ' + a.photo_file)
+    L.append('    file: ' + q(a.photo_file))
     if a.credit:
-        L.append('    credit: ' + q(a.credit) if a.nodes else '    credit: ' + a.credit)
+        L.append('    credit: ' + q(a.credit))
     L.append('    no_title: true # le titre est déjà peint dans la photo' if a.no_title else '')
     if not a.no_title:
         L.pop()
     L.append('routes:')
     for r in routes:
-        L.append('  - num: "%s"' % r['num'])
+        L.append('  - num: ' + q(r['num']))
         L.append('    name: ' + q(r['name']))
         def gr(g_):
             return g_ if re.fullmatch(r'[0-9][abc][+]?(/[abc+]+)?', g_) else q(g_)
@@ -858,7 +877,7 @@ def cmd_sector(a):
         ouv = [o.strip() for o in re.split(r'\s+et\s+|/', r['ouv']) if o.strip() and o.strip().lower() != 'inconnu'] if a.nodes else \
               [o.strip() for o in re.split(r'\s+et\s+', r['ouv']) if o.strip() and o.strip().lower() != 'inconnu']
         if ouv:
-            L.append('    openers: [' + ', '.join(ouv) + ']')
+            L.append('    openers: [' + ', '.join(q(o) for o in ouv) + ']')
         if r['pitches']:
             L.append('    pitches:')
             for pc in r['pitches']:
@@ -894,9 +913,9 @@ def cmd_sector(a):
                 at = ov.get('name_at', {}).get(r['num'], na[0] if auto else None)
                 side = ov.get('name_side', {}).get(r['num'], na[1] if auto else None)
                 if at is not None:
-                    L.append('      name_at: %s' % at)
+                    L.append('      name_at: %s' % (at if isinstance(at, (int, float)) else float(at)))
                 if side and side != 'left':
-                    L.append('      name_side: %s' % side)
+                    L.append('      name_side: ' + q(side))
     open(a.out, 'w', encoding='utf-8').write('\n'.join(L) + '\n')
     print('écrit :', a.out)
 

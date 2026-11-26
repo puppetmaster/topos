@@ -4,12 +4,18 @@
 Composition des transform imbriqués (matrix/translate/scale/rotate), aplatissement des
 Bézier, coordonnées « page » (unités utilisateur du SVG). Utilisé par svg2topo.py.
 """
-import math, re, sys
+import json, math, re, sys
 import xml.etree.ElementTree as ET
 
 NS = '{http://www.w3.org/2000/svg}'
 INK = '{http://www.inkscape.org/namespaces/inkscape}'
 ID = [1, 0, 0, 1, 0, 0]
+
+
+def q(s):
+    """Scalaire YAML entre guillemets doubles (échappements JSON, valides en YAML) : toute valeur
+    venant d'un CSV, d'un SVG ou d'un réglage passe par là avant d'être écrite dans un YAML."""
+    return json.dumps(str(s), ensure_ascii=False)
 
 
 def mul(m, n):

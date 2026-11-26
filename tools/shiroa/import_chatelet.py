@@ -18,7 +18,9 @@ Particularités de l'ancien topo :
 import argparse, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SH = os.environ.get('SH', '/home/pcaseiro/code/forge.cadoles.com/pcaseiro/topos/shiroa')
+sys.path.insert(0, HERE)
+import svgextract as sx   # noqa: E402  (sx.q : quotage YAML)
+SH = os.environ.get('SH') or sys.exit('SH obligatoire : dossier de l\'ancien topo (shiroa), ex. SH=/chemin/vers/shiroa python3 -I tools/shiroa/import_chatelet.py')
 CREDIT = 'Matthias Paré'  # data/chatelet/credits.csv : « Photographie ; Matthias Paré »
 WARN_ANGELUS = 'Secteur interdit du 15/02 au 15/06 (panneaux au pied des voies).'
 
@@ -104,14 +106,14 @@ def main():
             open(out, 'w', encoding='utf-8').write(t)
         if sp.get('warning'):   # avertissement de secteur : inséré après le nom
             t = open(out, encoding='utf-8').read().split('\n', 1)
-            open(out, 'w', encoding='utf-8').write(t[0] + '\nwarning: "%s"\n' % sp['warning'] + t[1])
+            open(out, 'w', encoding='utf-8').write(t[0] + '\nwarning: ' + sx.q(sp['warning']) + '\n' + t[1])
     if not only:
         run(['magick', os.path.join(SH, 'images/chatelet/main-view.jpg'), '-resize', '3000x>', '-quality', '88', os.path.join(site, 'images', 'panorama.jpg')])
     names = sorted(f for f in os.listdir(os.path.join(site, 'sectors')) if f.endswith('.yaml'))
     with open(os.path.join(site, 'site.yaml'), 'w', encoding='utf-8') as f:
         f.write('name: Le Châtelet\n')
         f.write('description: |\n' + ''.join(('  ' + l if l else '') + '\n' for l in SITE_DESCRIPTION.rstrip('\n').split('\n')))
-        f.write('approach: "%s"\n' % SITE_APPROACH)
+        f.write('approach: ' + sx.q(SITE_APPROACH) + '\n')
         if os.path.exists(os.path.join(site, 'images', 'panorama.jpg')):
             f.write('panorama:\n  image: images/panorama.jpg\n  caption: Vue d\'ensemble du Châtelet et accès\n')
         f.write('sectors:\n' + ''.join('  - %s\n' % n for n in names))

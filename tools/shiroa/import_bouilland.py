@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import svg2topo as s2t_mod   # noqa: E402  (réutilise les conversions de cotation du script principal)
 
-SH = os.environ.get('SH', '/home/pcaseiro/code/forge.cadoles.com/pcaseiro/topos/shiroa')
+SH = os.environ.get('SH') or sys.exit('SH obligatoire : dossier de l\'ancien topo (shiroa), ex. SH=/chemin/vers/shiroa python3 -I tools/shiroa/import_bouilland.py')
 SALIN = 'Jean-Yves Salin'          # data/bouilland/credits.csv : « Photographie ; Jean-Yves Salin »
 CASEIRO = 'Philippe Caseiro'       # « Illustrations » : dessins (petites voies, zoom de l'envers du décor, la cloche)
 SVG = 'images/bouilland/svg/'
@@ -121,8 +121,7 @@ def filter_routes(rt, drop=(), strip_belays=()):
     return out
 
 
-def q(s):
-    return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+q = s2t_mod.sx.q   # quotage YAML de toute valeur issue d'un CSV ou d'un réglage
 
 
 def csv_only_routes(csvs):
@@ -148,7 +147,7 @@ def csv_only_routes(csvs):
                 L.append('    description: ' + q(desc))
             ouv = [o.strip() for o in re.split(r'\s+et\s+|/', r['ouv']) if o.strip() and o.strip().lower() != 'inconnu']
             if ouv:
-                L.append('    openers: [' + ', '.join(ouv) + ']')
+                L.append('    openers: [' + ', '.join(q(o) for o in ouv) + ']')
             if pit:
                 L.append('    pitches:')
                 for g, note in pit:
@@ -182,8 +181,8 @@ def main():
             if pt.get('photo_from'):
                 run(['magick', os.path.join(SH, 'images/bouilland', pt['photo_from']), '-resize', '%dx' % pt['width'], '-quality', '88',
                      os.path.join(site, 'images', photo)])
-                head = head or ['name: ' + sp['name']]
-                photos.append(['  - id: %s' % pid, '    file: ../images/%s' % photo, '    credit: ' + q(pt['credit']),
+                head = head or ['name: ' + q(sp['name'])]
+                photos.append(['  - id: %s' % pid, '    file: ' + q('../images/' + photo), '    credit: ' + q(pt['credit']),
                                '    no_title: true # le titre est déjà peint dans la photo'])
                 routes += csv_only_routes(pt['csv'])
                 continue
@@ -222,7 +221,7 @@ def main():
                 dst = os.path.splitext(il['file'])[0] + '.jpg'
                 run(['magick', os.path.join(SH, 'images/bouilland', il['file']), '-resize', '1600x1600>', '-background', 'white',
                      '-alpha', 'remove', '-quality', '85', os.path.join(site, 'images', dst)])
-                L.append('  - file: ../images/' + dst)
+                L.append('  - file: ' + q('../images/' + dst))
                 L.append('    caption: ' + q(il['caption']))
                 if il.get('credit'):
                     L.append('    credit: ' + q(il['credit']))
