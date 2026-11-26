@@ -274,11 +274,12 @@ function initDom() {
   el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true });
   el.nodeMenu = kebab('Type du nœud sélectionné', () => nodeMenuItems(), { text: 'Nœud ▾', cls: 'btn sm ib nodemenu', title: 'Type du nœud sélectionné : auto, lisse, symétrique, angle' });
   el.nodeMenuBox = h('span', { class: 'kebabbox', hidden: true }, el.nodeMenu);
+  el.extendBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-extend', hidden: true, 'aria-pressed': 'false', onclick: () => startExtend(el.extendBtn.dataset.end) });
   el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);
   el.bar = h('div', { class: 'stagebar' },
     h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' }, el.zoomRange, el.zoom,
       h('button', { class: 'btn sm', id: 'f-fit', title: 'Tout voir (F)', onclick: fit }, 'Ajuster')),
-    el.photoBox, el.nodeBar, el.nodeMenuBox, el.bufbox, el.hidden, el.stageNote);
+    el.photoBox, el.nodeBar, el.nodeMenuBox, el.extendBtn, el.bufbox, el.hidden, el.stageNote);
 
   // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
   el.overlay = h('select', { title: 'Ce que le PDF et le site dessinent sur la photo', onchange: ev => {

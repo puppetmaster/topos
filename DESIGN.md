@@ -587,6 +587,18 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
   `out` ; premier : `out` ; dernier : `in`) : une poignée manquante est complétée (opposée de l'autre côté, longueur égale
   pour `symmetric`, tiers de la distance au voisin pour `smooth`, à défaut tangente du voisinage). Moins de deux
   points : plus de nœud. Clic en fin de tracé, Maj+clic, insertion sur la courbe, clic droit, Suppr passent tous par là.
+- **Prolonger par le pied** (`pts.js`, `addPoint` dans `sector-tools.js`) : l'outil Tracer prolonge le bout le plus proche du
+  clic en pixels (`PointMath.nearestEnd`, égalité : sommet) ; `S.extendEnd` ('foot' | 'top', posé par le bouton « Prolonger
+  depuis le pied / le sommet » de la barre sous la photo, quand le premier ou le dernier nœud est seul sélectionné, remis à
+  zéro au changement d'outil ou de voie) impose le bout. Le trait provisoire (`sector-render.js`) part du même bout
+  (`drawEnd`), en rouge quand le pied est verrouillé ; l'aimant s'applique au point posé aux deux bouts. L'ordre d'un clic
+  reste : insertion sur la courbe (14 px) d'abord, prolongement ensuite. `PointMath.prependPoint(l, pt, {W, H})` met le point
+  à l'indice 0 : `belays[].at` et `nodes[].at` +1 (le nouveau point est auto, sans nœud ; l'ancien premier nœud devient
+  intérieur, `normalizeNodes` lui complète la poignée `in`), `name_at` recalé sur la longueur de polyligne pour que le nom
+  garde sa place (approximation), `label`, `grade_pos`, `top` inchangés (coordonnées ou rang du sommet) ; la pastille
+  automatique suit `points[0]`. Une voie avec `line.from` a son premier point imposé par le relais de la référence
+  (`syncFrom`) : le prolongement par le pied est refusé (toast), le sommet reste libre. Pour une voie qui sert de référence,
+  le point ajouté au pied entre dans la partie commune de ses voies dépendantes (`effLine` reprend ses points avant le relais).
 - **Segments effectifs** : `ensurePaths` demande `/api/smooth` avec les `nodes` de chaque voie ; `freshSegs(r)` renvoie
   `segs` seulement si la clé de la ligne (points + nœuds) n'a pas changé depuis la requête, sinon `segsOf(r)` les redemande
   (une requête, une voie). Les poignées d'un nœud auto, l'insertion sur la courbe et le gel des poignées au changement de
@@ -855,6 +867,7 @@ la falaise, partagée ; *secteur* ; *page web* = le site Internet généré d'un
 - **Fichiers JavaScript** (`web/`, ordre de chargement de `edit.html` ; scripts classiques, ni bundler ni module ES : la CSP
   `script-src 'self'` les autoriserait, mais un `<script>` classique garde le même chargement qu'avant et partage ses
   déclarations de premier niveau — `const`, `let`, `function` — dans la portée globale des scripts, sans `window.x`) :
+  - `pts.js` : fonctions pures du prolongement par le pied (`prependPoint`, `nearestEnd`), testées sous Node (`testdata/pts_test.js`, `TestPtsJS`) ;
   - `align.js`, `renum.js` : fonctions pures, sans DOM, testées sous Node (`testdata/`, `TestAlignJS`, `TestRenumJS`).
   - `common.js` : utilitaires (`h`, `sv`, `$`, `toast`), `api()` (qui préfixe automatiquement tout `/api/…` par
     `/api/t/<topo de contexte>/…` : `CTX.topo`), `appHeader` (marque, navigation Topos | Sites, contrôles, état, actions, puis

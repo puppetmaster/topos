@@ -129,10 +129,10 @@ function updateHint() {
   let t;
   if (S.calib) t = CALIB_STEPS[S.calib.step] + ' — Échap : annuler';
   else if (S.align) t = 'Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter';
-  else if (S.mode === 'draw') t = !r ? 'Choisissez la voie à tracer.' : !n ? `Voie ${r.num} : cliquez du pied de la voie vers le sommet.` : n === 1 ? 'Cliquez le point suivant, en montant vers le sommet.' : 'Continuez vers le sommet, puis « Terminer » (Entrée ou double-clic).';
+  else if (S.mode === 'draw') t = !r ? 'Choisissez la voie à tracer.' : !n ? `Voie ${r.num} : cliquez du pied de la voie vers le sommet.` : n === 1 ? 'Cliquez le point suivant, en montant vers le sommet.' : (S.extendEnd === 'foot' ? 'Prolonge le pied : cliquez plus bas (Échap : quitter).' : S.extendEnd === 'top' ? 'Prolonge le sommet : cliquez plus haut (Échap : quitter).' : 'Clic au-delà du sommet ou du pied : prolonger le bout le plus proche · sur le tracé : insérer · Entrée : terminer.');
   else if (S.mode === 'belay') t = !r ? 'Cliquez le tracé d\'une voie pour la choisir, puis un de ses points.' : 'Cliquez un point : relais ou non. Cliquez le tracé : nouveau point relais.';
   else if (S.mode === 'erase') t = !r ? 'Cliquez le tracé d\'une voie pour la choisir, puis le point à retirer.' : 'Cliquez un point pour le retirer.';
-  else t = !r ? 'Cliquez sur une voie pour la choisir.' : S.selPts.length > 1 ? `${S.selPts.length} points choisis : glissez-les ensemble · Suppr : les retirer.` : 'Glissez un point pour le déplacer · Maj+clic sur le tracé : ajouter un point.';
+  else t = !r ? 'Cliquez sur une voie pour la choisir.' : S.selPts.length > 1 ? `${S.selPts.length} points choisis : glissez-les ensemble · Suppr : les retirer.` : 'Glissez un point pour le déplacer · Maj+clic sur le tracé : ajouter un point (aussi au milieu) · pied ou sommet choisi : « Prolonger ».';
   el.toolHelp.textContent = t; el.toolHelp.title = t;
 }
 

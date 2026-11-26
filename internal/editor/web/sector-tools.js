@@ -26,7 +26,7 @@ function setMode(m) {
   if (m === S.mode) { if (m !== 'select') setMode('select'); return; }
   closeTool();
   dropLonePoint();
-  S.mode = m; S.magnet = null; S.hoverPt = null; S.insHover = null; S.lastAdd = null;
+  S.mode = m; S.magnet = null; S.hoverPt = null; S.insHover = null; S.lastAdd = null; S.extendEnd = null;
   if (S.align || S.calib) { S.align = false; S.calib = null; refChanged(); }
   syncMode(); renderSvg(); renderForm(); syncGuide();
   if (m === 'draw' && !selRoute()) askRoute();
@@ -131,13 +131,13 @@ const syncAdvButtons = () => {};
 function selectRoute(id) {
   closeTool(); dropLonePoint(); S.magnet = null; S.insHover = null;
   if (S.tab !== 'routes') showTab('routes');
-  S.sel = id; S.selPt = null; S.hoverPt = null; S.pitchSel = null;
+  S.sel = id; S.selPt = null; S.hoverPt = null; S.pitchSel = null; S.extendEnd = null;
   const r = selRoute();
   if (r && r.line && r.line.photo !== S.photoId && S.photos.some(p => p.id === r.line.photo)) { S.photoId = r.line.photo; loadPhoto(); }
   renderList(); renderForm(); renderSvg(); syncMode(); syncGuide();
 }
 
-function deselect() { closeTool(); dropLonePoint(); S.magnet = null; S.insHover = null; S.sel = null; S.selPt = null; renderList(); renderForm(); renderSvg(); syncMode(); syncGuide(); }
+function deselect() { closeTool(); dropLonePoint(); S.magnet = null; S.insHover = null; S.extendEnd = null; S.sel = null; S.selPt = null; renderList(); renderForm(); renderSvg(); syncMode(); syncGuide(); }
 
 
 function nextNum() {
@@ -317,10 +317,37 @@ function ensureLine(r) {
   return r.line;
 }
 
-// Outil Tracer : un clic ajoute un point en fin de tracé ; sur le tracé existant (à moins de 14 px), il en insère un SANS
-// déformer la courbe (de Casteljau sur le segment le plus proche, le nouveau nœud est lisse). Outil Sélection, Maj+clic :
-// même insertion ; loin de la courbe, elle se fait sur le segment de polyligne le plus proche.
+// Outil Tracer : un clic ajoute un point au bout du tracé le plus proche du clic (le sommet, ou le pied) ; sur le tracé
+// existant (à moins de 14 px), il en insère un SANS déformer la courbe (de Casteljau sur le segment le plus proche, le
+// nouveau nœud est lisse). Outil Sélection, Maj+clic : même insertion ; loin de la courbe, elle se fait sur le segment de
+// polyligne le plus proche (donc aussi près du premier et du dernier segment).
 const SNAP_PX = 14; // distance écran max à la courbe pour l'insertion sans déformation
+
+// bout que prolonge le prochain clic de l'outil Tracer en pos : 'foot' ou 'top'. « Prolonger depuis le pied / le sommet »
+// (S.extendEnd) l'impose ; sinon le bout le plus proche du pointeur.
+function drawEnd(l, pos) {
+  if (l.points.length >= 2 && S.extendEnd) return S.extendEnd;
+  return PointMath.nearestEnd(l.points, pos, { W: S.W, H: S.H });
+}
+
+// un départ commun fixe le premier point de la voie au relais de sa référence : on ne le prolonge pas par le pied
+function footLocked(r) { return !!(r.line && r.line.from); }
+
+function footLockedMsg(r) {
+  const f = r.line.from, fr = fromRef(r), ref = fr ? 'de la voie ' + fr.ref.num : f.route ? 'de la voie ' + f.route : 'd\'une autre voie';
+  return 'Le pied de cette voie est le relais ' + f.belay + ' ' + ref + ' (départ commun) : il ne se prolonge pas. Choisissez « Aucun » dans Départ commun pour la détacher, ou prolongez par le sommet.';
+}
+
+// « Prolonger depuis le pied / le sommet » (bouton sous la photo) : passe en Tracer, les clics prolongent ce bout
+function startExtend(end) {
+  const r = selRoute(), l = r && r.line;
+  if (!l || l.points.length < 2) return;
+  if (end === 'foot' && footLocked(r)) return toast(footLockedMsg(r), 'warn');
+  if (S.mode !== 'draw') setMode('draw');
+  S.extendEnd = end;
+  syncMode(); renderSvg();
+  toast(end === 'foot' ? 'Cliquez pour prolonger le tracé vers le bas (depuis le pied)' : 'Cliquez pour prolonger le tracé vers le haut (depuis le sommet)');
+}
 
 async function addPoint(ev, shift, draw) {
   const r = selRoute();
@@ -329,9 +356,10 @@ async function addPoint(ev, shift, draw) {
   if (x < 0 || x > 1 || y < 0 || y > 1) return;
   const l = r.line;
   if (l && l.points.length && l.photo !== S.photoId) return toast('Le tracé de cette voie est sur une autre photo', 'warn');
+  const end = draw && l && l.points.length >= 2 ? drawEnd(l, [x, y]) : 'top';
   // double-clic : le second clic tombe sur le premier point, on ne pose pas de doublon (l'appelant termine)
   if (draw && l && l.points.length) {
-    const lp = l.points[l.points.length - 1], px = Math.hypot((lp[0] - x) * S.W, (lp[1] - y) * S.H) * S.view.s;
+    const lp = l.points[end === 'foot' ? 0 : l.points.length - 1], px = Math.hypot((lp[0] - x) * S.W, (lp[1] - y) * S.H) * S.view.s;
     if (px < 5 && S.lastAdd && Date.now() - S.lastAdd < 600) return 'dbl';
   }
   if ((shift || draw) && l && l.points.length >= 2) {
@@ -340,12 +368,13 @@ async function addPoint(ev, shift, draw) {
     const hit = segs && nearestOnCurve(segs, x * S.W, y * S.H);
     if (hit && hit.dist * S.view.s <= SNAP_PX) { insertOnCurve(r, segs, hit); return hit; }
   }
+  if (end === 'foot' && footLocked(r)) return toast(footLockedMsg(r), 'warn');
   pushHistory();
   const hadLine = !!r.line;
   const line = ensureLine(r);
   line.photo = S.photoId;
   let p = [r4(x), r4(y)];
-  if (!shift && magnetActive()) { const m = magnetFind([x, y]); if (m) p = m.pos; } // aimant : sur le nœud d'une autre voie
+  if (!shift && magnetActive()) { const m = magnetFind([x, y]); if (m) p = m.pos; } // aimant : sur le nœud d'une autre voie, au pied comme au sommet
   S.magnet = null; S.insHover = null;
   let at = line.points.length;
   if (shift && !draw && line.points.length >= 2) {
@@ -355,7 +384,8 @@ async function addPoint(ev, shift, draw) {
       if (d < best) { best = d; at = i + 1; }
     }
   }
-  insertPoint(line, at, p);
+  if (end === 'foot') { PointMath.prependPoint(line, p, { W: S.W, H: S.H }); normalizeNodes(line); at = 0; } // pied : tout glisse d'un cran
+  else insertPoint(line, at, p);
   S.selPt = at; S.lastAdd = Date.now();
   if (!hadLine || line.points.length <= 2) renderForm(); // la voie vient d'avoir un tracé : sa fiche s'en ressent
   renderList(); renderSvg(); updateStatus(); syncMode();

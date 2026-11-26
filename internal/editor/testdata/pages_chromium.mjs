@@ -3,7 +3,9 @@
 //   BASE=http://127.0.0.1:8080 CHROMIUM=chromium TOPO_DIR=<copie de examples/demo> WORK=<dossier vide> node pages_chromium.mjs
 // 1. chaque page de l'éditeur se charge sans erreur ni exception dans la console ;
 // 2. parcours scripté sur un secteur : sélection, relais, départ commun, point déplacé, longueur ajoutée,
-//    annuler / rétablir, enregistrement automatique (le YAML est réécrit).
+//    annuler / rétablir, enregistrement automatique (le YAML est réécrit) ;
+// 3. prolonger un tracé : point ajouté au pied (indices décalés, annulable), au sommet, refus au pied d'une voie à départ commun,
+//    bouton « Prolonger depuis le pied », Maj+clic près du premier et du dernier segment.
 // Sortie : une ligne OK/ECHEC par vérification, puis (SHOW_YAML=1) le YAML final, pour comparer deux versions du code.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,9 +46,9 @@ async function openTab(width = 1366, height = 768) {
   const waitFor = async (expr, ms = 15000) => { const t = Date.now(); let last; while (Date.now() - t < ms) { try { if (await ev(expr)) return true; } catch (e) { last = e; } await sleep(100); } throw new Error('délai dépassé : ' + expr + (last ? ' ' + last.message : '')); };
   await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-  const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+  const mouse = (type, x, y, modifiers = 0) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, modifiers });
   const center = async sel => { const r = await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; e.scrollIntoView({block:'center'}); const b=e.getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2];})()`); if (!r) throw new Error('introuvable : ' + sel); return r; };
-  const clickAt = async (x, y) => { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); await sleep(150); };
+  const clickAt = async (x, y, modifiers = 0) => { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, modifiers }); await mouse('mousePressed', x, y, modifiers); await mouse('mouseReleased', x, y, modifiers); await sleep(150); };
   const click = async sel => { const [x, y] = await center(sel); await clickAt(x, y); };
   const drag = async (x0, y0, x1, y1, steps = 8) => {
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 }); await mouse('mousePressed', x0, y0);
@@ -61,7 +63,7 @@ async function openTab(width = 1366, height = 768) {
     await sleep(150);
   };
   const goto = async url => { errs.length = 0; await send('Page.navigate', { url }); await sleep(300); };
-  return { ev, waitFor, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
+  return { ev, send, waitFor, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
 }
 
 const sector = path.join(TOPO_DIR, 'sites/demo/sectors/01-mur-echauffement.yaml');
@@ -155,12 +157,128 @@ try {
   ok('autosave : relais écrit', /belays:/.test(yaml));
   ok('autosave : départ commun écrit', !hasFrom || /from:/.test(yaml));
   ok('autosave : longueur écrite', /pitches:/.test(yaml));
+
+  // ----- 3. prolonger un tracé : au pied, au sommet, au milieu -----
+  // le YAML d'une voie : points, relais (at) et nœuds (at), relus dans le fichier enregistré
+  const routeYaml = (y, num) => { const m = y.match(new RegExp('\\n  - num: "' + num + '"[\\s\\S]*?(?=\\n  - num: |$)')); return m ? m[0] : ''; };
+  const ptsOf = blk => { const m = blk.match(/points: (\[\[.*\]\])/); return m ? JSON.parse(m[1]) : null; };
+  // relais : `belays: [2, {at: 5, type: rappel}]` ; nœuds : `nodes: [{at: 1, ...}]`
+  const ats = blk => { const m = blk.match(/belays: \[(.*)\]/); return m ? [...m[1].matchAll(/\{at: (\d+)|(?:^|, )(\d+)(?=,|$)/g)].map(x => +(x[1] ?? x[2])) : []; };
+  const nodeAts = blk => [...(blk.split('nodes:')[1] || '').matchAll(/\{at: (\d+)/g)].map(m => +m[1]);
+  // les nombres sont réécrits sans zéro final (0.70 -> 0.7) : on compare les valeurs, pas le texte
+  const norm = y => y.replace(/-?\d+\.\d+/g, n => String(+n));
+  // attend que le fichier change pour la voie num (autosave), puis rend son bloc
+  const waitRoute = async (num, before) => { let y = ''; for (let i = 0; i < 80; i++) { await sleep(200); y = routeYaml(fs.readFileSync(sector, 'utf8'), num); if (norm(y) !== norm(before)) break; } await sleep(300); return routeYaml(fs.readFileSync(sector, 'utf8'), num); };
+  const undo = async () => { await P.ev(`document.activeElement && document.activeElement.blur()`); await P.press('z', 2, 'KeyZ'); await sleep(300); };
+  const toastTxt = () => P.ev(`[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' | ')`);
+  const nPts = num => P.ev(`S.routes.find(r=>r.num==='${num}').line.points.length`);
+
+  // un nœud lisse (touche N) sur le point 1 de la voie 5 : il doit glisser lui aussi
+  await pick(5);
+  await P.click('[data-tool="select"]'); await sleep(200);
+  const n1 = await ptPos(1);
+  await P.clickAt(n1[0], n1[1]); await sleep(300);
+  await P.press('n'); await sleep(300);
+  await sleep(3500);
+  const base5 = routeYaml(fs.readFileSync(sector, 'utf8'), '5'), pts5 = ptsOf(base5);
+  ok('voie 5 : relais sur le point 2 avant le test', pts5 && pts5.length === 4 && ats(base5).includes(2) && nodeAts(base5).join() === '1', JSON.stringify([ats(base5), nodeAts(base5)]));
+
+  // pied : outil Tracer, clic sous le pied (loin de la courbe) -> nouveau premier point, relais décalés
+  await pick(5);
+  await P.click('[data-tool="draw"]'); await sleep(200);
+  const f0 = await ptPos(0);
+  // (de côté : sous le pied se trouve la pastille, qui prendrait le clic)
+  await P.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: f0[0] + 30, y: f0[1] + 12 }); await sleep(400);
+  const ghost = await P.ev(`(()=>{const l=[...document.querySelectorAll('#ov line')].find(x=>x.getAttribute('stroke-dasharray')); const r=S.routes.find(r=>r.num==='5').line.points[0]; return l ? Math.hypot(l.getAttribute('x1')-r[0]*S.W, l.getAttribute('y1')-r[1]*S.H) : null;})()`);
+  ok('pied : le trait provisoire part du pied', ghost !== null && ghost < 1, String(ghost));
+  await P.clickAt(f0[0] + 30, f0[1] + 12); await sleep(400);
+  let b = await waitRoute('5', base5), np = ptsOf(b);
+  ok('pied : 5 points, nouveau premier point sous l\'ancien pied', np && np.length === 5 && np[1][0] === pts5[0][0] && np[1][1] === pts5[0][1] && np[0][1] > pts5[0][1], JSON.stringify(np));
+  ok('pied : relais décalé (at 2 -> 3)', ats(b).includes(3) && !ats(b).includes(2), JSON.stringify(ats(b)));
+  ok('pied : nœud décalé (at 1 -> 2)', nodeAts(b).join() === '2', JSON.stringify(nodeAts(b)));
+  ok('pied : le nouveau point est sélectionné', await P.ev(`S.selPt === 0`));
+  const base5b = b;
+
+  // annuler : YAML d'origine
+  await undo();
+  b = await waitRoute('5', base5b);
+  ok('pied : annuler rend le YAML d\'origine', norm(b) === norm(base5), norm(b) === norm(base5) ? '' : JSON.stringify([base5, b]));
+  await P.press('y', 2, 'KeyY'); // rétablir puis ré-annuler : l'historique tient
+  b = await waitRoute('5', base5);
+  ok('pied : rétablir', ptsOf(b) && ptsOf(b).length === 5 && ats(b).includes(3));
+  await undo();
+  b = await waitRoute('5', base5b);
+  ok('pied : ré-annuler', norm(b) === norm(base5));
+
+  // sommet : clic au-dessus du dernier point -> 5 points, relais intact
+  const t0 = await ptPos(3);
+  await P.clickAt(t0[0] + 4, t0[1] - 26); await sleep(400);
+  b = await waitRoute('5', base5); np = ptsOf(b);
+  ok('sommet : 5 points, ancien sommet gardé', np && np.length === 5 && np[3][0] === pts5[3][0] && np[3][1] === pts5[3][1] && np[4][1] < pts5[3][1], JSON.stringify(np));
+  ok('sommet : relais non décalé', ats(b).includes(2) && !ats(b).includes(3), JSON.stringify(ats(b)));
+  const bTop = b;
+  await undo();
+  b = await waitRoute('5', bTop);
+  ok('sommet : annuler rend le YAML d\'origine', norm(b) === norm(base5));
+
+  // bouton « Prolonger depuis le pied » : nœud du pied sélectionné (outil Sélection)
+  await P.click('[data-tool="select"]'); await sleep(200);
+  const f1 = await ptPos(0);
+  await P.clickAt(f1[0], f1[1]); await sleep(300);
+  const btn = await P.ev(`(()=>{const b=document.querySelector('#f-extend'); return b && !b.hidden ? b.textContent : null;})()`);
+  ok('bouton : « Prolonger depuis le pied » proposé sur le premier nœud', !!btn && /pied/.test(btn), String(btn));
+  await P.click('#f-extend'); await sleep(300);
+  ok('bouton : passe en Tracer depuis le pied', await P.ev(`S.mode==='draw' && S.extendEnd==='foot'`));
+  await P.press('Escape'); await sleep(200);
+  ok('bouton : Échap quitte le mode', await P.ev(`S.mode==='select' && S.extendEnd===null`));
+  await P.clickAt(f1[0], f1[1]); await sleep(300); // nœud déjà choisi : on se replace au sommet
+  const t1 = await ptPos(3);
+  await P.clickAt(t1[0], t1[1]); await sleep(300);
+  const btn2 = await P.ev(`(()=>{const b=document.querySelector('#f-extend'); return b && !b.hidden ? b.textContent : null;})()`);
+  ok('bouton : « Prolonger depuis le sommet » sur le dernier nœud', !!btn2 && /sommet/.test(btn2), String(btn2));
+  const mid = await ptPos(1);
+  await P.clickAt(mid[0], mid[1]); await sleep(300);
+  ok('bouton : absent sur un nœud intérieur', await P.ev(`document.querySelector('#f-extend').hidden`));
+
+  // Maj+clic au milieu, près du premier puis du dernier segment (outil Sélection)
+  const q = [await ptPos(0), await ptPos(1), await ptPos(2), await ptPos(3)];
+  const on = (a, c, t) => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
+  const m0 = on(q[0], q[1], 0.18);
+  await P.clickAt(m0[0], m0[1], 8); await sleep(500);
+  ok('Maj+clic près du pied : point inséré en 2e position', await nPts('5') === 5 && await P.ev(`S.selPt === 1`));
+  await undo();
+  const q2 = [await ptPos(0), await ptPos(1), await ptPos(2), await ptPos(3)];
+  const m1 = on(q2[2], q2[3], 0.82);
+  await P.clickAt(m1[0], m1[1], 8); await sleep(500);
+  ok('Maj+clic près du sommet : point inséré avant le dernier', await nPts('5') === 5 && await P.ev(`S.selPt === 3`));
+  await undo();
+  ok('Maj+clic : annulé', await nPts('5') === 4);
+
+  // voie 6 (départ commun avec la voie 5) : pied refusé, sommet permis
+  await pick(6);
+  const hasFrom6 = await P.ev(`!!S.routes.find(r=>r.num==='6').line.from`);
+  ok('voie 6 : départ commun présent', hasFrom6);
+  await P.click('[data-tool="draw"]'); await sleep(200);
+  const n6 = await nPts('6'), f6 = await ptPos(0);
+  await P.clickAt(f6[0] - 30, f6[1] + 12); await sleep(400);
+  ok('voie 6 : pied refusé, tracé inchangé', await nPts('6') === n6 && (await P.ev(`S.undo.length`)) >= 0);
+  const tt = await toastTxt();
+  ok('voie 6 : message clair (départ commun, « Aucun »)', /départ commun/.test(tt) && /Aucun/.test(tt), tt);
+  const t6 = await ptPos(n6 - 1);
+  await P.clickAt(t6[0], t6[1] - 24); await sleep(400);
+  ok('voie 6 : le sommet se prolonge', await nPts('6') === n6 + 1, String(await nPts('6')));
+  await undo();
+  await P.click('[data-tool="select"]'); await sleep(200);
   ok('parcours : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
   if (process.env.SHOW_YAML) console.log('----- YAML -----\n' + yaml);
 } catch (e) {
   ok('exécution', false, e.stack || String(e));
 } finally {
   if (P) await P.close();
+  // laisser Chromium finir d'écrire son profil : sinon le nettoyage du dossier temporaire du test échoue (« directory not empty »)
+  const gone = new Promise(r => chr.once('exit', r));
   chr.kill();
+  await Promise.race([gone, sleep(5000)]);
+  await sleep(1500);
 }
 process.exit(failed ? 1 : 0);

@@ -299,6 +299,15 @@ function syncNodeBar() {
   const r = selRoute(), l = r && r.line, idx = S.selPts;
   const ok = !!(l && l.photo === S.photoId && l.points.length >= 2 && idx.length && idx.every(i => l.points[i]) && photo() && !S.hideLines);
   // boutons de nœud : seulement avec « Outils avancés › Boutons de nœud » ; sinon un petit menu « Nœud ▾ » près du nœud choisi
+  // « Prolonger depuis le pied / le sommet » : quand le premier ou le dernier nœud est le seul sélectionné
+  const endSel = ok && idx.length === 1 && !S.tool && (idx[0] === 0 || idx[0] === l.points.length - 1) ? (idx[0] === 0 ? 'foot' : 'top') : null;
+  el.extendBtn.hidden = !endSel;
+  if (endSel) {
+    el.extendBtn.dataset.end = endSel;
+    el.extendBtn.textContent = endSel === 'foot' ? '+ Prolonger depuis le pied' : '+ Prolonger depuis le sommet';
+    el.extendBtn.title = endSel === 'foot' ? 'Passer en Tracer : les clics ajoutent des points sous le pied (Échap : quitter)' : 'Passer en Tracer : les clics ajoutent des points au-dessus du sommet (Échap : quitter)';
+    el.extendBtn.setAttribute('aria-pressed', String(S.mode === 'draw' && S.extendEnd === endSel));
+  }
   const on = ok && S.adv;
   el.nodeBar.hidden = !on;
   el.nodeMenuBox.hidden = !(ok && !S.adv);

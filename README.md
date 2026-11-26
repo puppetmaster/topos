@@ -122,7 +122,7 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
     `N`, `B`, `M`, `Alt`, `Ctrl`…). *Tracer* : il faut une voie (sinon « Quelle voie ? » : celles sans tracé, ou une nouvelle) ;
     clics du pied au sommet avec trait provisoire jusqu'au pointeur ; **Terminer** (bouton, `Entrée`, `Échap`, double-clic ou
     clic sur le dernier point ; un point seul est retiré) ; sur un tracé existant, clic sur le trait = insérer un point sans
-    déformer, clic au-delà = prolonger, **Recommencer le tracé** (annulable). *Relais* : clic sur un point = relais oui/non
+    déformer, clic au-delà d'un bout = **prolonger** le bout le plus proche du clic, le sommet ou le **pied** (le trait provisoire part du bout qui recevra le point ; l'aimant joue aux deux bouts), **Recommencer le tracé** (annulable). Voie avec départ commun : le pied est fixé au relais de la référence, il ne se prolonge pas (message ; « Aucun » dans Départ commun pour la détacher), le sommet oui. *Relais* : clic sur un point = relais oui/non
     (type choisi dans la barre, icône + nom), clic sur le trait = nouveau point relais. *Gomme* : clic sur un point = le
     retirer (une voie garde au moins 2 points ; effacer tout le tracé est dans Outils avancés).
   - **Voies** : liste filtrable (`/`, `Entrée`), bouton unique **+ Voie** (numéro suivant, curseur sur le nom, puis « Tracer
@@ -240,8 +240,9 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
 
 | Raccourci | Action |
 |---|---|
-| clic sur la photo | ajouter un point (du pied au sommet) à la voie sélectionnée |
-| `Maj`+clic | insérer un point : près de la courbe, **sans la déformer** (le nouveau nœud est lisse, ses voisins gardent la forme) ; loin, sur le segment le plus proche |
+| clic sur la photo (outil Tracer) | ajouter un point (du pied au sommet) à la voie sélectionnée ; sur une voie déjà tracée, un clic hors de la courbe prolonge le bout le plus proche : sommet ou pied |
+| bouton « + Prolonger depuis le pied / le sommet » | sous la photo, quand le premier ou le dernier nœud est le seul sélectionné : passe en Tracer et prolonge ce bout (`Échap` pour quitter) ; refusé au pied d'une voie à départ commun |
+| `Maj`+clic | insérer un point : près de la courbe, **sans la déformer** (le nouveau nœud est lisse, ses voisins gardent la forme) ; loin, sur le segment le plus proche ; marche aussi près du premier et du dernier segment (pour prolonger un bout, voir Tracer) |
 | glisser un point / la pastille | déplacer le point (ses poignées le suivent) / le numéro (`label`) ; un nœud sélectionné avec d'autres les entraîne tous (voir « Plusieurs nœuds ») |
 | glisser une poignée | courbe du nœud sélectionné (voir « Nœuds à poignées ») ; `Alt` : poignée indépendante, le nœud devient un angle |
 | `N`, `Maj`+`N` | type du ou des nœuds sélectionnés suivant / précédent : auto, lisse, symétrique, angle (mêmes boutons sous la photo, plus « Retirer les poignées ») |
@@ -317,7 +318,7 @@ même position (à 4 décimales).
 - **Aimant** (bouton « Aimant » sous la photo, actif par défaut, réglage mémorisé dans le navigateur) : un nœud ajouté ou
   déplacé **seul** s'accroche à un nœud d'une **autre** voie de la photo situé à moins de 10 px d'écran ; un anneau et le
   numéro de la voie montrent la cible. Maintenir `M` désactive l'aimant le temps du geste (`Ctrl`, `Alt` et `Maj` ont déjà un
-  autre rôle). Pas d'aimant pour un groupe de nœuds ni pour l'insertion (`Maj`+clic).
+  autre rôle). Il joue aussi pour un point ajouté **au pied** (rejoindre exactement le tracé de la voie voisine). Pas d'aimant pour un groupe de nœuds ni pour l'insertion (`Maj`+clic).
 - **Points partagés** : un nœud confondu avec des nœuds d'autres voies est marqué d'un anneau pointillé ; sélectionné, la
   barre sous la photo indique « Partagé avec 10, 11 » et propose « Déplacer ensemble » (actif par défaut) : glisser le nœud
   déplace aussi les nœuds confondus des autres voies, relais communs au sommet compris (leurs poignées, relatives, suivent) ;

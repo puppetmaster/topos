@@ -154,10 +154,11 @@ function renderSvg() {
           top.push(sv('circle', { cx: x, cy: y, r: 9 * k, fill: 'none', stroke: '#fff', 'stroke-width': 4 * k, 'pointer-events': 'none' }),
             sv('circle', { cx: x, cy: y, r: 9 * k, fill: 'none', stroke: col, 'stroke-width': 2 * k, 'pointer-events': 'none' }));
         } else if (S.ptr[0] >= 0 && S.ptr[0] <= 1 && S.ptr[1] >= 0 && S.ptr[1] <= 1) {
-          const lp2 = l.points[l.points.length - 1], tg = S.magnet ? S.magnet.pos : S.ptr;
+          const lockedFoot = l.points.length >= 2 && drawEnd(l, S.ptr) === 'foot' && footLocked(r); // refusé : trait rouge
+          const lp2 = l.points[l.points.length >= 2 && drawEnd(l, S.ptr) === 'foot' ? 0 : l.points.length - 1], tg = S.magnet ? S.magnet.pos : S.ptr;
           const a = { x1: lp2[0] * S.W, y1: lp2[1] * S.H, x2: tg[0] * S.W, y2: tg[1] * S.H, 'stroke-linecap': 'round', 'pointer-events': 'none' };
           top.push(sv('line', { ...a, stroke: '#fff', 'stroke-width': (w + 3) * k, 'stroke-opacity': 0.8 }),
-            sv('line', { ...a, stroke: col, 'stroke-width': w * k, 'stroke-dasharray': `${7 * k} ${6 * k}` }));
+            sv('line', { ...a, stroke: lockedFoot ? WARN_COLOR : col, 'stroke-width': w * k, 'stroke-dasharray': `${7 * k} ${6 * k}` }));
         }
       }
     }

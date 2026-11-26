@@ -334,7 +334,7 @@ const HELP_SITES = ['Topos, sites et secteurs', [
 ]];
 // Les 8 lignes essentielles (aide du secteur) ; le reste est replié sous « Tous les raccourcis ».
 const HELP_ESSENTIAL_SECTOR = [
-  ['T · Tracer', 'choisir la voie, cliquer du pied au sommet, puis « Terminer » (Entrée ou double-clic)'],
+  ['T · Tracer', 'choisir la voie, cliquer du pied au sommet, puis « Terminer » (Entrée ou double-clic) ; sur une voie déjà tracée, un clic au-delà d\'un bout la prolonge (pied ou sommet)'],
   ['S · Sélection', 'cliquer une voie pour la choisir ; glisser un point, une pastille ou une cotation pour le déplacer'],
   ['R · Relais', 'cliquer un point du tracé : relais oui ou non (le type se choisit dans la barre)'],
   ['E · Gomme', 'cliquer un point pour le retirer'],
@@ -352,12 +352,13 @@ const HELP_ESSENTIAL_PAGE = [
 const HELP_SECTOR = [
   ['Outils', [
     ['S · T · R · E', 'outil Sélection (par défaut) · Tracer · Relais · Gomme ; la photo ne reçoit un point que dans l\'outil Tracer'],
-    ['Tracer', 'clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger ; « Recommencer » (annulable)'],
+    ['Tracer', 'clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable)'],
+    ['Prolonger depuis le pied / le sommet', 'sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton sous la photo passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : choisir « Aucun » dans Départ commun'],
     ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
     ['Gomme', 'clic sur un point : le retirer (une voie garde au moins 2 points ; pour tout effacer : Outils avancés)'],
   ]],
   ['Tracé', [
-    ['Maj + clic', 'outil Sélection : insérer un point près de la courbe, sans la déformer (le nouveau nœud est lisse) ; ailleurs, sur le segment le plus proche'],
+    ['Maj + clic', 'outil Sélection : insérer un point au milieu du tracé, aussi près du premier et du dernier segment : près de la courbe sans la déformer (le nouveau nœud est lisse), ailleurs sur le segment le plus proche'],
     ['Glisser un point', 'le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)'],
     ['Glisser une poignée', 'courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante'],
     ['Alt + glisser une poignée', 'poignée indépendante : le nœud devient un angle'],
