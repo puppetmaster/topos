@@ -555,12 +555,13 @@ L'état des filtres est dans l'adresse (`?q=…&b=5,6&site=…&sec=…&min=…&m
 
 **Lecture hors ligne.** `build/site/` est une application web installable (`manifest.webmanifest`, icônes
 `assets/icon-*.png` dessinées avec la couleur d'accent du thème) et un service worker (`sw.js`) précharge, à la première
-visite, toutes les pages, feuilles de style, scripts, polices et, pour chaque image, la variante 1600 px (jamais les
-2400 px). Hors réseau, une autre taille d'une image préchargée la remplace. Le cache est versionné par une empreinte du
+visite (après le chargement, quand le navigateur est inactif ; pas avec l'économiseur de données), toutes les pages,
+feuilles de style, scripts, polices et, pour chaque image, la variante 800 px ; les 1600 et 2400 px sont mises en cache à
+la volée quand une page les affiche en ligne. Hors réseau, la taille la plus proche en cache remplace celle qui manque. Le cache est versionné par une empreinte du
 contenu : chaque nouveau build en crée un neuf et supprime l'ancien ; la mention « Disponible hors ligne » du pied de
 page apparaît quand tout est en cache. Tous les chemins sont relatifs : le site se publie à la racine ou dans un
-sous-dossier (GitHub Pages, rsync). Il faut HTTPS ou `localhost` (règle des navigateurs) ; sur l'exemple, environ 10 Mo
-de cache. L'aperçu de `topo serve` n'enregistre pas de service worker (il montrerait des pages périmées).
+sous-dossier (GitHub Pages, rsync). Il faut HTTPS ou `localhost` (règle des navigateurs) ; sur les vraies données (47 secteurs),
+environ 9 Mo de cache. L'aperçu de `topo serve` n'enregistre pas de service worker (il montrerait des pages périmées).
 
 ## Bibliothèque de sites partagés
 
@@ -620,6 +621,14 @@ topo migrate --library mes-topos --rename-site bouilland=bouilland-2024 --rename
   voies que les sources), puis mis en place ; au moindre échec tout ce qui a été créé est retiré. Le site et le PDF d'un topo
   converti sont identiques à ceux de l'original.
 
+## Hébergement
+
+Publiez le contenu de `build/site/` tel quel. Recommandé : `Cache-Control: no-cache` pour `sw.js`, `manifest.webmanifest` et
+les `.html` ; un cache court (10 min à 1 jour) pour `assets/` et les images (leurs noms ne changent pas avec leur
+contenu) ; compression gzip/brotli pour HTML, CSS, JS, JSON ; HTTPS. GitHub Pages impose `max-age=600` et gzip seul
+(aucun réglage possible) : acceptable, le service worker recharge ce qu'il précharge sans passer par ce cache. Détails
+et limites : `DESIGN.md`, section « Hébergement ».
+
 ## Thèmes
 
 `theme: ./mon-theme` : tout fichier absent est repris du thème embarqué (`themes/default`).
@@ -629,7 +638,8 @@ le blanc y donnait 1,6:1 et 2,9:1) : un test le vérifie.
 Fichiers surchargeables (à la main, ou onglet « Apparence » de `topo serve` pour `theme.yaml`) : `theme.yaml` (couleurs par bande, polices, taille du texte `text`), `typst/topo.typ` (PDF),
 `web/*.html.tmpl`, `web/assets/style.css`, `web/assets/topo.js`, `fonts/*`.
 Une police ajoutée dans `fonts/` (`.ttf` ou `.otf`) est utilisable par `fonts.title` / `fonts.body` : le PDF lit tout le dossier
-(Typst) et le site en reçoit une déclaration `@font-face` dans `assets/theme.css`.
+(Typst) et le site en reçoit une déclaration `@font-face` dans `assets/theme.css` (le fichier est publié tel quel ; les polices du
+thème embarqué, elles, sont publiées en WOFF2 sous-ensemble latin : `tools/fonts/subset.sh`).
 Le plus simple : copier `themes/default` et ne garder que ce que l'on modifie.
 
 ## Sécurité
@@ -639,7 +649,7 @@ Modèle : outil mono-utilisateur local ; les topos et thèmes reçus (git, zip) 
 - **Un thème est du code** (gabarits HTML, JS, Typst) : n'utilisez que des thèmes de source sûre. Un thème situé hors du dossier du topo est refusé, sauf avec `--allow-external-theme` (`build` et `serve`). Les liens symboliques sortants d'un thème sont refusés et seules les extensions css, js, woff2, woff, ttf, otf, svg, png, jpg, jpeg, webp, ico sont publiées dans `assets/`.
 - Les chemins du topo (`intro`, `cover`, `panorama`, `sectors:`, photos, références, illustrations) doivent rester dans son dossier (dans une bibliothèque : ceux d'un site dans le dossier de ce site, ceux d'un topo dans celui du topo) ; les identifiants de photo suivent `^[a-z0-9][a-z0-9_-]{0,63}$`. Sinon `topo check` / `build` / `serve` s'arrêtent avec un message.
 - Aucune écriture ne suit un lien symbolique ; `build/` (ou `-o`) en lien symbolique est refusé. Images limitées à 80 Mpx, 20 000 px par côté et 512 Mo de mémoire décodée (un PNG 16 bits compte 8 octets par pixel : à enregistrer en 8 bits).
-- `topo build -o <dossier>` ne supprime que ce que topo a créé : `<dossier>/site` et `<dossier>/pdf` sont recréés à chaque génération et portent un marqueur `.topo-output` ; s'ils existent, ne sont pas vides et n'ont pas ce marqueur, la génération est refusée (choisissez un dossier neuf). Le dossier par défaut `<topo>/build` est géré par topo.
+- `topo build -o <dossier>` ne supprime que ce que topo a créé : `<dossier>/site` et `<dossier>/pdf` sont recréés à chaque génération et sont marqués par un fichier voisin `<dossier>/.site.topo-output` (resp. `.pdf.topo-output`), jamais à l'intérieur : le site publié n'a aucun fichier caché ; s'ils existent, ne sont pas vides et n'ont pas ce marqueur, la génération est refusée (choisissez un dossier neuf). Le dossier par défaut `<topo>/build` est géré par topo.
 - Noms de fichiers : les noms réservés de Windows (`CON`, `NUL`, `COM1`…, avec ou sans extension) et les noms se terminant par un point ou une espace sont refusés dans les chemins du topo, sur toutes les plateformes.
 - Liens Markdown : sur le site, les liens relatifs, les ancres (`#id`) et les adresses `http`, `https`, `mailto` sont conservés ; tout autre schéma (`javascript:`, `data:`, `file:`…) et les liens `//hôte` sont remplacés par leur texte. Dans le PDF, seuls les liens absolus `http`, `https`, `mailto` sont actifs (un lien relatif n'a pas de cible sur papier : il reste du texte).
 - **Éditeur en loopback** : sur `127.0.0.1` le jeton n'est volontairement **pas** exigé (l'adresse `http://localhost:8080` saisie à la main, un favori ou un script doivent continuer à marcher) ; protégés par `Host`, `Origin` et le port distinct de l'aperçu, mais **tout utilisateur de la même machine** peut joindre l'éditeur et écrire dans vos topos. Sur une machine partagée, n'utilisez pas `topo serve` tel quel (conteneur, VM, ou tunnel SSH vers une machine à vous). `--addr 0.0.0.0` (ou toute adresse non-loopback) ne convient qu'à un **réseau de confiance** ou derrière un **tunnel SSH** (`ssh -L 8080:127.0.0.1:8080 hôte`) : le jeton protège l'accès mais le trafic est en clair HTTP.

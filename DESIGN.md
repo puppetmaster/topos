@@ -37,7 +37,8 @@ internal/render/site/       génère build/site/ via html/template
 internal/editor/            serveur HTTP de l'éditeur + API JSON (phase 2)
 themes/default/             thème embarqué (go:embed)
   theme.yaml                couleurs, polices, bandes de cotation
-  fonts/                    Kalam, Open Sans (OFL) — copiés dans le site et passés à typst
+  fonts/                    Kalam, Open Sans (OFL), TTF complets — passés à typst et à l'éditeur, jamais publiés dans le site
+  web/assets/fonts/         WOFF2 sous-ensemble latin des 6 graisses de style.css (tools/fonts/subset.sh), publiés dans le site
   typst/topo.typ            gabarit Typst principal (lit data.json)
   web/*.html.tmpl, web/assets/{style.css, topo.js}
 examples/demo/             topo de démonstration autonome (1 site, 2 secteurs, images synthétiques)
@@ -891,7 +892,7 @@ en italique ; filet de 1 pt de la couleur de bande.
   `main`) : souris = survol, tactile = appui court (`pointer*`, appui long 450 ms / tolérance 10 px = épingle + défilement,
   clic suivant neutralisé), clavier = focus-visible + Échap ; chaque `g.line` porte un `path.hit` invisible de 22 px ;
 - `voies.html` : index de toutes les voies, recherche instantanée et tri ;
-- images responsives (`srcset` 800/1600/2400 px), `loading=lazy` ;
+- images responsives (`srcset` 800/1600/2400 px ; les vignettes des cartes y ajoutent une 480 px, `sizes` ≈ 360 px), `loading=lazy` ;
 - mobile d'abord, mode sombre automatique, CSS d'impression ;
 - aucun framework, `topo.js` < 10 Ko, fonctionne sans JS (tracés statiques visibles).
 
@@ -905,11 +906,71 @@ plusieurs :
 - `voies.html` : toutes les voies de tous les sites ; la colonne secteur devient « Site · Secteur · n » et `data-sector`
   « Site — Secteur » : la recherche trouve un site, le tri par secteur groupe par site (`topo.js` inchangé) ;
 - navigation : un lien par site (`aria-current` sur le site courant) puis l'index des voies ;
-- `assets/sites.css` (fil d'Ariane, page de site) n'est publié et chargé que dans ce cas (`multiOnlyAssets`) ;
+- la feuille `sites.css` (fil d'Ariane, page de site) n'est ajoutée qu'alors, **fusionnée dans `assets/theme.css`** (`multiOnlyAssets`) : plus de feuille bloquante ni de fichier à part (un gabarit de thème utilisateur qui référence encore `assets/sites.css` continue de la recevoir) ;
 - libellés fr/en : `sites`, `sectors_lc`, `access`, `breadcrumb`… Les gabarits d'un thème local qui ne connaissent pas
   les sites continuent de fonctionner (`Page.Sectors` reste la liste de tous les secteurs, avec leur `URL`) ; un thème
   doit fournir `site.html.tmpl` (le thème embarqué le fait) pour un topo à plusieurs sites, sinon `build` s'arrête avec
   un message clair. Les `<site>` sont des slugs : `assets`, `images`, `secteurs` sont réservés (Check).
+
+### Performances du site publié
+
+Mesures Lighthouse mobile (simulation 4G lente, serveur gzip local, sans police installée) sur les vraies données
+(47 secteurs, 811 voies ; chromium headless, `FONTCONFIG_FILE` vide), avant → après :
+
+| | accueil | secteur | voies.html |
+|---|---|---|---|
+| score performance | 60 → 99 | 57 → 98 | 71 → 96 |
+| LCP | 11,8 s → 2,3 s | 8,7 s → 2,0 s | 1,1 s → 1,1 s |
+| CLS | 0,269 → 0,004 | 0,367 → 0 | 0,511 → 0,001 |
+| poids transféré (gzip) | 1988 → 334 Ko | 1391 → 141 Ko | 1146 → 94 Ko |
+
+Polices copiées : 2,85 Mo → 65 Ko ; précache du service worker : 124 fichiers / 23,3 Mo → 117 fichiers / 9,0 Mo. Choix :
+
+- **Polices** : `style.css` ne déclare que 6 graisses ; `tools/fonts/subset.sh` (fonttools via `uvx`) en tire des WOFF2
+  latin (≈ 9-14 Ko chacun, 65 Ko au total contre 2,85 Mo de TTF), versionnés dans `themes/default/web/assets/fonts/`.
+  `@font-face` : `unicode-range` (la même plage que le script : Latin de base et Latin-1, Œ/œ, ponctuation typographique
+  U+2000–206F dont guillemets, espaces fines, €, ™, −, flèches ←→↑↓), `font-display: swap`, `local()` d'abord. Les TTF du
+  thème embarqué ne sont plus copiés dans le site (`copyAssets` saute les `FontFace.Builtin`) ; ceux d'un thème
+  utilisateur le sont toujours, déclarés par `Theme.FontFaceCSS` (inchangé). L'éditeur lit `/assets/fonts/*.ttf` du
+  thème (`edit.css`) : inchangé. Les trois polices du premier écran (Open Sans Regular et Bold, Kalam Bold) sont
+  préchargées (`<link rel="preload">`) : sans cela le remplacement de la police de secours décale toute la page
+  (CLS 0,27 mesuré).
+- **CLS** : les éléments révélés par le JS (`.js-only`, `[data-chips]`, boutons `[data-copy]`) sont visibles dans le HTML,
+  donc leur place est réservée ; sans JS, un `<noscript><style>` du `<head>` les masque (CSP : `style-src
+  'unsafe-inline'` est déjà permis, aucun script en ligne).
+- **CSS** : `theme.css` (variables du thème + `sites.css` des topos à plusieurs sites) est un seul fichier généré : 2
+  feuilles bloquantes (`style.css`, `theme.css`) au lieu de 3. Minification maison `minifyCSS` (commentaires, blancs ;
+  chaînes intactes) appliquée à toutes les feuilles ; le JavaScript n'est pas minifié (littéraux regex, ASI : trop risqué
+  pour un gain faible une fois compressé).
+- **Images** : une copie par contenu (`builder.publish`, clé = nom dans le cache d'images = empreinte de la source ×
+  largeur × qualité) : deux photos de même source (dalle gauche/droite) partagent leurs fichiers, la seconde page
+  référence ceux de la première. Les largeurs 800/1600/2400 et la qualité JPEG sont inchangées ; les vignettes de cartes
+  reçoivent en plus une 480 px (`builder.thumb`).
+- **Marqueur de sortie** : `safefs` pose `<sortie>/.<dossier>.topo-output` à côté de `site/` et de `pdf/` (plus dedans) :
+  le site publié ne contient aucun fichier caché. La protection est la même (dossier non vide sans marqueur : refus
+  `ErrNotOwned`) ; le marqueur interne des anciennes sorties reste reconnu ; `safefs.RemoveOutput` supprime dossier et
+  marqueur (aperçus de l'éditeur).
+
+#### Hébergement
+
+Le site est statique : n'importe quel hébergeur de fichiers convient (GitHub Pages, Netlify, rsync + nginx…).
+En-têtes recommandés :
+
+| Fichiers | `Cache-Control` | Pourquoi |
+|---|---|---|
+| `sw.js`, `manifest.webmanifest`, `*.html` | `no-cache` (revalider à chaque visite) | un nouveau build doit être vu tout de suite ; `sw.js` jamais en cache long (le navigateur le revérifie de toute façon au plus toutes les 24 h) |
+| `assets/*` (CSS, JS, polices, icônes) | `max-age=600` à `1 jour` | noms sans empreinte : un cache long garderait l'ancien style ; le service worker re-télécharge tout (`cache: 'reload'`) à chaque build |
+| `images/*` | `max-age` long possible (1 semaine) | les noms ne changent pas quand une photo change : un cache très long (`immutable`) est déconseillé |
+
+Compression : activer gzip (ou brotli) pour `text/html`, `text/css`, `application/javascript`, `application/json`,
+`application/manifest+json`, `image/svg+xml` ; les `.woff2` et `.jpg` sont déjà compressés (type MIME `font/woff2`).
+Servir en HTTPS (obligatoire pour le service worker, `localhost` excepté).
+
+GitHub Pages : l'en-tête `Cache-Control` est fixé à `max-age=600` pour tout, non modifiable ; il n'y a pas de brotli
+(gzip seulement) ; un `sw.js` ou un HTML modifié peut donc rester jusqu'à 10 min en cache HTTP (le `cache: 'reload'` du
+service worker contourne ce cache pour tout ce qu'il précharge). Un site de projet vit sous `/<dépôt>/` : tous les
+chemins du site sont relatifs, et le cache du service worker est nommé d'après ce dossier. Aucun dotfile n'est publié dans `site/`. Limites : 1 Go de dépôt, 100 Go/mois de bande passante ; le
+précache (~9 Mo sur l'exemple) est téléchargé une fois par visiteur.
 
 ### Accès GPS, recherche, hors ligne
 
@@ -930,11 +991,20 @@ plusieurs :
 - Hors ligne (`render/site/offline.go`, `sw.js` embarqué) : après l'écriture des pages, `writeOffline` publie
   `manifest.webmanifest`, `assets/icon-{180,192,512}.png` (dessinées en Go) et `sw.js` dont `__VERSION__` (SHA-256 du
   contenu des fichiers préchargés, 12 hexa) et `__FILES__` (chemins relatifs à `sw.js`) sont remplacés. Précache : tout
-  sauf `images/` ; d'`images/`, seule la variante par défaut de chaque image (`builder.cached`). Fetch : cache d'abord
-  (`ignoreSearch`, `dossier/` → `index.html`), sinon réseau (une image vue est ajoutée), sinon, hors ligne, une autre
-  taille de l'image, sinon `index.html` pour une navigation. Cache nommé `topo:<chemin du dossier>:<version>` : plusieurs
+  sauf `images/` ; d'`images/`, seule la variante 800 px de chaque image (`builder.cached`, `precacheWidth`) : ~9 Mo sur
+  les vraies données au lieu de ~23 Mo. Jamais de fichier caché (nom commençant par « . », `isHidden`) : un hébergeur
+  qui refuserait un dotfile ferait échouer `cache.addAll` et le hors-ligne ne s'installerait jamais. L'empreinte
+  `__VERSION__` couvre tout le site (images non préchargées comprises : celles mises en cache à la volée changent avec le
+  build). Installation : pages, CSS, JS, polices en `addAll` (tout ou rien, `cache: 'reload'`), images une à une (un échec
+  n'empêche pas l'installation ; cache HTTP du navigateur : pas de second téléchargement de l'image que la page vient
+  de charger) ; rien du tout si `navigator.connection.saveData`. Fetch : cache d'abord
+  (`ignoreSearch`, `dossier/` → `index.html`), sinon réseau (une image vue, 1600 ou 2400 px comprises, est ajoutée),
+  sinon, hors ligne, la taille de la même image la plus proche en cache (à égalité la plus grande : la 800 sert quand la
+  1600 manque), sinon `index.html` pour une navigation. Cache nommé `topo:<chemin du dossier>:<version>` : plusieurs
   topos d'une même origine ne se suppriment pas. `skipWaiting` + `clients.claim` : le nouveau build prend la main à la
-  visite suivante. `topo.js` enregistre `sw.js` (à côté du lien `rel="manifest"`) et affiche `[data-offline]`.
+  visite suivante. `topo.js` enregistre `sw.js` (à côté du lien `rel="manifest"`) après l'événement `load` puis au repos
+  (`requestIdleCallback`, repli `setTimeout` 2 s) pour ne pas concurrencer l'image principale, sauf avec l'économiseur de
+  données, et affiche `[data-offline]`.
   `Renderer.NoOffline` (aperçu de l'éditeur) supprime manifeste, icônes et service worker.
 
 ## Éditeur (phase 2)
