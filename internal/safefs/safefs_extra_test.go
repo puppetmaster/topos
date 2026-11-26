@@ -266,7 +266,7 @@ func TestResetDirMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = r.Close()
-	if _, err := os.Stat(filepath.Join(out, Marker)); err != nil {
+	if _, err := os.Stat(MarkerPath(out)); err != nil {
 		t.Fatalf("marqueur absent : %v", err)
 	}
 	// dossier géré : vidé puis recréé
