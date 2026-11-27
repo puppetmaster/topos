@@ -1,0 +1,238 @@
+// Application de bureau de topo : l'éditeur dans une fenêtre native (Wails), sans
+// `topo serve` à lancer. Au démarrage, le dernier dossier ouvert (ou celui donné en
+// argument) s'ouvre directement ; sinon une page d'accueil propose d'ouvrir un dossier,
+// de créer une bibliothèque ou de reprendre un dossier récent.
+//
+// L'éditeur écoute sur 127.0.0.1 (port libre) et exige un jeton d'accès, que seule la
+// fenêtre connaît : aucun autre programme de la machine ne peut écrire par lui. Les
+// liens « nouvel onglet » (page web, PDF) s'ouvrent dans le navigateur du système.
+//
+// Module Go à part (cgo, WebKitGTK sous Linux) : le module principal et sa CI n'en
+// dépendent pas. Voir desktop/README.md.
+package main
+
+import (
+	"context"
+	_ "embed"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"github.com/puppetmaster/topos/internal/editor"
+)
+
+// version est injectée à la compilation : -ldflags "-X main.version=v1.2.3".
+var version = "dev"
+
+//go:embed build/appicon.png
+var icon []byte
+
+// desk : l'application, sa fenêtre et l'éditeur en cours (un dossier à la fois).
+type desk struct {
+	app  *application.App
+	win  *application.WebviewWindow
+	cfg  *config
+	mu   sync.Mutex
+	cur  *session
+	open sync.Mutex // une ouverture à la fois (dialogues, démarrage de l'éditeur)
+}
+
+// session : l'éditeur d'un dossier ; stop l'arrête et attend la fin (dernière version
+// automatique de l'historique comprise).
+type session struct {
+	dir    string
+	cancel context.CancelFunc
+	done   chan error
+}
+
+func main() {
+	log.SetFlags(log.Ltime)
+	d := &desk{cfg: loadConfig()}
+	d.app = application.New(application.Options{
+		Name:        "Topo",
+		Description: "Topos d'escalade : édition, PDF et site web",
+		Icon:        icon,
+		Assets:      application.AssetOptions{Handler: d.home()},
+		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		OnShutdown:  d.stop,
+	})
+	d.app.Menu.Set(d.menu())
+	d.win = d.app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:     "Topo",
+		Width:     1400,
+		Height:    900,
+		MinWidth:  800,
+		MinHeight: 560,
+		URL:       "/",
+	})
+	start := ""
+	if len(os.Args) > 1 {
+		start = os.Args[1]
+	} else if len(d.cfg.Recent) > 0 {
+		start = d.cfg.Recent[0]
+	}
+	if start != "" {
+		d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+			go func() {
+				if err := d.openDir(start); err != nil {
+					log.Printf("%s : %v", start, err)
+					d.win.SetURL("/") // accueil : le dossier n'est plus là, ou n'est pas un topo
+				}
+			}()
+		})
+	}
+	if err := d.app.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func (d *desk) menu() *application.Menu {
+	m := d.app.NewMenu()
+	if runtime.GOOS == "darwin" {
+		m.AddRole(application.AppMenu)
+	}
+	f := m.AddSubmenu("Fichier")
+	f.Add("Ouvrir un dossier…").SetAccelerator("CmdOrCtrl+O").OnClick(func(*application.Context) { go d.chooseAndOpen() })
+	f.Add("Nouvelle bibliothèque…").SetAccelerator("CmdOrCtrl+N").OnClick(func(*application.Context) { go d.createAndOpen() })
+	f.Add("Accueil (dossiers récents)").OnClick(func(*application.Context) { go d.goHome() })
+	f.AddSeparator()
+	f.Add("Ouvrir le dossier dans le gestionnaire de fichiers").OnClick(func(*application.Context) {
+		if s := d.current(); s != nil {
+			_ = d.app.Browser.OpenFile(s.dir)
+		}
+	})
+	f.AddSeparator()
+	f.Add("Quitter").SetAccelerator("CmdOrCtrl+Q").OnClick(func(*application.Context) { d.app.Quit() })
+	m.AddRole(application.EditMenu)
+	v := m.AddSubmenu("Affichage")
+	v.Add("Recharger").SetAccelerator("CmdOrCtrl+R").OnClick(func(*application.Context) { d.win.Reload() })
+	m.AddRole(application.WindowMenu)
+	h := m.AddSubmenu("Aide")
+	h.Add("Code source et licence (AGPL v3)").OnClick(func(*application.Context) { _ = d.app.Browser.OpenURL(editor.SourceURL) })
+	h.Add("Version " + version).SetEnabled(false)
+	return m
+}
+
+func (d *desk) current() *session {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.cur
+}
+
+// stop arrête l'éditeur en cours et attend qu'il ait fini (versions, caches).
+func (d *desk) stop() {
+	d.mu.Lock()
+	s := d.cur
+	d.cur = nil
+	d.mu.Unlock()
+	if s == nil {
+		return
+	}
+	s.cancel()
+	select {
+	case <-s.done:
+	case <-time.After(20 * time.Second):
+		log.Printf("%s : arrêt de l'éditeur trop long, abandonné", s.dir)
+	}
+}
+
+func (d *desk) goHome() {
+	d.stop()
+	d.win.SetTitle("Topo")
+	d.win.SetURL("/")
+}
+
+// openDir ouvre un dossier (topo, bibliothèque, ou topo et site d'une bibliothèque)
+// dans l'éditeur, à la place du précédent.
+func (d *desk) openDir(dir string) error {
+	d.open.Lock()
+	defer d.open.Unlock()
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	if !isTopoDir(abs) {
+		return fmt.Errorf("%s n'est ni un topo (topo.yaml) ni une bibliothèque (library.yaml)", abs)
+	}
+	d.stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &session{dir: abs, cancel: cancel, done: make(chan error, 1)}
+	ready := make(chan string, 1)
+	go func() {
+		s.done <- editor.Serve(ctx, editor.Options{
+			Dir:          abs,
+			Addr:         "127.0.0.1:0",
+			Version:      version,
+			RequireToken: true,
+			OpenURL:      d.app.Browser.OpenURL,
+			BuildQuiet:   time.Second,
+			Logf:         log.Printf,
+			Ready: func(editorAddr, _, token string) {
+				ready <- "http://" + editorAddr + editor.EditPath(abs) + "?token=" + token
+			},
+		})
+		close(s.done)
+	}()
+	select {
+	case u := <-ready:
+		d.mu.Lock()
+		d.cur = s
+		d.mu.Unlock()
+		d.cfg.remember(abs)
+		d.win.SetTitle("Topo — " + filepath.Base(abs))
+		d.win.SetURL(u)
+		return nil
+	case err := <-s.done:
+		cancel()
+		if err == nil {
+			err = errors.New("l'éditeur s'est arrêté au démarrage")
+		}
+		return err
+	}
+}
+
+func (d *desk) chooseAndOpen() {
+	dir, err := d.app.Dialog.OpenFile().
+		CanChooseDirectories(true).CanChooseFiles(false).
+		SetTitle("Ouvrir un topo ou une bibliothèque").
+		SetButtonText("Ouvrir").
+		AttachToWindow(d.win).
+		PromptForSingleSelection()
+	if err != nil || dir == "" {
+		return
+	}
+	if err := d.openDir(dir); err != nil {
+		d.errorBox("Impossible d'ouvrir ce dossier", err)
+	}
+}
+
+func (d *desk) createAndOpen() {
+	dir, err := d.app.Dialog.OpenFile().
+		CanChooseDirectories(true).CanChooseFiles(false).CanCreateDirectories(true).
+		SetTitle("Dossier de la nouvelle bibliothèque (vide)").
+		SetButtonText("Créer ici").
+		AttachToWindow(d.win).
+		PromptForSingleSelection()
+	if err != nil || dir == "" {
+		return
+	}
+	if err := createLibrary(dir); err != nil {
+		d.errorBox("Impossible de créer la bibliothèque", err)
+		return
+	}
+	if err := d.openDir(dir); err != nil {
+		d.errorBox("Impossible d'ouvrir la bibliothèque", err)
+	}
+}
+
+func (d *desk) errorBox(title string, err error) {
+	d.app.Dialog.Error().SetTitle(title).SetMessage(err.Error()).AttachToWindow(d.win).Show()
+}

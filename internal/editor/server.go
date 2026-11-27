@@ -70,6 +70,12 @@ type Options struct {
 	// de l'aperçu (pages web, autre port donc autre origine), une fois l'écoute démarrée
 	// et, pour une écoute non-loopback, le jeton d'accès à fournir (?token=…).
 	Ready func(editorAddr, previewAddr, token string)
+	// RequireToken exige le jeton d'accès même en écoute loopback (application de
+	// bureau : aucun autre programme de la machine ne doit écrire par l'éditeur).
+	RequireToken bool
+	// OpenURL ouvre une adresse dans le navigateur du système (application de
+	// bureau : la fenêtre n'a pas d'onglets ; voir desktop_api.go). Nil : route absente.
+	OpenURL func(url string) error
 }
 
 // Server est le serveur d'édition d'un espace de travail : une bibliothèque de
@@ -283,12 +289,14 @@ func Serve(ctx context.Context, opts Options) error {
 	}
 	s.setAllowedHosts(ln.Addr().String(), opts.AllowedHosts...)
 	s.setPreviewHosts(pln.Addr().String(), opts.AllowedHosts...)
-	if !isLoopback(ln.Addr().String()) {
+	if !isLoopback(ln.Addr().String()) || opts.RequireToken {
 		if s.token, err = newToken(); err != nil {
 			_ = ln.Close()
 			_ = pln.Close()
 			return err
 		}
+	}
+	if !isLoopback(ln.Addr().String()) {
 		s.logf("attention : écoute sur %s, accessible hors de cette machine ; l'accès exige un jeton (ci-dessous) et l'éditeur écrit dans vos fichiers", ln.Addr())
 	}
 	if s.standalone {
@@ -492,6 +500,9 @@ func (s *Server) Handler() http.Handler {
 
 	// espace de travail
 	mux.HandleFunc("GET /api/workspace", s.handleWorkspace)
+	if s.opts.OpenURL != nil {
+		mux.HandleFunc("POST /api/desktop/open", jsonOnly(s.handleDesktopOpen))
+	}
 	// historique Git de l'espace de travail (history_api.go)
 	mux.HandleFunc("GET /api/history/status", s.handleHistoryStatus)
 	mux.HandleFunc("GET /api/history/log", s.handleHistoryLog)

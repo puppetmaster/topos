@@ -9,6 +9,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Application de bureau (`desktop/`, Wails) : l'éditeur dans une fenêtre native, sans `topo serve` à lancer ;
+  accueil (ouvrir un dossier, nouvelle bibliothèque, dossiers récents), dernier dossier rouvert au démarrage ;
+  page web, PDF et liens externes ouverts dans le navigateur du système ; éditeur protégé par un jeton connu
+  de la seule fenêtre. Tâches `desktop:build`, `desktop:run`, `desktop:check` ; compilée en CI sous Linux.
+- Typst cherché d'abord à côté du programme (application fournie avec Typst), puis dans le `PATH` ;
+  `TOPO_TYPST` pour en désigner un autre.
+
 ## [0.6.1] - 2026-11-27
 
 ### Corrigé

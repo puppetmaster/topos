@@ -9,7 +9,14 @@ Spécification complète : [DESIGN.md](DESIGN.md).
 ```sh
 go install github.com/puppetmaster/topos/cmd/topo@latest   # ou : go build -o topo ./cmd/topo
 ```
-Pour le PDF, `typst` (≥ 0.13) doit être dans le `PATH`. Les polices (Kalam, Open Sans, licence OFL) sont embarquées.
+Pour le PDF, `typst` (≥ 0.13) doit être à côté du programme `topo`, dans le `PATH`, ou désigné par `TOPO_TYPST`. Les polices (Kalam, Open Sans, licence OFL) sont embarquées.
+
+### Application de bureau
+
+L'éditeur existe aussi en application (fenêtre native, sans `topo serve` à lancer) : voir [desktop/README.md](desktop/README.md).
+```sh
+task desktop:run                  # ou : task desktop:run DIR=mon-topo
+```
 
 ## Démarrage rapide
 
@@ -741,6 +748,7 @@ Modèle : outil mono-utilisateur local ; les topos et thèmes reçus (git, zip) 
 - Noms de fichiers : les noms réservés de Windows (`CON`, `NUL`, `COM1`…, avec ou sans extension) et les noms se terminant par un point ou une espace sont refusés dans les chemins du topo, sur toutes les plateformes.
 - Liens Markdown : sur le site, les liens relatifs, les ancres (`#id`) et les adresses `http`, `https`, `mailto` sont conservés ; tout autre schéma (`javascript:`, `data:`, `file:`…) et les liens `//hôte` sont remplacés par leur texte. Dans le PDF, seuls les liens absolus `http`, `https`, `mailto` sont actifs (un lien relatif n'a pas de cible sur papier : il reste du texte).
 - **Éditeur en loopback** : sur `127.0.0.1` le jeton n'est volontairement **pas** exigé (l'adresse `http://localhost:8080` saisie à la main, un favori ou un script doivent continuer à marcher) ; protégés par `Host`, `Origin` et le port distinct de l'aperçu, mais **tout utilisateur de la même machine** peut joindre l'éditeur et écrire dans vos topos. Sur une machine partagée, n'utilisez pas `topo serve` tel quel (conteneur, VM, ou tunnel SSH vers une machine à vous). `--addr 0.0.0.0` (ou toute adresse non-loopback) ne convient qu'à un **réseau de confiance** ou derrière un **tunnel SSH** (`ssh -L 8080:127.0.0.1:8080 hôte`) : le jeton protège l'accès mais le trafic est en clair HTTP.
+- **Application de bureau** : l'éditeur écoute sur `127.0.0.1` (port libre) et **exige toujours le jeton**, connu de la seule fenêtre : les autres programmes et utilisateurs de la machine ne peuvent pas écrire par lui. Les liens « nouvel onglet » passent par `POST /api/desktop/open` (mêmes contrôles que les écritures ; `http` et `https` seulement) et s'ouvrent dans le navigateur du système ; une adresse de l'éditeur ou de l'aperçu y reçoit le jeton.
 - `topo serve` écoute sur `127.0.0.1` par défaut. Avec `--addr` non-loopback, un **jeton d'accès** aléatoire est généré et affiché dans l'URL de démarrage (`?token=…`, mis en cookie à la première visite) ; l'en-tête `Host` doit correspondre (`--allow-host` pour d'autres noms) ; le cookie (`topo_token_<port>`, HttpOnly, SameSite=Strict) est propre à chaque port. Les écritures exigent une `Origin` identique à celle de l'éditeur, et les pages web (autre port, donc autre origine, en lecture seule) n'exposent pas l'API.
 - **PDF complet à la demande** (`POST /api/pdf`, entrée « PDF complet » du menu Aperçu ; sans `--pdf`) : construit le PDF de ce topo avec le moteur de `--pdf` (une construction à la fois par topo, les demandes simultanées l'attendent), puis le PDF est servi en lecture seule sur le port des pages web. Mêmes contrôles que les écritures ; un PDF devenu obsolète (fichiers modifiés depuis) est reconstruit, jamais servi comme à jour ; erreurs typst sans chemin absolu. L'« Aperçu PDF » d'un topo ne montre que les premières pages.
 - **Aperçu PDF** (`POST /api/preview`, `GET /api/preview/<id>/p-N.png`) : mêmes contrôles que les écritures (`Host`, jeton, `Origin`, `application/json`) ; brouillon limité à 2 Mio, au plus 40 demandes par 10 s, un seul rendu à la fois ; aucune écriture dans le topo (le brouillon est calculé et chargé en mémoire) ; les images vont dans un dossier par requête du cache du serveur (4 conservés, tous supprimés à l'arrêt), lues par `os.Root` avec un nom contrôlé par expression régulière.

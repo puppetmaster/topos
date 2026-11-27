@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strconv"
 	"time"
+
+	"github.com/puppetmaster/topos/internal/render/pdf"
 )
 
 // PDF complet à la demande : POST /api/pdf (ou /api/t/{topo}/pdf).
@@ -19,7 +21,7 @@ import (
 
 // typstAvailable : typst est dans le PATH (sans lui, aucun PDF).
 func typstAvailable() bool {
-	_, err := exec.LookPath("typst")
+	_, err := pdf.TypstPath()
 	return err == nil
 }
 

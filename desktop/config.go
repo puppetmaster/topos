@@ -1,0 +1,95 @@
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/puppetmaster/topos/internal/model"
+)
+
+const maxRecent = 8
+
+// config : préférences de l'application (dossiers récents, le plus récent en tête),
+// dans <dossier de configuration de l'utilisateur>/topo/desktop.json.
+type config struct {
+	mu     sync.Mutex
+	path   string
+	Recent []string `json:"recent"`
+}
+
+func loadConfig() *config {
+	c := &config{}
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return c
+	}
+	c.path = filepath.Join(base, "topo", "desktop.json")
+	if b, err := os.ReadFile(c.path); err == nil {
+		if err := json.Unmarshal(b, c); err != nil {
+			log.Printf("%s illisible, ignoré : %v", c.path, err)
+		}
+	}
+	return c
+}
+
+// recent : copie de la liste des dossiers récents.
+func (c *config) recent() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.Recent)
+}
+
+// remember place dir en tête des dossiers récents et enregistre.
+func (c *config) remember(dir string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.Recent = slices.DeleteFunc(c.Recent, func(s string) bool { return s == dir })
+	c.Recent = append([]string{dir}, c.Recent...)
+	if len(c.Recent) > maxRecent {
+		c.Recent = c.Recent[:maxRecent]
+	}
+	c.saveLocked()
+}
+
+// forget retire dir des dossiers récents.
+func (c *config) forget(dir string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.Recent = slices.DeleteFunc(c.Recent, func(s string) bool { return s == dir })
+	c.saveLocked()
+}
+
+func (c *config) saveLocked() {
+	if c.path == "" {
+		return
+	}
+	b, _ := json.MarshalIndent(c, "", "  ")
+	if err := os.MkdirAll(filepath.Dir(c.path), 0o700); err == nil {
+		err = os.WriteFile(c.path, append(b, '\n'), 0o600)
+		if err != nil {
+			log.Printf("%s : %v", c.path, err)
+		}
+	}
+}
+
+// isTopoDir : dossier que l'éditeur sait ouvrir (topo autonome, bibliothèque, topo
+// ou site d'une bibliothèque).
+func isTopoDir(dir string) bool {
+	kind, _, err := model.Classify(dir)
+	return err == nil && kind != model.KindUnknown
+}
+
+// createLibrary crée une bibliothèque vide dans dir (dossier vide ou absent) ; son nom
+// est celui du dossier. Topos et sites se créent ensuite dans l'éditeur.
+func createLibrary(dir string) error {
+	name := strings.TrimSpace(strings.ReplaceAll(filepath.Base(filepath.Clean(dir)), "-", " "))
+	if name == "" || name == "." || name == string(filepath.Separator) {
+		name = "Topos"
+	}
+	return model.CreateLibrary(dir, name)
+}

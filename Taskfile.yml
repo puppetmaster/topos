@@ -153,6 +153,30 @@ tasks:
       - go build -trimpath -ldflags '{{.LDFLAGS}}' -o {{.BIN}} {{.PKG}}
       - "{{.BIN}} version"
 
+  desktop:build:
+    desc: "Compile l'application de bureau dans bin/ (module desktop/ : Wails, cgo ; Linux : GTK 4 et WebKitGTK 6)"
+    dir: desktop
+    env:
+      CGO_ENABLED: "1"   # Wails : cgo obligatoire
+    cmds:
+      - go build -trimpath -ldflags '{{.LDFLAGS}}' -o ../{{.BIN_DIR}}/topo-desktop{{exeExt}} .
+
+  desktop:run:
+    desc: "Lance l'application de bureau (DIR=<dossier> facultatif : sinon le dernier ouvert, ou l'accueil)"
+    deps: [desktop:build]
+    cmds:
+      - "{{.BIN_DIR}}/topo-desktop{{exeExt}} {{.DIR}}"
+
+  desktop:check:
+    desc: "Vet, tests et vulnérabilités de l'application de bureau"
+    dir: desktop
+    env:
+      CGO_ENABLED: "1"   # Wails : cgo obligatoire
+    cmds:
+      - go vet ./...
+      - go test ./...
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
   install:
     desc: Installe topo dans $GOBIN (ou ~/go/bin)
     cmds:
