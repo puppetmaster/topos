@@ -102,3 +102,17 @@ func placeIllustrations(ils []*IllustrationView, routes int) {
 		il.MRow = 3 + i*max(routes/n, 3) + i // après la 3e voie, puis régulièrement
 	}
 }
+
+// sectorLayout : disposition d'une page de secteur sur grand écran. Avec une seule photo
+// portant des tracés, la photo reste visible pendant qu'on fait défiler la liste : à
+// côté de la liste si elle est en hauteur ou presque carrée (largeur < 1,3 × hauteur),
+// en bandeau au-dessus sinon. Plusieurs photos : disposition simple (vide).
+func sectorLayout(photos []*PhotoView) string {
+	if len(photos) != 1 || len(photos[0].Lines) == 0 {
+		return ""
+	}
+	if photos[0].Aspect < 1.3 {
+		return "side"
+	}
+	return "top"
+}

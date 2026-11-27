@@ -247,7 +247,11 @@ type SectorView struct {
 	BelaySprite template.HTML
 	// AnnotSprite : symboles des pictogrammes et motif des zones des photos.
 	AnnotSprite template.HTML
-	URL         string // relatif à la racine du site
+	// Layout : disposition de la photo et de la liste sur grand écran (sectorLayout) :
+	// « side » (photo à côté, en hauteur ou carrée), « top » (bandeau, photo en
+	// largeur) ; vide : photo au-dessus de la liste, sans rester en place.
+	Layout string
+	URL    string // relatif à la racine du site
 }
 
 // HistView : part d'une bande dans le secteur.
@@ -823,6 +827,7 @@ func (b *builder) build() (*Page, error) {
 				sets = append(sets, pv.Annots)
 			}
 			sv.AnnotSprite = annotSprite(sets...)
+			sv.Layout = sectorLayout(sv.Photos)
 			for i, il := range s.Illustrations {
 				img, err := b.images(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
 				if err != nil {
