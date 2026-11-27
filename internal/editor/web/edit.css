@@ -1,9 +1,9 @@
 /* Éditeur — même esprit que le thème du site : variables CSS, Kalam / Open Sans, mode sombre.
    Échelle d'espacement --s1…--s6, rayons --r-sm / --r / --radius, hauteurs de contrôles --ctl-h. */
-@font-face { font-family: "Kalam"; font-weight: 700; src: local("Kalam Bold"), url("/assets/fonts/Kalam-Bold.ttf") format("truetype"); font-display: swap; }
-@font-face { font-family: "Open Sans"; font-weight: 400; src: local("Open Sans"), url("/assets/fonts/OpenSans-Regular.ttf") format("truetype"); font-display: swap; }
-@font-face { font-family: "Open Sans"; font-weight: 600; src: local("Open Sans SemiBold"), url("/assets/fonts/OpenSans-Semibold.ttf") format("truetype"); font-display: swap; }
-@font-face { font-family: "Open Sans"; font-weight: 700; src: local("Open Sans Bold"), url("/assets/fonts/OpenSans-Bold.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Kalam"; font-weight: 700; src: local("Kalam Bold"), url("/_edit/fonts/Kalam-Bold.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Open Sans"; font-weight: 400; src: local("Open Sans"), url("/_edit/fonts/OpenSans-Regular.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Open Sans"; font-weight: 600; src: local("Open Sans SemiBold"), url("/_edit/fonts/OpenSans-Bold.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Open Sans"; font-weight: 700; src: local("Open Sans Bold"), url("/_edit/fonts/OpenSans-Bold.woff2") format("woff2"); font-display: swap; }
 
 :root {
   --bg: #fbfaf7; --surface: #ffffff; --surface2: #f3f1ea; --fg: #1c1c1c; --muted: #5f5f5f; --border: #ddd9cf; --input-border: #8f8a7e;
