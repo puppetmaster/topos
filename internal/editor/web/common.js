@@ -427,6 +427,11 @@ function pageHelp() {
 }
 function toggleHelp() {
   if ($('.modal.help')) return closeHelp();
+  // version et code source (AGPL v3 : tout utilisateur de l'éditeur peut obtenir le code)
+  const about = h('p', { class: 'note helpabout' }, 'topo — logiciel libre (GNU AGPL v3).');
+  fetch('/_edit/about.json').then(r => r.json()).then(a => about.replaceChildren(
+    'topo ' + a.version + ' — logiciel libre (GNU AGPL v3) · ',
+    h('a', { href: a.source, target: '_blank', rel: 'noopener noreferrer' }, 'Code source'))).catch(() => {});
   const keys = a => a.split(' · ').flatMap((x, i) => [i ? ' ' : '', h('kbd', null, x)]);
   const rowsOf = list => list.map(([a, b]) => h('tr', null, h('td', null, ...keys(a)), h('td', null, b)));
   const all = [...(helpSector ? HELP_SECTOR : []), HELP_COMMON, HELP_SITES];
@@ -435,6 +440,7 @@ function toggleHelp() {
     pageHelp() ? h('p', { class: 'helplead' }, pageHelp()) : null,
     h('table', { class: 'helpmain' }, rowsOf(helpSector ? HELP_ESSENTIAL_SECTOR : HELP_ESSENTIAL_PAGE)),
     h('details', { class: 'helpall' }, h('summary', null, 'Tous les raccourcis'), h('table', null, allRows)),
+    about,
     h('p', { style: { textAlign: 'right', margin: '1rem 0 0' } }, h('button', { class: 'btn', onclick: closeHelp }, 'Fermer')));
   const m = h('div', { class: 'modal help', onclick: ev => { if (ev.target === m) closeHelp(); } }, box);
   m._prev = document.activeElement;

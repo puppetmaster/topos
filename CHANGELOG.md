@@ -9,14 +9,16 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.1.1] - 2026-11-27
+
 ### Corrigé
 - Sécurité : Go 1.27.4 (faille GO-2026-6859 de `net/http`, qui touche `topo serve`).
 - Éditeur : polices de l'interface servies en WOFF2 (elles manquaient sans polices installées sur la machine).
 - Éditeur : Ctrl+S enregistre tout de suite (appelait une fonction inexistante).
 - Site : les filtres par cotation de l'index n'interfèrent plus avec ceux d'une page de secteur (variables partagées).
-- `task release` : la vérification « le tag n'existe pas » échouait toujours ; LICENSE et CHANGELOG dans les archives.
 
 ### Ajouté
+- Éditeur : version de topo et lien vers le code source dans l'aide « ? » (AGPL v3, article 13).
 - `task js` : ESLint et contrôle de types TypeScript du JavaScript (éditeur, site, service worker), dans la CI.
 
 ## [0.1.0] - 2026-11-27
@@ -51,5 +53,6 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.1.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/puppetmaster/topos/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/puppetmaster/topos/releases/tag/v0.1.0
