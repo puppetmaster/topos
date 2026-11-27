@@ -18,6 +18,14 @@
 // ---- couleurs et polices ----------------------------------------------
 #let c-text = rgb(data.colors.text)
 #let c-muted = rgb(data.colors.muted)
+// Liseré d'un tracé ou d'un texte de couleur hex sur une photo : blanc pour une couleur foncée,
+// presque noir pour une couleur claire (luminance WCAG > 0,45 : jaune, vert pomme, lilas, gris).
+// Même règle que theme.HaloOn (site) et l'éditeur.
+#let halo-of(hex) = {
+  let lin(c) = { let v = c / 100%; if v <= 0.03928 { v / 12.92 } else { calc.pow((v + 0.055) / 1.055, 2.4) } }
+  let (r, g, b, ..) = rgb(hex).components()
+  if 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) > 0.45 { rgb("#1a1a1a") } else { white }
+}
 #let c-accent = rgb(data.colors.accent)
 #let c-badge = rgb(data.colors.badge)
 // Interdictions et avertissements : couleur du thème (absente : data.json sans avertissement).
@@ -295,7 +303,7 @@
         }
       }
       // voies concernées par un avertissement : liseré rouge entre le halo blanc et le trait
-      for ln in ph.lines { path(ln, (paint: white, thickness: lw + if warned(ln) { 4.8pt } else { 1.8pt }, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
+      for ln in ph.lines { path(ln, (paint: halo-of(ln.color), thickness: lw + if warned(ln) { 4.8pt } else { 1.8pt }, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
       for ln in ph.lines.filter(warned) { path(ln, (paint: c-warn, thickness: lw + 3pt, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
       for ln in ph.lines {
         let st(c) = (paint: rgb(c), thickness: lw, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })
@@ -311,7 +319,7 @@
         if ln.grade == "" { continue } // grande voie étiquetée : ses étiquettes de longueurs la remplacent
         let g(fill, stroke) = text(font: f-title, weight: "bold", size: gs, fill: fill, stroke: stroke,
           top-edge: "cap-height", bottom-edge: "baseline", ln.grade)
-        let halo = g(white, (paint: white, thickness: gs * 0.22, join: "round"))
+        let halo = g(halo-of(ln.color), (paint: halo-of(ln.color), thickness: gs * 0.22, join: "round"))
         let sz = measure(halo)
         let at(body) = place(top + left, dx: ln.grade_pos.at(0) * w - sz.width / 2,
           dy: ln.grade_pos.at(1) * h - sz.height / 2, body)
@@ -356,7 +364,7 @@
         for pass in (0, 1) {
           for (c, cwid, x, y, a) in items {
             if c.trim() == "" { continue }
-            let body = if pass == 0 { glyph(c, white, (paint: white, thickness: sz * 0.22, join: "round")) } else { glyph(c, rgb(ln.color), none) }
+            let body = if pass == 0 { glyph(c, halo-of(ln.color), (paint: halo-of(ln.color), thickness: sz * 0.22, join: "round")) } else { glyph(c, rgb(ln.color), none) }
             place(top + left, dx: x * 1pt - cwid * 1pt / 2, dy: y * 1pt - capsz,
               rotate(a, origin: bottom + center, body))
           }
@@ -376,7 +384,7 @@
               stack(dir: ttb, spacing: gs * 0.12, align(center, t(gs * 0.7, pl.text)), align(center, t(gs, pl.grade)))
             }
           }
-          let halo = g(white, (paint: white, thickness: gs * 0.2, join: "round"))
+          let halo = g(halo-of(pl.color), (paint: halo-of(pl.color), thickness: gs * 0.2, join: "round"))
           let sz = measure(halo)
           let at(body) = place(top + left, dx: pl.x * w - sz.width / 2, dy: pl.y * h - sz.height / 2, body)
           at(halo)

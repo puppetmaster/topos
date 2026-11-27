@@ -428,6 +428,20 @@ func TextOn(hex string) string {
 	return "#ffffff"
 }
 
+// HaloDark : liseré des tracés et des textes de couleur claire.
+const HaloDark = "#1a1a1a"
+
+// HaloOn renvoie le liseré d'un tracé ou d'un texte de couleur hex posé sur une
+// photo : blanc pour une couleur foncée, HaloDark pour une couleur claire
+// (luminance > 0,45 : jaune, vert pomme, lilas, gris), qu'un liseré blanc
+// noierait dans le calcaire. Même règle dans topo.typ (halo-of) et l'éditeur.
+func HaloOn(hex string) string {
+	if luminance(hex) > 0.45 {
+		return HaloDark
+	}
+	return "#ffffff"
+}
+
 // luminance : luminance relative WCAG d'une couleur hex.
 func luminance(hex string) float64 {
 	r, g, b := parseHex(hex)

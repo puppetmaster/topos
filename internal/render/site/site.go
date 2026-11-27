@@ -135,6 +135,10 @@ type Page struct {
 	// ThemeColor : couleur de la barre du navigateur (manifeste).
 	Offline    bool
 	ThemeColor string
+	// Stats : chiffres clés de l'accueil ; HeroArt : images de l'en-tête sans
+	// image de couverture (panorama, sinon jusqu'à 4 vignettes de sites ou secteurs).
+	Stats   HomeStats
+	HeroArt []*Image
 	// PDFHref, PDFSize : PDF joint au site (lien de l'accueil) et sa taille lisible.
 	PDFHref, PDFSize string
 	// Access : parking, pied de la falaise et position du site d'un topo à un seul
@@ -214,6 +218,8 @@ type SiteView struct {
 	NumRoutes  int
 	Histogram  []HistView
 	Thumb      *Image
+	// GradeRange : cotations extrêmes du site (« 4 – 8 »), vide sans voie cotée.
+	GradeRange string
 	URL        string // <site>/index.html, relatif à la racine du site
 }
 
@@ -232,6 +238,8 @@ type SectorView struct {
 	Banner *BannerView
 	Warn   bool
 	Thumb  *Image
+	// GradeRange : cotations extrêmes du secteur (« 4 – 8 »), vide sans voie cotée.
+	GradeRange string
 	// BelaySprite : <symbol> des types de relais utilisés dans le secteur
 	// (internal/belay), posés par <use href="#bel-…">.
 	BelaySprite template.HTML
@@ -844,6 +852,7 @@ func (b *builder) build() (*Page, error) {
 			if stv.Thumb == nil && sv.Thumb != nil {
 				stv.Thumb = sv.Thumb
 			}
+			sv.GradeRange = gradeRange(sv.Histogram)
 			stv.Sectors = append(stv.Sectors, sv)
 			p.Sectors = append(p.Sectors, sv)
 		}
@@ -852,8 +861,10 @@ func (b *builder) build() (*Page, error) {
 				stv.Histogram = append(stv.Histogram, HistView{bk, rc.Theme.BandColor(bk), n, 100 * float64(n) / float64(stv.NumRoutes)})
 			}
 		}
+		stv.GradeRange = gradeRange(stv.Histogram)
 		p.Sites = append(p.Sites, stv)
 	}
+	p.Stats, p.HeroArt = homeStats(p, t.System.Bands()), heroArt(p)
 	sort.SliceStable(p.Routes, func(i, j int) bool {
 		return model.Slugify(p.Routes[i].Name) < model.Slugify(p.Routes[j].Name)
 	})
@@ -951,7 +962,7 @@ func labels(lang string) map[string]string {
 			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
 			"no_result": "Aucune voie ne correspond.", "published": "Parution", "download_pdf": "Télécharger le PDF", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
-			"panorama": "Vue d'ensemble", "sites": "Sites", "sectors_lc": "secteurs", "site": "Site", "breadcrumb": "Fil d'Ariane", "sectors_of": "Secteurs", "site_index": "Retour au site", "access": "Accès", "belay_legend": "Légende", "illustrations": "Illustrations", "offline_wait": "Mise en cache pour l'usage hors ligne…", "offline_ready": "Disponible hors ligne",
+			"panorama": "Vue d'ensemble", "sites": "Sites", "sectors_lc": "secteurs", "site": "Site", "breadcrumb": "Fil d'Ariane", "sectors_of": "Secteurs", "site_index": "Retour au site", "access": "Accès", "belay_legend": "Légende", "illustrations": "Illustrations", "offline_wait": "Mise en cache pour l'usage hors ligne…", "sites_lc": "sites", "grades_from": "du", "grades_to": "au", "explore_sites": "Explorer les sites", "explore_sectors": "Explorer les secteurs", "key_figures": "En chiffres", "offline_ready": "Disponible hors ligne",
 			"parking": "Parking", "foot": "Pied de la falaise", "site_point": "Position du site",
 			"route_parking": "Itinéraire vers le parking", "route_foot": "Itinéraire vers le pied de la falaise", "route_site": "Itinéraire vers le site",
 			"google_maps": "Google Maps", "maps_app": "Application de cartes", "copy": "Copier les coordonnées", "copy_short": "Copier", "copied": "Copié",
@@ -968,7 +979,7 @@ func labels(lang string) map[string]string {
 		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
 		"no_result": "No matching route.", "published": "Published", "download_pdf": "Download the PDF", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
-		"panorama": "Overview", "sites": "Sites", "sectors_lc": "sectors", "site": "Site", "breadcrumb": "Breadcrumb", "sectors_of": "Sectors", "site_index": "Back to the site", "access": "Access", "belay_legend": "Legend", "illustrations": "Illustrations", "offline_wait": "Caching for offline use…", "offline_ready": "Available offline",
+		"panorama": "Overview", "sites": "Sites", "sectors_lc": "sectors", "site": "Site", "breadcrumb": "Breadcrumb", "sectors_of": "Sectors", "site_index": "Back to the site", "access": "Access", "belay_legend": "Legend", "illustrations": "Illustrations", "offline_wait": "Caching for offline use…", "sites_lc": "sites", "grades_from": "from", "grades_to": "to", "explore_sites": "Explore the crags", "explore_sectors": "Explore the sectors", "key_figures": "Key figures", "offline_ready": "Available offline",
 		"parking": "Parking", "foot": "Foot of the cliff", "site_point": "Site position",
 		"route_parking": "Directions to the parking", "route_foot": "Directions to the foot of the cliff", "route_site": "Directions to the site",
 		"google_maps": "Google Maps", "maps_app": "Maps app", "copy": "Copy coordinates", "copy_short": "Copy", "copied": "Copied",
@@ -1049,7 +1060,8 @@ func (b *builder) copyAssets(css string, multi bool) error {
 
 func loadTemplates(th *theme.Theme) (*template.Template, error) {
 	root := template.New("").Funcs(template.FuncMap{
-		"pct": func(f float64) string { return fmt.Sprintf("%.3f", f) },
+		"pct":  func(f float64) string { return fmt.Sprintf("%.3f", f) },
+		"halo": theme.HaloOn,
 		"pano": func(root string, img *Image, caption template.HTML, annots *AnnotSet, sprite template.HTML) panoView {
 			return panoView{Root: root, Img: img, Caption: caption, Annots: annots, Sprite: sprite}
 		},

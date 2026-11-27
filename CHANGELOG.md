@@ -9,6 +9,16 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Site : nouvel en-tête d'accueil (mosaïque des sites ou panorama, chiffres clés, boutons « Explorer » et PDF),
+  palette « calcaire et ciel », motif de courbes de niveau, cartes avec titre sur la photo et plage de cotations.
+
+### Corrigé
+- Tracés et cotations de couleur claire (jaune, vert pomme, lilas, gris) : liseré foncé au lieu de blanc, sur le
+  site, dans le PDF et dans l'éditeur.
+- Site hors ligne : les pages, feuilles de style et scripts viennent d'abord du réseau ; une publication est visible
+  dès la visite suivante (le cache ne sert plus qu'hors connexion ou si le réseau tarde).
+
 ## [0.1.2] - 2026-11-27
 
 ### Ajouté
