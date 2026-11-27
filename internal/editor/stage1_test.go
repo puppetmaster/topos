@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -623,5 +624,27 @@ func TestPitchFieldsAPI(t *testing.T) {
 	}
 	if after, _ := os.ReadFile(sector); string(after) != string(before) {
 		t.Error("fichier modifié par une requête refusée")
+	}
+}
+
+// Toute police référencée par edit.css est servie (sans police installée sur la machine, le navigateur la télécharge).
+func TestEditorFontsServed(t *testing.T) {
+	s, _ := newTestServer(t)
+	css := do(s, "GET", "/_edit/edit.css", nil, "").Body.String()
+	urls := regexp.MustCompile(`url\("(/_edit/fonts/[^"]+)"\)`).FindAllStringSubmatch(css, -1)
+	if len(urls) == 0 {
+		t.Fatal("aucune police dans edit.css")
+	}
+	for _, u := range urls {
+		if w := do(s, "GET", u[1], nil, ""); w.Code != 200 || w.Body.Len() < 1000 {
+			t.Errorf("%s : %d (%d octets)", u[1], w.Code, w.Body.Len())
+		}
+	}
+	if w := do(s, "GET", "/_edit/fonts/../../../go.mod", nil, ""); w.Code == 200 {
+		t.Error("sortie du dossier des polices")
+	}
+	pictos := do(s, "GET", "/_edit/pictos.svg", nil, "")
+	if pictos.Code != 200 || !strings.Contains(pictos.Body.String(), `id="pic-interdit"`) {
+		t.Errorf("pictogrammes : %d", pictos.Code)
 	}
 }
