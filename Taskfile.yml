@@ -167,6 +167,14 @@ tasks:
     cmds:
       - "{{.BIN_DIR}}/topo-desktop{{exeExt}} {{.DIR}}"
 
+  desktop:package:
+    desc: "Paquet de l'application de bureau pour ce système, Typst fourni (TARGET=linux-x86_64 par défaut ; VERSION=vX.Y.Z) -> dist/"
+    vars:
+      TARGET: '{{.TARGET | default "linux-x86_64"}}'
+      PKG_VERSION: '{{.VERSION | default "v0.0.0-dev"}}'
+    cmds:
+      - scripts/package-desktop.sh {{.TARGET | shellQuote}} {{.PKG_VERSION | shellQuote}} {{.DIST}}
+
   desktop:check:
     desc: "Vet, tests et vulnérabilités de l'application de bureau"
     dir: desktop
