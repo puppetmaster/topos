@@ -254,7 +254,7 @@ func TestTwoSitesPagesAndLinks(t *testing.T) {
 		t.Errorf("titre de page : %s", regexp.MustCompile(`<title>.*</title>`).FindString(string(files["beta/x.html"])))
 	}
 	// la navigation liste les sites, le site courant est marqué
-	if !strings.Contains(string(files["beta/index.html"]), `href="../beta/index.html" aria-current="page">Bêta`) {
+	if !strings.Contains(string(files["beta/index.html"]), `href="../beta/index.html" aria-current="page"><span class="nav-name">Bêta</span>`) {
 		t.Error("site courant non marqué dans la navigation")
 	}
 	checkLinks(t, out, files)

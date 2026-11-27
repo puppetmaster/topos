@@ -636,7 +636,7 @@ func (b *builder) build() (*Page, error) {
 		Topo: t, Lang: t.Lang, Title: t.Title, Date: t.Date, Authors: t.Authors,
 		Labels: labels(t.Lang), CoverTitle: t.ShowCoverTitle(),
 		Intro: mdBlock(t.Intro), LicenseURL: licenseURL(t.License),
-		Openers: t.Openers(), ThemeColor: rc.Theme.Colors.Accent,
+		Openers: t.OpenerCredits(), ThemeColor: rc.Theme.Colors.Accent,
 	}
 	if t.Title != "" && t.Subtitle != "" {
 		p.Title = t.Title + " — " + t.Subtitle

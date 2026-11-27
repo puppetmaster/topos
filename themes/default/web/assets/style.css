@@ -58,9 +58,35 @@ main h2::after { content: ""; display: block; width: 2.6rem; height: 3px; margin
 /* en-tête */
 .site-header { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; padding: .5rem var(--gutter); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
 .brand { font: 700 1.5rem var(--font-title); color: var(--fg); text-decoration: none; }
-.site-header nav ul { display: flex; flex-wrap: wrap; gap: .25rem 1rem; list-style: none; margin: 0; padding: 0; }
-.site-header nav a { color: var(--muted); text-decoration: none; font-size: .95rem; padding: .25rem 0; border-bottom: 2px solid transparent; }
-.site-header nav a:hover, .site-header nav a[aria-current] { color: var(--fg); border-color: var(--link); }
+/* navigation compacte : menu déroulant des sites (ou secteurs) et lien vers l'index, quel que soit leur nombre */
+.site-nav { display: flex; align-items: center; gap: .35rem; margin-left: auto; }
+.nav-link, .nav-menu > summary { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .75rem; border-radius: 99px; color: var(--fg); text-decoration: none; font-size: .95rem; cursor: pointer; transition: background .15s; }
+.nav-link:hover, .nav-menu > summary:hover, .nav-menu[open] > summary { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.nav-link[aria-current] { box-shadow: inset 0 -2px 0 var(--ocre); border-radius: 0; }
+.nav-menu { position: relative; }
+.nav-menu > summary { list-style: none; font-weight: 600; max-width: 14rem; }
+.nav-menu > summary::-webkit-details-marker { display: none; }
+.nav-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-caret { width: .5rem; height: .5rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .15s; flex: none; }
+.nav-menu[open] .nav-caret { transform: translateY(1px) rotate(-135deg); }
+.nav-panel { position: absolute; right: 0; top: calc(100% + .5rem); z-index: 20; width: min(40rem, calc(100vw - 2 * var(--gutter))); max-height: min(70vh, 34rem); overflow: auto;
+  padding: .75rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 32px rgb(0 0 0 / .18); }
+.nav-panel-title { margin: .1rem .5rem .5rem; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; }
+.nav-panel ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .15rem; list-style: none; margin: 0; padding: 0; }
+.nav-panel a { display: block; padding: .45rem .6rem; border-radius: 10px; color: var(--fg); text-decoration: none; }
+.nav-panel a:hover, .nav-panel a:focus-visible { background: color-mix(in srgb, var(--ocre) 14%, transparent); }
+.nav-panel a[aria-current] { background: color-mix(in srgb, var(--ocre) 22%, transparent); }
+.nav-name { display: block; font-weight: 600; }
+.nav-meta { display: block; color: var(--muted); font-size: .8rem; }
+.nav-panel .nav-panel-index { display: none; margin: .6rem .5rem .2rem; font-weight: 700; color: var(--link); text-decoration: none; }
+@media (max-width: 40rem) {
+  .site-header { flex-wrap: nowrap; }
+  .brand { font-size: 1.25rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-menu > summary { max-width: 9rem; }
+  .nav-link { display: none; } /* l'index des voies passe dans le menu */
+  .nav-panel .nav-panel-index { display: block; }
+  .nav-panel { position: fixed; left: var(--gutter); right: var(--gutter); top: 3.6rem; width: auto; }
+}
 
 /* accueil */
 /* en-tête de l'accueil : image de couverture, mosaïque de photos ou aplat, avec courbes de niveau */

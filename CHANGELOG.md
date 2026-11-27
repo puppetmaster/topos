@@ -9,6 +9,16 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.2.0] - 2026-11-27
+
+### Modifié
+- Crédits (PDF et site) : liste des ouvreurs consolidée ; les variantes d'un même nom sont regroupées (précisions
+  entre parenthèses, accents, ponctuation, une lettre d'écart, initiale ou prénom seul sans ambiguïté). Les fiches
+  des voies gardent l'écriture des données.
+- Site : bandeau supérieur compact, quel que soit le nombre de sites ou de secteurs : titre, menu déroulant
+  « Sites » (ou « Secteurs ») qui affiche l'endroit courant et liste les autres avec leurs chiffres, lien vers
+  l'index des voies (dans le menu sur téléphone). Fonctionne sans JavaScript ; Échap ou un clic ailleurs le ferme.
+
 ### Ajouté
 - Site : nouvel en-tête d'accueil (mosaïque des sites ou panorama, chiffres clés, boutons « Explorer » et PDF),
   palette « calcaire et ciel », motif de courbes de niveau, cartes avec titre sur la photo et plage de cotations.
@@ -76,7 +86,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.1.2...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/puppetmaster/topos/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/puppetmaster/topos/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/puppetmaster/topos/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/puppetmaster/topos/releases/tag/v0.1.0

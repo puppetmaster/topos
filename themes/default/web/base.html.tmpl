@@ -19,13 +19,20 @@
 {{define "header"}}<a class="skip" href="#main">{{.Labels.skip}}</a>
 <header class="site-header">
   <a class="brand" href="{{.Root}}index.html">{{.Topo.Title}}</a>
-  <nav aria-label="Navigation">
-    <ul>
-      {{if .Multi}}{{range .Sites}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Site (eq $.Site.Slug .Slug)}} aria-current="page"{{end}}>{{.Name}}</a></li>
-      {{end}}{{else}}{{range .Sectors}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Sector (eq $.Sector.Slug .Slug)}} aria-current="page"{{end}}>{{.Name}}</a></li>
-      {{end}}{{end}}
-      <li><a href="{{.Root}}voies.html"{{if eq .Body "routes"}} aria-current="page"{{end}}>{{.Labels.route_index}}</a></li>
-    </ul>
+  <nav class="site-nav" aria-label="Navigation">
+    <details class="nav-menu" data-nav-menu>
+      <summary><span class="nav-current">{{if .Multi}}{{if .Site}}{{.Site.Name}}{{else}}{{.Labels.sites}}{{end}}{{else}}{{if .Sector}}{{.Sector.Name}}{{else}}{{.Labels.sectors}}{{end}}{{end}}</span><span class="nav-caret" aria-hidden="true"></span></summary>
+      <div class="nav-panel">
+        <p class="nav-panel-title">{{if .Multi}}{{.Labels.sites}}{{else}}{{.Labels.sectors}}{{end}}</p>
+        <ul>
+          {{if .Multi}}{{range .Sites}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Site (eq $.Site.Slug .Slug)}} aria-current="page"{{end}}><span class="nav-name">{{.Name}}</span><span class="nav-meta">{{.NumSectors}} {{$.Labels.sectors_lc}} · {{.NumRoutes}} {{$.Labels.routes}}</span></a></li>
+          {{end}}{{else}}{{range .Sectors}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Sector (eq $.Sector.Slug .Slug)}} aria-current="page"{{end}}><span class="nav-name">{{.Name}}</span><span class="nav-meta">{{.NumRoutes}} {{$.Labels.routes}}</span></a></li>
+          {{end}}{{end}}
+        </ul>
+        <a class="nav-panel-index" href="{{.Root}}voies.html">{{.Labels.route_index}} →</a>
+      </div>
+    </details>
+    <a class="nav-link" href="{{.Root}}voies.html"{{if eq .Body "routes"}} aria-current="page"{{end}}>{{.Labels.route_index}}</a>
   </nav>
 </header>
 {{end}}

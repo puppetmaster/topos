@@ -5,6 +5,16 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var norm = function (s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
   $$('.js-only, [data-chips]').forEach(function (el) { el.hidden = false; });
+
+  /* ---------- menu de navigation : fermé par un clic ailleurs, Échap ou le choix d'un lien ---------- */
+  var navMenu = $('[data-nav-menu]');
+  if (navMenu) {
+    document.addEventListener('click', function (e) { if (navMenu.open && !navMenu.contains(e.target)) navMenu.open = false; });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && navMenu.open) { navMenu.open = false; navMenu.querySelector('summary').focus(); }
+    });
+    navMenu.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) navMenu.open = false; });
+  }
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- page secteur : voie <-> tracé ---------- */
