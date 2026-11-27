@@ -10,3 +10,4 @@ coverage.html
 __pycache__/
 node_modules/
 desktop/topo-desktop
+!desktop/build/
