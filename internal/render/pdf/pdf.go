@@ -730,7 +730,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 	for _, a := range t.Authors {
 		d.Authors = append(d.Authors, Credit{Role: a.Role, Names: append([]string{}, a.Names...)})
 	}
-	d.Openers = append(d.Openers, t.Openers()...)
+	d.Openers = append(d.Openers, t.OpenerCredits()...)
 
 	unknownOpener := labels(t.Lang)["unknown"]
 	siteRank := map[string]int{}

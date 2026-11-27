@@ -1,0 +1,198 @@
+package model
+
+import (
+	"regexp"
+	"strings"
+	"unicode"
+)
+
+// OpenerCredits liste les ouvreurs pour les crédits (PDF, site), triés par nombre de
+// voies décroissant : les variantes d'un même nom sont regroupées (voir
+// ConsolidateNames). Les fiches des voies, elles, gardent l'écriture des données.
+func (t *Topo) OpenerCredits() []string {
+	counts := map[string]int{}
+	for _, s := range t.AllSectors() {
+		for _, r := range s.Routes {
+			for _, o := range r.Openers {
+				counts[o]++
+			}
+		}
+	}
+	return ConsolidateNames(counts)
+}
+
+// accentFold : lettres accentuées latines ramenées à leur base (comparaison seulement).
+var accentFold = func() map[rune]string {
+	m := map[rune]string{'œ': "oe", 'æ': "ae", 'ß': "ss"}
+	for base, list := range map[string]string{"a": "àáâãäåā", "c": "çć", "e": "èéêëē", "i": "ìíîïī", "n": "ñ", "o": "òóôõöøō", "u": "ùúûüū", "y": "ýÿ"} {
+		for _, r := range list {
+			m[r] = base
+		}
+	}
+	return m
+}()
+
+var parenNote = regexp.MustCompile(`\s*\([^)]*\)`)
+
+// openerKey : forme de comparaison d'un nom : sans précision entre parenthèses
+// (« Jean-Yves Salin (août 2022) »), sans accents, casse, espaces ni ponctuation.
+func openerKey(name string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(parenNote.ReplaceAllString(name, "")) {
+		if f, ok := accentFold[r]; ok {
+			b.WriteString(f)
+		} else if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// openerDisplay : nom affiché : sans la précision entre parenthèses, espaces normalisés.
+func openerDisplay(name string) string {
+	return strings.Join(strings.Fields(parenNote.ReplaceAllString(name, "")), " ")
+}
+
+// oneEdit : a et b ne diffèrent que d'une lettre (ajoutée, retirée ou changée).
+func oneEdit(a, b string) bool {
+	ra, rb := []rune(a), []rune(b)
+	if len(ra) < len(rb) {
+		ra, rb = rb, ra
+	}
+	if len(ra)-len(rb) > 1 {
+		return false
+	}
+	i := 0
+	for i < len(rb) && ra[i] == rb[i] {
+		i++
+	}
+	if len(ra) == len(rb) {
+		return string(ra[i+1:]) == string(rb[i+1:])
+	}
+	return string(ra[i+1:]) == string(rb[i:])
+}
+
+// ConsolidateNames regroupe les variantes d'un même nom et renvoie un nom par
+// personne, trié par nombre d'occurrences décroissant puis par nom :
+//   - précisions entre parenthèses, accents, casse, espaces et ponctuation ignorés
+//     (« J.B. Cappicot » = « J.B.Cappicot », « Gilles Déschamps » = « Gilles Deschamps ») ;
+//   - une lettre d'écart sur un nom d'au moins 8 lettres (« JB Capicot ») ;
+//   - une initiale (« P. Courtois ») ou un prénom seul (« Youri ») quand un seul nom
+//     complet y correspond.
+//
+// Le nom affiché est l'écriture la plus fréquente du groupe. Un surnom ambigu
+// (« Phi », « Max ») reste tel quel.
+func ConsolidateNames(counts map[string]int) []string {
+	type group struct {
+		key      string
+		total    int
+		spelling map[string]int
+	}
+	var groups []*group
+	byKey := map[string]*group{}
+	add := func(g *group, name string, n int) {
+		g.total += n
+		g.spelling[openerDisplay(name)] += n
+	}
+	// noms dans un ordre stable : les plus fréquents d'abord (ils donnent la clé du groupe)
+	names := make([]string, 0, len(counts))
+	for n := range counts {
+		if openerKey(n) != "" {
+			names = append(names, n)
+		}
+	}
+	sortStrings(names, func(a, b string) bool {
+		if counts[a] != counts[b] {
+			return counts[a] > counts[b]
+		}
+		return a < b
+	})
+	for _, n := range names {
+		k := openerKey(n)
+		g := byKey[k]
+		if g == nil && len([]rune(k)) >= 8 {
+			for _, o := range groups {
+				if oneEdit(o.key, k) {
+					g = o
+					break
+				}
+			}
+		}
+		if g == nil {
+			g = &group{key: k, spelling: map[string]int{}}
+			groups = append(groups, g)
+		}
+		byKey[k] = g
+		add(g, n, counts[n])
+	}
+	// initiale ou prénom seul : rattaché au seul nom complet qui y correspond
+	display := func(g *group) string {
+		best := ""
+		for s, n := range g.spelling {
+			if best == "" || n > g.spelling[best] || (n == g.spelling[best] && len(s) > len(best)) || (n == g.spelling[best] && len(s) == len(best) && s < best) {
+				best = s
+			}
+		}
+		return best
+	}
+	short := func(g *group) (first, last string, ok bool) {
+		f := strings.Fields(display(g))
+		switch {
+		case len(f) == 1:
+			return f[0], "", true
+		case len(f) == 2 && strings.HasSuffix(f[0], ".") && len([]rune(f[0])) == 2:
+			return strings.TrimSuffix(f[0], "."), f[1], true
+		}
+		return "", "", false
+	}
+	merged := map[*group]bool{}
+	for _, g := range groups {
+		first, last, ok := short(g)
+		if !ok {
+			continue
+		}
+		var match *group
+		n := 0
+		for _, o := range groups {
+			if o == g || merged[o] {
+				continue
+			}
+			f := strings.Fields(display(o))
+			if len(f) < 2 {
+				continue
+			}
+			ofirst := openerKey(f[0])
+			olast := openerKey(strings.Join(f[1:], " "))
+			if last == "" && ofirst == openerKey(first) ||
+				last != "" && olast == openerKey(last) && strings.HasPrefix(ofirst, openerKey(first)) {
+				match, n = o, n+1
+			}
+		}
+		if n == 1 { // l'écriture courte n'est pas reprise : le nom complet s'affiche
+			match.total += g.total
+			merged[g] = true
+		}
+	}
+	var out []*group
+	for _, g := range groups {
+		if !merged[g] {
+			out = append(out, g)
+		}
+	}
+	sortGroups := func(a, b *group) bool {
+		if a.total != b.total {
+			return a.total > b.total
+		}
+		return display(a) < display(b)
+	}
+	for i := 1; i < len(out); i++ {
+		for j := i; j > 0 && sortGroups(out[j], out[j-1]); j-- {
+			out[j], out[j-1] = out[j-1], out[j]
+		}
+	}
+	res := make([]string, len(out))
+	for i, g := range out {
+		res[i] = display(g)
+	}
+	return res
+}
