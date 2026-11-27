@@ -1,0 +1,53 @@
+package editor
+
+import (
+	"encoding/json"
+	"net"
+	"net/http"
+	"net/url"
+)
+
+// Application de bureau (desktop/) : l'éditeur s'affiche dans une fenêtre native qui
+// n'a pas d'onglets. Les liens « nouvel onglet » (page web, PDF complet, OpenStreetMap,
+// licence, code source) passent par cette route et s'ouvrent dans le navigateur du
+// système (Options.OpenURL). Une adresse de l'éditeur ou de l'aperçu reçoit le jeton
+// d'accès : le navigateur du système n'a pas le cookie de la fenêtre.
+//
+//	POST /api/desktop/open {url} -> {}   (seulement si Options.OpenURL est fourni)
+
+func (s *Server) handleDesktopOpen(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		URL string `json:"url"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide")
+		return
+	}
+	u, ok := s.externalURL(req.URL)
+	if !ok {
+		apiError(w, 400, "adresse refusée (http ou https seulement)")
+		return
+	}
+	if err := s.opts.OpenURL(u); err != nil {
+		apiError(w, 500, "ouverture impossible : %v", err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{})
+}
+
+// externalURL valide une adresse à ouvrir dans le navigateur du système : http ou
+// https, avec un hôte. Vers l'éditeur ou l'aperçu, le jeton est ajouté.
+func (s *Server) externalURL(raw string) (string, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+		return "", false
+	}
+	if s.token != "" && u.Scheme == "http" && (s.allowedHosts[u.Host] || s.previewHosts[u.Host]) {
+		if _, port, err := net.SplitHostPort(u.Host); err == nil && (port == s.editorPort || port == s.previewPort) {
+			q := u.Query()
+			q.Set("token", s.token)
+			u.RawQuery = q.Encode()
+		}
+	}
+	return u.String(), true
+}

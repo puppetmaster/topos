@@ -1,0 +1,55 @@
+# Topo — application de bureau
+
+L'éditeur de topo dans une fenêtre native (Windows, macOS, Linux), sans `topo serve` à lancer ni navigateur à
+ouvrir. C'est l'étape 2 de l'architecture décrite dans l'issue #13 (mode « local seul »).
+
+## Utilisation
+
+- **Au démarrage**, le dernier dossier ouvert se rouvre. Sinon, l'accueil propose :
+  - **Ouvrir un dossier…** : un topo autonome (`topo.yaml`), une bibliothèque (`library.yaml`), ou un topo ou un
+    site d'une bibliothèque ;
+  - **Nouvelle bibliothèque…** : dans un dossier vide ; les topos et les sites se créent ensuite dans l'éditeur ;
+  - les **dossiers récents** (8 au plus ; ✕ pour en retirer un).
+- **Menu Fichier** : les mêmes actions (Ctrl+O, Ctrl+N), « Accueil », « Ouvrir le dossier dans le gestionnaire
+  de fichiers ». Un dossier peut aussi être passé en argument : `topo-desktop mon-topo`.
+- **Page web, PDF complet, OpenStreetMap, licence** : ils s'ouvrent dans le navigateur du système (la fenêtre
+  n'a pas d'onglets).
+- **À la fermeture**, l'éditeur s'arrête proprement : les modifications en attente sont versionnées si
+  l'historique est activé.
+- **Préférences** (dossiers récents) : `<dossier de configuration>/topo/desktop.json`, par exemple
+  `~/.config/topo/desktop.json` sous Linux.
+
+## Fonctionnement
+
+L'application lance l'éditeur de `internal/editor` sur `127.0.0.1`, sur un port libre. Le jeton d'accès y est
+toujours exigé (`Options.RequireToken`) et seule la fenêtre le connaît : aucun autre programme de la machine
+ne peut écrire par l'éditeur. La fenêtre affiche l'éditeur tel quel, avec la même interface que `topo serve`.
+
+L'éditeur sait qu'il tourne dans l'application (`desktop: true` dans `/api/workspace`). Les liens « nouvel
+onglet » et `window.open` passent alors par `POST /api/desktop/open` (voir `internal/editor/desktop_api.go`).
+Une adresse de l'éditeur ou de l'aperçu y reçoit le jeton, car le navigateur du système n'a pas le cookie de
+la fenêtre.
+
+Pour le PDF, Typst est cherché d'abord à côté de l'exécutable, puis dans le `PATH` (ou désigné par
+`TOPO_TYPST`). Un installeur peut donc fournir Typst avec l'application.
+
+## Compiler
+
+Le module Go est à part (`desktop/go.mod`), parce que Wails exige cgo : le module principal, ses tests et sa
+CI n'en dépendent pas.
+
+- Linux : GTK 4 et WebKitGTK 6 (`libgtk-4-dev libwebkitgtk-6.0-dev` sous Debian et Ubuntu, `gtk4 webkitgtk-6.0`
+  sous Arch).
+- macOS : Xcode Command Line Tools.
+- Windows : WebView2 (présent sur Windows 10 et 11 à jour).
+
+```sh
+task desktop:build     # -> bin/topo-desktop
+task desktop:run       # DIR=<dossier> facultatif
+task desktop:check     # vet, tests, vulnérabilités
+```
+
+## Pas encore fait
+
+- Installeurs par système (.msi, .dmg, AppImage ou .deb) avec Typst fourni, et publication avec les versions.
+- Bouton « Publier sur GitHub Pages » (remplace `task publish:pages`).

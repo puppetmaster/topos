@@ -209,9 +209,9 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if err := rc.Theme.Export("fonts", root); err != nil {
 		return err
 	}
-	typst, err := exec.LookPath("typst")
+	typst, err := TypstPath()
 	if err != nil {
-		return fmt.Errorf("typst introuvable dans le PATH (nécessaire pour le PDF) : %w", err)
+		return fmt.Errorf("typst introuvable (nécessaire pour le PDF ; à côté de topo, dans le PATH ou TOPO_TYPST) : %w", err)
 	}
 	// Dossiers de paquets vides : un gabarit de thème ne peut rien importer de local.
 	pkgs := ".packages"

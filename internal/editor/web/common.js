@@ -34,7 +34,7 @@ function sv(tag, attrs, ...kids) {
 // d'un site qu'aucun topo n'utilise). Tout appel /api/… (sauf l'espace de travail, la bibliothèque et les images
 // d'aperçu) est automatiquement préfixé par /api/t/<topo>/… : les pages ne connaissent que les anciennes adresses.
 const CTX = { topo: null };
-const NO_CTX = /^\/api\/(workspace|library\/|preview\/|history\/)/;
+const NO_CTX = /^\/api\/(workspace|library\/|preview\/|history\/|desktop\/)/;
 const ctxURL = url => (CTX.topo && url.startsWith('/api/') && !NO_CTX.test(url) ? '/api/t/' + encodeURIComponent(CTX.topo) + url.slice(4) : url);
 async function api(url, opts) {
   const r = await fetch(ctxURL(url), opts);
@@ -60,6 +60,33 @@ let topo = null; // /api/topo du topo de contexte (CTX.topo)
 let WS = null;   // /api/workspace : la bibliothèque (ou le topo autonome) : ses topos et ses sites
 // Les pages web sont sur un autre port (autre origine que l'API d'écriture) ; bibliothèque : sous /<topo>/.
 const previewURL = p => location.protocol + '//' + location.hostname + ':' + (topo || WS).previewPort + (WS && !WS.standalone && CTX.topo ? '/' + encodeURIComponent(CTX.topo) : '') + p;
+
+// Application de bureau (WS.desktop) : la fenêtre n'a pas d'onglets ; les liens « nouvel onglet » et window.open
+// s'ouvrent dans le navigateur du système (POST /api/desktop/open, voir internal/editor/desktop_api.go).
+const isDesktop = () => !!(WS && WS.desktop);
+function openExternal(url) {
+  const abs = new URL(url, location.href).href;
+  api('/api/desktop/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: abs }) })
+    .catch(e => toast(e.message, 'err'));
+}
+(() => {
+  const nativeOpen = window.open.bind(window);
+  // fullPDF ouvre un onglet vide puis y charge le PDF : un faux onglet transmet l'adresse au navigateur du système
+  window.open = (url, target, features) => {
+    if (!isDesktop()) return nativeOpen(url, target, features);
+    if (url) { openExternal(url); return null; }
+    const fake = { closed: false, opener: null, document: { title: '', body: {} }, close() { fake.closed = true; },
+      location: { set href(u) { if (!fake.closed) openExternal(u); } } };
+    return /** @type {Window} */ (/** @type {unknown} */ (fake));
+  };
+  document.addEventListener('click', ev => {
+    if (!isDesktop() || ev.defaultPrevented || ev.button !== 0) return;
+    const a = ev.target instanceof Element ? /** @type {HTMLAnchorElement | null} */ (ev.target.closest('a[href]')) : null;
+    if (!a || (a.target !== '_blank' && new URL(a.href, location.href).origin === location.origin)) return;
+    ev.preventDefault();
+    openExternal(a.href);
+  }, true);
+})();
 
 // ---------- navigation de l'éditeur ----------
 // Vocabulaire : « topo » = le document (informations, apparence, sites choisis) ; « site » (d'escalade) = la falaise,

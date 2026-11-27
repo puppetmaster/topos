@@ -38,3 +38,26 @@ jobs:
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
+
+  # Application de bureau (desktop/, module à part : Wails, cgo, GTK 4 et WebKitGTK 6) :
+  # compilée et testée sous Linux ; vet et vulnérabilités de ses dépendances.
+  desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: desktop/go.mod
+          cache: true
+          cache-dependency-path: desktop/go.sum
+      - name: Bibliothèques GTK 4 et WebKitGTK 6
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: Vet, tests, compilation
+        working-directory: desktop
+        run: |
+          go vet ./...
+          go test ./...
+          go build -trimpath -o topo-desktop .
+      - name: Vulnérabilités connues
+        working-directory: desktop
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
