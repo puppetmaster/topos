@@ -603,12 +603,43 @@
   columns(table-cols, gutter: gut, { for it in table-groups(s) { it } })
   if not multi and data.at("access", default: none) != none { v(5mm); align(center, access-block(data.access)) }
 }
-// hauteur de la table (s = 1) répartie en colonnes : estimation haute (moyenne + plus grand bloc)
-#let table-h() = {
-  let hs = table-groups(1.0).map(it => measure(block(width: table-colw, it)).height)
-  let acc = if not multi and data.at("access", default: none) != none { measure(block(width: cw, access-block(data.access))).height + 5mm } else { 0pt }
-  hs.sum(default: 0pt) / table-cols + calc.max(0pt, ..hs) + acc
+// Colonnes équilibrées : coupures de hs (hauteurs des blocs, dans l'ordre) en n colonnes au plus,
+// la plus haute aussi basse que possible. columns() ne convient pas sur une page partagée : il
+// remplit la première colonne jusqu'au bas de la page et repousserait ce qui suit (les crédits).
+#let balance-cols(hs, n) = {
+  let total = hs.sum(default: 0pt)
+  let t = calc.max(total / n, ..hs, 0pt)
+  let cuts = ()
+  for _ in range(0, 400) {
+    cuts = (0,)
+    let acc = 0pt
+    for (i, h) in hs.enumerate() {
+      if acc + h > t and acc > 0pt { cuts.push(i); acc = 0pt }
+      acc += h
+    }
+    cuts.push(hs.len())
+    if cuts.len() - 1 <= n { break }
+    t += total * 0.005 + 0.2pt
+  }
+  cuts
 }
+#let table-access-h() = if not multi and data.at("access", default: none) != none { measure(block(width: cw, access-block(data.access))).height + 5mm } else { 0pt }
+// table en colonnes équilibrées (à lire dans un contexte) : blocs, coupures et hauteur de la plus haute colonne
+#let table-packed(s) = {
+  let its = table-groups(s)
+  let hs = its.map(it => measure(block(width: table-colw, it)).height)
+  let cuts = balance-cols(hs, table-cols)
+  let colh = range(cuts.len() - 1).map(c => hs.slice(cuts.at(c), cuts.at(c + 1)).sum(default: 0pt))
+  (its: its, cuts: cuts, h: calc.max(0pt, ..colh))
+}
+#let table-balanced(s) = context {
+  let p = table-packed(s)
+  grid(columns: (table-colw,) * table-cols, column-gutter: gut, align: top,
+    ..range(table-cols).map(c => if c < p.cuts.len() - 1 { stack(..p.its.slice(p.cuts.at(c), p.cuts.at(c + 1))) } else { [] }))
+  if not multi and data.at("access", default: none) != none { v(5mm); align(center, access-block(data.access)) }
+}
+// hauteur de la table équilibrée (s = 1), accès compris
+#let table-h() = table-packed(1.0).h + table-access-h()
 
 // Présentation : titre, introduction, panorama, ouvreurs, crédits si la place le permet.
 #if show-front { context {
@@ -648,7 +679,7 @@
       v(8mm)
       table-title
       v(4mm * k)
-      table-body(1.0)
+      table-balanced(1.0)
       v(1fr)
       credits-block
       credits-on-intro.update(true)
