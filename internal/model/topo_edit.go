@@ -535,6 +535,11 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 		pm := subMap(root, "panorama", topoKeyOrder)
 		setStr(pm, "image", img, false, []string{"image", "caption"})
 		setStr(pm, "caption", strings.TrimSpace(e.Panorama.Caption), true, []string{"image", "caption"})
+		if e.Panorama.Annotations != nil { // nil : annotations non touchées
+			if err := setAnnotations(pm, e.Panorama.Annotations, []string{"image", "caption", "annotations"}); err != nil {
+				return invalid(fmt.Errorf("panorama : %w", err))
+			}
+		}
 	}
 
 	setGeo(root, "location", e.Location, topoKeyOrder)

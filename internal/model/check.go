@@ -143,6 +143,9 @@ func (t *Topo) check(want issueScope) []Issue {
 	}
 	if t.Panorama != nil {
 		checkImage("topo.yaml", t.Panorama.Abs)
+		if err := ValidateAnnotations(t.Panorama.Annotations); err != nil {
+			errf("topo.yaml", "panorama : %v", err)
+		}
 	}
 	switch t.PDF.Paper {
 	case "a4", "a5":
@@ -195,6 +198,9 @@ func (t *Topo) check(want issueScope) []Issue {
 			} else {
 				checkImage(sw, st.Panorama.Abs)
 			}
+			if err := ValidateAnnotations(st.Panorama.Annotations); err != nil && !st.Implicit {
+				errf(sw, "panorama : %v", err)
+			}
 		}
 		if len(st.Sectors) == 0 {
 			errf(sw, "aucun secteur")
@@ -235,6 +241,9 @@ func (t *Topo) check(want issueScope) []Issue {
 				checkImage(where, p.Abs)
 				if !ValidOverlay(p.Overlay) {
 					errf(where, "photo %q : overlay %q inconnu (full|badges|none)", p.ID, p.Overlay)
+				}
+				if err := ValidateAnnotations(p.Annotations); err != nil {
+					errf(where, "photo %q : %v", p.ID, err)
 				}
 				if ts := p.TextScale; ts != nil {
 					for _, f := range []struct {

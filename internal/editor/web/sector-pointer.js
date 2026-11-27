@@ -114,6 +114,7 @@ function fractionOnLine(r, p) {
 function syncNameAt(r) { const i = $('#f-nameat'); if (i && r.line.name_at) i.value = r.line.name_at; }
 
 const endPointer = ev => {
+  if (S.mode === 'annot' && AN && AN.up()) { down = null; return; }
   el.stage.classList.remove('panning');
   const d = down; down = null;
   if (!d) return;
@@ -267,6 +268,7 @@ function initPointer() {
     if (S.tool) { down.block = true; return; } // un panneau d'outil est ouvert : la photo ne se modifie plus (glisser = déplacer la vue)
     if (S.calib) { down.type = 'calib'; return; } // le clic est traité au relâchement
     if (S.align && curRef()) { down.type = 'align'; down.t0 = curRef().transform.slice(); down.p0 = toNorm(ev); return; }
+    if (S.mode === 'annot') { down = null; annotC().down(ev); return; } // outil Annoter : les voies ne se modifient pas
     const t = ev.target.closest ? ev.target : ev.target.parentNode;
     const pt = t.closest('[data-pt]'), bd = t.closest('[data-badge]'), gt = t.closest('[data-gtag]'), nt = t.closest('[data-ntag]'), hd = t.closest('[data-handle]');
     const m = S.mode;
@@ -294,6 +296,7 @@ function initPointer() {
   });
   el.stage.addEventListener('pointermove', ev => {
     S.ptr = photo() ? toNorm(ev) : null;
+    if (S.mode === 'annot' && photo() && (!down || down.type !== 'pan') && annotC().move(ev)) return;
     if (!down) {
       const pt = ev.target.closest && ev.target.closest('[data-pt]');
       const i = pt ? +pt.dataset.pt : null;
@@ -393,6 +396,7 @@ function initPointer() {
     // [ et ] : sur clavier AZERTY ils s'obtiennent avec AltGr (Ctrl+Alt)
     if ((k === '[' || k === ']') && !ev.metaKey && !(ev.ctrlKey && !ev.altKey)) { ev.preventDefault(); stepOpacity(k === ']' ? 0.1 : -0.1); return; }
     if (mod || ev.altKey) return;
+    if (S.mode === 'annot' && photo() && annotC().key(ev)) return;
     if ((k === 'm' || k === 'M') && !ev.repeat) { setNoMagnet(true); return; }
     if (ev.code === 'Space') { ev.preventDefault(); S.space = true; el.stage.classList.add('pan'); return; }
     if (k === '/') { ev.preventDefault(); if (S.sel != null) deselect(); showTab('routes'); el.filter.focus(); el.filter.select(); return; }
@@ -431,7 +435,7 @@ function initPointer() {
     }
     if (/^[0-9]$/.test(k) || (S.buf && /^[a-zA-Z'’]$/.test(k))) { setBuf(S.buf + k); return; }
     // outils de la photo : S Sélection, T Tracer, R Relais, E Gomme (G, N, B, M, V, C, A, H, F, P étaient déjà pris)
-    const goTool = { s: 'select', t: 'draw', r: 'belay', e: 'erase' }[k.toLowerCase()];
+    const goTool = { s: 'select', t: 'draw', r: 'belay', e: 'erase', d: 'annot' }[k.toLowerCase()];
     if (goTool && k.length === 1 && photo()) { if (S.mode !== goTool) setMode(goTool); return; }
     if (k === 'v' || k === 'V') { toggleRefVisible(); return; }
     if (k === 'h' || k === 'H') { toggleHideLines(); return; }

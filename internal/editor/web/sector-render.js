@@ -165,7 +165,12 @@ function renderSvg() {
     out.push(g);
   }
   if (S.magnet) top.push(...magnetMarks(S.magnet, k));
-  el.ov.replaceChildren(...leaders, ...out, ...tags, ...top, ...calibMarkers(k));
+  const p = photo(), anns = p.annotations || [];
+  let annots = null;
+  if (S.mode === 'annot') annots = annotC().layer(S.W, S.H, k);
+  else if (anns.length) { annots = annotLayer(anns, S.W, S.H, k); annots.setAttribute('pointer-events', 'none'); }
+  if (S.mode === 'annot') { el.ov.replaceChildren(...leaders, ...out, ...tags, ...(annots ? [annots] : []), ...calibMarkers(k)); return; }
+  el.ov.replaceChildren(...(annots ? [annots] : []), ...leaders, ...out, ...tags, ...top, ...calibMarkers(k));
 }
 
 

@@ -275,6 +275,8 @@ type Data struct {
 	// présentation) ; absent sans avertissement, comme les autres champs d'avertissement.
 	Warnings []WarnItem `json:"warnings,omitempty"`
 	Access   *Access    `json:"access,omitempty"`
+	// Pictos : SVG autonome de chaque pictogramme (internal/picto).
+	Pictos map[string]string `json:"pictos"`
 }
 
 // Access : accès d'un site sur sa page d'ouverture (ou sur la page des secteurs d'un
@@ -398,6 +400,9 @@ type Panorama struct {
 	Width   int    `json:"w"`
 	Height  int    `json:"h"`
 	Caption string `json:"caption"`
+	// Annots, AnnotLegend : annotations libres du panorama (absentes sans).
+	Annots      []Annot           `json:"annots,omitempty"`
+	AnnotLegend []AnnotLegendItem `json:"annot_legend,omitempty"`
 }
 
 // Credit rôle + noms.
@@ -455,6 +460,9 @@ type Photo struct {
 	// Legend : types de relais à légender sous la photo (vide : aucune légende,
 	// toujours le cas hors overlay full).
 	Legend []LegendItem `json:"legend"`
+	// Annots, AnnotLegend : annotations libres de la photo et leur légende.
+	Annots      []Annot           `json:"annots"`
+	AnnotLegend []AnnotLegendItem `json:"annot_legend"`
 }
 
 // TextScale : facteurs de taille du texte d'une photo.
@@ -655,7 +663,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
 		LicenseURL: licenseURL(t.License), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts,
-		CoverTitle: t.ShowCoverTitle(), CoverArt: []Panorama{}, Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
+		CoverTitle: t.ShowCoverTitle(), CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
 			"text": rc.Theme.Colors.Text, "muted": rc.Theme.Colors.Muted,
 			"background": rc.Theme.Colors.Background, "accent": rc.Theme.Colors.Accent, "badge": rc.Theme.Colors.Badge,
@@ -704,7 +712,8 @@ func BuildData(rc *render.Context) (*Data, error) {
 		if err != nil {
 			return nil, err
 		}
-		d.Panorama = &Panorama{f, w, h, mdtypst.Inline(pano.Caption)}
+		d.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(pano.Caption)}
+		d.Panorama.Annots, d.Panorama.AnnotLegend = annots(pano.Annotations, float64(w)/float64(h), t.Lang)
 	}
 	if front && t.Cover == "" {
 		art, err := coverArt(t, pano, prep)
@@ -750,7 +759,8 @@ func BuildData(rc *render.Context) (*Data, error) {
 				if err != nil {
 					return nil, err
 				}
-				ds0.Panorama = &Panorama{f, w, h, mdtypst.Inline(st.Panorama.Caption)}
+				ds0.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(st.Panorama.Caption)}
+				ds0.Panorama.Annots, ds0.Panorama.AnnotLegend = annots(st.Panorama.Annotations, float64(w)/float64(h), t.Lang)
 			}
 			d.Sites = append(d.Sites, *ds0)
 		}
@@ -790,6 +800,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 					return nil, err
 				}
 				dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Lines: []Line{}, Legend: []LegendItem{}}
+				dp.Annots, dp.AnnotLegend = annots(p.Annotations, p.Aspect(), t.Lang)
 				sc := render.PhotoScales(rc.Theme, p)
 				dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
 				lvs := render.Lines(rc, s, p)

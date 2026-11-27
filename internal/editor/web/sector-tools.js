@@ -11,7 +11,7 @@ function syncMode() {
   el.finishBtn.disabled = n < 2; el.finishBtn.title = n < 2 ? 'Posez au moins 2 points (pied, puis sommet)' : 'Terminer le tracé (Entrée)';
   const t = S.belayPick || S.belayDefault;
   el.belayMenu.replaceChildren(sv('svg', { class: 'belayico', width: 18, height: 18, viewBox: '0 0 22 22', 'aria-hidden': 'true' }, belaySymbol(t, 1, 1, 20)), h('span', null, 'Type : ' + belayLabel(t) + ' ▾'));
-  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn] : S.mode === 'belay' ? [el.belayMenuBox] : []).filter(Boolean));
+  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotC().toolbar()] : []).filter(Boolean));
   updateHint();
 }
 
@@ -26,6 +26,7 @@ function setMode(m) {
   if (m === S.mode) { if (m !== 'select') setMode('select'); return; }
   closeTool();
   dropLonePoint();
+  if (S.mode === 'annot' && AN) { AN.finish(); AN.reset(); }
   S.mode = m; S.magnet = null; S.hoverPt = null; S.insHover = null; S.lastAdd = null; S.extendEnd = null;
   if (S.align || S.calib) { S.align = false; S.calib = null; refChanged(); }
   syncMode(); renderSvg(); renderForm(); syncGuide();

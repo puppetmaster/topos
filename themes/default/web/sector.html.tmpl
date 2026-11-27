@@ -7,7 +7,7 @@
 {{template "header" .}}
 {{with .Sector}}
 <main id="main" class="wrap wide" data-see-in-list="{{$.Labels.see_in_list}}">
-  {{if .BelaySprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.BelaySprite}}</svg>{{end}}{{if $.Multi}}
+  {{if .BelaySprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.BelaySprite}}</svg>{{end}}{{if .AnnotSprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.AnnotSprite}}</svg>{{end}}{{if $.Multi}}
   {{template "breadcrumb" $}}{{end}}{{with .Banner}}{{template "warnbanner" .}}{{end}}
   <header class="sector-head">
     <h1>{{.Name}}</h1>
@@ -25,6 +25,7 @@
     <div class="photo-wrap{{$p.OverlayClass}}" style="aspect-ratio:{{$p.Image.W}} / {{$p.Image.H}};--grade-scale:{{$p.Scale $p.GradeScale}};--badge-scale:{{$p.Scale $p.BadgeScale}}">
       <img src="{{rel $.Root $p.Image.Src}}" srcset="{{relset $.Root $p.Image.Srcset}}" sizes="(min-width: 1250px) 1200px, 100vw" width="{{$p.Image.W}}" height="{{$p.Image.H}}" alt="{{$p.Image.Alt}}"{{if gt $i 0}} loading="lazy"{{else}} fetchpriority="high"{{end}}>
       <svg class="overlay" viewBox="0 0 {{$p.VBW}} {{$p.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        {{with $p.Annots}}{{template "annot-shapes" .}}{{end}}
         {{range $p.Lines}}<g class="line{{if .WarnOwn}} warn{{end}}{{if .Pieces}} multi{{end}}" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}}">{{if .Halo}}<path class="grand-halo" d="{{.Path}}"/>{{end}}<path class="halo{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/>{{if .Pieces}}{{$d := .Dotted}}{{range .Pieces}}<path class="stroke{{if $d}} dotted{{end}}" style="--c:{{.Color}}" d="{{.Path}}"/>{{end}}{{else}}<path class="stroke{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/>{{end}}<path class="hit" d="{{.Path}}"/></g>
         {{$l := .}}{{with .Common}}<g class="line common{{if .Pieces}} multi{{end}}" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" style="--c:{{.Color}}">{{if .Halo}}<path class="grand-halo" d="{{.Path}}"/>{{end}}<path class="halo" d="{{.Path}}"/>{{if .Pieces}}{{range .Pieces}}<path class="stroke" style="--c:{{.Color}}" d="{{.Path}}"/>{{end}}{{else}}<path class="stroke" d="{{.Path}}"/>{{end}}</g>
         {{range .Pitches}}<path class="pitch-seg" data-pr="{{$l.RouteID}}" data-pitch="{{.N}}" style="--c:{{.Color}}" d="{{.Path}}"/>
@@ -39,11 +40,13 @@
       {{end}}{{end}}
       {{range $p.Lines}}{{$l := .}}{{range .Pitches}}<span class="pitch-tag" data-pr="{{$l.RouteID}}" data-pitch="{{.N}}" data-band="{{$l.Band}}" style="left:{{pct .Pos.X}}%;top:{{pct .Pos.Y}}%;--c:{{.Color}}" aria-hidden="true"><span class="pt-n">{{.N}}</span>{{if .Grade}}<span class="pt-g">{{.Grade}}</span>{{end}}</span>
       {{end}}{{end}}
+      {{with $p.Annots}}{{template "annot-marks" .}}{{end}}
       {{range $p.Lines}}{{$l := .}}{{range .Relays}}<svg class="relay" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" data-belay="{{.Type}}" style="left:{{pct .X}}%;top:{{pct .Y}}%" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}
       <a class="badge" href="#{{.RouteID}}" data-route="{{.RouteID}}" data-band="{{.Band}}"{{if .Warned}} data-warn="{{.WarnSide}}"{{end}} style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}}" aria-label="{{$.Labels.route}} {{.Num}} — {{.Label}}{{if .Warned}} — {{$.Labels.warning}}{{end}}">{{.Num}}</a>
       {{end}}
     </div>
     {{if $p.Legend}}<ul class="belay-legend" aria-label="{{$.Labels.belay_legend}}">{{range $p.Legend}}<li>{{if eq .Type "halo"}}<svg class="halo-sym" viewBox="0 0 40 20" aria-hidden="true" focusable="false"><path class="hs-halo" d="M5 10H35"/><path class="hs-white" d="M5 10H35"/><path d="M5 10H15" stroke="#008000"/><path d="M15 10H25" stroke="#0055d4"/><path d="M25 10H35" stroke="#f1d750"/></svg>{{else}}<svg class="belay-sym" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}{{.Label}}</li>{{end}}</ul>{{end}}
+    {{with $p.Annots}}{{template "annot-legend" .}}{{end}}
     {{if or $p.Caption $p.Credit}}<figcaption>{{$p.Caption}}{{if and $p.Caption $p.Credit}} — {{end}}{{if $p.Credit}}{{$.Labels.photo}} : {{$p.Credit}}{{end}}</figcaption>{{end}}
   </figure>
   {{end}}

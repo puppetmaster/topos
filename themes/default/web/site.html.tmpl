@@ -26,10 +26,7 @@
   {{with .Access}}{{template "access" .}}{{end}}
 
   {{with .Panorama}}
-  <figure class="panorama">
-    <img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 1100px) 1100px, 100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" loading="lazy">
-    {{if $.Site.PanoramaCaption}}<figcaption>{{$.Site.PanoramaCaption}}</figcaption>{{end}}
-  </figure>
+  {{template "panorama" (pano $.Root . $.Site.PanoramaCaption $.Site.PanoramaAnnots $.Site.PanoramaSprite)}}
   {{end}}
 
   <section aria-labelledby="sectors-title">

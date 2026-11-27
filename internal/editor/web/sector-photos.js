@@ -131,6 +131,12 @@ function updateHint() {
   else if (S.align) t = 'Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter';
   else if (S.mode === 'draw') t = !r ? 'Choisissez la voie à tracer.' : !n ? `Voie ${r.num} : cliquez du pied de la voie vers le sommet.` : n === 1 ? 'Cliquez le point suivant, en montant vers le sommet.' : (S.extendEnd === 'foot' ? 'Prolonge le pied : cliquez plus bas (Échap : quitter).' : S.extendEnd === 'top' ? 'Prolonge le sommet : cliquez plus haut (Échap : quitter).' : 'Clic au-delà du sommet ou du pied : prolonger le bout le plus proche · sur le tracé : insérer · Entrée : terminer.');
   else if (S.mode === 'belay') t = !r ? 'Cliquez le tracé d\'une voie pour la choisir, puis un de ses points.' : 'Cliquez un point : relais ou non. Cliquez le tracé : nouveau point relais.';
+  else if (S.mode === 'annot') {
+    const C = annotC(), a = C.sel != null ? photo().annotations[C.sel] : null;
+    t = C.draft != null ? 'Cliquez les points suivants · Entrée : terminer · Suppr : retirer le dernier point · Échap : terminer.'
+      : a ? 'Glissez l\'annotation ou ses points pour la déplacer · Suppr : la retirer · Échap : désélectionner.'
+      : (ANNOT_KINDS.find(k => k.id === C.kind) || ANNOT_KINDS[0]).tip[0].toUpperCase() + (ANNOT_KINDS.find(k => k.id === C.kind) || ANNOT_KINDS[0]).tip.slice(1) + ' · clic sur une annotation : la choisir.';
+  }
   else if (S.mode === 'erase') t = !r ? 'Cliquez le tracé d\'une voie pour la choisir, puis le point à retirer.' : 'Cliquez un point pour le retirer.';
   else t = !r ? 'Cliquez sur une voie pour la choisir.' : S.selPts.length > 1 ? `${S.selPts.length} points choisis : glissez-les ensemble · Suppr : les retirer.` : 'Glissez un point pour le déplacer · Maj+clic sur le tracé : ajouter un point (aussi au milieu) · pied ou sommet choisi : « Prolonger ».';
   el.toolHelp.textContent = t; el.toolHelp.title = t;
@@ -138,4 +144,4 @@ function updateHint() {
 
 
 // ----- outils de la photo -----
-const cursorOf = { select: 'm-select', draw: 'm-draw', belay: 'm-belay', erase: 'm-erase' };
+const cursorOf = { select: 'm-select', draw: 'm-draw', belay: 'm-belay', erase: 'm-erase', annot: 'm-annot' };

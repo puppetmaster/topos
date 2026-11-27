@@ -29,6 +29,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     lat: m.location ? String(m.location.lat) : '', lon: m.location ? String(m.location.lon) : '',
     parking: geoText(m.parking), foot: geoText(m.foot),
     panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
+    panoAnnots: m.panorama ? m.panorama.annotations || [] : [],
   });
   function adopt(m) {
     meta = m; mtime = m.mtime;
@@ -43,7 +44,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       name: f.name, description: f.description, approach: f.approach, warning: f.warning,
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
       parking: geoBody(f.parking), foot: geoBody(f.foot),
-      panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption } : null,
+      panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
     };
   }
   adopt(meta);
@@ -149,7 +150,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       const has = F.panoImage !== '';
       const cap = h('input', { type: 'text', value: F.panoCaption, maxlength: lim.caption, disabled: !has || implicit(), placeholder: 'Légende du panorama', autocomplete: 'off', 'aria-label': 'Légende du panorama',
         oninput: () => { F.panoCaption = cap.value; changed(); } });
-      const clear = () => { F.panoImage = ''; F.panoURL = ''; F.panoCaption = ''; changed(true); el.pano.update(); };
+      const clear = () => { F.panoImage = ''; F.panoURL = ''; F.panoCaption = ''; F.panoAnnots = []; changed(true); el.pano.update(); };
       return [
         h('div', { class: 'imgrow' },
           h('div', { class: 'imgprev' }, has && F.panoURL ? h('img', { src: thumb(F.panoURL), alt: 'Panorama du site' }) : h('span', { class: 'note' }, 'aucune')),
@@ -162,6 +163,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
                 if (r === 'none') { clear(); return; }
                 F.panoImage = r.path; F.panoURL = r.url; changed(true); el.pano.update();
               } }, has ? 'Changer…' : 'Choisir…'),
+              has && F.panoURL ? annotPanoramaButton(F.panoURL, F.panoAnnots, l => { F.panoAnnots = l; changed(true); el.pano.update(); }) : null,
               has ? h('button', { class: 'btn sm danger', onclick: clear }, 'Aucune') : null))),
         fld('Légende', cap),
         implicit() ? h('p', { class: 'note' }, 'Le panorama de ce topo se règle dans la ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.') : null,

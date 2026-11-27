@@ -26,6 +26,7 @@ import (
 	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/picto"
 	"github.com/puppetmaster/topos/internal/render"
 	"github.com/puppetmaster/topos/internal/safefs"
 )
@@ -449,6 +450,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	web, _ := fs.Sub(webFS, "web")
 	mux.HandleFunc("GET /_edit/belays.svg", handleBelaySprite)
+	mux.HandleFunc("GET /_edit/pictos.svg", handlePictoSprite)
 	mux.Handle("GET /_edit/", http.StripPrefix("/_edit/", noCache(editorCSP(http.FileServerFS(web)))))
 	page := func(w http.ResponseWriter, r *http.Request) {
 		b, _ := fs.ReadFile(web, "edit.html")
@@ -567,6 +569,15 @@ func handleBelaySprite(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Content-Security-Policy", editorCSPValue)
 	_, _ = w.Write([]byte(belay.SpriteSVG()))
+}
+
+// handlePictoSprite sert les pictogrammes des annotations (internal/picto),
+// posés par <use href="/_edit/pictos.svg#pic-…">.
+func handlePictoSprite(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Content-Security-Policy", editorCSPValue)
+	_, _ = w.Write([]byte(picto.SpriteSVG()))
 }
 
 func noCache(h http.Handler) http.Handler {

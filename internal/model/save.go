@@ -140,6 +140,9 @@ type PhotoEdit struct {
 	// trois sont égaux, clé retirée s'ils valent tous 1). Nil = ne pas toucher.
 	TextScale  *TextScale `json:"text_scale,omitempty"`
 	References []RefEdit  `json:"references"`
+	// Annotations : liste complète à écrire. Nil = ne pas toucher ; liste vide =
+	// retirer la clé.
+	Annotations *[]Annotation `json:"annotations,omitempty"`
 }
 
 // RefEdit est une référence à écrire. Orig est sa position dans la liste
@@ -153,7 +156,7 @@ var (
 	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "photos", "illustrations", "routes"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line"}
 	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
-	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references"}
+	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references", "annotations"}
 	illKeyOrder    = []string{"file", "caption", "credit"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}
@@ -746,6 +749,11 @@ func applyPhotos(root *yaml.Node, photos []PhotoEdit) error {
 		}
 		if err := applyReferences(pn, pe.References); err != nil {
 			return fmt.Errorf("photo %q : %w", pe.ID, err)
+		}
+		if pe.Annotations != nil {
+			if err := setAnnotations(pn, *pe.Annotations, photoKeyOrder); err != nil {
+				return fmt.Errorf("photo %q : %w", pe.ID, err)
+			}
 		}
 	}
 	return nil

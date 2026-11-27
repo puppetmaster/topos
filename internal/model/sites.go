@@ -114,6 +114,11 @@ func applySite(topoDir, siteDir string, root *yaml.Node, e SiteEdit) error {
 	pm := subMap(root, "panorama", siteKeyOrder)
 	setStr(pm, "image", img, false, []string{"image", "caption"})
 	setStr(pm, "caption", strings.TrimSpace(e.Panorama.Caption), true, []string{"image", "caption"})
+	if e.Panorama.Annotations != nil { // nil : annotations non touchées
+		if err := setAnnotations(pm, e.Panorama.Annotations, []string{"image", "caption", "annotations"}); err != nil {
+			return invalid(fmt.Errorf("panorama : %w", err))
+		}
+	}
 	return nil
 }
 

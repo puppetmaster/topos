@@ -27,6 +27,18 @@ let layout = new Map(), layoutSig = '';
 
 let inflight = false, queued = false;
 
+// annotations libres de la photo courante (outil Annoter) : contrôleur partagé (annot.js)
+let AN = null;
+const annotList = () => { const p = photo(); if (!p.annotations) p.annotations = []; return p.annotations; };
+const annotAsk = async (title, value) => { const r = await dialog({ title, confirm: 'Poser', fields: [{ label: 'Texte', value, maxlength: ANNOT_TEXT_MAX }], valid: v => !!v[0].trim() }); return r ? r[0] : null; };
+const annotC = () => AN || (AN = annotController({
+  list: annotList,
+  commit: () => pushHistory(),
+  changed: full => { renderSvg(); if (full) syncMode(); else updateHint(); AS.touch(); },
+  norm: ev => toNorm(ev),
+  ask: annotAsk,
+}));
+
 
 // les références reçues du serveur reçoivent un identifiant local (rid) ; S.refOrig garde leur position dans le YAML
 function wrapPhotos(photos) {
@@ -79,6 +91,7 @@ const photoPayload = p => ({
   caption: p.caption || '', credit: p.credit || '', no_title: !!p.no_title,
   overlay: p.overlay || 'full',
   text_scale: tscale(p),
+  annotations: annotClean(p.annotations),
   references: p.references.map(r => ({
     orig: S.refOrig.has(r.rid) ? S.refOrig.get(r.rid) : -1,
     file: r.file, label: r.label, opacity: r.opacity, transform: r.transform,
@@ -194,7 +207,7 @@ function restore(js) {
   S.refKey = null;
   S.sel = S.routes.some(r => r.id === d.sel) ? d.sel : null;
   if (!S.routes.some(r => (r.pitches || []).some(p => p.pid === S.pitchSel))) S.pitchSel = null;
-  S.selPt = null; S.hoverPt = null; S.magnet = null; closeTool();
+  S.selPt = null; S.hoverPt = null; S.magnet = null; closeTool(); if (AN) AN.reset();
   if (!photo()) { S.photoId = S.photos[0] ? S.photos[0].id : null; S.refSel = null; S.align = false; S.calib = null; loadPhoto(); } else renderPhotoSel();
   renderAll();
 }

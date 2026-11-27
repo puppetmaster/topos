@@ -209,6 +209,63 @@
   })
 }
 
+// Annotations libres (internal/render/annot.go) sur une image w × h : layer
+// "shapes" (tracés, zones : sous les voies) ou "marks" (textes, pictogrammes :
+// au-dessus). Épaisseurs proportionnelles à l'image, comme les tracés.
+#let annot-red = rgb("#d40000")
+#let annot-hatch = tiling(size: (4.2pt, 4.2pt), place(top + left,
+  line(start: (0%, 100%), end: (100%, 0%), stroke: 1.5pt + annot-red.transparentize(40%))))
+#let picto-img(id, d) = {
+  let svg = data.at("pictos", default: (:)).at(id, default: none)
+  if svg == none { box(width: d, height: d) } else { image(bytes(svg), format: "svg", width: d, height: d) }
+}
+#let draw-annots(list, w, h, layer) = {
+  if list == none or list.len() == 0 { return }
+  let pt(x, y) = (x * w, y * h)
+  let lw = calc.max(1.2pt, calc.min(2.6pt * k * (w / cw), 3pt))
+  for a in list {
+    if layer == "shapes" and a.kind == "path" {
+      let cv(stroke) = place(top + left, curve(stroke: stroke, curve.move(pt(..a.start)),
+        ..a.segs.map(s => curve.cubic(pt(s.at(0), s.at(1)), pt(s.at(2), s.at(3)), pt(s.at(4), s.at(5))))))
+      let st = a.at("style", default: "sentier")
+      let (col, th, dash) = if st == "fleche" { (rgb("#111111"), lw * 1.15, none) } else if st == "limite" { (annot-red, lw * 1.15, (array: (lw * 3.6, lw * 2), phase: 0pt)) } else { (rgb("#7a4a12"), lw, (array: (lw * 2.6, lw * 2), phase: 0pt)) }
+      cv((paint: white.transparentize(15%), thickness: th * 2.1, cap: "round", join: "round"))
+      cv((paint: col, thickness: th, cap: "round", join: "round", dash: dash))
+      let ar = a.at("arrow", default: none)
+      if ar != none {
+        place(top + left, polygon(fill: col, stroke: (paint: white, thickness: lw * 0.6, join: "round"), ..ar.map(q => pt(..q))))
+      }
+    } else if layer == "shapes" and a.kind == "zone" {
+      let pts = a.poly.map(q => pt(..q))
+      place(top + left, polygon(fill: none, stroke: (paint: white.transparentize(20%), thickness: lw * 1.8, join: "round"), ..pts))
+      place(top + left, polygon(fill: annot-hatch, stroke: (paint: annot-red, thickness: lw * 0.9, join: "round", dash: (array: (lw * 3, lw * 1.8), phase: 0pt)), ..pts))
+    } else if layer == "marks" and a.kind == "picto" {
+      let d = calc.max(4.2mm * k, w * 0.045) * a.size
+      place(top + left, dx: a.at.at(0) * w - d / 2, dy: a.at.at(1) * h - d / 2, picto-img(a.picto, d))
+    } else if layer == "marks" and a.kind == "text" {
+      let sz = calc.max(5.6pt * k, calc.min(w * 0.0175, 10.5pt * k)) * a.size
+      let b = box(fill: white.transparentize(8%), inset: (x: 0.45em, y: 0.22em), radius: 0.35em,
+        text(font: f-title, weight: "bold", size: sz, fill: rgb("#111111"), a.text))
+      let m = measure(b)
+      place(top + left, dx: a.at.at(0) * w - m.width / 2, dy: a.at.at(1) * h - m.height / 2, b)
+    }
+  }
+}
+// Légende des annotations : un pictogramme par type, chaque zone (motif, période).
+#let annot-legend-items(lg, d) = lg.map(e => box(baseline: 25%, if e.kind == "zone" {
+    box(width: d, height: d, rect(width: d, height: d, fill: annot-hatch, stroke: (paint: annot-red, thickness: 0.6pt, dash: (array: (1.6pt, 1pt), phase: 0pt))))
+  } else { picto-img(e.picto, d) }) + h(1mm) + text(weight: "bold", e.label) + if e.at("detail", default: "") != "" { [ : ] + e.detail })
+#let annot-legend(lg) = if lg != none and lg.len() > 0 {
+  align(center, block(width: cw, text(size: 6.8pt * k, fill: c-muted, annot-legend-items(lg, 3.6mm * k).join(h(3.5mm)))))
+}
+// Panorama w de large, arrondi, avec ses annotations.
+#let pano-box(pano, w) = box(width: w, radius: 4.5mm * k, clip: true, {
+  image(pano.file, width: w)
+  let hh = w * pano.h / pano.w
+  let an = pano.at("annots", default: ())
+  if an.len() > 0 { place(top + left, box(width: w, height: hh, { draw-annots(an, w, hh, "shapes"); draw-annots(an, w, hh, "marks") })) }
+})
+
 // Photo arrondie avec tracés : contour blanc sous le trait coloré, relais
 // (symbole selon leur type), pastille numérotée au pied de chaque ligne.
 #let draw-photo(ph, w, h, title: none) = {
@@ -222,6 +279,7 @@
   let lw = calc.max(1.8pt, calc.min(lw, 3.3pt))
   box(width: w, height: h, radius: 4.5mm * k, clip: true, {
     image(ph.file, width: w, height: h)
+    draw-annots(ph.at("annots", default: ()), w, h, "shapes")
     // overlay : full (tout) | badges (pastilles seules) | none (photo nue) ;
     // absent = full (anciens data.json)
     let ov = ph.at("overlay", default: "full")
@@ -361,6 +419,7 @@
         place(top + left, dx: dx, dy: dy, no-entry(wd, ring: true))
       }
     } }
+    draw-annots(ph.at("annots", default: ()), w, h, "marks")
     if title != none {
       place(top + center, dy: 3mm * k,
         text(font: f-title, weight: "bold", size: 26pt * k, fill: black, stroke: 0.9pt + white, title))
@@ -387,19 +446,21 @@
 }
 
 // Légende des types de relais utilisés sur la photo (absente : rien).
+#let has-legend(p) = p.at("legend", default: ()).len() + p.at("annot_legend", default: ()).len() > 0
 #let photo-legend(p) = {
   let lg = p.at("legend", default: ())
-  if lg.len() > 0 {
-    let d = 3.6mm * k
-    align(center, block(width: cw, text(size: 6.8pt * k, fill: c-muted,
-      lg.map(e => box(baseline: 25%, if e.type == "halo" { halo-sample(d) } else { relay-symbol(e.type, d) }) + h(if e.type == "halo" { 2mm } else { 1mm }) + e.label).join(h(3.5mm)))))
+  let d = 3.6mm * k
+  let items = lg.map(e => box(baseline: 25%, if e.type == "halo" { halo-sample(d) } else { relay-symbol(e.type, d) }) + h(if e.type == "halo" { 2mm } else { 1mm }) + e.label)
+  items += annot-legend-items(p.at("annot_legend", default: ()), d)
+  if items.len() > 0 {
+    align(center, block(width: cw, text(size: 6.8pt * k, fill: c-muted, items.join(h(3.5mm)))))
   }
 }
 // Hauteur réservée par la légende (0 sans légende), à lire dans un contexte.
-#let legend-h(p) = if p.at("legend", default: ()).len() > 0 { measure(photo-legend(p)).height + 1.5mm } else { 0pt }
+#let legend-h(p) = if has-legend(p) { measure(photo-legend(p)).height + 1.5mm } else { 0pt }
 
 #let photo-caption(p) = {
-  if p.at("legend", default: ()).len() > 0 { v(1.5mm); photo-legend(p) }
+  if has-legend(p) { v(1.5mm); photo-legend(p) }
   if p.caption != "" or p.credit != "" {
     v(1.2mm)
     align(right, text(size: 7pt * k, style: "italic", fill: c-muted)[#md(p.caption)#if p.caption != "" and p.credit != "" [ — ]#if p.credit != "" [#L.photo : #p.credit]])
@@ -571,9 +632,10 @@
   }
   head
   if data.panorama != none {
-    let used = measure(block(width: cw, head)).height + measure(block(width: cw, openers)).height + 12mm
+    let used = measure(block(width: cw, head)).height + measure(block(width: cw, openers)).height + 12mm + measure(block(width: cw, annot-legend(data.panorama.at("annot_legend", default: ())))).height
     let w = calc.min(cw, (ch - used) * data.panorama.w / data.panorama.h)
-    align(center, box(width: w, radius: 4.5mm * k, clip: true, image(data.panorama.file, width: w)))
+    align(center, pano-box(data.panorama, w))
+    if data.panorama.at("annot_legend", default: ()).len() > 0 { v(1mm); annot-legend(data.panorama.annot_legend) }
     if data.panorama.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))) }
   }
   openers
@@ -854,7 +916,10 @@
       ..site-sectors(st).map(sec => sector-row(sec, pad: 0pt)))
   }
   let pano = st.panorama
-  let cap = if pano != none and pano.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(pano.caption))) }
+  let cap = if pano != none and (pano.caption != "" or pano.at("annot_legend", default: ()).len() > 0) {
+    if pano.at("annot_legend", default: ()).len() > 0 { v(1mm); annot-legend(pano.annot_legend) }
+    if pano.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(pano.caption))) }
+  }
   let fixed = measure(block(width: cw, head)).height + measure(block(width: cw, table)).height
   if pano != none and fixed + 50mm <= ch {
     // le panorama prend exactement la hauteur laissée par l'en-tête et la table : page pleine
@@ -864,7 +929,7 @@
         let w = calc.min(cw, room * pano.w / pano.h)
         if w > 40mm {
           v(1.5mm)
-          align(center, box(width: w, radius: 4.5mm * k, clip: true, image(pano.file, width: w)))
+          align(center, pano-box(pano, w))
           cap
         }
       }),

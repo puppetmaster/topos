@@ -953,3 +953,26 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
 
 /* construction du PDF complet à la demande */
 .pdfbusy { position: fixed; left: 16px; bottom: 16px; z-index: 60; display: flex; align-items: center; gap: .6rem; padding: .6rem .9rem; border-radius: 8px; background: var(--surface); color: var(--fg); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: .9rem; }
+
+/* ----- annotations libres (outil Annoter, éditeur de panorama) ----- */
+#stage.m-annot { cursor: crosshair; }
+#ov .annots [data-an], .anstage .annots [data-an] { pointer-events: all; cursor: move; }
+#ov .annots .an-hit, .anstage .annots .an-hit { pointer-events: stroke; }
+#ov .annots text[data-an] { pointer-events: all; }
+#ov .an-pt, .anstage .an-pt { pointer-events: all; cursor: move; }
+.annotbar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.annotbar .seg { display: inline-flex; }
+.annotbar .seg .btn { border-radius: 0; }
+.annotbar .seg .btn:first-child { border-radius: var(--r, 6px) 0 0 var(--r, 6px); }
+.annotbar .seg .btn:last-child { border-radius: 0 var(--r, 6px) var(--r, 6px) 0; }
+.annotbar input[type="text"] { width: 13em; }
+.annotbar .annotsize { display: inline-flex; align-items: center; gap: 4px; font-size: .85em; }
+.annotbar .annotsize input { width: 6em; }
+/* éditeur de panorama : image ajustée à la boîte, calque SVG en pixels de l'image */
+.anstage { position: relative; user-select: none; touch-action: none; cursor: crosshair; line-height: 0; }
+.anstage img { width: 100%; height: auto; display: block; border-radius: 6px; }
+.anstage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.anstage text { font-weight: 700; }
+.modal .box.annotdlg { max-width: min(1400px, 96vw); width: 96vw; }
+.annotdlg .annotbarwrap { margin-bottom: var(--s2); }
+.annotdlg .anstage { max-height: 70vh; }

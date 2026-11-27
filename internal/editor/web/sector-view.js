@@ -44,7 +44,7 @@ function zoomBy(f) { const r = el.stage.getBoundingClientRect(); zoomAt(f, r.wid
 
 
 function setPhoto(id) {
-  closeTool(); S.magnet = null;
+  closeTool(); S.magnet = null; if (AN) { AN.finish(); AN.reset(); }
   S.photoId = id;
   S.refSel = null; S.align = false; S.calib = null;
   const r = selRoute();

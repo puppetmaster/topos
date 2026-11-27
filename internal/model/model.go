@@ -206,6 +206,9 @@ func (st *Site) NumRoutes() int {
 type Panorama struct {
 	Image   string `yaml:"image"`
 	Caption string `yaml:"caption,omitempty"`
+	// Annotations : tracés libres, textes, pictogrammes et zones dessinés sur le
+	// panorama. Dans une édition (SiteEdit, TopoEdit) : nil = ne pas toucher.
+	Annotations []Annotation `yaml:"annotations,omitempty"`
 
 	Abs string `yaml:"-"` // chemin absolu, confiné au topo
 }
@@ -263,6 +266,9 @@ type Photo struct {
 	// References : images de calque (tracés d'un autre ouvreur…), réservées à
 	// l'éditeur. Jamais utilisées par le PDF ni par le site.
 	References []Reference `yaml:"references,omitempty"`
+	// Annotations : tracés libres (sentiers…), textes, pictogrammes et zones,
+	// dessinés sur la photo par le PDF et le site, quel que soit l'overlay.
+	Annotations []Annotation `yaml:"annotations,omitempty"`
 
 	Abs    string `yaml:"-"` // chemin absolu
 	Width  int    `yaml:"-"`

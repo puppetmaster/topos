@@ -175,6 +175,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       license: m.license || '',
       cover: m.cover || '', coverURL: m.cover_url || '', coverTitle: m.cover_title,
       panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
+      panoAnnots: m.panorama ? m.panorama.annotations || [] : [],
       lat: m.location ? String(m.location.lat) : '', lon: m.location ? String(m.location.lon) : '',
       parking: geoText(m.parking), foot: geoText(m.foot),
       pdfPaper: m.pdf.paper, pdfOri: m.pdf.orientation,
@@ -188,7 +189,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       ...(meta.multi ? {} : { parking: geoBody(f.parking), foot: geoBody(f.foot) }), // à plusieurs sites : propres à chaque site
       title: f.title, subtitle: f.subtitle, date: f.date, lang: f.lang, grading: f.grading, license: f.license,
       cover: f.cover, cover_title: f.coverTitle,
-      panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption } : null,
+      panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
       authors: f.authors.map(a => ({ orig: a.orig, role: a.role, names: splitNames(a.names) })),
       pdf: { paper: f.pdfPaper, orientation: f.pdfOri },
@@ -384,10 +385,11 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
             h('button', { class: 'btn sm', onclick: async () => {
               const r = await pickImage(kind, F[pathKey]);
               if (r === null) return;
-              if (r === 'none') { F[pathKey] = ''; F[urlKey] = ''; if (kind === 'panorama') F.panoCaption = ''; } else { F[pathKey] = r.path; F[urlKey] = r.url; }
+              if (r === 'none') { F[pathKey] = ''; F[urlKey] = ''; if (kind === 'panorama') { F.panoCaption = ''; F.panoAnnots = []; } } else { F[pathKey] = r.path; F[urlKey] = r.url; }
               changed(true); el.images.update();
             } }, has ? 'Changer…' : 'Choisir…'),
-            has ? h('button', { class: 'btn sm danger', onclick: () => { F[pathKey] = ''; F[urlKey] = ''; if (kind === 'panorama') F.panoCaption = ''; changed(true); el.images.update(); } }, 'Aucune') : null)));
+            has && kind === 'panorama' && F[urlKey] ? annotPanoramaButton(F[urlKey], F.panoAnnots, l => { F.panoAnnots = l; changed(true); el.images.update(); }) : null,
+            has ? h('button', { class: 'btn sm danger', onclick: () => { F[pathKey] = ''; F[urlKey] = ''; if (kind === 'panorama') { F.panoCaption = ''; F.panoAnnots = []; } changed(true); el.images.update(); } }, 'Aucune') : null)));
     });
   }
   // Plusieurs sites (ou bibliothèque) : la position et le panorama d'un site se règlent sur sa page ; le panorama d'ici est celui du topo entier.

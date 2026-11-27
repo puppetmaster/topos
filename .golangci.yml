@@ -45,6 +45,6 @@ linters:
       - path: internal/render/site/offline\.go
         linters: [gosec]
         text: "G115" # composantes d'une couleur #rrggbb déjà bornées
-      - path: internal/render/site/site\.go
+      - path: internal/render/site/(site|annot)\.go
         linters: [gosec]
         text: "G203" # template.HTML : contenu échappé ou assaini juste avant

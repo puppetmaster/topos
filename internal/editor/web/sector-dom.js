@@ -39,6 +39,7 @@ const TOOLS = [
   { id: 'select', label: 'Sélection', key: 'S', tip: 'choisir une voie, déplacer un point, une pastille ou une cotation', ico: () => [sv('path', { d: 'M3.5 2.5l8 4.6-3.6 1-1.8 3.4z' })] },
   { id: 'draw', label: 'Tracer', key: 'T', tip: 'poser les points d\'une voie, du pied au sommet', ico: () => [sv('path', { d: 'M2.5 13.5C4 8 6.5 11 8 7s3.5-3 5.5-4.5' }), sv('circle', { cx: 2.8, cy: 13.2, r: 1.4, fill: 'currentColor', stroke: 'none' })] },
   { id: 'belay', label: 'Relais', key: 'R', tip: 'mettre ou retirer un relais sur un point du tracé', ico: () => [sv('circle', { cx: 8, cy: 8, r: 5 }), sv('circle', { cx: 8, cy: 8, r: 1.8, fill: 'currentColor', stroke: 'none' })] },
+  { id: 'annot', label: 'Annoter', key: 'D', tip: 'chemins, textes, pictogrammes et zones interdites, hors des voies', ico: () => [sv('path', { d: 'M2.5 13.5l2-1 7-7-1-1-7 7z' }), sv('path', { d: 'M9.5 2.5l3 3M2.5 2.8h3M2.5 5.2h2' })] },
   { id: 'erase', label: 'Gomme', key: 'E', tip: 'retirer un point du tracé', ico: () => [sv('path', { d: 'M9.5 2.8l4 4-6 6H4.6L2.6 10.3z' }), sv('path', { d: 'M6 6.2l4 4M8 13.2h6' })] },
 ];
 

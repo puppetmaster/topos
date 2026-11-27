@@ -58,6 +58,28 @@ type panoJSON struct {
 	Image   string `json:"image"`
 	Caption string `json:"caption"`
 	URL     string `json:"url,omitempty"`
+	// Annotations : annotations libres du panorama ; absent d'une requête = inchangées.
+	Annotations *[]model.Annotation `json:"annotations,omitempty"`
+}
+
+// panoAnnots : annotations d'un panorama pour une réponse (jamais nil).
+func panoAnnots(p *model.Panorama) *[]model.Annotation {
+	l := []model.Annotation{}
+	if p != nil && p.Annotations != nil {
+		l = p.Annotations
+	}
+	return &l
+}
+
+// annotsFrom : annotations d'une requête (nil = inchangées).
+func annotsFrom(p *panoJSON) []model.Annotation {
+	if p == nil || p.Annotations == nil {
+		return nil
+	}
+	if *p.Annotations == nil {
+		return []model.Annotation{}
+	}
+	return *p.Annotations
 }
 
 type pdfJSON struct {
@@ -130,7 +152,7 @@ func (s *scope) topoMeta() (map[string]any, error) {
 		if rel, err := s.relTopo(p.Abs); err == nil {
 			img = rel // relatif au topo, comme les images proposées par /api/images
 		}
-		m["panorama"] = panoJSON{Image: img, Caption: p.Caption, URL: s.mediaURL(p.Abs)}
+		m["panorama"] = panoJSON{Image: img, Caption: p.Caption, URL: s.mediaURL(p.Abs), Annotations: panoAnnots(p)}
 	}
 	m["location"], m["parking"], m["foot"] = nil, nil, nil
 	if l := loc; l != nil {
@@ -227,7 +249,7 @@ func (s *scope) splitTopoEdit(t *model.Topo, req *topoSaveRequest) (model.TopoEd
 			if err != nil {
 				return te, nil, nil, badReqf("panorama : chemin d'image invalide")
 			}
-			se.Panorama = &model.Panorama{Image: filepath.ToSlash(rel), Caption: p.Caption}
+			se.Panorama = &model.Panorama{Image: filepath.ToSlash(rel), Caption: p.Caption, Annotations: p.Annotations}
 		}
 		te.Location, te.Panorama = nil, nil
 		te.Parking, te.Foot, te.ParkingSet, te.FootSet = nil, nil, false, false
@@ -254,7 +276,7 @@ func topoEditFrom(req *topoSaveRequest) model.TopoEdit {
 		License: req.License, PDFPaper: req.PDF.Paper, PDFOrientation: req.PDF.Orientation,
 	}
 	if p := req.Panorama; p != nil {
-		e.Panorama = &model.Panorama{Image: p.Image, Caption: p.Caption}
+		e.Panorama = &model.Panorama{Image: p.Image, Caption: p.Caption, Annotations: annotsFrom(p)}
 	}
 	if l := req.Location; l != nil {
 		e.Location = &model.Location{Lat: l.Lat, Lon: l.Lon}

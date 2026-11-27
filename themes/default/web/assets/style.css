@@ -323,3 +323,22 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .6
 .pitches tr.pitch.is-pitch { background: color-mix(in srgb, var(--c) 18%, transparent); }
 .pitches tr.pitch:focus-visible { outline: 3px solid var(--link); outline-offset: -2px; }
 .pitches tr.pitch[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--c); }
+
+/* ----- annotations libres (sentiers, textes, pictogrammes, zones) ----- */
+.pano-wrap { position: relative; container-type: inline-size; }
+.pano-wrap img { display: block; }
+.annot-path path, .annot-zone path { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.annot-path .ap-halo { stroke: #fff; stroke-width: 7px; stroke-opacity: .85; }
+.annot-path .ap { stroke-width: 3.5px; }
+.annot-path.s-sentier .ap { stroke: #7a4a12; stroke-dasharray: 9 7; }
+.annot-path.s-fleche .ap { stroke: #111; stroke-width: 4px; }
+.annot-path.s-fleche .ap-halo { stroke-width: 8px; }
+.annot-path .ap-arrow { fill: #111; stroke: #fff; stroke-width: 2.5px; paint-order: stroke fill; }
+.annot-path.s-limite .ap { stroke: #d40000; stroke-width: 4px; stroke-dasharray: 14 8; }
+.annot-zone .az-halo { stroke: #fff; stroke-width: 6px; stroke-opacity: .8; }
+.annot-zone .az { fill: url(#annot-hatch); stroke: #d40000; stroke-width: 3px; stroke-dasharray: 10 6; }
+.annot-picto { position: absolute; width: calc(max(18px, 4.5cqw) * var(--s, 1)); aspect-ratio: 1; transform: translate(-50%, -50%); overflow: visible; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .45)); pointer-events: auto; }
+.annot-text { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; padding: .12em .45em; border-radius: .35em; background: rgb(255 255 255 / .9); color: #111; font: 600 calc(clamp(.65rem, 1.75cqw, 1.2rem) * var(--s, 1))/1.15 var(--font-title); box-shadow: 0 1px 2px rgb(0 0 0 / .35); pointer-events: none; }
+.annot-legend { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; margin: .5rem 0 0; padding: 0; font-size: .9rem; }
+.annot-legend li { display: flex; align-items: center; gap: .4rem; }
+.annot-sym { width: 1.3rem; height: 1.3rem; flex: none; }

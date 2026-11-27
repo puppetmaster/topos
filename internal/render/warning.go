@@ -18,6 +18,8 @@ const (
 	ScopeSite   = "site"
 	ScopeSector = "sector"
 	ScopeRoute  = "route"
+	// ScopeZone : zone hachurée d'une photo (annotation zone avec motif ou période).
+	ScopeZone = "zone"
 )
 
 // WarningText normalise un `warning` (espaces de bord retirés) ; vide = aucun.
@@ -36,6 +38,9 @@ type WarningItem struct {
 // Prefix renvoie « Voie 11 » ou « Voies 11, 12 » pour un avertissement de voie
 // (texte brut, à échapper par l'appelant), vide pour un site ou un secteur.
 func (w WarningItem) Prefix(lang string) string {
+	if w.Scope == ScopeZone {
+		return WarningLabels(lang)["zone"]
+	}
 	if w.Scope != ScopeRoute || len(w.Nums) == 0 {
 		return ""
 	}
@@ -51,9 +56,9 @@ func (w WarningItem) Prefix(lang string) string {
 // avec le symbole (le sens du bandeau ne repose pas sur la couleur seule).
 func WarningLabels(lang string) map[string]string {
 	if lang == "fr" {
-		return map[string]string{"warning": "Attention", "route": "Voie", "routes": "Voies"}
+		return map[string]string{"warning": "Attention", "route": "Voie", "routes": "Voies", "zone": "Zone interdite"}
 	}
-	return map[string]string{"warning": "Warning", "route": "Route", "routes": "Routes"}
+	return map[string]string{"warning": "Warning", "route": "Route", "routes": "Routes", "zone": "No-climbing zone"}
 }
 
 // SiteWarnings renvoie l'avertissement du site seul (liste vide sans texte).
@@ -81,6 +86,12 @@ func SectorWarnings(st *model.Site, s *model.Sector) []WarningItem {
 		out = append(out, WarningItem{Scope: ScopeSector, Text: t})
 		seen[t] = true
 	}
+	for _, t := range sectorZoneTexts(s) {
+		if !seen["zone\x00"+t] {
+			out = append(out, WarningItem{Scope: ScopeZone, Text: t})
+			seen["zone\x00"+t] = true
+		}
+	}
 	idx := map[string]int{}
 	for _, r := range s.Routes {
 		t := WarningText(r.Warning)
@@ -93,6 +104,19 @@ func SectorWarnings(st *model.Site, s *model.Sector) []WarningItem {
 		}
 		idx[t] = len(out)
 		out = append(out, WarningItem{Scope: ScopeRoute, Text: t, Nums: []string{r.Num}})
+	}
+	return out
+}
+
+// sectorZoneTexts : motif et période des zones des photos du secteur.
+func sectorZoneTexts(s *model.Sector) []string {
+	var out []string
+	for i := range s.Photos {
+		for _, it := range AnnotLegend(AnnotLayout(s.Photos[i].Annotations, s.Photos[i].Aspect()), "fr") {
+			if it.Kind == model.AnnotZone && it.Detail != "" {
+				out = append(out, it.Detail)
+			}
+		}
 	}
 	return out
 }

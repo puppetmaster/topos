@@ -689,6 +689,33 @@ types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` :
   `corner` sinon), les relais de la partie reprise ne sont pas copiés, ceux de la voie courante sont renumérotés, la pastille
   est fixée à l'ancien pied si elle suivait le pied. L'aperçu demande la courbe à `/api/smooth`.
 
+### Annotations libres (`photos[].annotations`, `panorama.annotations`)
+
+Éléments dessinés hors des voies, sur une photo de secteur ou un panorama (topo ou site). Modèle :
+`internal/model/annot.go` (`Annotation`, `ValidateAnnotations`, écriture par `setAnnotations`) ; coordonnées
+normalisées comme les tracés.
+
+```yaml
+annotations:
+  - {kind: path, style: fleche, points: [[0.6, 0.8], [0.7, 0.7]]}   # style : sentier (défaut) | fleche | limite
+  - {kind: text, at: [0.2, 0.78], text: Accès par la vire, size: 1.5}
+  - {kind: picto, picto: interdit, at: [0.9, 0.3], text: arrêté préfectoral}
+  - {kind: zone, points: [[0.78, 0.15], [0.95, 0.12], [0.96, 0.55]], text: Nidification du faucon, period: 15 fév. – 30 juin}
+```
+
+- Tracés lissés comme les voies (Catmull-Rom centripète, `geom.SmoothAspect`) ; une flèche reçoit une pointe orientée
+  selon la tangente finale. Zone : polygone fermé, hachuré rouge, contour en tirets.
+- Pictogrammes : `internal/picto` (identifiants, libellés fr/en, SVG 24 × 24 dessinés pour le projet). Le site les pose
+  par `<use href="#pic-…">`, l'éditeur par `/_edit/pictos.svg`, le PDF lit le SVG de chacun dans `data.json` (`pictos`).
+- Géométrie et légende communes : `internal/render/annot.go` (`AnnotLayout`, `AnnotLegend`). Légende sous l'image :
+  un pictogramme par type utilisé (avec la précision du premier qui en a une), puis chaque zone (motif — période).
+- Une zone qui a un motif ou une période ajoute une ligne « Zone interdite : … » au bandeau d'avertissement du
+  secteur (`ScopeZone` dans `SectorWarnings`) ; le secteur est alors signalé comme les autres avertissements.
+- Dessinées quel que soit `overlay` ; tracés et zones sous les voies, textes et pictogrammes au-dessus.
+- Éditeur : outil « Annoter » (touche D) du secteur et bouton « Annoter… » du panorama (pages Site et Topo, boîte
+  modale), partagés par `annot.js` (`annotController`, `annotLayer`). Les annotations voyagent avec la photo
+  (`photos[].annotations`) ou le panorama (`panorama.annotations`, absent = inchangé) dans les enregistrements existants.
+
 ### Superposition (`photos[].overlay`)
 
 Pour une photo qui porte déjà des tracés peints, `overlay` règle ce que les rendus dessinent par-dessus

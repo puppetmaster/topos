@@ -108,14 +108,17 @@ type Page struct {
 	CoverTitle      bool
 	Panorama        *Image
 	PanoramaCaption template.HTML
-	Intro           template.HTML
-	Openers         []string
-	Authors         []model.Credit
-	LicenseURL      string
-	MapURL          string
-	Date            string
-	Sector          *SectorView // page de secteur
-	Prev, Next      *SectorView
+	// PanoramaAnnots, PanoramaSprite : annotations du panorama (nil / vide sans).
+	PanoramaAnnots *AnnotSet
+	PanoramaSprite template.HTML
+	Intro          template.HTML
+	Openers        []string
+	Authors        []model.Credit
+	LicenseURL     string
+	MapURL         string
+	Date           string
+	Sector         *SectorView // page de secteur
+	Prev, Next     *SectorView
 	// Multi : plusieurs sites (accueil en cartes de sites, <site>/index.html,
 	// <site>/<secteur>.html). Avec un seul site, rien de tout cela n'existe : le
 	// site généré est celui d'avant les sites (secteurs/<secteur>.html).
@@ -195,6 +198,8 @@ type SiteView struct {
 	MapURL               string
 	Panorama             *Image
 	PanoramaCaption      template.HTML
+	PanoramaAnnots       *AnnotSet
+	PanoramaSprite       template.HTML
 	Sectors              []*SectorView
 	// Banner : avertissement du site (page du site) ; Warn : un avertissement touche
 	// le site (le sien, un secteur ou une voie : sens interdit sur sa carte).
@@ -226,6 +231,8 @@ type SectorView struct {
 	// BelaySprite : <symbol> des types de relais utilisés dans le secteur
 	// (internal/belay), posés par <use href="#bel-…">.
 	BelaySprite template.HTML
+	// AnnotSprite : symboles des pictogrammes et motif des zones des photos.
+	AnnotSprite template.HTML
 	URL         string // relatif à la racine du site
 }
 
@@ -255,6 +262,8 @@ type PhotoView struct {
 	// Legend : types de relais utilisés sur la photo (hors overlay full : vide,
 	// les symboles n'étant pas affichés au repos).
 	Legend []LegendItem
+	// Annots : annotations libres de la photo (nil sans annotation).
+	Annots *AnnotSet
 }
 
 // LegendItem : un type de relais de la légende.
@@ -659,6 +668,8 @@ func (b *builder) build() (*Page, error) {
 		}
 		p.Panorama.Alt = pano.Caption
 		p.PanoramaCaption = mdInline(pano.Caption)
+		p.PanoramaAnnots = annotSet(pano.Annotations, imgAspect(p.Panorama), t.Lang)
+		p.PanoramaSprite = annotSprite(p.PanoramaAnnots)
 	}
 	unknown := p.Labels["unknown"]
 	for _, st := range t.Sites {
@@ -686,6 +697,8 @@ func (b *builder) build() (*Page, error) {
 			}
 			stv.Panorama.Alt = st.Panorama.Caption
 			stv.PanoramaCaption = mdInline(st.Panorama.Caption)
+			stv.PanoramaAnnots = annotSet(st.Panorama.Annotations, imgAspect(stv.Panorama), t.Lang)
+			stv.PanoramaSprite = annotSprite(stv.PanoramaAnnots)
 		}
 		if !p.Multi {
 			p.MapURL = stv.MapURL
@@ -731,6 +744,7 @@ func (b *builder) build() (*Page, error) {
 				sc := render.PhotoScales(rc.Theme, ph)
 				pv.GradeScale, pv.BadgeScale = sc.Grade, sc.Badge
 				pv.VBH = int(1000/ph.Aspect() + 0.5)
+				pv.Annots = annotSet(ph.Annotations, ph.Aspect(), t.Lang)
 				photoByID[ph.ID] = pv
 				sv.Photos = append(sv.Photos, pv)
 				if sv.Thumb == nil {
@@ -771,6 +785,11 @@ func (b *builder) build() (*Page, error) {
 			if len(ids) > 0 {
 				sv.BelaySprite = template.HTML(belay.Symbols(ids...)) // SVG constant de internal/belay
 			}
+			var sets []*AnnotSet
+			for _, pv := range sv.Photos {
+				sets = append(sets, pv.Annots)
+			}
+			sv.AnnotSprite = annotSprite(sets...)
 			for i, il := range s.Illustrations {
 				img, err := b.images(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
 				if err != nil {
@@ -1026,7 +1045,10 @@ func (b *builder) copyAssets(css string, multi bool) error {
 
 func loadTemplates(th *theme.Theme) (*template.Template, error) {
 	root := template.New("").Funcs(template.FuncMap{
-		"pct":  func(f float64) string { return fmt.Sprintf("%.3f", f) },
+		"pct": func(f float64) string { return fmt.Sprintf("%.3f", f) },
+		"pano": func(root string, img *Image, caption template.HTML, annots *AnnotSet, sprite template.HTML) panoView {
+			return panoView{Root: root, Img: img, Caption: caption, Annots: annots, Sprite: sprite}
+		},
 		"join": strings.Join,
 		"rel":  func(root, p string) string { return root + p },
 		"relset": func(root, set string) string {

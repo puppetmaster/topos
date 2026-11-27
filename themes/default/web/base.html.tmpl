@@ -57,3 +57,19 @@
     {{end}}
   </ul>
 </section>{{end}}
+
+{{define "annot-shapes"}}{{range .Shapes}}{{if eq .Kind "zone"}}<g class="annot-zone"><path class="az-halo" d="{{.Path}}"/><path class="az" d="{{.Path}}"/></g>{{else}}<g class="annot-path s-{{.Style}}"><path class="ap-halo" d="{{.Path}}"/><path class="ap" d="{{.Path}}"/>{{if .Arrow}}<path class="ap-arrow" d="{{.Arrow}}"/>{{end}}</g>{{end}}
+{{end}}{{end}}
+
+{{define "annot-marks"}}{{range .Marks}}{{if eq .Kind "picto"}}<svg class="annot-picto" style="left:{{pct .X}}%;top:{{pct .Y}}%;--s:{{.Size}}" role="img" aria-label="{{.Label}}" focusable="false"><title>{{.Label}}</title><use href="#pic-{{.Picto}}"/></svg>{{else}}<span class="annot-text" style="left:{{pct .X}}%;top:{{pct .Y}}%;--s:{{.Size}}">{{.Text}}</span>{{end}}
+{{end}}{{end}}
+
+{{define "annot-legend"}}{{if .Legend}}<ul class="annot-legend">{{range .Legend}}<li>{{if eq .Kind "zone"}}<svg class="annot-sym" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="2" width="20" height="20" fill="url(#annot-hatch)" stroke="#d40000" stroke-width="2" stroke-dasharray="4 2.5"/></svg>{{else}}<svg class="annot-sym" aria-hidden="true" focusable="false"><use href="#pic-{{.Picto}}"/></svg>{{end}}<span><strong>{{.Label}}</strong>{{if .Detail}} : {{.Detail}}{{end}}</span></li>{{end}}</ul>{{end}}{{end}}
+
+{{define "panorama"}}<figure class="panorama">
+    <div class="pano-wrap"><img src="{{rel .Root .Img.Src}}" srcset="{{relset .Root .Img.Srcset}}" sizes="(min-width: 1100px) 1100px, 100vw" width="{{.Img.W}}" height="{{.Img.H}}" alt="{{.Img.Alt}}" loading="lazy">{{with .Annots}}
+      <svg class="overlay" viewBox="0 0 {{.VBW}} {{.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">{{template "annot-shapes" .}}</svg>
+      {{template "annot-marks" .}}{{end}}</div>
+    {{with .Annots}}{{template "annot-legend" .}}{{end}}
+    {{if .Caption}}<figcaption>{{.Caption}}</figcaption>{{end}}
+  </figure>{{if .Sprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.Sprite}}</svg>{{end}}{{end}}

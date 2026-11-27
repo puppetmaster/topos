@@ -86,7 +86,7 @@ func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
 		if rel, err := s.relRoot(p.Abs); err == nil {
 			img = rel
 		}
-		v.Panorama = &panoJSON{Image: img, Caption: p.Caption, URL: s.mediaURL(p.Abs)}
+		v.Panorama = &panoJSON{Image: img, Caption: p.Caption, URL: s.mediaURL(p.Abs), Annotations: panoAnnots(p)}
 	}
 	for _, x := range st.Sectors {
 		v.Sectors = append(v.Sectors, sectorRef{st.Slug, x.Slug, x.Name})
@@ -201,7 +201,7 @@ func (s *scope) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEd
 		if err != nil {
 			return e, badReqf("panorama : chemin d'image invalide")
 		}
-		e.Panorama = &model.Panorama{Image: filepath.ToSlash(rel), Caption: p.Caption}
+		e.Panorama = &model.Panorama{Image: filepath.ToSlash(rel), Caption: p.Caption, Annotations: annotsFrom(p)}
 	} else if p != nil && p.Caption != "" {
 		e.Panorama = &model.Panorama{Caption: p.Caption} // refusé par la validation : légende sans image
 	}

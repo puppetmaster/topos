@@ -129,6 +129,8 @@ type photoJSON struct {
 	// multiplier par ceux du thème (/api/topo : text).
 	TextScale  model.TextScale `json:"text_scale"`
 	References []refJSON       `json:"references"`
+	// Annotations : tracés libres, textes, pictogrammes et zones de la photo.
+	Annotations []model.Annotation `json:"annotations"`
 }
 
 type sectorJSON struct {
@@ -369,7 +371,10 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	// fait maintenant : une écriture entre-temps associerait l'ancien contenu à une date neuve.
 	v.MTime = sec.MTime
 	for _, p := range sec.Photos {
-		pj := photoJSON{ID: p.ID, File: p.File, Caption: p.Caption, Credit: p.Credit, NoTitle: p.NoTitle, URL: s.mediaURL(p.Abs), W: p.Width, H: p.Height, Overlay: p.EffOverlay(), TextScale: p.TextScale.Eff(), References: []refJSON{}}
+		pj := photoJSON{ID: p.ID, File: p.File, Caption: p.Caption, Credit: p.Credit, NoTitle: p.NoTitle, URL: s.mediaURL(p.Abs), W: p.Width, H: p.Height, Overlay: p.EffOverlay(), TextScale: p.TextScale.Eff(), References: []refJSON{}, Annotations: p.Annotations}
+		if pj.Annotations == nil {
+			pj.Annotations = []model.Annotation{}
+		}
 		for _, ref := range p.References {
 			pj.References = append(pj.References, refJSON{
 				File: ref.File, Label: ref.Label, URL: s.mediaURL(ref.Abs), W: ref.Width, H: ref.Height,
@@ -450,6 +455,8 @@ type photoSaveJSON struct {
 	// TextScale : facteurs de taille du texte de la photo ; absent = inchangé.
 	TextScale  *model.TextScale `json:"text_scale"`
 	References []refSaveJSON    `json:"references"`
+	// Annotations : liste complète ; absent = inchangé.
+	Annotations *[]model.Annotation `json:"annotations"`
 }
 
 type saveRequest struct {
@@ -538,6 +545,12 @@ func (s *scope) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mod
 			}
 			ts := *pj.TextScale
 			pe.TextScale = &ts
+		}
+		if pj.Annotations != nil {
+			if err := model.ValidateAnnotations(*pj.Annotations); err != nil {
+				return nil, fmt.Errorf("photo %q : %w", pj.ID, err)
+			}
+			pe.Annotations = pj.Annotations
 		}
 		for i, rj := range pj.References {
 			where := fmt.Sprintf("photo %q, référence %d", pj.ID, i+1)
