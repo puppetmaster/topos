@@ -648,3 +648,11 @@ func TestEditorFontsServed(t *testing.T) {
 		t.Errorf("pictogrammes : %d", pictos.Code)
 	}
 }
+
+func TestEditorAbout(t *testing.T) {
+	s, _ := newTestServer(t)
+	w := do(s, "GET", "/_edit/about.json", nil, "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"source":"`+SourceURL+`"`) || !strings.Contains(w.Body.String(), `"version":"dev"`) {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}

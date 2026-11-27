@@ -36,6 +36,10 @@ import (
 var webFS embed.FS
 
 // Options configure le serveur.
+// SourceURL : code source de topo, proposé à tout utilisateur de l'éditeur (AGPL v3, article 13).
+// Une version modifiée mise à disposition par le réseau doit pointer vers SON code source.
+const SourceURL = "https://github.com/puppetmaster/topos"
+
 type Options struct {
 	// Dir : ce que l'éditeur ouvre. Une bibliothèque (library.yaml) ; un de ses topos
 	// ou sites (la bibliothèque s'ouvre alors sur celui-ci : voir EditPath) ; ou un
@@ -43,7 +47,9 @@ type Options struct {
 	Dir  string
 	Addr string // adresse d'écoute (défaut 127.0.0.1:8080)
 	PDF  bool   // reconstruire aussi le PDF (servi sur /topo.pdf, ou /<topo>/topo.pdf)
-	Logf func(format string, a ...any)
+	// Version : version de topo, affichée dans l'aide avec le lien vers le code source.
+	Version string
+	Logf    func(format string, a ...any)
 	// AllowExternalTheme autorise un thème situé hors du dossier du topo.
 	AllowExternalTheme bool
 	// AllowedHosts : noms d'hôte supplémentaires acceptés dans l'en-tête Host.
@@ -452,6 +458,14 @@ func (s *Server) Handler() http.Handler {
 	web, _ := fs.Sub(webFS, "web")
 	mux.HandleFunc("GET /_edit/belays.svg", handleBelaySprite)
 	mux.HandleFunc("GET /_edit/pictos.svg", handlePictoSprite)
+	mux.HandleFunc("GET /_edit/about.json", func(w http.ResponseWriter, r *http.Request) {
+		v := s.opts.Version
+		if v == "" {
+			v = "dev"
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		writeJSON(w, 200, map[string]string{"version": v, "source": SourceURL, "license": "AGPL-3.0-or-later"})
+	})
 	// polices de l'interface : les WOFF2 du thème embarqué (les mêmes que le site publié)
 	fonts, _ := fs.Sub(themes.FS, "default/web/assets/fonts")
 	mux.Handle("GET /_edit/fonts/", http.StripPrefix("/_edit/fonts/", editorCSP(http.FileServerFS(fonts))))
