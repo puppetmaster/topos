@@ -72,3 +72,29 @@ func heroArt(p *Page) []*Image {
 	}
 	return out
 }
+
+// placeIllustrations répartit les illustrations d'un secteur dans la grille des voies
+// (habillage) : la première ouvre la colonne de droite, les suivantes alternent de côté,
+// espacées le long de la liste ; chacune couvre 3 à 6 rangées selon sa forme (une
+// illustration haute en prend plus). Sur une colonne, elles s'intercalent toutes les
+// quelques voies.
+func placeIllustrations(ils []*IllustrationView, routes int) {
+	n := len(ils)
+	if n == 0 {
+		return
+	}
+	rows2 := (routes + 1) / 2 // rangées de cartes sur deux colonnes
+	step := max(rows2/n, 1)
+	next := 1 // première rangée libre après l'illustration précédente (jamais deux côte à côte)
+	for i, il := range ils {
+		ratio := 1.0
+		if il.Image.W > 0 {
+			ratio = float64(il.Image.H) / float64(il.Image.W)
+		}
+		il.Rows = min(max(int(ratio*3+1.5), 3), 6)
+		il.Col = 2 - i%2
+		il.Row = max(1+i*step, next)
+		next = il.Row + il.Rows + 1
+		il.MRow = 3 + i*max(routes/n, 3) + i // après la 3e voie, puis régulièrement
+	}
+}

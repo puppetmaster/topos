@@ -192,6 +192,10 @@ func denseTopo(t *testing.T) string {
 		if photo {
 			b.WriteString("photos:\n  - { id: main, file: ../images/p.jpg }\n")
 		}
+		if strings.HasPrefix(name, "Petit") || name == "Moyen" {
+			// illustration (portrait) : placée sous la photo ou à côté de la liste si la place le permet
+			b.WriteString("illustrations:\n  - { file: ../images/ill.jpg, caption: Illustration de test, credit: Testeur }\n")
+		}
 		b.WriteString("routes:\n")
 		for i := 1; i <= n; i++ {
 			fmt.Fprintf(&b, "  - num: %q\n    name: Voie %s %d\n    grade: %s\n    description: Belle ligne, pas clé au milieu.\n    openers: [Ouvreur %d]\n",
@@ -206,8 +210,8 @@ func denseTopo(t *testing.T) string {
 	files := map[string]string{
 		"topo.yaml":            "title: Topo dense\nauthors:\n  - { role: Auteur, names: [A. Grimpeur, B. Grimpeuse] }\n",
 		"sites/a/site.yaml":    "name: Alpha\ndescription: Grande falaise.\npanorama: { image: images/p.jpg, caption: Vue }\n",
-		"sites/a/images/p.jpg": "",
-		"sites/b/site.yaml":    "name: Bêta\n", "sites/b/images/p.jpg": "",
+		"sites/a/images/p.jpg": "", "sites/a/images/ill.jpg": "",
+		"sites/b/site.yaml": "name: Bêta\n", "sites/b/images/p.jpg": "",
 	}
 	for i, s := range []struct {
 		name  string

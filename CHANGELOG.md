@@ -12,6 +12,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Ajouté
 - Site : nouvel en-tête d'accueil (mosaïque des sites ou panorama, chiffres clés, boutons « Explorer » et PDF),
   palette « calcaire et ciel », motif de courbes de niveau, cartes avec titre sur la photo et plage de cotations.
+- Illustrations intégrées au texte, sans cadre : sur le site, chacune prend une case de plusieurs rangées dans la
+  grille des voies, que les cartes entourent (fond du dessin fondu dans la page en mode clair) ; dans le PDF, elle
+  ouvre la colonne de droite de la liste et les voies coulent autour, sinon elle se loge à côté de la liste ou sous
+  la photo, sinon sur sa page. Un petit secteur illustré a aussi droit à la photo et la liste sur une même page.
 
 ### Corrigé
 - Tracés et cotations de couleur claire (jaune, vert pomme, lilas, gris) : liseré foncé au lieu de blanc, sur le
