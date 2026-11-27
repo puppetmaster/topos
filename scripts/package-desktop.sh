@@ -141,6 +141,8 @@ windows)
   docs "$d"
   if command -v zip >/dev/null; then
     (cd "$work" && zip -qr "$out/$name.zip" "$name")
+  elif command -v 7z >/dev/null; then # runner Windows : chemins en « / » (zip standard)
+    (cd "$work" && 7z a -tzip -bso0 -bsp0 "$(cygpath -w "$out/$name.zip")" "$name")
   else
     powershell -NoProfile -Command "Compress-Archive -Path '$(cygpath -w "$d")' -DestinationPath '$(cygpath -w "$out/$name.zip")'"
   fi
