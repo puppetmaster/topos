@@ -52,6 +52,10 @@ jobs:
           cache-dependency-path: desktop/go.sum
       - name: Bibliothèques GTK 4 et WebKitGTK 6
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: go.mod et go.sum de desktop/ à jour
+        working-directory: desktop
+        run: |
+          go mod tidy -diff || { echo "::error::desktop/go.mod ou desktop/go.sum ne suit pas le module principal (cd desktop, puis go mod tidy)"; exit 1; }
       - name: Vet, tests, compilation
         working-directory: desktop
         run: |

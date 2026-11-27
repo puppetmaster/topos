@@ -11,9 +11,6 @@ const parseCoord = s => { s = s.trim().replace(',', '.'); return /^-?\d+(\.\d+)?
 // Séparateurs admis : virgule, point-virgule ou espace (virgule décimale comprise : « 47,0987 4,7763 »).
 // parseGeo : null si vide, { lat, lon } si valide, { err } sinon (message clair).
 const GEO_FORMAT = 'Format attendu : latitude, longitude (ex. 47.0987, 4.7763).';
-/** @type {EventListener | null} */
-let topoMTListener = null;
-
 function parseGeo(s) {
   s = (s || '').replace(/[°()[\]]/g, ' ').trim();
   if (s === '') return null;
@@ -203,9 +200,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   // clé de comparaison : tout ce qui s'écrit, introduction comprise (sans les positions des auteurs dans le fichier)
   const keyOf = f => JSON.stringify([bodyFrom(f), f.intro], (k, v) => (k === 'orig' ? undefined : v));
   // une autre écriture de topo.yaml depuis cette page (réglages de publication) : sa date devient la référence
-  if (topoMTListener) document.removeEventListener('topo-mtime', topoMTListener);
-  topoMTListener = ev => { const d = /** @type {CustomEvent} */ (ev).detail; if (d) mtime = d; };
-  document.addEventListener('topo-mtime', topoMTListener);
+  topoMTimeSink = d => { mtime = d; };
   function adopt(m) {
     meta = m; mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text;
     F = formFrom(m);

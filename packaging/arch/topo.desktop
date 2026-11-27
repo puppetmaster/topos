@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Topo
+Comment=Topos d'escalade : édition, PDF et site web
+Exec=topo-desktop %f
+Icon=topo
+Terminal=false
+Categories=Graphics;Office;

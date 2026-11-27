@@ -37,12 +37,13 @@ var icon []byte
 
 // desk : l'application, sa fenêtre et l'éditeur en cours (un dossier à la fois).
 type desk struct {
-	app  *application.App
-	win  *application.WebviewWindow
-	cfg  *config
-	mu   sync.Mutex
-	cur  *session
-	open sync.Mutex // une ouverture à la fois (dialogues, démarrage de l'éditeur)
+	app   *application.App
+	win   *application.WebviewWindow
+	cfg   *config
+	mu    sync.Mutex
+	cur   *session
+	stuck *session   // éditeur arrêté trop lentement (voir stop)
+	open  sync.Mutex // une ouverture à la fois (dialogues, démarrage de l'éditeur)
 }
 
 // session : l'éditeur d'un dossier ; stop l'arrête et attend la fin (dernière version
@@ -62,7 +63,7 @@ func main() {
 		Icon:        icon,
 		Assets:      application.AssetOptions{Handler: d.home()},
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
-		OnShutdown:  d.stop,
+		OnShutdown:  func() { _ = d.stop() },
 	})
 	d.app.Menu.Set(d.menu())
 	d.win = d.app.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -127,25 +128,51 @@ func (d *desk) current() *session {
 	return d.cur
 }
 
-// stop arrête l'éditeur en cours et attend qu'il ait fini (versions, caches).
-func (d *desk) stop() {
+// stop arrête l'éditeur en cours et attend qu'il ait fini (versions, caches). Au-delà de
+// 20 s, il renvoie le dossier de l'éditeur qui tourne encore : rouvrir ce dossier tout de
+// suite ferait écrire deux éditeurs dans les mêmes fichiers.
+func (d *desk) stop() (stillRunning string) {
 	d.mu.Lock()
 	s := d.cur
 	d.cur = nil
 	d.mu.Unlock()
 	if s == nil {
-		return
+		return ""
 	}
 	s.cancel()
 	select {
 	case <-s.done:
+		return ""
 	case <-time.After(20 * time.Second):
-		log.Printf("%s : arrêt de l'éditeur trop long, abandonné", s.dir)
+		log.Printf("%s : arrêt de l'éditeur trop long", s.dir)
+		d.mu.Lock()
+		d.stuck = s
+		d.mu.Unlock()
+		return s.dir
+	}
+}
+
+// busy : le dossier dir est encore tenu par un éditeur qui ne s'est pas arrêté à temps.
+func (d *desk) busy(dir string) bool {
+	d.mu.Lock()
+	s := d.stuck
+	d.mu.Unlock()
+	if s == nil || s.dir != dir {
+		return false
+	}
+	select {
+	case <-s.done:
+		d.mu.Lock()
+		d.stuck = nil
+		d.mu.Unlock()
+		return false
+	default:
+		return true
 	}
 }
 
 func (d *desk) goHome() {
-	d.stop()
+	_ = d.stop()
 	d.win.SetTitle("Topo")
 	d.win.SetURL("/")
 }
@@ -162,7 +189,9 @@ func (d *desk) openDir(dir string) error {
 	if !isTopoDir(abs) {
 		return fmt.Errorf("%s n'est ni un topo (topo.yaml) ni une bibliothèque (library.yaml)", abs)
 	}
-	d.stop()
+	if prev := d.stop(); prev == abs || d.busy(abs) {
+		return errors.New("l'éditeur précédent de ce dossier n'a pas fini de s'arrêter : réessayez dans un instant")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &session{dir: abs, cancel: cancel, done: make(chan error, 1)}
 	ready := make(chan string, 1)

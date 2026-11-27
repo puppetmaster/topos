@@ -63,6 +63,12 @@ const previewURL = p => location.protocol + '//' + location.hostname + ':' + (to
 
 // Application de bureau (WS.desktop) : la fenêtre n'a pas d'onglets ; les liens « nouvel onglet » et window.open
 // s'ouvrent dans le navigateur du système (POST /api/desktop/open, voir internal/editor/desktop_api.go).
+// Écriture de topo.yaml hors du formulaire de la page (réglages de publication) : la page ouverte qui suit la date
+// de topo.yaml (Informations, Apparence) la reçoit ici, sans quoi elle croirait à une modification extérieure.
+/** @type {((mtime: string) => void) | null} */
+let topoMTimeSink = null;
+document.addEventListener('topo-mtime', ev => { const d = /** @type {CustomEvent} */ (ev).detail; if (d && topoMTimeSink) topoMTimeSink(d); });
+
 const isDesktop = () => !!(WS && WS.desktop);
 function openExternal(url) {
   const abs = new URL(url, location.href).href;

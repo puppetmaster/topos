@@ -175,6 +175,13 @@ tasks:
     cmds:
       - scripts/package-desktop.sh {{.TARGET | shellQuote}} {{.PKG_VERSION | shellQuote}} {{.DIST}}
 
+  desktop:package:arch:
+    desc: "Paquet Arch Linux (commande topo et application de bureau ; makepkg ; VERSION=vX.Y.Z) -> dist/"
+    vars:
+      PKG_VERSION: '{{.VERSION | default "v0.0.0-dev"}}'
+    cmds:
+      - scripts/package-arch.sh {{.PKG_VERSION | shellQuote}} {{.DIST}}
+
   desktop:check:
     desc: "Vet, tests et vulnérabilités de l'application de bureau"
     dir: desktop

@@ -102,21 +102,28 @@ func Publish(ctx context.Context, siteDir string, o Options) (Result, error) {
 
 	ctx, cancel := context.WithTimeout(ctx, o.Timeout)
 	defer cancel()
+	var sshEnv []string
 	run := func(args ...string) (string, error) {
 		full := append([]string{"-c", "core.hooksPath=" + os.DevNull, "-c", "commit.gpgsign=false",
 			"-c", "user.name=" + o.AuthorName, "-c", "user.email=" + o.AuthorEmail}, args...)
 		cmd := exec.CommandContext(ctx, git, full...) //nolint:gosec // arguments contrôlés : adresse et branche validées, après « -- »
 		cmd.Dir = tmp
-		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "LC_ALL=C",
-			"GIT_CONFIG_NOSYSTEM=1")
-		if os.Getenv("GIT_SSH_COMMAND") == "" {
-			// pas d'invite de phrase de passe ni de question sur une clé d'hôte : un échec net
-			cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
-		}
+		// La configuration système de git est gardée : Git pour Windows et le git d'Apple y
+		// rangent le gestionnaire d'identifiants (credential.helper).
+		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "LC_ALL=C")
+		cmd.Env = append(cmd.Env, sshEnv...)
 		var out bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &out, &out
 		err := cmd.Run()
 		return strings.TrimSpace(out.String()), err
+	}
+	// SSH sans question (phrase de passe, clé d'hôte inconnue) : un échec net plutôt qu'une
+	// attente. Seulement si l'utilisateur n'a pas réglé lui-même la commande SSH (clé
+	// particulière, etc.) : la sienne est respectée.
+	if os.Getenv("GIT_SSH_COMMAND") == "" && os.Getenv("GIT_SSH") == "" {
+		if v, _ := run("config", "--get", "core.sshCommand"); v == "" {
+			sshEnv = []string{"GIT_SSH_COMMAND=ssh -o BatchMode=yes"}
+		}
 	}
 	steps := [][]string{
 		{"init", "-q", "-b", o.Branch},
@@ -212,6 +219,9 @@ func mask(out, url string) string {
 func pushError(out string) error {
 	l := strings.ToLower(out)
 	switch {
+	case strings.Contains(l, "host key verification failed"):
+		return fmt.Errorf("clé du serveur SSH inconnue de cette machine : connectez-vous une première fois "+
+			"dans un terminal (`ssh -T git@github.com`) pour l'accepter, ou utilisez l'adresse https du dépôt — %s", firstLine(out, nil))
 	case strings.Contains(l, "could not read username") || strings.Contains(l, "authentication failed") ||
 		strings.Contains(l, "permission denied") || strings.Contains(l, "403") || strings.Contains(l, "terminal prompts disabled"):
 		return fmt.Errorf("accès au dépôt refusé : git n'a pas d'identifiants pour ce dépôt sur cette machine "+

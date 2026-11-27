@@ -12,6 +12,10 @@ Typst est fourni dans chaque paquet : rien d'autre à installer pour le PDF.
   s'installe dans `~/.local`, sans droits d'administration, et apparaît dans le menu des applications. GTK 4 et
   WebKitGTK 6 doivent être présents : `libgtk-4-1 libwebkitgtk-6.0-4` (Debian, Ubuntu 24.04 et plus récents),
   `gtk4 webkitgtk6.0` (Fedora), `gtk4 webkitgtk-6.0` (Arch).
+- **Arch Linux** (`topos-<version>-1-x86_64.pkg.tar.zst`) : `sudo pacman -U topos-*.pkg.tar.zst`. Le paquet
+  installe la commande `topo` et l'application (menu des applications, ou `topo-desktop`). Typst, GTK 4 et
+  WebKitGTK 6 viennent des paquets d'Arch. Pour le construire soi-même : `task desktop:package:arch`
+  (`packaging/arch/PKGBUILD`).
 - **macOS** (`Topo-<version>-macos-arm64.zip` pour Apple Silicon, `-x86_64` pour Intel) : décompresser et glisser
   `Topo.app` dans Applications. L'application n'est pas notarisée par Apple : au premier lancement, clic droit
   sur Topo › Ouvrir, puis Ouvrir (ou Réglages Système › Confidentialité et sécurité › « Ouvrir quand même »).
@@ -73,7 +77,7 @@ task desktop:check     # vet, tests, vulnérabilités
 `scripts/package-desktop.sh <cible> <version> <sortie>` construit le paquet d'un système. Le workflow
 `desktop-release.yml` le lance sur chaque système à la pose d'un tag, puis joint les paquets à la release.
 Lancé à la main depuis l'onglet Actions, il ne produit que des artefacts d'essai. En local : `task desktop:package`
-(Linux). Typst vient de sa release officielle (`scripts/fetch-typst.sh`), et chaque archive est vérifiée par son
+(Linux), `task desktop:package:arch` (Arch Linux, avec makepkg). Typst vient de sa release officielle (`scripts/fetch-typst.sh`), et chaque archive est vérifiée par son
 empreinte SHA-256, inscrite dans `scripts/typst-release.env`.
 
 ## Pas encore fait

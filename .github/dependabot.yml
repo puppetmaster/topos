@@ -1,12 +1,18 @@
 version: 2
 updates:
+  # Module principal et application de bureau (desktop/, qui inclut le module principal) :
+  # une même dépendance est mise à jour dans les deux go.mod par la même PR (groupe), sans
+  # quoi desktop/go.sum ne suivrait pas et le job « desktop » de la CI échouerait.
   - package-ecosystem: gomod
-    directory: /
+    directories: [/, /desktop]
     schedule:
       interval: weekly
     commit-message:
       prefix: "Dépendances"
     open-pull-requests-limit: 5
+    groups:
+      go:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

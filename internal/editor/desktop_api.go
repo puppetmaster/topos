@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 // Application de bureau (desktop/) : l'éditeur s'affiche dans une fenêtre native qui
@@ -25,7 +26,7 @@ func (s *Server) handleDesktopOpen(w http.ResponseWriter, r *http.Request) {
 	}
 	u, ok := s.externalURL(req.URL)
 	if !ok {
-		apiError(w, 400, "adresse refusée (http ou https seulement)")
+		apiError(w, 400, "adresse refusée (http, https ou mailto seulement)")
 		return
 	}
 	if err := s.opts.OpenURL(u); err != nil {
@@ -36,10 +37,16 @@ func (s *Server) handleDesktopOpen(w http.ResponseWriter, r *http.Request) {
 }
 
 // externalURL valide une adresse à ouvrir dans le navigateur du système : http ou
-// https, avec un hôte. Vers l'éditeur ou l'aperçu, le jeton est ajouté.
+// https, avec un hôte, ou mailto. Vers l'éditeur ou l'aperçu, le jeton est ajouté.
 func (s *Server) externalURL(raw string) (string, bool) {
 	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+	if err != nil {
+		return "", false
+	}
+	if u.Scheme == "mailto" && u.Opaque != "" && !strings.ContainsAny(u.Opaque, "\r\n") { // lien de l'introduction : messagerie
+		return u.String(), true
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
 		return "", false
 	}
 	if s.token != "" && u.Scheme == "http" && (s.allowedHosts[u.Host] || s.previewHosts[u.Host]) {

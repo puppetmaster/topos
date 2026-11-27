@@ -29,6 +29,8 @@ func TestDesktopOpen(t *testing.T) {
 		{"http://127.0.0.1:8081/topo.pdf", 200, "http://127.0.0.1:8081/topo.pdf?token=secret"},
 		{"http://localhost:8080/edit", 200, "http://localhost:8080/edit?token=secret"},
 		{"http://127.0.0.1:9999/x", 200, "http://127.0.0.1:9999/x"},
+		{"mailto:club@example.org", 200, "mailto:club@example.org"},
+		{"mailto:", 400, ""},
 		{"file:///etc/passwd", 400, ""},
 		{"javascript:alert(1)", 400, ""},
 		{"https://user:pw@example.org/", 400, ""},

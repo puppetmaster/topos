@@ -22,6 +22,8 @@ func TestPublishValidate(t *testing.T) {
 		{"file:///etc", "", false},
 		{"ext::sh -c touch% /tmp/x", "", false},
 		{"--upload-pack=x", "", false},
+		{"a@-oProxyCommand:x", "", false},
+		{"git@github.com:-x", "", false},
 		{"relatif/topo", "", false},
 		{"https://github.com/moi/topo.git", "main", false},
 		{"https://github.com/moi/topo.git", "MASTER", false},
