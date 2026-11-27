@@ -202,6 +202,9 @@ func (t *Topo) check(want issueScope) []Issue {
 				errf(sw, "panorama : %v", err)
 			}
 		}
+		if st.Thumb != "" {
+			checkImage(sw, st.ThumbAbs)
+		}
 		if len(st.Sectors) == 0 {
 			errf(sw, "aucun secteur")
 		}

@@ -137,6 +137,7 @@ location: { lat: 47.21, lon: 4.78 }   # lien carte OSM
 parking: { lat: 47.209, lon: 4.776 }  # facultatif : parking (lien d'itinéraire, QR du PDF)
 foot: { lat: 47.210, lon: 4.777 }     # facultatif : point d'accès au pied de la falaise
 panorama: { image: images/panorama.jpg, caption: Vue d'ensemble }   # relatif au dossier du site
+thumb: images/vignette.jpg            # facultatif : vignette des cartes du site (sinon la 1re photo des secteurs)
 sectors: [01-les-enfants-rois.yaml]   # optionnel : ordre (noms ou chemins relatifs au dossier du site)
 ```
 

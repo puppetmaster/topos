@@ -90,6 +90,10 @@ type Site struct {
 	Parking  *Location `yaml:"parking,omitempty"`
 	Foot     *Location `yaml:"foot,omitempty"`
 	Panorama *Panorama `yaml:"panorama,omitempty"`
+	// Thumb : vignette du site (cartes de l'accueil, en-tête), relative au dossier du
+	// site ; vide = la première photo de ses secteurs. ThumbAbs : chemin résolu.
+	Thumb    string `yaml:"thumb,omitempty"`
+	ThumbAbs string `yaml:"-"`
 	// Order : `sectors:` (fichiers, dans l'ordre) ; vide = ordre alphabétique des fichiers de sectors/.
 	Order []string `yaml:"sectors,omitempty"`
 

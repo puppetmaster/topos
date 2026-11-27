@@ -715,6 +715,16 @@ func (b *builder) build() (*Page, error) {
 			stv.PanoramaAnnots = annotSet(st.Panorama.Annotations, imgAspect(stv.Panorama), t.Lang)
 			stv.PanoramaSprite = annotSprite(stv.PanoramaAnnots)
 		}
+		if st.ThumbAbs != "" { // vignette choisie (site.yaml : thumb) ; sinon la première photo de ses secteurs
+			img, err := b.images(st.ThumbAbs, st.Slug+"-vignette")
+			if err != nil {
+				return nil, err
+			}
+			if stv.Thumb, err = b.thumb(st.ThumbAbs, st.Slug+"-vignette", img); err != nil {
+				return nil, err
+			}
+			stv.Thumb.Alt = st.Name
+		}
 		if !p.Multi {
 			p.MapURL = stv.MapURL
 		}
