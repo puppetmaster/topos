@@ -479,7 +479,77 @@
     align(right, text(size: 8pt * k, fill: c-muted, L.at("preview", default: "aperçu")))
   })
 
-// Présentation : titre, introduction, panorama, ouvreurs.
+// Crédits : rôles et noms à gauche, parution et licence à droite (bloc bas, en largeur).
+#let credits-block = {
+  title-rule(L.credits, size: 15pt)
+  v(3mm * k)
+  grid(columns: (1fr, 1fr), column-gutter: 14mm * k, align: (left + top, center + top),
+    grid(columns: (auto, 1fr), column-gutter: 5mm, row-gutter: 2.5mm, align: (right + top, left + top),
+      ..data.authors.map(a => (strong(a.role + (if a.role in ("Auteur", "Author") and a.names.len() > 1 { "s" }) + " :"), a.names.join(", "))).flatten(),
+      ..if data.date != "" { (strong(L.published + " :"), data.date) } else { () }),
+    if data.license != "" [
+      #L.license \
+      #strong(data.license) \
+      #if data.license_url != "" { link(data.license_url, text(fill: c-accent, size: 8pt * k, data.license_url)) }
+    ])
+}
+// Les crédits rejoignent la présentation quand il reste la place (sinon : en tête de la table des sites).
+#let credits-on-intro = state("credits-on-intro", false)
+
+
+// Crédits et table des secteurs.
+#let maxc = calc.max(..data.sectors.map(s => calc.max(..s.histogram.map(b => b.count))))
+// Ligne de la table des secteurs : nom (lien et page), nombre de voies, histogramme.
+#let sector-row(sec, s: 1.0, pad: 4.5mm) = block(breakable: false, above: 0pt, below: 0pt, inset: (bottom: pad * s), grid(columns: (1fr, auto, auto), column-gutter: 3mm, align: (left + horizon, right + horizon, right + bottom),
+  {
+    if scope == "" { link(label("sec-" + sec-key(sec)), strong(sec.name)) } else { strong(sec.name) }
+    linebreak()
+    text(size: 7.8pt * k, fill: c-muted)[#sec.num_routes #L.routes#if sec.orientation != "" [ · #sec.orientation]]
+    if sec.at("warn", default: false) { text(size: 7.8pt * k, weight: "bold", fill: c-warn)[ · #inline-no-entry(3mm * k) #warn-word] }
+  },
+  if scope == "" { context text(fill: c-muted, size: 8pt * k)[#L.page #counter(page).at(label("sec-" + sec-key(sec))).first()] },
+  stack(dir: ltr, spacing: 0.8mm, ..sec.histogram.map(b => align(bottom,
+    if b.count > 0 { stack(dir: ttb, spacing: 0.3mm,
+      text(size: 5.5pt, fill: c-muted, str(b.count)),
+      rect(width: 3.4mm * k, height: 9mm * k * s * b.count / maxc, fill: rgb(b.color), radius: 0.4mm)) }
+    else { rect(width: 3.4mm * k, height: 0.6mm, fill: luma(225)) })))
+))
+// Sites : secteurs d'un site, dans data.sectors (seuls ceux présents : un aperçu partiel n'en a pas tous).
+#let site-sectors(st) = data.sectors.filter(sec => sec.at("site", default: "") == st.slug)
+// Nom du site dans la table : lien vers sa page d'ouverture, avec le numéro de page.
+#let site-heading(st) = if scope == "" {
+  context {
+    if st.at("warn", default: false) { inline-no-entry(3.4mm * k); h(1mm) }
+    let pg = counter(page).at(label("site-" + st.slug)).first()
+    link(label("site-" + st.slug), text(font: f-title, weight: "bold", size: 12pt * k, st.name))
+    h(1fr)
+    text(fill: c-muted, size: 8pt * k)[#L.page #pg]
+  }
+} else { if st.at("warn", default: false) { inline-no-entry(3.4mm * k); h(1mm) }; text(font: f-title, weight: "bold", size: 12pt * k, st.name) }
+#let table-on-intro = state("table-on-intro", false)
+#let table-cols = if a5 and not land { 2 } else { 3 }
+#let table-colw = (cw - (table-cols - 1) * gut) / table-cols
+#let table-title = title-rule(if multi { L.sites } else { L.sectors }, size: 17pt)
+// blocs insécables de la table : nom de site collé à son premier secteur, puis secteurs
+#let table-groups(s) = if multi {
+  sites.map(st => {
+    let rows = site-sectors(st).map(sec => sector-row(sec, s: s))
+    let head = block(breakable: false, above: 0pt, below: 0pt, { block(below: 2.5mm, site-heading(st)); rows.at(0, default: none) })
+    (head, ..rows.slice(calc.min(1, rows.len())), v(2mm))
+  }).flatten()
+} else { data.sectors.map(sec => sector-row(sec, s: s)) }
+#let table-body(s) = {
+  columns(table-cols, gutter: gut, { for it in table-groups(s) { it } })
+  if not multi and data.at("access", default: none) != none { v(5mm); align(center, access-block(data.access)) }
+}
+// hauteur de la table (s = 1) répartie en colonnes : estimation haute (moyenne + plus grand bloc)
+#let table-h() = {
+  let hs = table-groups(1.0).map(it => measure(block(width: table-colw, it)).height)
+  let acc = if not multi and data.at("access", default: none) != none { measure(block(width: cw, access-block(data.access))).height + 5mm } else { 0pt }
+  hs.sum(default: 0pt) / table-cols + calc.max(0pt, ..hs) + acc
+}
+
+// Présentation : titre, introduction, panorama, ouvreurs, crédits si la place le permet.
 #if show-front { context {
   let head = {
     warn-top(data.at("warnings", default: ()), cw)
@@ -507,77 +577,56 @@
     if data.panorama.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))) }
   }
   openers
-} }
-
-// Crédits et table des secteurs.
-#let maxc = calc.max(..data.sectors.map(s => calc.max(..s.histogram.map(b => b.count))))
-// Ligne de la table des secteurs : nom (lien et page), nombre de voies, histogramme.
-#let sector-row(sec) = block(breakable: false, below: 4.5mm, grid(columns: (1fr, auto), column-gutter: 5mm, align: (left + horizon, right + bottom),
-  {
-    if scope == "" {
-      context {
-        let pg = counter(page).at(label("sec-" + sec-key(sec))).first()
-        link(label("sec-" + sec-key(sec)), strong(sec.name))
-        h(1fr)
-        text(fill: c-muted, size: 8pt * k)[#L.page #pg]
-      }
-    } else { strong(sec.name) }
-    linebreak()
-    text(size: 7.8pt * k, fill: c-muted)[#sec.num_routes #L.routes#if sec.orientation != "" [ · #sec.orientation]]
-    if sec.at("warn", default: false) { text(size: 7.8pt * k, weight: "bold", fill: c-warn)[ · #inline-no-entry(3mm * k) #warn-word] }
-  },
-  stack(dir: ltr, spacing: 0.8mm, ..sec.histogram.map(b => align(bottom,
-    if b.count > 0 { stack(dir: ttb, spacing: 0.3mm,
-      text(size: 5.5pt, fill: c-muted, str(b.count)),
-      rect(width: 3.4mm * k, height: 9mm * k * b.count / maxc, fill: rgb(b.color), radius: 0.4mm)) }
-    else { rect(width: 3.4mm * k, height: 0.6mm, fill: luma(225)) })))
-))
-// Sites : secteurs d'un site, dans data.sectors (seuls ceux présents : un aperçu partiel n'en a pas tous).
-#let site-sectors(st) = data.sectors.filter(sec => sec.at("site", default: "") == st.slug)
-// Nom du site dans la table : lien vers sa page d'ouverture, avec le numéro de page.
-#let site-heading(st) = if scope == "" {
-  context {
-    if st.at("warn", default: false) { inline-no-entry(3.4mm * k); h(1mm) }
-    let pg = counter(page).at(label("site-" + st.slug)).first()
-    link(label("site-" + st.slug), text(font: f-title, weight: "bold", size: 12pt * k, st.name))
-    h(1fr)
-    text(fill: c-muted, size: 8pt * k)[#L.page #pg]
+  if data.panorama == none {
+    let used = measure(block(width: cw, { head; openers })).height
+    let cr = measure(block(width: cw, credits-block)).height
+    let th = measure(block(width: cw, table-title)).height + 4mm * k + table-h()
+    if used + 8mm + th + 10mm + cr <= ch {
+      // petit topo : présentation, table et crédits sur une seule page
+      v(8mm)
+      table-title
+      v(4mm * k)
+      table-body(1.0)
+      v(1fr)
+      credits-block
+      credits-on-intro.update(true)
+      table-on-intro.update(true)
+    } else if used + 10mm + cr <= ch {
+      v(1fr)
+      credits-block
+      credits-on-intro.update(true)
+    }
   }
-} else { if st.at("warn", default: false) { inline-no-entry(3.4mm * k); h(1mm) }; text(font: f-title, weight: "bold", size: 12pt * k, st.name) }
-#if show-front { pagebreak() }
-#if show-front {
-  grid(columns: (1fr, 1.25fr), column-gutter: 14mm * k,
-    {
-      title-rule(L.credits, size: 17pt)
-      v(5mm)
-      grid(columns: (auto, 1fr), column-gutter: 5mm, row-gutter: 3.5mm, align: (right + top, left + top),
-        ..data.authors.map(a => (strong(a.role + " :"), stack(spacing: 1.5mm, ..a.names))).flatten(),
-        ..if data.date != "" { (strong(L.published + " :"), data.date) } else { () })
-      if data.license != "" {
-        v(7mm)
-        align(center)[
-          #L.license \
-          #strong(data.license) \
-          #if data.license_url != "" { link(data.license_url, text(fill: c-accent, size: 8pt * k, data.license_url)) }
-        ]
+} }
+#if show-front { context { if not table-on-intro.get() {
+  pagebreak()
+  if not credits-on-intro.get() { credits-block; v(8mm * k) }
+  table-title
+  v(4mm * k)
+  // nombre de pages nécessaires (remplissage colonne par colonne, comme columns())
+  let first = ch - measure(block(width: cw, { if not credits-on-intro.get() { credits-block; v(8mm * k) }; table-title; v(4mm * k) })).height
+  let pages-for(s) = {
+    let (col, n) = (0, 1)
+    let room = first
+    for it in table-groups(s) {
+      let h = measure(block(width: table-colw, it)).height
+      // colonne pleine (et non vide) : colonne suivante, ou page suivante
+      if h > room and room < (if n == 1 { first } else { ch }) {
+        col += 1
+        if col == table-cols { col = 0; n += 1 }
+        room = if n == 1 { first } else { ch }
       }
-    },
-    {
-      title-rule(if multi { L.sites } else { L.sectors }, size: 17pt)
-      v(5mm)
-      if multi {
-        for st in sites {
-          // sticky : le nom d'un site ne reste jamais seul en bas de page, sans ses premiers secteurs
-          block(sticky: true, breakable: false, below: 2.5mm, site-heading(st))
-          for sec in site-sectors(st) { sector-row(sec) }
-          v(2mm)
-        }
-      } else {
-        for sec in data.sectors { sector-row(sec) }
-        if data.at("access", default: none) != none { v(5mm); align(center, access-block(data.access)) }
-      }
-    })
-}
+      room -= h
+    }
+    n
+  }
+  // table resserrée (espacements, histogrammes) tant que ça économise une page
+  let s = (1.0, 0.85, 0.7, 0.55).fold((1.0, pages-for(1.0)), (best, s) => {
+    let n = pages-for(s)
+    if n < best.at(1) { (s, n) } else { best }
+  }).at(0)
+  table-body(s)
+} } }
 
 // ---- secteurs ------------------------------------------------------------
 // Liste de voies mise en forme à l'échelle s dans des colonnes de largeur w :
@@ -588,6 +637,33 @@
   let hs = items.map(it => measure(block(width: w, it)).height + gap)
   let (cut, h) = best-split(hs)
   (items: items, cut: cut, h: h, gap: gap)
+}
+// Liste en une colonne de largeur w (hauteur totale, sans coupure).
+#let one-col-h(sec, s, w) = {
+  let gap = route-gap * s
+  sec.routes.map(r => measure(block(width: w, route-entry(r, s))).height + gap).sum(default: 0pt)
+}
+// Répartit des hauteurs hs en au plus n colonnes de hauteur ≤ room, aussi égales que
+// possible (remplissage glouton vers une cible croissante) ; none si impossible.
+#let pack-cols(hs, n, room) = {
+  let total = hs.sum(default: 0pt)
+  let res = none
+  for f in range(0, 40) {
+    let t = calc.min(room, total / n * (1 + f * 0.025))
+    let cuts = (0,)
+    let acc = 0pt
+    for (i, h) in hs.enumerate() {
+      if acc + h > t and acc > 0pt { cuts.push(i); acc = 0pt }
+      acc += h
+    }
+    cuts.push(hs.len())
+    if cuts.len() - 1 <= n {
+      let ok = range(cuts.len() - 1).all(c => hs.slice(cuts.at(c), cuts.at(c + 1)).sum(default: 0pt) <= room)
+      if ok { res = cuts; break }
+    }
+    if t >= room { break }
+  }
+  res
 }
 #let two-cols(ll, w: colw, extra: none) = grid(
   columns: if extra == none { (w, w) } else { (w, w, extra.at(0)) }, column-gutter: gut, align: top,
@@ -647,10 +723,44 @@
   let l1 = list-layout(sec, 1.0, colw)
   let fit-scale = if mainp == none or sec.illustrations.len() > 0 { none } else {
     let ratio = mainp.w / mainp.h
-    (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7).find(s => cw * s / ratio + head-h + cap-h + legend-h(mainp) + desc-h + l1.h + wb-h + 4mm <= ch)
+    (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6).find(s => cw * s / ratio + head-h + cap-h + legend-h(mainp) + desc-h + l1.h + wb-h + 4mm <= ch)
   }
+  // sinon, photo et liste côte à côte : liste en une colonne à droite, photo aussi grande que possible
+  let side = if mainp == none or sec.illustrations.len() > 0 { none } else {
+    let ratio = mainp.w / mainp.h
+    let ph-room = ch - head-h - desc-h - wb-h - cap-h - legend-h(mainp) - 2mm
+    let opts = (0.30, 0.34, 0.38, 0.42, 0.46, 0.5).map(f => {
+      let lw = cw * f
+      let sc = (1.0, 0.95, 0.9, 0.85).find(sc => one-col-h(sec, sc, lw) <= ch - head-h - desc-h - wb-h - 2mm)
+      if sc == none { none } else {
+        let pw2 = calc.min(cw - lw - gut, ph-room * ratio)
+        (lw: lw, s: sc, pw: pw2)
+      }
+    }).filter(o => o != none)
+    // photo la plus large ; gardée si elle bat la photo au-dessus de la liste
+    let best = opts.fold(none, (b, o) => if b == none or o.pw > b.pw + 0.5mm { o } else { b })
+    // liste courte : texte agrandi (jusqu'à +30 %) tant qu'elle tient dans la colonne
+    if best != none {
+      let up = (1.3, 1.2, 1.1).find(sc => sc > best.s and one-col-h(sec, sc, best.lw) <= ch - head-h - desc-h - wb-h - 2mm)
+      if up != none { best.s = up }
+    }
+    if best != none and (fit-scale == none or best.pw > cw * fit-scale) { best } else { none }
+  }
+  // une page commune n'est retenue que si la photo y garde au moins 65 % de sa largeur sur une page seule
+  let alone-w = if mainp == none { 0pt } else { calc.min(cw, (ch - cap-h - legend-h(mainp) - wb-h) * mainp.w / mainp.h) }
+  let shared-w = if side != none { side.pw } else if fit-scale != none { cw * fit-scale } else { 0pt }
+  if shared-w < alone-w * 0.65 { side = none; fit-scale = none }
   let first-placed = false
-  if mainp != none and fit-scale != none {
+  if side != none {
+    warn-top(wi, cw)
+    title-rule(sec.name, size: 17pt)
+    v(3mm)
+    desc
+    let ll = list-layout(sec, side.s, side.lw)
+    grid(columns: (cw - side.lw - gut, side.lw), column-gutter: gut, align: (center + top, left + top),
+      { draw-photo(mainp, side.pw, side.pw * mainp.h / mainp.w); photo-caption(mainp) },
+      stack(spacing: ll.gap, ..ll.items))
+  } else if mainp != none and fit-scale != none {
     // photo et liste sur la même page
     let w = cw * fit-scale
     warn-top(wi, cw)
@@ -672,7 +782,7 @@
     desc
     let room = ch - head-h - desc-h - wb-h - 4mm
     // texte agrandi tant qu'il reste de la place (jusqu'à +30 %)
-    let fit-list(w) = (1.3, 1.2, 1.1, 1.0).map(s => list-layout(sec, s, w)).find(l => l.h <= room)
+    let fit-list(w) = (1.3, 1.2, 1.1, 1.0, 0.95, 0.9, 0.85).map(s => list-layout(sec, s, w)).find(l => l.h <= room)
     let il = if sec.illustrations.len() > 0 { sec.illustrations.first() } else { none }
     // une troisième colonne accueille l'illustration, si la liste tient à côté
     let placed = if il == none { none } else {
@@ -693,8 +803,17 @@
     } else {
       let ll = fit-list(colw)
       if ll != none { two-cols(ll) } else {
+        // trop longue même resserrée : colonnes équilibrées sur le nombre de pages minimal
         let l = list-layout(sec, 1.0, colw)
-        columns(2, gutter: gut, stack(spacing: l.gap, ..l.items))
+        let hs = l.items.map(it => measure(block(width: colw, it)).height + l.gap)
+        let cuts = range(2, 9).map(n => pack-cols(hs, n * 2, room)).find(c => c != none)
+        if cuts == none { columns(2, gutter: gut, stack(spacing: l.gap, ..l.items)) } else {
+          let cols = range(cuts.len() - 1).map(c => stack(spacing: l.gap, ..l.items.slice(cuts.at(c), cuts.at(c + 1))))
+          for (p, pair) in cols.chunks(2).enumerate() {
+            if p > 0 { pagebreak(); warn-top(wi, cw); title-rule(sec.name + " " + L.at("continued", default: "(suite)"), size: 17pt); v(3mm) }
+            grid(columns: (colw, colw), column-gutter: gut, align: top, ..pair)
+          }
+        }
       }
     }
   }
@@ -729,19 +848,31 @@
   }
   let table = {
     v(2mm * k)
-    grid(columns: (1fr, 1fr), column-gutter: 14mm * k, row-gutter: 2.8mm * k,
-      ..site-sectors(st).map(sec => sector-row(sec)))
+    // 3 colonnes (2 en A5 portrait) : table basse, panorama plus grand
+    let n = if a5 and not land { 2 } else { 3 }
+    grid(columns: (1fr,) * n, column-gutter: if n == 3 { gut } else { 14mm * k }, row-gutter: 2.8mm * k,
+      ..site-sectors(st).map(sec => sector-row(sec, pad: 0pt)))
   }
-  head
-  if st.panorama != none {
-    let used = measure(block(width: cw, head)).height + measure(block(width: cw, table)).height + 22mm // légende du panorama et espacements
-    let w = calc.min(cw, (ch - used) * st.panorama.w / st.panorama.h)
-    if w > 40mm {
-      align(center, box(width: w, radius: 4.5mm * k, clip: true, image(st.panorama.file, width: w)))
-      if st.panorama.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(st.panorama.caption))) }
-    }
+  let pano = st.panorama
+  let cap = if pano != none and pano.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(pano.caption))) }
+  let fixed = measure(block(width: cw, head)).height + measure(block(width: cw, table)).height
+  if pano != none and fixed + 50mm <= ch {
+    // le panorama prend exactement la hauteur laissée par l'en-tête et la table : page pleine
+    block(width: cw, height: ch, grid(columns: (cw,), rows: (auto, 1fr, auto), head,
+      layout(sz => {
+        let room = sz.height - 3mm - (if cap == none { 0pt } else { measure(block(width: cw, cap)).height + 1.5mm })
+        let w = calc.min(cw, room * pano.w / pano.h)
+        if w > 40mm {
+          v(1.5mm)
+          align(center, box(width: w, radius: 4.5mm * k, clip: true, image(pano.file, width: w)))
+          cap
+        }
+      }),
+      table))
+  } else {
+    head
+    table
   }
-  table
 }
 #if show-sectors {
   if multi {

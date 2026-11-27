@@ -77,7 +77,7 @@
     <section class="credits" aria-labelledby="credits-title">
       <h2 id="credits-title">{{.Labels.credits}}</h2>
       <dl>
-        {{range .Authors}}<dt>{{.Role}}</dt><dd>{{join .Names ", "}}</dd>
+        {{range .Authors}}<dt>{{.Role}}{{if and (gt (len .Names) 1) (or (eq .Role "Auteur") (eq .Role "Author"))}}s{{end}}</dt><dd>{{join .Names ", "}}</dd>
         {{end}}
         {{if .Date}}<dt>{{.Labels.published}}</dt><dd>{{.Date}}</dd>{{end}}
         {{if .Topo.License}}<dt>{{.Labels.license}}</dt><dd>{{if .LicenseURL}}<a href="{{.LicenseURL}}" rel="license">{{.Topo.License}}</a>{{else}}{{.Topo.License}}{{end}}</dd>{{end}}

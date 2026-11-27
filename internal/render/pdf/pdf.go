@@ -948,13 +948,13 @@ func labels(lang string) map[string]string {
 		return map[string]string{
 			"unknown": "Inconnu", "openers": "Les voies ont été ouvertes par :", "credits": "Crédits",
 			"published": "Parution", "license": "Document sous licence", "sectors": "Secteurs",
-			"index": "Index des voies", "routes": "voies", "bolts": "dég.", "page": "p.", "topo_of": "Topo de", "photo": "Photo", "preview": "aperçu",
+			"index": "Index des voies", "routes": "voies", "bolts": "dég.", "page": "p.", "topo_of": "Topo de", "photo": "Photo", "preview": "aperçu", "continued": "(suite)",
 		}
 	}
 	return map[string]string{
 		"unknown": "Unknown", "openers": "Routes opened by:", "credits": "Credits",
 		"published": "Published", "license": "Licensed under", "sectors": "Sectors",
-		"index": "Route index", "routes": "routes", "bolts": "bolts", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview",
+		"index": "Route index", "routes": "routes", "bolts": "bolts", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview", "continued": "(continued)",
 	}
 }
 
