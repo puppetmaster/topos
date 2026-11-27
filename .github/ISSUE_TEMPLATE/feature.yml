@@ -1,0 +1,21 @@
+name: Demande d'évolution
+description: Proposer une fonctionnalité ou une amélioration
+labels: [enhancement]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Le besoin
+      description: Ce que vous voulez faire et pourquoi (le problème avant la solution).
+    validations:
+      required: true
+  - type: textarea
+    id: proposition
+    attributes:
+      label: Proposition
+      description: À quoi cela pourrait ressembler (format YAML, rendu PDF ou web, outil de l'éditeur).
+  - type: dropdown
+    id: zone
+    attributes:
+      label: Partie concernée
+      options: [PDF, Site web, Éditeur, Format YAML / modèle, Publication, Autre]

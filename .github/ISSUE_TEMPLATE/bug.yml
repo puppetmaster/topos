@@ -1,0 +1,34 @@
+name: Anomalie
+description: Quelque chose ne marche pas comme prévu
+labels: [bug]
+body:
+  - type: textarea
+    id: quoi
+    attributes:
+      label: Ce qui se passe
+      description: Le comportement observé, message d'erreur compris.
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Ce qui était attendu
+    validations:
+      required: true
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Pour reproduire
+      description: Commande lancée, topo utilisé (idéalement un extrait minimal ou examples/demo), page concernée.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Sortie de `topo version` ou commit, système (Linux, macOS, Windows), navigateur pour l'éditeur.
+  - type: dropdown
+    id: zone
+    attributes:
+      label: Partie concernée
+      options: [PDF, Site web, Éditeur, Format YAML / modèle, Publication, Autre]

@@ -17,7 +17,13 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Installer Task
-        run: go install github.com/go-task/task/v3/cmd/task@latest
+        run: go install github.com/go-task/task/v3/cmd/task@v3.45.5
+      - name: Installer Typst (tests du PDF)
+        run: |
+          bash scripts/install-typst.sh "$RUNNER_TEMP/typst-bin"
+          echo "$RUNNER_TEMP/typst-bin" >> "$GITHUB_PATH"
+      - name: Navigateur des tests de l'éditeur
+        run: echo "CHROMIUM=$(command -v google-chrome || command -v chromium || command -v chromium-browser)" >> "$GITHUB_ENV"
       - name: Format, vet, tests, build, topo:check
         run: task fmt:check vet test test:race build topo:check
       - name: Vulnérabilités connues

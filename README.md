@@ -1,4 +1,4 @@
-# Vibe coded topo editor
+# topo — générateur de topos d'escalade
 
 Écrivez vos topos d'escalade comme des **données** (YAML + Markdown + photos) et générez
 un **PDF** (via [Typst](https://typst.app)) et un **site web statique** à partir de la même source.
@@ -715,7 +715,7 @@ Le plus simple : copier `themes/default` et ne garder que ce que l'on modifie.
 
 Modèle : outil mono-utilisateur local ; les topos et thèmes reçus (git, zip) ne sont pas de confiance.
 
-- **Un thème est du code** (gabarits HTML, JS, Typst) : n'utilisez que des thèmes de source sûre. Un thème situé hors du dossier du topo est refusé, sauf avec `--allow-external-theme` (`build` et `serve`). Les liens symboliques sortants d'un thème sont refusés et seules les extensions css, js, woff2, woff, ttf, otf, svg, png, jpg, jpeg, webp, ico sont publiées dans `assets/`.
+- **Un thème est du code** (gabarits HTML, JS, Typst) : n'utilisez que des thèmes de source sûre. Un thème situé hors du dossier du topo est refusé, sauf avec `--allow-external-theme` (`build` et `serve`). Les liens symboliques sortants d'un thème sont refusés et seules les extensions css, js, woff2, woff, ttf, otf, svg, png, jpg, jpeg, webp, ico sont publiées dans `assets/` (plus les licences des polices : `web/assets/fonts/OFL*.txt` et `LICENSE*.txt`).
 - Les chemins du topo (`intro`, `cover`, `panorama`, `sectors:`, photos, références, illustrations) doivent rester dans son dossier (dans une bibliothèque : ceux d'un site dans le dossier de ce site, ceux d'un topo dans celui du topo) ; les identifiants de photo suivent `^[a-z0-9][a-z0-9_-]{0,63}$`. Sinon `topo check` / `build` / `serve` s'arrêtent avec un message.
 - Aucune écriture ne suit un lien symbolique ; `build/` (ou `-o`) en lien symbolique est refusé. Images limitées à 80 Mpx, 20 000 px par côté et 512 Mo de mémoire décodée (un PNG 16 bits compte 8 octets par pixel : à enregistrer en 8 bits).
 - `topo build -o <dossier>` ne supprime que ce que topo a créé : `<dossier>/site` et `<dossier>/pdf` sont recréés à chaque génération et sont marqués par un fichier voisin `<dossier>/.site.topo-output` (resp. `.pdf.topo-output`), jamais à l'intérieur : le site publié n'a aucun fichier caché ; s'ils existent, ne sont pas vides et n'ont pas ce marqueur, la génération est refusée (choisissez un dossier neuf). Le dossier par défaut `<topo>/build` est géré par topo.
@@ -729,6 +729,9 @@ Modèle : outil mono-utilisateur local ; les topos et thèmes reçus (git, zip) 
 - Le site généré porte une CSP (`script-src 'self'`, `worker-src 'self'`, `manifest-src 'self'`) : aucun script en ligne ni ressource externe ; les cartes et itinéraires sont de simples liens de navigation.
 
 ## Développement
+
+Pour contribuer (prérequis, conventions, tests, PR, versions) : [CONTRIBUTING.md](CONTRIBUTING.md) ; structure du
+code : [docs/architecture.md](docs/architecture.md).
 
 Les tâches courantes passent par [Task](https://taskfile.dev) (`task` pour la liste complète) :
 
@@ -761,3 +764,17 @@ build/
 (`.corbeille/` : sites, topos et secteurs mis à la corbeille depuis l'éditeur ; `*.bak` : état d'avant la première modification de la session.)
 
 Migration des anciens topos Typst/Inkscape (« shiroa ») : scripts Python dans [`tools/shiroa/`](tools/shiroa/README.md) (photo propre, tracés vectoriels et voies du CSV vers un secteur YAML).
+
+## Licence
+
+Copyright © 2026 Philippe Caseiro et les contributeurs de topo.
+
+- **Code** (Go, éditeur, outils) : [GNU AGPL v3 ou ultérieure](LICENSE) (`AGPL-3.0-or-later`). Vous pouvez utiliser,
+  modifier et redistribuer topo ; toute version modifiée distribuée **ou mise à disposition par le réseau** (éditeur
+  hébergé pour d'autres) doit l'être sous la même licence, avec son code source.
+- **Thème par défaut** (`themes/default` : gabarits, CSS, JavaScript du site, gabarit Typst) : [MIT](themes/default/LICENSE).
+  Ces fichiers sont recopiés dans chaque site et chaque PDF produits : la licence MIT laisse les auteurs de topos
+  publier leurs topos comme ils l'entendent, sans obligation liée à l'AGPL.
+- **Polices** : Kalam sous [SIL OFL 1.1](themes/default/fonts/OFL-Kalam.txt), Open Sans sous
+  [Apache 2.0](themes/default/fonts/LICENSE-OpenSans.txt) ; leurs licences sont publiées avec le site.
+- **Vos topos** (textes, photos, tracés) restent les vôtres : leur licence se choisit dans `topo.yaml` (`license:`).

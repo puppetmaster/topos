@@ -61,6 +61,10 @@ var assetExts = map[string]bool{
 	".svg": true, ".png": true, ".jpg": true, ".jpeg": true, ".webp": true, ".ico": true,
 }
 
+// fontLicense : licence d'une police (web/assets/fonts/OFL*.txt, LICENSE*.txt),
+// seul texte publié avec les polices, comme l'exigent l'OFL et la licence Apache.
+var fontLicense = regexp.MustCompile(`^web/assets/fonts/(OFL|LICENSE)[A-Za-z0-9._-]*\.txt$`)
+
 // multiOnlyAssets : feuilles du thème que seuls les topos à plusieurs sites utilisent ;
 // leur contenu est ajouté à assets/theme.css.
 var multiOnlyAssets = map[string]bool{"sites.css": true}
@@ -999,7 +1003,7 @@ func (b *builder) copyAssets(css string, multi bool) error {
 	}
 	copyOne := func(f, dst string) error {
 		ext := strings.ToLower(path.Ext(f))
-		if !assetExts[ext] {
+		if !assetExts[ext] && !fontLicense.MatchString(f) {
 			return nil // extension non autorisée : jamais publiée
 		}
 		data, err := th.ReadFile(f)

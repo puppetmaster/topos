@@ -20,11 +20,17 @@ const ok = (name, cond, extra = '') => { console.log((cond ? 'OK    ' : 'ECHEC '
 // ----- Chromium -----
 const profile = path.join(WORK, 'profile');
 fs.mkdirSync(profile, { recursive: true });
-const chr = spawn(CHROMIUM, ['--headless', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+// CI (runner GitHub Ubuntu 24.04) : AppArmor interdit le bac à sable de Chromium ; les pages chargées sont celles
+// de l'éditeur local du test, seules à s'ouvrir.
+const flags = ['--headless', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--disable-gpu'];
+if (process.env.CI) flags.push('--no-sandbox');
+const chr = spawn(CHROMIUM, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+let chrErr = '';
+chr.stderr.on('data', d => { if (chrErr.length < 4000) chrErr += d; });
 const portFile = path.join(profile, 'DevToolsActivePort');
 let port = 0;
 for (let i = 0; i < 100 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
-if (!port) { chr.kill(); console.error('Chromium injoignable'); process.exit(2); }
+if (!port) { chr.kill(); console.error('Chromium injoignable\n' + chrErr); process.exit(2); }
 
 async function openTab(width = 1366, height = 768) {
   const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();

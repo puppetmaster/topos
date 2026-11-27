@@ -1,0 +1,80 @@
+# Contribuer à topo
+
+Ce guide s'adresse aux développeurs. Le [README](README.md) décrit l'usage (format des topos, éditeur, publication),
+[docs/architecture.md](docs/architecture.md) la structure du code et [DESIGN.md](DESIGN.md) la spécification détaillée
+de chaque fonctionnalité.
+
+## Prérequis
+
+| Outil | Version | Pour quoi |
+|---|---|---|
+| [Go](https://go.dev/dl/) | celle de `go.mod` (1.27.3) | compiler, tester |
+| [Task](https://taskfile.dev) | 3.45.5 (celle de la CI) | toutes les commandes du projet |
+| [Typst](https://typst.app) | celle de `scripts/typst-release.env` (0.15.1) | PDF et ses tests ; `bash scripts/install-typst.sh ~/.local/bin` (Linux x86_64) |
+| Node.js + Chromium (ou Chrome) | récents | test de l'éditeur dans un navigateur sans fenêtre ; variable `CHROMIUM` si le binaire n'est pas dans le `PATH` |
+| [golangci-lint](https://golangci-lint.run) | v2.15.0 | `task lint` (la CI utilise la même version) |
+
+Sans Typst, Node ou Chromium, les tests qui en ont besoin sont **sautés** localement ; la CI, elle, les exécute tous.
+
+## Démarrer
+
+```bash
+task deps          # dépendances Go
+task dev           # format, vet, tests, build : la boucle rapide
+task topo:serve    # éditeur sur le topo de démonstration (examples/demo), http://127.0.0.1:8080
+task ci            # tout ce que fait la CI, avant de proposer une PR
+```
+
+`task` seul liste toutes les tâches. Les données réelles d'un topo vivent dans un dépôt à part : le dépôt de code ne
+contient que `examples/demo`, à garder petit et représentatif (il sert aux tests et à la CI).
+
+## Organisation du travail
+
+1. Une **issue** décrit le besoin ou le défaut (modèles fournis dans `.github/ISSUE_TEMPLATE`).
+2. Une **branche** par sujet, à partir de `main` : `feat/…`, `fix/…`, `docs/…`, `chore/…`.
+3. Une **pull request** vers `main` ; la CI doit être verte et une autre personne relit avant la fusion
+   (fusion par « squash » : un commit par PR). Personne ne pousse directement sur `main`.
+4. Toute PR qui change un comportement visible ajoute une ligne à [CHANGELOG.md](CHANGELOG.md) (« Non publié »).
+
+## Conventions
+
+- **Langue** : documentation, commentaires, messages d'erreur, interface et messages de commit en **français**
+  (accents compris) ; identifiants de code en anglais ou en français selon le paquet, comme l'existant.
+- **Commits** : un titre court à l'impératif ou nominal (« Éditeur : prolonger un tracé par le pied »), préfixé du
+  domaine quand c'est utile (`PDF :`, `Site :`, `Éditeur :`, `CI :`), puis un corps qui explique le pourquoi.
+- **Go** : `gofmt`, `go vet` et `golangci-lint` propres ; erreurs enveloppées avec `%w` ; pas de dépendance nouvelle
+  sans justification dans la PR (le binaire est autonome, sans CGO).
+- **Fichiers** : toute écriture passe par `internal/safefs` (écriture atomique, confinement au dossier du topo) ;
+  les fichiers YAML sont réécrits en conservant commentaires et ordre des clés (voir `internal/model/save.go`).
+- **JavaScript** (éditeur et site) : sans framework ni dépendance, sans `innerHTML` (éléments construits par `h()` /
+  `sv()`), compatible avec la CSP stricte de l'éditeur.
+- **Rendus** : un calcul partagé entre PDF, site et éditeur vit une seule fois en Go (`internal/render`,
+  `internal/geom`) ; l'éditeur le demande au serveur plutôt que de le refaire.
+
+## Tests
+
+- Tout correctif arrive avec un test qui échouait avant ; toute fonctionnalité avec ses tests.
+- Tests de table, `t.TempDir()` pour les fichiers ; images de test fabriquées par `internal/testimg`.
+- `go test -short ./...` saute les tests lents (géométrie exhaustive, navigateur) ; la CI exécute tout, avec `-race`.
+- `task cover` produit `coverage.html`. La couverture est de 70 à 99 % selon les paquets : on ne la fait pas baisser.
+
+## Publier une version
+
+Sur `main` à jour, CI verte, après avoir déplacé les lignes « Non publié » du CHANGELOG sous le nouveau numéro :
+
+```bash
+task release VERSION=v0.2.0
+```
+
+La tâche relance `task ci`, crée le tag, construit les binaires (Linux, macOS, Windows) et la release GitHub.
+Versionnage sémantique ; en 0.x, un changement de format YAML est permis d'une version mineure à l'autre s'il
+s'accompagne d'une conversion (`topo migrate`).
+
+## Sécurité
+
+Ne signalez pas une faille dans une issue publique : voir [SECURITY.md](SECURITY.md).
+
+## Licence
+
+En contribuant, vous acceptez que votre contribution soit publiée sous la licence du projet :
+[GNU AGPL v3 ou ultérieure](LICENSE) pour le code, [MIT](themes/default/LICENSE) pour le thème par défaut.
