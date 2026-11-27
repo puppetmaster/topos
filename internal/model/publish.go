@@ -1,0 +1,170 @@
+package model
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Publish : où publier le site du topo depuis l'éditeur (bouton « Publier »).
+// Le site est poussé en un commit unique, en force, sur une branche dédiée du dépôt
+// (GitHub Pages). L'accès au dépôt est celui de git sur la machine (clé SSH,
+// gestionnaire d'identifiants) : topo ne stocke aucun jeton, et une adresse qui
+// contient un mot de passe ou un jeton est refusée.
+type Publish struct {
+	// Git : adresse du dépôt (https://github.com/moi/mon-topo.git ou git@github.com:moi/mon-topo.git).
+	Git string `yaml:"git"`
+	// Branch : branche du site (défaut gh-pages ; jamais main, master ni HEAD).
+	Branch string `yaml:"branch,omitempty"`
+	// PDF : joindre le PDF au site (lien de téléchargement sur l'accueil).
+	PDF bool `yaml:"pdf,omitempty"`
+}
+
+// DefaultPagesBranch : branche de publication par défaut.
+const DefaultPagesBranch = "gh-pages"
+
+// BranchName : la branche, ou la branche par défaut.
+func (p *Publish) BranchName() string {
+	if p == nil || p.Branch == "" {
+		return DefaultPagesBranch
+	}
+	return p.Branch
+}
+
+var (
+	pagesBranchRe = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,100}$`)
+	scpLikeRe     = regexp.MustCompile(`^([A-Za-z0-9._-]+@)?[A-Za-z0-9.-]+:[A-Za-z0-9._~/-]+$`)
+)
+
+// ValidPagesBranch : branche dédiée au site, nom git valide, jamais celle du code.
+func ValidPagesBranch(b string) error {
+	l := strings.ToLower(b)
+	switch {
+	case !pagesBranchRe.MatchString(b):
+		return fmt.Errorf("branche %q : lettres, chiffres, . _ / - seulement", b)
+	case l == "main" || l == "master" || l == "head" || strings.HasPrefix(l, "refs/") || strings.HasPrefix(l, "heads/"):
+		return fmt.Errorf("branche %q interdite : choisissez une branche dédiée au site (gh-pages)", b)
+	case strings.HasPrefix(b, "-") || strings.HasPrefix(b, "/") || strings.HasPrefix(b, ".") ||
+		strings.HasSuffix(b, "/") || strings.HasSuffix(b, ".") || strings.HasSuffix(b, ".lock") ||
+		strings.Contains(b, "..") || strings.Contains(b, "//") || strings.Contains(b, "/.") || strings.Contains(b, "@{"):
+		return fmt.Errorf("branche %q : nom refusé par git", b)
+	}
+	return nil
+}
+
+// ValidPagesRemote : adresse de dépôt sans identifiant secret. Formes acceptées :
+// https://hôte/chemin (http aussi), ssh://[utilisateur@]hôte[:port]/chemin,
+// utilisateur@hôte:chemin (forme courte de ssh) et un chemin absolu local (dépôt nu).
+func ValidPagesRemote(raw string) error {
+	if raw == "" {
+		return errors.New("adresse du dépôt vide")
+	}
+	if len(raw) > 500 || strings.ContainsAny(raw, " \t\r\n\x00\\") || strings.HasPrefix(raw, "-") {
+		return errors.New("adresse du dépôt invalide")
+	}
+	if strings.Contains(raw, "://") {
+		u, err := url.Parse(raw)
+		if err != nil || u.Host == "" || u.Path == "" || u.Path == "/" {
+			return errors.New("adresse du dépôt invalide (ex. https://github.com/moi/mon-topo.git)")
+		}
+		switch u.Scheme {
+		case "https", "http":
+			if u.User != nil {
+				return errors.New("l'adresse du dépôt ne doit contenir ni identifiant ni jeton : git utilise ceux de la machine")
+			}
+		case "ssh":
+			if _, hasPw := u.User.Password(); hasPw {
+				return errors.New("l'adresse du dépôt ne doit pas contenir de mot de passe")
+			}
+		default:
+			return fmt.Errorf("adresse du dépôt : protocole %q non pris en charge (https ou ssh)", u.Scheme)
+		}
+		if u.RawQuery != "" || u.Fragment != "" {
+			return errors.New("adresse du dépôt invalide")
+		}
+		return nil
+	}
+	if filepath.IsAbs(raw) {
+		return nil
+	}
+	if scpLikeRe.MatchString(raw) {
+		return nil
+	}
+	return errors.New("adresse du dépôt invalide (ex. https://github.com/moi/mon-topo.git ou git@github.com:moi/mon-topo.git)")
+}
+
+// Validate contrôle les réglages de publication.
+func (p *Publish) Validate() error {
+	if err := ValidPagesRemote(p.Git); err != nil {
+		return err
+	}
+	return ValidPagesBranch(p.BranchName())
+}
+
+// PagesURL devine l'adresse du site publié pour un dépôt GitHub
+// (https://<compte>.github.io/<dépôt>/) ; vide sinon (autre hébergeur, domaine
+// personnalisé : l'adresse se règle dans le dépôt).
+func (p *Publish) PagesURL() string {
+	if p == nil {
+		return ""
+	}
+	var path string
+	switch r := p.Git; {
+	case strings.Contains(r, "://"):
+		u, err := url.Parse(r)
+		if err != nil || !strings.EqualFold(u.Hostname(), "github.com") {
+			return ""
+		}
+		path = u.Path
+	case strings.HasPrefix(r, "git@github.com:"):
+		path = strings.TrimPrefix(r, "git@github.com:")
+	default:
+		return ""
+	}
+	parts := strings.Split(strings.Trim(strings.TrimSuffix(strings.Trim(path, "/"), ".git"), "/"), "/")
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return ""
+	}
+	owner, repo := strings.ToLower(parts[0]), parts[1]
+	if strings.EqualFold(repo, owner+".github.io") {
+		return "https://" + owner + ".github.io/"
+	}
+	return "https://" + owner + ".github.io/" + repo + "/"
+}
+
+// SaveTopoPublish écrit (p non nil) ou retire (p nil) la clé `publish:` de topo.yaml,
+// en gardant le reste du fichier et ses commentaires. modTimeNano : date du fichier
+// lu par le client (0 : sans contrôle) ; renvoie la nouvelle date.
+func SaveTopoPublish(topoDir string, p *Publish, modTimeNano int64) (int64, error) {
+	if p != nil {
+		if err := p.Validate(); err != nil {
+			return 0, invalid(err)
+		}
+	}
+	path := filepath.Join(topoDir, "topo.yaml")
+	defer LockSector(path)()
+	doc, base, err := readDoc(path, modTimeNano)
+	if err != nil {
+		return 0, err
+	}
+	root := doc.Content[0]
+	if p == nil {
+		mapDel(root, "publish")
+	} else {
+		m := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
+		m.Content = append(m.Content, scalarNode("git", "!!str"), scalarNode(p.Git, "!!str"))
+		if p.Branch != "" && p.Branch != DefaultPagesBranch {
+			m.Content = append(m.Content, scalarNode("branch", "!!str"), scalarNode(p.Branch, "!!str"))
+		}
+		if p.PDF {
+			m.Content = append(m.Content, scalarNode("pdf", "!!str"), scalarNode("true", "!!bool"))
+		}
+		mapSet(root, "publish", m, topoKeyOrder)
+	}
+	return writeDocValid(path, doc, base, func(b []byte) error { return strictUnmarshal(b, &Topo{}) })
+}

@@ -128,6 +128,7 @@ type Server struct {
 	// reprend) ou après.
 	migMu sync.RWMutex
 	cache *imgproc.Cache
+	pub   pubState // publications sur GitHub Pages (publish_api.go)
 }
 
 // tokenCookiePrefix préfixe le cookie (HttpOnly, SameSite=Strict) qui porte le
@@ -525,6 +526,9 @@ func (s *Server) Handler() http.Handler {
 	for _, p := range []string{"/api", "/api/t/{topo}"} {
 		mux.HandleFunc("GET "+p+"/topo", s.shared(sc((*scope).handleTopo)))
 		mux.HandleFunc("GET "+p+"/topo/meta", sc((*scope).handleTopoMeta))
+		mux.HandleFunc("GET "+p+"/publish", s.shared(sc((*scope).handlePublishGet)))
+		mux.HandleFunc("POST "+p+"/publish/config", jsonOnly(s.shared(sc((*scope).handlePublishConfig))))
+		mux.HandleFunc("POST "+p+"/publish", jsonOnly(s.shared(sc((*scope).handlePublish))))
 		mux.HandleFunc("POST "+p+"/topo", jsonOnly(s.shared(sc((*scope).handleTopoSave))))
 		mux.HandleFunc("GET "+p+"/topo/grading-impact", sc((*scope).handleGradingImpact))
 		mux.HandleFunc("POST "+p+"/topo/upload", s.shared(sc((*scope).handleTopoUpload)))

@@ -12,6 +12,7 @@ ouvrir. C'est l'étape 2 de l'architecture décrite dans l'issue #13 (mode « lo
   - les **dossiers récents** (8 au plus ; ✕ pour en retirer un).
 - **Menu Fichier** : les mêmes actions (Ctrl+O, Ctrl+N), « Accueil », « Ouvrir le dossier dans le gestionnaire
   de fichiers ». Un dossier peut aussi être passé en argument : `topo-desktop mon-topo`.
+- **Publier** : menu Aperçu › « Publier le site… » de l'éditeur (GitHub Pages, voir le README principal).
 - **Page web, PDF complet, OpenStreetMap, licence** : ils s'ouvrent dans le navigateur du système (la fenêtre
   n'a pas d'onglets).
 - **À la fermeture**, l'éditeur s'arrête proprement : les modifications en attente sont versionnées si
@@ -52,4 +53,3 @@ task desktop:check     # vet, tests, vulnérabilités
 ## Pas encore fait
 
 - Installeurs par système (.msi, .dmg, AppImage ou .deb) avec Typst fourni, et publication avec les versions.
-- Bouton « Publier sur GitHub Pages » (remplace `task publish:pages`).

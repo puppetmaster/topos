@@ -662,6 +662,27 @@ contenu) ; compression gzip/brotli pour HTML, CSS, JS, JSON ; HTTPS. GitHub Page
 (aucun réglage possible) : acceptable, le service worker recharge ce qu'il précharge sans passer par ce cache. Détails
 et limites : `DESIGN.md`, section « Hébergement ».
 
+## Publier depuis l'éditeur
+
+Menu **Aperçu › Publier le site…** (éditeur et application de bureau) :
+
+- **Réglages** : l'adresse du dépôt (`https://github.com/moi/mon-topo.git` ou `git@github.com:moi/mon-topo.git`), la
+  branche du site (`gh-pages` par défaut, jamais `main` ni `master`) et « Joindre le PDF ». Ils sont enregistrés dans
+  `topo.yaml` :
+  ```yaml
+  publish: {git: https://github.com/moi/mon-topo.git, pdf: true}   # branch: gh-pages par défaut
+  ```
+- **« Publier maintenant »** construit le site à neuf (et le PDF), comme `topo build --site-pdf`. Il le pousse ensuite
+  en un commit unique, d'une identité neutre, **en force**, sur la branche choisie. Le contenu et l'historique de cette
+  branche sont remplacés. Mêmes garde-fous que `task publish:pages` : aucun fichier caché ni lien symbolique, fichiers
+  de moins de 100 Mo, `.nojekyll` ajouté. La fenêtre montre l'étape en cours, puis le résultat et le lien vers le site.
+- **Accès au dépôt** : ce sont ceux de git sur la machine. Pour GitHub, une clé SSH, ou `gh auth login` puis
+  `gh auth setup-git`. Topo ne stocke et ne demande **aucun jeton**, et une adresse qui contient un identifiant ou un
+  jeton est refusée. Git ne pose aucune question pendant l'envoi : sans accès, la publication échoue avec un message
+  qui explique quoi faire. L'adresse du dépôt n'apparaît jamais dans les messages d'erreur.
+- **Dans le dépôt GitHub**, une seule fois : *Settings › Pages › Build and deployment › Deploy from a branch*, puis
+  la branche choisie, dossier `/ (root)`.
+
 ## Publication automatique
 
 À chaque push sur `main` du dépôt de **données**, GitHub reconstruit le site et le PDF et les publie sur la branche `gh-pages` d'un dépôt **public** (GitHub Pages). Trois dépôts, par exemple :
