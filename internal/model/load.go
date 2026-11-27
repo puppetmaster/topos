@@ -118,6 +118,14 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 			t.Intro, t.IntroMTime = string(b), mt
 		}
 	}
+	if t.Banner != "" {
+		if t.BannerAbs, err = safefs.Resolve(dir, dir, t.Banner); err != nil {
+			return nil, refErr("topo.yaml", "banner", t.Banner, err)
+		}
+		if err := checkSize("topo.yaml", "banner", t.BannerAbs); err != nil {
+			return nil, err
+		}
+	}
 	if t.Cover != "" {
 		if t.CoverAbs, err = safefs.Resolve(dir, dir, t.Cover); err != nil {
 			return nil, refErr("topo.yaml", "cover", t.Cover, err)

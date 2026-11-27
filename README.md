@@ -386,7 +386,9 @@ mon-topo/
 ```
 - `topo.yaml` : titre, cotation (`french|uiaa|yds|font`), thème, couverture, panorama (vue générale du topo), crédits,
   licence, `cover_title: false` si l'image de couverture contient déjà son titre ; sans `cover:`, le PDF a une couverture générée
-  (titre, sous-titre, auteurs, date sur une mosaïque de photos du topo, sinon son panorama, sinon un aplat de la couleur d'accent) ; `sites: [bouilland, autre]`
+  (titre, sous-titre, auteurs, date sur une mosaïque de photos du topo, sinon son panorama, sinon un aplat de la couleur d'accent) ;
+  `banner:` choisit l'image de l'en-tête de l'accueil du site web (sans elle : l'image de couverture, sinon le panorama,
+  sinon une mosaïque des vignettes des sites) ; `sites: [bouilland, autre]`
   (facultatif) donne l'ordre des sites, sinon ordre alphabétique des dossiers de `sites/` qui contiennent un `site.yaml`.
   `location:`, `parking:`, `foot:` et `sectors:` n'y sont **pas** permis (ils sont dans `site.yaml`).
 - `sites/<slug>/site.yaml` : `name`, `description` (Markdown), `approach` (accès), `location: {lat, lon}` (lien carte),

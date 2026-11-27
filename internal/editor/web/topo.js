@@ -79,8 +79,8 @@ function pickImage(kind, current, site) {
     const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', hidden: true, onchange: upload });
     const upBtn = h('button', { class: 'btn primary', onclick: () => file.click() }, 'Envoyer une image…');
     const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) done(null); } },
-      h('div', { class: 'box wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': kind === 'cover' ? 'Choisir la couverture' : kind === 'thumb' ? 'Choisir la vignette' : 'Choisir le panorama' },
-        h('h2', null, kind === 'cover' ? 'Image de couverture' : kind === 'thumb' ? 'Vignette du site' : 'Image de panorama'),
+      h('div', { class: 'box wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': kind === 'cover' ? 'Choisir la couverture' : kind === 'thumb' ? 'Choisir la vignette' : kind === 'banner' ? 'Choisir la bannière' : 'Choisir le panorama' },
+        h('h2', null, kind === 'cover' ? 'Image de couverture' : kind === 'thumb' ? 'Vignette du site' : kind === 'banner' ? 'Bannière du site web' : 'Image de panorama'),
         h('p', { class: 'note' }, (site ? 'Images du site et du dossier images/ du topo. Un envoi les ajoute à celles du site' : 'Images du dossier images/. Un envoi les y ajoute') + ' (JPEG, PNG, WebP ou GIF ; plafonds de taille habituels).'),
         grid, msg,
         h('p', { class: 'dlgactions' }, upBtn, file, h('button', { class: 'btn', onclick: () => done('none') }, 'Aucune image'), h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'))));
@@ -174,6 +174,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       title: m.title, subtitle: m.subtitle || '', date: m.date || '', lang: m.lang, grading: m.grading,
       license: m.license || '',
       cover: m.cover || '', coverURL: m.cover_url || '', coverTitle: m.cover_title,
+      banner: m.banner || '', bannerURL: m.banner_url || '',
       panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
       panoAnnots: m.panorama ? m.panorama.annotations || [] : [],
       lat: m.location ? String(m.location.lat) : '', lon: m.location ? String(m.location.lon) : '',
@@ -188,7 +189,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     return {
       ...(meta.multi ? {} : { parking: geoBody(f.parking), foot: geoBody(f.foot) }), // à plusieurs sites : propres à chaque site
       title: f.title, subtitle: f.subtitle, date: f.date, lang: f.lang, grading: f.grading, license: f.license,
-      cover: f.cover, cover_title: f.coverTitle,
+      cover: f.cover, cover_title: f.coverTitle, banner: f.banner,
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
       authors: f.authors.map(a => ({ orig: a.orig, role: a.role, names: splitNames(a.names) })),
@@ -424,6 +425,10 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
         own ? h('label', { class: 'chk' }, ct, ' L\'image contient déjà le titre (ne pas le superposer)') : null,
         own && F.cover === '' ? h('p', { class: 'note warn' }, 'Aucune image choisie : le PDF utilise la couverture générée.') : null,
         h('hr'),
+        imageRow('banner', 'banner', 'bannerURL', 'Bannière du site web'),
+        h('p', { class: 'note' }, F.banner ? 'Grande image en tête de l\'accueil du site web, titre et chiffres clés par-dessus.'
+          : 'Aucune : l\'accueil du site web montre ' + (F.cover ? 'l\'image de couverture.' : 'une mosaïque des photos des sites (ou le panorama).')),
+        h('hr'),
         imageRow('panorama', 'panoImage', 'panoURL', meta.multi ? 'Panorama du topo' : 'Panorama'),
         fld('Légende', cap),
         meta.multi ? h('p', { class: 'note' }, 'Vue générale du topo entier. Chaque site a son propre panorama, sur sa page.') : null,
@@ -595,7 +600,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     try { m = await api('/api/topo/meta'); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
     const d = formFrom(m);
     const lines = Autosave.diffFields(d, F, { title: 'Titre', subtitle: 'Sous-titre', date: 'Date', lang: 'Langue', grading: 'Système de cotation', license: 'Licence', cover: 'Couverture', coverTitle: 'Titre sur la couverture',
-      panoImage: 'Panorama', panoCaption: 'Légende du panorama', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', pdfPaper: 'Papier', pdfOri: 'Orientation du PDF', authors: 'Auteurs', intro: 'Introduction' });
+      panoImage: 'Panorama', panoCaption: 'Légende du panorama', banner: 'Bannière du site web', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', pdfPaper: 'Papier', pdfOri: 'Orientation du PDF', authors: 'Auteurs', intro: 'Introduction' });
     if (!await Autosave.keepDialog(lines)) return;
     mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text; savedKey = '';
     // les auteurs sont reconnus par leur position dans le fichier : on ne garde que celle qui désigne le même auteur

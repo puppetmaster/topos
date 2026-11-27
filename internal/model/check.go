@@ -141,6 +141,9 @@ func (t *Topo) check(want issueScope) []Issue {
 	if t.Cover != "" { // sans image : couverture générée, rien à signaler
 		checkImage("topo.yaml", t.CoverAbs)
 	}
+	if t.Banner != "" {
+		checkImage("topo.yaml", t.BannerAbs)
+	}
 	if t.Panorama != nil {
 		checkImage("topo.yaml", t.Panorama.Abs)
 		if err := ValidateAnnotations(t.Panorama.Annotations); err != nil {
