@@ -6,6 +6,7 @@ import (
 	"path"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/puppetmaster/topos/internal/model"
 )
@@ -37,17 +38,19 @@ type siteJSON struct {
 	Description string `json:"description"`
 	Approach    string `json:"approach"`
 	// Warning : avertissement du site (site.yaml seulement : toujours vide pour un site implicite).
-	Warning  string         `json:"warning"`
-	Implicit bool           `json:"implicit"`
-	File     string         `json:"file"`
-	MTime    int64          `json:"mtime,string"`
-	Location *locJSON       `json:"location"`
-	Parking  *locJSON       `json:"parking"`
-	Foot     *locJSON       `json:"foot"`
-	Panorama *panoJSON      `json:"panorama"`
-	Sectors  []sectorRef    `json:"sectors"`
-	Routes   int            `json:"routes"`
-	Limits   map[string]int `json:"limits"`
+	Warning  string    `json:"warning"`
+	Implicit bool      `json:"implicit"`
+	File     string    `json:"file"`
+	MTime    int64     `json:"mtime,string"`
+	Location *locJSON  `json:"location"`
+	Parking  *locJSON  `json:"parking"`
+	Foot     *locJSON  `json:"foot"`
+	Panorama *panoJSON `json:"panorama"`
+	// Thumb : vignette choisie (image relative au topo et adresse) ; absente = automatique.
+	Thumb   *panoJSON      `json:"thumb"`
+	Sectors []sectorRef    `json:"sectors"`
+	Routes  int            `json:"routes"`
+	Limits  map[string]int `json:"limits"`
 }
 
 // siteSaveRequest : état complet de site.yaml (voir model.SiteEdit). Les chemins
@@ -63,6 +66,8 @@ type siteSaveRequest struct {
 	Parking  optLoc    `json:"parking"` // absent = inchangé, null = retiré
 	Foot     optLoc    `json:"foot"`
 	Panorama *panoJSON `json:"panorama"`
+	// Thumb : image de la vignette relative au topo ; absent = inchangée, "" = automatique.
+	Thumb *string `json:"thumb"`
 }
 
 func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
@@ -87,6 +92,13 @@ func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
 			img = rel
 		}
 		v.Panorama = &panoJSON{Image: img, Caption: p.Caption, URL: s.mediaURL(p.Abs), Annotations: panoAnnots(p)}
+	}
+	if st.Thumb != "" {
+		img := st.Thumb
+		if rel, err := s.relRoot(st.ThumbAbs); err == nil {
+			img = rel
+		}
+		v.Thumb = &panoJSON{Image: img, URL: s.mediaURL(st.ThumbAbs)}
 	}
 	for _, x := range st.Sectors {
 		v.Sectors = append(v.Sectors, sectorRef{st.Slug, x.Slug, x.Name})
@@ -185,6 +197,17 @@ func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 // panorama passe d'un chemin relatif au topo à un chemin relatif au site).
 func (s *scope) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEdit, error) {
 	e := model.SiteEdit{Name: req.Name, Description: req.Description, Approach: req.Approach}
+	if req.Thumb != nil {
+		th := strings.TrimSpace(*req.Thumb)
+		if th != "" {
+			rel, err := filepath.Rel(st.Dir, filepath.Join(s.root, filepath.FromSlash(th)))
+			if err != nil {
+				return e, badReqf("vignette : chemin d'image invalide")
+			}
+			th = filepath.ToSlash(rel)
+		}
+		e.Thumb = &th
+	}
 	if req.Warning != nil {
 		w, err := checkWarning("avertissement du site", *req.Warning)
 		if err != nil {

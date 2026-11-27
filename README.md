@@ -391,7 +391,8 @@ mon-topo/
   `location:`, `parking:`, `foot:` et `sectors:` n'y sont **pas** permis (ils sont dans `site.yaml`).
 - `sites/<slug>/site.yaml` : `name`, `description` (Markdown), `approach` (accès), `location: {lat, lon}` (lien carte),
   `parking: {lat, lon}` et `foot: {lat, lon}` (voir « Accès GPS »),
-  `panorama: {image, caption}` (chemin relatif au dossier du site), `sectors:` (ordre des secteurs). Le slug du site est
+  `panorama: {image, caption}` (chemin relatif au dossier du site), `thumb:` (vignette du site sur l'accueil ;
+  sans elle, la première photo de ses secteurs), `sectors:` (ordre des secteurs). Le slug du site est
   le nom du dossier (`a-z`, `0-9`, `-` ; `assets`, `images` et `secteurs` sont réservés). Les slugs de secteur sont
   uniques dans un site ; deux sites peuvent avoir un secteur de même slug.
 - **Interdictions et avertissements** : `warning: "texte"` (facultatif) sur un site (`site.yaml`), un secteur ou une voie.

@@ -30,6 +30,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     parking: geoText(m.parking), foot: geoText(m.foot),
     panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
     panoAnnots: m.panorama ? m.panorama.annotations || [] : [],
+    thumbImage: m.thumb ? m.thumb.image : '', thumbURL: m.thumb ? m.thumb.url : '',
   });
   function adopt(m) {
     meta = m; mtime = m.mtime;
@@ -45,6 +46,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
       parking: geoBody(f.parking), foot: geoBody(f.foot),
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
+      thumb: f.thumbImage,
     };
   }
   adopt(meta);
@@ -145,6 +147,28 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       mk('foot', 'Pied de la falaise', 'Point d\'accès au pied de la falaise ; même format. Le PDF et la page web en tirent un itinéraire.'),
       implicit() ? h('p', { class: 'note' }, 'Le parking et le pied de ce topo se règlent dans les ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.') : null);
   }
+  // Vignette : l'image des cartes du site (accueil du topo) ; aucune = la première photo de ses secteurs
+  function thumbCard() {
+    el.thumb = mount(() => {
+      const has = F.thumbImage !== '';
+      return [
+        h('div', { class: 'imgrow' },
+          h('div', { class: 'imgprev' }, has && F.thumbURL ? h('img', { src: thumb(F.thumbURL), alt: 'Vignette du site' }) : h('span', { class: 'note' }, 'automatique')),
+          h('div', { class: 'imginfo' },
+            h('strong', null, 'Vignette'),
+            h('div', { class: 'imgbtns' },
+              h('button', { class: 'btn sm', id: 'thumb-pick', onclick: async () => {
+                const r = await pickImage('thumb', F.thumbImage, slug);
+                if (r === null) return;
+                if (r === 'none') { F.thumbImage = ''; F.thumbURL = ''; } else { F.thumbImage = r.path; F.thumbURL = r.url; }
+                changed(true); el.thumb.update();
+              } }, has ? 'Changer…' : 'Choisir…'),
+              has ? h('button', { class: 'btn sm', onclick: () => { F.thumbImage = ''; F.thumbURL = ''; changed(true); el.thumb.update(); } }, 'Automatique') : null))),
+        h('p', { class: 'note' }, has ? 'Image des cartes du site sur l\'accueil du topo et dans son en-tête.' : 'Sans choix, la première photo de ses secteurs. Choisissez n\'importe quelle image du site (photo, illustration, panorama…).'),
+      ];
+    });
+    return card('Vignette', el.thumb);
+  }
   function panoramaCard() {
     el.pano = mount(() => {
       const has = F.panoImage !== '';
@@ -220,7 +244,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   function buildBody() {
     errEls.length = 0;
     el.body.replaceChildren(
-      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(),
+      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), implicit() ? null : thumbCard(),
         moreFold('Position, accès, panorama, suppression…', 'site.more', 'Lieu sur la carte, parking et pied de la falaise, vue d\'ensemble et suppression du site.', locationCard(), accessCard(), panoramaCard(), dangerCard())),
       descriptionCard());
     schedulePreview();
@@ -284,7 +308,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   async function keepMine() {
     let m;
     try { m = await api(siteAPI(slug)); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
-    const lines = Autosave.diffFields(formFrom(m), F, { name: 'Nom', approach: 'Accès', warning: 'Interdiction', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', description: 'Description', panoImage: 'Image du panorama', panoCaption: 'Légende du panorama' });
+    const lines = Autosave.diffFields(formFrom(m), F, { name: 'Nom', approach: 'Accès', warning: 'Interdiction', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', description: 'Description', panoImage: 'Image du panorama', panoCaption: 'Légende du panorama', thumbImage: 'Vignette' });
     if (!await Autosave.keepDialog(lines)) return;
     mtime = m.mtime; savedKey = '';
     setBanner(''); AS.clearConflict(); toast('Votre version remplace celle du disque');

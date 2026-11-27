@@ -276,6 +276,15 @@ func (t *Topo) readSite(root, sp, slug, rel string, d *Draft, scope string) (*Si
 			return nil, err
 		}
 	}
+	if st.Thumb != "" {
+		var err error
+		if st.ThumbAbs, err = safefs.Resolve(root, st.Dir, st.Thumb); err != nil {
+			return nil, refErrScope(scope, where, "thumb", st.Thumb, err)
+		}
+		if err := checkSize(where, "thumb", st.ThumbAbs); err != nil {
+			return nil, err
+		}
+	}
 	files := st.Order
 	if len(files) == 0 {
 		files = globYAML(st.Dir, "sectors")

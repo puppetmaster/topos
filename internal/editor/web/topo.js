@@ -79,8 +79,8 @@ function pickImage(kind, current, site) {
     const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', hidden: true, onchange: upload });
     const upBtn = h('button', { class: 'btn primary', onclick: () => file.click() }, 'Envoyer une image…');
     const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) done(null); } },
-      h('div', { class: 'box wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': kind === 'cover' ? 'Choisir la couverture' : 'Choisir le panorama' },
-        h('h2', null, kind === 'cover' ? 'Image de couverture' : 'Image de panorama'),
+      h('div', { class: 'box wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': kind === 'cover' ? 'Choisir la couverture' : kind === 'thumb' ? 'Choisir la vignette' : 'Choisir le panorama' },
+        h('h2', null, kind === 'cover' ? 'Image de couverture' : kind === 'thumb' ? 'Vignette du site' : 'Image de panorama'),
         h('p', { class: 'note' }, (site ? 'Images du site et du dossier images/ du topo. Un envoi les ajoute à celles du site' : 'Images du dossier images/. Un envoi les y ajoute') + ' (JPEG, PNG, WebP ou GIF ; plafonds de taille habituels).'),
         grid, msg,
         h('p', { class: 'dlgactions' }, upBtn, file, h('button', { class: 'btn', onclick: () => done('none') }, 'Aucune image'), h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'))));

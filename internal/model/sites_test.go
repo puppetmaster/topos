@@ -724,3 +724,41 @@ func TestSaveSiteKeepsParkingAndFoot(t *testing.T) {
 		t.Errorf("commentaire perdu :\n%s", b)
 	}
 }
+
+// Vignette du site : écrite, relue, retirée ; une image absente ou hors du topo est refusée ;
+// nil n'y touche pas.
+func TestSaveSiteThumb(t *testing.T) {
+	dir := tree(t, map[string]string{
+		"topo.yaml":         "title: T\n",
+		"sites/s/site.yaml": "name: S\n", "sites/s/sectors/01-a.yaml": sec("A"), "sites/s/images/p.jpg": "", "sites/s/images/v.jpg": ""})
+	topo, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := topo.Sites[0]
+	str := func(s string) *string { return &s }
+	if _, err := SaveSite(dir, st, SiteEdit{Name: "S", Thumb: str("images/v.jpg")}, 0); err != nil {
+		t.Fatal(err)
+	}
+	topo, err = Load(dir)
+	if err != nil || topo.Sites[0].Thumb != "images/v.jpg" || !strings.HasSuffix(topo.Sites[0].ThumbAbs, filepath.Join("images", "v.jpg")) {
+		t.Fatalf("relecture : %v %+v", err, topo.Sites[0])
+	}
+	if _, err := SaveSite(dir, topo.Sites[0], SiteEdit{Name: "S2"}, 0); err != nil { // nil : vignette gardée
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(st.Path); !strings.Contains(string(b), "thumb: images/v.jpg") {
+		t.Errorf("vignette perdue :\n%s", b)
+	}
+	for _, bad := range []string{"images/absente.jpg", "../../../x.jpg"} {
+		if _, err := SaveSite(dir, topo.Sites[0], SiteEdit{Name: "S", Thumb: str(bad)}, 0); err == nil {
+			t.Errorf("%s accepté", bad)
+		}
+	}
+	if _, err := SaveSite(dir, topo.Sites[0], SiteEdit{Name: "S", Thumb: str("")}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(st.Path); strings.Contains(string(b), "thumb") {
+		t.Errorf("vignette non retirée :\n%s", b)
+	}
+}
