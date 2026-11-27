@@ -24,7 +24,7 @@ jobs:
           echo "$RUNNER_TEMP/typst-bin" >> "$GITHUB_PATH"
       - name: Navigateur des tests de l'éditeur
         run: echo "CHROMIUM=$(command -v google-chrome || command -v chromium || command -v chromium-browser)" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
