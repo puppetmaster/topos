@@ -364,7 +364,7 @@ tasks:
     cmds:
       - mkdir -p {{.DIST}}/{{.NAME}}
       - go build -trimpath -ldflags '{{.LDFLAGS}}' -o {{.DIST}}/{{.NAME}}/topo{{.EXE}} {{.PKG}}
-      - cp README.md DESIGN.md {{.DIST}}/{{.NAME}}/
+      - cp README.md DESIGN.md LICENSE CHANGELOG.md {{.DIST}}/{{.NAME}}/
       - |
         cd {{.DIST}}
         {{if eq .GOOS "windows"}}zip -qr {{.NAME}}.zip {{.NAME}}{{else}}tar czf {{.NAME}}.tar.gz {{.NAME}}{{end}}
@@ -379,7 +379,8 @@ tasks:
         msg: "VERSION doit être au format vX.Y.Z (reçu : {{.VERSION}})"
       - sh: test -z "$(git status --porcelain)"
         msg: "L'arbre de travail n'est pas propre : commitez d'abord."
-      - sh: "! git rev-parse -q --verify refs/tags/{{.VERSION}} >/dev/null"
+      # pas de « ! cmd » : l'interpréteur de Task le traite mal (précondition toujours fausse)
+      - sh: "if git rev-parse -q --verify refs/tags/{{.VERSION}} >/dev/null; then exit 1; fi"
         msg: "Le tag {{.VERSION}} existe déjà."
       - sh: git remote get-url origin >/dev/null 2>&1
         msg: "Aucun remote 'origin' configuré."
