@@ -9,6 +9,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.5.0] - 2026-11-27
+
+### Ajouté
+- Site, page de secteur sur grand écran : la photo reste visible pendant qu'on lit la liste des voies, à côté de la
+  liste (photo en hauteur ou carrée) ou en bandeau au-dessus (photo en largeur) ; fiches de voies plus aérées.
+  Téléphone, impression et secteurs à plusieurs photos : disposition inchangée.
+
 ## [0.4.1] - 2026-11-27
 
 ### Modifié
@@ -111,7 +118,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.4.1...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/puppetmaster/topos/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/puppetmaster/topos/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/puppetmaster/topos/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/puppetmaster/topos/compare/v0.2.0...v0.3.0

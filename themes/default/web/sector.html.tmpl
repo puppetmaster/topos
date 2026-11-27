@@ -20,9 +20,11 @@
     {{end}}
   </div>
 
+  <div class="sector-body{{if .Layout}} layout-{{.Layout}}{{end}}">
+  <div class="sector-visual">
   {{range $i, $p := .Photos}}
   <figure class="photo">
-    <div class="photo-wrap{{$p.OverlayClass}}" style="aspect-ratio:{{$p.Image.W}} / {{$p.Image.H}};--grade-scale:{{$p.Scale $p.GradeScale}};--badge-scale:{{$p.Scale $p.BadgeScale}}">
+    <div class="photo-wrap{{$p.OverlayClass}}" style="aspect-ratio:{{$p.Image.W}} / {{$p.Image.H}};--ar:{{printf "%.4f" $p.Aspect}};--grade-scale:{{$p.Scale $p.GradeScale}};--badge-scale:{{$p.Scale $p.BadgeScale}}">
       <img src="{{rel $.Root $p.Image.Src}}" srcset="{{relset $.Root $p.Image.Srcset}}" sizes="(min-width: 1250px) 1200px, 100vw" width="{{$p.Image.W}}" height="{{$p.Image.H}}" alt="{{$p.Image.Alt}}"{{if gt $i 0}} loading="lazy"{{else}} fetchpriority="high"{{end}}>
       <svg class="overlay" viewBox="0 0 {{$p.VBW}} {{$p.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         {{with $p.Annots}}{{template "annot-shapes" .}}{{end}}
@@ -51,6 +53,8 @@
   </figure>
   {{end}}
 
+  </div>
+  <div class="sector-list">
   {{if .HasReveal}}<p class="hint js-only">{{$.Labels.tap_hint}}</p>{{end}}
 
   <div class="routes-area{{if .Illustrations}} with-ill{{end}}">
@@ -86,6 +90,9 @@
     {{end}}
   </section>
   {{end}}
+  </div>
+
+  </div>
   </div>
 
   <nav class="pager" aria-label="Secteurs">
