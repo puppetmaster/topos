@@ -9,6 +9,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.4.1] - 2026-11-27
+
+### Modifié
+- PDF plus léger : images bornées à 2000 px sur leur plus grand côté (une photo en hauteur n'est plus gardée en
+  3000 px de large), JPEG qualité 78 ; le topo PNCC passe de 54 Mo à 24 Mo sans différence visible, loin de la
+  limite de 100 Mo de GitHub Pages.
+
 ## [0.4.0] - 2026-11-27
 
 ### Ajouté
@@ -104,7 +111,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.4.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/puppetmaster/topos/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/puppetmaster/topos/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/puppetmaster/topos/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/puppetmaster/topos/compare/v0.1.2...v0.2.0

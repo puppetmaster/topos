@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/puppetmaster/topos/internal/belay"
+	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/mdtypst"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/qr"
@@ -128,10 +129,25 @@ func sampleSector(secs []*model.Sector) *model.Sector {
 	return nil
 }
 
+// Images du PDF : le plus grand côté borné à pdfMaxSide pixels (une photo pleine largeur
+// d'une page A4 paysage garde ≈ 190 dpi ; une photo en hauteur, réduite pour tenir dans
+// la page, n'a pas besoin de plus), JPEG qualité pdfQuality. Le PDF de 4 sites passe
+// ainsi de 54 Mo à 24 Mo, sans différence visible même en gros plan à 300 dpi.
 const (
-	pdfMaxWidth = 3000 // largeur maximale des images du PDF (≈ 300 dpi)
-	pdfQuality  = 85
+	pdfMaxSide  = 2000
+	pdfQuality  = 78
+	previewSide = 1800 // un aperçu n'a pas besoin de la pleine définition
 )
+
+// pdfWidth : largeur cible d'une image pour que son plus grand côté fasse au plus
+// side pixels (side si ses dimensions sont illisibles : la lecture échouera ensuite).
+func pdfWidth(src string, side int) int {
+	cfg, _, err := imgproc.ProbeFile(src)
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Height <= cfg.Width {
+		return side
+	}
+	return max(1, side*cfg.Width/cfg.Height)
+}
 
 // Renderer est le rendu PDF (via Typst).
 type Renderer struct{}
@@ -146,8 +162,16 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 	// Seul img/ survit : les images inchangées ne sont pas recopiées, les autres
 	// sont supprimées une fois les données construites.
 	if rc.PDFScope == "" && rc.PreviewPPI == 0 {
-		if err := render.WarmImages(ctx, rc, []int{pdfMaxWidth}, pdfQuality); err != nil {
-			return err
+		// préchauffage parallèle du cache, à la largeur propre à chaque image
+		if rc.Cache != nil {
+			var jobs []imgproc.Job
+			for _, src := range render.ImageSources(rc.Topo) {
+				jobs = append(jobs, imgproc.Job{Src: src, Widths: []int{pdfWidth(src, pdfMaxSide)}, Quality: pdfQuality})
+			}
+			_ = rc.Cache.Warm(ctx, jobs, 0) // erreurs d'image : rapportées par le rendu
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 		}
 	}
 	root, err := safefs.ResetDirKeep(rc.OutDir, "img")
@@ -638,14 +662,14 @@ func BuildData(rc *render.Context) (*Data, error) {
 			return nil, err
 		}
 	}
-	// fichier PDF-prêt : max 3000 px de large, JPEG q85. name ne contient que
-	// des identifiants validés (slug de secteur, id de photo).
-	maxW := pdfMaxWidth
+	// fichier PDF-prêt : plus grand côté ≤ pdfMaxSide, JPEG pdfQuality. name ne contient
+	// que des identifiants validés (slug de secteur, id de photo).
+	side := pdfMaxSide
 	if rc.PreviewPPI > 0 {
-		maxW = 1800 // un aperçu n'a pas besoin de la pleine définition
+		side = previewSide
 	}
 	prep := func(src, name string) (string, int, int, error) {
-		v, err := rc.Cache.Resize(src, maxW, pdfQuality)
+		v, err := rc.Cache.Resize(src, pdfWidth(src, side), pdfQuality)
 		if err != nil {
 			return "", 0, 0, err
 		}
