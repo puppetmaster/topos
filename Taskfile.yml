@@ -379,8 +379,9 @@ tasks:
         msg: "VERSION doit être au format vX.Y.Z (reçu : {{.VERSION}})"
       - sh: test -z "$(git status --porcelain)"
         msg: "L'arbre de travail n'est pas propre : commitez d'abord."
-      # pas de « ! cmd » : l'interpréteur de Task le traite mal (précondition toujours fausse)
-      - sh: "if git rev-parse -q --verify refs/tags/{{.VERSION}} >/dev/null; then exit 1; fi"
+      # ni « ! cmd » ni « if cmd; then exit 1; fi » : une commande en échec fait échouer la
+      # précondition dans l'interpréteur de Task, même niée ; on teste une sortie vide
+      - sh: 'test -z "$(git tag -l {{.VERSION}})"'
         msg: "Le tag {{.VERSION}} existe déjà."
       - sh: git remote get-url origin >/dev/null 2>&1
         msg: "Aucun remote 'origin' configuré."
