@@ -1449,6 +1449,29 @@ Les boutons des messages (« Plutôt… », « Garder les numéros », « Annule
 d'autre n'a été fait depuis (`histSame`), sinon en nouvelle étape, en ne remettant que les numéros qui n'ont pas bougé.
 Les ancres de la page web (`#voie-<numéro>`) suivent les numéros : une renumérotation les change.
 
+### Historique Git (`internal/history`, `history_api.go`, `history.js`)
+
+Première étape de l'architecture service central / application (#13) : le moteur sait utiliser Git, ce que la
+synchronisation et la validation (#12) réutiliseront. Les trois modes travaillant sur des dossiers (copie locale
+synchronisée, copies côté serveur), aucune abstraction du stockage n'est nécessaire.
+
+- `internal/history` pilote la commande `git` (aucune dépendance Go) : `Open` (dépôt contenant le dossier), `Init` (avec
+  un `.gitignore` : `build/`, `*.bak`, `.corbeille/`), `Changes`, `Commit` (limité à des chemins, auteur imposé ou
+  identité de la machine, sinon « topo »), `Log` (suit les renommages), `Show`, `Parent`, `Files`, `Restore`. Garde-fous :
+  aucune invite (`GIT_TERMINAL_PROMPT=0`, `GIT_EDITOR=true`), aucun crochet (`core.hooksPath=/dev/null`, `--no-verify`),
+  pas de signature, chemins après `--` et confinés au dépôt, identifiants de version hexadécimaux seulement.
+- `model.DiffSector` compare deux versions d'un fichier secteur : champs du secteur, voies ajoutées / supprimées /
+  modifiées (cotation, description, ouvreurs, statut, longueur, longueurs, tracé, relais, étiquettes), renumérotations
+  (même nom, autre numéro), photos, annotations ; `Summary` en donne une ligne.
+- API (`/api/history/…`, hors contexte de topo) : `status`, `log?path=`, `diff?path=&hash=` (hash vide : non versionné),
+  `version`, `restore` (versionne d'abord l'état actuel, rétablit le fichier, versionne le retour), `init`.
+- Versions automatiques (`autoVersionLoop`) : l'empreinte des modifications non versionnées (chemins et dates) est relevée
+  régulièrement ; stable depuis `Options.AutoVersion` (3 min ; négatif : jamais), elle donne une version « Modifications :
+  <secteurs>, topo, N images ». À l'arrêt du serveur, ce qui reste est versionné.
+- Interface : bouton « Historique » de l'en-tête (pastille = fichiers non versionnés, rafraîchie toutes les 20 s) ; fenêtre
+  avec « Enregistrer une version », journal « Ce secteur » / « Tout », « Détails » et « Revenir à cette version » (la page
+  de secteur enregistre d'abord ses modifications en cours : `HIST.beforeRestore`).
+
 ## Commandes
 
 ```

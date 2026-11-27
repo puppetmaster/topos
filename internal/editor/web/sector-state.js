@@ -61,6 +61,7 @@ const wrapPitches = (pitches, orig) => (pitches || []).map(pi => {
 
 function loadFrom(d) {
   S.name = d.name; S.description = d.description; S.mtime = d.mtime; S.file = d.file;
+  HIST.path = d.path || ''; HIST.beforeRestore = () => AS.flush(); // historique : ce secteur, enregistré d'abord
   S.approach = d.approach || ''; S.orientation = d.orientation || '';
   S.warning = d.warning || ''; S.siteWarning = d.site_warning || '';
   S.illOrig = new Map(); S.pitchOrig = new Map();

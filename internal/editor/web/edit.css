@@ -976,3 +976,18 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
 .modal .box.annotdlg { max-width: min(1400px, 96vw); width: 96vw; }
 .annotdlg .annotbarwrap { margin-bottom: var(--s2); }
 .annotdlg .anstage { max-height: 70vh; }
+
+/* ----- historique (history.js) ----- */
+.histbtn { position: relative; }
+.histbadge { display: inline-grid; place-items: center; min-width: 1.3em; height: 1.3em; margin-left: .35em; padding: 0 .3em; border-radius: 99px; background: var(--accent); color: var(--accent-fg); font-size: .75em; font-weight: 700; }
+.histbody .histsave { padding: var(--s2) 0 var(--s3); border-bottom: 1px solid var(--border, #8884); margin-bottom: var(--s3); }
+.histsaverow { display: flex; gap: var(--s2); }
+.histsaverow input { flex: 1; min-width: 0; }
+.histtabs { display: inline-flex; gap: 0; margin-bottom: var(--s2); }
+.histlist { list-style: none; margin: 0; padding: 0; max-height: 55vh; overflow: auto; }
+.histlist > li { padding: var(--s2) 0; border-bottom: 1px solid var(--border, #8883); }
+.histhead { display: flex; justify-content: space-between; gap: var(--s2); font-size: .85em; opacity: .8; }
+.histmsg { font-weight: 600; margin: .15rem 0; }
+.histacts { display: flex; gap: var(--s2); margin-top: .35rem; }
+.histdiff { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .9em; }
+.histdiff .add strong { color: #2e8b57; } .histdiff .del strong { color: #c0392b; } .histdiff .mod strong { opacity: .7; }
