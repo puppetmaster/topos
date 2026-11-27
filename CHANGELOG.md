@@ -18,6 +18,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   `topo.yaml` (`publish:` dépôt, branche, PDF joint), site et PDF construits à neuf puis poussés en un commit
   unique sur la branche GitHub Pages, avec les garde-fous de `task publish:pages`. Les accès sont ceux de git
   sur la machine : aucun jeton n'est saisi ni stocké, et une adresse qui en contient est refusée.
+- Paquets de l'application de bureau, Typst fourni : Linux (tar.gz avec `install.sh` dans `~/.local`), macOS
+  (Topo.app, Apple Silicon et Intel), Windows (zip). Construits sur chaque système par le workflow
+  `desktop-release.yml` à chaque version et joints à la release ; Typst téléchargé de sa release officielle et
+  vérifié par empreinte SHA-256, sa licence jointe.
 - Typst cherché d'abord à côté du programme (application fournie avec Typst), puis dans le `PATH` ;
   `TOPO_TYPST` pour en désigner un autre.
 

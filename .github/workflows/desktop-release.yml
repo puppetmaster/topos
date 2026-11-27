@@ -1,0 +1,81 @@
+name: desktop-release
+
+# Paquets de l'application de bureau (Typst fourni), construits sur chaque système à la
+# pose d'un tag vX.Y.Z et joints à la release GitHub créée par `task release`. Lancement
+# manuel (workflow_dispatch) : paquets en artefacts du run seulement, pour essai.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: linux-x86_64 }
+          - { os: macos-latest, target: darwin-arm64 }
+          - { os: macos-latest, target: darwin-x86_64 }
+          - { os: windows-latest, target: windows-x86_64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: desktop/go.mod
+          cache: true
+          cache-dependency-path: desktop/go.sum
+      - name: Bibliothèques GTK 4 et WebKitGTK 6
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
+      - name: Version
+        id: v
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then v=$REF_NAME; else v=v0.0.0-dev.$GITHUB_RUN_NUMBER; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Paquet
+        env:
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: scripts/package-desktop.sh "$TARGET" "$VERSION" dist-desktop
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.target }}
+          path: dist-desktop/*
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # joindre les paquets à la release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: dist-desktop
+          merge-multiple: true
+      - name: Joindre à la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist-desktop
+          sha256sum -- * > SHA256SUMS-desktop
+          # la release est créée par `task release` juste après la pose du tag : on l'attend
+          for _ in $(seq 60); do
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break
+            sleep 10
+          done
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber -- *
