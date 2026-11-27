@@ -60,6 +60,10 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
 - Tout correctif arrive avec un test qui échouait avant ; toute fonctionnalité avec ses tests.
 - Tests de table, `t.TempDir()` pour les fichiers ; images de test fabriquées par `internal/testimg`.
 - `go test -short ./...` saute les tests lents (géométrie exhaustive, navigateur) ; la CI exécute tout, avec `-race`.
+- **Mise en page du PDF** : `TestPDFLayout` (`internal/render/pdf`) génère le PDF du topo de démonstration et d'un
+  topo dense, puis compare le nombre de pages et les pages peu remplies à `testdata/layout.golden`. Si votre
+  changement modifie la mise en page exprès : `go test ./internal/render/pdf -run TestPDFLayout -update`, relisez les
+  pages (`TOPO_LAYOUT_KEEP=/tmp/pages` garde leurs images) et commitez le fichier de référence avec la PR.
 - `task cover` produit `coverage.html`. La couverture est de 70 à 99 % selon les paquets : on ne la fait pas baisser.
 
 ## Publier une version
