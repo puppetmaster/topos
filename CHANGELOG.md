@@ -9,6 +9,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Test de non-régression de la mise en page du PDF (`TestPDFLayout`) : nombre de pages et pages peu remplies.
+
 ## [0.1.1] - 2026-11-27
 
 ### Corrigé
