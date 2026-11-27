@@ -174,7 +174,7 @@ try {
   // les nombres sont réécrits sans zéro final (0.70 -> 0.7) : on compare les valeurs, pas le texte
   const norm = y => y.replace(/-?\d+\.\d+/g, n => String(+n));
   // attend que le fichier change pour la voie num (autosave), puis rend son bloc
-  const waitRoute = async (num, before) => { let y = ''; for (let i = 0; i < 80; i++) { await sleep(200); y = routeYaml(fs.readFileSync(sector, 'utf8'), num); if (norm(y) !== norm(before)) break; } await sleep(300); return routeYaml(fs.readFileSync(sector, 'utf8'), num); };
+  const waitRoute = async (num, before) => { let y; for (let i = 0; i < 80; i++) { await sleep(200); y = routeYaml(fs.readFileSync(sector, 'utf8'), num); if (norm(y) !== norm(before)) break; } await sleep(300); return routeYaml(fs.readFileSync(sector, 'utf8'), num); };
   const undo = async () => { await P.ev(`document.activeElement && document.activeElement.blur()`); await P.press('z', 2, 'KeyZ'); await sleep(300); };
   const toastTxt = () => P.ev(`[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' | ')`);
   const nPts = num => P.ev(`S.routes.find(r=>r.num==='${num}').line.points.length`);

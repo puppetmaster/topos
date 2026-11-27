@@ -224,6 +224,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     changed(true); buildBody();
   }
 
+  /** @type {[string, number][]} */
   const SIZES = [['Petit', 0.85], ['Normal', 1], ['Grand', 1.25]];
   const sizeNow = () => {
     const v = F.text;

@@ -223,7 +223,7 @@
       var t = target(e);
       if (!t) return;
       show(t.dataset.route);
-      var vis = false;
+      var vis;
       try { vis = t.matches(':focus-visible'); } catch (x) { vis = false; }
       if (vis && t.classList.contains('badge')) openTip(t, 0, 0, false, true);
     });
@@ -390,7 +390,7 @@
       bands[r.dataset.band] = true;
     });
     // pas de puce pour une bande absente du topo
-    var chips = $$('.chip', chipBox).filter(function (c) {
+    var bandChips = $$('.chip', chipBox).filter(function (c) {
       if (bands[c.dataset.band]) return true;
       c.parentNode.removeChild(c);
       return false;
@@ -401,7 +401,7 @@
       var fs = $('.length');
       if (fs) fs.hidden = true;
     }
-    var active = {};
+    var bandOn = {};
     // options de secteur : celles du site choisi (toutes sans choix de site)
     var secOpts = secSel ? $$('option', secSel) : [];
     var fillSectors = function () {
@@ -420,7 +420,7 @@
       if (!window.history || !history.replaceState) return;
       var p = new URLSearchParams();
       if (q.value.trim()) p.set('q', q.value.trim());
-      var bs = Object.keys(active);
+      var bs = Object.keys(bandOn);
       if (bs.length) p.set('b', bs.join(','));
       if (siteSel && siteSel.value) p.set('site', siteSel.value);
       if (secSel && secSel.value) p.set('sec', secSel.value);
@@ -431,12 +431,12 @@
     };
     var update = function (keep) {
       var terms = norm(q.value).split(/\s+/).filter(Boolean), n = 0;
-      var any = Object.keys(active).length > 0;
+      var any = Object.keys(bandOn).length > 0;
       var site = siteSel ? siteSel.value : '', sec = secSel ? secSel.value : '';
       var lo = lenMin ? num(lenMin) : null, hi = lenMax ? num(lenMax) : null;
       rows.forEach(function (r) {
         var d = r.dataset, ok = terms.every(function (t) { return d.key.indexOf(t) >= 0; });
-        if (ok && any) ok = !!active[d.band];
+        if (ok && any) ok = !!bandOn[d.band];
         if (ok && site) ok = d.site === site;
         if (ok && sec) ok = d.sector === sec;
         if (ok && (lo !== null || hi !== null)) {
@@ -462,11 +462,11 @@
       var first = $('.row:not(.is-off) a', list);
       if (first) first.focus();
     });
-    chips.forEach(function (c) {
+    bandChips.forEach(function (c) {
       c.addEventListener('click', function () {
         var b = c.dataset.band, on = c.getAttribute('aria-pressed') !== 'true';
         c.setAttribute('aria-pressed', on);
-        if (on) active[b] = true; else delete active[b];
+        if (on) bandOn[b] = true; else delete bandOn[b];
         update();
       });
     });
@@ -475,8 +475,8 @@
     [lenMin, lenMax].forEach(function (el) { if (el) el.addEventListener('input', function () { update(); }); });
     if (resetBtn) resetBtn.addEventListener('click', function () {
       q.value = '';
-      active = {};
-      chips.forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+      bandOn = {};
+      bandChips.forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
       if (siteSel) siteSel.value = '';
       fillSectors();
       if (secSel) secSel.selectedIndex = 0;
@@ -506,8 +506,8 @@
     var params = new URLSearchParams(location.search);
     q.value = params.get('q') || '';
     (params.get('b') || '').split(',').forEach(function (b) {
-      var c = chips.filter(function (x) { return x.dataset.band === b; })[0];
-      if (c) { active[b] = true; c.setAttribute('aria-pressed', 'true'); }
+      var c = bandChips.filter(function (x) { return x.dataset.band === b; })[0];
+      if (c) { bandOn[b] = true; c.setAttribute('aria-pressed', 'true'); }
     });
     if (siteSel && params.get('site')) siteSel.value = params.get('site');
     fillSectors();
@@ -522,7 +522,7 @@
     var ta = document.createElement('textarea');
     ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
     document.body.appendChild(ta); ta.select();
-    var ok = false;
+    var ok;
     try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
     document.body.removeChild(ta);
     return ok;

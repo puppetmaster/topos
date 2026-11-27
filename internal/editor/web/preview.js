@@ -29,7 +29,7 @@ const PV = (function () {
   };
 
   let cfg = null, pane = null, btn = null;
-  let timer = 0, seq = 0, ctrl = null, lastKey = '', retry = 0;
+  let timer = 0, seq = 0, ctrl = null, lastKey = '';
   const el = {};
 
   const overlay = () => window.innerWidth < OVERLAY_MAX;

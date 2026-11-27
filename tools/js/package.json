@@ -1,0 +1,16 @@
+{
+  "name": "topo-dev-tools",
+  "private": true,
+  "description": "Outils de développement seulement (lint et contrôle de types du JavaScript) : rien n'est livré aux utilisateurs.",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "lint": "eslint",
+    "types": "tsc -p jsconfig.json"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.15.0",
+    "globals": "17.14.0",
+    "typescript": "7.0.2"
+  }
+}

@@ -540,6 +540,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     if (errs.parking) f.parking = savedF.parking;
     if (errs.foot) f.foot = savedF.foot;
     if (Object.keys(errs).some(k => /^(role|names)\d+$/.test(k))) f.authors = savedF.authors;
+    /** @type {any} */
     const body = bodyFrom(f);
     if (f.intro !== introLoaded) body.intro = { text: f.intro, mtime: introMTime };
     return { key: keyOf(f), body, problems, f };
@@ -617,6 +618,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   const draftBody = () => bodyFrom(F);
   function pvDraft() {
     if (Object.keys(errs).length) return null;
+    /** @type {any} */
     const t = draftBody();
     if (F.intro !== introLoaded) t.intro = { text: F.intro };
     return { topo: t };

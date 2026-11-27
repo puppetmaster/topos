@@ -9,6 +9,16 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Sécurité : Go 1.27.4 (faille GO-2026-6859 de `net/http`, qui touche `topo serve`).
+- Éditeur : polices de l'interface servies en WOFF2 (elles manquaient sans polices installées sur la machine).
+- Éditeur : Ctrl+S enregistre tout de suite (appelait une fonction inexistante).
+- Site : les filtres par cotation de l'index n'interfèrent plus avec ceux d'une page de secteur (variables partagées).
+- `task release` : la vérification « le tag n'existe pas » échouait toujours ; LICENSE et CHANGELOG dans les archives.
+
+### Ajouté
+- `task js` : ESLint et contrôle de types TypeScript du JavaScript (éditeur, site, service worker), dans la CI.
+
 ## [0.1.0] - 2026-11-27
 
 Première version publiée : tout ce qui a été construit du 23 au 27 novembre 2026.

@@ -24,6 +24,13 @@ jobs:
           echo "$RUNNER_TEMP/typst-bin" >> "$GITHUB_PATH"
       - name: Navigateur des tests de l'éditeur
         run: echo "CHROMIUM=$(command -v google-chrome || command -v chromium || command -v chromium-browser)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/js/package-lock.json
+      - name: Lint et types du JavaScript
+        run: task js
       - name: Format, vet, tests, build, topo:check
         run: task fmt:check vet test test:race build topo:check
       - name: Vulnérabilités connues

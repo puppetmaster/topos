@@ -375,7 +375,7 @@ function initPointer() {
     if ($('.modal.dlg')) return; // une boîte de dialogue est ouverte : elle gère ses touches
     const mod = ev.ctrlKey || ev.metaKey;
     const k = ev.key;
-    if (mod && (k === 's' || k === 'S')) { ev.preventDefault(); save(); return; }
+    if (mod && (k === 's' || k === 'S')) { ev.preventDefault(); AS.flush(); return; } // Ctrl+S : enregistrer tout de suite
     if (S.tool) { // un panneau d'outil est ouvert : Échap annule, Entrée applique (depuis le curseur), les autres raccourcis sont inactifs
       if (k === 'Escape') { ev.preventDefault(); closeTool(true); }
       else if (k === 'Enter' && (ev.target === document.body || (ev.target.type === 'range'))) { ev.preventDefault(); S.tool.apply(); }

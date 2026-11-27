@@ -409,7 +409,6 @@ PAGES.topo = async function topoPage(key, focus) {
   app.className = '';
   const stand = WS.standalone;
   setTitle(false, topo.title, 'Topos');
-  const ts = WS.topos.find(x => x.slug === key);
   const nSites = topo.sites.length;
   const tot = topo.sites.reduce((a, s) => ({ sec: a.sec + s.sectors.length, routes: a.routes + s.routes, drawn: a.drawn + s.drawn }), { sec: 0, routes: 0, drawn: 0 });
   const redraw = async f => { WS = await api('/api/workspace'); await refreshTopo(); PAGES.topo(key, f); };

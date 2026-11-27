@@ -102,6 +102,15 @@ tasks:
           echo "⚠  ni golangci-lint ni staticcheck installé — lint ignoré."
         fi
 
+  js:
+    desc: Lint (ESLint) et contrôle de types (TypeScript) du JavaScript ; outils npm de développement seulement
+    sources: ["internal/editor/web/*.js", "internal/editor/testdata/*.mjs", "internal/render/site/sw.js", "themes/**/*.js", "tools/types/*.d.ts", "tools/js/*"]
+    cmds:
+      # outils figés par tools/js/package-lock.json, installés sans scripts d'installation
+      - test -d tools/js/node_modules || npm ci --prefix tools/js --ignore-scripts --no-audit --no-fund
+      - tools/js/node_modules/.bin/eslint -c tools/js/eslint.config.mjs
+      - tools/js/node_modules/.bin/tsc -p tools/js/jsconfig.json
+
   test:
     desc: Tests unitaires
     cmds:
@@ -168,6 +177,7 @@ tasks:
       - task: fmt:check
       - task: vet
       - task: lint
+      - task: js
       - task: test
       - task: test:race
       - task: vuln

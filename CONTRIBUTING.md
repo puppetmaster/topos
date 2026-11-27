@@ -13,6 +13,7 @@ de chaque fonctionnalité.
 | [Typst](https://typst.app) | celle de `scripts/typst-release.env` (0.15.1) | PDF et ses tests ; `bash scripts/install-typst.sh ~/.local/bin` (Linux x86_64) |
 | Node.js + Chromium (ou Chrome) | récents | test de l'éditeur dans un navigateur sans fenêtre ; variable `CHROMIUM` si le binaire n'est pas dans le `PATH` |
 | [golangci-lint](https://golangci-lint.run) | v2.15.0 | `task lint` (la CI utilise la même version) |
+| npm (avec Node.js) | récent | `task js` : ESLint et contrôle de types TypeScript du JavaScript (versions figées dans `tools/js/package-lock.json`, outils de développement seulement) |
 
 Sans Typst, Node ou Chromium, les tests qui en ont besoin sont **sautés** localement ; la CI, elle, les exécute tous.
 
@@ -46,8 +47,11 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
   sans justification dans la PR (le binaire est autonome, sans CGO).
 - **Fichiers** : toute écriture passe par `internal/safefs` (écriture atomique, confinement au dossier du topo) ;
   les fichiers YAML sont réécrits en conservant commentaires et ordre des clés (voir `internal/model/save.go`).
-- **JavaScript** (éditeur et site) : sans framework ni dépendance, sans `innerHTML` (éléments construits par `h()` /
-  `sv()`), compatible avec la CSP stricte de l'éditeur.
+- **JavaScript** (éditeur et site) : sans framework ni dépendance livrée, sans `innerHTML` (éléments construits par
+  `h()` / `sv()`), compatible avec la CSP stricte de l'éditeur. `task js` (ESLint + TypeScript en `checkJs`) doit
+  passer ; les scripts de l'éditeur partagent une portée globale : ESLint relève leurs déclarations de premier niveau
+  (`tools/js/eslint.config.mjs`), TypeScript les vérifie ensemble (`tools/js/jsconfig.json`, déclarations dans `tools/types/`). Le site
+  publié garde le style ES5 (`var`).
 - **Rendus** : un calcul partagé entre PDF, site et éditeur vit une seule fois en Go (`internal/render`,
   `internal/geom`) ; l'éditeur le demande au serveur plutôt que de le refaire.
 

@@ -18,7 +18,7 @@ function renderSvg() {
   const selSet = new Set(S.selPts), tool = S.tool && S.tool.preview ? S.tool : null;
   const selR = selRoute(), others = selR && selR.line && selR.line.photo === S.photoId ? otherPoints(selR.id) : null; // nœuds des autres voies (partage)
   const routes = S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
-  routes.sort((a, b) => (a.id === sel) - (b.id === sel));
+  routes.sort((a, b) => Number(a.id === sel) - Number(b.id === sel));
   const badgeAt = badgePlaces(routes);
   for (const r of routes) {
     const l = r.line, isSel = r.id === sel, dim = sel != null && !isSel;

@@ -255,7 +255,7 @@ function initState() {
   AS = Autosave.create({
     snapshot, saved: () => S.savedKey, send,
     onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); titleOf(i.state !== 'ok'); } },
-    onConflict: msg => showConflict(msg),
+    onConflict: () => showConflict(),
   });
   guardLeave = Autosave.guardFor(AS, 'de ce secteur');
   S.photoId = (() => {
