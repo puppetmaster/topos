@@ -35,6 +35,6 @@ jobs:
         run: task fmt:check vet test test:race build topo:check
       - name: Vulnérabilités connues
         run: task vuln
-      - uses: golangci/golangci-lint-action@v8
+      - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
