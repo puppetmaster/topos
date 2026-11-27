@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.6.0] - 2026-11-27
+
 ### Ajouté
 - Historique des versions dans l'éditeur (Git) : versions automatiques après un moment de calme, « Enregistrer une
   version » avec un message, journal par secteur ou du topo entier (auteur, date, résumé lisible : voies ajoutées,
@@ -124,7 +126,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.5.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/puppetmaster/topos/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/puppetmaster/topos/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/puppetmaster/topos/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/puppetmaster/topos/compare/v0.3.0...v0.4.0
