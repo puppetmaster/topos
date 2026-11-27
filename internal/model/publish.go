@@ -38,7 +38,7 @@ func (p *Publish) BranchName() string {
 
 var (
 	pagesBranchRe = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,100}$`)
-	scpLikeRe     = regexp.MustCompile(`^([A-Za-z0-9._-]+@)?[A-Za-z0-9.-]+:[A-Za-z0-9._~/-]+$`)
+	scpLikeRe     = regexp.MustCompile(`^([A-Za-z0-9._-]+@)?[A-Za-z0-9][A-Za-z0-9.-]*:[A-Za-z0-9._~][A-Za-z0-9._~/-]*$`)
 )
 
 // ValidPagesBranch : branche dédiée au site, nom git valide, jamais celle du code.

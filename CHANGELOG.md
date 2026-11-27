@@ -22,6 +22,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   (Topo.app, Apple Silicon et Intel), Windows (zip). Construits sur chaque système par le workflow
   `desktop-release.yml` à chaque version et joints à la release ; Typst téléchargé de sa release officielle et
   vérifié par empreinte SHA-256, sa licence jointe.
+- Paquet Arch Linux (`packaging/arch/PKGBUILD`, `pacman -U`) : commande `topo` et application de bureau,
+  Typst, GTK 4 et WebKitGTK 6 venant des paquets d'Arch ; construit par makepkg dans un conteneur Arch et
+  joint à chaque release.
 - Typst cherché d'abord à côté du programme (application fournie avec Typst), puis dans le `PATH` ;
   `TOPO_TYPST` pour en désigner un autre.
 

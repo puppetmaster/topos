@@ -109,3 +109,37 @@ func TestPublishMasksURL(t *testing.T) {
 		t.Errorf("identifiant affiché : %q", got)
 	}
 }
+
+// Une commande SSH réglée dans git (core.sshCommand : clé particulière…) est respectée ;
+// une clé d'hôte inconnue donne un message qui explique quoi faire.
+func TestPublishKeepsUserSSHCommand(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git absent")
+	}
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "appel")
+	fake := filepath.Join(dir, "fake-ssh")
+	script := "#!/bin/sh\ntouch '" + marker + "'\necho 'Host key verification failed.' >&2\nexit 255\n"
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(dir, "gitconfig")
+	if err := os.WriteFile(cfg, []byte("[core]\n\tsshCommand = "+fake+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
+	for _, k := range []string{"GIT_SSH_COMMAND", "GIT_SSH"} {
+		t.Setenv(k, "") // rétabli à la fin du test
+		_ = os.Unsetenv(k)
+	}
+	_, err := Publish(context.Background(), site(t, map[string]string{"index.html": "x"}), Options{URL: "git@example.invalid:moi/topo.git", WorkDir: t.TempDir()})
+	if err == nil {
+		t.Fatal("envoi réussi vers un faux serveur")
+	}
+	if _, statErr := os.Stat(marker); statErr != nil {
+		t.Errorf("commande SSH de l'utilisateur ignorée : %v", err)
+	}
+	if !strings.Contains(err.Error(), "clé du serveur SSH inconnue") {
+		t.Errorf("message : %v", err)
+	}
+}

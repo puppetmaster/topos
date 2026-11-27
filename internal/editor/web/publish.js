@@ -4,14 +4,14 @@
    publication. L'accès au dépôt est celui de git sur la machine : aucun jeton n'est saisi ici. */
 
 const pubDate = iso => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+let pubWatch = 0; // minuterie du suivi de la publication en cours (voir poll)
 const pubSize = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1e3)) + ' ko';
 
 async function publishDialog() {
   let info;
   try { info = await api('/api/publish'); } catch (e) { toast(e.message, 'err'); return; }
-  let timer = 0;
   const body = h('div', { class: 'pubbody' });
-  const close = () => { clearTimeout(timer); box.remove(); document.removeEventListener('keydown', onkey, true); };
+  const close = () => { box.remove(); document.removeEventListener('keydown', onkey, true); };
   const onkey = ev => { if (ev.key === 'Escape' && !$('.modal.dlg:not(.pub)')) { ev.preventDefault(); ev.stopPropagation(); close(); } };
   const box = h('div', { class: 'modal dlg pub', onclick: ev => { if (ev.target === box) close(); } },
     h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Publier le site' }, h('h2', null, 'Publier le site'), body,
@@ -56,13 +56,19 @@ async function publishDialog() {
     poll();
   }
 
+  // Suivi de la publication : continue quand la fenêtre est fermée (plus lentement), tant que la page reste sur ce
+  // topo, pour annoncer la fin ; un seul suivi à la fois (pubWatch).
+  const topoKey = CTX.topo;
   async function poll() {
-    clearTimeout(timer);
+    clearTimeout(pubWatch);
+    if (CTX.topo !== topoKey) return;
     try { Object.assign(info, await api('/api/publish')); } catch (e) { /* réessai au prochain tour */ }
-    paint();
-    if (info.job && info.job.state === 'running' && document.body.contains(box)) timer = setTimeout(poll, 1500);
-    else if (info.job && info.job.state === 'done') toast('Site publié');
-    else if (info.job && info.job.state === 'error') toast('Publication échouée', 'err');
+    const open = document.body.contains(box);
+    if (open) paint();
+    const j = info.job;
+    if (j && j.state === 'running') pubWatch = setTimeout(poll, open ? 1500 : 4000);
+    else if (j && j.state === 'done') toast('Site publié' + (j.pages_url ? ' : ' + j.pages_url : ''));
+    else if (j && j.state === 'error') toast('Publication échouée : ' + j.error, 'err');
   }
 
   function paint() {

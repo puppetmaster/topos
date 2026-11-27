@@ -54,9 +54,48 @@ jobs:
           path: dist-desktop/*
           if-no-files-found: error
 
+  # Paquet Arch Linux (packaging/arch/PKGBUILD) : construit par makepkg dans le conteneur
+  # officiel Arch, Typst venant du paquet `typst` d'Arch.
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Dépendances
+        run: pacman -Syu --noconfirm --needed git go gtk4 webkitgtk-6.0 typst
+      - uses: actions/checkout@v7
+      - name: Version
+        id: v
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then v=$REF_NAME; else v=v0.0.0-dev.$GITHUB_RUN_NUMBER; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Version de Typst d'Arch
+        run: |
+          . scripts/typst-release.env
+          got=$(typst --version)
+          case "$got" in "typst $TYPST_VERSION "*) ;; *) echo "::warning::Arch fournit $got ; le projet attend Typst $TYPST_VERSION" ;; esac
+      - name: Paquet
+        shell: bash
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          # nom de tag contrôlé avant de l'insérer dans la commande de su
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "version invalide" >&2; exit 1; }
+          # makepkg refuse de tourner en root : utilisateur dédié
+          useradd -m builder
+          chown -R builder: .
+          su builder -c "scripts/package-arch.sh '$VERSION' dist-arch"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-arch-x86_64
+          path: dist-arch/*.pkg.tar.zst
+          if-no-files-found: error
+
   release:
     if: github.ref_type == 'tag'
-    needs: package
+    needs: [package, arch]
     runs-on: ubuntu-latest
     permissions:
       contents: write # joindre les paquets à la release

@@ -45,6 +45,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   const app = $('#app');
   app.className = '';
   let meta;
+  topoMTimeSink = d => { if (meta) meta.topo_mtime = d; }; // voir common.js
   try { meta = await api('/api/theme'); } catch (e) {
     errorPage('Apparence indisponible', 'Impossible de charger le thème de ce topo : ' + e.message, null, { label: 'Topos', href: '/edit' });
     return;
