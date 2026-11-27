@@ -308,7 +308,7 @@ func TestMinifyKeepsRules(t *testing.T) {
 	if strings.Contains(css, "/*") || strings.Contains(css, "\n") {
 		t.Error("style.css non minifié")
 	}
-	for _, want := range []string{".route-tip", ".card img{width:100%", "@media print"} {
+	for _, want := range []string{".route-tip", ".card-media img{width:100%", "@media print"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("style.css minifié sans %q", want)
 		}

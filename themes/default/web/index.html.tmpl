@@ -6,21 +6,27 @@
 <body class="home">
 {{template "header" .}}
 <main id="main">
-  {{with .Cover}}
-  <section class="hero">
-    <img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" fetchpriority="high">
-    <div class="hero-text{{if not $.CoverTitle}} sr-only{{end}}">
-      <h1>{{$.Topo.Title}}</h1>
-      {{if $.Topo.Subtitle}}<p class="subtitle">{{$.Topo.Subtitle}}</p>{{end}}
+  <section class="hero{{if .Cover}} hero-cover{{else if .HeroArt}} hero-art{{else}} hero-plain{{end}}">
+    {{with .Cover}}<img class="hero-bg" src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" fetchpriority="high">
+    {{else}}{{with .HeroArt}}<div class="hero-mosaic n{{len .}}" aria-hidden="true">{{range $i, $im := .}}<img src="{{rel $.Root $im.Src}}" srcset="{{relset $.Root $im.Srcset}}" sizes="(min-width: 800px) 50vw, 100vw" width="{{$im.W}}" height="{{$im.H}}" alt=""{{if eq $i 0}} fetchpriority="high"{{end}}>{{end}}</div>{{end}}{{end}}
+    <div class="hero-text">
+      <div class="hero-title{{if and .Cover (not .CoverTitle)}} sr-only{{end}}">
+        <h1>{{.Topo.Title}}</h1>
+        {{if .Topo.Subtitle}}<p class="subtitle">{{.Topo.Subtitle}}</p>{{end}}
+      </div>
+      {{with .Stats}}{{if .Routes}}<ul class="hero-stats" aria-label="{{$.Labels.key_figures}}">
+        {{if $.Multi}}<li><strong>{{.Sites}}</strong> {{$.Labels.sites_lc}}</li>{{end}}
+        <li><strong>{{.Sectors}}</strong> {{$.Labels.sectors_lc}}</li>
+        <li><strong>{{.Routes}}</strong> {{$.Labels.routes}}</li>
+        {{if .GradeMin}}<li>{{$.Labels.grades_from}} <strong>{{.GradeMin}}</strong> {{$.Labels.grades_to}} <strong>{{.GradeMax}}</strong></li>{{end}}
+      </ul>{{end}}{{end}}
+      <p class="hero-actions"><a class="button" href="#{{if .Multi}}sites{{else}}sectors{{end}}-title">{{if .Multi}}{{.Labels.explore_sites}}{{else}}{{.Labels.explore_sectors}}{{end}}</a>{{if .PDFHref}}
+        <a class="button ghost" href="{{$.Root}}{{.PDFHref}}" download type="application/pdf">{{.Labels.download_pdf}} <span class="pdf-size">({{.PDFSize}})</span></a>{{end}}</p>
     </div>
   </section>
-  {{else}}
-  <section class="hero hero-plain"><div class="hero-text"><h1>{{.Topo.Title}}</h1>{{if .Topo.Subtitle}}<p class="subtitle">{{.Topo.Subtitle}}</p>{{end}}</div></section>
-  {{end}}
 
   <div class="wrap">{{with .HomeBanner}}{{template "warnbanner" .}}{{end}}
     {{if .Intro}}<section class="intro" aria-label="{{.Labels.intro}}">{{.Intro}}</section>{{end}}
-    {{if .PDFHref}}<p class="pdf-download"><a class="button" href="{{$.Root}}{{.PDFHref}}" download type="application/pdf">{{.Labels.download_pdf}} <span class="pdf-size">({{.PDFSize}})</span></a></p>{{end}}
 
     {{with .Panorama}}
     {{template "panorama" (pano $.Root . $.PanoramaCaption $.PanoramaAnnots $.PanoramaSprite)}}
@@ -34,9 +40,9 @@
         {{range .Sites}}
         <li class="card">
           <a href="{{$.Root}}{{.URL}}">
-            {{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
+            <span class="card-media">{{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
+              <span class="card-title">{{.Name}}</span>{{if .GradeRange}}<span class="card-grades">{{.GradeRange}}</span>{{end}}</span>
             <span class="card-body">
-              <span class="card-title">{{.Name}}</span>
               <span class="card-meta">{{.NumSectors}} {{$.Labels.sectors_lc}} · {{.NumRoutes}} {{$.Labels.routes}}</span>{{if .Warn}}<span class="card-warn">{{template "warnsign" $.Labels.warning}} {{$.Labels.warning}}</span>{{end}}
               <span class="histo" role="img" aria-label="{{range .Histogram}}{{.Count}}×{{.Band}} {{end}}">{{range .Histogram}}<span style="flex:{{.Count}};background:{{.Color}}" title="{{.Band}} : {{.Count}}"></span>{{end}}</span>
             </span>
@@ -51,9 +57,9 @@
         {{range .Sectors}}
         <li class="card">
           <a href="{{$.Root}}{{.URL}}">
-            {{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
+            <span class="card-media">{{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
+              <span class="card-title">{{.Name}}</span>{{if .GradeRange}}<span class="card-grades">{{.GradeRange}}</span>{{end}}</span>
             <span class="card-body">
-              <span class="card-title">{{.Name}}</span>
               <span class="card-meta">{{.NumRoutes}} {{$.Labels.routes}}</span>{{if .Warn}}<span class="card-warn">{{template "warnsign" $.Labels.warning}} {{$.Labels.warning}}</span>{{end}}
               <span class="histo" role="img" aria-label="{{range .Histogram}}{{.Count}}×{{.Band}} {{end}}">{{range .Histogram}}<span style="flex:{{.Count}};background:{{.Color}}" title="{{.Band}} : {{.Count}}"></span>{{end}}</span>
             </span>

@@ -384,3 +384,14 @@ func TestThemePitchHalo(t *testing.T) {
 		t.Error("width: 0 doit supprimer le halo")
 	}
 }
+
+func TestHaloOn(t *testing.T) {
+	for hex, want := range map[string]string{
+		"#f1d750": HaloDark, "#cfff88": HaloDark, "#e7b9ff": HaloDark, "#cccccc": HaloDark, // jaune, vert pomme, lilas, gris
+		"#008000": "#ffffff", "#0055d4": "#ffffff", "#ff6600": "#ffffff", "#800000": "#ffffff", "#720072": "#ffffff",
+	} {
+		if got := HaloOn(hex); got != want {
+			t.Errorf("HaloOn(%s) = %s, attendu %s", hex, got, want)
+		}
+	}
+}

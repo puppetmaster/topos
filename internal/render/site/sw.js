@@ -73,7 +73,40 @@ function sibling(cache, url) {
   });
 }
 
+// Pages, feuilles et scripts : le réseau d'abord (contenu à jour dès la première visite qui
+// suit une publication), le cache si le réseau échoue ou tarde (falaise mal couverte) ; la
+// réponse fraîche remplace la copie en cache. Images, polices et le reste : le cache d'abord.
+var FRESH_TIMEOUT = 3500;
+function fresh(req) {
+  return /\.(?:html|css|js|json|webmanifest)$/.test(new URL(req.url).pathname) || req.mode === 'navigate' || new URL(req.url).pathname.slice(-1) === '/';
+}
+function networkFirst(req, url) {
+  return caches.open(CACHE).then(function (cache) {
+    var cached = function () {
+      return cache.match(req, { ignoreSearch: true }).then(function (hit) {
+        if (!hit && url.pathname.slice(-1) === '/') return cache.match(new URL('index.html', url));
+        return hit;
+      });
+    };
+    var net = fetch(req).then(function (res) {
+      if (res.ok && res.type === 'basic') cache.put(req, res.clone());
+      return res;
+    });
+    var late = new Promise(function (resolve) {
+      setTimeout(function () { cached().then(function (hit) { if (hit) resolve(hit); }); }, FRESH_TIMEOUT);
+    });
+    return Promise.race([net, late]).catch(function () {
+      return cached().then(function (hit) {
+        if (hit) return hit;
+        if (req.mode === 'navigate') return cache.match(new URL('index.html', BASE));
+        return Response.error();
+      });
+    });
+  });
+}
+
 function handle(req, url) {
+  if (fresh(req)) return networkFirst(req, url);
   return caches.open(CACHE).then(function (cache) {
     return cache.match(req, { ignoreSearch: true }).then(function (hit) {
       if (!hit && url.pathname.slice(-1) === '/') return cache.match(new URL('index.html', url));

@@ -4,6 +4,16 @@
    scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initRender(), appelée par editorPage()
    dans l'ordre des fichiers. */
 
+// Liseré d'une voie de couleur hex : blanc pour une couleur foncée, presque noir pour une couleur claire
+// (luminance WCAG > 0,45 : jaune, vert pomme, lilas, gris) ; même règle que theme.HaloOn et topo.typ.
+function haloOf(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#fff';
+  const n = parseInt(m[1], 16), lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const l = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return l > 0.45 ? '#1a1a1a' : '#fff';
+}
+
 function scheduleSvg() { if (!svgQueued) { svgQueued = true; requestAnimationFrame(() => { svgQueued = false; renderSvg(); }); } }
 
 
@@ -54,7 +64,7 @@ function renderSvg() {
       const d = pathOf(r);
       g.append(
         sv('path', { class: 'hit', 'data-route': r.id, d, 'stroke-width': 16 * k, 'stroke-linecap': 'round' }),
-        sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+        sv('path', { d, fill: 'none', stroke: haloOf(col), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
       // longueurs sans morceau (plus de longueurs que de relais, ou l'inverse) : le tracé garde la couleur de la voie
       const covered = pieces.length && pieces.length === belayEnds(l).length;
       g.append(sv('path', { 'data-line': r.id, d, fill: 'none', stroke: covered ? 'none' : col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
@@ -96,7 +106,7 @@ function renderSvg() {
       const fs = Math.max(0.0175 * S.W * effScale(photo(), 'grade'), 11 * k);
       tags.push(sv('g', { class: 'gtag', 'data-gtag': r.id, opacity: dim ? 0.4 : 1 },
         sv('text', {
-          x: gp[0] * S.W, y: gp[1] * S.H, fill: col, stroke: '#fff', 'stroke-width': 0.22 * fs,
+          x: gp[0] * S.W, y: gp[1] * S.H, fill: col, stroke: haloOf(col), 'stroke-width': 0.22 * fs,
           'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
         }, effGrade(r) || '?')));
     }
@@ -117,7 +127,7 @@ function renderSvg() {
       tags.push(sv('g', { class: 'ntag', 'data-ntag': r.id, opacity: dim ? 0.4 : 1 },
         sv('path', { id: pid, d: ng.name_path, fill: 'none', stroke: 'none' }),
         sv('text', {
-          fill: col, stroke: '#fff', 'stroke-width': 0.22 * fs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
+          fill: col, stroke: haloOf(col), 'stroke-width': 0.22 * fs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
         }, sv('textPath', { href: '#' + pid, startOffset: '50%', 'text-anchor': 'middle' }, r.name))));
     }
     if (isSel) {

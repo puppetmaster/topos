@@ -35,9 +35,9 @@
       {{range .Sectors}}
       <li class="card">
         <a href="{{$.Root}}{{.URL}}">
-          {{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
+          <span class="card-media">{{with .Thumb}}<img src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="(min-width: 800px) 360px, 100vw" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}
+            <span class="card-title">{{.Name}}</span>{{if .GradeRange}}<span class="card-grades">{{.GradeRange}}</span>{{end}}</span>
           <span class="card-body">
-            <span class="card-title">{{.Name}}</span>
             <span class="card-meta">{{.NumRoutes}} {{$.Labels.routes}}</span>{{if .Warn}}<span class="card-warn">{{template "warnsign" $.Labels.warning}} {{$.Labels.warning}}</span>{{end}}
             <span class="histo" role="img" aria-label="{{range .Histogram}}{{.Count}}×{{.Band}} {{end}}">{{range .Histogram}}<span style="flex:{{.Count}};background:{{.Color}}" title="{{.Band}} : {{.Count}}"></span>{{end}}</span>
           </span>
