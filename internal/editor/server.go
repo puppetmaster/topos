@@ -29,6 +29,7 @@ import (
 	"github.com/puppetmaster/topos/internal/picto"
 	"github.com/puppetmaster/topos/internal/render"
 	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/themes"
 )
 
 //go:embed web
@@ -451,6 +452,9 @@ func (s *Server) Handler() http.Handler {
 	web, _ := fs.Sub(webFS, "web")
 	mux.HandleFunc("GET /_edit/belays.svg", handleBelaySprite)
 	mux.HandleFunc("GET /_edit/pictos.svg", handlePictoSprite)
+	// polices de l'interface : les WOFF2 du thème embarqué (les mêmes que le site publié)
+	fonts, _ := fs.Sub(themes.FS, "default/web/assets/fonts")
+	mux.Handle("GET /_edit/fonts/", http.StripPrefix("/_edit/fonts/", editorCSP(http.FileServerFS(fonts))))
 	mux.Handle("GET /_edit/", http.StripPrefix("/_edit/", noCache(editorCSP(http.FileServerFS(web)))))
 	page := func(w http.ResponseWriter, r *http.Request) {
 		b, _ := fs.ReadFile(web, "edit.html")
