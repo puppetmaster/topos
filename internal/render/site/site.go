@@ -314,6 +314,9 @@ type IllustrationView struct {
 	Image   Image
 	Caption template.HTML
 	Credit  string
+	// Place dans la grille des voies (habillage) : colonne (1 ou 2), première rangée et
+	// nombre de rangées sur deux colonnes ; MRow : rangée sur une colonne (téléphone).
+	Col, Row, Rows, MRow int
 }
 
 // LineView : tracé SVG d'une voie.
@@ -813,6 +816,7 @@ func (b *builder) build() (*Page, error) {
 				}
 				sv.Illustrations = append(sv.Illustrations, &IllustrationView{Image: *img, Caption: mdInline(il.Caption), Credit: il.Credit})
 			}
+			placeIllustrations(sv.Illustrations, len(s.Routes))
 			for _, r := range s.Routes {
 				color := rc.Theme.BandColor(r.Parsed.Band)
 				g := r.EffGrade()

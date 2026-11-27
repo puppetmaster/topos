@@ -251,10 +251,25 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .6
 .row[data-band="9"] { --band: var(--band-9); } .row[data-band="?"] { --band: var(--band-unknown); }
 
 /* Illustrations d'un secteur : galerie centrée, hauteurs harmonisées. */
+/* Illustrations sans cadre, intégrées à la grille des voies (habillage) : chaque dessin y prend une case de
+   plusieurs rangées (--row, --rows, --col calculés à la génération), les cartes des voies l'entourent. */
 .illustrations { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.25rem; margin: 2rem 0 1rem; }
 .illustration { margin: 0; flex: 0 1 auto; max-width: min(100%, 28rem); }
-.illustration img { display: block; width: auto; max-width: 100%; height: auto; max-height: 26rem; margin: 0 auto; border-radius: 14px; box-shadow: 0 2px 10px rgb(0 0 0 / .15); }
-.illustration figcaption { text-align: center; }
+.illustration img { display: block; width: auto; max-width: 100%; height: auto; max-height: 26rem; margin: 0 auto; }
+.illustration figcaption { text-align: center; font-size: .78rem; margin-top: .3rem; }
+/* fond clair du dessin fondu dans la page (mode clair) ; en mode sombre, simple arrondi discret */
+@media (prefers-color-scheme: light) { .illustration img { mix-blend-mode: multiply; } }
+@media (prefers-color-scheme: dark) { .illustration img { border-radius: 10px; } }
+.routes-area.with-ill { display: grid; gap: .6rem 2.5rem; grid-template-columns: minmax(0, 1fr); grid-auto-flow: row dense; align-items: start; margin: 1rem 0; }
+.with-ill ol.routes, .with-ill .illustrations { display: contents; }
+.with-ill .illustration { grid-column: 1; grid-row: var(--mrow) / span 1; justify-self: center; max-width: min(100%, 24rem); padding: .4rem 0; }
+.with-ill .illustration img { max-height: 22rem; }
+@media (min-width: 52rem) {
+  .routes-area.with-ill { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .with-ill .illustration { grid-column: var(--col); grid-row: var(--row) / span var(--rows); align-self: center; max-width: 100%; }
+  /* hauteur bornée par les rangées couvertes (une carte ≈ 6,2 rem avec l'espacement) */
+  .with-ill .illustration img { max-height: calc(var(--rows) * 6.2rem - 2.5rem); }
+}
 @media print { .illustrations { break-inside: avoid; } .illustration img { max-height: 8cm; box-shadow: none; } }
 
 /* Cotation écrite sur le tracé : manuscrite, couleur de la voie, halo blanc. */

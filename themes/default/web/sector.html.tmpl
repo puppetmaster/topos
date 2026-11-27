@@ -53,6 +53,7 @@
 
   {{if .HasReveal}}<p class="hint js-only">{{$.Labels.tap_hint}}</p>{{end}}
 
+  <div class="routes-area{{if .Illustrations}} with-ill{{end}}">
   <ol class="routes">
     {{range .Routes}}
     <li class="route{{if .HasLine}} has-line{{end}}{{if eq .Status "project"}} is-project{{end}}{{if eq .Status "closed"}} is-closed{{end}}" id="{{.ID}}" data-route="{{.ID}}" data-band="{{.Band}}" style="--c:{{.Color}};--t:{{.TextColor}}">
@@ -78,13 +79,14 @@
   {{if .Illustrations}}
   <section class="illustrations" aria-label="{{$.Labels.illustrations}}">
     {{range .Illustrations}}
-    <figure class="illustration">
-      <img src="{{rel $.Root .Image.Src}}" srcset="{{relset $.Root .Image.Srcset}}" sizes="(min-width: 900px) 33vw, 100vw" width="{{.Image.W}}" height="{{.Image.H}}" alt="{{.Image.Alt}}" loading="lazy">
+    <figure class="illustration" style="--col:{{.Col}};--row:{{.Row}};--rows:{{.Rows}};--mrow:{{.MRow}}">
+      <img src="{{rel $.Root .Image.Src}}" srcset="{{relset $.Root .Image.Srcset}}" sizes="(min-width: 1024px) 22rem, (min-width: 900px) 33vw, 100vw" width="{{.Image.W}}" height="{{.Image.H}}" alt="{{.Image.Alt}}" loading="lazy">
       {{if or .Caption .Credit}}<figcaption>{{.Caption}}{{if and .Caption .Credit}} — {{end}}{{.Credit}}</figcaption>{{end}}
     </figure>
     {{end}}
   </section>
   {{end}}
+  </div>
 
   <nav class="pager" aria-label="Secteurs">
     {{if $.Prev}}<a class="prev" rel="prev" href="{{$.Prev.Slug}}.html"><span>← {{$.Labels.prev}}</span> {{$.Prev.Name}}</a>{{else}}<span></span>{{end}}
