@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.1.2] - 2026-11-27
+
 ### Ajouté
 - Test de non-régression de la mise en page du PDF (`TestPDFLayout`) : nombre de pages et pages peu remplies.
 
@@ -60,6 +62,7 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.1.1...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/puppetmaster/topos/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/puppetmaster/topos/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/puppetmaster/topos/releases/tag/v0.1.0
