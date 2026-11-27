@@ -45,8 +45,12 @@ func homeStats(p *Page, bands []string) HomeStats {
 	return s
 }
 
-// heroArt : images de l'en-tête de l'accueil quand le topo n'a pas d'image de couverture.
+// heroArt : images de l'en-tête de l'accueil : la bannière choisie ; sinon, sans image de
+// couverture, le panorama ou une mosaïque des vignettes des sites (ou secteurs).
 func heroArt(p *Page) []*Image {
+	if p.Banner != nil {
+		return []*Image{p.Banner}
+	}
 	if p.Cover != nil {
 		return nil
 	}

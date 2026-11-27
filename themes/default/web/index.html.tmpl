@@ -6,11 +6,11 @@
 <body class="home">
 {{template "header" .}}
 <main id="main">
-  <section class="hero{{if .Cover}} hero-cover{{else if .HeroArt}} hero-art{{else}} hero-plain{{end}}">
-    {{with .Cover}}<img class="hero-bg" src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" fetchpriority="high">
-    {{else}}{{with .HeroArt}}<div class="hero-mosaic n{{len .}}" aria-hidden="true">{{range $i, $im := .}}<img src="{{rel $.Root $im.Src}}" srcset="{{relset $.Root $im.Srcset}}" sizes="(min-width: 800px) 50vw, 100vw" width="{{$im.W}}" height="{{$im.H}}" alt=""{{if eq $i 0}} fetchpriority="high"{{end}}>{{end}}</div>{{end}}{{end}}
+  <section class="hero{{if .HeroArt}} hero-art{{if .Banner}} hero-banner{{end}}{{else if .Cover}} hero-cover{{else}} hero-plain{{end}}">
+    {{if and .Cover (not .HeroArt)}}{{with .Cover}}<img class="hero-bg" src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" fetchpriority="high">
+    {{end}}{{else}}{{with .HeroArt}}<div class="hero-mosaic n{{len .}}" aria-hidden="true">{{range $i, $im := .}}<img src="{{rel $.Root $im.Src}}" srcset="{{relset $.Root $im.Srcset}}" sizes="(min-width: 800px) 50vw, 100vw" width="{{$im.W}}" height="{{$im.H}}" alt=""{{if eq $i 0}} fetchpriority="high"{{end}}>{{end}}</div>{{end}}{{end}}
     <div class="hero-text">
-      <div class="hero-title{{if and .Cover (not .CoverTitle)}} sr-only{{end}}">
+      <div class="hero-title{{if and .Cover (not .HeroArt) (not .CoverTitle)}} sr-only{{end}}">
         <h1>{{.Topo.Title}}</h1>
         {{if .Topo.Subtitle}}<p class="subtitle">{{.Topo.Subtitle}}</p>{{end}}
       </div>

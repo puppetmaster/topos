@@ -103,6 +103,7 @@ type topoSaveRequest struct {
 	License    string       `json:"license"`
 	Cover      string       `json:"cover"`
 	CoverTitle *bool        `json:"cover_title"` // absent = oui
+	Banner     *string      `json:"banner"`      // absent = inchangée, "" = aucune
 	Panorama   *panoJSON    `json:"panorama"`
 	Location   *locJSON     `json:"location"`
 	Parking    optLoc       `json:"parking"` // absent = inchangé, null = retiré
@@ -126,7 +127,7 @@ func (s *scope) topoMeta() (map[string]any, error) {
 		"title":      t.Title, "subtitle": t.Subtitle, "date": t.Date, "lang": t.Lang,
 		"grading": t.System.Name(), "theme": t.Theme,
 		"license": t.License, "license_url": model.LicenseURL(t.License),
-		"cover": t.Cover, "cover_url": "", "cover_title": t.ShowCoverTitle(),
+		"cover": t.Cover, "cover_url": "", "cover_title": t.ShowCoverTitle(), "banner": t.Banner, "banner_url": "",
 		"pdf":      pdfJSON{Paper: t.PDF.Paper, Orientation: t.PDF.Orientation},
 		"gradings": grade.Names(), "licenses": model.CommonLicenses,
 		"langs": model.Langs, "papers": model.Papers, "orientations": model.Orientations,
@@ -135,6 +136,9 @@ func (s *scope) topoMeta() (map[string]any, error) {
 	}
 	if t.Cover != "" {
 		m["cover_url"] = s.mediaURL(t.CoverAbs)
+	}
+	if t.Banner != "" {
+		m["banner_url"] = s.mediaURL(t.BannerAbs)
 	}
 	// Un topo à un seul site : la page Topo montre (et écrit) la position et le
 	// panorama de ce site, comme avant les sites. Plusieurs sites : le panorama
@@ -272,7 +276,7 @@ func (s *scope) handleTopoMeta(w http.ResponseWriter, r *http.Request) {
 func topoEditFrom(req *topoSaveRequest) model.TopoEdit {
 	e := model.TopoEdit{
 		Title: req.Title, Subtitle: req.Subtitle, Date: req.Date, Lang: req.Lang, Grading: req.Grading,
-		Cover: req.Cover, CoverTitle: req.CoverTitle == nil || *req.CoverTitle,
+		Cover: req.Cover, Banner: req.Banner, CoverTitle: req.CoverTitle == nil || *req.CoverTitle,
 		License: req.License, PDFPaper: req.PDF.Paper, PDFOrientation: req.PDF.Orientation,
 	}
 	if p := req.Panorama; p != nil {
@@ -487,7 +491,7 @@ func (s *scope) handleImages(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"images": out})
 }
 
-// handleTopoUpload : POST /api/topo/upload (multipart : file, kind=cover|panorama,
+// handleTopoUpload : POST /api/topo/upload (multipart : file, kind=cover|panorama|banner|thumb,
 // site=<slug> facultatif : l'image va dans le dossier images/ de ce site)
 // — même chemin de réception que les photos de secteur (mêmes plafonds, nom
 // réservé par création exclusive, écriture par safefs) ; l'image est copiée dans
@@ -500,7 +504,7 @@ func (s *scope) handleTopoUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = r.MultipartForm.RemoveAll() }()
 	kind := r.FormValue("kind")
-	if kind != "cover" && kind != "panorama" {
+	if kind != "cover" && kind != "panorama" && kind != "banner" && kind != "thumb" {
 		apiError(w, 400, "type d'envoi inconnu")
 		return
 	}

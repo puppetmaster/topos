@@ -31,6 +31,10 @@ type Topo struct {
 	// CoverTitle : superposer titre et auteurs sur la couverture (défaut : oui).
 	// À désactiver si l\'image de couverture contient déjà son titre.
 	CoverTitle *bool `yaml:"cover_title,omitempty"`
+	// Banner : image de l'en-tête de l'accueil du site web (relative au topo) ; vide =
+	// image de couverture, sinon panorama, sinon mosaïque des sites. BannerAbs : chemin résolu.
+	Banner    string `yaml:"banner,omitempty"`
+	BannerAbs string `yaml:"-"`
 	// Panorama : vue générale du topo (permise dans les deux formats). Dans un
 	// topo hérité, c'est aussi celle de l'unique site implicite.
 	Panorama  *Panorama  `yaml:"panorama,omitempty"`

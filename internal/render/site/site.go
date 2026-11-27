@@ -139,6 +139,8 @@ type Page struct {
 	// image de couverture (panorama, sinon jusqu'à 4 vignettes de sites ou secteurs).
 	Stats   HomeStats
 	HeroArt []*Image
+	// Banner : bannière choisie (topo.yaml : banner), prioritaire pour l'en-tête.
+	Banner *Image
 	// PDFHref, PDFSize : PDF joint au site (lien de l'accueil) et sa taille lisible.
 	PDFHref, PDFSize string
 	// Access : parking, pied de la falaise et position du site d'un topo à un seul
@@ -673,6 +675,12 @@ func (b *builder) build() (*Page, error) {
 	}
 	// panorama du topo : celle de la page d'accueil ; avec un seul site, c'est
 	// celle du site s'il en a une (topo hérité : celle de topo.yaml, la même).
+	if t.BannerAbs != "" { // bannière choisie : l'en-tête de l'accueil
+		if p.Banner, err = b.images(t.BannerAbs, "banniere"); err != nil {
+			return nil, err
+		}
+		p.Banner.Alt = t.Title
+	}
 	pano := t.Panorama
 	if !p.Multi && t.Sites[0].Panorama != nil {
 		pano = t.Sites[0].Panorama

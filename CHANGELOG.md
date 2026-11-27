@@ -9,6 +9,17 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.4.0] - 2026-11-27
+
+### Ajouté
+- Bannière du site web au choix : `banner:` dans `topo.yaml`, réglable dans l'éditeur (Informations du topo, rubrique
+  Images) ; sans elle, l'en-tête garde la couverture, le panorama ou la mosaïque des sites.
+
+### Corrigé
+- Site : l'en-tête de l'accueil a une hauteur fixe ; avec la mosaïque, il grandissait avec les photos et le titre
+  tombait en bas, voire sous l'écran, sur ordinateur.
+- Éditeur : l'envoi d'une nouvelle image pour la vignette d'un site (ou la bannière) n'est plus refusé.
+
 ## [0.3.0] - 2026-11-27
 
 ### Ajouté
@@ -93,7 +104,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.3.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/puppetmaster/topos/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/puppetmaster/topos/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/puppetmaster/topos/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/puppetmaster/topos/compare/v0.1.1...v0.1.2

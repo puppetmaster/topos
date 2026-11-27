@@ -91,18 +91,24 @@ main h2::after { content: ""; display: block; width: 2.6rem; height: 3px; margin
 /* accueil */
 /* en-tête de l'accueil : image de couverture, mosaïque de photos ou aplat, avec courbes de niveau */
 .hero { position: relative; display: grid; min-height: min(78vh, 40rem); color: #fff; background: var(--ink-hero); overflow: hidden; isolation: isolate; }
+/* avec images : hauteur fixée (la mosaïque s'adapte, elle ne pousse plus le titre sous l'écran) */
+.hero-art, .hero-cover { height: min(78vh, 40rem); grid-template-rows: 100%; }
+.hero-mosaic { overflow: hidden; }
 .hero > * { grid-area: 1 / 1; }
-.hero-bg, .hero-mosaic { width: 100%; height: 100%; min-height: inherit; }
+.hero-bg, .hero-mosaic { width: 100%; height: 100%; min-height: 0; }
 .hero-bg { object-fit: cover; }
 .hero-mosaic { display: grid; gap: 3px; grid-template-columns: repeat(2, 1fr); grid-auto-rows: 1fr; }
 .hero-mosaic.n1 { grid-template-columns: 1fr; }
+.hero-banner .hero-mosaic img { object-position: 50% 50%; }
 .hero-mosaic.n3 > :first-child { grid-row: span 2; }
-.hero-mosaic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 70%; }
+.hero-mosaic img { width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: 50% 70%; }
 .hero::after { content: ""; z-index: 1; grid-area: 1 / 1; pointer-events: none;
   background: linear-gradient(180deg, rgb(10 12 9 / .15) 0%, rgb(10 12 9 / .35) 45%, rgb(10 12 9 / .82) 100%); }
 .hero::before { content: ""; z-index: 2; grid-area: 1 / 1; pointer-events: none; background: #fff; opacity: .1;
   -webkit-mask: url("contours.svg") center / cover no-repeat; mask: url("contours.svg") center / cover no-repeat; }
 .hero-text { z-index: 3; align-self: end; width: 100%; max-width: 68rem; margin: 0 auto; padding: 3rem var(--gutter) 2.25rem; }
+/* grand écran : bloc du titre remonté vers le milieu de l'image (il restait collé au bas) */
+@media (min-width: 52rem) { .hero-text { padding-bottom: clamp(3rem, 13vh, 8rem); } }
 .hero h1 { margin: 0; font-size: clamp(2.6rem, 8vw, 5rem); text-shadow: 0 2px 12px rgb(0 0 0 / .55); }
 .hero .subtitle { margin: .1rem 0 0; font-family: var(--font-title); font-size: clamp(1.2rem, 3vw, 1.6rem); color: color-mix(in srgb, var(--ocre) 55%, #fff); text-shadow: 0 1px 6px rgb(0 0 0 / .6); }
 .hero-stats { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 1.25rem 0 0; padding: 0; }

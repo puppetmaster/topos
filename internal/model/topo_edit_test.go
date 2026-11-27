@@ -413,3 +413,32 @@ func TestSaveTopoDefaultsRemoveKeys(t *testing.T) {
 		t.Errorf("pdf partiel :\n%s", out)
 	}
 }
+
+// Bannière du site web : écrite, relue, gardée quand nil, refusée si l'image manque, retirée par "".
+func TestSaveTopoBanner(t *testing.T) {
+	dir := topoFixture(t, richTopo)
+	str := func(s string) *string { return &s }
+	e := baseEdit()
+	e.Banner = str("images/pano.jpg")
+	if _, err := SaveTopo(dir, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := readTopo(t, dir); !strings.Contains(got, "banner: images/pano.jpg") || !strings.Contains(got, "# titre") {
+		t.Fatalf("topo.yaml :\n%s", got)
+	}
+	tp, err := Load(dir)
+	if err != nil || !strings.HasSuffix(tp.BannerAbs, filepath.Join("images", "pano.jpg")) {
+		t.Fatalf("relecture : %v %q", err, tp.BannerAbs)
+	}
+	if _, err := SaveTopo(dir, baseEdit(), 0); err != nil || !strings.Contains(readTopo(t, dir), "banner:") {
+		t.Errorf("bannière perdue sans changement demandé : %v", err)
+	}
+	e.Banner = str("images/absente.jpg")
+	if _, err := SaveTopo(dir, e, 0); err == nil {
+		t.Error("image absente acceptée")
+	}
+	e.Banner = str("")
+	if _, err := SaveTopo(dir, e, 0); err != nil || strings.Contains(readTopo(t, dir), "banner") {
+		t.Errorf("bannière non retirée : %v", err)
+	}
+}

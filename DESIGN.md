@@ -109,6 +109,7 @@ lang: fr
 grading: french          # french | uiaa | yds | font
 theme: default           # nom embarqué ou chemin relatif vers un dossier de thème
 cover: images/cover.jpg
+banner: images/banniere.jpg   # facultatif : en-tête de l'accueil du site web (sinon couverture, panorama ou mosaïque des sites)
 panorama:                # image d'ensemble optionnelle (page de présentation)
   image: images/panorama.jpg
   caption: Vue d'ensemble des secteurs

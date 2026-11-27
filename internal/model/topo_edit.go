@@ -185,6 +185,8 @@ func (t *Topo) GradeImpact(sys grade.System) GradeImpact {
 type TopoEdit struct {
 	Title, Subtitle, Date, Lang, Grading string
 	Cover                                string
+	// Banner : image de l'en-tête du site web. Nil = ne pas toucher ; vide = clé retirée.
+	Banner *string
 	// CoverTitle : superposer titre et auteurs à la couverture (défaut : oui, clé retirée).
 	CoverTitle bool
 	// Panorama : nil retire la clé ; une légende sans image est refusée.
@@ -514,6 +516,15 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 		}
 	}
 	setStr(root, "cover", cover, true, topoKeyOrder)
+	if e.Banner != nil {
+		banner := strings.TrimSpace(*e.Banner)
+		if banner != "" && banner != curStr(root, "banner") {
+			if err := checkImageFile(topoDir, "banner", banner); err != nil {
+				return err
+			}
+		}
+		setStr(root, "banner", banner, true, topoKeyOrder)
+	}
 
 	switch {
 	case e.CoverTitle:
