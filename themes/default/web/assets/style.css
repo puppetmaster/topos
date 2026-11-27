@@ -221,23 +221,6 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .photo-wrap.overlay-badges .is-active, .photo-wrap.overlay-none .is-active { visibility: visible; }
 
 .hint { color: var(--muted); font-size: .85rem; margin: .25rem 0 1rem; }
-/* Grand écran : la photo reste visible pendant qu'on lit la liste des voies.
-   side : photo en hauteur ou carrée, à gauche de la liste ; top : photo en largeur, en bandeau
-   au-dessus de la liste (42 % de la hauteur d'écran au plus). Téléphone et impression : inchangés. */
-@media screen and (min-width: 64rem) {
-  .layout-side { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
-  .layout-side .sector-visual { position: sticky; top: 4.5rem; }
-  .layout-side .photo-wrap { width: min(100%, calc((100vh - 9rem) * var(--ar, 1))); margin: 0 auto; }
-  .layout-side ol.routes, .layout-side .routes-area.with-ill { grid-template-columns: minmax(0, 1fr); }
-  .layout-side .with-ill .illustration { grid-column: 1; grid-row: var(--mrow) / span 1; }
-  .layout-side ol.routes:first-child, .layout-side .routes-area { margin-top: 0; }
-}
-@media screen and (min-width: 64rem) and (min-height: 40rem) {
-  .layout-top .sector-visual { position: sticky; top: 3.6rem; z-index: 5; background: var(--bg); padding: .5rem 0 .25rem; box-shadow: 0 10px 12px -12px rgb(0 0 0 / .35); }
-  .layout-top .photo { margin-bottom: .25rem; }
-  .layout-top .photo-wrap { width: min(100%, calc(42vh * var(--ar, 1))); margin: 0 auto; }
-  .layout-top .photo figcaption, .layout-top .belay-legend, .layout-top .annot-legend { display: none; }
-}
 ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8rem 2rem; }
 @media (min-width: 52rem) { ol.routes { grid-template-columns: 1fr 1fr; } }
 .route { background: var(--surface); border-radius: 12px; padding: .75rem 1rem .65rem; border-bottom: 3px solid var(--c); box-shadow: 0 1px 2px rgb(0 0 0 / .08); scroll-margin-top: 5rem; transition: box-shadow .15s, transform .15s, opacity .15s; }
