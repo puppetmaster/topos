@@ -12,6 +12,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Ajouté
 - Test de non-régression de la mise en page du PDF (`TestPDFLayout`) : nombre de pages et pages peu remplies.
 
+### Corrigé
+- PDF : quand la table des sites tient sur la page de présentation, ses colonnes sont équilibrées ; les crédits ne
+  partent plus seuls sur une page presque vide.
+
 ## [0.1.1] - 2026-11-27
 
 ### Corrigé

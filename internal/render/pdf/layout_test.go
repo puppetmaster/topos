@@ -29,7 +29,8 @@ import (
 //	go test ./internal/render/pdf -run TestPDFLayout -update
 //
 // puis en relisant le diff du fichier de référence et les pages concernées :
-// TOPO_LAYOUT_KEEP=<dossier> y garde les images des pages (<dossier>/<cas>/p-NN.png).
+// TOPO_LAYOUT_KEEP=<dossier> y garde les images des pages (<dossier>/<cas>/p-NN.png) et le
+// dossier du PDF (<dossier>/<cas>-pdf : data.json, topo.typ, PDF).
 var update = flag.Bool("update", false, "réécrit testdata/layout.golden")
 
 const (
@@ -88,6 +89,9 @@ func layoutOf(t *testing.T, typst, name, dir string) (int, []string) {
 	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
 	defer func() { _ = cache.Close() }()
 	out := filepath.Join(t.TempDir(), "pdf")
+	if keep := os.Getenv("TOPO_LAYOUT_KEEP"); keep != "" {
+		out = filepath.Join(keep, name+"-pdf") // data.json, topo.typ et PDF, pour mettre au point le gabarit
+	}
 	rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, Logf: func(string, ...any) {}, TypstTimeout: 120 * time.Second}
 	if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
 		t.Fatal(err)
