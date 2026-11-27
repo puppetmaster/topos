@@ -371,6 +371,22 @@ Choix de la référence, opacité, calage, ajout et retrait sont annulables (`Ct
   référence et B sur la photo (les consignes s'affichent en bas à droite) ; l'éditeur calcule la similitude
   (translation, échelle uniforme, rotation) qui superpose les deux.
 
+### Historique des versions
+
+Si le dossier ouvert est un dépôt Git (ou après « Activer l'historique » dans le bouton **Historique** de l'en-tête),
+l'éditeur conserve chaque modification :
+
+- une **version automatique** est créée après 3 minutes sans modification (et à l'arrêt de `topo serve`), avec un
+  message qui nomme les secteurs touchés ; « **Enregistrer une version** » en crée une tout de suite, avec son message ;
+- le panneau Historique liste les versions du secteur ouvert (ou de tout le topo) : date, auteur, résumé (« 2 voies
+  ajoutées, 1 voie modifiée ») et **Détails** (voies ajoutées, supprimées, renumérotées, ce qui a changé : cotation,
+  tracé, étiquettes…) ;
+- **Revenir à cette version** rétablit le secteur ; rien n'est perdu (l'état actuel est versionné d'abord, et le retour
+  devient lui-même une version).
+
+L'auteur des versions est l'identité Git de la machine (`git config user.name`). Sans Git installé, l'historique est
+simplement indisponible. Les versions restent locales : les envoyer (`git push`) reste un geste explicite.
+
 ## Format
 
 Un topo contient **un ou plusieurs sites** d'escalade (au moins un). Un site (ex. Bouilland) contient plusieurs

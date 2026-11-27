@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/puppetmaster/topos/internal/belay"
+	"github.com/puppetmaster/topos/internal/history"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/picto"
@@ -49,7 +50,12 @@ type Options struct {
 	PDF  bool   // reconstruire aussi le PDF (servi sur /topo.pdf, ou /<topo>/topo.pdf)
 	// Version : version de topo, affichée dans l'aide avec le lien vers le code source.
 	Version string
-	Logf    func(format string, a ...any)
+	// AutoVersion : calme avant une version automatique de l'historique Git
+	// (0 : DefaultAutoVersion ; négatif : jamais). Author : auteur des versions
+	// (vide : l'identité Git de la machine).
+	AutoVersion time.Duration
+	Author      history.Author
+	Logf        func(format string, a ...any)
 	// AllowExternalTheme autorise un thème situé hors du dossier du topo.
 	AllowExternalTheme bool
 	// AllowedHosts : noms d'hôte supplémentaires acceptés dans l'en-tête Host.
@@ -288,9 +294,10 @@ func Serve(ctx context.Context, opts Options) error {
 	if s.standalone {
 		s.requestBuild(s.view(s.soleKey)) // construction initiale, en arrière-plan
 	}
-	s.wg.Add(2)
+	s.wg.Add(3)
 	go func() { defer s.wg.Done(); s.watch(runCtx) }()
 	go func() { defer s.wg.Done(); s.buildLoop(runCtx) }()
+	go func() { defer s.wg.Done(); s.autoVersionLoop(runCtx) }()
 
 	newSrv := func(h http.Handler) *http.Server {
 		return &http.Server{
@@ -485,6 +492,13 @@ func (s *Server) Handler() http.Handler {
 
 	// espace de travail
 	mux.HandleFunc("GET /api/workspace", s.handleWorkspace)
+	// historique Git de l'espace de travail (history_api.go)
+	mux.HandleFunc("GET /api/history/status", s.handleHistoryStatus)
+	mux.HandleFunc("GET /api/history/log", s.handleHistoryLog)
+	mux.HandleFunc("GET /api/history/diff", s.handleHistoryDiff)
+	mux.HandleFunc("POST /api/history/version", jsonOnly(s.shared(s.handleHistoryVersion)))
+	mux.HandleFunc("POST /api/history/restore", jsonOnly(s.shared(s.handleHistoryRestore)))
+	mux.HandleFunc("POST /api/history/init", jsonOnly(s.exclusive(s.handleHistoryInit)))
 	mux.HandleFunc("POST /api/library/topos", jsonOnly(s.exclusive(s.handleTopoCreate)))
 	mux.HandleFunc("POST /api/library/topos/{topo}/rename", jsonOnly(s.shared(s.handleTopoRename)))
 	mux.HandleFunc("POST /api/library/topos/{topo}/duplicate", jsonOnly(s.exclusive(s.handleTopoDuplicate)))

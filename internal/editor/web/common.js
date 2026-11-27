@@ -34,7 +34,7 @@ function sv(tag, attrs, ...kids) {
 // d'un site qu'aucun topo n'utilise). Tout appel /api/… (sauf l'espace de travail, la bibliothèque et les images
 // d'aperçu) est automatiquement préfixé par /api/t/<topo>/… : les pages ne connaissent que les anciennes adresses.
 const CTX = { topo: null };
-const NO_CTX = /^\/api\/(workspace|library\/|preview\/)/;
+const NO_CTX = /^\/api\/(workspace|library\/|preview\/|history\/)/;
 const ctxURL = url => (CTX.topo && url.startsWith('/api/') && !NO_CTX.test(url) ? '/api/t/' + encodeURIComponent(CTX.topo) + url.slice(4) : url);
 async function api(url, opts) {
   const r = await fetch(ctxURL(url), opts);
@@ -262,6 +262,7 @@ function appHeader(o) {
     o.controls && o.controls.length ? h('div', { class: 'headctl' }, ...o.controls) : null,
     h('span', { class: 'sp' }),
     o.status, o.undo, o.redo,
+    histButton(),
     previewMenu(o, web),
     h('button', { class: 'btn icon helpbtn', title: 'Aide et raccourcis (?)', 'aria-label': 'Aide et raccourcis', onclick: () => toggleHelp() }, '?')),
     o.crumbs ? crumbBar(o.crumbs, o.guard, o.crumbExtra) : null,

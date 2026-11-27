@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Historique des versions dans l'éditeur (Git) : versions automatiques après un moment de calme, « Enregistrer une
+  version » avec un message, journal par secteur ou du topo entier (auteur, date, résumé lisible : voies ajoutées,
+  modifiées, supprimées, renumérotées), détail des changements, retour à une version sans rien perdre. Première étape
+  de l'architecture service central / application (#13).
+
 ## [0.5.0] - 2026-11-27
 
 ### Ajouté

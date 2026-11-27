@@ -134,9 +134,11 @@ type photoJSON struct {
 }
 
 type sectorJSON struct {
-	Site        string `json:"site"` // slug du site (un topo hérité a un site implicite)
-	Slug        string `json:"slug"`
-	File        string `json:"file"` // nom du fichier YAML (non renommé avec le secteur)
+	Site string `json:"site"` // slug du site (un topo hérité a un site implicite)
+	Slug string `json:"slug"`
+	File string `json:"file"` // nom du fichier YAML (non renommé avec le secteur)
+	// Path : fichier du secteur relatif à l'espace de travail (historique : /api/history/…?path=).
+	Path        string `json:"path"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Approach    string `json:"approach"`
@@ -359,7 +361,7 @@ func urlEscape(s string) string {
 }
 
 func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec *model.Sector) sectorJSON {
-	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Name: sec.Name, Description: sec.Description,
+	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Path: s.mustRelRoot(sec.Path), Name: sec.Name, Description: sec.Description,
 		Approach: sec.Approach, Orientation: sec.Orientation, Warning: sec.Warning, SiteWarning: site.Warning,
 		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
 	v.PitchPieces = th.PitchLabels()
