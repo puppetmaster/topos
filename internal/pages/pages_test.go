@@ -1,0 +1,111 @@
+package pages
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func gitOut(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v : %v %s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func site(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, body := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// Publication vers un dépôt nu local : un commit unique d'identité neutre sur la
+// branche, .nojekyll ajouté ; une deuxième publication remplace la première (force).
+func TestPublish(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git absent")
+	}
+	remote := filepath.Join(t.TempDir(), "r.git")
+	gitOut(t, filepath.Dir(remote), "init", "-q", "--bare", remote)
+	s := site(t, map[string]string{"index.html": "<h1>v1</h1>", "assets/a.css": "x"})
+	res, err := Publish(context.Background(), s, Options{URL: remote, WorkDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Files != 2 || res.Commit == "" {
+		t.Errorf("résultat : %+v", res)
+	}
+	if got := gitOut(t, remote, "log", "--format=%an <%ae>|%s", "gh-pages"); got != "topo <topo@users.noreply.github.com>|Publication du topo" {
+		t.Errorf("commit : %q", got)
+	}
+	if got := gitOut(t, remote, "ls-tree", "-r", "--name-only", "gh-pages"); got != ".nojekyll\nassets/a.css\nindex.html" {
+		t.Errorf("fichiers : %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(s, ".nojekyll")); err == nil {
+		t.Error("le dossier du site a été modifié")
+	}
+	s2 := site(t, map[string]string{"index.html": "<h1>v2</h1>"})
+	if _, err := Publish(context.Background(), s2, Options{URL: remote, Message: "v2", WorkDir: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOut(t, remote, "rev-list", "--count", "gh-pages"); got != "1" {
+		t.Errorf("historique : %s commits (attendu 1)", got)
+	}
+}
+
+func TestPublishRefuses(t *testing.T) {
+	remote := filepath.Join(t.TempDir(), "r.git")
+	ok := site(t, map[string]string{"index.html": "x"})
+	for name, c := range map[string]struct {
+		dir string
+		o   Options
+	}{
+		"branche main":   {ok, Options{URL: remote, Branch: "main"}},
+		"jeton dans URL": {ok, Options{URL: "https://u:tok@github.com/a/b.git"}},
+		"pas un site":    {site(t, map[string]string{"a.html": "x"}), Options{URL: remote}},
+		"fichier caché":  {site(t, map[string]string{"index.html": "x", ".env": "SECRET"}), Options{URL: remote}},
+		"dossier caché":  {site(t, map[string]string{"index.html": "x", ".git/config": "x"}), Options{URL: remote}},
+	} {
+		if _, err := Publish(context.Background(), c.dir, c.o); err == nil {
+			t.Errorf("%s : accepté", name)
+		}
+	}
+	link := site(t, map[string]string{"index.html": "x"})
+	if err := os.Symlink("/etc/passwd", filepath.Join(link, "p")); err == nil {
+		if _, err := Publish(context.Background(), link, Options{URL: remote}); err == nil || !strings.Contains(err.Error(), "lien symbolique") {
+			t.Errorf("lien symbolique : %v", err)
+		}
+	}
+}
+
+// L'adresse du dépôt n'apparaît jamais dans un message d'erreur.
+func TestPublishMasksURL(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git absent")
+	}
+	missing := filepath.Join(t.TempDir(), "secret-name", "absent.git")
+	_, err := Publish(context.Background(), site(t, map[string]string{"index.html": "x"}), Options{URL: missing, WorkDir: t.TempDir()})
+	if err == nil {
+		t.Fatal("publication vers un dépôt absent acceptée")
+	}
+	if strings.Contains(err.Error(), "secret-name") {
+		t.Errorf("adresse affichée : %v", err)
+	}
+	if got := mask("fatal: unable to access 'https://user:pw@h.example/x.git/'", "https://h.example/x.git"); strings.Contains(got, "pw") {
+		t.Errorf("identifiant affiché : %q", got)
+	}
+}

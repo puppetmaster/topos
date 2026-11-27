@@ -117,6 +117,11 @@ func (t *Topo) check(want issueScope) []Issue {
 	if !ValidLang(t.Lang) {
 		errf("topo.yaml", "lang %q inconnue (fr|en)", t.Lang)
 	}
+	if t.Publish != nil {
+		if err := t.Publish.Validate(); err != nil {
+			warnf("topo.yaml", "publish : %v (publication impossible)", err)
+		}
+	}
 	for _, g := range []struct {
 		key string
 		loc *Location

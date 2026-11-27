@@ -991,3 +991,14 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
 .histacts { display: flex; gap: var(--s2); margin-top: .35rem; }
 .histdiff { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .9em; }
 .histdiff .add strong { color: #2e8b57; } .histdiff .del strong { color: #c0392b; } .histdiff .mod strong { opacity: .7; }
+
+/* Publication du site (publish.js) */
+.pubbody .dlgfield input[type=text] { width: 100%; font-family: ui-monospace, monospace; font-size: .9rem; }
+.pubbody .note { margin: .2rem 0 .8rem; }
+.pubcheck { display: flex; align-items: center; gap: .4rem; margin: .4rem 0; }
+.pubacts { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1rem 0 .5rem; }
+.pubstatus { border-top: 1px solid var(--border); margin-top: .6rem; padding-top: .4rem; }
+.pubstatus:empty { display: none; }
+.pubok { color: var(--ok); }
+.puberr { color: var(--danger); }
+.pubbody code { font-size: .85em; overflow-wrap: anywhere; }

@@ -42,6 +42,8 @@ type Topo struct {
 	License   string     `yaml:"license,omitempty"`
 	IntroFile string     `yaml:"intro,omitempty"`
 	PDF       PDFOptions `yaml:"pdf,omitempty"`
+	// Publish : publication du site sur GitHub Pages depuis l'éditeur (voir publish.go).
+	Publish *Publish `yaml:"publish,omitempty"`
 	// SiteOrder : `sites:` (slugs, dans l'ordre) ; vide = dossiers de sites/ par ordre alphabétique.
 	SiteOrder []string `yaml:"sites,omitempty"`
 	// LegacyLocation et LegacyOrder (`location:` et `sectors:`) n'existent que
