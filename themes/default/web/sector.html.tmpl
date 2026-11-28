@@ -6,7 +6,7 @@
 <body class="sector">
 {{template "header" .}}
 {{with .Sector}}
-<main id="main" class="wrap wide" data-see-in-list="{{$.Labels.see_in_list}}">
+<main id="main" class="wrap wide" data-see-in-list="{{$.Labels.see_in_list}}" data-zoom-labels="{{$.Labels.close}}|{{$.Labels.zoom_in}}|{{$.Labels.zoom_out}}">
   {{if .BelaySprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.BelaySprite}}</svg>{{end}}{{if .AnnotSprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.AnnotSprite}}</svg>{{end}}{{if $.Multi}}
   {{template "breadcrumb" $}}{{end}}{{with .Banner}}{{template "warnbanner" .}}{{end}}
   <header class="sector-head">
@@ -46,6 +46,7 @@
       {{range $p.Lines}}{{$l := .}}{{range .Relays}}<svg class="relay" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" data-belay="{{.Type}}" style="left:{{pct .X}}%;top:{{pct .Y}}%" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}
       <a class="badge" href="#{{.RouteID}}" data-route="{{.RouteID}}" data-band="{{.Band}}"{{if .Warned}} data-warn="{{.WarnSide}}"{{end}} style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}};--h:{{halo .Color}}" aria-label="{{$.Labels.route}} {{.Num}} — {{.Label}}{{if .Warned}} — {{$.Labels.warning}}{{end}}">{{.Num}}</a>
       {{end}}
+      <button type="button" class="zoom-btn js-only" data-zoom hidden aria-label="{{$.Labels.zoom}}" title="{{$.Labels.zoom}}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
     {{if $p.Legend}}<ul class="belay-legend" aria-label="{{$.Labels.belay_legend}}">{{range $p.Legend}}<li>{{if eq .Type "halo"}}<svg class="halo-sym" viewBox="0 0 40 20" aria-hidden="true" focusable="false"><path class="hs-halo" d="M5 10H35"/><path class="hs-white" d="M5 10H35"/><path d="M5 10H15" stroke="#008000"/><path d="M15 10H25" stroke="#0055d4"/><path d="M25 10H35" stroke="#f1d750"/></svg>{{else}}<svg class="belay-sym" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}{{.Label}}</li>{{end}}</ul>{{end}}
     {{with $p.Annots}}{{template "annot-legend" .}}{{end}}
