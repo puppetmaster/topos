@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Index des voies — Topo de démonstration</title>
+<meta name="description" content="Topo de démonstration — Falaise de démonstration">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta name="theme-color" content="#1f6fb5">
+<link rel="preload" href="assets/fonts/OpenSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/OpenSans-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Kalam-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/theme.css">
+<noscript><style>.js-only,[data-chips],[data-copy]{display:none!important}</style></noscript>
+<script src="assets/topo.js" defer></script>
+
+</head>
+<body class="routes">
+<a class="skip" href="#main">Aller au contenu</a>
+<header class="site-header">
+  <a class="brand" href="index.html">Topo de démonstration</a>
+  <nav class="site-nav" aria-label="Navigation">
+    <details class="nav-menu" data-nav-menu>
+      <summary><span class="nav-current">Secteurs</span><span class="nav-caret" aria-hidden="true"></span></summary>
+      <div class="nav-panel">
+        <p class="nav-panel-title">Secteurs</p>
+        <ul>
+          <li><a href="secteurs/mur-echauffement.html"><span class="nav-name">Mur d&#39;échauffement</span><span class="nav-meta">6 voies</span></a></li>
+          <li><a href="secteurs/pilier-vigie.html"><span class="nav-name">Pilier de la Vigie</span><span class="nav-meta">4 voies</span></a></li>
+          
+        </ul>
+        <a class="nav-panel-index" href="voies.html">Index des voies →</a>
+      </div>
+    </details>
+    <a class="nav-link" href="voies.html" aria-current="page">Index des voies</a>
+  </nav>
+</header>
+
+<main id="main" class="wrap">
+  <h1>Index des voies</h1>
+  <form class="tools" role="search" aria-label="Index des voies">
+    <label class="sr-only" for="q">Rechercher par nom ou numéro</label>
+    <input id="q" type="search" placeholder="Rechercher une voie…" autocomplete="off" enterkeyhint="search" data-search>
+    <label class="sort js-only">Trier
+      <select data-sort>
+        <option value="name">Nom</option>
+        <option value="grade">Cotation</option>
+        <option value="sector">Secteur</option>
+      </select>
+    </label>
+    <div class="filters js-only">
+      <div class="chips" role="group" aria-label="Filtrer par cotation" data-chips-index>
+        <button type="button" class="chip" data-band="2" aria-pressed="false" style="--c:#cfff88;--t:#000000">2</button>
+        <button type="button" class="chip" data-band="3" aria-pressed="false" style="--c:#e7b9ff;--t:#000000">3</button>
+        <button type="button" class="chip" data-band="4" aria-pressed="false" style="--c:#f1d750;--t:#000000">4</button>
+        <button type="button" class="chip" data-band="5" aria-pressed="false" style="--c:#008000;--t:#ffffff">5</button>
+        <button type="button" class="chip" data-band="6" aria-pressed="false" style="--c:#0055d4;--t:#ffffff">6</button>
+        <button type="button" class="chip" data-band="7" aria-pressed="false" style="--c:#ff6600;--t:#000000">7</button>
+        <button type="button" class="chip" data-band="8" aria-pressed="false" style="--c:#800000;--t:#ffffff">8</button>
+        <button type="button" class="chip" data-band="9" aria-pressed="false" style="--c:#720072;--t:#ffffff">9</button>
+        <button type="button" class="chip" data-band="?" aria-pressed="false" style="--c:#cccccc;--t:#000000">?</button>
+        
+      </div>
+      <div class="filter-row">
+        
+        <label>Secteur
+          <select data-sector-filter>
+            <option value="">Tous les secteurs</option>
+            <option value="Mur d&#39;échauffement" data-site="Falaise de démonstration">Mur d&#39;échauffement</option>
+            <option value="Pilier de la Vigie" data-site="Falaise de démonstration">Pilier de la Vigie</option>
+            
+          </select>
+        </label>
+        <fieldset class="length">
+          <legend>Longueur (m)</legend>
+          <label class="sr-only" for="len-min">Longueur (m) mini</label>
+          <input id="len-min" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="mini" data-len-min>
+          <span aria-hidden="true">–</span>
+          <label class="sr-only" for="len-max">Longueur (m) maxi</label>
+          <input id="len-max" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="maxi" data-len-max>
+        </fieldset>
+        <button type="button" class="button secondary reset" data-reset>Effacer les filtres</button>
+      </div>
+    </div>
+  </form>
+  <p class="count" aria-live="polite" data-count>10 voies</p>
+  <ul class="route-index" data-list>
+    
+    <li class="row" data-name="Dalle d&#39;été" data-num="4" data-sector="Pilier de la Vigie" data-grade="4a" data-rank="400" data-opener="Inconnu" data-band="4" data-length="20" data-site="Falaise de démonstration">
+      <a href="secteurs/pilier-vigie.html#voie-4">
+        <span class="row-name">Dalle d&#39;été</span>
+        <span class="row-sector">Pilier de la Vigie · 4</span>
+        <span class="row-opener">Inconnu</span>
+        <span class="grade" style="--c:#f1d750;--t:#000000">4a</span>
+      </a>
+    </li>
+    
+    <li class="row" data-name="Dernier mot" data-num="6" data-sector="Mur d&#39;échauffement" data-grade="7a" data-rank="700" data-opener="Inconnu" data-band="7" data-length="24" data-site="Falaise de démonstration">
+      <a href="secteurs/mur-echauffement.html#voie-6">
+        <span class="row-name">Dernier mot</span>
+        <span class="row-sector">Mur d&#39;échauffement · 6</span>
+        <span class="row-opener">Inconnu</span>
+        <span class="grade" style="--c:#ff6600;--t:#000000">7a</span>
+      </a>
+    </li>
+    
+    <li class="row" data-name="La fissure" data-num="3" data-sector="Mur d&#39;échauffement" data-grade="5c" data-rank="540" data-opener="Inconnu" data-band="5" data-length="22" data-site="Falaise de démonstration">
+      <a href="secteurs/mur-echauffement.html#voie-3">
+        <span class="row-name">La fissure</span>
+        <span class="row-sector">Mur d&#39;échauffement · 3</span>
+        <span class="row-opener">Inconnu</span>
+        <span class="grade" style="--c:#008000;--t:#ffffff">5c</span>
+      </a>
+    </li>
+    
+    <li class="row" data-name="Le grand pilier" data-num="1" data-sector="Pilier de la Vigie" data-grade="6a" data-rank="600" data-opener="Inconnu" data-band="6" data-length="90" data-site="Falaise de démonstration">
+      <a href="secteurs/pilier-vigie.html#voie-1">
+        <span class="row-name">Le grand pilier</span>
+        <span class="row-sector">Pilier de la Vigie · 1</span>
+        <span class="row-opener">Inconnu</span>
+        <span class="grade" style="--c:#0055d4;--t:#ffffff">6a</span>
+      </a>
+    </li>
+    
+    <li class="row" data-name="Le toit de la Vigie" data-num="3" data-sector="Pilier de la Vigie" data-grade="6c" data-rank="640" data-opener="Inconnu" data-band="6" data-length="28" data-site="Falaise de démonstration">
+      <a href="secteurs/pilier-vigie.html#voie-3">
+        <span class="row-name">Le toit de la Vigie</span>
+        <span class="row-sector">Pilier de la Vigie · 3</span>
+        <span class="row-opener">Inconnu</span>
+        <span class="grade" style="--c:#0055d4;--t:#ffffff">6c</span>
+      </a>
+    </li>
+    
+    <li class="row" data-name="Petit fil" data-num="2" data-sector="Mur d&#39;échauffement" data-grade="5a" data-rank="500" data-opener="Inconnu" data-band="5" data-length="20" data-site="Falaise de démonstration">
+      <a href="secteurs/mur-echauffement.html#voie-2">
+        <span class="row-name">Petit fil</span>
+        <span class="row-sector">Mur d&#39;échauffement · 2</span>
+        <span class="row-opener">Inconnu</span>
+        <span class="grade" style="--c:#008000;--t:#ffffff">5a</span>
+      </a>
+    </li>
+    
+    <li class="row" data-name="Première marche" data-num="1" data-sector="Mur d&#39;échauffement" data-grade="4c" data-rank="440" data-opener="Inconnu" data-band="4" data-length="0" data-site="Falaise de démonstration">
+      <a href="secteurs/mur-echauffement.html#voie-1">
+        <span class="row-name">Première marche</span>
+        <span class="row-sector">Mur d&#39;échauffement · 1</span>
+        <span class="row-opener">Inconnu</span>
+        <span class="grade" style="--c:#f1d750;--t:#000000">4c</span>
+      </a>
+    </li>
+    
+    <li class="row" data-name="Rappel facile" data-num="2" data-sector="Pilier de la Vigie" data-grade="5a" data-rank="500" data-opener="Inconnu" data-band="5" data-length="25" data-site="Falaise de démonstration">
+      <a href="secteurs/pilier-vigie.html#voie-2">
+        <span class="row-name">Rappel facile</span>
+        <span class="row-sector">Pilier de la Vigie · 2</span>
+        <span class="row-opener">Inconnu</span>
+        <span class="grade" style="--c:#008000;--t:#ffffff">5a</span>
+      </a>
+    </li>
+    
+    <li class="row" data-name="Réglettes" data-num="4" data-sector="Mur d&#39;échauffement" data-grade="6a" data-rank="600" data-opener="Équipe Topo" data-band="6" data-length="22" data-site="Falaise de démonstration">
+      <a href="secteurs/mur-echauffement.html#voie-4">
+        <span class="row-name">Réglettes</span>
+        <span class="row-sector">Mur d&#39;échauffement · 4</span>
+        <span class="row-opener">Équipe Topo</span>
+        <span class="grade" style="--c:#0055d4;--t:#ffffff">6a</span>
+      </a>
+    </li>
+    
+    <li class="row" data-name="Surplomb" data-num="5" data-sector="Mur d&#39;échauffement" data-grade="6b&#43;" data-rank="630" data-opener="Inconnu" data-band="6" data-length="24" data-site="Falaise de démonstration">
+      <a href="secteurs/mur-echauffement.html#voie-5">
+        <span class="row-name">Surplomb</span>
+        <span class="row-sector">Mur d&#39;échauffement · 5</span>
+        <span class="row-opener">Inconnu</span>
+        <span class="grade" style="--c:#0055d4;--t:#ffffff">6b&#43;</span>
+      </a>
+    </li>
+    
+  </ul>
+  <p class="empty" data-empty hidden>Aucune voie ne correspond.</p>
+</main>
+<footer class="site-footer">
+  <p>Topo de démonstration · 2026-01 · CC0 1.0</p>
+  <p class="offline" role="status" hidden data-offline data-wait="Mise en cache pour l&#39;usage hors ligne…" data-ready="Disponible hors ligne"></p>
+</footer>
+
+</body>
+</html>
