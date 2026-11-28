@@ -20,8 +20,18 @@
         <li><strong>{{.Routes}}</strong> {{$.Labels.routes}}</li>
         {{if .GradeMin}}<li>{{$.Labels.grades_from}} <strong>{{.GradeMin}}</strong> {{$.Labels.grades_to}} <strong>{{.GradeMax}}</strong></li>{{end}}
       </ul>{{end}}{{end}}
-      <p class="hero-actions"><a class="button" href="#{{if .Multi}}sites{{else}}sectors{{end}}-title">{{if .Multi}}{{.Labels.explore_sites}}{{else}}{{.Labels.explore_sectors}}{{end}}</a>{{if .PDFHref}}
+      <p class="hero-actions"><a class="button" href="#{{if .Multi}}sites{{else}}sectors{{end}}-title">{{if .Multi}}{{.Labels.explore_sites}}{{else}}{{.Labels.explore_sectors}}{{end}}</a>{{if gt (len .Downloads) 1}}
+        <a class="button ghost" href="{{$.Root}}{{.PDFHref}}" data-dialog="pdf-choice" type="application/pdf">{{.Labels.choose_pdf}}</a>{{else if .PDFHref}}
         <a class="button ghost" href="{{$.Root}}{{.PDFHref}}" download type="application/pdf">{{.Labels.download_pdf}} <span class="pdf-size">({{.PDFSize}})</span></a>{{end}}</p>
+      {{if gt (len .Downloads) 1}}<dialog id="pdf-choice" class="pdf-choice" aria-labelledby="pdf-choice-title">
+        <form method="dialog" class="pdf-choice-head"><h2 id="pdf-choice-title">{{.Labels.choose_pdf}}</h2><button class="pdf-close" aria-label="{{.Labels.close}}">×</button></form>
+        <ul class="pdf-list">{{range .Downloads}}
+          <li><a href="{{$.Root}}{{.Href}}" download type="application/pdf">
+            <span class="pdf-cover">{{with .Cover}}<img src="{{rel $.Root .Src}}" width="{{.W}}" height="{{.H}}" alt="" loading="lazy">{{end}}</span>
+            <span class="pdf-info"><strong>{{.Title}}</strong><span class="pdf-caption">{{.Caption}}</span><span class="pdf-dl">{{$.Labels.download}} · {{.Size}}</span></span>
+          </a></li>{{end}}
+        </ul>
+      </dialog>{{end}}
     </div>
   </section>
 

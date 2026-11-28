@@ -435,3 +435,19 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .page-figure { margin: 1.5rem 0; }
 .page-figure img { display: block; width: 100%; height: auto; border-radius: 10px; }
 .page-figure figcaption { color: var(--muted); font-size: .85rem; font-style: italic; text-align: center; margin-top: .4rem; }
+
+/* Fenêtre de choix des PDF (accueil) : le topo complet et chaque site seul */
+.pdf-choice { border: 0; border-radius: 16px; padding: 0; width: min(56rem, 94vw); max-height: 88vh; background: var(--bg); color: var(--fg); box-shadow: 0 20px 60px rgb(0 0 0 / .35); }
+.pdf-choice::backdrop { background: rgb(0 0 0 / .45); }
+.pdf-choice-head { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem .25rem; margin: 0; }
+.pdf-choice-head h2 { margin: 0; font-size: 1.35rem; }
+.pdf-close { border: 0; background: none; font-size: 1.8rem; line-height: 1; cursor: pointer; color: var(--muted); padding: .2rem .5rem; }
+.pdf-list { list-style: none; margin: 0; padding: 1rem 1.25rem 1.25rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 1rem; overflow: auto; }
+.pdf-list a { display: flex; flex-direction: column; height: 100%; text-decoration: none; color: inherit; background: var(--surface); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgb(0 0 0 / .12); transition: transform .15s, box-shadow .15s; }
+.pdf-list a:hover, .pdf-list a:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 18px rgb(0 0 0 / .18); }
+.pdf-cover { display: block; aspect-ratio: 297 / 210; background: var(--surface2, #e9e4d8); }
+.pdf-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pdf-info { display: flex; flex-direction: column; gap: .15rem; padding: .6rem .8rem .75rem; }
+.pdf-info strong { font-size: 1rem; }
+.pdf-caption { color: var(--muted); font-size: .82rem; }
+.pdf-dl { margin-top: .35rem; font-size: .82rem; font-weight: 600; color: var(--link); }
