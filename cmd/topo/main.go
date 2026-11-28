@@ -355,7 +355,7 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			return err
 		}
 	}
-	for _, r := range []string{"site", "pdf"} {
+	for _, r := range []string{"site", "pdf", "pdf-sites"} {
 		if err := safefs.CheckOutputDir(outDir, filepath.Join(outDir, r)); err != nil {
 			return err
 		}
@@ -363,7 +363,7 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 	if defaultOut {
 		// <topo>/build est le dossier de sortie de topo : on adopte celui d'une
 		// version antérieure (sans marqueur). Un dossier -o n'est jamais adopté.
-		for _, r := range []string{"site", "pdf"} {
+		for _, r := range []string{"site", "pdf", "pdf-sites"} {
 			if err := safefs.Adopt(filepath.Join(outDir, r)); err != nil {
 				return err
 			}
@@ -378,21 +378,30 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 	limitMemory()
 	logf := func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) }
 
-	var rs []render.Renderer
+	rcFor := func(tt *model.Topo, dir string) *render.Context {
+		return &render.Context{Topo: tt, Theme: th, OutDir: dir, Cache: cache, Logf: logf, TypstTimeout: o.typstTimeout}
+	}
+	var sitePDFs map[string]string
 	if o.pdf {
-		rs = append(rs, pdf.Renderer{})
+		if err := (pdf.Renderer{}).Render(ctx, rcFor(t, filepath.Join(outDir, "pdf"))); err != nil {
+			return fmt.Errorf("pdf : %w", err)
+		}
+		// topo à plusieurs sites : aussi le PDF de chaque site seul (pdf-sites/<site>/)
+		if t.MultiSite() {
+			sitePDFs, err = buildSitePDFs(ctx, t, filepath.Join(outDir, "pdf-sites"), rcFor)
+			if err != nil {
+				return err
+			}
+		}
 	}
 	if o.site {
 		sr := site.Renderer{}
 		if o.sitePDF {
-			sr.PDF = filepath.Join(outDir, "pdf", t.Slug+".pdf") // généré juste avant (pdf passe en premier)
+			sr.PDF = filepath.Join(outDir, "pdf", t.Slug+".pdf") // généré juste avant
+			sr.SitePDFs = sitePDFs
 		}
-		rs = append(rs, sr)
-	}
-	for _, r := range rs {
-		rc := &render.Context{Topo: t, Theme: th, OutDir: filepath.Join(outDir, r.Name()), Cache: cache, Logf: logf, TypstTimeout: o.typstTimeout}
-		if err := r.Render(ctx, rc); err != nil {
-			return fmt.Errorf("%s : %w", r.Name(), err)
+		if err := sr.Render(ctx, rcFor(t, filepath.Join(outDir, "site"))); err != nil {
+			return fmt.Errorf("site : %w", err)
 		}
 	}
 	// purge légère (au plus une fois par jour) : sans conséquence si elle échoue
@@ -402,6 +411,36 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 		logf("cache d'images purgé : %s", res)
 	}
 	return nil
+}
+
+// buildSitePDFs génère le PDF de chaque site seul (model.Topo.ForSite) dans
+// dir/<site>/ et renvoie leurs chemins par site. dir est recréé : il appartient à topo
+// (marqueur voisin, comme pdf/ et site/).
+func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, rcFor func(*model.Topo, string) *render.Context) (map[string]string, error) {
+	// dossier recréé, sauf les sous-dossiers des sites actuels (leurs images servent de
+	// cache) ; celui d'un site retiré du topo disparaît
+	var slugs []string
+	for _, st := range t.Sites {
+		slugs = append(slugs, st.Slug)
+	}
+	root, err := safefs.ResetDirKeep(dir, slugs...)
+	if err != nil {
+		return nil, err
+	}
+	_ = root.Close() // rien en attente d'écriture
+	out := map[string]string{}
+	for _, st := range t.Sites {
+		// le marqueur du sous-dossier (fichier voisin) a été supprimé avec le reste : on le remet
+		if err := safefs.Adopt(filepath.Join(dir, st.Slug)); err != nil {
+			return nil, err
+		}
+		ts := t.ForSite(st.Slug)
+		if err := (pdf.Renderer{}).Render(ctx, rcFor(ts, filepath.Join(dir, st.Slug))); err != nil {
+			return nil, fmt.Errorf("PDF du site %s : %w", st.Name, err)
+		}
+		out[st.Slug] = filepath.Join(dir, st.Slug, ts.Slug+".pdf")
+	}
+	return out, nil
 }
 
 // limitMemory : la parallélisation des images garde de gros tampons ; le GC doit

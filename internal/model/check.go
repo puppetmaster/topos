@@ -213,6 +213,23 @@ func (t *Topo) check(want issueScope) []Issue {
 		if st.Thumb != "" {
 			checkImage(sw, st.ThumbAbs)
 		}
+		if st.Cover != "" {
+			checkImage(sw, st.CoverAbs)
+		}
+		for _, pg := range st.Pages {
+			if _, err := os.Stat(pg.Abs); err != nil {
+				errf(sw, "page %q : fichier introuvable : %s", pg.Title, pg.File)
+				continue
+			}
+			for _, ref := range pageImageRefs(pg.Text) { // ordre du texte : messages stables
+				abs := pg.Images[ref]
+				if _, err := os.Stat(abs); err != nil {
+					errf(sw, "page %q : image introuvable : %s", pg.Title, ref)
+					continue
+				}
+				checkImage(sw, abs)
+			}
+		}
 		if len(st.Sectors) == 0 {
 			errf(sw, "aucun secteur")
 		}

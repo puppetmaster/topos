@@ -47,7 +47,9 @@ type siteJSON struct {
 	Foot     *locJSON  `json:"foot"`
 	Panorama *panoJSON `json:"panorama"`
 	// Thumb : vignette choisie (image relative au topo et adresse) ; absente = automatique.
-	Thumb   *panoJSON      `json:"thumb"`
+	Thumb *panoJSON `json:"thumb"`
+	// Cover : couverture du PDF du site seul ; absente = la vignette, sinon une mosaïque.
+	Cover   *panoJSON      `json:"cover"`
 	Sectors []sectorRef    `json:"sectors"`
 	Routes  int            `json:"routes"`
 	Limits  map[string]int `json:"limits"`
@@ -68,6 +70,8 @@ type siteSaveRequest struct {
 	Panorama *panoJSON `json:"panorama"`
 	// Thumb : image de la vignette relative au topo ; absent = inchangée, "" = automatique.
 	Thumb *string `json:"thumb"`
+	// Cover : couverture du PDF du site (relative au topo) ; absent = inchangée, "" = automatique.
+	Cover *string `json:"cover"`
 }
 
 func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
@@ -99,6 +103,13 @@ func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
 			img = rel
 		}
 		v.Thumb = &panoJSON{Image: img, URL: s.mediaURL(st.ThumbAbs)}
+	}
+	if st.Cover != "" {
+		img := st.Cover
+		if rel, err := s.relRoot(st.CoverAbs); err == nil {
+			img = rel
+		}
+		v.Cover = &panoJSON{Image: img, URL: s.mediaURL(st.CoverAbs)}
 	}
 	for _, x := range st.Sectors {
 		v.Sectors = append(v.Sectors, sectorRef{st.Slug, x.Slug, x.Name})
@@ -207,6 +218,17 @@ func (s *scope) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEd
 			th = filepath.ToSlash(rel)
 		}
 		e.Thumb = &th
+	}
+	if req.Cover != nil {
+		cv := strings.TrimSpace(*req.Cover)
+		if cv != "" {
+			rel, err := filepath.Rel(st.Dir, filepath.Join(s.root, filepath.FromSlash(cv)))
+			if err != nil {
+				return e, badReqf("couverture : chemin d'image invalide")
+			}
+			cv = filepath.ToSlash(rel)
+		}
+		e.Cover = &cv
 	}
 	if req.Warning != nil {
 		w, err := checkWarning("avertissement du site", *req.Warning)

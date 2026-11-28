@@ -295,6 +295,8 @@ type Data struct {
 	// seul : data.json est alors celui d'avant les sites). Chaque secteur et
 	// chaque entrée d'index porte le slug de son site ("site").
 	Sites []Site `json:"sites,omitempty"`
+	// Pages : topo à un seul site (et PDF d'un site seul) : ses pages libres, après la présentation.
+	Pages []Page `json:"pages,omitempty"`
 	// Warnings : avertissement du site pour un topo à un seul site (page de
 	// présentation) ; absent sans avertissement, comme les autres champs d'avertissement.
 	Warnings []WarnItem `json:"warnings,omitempty"`
@@ -409,6 +411,23 @@ type Site struct {
 	Warnings []WarnItem `json:"warnings,omitempty"`
 	Warn     bool       `json:"warn,omitempty"`
 	Access   *Access    `json:"access,omitempty"`
+	// Pages : pages libres du site (histoire, anecdotes), après sa page d'ouverture.
+	Pages []Page `json:"pages,omitempty"`
+}
+
+// Page : page libre d'un site (model.SitePage) : titre et morceaux (texte ou figure).
+type Page struct {
+	Title  string      `json:"title"`
+	Blocks []PageBlock `json:"blocks"`
+}
+
+// PageBlock : texte (balisage Typst) ou figure (File, dimensions, légende).
+type PageBlock struct {
+	Text    string `json:"text,omitempty"`
+	File    string `json:"file,omitempty"`
+	W       int    `json:"w,omitempty"`
+	H       int    `json:"h,omitempty"`
+	Caption string `json:"caption,omitempty"`
 }
 
 // Band : couleur d'une bande de cotation.
@@ -751,6 +770,11 @@ func BuildData(rc *render.Context) (*Data, error) {
 	if front {
 		d.Intro = mdtypst.Blocks(t.Intro)
 	}
+	if !multi && kind == "" {
+		if d.Pages, err = sitePages(t.Sites[0], prep); err != nil {
+			return nil, err
+		}
+	}
 	for _, a := range t.Authors {
 		d.Authors = append(d.Authors, Credit{Role: a.Role, Names: append([]string{}, a.Names...)})
 	}
@@ -785,6 +809,11 @@ func BuildData(rc *render.Context) (*Data, error) {
 				}
 				ds0.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(st.Panorama.Caption)}
 				ds0.Panorama.Annots, ds0.Panorama.AnnotLegend = annots(st.Panorama.Annotations, float64(w)/float64(h), t.Lang)
+			}
+			if kind == "" { // document complet seulement (pas les aperçus partiels)
+				if ds0.Pages, err = sitePages(st, prep); err != nil {
+					return nil, err
+				}
 			}
 			d.Sites = append(d.Sites, *ds0)
 		}
@@ -1024,6 +1053,32 @@ func coverArt(t *model.Topo, pano *model.Panorama, prep func(src, name string) (
 			return nil, err
 		}
 		out = append(out, Panorama{File: f, Width: w, Height: h})
+	}
+	return out, nil
+}
+
+// sitePages prépare les pages libres d'un site : texte Markdown converti en balisage
+// Typst, figures redimensionnées comme les autres images du PDF.
+func sitePages(st *model.Site, prep func(src, name string) (string, int, int, error)) ([]Page, error) {
+	var out []Page
+	for pi := range st.Pages {
+		pg := &st.Pages[pi]
+		if pg.Text == "" {
+			continue
+		}
+		p := Page{Title: pg.Title, Blocks: []PageBlock{}}
+		for bi, bl := range pg.Blocks() {
+			if bl.Image == "" {
+				p.Blocks = append(p.Blocks, PageBlock{Text: mdtypst.Blocks(bl.Text)})
+				continue
+			}
+			f, w, h, err := prep(bl.Image, fmt.Sprintf("%s-page-%s-%d", st.Slug, pg.Slug, bi))
+			if err != nil {
+				return nil, err
+			}
+			p.Blocks = append(p.Blocks, PageBlock{File: f, W: w, H: h, Caption: mdtypst.Inline(bl.Caption)})
+		}
+		out = append(out, p)
 	}
 	return out, nil
 }

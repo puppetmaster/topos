@@ -24,7 +24,7 @@ const (
 	MaxSiteDescription = 64 << 10
 )
 
-var siteKeyOrder = []string{"name", "warning", "description", "approach", "location", "parking", "foot", "panorama", "thumb", "sectors"}
+var siteKeyOrder = []string{"name", "warning", "description", "approach", "location", "parking", "foot", "panorama", "thumb", "cover", "pages", "sectors"}
 
 // SiteEdit est l'état éditable de site.yaml : tous les champs sont toujours
 // fournis ; une valeur vide retire la clé. `sectors:` n'est pas touché (voir
@@ -45,6 +45,9 @@ type SiteEdit struct {
 	// Thumb : vignette du site, relative au dossier du site. Nil = ne pas toucher ;
 	// vide = clé retirée (vignette automatique : première photo des secteurs).
 	Thumb *string
+	// Cover : couverture du PDF du site seul, relative au dossier du site. Nil = ne pas
+	// toucher ; vide = clé retirée (la vignette, ou une mosaïque de photos).
+	Cover *string
 }
 
 func (e *SiteEdit) validate() error {
@@ -109,6 +112,19 @@ func applySite(topoDir, siteDir string, root *yaml.Node, e SiteEdit) error {
 			}
 		}
 		setStr(root, "thumb", th, true, siteKeyOrder)
+	}
+	if e.Cover != nil {
+		cv := strings.TrimSpace(*e.Cover)
+		cur := ""
+		if _, n := mapGet(root, "cover"); n != nil {
+			cur = n.Value
+		}
+		if cv != "" && cv != cur { // une image n'est contrôlée que si elle change
+			if err := checkImageFileIn(topoDir, siteDir, "cover", cv); err != nil {
+				return err
+			}
+		}
+		setStr(root, "cover", cv, true, siteKeyOrder)
 	}
 	if e.Panorama == nil || strings.TrimSpace(e.Panorama.Image) == "" {
 		mapDel(root, "panorama")

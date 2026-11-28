@@ -27,6 +27,7 @@
 
   <div class="wrap">{{with .HomeBanner}}{{template "warnbanner" .}}{{end}}
     {{if .Intro}}<section class="intro" aria-label="{{.Labels.intro}}">{{.Intro}}</section>{{end}}
+    {{with .Pages}}{{template "readmore" (readmore $.Root . $.Labels.read_more)}}{{end}}
 
     {{with .Panorama}}
     {{template "panorama" (pano $.Root . $.PanoramaCaption $.PanoramaAnnots $.PanoramaSprite)}}

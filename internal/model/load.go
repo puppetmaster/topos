@@ -293,6 +293,18 @@ func (t *Topo) readSite(root, sp, slug, rel string, d *Draft, scope string) (*Si
 			return nil, err
 		}
 	}
+	if st.Cover != "" {
+		var err error
+		if st.CoverAbs, err = safefs.Resolve(root, st.Dir, st.Cover); err != nil {
+			return nil, refErrScope(scope, where, "cover", st.Cover, err)
+		}
+		if err := checkSize(where, "cover", st.CoverAbs); err != nil {
+			return nil, err
+		}
+	}
+	if err := st.loadPages(root, where, scope); err != nil {
+		return nil, err
+	}
 	files := st.Order
 	if len(files) == 0 {
 		files = globYAML(st.Dir, "sectors")

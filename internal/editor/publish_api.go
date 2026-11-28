@@ -240,6 +240,22 @@ func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step fun
 			return res, fmt.Errorf("PDF : %w", err)
 		}
 		sr.PDF = filepath.Join(c.OutDir, t.Slug+".pdf")
+		if t.MultiSite() { // et le PDF de chaque site seul (lien sur sa page)
+			sr.SitePDFs = map[string]string{}
+			for _, st := range t.Sites {
+				step("PDF du site " + st.Name)
+				ts := t.ForSite(st.Slug)
+				cs := rc("pdf-" + st.Slug)
+				cs.Topo = ts
+				if err := safefs.Adopt(cs.OutDir); err != nil {
+					return res, err
+				}
+				if err := (pdf.Renderer{}).Render(ctx, cs); err != nil {
+					return res, fmt.Errorf("PDF du site %s : %w", st.Name, err)
+				}
+				sr.SitePDFs[st.Slug] = filepath.Join(cs.OutDir, ts.Slug+".pdf")
+			}
+		}
 	}
 	step("Construction du site")
 	c := rc("site")
