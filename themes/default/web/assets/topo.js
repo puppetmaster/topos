@@ -23,15 +23,16 @@
     var wraps = $$('.photo-wrap');
     var pinned = null;
 
+    // les photos sont relues à chaque fois : la vue agrandie en ajoute une copie
     var clear = function () {
       $$('.is-active').forEach(function (e) { e.classList.remove('is-active'); });
-      wraps.forEach(function (w) { w.classList.remove('has-active'); });
+      $$('.photo-wrap').forEach(function (w) { w.classList.remove('has-active'); });
     };
     var show = function (id) {
       clear();
       if (!id) return;
       $$('[data-route="' + id + '"], [data-pr="' + id + '"]').forEach(function (e) { e.classList.add('is-active'); });
-      wraps.forEach(function (w) { if ($('[data-route="' + id + '"]', w)) w.classList.add('has-active'); });
+      $$('.photo-wrap').forEach(function (w) { if ($('[data-route="' + id + '"]', w)) w.classList.add('has-active'); });
     };
     var pin = function (id) {
       pinned = pinned === id ? null : id;
@@ -596,4 +597,136 @@
     a.addEventListener('click', function (ev) { ev.preventDefault(); dlg.showModal(); });
     dlg.addEventListener('click', function (ev) { if (ev.target === dlg) dlg.close(); });
   });
+
+  /* ---------- vue agrandie d'une photo : plein écran, pincer ou molette pour zoomer, glisser pour se déplacer ---------- */
+  // La copie de la photo est élargie (et non mise à l'échelle) : les tracés restent fins, les
+  // pastilles lisibles, et les cotations masquées sur une photo étroite réapparaissent (voir le CSS).
+  var zoomMain = $('[data-zoom-labels]');
+  if (zoomMain) {
+    var zl = (zoomMain.getAttribute('data-zoom-labels') || '').split('|');
+    var openZoom = function (wrap) {
+      var ar = parseFloat(getComputedStyle(wrap).getPropertyValue('--ar')) || (wrap.offsetWidth / wrap.offsetHeight) || 1.5;
+      var box = document.createElement('div');
+      box.className = 'zoomer';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', $('img', wrap) ? $('img', wrap).alt : '');
+      var scroller = document.createElement('div');
+      scroller.className = 'zoom-scroll';
+      var copy = wrap.cloneNode(true);
+      copy.classList.add('zoom-copy');
+      $$('[data-zoom]', copy).forEach(function (b) { b.remove(); });
+      scroller.appendChild(copy);
+      var bar = document.createElement('div');
+      bar.className = 'zoom-bar';
+      var mk = function (txt, label, fn) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = txt; b.setAttribute('aria-label', label); b.title = label;
+        b.addEventListener('click', fn);
+        bar.appendChild(b);
+        return b;
+      };
+      box.appendChild(scroller);
+      box.appendChild(bar);
+      var scale = 1, base = 0;
+      var fit = function () { base = Math.min(scroller.clientWidth, scroller.clientHeight * ar); };
+      // échelle s autour du point (x, y) de la fenêtre (centre par défaut)
+      var setScale = function (s, x, y) {
+        s = Math.max(1, Math.min(6, s));
+        var r = scroller.getBoundingClientRect();
+        if (x == null) { x = r.left + r.width / 2; y = r.top + r.height / 2; }
+        var c = copy.getBoundingClientRect();
+        var fx = (x - c.left) / c.width, fy = (y - c.top) / c.height;
+        scale = s;
+        copy.style.width = Math.round(base * s) + 'px';
+        var n = copy.getBoundingClientRect();
+        scroller.scrollLeft += (n.left + fx * n.width) - x;
+        scroller.scrollTop += (n.top + fy * n.height) - y;
+      };
+      var img = $('img', copy);
+      var sharpen = function () { if (img) img.sizes = Math.round(base * scale) + 'px'; }; // grande variante au besoin
+      mk('−', zl[2] || '−', function () { setScale(scale / 1.6); sharpen(); });
+      mk('+', zl[1] || '+', function () { setScale(scale * 1.6); sharpen(); });
+      var closeBtn = mk('×', zl[0] || '×', function () { history.back(); });
+      closeBtn.classList.add('zoom-close');
+
+      // gestes : un doigt (ou la souris) déplace, deux doigts zooment ; un geste n'est pas un clic
+      var pts = {}, pinch = null, drag = null, moved = false, lastTap = 0, shTimer = 0;
+      var count = function () { return Object.keys(pts).length; };
+      scroller.addEventListener('pointerdown', function (e) {
+        pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+        moved = false;
+        if (count() === 2) {
+          var k = Object.keys(pts), a = pts[k[0]], b = pts[k[1]];
+          pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: scale };
+          drag = null;
+        } else if (count() === 1) {
+          drag = { x: e.clientX, y: e.clientY, l: scroller.scrollLeft, t: scroller.scrollTop };
+        }
+      });
+      scroller.addEventListener('pointermove', function (e) {
+        if (!pts[e.pointerId]) return;
+        pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+        if (pinch && count() >= 2) {
+          var k = Object.keys(pts), a = pts[k[0]], b = pts[k[1]];
+          setScale(pinch.s * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d), (a.x + b.x) / 2, (a.y + b.y) / 2);
+          moved = true;
+        } else if (drag) {
+          var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+          if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+          scroller.scrollLeft = drag.l - dx; scroller.scrollTop = drag.t - dy;
+        }
+      });
+      var up = function (e) {
+        delete pts[e.pointerId];
+        if (count() < 2 && pinch) { pinch = null; sharpen(); }
+        if (!count()) {
+          drag = null;
+          // double toucher : bascule entre la vue entière et un zoom ×3 à cet endroit
+          if (!moved && e.type === 'pointerup' && e.pointerType !== 'mouse') {
+            var now = Date.now();
+            if (now - lastTap < 300) { setScale(scale > 1.5 ? 1 : 3, e.clientX, e.clientY); sharpen(); lastTap = 0; } else lastTap = now;
+          }
+        }
+      };
+      scroller.addEventListener('pointerup', up);
+      scroller.addEventListener('pointercancel', up);
+      scroller.addEventListener('click', function (e) { if (moved) { e.preventDefault(); e.stopPropagation(); } }, true);
+      scroller.addEventListener('dblclick', function (e) { setScale(scale > 1.5 ? 1 : 3, e.clientX, e.clientY); sharpen(); });
+      scroller.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        setScale(scale * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+        clearTimeout(shTimer); shTimer = setTimeout(sharpen, 200);
+      }, { passive: false });
+
+      var onKey = function (e) { if (e.key === 'Escape') { e.preventDefault(); history.back(); } else if (e.key === '+' || e.key === '=') setScale(scale * 1.6); else if (e.key === '-') setScale(scale / 1.6); };
+      var close = function () {
+        window.removeEventListener('popstate', onPop);
+        window.removeEventListener('hashchange', onHash);
+        document.removeEventListener('keydown', onKey, true);
+        window.removeEventListener('resize', onResize);
+        box.remove();
+        document.documentElement.classList.remove('zoom-open');
+        var b = $('[data-zoom]', wrap); if (b) b.focus();
+      };
+      var onPop = function () { close(); };
+      // appui long sur une voie (aller à la fiche) : la vue se ferme et la page défile jusqu'à la fiche
+      var onHash = function () { window.removeEventListener('popstate', onPop); close(); };
+      var onResize = function () { fit(); setScale(scale); };
+      history.pushState({ zoom: 1 }, '');
+      window.addEventListener('popstate', onPop);
+      window.addEventListener('hashchange', onHash);
+      document.addEventListener('keydown', onKey, true);
+      window.addEventListener('resize', onResize);
+      document.documentElement.classList.add('zoom-open');
+      document.body.appendChild(box);
+      fit();
+      copy.style.width = Math.round(base) + 'px';
+      closeBtn.focus();
+    };
+    $$('[data-zoom]').forEach(function (b) {
+      b.hidden = false;
+      b.addEventListener('click', function (e) { e.stopPropagation(); openZoom(b.closest('.photo-wrap')); });
+    });
+  }
 })();

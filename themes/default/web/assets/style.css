@@ -173,6 +173,10 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .chip[aria-pressed="true"] { background: var(--c); color: var(--t); }
 .chip:focus-visible, .badge:focus-visible, .route:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .photo { margin: 0 0 1rem; }
+/* Épaisseur des tracés proportionnelle à la largeur affichée de la photo (cqw : la photo est
+   un conteneur), plafonnée aux valeurs d'un grand écran : sur téléphone, le trait garde la
+   même finesse par rapport au rocher. --lw : trait ; les autres épaisseurs en dérivent. */
+.photo-wrap { --lw: clamp(1.3px, .26cqw, 3.2px); }
 .photo-wrap { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; position: relative; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); background: #888; container-type: inline-size; }
 .photo-wrap img { width: 100%; height: 100%; object-fit: cover; }
 .overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -180,11 +184,11 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .line .halo, .line .stroke { pointer-events: none; }
 /* zone de contact invisible, plus large que le trait (souris et doigt) */
 .line .hit { stroke: transparent; stroke-width: 22px; pointer-events: stroke; }
-.line .halo { stroke: var(--h, var(--halo)); stroke-width: 6.5px; }
-.line .stroke { stroke: var(--c); stroke-width: 3.2px; }
+.line .halo { stroke: var(--h, var(--halo)); stroke-width: calc(var(--lw) * 2.03); }
+.line .stroke { stroke: var(--c); stroke-width: var(--lw); }
 /* grande voie : halo translucide continu sous le contour blanc et les morceaux colorés (un par longueur) ; réglé par le thème */
-.line .grand-halo { stroke: var(--pitch-halo, #000); stroke-opacity: var(--pitch-halo-o, .5); stroke-width: calc(var(--pitch-halo-w, 5) * 3.2px); pointer-events: none; }
-.photo-wrap .line.is-active .grand-halo { stroke-width: calc(var(--pitch-halo-w, 5) * 5px); }
+.line .grand-halo { stroke: var(--pitch-halo, #000); stroke-opacity: var(--pitch-halo-o, .5); stroke-width: calc(var(--pitch-halo-w, 5) * var(--lw)); pointer-events: none; }
+.photo-wrap .line.is-active .grand-halo { stroke-width: calc(var(--pitch-halo-w, 5) * var(--lw) * 1.56); }
 .halo-sym { width: 2.4rem; height: 1.2rem; flex: none; border-radius: 5px; background: #8c8c8c; }
 .halo-sym path { fill: none; stroke-linecap: round; stroke-width: 3.2px; }
 .halo-sym .hs-halo { stroke: var(--pitch-halo, #000); stroke-opacity: var(--pitch-halo-o, .5); stroke-width: 11px; }
@@ -192,24 +196,24 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 /* départ commun : copie de la partie commune (dessinée par la référence), visible seulement quand la voie dérivée est active */
 .line.common { visibility: hidden; }
 .photo-wrap .line.common.is-active { visibility: visible; }
-.line .halo.dotted { stroke-dasharray: 0.1 9; stroke-width: 8px; }
-.line .stroke.dotted { stroke-dasharray: 0.1 9; stroke-width: 5px; }
+.line .halo.dotted { stroke-dasharray: 0.1 9; stroke-width: calc(var(--lw) * 2.5); }
+.line .stroke.dotted { stroke-dasharray: 0.1 9; stroke-width: calc(var(--lw) * 1.56); }
 .belay-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
-.relay { position: absolute; width: calc(clamp(13px, 2cqw, 22px) * var(--badge-scale, 1)); aspect-ratio: 1; transform: translate(-50%, -50%); overflow: visible; transition: opacity .15s; }
+.relay { position: absolute; width: calc(clamp(9px, 2cqw, 22px) * var(--badge-scale, 1)); aspect-ratio: 1; transform: translate(-50%, -50%); overflow: visible; transition: opacity .15s; }
 .belay-legend { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin: .5rem 0 0; padding: 0; font-size: .82rem; color: var(--muted); }
 .belay-legend li { display: inline-flex; align-items: center; gap: .35rem; }
 .belay-sym { width: 1.3rem; height: 1.3rem; flex: none; padding: 1px; background: #fff; border-radius: 5px; }
-.badge { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: calc(clamp(18px, 2.7cqw, 30px) * var(--badge-scale, 1)); height: calc(clamp(18px, 2.7cqw, 30px) * var(--badge-scale, 1)); padding: 0 .15em; background: #fff; color: #111; border: 2px solid var(--c); border-radius: 22%; font: 700 calc(clamp(.65rem, 1.6cqw, 1.05rem) * var(--badge-scale, 1))/1 var(--font-title); text-decoration: none; transition: opacity .15s, transform .15s; }
+.badge { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: calc(clamp(15px, 2.7cqw, 30px) * var(--badge-scale, 1)); height: calc(clamp(15px, 2.7cqw, 30px) * var(--badge-scale, 1)); padding: 0 .15em; background: #fff; color: #111; border: clamp(1.5px, .17cqw, 2px) solid var(--c); border-radius: 22%; font: 700 calc(clamp(.58rem, 1.6cqw, 1.05rem) * var(--badge-scale, 1))/1 var(--font-title); text-decoration: none; transition: opacity .15s, transform .15s; }
 .leader { pointer-events: none; transition: opacity .15s; }
 .leader path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.leader .lh { stroke: #fff; stroke-opacity: .85; stroke-width: 3.4px; }
-.leader .ls { stroke: var(--c); stroke-width: 1.6px; }
+.leader .lh { stroke: #fff; stroke-opacity: .85; stroke-width: calc(var(--lw) * 1.06); }
+.leader .ls { stroke: var(--c); stroke-width: calc(var(--lw) * .5); }
 .badge:hover { transform: translate(-50%, -50%) scale(1.15); }
 
 /* mise en évidence route <-> tracé */
 .photo-wrap.has-active .line:not(.is-active), .photo-wrap.has-active .relay:not(.is-active), .photo-wrap.has-active .badge:not(.is-active), .photo-wrap.has-active .leader:not(.is-active), .photo-wrap.has-active .grade-tag:not(.is-active), .photo-wrap.has-active .name-tag:not(.is-active), .photo-wrap.has-active .pitch-tag:not(.is-active) { opacity: .22; }
-.photo-wrap .line.is-active .halo { stroke-width: 9px; }
-.photo-wrap .line.is-active .stroke { stroke-width: 5px; }
+.photo-wrap .line.is-active .halo { stroke-width: calc(var(--lw) * 2.8); }
+.photo-wrap .line.is-active .stroke { stroke-width: calc(var(--lw) * 1.56); }
 .badge.is-active { transform: translate(-50%, -50%) scale(1.3); z-index: 2; }
 .photo-wrap.is-filtering .line.is-off, .photo-wrap.is-filtering .relay.is-off, .photo-wrap.is-filtering .badge.is-off, .photo-wrap.is-filtering .leader.is-off, .photo-wrap.is-filtering .grade-tag.is-off, .photo-wrap.is-filtering .name-tag.is-off, .photo-wrap.is-filtering .pitch-tag.is-off { opacity: .08; pointer-events: none; }
 .photo-wrap .line.is-off .hit, .photo-wrap .name-tag.is-off text { pointer-events: none; }
@@ -342,8 +346,8 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .card-body .card-warn { display: flex; }
 .row-name .warn-sign { width: 1.05em; height: 1.05em; margin-left: .25em; }
 /* tracé de voie concernée : liseré rouge à la place du halo blanc ; sens interdit accolé à la pastille (côté choisi par le générateur) */
-.line.warn .halo { stroke: var(--warning); stroke-width: 8.5px; }
-.badge { --bs: calc(clamp(18px, 2.7cqw, 30px) * var(--badge-scale, 1)); }
+.line.warn .halo { stroke: var(--warning); stroke-width: calc(var(--lw) * 2.66); }
+.badge { --bs: calc(clamp(15px, 2.7cqw, 30px) * var(--badge-scale, 1)); }
 .badge[data-warn]::after { content: ""; position: absolute; width: calc(var(--bs) * .84); height: calc(var(--bs) * .84); border-radius: 50%; background: linear-gradient(#fff, #fff) center / 62% 20% no-repeat, var(--warning); box-shadow: 0 0 0 1.5px #fff; pointer-events: none; }
 .badge[data-warn="r"]::after { left: calc(100% + 4px); top: 50%; margin-top: calc(var(--bs) * -.42); }
 .badge[data-warn="l"]::after { right: calc(100% + 4px); top: 50%; margin-top: calc(var(--bs) * -.42); }
@@ -388,7 +392,7 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .pitch-tag .pt-n { font-size: .7em; }
 .pitch-tag .pt-n:only-child { font-size: .8em; }
 .pitch-tag.is-pitch { transform: translate(-50%, -50%) scale(1.25); z-index: 2; }
-.pitch-seg { fill: none; stroke: var(--c); stroke-width: 8px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.pitch-seg { fill: none; stroke: var(--c); stroke-width: calc(var(--lw) * 2.5); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .pitch-seg.is-pitch { opacity: .55; }
 .photo-wrap.overlay-badges .pitch-seg:not(.is-pitch), .photo-wrap.overlay-none .pitch-seg:not(.is-pitch) { visibility: hidden; }
 .pitches { width: 100%; margin: .35rem 0 0; border-collapse: collapse; font-size: .86rem; }
@@ -451,3 +455,27 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .pdf-info strong { font-size: 1rem; }
 .pdf-caption { color: var(--muted); font-size: .82rem; }
 .pdf-dl { margin-top: .35rem; font-size: .82rem; font-weight: 600; color: var(--link); }
+
+/* Photo étroite (téléphone) : cotations, noms et longueurs écrits sur la photo masqués (ils sont
+   dans la liste) ; ceux de la voie touchée reviennent. Règle sur la largeur de la photo, pas de
+   l'écran : agrandie (vue plein écran), la photo les montre de nouveau. */
+@container (max-width: 36rem) {
+  .grade-tag, .name-tag, .pitch-tag { visibility: hidden; }
+  .grade-tag.is-active, .name-tag.is-active, .pitch-tag.is-active { visibility: visible; }
+}
+
+/* Vue agrandie d'une photo (topo.js) : plein écran, photo élargie dans une zone défilante */
+.zoom-btn { position: absolute; right: .5rem; top: .5rem; z-index: 3; width: 2.4rem; height: 2.4rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(0 0 0 / .55); color: #fff; cursor: zoom-in; padding: 0; }
+.zoom-btn svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.zoom-btn:hover, .zoom-btn:focus-visible { background: rgb(0 0 0 / .75); }
+.zoom-open, .zoom-open body { overflow: hidden; }
+.zoomer { position: fixed; inset: 0; z-index: 900; background: #0d0f0c; }
+.zoom-scroll { position: absolute; inset: 0; overflow: auto; display: grid; touch-action: none; overscroll-behavior: contain; cursor: grab; scrollbar-width: none; }
+.zoom-scroll::-webkit-scrollbar { display: none; }
+.zoom-scroll:active { cursor: grabbing; }
+.zoom-scroll .zoom-copy { margin: auto; flex: none; border-radius: 0; box-shadow: none; max-width: none; }
+.zoom-bar { position: absolute; right: .75rem; top: .75rem; display: flex; gap: .5rem; z-index: 2; }
+.zoom-bar button { width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: rgb(255 255 255 / .9); color: #111; font: 700 1.5rem/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
+.zoom-bar .zoom-close { background: #fff; }
+.route-tip { z-index: 950; }
+@media print { .zoom-btn { display: none; } }

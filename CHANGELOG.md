@@ -18,6 +18,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   images légendées. Publiées sur le site web (liens « À lire ») et dans les PDF (chapitre avant les secteurs du site).
   Écriture dans l'éditeur : carte « Pages » de la fiche du site, aperçu, insertion d'image, ordre, suppression vers
   la corbeille du site.
+- Site web, photos des secteurs sur téléphone : épaisseur des tracés, des relais et des pastilles proportionnelle à la
+  largeur de la photo (inchangée sur grand écran) ; sur une photo étroite, cotations, noms et longueurs sont masqués
+  (ils sont dans la liste) et reviennent pour la voie touchée ; bouton « Agrandir la photo » : vue plein écran,
+  pincer ou molette pour zoomer, glisser pour se déplacer, double toucher, image haute définition au besoin.
 - Accueil du site web : « Télécharger un PDF » ouvre une fenêtre qui propose le topo complet et le PDF de chaque
   site, avec la miniature de leur couverture (première page rendue par Typst), une légende et leur taille.
 

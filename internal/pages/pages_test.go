@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -254,5 +255,37 @@ func TestPublishKeepsUserSSHCommand(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "clé du serveur SSH inconnue") {
 		t.Errorf("message : %v", err)
+	}
+}
+
+// Les échecs d'accès au dépôt sont traduits (et l'adresse reste masquée). Le cas le plus
+// important : git refuse un push non avance-rapide parce que la branche a bougé pendant
+// l'opération — l'utilisateur doit relancer, aucun contenu n'a été écrasé.
+func TestPublishErrorMessages(t *testing.T) {
+	for _, c := range []struct{ out, want string }{
+		{"! [rejected]   gh-pages -> gh-pages (fetch first)", "branche du dépôt a changé pendant la publication"},
+		{"error: failed to push some refs to 'x' (non-fast-forward)", "branche du dépôt a changé pendant la publication"},
+		{"ERROR: Repository not found.", "dépôt introuvable"},
+		{"fatal: could not read Username for 'https://github.com': terminal prompts disabled", "accès au dépôt refusé"},
+		{"fatal: Could not resolve host: github.com", "réseau indisponible"},
+		{"Host key verification failed.", "clé du serveur SSH inconnue"},
+		{"! [rejected] gh-pages -> gh-pages", "échec de l'envoi"},
+	} {
+		err := pushError(c.out, "de l'envoi")
+		if !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q → %v, attendu %q", c.out, err, c.want)
+		}
+	}
+	// sortie vide sur stderr : c'est le message de la commande git qui sert
+	if got := remoteErr("", "https://h.example/x.git", "de l'envoi", errors.New("boom")); !strings.Contains(got.Error(), "boom") {
+		t.Errorf("erreur ignorée : %v", got)
+	}
+	for _, got := range []error{
+		remoteErr("unable to access 'https://u:pw@h.example/x.git/': boom", "https://u:pw@h.example/x.git", "de l'envoi", nil),
+		remoteErr("", "https://u:pw@h.example/x.git", "de l'envoi", errors.New("boom https://u:pw@h.example/x.git")),
+	} {
+		if s := got.Error(); strings.Contains(s, "pw") || strings.Contains(s, "h.example") {
+			t.Errorf("adresse affichée : %q", s)
+		}
 	}
 }

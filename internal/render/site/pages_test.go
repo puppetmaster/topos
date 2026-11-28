@@ -87,5 +87,12 @@ func TestSitePagesAndSitePDF(t *testing.T) {
 	if strings.Contains(home, "<strong>Bêta</strong>") {
 		t.Error("site sans PDF proposé dans la fenêtre")
 	}
+	// page de secteur : bouton de la vue agrandie (masqué sans JavaScript) et ses libellés
+	sec := string(files["alpha/x.html"])
+	for _, want := range []string{`class="zoom-btn js-only" data-zoom hidden aria-label="Agrandir la photo"`, `data-zoom-labels="Fermer|Zoomer|Dézoomer"`} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("secteur : manque %q", want)
+		}
+	}
 	checkLinks(t, out, files)
 }
