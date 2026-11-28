@@ -80,3 +80,9 @@
     {{with .Annots}}{{template "annot-legend" .}}{{end}}
     {{if .Caption}}<figcaption>{{.Caption}}</figcaption>{{end}}
   </figure>{{if .Sprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.Sprite}}</svg>{{end}}{{end}}
+
+{{/* Liens vers les pages libres d'un site (page du site ; accueil d'un topo à un seul site). */}}
+{{define "readmore"}}<section class="readmore" aria-labelledby="readmore-title">
+    <h2 id="readmore-title">{{.Label}}</h2>
+    <ul>{{range .Pages}}<li><a href="{{$.Root}}{{.URL}}">{{.Title}}</a></li>{{end}}</ul>
+  </section>{{end}}

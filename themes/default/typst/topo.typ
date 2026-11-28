@@ -1046,13 +1046,42 @@
     table
   }
 }
+// Pages libres d'un site (histoire, anecdotes) : un chapitre chacune, texte sur deux
+// colonnes (une en A5 portrait), figures légendées à la largeur de la colonne.
+#let site-pages(pages) = for p in pages {
+  pagebreak(weak: true)
+  title-rule(p.title, size: 18pt)
+  v(4mm * k)
+  let n = if a5 and not land { 1 } else { 2 }
+  let colw = (cw - (n - 1) * gut) / n
+  columns(n, gutter: gut, {
+    set par(justify: true)
+    set text(size: 9.5pt * k)
+    for b in p.blocks {
+      if b.at("file", default: "") != "" {
+        let w = calc.min(colw, ch * 0.45 * b.w / b.h)
+        block(breakable: false, width: 100%, above: 3mm * k, below: 4mm * k, {
+          align(center, image(b.file, width: w))
+          if b.at("caption", default: "") != "" {
+            v(1mm)
+            align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(b.caption)))
+          }
+        })
+      } else {
+        md(b.text)
+        v(2mm * k)
+      }
+    }
+  })
+}
 #if show-sectors {
   if multi {
     for st in sites {
-      if scope == "" { site-opening(st) }
+      if scope == "" { site-opening(st); site-pages(st.at("pages", default: ())) }
       for sec in site-sectors(st) { sector-pages(sec) }
     }
   } else {
+    if scope == "" { site-pages(data.at("pages", default: ())) }
     for sec in data.sectors { sector-pages(sec) }
   }
 }

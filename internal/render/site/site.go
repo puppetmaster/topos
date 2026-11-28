@@ -94,6 +94,9 @@ type Renderer struct {
 	// PDF : chemin d'un PDF déjà généré à joindre au site (<slug>.pdf à la racine,
 	// lien de téléchargement sur l'accueil) ; vide : aucun. Jamais préchargé hors ligne.
 	PDF string
+	// SitePDFs : PDF de chaque site seul (slug -> chemin, voir model.Topo.ForSite), joints
+	// dans le dossier du site avec un lien sur sa page ; topos à plusieurs sites seulement.
+	SitePDFs map[string]string
 }
 
 // Name implémente render.Renderer.
@@ -125,6 +128,8 @@ type Page struct {
 	MapURL         string
 	Date           string
 	Sector         *SectorView // page de secteur
+	SitePage       *PageView   // page libre d'un site
+	Pages          []*PageView // topo à un seul site : ses pages libres (accueil)
 	Prev, Next     *SectorView
 	// Multi : plusieurs sites (accueil en cartes de sites, <site>/index.html,
 	// <site>/<secteur>.html). Avec un seul site, rien de tout cela n'existe : le
@@ -226,6 +231,17 @@ type SiteView struct {
 	// GradeRange : cotations extrêmes du site (« 4 – 8 »), vide sans voie cotée.
 	GradeRange string
 	URL        string // <site>/index.html, relatif à la racine du site
+	// Pages : pages libres du site (lien depuis sa page ; topo à un site : depuis l'accueil).
+	Pages []*PageView
+	// PDFHref, PDFSize : PDF du site seul (lien de sa page), relatif à la racine du site.
+	PDFHref, PDFSize string
+}
+
+// PageView : page libre d'un site (histoire, anecdotes…), voir model.SitePage.
+type PageView struct {
+	Slug, Title string
+	URL         string        // relatif à la racine du site
+	Body        template.HTML // texte et figures (chemins relatifs à la page)
 }
 
 // SectorView est un secteur prêt à afficher.
@@ -461,6 +477,13 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 			return err
 		}
 	}
+	for _, sv := range page.Sites {
+		if src := r.SitePDFs[sv.Slug]; src != "" && page.Multi {
+			if sv.PDFHref, sv.PDFSize, err = publishPDF(root, src, sv.Slug+"/"+t.Slug+"-"+sv.Slug+".pdf"); err != nil {
+				return err
+			}
+		}
+	}
 	if err := b.copyAssets(string(page.ThemeCSS), page.Multi); err != nil {
 		return err
 	}
@@ -496,6 +519,24 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 			stp.Site = sv
 			stp.Title = sv.Name + " — " + t.Title
 			if err := write(sv.URL, "site", &stp); err != nil {
+				return err
+			}
+		}
+		for _, pv := range sv.Pages {
+			if tpl.Lookup("sitepage") == nil {
+				rc.Logf("site : le thème ne fournit pas le gabarit « sitepage » (web/site.html.tmpl) : pages du site non publiées")
+				break
+			}
+			pp := *page
+			pp.Root = "../"
+			pp.Body = "sitepage"
+			pp.Site = sv
+			pp.SitePage = pv
+			pp.Title = pv.Title + " — " + sv.Name + " — " + t.Title
+			if !page.Multi {
+				pp.Title = pv.Title + " — " + t.Title
+			}
+			if err := write(pv.URL, "sitepage", &pp); err != nil {
 				return err
 			}
 		}
@@ -643,6 +684,45 @@ func (b *builder) cutout(src, name string) (*Image, error) {
 	return &img, nil
 }
 
+// sitePage prépare une page libre : texte Markdown et figures (images publiées comme
+// les autres, en variantes). Adresse : <site>/page-<nom>.html (topo à un seul site :
+// pages/<nom>.html) ; nil pour une page dont le fichier manque (signalé par Check).
+func (b *builder) sitePage(st *model.Site, pg *model.SitePage, multi bool) (*PageView, error) {
+	if pg.Text == "" && pg.MTime == 0 {
+		return nil, nil
+	}
+	pv := &PageView{Slug: pg.Slug, Title: pg.Title, URL: "pages/" + pg.Slug + ".html"}
+	prefix := "page-" + pg.Slug
+	if multi {
+		pv.URL = st.Slug + "/page-" + pg.Slug + ".html"
+		prefix = st.Slug + "-page-" + pg.Slug
+	}
+	var body strings.Builder
+	for i, bl := range pg.Blocks() {
+		if bl.Image == "" {
+			body.WriteString(string(mdBlock(bl.Text)))
+			continue
+		}
+		img, err := b.images(bl.Image, fmt.Sprintf("%s-%d", prefix, i))
+		if err != nil {
+			return nil, err
+		}
+		var parts []string
+		for _, s := range strings.Split(img.Srcset, ", ") {
+			parts = append(parts, "../"+s) // la page est dans un sous-dossier
+		}
+		esc := template.HTMLEscapeString
+		fmt.Fprintf(&body, `<figure class="page-figure"><img src="%s" srcset="%s" sizes="(min-width: 900px) 46rem, 100vw" width="%d" height="%d" alt="%s" loading="lazy">`,
+			esc("../"+img.Src), esc(strings.Join(parts, ", ")), img.W, img.H, esc(bl.Caption))
+		if bl.Caption != "" {
+			fmt.Fprintf(&body, "<figcaption>%s</figcaption>", mdInline(bl.Caption))
+		}
+		body.WriteString("</figure>\n")
+	}
+	pv.Body = template.HTML(body.String()) //nolint:gosec // HTML produit ici : Markdown filtré (mdBlock) et attributs échappés
+	return pv, nil
+}
+
 // thumb ajoute au srcset d'une image la variante des vignettes de cartes
 // (thumbWidth, sizes ≈ 360 px) ; les largeurs existantes restent toutes.
 func (b *builder) thumb(src, name string, img *Image) (*Image, error) {
@@ -765,6 +845,18 @@ func (b *builder) build() (*Page, error) {
 		}
 		if !p.Multi {
 			p.MapURL = stv.MapURL
+		}
+		for _, pg := range st.Pages {
+			pv, err := b.sitePage(st, &pg, p.Multi)
+			if err != nil {
+				return nil, err
+			}
+			if pv != nil {
+				stv.Pages = append(stv.Pages, pv)
+			}
+		}
+		if !p.Multi {
+			p.Pages = stv.Pages
 		}
 		siteCounts := map[string]int{}
 		for _, s := range st.Sectors {
@@ -1016,7 +1108,7 @@ func labels(lang string) map[string]string {
 			"prev": "Secteur précédent", "next": "Secteur suivant", "home": "Accueil", "map": "Voir sur la carte",
 			"credits": "Crédits", "license": "Licence", "openers": "Les voies ont été ouvertes par", "approach": "Approche",
 			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
-			"no_result": "Aucune voie ne correspond.", "published": "Parution", "download_pdf": "Télécharger le PDF", "sector": "Secteur", "grade": "Cotation",
+			"no_result": "Aucune voie ne correspond.", "published": "Parution", "download_pdf": "Télécharger le PDF", "download_site_pdf": "Télécharger le PDF du site", "read_more": "À lire", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
 			"panorama": "Vue d'ensemble", "sites": "Sites", "sectors_lc": "secteurs", "site": "Site", "breadcrumb": "Fil d'Ariane", "sectors_of": "Secteurs", "site_index": "Retour au site", "access": "Accès", "belay_legend": "Légende", "illustrations": "Illustrations", "offline_wait": "Mise en cache pour l'usage hors ligne…", "sites_lc": "sites", "grades_from": "du", "grades_to": "au", "explore_sites": "Explorer les sites", "explore_sectors": "Explorer les secteurs", "key_figures": "En chiffres", "offline_ready": "Disponible hors ligne",
 			"parking": "Parking", "foot": "Pied de la falaise", "site_point": "Position du site",
@@ -1033,7 +1125,7 @@ func labels(lang string) map[string]string {
 		"prev": "Previous sector", "next": "Next sector", "home": "Home", "map": "Show on map",
 		"credits": "Credits", "license": "License", "openers": "Routes opened by", "approach": "Approach",
 		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
-		"no_result": "No matching route.", "published": "Published", "download_pdf": "Download the PDF", "sector": "Sector", "grade": "Grade",
+		"no_result": "No matching route.", "published": "Published", "download_pdf": "Download the PDF", "download_site_pdf": "Download this crag's PDF", "read_more": "Read more", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
 		"panorama": "Overview", "sites": "Sites", "sectors_lc": "sectors", "site": "Site", "breadcrumb": "Breadcrumb", "sectors_of": "Sectors", "site_index": "Back to the site", "access": "Access", "belay_legend": "Legend", "illustrations": "Illustrations", "offline_wait": "Caching for offline use…", "sites_lc": "sites", "grades_from": "from", "grades_to": "to", "explore_sites": "Explore the crags", "explore_sectors": "Explore the sectors", "key_figures": "Key figures", "offline_ready": "Available offline",
 		"parking": "Parking", "foot": "Foot of the cliff", "site_point": "Site position",
@@ -1114,12 +1206,22 @@ func (b *builder) copyAssets(css string, multi bool) error {
 	return nil
 }
 
+// readMoreView : liste des pages libres d'un site (gabarit « readmore »).
+type readMoreView struct {
+	Root  string
+	Pages []*PageView
+	Label string
+}
+
 func loadTemplates(th *theme.Theme) (*template.Template, error) {
 	root := template.New("").Funcs(template.FuncMap{
 		"pct":  func(f float64) string { return fmt.Sprintf("%.3f", f) },
 		"halo": theme.HaloOn,
 		"pano": func(root string, img *Image, caption template.HTML, annots *AnnotSet, sprite template.HTML) panoView {
 			return panoView{Root: root, Img: img, Caption: caption, Annots: annots, Sprite: sprite}
+		},
+		"readmore": func(root string, pages []*PageView, label string) readMoreView {
+			return readMoreView{Root: root, Pages: pages, Label: label}
 		},
 		"join": strings.Join,
 		"rel":  func(root, p string) string { return root + p },

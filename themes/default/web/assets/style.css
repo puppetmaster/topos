@@ -426,3 +426,12 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .annot-legend { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; margin: .5rem 0 0; padding: 0; font-size: .9rem; }
 .annot-legend li { display: flex; align-items: center; gap: .4rem; }
 .annot-sym { width: 1.3rem; height: 1.3rem; flex: none; }
+
+/* Pages libres d'un site (histoire, anecdotes) et liens « À lire » */
+.readmore ul { list-style: none; padding: 0; margin: .5rem 0 1.5rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.readmore a { display: inline-block; padding: .45rem .9rem; border-radius: 999px; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / .08); text-decoration: none; font-weight: 600; }
+.page-article { max-width: 46rem; margin: 0 auto 2rem; line-height: 1.65; }
+.page-article h1 { margin-bottom: 1rem; }
+.page-figure { margin: 1.5rem 0; }
+.page-figure img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.page-figure figcaption { color: var(--muted); font-size: .85rem; font-style: italic; text-align: center; margin-top: .4rem; }

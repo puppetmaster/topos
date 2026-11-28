@@ -403,7 +403,8 @@ Un topo contient **un ou plusieurs sites** d'escalade (au moins un). Un site (ex
 mon-topo/
   topo.yaml                       titre, cotation, thème, couverture, crédits, licence, intro, pdf, panorama ; sites: (ordre, facultatif)
   intro.md
-  sites/<slug>/site.yaml          name (obligatoire), description, approach, location, parking, foot, panorama ; sectors: (ordre, facultatif)
+  sites/<slug>/site.yaml          name (obligatoire), description, approach, location, parking, foot, panorama, thumb, cover, pages ; sectors: (ordre, facultatif)
+  sites/<slug>/pages/histoire.md  pages libres du site (facultatif)
   sites/<slug>/sectors/01-xxx.yaml
   sites/<slug>/images/            (une image peut aussi rester dans images/ du topo : tout reste dans le dossier du topo)
 ```
@@ -417,9 +418,28 @@ mon-topo/
 - `sites/<slug>/site.yaml` : `name`, `description` (Markdown), `approach` (accès), `location: {lat, lon}` (lien carte),
   `parking: {lat, lon}` et `foot: {lat, lon}` (voir « Accès GPS »),
   `panorama: {image, caption}` (chemin relatif au dossier du site), `thumb:` (vignette du site sur l'accueil ;
-  sans elle, la première photo de ses secteurs), `sectors:` (ordre des secteurs). Le slug du site est
+  sans elle, la première photo de ses secteurs), `cover:` (couverture du PDF du site seul, voir ci-dessous ; sans
+  elle, la vignette, sinon une mosaïque de photos), `pages:` (pages libres, voir ci-dessous), `sectors:` (ordre des
+  secteurs). Le slug du site est
   le nom du dossier (`a-z`, `0-9`, `-` ; `assets`, `images` et `secteurs` sont réservés). Les slugs de secteur sont
   uniques dans un site ; deux sites peuvent avoir un secteur de même slug.
+- **Chaque site, un petit topo** (topo à plusieurs sites) : `topo build` (avec le PDF) produit aussi le PDF de chaque
+  site seul, dans `build/pdf-sites/<site>/<topo>-<site>.pdf`. Il a sa couverture (`cover:`), le nom du site en titre et
+  celui du topo en sous-titre, la description du site en introduction, ses pages, ses secteurs, leurs illustrations et ses
+  crédits. Avec `--site-pdf` (et « Publier » dans l'éditeur), il est joint au site web : bouton « Télécharger le PDF du
+  site » sur la page du site.
+- **Pages libres d'un site** (histoire, anecdotes, conseils) : `pages:` dans `site.yaml`, puis un fichier Markdown par page :
+  ```yaml
+  pages:
+    - { title: Histoire du site, file: pages/histoire.md }
+  ```
+  Chaque page est publiée sur le site web (`<site>/page-<nom>.html`, liens « À lire » de la page du site ; topo à un seul
+  site : `pages/<nom>.html`, liens sur l'accueil). Dans les PDF, elle devient un chapitre, juste après la présentation du
+  site et avant ses secteurs, sur deux colonnes. Le texte est le Markdown habituel (paragraphes, `## titres`, listes,
+  gras, italique, liens). Une **image** se place seule sur sa ligne, avec un chemin relatif au dossier du site :
+  `![légende](images/photo.jpg)` ; une légende différente du texte alternatif peut aller en titre :
+  `![Le mur](images/mur.jpg "Le mur en 1985")`. Dans l'éditeur : fiche du site › carte « Pages » (créer, écrire avec
+  aperçu, insérer une image, ordonner, supprimer ; le fichier supprimé va dans la corbeille du site).
 - **Interdictions et avertissements** : `warning: "texte"` (facultatif) sur un site (`site.yaml`), un secteur ou une voie.
   Une phrase de 200 caractères au plus, sur une ligne, sans caractère de contrôle, Markdown en ligne permis comme dans
   les légendes (pas de bloc) ; à guillemeter dès qu'elle contient « : ». Pas de date structurée et **aucune logique de

@@ -31,7 +31,9 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
     panoAnnots: m.panorama ? m.panorama.annotations || [] : [],
     thumbImage: m.thumb ? m.thumb.image : '', thumbURL: m.thumb ? m.thumb.url : '',
+    coverImage: m.cover ? m.cover.image : '', coverURL: m.cover ? m.cover.url : '',
   });
+  siteMTimeSink = d => { mtime = d; if (meta) meta.mtime = d; }; // pages du site (pages.js)
   function adopt(m) {
     meta = m; mtime = m.mtime;
     F = formFrom(m);
@@ -46,7 +48,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
       parking: geoBody(f.parking), foot: geoBody(f.foot),
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
-      thumb: f.thumbImage,
+      thumb: f.thumbImage, cover: f.coverImage,
     };
   }
   adopt(meta);
@@ -169,6 +171,29 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     });
     return card('Vignette', el.thumb);
   }
+  // Couverture du PDF du site seul (topo à plusieurs sites) : aucune = la vignette, sinon une mosaïque de photos
+  function coverCard() {
+    el.cover = mount(() => {
+      const has = F.coverImage !== '';
+      return [
+        h('div', { class: 'imgrow' },
+          h('div', { class: 'imgprev' }, has && F.coverURL ? h('img', { src: thumb(F.coverURL), alt: 'Couverture du PDF du site' }) : h('span', { class: 'note' }, 'automatique')),
+          h('div', { class: 'imginfo' },
+            h('strong', null, 'Couverture du PDF du site'),
+            h('div', { class: 'imgbtns' },
+              h('button', { class: 'btn sm', id: 'cover-pick', onclick: async () => {
+                const r = await pickImage('cover', F.coverImage, slug);
+                if (r === null) return;
+                if (r === 'none') { F.coverImage = ''; F.coverURL = ''; } else { F.coverImage = r.path; F.coverURL = r.url; }
+                changed(true); el.cover.update();
+              } }, has ? 'Changer…' : 'Choisir…'),
+              has ? h('button', { class: 'btn sm', onclick: () => { F.coverImage = ''; F.coverURL = ''; changed(true); el.cover.update(); } }, 'Automatique') : null))),
+        h('p', { class: 'note' }, 'Le site a son propre PDF, téléchargeable depuis sa page web (topos à plusieurs sites). ' +
+          (has ? 'Cette image en fait la couverture.' : 'Sans choix, sa couverture est la vignette du site, ou à défaut une mosaïque de ses photos.')),
+      ];
+    });
+    return card('Couverture', el.cover);
+  }
   function panoramaCard() {
     el.pano = mount(() => {
       const has = F.panoImage !== '';
@@ -244,7 +269,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   function buildBody() {
     errEls.length = 0;
     el.body.replaceChildren(
-      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), implicit() ? null : thumbCard(),
+      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), implicit() ? null : sitePagesCard(slug), implicit() ? null : thumbCard(), implicit() ? null : coverCard(),
         moreFold('Position, accès, panorama, suppression…', 'site.more', 'Lieu sur la carte, parking et pied de la falaise, vue d\'ensemble et suppression du site.', locationCard(), accessCard(), panoramaCard(), dangerCard())),
       descriptionCard());
     schedulePreview();

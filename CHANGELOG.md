@@ -9,6 +9,16 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Chaque site est un petit topo : PDF du site seul (`build/pdf-sites/`), avec sa couverture (`cover:` dans
+  `site.yaml`, sinon la vignette), son nom en titre, sa description, ses pages, ses secteurs et ses illustrations ;
+  bouton « Télécharger le PDF du site » sur sa page web (`--site-pdf`, « Publier »). Couverture réglable dans
+  l'éditeur (fiche du site).
+- Pages libres d'un site (`pages:` dans `site.yaml`, fichiers Markdown) : histoire, anecdotes, conseils, avec des
+  images légendées. Publiées sur le site web (liens « À lire ») et dans les PDF (chapitre avant les secteurs du site).
+  Écriture dans l'éditeur : carte « Pages » de la fiche du site, aperçu, insertion d'image, ordre, suppression vers
+  la corbeille du site.
+
 ## [0.7.0] - 2026-11-28
 
 ### Ajouté

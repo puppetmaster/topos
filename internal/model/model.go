@@ -100,6 +100,12 @@ type Site struct {
 	// site ; vide = la première photo de ses secteurs. ThumbAbs : chemin résolu.
 	Thumb    string `yaml:"thumb,omitempty"`
 	ThumbAbs string `yaml:"-"`
+	// Cover : couverture du PDF du site seul (voir Topo.ForSite), relative au dossier du
+	// site ; vide = la vignette (Thumb), sinon une mosaïque de ses photos. CoverAbs : chemin résolu.
+	Cover    string `yaml:"cover,omitempty"`
+	CoverAbs string `yaml:"-"`
+	// Pages : pages libres du site (histoire, anecdotes…), voir pages.go.
+	Pages []SitePage `yaml:"pages,omitempty"`
 	// Order : `sectors:` (fichiers, dans l'ordre) ; vide = ordre alphabétique des fichiers de sectors/.
 	Order []string `yaml:"sectors,omitempty"`
 

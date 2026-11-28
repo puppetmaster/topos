@@ -2,7 +2,8 @@
     <ol>
       <li><a href="{{.Root}}index.html">{{.Labels.home}}</a></li>
       {{if .Sector}}<li><a href="{{.Root}}{{.Site.URL}}">{{.Site.Name}}</a></li>
-      <li aria-current="page">{{.Sector.Name}}</li>{{else}}<li aria-current="page">{{.Site.Name}}</li>{{end}}
+      <li aria-current="page">{{.Sector.Name}}</li>{{else if .SitePage}}{{if .Multi}}<li><a href="{{.Root}}{{.Site.URL}}">{{.Site.Name}}</a></li>{{end}}
+      <li aria-current="page">{{.SitePage.Title}}</li>{{else}}<li aria-current="page">{{.Site.Name}}</li>{{end}}
     </ol>
   </nav>{{end}}
 
@@ -20,8 +21,10 @@
     <h1>{{.Name}}</h1>
     <p class="meta">{{.NumSectors}} {{$.Labels.sectors_lc}} · {{.NumRoutes}} {{$.Labels.routes}}{{if .Approach}} · {{$.Labels.access}} : {{.Approach}}{{end}}</p>
     {{if .Description}}<div class="description">{{.Description}}</div>{{end}}
-    {{if .MapURL}}<p><a class="button secondary" href="{{.MapURL}}" rel="noopener noreferrer">{{$.Labels.map}}</a></p>{{end}}
+    {{if or .MapURL .PDFHref}}<p class="site-actions">{{if .PDFHref}}<a class="button" href="{{$.Root}}{{.PDFHref}}" download type="application/pdf">{{$.Labels.download_site_pdf}} <span class="pdf-size">({{.PDFSize}})</span></a> {{end}}{{if .MapURL}}<a class="button secondary" href="{{.MapURL}}" rel="noopener noreferrer">{{$.Labels.map}}</a>{{end}}</p>{{end}}
   </header>
+
+  {{with .Pages}}{{template "readmore" (readmore $.Root . $.Labels.read_more)}}{{end}}
 
   {{with .Access}}{{template "access" .}}{{end}}
 
@@ -49,6 +52,27 @@
   </section>
 </main>
 {{end}}
+{{template "footer" .}}
+</body>
+</html>
+{{end}}
+
+{{/* Page libre d'un site (site.yaml : pages). */}}
+{{define "sitepage"}}<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+{{template "head" .}}
+</head>
+<body class="sitepage">
+{{template "header" .}}
+<main id="main" class="wrap">
+  {{template "breadcrumb" .}}
+  <article class="page-article">
+    <h1>{{.SitePage.Title}}</h1>
+    {{.SitePage.Body}}
+  </article>
+  {{with .Site.Pages}}{{if gt (len .) 1}}{{template "readmore" (readmore $.Root . $.Labels.read_more)}}{{end}}{{end}}
+</main>
 {{template "footer" .}}
 </body>
 </html>
