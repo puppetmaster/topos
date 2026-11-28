@@ -10,6 +10,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Site : en mode sombre, une illustration dessinée sur fond blanc est détourée (fond transparent, contour
+  adouci, trous du dessin compris) au lieu d'apparaître comme un rectangle blanc. Une photo, ou un dessin
+  pleine page, est inchangée. Le mode clair est inchangé. PNG à palette de 256 couleurs : de 110 à 250 Ko
+  pour le dessin des Enfants rois.
 - Application de bureau (`desktop/`, Wails) : l'éditeur dans une fenêtre native, sans `topo serve` à lancer ;
   accueil (ouvrir un dossier, nouvelle bibliothèque, dossiers récents), dernier dossier rouvert au démarrage ;
   page web, PDF et liens externes ouverts dans le navigateur du système ; éditeur protégé par un jeton connu

@@ -287,11 +287,12 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
    plusieurs rangées (--row, --rows, --col calculés à la génération), les cartes des voies l'entourent. */
 .illustrations { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.25rem; margin: 2rem 0 1rem; }
 .illustration { margin: 0; flex: 0 1 auto; max-width: min(100%, 28rem); }
+.illustration picture { display: contents; }
 .illustration img { display: block; width: auto; max-width: 100%; height: auto; max-height: 26rem; margin: 0 auto; }
 .illustration figcaption { text-align: center; font-size: .78rem; margin-top: .3rem; }
 /* fond clair du dessin fondu dans la page (mode clair) ; en mode sombre, simple arrondi discret */
 @media (prefers-color-scheme: light) { .illustration img { mix-blend-mode: multiply; } }
-@media (prefers-color-scheme: dark) { .illustration img { border-radius: 10px; } }
+@media (prefers-color-scheme: dark) { .illustration img:not(.cutout) { border-radius: 10px; } } /* .cutout : dessin détouré, posé sur la page */
 .routes-area.with-ill { display: grid; gap: .6rem 2.5rem; grid-template-columns: minmax(0, 1fr); grid-auto-flow: row dense; align-items: start; margin: 1rem 0; }
 .with-ill ol.routes, .with-ill .illustrations { display: contents; }
 .with-ill .illustration { grid-column: 1; grid-row: var(--mrow) / span 1; justify-self: center; max-width: min(100%, 24rem); padding: .4rem 0; }

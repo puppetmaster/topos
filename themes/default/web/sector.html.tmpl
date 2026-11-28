@@ -84,7 +84,7 @@
   <section class="illustrations" aria-label="{{$.Labels.illustrations}}">
     {{range .Illustrations}}
     <figure class="illustration" style="--col:{{.Col}};--row:{{.Row}};--rows:{{.Rows}};--mrow:{{.MRow}}">
-      <img src="{{rel $.Root .Image.Src}}" srcset="{{relset $.Root .Image.Srcset}}" sizes="(min-width: 1024px) 22rem, (min-width: 900px) 33vw, 100vw" width="{{.Image.W}}" height="{{.Image.H}}" alt="{{.Image.Alt}}" loading="lazy">
+      <picture>{{if .Dark}}<source media="(prefers-color-scheme: dark)" srcset="{{relset $.Root .Dark.Srcset}}" sizes="(min-width: 1024px) 22rem, (min-width: 900px) 33vw, 100vw" width="{{.Dark.W}}" height="{{.Dark.H}}">{{end}}<img src="{{rel $.Root .Image.Src}}" srcset="{{relset $.Root .Image.Srcset}}" sizes="(min-width: 1024px) 22rem, (min-width: 900px) 33vw, 100vw" width="{{.Image.W}}" height="{{.Image.H}}" alt="{{.Image.Alt}}" loading="lazy"{{if .Dark}} class="cutout"{{end}}></picture>
       {{if or .Caption .Credit}}<figcaption>{{.Caption}}{{if and .Caption .Credit}} — {{end}}{{.Credit}}</figcaption>{{end}}
     </figure>
     {{end}}

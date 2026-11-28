@@ -268,6 +268,8 @@ try {
   const n6 = await nPts('6'), f6 = await ptPos(0);
   await P.clickAt(f6[0] - 30, f6[1] + 12); await sleep(400);
   ok('voie 6 : pied refusé, tracé inchangé', await nPts('6') === n6 && (await P.ev(`S.undo.length`)) >= 0);
+  // le message peut arriver après les 400 ms (CI lente, -race) : on l'attend, sans en faire un échec
+  try { await P.waitFor(`[...document.querySelectorAll('.toast')].some(t=>/départ commun/.test(t.textContent))`, 5000); } catch (e) { /* vérifié ci-dessous */ }
   const tt = await toastTxt();
   ok('voie 6 : message clair (départ commun, « Aucun »)', /départ commun/.test(tt) && /Aucun/.test(tt), tt);
   const t6 = await ptPos(n6 - 1);
