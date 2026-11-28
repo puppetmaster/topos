@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Publie un site généré en un commit unique, poussé en force sur une branche dédiée
-# (GitHub Pages). Appelé par `task publish:pages` ET par le workflow de publication.
+# Publie un site généré sur une branche dédiée d'un dépôt (GitHub Pages) : le contenu de
+# la branche est remplacé par le site, mais son historique est conservé (le commit distant
+# en devient le parent) et ses fichiers que le site ne produit pas sont repris (CNAME :
+# domaine personnalisé). La publication ajoute un commit (jamais un push en force) : si la
+# branche bouge pendant l'opération, elle est refusée plutôt qu'écrasée.
+# Appelé par `task publish:pages` ET par le workflow de publication.
 #
 #   scripts/publish-pages.sh <dossier-du-site>
 #
@@ -28,6 +32,14 @@ max_bytes=$((100 * 1000 * 1000))    # et refuse au-delà de 100 Mo
 site_max=$((1000 * 1000 * 1000))    # 1 Go : taille recommandée maximale d'un site Pages
 
 die() { echo "publish-pages.sh : $*" >&2; exit 1; }
+
+# mask : sortie de git sans l'adresse du dépôt ni aucun identifiant d'URL.
+mask() {
+  local o=$1
+  o=${o//"$url"/(url masquée)}
+  o=${o//"${url#*://}"/(url masquée)}   # git peut afficher l'URL sans son schéma
+  printf '%s\n' "$o" | sed -E 's#(://)[^/@[:space:]]*@#\1***@#g'
+}
 
 # --- branche : dédiée au site, jamais la branche du code
 lower=$(printf '%s' "$branch" | tr 'A-Z' 'a-z')
@@ -58,9 +70,6 @@ touch "$tmp/.nojekyll"
 
 cd "$tmp"
 git init -q -b "$branch"
-git add -A
-# Identité NEUTRE passée en option : jamais le user.name/user.email de la machine.
-git -c user.name="$name" -c user.email="$email" -c commit.gpgsign=false commit -q -m "$message"
 
 if [ -n "${PAGES_TOKEN:-}" ]; then
   auth=$(printf 'x-access-token:%s' "$PAGES_TOKEN" | base64 -w0)
@@ -68,11 +77,70 @@ if [ -n "${PAGES_TOKEN:-}" ]; then
   export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="Authorization: Basic $auth"
 fi
 
-# L'URL peut contenir des identifiants : la sortie de git est filtrée avant affichage.
-if ! out=$(git push -f -- "$url" "refs/heads/$branch:refs/heads/$branch" 2>&1); then
-  out=${out//"$url"/(url masquée)}
-  out=${out//"${url#*://}"/(url masquée)}   # git peut afficher l'URL sans son schéma
-  printf '%s\n' "$out" | sed -E 's#(://)[^/@[:space:]]*@#\1***@#g' >&2
-  die "échec du push sur la branche $branch"
+# --- branche distante : l'historique est conservé, ses fichiers non générés repris.
+# Branche absente : première publication, la branche naît ici. Dépôt injoignable :
+# publication refusée (jamais un push « à l'aveugle » sur une branche non lue).
+has_remote=
+if out=$(git ls-remote --refs -- "$url" "refs/heads/$branch" 2>&1); then
+  if [ -n "$out" ]; then has_remote=1; fi
+else
+  mask "$out" >&2
+  die "dépôt injoignable : publication refusée (la branche $branch n'a pas pu être lue)"
+fi
+
+if [ -n "$has_remote" ]; then
+  # Profondeur 1, sans les blobs si le serveur sait filtrer : seuls les objets utiles
+  # (arbres, CNAME) sont téléchargés, pas le site précédent. Le filtre n'a d'effet que sur
+  # le réseau : sur un chemin local git l'ignore et enregistre un remote promisor mal nommé.
+  network=0
+  case "$url" in
+    *://*) network=1 ;;
+    *) if [[ "$url" =~ ^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+: ]]; then network=1; fi ;;
+  esac
+  attempts="depth plain"
+  if [ "$network" = 1 ]; then attempts="filter depth plain"; fi
+  fetched= last_out=
+  for a in $attempts; do
+    case $a in
+      filter) opts=(--depth=1 --filter=blob:none --no-tags) ;;
+      depth)  opts=(--depth=1 --no-tags) ;;
+      plain)  opts=(--no-tags) ;;
+    esac
+    if out=$(git fetch -q "${opts[@]}" -- "$url" "refs/heads/$branch" 2>&1); then fetched=1; break; fi
+    last_out=$out
+    # réseau ou identifiants : retenter ne sert à rien
+    case $(printf '%s' "$out" | tr '[:upper:]' '[:lower:]') in
+      *"could not resolve host"*|*"unable to access"*|*"permission denied"*|*"authentication failed"*|*"403"*|*"repository not found"*|*"does not appear to be"*) break ;;
+    esac
+  done
+  if [ -z "$fetched" ]; then
+    mask "$last_out" >&2
+    die "branche $branch présente sur le dépôt mais injoignable : publication refusée (pour ne pas effacer son contenu)"
+  fi
+  # HEAD devient le commit distant : celui qui va suivre en sera l'enfant, et `git add -A`
+  # alignera ensuite l'index sur le site.
+  git reset -q --soft FETCH_HEAD
+  # CNAME : domaine personnalisé (GitHub Pages le lit là) ; le site, s'il en fournit un, gagne.
+  if git ls-tree --name-only FETCH_HEAD | grep -qx CNAME && [ ! -e CNAME ]; then
+    git checkout -q FETCH_HEAD -- CNAME
+  fi
+fi
+
+git add -A
+# Publication déjà en place : rien à envoyer (pas de commit vide). L'index vient d'être
+# aligné sur le site, il se compare donc au commit distant.
+status=$(git status --porcelain)
+if [ -z "$status" ]; then
+  echo "Site déjà publié sur la branche $branch ($(git rev-parse --short FETCH_HEAD), aucun changement)"
+  exit 0
+fi
+# Identité NEUTRE passée en option : jamais le user.name/user.email de la machine.
+git -c user.name="$name" -c user.email="$email" -c commit.gpgsign=false commit -q -m "$message"
+
+# Jamais de force : le commit est un enfant du head distant. Si la branche a bougé entre-
+# temps, le refus de git vaut mieux qu'un contenu écrasé.
+if ! out=$(git push -- "$url" "refs/heads/$branch:refs/heads/$branch" 2>&1); then
+  mask "$out" >&2
+  die "échec du push sur la branche $branch (relancez : la publication n'a rien écrasé)"
 fi
 echo "Site poussé sur la branche $branch ($(git rev-parse --short HEAD), $(find . -path ./.git -prune -o -type f -print | wc -l) fichiers)"
