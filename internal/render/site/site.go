@@ -71,8 +71,11 @@ var multiOnlyAssets = map[string]bool{"sites.css": true}
 
 // Largeurs du srcset et qualité JPEG du site.
 var (
-	webWidths  = []int{800, 1600, 2400}
-	webQuality = 80
+	webWidths = []int{800, 1600, 2400}
+	// cutoutWidths : illustrations détourées (PNG, plus lourd que le JPEG) : affichées sur
+	// 22 à 28rem, deux largeurs suffisent (écrans standard et haute densité).
+	cutoutWidths = []int{700, 1100}
+	webQuality   = 80
 )
 
 // Largeur de l'image par défaut (src), de celle que le service worker précharge
@@ -313,7 +316,10 @@ func (s *SectorView) HasReveal() bool {
 
 // IllustrationView : image décorative d'un secteur, avec légende et crédit.
 type IllustrationView struct {
-	Image   Image
+	Image Image
+	// Dark : la même, détourée (fond transparent), servie en mode sombre ; nil pour une
+	// photo ou un dessin sans fond blanc.
+	Dark    *Image
 	Caption template.HTML
 	Credit  string
 	// Place dans la grille des voies (habillage) : colonne (1 ou 2), première rangée et
@@ -574,7 +580,7 @@ func (b *builder) publish(name string, v imgproc.Variant) (string, error) {
 	if p, ok := b.published[key]; ok {
 		return p, nil
 	}
-	rel := fmt.Sprintf("images/%s-%d.jpg", name, v.Width)
+	rel := fmt.Sprintf("images/%s-%d%s", name, v.Width, filepath.Ext(key)) // .jpg, ou .png détouré
 	if err := b.rc.Cache.CopyTo(b.root, rel, v); err != nil {
 		return "", err
 	}
@@ -611,6 +617,30 @@ func (b *builder) images(src, name string) (*Image, error) {
 	}
 	b.cached = append(b.cached, prePath)
 	return &Image{Src: defPath, Srcset: strings.Join(parts, ", "), W: def.Width, H: def.Height}, nil
+}
+
+// cutout : variantes détourées (PNG transparent) d'une illustration dessinée sur fond
+// blanc, pour le mode sombre ; nil si l'image ne se détoure pas (photo, dessin pleine page).
+func (b *builder) cutout(src, name string) (*Image, error) {
+	vs, ok, err := b.rc.Cache.Cutout(src, cutoutWidths)
+	if err != nil || !ok {
+		return nil, err
+	}
+	var parts []string
+	var img Image
+	for i, v := range vs {
+		rel, err := b.publish(name+"-dark", v)
+		if err != nil {
+			return nil, err
+		}
+		parts = append(parts, fmt.Sprintf("%s %dw", rel, v.Width))
+		if i == 0 {
+			img = Image{Src: rel, W: v.Width, H: v.Height}
+			b.cached = append(b.cached, rel) // hors ligne : la plus petite (mode sombre)
+		}
+	}
+	img.Srcset = strings.Join(parts, ", ")
+	return &img, nil
 }
 
 // thumb ajoute au srcset d'une image la variante des vignettes de cartes
@@ -832,7 +862,11 @@ func (b *builder) build() (*Page, error) {
 				if img.Alt == "" {
 					img.Alt = s.Name
 				}
-				sv.Illustrations = append(sv.Illustrations, &IllustrationView{Image: *img, Caption: mdInline(il.Caption), Credit: il.Credit})
+				dark, err := b.cutout(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
+				if err != nil {
+					return nil, err
+				}
+				sv.Illustrations = append(sv.Illustrations, &IllustrationView{Image: *img, Dark: dark, Caption: mdInline(il.Caption), Credit: il.Credit})
 			}
 			placeIllustrations(sv.Illustrations, len(s.Routes))
 			for _, r := range s.Routes {
