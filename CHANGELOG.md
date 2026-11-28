@@ -18,6 +18,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   images légendées. Publiées sur le site web (liens « À lire ») et dans les PDF (chapitre avant les secteurs du site).
   Écriture dans l'éditeur : carte « Pages » de la fiche du site, aperçu, insertion d'image, ordre, suppression vers
   la corbeille du site.
+- Accueil du site web : « Télécharger un PDF » ouvre une fenêtre qui propose le topo complet et le PDF de chaque
+  site, avec la miniature de leur couverture (première page rendue par Typst), une légende et leur taille.
 
 ## [0.7.0] - 2026-11-28
 

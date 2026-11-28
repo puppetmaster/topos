@@ -236,10 +236,11 @@ func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step fun
 		if err := safefs.Adopt(c.OutDir); err != nil {
 			return res, err
 		}
-		if err := (pdf.Renderer{}).Render(ctx, c); err != nil {
+		if err := (pdf.Renderer{Cover: true}).Render(ctx, c); err != nil {
 			return res, fmt.Errorf("PDF : %w", err)
 		}
 		sr.PDF = filepath.Join(c.OutDir, t.Slug+".pdf")
+		sr.Covers = map[string]string{"": pdf.CoverPath(c.OutDir, t.Slug)}
 		if t.MultiSite() { // et le PDF de chaque site seul (lien sur sa page)
 			sr.SitePDFs = map[string]string{}
 			for _, st := range t.Sites {
@@ -250,10 +251,11 @@ func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step fun
 				if err := safefs.Adopt(cs.OutDir); err != nil {
 					return res, err
 				}
-				if err := (pdf.Renderer{}).Render(ctx, cs); err != nil {
+				if err := (pdf.Renderer{Cover: true}).Render(ctx, cs); err != nil {
 					return res, fmt.Errorf("PDF du site %s : %w", st.Name, err)
 				}
 				sr.SitePDFs[st.Slug] = filepath.Join(cs.OutDir, ts.Slug+".pdf")
+				sr.Covers[st.Slug] = pdf.CoverPath(cs.OutDir, ts.Slug)
 			}
 		}
 	}

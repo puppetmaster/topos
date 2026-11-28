@@ -97,6 +97,9 @@ type Renderer struct {
 	// SitePDFs : PDF de chaque site seul (slug -> chemin, voir model.Topo.ForSite), joints
 	// dans le dossier du site avec un lien sur sa page ; topos à plusieurs sites seulement.
 	SitePDFs map[string]string
+	// Covers : miniatures de couverture des PDF (clé "" : le topo complet, sinon le slug
+	// du site), proposées dans la fenêtre de choix des PDF de l'accueil.
+	Covers map[string]string
 }
 
 // Name implémente render.Renderer.
@@ -151,6 +154,9 @@ type Page struct {
 	Banner *Image
 	// PDFHref, PDFSize : PDF joint au site (lien de l'accueil) et sa taille lisible.
 	PDFHref, PDFSize string
+	// Downloads : PDF au choix (topo complet et chaque site seul) ; fenêtre de l'accueil
+	// quand il y en a plusieurs.
+	Downloads []*DownloadView
 	// Access : parking, pied de la falaise et position du site d'un topo à un seul
 	// site (avec plusieurs sites, chaque site a le sien) ; nil sans parking ni pied.
 	Access *AccessView
@@ -482,6 +488,28 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 			if sv.PDFHref, sv.PDFSize, err = publishPDF(root, src, sv.Slug+"/"+t.Slug+"-"+sv.Slug+".pdf"); err != nil {
 				return err
 			}
+		}
+	}
+	// fenêtre de choix de l'accueil : le topo complet puis chaque site seul, avec leur couverture
+	if page.PDFHref != "" {
+		d := &DownloadView{Title: t.Title, Href: page.PDFHref, Size: page.PDFSize, Caption: page.Labels["pdf_full"]}
+		if page.Multi {
+			d.Caption = fmt.Sprintf("%s · %d %s · %d %s", page.Labels["pdf_full"], len(page.Sites), page.Labels["sites_lc"], page.Stats.Routes, page.Labels["routes"])
+		}
+		if d.Cover, err = publishCover(root, r.Covers[""], "pdf-couverture"); err != nil {
+			return err
+		}
+		page.Downloads = append(page.Downloads, d)
+		for _, sv := range page.Sites {
+			if sv.PDFHref == "" {
+				continue
+			}
+			sd := &DownloadView{Title: sv.Name, Href: sv.PDFHref, Size: sv.PDFSize,
+				Caption: fmt.Sprintf("%s · %d %s · %d %s", page.Labels["pdf_site"], sv.NumSectors, page.Labels["sectors_lc"], sv.NumRoutes, page.Labels["routes"])}
+			if sd.Cover, err = publishCover(root, r.Covers[sv.Slug], "pdf-couverture-"+sv.Slug); err != nil {
+				return err
+			}
+			page.Downloads = append(page.Downloads, sd)
 		}
 	}
 	if err := b.copyAssets(string(page.ThemeCSS), page.Multi); err != nil {
@@ -1108,7 +1136,7 @@ func labels(lang string) map[string]string {
 			"prev": "Secteur précédent", "next": "Secteur suivant", "home": "Accueil", "map": "Voir sur la carte",
 			"credits": "Crédits", "license": "Licence", "openers": "Les voies ont été ouvertes par", "approach": "Approche",
 			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
-			"no_result": "Aucune voie ne correspond.", "published": "Parution", "download_pdf": "Télécharger le PDF", "download_site_pdf": "Télécharger le PDF du site", "read_more": "À lire", "sector": "Secteur", "grade": "Cotation",
+			"no_result": "Aucune voie ne correspond.", "published": "Parution", "download_pdf": "Télécharger le PDF", "download_site_pdf": "Télécharger le PDF du site", "read_more": "À lire", "pdf_full": "Topo complet", "pdf_site": "Site seul", "choose_pdf": "Télécharger un PDF", "close": "Fermer", "download": "Télécharger", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
 			"panorama": "Vue d'ensemble", "sites": "Sites", "sectors_lc": "secteurs", "site": "Site", "breadcrumb": "Fil d'Ariane", "sectors_of": "Secteurs", "site_index": "Retour au site", "access": "Accès", "belay_legend": "Légende", "illustrations": "Illustrations", "offline_wait": "Mise en cache pour l'usage hors ligne…", "sites_lc": "sites", "grades_from": "du", "grades_to": "au", "explore_sites": "Explorer les sites", "explore_sectors": "Explorer les secteurs", "key_figures": "En chiffres", "offline_ready": "Disponible hors ligne",
 			"parking": "Parking", "foot": "Pied de la falaise", "site_point": "Position du site",
@@ -1125,7 +1153,7 @@ func labels(lang string) map[string]string {
 		"prev": "Previous sector", "next": "Next sector", "home": "Home", "map": "Show on map",
 		"credits": "Credits", "license": "License", "openers": "Routes opened by", "approach": "Approach",
 		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
-		"no_result": "No matching route.", "published": "Published", "download_pdf": "Download the PDF", "download_site_pdf": "Download this crag's PDF", "read_more": "Read more", "sector": "Sector", "grade": "Grade",
+		"no_result": "No matching route.", "published": "Published", "download_pdf": "Download the PDF", "download_site_pdf": "Download this crag's PDF", "read_more": "Read more", "pdf_full": "Full guidebook", "pdf_site": "This crag only", "choose_pdf": "Download a PDF", "close": "Close", "download": "Download", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
 		"panorama": "Overview", "sites": "Sites", "sectors_lc": "sectors", "site": "Site", "breadcrumb": "Breadcrumb", "sectors_of": "Sectors", "site_index": "Back to the site", "access": "Access", "belay_legend": "Legend", "illustrations": "Illustrations", "offline_wait": "Caching for offline use…", "sites_lc": "sites", "grades_from": "from", "grades_to": "to", "explore_sites": "Explore the crags", "explore_sectors": "Explore the sectors", "key_figures": "Key figures", "offline_ready": "Available offline",
 		"parking": "Parking", "foot": "Foot of the cliff", "site_point": "Site position",

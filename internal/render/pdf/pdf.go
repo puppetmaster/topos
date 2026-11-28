@@ -150,13 +150,20 @@ func pdfWidth(src string, side int) int {
 }
 
 // Renderer est le rendu PDF (via Typst).
-type Renderer struct{}
+type Renderer struct {
+	// Cover : produit aussi <slug>-cover.png, la première page en petite image
+	// (miniature de la couverture, pour le choix des PDF sur le site web).
+	Cover bool
+}
+
+// CoverPPI : résolution de la miniature de couverture (A4 paysage : environ 470 × 330 px).
+const CoverPPI = 40
 
 // Name implémente render.Renderer.
 func (Renderer) Name() string { return "pdf" }
 
 // Render implémente render.Renderer.
-func (Renderer) Render(ctx context.Context, rc *render.Context) error {
+func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	// build/pdf est recréé à chaque génération (comme build/site) : tout ce qui
 	// s'y trouvait, liens symboliques compris, est supprimé sans être suivi.
 	// Seul img/ survit : les images inchangées ne sont pas recopiées, les autres
@@ -256,6 +263,20 @@ func (Renderer) Render(ctx context.Context, rc *render.Context) error {
 	}
 	if rc.PreviewPPI == 0 {
 		rc.Logf("PDF : %s", filepath.Join(rc.OutDir, out))
+	}
+	if r.Cover && rc.PreviewPPI == 0 {
+		// miniature : la première page seulement, en PNG (deuxième passe de Typst)
+		cargs := append(append([]string{}, args[:len(args)-2]...), "--format", "png", "--pages", "1",
+			"--ppi", strconv.Itoa(CoverPPI), "topo.typ", rc.Topo.Slug+"-cover.png")
+		cctx, ccancel := context.WithTimeout(ctx, typstTimeout(rc))
+		defer ccancel()
+		cc := exec.CommandContext(cctx, typst, cargs...)
+		cc.Dir, cc.Env = rc.OutDir, cmd.Env
+		var cerr bytes.Buffer
+		cc.Stderr = &cerr
+		if err := cc.Run(); err != nil {
+			return fmt.Errorf("typst (miniature de couverture) : %w\n%s", err, cerr.String())
+		}
 	}
 	return nil
 }
@@ -1082,3 +1103,6 @@ func sitePages(st *model.Site, prep func(src, name string) (string, int, int, er
 	}
 	return out, nil
 }
+
+// CoverPath : miniature de couverture produite à côté du PDF (Renderer.Cover).
+func CoverPath(outDir, slug string) string { return filepath.Join(outDir, slug+"-cover.png") }

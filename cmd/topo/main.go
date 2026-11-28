@@ -382,15 +382,21 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 		return &render.Context{Topo: tt, Theme: th, OutDir: dir, Cache: cache, Logf: logf, TypstTimeout: o.typstTimeout}
 	}
 	var sitePDFs map[string]string
+	covers := map[string]string{} // miniatures de couverture (fenêtre de choix des PDF du site web)
 	if o.pdf {
-		if err := (pdf.Renderer{}).Render(ctx, rcFor(t, filepath.Join(outDir, "pdf"))); err != nil {
+		// la miniature ne sert qu'au site web (PDF joint) : pas de seconde passe sinon
+		if err := (pdf.Renderer{Cover: o.sitePDF}).Render(ctx, rcFor(t, filepath.Join(outDir, "pdf"))); err != nil {
 			return fmt.Errorf("pdf : %w", err)
 		}
+		covers[""] = pdf.CoverPath(filepath.Join(outDir, "pdf"), t.Slug)
 		// topo à plusieurs sites : aussi le PDF de chaque site seul (pdf-sites/<site>/)
 		if t.MultiSite() {
-			sitePDFs, err = buildSitePDFs(ctx, t, filepath.Join(outDir, "pdf-sites"), rcFor)
+			sitePDFs, err = buildSitePDFs(ctx, t, filepath.Join(outDir, "pdf-sites"), o.sitePDF, rcFor)
 			if err != nil {
 				return err
+			}
+			for slug, p := range sitePDFs {
+				covers[slug] = pdf.CoverPath(filepath.Dir(p), strings.TrimSuffix(filepath.Base(p), ".pdf"))
 			}
 		}
 	}
@@ -399,6 +405,7 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 		if o.sitePDF {
 			sr.PDF = filepath.Join(outDir, "pdf", t.Slug+".pdf") // généré juste avant
 			sr.SitePDFs = sitePDFs
+			sr.Covers = covers
 		}
 		if err := sr.Render(ctx, rcFor(t, filepath.Join(outDir, "site"))); err != nil {
 			return fmt.Errorf("site : %w", err)
@@ -416,7 +423,7 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 // buildSitePDFs génère le PDF de chaque site seul (model.Topo.ForSite) dans
 // dir/<site>/ et renvoie leurs chemins par site. dir est recréé : il appartient à topo
 // (marqueur voisin, comme pdf/ et site/).
-func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, rcFor func(*model.Topo, string) *render.Context) (map[string]string, error) {
+func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, rcFor func(*model.Topo, string) *render.Context) (map[string]string, error) {
 	// dossier recréé, sauf les sous-dossiers des sites actuels (leurs images servent de
 	// cache) ; celui d'un site retiré du topo disparaît
 	var slugs []string
@@ -435,7 +442,7 @@ func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, rcFor func(*m
 			return nil, err
 		}
 		ts := t.ForSite(st.Slug)
-		if err := (pdf.Renderer{}).Render(ctx, rcFor(ts, filepath.Join(dir, st.Slug))); err != nil {
+		if err := (pdf.Renderer{Cover: cover}).Render(ctx, rcFor(ts, filepath.Join(dir, st.Slug))); err != nil {
 			return nil, fmt.Errorf("PDF du site %s : %w", st.Name, err)
 		}
 		out[st.Slug] = filepath.Join(dir, st.Slug, ts.Slug+".pdf")

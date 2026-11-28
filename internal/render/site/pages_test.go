@@ -2,6 +2,8 @@ package site
 
 import (
 	"context"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,9 +40,19 @@ func TestSitePagesAndSitePDF(t *testing.T) {
 	if err := os.WriteFile(fakePDF, []byte("%PDF-1.7 essai"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	cover := filepath.Join(t.TempDir(), "cover.png")
+	cf, err := os.Create(cover)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(cf, image.NewRGBA(image.Rect(0, 0, 40, 28))); err != nil {
+		t.Fatal(err)
+	}
+	_ = cf.Close()
 	out := filepath.Join(t.TempDir(), "site")
 	rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, Logf: func(string, ...any) {}}
-	if err := (Renderer{SitePDFs: map[string]string{"alpha": fakePDF}}).Render(context.Background(), rc); err != nil {
+	r := Renderer{PDF: fakePDF, SitePDFs: map[string]string{"alpha": fakePDF}, Covers: map[string]string{"": cover, "alpha": cover}}
+	if err := r.Render(context.Background(), rc); err != nil {
 		t.Fatal(err)
 	}
 	files := fileList(t, out)
@@ -63,6 +75,17 @@ func TestSitePagesAndSitePDF(t *testing.T) {
 	}
 	if strings.Contains(string(files["beta/index.html"]), "readmore") {
 		t.Error("section « À lire » sur un site sans page")
+	}
+	// accueil : fenêtre de choix (topo complet, puis Alpha), miniatures en JPEG
+	home := string(files["index.html"])
+	for _, want := range []string{`data-dialog="pdf-choice"`, `<dialog id="pdf-choice"`, "<strong>Topo</strong>", "<strong>Alpha</strong>",
+		`src="images/pdf-couverture.jpg"`, `src="images/pdf-couverture-alpha.jpg"`, "Site seul · 1 secteurs"} {
+		if !strings.Contains(home, want) {
+			t.Errorf("accueil : manque %q", want)
+		}
+	}
+	if strings.Contains(home, "<strong>Bêta</strong>") {
+		t.Error("site sans PDF proposé dans la fenêtre")
 	}
 	checkLinks(t, out, files)
 }

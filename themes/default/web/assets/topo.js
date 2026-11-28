@@ -586,4 +586,14 @@
     if (document.readyState === 'complete') whenIdle();
     else window.addEventListener('load', whenIdle);
   }
+
+  // Fenêtre de choix des PDF (accueil) : un lien [data-dialog] ouvre la fenêtre <dialog>
+  // nommée ; sans JavaScript, le lien télécharge le PDF complet. Un clic hors de la
+  // fenêtre la ferme.
+  document.querySelectorAll('a[data-dialog]').forEach(function (a) {
+    var dlg = /** @type {HTMLDialogElement | null} */ (document.getElementById(a.getAttribute('data-dialog') || ''));
+    if (!dlg || typeof dlg.showModal !== 'function') return;
+    a.addEventListener('click', function (ev) { ev.preventDefault(); dlg.showModal(); });
+    dlg.addEventListener('click', function (ev) { if (ev.target === dlg) dlg.close(); });
+  });
 })();
