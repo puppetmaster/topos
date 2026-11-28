@@ -33,8 +33,9 @@ func site(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-// Publication vers un dépôt nu local : un commit unique d'identité neutre sur la
-// branche, .nojekyll ajouté ; une deuxième publication remplace la première (force).
+// Publication vers un dépôt nu local : un commit d'identité neutre sur la branche,
+// .nojekyll ajouté ; une deuxième publication ajoute un commit au lieu d'écraser la
+// branche, et remplace tout le contenu.
 func TestPublish(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git absent")
@@ -62,8 +63,120 @@ func TestPublish(t *testing.T) {
 	if _, err := Publish(context.Background(), s2, Options{URL: remote, Message: "v2", WorkDir: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
-	if got := gitOut(t, remote, "rev-list", "--count", "gh-pages"); got != "1" {
-		t.Errorf("historique : %s commits (attendu 1)", got)
+	if got := gitOut(t, remote, "rev-list", "--count", "gh-pages"); got != "2" {
+		t.Errorf("historique : %s commits (attendu 2 : le premier conservé)", got)
+	}
+	if got := gitOut(t, remote, "ls-tree", "-r", "--name-only", "gh-pages"); got != ".nojekyll\nindex.html" {
+		t.Errorf("fichiers de la deuxième publication : %q", got)
+	}
+	// Republier sans rien changer : pas de commit vide, le même hash est renvoyé.
+	res3, err := Publish(context.Background(), s2, Options{URL: remote, Message: "v3", WorkDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOut(t, remote, "rev-list", "--count", "gh-pages"); got != "2" {
+		t.Errorf("historique après republication identique : %s commits (attendu 2)", got)
+	}
+	if res3.Commit == "" {
+		t.Errorf("résultat sans changement : %+v", res3)
+	}
+}
+
+// seedRemote : dépôt nu avec une branche gh-pages déjà écrite (site antérieur).
+func seedRemote(t *testing.T, remote string, files map[string]string) {
+	t.Helper()
+	w := t.TempDir()
+	gitOut(t, w, "init", "-q", "-b", "gh-pages")
+	for name, body := range files {
+		p := filepath.Join(w, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitOut(t, w, "add", "-A")
+	gitOut(t, w, "-c", "user.name=site", "-c", "user.email=site@users.noreply.github.com",
+		"-c", "commit.gpgsign=false", "commit", "-q", "-m", "site antérieur")
+	gitOut(t, w, "push", "-q", remote, "gh-pages")
+}
+
+// La branche du site porte un CNAME (domaine personnalisé GitHub Pages) : la publication
+// le garde, garde son historique, et ne laisse que le site.
+func TestPublishPreservesCNAME(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git absent")
+	}
+	remote := filepath.Join(t.TempDir(), "r.git")
+	gitOut(t, filepath.Dir(remote), "init", "-q", "--bare", remote)
+	seedRemote(t, remote, map[string]string{"index.html": "<h1>v1</h1>", "ancien.html": "x",
+		"CNAME": "topos.example.org"})
+	res, err := Publish(context.Background(), site(t, map[string]string{"index.html": "<h1>v2</h1>"}),
+		Options{URL: remote, WorkDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOut(t, remote, "show", "gh-pages:CNAME"); got != "topos.example.org" {
+		t.Errorf("CNAME : %q", got)
+	}
+	if got := gitOut(t, remote, "ls-tree", "-r", "--name-only", "gh-pages"); got != ".nojekyll\nCNAME\nindex.html" {
+		t.Errorf("fichiers : %q (ancien.html doit avoir disparu)", got)
+	}
+	if got := gitOut(t, remote, "rev-list", "--count", "gh-pages"); got != "2" {
+		t.Errorf("historique : %s commits (attendu 2)", got)
+	}
+	if res.Files != 2 {
+		t.Errorf("fichiers publiés : %+v (le CNAME doit y compter)", res)
+	}
+}
+
+// Un site qui produit son CNAME l'emporte sur celui du dépôt (avertissement).
+func TestPublishSiteCNAMEWins(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git absent")
+	}
+	remote := filepath.Join(t.TempDir(), "r.git")
+	gitOut(t, filepath.Dir(remote), "init", "-q", "--bare", remote)
+	seedRemote(t, remote, map[string]string{"index.html": "<h1>v1</h1>", "CNAME": "du-depot.example.org"})
+	res, err := Publish(context.Background(),
+		site(t, map[string]string{"index.html": "<h1>v2</h1>", "CNAME": "du-site.example.org"}),
+		Options{URL: remote, WorkDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOut(t, remote, "show", "gh-pages:CNAME"); got != "du-site.example.org" {
+		t.Errorf("CNAME : %q", got)
+	}
+	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "CNAME") {
+		t.Errorf("avertissement : %v", res.Warnings)
+	}
+}
+
+// Branche présente sur le dépôt mais injoignable : la publication est refusée, la branche
+// n'est pas réécrite.
+func TestPublishRefusesUnreachableBranch(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git absent")
+	}
+	remote := filepath.Join(t.TempDir(), "r.git")
+	gitOut(t, filepath.Dir(remote), "init", "-q", "--bare", remote)
+	// Ref pointant vers un objet absent : ls-remote la voit, fetch échoue.
+	if err := os.WriteFile(filepath.Join(remote, "refs", "heads", "gh-pages"),
+		[]byte("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Publish(context.Background(), site(t, map[string]string{"index.html": "x"}),
+		Options{URL: remote, WorkDir: t.TempDir()})
+	if err == nil {
+		t.Fatal("publication acceptée vers une branche injoignable")
+	}
+	if !strings.Contains(err.Error(), "publication refusée") {
+		t.Errorf("message : %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(remote, "refs", "heads", "gh-pages"))
+	if err != nil || strings.TrimSpace(string(got)) != "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
+		t.Errorf("la branche a été modifiée : %q (%v)", got, err)
 	}
 }
 
