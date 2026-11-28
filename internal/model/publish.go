@@ -12,8 +12,9 @@ import (
 )
 
 // Publish : où publier le site du topo depuis l'éditeur (bouton « Publier »).
-// Le site est poussé en un commit unique, en force, sur une branche dédiée du dépôt
-// (GitHub Pages). L'accès au dépôt est celui de git sur la machine (clé SSH,
+// Le site est poussé sur une branche dédiée du dépôt (GitHub Pages) : le contenu de la
+// branche est remplacé, son historique et ses fichiers non générés (CNAME) conservés.
+// L'accès au dépôt est celui de git sur la machine (clé SSH,
 // gestionnaire d'identifiants) : topo ne stocke aucun jeton, et une adresse qui
 // contient un mot de passe ou un jeton est refusée.
 type Publish struct {

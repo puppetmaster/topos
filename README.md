@@ -693,9 +693,12 @@ Menu **Aperçu › Publier le site…** (éditeur et application de bureau) :
   publish: {git: https://github.com/moi/mon-topo.git, pdf: true}   # branch: gh-pages par défaut
   ```
 - **« Publier maintenant »** construit le site à neuf (et le PDF), comme `topo build --site-pdf`. Il le pousse ensuite
-  en un commit unique, d'une identité neutre, **en force**, sur la branche choisie. Le contenu et l'historique de cette
-  branche sont remplacés. Mêmes garde-fous que `task publish:pages` : aucun fichier caché ni lien symbolique, fichiers
-  de moins de 100 Mo, `.nojekyll` ajouté. La fenêtre montre l'étape en cours, puis le résultat et le lien vers le site.
+  sur la branche choisie, d'une identité neutre : le contenu de cette branche est remplacé par le site, mais son
+  historique est conservé (le commit distant en devient le parent, jamais de `push -f`) et ses fichiers que le site ne
+  produit pas sont repris (`CNAME` : domaine personnalisé). Mêmes garde-fous que `task publish:pages` : le dépôt est
+  d'abord lu (une branche existante mais injoignable refuse la publication), aucun fichier caché ni lien symbolique,
+  fichiers de moins de 100 Mo, `.nojekyll` ajouté. La fenêtre montre l'étape en cours, puis le résultat et le lien vers
+  le site.
 - **Accès au dépôt** : ce sont ceux de git sur la machine. Pour GitHub, une clé SSH, ou `gh auth login` puis
   `gh auth setup-git`. Topo ne stocke et ne demande **aucun jeton**, et une adresse qui contient un identifiant ou un
   jeton est refusée. Git ne pose aucune question pendant l'envoi : sans accès, la publication échoue avec un message
@@ -711,9 +714,9 @@ Menu **Aperçu › Publier le site…** (éditeur et application de bureau) :
 |---|---|---|
 | `puppetmaster/topos` | privé | le code (ce dépôt) |
 | `puppetmaster/topos-beaunois` | privé | les données (`topo.yaml`, `sites/`…) ; **le workflow y est installé** |
-| `puppetmaster/topos-pncc` | public | seulement le site généré, branche `gh-pages` (un commit unique, signé `topo <topo@users.noreply.github.com>`) |
+| `puppetmaster/topos-pncc` | public | seulement le site généré, branche `gh-pages` (son historique, commits signés `topo <topo@users.noreply.github.com>`) |
 
-Le modèle est [`docs/ci/publication.yml`](docs/ci/publication.yml). Il : extrait les données puis le code (référence configurable, `main` par défaut) ; installe Go (version de `go.mod`) et **Typst 0.15.1** depuis la release officielle (version et somme SHA-256 dans [`scripts/typst-release.env`](scripts/typst-release.env), vérifiée avant extraction ; les polices sont embarquées, rien d'autre à installer) ; met en cache les images redimensionnées (`TOPO_CACHE_DIR`, clé sur le hash des images) ; lance `topo check` puis `topo build -site-pdf` ; publie par [`scripts/publish-pages.sh`](scripts/publish-pages.sh), **le même script que `task publish:pages`** (identité neutre, `.nojekyll`, commit unique poussé en force, refus des fichiers cachés et des fichiers de plus de 100 Mo, URL et jeton jamais affichés). Les actions sont épinglées par SHA de commit, les permissions du `GITHUB_TOKEN` sont en lecture seule, un seul déploiement à la fois (un nouveau push annule le précédent), délai maximal 45 min.
+Le modèle est [`docs/ci/publication.yml`](docs/ci/publication.yml). Il : extrait les données puis le code (référence configurable, `main` par défaut) ; installe Go (version de `go.mod`) et **Typst 0.15.1** depuis la release officielle (version et somme SHA-256 dans [`scripts/typst-release.env`](scripts/typst-release.env), vérifiée avant extraction ; les polices sont embarquées, rien d'autre à installer) ; met en cache les images redimensionnées (`TOPO_CACHE_DIR`, clé sur le hash des images) ; lance `topo check` puis `topo build -site-pdf` ; publie par [`scripts/publish-pages.sh`](scripts/publish-pages.sh), **le même script que `task publish:pages`** (identité neutre, `.nojekyll`, historique conservé et `CNAME` repris du dépôt, refus des fichiers cachés et des fichiers de plus de 100 Mo, URL et jeton jamais affichés). Les actions sont épinglées par SHA de commit, les permissions du `GITHUB_TOKEN` sont en lecture seule, un seul déploiement à la fois (un nouveau push annule le précédent), délai maximal 45 min.
 
 ### Choix du jeton
 
@@ -821,7 +824,7 @@ repart donc pas de zéro. `TOPO_CACHE_DIR=/chemin` choisit un autre dossier. Les
 (jusqu'à 8 tâches, mémoire bornée). Purge automatique, au plus une fois par jour : variantes inutilisées depuis 60 jours,
 puis les plus anciennes au-delà de 4 Gio ; supprimer le dossier à la main est toujours sans danger.
 
-**Publier le site seul dans un dépôt public séparé.** `task publish:pages` ne pousse que le contenu de `build/site` (plus un `.nojekyll`) : un commit unique, sans historique, poussé en force sur la branche `PAGES_BRANCH` (défaut `gh-pages`, jamais `main`/`master`) du remote `PAGES_REMOTE` du dépôt du projet. Pour ne rien exposer des sources (YAML, photos d'origine, `.corbeille/`, `.bak`), ajoutez le dépôt public vide comme remote : `git remote add site git@github.com:moi/mon-topo-site.git`, puis `task publish:pages TOPO=mon-topo PAGES_REMOTE=site`, et activez GitHub Pages sur la branche `gh-pages`. Le commit est signé d'une identité neutre (`topo <topo@users.noreply.github.com>`), jamais de votre `user.name`/`user.email` ; pour une autre : `PAGES_AUTHOR_NAME=… PAGES_AUTHOR_EMAIL=… task publish:pages …`. Avec `PAGES_PDF=1`, le PDF est joint au site publié (`topo build -site-pdf` : `<topo>.pdf` à la racine, bouton « Télécharger le PDF » avec sa taille sur l'accueil, jamais préchargé hors ligne).
+**Publier le site seul dans un dépôt public séparé.** `task publish:pages` ne pousse que le contenu de `build/site` (plus un `.nojekyll`) : il remplace celui de la branche `PAGES_BRANCH` (défaut `gh-pages`, jamais `main`/`master`) du remote `PAGES_REMOTE` du dépôt du projet, en ajoutant un commit à son historique — le `CNAME` déjà sur la branche est conservé. Pour ne rien exposer des sources (YAML, photos d'origine, `.corbeille/`, `.bak`), ajoutez le dépôt public vide comme remote : `git remote add site git@github.com:moi/mon-topo-site.git`, puis `task publish:pages TOPO=mon-topo PAGES_REMOTE=site`, et activez GitHub Pages sur la branche `gh-pages`. Le commit est signé d'une identité neutre (`topo <topo@users.noreply.github.com>`), jamais de votre `user.name`/`user.email` ; pour une autre : `PAGES_AUTHOR_NAME=… PAGES_AUTHOR_EMAIL=… task publish:pages …`. Avec `PAGES_PDF=1`, le PDF est joint au site publié (`topo build -site-pdf` : `<topo>.pdf` à la racine, bouton « Télécharger le PDF » avec sa taille sur l'accueil, jamais préchargé hors ligne).
 
 **`.gitignore` d'un topo.** `topo init` / `new-topo` n'en créent pas. Si vous versionnez un topo (ou une bibliothèque), ajoutez-en un contenant au moins :
 ```

@@ -3,7 +3,7 @@
 # Procédure complète : README du dépôt du code, section « Publication automatique ».
 #
 # Reconstruit le site + PDF à chaque push sur main du dépôt de données (ou à la demande)
-# et le publie en commit unique sur la branche gh-pages du dépôt public.
+# et le publie sur la branche gh-pages du dépôt public (historique conservé, CNAME repris).
 #
 # Secret requis dans le dépôt de données : TOPO_PUBLISH_TOKEN (fine-grained PAT, voir le README).
 # Adaptez les trois valeurs de `env` ci-dessous si les dépôts changent.
