@@ -23,8 +23,9 @@ import (
 
 // Publication du site sur GitHub Pages depuis l'éditeur (menu Aperçu › Publier le site).
 // Réglages dans topo.yaml (publish: git, branch, pdf) ; le site (et le PDF) est
-// construit à neuf comme par `topo build --site-pdf`, puis poussé en un commit unique,
-// en force, sur la branche dédiée (internal/pages). L'accès au dépôt est celui de git
+// construit à neuf comme par `topo build --site-pdf`, puis poussé sur la branche dédiée
+// (internal/pages) : le contenu de la branche est remplacé, son historique et ses fichiers
+// non générés (CNAME) conservés. L'accès au dépôt est celui de git
 // sur la machine : topo ne stocke ni ne demande aucun jeton.
 //
 //	GET  /api/publish                           -> {config, pages_url, git, job}

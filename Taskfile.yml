@@ -297,7 +297,7 @@ tasks:
 
   publish:pages:
     desc: "Publie le site du topo sur une branche dédiée (GitHub Pages) : PAGES_REMOTE=<remote du dépôt du projet> obligatoire, PAGES_BRANCH (jamais main/master)"
-    prompt: "Pousser le site en FORCE (git push -f) sur la branche {{.PAGES_BRANCH}} de {{.PAGES_URL_SHOWN}} (remote {{.PAGES_REMOTE}}) ? Son historique sera réécrit."
+    prompt: "Pousser le site sur la branche {{.PAGES_BRANCH}} de {{.PAGES_URL_SHOWN}} (remote {{.PAGES_REMOTE}}) ? Son contenu sera remplacé par le site (historique et CNAME conservés)."
     requires:
       vars: [PAGES_REMOTE]
     vars:
@@ -339,8 +339,9 @@ tasks:
       - |
         set -e
         # L'URL du remote peut contenir des identifiants : jamais affichée (voir le prompt).
-        # La logique de publication (identité neutre, .nojekyll, commit unique poussé en force,
-        # contrôles de taille) est partagée avec le workflow de publication automatique.
+        # La logique de publication (identité neutre, .nojekyll, historique conservé,
+        # CNAME repris, contrôles de taille) est partagée avec le workflow de publication
+        # automatique.
         PAGES_URL=$(git -C "$TK_ROOT" remote get-url -- "$TK_PAGES_REMOTE") \
         PAGES_BRANCH="$TK_PAGES_BRANCH" \
         PAGES_MESSAGE="Publication du topo ($TK_VERSION)" \

@@ -47,7 +47,7 @@ async function publishDialog() {
     const c = info.config;
     const ok = await dialog({ title: 'Publier le site ?', confirm: 'Publier', wide: true, body: [
       h('p', null, 'Le site du topo', c.pdf ? ' (avec le PDF)' : '', ' est construit puis envoyé sur la branche ', h('code', null, c.branch), ' du dépôt ', h('code', null, c.git), '.'),
-      h('p', { class: 'note' }, 'Il remplace entièrement le contenu de cette branche (son historique est réécrit) : ne choisissez jamais la branche du code.'),
+      h('p', { class: 'note' }, 'Le contenu de cette branche est remplacé par le site (son historique et ses fichiers non générés, comme CNAME, sont conservés) : ne choisissez jamais la branche du code.'),
       c.pdf ? h('p', { class: 'note' }, 'La construction du PDF peut prendre quelques minutes.') : null] });
     if (!ok) return;
     try {
