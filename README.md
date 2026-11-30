@@ -140,6 +140,11 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
     cette voie » en évidence). La **fiche** est courte : numéro, nom, cotation, ouvreur(s), description (et l'interdiction si
     elle est remplie), « ← Toutes les voies » et ⋯ (monter, descendre, supprimer). **Plus d'options** (replié, état mémorisé) :
     statut, longueur, interdiction, nom le long du tracé.
+  - **Saisie rapide** (bouton « ✎ Saisie rapide » sous le filtre, état mémorisé) : la liste reste affichée et chaque ligne a
+    son nom et sa cotation en champs de saisie (pastille mise à jour en direct, cotation illisible encadrée en rouge). La ligne
+    où l'on écrit est la voie choisie (son tracé ressort sur la photo). `Tab` : champ suivant ; `Entrée` : même champ de la voie
+    suivante (`Maj`+`Entrée` : précédente) ; `Entrée` sur la dernière voie (sans filtre) : nouvelle voie, curseur sur son nom.
+    Chaque champ modifié est une étape d'annulation.
   - **Barre de la voie** : dans l'outil Sélection, une petite barre est posée **sur la photo, à côté du tracé** de la voie
     choisie (au-dessus du sommet, sinon à droite, à gauche ou sous le pied ; en bas à gauche quand la photo fait moins de 600 px de large). Elle
     rappelle le numéro de la voie et regroupe les actions sur le tracé : type du ou des nœuds sélectionnés (auto, lisse,

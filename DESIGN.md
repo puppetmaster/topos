@@ -589,6 +589,11 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
   `out` ; premier : `out` ; dernier : `in`) : une poignée manquante est complétée (opposée de l'autre côté, longueur égale
   pour `symmetric`, tiers de la distance au voisin pour `smooth`, à défaut tangente du voisinage). Moins de deux
   points : plus de nœud. Clic en fin de tracé, Maj+clic, insertion sur la courbe, clic droit, Suppr passent tous par là.
+- **Saisie rapide** (`sector-list.js`, `S.quick`, préférence `topo.edit.quick`) : `renderList` délègue à `renderQuick`, qui ne
+  reconstruit les lignes que si la suite des identifiants affichés change (`#routes[data-quick]`), sinon met à jour sur place
+  pastille, sélection, valeurs (sauf le champ qui a le focus) et cotation illisible : une frappe garde le curseur. Le focus
+  d'une ligne choisit la voie (`selectRoute`) ; `syncRoutesView` garde alors la liste et `renderForm` ne touche pas au
+  défilement. Une étape d'historique par champ (`field` + `focusout` qui remet `S.typing` à faux).
 - **Tracer crée la voie** (`sector-tools.js`) : `setMode('draw')` sans `keep` désélectionne une voie déjà tracée ;
   `startDraw` et `startExtend` passent `keep`. Sans voie choisie, `addPoint` crée la voie (`newDrawnRoute`, numéro
   `nextNum`, `S.drawnNew`) dans la même étape d'historique que son pied ; `dropLonePoint` retire la voie avec son point

@@ -23,21 +23,26 @@ function visibleRoutes() {
 
 function renderList() {
   const vis = visibleRoutes(), q = S.filter.trim();
-  const canSort = !q && S.routes.length > 1;
-  el.list.replaceChildren(...vis.map(r => h('li', {
-    class: r.id === S.sel ? 'sel' : '', role: 'option', tabindex: 0, 'aria-selected': String(r.id === S.sel), 'data-id': r.id, title: r.description || '',
-    onclick: () => selectRoute(r.id),
-    onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); selectRoute(r.id); } },
-  },
-    canSort ? sortHandle('la voie ' + (r.num || r.name || '')) : null,
-    h('span', { class: 'pill', style: { background: r.color, color: r.text } }, r.num),
-    h('span', { class: 'nm' }, r.name || '(sans nom)'),
-    warned(r) ? warnSign() : null,
-    lineTag(r),
-    r.status === 'project' ? h('span', { class: 'tag', title: 'projet' }, 'projet') : null,
-    r.status === 'closed' ? h('span', { class: 'tag', title: 'fermée' }, 'fermée') : null,
-    h('span', { class: 'gr' }, effGrade(r) || ''))));
-  el.listDnD = canSort;
+  if (S.quick) renderQuick(vis);
+  else {
+    delete el.list.dataset.quick;
+    el.list.setAttribute('role', 'listbox');
+    const canSort = !q && S.routes.length > 1;
+    el.list.replaceChildren(...vis.map(r => h('li', {
+      class: r.id === S.sel ? 'sel' : '', role: 'option', tabindex: 0, 'aria-selected': String(r.id === S.sel), 'data-id': r.id, title: r.description || '',
+      onclick: () => selectRoute(r.id),
+      onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); selectRoute(r.id); } },
+    },
+      canSort ? sortHandle('la voie ' + (r.num || r.name || '')) : null,
+      h('span', { class: 'pill', style: { background: r.color, color: r.text } }, r.num),
+      h('span', { class: 'nm' }, r.name || '(sans nom)'),
+      warned(r) ? warnSign() : null,
+      lineTag(r),
+      r.status === 'project' ? h('span', { class: 'tag', title: 'projet' }, 'projet') : null,
+      r.status === 'closed' ? h('span', { class: 'tag', title: 'fermée' }, 'fermée') : null,
+      h('span', { class: 'gr' }, effGrade(r) || ''))));
+    el.listDnD = canSort;
+  }
   el.count.hidden = !q;
   el.count.textContent = `${vis.length} voie${vis.length > 1 ? 's' : ''} sur ${S.routes.length}`;
   el.listEmpty.hidden = vis.length > 0;
@@ -45,11 +50,87 @@ function renderList() {
   syncRoutesView();
 }
 
-// liste ou fiche : une voie sélectionnée remplace la liste par sa fiche (« ← Toutes les voies » pour revenir)
+// ----- saisie rapide : nom et cotation de chaque voie directement dans la liste -----
+// Les lignes ne sont reconstruites que si les voies affichées changent (sinon une frappe perdrait le curseur) ; le reste
+// (pastille, sélection, valeurs modifiées ailleurs, cotation illisible) est mis à jour sur place. Entrée : même champ de la
+// voie suivante (Maj+Entrée : précédente) ; Entrée sur la dernière voie : nouvelle voie. Chaque champ est une étape d'annulation.
+function renderQuick(vis) {
+  el.listDnD = false;
+  el.list.setAttribute('role', 'list');
+  const key = vis.map(r => r.id).join(',');
+  if (el.list.dataset.quick !== key) {
+    el.list.dataset.quick = key;
+    el.list.replaceChildren(...vis.map(quickRow));
+  }
+  for (const li of el.list.children) {
+    const r = S.routes.find(x => String(x.id) === li.dataset.id);
+    if (!r) continue;
+    li.classList.toggle('sel', r.id === S.sel);
+    const pill = li.querySelector('.pill');
+    pill.textContent = r.num; pill.style.background = r.color; pill.style.color = r.text;
+    const nm = li.querySelector('.qname'), gr = li.querySelector('.qgrade');
+    if (document.activeElement !== nm && nm.value !== r.name) nm.value = r.name;
+    if (document.activeElement !== gr && gr.value !== r.grade) gr.value = r.grade;
+    nm.setAttribute('aria-label', 'Nom de la voie ' + r.num); gr.setAttribute('aria-label', 'Cotation de la voie ' + r.num);
+    const bad = gradeState(r.grade) === 'bad';
+    gr.classList.toggle('bad', bad);
+    gr.title = bad ? 'Cotation illisible : elle ne sera pas enregistrée tant qu\'elle n\'est pas corrigée.' : '';
+    const tag = lineTag(r), old = li.querySelector('.tag');
+    if (old) old.remove();
+    if (tag) li.append(tag);
+  }
+}
+
+function quickRow(r) {
+  const nm = h('input', { type: 'text', class: 'qname', value: r.name, autocomplete: 'off', placeholder: 'nom',
+    oninput: ev => field(() => { r.name = ev.target.value; }) });
+  const gr = h('input', { type: 'text', class: 'qgrade', value: r.grade, autocomplete: 'off', placeholder: 'cot.', oninput: ev => quickGrade(r, ev.target) });
+  const li = h('li', { 'data-id': r.id, onkeydown: quickKey },
+    h('span', { class: 'pill', style: { background: r.color, color: r.text }, onclick: () => nm.focus() }, r.num), nm, gr);
+  li.addEventListener('focusin', () => quickFocus(r)); // pas de propriété onfocusin dans Chromium
+  return li;
+}
+
+async function quickGrade(r, inp) {
+  field(() => { r.grade = inp.value.trim(); applyGrade(r); });
+  const asked = r.grade;
+  try {
+    await fetchGrade(asked);
+    if (r.grade !== asked) return; // saisie plus récente
+    applyGrade(r); renderList(); renderSvg(); updateStatus();
+  } catch (e) { /* ignoré */ }
+}
+
+// la voie dont on remplit la ligne est la voie choisie : son tracé ressort sur la photo
+function quickFocus(r) { if (S.sel !== r.id && S.routes.includes(r)) selectRoute(r.id); }
+
+const quickInput = (id, col) => el.list.querySelector(`li[data-id="${id}"] ${col || '.qname'}`);
+
+function quickKey(ev) {
+  if (ev.key !== 'Enter' || !ev.target.matches('input')) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const col = ev.target.classList.contains('qgrade') ? '.qgrade' : '.qname';
+  const li = ev.target.closest('li'), nx = ev.shiftKey ? li.previousElementSibling : li.nextElementSibling;
+  if (nx) { const i = nx.querySelector(col); i.focus(); i.select(); return; }
+  if (ev.shiftKey || S.filter.trim()) return;
+  addRoute(); // après la dernière voie : numéro suivant ; addRoute place le curseur sur son nom
+}
+
+function toggleQuick() {
+  S.quick = !S.quick; pref('quick', S.quick);
+  el.quickBtn.setAttribute('aria-pressed', String(S.quick));
+  renderList(); renderForm();
+  if (!S.quick) return;
+  const i = quickInput(S.sel != null ? S.sel : (visibleRoutes()[0] || {}).id);
+  if (i) { i.focus(); i.select(); }
+}
+
+// liste ou fiche : une voie sélectionnée remplace la liste par sa fiche (« ← Toutes les voies » pour revenir) ;
+// en saisie rapide, la liste reste
 function syncRoutesView() {
-  const r = selRoute();
-  el.listView.hidden = !!r; el.detailView.hidden = !r;
-  if (!r) return;
+  const r = selRoute(), detail = !!r && !S.quick;
+  el.listView.hidden = detail; el.detailView.hidden = !detail;
+  if (!detail) return;
   el.dPill.textContent = r.num; el.dPill.style.background = r.color; el.dPill.style.color = r.text;
   el.dName.textContent = r.name || '(sans nom)';
 }
@@ -76,10 +157,12 @@ function renderForm() {
   syncRoutesView();
   // défilement de l'onglet : en haut pour une nouvelle fiche, à sa place en revenant à la liste
   const panel = el.tabPanel.routes;
-  if (r && S.shownSel == null) S.listScroll = panel.scrollTop;
-  if (r && S.shownSel !== S.sel) panel.scrollTop = 0;
-  if (!r && S.shownSel != null) panel.scrollTop = S.listScroll || 0;
-  S.shownSel = r ? S.sel : null;
+  if (!S.quick) { // saisie rapide : la liste reste affichée, son défilement ne bouge pas
+    if (r && S.shownSel == null) S.listScroll = panel.scrollTop;
+    if (r && S.shownSel !== S.sel) panel.scrollTop = 0;
+    if (!r && S.shownSel != null) panel.scrollTop = S.listScroll || 0;
+  }
+  S.shownSel = r && !S.quick ? S.sel : null;
   if (!r) { el.form.replaceChildren(); return; }
   const bind = (prop, conv) => ev => field(() => { r[prop] = conv ? conv(ev.target.value) : ev.target.value; });
   let numBefore = r.num;
