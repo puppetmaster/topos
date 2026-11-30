@@ -363,6 +363,52 @@ try {
   await P.goto(BASE + '/edit');
   await P.waitFor(`location.pathname!=='/edit' && !!document.querySelector('#app .shell')`); await sleep(800);
   ok('topo autonome : /edit ouvre le topo, fil sans « Topos »', await P.ev(`location.pathname==='/edit/topo/${topo}' && ![...document.querySelectorAll('.crumbs a')].some(a=>a.getAttribute('href')==='/edit')`));
+  // ----- 7. fiche de la voie en deux parties, onglet Secteur en deux groupes, cartes du site, fil d'Ariane sur téléphone -----
+  const loadSector = async hash => {
+    await P.goto(BASE + '/edit/site/demo/mur-echauffement' + (hash || ''));
+    await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1200);
+  };
+  await P.goto(BASE + '/edit/site/demo/mur-echauffement');
+  await P.ev(`localStorage.removeItem('topo.edit.onphoto')`);
+  await loadSector('#voie-2');
+  ok('fiche : données dans la fiche (statut, longueur, interdiction), sans repli', await P.ev(`['#f-status','#f-length','#f-warning'].every(q => { const e = document.querySelector('#detailview ' + q); return !!e && !e.closest('details'); })`));
+  ok('fiche : plus de « Plus d\'options »', await P.ev(`!document.querySelector('#f-more')`));
+  ok('fiche : « Sur la photo » replié, sans contenu construit', await P.ev(`(() => { const d = document.querySelector('#f-onphoto'); return !!d && !d.open && !document.querySelector('#f-nameon'); })()`));
+  await P.click('#f-onphoto > summary'); await sleep(300);
+  ok('« Sur la photo » : nom le long du tracé, côté, position, taille', await P.ev(`['#f-nameon','#f-nameside','#f-nameat','#f-namesize','#f-namesizer'].every(q => !!document.querySelector('#f-onphoto ' + q))`));
+  ok('« Sur la photo » : état mémorisé', await P.ev(`localStorage.getItem('topo.edit.onphoto')==='1'`));
+  await loadSector('#voie-2');
+  ok('« Sur la photo » : rouvert au rechargement', await P.ev(`document.querySelector('#f-onphoto').open && !!document.querySelector('#f-nameon')`));
+  await P.click('#f-onphoto > summary'); await sleep(200);
+  ok('« Sur la photo » : refermé, état oublié', await P.ev(`!document.querySelector('#f-onphoto').open && localStorage.getItem('topo.edit.onphoto')==='0'`));
+  // onglet Secteur : groupes Photos et PDF, image de référence rangée dans « Plus d'options »
+  await P.click('#tab-sector'); await sleep(300);
+  ok('onglet Secteur : groupe Photos (vignettes, réglages, affichage sur la photo)', await P.ev(`(() => { const g = document.querySelector('#grp-photos'); return !!g && !!g.querySelector('#f-photo-add') && !!g.querySelector('.photoopts') && !!g.querySelector('#sec-display') && !!g.querySelector('#f-ts-label, #f-ts-num, [id^="f-ts-"]'); })()`));
+  ok('onglet Secteur : groupe PDF (mise en page, illustrations)', await P.ev(`(() => { const g = document.querySelector('#grp-pdf'); return !!g && !!g.querySelector('#f-pdf-layout') && !!g.querySelector('#sec-ill') && !g.querySelector('#sec-display'); })()`));
+  ok('onglet Secteur : image de référence dans « Plus d\'options »', await P.ev(`(() => { const m = document.querySelector('#sec-more'); return !!m && !!m.querySelector('#sec-ref') && !!m.querySelector('#f-swarn') && !!m.querySelector('#sec-up') && !document.querySelector('#grp-photos #sec-ref, #grp-pdf #sec-ref'); })()`));
+  ok('onglet Secteur : nom, approche, orientation, description en tête', await P.ev(`(() => { const p = document.querySelector('#tp-sector'); const g = document.querySelector('#grp-photos'); return ['#f-sname','#f-approach','#f-orientation','#f-sdesc'].every(q => { const e = p.querySelector(q); return !!e && !!(e.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING); }); })()`));
+  ok('onglet Secteur : compteur des photos sur le groupe', await P.ev(`el.secCount.photos.textContent===String(S.photos.length)`));
+  // page du site : « Tracer (k) » ouvre le secteur sur la première voie sans tracé
+  await P.ev(`AS.flush()`); await sleep(800);
+  fs.appendFileSync(sector, '  - num: "7"\n    name: Sans tracé\n    grade: 5a\n');
+  await P.goto(BASE + '/edit/site/demo');
+  await P.waitFor(`!!document.querySelector('.cardwrap[data-slug="mur-echauffement"]')`); await sleep(600);
+  const trace = await P.ev(`(async () => { const a = document.querySelector('.cardwrap[data-slug="mur-echauffement"] a.f-trace'); const s = (await (await fetch('/api/topo')).json()).sectors.find(x => x.slug === 'mur-echauffement'); return a ? JSON.stringify([a.textContent, a.getAttribute('href'), 'Tracer (' + (s.routes - s.drawn) + ')']) : null; })()`);
+  ok('site : « Tracer (k) » vers la première voie sans tracé', trace !== null && JSON.parse(trace)[0] === JSON.parse(trace)[2] && JSON.parse(trace)[1].endsWith('/mur-echauffement#voie-7'), String(trace));
+  ok('site : pas de « Tracer » sur un secteur entièrement tracé', await P.ev(`!document.querySelector('.cardwrap[data-slug="pilier-vigie"] .f-trace')`));
+  ok('site : cartes plus grandes', await P.ev(`document.querySelector('.cardwrap').getBoundingClientRect().width >= 280`));
+  await P.click('.cardwrap[data-slug="mur-echauffement"] a.f-trace');
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1200);
+  ok('« Tracer » : le secteur s\'ouvre sur la voie 7', await P.ev(`!!selRoute() && selRoute().num==='7' && !document.querySelector('#detailview').hidden`));
+  // téléphone : le nom du secteur du fil d'Ariane reste lisible, sans débordement horizontal
+  await P.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
+  await P.goto(BASE + '/edit/site/demo/mur-echauffement');
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1200);
+  const crumb = await P.ev(`(() => { const s = document.querySelector('.crumb select'); const r = s.getBoundingClientRect(); const cv = document.createElement('canvas').getContext('2d'); cv.font = getComputedStyle(s).font; return JSON.stringify({ sw: document.documentElement.scrollWidth, iw: innerWidth, right: r.right, room: r.width - 40, need: cv.measureText(s.options[s.selectedIndex].textContent).width }); })()`);
+  const cr = JSON.parse(crumb);
+  ok('téléphone : pas de débordement horizontal', cr.sw === cr.iw, crumb);
+  ok('téléphone : nom du secteur entier dans le fil d\'Ariane', cr.right <= cr.iw && cr.need <= cr.room, crumb);
+  await P.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
   ok('parcours : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
   if (process.env.SHOW_YAML) console.log('----- YAML -----\n' + yaml);
 } catch (e) {

@@ -1413,7 +1413,10 @@ Principe : rien n'est supprimé, le rare est rangé (repliés, menus). Fichiers 
   point que dans `draw` (`addPoint(ev, shift, draw)` ; double-clic détecté par `S.lastAdd`, sans doublon ; clic sur le
   dernier point = Terminer). En `select`, `Maj`+clic insère (`insertOnCurve` / segment le plus proche). Un tracé à un seul
   point est « en cours » : retiré en quittant `draw`, et jamais envoyé au serveur (voir `snapshot`). Fiche : `renderForm`
-  (courte) ; le contenu de « Plus d'options » n'est construit qu'à l'ouverture. Menus : `kebab(label, items, {text, id})`
+  en deux parties : données de la voie dans la fiche, rendu sur la photo dans « Sur la photo » (`#f-onphoto`, `S.onphoto` /
+  `pref('onphoto')`, présent seulement avec un tracé ; son contenu n'est construit qu'à l'ouverture). Onglet Secteur : groupes
+  `group()` Photos (`#grp-photos`) et PDF (`#grp-pdf`), « Image de référence » dans « Plus d'options » (`showTab('ref')` ouvre
+  les sections parentes). Page d'un site : `first_untraced` (`/api/topo`, numéro de la première voie sans tracé) alimente « Tracer (k) ». Menus : `kebab(label, items, {text, id})`
   (positionnés en `fixed`, éléments cochables, icônes).
 - **Moteur d'enregistrement** (`Autosave.create({ snapshot, saved, send, onState, onConflict, readOnly })`). La page fournit
   `snapshot()` → `{ key, body, problems }` : `body` est ce qui serait écrit, les parties invalides y gardent leur dernière

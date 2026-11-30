@@ -183,8 +183,8 @@ function applyGrade(r) {
 }
 
 
-// fiche courte : numéro, nom, cotation, ouvreurs, description (et l'interdiction si elle est remplie) ;
-// le reste est rangé sous « Plus d'options » (replié, état mémorisé) ; les actions sur le tracé sont dans la barre de la voie, sur la photo
+// fiche en deux parties : les données de la voie (numéro, nom, cotation, ouvreurs, description, statut, longueur,
+// interdiction) et, repliée (état mémorisé), « Sur la photo » (rendu du nom, relais) ; les actions sur le tracé sont dans la barre de la voie, sur la photo
 function renderForm() {
   const r = selRoute();
   syncRoutesView();
@@ -225,22 +225,25 @@ function renderForm() {
     h('label', { class: 'warnfield' }, 'Interdiction / avertissement', h('input', { type: 'text', id: 'f-warning', maxlength: WARN_MAX, value: r.warning || '', placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-warning-note', oninput: bind('warning') })),
     h('p', { class: 'note', id: 'f-warning-note' }, WARN_HELP + (S.warning || S.siteWarning ? ' Le secteur ou le site a déjà un avertissement : cette voie le porte aussi.' : '')),
   ];
-  const hasWarn = !!(r.warning || '').trim();
   const ln = r.line, n = ln ? ln.points.length : 0;
-  // le contenu du repliable n'est construit que lorsqu'on l'ouvre : rien de caché ne reste dans la page
-  const moreBody = () => [
+  // données de la voie : statut et longueur, puis l'interdiction (dans la fiche, sans repli)
+  const dataRows = () => [
     h('div', { class: 'row2' },
       h('label', null, 'Statut', h('select', { id: 'f-status', onchange: bind('status') },
         [['', 'normale'], ['project', 'projet'], ['closed', 'fermée']].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))),
       h('label', null, 'Longueur (m)', h('input', { type: 'number', id: 'f-length', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }))),
-    ...(hasWarn ? [] : warnField()),
-    r.line ? nameControls(r) : null,
-    r.line ? (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })) : null].filter(Boolean);
-  const more = h('details', { class: 'more', id: 'f-more', open: S.more || null, ontoggle: ev => {
-    S.more = ev.target.open; pref('more', S.more);
-    if (S.more && ev.target.children.length < 2) { ev.target.append(...moreBody()); syncBelayBox(); }
-  } }, h('summary', null, 'Plus d\'options'));
-  if (S.more) more.append(...moreBody());
+    ...warnField()];
+  // rendu sur la photo (nom le long du tracé, relais) : repliable, seulement avec un tracé ; son contenu n'est construit
+  // qu'à l'ouverture : rien de caché ne reste dans la page
+  const onphotoBody = () => [nameControls(r), (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true }))];
+  let onphoto = null;
+  if (r.line) {
+    onphoto = h('details', { class: 'more', id: 'f-onphoto', open: S.onphoto || null, ontoggle: ev => {
+      S.onphoto = ev.target.open; pref('onphoto', S.onphoto);
+      if (S.onphoto && ev.target.children.length < 2) { ev.target.append(...onphotoBody()); syncBelayBox(); }
+    } }, h('summary', null, 'Sur la photo'));
+    if (S.onphoto) onphoto.append(...onphotoBody());
+  } else el.belayBox = null;
   const nameIn = h('input', { type: 'text', value: r.name, id: 'f-name', oninput: bind('name'), onkeydown: ev => {
     if (ev.key === 'Enter' && !r.line) { ev.preventDefault(); const b = $('#f-draw-route'); if (b) b.focus(); }
   } });
@@ -256,11 +259,12 @@ function renderForm() {
     gradeErr,
     el.calc = h('p', { class: 'note calc', id: 'f-calc', hidden: true }),
     h('label', null, 'Description', h('textarea', { rows: 2, id: 'f-desc', value: r.description, oninput: bind('description') })),
-    ...(hasWarn ? warnField() : []),
+    // « Tracer cette voie » juste sous la description : l'étape suivante d'une voie neuve reste en vue
     n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé de cette voie' : 'Tracer cette voie'),
       h('span', { class: 'note' }, n ? 'Un seul point posé pour l\'instant.' : 'Cliquez ensuite sur la photo, du pied au sommet.')) : null,
+    ...dataRows(),
     bigwall(r),
-    more].filter(Boolean));
+    onphoto].filter(Boolean));
   syncBelayBox(); syncCalc();
 }
 

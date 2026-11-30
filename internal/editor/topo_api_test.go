@@ -399,3 +399,43 @@ func TestGradingImpactAndLicenseAPI(t *testing.T) {
 		t.Errorf("licence : %s", w.Body)
 	}
 }
+
+// first_untraced : numéro de la première voie sans tracé complet (bouton « Tracer » de la page du site)
+func TestTopoAPIFirstUntraced(t *testing.T) {
+	s, dir := newTestServer(t)
+	y := "name: A\nphotos:\n  - id: main\n    file: ../images/p.jpg\nroutes:\n" +
+		"  - num: \"1\"\n    name: Tracée\n    line: { photo: main, points: [[0.1, 0.9], [0.2, 0.1]] }\n" +
+		"  - num: \"2\"\n    name: Un point\n    line: { photo: main, points: [[0.3, 0.9]] }\n" +
+		"  - num: \"3\"\n    name: Sans tracé\n"
+	if err := os.WriteFile(filepath.Join(dir, "sectors", "01-a.yaml"), []byte(y), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	get := func() (int, string) {
+		w := do(s, "GET", "/api/topo", nil, "")
+		if w.Code != 200 {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		var tp struct {
+			Sectors []struct {
+				Drawn         int
+				FirstUntraced string `json:"first_untraced"`
+			}
+		}
+		jsonOf(t, w, &tp)
+		if len(tp.Sectors) != 1 {
+			t.Fatalf("secteurs = %+v", tp.Sectors)
+		}
+		return tp.Sectors[0].Drawn, tp.Sectors[0].FirstUntraced
+	}
+	if d, f := get(); d != 1 || f != "2" {
+		t.Fatalf("drawn = %d, first_untraced = %q ; attendu 1 et \"2\"", d, f)
+	}
+	y = "name: A\nphotos:\n  - id: main\n    file: ../images/p.jpg\nroutes:\n" +
+		"  - num: \"1\"\n    name: Tracée\n    line: { photo: main, points: [[0.1, 0.9], [0.2, 0.1]] }\n"
+	if err := os.WriteFile(filepath.Join(dir, "sectors", "01-a.yaml"), []byte(y), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, f := get(); f != "" {
+		t.Errorf("tout est tracé : first_untraced = %q ; attendu vide", f)
+	}
+}
