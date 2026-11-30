@@ -15,53 +15,91 @@ function syncMode() {
   updateHint();
 }
 
-// Un seul point posé est un tracé en cours : quand on quitte l'outil Tracer, il est retiré (annulable)
+// Un seul point posé est un tracé en cours : quand on quitte l'outil Tracer, il est retiré (annulable) ; une voie
+// créée par ce tracé (S.drawnNew) disparaît avec lui.
 function dropLonePoint() {
   const r = selRoute();
   if (S.mode !== 'draw' || !r || !r.line || r.line.points.length !== 1) return;
-  pushHistory(); r.line = null; S.selPt = null; renderForm(); renderList();
+  pushHistory();
+  if (r.id === S.drawnNew) { S.routes = S.routes.filter(x => x !== r); S.sel = null; S.drawnNew = null; }
+  else r.line = null;
+  S.selPt = null; renderForm(); renderList();
 }
 
-function setMode(m) {
+// keep : garder la voie choisie (« Tracer cette voie », « Prolonger »). Sinon l'outil Tracer part d'une voie neuve
+// quand la voie choisie est déjà tracée : un clic sur la photo ne prolonge jamais par surprise la voie précédente.
+function setMode(m, keep) {
   if (m === S.mode) { if (m !== 'select') setMode('select'); return; }
   closeTool();
   dropLonePoint();
   if (S.mode === 'annot' && AN) { AN.finish(); AN.reset(); }
+  S.drawnNew = null;
+  const r = selRoute();
+  if (m === 'draw' && !keep && r && r.line && r.line.points.length >= 2) { S.sel = null; S.selPt = null; S.selPts = []; renderList(); }
   S.mode = m; S.magnet = null; S.hoverPt = null; S.insHover = null; S.lastAdd = null; S.extendEnd = null;
   if (S.align || S.calib) { S.align = false; S.calib = null; refChanged(); }
   syncMode(); renderSvg(); renderForm(); syncGuide();
-  if (m === 'draw' && !selRoute()) askRoute();
-}
-
-// « Quelle voie ? » : l'outil Tracer a besoin d'une voie ; on propose celles qui n'ont pas de tracé, ou une nouvelle
-async function askRoute() {
-  const free = S.routes.filter(r => !r.line || r.line.points.length < 2);
-  const r = await dialog({
-    title: 'Quelle voie voulez-vous tracer ?', confirm: 'Nouvelle voie',
-    body: ctl => [free.length
-      ? h('ul', { class: 'choicelist routepick' }, free.map(x => h('li', null, h('button', { class: 'btn', type: 'button', 'data-pick': x.id, onclick: () => ctl.close({ id: x.id }) },
-        h('span', { class: 'pill', style: { background: x.color, color: x.text } }, x.num), h('span', { class: 'nm' }, x.name || '(sans nom)')))))
-      : h('p', { class: 'note' }, S.routes.length ? 'Toutes les voies ont déjà un tracé.' : 'Il n\'y a pas encore de voie dans ce secteur.')],
-  });
-  if (S.mode !== 'draw') return;
-  if (!r) { setMode('select'); return; }
-  if (r.id != null) { selectRoute(r.id); return; }
-  addRoute(true);
 }
 
 function startDraw(r) {
   if (r && S.sel !== r.id) selectRoute(r.id);
-  if (S.mode !== 'draw') setMode('draw'); else syncMode();
+  if (S.mode !== 'draw') setMode('draw', true); else syncMode();
   el.stage.focus && el.stage.focus();
 }
 
+// Outil Tracer sans voie choisie : le premier clic crée la voie (numéro suivant), dans la même étape d'annulation
+// que son premier point. Son nom se saisit à la fin du tracé.
+function newDrawnRoute() {
+  const nr = { id: uid++, num: nextNum(), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, line: null };
+  applyGrade(nr);
+  S.routes.push(nr);
+  selectRoute(nr.id);
+  S.drawnNew = nr.id;
+  return nr;
+}
+
+// Numéro « à sa place » d'une voie tracée : si les autres voies de la photo sont numérotées dans l'ordre de leur pied
+// (de gauche à droite, ou de droite à gauche), le numéro de la première voie qui la suit dans ce sens ; elle et les
+// suivantes se décalent (Renum.planMove). null : pas d'ordre net, voie déjà à sa place, ou doublon.
+function placeNum(r) {
+  const p = Renum.parse(r.num);
+  if (!p || p.suffix || !r.line || !r.line.points.length) return null;
+  const foot = r.line.points[0][0];
+  const others = [];
+  for (const x of S.routes) {
+    const q = x !== r && x.line && x.line.photo === r.line.photo && x.line.points.length ? Renum.parse(x.num) : null;
+    if (q && !q.suffix) others.push({ x: x.line.points[0][0], b: q.base });
+  }
+  if (others.length < 2) return null;
+  others.sort((a, b) => a.b - b.b);
+  let inc = true, dec = true;
+  for (let i = 1; i < others.length; i++) { if (others[i].x < others[i - 1].x) inc = false; if (others[i].x > others[i - 1].x) dec = false; }
+  if (inc === dec) return null;
+  const next = others.find(o => (inc ? o.x > foot : o.x < foot));
+  if (!next || next.b >= p.base) return null;
+  const num = String(next.b), changes = Renum.planMove(S.routes, r.id, r.num, num);
+  return changes ? { num, changes } : null;
+}
+
 // Terminer : au moins 2 points ; sinon on reste dans l'outil. force (Échap) : le point seul est retiré.
+// Voie créée par le tracé : son nom est prêt à être saisi, et un numéro « à sa place » est proposé.
 function finishDraw(force) {
   const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
   if (S.mode !== 'draw') return;
   if (n === 1 && !force) { toast('Posez au moins 2 points : le pied, puis le sommet.', 'warn'); return; }
+  const fresh = n >= 2 && r.id === S.drawnNew;
   setMode('select');
-  if (n >= 2) toast('Tracé terminé');
+  if (!fresh) { if (n >= 2) toast('Tracé terminé'); return; }
+  const inp = $('#f-name'); if (inp) { inp.focus(); inp.select(); }
+  const sug = placeNum(r);
+  toast(`Voie ${r.num} créée : donnez-lui un nom.`, '', !sug ? null : { label: `Numéroter ${sug.num} (à sa place)`, onclick: () => {
+    const s2 = S.routes.includes(r) ? placeNum(r) : null;
+    if (!s2) return toast('Le numéro de cette voie n\'est plus à changer.', 'warn');
+    const avant = r.num;
+    pushHistory(); S.typing = false; // une étape à part : Ctrl+Z rend les numéros, le tracé reste
+    applyNums(s2.changes); r.num = s2.num; refreshNums();
+    toast(withCheck(`Voie ${avant} passée en ${r.num} : ${Renum.describe(s2.changes)} (Ctrl+Z pour revenir).`, s2.changes));
+  } });
 }
 
 function restartLine() {
@@ -325,17 +363,19 @@ function startExtend(end) {
   const r = selRoute(), l = r && r.line;
   if (!l || l.points.length < 2) return;
   if (end === 'foot' && footLocked(r)) return toast(footLockedMsg(r), 'warn');
-  if (S.mode !== 'draw') setMode('draw');
+  if (S.mode !== 'draw') setMode('draw', true);
   S.extendEnd = end;
   syncMode(); renderSvg();
   toast(end === 'foot' ? 'Cliquez pour prolonger le tracé vers le bas (depuis le pied)' : 'Cliquez pour prolonger le tracé vers le haut (depuis le sommet)');
 }
 
 async function addPoint(ev, shift, draw) {
-  const r = selRoute();
-  if (!r) return toast('Sélectionnez d\'abord une voie');
+  let r = selRoute();
+  if (!r && !draw) return toast('Sélectionnez d\'abord une voie');
   const [x, y] = toNorm(ev);
   if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  const created = !r;
+  if (created) { pushHistory(); r = newDrawnRoute(); } // Tracer sans voie : le clic crée la voie
   const l = r.line;
   if (l && l.points.length && l.photo !== S.photoId) return toast('Le tracé de cette voie est sur une autre photo', 'warn');
   const end = draw && l && l.points.length >= 2 ? drawEnd(l, [x, y]) : 'top';
@@ -351,7 +391,7 @@ async function addPoint(ev, shift, draw) {
     if (hit && hit.dist * S.view.s <= SNAP_PX) { insertOnCurve(r, segs, hit); return hit; }
   }
   if (end === 'foot' && footLocked(r)) return toast(footLockedMsg(r), 'warn');
-  pushHistory();
+  if (!created) pushHistory();
   const hadLine = !!r.line;
   const line = ensureLine(r);
   line.photo = S.photoId;

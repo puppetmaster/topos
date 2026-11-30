@@ -387,7 +387,7 @@ const HELP_ESSENTIAL_PAGE = [
 const HELP_SECTOR = [
   ['Outils', [
     ['S · T · R · E', 'outil Sélection (par défaut) · Tracer · Relais · Gomme ; la photo ne reçoit un point que dans l\'outil Tracer'],
-    ['Tracer', 'clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable)'],
+    ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable)'],
     ['Prolonger depuis le pied / le sommet', 'sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton de la barre de la voie passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : choisir « Aucun » dans Départ commun'],
     ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
     ['Gomme', 'clic sur un point : le retirer (une voie garde au moins 2 points ; pour tout effacer : ⋯ de la barre de la voie)'],

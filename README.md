@@ -126,13 +126,17 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
     (défaut) : clic sur une voie (tracé, pastille, nom) = la choisir ; glisser un point, une pastille, une cotation, un nom ou
     une poignée = le déplacer ; glisser le fond = déplacer la vue ; clic dans le vide = désélectionner (les points d'abord) ;
     **jamais d'ajout de point par un clic** (raccourcis conservés : `Maj`+clic insère un point, clic droit / `Suppr` retire,
-    `N`, `B`, `M`, `Alt`, `Ctrl`…). *Tracer* : il faut une voie (sinon « Quelle voie ? » : celles sans tracé, ou une nouvelle) ;
+    `N`, `B`, `M`, `Alt`, `Ctrl`…). *Tracer* : **crée la voie** : sans voie choisie (ou si la voie choisie est déjà tracée,
+    le bouton et `T` repartent d'une voie neuve), le premier clic crée une voie au numéro suivant (une seule étape d'annulation
+    avec son pied) ; pour tracer une voie existante sans tracé, la choisir dans la liste (ou « Tracer cette voie » de sa fiche) ;
     clics du pied au sommet avec trait provisoire jusqu'au pointeur ; **Terminer** (bouton, `Entrée`, `Échap`, double-clic ou
-    clic sur le dernier point ; un point seul est retiré) ; sur un tracé existant, clic sur le trait = insérer un point sans
+    clic sur le dernier point ; un point seul est retiré, et la voie qu'il avait créée aussi). Une voie créée en traçant a
+    son nom sélectionné, prêt à être saisi ; si les autres voies de la photo sont numérotées dans l'ordre de leur pied (de gauche
+    à droite ou l'inverse), un message propose « Numéroter N (à sa place) » (les suivantes se décalent, `Ctrl+Z` le défait) ; sur un tracé existant, clic sur le trait = insérer un point sans
     déformer, clic au-delà d'un bout = **prolonger** le bout le plus proche du clic, le sommet ou le **pied** (le trait provisoire part du bout qui recevra le point ; l'aimant joue aux deux bouts), **Recommencer le tracé** (annulable). Voie avec départ commun : le pied est fixé au relais de la référence, il ne se prolonge pas (message ; « Aucun » dans Départ commun pour la détacher), le sommet oui. *Relais* : clic sur un point = relais oui/non
     (type choisi dans la barre, icône + nom), clic sur le trait = nouveau point relais. *Gomme* : clic sur un point = le
     retirer (une voie garde au moins 2 points ; effacer tout le tracé est dans le ⋯ de la barre de la voie).
-  - **Voies** : liste filtrable (`/`, `Entrée`), bouton unique **+ Voie** (numéro suivant, curseur sur le nom, puis « Tracer
+  - **Voies** : liste filtrable (`/`, `Entrée`), bouton unique **+ Voie** (ou directement l'outil Tracer, voir plus haut ; numéro suivant, curseur sur le nom, puis « Tracer
     cette voie » en évidence). La **fiche** est courte : numéro, nom, cotation, ouvreur(s), description (et l'interdiction si
     elle est remplie), « ← Toutes les voies » et ⋯ (monter, descendre, supprimer). **Plus d'options** (replié, état mémorisé) :
     statut, longueur, interdiction, nom le long du tracé.

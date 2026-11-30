@@ -155,7 +155,6 @@ const endPointer = ev => {
   switch (S.mode) {
     case 'draw': {
       if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
-      if (S.sel == null) { askRoute(); return; }
       addPoint(d.ev, false, true).then(res => { if (res === 'dbl') finishDraw(); });
       return;
     }

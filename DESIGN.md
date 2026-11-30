@@ -589,6 +589,12 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
   `out` ; premier : `out` ; dernier : `in`) : une poignée manquante est complétée (opposée de l'autre côté, longueur égale
   pour `symmetric`, tiers de la distance au voisin pour `smooth`, à défaut tangente du voisinage). Moins de deux
   points : plus de nœud. Clic en fin de tracé, Maj+clic, insertion sur la courbe, clic droit, Suppr passent tous par là.
+- **Tracer crée la voie** (`sector-tools.js`) : `setMode('draw')` sans `keep` désélectionne une voie déjà tracée ;
+  `startDraw` et `startExtend` passent `keep`. Sans voie choisie, `addPoint` crée la voie (`newDrawnRoute`, numéro
+  `nextNum`, `S.drawnNew`) dans la même étape d'historique que son pied ; `dropLonePoint` retire la voie avec son point
+  seul. `finishDraw` sélectionne le nom et propose `placeNum` : si les bases (sans suffixe) des autres voies de la photo
+  suivent l'ordre des x de leur pied (croissant ou décroissant, strict), la base de la première voie qui suit le nouveau
+  pied dans ce sens, appliquée par `Renum.planMove` en une étape d'historique à part.
 - **Prolonger par le pied** (`pts.js`, `addPoint` dans `sector-tools.js`) : l'outil Tracer prolonge le bout le plus proche du
   clic en pixels (`PointMath.nearestEnd`, égalité : sommet) ; `S.extendEnd` ('foot' | 'top', posé par le bouton « Prolonger
   depuis le pied / le sommet » de la barre de la voie, quand le premier ou le dernier nœud est seul sélectionné, remis à
