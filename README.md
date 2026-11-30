@@ -710,9 +710,10 @@ Menu **Aperçu › Publier le site…** (éditeur et application de bureau) :
   publish: {git: https://github.com/moi/mon-topo.git, pdf: true}   # branch: gh-pages par défaut
   ```
 - **« Publier maintenant »** construit le site à neuf (et le PDF), comme `topo build --site-pdf`. Il le pousse ensuite
-  sur la branche choisie, d'une identité neutre : le contenu de cette branche est remplacé par le site, mais son
-  historique est conservé (le commit distant en devient le parent, jamais de `push -f`) et ses fichiers que le site ne
-  produit pas sont repris (`CNAME` : domaine personnalisé). Mêmes garde-fous que `task publish:pages` : le dépôt est
+  par un nouveau commit sur la branche choisie, d'une identité neutre : la branche ne contient ensuite que le site (les
+  fichiers qu'il ne produit plus en disparaissent), mais son historique est conservé (le commit distant en devient le
+  parent, jamais de `push -f` ; seule la différence est envoyée) et ses fichiers que le site ne produit pas sont repris
+  (`CNAME` : domaine personnalisé). Mêmes garde-fous que `task publish:pages` : le dépôt est
   d'abord lu (une branche existante mais injoignable refuse la publication), aucun fichier caché ni lien symbolique,
   fichiers de moins de 100 Mo, `.nojekyll` ajouté. La fenêtre montre l'étape en cours, puis le résultat et le lien vers
   le site.
