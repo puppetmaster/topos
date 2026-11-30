@@ -141,20 +141,29 @@ function renderAll() {
 function updateHint() {
   const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
   el.toolbar.classList.toggle('mode', !!(S.align || S.calib));
-  let t;
+  let t, long = '';
   if (S.calib) t = CALIB_STEPS[S.calib.step] + ' — Échap : annuler';
   else if (S.align) t = 'Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter';
-  else if (S.mode === 'draw') t = !r ? 'Cliquez le pied d\'une nouvelle voie, puis montez vers le sommet (ou choisissez dans la liste une voie à tracer).' : !n ? `Voie ${r.num} : cliquez du pied de la voie vers le sommet.` : n === 1 ? 'Cliquez le point suivant, en montant vers le sommet.' : (S.extendEnd === 'foot' ? 'Prolonge le pied : cliquez plus bas (Échap : quitter).' : S.extendEnd === 'top' ? 'Prolonge le sommet : cliquez plus haut (Échap : quitter).' : 'Clic au-delà du sommet ou du pied : prolonger le bout le plus proche · sur le tracé : insérer · Entrée : terminer.');
-  else if (S.mode === 'belay') t = !r ? 'Cliquez le tracé d\'une voie pour la choisir, puis un de ses points.' : 'Cliquez un point : relais ou non. Cliquez le tracé : nouveau point relais.';
-  else if (S.mode === 'annot') {
-    const C = annotC(), a = C.sel != null ? photo().annotations[C.sel] : null;
-    t = C.draft != null ? 'Cliquez les points suivants · Entrée : terminer · Suppr : retirer le dernier point · Échap : terminer.'
-      : a ? 'Glissez l\'annotation ou ses points pour la déplacer · Suppr : la retirer · Échap : désélectionner.'
-      : (ANNOT_KINDS.find(k => k.id === C.kind) || ANNOT_KINDS[0]).tip[0].toUpperCase() + (ANNOT_KINDS.find(k => k.id === C.kind) || ANNOT_KINDS[0]).tip.slice(1) + ' · clic sur une annotation : la choisir.';
+  else if (S.mode === 'draw') {
+    t = !r ? 'Cliquez le pied d\'une nouvelle voie.' : !n ? `Voie ${r.num} : cliquez le pied.` : n === 1 ? 'Cliquez le point suivant, vers le sommet.'
+      : S.extendEnd === 'foot' ? 'Cliquez plus bas pour prolonger le pied.' : S.extendEnd === 'top' ? 'Cliquez plus haut pour prolonger le sommet.' : 'Cliquez pour prolonger · Entrée : terminer.';
+    long = !r ? 'Le premier clic crée la voie (ou choisissez dans la liste une voie à tracer), puis montez vers le sommet ; Entrée, double-clic ou « Terminer ».'
+      : n >= 2 && !S.extendEnd ? 'Clic au-delà du sommet ou du pied : prolonger le bout le plus proche · clic sur le tracé : insérer un point · Entrée, Échap ou « Terminer ».'
+      : S.extendEnd ? 'Échap : quitter.' : 'Du pied vers le sommet ; Entrée, double-clic ou « Terminer » ; Échap avec un seul point : le retirer.';
   }
-  else if (S.mode === 'erase') t = !r ? 'Cliquez le tracé d\'une voie pour la choisir, puis le point à retirer.' : 'Cliquez un point pour le retirer.';
-  else t = !r ? 'Cliquez sur une voie pour la choisir.' : S.selPts.length > 1 ? `${S.selPts.length} points choisis : glissez-les ensemble · Suppr : les retirer.` : 'Glissez un point pour le déplacer · Maj+clic sur le tracé : ajouter un point (aussi au milieu) · pied ou sommet choisi : « Prolonger ».';
-  el.toolHelp.textContent = t; el.toolHelp.title = t;
+  else if (S.mode === 'belay') { t = !r ? 'Cliquez une voie, puis un point.' : 'Cliquez un point : relais oui/non.'; long = 'Clic sur un point : relais ou non (type choisi dans la barre) · clic sur le tracé : nouveau point relais.'; }
+  else if (S.mode === 'annot') {
+    const C = annotC(), a = C.sel != null ? photo().annotations[C.sel] : null, kd = ANNOT_KINDS.find(k => k.id === C.kind) || ANNOT_KINDS[0];
+    t = C.draft != null ? 'Cliquez les points suivants · Entrée : terminer.' : a ? 'Glissez l\'annotation ou ses points.' : kd.tip[0].toUpperCase() + kd.tip.slice(1) + '.';
+    long = C.draft != null ? 'Entrée ou Échap : terminer · Suppr : retirer le dernier point.' : a ? 'Suppr : la retirer · Échap : désélectionner.' : 'Clic sur une annotation : la choisir.';
+  }
+  else if (S.mode === 'erase') { t = !r ? 'Cliquez une voie, puis un point.' : 'Cliquez un point pour le retirer.'; long = 'Une voie garde au moins 2 points ; pour tout effacer : ⋯ de la barre de la voie.'; }
+  else {
+    t = !r ? 'Cliquez une voie pour la choisir.' : S.selPts.length > 1 ? `${S.selPts.length} points : glissez-les ensemble.` : 'Glissez un point pour le déplacer.';
+    long = !r ? 'Clic sur un tracé, une pastille ou un nom · Tracer : nouvelle voie.' : S.selPts.length > 1 ? 'Suppr : les retirer · Échap : vider la sélection.'
+      : 'Maj+clic sur le tracé : ajouter un point · premier ou dernier point choisi : « Prolonger » dans la barre de la voie · Échap : désélectionner.';
+  }
+  el.toolHelp.textContent = t; el.toolHelp.title = long ? t + ' ' + long : t;
 }
 
 

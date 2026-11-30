@@ -85,10 +85,8 @@ function quickRow(r) {
   const nm = h('input', { type: 'text', class: 'qname', value: r.name, autocomplete: 'off', placeholder: 'nom',
     oninput: ev => field(() => { r.name = ev.target.value; }) });
   const gr = h('input', { type: 'text', class: 'qgrade', value: r.grade, autocomplete: 'off', placeholder: 'cot.', oninput: ev => quickGrade(r, ev.target) });
-  const li = h('li', { 'data-id': r.id, onkeydown: quickKey },
+  return h('li', { 'data-id': r.id, onkeydown: quickKey, onfocusin: () => quickFocus(r) },
     h('span', { class: 'pill', style: { background: r.color, color: r.text }, onclick: () => nm.focus() }, r.num), nm, gr);
-  li.addEventListener('focusin', () => quickFocus(r)); // pas de propriété onfocusin dans Chromium
-  return li;
 }
 
 async function quickGrade(r, inp) {

@@ -185,10 +185,30 @@ async function convertLibraryFlow() {
   }
 }
 
-// Explication affichée quand « + Topo » est désactivé (topo autonome).
-const standaloneNote = () => h('div', { class: 'standalonenote' },
-  h('p', null, h('strong', null, 'Ce dossier est un topo autonome.'), ' Il ne contient qu\'un topo, et ses sites ne sont partagés avec aucun autre. Pour créer d\'autres topos et partager des sites entre eux, convertissez-le en bibliothèque : le topo et ses sites sont copiés dans un nouveau dossier, sans rien modifier ici.'),
-  h('button', { class: 'btn', id: 'convert-lib', onclick: convertLibraryFlow }, 'Convertir en bibliothèque…'));
+// Explication affichée quand « + Topo » est désactivé (topo autonome). « Masquer » la réduit à une ligne (mémorisé dans
+// le navigateur, pour toutes les pages) ; « Pourquoi ? » la redéploie. La conversion reste à portée dans les deux cas.
+function standaloneNote() {
+  const box = h('div', { class: 'standalonenote' });
+  const set = v => { try { localStorage.setItem('topo.edit.standnote', v); } catch (e) { /* ignoré */ } };
+  const paint = focusSel => {
+    let compact = false;
+    try { compact = localStorage.getItem('topo.edit.standnote') === '0'; } catch (e) { /* stockage indisponible : déployée */ }
+    box.classList.toggle('compact', compact);
+    const convert = h('button', { class: compact ? 'btn sm' : 'btn', id: 'convert-lib', onclick: convertLibraryFlow }, 'Convertir en bibliothèque…');
+    box.replaceChildren(...(compact ? [
+      h('p', null, h('strong', null, 'Topo autonome'), ' : un seul topo, des sites qui ne sont pas partagés.'),
+      h('button', { class: 'btn sm', id: 'standalone-more', 'aria-expanded': 'false', onclick: () => { set('1'); paint('#standalone-hide'); } }, 'Pourquoi ?'),
+      convert,
+    ] : [
+      h('p', null, h('strong', null, 'Ce dossier est un topo autonome.'), ' Il ne contient qu\'un topo, et ses sites ne sont partagés avec aucun autre. Pour créer d\'autres topos et partager des sites entre eux, convertissez-le en bibliothèque : le topo et ses sites sont copiés dans un nouveau dossier, sans rien modifier ici.'),
+      h('div', { class: 'actions' }, convert,
+        h('button', { class: 'btn', id: 'standalone-hide', onclick: () => { set('0'); paint('#standalone-more'); } }, 'Masquer cette explication')),
+    ]));
+    const f = focusSel && box.querySelector(focusSel); if (f) f.focus();
+  };
+  paint();
+  return box;
+}
 
 // ---------------------------------------------------------------------------
 // Dialogues et actions : sites

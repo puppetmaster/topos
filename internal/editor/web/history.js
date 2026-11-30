@@ -13,11 +13,15 @@ async function histRefresh() {
   histPaint();
 }
 
+// horloge : seule visible quand l'en-tête est étroit (téléphone)
+const histIco = () => sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'aria-hidden': 'true', focusable: 'false' },
+  sv('circle', { cx: 8, cy: 8, r: 5.8 }), sv('path', { d: 'M8 4.8V8l2.2 1.6' }));
+
 function histPaint() {
   const b = HIST.btn;
   if (!b) return;
   const st = HIST.status, n = st && st.enabled ? st.changes.length : 0;
-  b.replaceChildren(...['Historique', n ? h('span', { class: 'histbadge', title: n + ' fichier(s) modifié(s) depuis la dernière version' }, String(n)) : null].filter(Boolean));
+  b.replaceChildren(...[histIco(), h('span', { class: 'lb' }, 'Historique'), n ? h('span', { class: 'histbadge', title: n + ' fichier(s) modifié(s) depuis la dernière version' }, String(n)) : null].filter(Boolean));
   b.title = !st ? 'Historique' : !st.enabled ? 'Historique désactivé : ' + st.reason
     : n ? n + ' modification(s) pas encore versionnée(s) — une version est créée automatiquement après quelques minutes de calme'
       : 'Tout est versionné' + (st.last ? ' (dernière version : ' + histDate(st.last.time) + ')' : '');
@@ -25,7 +29,7 @@ function histPaint() {
 
 // Bouton de l'en-tête (appHeader) : rafraîchi toutes les 20 s et au retour sur la page.
 function histButton() {
-  HIST.btn = h('button', { class: 'btn ib histbtn', type: 'button', onclick: () => histDialog() }, 'Historique');
+  HIST.btn = h('button', { class: 'btn ib histbtn', type: 'button', 'aria-label': 'Historique', onclick: () => histDialog() }, histIco(), h('span', { class: 'lb' }, 'Historique'));
   histRefresh();
   clearInterval(HIST.timer);
   HIST.timer = setInterval(() => { if (!document.hidden) histRefresh(); }, 20000);
