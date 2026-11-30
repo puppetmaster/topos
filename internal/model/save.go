@@ -108,6 +108,10 @@ type IllustrationEdit struct {
 	Place string `json:"place"`
 	Size  string `json:"size"`
 	Route string `json:"route"`
+	// Scale : facteur de taille (IllustrationScaleMin à Max) ; 1 ou 0 : clé retirée. Offset :
+	// décalage en mm (±IllustrationOffsetMax), nul : clé retirée. Nil = ne pas toucher.
+	Scale  *float64   `json:"scale,omitempty"`
+	Offset *IllOffset `json:"offset,omitempty"`
 }
 
 // SectorEdit est l'état éditable d'un secteur.
@@ -120,7 +124,10 @@ type SectorEdit struct {
 	Orientation *string `json:"orientation,omitempty"`
 	// PDFLayout : disposition dans le PDF (auto | compact | split) ; nil = ne pas toucher, "" ou auto = retirée.
 	PDFLayout *string `json:"pdf_layout,omitempty"`
-	Warning   *string `json:"warning,omitempty"`
+	// PageBreaks : numéros des voies avant lesquelles la liste change de page ; nil = ne pas
+	// toucher, liste vide = clé retirée. Doublons et vides écartés ; l'ordre est gardé.
+	PageBreaks *[]string `json:"page_breaks,omitempty"`
+	Warning    *string   `json:"warning,omitempty"`
 	// Photos : modifications à écrire, par photo. Nil = ne rien toucher ; une
 	// photo absente de la liste n'est pas modifiée.
 	Photos []PhotoEdit `json:"photos,omitempty"`
@@ -161,11 +168,11 @@ type RefEdit struct {
 }
 
 var (
-	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "pdf_layout", "photos", "illustrations", "routes"}
+	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "pdf_layout", "page_breaks", "photos", "illustrations", "routes"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line"}
 	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references", "annotations"}
-	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "size"}
+	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "size", "scale", "offset"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}
 )
@@ -477,6 +484,17 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 		}
 		setStr(root, "pdf_layout", lay, true, sectorKeyOrder)
 	}
+	if e.PageBreaks != nil {
+		seen := map[string]bool{}
+		var uniq []string
+		for _, n := range *e.PageBreaks {
+			if n = strings.TrimSpace(n); n != "" && !seen[n] {
+				seen[n] = true
+				uniq = append(uniq, n)
+			}
+		}
+		setStrList(root, "page_breaks", uniq, sectorKeyOrder)
+	}
 	if e.Warning != nil {
 		w := strings.TrimSpace(*e.Warning)
 		if err := ValidWarning(w); err != nil {
@@ -658,6 +676,12 @@ func applyIllustrations(root *yaml.Node, list *[]IllustrationEdit) error {
 		setStr(n, "place", place, true, illKeyOrder)
 		setStr(n, "route", strings.TrimSpace(ie.Route), true, illKeyOrder)
 		setStr(n, "size", size, true, illKeyOrder)
+		if err := setIllScale(n, ie.Scale); err != nil {
+			return fmt.Errorf("illustration %d : %w", i+1, err)
+		}
+		if err := setIllOffset(n, ie.Offset); err != nil {
+			return fmt.Errorf("illustration %d : %w", i+1, err)
+		}
 		content = append(content, n)
 	}
 	if cur == nil || cur.Kind != yaml.SequenceNode {
@@ -665,6 +689,65 @@ func applyIllustrations(root *yaml.Node, list *[]IllustrationEdit) error {
 		mapSet(root, "illustrations", cur, sectorKeyOrder)
 	}
 	cur.Content = content
+	return nil
+}
+
+// setIllScale écrit scale (2 décimales) ; 1 retire la clé, nil n'y touche pas.
+func setIllScale(n *yaml.Node, sc *float64) error {
+	if sc == nil {
+		return nil
+	}
+	v := *sc
+	if v == 0 {
+		v = 1
+	}
+	if !(v >= IllustrationScaleMin && v <= IllustrationScaleMax) {
+		return fmt.Errorf("échelle %v hors de %v à %v", v, IllustrationScaleMin, IllustrationScaleMax)
+	}
+	v = Round2(v)
+	if v == 1 {
+		mapDel(n, "scale")
+		return nil
+	}
+	if _, cur := mapGet(n, "scale"); cur != nil && cur.Kind == yaml.ScalarNode {
+		if old, err := strconv.ParseFloat(cur.Value, 64); err == nil && Round2(old) == v {
+			return nil
+		}
+	}
+	mapSet(n, "scale", scalarNode(fmtFloat(v), "!!float"), illKeyOrder)
+	return nil
+}
+
+// setIllOffset écrit offset en style flux ({x: 3.5, y: -2}, axes nuls omis, 2 décimales) ;
+// un décalage nul retire la clé, nil n'y touche pas.
+func setIllOffset(n *yaml.Node, o *IllOffset) error {
+	if o == nil {
+		return nil
+	}
+	x, y := Round2(o.X), Round2(o.Y)
+	if !(math.Abs(x) <= IllustrationOffsetMax && math.Abs(y) <= IllustrationOffsetMax) {
+		return fmt.Errorf("décalage (%v, %v) hors de ±%v mm", o.X, o.Y, IllustrationOffsetMax)
+	}
+	if x == 0 && y == 0 {
+		mapDel(n, "offset")
+		return nil
+	}
+	if _, cur := mapGet(n, "offset"); cur != nil {
+		var old IllOffset
+		if err := cur.Decode(&old); err == nil && Round2(old.X) == x && Round2(old.Y) == y {
+			return nil
+		}
+	}
+	m := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
+	for _, kv := range []struct {
+		k string
+		v float64
+	}{{"x", x}, {"y", y}} {
+		if kv.v != 0 {
+			m.Content = append(m.Content, scalarNode(kv.k, "!!str"), scalarNode(fmtFloat(kv.v), "!!float"))
+		}
+	}
+	mapSet(n, "offset", m, illKeyOrder)
 	return nil
 }
 

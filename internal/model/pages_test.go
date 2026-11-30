@@ -192,3 +192,27 @@ func TestIllustrationPlaceSize(t *testing.T) {
 		t.Errorf("voie d'ancrage inconnue non signalée : %s", is)
 	}
 }
+
+// Le sous-topo d'un secteur : un seul site, un seul secteur, ni couverture ni introduction ;
+// le topo d'origine est intact ; un secteur introuvable ou ambigu donne nil.
+func TestForSector(t *testing.T) {
+	tp, err := Load(twoSites(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := tp.ForSector("a", "s")
+	if a == nil || len(a.Sites) != 1 || len(a.Sites[0].Sectors) != 1 || a.Sites[0].Sectors[0].Slug != "s" ||
+		a.Title != "S" || a.Subtitle != "Arc" || a.Slug != tp.Slug+"-a-s" || a.Intro != "" || a.Cover != "" || a.CoverAbs != "" ||
+		a.MultiSite() || len(a.Authors) != 1 {
+		t.Fatalf("secteur a/s : %+v", a)
+	}
+	if tp.ForSector("a", "zz") != nil || tp.ForSector("zz", "s") != nil {
+		t.Error("secteur ou site inconnu accepté")
+	}
+	if tp.ForSector("", "t") == nil || tp.ForSector("", "s") == nil {
+		t.Error("slug unique sans site refusé")
+	}
+	if len(tp.Sites) != 2 || len(tp.Site("a").Sectors) != 1 || tp.Title != "Les topos" || tp.Site("a").CoverAbs != "" {
+		t.Error("topo d'origine modifié")
+	}
+}

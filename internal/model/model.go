@@ -256,7 +256,10 @@ type Sector struct {
 	Approach    string `yaml:"approach,omitempty"`
 	Orientation string `yaml:"orientation,omitempty"`
 	// PDFLayout : disposition du secteur dans le PDF (voir SectorLayouts) ; vide = auto.
-	PDFLayout     string         `yaml:"pdf_layout,omitempty"`
+	PDFLayout string `yaml:"pdf_layout,omitempty"`
+	// PageBreaks : numéros des voies avant lesquelles la liste du PDF change de page.
+	// Ils s'accrochent aux voies, jamais à un numéro de page.
+	PageBreaks    []string       `yaml:"page_breaks,omitempty"`
 	Photos        []Photo        `yaml:"photos,omitempty"`
 	Illustrations []Illustration `yaml:"illustrations,omitempty"`
 	Routes        []*Route       `yaml:"routes"`
@@ -376,10 +379,38 @@ type Illustration struct {
 	Place string `yaml:"place,omitempty"`
 	Size  string `yaml:"size,omitempty"`
 	Route string `yaml:"route,omitempty"`
+	// Scale : facteur multiplié à la taille issue de Size (IllustrationScaleMin à
+	// IllustrationScaleMax) ; 0 (absent) = 1.
+	Scale float64 `yaml:"scale,omitempty"`
+	// Offset : décalage fin, en mm, dans l'emplacement (±IllustrationOffsetMax) ; le rendu
+	// borne en plus l'image à la zone de contenu. Absent = aucun.
+	Offset *IllOffset `yaml:"offset,omitempty"`
 
 	Abs    string `yaml:"-"`
 	Width  int    `yaml:"-"`
 	Height int    `yaml:"-"`
+}
+
+// IllOffset : décalage d'une illustration en mm (x vers la droite, y vers le bas).
+type IllOffset struct {
+	X float64 `yaml:"x,omitempty" json:"x"`
+	Y float64 `yaml:"y,omitempty" json:"y"`
+}
+
+// EffScale : facteur d'échelle effectif (1 si absent).
+func (il Illustration) EffScale() float64 {
+	if il.Scale == 0 {
+		return 1
+	}
+	return il.Scale
+}
+
+// EffOffset : décalage effectif en mm (0, 0 si absent).
+func (il Illustration) EffOffset() IllOffset {
+	if il.Offset == nil {
+		return IllOffset{}
+	}
+	return *il.Offset
 }
 
 // Route est une voie.
@@ -717,3 +748,10 @@ var SectorLayouts = []string{"auto", "compact", "split"}
 
 // IllustrationSizes : tailles relatives à l'emplacement (l : la plus grande qui tienne).
 var IllustrationSizes = []string{"s", "m", "l"}
+
+// Bornes des réglages fins d'une illustration.
+const (
+	IllustrationScaleMin  = 0.25
+	IllustrationScaleMax  = 1.6
+	IllustrationOffsetMax = 40.0 // mm, sur chaque axe
+)

@@ -521,6 +521,40 @@ mon-topo/
   reste de la place), `page` (page d'illustrations après le secteur, jusqu'à 3 par page), `full` (page entière),
   `none` (absente du PDF, gardée sur le site web). `size` : `l` (par défaut, la plus grande qui tienne), `m` (80 %),
   `s` (60 %). Une illustration qui ne trouve pas sa place rejoint les pages d'illustrations : rien n'est perdu.
+- **Réglages fins de la mise en page du PDF** : ils s'accrochent aux voies et au secteur, jamais à un numéro de page
+  (ils survivent donc à l'ajout ou au retrait d'une voie). Tous facultatifs ; absents, le PDF est inchangé.
+  ```yaml
+  page_breaks: ["5", "12"]            # secteur : la liste change de page avant les voies 5 et 12
+  illustrations:
+    - { file: ../images/grimpeur.jpg, route: "5", size: m, scale: 0.8, offset: { x: 4, y: -2 } }
+  ```
+  - `scale` : nombre de 0,25 à 1,6 qui multiplie la taille issue de `size` (1 si absent, écrit seulement s'il diffère).
+  - `offset: {x, y}` : décalage fin de l'illustration dans son emplacement, en mm (x vers la droite, y vers le bas),
+    de -40 à 40 sur chaque axe ; au rendu l'image reste de toute façon dans la zone de contenu de la page. Le texte ne
+    bouge pas.
+  - `page_breaks` : numéros de voies (comme `route`) avant lesquelles la liste commence une nouvelle page. Chaque
+    tranche de voies est mise en page à part (la première avec les photos et la description, les suivantes en
+    « (suite) ») ; une illustration ancrée par `route` suit sa voie, les autres restent avec la première tranche. Un
+    saut avant la première voie est sans effet.
+  `topo check` signale en erreur un `scale` ou un `offset` hors bornes, en avertissement une `route` ou un `page_breaks`
+  qui désigne une voie disparue, et un numéro en double dans `page_breaks`. Dans l'éditeur : échelle et décalage dans
+  le panneau Illustrations, « Sauts de page avant les voies » dans le groupe PDF de l'onglet Secteur.
+  **À la souris** : « Mise en page PDF… » (groupe PDF de l'onglet Secteur ; à ne pas confondre avec « Aperçu PDF à côté de la
+  page » du menu Aperçu, qui montre le brouillon) ouvre les pages du secteur enregistré. Seules les illustrations et les
+  sauts de page se règlent ; photos, titre et liste ne se déplacent pas (survol informatif).
+  - *Cliquer* une illustration la choisit (poignées aux coins) ; `Tab` passe de l'une à l'autre.
+  - *Glisser* : des zones apparaissent et aimantent. Le bas de chaque voie = « après la voie N » (`place: after`, `route: "N"`) ;
+    la liste = `place: list` ; le bandeau du haut = à la suite de la liste, page à part, pleine page, hors du PDF (`none`,
+    l'illustration reste dans la rangée « Hors des pages » pour la reprendre). Lâcher change `place` et `route` et remet
+    `offset` à 0. Échap annule le glisser ; près du bord, la fenêtre défile.
+  - *Maj + glisser* (ou `Alt` : certains gestionnaires de fenêtres le gardent) : décalage fin `offset`, au demi-millimètre,
+    borné à ±40 mm. Flèches : 1 mm, avec Maj 5 mm.
+  - *Poignée de coin* : `scale` (0,25 à 1,6, au pas de 0,05, proportions gardées). *Double-clic* : échelle 1, décalage 0.
+  - *Couper ici* (au survol du début d'une voie) : ajoute ou retire cette voie dans `page_breaks`.
+  - Sans souris, la barre du haut fait les mêmes réglages (« Placer après la voie… », boutons, +/−, « Saut de page avant
+    la voie… ») ; `Ctrl+Z` annule. Chaque geste est enregistré avec le même chemin que le formulaire (historique, contrôle de
+    conflit), puis l'aperçu est recalculé ; pendant le glisser, seul un cadre fantôme bouge. Un `place: after` qui ne tient
+    pas dans la liste rejoint une page d'illustrations : l'aperçu le montre aussitôt.
 - `sites/<slug>/sectors/*.yaml` : photos, illustrations, voies (chemins d'images relatifs au fichier du secteur). Une voie porte un tracé `line` : points normalisés
   (0..1, origine en haut à gauche, du pied au sommet), `belays` (relais), `top` (type du relais final), `label` (position du numéro).
   **Relais typés** : un relais est un entier (type par défaut du thème) ou `{at, type}` ; `top` donne le type du
