@@ -508,10 +508,9 @@ PAGES.topo = async function topoPage(key, focus) {
           { label: 'Monter', disabled: i === 0 || st.implicit, onclick: () => move(st, -1) },
           { label: 'Descendre', disabled: i === nSites - 1 || st.implicit, onclick: () => move(st, 1) },
           '-',
-          stand ? { label: 'Supprimer le site…', danger: true, disabled: only, note: only ? 'Un topo garde au moins un site' : null, onclick: () => deleteOwn(st) }
-            : { label: 'Retirer du topo', disabled: only, note: only ? 'Un topo garde au moins un site' : 'Le site n\'est pas supprimé', onclick: () => remove(st) },
+          stand ? { label: 'Supprimer le site…', danger: true, disabled: only, note: only ? 'Un topo garde au moins un site : créez-en un autre d\'abord' : null, onclick: () => deleteOwn(st) }
+            : { label: 'Retirer du topo', disabled: only, note: only ? 'Un topo garde au moins un site : ajoutez-en un autre d\'abord' : 'Le site n\'est pas supprimé', onclick: () => remove(st) },
         ])),
-        only ? h('p', { class: 'note', id: 'only-why' }, stand ? 'Un topo contient au moins un site : créez-en un autre avant de supprimer celui-ci.' : 'Un topo garde au moins un site : ajoutez-en un autre avant de retirer celui-ci. (« Retirer du topo » ne supprime jamais le site.)') : null,
         st.sectors.length ? h('details', { class: 'swsectors' }, h('summary', null, 'Secteurs (' + st.sectors.length + ')'),
           h('ul', { class: 'minis' }, st.sectors.map(x => h('li', null, h('a', { class: 'mini', href: secURL(st.slug, x.slug), 'aria-label': 'Ouvrir le secteur ' + x.name },
             h('span', { class: 'mthumb', style: bgStyle(x.cover, 240) }), h('span', { class: 'mname' }, x.name), h('span', { class: 'muted' }, plural(x.routes, 'voie', 'voies')), x.warn ? warnSign('Interdiction ou avertissement sur ce secteur') : null)))))

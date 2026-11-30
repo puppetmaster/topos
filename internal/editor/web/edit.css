@@ -234,7 +234,8 @@ button.chip.warnchip { cursor: pointer; }
 .quickbar { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s4) var(--s2); }
 .quickbar .note { margin: 0; font-size: 12px; color: var(--muted); }
 #f-quick[aria-pressed=false] + .note { display: none; }
-#f-quick[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
+#f-todo { margin-left: auto; }
+#f-todo[aria-pressed=true], #f-quick[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
 #routes[data-quick] li { cursor: default; gap: var(--s1); }
 #routes[data-quick] .pill { cursor: pointer; }
 #routes[data-quick] input { min-width: 0; min-height: var(--ctl-h-sm); padding: .15rem .45rem; border: 1px solid var(--input-border); border-radius: var(--r); background: var(--bg); color: var(--fg); font: inherit; font-size: 13px; }
@@ -726,10 +727,9 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 #stage.m-select { cursor: default; }
 #stage.m-draw { cursor: crosshair; }
 #stage.m-belay { cursor: cell; }
-#stage.m-erase { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M14 3.5l6.5 6.5-9 9H6.5L3 15.5z' fill='%23fff' stroke='%23111' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M9 8.5l6.5 6.5' stroke='%23111' stroke-width='1.6'/%3E%3C/svg%3E") 4 20, crosshair; }
 #stage.m-select #ov .badge, #stage.m-select #ov .pt { cursor: move; }
 #stage.m-draw #ov .pt, #stage.m-draw #ov .hit { cursor: crosshair; }
-#stage.m-belay #ov .pt, #stage.m-erase #ov .pt { cursor: pointer; }
+#stage.m-belay #ov .pt { cursor: pointer; }
 #stage.pan { cursor: grab; }
 #stage.panning { cursor: grabbing; }
 #stage.dropping { outline: 3px dashed var(--accent); outline-offset: -6px; }
@@ -942,6 +942,7 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
 /* icônes de l'en-tête (annuler, rétablir, historique, aperçu) */
 .hico { flex: none; display: block; }
 .histbtn, .previewbtn { gap: .4rem; }
+.pvtoggle[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
 @media (max-width: 600px) { .btn.tool { padding: 0 var(--s2); gap: .25rem; } .toolgrp { gap: 4px; } .toolbar { padding-left: var(--s2); padding-right: var(--s2); } }
 @media (max-width: 900px), (pointer: coarse) {
   .apphead .brand, .crumb > a, .crumb > span, .crumbbar a, .tabbar a { min-height: 40px; }
@@ -958,6 +959,7 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
   .appbar .apphead { flex-wrap: nowrap; }
   .apphead .brand .brandname { display: none; }
   .apphead .ib { min-width: 40px; }
+  .apphead .pvtoggle { display: none; } /* téléphone : l'aperçu reste dans le menu Aperçu */
   .apphead .histbtn .lb, .apphead .previewbtn .lb { display: none; } /* icône seule : nom accessible et infobulle restent */
   .apphead { gap: var(--s1); }
   .crumbbar { flex-wrap: nowrap; overflow: hidden; }

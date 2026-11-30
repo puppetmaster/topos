@@ -126,11 +126,13 @@ function belayClick(i) {
   S.selPt = i; renderSvg(); renderForm(); updateStatus(); updateHint();
 }
 
-// outil Gomme : clic sur un point = le retirer ; jamais toute la voie d'un clic
-function eraseClick(i) {
-  const r = selRoute(); if (!r || !r.line || !r.line.points[i]) return;
-  if (r.line.points.length <= 2) return toast('Une voie garde au moins 2 points. Pour effacer tout le tracé : ⋯ de la barre de la voie › Effacer le tracé.', 'warn');
-  deletePoint(i);
+// « Retirer » de la barre de la voie (au doigt, sans clic droit ni Suppr) : le ou les nœuds sélectionnés ; une voie
+// garde au moins 2 points (pour tout effacer : ⋯ › Effacer le tracé)
+function removeSelPts() {
+  const r = selRoute(), l = r && r.line, idx = l ? S.selPts.filter(i => l.points[i]) : [];
+  if (!idx.length) return;
+  if (l.points.length - idx.length < 2) return toast('Une voie garde au moins 2 points. Pour effacer tout le tracé : ⋯ de la barre de la voie › Effacer le tracé.', 'warn');
+  if (idx.length > 1) deleteSelection(); else deletePoint(idx[0]);
 }
 
 // ⋯ de la barre de la voie : réglages et remises à zéro, plus rares que les boutons de la barre

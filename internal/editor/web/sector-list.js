@@ -16,18 +16,34 @@ function lineTag(r) {
 // filtre de la liste : numéro, nom ou cotation, sans tenir compte de la casse ni des accents
 const fold = x => String(x == null ? '' : x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+const untraced = r => !r.line || r.line.points.length < 2;
+
+// filtre texte (numéro, nom, cotation) et, avec « À tracer », les seules voies sans tracé complet
 function visibleRoutes() {
   const q = fold(S.filter.trim());
-  return q ? S.routes.filter(r => fold(r.num).includes(q) || fold(r.name).includes(q) || fold(effGrade(r)).includes(q)) : S.routes;
+  const rs = S.untraced ? S.routes.filter(untraced) : S.routes;
+  return q ? rs.filter(r => fold(r.num).includes(q) || fold(r.name).includes(q) || fold(effGrade(r)).includes(q)) : rs;
 }
 
+function syncTodo() {
+  if (!el.todoBtn) return;
+  const n = S.routes.filter(untraced).length;
+  if (S.untraced && !n) S.untraced = false; // plus rien à tracer : le filtre s'efface de lui-même
+  el.todoBtn.hidden = !n;
+  el.todoBtn.textContent = 'À tracer (' + n + ')';
+  el.todoBtn.setAttribute('aria-pressed', String(!!S.untraced));
+}
+
+function toggleTodo() { S.untraced = !S.untraced; renderList(); }
+
 function renderList() {
-  const vis = visibleRoutes(), q = S.filter.trim();
+  syncTodo();
+  const vis = visibleRoutes(), q = S.filter.trim(), filtered = !!q || !!S.untraced;
   if (S.quick) renderQuick(vis);
   else {
     delete el.list.dataset.quick;
     el.list.setAttribute('role', 'listbox');
-    const canSort = !q && S.routes.length > 1;
+    const canSort = !filtered && S.routes.length > 1;
     el.list.replaceChildren(...vis.map(r => h('li', {
       class: r.id === S.sel ? 'sel' : '', role: 'option', tabindex: 0, 'aria-selected': String(r.id === S.sel), 'data-id': r.id, title: r.description || '',
       onclick: () => selectRoute(r.id),
@@ -43,10 +59,10 @@ function renderList() {
       h('span', { class: 'gr' }, effGrade(r) || ''))));
     el.listDnD = canSort;
   }
-  el.count.hidden = !q;
-  el.count.textContent = `${vis.length} voie${vis.length > 1 ? 's' : ''} sur ${S.routes.length}`;
+  el.count.hidden = !filtered;
+  el.count.textContent = `${vis.length} voie${vis.length > 1 ? 's' : ''} sur ${S.routes.length}` + (S.untraced ? ' : à tracer' : '');
   el.listEmpty.hidden = vis.length > 0;
-  el.listEmpty.textContent = S.routes.length ? `Aucune voie ne correspond à « ${q} ».` : 'Ce secteur n\'a pas encore de voie : « + Voie » pour en ajouter une.';
+  el.listEmpty.textContent = S.routes.length ? (q ? `Aucune voie${S.untraced ? ' à tracer' : ''} ne correspond à « ${q} ».` : 'Toutes les voies sont tracées.') : 'Ce secteur n\'a pas encore de voie : « + Voie » pour en ajouter une.';
   syncRoutesView();
 }
 
@@ -110,7 +126,7 @@ function quickKey(ev) {
   const col = ev.target.classList.contains('qgrade') ? '.qgrade' : '.qname';
   const li = ev.target.closest('li'), nx = ev.shiftKey ? li.previousElementSibling : li.nextElementSibling;
   if (nx) { const i = nx.querySelector(col); i.focus(); i.select(); return; }
-  if (ev.shiftKey || S.filter.trim()) return;
+  if (ev.shiftKey || S.filter.trim() || S.untraced) return;
   addRoute(); // après la dernière voie : numéro suivant ; addRoute place le curseur sur son nom
 }
 
@@ -125,7 +141,26 @@ function toggleQuick() {
 
 // liste ou fiche : une voie sélectionnée remplace la liste par sa fiche (« ← Toutes les voies » pour revenir) ;
 // en saisie rapide, la liste reste
+// Voie choisie retenue : dans l'adresse (#voie-<numéro>, comme les liens de la page web : un rechargement ou un lien
+// partagé la rouvre) et pour l'onglet (sessionStorage, par secteur : revenir au secteur par le fil d'Ariane la retrouve).
+const selMemoKey = () => 'topo.edit.sel.' + location.pathname;
+function syncSelMemo() {
+  if (!S.memoReady) return; // pas avant d'avoir relu la voie à rouvrir (initStart)
+  const r = selRoute(), hash = r ? '#voie-' + encodeURIComponent(r.num) : '';
+  if (location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash);
+  try { if (r) sessionStorage.setItem(selMemoKey(), r.num); else sessionStorage.removeItem(selMemoKey()); } catch (e) { /* ignoré */ }
+}
+
+// voie à rouvrir au chargement : celle de l'adresse, sinon celle que l'onglet avait choisie
+function rememberedRoute() {
+  const m = /^#voie-(.+)$/.exec(location.hash);
+  let num = m ? decodeURIComponent(m[1]) : null;
+  if (num == null) try { num = sessionStorage.getItem(selMemoKey()); } catch (e) { /* ignoré */ }
+  return num == null ? null : S.routes.find(r => r.num === num) || null;
+}
+
 function syncRoutesView() {
+  syncSelMemo();
   const r = selRoute(), detail = !!r && !S.quick;
   el.listView.hidden = detail; el.detailView.hidden = !detail;
   if (!detail) return;

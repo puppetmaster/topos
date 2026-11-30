@@ -137,6 +137,8 @@ const setTitle = (dirty, ...parts) => { document.title = (dirty ? '● ' : '') +
 
 // Fil d'Ariane : items [{ label, href, level }] ; le dernier est la page courante (pas de lien). extra : contrôle à droite.
 function crumbBar(items, guard, extra) {
+  // topo autonome : « Topos » mènerait au topo lui-même (l'accueil s'y redirige) ; le fil commence au topo
+  if (WS && WS.standalone && items.length > 1 && items[0].href === '/edit') items = items.slice(1);
   const lis = items.map((it, i) => {
     const last = i === items.length - 1;
     const inner = [it.level ? lvChip(it.level) : null, it.node || h('span', { class: 'cname' }, it.label)];
@@ -301,6 +303,7 @@ function appHeader(o) {
     h('span', { class: 'sp' }),
     o.status, o.undo, o.redo,
     histButton(),
+    o.pv || null, // bouton à bascule de l'aperçu PDF (PV.attach), à portée d'un clic
     previewMenu(o, web),
     h('button', { class: 'btn icon helpbtn', title: 'Aide et raccourcis (?)', 'aria-label': 'Aide et raccourcis', onclick: () => toggleHelp() }, '?')),
     o.crumbs ? crumbBar(o.crumbs, o.guard, o.crumbExtra) : null,
@@ -373,10 +376,10 @@ const HELP_SITES = ['Topos, sites et secteurs', [
 ]];
 // Les 8 lignes essentielles (aide du secteur) ; le reste est replié sous « Tous les raccourcis ».
 const HELP_ESSENTIAL_SECTOR = [
-  ['T · Tracer', 'choisir la voie, cliquer du pied au sommet, puis « Terminer » (Entrée ou double-clic) ; sur une voie déjà tracée, un clic au-delà d\'un bout la prolonge (pied ou sommet)'],
+  ['T · Tracer', 'cliquer du pied au sommet (le premier clic crée la voie), puis « Terminer » (Entrée ou double-clic) ; sur une voie déjà tracée, un clic au-delà d\'un bout la prolonge (pied ou sommet)'],
   ['S · Sélection', 'cliquer une voie pour la choisir ; glisser un point, une pastille ou une cotation pour le déplacer'],
   ['R · Relais', 'cliquer un point du tracé : relais oui ou non (le type se choisit dans la barre)'],
-  ['E · Gomme', 'cliquer un point pour le retirer'],
+  ['Suppr · clic droit', 'retirer le point sélectionné (au doigt : « Retirer » dans la barre de la voie)'],
   ['Molette · glisser le fond', 'zoomer · déplacer la photo ; F : tout voir'],
   ['Ctrl+Z · Ctrl+Maj+Z', 'annuler · rétablir (même après l\'enregistrement)'],
   ['Enregistrement', 'automatique ; Ctrl+S pour le faire tout de suite'],
@@ -390,11 +393,11 @@ const HELP_ESSENTIAL_PAGE = [
 ];
 const HELP_SECTOR = [
   ['Outils', [
-    ['S · T · R · E', 'outil Sélection (par défaut) · Tracer · Relais · Gomme ; la photo ne reçoit un point que dans l\'outil Tracer'],
+    ['S · T · R · D', 'outil Sélection (par défaut) · Tracer · Relais · Annoter ; la photo ne reçoit un point que dans l\'outil Tracer'],
     ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable)'],
     ['Prolonger depuis le pied / le sommet', 'sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton de la barre de la voie passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : choisir « Aucun » dans Départ commun'],
     ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
-    ['Gomme', 'clic sur un point : le retirer (une voie garde au moins 2 points ; pour tout effacer : ⋯ de la barre de la voie)'],
+    ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : ⋯ de la barre de la voie)'],
   ]],
   ['Tracé', [
     ['Barre de la voie', 'posée sur la photo à côté de la voie choisie (outil Sélection) : type du nœud, prolonger un bout, Simplifier…, Départ commun… ; ⋯ : aimant, positions automatiques, effacer le tracé'],

@@ -326,6 +326,43 @@ try {
   ok('saisie rapide : annuler rend la liste', await P.ev(`S.routes.length`) === nQ && await P.ev(`S.routes[1].name!=='Nom rapide' && document.querySelectorAll('#routes .qname')[1].value===S.routes[1].name`));
   await P.click('#f-quick'); await sleep(300);
   ok('saisie rapide quittée : fiche de la voie choisie', await P.ev(`!S.quick && (S.sel==null ? !document.querySelector('#listview').hidden : document.querySelector('#listview').hidden && !document.querySelector('#detailview').hidden)`));
+
+  // ----- 6. filtre « À tracer », voie retenue (#voie-N, onglet), topo autonome ouvert directement -----
+  await P.ev(`selectRoute(S.routes[0].id)`); await P.click('#f-back'); await sleep(200);
+  await P.click('[data-tool="draw"]'); await sleep(200);
+  await P.clickAt(spot.foot[0], spot.foot[1]); await sleep(300);
+  await P.clickAt(spot.top[0], spot.top[1]); await sleep(300);
+  await P.press('Enter'); await sleep(300);
+  await P.ev(`document.activeElement.blur()`);
+  await P.ev(`selectRoute(S.routes[S.routes.length-1].id); S.routes[S.routes.length-1].line=null; renderAll()`); await sleep(200);
+  await P.click('#f-back'); await sleep(200);
+  ok('« À tracer (1) » affiché', await P.ev(`!document.querySelector('#f-todo').hidden && /\(1\)/.test(document.querySelector('#f-todo').textContent)`));
+  await P.click('#f-todo'); await sleep(200);
+  ok('« À tracer » : seule la voie sans tracé', await P.ev(`document.querySelectorAll('#routes li').length===1 && document.querySelector('#routes li').dataset.id===String(S.routes[S.routes.length-1].id)`));
+  await P.click('#f-todo'); await sleep(200);
+  await undo(); await undo(); await undo();
+  await P.ev(`selectRoute(S.routes.find(r=>r.num==='3').id)`); await sleep(200);
+  ok('voie choisie dans l\'adresse', await P.ev(`location.hash==='#voie-3'`), await P.ev(`location.hash`));
+  await P.ev(`AS.flush()`); await sleep(800);
+  await P.goto(BASE + '/edit/site/demo/mur-echauffement#voie-4');
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1200);
+  ok('#voie-4 : rouvre la voie 4', await P.ev(`!!selRoute() && selRoute().num==='4' && !document.querySelector('#detailview').hidden`));
+  await P.goto(BASE + '/edit/site/demo/mur-echauffement');
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1200);
+  ok('onglet : la dernière voie choisie revient', await P.ev(`!!selRoute() && selRoute().num==='4' && location.hash==='#voie-4'`));
+  // plus d'outil Gomme : « Retirer » de la barre de la voie retire le nœud choisi (jamais sous 2 points)
+  ok('pas d\'outil Gomme', await P.ev(`!document.querySelector('[data-tool="erase"]')`));
+  const n4 = await P.ev(`selRoute().line.points.length`);
+  await P.ev(`S.selPts=[1]; renderSvg()`); await sleep(200);
+  ok('« Retirer » visible avec un nœud choisi', await P.ev(`!document.querySelector('#f-removept').hidden && !document.querySelector('#f-ctxbar').hidden`));
+  await P.click('#f-removept'); await sleep(300);
+  ok('« Retirer » : un point de moins', await P.ev(`selRoute().line.points.length`) === n4 - 1);
+  await undo();
+  ok('« Retirer » : annulable', await P.ev(`selRoute().line.points.length`) === n4);
+  await P.ev(`deselect()`); await sleep(200);
+  await P.goto(BASE + '/edit');
+  await P.waitFor(`location.pathname!=='/edit' && !!document.querySelector('#app .shell')`); await sleep(800);
+  ok('topo autonome : /edit ouvre le topo, fil sans « Topos »', await P.ev(`location.pathname==='/edit/topo/${topo}' && ![...document.querySelectorAll('.crumbs a')].some(a=>a.getAttribute('href')==='/edit')`));
   ok('parcours : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
   if (process.env.SHOW_YAML) console.log('----- YAML -----\n' + yaml);
 } catch (e) {

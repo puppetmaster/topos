@@ -36,13 +36,12 @@ function previewItems() {
 const Z_MIN = 0.02, Z_MAX = 12, zToV = z => Math.round(Math.log(z) * 100), vToZ = v => Math.exp(v / 100);
 
 
-// ----- outils de la photo : Sélection, Tracer, Relais, Gomme (un seul actif à la fois) -----
+// ----- outils de la photo : Sélection, Tracer, Relais, Annoter (un seul actif à la fois) ; retirer un point : clic droit, Suppr ou barre de la voie -----
 const TOOLS = [
   { id: 'select', label: 'Sélection', key: 'S', tip: 'choisir une voie, déplacer un point, une pastille ou une cotation', ico: () => [sv('path', { d: 'M3.5 2.5l8 4.6-3.6 1-1.8 3.4z' })] },
   { id: 'draw', label: 'Tracer', key: 'T', tip: 'tracer une nouvelle voie du pied au sommet (ou la voie choisie si elle n\'a pas encore de tracé)', ico: () => [sv('path', { d: 'M2.5 13.5C4 8 6.5 11 8 7s3.5-3 5.5-4.5' }), sv('circle', { cx: 2.8, cy: 13.2, r: 1.4, fill: 'currentColor', stroke: 'none' })] },
   { id: 'belay', label: 'Relais', key: 'R', tip: 'mettre ou retirer un relais sur un point du tracé', ico: () => [sv('circle', { cx: 8, cy: 8, r: 5 }), sv('circle', { cx: 8, cy: 8, r: 1.8, fill: 'currentColor', stroke: 'none' })] },
   { id: 'annot', label: 'Annoter', key: 'D', tip: 'chemins, textes, pictogrammes et zones interdites, hors des voies', ico: () => [sv('path', { d: 'M2.5 13.5l2-1 7-7-1-1-7 7z' }), sv('path', { d: 'M9.5 2.5l3 3M2.5 2.8h3M2.5 5.2h2' })] },
-  { id: 'erase', label: 'Gomme', key: 'E', tip: 'retirer un point du tracé', ico: () => [sv('path', { d: 'M9.5 2.8l4 4-6 6H4.6L2.6 10.3z' }), sv('path', { d: 'M6 6.2l4 4M8 13.2h6' })] },
 ];
 
 // taille du texte écrit sur les tracés de la photo courante (facteurs, 1 = taille du thème)
@@ -277,12 +276,14 @@ function initDom() {
   // sélectionnés, prolonger un bout, simplifier, départ commun ; le reste (aimant, positions, effacer) sous ⋯.
   el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true });
   el.extendBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-extend', hidden: true, 'aria-pressed': 'false', onclick: () => startExtend(el.extendBtn.dataset.end) });
+  el.removePtBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-removept', onclick: () => removeSelPts() },
+    svgIco([sv('path', { d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5' })]), h('span', { class: 'lb' }, 'Retirer'));
   el.simplifyBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-simplify', onclick: () => openSimplify() }, 'Simplifier…');
   el.commonBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-common', title: 'Reprendre le début du tracé d\'une autre voie de la photo (aperçu avant d\'appliquer)', onclick: () => openCommon() }, 'Départ commun…');
   el.ctxMore = kebab('Autres actions sur le tracé', () => ctxMoreItems(), { id: 'f-ctxmore', title: 'Aimant, positions automatiques, effacer le tracé…' });
   el.ctxNum = h('span', { class: 'ctxnum', 'aria-hidden': 'true' });
   el.ctxBar = h('div', { class: 'ctxbar', id: 'f-ctxbar', role: 'toolbar', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
-    el.ctxNum, el.nodeBar, el.extendBtn, el.simplifyBtn, el.commonBtn, h('span', { class: 'kebabbox' }, el.ctxMore));
+    el.ctxNum, el.nodeBar, el.removePtBtn, el.extendBtn, el.simplifyBtn, el.commonBtn, h('span', { class: 'kebabbox' }, el.ctxMore));
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
   el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);
@@ -380,7 +381,10 @@ function initDom() {
   // saisie rapide : bascule sous les outils de la liste (état mémorisé)
   el.quickBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-quick', 'aria-pressed': String(!!S.quick), onclick: () => toggleQuick(),
     title: 'Nom et cotation de chaque voie directement dans la liste. Entrée : voie suivante ; sur la dernière, nouvelle voie.' }, '✎ Saisie rapide');
-  el.quickBar = h('div', { class: 'quickbar' }, el.quickBtn, h('span', { class: 'note' }, 'Entrée : voie suivante'));
+  // « À tracer (n) » : n'affiche que les voies sans tracé complet (bouton absent quand tout est tracé)
+  el.todoBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-todo', hidden: true, 'aria-pressed': 'false', onclick: () => toggleTodo(),
+    title: 'Ne montrer que les voies sans tracé (ou avec un seul point)' }, 'À tracer');
+  el.quickBar = h('div', { class: 'quickbar' }, el.quickBtn, h('span', { class: 'note' }, 'Entrée : voie suivante'), el.todoBtn);
   el.listView = h('div', { id: 'listview' },
     h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn primary', id: 'f-addroute', onclick: addRoute, title: 'Ajouter une voie (après la sélection ; les numéros suivants se décalent si besoin)' }, '+ Voie'), h('span', { class: 'kebabbox' }, el.listMenu)),
     el.quickBar,
