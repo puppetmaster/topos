@@ -15,14 +15,41 @@
 <body class="site">
 {{template "header" .}}
 {{with .Site}}
-<main id="main" class="wrap">
-  {{template "breadcrumb" $}}{{with .Banner}}{{template "warnbanner" .}}{{end}}
-  <header class="site-head">
-    <h1>{{.Name}}</h1>
-    <p class="meta">{{.NumSectors}} {{$.Labels.sectors_lc}} · {{.NumRoutes}} {{$.Labels.routes}}{{if .Approach}} · {{$.Labels.access}} : {{.Approach}}{{end}}</p>
-    {{if .Description}}<div class="description">{{.Description}}</div>{{end}}
-    {{if or .MapURL .PDFHref}}<p class="site-actions">{{if .PDFHref}}<a class="button" href="{{$.Root}}{{.PDFHref}}" download type="application/pdf">{{$.Labels.download_site_pdf}} <span class="pdf-size">({{.PDFSize}})</span></a> {{end}}{{if .MapURL}}<a class="button secondary" href="{{.MapURL}}" rel="noopener noreferrer">{{$.Labels.map}}</a>{{end}}</p>{{end}}
-  </header>
+<main id="main">
+  <section class="hero site-hero{{if .Hero}} hero-cover{{else}} hero-plain{{end}}">
+    {{with .Hero}}<img class="hero-bg" src="{{rel $.Root .Src}}" srcset="{{relset $.Root .Srcset}}" sizes="100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" fetchpriority="high">{{end}}
+    <div class="hero-text">
+      {{template "breadcrumb" $}}
+      <h1>{{.Name}}</h1>
+      <ul class="hero-stats" aria-label="{{$.Labels.key_figures}}">
+        <li><strong>{{.NumSectors}}</strong> {{if eq .NumSectors 1}}{{$.Labels.sectors_one}}{{else}}{{$.Labels.sectors_lc}}{{end}}</li>
+        <li><strong>{{.NumRoutes}}</strong> {{$.Labels.routes}}</li>
+        {{with .GradeRange}}<li><strong>{{.}}</strong></li>{{end}}
+      </ul>
+      {{if or .MapURL .PDFHref}}<p class="hero-actions">{{if .PDFHref}}<a class="button" href="{{$.Root}}{{.PDFHref}}" download type="application/pdf">{{$.Labels.download_site_pdf}} <span class="pdf-size">({{.PDFSize}})</span></a>{{end}}{{if .MapURL}}
+        <a class="button ghost" href="{{.MapURL}}" rel="noopener noreferrer">{{$.Labels.map}}</a>{{end}}</p>{{end}}
+    </div>
+  </section>
+
+  <div class="wrap">
+  {{with .Banner}}{{template "warnbanner" .}}{{end}}
+  {{if or .Approach .Orientations .Histogram}}<div class="facts">
+    {{if .Approach}}<section class="fact fact-approach" aria-labelledby="fact-approach">
+      <h2 id="fact-approach">{{$.Labels.approach}}</h2>
+      <p>{{.Approach}}</p>
+    </section>{{end}}
+    {{with .Orientations}}<section class="fact" aria-labelledby="fact-orient">
+      <h2 id="fact-orient">{{$.Labels.orientation}}</h2>
+      <ul class="orients">{{range .}}<li><strong>{{.Name}}</strong> <span class="note">{{.Sectors}} {{if eq .Sectors 1}}{{$.Labels.sectors_one}}{{else}}{{$.Labels.sectors_lc}}{{end}}</span></li>{{end}}</ul>
+    </section>{{end}}
+    {{with .Histogram}}<section class="fact fact-grades" aria-labelledby="fact-grades">
+      <h2 id="fact-grades">{{$.Labels.grades}}</h2>
+      <ul class="grade-cols" role="img" aria-label="{{range .}}{{.Count}}×{{.Band}} {{end}}">{{range .}}
+        <li><span class="gc-col"><span class="gc-n">{{.Count}}</span><span class="gc-bar" style="--h:{{printf "%.0f" .Rel}};background:{{.Color}}"></span></span><span class="gc-band">{{.Band}}</span></li>{{end}}
+      </ul>
+    </section>{{end}}
+  </div>{{end}}
+  {{if .Description}}<div class="description">{{.Description}}</div>{{end}}
 
   {{with .Pages}}{{template "readmore" (readmore $.Root . $.Labels.read_more)}}{{end}}
 
@@ -50,6 +77,7 @@
     </ul>
     <p><a class="button" href="{{$.Root}}voies.html">{{$.Labels.view_routes}}</a></p>
   </section>
+  </div>
 </main>
 {{end}}
 {{template "footer" .}}

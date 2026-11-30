@@ -1,5 +1,11 @@
 package site
 
+import (
+	"strings"
+
+	"github.com/puppetmaster/topos/internal/model"
+)
+
 // HomeStats : chiffres clés de l'accueil (« 4 sites · 47 secteurs · 811 voies · du 3 au 8 »).
 type HomeStats struct {
 	Sites, Sectors, Routes int
@@ -101,4 +107,52 @@ func placeIllustrations(ils []*IllustrationView, routes int) {
 		next = il.Row + il.Rows + 1
 		il.MRow = 3 + i*max(routes/n, 3) + i // après la 3e voie, puis régulièrement
 	}
+}
+
+// relHistogram : hauteur de chaque bande rapportée à la plus fournie (HistView.Rel).
+func relHistogram(h []HistView) {
+	top := 0
+	for _, b := range h {
+		top = max(top, b.Count)
+	}
+	for i := range h {
+		if top > 0 {
+			h[i].Rel = 100 * float64(h[i].Count) / float64(top)
+		}
+	}
+}
+
+// siteOrientations : orientations renseignées des secteurs du site, avec leur nombre de
+// secteurs, dans l'ordre de première apparition (sans distinguer la casse).
+func siteOrientations(st *model.Site) []OrientView {
+	var out []OrientView
+	idx := map[string]int{}
+	for _, s := range st.Sectors {
+		o := strings.TrimSpace(s.Orientation)
+		if o == "" {
+			continue
+		}
+		k := strings.ToLower(o)
+		if i, ok := idx[k]; ok {
+			out[i].Sectors++
+			continue
+		}
+		idx[k] = len(out)
+		out = append(out, OrientView{Name: o, Sectors: 1})
+	}
+	return out
+}
+
+// siteHero : photo d'en-tête d'un site sans vignette ni couverture : la première photo
+// de ses secteurs (en pleine taille, pas sa vignette), sinon son panorama (souvent
+// annoté de textes, moins beau en fond).
+func siteHero(st *SiteView) *Image {
+	for _, s := range st.Sectors {
+		if len(s.Photos) > 0 {
+			im := s.Photos[0].Image
+			im.Alt = st.Name
+			return &im
+		}
+	}
+	return st.Panorama
 }
