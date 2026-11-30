@@ -173,9 +173,11 @@ a.card:focus-visible { outline-offset: -2px; }
 #ov .pt { cursor: move; }
 #ov .hd { cursor: crosshair; }
 #ov .badge { cursor: grab; }
-#ov .ntag text { font-family: var(--font-title); font-weight: 700; text-anchor: start; dominant-baseline: alphabetic; pointer-events: all; cursor: grab; }
+#ov .pltag text { font-family: "tftitle", var(--font-title); font-weight: 700; dominant-baseline: alphabetic; }
+#ov .badge text { font-family: "tftitle", var(--font-title); dominant-baseline: alphabetic; }
+#ov .ntag text { font-family: "tftitle", var(--font-title); font-weight: 700; text-anchor: start; dominant-baseline: alphabetic; pointer-events: all; cursor: grab; }
 #stage.aligning #ov .ntag, #stage.aligning #ov .ntag text { pointer-events: none; }
-#ov .gtag text { font-family: var(--font-title); font-weight: 700; pointer-events: all; cursor: grab; }
+#ov .gtag text { font-family: "tftitle", var(--font-title); font-weight: 700; dominant-baseline: alphabetic; pointer-events: all; cursor: grab; }
 #stage.aligning #ov .gtag text, #stage.aligning #ov .gtag { pointer-events: none; }
 #ov text { font-family: var(--font-body); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .empty { position: absolute; inset: 0; display: grid; place-items: center; color: #ccc; text-align: center; padding: 2rem; }

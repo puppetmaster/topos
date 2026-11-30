@@ -55,10 +55,6 @@ func TestSmoothBadgePlacement(t *testing.T) {
 	if a := res["a"]; a.BadgePos != [2]float64{0.3, 0.8} || a.BadgeFoot != [2]float64{0.3, 0.8} {
 		t.Errorf("label_hint : %+v", a)
 	}
-	// badge_min borné
-	if w := do(s, "POST", "/api/smooth", nil, `{"w":10,"h":10,"badge_min":9,"lines":[]}`); w.Code != 400 {
-		t.Errorf("badge_min hors bornes : %d", w.Code)
-	}
 }
 
 // Le nom écrit le long du tracé s'écarte d'une cotation placée à la main : le
@@ -88,5 +84,45 @@ func TestSmoothNameAvoidsManualGrade(t *testing.T) {
 	}
 	if fixed.NamePath == "" || fixed.NamePath == free.NamePath {
 		t.Errorf("le nom aurait dû s'écarter de la cotation imposée :\n%s\n%s", free.NamePath, fixed.NamePath)
+	}
+}
+
+// Grande voie : /api/smooth place les étiquettes « L1 5b »… comme le PDF (elles
+// remplacent la cotation) et le côté du sens interdit d'une voie avertie.
+func TestSmoothPitchLabelsAndWarnSide(t *testing.T) {
+	s, _ := newTestServer(t)
+	w := do(s, "POST", "/api/smooth", nil, `{"w":1000,"h":1500,"lines":[
+	 {"key":"a","num":"1","grade":"6a","warn":true,"pitch_grades":["5b","6a"],
+	  "belays":[{"at":1}],"points":[[0.3,0.9],[0.3,0.5],[0.3,0.1]]},
+	 {"key":"b","num":"2","grade":"5c","points":[[0.7,0.9],[0.7,0.1]]}]}`)
+	if w.Code != 200 {
+		t.Fatalf("POST : %d %s", w.Code, w.Body)
+	}
+	var res map[string]smoothResult
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	a, b := res["a"], res["b"]
+	if len(a.PitchLabels) != 2 || a.PitchLabels[0].Text != "L1" || a.PitchLabels[0].Grade != "5b" || a.PitchLabels[1].Grade != "6a" {
+		t.Errorf("étiquettes : %+v", a.PitchLabels)
+	}
+	if a.WarnSide == "" || b.WarnSide != "" {
+		t.Errorf("côté du sens interdit : a=%q b=%q", a.WarnSide, b.WarnSide)
+	}
+	if len(b.PitchLabels) != 0 {
+		t.Errorf("voie simple étiquetée : %+v", b.PitchLabels)
+	}
+	if w := do(s, "POST", "/api/smooth", nil, `{"w":10,"h":10,"lines":[{"key":"a","num":"1","pitch_first":-1,"points":[[0,0],[1,1]]}]}`); w.Code != 400 {
+		t.Errorf("pitch_first négatif : %d", w.Code)
+	}
+}
+
+// /api/photo-widths n'accepte que le périmètre d'un secteur.
+func TestPhotoWidthsScope(t *testing.T) {
+	s, _ := newTestServer(t)
+	for _, body := range []string{`{"scope":"front"}`, `{"scope":"sample"}`, `{"scope":""}`} {
+		if w := do(s, "POST", "/api/photo-widths", nil, body); w.Code != 400 {
+			t.Errorf("%s : %d", body, w.Code)
+		}
 	}
 }

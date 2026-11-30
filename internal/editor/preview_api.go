@@ -57,6 +57,8 @@ type previewState struct {
 	gen    int
 	hits   []time.Time
 	run    sync.Mutex // un seul rendu à la fois
+	// measureMu : une seule mesure des photos (/api/photo-widths) à la fois.
+	measureMu sync.Mutex
 
 	// render est le moteur de rendu (typst par défaut ; remplaçable dans les tests).
 	render func(ctx context.Context, rc *render.Context) error
@@ -160,19 +162,7 @@ func (s *scope) handlePreview(w http.ResponseWriter, r *http.Request) {
 
 	t, th, err := s.previewModel(&req, kind, slug)
 	if err != nil {
-		var amb *errAmbiguous
-		var bad *badRequest
-		var inv *model.InvalidError
-		switch {
-		case errors.Is(err, errNotFound):
-			apiError(w, 404, "secteur introuvable")
-		case errors.As(err, &amb):
-			apiError(w, 409, "%v", err)
-		case errors.As(err, &bad), errors.As(err, &inv):
-			apiError(w, 400, "%v", err)
-		default:
-			apiError(w, 500, "%v", err)
-		}
+		previewModelError(w, err)
 		return
 	}
 	defer func() { _ = th.Close() }()
@@ -238,6 +228,84 @@ func (s *scope) handlePreview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{
 		"pages": urls, "ms": time.Since(start).Milliseconds(), "truncated": len(pages) >= pdf.MaxPreviewPages,
 	})
+}
+
+// previewModelError répond à une erreur de previewModel.
+func previewModelError(w http.ResponseWriter, err error) {
+	var amb *errAmbiguous
+	var bad *badRequest
+	var inv *model.InvalidError
+	switch {
+	case errors.Is(err, errNotFound):
+		apiError(w, 404, "secteur introuvable")
+	case errors.As(err, &amb):
+		apiError(w, 409, "%v", err)
+	case errors.As(err, &bad), errors.As(err, &inv):
+		apiError(w, 400, "%v", err)
+	default:
+		apiError(w, 500, "%v", err)
+	}
+}
+
+// handlePhotoWidths : POST /api/photo-widths (même corps que /api/preview, périmètre
+// sector:…). Largeur de chaque photo du secteur dans le PDF, en points, mesurée par
+// Typst sur le brouillon (typst query, rien n'est rendu) : l'éditeur dessine tracés,
+// cotations et pastilles à ces tailles, comme le PDF. Une mesure à la fois.
+func (s *scope) handlePhotoWidths(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxPreviewBody)
+	var req previewRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide : %v", err)
+		return
+	}
+	kind, slug, err := pdf.ParseScope(req.Scope)
+	if err != nil || kind != pdf.ScopeSector {
+		apiError(w, 400, "périmètre invalide (sector:<slug>)")
+		return
+	}
+	s.prev.measureMu.Lock()
+	defer s.prev.measureMu.Unlock()
+	if r.Context().Err() != nil {
+		return
+	}
+	t, th, err := s.previewModel(&req, kind, slug)
+	if err != nil {
+		previewModelError(w, err)
+		return
+	}
+	defer func() { _ = th.Close() }()
+	if issues := previewIssues(t); len(issues) > 0 {
+		apiError(w, 400, "brouillon invalide : %s", issues[0])
+		return
+	}
+	id, err := newPreviewID()
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	base := filepath.Join(s.cacheDir, "measure")
+	if err := os.MkdirAll(base, 0o755); err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	out := filepath.Join(base, id)
+	if err := safefs.Adopt(out); err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	defer func() { _ = removeCacheDir(base, id) }()
+	timeout := s.opts.TypstTimeout
+	if timeout <= 0 {
+		timeout = defaultPreviewTO
+	}
+	rc := &render.Context{Topo: t, Theme: th, OutDir: out, Cache: s.cache, TypstTimeout: timeout,
+		Logf: func(string, ...any) {}, PDFScope: req.Scope, PreviewPPI: minPreviewPPI}
+	widths := map[string]float64{}
+	if err := (pdf.Renderer{PhotoWidths: widths}).Render(r.Context(), rc); err != nil {
+		apiError(w, 422, "%v", err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"widths": widths})
 }
 
 // previewModel construit, en mémoire, le topo et le thème du brouillon. Le thème
@@ -372,8 +440,11 @@ func listPreviewPages(dir string) ([]string, error) {
 	return out, nil
 }
 
-func (s *Server) removePreviewDir(id string) error {
-	root, err := os.OpenRoot(s.previewBase())
+func (s *Server) removePreviewDir(id string) error { return removeCacheDir(s.previewBase(), id) }
+
+// removeCacheDir supprime le dossier de rendu id de base (et son marqueur).
+func removeCacheDir(base, id string) error {
+	root, err := os.OpenRoot(base)
 	if err != nil {
 		return err
 	}

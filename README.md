@@ -303,9 +303,15 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
 ### Confort de lecture et d'ordre (éditeur)
 
 Photos et illustrations d'un secteur se réordonnent comme les voies : glisser la poignée (souris ou doigt), ou flèches
-`←` `→` / `↑` `↓` sur la poignée ; `Ctrl+Z` annule. Les boutons ↑ ↓ restent disponibles. Sur une petite photo (téléphone,
-zoom faible), les pastilles gardent un rayon minimal de 9 px ; les cotations et noms ne descendent pas sous 11 px. Rien n'est
-enregistré de cet affichage.
+`←` `→` / `↑` `↓` sur la poignée ; `Ctrl+Z` annule. Les boutons ↑ ↓ restent disponibles.
+
+**Rendu identique au PDF.** Sur la photo, l'éditeur dessine tracés, cotations, noms, relais et pastilles comme le PDF :
+même pastille (carré blanc, bord de la couleur de la voie, numéro noir), même police, mêmes épaisseurs et mêmes tailles
+par rapport à la photo, étiquettes « L1 5b »… des grandes voies. La largeur de la photo dans le PDF (à côté de la liste,
+au-dessus, seule sur sa page) est mesurée par Typst sur le brouillon, à l'ouverture puis quelques secondes après chaque
+modification ; sans Typst, l'éditeur suppose la photo seule sur sa page. Placer une pastille ou une cotation à la main
+donne donc le résultat du papier. Le zoom agrandit tout comme une loupe ; seuls les points et poignées d'édition gardent
+une taille d'écran constante.
 
 **Pastilles numérotées.** Au pied des voies serrées, les pastilles ne se recouvrent jamais : chacune reste sur le pied de sa
 voie, ou s'en écarte au minimum (en colonne vers le bas si les pieds sont confondus, sur le côté s'ils sont proches), avec un

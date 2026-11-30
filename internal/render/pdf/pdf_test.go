@@ -196,3 +196,40 @@ func TestScopesRenderSubsets(t *testing.T) {
 		t.Error("secteur inconnu accepté")
 	}
 }
+
+// Mesure seule (éditeur) : typst query rend la largeur de chaque photo du secteur dans le
+// document, en points, sans produire de page ; jamais plus large que la largeur utile.
+func TestPhotoWidths(t *testing.T) {
+	if _, err := exec.LookPath("typst"); err != nil {
+		t.Skip("typst absent")
+	}
+	topo, err := model.Load(filepath.Join("..", "..", "..", "examples", "demo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, err := theme.Load(topo.Dir, topo.Theme, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = th.Close() }()
+	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+	defer func() { _ = cache.Close() }()
+	sec := topo.Sites[0].Sectors[0]
+	out := filepath.Join(t.TempDir(), "o")
+	rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, Logf: func(string, ...any) {}, PDFScope: "sector:" + sec.Slug, PreviewPPI: 40, TypstTimeout: 60 * time.Second}
+	ws := map[string]float64{}
+	if err := (pdf.Renderer{PhotoWidths: ws}).Render(context.Background(), rc); err != nil {
+		t.Fatal(err)
+	}
+	if len(ws) != len(sec.Photos) {
+		t.Fatalf("largeurs %v pour %d photo(s)", ws, len(sec.Photos))
+	}
+	for id, w := range ws {
+		if w < 100 || w > 800 { // A4 paysage : largeur utile ≈ 774 pt
+			t.Errorf("photo %s : %.1f pt", id, w)
+		}
+	}
+	if m, _ := filepath.Glob(filepath.Join(out, "*.png")); len(m) > 0 {
+		t.Errorf("mesure : pages rendues %v", m)
+	}
+}

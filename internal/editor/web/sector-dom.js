@@ -208,6 +208,7 @@ function updateStatus() {
   const o = el.sectorSel.selectedOptions[0]; if (o && o.value === slug) o.textContent = S.name || '(sans nom)';
   AS.touch();
   PV.notify();
+  schedulePdfWidths();
 }
 
 function initDom() {

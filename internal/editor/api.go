@@ -166,6 +166,16 @@ type sectorJSON struct {
 	PitchHalo *theme.Halo `json:"pitch_halo,omitempty"`
 	// BelayTypes : types de relais proposés (ordre canonique, libellés français).
 	BelayTypes []belayChoice `json:"belay_types"`
+	// PDFPage : format du PDF (papier, orientation) ; l'éditeur dessine les tracés
+	// aux tailles du gabarit pour ce format (même rendu que le PDF).
+	PDFPage pdfPageJSON `json:"pdf_page"`
+	// TitleFont : police des titres du thème (cotations, noms, numéros sur la photo).
+	TitleFont *fontFamilyJSON `json:"title_font,omitempty"`
+}
+
+type pdfPageJSON struct {
+	Paper       string `json:"paper"`       // a4 (défaut) | a5
+	Orientation string `json:"orientation"` // portrait (défaut) | landscape
 }
 
 type gradeJSON struct {
@@ -374,6 +384,12 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		Approach: sec.Approach, Orientation: sec.Orientation, PDFLayout: sec.PDFLayout, Warning: sec.Warning, SiteWarning: site.Warning,
 		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
 	v.PitchPieces = th.PitchLabels()
+	v.PDFPage = pdfPageJSON{Paper: t.PDF.Paper, Orientation: t.PDF.Orientation}
+	for _, f := range fontFamilies(th, s.v.key) {
+		if f.Family == th.Fonts.Title {
+			v.TitleFont = &f
+		}
+	}
 	if v.PitchPieces && th.Pitches.Halo.Visible() {
 		h := th.Pitches.Halo
 		v.PitchHalo = &h
@@ -1118,6 +1134,19 @@ type smoothLine struct {
 	NameSide string  `json:"name_side"`
 	// NameSize : facteur de taille du nom propre à la voie (0 ou absent = 1).
 	NameSize float64 `json:"name_size"`
+	// PitchGrades, PitchFirst : longueurs d'une grande voie étiquetée (voir
+	// render.LineInput) ; Warn : voie concernée par un avertissement.
+	PitchGrades []string `json:"pitch_grades"`
+	PitchFirst  int      `json:"pitch_first"`
+	Warn        bool     `json:"warn"`
+}
+
+// pitchLabelJSON : étiquette d'une longueur (« L2 » et sa cotation), centre normalisé.
+type pitchLabelJSON struct {
+	Text  string  `json:"text"`
+	Grade string  `json:"grade"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
 }
 
 type smoothRequest struct {
@@ -1129,9 +1158,6 @@ type smoothRequest struct {
 	// TextScale : facteurs de taille du texte propres à la photo (absent = 1) ;
 	// le serveur les multiplie par ceux du thème.
 	TextScale *model.TextScale `json:"text_scale"`
-	// BadgeMin : taille minimale (facteur) des pastilles pour le placement, quand
-	// l'éditeur les dessine plus grandes que nature sur une petite photo (0 : aucune).
-	BadgeMin float64 `json:"badge_min"`
 }
 
 // smoothSeg est un segment de Bézier cubique effectif, en coordonnées normalisées
@@ -1178,6 +1204,10 @@ type smoothResult struct {
 	BadgePos    [2]float64 `json:"badge_pos"`
 	BadgeFoot   [2]float64 `json:"badge_foot"`
 	BadgeLeader bool       `json:"badge_leader"`
+	// PitchLabels : étiquettes des longueurs (grande voie) ; elles remplacent la cotation.
+	PitchLabels []pitchLabelJSON `json:"pitch_labels,omitempty"`
+	// WarnSide : côté de la pastille où poser le sens interdit (l, r, t, b ; vide : aucun).
+	WarnSide string `json:"warn_side,omitempty"`
 }
 
 func clampPair(p *[2]float64) *[2]float64 {
@@ -1212,11 +1242,6 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sc := render.Scales{Grade: tt.Grade * ts.Grade, Name: tt.Name * ts.Name, Badge: tt.Badge * ts.Badge}
-	if req.BadgeMin < 0 || req.BadgeMin > 3 {
-		apiError(w, 400, "badge_min invalide")
-		return
-	}
-	sc.Badge = math.Max(sc.Badge, req.BadgeMin)
 	in := make([]render.LineInput, len(req.Lines))
 	for i, l := range req.Lines {
 		if len(l.Points) > 5000 || len(l.Num) > 64 || len(l.Grade) > 64 {
@@ -1234,6 +1259,16 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 		if l.NameSize != 0 && !model.ValidTextScale(l.NameSize) {
 			apiError(w, 400, "name_size hors de [%v, %v]", model.MinTextScale, model.MaxTextScale)
 			return
+		}
+		if len(l.PitchGrades) > 100 || l.PitchFirst < 0 || l.PitchFirst > 100 {
+			apiError(w, 400, "longueurs invalides")
+			return
+		}
+		for _, g := range l.PitchGrades {
+			if len(g) > 64 {
+				apiError(w, 400, "longueurs invalides")
+				return
+			}
 		}
 		if len(l.Belays) > len(l.Points) || (l.Top != "" && !belay.Valid(l.Top)) {
 			apiError(w, 400, "relais invalides")
@@ -1257,7 +1292,8 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 		}
 		in[i] = render.LineInput{Points: pts, Nodes: l.Nodes, Label: clampPair(l.Label), LabelHint: clampPair(l.LabelHint), Num: l.Num, Grade: l.Grade, GradePos: clampPair(l.GradePos),
 			Belays: l.Belays, Top: l.Top,
-			NameText: strings.TrimSpace(l.Name), NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
+			NameText: strings.TrimSpace(l.Name), NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize,
+			PitchGrades: l.PitchGrades, PitchFirst: l.PitchFirst, Warn: l.Warn}
 	}
 	out := make(map[string]smoothResult, len(in))
 	for i, g := range render.Layout(in, req.W/req.H, sc) {
@@ -1271,6 +1307,10 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 		res := smoothResult{D: pathData(g.Segs, req.W, req.H), Segs: segsJSON(g.Segs, geom.Spans(ptsG, req.W/req.H)), GradePos: [2]float64{g.GradePos.X, g.GradePos.Y},
 			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
 			BadgePos: [2]float64{model.Round6(g.Label.X), model.Round6(g.Label.Y)}, BadgeFoot: [2]float64{model.Round6(g.Foot.X), model.Round6(g.Foot.Y)}, BadgeLeader: g.Leader}
+		res.WarnSide = g.WarnSide
+		for _, pl := range g.PitchLabels {
+			res.PitchLabels = append(res.PitchLabels, pitchLabelJSON{Text: pl.Text, Grade: pl.Grade, X: model.Round6(pl.Pos.X), Y: model.Round6(pl.Pos.Y)})
+		}
 		if g.NameText != "" && len(g.NamePath) >= 2 {
 			res.NamePath, res.NameScale = polyData(g.NamePath, req.W, req.H), g.NameScale
 		}

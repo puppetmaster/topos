@@ -240,7 +240,7 @@ function initState() {
     view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedP: null, savedKey: '',
     // références : sélection et affichage = interface seulement ; opacité, calage, ajout/retrait = données (historique, enregistrement)
     refOrig: new Map(), illOrig: new Map(), pitchOrig: new Map(), pitchSel: null, bw: new Map(), refSel: null, refVisible: true, refCompare: false, align: false, calib: null, refKey: null, refT: 0, ptr: null,
-    belayDefault: data.belay_default || 'relais', pitchPieces: data.pitch_pieces !== false, pitchHalo: data.pitch_halo || null, belayTypes: data.belay_types || [],
+    belayDefault: data.belay_default || 'relais', pitchPieces: data.pitch_pieces !== false, pitchHalo: data.pitch_halo || null, belayTypes: data.belay_types || [], pdfPage: data.pdf_page || {}, titleFont: data.title_font || null,
     hideLines: false, drawnNew: null, local: null, dragHandle: false, filter: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, W: 1, H: 1,
   };
   // S.selPts : indices (triés) des nœuds sélectionnés de la voie sélectionnée. S.selPt (un seul nœud, ou null s'il y en a 0

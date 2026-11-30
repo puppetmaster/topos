@@ -285,6 +285,8 @@
   ))
   let lw = 2.9pt * k * (w / cw)       // épaisseur proportionnelle à la photo
   let lw = calc.max(1.8pt, calc.min(lw, 3.3pt))
+  // largeur de la photo dans le document, lue par l'éditeur (typst query) pour dessiner aux mêmes tailles
+  [#metadata((id: ph.at("id", default: ""), w: w / 1pt)) <topo-photo-w>]
   box(width: w, height: h, radius: 4.5mm * k, clip: true, {
     image(ph.file, width: w, height: h)
     draw-annots(ph.at("annots", default: ()), w, h, "shapes")
