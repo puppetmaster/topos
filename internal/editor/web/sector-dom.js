@@ -377,8 +377,13 @@ function initDom() {
   el.listMenu = kebab('Autres actions sur la liste des voies', () => [
     { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, note: 'toute la liste, avec un aperçu', onclick: () => renumberInOrder() },
   ], { id: 'f-listmenu', title: 'Renuméroter dans l\'ordre de la liste' });
+  // saisie rapide : bascule sous les outils de la liste (état mémorisé)
+  el.quickBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-quick', 'aria-pressed': String(!!S.quick), onclick: () => toggleQuick(),
+    title: 'Nom et cotation de chaque voie directement dans la liste. Entrée : voie suivante ; sur la dernière, nouvelle voie.' }, '✎ Saisie rapide');
+  el.quickBar = h('div', { class: 'quickbar' }, el.quickBtn, h('span', { class: 'note' }, 'Entrée : voie suivante'));
   el.listView = h('div', { id: 'listview' },
     h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn primary', id: 'f-addroute', onclick: addRoute, title: 'Ajouter une voie (après la sélection ; les numéros suivants se décalent si besoin)' }, '+ Voie'), h('span', { class: 'kebabbox' }, el.listMenu)),
+    el.quickBar,
     el.count, el.listEmpty, el.list);
   el.detailView = h('div', { id: 'detailview', hidden: true },
     h('div', { class: 'detailhead' },

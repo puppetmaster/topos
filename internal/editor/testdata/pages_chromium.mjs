@@ -7,7 +7,8 @@
 // 3. prolonger un tracé : point ajouté au pied (indices décalés, annulable), au sommet, refus au pied d'une voie à départ commun,
 //    bouton « Prolonger depuis le pied », Maj+clic près du premier et du dernier segment.
 // 4. l'outil Tracer crée la voie : sans dialogue, numéro suivant, nom prêt à saisir, « Numéroter N (à sa place) »,
-//    annulation, point seul + Échap sans voie fantôme.
+//    annulation, point seul + Échap sans voie fantôme ;
+// 5. saisie rapide dans la liste : nom, Entrée (voie suivante, nouvelle voie), annulation.
 // Sortie : une ligne OK/ECHEC par vérification, puis (SHOW_YAML=1) le YAML final, pour comparer deux versions du code.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -307,6 +308,24 @@ try {
   await P.clickAt(spot.foot[0], spot.foot[1]); await sleep(300);
   await P.press('Escape'); await sleep(300);
   ok('Échap après un point : pas de voie fantôme', await P.ev(`S.routes.length`) === nRoutes && await P.ev(`S.mode==='select'`));
+
+  // ----- 5. saisie rapide dans la liste -----
+  await P.click('#f-quick'); await sleep(300);
+  ok('saisie rapide : liste éditable, curseur dans la liste', await P.ev(`S.quick && !document.querySelector('#listview').hidden && document.activeElement.classList.contains('qname')`));
+  const nQ = await P.ev(`S.routes.length`);
+  await P.click('#routes li:nth-child(2) .qname'); await sleep(200);
+  await P.ev(`document.activeElement.select()`);
+  await P.send('Input.insertText', { text: 'Nom rapide' }); await sleep(200);
+  ok('saisie rapide : nom écrit, ligne gardée', await P.ev(`S.routes[1].name==='Nom rapide' && document.activeElement.classList.contains('qname') && selRoute()===S.routes[1]`));
+  await P.press('Enter'); await sleep(200);
+  ok('Entrée : même champ, voie suivante', await P.ev(`document.activeElement.classList.contains('qname') && document.activeElement.closest('li').dataset.id===String(S.routes[2].id)`));
+  await P.click('#routes li:last-child .qgrade'); await sleep(200);
+  await P.press('Enter'); await sleep(400);
+  ok('Entrée sur la dernière voie : nouvelle voie, curseur sur son nom', await P.ev(`S.routes.length`) === nQ + 1 && await P.ev(`document.activeElement.classList.contains('qname') && document.activeElement.closest('li').dataset.id===String(S.routes[S.routes.length-1].id)`));
+  await undo(); await undo();
+  ok('saisie rapide : annuler rend la liste', await P.ev(`S.routes.length`) === nQ && await P.ev(`S.routes[1].name!=='Nom rapide' && document.querySelectorAll('#routes .qname')[1].value===S.routes[1].name`));
+  await P.click('#f-quick'); await sleep(300);
+  ok('saisie rapide quittée : fiche de la voie choisie', await P.ev(`!S.quick && (S.sel==null ? !document.querySelector('#listview').hidden : document.querySelector('#listview').hidden && !document.querySelector('#detailview').hidden)`));
   ok('parcours : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
   if (process.env.SHOW_YAML) console.log('----- YAML -----\n' + yaml);
 } catch (e) {

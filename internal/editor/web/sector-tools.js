@@ -226,7 +226,7 @@ function addRoute(keepMode) {
   const tok = histTop();
   selectRoute(nr.id);
   updateStatus();
-  const inp = $('#f-name'); if (inp) { inp.focus(); inp.select(); }
+  const inp = S.quick ? quickInput(nr.id) : $('#f-name'); if (inp) { inp.focus(); inp.select(); }
   if (!changes.length) return;
   const alt = plan.alt;
   toast(withCheck(`Voie ${nr.num} insérée : ${Renum.describe(changes)}.`, changes), '', !alt ? null : { label: 'Plutôt ' + alt, onclick: () => {
