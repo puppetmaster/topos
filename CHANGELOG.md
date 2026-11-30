@@ -14,9 +14,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   (`grade_pos`) ; elle s'en écarte. Des cotations héritées de l'import étaient cachées sous les numéros.
 
 ### Ajouté
-- PDF : emplacement et taille de chaque illustration d'un secteur (`place: auto | list | photo | page | full | none`,
-  `size: s | m | l`), réglables aussi dans l'éditeur (panneau Illustrations). « photo » peut réduire la photo
-  jusqu'à 50 % pour loger l'illustration dessous ; « full » donne une page entière ; « none » la retire du PDF.
+- PDF, illustrations : elles illustrent la liste des voies sans jamais réduire ni déplacer les photos. Emplacement
+  par illustration (`route: "12"` : dans la liste juste après une voie ; `place: auto | list | after | page | full |
+  none`) et taille (`size: s | m | l`) ; mise en page par secteur (`pdf_layout: auto | compact | split` : photo et
+  liste sur la même page, ou une page chacune ; réglage de l'onglet Secteur de l'éditeur, les emplacements dans le
+  panneau Illustrations). Le contenu d'une page de secteur qui ne la remplit pas est centré en hauteur.
 - Chaque site est un petit topo : PDF du site seul (`build/pdf-sites/`), avec sa couverture (`cover:` dans
   `site.yaml`, sinon la vignette), son nom en titre, sa description, ses pages, ses secteurs et ses illustrations ;
   bouton « Télécharger le PDF du site » sur sa page web (`--site-pdf`, « Publier »). Couverture réglable dans

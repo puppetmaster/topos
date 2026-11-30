@@ -1,10 +1,13 @@
 package pdf_test
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
@@ -69,14 +72,52 @@ func TestPDFDataSitePages(t *testing.T) {
 func TestPDFIllustrationPlace(t *testing.T) {
 	dir := writeSites(t, map[string]string{
 		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\n", "sites/a/images/p.jpg": "",
-		"sites/a/sectors/01-x.yaml": strings.Replace(pdfSectorFor("X", "Aigle"), "routes:", "illustrations:\n  - { file: ../images/p.jpg, place: none }\n  - { file: ../images/p.jpg, place: full, size: s }\n  - { file: ../images/p.jpg }\nroutes:", 1),
+		"sites/a/sectors/01-x.yaml": strings.Replace(pdfSectorFor("X", "Aigle"), "routes:", "pdf_layout: split\nillustrations:\n  - { file: ../images/p.jpg, place: none }\n  - { file: ../images/p.jpg, place: full, size: s }\n  - { file: ../images/p.jpg, place: photo, route: \"1\" }\nroutes:", 1),
 	})
 	d, _, _, err := buildData(t, dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ils := d.Sectors[0].Illustrations
-	if len(ils) != 2 || ils[0].Place != "full" || ils[0].Size != "s" || ils[1].Place != "auto" || ils[1].Size != "l" {
+	if len(ils) != 2 || ils[0].Place != "full" || ils[0].Size != "s" || ils[1].Place != "list" || ils[1].Size != "l" || ils[1].Route != "1" {
 		t.Fatalf("illustrations : %+v", ils)
+	}
+	if d.Sectors[0].Layout != "split" {
+		t.Errorf("disposition : %q", d.Sectors[0].Layout)
+	}
+}
+
+// Le gabarit compile avec toutes les dispositions et tous les emplacements d'illustration
+// (ancrée à une voie, à la suite de la liste, pleine page, page dédiée), pages libres comprises.
+func TestPDFRendersIllustrationPlaces(t *testing.T) {
+	if _, err := exec.LookPath("typst"); err != nil {
+		t.Skip("typst absent")
+	}
+	ill := "illustrations:\n  - { file: ../images/p.jpg, route: \"1\", size: m }\n  - { file: ../images/p.jpg, place: after, size: s }\n  - { file: ../images/p.jpg, place: full }\n  - { file: ../images/p.jpg, place: page }\n  - { file: ../images/p.jpg, place: list }\nroutes:"
+	dir := writeSites(t, map[string]string{
+		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\npages:\n  - { title: Histoire, file: pages/h.md }\n",
+		"sites/a/pages/h.md": "Texte.\n\n![Légende](images/p.jpg)\n", "sites/a/images/p.jpg": "",
+		"sites/a/sectors/01-x.yaml": "pdf_layout: split\n" + strings.Replace(pdfSectorFor("X", "Aigle"), "routes:", ill, 1),
+		"sites/a/sectors/02-y.yaml": "pdf_layout: compact\n" + strings.Replace(pdfSectorFor("Y", "Bison"), "routes:", ill, 1),
+		"sites/b/site.yaml":         "name: B\n", "sites/b/images/p.jpg": "", "sites/b/sectors/01-z.yaml": strings.Replace(pdfSectorFor("Z", "Chat"), "routes:", ill, 1),
+	})
+	topo, err := model.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, err := theme.Load(topo.Dir, topo.Theme, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = th.Close() }()
+	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+	defer func() { _ = cache.Close() }()
+	out := filepath.Join(t.TempDir(), "pdf")
+	rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, Logf: func(string, ...any) {}, TypstTimeout: 60 * time.Second, PreviewPPI: 20}
+	if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
+		t.Fatal(err)
+	}
+	if pages, _ := filepath.Glob(filepath.Join(out, "p-*.png")); len(pages) < 8 {
+		t.Errorf("%d pages seulement", len(pages))
 	}
 }

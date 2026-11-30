@@ -305,6 +305,9 @@ func (t *Topo) check(want issueScope) []Issue {
 					}
 				}
 			}
+			if s.PDFLayout != "" && !slices.Contains(SectorLayouts, s.PDFLayout) {
+				errf(where, "pdf_layout %q inconnu (%s)", s.PDFLayout, strings.Join(SectorLayouts, ", "))
+			}
 			for i, il := range s.Illustrations {
 				checkImage(where, il.Abs)
 				if il.Place != "" && !slices.Contains(IllustrationPlaces, il.Place) {
@@ -312,6 +315,9 @@ func (t *Topo) check(want issueScope) []Issue {
 				}
 				if il.Size != "" && !slices.Contains(IllustrationSizes, il.Size) {
 					errf(where, "illustration %d : size %q inconnu (s, m ou l)", i+1, il.Size)
+				}
+				if il.Route != "" && !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == il.Route }) {
+					warnf(where, "illustration %d : route %q : aucune voie de ce numéro (placée à la suite de la liste)", i+1, il.Route)
 				}
 			}
 			nums := map[string]bool{}

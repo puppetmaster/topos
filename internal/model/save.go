@@ -104,8 +104,10 @@ type IllustrationEdit struct {
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
 	// Place, Size : emplacement et taille dans le PDF (vide, « auto » et « l » : par défaut, clé retirée).
+	// Route : voie après laquelle l'illustration s'insère dans la liste (vide : aucune).
 	Place string `json:"place"`
 	Size  string `json:"size"`
+	Route string `json:"route"`
 }
 
 // SectorEdit est l'état éditable d'un secteur.
@@ -116,7 +118,9 @@ type SectorEdit struct {
 	// Approach, Orientation, Warning : nil = ne pas toucher ; chaîne vide = retirer la clé.
 	Approach    *string `json:"approach,omitempty"`
 	Orientation *string `json:"orientation,omitempty"`
-	Warning     *string `json:"warning,omitempty"`
+	// PDFLayout : disposition dans le PDF (auto | compact | split) ; nil = ne pas toucher, "" ou auto = retirée.
+	PDFLayout *string `json:"pdf_layout,omitempty"`
+	Warning   *string `json:"warning,omitempty"`
 	// Photos : modifications à écrire, par photo. Nil = ne rien toucher ; une
 	// photo absente de la liste n'est pas modifiée.
 	Photos []PhotoEdit `json:"photos,omitempty"`
@@ -157,11 +161,11 @@ type RefEdit struct {
 }
 
 var (
-	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "photos", "illustrations", "routes"}
+	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "pdf_layout", "photos", "illustrations", "routes"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line"}
 	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references", "annotations"}
-	illKeyOrder    = []string{"file", "caption", "credit", "place", "size"}
+	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "size"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}
 )
@@ -463,6 +467,16 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 	if e.Orientation != nil {
 		setStr(root, "orientation", strings.TrimSpace(*e.Orientation), true, sectorKeyOrder)
 	}
+	if e.PDFLayout != nil {
+		lay := strings.TrimSpace(*e.PDFLayout)
+		if lay == "auto" {
+			lay = ""
+		}
+		if lay != "" && !slices.Contains(SectorLayouts, lay) {
+			return fmt.Errorf("disposition PDF %q inconnue", lay)
+		}
+		setStr(root, "pdf_layout", lay, true, sectorKeyOrder)
+	}
 	if e.Warning != nil {
 		w := strings.TrimSpace(*e.Warning)
 		if err := ValidWarning(w); err != nil {
@@ -642,6 +656,7 @@ func applyIllustrations(root *yaml.Node, list *[]IllustrationEdit) error {
 			return fmt.Errorf("illustration %d : taille %q inconnue", i+1, size)
 		}
 		setStr(n, "place", place, true, illKeyOrder)
+		setStr(n, "route", strings.TrimSpace(ie.Route), true, illKeyOrder)
 		setStr(n, "size", size, true, illKeyOrder)
 		content = append(content, n)
 	}

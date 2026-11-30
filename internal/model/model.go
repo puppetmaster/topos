@@ -251,10 +251,12 @@ type PDFOptions struct {
 type Sector struct {
 	Name string `yaml:"name"`
 	// Warning : interdiction ou avertissement valant pour tout le secteur (voir ValidWarning).
-	Warning       string         `yaml:"warning,omitempty"`
-	Description   string         `yaml:"description,omitempty"`
-	Approach      string         `yaml:"approach,omitempty"`
-	Orientation   string         `yaml:"orientation,omitempty"`
+	Warning     string `yaml:"warning,omitempty"`
+	Description string `yaml:"description,omitempty"`
+	Approach    string `yaml:"approach,omitempty"`
+	Orientation string `yaml:"orientation,omitempty"`
+	// PDFLayout : disposition du secteur dans le PDF (voir SectorLayouts) ; vide = auto.
+	PDFLayout     string         `yaml:"pdf_layout,omitempty"`
 	Photos        []Photo        `yaml:"photos,omitempty"`
 	Illustrations []Illustration `yaml:"illustrations,omitempty"`
 	Routes        []*Route       `yaml:"routes"`
@@ -369,8 +371,11 @@ type Illustration struct {
 	Credit  string `yaml:"credit,omitempty"`
 	// Place : emplacement dans le PDF (voir IllustrationPlaces) ; vide = auto.
 	// Size : taille relative à l'emplacement, s | m | l ; vide = l (la plus grande qui tienne).
+	// Route : numéro de la voie après laquelle l'illustration s'insère dans la liste du PDF
+	// (elle illustre ce passage du texte) ; prioritaire sur Place, sauf « none ».
 	Place string `yaml:"place,omitempty"`
 	Size  string `yaml:"size,omitempty"`
+	Route string `yaml:"route,omitempty"`
 
 	Abs    string `yaml:"-"`
 	Width  int    `yaml:"-"`
@@ -690,14 +695,25 @@ func ValidWarning(s string) error {
 	return nil
 }
 
-// IllustrationPlaces : emplacements d'une illustration dans le PDF.
-//   - auto : comme avant (la première à côté de la liste si elle y tient, les autres en page dédiée)
+// IllustrationPlaces : emplacements d'une illustration dans le PDF. Les photos du secteur
+// ne sont jamais réduites ni déplacées pour une illustration.
+//   - auto : la première à côté de la liste si elle y tient, les autres à la suite de la liste
+//     s'il reste de la place, sinon en page dédiée
 //   - list : à côté de la liste des voies (le texte l'habille)
-//   - photo : sous la photo (quand la photo et la liste sont côte à côte), sinon à côté de la liste
+//   - after : à la suite de la liste, sur la même page s'il reste de la place
 //   - page : page d'illustrations après le secteur (jusqu'à 3 par page)
 //   - full : page entière, seule
 //   - none : absente du PDF (reste sur le site web)
-var IllustrationPlaces = []string{"auto", "list", "photo", "page", "full", "none"}
+//   - photo : ancien nom de « list » (accepté)
+//
+// Route (voir Illustration) place en outre l'illustration dans la liste, après une voie.
+var IllustrationPlaces = []string{"auto", "list", "after", "page", "full", "none", "photo"}
+
+// SectorLayouts : disposition d'un secteur dans le PDF.
+//   - auto : photo et liste sur la même page quand elles y tiennent sans trop réduire la photo
+//   - compact : photo et liste sur la même page dès que possible (photo réduite jusqu'à la moitié)
+//   - split : une page pour la photo, une page pour la liste et ses illustrations
+var SectorLayouts = []string{"auto", "compact", "split"}
 
 // IllustrationSizes : tailles relatives à l'emplacement (l : la plus grande qui tienne).
 var IllustrationSizes = []string{"s", "m", "l"}
