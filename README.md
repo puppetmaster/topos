@@ -475,6 +475,19 @@ mon-topo/
   **plusieurs**, l'accueil montre les cartes des sites, chaque site a sa page (`<site>/index.html` : description, accès,
   carte, panorama, secteurs), ses secteurs sont sous `<site>/<secteur>.html`, avec fil d'Ariane ; le PDF a une page
   d'ouverture par site, et la table des matières comme l'index des voies sont groupés par site.
+- **Illustrations d'un secteur dans le PDF** : chacune peut recevoir un emplacement (`place`) et une taille (`size`),
+  aussi réglables dans l'éditeur (panneau Illustrations du secteur) :
+  ```yaml
+  illustrations:
+    - { file: ../images/grimpeur.jpg, place: photo, size: m }
+  ```
+  `place` : `auto` (par défaut : la première à côté de la liste si elle y tient, les autres en page dédiée),
+  `list` (à côté de la liste des voies, le texte l'habille), `photo` (sous la photo quand photo et liste sont côte à
+  côte ; la photo peut alors rétrécir jusqu'à 50 % ; sinon à côté de la liste), `page` (page d'illustrations après le
+  secteur, jusqu'à 3 par page), `full` (page entière, seule), `none` (absente du PDF, gardée sur le site web).
+  `size` : `l` (par défaut, la plus grande qui tienne), `m` (80 %), `s` (60 %). Une seule illustration par secteur se
+  place sur la page de la liste : la première en `list` ou `photo`, sinon la première en `auto`. Si elle n'y tient pas,
+  elle rejoint les pages d'illustrations.
 - `sites/<slug>/sectors/*.yaml` : photos, illustrations, voies (chemins d'images relatifs au fichier du secteur). Une voie porte un tracé `line` : points normalisés
   (0..1, origine en haut à gauche, du pied au sommet), `belays` (relais), `top` (type du relais final), `label` (position du numéro).
   **Relais typés** : un relais est un entier (type par défaut du thème) ou `{at, type}` ; `top` donne le type du

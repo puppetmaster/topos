@@ -141,3 +141,42 @@ func TestSitePagesEdit(t *testing.T) {
 		t.Errorf("liste vide restée :\n%s", b)
 	}
 }
+
+// Emplacement et taille des illustrations dans le PDF : écrits par l'éditeur (valeurs par
+// défaut retirées), contrôlés par Check.
+func TestIllustrationPlaceSize(t *testing.T) {
+	dir := twoSites(t, map[string]string{"sites/a/sectors/01-s.yaml": "name: S\nillustrations:\n  - { file: ../images/photo.jpg }\n  - { file: ../images/vignette.jpg }\nroutes:\n  - { num: \"1\", name: V, grade: 6a }\n"})
+	p := filepath.Join(dir, "sites/a/sectors/01-s.yaml")
+	tp, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := tp.Site("a").Sectors[0]
+	e := SectorEdit{Name: s.Name, Illustrations: &[]IllustrationEdit{
+		{Orig: 0, File: "../images/photo.jpg", Place: "full", Size: "s"},
+		{Orig: 1, File: "../images/vignette.jpg", Place: "auto", Size: "l"}}}
+	for _, r := range s.Routes {
+		e.Routes = append(e.Routes, RouteEdit{Orig: 0, Num: r.Num, Name: r.Name, Grade: r.Grade})
+	}
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	if !strings.Contains(string(b), "place: full") || !strings.Contains(string(b), "size: s") || strings.Contains(string(b), "place: auto") || strings.Contains(string(b), "size: l") {
+		t.Fatalf("YAML :\n%s", b)
+	}
+	(*e.Illustrations)[0].Place = "ailleurs"
+	if _, err := SaveSector(p, e, 0); err == nil {
+		t.Error("emplacement inconnu accepté")
+	}
+	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "size: s", "size: xl", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tp, err = Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if is := issues(tp); !strings.Contains(is, `size "xl" inconnu`) {
+		t.Errorf("taille inconnue non signalée : %s", is)
+	}
+}

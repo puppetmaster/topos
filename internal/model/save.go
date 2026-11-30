@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -102,6 +103,9 @@ type IllustrationEdit struct {
 	File    string `json:"file"`
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
+	// Place, Size : emplacement et taille dans le PDF (vide, « auto » et « l » : par défaut, clé retirée).
+	Place string `json:"place"`
+	Size  string `json:"size"`
 }
 
 // SectorEdit est l'état éditable d'un secteur.
@@ -157,7 +161,7 @@ var (
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line"}
 	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references", "annotations"}
-	illKeyOrder    = []string{"file", "caption", "credit"}
+	illKeyOrder    = []string{"file", "caption", "credit", "place", "size"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}
 )
@@ -624,6 +628,21 @@ func applyIllustrations(root *yaml.Node, list *[]IllustrationEdit) error {
 		setStr(n, "file", ie.File, false, illKeyOrder)
 		setStr(n, "caption", strings.TrimSpace(ie.Caption), true, illKeyOrder)
 		setStr(n, "credit", strings.TrimSpace(ie.Credit), true, illKeyOrder)
+		place, size := ie.Place, ie.Size
+		if place == "auto" {
+			place = ""
+		}
+		if size == "l" {
+			size = ""
+		}
+		if place != "" && !slices.Contains(IllustrationPlaces, place) {
+			return fmt.Errorf("illustration %d : emplacement %q inconnu", i+1, place)
+		}
+		if size != "" && !slices.Contains(IllustrationSizes, size) {
+			return fmt.Errorf("illustration %d : taille %q inconnue", i+1, size)
+		}
+		setStr(n, "place", place, true, illKeyOrder)
+		setStr(n, "size", size, true, illKeyOrder)
 		content = append(content, n)
 	}
 	if cur == nil || cur.Kind != yaml.SequenceNode {

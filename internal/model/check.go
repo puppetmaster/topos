@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/puppetmaster/topos/internal/belay"
@@ -304,8 +305,14 @@ func (t *Topo) check(want issueScope) []Issue {
 					}
 				}
 			}
-			for _, il := range s.Illustrations {
+			for i, il := range s.Illustrations {
 				checkImage(where, il.Abs)
+				if il.Place != "" && !slices.Contains(IllustrationPlaces, il.Place) {
+					errf(where, "illustration %d : place %q inconnu (%s)", i+1, il.Place, strings.Join(IllustrationPlaces, ", "))
+				}
+				if il.Size != "" && !slices.Contains(IllustrationSizes, il.Size) {
+					errf(where, "illustration %d : size %q inconnu (s, m ou l)", i+1, il.Size)
+				}
 			}
 			nums := map[string]bool{}
 			for _, r := range s.Routes {

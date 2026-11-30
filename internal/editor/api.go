@@ -99,6 +99,8 @@ type illJSON struct {
 	File    string `json:"file"`
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
+	Place   string `json:"place"`
+	Size    string `json:"size"`
 	URL     string `json:"url"`
 	W       int    `json:"w"`
 	H       int    `json:"h"`
@@ -386,7 +388,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		v.Photos = append(v.Photos, pj)
 	}
 	for _, il := range sec.Illustrations {
-		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
+		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, Place: il.Place, Size: il.Size, URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
 	}
 	for i, r := range sec.Routes {
 		g := gradeInfo(t, th, r.EffGrade()) // grande voie sans cotation : celle de ses longueurs (couleur, liste)
@@ -444,6 +446,8 @@ type illSaveJSON struct {
 	File    string `json:"file"`
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
+	Place   string `json:"place"`
+	Size    string `json:"size"`
 }
 
 type photoSaveJSON struct {
@@ -681,7 +685,7 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 			if err := oneLine(fmt.Sprintf("crédit de l'illustration %d", i+1), ij.Credit, maxCredit); err != nil {
 				return edit, badReqf("%v", err)
 			}
-			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit})
+			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit, Place: ij.Place, Size: ij.Size})
 		}
 		edit.Illustrations = &list
 	}

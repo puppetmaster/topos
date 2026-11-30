@@ -777,12 +777,15 @@
 #let illus-caption(il, w) = if il.caption != "" or il.credit != "" {
   block(width: w, above: 2mm, align(center, text(size: 7.5pt * k, style: "italic", fill: c-muted)[#md(il.caption)#if il.credit != "" [ (#il.credit)]]))
 }
+// taille voulue d'une illustration (size : s | m | l) : part de la plus grande taille qui tient
+#let il-size(il) = { let s = il.at("size", default: "l"); if s == "s" { 0.6 } else if s == "m" { 0.8 } else { 1.0 } }
+#let il-place(il) = il.at("place", default: "auto")
 #let illustration-page(ils) = {
   let n = ils.len()
   let cap = 12mm
   let slot = (cw - (n - 1) * gut) / n
-  // même hauteur pour toutes, bornée par la page et par la largeur de chaque case
-  let hgt = calc.min(ch - cap, ..ils.map(il => slot * il.h / il.w))
+  // même hauteur pour toutes, bornée par la page et par la largeur de chaque case, puis par la taille voulue
+  let hgt = calc.min(ch - cap, ..ils.map(il => slot * il.h / il.w)) * calc.max(..ils.map(il-size))
   block(width: cw, height: ch, align(center + horizon, stack(dir: ltr, spacing: gut,
     ..ils.map(il => {
       let w = hgt * il.w / il.h
@@ -822,12 +825,16 @@
   }
   let mainp = if sec.photos.len() > 0 { sec.photos.first() } else { none }
   let l1 = list-layout(sec, 1.0, colw)
-  let il0 = if sec.illustrations.len() > 0 { sec.illustrations.first() } else { none }
+  // illustration de la page de la liste : la première placée « list » ou « photo », sinon la première « auto »
+  let ils = sec.illustrations
+  let main-i = ils.position(il => il-place(il) in ("list", "photo"))
+  if main-i == none { main-i = ils.position(il => il-place(il) == "auto") }
+  let il0 = if main-i == none { none } else { ils.at(main-i) }
   // illustration à côté de la liste (troisième colonne) dans une hauteur room : largeur la plus grande
   // qui laisse la liste tenir en deux colonnes (texte resserré jusqu'à 85 %) ; none si elle serait trop petite
   let il-beside(il, room) = if il == none { none } else {
     (1.0, 0.8, 0.65, 0.5).map(f => {
-      let w0 = colw * 0.85 * f
+      let w0 = colw * 0.85 * f * il-size(il)
       let cap = measure(illus-caption(il, w0)).height + 3mm
       let iw = calc.min(w0, (room - cap) * il.w / il.h)
       let lw = (cw - iw - 2 * gut) / 2
@@ -842,7 +849,7 @@
   let il-in-list(il, room) = if il == none { none } else {
     let best = none
     for f in (1.0, 0.85, 0.7, 0.55) {
-      let iw = colw * 0.92 * f
+      let iw = colw * 0.92 * f * il-size(il)
       let ih = iw * il.h / il.w + measure(illus-caption(il, iw)).height + 4mm
       if best == none and ih <= room * 0.75 {
         for sc in (1.0, 0.95, 0.9, 0.85) {
@@ -906,11 +913,13 @@
     let ph-blk(pw) = { draw-photo(mainp, pw, pw * mainp.h / mainp.w); photo-caption(mainp) }
     // illustration sous la photo : la photo se réduit au besoin (jamais sous 65 % de sa taille sur une page
     // seule) pour que l'illustration y garde une taille lisible (35 mm de haut au moins)
-    let fit = if il0 == none { none } else {
-      (1.0, 0.92, 0.85, 0.78, 0.7).map(f => side.pw * f).filter(pw => pw >= alone-w * 0.65).map(pw => {
+    let fit = if il0 == none or il-place(il0) == "list" { none } else {
+      // demandée sous la photo (« photo ») : la photo peut descendre jusqu'à 50 % de sa taille seule
+      let floor = if il-place(il0) == "photo" { 0.5 } else { 0.65 }
+      (1.0, 0.92, 0.85, 0.78, 0.7, 0.62, 0.55).map(f => side.pw * f).filter(pw => pw >= alone-w * floor).map(pw => {
         let room = ch - head-h - desc-h - wb-h - measure(block(width: left-w, ph-blk(pw))).height - 6mm
         // légende mesurée à la largeur finale de l'illustration (une légende étroite est plus haute)
-        let iw0 = calc.min(left-w * 0.8, room * il0.w / il0.h)
+        let iw0 = calc.min(left-w * 0.8 * il-size(il0), room * il0.w / il0.h)
         let iw = calc.min(iw0, (room - measure(illus-caption(il0, iw0)).height - 3mm) * il0.w / il0.h)
         let iw = calc.min(iw, (room - measure(illus-caption(il0, iw)).height - 3mm) * il0.w / il0.h)
         (pw: pw, iw: iw)
@@ -951,13 +960,13 @@
     let room = ch - head-h - desc-h - wb-h - 4mm
     // texte agrandi tant qu'il reste de la place (jusqu'à +30 %)
     let fit-list(w) = (1.3, 1.2, 1.1, 1.0, 0.95, 0.9, 0.85).map(s => list-layout(sec, s, w)).find(l => l.h <= room)
-    let il = if sec.illustrations.len() > 0 { sec.illustrations.first() } else { none }
+    let il = il0
     // une troisième colonne accueille l'illustration, si la liste tient à côté
     let wrap = il-in-list(il, room)
     let placed = if il == none or wrap != none { none } else {
       (1.0, 0.8, 0.65, 0.5).map(f => {
         // largeur bornée par la colonne et par la hauteur disponible, légende déduite
-        let w0 = colw * 0.85 * f
+        let w0 = colw * 0.85 * f * il-size(il)
         let cap = measure(illus-caption(il, w0)).height + 3mm
         let iw = calc.min(w0, (ch - head-h - desc-h - wb-h - cap) * il.w / il.h)
         (iw: iw, ll: fit-list((cw - iw - 2 * gut) / 2))
@@ -990,12 +999,24 @@
     pagebreak()
     photo-page(p)
   }
-  // Aucune illustration n'est perdue : celles qui n'ont pas trouvé place à côté
-  // de la liste (ou au-delà de la première) remplissent des pages dédiées.
-  let rest = sec.illustrations.slice(if first-placed { 1 } else { 0 })
-  for chunk in rest.chunks(3) {
+  // Aucune illustration n'est perdue : celles qui n'ont pas trouvé place à côté de la liste
+  // remplissent des pages dédiées, dans l'ordre : jusqu'à 3 par page, « full » seule sur la sienne.
+  let rest = ils.enumerate().filter(e => not (first-placed and e.at(0) == main-i)).map(e => e.at(1))
+  let pages = ()
+  let cur = ()
+  for il in rest {
+    if il-place(il) == "full" {
+      if cur.len() > 0 { pages.push(cur); cur = () }
+      pages.push((il,))
+    } else {
+      cur.push(il)
+      if cur.len() == 3 { pages.push(cur); cur = () }
+    }
+  }
+  if cur.len() > 0 { pages.push(cur) }
+  for pg in pages {
     pagebreak()
-    illustration-page(chunk)
+    illustration-page(pg)
   }
 }
 // Page d'ouverture d'un site (topo à plusieurs sites) : nom, description, accès,

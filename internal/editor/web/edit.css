@@ -1017,3 +1017,7 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
 .pagefig { margin: .8rem 0; }
 .pagefig img { max-width: 100%; border-radius: 6px; display: block; margin: 0 auto; }
 .pagefig figcaption { text-align: center; font-size: .85rem; font-style: italic; color: var(--muted); }
+
+/* Illustrations : emplacement et taille dans le PDF (sector-photos.js) */
+.illpdf { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin-top: .3rem; font-size: .85rem; color: var(--muted); }
+.illpdf select { font-size: .85rem; }
