@@ -9,7 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.8.0] - 2026-11-30
+
 ### Corrigé
+- Publication : la branche du site (`gh-pages`) garde son historique et son fichier `CNAME` ; chaque publication
+  la remplaçait entièrement, et la perte du `CNAME` désactivait le domaine personnalisé.
 - Photos : une pastille de numéro placée automatiquement ne recouvre plus une cotation à position imposée
   (`grade_pos`) ; elle s'en écarte. Des cotations héritées de l'import étaient cachées sous les numéros.
 
@@ -33,6 +37,26 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   pincer ou molette pour zoomer, glisser pour se déplacer, double toucher, image haute définition au besoin.
 - Accueil du site web : « Télécharger un PDF » ouvre une fenêtre qui propose le topo complet et le PDF de chaque
   site, avec la miniature de leur couverture (première page rendue par Typst), une légende et leur taille.
+- Page web d'un site : en-tête photo comme l'accueil, avec nombre de secteurs et de voies, cotations extrêmes, boutons
+  PDF et carte ; fiches visibles sans défiler (approche, orientations, histogramme des cotations).
+- Éditeur de secteur, **barre de la voie** posée sur la photo à côté du tracé choisi : type de nœud, « Retirer »,
+  « Prolonger le pied / le sommet », Simplifier…, Départ commun… et ⋯ (aimant, positions automatiques, effacer le
+  tracé). Elle remplace le menu « Outils avancés » et les boutons de nœud sous la photo.
+- Éditeur de secteur, **l'outil Tracer crée la voie** : le premier clic crée une voie au numéro suivant (plus de
+  dialogue « Quelle voie ? ») ; à la fin du tracé, le nom est prêt à être saisi et « Numéroter N (à sa place) » est
+  proposé quand les numéros suivent l'ordre des pieds.
+- Éditeur, **saisie rapide** dans la liste des voies : nom et cotation dans chaque ligne, Entrée pour la voie
+  suivante, Entrée sur la dernière pour une nouvelle voie.
+- Éditeur : filtre « À tracer (n) » ; voie choisie dans l'adresse (`#voie-12`) et retenue par l'onglet ; bouton à
+  bascule « Aperçu PDF » dans l'en-tête.
+
+### Modifié
+- Éditeur : plus d'outil Gomme (touche `E`) ; un point se retire par clic droit, `Suppr` ou « Retirer » dans la barre
+  de la voie. Le bouton Tracer (ou `T`) repart d'une voie neuve quand la voie choisie est déjà tracée ; prolonger passe
+  par la barre de la voie.
+- Éditeur : phrase d'aide courte dans la barre d'outils (détail en infobulle) ; flèches Annuler / Rétablir dessinées ;
+  topo autonome ouvert directement (sans accueil à une carte), explication réductible à une ligne ; sur téléphone,
+  Historique et Aperçu en icônes, la page ne déborde plus.
 
 ## [0.7.0] - 2026-11-28
 
@@ -182,7 +206,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.7.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/puppetmaster/topos/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/puppetmaster/topos/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/puppetmaster/topos/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/puppetmaster/topos/compare/v0.5.0...v0.6.0
