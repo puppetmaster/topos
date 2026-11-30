@@ -591,7 +591,7 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
   points : plus de nœud. Clic en fin de tracé, Maj+clic, insertion sur la courbe, clic droit, Suppr passent tous par là.
 - **Prolonger par le pied** (`pts.js`, `addPoint` dans `sector-tools.js`) : l'outil Tracer prolonge le bout le plus proche du
   clic en pixels (`PointMath.nearestEnd`, égalité : sommet) ; `S.extendEnd` ('foot' | 'top', posé par le bouton « Prolonger
-  depuis le pied / le sommet » de la barre sous la photo, quand le premier ou le dernier nœud est seul sélectionné, remis à
+  depuis le pied / le sommet » de la barre de la voie, quand le premier ou le dernier nœud est seul sélectionné, remis à
   zéro au changement d'outil ou de voie) impose le bout. Le trait provisoire (`sector-render.js`) part du même bout
   (`drawEnd`), en rouge quand le pied est verrouillé ; l'aimant s'applique au point posé aux deux bouts. L'ordre d'un clic
   reste : insertion sur la courbe (14 px) d'abord, prolongement ensuite. `PointMath.prependPoint(l, pt, {W, H})` met le point
@@ -621,8 +621,10 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
   `in = D − P`, `out = E − P` ; voisin de départ `out = A − p0`, voisin d'arrivée `in = C − p1` (A…E : points
   intermédiaires de Casteljau). Voisin auto → lisse avec l'autre poignée figée ; symétrique → lisse ; angle reste angle.
   Écart mesuré avec la courbe d'origine < 1e-4 en normalisé. Loin de la courbe : insertion sur le segment de polyligne.
-- Barre sous la photo : `.nodegrp` (boutons à `aria-pressed`, icônes seules, libellés si la place ≥ 1000 px), repliée sur
-  sa propre ligne (réservée) quand la zone photo fait moins de 560 px (aperçu PDF ouvert).
+- Barre de la voie (`.ctxbar`, `syncCtxBar` / `placeCtxBar`) : posée sur la photo à côté de la boîte englobante du tracé
+  (en pixels d'écran, recalculée à chaque `applyView`), au-dessus du sommet, sinon à droite, à gauche, sous le pied, bornée à la
+  photo ; en bas à gauche sous 600 px. Contient `.nodegrp` (boutons à `aria-pressed`, icônes seules), « Prolonger »,
+  Simplifier…, Départ commun… et un ⋯. Visible seulement en Sélection, sans panneau d'outil ni calage de référence.
 
 #### Simplification d'un tracé : `geom.Simplify`, `POST /api/simplify`
 

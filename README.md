@@ -131,13 +131,18 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
     clic sur le dernier point ; un point seul est retiré) ; sur un tracé existant, clic sur le trait = insérer un point sans
     déformer, clic au-delà d'un bout = **prolonger** le bout le plus proche du clic, le sommet ou le **pied** (le trait provisoire part du bout qui recevra le point ; l'aimant joue aux deux bouts), **Recommencer le tracé** (annulable). Voie avec départ commun : le pied est fixé au relais de la référence, il ne se prolonge pas (message ; « Aucun » dans Départ commun pour la détacher), le sommet oui. *Relais* : clic sur un point = relais oui/non
     (type choisi dans la barre, icône + nom), clic sur le trait = nouveau point relais. *Gomme* : clic sur un point = le
-    retirer (une voie garde au moins 2 points ; effacer tout le tracé est dans Outils avancés).
+    retirer (une voie garde au moins 2 points ; effacer tout le tracé est dans le ⋯ de la barre de la voie).
   - **Voies** : liste filtrable (`/`, `Entrée`), bouton unique **+ Voie** (numéro suivant, curseur sur le nom, puis « Tracer
     cette voie » en évidence). La **fiche** est courte : numéro, nom, cotation, ouvreur(s), description (et l'interdiction si
     elle est remplie), « ← Toutes les voies » et ⋯ (monter, descendre, supprimer). **Plus d'options** (replié, état mémorisé) :
-    statut, longueur, interdiction, nom le long du tracé, et le menu **Outils avancés** (boutons de nœud sous la photo, aimant — actif par
-    défaut —, type du nœud, retirer les poignées, simplifier, départ commun, position automatique de la cotation / de la
-    pastille, effacer le tracé). Sans ce menu, un petit « Nœud ▾ » apparaît près du nœud choisi.
+    statut, longueur, interdiction, nom le long du tracé.
+  - **Barre de la voie** : dans l'outil Sélection, une petite barre est posée **sur la photo, à côté du tracé** de la voie
+    choisie (au-dessus du sommet, sinon à droite, à gauche ou sous le pied ; en bas à gauche quand la photo fait moins de 600 px de large). Elle
+    rappelle le numéro de la voie et regroupe les actions sur le tracé : type du ou des nœuds sélectionnés (auto, lisse,
+    symétrique, angle, retirer les poignées ; seulement avec des nœuds sélectionnés), « + Prolonger le pied / le sommet »
+    (premier ou dernier nœud seul sélectionné), **Simplifier…**, **Départ commun…** et ⋯ (aimant — actif par défaut —,
+    position automatique de la cotation / de la pastille, effacer le tracé). Elle suit la vue (zoom, déplacement) et
+    disparaît pendant un panneau d'outil, le tracé et le calage de l'image de référence.
   - **Secteur** : nom, approche, orientation, description ; sections repliables **Photos** (vignettes, `+ Ajouter`, réglages
     de la photo : légende, crédit, ordre, retrait, remplacement), **Affichage sur la photo** (superposition, taille du texte),
     **Illustrations**, **Image de référence** (calques de calage, voir plus bas) et **Plus d'options** (interdiction du
@@ -248,11 +253,11 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
 | Raccourci | Action |
 |---|---|
 | clic sur la photo (outil Tracer) | ajouter un point (du pied au sommet) à la voie sélectionnée ; sur une voie déjà tracée, un clic hors de la courbe prolonge le bout le plus proche : sommet ou pied |
-| bouton « + Prolonger depuis le pied / le sommet » | sous la photo, quand le premier ou le dernier nœud est le seul sélectionné : passe en Tracer et prolonge ce bout (`Échap` pour quitter) ; refusé au pied d'une voie à départ commun |
+| bouton « + Prolonger le pied / le sommet » | dans la barre de la voie, quand le premier ou le dernier nœud est le seul sélectionné : passe en Tracer et prolonge ce bout (`Échap` pour quitter) ; refusé au pied d'une voie à départ commun |
 | `Maj`+clic | insérer un point : près de la courbe, **sans la déformer** (le nouveau nœud est lisse, ses voisins gardent la forme) ; loin, sur le segment le plus proche ; marche aussi près du premier et du dernier segment (pour prolonger un bout, voir Tracer) |
 | glisser un point / la pastille | déplacer le point (ses poignées le suivent) / le numéro (`label`) ; un nœud sélectionné avec d'autres les entraîne tous (voir « Plusieurs nœuds ») |
 | glisser une poignée | courbe du nœud sélectionné (voir « Nœuds à poignées ») ; `Alt` : poignée indépendante, le nœud devient un angle |
-| `N`, `Maj`+`N` | type du ou des nœuds sélectionnés suivant / précédent : auto, lisse, symétrique, angle (mêmes boutons sous la photo, plus « Retirer les poignées ») |
+| `N`, `Maj`+`N` | type du ou des nœuds sélectionnés suivant / précédent : auto, lisse, symétrique, angle (mêmes boutons dans la barre de la voie, plus « Retirer les poignées ») |
 | glisser la cotation | déplacer la cotation écrite sur le tracé (`grade_pos`) ; position calculée comme dans le PDF et le site |
 | glisser le nom | déplacer le nom écrit le long du tracé (`name_at`) ; case « Nom le long du tracé », côté et curseur dans le formulaire |
 | `G` | cotation de la voie sélectionnée : retour à la position automatique (bouton « Cotation : position auto ») |
@@ -296,7 +301,7 @@ Un point sélectionné montre ses poignées (traits fins, petits ronds de taille
 nœud **auto**, dont elles sont lues sur la courbe calculée). Le marqueur indique le type : rond = auto, carré arrondi =
 lisse, carré arrondi pointé = symétrique, losange = angle. Tirer une poignée d'un nœud auto le rend lisse ; lisse :
 l'autre poignée reste alignée ; symétrique : elle suit en miroir ; angle : seule la poignée tirée bouge (`Alt` fait de
-n'importe quel nœud un angle). Changer le type (boutons sous la photo ou `N`) ne déforme jamais la courbe, sauf pour
+n'importe quel nœud un angle). Changer le type (boutons de la barre de la voie ou `N`) ne déforme jamais la courbe, sauf pour
 symétrique (longueurs moyennées) ou lisse depuis un angle non aligné. « Retirer les poignées » donne un angle sans
 poignées (segment droit). Insérer, supprimer ou annuler un point renumérote les nœuds ; rien n'est enregistré avant `Ctrl+S`.
 
@@ -322,7 +327,7 @@ un clic simple sur un nœud non sélectionné le sélectionne seul ; `Échap` vi
 Pour un départ commun, une traversée ou un relais commun au sommet, les voies d'une même photo peuvent avoir des nœuds de
 même position (à 4 décimales).
 
-- **Aimant** (bouton « Aimant » sous la photo, actif par défaut, réglage mémorisé dans le navigateur) : un nœud ajouté ou
+- **Aimant** (⋯ de la barre de la voie, actif par défaut, réglage mémorisé dans le navigateur) : un nœud ajouté ou
   déplacé **seul** s'accroche à un nœud d'une **autre** voie de la photo situé à moins de 10 px d'écran ; un anneau et le
   numéro de la voie montrent la cible. Maintenir `M` désactive l'aimant le temps du geste (`Ctrl`, `Alt` et `Maj` ont déjà un
   autre rôle). Il joue aussi pour un point ajouté **au pied** (rejoindre exactement le tracé de la voie voisine). Pas d'aimant pour un groupe de nœuds ni pour l'insertion (`Maj`+clic).

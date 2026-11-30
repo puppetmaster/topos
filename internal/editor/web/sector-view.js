@@ -19,6 +19,7 @@ function applyView() {
   el.world.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.s})`;
   el.zoom.textContent = Math.round(v.s * 100) + '%';
   if (el.zoomRange && +el.zoomRange.value !== zToV(v.s)) el.zoomRange.value = zToV(v.s);
+  placeCtxBar();
 }
 
 function fit() {

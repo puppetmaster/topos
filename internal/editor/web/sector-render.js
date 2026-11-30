@@ -18,7 +18,7 @@ function scheduleSvg() { if (!svgQueued) { svgQueued = true; requestAnimationFra
 
 
 function renderSvg() {
-  syncBelayBox(); syncNodeBar(); syncShared(); syncAdvButtons();
+  syncBelayBox(); syncCtxBar(); syncShared();
   if (!photo() || S.hideLines) { el.ov.replaceChildren(...(photo() ? calibMarkers(1 / S.view.s) : [])); return; }
   syncFrom();
   ensurePaths();

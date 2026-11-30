@@ -176,16 +176,20 @@ a.card:focus-visible { outline-offset: -2px; }
 /* barre sous la photo : zoom, saisie du numéro, avertissements, indication du mode (ne recouvre jamais la photo) */
 .stagebar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s3); min-height: 2.6rem; padding: var(--s1) var(--s3); background: var(--surface); border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .zoomgrp { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
-/* type du nœud sélectionné : icônes seules (libellé accessible + infobulle), libellés visibles si la place le permet */
 .stagecol { container: stagecol / inline-size; }
-.nodegrp { display: inline-flex; align-items: center; gap: var(--s1); flex: none; padding-left: var(--s3); border-left: 1px solid var(--border); }
+/* barre de la voie choisie : posée sur la photo, à côté du tracé (placée par placeCtxBar) */
+.ctxbar { position: absolute; z-index: 6; left: 0; top: 0; display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s1); max-width: calc(100% - 2 * var(--s2));
+  padding: var(--s1); background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow); font-size: 12px; }
+/* photo étroite : une seule ligne qui défile (le menu ⋯ est posé à l'écran, jamais rogné) */
+@container stagecol (max-width: 600px) { .ctxbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .ctxbar > * { flex: none; } }
+@media (max-width: 640px) { .ctxbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .ctxbar > * { flex: none; } }
+.ctxnum { display: inline-grid; place-items: center; min-width: 1.6rem; height: 1.6rem; padding: 0 .35rem; border-radius: 999px; font-weight: 700; font-size: 12px; }
+/* type du nœud sélectionné : icônes seules (libellé accessible + infobulle) */
+.nodegrp { display: inline-flex; align-items: center; gap: var(--s1); flex: none; padding: 0 var(--s1); border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
 .nodegrp .btn.nb { min-width: var(--ctl-h-sm); padding: 0 var(--s2); gap: var(--s1); }
 .nodegrp .btn.nb svg { flex: none; }
 .nodegrp .btn.nb .lb { display: none; }
 .nodegrp .btn.nb:last-child { margin-left: var(--s1); }
-/* étroit (aperçu PDF ouvert) : les boutons passent sur leur propre ligne, qui reste réservée pour que la photo ne saute pas */
-@container stagecol (max-width: 560px) { .nodegrp { flex: 1 1 100%; flex-wrap: wrap; padding-left: 0; border-left: 0; } }
-@container stagecol (min-width: 1000px) { .nodegrp .btn.nb:not(:last-child) .lb { display: inline; } }
 .zoomgrp .zoom { min-width: 3.2rem; text-align: center; color: var(--fg); font-variant-numeric: tabular-nums; }
 .stagebar .buf { background: var(--accent); color: var(--accent-fg); padding: .1rem .7rem; border-radius: var(--r); font-weight: 700; font-size: 14px; }
 .chip.warnchip { display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); padding: 0 var(--s2); border: 1px solid var(--warn); border-radius: var(--r); background: transparent; color: var(--warn); font-size: 12px; font-weight: 600; }

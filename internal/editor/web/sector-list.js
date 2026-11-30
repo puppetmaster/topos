@@ -70,7 +70,7 @@ function applyGrade(r) {
 
 
 // fiche courte : numéro, nom, cotation, ouvreurs, description (et l'interdiction si elle est remplie) ;
-// le reste est rangé sous « Plus d'options » (replié, état mémorisé) et « Outils avancés »
+// le reste est rangé sous « Plus d'options » (replié, état mémorisé) ; les actions sur le tracé sont dans la barre de la voie, sur la photo
 function renderForm() {
   const r = selRoute();
   syncRoutesView();
@@ -111,7 +111,6 @@ function renderForm() {
   ];
   const hasWarn = !!(r.warning || '').trim();
   const ln = r.line, n = ln ? ln.points.length : 0;
-  el.advBtn = kebab('Outils avancés', advItems, { text: 'Outils avancés ▾', cls: 'btn sm ib', id: 'f-adv', title: 'Nœuds, simplifier, départ commun, aimant, effacer le tracé…' });
   // le contenu du repliable n'est construit que lorsqu'on l'ouvre : rien de caché ne reste dans la page
   const moreBody = () => [
     h('div', { class: 'row2' },
@@ -120,8 +119,7 @@ function renderForm() {
       h('label', null, 'Longueur (m)', h('input', { type: 'number', id: 'f-length', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }))),
     ...(hasWarn ? [] : warnField()),
     r.line ? nameControls(r) : null,
-    r.line ? (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })) : null,
-    h('div', { class: 'actions' }, h('span', { class: 'kebabbox' }, el.advBtn))].filter(Boolean);
+    r.line ? (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })) : null].filter(Boolean);
   const more = h('details', { class: 'more', id: 'f-more', open: S.more || null, ontoggle: ev => {
     S.more = ev.target.open; pref('more', S.more);
     if (S.more && ev.target.children.length < 2) { ev.target.append(...moreBody()); syncBelayBox(); }
