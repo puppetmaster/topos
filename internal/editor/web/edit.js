@@ -36,7 +36,8 @@ async function main() {
   if (parts.length === 2 && !RESERVED_TOP.has(parts[0]) && !parts[0].startsWith('_')) { go('/edit/site/' + enc(parts[0]) + '/' + enc(parts[1])); return; }
   if (parts.length === 1 && !RESERVED_TOP.has(parts[0]) && !parts[0].startsWith('_')) { await legacySector(parts[0]); return; }
   // ----- pages -----
-  if (!parts.length) { await PAGES.topos(); return; }
+  // topo autonome : l'accueil n'aurait qu'une carte ; on ouvre directement le topo
+  if (!parts.length) { if (WS.standalone) { go(topoURL(CTX.topo)); return; } await PAGES.topos(); return; }
   if (parts[0] === 'sites' && parts.length === 1) { await PAGES.sites(); return; }
   if (parts[0] === 'topo' && parts.length >= 2 && parts.length <= 3) {
     const tab = { undefined: '', _infos: '-infos', _apparence: '-theme' }[parts[2]];

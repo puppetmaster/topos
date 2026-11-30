@@ -116,7 +116,15 @@ function initStart() {
   // ----- démarrage -----
   initNodeBar();
   showTab('routes');
+  const r0 = rememberedRoute();
   loadPhoto();
   renderAll();
+  S.memoReady = true;
+  // lien #voie-N suivi dans la même page (adresse modifiée à la main, lien interne) : on ouvre cette voie
+  window.addEventListener('hashchange', () => {
+    const m = /^#voie-(.+)$/.exec(location.hash), r = m && S.routes.find(x => x.num === decodeURIComponent(m[1]));
+    if (r && r.id !== S.sel) selectRoute(r.id);
+  });
+  if (r0) selectRoute(r0.id); else syncSelMemo(); // voie de l'adresse (#voie-12) ou de l'onglet
   window.__topoEditor = { S, payload, snapshot, AS, selectRoute, flush: () => AS.flush(), RefMath, curRef, undo, redo, showTab, setMode, grades }; // pour les tests automatisés
 }

@@ -318,6 +318,12 @@ function syncCtxBar() {
   el.simplifyBtn.disabled = few;
   el.simplifyBtn.title = few ? 'Il faut au moins 3 points pour simplifier' : 'Même courbe avec moins de points (aperçu avant d\'appliquer)';
   el.nodeBar.hidden = !nodes;
+  el.removePtBtn.hidden = !nodes;
+  if (nodes) {
+    const many = idx.length > 1, lab = many ? 'Retirer les ' + idx.length + ' points' : 'Retirer le point';
+    el.removePtBtn.setAttribute('aria-label', lab);
+    el.removePtBtn.title = lab + ' (Suppr, ou clic droit sur un point)';
+  }
   if (nodes) {
     const types = new Set(idx.map(i => nodeType(l, i)));
     for (const b of el.nodeBtns) b.setAttribute('aria-pressed', types.has(b.dataset.nb) ? (types.size > 1 ? 'mixed' : 'true') : 'false');

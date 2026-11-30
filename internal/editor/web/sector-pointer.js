@@ -145,7 +145,6 @@ const endPointer = ev => {
   if (d.type === 'align') return;
   if (d.type === 'calib') { if (!d.moved) calibClick(d.ev); return; }
   if (d.type === 'belay-pt') { if (!d.moved) belayClick(d.idx); return; }
-  if (d.type === 'erase-pt') { if (!d.moved) eraseClick(d.idx); return; }
   if (d.type === 'pick') { if (!d.moved) selectRoute(d.id); return; }
   if (d.type === 'pan' || d.moved) return;
   // clic sur le fond ou sur un tracé
@@ -172,10 +171,6 @@ const endPointer = ev => {
         if (at != null && at < r.line.points.length - 1) { r.line.belays = [...r.line.belays, { at, type: S.belayPick }].sort((a, b) => a.at - b.at); }
         renderSvg(); renderForm(); updateStatus(); toast('Point relais posé');
       });
-      return;
-    }
-    case 'erase': {
-      if (hitId != null && hitId !== S.sel) selectRoute(hitId);
       return;
     }
     default: {
@@ -271,11 +266,10 @@ function initPointer() {
     const t = ev.target.closest ? ev.target : ev.target.parentNode;
     const pt = t.closest('[data-pt]'), bd = t.closest('[data-badge]'), gt = t.closest('[data-gtag]'), nt = t.closest('[data-ntag]'), hd = t.closest('[data-handle]');
     const m = S.mode;
-    if (hd && m !== 'belay' && m !== 'erase') { down.type = 'handle'; down.h = startHandle(hd.dataset.handle); if (!down.h) down = null; }
+    if (hd && m !== 'belay') { down.type = 'handle'; down.h = startHandle(hd.dataset.handle); if (!down.h) down = null; }
     else if ((nt || bd || gt) && m !== 'select') { down.type = 'pick'; down.id = +(nt || bd || gt).dataset[nt ? 'ntag' : bd ? 'badge' : 'gtag']; }
     else if (nt) { down.type = 'ntag'; down.id = +nt.dataset.ntag; }
     else if (pt && m === 'belay') { down.type = 'belay-pt'; down.idx = +pt.dataset.pt; }
-    else if (pt && m === 'erase') { down.type = 'erase-pt'; down.idx = +pt.dataset.pt; }
     else if (pt) {
       // Ctrl / Cmd + clic : ajoute le nœud à la sélection ou l'en retire (puis, s'il en fait partie, glisser déplace le groupe).
       // Clic simple sur un nœud non sélectionné : sélection unique. Sur un nœud déjà sélectionné : la sélection est gardée
@@ -433,8 +427,8 @@ function initPointer() {
       return;
     }
     if (/^[0-9]$/.test(k) || (S.buf && /^[a-zA-Z'’]$/.test(k))) { setBuf(S.buf + k); return; }
-    // outils de la photo : S Sélection, T Tracer, R Relais, E Gomme (G, N, B, M, V, C, A, H, F, P étaient déjà pris)
-    const goTool = { s: 'select', t: 'draw', r: 'belay', e: 'erase', d: 'annot' }[k.toLowerCase()];
+    // outils de la photo : S Sélection, T Tracer, R Relais, D Annoter (G, N, B, M, V, C, A, H, F, P étaient déjà pris)
+    const goTool = { s: 'select', t: 'draw', r: 'belay', d: 'annot' }[k.toLowerCase()];
     if (goTool && k.length === 1 && photo()) { if (S.mode !== goTool) setMode(goTool); return; }
     if (k === 'v' || k === 'V') { toggleRefVisible(); return; }
     if (k === 'h' || k === 'H') { toggleHideLines(); return; }

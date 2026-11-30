@@ -71,7 +71,8 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   seule), de sorte que l'on voit d'un coup d'œil dans quel topo, quel site ou quel secteur on est.
 - **En-tête commun** (toutes les pages, toujours dans le même ordre) : marque, navigation, état d'enregistrement
   (« Enregistré » / « Enregistrement… » / « Non enregistré : raison »), Annuler / Rétablir (icônes, infobulle),
-  **Aperçu ▾** (menu : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
+  bouton à bascule **Aperçu PDF** (pages Secteur, Site, Informations, Apparence ; `P` ; pas sur téléphone, où il reste
+  dans le menu), **Aperçu ▾** (menu : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
   plusieurs topos utilisent le site) et « ? » (aide : 8 lignes essentielles, « Tous les raccourcis » replié). **Il n'y a
   plus de bouton Enregistrer** : voir « Enregistrement automatique ». Sur un secteur, le sélecteur de secteur est dans le fil
   d'Ariane (avec la page du site et les autres sites).
@@ -85,7 +86,7 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   L'onglet *Sites* liste, dans l'ordre de publication, les sites du topo en cartes larges (panorama, nom, nombres de
   secteurs et de voies, interdictions, « Aussi utilisé dans : … », secteurs repliables en vignettes) avec « Ouvrir le
   site », « Monter » / « Descendre » et « **Retirer du topo** » (qui ne supprime jamais le site ; un topo garde au moins un
-  site, le bouton l'explique). « **+ Ajouter un site** » choisit dans la bibliothèque ou en crée un nouveau (ajouté au topo).
+  site : l'entrée du menu est alors grisée et le dit). « **+ Ajouter un site** » choisit dans la bibliothèque ou en crée un nouveau (ajouté au topo).
 - **Sites** (`/edit/sites`) : une carte par site (panorama, nom, secteurs, voies, interdiction, « Utilisé dans : A, B » ou
   « Dans aucun topo »), « **+ Site** », et la suppression (nom à taper), **refusée avec la liste des topos** tant qu'un topo
   utilise le site, ou si le `topo.yaml` d'un topo est illisible (on ne saurait pas s'il l'utilise).
@@ -98,7 +99,8 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   couleurs des cotations, l'aperçu PDF, la page web). Sur la page d'un site et dans l'éditeur de secteur, « Aperçu avec : »
   choisit le topo (mémorisé par site ; `?topo=<topo>` dans l'adresse). Un site qu'aucun topo n'utilise s'affiche avec un **topo
   provisoire** créé en mémoire (thème par défaut) : l'éditeur le dit.
-- **Topo autonome** : même interface, avec un seul topo et ses sites. « + Topo » et le partage de sites sont désactivés
+- **Topo autonome** : même interface, avec un seul topo et ses sites ; l'accueil (`/edit`) ouvre directement la page du
+  topo, et le fil d'Ariane commence au topo. « + Topo » et le partage de sites sont désactivés
   avec une explication (« Masquer cette explication » la réduit à une ligne, mémorisé dans le navigateur ; « Pourquoi ? » la
   redéploie) et un bouton « **Convertir en bibliothèque…** » : le topo et ses sites sont **copiés** dans un dossier
   frère (que vous nommez ; le plan est montré avant la copie, les sources ne sont jamais modifiées), puis l'éditeur indique
@@ -120,10 +122,10 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   modifié entre la lecture et le renommage, modifié à la main) donne **409**, jamais un écrasement. Le cache de chaque topo
   est invalidé dès qu'un fichier lu a changé de date. Les erreurs montrées à l'écran ne contiennent jamais de chemin absolu.
 - **Éditeur de secteur** (`/edit/site/<site>/<secteur>` ; fil `Site › secteur`) : la photo en grand à gauche, avec au-dessus
-  une **barre d'outils** (`Sélection`, `Tracer`, `Relais`, `Annoter`, `Gomme` : un seul actif, `aria-pressed`, curseur adapté, une phrase
+  une **barre d'outils** (`Sélection`, `Tracer`, `Relais`, `Annoter` : un seul actif, `aria-pressed`, curseur adapté, une phrase
   d'aide courte qui suit l'état, le détail en infobulle) et dessous une barre fine (zoom, Ajuster, photo affichée s'il y en a plusieurs) ; à droite deux
   **onglets**, `Voies` et `Secteur`. Les tracés sont lissés par le serveur avec le même code que le PDF et le site.
-  - **Outils** (touches `S`, `T`, `R`, `E` ; `G`, `N`, `B`, `M`, `V`, `C`, `A`, `H`, `F`, `P` restent prises). *Sélection*
+  - **Outils** (touches `S`, `T`, `R`, `D` ; `G`, `N`, `B`, `M`, `V`, `C`, `A`, `H`, `F`, `P` restent prises). *Sélection*
     (défaut) : clic sur une voie (tracé, pastille, nom) = la choisir ; glisser un point, une pastille, une cotation, un nom ou
     une poignée = le déplacer ; glisser le fond = déplacer la vue ; clic dans le vide = désélectionner (les points d'abord) ;
     **jamais d'ajout de point par un clic** (raccourcis conservés : `Maj`+clic insère un point, clic droit / `Suppr` retire,
@@ -135,9 +137,12 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
     son nom sélectionné, prêt à être saisi ; si les autres voies de la photo sont numérotées dans l'ordre de leur pied (de gauche
     à droite ou l'inverse), un message propose « Numéroter N (à sa place) » (les suivantes se décalent, `Ctrl+Z` le défait) ; sur un tracé existant, clic sur le trait = insérer un point sans
     déformer, clic au-delà d'un bout = **prolonger** le bout le plus proche du clic, le sommet ou le **pied** (le trait provisoire part du bout qui recevra le point ; l'aimant joue aux deux bouts), **Recommencer le tracé** (annulable). Voie avec départ commun : le pied est fixé au relais de la référence, il ne se prolonge pas (message ; « Aucun » dans Départ commun pour la détacher), le sommet oui. *Relais* : clic sur un point = relais oui/non
-    (type choisi dans la barre, icône + nom), clic sur le trait = nouveau point relais. *Gomme* : clic sur un point = le
-    retirer (une voie garde au moins 2 points ; effacer tout le tracé est dans le ⋯ de la barre de la voie).
-  - **Voies** : liste filtrable (`/`, `Entrée`), bouton unique **+ Voie** (ou directement l'outil Tracer, voir plus haut ; numéro suivant, curseur sur le nom, puis « Tracer
+    (type choisi dans la barre, icône + nom), clic sur le trait = nouveau point relais. **Retirer un point** : clic droit ou
+    `Suppr` ; au doigt, le sélectionner puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; effacer
+    tout le tracé est dans le ⋯ de la barre de la voie). Il n'y a plus d'outil Gomme.
+  - **Voies** : liste filtrable (`/`, `Entrée`) ; « **À tracer (n)** » (absent quand tout est tracé) ne montre que les voies
+    sans tracé complet. La voie choisie est dans l'adresse (`#voie-12`, comme les liens de la page web : un rechargement ou un
+    lien la rouvre) et retenue par l'onglet pour chaque secteur (revenir au secteur la retrouve). Liste : bouton unique **+ Voie** (ou directement l'outil Tracer, voir plus haut ; numéro suivant, curseur sur le nom, puis « Tracer
     cette voie » en évidence). La **fiche** est courte : numéro, nom, cotation, ouvreur(s), description (et l'interdiction si
     elle est remplie), « ← Toutes les voies » et ⋯ (monter, descendre, supprimer). **Plus d'options** (replié, état mémorisé) :
     statut, longueur, interdiction, nom le long du tracé.
@@ -149,7 +154,7 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   - **Barre de la voie** : dans l'outil Sélection, une petite barre est posée **sur la photo, à côté du tracé** de la voie
     choisie (au-dessus du sommet, sinon à droite, à gauche ou sous le pied ; en bas à gauche quand la photo fait moins de 600 px de large). Elle
     rappelle le numéro de la voie et regroupe les actions sur le tracé : type du ou des nœuds sélectionnés (auto, lisse,
-    symétrique, angle, retirer les poignées ; seulement avec des nœuds sélectionnés), « + Prolonger le pied / le sommet »
+    symétrique, angle, retirer les poignées ; seulement avec des nœuds sélectionnés), « Retirer » (le ou les nœuds sélectionnés), « + Prolonger le pied / le sommet »
     (premier ou dernier nœud seul sélectionné), **Simplifier…**, **Départ commun…** et ⋯ (aimant — actif par défaut —,
     position automatique de la cotation / de la pastille, effacer le tracé). Elle suit la vue (zoom, déplacement) et
     disparaît pendant un panneau d'outil, le tracé et le calage de l'image de référence.
@@ -221,7 +226,7 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
 - **Petits écrans** (≤ 900 px) : la photo en haut et le panneau en bas ; une glissière (glisser, flèches, ou bouton « Replier la liste »)
   règle sa hauteur. Outils avec leur mot (sur deux lignes s'il le faut), cibles d'au moins 40 px ; sous 600 px, Historique et
   Aperçu de l'en-tête n'ont plus que leur icône (nom accessible et infobulle gardés) : la page ne déborde jamais. **Au doigt** : toucher = sélectionner ou poser un point, glisser un
-  point ou le fond, **pincer** pour zoomer, **deux doigts** pour déplacer la vue (ce geste n'écrit jamais rien) ; Tracer, Relais et Gomme
+  point ou le fond, **pincer** pour zoomer, **deux doigts** pour déplacer la vue (ce geste n'écrit jamais rien) ; Tracer, Relais et « Retirer »
   marchent au toucher, au stylet aussi. Téléphone (390 px) : consultation et petites corrections, sans débordement.
 - **Aperçu PDF fidèle** (bouton « Aperçu PDF » de l'en-tête, touche `P` hors d'un champ ; sur les pages Secteur, Site, Informations et
   Apparence) : un panneau à droite, redimensionnable (glisser son bord, ou `←`/`→` sur la poignée), montre le **vrai rendu

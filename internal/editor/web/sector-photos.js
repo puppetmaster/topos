@@ -157,7 +157,6 @@ function updateHint() {
     t = C.draft != null ? 'Cliquez les points suivants · Entrée : terminer.' : a ? 'Glissez l\'annotation ou ses points.' : kd.tip[0].toUpperCase() + kd.tip.slice(1) + '.';
     long = C.draft != null ? 'Entrée ou Échap : terminer · Suppr : retirer le dernier point.' : a ? 'Suppr : la retirer · Échap : désélectionner.' : 'Clic sur une annotation : la choisir.';
   }
-  else if (S.mode === 'erase') { t = !r ? 'Cliquez une voie, puis un point.' : 'Cliquez un point pour le retirer.'; long = 'Une voie garde au moins 2 points ; pour tout effacer : ⋯ de la barre de la voie.'; }
   else {
     t = !r ? 'Cliquez une voie pour la choisir.' : S.selPts.length > 1 ? `${S.selPts.length} points : glissez-les ensemble.` : 'Glissez un point pour le déplacer.';
     long = !r ? 'Clic sur un tracé, une pastille ou un nom · Tracer : nouvelle voie.' : S.selPts.length > 1 ? 'Suppr : les retirer · Échap : vider la sélection.'
@@ -168,4 +167,4 @@ function updateHint() {
 
 
 // ----- outils de la photo -----
-const cursorOf = { select: 'm-select', draw: 'm-draw', belay: 'm-belay', erase: 'm-erase', annot: 'm-annot' };
+const cursorOf = { select: 'm-select', draw: 'm-draw', belay: 'm-belay', annot: 'm-annot' };
