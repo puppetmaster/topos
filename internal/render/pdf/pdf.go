@@ -158,10 +158,17 @@ type Renderer struct {
 	// n'est produit) et la largeur de chaque photo dans le PDF, en points, y est écrite
 	// (identifiant de photo -> largeur). Un gabarit qui ne la publie pas laisse la table vide.
 	PhotoWidths map[string]float64
+	// BeforeCompile, s'il est défini, est appelé quand les fichiers de Typst (data.json,
+	// topo.typ, images, polices) sont écrits, juste avant la compilation. Renvoyer
+	// ErrSkipCompile arrête le rendu sans erreur et sans compiler (un aperçu déjà en cache).
+	BeforeCompile func(rc *render.Context) error
 }
 
 // PhotoWidthLabel : étiquette des métadonnées (id, w) que draw-photo publie pour chaque photo.
 const PhotoWidthLabel = "<topo-photo-w>"
+
+// ErrSkipCompile : valeur que renvoie Renderer.BeforeCompile pour éviter la compilation.
+var ErrSkipCompile = errors.New("compilation inutile")
 
 // CoverPPI : résolution de la miniature de couverture (A4 paysage : environ 470 × 330 px).
 const CoverPPI = 40
@@ -235,11 +242,14 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 		}
 	}
 	out := rc.Topo.Slug + ".pdf"
-	args := []string{
-		"compile", "--root", rc.OutDir, "--font-path", filepath.Join(rc.OutDir, "fonts"), "--ignore-system-fonts",
-		"--package-path", filepath.Join(rc.OutDir, pkgs, "local"),
-		"--package-cache-path", filepath.Join(rc.OutDir, pkgs, "cache"),
+	if r.BeforeCompile != nil {
+		if err := r.BeforeCompile(rc); errors.Is(err, ErrSkipCompile) {
+			return nil
+		} else if err != nil {
+			return err
+		}
 	}
+	args := append([]string{"compile"}, typstCommon(rc.OutDir)...)
 	if rc.PreviewPPI > 0 && r.PhotoWidths == nil {
 		// aperçu : une image par page, au plus MaxPreviewPages
 		out = "p-{0p}.png"
@@ -257,12 +267,7 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	defer cancel()
 	cmd := exec.CommandContext(tctx, typst, args...)
 	cmd.Dir = rc.OutDir
-	// Typst n'a pas d'option « hors ligne » : les paquets @preview sont téléchargés
-	// au besoin. On le prive de réseau en le faisant passer par un proxy inexistant.
-	cmd.Env = append(os.Environ(),
-		"HTTP_PROXY=http://127.0.0.1:1", "HTTPS_PROXY=http://127.0.0.1:1", "ALL_PROXY=http://127.0.0.1:1",
-		"http_proxy=http://127.0.0.1:1", "https_proxy=http://127.0.0.1:1", "all_proxy=http://127.0.0.1:1",
-		"NO_PROXY=", "no_proxy=")
+	cmd.Env = typstEnv()
 	var stderr, stdout bytes.Buffer
 	cmd.Stderr, cmd.Stdout = &stderr, &stdout
 	if err := cmd.Run(); err != nil {
@@ -509,6 +514,8 @@ type Sector struct {
 	Slug string `json:"slug"`
 	// Layout : disposition voulue (model.SectorLayouts), « auto » par défaut.
 	Layout string `json:"layout"`
+	// PageBreaks : numéros des voies avant lesquelles la liste change de page (toujours une liste).
+	PageBreaks []string `json:"page_breaks"`
 	// Site : slug du site (topo à plusieurs sites seulement). Key : identifiant
 	// unique du secteur dans le document (« <site>-<secteur> », ancre des renvois
 	// de page) ; vide avec un seul site, où le slug suffit.
@@ -578,6 +585,10 @@ type Illustration struct {
 	Place string `json:"place"`
 	Size  string `json:"size"`
 	Route string `json:"route"`
+	// Scale : facteur multiplié à la taille (1 par défaut). Offset : décalage en mm, nul par
+	// défaut ; le gabarit le borne à la zone de contenu.
+	Scale  float64         `json:"scale"`
+	Offset model.IllOffset `json:"offset"`
 }
 
 // Relay : un relais (position normalisée) et son type (internal/belay).
@@ -882,7 +893,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 				layout = "auto"
 			}
 			ds := Sector{
-				Name: s.Name, Slug: s.Slug, Layout: layout, Description: mdtypst.Blocks(s.Description),
+				Name: s.Name, Slug: s.Slug, Layout: layout, PageBreaks: append([]string{}, s.PageBreaks...), Description: mdtypst.Blocks(s.Description),
 				Approach: mdtypst.Inline(s.Approach), Orientation: s.Orientation, NumRoutes: len(s.Routes),
 				Histogram: []HistBar{}, Photos: []Photo{}, Illustrations: []Illustration{}, Routes: []Route{},
 			}
@@ -980,7 +991,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 				if size == "" {
 					size = "l"
 				}
-				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, size, il.Route})
+				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, size, il.Route, il.EffScale(), il.EffOffset()})
 			}
 			for _, r := range s.Routes {
 				color := rc.Theme.BandColor(r.Parsed.Band)

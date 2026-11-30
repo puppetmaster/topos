@@ -63,9 +63,10 @@ function loadFrom(d) {
   S.name = d.name; S.description = d.description; S.mtime = d.mtime; S.file = d.file;
   HIST.path = d.path || ''; HIST.beforeRestore = () => AS.flush(); // historique : ce secteur, enregistré d'abord
   S.approach = d.approach || ''; S.orientation = d.orientation || ''; S.pdfLayout = d.pdf_layout || 'auto';
+  S.pageBreaks = (d.page_breaks || []).join(', '); // « Sauts de page avant les voies » : numéros séparés par des virgules
   S.warning = d.warning || ''; S.siteWarning = d.site_warning || '';
   S.illOrig = new Map(); S.pitchOrig = new Map();
-  S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', place: il.place === 'photo' ? 'list' : (il.place || 'auto'), size: il.size || 'l', route: il.route || '', url: il.url, w: il.w, h: il.h }; });
+  S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', place: il.place === 'photo' ? 'list' : (il.place || 'auto'), size: il.size || 'l', route: il.route || '', scale: il.scale || 1, ox: (il.offset && il.offset.x) || 0, oy: (il.offset && il.offset.y) || 0, url: il.url, w: il.w, h: il.h }; });
   S.refOrig = new Map(); S.photos = wrapPhotos(d.photos);
   S.refSel = null; S.align = false; S.calib = null;
   S.origById = new Map();
@@ -99,8 +100,13 @@ const photoPayload = p => ({
   })),
 });
 
+// nombre borné (valeur vide ou illisible : def) ; 2 décimales
+const clampNum = (v, lo, hi, def) => { const x = parseFloat(v); return Number.isFinite(x) ? Math.round(Math.min(hi, Math.max(lo, x)) * 100) / 100 : def; };
+// « 3, 7 » -> ["3", "7"] (doublons et vides écartés ; le serveur vérifie les numéros)
+const pageBreakList = t => [...new Set(String(t || '').split(/[\s,;]+/).filter(Boolean))];
+
 const payload = () => (syncFrom(), {
-  name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdf_layout: S.pdfLayout === 'auto' ? '' : S.pdfLayout, warning: S.warning,
+  name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdf_layout: S.pdfLayout === 'auto' ? '' : S.pdfLayout, page_breaks: pageBreakList(S.pageBreaks), warning: S.warning,
   routes: S.routes.map(r => ({
     orig: S.origById.has(r.id) ? S.origById.get(r.id) : -1,
     num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers,
@@ -109,7 +115,7 @@ const payload = () => (syncFrom(), {
   })),
   photos: S.photos.map(photoPayload),
   photo_order: S.photos.map(p => p.id),
-  illustrations: S.illustrations.map(il => ({ orig: S.illOrig.has(il.iid) ? S.illOrig.get(il.iid) : -1, file: il.file, caption: il.caption, credit: il.credit, place: il.place || 'auto', size: il.size || 'l', route: il.route || '' })),
+  illustrations: S.illustrations.map(il => ({ orig: S.illOrig.has(il.iid) ? S.illOrig.get(il.iid) : -1, file: il.file, caption: il.caption, credit: il.credit, place: il.place || 'auto', size: il.size || 'l', route: il.route || '', scale: clampNum(il.scale, 0.25, 1.6, 1), offset: { x: clampNum(il.ox, -40, 40, 0), y: clampNum(il.oy, -40, 40, 0) } })),
 });
 
 // facteurs de taille du texte de la photo (1 par défaut), arrondis comme le serveur
@@ -198,11 +204,11 @@ const photo = () => S.photos.find(p => p.id === S.photoId) || null;
 
 
 // ----- historique -----
-const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdfLayout: S.pdfLayout, warning: S.warning, routes: S.routes, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
+const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdfLayout: S.pdfLayout, pageBreaks: S.pageBreaks, warning: S.warning, routes: S.routes, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
 
 function restore(js) {
   const d = JSON.parse(js);
-  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.pdfLayout = d.pdfLayout || 'auto'; S.warning = d.warning || ''; S.routes = d.routes; S.illustrations = d.illustrations;
+  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.pdfLayout = d.pdfLayout || 'auto'; S.pageBreaks = d.pageBreaks || ''; S.warning = d.warning || ''; S.routes = d.routes; S.illustrations = d.illustrations;
   // le fichier image d'une photo (remplacement) n'est pas annulable : on garde l'actuel
   S.photos = d.photos.map(rp => { const cur = S.photos.find(q => q.id === rp.id); return cur ? { ...rp, file: cur.file, url: cur.url, w: cur.w, h: cur.h } : rp; });
   S.refKey = null;

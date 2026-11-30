@@ -520,6 +520,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/library/sites/{site}/delete", jsonOnly(s.exclusive(s.handleLibrarySiteDelete)))
 	mux.HandleFunc("POST /api/library/convert", jsonOnly(s.exclusive(s.handleConvertLibrary)))
 	mux.HandleFunc("GET /api/preview/{id}/{name}", s.handlePreviewImage)
+	mux.HandleFunc("GET /api/pdf-preview-img/{key}/{name}", s.handlePDFPreviewImage)
 
 	// un topo : /api/t/{topo}/… ; sans préfixe (/api/…) : l'unique topo d'un topo autonome
 	sc := func(h func(*scope, http.ResponseWriter, *http.Request)) http.HandlerFunc { return s.scoped(h) }
@@ -567,6 +568,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST "+p+"/preview", jsonOnly(sc((*scope).handlePreview)))
 		mux.HandleFunc("POST "+p+"/photo-widths", jsonOnly(sc((*scope).handlePhotoWidths)))
 		mux.HandleFunc("POST "+p+"/pdf", jsonOnly(sc((*scope).handlePDFBuild)))
+		mux.HandleFunc("GET "+p+"/pdf-preview/{site}/{sector}", sc((*scope).handlePDFPreview))
 	}
 	// médias : confinés au dossier d'un site, ou d'un topo (jamais l'un dans l'autre) ;
 	// topo autonome : tout son dossier

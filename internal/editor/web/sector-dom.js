@@ -340,6 +340,8 @@ function initDom() {
   // mise en page du secteur dans le PDF (pdf_layout) : réglage du secteur, pas d'une illustration
   el.slayout = h('select', { id: 'f-pdf-layout', onchange: ev => { S.typing = false; field(() => { S.pdfLayout = ev.target.value; }); S.typing = false; } },
     ...SECTOR_LAYOUTS.map(([v, t]) => h('option', { value: v }, t)));
+  // sauts de page forcés dans la liste des voies (page_breaks) : numéros de voies, accrochés aux voies et non aux pages
+  el.spbreaks = h('input', { type: 'text', id: 'f-pdf-breaks', maxlength: 200, placeholder: 'ex. 5, 12', autocomplete: 'off', oninput: ev => field(() => { S.pageBreaks = ev.target.value; }) });
   el.orientList = h('datalist', { id: 'orientations' }, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(v => h('option', { value: v })));
   el.swarn = h('input', { type: 'text', id: 'f-swarn', maxlength: WARN_MAX, placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-swarn-note', oninput: ev => field(() => { S.warning = ev.target.value; }) });
   el.sdesc = h('textarea', { rows: 3, id: 'f-sdesc', oninput: ev => field(() => { S.description = ev.target.value; }) });
@@ -430,7 +432,11 @@ function initDom() {
     group('pdf', 'PDF', [
       h('label', null, 'Mise en page dans le PDF', el.slayout),
       h('p', { class: 'note' }, 'Photo et liste des voies sur la même page, ou une page chacune (la liste accueille alors mieux les illustrations).'),
-      section('ill', 'Illustrations', [el.illBody, el.illFile])]),
+      h('label', null, 'Sauts de page avant les voies', el.spbreaks),
+      h('p', { class: 'note' }, 'Numéros de voies, séparés par des virgules : la liste passe à une nouvelle page avant chacune.'),
+      section('ill', 'Illustrations', [el.illBody, el.illFile]),
+      h('p', { class: 'pbrow' }, h('button', { class: 'btn sm', type: 'button', id: 'f-pdfblocks', onclick: () => pdfBlocksDialog(),
+        title: 'Voir les pages du PDF de ce secteur et y placer les illustrations à la souris (glisser, échelle, saut de page)' }, 'Mise en page PDF…'))]),
     el.secMore,
     el.orientList];
   TABS = [

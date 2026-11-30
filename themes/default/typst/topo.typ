@@ -54,10 +54,11 @@
 // ---- briques -----------------------------------------------------------
 #let md(s) = eval(s, mode: "markup")
 
-#let title-rule(title, size: 20pt) = grid(
+// mark : repère de position (voir el-mark), posé au début du texte du titre.
+#let title-rule(title, size: 20pt, mark: none) = grid(
   columns: (1fr, auto, 1fr), column-gutter: 4mm, align: horizon,
   line(length: 100%, stroke: 0.9pt + c-accent),
-  text(font: f-title, weight: "bold", size: size * k, title),
+  { mark; text(font: f-title, weight: "bold", size: size * k, title) },
   line(length: 100%, stroke: 0.9pt + c-accent),
 )
 
@@ -731,13 +732,28 @@
   table-body(s)
 } } }
 
+// ---- repères de position (aperçu de l'éditeur) -------------------------------
+// Chaque bloc d'une page de secteur (titre, description, photo, liste des voies,
+// illustration) pose, à son origine, une métadonnée <topo-el> : nature, site, secteur,
+// identifiant, page, position (x, y) et taille (w, h), en points. Elle n'a aucune
+// taille : la mise en page est celle d'un document sans repères. `typst query` les
+// lit ; la position est celle de l'origine du bloc, jamais celle d'un repère posé
+// entre deux frères d'une ligne centrée (Typst y place les repères avant l'alignement).
+#let el-mark(sec, kind, id, w, h, x: none) = context {
+  let p = here().position()
+  let px = if x == none { p.x } else { x }
+  [#metadata((kind: kind, site: sec.at("site", default: ""), sector: sec.slug, id: id,
+    page: p.page, x: px.pt(), y: p.y.pt(), w: w.pt(), h: h.pt()))<topo-el>]
+}
 // ---- secteurs ------------------------------------------------------------
 // Liste de voies mise en forme à l'échelle s dans des colonnes de largeur w :
 // renvoie les entrées, l'indice de coupure entre les deux colonnes et la hauteur.
 #let list-layout(sec, s, w) = {
-  let items = sec.routes.map(r => route-entry(r, s))
+  let plain = sec.routes.map(r => route-entry(r, s))
   let gap = route-gap * s
-  let hs = items.map(it => measure(block(width: w, it)).height + gap)
+  let hs = plain.map(it => measure(block(width: w, it)).height + gap)
+  // repère de chaque voie (kind route, id = numéro) à l'origine de son entrée : sans taille, il ne change pas la mise en page
+  let items = sec.routes.zip(plain, hs).map(((r, it, hh)) => { el-mark(sec, "route", r.num, w, hh - gap); it })
   let (cut, h) = best-split(hs)
   (items: items, cut: cut, h: h, gap: gap)
 }
@@ -774,38 +790,81 @@
   stack(spacing: ll.gap, ..ll.items.slice(ll.cut)),
   ..if extra == none { () } else { (extra.at(1),) })
 
+// bloc en ligne (photo, image) : le repère est dans la boîte, à son origine
+#let tag-box(sec, kind, id, body) = context {
+  let m = measure(body)
+  box({ el-mark(sec, kind, id, m.width, m.height); body })
+}
+// bloc de largeur w (titre, liste) : le repère est au début du bloc
+#let tag-block(sec, kind, id, body, w: cw) = context {
+  let m = measure(block(width: w, body))
+  block(width: w, { el-mark(sec, kind, id, w, m.height); body })
+}
+
 // Page d'illustrations : jusqu'à 3 images côte à côte, centrées, aussi grandes
 // que possible, chacune avec sa légende et son crédit.
 #let illus-caption(il, w) = if il.caption != "" or il.credit != "" {
   block(width: w, above: 2mm, align(center, text(size: 7.5pt * k, style: "italic", fill: c-muted)[#md(il.caption)#if il.credit != "" [ (#il.credit)]]))
 }
 // taille voulue d'une illustration (size : s | m | l) : part de la plus grande taille qui tient
-#let il-size(il) = { let s = il.at("size", default: "l"); if s == "s" { 0.6 } else if s == "m" { 0.8 } else { 1.0 } }
+// multipliée par le facteur « scale » (1 par défaut)
+#let il-size(il) = { let s = il.at("size", default: "l"); (if s == "s" { 0.6 } else if s == "m" { 0.8 } else { 1.0 }) * il.at("scale", default: 1) }
+// décalage fin « offset » (mm) : (x, y), nul par défaut
+#let il-off(il) = { let o = il.at("offset", default: none); if o == none { (0, 0) } else { (o.at("x", default: 0), o.at("y", default: 0)) } }
+// Pose body décalé de « offset » sans changer la mise en page (move). Le décalage est borné à
+// ±40 mm et à la zone de contenu : l'image ne sort jamais de la page utile. À poser à l'origine
+// d'une boîte de largeur w (là, la position lue est celle du bloc, pas celle d'une ligne centrée).
+#let il-moved(il, w, body) = {
+  let (ox, oy) = il-off(il)
+  if ox == 0 and oy == 0 { body } else { context {
+    let p = here().position()
+    let h = measure(block(width: w, body)).height
+    let cl(v, lo, hi) = if hi < lo { 0pt } else { calc.min(calc.max(v, lo), hi) }
+    let dx = cl(calc.clamp(ox, -40, 40) * 1mm, mg - p.x, mg + cw - w - p.x)
+    let dy = cl(calc.clamp(oy, -40, 40) * 1mm, mg - p.y, mg + ch - h - p.y)
+    move(dx: dx, dy: dy, body)
+  } }
+}
 #let il-place(il) = il.at("place", default: "auto")
-#let illustration-page(ils) = {
+#let illustration-page(ils, sec: none) = {
   let n = ils.len()
   let cap = 12mm
   let slot = (cw - (n - 1) * gut) / n
   // même hauteur pour toutes, bornée par la page et par la largeur de chaque case, puis par la taille voulue
-  let hgt = calc.min(ch - cap, ..ils.map(il => slot * il.h / il.w)) * calc.max(..ils.map(il-size))
+  let fit = calc.min(ch - cap, ..ils.map(il => slot * il.h / il.w))
+  let hgt = calc.min(fit * calc.max(..ils.map(il-size)), fit)
   block(width: cw, height: ch, align(center + horizon, stack(dir: ltr, spacing: gut,
     ..ils.map(il => {
       let w = hgt * il.w / il.h
-      box(width: w, {
-        image(il.file, width: w)
+      box(width: w, il-moved(il, w, {
+        let img = image(il.file, width: w)
+        if sec == none { img } else { tag-box(sec, "illustration", str(sec.illustrations.position(x => x == il)), img) }
         illus-caption(il, w)
-      })
+      }))
     }))))
 }
 
-#let sector-pages(sec) = context {
+// Un secteur, ou la tranche de ses voies entre deux sauts de page forcés (voir sector-pages) :
+// une tranche « cont » reprend la liste sur sa propre page, sans photo ni description.
+#let sector-segment(sec) = context {
   pagebreak(weak: true)
-  [#metadata(none)#label("sec-" + sec-key(sec))]
-  let desc = if sec.description != "" or sec.approach != "" {
-    block(width: cw, below: 3mm * k, {
+  let cont = sec.at("cont", default: false)
+  if not cont { [#metadata(none)#label("sec-" + sec-key(sec))] }
+  let sec-name = if cont { sec.name + " " + L.at("continued", default: "(suite)") } else { sec.name }
+  // titre : le repère est dans la cellule du texte (la grille garde sa mise en page) ; x est la marge
+  let sec-title(t) = {
+    let h = measure(block(width: cw, title-rule(t, size: 17pt))).height
+    title-rule(t, size: 17pt, mark: el-mark(sec, "title", sec.slug, cw, h, x: mg))
+  }
+  let desc-in = if sec.description != "" or sec.approach != "" {
+    {
       if sec.description != "" { text(size: 8.5pt * k, md(sec.description)) }
       if sec.approach != "" { text(size: 8pt * k, fill: c-muted)[ #strong[Approche :] #md(sec.approach)] }
-    })
+    }
+  }
+  let desc = if desc-in == none { none } else {
+    let dh = measure(block(width: cw, desc-in)).height
+    block(width: cw, below: 3mm * k, { el-mark(sec, "desc", sec.slug, cw, dh); desc-in })
   }
   let desc-h = if desc == none { 0pt } else { measure(desc).height + 3mm }
   let head-h = 14mm * k
@@ -820,7 +879,7 @@
     block(width: cw, height: ch, {
       warn-top(wi, cw)
       block(width: cw, height: ch - wb-h, above: 0pt, align(center + horizon, {
-        draw-photo(p, w, w / ratio, title: title)
+        tag-box(sec, "photo", p.id, draw-photo(p, w, w / ratio, title: title))
         photo-caption(p)
       }))
     })
@@ -848,14 +907,18 @@
     }).find(p => p.ll != none and p.iw >= 28mm)
   }
   // illustration sans cadre (ni coins arrondis ni ombre) : le dessin se pose sur la page
-  let il-block(il, iw) = { image(il.file, width: iw); illus-caption(il, iw) }
+  let il-id(il) = str(ils.position(x => x == il))
+  let il-block(il, iw) = {
+    let inner = { tag-box(sec, "illustration", il-id(il), image(il.file, width: iw)); illus-caption(il, iw) }
+    if il-off(il) == (0, 0) { inner } else { box(width: iw, il-moved(il, iw, inner)) }
+  }
   // Habillage : l'illustration ouvre la colonne de droite de la liste, les voies coulent autour
   // (gauche, puis sous l'illustration). Coupure qui équilibre gauche et droite + illustration ;
   // l'illustration la plus grande (≤ 75 % de room) avec le texte le moins resserré qui tienne.
   let il-in-list(il, room) = if il == none { none } else {
     let best = none
     for f in (1.0, 0.85, 0.7, 0.55) {
-      let iw = colw * 0.92 * f * il-size(il)
+      let iw = calc.min(colw, colw * 0.92 * f * il-size(il))
       let ih = iw * il.h / il.w + measure(illus-caption(il, iw)).height + 4mm
       if best == none and ih <= room * 0.75 {
         for sc in (1.0, 0.95, 0.9, 0.85) {
@@ -896,7 +959,7 @@
             for i in anch {
               let il = ils.at(i)
               if il.route == sec.routes.at(j).num {
-                let iw = colw * 0.9 * il-size(il) * f
+                let iw = calc.min(colw, colw * 0.9 * il-size(il) * f)
                 let b = block(width: colw, breakable: false, above: 1mm, below: 1mm, align(center, il-block(il, iw)))
                 items.push(b)
                 hs.push(measure(b).height + ll.gap)
@@ -955,7 +1018,7 @@
         box(width: w, il-block(il, w))
       }))) }
     }
-    (body: body, used: used)
+    (body: tag-block(sec, "list", sec.slug, body), used: used)
   }
   let lay = sec.at("layout", default: "auto")
   let fit-scale = if mainp == none or lay == "split" { none } else {
@@ -1006,32 +1069,32 @@
     for i in cands {
       if below == none {
         let il = ils.at(i)
-        let iw = calc.min(side.lw * 0.9 * il-size(il), (col-left - measure(illus-caption(il, side.lw * 0.9)).height - 3mm) * il.w / il.h)
+        let iw = calc.min(side.lw, side.lw * 0.9 * il-size(il), (col-left - measure(illus-caption(il, side.lw * 0.9)).height - 3mm) * il.w / il.h)
         if iw >= 28mm and iw * il.h / il.w >= 28mm { below = (i: i, iw: iw) }
       }
     }
     if below != none { used.push(below.i) }
     centered({
       warn-top(wi, cw)
-      title-rule(sec.name, size: 17pt)
+      sec-title(sec-name)
       v(3mm)
       desc
       grid(columns: (left-w, side.lw), column-gutter: gut, align: (center + top, left + top),
-        { draw-photo(mainp, side.pw, side.pw * mainp.h / mainp.w); photo-caption(mainp) },
-        { stack(spacing: ll.gap, ..ll.items); if below != none { v(4mm); align(center, il-block(ils.at(below.i), below.iw)) } })
+        { tag-box(sec, "photo", mainp.id, draw-photo(mainp, side.pw, side.pw * mainp.h / mainp.w)); photo-caption(mainp) },
+        { tag-block(sec, "list", sec.slug, stack(spacing: ll.gap, ..ll.items), w: side.lw); if below != none { v(4mm); align(center, il-block(ils.at(below.i), below.iw)) } })
     })
   } else if mainp != none and fit-scale != none {
     // photo et liste sur la même page
     let w = cw * fit-scale
-    let top-blk = { align(center, draw-photo(mainp, w, w * mainp.h / mainp.w)); photo-caption(mainp); v(3mm); desc }
+    let top-blk = { align(center, tag-box(sec, "photo", mainp.id, draw-photo(mainp, w, w * mainp.h / mainp.w))); photo-caption(mainp); v(3mm); desc }
     let room-below = ch - head-h - wb-h - measure(block(width: cw, top-blk)).height - 4mm
     let la = list-area(room-below)
     if la.body != none { used = la.used }
-    let lst = if la.body != none { la.body } else if l1.h <= ch { two-cols(l1) } else { none }
+    let lst = if la.body != none { la.body } else if l1.h <= ch { tag-block(sec, "list", sec.slug, two-cols(l1)) } else { none }
     if lst != none {
-      centered({ warn-top(wi, cw); title-rule(sec.name, size: 17pt); v(3mm); top-blk; lst })
+      centered({ warn-top(wi, cw); sec-title(sec-name); v(3mm); top-blk; lst })
     } else {
-      warn-top(wi, cw); title-rule(sec.name, size: 17pt); v(3mm); top-blk
+      warn-top(wi, cw); sec-title(sec-name); v(3mm); top-blk
       columns(2, gutter: gut, stack(spacing: l1.gap, ..l1.items))
     }
   } else {
@@ -1043,10 +1106,10 @@
     let la = list-area(room)
     if la.body != none {
       used = la.used
-      centered({ warn-top(wi, cw); title-rule(sec.name, size: 17pt); v(3mm); desc; la.body })
+      centered({ warn-top(wi, cw); sec-title(sec-name); v(3mm); desc; la.body })
     } else {
       warn-top(wi, cw)
-      title-rule(sec.name, size: 17pt)
+      sec-title(sec-name)
       v(3mm)
       desc
       // trop longue même resserrée : colonnes équilibrées sur le nombre de pages minimal
@@ -1056,8 +1119,8 @@
       if cuts == none { columns(2, gutter: gut, stack(spacing: l.gap, ..l.items)) } else {
         let cols = range(cuts.len() - 1).map(c => stack(spacing: l.gap, ..l.items.slice(cuts.at(c), cuts.at(c + 1))))
         for (p, pair) in cols.chunks(2).enumerate() {
-          if p > 0 { pagebreak(); warn-top(wi, cw); title-rule(sec.name + " " + L.at("continued", default: "(suite)"), size: 17pt); v(3mm) }
-          grid(columns: (colw, colw), column-gutter: gut, align: top, ..pair)
+          if p > 0 { pagebreak(); warn-top(wi, cw); sec-title(if cont { sec-name } else { sec.name + " " + L.at("continued", default: "(suite)") }); v(3mm) }
+          tag-block(sec, "list", sec.slug, grid(columns: (colw, colw), column-gutter: gut, align: top, ..pair))
         }
       }
     }
@@ -1068,7 +1131,7 @@
   }
   // Aucune illustration n'est perdue : celles qui n'ont pas trouvé place sur la page de la liste
   // remplissent des pages dédiées, dans l'ordre : jusqu'à 3 par page, « full » seule sur la sienne.
-  let rest = range(ils.len()).filter(i => i not in used).map(i => ils.at(i))
+  let rest = range(ils.len()).filter(i => i not in used and il-place(ils.at(i)) != "none").map(i => ils.at(i))
   let pages = ()
   let cur = ()
   for il in rest {
@@ -1083,7 +1146,30 @@
   if cur.len() > 0 { pages.push(cur) }
   for pg in pages {
     pagebreak()
-    illustration-page(pg)
+    illustration-page(pg, sec: sec)
+  }
+}
+// Pages d'un secteur. « page_breaks » : numéros de voies avant lesquelles la liste passe à une
+// nouvelle page. Chaque tranche de voies est mise en page comme un secteur à part (la première avec
+// photos et description, les suivantes en « suite ») ; une illustration ancrée à une voie suit sa
+// tranche, les autres restent avec la première. Un saut avant la première voie, ou avant un numéro
+// inconnu, est sans effet.
+#let sector-pages(sec) = {
+  let brks = sec.at("page_breaks", default: ())
+  let cuts = range(1, sec.routes.len()).filter(i => sec.routes.at(i).num in brks)
+  if cuts.len() == 0 { sector-segment(sec) } else {
+    let bounds = (0,) + cuts + (sec.routes.len(),)
+    let owner(il) = {
+      let r = il.at("route", default: "")
+      let i = if r == "" { none } else { sec.routes.position(x => x.num == r) }
+      if i == none { 0 } else { range(bounds.len() - 1).position(g => i >= bounds.at(g) and i < bounds.at(g + 1)) }
+    }
+    for g in range(bounds.len() - 1) {
+      let part = (routes: sec.routes.slice(bounds.at(g), bounds.at(g + 1)), page_breaks: (),
+        illustrations: sec.illustrations.map(il => if owner(il) == g { il } else { il + (place: "none") }))
+      let part = if g == 0 { part } else { part + (cont: true, photos: (), description: "", approach: "") }
+      sector-segment(sec + part)
+    }
   }
 }
 // Page d'ouverture d'un site (topo à plusieurs sites) : nom, description, accès,

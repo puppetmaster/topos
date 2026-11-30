@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -318,6 +319,22 @@ func (t *Topo) check(want issueScope) []Issue {
 				}
 				if il.Route != "" && !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == il.Route }) {
 					warnf(where, "illustration %d : route %q : aucune voie de ce numéro (placée à la suite de la liste)", i+1, il.Route)
+				}
+				if il.Scale != 0 && !(il.Scale >= IllustrationScaleMin && il.Scale <= IllustrationScaleMax) {
+					errf(where, "illustration %d : scale %v hors de %v à %v", i+1, il.Scale, IllustrationScaleMin, IllustrationScaleMax)
+				}
+				if o := il.EffOffset(); !(math.Abs(o.X) <= IllustrationOffsetMax && math.Abs(o.Y) <= IllustrationOffsetMax) {
+					errf(where, "illustration %d : offset (%v, %v) hors de ±%v mm", i+1, o.X, o.Y, IllustrationOffsetMax)
+				}
+			}
+			seenBreak := map[string]bool{}
+			for _, n := range s.PageBreaks {
+				if seenBreak[n] {
+					warnf(where, "page_breaks : voie %q en double", n)
+				}
+				seenBreak[n] = true
+				if !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == n }) {
+					warnf(where, "page_breaks : voie %q : aucune voie de ce numéro (saut ignoré)", n)
 				}
 			}
 			nums := map[string]bool{}

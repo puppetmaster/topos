@@ -103,9 +103,12 @@ type illJSON struct {
 	Place   string `json:"place"`
 	Size    string `json:"size"`
 	Route   string `json:"route"`
-	URL     string `json:"url"`
-	W       int    `json:"w"`
-	H       int    `json:"h"`
+	// Scale : facteur de taille (1 si absent) ; Offset : décalage en mm. Toujours présents.
+	Scale  float64         `json:"scale"`
+	Offset model.IllOffset `json:"offset"`
+	URL    string          `json:"url"`
+	W      int             `json:"w"`
+	H      int             `json:"h"`
 }
 
 // refJSON est une image de référence (calque d'édition) d'une photo.
@@ -148,6 +151,8 @@ type sectorJSON struct {
 	Approach    string `json:"approach"`
 	Orientation string `json:"orientation"`
 	PDFLayout   string `json:"pdf_layout"`
+	// PageBreaks : voies avant lesquelles la liste change de page (toujours présent).
+	PageBreaks []string `json:"page_breaks"`
 	// Warning : avertissement du secteur ; SiteWarning (lecture seule) : celui de
 	// son site, pour que l'éditeur marque les voies concernées.
 	Warning       string      `json:"warning"`
@@ -381,7 +386,7 @@ func urlEscape(s string) string {
 
 func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec *model.Sector) sectorJSON {
 	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Path: s.mustRelRoot(sec.Path), Name: sec.Name, Description: sec.Description,
-		Approach: sec.Approach, Orientation: sec.Orientation, PDFLayout: sec.PDFLayout, Warning: sec.Warning, SiteWarning: site.Warning,
+		Approach: sec.Approach, Orientation: sec.Orientation, PDFLayout: sec.PDFLayout, PageBreaks: append([]string{}, sec.PageBreaks...), Warning: sec.Warning, SiteWarning: site.Warning,
 		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
 	v.PitchPieces = th.PitchLabels()
 	v.PDFPage = pdfPageJSON{Paper: t.PDF.Paper, Orientation: t.PDF.Orientation}
@@ -411,7 +416,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		v.Photos = append(v.Photos, pj)
 	}
 	for _, il := range sec.Illustrations {
-		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, Place: il.Place, Size: il.Size, Route: il.Route, URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
+		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, Place: il.Place, Size: il.Size, Route: il.Route, Scale: il.EffScale(), Offset: il.EffOffset(), URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
 	}
 	for i, r := range sec.Routes {
 		g := gradeInfo(t, th, r.EffGrade()) // grande voie sans cotation : celle de ses longueurs (couleur, liste)
@@ -472,6 +477,9 @@ type illSaveJSON struct {
 	Place   string `json:"place"`
 	Size    string `json:"size"`
 	Route   string `json:"route"`
+	// Scale, Offset : absent = inchangé ; 1 et {0,0} retirent la clé.
+	Scale  *float64         `json:"scale"`
+	Offset *model.IllOffset `json:"offset"`
 }
 
 type photoSaveJSON struct {
@@ -496,6 +504,7 @@ type saveRequest struct {
 	Approach    *string         `json:"approach"`    // absent = inchangé
 	Orientation *string         `json:"orientation"` // absent = inchangé
 	PDFLayout   *string         `json:"pdf_layout"`  // absent = inchangé
+	PageBreaks  *[]string       `json:"page_breaks"` // absent = inchangé, [] = retirés
 	Warning     *string         `json:"warning"`     // absent = inchangé, "" = retiré
 	Routes      []routeJSON     `json:"routes"`
 	Photos      []photoSaveJSON `json:"photos"`
@@ -688,6 +697,17 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 		}
 		edit.PDFLayout = &l
 	}
+	if req.PageBreaks != nil {
+		if len(*req.PageBreaks) > 200 {
+			return edit, badReqf("trop de sauts de page")
+		}
+		for _, n := range *req.PageBreaks {
+			if len(n) > 20 {
+				return edit, badReqf("numéro de voie trop long dans les sauts de page")
+			}
+		}
+		edit.PageBreaks = req.PageBreaks
+	}
 	if req.Orientation != nil {
 		if err := oneLine("orientation", *req.Orientation, maxOrientation); err != nil {
 			return edit, badReqf("%v", err)
@@ -717,7 +737,13 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 			if err := oneLine(fmt.Sprintf("crédit de l'illustration %d", i+1), ij.Credit, maxCredit); err != nil {
 				return edit, badReqf("%v", err)
 			}
-			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit, Place: ij.Place, Size: ij.Size, Route: ij.Route})
+			if sc := ij.Scale; sc != nil && *sc != 0 && !(*sc >= model.IllustrationScaleMin && *sc <= model.IllustrationScaleMax) {
+				return edit, badReqf("illustration %d : échelle hors de %v à %v", i+1, model.IllustrationScaleMin, model.IllustrationScaleMax)
+			}
+			if o := ij.Offset; o != nil && !(math.Abs(o.X) <= model.IllustrationOffsetMax && math.Abs(o.Y) <= model.IllustrationOffsetMax) {
+				return edit, badReqf("illustration %d : décalage hors de ±%v mm", i+1, model.IllustrationOffsetMax)
+			}
+			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit, Place: ij.Place, Size: ij.Size, Route: ij.Route, Scale: ij.Scale, Offset: ij.Offset})
 		}
 		edit.Illustrations = &list
 	}
@@ -1057,7 +1083,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 			apiError(w, 500, "%v", err)
 			return
 		}
-		writeJSON(w, 200, illJSON{File: filepath.ToSlash(rel), URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height})
+		writeJSON(w, 200, illJSON{File: filepath.ToSlash(rel), Scale: 1, URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height})
 		return
 	}
 	if replaceID != "" {
