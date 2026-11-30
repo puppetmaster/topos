@@ -336,7 +336,7 @@ try {
   await P.ev(`document.activeElement.blur()`);
   await P.ev(`selectRoute(S.routes[S.routes.length-1].id); S.routes[S.routes.length-1].line=null; renderAll()`); await sleep(200);
   await P.click('#f-back'); await sleep(200);
-  ok('« À tracer (1) » affiché', await P.ev(`!document.querySelector('#f-todo').hidden && /\(1\)/.test(document.querySelector('#f-todo').textContent)`));
+  ok('« À tracer (1) » affiché', await P.ev(`!document.querySelector('#f-todo').hidden && document.querySelector('#f-todo').textContent.includes('(1)')`));
   await P.click('#f-todo'); await sleep(200);
   ok('« À tracer » : seule la voie sans tracé', await P.ev(`document.querySelectorAll('#routes li').length===1 && document.querySelector('#routes li').dataset.id===String(S.routes[S.routes.length-1].id)`));
   await P.click('#f-todo'); await sleep(200);
