@@ -241,6 +241,11 @@ type SiteView struct {
 	Pages []*PageView
 	// PDFHref, PDFSize : PDF du site seul (lien de sa page), relatif à la racine du site.
 	PDFHref, PDFSize string
+	// Hero : photo de l'en-tête de la page du site : sa vignette, sinon sa couverture,
+	// la première photo de ses secteurs ou son panorama ; nil : aplat.
+	Hero *Image
+	// Orientations : orientations de ses secteurs, dans l'ordre de première apparition.
+	Orientations []OrientView
 }
 
 // PageView : page libre d'un site (histoire, anecdotes…), voir model.SitePage.
@@ -280,6 +285,15 @@ type HistView struct {
 	Band, Color string
 	Count       int
 	Pct         float64
+	// Rel : part de la bande la plus fournie (100 = la plus haute colonne), pour les
+	// colonnes de la fiche des cotations de la page de site.
+	Rel float64
+}
+
+// OrientView : orientation des secteurs d'un site (« Ouest », 2 secteurs).
+type OrientView struct {
+	Name    string
+	Sectors int
 }
 
 // PhotoView : photo + tracés.
@@ -870,6 +884,13 @@ func (b *builder) build() (*Page, error) {
 				return nil, err
 			}
 			stv.Thumb.Alt = st.Name
+			stv.Hero = img // la vignette sert aussi d'en-tête (la couverture du PDF porte souvent son titre)
+		}
+		if p.Multi && stv.Hero == nil && st.CoverAbs != "" { // couverture du PDF : souvent titrée, en repli
+
+			if stv.Hero, err = b.images(st.CoverAbs, st.Slug+"-couverture"); err != nil {
+				return nil, err
+			}
 		}
 		if !p.Multi {
 			p.MapURL = stv.MapURL
@@ -906,7 +927,7 @@ func (b *builder) build() (*Page, error) {
 				if h.Count == 0 {
 					continue
 				}
-				sv.Histogram = append(sv.Histogram, HistView{h.Band, rc.Theme.BandColor(h.Band), h.Count, 100 * float64(h.Count) / float64(len(s.Routes))})
+				sv.Histogram = append(sv.Histogram, HistView{Band: h.Band, Color: rc.Theme.BandColor(h.Band), Count: h.Count, Pct: 100 * float64(h.Count) / float64(len(s.Routes))})
 			}
 			photoByID := map[string]*PhotoView{}
 			usedBelays := map[string]bool{}
@@ -1034,10 +1055,15 @@ func (b *builder) build() (*Page, error) {
 		}
 		for _, bk := range append(t.System.Bands(), "?") {
 			if n := siteCounts[bk]; n > 0 {
-				stv.Histogram = append(stv.Histogram, HistView{bk, rc.Theme.BandColor(bk), n, 100 * float64(n) / float64(stv.NumRoutes)})
+				stv.Histogram = append(stv.Histogram, HistView{Band: bk, Color: rc.Theme.BandColor(bk), Count: n, Pct: 100 * float64(n) / float64(stv.NumRoutes)})
 			}
 		}
+		relHistogram(stv.Histogram)
 		stv.GradeRange = gradeRange(stv.Histogram)
+		stv.Orientations = siteOrientations(st)
+		if stv.Hero == nil {
+			stv.Hero = siteHero(stv)
+		}
 		p.Sites = append(p.Sites, stv)
 	}
 	p.Stats, p.HeroArt = homeStats(p, t.System.Bands()), heroArt(p)
@@ -1134,7 +1160,7 @@ func labels(lang string) map[string]string {
 			"warning": "Attention", "routes": "voies", "route": "voie", "sectors": "Secteurs", "unknown": "Inconnu", "photo": "Photo",
 			"all": "Toutes", "filter": "Filtrer par cotation", "route_index": "Index des voies", "search": "Rechercher une voie…",
 			"prev": "Secteur précédent", "next": "Secteur suivant", "home": "Accueil", "map": "Voir sur la carte",
-			"credits": "Crédits", "license": "Licence", "openers": "Les voies ont été ouvertes par", "approach": "Approche",
+			"credits": "Crédits", "license": "Licence", "openers": "Les voies ont été ouvertes par", "approach": "Approche", "grades": "Cotations", "sectors_one": "secteur",
 			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
 			"no_result": "Aucune voie ne correspond.", "published": "Parution", "download_pdf": "Télécharger le PDF", "download_site_pdf": "Télécharger le PDF du site", "read_more": "À lire", "zoom": "Agrandir la photo", "zoom_in": "Zoomer", "zoom_out": "Dézoomer", "pdf_full": "Topo complet", "pdf_site": "Site seul", "choose_pdf": "Télécharger un PDF", "close": "Fermer", "download": "Télécharger", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
@@ -1151,7 +1177,7 @@ func labels(lang string) map[string]string {
 		"warning": "Warning", "routes": "routes", "route": "route", "sectors": "Sectors", "unknown": "Unknown", "photo": "Photo",
 		"all": "All", "filter": "Filter by grade", "route_index": "Route index", "search": "Search a route…",
 		"prev": "Previous sector", "next": "Next sector", "home": "Home", "map": "Show on map",
-		"credits": "Credits", "license": "License", "openers": "Routes opened by", "approach": "Approach",
+		"credits": "Credits", "license": "License", "openers": "Routes opened by", "approach": "Approach", "grades": "Grades", "sectors_one": "sector",
 		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
 		"no_result": "No matching route.", "published": "Published", "download_pdf": "Download the PDF", "download_site_pdf": "Download this crag's PDF", "read_more": "Read more", "zoom": "Enlarge the photo", "zoom_in": "Zoom in", "zoom_out": "Zoom out", "pdf_full": "Full guidebook", "pdf_site": "This crag only", "choose_pdf": "Download a PDF", "close": "Close", "download": "Download", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
