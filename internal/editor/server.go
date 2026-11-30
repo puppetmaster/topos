@@ -565,6 +565,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST "+p+"/simplify", jsonOnly(sc((*scope).handleSimplify)))
 		mux.HandleFunc("GET "+p+"/grade", sc((*scope).handleGrade))
 		mux.HandleFunc("POST "+p+"/preview", jsonOnly(sc((*scope).handlePreview)))
+		mux.HandleFunc("POST "+p+"/photo-widths", jsonOnly(sc((*scope).handlePhotoWidths)))
 		mux.HandleFunc("POST "+p+"/pdf", jsonOnly(sc((*scope).handlePDFBuild)))
 	}
 	// médias : confinés au dossier d'un site, ou d'un topo (jamais l'un dans l'autre) ;

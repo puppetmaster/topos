@@ -115,6 +115,8 @@ function initStart() {
 
   // ----- démarrage -----
   initNodeBar();
+  loadTitleFont();
+  schedulePdfWidths(300);
   showTab('routes');
   const r0 = rememberedRoute();
   loadPhoto();

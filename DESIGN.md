@@ -330,8 +330,8 @@ portage JS à tenir à jour).
   `data.json` et pages inchangés sans pastille déplacée ; trait blanc + trait couleur de voie dessinés **sous toutes**
   les pastilles), site `<g class="leader">` (`.lh` halo blanc, `.ls` couleur ; atténué comme les tracés, masqué avec
   `overlay: none`, visible avec `overlay: badges`), éditeur : fil sous toutes les pastilles.
-- **Éditeur** : `POST /api/smooth` accepte `num`, `label_hint` par ligne et `badge_min` (facteur plancher de taille, pour
-  une photo petite à l'écran où la pastille est dessinée à taille d'écran fixe ; arrondi au dixième, 0 = aucun, [0 ; 3]) et
+- **Éditeur** : `POST /api/smooth` accepte `num`, `label_hint` par ligne (plus `warn`, `pitch_grades`, `pitch_first` :
+  côté du sens interdit et étiquettes de longueurs, voir « Rendu de l'éditeur aux tailles du PDF ») et
   renvoie `badge_pos` (centre), `badge_foot` (pied ou emplacement souhaité), `badge_leader`. Un `line.label` enregistré est
   utilisé tel quel (le glisser reste fluide) ; la réponse du serveur n'est reprise que si `badge_foot` correspond au pied
   actuel. Numéro long : pastille élargie dans l'aperçu aussi. Affichage seulement : `line.label` n'est jamais modifié.
@@ -1386,6 +1386,21 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   les surcharges (`checkOverrides`, `ApplyThemeOverrides` sur le `theme.yaml` local, `FromYAML` pour valider et fusionner)
   sur un thème que l'appelant ferme ; un thème externe refuse les surcharges. La validation d'un secteur est partagée
   avec l'enregistrement (`Server.sectorEdit`, erreurs `*badRequest` → 400), celle de la page Topo aussi (`topoEditFrom`).
+- **Rendu de l'éditeur aux tailles du PDF** : tracés, cotations, noms, relais, pastilles, traits de rappel et sens
+  interdits sont dessinés avec les formules de `draw-photo` (`topo.typ`), en points convertis en pixels d'image
+  (`pdfGeom` : `u = largeur de l'image / largeur de la photo dans le PDF`) : pastille carrée blanche à bord de la couleur
+  de la voie et numéro noir, cotation et nom dans la police des titres du thème (`title_font` du secteur, chargée par
+  `FontFace`, mesurée au canevas pour le centrage sur la hauteur de capitale), pointillé de points ronds pour un projet,
+  liseré rouge d'une voie à interdiction propre, étiquettes « L1 5b »… d'une grande voie (`pitch_labels` de
+  `/api/smooth`) à la place de sa cotation. Tout est proportionnel à la photo (le zoom agrandit comme une loupe) ;
+  seules les poignées d'édition gardent une taille d'écran constante.
+  La largeur de la photo dans le PDF dépend de la mise en page (photo à côté de la liste, au-dessus, ou seule sur sa
+  page) : `draw-photo` publie `#metadata((id, w)) <topo-photo-w>` et `POST /api/photo-widths` (même corps que
+  `/api/preview`, périmètre `sector:` seulement) la mesure sur le brouillon par `typst query` (`pdf.Renderer.PhotoWidths` :
+  rien n'est exporté ; dossier `<cache>/measure/<id>` supprimé après ; une mesure à la fois) → `{widths: {id: points}}`.
+  L'éditeur la demande à l'ouverture puis 3 s après la dernière modification (rien si le brouillon n'a pas changé) ; en
+  attendant, ou sans Typst, il prend la photo seule sur sa page au format du topo (`pdf_page` du secteur :
+  `min(largeur utile, hauteur utile × rapport)`). Un gabarit de thème sans cette métadonnée garde l'estimation.
 - `POST /api/preview` (`jsonOnly`, Origin/Host/jeton comme les écritures) : `{scope, ppi?, sector?, topo?, theme?}` →
   `{pages: [url], ms, truncated}`. Corps ≤ 2 Mio (413), `ppi` ∈ [40, 220], 40 demandes / 10 s (429), périmètre `sector:` exigé
   pour un brouillon de secteur, secteur inconnu 404, brouillon invalide ou rejeté par `previewIssues` 400, erreur Typst 422

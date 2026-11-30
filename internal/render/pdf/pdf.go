@@ -154,7 +154,14 @@ type Renderer struct {
 	// Cover : produit aussi <slug>-cover.png, la première page en petite image
 	// (miniature de la couverture, pour le choix des PDF sur le site web).
 	Cover bool
+	// PhotoWidths : non nul, la mise en page est seulement mesurée (typst query, rien
+	// n'est produit) et la largeur de chaque photo dans le PDF, en points, y est écrite
+	// (identifiant de photo -> largeur). Un gabarit qui ne la publie pas laisse la table vide.
+	PhotoWidths map[string]float64
 }
+
+// PhotoWidthLabel : étiquette des métadonnées (id, w) que draw-photo publie pour chaque photo.
+const PhotoWidthLabel = "<topo-photo-w>"
 
 // CoverPPI : résolution de la miniature de couverture (A4 paysage : environ 470 × 330 px).
 const CoverPPI = 40
@@ -233,13 +240,19 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 		"--package-path", filepath.Join(rc.OutDir, pkgs, "local"),
 		"--package-cache-path", filepath.Join(rc.OutDir, pkgs, "cache"),
 	}
-	if rc.PreviewPPI > 0 {
+	if rc.PreviewPPI > 0 && r.PhotoWidths == nil {
 		// aperçu : une image par page, au plus MaxPreviewPages
 		out = "p-{0p}.png"
 		args = append(args, "--format", "png", "--ppi", strconv.Itoa(rc.PreviewPPI),
 			"--pages", "1-"+strconv.Itoa(MaxPreviewPages))
 	}
-	args = append(args, "topo.typ", out)
+	if r.PhotoWidths != nil {
+		// mesure seule : même mise en page, sans export
+		args[0] = "query"
+		args = append(args, "--field", "value", "topo.typ", PhotoWidthLabel)
+	} else {
+		args = append(args, "topo.typ", out)
+	}
 	tctx, cancel := context.WithTimeout(ctx, typstTimeout(rc))
 	defer cancel()
 	cmd := exec.CommandContext(tctx, typst, args...)
@@ -250,8 +263,8 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 		"HTTP_PROXY=http://127.0.0.1:1", "HTTPS_PROXY=http://127.0.0.1:1", "ALL_PROXY=http://127.0.0.1:1",
 		"http_proxy=http://127.0.0.1:1", "https_proxy=http://127.0.0.1:1", "all_proxy=http://127.0.0.1:1",
 		"NO_PROXY=", "no_proxy=")
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
+	var stderr, stdout bytes.Buffer
+	cmd.Stderr, cmd.Stdout = &stderr, &stdout
 	if err := cmd.Run(); err != nil {
 		if tctx.Err() == context.DeadlineExceeded {
 			return fmt.Errorf("typst compile : délai dépassé (%s) ; TOPO_TYPST_TIMEOUT ou --typst-timeout pour l'allonger", typstTimeout(rc))
@@ -260,6 +273,21 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	}
 	if s := strings.TrimSpace(stderr.String()); s != "" {
 		rc.Logf("typst : %s", s)
+	}
+	if r.PhotoWidths != nil {
+		var ms []struct {
+			ID string  `json:"id"`
+			W  float64 `json:"w"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &ms); err != nil {
+			return fmt.Errorf("typst query : %w", err)
+		}
+		for _, m := range ms {
+			if _, seen := r.PhotoWidths[m.ID]; !seen && m.ID != "" && m.W > 0 {
+				r.PhotoWidths[m.ID] = m.W
+			}
+		}
+		return nil
 	}
 	if rc.PreviewPPI == 0 {
 		rc.Logf("PDF : %s", filepath.Join(rc.OutDir, out))

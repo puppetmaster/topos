@@ -229,20 +229,76 @@ function handleMarks(r, i, k) {
 // Pastilles de l'aperçu : leur position vient du serveur (render.placeBadges, le même calcul que le PDF et la page
 // web : écartées pour ne pas se recouvrir, trait de rappel vers le pied si elles s'en éloignent). Une position
 // enregistrée (line.label) est prioritaire et ne bouge jamais. Affichage seulement : line.label n'est pas modifié.
-// La taille dessinée est au minimum celle de 9 px de rayon (~0,8 de la taille normale) : badgeScale().
-const badgeScale = () => Math.max(effScale(photo(), 'badge'), 9 / 11);
+const badgeScale = () => effScale(photo(), 'badge');
 
 const BADGE_NOMINAL = 0.026; // côté nominal d'une pastille, en part de la largeur de la photo (render.badgeSize)
 
 // numéro long (« 16bis ») : pastille élargie, comme le PDF et la page web (render.badgeWidthFactor)
 const badgeWide = r => { const n = [...String(r.num)].length; return n <= 2 ? 1 : 0.36 * n + 0.3; };
 
-// facteur minimal de taille demandé au serveur pour le placement : la pastille est dessinée à taille d'écran fixe,
-// elle occupe donc une part de photo plus grande quand la photo est petite à l'écran (0 : la taille réelle suffit)
-function badgeMin() {
-  if (!photo() || !S.W || !S.view || !S.view.s) return 0;
-  const need = 22 * badgeScale() / (BADGE_NOMINAL * S.W * S.view.s);
-  return need <= effScale(photo(), 'badge') ? 0 : Math.min(3, Math.ceil(need * 10) / 10);
+// ----- échelle du PDF -----
+// Les tracés, cotations, noms et pastilles sont dessinés aux tailles du gabarit (themes/default/typst/topo.typ,
+// draw-photo), pour la photo placée seule sur sa page au format du topo : largeur w = min(largeur utile,
+// hauteur utile × rapport de la photo). Tout est donc proportionnel à la photo, comme sur le papier.
+const MM = 72 / 25.4; // points par millimètre
+function pdfGeom() {
+  const pg = S.pdfPage || {}, a5 = pg.paper === 'a5', land = pg.orientation === 'landscape';
+  const [sh, lg] = a5 ? [148, 210] : [210, 297], k = a5 ? 0.78 : 1, mg = 12 * k;
+  const cw = ((land ? lg : sh) - 2 * mg) * MM, ch = ((land ? sh : lg) - 2 * mg - 3) * MM;
+  // largeur mesurée par Typst (photo à côté de la liste, sur la page de la liste…), sinon photo seule sur sa page
+  const mw = S.pdfW && S.pdfW[S.photoId];
+  const w = mw > 0 ? mw : Math.min(cw, (ch - 9 * MM) * S.W / S.H);
+  return { k, u: S.W / w, rel: w / cw }; // u : pixels d'image par point du PDF
+}
+
+// mesure des photos dans le PDF (/api/photo-widths, typst query sur le brouillon) : au démarrage, puis 3 s après la
+// dernière modification ; une seule à la fois, rien si le brouillon n'a pas changé. Échec (Typst absent…) : estimation.
+let pdfWTimer = 0, pdfWKey = '', pdfWBusy = false;
+function schedulePdfWidths(delay) {
+  clearTimeout(pdfWTimer);
+  pdfWTimer = setTimeout(measurePdfWidths, delay == null ? 3000 : delay);
+}
+async function measurePdfWidths() {
+  if (!S.photos.length || !S.routes.length) return;
+  if (pdfWBusy) return schedulePdfWidths();
+  const body = JSON.stringify({ scope: 'sector:' + site + '/' + slug, sector: snapshot().body });
+  if (body === pdfWKey) return;
+  pdfWBusy = true;
+  try {
+    const res = await api('/api/photo-widths', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+    pdfWKey = body;
+    if (JSON.stringify(res.widths || {}) !== JSON.stringify(S.pdfW || {})) { S.pdfW = res.widths || {}; scheduleSvg(); }
+  } catch (e) { pdfWKey = body; /* estimation (photo seule sur sa page) */ } finally { pdfWBusy = false; }
+}
+
+// police des titres du thème (cotations, noms, numéros) : chargée sous un nom interne, comme sur la page Apparence
+function loadTitleFont() {
+  const f = S.titleFont;
+  if (!f || typeof FontFace === 'undefined') return;
+  for (const face of f.faces || []) {
+    try {
+      const ff = new FontFace('tftitle', 'url(' + face.url + ')', { weight: String(face.weight), style: face.italic ? 'italic' : 'normal' });
+      document.fonts.add(ff);
+      ff.load().then(() => { textCache.clear(); scheduleSvg(); }, () => {});
+    } catch (e) { /* police de repli */ }
+  }
+}
+
+// mesures d'un texte en gras dans la police des titres (largeur, hauteur de capitale), en pixels pour une taille donnée
+const textCache = new Map();
+let measureCtx = null;
+function titleMetrics(text, size) {
+  const key = text + '\u0000' + size;
+  let m = textCache.get(key);
+  if (m) return m;
+  if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
+  const fam = getComputedStyle(el.ov).getPropertyValue('--font-title') || 'cursive';
+  measureCtx.font = '700 ' + size + 'px "tftitle", ' + fam;
+  const t = measureCtx.measureText(text), hc = measureCtx.measureText('H');
+  m = { w: t.width, cap: hc.actualBoundingBoxAscent || size * 0.72 };
+  if (textCache.size > 2000) textCache.clear();
+  textCache.set(key, m);
+  return m;
 }
 
 // pastille d'un départ commun : au pied de la voie commune (celui de la racine, ou sa pastille imposée), à droite

@@ -9,6 +9,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur : les tracés sur la photo sont dessinés comme dans le PDF. Même pastille (carré blanc, bord de la couleur de la
+  voie, numéro noir), même police et mêmes tailles pour les cotations et les noms, même épaisseur de trait, pointillé
+  d'une voie en projet, liseré rouge d'une voie interdite, étiquettes « L1 5b »… d'une grande voie. Les tailles suivent
+  la largeur réelle de la photo dans le PDF, mesurée par Typst : on place pastilles et cotations sur ce que donnera
+  le papier.
+
 ## [0.8.0] - 2026-11-30
 
 ### Corrigé

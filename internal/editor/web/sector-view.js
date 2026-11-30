@@ -98,7 +98,16 @@ const r4 = x => Math.round(x * 1e4) / 1e4;
 function lineItem(r) {
   return { key: String(r.id), points: r.line.points, nodes: r.line.nodes || [], label: r.line.label || null, grade: effGrade(r), grade_pos: r.line.grade_pos || null,
     name: r.line.name ? (r.name || '') : '', name_at: r.line.name_at || 0, name_side: r.line.name_side || '', name_size: r.line.name_size || 0,
-    belays: r.line.belays, top: r.line.top || '', num: String(r.num), label_hint: badgeHint(r) };
+    belays: r.line.belays, top: r.line.top || '', num: String(r.num), label_hint: badgeHint(r), warn: warned(r), ...pitchInput(r) };
+}
+
+// grande voie (thème à étiquettes de longueurs) : cotations des longueurs de son tracé propre, comme render.Lines ;
+// le serveur place alors « L1 6a »… à la place de la cotation de la voie
+function pitchInput(r) {
+  const ps = r.pitches || [];
+  if (!S.pitchPieces || ps.length < 2) return {};
+  const first = Math.min(fromOff(r), ps.length);
+  return { pitch_grades: ps.slice(first).map(pi => (pi.grade || '').trim()), pitch_first: first };
 }
 
 function layoutItems() {
@@ -118,12 +127,11 @@ function ensurePaths() {
   const lines = layoutItems();
   if (!lines.length) return;
   const text_scale = tscale(photo());
-  const badge_min = badgeMin();
-  const sig = JSON.stringify([S.photoId, S.W, S.H, lines, text_scale, badge_min]);
+  const sig = JSON.stringify([S.photoId, S.W, S.H, lines, text_scale]);
   if (sig === layoutSig) return;
   const keys = new Map(lines.map(li => [li.key, lineKey(li)]));
   inflight = true;
-  api('/api/smooth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w: S.W, h: S.H, lines, text_scale, badge_min }) })
+  api('/api/smooth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w: S.W, h: S.H, lines, text_scale }) })
     .then(res => {
       if (S.dragHandle) return; // réponse périmée : un glisser de poignée a commencé entre-temps
       layout = new Map(Object.entries(res)); layoutKeys = keys; layoutSig = sig;
@@ -181,7 +189,6 @@ function gradePosOf(r) {
 
 // ----- relais typés -----
 // line.belays : [{ at, type }] (type vide : défaut du thème) ; line.top : type du relais final.
-const BELAY_SIZE = 20;   // côté du symbole (px écran, à l'échelle des pastilles)
 
 function initView() {
   document.addEventListener('focusout', () => { S.typing = false; });

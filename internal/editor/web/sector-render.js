@@ -30,17 +30,23 @@ function renderSvg() {
   const routes = S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
   routes.sort((a, b) => Number(a.id === sel) - Number(b.id === sel));
   const badgeAt = badgePlaces(routes);
+  // tailles du PDF (draw-photo de topo.typ), en pixels d'image : u = pixels par point
+  const P = pdfGeom(), u = P.u, pk = P.k;
+  const lw = Math.max(1.8, Math.min(2.9 * pk * P.rel, 3.3)) * u; // épaisseur du trait
+  const bsc = badgeScale(), bw = 5.4 * MM * pk * bsc * u;          // côté d'une pastille
   for (const r of routes) {
-    const l = r.line, isSel = r.id === sel, dim = sel != null && !isSel;
+    const l = r.line, isSel = r.id === sel, dim = sel != null && !isSel, lay = layout.get(String(r.id));
+    const plabels = (lay && lay.pitch_labels) || []; // grande voie : étiquettes des longueurs à la place de la cotation
     const col = r.color || unknownBand().color;
-    const w = isSel ? 4.5 : 3, wh = w + 3;
+    const own = !!(r.warning || '').trim(); // interdiction propre : liseré rouge entre le halo et le trait
+    const w = lw / k, wh = (lw + (own ? 4.8 : 1.8) * u) / k;
     const previewing = !!(tool && tool.rid === r.id);
     // photo petite (tablette, téléphone) : une voie choisie met les autres presque en retrait, pour que ses pastilles et sa cotation se lisent
     const g = sv('g', { opacity: dim ? (el.stage.clientWidth < 600 ? 0.12 : 0.4) : previewing ? 0.3 : 1 });
     // grande voie : morceaux colorés par cotation + halo continu (comme le PDF et la page web) ;
     // pg sert aussi aux étiquettes et au surlignage d'une longueur de la voie choisie
     const pgAll = S.pitchPieces ? pitchGeom(r) : null, pg = isSel ? pgAll : null;
-    const dashed = r.status === 'project' ? `${8 * k} ${6 * k}` : null;
+    const dashed = r.status === 'project' ? `0 ${lw * 2.4}` : null; // en projet : pointillé de points ronds, comme le PDF
     const pieces = pgAll ? pgAll.filter(x => x && !x.common) : [];
     if (l.points.length >= 2 && pieces.length && S.pitchHalo) {
       const hh = S.pitchHalo;
@@ -64,7 +70,8 @@ function renderSvg() {
       const d = pathOf(r);
       g.append(
         sv('path', { class: 'hit', 'data-route': r.id, d, 'stroke-width': 16 * k, 'stroke-linecap': 'round' }),
-        sv('path', { d, fill: 'none', stroke: haloOf(col), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+        sv('path', { d, fill: 'none', stroke: haloOf(col), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
+      if (own) g.append(sv('path', { class: 'warnline', d, fill: 'none', stroke: WARN_COLOR, 'stroke-width': lw + 3 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
       // longueurs sans morceau (plus de longueurs que de relais, ou l'inverse) : le tracé garde la couleur de la voie
       const covered = pieces.length && pieces.length === belayEnds(l).length;
       g.append(sv('path', { 'data-line': r.id, d, fill: 'none', stroke: covered ? 'none' : col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
@@ -76,42 +83,55 @@ function renderSvg() {
     // taille proportionnelle à celle des pastilles. Le relais final prend line.top, à défaut le
     // type d'un relais écrit sur ce point, à défaut le type par défaut du thème.
     const rel = relayTypes(l);
-    const bsz = BELAY_SIZE * k * badgeScale();
+    const bsz = 4.4 * MM * pk * bsc * u;
     for (const [i, t] of rel) {
       const p = l.points[i]; if (!p) continue;
       g.append(belaySymbol(t || S.belayDefault, p[0] * S.W - bsz / 2, p[1] * S.H - bsz / 2, bsz));
     }
-    // pastille numérotée
-    const bsc = badgeScale();
-    const bp = badgeAt.get(r.id), bx = bp.x, by = bp.y, br = 11 * k * bsc, bwf = badgeWide(r);
+    // pastille numérotée : carré blanc arrondi, bord de la couleur de la voie, numéro noir (comme le PDF)
+    const bp = badgeAt.get(r.id), bx = bp.x, by = bp.y;
+    const nfs = 9.5 * pk * bsc * u, nm = titleMetrics(String(r.num), nfs);
+    const bwx = [...String(r.num)].length > 2 ? Math.max(bw, nm.w + 1.6 * MM * pk * bsc * u) : bw;
     // trait de rappel vers le pied : sous toutes les pastilles (celles des autres voies comprises)
     if (bp.moved) leaders.push(sv('g', { opacity: g.getAttribute('opacity') },
-      sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: '#fff', 'stroke-width': 3.2 * k, 'stroke-opacity': 0.85, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
-      sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: col, 'stroke-width': 1.4 * k, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
-      sv('circle', { cx: bp.x0, cy: bp.y0, r: 2.4 * k, fill: col, stroke: '#fff', 'stroke-width': 1.2 * k, 'pointer-events': 'none' })));
+      sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: '#fff', 'stroke-width': 2.4 * pk * u, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
+      sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: col, 'stroke-width': pk * u, 'stroke-linecap': 'round', 'pointer-events': 'none' })));
     g.append(sv('g', { class: 'badge', 'data-badge': r.id },
-      bwf > 1 ? sv('rect', { x: bx - br * bwf, y: by - br, width: 2 * br * bwf, height: 2 * br, rx: br * 0.9, fill: col, stroke: '#fff', 'stroke-width': 2 * k })
-        : sv('circle', { cx: bx, cy: by, r: br, fill: col, stroke: '#fff', 'stroke-width': 2 * k }),
-      sv('text', { x: bx, y: by, fill: r.text || unknownBand().text, 'font-size': (bwf > 1 ? 10.5 : 12) * k * bsc }, String(r.num))));
+      sv('rect', { x: bx - bwx / 2, y: by - bw / 2, width: bwx, height: bw, rx: 1.2 * MM * pk * bsc * u, fill: '#fff', stroke: col, 'stroke-width': 1.2 * u }),
+      sv('text', { x: bx, y: by + nm.cap / 2, fill: '#000', 'font-size': nfs }, String(r.num))));
     // voie concernée par une interdiction : petit sens interdit accolé à la pastille (à droite, ou à gauche près du bord)
     if (warned(r)) {
-      const wr = br * 0.84, bh = br * bwf, wx = bx + bh + wr + 2 * k > S.W ? bx - bh - wr - 2 * k : bx + bh + wr + 2 * k;
+      const wd = bw * 0.84, gap = 0.5 * MM * pk * u, wr = wd / 2;
+      // côté choisi par le serveur (render.Layout, comme le PDF), à défaut à droite (à gauche près du bord)
+      const side = (lay && lay.warn_side) || (bx + bwx / 2 + gap + wd > S.W ? 'l' : 'r');
+      const wx = side === 'l' ? bx - bwx / 2 - gap - wr : side === 'r' ? bx + bwx / 2 + gap + wr : bx;
+      const wy = side === 't' ? by - bw / 2 - gap - wr : side === 'b' ? by + bw / 2 + gap + wr : by;
       g.append(sv('g', { class: 'wmark', 'data-wmark': r.id, 'pointer-events': 'none' },
-        sv('circle', { cx: wx, cy: by, r: wr, fill: WARN_COLOR, stroke: '#fff', 'stroke-width': 1.5 * k }),
-        sv('rect', { x: wx - wr * 0.62, y: by - wr * 0.2, width: wr * 1.24, height: wr * 0.4, rx: wr * 0.08, fill: '#fff' })));
+        sv('circle', { cx: wx, cy: wy, r: wr, fill: WARN_COLOR, stroke: '#fff', 'stroke-width': 0.7 * u }),
+        sv('rect', { x: wx - wd * 0.31, y: wy - wd * 0.1, width: wd * 0.62, height: wd * 0.2, rx: wd * 0.04, fill: '#fff' })));
     }
-    // cotation écrite sur le tracé : Kalam gras, couleur de la voie, halo blanc (comme la page web)
-    const gp = gradePosOf(r);
+    // cotation écrite sur le tracé : police des titres en gras, couleur de la voie, halo (comme le PDF) ;
+    // centrée sur sa hauteur de capitale, comme le gabarit (top-edge: cap-height)
+    const gp = plabels.length ? null : gradePosOf(r), gs = Math.max(8, Math.min(13 * pk * P.rel, 13)) * u * effScale(photo(), 'grade');
     if (gp) {
-      const fs = Math.max(0.0175 * S.W * effScale(photo(), 'grade'), 11 * k);
+      const fs = gs, gt = effGrade(r) || '?';
       tags.push(sv('g', { class: 'gtag', 'data-gtag': r.id, opacity: dim ? 0.4 : 1 },
         sv('text', {
-          x: gp[0] * S.W, y: gp[1] * S.H, fill: col, stroke: haloOf(col), 'stroke-width': 0.22 * fs,
+          x: gp[0] * S.W, y: gp[1] * S.H + titleMetrics(gt, fs).cap / 2, fill: col, stroke: haloOf(col), 'stroke-width': 0.22 * fs,
           'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs,
-        }, effGrade(r) || '?')));
+        }, gt)));
     }
-    // étiquettes « L1 », « L2 »… de la voie choisie (grande voie), à côté du milieu de chaque morceau
-    if (pg) {
+    // étiquettes des longueurs placées par le serveur : « L2 » en petit au-dessus de la cotation de la longueur, à la
+    // couleur de cette cotation, halo comme une cotation ; « L2 » seul, un peu plus petit, sans cotation (comme le PDF)
+    for (const pl of plabels) {
+      const pc = (pl.grade && grades.get(pl.grade) && grades.get(pl.grade).color) || col, x = pl.x * S.W, y = pl.y * S.H;
+      const t = (txt, fs, by) => sv('text', { x, y: by, fill: pc, stroke: haloOf(pc), 'stroke-width': 0.2 * gs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs }, txt);
+      if (!pl.grade) { const fs = gs * 0.8; tags.push(sv('g', { class: 'pltag', opacity: dim ? 0.4 : 1 }, t(pl.text, fs, y + titleMetrics(pl.text, fs).cap / 2))); continue; }
+      const c1 = titleMetrics(pl.text, gs * 0.7).cap, c2 = titleMetrics(pl.grade, gs).cap, y0 = y - (c1 + 0.12 * gs + c2) / 2;
+      tags.push(sv('g', { class: 'pltag', opacity: dim ? 0.4 : 1 }, t(pl.text, gs * 0.7, y0 + c1), t(pl.grade, gs, y0 + c1 + 0.12 * gs + c2)));
+    }
+    // étiquettes « L1 », « L2 »… de la voie choisie (thème sans étiquettes de longueurs), à côté du milieu de chaque morceau
+    if (pg && !plabels.length) {
       const fs = Math.max(0.014 * S.W * effScale(photo(), 'grade'), 10 * k);
       for (const x of pg) {
         if (!x || x.common) continue;
@@ -121,9 +141,9 @@ function renderSvg() {
     }
     // nom écrit le long du tracé : textPath sur la ligne de base calculée par le serveur (même chemin que le PDF et la page web :
     // écart borné dans les coudes, lissé, bouts prolongés ; geom.OffsetAlongOpts)
-    const ng = l.name && layout.get(String(r.id));
+    const ng = l.name && lay;
     if (ng && ng.name_path && r.name) {
-      const fs = Math.max(0.0175 * S.W * (ng.name_scale || 1), 11 * k), pid = 'ename-' + r.id;
+      const fs = Math.max(6 * u, 0.0175 * S.W * (ng.name_scale || 1)), pid = 'ename-' + r.id;
       tags.push(sv('g', { class: 'ntag', 'data-ntag': r.id, opacity: dim ? 0.4 : 1 },
         sv('path', { id: pid, d: ng.name_path, fill: 'none', stroke: 'none' }),
         sv('text', {
