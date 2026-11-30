@@ -233,6 +233,8 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		Drawn  int    `json:"drawn"`
 		Photos int    `json:"photos"`
 		Cover  string `json:"cover"`
+		// FirstUntraced : numéro de la première voie sans tracé complet ("" si tout est tracé) ; sert au bouton « Tracer ».
+		FirstUntraced string `json:"first_untraced,omitempty"`
 		// Warn : un avertissement touche le secteur (site, secteur ou voie).
 		Warn bool `json:"warn"`
 	}
@@ -256,6 +258,8 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 			for _, rt := range x.Routes {
 				if rt.Line != nil && len(rt.Line.Points) >= 2 {
 					e.Drawn++
+				} else if e.FirstUntraced == "" {
+					e.FirstUntraced = rt.Num
 				}
 			}
 			if len(x.Photos) > 0 {

@@ -91,7 +91,8 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   « Dans aucun topo »), « **+ Site** », et la suppression (nom à taper), **refusée avec la liste des topos** tant qu'un topo
   utilise le site, ou si le `topo.yaml` d'un topo est illisible (on ne saurait pas s'il l'utilise).
 - **Page d'un site** (`/edit/site/<site>`), deux onglets : **Secteurs** (une carte par secteur : photo, voies, barre
-  « 12/12 voies tracées », menu ⋯ « Monter » / « Descendre » / « Supprimer… ») et **Informations** (nom, **description**
+  « 12/12 voies tracées », bouton « **Tracer (k)** » quand des voies n'ont pas de tracé : il ouvre le secteur sur la première
+  (`#voie-<numéro>`), menu ⋯ « Monter » / « Descendre » / « Supprimer… ») et **Informations** (nom, **description**
   en Markdown, **accès**, interdiction, position, **panorama**, suppression). Quand le site sert à plusieurs topos, un
   bandeau le rappelle : « Modifié ici, changé dans : A, B ». Même mécanique que les autres formulaires : `Ctrl+S`,
   annuler / rétablir, refus en cas de conflit (`site.yaml` modifié dehors), avertissement avant de quitter.
@@ -143,9 +144,9 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   - **Voies** : liste filtrable (`/`, `Entrée`) ; « **À tracer (n)** » (absent quand tout est tracé) ne montre que les voies
     sans tracé complet. La voie choisie est dans l'adresse (`#voie-12`, comme les liens de la page web : un rechargement ou un
     lien la rouvre) et retenue par l'onglet pour chaque secteur (revenir au secteur la retrouve). Liste : bouton unique **+ Voie** (ou directement l'outil Tracer, voir plus haut ; numéro suivant, curseur sur le nom, puis « Tracer
-    cette voie » en évidence). La **fiche** est courte : numéro, nom, cotation, ouvreur(s), description (et l'interdiction si
-    elle est remplie), « ← Toutes les voies » et ⋯ (monter, descendre, supprimer). **Plus d'options** (replié, état mémorisé) :
-    statut, longueur, interdiction, nom le long du tracé.
+    cette voie » en évidence). La **fiche** a deux parties : les **données** de la voie (numéro, nom, cotation, ouvreur(s),
+    description, statut, longueur, interdiction ; « ← Toutes les voies » et ⋯ : monter, descendre, supprimer) et, pour une voie
+    tracée, **Sur la photo** (replié, état mémorisé) : nom le long du tracé (côté, position, taille) et type de relais.
   - **Saisie rapide** (bouton « ✎ Saisie rapide » sous le filtre, état mémorisé) : la liste reste affichée et chaque ligne a
     son nom et sa cotation en champs de saisie (pastille mise à jour en direct, cotation illisible encadrée en rouge). La ligne
     où l'on écrit est la voie choisie (son tracé ressort sur la photo). `Tab` : champ suivant ; `Entrée` : même champ de la voie
@@ -158,10 +159,11 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
     (premier ou dernier nœud seul sélectionné), **Simplifier…**, **Départ commun…** et ⋯ (aimant — actif par défaut —,
     position automatique de la cotation / de la pastille, effacer le tracé). Elle suit la vue (zoom, déplacement) et
     disparaît pendant un panneau d'outil, le tracé et le calage de l'image de référence.
-  - **Secteur** : nom, approche, orientation, description ; sections repliables **Photos** (vignettes, `+ Ajouter`, réglages
-    de la photo : légende, crédit, ordre, retrait, remplacement), **Affichage sur la photo** (superposition, taille du texte),
-    **Illustrations**, **Image de référence** (calques de calage, voir plus bas) et **Plus d'options** (interdiction du
-    secteur, gestion des secteurs).
+  - **Secteur** : nom, approche, orientation, description ; puis deux groupes. **Photos** : vignettes et `+ Ajouter`, puis, juste
+    dessous, les réglages de la photo choisie (légende, crédit, ordre, retrait, remplacement) et **Affichage sur la photo**
+    (superposition, taille du texte) de cette photo. **PDF** : mise en page du secteur dans le PDF et **Illustrations**.
+    **Plus d'options** (replié) : **Image de référence** (calques de calage, voir plus bas), interdiction du secteur, gestion
+    des secteurs.
   - **Secteur vide** : une grande zone « Déposez une photo ici ou choisissez un fichier » ; des étapes (photo, voie, tracé)
     guident le début puis disparaissent. Un fichier photo glissé sur l'écran est ajouté à tout moment.
 - **Enregistrement automatique** (secteur, informations du site et du topo, apparence) : environ 1 s après la dernière

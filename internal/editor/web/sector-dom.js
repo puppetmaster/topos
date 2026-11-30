@@ -77,6 +77,13 @@ async function moveMySector(d) {
   if (await moveSectorFlow(mySite(), slug, d)) { syncSectorSel(); toast('Ordre des secteurs enregistré'); }
 }
 
+// groupe de l'onglet Secteur : titre toujours visible (avec son compteur), contenu à la suite
+const group = (id, title, kids) => {
+  const cnt = h('span', { class: 'seccount', hidden: true });
+  el.secCount[id] = cnt;
+  return h('section', { class: 'secgroup', id: 'grp-' + id, 'aria-labelledby': 'grp-' + id + '-t' }, h('h2', { id: 'grp-' + id + '-t' }, title, cnt), ...kids);
+};
+
 const section = (id, title, kids, open) => {
   const cnt = h('span', { class: 'seccount', hidden: true });
   el.secCount[id] = cnt;
@@ -108,10 +115,15 @@ const hasFiles = ev => ev.dataTransfer && [...(ev.dataTransfer.types || [])].inc
 let dragDepth = 0;
 
 
-const SECT_OF = { photos: 'photos', ill: 'ill', ref: 'ref' };
+// section à ouvrir pour atteindre un réglage de l'onglet Secteur (les groupes Photos et PDF sont toujours ouverts)
+const SECT_OF = { ill: 'ill', ref: 'ref' };
 
 function showTab(id, focus) {
-  if (SECT_OF[id]) { const d = $('#sec-' + SECT_OF[id]); if (d) d.open = true; id = 'sector'; }
+  if (SECT_OF[id] || id === 'photos') {
+    const d = SECT_OF[id] && $('#sec-' + SECT_OF[id]);
+    if (d) { d.open = true; for (let a = d.parentElement.closest('details'); a; a = a.parentElement.closest('details')) a.open = true; }
+    id = 'sector';
+  }
   S.tab = id;
   for (const [tid] of TABS) {
     const on = tid === id;
@@ -401,6 +413,7 @@ function initDom() {
   // sections repliables de l'onglet Secteur : le rare est rangé
   el.secCount = {};
   el.secMore = section('more', 'Plus d\'options', [
+    section('ref', 'Image de référence', [buildRefPanel()]),
     h('label', { class: 'warnfield' }, 'Interdiction / avertissement du secteur', el.swarn), h('p', { class: 'note', id: 'f-swarn-note' }, WARN_HELP + ' Vaut pour tout le secteur.'),
     h('div', { class: 'mgmt' }, h('h3', null, topo.multi ? 'Secteurs du site' : 'Secteurs'),
       h('div', { class: 'actions' }, el.secUp, el.secDown, el.secNew, el.secDel), el.secDelNote,
@@ -408,14 +421,15 @@ function initDom() {
   sectorPanel = [
     h('label', null, 'Nom du secteur', el.sname),
     h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach), h('label', null, 'Orientation', el.sorient)),
-    h('label', null, 'Mise en page dans le PDF', el.slayout),
-    h('p', { class: 'note' }, 'Photo et liste des voies sur la même page, ou une page chacune (la liste accueille alors mieux les illustrations).'),
     mdToolbar(el.sdesc, () => {}),
     h('label', null, 'Description', el.sdesc),
-    section('photos', 'Photos', [el.photosBody, el.replaceFile], true),
-    section('display', 'Affichage sur la photo', [el.overlayBox, el.textBox]),
-    section('ill', 'Illustrations', [el.illBody, el.illFile]),
-    section('ref', 'Image de référence', [buildRefPanel()]),
+    group('photos', 'Photos', [
+      el.photosBody, el.replaceFile,
+      section('display', 'Affichage sur la photo', [el.overlayBox, el.textBox])]),
+    group('pdf', 'PDF', [
+      h('label', null, 'Mise en page dans le PDF', el.slayout),
+      h('p', { class: 'note' }, 'Photo et liste des voies sur la même page, ou une page chacune (la liste accueille alors mieux les illustrations).'),
+      section('ill', 'Illustrations', [el.illBody, el.illFile])]),
     el.secMore,
     el.orientList];
   TABS = [

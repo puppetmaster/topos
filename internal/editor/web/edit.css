@@ -122,6 +122,13 @@ a.card { display: flex; flex-direction: column; flex: 1; color: inherit; text-de
 a.card:focus-visible { outline-offset: -2px; }
 .card .thumb { position: relative; aspect-ratio: 16/7; background: var(--surface2) center/cover no-repeat; }
 .card .thumb .lvchip { position: absolute; left: var(--s2); top: var(--s2); background: color-mix(in srgb, var(--surface) 90%, transparent); font-size: 11px; }
+.sitecards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--s4); }
+.sitecards .card .thumb { aspect-ratio: 16/10; }
+.sitecards .card .body { padding: var(--s3) var(--s4); }
+.sitecards .card h3 { font-size: 1.3rem; }
+.sitecards .card .meta, .sitecards .proglabel { font-size: 13px; }
+.sitecards .cardfoot { padding: var(--s2) var(--s3); }
+.sitecards .cardfoot .f-trace { flex: none; text-decoration: none; }
 .card .body { padding: var(--s2) var(--s3) var(--s2); }
 .card h3 { font-family: var(--font-title); font-size: 1.15rem; margin: 0; line-height: 1.2; overflow-wrap: anywhere; }
 .card .meta { color: var(--muted); font-size: 12px; }
@@ -768,6 +775,9 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .detailhead .kebab { font-size: 1.15rem; }
 details.sect { margin-top: var(--s3); border-top: 1px solid var(--border); padding-top: var(--s1); }
 details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
+.secgroup { margin-top: var(--s5); padding-top: var(--s3); border-top: 2px solid var(--border); }
+.secgroup > h2 { margin: 0 0 var(--s2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); display: flex; align-items: center; gap: var(--s2); }
+details.sect details.sect { border-top-style: dashed; }
 .seccount { min-width: 1.3rem; padding: 0 .3rem; border-radius: 999px; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); font-size: 11px; font-weight: 700; text-align: center; line-height: 1.3; }
 .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); gap: var(--s2); }
 .side .thumbbtn.big { position: relative; width: 100%; height: auto; aspect-ratio: 4 / 3; }
@@ -935,7 +945,7 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
   .crumb select { max-width: 11rem; }
   .pagewrap { padding-left: var(--s3); padding-right: var(--s3); }
   .tgrid, .sgrid { grid-template-columns: minmax(0, 1fr); }
-  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+  .cards, .sitecards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
   .mdsplit { grid-template-columns: minmax(0, 1fr) !important; }
 }
 @media (max-width: 900px) { .toolgrp { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; } }
@@ -965,6 +975,11 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
   .crumbbar { flex-wrap: nowrap; overflow: hidden; }
   .crumbs ol { flex-wrap: nowrap; }
   .crumb > a, .crumb > span { max-width: 9rem; }
+  /* le fil se réduit au nom du secteur : les niveaux au-dessus s'abrègent (ellipse), le sélecteur prend la place restante */
+  .crumb:not(:has(select)) > a { max-width: 5.5rem; }
+  .crumb:has(select) { flex: 1 1 auto; min-width: 0; }
+  .crumb > span:has(select) { max-width: 100%; flex: 1 1 auto; }
+  .crumb select { flex: 1 1 auto; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
   .crumbbar .lvchip .lvword { display: none; }
   .zoomrange, .zoomgrp .zoom { display: none; }
   .stagebar { min-height: 0; padding: 2px var(--s2); }

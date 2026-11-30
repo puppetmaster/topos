@@ -592,6 +592,9 @@ PAGES.site = async function sitePage(slug, focus) {
           h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Voies tracées', 'aria-valuemin': 0, 'aria-valuemax': s.routes, 'aria-valuenow': s.drawn },
             h('i', { class: s.drawn >= s.routes ? 'full' : '', style: { width: 100 * s.drawn / s.routes + '%' } }))) : h('div', { class: 'prog proglabel' }, 'Aucune voie pour l\'instant'))),
     h('div', { class: 'cardfoot' }, nSec > 1 ? sortHandle('le secteur ' + s.name, 'x') : null, h('span', { class: 'footnum' }, `Secteur ${i + 1} sur ${nSec}`),
+      // des voies sans tracé : ouvre le secteur sur la première (l'éditeur rouvre la voie de l'adresse)
+      s.first_untraced && s.drawn < s.routes ? h('a', { class: 'btn sm primary f-trace', href: secURL(st.slug, s.slug) + '#voie-' + encodeURIComponent(s.first_untraced),
+        title: 'Ouvrir le secteur sur la voie ' + s.first_untraced + ', la première sans tracé', 'aria-label': `Tracer les ${s.routes - s.drawn} voies sans tracé du secteur ${s.name}, en commençant par la voie ${s.first_untraced}` }, `Tracer (${s.routes - s.drawn})`) : null,
       kebab('Actions du secteur ' + s.name, [
         { label: 'Monter', disabled: i === 0, onclick: () => reorder(s, -1) },
         { label: 'Descendre', disabled: i === nSec - 1, onclick: () => reorder(s, 1) },
@@ -614,7 +617,7 @@ PAGES.site = async function sitePage(slug, focus) {
             !WS.standalone && sc && sc.used_by.length < 2 ? h('span', { class: 'usedin' + (sc.used_by.length ? '' : ' none') }, sc.used_by.length ? ['Utilisé dans : ', ...topoLinks(sc.used_by)] : 'Dans aucun topo') : null)),
         h('div', { class: 'sumlinks' }, h('button', { class: 'btn primary', id: 'add-sector', onclick: addSector }, '+ Secteur'))),
       nSec ? [h('p', { class: 'helpline' }, 'Choisissez un secteur pour tracer ses voies. Glissez la poignée ⠿ pour changer l\'ordre.'),
-        h('div', { class: 'cards' }, st.sectors.map(card))]
+        h('div', { class: 'cards sitecards' }, st.sectors.map(card))]
         : h('div', { class: 'emptystate' }, h('h3', null, 'Aucun secteur dans ce site'), h('p', null, 'Un secteur regroupe une ou plusieurs photos de falaise et leurs voies.'),
           h('button', { class: 'btn primary', onclick: addSector }, 'Créer le premier secteur'))))));
   const cardsBox = $('.cards');
