@@ -6,6 +6,8 @@
 //    annuler / rétablir, enregistrement automatique (le YAML est réécrit) ;
 // 3. prolonger un tracé : point ajouté au pied (indices décalés, annulable), au sommet, refus au pied d'une voie à départ commun,
 //    bouton « Prolonger depuis le pied », Maj+clic près du premier et du dernier segment.
+// 4. l'outil Tracer crée la voie : sans dialogue, numéro suivant, nom prêt à saisir, « Numéroter N (à sa place) »,
+//    annulation, point seul + Échap sans voie fantôme.
 // Sortie : une ligne OK/ECHEC par vérification, puis (SHOW_YAML=1) le YAML final, pour comparer deux versions du code.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -191,7 +193,7 @@ try {
 
   // pied : outil Tracer, clic sous le pied (loin de la courbe) -> nouveau premier point, relais décalés
   await pick(5);
-  await P.click('[data-tool="draw"]'); await sleep(200);
+  await P.ev('startDraw(selRoute())'); await sleep(200); // le bouton Tracer partirait d'une voie neuve
   const f0 = await ptPos(0);
   // (de côté : sous le pied se trouve la pastille, qui prendrait le clic)
   await P.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: f0[0] + 30, y: f0[1] + 12 }); await sleep(400);
@@ -264,7 +266,7 @@ try {
   await pick(6);
   const hasFrom6 = await P.ev(`!!S.routes.find(r=>r.num==='6').line.from`);
   ok('voie 6 : départ commun présent', hasFrom6);
-  await P.click('[data-tool="draw"]'); await sleep(200);
+  await P.ev('startDraw(selRoute())'); await sleep(200);
   const n6 = await nPts('6'), f6 = await ptPos(0);
   await P.clickAt(f6[0] - 30, f6[1] + 12); await sleep(400);
   ok('voie 6 : pied refusé, tracé inchangé', await nPts('6') === n6 && (await P.ev(`S.undo.length`)) >= 0);
@@ -277,6 +279,34 @@ try {
   ok('voie 6 : le sommet se prolonge', await nPts('6') === n6 + 1, String(await nPts('6')));
   await undo();
   await P.click('[data-tool="select"]'); await sleep(200);
+
+  // ----- 4. l'outil Tracer crée la voie -----
+  // voie 6 (tracée) choisie : le bouton Tracer part d'une voie neuve, sans dialogue
+  await P.click('[data-tool="draw"]'); await sleep(200);
+  ok('Tracer : la voie tracée n\'est plus choisie', await P.ev(`S.mode==='draw' && S.sel==null && !document.querySelector('dialog[open]')`));
+  const nRoutes = await P.ev(`S.routes.length`), maxNum = await P.ev(`Math.max(...S.routes.map(r=>parseInt(r.num,10)).filter(n=>!isNaN(n)))`);
+  // entre les pieds des deux premières voies de la photo (de gauche à droite)
+  const spot = await P.ev(`(()=>{const fs=S.routes.filter(r=>r.line&&r.line.photo===S.photoId&&r.line.points.length>=2).map(r=>({x:r.line.points[0][0],n:parseInt(r.num,10)})).sort((a,b)=>a.x-b.x);
+    const x=(fs[0].x+fs[1].x)/2, b=el.stage.getBoundingClientRect(), v=S.view, at=y=>[b.left+v.tx+x*S.W*v.s, b.top+v.ty+y*S.H*v.s];
+    return {foot:at(0.8), top:at(0.3), right:fs[1].n};})()`);
+  await P.clickAt(spot.foot[0], spot.foot[1]); await sleep(300);
+  ok('Tracer : le premier clic crée la voie', await P.ev(`S.routes.length`) === nRoutes + 1 && await P.ev(`selRoute() && selRoute().num===String(${maxNum + 1}) && selRoute().line.points.length===1`));
+  await P.clickAt(spot.top[0], spot.top[1]); await sleep(300);
+  await P.press('Enter'); await sleep(300);
+  ok('Terminer : nom prêt à saisir', await P.ev(`S.mode==='select' && document.activeElement && document.activeElement.id==='f-name' && selRoute().line.points.length===2`));
+  const sugTxt = await toastTxt();
+  ok('Terminer : numéro à sa place proposé', sugTxt.includes('Numéroter ' + spot.right), sugTxt);
+  await P.ev(`[...document.querySelectorAll('.toast button')].find(b=>/Numéroter/.test(b.textContent)).click()`); await sleep(300);
+  ok('numéro à sa place appliqué', await P.ev(`selRoute().num===String(${spot.right}) && new Set(S.routes.map(r=>r.num)).size===S.routes.length`));
+  await undo();
+  ok('annuler : numéros rendus, tracé gardé', await P.ev(`S.routes.length`) === nRoutes + 1 && await P.ev(`Math.max(...S.routes.map(r=>parseInt(r.num,10)).filter(n=>!isNaN(n)))`) === maxNum + 1);
+  await undo(); await undo(); // sommet, puis pied (la voie est créée avec son premier point)
+  ok('annuler : voie créée retirée, numéros rendus', await P.ev(`S.routes.length`) === nRoutes && await P.ev(`Math.max(...S.routes.map(r=>parseInt(r.num,10)).filter(n=>!isNaN(n)))`) === maxNum);
+  // un seul point puis Échap : la voie créée disparaît
+  await P.click('[data-tool="draw"]'); await sleep(200);
+  await P.clickAt(spot.foot[0], spot.foot[1]); await sleep(300);
+  await P.press('Escape'); await sleep(300);
+  ok('Échap après un point : pas de voie fantôme', await P.ev(`S.routes.length`) === nRoutes && await P.ev(`S.mode==='select'`));
   ok('parcours : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
   if (process.env.SHOW_YAML) console.log('----- YAML -----\n' + yaml);
 } catch (e) {
