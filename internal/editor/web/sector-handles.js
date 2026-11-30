@@ -83,14 +83,14 @@ function openSimplify() {
   const slider = h('input', { type: 'range', id: 'f-simpl-tol', min: 0.5, max: 30, step: 0.5, value: S.simplifyTol || 3, 'aria-label': 'Tolérance de simplification, en pixels de la photo',
     oninput: () => { tool.preview = null; apply.disabled = true; val.textContent = fmt1(+slider.value) + ' px'; clearTimeout(tool.timer); tool.timer = setTimeout(run, 120); } });
   const apply = h('button', { class: 'btn primary', type: 'button', id: 'f-simpl-apply', disabled: true, onclick: () => tool.apply() }, 'Appliquer');
-  const tool = { kind: 'simplify', rid: r.id, preview: null, opener: '#f-adv', seq: 0, timer: 0, focus: slider, apply: () => {
+  const tool = { kind: 'simplify', rid: r.id, preview: null, opener: '#f-simplify', seq: 0, timer: 0, focus: slider, apply: () => {
     const d = tool.res; if (S.tool !== tool || !d || d.points.length >= l.points.length || r.line !== l) return;
     pushHistory();
     l.points = d.points; l.nodes = d.nodes; l.belays = d.belays; // étiquette, cotation imposée, nom, sommet : inchangés
     const n0 = tool.n0;
     closeTool(); S.selPt = null;
     renderAll(); toast(`Tracé simplifié : ${n0} → ${d.points.length} points`);
-    const b = $('#f-adv'); if (b) b.focus();
+    const b = $('#f-simplify'); if (b) b.focus();
   } };
   tool.n0 = l.points.length;
   async function run() {
@@ -176,13 +176,13 @@ function openCommon() {
   const sel = h('select', { id: 'f-common-sel', 'aria-label': 'Voie avec laquelle partager le départ', onchange: () => compute(+sel.value) },
     h('option', { value: '' }, cands.length ? 'Choisir une voie…' : 'Aucune autre voie tracée sur cette photo'),
     cands.map(o => h('option', { value: o.id, disabled: o.line.points.length < 2 }, `${o.num} — ${o.name || '(sans nom)'}` + (o.line.points.length < 2 ? ' (tracé incomplet)' : ''))));
-  const tool = { kind: 'common', rid: r.id, preview: null, opener: '#f-adv', seq: 0, timer: 0, focus: sel, apply: () => {
+  const tool = { kind: 'common', rid: r.id, preview: null, opener: '#f-common', seq: 0, timer: 0, focus: sel, apply: () => {
     const c = tool.cand; if (S.tool !== tool || !c || r.line !== tool.line) return;
     pushHistory();
     Object.assign(r.line, { points: c.line.points, nodes: c.line.nodes, belays: c.line.belays, label: c.line.label });
     closeTool(); S.selPt = null;
     renderAll(); toast('Départ commun appliqué');
-    const b = $('#f-adv'); if (b) b.focus();
+    const b = $('#f-common'); if (b) b.focus();
   } };
   tool.line = r.line;
   async function compute(id) {
@@ -293,29 +293,65 @@ function initNodeBar() {
   el.nodeBar.replaceChildren(el.nodeCount, ...el.nodeBtns, el.nodeNone);
 }
 
-// groupe de boutons visible seulement si au moins un nœud de la voie sélectionnée est sélectionné ; il agit sur tous
-// les nœuds sélectionnés. Types différents : les types présents sont en état « mixed ».
-function syncNodeBar() {
+// Barre de la voie choisie, posée sur la photo à côté du tracé (outil Sélection, pas pendant un panneau d'outil ni le calage
+// de l'image de référence). Boutons de type de nœud : seulement si au moins un nœud de la voie est sélectionné ; ils
+// agissent sur tous les nœuds sélectionnés (types différents : état « mixed »). « Prolonger depuis le pied / le sommet » :
+// quand le premier ou le dernier nœud est le seul sélectionné.
+function syncCtxBar() {
   const r = selRoute(), l = r && r.line, idx = S.selPts;
-  const ok = !!(l && l.photo === S.photoId && l.points.length >= 2 && idx.length && idx.every(i => l.points[i]) && photo() && !S.hideLines);
-  // boutons de nœud : seulement avec « Outils avancés › Boutons de nœud » ; sinon un petit menu « Nœud ▾ » près du nœud choisi
-  // « Prolonger depuis le pied / le sommet » : quand le premier ou le dernier nœud est le seul sélectionné
-  const endSel = ok && idx.length === 1 && !S.tool && (idx[0] === 0 || idx[0] === l.points.length - 1) ? (idx[0] === 0 ? 'foot' : 'top') : null;
+  const on = !!(l && l.photo === S.photoId && l.points.length >= 2 && photo() && !S.hideLines && S.mode === 'select' && !S.tool && !S.align && !S.calib);
+  el.ctxBar.hidden = !on;
+  if (!on) return;
+  el.ctxNum.textContent = r.num || '?';
+  el.ctxNum.style.background = r.color || unknownBand().color;
+  el.ctxNum.style.color = r.text || '#fff';
+  const nodes = idx.length > 0 && idx.every(i => l.points[i]);
+  const endSel = nodes && idx.length === 1 && (idx[0] === 0 || idx[0] === l.points.length - 1) ? (idx[0] === 0 ? 'foot' : 'top') : null;
   el.extendBtn.hidden = !endSel;
   if (endSel) {
     el.extendBtn.dataset.end = endSel;
-    el.extendBtn.textContent = endSel === 'foot' ? '+ Prolonger depuis le pied' : '+ Prolonger depuis le sommet';
+    el.extendBtn.textContent = endSel === 'foot' ? '+ Prolonger le pied' : '+ Prolonger le sommet';
     el.extendBtn.title = endSel === 'foot' ? 'Passer en Tracer : les clics ajoutent des points sous le pied (Échap : quitter)' : 'Passer en Tracer : les clics ajoutent des points au-dessus du sommet (Échap : quitter)';
-    el.extendBtn.setAttribute('aria-pressed', String(S.mode === 'draw' && S.extendEnd === endSel));
+    el.extendBtn.setAttribute('aria-pressed', 'false');
   }
-  const on = ok && S.adv;
-  el.nodeBar.hidden = !on;
-  el.nodeMenuBox.hidden = !(ok && !S.adv);
-  if (!on) return;
-  const types = new Set(idx.map(i => nodeType(l, i)));
-  for (const b of el.nodeBtns) b.setAttribute('aria-pressed', types.has(b.dataset.nb) ? (types.size > 1 ? 'mixed' : 'true') : 'false');
-  el.nodeNone.disabled = idx.every(i => { const nd = getNode(l, i); return nd && nd.type === 'corner' && !(nd.in || nd.out); });
-  el.nodeCount.textContent = idx.length > 1 ? idx.length + ' nœuds sélectionnés' : '';
+  const few = l.points.length < 3;
+  el.simplifyBtn.disabled = few;
+  el.simplifyBtn.title = few ? 'Il faut au moins 3 points pour simplifier' : 'Même courbe avec moins de points (aperçu avant d\'appliquer)';
+  el.nodeBar.hidden = !nodes;
+  if (nodes) {
+    const types = new Set(idx.map(i => nodeType(l, i)));
+    for (const b of el.nodeBtns) b.setAttribute('aria-pressed', types.has(b.dataset.nb) ? (types.size > 1 ? 'mixed' : 'true') : 'false');
+    el.nodeNone.disabled = idx.every(i => { const nd = getNode(l, i); return nd && nd.type === 'corner' && !(nd.in || nd.out); });
+    el.nodeCount.textContent = idx.length > 1 ? idx.length + ' nœuds sélectionnés' : '';
+  }
+  placeCtxBar();
+}
+
+// Place la barre près du tracé (au-dessus du sommet, sinon à droite, à gauche, sous le pied), toujours dans la photo.
+// Zone photo étroite (téléphone, aperçu PDF ouvert) : en bas à gauche, pour ne pas suivre le doigt.
+function placeCtxBar() {
+  const b = el.ctxBar;
+  if (!b || b.hidden) return;
+  const r = selRoute(), l = r && r.line;
+  if (!l) return;
+  const v = S.view, W = el.stage.clientWidth, H = el.stage.clientHeight, bw = b.offsetWidth, bh = b.offsetHeight, m = 8, gap = 18;
+  const clampX = x => Math.max(m, Math.min(W - bw - m, x)), clampY = y => Math.max(m, Math.min(H - bh - m, y));
+  let x, y;
+  if (W < 600) { x = m; y = H - bh - m; } else {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, xTop = 0;
+    for (const p of l.points) {
+      const sx = p[0] * S.W * v.s + v.tx, sy = p[1] * S.H * v.s + v.ty;
+      if (sy < y0) { y0 = sy; xTop = sx; }
+      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y1 = Math.max(y1, sy);
+    }
+    const top = clampY(Math.max(y0, m));
+    // au-dessus du sommet (rarement d'autres tracés), sinon à droite, à gauche, enfin sous le pied
+    if (y0 - gap - bh >= m) { x = clampX(xTop - bw / 2); y = y0 - gap - bh; }
+    else if (x1 + gap + bw <= W - m) { x = Math.max(m, x1 + gap); y = top; }
+    else if (x0 - gap - bw >= m) { x = Math.min(W - bw - m, x0 - gap - bw); y = top; }
+    else { x = clampX(x0); y = clampY(y1 + gap); }
+  }
+  b.style.left = Math.round(x) + 'px'; b.style.top = Math.round(y) + 'px';
 }
 
 

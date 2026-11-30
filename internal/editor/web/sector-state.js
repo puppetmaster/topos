@@ -250,7 +250,7 @@ function initState() {
     set(v) { this.selPts = v == null ? [] : [v]; },
   });
   try { S.magnetOn = localStorage.getItem('topo.edit.magnet') !== '0'; } catch (e) { /* stockage indisponible : actif */ }
-  try { S.adv = localStorage.getItem('topo.edit.adv') === '1'; S.more = localStorage.getItem('topo.edit.more') === '1'; } catch (e) { /* stockage indisponible : repliés */ }
+  try { S.more = localStorage.getItem('topo.edit.more') === '1'; } catch (e) { /* stockage indisponible : repliés */ }
   loadFrom(data);
   S.savedP = payload(); S.savedKey = keyOf(S.savedP);
   AS = Autosave.create({

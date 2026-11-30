@@ -91,41 +91,22 @@ function belayClick(i) {
 // outil Gomme : clic sur un point = le retirer ; jamais toute la voie d'un clic
 function eraseClick(i) {
   const r = selRoute(); if (!r || !r.line || !r.line.points[i]) return;
-  if (r.line.points.length <= 2) return toast('Une voie garde au moins 2 points. Pour effacer tout le tracé : Outils avancés › Effacer le tracé.', 'warn');
+  if (r.line.points.length <= 2) return toast('Une voie garde au moins 2 points. Pour effacer tout le tracé : ⋯ de la barre de la voie › Effacer le tracé.', 'warn');
   deletePoint(i);
 }
 
-// Outils avancés : rare, rangé dans un menu
-function advItems() {
-  const r = selRoute(), l = r && r.line, sel = S.selPts.length > 0 && !!l;
-  const t = sel ? new Set(S.selPts.map(i => nodeType(l, i))) : new Set();
+// ⋯ de la barre de la voie : réglages et remises à zéro, plus rares que les boutons de la barre
+function ctxMoreItems() {
+  const r = selRoute(), l = r && r.line;
   return [
-    { label: 'Boutons de nœud sous la photo', note: 'type du nœud choisi : auto, lisse, symétrique, angle', checked: S.adv, keep: false, onclick: () => { S.adv = !S.adv; pref('adv', S.adv); renderSvg(); } },
     { label: 'Aimant (s\'accrocher aux autres voies)', checked: S.magnetOn, onclick: toggleMagnet },
-    '-',
-    ...NODE_TYPES.map(nt => ({ label: 'Nœud : ' + NODE_LABEL[nt].toLowerCase(), disabled: !sel, checked: sel && t.size === 1 && t.has(nt) ? true : false, onclick: () => setNodeTypes(S.selPts.slice(), nt) })),
-    { label: 'Retirer les poignées du nœud', disabled: !sel, onclick: () => setNodeTypes(S.selPts.slice(), 'corner', true) },
-    '-',
-    { label: 'Simplifier le tracé…', disabled: !l || l.points.length < 3, note: !l || l.points.length < 3 ? 'il faut au moins 3 points' : null, onclick: openSimplify },
-    { label: 'Départ commun avec une autre voie…', disabled: !l || !l.points.length, onclick: openCommon },
     '-',
     { label: 'Cotation : position automatique', disabled: !l || !l.grade_pos, onclick: resetGradePos },
     { label: 'Pastille : retour au pied de la voie', disabled: !l || !l.label, onclick: resetLabel },
+    '-',
     { label: 'Effacer le tracé', danger: true, disabled: !l, onclick: clearLine },
   ];
 }
-
-function nodeMenuItems() {
-  const r = selRoute(), l = r && r.line, idx = S.selPts;
-  const types = new Set(l ? idx.map(i => nodeType(l, i)) : []);
-  return [
-    ...NODE_TYPES.map(nt => ({ label: NODE_LABEL[nt], checked: types.size === 1 && types.has(nt), onclick: () => setNodeTypes(S.selPts.slice(), nt) })),
-    '-',
-    { label: 'Retirer les poignées', onclick: () => setNodeTypes(S.selPts.slice(), 'corner', true) },
-  ];
-}
-
-const syncAdvButtons = () => {};
 
 
 // ----- actions sur les voies -----
