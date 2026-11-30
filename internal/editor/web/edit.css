@@ -637,6 +637,10 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .tcardx.bad, .scardx.bad { border-top-color: var(--danger); }
 .standalonenote { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--border); border-left: 5px solid var(--lv-topo); border-radius: var(--r); background: var(--surface); }
 .standalonenote p { flex: 1 1 24rem; margin: 0; }
+.standalonenote .actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.standalonenote.compact { padding: var(--s2) var(--s3); gap: var(--s2); font-size: 13px; }
+.standalonenote.compact p { flex: 1 1 12rem; color: var(--muted); }
+.standalonenote.compact p strong { color: var(--fg); }
 .emptystate.steps { text-align: left; justify-items: start; padding: var(--s5); }
 .emptystate.steps .big { justify-self: start; }
 .stepslist { margin: 0; padding-left: 1.4rem; display: grid; gap: var(--s2); max-width: 40rem; text-align: left; color: var(--fg); }
@@ -934,7 +938,10 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
   .mdsplit { grid-template-columns: minmax(0, 1fr) !important; }
 }
-@media (max-width: 900px) { .toolgrp { flex-wrap: wrap; } }
+@media (max-width: 900px) { .toolgrp { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; } }
+/* icônes de l'en-tête (annuler, rétablir, historique, aperçu) */
+.hico { flex: none; display: block; }
+.histbtn, .previewbtn { gap: .4rem; }
 @media (max-width: 600px) { .btn.tool { padding: 0 var(--s2); gap: .25rem; } .toolgrp { gap: 4px; } .toolbar { padding-left: var(--s2); padding-right: var(--s2); } }
 @media (max-width: 900px), (pointer: coarse) {
   .apphead .brand, .crumb > a, .crumb > span, .crumbbar a, .tabbar a { min-height: 40px; }
@@ -951,6 +958,8 @@ details.sect > .secbody { padding: var(--s1) 0 var(--s2); }
   .appbar .apphead { flex-wrap: nowrap; }
   .apphead .brand .brandname { display: none; }
   .apphead .ib { min-width: 40px; }
+  .apphead .histbtn .lb, .apphead .previewbtn .lb { display: none; } /* icône seule : nom accessible et infobulle restent */
+  .apphead { gap: var(--s1); }
   .crumbbar { flex-wrap: nowrap; overflow: hidden; }
   .crumbs ol { flex-wrap: nowrap; }
   .crumb > a, .crumb > span { max-width: 9rem; }

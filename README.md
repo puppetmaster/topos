@@ -99,7 +99,8 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   choisit le topo (mémorisé par site ; `?topo=<topo>` dans l'adresse). Un site qu'aucun topo n'utilise s'affiche avec un **topo
   provisoire** créé en mémoire (thème par défaut) : l'éditeur le dit.
 - **Topo autonome** : même interface, avec un seul topo et ses sites. « + Topo » et le partage de sites sont désactivés
-  avec une explication et un bouton « **Convertir en bibliothèque…** » : le topo et ses sites sont **copiés** dans un dossier
+  avec une explication (« Masquer cette explication » la réduit à une ligne, mémorisé dans le navigateur ; « Pourquoi ? » la
+  redéploie) et un bouton « **Convertir en bibliothèque…** » : le topo et ses sites sont **copiés** dans un dossier
   frère (que vous nommez ; le plan est montré avant la copie, les sources ne sont jamais modifiées), puis l'éditeur indique
   la commande à lancer (`topo serve <dossier>`). Un topo au format hérité (`sectors/` à la racine) n'a qu'un site implicite ;
   l'éditeur fonctionne avec les deux formats et ne convertit **jamais** de lui-même : « + Créer un site » (ou le bouton
@@ -119,8 +120,8 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   modifié entre la lecture et le renommage, modifié à la main) donne **409**, jamais un écrasement. Le cache de chaque topo
   est invalidé dès qu'un fichier lu a changé de date. Les erreurs montrées à l'écran ne contiennent jamais de chemin absolu.
 - **Éditeur de secteur** (`/edit/site/<site>/<secteur>` ; fil `Site › secteur`) : la photo en grand à gauche, avec au-dessus
-  une **barre d'outils** (`Sélection`, `Tracer`, `Relais`, `Gomme` : un seul actif, `aria-pressed`, curseur adapté, une phrase
-  d'aide par outil) et dessous une barre fine (zoom, Ajuster, photo affichée s'il y en a plusieurs) ; à droite deux
+  une **barre d'outils** (`Sélection`, `Tracer`, `Relais`, `Annoter`, `Gomme` : un seul actif, `aria-pressed`, curseur adapté, une phrase
+  d'aide courte qui suit l'état, le détail en infobulle) et dessous une barre fine (zoom, Ajuster, photo affichée s'il y en a plusieurs) ; à droite deux
   **onglets**, `Voies` et `Secteur`. Les tracés sont lissés par le serveur avec le même code que le PDF et le site.
   - **Outils** (touches `S`, `T`, `R`, `E` ; `G`, `N`, `B`, `M`, `V`, `C`, `A`, `H`, `F`, `P` restent prises). *Sélection*
     (défaut) : clic sur une voie (tracé, pastille, nom) = la choisir ; glisser un point, une pastille, une cotation, un nom ou
@@ -218,7 +219,8 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   vérifier). Chaque opération est une seule étape pour Ctrl+Z. **Attention : les liens vers une voie de la page web
   (`#voie-<numéro>`) suivent le numéro : après une renumérotation, ceux déjà partagés ne visent plus la même voie.**
 - **Petits écrans** (≤ 900 px) : la photo en haut et le panneau en bas ; une glissière (glisser, flèches, ou bouton « Replier la liste »)
-  règle sa hauteur. Outils avec leur mot, cibles d'au moins 40 px. **Au doigt** : toucher = sélectionner ou poser un point, glisser un
+  règle sa hauteur. Outils avec leur mot (sur deux lignes s'il le faut), cibles d'au moins 40 px ; sous 600 px, Historique et
+  Aperçu de l'en-tête n'ont plus que leur icône (nom accessible et infobulle gardés) : la page ne déborde jamais. **Au doigt** : toucher = sélectionner ou poser un point, glisser un
   point ou le fond, **pincer** pour zoomer, **deux doigts** pour déplacer la vue (ce geste n'écrit jamais rien) ; Tracer, Relais et Gomme
   marchent au toucher, au stylet aussi. Téléphone (390 px) : consultation et petites corrections, sans débordement.
 - **Aperçu PDF fidèle** (bouton « Aperçu PDF » de l'en-tête, touche `P` hors d'un champ ; sur les pages Secteur, Site, Informations et

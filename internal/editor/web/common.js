@@ -237,8 +237,11 @@ function setStatus(el, kind, text) {
   el.children[0].textContent = g; el.children[1].textContent = full; el.children[2].textContent = short; el.children[3].textContent = full;
 }
 // Annuler / Rétablir : icône seule (nom accessible et infobulle)
-const undoBtn = fn => ibtn('↶', 'Annuler', { c: 'c0', title: 'Annuler (Ctrl+Z)', onclick: fn });
-const redoBtn = fn => ibtn('↷', 'Rétablir', { c: 'c0', title: 'Rétablir (Ctrl+Maj+Z)', onclick: fn });
+// (flèches dessinées en SVG : les caractères ↶ ↷ sont minuscules dans la plupart des polices)
+const arrowIco = d => sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 18, height: 18, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
+  sv('path', { d: d[0] }), sv('path', { d: d[1] }));
+const undoBtn = fn => ibtn(arrowIco(['M5.5 3.5L2.5 6.5l3 3', 'M2.8 6.5H9.5a3.5 3.5 0 0 1 0 7H7']), 'Annuler', { c: 'c0', title: 'Annuler (Ctrl+Z)', onclick: fn });
+const redoBtn = fn => ibtn(arrowIco(['M10.5 3.5l3 3-3 3', 'M13.2 6.5H6.5a3.5 3.5 0 0 0 0 7H9']), 'Rétablir', { c: 'c0', title: 'Rétablir (Ctrl+Maj+Z)', onclick: fn });
 
 // En-tête commun à toutes les pages, toujours dans le même ordre : marque « Topo », navigation Topos | Sites, contrôles
 // de la page (o.controls), ressort, état d'enregistrement, annuler / rétablir, « Aperçu » (menu), aide ;
@@ -285,7 +288,8 @@ function previewMenu(o, web) {
     ...(o.previewItems ? ['-', ...o.previewItems()] : []),
   ].filter(Boolean);
   if (!items().length) return null;
-  return h('span', { class: 'kebabbox' }, kebab('Aperçu', items, { text: 'Aperçu ▾', cls: 'btn ib previewbtn', title: 'Voir le résultat : aperçu PDF, page web, PDF complet' }));
+  return h('span', { class: 'kebabbox' }, kebab('Aperçu', items, { text: [sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
+    sv('path', { d: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z' }), sv('circle', { cx: 8, cy: 8, r: 2 })), h('span', { class: 'lb' }, 'Aperçu'), ' ▾'], cls: 'btn ib previewbtn', title: 'Voir le résultat : aperçu PDF, page web, PDF complet' }));
 }
 function appHeader(o) {
   helpSector = !!o.sector;
