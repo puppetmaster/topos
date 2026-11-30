@@ -9,7 +9,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Photos : une pastille de numéro placée automatiquement ne recouvre plus une cotation à position imposée
+  (`grade_pos`) ; elle s'en écarte. Des cotations héritées de l'import étaient cachées sous les numéros.
+
 ### Ajouté
+- PDF : emplacement et taille de chaque illustration d'un secteur (`place: auto | list | photo | page | full | none`,
+  `size: s | m | l`), réglables aussi dans l'éditeur (panneau Illustrations). « photo » peut réduire la photo
+  jusqu'à 50 % pour loger l'illustration dessous ; « full » donne une page entière ; « none » la retire du PDF.
 - Chaque site est un petit topo : PDF du site seul (`build/pdf-sites/`), avec sa couverture (`cover:` dans
   `site.yaml`, sinon la vignette), son nom en titre, sa description, ses pages, ses secteurs et ses illustrations ;
   bouton « Télécharger le PDF du site » sur sa page web (`--site-pdf`, « Publier »). Couverture réglable dans

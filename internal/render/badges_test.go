@@ -249,3 +249,21 @@ func TestLayoutBadges(t *testing.T) {
 		t.Errorf("pieds inattendus : %v %v", out[0].Foot, out[2].Foot)
 	}
 }
+
+// Une cotation à position imposée n'est jamais recouverte par une pastille placée
+// automatiquement : la pastille s'en écarte (régression : cotations héritées de l'import
+// cachées sous les numéros replacés).
+func TestBadgeAvoidsFixedGrade(t *testing.T) {
+	gp := [2]float64{0.5, 0.9}
+	in := []LineInput{
+		{Points: [][2]float64{{0.5, 0.9}, {0.5, 0.2}}, Num: "1", Grade: "6a", GradePos: &gp},
+	}
+	g := Layout(in, 1.5, Scales{})
+	b := badgeBoxNum(g[0].Label, "1", 1.5, 1)
+	if b.overlap(gradeBox("6a", g[0].GradePos, 1.5, 1)) > 0 {
+		t.Fatalf("pastille %v sur la cotation imposée %v", g[0].Label, g[0].GradePos)
+	}
+	if g[0].GradePos.X != 0.5 || g[0].GradePos.Y != 0.9 {
+		t.Errorf("cotation imposée déplacée : %v", g[0].GradePos)
+	}
+}

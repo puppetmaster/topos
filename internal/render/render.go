@@ -377,7 +377,15 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		lfixed = append(lfixed, l.Label != nil)
 		idx = append(idx, i)
 	}
-	leaders := placeBadges(views, nums, lfixed, aspect, sc.Badge)
+	// cotations à position imposée : les pastilles automatiques s'en écartent (sinon une
+	// pastille replacée pouvait recouvrir une cotation restée figée)
+	var gradeFixed []box
+	for i, lv := range views {
+		if fixed[i] && lv.Grade != "" {
+			gradeFixed = append(gradeFixed, gradeBox(lv.Grade, lv.GradePos, aspect, sc.Grade))
+		}
+	}
+	leaders := placeBadges(views, nums, lfixed, aspect, sc.Badge, gradeFixed...)
 	// Priorités : positions imposées (label, grade_pos) et pastilles d'abord,
 	// puis le nom le long du tracé, qui s'écarte d'elles, puis les cotations
 	// et étiquettes automatiques, qui s'écartent du nom.
