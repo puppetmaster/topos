@@ -68,16 +68,22 @@ type badgeItem struct {
 // fixed[i]) ; au retour Foot la rappelle. nums : texte de chaque pastille
 // (largeur). Renvoie, par tracé, vrai si la pastille s'est assez éloignée de son
 // pied pour recevoir un trait de rappel.
-func placeBadges(lines []LineView, nums []string, fixed []bool, aspect, scale float64) []bool {
+// avoid : zones fixes à ne pas recouvrir (cotations à position imposée) : traitées comme
+// des pastilles déjà posées qui ne bougent pas.
+func placeBadges(lines []LineView, nums []string, fixed []bool, aspect, scale float64, avoid ...box) []bool {
 	if aspect <= 0 {
 		aspect = 1
 	}
 	n := len(lines)
 	leaders := make([]bool, n)
-	it := make([]badgeItem, n)
+	it := make([]badgeItem, n, n+len(avoid))
 	for i, lv := range lines {
 		b := badgeBoxNum(lv.Label, nums[i], aspect, scale)
 		it[i] = badgeItem{pos: lv.Label, foot: lv.Label, hw: (b.x1 - b.x0) / 2, hh: (b.y1 - b.y0) / 2, fixed: fixed[i], placed: fixed[i]}
+	}
+	for _, a := range avoid {
+		c := geom.Point{X: (a.x0 + a.x1) / 2, Y: (a.y0 + a.y1) / 2}
+		it = append(it, badgeItem{pos: c, foot: c, start: c, hw: (a.x1 - a.x0) / 2, hh: (a.y1 - a.y0) / 2, fixed: true, placed: true})
 	}
 	gx := badgeGapRatio * badgeSize * scale
 	gy := gx * aspect
