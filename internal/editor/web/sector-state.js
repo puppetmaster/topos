@@ -65,7 +65,7 @@ function loadFrom(d) {
   S.approach = d.approach || ''; S.orientation = d.orientation || '';
   S.warning = d.warning || ''; S.siteWarning = d.site_warning || '';
   S.illOrig = new Map(); S.pitchOrig = new Map();
-  S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', url: il.url, w: il.w, h: il.h }; });
+  S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', place: il.place || 'auto', size: il.size || 'l', url: il.url, w: il.w, h: il.h }; });
   S.refOrig = new Map(); S.photos = wrapPhotos(d.photos);
   S.refSel = null; S.align = false; S.calib = null;
   S.origById = new Map();
@@ -109,7 +109,7 @@ const payload = () => (syncFrom(), {
   })),
   photos: S.photos.map(photoPayload),
   photo_order: S.photos.map(p => p.id),
-  illustrations: S.illustrations.map(il => ({ orig: S.illOrig.has(il.iid) ? S.illOrig.get(il.iid) : -1, file: il.file, caption: il.caption, credit: il.credit })),
+  illustrations: S.illustrations.map(il => ({ orig: S.illOrig.has(il.iid) ? S.illOrig.get(il.iid) : -1, file: il.file, caption: il.caption, credit: il.credit, place: il.place || 'auto', size: il.size || 'l' })),
 });
 
 // facteurs de taille du texte de la photo (1 par défaut), arrondis comme le serveur

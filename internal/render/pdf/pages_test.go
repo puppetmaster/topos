@@ -64,3 +64,19 @@ func TestPDFDataSitePages(t *testing.T) {
 			ds.Title, ds.Subtitle, ds.Cover, len(ds.Sites), len(ds.Pages), len(ds.Sectors))
 	}
 }
+
+// Illustrations : « none » absente du PDF ; emplacement et taille transmis, par défaut auto et l.
+func TestPDFIllustrationPlace(t *testing.T) {
+	dir := writeSites(t, map[string]string{
+		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\n", "sites/a/images/p.jpg": "",
+		"sites/a/sectors/01-x.yaml": strings.Replace(pdfSectorFor("X", "Aigle"), "routes:", "illustrations:\n  - { file: ../images/p.jpg, place: none }\n  - { file: ../images/p.jpg, place: full, size: s }\n  - { file: ../images/p.jpg }\nroutes:", 1),
+	})
+	d, _, _, err := buildData(t, dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ils := d.Sectors[0].Illustrations
+	if len(ils) != 2 || ils[0].Place != "full" || ils[0].Size != "s" || ils[1].Place != "auto" || ils[1].Size != "l" {
+		t.Fatalf("illustrations : %+v", ils)
+	}
+}

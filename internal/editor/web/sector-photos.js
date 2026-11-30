@@ -81,10 +81,21 @@ function renderIllPanel() {
     h('input', { type: 'text', class: 'f-ill-caption', placeholder: 'Légende', maxlength: 500, 'aria-label': 'Légende de l\'illustration ' + (i + 1), value: il.caption,
       oninput: ev => field(() => { il.caption = ev.target.value; }) }),
     h('input', { type: 'text', class: 'f-ill-credit', placeholder: 'Crédit', maxlength: 200, 'aria-label': 'Crédit de l\'illustration ' + (i + 1), value: il.credit,
-      oninput: ev => field(() => { il.credit = ev.target.value; }) })));
+      oninput: ev => field(() => { il.credit = ev.target.value; }) }),
+    // emplacement et taille dans le PDF (voir model.IllustrationPlaces)
+    h('div', { class: 'illpdf' },
+      h('label', null, 'PDF ', illSelect(il.place || 'auto', ILL_PLACES, 'Emplacement dans le PDF de l\'illustration ' + (i + 1), v => { il.place = v; })),
+      h('label', null, 'taille ', illSelect(il.size || 'l', ILL_SIZES, 'Taille dans le PDF de l\'illustration ' + (i + 1), v => { il.size = v; })))));
   el.illBody.replaceChildren(...items,
     ...(n ? [] : [h('p', { class: 'note' }, 'Aucune illustration. Elles comblent les espaces libres du PDF et s\'affichent sous les voies sur la page web.')]),
     h('div', { class: 'actions' }, h('button', { class: 'btn sm', id: 'f-ill-add', onclick: () => el.illFile.click() }, '+ Illustration')));
+}
+
+const ILL_PLACES = [['auto', 'automatique'], ['list', 'à côté de la liste'], ['photo', 'sous la photo'], ['page', 'page d\'illustrations'], ['full', 'pleine page'], ['none', 'pas dans le PDF']];
+const ILL_SIZES = [['l', 'grande'], ['m', 'moyenne'], ['s', 'petite']];
+function illSelect(cur, opts, label, set) {
+  return h('select', { 'aria-label': label, onchange: ev => { S.typing = false; field(() => set(ev.target.value)); S.typing = false; } },
+    ...opts.map(([v, t]) => h('option', { value: v, selected: v === cur }, t)));
 }
 
 function moveIll(i, d) { moveIllTo(i, i + d); }
@@ -108,7 +119,7 @@ async function uploadIllustration(ev) {
     toast('Envoi de ' + f.name + '…');
     const res = await api(API + '/photo', { method: 'POST', body: fd });
     pushHistory();
-    S.illustrations.push({ iid: uid++, file: res.file, caption: '', credit: '', url: res.url, w: res.w, h: res.h });
+    S.illustrations.push({ iid: uid++, file: res.file, caption: '', credit: '', place: 'auto', size: 'l', url: res.url, w: res.w, h: res.h });
     renderIllPanel(); updateStatus();
     toast('Illustration ajoutée');
   });

@@ -367,6 +367,10 @@ type Illustration struct {
 	File    string `yaml:"file"`
 	Caption string `yaml:"caption,omitempty"`
 	Credit  string `yaml:"credit,omitempty"`
+	// Place : emplacement dans le PDF (voir IllustrationPlaces) ; vide = auto.
+	// Size : taille relative à l'emplacement, s | m | l ; vide = l (la plus grande qui tienne).
+	Place string `yaml:"place,omitempty"`
+	Size  string `yaml:"size,omitempty"`
 
 	Abs    string `yaml:"-"`
 	Width  int    `yaml:"-"`
@@ -685,3 +689,15 @@ func ValidWarning(s string) error {
 	}
 	return nil
 }
+
+// IllustrationPlaces : emplacements d'une illustration dans le PDF.
+//   - auto : comme avant (la première à côté de la liste si elle y tient, les autres en page dédiée)
+//   - list : à côté de la liste des voies (le texte l'habille)
+//   - photo : sous la photo (quand la photo et la liste sont côte à côte), sinon à côté de la liste
+//   - page : page d'illustrations après le secteur (jusqu'à 3 par page)
+//   - full : page entière, seule
+//   - none : absente du PDF (reste sur le site web)
+var IllustrationPlaces = []string{"auto", "list", "photo", "page", "full", "none"}
+
+// IllustrationSizes : tailles relatives à l'emplacement (l : la plus grande qui tienne).
+var IllustrationSizes = []string{"s", "m", "l"}

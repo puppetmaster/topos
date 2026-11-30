@@ -543,6 +543,9 @@ type Illustration struct {
 	Height  int    `json:"h"`
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
+	// Place, Size : emplacement et taille voulus (model.IllustrationPlaces), « auto » et « l » par défaut.
+	Place string `json:"place"`
+	Size  string `json:"size"`
 }
 
 // Relay : un relais (position normalisée) et son type (internal/belay).
@@ -924,11 +927,21 @@ func BuildData(rc *render.Context) (*Data, error) {
 				ds.Photos = append(ds.Photos, dp)
 			}
 			for i, il := range s.Illustrations {
+				if il.Place == "none" {
+					continue // absente du PDF
+				}
 				f, w, h, err := prep(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
 				if err != nil {
 					return nil, err
 				}
-				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit})
+				place, size := il.Place, il.Size
+				if place == "" {
+					place = "auto"
+				}
+				if size == "" {
+					size = "l"
+				}
+				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, size})
 			}
 			for _, r := range s.Routes {
 				color := rc.Theme.BandColor(r.Parsed.Band)
