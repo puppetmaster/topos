@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -101,6 +102,7 @@ type illJSON struct {
 	Credit  string `json:"credit"`
 	Place   string `json:"place"`
 	Size    string `json:"size"`
+	Route   string `json:"route"`
 	URL     string `json:"url"`
 	W       int    `json:"w"`
 	H       int    `json:"h"`
@@ -145,6 +147,7 @@ type sectorJSON struct {
 	Description string `json:"description"`
 	Approach    string `json:"approach"`
 	Orientation string `json:"orientation"`
+	PDFLayout   string `json:"pdf_layout"`
 	// Warning : avertissement du secteur ; SiteWarning (lecture seule) : celui de
 	// son site, pour que l'éditeur marque les voies concernées.
 	Warning       string      `json:"warning"`
@@ -364,7 +367,7 @@ func urlEscape(s string) string {
 
 func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec *model.Sector) sectorJSON {
 	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Path: s.mustRelRoot(sec.Path), Name: sec.Name, Description: sec.Description,
-		Approach: sec.Approach, Orientation: sec.Orientation, Warning: sec.Warning, SiteWarning: site.Warning,
+		Approach: sec.Approach, Orientation: sec.Orientation, PDFLayout: sec.PDFLayout, Warning: sec.Warning, SiteWarning: site.Warning,
 		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
 	v.PitchPieces = th.PitchLabels()
 	if v.PitchPieces && th.Pitches.Halo.Visible() {
@@ -388,7 +391,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		v.Photos = append(v.Photos, pj)
 	}
 	for _, il := range sec.Illustrations {
-		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, Place: il.Place, Size: il.Size, URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
+		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, Place: il.Place, Size: il.Size, Route: il.Route, URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
 	}
 	for i, r := range sec.Routes {
 		g := gradeInfo(t, th, r.EffGrade()) // grande voie sans cotation : celle de ses longueurs (couleur, liste)
@@ -448,6 +451,7 @@ type illSaveJSON struct {
 	Credit  string `json:"credit"`
 	Place   string `json:"place"`
 	Size    string `json:"size"`
+	Route   string `json:"route"`
 }
 
 type photoSaveJSON struct {
@@ -471,6 +475,7 @@ type saveRequest struct {
 	Description string          `json:"description"`
 	Approach    *string         `json:"approach"`    // absent = inchangé
 	Orientation *string         `json:"orientation"` // absent = inchangé
+	PDFLayout   *string         `json:"pdf_layout"`  // absent = inchangé
 	Warning     *string         `json:"warning"`     // absent = inchangé, "" = retiré
 	Routes      []routeJSON     `json:"routes"`
 	Photos      []photoSaveJSON `json:"photos"`
@@ -656,6 +661,13 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 		a := strings.TrimSpace(*req.Approach)
 		edit.Approach = &a
 	}
+	if req.PDFLayout != nil {
+		l := strings.TrimSpace(*req.PDFLayout)
+		if l != "" && !slices.Contains(model.SectorLayouts, l) {
+			return edit, badReqf("disposition PDF %q inconnue", l)
+		}
+		edit.PDFLayout = &l
+	}
 	if req.Orientation != nil {
 		if err := oneLine("orientation", *req.Orientation, maxOrientation); err != nil {
 			return edit, badReqf("%v", err)
@@ -685,7 +697,7 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 			if err := oneLine(fmt.Sprintf("crédit de l'illustration %d", i+1), ij.Credit, maxCredit); err != nil {
 				return edit, badReqf("%v", err)
 			}
-			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit, Place: ij.Place, Size: ij.Size})
+			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit, Place: ij.Place, Size: ij.Size, Route: ij.Route})
 		}
 		edit.Illustrations = &list
 	}

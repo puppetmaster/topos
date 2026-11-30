@@ -1,4 +1,6 @@
 'use strict';
+// mise en page d'un secteur dans le PDF (model.SectorLayouts)
+const SECTOR_LAYOUTS = [['auto', 'automatique'], ['compact', 'photo et liste sur la même page si possible'], ['split', 'une page photo, une page liste']];
 /* Éditeur de secteur : construction du DOM (el), barre d'outils de la photo, colonne de droite (onglets Voies et Secteur).
    Fragment de la fermeture historique d'editorPage : ces déclarations sont de portée globale (partagées par les
    scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initDom(), appelée par editorPage()
@@ -314,6 +316,9 @@ function initDom() {
   el.sname = h('input', { type: 'text', id: 'f-sname', maxlength: 200, oninput: ev => field(() => { S.name = ev.target.value; }) });
   el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: 'ex. 5 min depuis le parking', oninput: ev => field(() => { S.approach = ev.target.value; }) });
   el.sorient = h('input', { type: 'text', id: 'f-orientation', maxlength: 40, list: 'orientations', placeholder: 'ex. S, NE…', oninput: ev => field(() => { S.orientation = ev.target.value; }) });
+  // mise en page du secteur dans le PDF (pdf_layout) : réglage du secteur, pas d'une illustration
+  el.slayout = h('select', { id: 'f-pdf-layout', onchange: ev => { S.typing = false; field(() => { S.pdfLayout = ev.target.value; }); S.typing = false; } },
+    ...SECTOR_LAYOUTS.map(([v, t]) => h('option', { value: v }, t)));
   el.orientList = h('datalist', { id: 'orientations' }, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(v => h('option', { value: v })));
   el.swarn = h('input', { type: 'text', id: 'f-swarn', maxlength: WARN_MAX, placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-swarn-note', oninput: ev => field(() => { S.warning = ev.target.value; }) });
   el.sdesc = h('textarea', { rows: 3, id: 'f-sdesc', oninput: ev => field(() => { S.description = ev.target.value; }) });
@@ -387,6 +392,8 @@ function initDom() {
   sectorPanel = [
     h('label', null, 'Nom du secteur', el.sname),
     h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach), h('label', null, 'Orientation', el.sorient)),
+    h('label', null, 'Mise en page dans le PDF', el.slayout),
+    h('p', { class: 'note' }, 'Photo et liste des voies sur la même page, ou une page chacune (la liste accueille alors mieux les illustrations).'),
     mdToolbar(el.sdesc, () => {}),
     h('label', null, 'Description', el.sdesc),
     section('photos', 'Photos', [el.photosBody, el.replaceFile], true),

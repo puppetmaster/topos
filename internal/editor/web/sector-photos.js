@@ -82,16 +82,20 @@ function renderIllPanel() {
       oninput: ev => field(() => { il.caption = ev.target.value; }) }),
     h('input', { type: 'text', class: 'f-ill-credit', placeholder: 'Crédit', maxlength: 200, 'aria-label': 'Crédit de l\'illustration ' + (i + 1), value: il.credit,
       oninput: ev => field(() => { il.credit = ev.target.value; }) }),
-    // emplacement et taille dans le PDF (voir model.IllustrationPlaces)
+    // emplacement et taille dans le PDF (voir model.IllustrationPlaces) ; « dans la liste » : après une voie (route)
     h('div', { class: 'illpdf' },
-      h('label', null, 'PDF ', illSelect(il.place || 'auto', ILL_PLACES, 'Emplacement dans le PDF de l\'illustration ' + (i + 1), v => { il.place = v; })),
+      h('label', null, 'PDF ', illSelect(il.route ? 'route' : (il.place || 'auto'), ILL_PLACES, 'Emplacement dans le PDF de l\'illustration ' + (i + 1), v => {
+        if (v === 'route') { il.route = il.route || (S.routes[0] ? S.routes[0].num : ''); il.place = 'auto'; } else { il.route = ''; il.place = v; }
+        renderIllPanel();
+      })),
+      il.route ? h('label', null, 'après la voie ', illSelect(il.route, S.routes.map(r => [r.num, r.num + (r.name ? ' – ' + r.name : '')]), 'Voie après laquelle placer l\'illustration ' + (i + 1), v => { il.route = v; })) : null,
       h('label', null, 'taille ', illSelect(il.size || 'l', ILL_SIZES, 'Taille dans le PDF de l\'illustration ' + (i + 1), v => { il.size = v; })))));
   el.illBody.replaceChildren(...items,
     ...(n ? [] : [h('p', { class: 'note' }, 'Aucune illustration. Elles comblent les espaces libres du PDF et s\'affichent sous les voies sur la page web.')]),
     h('div', { class: 'actions' }, h('button', { class: 'btn sm', id: 'f-ill-add', onclick: () => el.illFile.click() }, '+ Illustration')));
 }
 
-const ILL_PLACES = [['auto', 'automatique'], ['list', 'à côté de la liste'], ['photo', 'sous la photo'], ['page', 'page d\'illustrations'], ['full', 'pleine page'], ['none', 'pas dans le PDF']];
+const ILL_PLACES = [['auto', 'automatique'], ['list', 'à côté de la liste'], ['route', 'dans la liste, après une voie'], ['after', 'à la suite de la liste'], ['page', 'page d\'illustrations'], ['full', 'pleine page'], ['none', 'pas dans le PDF']];
 const ILL_SIZES = [['l', 'grande'], ['m', 'moyenne'], ['s', 'petite']];
 function illSelect(cur, opts, label, set) {
   return h('select', { 'aria-label': label, onchange: ev => { S.typing = false; field(() => set(ev.target.value)); S.typing = false; } },
@@ -119,7 +123,7 @@ async function uploadIllustration(ev) {
     toast('Envoi de ' + f.name + '…');
     const res = await api(API + '/photo', { method: 'POST', body: fd });
     pushHistory();
-    S.illustrations.push({ iid: uid++, file: res.file, caption: '', credit: '', place: 'auto', size: 'l', url: res.url, w: res.w, h: res.h });
+    S.illustrations.push({ iid: uid++, file: res.file, caption: '', credit: '', place: 'auto', size: 'l', route: '', url: res.url, w: res.w, h: res.h });
     renderIllPanel(); updateStatus();
     toast('Illustration ajoutée');
   });
@@ -127,7 +131,7 @@ async function uploadIllustration(ev) {
 
 
 function renderAll() {
-  el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.sorient.value = S.orientation; el.swarn.value = S.warning;
+  el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.sorient.value = S.orientation; el.slayout.value = S.pdfLayout || 'auto'; el.swarn.value = S.warning;
   if (S.warning && !$('#sec-more').open) $('#sec-more').open = true;
   refSync(); syncOverlay(); syncText(); renderPhotosPanel(); renderIllPanel(); syncSectorSel();
   renderList(); renderForm(); renderSvg(); syncMode(); updateStatus();

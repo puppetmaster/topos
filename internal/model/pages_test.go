@@ -152,9 +152,10 @@ func TestIllustrationPlaceSize(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := tp.Site("a").Sectors[0]
-	e := SectorEdit{Name: s.Name, Illustrations: &[]IllustrationEdit{
+	split := "split"
+	e := SectorEdit{Name: s.Name, PDFLayout: &split, Illustrations: &[]IllustrationEdit{
 		{Orig: 0, File: "../images/photo.jpg", Place: "full", Size: "s"},
-		{Orig: 1, File: "../images/vignette.jpg", Place: "auto", Size: "l"}}}
+		{Orig: 1, File: "../images/vignette.jpg", Place: "auto", Size: "l", Route: "1"}}}
 	for _, r := range s.Routes {
 		e.Routes = append(e.Routes, RouteEdit{Orig: 0, Num: r.Num, Name: r.Name, Grade: r.Grade})
 	}
@@ -162,7 +163,8 @@ func TestIllustrationPlaceSize(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)
-	if !strings.Contains(string(b), "place: full") || !strings.Contains(string(b), "size: s") || strings.Contains(string(b), "place: auto") || strings.Contains(string(b), "size: l") {
+	if !strings.Contains(string(b), "place: full") || !strings.Contains(string(b), "size: s") || strings.Contains(string(b), "place: auto") || strings.Contains(string(b), "size: l") ||
+		!strings.Contains(string(b), "pdf_layout: split") || !strings.Contains(string(b), `route: "1"`) {
 		t.Fatalf("YAML :\n%s", b)
 	}
 	(*e.Illustrations)[0].Place = "ailleurs"
@@ -178,5 +180,15 @@ func TestIllustrationPlaceSize(t *testing.T) {
 	}
 	if is := issues(tp); !strings.Contains(is, `size "xl" inconnu`) {
 		t.Errorf("taille inconnue non signalée : %s", is)
+	}
+	b, _ = os.ReadFile(p)
+	if err := os.WriteFile(p, []byte(strings.Replace(strings.Replace(string(b), "size: xl", "size: s", 1), `route: "1"`, `route: "99"`, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if tp, err = Load(dir); err != nil {
+		t.Fatal(err)
+	}
+	if is := issues(tp); !strings.Contains(is, `route "99" : aucune voie`) {
+		t.Errorf("voie d'ancrage inconnue non signalée : %s", is)
 	}
 }

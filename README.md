@@ -475,19 +475,23 @@ mon-topo/
   **plusieurs**, l'accueil montre les cartes des sites, chaque site a sa page (`<site>/index.html` : description, accès,
   carte, panorama, secteurs), ses secteurs sont sous `<site>/<secteur>.html`, avec fil d'Ariane ; le PDF a une page
   d'ouverture par site, et la table des matières comme l'index des voies sont groupés par site.
-- **Illustrations d'un secteur dans le PDF** : chacune peut recevoir un emplacement (`place`) et une taille (`size`),
-  aussi réglables dans l'éditeur (panneau Illustrations du secteur) :
+- **Mise en page d'un secteur dans le PDF** : `pdf_layout:` dans le fichier du secteur (ou dans l'éditeur, onglet
+  Secteur, « Mise en page dans le PDF ») : `auto` (par défaut : photo et liste sur la même page quand elles y tiennent sans trop réduire la
+  photo), `compact` (même page dès que possible, photo réduite jusqu'à la moitié), `split` (une page pour la photo,
+  une page pour la liste et ses illustrations).
+- **Illustrations d'un secteur dans le PDF** : elles illustrent la liste des voies ; les photos ne sont jamais réduites
+  ni déplacées pour elles. Chacune reçoit un emplacement et une taille, aussi réglables dans l'éditeur :
   ```yaml
   illustrations:
-    - { file: ../images/grimpeur.jpg, place: photo, size: m }
+    - { file: ../images/grimpeur.jpg, route: "12", size: m }   # dans la liste, juste après la voie 12
+    - { file: ../images/falaise.jpg, place: after }            # à la suite de la liste
   ```
-  `place` : `auto` (par défaut : la première à côté de la liste si elle y tient, les autres en page dédiée),
-  `list` (à côté de la liste des voies, le texte l'habille), `photo` (sous la photo quand photo et liste sont côte à
-  côte ; la photo peut alors rétrécir jusqu'à 50 % ; sinon à côté de la liste), `page` (page d'illustrations après le
-  secteur, jusqu'à 3 par page), `full` (page entière, seule), `none` (absente du PDF, gardée sur le site web).
-  `size` : `l` (par défaut, la plus grande qui tienne), `m` (80 %), `s` (60 %). Une seule illustration par secteur se
-  place sur la page de la liste : la première en `list` ou `photo`, sinon la première en `auto`. Si elle n'y tient pas,
-  elle rejoint les pages d'illustrations.
+  `route: "12"` place l'illustration dans la liste, juste après la voie 12, dans sa colonne : le texte coule autour.
+  `place` : `auto` (par défaut : la première à côté de la liste, les autres à la suite de la liste s'il reste de la
+  place), `list` (à côté de la liste, le texte l'habille), `after` (à la suite de la liste, sur la même page s'il
+  reste de la place), `page` (page d'illustrations après le secteur, jusqu'à 3 par page), `full` (page entière),
+  `none` (absente du PDF, gardée sur le site web). `size` : `l` (par défaut, la plus grande qui tienne), `m` (80 %),
+  `s` (60 %). Une illustration qui ne trouve pas sa place rejoint les pages d'illustrations : rien n'est perdu.
 - `sites/<slug>/sectors/*.yaml` : photos, illustrations, voies (chemins d'images relatifs au fichier du secteur). Une voie porte un tracé `line` : points normalisés
   (0..1, origine en haut à gauche, du pied au sommet), `belays` (relais), `top` (type du relais final), `label` (position du numéro).
   **Relais typés** : un relais est un entier (type par défaut du thème) ou `{at, type}` ; `top` donne le type du

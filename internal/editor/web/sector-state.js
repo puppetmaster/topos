@@ -62,10 +62,10 @@ const wrapPitches = (pitches, orig) => (pitches || []).map(pi => {
 function loadFrom(d) {
   S.name = d.name; S.description = d.description; S.mtime = d.mtime; S.file = d.file;
   HIST.path = d.path || ''; HIST.beforeRestore = () => AS.flush(); // historique : ce secteur, enregistré d'abord
-  S.approach = d.approach || ''; S.orientation = d.orientation || '';
+  S.approach = d.approach || ''; S.orientation = d.orientation || ''; S.pdfLayout = d.pdf_layout || 'auto';
   S.warning = d.warning || ''; S.siteWarning = d.site_warning || '';
   S.illOrig = new Map(); S.pitchOrig = new Map();
-  S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', place: il.place || 'auto', size: il.size || 'l', url: il.url, w: il.w, h: il.h }; });
+  S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', place: il.place === 'photo' ? 'list' : (il.place || 'auto'), size: il.size || 'l', route: il.route || '', url: il.url, w: il.w, h: il.h }; });
   S.refOrig = new Map(); S.photos = wrapPhotos(d.photos);
   S.refSel = null; S.align = false; S.calib = null;
   S.origById = new Map();
@@ -100,7 +100,7 @@ const photoPayload = p => ({
 });
 
 const payload = () => (syncFrom(), {
-  name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning,
+  name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdf_layout: S.pdfLayout === 'auto' ? '' : S.pdfLayout, warning: S.warning,
   routes: S.routes.map(r => ({
     orig: S.origById.has(r.id) ? S.origById.get(r.id) : -1,
     num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers,
@@ -109,7 +109,7 @@ const payload = () => (syncFrom(), {
   })),
   photos: S.photos.map(photoPayload),
   photo_order: S.photos.map(p => p.id),
-  illustrations: S.illustrations.map(il => ({ orig: S.illOrig.has(il.iid) ? S.illOrig.get(il.iid) : -1, file: il.file, caption: il.caption, credit: il.credit, place: il.place || 'auto', size: il.size || 'l' })),
+  illustrations: S.illustrations.map(il => ({ orig: S.illOrig.has(il.iid) ? S.illOrig.get(il.iid) : -1, file: il.file, caption: il.caption, credit: il.credit, place: il.place || 'auto', size: il.size || 'l', route: il.route || '' })),
 });
 
 // facteurs de taille du texte de la photo (1 par défaut), arrondis comme le serveur
@@ -198,11 +198,11 @@ const photo = () => S.photos.find(p => p.id === S.photoId) || null;
 
 
 // ----- historique -----
-const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning, routes: S.routes, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
+const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdfLayout: S.pdfLayout, warning: S.warning, routes: S.routes, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
 
 function restore(js) {
   const d = JSON.parse(js);
-  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.warning = d.warning || ''; S.routes = d.routes; S.illustrations = d.illustrations;
+  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.pdfLayout = d.pdfLayout || 'auto'; S.warning = d.warning || ''; S.routes = d.routes; S.illustrations = d.illustrations;
   // le fichier image d'une photo (remplacement) n'est pas annulable : on garde l'actuel
   S.photos = d.photos.map(rp => { const cur = S.photos.find(q => q.id === rp.id); return cur ? { ...rp, file: cur.file, url: cur.url, w: cur.w, h: cur.h } : rp; });
   S.refKey = null;

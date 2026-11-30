@@ -479,6 +479,8 @@ type Credit struct {
 type Sector struct {
 	Name string `json:"name"`
 	Slug string `json:"slug"`
+	// Layout : disposition voulue (model.SectorLayouts), « auto » par défaut.
+	Layout string `json:"layout"`
 	// Site : slug du site (topo à plusieurs sites seulement). Key : identifiant
 	// unique du secteur dans le document (« <site>-<secteur> », ancre des renvois
 	// de page) ; vide avec un seul site, où le slug suffit.
@@ -544,8 +546,10 @@ type Illustration struct {
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
 	// Place, Size : emplacement et taille voulus (model.IllustrationPlaces), « auto » et « l » par défaut.
+	// Route : numéro de la voie après laquelle l'illustration s'insère dans la liste (vide : aucune).
 	Place string `json:"place"`
 	Size  string `json:"size"`
+	Route string `json:"route"`
 }
 
 // Relay : un relais (position normalisée) et son type (internal/belay).
@@ -845,8 +849,12 @@ func BuildData(rc *render.Context) (*Data, error) {
 			if !model.ValidSlug(s.Slug) {
 				return nil, fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
 			}
+			layout := s.PDFLayout
+			if layout == "" {
+				layout = "auto"
+			}
 			ds := Sector{
-				Name: s.Name, Slug: s.Slug, Description: mdtypst.Blocks(s.Description),
+				Name: s.Name, Slug: s.Slug, Layout: layout, Description: mdtypst.Blocks(s.Description),
 				Approach: mdtypst.Inline(s.Approach), Orientation: s.Orientation, NumRoutes: len(s.Routes),
 				Histogram: []HistBar{}, Photos: []Photo{}, Illustrations: []Illustration{}, Routes: []Route{},
 			}
@@ -935,13 +943,16 @@ func BuildData(rc *render.Context) (*Data, error) {
 					return nil, err
 				}
 				place, size := il.Place, il.Size
-				if place == "" {
+				switch place {
+				case "":
 					place = "auto"
+				case "photo": // ancien nom : les photos ne bougent plus pour une illustration
+					place = "list"
 				}
 				if size == "" {
 					size = "l"
 				}
-				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, size})
+				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, size, il.Route})
 			}
 			for _, r := range s.Routes {
 				color := rc.Theme.BandColor(r.Parsed.Band)

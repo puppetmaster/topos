@@ -825,11 +825,15 @@
   }
   let mainp = if sec.photos.len() > 0 { sec.photos.first() } else { none }
   let l1 = list-layout(sec, 1.0, colw)
-  // illustration de la page de la liste : la première placée « list » ou « photo », sinon la première « auto »
+  // Illustrations : elles illustrent la liste des voies et ne touchent jamais aux photos.
+  // il0 : la première « list » (ou « auto ») sans voie d'ancrage, placée à côté de la liste ;
+  // anch : celles ancrées à une voie (« route »), insérées dans la liste juste après elle.
   let ils = sec.illustrations
-  let main-i = ils.position(il => il-place(il) in ("list", "photo"))
-  if main-i == none { main-i = ils.position(il => il-place(il) == "auto") }
+  let has-route(il) = il.at("route", default: "") != "" and sec.routes.any(r => r.num == il.route)
+  let main-i = ils.position(il => il-place(il) == "list" and not has-route(il))
+  if main-i == none { main-i = ils.position(il => il-place(il) == "auto" and not has-route(il)) }
   let il0 = if main-i == none { none } else { ils.at(main-i) }
+  let anch = range(ils.len()).filter(i => il-place(ils.at(i)) != "none" and has-route(ils.at(i)))
   // illustration à côté de la liste (troisième colonne) dans une hauteur room : largeur la plus grande
   // qui laisse la liste tenir en deux colonnes (texte resserré jusqu'à 85 %) ; none si elle serait trop petite
   let il-beside(il, room) = if il == none { none } else {
@@ -873,12 +877,91 @@
   let il-list(il, p) = grid(columns: (colw, colw), column-gutter: gut, align: top,
     stack(spacing: p.ll.gap, ..p.ll.items.slice(0, p.cut)),
     { align(center, il-block(il, p.iw)); v(2mm); stack(spacing: p.ll.gap, ..p.ll.items.slice(p.cut)) })
-  let fit-scale = if mainp == none { none } else {
+  // Illustrations ancrées : la liste en deux colonnes, chaque illustration juste après sa voie,
+  // à la largeur de la colonne (selon sa taille) ; texte resserré et illustrations réduites
+  // jusqu'à ce que tout tienne dans room ; none sinon.
+  let anchored-list(room) = if anch.len() == 0 { none } else {
+    let res = none
+    for f in (1.0, 0.85, 0.7, 0.55) {
+      for sc in (1.0, 0.95, 0.9, 0.85) {
+        if res == none {
+          let ll = list-layout(sec, sc, colw)
+          let items = ()
+          let hs = ()
+          for (j, it) in ll.items.enumerate() {
+            items.push(it)
+            hs.push(measure(block(width: colw, it)).height + ll.gap)
+            for i in anch {
+              let il = ils.at(i)
+              if il.route == sec.routes.at(j).num {
+                let iw = colw * 0.9 * il-size(il) * f
+                let b = block(width: colw, breakable: false, above: 1mm, below: 1mm, align(center, il-block(il, iw)))
+                items.push(b)
+                hs.push(measure(b).height + ll.gap)
+              }
+            }
+          }
+          let cuts = pack-cols(hs, 2, room)
+          if cuts != none {
+            let c1 = if cuts.len() > 2 { cuts.at(1) } else { items.len() }
+            res = grid(columns: (colw, colw), column-gutter: gut, align: top,
+              stack(spacing: ll.gap, ..items.slice(0, c1)), stack(spacing: ll.gap, ..items.slice(c1)))
+          }
+        }
+      }
+    }
+    res
+  }
+  // Zone de la liste dans une hauteur room : voies et illustrations voulues sur cette page ;
+  // renvoie (body, used : rangs des illustrations placées).
+  let list-area(room) = {
+    let used = ()
+    let body = anchored-list(room)
+    if body != none { used += anch } else {
+      // texte agrandi tant qu'il reste de la place (jusqu'à +30 %)
+      let fit-list(w) = (1.3, 1.2, 1.1, 1.0, 0.95, 0.9, 0.85).map(s => list-layout(sec, s, w)).find(l => l.h <= room)
+      let wrap = il-in-list(il0, room)
+      let pl = if wrap == none { il-beside(il0, room) } else { none }
+      if wrap != none {
+        used.push(main-i)
+        body = il-list(il0, wrap)
+      } else if pl != none {
+        used.push(main-i)
+        body = two-cols(pl.ll, w: pl.lw, extra: (pl.iw, il-block(il0, pl.iw)))
+      } else {
+        let ll = fit-list(colw)
+        body = if ll != none { two-cols(ll) } else { none }
+      }
+    }
+    if body == none { return (body: none, used: ()) }
+    // à la suite de la liste : « after », puis les « auto » restantes et les ancrées non placées,
+    // en une rangée centrée, tant qu'il reste de la hauteur (32 mm au moins)
+    let rest = range(ils.len()).filter(i => i not in used and (il-place(ils.at(i)) in ("after", "auto") or (has-route(ils.at(i)) and il-place(ils.at(i)) != "none")))
+    let left = room - measure(block(width: cw, body)).height - 6mm
+    let row = ()
+    for i in rest {
+      let cand = row + (i,)
+      let h = calc.min(left - 10mm, (cw * 0.85 - (cand.len() - 1) * gut) / cand.map(j => ils.at(j).w / ils.at(j).h * il-size(ils.at(j))).sum())
+      if h >= 32mm { row = cand }
+    }
+    if row.len() > 0 {
+      let h = calc.min(left - 10mm, (cw * 0.85 - (row.len() - 1) * gut) / row.map(j => ils.at(j).w / ils.at(j).h * il-size(ils.at(j))).sum())
+      used += row
+      body = { body; v(5mm); align(center, stack(dir: ltr, spacing: gut, ..row.map(j => {
+        let il = ils.at(j)
+        let w = h * il-size(il) * il.w / il.h
+        box(width: w, il-block(il, w))
+      }))) }
+    }
+    (body: body, used: used)
+  }
+  let lay = sec.at("layout", default: "auto")
+  let fit-scale = if mainp == none or lay == "split" { none } else {
     let ratio = mainp.w / mainp.h
-    (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6).find(s => cw * s / ratio + head-h + cap-h + legend-h(mainp) + desc-h + l1.h + wb-h + 4mm <= ch)
+    (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5).find(s => cw * s / ratio + head-h + cap-h + legend-h(mainp) + desc-h + l1.h + wb-h + 4mm <= ch)
   }
   // sinon, photo et liste côte à côte : liste en une colonne à droite, photo aussi grande que possible
-  let side = if mainp == none { none } else {
+  let side = if mainp == none or lay == "split" { none } else {
     let ratio = mainp.w / mainp.h
     let ph-room = ch - head-h - desc-h - wb-h - cap-h - legend-h(mainp) - 2mm
     let opts = (0.30, 0.34, 0.38, 0.42, 0.46, 0.5).map(f => {
@@ -899,98 +982,80 @@
     if best != none and (fit-scale == none or best.pw > cw * fit-scale) { best } else { none }
   }
   // une page commune n'est retenue que si la photo y garde au moins 65 % de sa largeur sur une page seule
+  // (50 % avec « compact »)
   let alone-w = if mainp == none { 0pt } else { calc.min(cw, (ch - cap-h - legend-h(mainp) - wb-h) * mainp.w / mainp.h) }
   let shared-w = if side != none { side.pw } else if fit-scale != none { cw * fit-scale } else { 0pt }
-  if shared-w < alone-w * 0.65 { side = none; fit-scale = none }
-  let first-placed = false
+  if shared-w < alone-w * (if lay == "compact" { 0.5 } else { 0.65 }) { side = none; fit-scale = none }
+  let used = ()
+  // contenu d'une page de secteur centré en hauteur quand il ne la remplit pas (plus joli qu'un blanc en bas)
+  let centered(body) = {
+    let h = measure(block(width: cw, body)).height
+    // blanc réparti au-dessus (moitié) : align(horizon) ne centre pas une liste en grille
+    if h < ch - 4mm { v((ch - h) / 2 - 1mm); body } else { body }
+  }
   if side != none {
-    warn-top(wi, cw)
-    title-rule(sec.name, size: 17pt)
-    v(3mm)
-    desc
     let ll = list-layout(sec, side.s, side.lw)
     let left-w = cw - side.lw - gut
-    let ph-blk(pw) = { draw-photo(mainp, pw, pw * mainp.h / mainp.w); photo-caption(mainp) }
-    // illustration sous la photo : la photo se réduit au besoin (jamais sous 65 % de sa taille sur une page
-    // seule) pour que l'illustration y garde une taille lisible (35 mm de haut au moins)
-    let fit = if il0 == none or il-place(il0) == "list" { none } else {
-      // demandée sous la photo (« photo ») : la photo peut descendre jusqu'à 50 % de sa taille seule
-      let floor = if il-place(il0) == "photo" { 0.5 } else { 0.65 }
-      (1.0, 0.92, 0.85, 0.78, 0.7, 0.62, 0.55).map(f => side.pw * f).filter(pw => pw >= alone-w * floor).map(pw => {
-        let room = ch - head-h - desc-h - wb-h - measure(block(width: left-w, ph-blk(pw))).height - 6mm
-        // légende mesurée à la largeur finale de l'illustration (une légende étroite est plus haute)
-        let iw0 = calc.min(left-w * 0.8 * il-size(il0), room * il0.w / il0.h)
-        let iw = calc.min(iw0, (room - measure(illus-caption(il0, iw0)).height - 3mm) * il0.w / il0.h)
-        let iw = calc.min(iw, (room - measure(illus-caption(il0, iw)).height - 3mm) * il0.w / il0.h)
-        (pw: pw, iw: iw)
-      }).find(o => o.iw >= 35mm and o.iw * il0.h / il0.w >= 35mm)
+    // illustration au bas de la colonne de la liste, s'il y reste de la place (la photo ne bouge pas)
+    // candidates : celle d'à côté de la liste, puis les « after » et « auto » (une seule tient en général)
+    let col-left = ch - head-h - desc-h - wb-h - one-col-h(sec, side.s, side.lw) - 8mm
+    let cands = (if main-i == none { () } else { (main-i,) }) + range(ils.len()).filter(i => i != main-i and il-place(ils.at(i)) in ("after", "auto") and not has-route(ils.at(i)))
+    let below = none
+    for i in cands {
+      if below == none {
+        let il = ils.at(i)
+        let iw = calc.min(side.lw * 0.9 * il-size(il), (col-left - measure(illus-caption(il, side.lw * 0.9)).height - 3mm) * il.w / il.h)
+        if iw >= 28mm and iw * il.h / il.w >= 28mm { below = (i: i, iw: iw) }
+      }
     }
-    if fit != none { first-placed = true }
-    grid(columns: (left-w, side.lw), column-gutter: gut, align: (center + top, left + top),
-      { ph-blk(if fit == none { side.pw } else { fit.pw }); if fit != none { v(4mm); il-block(il0, fit.iw) } },
-      stack(spacing: ll.gap, ..ll.items))
+    if below != none { used.push(below.i) }
+    centered({
+      warn-top(wi, cw)
+      title-rule(sec.name, size: 17pt)
+      v(3mm)
+      desc
+      grid(columns: (left-w, side.lw), column-gutter: gut, align: (center + top, left + top),
+        { draw-photo(mainp, side.pw, side.pw * mainp.h / mainp.w); photo-caption(mainp) },
+        { stack(spacing: ll.gap, ..ll.items); if below != none { v(4mm); align(center, il-block(ils.at(below.i), below.iw)) } })
+    })
   } else if mainp != none and fit-scale != none {
     // photo et liste sur la même page
     let w = cw * fit-scale
-    warn-top(wi, cw)
-    title-rule(sec.name, size: 17pt)
-    v(3mm)
     let top-blk = { align(center, draw-photo(mainp, w, w * mainp.h / mainp.w)); photo-caption(mainp); v(3mm); desc }
-    top-blk
-    // illustration en troisième colonne, dans la hauteur laissée sous la photo
     let room-below = ch - head-h - wb-h - measure(block(width: cw, top-blk)).height - 4mm
-    let wrap = il-in-list(il0, room-below)
-    let pl = if wrap == none { il-beside(il0, room-below) } else { none }
-    if wrap != none {
-      first-placed = true
-      il-list(il0, wrap)
-    } else if pl != none {
-      first-placed = true
-      two-cols(pl.ll, w: pl.lw, extra: (pl.iw, il-block(il0, pl.iw)))
-    } else if l1.h <= ch { two-cols(l1) } else { columns(2, gutter: gut, stack(spacing: l1.gap, ..l1.items)) }
+    let la = list-area(room-below)
+    if la.body != none { used = la.used }
+    let lst = if la.body != none { la.body } else if l1.h <= ch { two-cols(l1) } else { none }
+    if lst != none {
+      centered({ warn-top(wi, cw); title-rule(sec.name, size: 17pt); v(3mm); top-blk; lst })
+    } else {
+      warn-top(wi, cw); title-rule(sec.name, size: 17pt); v(3mm); top-blk
+      columns(2, gutter: gut, stack(spacing: l1.gap, ..l1.items))
+    }
   } else {
     if mainp != none {
       photo-page(mainp, title: if mainp.no_title { none } else { sec.name })
       pagebreak()
     }
-    warn-top(wi, cw)
-    title-rule(sec.name, size: 17pt)
-    v(3mm)
-    desc
     let room = ch - head-h - desc-h - wb-h - 4mm
-    // texte agrandi tant qu'il reste de la place (jusqu'à +30 %)
-    let fit-list(w) = (1.3, 1.2, 1.1, 1.0, 0.95, 0.9, 0.85).map(s => list-layout(sec, s, w)).find(l => l.h <= room)
-    let il = il0
-    // une troisième colonne accueille l'illustration, si la liste tient à côté
-    let wrap = il-in-list(il, room)
-    let placed = if il == none or wrap != none { none } else {
-      (1.0, 0.8, 0.65, 0.5).map(f => {
-        // largeur bornée par la colonne et par la hauteur disponible, légende déduite
-        let w0 = colw * 0.85 * f * il-size(il)
-        let cap = measure(illus-caption(il, w0)).height + 3mm
-        let iw = calc.min(w0, (ch - head-h - desc-h - wb-h - cap) * il.w / il.h)
-        (iw: iw, ll: fit-list((cw - iw - 2 * gut) / 2))
-      }).find(p => p.ll != none)
-    }
-    if wrap != none {
-      first-placed = true
-      il-list(il, wrap)
-    } else if placed != none {
-      first-placed = true
-      two-cols(placed.ll, w: (cw - placed.iw - 2 * gut) / 2, extra: (placed.iw, il-block(il, placed.iw)))
+    let la = list-area(room)
+    if la.body != none {
+      used = la.used
+      centered({ warn-top(wi, cw); title-rule(sec.name, size: 17pt); v(3mm); desc; la.body })
     } else {
-      let ll = fit-list(colw)
-      if ll != none { two-cols(ll) } else {
-        // trop longue même resserrée : colonnes équilibrées sur le nombre de pages minimal
-        let l = list-layout(sec, 1.0, colw)
-        let hs = l.items.map(it => measure(block(width: colw, it)).height + l.gap)
-        let cuts = range(2, 9).map(n => pack-cols(hs, n * 2, room)).find(c => c != none)
-        if cuts == none { columns(2, gutter: gut, stack(spacing: l.gap, ..l.items)) } else {
-          let cols = range(cuts.len() - 1).map(c => stack(spacing: l.gap, ..l.items.slice(cuts.at(c), cuts.at(c + 1))))
-          for (p, pair) in cols.chunks(2).enumerate() {
-            if p > 0 { pagebreak(); warn-top(wi, cw); title-rule(sec.name + " " + L.at("continued", default: "(suite)"), size: 17pt); v(3mm) }
-            grid(columns: (colw, colw), column-gutter: gut, align: top, ..pair)
-          }
+      warn-top(wi, cw)
+      title-rule(sec.name, size: 17pt)
+      v(3mm)
+      desc
+      // trop longue même resserrée : colonnes équilibrées sur le nombre de pages minimal
+      let l = list-layout(sec, 1.0, colw)
+      let hs = l.items.map(it => measure(block(width: colw, it)).height + l.gap)
+      let cuts = range(2, 9).map(n => pack-cols(hs, n * 2, room)).find(c => c != none)
+      if cuts == none { columns(2, gutter: gut, stack(spacing: l.gap, ..l.items)) } else {
+        let cols = range(cuts.len() - 1).map(c => stack(spacing: l.gap, ..l.items.slice(cuts.at(c), cuts.at(c + 1))))
+        for (p, pair) in cols.chunks(2).enumerate() {
+          if p > 0 { pagebreak(); warn-top(wi, cw); title-rule(sec.name + " " + L.at("continued", default: "(suite)"), size: 17pt); v(3mm) }
+          grid(columns: (colw, colw), column-gutter: gut, align: top, ..pair)
         }
       }
     }
@@ -999,9 +1064,9 @@
     pagebreak()
     photo-page(p)
   }
-  // Aucune illustration n'est perdue : celles qui n'ont pas trouvé place à côté de la liste
+  // Aucune illustration n'est perdue : celles qui n'ont pas trouvé place sur la page de la liste
   // remplissent des pages dédiées, dans l'ordre : jusqu'à 3 par page, « full » seule sur la sienne.
-  let rest = ils.enumerate().filter(e => not (first-placed and e.at(0) == main-i)).map(e => e.at(1))
+  let rest = range(ils.len()).filter(i => i not in used).map(i => ils.at(i))
   let pages = ()
   let cur = ()
   for il in rest {
