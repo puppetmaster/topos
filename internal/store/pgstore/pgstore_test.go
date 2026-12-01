@@ -145,3 +145,29 @@ func TestBlobsTxNotify(t *testing.T) {
 		t.Errorf("écriture d'une transaction annulée conservée : %v", err)
 	}
 }
+
+// Quota : une écriture qui ferait dépasser l'espace alloué est refusée ; rapetisser reste possible.
+func TestQuota(t *testing.T) {
+	p := pool(t)
+	ctx := context.Background()
+	s := workspace(t, p, blob.NewMem())
+	if _, err := p.Exec(ctx, `UPDATE workspaces SET quota_bytes = 100 WHERE id = $1`, s.ID()); err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.Write(ctx, "a.yaml", make([]byte, 80), store.Absent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Write(ctx, "b.yaml", make([]byte, 30), store.Absent); !errors.Is(err, store.ErrQuota) {
+		t.Errorf("dépassement : %v", err)
+	}
+	if _, err := s.Write(ctx, "a.yaml", make([]byte, 10), v); err != nil {
+		t.Errorf("réduction refusée : %v", err)
+	}
+	if _, err := s.Write(ctx, "b.yaml", make([]byte, 30), store.Absent); err != nil {
+		t.Errorf("après réduction : %v", err)
+	}
+	if used, quota, err := pgstore.Usage(ctx, p, s.ID()); err != nil || used != 40 || quota != 100 {
+		t.Errorf("usage : %d / %d %v", used, quota, err)
+	}
+}
