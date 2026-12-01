@@ -10,6 +10,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Expérimental : `topo-host`, binaire séparé pour héberger des topos (PostgreSQL, photos en S3, plusieurs
+  instances synchronisées) ; voir `docs/hebergement.md`. `topo` reste entièrement autonome et n'embarque rien de
+  ce mode.
+
+### Ajouté
 - PDF, réglages fins de la mise en page, accrochés aux voies et non aux pages : illustration `scale` (0,25 à 1,6, multiplie `size`) et `offset: {x, y}` (décalage en mm, ±40, borné à la zone de contenu), secteur `page_breaks: ["N", …]` (la liste change de page avant ces voies) ; `topo check` les vérifie ; champs correspondants dans l'éditeur (panneau Illustrations, groupe PDF de l'onglet Secteur) et dans le JSON de l'API (`scale`, `offset`, `page_breaks`).
 - Éditeur : bouton « Mise en page PDF… » dans l'onglet Secteur : pages du secteur rendues seules, avec le cadre de chaque bloc (titre, description, photos, liste des voies, illustrations) ; le gabarit PDF pose des repères de position `<topo-el>` (rendu inchangé), dont un par voie de la liste.
 - Éditeur, mise en page PDF à la souris : on glisse une illustration sur des zones d'accroche (après une voie, à côté de la liste, page à part, pleine page, hors du PDF) qui aimantent ; Maj (ou Alt) + glisser ou flèches pour le décalage fin ; poignées de coin pour l'échelle, double-clic pour revenir à la taille d'origine ; « couper ici » entre deux voies pour un saut de page. Chaque geste a son équivalent en boutons, s'enregistre (annulable) et recalcule l'aperçu ; les photos ne bougent jamais.
