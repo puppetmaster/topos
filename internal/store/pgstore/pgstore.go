@@ -87,7 +87,7 @@ type Store struct {
 	blobs blob.Store
 }
 
-// Open ouvre l'espace slug ; blobs reçoit les binaires.
+// Open ouvre l'espace slug ; blobs reçoit les binaires (nil : en base, table blob_data).
 func Open(ctx context.Context, pool *pgxpool.Pool, slug string, blobs blob.Store) (*Store, error) {
 	var id string
 	err := pool.QueryRow(ctx, `SELECT id::text FROM workspaces WHERE slug = $1`, slug).Scan(&id)
@@ -96,6 +96,9 @@ func Open(ctx context.Context, pool *pgxpool.Pool, slug string, blobs blob.Store
 	}
 	if err != nil {
 		return nil, err
+	}
+	if blobs == nil {
+		blobs = NewBlobs(pool) // sans stockage objet : binaires en base (blob_data)
 	}
 	return &Store{pool: pool, ws: id, slug: slug, blobs: blobs}, nil
 }
