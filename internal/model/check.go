@@ -2,7 +2,6 @@ package model
 
 import (
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -311,20 +310,21 @@ func (t *Topo) check(want issueScope) []Issue {
 			}
 			for i, il := range s.Illustrations {
 				checkImage(where, il.Abs)
-				if il.Place != "" && !slices.Contains(IllustrationPlaces, il.Place) {
+				if il.Place != "" && !slices.Contains(IllustrationPlaces, il.Place) && !slices.Contains(illustrationLegacyPlaces, il.Place) {
 					errf(where, "illustration %d : place %q inconnu (%s)", i+1, il.Place, strings.Join(IllustrationPlaces, ", "))
 				}
-				if il.Size != "" && !slices.Contains(IllustrationSizes, il.Size) {
+				if il.Size != "" && il.Size != "s" && il.Size != "m" && il.Size != "l" {
 					errf(where, "illustration %d : size %q inconnu (s, m ou l)", i+1, il.Size)
 				}
 				if il.Route != "" && !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == il.Route }) {
 					warnf(where, "illustration %d : route %q : aucune voie de ce numéro (placée à la suite de la liste)", i+1, il.Route)
 				}
-				if il.Scale != 0 && !(il.Scale >= IllustrationScaleMin && il.Scale <= IllustrationScaleMax) {
-					errf(where, "illustration %d : scale %v hors de %v à %v", i+1, il.Scale, IllustrationScaleMin, IllustrationScaleMax)
+				if il.WidthPct != 0 && !(il.WidthPct >= IllustrationWidthMin && il.WidthPct <= IllustrationWidthMax) {
+					errf(where, "illustration %d : width %v hors de %v à %v", i+1, il.WidthPct, IllustrationWidthMin, IllustrationWidthMax)
 				}
-				if o := il.EffOffset(); !(math.Abs(o.X) <= IllustrationOffsetMax && math.Abs(o.Y) <= IllustrationOffsetMax) {
-					errf(where, "illustration %d : offset (%v, %v) hors de ±%v mm", i+1, o.X, o.Y, IllustrationOffsetMax)
+				if il.Legacy() {
+					warnf(where, "illustration %d : clés anciennes (size, scale, offset ou place %s) : lues comme width %v et place %s ; l'éditeur les convertit à l'enregistrement",
+						i+1, strings.Join(illustrationLegacyPlaces, " | "), il.EffWidth(), il.EffPlace())
 				}
 			}
 			seenBreak := map[string]bool{}

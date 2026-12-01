@@ -101,15 +101,14 @@ type illJSON struct {
 	File    string `json:"file"`
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
-	Place   string `json:"place"`
-	Size    string `json:"size"`
-	Route   string `json:"route"`
-	// Scale : facteur de taille (1 si absent) ; Offset : décalage en mm. Toujours présents.
-	Scale  float64         `json:"scale"`
-	Offset model.IllOffset `json:"offset"`
-	URL    string          `json:"url"`
-	W      int             `json:"w"`
-	H      int             `json:"h"`
+	// Place : auto | page | none (effectif, anciennes valeurs converties) ; Width : largeur
+	// voulue en % de la largeur utile (effective, toujours présente).
+	Place string  `json:"place"`
+	Route string  `json:"route"`
+	Width float64 `json:"width"`
+	URL   string  `json:"url"`
+	W     int     `json:"w"`
+	H     int     `json:"h"`
 }
 
 // refJSON est une image de référence (calque d'édition) d'une photo.
@@ -419,7 +418,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		v.Photos = append(v.Photos, pj)
 	}
 	for _, il := range sec.Illustrations {
-		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, Place: il.Place, Size: il.Size, Route: il.Route, Scale: il.EffScale(), Offset: il.EffOffset(), URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
+		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, Place: il.EffPlace(), Route: il.Route, Width: il.EffWidth(), URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
 	}
 	for i, r := range sec.Routes {
 		g := gradeInfo(t, th, r.EffGrade()) // grande voie sans cotation : celle de ses longueurs (couleur, liste)
@@ -478,11 +477,9 @@ type illSaveJSON struct {
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
 	Place   string `json:"place"`
-	Size    string `json:"size"`
 	Route   string `json:"route"`
-	// Scale, Offset : absent = inchangé ; 1 et {0,0} retirent la clé.
-	Scale  *float64         `json:"scale"`
-	Offset *model.IllOffset `json:"offset"`
+	// Width : largeur en % ; 0 = par défaut.
+	Width float64 `json:"width"`
 }
 
 type photoSaveJSON struct {
@@ -740,13 +737,10 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 			if err := oneLine(fmt.Sprintf("crédit de l'illustration %d", i+1), ij.Credit, maxCredit); err != nil {
 				return edit, badReqf("%v", err)
 			}
-			if sc := ij.Scale; sc != nil && *sc != 0 && !(*sc >= model.IllustrationScaleMin && *sc <= model.IllustrationScaleMax) {
-				return edit, badReqf("illustration %d : échelle hors de %v à %v", i+1, model.IllustrationScaleMin, model.IllustrationScaleMax)
+			if w := ij.Width; w != 0 && !(w >= model.IllustrationWidthMin && w <= model.IllustrationWidthMax) {
+				return edit, badReqf("illustration %d : largeur hors de %v à %v %%", i+1, model.IllustrationWidthMin, model.IllustrationWidthMax)
 			}
-			if o := ij.Offset; o != nil && !(math.Abs(o.X) <= model.IllustrationOffsetMax && math.Abs(o.Y) <= model.IllustrationOffsetMax) {
-				return edit, badReqf("illustration %d : décalage hors de ±%v mm", i+1, model.IllustrationOffsetMax)
-			}
-			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit, Place: ij.Place, Size: ij.Size, Route: ij.Route, Scale: ij.Scale, Offset: ij.Offset})
+			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit, Place: ij.Place, Route: ij.Route, Width: ij.Width})
 		}
 		edit.Illustrations = &list
 	}
@@ -1086,7 +1080,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 			apiError(w, 500, "%v", err)
 			return
 		}
-		writeJSON(w, 200, illJSON{File: filepath.ToSlash(rel), Scale: 1, URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height})
+		writeJSON(w, 200, illJSON{File: filepath.ToSlash(rel), Place: "auto", Width: model.IllustrationWidthDefault, URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height})
 		return
 	}
 	if replaceID != "" {

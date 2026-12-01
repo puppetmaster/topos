@@ -142,7 +142,7 @@ func TestSitePagesEdit(t *testing.T) {
 	}
 }
 
-// Emplacement et taille des illustrations dans le PDF : écrits par l'éditeur (valeurs par
+// Emplacement et largeur des illustrations dans le PDF : écrits par l'éditeur (valeurs par
 // défaut retirées), contrôlés par Check.
 func TestIllustrationPlaceSize(t *testing.T) {
 	dir := twoSites(t, map[string]string{"sites/a/sectors/01-s.yaml": "name: S\nillustrations:\n  - { file: ../images/photo.jpg }\n  - { file: ../images/vignette.jpg }\nroutes:\n  - { num: \"1\", name: V, grade: 6a }\n"})
@@ -154,8 +154,8 @@ func TestIllustrationPlaceSize(t *testing.T) {
 	s := tp.Site("a").Sectors[0]
 	split := "split"
 	e := SectorEdit{Name: s.Name, PDFLayout: &split, Illustrations: &[]IllustrationEdit{
-		{Orig: 0, File: "../images/photo.jpg", Place: "full", Size: "s"},
-		{Orig: 1, File: "../images/vignette.jpg", Place: "auto", Size: "l", Route: "1"}}}
+		{Orig: 0, File: "../images/photo.jpg", Place: "page", Width: 25},
+		{Orig: 1, File: "../images/vignette.jpg", Place: "auto", Width: 40, Route: "1"}}}
 	for _, r := range s.Routes {
 		e.Routes = append(e.Routes, RouteEdit{Orig: 0, Num: r.Num, Name: r.Name, Grade: r.Grade})
 	}
@@ -163,7 +163,7 @@ func TestIllustrationPlaceSize(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)
-	if !strings.Contains(string(b), "place: full") || !strings.Contains(string(b), "size: s") || strings.Contains(string(b), "place: auto") || strings.Contains(string(b), "size: l") ||
+	if !strings.Contains(string(b), "place: page") || !strings.Contains(string(b), "width: 25") || strings.Contains(string(b), "place: auto") || strings.Contains(string(b), "width: 40") ||
 		!strings.Contains(string(b), "pdf_layout: split") || !strings.Contains(string(b), `route: "1"`) {
 		t.Fatalf("YAML :\n%s", b)
 	}
@@ -171,18 +171,17 @@ func TestIllustrationPlaceSize(t *testing.T) {
 	if _, err := SaveSector(p, e, 0); err == nil {
 		t.Error("emplacement inconnu accepté")
 	}
-	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "size: s", "size: xl", 1)), 0o644); err != nil {
+	if err := os.WriteFile(p, []byte(strings.Replace(string(b), "place: page", "place: dehors", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	tp, err = Load(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if is := issues(tp); !strings.Contains(is, `size "xl" inconnu`) {
-		t.Errorf("taille inconnue non signalée : %s", is)
+	if is := issues(tp); !strings.Contains(is, `place "dehors" inconnu`) {
+		t.Errorf("emplacement inconnu non signalé : %s", is)
 	}
-	b, _ = os.ReadFile(p)
-	if err := os.WriteFile(p, []byte(strings.Replace(strings.Replace(string(b), "size: xl", "size: s", 1), `route: "1"`, `route: "99"`, 1)), 0o644); err != nil {
+	if err := os.WriteFile(p, []byte(strings.Replace(string(b), `route: "1"`, `route: "99"`, 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if tp, err = Load(dir); err != nil {

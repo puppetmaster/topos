@@ -1086,7 +1086,9 @@ details.sect details.sect { border-top-style: dashed; }
 .pbbar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
 .pbbar select { max-width: 14rem; }
 .pbbar .pbstatus { margin-left: auto; }
-.pbundo, .pbscale { display: inline-flex; gap: .25rem; }
+.pbundo { display: inline-flex; gap: .25rem; }
+.pbwidth, .f-ill-wl { display: inline-flex; align-items: center; gap: .35rem; }
+.pbwidth output, .f-ill-wl output { min-width: 3.2em; font-variant-numeric: tabular-nums; }
 .pbdock { display: none; position: absolute; inset: .4rem 0; gap: .4rem; background: var(--surface); }
 .pbtop.dragging .pbbar { visibility: hidden; }
 .pbtop.dragging .pbdock { display: flex; }
