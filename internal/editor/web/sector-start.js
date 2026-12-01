@@ -54,6 +54,18 @@ function diffWithDisk(d) {
   return lines;
 }
 
+// version d'ailleurs adoptée sans modification locale : la voie et la photo affichées restent choisies
+function adoptExternal(d) {
+  const selNum = selRoute() && selRoute().num, ph = S.photoId;
+  loadFrom(d);
+  S.savedP = payload(); S.savedKey = keyOf(S.savedP); S.undo = []; S.redo = []; S.sel = null; S.selPt = null;
+  S.photoId = S.photos.some(p => p.id === ph) ? ph : S.photos[0] && S.photos[0].id;
+  loadPhoto(); renderAll();
+  const r = selNum != null && S.routes.find(x => x.num === selNum);
+  if (r) selectRoute(r.id);
+  toast('Secteur mis à jour : modifié ailleurs');
+}
+
 async function keepMine() {
   let d;
   try { d = await api(API); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
@@ -80,7 +92,9 @@ async function pollExternal() {
   try {
     const d = await api(API);
     if (S.sending || S.seq !== seq || AS.inConflict()) return; // un enregistrement a eu lieu pendant la lecture
-    if (d.mtime !== S.mtime) AS.setConflict('Le secteur a été modifié en dehors de cet écran.');
+    if (d.mtime === S.mtime) return;
+    // rien en attente ici : on prend la version d'ailleurs sans rien demander ; sinon, choix habituel (conflit)
+    if (!AS.hasUnsaved()) adoptExternal(d); else AS.setConflict('Le secteur a été modifié en dehors de cet écran.');
   } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
 }
 
@@ -112,6 +126,7 @@ async function uploadPhotoFile(f) {
 function initStart() {
   setInterval(pollExternal, 4000);
   window.addEventListener('focus', pollExternal);
+  liveEvents('sector:' + site + '/' + slug, pollExternal);
 
   // ----- démarrage -----
   initNodeBar();

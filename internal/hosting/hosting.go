@@ -13,6 +13,7 @@ package hosting
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -61,6 +62,7 @@ type Host struct {
 // space : un espace ouvert sur cette instance.
 type space struct {
 	id, slug, name string
+	bus            *presenceBus
 	mirror         *mirror.Mirror
 	ed             *editor.Server
 	editorH        http.Handler
@@ -231,10 +233,10 @@ func (h *Host) space(slug string) (*space, error) {
 	if err != nil {
 		return nil, err
 	}
-	sp := &space{id: st.ID(), slug: slug, name: name, mirror: m, unmount: unmount}
+	sp := &space{id: st.ID(), slug: slug, name: name, mirror: m, unmount: unmount, bus: &presenceBus{pool: h.cfg.Pool, ws: st.ID()}}
 	ed, err := editor.Start(h.ctx, editor.Options{
 		Dir: m.Dir, Version: "host-" + h.cfg.Version, BuildQuiet: 5 * time.Second, AutoVersion: -1,
-		Authorizer: authorizer{}, Logf: h.cfg.Logf,
+		Authorizer: authorizer{}, Logf: h.cfg.Logf, Identify: identify, Presence: sp.bus,
 		Hosted: &editor.Hosted{EditorOrigin: h.origin(slug), PreviewOrigin: h.origin(slug + "--pages"),
 			Home: h.origin("") + "/", Members: h.origin(slug) + "/_membres"},
 	})
@@ -282,8 +284,35 @@ func (h *Host) Follow(ctx context.Context) {
 			}
 		})
 	}
+	presence := func(payload string) {
+		var m presenceMsg
+		if json.Unmarshal([]byte(payload), &m) != nil {
+			return
+		}
+		h.mu.Lock()
+		var bus *presenceBus
+		for _, s := range h.wss {
+			if s.id == m.WS {
+				bus = s.bus
+			}
+		}
+		h.mu.Unlock()
+		if bus != nil {
+			bus.deliver(m.Update)
+		}
+	}
 	for ctx.Err() == nil {
-		err := pgstore.Listen(ctx, h.cfg.Pool, func(n pgstore.Notice) { resync(n.Workspace) })
+		err := listen(ctx, h.cfg.Pool, func(channel, payload string) {
+			switch channel {
+			case pgstore.Channel:
+				var n pgstore.Notice
+				if json.Unmarshal([]byte(payload), &n) == nil {
+					resync(n.Workspace)
+				}
+			case presenceChannel:
+				presence(payload)
+			}
+		})
 		if ctx.Err() != nil {
 			return
 		}
@@ -328,4 +357,76 @@ func (authorizer) Allow(r *http.Request, a editor.Access) bool {
 		act = auth.Manage
 	}
 	return auth.Allow(v.user.ServiceAdmin, v.grants, auth.Access{Action: act, Topo: a.Topo, Site: a.Site})
+}
+
+// identify : le compte de la requête, pour la présence de l'éditeur.
+func identify(r *http.Request) (string, string, bool) {
+	v, ok := viewerOf(r)
+	if !ok {
+		return "", "", false
+	}
+	return v.user.ID, v.user.Name, true
+}
+
+// ---- présence entre instances (NOTIFY topo_presence) ----
+
+const presenceChannel = "topo_presence"
+
+type presenceMsg struct {
+	WS     string                `json:"ws"`
+	Update editor.PresenceUpdate `json:"u"`
+}
+
+// presenceBus : editor.PresenceBus d'un espace, par PostgreSQL.
+type presenceBus struct {
+	pool *pgxpool.Pool
+	ws   string
+	mu   sync.Mutex
+	subs []func(editor.PresenceUpdate)
+}
+
+func (b *presenceBus) Publish(u editor.PresenceUpdate) {
+	payload, err := json.Marshal(presenceMsg{WS: b.ws, Update: u})
+	if err != nil || len(payload) > 7900 { // limite de NOTIFY : 8000 octets
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, _ = b.pool.Exec(ctx, `SELECT pg_notify($1, $2)`, presenceChannel, string(payload))
+}
+
+func (b *presenceBus) Subscribe(fn func(editor.PresenceUpdate)) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.subs = append(b.subs, fn)
+}
+
+func (b *presenceBus) deliver(u editor.PresenceUpdate) {
+	b.mu.Lock()
+	subs := append([]func(editor.PresenceUpdate){}, b.subs...)
+	b.mu.Unlock()
+	for _, fn := range subs {
+		fn(u)
+	}
+}
+
+// listen : LISTEN sur les canaux du service jusqu'à l'annulation de ctx.
+func listen(ctx context.Context, pool *pgxpool.Pool, fn func(channel, payload string)) error {
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+	for _, ch := range []string{pgstore.Channel, presenceChannel} {
+		if _, err := conn.Exec(ctx, "LISTEN "+ch); err != nil {
+			return err
+		}
+	}
+	for {
+		n, err := conn.Conn().WaitForNotification(ctx)
+		if err != nil {
+			return err
+		}
+		fn(n.Channel, n.Payload)
+	}
 }

@@ -344,7 +344,13 @@ Chaque étape se termine avec la suite de tests actuelle au vert et `topo` incha
    comptes, `internal/auth`, autorisation par route dans l'éditeur (`editor.Authorizer`, `editor.Start`, origines
    hébergées ; historique Git et conversions refusés), `internal/hosting` (connexion, invitation, mot de passe
    oublié, page des membres, cookie de session du domaine), `topo-host serve | user | member | invite`.
-4. **Présence et événements** (SSE, `LISTEN/NOTIFY`) ; rechargement à chaud dans l'éditeur.
+4. **Présence et événements.** *Fait* : flux SSE `GET /api/events?where=…` de l'éditeur (`events.go`), aussi en
+   autonome (deux onglets, fichier modifié à la main) : `change` à chaque modification de l'espace (surveillance des
+   fichiers ; en hébergé, la synchro du miroir), la page relit aussitôt. Sans modification locale en attente, le
+   secteur ou le site prend la nouvelle version sans rien demander (voie et photo affichées conservées) ; sinon, la
+   bannière de conflit habituelle. Présence (hébergé : `Options.Identify`) : badge « Marie est aussi sur cette page »
+   dans l'en-tête ; entre instances par `Options.Presence` (`NOTIFY topo_presence`, rappel toutes les 30 s, oubli
+   après 70 s, un nouvel arrivant demande l'état des autres). Le sondage reste en secours.
 5. **Tâches River, publication S3 + Caddy**, domaines personnalisés.
 6. Recherche transverse (projection `meta`), quotas, page d'administration, exploitation (métriques, sauvegardes).
 
@@ -366,7 +372,7 @@ L'espace s'ouvre sur `http://vigie.topos.localhost:8080`, son aperçu sur `http:
 `*.topos.example`, et Caddy devant `topo-host serve` (TLS, certificat joker). `export` écrit un espace dans un dossier
 que `topo serve` ouvre tel quel.
 
-Reste à faire : événements poussés au navigateur (étape 4), constructions en tâches de fond et publication (étape 5).
+Reste à faire : constructions en tâches de fond et publication (étape 5).
 
 ## 12. Logiciels retenus (tous libres)
 

@@ -80,6 +80,7 @@ func Start(ctx context.Context, opts Options) (*Server, error) {
 	if s.standalone {
 		s.requestBuild(s.view(s.soleKey))
 	}
+	s.startPresence()
 	s.wg.Add(2)
 	go func() { defer s.wg.Done(); s.watch(runCtx) }()
 	go func() { defer s.wg.Done(); s.buildLoop(runCtx) }()
