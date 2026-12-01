@@ -842,6 +842,10 @@ details.sect details.sect { border-top-style: dashed; }
 .choices { display: grid; gap: var(--s2); }
 .choices.size { grid-template-columns: repeat(3, 1fr); }
 .choices.fonts { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+.choices.bases { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+.pdffield { display: grid; grid-template-columns: 9rem minmax(0, 1fr) 4.5rem auto; align-items: center; gap: var(--s2); }
+.pdffield select { grid-column: 2 / 4; }
+.pdffield output { font-variant-numeric: tabular-nums; }
 .choice { display: grid; align-content: start; gap: var(--s1); min-height: 2.75rem; padding: var(--s2) var(--s3); text-align: left; border: 2px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--fg); cursor: pointer; }
 .choice:hover:not(:disabled) { border-color: var(--input-border); background: var(--surface2); }
 .choice[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }

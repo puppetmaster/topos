@@ -36,6 +36,8 @@ type themeValues struct {
 	Belay  theme.Belay              `json:"belay"`
 	// Pitches : étiquettes L1, L2… affichées (valeur effective, jamais nulle).
 	Pitches themePitches `json:"pitches"`
+	// PDF : allure du PDF (valeurs effectives).
+	PDF theme.PDFStyle `json:"pdf"`
 }
 
 type themePitches struct {
@@ -45,7 +47,7 @@ type themePitches struct {
 func valuesOf(th *theme.Theme, bands []string) themeValues {
 	c := th.Colors
 	v := themeValues{
-		Fonts: th.Fonts, Text: th.Text, Belay: theme.Belay{Default: th.BelayDefault()}, Pitches: themePitches{Labels: th.PitchLabels()}, Bands: map[string]themeBandJSON{},
+		Fonts: th.Fonts, Text: th.Text, Belay: theme.Belay{Default: th.BelayDefault()}, Pitches: themePitches{Labels: th.PitchLabels()}, PDF: th.PDF, Bands: map[string]themeBandJSON{},
 		Colors: map[string]string{"text": c.Text, "muted": c.Muted, "background": c.Background, "accent": c.Accent, "badge": c.Badge},
 	}
 	for _, b := range bands {
@@ -112,17 +114,23 @@ func (s *scope) themeState() (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	def, err := theme.Defaults()
+	// valeurs « d'origine » : celles de la base choisie (variante embarquée ou thème par défaut)
+	base := th.Base
+	if theme.IsVariant(t.Theme) {
+		base = t.Theme
+	}
+	def, err := theme.BaseDefaults(base)
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = def.Close() }()
 	tg := theme.Resolve(s.dir, t.Theme)
 	bs := bandSamples(t.System)
 	keys := make([]string, 0, len(bs))
 	for _, b := range bs {
 		keys = append(keys, b.Key)
 	}
-	over := theme.Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}, Pitches: []string{}}
+	over := theme.EmptyOverridden()
 	themeMTime := "0"
 	if tg.Mode == theme.ModeLocal {
 		// surcharges + date du MÊME contenu ; ce doit être le fichier d'où vient le thème
@@ -144,6 +152,13 @@ func (s *scope) themeState() (map[string]any, error) {
 		"bands": bs, "fonts": fontFamilies(th, s.v.key),
 		"limits": map[string]float64{"text_min": model.MinTextScale, "text_max": model.MaxTextScale},
 		"belays": belayChoices(),
+		// base : variante de départ du thème local ; variants : variantes embarquées proposées ;
+		// pdf_limits : bornes et choix de l'allure du PDF
+		"base": base, "variants": theme.Variants(),
+		"pdf_limits": map[string]any{
+			"scale": []float64{theme.MinPDFScale, theme.MaxPDFScale}, "margin": []float64{theme.MinPDFMargin, theme.MaxPDFMargin},
+			"corners": []float64{0, theme.MaxPDFCorners}, "titles": theme.PDFTitleStyles, "footer": theme.PDFFooters,
+		},
 	}, nil
 }
 
