@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/store/mount"
 )
 
 // Plafonds des champs d'un site.
@@ -274,12 +275,12 @@ func CreateSite(topoDir, name, firstSector string, example bool) (slug, sectorRe
 	if _, err := root.Lstat(rel); err == nil {
 		return "", "", fmt.Errorf("un site « %s » existe déjà (%s)", slug, rel)
 	}
-	if err := safefs.WriteFile(root, path.Join(rel, SiteFile), []byte(SiteTemplate(name)), 0o644); err != nil {
+	if err := mount.WriteFile(root, path.Join(rel, SiteFile), []byte(SiteTemplate(name)), 0o644); err != nil {
 		return "", "", err
 	}
 	sr, err := CreateSectorIn(filepath.Join(topoDir, SitesDir, slug), firstSector, example)
 	if err != nil {
-		_ = safefs.RemoveAll(root, rel) // le site que nous venons de créer
+		_ = mount.RemoveAll(root, rel) // le site que nous venons de créer
 		return "", "", err
 	}
 	return slug, path.Join(rel, sr), nil
@@ -309,7 +310,7 @@ func TrashSite(topoDir, slug string) (string, error) {
 	if !st.IsDir() {
 		return "", fmt.Errorf("%s n'est pas un dossier", rel)
 	}
-	if err := safefs.MkdirAll(root, TrashDir, 0o755); err != nil {
+	if err := mount.MkdirAll(root, TrashDir, 0o755); err != nil {
 		return "", err
 	}
 	stamp := time.Now().UTC().Format("20060102-150405")
@@ -324,7 +325,7 @@ func TrashSite(topoDir, slug string) (string, error) {
 		name = fmt.Sprintf("%s-site-%d-%s", stamp, n, slug)
 	}
 	dst := path.Join(TrashDir, name)
-	if err := root.Rename(rel, dst); err != nil {
+	if err := mount.Rename(root, rel, dst); err != nil {
 		return "", err
 	}
 	return dst, nil

@@ -15,7 +15,7 @@ import (
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render/site"
-	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/store/mount"
 )
 
 // Page « Topo » : topo.yaml (titre, dates, cotation, images, crédits, licence,
@@ -537,13 +537,13 @@ func (s *scope) handleTopoUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = root.Close() }()
-	dstRel, err := safefs.Reserve(root, imgDir, stem, up.ext)
+	dstRel, err := mount.Reserve(root, imgDir, stem, up.ext)
 	if err != nil {
 		apiError(w, 500, "%v", err)
 		return
 	}
-	if err := safefs.WriteFile(root, dstRel, up.data, 0o644); err != nil {
-		_ = root.Remove(dstRel)
+	if err := mount.WriteFile(root, dstRel, up.data, 0o644); err != nil {
+		_ = mount.Remove(root, dstRel)
 		apiError(w, 500, "%v", err)
 		return
 	}

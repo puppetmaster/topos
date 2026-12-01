@@ -23,7 +23,7 @@ import (
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
-	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/store/mount"
 	"github.com/puppetmaster/topos/internal/theme"
 )
 
@@ -1065,13 +1065,13 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = root.Close() }() // aucune écriture en attente
 	// Le nom est réservé par création exclusive (O_EXCL) : jamais deux fois le même.
-	dstRel, err := safefs.Reserve(root, subdir, stem, ext)
+	dstRel, err := mount.Reserve(root, subdir, stem, ext)
 	if err != nil {
 		apiError(w, 500, "%v", err)
 		return
 	}
-	if err := safefs.WriteFile(root, dstRel, data, 0o644); err != nil {
-		_ = root.Remove(dstRel) // le nom réservé n'a plus d'objet
+	if err := mount.WriteFile(root, dstRel, data, 0o644); err != nil {
+		_ = mount.Remove(root, dstRel) // le nom réservé n'a plus d'objet
 		apiError(w, 500, "%v", err)
 		return
 	}
@@ -1079,7 +1079,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	if isIll {
 		rel, err := filepath.Rel(filepath.Dir(sec.Path), dst)
 		if err != nil {
-			_ = root.Remove(dstRel)
+			_ = mount.Remove(root, dstRel)
 			apiError(w, 500, "%v", err)
 			return
 		}
@@ -1093,7 +1093,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 			newMT, err = model.ReplacePhotoFile(sec.Path, replaceID, filepath.ToSlash(rel), mtime)
 		}
 		if err != nil {
-			_ = root.Remove(dstRel)
+			_ = mount.Remove(root, dstRel)
 			apiWriteError(w, err, "rechargez le secteur")
 			return
 		}
@@ -1129,7 +1129,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	newMT, err := model.AddPhoto(sec.Path, model.Photo{ID: id, File: filepath.ToSlash(rel), Caption: strings.TrimSpace(r.FormValue("caption"))}, mtime)
 	if err != nil {
-		_ = root.Remove(dstRel)
+		_ = mount.Remove(root, dstRel)
 		apiWriteError(w, err, "rechargez le secteur")
 		return
 	}

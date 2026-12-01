@@ -134,6 +134,73 @@ func Run(t *testing.T, fresh func(t *testing.T) (s store.Store, mkdir func(dir s
 		}
 	})
 
+	t.Run("dossiers : création, renommage, suppression", func(t *testing.T) {
+		s, _ := fresh(t)
+		if err := s.Mkdir(ctx, "sites/a/sectors"); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Mkdir(ctx, "sites/a/sectors"); err != nil {
+			t.Errorf("Mkdir d'un existant : %v", err)
+		}
+		if es, err := s.List(ctx, "sites/a/sectors"); err != nil || len(es) != 0 {
+			t.Errorf("dossier vide : %v %v", es, err)
+		}
+		if _, err := s.Write(ctx, "sites/a/site.yaml", []byte("name: A\n"), store.Absent); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Write(ctx, "sites/a/sectors/01.yaml", []byte("name: S\n"), store.Absent); err != nil {
+			t.Fatal(err)
+		}
+		// document
+		if err := s.Mkdir(ctx, ".trash"); err != nil {
+			t.Fatal(err)
+		}
+		_, v0, _ := s.Read(ctx, "sites/a/sectors/01.yaml")
+		if err := s.Rename(ctx, "sites/a/sectors/01.yaml", ".trash/01.yaml"); err != nil {
+			t.Fatalf("renommage d'un document : %v", err)
+		}
+		if b, v, err := s.Read(ctx, ".trash/01.yaml"); err != nil || string(b) != "name: S\n" || v != v0 {
+			t.Errorf("document déplacé : %q version %q (avant %q) %v", b, v, v0, err)
+		}
+		if _, _, err := s.Read(ctx, "sites/a/sectors/01.yaml"); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("ancien chemin : %v", err)
+		}
+		if es, err := s.List(ctx, "sites/a/sectors"); err != nil || len(es) != 0 {
+			t.Errorf("dossier vidé par le déplacement : %v %v", es, err)
+		}
+		// dossier
+		if err := s.Rename(ctx, "sites/a", ".trash/a"); err != nil {
+			t.Fatalf("renommage d'un dossier : %v", err)
+		}
+		if b, _, err := s.Read(ctx, ".trash/a/site.yaml"); err != nil || string(b) != "name: A\n" {
+			t.Errorf("dossier déplacé : %q %v", b, err)
+		}
+		if es, err := s.List(ctx, ".trash/a"); err != nil || len(es) != 2 {
+			t.Errorf("contenu du dossier déplacé : %v %v", es, err)
+		}
+		if _, err := s.List(ctx, "sites/a"); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("ancien dossier : %v", err)
+		}
+		if err := s.Rename(ctx, "nulle-part", "x"); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("renommage d'un absent : %v", err)
+		}
+		if err := s.Rename(ctx, ".trash/a", ".trash/01.yaml"); !errors.Is(err, store.ErrExists) {
+			t.Errorf("renommage sur un existant : %v", err)
+		}
+		if err := s.RemoveAll(ctx, ".trash/a"); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := s.Read(ctx, ".trash/a/site.yaml"); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("après RemoveAll : %v", err)
+		}
+		if err := s.RemoveAll(ctx, ".trash/a"); err != nil {
+			t.Errorf("RemoveAll d'un absent : %v", err)
+		}
+		if err := s.Rename(ctx, "../x", "y"); !errors.Is(err, store.ErrBadPath) {
+			t.Errorf("renommage hors de l'espace : %v", err)
+		}
+	})
+
 	t.Run("chemins refusés", func(t *testing.T) {
 		s, _ := fresh(t)
 		for _, p := range []string{"", "/etc/passwd", "../x.yaml", "a/../../x", "a//b", "./a", "a\\b", "a\x00b", "a/\x01"} {
