@@ -5,6 +5,7 @@
 #   task ci           tout ce que doit passer une PR
 #   task topo:serve   éditeur + pages web sur l'exemple (TOPO=… : un topo, une bibliothèque, ou <biblio>/topos/x)
 #   task host:dev     service hébergé topo-host prêt à l'emploi (Docker : PostgreSQL + S3, comptes d'essai)
+#   task docker:dev   le même, tout en conteneurs, reconstruit à chaque modification (compose.yaml)
 #   task release VERSION=v0.1.0
 #
 version: "3"
@@ -44,6 +45,9 @@ vars:
   HOST_CACHE: build/topo-host
   # mot de passe des comptes d'essai (base locale seulement, jamais en production)
   HOST_PASSWORD: topo-dev-motdepasse
+  # Images Docker (Dockerfile ; publication : .github/workflows/docker.yml, ou task docker:publish)
+  IMAGE_REGISTRY: ghcr.io/puppetmaster
+  IMAGE_PLATFORMS: linux/amd64,linux/arm64
 
 # Toute valeur fournie par l'utilisateur passe par l'environnement et se lit en
 # "$TK_…" (entre guillemets) dans les commandes : jamais de {{.VAR}} interpolé dans
@@ -59,6 +63,9 @@ env:
   TK_HOST_ADDR: "{{.HOST_ADDR}}"
   TK_HOST_CACHE: "{{.HOST_CACHE}}"
   TK_HOST_PASSWORD: "{{.HOST_PASSWORD}}"
+  TK_IMAGE_REGISTRY: "{{.IMAGE_REGISTRY}}"
+  TK_IMAGE_PLATFORMS: "{{.IMAGE_PLATFORMS}}"
+  TK_VERSION: "{{.VERSION}}"
 
 tasks:
   default:
@@ -147,7 +154,7 @@ tasks:
     cmds:
       - docker rm -f topo-pg-test topo-s3-test >/dev/null 2>&1 || true
       - docker run -d --rm --name topo-pg-test -e POSTGRES_PASSWORD=topo -e POSTGRES_USER=topo -e POSTGRES_DB=topo -p 127.0.0.1:55432:5432 postgres:17-alpine
-      - docker run -d --rm --name topo-s3-test -p 127.0.0.1:58333:8333 chrislusf/seaweedfs server -s3
+      - docker run -d --rm --name topo-s3-test -p 127.0.0.1:58333:8333 chrislusf/seaweedfs:4.56 server -s3
       - defer: docker stop topo-pg-test topo-s3-test >/dev/null
       - for i in $(seq 1 60); do docker exec topo-pg-test pg_isready -U topo -q && curl -s -o /dev/null http://127.0.0.1:58333/ && break; sleep 1; done
       - go test -race ./internal/store/... ./internal/auth/ ./internal/hosting/ ./cmd/topo-host/ {{.CLI_ARGS}}
@@ -157,22 +164,12 @@ tasks:
   # service, propriétaire), editeur@exemple.org, lecteur@exemple.org ; mot de passe HOST_PASSWORD.
 
   host:up:
-    desc: Démarre PostgreSQL et S3 de développement (Docker, données gardées)
+    desc: Démarre PostgreSQL et S3 de développement (services db et s3 de compose.yaml, données gardées)
     silent: true
     cmds:
+      - docker compose up -d --wait db s3
       - |
-        start() { # nom, puis arguments de docker run
-          n=$1; shift
-          if [ "$(docker inspect -f '{{"{{"}}.State.Running{{"}}"}}' "$n" 2>/dev/null)" = true ]; then return; fi
-          docker start "$n" >/dev/null 2>&1 || docker run -d --name "$n" "$@" >/dev/null
-        }
-        start topo-dev-pg -e POSTGRES_PASSWORD=topo -e POSTGRES_USER=topo -e POSTGRES_DB=topo \
-          -p 127.0.0.1:{{.HOST_DB_PORT}}:5432 -v topo-dev-pg:/var/lib/postgresql/data postgres:17-alpine
-        start topo-dev-s3 -p 127.0.0.1:{{.HOST_S3_PORT}}:8333 -v topo-dev-s3:/data chrislusf/seaweedfs server -s3 -dir=/data
-        for i in $(seq 1 60); do
-          docker exec topo-dev-pg pg_isready -U topo -q 2>/dev/null && curl -s -o /dev/null http://127.0.0.1:{{.HOST_S3_PORT}}/ && break
-          sleep 1
-        done
+        for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:{{.HOST_S3_PORT}}/ && break; sleep 1; done
         echo "PostgreSQL : 127.0.0.1:{{.HOST_DB_PORT}} · S3 : http://127.0.0.1:{{.HOST_S3_PORT}}"
 
   host:seed:
@@ -253,20 +250,50 @@ tasks:
     desc: Console psql de la base de développement
     interactive: true
     cmds:
-      - docker exec -it topo-dev-pg psql -U topo topo
+      - docker compose exec db psql -U topo topo
 
   host:down:
-    desc: Arrête les conteneurs de développement (données gardées)
+    desc: Arrête l'environnement de développement (conteneurs ; données gardées)
     cmds:
-      - docker stop topo-dev-pg topo-dev-s3 >/dev/null 2>&1 || true
+      - docker compose --profile worker down
 
   host:reset:
-    desc: Efface tout le service de développement (conteneurs, données, miroirs)
+    desc: Efface tout l'environnement de développement (conteneurs, base, S3, miroirs)
     prompt: Effacer la base, le stockage S3 et les miroirs de développement ?
     cmds:
-      - docker rm -f topo-dev-pg topo-dev-s3 >/dev/null 2>&1 || true
-      - docker volume rm topo-dev-pg topo-dev-s3 >/dev/null 2>&1 || true
+      - docker compose --profile worker down -v
       - rm -rf "$TK_HOST_CACHE" "$TK_HOST_CACHE-2" "$TK_HOST_CACHE-worker"
+
+  # ───────────────────────────── Images Docker ─────────────────────────────
+
+  docker:build:
+    desc: Construit les images topo:dev et topo-host:dev (architecture de la machine)
+    cmds:
+      - docker buildx build --load --target topo --build-arg VERSION="$TK_VERSION" -t topo:dev .
+      - docker buildx build --load --target topo-host --build-arg VERSION="$TK_VERSION" -t topo-host:dev .
+      - docker run --rm topo-host:dev version
+
+  docker:dev:
+    desc: "Service hébergé tout en conteneurs, reconstruit à chaque modification (http://topos.localhost:8080)"
+    interactive: true
+    cmds:
+      - docker compose up --build --watch {{.CLI_ARGS}}
+
+  docker:logs:
+    desc: Journaux de l'environnement de développement en conteneurs
+    interactive: true
+    cmds:
+      - docker compose logs -f --tail 100 {{.CLI_ARGS}}
+
+  docker:publish:
+    desc: "Construit et pousse les images multi-architectures (IMAGE_REGISTRY, défaut ghcr.io/puppetmaster ; connexion préalable : docker login)"
+    prompt: Pousser les images topo et topo-host {{.VERSION}} vers {{.IMAGE_REGISTRY}} ?
+    cmds:
+      - |
+        for t in topo topo-host; do
+          docker buildx build --platform "$TK_IMAGE_PLATFORMS" --target "$t" --build-arg VERSION="$TK_VERSION" \
+            -t "$TK_IMAGE_REGISTRY/$t:$TK_VERSION" --provenance=mode=max --sbom=true --push .
+        done
 
   cover:
     desc: Couverture de tests (rapport HTML dans coverage.html)

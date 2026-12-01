@@ -1,0 +1,103 @@
+# Environnement de développement du service hébergé, tout en conteneurs :
+#   docker compose up --build --watch     (ou : task docker:dev)
+# Le service est reconstruit et relancé à chaque modification du code Go, des gabarits
+# ou de l'éditeur. Base, stockage S3 et comptes d'essai sont prêts au premier lancement.
+#   http://topos.localhost:8080                  comptes, recherche, administration
+#   http://demo.topos.localhost:8080             l'espace d'essai (éditeur)
+#   comptes : admin@exemple.org (administrateur), editeur@exemple.org, lecteur@exemple.org
+#   mot de passe : topo-dev-motdepasse (base locale seulement)
+# Les tâches host:* (topo-host lancé hors conteneur, `go run`) utilisent la même base et
+# le même S3 (services db et s3). Production : deploy/production/.
+name: topo-dev
+
+x-host-env: &host-env
+  TOPO_HOST_DB: postgres://topo:topo@db:5432/topo
+  TOPO_HOST_S3: http://s3:8333
+  TOPO_HOST_URL: http://topos.localhost:8080
+  TOPO_HOST_METRICS_TOKEN: topo-dev-metriques
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: topo
+      POSTGRES_PASSWORD: topo
+      POSTGRES_DB: topo
+    volumes:
+      - db:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:55433:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "topo", "-q"]
+      interval: 2s
+      retries: 30
+
+  s3:
+    image: chrislusf/seaweedfs:4.56
+    command: server -s3 -dir=/data
+    volumes:
+      - s3:/data
+    ports:
+      - "127.0.0.1:58334:8333"
+
+  # schéma, espace « demo » et comptes d'essai (relancé à chaque démarrage : rien n'est cassé)
+  init:
+    image: topo-host:dev
+    build:
+      context: .
+      target: topo-host
+    entrypoint: ["/bin/sh", "/init.sh"]
+    environment:
+      <<: *host-env
+      TOPO_DEV_SPACE: demo
+      TOPO_DEV_PASSWORD: topo-dev-motdepasse
+    volumes:
+      - ./deploy/dev/init.sh:/init.sh:ro
+      - ./examples/demo:/demo:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      s3:
+        condition: service_started
+    restart: "no"
+
+  host:
+    image: topo-host:dev
+    build:
+      context: .
+      target: topo-host
+    environment: *host-env
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - cache:/cache
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        - { action: rebuild, path: ./cmd }
+        - { action: rebuild, path: ./internal }
+        - { action: rebuild, path: ./themes }
+        - { action: rebuild, path: ./go.mod }
+
+  # worker de publication à part (comme sur une autre machine) : docker compose --profile worker up
+  worker:
+    image: topo-host:dev
+    build:
+      context: .
+      target: topo-host
+    command: ["worker", "--cache", "/cache", "--workers", "2"]
+    environment: *host-env
+    volumes:
+      - worker-cache:/cache
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    profiles: [worker]
+
+volumes:
+  db:
+  s3:
+  cache:
+  worker-cache:

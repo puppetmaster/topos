@@ -39,6 +39,25 @@ jobs:
         with:
           version: v2.15.0
 
+  # Images Docker (Dockerfile) : construites à chaque poussée (amd64, sans publication),
+  # puis lancées une fois ; la publication est dans docker.yml.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Construire topo et topo-host
+        run: |
+          docker buildx build --load --target topo -t topo:ci .
+          docker buildx build --load --target topo-host -t topo-host:ci .
+      - name: Essai des images
+        run: |
+          docker run --rm topo-host:ci version
+          docker run --rm -v "$PWD/examples/demo:/topo:ro" topo:ci check /topo
+          out=$(mktemp -d) && chmod 777 "$out"
+          docker run --rm -v "$PWD/examples/demo:/topo:ro" -v "$out:/out" topo:ci build /topo -o /out
+          test -s "$out"/pdf/*.pdf
+
   # Application de bureau (desktop/, module à part : Wails, cgo, GTK 4 et WebKitGTK 6) :
   # compilée et testée sous Linux ; vet et vulnérabilités de ses dépendances.
   desktop:
