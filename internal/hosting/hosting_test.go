@@ -128,6 +128,14 @@ func TestService(t *testing.T) {
 	if w := anon.do("GET", "ailleurs.example", "/", nil); w.Code != 404 {
 		t.Errorf("hôte inconnu : %d", w.Code)
 	}
+	for _, lo := range []string{"localhost:8080", "127.0.0.1:8080", "[::1]:8080"} {
+		if w := anon.do("GET", lo, "/edit?x=1", nil); w.Code != 302 || w.Header().Get("Location") != "https://"+base+"/edit?x=1" {
+			t.Errorf("%s : %d %s", lo, w.Code, w.Header().Get("Location"))
+		}
+	}
+	if w := anon.do("POST", "localhost:8080", "/", url.Values{}); w.Code != 404 {
+		t.Errorf("POST localhost : %d", w.Code)
+	}
 	if w := anon.do("GET", "x."+slug+"."+base, "/", nil); w.Code != 404 {
 		t.Errorf("sous-sous-domaine : %d", w.Code)
 	}
