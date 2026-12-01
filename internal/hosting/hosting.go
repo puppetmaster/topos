@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -152,6 +153,19 @@ func (h *Host) route(host string) (slug string, pages, ok bool) {
 	return sub, false, true
 }
 
+// isLoopback : hôte local sans nom de service (localhost, 127.0.0.1, [::1], port compris).
+func isLoopback(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.Trim(host, "[]")
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
 // ServeHTTP aiguille par hôte.
 func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path { // quel que soit l'hôte : appelés par le conteneur et par le frontal (Caddy)
@@ -170,6 +184,11 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		if ws, topo, ok := h.domainSite(r.Context(), r.Host); ok { // domaine propre d'un topo
 			h.serveSite(w, r, ws, topo, strings.TrimPrefix(r.URL.Path, "/"))
+			return
+		}
+		if isLoopback(r.Host) && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			// http://localhost:8080 en développement : vers l'adresse du service
+			http.Redirect(w, r, h.origin("")+r.URL.RequestURI(), http.StatusFound)
 			return
 		}
 		http.Error(w, "hôte inconnu", http.StatusNotFound)
