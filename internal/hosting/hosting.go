@@ -23,10 +23,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	"github.com/puppetmaster/topos/internal/auth"
 	"github.com/puppetmaster/topos/internal/editor"
+	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/store/blob"
 	"github.com/puppetmaster/topos/internal/store/mirror"
 	"github.com/puppetmaster/topos/internal/store/mount"
@@ -41,6 +44,9 @@ type Config struct {
 	BaseURL string
 	// CacheDir : dossier des miroirs (un sous-dossier par espace).
 	CacheDir string
+	// SitesURL : adresse des sites publiés (« https://sites.topos.example ») ; vide : ceux-ci
+	// sont servis sur BaseURL/<espace>/<topo>/ dans un bac à sable (même origine que les comptes).
+	SitesURL string
 	// Mailer : envoi des invitations et des liens de mot de passe ; nil : liens affichés.
 	Mailer  Mailer
 	Version string
@@ -49,11 +55,15 @@ type Config struct {
 
 // Host : le service.
 type Host struct {
-	cfg    Config
-	auth   *auth.Service
-	base   *url.URL
-	ctx    context.Context
-	cancel context.CancelFunc
+	cfg      Config
+	auth     *auth.Service
+	base     *url.URL
+	sites    *url.URL // nil : sites sur la base
+	jobs     *river.Client[pgx.Tx]
+	stopJobs func()
+	images   *imgproc.Cache
+	ctx      context.Context
+	cancel   context.CancelFunc
 
 	mu  sync.Mutex
 	wss map[string]*space // par slug
@@ -82,8 +92,20 @@ func New(ctx context.Context, cfg Config) (*Host, error) {
 	if cfg.Logf == nil {
 		cfg.Logf = func(string, ...any) {}
 	}
+	if cfg.Blobs == nil {
+		cfg.Blobs = pgstore.NewBlobs(cfg.Pool) // sans stockage objet : binaires et sites en base
+	}
+	var sites *url.URL
+	if cfg.SitesURL != "" {
+		s, err := url.Parse(strings.TrimRight(cfg.SitesURL, "/"))
+		if err != nil || (s.Scheme != "http" && s.Scheme != "https") || s.Host == "" || s.Path != "" || s.Host == u.Host {
+			return nil, errors.New("adresse des sites invalide (https://domaine, distinct de l'adresse du service)")
+		}
+		sites = s
+	}
 	c, cancel := context.WithCancel(ctx)
-	return &Host{cfg: cfg, auth: auth.New(cfg.Pool), base: u, ctx: c, cancel: cancel, wss: map[string]*space{}}, nil
+	return &Host{cfg: cfg, auth: auth.New(cfg.Pool), base: u, sites: sites, ctx: c, cancel: cancel, wss: map[string]*space{},
+		images: &imgproc.Cache{Dir: filepath.Join(cfg.CacheDir, "images")}}, nil
 }
 
 // Auth : le service des comptes.
@@ -91,6 +113,9 @@ func (h *Host) Auth() *auth.Service { return h.auth }
 
 // Close arrête les éditeurs ouverts.
 func (h *Host) Close() {
+	if h.stopJobs != nil {
+		h.stopJobs()
+	}
 	h.cancel()
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -99,6 +124,7 @@ func (h *Host) Close() {
 		s.unmount()
 	}
 	h.wss = map[string]*space{}
+	_ = h.images.Close()
 }
 
 // origin : origine publique d'un hôte du service (sous-domaine sub de la base, ou la base).
@@ -126,8 +152,16 @@ func (h *Host) route(host string) (slug string, pages, ok bool) {
 
 // ServeHTTP aiguille par hôte.
 func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h.sites != nil && r.Host == h.sites.Host {
+		h.servePublishedPath(w, r) // sites publiés, sur leur propre origine
+		return
+	}
 	slug, pages, ok := h.route(r.Host)
 	if !ok {
+		if ws, topo, ok := h.domainSite(r.Context(), r.Host); ok { // domaine propre d'un topo
+			h.serveSite(w, r, ws, topo, strings.TrimPrefix(r.URL.Path, "/"))
+			return
+		}
 		http.Error(w, "hôte inconnu", http.StatusNotFound)
 		return
 	}
@@ -236,7 +270,7 @@ func (h *Host) space(slug string) (*space, error) {
 	sp := &space{id: st.ID(), slug: slug, name: name, mirror: m, unmount: unmount, bus: &presenceBus{pool: h.cfg.Pool, ws: st.ID()}}
 	ed, err := editor.Start(h.ctx, editor.Options{
 		Dir: m.Dir, Version: "host-" + h.cfg.Version, BuildQuiet: 5 * time.Second, AutoVersion: -1,
-		Authorizer: authorizer{}, Logf: h.cfg.Logf, Identify: identify, Presence: sp.bus,
+		Authorizer: authorizer{}, Logf: h.cfg.Logf, Identify: identify, Presence: sp.bus, Publisher: publisher{h},
 		Hosted: &editor.Hosted{EditorOrigin: h.origin(slug), PreviewOrigin: h.origin(slug + "--pages"),
 			Home: h.origin("") + "/", Members: h.origin(slug) + "/_membres"},
 	})

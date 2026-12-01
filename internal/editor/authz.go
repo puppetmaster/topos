@@ -170,6 +170,7 @@ func classify(pattern string) Action {
 func hostedOff(pattern string) bool {
 	p := pattern[strings.IndexByte(pattern, ' ')+1:]
 	return strings.HasPrefix(p, "/api/history/") || p == "/api/library/convert" || strings.HasSuffix(p, "/migrate") ||
+		strings.HasSuffix(p, "/publish/config") || // réglages Git : la publication passe par le service
 		strings.HasPrefix(p, "/api/desktop/")
 }
 

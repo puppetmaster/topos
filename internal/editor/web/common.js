@@ -314,7 +314,7 @@ function previewMenu(o, web) {
     o.pv ? { label: PV.isOpen() ? 'Masquer l\'aperçu PDF' : 'Aperçu PDF à côté de la page', note: 'raccourci : P', onclick: () => PV.toggle() } : null,
     web == null ? null : { label: 'Voir la page web', note: 'dans un nouvel onglet', onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
     fullPDFAvailable() ? { label: 'PDF complet', note: topo.pdf ? 'toutes les pages' : 'construit à la demande', onclick: () => fullPDF() } : null,
-    CTX.topo ? { label: 'Publier le site…', note: 'GitHub Pages', onclick: () => publishDialog() } : null,
+    CTX.topo ? { label: 'Publier le site…', note: WS && WS.hosted ? 'en ligne' : 'GitHub Pages', onclick: () => publishDialog() } : null,
     ...(o.previewItems ? ['-', ...o.previewItems()] : []),
   ].filter(Boolean);
   if (!items().length) return null;
