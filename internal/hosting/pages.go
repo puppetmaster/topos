@@ -20,6 +20,9 @@ var styleCSS []byte
 // Pages du service (HTML rendu côté serveur, sans JavaScript).
 var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 	"label": func(r auth.Role) string { return r.Label() },
+	"kind": func(k string) string {
+		return map[string]string{"topo": "topo", "site": "site", "sector": "secteur"}[k]
+	},
 	"scope": func(g auth.Grant) string {
 		switch g.ScopeKind {
 		case auth.ScopeTopo:
@@ -47,7 +50,18 @@ var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 <p><a href="{{.Base}}/mot-de-passe-oublie">Mot de passe oublié ?</a></p>
 <p class="muted">Pas de compte ? Les comptes sont créés sur invitation d'un membre d'un espace.</p>{{end}}
 
-{{define "home"}}{{if .Spaces}}<ul class="cards">{{range .Spaces}}<li><a href="{{.URL}}"><strong>{{.Name}}</strong></a>
+{{define "searchform"}}<form method="get" action="{{.Base}}/recherche" class="row search" role="search">
+<label>Chercher une voie, un secteur, un site<input type="search" name="q" value="{{.Q}}" maxlength="200" placeholder="nom, cotation (6a)…"></label>
+<button>Rechercher</button></form>{{end}}
+
+{{define "search"}}{{template "searchform" .}}
+{{if .Searched}}{{if .Hits}}<ul class="cards">{{range .Hits}}<li>
+<span class="muted">{{.SpaceName}} · {{kind .Kind}}</span>
+{{if .URL}}<a href="{{.URL}}"><strong>{{.Title}}</strong></a>{{else}}<strong>{{.Title}}</strong>{{end}}
+{{if .Routes}}<span>{{$u := .URL}}{{range $i, $r := .Routes}}{{if $i}} · {{end}}{{if $u}}<a href="{{$u}}#voie-{{$r.Num}}">{{$r.Num}}. {{$r.Name}}</a>{{else}}{{$r.Num}}. {{$r.Name}}{{end}} <span class="muted">{{$r.Grade}}</span>{{end}}</span>{{end}}
+</li>{{end}}</ul>{{else}}<p>Aucun résultat pour « {{.Q}} ».</p>{{end}}{{end}}{{end}}
+
+{{define "home"}}{{template "searchform" .}}{{if .Spaces}}<ul class="cards">{{range .Spaces}}<li><a href="{{.URL}}"><strong>{{.Name}}</strong></a>
 <span class="muted">{{range $i, $g := .Grants}}{{if $i}}, {{end}}{{label $g.Role}} ({{scope $g}}){{end}}</span>
 {{if .Manage}}<a class="small" href="{{.URL}}/_membres">Membres</a>{{end}}</li>{{end}}</ul>
 {{else}}<p>Vous n'êtes membre d'aucun espace pour l'instant.</p>{{end}}{{end}}
@@ -92,6 +106,7 @@ const (
 	tplForgot  = "forgot"
 	tplMessage = "message"
 	tplMembers = "members"
+	tplSearch  = "search"
 )
 
 // page rend une page du service.
@@ -156,6 +171,8 @@ func (h *Host) accounts(w http.ResponseWriter, r *http.Request) {
 		h.home(w, r)
 	case "/connexion":
 		h.login(w, r)
+	case "/recherche":
+		h.search(w, r)
 	case "/deconnexion":
 		if r.Method != http.MethodPost {
 			http.Error(w, "méthode", http.StatusMethodNotAllowed)

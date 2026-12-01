@@ -544,7 +544,7 @@ func (s *scope) handleTopoUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := mount.WriteFile(root, dstRel, up.data, 0o644); err != nil {
 		_ = mount.Remove(root, dstRel)
-		apiError(w, 500, "%v", err)
+		apiWriteError(w, err, "")
 		return
 	}
 	u := s.mediaURL(filepath.Join(base, filepath.FromSlash(dstRel)))
