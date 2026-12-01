@@ -303,7 +303,8 @@ commit. Migrations : goose. Requêtes : sqlc.
 ## 9. Sécurité propre au multi-utilisateur
 
 - **Thèmes** : un thème est du code (gabarits HTML, JS, Typst). En hébergé, seul le thème embarqué est autorisé, avec
-  les surcharges de la page Apparence (couleurs, polices du thème, tailles). Les fichiers de thème personnalisés sont
+  les surcharges de la page Apparence (couleurs, polices du thème, tailles) : la publication refuse un topo qui
+  déclare un thème (`BuildOptions.EmbeddedThemeOnly`). Les fichiers de thème personnalisés sont
   refusés (en local, un thème hors du dossier du topo l'est déjà sans `--allow-external-theme`).
 - **Typst** : dans des workers sans réseau (déjà le cas), avec délai, mémoire et CPU limités (cgroups ou conteneur).
   Même règle pour l'aperçu.
@@ -351,7 +352,15 @@ Chaque étape se termine avec la suite de tests actuelle au vert et `topo` incha
    bannière de conflit habituelle. Présence (hébergé : `Options.Identify`) : badge « Marie est aussi sur cette page »
    dans l'en-tête ; entre instances par `Options.Presence` (`NOTIFY topo_presence`, rappel toutes les 30 s, oubli
    après 70 s, un nouvel arrivant demande l'état des autres). Le sondage reste en secours.
-5. **Tâches River, publication S3 + Caddy**, domaines personnalisés.
+5. **Tâches River, publication, domaines propres.** *Fait* (décisions du 2026-12-01 : sites sur
+   `domaine/<espace>/<topo>/`, River tout de suite) : « Publier le site » de l'éditeur hébergé met une tâche
+   `topo_publish` dans la file River (PostgreSQL ; une seule en attente ou en cours par topo). Un worker
+   (`topo-host serve --workers n`, ou `topo-host worker` sur une autre machine) copie l'espace, construit le site et
+   le PDF (`editor.BuildSite`, thème intégré seulement), range les fichiers dans le stockage objet par empreinte et
+   remplace d'un coup la liste des fichiers en ligne (`published_files`). État dans `publications` (affiché par
+   l'éditeur). Sites servis sur `TOPO_HOST_URL/<espace>/<topo>/` (ou `TOPO_HOST_SITES_URL`, origine séparée,
+   recommandée en production) et sur les domaines propres (`topo-host domain add`) ; `GET /tls/permis?domain=` pour
+   le TLS à la demande de Caddy. Sans S3, binaires et sites en base (`blob_data`).
 6. Recherche transverse (projection `meta`), quotas, page d'administration, exploitation (métriques, sauvegardes).
 
 ## Essayer topo-host
@@ -372,7 +381,36 @@ L'espace s'ouvre sur `http://vigie.topos.localhost:8080`, son aperçu sur `http:
 `*.topos.example`, et Caddy devant `topo-host serve` (TLS, certificat joker). `export` écrit un espace dans un dossier
 que `topo serve` ouvre tel quel.
 
-Reste à faire : constructions en tâches de fond et publication (étape 5).
+Production, avec Caddy devant `topo-host serve --addr 127.0.0.1:8080` :
+
+```caddyfile
+{
+	on_demand_tls {
+		ask http://127.0.0.1:8080/tls/permis
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy 127.0.0.1:8080 {
+		header_up Host {host}
+		flush_interval -1   # flux d'événements de l'éditeur (SSE)
+	}
+}
+```
+
+`/tls/permis` n'accorde un certificat qu'à l'adresse du service, à ses espaces (`<espace>.` et
+`<espace>--pages.`), à l'adresse des sites et aux domaines propres déclarés. DNS : `topos.example` et
+`*.topos.example` vers le frontal ; un domaine propre (CNAME) vers `topos.example`.
+
+Sécurité des sites publiés : ils ne sont construits qu'avec le thème intégré, et chaque page garde sa propre
+politique (scripts du site seulement, aucun script en ligne). Servis sur `TOPO_HOST_URL/<espace>/<topo>/`, ils
+partagent pourtant l'origine des pages de comptes : en production, donnez-leur une origine à eux
+(`TOPO_HOST_SITES_URL=https://sites.topos.example`).
+
+
 
 ## 12. Logiciels retenus (tous libres)
 

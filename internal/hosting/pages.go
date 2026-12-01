@@ -119,6 +119,7 @@ func (h *Host) page(w http.ResponseWriter, r *http.Request, code int, title, bod
 	hd.Set("Content-Security-Policy", "default-src 'none'; style-src "+h.origin("")+"; img-src 'self'; form-action 'self' "+h.origin("")+" "+h.base.Scheme+"://*."+h.base.Host+"; frame-ancestors 'none'; base-uri 'none'")
 	hd.Set("X-Content-Type-Options", "nosniff")
 	hd.Set("Referrer-Policy", "same-origin") // les envois de formulaire portent alors leur Origin
+	hd.Set("X-Frame-Options", "DENY")
 	w.WriteHeader(code)
 	_ = t.ExecuteTemplate(w, "layout", data)
 }
@@ -171,7 +172,18 @@ func (h *Host) accounts(w http.ResponseWriter, r *http.Request) {
 		h.reset(w, r)
 	case "/mot-de-passe-oublie":
 		h.forgot(w, r)
+	case "/tls/permis":
+		// Caddy, avant de demander un certificat (on_demand_tls ask) : 200 = autorisé
+		if h.tlsAllowed(r.Context(), r.URL.Query().Get("domain")) {
+			w.WriteHeader(http.StatusOK)
+		} else {
+			http.Error(w, "domaine inconnu", http.StatusNotFound)
+		}
 	default:
+		if h.sites == nil {
+			h.servePublishedPath(w, r) // /<espace>/<topo>/… : sites publiés
+			return
+		}
 		http.NotFound(w, r)
 	}
 }
