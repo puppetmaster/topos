@@ -3,6 +3,7 @@ package editor
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/pages"
 	"github.com/puppetmaster/topos/internal/render"
@@ -90,6 +92,10 @@ func (s *scope) publishInfo() (map[string]any, error) {
 }
 
 func (s *scope) handlePublishGet(w http.ResponseWriter, r *http.Request) {
+	if s.opts.Publisher != nil {
+		s.hostedPublishGet(w, r)
+		return
+	}
 	m, err := s.publishInfo()
 	if err != nil {
 		s.failLoad(w, err)
@@ -135,6 +141,10 @@ func (s *scope) handlePublishConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *scope) handlePublish(w http.ResponseWriter, r *http.Request) {
+	if s.opts.Publisher != nil {
+		s.hostedPublish(w, r)
+		return
+	}
 	if s.provisional(w) {
 		return
 	}
@@ -205,40 +215,79 @@ func (s *scope) runPublish(ctx context.Context, key string, cfg model.Publish) {
 
 func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step func(string)) (pages.Result, error) {
 	var res pages.Result
-	// topo et thème chargés à neuf, à part de la vue : une construction de plusieurs
-	// minutes ne bloque pas l'édition (comme `topo build`)
-	t, err := model.Load(s.dir)
+	out, cleanup, err := BuildSite(ctx, BuildOptions{Dir: s.dir, PDF: cfg.PDF, Cache: s.cache, TmpDir: s.cacheDir,
+		TypstTimeout: s.opts.TypstTimeout, AllowExternalTheme: s.opts.AllowExternalTheme, Step: step})
 	if err != nil {
 		return res, err
 	}
-	th, err := theme.Load(t.Dir, t.Theme, s.opts.AllowExternalTheme)
+	defer cleanup()
+	step("Envoi vers le dépôt")
+	msg := "Publication du topo"
+	if v := s.opts.Version; v != "" {
+		msg += " (topo " + v + ")"
+	}
+	return pages.Publish(ctx, out, pages.Options{URL: cfg.Git, Branch: cfg.BranchName(), Message: msg, WorkDir: s.cacheDir})
+}
+
+// BuildOptions : construction du site d'un topo pour le publier.
+type BuildOptions struct {
+	Dir                string // dossier du topo
+	PDF                bool   // joindre le PDF (et celui de chaque site)
+	Cache              *imgproc.Cache
+	TmpDir             string // dossier des constructions (le site y est construit puis supprimé par cleanup)
+	TypstTimeout       time.Duration
+	AllowExternalTheme bool
+	Step               func(string) // étape en cours (texte), peut être nil
+	// EmbeddedThemeOnly : refuser un thème de topo (service hébergé : un thème est du code,
+	// seul le thème embarqué, réglé par la page Apparence, est autorisé).
+	EmbeddedThemeOnly bool
+}
+
+// BuildSite construit à neuf le site du topo (comme topo build --site --pdf) dans un
+// dossier temporaire et renvoie le dossier du site ; cleanup supprime le tout. Le topo
+// et le thème sont chargés à part : une construction longue ne bloque pas l'édition.
+// Publication Git (topo serve) et service hébergé (topo-host) l'utilisent.
+func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup func(), err error) {
+	step := o.Step
+	if step == nil {
+		step = func(string) {}
+	}
+	t, err := model.Load(o.Dir)
 	if err != nil {
-		return res, err
+		return "", nil, err
+	}
+	if o.EmbeddedThemeOnly && t.Theme != "" && t.Theme != "default" { // « default » : le thème intégré lui-même
+		return "", nil, fmt.Errorf("thème « %s » refusé : le service hébergé n'utilise que le thème intégré (réglable par la page Apparence)", t.Theme)
+	}
+	th, err := theme.Load(t.Dir, t.Theme, o.AllowExternalTheme)
+	if err != nil {
+		return "", nil, err
 	}
 	defer func() { _ = th.Close() }()
 	for _, is := range t.Check() {
 		if !is.Warning {
-			return res, fmt.Errorf("le topo a des erreurs à corriger avant de publier : %s", is)
+			return "", nil, fmt.Errorf("le topo a des erreurs à corriger avant de publier : %s", is)
 		}
 	}
-	out, err := os.MkdirTemp(s.cacheDir, "publish-")
+	out, err := os.MkdirTemp(o.TmpDir, "publish-")
 	if err != nil {
-		return res, err
+		return "", nil, err
 	}
-	defer func() { _ = os.RemoveAll(out) }()
+	cleanup = func() { _ = os.RemoveAll(out) }
+	fail := func(e error) (string, func(), error) { cleanup(); return "", nil, e }
 	rc := func(sub string) *render.Context {
-		return &render.Context{Topo: t, Theme: th, OutDir: filepath.Join(out, sub), Cache: s.cache, TypstTimeout: s.opts.TypstTimeout,
+		return &render.Context{Topo: t, Theme: th, OutDir: filepath.Join(out, sub), Cache: o.Cache, TypstTimeout: o.TypstTimeout,
 			Logf: func(string, ...any) {}}
 	}
 	sr := site.Renderer{}
-	if cfg.PDF {
+	if o.PDF {
 		step("Construction du PDF")
 		c := rc("pdf")
 		if err := safefs.Adopt(c.OutDir); err != nil {
-			return res, err
+			return fail(err)
 		}
 		if err := (pdf.Renderer{Cover: true}).Render(ctx, c); err != nil {
-			return res, fmt.Errorf("PDF : %w", err)
+			return fail(fmt.Errorf("PDF : %w", err))
 		}
 		sr.PDF = filepath.Join(c.OutDir, t.Slug+".pdf")
 		sr.Covers = map[string]string{"": pdf.CoverPath(c.OutDir, t.Slug)}
@@ -250,10 +299,10 @@ func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step fun
 				cs := rc("pdf-" + st.Slug)
 				cs.Topo = ts
 				if err := safefs.Adopt(cs.OutDir); err != nil {
-					return res, err
+					return fail(err)
 				}
 				if err := (pdf.Renderer{Cover: true}).Render(ctx, cs); err != nil {
-					return res, fmt.Errorf("PDF du site %s : %w", st.Name, err)
+					return fail(fmt.Errorf("PDF du site %s : %w", st.Name, err))
 				}
 				sr.SitePDFs[st.Slug] = filepath.Join(cs.OutDir, ts.Slug+".pdf")
 				sr.Covers[st.Slug] = pdf.CoverPath(cs.OutDir, ts.Slug)
@@ -263,15 +312,70 @@ func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step fun
 	step("Construction du site")
 	c := rc("site")
 	if err := safefs.Adopt(c.OutDir); err != nil {
-		return res, err
+		return fail(err)
 	}
 	if err := sr.Render(ctx, c); err != nil {
-		return res, fmt.Errorf("site : %w", err)
+		return fail(fmt.Errorf("site : %w", err))
 	}
-	step("Envoi vers le dépôt")
-	msg := "Publication du topo"
-	if v := s.opts.Version; v != "" {
-		msg += " (topo " + v + ")"
+	return c.OutDir, cleanup, nil
+}
+
+// ---- service hébergé : publication par la file de tâches du service ----
+
+// HostedPublication : état de la publication d'un topo hébergé (site servi par le service).
+type HostedPublication struct {
+	URL       string     `json:"url"`               // adresse du site en ligne (avant toute publication : celle qu'il aura)
+	Domains   []string   `json:"domains,omitempty"` // domaines propres du topo
+	State     string     `json:"state"`             // "" (jamais) | queued | running | done | error
+	Step      string     `json:"step,omitempty"`
+	PDF       bool       `json:"pdf"`
+	Started   *time.Time `json:"started,omitempty"`
+	Finished  *time.Time `json:"finished,omitempty"`
+	Error     string     `json:"error,omitempty"`
+	Files     int        `json:"files"`
+	Bytes     int64      `json:"bytes"`
+	Published *time.Time `json:"published,omitempty"` // dernière publication réussie
+}
+
+// ErrPublishBusy : une publication du topo est déjà en attente ou en cours.
+var ErrPublishBusy = errors.New("une publication de ce topo est déjà en cours")
+
+// Publisher : publication dans le service hébergé (topo-host) ; nil : publication Git.
+type Publisher interface {
+	Status(ctx context.Context, r *http.Request, topo string) (HostedPublication, error)
+	Publish(ctx context.Context, r *http.Request, topo string, pdf bool) error
+}
+
+func (s *scope) hostedPublishGet(w http.ResponseWriter, r *http.Request) {
+	st, err := s.opts.Publisher.Status(r.Context(), r, s.v.key)
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
 	}
-	return pages.Publish(ctx, c.OutDir, pages.Options{URL: cfg.Git, Branch: cfg.BranchName(), Message: msg, WorkDir: s.cacheDir})
+	writeJSON(w, 200, map[string]any{"hosted": st, "typst": typstAvailable()})
+}
+
+func (s *scope) hostedPublish(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		PDF bool `json:"pdf"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide : %v", err)
+		return
+	}
+	if _, _, err := s.loadTopo(); err != nil {
+		s.failLoad(w, err)
+		return
+	}
+	if err := s.opts.Publisher.Publish(r.Context(), r, s.v.key, req.PDF); err != nil {
+		if errors.Is(err, ErrPublishBusy) {
+			apiError(w, 409, "%v", err)
+			return
+		}
+		apiError(w, 500, "%v", err)
+		return
+	}
+	s.hostedPublishGet(w, r)
 }

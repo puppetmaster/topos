@@ -39,8 +39,13 @@ Usage :
   topo-host create <espace> <nom>           crée un espace vide (minuscules, chiffres, tirets)
   topo-host import <espace> <dossier>       importe un topo ou une bibliothèque dans un espace (créé au besoin)
   topo-host export <espace> <dossier>       écrit l'espace dans un dossier neuf (que topo serve ouvre tel quel)
-  topo-host serve [--addr a] [--cache d]   le service : comptes sur TOPO_HOST_URL, chaque espace sur
-                                            son sous-domaine (miroirs locaux synchronisés)
+  topo-host serve [--addr a] [--cache d] [--workers n]
+                                            le service : comptes sur TOPO_HOST_URL, chaque espace sur son
+                                            sous-domaine, sites publiés ; n publications en parallèle (défaut 1)
+  topo-host worker [--cache d] [--workers n]
+                                            constructions et publications seulement (autre machine possible)
+  topo-host domain add <domaine> <espace> <topo> | domain remove <domaine>
+                                            domaine propre d'un site publié (TLS : Caddy, on_demand_tls)
   topo-host user add <adresse> <nom> [--admin]
                                             crée un compte (--admin : administrateur du service) et affiche
                                             le lien pour choisir son mot de passe
@@ -59,6 +64,8 @@ Configuration (variables d'environnement) :
   TOPO_HOST_URL         adresse publique du service (https://topos.example) : les espaces sont ses
                         sous-domaines (https://club.topos.example, aperçu : club--pages.topos.example)
                         défaut : http://topos.localhost:8080 (essai local)
+  TOPO_HOST_SITES_URL   adresse des sites publiés (https://sites.topos.example) ; absente : les sites sont
+                        servis sur TOPO_HOST_URL/<espace>/<topo>/, dans un bac à sable (sans mode hors ligne)
   TOPO_HOST_SMTP        envoi d'e-mails (smtp://utilisateur:motdepasse@hôte:587 ou smtps://…:465) ;
                         absent : les liens d'invitation s'affichent pour être transmis à la main
   TOPO_HOST_MAIL_FROM   expéditeur (« Topo <topo@exemple.org> »)
@@ -96,6 +103,9 @@ func run(args []string) error {
 		if err := pgstore.Migrate(ctx, pool); err != nil {
 			return err
 		}
+		if err := hosting.MigrateJobs(ctx, hosting.Config{Pool: pool}); err != nil {
+			return fmt.Errorf("file de tâches : %w", err)
+		}
 		fmt.Println("schéma à jour")
 		return nil
 	case "create":
@@ -114,7 +124,11 @@ func run(args []string) error {
 		}
 		return cmdExport(ctx, pool, args[1], args[2])
 	case "serve":
-		return cmdServe(ctx, pool, args[1:])
+		return cmdServe(ctx, pool, args[1:], true)
+	case "worker":
+		return cmdServe(ctx, pool, args[1:], false)
+	case "domain":
+		return cmdDomain(ctx, pool, args[1:])
 	case "user":
 		return cmdUser(ctx, pool, args[1:])
 	case "member", "invite":
@@ -210,15 +224,22 @@ func cmdExport(ctx context.Context, pool *pgxpool.Pool, slug, dir string) error 
 	return nil
 }
 
-func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string) error {
-	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+// cmdServe : le service (web = vrai) ou un worker seul (constructions et publications).
+func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string, web bool) error {
+	name := map[bool]string{true: "serve", false: "worker"}[web]
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:8080", "adresse d'écoute (derrière un frontal TLS : Caddy…)")
 	cache := fs.String("cache", "", "dossier des miroirs (défaut : cache utilisateur/topo-host)")
+	defWorkers := 1
+	if !web {
+		defWorkers = 2
+	}
+	workers := fs.Int("workers", defWorkers, "publications construites en parallèle par cette instance (0 : aucune)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if fs.NArg() > 0 {
-		return errors.New("usage : topo-host serve [--addr a] [--cache d] (tous les espaces, par sous-domaine de TOPO_HOST_URL)")
+	if fs.NArg() > 0 || *workers < 0 || (!web && *workers == 0) {
+		return fmt.Errorf("usage : topo-host %s [--addr a] [--cache d] [--workers n]", name)
 	}
 	if *cache == "" {
 		base, err := os.UserCacheDir()
@@ -240,11 +261,20 @@ func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 		mailer = m
 	}
 	logf := func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) }
-	h, err := hosting.New(ctx, hosting.Config{Pool: pool, Blobs: bs, BaseURL: publicURL(), CacheDir: *cache, Mailer: mailer, Version: version, Logf: logf})
+	h, err := hosting.New(ctx, hosting.Config{Pool: pool, Blobs: bs, BaseURL: publicURL(), SitesURL: os.Getenv("TOPO_HOST_SITES_URL"),
+		CacheDir: *cache, Mailer: mailer, Version: version, Logf: logf})
 	if err != nil {
 		return err
 	}
 	defer h.Close()
+	if err := h.StartJobs(ctx, *workers); err != nil {
+		return fmt.Errorf("file de tâches (topo-host migrate-db ?) : %w", err)
+	}
+	if !web {
+		logf("topo-host worker : %d publication(s) en parallèle (Ctrl+C pour arrêter)", *workers)
+		<-ctx.Done()
+		return nil
+	}
 	go h.Follow(ctx)
 	srv := &http.Server{Addr: *addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 20}
 	errc := make(chan error, 1)
@@ -357,4 +387,25 @@ func human(d time.Duration) string {
 		return fmt.Sprintf("%d jours", int(d.Hours()/24))
 	}
 	return fmt.Sprintf("%d h", int(d.Hours()))
+}
+
+func cmdDomain(ctx context.Context, pool *pgxpool.Pool, args []string) error {
+	h, err := hosting.New(ctx, hosting.Config{Pool: pool, BaseURL: publicURL(), CacheDir: os.TempDir()})
+	if err != nil {
+		return err
+	}
+	defer h.Close()
+	// G602 (gosec) : faux positifs, la longueur de args est vérifiée dans la même condition
+	if len(args) == 4 && args[0] == "add" { //nolint:gosec // G602
+		dom, ws, topo := args[1], args[2], args[3] //nolint:gosec // G602
+		if err := h.AddDomain(ctx, dom, ws, topo); err != nil {
+			return err
+		}
+		fmt.Printf("%s sert le site de %s/%s (DNS : %s doit pointer vers ce service ; certificat obtenu à la première visite)\n", dom, ws, topo, dom)
+		return nil
+	}
+	if len(args) == 2 && args[0] == "remove" { //nolint:gosec // G602
+		return h.RemoveDomain(ctx, args[1]) //nolint:gosec // G602
+	}
+	return errors.New("usage : topo-host domain add <domaine> <espace> <topo> | domain remove <domaine>")
 }

@@ -10,6 +10,7 @@ const pubSize = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mo' :
 async function publishDialog() {
   let info;
   try { info = await api('/api/publish'); } catch (e) { toast(e.message, 'err'); return; }
+  if (info.hosted) { hostedPublishDialog(info); return; }
   const body = h('div', { class: 'pubbody' });
   const close = () => { box.remove(); document.removeEventListener('keydown', onkey, true); };
   const onkey = ev => { if (ev.key === 'Escape' && !$('.modal.dlg:not(.pub)')) { ev.preventDefault(); ev.stopPropagation(); close(); } };
@@ -109,4 +110,68 @@ async function publishDialog() {
   paint();
   if (info.job && info.job.state === 'running') poll();
   (info.config ? pubBtn : git).focus();
+}
+
+// Service hébergé (topo-host) : le site est construit par la file de tâches du service puis servi à son adresse
+// (domaine/<espace>/<topo>/, ou un domaine propre). Pas de dépôt à régler.
+function hostedPublishDialog(info) {
+  let st = info.hosted;
+  const body = h('div', { class: 'pubbody' });
+  const close = () => { clearTimeout(pubWatch); box.remove(); document.removeEventListener('keydown', onkey, true); };
+  const onkey = ev => { if (ev.key === 'Escape' && !$('.modal.dlg:not(.pub)')) { ev.preventDefault(); ev.stopPropagation(); close(); } };
+  const box = h('div', { class: 'modal dlg pub', onclick: ev => { if (ev.target === box) close(); } },
+    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Publier le site' }, h('h2', null, 'Publier le site'), body,
+      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, 'Fermer'))));
+  document.addEventListener('keydown', onkey, true);
+  document.body.append(box);
+  const withPDF = h('input', { type: 'checkbox', checked: st.state ? !!st.pdf : !!info.typst, disabled: !info.typst });
+  const status = h('div', { class: 'pubstatus', role: 'status' });
+  const pubBtn = h('button', { class: 'btn primary', onclick: () => go() }, 'Publier maintenant');
+  const busy = () => st.state === 'queued' || st.state === 'running';
+  async function go() {
+    try {
+      const r = await api('/api/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pdf: withPDF.checked }) });
+      st = r.hosted;
+    } catch (e) { toast(e.message, 'err'); return; }
+    paint(); poll();
+  }
+  const topoKey = CTX.topo;
+  async function poll() {
+    clearTimeout(pubWatch);
+    if (CTX.topo !== topoKey || !document.body.contains(box)) return;
+    try { st = (await api('/api/publish')).hosted; } catch (e) { /* réessai */ }
+    paint();
+    if (busy()) pubWatch = setTimeout(poll, 1500);
+    else if (st.state === 'done') toast('Site publié');
+    else if (st.state === 'error') toast('Publication échouée : ' + st.error, 'err');
+  }
+  function paint() {
+    pubBtn.disabled = busy();
+    const kids = [];
+    if (busy()) {
+      const s = st.started ? Math.round((Date.now() - new Date(st.started).getTime()) / 1000) : 0;
+      kids.push(h('p', null, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' ', (st.state === 'queued' ? 'En attente' : (st.step || 'Publication')) + '… ', h('span', { class: 'note' }, s + ' s')));
+    } else if (st.state === 'error') {
+      kids.push(h('p', { class: 'puberr' }, h('strong', null, 'Échec de la publication'), st.finished ? ' (' + pubDate(st.finished) + ')' : '', ' : ', st.error));
+    } else if (st.state === 'done') {
+      kids.push(h('p', { class: 'pubok' }, h('strong', null, 'Publié'), ' le ' + pubDate(st.finished) + ' : ' + st.files + ' fichiers, ' + pubSize(st.bytes) + '.'));
+    }
+    if (st.published) {
+      kids.push(h('p', null, h('a', { href: st.url, target: '_blank', rel: 'noopener noreferrer' }, 'Voir le site publié ↗'), ' ', h('code', null, st.url)));
+      for (const d of st.domains || []) kids.push(h('p', null, h('a', { href: 'https://' + d + '/', target: '_blank', rel: 'noopener noreferrer' }, d + ' ↗')));
+    } else {
+      kids.push(h('p', { class: 'note' }, 'Pas encore publié. Adresse du site : ', h('code', null, st.url)));
+    }
+    status.replaceChildren(...kids);
+  }
+  body.append(...[
+    h('p', null, 'Le site du topo est construit à neuf puis mis en ligne : la version publiée ne change qu\'à la prochaine publication.'),
+    h('label', { class: 'pubcheck' }, withPDF, ' Joindre le PDF (lien de téléchargement sur l\'accueil du site)'),
+    !info.typst ? h('p', { class: 'note' }, 'typst est introuvable sur le service : le PDF ne peut pas être joint.') : null,
+    h('p', { class: 'note' }, 'La construction du PDF peut prendre quelques minutes ; vous pouvez fermer cette fenêtre.'),
+    h('p', { class: 'pubacts' }, pubBtn),
+    status].filter(Boolean));
+  paint();
+  if (busy()) poll();
+  pubBtn.focus();
 }

@@ -188,3 +188,19 @@ func TestRouteClassification(t *testing.T) {
 		t.Errorf("routes enregistrées : %d", len(s.patterns))
 	}
 }
+
+// Service hébergé : un thème de topo (du code) est refusé à la publication.
+func TestBuildSiteEmbeddedThemeOnly(t *testing.T) {
+	dir := t.TempDir()
+	for n, c := range map[string]string{"topo.yaml": "title: T\ntheme: montheme\n", "sectors/01-a.yaml": "name: A\nroutes: []\n"} {
+		p := filepath.Join(dir, n)
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _, err := BuildSite(context.Background(), BuildOptions{Dir: dir, TmpDir: t.TempDir(), EmbeddedThemeOnly: true})
+	if err == nil || !strings.Contains(err.Error(), "thème intégré") {
+		t.Errorf("thème de topo accepté : %v", err)
+	}
+}

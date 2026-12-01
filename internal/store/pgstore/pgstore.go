@@ -503,3 +503,33 @@ func Listen(ctx context.Context, pool *pgxpool.Pool, fn func(Notice)) error {
 }
 
 var _ store.Store = (*Store)(nil)
+
+// Blobs : binaires en base (table blob_data), quand aucun stockage objet n'est configuré.
+type Blobs struct{ pool *pgxpool.Pool }
+
+// NewBlobs : binaires dans la base pool.
+func NewBlobs(pool *pgxpool.Pool) *Blobs { return &Blobs{pool: pool} }
+
+func (b *Blobs) Put(ctx context.Context, key string, data []byte, _ string) error {
+	if data == nil {
+		data = []byte{}
+	}
+	_, err := b.pool.Exec(ctx, `INSERT INTO blob_data (key, data) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET data = $2`, key, data)
+	return err
+}
+
+func (b *Blobs) Get(ctx context.Context, key string) ([]byte, error) {
+	var d []byte
+	err := b.pool.QueryRow(ctx, `SELECT data FROM blob_data WHERE key = $1`, key).Scan(&d)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, blob.ErrNotFound
+	}
+	return d, err
+}
+
+func (b *Blobs) Delete(ctx context.Context, key string) error {
+	_, err := b.pool.Exec(ctx, `DELETE FROM blob_data WHERE key = $1`, key)
+	return err
+}
+
+var _ blob.Store = (*Blobs)(nil)

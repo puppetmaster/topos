@@ -83,6 +83,8 @@ type Options struct {
 	Identify func(r *http.Request) (id, name string, ok bool)
 	// Presence : partage de la présence entre instances (topo-host) ; nil : une instance.
 	Presence PresenceBus
+	// Publisher : publication par le service hébergé (topo-host) ; nil : publication Git.
+	Publisher Publisher
 	// OpenURL ouvre une adresse dans le navigateur du système (application de
 	// bureau : la fenêtre n'a pas d'onglets ; voir desktop_api.go). Nil : route absente.
 	OpenURL func(url string) error

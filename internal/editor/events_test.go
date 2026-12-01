@@ -38,8 +38,11 @@ func (b *memBus) Subscribe(fn func(PresenceUpdate)) {
 func liveServer(t *testing.T, dir string, bus PresenceBus) *httptest.Server {
 	t.Helper()
 	s, err := Start(context.Background(), Options{Dir: dir, Authorizer: &fakeAuthz{}, AutoVersion: -1, Presence: bus,
-		Hosted:   &Hosted{EditorOrigin: "https://club.topos.test", PreviewOrigin: "https://club--pages.topos.test"},
-		Identify: func(r *http.Request) (string, string, bool) { id, name, ok := strings.Cut(r.Header.Get("X-User"), ":"); return id, name, ok }})
+		Hosted: &Hosted{EditorOrigin: "https://club.topos.test", PreviewOrigin: "https://club--pages.topos.test"},
+		Identify: func(r *http.Request) (string, string, bool) {
+			id, name, ok := strings.Cut(r.Header.Get("X-User"), ":")
+			return id, name, ok
+		}})
 	if err != nil {
 		t.Fatal(err)
 	}
