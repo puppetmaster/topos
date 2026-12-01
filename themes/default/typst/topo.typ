@@ -7,8 +7,15 @@
 #let (short, long) = if a5 { (148mm, 210mm) } else { (210mm, 297mm) }
 #let pw = if land { long } else { short }
 #let ph = if land { short } else { long }
-#let k = if a5 { 0.78 } else { 1.0 }          // échelle des tailles de texte
-#let mg = 12mm * k
+// Allure du thème (theme.yaml, section pdf) ; valeurs par défaut pour un data.json ancien.
+#let style = data.at("style", default: (:))
+#let st-scale = style.at("scale", default: 1.0)
+#let st-corners = style.at("corners", default: 4.5) * 1mm
+#let st-titles = style.at("titles", default: "rule")
+#let st-footer = style.at("footer", default: "pages")
+#let k0 = if a5 { 0.78 } else { 1.0 }
+#let k = k0 * st-scale                          // échelle des tailles de texte et des espacements
+#let mg = style.at("margin", default: 12) * 1mm * k0
 #let mg-bottom = mg + 3mm
 #let cw = pw - 2 * mg                           // largeur utile
 #let ch = ph - mg - mg-bottom                   // hauteur utile
@@ -55,12 +62,20 @@
 #let md(s) = eval(s, mode: "markup")
 
 // mark : repère de position (voir el-mark), posé au début du texte du titre.
-#let title-rule(title, size: 20pt, mark: none) = grid(
-  columns: (1fr, auto, 1fr), column-gutter: 4mm, align: horizon,
-  line(length: 100%, stroke: 0.9pt + c-accent),
-  { mark; text(font: f-title, weight: "bold", size: size * k, title) },
-  line(length: 100%, stroke: 0.9pt + c-accent),
-)
+// Style (pdf.titles) : rule, filets de part et d'autre ; plain, texte seul ; band, bandeau d'accent.
+#let title-rule(title, size: 20pt, mark: none) = if st-titles == "plain" {
+  align(center, { mark; text(font: f-title, weight: "bold", size: size * k, title) })
+} else if st-titles == "band" {
+  block(width: 100%, fill: c-accent, radius: calc.min(st-corners, 2mm), inset: (x: 4mm * k, y: 1.6mm * k),
+    align(center, { mark; text(font: f-title, weight: "bold", size: size * k, fill: white, title) }))
+} else {
+  grid(
+    columns: (1fr, auto, 1fr), column-gutter: 4mm, align: horizon,
+    line(length: 100%, stroke: 0.9pt + c-accent),
+    { mark; text(font: f-title, weight: "bold", size: size * k, title) },
+    line(length: 100%, stroke: 0.9pt + c-accent),
+  )
+}
 
 #let grade-badge(r, size: 7.8pt) = box(
   fill: rgb(r.color), radius: 1.1mm, inset: (x: 1.6mm, y: 0.7mm),
@@ -268,7 +283,7 @@
   align(center, block(width: cw, text(size: 6.8pt * k, fill: c-muted, annot-legend-items(lg, 3.6mm * k).join(h(3.5mm)))))
 }
 // Panorama w de large, arrondi, avec ses annotations.
-#let pano-box(pano, w) = box(width: w, radius: 4.5mm * k, clip: true, {
+#let pano-box(pano, w) = box(width: w, radius: st-corners * k0, clip: true, {
   image(pano.file, width: w)
   let hh = w * pano.h / pano.w
   let an = pano.at("annots", default: ())
@@ -288,7 +303,7 @@
   let lw = calc.max(1.8pt, calc.min(lw, 3.3pt))
   // largeur de la photo dans le document, lue par l'éditeur (typst query) pour dessiner aux mêmes tailles
   [#metadata((id: ph.at("id", default: ""), w: w / 1pt)) <topo-photo-w>]
-  box(width: w, height: h, radius: 4.5mm * k, clip: true, {
+  box(width: w, height: h, radius: st-corners * k0, clip: true, {
     image(ph.file, width: w, height: h)
     draw-annots(ph.at("annots", default: ()), w, h, "shapes")
     // overlay : full (tout) | badges (pastilles seules) | none (photo nue) ;
@@ -546,7 +561,11 @@
 // ---- pages courantes -------------------------------------------------------
 #set page(margin: (x: mg, top: mg, bottom: mg-bottom), footer-descent: 3mm,
   footer: if scope == "" or scope == "front" {
-    context align(right, text(size: 8pt * k, fill: c-muted)[#counter(page).display() / #counter(page).final().first()])
+    if st-footer == "none" { none } else if st-footer == "number" {
+      context align(right, text(size: 8pt * k, fill: c-muted, counter(page).display()))
+    } else {
+      context align(right, text(size: 8pt * k, fill: c-muted)[#counter(page).display() / #counter(page).final().first()])
+    }
   } else {
     align(right, text(size: 8pt * k, fill: c-muted, L.at("preview", default: "aperçu")))
   })

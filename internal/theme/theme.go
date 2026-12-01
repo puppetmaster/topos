@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,7 +22,6 @@ import (
 	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/safefs"
-	"github.com/puppetmaster/topos/themes"
 )
 
 var (
@@ -32,13 +32,21 @@ var (
 
 // Theme est un thème résolu.
 type Theme struct {
-	Name   string `yaml:"name"`
+	Name string `yaml:"name"`
+	// Label, Description : nom et phrase montrés dans l'éditeur (variantes embarquées).
+	Label       string `yaml:"label"`
+	Description string `yaml:"description"`
+	// Base : variante embarquée sur laquelle se pose un thème local (voir Variants) ;
+	// vide ou « default » : le thème par défaut.
+	Base   string `yaml:"base"`
 	Fonts  Fonts  `yaml:"fonts"`
 	Colors Colors `yaml:"colors"`
 	Text   Text   `yaml:"text"`
 	Belay  Belay  `yaml:"belay"`
 	// Pitches : réglages des grandes voies.
 	Pitches Pitches `yaml:"pitches"`
+	// PDF : allure du PDF (le format papier et l'orientation sont des réglages du topo).
+	PDF PDFStyle `yaml:"pdf"`
 
 	layers []fs.FS // du plus prioritaire au moins prioritaire
 
@@ -116,6 +124,34 @@ func (t *Theme) BelayDefault() string {
 	}
 	return t.Belay.Default
 }
+
+// PDFStyle : allure du PDF. Scale : échelle des textes et des espacements (MinPDFScale à
+// MaxPDFScale) ; Margin : marges en mm (MinPDFMargin à MaxPDFMargin) ; Corners : rayon des
+// coins des photos en mm (0 à MaxPDFCorners) ; Titles : style des titres (PDFTitleStyles) ;
+// Footer : pied de page (PDFFooters).
+type PDFStyle struct {
+	Scale   float64 `yaml:"scale" json:"scale"`
+	Margin  float64 `yaml:"margin" json:"margin"`
+	Corners float64 `yaml:"corners" json:"corners"`
+	Titles  string  `yaml:"titles" json:"titles"`
+	Footer  string  `yaml:"footer" json:"footer"`
+}
+
+// Bornes et choix de PDFStyle.
+const (
+	MinPDFScale   = 0.8
+	MaxPDFScale   = 1.25
+	MinPDFMargin  = 6.0
+	MaxPDFMargin  = 25.0
+	MaxPDFCorners = 8.0
+)
+
+// PDFTitleStyles : rule (filets de part et d'autre), plain (texte seul), band (bandeau de la
+// couleur d'accent). PDFFooters : pages (« 6 / 37 »), number (« 6 »), none.
+var (
+	PDFTitleStyles = []string{"rule", "plain", "band"}
+	PDFFooters     = []string{"pages", "number", "none"}
+)
 
 // Colors : couleurs du thème.
 type Colors struct {
@@ -205,14 +241,11 @@ func Load(baseDir, name string, allowExternal bool) (*Theme, error) {
 	if name == "" || name == "default" {
 		return t, t.validate()
 	}
-	if sub, err := fs.Sub(themes.FS, name); err == nil {
-		if _, err := fs.Stat(sub, "theme.yaml"); err == nil {
-			t.layers = append([]fs.FS{sub}, t.layers...)
-			if err := t.overlayYAML(sub); err != nil {
-				return nil, err
-			}
-			return t, t.validate()
+	if IsVariant(name) {
+		if err := t.addVariant(name); err != nil {
+			return nil, err
 		}
+		return t, t.validate()
 	}
 	dir := name
 	if !filepath.IsAbs(dir) {
@@ -237,6 +270,20 @@ func Load(baseDir, name string, allowExternal bool) (*Theme, error) {
 	// Il est fermé ici si le chargement échoue.
 	t.roots = append(t.roots, root)
 	sub := root.FS()
+	// variante de base (clé base) : posée avant le thème local, qui la surcharge
+	if base, err := readBase(sub); err != nil {
+		_ = t.Close()
+		return nil, err
+	} else if base != "" && base != "default" {
+		if !IsVariant(base) {
+			_ = t.Close()
+			return nil, fmt.Errorf("thème : base %q inconnue (%s)", base, strings.Join(VariantNames(), ", "))
+		}
+		if err := t.addVariant(base); err != nil {
+			_ = t.Close()
+			return nil, err
+		}
+	}
 	t.layers = append([]fs.FS{sub}, t.layers...)
 	if err := t.overlayYAML(sub); err != nil {
 		_ = t.Close()
@@ -317,6 +364,23 @@ func (t *Theme) validate() error {
 		if !fontRe.MatchString(f) {
 			return errors.New("thème : police " + n + " invalide " + strconv.Quote(f))
 		}
+	}
+	return t.PDF.Validate()
+}
+
+// Validate vérifie les bornes et les choix de l'allure du PDF.
+func (p PDFStyle) Validate() error {
+	switch {
+	case !(p.Scale >= MinPDFScale && p.Scale <= MaxPDFScale):
+		return fmt.Errorf("thème : pdf.scale = %v hors de [%v, %v]", p.Scale, MinPDFScale, MaxPDFScale)
+	case !(p.Margin >= MinPDFMargin && p.Margin <= MaxPDFMargin):
+		return fmt.Errorf("thème : pdf.margin = %v hors de [%v, %v] mm", p.Margin, MinPDFMargin, MaxPDFMargin)
+	case !(p.Corners >= 0 && p.Corners <= MaxPDFCorners):
+		return fmt.Errorf("thème : pdf.corners = %v hors de [0, %v] mm", p.Corners, MaxPDFCorners)
+	case !slices.Contains(PDFTitleStyles, p.Titles):
+		return fmt.Errorf("thème : pdf.titles %q inconnu (%s)", p.Titles, strings.Join(PDFTitleStyles, "|"))
+	case !slices.Contains(PDFFooters, p.Footer):
+		return fmt.Errorf("thème : pdf.footer %q inconnu (%s)", p.Footer, strings.Join(PDFFooters, "|"))
 	}
 	return nil
 }

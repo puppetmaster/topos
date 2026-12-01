@@ -1,0 +1,16 @@
+# Variante « Sobre » : posée sur le thème par défaut (gabarits, polices et couleurs de
+# cotation repris), pensée pour l'impression.
+name: sobre
+label: Sobre
+description: Une seule police, gris foncé au lieu des couleurs, photos à coins carrés ; pensé pour l'impression.
+fonts:
+  title: Open Sans
+  body: Open Sans
+pdf:
+  corners: 0
+  titles: plain
+  footer: number
+colors:
+  muted: "#555555"
+  accent: "#333333"
+  badge: "#333333"

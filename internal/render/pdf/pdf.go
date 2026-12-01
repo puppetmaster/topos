@@ -330,6 +330,8 @@ type Data struct {
 	Orientation string            `json:"orientation"`
 	Labels      map[string]string `json:"labels"`
 	Fonts       theme.Fonts       `json:"fonts"`
+	// Style : allure du PDF (échelle, marges, coins des photos, titres, pied de page).
+	Style theme.PDFStyle `json:"style"`
 	// PitchHalo : halo des grandes voies (absent : aucun).
 	PitchHalo  *theme.Halo       `json:"pitch_halo,omitempty"`
 	Colors     map[string]string `json:"colors"`
@@ -772,7 +774,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		Scope:   kind,
 		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
 		LicenseURL: licenseURL(t.License), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
-		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts,
+		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF,
 		CoverTitle: t.ShowCoverTitle(), CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
 			"text": rc.Theme.Colors.Text, "muted": rc.Theme.Colors.Muted,
