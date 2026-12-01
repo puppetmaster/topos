@@ -130,6 +130,15 @@ func TestHostedAuthorization(t *testing.T) {
 	if !found {
 		t.Errorf("accès transmis : %+v", fa.got)
 	}
+	// sans objet en hébergé : historique Git, conversion
+	for _, u := range []string{"/api/history/status"} {
+		if w := hreq(s, "admin", "GET", u, "", ""); w.Code != 404 {
+			t.Errorf("%s en hébergé : %d", u, w.Code)
+		}
+	}
+	if w := hreq(s, "admin", "POST", "/api/library/convert", `{}`, o); w.Code != 404 {
+		t.Errorf("conversion en hébergé : %d", w.Code)
+	}
 	// l'aperçu connaît son origine publique
 	if w := hreq(s, "viewer", "GET", "/api/workspace", "", ""); !strings.Contains(w.Body.String(), `"previewOrigin":"https://club--pages.topos.test"`) {
 		t.Errorf("previewOrigin absent : %s", w.Body)

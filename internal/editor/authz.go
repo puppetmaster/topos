@@ -42,6 +42,9 @@ type Authorizer interface {
 type Hosted struct {
 	EditorOrigin  string
 	PreviewOrigin string
+	// Home : page du compte (liste des espaces, déconnexion) ; Members : page des membres.
+	Home    string
+	Members string
 }
 
 func originHost(o string) (string, error) {
@@ -108,6 +111,14 @@ func (s *Server) previewOrigin() string {
 	return ""
 }
 
+// hostedLinks : liens du service hébergé pour l'interface (nil en autonome).
+func (s *Server) hostedLinks() map[string]string {
+	if h := s.opts.Hosted; h != nil {
+		return map[string]string{"home": h.Home, "members": h.Members}
+	}
+	return nil
+}
+
 // expectedOrigin : en-tête Origin attendu d'une écriture sur cet écouteur.
 func (s *Server) expectedOrigin(r *http.Request, preview bool) string {
 	if h := s.opts.Hosted; h != nil {
@@ -153,6 +164,14 @@ func classify(pattern string) Action {
 	return ActEdit
 }
 
+// hostedOff : routes sans objet dans le service hébergé, refusées : historique Git
+// (les révisions sont en base), conversions de dossiers (écrites hors du Store).
+func hostedOff(pattern string) bool {
+	p := pattern[strings.IndexByte(pattern, ' ')+1:]
+	return strings.HasPrefix(p, "/api/history/") || p == "/api/library/convert" || strings.HasSuffix(p, "/migrate") ||
+		strings.HasPrefix(p, "/api/desktop/")
+}
+
 // authz enveloppe le gestionnaire d'une route : sans Authorizer, rien ; sinon la
 // décision de l'Authorizer pour l'action de la route et la ressource qu'elle nomme.
 func (s *Server) authz(pattern string, h http.Handler) http.Handler {
@@ -160,6 +179,11 @@ func (s *Server) authz(pattern string, h http.Handler) http.Handler {
 		return h
 	}
 	act := classify(pattern)
+	if s.opts.Hosted != nil && hostedOff(pattern) {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "indisponible dans le service hébergé"})
+		})
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a := Access{Action: act, Topo: r.PathValue("topo"), Site: r.PathValue("site")}
 		if a.Topo == "" && s.standalone {

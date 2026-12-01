@@ -29,6 +29,12 @@ function histPaint() {
 
 // Bouton de l'en-tête (appHeader) : rafraîchi toutes les 20 s et au retour sur la page.
 function histButton() {
+  // service hébergé : pas d'historique Git (révisions en base) ; liens du compte et des membres à la place
+  if (WS && WS.hosted) {
+    return h('span', { class: 'hostlinks' },
+      WS.hosted.members ? h('a', { class: 'btn', href: WS.hosted.members }, 'Membres') : null,
+      WS.hosted.home ? h('a', { class: 'btn', href: WS.hosted.home }, 'Mes espaces') : null);
+  }
   HIST.btn = h('button', { class: 'btn ib histbtn', type: 'button', 'aria-label': 'Historique', onclick: () => histDialog() }, histIco(), h('span', { class: 'lb' }, 'Historique'));
   histRefresh();
   clearInterval(HIST.timer);

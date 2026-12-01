@@ -357,7 +357,7 @@ PAGES.topos = async function toposPage(focus) {
           h('a', { class: 'btn', href: '/edit/sites' }, 'Voir les sites'),
           h('button', { class: 'btn primary', id: 'add-topo', onclick: add, disabled: stand, 'aria-describedby': stand ? 'standalone-why' : null,
             title: stand ? 'Un topo autonome n\'a qu\'un topo : convertissez-le en bibliothèque' : 'Créer un topo' }, '+ Topo'))),
-      stand ? h('div', { id: 'standalone-why' }, standaloneNote()) : null,
+      stand && !(WS && WS.hosted) ? h('div', { id: 'standalone-why' }, standaloneNote()) : null,
       WS.topos.length ? h('div', { class: 'tgrid' }, WS.topos.map(card)) : empty()))));
   if (focus && focus.topo) { const k = $(`.tcardx[data-topo="${CSS.escape(focus.topo)}"] .kebab`); if (k) k.focus(); }
   if (!focus) refreshOnFocus(() => redraw());
@@ -538,7 +538,7 @@ PAGES.topo = async function topoPage(key, focus) {
       h('p', { class: 'helpline' }, stand
         ? 'Les sites de ce topo. Glissez la poignée ⠿ d\'un site pour changer l\'ordre.'
         : 'Les sites de ce topo, dans l\'ordre de publication (glissez la poignée ⠿ pour le changer). Corriger un site le corrige dans tous les topos qui l\'utilisent.'),
-      stand ? h('div', { id: 'standalone-why' }, standaloneNote()) : null,
+      stand && !(WS && WS.hosted) ? h('div', { id: 'standalone-why' }, standaloneNote()) : null,
       h('h2', { class: 'sr', id: 'sitelist-h' }, 'Sites du topo'),
       h('ol', { class: 'sitelist', 'aria-labelledby': 'sitelist-h' }, topo.sites.map(siteItem))))));
   sortable($('.sitelist'), { itemSel: '.sitewide', key: e => e.dataset.site, label: e => 'Site ' + nameOf(e.dataset.site, topo.sites),

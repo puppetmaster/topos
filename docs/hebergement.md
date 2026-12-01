@@ -339,25 +339,34 @@ Chaque étape se termine avec la suite de tests actuelle au vert et `topo` incha
    puis à chaque notification). Tests : conformité sur PostgreSQL (dont miroir), S3 contre SeaweedFS
    (`task test:host`) ; essai à deux instances (une écriture sur l'une arrive dans le miroir de l'autre, date =
    version).
-3. **Comptes, sessions, `Authorizer`, rôles, invitations.** Page de connexion, gestion des membres.
+3. **Comptes, sessions, `Authorizer`, rôles, invitations.** *Fait* (décisions du 2026-12-01 : un sous-domaine par
+   espace, comptes sur invitation, espaces créés par l'administrateur du service, SMTP facultatif) : schéma des
+   comptes, `internal/auth`, autorisation par route dans l'éditeur (`editor.Authorizer`, `editor.Start`, origines
+   hébergées ; historique Git et conversions refusés), `internal/hosting` (connexion, invitation, mot de passe
+   oublié, page des membres, cookie de session du domaine), `topo-host serve | user | member | invite`.
 4. **Présence et événements** (SSE, `LISTEN/NOTIFY`) ; rechargement à chaud dans l'éditeur.
 5. **Tâches River, publication S3 + Caddy**, domaines personnalisés.
 6. Recherche transverse (projection `meta`), quotas, page d'administration, exploitation (métriques, sauvegardes).
 
-## Essayer topo-host (étape 2)
+## Essayer topo-host
 
 ```bash
 docker run -d --name topo-pg -e POSTGRES_PASSWORD=topo -e POSTGRES_USER=topo -e POSTGRES_DB=topo -p 127.0.0.1:5432:5432 postgres:17-alpine
 docker run -d --name topo-s3 -p 127.0.0.1:8333:8333 chrislusf/seaweedfs server -s3   # facultatif
 export TOPO_HOST_DB=postgres://topo:topo@127.0.0.1:5432/topo TOPO_HOST_S3=http://127.0.0.1:8333
 go run ./cmd/topo-host migrate-db
-go run ./cmd/topo-host import demo examples/demo
-go run ./cmd/topo-host serve demo --addr 127.0.0.1:8090   # plusieurs instances possibles (autre --addr, autre --cache)
-go run ./cmd/topo-host export demo /tmp/demo-export        # dossier que topo serve ouvre tel quel
+go run ./cmd/topo-host import vigie examples/demo                 # l'espace « vigie »
+go run ./cmd/topo-host user add moi@exemple.org "Moi"             # affiche le lien pour choisir le mot de passe
+go run ./cmd/topo-host member add vigie moi@exemple.org owner
+go run ./cmd/topo-host serve                                      # http://topos.localhost:8080 (TOPO_HOST_URL)
 ```
 
-Limites de l'étape 2 : un seul utilisateur (jeton d'accès comme `topo serve`), pas encore d'événements poussés au
-navigateur (un autre onglet voit la modification au prochain sondage), PDF et site construits par l'instance.
+L'espace s'ouvre sur `http://vigie.topos.localhost:8080`, son aperçu sur `http://vigie--pages.topos.localhost:8080`
+(les navigateurs résolvent `*.localhost`). En production : `TOPO_HOST_URL=https://topos.example`, un DNS joker
+`*.topos.example`, et Caddy devant `topo-host serve` (TLS, certificat joker). `export` écrit un espace dans un dossier
+que `topo serve` ouvre tel quel.
+
+Reste à faire : événements poussés au navigateur (étape 4), constructions en tâches de fond et publication (étape 5).
 
 ## 12. Logiciels retenus (tous libres)
 
@@ -377,10 +386,9 @@ navigateur (un autre onglet voit la modification au prochain sondage), PDF et si
 
 ## 13. Questions ouvertes
 
-1. Adresse des espaces : chemin (`/w/<slug>`) ou sous-domaine (`<slug>.topos.example`) ? Le chemin est plus simple
-   (un seul certificat, un seul cookie).
-2. Inscription libre, ou sur invitation seulement au début ?
-3. Un utilisateur sans espace peut-il en créer un librement, et avec quel quota ?
+1. ~~Adresse des espaces~~ : sous-domaine (`<espace>.topos.example`, aperçu `<espace>--pages.topos.example`).
+2. ~~Inscription~~ : sur invitation.
+3. ~~Création d'espaces~~ : par l'administrateur du service.
 4. Faut-il un rôle « relecteur » avec validation avant publication ? Il demande un état « brouillon / publié » par
    topo, absent aujourd'hui.
 5. L'application de bureau doit-elle pouvoir se synchroniser avec un espace hébergé (travail hors ligne puis envoi) ?

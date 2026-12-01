@@ -1,0 +1,370 @@
+package hosting
+
+import (
+	"context"
+	_ "embed"
+	"errors"
+	"html/template"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/puppetmaster/topos/internal/auth"
+	"github.com/puppetmaster/topos/internal/editor"
+)
+
+//go:embed style.css
+var styleCSS []byte
+
+// Pages du service (HTML rendu côté serveur, sans JavaScript).
+var tpls = template.Must(template.New("").Funcs(template.FuncMap{
+	"label": func(r auth.Role) string { return r.Label() },
+	"scope": func(g auth.Grant) string {
+		switch g.ScopeKind {
+		case auth.ScopeTopo:
+			return "topo « " + g.ScopeSlug + " »"
+		case auth.ScopeSite:
+			return "site « " + g.ScopeSlug + " »"
+		}
+		return "tout l'espace"
+	},
+}).Parse(`
+{{define "layout"}}<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{{.Title}} · Topo</title>
+<link rel="stylesheet" href="{{.Base}}/style.css"></head><body><main>
+<header><a class="brand" href="{{.Base}}/">Topo</a>{{if .User}}<span class="who">{{.User.Name}}
+<form method="post" action="{{.Base}}/deconnexion"><button class="link">Se déconnecter</button></form></span>{{end}}</header>
+<h1>{{.Title}}</h1>{{if .Error}}<p class="err" role="alert">{{.Error}}</p>{{end}}{{if .Info}}<p class="info" role="status">{{.Info}}</p>{{end}}
+{{template "body" .}}
+<footer>Logiciel libre (AGPL-3.0) · <a href="` + editor.SourceURL + `">code source</a></footer></main></body></html>{{end}}
+
+{{define "login"}}<form method="post" action="{{.Base}}/connexion">
+<input type="hidden" name="suite" value="{{.Next}}">
+<label>Adresse e-mail<input type="email" name="email" autocomplete="username" required value="{{.Email}}"></label>
+<label>Mot de passe<input type="password" name="password" autocomplete="current-password" required></label>
+<button>Se connecter</button></form>
+<p><a href="{{.Base}}/mot-de-passe-oublie">Mot de passe oublié ?</a></p>
+<p class="muted">Pas de compte ? Les comptes sont créés sur invitation d'un membre d'un espace.</p>{{end}}
+
+{{define "home"}}{{if .Spaces}}<ul class="cards">{{range .Spaces}}<li><a href="{{.URL}}"><strong>{{.Name}}</strong></a>
+<span class="muted">{{range $i, $g := .Grants}}{{if $i}}, {{end}}{{label $g.Role}} ({{scope $g}}){{end}}</span>
+{{if .Manage}}<a class="small" href="{{.URL}}/_membres">Membres</a>{{end}}</li>{{end}}</ul>
+{{else}}<p>Vous n'êtes membre d'aucun espace pour l'instant.</p>{{end}}{{end}}
+
+{{define "invite"}}<p>Invitation à rejoindre <strong>{{.Inv.WorkspaceName}}</strong> comme {{label .Inv.Grant.Role}} ({{scope .Inv.Grant}}), pour {{.Inv.Email}}.</p>
+{{if .Exists}}{{if .User}}<form method="post"><input type="hidden" name="t" value="{{.Token}}"><button>Accepter</button></form>
+{{else}}<p>Un compte existe déjà pour cette adresse : <a href="{{.Base}}/connexion?suite={{.Self}}">connectez-vous</a> puis revenez sur ce lien.</p>{{end}}
+{{else}}<form method="post"><input type="hidden" name="t" value="{{.Token}}">
+<label>Votre nom<input name="name" required maxlength="80" autocomplete="name"></label>
+<label>Mot de passe (10 caractères au moins)<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>
+<button>Créer mon compte</button></form>{{end}}{{end}}
+
+{{define "reset"}}<form method="post"><input type="hidden" name="t" value="{{.Token}}">
+<label>Nouveau mot de passe (10 caractères au moins)<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>
+<button>Enregistrer</button></form>{{end}}
+
+{{define "forgot"}}<form method="post"><label>Adresse e-mail du compte<input type="email" name="email" required></label>
+<button>Recevoir un lien</button></form>{{end}}
+
+{{define "message"}}<p>{{.Text}}</p>{{if .Back}}<p><a href="{{.Back}}">Retour</a></p>{{end}}{{end}}
+
+{{define "members"}}<p><a href="{{.Space}}/edit">← Retour à l'éditeur</a></p>
+<table><thead><tr><th>Membre</th><th>Rôle</th><th>Portée</th><th></th></tr></thead><tbody>
+{{range .Members}}<tr><td>{{.Name}}<br><span class="muted">{{.Email}}</span></td><td>{{label .Role}}</td><td>{{scope .Grant}}</td>
+<td>{{if $.Manage}}<form method="post" action="{{$.Space}}/_membres/retirer"><input type="hidden" name="user" value="{{.ID}}">
+<input type="hidden" name="kind" value="{{.ScopeKind}}"><input type="hidden" name="slug" value="{{.ScopeSlug}}"><button class="link">Retirer</button></form>{{end}}</td></tr>{{end}}
+</tbody></table>
+{{if .Manage}}<h2>Inviter</h2><form method="post" action="{{.Space}}/_membres/inviter" class="row">
+<label>Adresse e-mail<input type="email" name="email" required></label>
+<label>Rôle<select name="role">{{range .Roles}}<option value="{{.}}"{{if eq (print .) "editor"}} selected{{end}}>{{label .}}</option>{{end}}</select></label>
+<label>Portée<select name="kind"><option value="workspace">tout l'espace</option><option value="topo">un topo</option><option value="site">un site</option></select></label>
+<label>Topo ou site (identifiant)<input name="slug" pattern="[a-z0-9-]*"></label>
+<button>Inviter</button></form>
+<p class="muted">Un rôle restreint à un topo ou à un site ne peut être qu'éditeur ou lecteur. L'invitation est valable 7 jours.</p>{{end}}{{end}}
+`))
+
+const (
+	tplLogin   = "login"
+	tplHome    = "home"
+	tplInvite  = "invite"
+	tplReset   = "reset"
+	tplForgot  = "forgot"
+	tplMessage = "message"
+	tplMembers = "members"
+)
+
+// page rend une page du service.
+func (h *Host) page(w http.ResponseWriter, r *http.Request, code int, title, body string, data map[string]any) {
+	if data == nil {
+		data = map[string]any{}
+	}
+	data["Title"], data["Base"] = title, h.origin("")
+	if _, ok := data["User"]; !ok {
+		if u, err := h.user(r); err == nil {
+			data["User"] = u
+		}
+	}
+	t, err := tpls.Clone()
+	if err == nil {
+		_, err = t.New("body").Parse(`{{template "` + body + `" .}}`)
+	}
+	if err != nil {
+		http.Error(w, "erreur interne", http.StatusInternalServerError)
+		return
+	}
+	hd := w.Header()
+	hd.Set("Content-Type", "text/html; charset=utf-8")
+	hd.Set("Cache-Control", "no-store")
+	hd.Set("Content-Security-Policy", "default-src 'none'; style-src "+h.origin("")+"; img-src 'self'; form-action 'self' "+h.origin("")+" "+h.base.Scheme+"://*."+h.base.Host+"; frame-ancestors 'none'; base-uri 'none'")
+	hd.Set("X-Content-Type-Options", "nosniff")
+	hd.Set("Referrer-Policy", "same-origin") // les envois de formulaire portent alors leur Origin
+	w.WriteHeader(code)
+	_ = t.ExecuteTemplate(w, "layout", data)
+}
+
+// sameOrigin : une écriture (POST) doit venir de l'origine même de la page.
+func (h *Host) sameOrigin(r *http.Request) bool {
+	// formulaire : le navigateur peut envoyer « Origin: null » (politique de référent) ;
+	// Sec-Fetch-Site dit alors d'où vient l'envoi
+	if o := r.Header.Get("Origin"); o != "" && o != "null" {
+		return o == h.base.Scheme+"://"+r.Host
+	}
+	return r.Header.Get("Sec-Fetch-Site") == "same-origin"
+}
+
+// setSession pose le cookie de session pour la base et tous ses sous-domaines.
+func (h *Host) setSession(w http.ResponseWriter, tok string, maxAge int) {
+	// Secure dès que le service est en https (toujours en production) ; http seulement pour un essai local.
+	http.SetCookie(w, &http.Cookie{Name: SessionCookie, Value: tok, Path: "/", Domain: h.base.Hostname(), MaxAge: maxAge, //nolint:gosec // G124 : voir ci-dessus
+		HttpOnly: true, Secure: h.base.Scheme == "https", SameSite: http.SameSiteLaxMode})
+}
+
+// accounts : pages de l'hôte de base.
+func (h *Host) accounts(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost && !h.sameOrigin(r) {
+		http.Error(w, "origine non autorisée", http.StatusForbidden)
+		return
+	}
+	switch r.URL.Path {
+	case "/style.css":
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		_, _ = w.Write(styleCSS)
+	case "/":
+		h.home(w, r)
+	case "/connexion":
+		h.login(w, r)
+	case "/deconnexion":
+		if r.Method != http.MethodPost {
+			http.Error(w, "méthode", http.StatusMethodNotAllowed)
+			return
+		}
+		if c, err := r.Cookie(SessionCookie); err == nil {
+			_ = h.auth.Logout(r.Context(), c.Value)
+		}
+		h.setSession(w, "", -1)
+		http.Redirect(w, r, h.origin("")+"/connexion", http.StatusSeeOther)
+	case "/invitation":
+		h.invitation(w, r)
+	case "/compte/mot-de-passe":
+		h.reset(w, r)
+	case "/mot-de-passe-oublie":
+		h.forgot(w, r)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+func (h *Host) home(w http.ResponseWriter, r *http.Request) {
+	u, err := h.user(r)
+	if err != nil {
+		http.Redirect(w, r, h.origin("")+"/connexion", http.StatusSeeOther)
+		return
+	}
+	ws, err := h.auth.Workspaces(r.Context(), u)
+	if err != nil {
+		http.Error(w, "erreur interne", http.StatusInternalServerError)
+		return
+	}
+	type card struct {
+		Name, URL string
+		Grants    []auth.Grant
+		Manage    bool
+	}
+	var cards []card
+	for _, s := range ws {
+		cards = append(cards, card{Name: s.Name, URL: h.origin(s.Slug), Grants: s.Grants,
+			Manage: auth.Allow(u.ServiceAdmin, s.Grants, auth.Access{Action: auth.Members})})
+	}
+	h.page(w, r, 200, "Vos espaces", tplHome, map[string]any{"User": u, "Spaces": cards})
+}
+
+func (h *Host) login(w http.ResponseWriter, r *http.Request) {
+	next := h.safeNext(r.FormValue("suite"))
+	if r.Method == http.MethodPost {
+		email := r.PostFormValue("email")
+		tok, _, err := h.auth.Login(r.Context(), email, r.PostFormValue("password"))
+		if err != nil {
+			code := http.StatusUnauthorized
+			if !errors.Is(err, auth.ErrBadLogin) {
+				code = http.StatusInternalServerError
+			}
+			h.page(w, r, code, "Connexion", tplLogin, map[string]any{"Error": auth.ErrBadLogin.Error(), "Email": email, "Next": next})
+			return
+		}
+		h.setSession(w, tok, int(auth.SessionTTL/time.Second))
+		http.Redirect(w, r, next, http.StatusSeeOther)
+		return
+	}
+	h.page(w, r, 200, "Connexion", tplLogin, map[string]any{"Next": next})
+}
+
+func (h *Host) invitation(w http.ResponseWriter, r *http.Request) {
+	tok := r.FormValue("t")
+	in, exists, err := h.auth.InvitationInfo(r.Context(), tok)
+	if err != nil {
+		h.page(w, r, http.StatusNotFound, "Invitation", tplMessage, map[string]any{"Text": auth.ErrBadToken.Error()})
+		return
+	}
+	var cur *auth.User
+	if u, err := h.user(r); err == nil {
+		cur = &u
+	}
+	data := map[string]any{"Inv": in, "Exists": exists, "Token": tok, "Self": url.QueryEscape(h.origin("") + "/invitation?t=" + tok)}
+	if r.Method == http.MethodPost {
+		sess, _, err := h.auth.Accept(r.Context(), tok, cur, r.PostFormValue("name"), r.PostFormValue("password"))
+		if err != nil {
+			data["Error"] = err.Error()
+			h.page(w, r, http.StatusBadRequest, "Invitation", tplInvite, data)
+			return
+		}
+		if sess != "" {
+			h.setSession(w, sess, int(auth.SessionTTL/time.Second))
+		}
+		http.Redirect(w, r, h.origin(in.WorkspaceSlug)+"/edit", http.StatusSeeOther)
+		return
+	}
+	h.page(w, r, 200, "Invitation", tplInvite, data)
+}
+
+func (h *Host) reset(w http.ResponseWriter, r *http.Request) {
+	tok := r.FormValue("t")
+	if r.Method == http.MethodPost {
+		sess, _, err := h.auth.ResetPassword(r.Context(), tok, r.PostFormValue("password"))
+		if err != nil {
+			h.page(w, r, http.StatusBadRequest, "Mot de passe", tplReset, map[string]any{"Error": err.Error(), "Token": tok})
+			return
+		}
+		h.setSession(w, sess, int(auth.SessionTTL/time.Second))
+		http.Redirect(w, r, h.origin("")+"/", http.StatusSeeOther)
+		return
+	}
+	h.page(w, r, 200, "Mot de passe", tplReset, map[string]any{"Token": tok})
+}
+
+// forgot : lien de mot de passe envoyé par e-mail (réponse identique que le compte
+// existe ou non) ; sans envoi d'e-mails, l'administrateur fournit le lien (topo-host user reset).
+func (h *Host) forgot(w http.ResponseWriter, r *http.Request) {
+	if h.cfg.Mailer == nil {
+		h.page(w, r, 200, "Mot de passe oublié", tplMessage, map[string]any{
+			"Text": "Ce service n'envoie pas d'e-mails : demandez un lien de mot de passe à son administrateur.", "Back": h.origin("") + "/connexion"})
+		return
+	}
+	if r.Method == http.MethodPost {
+		if u, err := h.auth.UserByEmail(r.Context(), r.PostFormValue("email")); err == nil {
+			if t, err := h.auth.ResetToken(r.Context(), u.ID); err == nil {
+				h.mail(u.Email, "Votre mot de passe Topo", "Bonjour "+u.Name+",\n\nPour choisir un nouveau mot de passe (lien valable 2 heures) :\n"+
+					h.origin("")+"/compte/mot-de-passe?t="+t+"\n\nSi vous n'avez rien demandé, ignorez ce message.\n")
+			}
+		}
+		h.page(w, r, 200, "Mot de passe oublié", tplMessage, map[string]any{
+			"Text": "Si un compte existe pour cette adresse, un lien vient d'y être envoyé.", "Back": h.origin("") + "/connexion"})
+		return
+	}
+	h.page(w, r, 200, "Mot de passe oublié", tplForgot, nil)
+}
+
+// mail envoie en arrière-plan (l'échec est journalisé, jamais montré : pas d'indice sur les comptes).
+func (h *Host) mail(to, subject, body string) {
+	go func() {
+		ctx, cancel := context.WithTimeout(h.ctx, 30*time.Second)
+		defer cancel()
+		if err := h.cfg.Mailer.Send(ctx, to, subject, body); err != nil {
+			h.cfg.Logf("e-mail à %s : %v", to, err)
+		}
+	}()
+}
+
+// members : page des membres d'un espace (<espace>.<base>/_membres).
+func (h *Host) members(w http.ResponseWriter, r *http.Request) {
+	v, _ := viewerOf(r)
+	manage := auth.Allow(v.user.ServiceAdmin, v.grants, auth.Access{Action: auth.Members})
+	spaceURL := h.origin(v.ws.slug)
+	data := map[string]any{"User": v.user, "Space": spaceURL, "Manage": manage, "Roles": auth.Roles}
+	if r.Method == http.MethodPost {
+		if !h.sameOrigin(r) {
+			http.Error(w, "origine non autorisée", http.StatusForbidden)
+			return
+		}
+		if !manage {
+			http.Error(w, "accès refusé", http.StatusForbidden)
+			return
+		}
+		switch r.URL.Path {
+		case "/_membres/inviter":
+			g := auth.Grant{Role: auth.Role(r.PostFormValue("role")), ScopeKind: r.PostFormValue("kind"), ScopeSlug: strings.TrimSpace(r.PostFormValue("slug"))}
+			if g.ScopeKind == auth.ScopeWorkspace {
+				g.ScopeSlug = ""
+			}
+			email := r.PostFormValue("email")
+			if !auth.CanGrant(v.user.ServiceAdmin, v.grants, g.Role) {
+				data["Error"] = "votre rôle ne permet pas d'inviter un " + g.Role.Label()
+				break
+			}
+			t, err := h.auth.Invite(r.Context(), v.ws.id, email, g, v.user.ID)
+			if err != nil {
+				data["Error"] = err.Error()
+				break
+			}
+			link := h.origin("") + "/invitation?t=" + t
+			if h.cfg.Mailer != nil {
+				h.mail(email, "Invitation à l'espace "+v.ws.name, "Bonjour,\n\n"+v.user.Name+" vous invite à rejoindre l'espace « "+v.ws.name+
+					" » sur Topo comme "+g.Role.Label()+".\n\nPour accepter (lien valable 7 jours) :\n"+link+"\n")
+				data["Info"] = "Invitation envoyée à " + email + "."
+			} else {
+				data["Info"] = "Invitation créée. Transmettez ce lien à " + email + " (valable 7 jours) : " + link
+			}
+		case "/_membres/retirer":
+			gs, _ := h.auth.Grants(r.Context(), r.PostFormValue("user"), v.ws.id)
+			for _, g := range gs {
+				if g.ScopeKind == r.PostFormValue("kind") && g.ScopeSlug == r.PostFormValue("slug") && !auth.CanGrant(v.user.ServiceAdmin, v.grants, g.Role) {
+					http.Error(w, "accès refusé", http.StatusForbidden)
+					return
+				}
+			}
+			if err := h.auth.Revoke(r.Context(), v.ws.id, r.PostFormValue("user"), r.PostFormValue("kind"), r.PostFormValue("slug"), v.user.ID); err != nil {
+				data["Error"] = err.Error()
+			} else {
+				data["Info"] = "Rôle retiré."
+			}
+		default:
+			http.NotFound(w, r)
+			return
+		}
+	} else if r.URL.Path != "/_membres" {
+		http.NotFound(w, r)
+		return
+	}
+	ms, err := h.auth.Members(r.Context(), v.ws.id)
+	if err != nil {
+		http.Error(w, "erreur interne", http.StatusInternalServerError)
+		return
+	}
+	data["Members"] = ms
+	code := 200
+	if data["Error"] != nil {
+		code = http.StatusBadRequest
+	}
+	h.page(w, r, code, "Membres de « "+v.ws.name+" »", tplMembers, data)
+}
