@@ -47,6 +47,7 @@ function refreshOnFocus(render) {
   };
   window.addEventListener('focus', check);
   document.addEventListener('visibilitychange', check);
+  liveEvents('workspace', check); // topo, site créé ou supprimé ailleurs : la liste suit
 }
 
 // Bloc d'erreur d'un topo ou d'un site qui ne se charge pas : message lisible, fichier à corriger, le reste reste utilisable.

@@ -811,6 +811,7 @@ func (s *Server) watch(ctx context.Context) {
 		}
 		// la liste des topos ou des sites a pu changer : les pages d'accueil le demandent
 		s.broadcast("workspace")
+		s.notifyChange() // pages de l'éditeur ouvertes : relire sans attendre le sondage
 	}
 }
 

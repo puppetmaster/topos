@@ -77,6 +77,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 .mainnav .navlink { display: inline-flex; align-items: center; min-height: var(--ctl-h); padding: 0 var(--s3); border-radius: var(--r); text-decoration: none; color: var(--muted); font-weight: 600; border: 1px solid transparent; }
 .mainnav .navlink:hover { background: var(--surface2); color: var(--fg); }
 .mainnav .navlink[aria-current="page"] { color: var(--accent-fg); background: var(--accent); }
+.presence { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; padding: 2px var(--s2); border-radius: 999px; background: var(--accent-soft, rgba(31,111,181,.14)); color: var(--text); font-size: .85rem; }
+.presence::before { content: "● "; color: #2f9e44; }
+@media (max-width: 600px) { .presence { max-width: 7rem; } }
 .headctl { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--s2); padding-left: var(--s3); margin-left: var(--s1); border-left: 1px solid var(--border); }
 .headctl select { flex: 0 1 auto; min-width: 5rem; max-width: 14rem; min-height: var(--ctl-h); padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); }
 .headctl .btn { flex: none; }
