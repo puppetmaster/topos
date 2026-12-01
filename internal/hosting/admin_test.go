@@ -93,8 +93,10 @@ func TestAdmin(t *testing.T) {
 	}
 
 	// santé, métriques
-	if w := (&client{t: t, h: h}).do("GET", base, "/sante", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"ok":true`) {
-		t.Errorf("santé : %d %s", w.Code, w.Body)
+	for _, host := range []string{base, "localhost:8080"} { // le contrôle du conteneur passe par localhost
+		if w := (&client{t: t, h: h}).do("GET", host, "/sante", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"ok":true`) {
+			t.Errorf("santé (%s) : %d %s", host, w.Code, w.Body)
+		}
 	}
 	get := func(auth string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("GET", "https://"+base+"/metrics", nil)

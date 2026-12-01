@@ -401,12 +401,13 @@ Avec ces commandes, l'espace s'ouvre sur `http://vigie.topos.localhost:8080`, so
 `*.topos.example`, et Caddy devant `topo-host serve` (TLS, certificat joker). `export` écrit un espace dans un dossier
 que `topo serve` ouvre tel quel.
 
-Production, avec Caddy devant `topo-host serve --addr 127.0.0.1:8080` :
+Production : exemple complet dans [deploy/production/](../deploy/production/README.md) (images
+`ghcr.io/puppetmaster/topo-host`, Caddy, PostgreSQL, SeaweedFS, worker), avec ce Caddyfile :
 
 ```caddyfile
 {
 	on_demand_tls {
-		ask http://127.0.0.1:8080/tls/permis
+		ask http://host:8080/tls/permis
 	}
 }
 
@@ -414,13 +415,14 @@ https:// {
 	tls {
 		on_demand
 	}
-	reverse_proxy 127.0.0.1:8080 {
-		header_up Host {host}
+	reverse_proxy host:8080 {
 		flush_interval -1   # flux d'événements de l'éditeur (SSE)
 	}
 }
 ```
 
+`/sante` et `/tls/permis` répondent quel que soit l'en-tête Host : le contrôle de santé du conteneur et Caddy les
+appellent par l'adresse interne du service.
 `/tls/permis` n'accorde un certificat qu'à l'adresse du service, à ses espaces (`<espace>.` et
 `<espace>--pages.`), à l'adresse des sites et aux domaines propres déclarés. DNS : `topos.example` et
 `*.topos.example` vers le frontal ; un domaine propre (CNAME) vers `topos.example`.

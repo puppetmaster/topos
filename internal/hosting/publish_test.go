@@ -147,9 +147,12 @@ func TestPublish(t *testing.T) {
 		t.Errorf("domaine propre : %d %v", w.Code, w.Header())
 	}
 	// TLS à la demande (Caddy)
-	for d, want := range map[string]int{dom: 200, ws: 200, slug + "--pages." + base: 200, base: 200, "evil.test": 404, "inconnu." + base: 404} {
-		if w := get(base, "/tls/permis?domain="+d, nil); w.Code != want {
-			t.Errorf("TLS %s : %d (attendu %d)", d, w.Code, want)
+	// Caddy appelle par l'adresse interne du service (Host : 127.0.0.1:8080, host:8080)
+	for _, via := range []string{base, "127.0.0.1:8080", "host:8080"} {
+		for d, want := range map[string]int{dom: 200, ws: 200, slug + "--pages." + base: 200, base: 200, "evil.test": 404, "inconnu." + base: 404} {
+			if w := get(via, "/tls/permis?domain="+d, nil); w.Code != want {
+				t.Errorf("TLS %s par %s : %d (attendu %d)", d, via, w.Code, want)
+			}
 		}
 	}
 }

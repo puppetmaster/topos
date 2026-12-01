@@ -392,6 +392,15 @@ func (h *Host) tlsAllowed(ctx context.Context, domain string) bool {
 	return ok
 }
 
+// tlsAsk : Caddy, avant de demander un certificat (on_demand_tls ask) : 200 = autorisé.
+func (h *Host) tlsAsk(w http.ResponseWriter, r *http.Request) {
+	if h.tlsAllowed(r.Context(), r.URL.Query().Get("domain")) {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	http.Error(w, "domaine inconnu", http.StatusNotFound)
+}
+
 // ---- domaines propres (ligne de commande) ----
 
 // AddDomain associe un domaine propre au site d'un topo.

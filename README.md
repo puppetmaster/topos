@@ -898,6 +898,8 @@ Les tâches courantes passent par [Task](https://taskfile.dev) (`task` pour la l
 | `task publish:pages PAGES_REMOTE=origin` | publie le site du topo sur la branche `gh-pages` ; `PAGES_REMOTE` (nom d'un remote du dépôt du projet, jamais celui du topo) est obligatoire, l'URL (sans identifiants) est affichée avant confirmation |
 | `task publish:rsync DEST=user@hote:/chemin` | publie le site sur un serveur (refuse `/`, les dossiers système et personnels, `.` et `..`) |
 | `task release VERSION=v0.1.0` | tag, binaires multi-plateformes, release GitHub |
+| `task docker:build` | images `topo:dev` et `topo-host:dev` (`Dockerfile`, Typst inclus) |
+| `task host:dev` / `task docker:dev` | service hébergé de développement, hors conteneur / tout en conteneurs (voir CONTRIBUTING.md) |
 
 Cache d'images : les redimensionnements sont mis en cache hors du dossier de sortie, dans le dossier de cache de
 l'utilisateur (`~/.cache/topo/img` sous Linux), partagé entre `build` et `serve` : un `-o` neuf ou un `rm -rf build` ne
@@ -916,6 +918,19 @@ build/
 (`.corbeille/` : sites, topos et secteurs mis à la corbeille depuis l'éditeur ; `*.bak` : état d'avant la première modification de la session.)
 
 Migration des anciens topos Typst/Inkscape (« shiroa ») : scripts Python dans [`tools/shiroa/`](tools/shiroa/README.md) (photo propre, tracés vectoriels et voies du CSV vers un secteur YAML).
+
+## Images Docker
+
+Chaque version publie deux images multi-architectures (linux/amd64, linux/arm64) sur ghcr.io, avec Typst inclus :
+
+- `ghcr.io/puppetmaster/topo` : `topo` seul, pour construire ou éditer un topo monté sur `/topo` ;
+- `ghcr.io/puppetmaster/topo-host` : le service hébergé (voir [docs/hebergement.md](docs/hebergement.md) et
+  [deploy/production/](deploy/production/README.md)).
+
+```bash
+docker run --rm -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/topo build /topo
+docker run --rm -p 8080:8080 -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/topo   # éditeur ; jeton affiché au démarrage
+```
 
 ## Licence
 

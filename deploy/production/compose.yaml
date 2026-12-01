@@ -1,0 +1,90 @@
+# Déploiement de production de topo-host (exemple) : Caddy (TLS automatique), topo-host,
+# un worker de publication, PostgreSQL et SeaweedFS (S3). Mode d'emploi : deploy/production/README.md.
+#   cp .env.example .env   (puis adapter)
+#   docker compose up -d
+name: topo
+
+x-host: &host
+  image: ghcr.io/puppetmaster/topo-host:${TOPO_VERSION:-latest}
+  restart: unless-stopped
+  environment: &host-env
+    TOPO_HOST_DB: postgres://topo:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@db:5432/topo
+    TOPO_HOST_S3: http://s3:8333
+    TOPO_HOST_S3_BUCKET: topo
+    TOPO_HOST_URL: https://${TOPO_DOMAIN:?TOPO_DOMAIN manquant}
+    TOPO_HOST_SITES_URL: ${TOPO_SITES_URL:-}
+    TOPO_HOST_SMTP: ${TOPO_SMTP:-}
+    TOPO_HOST_MAIL_FROM: ${TOPO_MAIL_FROM:-}
+    TOPO_HOST_METRICS_TOKEN: ${TOPO_METRICS_TOKEN:-}
+  depends_on:
+    db:
+      condition: service_healthy
+    s3:
+      condition: service_started
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - host
+
+  # schéma de la base (et file de tâches) à jour avant le service
+  migrate:
+    <<: *host
+    restart: "no"
+    command: ["migrate-db"]
+
+  host:
+    <<: *host
+    command: ["serve", "--addr", "0.0.0.0:8080", "--cache", "/cache", "--workers", "0"]
+    volumes:
+      - host-cache:/cache
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *host
+    command: ["worker", "--cache", "/cache", "--workers", "2"]
+    volumes:
+      - worker-cache:/cache
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: topo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: topo
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "topo", "-q"]
+      interval: 5s
+      retries: 20
+
+  s3:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command: server -s3 -dir=/data
+    volumes:
+      - s3:/data
+
+volumes:
+  caddy-data:
+  caddy-config:
+  host-cache:
+  worker-cache:
+  db:
+  s3:
