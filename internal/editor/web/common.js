@@ -59,6 +59,34 @@ const isTyping = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA
 let topo = null; // /api/topo du topo de contexte (CTX.topo)
 let WS = null;   // /api/workspace : la bibliothèque (ou le topo autonome) : ses topos et ses sites
 // Les pages web sont sur un autre port (autre origine que l'API d'écriture) ; bibliothèque : sous /<topo>/.
+// Flux de l'éditeur (/api/events, events.go) : une modification de l'espace (autre onglet, autre personne) appelle
+// onChange sans attendre le sondage ; la présence (service hébergé) remplit le badge de l'en-tête. Le sondage des pages
+// reste en secours (flux coupé, navigateur sans EventSource).
+const LIVE = { el: null, you: '', where: '' };
+function presenceBadge() {
+  if (!LIVE.el) LIVE.el = h('span', { class: 'presence', hidden: true, role: 'status', 'aria-live': 'polite' });
+  return LIVE.el;
+}
+function showPresence(people) {
+  const el = presenceBadge(), others = (people || []).filter(p => p.id && p.id !== LIVE.you), names = others.map(p => p.name);
+  el.hidden = !names.length;
+  el.textContent = names.length === 1 ? names[0] + ' est aussi sur cette page' : names.length + ' personnes sont aussi sur cette page';
+  el.title = names.join(', ');
+}
+function liveEvents(where, onChange) {
+  if (typeof EventSource === 'undefined') return null;
+  LIVE.where = where;
+  const es = new EventSource('/api/events?where=' + encodeURIComponent(where));
+  es.onmessage = e => {
+    let m;
+    try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.type === 'hello') LIVE.you = m.you || '';
+    else if (m.type === 'change') { if (onChange) onChange(); }
+    else if (m.type === 'presence' && m.where === LIVE.where) showPresence(m.people);
+  };
+  return es;
+}
+
 const previewURL = p => ((topo || WS).previewOrigin || location.protocol + '//' + location.hostname + ':' + (topo || WS).previewPort) + (WS && !WS.standalone && CTX.topo ? '/' + encodeURIComponent(CTX.topo) : '') + p;
 
 // Application de bureau (WS.desktop) : la fenêtre n'a pas d'onglets ; les liens « nouvel onglet » et window.open
@@ -301,7 +329,7 @@ function appHeader(o) {
     navBar(o.active, o.guard),
     o.controls && o.controls.length ? h('div', { class: 'headctl' }, ...o.controls) : null,
     h('span', { class: 'sp' }),
-    o.status, o.undo, o.redo,
+    presenceBadge(), o.status, o.undo, o.redo,
     histButton(),
     o.pv || null, // bouton à bascule de l'aperçu PDF (PV.attach), à portée d'un clic
     previewMenu(o, web),

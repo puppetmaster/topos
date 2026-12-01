@@ -78,6 +78,11 @@ type Options struct {
 	Authorizer Authorizer
 	// Hosted : mode hébergé, origines publiques de l'éditeur et de l'aperçu (Start).
 	Hosted *Hosted
+	// Identify : qui fait la requête (identifiant, nom), pour la présence sur les pages
+	// (« Marie édite aussi ce secteur ») ; nil : pas de présence (topo serve).
+	Identify func(r *http.Request) (id, name string, ok bool)
+	// Presence : partage de la présence entre instances (topo-host) ; nil : une instance.
+	Presence PresenceBus
 	// OpenURL ouvre une adresse dans le navigateur du système (application de
 	// bureau : la fenêtre n'a pas d'onglets ; voir desktop_api.go). Nil : route absente.
 	OpenURL func(url string) error
@@ -105,15 +110,16 @@ type Server struct {
 	dirty   map[string]bool // vues à reconstruire (page web, PDF)
 	urgent  map[string]bool // parmi elles, celles à reconstruire sans attendre le calme
 	// lastSoft : dernier changement de fichier signalé (voir markDirtySoft)
-	lastSoft time.Time
-	trigger  chan struct{}
+	lastSoft  time.Time
+	trigger   chan struct{}
 	done      chan struct{}
 	closeOnce sync.Once
+	pres      *presence // flux /api/events et présence
 	// patterns : routes enregistrées (contrôle de leur classement, tests)
 	patterns   []string
 	patternsMu sync.Mutex
-	stop      context.CancelFunc // Start : arrêt des tâches de fond
-	wg       sync.WaitGroup
+	stop       context.CancelFunc // Start : arrêt des tâches de fond
+	wg         sync.WaitGroup
 
 	subMu sync.Mutex
 	subs  map[chan string]struct{}
@@ -248,6 +254,7 @@ func New(opts Options) (*Server, error) {
 		urgent:     map[string]bool{},
 		trigger:    make(chan struct{}, 1),
 		done:       make(chan struct{}),
+		pres:       newPresence(),
 		subs:       map[chan string]struct{}{},
 	}
 	if standalone {
@@ -313,6 +320,7 @@ func Serve(ctx context.Context, opts Options) error {
 	if s.standalone {
 		s.requestBuild(s.view(s.soleKey)) // construction initiale, en arrière-plan
 	}
+	s.startPresence()
 	s.wg.Add(3)
 	go func() { defer s.wg.Done(); s.watch(runCtx) }()
 	go func() { defer s.wg.Done(); s.buildLoop(runCtx) }()
@@ -512,6 +520,7 @@ func (s *Server) Handler() http.Handler {
 
 	// espace de travail
 	mux.HandleFunc("GET /api/workspace", s.handleWorkspace)
+	mux.HandleFunc("GET /api/events", s.handleAPIEvents) // modifications et présence (events.go)
 	if s.opts.OpenURL != nil {
 		mux.HandleFunc("POST /api/desktop/open", jsonOnly(s.handleDesktopOpen))
 	}
