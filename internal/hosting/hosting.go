@@ -1,0 +1,331 @@
+// Package hosting : le service hébergé de topo-host (docs/hebergement.md). Un seul
+// serveur HTTP aiguille par l'en-tête Host :
+//
+//   - <base>                 : comptes (connexion, invitation, mot de passe, liste des espaces) ;
+//   - <espace>.<base>        : l'éditeur de l'espace (editor.Start), derrière la session ;
+//   - <espace>--pages.<base> : l'aperçu web de l'espace (autre origine que l'éditeur).
+//
+// La session (cookie du domaine de base) identifie le compte ; l'Authorizer de chaque
+// espace décide de chaque route d'après ses rôles (auth.Allow). Les éditeurs sont
+// créés à la première visite d'un espace, sur un miroir local synchronisé (mount).
+// Réservé à cmd/topo-host.
+package hosting
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/puppetmaster/topos/internal/auth"
+	"github.com/puppetmaster/topos/internal/editor"
+	"github.com/puppetmaster/topos/internal/store/blob"
+	"github.com/puppetmaster/topos/internal/store/mirror"
+	"github.com/puppetmaster/topos/internal/store/mount"
+	"github.com/puppetmaster/topos/internal/store/pgstore"
+)
+
+// Config : réglages du service.
+type Config struct {
+	Pool  *pgxpool.Pool
+	Blobs blob.Store // nil : binaires en base
+	// BaseURL : adresse publique (« https://topos.example ») ; les espaces sont ses sous-domaines.
+	BaseURL string
+	// CacheDir : dossier des miroirs (un sous-dossier par espace).
+	CacheDir string
+	// Mailer : envoi des invitations et des liens de mot de passe ; nil : liens affichés.
+	Mailer  Mailer
+	Version string
+	Logf    func(format string, a ...any)
+}
+
+// Host : le service.
+type Host struct {
+	cfg    Config
+	auth   *auth.Service
+	base   *url.URL
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	mu  sync.Mutex
+	wss map[string]*space // par slug
+}
+
+// space : un espace ouvert sur cette instance.
+type space struct {
+	id, slug, name string
+	mirror         *mirror.Mirror
+	ed             *editor.Server
+	editorH        http.Handler
+	previewH       http.Handler
+	unmount        func()
+}
+
+// SessionCookie : nom du cookie de session (domaine de base et ses sous-domaines).
+const SessionCookie = "topo_session"
+
+// New prépare le service (rien n'écoute : Host est un http.Handler).
+func New(ctx context.Context, cfg Config) (*Host, error) {
+	u, err := url.Parse(strings.TrimRight(cfg.BaseURL, "/"))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != "" {
+		return nil, errors.New("adresse publique invalide (https://domaine)")
+	}
+	if cfg.Logf == nil {
+		cfg.Logf = func(string, ...any) {}
+	}
+	c, cancel := context.WithCancel(ctx)
+	return &Host{cfg: cfg, auth: auth.New(cfg.Pool), base: u, ctx: c, cancel: cancel, wss: map[string]*space{}}, nil
+}
+
+// Auth : le service des comptes.
+func (h *Host) Auth() *auth.Service { return h.auth }
+
+// Close arrête les éditeurs ouverts.
+func (h *Host) Close() {
+	h.cancel()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, s := range h.wss {
+		s.ed.Close()
+		s.unmount()
+	}
+	h.wss = map[string]*space{}
+}
+
+// origin : origine publique d'un hôte du service (sous-domaine sub de la base, ou la base).
+func (h *Host) origin(sub string) string {
+	if sub == "" {
+		return h.base.Scheme + "://" + h.base.Host
+	}
+	return h.base.Scheme + "://" + sub + "." + h.base.Host
+}
+
+// route : ce que désigne l'hôte d'une requête.
+func (h *Host) route(host string) (slug string, pages, ok bool) {
+	if host == h.base.Host {
+		return "", false, true
+	}
+	sub, found := strings.CutSuffix(host, "."+h.base.Host)
+	if !found || sub == "" || strings.Contains(sub, ".") {
+		return "", false, false
+	}
+	if s, p := strings.CutSuffix(sub, "--pages"); p {
+		return s, true, s != ""
+	}
+	return sub, false, true
+}
+
+// ServeHTTP aiguille par hôte.
+func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	slug, pages, ok := h.route(r.Host)
+	if !ok {
+		http.Error(w, "hôte inconnu", http.StatusNotFound)
+		return
+	}
+	if slug == "" {
+		h.accounts(w, r)
+		return
+	}
+	u, err := h.user(r)
+	if err != nil {
+		h.needLogin(w, r)
+		return
+	}
+	sp, err := h.space(slug)
+	if errors.Is(err, pgstore.ErrNoWorkspace) || errors.Is(err, auth.ErrNotFound) {
+		http.Error(w, "espace inconnu", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		h.cfg.Logf("espace %s : %v", slug, err)
+		http.Error(w, "espace indisponible", http.StatusServiceUnavailable)
+		return
+	}
+	grants, err := h.auth.Grants(r.Context(), u.ID, sp.id)
+	if err != nil {
+		http.Error(w, "erreur interne", http.StatusInternalServerError)
+		return
+	}
+	if !u.ServiceAdmin && len(grants) == 0 {
+		h.page(w, r, http.StatusForbidden, "Accès refusé", tplMessage, map[string]any{
+			"Text": "Votre compte (" + u.Email + ") n'est pas membre de l'espace « " + sp.name + " ».", "Back": h.origin("")})
+		return
+	}
+	r = r.WithContext(withViewer(r.Context(), viewer{user: u, grants: grants, ws: sp}))
+	if pages {
+		sp.previewH.ServeHTTP(w, r)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/_membres") {
+		h.members(w, r)
+		return
+	}
+	sp.editorH.ServeHTTP(w, r)
+}
+
+// user : le compte de la session de la requête.
+func (h *Host) user(r *http.Request) (auth.User, error) {
+	c, err := r.Cookie(SessionCookie)
+	if err != nil {
+		return auth.User{}, auth.ErrNoSession
+	}
+	return h.auth.Session(r.Context(), c.Value)
+}
+
+// needLogin : page → connexion (puis retour) ; API → 401.
+func (h *Host) needLogin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet || strings.HasPrefix(r.URL.Path, "/api/") {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":"session expirée : reconnectez-vous"}`))
+		return
+	}
+	next := h.base.Scheme + "://" + r.Host + r.URL.RequestURI()
+	http.Redirect(w, r, h.origin("")+"/connexion?suite="+url.QueryEscape(next), http.StatusSeeOther)
+}
+
+// safeNext : adresse de retour après connexion, limitée au service (base et sous-domaines).
+func (h *Host) safeNext(next string) string {
+	u, err := url.Parse(next)
+	if err != nil || u.Scheme != h.base.Scheme || u.User != nil {
+		return h.origin("") + "/"
+	}
+	if _, _, ok := h.route(u.Host); !ok {
+		return h.origin("") + "/"
+	}
+	return u.String()
+}
+
+// space : l'espace slug, ouvert à la première demande (miroir synchronisé, éditeur).
+func (h *Host) space(slug string) (*space, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if s, ok := h.wss[slug]; ok {
+		return s, nil
+	}
+	ctx, cancel := context.WithTimeout(h.ctx, 2*time.Minute)
+	defer cancel()
+	st, err := pgstore.Open(ctx, h.cfg.Pool, slug, h.cfg.Blobs)
+	if err != nil {
+		return nil, err
+	}
+	_, name, err := h.auth.WorkspaceID(ctx, slug)
+	if err != nil {
+		return nil, err
+	}
+	m, err := mirror.New(st, filepath.Join(h.cfg.CacheDir, "workspaces", slug))
+	if err != nil {
+		return nil, err
+	}
+	if _, err := m.Sync(ctx); err != nil {
+		return nil, fmt.Errorf("synchronisation : %w", err)
+	}
+	unmount, err := mount.Mount(m.Dir, m)
+	if err != nil {
+		return nil, err
+	}
+	sp := &space{id: st.ID(), slug: slug, name: name, mirror: m, unmount: unmount}
+	ed, err := editor.Start(h.ctx, editor.Options{
+		Dir: m.Dir, Version: "host-" + h.cfg.Version, BuildQuiet: 5 * time.Second, AutoVersion: -1,
+		Authorizer: authorizer{}, Logf: h.cfg.Logf,
+		Hosted: &editor.Hosted{EditorOrigin: h.origin(slug), PreviewOrigin: h.origin(slug + "--pages"),
+			Home: h.origin("") + "/", Members: h.origin(slug) + "/_membres"},
+	})
+	if err != nil {
+		unmount()
+		return nil, err
+	}
+	sp.ed, sp.editorH, sp.previewH = ed, ed.Handler(), ed.PreviewHandler()
+	h.wss[slug] = sp
+	return sp, nil
+}
+
+// Follow suit les écritures des autres instances (NOTIFY) et resynchronise le miroir
+// des espaces ouverts ici (au plus une synchro par espace toutes les 200 ms) ;
+// reconnexion après une coupure. Bloque jusqu'à l'arrêt.
+func (h *Host) Follow(ctx context.Context) {
+	var mu sync.Mutex
+	pending := map[string]bool{} // "" : tous les espaces ouverts
+	sync1 := func(sp *space) {
+		if _, err := sp.mirror.Sync(ctx); err != nil && ctx.Err() == nil {
+			h.cfg.Logf("synchronisation de %s : %v", sp.slug, err)
+		}
+	}
+	resync := func(wsID string) {
+		mu.Lock()
+		defer mu.Unlock()
+		if pending[wsID] {
+			return
+		}
+		pending[wsID] = true
+		time.AfterFunc(200*time.Millisecond, func() {
+			mu.Lock()
+			delete(pending, wsID)
+			mu.Unlock()
+			h.mu.Lock()
+			var todo []*space
+			for _, s := range h.wss {
+				if wsID == "" || s.id == wsID {
+					todo = append(todo, s)
+				}
+			}
+			h.mu.Unlock()
+			for _, s := range todo {
+				sync1(s)
+			}
+		})
+	}
+	for ctx.Err() == nil {
+		err := pgstore.Listen(ctx, h.cfg.Pool, func(n pgstore.Notice) { resync(n.Workspace) })
+		if ctx.Err() != nil {
+			return
+		}
+		h.cfg.Logf("écoute des modifications interrompue, reprise : %v", err)
+		resync("") // ce qui a pu être manqué
+		time.Sleep(2 * time.Second)
+	}
+}
+
+// ---- compte de la requête et autorisation ----
+
+type viewer struct {
+	user   auth.User
+	grants []auth.Grant
+	ws     *space
+}
+
+type viewerKey struct{}
+
+func withViewer(ctx context.Context, v viewer) context.Context {
+	return context.WithValue(ctx, viewerKey{}, v)
+}
+
+func viewerOf(r *http.Request) (viewer, bool) {
+	v, ok := r.Context().Value(viewerKey{}).(viewer)
+	return v, ok
+}
+
+// authorizer : la décision de l'éditeur d'après les rôles du compte (auth.Allow).
+type authorizer struct{}
+
+func (authorizer) Allow(r *http.Request, a editor.Access) bool {
+	v, ok := viewerOf(r)
+	if !ok {
+		return false
+	}
+	act := auth.Read
+	switch a.Action {
+	case editor.ActEdit:
+		act = auth.Edit
+	case editor.ActManage:
+		act = auth.Manage
+	}
+	return auth.Allow(v.user.ServiceAdmin, v.grants, auth.Access{Action: act, Topo: a.Topo, Site: a.Site})
+}
