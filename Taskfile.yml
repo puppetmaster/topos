@@ -4,6 +4,7 @@
 #   task dev          vérifications rapides + build
 #   task ci           tout ce que doit passer une PR
 #   task topo:serve   éditeur + pages web sur l'exemple (TOPO=… : un topo, une bibliothèque, ou <biblio>/topos/x)
+#   task host:dev     service hébergé topo-host prêt à l'emploi (Docker : PostgreSQL + S3, comptes d'essai)
 #   task release VERSION=v0.1.0
 #
 version: "3"
@@ -33,6 +34,16 @@ vars:
   PAGES_PDF: ""
   # Identité du commit de publication (neutre ; surchargeable via l'environnement)
   # PAGES_AUTHOR_NAME (défaut « topo ») et PAGES_AUTHOR_EMAIL (défaut topo@users.noreply.github.com)
+  # Service hébergé de développement (tâches host:*) : conteneurs Docker à part de ceux des tests,
+  # données gardées entre deux lancements (host:reset les efface). Rien de tout cela n'est utilisé par topo.
+  HOST_URL: http://topos.localhost:8080
+  HOST_ADDR: 127.0.0.1:8080
+  HOST_SPACE: demo
+  HOST_DB_PORT: "55433"
+  HOST_S3_PORT: "58334"
+  HOST_CACHE: build/topo-host
+  # mot de passe des comptes d'essai (base locale seulement, jamais en production)
+  HOST_PASSWORD: topo-dev-motdepasse
 
 # Toute valeur fournie par l'utilisateur passe par l'environnement et se lit en
 # "$TK_…" (entre guillemets) dans les commandes : jamais de {{.VAR}} interpolé dans
@@ -44,6 +55,10 @@ env:
   TK_SITE: "{{.SITE}}"
   TK_ADDR: "{{.ADDR}}"
   TK_ROOT: "{{.ROOT_DIR}}"
+  TK_HOST_SPACE: "{{.HOST_SPACE}}"
+  TK_HOST_ADDR: "{{.HOST_ADDR}}"
+  TK_HOST_CACHE: "{{.HOST_CACHE}}"
+  TK_HOST_PASSWORD: "{{.HOST_PASSWORD}}"
 
 tasks:
   default:
@@ -124,13 +139,134 @@ tasks:
       - go test -race ./...
 
   test:host:
-    desc: Tests du mode hébergé (topo-host) contre PostgreSQL et S3 jetables (Docker)
+    desc: Tests du mode hébergé (stockage, comptes, service, topo-host) contre PostgreSQL et S3 jetables (Docker)
+    env:
+      CGO_ENABLED: "1" # -race
+      TOPO_TEST_PG: postgres://topo:topo@127.0.0.1:55432/topo
+      TOPO_TEST_S3: http://127.0.0.1:58333
     cmds:
+      - docker rm -f topo-pg-test topo-s3-test >/dev/null 2>&1 || true
       - docker run -d --rm --name topo-pg-test -e POSTGRES_PASSWORD=topo -e POSTGRES_USER=topo -e POSTGRES_DB=topo -p 127.0.0.1:55432:5432 postgres:17-alpine
       - docker run -d --rm --name topo-s3-test -p 127.0.0.1:58333:8333 chrislusf/seaweedfs server -s3
-      - defer: docker stop topo-pg-test topo-s3-test
+      - defer: docker stop topo-pg-test topo-s3-test >/dev/null
       - for i in $(seq 1 60); do docker exec topo-pg-test pg_isready -U topo -q && curl -s -o /dev/null http://127.0.0.1:58333/ && break; sleep 1; done
-      - TOPO_TEST_PG=postgres://topo:topo@127.0.0.1:55432/topo TOPO_TEST_S3=http://127.0.0.1:58333 go test -race ./internal/store/... ./cmd/topo-host/
+      - go test -race ./internal/store/... ./internal/auth/ ./internal/hosting/ ./cmd/topo-host/ {{.CLI_ARGS}}
+
+  # ───────────────────────── Service hébergé (topo-host) ─────────────────────────
+  # task host:dev : tout en une commande. Comptes d'essai : admin@exemple.org (administrateur du
+  # service, propriétaire), editeur@exemple.org, lecteur@exemple.org ; mot de passe HOST_PASSWORD.
+
+  host:up:
+    desc: Démarre PostgreSQL et S3 de développement (Docker, données gardées)
+    silent: true
+    cmds:
+      - |
+        start() { # nom, puis arguments de docker run
+          n=$1; shift
+          if [ "$(docker inspect -f '{{"{{"}}.State.Running{{"}}"}}' "$n" 2>/dev/null)" = true ]; then return; fi
+          docker start "$n" >/dev/null 2>&1 || docker run -d --name "$n" "$@" >/dev/null
+        }
+        start topo-dev-pg -e POSTGRES_PASSWORD=topo -e POSTGRES_USER=topo -e POSTGRES_DB=topo \
+          -p 127.0.0.1:{{.HOST_DB_PORT}}:5432 -v topo-dev-pg:/var/lib/postgresql/data postgres:17-alpine
+        start topo-dev-s3 -p 127.0.0.1:{{.HOST_S3_PORT}}:8333 -v topo-dev-s3:/data chrislusf/seaweedfs server -s3 -dir=/data
+        for i in $(seq 1 60); do
+          docker exec topo-dev-pg pg_isready -U topo -q 2>/dev/null && curl -s -o /dev/null http://127.0.0.1:{{.HOST_S3_PORT}}/ && break
+          sleep 1
+        done
+        echo "PostgreSQL : 127.0.0.1:{{.HOST_DB_PORT}} · S3 : http://127.0.0.1:{{.HOST_S3_PORT}}"
+
+  host:seed:
+    desc: Schéma, espace d'essai (TOPO, défaut l'exemple) et comptes d'essai (relancer ne casse rien)
+    deps: [host:up]
+    silent: true
+    env:
+      TOPO_HOST_DB: postgres://topo:topo@127.0.0.1:{{.HOST_DB_PORT}}/topo
+      TOPO_HOST_S3: http://127.0.0.1:{{.HOST_S3_PORT}}
+      TOPO_HOST_URL: "{{.HOST_URL}}"
+    cmds:
+      - go build -o "{{.BIN_DIR}}/topo-host{{exeExt}}" ./cmd/topo-host
+      - |
+        h="./{{.BIN_DIR}}/topo-host{{exeExt}}"
+        "$h" migrate-db
+        "$h" import "$TK_HOST_SPACE" "$TK_TOPO"
+        # compte d'essai : adresse, nom, rôle, --admin (facultatif) ; déjà créé : seulement remis à jour
+        acct() {
+          "$h" user add "$1" "$2" $4 >/dev/null 2>&1 || true
+          printf '%s\n' "$TK_HOST_PASSWORD" | "$h" user password "$1" >/dev/null
+          "$h" member add "$TK_HOST_SPACE" "$1" "$3" >/dev/null
+        }
+        acct admin@exemple.org "Admin du service" owner --admin
+        acct editeur@exemple.org "Éditrice" editor
+        acct lecteur@exemple.org "Lecteur" viewer
+        echo "comptes : admin@exemple.org (administrateur), editeur@exemple.org, lecteur@exemple.org · mot de passe : $TK_HOST_PASSWORD"
+
+  host:serve:
+    desc: Lance topo-host (HOST_URL, défaut http://topos.localhost:8080)
+    interactive: true
+    env:
+      TOPO_HOST_DB: postgres://topo:topo@127.0.0.1:{{.HOST_DB_PORT}}/topo
+      TOPO_HOST_S3: http://127.0.0.1:{{.HOST_S3_PORT}}
+      TOPO_HOST_URL: "{{.HOST_URL}}"
+    cmds:
+      - |
+        echo "→ {{.HOST_URL}}  ·  espace : http://$TK_HOST_SPACE.{{.HOST_URL | trimPrefix "http://"}}  ·  administration : {{.HOST_URL}}/admin"
+        go run ./cmd/topo-host serve --addr "$TK_HOST_ADDR" --cache "$TK_HOST_CACHE" {{.CLI_ARGS}}
+
+  host:dev:
+    desc: Service hébergé prêt à l'emploi (conteneurs, espace et comptes d'essai, serveur)
+    interactive: true
+    cmds:
+      - task: host:seed
+      - task: host:serve
+
+  host:serve2:
+    desc: Seconde instance (http://topos.localhost:8090) sur la même base, pour essayer la synchronisation
+    interactive: true
+    env:
+      TOPO_HOST_DB: postgres://topo:topo@127.0.0.1:{{.HOST_DB_PORT}}/topo
+      TOPO_HOST_S3: http://127.0.0.1:{{.HOST_S3_PORT}}
+      TOPO_HOST_URL: http://topos.localhost:8090
+    cmds:
+      - go run ./cmd/topo-host serve --addr 127.0.0.1:8090 --cache "$TK_HOST_CACHE-2" --workers 0 {{.CLI_ARGS}}
+
+  host:worker:
+    desc: Worker seul (constructions et publications), comme sur une autre machine
+    interactive: true
+    env:
+      TOPO_HOST_DB: postgres://topo:topo@127.0.0.1:{{.HOST_DB_PORT}}/topo
+      TOPO_HOST_S3: http://127.0.0.1:{{.HOST_S3_PORT}}
+      TOPO_HOST_URL: "{{.HOST_URL}}"
+    cmds:
+      - go run ./cmd/topo-host worker --cache "$TK_HOST_CACHE-worker" {{.CLI_ARGS}}
+
+  host:cli:
+    desc: "Commande topo-host sur la base de développement (ex. : task host:cli -- user reset editeur@exemple.org)"
+    interactive: true
+    env:
+      TOPO_HOST_DB: postgres://topo:topo@127.0.0.1:{{.HOST_DB_PORT}}/topo
+      TOPO_HOST_S3: http://127.0.0.1:{{.HOST_S3_PORT}}
+      TOPO_HOST_URL: "{{.HOST_URL}}"
+    cmds:
+      - go run ./cmd/topo-host {{.CLI_ARGS}}
+
+  host:psql:
+    desc: Console psql de la base de développement
+    interactive: true
+    cmds:
+      - docker exec -it topo-dev-pg psql -U topo topo
+
+  host:down:
+    desc: Arrête les conteneurs de développement (données gardées)
+    cmds:
+      - docker stop topo-dev-pg topo-dev-s3 >/dev/null 2>&1 || true
+
+  host:reset:
+    desc: Efface tout le service de développement (conteneurs, données, miroirs)
+    prompt: Effacer la base, le stockage S3 et les miroirs de développement ?
+    cmds:
+      - docker rm -f topo-dev-pg topo-dev-s3 >/dev/null 2>&1 || true
+      - docker volume rm topo-dev-pg topo-dev-s3 >/dev/null 2>&1 || true
+      - rm -rf "$TK_HOST_CACHE" "$TK_HOST_CACHE-2" "$TK_HOST_CACHE-worker"
 
   cover:
     desc: Couverture de tests (rapport HTML dans coverage.html)
