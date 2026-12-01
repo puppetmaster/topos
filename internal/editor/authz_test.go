@@ -1,0 +1,181 @@
+package editor
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// fakeAuthz : rôles d'essai lus dans l'en-tête X-Role (viewer, editor, editor-site:<s>, admin).
+type fakeAuthz struct {
+	mu  sync.Mutex
+	got []Access
+}
+
+func (f *fakeAuthz) Allow(r *http.Request, a Access) bool {
+	f.mu.Lock()
+	f.got = append(f.got, a)
+	f.mu.Unlock()
+	role := r.Header.Get("X-Role")
+	switch {
+	case role == "admin":
+		return true
+	case role == "editor":
+		return a.Action <= ActEdit
+	case strings.HasPrefix(role, "editor-site:"):
+		return a.Action == ActRead || (a.Action == ActEdit && a.Site == strings.TrimPrefix(role, "editor-site:"))
+	case role == "viewer":
+		return a.Action == ActRead
+	}
+	return false
+}
+
+func hostedServer(t *testing.T, files map[string]string) (*Server, *fakeAuthz) {
+	t.Helper()
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	dir := t.TempDir()
+	for n, c := range files {
+		p := filepath.Join(dir, filepath.FromSlash(n))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fa := &fakeAuthz{}
+	s, err := Start(context.Background(), Options{Dir: dir, Authorizer: fa, AutoVersion: -1,
+		Hosted: &Hosted{EditorOrigin: "https://club.topos.test", PreviewOrigin: "https://club--pages.topos.test"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	return s, fa
+}
+
+func hreq(s *Server, role, method, url, body string, origin string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, url, strings.NewReader(body))
+	r.Host = "club.topos.test"
+	if role != "" {
+		r.Header.Set("X-Role", role)
+	}
+	if method != "GET" {
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", origin)
+	}
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	return w
+}
+
+func TestHostedAuthorization(t *testing.T) {
+	s, fa := hostedServer(t, libFiles())
+	const o = "https://club.topos.test"
+	sector := `{"mtime":"0","name":"X","description":"","routes":[]}`
+	// lecture : tout membre ; aucun rôle : refus
+	if w := hreq(s, "viewer", "GET", "/api/workspace", "", ""); w.Code != 200 {
+		t.Errorf("lecteur, lecture : %d %s", w.Code, w.Body)
+	}
+	if w := hreq(s, "", "GET", "/api/workspace", "", ""); w.Code != 403 {
+		t.Errorf("sans rôle : %d", w.Code)
+	}
+	// écriture de contenu
+	if w := hreq(s, "viewer", "POST", "/api/t/t1/site/a/sector/x", sector, o); w.Code != 403 {
+		t.Errorf("lecteur, écriture : %d", w.Code)
+	}
+	if w := hreq(s, "editor-site:b", "POST", "/api/t/t1/site/a/sector/x", sector, o); w.Code != 403 {
+		t.Errorf("éditeur d'un autre site : %d", w.Code)
+	}
+	if w := hreq(s, "editor-site:a", "POST", "/api/t/t1/site/a/sector/x", sector, o); w.Code == 403 {
+		t.Errorf("éditeur du site refusé : %s", w.Body)
+	}
+	// structure : administrateur seulement
+	if w := hreq(s, "editor", "POST", "/api/library/topos", `{"title":"N","sites":["a"]}`, o); w.Code != 403 {
+		t.Errorf("éditeur, création de topo : %d", w.Code)
+	}
+	if w := hreq(s, "admin", "POST", "/api/library/topos", `{"title":"N","sites":["a"]}`, o); w.Code != 200 {
+		t.Errorf("admin, création de topo : %d %s", w.Code, w.Body)
+	}
+	// calcul en POST : lecture
+	if w := hreq(s, "viewer", "POST", "/api/t/t1/smooth", `{"w":10,"h":10,"lines":[]}`, o); w.Code != 200 {
+		t.Errorf("lecteur, calcul : %d %s", w.Code, w.Body)
+	}
+	// origine : celle de l'éditeur hébergé (https), jamais l'aperçu ni http
+	for _, bad := range []string{"http://club.topos.test", "https://club--pages.topos.test", "https://autre.topos.test"} {
+		if w := hreq(s, "admin", "POST", "/api/t/t1/smooth", `{"w":10,"h":10,"lines":[]}`, bad); w.Code != 403 {
+			t.Errorf("origine %s acceptée : %d", bad, w.Code)
+		}
+	}
+	// hôte : seul celui de l'espace
+	r := httptest.NewRequest("GET", "/api/workspace", nil)
+	r.Host = "autre.topos.test"
+	r.Header.Set("X-Role", "admin")
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 403 {
+		t.Errorf("autre hôte : %d", w.Code)
+	}
+	// la ressource transmise : topo et site de la route
+	found := false
+	for _, a := range fa.got {
+		if a.Action == ActEdit && a.Topo == "t1" && a.Site == "a" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("accès transmis : %+v", fa.got)
+	}
+	// l'aperçu connaît son origine publique
+	if w := hreq(s, "viewer", "GET", "/api/workspace", "", ""); !strings.Contains(w.Body.String(), `"previewOrigin":"https://club--pages.topos.test"`) {
+		t.Errorf("previewOrigin absent : %s", w.Body)
+	}
+}
+
+// Chaque route est classée : une écriture n'est jamais prise pour une lecture.
+func TestRouteClassification(t *testing.T) {
+	cases := map[string]Action{
+		"GET /api/t/{topo}/topo":                              ActRead,
+		"POST /api/t/{topo}/smooth":                           ActRead,
+		"POST /api/t/{topo}/preview":                          ActRead,
+		"POST /api/t/{topo}/site/{site}/sector/{slug}":        ActEdit,
+		"POST /api/t/{topo}/site/{site}/sectors":              ActEdit,
+		"POST /api/t/{topo}/site/{site}/page/{page}":          ActEdit,
+		"POST /api/t/{topo}/topo":                             ActEdit,
+		"POST /api/t/{topo}/topo/upload":                      ActEdit,
+		"POST /api/t/{topo}/site/{site}":                      ActEdit,
+		"POST /api/t/{topo}/sites":                            ActManage,
+		"POST /api/t/{topo}/site/{site}/delete":               ActManage,
+		"POST /api/t/{topo}/theme":                            ActManage,
+		"POST /api/t/{topo}/publish":                          ActManage,
+		"POST /api/library/topos":                             ActManage,
+		"POST /api/history/restore":                           ActManage,
+		"POST /api/t/{topo}/site/{site}/sector/{slug}/delete": ActEdit,
+	}
+	for p, want := range cases {
+		if got := classify(p); got != want {
+			t.Errorf("%s : %d (attendu %d)", p, got, want)
+		}
+	}
+	// toutes les routes en POST classées « lecture » sont des calculs connus
+	s, _ := hostedServer(t, libFiles())
+	_ = s.Handler()
+	for _, p := range s.patterns {
+		if strings.HasPrefix(p, "POST ") && classify(p) == ActRead {
+			ok := false
+			for _, r := range readOnlyPOST {
+				ok = ok || strings.HasSuffix(p, r)
+			}
+			if !ok {
+				t.Errorf("écriture classée lecture : %s", p)
+			}
+		}
+	}
+	if len(s.patterns) < 50 {
+		t.Errorf("routes enregistrées : %d", len(s.patterns))
+	}
+}

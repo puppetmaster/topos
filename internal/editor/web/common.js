@@ -59,7 +59,7 @@ const isTyping = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA
 let topo = null; // /api/topo du topo de contexte (CTX.topo)
 let WS = null;   // /api/workspace : la bibliothèque (ou le topo autonome) : ses topos et ses sites
 // Les pages web sont sur un autre port (autre origine que l'API d'écriture) ; bibliothèque : sous /<topo>/.
-const previewURL = p => location.protocol + '//' + location.hostname + ':' + (topo || WS).previewPort + (WS && !WS.standalone && CTX.topo ? '/' + encodeURIComponent(CTX.topo) : '') + p;
+const previewURL = p => ((topo || WS).previewOrigin || location.protocol + '//' + location.hostname + ':' + (topo || WS).previewPort) + (WS && !WS.standalone && CTX.topo ? '/' + encodeURIComponent(CTX.topo) : '') + p;
 
 // Application de bureau (WS.desktop) : la fenêtre n'a pas d'onglets ; les liens « nouvel onglet » et window.open
 // s'ouvrent dans le navigateur du système (POST /api/desktop/open, voir internal/editor/desktop_api.go).
