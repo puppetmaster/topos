@@ -23,6 +23,10 @@ type ThemeOverrides struct {
 	Belay  map[string]*string    `json:"belay"`  // default : type de relais par défaut
 	// Pitches : réglages des grandes voies ; labels : étiquettes « L1 », « L2 »… sur les tracés.
 	Pitches map[string]*bool `json:"pitches"`
+	// PDF : allure du PDF ; scale, margin, corners (nombres), titles, footer (chaînes).
+	PDF map[string]any `json:"pdf"`
+	// Base : variante embarquée de départ ; nil = ne pas toucher, "" = retirer (thème par défaut).
+	Base *string `json:"base"`
 }
 
 // ThemeBand : couleurs d'une bande. Text vide : texte automatique (contraste).
@@ -63,11 +67,17 @@ func (o ThemeOverrides) HasValues() bool {
 			return true
 		}
 	}
-	return false
+	for _, v := range o.PDF {
+		if v != nil {
+			return true
+		}
+	}
+	return o.Base != nil && *o.Base != ""
 }
 
 var (
-	themeKeyOrder   = []string{"name", "fonts", "text", "belay", "pitches", "colors"}
+	themeKeyOrder   = []string{"name", "base", "fonts", "text", "belay", "pitches", "pdf", "colors"}
+	themePDFOrder   = []string{"scale", "margin", "corners", "titles", "footer"}
 	themeColorOrder = []string{"text", "muted", "background", "accent", "badge", "bands"}
 	themeFontOrder  = []string{"title", "body"}
 	themeTextOrder  = []string{"grade", "name", "badge"}
@@ -203,7 +213,34 @@ func ApplyThemeOverrides(root *yaml.Node, ov ThemeOverrides) {
 	if c := themeSection(root, "colors", themeKeyOrder, false); c != nil {
 		dropIfEmpty(c, "bands")
 	}
-	for _, k := range []string{"fonts", "text", "belay", "pitches", "colors"} {
+	if ov.Base != nil {
+		if *ov.Base == "" {
+			mapDel(root, "base")
+		} else {
+			setStr(root, "base", *ov.Base, false, themeKeyOrder)
+		}
+	}
+	for k, v := range ov.PDF {
+		if v == nil {
+			if s := themeSection(root, "pdf", themeKeyOrder, false); s != nil {
+				mapDel(s, k)
+			}
+			continue
+		}
+		s := themeSection(root, "pdf", themeKeyOrder, true)
+		switch x := v.(type) {
+		case float64:
+			if _, cur := mapGet(s, k); cur != nil && cur.Kind == yaml.ScalarNode {
+				if f, err := strconv.ParseFloat(cur.Value, 64); err == nil && f == x {
+					continue
+				}
+			}
+			mapSet(s, k, floatNode(x), themePDFOrder)
+		case string:
+			setStr(s, k, x, false, themePDFOrder)
+		}
+	}
+	for _, k := range []string{"fonts", "text", "belay", "pitches", "pdf", "colors"} {
 		dropIfEmpty(root, k)
 	}
 }

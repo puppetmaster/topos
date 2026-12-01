@@ -1,0 +1,113 @@
+package theme
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"slices"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/puppetmaster/topos/themes"
+)
+
+// Variantes embarquées : de simples theme.yaml (themes/<nom>/theme.yaml) posés sur le thème
+// par défaut, dont ils reprennent les gabarits et les polices. On les choisit par
+// « theme: <nom> » dans topo.yaml, ou comme base d'un thème local (« base: <nom> » dans son
+// theme.yaml, ce que fait l'onglet Apparence de l'éditeur).
+
+// Variant : une variante embarquée, pour l'éditeur.
+type Variant struct {
+	Name        string `json:"name"`
+	Label       string `json:"label"`
+	Description string `json:"description"`
+}
+
+// Variants renvoie les variantes embarquées, « default » d'abord puis par nom.
+func Variants() []Variant {
+	out := []Variant{}
+	ents, _ := fs.ReadDir(themes.FS, ".")
+	for _, e := range ents {
+		if !e.IsDir() {
+			continue
+		}
+		b, err := fs.ReadFile(themes.FS, e.Name()+"/theme.yaml")
+		if err != nil {
+			continue
+		}
+		var d struct {
+			Label       string `yaml:"label"`
+			Description string `yaml:"description"`
+		}
+		_ = yaml.Unmarshal(b, &d)
+		out = append(out, Variant{e.Name(), d.Label, d.Description})
+	}
+	slices.SortStableFunc(out, func(a, b Variant) int {
+		if (a.Name == "default") != (b.Name == "default") {
+			if a.Name == "default" {
+				return -1
+			}
+			return 1
+		}
+		return 0
+	})
+	return out
+}
+
+// VariantNames : noms des variantes embarquées.
+func VariantNames() []string {
+	var out []string
+	for _, v := range Variants() {
+		out = append(out, v.Name)
+	}
+	return out
+}
+
+// IsVariant indique si name est une variante embarquée autre que « default ».
+func IsVariant(name string) bool {
+	if name == "" || name == "default" || !fs.ValidPath(name) {
+		return false
+	}
+	_, err := fs.Stat(themes.FS, name+"/theme.yaml")
+	return err == nil
+}
+
+// addVariant pose la variante embarquée name sur t (fichiers et valeurs).
+func (t *Theme) addVariant(name string) error {
+	sub, err := fs.Sub(themes.FS, name)
+	if err != nil {
+		return err
+	}
+	t.layers = append([]fs.FS{sub}, t.layers...)
+	if err := t.overlayYAML(sub); err != nil {
+		return fmt.Errorf("variante %q : %w", name, err)
+	}
+	t.Base = ""
+	return nil
+}
+
+// readBase lit la clé base du theme.yaml de f (vide si absent).
+func readBase(f fs.FS) (string, error) {
+	b, err := fs.ReadFile(f, "theme.yaml")
+	if err != nil {
+		return "", nil
+	}
+	var d struct {
+		Base string `yaml:"base"`
+	}
+	if err := yaml.NewDecoder(bytes.NewReader(b)).Decode(&d); err != nil && !errors.Is(err, io.EOF) {
+		return "", fmt.Errorf("theme.yaml : %w", err)
+	}
+	return d.Base, nil
+}
+
+// BaseDefaults renvoie le thème de référence d'un thème local de base base : le thème par
+// défaut, ou la variante embarquée (valeurs « d'origine » de l'onglet Apparence).
+func BaseDefaults(base string) (*Theme, error) {
+	if IsVariant(base) {
+		return Load("", base, false)
+	}
+	return Defaults()
+}

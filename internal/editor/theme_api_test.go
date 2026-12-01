@@ -562,3 +562,42 @@ func TestThemePitchLabelsAPI(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// Style du PDF : la page Apparence propose les variantes ; choisir une base l'écrit dans le
+// thème local (créé au besoin), les valeurs d'origine deviennent celles de la base ; les
+// réglages pdf s'écrivent comme les autres surcharges, valeurs hors bornes refusées.
+func TestThemePDFStyleAndBase(t *testing.T) {
+	s, dir := newTestServer(t)
+	m := getTheme(t, s)
+	if m["base"] != "" || len(m["variants"].([]any)) < 3 || m["effective"].(map[string]any)["pdf"].(map[string]any)["titles"] != "rule" {
+		t.Fatalf("état initial : base %v variantes %v", m["base"], m["variants"])
+	}
+	if w := do(s, "POST", "/api/theme", nil, themeBody(m, `{"base":"compact","pdf":{"margin":10}}`)); w.Code != 200 {
+		t.Fatalf("POST : %d %s", w.Code, w.Body)
+	}
+	th := readFile(t, filepath.Join(dir, "theme", "theme.yaml"))
+	if !strings.Contains(th, "base: compact") || !strings.Contains(th, "margin: 10.0") || strings.Index(th, "base:") > strings.Index(th, "pdf:") {
+		t.Errorf("theme.yaml :\n%s", th)
+	}
+	m = getTheme(t, s)
+	eff, def := m["effective"].(map[string]any)["pdf"].(map[string]any), m["defaults"].(map[string]any)["pdf"].(map[string]any)
+	if m["base"] != "compact" || eff["titles"] != "band" || eff["margin"] != 10.0 || def["margin"] != 8.0 || def["scale"] != 0.88 {
+		t.Errorf("après : base %v effectif %v origine %v", m["base"], eff, def)
+	}
+	before := readFile(t, filepath.Join(dir, "theme", "theme.yaml"))
+	for _, bad := range []string{`{"base":"nope"}`, `{"pdf":{"scale":3}}`, `{"pdf":{"titles":"wavy"}}`, `{"pdf":{"margin":"large"}}`, `{"pdf":{"zoom":1}}`} {
+		if w := do(s, "POST", "/api/theme", nil, themeBody(getTheme(t, s), bad)); w.Code != 400 {
+			t.Errorf("%s : %d %s", bad, w.Code, w.Body)
+		}
+	}
+	if readFile(t, filepath.Join(dir, "theme", "theme.yaml")) != before {
+		t.Error("theme.yaml modifié malgré les refus")
+	}
+	// retour au style classique : la clé base disparaît
+	if w := do(s, "POST", "/api/theme", nil, themeBody(getTheme(t, s), `{"base":""}`)); w.Code != 200 {
+		t.Fatalf("POST : %d %s", w.Code, w.Body)
+	}
+	if th := readFile(t, filepath.Join(dir, "theme", "theme.yaml")); strings.Contains(th, "base:") {
+		t.Errorf("base non retirée :\n%s", th)
+	}
+}
