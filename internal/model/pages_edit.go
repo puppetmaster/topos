@@ -14,6 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/store/mount"
 )
 
 // Édition des pages libres d'un site (éditeur) : création, texte et titre, ordre,
@@ -101,10 +102,10 @@ func AddSitePage(st *Site, title string) (slug string, siteMTime int64, err erro
 	if _, err := root.Lstat(rel); err == nil {
 		return "", 0, invalidf("le fichier %s existe déjà", rel)
 	}
-	if err := safefs.MkdirAll(root, PagesDir, 0o755); err != nil {
+	if err := mount.MkdirAll(root, PagesDir, 0o755); err != nil {
 		return "", 0, err
 	}
-	if err := safefs.WriteFile(root, rel, nil, 0o644); err != nil {
+	if err := mount.WriteFile(root, rel, nil, 0o644); err != nil {
 		return "", 0, err
 	}
 	siteMTime, err = editPages(st, func(seq *yaml.Node) error {
@@ -115,7 +116,7 @@ func AddSitePage(st *Site, title string) (slug string, siteMTime int64, err erro
 		return nil
 	})
 	if err != nil {
-		_ = root.Remove(rel) // la page n'est référencée par rien
+		_ = mount.Remove(root, rel) // la page n'est référencée par rien
 		return "", 0, err
 	}
 	return slug, siteMTime, nil
@@ -219,11 +220,11 @@ func DeleteSitePage(st *Site, slug string) (int64, error) {
 	if _, err := root.Lstat(rel); err != nil {
 		return mt, nil
 	}
-	if err := safefs.MkdirAll(root, TrashDir, 0o755); err != nil {
+	if err := mount.MkdirAll(root, TrashDir, 0o755); err != nil {
 		return mt, nil
 	}
 	dst := path.Join(TrashDir, time.Now().UTC().Format("20060102-150405")+"-"+path.Base(filepath.ToSlash(rel)))
-	_ = root.Rename(rel, dst) // échec : le fichier reste, non référencé
+	_ = mount.Rename(root, rel, dst) // échec : le fichier reste, non référencé
 	return mt, nil
 }
 

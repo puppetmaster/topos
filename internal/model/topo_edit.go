@@ -20,6 +20,7 @@ import (
 	"github.com/puppetmaster/topos/internal/grade"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/store/mount"
 )
 
 // Valeurs par défaut des champs de topo.yaml : une clé réglée à sa valeur par
@@ -378,7 +379,7 @@ func SaveTopoAt(topoDir string, e TopoEdit, modTimeNano int64) (int64, int64, er
 		// topo.yaml n'a pas changé : annule aussi l'écriture de l'introduction.
 		if iw != nil {
 			if iw.setKey {
-				_ = os.Remove(iw.abs) // le fichier créé n'est référencé par rien
+				_ = mount.RemoveFile(iw.abs) // le fichier créé n'est référencé par rien
 			} else if hadIntro {
 				_, _ = writeBytes(iw.abs, oldIntro, 0)
 			}
