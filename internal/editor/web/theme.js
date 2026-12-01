@@ -65,6 +65,10 @@ PAGES['topo-theme'] = async function themePage(key) {
     ['badge', 'Pastilles numérotées'],
   ];
   const FONT_KEYS = [['title', 'Police des titres'], ['body', 'Police du texte']];
+  // allure du PDF (theme.yaml, section pdf) ; format et orientation : page Topo
+  const PDF_KEYS = ['scale', 'margin', 'corners', 'titles', 'footer'];
+  const PDF_TITLES = { rule: 'Filets de part et d\'autre', plain: 'Texte seul', band: 'Bandeau de couleur' };
+  const PDF_FOOTERS = { pages: 'Numéro et total (6 / 37)', number: 'Numéro seul (6)', none: 'Aucun' };
   const SAMPLE_TEXT = 'Le grimpeur vise la dalle 6a+';
 
   // ----- état -----
@@ -78,7 +82,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   function shape(v) {
     const bands = {};
     for (const [k, b] of Object.entries(v.bands)) bands[k] = { bg: b.bg, text: b.explicit_text ? b.text : '' };
-    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay }, pitches: { ...v.pitches } };
+    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay }, pitches: { ...v.pitches }, pdf: { ...v.pdf }, base: meta.base || 'default' };
   }
   function adopt(m) {
     meta = m;
@@ -158,7 +162,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   function overrides(f) {
     const F = f || FF();
     const S = JSON.parse(savedJSON);
-    const o = { colors: {}, bands: {}, text: {}, fonts: {}, belay: {}, pitches: {} };
+    const o = { colors: {}, bands: {}, text: {}, fonts: {}, belay: {}, pitches: {}, pdf: {} };
     for (const [k] of COLOR_KEYS) if (F.colors[k] !== S.colors[k]) o.colors[k] = ThemeColor.norm(F.colors[k]) === D.colors[k] ? null : ThemeColor.norm(F.colors[k]);
     for (const k of Object.keys(F.bands)) {
       if (same(F.bands[k], S.bands[k])) continue;
@@ -168,6 +172,8 @@ PAGES['topo-theme'] = async function themePage(key) {
     for (const [k] of FONT_KEYS) if (F.fonts[k] !== S.fonts[k]) o.fonts[k] = F.fonts[k] === D.fonts[k] ? null : F.fonts[k];
     if (F.belay.default !== S.belay.default) o.belay.default = F.belay.default === D.belay.default ? null : F.belay.default;
     if (F.pitches.labels !== S.pitches.labels) o.pitches.labels = F.pitches.labels === D.pitches.labels ? null : F.pitches.labels;
+    for (const k of PDF_KEYS) if (F.pdf[k] !== S.pdf[k]) o.pdf[k] = F.pdf[k] === D.pdf[k] ? null : F.pdf[k];
+    if (F.base !== S.base) o.base = F.base === 'default' ? '' : F.base;
     return o;
   }
 
@@ -446,6 +452,52 @@ PAGES['topo-theme'] = async function themePage(key) {
       h('div', { class: 'cfield' }, resetBtn('les étiquettes des longueurs', () => F.pitches.labels === D.pitches.labels, () => { F.pitches.labels = D.pitches.labels; })));
   }
 
+  // ----- style du PDF : variante de départ (base) et allure -----
+  // Changer de style enregistre aussitôt puis relit le thème : les valeurs « d'origine » (D) deviennent
+  // celles du nouveau style ; vos réglages personnels restent appliqués par-dessus.
+  async function chooseBase(name) {
+    if (readOnly() || F.base === name) return;
+    commit(); F.base = name; changed(true);
+    if (!await AS.flush()) { toast('Pas enregistré : ' + (AS.reason() || 'voir le bandeau'), 'warn'); return; }
+    try {
+      const m = await api('/api/theme');
+      adopt(m); savedKey = JSON.stringify(F);
+      el.banner2.replaceChildren(modeBanner()); buildBody();
+    } catch (e) { toast('Relecture du thème impossible : ' + e.message, 'err'); }
+  }
+  function styleCard() {
+    const btns = meta.variants.map(v => choiceBtn([h('strong', null, v.label || v.name), h('span', { class: 'note' }, v.description || '')],
+      { id: 'base-' + v.name, cls: 'basechoice', on: () => F.base === v.name, onclick: () => chooseBase(v.name) }));
+    return card('Style du PDF', h('div', { class: 'choices bases' }, ...btns),
+      h('p', { class: 'note' }, 'Point de départ de l\'apparence : vos réglages personnels restent appliqués par-dessus. Le format du papier (A4, A5) et l\'orientation se choisissent dans la page Topo.'));
+  }
+  function pdfCard() {
+    const L = meta.pdf_limits;
+    const pct = v => Math.round(v * 100) + ' %', mm = v => String(v).replace('.', ',') + ' mm';
+    const range = (k, label, step, fmt) => {
+      const out = h('output', { class: 'pdfv' });
+      const inp = h('input', { type: 'range', id: 'pdf-' + k, min: L[k][0], max: L[k][1], step, disabled: readOnly(), 'aria-label': label,
+        oninput: () => { F.pdf[k] = +inp.value; out.textContent = fmt(F.pdf[k]); changed(); } });
+      syncers.push(() => { inp.value = F.pdf[k]; out.textContent = fmt(F.pdf[k]); inp.disabled = readOnly(); });
+      return h('div', { class: 'cfield pdffield' }, h('span', { class: 'lbl' }, label), inp, out,
+        resetBtn(label.toLowerCase(), () => F.pdf[k] === D.pdf[k], () => { F.pdf[k] = D.pdf[k]; }));
+    };
+    const select = (k, label, names) => {
+      const sel = h('select', { id: 'pdf-' + k, disabled: readOnly(), 'aria-label': label, onchange: () => { F.pdf[k] = sel.value; changed(true); } },
+        ...L[k].map(v => h('option', { value: v }, names[v] || v)));
+      syncers.push(() => { sel.value = F.pdf[k]; sel.disabled = readOnly(); });
+      return h('div', { class: 'cfield pdffield' }, h('span', { class: 'lbl' }, label), sel,
+        resetBtn(label.toLowerCase(), () => F.pdf[k] === D.pdf[k], () => { F.pdf[k] = D.pdf[k]; }));
+    };
+    return card('Mise en page du PDF',
+      range('scale', 'Taille des textes', 0.01, pct),
+      range('margin', 'Marges', 1, mm),
+      range('corners', 'Coins des photos', 0.5, v => v ? mm(v) : 'carrés'),
+      select('titles', 'Titres', PDF_TITLES),
+      select('footer', 'Pied de page', PDF_FOOTERS),
+      h('p', { class: 'note' }, 'La taille des textes agrandit ou resserre aussi les espacements : plus petite, plus de voies tiennent sur une page.'));
+  }
+
   // ----- réglages simples : palette, taille du texte, police, relais -----
   function choiceBtn(content, o) {
     const b = h('button', { type: 'button', class: 'choice' + (o.cls ? ' ' + o.cls : ''), 'aria-pressed': 'false', id: o.id, title: o.title, disabled: o.disabled, onclick: o.onclick }, ...content);
@@ -614,7 +666,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     try { detail.open = sessionStorage.getItem('topo.theme.detail') === '1'; } catch (e) { /* stockage indisponible */ }
     detail.addEventListener('toggle', () => { try { sessionStorage.setItem('topo.theme.detail', detail.open ? '1' : '0'); } catch (e) { /* ignoré */ } });
     el.body.replaceChildren(
-      h('div', { class: 'tcol' }, paletteCard(), sizeCard(), fontChoiceCard(), belayCard(), pitchesCard(), detail),
+      h('div', { class: 'tcol' }, styleCard(), pdfCard(), paletteCard(), sizeCard(), fontChoiceCard(), belayCard(), pitchesCard(), detail),
       previewWrap);
     sync();
     realPreview(true);
@@ -686,6 +738,8 @@ PAGES['topo-theme'] = async function themePage(key) {
     for (const [k, l] of TEXT_KEYS) if (d.text[k] !== F.text[k]) lines.push(`${l} : sur le disque ×${d.text[k]}, chez vous ×${F.text[k]}`);
     for (const [k, l] of FONT_KEYS) if (d.fonts[k] !== F.fonts[k]) lines.push(`${l} : sur le disque ${d.fonts[k]}, chez vous ${F.fonts[k]}`);
     if (d.belay.default !== F.belay.default) lines.push(`Type de relais par défaut : sur le disque ${d.belay.default}, chez vous ${F.belay.default}`);
+    if (d.base !== F.base) lines.push(`Style du PDF : sur le disque ${d.base}, chez vous ${F.base}`);
+    for (const k of PDF_KEYS) if (d.pdf[k] !== F.pdf[k]) lines.push(`Mise en page du PDF (${k}) : sur le disque ${d.pdf[k]}, chez vous ${F.pdf[k]}`);
     if (d.pitches.labels !== F.pitches.labels) lines.push(`Étiquettes des longueurs : sur le disque ${d.pitches.labels ? 'affichées' : 'masquées'}, chez vous ${F.pitches.labels ? 'affichées' : 'masquées'}`);
     if (!await Autosave.keepDialog(lines)) return;
     // les surcharges se calculent par rapport à ce qui est sur le disque : c'est lui, désormais, l'état enregistré
@@ -740,5 +794,5 @@ PAGES['topo-theme'] = async function themePage(key) {
       el.body))));
   buildBody();
   setTitle(false, 'Apparence', topo.title, 'Topos');
-  window.__topoTheme = { F: () => F, ThemeColor, overrides, AS, undo, redo, meta: () => meta, PALETTES, paletteBands, paletteWorst, currentPalette, applyPalette };  // pour les tests automatisés
+  window.__topoTheme = { chooseBase, F: () => F, ThemeColor, overrides, AS, undo, redo, meta: () => meta, PALETTES, paletteBands, paletteWorst, currentPalette, applyPalette };  // pour les tests automatisés
 };

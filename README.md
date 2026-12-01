@@ -848,10 +848,33 @@ La validité du modèle se vérifie avec `task ci:publication:check` (actionlint
 ## Thèmes
 
 `theme: ./mon-theme` : tout fichier absent est repris du thème embarqué (`themes/default`).
+
+**Styles du PDF.** Trois styles sont embarqués, à choisir dans l'onglet « Apparence » de l'éditeur (carte « Style du PDF »)
+ou par `theme: <nom>` dans `topo.yaml` :
+
+| Style | Nom | Allure |
+|---|---|---|
+| Classique | `default` | titres manuscrits, couleurs vives, photos aux coins arrondis (par défaut) |
+| Sobre | `sobre` | une seule police, gris foncé au lieu des couleurs, coins carrés ; pensé pour l'impression |
+| Compact | `compact` | textes et marges resserrés, titres en bandeau : plus de voies par page |
+
+Un style n'est qu'un `theme.yaml` posé sur le thème par défaut. Un thème local part d'un style par la clé `base`
+(c'est ce qu'écrit l'éditeur) et peut tout surcharger par-dessus :
+```yaml
+base: compact        # style de départ (default si absent)
+pdf:
+  scale: 0.9         # échelle des textes et des espacements (0,8 à 1,25)
+  margin: 10         # marges, en mm (6 à 25)
+  corners: 0         # rayon des coins des photos, en mm (0 à 8)
+  titles: band       # rule (filets) | plain (texte seul) | band (bandeau de la couleur d'accent)
+  footer: number     # pages (« 6 / 37 ») | number (« 6 ») | none
+```
+Le format du papier et l'orientation restent des réglages du topo (`pdf: {paper, orientation}` dans `topo.yaml`,
+page Topo de l'éditeur) : un topo de poche combine par exemple le style Compact et le format A5.
 Le thème par défaut garantit un contraste d'au moins 4,5:1 entre chaque bande de cotation et son texte (texte noir sur les bandes 3 et 7 ;
 le blanc y donnait 1,6:1 et 2,9:1) : un test le vérifie.
 
-Fichiers surchargeables (à la main, ou onglet « Apparence » de `topo serve` pour `theme.yaml`) : `theme.yaml` (couleurs par bande, polices, taille du texte `text`), `typst/topo.typ` (PDF),
+Fichiers surchargeables (à la main, ou onglet « Apparence » de `topo serve` pour `theme.yaml`) : `theme.yaml` (couleurs par bande, polices, taille du texte `text`, allure du PDF `pdf`, style de départ `base`), `typst/topo.typ` (PDF),
 `web/*.html.tmpl`, `web/assets/style.css`, `web/assets/topo.js`, `fonts/*`.
 Une police ajoutée dans `fonts/` (`.ttf` ou `.otf`) est utilisable par `fonts.title` / `fonts.body` : le PDF lit tout le dossier
 (Typst) et le site en reçoit une déclaration `@font-face` dans `assets/theme.css` (le fichier est publié tel quel ; les polices du

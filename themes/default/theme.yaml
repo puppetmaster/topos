@@ -1,5 +1,7 @@
 # Thème par défaut : l'esprit du topo de Bouilland.
 name: default
+label: Classique
+description: Titres manuscrits, couleurs vives, photos aux coins arrondis.
 fonts:
   title: Kalam        # titres manuscrits
   body: Open Sans     # textes et listes de voies
@@ -25,6 +27,13 @@ pitches:
     color: "#1c1c1c"
     width: 2.3
     opacity: 0.9
+# Allure du PDF (le format papier et l'orientation se règlent dans le topo).
+pdf:
+  scale: 1.0      # échelle des textes et des espacements (0,8 à 1,25)
+  margin: 12      # marges, en mm (6 à 25)
+  corners: 4.5    # rayon des coins des photos, en mm (0 : coins carrés ; 8 au plus)
+  titles: rule    # titres : rule (filets de part et d'autre) | plain (texte seul) | band (bandeau d'accent)
+  footer: pages   # pied de page : pages (« 6 / 37 ») | number (« 6 ») | none
 colors:
   text: "#1c1c1c"
   muted: "#666666"

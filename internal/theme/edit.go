@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -112,6 +113,18 @@ func FromYAML(b []byte) (*Theme, error) {
 	if err != nil {
 		return nil, err
 	}
+	var hd struct {
+		Base string `yaml:"base"`
+	}
+	_ = yaml.Unmarshal(b, &hd)
+	if hd.Base != "" && hd.Base != "default" {
+		if !IsVariant(hd.Base) {
+			return nil, fmt.Errorf("thème : base %q inconnue (%s)", hd.Base, strings.Join(VariantNames(), ", "))
+		}
+		if err := t.addVariant(hd.Base); err != nil {
+			return nil, err
+		}
+	}
 	dec := yaml.NewDecoder(bytes.NewReader(b))
 	dec.KnownFields(true)
 	if err := dec.Decode(t); err != nil && !errors.Is(err, io.EOF) {
@@ -129,12 +142,19 @@ type Overridden struct {
 	Belay  []string `json:"belay"`
 	// Pitches : réglages des grandes voies écrits (labels).
 	Pitches []string `json:"pitches"`
+	// PDF : réglages de l'allure du PDF écrits.
+	PDF []string `json:"pdf"`
+}
+
+// EmptyOverridden : aucune surcharge (listes vides, jamais nulles en JSON).
+func EmptyOverridden() Overridden {
+	return Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}, Pitches: []string{}, PDF: []string{}}
 }
 
 // ReadOverriddenAt est ReadOverridden et renvoie la date de modification (ns) du
 // contenu lu (relevée avant la lecture et vérifiée après) ; 0 si le fichier est absent.
 func ReadOverriddenAt(file string) (Overridden, int64, error) {
-	o := Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}, Pitches: []string{}}
+	o := EmptyOverridden()
 	root, err := os.OpenRoot(filepath.Dir(file))
 	if err != nil {
 		return o, 0, nil // dossier absent
@@ -150,6 +170,7 @@ func ReadOverriddenAt(file string) (Overridden, int64, error) {
 		Colors map[string]any `yaml:"colors"`
 		Belay  map[string]any `yaml:"belay"`
 		Pitch  map[string]any `yaml:"pitches"`
+		PDF    map[string]any `yaml:"pdf"`
 	}
 	if err := yaml.Unmarshal(b, &d); err != nil {
 		return o, mtime, err
@@ -162,7 +183,7 @@ func ReadOverriddenAt(file string) (Overridden, int64, error) {
 		slices.Sort(out)
 		return out
 	}
-	o.Fonts, o.Text, o.Belay, o.Pitches = keys(d.Fonts), keys(d.Text), keys(d.Belay), keys(d.Pitch)
+	o.Fonts, o.Text, o.Belay, o.Pitches, o.PDF = keys(d.Fonts), keys(d.Text), keys(d.Belay), keys(d.Pitch), keys(d.PDF)
 	if bm, ok := d.Colors["bands"].(map[string]any); ok {
 		o.Bands = keys(bm)
 	}
@@ -229,6 +250,54 @@ func checkOverrides(ov *model.ThemeOverrides, families []string) error {
 		if k != "labels" {
 			return bad("réglage de grande voie inconnu %q", k)
 		}
+	}
+	if ov.Base != nil && *ov.Base != "" && *ov.Base != "default" && !IsVariant(*ov.Base) {
+		return bad("thème de base %q inconnu (%s)", *ov.Base, strings.Join(VariantNames(), ", "))
+	}
+	if ov.Base != nil && *ov.Base == "default" {
+		e := ""
+		ov.Base = &e
+	}
+	var p PDFStyle
+	if def, err := Defaults(); err == nil {
+		p = def.PDF
+	}
+	for k, v := range ov.PDF {
+		if v == nil {
+			continue
+		}
+		num, isNum := v.(float64)
+		str, isStr := v.(string)
+		switch k {
+		case "scale", "margin", "corners":
+			if !isNum {
+				return bad("pdf.%s : nombre attendu", k)
+			}
+			num = math.Round(num*100) / 100
+			ov.PDF[k] = num
+			switch k {
+			case "scale":
+				p.Scale = num
+			case "margin":
+				p.Margin = num
+			default:
+				p.Corners = num
+			}
+		case "titles", "footer":
+			if !isStr {
+				return bad("pdf.%s : texte attendu", k)
+			}
+			if k == "titles" {
+				p.Titles = str
+			} else {
+				p.Footer = str
+			}
+		default:
+			return bad("réglage PDF inconnu %q", k)
+		}
+	}
+	if err := p.Validate(); err != nil {
+		return bad("%v", strings.TrimPrefix(err.Error(), "thème : "))
 	}
 	for k, v := range ov.Fonts {
 		if k != "title" && k != "body" {
@@ -445,10 +514,10 @@ func Draft(topoDir, name string, allowExternal bool, ov model.ThemeOverrides) (*
 	if err != nil {
 		return fail(err)
 	}
-	th.Fonts, th.Colors, th.Text, th.Belay, th.Pitches = d.Fonts, d.Colors, d.Text, d.Belay, d.Pitches
+	th.Fonts, th.Colors, th.Text, th.Belay, th.Pitches, th.PDF, th.Base = d.Fonts, d.Colors, d.Text, d.Belay, d.Pitches, d.PDF, d.Base
 	return th, nil
 }
 
 func hasNulls(ov model.ThemeOverrides) bool {
-	return len(ov.Colors)+len(ov.Bands)+len(ov.Text)+len(ov.Fonts)+len(ov.Belay)+len(ov.Pitches) > 0
+	return len(ov.Colors)+len(ov.Bands)+len(ov.Text)+len(ov.Fonts)+len(ov.Belay)+len(ov.Pitches)+len(ov.PDF) > 0 || ov.Base != nil
 }
