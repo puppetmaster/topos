@@ -368,7 +368,7 @@ Chaque étape se termine avec la suite de tests actuelle au vert et `topo` incha
      la voie ;
    - quota par espace vérifié dans la transaction d'écriture (507 « espace de stockage plein ») ;
    - page `/admin` des administrateurs du service : espaces (membres, place, publication, quota modifiable),
-     création d'un espace et de son propriétaire (rôle tout de suite, ou invitation), comptes (désactivation : sessions
+     création d'un espace et de son propriétaire (toujours par invitation, même pour un compte existant), comptes (désactivation : sessions
      fermées) ;
    - `/sante` (base joignable), `/metrics` au format texte de Prometheus (jeton `TOPO_HOST_METRICS_TOKEN`) ;
    - `topo-host backup <dossier>` : chaque espace en dossier ouvrable par `topo serve` (un espace en échec n'arrête

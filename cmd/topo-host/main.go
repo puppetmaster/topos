@@ -54,7 +54,9 @@ Usage :
   topo-host user reset <adresse>            nouveau lien de mot de passe
   topo-host user password <adresse>         fixe le mot de passe, lu sur l'entrée standard
   topo-host member add <espace> <adresse> <rôle> [--topo t | --site s]
-                                            donne un rôle (owner, admin, editor, viewer) à un compte existant
+                                            donne un rôle (owner, admin, editor, viewer) à un compte existant,
+                                            sans acceptation : vérifiez que le compte est bien à cette personne
+                                            (sinon : invite)
   topo-host invite <espace> <adresse> <rôle> [--topo t | --site s]
                                             invitation (lien à usage unique, 7 jours)
   topo-host backup <dossier>                copie de chaque espace en dossier (<dossier>/<espace>/, ouvrable par
