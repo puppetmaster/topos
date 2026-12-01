@@ -158,15 +158,11 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 	}
 	wsID, _, _ := h.auth.WorkspaceID(ctx, slug)
 	h.auth.Audit(ctx, wsID, u.ID, "create-workspace", slug)
+	// Toujours une invitation, même si un compte existe pour cette adresse : sans SMTP,
+	// ce compte a pu être créé par quelqu'un d'autre (lien d'invitation affiché à
+	// l'invitant) ; l'invitation n'est acceptée que par une session de ce compte, avec
+	// le lien transmis au vrai titulaire.
 	owner := auth.Grant{Role: auth.Owner, ScopeKind: auth.ScopeWorkspace}
-	if ex, err := h.auth.UserByEmail(ctx, email); err == nil {
-		if err := h.auth.Grant(ctx, wsID, ex.ID, owner, u.ID); err != nil {
-			data["Error"] = err.Error()
-			return
-		}
-		data["Info"] = "Espace « " + name + " » créé ; " + email + " en est propriétaire."
-		return
-	}
 	t, err := h.auth.Invite(ctx, wsID, email, owner, u.ID)
 	if err != nil {
 		data["Error"] = err.Error()
