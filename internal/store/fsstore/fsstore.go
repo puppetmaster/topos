@@ -262,6 +262,61 @@ func (f *FS) Delete(_ context.Context, p string, base store.Version) error {
 	return notFound(root.Remove(name))
 }
 
+// openRoot ouvre la racine de l'espace : les opérations de dossier ne suivent aucun lien
+// qui en sort (os.Root), comme les créations et suppressions de l'éditeur depuis toujours.
+func (f *FS) openRoot() (*os.Root, error) { return os.OpenRoot(f.root) }
+
+// Rename déplace un document ou un dossier dans l'espace (le lien lui-même, jamais sa cible).
+func (f *FS) Rename(_ context.Context, from, to string) error {
+	from, err := store.CleanPath(from, false)
+	if err != nil {
+		return err
+	}
+	if to, err = store.CleanPath(to, false); err != nil {
+		return err
+	}
+	root, err := f.openRoot()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	if _, err := root.Lstat(from); err != nil {
+		return notFound(err)
+	}
+	if _, err := root.Lstat(to); err == nil {
+		return store.ErrExists
+	}
+	return root.Rename(from, to)
+}
+
+// RemoveAll supprime un dossier et son contenu, sans jamais suivre de lien.
+func (f *FS) RemoveAll(_ context.Context, dir string) error {
+	dir, err := store.CleanPath(dir, false)
+	if err != nil {
+		return err
+	}
+	root, err := f.openRoot()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	return safefs.RemoveAll(root, dir)
+}
+
+// Mkdir crée le dossier et ses parents (un lien rencontré en chemin est refusé).
+func (f *FS) Mkdir(_ context.Context, dir string) error {
+	dir, err := store.CleanPath(dir, false)
+	if err != nil {
+		return err
+	}
+	root, err := f.openRoot()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	return safefs.MkdirAll(root, dir, 0o755)
+}
+
 // List : entrées directes du dossier, triées par nom ; un lien est décrit par sa cible.
 func (f *FS) List(_ context.Context, dir string) ([]store.Entry, error) {
 	a, err := f.abs(dir, true)

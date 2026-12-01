@@ -9,7 +9,7 @@ import (
 	"strconv"
 
 	"github.com/puppetmaster/topos/internal/model"
-	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/store/mount"
 )
 
 // Gestion des secteurs : actions immédiates (non annulables), confirmées côté
@@ -219,7 +219,7 @@ func (s *scope) removeFile(rel string) {
 		return
 	}
 	defer func() { _ = root.Close() }() // rien en attente d'écriture
-	_ = safefs.RemoveAll(root, rel)
+	_ = mount.RemoveAll(root, rel)
 }
 
 // handleSectorDelete : POST /api/sector/{slug}/delete {name} (ou /api/site/{site}/sector/{slug}/delete)

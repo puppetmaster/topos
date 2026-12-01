@@ -20,6 +20,7 @@ import (
 	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/store"
 	"github.com/puppetmaster/topos/internal/store/fsstore"
+	"github.com/puppetmaster/topos/internal/store/mount"
 )
 
 // sectorLocks : un verrou par fichier secteur, pour que « contrôle de conflit
@@ -333,7 +334,17 @@ func encodeDoc(doc *yaml.Node, valid func([]byte) error) ([]byte, error) {
 // sauvegarde .bak de la session) et renvoie la nouvelle date de modification ; base :
 // date du contenu dont data est tiré (0 : sans contrôle), ErrConflict s'il a changé.
 // Règles détaillées : fsstore.FS.Write, qui fait l'écriture.
+//
+// Espace monté (service hébergé) : l'écriture passe par son Store (base puis miroir,
+// date = version), voir store/mount.
 func writeBytes(path string, data []byte, base int64) (int64, error) {
+	if st, rel, ok := mount.Of(path); ok {
+		v, err := st.Write(context.Background(), rel, data, fsstore.VersionOf(base))
+		if err != nil {
+			return 0, err
+		}
+		return fsstore.Nano(v), nil
+	}
 	root, name := fsstore.Split(path)
 	v, err := fsstore.New(root).Write(context.Background(), name, data, fsstore.VersionOf(base))
 	if err != nil {

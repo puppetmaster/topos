@@ -62,7 +62,7 @@ mesure le justifie. A ne ferme pas cette porte.
  navigateur ──HTTPS──▶ Caddy ──▶ topo-host (N instances)
                                   │  editor (même code) + auth + authz
                                   │  store/pgstore ─────▶ PostgreSQL (documents, révisions, comptes, rôles, tâches)
-                                  │  blob/s3 ───────────▶ SeaweedFS (photos, PDF, sites publiés)
+                                  │  (binaires) ────────▶ SeaweedFS (photos, PDF, sites publiés)
                                   └─ jobs (River) ──────▶ workers Typst/images (même binaire, autre rôle)
  visiteurs ─────────▶ Caddy ──▶ sites publiés (statiques, depuis S3), domaines des clubs
 ```
@@ -73,15 +73,17 @@ Nouveaux paquets (aucun n'est importé par `cmd/topo`) :
 |---|---|
 | `internal/store` | interface `Store` (documents versionnés), erreurs, tests de conformité communs |
 | `internal/store/fsstore` | implémentation fichiers : le comportement actuel (`writeBytes`, `.bak`, date de modification) |
+| `internal/store/memstore` | implémentation en mémoire : référence des tests (versions en nanosecondes, comme la base) |
+| `internal/store/mirror` | `Store` hébergé : écrit le `Store` distant puis la copie locale (date = version) |
 | `internal/store/pgstore` | implémentation PostgreSQL (pgx) |
-| `internal/blob` | interface `Blobs` (photos, fichiers binaires) ; `blob/fsblob` (disque), `blob/s3blob` (minio-go) |
+| `internal/store/pgstore` + S3 | binaires (photos) rangés en S3 par l'implémentation hébergée, même interface |
 | `internal/auth` | comptes, sessions, mots de passe, OIDC |
 | `internal/authz` | rôles, décision « tel utilisateur peut-il faire telle action sur telle ressource » |
 | `internal/jobs` | rendus PDF et site en tâches de fond (River) |
 | `cmd/topo-host` | binaire du service : `serve`, `worker`, `migrate-db`, `import`, `export`, `user` |
 
-`internal/model`, `internal/render`, `internal/editor` sont **partagés** : ils reçoivent un `Store`, des `Blobs` et un
-`Authorizer` au lieu d'un chemin de dossier.
+`internal/model`, `internal/render`, `internal/editor` sont **partagés** : ils lisent toujours un dossier (le miroir en
+hébergé), écrivent par le `Store` monté sur ce dossier et reçoivent un `Authorizer`.
 
 ## 3. Interface de stockage
 
@@ -117,6 +119,12 @@ type Store interface {
 	// écrit, la version reste celle lue (règle actuelle de writeBytes).
 	Write(ctx context.Context, path string, data []byte, base Version) (Version, error)
 	Delete(ctx context.Context, path string, base Version) error
+	// Rename : déplace un document ou un dossier (corbeille, renommage) ; ErrExists si la cible existe.
+	Rename(ctx context.Context, from, to string) error
+	// RemoveAll : supprime un dossier et son contenu (annulation d'une création).
+	RemoveAll(ctx context.Context, dir string) error
+	// Mkdir : crée un dossier et ses parents (sans effet en base, où les dossiers sont implicites).
+	Mkdir(ctx context.Context, dir string) error
 	// List : entrées directes d'un dossier logique, triées.
 	List(ctx context.Context, dir string) ([]Entry, error)
 	// Tx : plusieurs écritures tout ou rien (renommer un site touche plusieurs topos).
@@ -124,30 +132,31 @@ type Store interface {
 	// PostgreSQL : vraie transaction.
 	Tx(ctx context.Context, fn func(Store) error) error
 }
-
-// Blobs : fichiers binaires (photos, illustrations, polices d'un thème local).
-type Blobs interface {
-	Open(ctx context.Context, path string) (io.ReadCloser, BlobInfo, error)
-	Put(ctx context.Context, path string, r io.Reader, size int64, contentType string) (BlobInfo, error)
-	Delete(ctx context.Context, path string) error
-	// LocalPath : fichier local lisible par Typst et le cache d'images (téléchargé dans le
-	// cache du serveur au besoin) ; fsblob renvoie le fichier lui-même.
-	LocalPath(ctx context.Context, path string) (string, error)
-}
 ```
 
-Comment le code existant s'y branche :
-- **Lecture** : `model.Load(dir)` devient `model.LoadFrom(ctx, st, blobs, root)`. `model.Load(dir)` reste comme
-  raccourci (`fsstore` sur `dir`) : la CLI et les tests ne changent pas.
-- **Écriture** : `readDoc` et `writeBytes` (`model/save.go`) sont les deux seuls points de passage des écritures YAML ;
-  ils appellent `st.Read` et `st.Write`. Les éditions « nœud par nœud » qui conservent les commentaires ne bougent pas.
+Comment le code existant s'y branche — **miroir local** (décision du 2026-12-01) :
+
+- **Lecture : inchangée.** En hébergé, chaque instance garde une copie locale de chaque espace ouvert (le
+  « miroir »), dans son cache. `model.Load`, le rendu, Typst, le cache d'images et l'éditeur lisent ces fichiers
+  comme aujourd'hui : aucun accès disque en lecture n'est converti, aucun champ de chemin absolu ne change.
+- **Écriture : par `Store`.** Toute modification de l'espace (document, photo, création, suppression, renommage)
+  passe par le `Store` enregistré pour ce dossier (`model.Mount`). En autonome, aucun n'est enregistré : le code
+  actuel (`fsstore`, `safefs`) écrit le disque, à l'identique. En hébergé, le `Store` du miroir (`store/mirror`)
+  écrit d'abord la base (contrôle de version, transaction), puis la copie locale.
+- **Une seule version.** La version d'un document en base est une date en nanosecondes, strictement croissante par
+  document ; le miroir pose cette date comme date de modification du fichier. Version de la base et `mtime` du
+  disque sont donc le même jeton : l'éditeur, les conflits et `readDoc`/`writeBytes` ne changent pas.
+- **Binaires** (photos, illustrations) : même interface ; l'implémentation hébergée range les binaires en S3 et le
+  reste en base. Il n'y a donc pas d'interface `Blobs` séparée.
+- **Entre instances** : une écriture faite ailleurs arrive par `NOTIFY` ; l'instance met son miroir à jour (fichier
+  et date). Une écriture fondée sur un miroir en retard échoue en conflit en base (409) : rien n'est perdu, l'éditeur
+  propose de recharger comme aujourd'hui. Au démarrage ou à l'ouverture d'un espace, le miroir est synchronisé
+  (comparaison des versions, seuls les documents changés sont copiés).
 - **Spécifique au disque** : la sauvegarde `.bak`, la date strictement croissante, le renommage atomique et le refus
-  des liens sont propres au disque. Ils passent dans `fsstore` sans changer de comportement : les tests actuels
-  (`save_test.go`, `security_test.go`) deviennent ses tests.
-- **Taille du chantier** : environ 150 accès directs au disque dans `model` et `editor` (`os.*`, `safefs.*`), à
-  convertir dossier par dossier. `safefs` reste l'outil de `fsstore` et des dossiers de rendu.
-- **Concurrence entre processus** : `LockSector` (verrou par fichier dans un processus) reste dans `fsstore`. En
-  hébergé, la comparaison de version dans `UPDATE … WHERE version = $base` suffit, sur plusieurs instances.
+  des liens restent dans `fsstore`/`safefs`, utilisés par le mode autonome et pour écrire le miroir.
+- **Ce que l'on gagne** : environ deux fois moins de refactor qu'un modèle lu depuis la base, et le rendu n'a rien à
+  matérialiser (le miroir est déjà un dossier). **Ce que l'on paie** : l'espace disque du miroir sur chaque instance,
+  et un court délai de propagation entre instances (couvert par le contrôle de version).
 
 ## 4. Schéma PostgreSQL (pgstore, auth, authz)
 
@@ -271,10 +280,9 @@ commit. Migrations : goose. Requêtes : sqlc.
 
 ## 7. Rendus (PDF, site, aperçu) et photos
 
-- Typst et le cache d'images lisent des fichiers locaux. Avant un rendu, l'espace (topo, sites, versions) est
-  **matérialisé** dans le cache du serveur, dans un dossier par jeu de versions, réutilisé tant qu'aucune version ne
-  change. Les blobs sont téléchargés une fois (`Blobs.LocalPath`).
-- `pdf.Renderer` et `site` ne changent pas : ils reçoivent ce dossier, comme aujourd'hui `build/`.
+- Typst et le cache d'images lisent des fichiers locaux : ceux du miroir (§ 3). Un worker de rendu synchronise le
+  miroir de l'espace à la version demandée avant de lancer Typst.
+- `pdf.Renderer` et `site` ne changent pas : ils lisent le miroir et écrivent dans un dossier de sortie.
 - Aperçu et mesure (`/api/preview`, `/api/photo-widths`) restent synchrones, avec un sémaphore global (N Typst à la
   fois par instance) en plus de la limite par client.
 - Construction complète (PDF, site publié) : tâche **River** (Go, MPL-2.0, file dans PostgreSQL, sans Redis). Une
@@ -318,18 +326,18 @@ commit. Migrations : goose. Requêtes : sqlc.
 
 Chaque étape se termine avec la suite de tests actuelle au vert et `topo` inchangé pour l'utilisateur.
 
-1. **Interface `Store`/`Blobs` et `fsstore`/`fsblob`.** *En cours* : `internal/store`, `fsstore` (toutes les écritures
-   YAML/Markdown de `model` y passent), `storetest`, garde-fou `cmd/topo/deps_test.go` faits ; restent la lecture
-   (`model.Load`), les créations, suppressions, renommages et l'éditeur, puis `Blobs`.
-   - Refactor de `model` (lecture et écriture) et `editor`, sans changement visible.
-   - Tests de conformité communs (`store/storetest`) joués sur `fsstore`.
-   - Vérification CI des dépendances de `cmd/topo`.
+1. **Interface `Store`, `fsstore`, miroir.** *Fait* : `internal/store` (+ `Rename`, `RemoveAll`, `Mkdir`),
+   `fsstore`, `memstore`, `mirror` (`Sync`, `Seed`, `Check`), `mount` ; toutes les écritures de l'espace par `model`
+   et l'éditeur passent par `mount` (aucun changement en autonome) ; tests de conformité sur les trois
+   implémentations ; tests de l'éditeur sur miroir monté (secteur, conflit entre instances, photo, création,
+   corbeille, ordre ; bibliothèque : topos, sites, pages) ; garde-fou `cmd/topo/deps_test.go`. Hors aiguillage :
+   l'historique Git (remplacé par les révisions en hébergé) et la conversion `topo migrate` (ligne de commande).
 2. **`pgstore`, `s3blob`, `cmd/topo-host` mono-utilisateur.**
    - Import, export, édition d'un espace en base.
    - Tests de conformité joués sur PostgreSQL (conteneur en CI).
 3. **Comptes, sessions, `Authorizer`, rôles, invitations.** Page de connexion, gestion des membres.
 4. **Présence et événements** (SSE, `LISTEN/NOTIFY`) ; rechargement à chaud dans l'éditeur.
-5. **Tâches River, matérialisation, publication S3 + Caddy**, domaines personnalisés.
+5. **Tâches River, publication S3 + Caddy**, domaines personnalisés.
 6. Recherche transverse (projection `meta`), quotas, page d'administration, exploitation (métriques, sauvegardes).
 
 ## 12. Logiciels retenus (tous libres)

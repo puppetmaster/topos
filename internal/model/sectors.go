@@ -16,6 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/store/mount"
 )
 
 // TrashDir est le dossier (sous celui du topo) où atterrissent les secteurs
@@ -130,7 +131,7 @@ func CreateSectorIn(siteDir, name string, example bool) (string, error) {
 	if _, err := root.Lstat(rel); err == nil {
 		return "", fmt.Errorf("%s existe déjà", rel)
 	}
-	if err := safefs.WriteFile(root, rel, []byte(SectorTemplate(name, example)), 0o644); err != nil {
+	if err := mount.WriteFile(root, rel, []byte(SectorTemplate(name, example)), 0o644); err != nil {
 		return "", err
 	}
 	return rel, nil
@@ -159,7 +160,7 @@ func TrashSector(topoDir, rel string) (string, error) {
 	if !st.Mode().IsRegular() {
 		return "", fmt.Errorf("%s n'est pas un fichier", rel)
 	}
-	if err := safefs.MkdirAll(root, TrashDir, 0o755); err != nil {
+	if err := mount.MkdirAll(root, TrashDir, 0o755); err != nil {
 		return "", err
 	}
 	stamp := time.Now().UTC().Format("20060102-150405")
@@ -178,11 +179,11 @@ func TrashSector(topoDir, rel string) (string, error) {
 		name = fmt.Sprintf("%s-%d-%s", stamp, n, base)
 	}
 	dst := path.Join(TrashDir, name)
-	if err := root.Rename(rel, dst); err != nil {
+	if err := mount.Rename(root, rel, dst); err != nil {
 		return "", err
 	}
 	if _, err := root.Lstat(rel + ".bak"); err == nil {
-		_ = root.Rename(rel+".bak", dst+".bak") // la sauvegarde suit, si possible
+		_ = mount.Rename(root, rel+".bak", dst+".bak") // la sauvegarde suit, si possible
 	}
 	return dst, nil
 }
