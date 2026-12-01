@@ -159,3 +159,36 @@ func TestAccountLifecycle(t *testing.T) {
 		t.Errorf("session après déconnexion : %v", err)
 	}
 }
+
+// SetPassword (ligne de commande) : nouveau mot de passe, sessions fermées.
+func TestSetPassword(t *testing.T) {
+	s, _, _ := setup(t)
+	ctx := context.Background()
+	m := mail("pw")
+	u, err := s.CreateUser(ctx, m, "Pia", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPassword(ctx, u.ID, "court"); !errors.Is(err, auth.ErrWeakPassword) {
+		t.Errorf("mot de passe faible : %v", err)
+	}
+	if err := s.SetPassword(ctx, u.ID, "premier-mot-de-passe"); err != nil {
+		t.Fatal(err)
+	}
+	tok, _, err := s.Login(ctx, m, "premier-mot-de-passe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPassword(ctx, u.ID, "second-mot-de-passe"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Session(ctx, tok); !errors.Is(err, auth.ErrNoSession) {
+		t.Errorf("session gardée : %v", err)
+	}
+	if _, _, err := s.Login(ctx, m, "second-mot-de-passe"); err != nil {
+		t.Errorf("nouveau mot de passe : %v", err)
+	}
+	if err := s.SetPassword(ctx, "00000000-0000-0000-0000-000000000000", "un-mot-de-passe-long"); !errors.Is(err, auth.ErrNotFound) {
+		t.Errorf("compte inconnu : %v", err)
+	}
+}

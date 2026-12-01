@@ -379,17 +379,24 @@ Chaque étape se termine avec la suite de tests actuelle au vert et `topo` incha
 ## Essayer topo-host
 
 ```bash
-docker run -d --name topo-pg -e POSTGRES_PASSWORD=topo -e POSTGRES_USER=topo -e POSTGRES_DB=topo -p 127.0.0.1:5432:5432 postgres:17-alpine
-docker run -d --name topo-s3 -p 127.0.0.1:8333:8333 chrislusf/seaweedfs server -s3   # facultatif
-export TOPO_HOST_DB=postgres://topo:topo@127.0.0.1:5432/topo TOPO_HOST_S3=http://127.0.0.1:8333
-go run ./cmd/topo-host migrate-db
-go run ./cmd/topo-host import vigie examples/demo                 # l'espace « vigie »
-go run ./cmd/topo-host user add moi@exemple.org "Moi"             # affiche le lien pour choisir le mot de passe
-go run ./cmd/topo-host member add vigie moi@exemple.org owner
-go run ./cmd/topo-host serve                                      # http://topos.localhost:8080 (TOPO_HOST_URL)
+task host:dev   # conteneurs, schéma, espace « demo », comptes d'essai, puis le service
 ```
 
-L'espace s'ouvre sur `http://vigie.topos.localhost:8080`, son aperçu sur `http://vigie--pages.topos.localhost:8080`
+Comptes : `admin@exemple.org` (administrateur du service), `editeur@exemple.org`, `lecteur@exemple.org`, mot de passe
+`topo-dev-motdepasse`. Les autres tâches `host:*` (seconde instance, worker, console SQL, remise à zéro) sont
+décrites dans `CONTRIBUTING.md`. À la main, sans `task` :
+
+```bash
+docker run -d --name topo-pg -e POSTGRES_PASSWORD=topo -e POSTGRES_USER=topo -e POSTGRES_DB=topo -p 127.0.0.1:5432:5432 postgres:17-alpine
+export TOPO_HOST_DB=postgres://topo:topo@127.0.0.1:5432/topo
+go run ./cmd/topo-host migrate-db
+go run ./cmd/topo-host import vigie examples/demo
+go run ./cmd/topo-host user add moi@exemple.org "Moi" --admin   # lien pour choisir le mot de passe
+go run ./cmd/topo-host member add vigie moi@exemple.org owner
+go run ./cmd/topo-host serve
+```
+
+Avec ces commandes, l'espace s'ouvre sur `http://vigie.topos.localhost:8080`, son aperçu sur `http://vigie--pages.topos.localhost:8080`
 (les navigateurs résolvent `*.localhost`). En production : `TOPO_HOST_URL=https://topos.example`, un DNS joker
 `*.topos.example`, et Caddy devant `topo-host serve` (TLS, certificat joker). `export` écrit un espace dans un dossier
 que `topo serve` ouvre tel quel.
