@@ -2,6 +2,7 @@ package pdf_test
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"os/exec"
 	"path/filepath"
@@ -71,13 +72,13 @@ func lastPage(els []pdf.Element) int {
 	return n
 }
 
-// Les réglages fins arrivent dans data.json : échelle 1 et décalage nul par défaut,
-// sauts de page toujours en liste.
+// Les réglages arrivent dans data.json : emplacement et largeur effectifs (anciennes clés
+// converties), sauts de page toujours en liste.
 func TestPDFFineSettingsData(t *testing.T) {
 	dir := writeSites(t, map[string]string{
 		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\n", "sites/a/images/p.jpg": "",
 		"sites/a/sectors/01-x.yaml": strings.Replace(pdfSectorFor("X", "Aigle"), "routes:",
-			"page_breaks: [\"1\"]\nillustrations:\n  - { file: ../images/p.jpg }\n  - { file: ../images/p.jpg, scale: 0.5, offset: { x: 3.5, y: -2 } }\nroutes:", 1),
+			"page_breaks: [\"1\"]\nillustrations:\n  - { file: ../images/p.jpg }\n  - { file: ../images/p.jpg, width: 25 }\n  - { file: ../images/p.jpg, scale: 0.5, offset: { x: 3.5, y: -2 } }\nroutes:", 1),
 		"sites/a/sectors/02-y.yaml": pdfSectorFor("Y", "Bison"),
 	})
 	d, _, _, err := buildData(t, dir, "")
@@ -85,55 +86,52 @@ func TestPDFFineSettingsData(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := d.Sectors[0]
-	if len(s.PageBreaks) != 1 || s.PageBreaks[0] != "1" || len(s.Illustrations) != 2 {
+	if len(s.PageBreaks) != 1 || s.PageBreaks[0] != "1" || len(s.Illustrations) != 3 {
 		t.Fatalf("secteur : %+v", s)
 	}
-	if a := s.Illustrations[0]; a.Scale != 1 || a.Offset != (model.IllOffset{}) {
-		t.Errorf("défauts : %+v", a)
-	}
-	if b := s.Illustrations[1]; b.Scale != 0.5 || b.Offset != (model.IllOffset{X: 3.5, Y: -2}) {
-		t.Errorf("réglages : %+v", b)
+	for i, want := range []float64{0.4, 0.25, 0.2} {
+		if a := s.Illustrations[i]; a.Place != "auto" || math.Abs(a.Frac-want) > 1e-9 {
+			t.Errorf("illustration %d : %+v, largeur voulue %v", i, a, want)
+		}
 	}
 	if d.Sectors[1].PageBreaks == nil || len(d.Sectors[1].PageBreaks) != 0 {
 		t.Errorf("sans saut : %#v", d.Sectors[1].PageBreaks)
 	}
 }
 
-// Un décalage déplace le cadre de l'illustration (sans toucher à sa taille), une échelle
-// la redimensionne ; un décalage énorme reste dans la zone de contenu.
-func TestQueryElementsIllustrationOffsetScale(t *testing.T) {
+// longSector : un secteur sans photo dont la liste remplit presque la page, avec une
+// illustration de largeur w (%) ancrée à la voie 20.
+func longSector(w int) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "name: Long\nillustrations:\n  - { file: ../images/p.jpg, route: \"20\", width: %d }\nroutes:\n", w)
+	for i := 1; i <= longRoutes; i++ {
+		fmt.Fprintf(&b, "  - { num: \"%d\", name: Voie numéro %d, grade: 6a, description: \"Une description assez longue pour occuper la ligne entière de la colonne, ou presque.\" }\n", i, i)
+	}
+	return b.String()
+}
+
+const longRoutes = 30
+
+// La largeur commande l'emplacement : trop large, l'illustration ne tient pas avec la liste et
+// passe sur une page à part ; réduite, elle revient sur la page de la liste (dans les colonnes,
+// à côté ou dessous) et la page en trop disparaît. Plus petite, elle est plus étroite.
+func TestIllustrationWidthBringsItBack(t *testing.T) {
 	if _, err := exec.LookPath("typst"); err != nil {
 		t.Skip("typst absent")
 	}
-	// size: m laisse de la marge dans la page de la liste
-	for _, place := range []string{", place: after", ", route: \"1\"", ", place: full"} {
-		base, ok := findEl(renderSector(t, fineSector("", place+", size: m")), "illustration", "0")
-		if !ok {
-			t.Fatalf("%s : illustration absente", place)
-		}
-		moved, ok := findEl(renderSector(t, fineSector("", place+", size: m, offset: { x: 10, y: 6 }")), "illustration", "0")
-		if !ok {
-			t.Fatalf("%s : illustration décalée absente", place)
-		}
-		if moved.Page != base.Page || math.Abs(moved.W-base.W) > 0.01 || math.Abs(moved.H-base.H) > 0.01 {
-			t.Errorf("%s : taille ou page changée : %+v -> %+v", place, base, moved)
-		}
-		// borné au bord de la page utile : le décalage demandé n'est pas toujours atteint
-		if dx, dy := moved.X-base.X, moved.Y-base.Y; dx < -0.01 || dx > 10.01 || dy < -0.01 || dy > 6.01 || (dx < 0.5 && dy < 0.5) {
-			t.Errorf("%s : décalage (%.2f, %.2f), attendu jusqu'à (10, 6)", place, dx, dy)
-		}
+	big := renderSector(t, longSector(100))
+	ib, ok := findEl(big, "illustration", "0")
+	if !ok || lastPage(big) != 2 || ib.Page != 2 {
+		t.Fatalf("largeur 100 : page %d sur %d, attendu page à part (%v)", ib.Page, lastPage(big), ok)
 	}
-	// échelle : la largeur suit (liste « after », rangée sous les voies)
-	one, _ := findEl(renderSector(t, fineSector("", ", place: after, size: s")), "illustration", "0")
-	half, ok := findEl(renderSector(t, fineSector("", ", place: after, size: s, scale: 0.5")), "illustration", "0")
-	if !ok || one.W <= 0 || half.W >= one.W*0.9 {
-		t.Errorf("échelle 0,5 : %+v contre %+v", half, one)
+	small := renderSector(t, longSector(20))
+	is, ok := findEl(small, "illustration", "0")
+	if !ok || lastPage(small) != 1 || is.Page != 1 {
+		t.Fatalf("largeur 20 : page %d sur %d, attendu avec la liste (%v)", is.Page, lastPage(small), ok)
 	}
-	// décalage borné au rendu : jamais hors de la page utile (marge de 12 mm)
-	pw, ph := 297.0, 210.0
-	far, ok := findEl(renderSector(t, fineSector("", ", place: full, offset: { x: 40, y: -40 }")), "illustration", "0")
-	if !ok || far.X < 11.9 || far.Y < 11.9 || far.X+far.W > pw-11.9 || far.Y+far.H > ph-11.9 {
-		t.Errorf("hors zone de contenu : %+v", far)
+	smaller := renderSector(t, longSector(12))
+	if i2, ok := findEl(smaller, "illustration", "0"); !ok || i2.Page != 1 || i2.W >= is.W {
+		t.Errorf("largeur 12 : %+v, plus étroite que %+v attendu", i2, is)
 	}
 }
 

@@ -68,7 +68,7 @@ func TestPDFDataSitePages(t *testing.T) {
 	}
 }
 
-// Illustrations : « none » absente du PDF ; emplacement et taille transmis, par défaut auto et l.
+// Illustrations : « none » absente du PDF ; emplacement et largeur effectifs transmis.
 func TestPDFIllustrationPlace(t *testing.T) {
 	dir := writeSites(t, map[string]string{
 		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\n", "sites/a/images/p.jpg": "",
@@ -79,7 +79,7 @@ func TestPDFIllustrationPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	ils := d.Sectors[0].Illustrations
-	if len(ils) != 2 || ils[0].Place != "full" || ils[0].Size != "s" || ils[1].Place != "list" || ils[1].Size != "l" || ils[1].Route != "1" {
+	if len(ils) != 2 || ils[0].Place != "page" || ils[0].Frac != 1 || ils[1].Place != "auto" || ils[1].Frac != 0.4 || ils[1].Route != "1" {
 		t.Fatalf("illustrations : %+v", ils)
 	}
 	if d.Sectors[0].Layout != "split" {
@@ -88,12 +88,12 @@ func TestPDFIllustrationPlace(t *testing.T) {
 }
 
 // Le gabarit compile avec toutes les dispositions et tous les emplacements d'illustration
-// (ancrée à une voie, à la suite de la liste, pleine page, page dédiée), pages libres comprises.
+// (ancrée à une voie, libre, page dédiée, anciennes clés), pages libres comprises.
 func TestPDFRendersIllustrationPlaces(t *testing.T) {
 	if _, err := exec.LookPath("typst"); err != nil {
 		t.Skip("typst absent")
 	}
-	ill := "illustrations:\n  - { file: ../images/p.jpg, route: \"1\", size: m }\n  - { file: ../images/p.jpg, place: after, size: s }\n  - { file: ../images/p.jpg, place: full }\n  - { file: ../images/p.jpg, place: page }\n  - { file: ../images/p.jpg, place: list }\nroutes:"
+	ill := "illustrations:\n  - { file: ../images/p.jpg, route: \"1\", width: 30 }\n  - { file: ../images/p.jpg, place: after, size: s }\n  - { file: ../images/p.jpg, place: full }\n  - { file: ../images/p.jpg, place: page }\n  - { file: ../images/p.jpg, width: 90 }\nroutes:"
 	dir := writeSites(t, map[string]string{
 		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\npages:\n  - { title: Histoire, file: pages/h.md }\n",
 		"sites/a/pages/h.md": "Texte.\n\n![Légende](images/p.jpg)\n", "sites/a/images/p.jpg": "",

@@ -5,14 +5,12 @@
    position de chaque voie dans la liste (repères « route »). Les cadres sont positionnés en pourcentages de la page
    (x, y, w, h en mm sur page_w_mm × page_h_mm).
 
-   Seules les illustrations et les sauts de page se règlent ici (les photos, le titre et la liste ne bougent pas) :
-   - clic : sélection (poignées aux quatre coins) ; Tab passe d'une illustration à l'autre ;
-   - glisser : zones d'accroche (après une voie, à côté de la liste, page à part, pleine page, hors du PDF) qui
-     aimantent ; lâcher met à jour place / route et remet le décalage à 0 ;
-   - Maj (ou Alt) + glisser : décalage fin dans l'emplacement (mm, ±40, pas de 0,5) ; flèches : ±1 mm (Maj : ±5) ;
-   - poignée de coin : échelle (0,25 à 1,6, pas de 0,05) ; double-clic : échelle 1 et décalage 0 ;
-   - « couper ici » entre deux voies : saut de page (page_breaks) ;
-   - chaque geste a son équivalent en boutons dans la barre du haut.
+   Seules les illustrations et les sauts de page se règlent ici (les photos, le titre et la liste ne bougent pas).
+   Une illustration n'a que deux réglages, le gabarit choisit la disposition qui tient (voir topo.typ) :
+   - où : avec la liste (après une voie, ou sans voie), page à part, hors du PDF. Glisser l'illustration sur le
+     bas d'une voie, sur la liste ou sur une zone du bandeau ; la barre du haut fait de même ;
+   - largeur voulue (% de la largeur utile) : poignées de coin, curseur de la barre, ou flèches ← → (5 %).
+   - « couper ici » entre deux voies : saut de page (page_breaks).
    Chaque action passe par l'état du formulaire (S.illustrations, S.pageBreaks, historique, enregistrement
    automatique et contrôle de conflit existants), puis l'aperçu est rechargé ; pendant un glisser, seul un cadre
    fantôme bouge (aucun rendu Typst). */
@@ -22,13 +20,12 @@
 
 const PDFB_KINDS = { title: 'Titre', desc: 'Description', photo: 'Photo', list: 'Liste des voies', illustration: 'Illustration', route: 'Voie' };
 const PDFB_LEGEND = ['title', 'desc', 'photo', 'list', 'illustration'];
-const PDFB_ZONES = [['list', 'À côté de la liste'], ['after', 'À la suite de la liste'], ['page', 'Page à part'], ['full', 'Pleine page'], ['none', 'Hors du PDF']];
-const PDFB_PLACE_TXT = { auto: 'automatique', list: 'à côté de la liste', after: 'à la suite de la liste', page: 'page à part', full: 'pleine page', none: 'hors du PDF' };
-const pdfbRound = (v, step) => Math.round(v / step) * step;
-const pdfbNum = v => String(Math.round(v * 100) / 100).replace('.', ',');
+const PDFB_ZONES = [['auto', 'Avec la liste'], ['page', 'Page à part'], ['none', 'Hors du PDF']];
+const PDFB_PLACE_TXT = { auto: 'avec la liste', page: 'page à part', none: 'hors du PDF' };
+const pdfbW = v => clampNum(Math.round(v), ILL_W_MIN, ILL_W_MAX, ILL_W_DEF);
 
 /** Une illustration : texte de son emplacement actuel. */
-const pdfbWhere = il => (il.route ? 'après la voie ' + il.route : PDFB_PLACE_TXT[il.place || 'auto'] || il.place);
+const pdfbWhere = il => (il.place === 'auto' && il.route ? 'après la voie ' + il.route : PDFB_PLACE_TXT[il.place || 'auto'] || il.place) + (il.place === 'auto' ? ' · largeur ' + il.width + ' %' : '');
 
 async function pdfBlocksDialog() {
   if (!await settle('Mise en page PDF')) return;
@@ -44,9 +41,8 @@ async function pdfBlocksDialog() {
   const top = h('div', { class: 'pbtop' }, bar, dock);
   const help = h('details', { class: 'pbhelp' }, h('summary', null, 'Comment faire'),
     h('ul', null,
-      h('li', null, 'Cliquez une illustration pour la choisir, puis glissez-la : des zones apparaissent (après chaque voie, à côté de la liste, page à part, pleine page, hors du PDF) ; elle s\'aimante à la plus proche.'),
-      h('li', null, 'Maj (ou Alt) + glisser : décalage fin dans son emplacement. Flèches : 1 mm (Maj : 5 mm).'),
-      h('li', null, 'Poignées de coin : échelle. Double-clic : taille et position d\'origine.'),
+      h('li', null, 'Cliquez une illustration pour la choisir, puis glissez-la : sur le bas d\'une voie (elle se place après), sur la liste, ou sur « Page à part » / « Hors du PDF » en haut.'),
+      h('li', null, 'Poignées de coin, curseur de la barre ou flèches ← → : largeur voulue. Le PDF place l\'illustration là où elle tient : dans la liste, à côté, ou dessous ; réduisez-la pour la rapprocher de la liste.'),
       h('li', null, 'Survolez le début d\'une voie : « couper ici » force un saut de page avant elle.'),
       h('li', null, 'Sans souris : Tab choisit une illustration ; les boutons et listes de la barre font les mêmes réglages.'),
       h('li', null, 'Les photos, le titre et la liste ne se déplacent pas : ils ne servent que de repères.')));
@@ -111,22 +107,13 @@ async function pdfBlocksDialog() {
   }
 
   function setPlace(i, place, route) {
-    return commit(() => { const il = ills()[i]; il.place = place; il.route = route || ''; il.ox = 0; il.oy = 0; });
+    return commit(() => { const il = ills()[i]; il.place = place; il.route = place === 'auto' ? route || '' : ''; });
   }
-  function setScale(i, v) {
-    const s = clampNum(pdfbRound(v, 0.05), 0.25, 1.6, 1);
-    return commit(() => { ills()[i].scale = s; }, { group: true });
+  function setWidth(i, v, group) {
+    const w = pdfbW(v);
+    if (w === ills()[i].width) return;
+    return commit(() => { ills()[i].width = w; }, { group });
   }
-  function nudge(i, dx, dy) {
-    return commit(() => {
-      const il = ills()[i];
-      il.ox = clampNum(pdfbRound((il.ox || 0) + dx, 0.5), -40, 40, 0); il.oy = clampNum(pdfbRound((il.oy || 0) + dy, 0.5), -40, 40, 0);
-    }, { group: true });
-  }
-  function setOffset(i, x, y) {
-    return commit(() => { ills()[i].ox = clampNum(pdfbRound(x, 0.5), -40, 40, 0); ills()[i].oy = clampNum(pdfbRound(y, 0.5), -40, 40, 0); });
-  }
-  function resetIll(i) { return commit(() => { const il = ills()[i]; il.scale = 1; il.ox = 0; il.oy = 0; }); }
   function toggleBreak(num) {
     return commit(() => {
       const l = breaks(), at = l.indexOf(num);
@@ -200,18 +187,18 @@ async function pdfBlocksDialog() {
     return h('figure', { class: 'pbfig' }, pbox, h('figcaption', { class: 'note' }, 'Page ' + (i + 1) + ' / ' + d.pages.length));
   }
 
-  const handles = (i, e) => ['nw', 'ne', 'sw', 'se'].map(c => h('span', { class: 'pbh pbh-' + c, 'data-h': c, title: 'Échelle : glisser (double-clic : taille d\'origine)', onpointerdown: ev => scaleDown(ev, i, e) }));
+  const handles = (i, e) => ['nw', 'ne', 'sw', 'se'].map(c => h('span', { class: 'pbh pbh-' + c, 'data-h': c, title: 'Largeur : glisser', onpointerdown: ev => scaleDown(ev, i, e) }));
 
   function illFrame(d, e) {
     const i = +e.id, il = ills()[i];
     if (!il) return h('span');
     const sel = i === M.sel;
     const f = h('div', { class: 'pbel pb-illustration pbill' + (sel ? ' sel' : ''), tabindex: 0, role: 'button', 'data-ill': i,
-      'aria-label': 'Illustration ' + (i + 1) + ', ' + pdfbWhere(il) + (il.scale && il.scale !== 1 ? ', échelle ' + pdfbNum(il.scale) : ''),
+      'aria-label': 'Illustration ' + (i + 1) + ', ' + pdfbWhere(il),
       'aria-pressed': sel ? 'true' : 'false',
-      title: 'Illustration ' + (i + 1) + ' : ' + Math.round(e.w) + ' × ' + Math.round(e.h) + ' mm. Glisser pour la placer ; Maj + glisser : décalage fin ; double-clic : taille d\'origine.',
+      title: 'Illustration ' + (i + 1) + ' : ' + Math.round(e.w) + ' × ' + Math.round(e.h) + ' mm. Glisser pour la placer ; coins ou ← → : largeur.',
       style: frameStyle(e, d),
-      onpointerdown: ev => illDown(ev, i), ondblclick: () => resetIll(i),
+      onpointerdown: ev => illDown(ev, i),
       onfocus: () => { if (M.sel !== i) selectIll(i); },
       onkeydown: ev => illKey(ev, i),
       oncontextmenu: ev => { ev.preventDefault(); selectIll(i); const s = bar.querySelector('select, button'); if (s) s.focus(); } },
@@ -244,19 +231,18 @@ async function pdfBlocksDialog() {
       bar.replaceChildren(h('span', { class: 'note' }, 'Choisissez une illustration (clic ou Tab) pour la placer.'), cutSel, ...(cuts ? [cuts] : []), undoRedo, status);
       return;
     }
-    const afterSel = h('select', { 'aria-label': 'Placer après la voie…', class: 'f-pb-after', onchange: ev => { const v = ev.target.value; ev.target.value = ''; if (v) setPlace(i, 'after', v); } },
-      h('option', { value: '' }, 'Placer après la voie…'),
-      ...S.routes.map(r => h('option', { value: r.num }, 'voie ' + r.num + (r.name ? ' – ' + r.name : ''))));
+    const auto = il.place === 'auto';
+    const whereSel = h('select', { 'aria-label': 'Emplacement de l\'illustration', class: 'f-pb-where-sel', onchange: ev => { const v = ev.target.value; if (v.startsWith('r:')) setPlace(i, 'auto', v.slice(2)); else setPlace(i, v); } },
+      h('option', { value: 'auto', selected: auto && !il.route }, 'Avec la liste'),
+      ...S.routes.map(r => h('option', { value: 'r:' + r.num, selected: auto && il.route === r.num }, 'Après la voie ' + r.num + (r.name ? ' – ' + r.name : ''))),
+      h('option', { value: 'page', selected: il.place === 'page' }, 'Page à part'),
+      h('option', { value: 'none', selected: il.place === 'none' }, 'Hors du PDF'));
+    const wOut = h('output', { class: 'f-pb-wv' }, il.width + ' %');
+    const width = auto ? h('label', { class: 'pbwidth' }, 'Largeur ',
+      h('input', { type: 'range', class: 'f-pb-width', min: ILL_W_MIN, max: ILL_W_MAX, step: 1, value: il.width, 'aria-label': 'Largeur voulue, en % de la page',
+        oninput: ev => { wOut.textContent = ev.target.value + ' %'; }, onchange: ev => { M.focusSel = false; setWidth(i, ev.target.value); } }), wOut) : null;
     bar.replaceChildren(
-      h('strong', { class: 'pbsel' }, 'Illustration ' + (i + 1)), h('span', { class: 'note f-pb-where' }, pdfbWhere(il) + (il.scale && il.scale !== 1 ? ' · échelle ' + pdfbNum(il.scale) : '') + (il.ox || il.oy ? ' · décalage ' + pdfbNum(il.ox || 0) + ' ; ' + pdfbNum(il.oy || 0) + ' mm' : '')),
-      afterSel,
-      btn('À côté de la liste', () => setPlace(i, 'list'), 'Placer à côté de la liste des voies', 'f-pb-list'),
-      btn('Page à part', () => setPlace(i, 'page'), 'Une page d\'illustrations', 'f-pb-page'),
-      btn('Pleine page', () => setPlace(i, 'full'), 'Seule sur sa page, la plus grande possible', 'f-pb-full'),
-      btn('Hors du PDF', () => setPlace(i, 'none'), 'Ne pas mettre cette illustration dans le PDF', 'f-pb-none'),
-      btn('Automatique', () => setPlace(i, 'auto'), 'Laisser la mise en page choisir', 'f-pb-auto'),
-      h('span', { class: 'pbscale' }, btn('−', () => setScale(i, (il.scale || 1) - 0.05), 'Réduire de 0,05', 'f-pb-smaller'), btn('+', () => setScale(i, (il.scale || 1) + 0.05), 'Agrandir de 0,05', 'f-pb-bigger')),
-      btn('Taille d\'origine', () => resetIll(i), 'Échelle 1, décalage 0', 'f-pb-reset'),
+      h('strong', { class: 'pbsel' }, 'Illustration ' + (i + 1)), whereSel, ...(width ? [width] : []),
       cutSel, ...(cuts ? [cuts] : []), undoRedo, status);
   }
 
@@ -274,9 +260,8 @@ async function pdfBlocksDialog() {
   }
 
   function illKey(ev, i) {
-    const step = ev.shiftKey ? 5 : 1;
-    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
-    if (d && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { ev.preventDefault(); M.focusSel = true; nudge(i, d[0], d[1]); }
+    const d = { ArrowLeft: -5, ArrowRight: 5 }[ev.key];
+    if (d && !ev.ctrlKey && !ev.metaKey && !ev.altKey && ills()[i].place === 'auto') { ev.preventDefault(); M.focusSel = true; setWidth(i, ills()[i].width + d, true); }
     else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectIll(i); }
     else if (ev.key === 'ContextMenu' || (ev.key === 'F10' && ev.shiftKey)) { ev.preventDefault(); const s = bar.querySelector('select, button'); if (s) s.focus(); }
   }
@@ -288,8 +273,8 @@ async function pdfBlocksDialog() {
   function illDown(ev, i) {
     if (ev.button !== 0 || ev.target.closest('.pbh') || M.drag) return;
     selectIll(i);
-    const e = illEl(i), il = ills()[i];
-    M.drag = { i, e, x0: ev.clientX, y0: ev.clientY, ox0: il.ox || 0, oy0: il.oy || 0, started: false, target: null, ghost: null, id: ev.pointerId };
+    const e = illEl(i);
+    M.drag = { i, e, x0: ev.clientX, y0: ev.clientY, started: false, target: null, ghost: null, id: ev.pointerId };
     ev.preventDefault();
     document.addEventListener('pointermove', dragMove);
     document.addEventListener('pointerup', dragUp);
@@ -312,7 +297,7 @@ async function pdfBlocksDialog() {
     }
     for (const l of d.elements.filter(x => x.kind === 'list')) {
       const pb2 = pageBox(l.page);
-      if (pb2) pb2.append(h('div', { class: 'pbzone listzone', 'data-page': l.page, style: frameStyle(l, d) }, h('span', null, 'à côté de la liste')));
+      if (pb2) pb2.append(h('div', { class: 'pbzone listzone', 'data-page': l.page, style: frameStyle(l, d) }, h('span', null, 'avec la liste')));
     }
     top.classList.add('dragging'); pagesBox.classList.add('dragging'); box.classList.add('pbdragging');
     // défilement automatique près des bords de la fenêtre (cible sur une autre page)
@@ -331,19 +316,10 @@ async function pdfBlocksDialog() {
     ev.preventDefault();
     g.last = { clientX: ev.clientX, clientY: ev.clientY, altKey: ev.altKey, shiftKey: ev.shiftKey, pointerId: ev.pointerId, preventDefault() {} };
     const d = M.d;
-    const fine = !!(g.e && (ev.altKey || ev.shiftKey));
     g.target = null;
     for (const z of pagesBox.querySelectorAll('.routezone, .listzone')) z.classList.remove('on');
     for (const z of dock.children) z.classList.remove('on');
     const ghost = g.ghost, tag = ghost.firstChild;
-    if (fine) {
-      const pb = pageBox(g.e.page), r = pb.getBoundingClientRect(), k = d.page_w_mm / r.width;
-      const nx = clampNum(pdfbRound(g.ox0 + (ev.clientX - g.x0) * k, 0.5), -40, 40, 0), ny = clampNum(pdfbRound(g.oy0 + (ev.clientY - g.y0) * k, 0.5), -40, 40, 0);
-      g.target = { fine: true, x: nx, y: ny };
-      place(pb, g.e.x + nx - g.ox0, g.e.y + ny - g.oy0, 'fine');
-      tag.textContent = 'décalage ' + pdfbNum(nx) + ' ; ' + pdfbNum(ny) + ' mm';
-      return;
-    }
     // zone du bandeau sous le pointeur ?
     for (const z of dock.children) {
       if (inRect(ev, z.getBoundingClientRect())) { z.classList.add('on'); g.target = { place: z.dataset.zone, route: '' }; ghost.remove(); return; }
@@ -360,7 +336,7 @@ async function pdfBlocksDialog() {
     }
     if (best) {
       const r = best.r;
-      g.target = { place: 'after', route: r.id };
+      g.target = { place: 'auto', route: r.id };
       for (const z of pb.querySelectorAll('.routezone')) if (z.dataset.after === r.id) z.classList.add('on');
       place(pb, r.x + (r.w - g.w) / 2, r.y + r.h - g.h / 2, 'snap');
       tag.textContent = 'après la voie ' + r.id;
@@ -368,10 +344,10 @@ async function pdfBlocksDialog() {
     }
     const l = d.elements.find(x => x.kind === 'list' && x.page === pageNo && mx >= x.x && mx <= x.x + x.w && my >= x.y && my <= x.y + x.h);
     if (l) {
-      g.target = { place: 'list', route: '' };
+      g.target = { place: 'auto', route: '' };
       for (const z of pb.querySelectorAll('.listzone')) z.classList.add('on');
       place(pb, l.x + l.w - g.w, l.y, 'snap');
-      tag.textContent = 'à côté de la liste';
+      tag.textContent = 'avec la liste';
       return;
     }
     place(pb, mx - g.gx, my - g.gy, 'free');
@@ -409,30 +385,31 @@ async function pdfBlocksDialog() {
     const t = g.target;
     if (!g.started || !t) return;
     M.focusSel = true;
-    if (t.fine) { if (t.x !== g.ox0 || t.y !== g.oy0) setOffset(g.i, t.x, t.y); } else setPlace(g.i, t.place, t.route);
+    const il = ills()[g.i];
+    if (t.place !== il.place || (t.route || '') !== (il.route || '')) setPlace(g.i, t.place, t.route);
   }
 
-  // ----- échelle par une poignée de coin -----
+  // ----- largeur par une poignée de coin : le cadre suit, la largeur voulue change au lâcher -----
   function scaleDown(ev, i, e) {
-    if (ev.button !== 0 || !e) return;
+    if (ev.button !== 0 || !e || ills()[i].place !== 'auto') return;
     ev.preventDefault(); ev.stopPropagation();
     const f = ev.target.closest('.pbill'), r = f.getBoundingClientRect();
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2, r0 = Math.hypot(ev.clientX - cx, ev.clientY - cy) || 1;
-    const s0 = ills()[i].scale || 1, id = ev.pointerId, d = M.d;
-    let s = s0;
+    const w0 = ills()[i].width, id = ev.pointerId, d = M.d;
+    let w = w0;
     const tag = f.querySelector('.pbtag');
     const off = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', stop); };
     const move = mv => {
       if (mv.pointerId !== id) return;
-      s = clampNum(pdfbRound(s0 * Math.hypot(mv.clientX - cx, mv.clientY - cy) / r0, 0.05), 0.25, 1.6, 1);
-      const k = s / s0, w = e.w * k, hh = e.h * k;
-      Object.assign(f.style, frameStyle({ x: e.x + e.w / 2 - w / 2, y: e.y + e.h / 2 - hh / 2, w, h: hh }, d));
-      tag.textContent = 'échelle ' + pdfbNum(s);
+      w = pdfbW(w0 * Math.hypot(mv.clientX - cx, mv.clientY - cy) / r0);
+      const k = w / w0, ww = e.w * k, hh = e.h * k;
+      Object.assign(f.style, frameStyle({ x: e.x + e.w / 2 - ww / 2, y: e.y + e.h / 2 - hh / 2, w: ww, h: hh }, d));
+      tag.textContent = 'largeur ' + w + ' %';
     };
     const up = mv => {
       if (mv.pointerId !== id) return;
       off();
-      if (s !== s0) { M.focusSel = true; commit(() => { ills()[i].scale = s; }); }
+      if (w !== w0) { M.focusSel = true; setWidth(i, w); } else stop();
     };
     const stop = () => { off(); Object.assign(f.style, frameStyle(e, d)); tag.textContent = 'Illustration ' + (i + 1); };
     document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', stop);
