@@ -580,15 +580,12 @@ type Illustration struct {
 	Height  int    `json:"h"`
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
-	// Place, Size : emplacement et taille voulus (model.IllustrationPlaces), « auto » et « l » par défaut.
-	// Route : numéro de la voie après laquelle l'illustration s'insère dans la liste (vide : aucune).
-	Place string `json:"place"`
-	Size  string `json:"size"`
-	Route string `json:"route"`
-	// Scale : facteur multiplié à la taille (1 par défaut). Offset : décalage en mm, nul par
-	// défaut ; le gabarit le borne à la zone de contenu.
-	Scale  float64         `json:"scale"`
-	Offset model.IllOffset `json:"offset"`
+	// Place : auto | page (model.Illustration.EffPlace) ; Route : numéro de la voie après laquelle
+	// l'illustration s'insère dans la liste (vide : aucune) ; Frac : largeur voulue dans le fil de la
+	// liste, en fraction de la largeur utile (model.Illustration.EffWidth / 100).
+	Place string  `json:"place"`
+	Route string  `json:"route"`
+	Frac  float64 `json:"width"`
 }
 
 // Relay : un relais (position normalisée) et son type (internal/belay).
@@ -974,24 +971,15 @@ func BuildData(rc *render.Context) (*Data, error) {
 				ds.Photos = append(ds.Photos, dp)
 			}
 			for i, il := range s.Illustrations {
-				if il.Place == "none" {
+				place := il.EffPlace()
+				if place == "none" {
 					continue // absente du PDF
 				}
 				f, w, h, err := prep(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
 				if err != nil {
 					return nil, err
 				}
-				place, size := il.Place, il.Size
-				switch place {
-				case "":
-					place = "auto"
-				case "photo": // ancien nom : les photos ne bougent plus pour une illustration
-					place = "list"
-				}
-				if size == "" {
-					size = "l"
-				}
-				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, size, il.Route, il.EffScale(), il.EffOffset()})
+				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, il.Route, il.EffWidth() / 100})
 			}
 			for _, r := range s.Routes {
 				color := rc.Theme.BandColor(r.Parsed.Band)
