@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/store/mount"
 )
 
 // Écritures sur une bibliothèque. Elles lisent le disque (jamais un état en
@@ -92,7 +93,7 @@ func CreateLibrary(dir, name string) error {
 		{path.Join(ToposDir, ".gitkeep"), ""},
 		{LibraryFile, "name: " + strings.TrimSpace(string(q)) + "\n"},
 	} {
-		if err := safefs.WriteFile(root, f.name, []byte(f.data), 0o644); err != nil {
+		if err := mount.WriteFile(root, f.name, []byte(f.data), 0o644); err != nil {
 			return err
 		}
 	}
@@ -188,13 +189,13 @@ func (l *Library) CreateTopo(title string, sites []string) (slug string, err err
 		return "", invalidf("un topo « %s » existe déjà (%s)", slug, rel)
 	}
 	fail := func(e error) (string, error) {
-		_ = safefs.RemoveAll(root, rel) // le dossier que nous venons de créer
+		_ = mount.RemoveAll(root, rel) // le dossier que nous venons de créer
 		return "", e
 	}
-	if err := safefs.WriteFile(root, path.Join(rel, "topo.yaml"), []byte(TopoTemplate(title, sites)), 0o644); err != nil {
+	if err := mount.WriteFile(root, path.Join(rel, "topo.yaml"), []byte(TopoTemplate(title, sites)), 0o644); err != nil {
 		return fail(err)
 	}
-	if err := safefs.WriteFile(root, path.Join(rel, "intro.md"), []byte("Présentation du topo : accès, conseils.\n"), 0o644); err != nil {
+	if err := mount.WriteFile(root, path.Join(rel, "intro.md"), []byte("Présentation du topo : accès, conseils.\n"), 0o644); err != nil {
 		return fail(err)
 	}
 	if err := verifyTopo(filepath.Join(l.Dir, filepath.FromSlash(rel))); err != nil {
@@ -303,7 +304,7 @@ func trashDir(lib, rel, kind, slug string) (string, error) {
 	} else if !st.IsDir() {
 		return "", fmt.Errorf("%s n'est pas un dossier", rel)
 	}
-	if err := safefs.MkdirAll(root, TrashDir, 0o755); err != nil {
+	if err := mount.MkdirAll(root, TrashDir, 0o755); err != nil {
 		return "", err
 	}
 	stamp := time.Now().UTC().Format("20060102-150405")
@@ -318,7 +319,7 @@ func trashDir(lib, rel, kind, slug string) (string, error) {
 		name = fmt.Sprintf("%s-%s-%d-%s", stamp, kind, n, slug)
 	}
 	dst := path.Join(TrashDir, name)
-	if err := root.Rename(rel, dst); err != nil {
+	if err := mount.Rename(root, rel, dst); err != nil {
 		return "", err
 	}
 	return dst, nil
@@ -352,7 +353,7 @@ func (l *Library) DuplicateTopo(slug, title string) (string, error) {
 	}
 	tmp := path.Join(ToposDir, ".copie-"+hex.EncodeToString(b[:]))
 	fail := func(e error) (string, error) {
-		_ = safefs.RemoveAll(root, tmp)
+		_ = mount.RemoveAll(root, tmp)
 		return "", e
 	}
 	src, err := os.OpenRoot(filepath.Join(l.Dir, ToposDir, slug))
@@ -378,17 +379,17 @@ func (l *Library) DuplicateTopo(slug, title string) (string, error) {
 	if err != nil {
 		return fail(err)
 	}
-	if err := safefs.WriteFile(root, tp, out, 0o644); err != nil {
+	if err := mount.WriteFile(root, tp, out, 0o644); err != nil {
 		return fail(err)
 	}
 	if _, err := root.Lstat(dst); err == nil {
 		return fail(invalidf("un topo « %s » existe déjà (%s)", newSlug, dst))
 	}
-	if err := root.Rename(tmp, dst); err != nil {
+	if err := mount.Rename(root, tmp, dst); err != nil {
 		return fail(err)
 	}
 	if err := verifyTopo(filepath.Join(l.Dir, filepath.FromSlash(dst))); err != nil {
-		_ = safefs.RemoveAll(root, dst)
+		_ = mount.RemoveAll(root, dst)
 		return "", fmt.Errorf("contrôle après duplication : %w (duplication annulée)", err)
 	}
 	return newSlug, nil
@@ -416,7 +417,7 @@ func copyTree(src, dst *os.Root, dstRel string, skip func(rel string, d fs.DirEn
 	if _, err := dst.Lstat(dstRel); err == nil {
 		return fmt.Errorf("%s existe déjà : rien n'est écrasé", dstRel)
 	}
-	if err := safefs.MkdirAll(dst, dstRel, 0o755); err != nil {
+	if err := mount.MkdirAll(dst, dstRel, 0o755); err != nil {
 		return err
 	}
 	return fs.WalkDir(src.FS(), ".", func(p string, d fs.DirEntry, err error) error {
@@ -437,7 +438,7 @@ func copyTree(src, dst *os.Root, dstRel string, skip func(rel string, d fs.DirEn
 		case d.Type()&fs.ModeSymlink != 0:
 			return fmt.Errorf("%w : %s (copie refusée)", safefs.ErrSymlink, filepath.Join(src.Name(), filepath.FromSlash(p)))
 		case d.IsDir():
-			return safefs.MkdirAll(dst, target, 0o755)
+			return mount.MkdirAll(dst, target, 0o755)
 		case d.Type().IsRegular():
 			f, err := src.Open(p)
 			if err != nil {
@@ -448,7 +449,7 @@ func copyTree(src, dst *os.Root, dstRel string, skip func(rel string, d fs.DirEn
 			if err != nil {
 				return err
 			}
-			return safefs.CopyFrom(dst, target, f, st.Mode().Perm())
+			return mount.CopyFrom(dst, target, f, st.Mode().Perm())
 		}
 		return fmt.Errorf("%s : ni fichier ordinaire ni dossier", p)
 	})

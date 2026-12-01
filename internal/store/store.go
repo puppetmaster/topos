@@ -55,6 +55,15 @@ type Store interface {
 	// Delete supprime le document s'il a encore la version base (Any : sans contrôle) ;
 	// ErrNotFound s'il n'existe pas.
 	Delete(ctx context.Context, path string, base Version) error
+	// Rename déplace un document ou un dossier (et son contenu) ; ErrNotFound si from
+	// n'existe pas, ErrExists si to existe déjà. Les dossiers parents de to doivent exister.
+	// Les versions des documents déplacés ne changent pas.
+	Rename(ctx context.Context, from, to string) error
+	// RemoveAll supprime un dossier et tout son contenu (ou un document) ; absent : sans erreur.
+	RemoveAll(ctx context.Context, dir string) error
+	// Mkdir crée le dossier dir et ses parents ; existant : sans erreur. Sans effet là
+	// où les dossiers sont implicites (base de données), mais List les montre ensuite.
+	Mkdir(ctx context.Context, dir string) error
 	// List renvoie les entrées directes du dossier logique dir ("" : la racine),
 	// triées par nom ; ErrNotFound si le dossier n'existe pas.
 	List(ctx context.Context, dir string) ([]Entry, error)
