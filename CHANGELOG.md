@@ -19,7 +19,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instances synchronisées) ; voir `docs/hebergement.md`. `topo` reste entièrement autonome et n'embarque rien de
   ce mode. Comptes sur invitation, rôles (propriétaire, administrateur, éditeur, lecteur ; par espace, topo ou
   site), un sous-domaine par espace, modifications et présence des autres personnes poussées en direct, publication des sites
-  (file de tâches, domaines propres).
+  (file de tâches, domaines propres), recherche dans les espaces, quotas, page d'administration, santé, métriques
+  et sauvegarde.
 
 ### Ajouté
 - PDF, réglages fins de la mise en page, accrochés aux voies et non aux pages : illustration `scale` (0,25 à 1,6, multiplie `size`) et `offset: {x, y}` (décalage en mm, ±40, borné à la zone de contenu), secteur `page_breaks: ["N", …]` (la liste change de page avant ces voies) ; `topo check` les vérifie ; champs correspondants dans l'éditeur (panneau Illustrations, groupe PDF de l'onglet Secteur) et dans le JSON de l'API (`scale`, `offset`, `page_breaks`).

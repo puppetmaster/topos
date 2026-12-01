@@ -361,7 +361,20 @@ Chaque étape se termine avec la suite de tests actuelle au vert et `topo` incha
    l'éditeur). Sites servis sur `TOPO_HOST_URL/<espace>/<topo>/` (ou `TOPO_HOST_SITES_URL`, origine séparée,
    recommandée en production) et sur les domaines propres (`topo-host domain add`) ; `GET /tls/permis?domain=` pour
    le TLS à la demande de Caddy. Sans S3, binaires et sites en base (`blob_data`).
-6. Recherche transverse (projection `meta`), quotas, page d'administration, exploitation (métriques, sauvegardes).
+6. **Recherche, quotas, administration, exploitation.** *Fait* :
+   - résumé de chaque topo, site et secteur en base (`documents.meta` : titre, coordonnées, voies, texte sans
+     accents), recalculé à chaque écriture ; `Reindex` dans `migrate-db` ;
+   - recherche (`/recherche`, aussi sur la page d'accueil) dans les espaces du compte, avec liens vers l'éditeur et
+     la voie ;
+   - quota par espace vérifié dans la transaction d'écriture (507 « espace de stockage plein ») ;
+   - page `/admin` des administrateurs du service : espaces (membres, place, publication, quota modifiable),
+     création d'un espace et de son propriétaire (rôle tout de suite, ou invitation), comptes (désactivation : sessions
+     fermées) ;
+   - `/sante` (base joignable), `/metrics` au format texte de Prometheus (jeton `TOPO_HOST_METRICS_TOKEN`) ;
+   - `topo-host backup <dossier>` : chaque espace en dossier ouvrable par `topo serve` (un espace en échec n'arrête
+     pas les autres) ; la base entière : `pg_dump`, les binaires : copie du seau S3 ;
+   - sans S3, binaires et sites publiés sont rangés en base (`blob_data`).
+   Reste : ménage des binaires orphelins (anciennes versions de photos et de sites).
 
 ## Essayer topo-host
 
