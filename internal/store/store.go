@@ -1,0 +1,91 @@
+// Package store définit le stockage des documents texte d'un espace (bibliothèque
+// ou topo autonome) : YAML et Markdown, adressés par un chemin logique relatif à la
+// racine de l'espace (« sites/demo/sectors/01-a.yaml »), chacun avec une version.
+//
+// Deux implémentations sont prévues (voir docs/hebergement.md) : fsstore, le
+// dossier sur disque (le fonctionnement autonome de topo, seul utilisé par
+// cmd/topo), et plus tard une base PostgreSQL pour le service hébergé. Le paquet
+// ne dépend d'aucune bibliothèque extérieure.
+package store
+
+import (
+	"context"
+	"errors"
+	"strings"
+)
+
+// Version : jeton opaque de la version d'un document. Disque : date de
+// modification en nanosecondes, en décimal (le champ mtime de l'éditeur) ; base :
+// numéro de version. Deux versions ne se comparent que par égalité.
+type Version string
+
+const (
+	// Absent : version de base d'une création (Write échoue avec ErrExists si le
+	// document existe déjà).
+	Absent Version = ""
+	// Any : écriture sans contrôle (crée ou remplace, quelle que soit la version).
+	Any Version = "*"
+)
+
+// Erreurs communes à toutes les implémentations.
+var (
+	ErrNotFound = errors.New("document introuvable")
+	// ErrConflict : le document a changé depuis la version donnée (ou change pendant la lecture).
+	ErrConflict = errors.New("le fichier a été modifié en dehors de l'éditeur")
+	ErrExists   = errors.New("le document existe déjà")
+	ErrBadPath  = errors.New("chemin de document invalide")
+)
+
+// Entry : une entrée d'un dossier logique.
+type Entry struct {
+	Name    string // nom seul (dernier élément du chemin)
+	Dir     bool
+	Size    int64
+	Version Version // vide pour un dossier
+}
+
+// Store : documents texte d'un espace.
+type Store interface {
+	// Read renvoie le contenu et sa version ; ErrNotFound si le document n'existe pas.
+	Read(ctx context.Context, path string) ([]byte, Version, error)
+	// Write remplace le document si sa version est encore base (ErrConflict sinon) ;
+	// base Absent : création seulement (ErrExists) ; base Any : sans contrôle.
+	// Contenu identique à l'actuel : rien n'est écrit et la version lue est renvoyée.
+	Write(ctx context.Context, path string, data []byte, base Version) (Version, error)
+	// Delete supprime le document s'il a encore la version base (Any : sans contrôle) ;
+	// ErrNotFound s'il n'existe pas.
+	Delete(ctx context.Context, path string, base Version) error
+	// List renvoie les entrées directes du dossier logique dir ("" : la racine),
+	// triées par nom ; ErrNotFound si le dossier n'existe pas.
+	List(ctx context.Context, dir string) ([]Entry, error)
+	// Tx exécute fn avec un accès exclusif à l'espace pour les écritures enchaînées.
+	// Une implémentation transactionnelle annule tout si fn échoue ; le disque ne le
+	// peut pas (l'appelant défait lui-même ce qu'il a fait, comme aujourd'hui).
+	Tx(ctx context.Context, fn func(Store) error) error
+}
+
+// CleanPath vérifie un chemin logique : relatif, séparateur « / », sans élément
+// vide, « . » ou « .. », sans barre inverse ni caractère de contrôle. dir autorise
+// le chemin vide (la racine).
+func CleanPath(p string, dir bool) (string, error) {
+	if p == "" {
+		if dir {
+			return "", nil
+		}
+		return "", ErrBadPath
+	}
+	if len(p) > 1024 || strings.HasPrefix(p, "/") || strings.ContainsAny(p, "\\\x00") {
+		return "", ErrBadPath
+	}
+	for _, part := range strings.Split(p, "/") {
+		if part == "" || part == "." || part == ".." {
+			return "", ErrBadPath
+		}
+		for _, c := range part {
+			if c < 0x20 || c == 0x7f {
+				return "", ErrBadPath
+			}
+		}
+	}
+	return p, nil
+}

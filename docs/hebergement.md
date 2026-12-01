@@ -318,7 +318,9 @@ commit. Migrations : goose. Requêtes : sqlc.
 
 Chaque étape se termine avec la suite de tests actuelle au vert et `topo` inchangé pour l'utilisateur.
 
-1. **Interface `Store`/`Blobs` et `fsstore`/`fsblob`.**
+1. **Interface `Store`/`Blobs` et `fsstore`/`fsblob`.** *En cours* : `internal/store`, `fsstore` (toutes les écritures
+   YAML/Markdown de `model` y passent), `storetest`, garde-fou `cmd/topo/deps_test.go` faits ; restent la lecture
+   (`model.Load`), les créations, suppressions, renommages et l'éditeur, puis `Blobs`.
    - Refactor de `model` (lecture et écriture) et `editor`, sans changement visible.
    - Tests de conformité communs (`store/storetest`) joués sur `fsstore`.
    - Vérification CI des dépendances de `cmd/topo`.
