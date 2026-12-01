@@ -17,6 +17,7 @@ import (
 	"path"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/puppetmaster/topos/internal/safefs"
@@ -26,6 +27,15 @@ import (
 // ErrClock : le système de fichiers du miroir ne garde pas les dates à la nanoseconde
 // (version et date ne coïncideraient plus) ou la version distante n'est pas une date.
 var ErrClock = errors.New("miroir : date de modification inexacte (système de fichiers sans nanosecondes ?)")
+
+// localOnly : dossiers de la racine propres à l'instance (sorties, Git), jamais
+// synchronisés ni effacés par Sync.
+var localOnly = map[string]bool{"build": true, ".git": true}
+
+func isLocalOnly(rel string) bool {
+	top, _, _ := strings.Cut(rel, "/")
+	return localOnly[top]
+}
 
 // Mirror : le Store distant Remote et sa copie dans Dir.
 type Mirror struct {
@@ -218,7 +228,7 @@ func (m *Mirror) Sync(ctx context.Context) (int, error) {
 			return err
 		}
 		for _, n := range names {
-			if !known[n] {
+			if !known[n] && !isLocalOnly(path.Join(dir, n)) {
 				if err := safefs.RemoveAll(r, path.Join(dir, n)); err != nil {
 					return err
 				}
@@ -231,7 +241,7 @@ func (m *Mirror) Sync(ctx context.Context) (int, error) {
 
 // Seed copie dans le Store distant les documents du dossier dir (import d'un topo ou
 // d'une bibliothèque existante). Les liens ne sont pas suivis ; les fichiers .bak
-// (sauvegardes de session) sont ignorés.
+// (sauvegardes de session) et les dossiers build/ et .git/ de la racine sont ignorés.
 func Seed(ctx context.Context, remote store.Store, dir string) (int, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -244,6 +254,11 @@ func Seed(ctx context.Context, remote store.Store, dir string) (int, error) {
 			return err
 		}
 		switch {
+		case isLocalOnly(rel):
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		case d.Type()&fs.ModeSymlink != 0:
 			return nil
 		case d.IsDir():
@@ -320,7 +335,7 @@ func (m *Mirror) Check(ctx context.Context) ([]string, error) {
 		if err != nil || rel == "." {
 			return err
 		}
-		if r := filepath.ToSlash(rel); !seen[r] {
+		if r := filepath.ToSlash(rel); !seen[r] && !isLocalOnly(r) {
 			diffs = append(diffs, r+" : inconnu du distant")
 		}
 		return nil

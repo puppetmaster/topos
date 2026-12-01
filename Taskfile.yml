@@ -123,6 +123,15 @@ tasks:
     cmds:
       - go test -race ./...
 
+  test:host:
+    desc: Tests du mode hébergé (topo-host) contre PostgreSQL et S3 jetables (Docker)
+    cmds:
+      - docker run -d --rm --name topo-pg-test -e POSTGRES_PASSWORD=topo -e POSTGRES_USER=topo -e POSTGRES_DB=topo -p 127.0.0.1:55432:5432 postgres:17-alpine
+      - docker run -d --rm --name topo-s3-test -p 127.0.0.1:58333:8333 chrislusf/seaweedfs server -s3
+      - defer: docker stop topo-pg-test topo-s3-test
+      - for i in $(seq 1 60); do docker exec topo-pg-test pg_isready -U topo -q && curl -s -o /dev/null http://127.0.0.1:58333/ && break; sleep 1; done
+      - TOPO_TEST_PG=postgres://topo:topo@127.0.0.1:55432/topo TOPO_TEST_S3=http://127.0.0.1:58333 go test -race ./internal/store/... ./cmd/topo-host/
+
   cover:
     desc: Couverture de tests (rapport HTML dans coverage.html)
     cmds:
