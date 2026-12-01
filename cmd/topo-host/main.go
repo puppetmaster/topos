@@ -7,6 +7,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -51,6 +52,7 @@ Usage :
                                             crée un compte (--admin : administrateur du service) et affiche
                                             le lien pour choisir son mot de passe
   topo-host user reset <adresse>            nouveau lien de mot de passe
+  topo-host user password <adresse>         fixe le mot de passe, lu sur l'entrée standard
   topo-host member add <espace> <adresse> <rôle> [--topo t | --site s]
                                             donne un rôle (owner, admin, editor, viewer) à un compte existant
   topo-host invite <espace> <adresse> <rôle> [--topo t | --site s]
@@ -327,6 +329,21 @@ func cmdUser(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 			return err
 		}
 		return printReset(ctx, a, u)
+	case len(args) == 2 && args[0] == "password":
+		// mot de passe lu sur l'entrée standard (première ligne) : jamais dans les arguments
+		u, err := a.UserByEmail(ctx, args[1])
+		if err != nil {
+			return err
+		}
+		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		if err != nil && line == "" {
+			return errors.New("mot de passe attendu sur l'entrée standard")
+		}
+		if err := a.SetPassword(ctx, u.ID, strings.TrimRight(line, "\r\n")); err != nil {
+			return err
+		}
+		fmt.Printf("mot de passe de %s changé\n", u.Email)
+		return nil
 	case len(args) == 2 && args[0] == "reset":
 		u, err := a.UserByEmail(ctx, args[1])
 		if err != nil {
@@ -334,7 +351,7 @@ func cmdUser(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 		}
 		return printReset(ctx, a, u)
 	}
-	return errors.New("usage : topo-host user add <adresse> <nom> [--admin] | user reset <adresse>")
+	return errors.New("usage : topo-host user add <adresse> <nom> [--admin] | user reset <adresse> | user password <adresse> (mot de passe sur l'entrée standard)")
 }
 
 func printReset(ctx context.Context, a *auth.Service, u auth.User) error {

@@ -540,3 +540,25 @@ func (s *Service) SetDisabled(ctx context.Context, userID string, disabled bool,
 		return audit(ctx, tx, "", by, map[bool]string{true: "disable", false: "enable"}[disabled], userID)
 	})
 }
+
+// SetPassword fixe le mot de passe d'un compte (ligne de commande de l'administrateur ;
+// environnement de développement) ; ses sessions sont fermées.
+func (s *Service) SetPassword(ctx context.Context, userID, pw string) error {
+	hash, err := HashPassword(pw)
+	if err != nil {
+		return err
+	}
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		ct, err := tx.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, userID, hash)
+		if err != nil {
+			return err
+		}
+		if ct.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
+			return err
+		}
+		return audit(ctx, tx, "", "", "password", userID)
+	})
+}
