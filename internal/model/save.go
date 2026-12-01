@@ -2,6 +2,7 @@ package model
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,12 +14,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/puppetmaster/topos/internal/belay"
-	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/store"
+	"github.com/puppetmaster/topos/internal/store/fsstore"
 )
 
 // sectorLocks : un verrou par fichier secteur, pour que « contrôle de conflit
@@ -37,7 +38,7 @@ func LockSector(path string) (unlock func()) {
 }
 
 // ErrConflict : le fichier a été modifié depuis son chargement.
-var ErrConflict = errors.New("le fichier a été modifié en dehors de l'éditeur")
+var ErrConflict = store.ErrConflict
 
 // InvalidError : la modification demandée est refusée par la validation (donnée
 // saisie incorrecte, résultat qui ne serait plus un topo valide). Son message est
@@ -254,29 +255,11 @@ func ReplacePhotoFile(path, id, file string, modTimeNano int64) (int64, error) {
 // celle du contenu renvoyé laisserait un client écraser une version qu'il n'a
 // jamais vue : en cas de doute, ErrConflict.
 func ReadFileStable(path string) ([]byte, int64, error) {
-	return readStable(os.Stat, os.ReadFile, path)
+	return fsstore.ReadStable(os.Stat, os.ReadFile, path)
 }
 
 func readStable(stat func(string) (fs.FileInfo, error), read func(string) ([]byte, error), name string) ([]byte, int64, error) {
-	for range 5 {
-		st1, err := stat(name)
-		if err != nil {
-			return nil, 0, err
-		}
-		hook("read:after-stat")
-		data, err := read(name)
-		if err != nil {
-			return nil, 0, err
-		}
-		st2, err := stat(name)
-		if err != nil {
-			return nil, 0, err
-		}
-		if os.SameFile(st1, st2) && st1.ModTime().Equal(st2.ModTime()) && st1.Size() == st2.Size() {
-			return data, st1.ModTime().UnixNano(), nil
-		}
-	}
-	return nil, 0, ErrConflict
+	return fsstore.ReadStable(stat, read, name)
 }
 
 // TestHook : point d'arrêt des tests (nil hors tests). Appelé avec le nom du
@@ -284,6 +267,8 @@ func readStable(stat func(string) (fs.FileInfo, error), read func(string) ([]byt
 // « write:before-commit » (juste avant le renommage d'une écriture),
 // « write:after-commit » (juste après).
 var TestHook func(point string)
+
+func init() { fsstore.Hook = hook } // lectures et écritures stables : même point d'arrêt
 
 func hook(point string) {
 	if h := TestHook; h != nil {
@@ -344,97 +329,17 @@ func encodeDoc(doc *yaml.Node, valid func([]byte) error) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// bakDone : fichiers dont la sauvegarde .bak de la session a déjà été faite (voir writeBytes).
-var bakDone sync.Map
-
-// writeBytes remplace path par data (atomiquement), sans suivre de lien, et
-// renvoie la nouvelle date de modification.
-//
-// Sauvegarde : <fichier>.bak garde l'état d'AVANT la première modification de
-// ce fichier par ce processus (donc par session d'édition) ; les écritures
-// suivantes ne la touchent plus. Avec l'enregistrement automatique, une
-// sauvegarde réécrite à chaque fois ne vaudrait rien.
-//
-// Écriture inchangée : si data est identique au contenu actuel, rien n'est
-// écrit (ni fichier, ni .bak, ni date de modification) ; la date renvoyée est
-// celle du contenu lu (jamais celle d'une version qu'on n'a pas comparée).
-//
-// base : date du contenu dont data est tiré (celle que readDoc a renvoyée).
-// Si elle n'est pas nulle, le fichier doit encore l'avoir au moment d'écrire
-// (ErrConflict sinon) : une modification faite hors de l'éditeur entre la
-// lecture et l'écriture n'est jamais écrasée.
-//
-// Date : posée sur le fichier temporaire AVANT le renommage (jamais d'instant
-// où le nouveau contenu porte l'ancienne date) ; strictement postérieure à celle
-// de l'ancien contenu même sur un système de fichiers à horloge grossière. La
-// valeur renvoyée est celle du fichier écrit, relue sur le temporaire.
+// writeBytes remplace path par data (atomiquement, sans suivre de lien, avec la
+// sauvegarde .bak de la session) et renvoie la nouvelle date de modification ; base :
+// date du contenu dont data est tiré (0 : sans contrôle), ErrConflict s'il a changé.
+// Règles détaillées : fsstore.FS.Write, qui fait l'écriture.
 func writeBytes(path string, data []byte, base int64) (int64, error) {
-	// Toutes les écritures se font dans le dossier du secteur, par fichier
-	// temporaire + renommage : un lien (.bak, fichier secteur) est remplacé et
-	// jamais suivi.
-	dir, name := filepath.Split(path)
-	root, err := os.OpenRoot(filepath.Clean(dir))
+	root, name := fsstore.Split(path)
+	v, err := fsstore.New(root).Write(context.Background(), name, data, fsstore.VersionOf(base))
 	if err != nil {
 		return 0, err
 	}
-	defer func() { _ = root.Close() }() // aucune écriture en attente
-	mode := os.FileMode(0o644)
-	var oldMTime time.Time
-	old, oldNano, oldErr := readStable(root.Stat, root.ReadFile, name)
-	if oldErr == nil {
-		oldMTime = time.Unix(0, oldNano)
-		if st, err := root.Stat(name); err == nil {
-			mode = st.Mode().Perm()
-		}
-	}
-	if errors.Is(oldErr, ErrConflict) {
-		return 0, oldErr // fichier qui change sous nos yeux
-	}
-	if base != 0 {
-		if oldErr == nil && oldNano != base {
-			return 0, ErrConflict
-		}
-		if oldErr != nil {
-			// lien vers un fichier hors du dossier (remplacé, jamais suivi) : la date de
-			// référence est celle de sa cible, lue comme readDoc l'a lue
-			if st, err := os.Stat(path); err != nil || st.ModTime().UnixNano() != base {
-				return 0, ErrConflict
-			}
-		}
-	}
-	if oldErr == nil && bytes.Equal(old, data) {
-		return oldNano, nil // aucun changement réel
-	}
-	if _, done := bakDone.LoadOrStore(filepath.Clean(path), true); !done && oldErr == nil {
-		// la sauvegarde garde le mode du fichier d'origine (un secteur en 0600 reste privé)
-		if err := safefs.WriteFile(root, name+".bak", old, mode); err != nil {
-			bakDone.Delete(filepath.Clean(path))
-			return 0, fmt.Errorf("écriture de la sauvegarde : %w", err)
-		}
-	}
-	w, err := safefs.Create(root, name, mode)
-	if err != nil {
-		return 0, err
-	}
-	if _, err := w.Write(data); err != nil {
-		w.Abort()
-		return 0, err
-	}
-	nm := time.Now()
-	if !oldMTime.IsZero() && !nm.After(oldMTime) {
-		nm = oldMTime.Add(time.Microsecond)
-	}
-	hook("write:before-commit")
-	// Dernier contrôle, au plus près du renommage : le fichier n'a pas bougé depuis la lecture.
-	if oldErr == nil {
-		if st, err := root.Stat(name); err != nil || st.ModTime().UnixNano() != oldNano {
-			w.Abort()
-			return 0, ErrConflict
-		}
-	}
-	mt, err := w.CommitAt(nm)
-	hook("write:after-commit")
-	return mt, err
+	return fsstore.Nano(v), nil
 }
 
 // setFrom écrit line.from en style flux ({route: "20", belay: 1}) ; clé retirée sans départ commun,
