@@ -2,6 +2,7 @@ package hosting_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/puppetmaster/topos/internal/auth"
 	"github.com/puppetmaster/topos/internal/hosting"
 	"github.com/puppetmaster/topos/internal/store/pgstore"
 )
@@ -62,6 +64,26 @@ func TestAdmin(t *testing.T) {
 	w := ada.do("POST", base, "/admin/espace", url.Values{"name": {"Club « test »"}, "slug": {slug}, "owner": {fmt.Sprintf("prop%d@exemple.org", n)}})
 	if w.Code != 200 || !regexp.MustCompile(`/invitation\?t=`).MatchString(w.Body.String()) {
 		t.Fatalf("création d'espace : %d %s", w.Code, w.Body)
+	}
+	// propriétaire avec compte existant : invitation aussi, aucun rôle avant acceptation
+	// (le compte a pu être créé par un tiers qui tenait un lien d'invitation)
+	slug2 := fmt.Sprintf("adb%d", n)
+	w = ada.do("POST", base, "/admin/espace", url.Values{"name": {"Club 2"}, "slug": {slug2}, "owner": {plain.Email}})
+	m := regexp.MustCompile(`/invitation\?t=([A-Za-z0-9_-]+)`).FindStringSubmatch(w.Body.String())
+	if w.Code != 200 || m == nil {
+		t.Fatalf("espace pour un compte existant : %d %s", w.Code, w.Body)
+	}
+	if w := ugo.do("GET", slug2+"."+base, "/api/workspace", nil); w.Code != 403 {
+		t.Errorf("rôle donné sans acceptation : %d", w.Code)
+	}
+	if _, _, err := a.Accept(ctx, m[1], nil, "Intrus", "mot-de-passe-intrus"); !errors.Is(err, auth.ErrWrongAccount) {
+		t.Errorf("acceptation sans le compte : %v", err)
+	}
+	if _, _, err := a.Accept(ctx, m[1], &plain, "", ""); err != nil {
+		t.Fatalf("acceptation : %v", err)
+	}
+	if w := ugo.do("GET", slug2+"."+base, "/api/workspace", nil); w.Code != 200 {
+		t.Errorf("après acceptation : %d", w.Code)
 	}
 	if w := ada.do("POST", base, "/admin/espace", url.Values{"name": {"X"}, "slug": {"bad--slug"}, "owner": {"x@exemple.org"}}); w.Code != 400 {
 		t.Errorf("nom réservé : %d", w.Code)
