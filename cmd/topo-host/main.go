@@ -12,22 +12,21 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"net/http"
 	"os/signal"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/puppetmaster/topos/internal/auth"
-	"github.com/puppetmaster/topos/internal/editor"
+	"github.com/puppetmaster/topos/internal/hosting"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/store"
 	"github.com/puppetmaster/topos/internal/store/blob"
 	"github.com/puppetmaster/topos/internal/store/blob/s3blob"
 	"github.com/puppetmaster/topos/internal/store/mirror"
-	"github.com/puppetmaster/topos/internal/store/mount"
 	"github.com/puppetmaster/topos/internal/store/pgstore"
 )
 
@@ -40,8 +39,8 @@ Usage :
   topo-host create <espace> <nom>           crée un espace vide (minuscules, chiffres, tirets)
   topo-host import <espace> <dossier>       importe un topo ou une bibliothèque dans un espace (créé au besoin)
   topo-host export <espace> <dossier>       écrit l'espace dans un dossier neuf (que topo serve ouvre tel quel)
-  topo-host serve <espace> [--addr a] [--cache d] [--allow-host h,…]
-                                            éditeur sur l'espace (miroir local synchronisé)
+  topo-host serve [--addr a] [--cache d]   le service : comptes sur TOPO_HOST_URL, chaque espace sur
+                                            son sous-domaine (miroirs locaux synchronisés)
   topo-host user add <adresse> <nom> [--admin]
                                             crée un compte (--admin : administrateur du service) et affiche
                                             le lien pour choisir son mot de passe
@@ -58,7 +57,11 @@ Configuration (variables d'environnement) :
   TOPO_HOST_S3_BUCKET   seau (défaut : topo)
   TOPO_HOST_S3_KEY, TOPO_HOST_S3_SECRET   identifiants S3 (vides : anonyme)
   TOPO_HOST_URL         adresse publique du service (https://topos.example) : les espaces sont ses
-                        sous-domaines (https://club.topos.example) ; sert aux liens d'invitation
+                        sous-domaines (https://club.topos.example, aperçu : club--pages.topos.example)
+                        défaut : http://topos.localhost:8080 (essai local)
+  TOPO_HOST_SMTP        envoi d'e-mails (smtp://utilisateur:motdepasse@hôte:587 ou smtps://…:465) ;
+                        absent : les liens d'invitation s'affichent pour être transmis à la main
+  TOPO_HOST_MAIL_FROM   expéditeur (« Topo <topo@exemple.org> »)
 `
 
 func main() {
@@ -160,10 +163,19 @@ func cmdImport(ctx context.Context, pool *pgxpool.Pool, slug, dir string) error 
 	if _, _, err := model.Classify(dir); err != nil {
 		return err
 	}
-	if _, err := model.OpenWorkspace(dir); err != nil {
+	ws, err := model.OpenWorkspace(dir)
+	if err != nil {
 		return fmt.Errorf("%s : %w", dir, err)
 	}
-	if err := pgstore.CreateWorkspace(ctx, pool, slug, filepath.Base(dir)); err != nil && !errors.Is(err, store.ErrExists) {
+	// nom de l'espace : celui de la bibliothèque, ou le titre du topo autonome
+	name := ws.Library.Name
+	if ws.Standalone && len(ws.Library.Topos) == 1 && ws.Library.Topos[0].Title != "" {
+		name = ws.Library.Topos[0].Title
+	}
+	if name == "" {
+		name = filepath.Base(dir)
+	}
+	if err := pgstore.CreateWorkspace(ctx, pool, slug, name); err != nil && !errors.Is(err, store.ErrExists) {
 		return err
 	}
 	st, err := open(ctx, pool, slug)
@@ -200,15 +212,13 @@ func cmdExport(ctx context.Context, pool *pgxpool.Pool, slug, dir string) error 
 
 func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	addr := fs.String("addr", "127.0.0.1:8080", "adresse d'écoute")
+	addr := fs.String("addr", "127.0.0.1:8080", "adresse d'écoute (derrière un frontal TLS : Caddy…)")
 	cache := fs.String("cache", "", "dossier des miroirs (défaut : cache utilisateur/topo-host)")
-	allowHost := fs.String("allow-host", "", "noms d'hôte supplémentaires acceptés (séparés par des virgules)")
-	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
-		return errors.New("usage : topo-host serve <espace> [--addr a] [--cache d]")
-	}
-	slug := args[0]
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if fs.NArg() > 0 {
+		return errors.New("usage : topo-host serve [--addr a] [--cache d] (tous les espaces, par sous-domaine de TOPO_HOST_URL)")
 	}
 	if *cache == "" {
 		base, err := os.UserCacheDir()
@@ -217,78 +227,41 @@ func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 		}
 		*cache = filepath.Join(base, "topo-host")
 	}
-	st, err := open(ctx, pool, slug)
+	bs, err := blobs(ctx)
 	if err != nil {
 		return err
 	}
-	m, err := mirror.New(st, filepath.Join(*cache, "workspaces", slug))
+	var mailer hosting.Mailer
+	if u := os.Getenv("TOPO_HOST_SMTP"); u != "" {
+		m, err := hosting.NewSMTP(u, os.Getenv("TOPO_HOST_MAIL_FROM"))
+		if err != nil {
+			return err
+		}
+		mailer = m
+	}
+	logf := func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) }
+	h, err := hosting.New(ctx, hosting.Config{Pool: pool, Blobs: bs, BaseURL: publicURL(), CacheDir: *cache, Mailer: mailer, Version: version, Logf: logf})
 	if err != nil {
 		return err
 	}
-	n, err := m.Sync(ctx)
-	if err != nil {
-		return fmt.Errorf("synchronisation du miroir : %w", err)
+	defer h.Close()
+	go h.Follow(ctx)
+	srv := &http.Server{Addr: *addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 20}
+	errc := make(chan error, 1)
+	go func() { errc <- srv.ListenAndServe() }()
+	mail := "liens affichés (pas d'envoi d'e-mails)"
+	if mailer != nil {
+		mail = "e-mails par SMTP"
 	}
-	fmt.Printf("miroir %s : %d fichiers mis à jour\n", m.Dir, n)
-	unmount, err := mount.Mount(m.Dir, m)
-	if err != nil {
+	logf("topo-host : %s (écoute %s) · chaque espace sur son sous-domaine · %s", publicURL(), *addr, mail)
+	select {
+	case err := <-errc:
 		return err
+	case <-ctx.Done():
 	}
-	defer unmount()
-	go follow(ctx, pool, st.ID(), m)
-
-	var hosts []string
-	for _, h := range strings.Split(*allowHost, ",") {
-		if h = strings.TrimSpace(h); h != "" {
-			hosts = append(hosts, h)
-		}
-	}
-	return editor.Serve(ctx, editor.Options{
-		Dir: m.Dir, Addr: *addr, Version: "host-" + version, BuildQuiet: 5 * time.Second,
-		AutoVersion: -1, // historique : les révisions en base, pas Git
-		AllowedHosts: hosts, RequireToken: true,
-		Logf: func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) },
-		Ready: func(editorAddr, previewAddr, token string) {
-			fix := strings.NewReplacer("0.0.0.0:", "localhost:", "[::]:", "localhost:").Replace
-			fmt.Printf("topo-host : espace %s · éditeur http://%s%s?token=%s  ·  pages web http://%s/?token=%s\n",
-				slug, fix(editorAddr), editor.EditPath(m.Dir), token, fix(previewAddr), token)
-		},
-	})
-}
-
-// follow : les écritures des autres instances (NOTIFY) remettent le miroir à jour,
-// regroupées (une synchro au plus toutes les 200 ms) ; reconnexion après une coupure.
-func follow(ctx context.Context, pool *pgxpool.Pool, ws string, m *mirror.Mirror) {
-	var mu sync.Mutex
-	var timer *time.Timer
-	resync := func() {
-		mu.Lock()
-		defer mu.Unlock()
-		if timer != nil {
-			return
-		}
-		timer = time.AfterFunc(200*time.Millisecond, func() {
-			mu.Lock()
-			timer = nil
-			mu.Unlock()
-			if _, err := m.Sync(ctx); err != nil && ctx.Err() == nil {
-				fmt.Fprintln(os.Stderr, "topo-host : synchronisation :", err)
-			}
-		})
-	}
-	for ctx.Err() == nil {
-		err := pgstore.Listen(ctx, pool, func(n pgstore.Notice) {
-			if n.Workspace == ws {
-				resync()
-			}
-		})
-		if ctx.Err() != nil {
-			return
-		}
-		fmt.Fprintln(os.Stderr, "topo-host : écoute des modifications interrompue, reprise :", err)
-		resync() // ce qui a pu être manqué pendant la coupure
-		time.Sleep(2 * time.Second)
-	}
+	sh, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return srv.Shutdown(sh)
 }
 
 // publicURL : adresse publique du service (liens) ; défaut pour l'essai en local.
@@ -296,7 +269,7 @@ func publicURL() string {
 	if u := strings.TrimRight(os.Getenv("TOPO_HOST_URL"), "/"); u != "" {
 		return u
 	}
-	return "http://localhost:8080"
+	return "http://topos.localhost:8080" // essai local : les navigateurs résolvent *.localhost
 }
 
 func cmdUser(ctx context.Context, pool *pgxpool.Pool, args []string) error {

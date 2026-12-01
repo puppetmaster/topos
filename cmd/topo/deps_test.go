@@ -17,7 +17,7 @@ var allowedModules = []string{
 
 // paquets internes réservés au service hébergé (cmd/topo-host)
 var hostedOnly = []string{
-	"internal/store/pgstore", "internal/store/blob", "internal/auth", "internal/authz", "internal/jobs",
+	"internal/store/pgstore", "internal/store/blob", "internal/auth", "internal/hosting", "internal/jobs",
 }
 
 func TestAutonomousDeps(t *testing.T) {
