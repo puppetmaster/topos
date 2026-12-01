@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +21,10 @@ var styleCSS []byte
 // Pages du service (HTML rendu côté serveur, sans JavaScript).
 var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 	"label": func(r auth.Role) string { return r.Label() },
+	"pubstate": func(s string) string {
+		return map[string]string{"queued": "en attente", "running": "en cours", "done": "publié", "error": "échec"}[s]
+	},
+	"mo":    func(n int64) string { return strconv.FormatFloat(float64(n)/(1<<20), 'f', 1, 64) },
 	"kind": func(k string) string {
 		return map[string]string{"topo": "topo", "site": "site", "sector": "secteur"}[k]
 	},
@@ -61,7 +66,27 @@ var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 {{if .Routes}}<span>{{$u := .URL}}{{range $i, $r := .Routes}}{{if $i}} · {{end}}{{if $u}}<a href="{{$u}}#voie-{{$r.Num}}">{{$r.Num}}. {{$r.Name}}</a>{{else}}{{$r.Num}}. {{$r.Name}}{{end}} <span class="muted">{{$r.Grade}}</span>{{end}}</span>{{end}}
 </li>{{end}}</ul>{{else}}<p>Aucun résultat pour « {{.Q}} ».</p>{{end}}{{end}}{{end}}
 
-{{define "home"}}{{template "searchform" .}}{{if .Spaces}}<ul class="cards">{{range .Spaces}}<li><a href="{{.URL}}"><strong>{{.Name}}</strong></a>
+{{define "admin"}}<h2>Espaces</h2>
+<table><thead><tr><th>Espace</th><th>Membres</th><th>Place</th><th>Publication</th><th>Quota (Mo)</th></tr></thead><tbody>
+{{range .Spaces}}<tr><td><a href="{{.URL}}">{{.Name}}</a><br><span class="muted">{{.Slug}} · <a href="{{.MembersURL}}">membres</a></span></td>
+<td>{{.Members}}</td><td>{{mo .Used}} Mo<br><span class="muted">{{.UsedPct}} %</span></td><td>{{if .PubState}}{{pubstate .PubState}}{{else}}—{{end}}</td>
+<td><form method="post" action="{{$.Base}}/admin/quota" class="inline"><input type="hidden" name="slug" value="{{.Slug}}">
+<input name="quota" value="{{.QuotaMo}}" inputmode="numeric" size="6" aria-label="Quota de {{.Name}} en Mo"><button class="link">Changer</button></form></td></tr>{{end}}
+</tbody></table>
+<h2>Créer un espace</h2><form method="post" action="{{.Base}}/admin/espace" class="row">
+<label>Nom<input name="name" required maxlength="80"></label>
+<label>Identifiant (adresse)<input name="slug" required pattern="[a-z0-9][a-z0-9-]*" maxlength="63"></label>
+<label>Propriétaire (adresse e-mail)<input type="email" name="owner" required></label>
+<button>Créer</button></form>
+<p class="muted">Un compte existant devient propriétaire tout de suite ; sinon il reçoit une invitation.</p>
+<h2>Comptes</h2>
+<table><thead><tr><th>Compte</th><th>Espaces</th><th></th></tr></thead><tbody>
+{{range .Users}}<tr><td>{{.Name}}{{if .ServiceAdmin}} <span class="muted">(administrateur du service)</span>{{end}}<br><span class="muted">{{.Email}}</span></td>
+<td>{{.Spaces}}</td><td>{{if ne .ID $.User.ID}}<form method="post" action="{{$.Base}}/admin/compte" class="inline"><input type="hidden" name="user" value="{{.ID}}">
+{{if .Disabled}}<input type="hidden" name="disable" value="0"><button class="link">Réactiver</button>{{else}}<input type="hidden" name="disable" value="1"><button class="link">Désactiver</button>{{end}}</form>{{end}}</td></tr>{{end}}
+</tbody></table>{{end}}
+
+{{define "home"}}{{if .User.ServiceAdmin}}<p><a href="{{.Base}}/admin">Administration du service</a></p>{{end}}{{template "searchform" .}}{{if .Spaces}}<ul class="cards">{{range .Spaces}}<li><a href="{{.URL}}"><strong>{{.Name}}</strong></a>
 <span class="muted">{{range $i, $g := .Grants}}{{if $i}}, {{end}}{{label $g.Role}} ({{scope $g}}){{end}}</span>
 {{if .Manage}}<a class="small" href="{{.URL}}/_membres">Membres</a>{{end}}</li>{{end}}</ul>
 {{else}}<p>Vous n'êtes membre d'aucun espace pour l'instant.</p>{{end}}{{end}}
@@ -107,6 +132,7 @@ const (
 	tplMessage = "message"
 	tplMembers = "members"
 	tplSearch  = "search"
+	tplAdmin   = "admin"
 )
 
 // page rend une page du service.
@@ -173,6 +199,12 @@ func (h *Host) accounts(w http.ResponseWriter, r *http.Request) {
 		h.login(w, r)
 	case "/recherche":
 		h.search(w, r)
+	case "/admin", "/admin/espace", "/admin/quota", "/admin/compte":
+		h.admin(w, r)
+	case "/sante":
+		h.health(w, r)
+	case "/metrics":
+		h.metrics(w, r)
 	case "/deconnexion":
 		if r.Method != http.MethodPost {
 			http.Error(w, "méthode", http.StatusMethodNotAllowed)

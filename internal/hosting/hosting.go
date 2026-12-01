@@ -50,7 +50,9 @@ type Config struct {
 	// Mailer : envoi des invitations et des liens de mot de passe ; nil : liens affichés.
 	Mailer  Mailer
 	Version string
-	Logf    func(format string, a ...any)
+	// MetricsToken : jeton de /metrics (en-tête Authorization: Bearer …) ; vide : /metrics désactivé.
+	MetricsToken string
+	Logf         func(format string, a ...any)
 }
 
 // Host : le service.

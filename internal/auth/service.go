@@ -499,3 +499,44 @@ func (s *Service) Audit(ctx context.Context, wsID, userID, action, target string
 	_, _ = s.pool.Exec(ctx, `INSERT INTO audit_log (workspace_id, user_id, action, target) VALUES (NULLIF($1, '')::uuid, NULLIF($2, '')::uuid, $3, $4)`,
 		wsID, userID, action, target)
 }
+
+// ---- administration du service ----
+
+// UserRow : un compte vu par l'administrateur du service.
+type UserRow struct {
+	User
+	Disabled bool
+	Spaces   int
+}
+
+// Users : tous les comptes, par nom.
+func (s *Service) Users(ctx context.Context) ([]UserRow, error) {
+	rows, err := s.pool.Query(ctx, `SELECT u.id::text, u.email, u.name, u.service_admin, u.disabled_at IS NOT NULL,
+		(SELECT count(DISTINCT workspace_id) FROM memberships m WHERE m.user_id = u.id) FROM users u ORDER BY u.name, u.email`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (UserRow, error) {
+		var x UserRow
+		return x, r.Scan(&x.ID, &x.Email, &x.Name, &x.ServiceAdmin, &x.Disabled, &x.Spaces)
+	})
+}
+
+// SetDisabled désactive (ou réactive) un compte ; désactivé, ses sessions sont fermées.
+func (s *Service) SetDisabled(ctx context.Context, userID string, disabled bool, by string) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		ct, err := tx.Exec(ctx, `UPDATE users SET disabled_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id = $1`, userID, disabled)
+		if err != nil {
+			return err
+		}
+		if ct.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		if disabled {
+			if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
+				return err
+			}
+		}
+		return audit(ctx, tx, "", by, map[bool]string{true: "disable", false: "enable"}[disabled], userID)
+	})
+}
