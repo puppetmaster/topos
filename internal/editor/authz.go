@@ -1,0 +1,195 @@
+package editor
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+)
+
+// Mode hébergé (docs/hebergement.md § 5) : l'éditeur est embarqué par cmd/topo-host,
+// un par espace, derrière l'authentification du service. Il ne connaît ni comptes ni
+// rôles : il classe chaque route (lire, modifier le contenu, gérer la structure) et
+// demande à l'Authorizer fourni. Sans Authorizer (topo serve, application de bureau),
+// rien ne change : le jeton d'accès protège tout.
+
+// Action : ce qu'une route demande.
+type Action int
+
+const (
+	ActRead   Action = iota // lire, prévisualiser, calculer sans écrire
+	ActEdit                 // modifier le contenu (secteurs, photos, tracés, pages, informations)
+	ActManage               // structure (topos, sites), thème, publication, historique
+)
+
+// Access : une demande d'accès ; Topo et Site : la ressource visée, quand la route
+// la nomme (topo autonome : son unique topo).
+type Access struct {
+	Action Action
+	Topo   string
+	Site   string
+}
+
+// Authorizer décide de chaque requête (le compte est dans r, posé par le service).
+type Authorizer interface {
+	Allow(r *http.Request, a Access) bool
+}
+
+// Hosted : origines publiques de l'éditeur et de l'aperçu d'un espace hébergé
+// (« https://club.topos.example », « https://club--pages.topos.example ») : elles
+// remplacent hôte et port d'écoute (contrôles Host et Origin, liens entre les deux).
+type Hosted struct {
+	EditorOrigin  string
+	PreviewOrigin string
+}
+
+func originHost(o string) (string, error) {
+	u, err := url.Parse(o)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != "" {
+		return "", errors.New("origine invalide (schéma://hôte[:port]) : " + o)
+	}
+	return u.Host, nil
+}
+
+// Start crée un éditeur embarqué (mode hébergé : opts.Hosted obligatoire) et lance ses
+// tâches de fond (surveillance des fichiers, constructions) ; il ne crée aucun
+// écouteur : l'appelant sert Handler() et PreviewHandler(). Close l'arrête.
+func Start(ctx context.Context, opts Options) (*Server, error) {
+	if opts.Hosted == nil {
+		return nil, errors.New("Start : Options.Hosted requis (sinon Serve)")
+	}
+	eh, err := originHost(opts.Hosted.EditorOrigin)
+	if err != nil {
+		return nil, err
+	}
+	ph, err := originHost(opts.Hosted.PreviewOrigin)
+	if err != nil {
+		return nil, err
+	}
+	s, err := New(opts)
+	if err != nil {
+		return nil, err
+	}
+	s.allowedHosts, s.previewHosts = map[string]bool{eh: true}, map[string]bool{ph: true}
+	runCtx, cancel := context.WithCancel(ctx)
+	s.bg, s.stop = runCtx, cancel
+	if s.standalone {
+		s.requestBuild(s.view(s.soleKey))
+	}
+	s.wg.Add(2)
+	go func() { defer s.wg.Done(); s.watch(runCtx) }()
+	go func() { defer s.wg.Done(); s.buildLoop(runCtx) }()
+	if opts.AutoVersion >= 0 {
+		s.wg.Add(1)
+		go func() { defer s.wg.Done(); s.autoVersionLoop(runCtx) }()
+	}
+	return s, nil
+}
+
+// Close arrête un éditeur démarré par Start.
+func (s *Server) Close() {
+	if s.stop != nil {
+		s.stop()
+	}
+	s.closeOnce.Do(func() { close(s.done) })
+	s.wg.Wait()
+	s.closeViews()
+	s.clearPreview()
+	_ = s.cache.Close()
+}
+
+// previewOrigin : origine publique de l'aperçu en mode hébergé (vide sinon : le
+// navigateur la déduit de l'hôte de l'éditeur et du port de l'aperçu).
+func (s *Server) previewOrigin() string {
+	if s.opts.Hosted != nil {
+		return s.opts.Hosted.PreviewOrigin
+	}
+	return ""
+}
+
+// expectedOrigin : en-tête Origin attendu d'une écriture sur cet écouteur.
+func (s *Server) expectedOrigin(r *http.Request, preview bool) string {
+	if h := s.opts.Hosted; h != nil {
+		if preview {
+			return h.PreviewOrigin
+		}
+		return h.EditorOrigin
+	}
+	return "http://" + r.Host
+}
+
+// readOnlyPOST : routes en POST qui ne font que calculer (aucune écriture).
+var readOnlyPOST = []string{"/smooth", "/simplify", "/preview", "/photo-widths", "/pdf", "/markdown"}
+
+// manageRoutes : routes de structure (préfixe ou suffixe du motif).
+func isManage(pattern string) bool {
+	p := pattern[strings.IndexByte(pattern, ' ')+1:]
+	switch {
+	case strings.HasPrefix(p, "/api/library/"), strings.HasPrefix(p, "/api/history/"), strings.HasPrefix(p, "/api/desktop/"):
+		return true
+	case strings.HasSuffix(p, "/migrate"), strings.HasSuffix(p, "/theme"), strings.HasSuffix(p, "/publish"), strings.HasSuffix(p, "/publish/config"):
+		return true
+	case strings.HasSuffix(p, "/sites"), strings.HasSuffix(p, "/sites/order"), strings.HasSuffix(p, "/site/{site}/delete"):
+		return true // sites d'un topo : structure
+	}
+	return false
+}
+
+// classify : action demandée par une route (motif « MÉTHODE /chemin »).
+func classify(pattern string) Action {
+	method, p, _ := strings.Cut(pattern, " ")
+	if method == http.MethodGet || method == http.MethodHead {
+		return ActRead
+	}
+	for _, s := range readOnlyPOST {
+		if strings.HasSuffix(p, s) {
+			return ActRead
+		}
+	}
+	if isManage(pattern) {
+		return ActManage
+	}
+	return ActEdit
+}
+
+// authz enveloppe le gestionnaire d'une route : sans Authorizer, rien ; sinon la
+// décision de l'Authorizer pour l'action de la route et la ressource qu'elle nomme.
+func (s *Server) authz(pattern string, h http.Handler) http.Handler {
+	if s.opts.Authorizer == nil {
+		return h
+	}
+	act := classify(pattern)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a := Access{Action: act, Topo: r.PathValue("topo"), Site: r.PathValue("site")}
+		if a.Topo == "" && s.standalone {
+			a.Topo = s.soleKey
+		}
+		if !s.opts.Authorizer.Allow(r, a) {
+			if strings.HasPrefix(r.URL.Path, "/api/") {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "accès refusé : votre rôle ne permet pas cette action"})
+			} else {
+				http.Error(w, "accès refusé", http.StatusForbidden)
+			}
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+// routes : enregistre les routes d'un routeur à travers authz.
+type routes struct {
+	s   *Server
+	mux *http.ServeMux
+}
+
+func (rt routes) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
+	rt.Handle(pattern, http.HandlerFunc(h))
+}
+
+func (rt routes) Handle(pattern string, h http.Handler) {
+	rt.s.patternsMu.Lock()
+	rt.s.patterns = append(rt.s.patterns, pattern)
+	rt.s.patternsMu.Unlock()
+	rt.mux.Handle(pattern, rt.s.authz(pattern, h))
+}

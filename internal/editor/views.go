@@ -918,6 +918,11 @@ func (s *Server) reloadScriptFor(key string) string {
 		}
 	}
 	q := "?topo=" + urlEscape(key)
+	// lien « Éditer » : l'éditeur est sur le port voisin, ou (hébergé) sur son origine publique
+	editorBase := `location.protocol+'//'+location.hostname+':` + s.editorPort + `'`
+	if s.opts.Hosted != nil {
+		editorBase = jsStr(s.opts.Hosted.EditorOrigin)
+	}
 	if s.standalone {
 		q = "" // un seul topo : rien à préciser
 	}
@@ -930,7 +935,7 @@ func (s *Server) reloadScriptFor(key string) string {
 		`else if(m=p.match(/^\/([^\/]+)\/index\.html$/))e='/edit/site/'+m[1]+u;` +
 		`else if(m=p.match(/^\/([^\/]+)\/([^\/]+)\.html$/))e='/edit/site/'+m[1]+'/'+m[2]+u;` +
 		`var a=document.createElement('a');` +
-		`a.href=location.protocol+'//'+location.hostname+':` + s.editorPort + `'+e;a.textContent='✎ Éditer';a.rel='noopener';` +
+		`a.href=` + editorBase + `+e;a.textContent='✎ Éditer';a.rel='noopener';` +
 		`a.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99;background:#1f6fb5;color:#fff;padding:6px 12px;border-radius:999px;font:600 13px system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3)';` +
 		`document.addEventListener('DOMContentLoaded',function(){document.body.appendChild(a)})}catch(e){}})()`
 }

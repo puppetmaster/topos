@@ -299,7 +299,7 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		"topoMTime": strconv.FormatInt(topoMTime, 10), "manualOrder": manualOrder(t), "trashDir": model.TrashDir,
 		"title": t.Title, "subtitle": t.Subtitle, "grading": t.System.Name(),
 		"fonts": th.Fonts, "text": th.Text, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": scrubPaths(berr),
-		"pdf": s.opts.PDF, "pdfReady": hasPDF, "typst": typstAvailable(), "previewPort": s.previewPort,
+		"pdf": s.opts.PDF, "pdfReady": hasPDF, "typst": typstAvailable(), "previewPort": s.previewPort, "previewOrigin": s.previewOrigin(),
 	})
 }
 
