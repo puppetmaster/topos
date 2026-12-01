@@ -154,6 +154,14 @@ func (h *Host) route(host string) (slug string, pages, ok bool) {
 
 // ServeHTTP aiguille par hôte.
 func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	switch r.URL.Path { // quel que soit l'hôte : appelés par le conteneur et par le frontal (Caddy)
+	case "/sante":
+		h.health(w, r)
+		return
+	case "/tls/permis":
+		h.tlsAsk(w, r)
+		return
+	}
 	if h.sites != nil && r.Host == h.sites.Host {
 		h.servePublishedPath(w, r) // sites publiés, sur leur propre origine
 		return

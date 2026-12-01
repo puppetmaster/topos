@@ -1,0 +1,23 @@
+# Caddy devant topo-host : certificats obtenus à la demande, pour les seules adresses que
+# topo-host autorise (/tls/permis : le service, ses espaces, l'adresse des sites, les
+# domaines propres déclarés avec « topo-host domain add »).
+{
+	on_demand_tls {
+		ask http://host:8080/tls/permis
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
+	reverse_proxy host:8080 {
+		# flux d'événements de l'éditeur (SSE) : rien en mémoire tampon
+		flush_interval -1
+	}
+}
+
+http:// {
+	redir https://{host}{uri} permanent
+}

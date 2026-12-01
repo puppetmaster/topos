@@ -58,6 +58,17 @@ Mot de passe de ces trois comptes : `topo-dev-motdepasse` (base locale seulement
 | `task host:reset` | efface tout (base, S3, miroirs) |
 | `task test:host` | tests du mode hébergé contre une base et un S3 jetables |
 
+**Tout en conteneurs** (`compose.yaml`) : `task docker:dev`, c'est-à-dire `docker compose up --build --watch`. Il
+lance la base, le stockage S3, l'initialisation (schéma, espace, comptes) et le service dans son image. Le service est
+reconstruit et relancé à chaque modification du code Go, des thèmes ou de l'éditeur. Mêmes adresses et mêmes comptes
+que `task host:dev` (n'en lancez qu'un à la fois : même port 8080). `task docker:logs` affiche les journaux ;
+`docker compose --profile worker up` ajoute un worker de publication à part.
+
+**Images** (`Dockerfile`, cibles `topo` et `topo-host`) : `task docker:build` les construit en local. Chaque tag `v*`
+les publie sur ghcr.io en multi-architecture (`.github/workflows/docker.yml`), et la CI les construit et les essaie à
+chaque poussée. `task docker:publish` pousse à la main (après `docker login`). Exemple de déploiement :
+[deploy/production/](deploy/production/README.md).
+
 Les données réelles d'un topo vivent dans un dépôt à part : le dépôt de code ne
 contient que `examples/demo`, à garder petit et représentatif (il sert aux tests et à la CI).
 
