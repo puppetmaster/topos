@@ -806,41 +806,25 @@
 #let illus-caption(il, w) = if il.caption != "" or il.credit != "" {
   block(width: w, above: 2mm, align(center, text(size: 7.5pt * k, style: "italic", fill: c-muted)[#md(il.caption)#if il.credit != "" [ (#il.credit)]]))
 }
-// taille voulue d'une illustration (size : s | m | l) : part de la plus grande taille qui tient
-// multipliée par le facteur « scale » (1 par défaut)
-#let il-size(il) = { let s = il.at("size", default: "l"); (if s == "s" { 0.6 } else if s == "m" { 0.8 } else { 1.0 }) * il.at("scale", default: 1) }
-// décalage fin « offset » (mm) : (x, y), nul par défaut
-#let il-off(il) = { let o = il.at("offset", default: none); if o == none { (0, 0) } else { (o.at("x", default: 0), o.at("y", default: 0)) } }
-// Pose body décalé de « offset » sans changer la mise en page (move). Le décalage est borné à
-// ±40 mm et à la zone de contenu : l'image ne sort jamais de la page utile. À poser à l'origine
-// d'une boîte de largeur w (là, la position lue est celle du bloc, pas celle d'une ligne centrée).
-#let il-moved(il, w, body) = {
-  let (ox, oy) = il-off(il)
-  if ox == 0 and oy == 0 { body } else { context {
-    let p = here().position()
-    let h = measure(block(width: w, body)).height
-    let cl(v, lo, hi) = if hi < lo { 0pt } else { calc.min(calc.max(v, lo), hi) }
-    let dx = cl(calc.clamp(ox, -40, 40) * 1mm, mg - p.x, mg + cw - w - p.x)
-    let dy = cl(calc.clamp(oy, -40, 40) * 1mm, mg - p.y, mg + ch - h - p.y)
-    move(dx: dx, dy: dy, body)
-  } }
-}
+// largeur voulue d'une illustration dans le fil de la liste : « width », fraction de la largeur utile
+// (le Go la donne toujours, 0,4 par défaut)
+#let il-want(il) = calc.clamp(il.at("width", default: 0.4), 0.1, 1.0) * cw
 #let il-place(il) = il.at("place", default: "auto")
+// Page d'illustrations (« page », ou celles qui n'ont pas trouvé place à côté de la liste) : jusqu'à 3 côte à
+// côte, même hauteur, aussi grandes que la page le permet.
 #let illustration-page(ils, sec: none) = {
   let n = ils.len()
   let cap = 12mm
   let slot = (cw - (n - 1) * gut) / n
-  // même hauteur pour toutes, bornée par la page et par la largeur de chaque case, puis par la taille voulue
-  let fit = calc.min(ch - cap, ..ils.map(il => slot * il.h / il.w))
-  let hgt = calc.min(fit * calc.max(..ils.map(il-size)), fit)
+  let hgt = calc.min(ch - cap, ..ils.map(il => slot * il.h / il.w))
   block(width: cw, height: ch, align(center + horizon, stack(dir: ltr, spacing: gut,
     ..ils.map(il => {
       let w = hgt * il.w / il.h
-      box(width: w, il-moved(il, w, {
+      box(width: w, {
         let img = image(il.file, width: w)
         if sec == none { img } else { tag-box(sec, "illustration", str(sec.illustrations.position(x => x == il)), img) }
         illus-caption(il, w)
-      }))
+      })
     }))))
 }
 
@@ -886,139 +870,116 @@
   }
   let mainp = if sec.photos.len() > 0 { sec.photos.first() } else { none }
   let l1 = list-layout(sec, 1.0, colw)
-  // Illustrations : elles illustrent la liste des voies et ne touchent jamais aux photos.
-  // il0 : la première « list » (ou « auto ») sans voie d'ancrage, placée à côté de la liste ;
-  // anch : celles ancrées à une voie (« route »), insérées dans la liste juste après elle.
+  // Illustrations : elles illustrent la liste des voies et ne touchent jamais aux photos. Celles du fil
+  // (« auto ») gardent leur largeur voulue (« width ») et suivent une seule règle : de la disposition la plus
+  // liée à la liste à la plus détachée, la première qui tient sur la page gagne.
+  //   1. dans les colonnes de la liste : après leur voie (« route »), sinon en tête de la deuxième colonne ;
+  //   2. à côté de la liste, dans une colonne à droite (la liste passe sur deux colonnes plus étroites) ;
+  //   3. sous la liste, en une rangée.
+  // Une illustration n'est réduite qu'à 80 % de sa largeur voulue (à côté de la liste, elle rapetisse
+  // au besoin pour tenir dans la hauteur), le texte qu'à 80 % ; ce qui ne tient pas passe en page
+  // d'illustrations après le secteur. Réduire une illustration la ramène donc vers la liste.
   let ils = sec.illustrations
-  let has-route(il) = il.at("route", default: "") != "" and sec.routes.any(r => r.num == il.route)
-  let main-i = ils.position(il => il-place(il) == "list" and not has-route(il))
-  if main-i == none { main-i = ils.position(il => il-place(il) == "auto" and not has-route(il)) }
-  let il0 = if main-i == none { none } else { ils.at(main-i) }
-  let anch = range(ils.len()).filter(i => il-place(ils.at(i)) != "none" and has-route(ils.at(i)))
-  // illustration à côté de la liste (troisième colonne) dans une hauteur room : largeur la plus grande
-  // qui laisse la liste tenir en deux colonnes (texte resserré jusqu'à 85 %) ; none si elle serait trop petite
-  let il-beside(il, room) = if il == none { none } else {
-    (1.0, 0.8, 0.65, 0.5).map(f => {
-      let w0 = colw * 0.85 * f * il-size(il)
-      let cap = measure(illus-caption(il, w0)).height + 3mm
-      let iw = calc.min(w0, (room - cap) * il.w / il.h)
-      let lw = (cw - iw - 2 * gut) / 2
-      (iw: iw, lw: lw, ll: (1.0, 0.95, 0.9, 0.85).map(sc => list-layout(sec, sc, lw)).find(l => l.h <= room))
-    }).find(p => p.ll != none and p.iw >= 28mm)
-  }
-  // illustration sans cadre (ni coins arrondis ni ombre) : le dessin se pose sur la page
   let il-id(il) = str(ils.position(x => x == il))
-  let il-block(il, iw) = {
-    let inner = { tag-box(sec, "illustration", il-id(il), image(il.file, width: iw)); illus-caption(il, iw) }
-    if il-off(il) == (0, 0) { inner } else { box(width: iw, il-moved(il, iw, inner)) }
-  }
-  // Habillage : l'illustration ouvre la colonne de droite de la liste, les voies coulent autour
-  // (gauche, puis sous l'illustration). Coupure qui équilibre gauche et droite + illustration ;
-  // l'illustration la plus grande (≤ 75 % de room) avec le texte le moins resserré qui tienne.
-  let il-in-list(il, room) = if il == none { none } else {
-    let best = none
-    for f in (1.0, 0.85, 0.7, 0.55) {
-      let iw = calc.min(colw, colw * 0.92 * f * il-size(il))
-      let ih = iw * il.h / il.w + measure(illus-caption(il, iw)).height + 4mm
-      if best == none and ih <= room * 0.75 {
-        for sc in (1.0, 0.95, 0.9, 0.85) {
-          if best == none {
-            let ll = list-layout(sec, sc, colw)
-            let hs = ll.items.map(it => measure(block(width: colw, it)).height + ll.gap)
-            let total = hs.sum(default: 0pt)
-            let (cut, hm, acc) = (0, none, 0pt)
-            for c in range(hs.len() + 1) {
-              let m = calc.max(acc, total - acc + ih)
-              if hm == none or m < hm { cut = c; hm = m }
-              if c < hs.len() { acc += hs.at(c) }
-            }
-            if hm <= room { best = (ll: ll, cut: cut, iw: iw) }
+  let anchor(il) = { let r = il.at("route", default: ""); if r != "" and sec.routes.any(x => x.num == r) { r } else { none } }
+  let flow = range(ils.len()).filter(i => il-place(ils.at(i)) == "auto")
+  // illustration sans cadre (ni coins arrondis ni ombre) : le dessin se pose sur la page
+  let il-block(il, iw) = { tag-box(sec, "illustration", il-id(il), image(il.file, width: iw)); illus-caption(il, iw) }
+  let shrink = (1.0, 0.9, 0.8)
+  let texts = (1.0, 0.95, 0.9, 0.85, 0.8)
+  // 1. dans les colonnes
+  let in-cols(sel, f, room) = {
+    if sel.any(i => il-want(ils.at(i)) * f > colw + 0.5mm) { return none }
+    let res = none
+    for sc in texts {
+      if res == none {
+        let ll = list-layout(sec, sc, colw)
+        let items = ()
+        let hs = ()
+        for (j, it) in ll.items.enumerate() {
+          items.push(it)
+          hs.push(measure(block(width: colw, it)).height + ll.gap)
+          for i in sel.filter(i => anchor(ils.at(i)) == sec.routes.at(j).num) {
+            let il = ils.at(i)
+            let b = block(width: colw, breakable: false, above: 1mm, below: 1mm, align(center, il-block(il, il-want(il) * f)))
+            items.push(b)
+            hs.push(measure(b).height + ll.gap)
           }
         }
-      }
-    }
-    best
-  }
-  let il-list(il, p) = grid(columns: (colw, colw), column-gutter: gut, align: top,
-    stack(spacing: p.ll.gap, ..p.ll.items.slice(0, p.cut)),
-    { align(center, il-block(il, p.iw)); v(2mm); stack(spacing: p.ll.gap, ..p.ll.items.slice(p.cut)) })
-  // Illustrations ancrées : la liste en deux colonnes, chaque illustration juste après sa voie,
-  // à la largeur de la colonne (selon sa taille) ; texte resserré et illustrations réduites
-  // jusqu'à ce que tout tienne dans room ; none sinon.
-  let anchored-list(room) = if anch.len() == 0 { none } else {
-    let res = none
-    for f in (1.0, 0.85, 0.7, 0.55) {
-      for sc in (1.0, 0.95, 0.9, 0.85) {
-        if res == none {
-          let ll = list-layout(sec, sc, colw)
-          let items = ()
-          let hs = ()
-          for (j, it) in ll.items.enumerate() {
-            items.push(it)
-            hs.push(measure(block(width: colw, it)).height + ll.gap)
-            for i in anch {
-              let il = ils.at(i)
-              if il.route == sec.routes.at(j).num {
-                let iw = calc.min(colw, colw * 0.9 * il-size(il) * f)
-                let b = block(width: colw, breakable: false, above: 1mm, below: 1mm, align(center, il-block(il, iw)))
-                items.push(b)
-                hs.push(measure(b).height + ll.gap)
-              }
-            }
-          }
-          let cuts = pack-cols(hs, 2, room)
-          if cuts != none {
-            let c1 = if cuts.len() > 2 { cuts.at(1) } else { items.len() }
-            res = grid(columns: (colw, colw), column-gutter: gut, align: top,
-              stack(spacing: ll.gap, ..items.slice(0, c1)), stack(spacing: ll.gap, ..items.slice(c1)))
-          }
+        let free = sel.filter(i => anchor(ils.at(i)) == none)
+        let head = if free.len() == 0 { none } else {
+          block(width: colw, breakable: false, below: 2mm,
+            align(center, stack(spacing: 3mm, ..free.map(i => il-block(ils.at(i), il-want(ils.at(i)) * f)))))
+        }
+        let hh = if head == none { 0pt } else { measure(head).height + 2mm }
+        // coupure qui équilibre les deux colonnes (la seconde s'ouvre sur les illustrations non ancrées)
+        let total = hs.sum(default: 0pt)
+        let (cut, hm, acc) = (0, none, 0pt)
+        for c in range(hs.len() + 1) {
+          let m = calc.max(acc, total - acc + hh)
+          if hm == none or m < hm { cut = c; hm = m }
+          if c < hs.len() { acc += hs.at(c) }
+        }
+        if hm <= room {
+          res = grid(columns: (colw, colw), column-gutter: gut, align: top,
+            stack(spacing: ll.gap, ..items.slice(0, cut)),
+            { head; stack(spacing: ll.gap, ..items.slice(cut)) })
         }
       }
     }
     res
   }
-  // Zone de la liste dans une hauteur room : voies et illustrations voulues sur cette page ;
-  // renvoie (body, used : rangs des illustrations placées).
+  // 2. à côté de la liste : colonne de la plus large des illustrations (la moitié de la page au plus),
+  // réduite au besoin pour tenir dans la hauteur (28 mm de large au moins) : mieux qu'une page de plus.
+  let beside(sel, f, room) = {
+    let w0 = calc.min(cw * 0.5, calc.max(..sel.map(i => il-want(ils.at(i)) * f)))
+    let col(g) = stack(spacing: 4mm, ..sel.map(i => {
+      let il = ils.at(i)
+      align(center, il-block(il, calc.min(w0, il-want(il) * f) * g))
+    }))
+    let colh(g) = measure(block(width: w0 * g, col(g))).height
+    let g = 1.0
+    // réduit jusqu'à tenir (les légendes ne rapetissent pas : quelques passes)
+    for _ in range(4) { let hh = colh(g); if hh > room { g = g * room / hh * 0.98 } }
+    if colh(g) > room or w0 * g < 28mm { return none }
+    let iw = w0 * g
+    let lw = (cw - iw - 2 * gut) / 2
+    let ll = texts.map(sc => list-layout(sec, sc, lw)).find(l => l.h <= room)
+    if ll == none { none } else { two-cols(ll, w: lw, extra: (iw, col(g))) }
+  }
+  // 3. sous la liste, en une rangée centrée (resserrée en largeur s'il le faut, jusqu'à 80 %)
+  let below(sel, f, room) = {
+    let ll = texts.map(sc => list-layout(sec, sc, colw)).find(l => l.h <= room)
+    if ll == none { return none }
+    let ws = sel.map(i => il-want(ils.at(i)) * f)
+    let kw = calc.min(1.0, (cw - (sel.len() - 1) * gut) / ws.sum())
+    if kw < 0.8 { return none }
+    let row = stack(dir: ltr, spacing: gut, ..sel.zip(ws).map(((i, w)) => box(width: w * kw, il-block(ils.at(i), w * kw))))
+    if ll.h + 5mm + measure(row).height > room { return none }
+    { two-cols(ll); v(5mm); align(center, row) }
+  }
+  // Zone de la liste dans une hauteur room : la liste et le plus d'illustrations du fil possible (dans
+  // l'ordre) ; renvoie (body, used : rangs des illustrations placées), body none si la liste ne tient pas.
   let list-area(room) = {
-    let used = ()
-    let body = anchored-list(room)
-    if body != none { used += anch } else {
-      // texte agrandi tant qu'il reste de la place (jusqu'à +30 %)
-      let fit-list(w) = (1.3, 1.2, 1.1, 1.0, 0.95, 0.9, 0.85).map(s => list-layout(sec, s, w)).find(l => l.h <= room)
-      let wrap = il-in-list(il0, room)
-      let pl = if wrap == none { il-beside(il0, room) } else { none }
-      if wrap != none {
-        used.push(main-i)
-        body = il-list(il0, wrap)
-      } else if pl != none {
-        used.push(main-i)
-        body = two-cols(pl.ll, w: pl.lw, extra: (pl.iw, il-block(il0, pl.iw)))
-      } else {
-        let ll = fit-list(colw)
-        body = if ll != none { two-cols(ll) } else { none }
+    let found = none
+    for n in range(flow.len(), 0, step: -1) {
+      let sel = flow.slice(0, n)
+      for f in shrink {
+        for lay in (in-cols, beside, below) {
+          if found == none {
+            let b = lay(sel, f, room)
+            if b != none { found = (body: b, used: sel) }
+          }
+        }
       }
     }
-    if body == none { return (body: none, used: ()) }
-    // à la suite de la liste : « after », puis les « auto » restantes et les ancrées non placées,
-    // en une rangée centrée, tant qu'il reste de la hauteur (32 mm au moins)
-    let rest = range(ils.len()).filter(i => i not in used and (il-place(ils.at(i)) in ("after", "auto") or (has-route(ils.at(i)) and il-place(ils.at(i)) != "none")))
-    let left = room - measure(block(width: cw, body)).height - 6mm
-    let row = ()
-    for i in rest {
-      let cand = row + (i,)
-      let h = calc.min(left - 10mm, (cw * 0.85 - (cand.len() - 1) * gut) / cand.map(j => ils.at(j).w / ils.at(j).h * il-size(ils.at(j))).sum())
-      if h >= 32mm { row = cand }
+    if found == none {
+      // liste seule : texte agrandi tant qu'il reste de la place (jusqu'à +30 %)
+      let ll = (1.3, 1.2, 1.1, 1.0, 0.95, 0.9, 0.85).map(s => list-layout(sec, s, colw)).find(l => l.h <= room)
+      found = (body: if ll == none { none } else { two-cols(ll) }, used: ())
     }
-    if row.len() > 0 {
-      let h = calc.min(left - 10mm, (cw * 0.85 - (row.len() - 1) * gut) / row.map(j => ils.at(j).w / ils.at(j).h * il-size(ils.at(j))).sum())
-      used += row
-      body = { body; v(5mm); align(center, stack(dir: ltr, spacing: gut, ..row.map(j => {
-        let il = ils.at(j)
-        let w = h * il-size(il) * il.w / il.h
-        box(width: w, il-block(il, w))
-      }))) }
-    }
-    (body: tag-block(sec, "list", sec.slug, body), used: used)
+    if found.body == none { return (body: none, used: ()) }
+    (body: tag-block(sec, "list", sec.slug, found.body), used: found.used)
   }
   let lay = sec.at("layout", default: "auto")
   let fit-scale = if mainp == none or lay == "split" { none } else {
@@ -1061,16 +1022,16 @@
   if side != none {
     let ll = list-layout(sec, side.s, side.lw)
     let left-w = cw - side.lw - gut
-    // illustration au bas de la colonne de la liste, s'il y reste de la place (la photo ne bouge pas)
-    // candidates : celle d'à côté de la liste, puis les « after » et « auto » (une seule tient en général)
+    // illustrations du fil au bas de la colonne de la liste, s'il y reste de la place (la photo ne bouge pas) :
+    // la première qui y tient à 80 % au moins de sa largeur voulue (une seule tient en général)
     let col-left = ch - head-h - desc-h - wb-h - one-col-h(sec, side.s, side.lw) - 8mm
-    let cands = (if main-i == none { () } else { (main-i,) }) + range(ils.len()).filter(i => i != main-i and il-place(ils.at(i)) in ("after", "auto") and not has-route(ils.at(i)))
     let below = none
-    for i in cands {
+    for i in flow {
       if below == none {
         let il = ils.at(i)
-        let iw = calc.min(side.lw, side.lw * 0.9 * il-size(il), (col-left - measure(illus-caption(il, side.lw * 0.9)).height - 3mm) * il.w / il.h)
-        if iw >= 28mm and iw * il.h / il.w >= 28mm { below = (i: i, iw: iw) }
+        let want = calc.min(side.lw, il-want(il))
+        let iw = calc.min(want, (col-left - measure(illus-caption(il, want)).height - 3mm) * il.w / il.h)
+        if iw >= want * 0.8 { below = (i: i, iw: iw) }
       }
     }
     if below != none { used.push(below.i) }
@@ -1130,20 +1091,9 @@
     photo-page(p)
   }
   // Aucune illustration n'est perdue : celles qui n'ont pas trouvé place sur la page de la liste
-  // remplissent des pages dédiées, dans l'ordre : jusqu'à 3 par page, « full » seule sur la sienne.
+  // (ou voulues en page à part) remplissent des pages dédiées, dans l'ordre, jusqu'à 3 par page.
   let rest = range(ils.len()).filter(i => i not in used and il-place(ils.at(i)) != "none").map(i => ils.at(i))
-  let pages = ()
-  let cur = ()
-  for il in rest {
-    if il-place(il) == "full" {
-      if cur.len() > 0 { pages.push(cur); cur = () }
-      pages.push((il,))
-    } else {
-      cur.push(il)
-      if cur.len() == 3 { pages.push(cur); cur = () }
-    }
-  }
-  if cur.len() > 0 { pages.push(cur) }
+  let pages = rest.chunks(3)
   for pg in pages {
     pagebreak()
     illustration-page(pg, sec: sec)

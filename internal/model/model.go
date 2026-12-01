@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"math"
+	"slices"
 	"unicode"
 	"unicode/utf8"
 
@@ -372,45 +374,62 @@ type Illustration struct {
 	File    string `yaml:"file"`
 	Caption string `yaml:"caption,omitempty"`
 	Credit  string `yaml:"credit,omitempty"`
-	// Place : emplacement dans le PDF (voir IllustrationPlaces) ; vide = auto.
-	// Size : taille relative à l'emplacement, s | m | l ; vide = l (la plus grande qui tienne).
-	// Route : numéro de la voie après laquelle l'illustration s'insère dans la liste du PDF
-	// (elle illustre ce passage du texte) ; prioritaire sur Place, sauf « none ».
-	Place string `yaml:"place,omitempty"`
-	Size  string `yaml:"size,omitempty"`
-	Route string `yaml:"route,omitempty"`
-	// Scale : facteur multiplié à la taille issue de Size (IllustrationScaleMin à
-	// IllustrationScaleMax) ; 0 (absent) = 1.
-	Scale float64 `yaml:"scale,omitempty"`
-	// Offset : décalage fin, en mm, dans l'emplacement (±IllustrationOffsetMax) ; le rendu
-	// borne en plus l'image à la zone de contenu. Absent = aucun.
-	Offset *IllOffset `yaml:"offset,omitempty"`
+	// Place : auto (vide : dans le fil de la liste, voir le gabarit), page (page d'illustrations
+	// après le secteur) ou none (absente du PDF) ; anciennes valeurs acceptées, voir EffPlace.
+	// Route : numéro de la voie après laquelle l'illustration s'insère dans la liste du PDF.
+	// WidthPct : largeur voulue dans le fil de la liste, en % de la largeur utile de la page
+	// (IllustrationWidthMin à Max) ; 0 (absent) = déduite des anciennes clés, sinon par défaut.
+	Place    string  `yaml:"place,omitempty"`
+	Route    string  `yaml:"route,omitempty"`
+	WidthPct float64 `yaml:"width,omitempty"`
+	// Anciennes clés, lues seulement (EffWidth, EffPlace) et retirées à l'enregistrement par
+	// l'éditeur : size (s | m | l), scale (facteur), offset (décalage fin, ignoré).
+	Size   string  `yaml:"size,omitempty"`
+	Scale  float64 `yaml:"scale,omitempty"`
+	Offset any     `yaml:"offset,omitempty"`
 
 	Abs    string `yaml:"-"`
 	Width  int    `yaml:"-"`
 	Height int    `yaml:"-"`
 }
 
-// IllOffset : décalage d'une illustration en mm (x vers la droite, y vers le bas).
-type IllOffset struct {
-	X float64 `yaml:"x,omitempty" json:"x"`
-	Y float64 `yaml:"y,omitempty" json:"y"`
+// EffPlace : emplacement effectif, auto | page | none. Anciennes valeurs : list, after et photo
+// deviennent auto, full devient page.
+func (il Illustration) EffPlace() string {
+	switch il.Place {
+	case "page", "full":
+		return "page"
+	case "none":
+		return "none"
+	}
+	return "auto"
 }
 
-// EffScale : facteur d'échelle effectif (1 si absent).
-func (il Illustration) EffScale() float64 {
-	if il.Scale == 0 {
-		return 1
+// EffWidth : largeur effective en % de la largeur utile. Sans width, elle est déduite des
+// anciennes clés : size (l 40, m 32, s 24) × scale ; place full donne 100.
+func (il Illustration) EffWidth() float64 {
+	w := il.WidthPct
+	if w == 0 {
+		if il.Place == "full" {
+			return IllustrationWidthMax
+		}
+		w = IllustrationWidthDefault
+		switch il.Size {
+		case "m":
+			w = 32
+		case "s":
+			w = 24
+		}
+		if il.Scale != 0 {
+			w *= il.Scale
+		}
 	}
-	return il.Scale
+	return math.Round(min(max(w, IllustrationWidthMin), IllustrationWidthMax))
 }
 
-// EffOffset : décalage effectif en mm (0, 0 si absent).
-func (il Illustration) EffOffset() IllOffset {
-	if il.Offset == nil {
-		return IllOffset{}
-	}
-	return *il.Offset
+// Legacy : anciennes clés présentes (size, scale, offset, ou place list | after | photo | full).
+func (il Illustration) Legacy() bool {
+	return il.Size != "" || il.Scale != 0 || il.Offset != nil || slices.Contains([]string{"list", "after", "photo", "full"}, il.Place)
 }
 
 // Route est une voie.
@@ -726,19 +745,19 @@ func ValidWarning(s string) error {
 	return nil
 }
 
-// IllustrationPlaces : emplacements d'une illustration dans le PDF. Les photos du secteur
-// ne sont jamais réduites ni déplacées pour une illustration.
-//   - auto : la première à côté de la liste si elle y tient, les autres à la suite de la liste
-//     s'il reste de la place, sinon en page dédiée
-//   - list : à côté de la liste des voies (le texte l'habille)
-//   - after : à la suite de la liste, sur la même page s'il reste de la place
+// IllustrationPlaces : emplacements d'une illustration dans le PDF (les photos du secteur ne sont
+// jamais réduites ni déplacées pour une illustration) :
+//   - auto : dans le fil de la liste, à sa largeur voulue : dans les colonnes (après sa voie, ou en
+//     tête de la deuxième colonne), sinon à côté de la liste, sinon dessous ; en page d'illustrations
+//     si rien ne tient sur la page de la liste
 //   - page : page d'illustrations après le secteur (jusqu'à 3 par page)
-//   - full : page entière, seule
 //   - none : absente du PDF (reste sur le site web)
-//   - photo : ancien nom de « list » (accepté)
 //
-// Route (voir Illustration) place en outre l'illustration dans la liste, après une voie.
-var IllustrationPlaces = []string{"auto", "list", "after", "page", "full", "none", "photo"}
+// Anciennes valeurs acceptées (voir EffPlace) : list, after, photo, full.
+var IllustrationPlaces = []string{"auto", "page", "none"}
+
+// illustrationLegacyPlaces : anciennes valeurs de place, encore lues.
+var illustrationLegacyPlaces = []string{"list", "after", "photo", "full"}
 
 // SectorLayouts : disposition d'un secteur dans le PDF.
 //   - auto : photo et liste sur la même page quand elles y tiennent sans trop réduire la photo
@@ -746,12 +765,9 @@ var IllustrationPlaces = []string{"auto", "list", "after", "page", "full", "none
 //   - split : une page pour la photo, une page pour la liste et ses illustrations
 var SectorLayouts = []string{"auto", "compact", "split"}
 
-// IllustrationSizes : tailles relatives à l'emplacement (l : la plus grande qui tienne).
-var IllustrationSizes = []string{"s", "m", "l"}
-
-// Bornes des réglages fins d'une illustration.
+// Largeur d'une illustration dans le fil de la liste, en % de la largeur utile de la page.
 const (
-	IllustrationScaleMin  = 0.25
-	IllustrationScaleMax  = 1.6
-	IllustrationOffsetMax = 40.0 // mm, sur chaque axe
+	IllustrationWidthMin     = 10.0
+	IllustrationWidthMax     = 100.0
+	IllustrationWidthDefault = 40.0
 )

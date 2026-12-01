@@ -103,15 +103,13 @@ type IllustrationEdit struct {
 	File    string `json:"file"`
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
-	// Place, Size : emplacement et taille dans le PDF (vide, « auto » et « l » : par défaut, clé retirée).
-	// Route : voie après laquelle l'illustration s'insère dans la liste (vide : aucune).
-	Place string `json:"place"`
-	Size  string `json:"size"`
-	Route string `json:"route"`
-	// Scale : facteur de taille (IllustrationScaleMin à Max) ; 1 ou 0 : clé retirée. Offset :
-	// décalage en mm (±IllustrationOffsetMax), nul : clé retirée. Nil = ne pas toucher.
-	Scale  *float64   `json:"scale,omitempty"`
-	Offset *IllOffset `json:"offset,omitempty"`
+	// Place : auto | page | none (vide et auto : clé retirée ; anciennes valeurs converties, voir
+	// Illustration.EffPlace). Route : voie après laquelle l'illustration s'insère dans la liste (vide : aucune).
+	// Width : largeur voulue en % (IllustrationWidthMin à Max, arrondie) ; 0 : par défaut, clé retirée.
+	// Les anciennes clés size, scale et offset sont toujours retirées : la largeur les remplace.
+	Place string  `json:"place"`
+	Route string  `json:"route"`
+	Width float64 `json:"width"`
 }
 
 // SectorEdit est l'état éditable d'un secteur.
@@ -172,7 +170,7 @@ var (
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line"}
 	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references", "annotations"}
-	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "size", "scale", "offset"}
+	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}
 )
@@ -660,27 +658,26 @@ func applyIllustrations(root *yaml.Node, list *[]IllustrationEdit) error {
 		setStr(n, "file", ie.File, false, illKeyOrder)
 		setStr(n, "caption", strings.TrimSpace(ie.Caption), true, illKeyOrder)
 		setStr(n, "credit", strings.TrimSpace(ie.Credit), true, illKeyOrder)
-		place, size := ie.Place, ie.Size
+		place := Illustration{Place: ie.Place}.EffPlace()
+		if ie.Place != "" && !slices.Contains(IllustrationPlaces, ie.Place) && !slices.Contains(illustrationLegacyPlaces, ie.Place) {
+			return fmt.Errorf("illustration %d : emplacement %q inconnu", i+1, ie.Place)
+		}
 		if place == "auto" {
 			place = ""
 		}
-		if size == "l" {
-			size = ""
-		}
-		if place != "" && !slices.Contains(IllustrationPlaces, place) {
-			return fmt.Errorf("illustration %d : emplacement %q inconnu", i+1, place)
-		}
-		if size != "" && !slices.Contains(IllustrationSizes, size) {
-			return fmt.Errorf("illustration %d : taille %q inconnue", i+1, size)
+		w := math.Round(ie.Width)
+		if w != 0 && !(w >= IllustrationWidthMin && w <= IllustrationWidthMax) {
+			return fmt.Errorf("illustration %d : largeur %v hors de %v à %v %%", i+1, ie.Width, IllustrationWidthMin, IllustrationWidthMax)
 		}
 		setStr(n, "place", place, true, illKeyOrder)
 		setStr(n, "route", strings.TrimSpace(ie.Route), true, illKeyOrder)
-		setStr(n, "size", size, true, illKeyOrder)
-		if err := setIllScale(n, ie.Scale); err != nil {
-			return fmt.Errorf("illustration %d : %w", i+1, err)
+		if w == 0 || w == IllustrationWidthDefault {
+			mapDel(n, "width")
+		} else {
+			mapSet(n, "width", scalarNode(strconv.Itoa(int(w)), "!!int"), illKeyOrder)
 		}
-		if err := setIllOffset(n, ie.Offset); err != nil {
-			return fmt.Errorf("illustration %d : %w", i+1, err)
+		for _, k := range []string{"size", "scale", "offset"} {
+			mapDel(n, k)
 		}
 		content = append(content, n)
 	}
@@ -689,65 +686,6 @@ func applyIllustrations(root *yaml.Node, list *[]IllustrationEdit) error {
 		mapSet(root, "illustrations", cur, sectorKeyOrder)
 	}
 	cur.Content = content
-	return nil
-}
-
-// setIllScale écrit scale (2 décimales) ; 1 retire la clé, nil n'y touche pas.
-func setIllScale(n *yaml.Node, sc *float64) error {
-	if sc == nil {
-		return nil
-	}
-	v := *sc
-	if v == 0 {
-		v = 1
-	}
-	if !(v >= IllustrationScaleMin && v <= IllustrationScaleMax) {
-		return fmt.Errorf("échelle %v hors de %v à %v", v, IllustrationScaleMin, IllustrationScaleMax)
-	}
-	v = Round2(v)
-	if v == 1 {
-		mapDel(n, "scale")
-		return nil
-	}
-	if _, cur := mapGet(n, "scale"); cur != nil && cur.Kind == yaml.ScalarNode {
-		if old, err := strconv.ParseFloat(cur.Value, 64); err == nil && Round2(old) == v {
-			return nil
-		}
-	}
-	mapSet(n, "scale", scalarNode(fmtFloat(v), "!!float"), illKeyOrder)
-	return nil
-}
-
-// setIllOffset écrit offset en style flux ({x: 3.5, y: -2}, axes nuls omis, 2 décimales) ;
-// un décalage nul retire la clé, nil n'y touche pas.
-func setIllOffset(n *yaml.Node, o *IllOffset) error {
-	if o == nil {
-		return nil
-	}
-	x, y := Round2(o.X), Round2(o.Y)
-	if !(math.Abs(x) <= IllustrationOffsetMax && math.Abs(y) <= IllustrationOffsetMax) {
-		return fmt.Errorf("décalage (%v, %v) hors de ±%v mm", o.X, o.Y, IllustrationOffsetMax)
-	}
-	if x == 0 && y == 0 {
-		mapDel(n, "offset")
-		return nil
-	}
-	if _, cur := mapGet(n, "offset"); cur != nil {
-		var old IllOffset
-		if err := cur.Decode(&old); err == nil && Round2(old.X) == x && Round2(old.Y) == y {
-			return nil
-		}
-	}
-	m := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
-	for _, kv := range []struct {
-		k string
-		v float64
-	}{{"x", x}, {"y", y}} {
-		if kv.v != 0 {
-			m.Content = append(m.Content, scalarNode(kv.k, "!!str"), scalarNode(fmtFloat(kv.v), "!!float"))
-		}
-	}
-	mapSet(n, "offset", m, illKeyOrder)
 	return nil
 }
 

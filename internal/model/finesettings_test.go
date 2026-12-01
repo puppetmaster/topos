@@ -49,19 +49,18 @@ func fineIssues(topo *Topo, warning bool) string {
 	return b.String()
 }
 
-// Lecture, valeurs effectives, écriture (ordre des clés, commentaires, arrondis).
+// Lecture, valeurs effectives, écriture (ordre des clés, commentaires, migration des anciennes clés).
 func TestFineSettingsRoundTrip(t *testing.T) {
 	p, _ := writeFine(t, fineSample)
 	s, err := LoadSector(p, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if il := s.Illustrations[0]; il.EffScale() != 1 || il.EffOffset() != (IllOffset{}) || len(s.PageBreaks) != 0 {
+	if il := s.Illustrations[0]; il.EffWidth() != IllustrationWidthDefault || il.EffPlace() != "auto" || il.Legacy() || len(s.PageBreaks) != 0 {
 		t.Fatalf("défauts : %+v %v", il, s.PageBreaks)
 	}
 	e := edit(t, p)
-	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Caption: "Légende", Place: "after", Size: "m", Route: "2",
-		Scale: f64(0.456), Offset: &IllOffset{X: 3.456, Y: -2}}}
+	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Caption: "Légende", Route: "2", Width: 27.4}}
 	br := []string{"3", " 2 ", "3", ""}
 	e.PageBreaks = &br
 	if _, err := SaveSector(p, e, 0); err != nil {
@@ -69,14 +68,16 @@ func TestFineSettingsRoundTrip(t *testing.T) {
 	}
 	b, _ := os.ReadFile(p)
 	out := string(b)
-	for _, want := range []string{"# schéma", "scale: 0.46\n", "offset: {x: 3.46, y: -2.0}", `page_breaks: ["3", "2"]`} {
+	for _, want := range []string{"# schéma", "width: 27\n", `page_breaks: ["3", "2"]`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("%q absent :\n%s", want, out)
 		}
 	}
-	// ordre : size, scale, offset ; page_breaks entre name et illustrations
+	if strings.Contains(out, "place:") {
+		t.Errorf("place auto écrit :\n%s", out)
+	}
 	idx := func(k string) int { return strings.Index(out, k) }
-	for _, pair := range [][2]string{{"size: m", "scale:"}, {"scale:", "offset:"}, {"name: Fin", "page_breaks:"}, {"page_breaks:", "illustrations:"}} {
+	for _, pair := range [][2]string{{"route:", "width:"}, {"name: Fin", "page_breaks:"}, {"page_breaks:", "illustrations:"}} {
 		if idx(pair[0]) >= idx(pair[1]) {
 			t.Errorf("ordre des clés (%s avant %s) :\n%s", pair[0], pair[1], out)
 		}
@@ -85,13 +86,12 @@ func TestFineSettingsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if il := s.Illustrations[0]; il.Scale != 0.46 || il.EffOffset() != (IllOffset{X: 3.46, Y: -2}) || len(s.PageBreaks) != 2 || s.PageBreaks[0] != "3" {
+	if il := s.Illustrations[0]; il.EffWidth() != 27 || il.Route != "2" || len(s.PageBreaks) != 2 || s.PageBreaks[0] != "3" {
 		t.Fatalf("relecture : %+v %v", il, s.PageBreaks)
 	}
 	// ré-enregistrement identique : fichier inchangé
 	e = edit(t, p)
-	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Caption: "Légende", Place: "after", Size: "m", Route: "2",
-		Scale: f64(0.46), Offset: &IllOffset{X: 3.46, Y: -2}}}
+	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Caption: "Légende", Route: "2", Width: 27}}
 	e.PageBreaks = &[]string{"3", "2"}
 	if _, err := SaveSector(p, e, 0); err != nil {
 		t.Fatal(err)
@@ -99,27 +99,66 @@ func TestFineSettingsRoundTrip(t *testing.T) {
 	if b2, _ := os.ReadFile(p); string(b2) != out {
 		t.Errorf("fichier modifié sans changement :\n%s", b2)
 	}
-	// nil : ne touche pas ; 1 et {0,0} et [] retirent
+	// largeur par défaut (ou 0) et [] retirent
 	e = edit(t, p)
-	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Caption: "Légende", Place: "after", Size: "m", Route: "2"}}
-	if _, err := SaveSector(p, e, 0); err != nil {
-		t.Fatal(err)
-	}
-	if b2, _ := os.ReadFile(p); string(b2) != out {
-		t.Errorf("nil a modifié :\n%s", b2)
-	}
-	e = edit(t, p)
-	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Caption: "Légende", Place: "after", Size: "m", Route: "2",
-		Scale: f64(1.004), Offset: &IllOffset{}}}
+	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Caption: "Légende", Place: "page", Width: IllustrationWidthDefault}}
 	e.PageBreaks = &[]string{}
 	if _, err := SaveSector(p, e, 0); err != nil {
 		t.Fatal(err)
 	}
 	b, _ = os.ReadFile(p)
-	for _, bad := range []string{"scale", "offset", "page_breaks"} {
+	for _, bad := range []string{"width", "route:", "page_breaks"} {
 		if strings.Contains(string(b), bad) {
 			t.Errorf("%s non retiré :\n%s", bad, b)
 		}
+	}
+	if !strings.Contains(string(b), "place: page") {
+		t.Errorf("place page absent :\n%s", b)
+	}
+}
+
+// Anciennes clés : lues (largeur et emplacement effectifs), signalées par check, retirées à
+// l'enregistrement.
+func TestIllustrationLegacyKeys(t *testing.T) {
+	for _, c := range []struct {
+		il    Illustration
+		w     float64
+		place string
+	}{
+		{Illustration{}, 40, "auto"},
+		{Illustration{Size: "m"}, 32, "auto"},
+		{Illustration{Size: "s", Scale: 1.6}, 38, "auto"},
+		{Illustration{Scale: 1.25, Place: "after"}, 50, "auto"},
+		{Illustration{Place: "list", Scale: 0.1}, IllustrationWidthMin, "auto"},
+		{Illustration{Place: "photo"}, 40, "auto"},
+		{Illustration{Place: "full"}, 100, "page"},
+		{Illustration{Place: "none", WidthPct: 30, Size: "s"}, 30, "none"},
+	} {
+		if w, pl := c.il.EffWidth(), c.il.EffPlace(); w != c.w || pl != c.place {
+			t.Errorf("%+v : largeur %v, place %s ; voulu %v, %s", c.il, w, pl, c.w, c.place)
+		}
+	}
+	old := strings.Replace(fineSample, "    caption: Légende\n", "    caption: Légende\n    place: after\n    route: \"2\"\n    size: m\n    scale: 1.5\n    offset: { x: 3, y: -2 }\n", 1)
+	p, topo := writeFine(t, old)
+	if w := fineIssues(topo, true); !strings.Contains(w, "clés anciennes") || !strings.Contains(w, "width 48") {
+		t.Errorf("avertissement de migration absent : %s", w)
+	}
+	if e := fineIssues(topo, false); e != "" {
+		t.Errorf("anciennes clés en erreur : %s", e)
+	}
+	e := edit(t, p)
+	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Caption: "Légende", Place: "after", Route: "2", Width: 48}}
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	for _, bad := range []string{"place:", "size:", "scale:", "offset:"} {
+		if strings.Contains(string(b), bad) {
+			t.Errorf("%s non retiré :\n%s", bad, b)
+		}
+	}
+	if !strings.Contains(string(b), "width: 48") || !strings.Contains(string(b), "# schéma") {
+		t.Errorf("migration :\n%s", b)
 	}
 }
 
@@ -128,10 +167,9 @@ func TestFineSettingsSaveRejectsOutOfRange(t *testing.T) {
 	p, _ := writeFine(t, fineSample)
 	before, _ := os.ReadFile(p)
 	for _, il := range []IllustrationEdit{
-		{Orig: 0, File: "../a.png", Scale: f64(0.1)},
-		{Orig: 0, File: "../a.png", Scale: f64(1.7)},
-		{Orig: 0, File: "../a.png", Offset: &IllOffset{X: 41}},
-		{Orig: 0, File: "../a.png", Offset: &IllOffset{Y: -40.5}},
+		{Orig: 0, File: "../a.png", Width: 9},
+		{Orig: 0, File: "../a.png", Width: 101},
+		{Orig: 0, File: "../a.png", Place: "ailleurs"},
 	} {
 		e := edit(t, p)
 		e.Illustrations = &[]IllustrationEdit{il}
@@ -143,28 +181,28 @@ func TestFineSettingsSaveRejectsOutOfRange(t *testing.T) {
 		t.Error("fichier modifié malgré les erreurs")
 	}
 	// bornes incluses
-	e := edit(t, p)
-	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Scale: f64(1.6), Offset: &IllOffset{X: 40, Y: -40}}}
-	if _, err := SaveSector(p, e, 0); err != nil {
-		t.Errorf("bornes refusées : %v", err)
+	for _, w := range []float64{IllustrationWidthMin, IllustrationWidthMax} {
+		e := edit(t, p)
+		e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Width: w}}
+		if _, err := SaveSector(p, e, 0); err != nil {
+			t.Errorf("borne %v refusée : %v", w, err)
+		}
 	}
 }
 
-// Check : échelle et décalage hors bornes en erreur ; voie d'ancrage disparue, saut de page
-// sur une voie inconnue ou en double en avertissement.
+// Check : largeur hors bornes en erreur ; voie d'ancrage disparue, saut de page sur une voie
+// inconnue ou en double en avertissement.
 func TestCheckFineSettings(t *testing.T) {
 	_, topo := writeFine(t, fineSample)
-	if e, w := fineIssues(topo, false), fineIssues(topo, true); strings.Contains(e+w, "scale") || strings.Contains(e+w, "page_breaks") {
+	if e, w := fineIssues(topo, false), fineIssues(topo, true); strings.Contains(e+w, "width") || strings.Contains(e+w, "page_breaks") {
 		t.Fatalf("secteur sain signalé : %s %s", e, w)
 	}
 	bad := strings.Replace(fineSample, "name: Fin\n", "name: Fin\npage_breaks: [\"2\", \"2\", \"9\"]\n", 1)
-	bad = strings.Replace(bad, "    caption: Légende\n", "    caption: Légende\n    route: \"7\"\n    scale: 3\n    offset: { x: 50, y: 0 }\n", 1)
+	bad = strings.Replace(bad, "    caption: Légende\n", "    caption: Légende\n    route: \"7\"\n    width: 120\n", 1)
 	_, topo = writeFine(t, bad)
 	errs, warns := fineIssues(topo, false), fineIssues(topo, true)
-	for _, want := range []string{"scale 3", "offset (50, 0)"} {
-		if !strings.Contains(errs, want) {
-			t.Errorf("erreur %q absente : %s", want, errs)
-		}
+	if !strings.Contains(errs, "width 120") {
+		t.Errorf("erreur width absente : %s", errs)
 	}
 	for _, want := range []string{`route "7"`, `voie "2" en double`, `voie "9"`} {
 		if !strings.Contains(warns, want) {

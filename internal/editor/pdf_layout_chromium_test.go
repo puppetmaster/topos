@@ -47,7 +47,7 @@ func TestPDFLayoutChromium(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	extra := "pdf_layout: split\nillustrations:\n  - { file: ../images/pilier-vigie.jpg, caption: Schéma, place: list, size: s, scale: 0.5 }\n"
+	extra := "pdf_layout: split\nillustrations:\n  - { file: ../images/pilier-vigie.jpg, caption: Schéma, width: 30 }\n"
 	if err := os.WriteFile(sector, append([]byte(extra), b...), 0o644); err != nil {
 		t.Fatal(err)
 	}

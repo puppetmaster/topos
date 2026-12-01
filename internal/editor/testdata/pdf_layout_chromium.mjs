@@ -2,7 +2,7 @@
 // Lancé par TestPDFLayoutChromium (pdf_layout_chromium_test.go) ; à la main :
 //   BASE=http://127.0.0.1:8080 CHROMIUM=chromium TOPO_DIR=<copie de examples/demo, avec une illustration> WORK=<dossier vide> node pdf_layout_chromium.mjs
 // Ouvre « Mise en page PDF… » sur le secteur mur-echauffement (une illustration, six voies), dépose l'illustration « après la voie 2 »
-// (glisser à la souris), vérifie le YAML (place, route) et le nouveau cadre, puis : décalage fin (Maj), échelle (poignée),
+// (glisser à la souris), vérifie le YAML (route) et le nouveau cadre, puis : largeur (flèches, poignée),
 // double-clic, saut de page « couper ici », flèches, annuler. Si SHOTS est défini : captures PNG dans ce dossier.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -99,33 +99,21 @@ try {
   await shot(P, '2-glisser');
   await P.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: target[0], y: target[1] - 2, button: 'left', buttons: 0, clickCount: 1 });
   await sleep(300); await loaded(); await sleep(300);
-  let y = readYaml();
-  ok('dépôt après la voie 2 : place after, route "2"', /place: after/.test(y) && /route: ["']?2["']?[,}\s]/.test(y) && !/offset/.test(y.replace(/offset:\s*\{\s*x: 0,\s*y: 0\s*\}/, '')), y.slice(0, 500));
+  const y = readYaml();
+  ok('dépôt après la voie 2 : route "2", sans place ni anciennes clés', !/place:/.test(y) && /route: ["']?2["']?[,}\s]/.test(y) && !/offset|scale|size:/.test(y), y.slice(0, 500));
   const b1 = await box();
   const r2 = await P.ev(`(()=>{const b=document.querySelector('.pbroute[data-route="2"]').getBoundingClientRect(); return [b.x,b.y,b.width,b.height];})()`);
   ok('nouveau cadre : sous la voie 2, dans sa colonne', b1[1] >= r2[1] + r2[3] - 4 && b1[0] >= r2[0] - 4 && b1[0] + b1[2] <= r2[0] + r2[2] + 4, JSON.stringify({ b0, b1, r2 }));
   ok('sélection gardée après rechargement', await P.ev(`!!document.querySelector('.pbill.sel')`));
   await shot(P, '3-apres-la-voie-2');
 
-  // décalage fin : Maj + glisser de 8 px
-  const [cx, cy] = await P.ev(`(()=>{const b=document.querySelector('.pbill').getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2];})()`);
-  const SHIFT = 8;
-  await P.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cx, y: cy, modifiers: SHIFT });
-  await P.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: cx, y: cy, button: 'left', buttons: 1, clickCount: 1, modifiers: SHIFT });
-  for (let i = 1; i <= 6; i++) { await P.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: cx + 4 * i, y: cy, button: 'left', buttons: 1, modifiers: SHIFT }); await sleep(20); }
-  await P.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: cx + 24, y: cy, button: 'left', buttons: 0, clickCount: 1, modifiers: SHIFT });
-  await sleep(300); await loaded(); await sleep(300);
-  y = readYaml();
-  const ox = +((/offset:\s*\{\s*x:\s*(-?[0-9.]+)/.exec(y) || [])[1] || 0);
-  ok('Maj + glisser : décalage fin x > 0, place inchangée', ox > 0 && ox <= 40 && ox * 2 === Math.round(ox * 2) && /place: after/.test(y) && /route: ["']?2/.test(y), y.slice(0, 500));
-
-  // flèches : +1 mm
+  // flèches : largeur −5 % (30 -> 25)
+  const wOf = () => +((/width:\s*([0-9]+)/.exec(readYaml()) || [])[1] || 40);
   await P.ev(`document.querySelector('.pbill').focus()`);
-  await P.press('ArrowRight', 0, 'ArrowRight'); await sleep(200); await loaded(); await sleep(300);
-  const ox2 = +((/offset:\s*\{\s*x:\s*(-?[0-9.]+)/.exec(readYaml()) || [])[1] || 0);
-  ok('flèche droite : +1 mm', Math.abs(ox2 - ox - 1) < 0.01, ox + ' -> ' + ox2);
+  await P.press('ArrowLeft', 0, 'ArrowLeft'); await sleep(200); await loaded(); await sleep(300);
+  ok('flèche gauche : largeur 25 %', wOf() === 25, String(wOf()));
 
-  // poignée de coin : échelle
+  // poignée de coin : largeur réduite
   const hd = await P.ev(`(()=>{const h=document.querySelector('.pbill.sel .pbh-se'); h.scrollIntoView({block:'center'}); const b=h.getBoundingClientRect(); const f=document.querySelector('.pbill').getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2,f.x+f.width/2,f.y+f.height/2];})()`);
   await P.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: hd[0], y: hd[1] });
   await P.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: hd[0], y: hd[1], button: 'left', buttons: 1, clickCount: 1 });
@@ -133,8 +121,11 @@ try {
   for (let i = 1; i <= 6; i++) { await P.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: hd[2] + dx * (1 - 0.1 * i), y: hd[3] + dy * (1 - 0.1 * i), button: 'left', buttons: 1 }); await sleep(20); }
   await P.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: hd[2] + dx * 0.4, y: hd[3] + dy * 0.4, button: 'left', buttons: 0, clickCount: 1 });
   await sleep(300); await loaded(); await sleep(300);
-  const sc = +((/scale:\s*([0-9.]+)/.exec(readYaml()) || [])[1] || 1);
-  ok('poignée de coin : échelle réduite (0,25 à 0,5), au pas de 0,05', sc < 0.5 && sc >= 0.25 && Math.abs(sc * 20 - Math.round(sc * 20)) < 1e-6, String(sc));
+  ok('poignée de coin : largeur réduite (10 à 20 %)', wOf() >= 10 && wOf() <= 20, String(wOf()));
+  ok('barre : curseur de largeur à jour', await P.ev(`document.querySelector('.f-pb-width')?.value`) === String(wOf()));
+  // annuler : la largeur d'avant la poignée revient
+  await P.click('.f-pb-undo'); await sleep(300); await loaded(); await sleep(300);
+  ok('Annuler : largeur 25 % rétablie', wOf() === 25, String(wOf()));
 
   // saut de page : « couper ici » avant la voie 4
   await P.ev(`document.querySelector('.pbroute[data-route="4"]').scrollIntoView({block:'center'})`);
@@ -150,20 +141,9 @@ try {
   await sleep(300); await loaded(); await sleep(300);
   ok('« retirer la coupure » : page_breaks vidé', !/page_breaks/.test(readYaml()));
 
-  // double-clic : échelle 1, décalage 0
-  await P.ev(`document.querySelector('.pbill').scrollIntoView({block:'center'})`);
-  const [dx2, dy2] = await P.ev(`(()=>{const b=document.querySelector('.pbill').getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2];})()`);
-  await P.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: dx2, y: dy2 });
-  for (const n of [1, 2]) { await P.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: dx2, y: dy2, button: 'left', buttons: 1, clickCount: n }); await P.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: dx2, y: dy2, button: 'left', buttons: 0, clickCount: n }); }
-  await sleep(300); await loaded(); await sleep(300);
-  y = readYaml();
-  ok('double-clic : échelle 1 et décalage 0', !/scale:/.test(y) || /scale: 1\s*$/m.test(y), y.slice(0, 500));
-  ok('double-clic : décalage retiré', !/offset:\s*\{\s*x:\s*[1-9]/.test(y) && !/offset:[\s\S]*x: [1-9]/.test(y.split('illustrations:')[1].split('routes:')[0]));
-
-  // annuler : retour à l'état d'avant (décalage / échelle rétablis), puis le bouton « Hors du PDF »
-  await P.click('.f-pb-undo'); await sleep(300); await loaded(); await sleep(300);
-  ok('Annuler : le double-clic est défait', /offset|scale/.test(readYaml().split('illustrations:')[1].split('routes:')[0]));
-  await P.click('.f-pb-none'); await sleep(300); await P.waitFor(`!!document.querySelector('.pbpage') && !document.querySelector('.pbpages.loading') && !document.querySelector('.pbill')`, 90000); await sleep(300);
+  // « Hors du PDF » par la liste de la barre
+  await P.ev(`(()=>{const s=document.querySelector('.f-pb-where-sel'); s.value='none'; s.dispatchEvent(new Event('change'));})()`);
+  await sleep(300); await P.waitFor(`!!document.querySelector('.pbpage') && !document.querySelector('.pbpages.loading') && !document.querySelector('.pbill')`, 90000); await sleep(300);
   ok('« Hors du PDF » : place none, illustration dans le plateau', /place: none/.test(readYaml()) && await P.ev(`document.querySelectorAll('.pbchip').length===1 && document.querySelectorAll('.pbill').length===0`));
   await P.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await P.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });

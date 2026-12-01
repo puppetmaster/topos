@@ -82,32 +82,31 @@ function renderIllPanel() {
       oninput: ev => field(() => { il.caption = ev.target.value; }) }),
     h('input', { type: 'text', class: 'f-ill-credit', placeholder: 'Crédit', maxlength: 200, 'aria-label': 'Crédit de l\'illustration ' + (i + 1), value: il.credit,
       oninput: ev => field(() => { il.credit = ev.target.value; }) }),
-    // emplacement et taille dans le PDF (voir model.IllustrationPlaces) ; « dans la liste » : après une voie (route)
+    // PDF : deux réglages (voir model.IllustrationPlaces) : emplacement (dans le fil de la liste, après une voie
+    // ou non ; page à part ; absente) et largeur voulue ; le gabarit choisit la disposition qui tient
     h('div', { class: 'illpdf' },
-      h('label', null, 'PDF ', illSelect(il.route ? 'route' : (il.place || 'auto'), ILL_PLACES, 'Emplacement dans le PDF de l\'illustration ' + (i + 1), v => {
-        if (v === 'route') { il.route = il.route || (S.routes[0] ? S.routes[0].num : ''); il.place = 'auto'; } else { il.route = ''; il.place = v; }
-        renderIllPanel();
-      })),
-      il.route ? h('label', null, 'après la voie ', illSelect(il.route, S.routes.map(r => [r.num, r.num + (r.name ? ' – ' + r.name : '')]), 'Voie après laquelle placer l\'illustration ' + (i + 1), v => { il.route = v; })) : null,
-      h('label', null, 'taille ', illSelect(il.size || 'l', ILL_SIZES, 'Taille dans le PDF de l\'illustration ' + (i + 1), v => { il.size = v; })),
-      // réglages fins : facteur sur la taille, décalage en mm dans l'emplacement (bornés au rendu)
-      h('label', null, 'échelle ', illNum(il.scale, 0.25, 1.6, 0.05, 'f-ill-scale', 'Échelle de l\'illustration ' + (i + 1) + ' (0,25 à 1,6)', v => { il.scale = clampNum(v, 0.25, 1.6, 1); })),
-      h('label', null, 'décalage x ', illNum(il.ox, -40, 40, 0.5, 'f-ill-ox', 'Décalage horizontal de l\'illustration ' + (i + 1) + ' en mm', v => { il.ox = clampNum(v, -40, 40, 0); }), ' mm'),
-      h('label', null, 'y ', illNum(il.oy, -40, 40, 0.5, 'f-ill-oy', 'Décalage vertical de l\'illustration ' + (i + 1) + ' en mm', v => { il.oy = clampNum(v, -40, 40, 0); }), ' mm'))));
+      h('label', null, 'PDF ', illSelect(il.place, ILL_PLACES, 'Emplacement dans le PDF de l\'illustration ' + (i + 1), v => { il.place = v; renderIllPanel(); })),
+      il.place === 'auto' ? h('label', null, 'après la voie ', illSelect(il.route, [['', '—']].concat(S.routes.map(r => [r.num, r.num + (r.name ? ' – ' + r.name : '')])),
+        'Voie après laquelle placer l\'illustration ' + (i + 1), v => { il.route = v; })) : null,
+      il.place === 'auto' ? illWidth(il, i) : null)));
   el.illBody.replaceChildren(...items,
     ...(n ? [] : [h('p', { class: 'note' }, 'Aucune illustration. Elles comblent les espaces libres du PDF et s\'affichent sous les voies sur la page web.')]),
     h('div', { class: 'actions' }, h('button', { class: 'btn sm', id: 'f-ill-add', onclick: () => el.illFile.click() }, '+ Illustration')));
 }
 
-const ILL_PLACES = [['auto', 'automatique'], ['list', 'à côté de la liste'], ['route', 'dans la liste, après une voie'], ['after', 'à la suite de la liste'], ['page', 'page d\'illustrations'], ['full', 'pleine page'], ['none', 'pas dans le PDF']];
-const ILL_SIZES = [['l', 'grande'], ['m', 'moyenne'], ['s', 'petite']];
+const ILL_PLACES = [['auto', 'avec la liste'], ['page', 'page à part'], ['none', 'pas dans le PDF']];
 function illSelect(cur, opts, label, set) {
   return h('select', { 'aria-label': label, onchange: ev => { S.typing = false; field(() => set(ev.target.value)); S.typing = false; } },
     ...opts.map(([v, t]) => h('option', { value: v, selected: v === cur }, t)));
 }
 
-function illNum(cur, min, max, step, cls, label, set) {
-  return h('input', { type: 'number', class: cls, min, max, step, value: cur, 'aria-label': label, oninput: ev => field(() => set(ev.target.value)) });
+// largeur voulue (% de la largeur utile de la page) : curseur et valeur affichée
+function illWidth(il, i) {
+  const out = h('output', { class: 'f-ill-wv' }, il.width + ' %');
+  return h('label', { class: 'f-ill-wl' }, 'largeur ',
+    h('input', { type: 'range', class: 'f-ill-width', min: ILL_W_MIN, max: ILL_W_MAX, step: 1, value: il.width,
+      'aria-label': 'Largeur dans le PDF de l\'illustration ' + (i + 1) + ', en % de la page',
+      oninput: ev => { out.textContent = ev.target.value + ' %'; field(() => { il.width = clampNum(ev.target.value, ILL_W_MIN, ILL_W_MAX, ILL_W_DEF); }); } }), out);
 }
 
 function moveIll(i, d) { moveIllTo(i, i + d); }
@@ -131,7 +130,7 @@ async function uploadIllustration(ev) {
     toast('Envoi de ' + f.name + '…');
     const res = await api(API + '/photo', { method: 'POST', body: fd });
     pushHistory();
-    S.illustrations.push({ iid: uid++, file: res.file, caption: '', credit: '', place: 'auto', size: 'l', route: '', scale: 1, ox: 0, oy: 0, url: res.url, w: res.w, h: res.h });
+    S.illustrations.push({ iid: uid++, file: res.file, caption: '', credit: '', place: 'auto', route: '', width: res.width || ILL_W_DEF, url: res.url, w: res.w, h: res.h });
     renderIllPanel(); updateStatus();
     toast('Illustration ajoutée');
   });
