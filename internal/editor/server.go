@@ -73,6 +73,11 @@ type Options struct {
 	// RequireToken exige le jeton d'accès même en écoute loopback (application de
 	// bureau : aucun autre programme de la machine ne doit écrire par l'éditeur).
 	RequireToken bool
+	// Authorizer : mode hébergé, décision par route (voir authz.go) ; nil : le jeton
+	// d'accès protège tout (topo serve, application de bureau).
+	Authorizer Authorizer
+	// Hosted : mode hébergé, origines publiques de l'éditeur et de l'aperçu (Start).
+	Hosted *Hosted
 	// OpenURL ouvre une adresse dans le navigateur du système (application de
 	// bureau : la fenêtre n'a pas d'onglets ; voir desktop_api.go). Nil : route absente.
 	OpenURL func(url string) error
@@ -102,7 +107,12 @@ type Server struct {
 	// lastSoft : dernier changement de fichier signalé (voir markDirtySoft)
 	lastSoft time.Time
 	trigger  chan struct{}
-	done     chan struct{}
+	done      chan struct{}
+	closeOnce sync.Once
+	// patterns : routes enregistrées (contrôle de leur classement, tests)
+	patterns   []string
+	patternsMu sync.Mutex
+	stop      context.CancelFunc // Start : arrêt des tâches de fond
 	wg       sync.WaitGroup
 
 	subMu sync.Mutex
@@ -330,7 +340,7 @@ func Serve(ctx context.Context, opts Options) error {
 	case <-runCtx.Done():
 	}
 	cancelRun()
-	close(s.done)
+	s.closeOnce.Do(func() { close(s.done) })
 	sh, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(sh); err != nil {
@@ -470,7 +480,8 @@ func hostsFor(listen string, extra ...string) (map[string]bool, string) {
 // topo autonome). <topo> est l'identifiant d'un topo, ou « _<site> » pour l'aperçu
 // provisoire d'un site qu'aucun topo n'utilise.
 func (s *Server) Handler() http.Handler {
-	mux := http.NewServeMux()
+	m := http.NewServeMux()
+	mux := routes{s, m}
 	web, _ := fs.Sub(webFS, "web")
 	mux.HandleFunc("GET /_edit/belays.svg", handleBelaySprite)
 	mux.HandleFunc("GET /_edit/pictos.svg", handlePictoSprite)
@@ -575,7 +586,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /media/site/{site}/{path...}", s.handleMediaSite)
 	mux.HandleFunc("GET /media/topo/{topo}/{path...}", s.handleMediaTopo)
 	mux.HandleFunc("GET /media/{path...}", s.handleMedia)
-	return s.guard(mux, s.allowedHosts, s.editorPort)
+	return s.guard(m, s.allowedHosts, s.editorPort, false)
 }
 
 // PreviewHandler renvoie le routeur de l'aperçu : les pages web des topos (avec le
@@ -587,7 +598,8 @@ func (s *Server) Handler() http.Handler {
 // requêtes est refusé par l'éditeur, et ses lectures sont bloquées par le navigateur
 // faute d'en-têtes CORS).
 func (s *Server) PreviewHandler() http.Handler {
-	mux := http.NewServeMux()
+	m := http.NewServeMux()
+	mux := routes{s, m}
 	mux.HandleFunc("GET /_events", s.handleEvents)
 	mux.HandleFunc("GET /_reload.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
@@ -615,7 +627,7 @@ func (s *Server) PreviewHandler() http.Handler {
 		mux.HandleFunc("GET /{topo}/topo.pdf", s.handlePDF)
 	}
 	mux.HandleFunc("GET /", s.handleSite)
-	return s.guard(mux, s.previewHosts, s.previewPort)
+	return s.guard(m, s.previewHosts, s.previewPort, true)
 }
 
 // handleBelaySprite sert les symboles de relais (internal/belay), les mêmes que
@@ -667,7 +679,7 @@ func jsonOnly(h http.HandlerFunc) http.HandlerFunc {
 
 // guard applique, dans l'ordre : en-têtes de sécurité, contrôle de Host (toujours),
 // jeton d'accès (écoute non-loopback), puis contrôle d'origine des requêtes d'écriture.
-func (s *Server) guard(next http.Handler, hosts map[string]bool, port string) http.Handler {
+func (s *Server) guard(next http.Handler, hosts map[string]bool, port string, preview bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -685,7 +697,7 @@ func (s *Server) guard(next http.Handler, hosts map[string]bool, port string) ht
 			// Origin doit valoir exactement schéma + hôte + port du serveur ; sans
 			// Origin, seul Sec-Fetch-Site: same-origin est accepté.
 			if o := r.Header.Get("Origin"); o != "" {
-				if o != "http://"+r.Host {
+				if o != s.expectedOrigin(r, preview) {
 					http.Error(w, "origine non autorisée", http.StatusForbidden)
 					return
 				}
