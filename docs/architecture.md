@@ -33,6 +33,7 @@ depuis le navigateur. Aucune base de données : les fichiers sont la source de v
 | `internal/geom` | géométrie pure : lissage Catmull-Rom, Bézier, simplification, décalages |
 | `internal/theme` | chargement d'un thème (embarqué ou dossier du topo), couleurs, polices, palettes |
 | `internal/imgproc` | redimensionnement avec cache durable, limites mémoire |
+| `internal/store` | stockage des documents texte d'un espace (chemin logique + version) ; `store/fsstore` : le dossier sur disque (écriture atomique, `.bak`, date de modification = version), utilisé par les écritures de `model` ; `store/storetest` : tests de conformité de toute implémentation. Préparation du mode hébergé ([hebergement.md](hebergement.md)) |
 | `internal/safefs` | toutes les opérations de fichiers sûres : écriture atomique, confinement, refus des liens |
 | `internal/grade`, `belay`, `picto`, `qr`, `mdtypst`, `urlpolicy` | cotations, types de relais, pictogrammes, codes QR, Markdown → Typst, liens autorisés |
 | `themes/default` | thème embarqué : `typst/topo.typ` (gabarit PDF), `web/` (gabarits, CSS, JS du site), polices |
