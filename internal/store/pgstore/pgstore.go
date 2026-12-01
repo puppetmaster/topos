@@ -245,6 +245,22 @@ func (s *Store) Write(ctx context.Context, p string, data []byte, base store.Ver
 			out = ver(oldV)
 			return nil
 		}
+		// quota de l'espace : taille totale des documents après l'écriture
+		var used, quota int64
+		if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT sum(size) FROM documents WHERE workspace_id = $1), 0), quota_bytes
+			FROM workspaces WHERE id = $1`, s.ws).Scan(&used, &quota); err != nil {
+			return err
+		}
+		var oldSize int64
+		if exists {
+			oldSize = int64(len(old))
+			if oldKey != nil {
+				_ = tx.QueryRow(ctx, `SELECT size FROM documents WHERE workspace_id = $1 AND path = $2`, s.ws, p).Scan(&oldSize)
+			}
+		}
+		if grow := int64(len(data)) - oldSize; grow > 0 && used+grow > quota {
+			return store.ErrQuota
+		}
 		n := next(oldV)
 		var stored []byte
 		if key == nil {
@@ -253,10 +269,16 @@ func (s *Store) Write(ctx context.Context, p string, data []byte, base store.Ver
 				stored = []byte{}
 			}
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO documents (workspace_id, path, version, data, blob_key, size, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, now())
-			ON CONFLICT (workspace_id, path) DO UPDATE SET version = $3, data = $4, blob_key = $5, size = $6, updated_at = now()`,
-			s.ws, p, n, stored, key, len(data)); err != nil {
+		meta := []byte("{}")
+		if key == nil {
+			if m := metaOf(p, data); m != nil {
+				meta = m
+			}
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO documents (workspace_id, path, version, data, blob_key, size, meta, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+			ON CONFLICT (workspace_id, path) DO UPDATE SET version = $3, data = $4, blob_key = $5, size = $6, meta = $7, updated_at = now()`,
+			s.ws, p, n, stored, key, len(data), meta); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO revisions (workspace_id, path, version, data, blob_key) VALUES ($1, $2, $3, $4, $5)
@@ -533,3 +555,19 @@ func (b *Blobs) Delete(ctx context.Context, key string) error {
 }
 
 var _ blob.Store = (*Blobs)(nil)
+
+// Usage : place occupée et quota d'un espace (octets).
+func Usage(ctx context.Context, pool *pgxpool.Pool, wsID string) (used, quota int64, err error) {
+	err = pool.QueryRow(ctx, `SELECT coalesce((SELECT sum(size) FROM documents WHERE workspace_id = $1), 0), quota_bytes
+		FROM workspaces WHERE id = $1`, wsID).Scan(&used, &quota)
+	return used, quota, err
+}
+
+// SetQuota change le quota d'un espace (octets).
+func SetQuota(ctx context.Context, pool *pgxpool.Pool, slug string, quota int64) error {
+	ct, err := pool.Exec(ctx, `UPDATE workspaces SET quota_bytes = $2 WHERE slug = $1`, slug, quota)
+	if err == nil && ct.RowsAffected() == 0 {
+		return ErrNoWorkspace
+	}
+	return err
+}

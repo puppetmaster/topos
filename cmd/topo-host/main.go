@@ -106,6 +106,9 @@ func run(args []string) error {
 		if err := hosting.MigrateJobs(ctx, hosting.Config{Pool: pool}); err != nil {
 			return fmt.Errorf("file de tâches : %w", err)
 		}
+		if _, err := pgstore.Reindex(ctx, pool); err != nil {
+			return fmt.Errorf("résumés des documents : %w", err)
+		}
 		fmt.Println("schéma à jour")
 		return nil
 	case "create":

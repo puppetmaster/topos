@@ -23,6 +23,7 @@ import (
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
+	"github.com/puppetmaster/topos/internal/store"
 	"github.com/puppetmaster/topos/internal/store/mount"
 	"github.com/puppetmaster/topos/internal/theme"
 )
@@ -210,6 +211,8 @@ func apiWriteError(w http.ResponseWriter, err error, conflictMsg string) {
 	switch {
 	case errors.Is(err, model.ErrConflict):
 		apiError(w, 409, "%v : %s", err, conflictMsg)
+	case errors.Is(err, store.ErrQuota):
+		apiError(w, http.StatusInsufficientStorage, "%v", store.ErrQuota)
 	case errors.As(err, &invalid):
 		apiError(w, 400, "%v", err)
 	default:
@@ -1072,7 +1075,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := mount.WriteFile(root, dstRel, data, 0o644); err != nil {
 		_ = mount.Remove(root, dstRel) // le nom réservé n'a plus d'objet
-		apiError(w, 500, "%v", err)
+		apiWriteError(w, err, "")
 		return
 	}
 	dst := filepath.Join(imgBase, filepath.FromSlash(dstRel))
