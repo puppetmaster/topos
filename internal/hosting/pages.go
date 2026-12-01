@@ -201,8 +201,6 @@ func (h *Host) accounts(w http.ResponseWriter, r *http.Request) {
 		h.search(w, r)
 	case "/admin", "/admin/espace", "/admin/quota", "/admin/compte":
 		h.admin(w, r)
-	case "/sante":
-		h.health(w, r)
 	case "/metrics":
 		h.metrics(w, r)
 	case "/deconnexion":
@@ -221,13 +219,6 @@ func (h *Host) accounts(w http.ResponseWriter, r *http.Request) {
 		h.reset(w, r)
 	case "/mot-de-passe-oublie":
 		h.forgot(w, r)
-	case "/tls/permis":
-		// Caddy, avant de demander un certificat (on_demand_tls ask) : 200 = autorisé
-		if h.tlsAllowed(r.Context(), r.URL.Query().Get("domain")) {
-			w.WriteHeader(http.StatusOK)
-		} else {
-			http.Error(w, "domaine inconnu", http.StatusNotFound)
-		}
 	default:
 		if h.sites == nil {
 			h.servePublishedPath(w, r) // /<espace>/<topo>/… : sites publiés

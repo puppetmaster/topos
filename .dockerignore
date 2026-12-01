@@ -1,0 +1,16 @@
+# Contexte des images : le code et ce qu'il embarque, rien d'autre.
+.git
+.github
+.task
+.claude
+bin
+dist
+build
+**/build
+node_modules
+tools/js/node_modules
+desktop
+misc
+coverage.*
+topo-bin
+*.bak
