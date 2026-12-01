@@ -24,7 +24,7 @@ var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 	"pubstate": func(s string) string {
 		return map[string]string{"queued": "en attente", "running": "en cours", "done": "publié", "error": "échec"}[s]
 	},
-	"mo":    func(n int64) string { return strconv.FormatFloat(float64(n)/(1<<20), 'f', 1, 64) },
+	"mo": func(n int64) string { return strconv.FormatFloat(float64(n)/(1<<20), 'f', 1, 64) },
 	"kind": func(k string) string {
 		return map[string]string{"topo": "topo", "site": "site", "sector": "secteur"}[k]
 	},

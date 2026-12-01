@@ -39,7 +39,9 @@ func setup(t *testing.T) (*auth.Service, *pgxpool.Pool, string) {
 	return auth.New(p), p, slug
 }
 
-func mail(tag string) string { return fmt.Sprintf("%s-%d-%d@exemple.org", tag, time.Now().UnixNano(), seq.Add(1)) }
+func mail(tag string) string {
+	return fmt.Sprintf("%s-%d-%d@exemple.org", tag, time.Now().UnixNano(), seq.Add(1))
+}
 
 func TestAccountLifecycle(t *testing.T) {
 	s, _, slug := setup(t)
