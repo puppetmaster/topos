@@ -188,7 +188,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if isLoopback(r.Host) && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 			// http://localhost:8080 en développement : vers l'adresse du service
-			http.Redirect(w, r, h.origin("")+r.URL.RequestURI(), http.StatusFound)
+			http.Redirect(w, r, h.origin("")+r.URL.RequestURI(), http.StatusFound) //nolint:gosec // G710 : origine fixe (TOPO_HOST_URL), seul le chemin vient de la requête
 			return
 		}
 		http.Error(w, "hôte inconnu", http.StatusNotFound)
