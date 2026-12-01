@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/puppetmaster/topos/internal/auth"
@@ -54,6 +55,8 @@ Usage :
                                             donne un rôle (owner, admin, editor, viewer) à un compte existant
   topo-host invite <espace> <adresse> <rôle> [--topo t | --site s]
                                             invitation (lien à usage unique, 7 jours)
+  topo-host backup <dossier>                copie de chaque espace en dossier (<dossier>/<espace>/, ouvrable par
+                                            topo serve) ; la base entière se sauvegarde avec pg_dump
   topo-host version
 
 Configuration (variables d'environnement) :
@@ -66,6 +69,7 @@ Configuration (variables d'environnement) :
                         défaut : http://topos.localhost:8080 (essai local)
   TOPO_HOST_SITES_URL   adresse des sites publiés (https://sites.topos.example) ; absente : les sites sont
                         servis sur TOPO_HOST_URL/<espace>/<topo>/, dans un bac à sable (sans mode hors ligne)
+  TOPO_HOST_METRICS_TOKEN  jeton de /metrics (Authorization: Bearer …) ; absent : métriques désactivées
   TOPO_HOST_SMTP        envoi d'e-mails (smtp://utilisateur:motdepasse@hôte:587 ou smtps://…:465) ;
                         absent : les liens d'invitation s'affichent pour être transmis à la main
   TOPO_HOST_MAIL_FROM   expéditeur (« Topo <topo@exemple.org> »)
@@ -132,6 +136,11 @@ func run(args []string) error {
 		return cmdServe(ctx, pool, args[1:], false)
 	case "domain":
 		return cmdDomain(ctx, pool, args[1:])
+	case "backup":
+		if len(args) != 2 {
+			return errors.New("usage : topo-host backup <dossier>")
+		}
+		return cmdBackup(ctx, pool, args[1])
 	case "user":
 		return cmdUser(ctx, pool, args[1:])
 	case "member", "invite":
@@ -265,7 +274,7 @@ func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string, web bool) 
 	}
 	logf := func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) }
 	h, err := hosting.New(ctx, hosting.Config{Pool: pool, Blobs: bs, BaseURL: publicURL(), SitesURL: os.Getenv("TOPO_HOST_SITES_URL"),
-		CacheDir: *cache, Mailer: mailer, Version: version, Logf: logf})
+		CacheDir: *cache, Mailer: mailer, Version: version, Logf: logf, MetricsToken: os.Getenv("TOPO_HOST_METRICS_TOKEN")})
 	if err != nil {
 		return err
 	}
@@ -411,4 +420,47 @@ func cmdDomain(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 		return h.RemoveDomain(ctx, args[1]) //nolint:gosec // G602
 	}
 	return errors.New("usage : topo-host domain add <domaine> <espace> <topo> | domain remove <domaine>")
+}
+
+// cmdBackup : chaque espace écrit dans <dossier>/<espace>/ (dossier neuf ou vide).
+func cmdBackup(ctx context.Context, pool *pgxpool.Pool, dir string) error {
+	if es, err := os.ReadDir(dir); err == nil && len(es) > 0 {
+		return fmt.Errorf("%s n'est pas vide : rien n'est écrasé", dir)
+	}
+	rows, err := pool.Query(ctx, `SELECT slug FROM workspaces ORDER BY slug`)
+	if err != nil {
+		return err
+	}
+	slugs, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	total, failed := 0, 0
+	for _, slug := range slugs {
+		n, err := backupOne(ctx, pool, slug, filepath.Join(dir, slug))
+		if err != nil { // un espace abîmé n'empêche pas de sauver les autres
+			fmt.Fprintf(os.Stderr, "%s : ÉCHEC : %v\n", slug, err)
+			failed++
+			continue
+		}
+		fmt.Printf("%s : %d fichiers\n", slug, n)
+		total += n
+	}
+	fmt.Printf("%d espaces, %d fichiers dans %s\n", len(slugs)-failed, total, dir)
+	if failed > 0 {
+		return fmt.Errorf("%d espace(s) non sauvegardé(s)", failed)
+	}
+	return nil
+}
+
+func backupOne(ctx context.Context, pool *pgxpool.Pool, slug, dir string) (int, error) {
+	st, err := open(ctx, pool, slug)
+	if err != nil {
+		return 0, err
+	}
+	m, err := mirror.New(st, dir)
+	if err != nil {
+		return 0, err
+	}
+	return m.Sync(ctx)
 }
