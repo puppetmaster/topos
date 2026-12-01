@@ -26,7 +26,39 @@ task topo:serve    # éditeur sur le topo de démonstration (examples/demo), htt
 task ci            # tout ce que fait la CI, avant de proposer une PR
 ```
 
-`task` seul liste toutes les tâches. Les données réelles d'un topo vivent dans un dépôt à part : le dépôt de code ne
+`task` seul liste toutes les tâches.
+
+### Service hébergé (`topo-host`)
+
+Il faut Docker en plus. Une commande lance tout : PostgreSQL et un stockage S3 (SeaweedFS) de développement, le
+schéma, l'espace d'essai `demo` (le topo de démonstration) et trois comptes, puis le service.
+
+```bash
+task host:dev      # http://topos.localhost:8080 ; l'espace : http://demo.topos.localhost:8080
+```
+
+| Compte | Rôle |
+|---|---|
+| `admin@exemple.org` | administrateur du service, propriétaire de `demo` |
+| `editeur@exemple.org` | éditeur |
+| `lecteur@exemple.org` | lecteur |
+
+Mot de passe de ces trois comptes : `topo-dev-motdepasse` (base locale seulement). Les navigateurs résolvent
+`*.localhost` d'eux-mêmes. Pour travailler à deux, ouvrez le second compte dans une fenêtre privée.
+
+| Tâche | Effet |
+|---|---|
+| `task host:up` / `task host:down` | démarre / arrête les conteneurs (données gardées) |
+| `task host:seed` | schéma, espace et comptes d'essai (relancer ne casse rien ; `TOPO=…` : un autre topo) |
+| `task host:serve` | le service seul |
+| `task host:serve2` | seconde instance sur `http://topos.localhost:8090`, même base (synchronisation, présence) |
+| `task host:worker` | worker de publication seul |
+| `task host:cli -- …` | une commande `topo-host` sur la base de développement (`task host:cli -- user reset editeur@exemple.org`) |
+| `task host:psql` | console SQL |
+| `task host:reset` | efface tout (base, S3, miroirs) |
+| `task test:host` | tests du mode hébergé contre une base et un S3 jetables |
+
+Les données réelles d'un topo vivent dans un dépôt à part : le dépôt de code ne
 contient que `examples/demo`, à garder petit et représentatif (il sert aux tests et à la CI).
 
 ## Organisation du travail
@@ -60,6 +92,8 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
 - Tout correctif arrive avec un test qui échouait avant ; toute fonctionnalité avec ses tests.
 - Tests de table, `t.TempDir()` pour les fichiers ; images de test fabriquées par `internal/testimg`.
 - `go test -short ./...` saute les tests lents (géométrie exhaustive, navigateur) ; la CI exécute tout, avec `-race`.
+- Mode hébergé : les tests qui demandent PostgreSQL ou S3 sont ignorés sans `TOPO_TEST_PG` / `TOPO_TEST_S3` ;
+  `task test:host` les lance avec des conteneurs jetables.
 - **Mise en page du PDF** : `TestPDFLayout` (`internal/render/pdf`) génère le PDF du topo de démonstration et d'un
   topo dense, puis compare le nombre de pages et les pages peu remplies à `testdata/layout.golden`. Si votre
   changement modifie la mise en page exprès : `go test ./internal/render/pdf -run TestPDFLayout -update`, relisez les
