@@ -185,7 +185,7 @@ func (s *Server) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{
 		"name": ws.Library.Name, "standalone": s.standalone, "legacy": legacy, "folder": filepath.Base(s.dir),
-		"topos": topos, "sites": sites, "previewPort": s.previewPort, "previewOrigin": s.previewOrigin(), "pdf": s.opts.PDF, "trashDir": model.TrashDir,
+		"topos": topos, "sites": sites, "previewPort": s.previewPort, "previewOrigin": s.previewOrigin(), "hosted": s.hostedLinks(), "pdf": s.opts.PDF, "trashDir": model.TrashDir,
 		"desktop": s.opts.OpenURL != nil, "limits": map[string]int{"title": model.MaxTitle, "site_name": model.MaxSiteName},
 	})
 }
