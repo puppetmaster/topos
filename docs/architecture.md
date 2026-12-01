@@ -34,6 +34,8 @@ depuis le navigateur. Aucune base de données : les fichiers sont la source de v
 | `internal/theme` | chargement d'un thème (embarqué ou dossier du topo), couleurs, polices, palettes |
 | `internal/imgproc` | redimensionnement avec cache durable, limites mémoire |
 | `internal/store` | stockage des documents d'un espace (chemin logique + version) : `fsstore` (le dossier sur disque, règles d'écriture de l'éditeur), `memstore` (en mémoire, référence des tests), `mirror` (service hébergé : Store distant puis copie locale, date = version), `mount` (aiguillage des écritures de `model` et de l'éditeur vers le Store monté sur un dossier ; rien de monté en autonome = disque comme avant), `storetest` (conformité). Voir [hebergement.md](hebergement.md) |
+| `internal/store/pgstore`, `internal/store/blob` | service hébergé seulement : espace en PostgreSQL (pgx, migrations goose embarquées, révisions, `NOTIFY`), binaires en S3 (`blob/s3blob`, minio-go). Jamais importés par `cmd/topo` (`cmd/topo/deps_test.go`) |
+| `cmd/topo-host` | binaire du service hébergé : `migrate-db`, `create`, `import`, `export`, `serve` (miroir local synchronisé) |
 | `internal/safefs` | toutes les opérations de fichiers sûres : écriture atomique, confinement, refus des liens |
 | `internal/grade`, `belay`, `picto`, `qr`, `mdtypst`, `urlpolicy` | cotations, types de relais, pictogrammes, codes QR, Markdown → Typst, liens autorisés |
 | `themes/default` | thème embarqué : `typst/topo.typ` (gabarit PDF), `web/` (gabarits, CSS, JS du site), polices |

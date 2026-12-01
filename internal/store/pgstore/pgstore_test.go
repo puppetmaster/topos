@@ -1,0 +1,147 @@
+package pgstore_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/puppetmaster/topos/internal/store"
+	"github.com/puppetmaster/topos/internal/store/blob"
+	"github.com/puppetmaster/topos/internal/store/mirror"
+	"github.com/puppetmaster/topos/internal/store/pgstore"
+	"github.com/puppetmaster/topos/internal/store/storetest"
+)
+
+// Base de test : TOPO_TEST_PG (DSN), par exemple
+// postgres://topo:topo@127.0.0.1:55432/topo ; absente, les tests sont ignorés.
+func pool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	dsn := os.Getenv("TOPO_TEST_PG")
+	if dsn == "" {
+		t.Skip("TOPO_TEST_PG absent (base PostgreSQL de test)")
+	}
+	ctx := context.Background()
+	p, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(p.Close)
+	if err := pgstore.Migrate(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+var seq atomic.Int64
+
+func workspace(t *testing.T, p *pgxpool.Pool, blobs blob.Store) *pgstore.Store {
+	t.Helper()
+	ctx := context.Background()
+	slug := fmt.Sprintf("t-%d-%d", time.Now().UnixNano()%1e9, seq.Add(1))
+	if err := pgstore.CreateWorkspace(ctx, p, slug, "Test"); err != nil {
+		t.Fatal(err)
+	}
+	s, err := pgstore.Open(ctx, p, slug, blobs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestConformance(t *testing.T) {
+	p := pool(t)
+	storetest.Run(t, func(t *testing.T) (store.Store, func(string)) {
+		s := workspace(t, p, blob.NewMem())
+		return s, func(d string) {
+			if err := s.Mkdir(context.Background(), d); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+}
+
+// Miroir sur la vraie base : même suite, et la copie locale reste identique.
+func TestMirrorConformance(t *testing.T) {
+	p := pool(t)
+	storetest.Run(t, func(t *testing.T) (store.Store, func(string)) {
+		m, err := mirror.New(workspace(t, p, blob.NewMem()), t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			d, err := m.Check(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, x := range d {
+				t.Error(x)
+			}
+		})
+		return m, func(d string) {
+			if err := m.Mkdir(context.Background(), d); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+}
+
+// Binaires dans le stockage objet (par empreinte), transaction annulée, notifications.
+func TestBlobsTxNotify(t *testing.T) {
+	p := pool(t)
+	ctx := context.Background()
+	bs := blob.NewMem()
+	s := workspace(t, p, bs)
+
+	got := make(chan pgstore.Notice, 16)
+	lctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() {
+		_ = pgstore.Listen(lctx, p, func(n pgstore.Notice) {
+			if n.Workspace == s.ID() {
+				got <- n
+			}
+		})
+	}()
+	time.Sleep(200 * time.Millisecond) // LISTEN en place
+
+	img := []byte{0xff, 0xd8, 0xff, 0x00, 0x01}
+	v, err := s.Write(ctx, "images/p.jpg", img, store.Absent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bs.Len() != 1 {
+		t.Errorf("binaire hors du stockage objet : %d", bs.Len())
+	}
+	if b, rv, err := s.Read(ctx, "images/p.jpg"); err != nil || string(b) != string(img) || rv != v {
+		t.Errorf("relecture du binaire : %v %q %v", b, rv, err)
+	}
+	select {
+	case n := <-got:
+		if n.Path != "images/p.jpg" || n.Version != string(v) {
+			t.Errorf("notification : %+v", n)
+		}
+	case <-time.After(3 * time.Second):
+		t.Error("aucune notification")
+	}
+
+	// transaction : tout ou rien
+	boom := errors.New("boum")
+	err = s.Tx(ctx, func(tx store.Store) error {
+		if _, err := tx.Write(ctx, "a.yaml", []byte("x: 1\n"), store.Absent); err != nil {
+			return err
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatalf("Tx : %v", err)
+	}
+	if _, _, err := s.Read(ctx, "a.yaml"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("écriture d'une transaction annulée conservée : %v", err)
+	}
+}

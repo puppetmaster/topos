@@ -332,13 +332,32 @@ Chaque étape se termine avec la suite de tests actuelle au vert et `topo` incha
    implémentations ; tests de l'éditeur sur miroir monté (secteur, conflit entre instances, photo, création,
    corbeille, ordre ; bibliothèque : topos, sites, pages) ; garde-fou `cmd/topo/deps_test.go`. Hors aiguillage :
    l'historique Git (remplacé par les révisions en hébergé) et la conversion `topo migrate` (ligne de commande).
-2. **`pgstore`, `s3blob`, `cmd/topo-host` mono-utilisateur.**
-   - Import, export, édition d'un espace en base.
-   - Tests de conformité joués sur PostgreSQL (conteneur en CI).
+2. **`pgstore`, binaires S3, `cmd/topo-host` mono-utilisateur.** *Fait* : schéma (migration goose embarquée :
+   espaces, documents, dossiers, révisions), `pgstore` (version = date en ns, `SELECT … FOR UPDATE`, révisions,
+   `NOTIFY topo_doc`, `Tx` avec verrou consultatif, `Listen`), `blob` + `s3blob` (photos par empreinte ; sans S3, en
+   base), `topo-host migrate-db | create | import | export | serve` (miroir dans le cache, synchronisé au démarrage
+   puis à chaque notification). Tests : conformité sur PostgreSQL (dont miroir), S3 contre SeaweedFS
+   (`task test:host`) ; essai à deux instances (une écriture sur l'une arrive dans le miroir de l'autre, date =
+   version).
 3. **Comptes, sessions, `Authorizer`, rôles, invitations.** Page de connexion, gestion des membres.
 4. **Présence et événements** (SSE, `LISTEN/NOTIFY`) ; rechargement à chaud dans l'éditeur.
 5. **Tâches River, publication S3 + Caddy**, domaines personnalisés.
 6. Recherche transverse (projection `meta`), quotas, page d'administration, exploitation (métriques, sauvegardes).
+
+## Essayer topo-host (étape 2)
+
+```bash
+docker run -d --name topo-pg -e POSTGRES_PASSWORD=topo -e POSTGRES_USER=topo -e POSTGRES_DB=topo -p 127.0.0.1:5432:5432 postgres:17-alpine
+docker run -d --name topo-s3 -p 127.0.0.1:8333:8333 chrislusf/seaweedfs server -s3   # facultatif
+export TOPO_HOST_DB=postgres://topo:topo@127.0.0.1:5432/topo TOPO_HOST_S3=http://127.0.0.1:8333
+go run ./cmd/topo-host migrate-db
+go run ./cmd/topo-host import demo examples/demo
+go run ./cmd/topo-host serve demo --addr 127.0.0.1:8090   # plusieurs instances possibles (autre --addr, autre --cache)
+go run ./cmd/topo-host export demo /tmp/demo-export        # dossier que topo serve ouvre tel quel
+```
+
+Limites de l'étape 2 : un seul utilisateur (jeton d'accès comme `topo serve`), pas encore d'événements poussés au
+navigateur (un autre onglet voit la modification au prochain sondage), PDF et site construits par l'instance.
 
 ## 12. Logiciels retenus (tous libres)
 
