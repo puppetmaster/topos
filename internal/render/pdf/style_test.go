@@ -2,9 +2,12 @@ package pdf_test
 
 import (
 	"context"
+	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -56,7 +59,7 @@ func TestPDFStyles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if d.Style != th.PDF {
+		if !reflect.DeepEqual(d.Style, th.PDF) {
 			t.Errorf("%s : style %+v, attendu %+v", c.name, d.Style, th.PDF)
 		}
 		if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
@@ -72,4 +75,67 @@ func TestPDFStyles(t *testing.T) {
 		t.Errorf("pages : %v", pages)
 	}
 	t.Logf("pages : %v", pages)
+}
+
+// pdf.portrait : dans un document paysage, couverture, table des secteurs, pages des sites et index passent en
+// vraies pages portrait ; une page longue continue sur plusieurs pages portrait (rien n'est coupé) et le reste
+// du document reste en paysage. Sans pdf.portrait, aucune page portrait.
+func TestPDFPortraitPages(t *testing.T) {
+	if _, err := exec.LookPath("typst"); err != nil {
+		t.Skip("typst absent")
+	}
+	long := strings.Repeat("Un paragraphe d'histoire du site, assez long pour remplir une page portrait. ", 40)
+	long = strings.Repeat(long+"\n\n", 6)
+	shapes := func(local string) (portrait, landscape int) {
+		files := map[string]string{
+			"topo.yaml":         "title: T\ntheme: theme\n",
+			"theme/theme.yaml":  local,
+			"sites/a/site.yaml": "name: A\npages:\n  - { title: Histoire, file: pages/h.md }\n", "sites/a/pages/h.md": long,
+			"sites/a/images/p.jpg": "", "sites/a/sectors/01-x.yaml": pdfSectorFor("X", "Aigle"),
+		}
+		dir := writeSites(t, files)
+		topo, err := model.Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		th, err := theme.Load(topo.Dir, topo.Theme, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = th.Close() }()
+		cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+		defer func() { _ = cache.Close() }()
+		out := filepath.Join(t.TempDir(), "pdf")
+		rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, Logf: func(string, ...any) {}, TypstTimeout: 60 * time.Second, PreviewPPI: 10}
+		if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
+			t.Fatal(err)
+		}
+		pngs, _ := filepath.Glob(filepath.Join(out, "p-*.png"))
+		for _, f := range pngs {
+			r, err := os.Open(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err := png.DecodeConfig(r)
+			_ = r.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.Height > c.Width {
+				portrait++
+			} else {
+				landscape++
+			}
+		}
+		return portrait, landscape
+	}
+	if p, l := shapes("pdf: { footer: pages }\n"); p != 0 || l == 0 {
+		t.Errorf("sans pdf.portrait : %d pages portrait, %d paysage", p, l)
+	}
+	p, l := shapes("pdf: { portrait: [cover, pages, stats, index] }\n")
+	t.Logf("pdf.portrait : %d pages portrait, %d paysage", p, l)
+	// couverture 1 + table 1 + histoire (au moins 2 : elle continue) + index 1 ; le secteur reste en paysage
+	if p < 5 || l == 0 {
+		t.Errorf("pdf.portrait : %d pages portrait, %d paysage (attendu au moins 5 portrait, et du paysage)", p, l)
+	}
 }

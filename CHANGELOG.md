@@ -10,6 +10,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Corrigé
+- Éditeur, pages des sites : si la page était modifiée ailleurs pendant l'écriture, « Fermer » perdait le texte sans
+  rien dire. Un bandeau propose maintenant « Garder ma version » ou « Reprendre la version du disque », et la fenêtre
+  ne se ferme plus sur un texte non enregistré sans le demander. Ctrl+S enregistre la page (au lieu d'ouvrir
+  « Enregistrer la page » du navigateur).
+- PDF : la dernière ligne des ouvreurs pouvait partir seule sur une page (légende du panorama de présentation
+  oubliée dans le calcul de sa taille).
 - PDF d'un topo à un seul site : le bloc « Itinéraire vers le site » (code QR) partait seul sur une page quand la
   table des secteurs remplissait la sienne ; il prend maintenant la place libre de la dernière colonne de la table.
 - PDF : une disposition choisie (« Photo dessus », « Photo à gauche », « Photo à droite ») était ignorée en silence
@@ -49,6 +55,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   modifications sont en jeu. Les changements arrivent aussitôt (flux d'événements), sans attendre le sondage.
 
 ### Ajouté
+- PDF en paysage : `pdf.portrait` (thème) met la couverture, les pages des sites, la table des secteurs et/ou l'index
+  des voies en vraies pages portrait au milieu du document (texte droit à l'écran, l'imprimante tourne la feuille) ;
+  leur contenu continue sur autant de pages portrait qu'il faut. Réglable dans l'onglet Apparence (« Pages en
+  portrait »). La table des secteurs y passe sur deux colonnes.
 - Éditeur : bouton « Choisir sur la carte… » pour la position du site, le parking et le pied de la falaise. Une carte
   OpenStreetMap s'ouvre (glisser, molette ou + / −, clavier) ; un clic pose le repère, les autres points connus du site
   s'affichent en gris. Les tuiles ne sont chargées qu'à l'ouverture de la carte (seule origine externe autorisée par

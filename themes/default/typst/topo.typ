@@ -23,6 +23,19 @@
 #let gut = 8mm * k                              // gouttière entre colonnes
 #let colw = (cw - gut) / 2
 
+// ---- pages portrait dans un document paysage (pdf.portrait) ----------------
+// Certaines pages (pdf.portrait : cover, pages, stats, index) passent en vraies pages portrait quand le document
+// est en paysage : la page elle-même change de format (le texte reste droit à l'écran, l'imprimante tourne la
+// feuille) et son contenu continue sur autant de pages portrait qu'il faut (rien n'est jamais coupé).
+#let portrait-kinds = style.at("portrait", default: none)
+#let portrait-kinds = if portrait-kinds == none { () } else { portrait-kinds }
+#let want-portrait(kind) = land and kind in portrait-kinds
+// zone utile d'une page portrait
+#let cw-p = short - 2 * mg
+#let ch-p = long - mg - mg-bottom
+// contenu sur des pages portrait (en-tête et pied de la page courante)
+#let portrait-pages(body) = page(width: short, height: long, body)
+
 // ---- couleurs et polices ----------------------------------------------
 #let c-text = rgb(data.colors.text)
 #let c-muted = rgb(data.colors.muted)
@@ -510,15 +523,20 @@
 
 // ---- couverture ----------------------------------------------------------
 #set page(width: pw, height: ph, margin: 0pt, footer: none)
-#if show-front and data.cover != "" {
-  image(data.cover, width: pw, height: ph, fit: "cover")
+// Couverture : pleine page (fw × fh) ; page portrait si « cover » est dans pdf.portrait.
+#let cover-p = want-portrait("cover")
+#let fw = if cover-p { short } else { pw }
+#let fh = if cover-p { long } else { ph }
+#let cover-body = if show-front and data.cover != "" {
+  image(data.cover, width: fw, height: fh, fit: "cover")
   if data.cover_title {
+    let title-stack = stack(dir: ttb, spacing: 4mm,
+      text(font: f-title, weight: "bold", size: 76pt * k, fill: white, stroke: 2.5pt + rgb("#3a2010"), data.title),
+      if data.subtitle != "" { text(font: f-title, size: 18pt * k, fill: white, data.subtitle) },
+      text(size: 12pt * k, fill: white, data.authors.filter(a => a.role == "Auteur").map(a => a.names.join(", ")).join(", ")),
+    )
     place(left + horizon, dx: 16mm,
-      rotate(-90deg, reflow: true, origin: center + horizon, stack(dir: ttb, spacing: 4mm,
-        text(font: f-title, weight: "bold", size: 76pt * k, fill: white, stroke: 2.5pt + rgb("#3a2010"), data.title),
-        if data.subtitle != "" { text(font: f-title, size: 18pt * k, fill: white, data.subtitle) },
-        text(size: 12pt * k, fill: white, data.authors.filter(a => a.role == "Auteur").map(a => a.names.join(", ")).join(", ")),
-      )))
+      rotate(-90deg, reflow: true, origin: center + horizon, title-stack))
     if data.date != "" {
       place(top + right, dx: 24mm, dy: -24mm, circle(radius: 38mm * k, fill: c-badge))
       place(top + right, dx: -9mm, dy: 9mm, text(font: f-title, size: 13pt * k, fill: white, data.date))
@@ -531,21 +549,21 @@
   let tile(a) = image(a.file, width: 100%, height: 100%, fit: "cover")
   let g = 1.2mm
   if art.len() == 0 {
-    block(width: pw, height: ph, fill: c-accent)
+    block(width: fw, height: fh, fill: c-accent)
   } else if art.len() == 1 {
-    block(width: pw, height: ph, clip: true, tile(art.at(0)))
+    block(width: fw, height: fh, clip: true, tile(art.at(0)))
   } else if art.len() == 2 {
-    block(width: pw, height: ph, grid(columns: if land { (1fr, 1fr) } else { (1fr,) }, rows: if land { (ph,) } else { (ph / 2 - g / 2, ph / 2 - g / 2) },
+    block(width: fw, height: fh, grid(columns: if fw > fh { (1fr, 1fr) } else { (1fr,) }, rows: if fw > fh { (fh,) } else { (fh / 2 - g / 2, fh / 2 - g / 2) },
       gutter: g, ..art.map(tile)))
   } else if art.len() == 3 {
-    block(width: pw, height: ph, grid(columns: (1.4fr, 1fr), rows: (ph / 2 - g / 2, ph / 2 - g / 2), gutter: g,
+    block(width: fw, height: fh, grid(columns: (1.4fr, 1fr), rows: (fh / 2 - g / 2, fh / 2 - g / 2), gutter: g,
       grid.cell(rowspan: 2, tile(art.at(0))), tile(art.at(1)), tile(art.at(2))))
   } else {
-    block(width: pw, height: ph, grid(columns: (1fr, 1fr), rows: (ph / 2 - g / 2, ph / 2 - g / 2), gutter: g, ..art.map(tile)))
+    block(width: fw, height: fh, grid(columns: (1fr, 1fr), rows: (fh / 2 - g / 2, fh / 2 - g / 2), gutter: g, ..art.map(tile)))
   }
-  if art.len() > 0 { place(top + left, rect(width: pw, height: ph, fill: black.transparentize(62%))) }
+  if art.len() > 0 { place(top + left, rect(width: fw, height: fh, fill: black.transparentize(62%))) }
   let by = data.authors.filter(a => a.role == "Auteur").map(a => a.names.join(", ")).join(", ")
-  place(center + horizon, block(width: calc.min(pw * 0.78, 190mm), fill: rgb(data.colors.background),
+  place(center + horizon, block(width: calc.min(fw * 0.78, 190mm), fill: rgb(data.colors.background),
     radius: 5mm * k, inset: (x: 14mm * k, y: 12mm * k), {
       set align(center)
       line(length: 100%, stroke: 1.2pt + c-accent)
@@ -558,6 +576,7 @@
       line(length: 100%, stroke: 1.2pt + c-accent)
     }))
 }
+#if cover-p { page(width: short, height: long, cover-body) } else { cover-body }
 
 // ---- pages courantes -------------------------------------------------------
 #set page(margin: (x: mg, top: mg, bottom: mg-bottom), footer-descent: 3mm,
@@ -619,8 +638,13 @@
   }
 } else { if st.at("warn", default: false) { inline-no-entry(3.4mm * k); h(1mm) }; text(font: f-title, weight: "bold", size: 12pt * k, st.name) }
 #let table-on-intro = state("table-on-intro", false)
-#let table-cols = if a5 and not land { 2 } else { 3 }
-#let table-colw = (cw - (table-cols - 1) * gut) / table-cols
+// Zone utile de la table des secteurs : celle d'une page portrait si « stats » est dans pdf.portrait.
+#let stats-p = want-portrait("stats")
+#let tbl-w = if stats-p { cw-p } else { cw }
+#let tbl-h = if stats-p { ch-p } else { ch }
+// pages portrait : deux colonnes (la largeur d'une colonne paysage, histogramme compris)
+#let table-cols = if stats-p or (a5 and not land) { 2 } else { 3 }
+#let table-colw = (tbl-w - (table-cols - 1) * gut) / table-cols
 #let table-title = title-rule(if multi { L.sites } else { L.sectors }, size: 17pt)
 // blocs insécables de la table : nom de site collé à son premier secteur, puis secteurs
 #let table-groups(s) = if multi {
@@ -658,7 +682,7 @@
   }
   cuts
 }
-#let table-access-h() = if not multi and data.at("access", default: none) != none { measure(block(width: cw, access-block(data.access))).height + 5mm } else { 0pt }
+#let table-access-h() = if not multi and data.at("access", default: none) != none { measure(block(width: tbl-w, access-block(data.access))).height + 5mm } else { 0pt }
 // table en colonnes équilibrées (à lire dans un contexte) : blocs, coupures et hauteur de la plus haute colonne
 #let table-packed(s) = {
   let its = table-groups(s)
@@ -698,7 +722,9 @@
   }
   head
   if data.panorama != none {
-    let used = measure(block(width: cw, head)).height + measure(block(width: cw, openers)).height + 12mm + measure(block(width: cw, annot-legend(data.panorama.at("annot_legend", default: ())))).height
+    // tout ce qui entoure le panorama, légende comprise (sans elle, la dernière ligne des ouvreurs passait seule sur une page)
+    let cap = if data.panorama.caption != "" { measure(block(width: cw, align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))))).height } else { 0pt }
+    let used = measure(block(width: cw, head)).height + measure(block(width: cw, openers)).height + 12mm + cap + measure(block(width: cw, annot-legend(data.panorama.at("annot_legend", default: ())))).height
     let w = calc.min(cw, (ch - used) * data.panorama.w / data.panorama.h)
     align(center, pano-box(data.panorama, w))
     if data.panorama.at("annot_legend", default: ()).len() > 0 { v(1mm); annot-legend(data.panorama.annot_legend) }
@@ -709,7 +735,8 @@
     let used = measure(block(width: cw, { head; openers })).height
     let cr = measure(block(width: cw, credits-block)).height
     let th = measure(block(width: cw, table-title)).height + 4mm * k + table-h()
-    if used + 8mm + th + 10mm + cr <= ch {
+    // table en pages portrait : jamais sur la page de présentation (paysage)
+    if not stats-p and used + 8mm + th + 10mm + cr <= ch {
       // petit topo : présentation, table et crédits sur une seule page
       v(8mm)
       table-title
@@ -727,33 +754,37 @@
   }
 } }
 #if show-front { context { if not table-on-intro.get() {
-  pagebreak()
-  if not credits-on-intro.get() { credits-block; v(8mm * k) }
-  table-title
-  v(4mm * k)
-  // nombre de pages nécessaires (remplissage colonne par colonne, comme columns())
-  let first = ch - measure(block(width: cw, { if not credits-on-intro.get() { credits-block; v(8mm * k) }; table-title; v(4mm * k) })).height
-  let pages-for(s) = {
-    let (col, n) = (0, 1)
-    let room = first
-    for it in table-groups(s) + (table-access(),) {
-      let h = measure(block(width: table-colw, it)).height
-      // colonne pleine (et non vide) : colonne suivante, ou page suivante
-      if h > room and room < (if n == 1 { first } else { ch }) {
-        col += 1
-        if col == table-cols { col = 0; n += 1 }
-        room = if n == 1 { first } else { ch }
+  if not stats-p { pagebreak() }
+  // Corps de la table des secteurs (crédits éventuels + table) ; en pages portrait si « stats » est dans pdf.portrait.
+  let stats-body = {
+    if not credits-on-intro.get() { credits-block; v(8mm * k) }
+    table-title
+    v(4mm * k)
+    // nombre de pages nécessaires (remplissage colonne par colonne, comme columns())
+    let first = tbl-h - measure(block(width: tbl-w, { if not credits-on-intro.get() { credits-block; v(8mm * k) }; table-title; v(4mm * k) })).height
+    let pages-for(s) = {
+      let (col, n) = (0, 1)
+      let room = first
+      for it in table-groups(s) + (table-access(),) {
+        let h = measure(block(width: table-colw, it)).height
+        // colonne pleine (et non vide) : colonne suivante, ou page suivante
+        if h > room and room < (if n == 1 { first } else { tbl-h }) {
+          col += 1
+          if col == table-cols { col = 0; n += 1 }
+          room = if n == 1 { first } else { tbl-h }
+        }
+        room -= h
       }
-      room -= h
+      n
     }
-    n
+    // table resserrée (espacements, histogrammes) tant que ça économise une page
+    let s = (1.0, 0.85, 0.7, 0.55).fold((1.0, pages-for(1.0)), (best, s) => {
+      let n = pages-for(s)
+      if n < best.at(1) { (s, n) } else { best }
+    }).at(0)
+    table-body(s)
   }
-  // table resserrée (espacements, histogrammes) tant que ça économise une page
-  let s = (1.0, 0.85, 0.7, 0.55).fold((1.0, pages-for(1.0)), (best, s) => {
-    let n = pages-for(s)
-    if n < best.at(1) { (s, n) } else { best }
-  }).at(0)
-  table-body(s)
+  if stats-p { portrait-pages(stats-body) } else { stats-body }
 } } }
 
 // ---- repères de position (aperçu de l'éditeur) -------------------------------
@@ -1371,31 +1402,38 @@
 }
 // Pages libres d'un site (histoire, anecdotes) : un chapitre chacune, texte sur deux
 // colonnes (une en A5 portrait), figures légendées à la largeur de la colonne.
+// En pages portrait si « pages » est dans pdf.portrait (document paysage).
 #let site-pages(pages) = for p in pages {
   pagebreak(weak: true)
-  title-rule(p.title, size: 18pt)
-  v(4mm * k)
-  let n = if a5 and not land { 1 } else { 2 }
-  let colw = (cw - (n - 1) * gut) / n
-  columns(n, gutter: gut, {
-    set par(justify: true)
-    set text(size: 9.5pt * k)
-    for b in p.blocks {
-      if b.at("file", default: "") != "" {
-        let w = calc.min(colw, ch * 0.45 * b.w / b.h)
-        block(breakable: false, width: 100%, above: 3mm * k, below: 4mm * k, {
-          align(center, image(b.file, width: w))
-          if b.at("caption", default: "") != "" {
-            v(1mm)
-            align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(b.caption)))
-          }
-        })
-      } else {
-        md(b.text)
-        v(2mm * k)
+  let pp = want-portrait("pages")
+  let n = if a5 and (pp or not land) { 1 } else { 2 }
+  let bw = if pp { cw-p } else { cw }
+  let bh = if pp { ch-p } else { ch }
+  let colw = (bw - (n - 1) * gut) / n
+  let sp-body = {
+    title-rule(p.title, size: 18pt)
+    v(4mm * k)
+    columns(n, gutter: gut, {
+      set par(justify: true)
+      set text(size: 9.5pt * k)
+      for b in p.blocks {
+        if b.at("file", default: "") != "" {
+          let w = calc.min(colw, bh * 0.45 * b.w / b.h)
+          block(breakable: false, width: 100%, above: 3mm * k, below: 4mm * k, {
+            align(center, image(b.file, width: w))
+            if b.at("caption", default: "") != "" {
+              v(1mm)
+              align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(b.caption)))
+            }
+          })
+        } else {
+          md(b.text)
+          v(2mm * k)
+        }
       }
-    }
-  })
+    })
+  }
+  if pp { portrait-pages(sp-body) } else { sp-body }
 }
 #if show-sectors {
   if multi {
@@ -1411,20 +1449,24 @@
 
 // ---- index alphabétique -------------------------------------------------
 #if show-index { pagebreak(weak: true) }
-#if show-index { title-rule(L.index, size: 17pt) }
-#if show-index { v(3mm) }
 #let index-entry(e) = block(breakable: false, below: 1.8mm * k, width: 100%, grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
   [#if e.at("warn", default: false) { inline-no-entry(3mm * k); h(0.8mm) }#strong(e.name) \ #text(size: 6.8pt * k, fill: c-muted)[#e.sector · #e.num · #context { L.page + " " + str(counter(page).at(label("sec-" + sec-key(e))).first()) }]],
   grade-badge((color: e.color, text: e.text, grade: e.grade), size: 7pt)))
+// Index en pages portrait si « index » est dans pdf.portrait (document paysage).
 #if show-index {
-  if multi {
-    // un index par site : un nom de voie reste proche de son site
-    for st in sites {
-      block(sticky: true, breakable: false, below: 2mm, text(font: f-title, weight: "bold", size: 12pt * k, st.name))
-      columns(3, gutter: 7mm, for e in data.index.filter(e => e.at("site", default: "") == st.slug) { index-entry(e) })
-      v(3mm)
+  let toc-body = {
+    title-rule(L.index, size: 17pt)
+    v(3mm)
+    if multi {
+      // un index par site : un nom de voie reste proche de son site
+      for st in sites {
+        block(sticky: true, breakable: false, below: 2mm, text(font: f-title, weight: "bold", size: 12pt * k, st.name))
+        columns(3, gutter: 7mm, for e in data.index.filter(e => e.at("site", default: "") == st.slug) { index-entry(e) })
+        v(3mm)
+      }
+    } else {
+      columns(3, gutter: 7mm, for e in data.index { index-entry(e) })
     }
-  } else {
-    columns(3, gutter: 7mm, for e in data.index { index-entry(e) })
   }
+  if want-portrait("index") { portrait-pages(toc-body) } else { toc-body }
 }

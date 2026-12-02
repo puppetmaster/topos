@@ -10,6 +10,7 @@
 //    annulation, point seul + Échap sans voie fantôme ;
 // 5. saisie rapide dans la liste : nom, Entrée (voie suivante, nouvelle voie), annulation.
 // 6. « Choisir sur la carte… » (page du site) : tuiles interceptées (aucun accès réseau), repère, parking enregistré.
+// 7. page libre d'un site : Ctrl+S, conflit (fichier modifié ailleurs) signalé, jamais de texte perdu à la fermeture.
 // Sortie : une ligne OK/ECHEC par vérification, puis (SHOW_YAML=1) le YAML final, pour comparer deux versions du code.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -437,6 +438,32 @@ try {
   await P.press('Escape', 0, 'Escape'); await sleep(200);
   ok('carte : Échap ferme sans rien changer', await P.ev(`!document.querySelector('#gmap') && document.querySelector('input[aria-label="Pied de la falaise"]').value===''`));
   await P.send('Fetch.disable');
+  // Page libre d'un site : conflit (fichier modifié ailleurs) sans perte de texte, Ctrl+S
+  const pg = await P.ev(`jsonPost('/api/site/demo/pages', { title: 'Histoire' }).then(r => r.slug)`);
+  await P.goto(BASE + '/edit/site/demo/_infos');
+  await P.waitFor(`[...document.querySelectorAll('.pg-list button')].some(b => b.textContent === 'Écrire…')`); await sleep(300);
+  await P.ev(`[...document.querySelectorAll('.pg-list button')].find(b => b.textContent === 'Écrire…').click()`);
+  await P.waitFor(`!!document.querySelector('.pageed .pageedit')`); await sleep(300);
+  const pageFile = path.join(TOPO_DIR, 'sites/demo/pages', pg + '.md');
+  const typeInPage = t => P.ev(`(()=>{const ta=document.querySelector('.pageedit'); ta.value += ${JSON.stringify(t)}; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await typeInPage('Premier jet.');
+  await P.ev(`document.querySelector('.pageedit').focus()`);
+  const prevented = await P.ev(`(()=>{const e=new KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true,cancelable:true}); document.querySelector('.pageedit').dispatchEvent(e); return e.defaultPrevented;})()`);
+  await sleep(800);
+  ok('page : Ctrl+S enregistre (sans la fenêtre du navigateur)', prevented && fs.readFileSync(pageFile, 'utf8').includes('Premier jet.'), fs.readFileSync(pageFile, 'utf8'));
+  await sleep(1100); // date de fichier distincte
+  fs.appendFileSync(pageFile, '\nAjout ailleurs.\n');
+  await typeInPage(' MON TEXTE');
+  await sleep(2200);
+  ok('page : conflit signalé par un bandeau', await P.ev(`!document.querySelector('.pageconflict').hidden && !!document.querySelector('#page-keep-mine')`));
+  await P.ev(`document.querySelector('.pageed .dlgactions .btn').click()`); await sleep(300);
+  ok('page : « Fermer » demande avant de perdre le texte', await P.ev(`!!document.querySelector('.modal.dlg:not(.pageed)') && !!document.querySelector('.pageed')`));
+  await P.ev(`[...document.querySelectorAll('.modal.dlg:not(.pageed) .btn')].find(b => b.textContent === 'Annuler').click()`); await sleep(200);
+  ok('page : Annuler garde la fenêtre et le texte', await P.ev(`!!document.querySelector('.pageed') && document.querySelector('.pageedit').value.includes('MON TEXTE')`));
+  await P.ev(`document.querySelector('#page-keep-mine').click()`); await sleep(800);
+  ok('page : « Garder ma version » enregistre et retire le bandeau', fs.readFileSync(pageFile, 'utf8').includes('MON TEXTE') && await P.ev(`document.querySelector('.pageconflict').hidden`), fs.readFileSync(pageFile, 'utf8'));
+  await P.ev(`document.querySelector('.pageed .dlgactions .btn').click()`); await sleep(400);
+  ok('page : « Fermer » une fois enregistrée ferme sans question', await P.ev(`!document.querySelector('.pageed') && !document.querySelector('.modal.dlg')`));
   // téléphone : le nom du secteur du fil d'Ariane reste lisible, sans débordement horizontal
   await P.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');

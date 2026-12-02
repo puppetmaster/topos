@@ -35,6 +35,7 @@ pdf:
   illustration_corners: 0   # rayon des coins des illustrations, en mm (0 : coins carrés ; 8 au plus)
   titles: rule    # titres : rule (filets de part et d'autre) | plain (texte seul) | band (bandeau d'accent)
   footer: pages   # pied de page : pages (« 6 / 37 ») | number (« 6 ») | none
+  portrait: []    # en document paysage, pages en format portrait : cover | pages | stats | index (vide : aucune)
 colors:
   text: "#1c1c1c"
   muted: "#666666"

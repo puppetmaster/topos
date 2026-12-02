@@ -332,7 +332,7 @@ type Data struct {
 	Orientation string            `json:"orientation"`
 	Labels      map[string]string `json:"labels"`
 	Fonts       theme.Fonts       `json:"fonts"`
-	// Style : allure du PDF (échelle, marges, coins des photos, titres, pied de page).
+	// Style : allure du PDF (échelle, marges, coins des photos, titres, pied de page, pages portrait).
 	Style theme.PDFStyle `json:"style"`
 	// PitchHalo : halo des grandes voies (absent : aucun).
 	PitchHalo  *theme.Halo       `json:"pitch_halo,omitempty"`
