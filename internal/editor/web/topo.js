@@ -493,30 +493,16 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       ops);
   }
 
-  // ----- introduction : Markdown + aperçu (même analyseur que le site) -----
-  let prevSeq = 0, prevTimer = 0;
-  function schedulePreview() {
-    clearTimeout(prevTimer);
-    prevTimer = setTimeout(async () => {
-      const seq = ++prevSeq;
-      try {
-        const r = await jsonPost('/api/markdown', { text: F.intro });
-        if (seq !== prevSeq) return;
-        el.preview.replaceChildren(...(r.blocks || []).map(mdNode).filter(Boolean));
-        if (!r.blocks || !r.blocks.length) el.preview.append(h('p', { class: 'note' }, 'L\'aperçu apparaît ici.'));
-      } catch (e) { if (seq === prevSeq) el.preview.replaceChildren(h('p', { class: 'note warn' }, 'Aperçu impossible : ' + e.message)); }
-    }, 250);
-  }
+  // ----- introduction : éditeur de textes longs partagé avec les pages des sites (pages.js : docEditor) -----
+  function schedulePreview() { if (el.intro) el.intro.preview(); }
   function introCard() {
-    const ta = h('textarea', { class: 'mdedit', value: F.intro, spellcheck: true, 'aria-label': 'Introduction', placeholder: 'Présentez votre topo : la région, l\'esprit, les conseils…',
-      oninput: () => { F.intro = ta.value; changed(); schedulePreview(); } });
-    el.introTA = ta;
-    el.preview = h('div', { class: 'mdprev', 'aria-label': 'Aperçu de l\'introduction' });
+    el.intro = docEditor({ value: F.intro, label: 'Introduction', placeholder: 'Présentez votre topo : la région, l\'esprit, les conseils…',
+      oninput: v => { F.intro = v; changed(); } });
+    el.introTA = el.intro.ta;
     return h('section', { class: 'tcard intro' }, h('h2', null, 'Introduction'),
-      h('p', { class: 'note' }, 'Texte affiché au début du topo, sur la page web et dans le PDF.',
+      h('p', { class: 'note' }, 'Texte affiché au début du topo, sur la page web et dans le PDF. « Plein écran » pour écrire au large.',
         infoTip(meta.intro.file ? 'Ce texte est écrit dans le fichier ' + meta.intro.file + ' du topo (format Markdown).' : 'Un fichier d\'introduction (intro.md) sera créé dans le topo et déclaré dans topo.yaml au premier enregistrement.')),
-      mdToolbar(ta, () => {}),
-      h('div', { class: 'mdsplit' }, ta, el.preview));
+      el.intro.root);
   }
 
   // ----- construction -----

@@ -50,6 +50,8 @@ const (
 	ScopeFront  = "front"
 	ScopeSector = "sector"
 	ScopeSample = "sample"
+	// ScopePage : une page libre d'un site seule (« page:<site>/<page> »), aperçu de l'éditeur de pages.
+	ScopePage = "page"
 )
 
 // ParseScope décode rc.PDFScope : "" (complet), "front", "sample", "sector:<slug>"
@@ -71,7 +73,14 @@ func ParseScope(s string) (kind, slug string, err error) {
 		}
 		return ScopeSector, slug, nil
 	}
-	return "", "", fmt.Errorf("périmètre inconnu %q (front, sample, sector:<slug> ou sector:<site>/<slug>)", s)
+	if rest, ok := strings.CutPrefix(s, "page:"); ok {
+		site, pg, ok := strings.Cut(rest, "/")
+		if !ok || !model.ValidSlug(site) || !model.ValidSlug(pg) {
+			return "", "", fmt.Errorf("périmètre : page invalide %q (page:<site>/<page>)", rest)
+		}
+		return ScopePage, rest, nil
+	}
+	return "", "", fmt.Errorf("périmètre inconnu %q (front, sample, sector:<slug>, sector:<site>/<slug> ou page:<site>/<page>)", s)
 }
 
 // sampleSector choisit le secteur le plus représentatif du thème : parmi ceux
@@ -867,6 +876,22 @@ func BuildData(rc *render.Context) (*Data, error) {
 	siteRank := map[string]int{}
 	for si, st := range t.Sites {
 		siteRank[st.Slug] = si
+		if kind == ScopePage { // une page libre seule : ni site, ni secteur
+			pageSite, pageSlug, _ := strings.Cut(slug, "/")
+			if st.Slug != pageSite {
+				continue
+			}
+			for pi := range st.Pages {
+				if st.Pages[pi].Slug == pageSlug {
+					one := *st
+					one.Pages = st.Pages[pi : pi+1]
+					if d.Pages, err = sitePages(&one, prep); err != nil {
+						return nil, err
+					}
+				}
+			}
+			continue
+		}
 		var ds0 *Site
 		if multi {
 			if !model.ValidSlug(st.Slug) {
@@ -1053,6 +1078,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 				d.Sites[i].Sectors = append(d.Sites[i].Sectors, ds.Key)
 			}
 		}
+	}
+	if kind == ScopePage && len(d.Pages) == 0 {
+		return nil, errors.New("page vide ou introuvable : rien à montrer")
 	}
 	return d, nil
 }

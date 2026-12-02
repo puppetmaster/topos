@@ -560,6 +560,7 @@ PAGES.topo = async function topoPage(key, focus) {
 const siteTabs = (slug, active) => ({ active, items: [
   { id: 'secteurs', label: 'Secteurs', href: siteURL(slug) },
   { id: 'infos', label: 'Informations', href: siteURL(slug, '_infos') },
+  { id: 'pages', label: 'Pages', href: siteURL(slug, '_pages') },
 ] });
 
 // Fil d'Ariane d'un site : Sites › Arcenant [› onglet].

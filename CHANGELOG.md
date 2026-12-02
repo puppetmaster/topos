@@ -55,6 +55,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   modifications sont en jeu. Les changements arrivent aussitôt (flux d'événements), sans attendre le sondage.
 
 ### Ajouté
+- Éditeur : onglet « Pages » d'un site. Liste des pages à gauche (créer, ordonner par glisser-déposer, supprimer),
+  page choisie en pleine largeur avec texte et aperçu côte à côte (défilement lié), boutons Titre / Sous-titre,
+  image, nombre de mots et plein écran ; enregistrement automatique, Ctrl+S, conflit sans perte de texte ; aperçu PDF
+  de la page seule (périmètre `page:<site>/<page>`, texte en cours compris). Elle remplace la fenêtre « Écrire… » de
+  la fiche du site. L'introduction du topo s'écrit avec le même éditeur (plein écran compris).
 - Site en construction : `draft: true` dans `site.yaml` (case « Site en construction » de la fiche du site). Le site
   web et les PDF publiés le nomment, grisé et sans lien, avec la mention « En construction », sans aucune de ses
   pages ; l'aperçu de l'éditeur le montre en entier.

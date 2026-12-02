@@ -30,6 +30,7 @@ type Draft struct {
 	Sectors  map[string][]byte // chemin du fichier secteur (tel que chargé) -> YAML
 	Sites    map[string][]byte // chemin du fichier site.yaml (tel que chargé) -> YAML
 	Intro    *string           // texte de l'introduction (nil : lu sur le disque)
+	Pages    map[string]string // chemin du fichier d'une page de site (tel que résolu) -> texte
 }
 
 // Load charge un topo depuis son dossier.
@@ -302,7 +303,7 @@ func (t *Topo) readSite(root, sp, slug, rel string, d *Draft, scope string) (*Si
 			return nil, err
 		}
 	}
-	if err := st.loadPages(root, where, scope); err != nil {
+	if err := st.loadPages(root, where, scope, d.Pages); err != nil {
 		return nil, err
 	}
 	files := st.Order

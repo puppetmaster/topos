@@ -100,8 +100,9 @@ func pageSlug(file string) string {
 	return Slugify(base)
 }
 
-// loadPages lit les pages du site (après le chargement de site.yaml).
-func (st *Site) loadPages(root, where, scope string) error {
+// loadPages lit les pages du site (après le chargement de site.yaml) ; draft : textes de brouillon par
+// chemin de fichier (aperçu de l'éditeur), à la place de ceux du disque.
+func (st *Site) loadPages(root, where, scope string, draft map[string]string) error {
 	seen := map[string]bool{}
 	for i := range st.Pages {
 		p := &st.Pages[i]
@@ -125,7 +126,12 @@ func (st *Site) loadPages(root, where, scope string) error {
 			return fmt.Errorf("%s : deux pages ont le même nom de fichier %q", where, p.Slug)
 		}
 		seen[p.Slug] = true
-		b, mt, err := ReadFileStable(abs)
+		b, mt, err := []byte(nil), int64(0), error(nil)
+		if txt, ok := draft[abs]; ok {
+			b = []byte(txt)
+		} else {
+			b, mt, err = ReadFileStable(abs)
+		}
 		switch {
 		case errors.Is(err, os.ErrNotExist):
 			continue // signalé par Check
