@@ -493,16 +493,16 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       ops);
   }
 
-  // ----- introduction : éditeur de textes longs partagé avec les pages des sites (pages.js : docEditor) -----
-  function schedulePreview() { if (el.intro) el.intro.preview(); }
+  // ----- introduction : une page comme les autres (onglet Pages du topo) ; ici, son début et le lien -----
+  function schedulePreview() { /* l'introduction s'écrit dans l'onglet Pages */ }
   function introCard() {
-    el.intro = docEditor({ value: F.intro, label: 'Introduction', placeholder: 'Présentez votre topo : la région, l\'esprit, les conseils…',
-      oninput: v => { F.intro = v; changed(); } });
-    el.introTA = el.intro.ta;
+    const words = (F.intro.match(/[\p{L}\p{N}]+/gu) || []).length;
+    const start = F.intro.trim().split('\n').filter(l => l.trim()).slice(0, 3).join(' ').replace(/[*_#>`]/g, '');
     return h('section', { class: 'tcard intro' }, h('h2', null, 'Introduction'),
-      h('p', { class: 'note' }, 'Texte affiché au début du topo, sur la page web et dans le PDF. « Plein écran » pour écrire au large.',
-        infoTip(meta.intro.file ? 'Ce texte est écrit dans le fichier ' + meta.intro.file + ' du topo (format Markdown).' : 'Un fichier d\'introduction (intro.md) sera créé dans le topo et déclaré dans topo.yaml au premier enregistrement.')),
-      el.intro.root);
+      h('p', { class: 'note' }, 'Texte affiché au début du topo, sur la page web et dans le PDF. Elle s\'écrit dans l\'onglet Pages, comme les pages des sites.'),
+      F.intro.trim() ? h('blockquote', { class: 'introsum' }, start.length > 280 ? start.slice(0, 280) + '…' : start) : h('p', { class: 'note' }, 'Pas encore d\'introduction.'),
+      h('p', null, h('a', { class: 'btn primary', id: 'open-intro', href: topoURL(key, '_pages/intro') }, F.intro.trim() ? 'Écrire l\'introduction →' : 'Écrire une introduction →'),
+        F.intro.trim() ? h('span', { class: 'note' }, ' ' + words + (words > 1 ? ' mots' : ' mot')) : null));
   }
 
   // ----- construction -----

@@ -112,7 +112,13 @@ func (d *desk) menu() *application.Menu {
 	})
 	f.AddSeparator()
 	f.Add("Quitter").SetAccelerator("CmdOrCtrl+Q").OnClick(func(*application.Context) { d.app.Quit() })
-	m.AddRole(application.EditMenu)
+	// Menu Édition : macOS seulement, où il fait marcher Cmd+C, Cmd+V… dans la page. Sous Linux et Windows, celui de
+	// Wails prend Retour arrière, Ctrl+Z, Ctrl+X, Ctrl+C, Ctrl+V et Ctrl+A comme raccourcis de menu, avant la page :
+	// Retour arrière n'effaçait plus rien dans les champs et Ctrl+Z n'atteignait pas l'annulation de l'éditeur. Sans
+	// lui, la page reçoit ces touches directement (le moteur web les gère, l'éditeur aussi).
+	if runtime.GOOS == "darwin" {
+		m.AddRole(application.EditMenu)
+	}
 	v := m.AddSubmenu("Affichage")
 	v.Add("Recharger").SetAccelerator("CmdOrCtrl+R").OnClick(func(*application.Context) { d.win.Reload() })
 	m.AddRole(application.WindowMenu)

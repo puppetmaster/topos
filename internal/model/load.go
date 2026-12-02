@@ -118,6 +118,8 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 			}
 			t.Intro, t.IntroMTime = string(b), mt
 		}
+	} else if d.Intro != nil { // brouillon d'une première introduction (pas encore de fichier)
+		t.Intro = *d.Intro
 	}
 	if t.Banner != "" {
 		if t.BannerAbs, err = safefs.Resolve(dir, dir, t.Banner); err != nil {

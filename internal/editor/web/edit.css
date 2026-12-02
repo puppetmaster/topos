@@ -1263,3 +1263,9 @@ input.pg-title-in { width: 100%; margin-top: var(--s1); padding: .45rem .7rem; f
 .pg-empty { max-width: 36rem; padding: var(--s5) 0; }
 .pg-sum { margin: var(--s2) 0; padding-left: 1.2rem; }
 .pg-sum li + li { margin-top: 2px; }
+.introsum { margin: var(--s2) 0; padding: .4rem .8rem; border-left: 3px solid var(--border); color: var(--muted); font-style: italic; }
+.pg-group + .pg-group { margin-top: var(--s4); }
+.pg-group h3 { margin: 0 0 var(--s1); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.pg-item.pg-intro a { font-style: italic; }
+.pg-add { margin-top: var(--s1); }
+h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
