@@ -50,7 +50,7 @@ function startDraw(r) {
 // Outil Tracer sans voie choisie : le premier clic crée la voie (numéro suivant), dans la même étape d'annulation
 // que son premier point. Son nom se saisit à la fin du tracé.
 function newDrawnRoute() {
-  const nr = { id: uid++, num: nextNum(), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, line: null };
+  const nr = mkRoute({ id: uid++, num: nextNum(), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
   applyGrade(nr);
   S.routes.push(nr);
   selectRoute(nr.id);
@@ -155,7 +155,9 @@ function selectRoute(id) {
   if (S.tab !== 'routes') showTab('routes');
   S.sel = id; S.selPt = null; S.hoverPt = null; S.pitchSel = null; S.extendEnd = null;
   const r = selRoute();
-  if (r && r.line && r.line.photo !== S.photoId && S.photos.some(p => p.id === r.line.photo)) { S.photoId = r.line.photo; loadPhoto(); }
+  // voie pas tracée sur la photo affichée mais sur une autre : on y va (la première où elle l'est)
+  const tp = r && !r.line && tracedPhotos(r);
+  if (tp && tp.length) { S.photoId = tp[0]; loadPhoto(); }
   renderList(); renderForm(); renderSvg(); syncMode(); syncGuide();
 }
 
@@ -221,7 +223,7 @@ function addRoute(keepMode) {
   let plan = i >= 0 && i < S.routes.length - 1 ? Renum.planInsert(S.routes, S.routes[i].num) : null;
   if (plan && Renum.conflicts(S.routes, plan.changes)) plan = null; // jamais de doublon : numéro suivant, sans décalage
   const changes = plan ? plan.changes : [];
-  const nr = { id: uid++, num: plan ? plan.num : nextNum(), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, line: null };
+  const nr = mkRoute({ id: uid++, num: plan ? plan.num : nextNum(), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
   applyNums(changes);
   applyGrade(nr);
   S.routes.splice(i >= 0 ? i + 1 : S.routes.length, 0, nr);
@@ -244,7 +246,9 @@ function addRoute(keepMode) {
 
 async function deleteRoute() {
   const r = selRoute(); if (!r) return;
-  const deps = S.routes.filter(x => x !== r && x.line && x.line.from && (fromRef(x) || {}).ref === r); // voies qui partent d'un relais de celle-ci
+  // voies qui partent d'un relais de celle-ci, sur l'une ou l'autre photo
+  const depOn = x => S.photos.some(p => withPhoto(p.id, () => x.line && x.line.from && (fromRef(x) || {}).ref === r));
+  const deps = S.routes.filter(x => x !== r && depOn(x));
   const ok = await dialog({ title: 'Supprimer cette voie ?', confirm: 'Supprimer', danger: true,
     body: [h('p', null, 'La voie ', h('strong', null, `${r.num} — ${r.name || '(sans nom)'}`), ' et son tracé seront supprimés. Vous pouvez annuler (Ctrl+Z).'),
       deps.length ? h('p', { class: 'note', id: 'del-from-note' }, `${deps.length > 1 ? 'Les voies' : 'La voie'} ${deps.map(x => x.num).join(', ')} ${deps.length > 1 ? 'perdent' : 'perd'} leur départ commun avec elle : leur tracé propre est conservé, mais ne part plus de la voie supprimée.`) : null] });
@@ -253,7 +257,7 @@ async function deleteRoute() {
   // une voie « 11 » sans variante restante : les bases suivantes remontent d'un cran ; supprimer « 11b » ne décale rien
   const changes = Renum.planDelete(S.routes, r);
   S.routes = S.routes.filter(x => x.id !== r.id);
-  for (const x of deps) if (x.line) x.line.from = null; // départ commun détaché, tracé propre conservé
+  for (const x of deps) for (const l of x.lines) if (l.from && (l.from.rid === r.id || String(l.from.route) === String(r.num))) l.from = null; // départ commun détaché, tracé propre conservé
   applyNums(changes);
   deselect(); updateStatus();
   if (!changes.length) return;
@@ -379,7 +383,11 @@ async function addPoint(ev, shift, draw) {
   const created = !r;
   if (created) { pushHistory(); r = newDrawnRoute(); } // Tracer sans voie : le clic crée la voie
   const l = r.line;
-  if (l && l.points.length && l.photo !== S.photoId) return toast('Le tracé de cette voie est sur une autre photo', 'warn');
+  // voie tracée ailleurs seulement : l'outil Tracer lui ajoute un tracé sur cette photo (Maj+clic n'insère que sur un tracé)
+  if (!l && !created && r.lines.length) {
+    if (!draw) return toast('La voie ' + r.num + ' n\'est pas tracée sur cette photo : outil Tracer pour l\'y tracer aussi', 'warn');
+    toast('Voie ' + r.num + ' : nouveau tracé sur cette photo (elle reste tracée sur ' + (r.lines.length > 1 ? 'les autres' : 'l\'autre') + ')');
+  }
   const end = draw && l && l.points.length >= 2 ? drawEnd(l, [x, y]) : 'top';
   // double-clic : le second clic tombe sur le premier point, on ne pose pas de doublon (l'appelant termine)
   if (draw && l && l.points.length) {

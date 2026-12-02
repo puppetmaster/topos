@@ -152,7 +152,7 @@ function renderTabs() {
 
 // étapes guidées d'un secteur neuf : photo, voie, tracé ; elles disparaissent d'elles-mêmes
 function syncGuide() {
-  const hasPhoto = S.photos.length > 0, hasRoute = S.routes.length > 0, drawn = S.routes.some(r => r.line && r.line.points.length >= 2);
+  const hasPhoto = S.photos.length > 0, hasRoute = S.routes.length > 0, drawn = S.routes.some(r => r.lines.some(l => l.points.length >= 2));
   if (hasPhoto && hasRoute && drawn) S.guideDone = true;
   el.guide.hidden = !!S.guideDone;
   if (S.guideDone) return;

@@ -14,6 +14,37 @@ let S, AS, guardLeave, app;
 // ----- état -----
 let uid = 1;
 
+// Tracés d'une voie : r.lines les garde tous (un par photo, le principal d'abord, comme line puis lines dans le YAML).
+// r.line est le tracé de la photo affichée (S.photoId), null si la voie n'y est pas tracée : le code qui travaille sur
+// la photo affichée n'a pas à connaître les autres. L'écrire remplace (ou ajoute) le tracé de sa photo ; null retire
+// celui de la photo affichée. Les autres photos : r.lines, ou withPhoto().
+const RouteProto = {
+  get line() { return (this.lines || []).find(l => l.photo === S.photoId) || null; },
+  set line(v) {
+    const ls = this.lines || (this.lines = []);
+    if (v == null) { const i = ls.findIndex(l => l.photo === S.photoId); if (i >= 0) ls.splice(i, 1); return; }
+    if (!v.photo) v.photo = S.photoId;
+    const i = ls.findIndex(l => l.photo === v.photo);
+    if (i >= 0) ls[i] = v; else ls.push(v);
+  },
+};
+// voie de l'éditeur : prototype RouteProto ; un champ « line » (objet littéral, voie du serveur) passe dans lines
+function mkRoute(o) {
+  const own = Object.prototype.hasOwnProperty.call(o, 'line') ? o.line : undefined;
+  if (own !== undefined) delete o.line;
+  Object.setPrototypeOf(o, RouteProto);
+  if (!Array.isArray(o.lines)) o.lines = [];
+  if (own) o.lines.unshift(own);
+  return o;
+}
+// photos sur lesquelles la voie est tracée (au moins 2 points), dans l'ordre des photos du secteur
+const tracedPhotos = r => S.photos.filter(p => (r.lines || []).some(l => l.photo === p.id && l.points.length >= 2)).map(p => p.id);
+// exécute fn avec la photo pid comme photo affichée (r.line désigne alors les tracés de pid), sans rien redessiner
+function withPhoto(pid, fn) {
+  const old = S.photoId; S.photoId = pid;
+  try { return fn(); } finally { S.photoId = old; }
+}
+
 const setSelPts = arr => { S.selPts = [...new Set(arr)].sort((a, b) => a - b); };
 
 const pref = (k, v) => { try { localStorage.setItem('topo.edit.' + k, v ? '1' : '0'); } catch (e) { /* ignoré */ } };
@@ -74,7 +105,8 @@ function loadFrom(d) {
     const id = uid++;
     S.origById.set(id, i);
     if (r.grade) grades.set(r.grade, { band: r.band, color: r.color, text: r.text }); // grande voie sans cotation : la couleur vient des longueurs
-    return { id, num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers, status: r.status, length: r.length, pitches: wrapPitches(r.pitches, S.pitchOrig), band: r.band, color: r.color, text: r.text, line: r.line };
+    return mkRoute({ id, num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers, status: r.status, length: r.length, pitches: wrapPitches(r.pitches, S.pitchOrig), band: r.band, color: r.color, text: r.text,
+      lines: [r.line, ...(r.lines || [])].filter(Boolean) });
   });
   linkFrom();
 }
@@ -82,8 +114,10 @@ function loadFrom(d) {
 // départ commun : on retient aussi l'identifiant (interne) de la voie de référence, pour suivre ses changements de numéro
 function linkFrom() {
   for (const r of S.routes) {
-    const f = r.line && r.line.from;
-    if (f) { const ref = S.routes.find(x => String(x.num) === String(f.route)); if (ref) f.rid = ref.id; }
+    for (const l of r.lines) {
+      const f = l.from;
+      if (f) { const ref = S.routes.find(x => String(x.num) === String(f.route)); if (ref) f.rid = ref.id; }
+    }
   }
 }
 
@@ -112,7 +146,7 @@ const payload = () => (syncFrom(), {
   routes: S.routes.map(r => ({
     orig: S.origById.has(r.id) ? S.origById.get(r.id) : -1,
     num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers,
-    status: r.status, length: r.length || 0, line: r.line,
+    status: r.status, length: r.length || 0, line: r.lines[0] || null, lines: r.lines.slice(1),
     pitches: (r.pitches || []).map(pi => ({ orig: S.pitchOrig.has(pi.pid) ? S.pitchOrig.get(pi.pid) : -1, grade: pi.grade, length: pi.length || 0, bolts: pi.bolts || 0, name: pi.name || '', description: pi.description || '' })),
   })),
   photos: S.photos.map(photoPayload),
@@ -142,7 +176,7 @@ function snapshot() {
   const routes = full.routes.map((r, i) => {
     let out = r; const sr = savedRoute(r), lab = 'voie ' + r.num;
     const fix = (patch, why) => { out = { ...out, ...patch }; probs.push(why); };
-    if (r.line && r.line.points.length === 1) fix({ line: sr ? sr.line : null }, 'le tracé de la ' + lab + ' n\'a qu\'un point (il en faut 2 au moins)');
+    if ([r.line, ...r.lines].some(l => l && l.points.length === 1)) fix({ line: sr ? sr.line : null, lines: sr ? sr.lines : [] }, 'le tracé de la ' + lab + ' n\'a qu\'un point (il en faut 2 au moins)');
     const gs = gradeState(r.grade);
     if (gs !== 'ok') fix({ grade: sr ? sr.grade : '' }, gs === 'bad' ? 'cotation illisible « ' + r.grade + ' » (' + lab + ')' : 'cotation de la ' + lab + ' en cours de vérification');
     if ((r.warning || '').length > WARN_MAX) fix({ warning: sr ? sr.warning : '' }, 'interdiction trop longue (' + lab + ' : ' + WARN_MAX + ' signes au plus)');
@@ -210,7 +244,7 @@ const snap = () => JSON.stringify({ name: S.name, description: S.description, ap
 
 function restore(js) {
   const d = JSON.parse(js);
-  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.pdfLayout = d.pdfLayout || 'auto'; S.pageBreaks = d.pageBreaks || ''; S.warning = d.warning || ''; S.routes = d.routes; S.illustrations = d.illustrations;
+  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.pdfLayout = d.pdfLayout || 'auto'; S.pageBreaks = d.pageBreaks || ''; S.warning = d.warning || ''; S.routes = d.routes.map(mkRoute); S.illustrations = d.illustrations;
   // le fichier image d'une photo (remplacement) n'est pas annulable : on garde l'actuel
   S.photos = d.photos.map(rp => { const cur = S.photos.find(q => q.id === rp.id); return cur ? { ...rp, file: cur.file, url: cur.url, w: cur.w, h: cur.h } : rp; });
   S.refKey = null;
@@ -268,8 +302,8 @@ function initState() {
   });
   guardLeave = Autosave.guardFor(AS, 'de ce secteur');
   S.photoId = (() => {
-    const first = S.routes.find(r => r.line && S.photos.some(p => p.id === r.line.photo));
-    return first ? first.line.photo : (S.photos[0] && S.photos[0].id) || null;
+    const first = S.routes.map(r => r.lines.find(l => S.photos.some(p => p.id === l.photo))).find(Boolean);
+    return first ? first.photo : (S.photos[0] && S.photos[0].id) || null;
   })();
 
   // ----- DOM -----

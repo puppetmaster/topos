@@ -26,7 +26,8 @@ function diffWithDisk(d) {
   // listerait presque toutes les voies. En dernier recours seulement, le même numéro.
   const labels = { name: 'nom', grade: 'cotation', description: 'description', status: 'statut', length: 'longueur', warning: 'interdiction' };
   const norm = v => String(v == null ? '' : v).trim().toLowerCase();
-  const lineKey = r => (r.line && r.line.points ? JSON.stringify(r.line.points) : '');
+  // tracé principal : celui du disque (dr.line) ou le premier de la voie de l'éditeur (r.lines)
+  const lineKey = r => { const l = r.lines ? r.lines[0] : r.line; return l && l.points ? JSON.stringify(l.points) : ''; };
   const free = new Set(S.routes), pairs = [], lost = [];
   const take = (dr, pick) => { const m = [...free].filter(pick); if (m.length === 1) { free.delete(m[0]); pairs.push([dr, m[0]]); return true; } return false; };
   const steps = [
@@ -43,7 +44,7 @@ function diffWithDisk(d) {
   for (const [dr, m] of pairs) {
     const ch = Object.entries(labels).filter(([k]) => String(dr[k] == null ? '' : dr[k]) !== String(m[k] == null ? '' : m[k])).map(([, l]) => l);
     if (JSON.stringify(dr.openers || []) !== JSON.stringify(m.openers || [])) ch.push('ouvreurs');
-    if (JSON.stringify(dr.line || null) !== JSON.stringify(m.line || null)) ch.push('tracé');
+    if (JSON.stringify([dr.line, ...(dr.lines || [])].filter(Boolean)) !== JSON.stringify(m.lines)) ch.push('tracé');
     if (JSON.stringify((dr.pitches || []).map(p => [p.grade, p.length])) !== JSON.stringify((m.pitches || []).map(p => [p.grade, p.length]))) ch.push('longueurs');
     if (ch.length) lines.push('Voie ' + m.num + ' « ' + (m.name || dr.name || 'sans nom') + ' » : ' + (ch.length > 1 ? 'différences' : 'différence') + ' (' + ch.join(', ') + ')');
   }
@@ -143,5 +144,5 @@ function initStart() {
     if (r && r.id !== S.sel) selectRoute(r.id);
   });
   if (r0) selectRoute(r0.id); else syncSelMemo(); // voie de l'adresse (#voie-12) ou de l'onglet
-  window.__topoEditor = { S, payload, snapshot, AS, selectRoute, flush: () => AS.flush(), RefMath, curRef, undo, redo, showTab, setMode, grades }; // pour les tests automatisés
+  window.__topoEditor = { S, payload, snapshot, AS, selectRoute, setPhoto, flush: () => AS.flush(), RefMath, curRef, undo, redo, showTab, setMode, grades }; // pour les tests automatisés
 }
