@@ -1,9 +1,5 @@
 'use strict';
 // mise en page d'un secteur dans le PDF (model.SectorLayouts)
-const SECTOR_LAYOUTS = [['auto', 'automatique'], ['compact', 'photo et liste sur la même page si possible'], ['split', 'une page photo, une page liste']];
-// secteur à plusieurs photos (pdf_photos) et côté de chaque photo à côté de sa liste (pdf_side)
-const PHOTO_LAYOUTS = [['auto', 'la première avec toute la liste'], ['together', 'côte à côte, puis toute la liste'], ['each', 'une partie par photo, avec ses voies']];
-const PHOTO_SIDES = [['', 'au choix'], ['left', 'à gauche de la liste'], ['right', 'à droite de la liste']];
 /* Éditeur de secteur : construction du DOM (el), barre d'outils de la photo, colonne de droite (onglets Voies et Secteur).
    Fragment de la fermeture historique d'editorPage : ces déclarations sont de portée globale (partagées par les
    scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initDom(), appelée par editorPage()
@@ -340,13 +336,8 @@ function initDom() {
   el.sname = h('input', { type: 'text', id: 'f-sname', maxlength: 200, oninput: ev => field(() => { S.name = ev.target.value; }) });
   el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: 'ex. 5 min depuis le parking', oninput: ev => field(() => { S.approach = ev.target.value; }) });
   el.sorient = h('input', { type: 'text', id: 'f-orientation', maxlength: 40, list: 'orientations', placeholder: 'ex. S, NE…', oninput: ev => field(() => { S.orientation = ev.target.value; }) });
-  // mise en page du secteur dans le PDF (pdf_layout) : réglage du secteur, pas d'une illustration
-  el.slayout = h('select', { id: 'f-pdf-layout', onchange: ev => { S.typing = false; field(() => { S.pdfLayout = ev.target.value; }); S.typing = false; } },
-    ...SECTOR_LAYOUTS.map(([v, t]) => h('option', { value: v }, t)));
-  // photos dans le PDF : rempli par renderPhotoPdf (dépend des photos du secteur)
-  el.photoPdf = h('div', { class: 'photopdf', id: 'f-pdf-photos-box' });
-  // sauts de page forcés dans la liste des voies (page_breaks) : numéros de voies, accrochés aux voies et non aux pages
-  el.spbreaks = h('input', { type: 'text', id: 'f-pdf-breaks', maxlength: 200, placeholder: 'ex. 5, 12', autocomplete: 'off', oninput: ev => field(() => { S.pageBreaks = ev.target.value; }) });
+  // mise en page du PDF (disposition en vignettes, photos multiples, sauts de page) : rempli par renderPhotoPdf
+  el.photoPdf = h('div', { class: 'photopdf', id: 'f-pdf-layout' });
   el.orientList = h('datalist', { id: 'orientations' }, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(v => h('option', { value: v })));
   el.swarn = h('input', { type: 'text', id: 'f-swarn', maxlength: WARN_MAX, placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-swarn-note', oninput: ev => field(() => { S.warning = ev.target.value; }) });
   el.sdesc = h('textarea', { rows: 3, id: 'f-sdesc', oninput: ev => field(() => { S.description = ev.target.value; }) });
@@ -438,11 +429,7 @@ function initDom() {
       // l'outil principal du groupe, en tête : il règle à la fois la disposition, les sauts de page et les illustrations
       h('p', { class: 'pbrow' }, h('button', { class: 'btn sm', type: 'button', id: 'f-pdfblocks', onclick: () => pdfBlocksDialog(),
         title: 'Voir les pages du PDF de ce secteur et y placer les illustrations à la souris (glisser, échelle, saut de page)' }, 'Mise en page PDF…')),
-      h('label', null, 'Mise en page dans le PDF', el.slayout),
-      h('p', { class: 'note' }, 'Photo et liste des voies sur la même page, ou une page chacune (la liste accueille alors mieux les illustrations).'),
       el.photoPdf,
-      h('label', null, 'Sauts de page avant les voies', el.spbreaks),
-      h('p', { class: 'note' }, 'Numéros de voies, séparés par des virgules : la liste passe à une nouvelle page avant chacune.'),
       section('ill', 'Illustrations', [el.illBody, el.illFile])]),
     el.secMore,
     el.orientList];

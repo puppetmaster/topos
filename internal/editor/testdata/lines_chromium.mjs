@@ -4,7 +4,8 @@
 // Secteur mur-echauffement avec une seconde photo « autre » : la voie 1 (tracée sur « main ») reste choisie quand on
 // passe sur « autre », « Tracer aussi sur cette photo », deux clics : le YAML garde line (main) et gagne lines (autre) ;
 // la liste montre les deux photos ; retour sur « main » : le tracé d'origine est intact ; Annuler retire le second tracé.
-// Puis les photos dans le PDF : « Plusieurs photos » et côtés (YAML) ; avec TYPST, la fenêtre « Mise en page PDF » (each, together, annuler).
+// Puis la mise en page du PDF : vignettes de disposition et des photos, côté par photo, sauts de page (YAML) ; avec
+// TYPST, la fenêtre « Mise en page PDF » (each, together, annuler).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -104,26 +105,41 @@ try {
   ok('Annuler : second tracé retiré', await P.ev(`${r1}.lines.length===1 && ${r1}.lines[0].photo==='main'`));
   await P.ev(`${E}.flush()`); await sleep(500);
   ok('YAML : lines retiré', !/lines:/.test(readYaml().split('- num: "2"')[0]));
-  // Photos dans le PDF (groupe PDF de l'onglet Secteur) : plusieurs photos et côté de chaque photo
+  // Mise en page du PDF (groupe PDF de l'onglet Secteur) : vignettes de disposition, photos multiples, sauts de page
   await P.ev(`${E}.showTab('sector')`); await sleep(300);
-  const pick = async (sel, v) => { await P.ev(`(()=>{const s=document.querySelector(${JSON.stringify(sel)}); s.value=${JSON.stringify(v)}; s.dispatchEvent(new Event('change'));})()`); await sleep(200); await P.ev(`${E}.flush()`); await sleep(400); };
-  ok('groupe PDF : menu « Plusieurs photos » et un côté par photo', await P.ev(`!!document.querySelector('#f-pdf-photos') && document.querySelectorAll('#f-pdf-photos-box .f-pdf-side').length===2`));
-  await pick('#f-pdf-photos', 'each');
-  ok('YAML : pdf_photos: each', /^pdf_photos: each$/m.test(readYaml()), readYaml().split('routes:')[0]);
+  const press1 = async sel => { await P.ev(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(200); await P.ev(`${E}.flush()`); await sleep(400); };
+  const head = () => readYaml().split('routes:')[0];
+  const checked = sel => P.ev(`document.querySelector(${JSON.stringify(sel)})?.getAttribute('aria-checked')==='true'`);
+  ok('groupe PDF : vignettes (5 dispositions, 3 pour les photos), Auto choisie', await P.ev(`document.querySelectorAll('#f-pdf-layout .pcard').length===8`) && await checked('#f-page-auto'));
+  const shot = async name => { if (!process.env.SHOTS) return; fs.mkdirSync(process.env.SHOTS, { recursive: true }); const c = await P.ev(`(()=>{const g=document.querySelector('#grp-pdf'); g.scrollIntoView(); const b=g.getBoundingClientRect(); return {x:b.x,y:b.y,width:b.width,height:Math.min(b.height,900),scale:1};})()`); const r = await P.send('Page.captureScreenshot', { format: 'png', clip: c }); fs.writeFileSync(path.join(process.env.SHOTS, name + '.png'), Buffer.from(r.data, 'base64')); };
+  await shot('groupe-pdf');
+  await press1('#f-page-right');
+  ok('« Photo à droite » : pdf_side: right sur les deux photos', (head().match(/pdf_side: right/g) || []).length === 2 && !/pdf_layout/.test(head()) && await checked('#f-page-right'), head());
+  await press1('#f-page-above');
+  ok('« Photo dessus » : pdf_layout: above, côtés retirés', /^pdf_layout: above$/m.test(head()) && !/pdf_side/.test(head()), head());
+  await press1('#f-page-auto');
+  ok('« Auto » : pdf_layout retiré', !/pdf_layout|pdf_side/.test(head()), head());
+  await press1('#f-photos-each');
+  ok('« Une page par photo » : pdf_photos: each, un côté par photo', /^pdf_photos: each$/m.test(head()) && await P.ev(`document.querySelectorAll('#f-pdf-layout .pside').length===2`), head());
   const mainIdx = await P.ev(`${E}.S.photos.findIndex(p=>p.id==='main')`);
-  await pick('#f-pdf-side-' + mainIdx, 'right');
-  ok('YAML : pdf_side: right sur main', /id: main[\s\S]*?pdf_side: right/.test(readYaml().split('routes:')[0]), readYaml().split('routes:')[0]);
+  await press1('#f-side-' + mainIdx + '-right');
+  ok('côté de la photo main : à droite, aucune vignette de disposition choisie', /id: main[\s\S]*?pdf_side: right/.test(head()) && (head().match(/pdf_side/g) || []).length === 1 && await P.ev(`!document.querySelector('#f-pdf-layout .pcards .pcard.on[id^="f-page-"]')`), head());
+  await P.ev(`(()=>{const s=document.querySelector('#f-break-add'); s.value='3'; s.dispatchEvent(new Event('change'));})()`); await sleep(200); await P.ev(`${E}.flush()`); await sleep(400);
+  await shot('groupe-pdf-each');
+  ok('saut de page : étiquette « avant la voie 3 », page_breaks', /page_breaks:[\s\S]*?["']?3["']?/.test(head()) && await P.ev(`!!document.querySelector('#f-pdf-layout .pchip[data-break="3"]')`), head());
+  await press1('#f-pdf-layout .pchip[data-break="3"] .pchipx');
+  ok('« × » retire le saut de page', !/page_breaks/.test(head()));
   if (process.env.TYPST) {
     await P.click('#f-pdfblocks');
     const loaded = () => P.waitFor(`!!document.querySelector('.pbpage') && !document.querySelector('.pbpages.loading')`, 90000);
     const photoPages = () => P.ev(`[...new Set([...document.querySelectorAll('.pbel.pb-photo')].map(e=>e.closest('.pbpage').dataset.page))].length`);
     await loaded(); await sleep(300);
-    ok('fenêtre : réglage « each », une page par photo', await P.ev(`document.querySelector('#pb-pdf-photos')?.value==='each'`) && await photoPages() === 2, String(await photoPages()));
-    await P.ev(`(()=>{const s=document.querySelector('#pb-pdf-photos'); s.value='together'; s.dispatchEvent(new Event('change'));})()`);
+    ok('fenêtre : « Une page par photo », une page par photo', await checked('#pb-photos-each') && await photoPages() === 2, String(await photoPages()));
+    await P.ev(`document.querySelector('#pb-photos-together').click()`);
     await sleep(300); await loaded(); await sleep(300);
-    ok('fenêtre : « together », les deux photos sur une page', /^pdf_photos: together$/m.test(readYaml()) && await photoPages() === 1 && await P.ev(`document.querySelectorAll('.pbel.pb-photo').length===2`), String(await photoPages()));
+    ok('fenêtre : « Côte à côte », les deux photos sur une page', /^pdf_photos: together$/m.test(readYaml()) && await photoPages() === 1 && await P.ev(`document.querySelectorAll('.pbel.pb-photo').length===2`), String(await photoPages()));
     await P.click('.f-pb-undo'); await sleep(300); await loaded(); await sleep(300);
-    ok('fenêtre : Annuler revient à « each »', /^pdf_photos: each$/m.test(readYaml()) && await P.ev(`document.querySelector('#pb-pdf-photos').value==='each' && document.querySelector('#f-pdf-photos').value==='each'`));
+    ok('fenêtre : Annuler revient à « Une page par photo »', /^pdf_photos: each$/m.test(readYaml()) && await checked('#pb-photos-each') && await checked('#f-photos-each'));
     await P.press('Escape', 0, 'Escape'); await sleep(200);
   }
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));

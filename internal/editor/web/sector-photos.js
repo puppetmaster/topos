@@ -137,31 +137,101 @@ async function uploadIllustration(ev) {
 }
 
 
-// Photos dans le PDF : mise en page d'un secteur à plusieurs photos (pdf_photos) et côté de chaque photo à côté de
-// sa liste (pdf_side). apply(mut) applique la modification : champ du formulaire (field), ou fenêtre « Mise en page
-// PDF » (enregistrée puis aperçu recalculé). Les identifiants (f-pdf-photos, f-pdf-side-<rang>) suivent le préfixe idp.
-function photoPdfControls(apply, idp = 'f-') {
-  const out = [];
-  const pick = (cur, opts, attrs, set) => h('select', { ...attrs, onchange: ev => apply(() => set(ev.target.value)) },
-    ...opts.map(([v, t]) => h('option', { value: v, selected: v === cur }, t)));
+// ----- groupe PDF : disposition de la page en vignettes, photos multiples, sauts de page -----
+// Un seul choix visuel écrit les clés existantes : pdf_layout du secteur (auto | above | split ; compact, ancien, est
+// lu comme Automatique) et pdf_side de chaque photo (left | right) ; pdf_photos pour un secteur à plusieurs photos.
+const PAGE_CARDS = [
+  ['auto', 'Auto', 'topo choisit'],
+  ['above', 'Photo dessus', 'voies dessous'],
+  ['left', 'Photo à gauche', 'voies à droite'],
+  ['right', 'Photo à droite', 'voies à gauche'],
+  ['split', 'Deux pages', 'photo, puis voies'],
+];
+const PHOTOS_CARDS = [
+  ['auto', 'Photo 1 et la liste', 'les autres à part'],
+  ['together', 'Côte à côte', 'toute la liste dessous'],
+  ['each', 'Une page par photo', 'chacune ses voies'],
+];
+
+// vignette choisie : '' si les photos ont des côtés différents (réglés photo par photo, « Une page par photo »)
+function pageCard() {
+  if (S.pdfLayout === 'split' || S.pdfLayout === 'above') return S.pdfLayout;
+  const sides = new Set(S.photos.map(p => p.pdf_side || ''));
+  if (sides.size > 1) return '';
+  const one = [...sides][0];
+  return one || 'auto';
+}
+
+function setPageCard(k) {
+  S.pdfLayout = k === 'above' || k === 'split' ? k : 'auto';
+  for (const p of S.photos) p.pdf_side = k === 'left' || k === 'right' ? k : '';
+}
+
+// schéma d'une page (ou de deux) : photo en bleu, liste des voies en traits
+function pageMini(k) {
+  const ph = (f = 3) => h('i', { class: 'mph', style: { flex: f } }), ls = (f = 2) => h('i', { class: 'mls', style: { flex: f } });
+  const row = (...k2) => h('i', { class: 'mrow' }, ...k2);
+  const page = (cls, ...k2) => h('i', { class: 'mpage ' + cls }, ...k2);
+  switch (k) {
+  case 'left': return page('mrow', ph(), ls());
+  case 'right': return page('mrow', ls(), ph());
+  case 'split': return h('i', { class: 'mpair' }, page('mcol', ph()), page('mcol', ls()));
+  case 'together': return page('mcol', row(ph(1), ph(1)), ls());
+  case 'each': return h('i', { class: 'mpair' }, page('mcol', ph(2), ls(1)), page('mcol', ph(2), ls(1)));
+  default: return page('mcol', ph(), ls());
+  }
+}
+
+function cardGroup(label, cards, cur, idp, onPick) {
+  return h('div', { class: 'pcards', role: 'radiogroup', 'aria-label': label },
+    ...cards.map(([k, t, sub]) => h('button', { type: 'button', class: 'pcard' + (k === cur ? ' on' : ''), id: idp + k, role: 'radio', 'aria-checked': k === cur ? 'true' : 'false',
+      'data-k': k, onclick: () => { if (k !== cur) onPick(k); } }, pageMini(k), h('span', { class: 'pct' }, t), h('span', { class: 'pcs' }, sub))));
+}
+
+// Réglages de la mise en page du PDF. apply(mut) applique une modification : champ du formulaire, ou fenêtre « Mise en
+// page PDF » (enregistrée puis aperçu recalculé). idp préfixe les identifiants (f- : formulaire, pb- : fenêtre) ;
+// breaks : étiquettes des sauts de page (la fenêtre a ses propres boutons « couper ici »).
+function pdfLayoutControls(apply, idp = 'f-', breaks = true) {
+  const out = [h('p', { class: 'plabel' }, 'Disposition de la page'),
+    cardGroup('Disposition de la page', PAGE_CARDS, pageCard(), idp + 'page-', k => apply(() => setPageCard(k)))];
   if (S.photos.length >= 2) {
-    out.push(h('label', null, 'Plusieurs photos', pick(S.pdfPhotos || 'auto', PHOTO_LAYOUTS, { id: idp + 'pdf-photos' }, v => { S.pdfPhotos = v; })));
+    out.push(h('p', { class: 'plabel' }, 'Avec ' + S.photos.length + ' photos'),
+      cardGroup('Avec plusieurs photos', PHOTOS_CARDS, S.pdfPhotos || 'auto', idp + 'photos-', k => apply(() => { S.pdfPhotos = k; })));
+    // une page par photo : le côté de chaque photo, à part
+    if (S.pdfPhotos === 'each') {
+      out.push(h('div', { class: 'psides' }, ...S.photos.map((p, i) => h('div', { class: 'pside' },
+        h('span', null, 'Photo ' + (i + 1) + (p.caption ? ' (' + p.caption + ')' : '')),
+        ...[['left', 'à gauche'], ['right', 'à droite']].map(([v, t]) => h('button', { type: 'button', class: 'btn sm' + (p.pdf_side === v ? ' on' : ''), id: idp + 'side-' + i + '-' + v,
+          'aria-pressed': p.pdf_side === v ? 'true' : 'false', title: p.pdf_side === v ? 'Laisser la mise en page choisir' : 'Photo ' + t + ' de sa liste de voies',
+          onclick: () => apply(() => { p.pdf_side = p.pdf_side === v ? '' : v; }) }, t))))));
+    }
   }
-  if (S.photos.length) {
-    out.push(h('div', { class: 'photosides' }, ...S.photos.map((p, i) => h('label', null,
-      (S.photos.length > 1 ? 'Photo ' + (i + 1) : 'Photo') + (p.caption ? ' (' + p.caption + ')' : ''),
-      pick(p.pdf_side || '', PHOTO_SIDES, { id: idp + 'pdf-side-' + i, class: 'f-pdf-side', 'data-photo': p.id, title: 'Côté de la photo quand le PDF la pose à côté de sa liste de voies' },
-        v => { p.pdf_side = v; })))));
-  }
+  if (breaks) out.push(breakChips(apply, idp));
   return out;
 }
 
+// sauts de page (page_breaks) : une étiquette par voie, « × » le retire ; « Ajouter » en pose un avant une voie
+function breakChips(apply, idp) {
+  const list = pageBreakList(S.pageBreaks), nums = S.routes.map(r => String(r.num));
+  const set = l => { S.pageBreaks = l.sort((a, b) => nums.indexOf(a) - nums.indexOf(b)).join(', '); };
+  const add = h('select', { id: idp + 'break-add', 'aria-label': 'Ajouter un saut de page avant une voie', onchange: ev => { const v = ev.target.value; if (v) apply(() => set([...list, v])); } },
+    h('option', { value: '' }, '+ Saut de page avant…'),
+    ...S.routes.slice(1).filter(r => !list.includes(String(r.num))).map(r => h('option', { value: r.num }, 'la voie ' + r.num + (r.name ? ' – ' + r.name : ''))));
+  return h('div', { class: 'pbreaks' },
+    h('p', { class: 'plabel' }, 'Sauts de page'),
+    h('div', { class: 'pchips' },
+      ...list.map(n => h('span', { class: 'pchip', 'data-break': n }, 'avant la voie ' + n,
+        h('button', { type: 'button', class: 'pchipx', 'aria-label': 'Retirer le saut de page avant la voie ' + n, title: 'Retirer', onclick: () => apply(() => set(list.filter(x => x !== n))) }, '×'))),
+      add),
+    list.length ? null : h('p', { class: 'note' }, 'Aucun : la liste change de page toute seule. Un saut reste accroché à sa voie.'));
+}
+
 function renderPhotoPdf() {
-  el.photoPdf.replaceChildren(...photoPdfControls(mut => { S.typing = false; field(mut); S.typing = false; }));
+  el.photoPdf.replaceChildren(...pdfLayoutControls(mut => { S.typing = false; field(mut); S.typing = false; renderPhotoPdf(); }));
 }
 
 function renderAll() {
-  el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.sorient.value = S.orientation; el.slayout.value = S.pdfLayout || 'auto'; el.spbreaks.value = S.pageBreaks || ''; el.swarn.value = S.warning;
+  el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.sorient.value = S.orientation; el.swarn.value = S.warning;
   if (S.warning && !$('#sec-more').open) $('#sec-more').open = true;
   refSync(); syncOverlay(); syncText(); renderPhotosPanel(); renderPhotoPdf(); renderIllPanel(); syncSectorSel();
   renderList(); renderForm(); renderSvg(); syncMode(); updateStatus();

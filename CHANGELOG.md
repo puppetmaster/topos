@@ -10,6 +10,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Modifié
+- Éditeur, groupe PDF de l'onglet Secteur : la mise en page se choisit en vignettes qui montrent la page (« Auto »,
+  « Photo dessus », « Photo à gauche », « Photo à droite », « Deux pages », et pour plusieurs photos « Photo 1 et la
+  liste », « Côte à côte », « Une page par photo », avec le côté de chaque photo) ; les sauts de page sont des
+  étiquettes (× pour en retirer un, « + Saut de page avant… » pour en poser un). Les mêmes vignettes sont dans la
+  fenêtre « Mise en page PDF ». Nouvelle valeur `pdf_layout: above` (photo au-dessus de la liste) ; `compact` reste
+  lu mais n'est plus proposé. Avec `together`, la rangée de photos prend le côté de la première photo.
 - Éditeur : un secteur ou un site modifié ailleurs (autre onglet, fichier changé à la main) se met à jour tout
   seul quand rien n'est en attente d'enregistrement ; la bannière de conflit ne s'affiche plus que si vos propres
   modifications sont en jeu. Les changements arrivent aussitôt (flux d'événements), sans attendre le sondage.

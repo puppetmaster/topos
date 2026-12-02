@@ -1069,12 +1069,37 @@ details.sect details.sect { border-top-style: dashed; }
 /* Illustrations : emplacement et taille dans le PDF (sector-photos.js) */
 .illpdf { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin-top: .3rem; font-size: .85rem; color: var(--muted); }
 .illpdf select { font-size: .85rem; }
-/* Photos dans le PDF : plusieurs photos (pdf_photos), côté de chaque photo (pdf_side) ; formulaire et fenêtre */
-.photopdf { display: grid; gap: var(--s2); margin: var(--s2) 0; }
-.photopdf:empty { display: none; }
-.photosides { display: grid; gap: var(--s1); }
-.pbphotos { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2) var(--s4); }
-.pbphotos .photosides { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
+/* Mise en page du PDF (sector-photos.js, pdfLayoutControls) : vignettes de disposition, photos, sauts de page ;
+   formulaire (groupe PDF) et fenêtre « Mise en page PDF » (.pbphotos) */
+.photopdf { display: grid; gap: var(--s1); margin: var(--s2) 0; }
+.photopdf .plabel, .pbphotos .plabel { margin: var(--s2) 0 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: var(--s1); }
+.pcard { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.pcard:hover { border-color: var(--accent); }
+.pcard.on { border: 2px solid var(--accent); padding: 5px 3px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.pcard .pct { font-size: 11.5px; overflow-wrap: anywhere; font-weight: 600; line-height: 1.2; text-align: center; }
+.pcard .pcs { font-size: 11px; color: var(--muted); line-height: 1.2; text-align: center; }
+.mpage { flex: none; align-items: stretch; display: flex; gap: 2px; width: 46px; height: 33px; padding: 3px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 2px; background: #fff; margin-bottom: 3px; }
+.mpage.mcol, .mcol { flex-direction: column; }
+.mpage.mrow, .mrow { flex-direction: row; }
+.mcol, .mrow { display: flex; gap: 2px; flex: 3; }
+.mpair { flex: none; display: flex; gap: 3px; margin-bottom: 3px; }
+.mpage.mrow > i { height: 100%; }
+.mpage.mcol, .mpage.mrow { flex: none; }
+.mpair .mpage { width: 30px; margin: 0; }
+.mph { display: block; background: #85b7eb; border-radius: 1px; min-height: 4px; }
+.mls { display: block; min-height: 4px; background: repeating-linear-gradient(#9a9a9a 0 1px, transparent 1px 4px); }
+.psides { display: grid; gap: var(--s1); margin-top: var(--s1); }
+.pside { display: flex; align-items: center; gap: var(--s1); font-size: 13px; }
+.pside > span { flex: 1; }
+.pside .btn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.pchips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.pchip { display: inline-flex; align-items: center; gap: 2px; padding: 1px 2px 1px 8px; border-radius: 999px; background: var(--surface2); font-size: 12px; }
+.pchipx { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 6px; border-radius: 999px; }
+.pchipx:hover { color: var(--fg); background: var(--border); }
+.pchips select { font-size: 12px; max-width: 14rem; }
+.pbphotos { display: grid; gap: var(--s1); }
+.pbphotos .pcards { grid-template-columns: repeat(auto-fill, minmax(92px, 120px)); }
 .pbphotos:empty { display: none; }
 
 /* « Aperçu PDF » du secteur : pages et cadres des blocs (pdf-blocks.js) */

@@ -504,10 +504,11 @@ mon-topo/
   **plusieurs**, l'accueil montre les cartes des sites, chaque site a sa page (`<site>/index.html` : description, accès,
   carte, panorama, secteurs), ses secteurs sont sous `<site>/<secteur>.html`, avec fil d'Ariane ; le PDF a une page
   d'ouverture par site, et la table des matières comme l'index des voies sont groupés par site.
-- **Mise en page d'un secteur dans le PDF** : `pdf_layout:` dans le fichier du secteur (ou dans l'éditeur, onglet
-  Secteur, « Mise en page dans le PDF ») : `auto` (par défaut : photo et liste sur la même page quand elles y tiennent sans trop réduire la
-  photo), `compact` (même page dès que possible, photo réduite jusqu'à la moitié), `split` (une page pour la photo,
-  une page pour la liste et ses illustrations).
+- **Mise en page d'un secteur dans le PDF** : dans l'éditeur, onglet Secteur, groupe PDF, « Disposition de la page »
+  (vignettes). Dans le fichier : `pdf_layout:` vaut `auto` (par défaut : photo et liste sur la même page quand elles
+  y tiennent sans trop réduire la photo), `above` (photo au-dessus de la liste), `split` (une page pour la photo,
+  une page pour la liste et ses illustrations) ou `compact` (ancienne valeur : même page dès que possible) ; photo
+  à gauche ou à droite de la liste : `pdf_side` sur la photo (voir plus bas).
 - **Illustrations d'un secteur dans le PDF** : elles illustrent la liste des voies ; les photos ne sont jamais réduites
   ni déplacées pour elles. Chacune n'a que deux réglages, aussi faits dans l'éditeur : **où** et **quelle largeur**.
   ```yaml

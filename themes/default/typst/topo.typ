@@ -888,7 +888,7 @@
   let group = sec.at("together", default: false) and sec.photos.len() >= 2
   let gap = 2mm
   let mainp = if sec.photos.len() == 0 { none } else if group {
-    (id: "", w: sec.photos.map(p => p.w / p.h).sum() * 1000, h: 1000, no_title: true, caption: "", credit: "", side: "", group: sec.photos)
+    (id: "", w: sec.photos.map(p => p.w / p.h).sum() * 1000, h: 1000, no_title: true, caption: "", credit: "", side: sec.photos.first().at("side", default: ""), group: sec.photos)
   } else { sec.photos.first() }
   // la photo p (ou la rangée) à la largeur w, avec sa légende
   let photo-block(p, w, title: none) = if p.at("group", default: none) == none {
@@ -1030,7 +1030,8 @@
     (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5).find(s => cw * s / ratio + head-h + cap-h + legend-h(mainp) + desc-h + l1.h + wb-h + 4mm <= ch)
   }
   // sinon, photo et liste côte à côte : liste en une colonne à droite, photo aussi grande que possible
-  let side = if mainp == none or lay == "split" { none } else {
+  // « above » : photo au-dessus de la liste seulement (jamais côte à côte)
+  let side = if mainp == none or lay == "split" or lay == "above" { none } else {
     let ratio = mainp.w / mainp.h
     let ph-room = ch - head-h - desc-h - wb-h - cap-h - legend-h(mainp) - 2mm
     let opts = (0.30, 0.34, 0.38, 0.42, 0.46, 0.5).map(f => {
@@ -1055,7 +1056,7 @@
   let alone-w = if mainp == none { 0pt } else { calc.min(cw, (ch - cap-h - legend-h(mainp) - wb-h) * mainp.w / mainp.h) }
   let shared-w = if side != none { side.pw } else if fit-scale != none { cw * fit-scale } else { 0pt }
   // (50 % avec « compact » ou un côté voulu)
-  if shared-w < alone-w * (if lay == "compact" or want-side != "" { 0.5 } else { 0.65 }) { side = none; fit-scale = none }
+  if shared-w < alone-w * (if lay in ("compact", "above") or want-side != "" { 0.5 } else { 0.65 }) { side = none; fit-scale = none }
   let used = ()
   // contenu d'une page de secteur centré en hauteur quand il ne la remplit pas (plus joli qu'un blanc en bas)
   let centered(body) = {
