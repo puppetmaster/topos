@@ -82,31 +82,31 @@ function renderIllPanel() {
       oninput: ev => field(() => { il.caption = ev.target.value; }) }),
     h('input', { type: 'text', class: 'f-ill-credit', placeholder: 'Crédit', maxlength: 200, 'aria-label': 'Crédit de l\'illustration ' + (i + 1), value: il.credit,
       oninput: ev => field(() => { il.credit = ev.target.value; }) }),
-    // PDF : deux réglages (voir model.IllustrationPlaces) : emplacement (dans le fil de la liste, après une voie
-    // ou non ; page à part ; absente) et largeur voulue ; le gabarit choisit la disposition qui tient
+    // PDF : où elle est (place, voie, largeur : voir model.IllustrationPlaces), en clair ; elle se place à la souris dans
+    // l'aperçu (« Mise en page PDF », l'illustration y est choisie). Déplacée faute de place : dit ici aussi.
     h('div', { class: 'illpdf' },
-      h('label', null, 'PDF ', illSelect(il.place, ILL_PLACES, 'Emplacement dans le PDF de l\'illustration ' + (i + 1), v => { il.place = v; renderIllPanel(); })),
-      il.place === 'auto' ? h('label', null, 'après la voie ', illSelect(il.route, [['', '—']].concat(S.routes.map(r => [r.num, r.num + (r.name ? ' – ' + r.name : '')])),
-        'Voie après laquelle placer l\'illustration ' + (i + 1), v => { il.route = v; })) : null,
-      il.place === 'auto' ? illWidth(il, i) : null)));
+      h('span', { class: 'f-ill-where' }, 'PDF : ' + pdfbWhere(il)),
+      h('button', { type: 'button', class: 'btn sm f-ill-place', title: 'Ouvrir l\'aperçu du PDF avec cette illustration choisie : glissez-la, réglez sa largeur',
+        'aria-label': 'Placer l\'illustration ' + (i + 1) + ' dans l\'aperçu du PDF', onclick: () => pdfBlocksDialog(i) }, 'Placer dans l\'aperçu')),
+    illMovedNote(i)));
   el.illBody.replaceChildren(...items,
     ...(n ? [] : [h('p', { class: 'note' }, 'Aucune illustration. Elles comblent les espaces libres du PDF et s\'affichent sous les voies sur la page web.')]),
     h('div', { class: 'actions' }, h('button', { class: 'btn sm', id: 'f-ill-add', onclick: () => el.illFile.click() }, '+ Illustration')));
 }
 
-const ILL_PLACES = [['auto', 'avec la liste'], ['page', 'page à part'], ['none', 'pas dans le PDF']];
-function illSelect(cur, opts, label, set) {
-  return h('select', { 'aria-label': label, onchange: ev => { S.typing = false; field(() => set(ev.target.value)); S.typing = false; } },
-    ...opts.map(([v, t]) => h('option', { value: v, selected: v === cur }, t)));
+// met à jour ces lignes sans reconstruire le panneau (une légende en cours de saisie garde le focus)
+function syncIllMoved() {
+  if (!el.illBody) return;
+  for (const it of el.illBody.querySelectorAll('.item[data-ill]')) {
+    const old = it.querySelector('.f-ill-moved'), nw = illMovedNote(+it.dataset.ill);
+    if (old && nw) old.replaceWith(nw); else if (old) old.remove(); else if (nw) it.append(nw);
+  }
 }
 
-// largeur voulue (% de la largeur utile de la page) : curseur et valeur affichée
-function illWidth(il, i) {
-  const out = h('output', { class: 'f-ill-wv' }, il.width + ' %');
-  return h('label', { class: 'f-ill-wl' }, 'largeur ',
-    h('input', { type: 'range', class: 'f-ill-width', min: ILL_W_MIN, max: ILL_W_MAX, step: 1, value: il.width,
-      'aria-label': 'Largeur dans le PDF de l\'illustration ' + (i + 1) + ', en % de la page',
-      oninput: ev => { out.textContent = ev.target.value + ' %'; field(() => { il.width = clampNum(ev.target.value, ILL_W_MIN, ILL_W_MAX, ILL_W_DEF); }); } }), out);
+// illustration i déplacée faute de place dans le dernier aperçu du PDF (repère « displaced ») : une ligne, sinon rien
+function illMovedNote(i) {
+  const e = PT.d && !PT.busy && (PT.d.displaced || []).find(x => +x.id === i);
+  return e ? h('p', { class: 'note warn f-ill-moved' }, 'Ne tient pas avec la liste : posée ' + (PDFB_GOT_TXT[e.got] || e.got) + '.') : null;
 }
 
 function moveIll(i, d) { moveIllTo(i, i + d); }

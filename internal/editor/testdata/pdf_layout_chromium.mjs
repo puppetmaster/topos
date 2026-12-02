@@ -149,6 +149,15 @@ try {
   await P.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await sleep(200);
   ok('Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.pb')`));
+  // panneau Illustrations : l'emplacement en clair, « Placer dans l'aperçu » ouvre la fenêtre avec l'illustration choisie
+  ok('panneau Illustrations : « PDF : hors du PDF », plus de menus ni de curseur', await P.ev(`(()=>{const it=document.querySelector('#sec-ill .item'); return /PDF : hors du PDF/.test(it.querySelector('.f-ill-where').textContent) && !it.querySelector('select, input[type=range]');})()`),
+    await P.ev(`document.querySelector('#sec-ill .item')?.textContent||''`));
+  await P.ev(`document.querySelector('#sec-ill .f-ill-place').click()`);
+  await P.waitFor(`!!document.querySelector('.pbpage') && !document.querySelector('.pbpages.loading')`, 90000); await sleep(300);
+  ok('« Placer dans l\'aperçu » : illustration choisie à l\'ouverture', await P.ev(`!!document.querySelector('.pbchip.sel, .pbill.sel') && /Illustration 1/.test(document.querySelector('.pbsel')?.textContent||'')`));
+  await P.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await P.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await sleep(200);
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));

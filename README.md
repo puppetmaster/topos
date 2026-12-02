@@ -510,7 +510,8 @@ mon-topo/
   une page pour la liste et ses illustrations) ou `compact` (ancienne valeur : même page dès que possible) ; photo
   à gauche ou à droite de la liste : `pdf_side` sur la photo (voir plus bas).
 - **Illustrations d'un secteur dans le PDF** : elles illustrent la liste des voies ; les photos ne sont jamais réduites
-  ni déplacées pour elles. Chacune n'a que deux réglages, aussi faits dans l'éditeur : **où** et **quelle largeur**.
+  ni déplacées pour elles. Chacune n'a que deux réglages, faits à la souris dans l'aperçu de l'éditeur : **où** et
+  **quelle largeur**.
   ```yaml
   illustrations:
     - { file: ../images/grimpeur.jpg, route: "12", width: 30 }   # avec la liste, après la voie 12, 30 % de large
@@ -538,10 +539,12 @@ mon-topo/
   suivantes en « (suite) ») ; une illustration ancrée par `route` suit sa voie, les autres restent avec la première
   tranche. Un saut avant la première voie est sans effet.
   `topo check` signale en erreur une `width` hors bornes, en avertissement une `route` ou un `page_breaks` qui désigne
-  une voie disparue, un numéro en double dans `page_breaks` et les anciennes clés. Dans l'éditeur : emplacement, voie
-  et largeur dans le panneau Illustrations, « Sauts de page avant les voies » dans le groupe PDF de l'onglet Secteur.
-  **À la souris** : « Mise en page PDF… » (groupe PDF de l'onglet Secteur ; à ne pas confondre avec « Aperçu PDF à côté de la
-  page » du menu Aperçu, qui montre le brouillon) ouvre les pages du secteur enregistré. Seules les illustrations et les
+  une voie disparue, un numéro en double dans `page_breaks` et les anciennes clés. Dans l'éditeur, le panneau
+  Illustrations ne garde que l'image, la légende et le crédit, et dit où chacune est dans le PDF (« Ne tient pas avec
+  la liste » si elle a été déplacée) ; « Placer dans l'aperçu » ouvre l'aperçu avec elle choisie. Les sauts de page
+  sont des étiquettes dans le groupe PDF de l'onglet Secteur.
+  **À la souris** : l'aperçu en tête du groupe PDF de l'onglet Secteur (à ne pas confondre avec « Aperçu PDF à côté de
+  la page » du menu Aperçu, qui montre le brouillon) ouvre les pages du secteur enregistré. Seules les illustrations et les
   sauts de page se règlent ; photos, titre et liste ne se déplacent pas (survol informatif).
   - *Cliquer* une illustration la choisit (poignées aux coins) ; `Tab` passe de l'une à l'autre.
   - *Glisser* : sur le bas d'une voie (« après la voie N »), sur la liste (avec la liste, sans voie), ou sur « Page à
