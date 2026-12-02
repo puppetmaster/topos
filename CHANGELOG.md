@@ -55,6 +55,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   modifications sont en jeu. Les changements arrivent aussitôt (flux d'événements), sans attendre le sondage.
 
 ### Ajouté
+- Site en construction : `draft: true` dans `site.yaml` (case « Site en construction » de la fiche du site). Le site
+  web et les PDF publiés le nomment, grisé et sans lien, avec la mention « En construction », sans aucune de ses
+  pages ; l'aperçu de l'éditeur le montre en entier.
+- Éditeur, onglet Secteur : le champ « Interdiction / avertissement du secteur » est en vue sous la description (il
+  était replié dans « Plus d'options »).
 - PDF en paysage : `pdf.portrait` (thème) met la couverture, les pages des sites, la table des secteurs et/ou l'index
   des voies en vraies pages portrait au milieu du document (texte droit à l'écran, l'imprimante tourne la feuille) ;
   leur contenu continue sur autant de pages portrait qu'il faut. Réglable dans l'onglet Apparence (« Pages en

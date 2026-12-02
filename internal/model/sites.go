@@ -25,7 +25,7 @@ const (
 	MaxSiteDescription = 64 << 10
 )
 
-var siteKeyOrder = []string{"name", "warning", "description", "approach", "location", "parking", "foot", "panorama", "thumb", "cover", "pages", "sectors"}
+var siteKeyOrder = []string{"name", "draft", "warning", "description", "approach", "location", "parking", "foot", "panorama", "thumb", "cover", "pages", "sectors"}
 
 // SiteEdit est l'état éditable de site.yaml : tous les champs sont toujours
 // fournis ; une valeur vide retire la clé. `sectors:` n'est pas touché (voir
@@ -34,6 +34,8 @@ type SiteEdit struct {
 	Name, Description, Approach string
 	// Warning : nil = ne pas toucher à `warning` ; chaîne vide = retirer la clé.
 	Warning *string
+	// Draft : nil = ne pas toucher ; vrai = `draft: true` (site en construction) ; faux = clé retirée.
+	Draft *bool
 	// Location : nil retire la clé.
 	Location *Location
 	// Parking, Foot : accès au site. ParkingSet / FootSet vrai = valeur fournie
@@ -93,6 +95,13 @@ func applySite(topoDir, siteDir string, root *yaml.Node, e SiteEdit) error {
 	setStr(root, "approach", strings.TrimSpace(e.Approach), true, siteKeyOrder)
 	if e.Warning != nil {
 		setStr(root, "warning", strings.TrimSpace(*e.Warning), true, siteKeyOrder)
+	}
+	if e.Draft != nil {
+		if *e.Draft {
+			setScalar(root, "draft", "true", "!!bool", siteKeyOrder)
+		} else {
+			mapDel(root, "draft")
+		}
 	}
 	setGeo(root, "location", e.Location, siteKeyOrder)
 	if e.ParkingSet {

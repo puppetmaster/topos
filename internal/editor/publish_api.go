@@ -269,6 +269,10 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 			return "", nil, fmt.Errorf("le topo a des erreurs à corriger avant de publier : %s", is)
 		}
 	}
+	// sites en construction : publiés seulement nommés (grisés), sans aucune de leurs pages
+	if t, err = t.WithoutDrafts(); err != nil {
+		return "", nil, err
+	}
 	out, err := os.MkdirTemp(o.TmpDir, "publish-")
 	if err != nil {
 		return "", nil, err

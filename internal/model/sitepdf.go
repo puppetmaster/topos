@@ -13,7 +13,7 @@ func (t *Topo) ForSite(slug string) *Topo {
 		return nil
 	}
 	c := *t
-	c.Sites = []*Site{st}
+	c.Sites, c.DraftSites = []*Site{st}, nil
 	c.Title = st.Name
 	c.Subtitle = t.Title
 	c.Slug = t.Slug + "-" + st.Slug

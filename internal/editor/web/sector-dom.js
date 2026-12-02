@@ -449,7 +449,6 @@ function initDom() {
   el.secCount = {};
   el.secMore = section('more', 'Plus d\'options', [
     section('ref', 'Image de référence', [buildRefPanel()]),
-    h('label', { class: 'warnfield' }, 'Interdiction / avertissement du secteur', el.swarn), h('p', { class: 'note', id: 'f-swarn-note' }, WARN_HELP + ' Vaut pour tout le secteur.'),
     h('div', { class: 'mgmt' }, h('h3', null, topo.multi ? 'Secteurs du site' : 'Secteurs'),
       h('div', { class: 'actions' }, el.secUp, el.secDown, el.secNew, el.secDel), el.secDelNote,
       h('p', { class: 'note' }, 'Ces actions sont immédiates (pas d\'annulation). Un secteur supprimé est mis à la corbeille : rien n\'est effacé.'))]);
@@ -459,6 +458,9 @@ function initDom() {
       h('div', { class: 'orientfield' }, h('label', null, 'Orientation', el.sorient), h('div', { class: 'orientrow' }, el.orientRose, el.orientNote))),
     mdToolbar(el.sdesc, () => {}),
     h('label', null, 'Description', el.sdesc),
+    // interdiction propre au secteur (en plus de celles du site et des voies) : en vue, pas dans « Plus d'options »
+    h('label', { class: 'warnfield' }, 'Interdiction / avertissement du secteur', el.swarn),
+    h('p', { class: 'note', id: 'f-swarn-note' }, WARN_HELP + ' Vaut pour tout le secteur, en plus de l\'avertissement du site et de ceux des voies.'),
     group('photos', 'Photos', [
       el.photosBody, el.replaceFile,
       section('display', 'Affichage sur la photo', [el.overlayBox, el.textBox])]),
