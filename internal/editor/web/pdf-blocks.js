@@ -40,6 +40,9 @@ async function pdfBlocksDialog() {
   const pagesBox = h('div', { class: 'pbpages' });
   const tray = h('div', { class: 'pbtray', hidden: true });
   const moved = h('div', { class: 'banner warn pbmoved', role: 'status', hidden: true });
+  // photos dans le PDF (pdf_photos, pdf_side) : mêmes réglages que le groupe PDF de l'onglet Secteur
+  const photoRow = h('div', { class: 'pbphotos' });
+  const renderPhotoRow = () => photoRow.replaceChildren(...photoPdfControls(mut => commit(mut), 'pb-'));
   const bar = h('div', { class: 'pbbar' });
   const dock = h('div', { class: 'pbdock', 'aria-hidden': 'true' },
     ...PDFB_ZONES.map(([z, t]) => h('div', { class: 'pbzone dockzone', 'data-zone': z }, t)));
@@ -54,7 +57,7 @@ async function pdfBlocksDialog() {
   const body = h('div', { class: 'pbbody' },
     h('p', { class: 'note' }, 'Secteur enregistré, rendu seul. Les cadres pointillés sont les blocs de la mise en page ; chaque réglage est enregistré puis l\'aperçu est recalculé.'),
     help, h('p', { class: 'pblegend' }, ...PDFB_LEGEND.map(k => h('span', { class: 'pbkey' }, h('i', { class: 'pbsw pb-' + k }), PDFB_KINDS[k]))),
-    top, moved, pagesBox, tray);
+    photoRow, top, moved, pagesBox, tray);
   const close = () => {
     M.closed = true; M.token++;
     if (M.drag) endDrag();
@@ -76,6 +79,7 @@ async function pdfBlocksDialog() {
     h('div', { class: 'box wide pbbox', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mise en page du PDF du secteur' },
       h('h2', null, 'Mise en page du PDF'), body,
       h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, 'Fermer'))));
+  renderPhotoRow();
   document.addEventListener('keydown', onkey, true);
   document.body.append(box);
   const scroller = box.firstElementChild;
@@ -101,12 +105,13 @@ async function pdfBlocksDialog() {
     await load();
   }
   function syncForm() {
-    renderIllPanel(); updateStatus();
+    renderIllPanel(); renderPhotoPdf(); renderPhotoRow(); updateStatus();
     el.spbreaks.value = S.pageBreaks || '';
   }
   async function stepHistory(which) {
     M.nudgeAt = 0;
     (which === 'undo' ? undo : redo)();
+    renderPhotoRow();
     if (M.sel >= ills().length) M.sel = -1;
     await load();
   }

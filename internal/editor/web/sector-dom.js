@@ -1,6 +1,9 @@
 'use strict';
 // mise en page d'un secteur dans le PDF (model.SectorLayouts)
 const SECTOR_LAYOUTS = [['auto', 'automatique'], ['compact', 'photo et liste sur la même page si possible'], ['split', 'une page photo, une page liste']];
+// secteur à plusieurs photos (pdf_photos) et côté de chaque photo à côté de sa liste (pdf_side)
+const PHOTO_LAYOUTS = [['auto', 'la première avec toute la liste'], ['together', 'côte à côte, puis toute la liste'], ['each', 'une partie par photo, avec ses voies']];
+const PHOTO_SIDES = [['', 'au choix'], ['left', 'à gauche de la liste'], ['right', 'à droite de la liste']];
 /* Éditeur de secteur : construction du DOM (el), barre d'outils de la photo, colonne de droite (onglets Voies et Secteur).
    Fragment de la fermeture historique d'editorPage : ces déclarations sont de portée globale (partagées par les
    scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initDom(), appelée par editorPage()
@@ -340,6 +343,8 @@ function initDom() {
   // mise en page du secteur dans le PDF (pdf_layout) : réglage du secteur, pas d'une illustration
   el.slayout = h('select', { id: 'f-pdf-layout', onchange: ev => { S.typing = false; field(() => { S.pdfLayout = ev.target.value; }); S.typing = false; } },
     ...SECTOR_LAYOUTS.map(([v, t]) => h('option', { value: v }, t)));
+  // photos dans le PDF : rempli par renderPhotoPdf (dépend des photos du secteur)
+  el.photoPdf = h('div', { class: 'photopdf', id: 'f-pdf-photos-box' });
   // sauts de page forcés dans la liste des voies (page_breaks) : numéros de voies, accrochés aux voies et non aux pages
   el.spbreaks = h('input', { type: 'text', id: 'f-pdf-breaks', maxlength: 200, placeholder: 'ex. 5, 12', autocomplete: 'off', oninput: ev => field(() => { S.pageBreaks = ev.target.value; }) });
   el.orientList = h('datalist', { id: 'orientations' }, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(v => h('option', { value: v })));
@@ -435,6 +440,7 @@ function initDom() {
         title: 'Voir les pages du PDF de ce secteur et y placer les illustrations à la souris (glisser, échelle, saut de page)' }, 'Mise en page PDF…')),
       h('label', null, 'Mise en page dans le PDF', el.slayout),
       h('p', { class: 'note' }, 'Photo et liste des voies sur la même page, ou une page chacune (la liste accueille alors mieux les illustrations).'),
+      el.photoPdf,
       h('label', null, 'Sauts de page avant les voies', el.spbreaks),
       h('p', { class: 'note' }, 'Numéros de voies, séparés par des virgules : la liste passe à une nouvelle page avant chacune.'),
       section('ill', 'Illustrations', [el.illBody, el.illFile])]),

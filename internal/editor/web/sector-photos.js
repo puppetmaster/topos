@@ -137,10 +137,33 @@ async function uploadIllustration(ev) {
 }
 
 
+// Photos dans le PDF : mise en page d'un secteur à plusieurs photos (pdf_photos) et côté de chaque photo à côté de
+// sa liste (pdf_side). apply(mut) applique la modification : champ du formulaire (field), ou fenêtre « Mise en page
+// PDF » (enregistrée puis aperçu recalculé). Les identifiants (f-pdf-photos, f-pdf-side-<rang>) suivent le préfixe idp.
+function photoPdfControls(apply, idp = 'f-') {
+  const out = [];
+  const pick = (cur, opts, attrs, set) => h('select', { ...attrs, onchange: ev => apply(() => set(ev.target.value)) },
+    ...opts.map(([v, t]) => h('option', { value: v, selected: v === cur }, t)));
+  if (S.photos.length >= 2) {
+    out.push(h('label', null, 'Plusieurs photos', pick(S.pdfPhotos || 'auto', PHOTO_LAYOUTS, { id: idp + 'pdf-photos' }, v => { S.pdfPhotos = v; })));
+  }
+  if (S.photos.length) {
+    out.push(h('div', { class: 'photosides' }, ...S.photos.map((p, i) => h('label', null,
+      (S.photos.length > 1 ? 'Photo ' + (i + 1) : 'Photo') + (p.caption ? ' (' + p.caption + ')' : ''),
+      pick(p.pdf_side || '', PHOTO_SIDES, { id: idp + 'pdf-side-' + i, class: 'f-pdf-side', 'data-photo': p.id, title: 'Côté de la photo quand le PDF la pose à côté de sa liste de voies' },
+        v => { p.pdf_side = v; })))));
+  }
+  return out;
+}
+
+function renderPhotoPdf() {
+  el.photoPdf.replaceChildren(...photoPdfControls(mut => { S.typing = false; field(mut); S.typing = false; }));
+}
+
 function renderAll() {
   el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.sorient.value = S.orientation; el.slayout.value = S.pdfLayout || 'auto'; el.spbreaks.value = S.pageBreaks || ''; el.swarn.value = S.warning;
   if (S.warning && !$('#sec-more').open) $('#sec-more').open = true;
-  refSync(); syncOverlay(); syncText(); renderPhotosPanel(); renderIllPanel(); syncSectorSel();
+  refSync(); syncOverlay(); syncText(); renderPhotosPanel(); renderPhotoPdf(); renderIllPanel(); syncSectorSel();
   renderList(); renderForm(); renderSvg(); syncMode(); updateStatus();
 }
 

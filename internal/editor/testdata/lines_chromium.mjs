@@ -4,6 +4,7 @@
 // Secteur mur-echauffement avec une seconde photo « autre » : la voie 1 (tracée sur « main ») reste choisie quand on
 // passe sur « autre », « Tracer aussi sur cette photo », deux clics : le YAML garde line (main) et gagne lines (autre) ;
 // la liste montre les deux photos ; retour sur « main » : le tracé d'origine est intact ; Annuler retire le second tracé.
+// Puis les photos dans le PDF : « Plusieurs photos » et côtés (YAML) ; avec TYPST, la fenêtre « Mise en page PDF » (each, together, annuler).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -103,6 +104,28 @@ try {
   ok('Annuler : second tracé retiré', await P.ev(`${r1}.lines.length===1 && ${r1}.lines[0].photo==='main'`));
   await P.ev(`${E}.flush()`); await sleep(500);
   ok('YAML : lines retiré', !/lines:/.test(readYaml().split('- num: "2"')[0]));
+  // Photos dans le PDF (groupe PDF de l'onglet Secteur) : plusieurs photos et côté de chaque photo
+  await P.ev(`${E}.showTab('sector')`); await sleep(300);
+  const pick = async (sel, v) => { await P.ev(`(()=>{const s=document.querySelector(${JSON.stringify(sel)}); s.value=${JSON.stringify(v)}; s.dispatchEvent(new Event('change'));})()`); await sleep(200); await P.ev(`${E}.flush()`); await sleep(400); };
+  ok('groupe PDF : menu « Plusieurs photos » et un côté par photo', await P.ev(`!!document.querySelector('#f-pdf-photos') && document.querySelectorAll('#f-pdf-photos-box .f-pdf-side').length===2`));
+  await pick('#f-pdf-photos', 'each');
+  ok('YAML : pdf_photos: each', /^pdf_photos: each$/m.test(readYaml()), readYaml().split('routes:')[0]);
+  const mainIdx = await P.ev(`${E}.S.photos.findIndex(p=>p.id==='main')`);
+  await pick('#f-pdf-side-' + mainIdx, 'right');
+  ok('YAML : pdf_side: right sur main', /id: main[\s\S]*?pdf_side: right/.test(readYaml().split('routes:')[0]), readYaml().split('routes:')[0]);
+  if (process.env.TYPST) {
+    await P.click('#f-pdfblocks');
+    const loaded = () => P.waitFor(`!!document.querySelector('.pbpage') && !document.querySelector('.pbpages.loading')`, 90000);
+    const photoPages = () => P.ev(`[...new Set([...document.querySelectorAll('.pbel.pb-photo')].map(e=>e.closest('.pbpage').dataset.page))].length`);
+    await loaded(); await sleep(300);
+    ok('fenêtre : réglage « each », une page par photo', await P.ev(`document.querySelector('#pb-pdf-photos')?.value==='each'`) && await photoPages() === 2, String(await photoPages()));
+    await P.ev(`(()=>{const s=document.querySelector('#pb-pdf-photos'); s.value='together'; s.dispatchEvent(new Event('change'));})()`);
+    await sleep(300); await loaded(); await sleep(300);
+    ok('fenêtre : « together », les deux photos sur une page', /^pdf_photos: together$/m.test(readYaml()) && await photoPages() === 1 && await P.ev(`document.querySelectorAll('.pbel.pb-photo').length===2`), String(await photoPages()));
+    await P.click('.f-pb-undo'); await sleep(300); await loaded(); await sleep(300);
+    ok('fenêtre : Annuler revient à « each »', /^pdf_photos: each$/m.test(readYaml()) && await P.ev(`document.querySelector('#pb-pdf-photos').value==='each' && document.querySelector('#f-pdf-photos').value==='each'`));
+    await P.press('Escape', 0, 'Escape'); await sleep(200);
+  }
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));

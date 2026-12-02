@@ -11,7 +11,8 @@ import (
 )
 
 // TestLinesChromium trace la voie 1 du secteur d'essai aussi sur une seconde photo, dans Chromium headless, et vérifie
-// le YAML (line et lines), la liste et l'annulation (voir testdata/lines_chromium.mjs).
+// le YAML (line et lines), la liste et l'annulation, puis les photos dans le PDF (pdf_photos, pdf_side ; avec typst,
+// la fenêtre « Mise en page PDF ») (voir testdata/lines_chromium.mjs).
 // Ignoré sans node ou Chromium (CHROMIUM : chemin du navigateur), et avec -short.
 func TestLinesChromium(t *testing.T) {
 	if testing.Short() {
@@ -74,6 +75,9 @@ func TestLinesChromium(t *testing.T) {
 	defer ccancel()
 	cmd := exec.CommandContext(cctx, node, filepath.Join("testdata", "lines_chromium.mjs"))
 	cmd.Env = append(os.Environ(), "BASE=http://"+addr, "CHROMIUM="+chromium, "TOPO_DIR="+demo, "WORK="+filepath.Join(work, "chromium"))
+	if _, err := exec.LookPath("typst"); err == nil {
+		cmd.Env = append(cmd.Env, "TYPST=1") // fenêtre « Mise en page PDF » : aperçu rendu par Typst
+	}
 	out, err := cmd.CombinedOutput()
 	t.Logf("%s", out)
 	if err != nil {
