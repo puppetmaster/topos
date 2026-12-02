@@ -127,6 +127,8 @@ type SectorEdit struct {
 	Orientation *string `json:"orientation,omitempty"`
 	// PDFLayout : disposition dans le PDF (auto | compact | split) ; nil = ne pas toucher, "" ou auto = retirée.
 	PDFLayout *string `json:"pdf_layout,omitempty"`
+	// PDFPhotos : mise en page des photos (auto | together | each) ; nil = ne pas toucher, "" ou auto = retirée.
+	PDFPhotos *string `json:"pdf_photos,omitempty"`
 	// PageBreaks : numéros des voies avant lesquelles la liste change de page ; nil = ne pas
 	// toucher, liste vide = clé retirée. Doublons et vides écartés ; l'ordre est gardé.
 	PageBreaks *[]string `json:"page_breaks,omitempty"`
@@ -154,6 +156,8 @@ type PhotoEdit struct {
 	// Overlay : full | badges | none (vide = full, clé retirée du YAML).
 	// Nil = ne pas toucher.
 	Overlay *string `json:"overlay,omitempty"`
+	// PDFSide : left | right ; "" = clé retirée (au choix de la mise en page). Nil = ne pas toucher.
+	PDFSide *string `json:"pdf_side,omitempty"`
 	// TextScale : facteurs de taille du texte de la photo (forme scalaire si les
 	// trois sont égaux, clé retirée s'ils valent tous 1). Nil = ne pas toucher.
 	TextScale  *TextScale `json:"text_scale,omitempty"`
@@ -171,10 +175,10 @@ type RefEdit struct {
 }
 
 var (
-	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "pdf_layout", "page_breaks", "photos", "illustrations", "routes"}
+	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "pdf_layout", "pdf_photos", "page_breaks", "photos", "illustrations", "routes"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line", "lines"}
 	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
-	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references", "annotations"}
+	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "pdf_side", "text_scale", "references", "annotations"}
 	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}
@@ -400,6 +404,16 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 			return fmt.Errorf("disposition PDF %q inconnue", lay)
 		}
 		setStr(root, "pdf_layout", lay, true, sectorKeyOrder)
+	}
+	if e.PDFPhotos != nil {
+		pp := strings.TrimSpace(*e.PDFPhotos)
+		if pp == "auto" {
+			pp = ""
+		}
+		if pp != "" && !slices.Contains(SectorPhotoLayouts, pp) {
+			return fmt.Errorf("mise en page des photos %q inconnue", pp)
+		}
+		setStr(root, "pdf_photos", pp, true, sectorKeyOrder)
 	}
 	if e.PageBreaks != nil {
 		seen := map[string]bool{}
@@ -730,6 +744,12 @@ func applyPhotos(root *yaml.Node, photos []PhotoEdit) error {
 				o = ""
 			}
 			setStr(pn, "overlay", o, true, photoKeyOrder)
+		}
+		if pe.PDFSide != nil {
+			if *pe.PDFSide != "" && !slices.Contains(PhotoSides, *pe.PDFSide) {
+				return fmt.Errorf("photo %q : pdf_side %q inconnu (left|right)", pe.ID, *pe.PDFSide)
+			}
+			setStr(pn, "pdf_side", *pe.PDFSide, true, photoKeyOrder)
 		}
 		if pe.TextScale != nil {
 			if err := setTextScale(pn, *pe.TextScale); err != nil {

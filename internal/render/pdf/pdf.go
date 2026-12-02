@@ -3,6 +3,7 @@ package pdf
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -516,6 +518,8 @@ type Sector struct {
 	Slug string `json:"slug"`
 	// Layout : disposition voulue (model.SectorLayouts), « auto » par défaut.
 	Layout string `json:"layout"`
+	// PhotoLayout : mise en page des photos (model.SectorPhotoLayouts), « auto » par défaut.
+	PhotoLayout string `json:"photo_layout"`
 	// PageBreaks : numéros des voies avant lesquelles la liste change de page (toujours une liste).
 	PageBreaks []string `json:"page_breaks"`
 	// Site : slug du site (topo à plusieurs sites seulement). Key : identifiant
@@ -555,6 +559,8 @@ type Photo struct {
 	NoTitle bool   `json:"no_title"`
 	// Overlay : full | badges | none (ce que le gabarit dessine sur la photo).
 	Overlay string `json:"overlay"`
+	// Side : côté de la photo à côté de sa liste (left | right ; vide : au choix de la mise en page).
+	Side string `json:"side"`
 	// TextScale : facteurs effectifs (thème × photo) de la taille des cotations,
 	// des noms et des pastilles ; 1 = taille de base. Le gabarit applique le
 	// facteur après les bornes min/max de la taille de base.
@@ -666,6 +672,9 @@ type Route struct {
 	// Pitches : tableau des longueurs d'une grande voie (au moins deux), absent
 	// sinon.
 	Pitches []PitchRow `json:"pitches,omitempty"`
+	// Photos : photos du secteur sur lesquelles la voie est tracée (2 points au moins), dans
+	// l'ordre de ses tracés ; toujours une liste (mise en page « each »).
+	Photos []string `json:"photos"`
 }
 
 // PitchRow : une longueur d'une grande voie. N : « L1 » ; Length en mètres et
@@ -892,7 +901,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 				layout = "auto"
 			}
 			ds := Sector{
-				Name: s.Name, Slug: s.Slug, Layout: layout, PageBreaks: append([]string{}, s.PageBreaks...), Description: mdtypst.Blocks(s.Description),
+				Name: s.Name, Slug: s.Slug, Layout: layout, PhotoLayout: cmp.Or(s.PDFPhotos, "auto"), PageBreaks: append([]string{}, s.PageBreaks...), Description: mdtypst.Blocks(s.Description),
 				Approach: mdtypst.Inline(s.Approach), Orientation: s.Orientation, NumRoutes: len(s.Routes),
 				Histogram: []HistBar{}, Photos: []Photo{}, Illustrations: []Illustration{}, Routes: []Route{},
 			}
@@ -922,7 +931,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 				if err != nil {
 					return nil, err
 				}
-				dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Lines: []Line{}, Legend: []LegendItem{}}
+				dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Side: p.PDFSide, Lines: []Line{}, Legend: []LegendItem{}}
 				dp.Annots, dp.AnnotLegend = annots(p.Annotations, p.Aspect(), t.Lang)
 				sc := render.PhotoScales(rc.Theme, p)
 				dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
@@ -996,7 +1005,12 @@ func BuildData(rc *render.Context) (*Data, error) {
 				dr := Route{
 					Num: r.Num, Name: r.Name, Grade: g,
 					Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
-					Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status,
+					Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status, Photos: []string{},
+				}
+				for _, l := range r.AllLines() {
+					if len(l.Points) >= 2 && !slices.Contains(dr.Photos, l.Photo) && slices.ContainsFunc(s.Photos, func(p model.Photo) bool { return p.ID == l.Photo }) {
+						dr.Photos = append(dr.Photos, l.Photo)
+					}
 				}
 				dr.Warn = render.RouteWarned(st, s, r)
 				if w := render.WarningText(r.Warning); w != "" {

@@ -20,6 +20,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   chaque photo le tracé que chaque voie y a (départs communs compris). Éditeur : la voie choisie le reste quand on
   change de photo ; « Tracer aussi sur cette photo » (ou l'outil Tracer) lui ajoute un tracé sur la photo affichée,
   la liste indique les photos où chaque voie est tracée.
+- PDF, secteur à plusieurs photos : `pdf_photos: together` (photos côte à côte au-dessus de toute la liste) ou `each`
+  (une partie par photo avec ses voies) ; `pdf_side: left | right` sur une photo la pose de ce côté de sa liste.
+  `topo check` les vérifie, l'API de l'éditeur les lit et les écrit.
 - Thèmes, styles du PDF : trois styles embarqués, Classique (`default`), Sobre (`sobre`, pensé pour l'impression) et Compact (`compact`, plus de voies par page), à choisir dans l'onglet Apparence ou par `theme:` ; un thème local en part par la clé `base`. Nouvelle section `pdf:` de `theme.yaml` : échelle des textes et des espacements (`scale`), marges (`margin`), coins des photos (`corners`), style des titres (`titles` : `rule`, `plain`, `band`) et pied de page (`footer` : `pages`, `number`, `none`), réglables dans l'onglet Apparence (carte « Mise en page du PDF », avec aperçu).
 - Expérimental : `topo-host`, binaire séparé pour héberger des topos (PostgreSQL, photos en S3, plusieurs
   instances synchronisées) ; voir `docs/hebergement.md`. `topo` reste entièrement autonome et n'embarque rien de

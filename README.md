@@ -623,6 +623,17 @@ mon-topo/
     - { photo: droite, points: [[0.1, 0.9], [0.1, 0.1]] }
   ```
   `topo check` refuse une photo inconnue ou deux tracés sur la même photo.
+  **Mise en page des photos dans le PDF** (secteur à plusieurs photos) : `pdf_photos` au niveau du secteur, et
+  `pdf_side` sur une photo pour la poser à gauche ou à droite de sa liste de voies.
+  ```yaml
+  pdf_photos: each      # auto (défaut) | together | each
+  photos:
+    - { id: gauche, file: ../images/g.jpg, pdf_side: left }    # left | right ; absent : au choix
+    - { id: droite, file: ../images/d.jpg, pdf_side: right }
+  ```
+  `auto` : la première photo avec toute la liste, les autres seules sur leur page ; `together` : les photos côte à
+  côte, à la même hauteur, au-dessus de toute la liste ; `each` : une partie par photo avec les voies tracées dessus
+  (une voie tracée sur deux photos est dans les deux listes, une voie sans tracé suit celle qui la précède).
 - `overlay` (par photo) : ce que le PDF et le site dessinent sur une photo qui porte déjà des tracés peints.
   `full` (défaut) : tout ; `badges` : seulement les pastilles numérotées ; `none` : rien.
   ```yaml

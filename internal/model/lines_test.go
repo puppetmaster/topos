@@ -173,3 +173,19 @@ func TestLinesDiff(t *testing.T) {
 		t.Errorf("retrait : %v", got)
 	}
 }
+
+func TestPhotoLayoutCheck(t *testing.T) {
+	sec := strings.Replace(secLines, "name: Jonction\n", "name: Jonction\npdf_photos: mosaic\n", 1)
+	sec = strings.Replace(sec, "  - { id: droite, file: ../images/c.jpg }", "  - { id: droite, file: ../images/c.jpg, pdf_side: top }", 1)
+	topo, _ := gvTopo(t, sec)
+	out := issues(topo)
+	for _, want := range []string{`pdf_photos "mosaic" inconnu`, `photo "droite" : pdf_side "top" inconnu`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("attendu %q :\n%s", want, out)
+		}
+	}
+	ok, _ := gvTopo(t, strings.Replace(secLines, "name: Jonction\n", "name: Jonction\npdf_photos: each\n", 1))
+	if out := issues(ok); strings.Contains(out, "pdf_photos") {
+		t.Errorf("each signalé :\n%s", out)
+	}
+}
