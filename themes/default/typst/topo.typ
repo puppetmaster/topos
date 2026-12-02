@@ -630,9 +630,13 @@
     (head, ..rows.slice(calc.min(1, rows.len())), v(2mm))
   }).flatten()
 } else { data.sectors.map(sec => sector-row(sec, s: s)) }
+// Bloc d'accès d'un topo à un seul site, dernier élément de la table (sinon rien) : dans le flux des colonnes, il
+// prend la place libre de la dernière au lieu de partir seul sur une page quand la table remplit la sienne.
+#let table-access() = if not multi and data.at("access", default: none) != none {
+  block(breakable: false, above: 5mm, align(center, access-block(data.access)))
+}
 #let table-body(s) = {
-  columns(table-cols, gutter: gut, { for it in table-groups(s) { it } })
-  if not multi and data.at("access", default: none) != none { v(5mm); align(center, access-block(data.access)) }
+  columns(table-cols, gutter: gut, { for it in table-groups(s) { it }; table-access() })
 }
 // Colonnes équilibrées : coupures de hs (hauteurs des blocs, dans l'ordre) en n colonnes au plus,
 // la plus haute aussi basse que possible. columns() ne convient pas sur une page partagée : il
@@ -732,7 +736,7 @@
   let pages-for(s) = {
     let (col, n) = (0, 1)
     let room = first
-    for it in table-groups(s) {
+    for it in table-groups(s) + (table-access(),) {
       let h = measure(block(width: table-colw, it)).height
       // colonne pleine (et non vide) : colonne suivante, ou page suivante
       if h > room and room < (if n == 1 { first } else { ch }) {

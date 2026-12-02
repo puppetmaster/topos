@@ -10,6 +10,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Corrigé
+- PDF d'un topo à un seul site : le bloc « Itinéraire vers le site » (code QR) partait seul sur une page quand la
+  table des secteurs remplissait la sienne ; il prend maintenant la place libre de la dernière colonne de la table.
 - PDF : une disposition choisie (« Photo dessus », « Photo à gauche », « Photo à droite ») était ignorée en silence
   quand la liste des voies était trop longue pour tenir sur la page de la photo (le secteur passait en « Deux
   pages »). Elle est maintenant respectée : la liste commence à côté de la photo (ou dessous) et continue sur une page
