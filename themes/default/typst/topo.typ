@@ -883,19 +883,35 @@
   // bandeau d'interdiction : en haut de chaque page de photo et de la page de liste
   let wi = sec.at("warnings", default: ())
   let wb-h = warn-h(wi, cw)
+  // Photo principale. « together » (photo_layout) : toutes les photos en une rangée, à la même hauteur, chacune
+  // avec sa légende ; la rangée est mise en page comme une seule photo (rapport largeur / hauteur de l'ensemble).
+  let group = sec.at("together", default: false) and sec.photos.len() >= 2
+  let gap = 2mm
+  let mainp = if sec.photos.len() == 0 { none } else if group {
+    (id: "", w: sec.photos.map(p => p.w / p.h).sum() * 1000, h: 1000, no_title: true, caption: "", credit: "", side: "", group: sec.photos)
+  } else { sec.photos.first() }
+  // la photo p (ou la rangée) à la largeur w, avec sa légende
+  let photo-block(p, w, title: none) = if p.at("group", default: none) == none {
+    tag-box(sec, "photo", p.id, draw-photo(p, w, w * p.h / p.w, title: title))
+    photo-caption(p)
+  } else {
+    let hh = (w - gap * (p.group.len() - 1)) / p.group.map(q => q.w / q.h).sum()
+    stack(dir: ltr, spacing: gap, ..p.group.map(q => box(width: hh * q.w / q.h, {
+      tag-box(sec, "photo", q.id, draw-photo(q, hh * q.w / q.h, hh))
+      photo-caption(q)
+    })))
+  }
   // page de photo seule : bandeau en haut, photo réduite pour lui laisser la place, centrée dans le reste
   let photo-page(p, title: none) = {
     let ratio = p.w / p.h
     let w = calc.min(cw, (ch - cap-h - legend-h(p) - wb-h) * ratio)
     block(width: cw, height: ch, {
       warn-top(wi, cw)
-      block(width: cw, height: ch - wb-h, above: 0pt, align(center + horizon, {
-        tag-box(sec, "photo", p.id, draw-photo(p, w, w / ratio, title: title))
-        photo-caption(p)
-      }))
+      block(width: cw, height: ch - wb-h, above: 0pt, align(center + horizon, photo-block(p, w, title: title)))
     })
   }
-  let mainp = if sec.photos.len() > 0 { sec.photos.first() } else { none }
+  // côté voulu de la photo à côté de la liste (pdf_side) : left | right ; vide : au choix de la mise en page
+  let want-side = if mainp == none { "" } else { mainp.at("side", default: "") }
   let l1 = list-layout(sec, 1.0, colw)
   // Illustrations : elles illustrent la liste des voies et ne touchent jamais aux photos. Celles du fil
   // (« auto ») gardent leur largeur voulue (« width ») et suivent une seule règle : de la disposition la plus
@@ -1032,13 +1048,14 @@
       let up = (1.3, 1.2, 1.1).find(sc => sc > best.s and one-col-h(sec, sc, best.lw) <= ch - head-h - desc-h - wb-h - 2mm)
       if up != none { best.s = up }
     }
-    if best != none and (fit-scale == none or best.pw > cw * fit-scale) { best } else { none }
+    if best != none and (want-side != "" or fit-scale == none or best.pw > cw * fit-scale) { best } else { none }
   }
   // une page commune n'est retenue que si la photo y garde au moins 65 % de sa largeur sur une page seule
   // (50 % avec « compact »)
   let alone-w = if mainp == none { 0pt } else { calc.min(cw, (ch - cap-h - legend-h(mainp) - wb-h) * mainp.w / mainp.h) }
   let shared-w = if side != none { side.pw } else if fit-scale != none { cw * fit-scale } else { 0pt }
-  if shared-w < alone-w * (if lay == "compact" { 0.5 } else { 0.65 }) { side = none; fit-scale = none }
+  // (50 % avec « compact » ou un côté voulu)
+  if shared-w < alone-w * (if lay == "compact" or want-side != "" { 0.5 } else { 0.65 }) { side = none; fit-scale = none }
   let used = ()
   // contenu d'une page de secteur centré en hauteur quand il ne la remplit pas (plus joli qu'un blanc en bas)
   let centered(body) = {
@@ -1067,14 +1084,19 @@
       sec-title(sec-name)
       v(3mm)
       desc
-      grid(columns: (left-w, side.lw), column-gutter: gut, align: (center + top, left + top),
-        { tag-box(sec, "photo", mainp.id, draw-photo(mainp, side.pw, side.pw * mainp.h / mainp.w)); photo-caption(mainp) },
-        { tag-block(sec, "list", sec.slug, stack(spacing: ll.gap, ..ll.items), w: side.lw); if below != none { v(4mm); align(center, il-block(ils.at(below.i), below.iw)) } })
+      let ph-cell = photo-block(mainp, side.pw)
+      let list-cell = { tag-block(sec, "list", sec.slug, stack(spacing: ll.gap, ..ll.items), w: side.lw); if below != none { v(4mm); align(center, il-block(ils.at(below.i), below.iw)) } }
+      // photo à gauche (défaut) ou à droite de la liste (pdf_side: right)
+      if want-side == "right" {
+        grid(columns: (side.lw, left-w), column-gutter: gut, align: (left + top, center + top), list-cell, ph-cell)
+      } else {
+        grid(columns: (left-w, side.lw), column-gutter: gut, align: (center + top, left + top), ph-cell, list-cell)
+      }
     })
   } else if mainp != none and fit-scale != none {
     // photo et liste sur la même page
     let w = cw * fit-scale
-    let top-blk = { align(center, tag-box(sec, "photo", mainp.id, draw-photo(mainp, w, w * mainp.h / mainp.w))); photo-caption(mainp); v(3mm); desc }
+    let top-blk = { align(center, photo-block(mainp, w)); v(3mm); desc }
     let room-below = ch - head-h - wb-h - measure(block(width: cw, top-blk)).height - 4mm
     let la = list-area(room-below)
     if la.body != none { used = la.used }
@@ -1113,7 +1135,7 @@
       }
     }
   }
-  for p in sec.photos.slice(calc.min(1, sec.photos.len())) {
+  for p in (if group { () } else { sec.photos.slice(calc.min(1, sec.photos.len())) }) {
     pagebreak()
     photo-page(p)
   }
@@ -1134,7 +1156,7 @@
 // photos et description, les suivantes en « suite ») ; une illustration ancrée à une voie suit sa
 // tranche, les autres restent avec la première. Un saut avant la première voie, ou avant un numéro
 // inconnu, est sans effet.
-#let sector-pages(sec) = {
+#let break-pages(sec) = {
   let brks = sec.at("page_breaks", default: ())
   let cuts = range(1, sec.routes.len()).filter(i => sec.routes.at(i).num in brks)
   if cuts.len() == 0 { sector-segment(sec) } else {
@@ -1149,6 +1171,48 @@
         illustrations: sec.illustrations.map(il => if owner(il) == g { il } else { il + (place: "none") }))
       let part = if g == 0 { part } else { part + (cont: true, photos: (), description: "", approach: "") }
       sector-segment(sec + part)
+    }
+  }
+}
+// Pages d'un secteur selon la mise en page de ses photos (photo_layout, si elles sont plusieurs) :
+//   - together : toutes les photos en une rangée au-dessus de toute la liste (voir sector-segment) ;
+//   - each : une partie par photo, avec les voies tracées sur elle (une voie tracée sur deux photos est dans les deux
+//     listes ; une voie sans tracé suit la voie qui la précède). Une photo sans voie s'ajoute à la partie d'avant (à la
+//     première pour les photos de tête) ; une illustration ancrée à une voie suit la première partie qui la porte, les
+//     autres restent avec la première ;
+//   - auto : la première photo avec toute la liste, les autres seules sur leur page.
+// Chaque partie passe ensuite par break-pages (sauts de page de ses voies).
+#let sector-pages(sec) = {
+  let pl = sec.at("photo_layout", default: "auto")
+  let ps = sec.photos
+  if pl == "together" and ps.len() >= 2 { break-pages(sec + (together: true)) } else if pl != "each" or ps.len() < 2 { break-pages(sec) } else {
+    let parts = ps.map(p => ())
+    let last = 0
+    for (i, r) in sec.routes.enumerate() {
+      let on = range(ps.len()).filter(j => ps.at(j).id in r.at("photos", default: ()))
+      if on.len() == 0 { on = (last,) } else { last = on.last() }
+      for j in on { parts.at(j).push(i) }
+    }
+    let keep = range(ps.len()).filter(j => parts.at(j).len() > 0)
+    if keep.len() == 0 { break-pages(sec) } else {
+      let extra = keep.map(j => ())
+      for j in range(ps.len()) {
+        if j not in keep {
+          let before = keep.filter(x => x < j)
+          let n = if before.len() == 0 { 0 } else { keep.position(x => x == before.last()) }
+          extra.at(n).push(ps.at(j))
+        }
+      }
+      let owner(il) = {
+        let r = il.at("route", default: "")
+        let i = if r == "" { none } else { sec.routes.position(x => x.num == r) }
+        if i == none { 0 } else { keep.position(j => i in parts.at(j)) }
+      }
+      for (n, j) in keep.enumerate() {
+        let part = (routes: parts.at(j).map(i => sec.routes.at(i)), photos: (ps.at(j),) + extra.at(n),
+          illustrations: sec.illustrations.map(il => if owner(il) == n { il } else { il + (place: "none") }))
+        break-pages(sec + part + (if n == 0 { (:) } else { (cont: true, description: "", approach: "") }))
+      }
     }
   }
 }

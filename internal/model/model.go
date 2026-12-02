@@ -259,6 +259,8 @@ type Sector struct {
 	Orientation string `yaml:"orientation,omitempty"`
 	// PDFLayout : disposition du secteur dans le PDF (voir SectorLayouts) ; vide = auto.
 	PDFLayout string `yaml:"pdf_layout,omitempty"`
+	// PDFPhotos : mise en page des photos d'un secteur qui en a plusieurs (voir SectorPhotoLayouts) ; vide = auto.
+	PDFPhotos string `yaml:"pdf_photos,omitempty"`
 	// PageBreaks : numéros des voies avant lesquelles la liste du PDF change de page.
 	// Ils s'accrochent aux voies, jamais à un numéro de page.
 	PageBreaks    []string       `yaml:"page_breaks,omitempty"`
@@ -283,6 +285,9 @@ type Photo struct {
 	// Overlay : ce que le PDF et le site dessinent sur la photo (full | badges
 	// | none ; vide = full). Pour les photos qui portent déjà des tracés peints.
 	Overlay string `yaml:"overlay,omitempty"`
+	// PDFSide : côté de la photo quand le PDF la pose à côté de sa liste de voies (left | right) ;
+	// vide = au choix de la mise en page (à gauche, et dessus quand c'est mieux).
+	PDFSide string `yaml:"pdf_side,omitempty"`
 	// TextScale : facteurs de taille du texte écrit sur les tracés de cette
 	// photo (cotations, noms, pastilles), multipliés par ceux du thème. Nil = 1.
 	TextScale *TextScale `yaml:"text_scale,omitempty"`
@@ -767,6 +772,16 @@ var illustrationLegacyPlaces = []string{"list", "after", "photo", "full"}
 //   - compact : photo et liste sur la même page dès que possible (photo réduite jusqu'à la moitié)
 //   - split : une page pour la photo, une page pour la liste et ses illustrations
 var SectorLayouts = []string{"auto", "compact", "split"}
+
+// SectorPhotoLayouts : mise en page des photos d'un secteur qui en a plusieurs.
+//   - auto : la première photo avec toute la liste, les autres seules sur leur page
+//   - together : toutes les photos côte à côte (même hauteur), puis toute la liste
+//   - each : une partie par photo, avec les voies tracées sur elle (une voie tracée sur deux
+//     photos est dans les deux listes ; une voie sans tracé suit la voie qui la précède)
+var SectorPhotoLayouts = []string{"auto", "together", "each"}
+
+// PhotoSides : côté d'une photo posée à côté de sa liste (vide : au choix de la mise en page).
+var PhotoSides = []string{"left", "right"}
 
 // Largeur d'une illustration dans le fil de la liste, en % de la largeur utile de la page.
 const (

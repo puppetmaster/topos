@@ -135,6 +135,8 @@ type photoJSON struct {
 	W       int    `json:"w"`
 	H       int    `json:"h"`
 	Overlay string `json:"overlay"` // full | badges | none
+	// PDFSide : côté de la photo à côté de sa liste dans le PDF (left | right ; vide = au choix).
+	PDFSide string `json:"pdf_side"`
 	// TextScale : facteurs de taille du texte de la photo (1 par défaut), à
 	// multiplier par ceux du thème (/api/topo : text).
 	TextScale  model.TextScale `json:"text_scale"`
@@ -154,6 +156,8 @@ type sectorJSON struct {
 	Approach    string `json:"approach"`
 	Orientation string `json:"orientation"`
 	PDFLayout   string `json:"pdf_layout"`
+	// PDFPhotos : mise en page des photos (model.SectorPhotoLayouts ; vide = auto).
+	PDFPhotos string `json:"pdf_photos"`
 	// PageBreaks : voies avant lesquelles la liste change de page (toujours présent).
 	PageBreaks []string `json:"page_breaks"`
 	// Warning : avertissement du secteur ; SiteWarning (lecture seule) : celui de
@@ -391,7 +395,7 @@ func urlEscape(s string) string {
 
 func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec *model.Sector) sectorJSON {
 	v := sectorJSON{Site: site.Slug, Slug: sec.Slug, File: filepath.Base(sec.Path), Path: s.mustRelRoot(sec.Path), Name: sec.Name, Description: sec.Description,
-		Approach: sec.Approach, Orientation: sec.Orientation, PDFLayout: sec.PDFLayout, PageBreaks: append([]string{}, sec.PageBreaks...), Warning: sec.Warning, SiteWarning: site.Warning,
+		Approach: sec.Approach, Orientation: sec.Orientation, PDFLayout: sec.PDFLayout, PDFPhotos: sec.PDFPhotos, PageBreaks: append([]string{}, sec.PageBreaks...), Warning: sec.Warning, SiteWarning: site.Warning,
 		Photos: []photoJSON{}, Illustrations: []illJSON{}, Routes: []routeJSON{}, Issues: []string{}, BelayDefault: th.BelayDefault(), BelayTypes: belayChoices()}
 	v.PitchPieces = th.PitchLabels()
 	v.PDFPage = pdfPageJSON{Paper: t.PDF.Paper, Orientation: t.PDF.Orientation}
@@ -408,7 +412,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	// fait maintenant : une écriture entre-temps associerait l'ancien contenu à une date neuve.
 	v.MTime = sec.MTime
 	for _, p := range sec.Photos {
-		pj := photoJSON{ID: p.ID, File: p.File, Caption: p.Caption, Credit: p.Credit, NoTitle: p.NoTitle, URL: s.mediaURL(p.Abs), W: p.Width, H: p.Height, Overlay: p.EffOverlay(), TextScale: p.TextScale.Eff(), References: []refJSON{}, Annotations: p.Annotations}
+		pj := photoJSON{ID: p.ID, File: p.File, Caption: p.Caption, Credit: p.Credit, NoTitle: p.NoTitle, URL: s.mediaURL(p.Abs), W: p.Width, H: p.Height, Overlay: p.EffOverlay(), PDFSide: p.PDFSide, TextScale: p.TextScale.Eff(), References: []refJSON{}, Annotations: p.Annotations}
 		if pj.Annotations == nil {
 			pj.Annotations = []model.Annotation{}
 		}
@@ -499,6 +503,8 @@ type photoSaveJSON struct {
 	NoTitle *bool   `json:"no_title"`
 	// Overlay : full | badges | none ; absent = inchangé.
 	Overlay *string `json:"overlay"`
+	// PDFSide : left | right | "" (au choix) ; absent = inchangé.
+	PDFSide *string `json:"pdf_side"`
 	// TextScale : facteurs de taille du texte de la photo ; absent = inchangé.
 	TextScale  *model.TextScale `json:"text_scale"`
 	References []refSaveJSON    `json:"references"`
@@ -513,6 +519,7 @@ type saveRequest struct {
 	Approach    *string         `json:"approach"`    // absent = inchangé
 	Orientation *string         `json:"orientation"` // absent = inchangé
 	PDFLayout   *string         `json:"pdf_layout"`  // absent = inchangé
+	PDFPhotos   *string         `json:"pdf_photos"`  // absent = inchangé
 	PageBreaks  *[]string       `json:"page_breaks"` // absent = inchangé, [] = retirés
 	Warning     *string         `json:"warning"`     // absent = inchangé, "" = retiré
 	Routes      []routeJSON     `json:"routes"`
@@ -587,6 +594,13 @@ func (s *scope) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mod
 			}
 			o := *pj.Overlay
 			pe.Overlay = &o
+		}
+		if pj.PDFSide != nil {
+			if *pj.PDFSide != "" && !slices.Contains(model.PhotoSides, *pj.PDFSide) {
+				return nil, fmt.Errorf("photo %q : pdf_side %q inconnu (left|right)", pj.ID, *pj.PDFSide)
+			}
+			v := *pj.PDFSide
+			pe.PDFSide = &v
 		}
 		if pj.TextScale != nil {
 			if !pj.TextScale.Valid() {
@@ -705,6 +719,13 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 			return edit, badReqf("disposition PDF %q inconnue", l)
 		}
 		edit.PDFLayout = &l
+	}
+	if req.PDFPhotos != nil {
+		l := strings.TrimSpace(*req.PDFPhotos)
+		if l != "" && !slices.Contains(model.SectorPhotoLayouts, l) {
+			return edit, badReqf("mise en page des photos %q inconnue", l)
+		}
+		edit.PDFPhotos = &l
 	}
 	if req.PageBreaks != nil {
 		if len(*req.PageBreaks) > 200 {

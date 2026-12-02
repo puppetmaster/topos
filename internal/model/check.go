@@ -268,6 +268,9 @@ func (t *Topo) check(want issueScope) []Issue {
 				}
 				ids[p.ID] = true
 				checkImage(where, p.Abs)
+				if p.PDFSide != "" && !slices.Contains(PhotoSides, p.PDFSide) {
+					errf(where, "photo %q : pdf_side %q inconnu (left|right)", p.ID, p.PDFSide)
+				}
 				if !ValidOverlay(p.Overlay) {
 					errf(where, "photo %q : overlay %q inconnu (full|badges|none)", p.ID, p.Overlay)
 				}
@@ -304,6 +307,9 @@ func (t *Topo) check(want issueScope) []Issue {
 						}
 					}
 				}
+			}
+			if s.PDFPhotos != "" && !slices.Contains(SectorPhotoLayouts, s.PDFPhotos) {
+				errf(where, "pdf_photos %q inconnu (%s)", s.PDFPhotos, strings.Join(SectorPhotoLayouts, ", "))
 			}
 			if s.PDFLayout != "" && !slices.Contains(SectorLayouts, s.PDFLayout) {
 				errf(where, "pdf_layout %q inconnu (%s)", s.PDFLayout, strings.Join(SectorLayouts, ", "))
