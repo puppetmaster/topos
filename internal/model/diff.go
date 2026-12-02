@@ -3,6 +3,7 @@ package model
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -230,22 +231,50 @@ func routeChanges(a, b *Route) []string {
 	if !reflect.DeepEqual(a.Pitches, b.Pitches) {
 		w = append(w, "longueurs")
 	}
-	la, lb := a.Line, b.Line
+	w = append(w, lineChanges(a.Line, b.Line, "")...)
+	// tracés sur les autres photos, comparés photo par photo
+	extra := func(r *Route) map[string]*Line {
+		m := map[string]*Line{}
+		for _, l := range r.Lines {
+			if l != nil && m[l.Photo] == nil {
+				m[l.Photo] = l
+			}
+		}
+		return m
+	}
+	ea, eb := extra(a), extra(b)
+	var photos []string
+	for _, r := range []*Route{a, b} {
+		for _, l := range r.Lines {
+			if l != nil && !slices.Contains(photos, l.Photo) {
+				photos = append(photos, l.Photo)
+			}
+		}
+	}
+	for _, p := range photos {
+		w = append(w, lineChanges(ea[p], eb[p], " (photo "+p+")")...)
+	}
+	return w
+}
+
+// lineChanges : ce qui diffère entre deux versions d'un tracé ; suffix précise la photo.
+func lineChanges(la, lb *Line, suffix string) []string {
+	var w []string
 	switch {
 	case la == nil && lb != nil:
-		w = append(w, "tracé ajouté")
+		w = append(w, "tracé ajouté"+suffix)
 	case la != nil && lb == nil:
-		w = append(w, "tracé retiré")
+		w = append(w, "tracé retiré"+suffix)
 	case la != nil && lb != nil:
 		if !reflect.DeepEqual(roundPts(la.Points), roundPts(lb.Points)) || !reflect.DeepEqual(la.Nodes, lb.Nodes) || la.Photo != lb.Photo || !reflect.DeepEqual(la.From, lb.From) {
-			w = append(w, "tracé")
+			w = append(w, "tracé"+suffix)
 		}
 		if !reflect.DeepEqual(la.Belays, lb.Belays) || la.Top != lb.Top {
-			w = append(w, "relais")
+			w = append(w, "relais"+suffix)
 		}
 		if !reflect.DeepEqual(la.Label, lb.Label) || !reflect.DeepEqual(la.GradePos, lb.GradePos) ||
 			la.NameOnLine != lb.NameOnLine || !reflect.DeepEqual(la.NameAt, lb.NameAt) || la.NameSide != lb.NameSide || !reflect.DeepEqual(la.NameSize, lb.NameSize) {
-			w = append(w, "étiquettes")
+			w = append(w, "étiquettes"+suffix)
 		}
 	}
 	return w

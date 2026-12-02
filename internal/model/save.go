@@ -77,6 +77,9 @@ type RouteEdit struct {
 	// WarningText : nil = ne pas toucher à `warning` (un client qui ignore le
 	// champ ne l'efface pas) ; chaîne vide = retirer la clé. Prime sur Route.Warning.
 	WarningText *string `json:"-"`
+	// LinesSet : Route.Lines est la liste à écrire (vide : clé `lines` retirée). Faux =
+	// ne pas toucher aux tracés des autres photos (un client qui les ignore ne les efface pas).
+	LinesSet bool `json:"-"`
 }
 
 // PitchEdit est une longueur à écrire. Orig est sa position dans la liste
@@ -169,7 +172,7 @@ type RefEdit struct {
 
 var (
 	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "pdf_layout", "page_breaks", "photos", "illustrations", "routes"}
-	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line"}
+	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line", "lines"}
 	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "text_scale", "references", "annotations"}
 	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width"}
@@ -379,7 +382,7 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 	for i := range e.Routes {
 		rs[i] = &e.Routes[i].Route
 	}
-	AlignFrom(rs)
+	AlignFromAll(rs)
 	setStr(root, "name", e.Name, false, sectorKeyOrder)
 	setStr(root, "description", e.Description, true, sectorKeyOrder)
 	if e.Approach != nil {
@@ -452,6 +455,11 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 		if err := applyRoute(n, re.Route, nphotos); err != nil {
 			return fmt.Errorf("voie %q : %w", re.Num, err)
 		}
+		if re.LinesSet {
+			if err := applyLines(n, re.Lines); err != nil {
+				return fmt.Errorf("voie %q : %w", re.Num, err)
+			}
+		}
 		if re.WarningText != nil {
 			w := strings.TrimSpace(*re.WarningText)
 			if err := ValidWarning(w); err != nil {
@@ -474,11 +482,21 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 }
 
 // lineRef renvoie l'identifiant de la photo retirée sur laquelle la voie n trace
-// encore, "" sinon. Sans clé photo, le tracé est sur l'unique photo d'avant
-// (before) quand il n'y en avait qu'une.
+// encore (line ou lines), "" sinon. Sans clé photo, le tracé principal est sur
+// l'unique photo d'avant (before) quand il n'y en avait qu'une.
 func lineRef(n *yaml.Node, removed map[string]bool, before []string) string {
+	if len(removed) == 0 {
+		return ""
+	}
+	if _, seq := mapGet(n, "lines"); seq != nil && seq.Kind == yaml.SequenceNode {
+		for _, c := range seq.Content {
+			if _, ph := mapGet(c, "photo"); ph != nil && removed[ph.Value] {
+				return ph.Value
+			}
+		}
+	}
 	_, ln := mapGet(n, "line")
-	if ln == nil || ln.Kind != yaml.MappingNode || len(removed) == 0 {
+	if ln == nil || ln.Kind != yaml.MappingNode {
 		return ""
 	}
 	if _, ph := mapGet(ln, "photo"); ph != nil {
@@ -855,21 +873,67 @@ func applyRoute(n *yaml.Node, r Route, nphotos int) error {
 		mapDel(n, "line")
 		return nil
 	}
-	l := r.Line
-	for _, p := range l.Points {
-		if math.IsNaN(p[0]) || math.IsNaN(p[1]) || math.IsInf(p[0], 0) || math.IsInf(p[1], 0) {
-			return errors.New("point invalide")
-		}
-	}
 	_, ln := mapGet(n, "line")
 	if ln == nil || ln.Kind != yaml.MappingNode {
 		ln = &yaml.Node{Kind: yaml.MappingNode}
 		mapSet(n, "line", ln, routeKeyOrder)
 	}
 	// La photo est implicite quand le secteur n'en a qu'une et que la clé manque.
-	if k, _ := mapGet(ln, "photo"); k < 0 && nphotos == 1 {
-		// rien à écrire
-	} else {
+	k, _ := mapGet(ln, "photo")
+	return applyLine(ln, r.Line, k < 0 && nphotos == 1)
+}
+
+// applyLines écrit les tracés d'une voie sur les autres photos (clé lines ; liste vide :
+// clé retirée). Le nœud d'un tracé déjà écrit pour la même photo est réutilisé (ses
+// commentaires sont gardés).
+func applyLines(n *yaml.Node, lines []*Line) error {
+	if len(lines) == 0 {
+		mapDel(n, "lines")
+		return nil
+	}
+	old := map[string]*yaml.Node{}
+	if _, cur := mapGet(n, "lines"); cur != nil && cur.Kind == yaml.SequenceNode {
+		for _, c := range cur.Content {
+			if c.Kind != yaml.MappingNode {
+				continue
+			}
+			if _, ph := mapGet(c, "photo"); ph != nil && old[ph.Value] == nil {
+				old[ph.Value] = c
+			}
+		}
+	}
+	seq := &yaml.Node{Kind: yaml.SequenceNode}
+	seen := map[string]bool{}
+	for i, l := range lines {
+		if l == nil || l.Photo == "" {
+			return fmt.Errorf("lines %d : photo manquante", i+1)
+		}
+		if seen[l.Photo] {
+			return fmt.Errorf("lines : deux tracés sur la photo %q", l.Photo)
+		}
+		seen[l.Photo] = true
+		ln := old[l.Photo]
+		if ln == nil {
+			ln = &yaml.Node{Kind: yaml.MappingNode}
+		}
+		if err := applyLine(ln, l, false); err != nil {
+			return fmt.Errorf("lines (photo %q) : %w", l.Photo, err)
+		}
+		seq.Content = append(seq.Content, ln)
+	}
+	mapSet(n, "lines", seq, routeKeyOrder)
+	return nil
+}
+
+// applyLine écrit un tracé dans son nœud ln. implicitPhoto : ne pas écrire la clé photo
+// (secteur à une seule photo, clé absente).
+func applyLine(ln *yaml.Node, l *Line, implicitPhoto bool) error {
+	for _, p := range l.Points {
+		if math.IsNaN(p[0]) || math.IsNaN(p[1]) || math.IsInf(p[0], 0) || math.IsInf(p[1], 0) {
+			return errors.New("point invalide")
+		}
+	}
+	if !implicitPhoto {
 		setStr(ln, "photo", l.Photo, true, lineKeyOrder)
 	}
 	setFrom(ln, l.From)

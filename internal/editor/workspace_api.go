@@ -103,7 +103,7 @@ func (s *Server) siteCardOf(ws *model.Workspace, ss *model.SiteSummary) siteCard
 		for _, x := range st.Sectors {
 			c.Photos += len(x.Photos)
 			for _, r := range x.Routes {
-				if r.Line != nil && len(r.Line.Points) >= 2 {
+				if r.Drawn() {
 					c.Drawn++
 				}
 			}
