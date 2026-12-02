@@ -6,8 +6,6 @@ import (
 	"math"
 	"regexp"
 	"strings"
-
-	"golang.org/x/text/unicode/norm"
 )
 
 // compassDirs : les huit directions de la rose des vents, dans le sens horaire depuis le nord.
@@ -31,19 +29,14 @@ var (
 	orientWords = strings.NewReplacer("ouest", " w ", "nord", " n ", "sud", " s ", "est", " e ",
 		"north", " n ", "south", " s ", "east", " e ", "west", " w ")
 	orientSplit = regexp.MustCompile(`[^a-z]+`)
+	// accents retirés (sans dépendance de normalisation Unicode : seuls ceux d'une orientation comptent)
+	orientAccents = strings.NewReplacer("é", "e", "è", "e", "ê", "e", "ë", "e", "à", "a", "â", "a", "ô", "o", "ö", "o", "ù", "u", "û", "u", "ü", "u", "î", "i", "ï", "i")
 )
 
 // parseOrientation : les directions (compassDirs) d'une orientation écrite librement : « Ouest », « S/SE »,
 // « sud-est », « NO », « E à SE », « NNE » (entre N et NE : les deux). Nil si rien n'est reconnu.
 func parseOrientation(s string) []string {
-	t := strings.ToLower(norm.NFD.String(s))
-	t = strings.Map(func(r rune) rune {
-		if r >= 0x300 && r <= 0x36f { // accents retirés
-			return -1
-		}
-		return r
-	}, t)
-	t = orientWords.Replace(orientCompound.Replace(t))
+	t := orientWords.Replace(orientCompound.Replace(orientAccents.Replace(strings.ToLower(s))))
 	one := map[string]string{"n": "n", "e": "e", "s": "s", "o": "w", "w": "w"}
 	two := map[string]string{"ne": "ne", "se": "se", "so": "sw", "sw": "sw", "no": "nw", "nw": "nw"}
 	var out []string
