@@ -469,7 +469,8 @@ mon-topo/
   `![légende](images/photo.jpg)` ; une légende différente du texte alternatif peut aller en titre :
   `![Le mur](images/mur.jpg "Le mur en 1985")`. Dans l'éditeur : onglet « Pages » du site (`/edit/site/<site>/_pages`) :
   liste des pages à gauche (créer, ordonner par glisser-déposer, supprimer : le fichier va dans la corbeille du site),
-  page choisie en pleine largeur, texte et aperçu côte à côte, titres, image, plein écran ; enregistrement automatique
+  page choisie en pleine largeur, écrite directement mise en forme (comme un traitement de texte ; « Mode avancé » :
+  le Markdown et son aperçu), titres, listes, liens, image, plein écran ; enregistrement automatique
   (et Ctrl+S), conflit signalé sans perte de texte ; aperçu PDF de la page seule (P). L'introduction du topo est une page comme
   les autres : onglet « Pages » du topo (`/edit/topo/<topo>/_pages`), en tête, puis les pages de ses sites.
 - **Interdictions et avertissements** : `warning: "texte"` (facultatif) sur un site (`site.yaml`), un secteur ou une voie.

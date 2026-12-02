@@ -22,76 +22,252 @@ const PAGE_IMG_RE = /^!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"([^"]*)")?\s*\)$/;
 const pagesURL = (slug, page) => siteURL(slug, '_pages' + (page ? '/' + enc(page) : ''));
 
 // ---------- composant d'écriture ----------
-// o : { value, label, placeholder, oninput(text), images (chemin -> adresse, pour l'aperçu des images ; absent : pas
-// d'images), insertImage (async () => chemin relatif ou null ; absent : pas de bouton), extra (nœuds de la barre) }.
-// Renvoie { root, ta, set(text), preview() }.
+// Deux modes : visuel (par défaut : on écrit dans le texte mis en forme, comme dans un traitement de texte) et avancé
+// (le Markdown avec ses symboles, aperçu à côté). Le texte enregistré est toujours du Markdown (mdser.js le réécrit
+// depuis le mode visuel, dans le sous-ensemble que le site et le PDF affichent). Le mode choisi se garde.
+// o : { value, label, placeholder, oninput(), images (chemin -> adresse, pour montrer les images ; absent : pas
+// d'images), insertImage (async () => chemin relatif ou null ; absent : pas de bouton) }.
+// Renvoie { root, value(), set(text), preview(), exitFS(), mode() }.
+const DOC_MODE_KEY = 'topo.docmode';
 function docEditor(o) {
-  const ta = h('textarea', { class: 'mdedit docta', spellcheck: true, 'aria-label': o.label, placeholder: o.placeholder || '' });
-  ta.value = o.value || '';
+  let mode = 'visual';
+  try { if (localStorage.getItem(DOC_MODE_KEY) === 'source') mode = 'source'; } catch (e) { /* stockage indisponible */ }
+  let md = o.value || '', visDirty = false, loading = 0;
+  // ----- mode avancé : Markdown + aperçu -----
+  const ta = h('textarea', { class: 'mdedit docta', spellcheck: true, 'aria-label': o.label + ' (Markdown)', placeholder: o.placeholder || '' });
   const prev = h('div', { class: 'mdprev docprev', 'aria-label': 'Aperçu : ' + o.label });
+  // ----- mode visuel : zone éditable -----
+  const vis = h('div', { class: 'docvis', role: 'textbox', 'aria-multiline': 'true', 'aria-label': o.label, spellcheck: 'true', 'data-placeholder': 'Écrivez ici…' });
   const words = h('span', { class: 'note docwords', 'aria-live': 'off' });
   const fsBtn = h('button', { class: 'btn sm', type: 'button', 'aria-pressed': 'false', title: 'Écrire en plein écran (Échap pour sortir)' }, 'Plein écran');
+  const modeBtn = h('button', { class: 'btn sm docmode', type: 'button', 'aria-pressed': 'false', title: 'Montrer les symboles Markdown (**gras**, ## titre…) avec l\'aperçu à côté' }, 'Mode avancé');
   let root;
-  const input = () => { ta.dispatchEvent(new Event('input', { bubbles: true })); };
-  // titres : la ligne du curseur devient « ## Titre » (ou « ### », ou redevient du texte)
-  const heading = lvl => {
-    const s = ta.value.lastIndexOf('\n', ta.selectionStart - 1) + 1;
-    let e = ta.value.indexOf('\n', ta.selectionStart); if (e < 0) e = ta.value.length;
-    const line = ta.value.slice(s, e).replace(/^#{1,6}\s*/, '');
-    const want = '#'.repeat(lvl) + ' ';
-    const cur = (ta.value.slice(s, e).match(/^#{1,6}\s/) || [''])[0];
-    ta.setRangeText((cur === want ? '' : want) + (line || 'Titre'), s, e, 'select');
-    ta.focus(); input();
+  const value = () => {
+    if (mode === 'source') return ta.value;
+    if (visDirty) { md = MdSer.toMarkdown(MdSer.fromElement(vis)); visDirty = false; }
+    return md;
   };
-  const tools = [
-    mdToolbar(ta, () => {}),
-    h('button', { class: 'btn sm mdbtn', type: 'button', title: 'Grand titre (## en début de ligne)', onclick: () => heading(2) }, 'Titre'),
-    h('button', { class: 'btn sm mdbtn', type: 'button', title: 'Sous-titre (### en début de ligne)', onclick: () => heading(3) }, 'Sous-titre'),
-    o.insertImage ? h('button', { class: 'btn sm', type: 'button', onclick: async () => {
-      const rel = await o.insertImage();
-      if (!rel) return;
-      const s = ta.selectionStart, before = ta.value.slice(0, s);
-      const line = (before && !before.endsWith('\n') ? '\n\n' : before.endsWith('\n\n') || !before ? '' : '\n') + '![Légende de la photo](' + rel + ')\n\n';
-      ta.setRangeText(line, s, ta.selectionEnd, 'end');
-      ta.focus(); input();
-    } }, 'Insérer une image…') : null,
-    ...(o.extra || []),
-    h('span', { class: 'sp' }), words, fsBtn];
-  // aperçu : texte par l'analyseur du site (arbre JSON, jamais de HTML), images seules sur leur ligne
-  let pseq = 0, ptimer = 0;
-  async function renderPreview() {
-    const seq = ++pseq;
+  const changed = () => { countWords(); if (o.oninput) o.oninput(); };
+  const countWords = () => { const n = ((mode === 'source' ? ta.value : vis.textContent).match(/[\p{L}\p{N}]+/gu) || []).length; words.textContent = n + (n > 1 ? ' mots' : ' mot'); };
+
+  // texte -> morceaux (images seules sur leur ligne à part) -> arbres (même analyseur que le site)
+  async function parse(text) {
     const parts = [];
     let cur = [];
     const flush = () => { if (cur.join('\n').trim()) parts.push({ text: cur.join('\n') }); cur = []; };
-    for (const l of ta.value.split('\n')) {
+    for (const l of text.split('\n')) {
       const m = o.images ? PAGE_IMG_RE.exec(l.trim()) : null;
       if (m) { flush(); parts.push({ img: m[2], cap: m[3] || m[1] }); } else cur.push(l);
     }
     flush();
     const out = [];
     for (const x of parts) {
-      if (x.img) {
-        const src = o.images[x.img];
-        out.push(h('figure', { class: 'pagefig' }, src ? h('img', { src, alt: x.cap }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + x.img),
-          x.cap ? h('figcaption', null, x.cap) : null));
-        continue;
-      }
-      try { const r = await jsonPost('/api/markdown', { text: x.text }); out.push(...(r.blocks || []).map(mdNode).filter(Boolean)); } catch (e) { out.push(h('p', { class: 'note warn' }, e.message)); }
+      if (x.img) { out.push({ t: 'img', src: x.img, cap: x.cap }); continue; }
+      const r = await jsonPost('/api/markdown', { text: x.text });
+      out.push(...(r.blocks || []));
     }
-    if (seq === pseq) prev.replaceChildren(...(out.length ? out : [h('p', { class: 'note' }, 'L\'aperçu apparaît ici.')]));
+    return out;
+  }
+  // arbre -> nœuds de la zone visuelle (liens non suivis : data-href)
+  function visNode(n) {
+    const kids = () => (n.c || []).map(visNode).filter(Boolean);
+    switch (n.t) {
+      case 'img': return imgBlock(n.src, n.cap);
+      case 'a': return h('a', { 'data-href': n.href || n.to || '', title: n.href || n.to || '' }, kids());
+      case 'pre': return h('pre', null, n.x || '');
+      default: { const e = mdNode(n.t === 'code' || n.t === 't' ? n : { ...n, c: [] }); if (e && e.nodeType === 1 && n.c) e.append(...kids()); return e; }
+    }
+  }
+  // image (pages des sites) : bloc non éditable ; double-clic ou ✎ : légende ; × : retirer
+  function imgBlock(src, cap) {
+    const fig = h('figure', { class: 'docimg', contenteditable: 'false', 'data-src': src, 'data-cap': cap || '' });
+    const caption = h('figcaption', null, cap || 'Sans légende');
+    const editCap = async () => {
+      const r = await dialog({ title: 'Légende de l\'image', confirm: 'OK', fields: [{ label: 'Légende', value: fig.dataset.cap, maxlength: 300 }] });
+      if (!r) return;
+      fig.dataset.cap = r[0].trim(); caption.textContent = fig.dataset.cap || 'Sans légende'; visDirty = true; changed();
+    };
+    const url = o.images && o.images[src];
+    fig.append(url ? h('img', { src: url, alt: cap || '' }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + src), caption,
+      h('span', { class: 'docimg-tools' },
+        h('button', { class: 'btn sm', type: 'button', title: 'Modifier la légende', onclick: editCap }, '✎ Légende'),
+        h('button', { class: 'btn sm', type: 'button', title: 'Retirer l\'image du texte', onclick: () => { fig.remove(); visDirty = true; changed(); } }, '×')));
+    fig.addEventListener('dblclick', editCap);
+    return fig;
+  }
+  async function loadVisual(text) {
+    const seq = ++loading;
+    vis.contentEditable = 'false'; vis.classList.add('loading');
+    let tree = [];
+    try { tree = await parse(text); } catch (e) { toast('Mise en forme impossible : ' + e.message, 'err'); }
+    if (seq !== loading) return;
+    const nodes = tree.map(visNode).filter(Boolean);
+    vis.replaceChildren(...(nodes.length ? nodes : [h('p', null, h('br'))]));
+    vis.contentEditable = 'true'; vis.classList.remove('loading');
+    md = text; visDirty = false; countWords();
+  }
+  // aperçu du mode avancé
+  let pseq = 0, ptimer = 0;
+  async function renderPreview() {
+    if (mode !== 'source') return;
+    const seq = ++pseq;
+    let tree;
+    try { tree = await parse(ta.value); } catch (e) { prev.replaceChildren(h('p', { class: 'note warn' }, e.message)); return; }
+    if (seq !== pseq) return;
+    const out = tree.map(n => n.t === 'img'
+      ? h('figure', { class: 'pagefig' }, o.images && o.images[n.src] ? h('img', { src: o.images[n.src], alt: n.cap }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + n.src), n.cap ? h('figcaption', null, n.cap) : null)
+      : mdNode(n)).filter(Boolean);
+    prev.replaceChildren(...(out.length ? out : [h('p', { class: 'note' }, 'L\'aperçu apparaît ici.')]));
   }
   const schedulePreview = () => { clearTimeout(ptimer); ptimer = setTimeout(renderPreview, 250); };
-  const countWords = () => { const n = (ta.value.match(/[\p{L}\p{N}]+/gu) || []).length; words.textContent = n + (n > 1 ? ' mots' : ' mot'); };
-  ta.addEventListener('input', () => { countWords(); schedulePreview(); if (o.oninput) o.oninput(ta.value); });
-  // défilement lié : l'aperçu suit la position relative du texte
+  ta.addEventListener('input', () => { md = ta.value; schedulePreview(); changed(); });
+
+  // ----- commandes du mode visuel -----
+  const keep = ev => ev.preventDefault(); // un bouton ne prend pas le focus : la sélection reste dans le texte
+  const exec = (cmd, arg) => { vis.focus(); document.execCommand(cmd, false, arg); visDirty = true; changed(); syncTools(); };
+  /** @returns {HTMLElement | null} bloc (paragraphe, titre, élément de liste…) du curseur */
+  const blockOf = () => {
+    const sel = getSelection();
+    let n = sel && sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
+    while (n && n !== vis && !(n.nodeType === 1 && /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|PRE)$/.test(/** @type {Element} */ (n).tagName))) n = n.parentNode;
+    return n && n !== vis ? /** @type {HTMLElement} */ (n) : null;
+  };
+  /** @returns {HTMLElement | null} élément tag qui contient le curseur */
+  const inTag = tag => {
+    const sel = getSelection();
+    let n = sel && sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
+    while (n && n !== vis) { if (n.nodeType === 1 && /** @type {Element} */ (n).tagName === tag) return /** @type {HTMLElement} */ (n); n = n.parentNode; }
+    return null;
+  };
+  const fmt = tag => { const b = blockOf(); exec('formatBlock', b && b.tagName === tag.toUpperCase() ? 'P' : tag); };
+  async function link() {
+    const sel = getSelection();
+    const range = sel && sel.rangeCount && vis.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+    const a = inTag('A');
+    const r = await dialog({ title: a ? 'Modifier le lien' : 'Ajouter un lien', confirm: 'OK', fields: [{ label: 'Adresse (https://…)', value: a ? a.dataset.href : 'https://', maxlength: 500 }],
+      body: a ? [h('p', { class: 'note' }, 'Videz l\'adresse pour retirer le lien.')] : [] });
+    if (!r) return;
+    vis.focus();
+    if (range) { sel.removeAllRanges(); sel.addRange(range); }
+    const href = r[0].trim();
+    if (a) { if (href) { a.dataset.href = href; a.title = href; } else a.replaceWith(...a.childNodes); visDirty = true; changed(); return; }
+    if (!href || href === 'https://') return;
+    if (!/^(https?:|mailto:)/i.test(href)) { toast('Adresse en http://, https:// ou mailto: seulement', 'err'); return; }
+    if (range && !range.collapsed) {
+      const el = h('a', { 'data-href': href, title: href });
+      el.append(range.extractContents()); range.insertNode(el);
+    } else {
+      const el = h('a', { 'data-href': href, title: href }, href);
+      (range || document.createRange()).insertNode(el);
+    }
+    visDirty = true; changed();
+  }
+  async function insertImg() {
+    const sel = getSelection();
+    const after = blockOf() || vis.lastElementChild;
+    const rel = await o.insertImage();
+    if (!rel) return;
+    const fig = imgBlock(rel, 'Légende de la photo');
+    if (after && after.parentNode === vis) after.after(fig); else if (after) after.closest('ul,ol,blockquote').after(fig); else vis.append(fig);
+    if (!fig.nextElementSibling) fig.after(h('p', null, h('br')));
+    visDirty = true; changed(); vis.focus(); if (sel) sel.collapse(fig.nextElementSibling, 0);
+  }
+  const tb = (label, title, onclick, o2) => {
+    const b = h('button', { class: 'btn sm mdbtn' + (o2 && o2.cls ? ' ' + o2.cls : ''), type: 'button', title, 'aria-label': title, onmousedown: keep, onclick });
+    if (o2 && o2.state) b.setAttribute('aria-pressed', 'false');
+    b.append(label);
+    return b;
+  };
+  const tools = {
+    bold: tb(h('b', null, 'G'), 'Gras (Ctrl+B)', () => exec('bold'), { state: 1 }),
+    italic: tb(h('i', null, 'I'), 'Italique (Ctrl+I)', () => exec('italic'), { state: 1 }),
+    h2: tb('Titre', 'Titre de partie', () => fmt('H2'), { state: 1 }),
+    h3: tb('Sous-titre', 'Sous-titre', () => fmt('H3'), { state: 1 }),
+    ul: tb('• Liste', 'Liste à puces', () => exec('insertUnorderedList'), { state: 1 }),
+    ol: tb('1. Liste', 'Liste numérotée', () => exec('insertOrderedList'), { state: 1 }),
+    bq: tb('« Citation »', 'Citation', () => fmt('BLOCKQUOTE'), { state: 1 }),
+    link: tb('Lien', 'Lien (Ctrl+K)', link),
+    hr: tb('—', 'Séparateur', () => exec('insertHorizontalRule')),
+    undo: tb('↶', 'Annuler (Ctrl+Z)', () => exec('undo')),
+    redo: tb('↷', 'Rétablir (Ctrl+Maj+Z)', () => exec('redo')),
+  };
+  function syncTools() {
+    if (mode !== 'visual' || !vis.contains(getSelection().anchorNode)) return;
+    const b = blockOf(), tag = b ? b.tagName : '';
+    const on = (k, v) => tools[k].setAttribute('aria-pressed', String(!!v));
+    on('bold', document.queryCommandState('bold')); on('italic', document.queryCommandState('italic'));
+    on('h2', tag === 'H2'); on('h3', tag === 'H3'); on('ul', inTag('UL')); on('ol', inTag('OL')); on('bq', inTag('BLOCKQUOTE'));
+  }
+  document.addEventListener('selectionchange', syncTools);
+  vis.addEventListener('focus', () => { try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* ignoré */ } });
+  vis.addEventListener('input', () => { visDirty = true; if (!vis.firstChild) vis.append(h('p', null, h('br'))); changed(); });
+  // collage et dépôt : texte brut seulement (la mise en forme d'ailleurs n'entre pas : on la refait avec les boutons)
+  vis.addEventListener('paste', ev => {
+    ev.preventDefault();
+    const t = (ev.clipboardData && ev.clipboardData.getData('text/plain')) || '';
+    if (t) document.execCommand('insertText', false, t);
+  });
+  vis.addEventListener('drop', ev => {
+    ev.preventDefault();
+    const t = ev.dataTransfer && ev.dataTransfer.getData('text/plain');
+    if (t) document.execCommand('insertText', false, t);
+  });
+  vis.addEventListener('keydown', ev => {
+    const mod = ev.ctrlKey || ev.metaKey;
+    if (mod && !ev.altKey && ev.key.toLowerCase() === 'k') { ev.preventDefault(); link(); }
+    // un clic sur un lien ne l'ouvre pas : Ctrl+clic l'ouvre dans un onglet
+  });
+  vis.addEventListener('click', ev => {
+    const a = ev.target.closest && ev.target.closest('a');
+    if (a && (ev.ctrlKey || ev.metaKey) && /^(https?:|mailto:)/i.test(a.dataset.href || '')) window.open(a.dataset.href, '_blank', 'noopener');
+  });
+  const visTools = h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, tools.h2, tools.h3, tools.ul, tools.ol, tools.bq, tools.link, tools.hr,
+    o.insertImage ? tb('Image…', 'Insérer une image du site', insertImg) : null, tools.undo, tools.redo);
+  // barre du mode avancé : celle du Markdown (gras, italique, lien, liste) + titres + image
+  const heading = lvl => {
+    const st = ta.value.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+    let e = ta.value.indexOf('\n', ta.selectionStart); if (e < 0) e = ta.value.length;
+    const line = ta.value.slice(st, e).replace(/^#{1,6}\s*/, '');
+    const want = '#'.repeat(lvl) + ' ';
+    const cur = (ta.value.slice(st, e).match(/^#{1,6}\s/) || [''])[0];
+    ta.setRangeText((cur === want ? '' : want) + (line || 'Titre'), st, e, 'select');
+    ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const srcTools = h('div', { class: 'doctools-src' }, mdToolbar(ta, () => {}),
+    h('button', { class: 'btn sm mdbtn', type: 'button', title: 'Grand titre (## en début de ligne)', onclick: () => heading(2) }, 'Titre'),
+    h('button', { class: 'btn sm mdbtn', type: 'button', title: 'Sous-titre (### en début de ligne)', onclick: () => heading(3) }, 'Sous-titre'),
+    o.insertImage ? h('button', { class: 'btn sm', type: 'button', onclick: async () => {
+      const rel = await o.insertImage();
+      if (!rel) return;
+      const st = ta.selectionStart, before = ta.value.slice(0, st);
+      const line = (before && !before.endsWith('\n') ? '\n\n' : before.endsWith('\n\n') || !before ? '' : '\n') + '![Légende de la photo](' + rel + ')\n\n';
+      ta.setRangeText(line, st, ta.selectionEnd, 'end');
+      ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true }));
+    } }, 'Insérer une image…') : null);
+
+  // ----- bascule visuel / avancé -----
+  const split = h('div', { class: 'docsplit' }, ta, prev);
+  async function setMode(m, first) {
+    if (!first && m === mode) return;
+    if (!first) { const v = value(); mode = m; if (m === 'source') { ta.value = v; } else { await loadVisual(v); } }
+    try { localStorage.setItem(DOC_MODE_KEY, mode); } catch (e) { /* ignoré */ }
+    modeBtn.setAttribute('aria-pressed', String(mode === 'source'));
+    visTools.hidden = mode !== 'visual'; srcTools.hidden = mode !== 'source';
+    vis.hidden = mode !== 'visual'; split.hidden = mode !== 'source';
+    if (mode === 'source') renderPreview();
+    countWords();
+    (mode === 'source' ? ta : vis).focus();
+  }
+  modeBtn.addEventListener('click', () => setMode(mode === 'source' ? 'visual' : 'source'));
+
+  // défilement lié (mode avancé) : l'aperçu suit la position relative du texte
   let syncing = false;
-  const link = (a, b) => a.addEventListener('scroll', () => {
+  const linkScroll = (a, b) => a.addEventListener('scroll', () => {
     if (syncing) { syncing = false; return; }
     const r = a.scrollTop / Math.max(1, a.scrollHeight - a.clientHeight);
     syncing = true; b.scrollTop = r * (b.scrollHeight - b.clientHeight);
   });
-  link(ta, prev); link(prev, ta);
+  linkScroll(ta, prev); linkScroll(prev, ta);
   // plein écran : la zone d'écriture recouvre la page ; Échap ou le bouton en sort
   // (déplacé dans <body> : un conteneur de la page enfermerait sinon la position fixe ; un repère garde sa place)
   const spot = document.createComment('docEditor');
@@ -99,13 +275,21 @@ function docEditor(o) {
     if (on && !root.classList.contains('docfs')) { root.replaceWith(spot); document.body.append(root); }
     if (!on && root.classList.contains('docfs') && spot.parentNode) spot.replaceWith(root);
     root.classList.toggle('docfs', on); fsBtn.setAttribute('aria-pressed', String(on)); fsBtn.textContent = on ? 'Quitter le plein écran' : 'Plein écran';
-    document.body.classList.toggle('docfs-on', on); ta.focus();
+    document.body.classList.toggle('docfs-on', on); (mode === 'source' ? ta : vis).focus();
   };
   fsBtn.addEventListener('click', () => setFS(!root.classList.contains('docfs')));
-  root = h('div', { class: 'doced' }, h('div', { class: 'doctools', role: 'toolbar', 'aria-label': 'Mise en forme' }, ...tools), h('div', { class: 'docsplit' }, ta, prev));
+  root = h('div', { class: 'doced' },
+    h('div', { class: 'doctools', role: 'toolbar', 'aria-label': 'Mise en forme' }, visTools, srcTools, h('span', { class: 'sp' }), words, modeBtn, fsBtn),
+    vis, split);
   root.addEventListener('keydown', ev => { if (ev.key === 'Escape' && root.classList.contains('docfs') && !$('.modal')) { ev.preventDefault(); ev.stopPropagation(); setFS(false); } });
-  countWords(); renderPreview();
-  return { root, ta, set(text) { ta.value = text; countWords(); renderPreview(); }, preview: renderPreview, exitFS: () => { if (root.classList.contains('docfs')) setFS(false); } };
+  ta.value = md;
+  loadVisual(md);
+  setMode(mode, true);
+  return {
+    root, value, mode: () => mode,
+    set(text) { md = text; ta.value = text; if (mode === 'visual') loadVisual(text); else renderPreview(); countWords(); },
+    preview: renderPreview, exitFS: () => { if (root.classList.contains('docfs')) setFS(false); },
+  };
 }
 
 // ---------- fiche du site : résumé des pages ----------
@@ -152,11 +336,11 @@ async function pagesWorkspace(o) {
   const first = (o.want && find(o.want) ? o.want : (all()[0] || {}).key) || null;
   const scopeOf = e => (!e ? 'front' : e.kind === 'intro' ? 'front' : 'page:' + e.site + '/' + e.slug);
   const pv = PV.attach({ scope: () => scopeOf(cur ? cur.entry : find(first)), empty: () => !cur,
-    draft: () => (!cur || !ed ? null : cur.entry.kind === 'intro' ? { intro: ed.ta.value } : { page: { text: ed.ta.value } }) });
+    draft: () => (!cur || !ed ? null : cur.entry.kind === 'intro' ? { intro: ed.value() } : { page: { text: ed.value() } }) });
 
   // ----- enregistrement -----
   const titleVal = () => (el.title ? el.title.value : '');
-  const unsaved = () => !!(cur && ed && JSON.stringify([titleVal(), ed.ta.value]) !== cur.saved);
+  const unsaved = () => !!(cur && ed && JSON.stringify([titleVal(), ed.value()]) !== cur.saved);
   function showStatus() {
     if (!cur) { setStatus(el.status, 'ok'); return; }
     if (cur.conflict) setStatus(el.status, 'conflict', 'Conflit : la page a été modifiée ailleurs');
@@ -170,13 +354,13 @@ async function pagesWorkspace(o) {
     if (!cur || !unsaved()) return true;
     if (cur.conflict && !force) return false;
     if (saving) { await saving; return save(force); }
-    const page = cur, snap = JSON.stringify([titleVal(), ed.ta.value]), e = page.entry;
+    const page = cur, snap = JSON.stringify([titleVal(), ed.value()]), e = page.entry;
     const title = titleVal().trim() || e.title;
     saving = (async () => {
       showStatus();
       try {
         if (force) page.mtime = (await api(page.url)).mtime;
-        const r = await jsonPost(page.url, e.kind === 'intro' ? { text: ed.ta.value, mtime: page.mtime } : { title, text: ed.ta.value, mtime: page.mtime });
+        const r = await jsonPost(page.url, e.kind === 'intro' ? { text: ed.value(), mtime: page.mtime } : { title, text: ed.value(), mtime: page.mtime });
         page.mtime = r.mtime; page.saved = snap; page.conflict = false; page.error = ''; siteMTimeFrom(r);
         if (e.kind === 'intro' && r.topo_mtime && topo) topo.topoMTime = r.topo_mtime;
         if (e.kind === 'page' && e.title !== title) { e.title = title; paintNav(); }

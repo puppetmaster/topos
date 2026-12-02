@@ -6,6 +6,7 @@ import (
 
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 
 	"github.com/puppetmaster/topos/internal/urlpolicy"
 )
@@ -122,7 +123,8 @@ func mdNode(n ast.Node, src []byte, depth int) []MDNode {
 	case *ast.CodeSpan:
 		return []MDNode{{T: "code", Text: plainText(n, src)}}
 	case *ast.Text:
-		out := []MDNode{{T: "t", Text: string(t.Segment.Value(src))}}
+		// « \* » s'affiche « * » (comme le rendu du site) : sans quoi l'éditeur montrerait les barres obliques
+		out := []MDNode{{T: "t", Text: string(util.UnescapePunctuations(t.Segment.Value(src)))}}
 		switch {
 		case t.HardLineBreak():
 			out = append(out, MDNode{T: "br"})

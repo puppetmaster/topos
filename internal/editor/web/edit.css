@@ -1269,3 +1269,30 @@ input.pg-title-in { width: 100%; margin-top: var(--s1); padding: .45rem .7rem; f
 .pg-item.pg-intro a { font-style: italic; }
 .pg-add { margin-top: var(--s1); }
 h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
+
+/* ---------- éditeur visuel (docEditor, mode par défaut) ---------- */
+.doctools-vis, .doctools-src { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.doctools .mdbtn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); }
+.doctools .docmode[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.docvis { min-height: 16rem; height: clamp(22rem, calc(100dvh - 21rem), 60rem); overflow: auto; resize: vertical; padding: 1.2rem clamp(1rem, 4vw, 3rem);
+  border: 1px solid var(--input-border); border-radius: var(--r); background: var(--bg); color: var(--fg); font-size: 16px; line-height: 1.7; outline: none; overflow-wrap: anywhere; }
+.docvis:focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.docvis > * { max-width: 46rem; margin-left: auto; margin-right: auto; }
+.docvis.loading { opacity: .55; }
+.docvis p { margin: .55rem auto; }
+.docvis h2 { font-size: 1.45rem; margin: 1.2rem auto .4rem; }
+.docvis h3 { font-size: 1.15rem; margin: 1rem auto .3rem; }
+.docvis h1, .docvis h4, .docvis h5, .docvis h6 { font-size: 1.1rem; margin: 1rem auto .3rem; }
+.docvis blockquote { padding-left: 1rem; border-left: 3px solid var(--border); color: var(--muted); font-style: italic; }
+.docvis ul, .docvis ol { padding-left: 1.6rem; }
+.docvis a { color: var(--link); text-decoration: underline; cursor: text; }
+.docvis code, .docvis pre { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--surface2); border-radius: 4px; }
+.docvis code { padding: 0 .25rem; }
+.docvis pre { padding: .6rem .8rem; white-space: pre-wrap; }
+.docvis hr { border: 0; border-top: 1px solid var(--border); margin: 1.2rem auto; }
+.docvis .docimg { position: relative; margin: 1rem auto; text-align: center; user-select: none; }
+.docvis .docimg img { max-width: 100%; max-height: 24rem; border-radius: 6px; }
+.docvis .docimg figcaption { color: var(--muted); font-style: italic; font-size: 14px; }
+.docvis .docimg .docimg-tools { position: absolute; top: .4rem; right: .4rem; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+.docvis .docimg:hover .docimg-tools, .docvis .docimg:focus-within .docimg-tools { opacity: 1; }
+.doced.docfs .docvis { flex: 1 1 auto; height: auto; min-height: 0; }

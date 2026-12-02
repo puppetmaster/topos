@@ -10,6 +10,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Corrigé
+- Aperçu Markdown de l'éditeur : un caractère échappé (« \\* ») s'affichait avec sa barre oblique.
 - Application de bureau (Linux, Windows) : Retour arrière n'effaçait rien dans les champs, et Ctrl+Z, Ctrl+X,
   Ctrl+C, Ctrl+V et Ctrl+A étaient pris par le menu Édition de Wails (actions vides ou détournées) avant la page.
   Ce menu n'est plus ajouté que sur macOS, où il fait marcher Cmd+C et Cmd+V.
@@ -58,6 +59,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   modifications sont en jeu. Les changements arrivent aussitôt (flux d'événements), sans attendre le sondage.
 
 ### Ajouté
+- Éditeur de textes (pages des sites, introduction) : on écrit directement dans le texte mis en forme, comme dans un
+  traitement de texte (gras, italique, titre, sous-titre, listes, citation, lien, séparateur, image avec sa légende,
+  annuler / rétablir ; Ctrl+B, Ctrl+I, Ctrl+K). « Mode avancé » montre les symboles Markdown avec l'aperçu à côté ; le
+  choix se garde. Le fichier reste du Markdown, réécrit dans le sous-ensemble que le site et le PDF affichent
+  (aller-retour vérifié par les tests) ; un collage n'apporte que le texte.
 - Éditeur : onglet « Pages » d'un site. Liste des pages à gauche (créer, ordonner par glisser-déposer, supprimer),
   page choisie en pleine largeur avec texte et aperçu côte à côte (défilement lié), boutons Titre / Sous-titre,
   image, nombre de mots et plein écran ; enregistrement automatique, Ctrl+S, conflit sans perte de texte ; aperçu PDF

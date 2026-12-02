@@ -12,7 +12,7 @@
 // 6. « Choisir sur la carte… » (page du site) : tuiles interceptées (aucun accès réseau), repère, parking enregistré.
 // 7. onglet « Pages » d'un site : pleine largeur, enregistrement automatique, Ctrl+S, conflit sans perte de texte,
 //    changement de page, ordre, plein écran, aperçu PDF de la page seule, suppression ; onglet « Pages » du topo :
-//    l'introduction en tête, comme une page.
+//    l'introduction en tête, comme une page. Éditeur visuel (frappes réelles, boutons) puis mode avancé (Markdown).
 // 8. site en construction : case de la fiche du site (draft dans site.yaml).
 // Sortie : une ligne OK/ECHEC par vérification, puis (SHOW_YAML=1) le YAML final, pour comparer deux versions du code.
 import fs from 'node:fs';
@@ -75,8 +75,8 @@ async function openTab(width = 1366, height = 768) {
     await mouse('mouseReleased', x1, y1); await sleep(200);
   };
   const press = async (key, mods = 0, code) => {
-    const vk = { Enter: 13, Escape: 27 }[key] || key.toUpperCase().charCodeAt(0);
-    const text = key.length === 1 && !(mods & 2) ? key : undefined;
+    const vk = { Enter: 13, Escape: 27, Backspace: 8, Tab: 9, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 }[key] || key.toUpperCase().charCodeAt(0);
+    const text = key === 'Enter' && !mods ? '\r' : key.length === 1 && !(mods & 2) ? key : undefined;
     await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code: code || key, modifiers: mods, windowsVirtualKeyCode: vk, text });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: code || key, modifiers: mods, windowsVirtualKeyCode: vk });
     await sleep(150);
@@ -448,9 +448,29 @@ try {
   await P.waitFor(`!!document.querySelector('#open-pages')`); await sleep(300);
   ok('fiche du site : lien vers l\'onglet Pages, page listée', await P.ev(`document.querySelector('.pg-sum a')?.textContent === 'Histoire' && !!document.querySelector('.tabs a[href$="/_pages"], [role=tablist] a[href$="/_pages"], a[href$="/_pages"]')`));
   await P.click('#open-pages');
-  await P.waitFor(`!!document.querySelector('.pg-main .docta')`); await sleep(400);
+  await P.waitFor(`!!document.querySelector('.pg-main .docvis')`); await sleep(400);
   ok('onglet Pages : la page s\'ouvre en pleine largeur, adresse de la page', await P.ev(`location.pathname === '/edit/site/demo/_pages/${pg}' && document.querySelector('.pg-item.on a').textContent === 'Histoire' && !document.querySelector('.modal')`));
   const pageFile = path.join(TOPO_DIR, 'sites/demo/pages', pg + '.md');
+  // Mode visuel (par défaut) : vraies frappes (Input.insertText, Retour arrière), boutons de mise en forme ; le fichier
+  // reste du Markdown
+  ok('mode visuel par défaut', await P.ev(`!document.querySelector('.docvis').hidden && document.querySelector('.docsplit').hidden`));
+  await P.waitFor(`document.querySelector('.docvis').contentEditable === 'true'`);
+  const caretEnd = () => P.ev(`(()=>{const v=document.querySelector('.docvis'); v.focus(); const last=v.lastElementChild; const r=document.createRange(); r.selectNodeContents(last); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r);})()`);
+  const typeVis = async t => { await P.send('Input.insertText', { text: t }); await sleep(100); };
+  const tool = label => P.ev(`(()=>{const b=[...document.querySelectorAll('.doctools-vis button')].find(b=>b.getAttribute('aria-label').startsWith(${JSON.stringify(label)})); b.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})); b.click();})()`);
+  await caretEnd(); await typeVis('Les débutz');
+  await P.press('Backspace', 0, 'Backspace'); await typeVis('s');
+  await tool('Titre de partie');
+  await P.press('Enter', 0, 'Enter'); await typeVis('Un texte ');
+  await tool('Gras'); await typeVis('fort'); await tool('Gras'); await typeVis(' puis normal.');
+  await P.press('Enter', 0, 'Enter'); await tool('Liste à puces'); await typeVis('premier'); await P.press('Enter', 0, 'Enter'); await typeVis('second');
+  await sleep(2200);
+  const visMd = fs.readFileSync(pageFile, 'utf8');
+  ok('mode visuel : titre, gras, liste et Retour arrière donnent du Markdown', /^## Les débuts$/m.test(visMd) && visMd.includes('Un texte **fort** puis normal.') && /^- premier\n- second$/m.test(visMd), visMd);
+  // mode avancé : les symboles, l'aperçu à côté ; le choix se garde
+  await P.ev(`document.querySelector('.docmode').click()`); await sleep(500);
+  ok('mode avancé : le Markdown et l\'aperçu', await P.ev(`document.querySelector('.docvis').hidden && !document.querySelector('.docsplit').hidden && document.querySelector('.docta').value.includes('**fort**') && document.querySelector('.docmode').getAttribute('aria-pressed') === 'true'`));
+  await P.ev(`(()=>{const ta=document.querySelector('.docta'); ta.value=''; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(1800);
   const typeInPage = t => P.ev(`(()=>{const ta=document.querySelector('.docta'); ta.value += ${JSON.stringify(t)}; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await typeInPage('## Les débuts\n\nPremier jet.');
   await sleep(2200);
@@ -481,7 +501,7 @@ try {
   // ordre : poignée au clavier (flèche haut sur la seconde page)
   await P.ev(`document.querySelectorAll('.pg-item .draghandle')[1].focus()`); await P.press('ArrowUp', 0, 'ArrowUp'); await sleep(800);
   ok('ordre des pages : la seconde passe en tête (site.yaml)', /pages:\s*\n\s*- title: Conseils aux grimpeurs/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')), fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8').split('pages:')[1] || '');
-  await P.click('.doctools button[aria-pressed]'); await sleep(200);
+  await P.ev(`[...document.querySelectorAll('.doctools button')].find(b => b.textContent === 'Plein écran').click()`); await sleep(200);
   ok('plein écran, puis Échap en sort', await P.ev(`document.querySelector('.doced').classList.contains('docfs')`) &&
     await (async () => { await P.ev(`document.querySelector('.docta').focus()`); await P.press('Escape', 0, 'Escape'); await sleep(200); return P.ev(`!document.querySelector('.doced').classList.contains('docfs')`); })());
   if (process.env.TYPST) {
