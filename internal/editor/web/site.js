@@ -139,13 +139,13 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       implicit()
         ? h('p', { class: 'note' }, 'La position de ce topo se règle dans la ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.')
         : h('p', { class: 'note' }, 'Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer la position.'),
-      el.osm);
+      h('div', { class: 'geobtns' }, latLonMapButton(() => F, lat, lon, changed, () => el.osm.update(), implicit()), el.osm));
   }
   // accès : parking de départ et pied de la falaise (un champ « latitude, longitude » chacun)
   function accessCard() {
-    const mk = (key, label, note) => geoField({ get: () => F, key, label, changed, errSlot, disabled: implicit(), note });
+    const mk = (key, label, note) => geoField({ get: () => F, key, label, changed, errSlot, disabled: implicit(), note, near: () => knownPoints(F, key) });
     return card('Accès',
-      mk('parking', 'Parking', 'Point de départ de l\'approche : « latitude, longitude », collé depuis une carte. Videz le champ pour le retirer.'),
+      mk('parking', 'Parking', 'Point de départ de l\'approche : « latitude, longitude », choisi sur la carte ou collé. Videz le champ pour le retirer.'),
       mk('foot', 'Pied de la falaise', 'Point d\'accès au pied de la falaise ; même format. Le PDF et la page web en tirent un itinéraire.'),
       implicit() ? h('p', { class: 'note' }, 'Le parking et le pied de ce topo se règlent dans les ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.') : null);
   }

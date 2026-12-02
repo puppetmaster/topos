@@ -1196,3 +1196,22 @@ details.sect details.sect { border-top-style: dashed; }
 .pblegend { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: 12px; margin: 0; }
 .pbkey { display: inline-flex; align-items: center; gap: .3rem; }
 .pbsw { display: inline-block; width: 1.1rem; height: .7rem; border: 1.5px dashed var(--pbc, #d4572f); }
+
+/* ---------- carte « Choisir sur la carte… » (geomap.js) ---------- */
+.geobtns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s2); }
+.gmap { position: relative; height: min(24rem, 60dvh); overflow: hidden; border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface2); cursor: crosshair; touch-action: none; user-select: none; }
+.gmap.dragging { cursor: grabbing; }
+.gmap .gm-tiles, .gmap .gm-pins { position: absolute; inset: 0; }
+.gmap .gm-tile { position: absolute; left: 0; top: 0; width: 256px; height: 256px; max-width: none; pointer-events: none; }
+.gmap .gm-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.gmap .gm-pin::before { content: ''; position: absolute; left: -9px; top: -24px; width: 18px; height: 18px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .5); }
+.gmap .gm-pick::before { background: #d40000; }
+.gmap .gm-near::before { background: #5a6270; width: 12px; height: 12px; left: -6px; top: -16px; }
+.gmap .gm-cross { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; pointer-events: none; opacity: .55;
+  background: linear-gradient(#000, #000) center / 2px 100% no-repeat, linear-gradient(#000, #000) center / 100% 2px no-repeat; }
+.gmap .gm-zoom { position: absolute; right: var(--s2); top: var(--s2); display: flex; flex-direction: column; gap: 2px; }
+.gmap .gm-zoom .btn { min-width: 2rem; font-weight: 700; }
+.gmap .gm-attr { position: absolute; right: 0; bottom: 0; padding: 1px 6px; font-size: 11px; background: rgb(255 255 255 / .8); color: #333; }
+.gmap .gm-attr a { color: #1a62a4; }
+.gm-status { margin-top: var(--s2); }
+.gm-off { color: var(--warn); }
