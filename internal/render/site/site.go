@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1023,7 +1024,7 @@ func (b *builder) build() (*Page, error) {
 				rv := &RouteView{
 					ID: routeID(r.Num), Num: r.Num, Name: r.Name, Grade: g, Band: r.Parsed.Band, Color: color,
 					TextColor: rc.Theme.BandText(r.Parsed.Band), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
-					Status: r.Status, Sector: sv, HasLine: r.Line != nil && photoByID[r.Line.Photo] != nil, Rank: r.Parsed.Rank,
+					Status: r.Status, Sector: sv, HasLine: slices.ContainsFunc(r.AllLines(), func(l *model.Line) bool { return photoByID[l.Photo] != nil }), Rank: r.Parsed.Rank,
 					SectorKey: s.Name, SectorLabel: s.Name, Length: r.EffLength(),
 				}
 				if p.Multi {

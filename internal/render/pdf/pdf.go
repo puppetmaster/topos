@@ -110,7 +110,7 @@ func sampleSector(secs []*model.Sector) *model.Sector {
 		drawn := false
 		for _, r := range s.Routes {
 			bands[r.Parsed.Band] = true
-			if r.Line != nil && len(r.Line.Points) >= 2 {
+			if r.Drawn() {
 				drawn = true
 			}
 		}
