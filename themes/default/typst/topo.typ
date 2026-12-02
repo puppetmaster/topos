@@ -829,6 +829,13 @@
 // (le Go la donne toujours, 0,4 par défaut)
 #let il-want(il) = calc.clamp(il.at("width", default: 0.4), 0.1, 1.0) * cw
 #let il-place(il) = il.at("place", default: "auto")
+// Repère d'une disposition voulue (want : above | left | right) que la mise en page n'a pas pu suivre (got : above |
+// split) : la photo y serait trop petite. Même étiquette que les blocs (<topo-el>), sans cadre ni taille.
+#let layout-mark(sec, want, got) = context {
+  let p = here().position()
+  [#metadata((kind: "layout", site: sec.at("site", default: ""), sector: sec.slug, id: want,
+    page: p.page, x: 0, y: 0, w: 0, h: 0, want: want, got: got))<topo-el>]
+}
 // Repère d'une illustration déplacée (rang i dans le secteur) : voulue avec la liste (want : list, ou
 // route après sa voie), posée en page d'illustrations faute de place (got : page). Même étiquette que
 // les blocs (<topo-el>), sans cadre ni taille.
@@ -1057,6 +1064,43 @@
   let shared-w = if side != none { side.pw } else if fit-scale != none { cw * fit-scale } else { 0pt }
   // (50 % avec « compact » ou un côté voulu)
   if shared-w < alone-w * (if lay in ("compact", "above") or want-side != "" { 0.5 } else { 0.65 }) { side = none; fit-scale = none }
+  // Choix explicite (photo dessus, à gauche, à droite) qu'une liste trop longue rend impossible sur une seule page :
+  // respecté quand même, la liste continuant sur les pages suivantes (over), tant que la photo y garde la moitié de
+  // sa largeur sur une page seule. Sinon la mise en page en prend une autre et un repère « layout » le dit à l'éditeur.
+  let want-k = if mainp == none { "" } else if lay == "above" { "above" } else if lay != "split" and want-side != "" { want-side } else { "" }
+  let over = none
+  if (want-k == "above" and fit-scale == none) or (want-k in ("left", "right") and side == none) {
+    let ratio = mainp.w / mainp.h
+    if want-k == "above" {
+      let w = calc.min(cw, (ch * 0.65 - head-h - cap-h - legend-h(mainp)) * ratio)
+      if w >= alone-w * 0.5 { over = (kind: "above", pw: w) }
+    } else {
+      let lw = cw * 0.38
+      let pw = calc.min(cw - lw - gut, (ch - head-h - desc-h - wb-h - cap-h - legend-h(mainp) - 2mm) * ratio)
+      if pw >= alone-w * 0.5 { over = (kind: "side", pw: pw, lw: lw) }
+    }
+    if over != none { fit-scale = none } else { layout-mark(sec, want-k, if fit-scale != none { "above" } else { "split" }) }
+  }
+  // remplit une colonne de hauteur limit : nombre d'entrées (au moins une)
+  let fill(hs, limit) = {
+    let (acc, k) = (0pt, 0)
+    for hh in hs {
+      if k > 0 and acc + hh > limit { break }
+      acc += hh
+      k += 1
+    }
+    k
+  }
+  // suite de la liste sur des pages à deux colonnes (titre « (suite) »)
+  let more-pages(items, hs, gap) = if items.len() > 0 {
+    let room = ch - head-h - wb-h - 4mm
+    let cuts = range(1, 12).map(n => pack-cols(hs, n * 2, room)).find(c => c != none)
+    let cols = if cuts == none { (items,) } else { range(cuts.len() - 1).map(c => items.slice(cuts.at(c), cuts.at(c + 1))) }
+    for pair in cols.chunks(2) {
+      pagebreak(); warn-top(wi, cw); sec-title(if cont { sec-name } else { sec.name + " " + L.at("continued", default: "(suite)") }); v(3mm)
+      tag-block(sec, "list", sec.slug, grid(columns: (colw, colw), column-gutter: gut, align: top, ..pair.map(c => stack(spacing: gap, ..c))))
+    }
+  }
   let used = ()
   // contenu d'une page de secteur centré en hauteur quand il ne la remplit pas (plus joli qu'un blanc en bas)
   let centered(body) = {
@@ -1064,7 +1108,33 @@
     // blanc réparti au-dessus (moitié) : align(horizon) ne centre pas une liste en grille
     if h < ch - 4mm { v((ch - h) / 2 - 1mm); body } else { body }
   }
-  if side != none {
+  if over != none and over.kind == "above" {
+    // photo dessus, liste dessous sur deux colonnes, puis la suite
+    let top-blk = { align(center, photo-block(mainp, over.pw)); v(3mm); desc }
+    let room-below = ch - head-h - wb-h - measure(block(width: cw, top-blk)).height - 4mm
+    let hs = l1.items.map(it => measure(block(width: colw, it)).height + l1.gap)
+    let c1 = fill(hs, room-below)
+    let c2 = c1 + fill(hs.slice(c1), room-below)
+    warn-top(wi, cw); sec-title(sec-name); v(3mm); top-blk
+    tag-block(sec, "list", sec.slug, grid(columns: (colw, colw), column-gutter: gut, align: top,
+      stack(spacing: l1.gap, ..l1.items.slice(0, c1)), stack(spacing: l1.gap, ..l1.items.slice(c1, c2))))
+    more-pages(l1.items.slice(c2), hs.slice(c2), l1.gap)
+  } else if over != none {
+    // photo à gauche ou à droite d'une colonne de la liste, puis la suite
+    let ll = list-layout(sec, 1.0, over.lw)
+    let k = fill(ll.items.map(it => measure(block(width: over.lw, it)).height + ll.gap), ch - head-h - desc-h - wb-h - 2mm)
+    let ph-cell = photo-block(mainp, over.pw)
+    let list-cell = tag-block(sec, "list", sec.slug, stack(spacing: ll.gap, ..ll.items.slice(0, k)), w: over.lw)
+    let left-w = cw - over.lw - gut
+    warn-top(wi, cw); sec-title(sec-name); v(3mm); desc
+    if want-side == "right" {
+      grid(columns: (over.lw, left-w), column-gutter: gut, align: (left + top, center + top), list-cell, ph-cell)
+    } else {
+      grid(columns: (left-w, over.lw), column-gutter: gut, align: (center + top, left + top), ph-cell, list-cell)
+    }
+    let hs = l1.items.map(it => measure(block(width: colw, it)).height + l1.gap)
+    more-pages(l1.items.slice(k), hs.slice(k), l1.gap)
+  } else if side != none {
     let ll = list-layout(sec, side.s, side.lw)
     let left-w = cw - side.lw - gut
     // illustrations du fil au bas de la colonne de la liste, s'il y reste de la place (la photo ne bouge pas) :

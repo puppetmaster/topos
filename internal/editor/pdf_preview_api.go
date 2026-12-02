@@ -28,7 +28,7 @@ import (
 // Aperçu des pages PDF d'UN secteur, avec la position de chacun de ses blocs :
 //
 //	GET /api/pdf-preview/{site}/{secteur}[?ppi=N]   (ou /api/t/{topo}/pdf-preview/…)
-//	  -> { pages: [{url, w, h}], elements: [pdf.Element…], displaced: [pdf.Element…], page_w_mm, page_h_mm, ms, cached, truncated }
+//	  -> { pages: [{url, w, h}], elements: [pdf.Element…], displaced: [pdf.Element…], layout: [pdf.Element…], page_w_mm, page_h_mm, ms, cached, truncated }
 //	GET /api/pdf-preview-img/{clé}/{p-N.png}
 //
 // Le secteur ENREGISTRÉ est rendu seul (Topo.ForSector : ni couverture ni pages de site),
@@ -38,7 +38,8 @@ import (
 // l'empreinte du contenu envoyé à Typst (données, gabarit, images, polices, résolution) :
 // un secteur inchangé est servi sans recompilation. Les adresses des images sont
 // relatives au serveur ; aucun chemin du disque n'est renvoyé. « displaced » : les
-// illustrations posées ailleurs que là où on les voulait (Kind displaced, voir pdf.Element),
+// illustrations posées ailleurs que là où on les voulait (Kind displaced, voir pdf.Element) ;
+// « layout » : la disposition voulue que la mise en page n'a pas pu suivre (Kind layout),
 // à part des blocs : elles n'ont pas de cadre.
 
 const (
@@ -68,6 +69,7 @@ type pdfPreviewMeta struct {
 	Pages    []pdfPreviewPage `json:"pages"`
 	Elements []pdf.Element    `json:"elements"`
 	Moved    []pdf.Element    `json:"displaced,omitempty"`
+	Layout   []pdf.Element    `json:"layout,omitempty"`
 	PageW    float64          `json:"page_w_mm"`
 	PageH    float64          `json:"page_h_mm"`
 	Cut      bool             `json:"truncated,omitempty"`
@@ -209,7 +211,7 @@ func (s *scope) handlePDFPreview(w http.ResponseWriter, r *http.Request) {
 		pages[i] = pdfPreviewURL{URL: "/api/pdf-preview-img/" + key + "/" + p.Name, W: p.W, H: p.H}
 	}
 	writeJSON(w, 200, map[string]any{
-		"pages": pages, "elements": meta.Elements, "displaced": nonNilEls(meta.Moved), "page_w_mm": meta.PageW, "page_h_mm": meta.PageH,
+		"pages": pages, "elements": meta.Elements, "displaced": nonNilEls(meta.Moved), "layout": nonNilEls(meta.Layout), "page_w_mm": meta.PageW, "page_h_mm": meta.PageH,
 		"truncated": meta.Cut, "cached": cached, "ms": time.Since(start).Milliseconds(),
 	})
 }
@@ -244,6 +246,11 @@ func (s *scope) finishPDFPreview(r *http.Request, rc *render.Context, sub *model
 		meta.Pages = append(meta.Pages, pdfPreviewPage{Name: n, W: cfg.Width, H: cfg.Height})
 	}
 	for _, e := range els {
+		if e.Kind == "layout" { // sans cadre : gardé quelle que soit sa page
+			e.Site = site
+			meta.Layout = append(meta.Layout, e)
+			continue
+		}
 		if e.Kind == "displaced" { // sans cadre : gardé quelle que soit sa page
 			e.Site = site
 			meta.Moved = append(meta.Moved, e)
