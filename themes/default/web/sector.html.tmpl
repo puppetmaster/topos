@@ -17,7 +17,7 @@
       {{if $.Next}}<a class="next" href="{{$.Next.Slug}}.html" title="{{$.Labels.next}} : {{$.Next.Name}}">{{$.Next.Name}} →</a>{{end}}
     </nav>{{end}}
     </div>
-    <p class="meta">{{.NumRoutes}} {{$.Labels.routes}}{{if .Orientation}} · {{$.Labels.orientation}} {{.Orientation}}{{end}}{{if .Approach}} · {{$.Labels.approach}} : {{.Approach}}{{end}}</p>
+    <p class="meta">{{.NumRoutes}} {{$.Labels.routes}}{{if .Orientation}} · <span class="orient">{{.OrientIcon}}{{$.Labels.orientation}} {{.Orientation}}</span>{{end}}{{if .Approach}} · {{$.Labels.approach}} : {{.Approach}}{{end}}</p>
     {{if .Description}}<div class="description">{{.Description}}</div>{{end}}
   </header>
 

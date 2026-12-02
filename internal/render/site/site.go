@@ -245,8 +245,10 @@ type SiteView struct {
 	// Hero : photo de l'en-tête de la page du site : sa vignette, sinon sa couverture,
 	// la première photo de ses secteurs ou son panorama ; nil : aplat.
 	Hero *Image
-	// Orientations : orientations de ses secteurs, dans l'ordre de première apparition.
+	// Orientations : orientations de ses secteurs, dans l'ordre de première apparition ; Compass :
+	// leur rose des vents (nil si aucune n'est reconnue : la liste seule).
 	Orientations []OrientView
+	Compass      *CompassView
 }
 
 // PageView : page libre d'un site (histoire, anecdotes…), voir model.SitePage.
@@ -260,6 +262,8 @@ type PageView struct {
 type SectorView struct {
 	Site                              *SiteView
 	Slug, Name, Approach, Orientation string
+	// OrientIcon : petite rose de l'orientation (vide si elle n'est pas reconnue).
+	OrientIcon template.HTML
 	Description                       template.HTML
 	NumRoutes                         int
 	Histogram                         []HistView
@@ -919,7 +923,7 @@ func (b *builder) build() (*Page, error) {
 			imgPrefix := s.Slug
 			sv := &SectorView{
 				Site: stv,
-				Slug: s.Slug, Name: s.Name, Approach: s.Approach, Orientation: s.Orientation,
+				Slug: s.Slug, Name: s.Name, Approach: s.Approach, Orientation: s.Orientation, OrientIcon: orientIcon(s.Orientation, t.Lang),
 				Description: mdBlock(s.Description), NumRoutes: len(s.Routes), URL: "secteurs/" + s.Slug + ".html",
 			}
 			sv.Banner, sv.Warn = banner(render.SectorWarnings(st, s), t.Lang, p.Labels), render.SectorHasWarning(st, s)
@@ -1064,7 +1068,8 @@ func (b *builder) build() (*Page, error) {
 		}
 		relHistogram(stv.Histogram)
 		stv.GradeRange = gradeRange(stv.Histogram)
-		stv.Orientations = siteOrientations(st)
+		stv.Orientations = siteOrientations(st, t.Lang)
+		stv.Compass = siteCompass(stv.Orientations, len(st.Sectors), t.Lang)
 		if stv.Hero == nil {
 			stv.Hero = siteHero(stv)
 		}
@@ -1165,7 +1170,7 @@ func labels(lang string) map[string]string {
 			"all": "Toutes", "filter": "Filtrer par cotation", "route_index": "Index des voies", "search": "Rechercher une voie…",
 			"prev": "Secteur précédent", "next": "Secteur suivant", "home": "Accueil", "map": "Voir sur la carte",
 			"credits": "Crédits", "license": "Licence", "openers": "Les voies ont été ouvertes par", "approach": "Approche", "grades": "Cotations", "sectors_one": "secteur",
-			"orientation": "Orientation", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
+			"orientation": "Orientation", "orient_known": "Indiquée pour %d secteur(s) sur %d.", "sort": "Trier", "by_name": "Nom", "by_grade": "Cotation", "by_sector": "Secteur",
 			"no_result": "Aucune voie ne correspond.", "published": "Parution", "download_pdf": "Télécharger le PDF", "download_site_pdf": "Télécharger le PDF du site", "read_more": "À lire", "zoom": "Agrandir la photo", "zoom_in": "Zoomer", "zoom_out": "Dézoomer", "pdf_full": "Topo complet", "pdf_site": "Site seul", "choose_pdf": "Télécharger un PDF", "close": "Fermer", "download": "Télécharger", "sector": "Secteur", "grade": "Cotation",
 			"opener": "Ouvreur", "view_routes": "Toutes les voies", "skip": "Aller au contenu", "intro": "Présentation",
 			"panorama": "Vue d'ensemble", "sites": "Sites", "sectors_lc": "secteurs", "site": "Site", "breadcrumb": "Fil d'Ariane", "sectors_of": "Secteurs", "site_index": "Retour au site", "access": "Accès", "belay_legend": "Légende", "illustrations": "Illustrations", "offline_wait": "Mise en cache pour l'usage hors ligne…", "sites_lc": "sites", "grades_from": "du", "grades_to": "au", "explore_sites": "Explorer les sites", "explore_sectors": "Explorer les secteurs", "key_figures": "En chiffres", "offline_ready": "Disponible hors ligne",
@@ -1182,7 +1187,7 @@ func labels(lang string) map[string]string {
 		"all": "All", "filter": "Filter by grade", "route_index": "Route index", "search": "Search a route…",
 		"prev": "Previous sector", "next": "Next sector", "home": "Home", "map": "Show on map",
 		"credits": "Credits", "license": "License", "openers": "Routes opened by", "approach": "Approach", "grades": "Grades", "sectors_one": "sector",
-		"orientation": "Orientation", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
+		"orientation": "Orientation", "orient_known": "Given for %d of %d sectors.", "sort": "Sort", "by_name": "Name", "by_grade": "Grade", "by_sector": "Sector",
 		"no_result": "No matching route.", "published": "Published", "download_pdf": "Download the PDF", "download_site_pdf": "Download this crag's PDF", "read_more": "Read more", "zoom": "Enlarge the photo", "zoom_in": "Zoom in", "zoom_out": "Zoom out", "pdf_full": "Full guidebook", "pdf_site": "This crag only", "choose_pdf": "Download a PDF", "close": "Close", "download": "Download", "sector": "Sector", "grade": "Grade",
 		"opener": "Opener", "view_routes": "All routes", "skip": "Skip to content", "intro": "Introduction",
 		"panorama": "Overview", "sites": "Sites", "sectors_lc": "sectors", "site": "Site", "breadcrumb": "Breadcrumb", "sectors_of": "Sectors", "site_index": "Back to the site", "access": "Access", "belay_legend": "Legend", "illustrations": "Illustrations", "offline_wait": "Caching for offline use…", "sites_lc": "sites", "grades_from": "from", "grades_to": "to", "explore_sites": "Explore the crags", "explore_sectors": "Explore the sectors", "key_figures": "Key figures", "offline_ready": "Available offline",

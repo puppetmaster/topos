@@ -27,6 +27,13 @@
 .fact-approach { grid-column: span 2; }
 @media (max-width: 34rem) { .fact-approach { grid-column: auto; } }
 .orients { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.orients li { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; }
+.orients .n { min-width: 1.6em; padding: 0 .4em; border-radius: 99px; background: var(--bg); color: var(--muted); font-size: .85rem; text-align: center; }
+.orients strong { white-space: nowrap; }
+.compass-row { display: flex; align-items: center; gap: .8rem; }
+.compass-row .compass { flex: none; width: 5.6rem; height: 5.6rem; }
+.compass-row .orients { flex: 1; min-width: 0; }
+.orient-known { margin: .5rem 0 0; color: var(--muted); font-size: .85rem; }
 .orients .note { color: var(--muted); font-size: .9rem; }
 .grade-cols { list-style: none; margin: 0; padding: 0; display: flex; gap: .35rem; height: 7.5rem; align-items: stretch; }
 .grade-cols li { flex: 1; display: grid; grid-template-rows: 1fr auto; justify-items: center; min-width: 0; }

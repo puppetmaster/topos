@@ -124,7 +124,7 @@ func relHistogram(h []HistView) {
 
 // siteOrientations : orientations renseignées des secteurs du site, avec leur nombre de
 // secteurs, dans l'ordre de première apparition (sans distinguer la casse).
-func siteOrientations(st *model.Site) []OrientView {
+func siteOrientations(st *model.Site, lang string) []OrientView {
 	var out []OrientView
 	idx := map[string]int{}
 	for _, s := range st.Sectors {
@@ -132,13 +132,17 @@ func siteOrientations(st *model.Site) []OrientView {
 		if o == "" {
 			continue
 		}
-		k := strings.ToLower(o)
+		// orientation reconnue : regroupée par direction (« SE » et « Sud-Est » ensemble), nommée en clair
+		k, name := strings.ToLower(o), o
+		if dirs := parseOrientation(o); len(dirs) > 0 {
+			k, name = "dir:"+strings.Join(dirs, "/"), dirNames(dirs, lang)
+		}
 		if i, ok := idx[k]; ok {
 			out[i].Sectors++
 			continue
 		}
 		idx[k] = len(out)
-		out = append(out, OrientView{Name: o, Sectors: 1})
+		out = append(out, OrientView{Name: name, Sectors: 1})
 	}
 	return out
 }
