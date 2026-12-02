@@ -952,11 +952,13 @@
   let il-block(il, iw) = { tag-box(sec, "illustration", il-id(il), ill-img(il, iw)); illus-caption(il, iw) }
   let shrink = (1.0, 0.9, 0.8)
   let texts = (1.0, 0.95, 0.9, 0.85, 0.8)
+  // liste courte à côté d'une illustration : texte agrandi d'abord (jusqu'à +30 %) tant que tout tient
+  let texts-up = (1.3, 1.2, 1.1) + texts
   // 1. dans les colonnes
   let in-cols(sel, f, room) = {
     if sel.any(i => il-want(ils.at(i)) * f > colw + 0.5mm) { return none }
     let res = none
-    for sc in texts {
+    for sc in texts-up {
       if res == none {
         let ll = list-layout(sec, sc, colw)
         let items = ()
@@ -989,12 +991,16 @@
           if c < hs.len() { acc += hs.at(c) }
         }
         // une colonne (entrées a à b, sous top de hauteur prise) : les illustrations qui la terminent sont centrées
-        // en hauteur dans la place qui reste jusqu'au bas de la zone de la liste (room)
+        // en hauteur dans la place qui reste jusqu'au bas de la zone de la liste (room) ; une colonne de voies plus
+        // courte que l'autre (hm) écarte ses entrées pour finir à la même hauteur (écart au plus triplé)
         let col(a, b, top) = {
           let k = b
           while k > a and isil.at(k - 1) { k -= 1 }
           let free = room - top - hs.slice(a, b).sum(default: 0pt)
-          if k == b or free <= 1mm { stack(spacing: ll.gap, ..items.slice(a, b)) } else {
+          if k == b and b - a > 1 {
+            let extra = calc.min((hm - top - hs.slice(a, b).sum(default: 0pt)) / (b - a - 1), ll.gap * 2)
+            stack(spacing: ll.gap + calc.max(0pt, extra), ..items.slice(a, b))
+          } else if k == b or free <= 1mm { stack(spacing: ll.gap, ..items.slice(a, b)) } else {
             stack(spacing: ll.gap, ..items.slice(a, k), pad(top: free / 2, stack(spacing: ll.gap, ..items.slice(k, b))))
           }
         }
@@ -1022,18 +1028,18 @@
     if colh(g) > room or w0 * g < 28mm { return none }
     let iw = w0 * g
     let lw = (cw - iw - 2 * gut) / 2
-    let ll = texts.map(sc => list-layout(sec, sc, lw)).find(l => l.h <= room)
+    let ll = texts-up.map(sc => list-layout(sec, sc, lw)).find(l => l.h <= room)
     if ll == none { none } else { two-cols(ll, w: lw, extra: (iw, col(g))) }
   }
   // 3. sous la liste, en une rangée centrée (resserrée en largeur s'il le faut, jusqu'à 80 %)
   let below(sel, f, room) = {
-    let ll = texts.map(sc => list-layout(sec, sc, colw)).find(l => l.h <= room)
-    if ll == none { return none }
     let ws = sel.map(i => il-want(ils.at(i)) * f)
     let kw = calc.min(1.0, (cw - (sel.len() - 1) * gut) / ws.sum())
     if kw < 0.8 { return none }
     let row = stack(dir: ltr, spacing: gut, ..sel.zip(ws).map(((i, w)) => box(width: w * kw, il-block(ils.at(i), w * kw))))
-    if ll.h + 5mm + measure(row).height > room { return none }
+    let rh = measure(row).height
+    let ll = texts-up.map(sc => list-layout(sec, sc, colw)).find(l => l.h + 5mm + rh <= room)
+    if ll == none { return none }
     { two-cols(ll); v(5mm); align(center, row) }
   }
   // Zone de la liste dans une hauteur room : la liste et le plus d'illustrations du fil possible (dans
