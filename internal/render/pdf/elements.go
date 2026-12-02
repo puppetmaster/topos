@@ -26,6 +26,11 @@ import (
 // sur plusieurs pages a un élément par page), illustration (ID = rang dans les illustrations
 // du secteur, à partir de 0). Site : slug du site, vide avec un seul site dans le document
 // (un aperçu de secteur : le site est celui de la demande).
+//
+// Kind displaced : une illustration du fil (place auto, ID = son rang) qui n'a pas trouvé
+// place avec la liste ; sans cadre (X, Y, W, H nuls, Page : celle de la fin du secteur).
+// Want : emplacement voulu (list : avec la liste ; route : après sa voie) ; Got : emplacement
+// obtenu (page : page d'illustrations).
 type Element struct {
 	Kind   string  `json:"kind"`
 	Site   string  `json:"site,omitempty"`
@@ -36,6 +41,8 @@ type Element struct {
 	Y      float64 `json:"y"`
 	W      float64 `json:"w"`
 	H      float64 `json:"h"`
+	Want   string  `json:"want,omitempty"`
+	Got    string  `json:"got,omitempty"`
 }
 
 // elementLabel : étiquette des repères posés par topo.typ (voir el-mark).
@@ -52,6 +59,8 @@ type rawElement struct {
 	Y      float64 `json:"y"`
 	W      float64 `json:"w"`
 	H      float64 `json:"h"`
+	Want   string  `json:"want"`
+	Got    string  `json:"got"`
 }
 
 func ptToMM(pt float64) float64 { return math.Round(pt*25.4/72*100) / 100 }
@@ -65,7 +74,7 @@ func parseElements(b []byte) ([]Element, error) {
 	out := make([]Element, 0, len(raw))
 	for _, r := range raw {
 		out = append(out, Element{Kind: r.Kind, Site: r.Site, Sector: r.Sector, ID: r.ID, Page: r.Page,
-			X: ptToMM(r.X), Y: ptToMM(r.Y), W: ptToMM(r.W), H: ptToMM(r.H)})
+			X: ptToMM(r.X), Y: ptToMM(r.Y), W: ptToMM(r.W), H: ptToMM(r.H), Want: r.Want, Got: r.Got})
 	}
 	return out, nil
 }

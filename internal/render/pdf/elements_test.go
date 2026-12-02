@@ -4,6 +4,8 @@ import (
 	"context"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,5 +88,63 @@ func TestQueryElements(t *testing.T) {
 	}
 	if ti, l := got[key{"title", "mur"}], got[key{"list", "mur"}]; ti.Page != l.Page || ti.Y >= l.Y || ti.X < 11 || ti.X > 13 {
 		t.Errorf("titre %+v, liste %+v", ti, l)
+	}
+}
+
+// Les illustrations du fil qui ne tiennent pas avec la liste ont leur repère « displaced » : ici douze
+// pleine largeur, seules les premières y tiennent ; la dernière, ancrée à une voie, est voulue « route ».
+// Une illustration « page » n'est jamais signalée.
+func TestQueryElementsDisplaced(t *testing.T) {
+	if _, err := exec.LookPath("typst"); err != nil {
+		t.Skip("typst absent")
+	}
+	sector := "name: Mur\npdf_layout: split\nphotos:\n  - { id: main, file: ../images/p.jpg }\nillustrations:\n  - { file: ../images/p.jpg, place: page }\n"
+	sector += strings.Repeat("  - { file: ../images/p.jpg, width: 100 }\n", 11)
+	sector += "  - { file: ../images/p.jpg, width: 100, route: \"2\" }\n"
+	sector += "routes:\n  - { num: \"1\", name: Un, grade: 6a }\n  - { num: \"2\", name: Deux, grade: 6b }\n"
+	dir := writeSites(t, map[string]string{
+		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\n", "sites/a/images/p.jpg": "",
+		"sites/a/sectors/01-mur.yaml": sector,
+	})
+	topo, err := model.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub := topo.ForSector("a", "mur")
+	th, err := theme.Load(topo.Dir, topo.Theme, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = th.Close() }()
+	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+	defer func() { _ = cache.Close() }()
+	rc := &render.Context{Topo: sub, Theme: th, OutDir: filepath.Join(t.TempDir(), "pdf"), Cache: cache,
+		Logf: func(string, ...any) {}, TypstTimeout: 60 * time.Second, PDFScope: "sector:a/mur"}
+	if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
+		t.Fatal(err)
+	}
+	els, err := pdf.QueryElements(context.Background(), rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var moved []pdf.Element
+	for _, e := range els {
+		if e.Kind == "displaced" {
+			moved = append(moved, e)
+		}
+	}
+	if len(moved) == 0 || len(moved) == 12 {
+		t.Fatalf("déplacées : %+v", moved)
+	}
+	// les dernières du fil, dans l'ordre, jusqu'à la 12
+	first := 13 - len(moved)
+	for k, e := range moved {
+		want := "list"
+		if k == len(moved)-1 {
+			want = "route"
+		}
+		if e.ID != strconv.Itoa(first+k) || e.Want != want || e.Got != "page" || e.Sector != "mur" || e.Page < 1 || e.W != 0 {
+			t.Errorf("déplacée %d : %+v", k, e)
+		}
 	}
 }

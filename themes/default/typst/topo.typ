@@ -829,6 +829,14 @@
 // (le Go la donne toujours, 0,4 par défaut)
 #let il-want(il) = calc.clamp(il.at("width", default: 0.4), 0.1, 1.0) * cw
 #let il-place(il) = il.at("place", default: "auto")
+// Repère d'une illustration déplacée (rang i dans le secteur) : voulue avec la liste (want : list, ou
+// route après sa voie), posée en page d'illustrations faute de place (got : page). Même étiquette que
+// les blocs (<topo-el>), sans cadre ni taille.
+#let displaced-mark(sec, i, want, got) = context {
+  let p = here().position()
+  [#metadata((kind: "displaced", site: sec.at("site", default: ""), sector: sec.slug, id: str(i),
+    page: p.page, x: 0, y: 0, w: 0, h: 0, want: want, got: got))<topo-el>]
+}
 // Page d'illustrations (« page », ou celles qui n'ont pas trouvé place à côté de la liste) : jusqu'à 3 côte à
 // côte, même hauteur, aussi grandes que la page le permet.
 #let illustration-page(ils, sec: none) = {
@@ -1109,6 +1117,9 @@
     pagebreak()
     photo-page(p)
   }
+  // Illustrations du fil (« auto ») qui n'ont pas trouvé place avec la liste : un repère « displaced »
+  // le dit à l'éditeur (« page » et « none » ne demandent pas la page de la liste).
+  for i in flow.filter(i => i not in used) { displaced-mark(sec, i, if anchor(ils.at(i)) != none { "route" } else { "list" }, "page") }
   // Aucune illustration n'est perdue : celles qui n'ont pas trouvé place sur la page de la liste
   // (ou voulues en page à part) remplissent des pages dédiées, dans l'ordre, jusqu'à 3 par page.
   let rest = range(ils.len()).filter(i => i not in used and il-place(ils.at(i)) != "none").map(i => ils.at(i))

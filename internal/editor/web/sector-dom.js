@@ -430,13 +430,14 @@ function initDom() {
       el.photosBody, el.replaceFile,
       section('display', 'Affichage sur la photo', [el.overlayBox, el.textBox])]),
     group('pdf', 'PDF', [
+      // l'outil principal du groupe, en tête : il règle à la fois la disposition, les sauts de page et les illustrations
+      h('p', { class: 'pbrow' }, h('button', { class: 'btn sm', type: 'button', id: 'f-pdfblocks', onclick: () => pdfBlocksDialog(),
+        title: 'Voir les pages du PDF de ce secteur et y placer les illustrations à la souris (glisser, échelle, saut de page)' }, 'Mise en page PDF…')),
       h('label', null, 'Mise en page dans le PDF', el.slayout),
       h('p', { class: 'note' }, 'Photo et liste des voies sur la même page, ou une page chacune (la liste accueille alors mieux les illustrations).'),
       h('label', null, 'Sauts de page avant les voies', el.spbreaks),
       h('p', { class: 'note' }, 'Numéros de voies, séparés par des virgules : la liste passe à une nouvelle page avant chacune.'),
-      section('ill', 'Illustrations', [el.illBody, el.illFile]),
-      h('p', { class: 'pbrow' }, h('button', { class: 'btn sm', type: 'button', id: 'f-pdfblocks', onclick: () => pdfBlocksDialog(),
-        title: 'Voir les pages du PDF de ce secteur et y placer les illustrations à la souris (glisser, échelle, saut de page)' }, 'Mise en page PDF…'))]),
+      section('ill', 'Illustrations', [el.illBody, el.illFile])]),
     el.secMore,
     el.orientList];
   TABS = [
