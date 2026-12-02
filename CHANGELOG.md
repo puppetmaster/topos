@@ -16,6 +16,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   « (suite) ». Si la photo devait y être trop petite, l'aperçu de l'éditeur dit que la disposition ne tient pas.
 
 ### Modifié
+- Site : le secteur précédent et le suivant sont aussi en haut de la page d'un secteur, sur la ligne du titre (sous le
+  titre sur un téléphone) : plus besoin de descendre tout en bas pour passer au secteur suivant.
 - PDF : une illustration sans `width` prend la largeur d'une colonne de la liste (au lieu de 40 % de la page), et une
   largeur proche d'une colonne (42 à 54 %) y est aimantée : l'illustration remplit sa colonne. Bouton « Colonne »
   dans la barre de l'aperçu (« Mise en page PDF »). Une illustration qui termine une colonne de la liste est centrée

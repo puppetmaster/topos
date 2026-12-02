@@ -234,7 +234,7 @@ func TestTwoSitesPagesAndLinks(t *testing.T) {
 	for what, c := range map[string][]string{
 		"accueil":         {`href="alpha/index.html"`, `href="beta/index.html"`, "2 secteurs · 4 voies", "1 secteurs · 2 voies"},
 		"page de site":    {`class="breadcrumb"`, "<h1>Alpha</h1>", "Texte <strong>alpha</strong>", `id="fact-approach">Approche</h2>`, "<p>5 min</p>", `class="hero site-hero`, `class="grade-cols"`, "openstreetmap", `href="../alpha/x.html"`, "Pano", `href="../assets/theme.css"`},
-		"secteur":         {`class="breadcrumb"`, `href="../alpha/index.html">Alpha</a>`, `aria-current="page">X Alpha`, `rel="next" href="y.html"`},
+		"secteur":         {`class="breadcrumb"`, `href="../alpha/index.html">Alpha</a>`, `aria-current="page">X Alpha`, `rel="next" href="y.html"`, `class="pager-top"`, `<a class="next" href="y.html"`},
 		"index des voies": {`data-sector="Alpha — X Alpha"`, `data-sector="Bêta — X Bêta"`, "Bêta · X Bêta · 1", `href="alpha/x.html#voie-1"`},
 	} {
 		page := map[string]string{"accueil": home, "page de site": siteP, "secteur": sec, "index des voies": voies}[what]
@@ -247,7 +247,7 @@ func TestTwoSitesPagesAndLinks(t *testing.T) {
 	if !strings.Contains(string(files["alpha/y.html"]), `rel="prev" href="x.html"`) {
 		t.Error("précédent/suivant dans le site")
 	}
-	if strings.Contains(string(files["beta/x.html"]), `rel="next"`) || strings.Contains(string(files["beta/x.html"]), `rel="prev"`) {
+	if strings.Contains(string(files["beta/x.html"]), `rel="next"`) || strings.Contains(string(files["beta/x.html"]), `rel="prev"`) || strings.Contains(string(files["beta/x.html"]), "pager-top") {
 		t.Error("le suivant ne doit pas sortir du site")
 	}
 	if !strings.Contains(string(files["beta/x.html"]), "<title>X Bêta — Bêta — Topo</title>") {
