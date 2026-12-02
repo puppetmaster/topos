@@ -28,7 +28,7 @@ import (
 // Aperçu des pages PDF d'UN secteur, avec la position de chacun de ses blocs :
 //
 //	GET /api/pdf-preview/{site}/{secteur}[?ppi=N]   (ou /api/t/{topo}/pdf-preview/…)
-//	  -> { pages: [{url, w, h}], elements: [pdf.Element…], page_w_mm, page_h_mm, ms, cached, truncated }
+//	  -> { pages: [{url, w, h}], elements: [pdf.Element…], displaced: [pdf.Element…], page_w_mm, page_h_mm, ms, cached, truncated }
 //	GET /api/pdf-preview-img/{clé}/{p-N.png}
 //
 // Le secteur ENREGISTRÉ est rendu seul (Topo.ForSector : ni couverture ni pages de site),
@@ -37,7 +37,9 @@ import (
 // gabarit. Les rendus sont mis en cache dans <cache>/pdf-preview/<clé> ; la clé est
 // l'empreinte du contenu envoyé à Typst (données, gabarit, images, polices, résolution) :
 // un secteur inchangé est servi sans recompilation. Les adresses des images sont
-// relatives au serveur ; aucun chemin du disque n'est renvoyé.
+// relatives au serveur ; aucun chemin du disque n'est renvoyé. « displaced » : les
+// illustrations posées ailleurs que là où on les voulait (Kind displaced, voir pdf.Element),
+// à part des blocs : elles n'ont pas de cadre.
 
 const (
 	pdfPreviewKeep    = 24               // rendus conservés dans le cache
@@ -65,6 +67,7 @@ type pdfPreviewURL struct {
 type pdfPreviewMeta struct {
 	Pages    []pdfPreviewPage `json:"pages"`
 	Elements []pdf.Element    `json:"elements"`
+	Moved    []pdf.Element    `json:"displaced,omitempty"`
 	PageW    float64          `json:"page_w_mm"`
 	PageH    float64          `json:"page_h_mm"`
 	Cut      bool             `json:"truncated,omitempty"`
@@ -206,7 +209,7 @@ func (s *scope) handlePDFPreview(w http.ResponseWriter, r *http.Request) {
 		pages[i] = pdfPreviewURL{URL: "/api/pdf-preview-img/" + key + "/" + p.Name, W: p.W, H: p.H}
 	}
 	writeJSON(w, 200, map[string]any{
-		"pages": pages, "elements": meta.Elements, "page_w_mm": meta.PageW, "page_h_mm": meta.PageH,
+		"pages": pages, "elements": meta.Elements, "displaced": nonNilEls(meta.Moved), "page_w_mm": meta.PageW, "page_h_mm": meta.PageH,
 		"truncated": meta.Cut, "cached": cached, "ms": time.Since(start).Milliseconds(),
 	})
 }
@@ -241,6 +244,11 @@ func (s *scope) finishPDFPreview(r *http.Request, rc *render.Context, sub *model
 		meta.Pages = append(meta.Pages, pdfPreviewPage{Name: n, W: cfg.Width, H: cfg.Height})
 	}
 	for _, e := range els {
+		if e.Kind == "displaced" { // sans cadre : gardé quelle que soit sa page
+			e.Site = site
+			meta.Moved = append(meta.Moved, e)
+			continue
+		}
 		if e.Page >= 1 && e.Page <= len(meta.Pages) { // les pages au-delà du plafond n'ont pas d'image
 			e.Site = site
 			meta.Elements = append(meta.Elements, e)
@@ -253,6 +261,14 @@ func (s *scope) finishPDFPreview(r *http.Request, rc *render.Context, sub *model
 		return meta, err
 	}
 	return meta, os.WriteFile(filepath.Join(dir, "meta.json"), b, 0o644)
+}
+
+// nonNilEls : une liste vide plutôt que null dans la réponse JSON.
+func nonNilEls(l []pdf.Element) []pdf.Element {
+	if l == nil {
+		return []pdf.Element{}
+	}
+	return l
 }
 
 // pdfPreviewKey : empreinte du contenu envoyé à Typst (données, gabarit, images, noms et

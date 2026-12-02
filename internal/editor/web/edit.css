@@ -1071,7 +1071,7 @@ details.sect details.sect { border-top-style: dashed; }
 .illpdf select { font-size: .85rem; }
 
 /* « Aperçu PDF » du secteur : pages et cadres des blocs (pdf-blocks.js) */
-.pbrow { margin: .6rem 0 0; }
+.pbrow { margin: 0 0 var(--s2); }
 .pbbox { max-height: calc(100dvh - 2rem); overflow: auto; }
 .pbbody { display: grid; gap: var(--s2); }
 .pbfig { margin: 0; }
@@ -1129,6 +1129,10 @@ details.sect details.sect { border-top-style: dashed; }
 .pbghost { position: absolute; box-sizing: border-box; z-index: 7; border: 2px solid #b8860b; background: color-mix(in srgb, #b8860b 28%, transparent); pointer-events: none; }
 .pbghost.snap { border-color: #1f6fb5; background: color-mix(in srgb, #1f6fb5 28%, transparent); }
 .pbghost .pbtag { background: #333; opacity: 1; }
+.pbmoved ul { margin: .3rem 0; padding-left: 1.2rem; }
+.pbmoved li { margin: .2rem 0; }
+.pbmoved .note { margin: 0; }
+.pbill.moved, .pbchip.moved { outline: 2px dashed var(--warn); outline-offset: 2px; }
 .pbtray { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: var(--s2); }
 .pbchip { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid var(--border); background: var(--surface2); border-radius: 8px; padding: .15rem .5rem .15rem .2rem; cursor: grab; touch-action: none; font: inherit; }
 .pbchip img { height: 2rem; width: auto; max-width: 3rem; object-fit: contain; }

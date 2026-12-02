@@ -24,6 +24,10 @@ const PDFB_ZONES = [['auto', 'Avec la liste'], ['page', 'Page à part'], ['none'
 const PDFB_PLACE_TXT = { auto: 'avec la liste', page: 'page à part', none: 'hors du PDF' };
 const pdfbW = v => clampNum(Math.round(v), ILL_W_MIN, ILL_W_MAX, ILL_W_DEF);
 
+const PDFB_GOT_TXT = { page: 'en page d\'illustrations' };
+/** Emplacement voulu d'une illustration déplacée (want du repère « displaced » : list | route). */
+const pdfbWantTxt = (want, il) => (want === 'route' ? 'après la voie ' + il.route : 'avec la liste');
+
 /** Une illustration : texte de son emplacement actuel. */
 const pdfbWhere = il => (il.place === 'auto' && il.route ? 'après la voie ' + il.route : PDFB_PLACE_TXT[il.place || 'auto'] || il.place) + (il.place === 'auto' ? ' · largeur ' + il.width + ' %' : '');
 
@@ -35,6 +39,7 @@ async function pdfBlocksDialog() {
   const status = h('span', { class: 'pbstatus note', role: 'status' }, 'Rendu du secteur en cours…');
   const pagesBox = h('div', { class: 'pbpages' });
   const tray = h('div', { class: 'pbtray', hidden: true });
+  const moved = h('div', { class: 'banner warn pbmoved', role: 'status', hidden: true });
   const bar = h('div', { class: 'pbbar' });
   const dock = h('div', { class: 'pbdock', 'aria-hidden': 'true' },
     ...PDFB_ZONES.map(([z, t]) => h('div', { class: 'pbzone dockzone', 'data-zone': z }, t)));
@@ -49,7 +54,7 @@ async function pdfBlocksDialog() {
   const body = h('div', { class: 'pbbody' },
     h('p', { class: 'note' }, 'Secteur enregistré, rendu seul. Les cadres pointillés sont les blocs de la mise en page ; chaque réglage est enregistré puis l\'aperçu est recalculé.'),
     help, h('p', { class: 'pblegend' }, ...PDFB_LEGEND.map(k => h('span', { class: 'pbkey' }, h('i', { class: 'pbsw pb-' + k }), PDFB_KINDS[k]))),
-    top, pagesBox, tray);
+    top, moved, pagesBox, tray);
   const close = () => {
     M.closed = true; M.token++;
     if (M.drag) endDrag();
@@ -161,7 +166,24 @@ async function pdfBlocksDialog() {
   function render() {
     const d = M.d;
     pagesBox.replaceChildren(...d.pages.map((_, i) => pageFigure(d, i)));
-    renderTray(); renderBar();
+    renderTray(); renderMoved(); renderBar();
+  }
+
+  /** Illustrations du fil parties en page d'illustrations, faute de place (repères « displaced » du gabarit) : dites, jamais tues. */
+  function renderMoved() {
+    const list = (M.d.displaced || []).filter(e => ills()[+e.id]);
+    moved.hidden = !list.length;
+    for (const f of pagesBox.querySelectorAll('.pbill')) f.classList.toggle('moved', list.some(e => +e.id === +f.dataset.ill));
+    for (const c of tray.querySelectorAll('.pbchip')) c.classList.toggle('moved', list.some(e => +e.id === +c.dataset.ill));
+    if (!list.length) { moved.replaceChildren(); return; }
+    moved.replaceChildren(
+      h('strong', null, list.length > 1 ? list.length + ' illustrations déplacées faute de place' : 'Une illustration déplacée faute de place'),
+      h('ul', null, ...list.map(e => {
+        const i = +e.id;
+        return h('li', null, h('button', { class: 'btn sm f-pb-moved', type: 'button', 'data-ill': i, title: 'Choisir cette illustration', onclick: () => selectIll(i) }, 'Illustration ' + (i + 1)),
+          ' : voulue ' + pdfbWantTxt(e.want, ills()[i]) + ', posée ' + (PDFB_GOT_TXT[e.got] || e.got) + '.');
+      })),
+      h('p', { class: 'note' }, 'Pour la ramener avec la liste : réduisez sa largeur, choisissez « une page chacune » pour la mise en page du secteur, ou ajoutez un saut de page dans la liste.'));
   }
 
   function pageFigure(d, i) {
