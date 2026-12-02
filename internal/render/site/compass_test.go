@@ -1,19 +1,25 @@
 package site
 
 import (
+	"encoding/json"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
+// Cas partagés avec la lecture de l'éditeur (internal/editor/web/orient.js, orient_node_test.go).
 func TestParseOrientation(t *testing.T) {
-	for in, want := range map[string][]string{
-		"Ouest": {"w"}, "ouest": {"w"}, "O": {"w"}, "W": {"w"}, "Sud": {"s"}, "Est": {"e"}, "Nord": {"n"},
-		"Sud-Est": {"se"}, "sud est": {"se"}, "SE": {"se"}, "Nord-Ouest": {"nw"}, "NO": {"nw"}, "SO": {"sw"}, "south-west": {"sw"},
-		"S/SE": {"s", "se"}, "E à SE": {"e", "se"}, "NNE": {"n", "ne"}, "Sud et Ouest": {"s", "w"}, "Ést": {"e"},
-		"variable": nil, "": nil, "à l'ombre": nil,
-	} {
-		if got := parseOrientation(in); !slices.Equal(got, want) {
+	b, err := os.ReadFile("testdata/orient_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases map[string][]string
+	if err := json.Unmarshal(b, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range cases {
+		if got := parseOrientation(in); !slices.Equal(got, want) && (len(got) != 0 || len(want) != 0) {
 			t.Errorf("%q : %v, attendu %v", in, got, want)
 		}
 	}

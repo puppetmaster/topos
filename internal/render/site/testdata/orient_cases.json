@@ -1,0 +1,7 @@
+{
+  "Ouest": ["w"], "ouest": ["w"], "O": ["w"], "W": ["w"], "Sud": ["s"], "Est": ["e"], "Nord": ["n"],
+  "Sud-Est": ["se"], "sud est": ["se"], "SE": ["se"], "Nord-Ouest": ["nw"], "NO": ["nw"], "SO": ["sw"], "south-west": ["sw"],
+  "S/SE": ["s", "se"], "S, SE": ["s", "se"], "E à SE": ["e", "se"], "NNE": ["n", "ne"], "Sud et Ouest": ["s", "w"], "Ést": ["e"],
+  "N, NE, E, SE, S, SO, O, NO": ["n", "ne", "e", "se", "s", "sw", "w", "nw"],
+  "variable": [], "": [], "à l'ombre": []
+}
