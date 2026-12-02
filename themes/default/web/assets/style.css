@@ -241,6 +241,11 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .is-project .route-name::after { content: " ·····"; color: var(--muted); font-weight: 400; }
 .is-closed .route-name { text-decoration: line-through; opacity: .7; }
 .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; }
+/* secteur précédent / suivant aussi en haut, sur la ligne du titre (sous le titre sur un écran étroit) */
+.sector-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; }
+.pager-top { display: flex; flex-wrap: wrap; gap: .5rem; font-size: .85rem; }
+.pager-top a { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .3rem .75rem; border-radius: 99px; background: var(--surface); box-shadow: var(--shadow); text-decoration: none; }
+.pager-top a:hover, .pager-top a:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 .pager a { text-decoration: none; padding: .7rem 1rem; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); font-family: var(--font-title); font-weight: 700; font-size: 1.15rem; }
 .pager a span { display: block; font: 400 .8rem var(--font-body); color: var(--muted); }
 .pager .next { text-align: right; margin-left: auto; }
@@ -270,7 +275,7 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
   .route-tip { display: none !important; }
   :root { --bg: #fff; --surface: #fff; --fg: #000; --muted: #444; --halo: #fff; }
   body { font-size: 10pt; }
-  .site-header, .chips, .hint, .pager, .tools, .skip, .site-footer, .button { display: none !important; }
+  .site-header, .chips, .hint, .pager, .pager-top, .tools, .skip, .site-footer, .button { display: none !important; }
   .wrap { max-width: none; padding: 0; }
   .photo-wrap { box-shadow: none; break-inside: avoid; }
   ol.routes { grid-template-columns: 1fr 1fr; gap: .3rem 1.5rem; }
