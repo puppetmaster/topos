@@ -20,8 +20,11 @@
 .site-hero .breadcrumb ol, .site-hero .breadcrumb li + li::before, .site-hero .breadcrumb [aria-current] { color: rgb(255 255 255 / .85); }
 .site-hero .breadcrumb a { color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / .6); }
 /* fiches : approche, orientation, cotations */
-.facts { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); align-items: start; margin: 1.4rem 0; }
-.fact { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: .9rem 1.1rem; }
+/* cases de même hauteur sur une ligne ; leur contenu centré en hauteur sous le titre */
+.facts { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); align-items: stretch; margin: 1.4rem 0; }
+.fact { display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: .9rem 1.1rem; }
+.fact > :not(h2) { margin-block: auto; }
+.fact > h2 + * { margin-top: auto; }
 .fact h2 { margin: 0 0 .45rem; font-size: 1.05rem; }
 .fact p { margin: 0; line-height: 1.55; }
 .fact-approach { grid-column: span 2; }
