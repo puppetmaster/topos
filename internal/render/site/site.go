@@ -263,13 +263,13 @@ type SectorView struct {
 	Site                              *SiteView
 	Slug, Name, Approach, Orientation string
 	// OrientIcon : petite rose de l'orientation (vide si elle n'est pas reconnue).
-	OrientIcon template.HTML
-	Description                       template.HTML
-	NumRoutes                         int
-	Histogram                         []HistView
-	Photos                            []*PhotoView
-	Illustrations                     []*IllustrationView
-	Routes                            []*RouteView
+	OrientIcon    template.HTML
+	Description   template.HTML
+	NumRoutes     int
+	Histogram     []HistView
+	Photos        []*PhotoView
+	Illustrations []*IllustrationView
+	Routes        []*RouteView
 	// Banner : avertissements du secteur (site, secteur, voies regroupées) ; Warn :
 	// un avertissement touche le secteur (sens interdit sur sa carte).
 	Banner *BannerView

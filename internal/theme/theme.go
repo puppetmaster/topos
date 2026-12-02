@@ -136,8 +136,8 @@ type PDFStyle struct {
 	Corners float64 `yaml:"corners" json:"corners"`
 	// IllustrationCorners : rayon des coins des illustrations en mm (0 à MaxPDFCorners), PDF et site.
 	IllustrationCorners float64 `yaml:"illustration_corners" json:"illustration_corners"`
-	Titles  string  `yaml:"titles" json:"titles"`
-	Footer  string  `yaml:"footer" json:"footer"`
+	Titles              string  `yaml:"titles" json:"titles"`
+	Footer              string  `yaml:"footer" json:"footer"`
 }
 
 // Bornes et choix de PDFStyle.
