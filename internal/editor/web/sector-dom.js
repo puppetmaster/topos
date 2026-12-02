@@ -201,6 +201,39 @@ function toggleHideLines() {
 
 
 // ----- état & statut -----
+// Rose des vents de l'orientation du secteur : huit secteurs à cocher (clic, Entrée ou Espace), qui écrivent le champ
+// texte (« S, SE ») ; le champ reste libre et la rose suit ce qu'il contient (lecture de orient.js, la même que le site).
+function buildOrientRose() {
+  const r = 44, pt = (deg, rad) => { const a = (deg - 90) * Math.PI / 180; return [+(rad * Math.cos(a)).toFixed(2), +(rad * Math.sin(a)).toFixed(2)]; };
+  const pick = d => {
+    S.typing = false;
+    field(() => { S.orientation = Orient.toggle(S.orientation, d); });
+    S.typing = false;
+    el.sorient.value = S.orientation; syncOrient();
+  };
+  el.orientWedges = {};
+  const wedges = Orient.DIRS.map((d, i) => {
+    const [x1, y1] = pt(i * 45 - 22.5, r), [x2, y2] = pt(i * 45 + 22.5, r);
+    const w = sv('path', { class: 'ow', 'data-dir': d, d: `M0 0L${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}Z`, role: 'checkbox', tabindex: 0, 'aria-checked': 'false', 'aria-label': Orient.NAME[d] },
+      sv('title', null, Orient.NAME[d]));
+    w.addEventListener('click', () => pick(d));
+    w.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(d); } });
+    el.orientWedges[d] = w;
+    return w;
+  });
+  const letters = ['N', 'E', 'S', 'O'].map((l, i) => { const [x, y] = pt(i * 90, r + 11); return sv('text', { class: 'ow-l', x, y }, l); });
+  return sv('svg', { class: 'orose', id: 'f-orient-rose', viewBox: '-62 -62 124 124', role: 'group', 'aria-label': 'Orientation : cliquez les directions' },
+    sv('circle', { class: 'ow-ring', r }), ...wedges, ...letters, sv('circle', { class: 'ow-hub', r: 3 }));
+}
+function syncOrient() {
+  const dirs = Orient.parse(S.orientation);
+  for (const [d, w] of Object.entries(el.orientWedges)) { const on = dirs.includes(d); w.classList.toggle('on', on); w.setAttribute('aria-checked', String(on)); }
+  el.orientNote.textContent = Orient.unknown(S.orientation)
+    ? 'Non reconnue : affichée telle quelle sur le site, sans rose des vents.'
+    : dirs.length ? dirs.map(d => Orient.NAME[d]).join(' / ') : 'Cliquez les directions face auxquelles le secteur est tourné.';
+  el.orientNote.classList.toggle('warn', Orient.unknown(S.orientation));
+}
+
 function updateStatus() {
   renderTabs(); syncGuide();
   el.undo.disabled = !S.undo.length;
@@ -336,7 +369,9 @@ function initDom() {
     el.textNote = h('p', { class: 'note', hidden: true }));
   el.sname = h('input', { type: 'text', id: 'f-sname', maxlength: 200, oninput: ev => field(() => { S.name = ev.target.value; }) });
   el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: 'ex. 5 min depuis le parking', oninput: ev => field(() => { S.approach = ev.target.value; }) });
-  el.sorient = h('input', { type: 'text', id: 'f-orientation', maxlength: 40, list: 'orientations', placeholder: 'ex. S, NE…', oninput: ev => field(() => { S.orientation = ev.target.value; }) });
+  el.sorient = h('input', { type: 'text', id: 'f-orientation', maxlength: 40, list: 'orientations', placeholder: 'ex. S, NE…', 'aria-describedby': 'f-orient-note', oninput: ev => { field(() => { S.orientation = ev.target.value; }); syncOrient(); } });
+  el.orientRose = buildOrientRose();
+  el.orientNote = h('p', { class: 'note', id: 'f-orient-note' });
   // mise en page du PDF (disposition en vignettes, photos multiples, sauts de page) : rempli par renderPhotoPdf
   el.photoPdf = h('div', { class: 'photopdf', id: 'f-pdf-layout' });
   el.orientList = h('datalist', { id: 'orientations' }, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(v => h('option', { value: v })));
@@ -420,7 +455,8 @@ function initDom() {
       h('p', { class: 'note' }, 'Ces actions sont immédiates (pas d\'annulation). Un secteur supprimé est mis à la corbeille : rien n\'est effacé.'))]);
   sectorPanel = [
     h('label', null, 'Nom du secteur', el.sname),
-    h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach), h('label', null, 'Orientation', el.sorient)),
+    h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach),
+      h('div', { class: 'orientfield' }, h('label', null, 'Orientation', el.sorient), h('div', { class: 'orientrow' }, el.orientRose, el.orientNote))),
     mdToolbar(el.sdesc, () => {}),
     h('label', null, 'Description', el.sdesc),
     group('photos', 'Photos', [

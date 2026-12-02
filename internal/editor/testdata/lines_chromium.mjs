@@ -5,7 +5,7 @@
 // passe sur « autre », « Tracer aussi sur cette photo », deux clics : le YAML garde line (main) et gagne lines (autre) ;
 // la liste montre les deux photos ; retour sur « main » : le tracé d'origine est intact ; Annuler retire le second tracé.
 // Puis la mise en page du PDF : vignettes de disposition et des photos, côté par photo, sauts de page (YAML) ; avec
-// TYPST, la fenêtre « Mise en page PDF » (each, together, annuler).
+// TYPST, la fenêtre « Mise en page PDF » (each, together, annuler). Avant elle, l'orientation du secteur par sa rose des vents.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -107,6 +107,27 @@ try {
   ok('YAML : lines retiré', !/lines:/.test(readYaml().split('- num: "2"')[0]));
   // Mise en page du PDF (groupe PDF de l'onglet Secteur) : vignettes de disposition, photos multiples, sauts de page
   await P.ev(`${E}.showTab('sector')`); await sleep(300);
+  // Orientation : rose des vents cliquable (souris, clavier) qui écrit le champ texte ; texte libre relu par la rose
+  const orient = () => (readYaml().split('routes:')[0].match(/^orientation: (.*)$/m) || [])[1] || '';
+  const onDirs = () => P.ev(`[...document.querySelectorAll('#f-orient-rose .ow[aria-checked="true"]')].map(w=>w.dataset.dir).join(',')`);
+  ok('orientation : rose de 8 directions, aucune cochée', await P.ev(`document.querySelectorAll('#f-orient-rose .ow[role="checkbox"]').length===8`) && await onDirs() === '');
+  await P.click('#f-orient-rose .ow[data-dir="s"]');
+  await P.ev(`${E}.flush()`); await sleep(400);
+  ok('clic sur Sud : champ « S », YAML orientation: S', await P.ev(`document.querySelector('#f-orientation').value==='S'`) && orient() === 'S' && await onDirs() === 's', orient());
+  await P.ev(`document.querySelector('#f-orient-rose .ow[data-dir="se"]').focus()`); await P.press(' ', 0, 'Space');
+  await P.ev(`${E}.flush()`); await sleep(400);
+  ok('Espace sur Sud-Est : « SE, S », note en clair', orient() === 'SE, S' && await onDirs() === 'se,s' && await P.ev(`document.querySelector('#f-orient-note').textContent==='Sud-Est / Sud'`), orient());
+  await P.click('#f-orient-rose .ow[data-dir="s"]');
+  ok('second clic sur Sud : retiré', await P.ev(`document.querySelector('#f-orientation').value==='SE'`) && await onDirs() === 'se');
+  await P.ev(`(()=>{const i=document.querySelector('#f-orientation'); i.value='variable'; i.dispatchEvent(new Event('input'));})()`); await sleep(200);
+  ok('texte non reconnu : rose vide, note d\'avertissement', await onDirs() === '' && await P.ev(`document.querySelector('#f-orient-note').classList.contains('warn')`));
+  await P.ev(`(()=>{const i=document.querySelector('#f-orientation'); i.value='Sud-Ouest'; i.dispatchEvent(new Event('input'));})()`); await sleep(200);
+  ok('texte libre « Sud-Ouest » : la rose le suit', await onDirs() === 'sw');
+  await P.ev(`${E}.undo()`); await sleep(300);
+  ok('Annuler : texte précédent rétabli dans le champ et la rose', await P.ev(`document.querySelector('#f-orientation').value==='SE'`) && await onDirs() === 'se', await P.ev(`document.querySelector('#f-orientation').value`));
+  await P.ev(`(()=>{const i=document.querySelector('#f-orientation'); i.value=''; i.dispatchEvent(new Event('input'));})()`); await sleep(200);
+  await P.ev(`${E}.flush()`); await sleep(400);
+  ok('champ vidé : orientation retirée du YAML', orient() === '');
   const press1 = async sel => { await P.ev(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(200); await P.ev(`${E}.flush()`); await sleep(400); };
   const head = () => readYaml().split('routes:')[0];
   const checked = sel => P.ev(`document.querySelector(${JSON.stringify(sel)})?.getAttribute('aria-checked')==='true'`);

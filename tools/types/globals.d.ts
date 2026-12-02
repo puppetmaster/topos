@@ -4,6 +4,7 @@
 // Fonctions pures partagées entre l'éditeur (script global) et les tests Node (module.exports) :
 // TypeScript voit ces fichiers comme des modules CommonJS, le navigateur comme des scripts.
 declare const Renum: any;
+declare const Orient: any;
 declare const RefMath: any;
 declare const PointMath: any;
 

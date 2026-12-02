@@ -49,6 +49,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   modifications sont en jeu. Les changements arrivent aussitôt (flux d'événements), sans attendre le sondage.
 
 ### Ajouté
+- Éditeur, onglet Secteur : l'orientation se choisit sur une rose des vents (clic ou clavier, plusieurs directions
+  possibles : « SE, S »). Le champ texte reste libre ; la rose suit ce qu'il contient (même lecture que le site) et
+  signale une orientation non reconnue (« variable »), affichée telle quelle sur le site.
 - Thème : `pdf.illustration_corners`, rayon des coins des illustrations en mm (0 à 8 ; 0, le défaut : coins carrés),
   appliqué au PDF et au site ; réglable dans l'onglet Apparence (« Coins des illustrations », bouton « Comme les
   photos »).
