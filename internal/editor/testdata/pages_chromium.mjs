@@ -11,6 +11,7 @@
 // 5. saisie rapide dans la liste : nom, Entrée (voie suivante, nouvelle voie), annulation.
 // 6. « Choisir sur la carte… » (page du site) : tuiles interceptées (aucun accès réseau), repère, parking enregistré.
 // 7. page libre d'un site : Ctrl+S, conflit (fichier modifié ailleurs) signalé, jamais de texte perdu à la fermeture.
+// 8. site en construction : case de la fiche du site (draft dans site.yaml).
 // Sortie : une ligne OK/ECHEC par vérification, puis (SHOW_YAML=1) le YAML final, pour comparer deux versions du code.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -392,7 +393,7 @@ try {
   await P.click('#tab-sector'); await sleep(300);
   ok('onglet Secteur : groupe Photos (vignettes, réglages, affichage sur la photo)', await P.ev(`(() => { const g = document.querySelector('#grp-photos'); return !!g && !!g.querySelector('#f-photo-add') && !!g.querySelector('.photoopts') && !!g.querySelector('#sec-display') && !!g.querySelector('#f-ts-label, #f-ts-num, [id^="f-ts-"]'); })()`));
   ok('onglet Secteur : groupe PDF (mise en page, illustrations)', await P.ev(`(() => { const g = document.querySelector('#grp-pdf'); return !!g && !!g.querySelector('#f-pdf-layout') && !!g.querySelector('#sec-ill') && !g.querySelector('#sec-display'); })()`));
-  ok('onglet Secteur : image de référence dans « Plus d\'options »', await P.ev(`(() => { const m = document.querySelector('#sec-more'); return !!m && !!m.querySelector('#sec-ref') && !!m.querySelector('#f-swarn') && !!m.querySelector('#sec-up') && !document.querySelector('#grp-photos #sec-ref, #grp-pdf #sec-ref'); })()`));
+  ok('onglet Secteur : image de référence dans « Plus d\'options », interdiction du secteur en vue', await P.ev(`(() => { const m = document.querySelector('#sec-more'); return !!m && !!m.querySelector('#sec-ref') && !m.querySelector('#f-swarn') && !!document.querySelector('#f-swarn') && !!m.querySelector('#sec-up') && !document.querySelector('#grp-photos #sec-ref, #grp-pdf #sec-ref'); })()`));
   ok('onglet Secteur : nom, approche, orientation, description en tête', await P.ev(`(() => { const p = document.querySelector('#tp-sector'); const g = document.querySelector('#grp-photos'); return ['#f-sname','#f-approach','#f-orientation','#f-sdesc'].every(q => { const e = p.querySelector(q); return !!e && !!(e.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING); }); })()`));
   ok('onglet Secteur : compteur des photos sur le groupe', await P.ev(`el.secCount.photos.textContent===String(S.photos.length)`));
   // page du site : « Tracer (k) » ouvre le secteur sur la première voie sans tracé
@@ -464,6 +465,13 @@ try {
   ok('page : « Garder ma version » enregistre et retire le bandeau', fs.readFileSync(pageFile, 'utf8').includes('MON TEXTE') && await P.ev(`document.querySelector('.pageconflict').hidden`), fs.readFileSync(pageFile, 'utf8'));
   await P.ev(`document.querySelector('.pageed .dlgactions .btn').click()`); await sleep(400);
   ok('page : « Fermer » une fois enregistrée ferme sans question', await P.ev(`!document.querySelector('.pageed') && !document.querySelector('.modal.dlg')`));
+  // Site en construction : la case de la fiche écrit draft: true dans site.yaml, la décocher retire la clé
+  const siteYaml = () => fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8');
+  const saveSite = async () => { await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await sleep(1200); };
+  await P.ev(`document.querySelector('#site-draft').click()`); await saveSite();
+  ok('site en construction : draft: true écrit', /^draft: true$/m.test(siteYaml()) && await P.ev(`document.querySelector('.draftfield .note').classList.contains('warn')`), siteYaml().split('\n').slice(0, 3).join(' | '));
+  await P.ev(`document.querySelector('#site-draft').click()`); await saveSite();
+  ok('site en construction : décochée, clé retirée', !/draft:/.test(siteYaml()));
   // téléphone : le nom du secteur du fil d'Ariane reste lisible, sans débordement horizontal
   await P.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');

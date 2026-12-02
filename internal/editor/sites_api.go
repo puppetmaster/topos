@@ -38,7 +38,9 @@ type siteJSON struct {
 	Description string `json:"description"`
 	Approach    string `json:"approach"`
 	// Warning : avertissement du site (site.yaml seulement : toujours vide pour un site implicite).
-	Warning  string    `json:"warning"`
+	Warning string `json:"warning"`
+	// Draft : site en construction (publié seulement nommé, grisé).
+	Draft    bool      `json:"draft"`
 	Implicit bool      `json:"implicit"`
 	File     string    `json:"file"`
 	MTime    int64     `json:"mtime,string"`
@@ -63,7 +65,9 @@ type siteSaveRequest struct {
 	Description string `json:"description"`
 	Approach    string `json:"approach"`
 	// Warning : absent (ou null) = inchangé, "" = retiré (un client ancien ne l'efface pas).
-	Warning  *string   `json:"warning"`
+	Warning *string `json:"warning"`
+	// Draft : absent = inchangé ; vrai = en construction ; faux = publié.
+	Draft    *bool     `json:"draft"`
 	Location *locJSON  `json:"location"`
 	Parking  optLoc    `json:"parking"` // absent = inchangé, null = retiré
 	Foot     optLoc    `json:"foot"`
@@ -76,7 +80,7 @@ type siteSaveRequest struct {
 
 func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
 	v := siteJSON{
-		Slug: st.Slug, Name: st.Name, Description: st.Description, Approach: st.Approach, Warning: st.Warning, Implicit: st.Implicit,
+		Slug: st.Slug, Name: st.Name, Description: st.Description, Approach: st.Approach, Warning: st.Warning, Draft: st.Draft, Implicit: st.Implicit,
 		File: s.mustRel(st.Path), Sectors: []sectorRef{}, Routes: st.NumRoutes(),
 		Limits: map[string]int{"name": model.MaxSiteName, "approach": model.MaxSiteApproach, "description": model.MaxSiteDescription, "caption": model.MaxCaptionLen, "warning": model.MaxWarningLen},
 	}
@@ -207,7 +211,7 @@ func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 // siteEditFrom traduit la requête d'enregistrement d'un site en SiteEdit (le
 // panorama passe d'un chemin relatif au topo à un chemin relatif au site).
 func (s *scope) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEdit, error) {
-	e := model.SiteEdit{Name: req.Name, Description: req.Description, Approach: req.Approach}
+	e := model.SiteEdit{Name: req.Name, Description: req.Description, Approach: req.Approach, Draft: req.Draft}
 	if req.Thumb != nil {
 		th := strings.TrimSpace(*req.Thumb)
 		if th != "" {

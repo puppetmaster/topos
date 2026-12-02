@@ -139,3 +139,47 @@ func TestPDFPortraitPages(t *testing.T) {
 		t.Errorf("pdf.portrait : %d pages portrait, %d paysage (attendu au moins 5 portrait, et du paysage)", p, l)
 	}
 }
+
+// Site en construction : le PDF publié (Topo.WithoutDrafts) le nomme dans la table des sites (draft_sites),
+// sans ses secteurs ni ses voies ; le gabarit compile.
+func TestPDFDraftSite(t *testing.T) {
+	dir := writeSites(t, map[string]string{
+		"topo.yaml":         "title: T\n",
+		"sites/a/site.yaml": "name: Alpha\n", "sites/a/images/p.jpg": "", "sites/a/sectors/01-x.yaml": pdfSectorFor("X", "Aigle"),
+		"sites/b/site.yaml": "name: Bêta\ndraft: true\n", "sites/b/images/p.jpg": "", "sites/b/sectors/01-y.yaml": pdfSectorFor("Y", "Bison"),
+	})
+	topo, err := model.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if topo, err = topo.WithoutDrafts(); err != nil {
+		t.Fatal(err)
+	}
+	th, err := theme.Load(topo.Dir, topo.Theme, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = th.Close() }()
+	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+	defer func() { _ = cache.Close() }()
+	rc := &render.Context{Topo: topo, Theme: th, OutDir: filepath.Join(t.TempDir(), "data"), Cache: cache, Logf: func(string, ...any) {}, TypstTimeout: 60 * time.Second, PreviewPPI: 10}
+	d, err := pdf.BuildData(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(d.DraftSites, []string{"Bêta"}) || len(d.Sites) != 1 || len(d.Sectors) != 1 || d.Sectors[0].Name != "X" {
+		t.Errorf("data : draft_sites %v, %d site(s), secteurs %+v", d.DraftSites, len(d.Sites), d.Sectors)
+	}
+	for _, e := range d.Index {
+		if e.Name == "Bison" {
+			t.Error("index : voie du site en construction")
+		}
+	}
+	if _, err := exec.LookPath("typst"); err != nil {
+		return
+	}
+	rc.OutDir = filepath.Join(t.TempDir(), "pdf")
+	if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
+		t.Fatal(err)
+	}
+}

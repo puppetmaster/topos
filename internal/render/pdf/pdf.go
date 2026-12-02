@@ -353,6 +353,8 @@ type Data struct {
 	// seul : data.json est alors celui d'avant les sites). Chaque secteur et
 	// chaque entrée d'index porte le slug de son site ("site").
 	Sites []Site `json:"sites,omitempty"`
+	// DraftSites : noms des sites en construction (Topo.DraftSites), nommés grisés dans la table des sites.
+	DraftSites []string `json:"draft_sites,omitempty"`
 	// Pages : topo à un seul site (et PDF d'un site seul) : ses pages libres, après la présentation.
 	Pages []Page `json:"pages,omitempty"`
 	// Warnings : avertissement du site pour un topo à un seul site (page de
@@ -788,6 +790,11 @@ func BuildData(rc *render.Context) (*Data, error) {
 			"background": rc.Theme.Colors.Background, "accent": rc.Theme.Colors.Accent, "badge": rc.Theme.Colors.Badge,
 		},
 	}
+	if multi && (kind == "" || kind == ScopeFront) {
+		for _, st := range t.DraftSites {
+			d.DraftSites = append(d.DraftSites, st.Name)
+		}
+	}
 	if haloOn {
 		h := rc.Theme.Pitches.Halo
 		d.PitchHalo = &h
@@ -1101,13 +1108,13 @@ func labels(lang string) map[string]string {
 		return map[string]string{
 			"unknown": "Inconnu", "openers": "Les voies ont été ouvertes par :", "credits": "Crédits",
 			"published": "Parution", "license": "Document sous licence", "sectors": "Secteurs",
-			"index": "Index des voies", "routes": "voies", "bolts": "dég.", "page": "p.", "topo_of": "Topo de", "photo": "Photo", "preview": "aperçu", "continued": "(suite)",
+			"index": "Index des voies", "routes": "voies", "bolts": "dég.", "page": "p.", "topo_of": "Topo de", "photo": "Photo", "preview": "aperçu", "continued": "(suite)", "draft": "En construction",
 		}
 	}
 	return map[string]string{
 		"unknown": "Unknown", "openers": "Routes opened by:", "credits": "Credits",
 		"published": "Published", "license": "Licensed under", "sectors": "Sectors",
-		"index": "Route index", "routes": "routes", "bolts": "bolts", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview", "continued": "(continued)",
+		"index": "Route index", "routes": "routes", "bolts": "bolts", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview", "continued": "(continued)", "draft": "Under construction",
 	}
 }
 

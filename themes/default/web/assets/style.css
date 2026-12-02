@@ -360,6 +360,11 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .route-head .warn-sign { align-self: center; }
 .card-warn { display: inline-flex; align-items: center; gap: .4em; margin-top: .35rem; color: var(--warn-ink); font-weight: 700; font-size: .88rem; }
 .card-body .card-warn { display: flex; }
+/* Sites en construction (`draft: true`) : carte et entrée de menu grisées, sans lien ; mention « En construction ». */
+.card-draft { opacity: .55; filter: grayscale(1); cursor: not-allowed; }
+.card-draft .card-media { background: repeating-linear-gradient(135deg, #3a3e38 0 12px, #2a2e28 12px 24px); }
+.card-draft-tag { display: inline-block; margin-top: .35rem; padding: .1rem .55rem; border: 1px dashed var(--muted); border-radius: 999px; color: var(--muted); font-size: .8rem; font-weight: 600; }
+.nav-panel .nav-draft { padding: .45rem .6rem; opacity: .55; cursor: not-allowed; }
 .row-name .warn-sign { width: 1.05em; height: 1.05em; margin-left: .25em; }
 /* tracé de voie concernée : liseré rouge à la place du halo blanc ; sens interdit accolé à la pastille (côté choisi par le générateur) */
 .line.warn .halo { stroke: var(--warning); stroke-width: calc(var(--lw) * 2.66); }

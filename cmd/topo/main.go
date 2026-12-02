@@ -324,6 +324,11 @@ func cmdBuild(args []string) error {
 
 // buildTopo génère le PDF et/ou le site de t dans outDir/pdf et outDir/site.
 func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) error {
+	// sites en construction : nommés (grisés), sans aucune de leurs pages
+	t, err := t.WithoutDrafts()
+	if err != nil {
+		return err
+	}
 	th, err := theme.Load(t.Dir, t.Theme, o.allowExt)
 	if err != nil {
 		return err

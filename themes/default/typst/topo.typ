@@ -652,7 +652,9 @@
     let rows = site-sectors(st).map(sec => sector-row(sec, s: s))
     let head = block(breakable: false, above: 0pt, below: 0pt, { block(below: 2.5mm, site-heading(st)); rows.at(0, default: none) })
     (head, ..rows.slice(calc.min(1, rows.len())), v(2mm))
-  }).flatten()
+  }).flatten() + data.at("draft_sites", default: ()).map(name => block(breakable: false, above: 0pt, below: 2mm * s,
+    // site en construction : nommé, grisé, sans secteurs ni page
+    text(fill: c-muted)[#text(font: f-title, weight: "bold", size: 12pt * k, name) #h(2mm) #box(stroke: (paint: c-muted, thickness: 0.6pt, dash: "dashed"), radius: 2mm, inset: (x: 1.6mm, y: 0.8mm), text(size: 7.5pt * k, L.at("draft", default: "En construction")))]))
 } else { data.sectors.map(sec => sector-row(sec, s: s)) }
 // Bloc d'accès d'un topo à un seul site, dernier élément de la table (sinon rien) : dans le flux des colonnes, il
 // prend la place libre de la dernière au lieu de partir seul sur une page quand la table remplit la sienne.

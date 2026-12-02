@@ -138,8 +138,10 @@ type Page struct {
 	// Multi : plusieurs sites (accueil en cartes de sites, <site>/index.html,
 	// <site>/<secteur>.html). Avec un seul site, rien de tout cela n'existe : le
 	// site généré est celui d'avant les sites (secteurs/<secteur>.html).
-	Multi  bool
-	Sites  []*SiteView
+	Multi bool
+	Sites []*SiteView
+	// Drafts : noms des sites en construction (Topo.DraftSites) : cartes et menu grisés, sans lien ni page.
+	Drafts []string
 	Site   *SiteView    // page de site, et site du secteur d'une page de secteur
 	Routes []*RouteView // page voies.html
 	Body   string       // classe du <body>
@@ -228,8 +230,10 @@ type SiteView struct {
 	Sectors              []*SectorView
 	// Banner : avertissement du site (page du site) ; Warn : un avertissement touche
 	// le site (le sien, un secteur ou une voie : sens interdit sur sa carte).
-	Banner     *BannerView
-	Warn       bool
+	Banner *BannerView
+	Warn   bool
+	// Draft : site en construction montré quand même (aperçu de l'éditeur) : mention sur sa carte.
+	Draft      bool
 	Access     *AccessView
 	NumSectors int
 	NumRoutes  int
@@ -826,6 +830,9 @@ func (b *builder) build() (*Page, error) {
 		p.Bands = append(p.Bands, BandView{k, rc.Theme.BandColor(k), rc.Theme.BandText(k)})
 	}
 	p.Multi = t.MultiSite()
+	for _, st := range t.DraftSites {
+		p.Drafts = append(p.Drafts, st.Name)
+	}
 	var err error
 	if t.Cover != "" {
 		if p.Cover, err = b.images(t.CoverAbs, "cover"); err != nil {
@@ -861,7 +868,7 @@ func (b *builder) build() (*Page, error) {
 		}
 		stv := &SiteView{
 			Slug: st.Slug, Name: st.Name, Approach: st.Approach, Description: mdBlock(st.Description),
-			NumSectors: len(st.Sectors), NumRoutes: st.NumRoutes(), URL: st.Slug + "/index.html",
+			NumSectors: len(st.Sectors), NumRoutes: st.NumRoutes(), URL: st.Slug + "/index.html", Draft: st.Draft,
 		}
 		stv.Banner, stv.Warn = banner(render.SiteWarnings(st), t.Lang, p.Labels), render.SiteHasWarning(st)
 		if !p.Multi {
@@ -1166,7 +1173,7 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 func labels(lang string) map[string]string {
 	if lang == "fr" {
 		return map[string]string{
-			"warning": "Attention", "routes": "voies", "route": "voie", "sectors": "Secteurs", "unknown": "Inconnu", "photo": "Photo",
+			"warning": "Attention", "draft": "En construction", "routes": "voies", "route": "voie", "sectors": "Secteurs", "unknown": "Inconnu", "photo": "Photo",
 			"all": "Toutes", "filter": "Filtrer par cotation", "route_index": "Index des voies", "search": "Rechercher une voie…",
 			"prev": "Secteur précédent", "next": "Secteur suivant", "home": "Accueil", "map": "Voir sur la carte",
 			"credits": "Crédits", "license": "Licence", "openers": "Les voies ont été ouvertes par", "approach": "Approche", "grades": "Cotations", "sectors_one": "secteur",
@@ -1183,7 +1190,7 @@ func labels(lang string) map[string]string {
 		}
 	}
 	return map[string]string{
-		"warning": "Warning", "routes": "routes", "route": "route", "sectors": "Sectors", "unknown": "Unknown", "photo": "Photo",
+		"warning": "Warning", "draft": "Under construction", "routes": "routes", "route": "route", "sectors": "Sectors", "unknown": "Unknown", "photo": "Photo",
 		"all": "All", "filter": "Filter by grade", "route_index": "Route index", "search": "Search a route…",
 		"prev": "Previous sector", "next": "Next sector", "home": "Home", "map": "Show on map",
 		"credits": "Credits", "license": "License", "openers": "Routes opened by", "approach": "Approach", "grades": "Grades", "sectors_one": "sector",

@@ -79,6 +79,9 @@ type Topo struct {
 	System   grade.System `yaml:"-"`
 	// Sites : au moins un. Dans un topo hérité, un seul site implicite (voir Site.Implicit).
 	Sites []*Site `yaml:"-"`
+	// DraftSites : sites en construction retirés de Sites pour une publication (voir WithoutDrafts) :
+	// les sorties les nomment, grisés, sans rien en montrer. Vide dans un topo chargé.
+	DraftSites []*Site `yaml:"-"`
 }
 
 // Site est un site d'escalade (sites/<slug>/site.yaml) : un ensemble de
@@ -87,6 +90,9 @@ type Topo struct {
 // du topo, métadonnées = topo.yaml.
 type Site struct {
 	Name string `yaml:"name"`
+	// Draft : site en construction. Le site web et les PDF publiés le nomment, grisé et sans lien,
+	// sans aucune de ses pages ; l'aperçu de l'éditeur le montre en entier (voir Topo.WithoutDrafts).
+	Draft bool `yaml:"draft,omitempty"`
 	// Warning : interdiction ou avertissement de sécurité qui vaut pour tout le
 	// site (voir ValidWarning). Seul site.yaml le porte : un site implicite n'en a pas.
 	Warning     string    `yaml:"warning,omitempty"`
@@ -168,7 +174,29 @@ func (t *Topo) InLibrary() bool { return t.LibDir != "" }
 
 // MultiSite indique que le topo a plusieurs sites (accueil en cartes de sites,
 // URL <site>/<secteur>.html, messages de Check préfixés du site).
-func (t *Topo) MultiSite() bool { return len(t.Sites) > 1 }
+func (t *Topo) MultiSite() bool { return len(t.Sites)+len(t.DraftSites) > 1 }
+
+// WithoutDrafts renvoie le topo à publier : une copie sans ses sites en construction (Site.Draft), rangés
+// dans DraftSites pour être seulement nommés ; t lui-même s'il n'en a aucun. Erreur si tous le sont.
+func (t *Topo) WithoutDrafts() (*Topo, error) {
+	var keep, drafts []*Site
+	for _, st := range t.Sites {
+		if st.Draft && !st.Implicit {
+			drafts = append(drafts, st)
+		} else {
+			keep = append(keep, st)
+		}
+	}
+	if len(drafts) == 0 {
+		return t, nil
+	}
+	if len(keep) == 0 {
+		return nil, fmt.Errorf("tous les sites de « %s » sont en construction : rien à publier (retirez « draft » d'au moins un site)", t.Title)
+	}
+	c := *t
+	c.Sites, c.DraftSites = keep, append(append([]*Site(nil), t.DraftSites...), drafts...)
+	return &c, nil
+}
 
 // Site renvoie le site de ce slug.
 func (t *Topo) Site(slug string) *Site {

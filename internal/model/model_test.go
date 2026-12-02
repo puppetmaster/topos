@@ -33,3 +33,27 @@ func TestSlugify(t *testing.T) {
 		}
 	}
 }
+
+func TestWithoutDrafts(t *testing.T) {
+	a, b := &Site{Name: "A", Slug: "a"}, &Site{Name: "B", Slug: "b", Draft: true}
+	tp := &Topo{Title: "T", Sites: []*Site{a, b}}
+	if !tp.MultiSite() {
+		t.Fatal("deux sites")
+	}
+	p, err := tp.WithoutDrafts()
+	if err != nil || len(p.Sites) != 1 || p.Sites[0] != a || len(p.DraftSites) != 1 || p.DraftSites[0] != b || !p.MultiSite() {
+		t.Fatalf("publié : %+v, %v", p, err)
+	}
+	if len(tp.Sites) != 2 || tp.DraftSites != nil {
+		t.Error("topo d'origine modifié")
+	}
+	if one := p.ForSite("a"); one.MultiSite() || one.DraftSites != nil {
+		t.Error("PDF d'un site seul : sans sites en construction")
+	}
+	if q, _ := (&Topo{Sites: []*Site{a}}).WithoutDrafts(); q == nil || len(q.Sites) != 1 {
+		t.Error("sans brouillon : topo inchangé")
+	}
+	if _, err := (&Topo{Title: "T", Sites: []*Site{b}}).WithoutDrafts(); err == nil {
+		t.Error("tous en construction : erreur attendue")
+	}
+}

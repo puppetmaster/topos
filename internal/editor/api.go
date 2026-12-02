@@ -271,12 +271,13 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		Drawn    int    `json:"drawn"`
 		Photos   int    `json:"photos"`
 		Sectors  []sec  `json:"sectors"`
-		Warn     bool   `json:"warn"` // un avertissement touche le site
+		Warn     bool   `json:"warn"`  // un avertissement touche le site
+		Draft    bool   `json:"draft"` // site en construction (publié seulement nommé, grisé)
 	}
 	secs := []sec{}
 	sites := []siteEntry{}
 	for _, st := range t.Sites {
-		se := siteEntry{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: siteMTime(st), Sectors: []sec{}, Warn: render.SiteHasWarning(st)}
+		se := siteEntry{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: siteMTime(st), Sectors: []sec{}, Warn: render.SiteHasWarning(st), Draft: st.Draft}
 		for _, x := range st.Sectors {
 			e := sec{Site: st.Slug, Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Photos: len(x.Photos), Warn: render.SectorHasWarning(st, x)}
 			for _, rt := range x.Routes {

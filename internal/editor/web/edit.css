@@ -1220,3 +1220,8 @@ details.sect details.sect { border-top-style: dashed; }
 .gmap .gm-attr a { color: #1a62a4; }
 .gm-status { margin-top: var(--s2); }
 .gm-off { color: var(--warn); }
+
+/* site en construction (draft) */
+.draftbadge { display: inline-block; padding: .05rem .5rem; border: 1px dashed var(--muted); border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.draftfield { margin-bottom: var(--s3); }
+.draftfield .note.warn { color: var(--warn); }

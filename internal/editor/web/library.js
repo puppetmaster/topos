@@ -18,6 +18,8 @@ const statsLine = (...parts) => parts.filter(Boolean).join(' · ');
 
 // Sens interdit : voir warnSign (common.js). Pastille « Interdiction » avec son mot.
 const warnBadge = label => h('span', { class: 'warnbadge' }, warnSign(label), h('span', { class: 'warntxt' }, 'Interdiction'));
+// site en construction (draft) : publié seulement nommé, grisé
+const draftBadge = () => h('span', { class: 'draftbadge', title: 'Publié seulement nommé, grisé, sans ses pages' }, 'En construction');
 
 // Vignette de repli d'un topo ou d'un site sans image : icône du niveau et initiale.
 const noCover = (level, name) => h('div', { class: 'nocover lv-' + level, 'aria-hidden': 'true' }, lvIcon(level), h('span', null, (name || '?').trim().charAt(0).toUpperCase()));
@@ -503,7 +505,7 @@ PAGES.topo = async function topoPage(key, focus) {
         h('div', { class: 'swhead' },
           h('span', { class: 'swnum' }, `Site ${i + 1} sur ${nSites}`),
           h('h3', { id: 'sw-' + st.slug }, lvChip('site'), h('a', { class: 'stretch', href }, st.name))),
-        h('p', { class: 'swstats' }, statsLine(plural(st.sectors.length, 'secteur', 'secteurs'), plural(st.routes, 'voie', 'voies'), st.routes ? `${st.drawn}/${st.routes} tracées` : null), st.warn ? [' ', warnBadge('Interdiction ou avertissement sur ce site')] : null),
+        h('p', { class: 'swstats' }, statsLine(plural(st.sectors.length, 'secteur', 'secteurs'), plural(st.routes, 'voie', 'voies'), st.routes ? `${st.drawn}/${st.routes} tracées` : null), st.warn ? [' ', warnBadge('Interdiction ou avertissement sur ce site')] : null, st.draft ? [' ', draftBadge()] : null),
         !stand ? h('p', { class: 'swshared' }, others.length ? ['Aussi utilisé dans : ', ...topoLinks(others)] : 'Utilisé seulement dans ce topo.') : null,
         h('span', { class: 'kebabbox swmenu' }, kebab('Actions du site ' + st.name, [
           { label: 'Monter', disabled: i === 0 || st.implicit, onclick: () => move(st, -1) },
@@ -615,6 +617,7 @@ PAGES.site = async function sitePage(slug, focus) {
             h('span', { class: 'stat' }, h('b', null, st.routes), st.routes > 1 ? 'voies' : 'voie'),
             h('span', { class: 'stat', title: 'Voies dont le tracé est dessiné sur une photo' }, h('b', null, `${st.drawn}/${st.routes}`), 'tracées'),
             st.warn ? warnBadge('Interdiction ou avertissement sur ce site') : null,
+            st.draft ? draftBadge() : null,
             !WS.standalone && sc && sc.used_by.length < 2 ? h('span', { class: 'usedin' + (sc.used_by.length ? '' : ' none') }, sc.used_by.length ? ['Utilisé dans : ', ...topoLinks(sc.used_by)] : 'Dans aucun topo') : null)),
         h('div', { class: 'sumlinks' }, h('button', { class: 'btn primary', id: 'add-sector', onclick: addSector }, '+ Secteur'))),
       nSec ? [h('p', { class: 'helpline' }, 'Choisissez un secteur pour tracer ses voies. Glissez la poignée ⠿ pour changer l\'ordre.'),

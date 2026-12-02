@@ -497,6 +497,12 @@ mon-topo/
   liste des voies, les pastilles de la photo et les cartes de l'accueil. La couleur est `colors.warning` du thème
   (défaut `#b3001b` ; refusée si son contraste avec le texte blanc est inférieur à 4,5 ; absente d'un thème ancien :
   couleur par défaut).
+- **Site en construction** : `draft: true` dans `site.yaml` (facultatif ; éditeur : case « Site en construction » de
+  la fiche du site). `topo build` et la publication ne produisent aucune page de ce site (ni page web, ni secteurs
+  dans le PDF, ni PDF du site seul, ni voies dans l'index) : l'accueil et le menu du site web le nomment, grisé et
+  sans lien, avec la mention « En construction », et la table des sites du PDF aussi. L'aperçu de `topo serve` le
+  montre en entier (mention sur sa carte) pour continuer à y travailler. Un topo dont tous les sites sont en
+  construction n'a rien à publier : erreur.
 - **Format hérité** (`sectors/` à la racine, pas de `sites/`) : toujours lu, comme un site implicite (nom = titre du
   topo, `location`, `panorama` et `sectors` de `topo.yaml`). `topo migrate <dir>` le convertit ; mélanger les deux
   formats (`sites/` avec des sites et `sectors/` avec des secteurs) est refusé.
@@ -726,7 +732,7 @@ puis figure dans autant de topos que l'on veut (un topo « Bouilland », un topo
 ```
 mes-topos/
   library.yaml                    name (obligatoire) ; c'est ce fichier qui fait de ce dossier une bibliothèque
-  sites/<site>/site.yaml          inchangé : name, description, approach, location, panorama, warning ; sectors: (ordre)
+  sites/<site>/site.yaml          inchangé : name, draft, description, approach, location, panorama, warning ; sectors: (ordre)
   sites/<site>/sectors/01-xxx.yaml
   sites/<site>/images/            les images d'un site vivent dans SON dossier
   topos/<topo>/topo.yaml          comme un topo autonome, plus « sites: » (obligatoire)

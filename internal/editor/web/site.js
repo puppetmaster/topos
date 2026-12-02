@@ -25,7 +25,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   const implicit = () => meta.implicit;
 
   const formFrom = m => ({
-    name: m.name, description: m.description || '', approach: m.approach || '', warning: m.warning || '',
+    name: m.name, description: m.description || '', approach: m.approach || '', warning: m.warning || '', draft: !!m.draft,
     lat: m.location ? String(m.location.lat) : '', lon: m.location ? String(m.location.lon) : '',
     parking: geoText(m.parking), foot: geoText(m.foot),
     panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
@@ -44,7 +44,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   // Contenu de la page tel qu'envoyé à l'enregistrement (sans la date) à partir de f : sert aussi à l'aperçu PDF du brouillon.
   function bodyFrom(f) {
     return {
-      name: f.name, description: f.description, approach: f.approach, warning: f.warning,
+      name: f.name, description: f.description, approach: f.approach, warning: f.warning, draft: !!f.draft,
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
       parking: geoBody(f.parking), foot: geoBody(f.foot),
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
@@ -108,8 +108,17 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
 
   // ----- cartes -----
   const convertNote = () => h('p', { class: 'note' }, 'Disponible après la conversion au format à sites.');
+  // Site en construction : publié seulement nommé, grisé, sans aucune de ses pages (l'aperçu le montre en entier)
+  function draftField() {
+    if (implicit()) return null;
+    const cb = h('input', { type: 'checkbox', id: 'site-draft', checked: !!F.draft, onchange: () => { F.draft = cb.checked; changed(true); el.draftNote.update(); } });
+    el.draftNote = mount(() => h('p', { class: 'note' + (F.draft ? ' warn' : '') }, F.draft
+      ? 'Ce site est en construction : le site web et les PDF publiés le nomment, grisé, sans lien ni aucune de ses pages. L\'aperçu de l\'éditeur le montre en entier.'
+      : 'Cochez pour préparer ce site sans le publier : il reste nommé, grisé et non consultable.'));
+    return h('div', { class: 'draftfield' }, h('label', { class: 'chk' }, cb, ' Site en construction (brouillon)'), el.draftNote);
+  }
   function identityCard() {
-    return card('Identité',
+    return card('Identité', draftField(),
       implicit()
         ? h('div', null, fld('Nom du site', h('input', { type: 'text', value: F.name, disabled: true })),
           h('p', { class: 'note' }, 'Un topo de l\'ancien format n\'a qu\'un site, qui porte le titre du topo : ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'le modifier dans les informations du topo'), '.'))
