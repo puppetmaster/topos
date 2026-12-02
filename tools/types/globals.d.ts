@@ -5,6 +5,10 @@
 // TypeScript voit ces fichiers comme des modules CommonJS, le navigateur comme des scripts.
 declare const Renum: any;
 declare const Orient: any;
+declare const GeoMath: any;
+// geomap.js exporte GeoMath pour node : TypeScript y voit un module, ses fonctions de fenêtre sont déclarées ici.
+declare function pickOnMap(o: any): Promise<{ lat: number, lon: number } | null>;
+declare function mapButton(o: any): HTMLButtonElement;
 declare const RefMath: any;
 declare const PointMath: any;
 

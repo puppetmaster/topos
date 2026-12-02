@@ -49,6 +49,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   modifications sont en jeu. Les changements arrivent aussitôt (flux d'événements), sans attendre le sondage.
 
 ### Ajouté
+- Éditeur : bouton « Choisir sur la carte… » pour la position du site, le parking et le pied de la falaise. Une carte
+  OpenStreetMap s'ouvre (glisser, molette ou + / −, clavier) ; un clic pose le repère, les autres points connus du site
+  s'affichent en gris. Les tuiles ne sont chargées qu'à l'ouverture de la carte (seule origine externe autorisée par
+  la politique de sécurité de l'éditeur) ; hors ligne, la carte le dit et la saisie manuelle reste possible.
 - Éditeur, onglet Secteur : l'orientation se choisit sur une rose des vents (clic ou clavier, plusieurs directions
   possibles : « SE, S »). Le champ texte reste libre ; la rose suit ce qu'il contient (même lecture que le site) et
   signale une orientation non reconnue (« variable »), affichée telle quelle sur le site.

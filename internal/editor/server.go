@@ -666,8 +666,9 @@ func noCache(h http.Handler) http.Handler {
 	})
 }
 
-// editorCSPValue : politique des pages de l'éditeur (aucun script ni style en ligne).
-const editorCSPValue = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; " +
+// editorCSPValue : politique des pages de l'éditeur (aucun script ni style en ligne). Seule origine externe : les
+// tuiles OpenStreetMap de la carte « Choisir sur la carte… » (web/geomap.js), chargées seulement à son ouverture.
+const editorCSPValue = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; " +
 	"connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 func editorCSP(h http.Handler) http.Handler {

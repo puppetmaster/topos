@@ -42,11 +42,32 @@ function geoField(o) {
     return h('a', { class: 'btn sm', href: osmLinkURL(g.lat, g.lon), target: '_blank', rel: 'noopener noreferrer' }, 'Voir sur OpenStreetMap ↗');
   });
   inp.addEventListener('input', () => { o.get()[o.key] = inp.value; o.changed(); link.update(); });
+  const pickBtn = mapButton({ id: 'map-' + o.key, title: o.label + ' : choisir sur la carte', disabled: o.disabled,
+    point: () => { const g = parseGeo(o.get()[o.key]); return g && !g.err ? g : null; }, near: o.near,
+    set: p => { inp.value = geoText(p); o.get()[o.key] = inp.value; o.changed(true); link.update(); } });
   inp.addEventListener('change', () => { // valeur valide : écriture normalisée « lat, lon »
     const g = parseGeo(inp.value);
     if (g && !g.err && inp.value !== geoText(g)) { inp.value = geoText(g); o.get()[o.key] = inp.value; o.changed(); link.update(); }
   });
-  return h('div', null, fld(o.label, inp), o.errSlot(o.key, inp), o.note ? h('p', { class: 'note' }, o.note) : null, link);
+  return h('div', null, fld(o.label, inp), o.errSlot(o.key, inp), o.note ? h('p', { class: 'note' }, o.note) : null, h('div', { class: 'geobtns' }, pickBtn, link));
+}
+// Points connus d'un formulaire (position lat / lon, parking, pied), sauf skip : repères de la carte.
+function knownPoints(F, skip) {
+  const out = [];
+  const a = parseCoord(F.lat || ''), b = parseCoord(F.lon || '');
+  if (skip !== 'location' && a >= -90 && a <= 90 && b >= -180 && b <= 180) out.push({ lat: a, lon: b, label: 'Position du site' });
+  for (const [k, label] of [['parking', 'Parking'], ['foot', 'Pied de la falaise']]) {
+    const g = k !== skip ? parseGeo(F[k]) : null;
+    if (g && !g.err) out.push({ lat: g.lat, lon: g.lon, label });
+  }
+  return out;
+}
+// Bouton de carte des champs Latitude / Longitude séparés (position du site ou du topo hérité).
+function latLonMapButton(getF, latInp, lonInp, changed, after, disabled) {
+  return mapButton({ id: 'map-location', title: 'Position : choisir sur la carte', disabled,
+    point: () => { const F = getF(), a = parseCoord(F.lat), b = parseCoord(F.lon); return a >= -90 && a <= 90 && b >= -180 && b <= 180 ? { lat: a, lon: b } : null; },
+    near: () => knownPoints(getF(), 'location'),
+    set: p => { const F = getF(); F.lat = latInp.value = String(p.lat); F.lon = lonInp.value = String(p.lon); changed(true); after(); } });
 }
 function fld(label, input, ...extra) { return h('label', { class: 'fld' }, h('span', { class: 'lbl' }, label), input, ...extra); }
 function card(title, ...kids) { return h('section', { class: 'tcard' }, h('h2', null, title), ...kids); }
@@ -365,13 +386,13 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       h('div', { class: 'row2' }, fld('Latitude (°)', lat), fld('Longitude (°)', lon)),
       errSlot('lat', lat), errSlot('lon', lon),
       h('p', { class: 'note' }, 'Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer le lieu.'),
-      el.osm);
+      h('div', { class: 'geobtns' }, latLonMapButton(() => F, lat, lon, changed, () => el.osm.update()), el.osm));
   }
   // accès : parking de départ et pied de la falaise (un champ « latitude, longitude » chacun)
   function accessCard() {
-    const mk = (key, label, note) => geoField({ get: () => F, key, label, changed, errSlot, note });
+    const mk = (key, label, note) => geoField({ get: () => F, key, label, changed, errSlot, note, near: () => knownPoints(F, key) });
     return card('Accès',
-      mk('parking', 'Parking', 'Point de départ de l\'approche : « latitude, longitude », collé depuis une carte. Videz le champ pour le retirer.'),
+      mk('parking', 'Parking', 'Point de départ de l\'approche : « latitude, longitude », choisi sur la carte ou collé. Videz le champ pour le retirer.'),
       mk('foot', 'Pied de la falaise', 'Point d\'accès au pied de la falaise ; même format. Le PDF et la page web en tirent un itinéraire.'));
   }
 

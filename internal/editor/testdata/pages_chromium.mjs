@@ -9,6 +9,7 @@
 // 4. l'outil Tracer crée la voie : sans dialogue, numéro suivant, nom prêt à saisir, « Numéroter N (à sa place) »,
 //    annulation, point seul + Échap sans voie fantôme ;
 // 5. saisie rapide dans la liste : nom, Entrée (voie suivante, nouvelle voie), annulation.
+// 6. « Choisir sur la carte… » (page du site) : tuiles interceptées (aucun accès réseau), repère, parking enregistré.
 // Sortie : une ligne OK/ECHEC par vérification, puis (SHOW_YAML=1) le YAML final, pour comparer deux versions du code.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +17,8 @@ import { spawn } from 'node:child_process';
 
 const { BASE, CHROMIUM = 'chromium', TOPO_DIR, WORK } = process.env;
 if (!BASE || !TOPO_DIR || !WORK) { console.error('BASE, TOPO_DIR et WORK sont obligatoires'); process.exit(2); }
+// PNG 1 × 1 gris : tuile de carte de remplacement
+const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4BwAAzgDNh4GmLwAAAABJRU5ErkJggg==';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
 const ok = (name, cond, extra = '') => { console.log((cond ? 'OK    ' : 'ECHEC ') + name + (extra !== '' ? ' : ' + extra : '')); if (!cond) failed++; };
@@ -49,7 +52,10 @@ async function openTab(width = 1366, height = 768) {
     else if (d.method === 'Runtime.exceptionThrown') errs.push('exception ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
     else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errs.push('log.error ' + d.params.entry.text + ' ' + (d.params.entry.url || ''));
     else if (d.method === 'Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog', { accept: true });
+    // tuiles de la carte (tile.openstreetmap.org) : interceptées, jamais demandées au réseau
+    else if (d.method === 'Fetch.requestPaused') { tiles.push(d.params.request.url); send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'image/png' }], body: PNG1 }); }
   };
+  const tiles = [];
   const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pend.set(i, d => d.error ? rej(new Error(method + ' ' + JSON.stringify(d.error))) : res(d.result)); ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async expr => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails)); return r.result.value; };
   const waitFor = async (expr, ms = 15000) => { const t = Date.now(); let last; while (Date.now() - t < ms) { try { if (await ev(expr)) return true; } catch (e) { last = e; } await sleep(100); } throw new Error('délai dépassé : ' + expr + (last ? ' ' + last.message : '')); };
@@ -72,7 +78,7 @@ async function openTab(width = 1366, height = 768) {
     await sleep(150);
   };
   const goto = async url => { errs.length = 0; await send('Page.navigate', { url }); await sleep(300); };
-  return { ev, send, waitFor, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
+  return { tiles, ev, send, waitFor, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
 }
 
 const sector = path.join(TOPO_DIR, 'sites/demo/sectors/01-mur-echauffement.yaml');
@@ -400,6 +406,37 @@ try {
   await P.click('.cardwrap[data-slug="mur-echauffement"] a.f-trace');
   await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1200);
   ok('« Tracer » : le secteur s\'ouvre sur la voie 7', await P.ev(`!!selRoute() && selRoute().num==='7' && !document.querySelector('#detailview').hidden`));
+  // Carte « Choisir sur la carte… » (page du site) : tuiles OpenStreetMap seulement à l'ouverture, centrée sur la position du
+  // site (repère gris), clic = repère, « Utiliser ce point » remplit le parking, enregistré dans site.yaml ; Échap annule.
+  await P.send('Fetch.enable', { patterns: [{ urlPattern: 'https://tile.openstreetmap.org/*' }] });
+  await P.goto(BASE + '/edit/site/demo/_infos');
+  await P.waitFor(`!!document.querySelector('#map-parking')`); await sleep(600);
+  ok('carte : aucune tuile avant l\'ouverture', P.tiles.length === 0, String(P.tiles.length));
+  await P.click('#more-site-more summary'); await sleep(200); // « Position, accès, panorama… » (replié)
+  await P.click('#map-parking');
+  await P.waitFor(`!!document.querySelector('#gmap .gm-tile')`); await sleep(400);
+  ok('carte : tuiles d\'OpenStreetMap au zoom 14, repère gris de la position du site', P.tiles.length > 0 && P.tiles.every(u => /^https:\/\/tile\.openstreetmap\.org\/14\/\d+\/\d+\.png$/.test(u)) &&
+    await P.ev(`document.querySelectorAll('#gmap .gm-near').length===1 && !document.querySelector('#gmap .gm-pick')`), P.tiles.slice(0, 2).join(' '));
+  ok('carte : « Utiliser ce point » inactif sans repère', await P.ev(`[...document.querySelectorAll('.dlgactions .btn')].pop().disabled`));
+  const [mx, my] = await P.center('#gmap');
+  await P.clickAt(mx + 40, my - 30); await sleep(200);
+  const picked = await P.ev(`document.querySelector('.gm-status').textContent`);
+  ok('carte : clic = repère rouge, au nord-est de la position du site', await P.ev(`!!document.querySelector('#gmap .gm-pick')`) && /Point choisi : 45\.00\d*, 5\.00\d*/.test(picked), picked);
+  const pt = picked.replace('Point choisi : ', '');
+  const [plat, plon] = pt.split(', ').map(Number);
+  ok('carte : point au nord-est (lat > 45, lon > 5)', plat > 45 && plon > 5, pt);
+  await P.press('+', 0, 'Equal'); await sleep(200);
+  ok('carte : + au clavier zoome (tuiles au zoom 15)', P.tiles.some(u => u.includes('/15/')));
+  await P.click('.dlgactions .btn.primary'); await sleep(300);
+  ok('carte : le champ Parking reçoit le point', await P.ev(`document.querySelector('input[aria-label="Parking"]').value`) === pt, await P.ev(`document.querySelector('input[aria-label="Parking"]').value`));
+  await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await sleep(1200);
+  const siteY = fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8');
+  ok('carte : parking enregistré dans site.yaml', new RegExp('parking:[\\s\\S]*lat: ' + plat).test(siteY), siteY.split('\n').filter(l => /parking|lat|lon/.test(l)).join(' | '));
+  await P.click('#map-foot'); await P.waitFor(`!!document.querySelector('#gmap')`); await sleep(300);
+  ok('carte du pied : repères gris du site et du parking', await P.ev(`document.querySelectorAll('#gmap .gm-near').length===2`));
+  await P.press('Escape', 0, 'Escape'); await sleep(200);
+  ok('carte : Échap ferme sans rien changer', await P.ev(`!document.querySelector('#gmap') && document.querySelector('input[aria-label="Pied de la falaise"]').value===''`));
+  await P.send('Fetch.disable');
   // téléphone : le nom du secteur du fil d'Ariane reste lisible, sans débordement horizontal
   await P.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
