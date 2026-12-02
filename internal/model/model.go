@@ -445,6 +445,9 @@ type Route struct {
 	Length      int      `yaml:"length,omitempty"`
 	Pitches     []Pitch  `yaml:"pitches,omitempty"`
 	Line        *Line    `yaml:"line,omitempty"`
+	// Lines : tracés de la voie sur d'autres photos du secteur (un au plus par photo, jamais
+	// celle de Line), pour une voie visible sur plusieurs photos. Voir AllLines et RoutesOnPhoto.
+	Lines []*Line `yaml:"lines,omitempty"`
 
 	Parsed grade.Grade `yaml:"-"`
 	// GradeAuto, LengthAuto : valeurs calculées à partir des longueurs (cotation

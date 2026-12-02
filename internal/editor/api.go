@@ -77,6 +77,9 @@ type routeJSON struct {
 	Color   string      `json:"color"`
 	Text    string      `json:"text"`
 	Line    *lineJSON   `json:"line"`
+	// Lines : tracés sur les autres photos (voir model.Route.Lines). La lecture renvoie
+	// toujours une liste ; à l'enregistrement, absent (ou null) = inchangés, [] = retirés.
+	Lines *[]lineJSON `json:"lines"`
 }
 
 // pitchJSON est une longueur d'une grande voie ; Band, Color et Text (lecture
@@ -273,7 +276,7 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		for _, x := range st.Sectors {
 			e := sec{Site: st.Slug, Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Photos: len(x.Photos), Warn: render.SectorHasWarning(st, x)}
 			for _, rt := range x.Routes {
-				if rt.Line != nil && len(rt.Line.Points) >= 2 {
+				if rt.Drawn() {
 					e.Drawn++
 				} else if e.FirstUntraced == "" {
 					e.FirstUntraced = rt.Num
@@ -435,9 +438,15 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 				Band: pg.Band, Color: pg.Color, Text: pg.Text, Rank: pg.Rank})
 		}
 		if l := r.Line; l != nil {
-			rj.Line = &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, GradePos: l.GradePos,
-				Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
+			rj.Line = lineToJSON(l)
 		}
+		lines := []lineJSON{}
+		for _, l := range r.Lines {
+			if l != nil {
+				lines = append(lines, *lineToJSON(l))
+			}
+		}
+		rj.Lines = &lines
 		v.Routes = append(v.Routes, rj)
 	}
 	base := t.SiteWhere(site, filepath.Base(sec.Path))
@@ -786,65 +795,36 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 			re.PitchList = &list
 		}
 		if rj.Line != nil {
-			if rj.Line.Photo != "" && !photoIDs[rj.Line.Photo] {
-				return edit, badReqf("voie %q : photo %q inconnue ou retirée (retirez d'abord son tracé)", rj.Num, rj.Line.Photo)
+			l, err := lineFromJSON(rj.Num, rj.Line, photoIDs)
+			if err != nil {
+				return edit, err
 			}
-			l := &model.Line{Photo: rj.Line.Photo}
-			if f := rj.Line.From; f != nil {
-				if f.Route == "" || len(f.Route) > 64 || f.Belay < 1 || f.Belay > model.MaxPitches {
-					return edit, badReqf("voie %q : départ commun invalide (voie de référence et relais ≥ 1 attendus)", rj.Num)
-				}
-				if f.Route == rj.Num {
-					return edit, badReqf("voie %q : une voie ne peut pas partir de son propre relais", rj.Num)
-				}
-				l.From = &model.From{Route: f.Route, Belay: f.Belay}
-			}
-			for _, p := range rj.Line.Points {
-				l.Points = append(l.Points, [2]float64{clamp(p[0]), clamp(p[1])})
-			}
-			if len(rj.Line.Belays) > len(rj.Line.Points) {
-				return edit, badReqf("voie %q : trop de relais", rj.Num)
-			}
-			for _, b := range rj.Line.Belays {
-				if b.At < 0 || b.At >= len(rj.Line.Points) {
-					return edit, badReqf("voie %q : relais %d hors des points", rj.Num, b.At)
-				}
-				if b.Type != "" && !belay.Valid(b.Type) {
-					return edit, badReqf("voie %q : type de relais %q inconnu", rj.Num, b.Type)
-				}
-			}
-			if rj.Line.Top != "" && !belay.Valid(rj.Line.Top) {
-				return edit, badReqf("voie %q : type de relais final %q inconnu", rj.Num, rj.Line.Top)
-			}
-			l.Belays, l.Top = rj.Line.Belays, rj.Line.Top
-			if rj.Line.Nodes != nil {
-				if len(rj.Line.Nodes) > len(rj.Line.Points) {
-					return edit, badReqf("voie %q : trop de nœuds", rj.Num)
-				}
-				for _, is := range model.CheckNodes(rj.Line.Nodes, len(rj.Line.Points), 0) {
-					if !is.Warning {
-						return edit, badReqf("voie %q : %s", rj.Num, is.Msg)
-					}
-				}
-				l.Nodes = rj.Line.Nodes
-			}
-			if rj.Line.Label != nil {
-				l.Label = &[2]float64{clamp(rj.Line.Label[0]), clamp(rj.Line.Label[1])}
-			}
-			if rj.Line.GradePos != nil {
-				l.GradePos = &[2]float64{clamp(rj.Line.GradePos[0]), clamp(rj.Line.GradePos[1])}
-			}
-			if !model.ValidNameSide(rj.Line.NameSide) {
-				return edit, badReqf("voie %q : name_side %q inconnu (left|right|on)", rj.Num, rj.Line.NameSide)
-			}
-			if at := rj.Line.NameAt; at != nil && !(*at > 0 && *at < 1) {
-				return edit, badReqf("voie %q : name_at doit être dans ]0,1[", rj.Num)
-			}
-			if sz := rj.Line.NameSize; sz != nil && !model.ValidTextScale(*sz) {
-				return edit, badReqf("voie %q : name_size doit être dans [%v, %v]", rj.Num, model.MinTextScale, model.MaxTextScale)
-			}
-			l.NameOnLine, l.NameAt, l.NameSide, l.NameSize = rj.Line.Name, rj.Line.NameAt, rj.Line.NameSide, rj.Line.NameSize
 			re.Line = l
+		}
+		if rj.Lines != nil {
+			if len(*rj.Lines) > maxExtraLines {
+				return edit, badReqf("voie %q : trop de tracés", rj.Num)
+			}
+			seen := map[string]bool{}
+			if rj.Line != nil {
+				seen[rj.Line.Photo] = true
+			}
+			for i := range *rj.Lines {
+				lj := &(*rj.Lines)[i]
+				if lj.Photo == "" {
+					return edit, badReqf("voie %q : tracé %d des autres photos sans photo", rj.Num, i+1)
+				}
+				if seen[lj.Photo] {
+					return edit, badReqf("voie %q : deux tracés sur la photo %q", rj.Num, lj.Photo)
+				}
+				seen[lj.Photo] = true
+				l, err := lineFromJSON(rj.Num, lj, photoIDs)
+				if err != nil {
+					return edit, err
+				}
+				re.Lines = append(re.Lines, l)
+			}
+			re.LinesSet = true
 		}
 		edit.Routes = append(edit.Routes, re)
 	}
@@ -1375,4 +1355,76 @@ func (s *scope) handleGrade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, gradeInfo(t, th, r.URL.Query().Get("g")))
+}
+
+// maxExtraLines : plafond des tracés d'une voie sur les autres photos.
+const maxExtraLines = 32
+
+// lineToJSON : un tracé pour la réponse JSON.
+func lineToJSON(l *model.Line) *lineJSON {
+	return &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, GradePos: l.GradePos,
+		Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
+}
+
+// lineFromJSON vérifie un tracé reçu de la voie num et le convertit (points ramenés dans [0,1]).
+func lineFromJSON(num string, lj *lineJSON, photoIDs map[string]bool) (*model.Line, error) {
+	if lj.Photo != "" && !photoIDs[lj.Photo] {
+		return nil, badReqf("voie %q : photo %q inconnue ou retirée (retirez d'abord son tracé)", num, lj.Photo)
+	}
+	l := &model.Line{Photo: lj.Photo}
+	if f := lj.From; f != nil {
+		if f.Route == "" || len(f.Route) > 64 || f.Belay < 1 || f.Belay > model.MaxPitches {
+			return nil, badReqf("voie %q : départ commun invalide (voie de référence et relais ≥ 1 attendus)", num)
+		}
+		if f.Route == num {
+			return nil, badReqf("voie %q : une voie ne peut pas partir de son propre relais", num)
+		}
+		l.From = &model.From{Route: f.Route, Belay: f.Belay}
+	}
+	for _, p := range lj.Points {
+		l.Points = append(l.Points, [2]float64{clamp(p[0]), clamp(p[1])})
+	}
+	if len(lj.Belays) > len(lj.Points) {
+		return nil, badReqf("voie %q : trop de relais", num)
+	}
+	for _, b := range lj.Belays {
+		if b.At < 0 || b.At >= len(lj.Points) {
+			return nil, badReqf("voie %q : relais %d hors des points", num, b.At)
+		}
+		if b.Type != "" && !belay.Valid(b.Type) {
+			return nil, badReqf("voie %q : type de relais %q inconnu", num, b.Type)
+		}
+	}
+	if lj.Top != "" && !belay.Valid(lj.Top) {
+		return nil, badReqf("voie %q : type de relais final %q inconnu", num, lj.Top)
+	}
+	l.Belays, l.Top = lj.Belays, lj.Top
+	if lj.Nodes != nil {
+		if len(lj.Nodes) > len(lj.Points) {
+			return nil, badReqf("voie %q : trop de nœuds", num)
+		}
+		for _, is := range model.CheckNodes(lj.Nodes, len(lj.Points), 0) {
+			if !is.Warning {
+				return nil, badReqf("voie %q : %s", num, is.Msg)
+			}
+		}
+		l.Nodes = lj.Nodes
+	}
+	if lj.Label != nil {
+		l.Label = &[2]float64{clamp(lj.Label[0]), clamp(lj.Label[1])}
+	}
+	if lj.GradePos != nil {
+		l.GradePos = &[2]float64{clamp(lj.GradePos[0]), clamp(lj.GradePos[1])}
+	}
+	if !model.ValidNameSide(lj.NameSide) {
+		return nil, badReqf("voie %q : name_side %q inconnu (left|right|on)", num, lj.NameSide)
+	}
+	if at := lj.NameAt; at != nil && !(*at > 0 && *at < 1) {
+		return nil, badReqf("voie %q : name_at doit être dans ]0,1[", num)
+	}
+	if sz := lj.NameSize; sz != nil && !model.ValidTextScale(*sz) {
+		return nil, badReqf("voie %q : name_size doit être dans [%v, %v]", num, model.MinTextScale, model.MaxTextScale)
+	}
+	l.NameOnLine, l.NameAt, l.NameSide, l.NameSize = lj.Name, lj.NameAt, lj.NameSide, lj.NameSize
+	return l, nil
 }

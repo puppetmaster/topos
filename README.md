@@ -614,6 +614,15 @@ mon-topo/
   est trop long pour le tracé ; les cotations s'écartent pour ne pas le chevaucher. PDF et site : `overlay: full` seulement
   (révélé au survol sur le site en `badges`/`none`).
   Une photo avec `no_title: true` n'a pas de titre incrusté (PDF).
+  **Plusieurs photos** : une voie visible sur deux photos (à la jonction) a son tracé principal `line` et un tracé
+  par autre photo dans `lines` (un au plus par photo, jamais celle de `line`) ; chaque tracé a les mêmes clés que
+  `line`, `photo` obligatoire. Un départ commun s'appuie sur le tracé de la référence sur la même photo.
+  ```yaml
+  line:  { photo: gauche, points: [[0.9, 0.9], [0.9, 0.1]] }
+  lines:
+    - { photo: droite, points: [[0.1, 0.9], [0.1, 0.1]] }
+  ```
+  `topo check` refuse une photo inconnue ou deux tracés sur la même photo.
 - `overlay` (par photo) : ce que le PDF et le site dessinent sur une photo qui porte déjà des tracés peints.
   `full` (défaut) : tout ; `badges` : seulement les pastilles numérotées ; `none` : rien.
   ```yaml

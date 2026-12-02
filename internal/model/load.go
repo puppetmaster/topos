@@ -431,7 +431,7 @@ func loadSectorData(topoDir, path string, data []byte, sys grade.System, scope s
 			r.Parsed, _ = sys.Parse(r.EffGrade())
 		}
 	}
-	AlignFrom(s.Routes) // départs communs : premier point recollé sur le relais de la référence
+	AlignFromAll(s.Routes) // départs communs : premier point recollé sur le relais de la référence (photo par photo)
 	return s, nil
 }
 
