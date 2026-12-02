@@ -2,8 +2,10 @@ package pdf_test
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +45,15 @@ func photosElements(t *testing.T, head, sideG, sideD string) map[string][]pdf.El
 	sec := strings.Replace(photosSector, "%s", head, 1)
 	sec = strings.Replace(sec, "%s", sideG, 1)
 	sec = strings.Replace(sec, "%s", sideD, 1)
+	return sectorElements(t, sec)
+}
+
+// sectorElements rend le secteur « mur » seul et renvoie ses repères, par nature puis identifiant.
+func sectorElements(t *testing.T, sec string) map[string][]pdf.Element {
+	t.Helper()
+	if _, err := exec.LookPath("typst"); err != nil {
+		t.Skip("typst absent")
+	}
 	dir := writeSites(t, map[string]string{
 		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\n", "sites/a/images/p.jpg": "",
 		"sites/a/sectors/01-mur.yaml": sec,
@@ -158,5 +169,68 @@ func TestPhotoAbove(t *testing.T) {
 	p, l := els["photo:g"], els["list:mur"]
 	if len(p) != 1 || len(l) == 0 || l[0].Page != p[0].Page || p[0].Y+p[0].H > l[0].Y+0.5 {
 		t.Errorf("photo %+v, liste %+v", p, l)
+	}
+}
+
+// manyRoutes : une photo et n voies (liste trop longue pour tenir à côté de la photo ou sous elle).
+func manyRoutes(n int, head, side string) string {
+	var b strings.Builder
+	b.WriteString("name: Mur\n" + head + "\nphotos:\n  - { id: g, file: ../images/p.jpg" + side + " }\nroutes:\n")
+	for i := 1; i <= n; i++ {
+		x := 0.05 + 0.9*float64(i)/float64(n+1)
+		fmt.Fprintf(&b, "  - { num: \"%d\", name: Voie numéro %d, grade: 6a, description: Une description assez longue pour prendre deux lignes dans la liste des voies du secteur., line: { photo: g, points: [[%.3f, 0.9], [%.3f, 0.1]] } }\n", i, i, x, x)
+	}
+	return b.String()
+}
+
+// Liste trop longue : un choix explicite (photo à gauche, à droite, dessus) est respecté, la liste continuant sur
+// la page suivante ; « Auto » garde « Deux pages » (photo seule, liste sur la page suivante).
+func TestLongListExplicitLayout(t *testing.T) {
+	routePages := func(els map[string][]pdf.Element, n int) (first, last int) {
+		first, last = 99, 0
+		for i := 1; i <= n; i++ {
+			for _, e := range els["route:"+strconv.Itoa(i)] {
+				first, last = min(first, e.Page), max(last, e.Page)
+			}
+		}
+		return first, last
+	}
+	const n = 30
+	for _, tc := range []struct{ name, head, side string }{
+		{"gauche", "", ", pdf_side: left"}, {"droite", "", ", pdf_side: right"}, {"dessus", "pdf_layout: above", ""},
+	} {
+		els := sectorElements(t, manyRoutes(n, tc.head, tc.side))
+		p := els["photo:g"]
+		first, last := routePages(els, n)
+		if len(p) != 1 || first != p[0].Page || last <= first || len(els["layout:above"])+len(els["layout:left"])+len(els["layout:right"]) != 0 {
+			t.Fatalf("%s : photo %v, voies pages %d à %d, repères %v", tc.name, pages(p), first, last, els)
+		}
+		var l *pdf.Element
+		for i, e := range els["list:mur"] {
+			if e.Page == p[0].Page {
+				l = &els["list:mur"][i]
+			}
+		}
+		if l == nil {
+			t.Fatalf("%s : pas de liste sur la page de la photo", tc.name)
+		}
+		switch tc.name {
+		case "gauche":
+			if p[0].X >= l.X {
+				t.Errorf("gauche : photo x=%v, liste x=%v", p[0].X, l.X)
+			}
+		case "droite":
+			if p[0].X <= l.X {
+				t.Errorf("droite : photo x=%v, liste x=%v", p[0].X, l.X)
+			}
+		case "dessus":
+			if p[0].Y+p[0].H > l.Y+0.5 {
+				t.Errorf("dessus : photo %+v, liste %+v", p[0], *l)
+			}
+		}
+	}
+	els := sectorElements(t, manyRoutes(n, "", ""))
+	if first, _ := routePages(els, n); len(els["photo:g"]) != 1 || first <= els["photo:g"][0].Page {
+		t.Errorf("auto : photo %v, première voie page %d", pages(els["photo:g"]), first)
 	}
 }

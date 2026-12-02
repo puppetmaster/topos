@@ -64,6 +64,14 @@ async function pdfThumbLoad() {
   syncIllMoved(); // « ne tient pas avec la liste » sous chaque illustration déplacée
 }
 
+// disposition voulue que la mise en page n'a pas pu suivre (repère « layout » du gabarit) : une ligne
+const PDF_LAYOUT_TXT = { above: 'Photo dessus', left: 'Photo à gauche', right: 'Photo à droite' };
+function pdfLayoutNotes(list) {
+  return (list || []).map(e => h('div', { class: 'banner warn pthwarn pthlayout', role: 'status' },
+    h('p', null, '« ' + (PDF_LAYOUT_TXT[e.want] || e.want) + ' » ne tient pas : la photo y serait trop petite. ' +
+      (e.got === 'above' ? 'Elle est au-dessus de la liste.' : 'Elle est seule sur sa page, la liste sur la suivante.'))));
+}
+
 // illustrations déplacées faute de place (repères « displaced » du gabarit) : une ligne chacune
 function pdfMovedNotes(list) {
   const ok = (list || []).filter(e => S.illustrations[+e.id]);
@@ -85,7 +93,7 @@ function renderPdfThumb() {
       title: 'Voir les pages du PDF de ce secteur et y ajuster la mise en page à la souris (illustrations, sauts de page)' },
     pages.length ? h('span', { class: 'pthpages' }, ...pages.map((p, i) => h('img', { src: p.url, alt: 'Page ' + (i + 1) + ' du PDF', width: p.w, height: p.h, draggable: false })), more) : null,
     h('span', { class: 'pthlabel' }, label)),
-    ...pdfMovedNotes(d && d.displaced));
+    ...pdfLayoutNotes(d && !PT.busy && d.layout), ...pdfMovedNotes(d && d.displaced));
 }
 
 // sel : rang de l'illustration à choisir à l'ouverture (bouton « Placer dans l'aperçu » du panneau Illustrations)
@@ -99,6 +107,7 @@ async function pdfBlocksDialog(sel) {
   const pagesBox = h('div', { class: 'pbpages' });
   const tray = h('div', { class: 'pbtray', hidden: true });
   const moved = h('div', { class: 'banner warn pbmoved', role: 'status', hidden: true });
+  const layoutNote = h('div', { class: 'pblayoutnote' });
   // photos dans le PDF (pdf_photos, pdf_side) : mêmes réglages que le groupe PDF de l'onglet Secteur
   const photoRow = h('div', { class: 'pbphotos' });
   const renderPhotoRow = () => photoRow.replaceChildren(...pdfLayoutControls(mut => commit(mut), 'pb-', false));
@@ -116,7 +125,7 @@ async function pdfBlocksDialog(sel) {
   const body = h('div', { class: 'pbbody' },
     h('p', { class: 'note' }, 'Secteur enregistré, rendu seul. Les cadres pointillés sont les blocs de la mise en page ; chaque réglage est enregistré puis l\'aperçu est recalculé.'),
     help, h('p', { class: 'pblegend' }, ...PDFB_LEGEND.map(k => h('span', { class: 'pbkey' }, h('i', { class: 'pbsw pb-' + k }), PDFB_KINDS[k]))),
-    photoRow, top, moved, pagesBox, tray);
+    photoRow, layoutNote, top, moved, pagesBox, tray);
   const close = () => {
     M.closed = true; M.token++;
     if (M.drag) endDrag();
@@ -240,6 +249,7 @@ async function pdfBlocksDialog(sel) {
 
   /** Illustrations du fil parties en page d'illustrations, faute de place (repères « displaced » du gabarit) : dites, jamais tues. */
   function renderMoved() {
+    layoutNote.replaceChildren(...pdfLayoutNotes(M.d.layout));
     const list = (M.d.displaced || []).filter(e => ills()[+e.id]);
     moved.hidden = !list.length;
     for (const f of pagesBox.querySelectorAll('.pbill')) f.classList.toggle('moved', list.some(e => +e.id === +f.dataset.ill));
@@ -252,7 +262,7 @@ async function pdfBlocksDialog(sel) {
         return h('li', null, h('button', { class: 'btn sm f-pb-moved', type: 'button', 'data-ill': i, title: 'Choisir cette illustration', onclick: () => selectIll(i) }, 'Illustration ' + (i + 1)),
           ' : voulue ' + pdfbWantTxt(e.want, ills()[i]) + ', posée ' + (PDFB_GOT_TXT[e.got] || e.got) + '.');
       })),
-      h('p', { class: 'note' }, 'Pour la ramener avec la liste : réduisez sa largeur, choisissez « une page chacune » pour la mise en page du secteur, ou ajoutez un saut de page dans la liste.'));
+      h('p', { class: 'note' }, 'Pour la ramener avec la liste : réduisez sa largeur, choisissez « Deux pages » pour la disposition, ou ajoutez un saut de page dans la liste.'));
   }
 
   function pageFigure(d, i) {

@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- PDF : une disposition choisie (« Photo dessus », « Photo à gauche », « Photo à droite ») était ignorée en silence
+  quand la liste des voies était trop longue pour tenir sur la page de la photo (le secteur passait en « Deux
+  pages »). Elle est maintenant respectée : la liste commence à côté de la photo (ou dessous) et continue sur une page
+  « (suite) ». Si la photo devait y être trop petite, l'aperçu de l'éditeur dit que la disposition ne tient pas.
+
 ### Modifié
 - Éditeur, groupe PDF de l'onglet Secteur : la mise en page se choisit en vignettes qui montrent la page (« Auto »,
   « Photo dessus », « Photo à gauche », « Photo à droite », « Deux pages », et pour plusieurs photos « Photo 1 et la

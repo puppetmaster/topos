@@ -27,6 +27,9 @@ import (
 // du secteur, à partir de 0). Site : slug du site, vide avec un seul site dans le document
 // (un aperçu de secteur : le site est celui de la demande).
 //
+// Kind layout : la disposition voulue (ID et Want : above | left | right) que la mise en page n'a
+// pas pu suivre, la photo y étant trop petite ; Got : celle qu'elle a prise (above | split). Sans cadre.
+//
 // Kind displaced : une illustration du fil (place auto, ID = son rang) qui n'a pas trouvé
 // place avec la liste ; sans cadre (X, Y, W, H nuls, Page : celle de la fin du secteur).
 // Want : emplacement voulu (list : avec la liste ; route : après sa voie) ; Got : emplacement
