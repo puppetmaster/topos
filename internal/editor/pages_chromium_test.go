@@ -67,6 +67,9 @@ func TestEditorPagesChromium(t *testing.T) {
 	defer ccancel()
 	cmd := exec.CommandContext(cctx, node, filepath.Join("testdata", "pages_chromium.mjs"))
 	cmd.Env = append(os.Environ(), "BASE=http://"+addr, "CHROMIUM="+chromium, "TOPO_DIR="+demo, "WORK="+filepath.Join(work, "chromium"))
+	if _, err := exec.LookPath("typst"); err == nil {
+		cmd.Env = append(cmd.Env, "TYPST=1") // aperçu PDF d'une page de site, rendu par Typst
+	}
 	out, err := cmd.CombinedOutput()
 	t.Logf("%s", out)
 	if err != nil {

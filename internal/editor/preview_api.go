@@ -68,7 +68,7 @@ type previewState struct {
 // d'un secteur, Topo celle de la page Topo, Theme celle de la page Apparence ; tous
 // sont facultatifs (un absent = l'état enregistré).
 type previewRequest struct {
-	Scope  string                `json:"scope"` // front | sample | sector:<slug> | sector:<site>/<slug>
+	Scope  string                `json:"scope"` // front | sample | sector:<slug> | sector:<site>/<slug> | page:<site>/<page>
 	PPI    int                   `json:"ppi"`
 	Sector *saveRequest          `json:"sector"`
 	Topo   *topoSaveRequest      `json:"topo"`
@@ -76,6 +76,12 @@ type previewRequest struct {
 	// Site : brouillon de la page d'un site (même forme que son enregistrement, plus
 	// l'identifiant du site) ; périmètre front ou sample.
 	Site *previewSite `json:"site"`
+	// Page : texte en cours d'une page libre (périmètre page:<site>/<page>), non enregistré.
+	Page *previewPage `json:"page"`
+}
+
+type previewPage struct {
+	Text string `json:"text"`
 }
 
 type previewSite struct {
@@ -129,6 +135,10 @@ func (s *scope) handlePreview(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "un brouillon de secteur exige le périmètre sector:<slug>")
 		return
 	}
+	if req.Page != nil && kind != pdf.ScopePage {
+		apiError(w, 400, "un brouillon de page exige le périmètre page:<site>/<page>")
+		return
+	}
 	ppi := req.PPI
 	if ppi == 0 {
 		ppi = defaultPreviewPPI
@@ -166,7 +176,8 @@ func (s *scope) handlePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = th.Close() }()
-	if issues := previewIssues(t); len(issues) > 0 {
+	// une page libre seule ne montre aucun secteur : leurs erreurs ne l'empêchent pas
+	if issues := previewIssues(t); len(issues) > 0 && kind != pdf.ScopePage {
 		apiError(w, 400, "brouillon invalide : %s", issues[0])
 		return
 	}
@@ -337,6 +348,27 @@ func (s *scope) previewModel(req *previewRequest, kind, slug string) (*model.Top
 	} else if kind == pdf.ScopeSector {
 		if _, _, err := s.sectorPath(saved, site, secSlug); err != nil {
 			return nil, nil, err
+		}
+	}
+	if kind == pdf.ScopePage {
+		st := saved.Site(site)
+		if st == nil {
+			return nil, nil, errNotFound
+		}
+		var pg *model.SitePage
+		for i := range st.Pages {
+			if st.Pages[i].Slug == secSlug {
+				pg = &st.Pages[i]
+			}
+		}
+		if pg == nil {
+			return nil, nil, errNotFound
+		}
+		if req.Page != nil {
+			if len(req.Page.Text) > model.MaxPageBytes {
+				return nil, nil, badReqf("texte trop long (%d Ko au plus)", model.MaxPageBytes>>10)
+			}
+			d.Pages = map[string]string{pg.Abs: req.Page.Text}
 		}
 	}
 	if s.v.provisional != "" {

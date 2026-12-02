@@ -10,7 +10,8 @@
 //    annulation, point seul + Échap sans voie fantôme ;
 // 5. saisie rapide dans la liste : nom, Entrée (voie suivante, nouvelle voie), annulation.
 // 6. « Choisir sur la carte… » (page du site) : tuiles interceptées (aucun accès réseau), repère, parking enregistré.
-// 7. page libre d'un site : Ctrl+S, conflit (fichier modifié ailleurs) signalé, jamais de texte perdu à la fermeture.
+// 7. onglet « Pages » d'un site : pleine largeur, enregistrement automatique, Ctrl+S, conflit sans perte de texte,
+//    changement de page, ordre, plein écran, aperçu PDF de la page seule, suppression.
 // 8. site en construction : case de la fiche du site (draft dans site.yaml).
 // Sortie : une ligne OK/ECHEC par vérification, puis (SHOW_YAML=1) le YAML final, pour comparer deux versions du code.
 import fs from 'node:fs';
@@ -439,32 +440,61 @@ try {
   await P.press('Escape', 0, 'Escape'); await sleep(200);
   ok('carte : Échap ferme sans rien changer', await P.ev(`!document.querySelector('#gmap') && document.querySelector('input[aria-label="Pied de la falaise"]').value===''`));
   await P.send('Fetch.disable');
-  // Page libre d'un site : conflit (fichier modifié ailleurs) sans perte de texte, Ctrl+S
+  // Onglet « Pages » d'un site : liste, page en pleine largeur, enregistrement automatique et Ctrl+S, conflit sans perte
+  // de texte, aperçu PDF de la page seule, deuxième page, ordre, suppression
   const pg = await P.ev(`jsonPost('/api/site/demo/pages', { title: 'Histoire' }).then(r => r.slug)`);
   await P.goto(BASE + '/edit/site/demo/_infos');
-  await P.waitFor(`[...document.querySelectorAll('.pg-list button')].some(b => b.textContent === 'Écrire…')`); await sleep(300);
-  await P.ev(`[...document.querySelectorAll('.pg-list button')].find(b => b.textContent === 'Écrire…').click()`);
-  await P.waitFor(`!!document.querySelector('.pageed .pageedit')`); await sleep(300);
+  await P.waitFor(`!!document.querySelector('#open-pages')`); await sleep(300);
+  ok('fiche du site : lien vers l\'onglet Pages, page listée', await P.ev(`document.querySelector('.pg-sum a')?.textContent === 'Histoire' && !!document.querySelector('.tabs a[href$="/_pages"], [role=tablist] a[href$="/_pages"], a[href$="/_pages"]')`));
+  await P.click('#open-pages');
+  await P.waitFor(`!!document.querySelector('.pg-main .docta')`); await sleep(400);
+  ok('onglet Pages : la page s\'ouvre en pleine largeur, adresse de la page', await P.ev(`location.pathname === '/edit/site/demo/_pages/${pg}' && document.querySelector('.pg-item.on a').textContent === 'Histoire' && !document.querySelector('.modal')`));
   const pageFile = path.join(TOPO_DIR, 'sites/demo/pages', pg + '.md');
-  const typeInPage = t => P.ev(`(()=>{const ta=document.querySelector('.pageedit'); ta.value += ${JSON.stringify(t)}; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-  await typeInPage('Premier jet.');
-  await P.ev(`document.querySelector('.pageedit').focus()`);
-  const prevented = await P.ev(`(()=>{const e=new KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true,cancelable:true}); document.querySelector('.pageedit').dispatchEvent(e); return e.defaultPrevented;})()`);
-  await sleep(800);
-  ok('page : Ctrl+S enregistre (sans la fenêtre du navigateur)', prevented && fs.readFileSync(pageFile, 'utf8').includes('Premier jet.'), fs.readFileSync(pageFile, 'utf8'));
+  const typeInPage = t => P.ev(`(()=>{const ta=document.querySelector('.docta'); ta.value += ${JSON.stringify(t)}; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await typeInPage('## Les débuts\n\nPremier jet.');
+  await sleep(2200);
+  ok('page : enregistrée toute seule, aperçu à jour', fs.readFileSync(pageFile, 'utf8').includes('Premier jet.') && await P.ev(`[...document.querySelectorAll('.docprev h2')].some(e => e.textContent === 'Les débuts')`), fs.readFileSync(pageFile, 'utf8'));
+  await typeInPage(' Deuxième phrase.');
+  const prevented = await P.ev(`(()=>{const e=new KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true,cancelable:true}); document.querySelector('.docta').dispatchEvent(e); return e.defaultPrevented;})()`);
+  await sleep(700);
+  ok('page : Ctrl+S enregistre tout de suite (sans la fenêtre du navigateur)', prevented && fs.readFileSync(pageFile, 'utf8').includes('Deuxième phrase.'));
+  ok('page : titres et nombre de mots', await P.ev(`/[0-9]+ mots/.test(document.querySelector('.docwords').textContent)`));
   await sleep(1100); // date de fichier distincte
   fs.appendFileSync(pageFile, '\nAjout ailleurs.\n');
   await typeInPage(' MON TEXTE');
   await sleep(2200);
   ok('page : conflit signalé par un bandeau', await P.ev(`!document.querySelector('.pageconflict').hidden && !!document.querySelector('#page-keep-mine')`));
-  await P.ev(`document.querySelector('.pageed .dlgactions .btn').click()`); await sleep(300);
-  ok('page : « Fermer » demande avant de perdre le texte', await P.ev(`!!document.querySelector('.modal.dlg:not(.pageed)') && !!document.querySelector('.pageed')`));
-  await P.ev(`[...document.querySelectorAll('.modal.dlg:not(.pageed) .btn')].find(b => b.textContent === 'Annuler').click()`); await sleep(200);
-  ok('page : Annuler garde la fenêtre et le texte', await P.ev(`!!document.querySelector('.pageed') && document.querySelector('.pageedit').value.includes('MON TEXTE')`));
+  // changer de page pendant le conflit : demande avant de perdre le texte
+  const pg2 = await P.ev(`jsonPost('/api/site/demo/pages', { title: 'Conseils' }).then(r => r.slug)`);
   await P.ev(`document.querySelector('#page-keep-mine').click()`); await sleep(800);
-  ok('page : « Garder ma version » enregistre et retire le bandeau', fs.readFileSync(pageFile, 'utf8').includes('MON TEXTE') && await P.ev(`document.querySelector('.pageconflict').hidden`), fs.readFileSync(pageFile, 'utf8'));
-  await P.ev(`document.querySelector('.pageed .dlgactions .btn').click()`); await sleep(400);
-  ok('page : « Fermer » une fois enregistrée ferme sans question', await P.ev(`!document.querySelector('.pageed') && !document.querySelector('.modal.dlg')`));
+  ok('page : « Garder ma version » enregistre et retire le bandeau', fs.readFileSync(pageFile, 'utf8').includes('MON TEXTE') && await P.ev(`document.querySelector('.pageconflict').hidden`));
+  await P.goto(BASE + '/edit/site/demo/_pages/' + pg2);
+  await P.waitFor(`!!document.querySelector('.pg-main .docta')`); await sleep(400);
+  ok('adresse directe d\'une page : elle s\'ouvre, deux pages listées', await P.ev(`document.querySelector('.pg-title-in').value === 'Conseils' && document.querySelectorAll('.pg-item').length === 2`));
+  await P.ev(`(()=>{const i=document.querySelector('.pg-title-in'); i.value='Conseils aux grimpeurs'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await typeInPage('Grimpez prudemment.');
+  await P.ev(`[...document.querySelectorAll('.pg-item a')].find(a => a.textContent === 'Histoire').click()`);
+  await P.waitFor(`document.querySelector('.pg-title-in').value === 'Histoire'`); await sleep(400);
+  ok('changer de page enregistre la précédente (titre compris)', /Conseils aux grimpeurs/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')) &&
+    fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/pages', pg2 + '.md'), 'utf8').includes('Grimpez prudemment.') && await P.ev(`[...document.querySelectorAll('.pg-item a')].some(a => a.textContent === 'Conseils aux grimpeurs')`));
+  // ordre : poignée au clavier (flèche haut sur la seconde page)
+  await P.ev(`document.querySelectorAll('.pg-item .draghandle')[1].focus()`); await P.press('ArrowUp', 0, 'ArrowUp'); await sleep(800);
+  ok('ordre des pages : la seconde passe en tête (site.yaml)', /pages:\s*\n\s*- title: Conseils aux grimpeurs/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')), fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8').split('pages:')[1] || '');
+  await P.click('.doctools button[aria-pressed]'); await sleep(200);
+  ok('plein écran, puis Échap en sort', await P.ev(`document.querySelector('.doced').classList.contains('docfs')`) &&
+    await (async () => { await P.ev(`document.querySelector('.docta').focus()`); await P.press('Escape', 0, 'Escape'); await sleep(200); return P.ev(`!document.querySelector('.doced').classList.contains('docfs')`); })());
+  if (process.env.TYPST) {
+    await P.ev(`if (!PV.isOpen()) PV.toggle()`);
+    await P.waitFor(`document.querySelectorAll('.pvpages img').length > 0 || !document.querySelector('.pverr').hidden`, 90000).catch(() => {});
+    ok('aperçu PDF : la page seule', await P.ev(`document.querySelectorAll('.pvpages img').length > 0 && document.querySelector('.pverr').hidden`), await P.ev(`document.querySelector('.pverr').textContent`));
+    await P.ev(`if (PV.isOpen()) PV.toggle()`);
+  }
+  await P.ev(`[...document.querySelectorAll('.pg-item')].find(li => li.querySelector('a').textContent === 'Histoire').querySelector('.kebab, button[aria-haspopup]').click()`); await sleep(200);
+  await P.ev(`[...document.querySelectorAll('.menu button, .menu [role=menuitem]')].find(b => /Supprimer/.test(b.textContent)).click()`); await sleep(300);
+  await P.ev(`[...document.querySelectorAll('.modal.dlg .btn')].find(b => b.textContent === 'Supprimer').click()`); await sleep(800);
+  ok('supprimer une page : retirée de la liste et de site.yaml', await P.ev(`document.querySelectorAll('.pg-item').length === 1`) && !/title: Histoire/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')));
+  await P.goto(BASE + '/edit/site/demo/_infos');
+  await P.waitFor(`!!document.querySelector('#site-draft')`); await sleep(400);
   // Site en construction : la case de la fiche écrit draft: true dans site.yaml, la décocher retire la clé
   const siteYaml = () => fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8');
   const saveSite = async () => { await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await sleep(1200); };

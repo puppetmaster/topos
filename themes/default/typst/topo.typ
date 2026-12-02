@@ -60,7 +60,7 @@
 // pages du ou des secteurs fournis, sans numérotation).
 #let scope = data.at("scope", default: "")
 #let show-front = scope in ("", "front")
-#let show-sectors = scope != "front"
+#let show-sectors = scope not in ("front", "page")
 #let show-index = scope == ""
 // Topo à plusieurs sites : data.sites est présent (absent avec un seul site, le
 // document est alors celui d'avant les sites).
@@ -609,7 +609,7 @@
 
 
 // Crédits et table des secteurs.
-#let maxc = calc.max(..data.sectors.map(s => calc.max(..s.histogram.map(b => b.count))))
+#let maxc = calc.max(1, ..data.sectors.map(s => calc.max(0, ..s.histogram.map(b => b.count)))) // 1 au moins : aperçu d'une page seule (aucun secteur)
 // Ligne de la table des secteurs : nom (lien et page), nombre de voies, histogramme.
 #let sector-row(sec, s: 1.0, pad: 4.5mm) = block(breakable: false, above: 0pt, below: 0pt, inset: (bottom: pad * s), grid(columns: (1fr, auto, auto), column-gutter: 3mm, align: (left + horizon, right + horizon, right + bottom),
   {
@@ -1448,6 +1448,9 @@
     for sec in data.sectors { sector-pages(sec) }
   }
 }
+
+// une page libre seule (aperçu de l'éditeur de pages)
+#if scope == "page" { site-pages(data.at("pages", default: ())) }
 
 // ---- index alphabétique -------------------------------------------------
 #if show-index { pagebreak(weak: true) }

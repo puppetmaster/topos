@@ -174,6 +174,7 @@ const PV = (function () {
     sector: 'Pages de ce secteur seul (brouillon non enregistré), sans numérotation.',
     front: 'Aperçu des premières pages seulement : couverture, présentation, crédits et table des sites (brouillon non enregistré). Le PDF complet est le bouton « PDF complet ».',
     sample: 'Un secteur du topo avec les valeurs en cours (brouillon non enregistré).',
+    page: 'Cette page seule, telle qu\'elle sera dans le PDF (texte en cours, même non enregistré).',
   };
 
   // superposé à la page : Échap le referme (à côté de la page, Échap garde son sens habituel dans l'éditeur)

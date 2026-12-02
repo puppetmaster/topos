@@ -50,7 +50,7 @@ async function main() {
     await PAGES['topo' + tab](ts.slug);
     return;
   }
-  if (parts[0] === 'site' && parts.length >= 2 && parts.length <= 3) {
+  if (parts[0] === 'site' && parts.length >= 2 && (parts.length <= 3 || (parts.length === 4 && parts[2] === '_pages'))) {
     const sc = WS.sites.find(x => x.slug === parts[1]);
     const back = { active: 'sites', label: 'Sites', href: '/edit/sites' };
     if (!sc) { errorPage('Site introuvable', 'Aucun site « ' + parts[1] + ' » dans ce dossier.', null, back); return; }
@@ -59,6 +59,7 @@ async function main() {
     try { topo = await api('/api/topo'); } catch (e) { errorPage('Aperçu impossible', 'Le topo « ' + CTX.topo + ' » qui sert à l\'aperçu de ce site ne se charge pas : ' + e.message, null, back); return; }
     if (parts.length === 2) await PAGES.site(parts[1]);
     else if (parts[2] === '_infos') await PAGES['site-infos'](parts[1]);
+    else if (parts[2] === '_pages') await PAGES['site-pages'](parts[1], parts[3] || '');
     else if (parts[2].startsWith('_')) errorPage('Page inconnue', 'Cette adresse ne mène à aucune page de l\'éditeur.', null, back);
     else await editorPage(parts[1], parts[2]);
     return;

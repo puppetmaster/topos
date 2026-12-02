@@ -479,7 +479,7 @@ func hostsFor(listen string, extra ...string) (map[string]bool, string) {
 //	/edit                        accueil : les topos
 //	/edit/sites                  tous les sites
 //	/edit/topo/<topo>[/_infos|/_apparence]
-//	/edit/site/<site>[/_infos]   (?topo=<topo> : topo de l'aperçu)
+//	/edit/site/<site>[/_infos|/_pages[/<page>]]   (?topo=<topo> : topo de l'aperçu)
 //	/edit/site/<site>/<secteur>
 //	/edit/_topo, /edit/_theme, /edit/_site/<site>, /edit/<site>/<secteur>, /edit/<secteur>
 //	                             anciennes adresses, redirigées par la page
@@ -518,6 +518,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /edit/{a}", page)
 	mux.HandleFunc("GET /edit/{a}/{b}", page)
 	mux.HandleFunc("GET /edit/{a}/{b}/{c}", page)
+	mux.HandleFunc("GET /edit/site/{b}/_pages/{d}", page) // page libre d'un site ouverte dans l'onglet Pages
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/edit", http.StatusSeeOther) })
 
 	// espace de travail

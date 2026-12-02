@@ -183,3 +183,53 @@ func TestPDFDraftSite(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Périmètre « page:<site>/<page> » (aperçu de l'éditeur de pages) : la page seule, sans secteur ni couverture ;
+// une page introuvable ou vide est une erreur claire ; le gabarit compile sans aucun secteur.
+func TestPDFPageScope(t *testing.T) {
+	if k, sl, err := pdf.ParseScope("page:a/histoire"); err != nil || k != pdf.ScopePage || sl != "a/histoire" {
+		t.Fatalf("ParseScope : %q %q %v", k, sl, err)
+	}
+	if _, _, err := pdf.ParseScope("page:a"); err == nil {
+		t.Error("page sans site accepté")
+	}
+	dir := writeSites(t, map[string]string{
+		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\npages:\n  - { title: Histoire, file: pages/h.md }\n  - { title: Vide, file: pages/v.md }\n",
+		"sites/a/pages/h.md": "Du texte.\n", "sites/a/pages/v.md": "", "sites/a/images/p.jpg": "", "sites/a/sectors/01-x.yaml": pdfSectorFor("X", "Aigle"),
+	})
+	topo, err := model.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, err := theme.Load(topo.Dir, topo.Theme, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = th.Close() }()
+	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+	defer func() { _ = cache.Close() }()
+	rc := &render.Context{Topo: topo, Theme: th, OutDir: filepath.Join(t.TempDir(), "d"), Cache: cache, Logf: func(string, ...any) {}, TypstTimeout: 60 * time.Second, PreviewPPI: 10, PDFScope: "page:a/h"}
+	d, err := pdf.BuildData(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Pages) != 1 || d.Pages[0].Title != "Histoire" || len(d.Sectors) != 0 || len(d.Index) != 0 {
+		t.Errorf("page seule : %d page(s), %d secteur(s), %d entrée(s) d'index", len(d.Pages), len(d.Sectors), len(d.Index))
+	}
+	for _, sc := range []string{"page:a/v", "page:a/nope"} {
+		rc.PDFScope = sc
+		if _, err := pdf.BuildData(rc); err == nil {
+			t.Errorf("%s : erreur attendue", sc)
+		}
+	}
+	if _, err := exec.LookPath("typst"); err != nil {
+		return
+	}
+	rc.PDFScope, rc.OutDir = "page:a/h", filepath.Join(t.TempDir(), "pdf")
+	if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
+		t.Fatal(err)
+	}
+	if pngs, _ := filepath.Glob(filepath.Join(rc.OutDir, "p-*.png")); len(pngs) != 1 {
+		t.Errorf("%d page(s) rendue(s), attendu 1", len(pngs))
+	}
+}
