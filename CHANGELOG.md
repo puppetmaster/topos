@@ -18,6 +18,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   « (suite) ». Si la photo devait y être trop petite, l'aperçu de l'éditeur dit que la disposition ne tient pas.
 
 ### Modifié
+- PDF : une liste de voies courte à côté d'une illustration ne reste plus tassée en haut de sa colonne : le texte
+  grossit (jusqu'à +30 %) tant que tout tient sur la page, et une colonne de voies plus courte que sa voisine écarte
+  ses entrées pour finir à la même hauteur.
 - Site : l'orientation d'un site s'affiche en rose des vents (directions de ses secteurs colorées, plus foncées
   quand plusieurs secteurs y font face), avec la liste des directions en clair (« SE » et « Sud-Est » regroupés) et
   « Indiquée pour 5 secteur(s) sur 14 » quand elle manque à certains ; une petite rose précède l'orientation d'un
