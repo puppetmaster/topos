@@ -130,6 +130,15 @@ try {
   await press1('#f-pdf-layout .pchip[data-break="3"] .pchipx');
   ok('« × » retire le saut de page', !/page_breaks/.test(head()));
   if (process.env.TYPST) {
+    // aperçu en tête du groupe PDF : recalculé après l'enregistrement, une image par page (une page par photo ici)
+    await P.waitFor(`document.querySelectorAll('#f-pdf-thumb .pthpages img').length===2 && !document.querySelector('#f-pdfblocks.busy')`, 90000).catch(() => {});
+    ok('aperçu du groupe PDF : deux pages en vignettes', await P.ev(`document.querySelectorAll('#f-pdf-thumb .pthpages img').length===2 && /2 pages/.test(document.querySelector('#f-pdf-thumb .pthlabel').textContent)`),
+      await P.ev(`document.querySelector('#f-pdf-thumb').textContent`));
+    await shot('groupe-pdf-apercu');
+    await press1('#f-photos-together');
+    await P.waitFor(`document.querySelectorAll('#f-pdf-thumb .pthpages img').length===1 && !document.querySelector('#f-pdfblocks.busy')`, 90000).catch(() => {});
+    ok('aperçu du groupe PDF : « Côte à côte » recalculé (une page)', await P.ev(`document.querySelectorAll('#f-pdf-thumb .pthpages img').length===1`), await P.ev(`document.querySelector('#f-pdf-thumb').textContent`));
+    await press1('#f-photos-each');
     await P.click('#f-pdfblocks');
     const loaded = () => P.waitFor(`!!document.querySelector('.pbpage') && !document.querySelector('.pbpages.loading')`, 90000);
     const photoPages = () => P.ev(`[...new Set([...document.querySelectorAll('.pbel.pb-photo')].map(e=>e.closest('.pbpage').dataset.page))].length`);

@@ -233,7 +233,7 @@ function renderPhotoPdf() {
 function renderAll() {
   el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.sorient.value = S.orientation; el.swarn.value = S.warning;
   if (S.warning && !$('#sec-more').open) $('#sec-more').open = true;
-  refSync(); syncOverlay(); syncText(); renderPhotosPanel(); renderPhotoPdf(); renderIllPanel(); syncSectorSel();
+  refSync(); syncOverlay(); syncText(); renderPhotosPanel(); renderPhotoPdf(); renderPdfThumb(); renderIllPanel(); syncSectorSel();
   renderList(); renderForm(); renderSvg(); syncMode(); updateStatus();
 }
 

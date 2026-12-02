@@ -124,6 +124,7 @@ function showTab(id, focus) {
     id = 'sector';
   }
   S.tab = id;
+  if (id === 'sector' && PT.stale) pdfThumbSchedule(150); // aperçu du PDF : recalculé à l'ouverture de l'onglet
   for (const [tid] of TABS) {
     const on = tid === id;
     el.tabBtn[tid].setAttribute('aria-selected', String(on));
@@ -426,9 +427,8 @@ function initDom() {
       el.photosBody, el.replaceFile,
       section('display', 'Affichage sur la photo', [el.overlayBox, el.textBox])]),
     group('pdf', 'PDF', [
-      // l'outil principal du groupe, en tête : il règle à la fois la disposition, les sauts de page et les illustrations
-      h('p', { class: 'pbrow' }, h('button', { class: 'btn sm', type: 'button', id: 'f-pdfblocks', onclick: () => pdfBlocksDialog(),
-        title: 'Voir les pages du PDF de ce secteur et y placer les illustrations à la souris (glisser, échelle, saut de page)' }, 'Mise en page PDF…')),
+      // en tête : l'aperçu des pages du PDF (vignette cliquable qui ouvre « Mise en page PDF ») et ses avertissements
+      el.pdfThumb = h('div', { class: 'pthbox', id: 'f-pdf-thumb' }),
       el.photoPdf,
       section('ill', 'Illustrations', [el.illBody, el.illFile])]),
     el.secMore,
