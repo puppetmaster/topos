@@ -151,3 +151,12 @@ func abs(v float64) float64 {
 	}
 	return v
 }
+
+// pdf_layout: above : photo au-dessus de sa liste, sur la même page, même avec un côté voulu.
+func TestPhotoAbove(t *testing.T) {
+	els := photosElements(t, "pdf_layout: above", ", pdf_side: right", "")
+	p, l := els["photo:g"], els["list:mur"]
+	if len(p) != 1 || len(l) == 0 || l[0].Page != p[0].Page || p[0].Y+p[0].H > l[0].Y+0.5 {
+		t.Errorf("photo %+v, liste %+v", p, l)
+	}
+}

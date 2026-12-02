@@ -771,11 +771,16 @@ var illustrationLegacyPlaces = []string{"list", "after", "photo", "full"}
 //   - auto : photo et liste sur la même page quand elles y tiennent sans trop réduire la photo
 //   - compact : photo et liste sur la même page dès que possible (photo réduite jusqu'à la moitié)
 //   - split : une page pour la photo, une page pour la liste et ses illustrations
-var SectorLayouts = []string{"auto", "compact", "split"}
+//   - above : la photo au-dessus de la liste, sur la même page (jamais côte à côte), tant que la photo
+//     y garde la moitié de sa largeur sur une page seule ; sinon comme split
+//
+// Le côté d'une photo posée à côté de sa liste se règle sur la photo (Photo.PDFSide).
+var SectorLayouts = []string{"auto", "compact", "split", "above"}
 
 // SectorPhotoLayouts : mise en page des photos d'un secteur qui en a plusieurs.
 //   - auto : la première photo avec toute la liste, les autres seules sur leur page
-//   - together : toutes les photos côte à côte (même hauteur), puis toute la liste
+//   - together : toutes les photos côte à côte (même hauteur), puis toute la liste ; la rangée prend
+//     le côté (pdf_side) de la première photo
 //   - each : une partie par photo, avec les voies tracées sur elle (une voie tracée sur deux
 //     photos est dans les deux listes ; une voie sans tracé suit la voie qui la précède)
 var SectorPhotoLayouts = []string{"auto", "together", "each"}

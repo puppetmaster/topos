@@ -42,7 +42,7 @@ async function pdfBlocksDialog() {
   const moved = h('div', { class: 'banner warn pbmoved', role: 'status', hidden: true });
   // photos dans le PDF (pdf_photos, pdf_side) : mêmes réglages que le groupe PDF de l'onglet Secteur
   const photoRow = h('div', { class: 'pbphotos' });
-  const renderPhotoRow = () => photoRow.replaceChildren(...photoPdfControls(mut => commit(mut), 'pb-'));
+  const renderPhotoRow = () => photoRow.replaceChildren(...pdfLayoutControls(mut => commit(mut), 'pb-', false));
   const bar = h('div', { class: 'pbbar' });
   const dock = h('div', { class: 'pbdock', 'aria-hidden': 'true' },
     ...PDFB_ZONES.map(([z, t]) => h('div', { class: 'pbzone dockzone', 'data-zone': z }, t)));
@@ -106,7 +106,6 @@ async function pdfBlocksDialog() {
   }
   function syncForm() {
     renderIllPanel(); renderPhotoPdf(); renderPhotoRow(); updateStatus();
-    el.spbreaks.value = S.pageBreaks || '';
   }
   async function stepHistory(which) {
     M.nudgeAt = 0;
