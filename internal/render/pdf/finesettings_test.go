@@ -89,7 +89,7 @@ func TestPDFFineSettingsData(t *testing.T) {
 	if len(s.PageBreaks) != 1 || s.PageBreaks[0] != "1" || len(s.Illustrations) != 3 {
 		t.Fatalf("secteur : %+v", s)
 	}
-	for i, want := range []float64{0.4, 0.25, 0.2} {
+	for i, want := range []float64{0, 0.25, 0.2} { // 0 : largeur d'une colonne (défaut)
 		if a := s.Illustrations[i]; a.Place != "auto" || math.Abs(a.Frac-want) > 1e-9 {
 			t.Errorf("illustration %d : %+v, largeur voulue %v", i, a, want)
 		}

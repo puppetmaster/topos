@@ -32,6 +32,7 @@ pdf:
   scale: 1.0      # échelle des textes et des espacements (0,8 à 1,25)
   margin: 12      # marges, en mm (6 à 25)
   corners: 4.5    # rayon des coins des photos, en mm (0 : coins carrés ; 8 au plus)
+  illustration_corners: 0   # rayon des coins des illustrations, en mm (0 : coins carrés ; 8 au plus)
   titles: rule    # titres : rule (filets de part et d'autre) | plain (texte seul) | band (bandeau d'accent)
   footer: pages   # pied de page : pages (« 6 / 37 ») | number (« 6 ») | none
 colors:

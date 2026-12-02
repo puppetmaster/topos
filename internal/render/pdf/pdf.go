@@ -590,7 +590,8 @@ type Illustration struct {
 	Credit  string `json:"credit"`
 	// Place : auto | page (model.Illustration.EffPlace) ; Route : numéro de la voie après laquelle
 	// l'illustration s'insère dans la liste (vide : aucune) ; Frac : largeur voulue dans le fil de la
-	// liste, en fraction de la largeur utile (model.Illustration.EffWidth / 100).
+	// liste, en fraction de la largeur utile (model.Illustration.EffWidth / 100) ; 0 : largeur d'une
+	// colonne de la liste.
 	Place string  `json:"place"`
 	Route string  `json:"route"`
 	Frac  float64 `json:"width"`

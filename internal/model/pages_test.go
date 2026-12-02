@@ -163,7 +163,7 @@ func TestIllustrationPlaceSize(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)
-	if !strings.Contains(string(b), "place: page") || !strings.Contains(string(b), "width: 25") || strings.Contains(string(b), "place: auto") || strings.Contains(string(b), "width: 40") ||
+	if !strings.Contains(string(b), "place: page") || !strings.Contains(string(b), "width: 25") || strings.Contains(string(b), "place: auto") || !strings.Contains(string(b), "width: 40") ||
 		!strings.Contains(string(b), "pdf_layout: split") || !strings.Contains(string(b), `route: "1"`) {
 		t.Fatalf("YAML :\n%s", b)
 	}

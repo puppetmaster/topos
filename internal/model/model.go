@@ -383,7 +383,8 @@ type Illustration struct {
 	// après le secteur) ou none (absente du PDF) ; anciennes valeurs acceptées, voir EffPlace.
 	// Route : numéro de la voie après laquelle l'illustration s'insère dans la liste du PDF.
 	// WidthPct : largeur voulue dans le fil de la liste, en % de la largeur utile de la page
-	// (IllustrationWidthMin à Max) ; 0 (absent) = déduite des anciennes clés, sinon par défaut.
+	// (IllustrationWidthMin à Max) ; 0 (absent) = largeur d'une colonne de la liste (ou déduite
+	// des anciennes clés, voir EffWidth).
 	Place    string  `yaml:"place,omitempty"`
 	Route    string  `yaml:"route,omitempty"`
 	WidthPct float64 `yaml:"width,omitempty"`
@@ -410,15 +411,19 @@ func (il Illustration) EffPlace() string {
 	return "auto"
 }
 
-// EffWidth : largeur effective en % de la largeur utile. Sans width, elle est déduite des
-// anciennes clés : size (l 40, m 32, s 24) × scale ; place full donne 100.
+// EffWidth : largeur effective en % de la largeur utile ; IllustrationWidthColumn (0) : la largeur
+// d'une colonne de la liste, le défaut sans width. Sans width, les anciennes clés la donnent :
+// size (l 40, m 32, s 24) × scale ; place full donne 100.
 func (il Illustration) EffWidth() float64 {
 	w := il.WidthPct
 	if w == 0 {
 		if il.Place == "full" {
 			return IllustrationWidthMax
 		}
-		w = IllustrationWidthDefault
+		if il.Size == "" && il.Scale == 0 {
+			return IllustrationWidthColumn
+		}
+		w = 40
 		switch il.Size {
 		case "m":
 			w = 32
@@ -789,8 +794,10 @@ var SectorPhotoLayouts = []string{"auto", "together", "each"}
 var PhotoSides = []string{"left", "right"}
 
 // Largeur d'une illustration dans le fil de la liste, en % de la largeur utile de la page.
+// IllustrationWidthColumn (0, width absent) : la largeur d'une colonne de la liste, le défaut ;
+// le gabarit aimante aussi à la colonne une largeur qui en est proche (de 82 à 112 % d'une colonne).
 const (
-	IllustrationWidthMin     = 10.0
-	IllustrationWidthMax     = 100.0
-	IllustrationWidthDefault = 40.0
+	IllustrationWidthMin    = 10.0
+	IllustrationWidthMax    = 100.0
+	IllustrationWidthColumn = 0.0
 )

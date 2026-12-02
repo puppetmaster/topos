@@ -66,7 +66,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   ];
   const FONT_KEYS = [['title', 'Police des titres'], ['body', 'Police du texte']];
   // allure du PDF (theme.yaml, section pdf) ; format et orientation : page Topo
-  const PDF_KEYS = ['scale', 'margin', 'corners', 'titles', 'footer'];
+  const PDF_KEYS = ['scale', 'margin', 'corners', 'illustration_corners', 'titles', 'footer'];
   const PDF_TITLES = { rule: 'Filets de part et d\'autre', plain: 'Texte seul', band: 'Bandeau de couleur' };
   const PDF_FOOTERS = { pages: 'Numéro et total (6 / 37)', number: 'Numéro seul (6)', none: 'Aucun' };
   const SAMPLE_TEXT = 'Le grimpeur vise la dalle 6a+';
@@ -493,6 +493,10 @@ PAGES['topo-theme'] = async function themePage(key) {
       range('scale', 'Taille des textes', 0.01, pct),
       range('margin', 'Marges', 1, mm),
       range('corners', 'Coins des photos', 0.5, v => v ? mm(v) : 'carrés'),
+      range('illustration_corners', 'Coins des illustrations', 0.5, v => v ? mm(v) : 'carrés'),
+      h('p', { class: 'pdfrow' }, h('button', { type: 'button', class: 'btn sm', id: 'pdf-ill-like-photos', disabled: readOnly(),
+        title: 'Donner aux illustrations le même arrondi que les photos',
+        onclick: () => { F.pdf.illustration_corners = F.pdf.corners; changed(true); } }, 'Comme les photos')),
       select('titles', 'Titres', PDF_TITLES),
       select('footer', 'Pied de page', PDF_FOOTERS),
       h('p', { class: 'note' }, 'La taille des textes agrandit ou resserre aussi les espacements : plus petite, plus de voies tiennent sur une page.'));

@@ -56,7 +56,7 @@ func TestFineSettingsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if il := s.Illustrations[0]; il.EffWidth() != IllustrationWidthDefault || il.EffPlace() != "auto" || il.Legacy() || len(s.PageBreaks) != 0 {
+	if il := s.Illustrations[0]; il.EffWidth() != IllustrationWidthColumn || il.EffPlace() != "auto" || il.Legacy() || len(s.PageBreaks) != 0 {
 		t.Fatalf("défauts : %+v %v", il, s.PageBreaks)
 	}
 	e := edit(t, p)
@@ -101,7 +101,7 @@ func TestFineSettingsRoundTrip(t *testing.T) {
 	}
 	// largeur par défaut (ou 0) et [] retirent
 	e = edit(t, p)
-	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Caption: "Légende", Place: "page", Width: IllustrationWidthDefault}}
+	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../a.png", Caption: "Légende", Place: "page", Width: IllustrationWidthColumn}}
 	e.PageBreaks = &[]string{}
 	if _, err := SaveSector(p, e, 0); err != nil {
 		t.Fatal(err)
@@ -125,12 +125,13 @@ func TestIllustrationLegacyKeys(t *testing.T) {
 		w     float64
 		place string
 	}{
-		{Illustration{}, 40, "auto"},
+		{Illustration{}, IllustrationWidthColumn, "auto"},
 		{Illustration{Size: "m"}, 32, "auto"},
 		{Illustration{Size: "s", Scale: 1.6}, 38, "auto"},
 		{Illustration{Scale: 1.25, Place: "after"}, 50, "auto"},
 		{Illustration{Place: "list", Scale: 0.1}, IllustrationWidthMin, "auto"},
-		{Illustration{Place: "photo"}, 40, "auto"},
+		{Illustration{Place: "photo"}, IllustrationWidthColumn, "auto"},
+		{Illustration{Size: "l"}, 40, "auto"},
 		{Illustration{Place: "full"}, 100, "page"},
 		{Illustration{Place: "none", WidthPct: 30, Size: "s"}, 30, "none"},
 	} {

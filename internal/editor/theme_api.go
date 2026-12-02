@@ -157,7 +157,7 @@ func (s *scope) themeState() (map[string]any, error) {
 		"base": base, "variants": theme.Variants(),
 		"pdf_limits": map[string]any{
 			"scale": []float64{theme.MinPDFScale, theme.MaxPDFScale}, "margin": []float64{theme.MinPDFMargin, theme.MaxPDFMargin},
-			"corners": []float64{0, theme.MaxPDFCorners}, "titles": theme.PDFTitleStyles, "footer": theme.PDFFooters,
+			"corners": []float64{0, theme.MaxPDFCorners}, "illustration_corners": []float64{0, theme.MaxPDFCorners}, "titles": theme.PDFTitleStyles, "footer": theme.PDFFooters,
 		},
 	}, nil
 }

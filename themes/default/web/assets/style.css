@@ -293,6 +293,7 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .illustration { margin: 0; flex: 0 1 auto; max-width: min(100%, 28rem); }
 .illustration picture { display: contents; }
 .illustration img { display: block; width: auto; max-width: 100%; height: auto; max-height: 26rem; margin: 0 auto; }
+.illustration img:not(.cutout) { border-radius: var(--ill-radius, 0); } /* coins des illustrations du thème (pdf.illustration_corners) */
 .illustration figcaption { text-align: center; font-size: .78rem; margin-top: .3rem; }
 /* fond clair du dessin fondu dans la page (mode clair) ; en mode sombre, simple arrondi discret */
 @media (prefers-color-scheme: light) { .illustration img { mix-blend-mode: multiply; } }

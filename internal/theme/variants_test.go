@@ -83,6 +83,7 @@ func TestPDFStyleValidate(t *testing.T) {
 		func(p *PDFStyle) { p.Scale = 0.5 }, func(p *PDFStyle) { p.Scale = 2 },
 		func(p *PDFStyle) { p.Margin = 3 }, func(p *PDFStyle) { p.Margin = 40 },
 		func(p *PDFStyle) { p.Corners = -1 }, func(p *PDFStyle) { p.Corners = 9 },
+		func(p *PDFStyle) { p.IllustrationCorners = -0.5 }, func(p *PDFStyle) { p.IllustrationCorners = 8.5 },
 		func(p *PDFStyle) { p.Titles = "fancy" }, func(p *PDFStyle) { p.Footer = "" },
 	} {
 		p := ok
@@ -90,6 +91,9 @@ func TestPDFStyleValidate(t *testing.T) {
 		if p.Validate() == nil {
 			t.Errorf("accepté : %+v", p)
 		}
+	}
+	if th, err := FromYAML([]byte("pdf:\n  illustration_corners: 3\n")); err != nil || th.PDF.IllustrationCorners != 3 || th.PDF.Corners != 4.5 {
+		t.Errorf("illustration_corners : %v %+v", err, th)
 	}
 	if _, err := FromYAML([]byte("pdf:\n  titles: wavy\n")); err == nil {
 		t.Error("theme.yaml avec pdf.titles inconnu accepté")

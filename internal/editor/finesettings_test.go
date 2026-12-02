@@ -10,7 +10,7 @@ import (
 func TestFineSettingsAPI(t *testing.T) {
 	s, _, sector := stage1Server(t)
 	v := getSector(t, s, "a")
-	if len(v.Illustrations) != 1 || v.Illustrations[0].Width != 40 || v.Illustrations[0].Place != "auto" || v.PageBreaks == nil || len(v.PageBreaks) != 0 {
+	if len(v.Illustrations) != 1 || v.Illustrations[0].Width != 0 || v.Illustrations[0].Place != "auto" || v.PageBreaks == nil || len(v.PageBreaks) != 0 {
 		t.Fatalf("défauts : %+v %#v", v.Illustrations, v.PageBreaks)
 	}
 	ill := `"illustrations":[{"orig":0,"file":"../images/i1.jpg","place":"auto","route":"2","width":25}]`
@@ -38,9 +38,9 @@ func TestFineSettingsAPI(t *testing.T) {
 	if after, _ := os.ReadFile(sector); string(after) != string(before) {
 		t.Error("fichier modifié malgré les refus")
 	}
-	// retrait : largeur par défaut, page à part, liste vide
+	// retrait : largeur par défaut (0 : une colonne), page à part, liste vide
 	v = getSector(t, s, "a")
-	b := saveBody(v, `,`+routesKeep+`,"illustrations":[{"orig":0,"file":"../images/i1.jpg","place":"page","width":40}],"page_breaks":[]`)
+	b := saveBody(v, `,`+routesKeep+`,"illustrations":[{"orig":0,"file":"../images/i1.jpg","place":"page","width":0}],"page_breaks":[]`)
 	if w := do(s, "POST", "/api/sector/a", nil, b); w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
@@ -48,7 +48,7 @@ func TestFineSettingsAPI(t *testing.T) {
 	if strings.Contains(string(after), "width") || strings.Contains(string(after), "page_breaks") || !strings.Contains(string(after), "place: page") {
 		t.Errorf("YAML :\n%s", after)
 	}
-	if v = getSector(t, s, "a"); v.Illustrations[0].Place != "page" || v.Illustrations[0].Width != 40 {
+	if v = getSector(t, s, "a"); v.Illustrations[0].Place != "page" || v.Illustrations[0].Width != 0 {
 		t.Errorf("relecture : %+v", v.Illustrations[0])
 	}
 }

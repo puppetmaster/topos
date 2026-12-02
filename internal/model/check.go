@@ -329,8 +329,12 @@ func (t *Topo) check(want issueScope) []Issue {
 					errf(where, "illustration %d : width %v hors de %v à %v", i+1, il.WidthPct, IllustrationWidthMin, IllustrationWidthMax)
 				}
 				if il.Legacy() {
-					warnf(where, "illustration %d : clés anciennes (size, scale, offset ou place %s) : lues comme width %v et place %s ; l'éditeur les convertit à l'enregistrement",
-						i+1, strings.Join(illustrationLegacyPlaces, " | "), il.EffWidth(), il.EffPlace())
+					w := fmt.Sprint(il.EffWidth())
+					if il.EffWidth() == IllustrationWidthColumn {
+						w = "absent (largeur d'une colonne)"
+					}
+					warnf(where, "illustration %d : clés anciennes (size, scale, offset ou place %s) : lues comme width %s et place %s ; l'éditeur les convertit à l'enregistrement",
+						i+1, strings.Join(illustrationLegacyPlaces, " | "), w, il.EffPlace())
 				}
 			}
 			seenBreak := map[string]bool{}

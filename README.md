@@ -515,13 +515,15 @@ mon-topo/
   ```yaml
   illustrations:
     - { file: ../images/grimpeur.jpg, route: "12", width: 30 }   # avec la liste, après la voie 12, 30 % de large
-    - { file: ../images/falaise.jpg }                             # avec la liste, largeur par défaut (40 %)
+    - { file: ../images/falaise.jpg }                             # avec la liste, largeur d'une colonne (défaut)
     - { file: ../images/carte.jpg, place: page }                  # page d'illustrations après le secteur
   ```
   - `place` : `auto` (par défaut : avec la liste), `page` (page d'illustrations après le secteur, jusqu'à 3 par page,
     aussi grandes que la page le permet), `none` (absente du PDF, gardée sur le site web).
   - `route: "12"` (avec `auto`) : l'illustration suit la voie 12.
-  - `width` : largeur voulue, en % de la largeur utile de la page, de 10 à 100 (40 si absent).
+  - `width` : largeur voulue, en % de la largeur utile de la page, de 10 à 100 ; absent : la largeur d'une colonne
+    de la liste (bouton « Colonne » de l'aperçu). Une largeur proche d'une colonne (de 41 à 54 % environ) est
+    aimantée à la colonne : l'illustration la remplit sans la déborder.
 
   Le gabarit applique une seule règle à une illustration `auto` : il essaie, dans l'ordre, (1) dans les colonnes de la
   liste, après sa voie ou en tête de la deuxième colonne, (2) à côté de la liste, dans une colonne à droite (la liste
@@ -890,6 +892,7 @@ pdf:
   scale: 0.9         # échelle des textes et des espacements (0,8 à 1,25)
   margin: 10         # marges, en mm (6 à 25)
   corners: 0         # rayon des coins des photos, en mm (0 à 8)
+  illustration_corners: 3   # rayon des coins des illustrations, en mm (0, le défaut : carrés ; 8 au plus), PDF et site
   titles: band       # rule (filets) | plain (texte seul) | band (bandeau de la couleur d'accent)
   footer: number     # pages (« 6 / 37 ») | number (« 6 ») | none
 ```
