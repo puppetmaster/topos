@@ -1104,6 +1104,17 @@ details.sect details.sect { border-top-style: dashed; }
 
 /* « Aperçu PDF » du secteur : pages et cadres des blocs (pdf-blocks.js) */
 .pbrow { margin: 0 0 var(--s2); }
+/* aperçu du PDF en tête du groupe PDF (pdf-blocks.js, renderPdfThumb) : pages en petit, bouton vers la fenêtre */
+.pthbox { display: grid; gap: var(--s1); margin: 0 0 var(--s2); }
+.pthumb { display: grid; gap: 4px; width: 100%; padding: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pthumb:hover { border-color: var(--accent); }
+.pthumb.busy .pthpages { opacity: .55; }
+.pthpages { display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.pthpages img { height: 92px; width: auto; max-width: none; border: 1px solid var(--border); background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .15); }
+.pthmore { font-size: 12px; color: var(--muted); }
+.pthlabel { font-size: 12px; color: var(--muted); }
+.pthwarn p { margin: 0 0 2px; font-size: 13px; }
+.pthwarn .note { margin: 2px 0 0; }
 .pbbox { max-height: calc(100dvh - 2rem); overflow: auto; }
 .pbbody { display: grid; gap: var(--s2); }
 .pbfig { margin: 0; }

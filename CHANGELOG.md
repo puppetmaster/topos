@@ -16,6 +16,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   étiquettes (× pour en retirer un, « + Saut de page avant… » pour en poser un). Les mêmes vignettes sont dans la
   fenêtre « Mise en page PDF ». Nouvelle valeur `pdf_layout: above` (photo au-dessus de la liste) ; `compact` reste
   lu mais n'est plus proposé. Avec `together`, la rangée de photos prend le côté de la première photo.
+- Éditeur, groupe PDF : en tête, l'aperçu des pages du PDF du secteur (recalculé après chaque enregistrement, grisé en
+  attendant) ; un clic ouvre « Mise en page PDF ». Les illustrations déplacées faute de place y sont signalées.
 - Éditeur : un secteur ou un site modifié ailleurs (autre onglet, fichier changé à la main) se met à jour tout
   seul quand rien n'est en attente d'enregistrement ; la bannière de conflit ne s'affiche plus que si vos propres
   modifications sont en jeu. Les changements arrivent aussitôt (flux d'événements), sans attendre le sondage.

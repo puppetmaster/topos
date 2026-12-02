@@ -31,6 +31,62 @@ const pdfbWantTxt = (want, il) => (want === 'route' ? 'après la voie ' + il.rou
 /** Une illustration : texte de son emplacement actuel. */
 const pdfbWhere = il => (il.place === 'auto' && il.route ? 'après la voie ' + il.route : PDFB_PLACE_TXT[il.place || 'auto'] || il.place) + (il.place === 'auto' ? ' · largeur ' + il.width + ' %' : '');
 
+// ----- aperçu du PDF dans le groupe PDF de l'onglet Secteur -----
+// Les pages du secteur enregistré (même rendu que la fenêtre, mis en cache par le serveur) en petites images, dans un
+// bouton qui ouvre « Mise en page PDF », et sous elles les illustrations déplacées faute de place. Recalculé après
+// chaque enregistrement (avec un délai), seulement quand l'onglet Secteur est ouvert ; sinon à son ouverture.
+const PT = { timer: 0, token: 0, stale: true, d: null, err: '', busy: false };
+const PT_MAX = 4; // pages montrées
+
+function pdfThumbSchedule(ms = 1200) {
+  PT.stale = true;
+  clearTimeout(PT.timer);
+  if (!el.pdfThumb || S.tab !== 'sector') return; // recalculé à l'ouverture de l'onglet
+  if (!PT.busy) { PT.busy = true; renderPdfThumb(); } // l'image affichée n'est plus à jour : grisée jusqu'au nouveau rendu
+  PT.timer = setTimeout(pdfThumbLoad, ms);
+}
+
+async function pdfThumbLoad() {
+  if (!PT.stale || !el.pdfThumb) return;
+  if (AS.hasUnsaved() || S.sending) { PT.timer = setTimeout(pdfThumbLoad, 1500); return; } // l'aperçu montre le secteur enregistré
+  const tok = ++PT.token;
+  PT.stale = false; PT.busy = true; renderPdfThumb();
+  try {
+    const d = await api('/api/pdf-preview/' + enc(site) + '/' + enc(slug));
+    if (tok !== PT.token) return;
+    PT.d = d; PT.err = '';
+  } catch (e) {
+    if (tok !== PT.token) return;
+    PT.err = e.message;
+    if (e.status === 429) { PT.stale = true; PT.timer = setTimeout(pdfThumbLoad, 2500); } // trop de demandes : on réessaie
+  }
+  PT.busy = false; renderPdfThumb();
+}
+
+// illustrations déplacées faute de place (repères « displaced » du gabarit) : une ligne chacune
+function pdfMovedNotes(list) {
+  const ok = (list || []).filter(e => S.illustrations[+e.id]);
+  if (!ok.length) return [];
+  return [h('div', { class: 'banner warn pthwarn', role: 'status' },
+    ...ok.map(e => h('p', null, 'Illustration ' + (+e.id + 1) + ' : voulue ' + pdfbWantTxt(e.want, S.illustrations[+e.id]) + ', posée ' + (PDFB_GOT_TXT[e.got] || e.got) + '. ')),
+    h('p', { class: 'note' }, 'Pour la ramener avec la liste : réduisez sa largeur, choisissez « Deux pages », ou ajoutez un saut de page.'))];
+}
+
+function renderPdfThumb() {
+  if (!el.pdfThumb) return;
+  const d = PT.d;
+  const pages = d ? d.pages.slice(0, PT_MAX) : [];
+  const more = d && d.pages.length > PT_MAX ? h('span', { class: 'pthmore' }, '+' + (d.pages.length - PT_MAX)) : null;
+  const label = PT.busy && !d ? 'Aperçu du PDF en cours…' : PT.err ? 'Aperçu impossible : ' + PT.err
+    : d ? plural(d.pages.length, 'page', 'pages') + ' — cliquer pour ajuster' : 'Mise en page PDF…';
+  el.pdfThumb.replaceChildren(
+    h('button', { type: 'button', class: 'pthumb' + (PT.busy ? ' busy' : ''), id: 'f-pdfblocks', 'aria-busy': PT.busy ? 'true' : null, onclick: () => pdfBlocksDialog(),
+      title: 'Voir les pages du PDF de ce secteur et y ajuster la mise en page à la souris (illustrations, sauts de page)' },
+    pages.length ? h('span', { class: 'pthpages' }, ...pages.map((p, i) => h('img', { src: p.url, alt: 'Page ' + (i + 1) + ' du PDF', width: p.w, height: p.h, draggable: false })), more) : null,
+    h('span', { class: 'pthlabel' }, label)),
+    ...pdfMovedNotes(d && d.displaced));
+}
+
 async function pdfBlocksDialog() {
   if (!await settle('Mise en page PDF')) return;
   /** État de la fenêtre : données du dernier rendu, illustration choisie (rang dans S.illustrations), glisser en cours. */
@@ -62,6 +118,7 @@ async function pdfBlocksDialog() {
     M.closed = true; M.token++;
     if (M.drag) endDrag();
     box.remove(); document.removeEventListener('keydown', onkey, true);
+    if (PT.stale) pdfThumbSchedule(0);
     if (prev && prev.focus) prev.focus();
   };
   const onkey = ev => {
