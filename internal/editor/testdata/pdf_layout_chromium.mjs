@@ -163,6 +163,16 @@ try {
   await P.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await sleep(200);
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
+  // coins des illustrations : lien du panneau Illustrations vers Apparence, réglage et « Comme les photos »
+  const look = await P.ev(`document.querySelector('#sec-ill .f-ill-look a')?.getAttribute('href')||''`);
+  ok('panneau Illustrations : lien vers Apparence', /_apparence$|\/_theme$/.test(look), look);
+  await P.goto(BASE + look);
+  await P.waitFor(`!!document.querySelector('#pdf-illustration_corners')`, 30000);
+  ok('Apparence : « Coins des illustrations » carrés par défaut', await P.ev(`document.querySelector('#pdf-illustration_corners').value==='0'`));
+  await P.ev(`document.querySelector('#pdf-ill-like-photos').click()`); await sleep(300);
+  ok('« Comme les photos » : même rayon que les photos', await P.ev(`document.querySelector('#pdf-illustration_corners').value===document.querySelector('#pdf-corners').value && document.querySelector('#pdf-corners').value!=='0'`),
+    await P.ev(`document.querySelector('#pdf-illustration_corners').value+' / '+document.querySelector('#pdf-corners').value`));
+  ok('Apparence : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));
 } finally {

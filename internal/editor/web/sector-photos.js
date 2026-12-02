@@ -89,8 +89,11 @@ function renderIllPanel() {
       h('button', { type: 'button', class: 'btn sm f-ill-place', title: 'Ouvrir l\'aperçu du PDF avec cette illustration choisie : glissez-la, réglez sa largeur',
         'aria-label': 'Placer l\'illustration ' + (i + 1) + ' dans l\'aperçu du PDF', onclick: () => pdfBlocksDialog(i) }, 'Placer dans l\'aperçu')),
     illMovedNote(i)));
+  // l'arrondi des coins vaut pour tout le topo : il se règle dans Apparence (thème)
+  const look = h('p', { class: 'note f-ill-look' }, 'Coins arrondis des illustrations : pour tout le topo, dans ',
+    h('a', { href: CTX.topo ? topoURL(CTX.topo, '_apparence') : '/edit/_theme' }, 'Apparence'), ' (carte « Mise en page du PDF »).');
   el.illBody.replaceChildren(...items,
-    ...(n ? [] : [h('p', { class: 'note' }, 'Aucune illustration. Elles comblent les espaces libres du PDF et s\'affichent sous les voies sur la page web.')]),
+    ...(n ? [look] : [h('p', { class: 'note' }, 'Aucune illustration. Elles comblent les espaces libres du PDF et s\'affichent sous les voies sur la page web.')]),
     h('div', { class: 'actions' }, h('button', { class: 'btn sm', id: 'f-ill-add', onclick: () => el.illFile.click() }, '+ Illustration')));
 }
 

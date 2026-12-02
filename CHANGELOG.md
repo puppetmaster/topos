@@ -17,8 +17,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ### Modifié
 - PDF : une illustration sans `width` prend la largeur d'une colonne de la liste (au lieu de 40 % de la page), et une
-  largeur proche d'une colonne (41 à 54 %) y est aimantée : l'illustration remplit sa colonne. Bouton « Colonne »
-  dans la barre de l'aperçu (« Mise en page PDF »).
+  largeur proche d'une colonne (42 à 54 %) y est aimantée : l'illustration remplit sa colonne. Bouton « Colonne »
+  dans la barre de l'aperçu (« Mise en page PDF »). Une illustration qui termine une colonne de la liste est centrée
+  en hauteur dans la place qui reste en bas de la colonne ; à côté de la liste, la colonne d'illustrations est centrée
+  en hauteur.
 - Éditeur, groupe PDF de l'onglet Secteur : la mise en page se choisit en vignettes qui montrent la page (« Auto »,
   « Photo dessus », « Photo à gauche », « Photo à droite », « Deux pages », et pour plusieurs photos « Photo 1 et la
   liste », « Côte à côte », « Une page par photo », avec le côté de chaque photo) ; les sauts de page sont des
