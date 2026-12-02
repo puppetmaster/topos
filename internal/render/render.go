@@ -476,7 +476,8 @@ func commonPrefix(routes []*model.Route, by map[*model.Route]*LineView, r *model
 	return segs, pieces, true
 }
 
-// Lines calcule les tracés des voies du secteur portés par la photo.
+// Lines calcule les tracés des voies du secteur portés par la photo : pour chaque voie,
+// son tracé sur cette photo (line ou lines, voir model.RoutesOnPhoto).
 //
 // Une voie à départ commun (line.from) ne dessine que son tracé propre, à partir
 // du relais de sa référence : la partie commune est dessinée une seule fois, par
@@ -490,7 +491,14 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	refs := map[*model.Route]*model.Route{}
 	ks := map[*model.Route]int{}
 	seats := map[[2]float64]int{} // pied -> nombre de voies déjà posées à ce pied
-	for _, r := range s.Routes {
+	// vue de la photo : Line est le tracé de chaque voie sur cette photo ; les LineView
+	// renvoyées désignent les voies d'origine (orig)
+	view := model.RoutesOnPhoto(s.Routes, p.ID)
+	orig := make(map[*model.Route]*model.Route, len(view))
+	for i, v := range view {
+		orig[v] = s.Routes[i]
+	}
+	for _, r := range view {
 		l := r.Line
 		if l == nil || l.Photo != p.ID || len(l.Points) < 2 {
 			continue
@@ -499,9 +507,9 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		first := 0
 		label := l.Label
 		var hint *[2]float64
-		if ref, k, ok := model.FromRef(s.Routes, r); ok {
+		if ref, k, ok := model.FromRef(view, r); ok {
 			refs[r], ks[r], first = ref, k, k
-			foot, root := fromFoot(s.Routes, r)
+			foot, root := fromFoot(view, r)
 			if label == nil {
 				if root.Line.Label != nil {
 					foot = *root.Line.Label
@@ -570,9 +578,15 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	}
 	for i := range out {
 		if lv := &out[i]; lv.Ref != nil {
-			if segs, pieces, ok := commonPrefix(s.Routes, by, lv.Ref, lv.FromBelay, 0); ok {
+			if segs, pieces, ok := commonPrefix(view, by, lv.Ref, lv.FromBelay, 0); ok {
 				lv.Common = &CommonPart{Color: by[lv.Ref].Color, Segs: segs, Pieces: pieces}
 			}
+		}
+	}
+	for i := range out {
+		out[i].Route = orig[out[i].Route]
+		if out[i].Ref != nil {
+			out[i].Ref = orig[out[i].Ref]
 		}
 	}
 	return out
