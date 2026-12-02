@@ -139,9 +139,9 @@ const photoPayload = p => ({
 const clampNum = (v, lo, hi, def) => { const x = parseFloat(v); return Number.isFinite(x) ? Math.round(Math.min(hi, Math.max(lo, x)) * 100) / 100 : def; };
 // largeur voulue d'une illustration dans le PDF, en % de la largeur utile (model.IllustrationWidth*)
 // 0 (ILL_W_DEF, clé absente) : la largeur d'une colonne de la liste ; ILL_W_COL : cette largeur, environ, en % de la
-// page (point de départ des flèches et des poignées) ; le gabarit aimante à la colonne une largeur de 41 à 54 %
+// page (point de départ des flèches et des poignées) ; le gabarit aimante à la colonne une largeur de 42 à 54 %
 const ILL_W_MIN = 10, ILL_W_MAX = 100, ILL_W_DEF = 0, ILL_W_COL = 49;
-const illIsCol = w => !w || (w > ILL_W_COL * 0.82 && w < ILL_W_COL * 1.12);
+const illIsCol = w => !w || (w > ILL_W_COL * 0.85 && w < ILL_W_COL * 1.12);
 const illWidthPct = il => il.width || ILL_W_COL;
 const illWidthTxt = il => (illIsCol(il.width) ? 'de la colonne' : il.width + ' %');
 // « 3, 7 » -> ["3", "7"] (doublons et vides écartés ; le serveur vérifie les numéros)

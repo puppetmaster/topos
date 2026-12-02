@@ -804,8 +804,9 @@
   }
   res
 }
+// extra : (largeur, contenu) d'une troisième colonne (illustrations à côté de la liste), centrée en hauteur
 #let two-cols(ll, w: colw, extra: none) = grid(
-  columns: if extra == none { (w, w) } else { (w, w, extra.at(0)) }, column-gutter: gut, align: top,
+  columns: if extra == none { (w, w) } else { (w, w, extra.at(0)) }, column-gutter: gut, align: if extra == none { top } else { (top, top, horizon) },
   stack(spacing: ll.gap, ..ll.items.slice(0, ll.cut)),
   stack(spacing: ll.gap, ..ll.items.slice(ll.cut)),
   ..if extra == none { () } else { (extra.at(1),) })
@@ -827,13 +828,13 @@
   block(width: w, above: 2mm, align(center, text(size: 7.5pt * k, style: "italic", fill: c-muted)[#md(il.caption)#if il.credit != "" [ (#il.credit)]]))
 }
 // largeur voulue d'une illustration dans le fil de la liste : « width », fraction de la largeur utile ;
-// 0 (défaut) : la largeur d'une colonne de la liste. Aimant : une largeur proche d'une colonne (82 à 112 %)
+// 0 (défaut) : la largeur d'une colonne de la liste. Aimant : une largeur proche d'une colonne (85 à 112 %)
 // devient exactement la colonne, pour remplir la colonne sans la déborder.
 #let il-want(il) = {
   let f = il.at("width", default: 0)
   if f == 0 { colw } else {
     let w = calc.clamp(f, 0.1, 1.0) * cw
-    if w > colw * 0.82 and w < colw * 1.12 { colw } else { w }
+    if w > colw * 0.85 and w < colw * 1.12 { colw } else { w }
   }
 }
 #let il-place(il) = il.at("place", default: "auto")
@@ -956,14 +957,17 @@
         let ll = list-layout(sec, sc, colw)
         let items = ()
         let hs = ()
+        let isil = () // l'entrée est une illustration
         for (j, it) in ll.items.enumerate() {
           items.push(it)
           hs.push(measure(block(width: colw, it)).height + ll.gap)
+          isil.push(false)
           for i in sel.filter(i => anchor(ils.at(i)) == sec.routes.at(j).num) {
             let il = ils.at(i)
             let b = block(width: colw, breakable: false, above: 1mm, below: 1mm, align(center, il-block(il, il-want(il) * f)))
             items.push(b)
             hs.push(measure(b).height + ll.gap)
+            isil.push(true)
           }
         }
         let free = sel.filter(i => anchor(ils.at(i)) == none)
@@ -980,10 +984,20 @@
           if hm == none or m < hm { cut = c; hm = m }
           if c < hs.len() { acc += hs.at(c) }
         }
+        // une colonne (entrées a à b, sous top de hauteur prise) : les illustrations qui la terminent sont centrées
+        // en hauteur dans la place qui reste jusqu'au bas de la zone de la liste (room)
+        let col(a, b, top) = {
+          let k = b
+          while k > a and isil.at(k - 1) { k -= 1 }
+          let free = room - top - hs.slice(a, b).sum(default: 0pt)
+          if k == b or free <= 1mm { stack(spacing: ll.gap, ..items.slice(a, b)) } else {
+            stack(spacing: ll.gap, ..items.slice(a, k), pad(top: free / 2, stack(spacing: ll.gap, ..items.slice(k, b))))
+          }
+        }
         if hm <= room {
           res = grid(columns: (colw, colw), column-gutter: gut, align: top,
-            stack(spacing: ll.gap, ..items.slice(0, cut)),
-            { head; stack(spacing: ll.gap, ..items.slice(cut)) })
+            col(0, cut, 0pt),
+            { head; col(cut, items.len(), hh) })
         }
       }
     }

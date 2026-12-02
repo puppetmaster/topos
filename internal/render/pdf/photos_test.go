@@ -251,3 +251,21 @@ func TestIllustrationColumnWidth(t *testing.T) {
 		}
 	}
 }
+
+// Illustration qui termine une colonne : centrée en hauteur dans la place qui reste jusqu'au bas de la zone de la
+// liste (ici une page à elle : « Deux pages », trois voies courtes).
+func TestIllustrationCenteredInColumn(t *testing.T) {
+	sec := "name: Mur\npdf_layout: split\nphotos:\n  - { id: g, file: ../images/p.jpg }\nillustrations:\n  - { file: ../images/p.jpg, route: \"3\", width: 20 }\nroutes:\n" +
+		"  - { num: \"1\", name: Un, grade: 6a }\n  - { num: \"2\", name: Deux, grade: 6b }\n  - { num: \"3\", name: Trois, grade: 6c }\n"
+	els := sectorElements(t, sec)
+	il, r3 := els["illustration:0"], els["route:3"]
+	if len(il) != 1 || len(r3) != 1 {
+		t.Fatalf("illustration %v, voie 3 %v", il, r3)
+	}
+	// page A4 paysage, marges 12 mm (bas 15) : le bas de la zone de la liste est vers 195 mm ; centrée, l'image
+	// laisse à peu près autant de place au-dessus qu'au-dessous
+	above, below := il[0].Y-(r3[0].Y+r3[0].H), 195-(il[0].Y+il[0].H)
+	if above < 20 || abs(above-below) > 25 {
+		t.Errorf("illustration %+v, voie 3 %+v : %0.f mm au-dessus, %0.f mm au-dessous", il[0], r3[0], above, below)
+	}
+}

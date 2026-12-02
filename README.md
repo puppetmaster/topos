@@ -522,7 +522,7 @@ mon-topo/
     aussi grandes que la page le permet), `none` (absente du PDF, gardée sur le site web).
   - `route: "12"` (avec `auto`) : l'illustration suit la voie 12.
   - `width` : largeur voulue, en % de la largeur utile de la page, de 10 à 100 ; absent : la largeur d'une colonne
-    de la liste (bouton « Colonne » de l'aperçu). Une largeur proche d'une colonne (de 41 à 54 % environ) est
+    de la liste (bouton « Colonne » de l'aperçu). Une largeur proche d'une colonne (de 42 à 54 % environ) est
     aimantée à la colonne : l'illustration la remplit sans la déborder.
 
   Le gabarit applique une seule règle à une illustration `auto` : il essaie, dans l'ordre, (1) dans les colonnes de la

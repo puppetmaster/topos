@@ -795,7 +795,7 @@ var PhotoSides = []string{"left", "right"}
 
 // Largeur d'une illustration dans le fil de la liste, en % de la largeur utile de la page.
 // IllustrationWidthColumn (0, width absent) : la largeur d'une colonne de la liste, le défaut ;
-// le gabarit aimante aussi à la colonne une largeur qui en est proche (de 82 à 112 % d'une colonne).
+// le gabarit aimante aussi à la colonne une largeur qui en est proche (de 85 à 112 % d'une colonne).
 const (
 	IllustrationWidthMin    = 10.0
 	IllustrationWidthMax    = 100.0
