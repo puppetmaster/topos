@@ -10,6 +10,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Corrigé
+- Application de bureau (Linux, Windows) : Retour arrière n'effaçait rien dans les champs, et Ctrl+Z, Ctrl+X,
+  Ctrl+C, Ctrl+V et Ctrl+A étaient pris par le menu Édition de Wails (actions vides ou détournées) avant la page.
+  Ce menu n'est plus ajouté que sur macOS, où il fait marcher Cmd+C et Cmd+V.
 - Éditeur, pages des sites : si la page était modifiée ailleurs pendant l'écriture, « Fermer » perdait le texte sans
   rien dire. Un bandeau propose maintenant « Garder ma version » ou « Reprendre la version du disque », et la fenêtre
   ne se ferme plus sur un texte non enregistré sans le demander. Ctrl+S enregistre la page (au lieu d'ouvrir
@@ -59,7 +62,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   page choisie en pleine largeur avec texte et aperçu côte à côte (défilement lié), boutons Titre / Sous-titre,
   image, nombre de mots et plein écran ; enregistrement automatique, Ctrl+S, conflit sans perte de texte ; aperçu PDF
   de la page seule (périmètre `page:<site>/<page>`, texte en cours compris). Elle remplace la fenêtre « Écrire… » de
-  la fiche du site. L'introduction du topo s'écrit avec le même éditeur (plein écran compris).
+  la fiche du site. Onglet « Pages » du topo : son introduction, traitée comme une page (même éditeur,
+  enregistrement automatique, conflit, aperçu PDF des premières pages), toujours en tête, puis les pages de ses
+  sites ; la fiche du topo n'en montre plus que le début, avec le lien.
 - Site en construction : `draft: true` dans `site.yaml` (case « Site en construction » de la fiche du site). Le site
   web et les PDF publiés le nomment, grisé et sans lien, avec la mention « En construction », sans aucune de ses
   pages ; l'aperçu de l'éditeur le montre en entier.

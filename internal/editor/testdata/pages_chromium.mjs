@@ -11,7 +11,8 @@
 // 5. saisie rapide dans la liste : nom, Entrée (voie suivante, nouvelle voie), annulation.
 // 6. « Choisir sur la carte… » (page du site) : tuiles interceptées (aucun accès réseau), repère, parking enregistré.
 // 7. onglet « Pages » d'un site : pleine largeur, enregistrement automatique, Ctrl+S, conflit sans perte de texte,
-//    changement de page, ordre, plein écran, aperçu PDF de la page seule, suppression.
+//    changement de page, ordre, plein écran, aperçu PDF de la page seule, suppression ; onglet « Pages » du topo :
+//    l'introduction en tête, comme une page.
 // 8. site en construction : case de la fiche du site (draft dans site.yaml).
 // Sortie : une ligne OK/ECHEC par vérification, puis (SHOW_YAML=1) le YAML final, pour comparer deux versions du code.
 import fs from 'node:fs';
@@ -94,7 +95,7 @@ try {
   // ----- 1. chaque page se charge sans erreur -----
   const pages = [
     ['/edit', 'topos'], ['/edit/sites', 'sites'], ['/edit/topo/' + topo, 'topo'], ['/edit/topo/' + topo + '/_infos', 'topo : informations'],
-    ['/edit/topo/' + topo + '/_apparence', 'topo : apparence'], ['/edit/site/demo', 'site'], ['/edit/site/demo/_infos', 'site : informations'],
+    ['/edit/topo/' + topo + '/_apparence', 'topo : apparence'], ['/edit/topo/' + topo + '/_pages', 'topo : pages'], ['/edit/site/demo/_pages', 'site : pages'], ['/edit/site/demo', 'site'], ['/edit/site/demo/_infos', 'site : informations'],
     ['/edit/site/demo/mur-echauffement', 'secteur 1'], ['/edit/site/demo/pilier-vigie', 'secteur 2'],
     ['/edit/_topo', 'ancienne adresse topo'], ['/edit/mur-echauffement', 'ancienne adresse secteur'],
   ];
@@ -493,6 +494,30 @@ try {
   await P.ev(`[...document.querySelectorAll('.menu button, .menu [role=menuitem]')].find(b => /Supprimer/.test(b.textContent)).click()`); await sleep(300);
   await P.ev(`[...document.querySelectorAll('.modal.dlg .btn')].find(b => b.textContent === 'Supprimer').click()`); await sleep(800);
   ok('supprimer une page : retirée de la liste et de site.yaml', await P.ev(`document.querySelectorAll('.pg-item').length === 1`) && !/title: Histoire/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')));
+  // Onglet « Pages » du topo : l'introduction est une page comme les autres, en tête, suivie des pages des sites
+  await P.goto(BASE + '/edit/topo/' + topo + '/_infos');
+  await P.waitFor(`!!document.querySelector('#open-intro')`); await sleep(300);
+  await P.click('#open-intro');
+  await P.waitFor(`!!document.querySelector('.pg-main .docta')`); await sleep(400);
+  ok('topo › Pages : l\'introduction s\'ouvre en tête, puis les pages du site', await P.ev(`location.pathname.endsWith('/_pages/intro') && document.querySelector('.pg-item.on').dataset.key === 'intro' &&
+    document.querySelectorAll('.pg-item')[0].dataset.key === 'intro' && [...document.querySelectorAll('.pg-item')].some(li => li.dataset.key.startsWith('demo/')) && !document.querySelector('.pg-intro .kebab')`));
+  const introFile = () => { const m = fs.readFileSync(path.join(TOPO_DIR, 'topo.yaml'), 'utf8').match(/^intro: (.+)$/m); return m ? fs.readFileSync(path.join(TOPO_DIR, m[1].trim()), 'utf8') : ''; };
+  await typeInPage('\n\nUn mot de l\'introduction.');
+  await sleep(2200);
+  ok('introduction : enregistrée toute seule (comme une page)', introFile().includes('Un mot de l\'introduction.'), introFile().slice(-80));
+  await P.ev(`[...document.querySelectorAll('.pg-item a')].find(a => a.closest('.pg-item').dataset.key.startsWith('demo/')).click()`);
+  await P.waitFor(`!!document.querySelector('.pg-title-in')`); await sleep(400);
+  ok('topo › Pages : on passe de l\'introduction à une page de site', await P.ev(`location.pathname.includes('/_pages/demo/') && document.querySelector('.pg-item.on').dataset.key.startsWith('demo/')`));
+  if (process.env.TYPST) {
+    await P.ev(`[...document.querySelectorAll('.pg-item a')].find(a => a.closest('.pg-item').dataset.key === 'intro').click()`);
+    await P.waitFor(`!!document.querySelector('.docta') && !document.querySelector('.pg-title-in')`); await sleep(300);
+    await typeInPage(' BROUILLON-INTRO');
+    await P.ev(`if (!PV.isOpen()) PV.toggle()`);
+    await P.waitFor(`document.querySelectorAll('.pvpages img').length > 0 || !document.querySelector('.pverr').hidden`, 90000).catch(() => {});
+    ok('aperçu PDF de l\'introduction (premières pages)', await P.ev(`document.querySelectorAll('.pvpages img').length > 0 && document.querySelector('.pverr').hidden`), await P.ev(`document.querySelector('.pverr').textContent`));
+    await P.ev(`if (PV.isOpen()) PV.toggle()`);
+    await sleep(2000);
+  }
   await P.goto(BASE + '/edit/site/demo/_infos');
   await P.waitFor(`!!document.querySelector('#site-draft')`); await sleep(400);
   // Site en construction : la case de la fiche écrit draft: true dans site.yaml, la décocher retire la clé

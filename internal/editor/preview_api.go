@@ -78,6 +78,8 @@ type previewRequest struct {
 	Site *previewSite `json:"site"`
 	// Page : texte en cours d'une page libre (périmètre page:<site>/<page>), non enregistré.
 	Page *previewPage `json:"page"`
+	// Intro : texte en cours de l'introduction (onglet Pages du topo), périmètre front.
+	Intro *string `json:"intro"`
 }
 
 type previewPage struct {
@@ -176,8 +178,8 @@ func (s *scope) handlePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = th.Close() }()
-	// une page libre seule ne montre aucun secteur : leurs erreurs ne l'empêchent pas
-	if issues := previewIssues(t); len(issues) > 0 && kind != pdf.ScopePage {
+	// un texte (page libre seule, introduction) : les erreurs des secteurs n'empêchent pas son aperçu
+	if issues := previewIssues(t); len(issues) > 0 && kind != pdf.ScopePage && req.Intro == nil {
 		apiError(w, 400, "brouillon invalide : %s", issues[0])
 		return
 	}
@@ -370,6 +372,15 @@ func (s *scope) previewModel(req *previewRequest, kind, slug string) (*model.Top
 			}
 			d.Pages = map[string]string{pg.Abs: req.Page.Text}
 		}
+	}
+	if req.Intro != nil {
+		if req.Topo != nil {
+			return nil, nil, badReqf("brouillon de l'introduction et de la page Topo à la fois")
+		}
+		if len(*req.Intro) > model.MaxIntroBytes {
+			return nil, nil, badReqf("introduction trop longue (%d Ko au plus)", model.MaxIntroBytes>>10)
+		}
+		d.Intro = req.Intro
 	}
 	if s.v.provisional != "" {
 		// topo provisoire (site dans aucun topo) : son topo.yaml n'existe qu'en mémoire

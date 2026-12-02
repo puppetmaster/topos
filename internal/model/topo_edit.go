@@ -389,6 +389,50 @@ func SaveTopoAt(topoDir string, e TopoEdit, modTimeNano int64) (int64, int64, er
 	return mt, introMT, nil
 }
 
+// SaveIntro écrit l'introduction seule (éditeur de pages) : in.ModTime est la date du fichier vue par
+// l'éditeur (0 : pas de contrôle ; une autre date : ErrConflict). Un premier texte crée le fichier
+// (intro.md…) et ajoute `intro:` à topo.yaml. Renvoie les dates de topo.yaml et de l'introduction.
+func SaveIntro(topoDir string, in IntroEdit) (int64, int64, error) {
+	p := filepath.Join(topoDir, "topo.yaml")
+	defer LockSector(p)()
+	doc, base, err := readDoc(p, 0)
+	if err != nil {
+		return 0, 0, err
+	}
+	root := doc.Content[0]
+	iw, err := planIntro(topoDir, root, &in)
+	if err != nil {
+		return 0, 0, invalid(err)
+	}
+	if iw == nil { // inchangée (ou vide sans fichier) : dates actuelles
+		mt := in.ModTime
+		if _, n := mapGet(root, "intro"); n != nil && n.Kind == yaml.ScalarNode {
+			if abs, err := safefs.Resolve(topoDir, topoDir, strings.TrimSpace(n.Value)); err == nil {
+				if st, err := os.Stat(abs); err == nil {
+					mt = st.ModTime().UnixNano()
+				}
+			}
+		}
+		return base, mt, nil
+	}
+	introMT, err := writeBytes(iw.abs, iw.data, iw.base)
+	if err != nil {
+		return 0, 0, err
+	}
+	if !iw.setKey {
+		return base, introMT, nil
+	}
+	after, err := encodeDoc(doc, func(b []byte) error { return strictUnmarshal(b, &Topo{}) })
+	if err == nil {
+		var mt int64
+		if mt, err = writeBytes(p, after, base); err == nil {
+			return mt, introMT, nil
+		}
+	}
+	_ = mount.RemoveFile(iw.abs) // topo.yaml non modifié : le fichier créé n'est référencé par rien
+	return 0, 0, err
+}
+
 // TopoYAML calcule en mémoire le topo.yaml qu'écrirait SaveTopo pour e (sans
 // contrôle de conflit, rien n'est écrit) et, si l'introduction change, son
 // nouveau texte (nil sinon).

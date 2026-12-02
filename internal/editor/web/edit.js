@@ -39,15 +39,15 @@ async function main() {
   // topo autonome : l'accueil n'aurait qu'une carte ; on ouvre directement le topo
   if (!parts.length) { if (WS.standalone) { go(topoURL(CTX.topo)); return; } await PAGES.topos(); return; }
   if (parts[0] === 'sites' && parts.length === 1) { await PAGES.sites(); return; }
-  if (parts[0] === 'topo' && parts.length >= 2 && parts.length <= 3) {
-    const tab = { undefined: '', _infos: '-infos', _apparence: '-theme' }[parts[2]];
+  if (parts[0] === 'topo' && parts.length >= 2 && (parts.length <= 3 || (parts[2] === '_pages' && parts.length <= 5))) {
+    const tab = { undefined: '', _infos: '-infos', _apparence: '-theme', _pages: '-pages' }[parts[2]];
     if (tab === undefined) { errorPage('Page inconnue', 'Cette adresse ne mène à aucune page de l\'éditeur.'); return; }
     const ts = WS.topos.find(x => x.slug === parts[1]);
     if (!ts) { errorPage('Topo introuvable', 'Aucun topo « ' + parts[1] + ' » dans ce dossier.'); return; }
     if (ts.error) { errorPage('Ce topo ne peut pas s\'ouvrir', ts.error, ts.error_file || null); return; } // déjà connu : pas de requête vouée à l'échec
     CTX.topo = ts.slug;
     try { topo = await api('/api/topo'); } catch (e) { errorPage('Ce topo ne peut pas s\'ouvrir', e.message, ts.error_file || null); return; }
-    await PAGES['topo' + tab](ts.slug);
+    await PAGES['topo' + tab](ts.slug, parts.slice(3).join('/'));
     return;
   }
   if (parts[0] === 'site' && parts.length >= 2 && (parts.length <= 3 || (parts.length === 4 && parts[2] === '_pages'))) {

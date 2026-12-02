@@ -424,6 +424,7 @@ PAGES.sites = async function sitesPage(focus) {
 const topoTabs = (key, active) => ({ active, items: [
   { id: 'sites', label: 'Sites', href: topoURL(key) },
   { id: 'infos', label: 'Informations', href: topoURL(key, '_infos') },
+  { id: 'pages', label: 'Pages', href: topoURL(key, '_pages') },
   { id: 'theme', label: 'Apparence', href: topoURL(key, '_apparence') },
 ] });
 

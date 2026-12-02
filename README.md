@@ -470,8 +470,8 @@ mon-topo/
   `![Le mur](images/mur.jpg "Le mur en 1985")`. Dans l'éditeur : onglet « Pages » du site (`/edit/site/<site>/_pages`) :
   liste des pages à gauche (créer, ordonner par glisser-déposer, supprimer : le fichier va dans la corbeille du site),
   page choisie en pleine largeur, texte et aperçu côte à côte, titres, image, plein écran ; enregistrement automatique
-  (et Ctrl+S), conflit signalé sans perte de texte ; aperçu PDF de la page seule (P). L'introduction du topo (page
-  Informations) s'écrit avec le même éditeur.
+  (et Ctrl+S), conflit signalé sans perte de texte ; aperçu PDF de la page seule (P). L'introduction du topo est une page comme
+  les autres : onglet « Pages » du topo (`/edit/topo/<topo>/_pages`), en tête, puis les pages de ses sites.
 - **Interdictions et avertissements** : `warning: "texte"` (facultatif) sur un site (`site.yaml`), un secteur ou une voie.
   Une phrase de 200 caractères au plus, sur une ligne, sans caractère de contrôle, Markdown en ligne permis comme dans
   les légendes (pas de bloc) ; à guillemeter dès qu'elle contient « : ». Pas de date structurée et **aucune logique de

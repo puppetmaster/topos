@@ -478,7 +478,7 @@ func hostsFor(listen string, extra ...string) (map[string]bool, string) {
 //
 //	/edit                        accueil : les topos
 //	/edit/sites                  tous les sites
-//	/edit/topo/<topo>[/_infos|/_apparence]
+//	/edit/topo/<topo>[/_infos|/_apparence|/_pages[/intro|/<site>/<page>]]
 //	/edit/site/<site>[/_infos|/_pages[/<page>]]   (?topo=<topo> : topo de l'aperçu)
 //	/edit/site/<site>/<secteur>
 //	/edit/_topo, /edit/_theme, /edit/_site/<site>, /edit/<site>/<secteur>, /edit/<secteur>
@@ -518,7 +518,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /edit/{a}", page)
 	mux.HandleFunc("GET /edit/{a}/{b}", page)
 	mux.HandleFunc("GET /edit/{a}/{b}/{c}", page)
-	mux.HandleFunc("GET /edit/site/{b}/_pages/{d}", page) // page libre d'un site ouverte dans l'onglet Pages
+	mux.HandleFunc("GET /edit/site/{b}/_pages/{d}", page)     // page libre d'un site ouverte dans l'onglet Pages
+	mux.HandleFunc("GET /edit/topo/{b}/_pages/{d}", page)     // onglet Pages d'un topo : introduction
+	mux.HandleFunc("GET /edit/topo/{b}/_pages/{d}/{e}", page) // … ou page d'un de ses sites
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/edit", http.StatusSeeOther) })
 
 	// espace de travail
@@ -554,6 +556,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST "+p+"/publish/config", jsonOnly(s.shared(sc((*scope).handlePublishConfig))))
 		mux.HandleFunc("POST "+p+"/publish", jsonOnly(s.shared(sc((*scope).handlePublish))))
 		mux.HandleFunc("POST "+p+"/topo", jsonOnly(s.shared(sc((*scope).handleTopoSave))))
+		mux.HandleFunc("GET "+p+"/topo/intro", sc((*scope).handleIntroGet))
+		mux.HandleFunc("POST "+p+"/topo/intro", jsonOnly(s.shared(sc((*scope).handleIntroSave))))
 		mux.HandleFunc("GET "+p+"/topo/grading-impact", sc((*scope).handleGradingImpact))
 		mux.HandleFunc("POST "+p+"/topo/upload", s.shared(sc((*scope).handleTopoUpload)))
 		mux.HandleFunc("GET "+p+"/theme", sc((*scope).handleThemeGet))

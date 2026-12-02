@@ -573,3 +573,45 @@ func (s *Server) handleMarkdown(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{"blocks": nodes})
 }
+
+// Introduction du topo traitée comme une page (onglet Pages du topo) :
+//
+//	GET  …/topo/intro              -> {text, file, mtime}
+//	POST …/topo/intro {text,mtime} -> {mtime, topo_mtime}  (409 : modifiée ailleurs)
+//
+// Un premier texte crée le fichier (intro.md…) et le déclare dans topo.yaml.
+func (s *scope) handleIntroGet(w http.ResponseWriter, r *http.Request) {
+	t, _, err := s.loadTopo()
+	if err != nil {
+		s.failLoad(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"text": t.Intro, "file": t.IntroFile, "mtime": strconv.FormatInt(t.IntroMTime, 10),
+		"limit": model.MaxIntroBytes})
+}
+
+func (s *scope) handleIntroSave(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, model.MaxIntroBytes+(64<<10))
+	var req struct {
+		Text  string `json:"text"`
+		MTime int64  `json:"mtime,string"`
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide : %v", err)
+		return
+	}
+	if s.provisional(w) {
+		return
+	}
+	unlock := s.topoLock()
+	topoMT, introMT, err := model.SaveIntro(s.dir, model.IntroEdit{Text: req.Text, ModTime: req.MTime})
+	unlock()
+	s.invalidateLoad()
+	if err != nil {
+		apiWriteError(w, err, "l'introduction a été modifiée ailleurs")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"mtime": strconv.FormatInt(introMT, 10), "topo_mtime": strconv.FormatInt(topoMT, 10)})
+}
