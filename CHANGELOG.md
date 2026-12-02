@@ -16,6 +16,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   « (suite) ». Si la photo devait y être trop petite, l'aperçu de l'éditeur dit que la disposition ne tient pas.
 
 ### Modifié
+- Site : l'orientation d'un site s'affiche en rose des vents (directions de ses secteurs colorées, plus foncées
+  quand plusieurs secteurs y font face), avec la liste des directions en clair (« SE » et « Sud-Est » regroupés) et
+  « Indiquée pour 5 secteur(s) sur 14 » quand elle manque à certains ; une petite rose précède l'orientation d'un
+  secteur. Les orientations non reconnues (« variable ») restent en texte.
 - Site : le secteur précédent et le suivant sont aussi en haut de la page d'un secteur, sur la ligne du titre (sous le
   titre sur un téléphone) : plus besoin de descendre tout en bas pour passer au secteur suivant.
 - PDF : une illustration sans `width` prend la largeur d'une colonne de la liste (au lieu de 40 % de la page), et une

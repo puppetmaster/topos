@@ -38,9 +38,11 @@
       <h2 id="fact-approach">{{$.Labels.approach}}</h2>
       <p>{{.Approach}}</p>
     </section>{{end}}
-    {{with .Orientations}}<section class="fact" aria-labelledby="fact-orient">
+    {{with .Orientations}}<section class="fact fact-orient" aria-labelledby="fact-orient">
       <h2 id="fact-orient">{{$.Labels.orientation}}</h2>
-      <ul class="orients">{{range .}}<li><strong>{{.Name}}</strong> <span class="note">{{.Sectors}} {{if eq .Sectors 1}}{{$.Labels.sectors_one}}{{else}}{{$.Labels.sectors_lc}}{{end}}</span></li>{{end}}</ul>
+      <div class="compass-row">{{with $.Site.Compass}}{{.SVG}}{{end}}
+      <ul class="orients">{{range .}}<li><strong>{{.Name}}</strong> <span class="n" title="{{.Sectors}} {{if eq .Sectors 1}}{{$.Labels.sectors_one}}{{else}}{{$.Labels.sectors_lc}}{{end}}">{{.Sectors}}</span></li>{{end}}</ul></div>
+      {{with $.Site.Compass}}{{if lt .Known .Total}}<p class="note orient-known">{{printf $.Labels.orient_known .Known .Total}}</p>{{end}}{{end}}
     </section>{{end}}
     {{with .Histogram}}<section class="fact fact-grades" aria-labelledby="fact-grades">
       <h2 id="fact-grades">{{$.Labels.grades}}</h2>

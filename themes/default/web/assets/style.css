@@ -166,6 +166,16 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 
 /* secteur */
 .sector-head h1 { margin-bottom: .1em; }
+/* rose des vents (orientation) : huit secteurs, ceux qui font face colorés (compass.go) */
+.compass .cw { fill: var(--muted); opacity: .14; stroke: var(--bg); stroke-width: 1.5; }
+.compass .cw.on { fill: var(--accent); opacity: var(--o, 1); }
+.compass .cw-ring { fill: none; stroke: var(--muted); stroke-opacity: .35; stroke-width: 1; }
+.compass .cw-hub { fill: var(--bg); }
+.compass .cw-l { fill: var(--muted); font: 700 12px var(--font-body); text-anchor: middle; dominant-baseline: central; }
+.orient { white-space: nowrap; }
+.compass-sm { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -.15em; margin-right: .3em; }
+.compass-sm .cw { stroke-width: 3; opacity: .25; }
+.compass-sm .cw.on { opacity: 1; }
 .meta { color: var(--muted); margin: 0 0 .5rem; }
 .description { max-width: 48rem; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 .75rem; }
