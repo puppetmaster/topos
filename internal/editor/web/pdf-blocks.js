@@ -61,6 +61,7 @@ async function pdfThumbLoad() {
     if (e.status === 429) { PT.stale = true; PT.timer = setTimeout(pdfThumbLoad, 2500); } // trop de demandes : on réessaie
   }
   PT.busy = false; renderPdfThumb();
+  syncIllMoved(); // « ne tient pas avec la liste » sous chaque illustration déplacée
 }
 
 // illustrations déplacées faute de place (repères « displaced » du gabarit) : une ligne chacune
@@ -87,10 +88,12 @@ function renderPdfThumb() {
     ...pdfMovedNotes(d && d.displaced));
 }
 
-async function pdfBlocksDialog() {
+// sel : rang de l'illustration à choisir à l'ouverture (bouton « Placer dans l'aperçu » du panneau Illustrations)
+async function pdfBlocksDialog(sel) {
   if (!await settle('Mise en page PDF')) return;
   /** État de la fenêtre : données du dernier rendu, illustration choisie (rang dans S.illustrations), glisser en cours. */
-  const M = { /** @type {PdfPreview|null} */ d: null, sel: -1, token: 0, drag: null, nudgeAt: 0, closed: false, focusSel: false };
+  const pre = Number.isInteger(sel) && sel >= 0 && sel < S.illustrations.length ? sel : -1;
+  const M = { /** @type {PdfPreview|null} */ d: null, sel: pre, token: 0, drag: null, nudgeAt: 0, closed: false, focusSel: pre >= 0, reveal: pre >= 0 };
   const prev = document.activeElement;
   const status = h('span', { class: 'pbstatus note', role: 'status' }, 'Rendu du secteur en cours…');
   const pagesBox = h('div', { class: 'pbpages' });
@@ -220,7 +223,12 @@ async function pdfBlocksDialog() {
     scroller.scrollTop = keep;
     done();
     status.textContent = d.pages.length + ' page' + (d.pages.length > 1 ? 's' : '') + ' · ' + (d.ms || 0) + ' ms' + (d.cached ? ' · en cache' : '') + (d.truncated ? ' · seules les premières pages sont montrées' : '');
-    if (M.focusSel) { M.focusSel = false; const f = pagesBox.querySelector('.pbel.sel'); if (f) f.focus({ preventScroll: true }); }
+    if (M.focusSel) {
+      M.focusSel = false;
+      const f = pagesBox.querySelector('.pbel.sel') || tray.querySelector('.pbchip.sel');
+      if (f) { if (M.reveal) f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); }
+      M.reveal = false;
+    }
   }
 
   // ----- dessin -----

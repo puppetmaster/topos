@@ -18,6 +18,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   lu mais n'est plus proposé. Avec `together`, la rangée de photos prend le côté de la première photo.
 - Éditeur, groupe PDF : en tête, l'aperçu des pages du PDF du secteur (recalculé après chaque enregistrement, grisé en
   attendant) ; un clic ouvre « Mise en page PDF ». Les illustrations déplacées faute de place y sont signalées.
+- Éditeur, panneau Illustrations : seulement l'image, la légende et le crédit, avec l'emplacement dans le PDF en clair
+  (« après la voie 3 · largeur 40 % », « Ne tient pas avec la liste » si elle a été déplacée) et « Placer dans
+  l'aperçu », qui ouvre l'aperçu avec l'illustration choisie. Les menus d'emplacement et le curseur de largeur ne sont
+  plus dans le formulaire : tout se règle à la souris dans l'aperçu.
 - Éditeur : un secteur ou un site modifié ailleurs (autre onglet, fichier changé à la main) se met à jour tout
   seul quand rien n'est en attente d'enregistrement ; la bannière de conflit ne s'affiche plus que si vos propres
   modifications sont en jeu. Les changements arrivent aussitôt (flux d'événements), sans attendre le sondage.
