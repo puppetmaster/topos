@@ -93,7 +93,7 @@ const wrapPitches = (pitches, orig) => (pitches || []).map(pi => {
 function loadFrom(d) {
   S.name = d.name; S.description = d.description; S.mtime = d.mtime; S.file = d.file;
   HIST.path = d.path || ''; HIST.beforeRestore = () => AS.flush(); // historique : ce secteur, enregistré d'abord
-  S.approach = d.approach || ''; S.orientation = d.orientation || ''; S.pdfLayout = d.pdf_layout || 'auto';
+  S.approach = d.approach || ''; S.orientation = d.orientation || ''; S.pdfLayout = d.pdf_layout || 'auto'; S.pdfPhotos = d.pdf_photos || 'auto';
   S.pageBreaks = (d.page_breaks || []).join(', '); // « Sauts de page avant les voies » : numéros séparés par des virgules
   S.warning = d.warning || ''; S.siteWarning = d.site_warning || '';
   S.illOrig = new Map(); S.pitchOrig = new Map();
@@ -126,6 +126,7 @@ const photoPayload = p => ({
   id: p.id,
   caption: p.caption || '', credit: p.credit || '', no_title: !!p.no_title,
   overlay: p.overlay || 'full',
+  pdf_side: p.pdf_side || '',
   text_scale: tscale(p),
   annotations: annotClean(p.annotations),
   references: p.references.map(r => ({
@@ -142,7 +143,7 @@ const ILL_W_MIN = 10, ILL_W_MAX = 100, ILL_W_DEF = 40;
 const pageBreakList = t => [...new Set(String(t || '').split(/[\s,;]+/).filter(Boolean))];
 
 const payload = () => (syncFrom(), {
-  name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdf_layout: S.pdfLayout === 'auto' ? '' : S.pdfLayout, page_breaks: pageBreakList(S.pageBreaks), warning: S.warning,
+  name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdf_layout: S.pdfLayout === 'auto' ? '' : S.pdfLayout, pdf_photos: S.pdfPhotos === 'auto' ? '' : S.pdfPhotos, page_breaks: pageBreakList(S.pageBreaks), warning: S.warning,
   routes: S.routes.map(r => ({
     orig: S.origById.has(r.id) ? S.origById.get(r.id) : -1,
     num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers,
@@ -240,11 +241,11 @@ const photo = () => S.photos.find(p => p.id === S.photoId) || null;
 
 
 // ----- historique -----
-const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdfLayout: S.pdfLayout, pageBreaks: S.pageBreaks, warning: S.warning, routes: S.routes, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
+const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdfLayout: S.pdfLayout, pdfPhotos: S.pdfPhotos, pageBreaks: S.pageBreaks, warning: S.warning, routes: S.routes, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
 
 function restore(js) {
   const d = JSON.parse(js);
-  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.pdfLayout = d.pdfLayout || 'auto'; S.pageBreaks = d.pageBreaks || ''; S.warning = d.warning || ''; S.routes = d.routes.map(mkRoute); S.illustrations = d.illustrations;
+  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.pdfLayout = d.pdfLayout || 'auto'; S.pdfPhotos = d.pdfPhotos || 'auto'; S.pageBreaks = d.pageBreaks || ''; S.warning = d.warning || ''; S.routes = d.routes.map(mkRoute); S.illustrations = d.illustrations;
   // le fichier image d'une photo (remplacement) n'est pas annulable : on garde l'actuel
   S.photos = d.photos.map(rp => { const cur = S.photos.find(q => q.id === rp.id); return cur ? { ...rp, file: cur.file, url: cur.url, w: cur.w, h: cur.h } : rp; });
   S.refKey = null;

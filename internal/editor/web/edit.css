@@ -1069,6 +1069,13 @@ details.sect details.sect { border-top-style: dashed; }
 /* Illustrations : emplacement et taille dans le PDF (sector-photos.js) */
 .illpdf { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin-top: .3rem; font-size: .85rem; color: var(--muted); }
 .illpdf select { font-size: .85rem; }
+/* Photos dans le PDF : plusieurs photos (pdf_photos), côté de chaque photo (pdf_side) ; formulaire et fenêtre */
+.photopdf { display: grid; gap: var(--s2); margin: var(--s2) 0; }
+.photopdf:empty { display: none; }
+.photosides { display: grid; gap: var(--s1); }
+.pbphotos { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s2) var(--s4); }
+.pbphotos .photosides { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
+.pbphotos:empty { display: none; }
 
 /* « Aperçu PDF » du secteur : pages et cadres des blocs (pdf-blocks.js) */
 .pbrow { margin: 0 0 var(--s2); }
