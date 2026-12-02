@@ -1081,7 +1081,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 			apiError(w, 500, "%v", err)
 			return
 		}
-		writeJSON(w, 200, illJSON{File: filepath.ToSlash(rel), Place: "auto", Width: model.IllustrationWidthDefault, URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height})
+		writeJSON(w, 200, illJSON{File: filepath.ToSlash(rel), Place: "auto", Width: model.IllustrationWidthColumn, URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height})
 		return
 	}
 	if replaceID != "" {

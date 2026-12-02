@@ -112,3 +112,18 @@ func TestSitePitchLabelsOption(t *testing.T) {
 		t.Errorf("%d cotations de tracé, attendu 2 (cotation effective 6b incluse)", n)
 	}
 }
+
+// Coins des illustrations (pdf.illustration_corners du thème) : variable CSS du site, absente à 0.
+func TestSiteIllustrationCorners(t *testing.T) {
+	out, _ := renderDir(t, writeTree(t, gvFiles("pdf:\n  illustration_corners: 3.5\n")))
+	if css := string(fileList(t, out)["assets/theme.css"]); !strings.Contains(css, "--ill-radius:3.5mm;") {
+		t.Errorf("variable absente : %s", css)
+	}
+	out, _ = renderDir(t, writeTree(t, gvFiles("")))
+	if css := string(fileList(t, out)["assets/theme.css"]); strings.Contains(css, "--ill-radius") {
+		t.Errorf("variable à 0 : %s", css)
+	}
+	if !strings.Contains(string(fileList(t, out)["assets/style.css"]), "border-radius:var(--ill-radius,0)") {
+		t.Error("règle CSS des coins absente")
+	}
+}

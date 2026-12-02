@@ -110,7 +110,8 @@ type IllustrationEdit struct {
 	Credit  string `json:"credit"`
 	// Place : auto | page | none (vide et auto : clé retirée ; anciennes valeurs converties, voir
 	// Illustration.EffPlace). Route : voie après laquelle l'illustration s'insère dans la liste (vide : aucune).
-	// Width : largeur voulue en % (IllustrationWidthMin à Max, arrondie) ; 0 : par défaut, clé retirée.
+	// Width : largeur voulue en % (IllustrationWidthMin à Max, arrondie) ; 0 : largeur d'une colonne
+	// (le défaut), clé retirée.
 	// Les anciennes clés size, scale et offset sont toujours retirées : la largeur les remplace.
 	Place string  `json:"place"`
 	Route string  `json:"route"`
@@ -619,7 +620,7 @@ func applyIllustrations(root *yaml.Node, list *[]IllustrationEdit) error {
 		}
 		setStr(n, "place", place, true, illKeyOrder)
 		setStr(n, "route", strings.TrimSpace(ie.Route), true, illKeyOrder)
-		if w == 0 || w == IllustrationWidthDefault {
+		if w == IllustrationWidthColumn {
 			mapDel(n, "width")
 		} else {
 			mapSet(n, "width", scalarNode(strconv.Itoa(int(w)), "!!int"), illKeyOrder)

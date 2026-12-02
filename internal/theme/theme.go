@@ -127,12 +127,15 @@ func (t *Theme) BelayDefault() string {
 
 // PDFStyle : allure du PDF. Scale : échelle des textes et des espacements (MinPDFScale à
 // MaxPDFScale) ; Margin : marges en mm (MinPDFMargin à MaxPDFMargin) ; Corners : rayon des
-// coins des photos en mm (0 à MaxPDFCorners) ; Titles : style des titres (PDFTitleStyles) ;
+// coins des photos en mm (0 à MaxPDFCorners) ; IllustrationCorners : celui des illustrations
+// (0 : coins carrés, le défaut) ; Titles : style des titres (PDFTitleStyles) ;
 // Footer : pied de page (PDFFooters).
 type PDFStyle struct {
 	Scale   float64 `yaml:"scale" json:"scale"`
 	Margin  float64 `yaml:"margin" json:"margin"`
 	Corners float64 `yaml:"corners" json:"corners"`
+	// IllustrationCorners : rayon des coins des illustrations en mm (0 à MaxPDFCorners), PDF et site.
+	IllustrationCorners float64 `yaml:"illustration_corners" json:"illustration_corners"`
 	Titles  string  `yaml:"titles" json:"titles"`
 	Footer  string  `yaml:"footer" json:"footer"`
 }
@@ -377,6 +380,8 @@ func (p PDFStyle) Validate() error {
 		return fmt.Errorf("thème : pdf.margin = %v hors de [%v, %v] mm", p.Margin, MinPDFMargin, MaxPDFMargin)
 	case !(p.Corners >= 0 && p.Corners <= MaxPDFCorners):
 		return fmt.Errorf("thème : pdf.corners = %v hors de [0, %v] mm", p.Corners, MaxPDFCorners)
+	case !(p.IllustrationCorners >= 0 && p.IllustrationCorners <= MaxPDFCorners):
+		return fmt.Errorf("thème : pdf.illustration_corners = %v hors de [0, %v] mm", p.IllustrationCorners, MaxPDFCorners)
 	case !slices.Contains(PDFTitleStyles, p.Titles):
 		return fmt.Errorf("thème : pdf.titles %q inconnu (%s)", p.Titles, strings.Join(PDFTitleStyles, "|"))
 	case !slices.Contains(PDFFooters, p.Footer):

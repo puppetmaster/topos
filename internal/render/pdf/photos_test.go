@@ -234,3 +234,20 @@ func TestLongListExplicitLayout(t *testing.T) {
 		t.Errorf("auto : photo %v, première voie page %d", pages(els["photo:g"]), first)
 	}
 }
+
+// Largeur d'une illustration dans la liste : sans width, celle d'une colonne ; une largeur proche (45 %) est
+// aimantée à la colonne ; une petite (30 %) est gardée. A4 paysage : colonne de (297 - 2×12 - 8) / 2 mm.
+func TestIllustrationColumnWidth(t *testing.T) {
+	const colw = (297.0 - 24 - 8) / 2
+	for _, c := range []struct {
+		width string
+		want  float64
+	}{{"", colw}, {", width: 45", colw}, {", width: 30", 0.3 * (297 - 24)}} {
+		sec := "name: Mur\npdf_layout: split\nphotos:\n  - { id: g, file: ../images/p.jpg }\nillustrations:\n  - { file: ../images/p.jpg, route: \"2\"" + c.width + " }\nroutes:\n" +
+			"  - { num: \"1\", name: Un, grade: 6a }\n  - { num: \"2\", name: Deux, grade: 6b }\n  - { num: \"3\", name: Trois, grade: 6c }\n"
+		il := sectorElements(t, sec)["illustration:0"]
+		if len(il) != 1 || abs(il[0].W-c.want) > 0.6 {
+			t.Errorf("width%q : %+v, largeur voulue %.1f mm", c.width, il, c.want)
+		}
+	}
+}

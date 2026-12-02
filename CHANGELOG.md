@@ -16,6 +16,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   « (suite) ». Si la photo devait y être trop petite, l'aperçu de l'éditeur dit que la disposition ne tient pas.
 
 ### Modifié
+- PDF : une illustration sans `width` prend la largeur d'une colonne de la liste (au lieu de 40 % de la page), et une
+  largeur proche d'une colonne (41 à 54 %) y est aimantée : l'illustration remplit sa colonne. Bouton « Colonne »
+  dans la barre de l'aperçu (« Mise en page PDF »).
 - Éditeur, groupe PDF de l'onglet Secteur : la mise en page se choisit en vignettes qui montrent la page (« Auto »,
   « Photo dessus », « Photo à gauche », « Photo à droite », « Deux pages », et pour plusieurs photos « Photo 1 et la
   liste », « Côte à côte », « Une page par photo », avec le côté de chaque photo) ; les sauts de page sont des
@@ -33,6 +36,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   modifications sont en jeu. Les changements arrivent aussitôt (flux d'événements), sans attendre le sondage.
 
 ### Ajouté
+- Thème : `pdf.illustration_corners`, rayon des coins des illustrations en mm (0 à 8 ; 0, le défaut : coins carrés),
+  appliqué au PDF et au site ; réglable dans l'onglet Apparence (« Coins des illustrations », bouton « Comme les
+  photos »).
 - Format : une voie peut être tracée sur plusieurs photos de son secteur (`lines:`, un tracé par autre photo, en plus
   de `line`) ; `topo check` les vérifie, l'API de l'éditeur les lit et les écrit. Le PDF et le site dessinent sur
   chaque photo le tracé que chaque voie y a (départs communs compris). Éditeur : la voie choisie le reste quand on

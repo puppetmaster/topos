@@ -77,7 +77,7 @@ func (o ThemeOverrides) HasValues() bool {
 
 var (
 	themeKeyOrder   = []string{"name", "base", "fonts", "text", "belay", "pitches", "pdf", "colors"}
-	themePDFOrder   = []string{"scale", "margin", "corners", "titles", "footer"}
+	themePDFOrder   = []string{"scale", "margin", "corners", "illustration_corners", "titles", "footer"}
 	themeColorOrder = []string{"text", "muted", "background", "accent", "badge", "bands"}
 	themeFontOrder  = []string{"title", "body"}
 	themeTextOrder  = []string{"grade", "name", "badge"}

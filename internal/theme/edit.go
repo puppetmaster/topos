@@ -269,7 +269,7 @@ func checkOverrides(ov *model.ThemeOverrides, families []string) error {
 		num, isNum := v.(float64)
 		str, isStr := v.(string)
 		switch k {
-		case "scale", "margin", "corners":
+		case "scale", "margin", "corners", "illustration_corners":
 			if !isNum {
 				return bad("pdf.%s : nombre attendu", k)
 			}
@@ -280,6 +280,8 @@ func checkOverrides(ov *model.ThemeOverrides, families []string) error {
 				p.Scale = num
 			case "margin":
 				p.Margin = num
+			case "illustration_corners":
+				p.IllustrationCorners = num
 			default:
 				p.Corners = num
 			}

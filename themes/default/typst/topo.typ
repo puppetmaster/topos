@@ -11,6 +11,7 @@
 #let style = data.at("style", default: (:))
 #let st-scale = style.at("scale", default: 1.0)
 #let st-corners = style.at("corners", default: 4.5) * 1mm
+#let st-ill-corners = style.at("illustration_corners", default: 0) * 1mm
 #let st-titles = style.at("titles", default: "rule")
 #let st-footer = style.at("footer", default: "pages")
 #let k0 = if a5 { 0.78 } else { 1.0 }
@@ -825,10 +826,19 @@
 #let illus-caption(il, w) = if il.caption != "" or il.credit != "" {
   block(width: w, above: 2mm, align(center, text(size: 7.5pt * k, style: "italic", fill: c-muted)[#md(il.caption)#if il.credit != "" [ (#il.credit)]]))
 }
-// largeur voulue d'une illustration dans le fil de la liste : « width », fraction de la largeur utile
-// (le Go la donne toujours, 0,4 par défaut)
-#let il-want(il) = calc.clamp(il.at("width", default: 0.4), 0.1, 1.0) * cw
+// largeur voulue d'une illustration dans le fil de la liste : « width », fraction de la largeur utile ;
+// 0 (défaut) : la largeur d'une colonne de la liste. Aimant : une largeur proche d'une colonne (82 à 112 %)
+// devient exactement la colonne, pour remplir la colonne sans la déborder.
+#let il-want(il) = {
+  let f = il.at("width", default: 0)
+  if f == 0 { colw } else {
+    let w = calc.clamp(f, 0.1, 1.0) * cw
+    if w > colw * 0.82 and w < colw * 1.12 { colw } else { w }
+  }
+}
 #let il-place(il) = il.at("place", default: "auto")
+// image d'une illustration à la largeur w, coins arrondis selon le thème (illustration_corners ; 0 : carrés)
+#let ill-img(il, w) = if st-ill-corners > 0pt { box(width: w, radius: st-ill-corners * k0, clip: true, image(il.file, width: w)) } else { image(il.file, width: w) }
 // Repère d'une disposition voulue (want : above | left | right) que la mise en page n'a pas pu suivre (got : above |
 // split) : la photo y serait trop petite. Même étiquette que les blocs (<topo-el>), sans cadre ni taille.
 #let layout-mark(sec, want, got) = context {
@@ -855,7 +865,7 @@
     ..ils.map(il => {
       let w = hgt * il.w / il.h
       box(width: w, {
-        let img = image(il.file, width: w)
+        let img = ill-img(il, w)
         if sec == none { img } else { tag-box(sec, "illustration", str(sec.illustrations.position(x => x == il)), img) }
         illus-caption(il, w)
       })
@@ -934,7 +944,7 @@
   let anchor(il) = { let r = il.at("route", default: ""); if r != "" and sec.routes.any(x => x.num == r) { r } else { none } }
   let flow = range(ils.len()).filter(i => il-place(ils.at(i)) == "auto")
   // illustration sans cadre (ni coins arrondis ni ombre) : le dessin se pose sur la page
-  let il-block(il, iw) = { tag-box(sec, "illustration", il-id(il), image(il.file, width: iw)); illus-caption(il, iw) }
+  let il-block(il, iw) = { tag-box(sec, "illustration", il-id(il), ill-img(il, iw)); illus-caption(il, iw) }
   let shrink = (1.0, 0.9, 0.8)
   let texts = (1.0, 0.95, 0.9, 0.85, 0.8)
   // 1. dans les colonnes

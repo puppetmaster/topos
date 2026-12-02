@@ -79,7 +79,7 @@ func TestPDFIllustrationPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	ils := d.Sectors[0].Illustrations
-	if len(ils) != 2 || ils[0].Place != "page" || ils[0].Frac != 1 || ils[1].Place != "auto" || ils[1].Frac != 0.4 || ils[1].Route != "1" {
+	if len(ils) != 2 || ils[0].Place != "page" || ils[0].Frac != 1 || ils[1].Place != "auto" || ils[1].Frac != 0 || ils[1].Route != "1" {
 		t.Fatalf("illustrations : %+v", ils)
 	}
 	if d.Sectors[0].Layout != "split" {

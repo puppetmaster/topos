@@ -127,6 +127,10 @@ try {
   await P.click('.f-pb-undo'); await sleep(300); await loaded(); await sleep(300);
   ok('Annuler : largeur 25 % rétablie', wOf() === 25, String(wOf()));
 
+  // « Colonne » : largeur d'une colonne de la liste (clé width retirée, le défaut), bouton enfoncé, texte « colonne »
+  await P.click('.f-pb-col'); await sleep(300); await loaded(); await sleep(300);
+  ok('« Colonne » : width retiré, largeur « colonne »', !/width:/.test(readYaml().split('routes:')[0]) && await P.ev(`document.querySelector('.f-pb-col')?.getAttribute('aria-pressed')==='true' && document.querySelector('.f-pb-wv').textContent==='colonne'`),
+    readYaml().split('routes:')[0]);
   // saut de page : « couper ici » avant la voie 4
   await P.ev(`document.querySelector('.pbroute[data-route="4"]').scrollIntoView({block:'center'})`);
   const rc = await P.ev(`(()=>{const b=document.querySelector('.pbroute[data-route="4"]').getBoundingClientRect(); return [b.x+8,b.y+4];})()`);
