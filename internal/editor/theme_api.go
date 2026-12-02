@@ -147,7 +147,9 @@ func (s *scope) themeState() (map[string]any, error) {
 	}
 	return map[string]any{
 		"mode": tg.Mode, "reason": tg.Reason, "theme": t.Theme, "dir": tg.Rel, "title": t.Title,
-		"topo_mtime": strconv.FormatInt(t.MTime, 10), "theme_mtime": themeMTime,
+		// orientation du PDF du topo : les pages portrait (pdf.portrait) n'agissent qu'en paysage
+		"orientation": t.PDF.Orientation,
+		"topo_mtime":  strconv.FormatInt(t.MTime, 10), "theme_mtime": themeMTime,
 		"effective": valuesOf(th, keys), "defaults": valuesOf(def, keys), "overridden": over,
 		"bands": bs, "fonts": fontFamilies(th, s.v.key),
 		"limits": map[string]float64{"text_min": model.MinTextScale, "text_max": model.MaxTextScale},
@@ -158,6 +160,7 @@ func (s *scope) themeState() (map[string]any, error) {
 		"pdf_limits": map[string]any{
 			"scale": []float64{theme.MinPDFScale, theme.MaxPDFScale}, "margin": []float64{theme.MinPDFMargin, theme.MaxPDFMargin},
 			"corners": []float64{0, theme.MaxPDFCorners}, "illustration_corners": []float64{0, theme.MaxPDFCorners}, "titles": theme.PDFTitleStyles, "footer": theme.PDFFooters,
+			"portrait": theme.PDFPortraits,
 		},
 	}, nil
 }

@@ -138,6 +138,9 @@ type PDFStyle struct {
 	IllustrationCorners float64 `yaml:"illustration_corners" json:"illustration_corners"`
 	Titles              string  `yaml:"titles" json:"titles"`
 	Footer              string  `yaml:"footer" json:"footer"`
+	// Portrait : pages en format portrait quand le document est en paysage (PDFPortraits) ;
+	// leur contenu continue sur autant de pages portrait qu'il faut. Vide : aucune.
+	Portrait []string `yaml:"portrait,omitempty" json:"portrait,omitempty"`
 }
 
 // Bornes et choix de PDFStyle.
@@ -155,6 +158,11 @@ var (
 	PDFTitleStyles = []string{"rule", "plain", "band"}
 	PDFFooters     = []string{"pages", "number", "none"}
 )
+
+// PDFPortraits : pages que pdf.portrait peut mettre en format portrait dans un document
+// paysage (cover : couverture ; pages : pages libres des sites ; stats : table des
+// secteurs ; index : index alphabétique des voies).
+var PDFPortraits = []string{"cover", "pages", "stats", "index"}
 
 // Colors : couleurs du thème.
 type Colors struct {
@@ -386,6 +394,11 @@ func (p PDFStyle) Validate() error {
 		return fmt.Errorf("thème : pdf.titles %q inconnu (%s)", p.Titles, strings.Join(PDFTitleStyles, "|"))
 	case !slices.Contains(PDFFooters, p.Footer):
 		return fmt.Errorf("thème : pdf.footer %q inconnu (%s)", p.Footer, strings.Join(PDFFooters, "|"))
+	}
+	for _, r := range p.Portrait {
+		if !slices.Contains(PDFPortraits, r) {
+			return fmt.Errorf("thème : pdf.portrait %q inconnu (%s)", r, strings.Join(PDFPortraits, "|"))
+		}
 	}
 	return nil
 }

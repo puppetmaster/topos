@@ -55,7 +55,9 @@ function sitePagesCard(slug) {
     box, h('p', null, add));
 }
 
-// Fenêtre d'écriture d'une page : enregistrement automatique (1,5 s après la frappe, et à la fermeture).
+// Fenêtre d'écriture d'une page : enregistrement automatique (1,5 s après la frappe, et à la fermeture), Ctrl+S.
+// Conflit (page modifiée ailleurs) : bandeau avec « Garder ma version » ou « Reprendre celle du disque » ; la fenêtre
+// ne se ferme jamais en perdant un texte non enregistré sans le demander.
 async function pageEditor(site, page, onClose) {
   const url = siteAPI(site) + '/page/' + enc(page);
   let p;
@@ -67,6 +69,8 @@ async function pageEditor(site, page, onClose) {
     placeholder: 'Racontez… Titres (## Titre), listes (- élément), **gras**, *italique*, liens. Une image se place seule sur sa ligne.',
     oninput: () => { schedule(); schedulePreview(); } });
   const status = h('span', { class: 'note pagestatus', role: 'status' }, 'Enregistré');
+  const banner = h('div', { class: 'banner warn pageconflict', role: 'alert', hidden: true });
+  const unsaved = () => JSON.stringify([title.value, ta.value]) !== saved;
   const preview = h('div', { class: 'mdprev pageprev', 'aria-label': 'Aperçu de la page' });
   const insertImage = h('button', { class: 'btn sm', type: 'button', onclick: async () => {
     const r = await pickImage('page', '', site);
@@ -83,24 +87,45 @@ async function pageEditor(site, page, onClose) {
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   } }, 'Insérer une image…');
 
-  async function save() {
+  // Enregistre (force : écrase la version du disque, après conflit). Renvoie vrai si tout est enregistré.
+  async function save(force) {
     clearTimeout(timer);
     const cur = JSON.stringify([title.value, ta.value]);
-    if (cur === saved || conflict) return;
-    if (saving) { await saving; return save(); }
+    if (cur === saved) return true;
+    if (conflict && !force) return false;
+    if (saving) { await saving; return save(force); }
     status.textContent = 'Enregistrement…';
     saving = (async () => {
       try {
+        if (force) mtime = (await api(url)).mtime;
         const r = await jsonPost(url, { title: title.value, text: ta.value, mtime });
         mtime = r.mtime; saved = cur; siteMTimeFrom(r);
-        status.textContent = JSON.stringify([title.value, ta.value]) === saved ? 'Enregistré' : 'Modifications non enregistrées';
+        conflict = false; banner.hidden = true;
+        status.textContent = unsaved() ? 'Modifications non enregistrées' : 'Enregistré';
       } catch (e) {
-        if (/modifié/.test(e.message)) conflict = true;
-        status.textContent = 'Non enregistré : ' + e.message;
-        toast(e.message, 'err');
+        if (e.status === 409) { conflict = true; showConflict(); status.textContent = 'Non enregistré : modifiée ailleurs'; }
+        else { status.textContent = 'Non enregistré : ' + e.message; toast(e.message, 'err'); }
       } finally { saving = null; }
     })();
     await saving;
+    return !unsaved();
+  }
+  // La page a changé sur le disque pendant l'écriture : l'utilisateur choisit, rien n'est perdu sans son accord.
+  function showConflict() {
+    banner.replaceChildren(
+      h('strong', null, 'Cette page a été modifiée ailleurs'), ' (autre onglet, autre éditeur). Votre texte est toujours ici. ',
+      h('button', { class: 'btn sm primary', type: 'button', id: 'page-keep-mine', onclick: () => save(true) }, 'Garder ma version'), ' ',
+      h('button', { class: 'btn sm', type: 'button', id: 'page-take-disk', onclick: async () => {
+        const ok = await dialog({ title: 'Reprendre la version du disque ?', confirm: 'Reprendre et perdre mon texte', danger: true,
+          body: [h('p', null, 'Votre texte non enregistré sera remplacé. Copiez-le d\'abord si vous voulez en garder une partie.')] });
+        if (!ok) return;
+        try {
+          const q = await api(url);
+          mtime = q.mtime; title.value = q.title; ta.value = q.text; saved = JSON.stringify([q.title, q.text]);
+          conflict = false; banner.hidden = true; status.textContent = 'Enregistré'; schedulePreview();
+        } catch (e) { toast(e.message, 'err'); }
+      } }, 'Reprendre la version du disque'));
+    banner.hidden = false;
   }
   function schedule() { status.textContent = 'Modifications non enregistrées'; clearTimeout(timer); timer = setTimeout(save, 1500); }
 
@@ -131,11 +156,29 @@ async function pageEditor(site, page, onClose) {
     }, 300);
   }
 
-  const close = async () => { await save(); boxEl.remove(); document.removeEventListener('keydown', onkey, true); if (onClose) onClose(); };
-  const onkey = ev => { if (ev.key === 'Escape' && !$('.modal.dlg:not(.pageed)')) { ev.preventDefault(); ev.stopPropagation(); close(); } };
+  const close = async () => {
+    if (!await save() && unsaved()) {
+      const ok = await dialog({ title: 'Fermer sans enregistrer ?', confirm: 'Fermer et perdre mon texte', danger: true,
+        body: [h('p', null, conflict ? 'La page a été modifiée ailleurs : votre texte n\'est pas enregistré. Choisissez « Garder ma version » pour l\'enregistrer.'
+          : 'Votre texte n\'a pas pu être enregistré (' + status.textContent + ').')] });
+      if (!ok) return;
+    }
+    clearTimeout(timer); clearTimeout(ptimer);
+    boxEl.remove(); document.removeEventListener('keydown', onkey, true); if (onClose) onClose();
+  };
+  const onkey = ev => {
+    if ($('.modal.dlg:not(.pageed)')) return; // une boîte de dialogue au-dessus : elle a la main
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }
+    // Ctrl+S (⌘S) : enregistrer tout de suite (jamais la fenêtre « Enregistrer la page » du navigateur)
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 's') {
+      ev.preventDefault(); ev.stopPropagation();
+      save().then(ok => { if (ok) toast('Page enregistrée'); });
+    }
+  };
   const boxEl = h('div', { class: 'modal dlg pageed' },
     h('div', { class: 'box wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Écrire la page' },
       h('h2', null, 'Page du site'),
+      banner,
       h('label', { class: 'dlgfield' }, 'Titre', title),
       h('div', { class: 'pagetools' }, mdToolbar(ta, () => {}), insertImage, status),
       h('div', { class: 'mdsplit' }, ta, preview),

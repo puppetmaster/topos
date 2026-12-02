@@ -294,6 +294,28 @@ func checkOverrides(ov *model.ThemeOverrides, families []string) error {
 			} else {
 				p.Footer = str
 			}
+		case "portrait":
+			// liste de pages (PDFPortraits), sans doublon, dans l'ordre de PDFPortraits
+			arr, ok := v.([]any)
+			if !ok {
+				return bad("pdf.portrait : liste attendue")
+			}
+			var got []string
+			for _, it := range arr {
+				x, ok := it.(string)
+				if !ok || !slices.Contains(PDFPortraits, x) {
+					return bad("pdf.portrait : %v inconnu (%s)", it, strings.Join(PDFPortraits, "|"))
+				}
+				got = append(got, x)
+			}
+			list := []string{}
+			for _, x := range PDFPortraits {
+				if slices.Contains(got, x) {
+					list = append(list, x)
+				}
+			}
+			ov.PDF[k] = list
+			p.Portrait = list
 		default:
 			return bad("réglage PDF inconnu %q", k)
 		}

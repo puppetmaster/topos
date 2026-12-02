@@ -66,7 +66,9 @@ PAGES['topo-theme'] = async function themePage(key) {
   ];
   const FONT_KEYS = [['title', 'Police des titres'], ['body', 'Police du texte']];
   // allure du PDF (theme.yaml, section pdf) ; format et orientation : page Topo
-  const PDF_KEYS = ['scale', 'margin', 'corners', 'illustration_corners', 'titles', 'footer'];
+  // portrait : liste écrite « cover,stats » dans F (comparable par valeur), envoyée en tableau
+  const PDF_KEYS = ['scale', 'margin', 'corners', 'illustration_corners', 'titles', 'footer', 'portrait'];
+  const PDF_PORTRAITS = { cover: 'Couverture', pages: 'Pages des sites (histoire…)', stats: 'Table des secteurs', index: 'Index des voies' };
   const PDF_TITLES = { rule: 'Filets de part et d\'autre', plain: 'Texte seul', band: 'Bandeau de couleur' };
   const PDF_FOOTERS = { pages: 'Numéro et total (6 / 37)', number: 'Numéro seul (6)', none: 'Aucun' };
   const SAMPLE_TEXT = 'Le grimpeur vise la dalle 6a+';
@@ -82,7 +84,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   function shape(v) {
     const bands = {};
     for (const [k, b] of Object.entries(v.bands)) bands[k] = { bg: b.bg, text: b.explicit_text ? b.text : '' };
-    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay }, pitches: { ...v.pitches }, pdf: { ...v.pdf }, base: meta.base || 'default' };
+    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay }, pitches: { ...v.pitches }, pdf: { ...v.pdf, portrait: (v.pdf.portrait || []).join(',') }, base: meta.base || 'default' };
   }
   function adopt(m) {
     meta = m;
@@ -173,6 +175,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     if (F.belay.default !== S.belay.default) o.belay.default = F.belay.default === D.belay.default ? null : F.belay.default;
     if (F.pitches.labels !== S.pitches.labels) o.pitches.labels = F.pitches.labels === D.pitches.labels ? null : F.pitches.labels;
     for (const k of PDF_KEYS) if (F.pdf[k] !== S.pdf[k]) o.pdf[k] = F.pdf[k] === D.pdf[k] ? null : F.pdf[k];
+    if (typeof o.pdf.portrait === 'string') o.pdf.portrait = o.pdf.portrait.split(',').filter(Boolean);
     if (F.base !== S.base) o.base = F.base === 'default' ? '' : F.base;
     return o;
   }
@@ -499,7 +502,29 @@ PAGES['topo-theme'] = async function themePage(key) {
         onclick: () => { F.pdf.illustration_corners = F.pdf.corners; changed(true); } }, 'Comme les photos')),
       select('titles', 'Titres', PDF_TITLES),
       select('footer', 'Pied de page', PDF_FOOTERS),
+      portraitField(),
       h('p', { class: 'note' }, 'La taille des textes agrandit ou resserre aussi les espacements : plus petite, plus de voies tiennent sur une page.'));
+  }
+
+  // Pages en format portrait dans un document paysage (pdf.portrait) : une case par sorte de page
+  function portraitField() {
+    const L = meta.pdf_limits.portrait || [];
+    const cur = () => (F.pdf.portrait || '').split(',').filter(Boolean);
+    const boxes = L.map(k => {
+      const cb = h('input', { type: 'checkbox', id: 'pdf-portrait-' + k, disabled: readOnly(), onchange: () => {
+        const on = new Set(cur()); if (cb.checked) on.add(k); else on.delete(k);
+        F.pdf.portrait = L.filter(x => on.has(x)).join(','); changed(true);
+      } });
+      syncers.push(() => { cb.checked = cur().includes(k); cb.disabled = readOnly(); });
+      return h('label', { class: 'chk' }, cb, ' ', PDF_PORTRAITS[k] || k);
+    });
+    const land = meta.orientation !== 'portrait';
+    return h('div', { class: 'cfield pdffield pdfportrait', role: 'group', 'aria-labelledby': 'pdf-portrait-lbl' },
+      h('span', { class: 'lbl', id: 'pdf-portrait-lbl' }, 'Pages en portrait'),
+      h('div', { class: 'chks' }, ...boxes),
+      resetBtn('pages en portrait', () => F.pdf.portrait === D.pdf.portrait, () => { F.pdf.portrait = D.pdf.portrait; }),
+      h('p', { class: 'note' }, (land ? '' : 'Sans effet ici : le PDF de ce topo est en portrait. ') +
+        'Dans un PDF paysage, ces pages passent en vraies pages portrait (texte droit à l\'écran, l\'imprimante tourne la feuille) ; leur contenu continue sur autant de pages qu\'il faut.'));
   }
 
   // ----- réglages simples : palette, taille du texte, police, relais -----

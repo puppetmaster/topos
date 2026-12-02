@@ -77,7 +77,7 @@ func (o ThemeOverrides) HasValues() bool {
 
 var (
 	themeKeyOrder   = []string{"name", "base", "fonts", "text", "belay", "pitches", "pdf", "colors"}
-	themePDFOrder   = []string{"scale", "margin", "corners", "illustration_corners", "titles", "footer"}
+	themePDFOrder   = []string{"scale", "margin", "corners", "illustration_corners", "titles", "footer", "portrait"}
 	themeColorOrder = []string{"text", "muted", "background", "accent", "badge", "bands"}
 	themeFontOrder  = []string{"title", "body"}
 	themeTextOrder  = []string{"grade", "name", "badge"}
@@ -238,6 +238,16 @@ func ApplyThemeOverrides(root *yaml.Node, ov ThemeOverrides) {
 			mapSet(s, k, floatNode(x), themePDFOrder)
 		case string:
 			setStr(s, k, x, false, themePDFOrder)
+		case []string: // liste (portrait) : [cover, stats] ; vide : clé retirée
+			if len(x) == 0 {
+				mapDel(s, k)
+				continue
+			}
+			seq := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+			for _, it := range x {
+				seq.Content = append(seq.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: it})
+			}
+			mapSet(s, k, seq, themePDFOrder)
 		}
 	}
 	for _, k := range []string{"fonts", "text", "belay", "pitches", "pdf", "colors"} {
