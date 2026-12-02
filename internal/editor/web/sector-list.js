@@ -4,19 +4,25 @@
    scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initList(), appelée par editorPage()
    dans l'ordre des fichiers. */
 
+// photos de la voie : rien si elle n'est tracée que sur la photo affichée ; « photo 2 » si elle l'est ailleurs
+// seulement ; « photos 1, 2 » si elle l'est sur plusieurs (la photo affichée en gras)
 function lineTag(r) {
-  if (!r.line || r.line.points.length < 2) return h('span', { class: 'tag noline', title: r.line ? 'tracé incomplet (< 2 points)' : 'pas de tracé' }, r.line ? '1 pt' : '∅ pas de tracé');
-  if (r.line.photo !== S.photoId) {
-    const i = S.photos.findIndex(p => p.id === r.line.photo);
-    return h('span', { class: 'tag', title: 'tracée sur une autre photo' }, 'photo ' + (i + 1));
+  const tp = tracedPhotos(r);
+  if (!tp.length) {
+    const one = r.lines.some(l => l.points.length);
+    return h('span', { class: 'tag noline', title: one ? 'tracé incomplet (< 2 points)' : 'pas de tracé' }, one ? '1 pt' : '∅ pas de tracé');
   }
-  return null;
+  if (tp.length === 1 && tp[0] === S.photoId) return null;
+  const n = id => S.photos.findIndex(p => p.id === id) + 1;
+  const many = tp.length > 1;
+  return h('span', { class: 'tag photos', title: many ? 'tracée sur plusieurs photos' : 'tracée sur une autre photo' },
+    (many ? 'photos ' : 'photo '), ...tp.flatMap((id, i) => [i ? ', ' : '', id === S.photoId ? h('strong', null, String(n(id))) : String(n(id))]));
 }
 
 // filtre de la liste : numéro, nom ou cotation, sans tenir compte de la casse ni des accents
 const fold = x => String(x == null ? '' : x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-const untraced = r => !r.line || r.line.points.length < 2;
+const untraced = r => !tracedPhotos(r).length;
 
 // filtre texte (numéro, nom, cotation) et, avec « À tracer », les seules voies sans tracé complet
 function visibleRoutes() {
@@ -226,6 +232,8 @@ function renderForm() {
     h('p', { class: 'note', id: 'f-warning-note' }, WARN_HELP + (S.warning || S.siteWarning ? ' Le secteur ou le site a déjà un avertissement : cette voie le porte aussi.' : '')),
   ];
   const ln = r.line, n = ln ? ln.points.length : 0;
+  const tp = tracedPhotos(r).filter(id => id !== S.photoId).map(id => S.photos.findIndex(p => p.id === id) + 1);
+  const elsewhere = !ln && tp.length ? (tp.length > 1 ? 'les photos ' : 'la photo ') + tp.join(', ') : '';
   // données de la voie : statut et longueur, puis l'interdiction (dans la fiche, sans repli)
   const dataRows = () => [
     h('div', { class: 'row2' },
@@ -260,8 +268,9 @@ function renderForm() {
     el.calc = h('p', { class: 'note calc', id: 'f-calc', hidden: true }),
     h('label', null, 'Description', h('textarea', { rows: 2, id: 'f-desc', value: r.description, oninput: bind('description') })),
     // « Tracer cette voie » juste sous la description : l'étape suivante d'une voie neuve reste en vue
-    n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé de cette voie' : 'Tracer cette voie'),
-      h('span', { class: 'note' }, n ? 'Un seul point posé pour l\'instant.' : 'Cliquez ensuite sur la photo, du pied au sommet.')) : null,
+    // voie tracée sur une autre photo seulement : on peut la tracer aussi sur celle-ci (une voie à la jonction de deux photos)
+    n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé de cette voie' : elsewhere ? 'Tracer aussi sur cette photo' : 'Tracer cette voie'),
+      h('span', { class: 'note' }, n ? 'Un seul point posé pour l\'instant.' : elsewhere ? 'Elle est tracée sur ' + elsewhere + ' ; cliquez sur celle-ci, du pied au sommet.' : 'Cliquez ensuite sur la photo, du pied au sommet.')) : null,
     ...dataRows(),
     bigwall(r),
     onphoto].filter(Boolean));

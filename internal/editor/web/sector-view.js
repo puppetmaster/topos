@@ -48,8 +48,9 @@ function setPhoto(id) {
   closeTool(); S.magnet = null; if (AN) { AN.finish(); AN.reset(); }
   S.photoId = id;
   S.refSel = null; S.align = false; S.calib = null;
-  const r = selRoute();
-  if (r && r.line && r.line.photo !== id) { S.sel = null; S.selPt = null; }
+  // la voie choisie le reste : sur cette photo, r.line est son tracé ici (null si elle n'y est pas encore tracée) ;
+  // les nœuds choisis désignaient ceux de l'autre photo
+  S.selPt = null; S.hoverPt = null; S.extendEnd = null;
   loadPhoto();
   renderAll();
 }

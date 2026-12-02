@@ -17,7 +17,7 @@ function movePhotoTo(from, to, keepFocus) {
 
 async function deletePhoto(id) {
   const p = S.photos.find(q => q.id === id); if (!p) return;
-  const refs = S.routes.filter(r => r.line && r.line.photo === id);
+  const refs = S.routes.filter(r => r.lines.some(l => l.photo === id));
   const body = refs.length
     ? [h('p', null, `${refs.length} voie${refs.length > 1 ? 's ont' : ' a'} un tracé sur cette photo (${refs.map(r => r.num).join(', ')}).`),
       h('p', null, 'Les tracés seront retirés avec la photo ; les voies restent dans le secteur. L\'image n\'est jamais supprimée. Vous pouvez annuler (Ctrl+Z).')]
@@ -25,7 +25,7 @@ async function deletePhoto(id) {
   const r = await dialog({ title: 'Retirer cette photo ?', body, danger: true, confirm: refs.length ? 'Retirer la photo et les tracés' : 'Retirer la photo' });
   if (!r) return;
   pushHistory();
-  for (const rt of refs) rt.line = null;
+  for (const rt of refs) rt.lines = rt.lines.filter(l => l.photo !== id);
   S.photos = S.photos.filter(q => q.id !== id);
   S.selPt = null; S.hoverPt = null;
   if (S.photoId === id) { S.photoId = S.photos[0] ? S.photos[0].id : null; S.refSel = null; S.align = false; S.calib = null; loadPhoto(); }
@@ -59,7 +59,7 @@ async function uploadReplace(ev) {
     if (S.photoId === id) loadPhoto();
     renderPhotosPanel();
     toast('Image remplacée (l\'ancienne est conservée sur le disque)');
-    if (old && nw && Math.abs(old - nw) / old > 0.01 && S.routes.some(r => r.line && r.line.photo === id)) {
+    if (old && nw && Math.abs(old - nw) / old > 0.01 && S.routes.some(r => r.lines.some(l => l.photo === id))) {
       toast('Proportions différentes : les tracés sont en coordonnées relatives, vérifiez-les', 'warn');
     }
   });

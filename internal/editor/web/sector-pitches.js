@@ -40,15 +40,18 @@ function fromPoint(r) {
 }
 
 // suit les numéros et colle le premier point propre sur le relais de la référence (le serveur fait de même à l'enregistrement)
+// Photo par photo : un départ commun s'appuie sur le tracé de la référence sur la même photo.
 function syncFrom() {
-  Renum.followFrom(S.routes); // numéros suivis, référence supprimée : détachée
-  for (let pass = 0; pass < 3; pass++) {
-    for (const r of S.routes) {
-      if (!r.line || !r.line.from || !r.line.points.length) continue;
-      const p = fromPoint(r), q = r.line.points[0];
-      if (p && (q[0] !== p[0] || q[1] !== p[1])) r.line.points[0] = [p[0], p[1]];
+  for (const p of S.photos) withPhoto(p.id, () => {
+    Renum.followFrom(S.routes); // numéros suivis, référence supprimée : détachée
+    for (let pass = 0; pass < 3; pass++) {
+      for (const r of S.routes) {
+        if (!r.line || !r.line.from || !r.line.points.length) continue;
+        const pt = fromPoint(r), q = r.line.points[0];
+        if (pt && (q[0] !== pt[0] || q[1] !== pt[1])) r.line.points[0] = [pt[0], pt[1]];
+      }
     }
-  }
+  });
 }
 
 // la voie `o` dépend-elle de `r` (directement ou par une chaîne) ? Refusé pour éviter les cycles.
