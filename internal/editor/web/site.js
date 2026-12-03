@@ -251,28 +251,14 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
         h('span', { class: 'note' }, 'Le plan est montré avant toute modification ; rien n\'est converti sans votre accord.')));
   }
 
-  // ----- description : Markdown + aperçu (même analyseur que le site) -----
-  let prevSeq = 0, prevTimer = 0;
-  function schedulePreview() {
-    clearTimeout(prevTimer);
-    prevTimer = setTimeout(async () => {
-      const seq = ++prevSeq;
-      try {
-        const r = await jsonPost('/api/markdown', { text: F.description });
-        if (seq !== prevSeq) return;
-        el.preview.replaceChildren(...(r.blocks || []).map(mdNode).filter(Boolean));
-        if (!r.blocks || !r.blocks.length) el.preview.append(h('p', { class: 'note' }, 'L\'aperçu apparaît ici.'));
-      } catch (e) { if (seq === prevSeq) el.preview.replaceChildren(h('p', { class: 'note warn' }, 'Aperçu impossible : ' + e.message)); }
-    }, 250);
-  }
+  // ----- description : même éditeur que les pages (mode visuel, mode avancé ; pages.js : docEditor) -----
   function descriptionCard() {
-    const ta = h('textarea', { class: 'mdedit', id: 'f-sdescription', value: F.description, spellcheck: true, disabled: implicit(), 'aria-label': 'Description du site', placeholder: 'Présentez le site : l\'ambiance, le rocher, les conseils…',
-      oninput: () => { F.description = ta.value; changed(); schedulePreview(); } });
-    el.preview = h('div', { class: 'mdprev', 'aria-label': 'Aperçu de la description' });
-    return h('section', { class: 'tcard intro' }, h('h2', null, 'Description'),
-      implicit() ? convertNote() : h('p', { class: 'note' }, 'Affichée sur la page du site et dans le PDF.'),
-      implicit() ? null : mdToolbar(ta, () => {}),
-      h('div', { class: 'mdsplit' }, ta, el.preview));
+    el.desc = docEditor({ value: F.description, label: 'Description du site', readOnly: implicit(),
+      placeholder: 'Présentez le site : l\'ambiance, le rocher, les conseils…',
+      oninput: () => { F.description = el.desc.value(); changed(); } });
+    return h('section', { class: 'tcard intro sitedesc' }, h('h2', null, 'Description'),
+      implicit() ? convertNote() : h('p', { class: 'note' }, 'Affichée sur la page du site et dans le PDF. Même éditeur que les pages : « Mode avancé » montre le Markdown.'),
+      el.desc.root);
   }
 
   function buildBody() {
@@ -281,7 +267,6 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), implicit() ? null : sitePagesCard(slug), implicit() ? null : thumbCard(), implicit() ? null : coverCard(),
         moreFold('Position, accès, panorama, suppression…', 'site.more', 'Lieu sur la carte, parking et pied de la falaise, vue d\'ensemble et suppression du site.', locationCard(), accessCard(), panoramaCard(), dangerCard())),
       descriptionCard());
-    schedulePreview();
   }
 
   // ----- enregistrement automatique (voir autosave.js) -----

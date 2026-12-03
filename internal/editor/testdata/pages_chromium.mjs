@@ -563,6 +563,18 @@ try {
   }
   await P.goto(BASE + '/edit/site/demo/_infos');
   await P.waitFor(`!!document.querySelector('#site-draft')`); await sleep(400);
+  // Description du site : même éditeur que les pages (mode du dernier choix : on repasse en visuel), enregistrée
+  // dans site.yaml avec la fiche ; l'ouverture de la fiche ne fait pas sauter la page jusqu'à l'éditeur
+  ok('description du site : éditeur de pages, page non défilée à l\'ouverture', await P.ev(`!!document.querySelector('.sitedesc .doced') && document.querySelector('.pagescroll').scrollTop === 0`));
+  if (await P.ev(`document.querySelector('.sitedesc .docmode').getAttribute('aria-pressed') === 'true'`)) { await P.ev(`document.querySelector('.sitedesc .docmode').click()`); await sleep(800); }
+  await P.waitFor(`document.querySelector('.sitedesc .docvis').contentEditable === 'true'`);
+  await P.ev(`(()=>{const v=document.querySelector('.sitedesc .docvis'); v.focus(); const r=document.createRange(); r.selectNodeContents(v.lastElementChild); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r);})()`);
+  await P.press('Enter', 0, 'Enter'); await P.send('Input.insertText', { text: 'Rocher ' });
+  await P.ev(`(()=>{const b=[...document.querySelectorAll('.sitedesc .doctools-vis button')].find(b=>b.getAttribute('aria-label').startsWith('Gras')); b.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})); b.click();})()`);
+  await P.send('Input.insertText', { text: 'rugueux' });
+  await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await sleep(1500);
+  ok('description du site : écrite en visuel, enregistrée en Markdown', /description: \|[\s\S]*Rocher \*\*rugueux\*\*/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')),
+    fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8').split('approach:')[0]);
   // Site en construction : la case de la fiche écrit draft: true dans site.yaml, la décocher retire la clé
   const siteYaml = () => fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8');
   const saveSite = async () => { await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await sleep(1200); };

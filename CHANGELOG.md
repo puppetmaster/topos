@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur, fiche du site : la description s'écrit avec le même éditeur que les pages (mode visuel sur une feuille,
+  « Mode avancé » pour le Markdown, alignements, plein écran) ; elle reste enregistrée avec la fiche (annuler compris).
+  Lecture seule pour un topo à l'ancien format.
+
 ## [0.9.0] - 2026-12-03
 
 ### Corrigé

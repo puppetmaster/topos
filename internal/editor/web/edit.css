@@ -1311,3 +1311,8 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .docvis [data-align="left"], .md-align-left { text-align: left; }
 .docvis ul[data-align="center"], .docvis ol[data-align="center"], .docvis ul[data-align="right"], .docvis ol[data-align="right"] { list-style-position: inside; padding-left: 0; }
 .doctools .docsep { display: inline-block; width: 1px; height: 1.2rem; margin: 0 2px; background: var(--border); }
+
+/* description du site (fiche du site) : même éditeur que les pages, dans la colonne de droite */
+.sitedesc .docdesk { height: clamp(18rem, calc(100dvh - 24rem), 48rem); padding: 1rem .6rem 2rem; }
+.sitedesc .docvis { padding: 1.6rem clamp(1rem, 3vw, 2.2rem) 2rem; }
+.doced.docro .docvis { cursor: default; }
