@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Publication : connexion à un compte GitHub par code (« Se connecter à GitHub », sans clé SSH ni jeton à copier),
+  puis « Publier sur GitHub » crée le dépôt du site, publie et active GitHub Pages. Les réglages manuels passent
+  sous « Réglages avancés ».
+
 ## [0.9.1] - 2026-12-03
 
 ### Ajouté

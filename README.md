@@ -803,7 +803,27 @@ et limites : `DESIGN.md`, section « Hébergement ».
 
 ## Publier depuis l'éditeur
 
-Menu **Aperçu › Publier le site…** (éditeur et application de bureau) :
+Menu **Aperçu › Publier le site…** (éditeur et application de bureau).
+
+### Avec un compte GitHub (le plus simple)
+
+1. **« Se connecter à GitHub »** : topo affiche un code de 8 caractères. « Copier le code et ouvrir GitHub » ouvre
+   `github.com/login/device` : coller le code, valider l'accès. C'est fait une fois par machine : pas de clé SSH ni de
+   jeton à copier.
+2. **Nom du dépôt du site** (proposé d'après le titre, par exemple `topo-du-beaunois-site`) et « Joindre le PDF ».
+3. **« Publier sur GitHub »** : topo crée le dépôt s'il n'existe pas (public : GitHub Pages l'exige pour un compte
+   gratuit), le règle dans `topo.yaml`, publie le site sur `gh-pages` et **active GitHub Pages**. La fenêtre donne
+   l'adresse du site (`https://<compte>.github.io/<dépôt>/`).
+
+Le compte est rangé sur la machine, lisible par l'utilisateur seul (`~/.config/topo/github.json` sous Linux, dossier de
+configuration du système ailleurs), et n'est jamais envoyé au navigateur. git reçoit l'accès le temps de l'envoi, par
+l'environnement : rien n'est écrit dans sa configuration ni dans l'adresse du dépôt. « Se déconnecter » oublie le
+compte ; on peut aussi retirer l'accès sur GitHub (*Settings › Applications › Authorized OAuth Apps*). Droit demandé :
+`repo` (créer et écrire un dépôt ; la synchronisation des données privées viendra ensuite). Indisponible en mode
+hébergé. L'application OAuth de topo est fixée à la construction (`internal/editor.GitHubClientID`) ;
+`TOPO_GITHUB_CLIENT_ID` la remplace (autre instance de GitHub, essais).
+
+### Réglages avancés (autre dépôt, autre hébergeur, clé SSH)
 
 - **Réglages** : l'adresse du dépôt (`https://github.com/moi/mon-topo.git` ou `git@github.com:moi/mon-topo.git`), la
   branche du site (`gh-pages` par défaut, jamais `main` ni `master`) et « Joindre le PDF ». Ils sont enregistrés dans
@@ -819,12 +839,12 @@ Menu **Aperçu › Publier le site…** (éditeur et application de bureau) :
   d'abord lu (une branche existante mais injoignable refuse la publication), aucun fichier caché ni lien symbolique,
   fichiers de moins de 100 Mo, `.nojekyll` ajouté. La fenêtre montre l'étape en cours, puis le résultat et le lien vers
   le site.
-- **Accès au dépôt** : ce sont ceux de git sur la machine. Pour GitHub, une clé SSH, ou `gh auth login` puis
-  `gh auth setup-git`. Topo ne stocke et ne demande **aucun jeton**, et une adresse qui contient un identifiant ou un
-  jeton est refusée. Git ne pose aucune question pendant l'envoi : sans accès, la publication échoue avec un message
+- **Accès au dépôt** : celui du compte GitHub connecté pour un dépôt `https://github.com/…`, sinon ceux de git sur la
+  machine (clé SSH, ou `gh auth login` puis `gh auth setup-git`). Aucun jeton ne se saisit dans la fenêtre, et une
+  adresse qui contient un identifiant ou un jeton est refusée. Git ne pose aucune question pendant l'envoi : sans accès, la publication échoue avec un message
   qui explique quoi faire. L'adresse du dépôt n'apparaît jamais dans les messages d'erreur.
-- **Dans le dépôt GitHub**, une seule fois : *Settings › Pages › Build and deployment › Deploy from a branch*, puis
-  la branche choisie, dossier `/ (root)`.
+- **Dans le dépôt GitHub**, une seule fois (inutile avec un compte connecté : topo l'active) : *Settings › Pages ›
+  Build and deployment › Deploy from a branch*, puis la branche choisie, dossier `/ (root)`.
 
 ## Publication automatique
 
