@@ -74,7 +74,7 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   Rétablir (icônes, infobulle) ; **Historique** ; bouton à bascule **PDF** (aperçu PDF à côté de la page : pages
   Secteur, Site, Informations, Apparence ; `P` ; pas sur téléphone, où il reste dans le menu) accolé à **Aperçu ▾** ;
   **Publier** (pages d'un topo : données et site sur GitHub, voir « Envoyer sur GitHub »). Le menu **Aperçu ▾** contient : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
-  plusieurs topos utilisent le site) et « ? » (aide : 8 lignes essentielles, « Tous les raccourcis » replié). **Il n'y a
+  plusieurs topos utilisent le site. Enfin « ? » (aide : 8 lignes essentielles, « Tous les raccourcis » replié). **Il n'y a
   plus de bouton Enregistrer** : voir « Enregistrement automatique ». Sur un secteur, le sélecteur de secteur est dans le fil
   d'Ariane (avec la page du site et les autres sites).
 - **Topos** (`/edit`, l'accueil) : le nom de la bibliothèque, une **carte par topo** (couverture ou vignette de repli,
