@@ -8,7 +8,7 @@
 // automatique), pour le bouton « Publier » de l'éditeur.
 //
 // L'accès au dépôt est celui de git sur la machine (clé SSH, gestionnaire
-// d'identifiants) : rien n'est demandé de façon interactive (une invite bloquerait
+// d'identifiants), ou celui que l'appelant passe par Options.Env : rien n'est demandé de façon interactive (une invite bloquerait
 // l'éditeur) et l'adresse du dépôt n'apparaît jamais dans les messages.
 package pages
 
@@ -54,6 +54,9 @@ type Options struct {
 	// WorkDir : où créer la copie de travail (défaut : dossier temporaire du système ;
 	// un site avec PDF peut peser des centaines de Mo).
 	WorkDir string
+	// Env : variables ajoutées à chaque commande git (accès au dépôt donné par
+	// github.GitEnv quand un compte GitHub est connecté).
+	Env []string
 }
 
 // Result : ce qui a été publié.
@@ -126,6 +129,7 @@ func Publish(ctx context.Context, siteDir string, o Options) (Result, error) {
 		// rangent le gestionnaire d'identifiants (credential.helper).
 		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "LC_ALL=C")
 		cmd.Env = append(cmd.Env, sshEnv...)
+		cmd.Env = append(cmd.Env, o.Env...)
 		stdout.Reset()
 		stderr.Reset()
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr

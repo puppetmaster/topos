@@ -1,7 +1,8 @@
 'use strict';
 /* Publication du site sur GitHub Pages (API /api/publish…, voir internal/editor/publish_api.go) : menu Aperçu ›
-   « Publier le site… ». Réglages du topo (dépôt, branche, PDF joint), publication en un clic, état de la dernière
-   publication. L'accès au dépôt est celui de git sur la machine : aucun jeton n'est saisi ici. */
+   « Publier le site… ». Avec un compte GitHub connecté (API /api/github, voir internal/editor/github_api.go) : nom du
+   dépôt du site et un bouton, le dépôt est créé et GitHub Pages activé par topo. Sinon (ou « Réglages avancés ») :
+   dépôt, branche, PDF joint, et l'accès de git sur la machine. Aucun jeton n'est saisi ici. */
 
 const pubDate = iso => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 let pubWatch = 0; // minuterie du suivi de la publication en cours (voir poll)
@@ -95,8 +96,8 @@ async function publishDialog() {
     status.replaceChildren(...kids);
   }
 
-  body.append(...[
-    !info.git ? h('p', { class: 'puberr' }, 'git est introuvable sur cette machine : installez-le pour publier.') : null,
+  const gh = info.github && info.github.available ? githubPublish(info, withPDF, () => poll()) : null;
+  const manual = [
     h('label', { class: 'dlgfield' }, 'Dépôt', git),
     h('p', { class: 'note' }, 'Adresse du dépôt GitHub (ou autre) qui héberge le site. git utilise les accès de cette machine : une clé SSH, ou ',
       h('code', null, 'gh auth login'), ' puis ', h('code', null, 'gh auth setup-git'), '. Aucun mot de passe ni jeton ne se saisit ici.'),
@@ -104,12 +105,109 @@ async function publishDialog() {
     h('p', { class: 'note' }, 'Branche dédiée au site (gh-pages en général), à choisir comme source dans les réglages Pages du dépôt. Jamais main ni master.'),
     h('label', { class: 'pubcheck' }, withPDF, ' Joindre le PDF (lien de téléchargement sur l\'accueil du site)'),
     !info.typst ? h('p', { class: 'note' }, 'typst est introuvable : le PDF ne peut pas être joint.') : null,
-    h('p', { class: 'pubacts' }, pubBtn, ' ', saveBtn),
+    h('p', { class: 'pubacts' }, pubBtn, ' ', saveBtn)].filter(Boolean);
+  body.append(...[
+    !info.git ? h('p', { class: 'puberr' }, 'git est introuvable sur cette machine : installez-le pour publier.') : null,
+    gh ? gh.el : null,
+    gh ? h('details', { class: 'pubadv' }, h('summary', null, 'Réglages avancés (autre dépôt, autre hébergeur, clé SSH)'), ...manual) : null,
+    ...(gh ? [] : manual),
     status].filter(Boolean));
   if (!info.typst && !cfg.pdf) withPDF.disabled = true;
   paint();
   if (info.job && info.job.state === 'running') poll();
-  (info.config ? pubBtn : git).focus();
+  if (gh) gh.focus(); else (info.config ? pubBtn : git).focus();
+}
+
+// nom de dépôt proposé d'après le titre (« Topo du Beaunois » -> topo-du-beaunois)
+const repoSlug = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/, '') || 'topo';
+
+// Section « Publier avec GitHub » du dialogue : connexion du compte par code, puis nom du dépôt et publication.
+// withPDF : la case « Joindre le PDF » du dialogue (partagée avec les réglages avancés) ; started : suivi de la
+// publication lancée.
+function githubPublish(info, withPDF, started) {
+  const el = h('div', { class: 'pubgh' });
+  let st = info.github, wait = 0, repoName = '';
+  const cfgRepo = () => { const m = /^https:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/i.exec(info.config ? info.config.git : ''); return m ? { owner: m[1], name: m[2] } : null; };
+  const pdfBox = h('input', { type: 'checkbox', checked: withPDF.checked, disabled: withPDF.disabled, onchange: () => { withPDF.checked = pdfBox.checked; } });
+  let focusEl = null;
+  async function call(path, method) {
+    try { st = await api(path, method ? { method, headers: { 'Content-Type': 'application/json' }, body: '{}' } : undefined); }
+    catch (e) { toast(e.message, 'err'); }
+    paint();
+  }
+  // attente de la validation sur github.com : l'éditeur la reçoit en arrière-plan, la page relit l'état
+  function watch() {
+    clearTimeout(wait);
+    // (premier appel : la section n'est pas encore dans la page, d'où le test dans le délai)
+    if (st.login && st.login.state === 'pending') wait = setTimeout(async () => { if (!document.body.contains(el)) return; await call('/api/github'); watch(); }, 2000);
+  }
+  async function publish(name) {
+    if (!/^[A-Za-z0-9._-]{1,100}$/.test(name)) { toast('Nom de dépôt : lettres, chiffres, . _ - seulement', 'err'); return; }
+    const c = cfgRepo();
+    const fresh = !c || c.name.toLowerCase() !== name.toLowerCase() || c.owner.toLowerCase() !== st.account.login.toLowerCase();
+    const ok = await dialog({ title: 'Publier le site ?', confirm: 'Publier', wide: true, body: [
+      h('p', null, 'Le site du topo', pdfBox.checked ? ' (avec le PDF)' : '', ' est construit puis envoyé dans le dépôt ', h('code', null, st.account.login + '/' + name), '.'),
+      fresh ? h('p', { class: 'note' }, 'Si ce dépôt n\'existe pas, il est créé, public (GitHub Pages l\'exige pour un compte gratuit). Il ne contient que le site publié, jamais vos fichiers de travail.') : null,
+      h('p', { class: 'note' }, 'GitHub Pages est activé au premier envoi ; le site est en ligne une à deux minutes plus tard.'),
+      pdfBox.checked ? h('p', { class: 'note' }, 'La construction du PDF peut prendre quelques minutes.') : null] });
+    if (!ok) return;
+    let r;
+    try {
+      r = await api('/api/publish/github', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repo: name, pdf: pdfBox.checked }) });
+    } catch (e) { toast(e.message, 'err'); return; }
+    if (r.topo_mtime) { // topo.yaml a reçu les réglages : la page Topo ouverte ne doit pas y voir un conflit
+      if (topo) topo.topoMTime = r.topo_mtime;
+      document.dispatchEvent(new CustomEvent('topo-mtime', { detail: r.topo_mtime }));
+    }
+    info.config = { git: 'https://github.com/' + st.account.login + '/' + name + '.git', branch: 'gh-pages', pdf: pdfBox.checked };
+    started();
+  }
+  function paint() {
+    const kids = [h('h3', null, 'Publier avec GitHub')];
+    focusEl = null;
+    if (st.error) kids.push(h('p', { class: 'puberr' }, st.error));
+    if (st.account) {
+      const c = cfgRepo();
+      if (!repoName) repoName = c && c.owner.toLowerCase() === st.account.login.toLowerCase() ? c.name : repoSlug(info.title) + '-site';
+      const name = h('input', { type: 'text', value: repoName, maxlength: 100, autocomplete: 'off', spellcheck: false, 'aria-label': 'Nom du dépôt du site' });
+      const url = h('code');
+      const showURL = () => { repoName = name.value.trim(); url.textContent = 'https://' + st.account.login.toLowerCase() + '.github.io/' + repoName + '/'; };
+      name.addEventListener('input', showURL);
+      showURL();
+      const go = h('button', { class: 'btn primary', disabled: !info.git, onclick: () => publish(name.value.trim()) }, 'Publier sur GitHub');
+      focusEl = go;
+      kids.push(
+        h('p', { class: 'pubacct' }, 'Connecté à GitHub : ', h('strong', null, st.account.login), ' ',
+          h('button', { class: 'btn small', onclick: async () => { if (await dialog({ title: 'Se déconnecter de GitHub ?', confirm: 'Se déconnecter', body: [h('p', null, 'Le compte est oublié sur cette machine. Le site déjà publié reste en ligne.')] })) call('/api/github/logout', 'POST'); } }, 'Se déconnecter')),
+        h('label', { class: 'dlgfield' }, 'Dépôt du site', name),
+        h('p', { class: 'note' }, 'Adresse du site : ', url, ' Le dépôt est créé s\'il n\'existe pas.'),
+        h('label', { class: 'pubcheck' }, pdfBox, ' Joindre le PDF (lien de téléchargement sur l\'accueil du site)'),
+        h('p', { class: 'pubacts' }, go));
+    } else if (st.login && st.login.state === 'pending') {
+      const code = st.login.user_code;
+      const open = h('a', { class: 'btn primary', href: st.login.verification_uri, target: '_blank', rel: 'noopener noreferrer',
+        onclick: () => { if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {}); } }, 'Copier le code et ouvrir GitHub ↗');
+      focusEl = open;
+      kids.push(
+        h('p', null, '1. Ouvrez la page de GitHub et saisissez ce code :'),
+        h('p', { class: 'ghcode', 'aria-label': 'Code de connexion' }, code),
+        h('p', { class: 'pubacts' }, open, ' ', h('button', { class: 'btn', onclick: () => call('/api/github/login/cancel', 'POST') }, 'Annuler')),
+        h('p', null, '2. Validez l\'accès de topo sur GitHub. ', h('span', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' en attente de la validation…')));
+    } else {
+      if (st.login && st.login.state === 'error') kids.push(h('p', { class: 'puberr' }, 'Connexion interrompue : ' + st.login.error));
+      const btn = h('button', { class: 'btn primary', onclick: async () => { await call('/api/github/login', 'POST'); watch(); } }, 'Se connecter à GitHub');
+      focusEl = btn;
+      kids.push(
+        h('p', null, 'Connectez votre compte GitHub une fois : topo crée le dépôt du site, le publie et active GitHub Pages. Pas de clé SSH ni de jeton à copier.'),
+        h('p', { class: 'pubacts' }, btn),
+        h('p', { class: 'note' }, 'Pas encore de compte ? Il est gratuit : ', h('a', { href: 'https://github.com/signup', target: '_blank', rel: 'noopener noreferrer' }, 'créer un compte GitHub ↗'), '.'));
+    }
+    el.replaceChildren(...kids);
+  }
+  paint();
+  watch();
+  return { el, focus: () => { if (focusEl) focusEl.focus(); } };
 }
 
 // Service hébergé (topo-host) : le site est construit par la file de tâches du service puis servi à son adresse

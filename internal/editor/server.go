@@ -88,6 +88,10 @@ type Options struct {
 	// OpenURL ouvre une adresse dans le navigateur du système (application de
 	// bureau : la fenêtre n'a pas d'onglets ; voir desktop_api.go). Nil : route absente.
 	OpenURL func(url string) error
+	// GitHub : connexion à un compte GitHub (github_api.go) ; nil : réglage par défaut
+	// (TOPO_GITHUB_CLIENT_ID ou GitHubClientID, compte rangé dans le dossier de
+	// configuration), jamais en mode hébergé.
+	GitHub *GitHubOptions
 }
 
 // Server est le serveur d'édition d'un espace de travail : une bibliothèque de
@@ -147,6 +151,7 @@ type Server struct {
 	migMu sync.RWMutex
 	cache *imgproc.Cache
 	pub   pubState // publications sur GitHub Pages (publish_api.go)
+	gh    ghState  // compte GitHub connecté (github_api.go)
 }
 
 // tokenCookiePrefix préfixe le cookie (HttpOnly, SameSite=Strict) qui porte le
@@ -274,6 +279,7 @@ func New(opts Options) (*Server, error) {
 		imgDir = filepath.Join(s.cacheDir, "img")
 	}
 	s.cache = &imgproc.Cache{Dir: imgDir}
+	s.gh.cfg = githubConfig(opts, logf)
 	if res, ran, err := s.cache.AutoPurge(); err != nil {
 		logf("purge du cache d'images : %v", err)
 	} else if ran && res.Removed > 0 {
@@ -529,6 +535,13 @@ func (s *Server) Handler() http.Handler {
 	if s.opts.OpenURL != nil {
 		mux.HandleFunc("POST /api/desktop/open", jsonOnly(s.handleDesktopOpen))
 	}
+	// compte GitHub (github_api.go) : application de bureau et topo serve seulement
+	if s.gh.cfg != nil {
+		mux.HandleFunc("GET /api/github", s.handleGitHubGet)
+		mux.HandleFunc("POST /api/github/login", jsonOnly(s.handleGitHubLogin))
+		mux.HandleFunc("POST /api/github/login/cancel", jsonOnly(s.handleGitHubCancel))
+		mux.HandleFunc("POST /api/github/logout", jsonOnly(s.handleGitHubLogout))
+	}
 	// historique Git de l'espace de travail (history_api.go)
 	mux.HandleFunc("GET /api/history/status", s.handleHistoryStatus)
 	mux.HandleFunc("GET /api/history/log", s.handleHistoryLog)
@@ -555,6 +568,9 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET "+p+"/publish", s.shared(sc((*scope).handlePublishGet)))
 		mux.HandleFunc("POST "+p+"/publish/config", jsonOnly(s.shared(sc((*scope).handlePublishConfig))))
 		mux.HandleFunc("POST "+p+"/publish", jsonOnly(s.shared(sc((*scope).handlePublish))))
+		if s.gh.cfg != nil {
+			mux.HandleFunc("POST "+p+"/publish/github", jsonOnly(s.shared(sc((*scope).handlePublishGitHub))))
+		}
 		mux.HandleFunc("POST "+p+"/topo", jsonOnly(s.shared(sc((*scope).handleTopoSave))))
 		mux.HandleFunc("GET "+p+"/topo/intro", sc((*scope).handleIntroGet))
 		mux.HandleFunc("POST "+p+"/topo/intro", jsonOnly(s.shared(sc((*scope).handleIntroSave))))
