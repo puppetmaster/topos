@@ -13,6 +13,9 @@ eq(S.toMarkdown([{ t: 'ul', c: [{ t: 'li', c: [t('a')] }, { t: 'li', c: [t('b')]
 eq(S.toMarkdown([{ t: 'ol', s: 3, c: [{ t: 'li', c: [t('a')] }, { t: 'li', c: [t('b')] }] }]), '3. a\n4. b\n');
 eq(S.toMarkdown([{ t: 'p', c: [t('1. pas une liste * ni _ça_')] }]), '1\\. pas une liste \\* ni \\_ça\\_\n', 'échappements');
 eq(S.toMarkdown([{ t: 'img', src: 'images/p.jpg', cap: 'Le mur' }]), '![Le mur](images/p.jpg)\n');
+eq(S.toMarkdown([{ t: 'img', src: 'images/p.jpg', cap: 'Le mur', size: 'medium', pos: 'right' }]), '![Le mur](images/p.jpg){moyenne droite}\n', 'image réglée');
+eq(JSON.stringify(S.imageOpts('Droite, PETITE')), JSON.stringify({ size: 'small', pos: 'right' }), 'réglage lu');
+eq(JSON.stringify(S.imageOpts('large left')), JSON.stringify({ size: 'large', pos: 'left' }), 'réglage en anglais');
 eq(S.toMarkdown([{ t: 'p', c: [{ t: 'a', href: 'https://ex.org/a b', c: [t('lien')] }] }]), '[lien](https://ex.org/a%20b)\n');
 eq(S.toMarkdown([{ t: 'p', c: [] }, { t: 'p', c: [t(' ')] }]), '', 'paragraphes vides');
 eq(S.toMarkdown([t('texte nu'), { t: 'p', c: [t('suite')] }]), 'texte nu\n\nsuite\n', 'texte hors paragraphe');

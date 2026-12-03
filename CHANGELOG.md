@@ -9,6 +9,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Pages des sites : placement libre des images. Taille (petite, moyenne, grande) et position (gauche, centre, droite)
+  par image, écrites `![légende](images/x.jpg){moyenne droite}` ; une image petite ou moyenne à gauche ou à droite a le
+  texte qui suit à côté d'elle (site web : il l'entoure ; PDF : les paragraphes suivants se posent à côté, autant que la
+  hauteur de l'image en porte). Éditeur visuel : barre de l'image (taille, position, monter, descendre, légende,
+  retirer) et glisser-déposer entre deux blocs. Sans réglage, rendu inchangé.
+
 ### Modifié
 - Éditeur, fiche du site : la description s'écrit avec le même éditeur que les pages (mode visuel sur une feuille,
   « Mode avancé » pour le Markdown, alignements, plein écran) ; elle reste enregistrée avec la fiche (annuler compris).

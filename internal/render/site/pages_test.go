@@ -21,7 +21,7 @@ func TestSitePagesAndSitePDF(t *testing.T) {
 	dir := writeTree(t, map[string]string{
 		"topo.yaml":                        "title: Topo\n",
 		"sites/alpha/site.yaml":            "name: Alpha\npages:\n  - { title: Notre histoire, file: pages/01-histoire.md }\n",
-		"sites/alpha/pages/01-histoire.md": "Il était **une fois**.\n\n![Le mur](images/p.jpg \"Le mur en 1985\")\n\nFin.\n",
+		"sites/alpha/pages/01-histoire.md": "Il était **une fois**.\n\n![Le mur](images/p.jpg \"Le mur en 1985\")\n\nFin.\n\n![Détail](images/p.jpg){moyenne droite}\n\nÀ côté.\n",
 		"sites/alpha/images/p.jpg":         "", "sites/alpha/sectors/01-x.yaml": sectorFor("X"),
 		"sites/beta/site.yaml": "name: Bêta\n", "sites/beta/images/p.jpg": "", "sites/beta/sectors/01-x.yaml": sectorFor("Y"),
 	})
@@ -58,7 +58,8 @@ func TestSitePagesAndSitePDF(t *testing.T) {
 	files := fileList(t, out)
 	page := string(files["alpha/page-histoire.html"])
 	for _, want := range []string{"<h1>Notre histoire</h1>", "<strong>une fois</strong>", `<figure class="page-figure"><img src="../images/alpha-page-histoire-1-`,
-		"<figcaption>Le mur en 1985</figcaption>", "<p>Fin.</p>", `href="../alpha/index.html">Alpha</a>`} {
+		"<figcaption>Le mur en 1985</figcaption>", "<p>Fin.</p>", `href="../alpha/index.html">Alpha</a>`,
+		`<figure class="page-figure fig-medium fig-right"><img`, `sizes="(min-width: 900px) 23rem, 50vw"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page : manque %q", want)
 		}

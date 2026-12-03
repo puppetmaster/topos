@@ -241,7 +241,8 @@ func TestPDFPageEditorConstructs(t *testing.T) {
 		t.Skip("typst absent")
 	}
 	text := "## Histoire\n\n::: center\n### Centré\n\nUn texte **centré**.\n:::\n\n::: right\n*Signé : le club*\n:::\n\n::: justify\nUn long paragraphe justifié.\n:::\n\n" +
-		"1. premier\n2. second\n   - imbriqué\n\n> Une citation\n> sur deux lignes\n\n---\n\n```\ncode *brut*\n```\n\n1\\. pas une liste\n"
+		"1. premier\n2. second\n   - imbriqué\n\n> Une citation\n> sur deux lignes\n\n---\n\n```\ncode *brut*\n```\n\n1\\. pas une liste\n\n" +
+		"![À droite](images/p.jpg){moyenne droite}\n\nUn.\n\nDeux.\n\n![À gauche](images/p.jpg){petite gauche}\n\nTrois.\n\n![Grande](images/p.jpg){grande}\n\n![Seule à côté](images/p.jpg){petite droite}\n"
 	dir := writeSites(t, map[string]string{
 		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\npages:\n  - { title: Histoire, file: pages/h.md }\n",
 		"sites/a/pages/h.md": text, "sites/a/images/p.jpg": "", "sites/a/sectors/01-x.yaml": pdfSectorFor("X", "Aigle"),

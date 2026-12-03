@@ -18,7 +18,8 @@
 let siteMTimeSink = null;
 const siteMTimeFrom = r => { if (r && r.site_mtime && siteMTimeSink) siteMTimeSink(r.site_mtime); };
 
-const PAGE_IMG_RE = /^!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"([^"]*)")?\s*\)$/;
+// image seule sur sa ligne, réglage facultatif : ![légende](images/x.jpg "titre"){moyenne droite} (voir model/pages.go)
+const PAGE_IMG_RE = /^!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"([^"]*)")?\s*\)(?:\{([^{}]*)\})?$/;
 const pagesURL = (slug, page) => siteURL(slug, '_pages' + (page ? '/' + enc(page) : ''));
 
 // ---------- composant d'écriture ----------
@@ -61,12 +62,12 @@ function docEditor(o) {
     const flush = () => { if (cur.join('\n').trim()) parts.push({ text: cur.join('\n') }); cur = []; };
     for (const l of text.split('\n')) {
       const m = o.images ? PAGE_IMG_RE.exec(l.trim()) : null;
-      if (m) { flush(); parts.push({ img: m[2], cap: m[3] || m[1] }); } else cur.push(l);
+      if (m) { flush(); parts.push({ img: m[2], cap: m[3] || m[1], opts: MdSer.imageOpts(m[4]) }); } else cur.push(l);
     }
     flush();
     const out = [];
     for (const x of parts) {
-      if (x.img) { out.push({ t: 'img', src: x.img, cap: x.cap }); continue; }
+      if (x.img) { out.push({ t: 'img', src: x.img, cap: x.cap, size: x.opts.size, pos: x.opts.pos }); continue; }
       const r = await jsonPost('/api/markdown', { text: x.text });
       out.push(...(r.blocks || []));
     }
@@ -78,28 +79,64 @@ function docEditor(o) {
     switch (n.t) {
       // passage aligné : ses blocs portent l'alignement (Entrée le reprend dans le paragraphe suivant)
       case 'al': return kids().map(e => { if (e.nodeType === 1) e.dataset.align = n.x; return e; });
-      case 'img': return imgBlock(n.src, n.cap);
+      case 'img': return imgBlock(n.src, n.cap, n.size, n.pos);
       case 'a': return h('a', { 'data-href': n.href || n.to || '', title: n.href || n.to || '' }, kids());
       case 'pre': return h('pre', null, n.x || '');
       default: { const e = mdNode(n.t === 'code' || n.t === 't' ? n : { ...n, c: [] }); if (e && e.nodeType === 1 && n.c) e.append(...kids()); return e; }
     }
   }
-  // image (pages des sites) : bloc non éditable ; double-clic ou ✎ : légende ; × : retirer
-  function imgBlock(src, cap) {
-    const fig = h('figure', { class: 'docimg', contenteditable: 'false', 'data-src': src, 'data-cap': cap || '' });
+  // Image (pages des sites) : bloc non éditable, avec sa barre (taille, position, monter, descendre, légende, retirer)
+  // et déplaçable à la souris (glisser-déposer entre deux blocs). Taille et position : comme sur le site (fig-*).
+  const SIZES = [['small', 'Petite', 'Un tiers de la largeur'], ['medium', 'Moyenne', 'La moitié de la largeur'], ['large', 'Grande', 'Toute la largeur']];
+  const POSES = [['left', '⇤', 'À gauche (petite ou moyenne : le texte qui suit à côté)'], ['center', '↔', 'Centrée'], ['right', '⇥', 'À droite (petite ou moyenne : le texte qui suit à côté)']];
+  function figClass(fig) {
+    fig.className = 'docimg' + (fig.dataset.size ? ' fig-' + fig.dataset.size : '') + (fig.dataset.pos ? ' fig-' + fig.dataset.pos : '');
+    for (const b of fig.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String(fig.dataset[k] === v)); }
+  }
+  function imgBlock(src, cap, size, pos) {
+    const fig = h('figure', { class: 'docimg', contenteditable: 'false', draggable: 'true', 'data-src': src, 'data-cap': cap || '', 'data-size': size || '', 'data-pos': pos || '',
+      tabindex: 0, 'aria-label': 'Image ' + (cap || src) + ' : glisser pour la déplacer' });
     const caption = h('figcaption', null, cap || 'Sans légende');
+    const touch = () => { figClass(fig); visDirty = true; changed(); };
     const editCap = async () => {
       const r = await dialog({ title: 'Légende de l\'image', confirm: 'OK', fields: [{ label: 'Légende', value: fig.dataset.cap, maxlength: 300 }] });
       if (!r) return;
-      fig.dataset.cap = r[0].trim(); caption.textContent = fig.dataset.cap || 'Sans légende'; visDirty = true; changed();
+      fig.dataset.cap = r[0].trim(); caption.textContent = fig.dataset.cap || 'Sans légende'; touch();
     };
+    // monter / descendre : passe de l'autre côté du bloc voisin
+    const move = d => {
+      const sib = d < 0 ? fig.previousElementSibling : fig.nextElementSibling;
+      if (!sib) return;
+      if (d < 0) sib.before(fig); else sib.after(fig);
+      touch(); fig.scrollIntoView({ block: 'nearest' }); fig.focus();
+    };
+    const tbtn = (label, title, onclick, set) => h('button', { class: 'btn sm', type: 'button', title, 'aria-label': title, 'data-set': set || null, onmousedown: ev => ev.preventDefault(), onclick }, label);
     const url = o.images && o.images[src];
-    fig.append(url ? h('img', { src: url, alt: cap || '' }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + src), caption,
-      h('span', { class: 'docimg-tools' },
-        h('button', { class: 'btn sm', type: 'button', title: 'Modifier la légende', onclick: editCap }, '✎ Légende'),
-        h('button', { class: 'btn sm', type: 'button', title: 'Retirer l\'image du texte', onclick: () => { fig.remove(); visDirty = true; changed(); } }, '×')));
+    fig.append(url ? h('img', { src: url, alt: cap || '', draggable: 'false' }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + src), caption,
+      h('span', { class: 'docimg-tools', role: 'toolbar', 'aria-label': 'Image' },
+        ...SIZES.map(([v, l, t]) => tbtn(l, t, () => { fig.dataset.size = fig.dataset.size === v ? '' : v; touch(); }, 'size:' + v)),
+        h('span', { class: 'docsep', 'aria-hidden': 'true' }),
+        ...POSES.map(([v, l, t]) => tbtn(l, t, () => { fig.dataset.pos = fig.dataset.pos === v ? '' : v; touch(); }, 'pos:' + v)),
+        h('span', { class: 'docsep', 'aria-hidden': 'true' }),
+        tbtn('↑', 'Monter (avant le bloc précédent)', () => move(-1)), tbtn('↓', 'Descendre (après le bloc suivant)', () => move(1)),
+        tbtn('✎', 'Modifier la légende', editCap),
+        tbtn('×', 'Retirer l\'image du texte', () => { fig.remove(); visDirty = true; changed(); })));
     fig.addEventListener('dblclick', editCap);
+    fig.addEventListener('dragstart', ev => { dragFig = fig; fig.classList.add('dragging'); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('application/x-topo-figure', '1'); });
+    fig.addEventListener('dragend', () => { fig.classList.remove('dragging'); dragFig = null; dropMark.remove(); });
+    figClass(fig);
     return fig;
+  }
+  // glisser-déposer d'une image : une ligne montre où elle ira (avant ou après le bloc sous le pointeur)
+  let dragFig = null;
+  const dropMark = h('div', { class: 'docdrop', contenteditable: 'false', 'aria-hidden': 'true' });
+  function dropTarget(ev) {
+    /** @type {any} */
+    let n = document.elementFromPoint(ev.clientX, ev.clientY);
+    while (n && n.parentNode !== vis) n = n.parentNode;
+    if (!n || n === dropMark || n === dragFig) return null;
+    const r = n.getBoundingClientRect();
+    return { block: n, after: ev.clientY > r.top + r.height / 2 };
   }
   async function loadVisual(text) {
     const seq = ++loading;
@@ -121,7 +158,7 @@ function docEditor(o) {
     try { tree = await parse(ta.value); } catch (e) { prev.replaceChildren(h('p', { class: 'note warn' }, e.message)); return; }
     if (seq !== pseq) return;
     const out = tree.map(n => n.t === 'img'
-      ? h('figure', { class: 'pagefig' }, o.images && o.images[n.src] ? h('img', { src: o.images[n.src], alt: n.cap }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + n.src), n.cap ? h('figcaption', null, n.cap) : null)
+      ? h('figure', { class: 'pagefig' + (n.size ? ' fig-' + n.size : '') + (n.pos ? ' fig-' + n.pos : '') }, o.images && o.images[n.src] ? h('img', { src: o.images[n.src], alt: n.cap }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + n.src), n.cap ? h('figcaption', null, n.cap) : null)
       : mdNode(n)).filter(Boolean);
     prev.replaceChildren(...(out.length ? out : [h('p', { class: 'note' }, 'L\'aperçu apparaît ici.')]));
   }
@@ -259,8 +296,20 @@ function docEditor(o) {
     const t = (ev.clipboardData && ev.clipboardData.getData('text/plain')) || '';
     if (t) document.execCommand('insertText', false, t);
   });
+  vis.addEventListener('dragover', ev => {
+    if (!dragFig) return;
+    ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
+    const t = dropTarget(ev);
+    if (t) { if (t.after) t.block.after(dropMark); else t.block.before(dropMark); }
+  });
   vis.addEventListener('drop', ev => {
     ev.preventDefault();
+    if (dragFig) {
+      if (dropMark.parentNode === vis) dropMark.replaceWith(dragFig);
+      dragFig.classList.remove('dragging'); dragFig = null; dropMark.remove();
+      visDirty = true; changed();
+      return;
+    }
     const t = ev.dataTransfer && ev.dataTransfer.getData('text/plain');
     if (t) document.execCommand('insertText', false, t);
   });

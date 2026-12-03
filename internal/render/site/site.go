@@ -763,8 +763,18 @@ func (b *builder) sitePage(st *model.Site, pg *model.SitePage, multi bool) (*Pag
 			parts = append(parts, "../"+s) // la page est dans un sous-dossier
 		}
 		esc := template.HTMLEscapeString
-		fmt.Fprintf(&body, `<figure class="page-figure"><img src="%s" srcset="%s" sizes="(min-width: 900px) 46rem, 100vw" width="%d" height="%d" alt="%s" loading="lazy">`,
-			esc("../"+img.Src), esc(strings.Join(parts, ", ")), img.W, img.H, esc(bl.Caption))
+		// taille et position ({moyenne droite}) : classes fig-<taille> fig-<position> (voir style.css) ; une image
+		// petite ou moyenne à gauche ou à droite flotte, le texte qui suit l'entoure
+		cls, sizes := "page-figure", "(min-width: 900px) 46rem, 100vw"
+		if bl.Size != "" {
+			cls += " fig-" + bl.Size
+			sizes = map[string]string{"small": "(min-width: 900px) 16rem, 33vw", "medium": "(min-width: 900px) 23rem, 50vw", "large": sizes}[bl.Size]
+		}
+		if bl.Pos != "" {
+			cls += " fig-" + bl.Pos
+		}
+		fmt.Fprintf(&body, `<figure class="%s"><img src="%s" srcset="%s" sizes="%s" width="%d" height="%d" alt="%s" loading="lazy">`,
+			cls, esc("../"+img.Src), esc(strings.Join(parts, ", ")), sizes, img.W, img.H, esc(bl.Caption))
 		if bl.Caption != "" {
 			fmt.Fprintf(&body, "<figcaption>%s</figcaption>", mdInline(bl.Caption))
 		}
