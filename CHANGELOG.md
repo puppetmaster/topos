@@ -35,6 +35,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   « (suite) ». Si la photo devait y être trop petite, l'aperçu de l'éditeur dit que la disposition ne tient pas.
 
 ### Modifié
+- Éditeur de textes, mode visuel : on écrit sur une feuille claire (la page, comme dans le PDF) posée sur un fond, dont
+  les bords se voient quel que soit le thème de l'éditeur ; en plein écran, la feuille occupe toute la hauteur.
 - PDF : une liste de voies courte à côté d'une illustration ne reste plus tassée en haut de sa colonne : le texte
   grossit (jusqu'à +30 %) tant que tout tient sur la page, et une colonne de voies plus courte que sa voisine écarte
   ses entrées pour finir à la même hauteur.
