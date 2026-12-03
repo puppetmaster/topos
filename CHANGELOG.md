@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.9.0] - 2026-12-03
+
 ### Corrigé
 - PDF : les listes numérotées, les citations (`> …`), les séparateurs (`---`) et les blocs de code des textes sortaient
   comme du texte brut ; un paragraphe commençant par « 1\\. » (pas une liste) devenait une liste numérotée.
@@ -335,7 +337,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.8.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/puppetmaster/topos/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/puppetmaster/topos/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/puppetmaster/topos/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/puppetmaster/topos/compare/v0.6.0...v0.6.1
