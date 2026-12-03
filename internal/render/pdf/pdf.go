@@ -490,13 +490,18 @@ type Page struct {
 	Blocks []PageBlock `json:"blocks"`
 }
 
-// PageBlock : texte (balisage Typst) ou figure (File, dimensions, légende).
+// PageBlock : texte (balisage Typst ; Parts : le même en morceaux de premier niveau, pour en poser une partie à
+// côté d'une image) ou figure (File, dimensions, légende ; Size : small | medium | large, Pos : left | center |
+// right, vides sans réglage).
 type PageBlock struct {
-	Text    string `json:"text,omitempty"`
-	File    string `json:"file,omitempty"`
-	W       int    `json:"w,omitempty"`
-	H       int    `json:"h,omitempty"`
-	Caption string `json:"caption,omitempty"`
+	Text    string   `json:"text,omitempty"`
+	Parts   []string `json:"parts,omitempty"`
+	File    string   `json:"file,omitempty"`
+	W       int      `json:"w,omitempty"`
+	H       int      `json:"h,omitempty"`
+	Caption string   `json:"caption,omitempty"`
+	Size    string   `json:"size,omitempty"`
+	Pos     string   `json:"pos,omitempty"`
 }
 
 // Band : couleur d'une bande de cotation.
@@ -1193,14 +1198,14 @@ func sitePages(st *model.Site, prep func(src, name string) (string, int, int, er
 		p := Page{Title: pg.Title, Blocks: []PageBlock{}}
 		for bi, bl := range pg.Blocks() {
 			if bl.Image == "" {
-				p.Blocks = append(p.Blocks, PageBlock{Text: mdtypst.Blocks(bl.Text)})
+				p.Blocks = append(p.Blocks, PageBlock{Text: mdtypst.Blocks(bl.Text), Parts: mdtypst.Units(bl.Text)})
 				continue
 			}
 			f, w, h, err := prep(bl.Image, fmt.Sprintf("%s-page-%s-%d", st.Slug, pg.Slug, bi))
 			if err != nil {
 				return nil, err
 			}
-			p.Blocks = append(p.Blocks, PageBlock{File: f, W: w, H: h, Caption: mdtypst.Inline(bl.Caption)})
+			p.Blocks = append(p.Blocks, PageBlock{File: f, W: w, H: h, Caption: mdtypst.Inline(bl.Caption), Size: bl.Size, Pos: bl.Pos})
 		}
 		out = append(out, p)
 	}

@@ -488,6 +488,14 @@ try {
   const withImg = fs.readFileSync(pageFile, 'utf8');
   ok('image envoyée depuis l\'éditeur : dans le dossier du site, montrée, citée en images/…', fs.existsSync(path.join(TOPO_DIR, 'sites/demo/images/photo-du-mur.jpg')) &&
     await P.ev(`!!document.querySelector('.docvis .docimg img[src]')`) && withImg.includes('![Légende de la photo](images/photo-du-mur.jpg)'), withImg.slice(-120) + ' | ' + await P.ev(`document.querySelector('.modal .note.warn')?.textContent || ''`));
+  // barre de l'image : taille, position, monter ; le réglage s'écrit {moyenne droite}
+  const figBtn = label => P.ev(`(()=>{const f=[...document.querySelectorAll('.docvis .docimg')].pop(); const b=[...f.querySelectorAll('.docimg-tools button')].find(b=>b.getAttribute('aria-label').startsWith(${JSON.stringify(label)})); b.click();})()`);
+  await figBtn('La moitié'); await figBtn('À droite'); await figBtn('Monter');
+  await sleep(2200);
+  const figMd = fs.readFileSync(pageFile, 'utf8');
+  ok('image : moyenne, à droite, montée d\'un bloc ; écrite {moyenne droite}', figMd.includes('![Légende de la photo](images/photo-du-mur.jpg){moyenne droite}') &&
+    figMd.indexOf('{moyenne droite}') < figMd.indexOf('Bouilland, 2026') &&
+    await P.ev(`[...document.querySelectorAll('.docvis .docimg')].pop().className === 'docimg fig-medium fig-right'`), figMd.slice(-200));
   // mode avancé : les symboles, l'aperçu à côté ; le choix se garde
   await P.ev(`document.querySelector('.docmode').click()`); await sleep(500);
   ok('mode avancé : le Markdown et l\'aperçu', await P.ev(`document.querySelector('.docdesk').hidden && !document.querySelector('.docsplit').hidden && document.querySelector('.docta').value.includes('**fort**') && document.querySelector('.docmode').getAttribute('aria-pressed') === 'true'`));

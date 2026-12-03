@@ -82,6 +82,46 @@ func Blocks(md string) string {
 	return blocks(strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n"))
 }
 
+// Units convertit du Markdown multi-paragraphes en morceaux de premier niveau (un paragraphe, un titre, une
+// liste, une citation, un passage aligné, un bloc de code chacun) : le PDF peut alors en poser une partie à côté
+// d'une image (pages des sites) et le reste en dessous. Blocks(md) équivaut à la jonction des morceaux.
+func Units(md string) []string {
+	lines := strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n")
+	var out []string
+	var cur []string
+	fence, align := false, false
+	flush := func() {
+		if b := blocks(cur); strings.TrimSpace(b) != "" {
+			out = append(out, b)
+		}
+		cur = nil
+	}
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		switch {
+		case strings.HasPrefix(t, "```") && !align:
+			fence = !fence
+		case !fence:
+			if w, c := alignOpen(t); w != "" && !align {
+				flush()
+				align = true
+			} else if c && align {
+				cur = append(cur, l)
+				align = false
+				flush()
+				continue
+			}
+		}
+		if t == "" && !fence && !align {
+			flush()
+			continue
+		}
+		cur = append(cur, l)
+	}
+	flush()
+	return out
+}
+
 // alignWords : sens d'alignement des blocs « ::: » (mêmes que le site).
 var alignWords = map[string]bool{"center": true, "right": true, "justify": true, "left": true}
 

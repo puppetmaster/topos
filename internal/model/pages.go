@@ -18,8 +18,10 @@ import (
 // PDF (dans celui du topo, avant les secteurs du site, et dans celui du site seul).
 //
 // Une image se place seule sur sa ligne : ![légende](images/photo.jpg) (chemin relatif
-// au dossier du site) ; elle devient une figure, avec sa légende. Le reste est le
-// Markdown habituel (paragraphes, titres, listes, gras, italique, liens).
+// au dossier du site) ; elle devient une figure, avec sa légende. Un réglage facultatif suit :
+// ![légende](images/photo.jpg){moyenne droite} : taille (petite, moyenne, grande) et position
+// (gauche, centre, droite ; une image petite ou moyenne à gauche ou à droite a le texte qui suit
+// à côté d'elle). Sans réglage : rendu habituel. Le reste est le Markdown habituel.
 
 // MaxPageBytes : taille maximale du texte d'une page.
 const MaxPageBytes = 256 << 10
@@ -38,16 +40,41 @@ type SitePage struct {
 	Images map[string]string `yaml:"-"`
 }
 
-// PageBlock : morceau d'une page, du texte Markdown ou une image (Image : chemin résolu).
+// PageBlock : morceau d'une page, du texte Markdown ou une image (Image : chemin résolu ;
+// Size : small | medium | large, Pos : left | center | right, vides sans réglage).
 type PageBlock struct {
 	Text    string
 	Image   string
 	Caption string
+	Size    string
+	Pos     string
+}
+
+// ImageOpts lit le réglage d'une image de page ({moyenne droite}) : taille et position (mots
+// français ou anglais, dans n'importe quel ordre ; un mot inconnu est ignoré).
+func ImageOpts(s string) (size, pos string) {
+	for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return r == ' ' || r == ',' || r == '.' || r == '\t' }) {
+		switch w {
+		case "petite", "petit", "small":
+			size = "small"
+		case "moyenne", "moyen", "medium":
+			size = "medium"
+		case "grande", "grand", "large":
+			size = "large"
+		case "gauche", "left":
+			pos = "left"
+		case "centre", "centrée", "centree", "center":
+			pos = "center"
+		case "droite", "right":
+			pos = "right"
+		}
+	}
+	return size, pos
 }
 
 // imageLineRe : une image seule sur sa ligne, avec une légende facultative en titre
 // (![texte](chemin "légende")) ; sinon la légende est le texte entre crochets.
-var imageLineRe = regexp.MustCompile(`^!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"([^"]*)")?\s*\)$`)
+var imageLineRe = regexp.MustCompile(`^!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"([^"]*)")?\s*\)(?:\{([^{}]*)\})?$`)
 
 // inlineImageRe : image au milieu du texte (non prise en charge) : remplacée par son texte.
 var inlineImageRe = regexp.MustCompile(`!\[([^\]]*)\]\([^)]*\)`)
@@ -86,7 +113,8 @@ func (p *SitePage) Blocks() []PageBlock {
 			if cp == "" {
 				cp = m[1]
 			}
-			out = append(out, PageBlock{Image: abs, Caption: strings.TrimSpace(cp)})
+			size, pos := ImageOpts(m[4])
+			out = append(out, PageBlock{Image: abs, Caption: strings.TrimSpace(cp), Size: size, Pos: pos})
 		}
 	}
 	flush()

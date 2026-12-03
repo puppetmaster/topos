@@ -460,6 +460,18 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .page-figure { margin: 1.5rem 0; }
 .page-figure img { display: block; width: 100%; height: auto; border-radius: 10px; }
 .page-figure figcaption { color: var(--muted); font-size: .85rem; font-style: italic; text-align: center; margin-top: .4rem; }
+/* taille et position d'une image de page ({petite|moyenne|grande gauche|centre|droite}) : petite ou moyenne à gauche ou
+   à droite, elle flotte et le texte qui suit l'entoure ; sur un écran étroit, elle reprend toute la largeur */
+.page-article { display: flow-root; }
+.page-figure.fig-small { width: 33%; }
+.page-figure.fig-medium { width: 50%; }
+.page-figure.fig-small, .page-figure.fig-medium { margin-left: auto; margin-right: auto; }
+.page-figure.fig-left:is(.fig-small, .fig-medium) { float: left; margin: .3rem 1.5rem 1rem 0; }
+.page-figure.fig-right:is(.fig-small, .fig-medium) { float: right; margin: .3rem 0 1rem 1.5rem; }
+.page-figure.fig-left:not(.fig-small, .fig-medium) figcaption { text-align: left; }
+.page-figure.fig-right:not(.fig-small, .fig-medium) figcaption { text-align: right; }
+.page-article h2, .page-article h3 { clear: both; }
+@media (max-width: 40rem) { .page-figure.fig-small, .page-figure.fig-medium { float: none; width: auto; margin: 1.5rem 0; } }
 
 /* Fenêtre de choix des PDF (accueil) : le topo complet et chaque site seul */
 .pdf-choice { border: 0; border-radius: 16px; padding: 0; width: min(56rem, 94vw); max-height: 88vh; background: var(--bg); color: var(--fg); box-shadow: 0 20px 60px rgb(0 0 0 / .35); }

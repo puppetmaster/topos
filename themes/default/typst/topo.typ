@@ -1415,21 +1415,56 @@
   let sp-body = {
     title-rule(p.title, size: 18pt)
     v(4mm * k)
-    columns(n, gutter: gut, {
+    columns(n, gutter: gut, context {
       set par(justify: true)
       set text(size: 9.5pt * k)
-      for b in p.blocks {
+      // texte à la mesure de la page (les mesures ne voient pas les règles posées ici)
+      let styled(body) = { set par(justify: true); set text(size: 9.5pt * k); body }
+      let skip = 0 // morceaux du texte suivant déjà posés à côté d'une image
+      let bs = p.blocks
+      for (i, b) in bs.enumerate() {
         if b.at("file", default: "") != "" {
-          let w = calc.min(colw, bh * 0.45 * b.w / b.h)
-          block(breakable: false, width: 100%, above: 3mm * k, below: 4mm * k, {
-            align(center, image(b.file, width: w))
+          // taille ({petite|moyenne|grande}) : 1/3, 1/2 ou toute la colonne ; sans réglage : comme avant
+          let size = b.at("size", default: "")
+          let pos = b.at("pos", default: "")
+          let frac = if size == "small" { 1 / 3 } else if size == "medium" { 0.5 } else { 1 }
+          let w = if size == "" { calc.min(colw, bh * 0.45 * b.w / b.h) } else { calc.min(colw * frac, bh * 0.6 * b.w / b.h) }
+          let cap-align = if pos == "left" { left } else if pos == "right" { right } else { center }
+          let fig = {
+            image(b.file, width: w)
             if b.at("caption", default: "") != "" {
               v(1mm)
-              align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(b.caption)))
+              block(width: w, align(cap-align, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(b.caption))))
             }
-          })
+          }
+          let next = bs.at(i + 1, default: (:))
+          let parts = next.at("parts", default: ())
+          if pos in ("left", "right") and frac < 1 and parts.len() > 0 {
+            // à côté du texte qui suit : autant de morceaux que la hauteur de l'image en porte (un au moins)
+            let tw = colw - w - 4mm * k
+            let fh = measure(block(width: w, fig)).height
+            let (n2, acc) = (0, 0pt)
+            for pt in parts {
+              if n2 > 0 and acc >= fh { break }
+              acc += measure(block(width: tw, styled(md(pt)))).height + 2mm * k
+              n2 += 1
+            }
+            skip = n2
+            let txt = md(parts.slice(0, n2).join("\n\n"))
+            block(width: 100%, above: 3mm * k, below: 3mm * k, grid(
+              columns: if pos == "left" { (w, 1fr) } else { (1fr, w) }, column-gutter: 4mm * k, align: top,
+              ..if pos == "left" { (fig, txt) } else { (txt, fig) }))
+          } else {
+            block(breakable: false, width: 100%, above: 3mm * k, below: 4mm * k,
+              align(if pos == "left" { left } else if pos == "right" { right } else { center }, box(width: w, fig)))
+          }
         } else {
-          md(b.text)
+          let parts = b.at("parts", default: ())
+          if skip > 0 and parts.len() > 0 {
+            let rest = parts.slice(calc.min(skip, parts.len()))
+            if rest.len() > 0 { md(rest.join("\n\n")) }
+          } else { md(b.text) }
+          skip = 0
           v(2mm * k)
         }
       }

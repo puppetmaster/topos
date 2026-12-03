@@ -470,7 +470,11 @@ mon-topo/
   blocs de Pandoc et markdown-it ; pas d'imbrication ; un bloc jamais fermé reste du texte). Sans passage aligné, le
   site aligne à gauche et le PDF justifie. Ces règles valent aussi pour l'introduction et les descriptions. Une **image** se place seule sur sa ligne, avec un chemin relatif au dossier du site :
   `![légende](images/photo.jpg)` ; une légende différente du texte alternatif peut aller en titre :
-  `![Le mur](images/mur.jpg "Le mur en 1985")`. Dans l'éditeur : onglet « Pages » du site (`/edit/site/<site>/_pages`) :
+  `![Le mur](images/mur.jpg "Le mur en 1985")`. Un réglage facultatif suit l'image : `{moyenne droite}`, taille
+  (`petite` : un tiers de la largeur, `moyenne` : la moitié, `grande` : toute la largeur) et position (`gauche`,
+  `centre`, `droite` ; mots anglais acceptés). Une image petite ou moyenne à gauche ou à droite a le texte qui suit à
+  côté d'elle : sur le site web il l'entoure, dans le PDF les paragraphes qui suivent se posent à côté, autant que la
+  hauteur de l'image en porte, puis le texte reprend toute la largeur. Sans réglage : rendu habituel. Dans l'éditeur : onglet « Pages » du site (`/edit/site/<site>/_pages`) :
   liste des pages à gauche (créer, ordonner par glisser-déposer, supprimer : le fichier va dans la corbeille du site),
   page choisie en pleine largeur, écrite directement mise en forme (comme un traitement de texte ; « Mode avancé » :
   le Markdown et son aperçu), titres, listes, liens, image, plein écran ; enregistrement automatique

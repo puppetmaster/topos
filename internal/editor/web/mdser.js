@@ -76,7 +76,7 @@ const MdSer = (() => {
       case 'h': { const s = inline(n.c).trim(); return s ? '#'.repeat(Math.min(6, Math.max(1, n.l || 2))) + ' ' + s : ''; }
       case 'hr': return '---';
       case 'pre': return '```\n' + (n.x || '').replace(/\n$/, '') + '\n```';
-      case 'img': return '![' + (n.cap || '').replace(/[[\]]/g, '') + '](' + n.src + ')';
+      case 'img': return '![' + (n.cap || '').replace(/[[\]]/g, '') + '](' + n.src + ')' + optsText(n.size, n.pos);
       case 'al': { const s = blocks(n.c, depth + 1); return s && ALIGNS.has(n.x) ? '::: ' + n.x + '\n' + s + '\n:::' : s; }
       case 'bq': { const s = blocks(n.c, depth); return s ? s.split('\n').map(l => (l ? '> ' + l : '>')).join('\n') : ''; }
       case 'ul': case 'ol': {
@@ -115,7 +115,7 @@ const MdSer = (() => {
       if (node.nodeType === 3) return node.nodeValue ? [{ t: 't', x: node.nodeValue.replace(/\u00a0/g, ' ') }] : [];
       if (node.nodeType !== 1) return [];
       const tag = node.tagName;
-      if (node.dataset && node.dataset.src) return [{ t: 'img', src: node.dataset.src, cap: node.dataset.cap || '' }];
+      if (node.dataset && node.dataset.src) return [{ t: 'img', src: node.dataset.src, cap: node.dataset.cap || '', size: node.dataset.size || '', pos: node.dataset.pos || '' }];
       if (HEAD[tag]) return [{ t: 'h', l: HEAD[tag], c: kids(node) }];
       switch (tag) {
         case 'P': case 'DIV': {
@@ -146,6 +146,19 @@ const MdSer = (() => {
     }
     return kids(root);
   }
-  return { toMarkdown, fromElement, inline, BLOCK };
+  // Réglage d'une image de page ({moyenne droite}) : même lecture que le modèle (internal/model/pages.go, ImageOpts)
+  const SIZE_W = { petite: 'small', petit: 'small', small: 'small', moyenne: 'medium', moyen: 'medium', medium: 'medium', grande: 'large', grand: 'large', large: 'large' };
+  const POS_W = { gauche: 'left', left: 'left', centre: 'center', 'centrée': 'center', centree: 'center', center: 'center', droite: 'right', right: 'right' };
+  function imageOpts(s) {
+    let size = '', pos = '';
+    for (const w of String(s || '').toLowerCase().split(/[\s,.]+/)) { if (SIZE_W[w]) size = SIZE_W[w]; if (POS_W[w]) pos = POS_W[w]; }
+    return { size, pos };
+  }
+  const SIZE_FR = { small: 'petite', medium: 'moyenne', large: 'grande' }, POS_FR = { left: 'gauche', center: 'centre', right: 'droite' };
+  function optsText(size, pos) {
+    const w = [SIZE_FR[size], POS_FR[pos]].filter(Boolean);
+    return w.length ? '{' + w.join(' ') + '}' : '';
+  }
+  return { toMarkdown, fromElement, inline, imageOpts, optsText, BLOCK };
 })();
 if (typeof module !== 'undefined') module.exports = MdSer;

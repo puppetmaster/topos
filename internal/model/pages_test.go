@@ -215,3 +215,31 @@ func TestForSector(t *testing.T) {
 		t.Error("topo d'origine modifié")
 	}
 }
+
+// Réglage d'une image de page ({moyenne droite}) : taille et position, mots français ou anglais, dans n'importe
+// quel ordre ; mot inconnu ignoré ; sans réglage, vides.
+func TestPageImageOpts(t *testing.T) {
+	for in, want := range map[string][2]string{
+		"moyenne droite": {"medium", "right"}, "Gauche, PETITE": {"small", "left"}, "large center": {"large", "center"},
+		"grande": {"large", ""}, "centre": {"", "center"}, "énorme": {"", ""}, "": {"", ""},
+	} {
+		if s, p := ImageOpts(in); s != want[0] || p != want[1] {
+			t.Errorf("ImageOpts(%q) = %q %q, attendu %v", in, s, p, want)
+		}
+	}
+	text := "![Le mur](images/photo.jpg){moyenne droite}\n\nTexte.\n\n![Sans réglage](images/photo.jpg)\n"
+	dir := twoSites(t, map[string]string{"sites/a/pages/h.md": text})
+	p := filepath.Join(dir, "sites/a/site.yaml")
+	b, _ := os.ReadFile(p)
+	if err := os.WriteFile(p, append(b, []byte("pages:\n  - { title: H, file: pages/h.md }\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tp, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bl := tp.Site("a").Page("h").Blocks()
+	if len(bl) != 3 || bl[0].Size != "medium" || bl[0].Pos != "right" || bl[0].Caption != "Le mur" || bl[2].Size != "" || bl[2].Pos != "" {
+		t.Errorf("morceaux : %+v", bl)
+	}
+}

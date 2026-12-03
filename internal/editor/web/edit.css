@@ -1316,3 +1316,37 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .sitedesc .docdesk { height: clamp(18rem, calc(100dvh - 24rem), 48rem); padding: 1rem .6rem 2rem; }
 .sitedesc .docvis { padding: 1.6rem clamp(1rem, 3vw, 2.2rem) 2rem; }
 .doced.docro .docvis { cursor: default; }
+
+/* images de page : taille et position (fig-*), comme sur le site ; barre de l'image ; glisser-déposer */
+.docvis .docimg { display: flow-root; cursor: grab; }
+.docvis .docimg:focus { outline: 2px solid var(--focus); outline-offset: 3px; }
+.docvis .docimg img { display: block; margin: 0 auto; }
+.docvis .docimg.fig-small { width: 33%; }
+.docvis .docimg.fig-medium { width: 50%; }
+.docvis .docimg.fig-large { width: 100%; }
+.docvis .docimg.fig-large img { width: 100%; max-height: none; }
+.docvis .docimg:is(.fig-small, .fig-medium) img { width: 100%; max-height: none; }
+.docvis .docimg.fig-left:is(.fig-small, .fig-medium) { float: left; margin: .3rem 1.4rem .8rem 0; }
+.docvis .docimg.fig-right:is(.fig-small, .fig-medium) { float: right; margin: .3rem 0 .8rem 1.4rem; }
+.docvis .docimg.fig-left:not(.fig-small, .fig-medium) img { margin-left: 0; }
+.docvis .docimg.fig-right:not(.fig-small, .fig-medium) img { margin-right: 0; }
+.docvis .docimg.fig-left figcaption { text-align: left; }
+.docvis .docimg.fig-right figcaption { text-align: right; }
+.docvis h2, .docvis h3 { clear: both; }
+.docvis::after { content: ""; display: block; clear: both; }
+/* barre de l'image : au-dessus d'elle, sur une ligne (même sur une petite image), côté de l'image */
+.docvis .docimg .docimg-tools { top: auto; bottom: calc(100% + 4px); left: 50%; right: auto; transform: translateX(-50%); flex-wrap: nowrap; white-space: nowrap; z-index: 5;
+  padding: 3px; border-radius: 8px; background: rgb(255 255 255 / .96); box-shadow: 0 2px 8px rgb(0 0 0 / .25); }
+.docvis .docimg.fig-left .docimg-tools { left: 0; transform: none; }
+.docvis .docimg.fig-right .docimg-tools { left: auto; right: 0; transform: none; }
+.docvis .docimg .docimg-tools .btn { min-width: 0; padding: .1rem .45rem; }
+.docvis .docimg .docimg-tools .btn[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.docvis .docimg .docimg-tools .docsep { height: 1rem; }
+.docvis .docimg.dragging { opacity: .35; }
+.docvis .docdrop { height: 0; margin: .3rem 0; border-top: 3px solid var(--focus); border-radius: 2px; clear: both; }
+/* aperçu du mode avancé */
+.docprev .pagefig.fig-small { width: 33%; } .docprev .pagefig.fig-medium { width: 50%; }
+.docprev .pagefig.fig-left:is(.fig-small, .fig-medium) { float: left; margin: .3rem 1rem .6rem 0; }
+.docprev .pagefig.fig-right:is(.fig-small, .fig-medium) { float: right; margin: .3rem 0 .6rem 1rem; }
+.docprev .pagefig:is(.fig-small, .fig-medium) img { width: 100%; }
+.docprev::after { content: ""; display: block; clear: both; }
