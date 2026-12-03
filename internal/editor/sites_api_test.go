@@ -3,6 +3,9 @@ package editor
 import (
 	"bytes"
 	"encoding/json"
+	"image"
+	"image/gif"
+	"image/png"
 	"mime/multipart"
 	"net/http/httptest"
 	"os"
@@ -663,6 +666,38 @@ func TestImagesAndUploadPerSite(t *testing.T) {
 	}
 	if w := up(""); w.Code != 200 || !strings.Contains(w.Body.String(), `"path":"images/pano.jpg"`) {
 		t.Errorf("envoi à la racine : %d %s", w.Code, w.Body)
+	}
+	// image d'une page libre (éditeur de pages) : JPEG, PNG, GIF dans le dossier du site ; sans site : refusée
+	upPage := func(site, name string, data []byte) *httptest.ResponseRecorder {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		_ = mw.WriteField("kind", "page")
+		if site != "" {
+			_ = mw.WriteField("site", site)
+		}
+		fw, _ := mw.CreateFormFile("file", name)
+		_, _ = fw.Write(data)
+		_ = mw.Close()
+		return do(s, "POST", "/api/topo/upload", map[string]string{"Content-Type": mw.FormDataContentType(), "Origin": "http://127.0.0.1:8080"}, body.String())
+	}
+	img := image.NewRGBA(image.Rect(0, 0, 8, 6))
+	var pngB, gifB bytes.Buffer
+	_ = png.Encode(&pngB, img)
+	_ = gif.Encode(&gifB, img, nil)
+	for _, c := range []struct {
+		name string
+		data []byte
+		want string
+	}{{"Vieux mur.JPG", jpegBytes(t, 40, 30), "sites/b/images/vieux-mur.jpg"}, {"plan.png", pngB.Bytes(), "sites/b/images/plan.png"}, {"anim.gif", gifB.Bytes(), "sites/b/images/anim.gif"}} {
+		if w := upPage("b", c.name, c.data); w.Code != 200 || !strings.Contains(w.Body.String(), `"path":"`+c.want+`"`) {
+			t.Errorf("image de page %s : %d %s", c.name, w.Code, w.Body)
+		}
+	}
+	if w := upPage("", "x.jpg", jpegBytes(t, 4, 4)); w.Code != 400 {
+		t.Errorf("image de page sans site : %d", w.Code)
+	}
+	if w := upPage("b", "texte.jpg", []byte("pas une image")); w.Code != 400 || !strings.Contains(w.Body.String(), "JPEG, PNG, WebP ou GIF") {
+		t.Errorf("fichier qui n'est pas une image : %d %s", w.Code, w.Body)
 	}
 }
 

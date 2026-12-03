@@ -467,6 +467,21 @@ try {
   await sleep(2200);
   const visMd = fs.readFileSync(pageFile, 'utf8');
   ok('mode visuel : titre, gras, liste et Retour arrière donnent du Markdown', /^## Les débuts$/m.test(visMd) && visMd.includes('Un texte **fort** puis normal.') && /^- premier\n- second$/m.test(visMd), visMd);
+  // image envoyée depuis l'éditeur visuel (bouton Image…, fenêtre de choix, envoi d'un fichier) : rangée dans le dossier
+  // du site, montrée dans le texte, citée par un chemin relatif au site
+  const upl = path.join(WORK, 'Photo du mur.jpg');
+  const demoImg = fs.readdirSync(path.join(TOPO_DIR, 'sites/demo/images')).find(f => /\.jpe?g$/i.test(f));
+  fs.copyFileSync(path.join(TOPO_DIR, 'sites/demo/images', demoImg), upl);
+  await caretEnd(); await tool('Insérer une image');
+  await P.waitFor(`!!document.querySelector('.modal input[type=file]')`); await sleep(200);
+  const doc = await P.send('DOM.getDocument', { depth: -1 });
+  const fileNode = await P.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '.modal input[type=file]' });
+  await P.send('DOM.setFileInputFiles', { nodeId: fileNode.nodeId, files: [upl] });
+  await P.waitFor(`!!document.querySelector('.docvis .docimg img')`, 15000).catch(() => {});
+  await sleep(2200);
+  const withImg = fs.readFileSync(pageFile, 'utf8');
+  ok('image envoyée depuis l\'éditeur : dans le dossier du site, montrée, citée en images/…', fs.existsSync(path.join(TOPO_DIR, 'sites/demo/images/photo-du-mur.jpg')) &&
+    await P.ev(`!!document.querySelector('.docvis .docimg img[src]')`) && withImg.includes('![Légende de la photo](images/photo-du-mur.jpg)'), withImg.slice(-120) + ' | ' + await P.ev(`document.querySelector('.modal .note.warn')?.textContent || ''`));
   // mode avancé : les symboles, l'aperçu à côté ; le choix se garde
   await P.ev(`document.querySelector('.docmode').click()`); await sleep(500);
   ok('mode avancé : le Markdown et l\'aperçu', await P.ev(`document.querySelector('.docvis').hidden && !document.querySelector('.docsplit').hidden && document.querySelector('.docta').value.includes('**fort**') && document.querySelector('.docmode').getAttribute('aria-pressed') === 'true'`));

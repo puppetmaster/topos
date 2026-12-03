@@ -10,6 +10,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Corrigé
+- Éditeur de pages : « Insérer une image… » › « Envoyer une image… » refusait tout fichier (« type d'envoi
+  inconnu »), quel que soit son format. L'image est maintenant rangée dans le dossier images/ du site et insérée
+  dans la page (JPEG, PNG, WebP ou GIF).
 - Aperçu Markdown de l'éditeur : un caractère échappé (« \\* ») s'affichait avec sa barre oblique.
 - Application de bureau (Linux, Windows) : Retour arrière n'effaçait rien dans les champs, et Ctrl+Z, Ctrl+X,
   Ctrl+C, Ctrl+V et Ctrl+A étaient pris par le menu Édition de Wails (actions vides ou détournées) avant la page.

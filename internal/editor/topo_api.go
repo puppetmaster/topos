@@ -504,8 +504,13 @@ func (s *scope) handleTopoUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = r.MultipartForm.RemoveAll() }()
 	kind := r.FormValue("kind")
-	if kind != "cover" && kind != "panorama" && kind != "banner" && kind != "thumb" {
+	if kind != "cover" && kind != "panorama" && kind != "banner" && kind != "thumb" && kind != "page" {
 		apiError(w, 400, "type d'envoi inconnu")
+		return
+	}
+	// image d'une page libre : toujours dans le dossier de son site (le texte la cite par un chemin relatif au site)
+	if kind == "page" && r.FormValue("site") == "" {
+		apiError(w, 400, "image de page : site manquant")
 		return
 	}
 	up, ok := readImageUpload(w, r)
