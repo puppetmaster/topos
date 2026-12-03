@@ -29,6 +29,9 @@ func TestMdSerRoundTrip(t *testing.T) {
 		"- liste\n  - imbriquée\n  - encore\n- fin",
 		"Ce document est une remise en forme par **JeanJean21**.\n\n---\n\nLes originaux sont disponibles sur son blog : http://foudegrimpe.canalblog.com",
 		"1986 : une date en début de ligne. # pas un titre",
+		"::: center\n## Titre centré\n\nTexte **centré**.\n:::\n\nAprès, normal.",
+		"::: right\n*Signé : le club*\n:::",
+		"::: justify\n- un\n- deux\n:::",
 	}
 	var trees [][]site.MDNode
 	for _, s := range texts {

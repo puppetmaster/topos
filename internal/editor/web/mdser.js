@@ -3,11 +3,14 @@
 
    Le texte vit sous forme d'arbre au format de /api/markdown (internal/render/site/mdjson.go : MDNode) :
    { t: 'p' | 'h' (l : niveau) | 'ul' | 'ol' (s : début) | 'li' | 'bq' | 'pre' (x) | 'hr' | 'br' | 't' (x) | 'em' |
-   'strong' | 'code' (x) | 'a' (href ou to) , c : enfants }, plus { t: 'img', src, cap } pour une image seule sur
-   sa ligne (pages des sites). L'éditeur visuel affiche cet arbre ; MdSer.toMarkdown le réécrit en Markdown, dans
+   'strong' | 'code' (x) | 'a' (href ou to) | 'al' (x : sens d'alignement), c : enfants }, plus { t: 'img', src, cap }
+   pour une image seule sur sa ligne (pages des sites). Un bloc relu de la zone éditée porte son alignement en
+   a ('center' | 'right' | 'justify' | 'left') : les blocs voisins de même alignement s'écrivent dans un seul
+   passage « ::: sens » … « ::: » (voir internal/render/site/mdalign.go). L'éditeur visuel affiche cet arbre ; MdSer.toMarkdown le réécrit en Markdown, dans
    le sous-ensemble que le site et le PDF savent afficher. MdSer.fromElement (avec un DOM) relit la zone éditée. */
 const MdSer = (() => {
-  const BLOCK = new Set(['p', 'h', 'ul', 'ol', 'bq', 'pre', 'hr', 'img']);
+  const BLOCK = new Set(['p', 'h', 'ul', 'ol', 'bq', 'pre', 'hr', 'img', 'al']);
+  const ALIGNS = new Set(['center', 'right', 'justify', 'left']);
 
   // ----- texte en ligne -----
   // échappe ce qui serait pris pour de la mise en forme
@@ -47,9 +50,20 @@ const MdSer = (() => {
     const parts = [];
     let pend = []; // texte en ligne au niveau des blocs : regroupé en paragraphe
     const flush = () => { if (pend.length) { const s = inline(pend).trim(); if (s) parts.push(escLineStart(s)); pend = []; } };
-    for (const n of nodes || []) {
+    const list = nodes || [];
+    for (let i = 0; i < list.length; i++) {
+      const n = list[i];
       if (!BLOCK.has(n.t) && n.t !== 'li') { pend.push(n); continue; }
       flush();
+      if (depth === 0 && n.a && ALIGNS.has(n.a)) {
+        // blocs voisins de même alignement : un seul passage « ::: sens »
+        const run = [];
+        while (i < list.length && list[i].a === n.a && BLOCK.has(list[i].t)) { run.push({ ...list[i], a: undefined }); i++; }
+        i--;
+        const s = blocks(run, depth);
+        if (s) parts.push('::: ' + n.a + '\n' + s + '\n:::');
+        continue;
+      }
       const s = block(n, depth);
       if (s !== '') parts.push(s);
     }
@@ -63,6 +77,7 @@ const MdSer = (() => {
       case 'hr': return '---';
       case 'pre': return '```\n' + (n.x || '').replace(/\n$/, '') + '\n```';
       case 'img': return '![' + (n.cap || '').replace(/[[\]]/g, '') + '](' + n.src + ')';
+      case 'al': { const s = blocks(n.c, depth + 1); return s && ALIGNS.has(n.x) ? '::: ' + n.x + '\n' + s + '\n:::' : s; }
       case 'bq': { const s = blocks(n.c, depth); return s ? s.split('\n').map(l => (l ? '> ' + l : '>')).join('\n') : ''; }
       case 'ul': case 'ol': {
         const items = (n.c || []).filter(li => li.t === 'li');
@@ -89,7 +104,13 @@ const MdSer = (() => {
   // Toute balise est ramenée au sous-ensemble : B -> strong, I -> em, DIV -> p, SPAN / FONT… -> leur contenu.
   const HEAD = { H1: 1, H2: 2, H3: 3, H4: 4, H5: 5, H6: 6 };
   function fromElement(root) {
-    const kids = el => [...el.childNodes].flatMap(conv).filter(Boolean);
+    // alignement d'un bloc de premier niveau (data-align posé par l'éditeur)
+    const aligned = (node, out) => {
+      const a = node.parentNode === root && node.dataset && ALIGNS.has(node.dataset.align) ? node.dataset.align : '';
+      if (a) for (const b of out) if (BLOCK.has(b.t)) b.a = a;
+      return out;
+    };
+    const kids = el => [...el.childNodes].flatMap(n => (n.nodeType === 1 ? aligned(n, conv(n)) : conv(n))).filter(Boolean);
     function conv(node) {
       if (node.nodeType === 3) return node.nodeValue ? [{ t: 't', x: node.nodeValue.replace(/\u00a0/g, ' ') }] : [];
       if (node.nodeType !== 1) return [];

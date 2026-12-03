@@ -161,3 +161,25 @@ func TestLinkSchemes(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// Constructions de l'éditeur de textes : passages alignés, listes numérotées et imbriquées, citations,
+// séparateurs, code ; un « ::: » jamais fermé ou un mot inconnu restent du texte.
+func TestBlocksEditor(t *testing.T) {
+	for in, want := range map[string]string{
+		"::: center\n## Titre\n\nTexte.\n:::": "#block(width: 100%)[#set par(justify: false)\n#set align(center)\n=== Titre\n\nTexte.\n]",
+		"::: justify\nUn.\n:::":               "#block(width: 100%)[#set par(justify: true)\nUn.\n]",
+		"3. trois\n4. quatre":                 "3. trois\n4. quatre",
+		"- a\n  - b\n- c":                     "- a\n  - b\n- c",
+		"> Une citation\n> suite\n\nAprès.":   "#quote(block: true)[Une citation suite]\n\nAprès.",
+		"Avant.\n\n---\n\nAprès.":             "Avant.\n\n#line(length: 100%, stroke: 0.6pt + luma(170))\n\nAprès.",
+		"```\ncode *x*\n```":                  "#raw(block: true, \"code *x*\")",
+		"::: center\nJamais fermé.":           "::: center Jamais fermé.",
+		"::: milieu\nMot inconnu.\n:::":       "::: milieu Mot inconnu. :::",
+		"1\\. pas une liste":                  "1#[.] pas une liste",
+	} {
+		got := Blocks(in)
+		if got != want {
+			t.Errorf("Blocks(%q) =\n%q\nattendu\n%q", in, got, want)
+		}
+	}
+}

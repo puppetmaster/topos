@@ -464,8 +464,11 @@ mon-topo/
   ```
   Chaque page est publiée sur le site web (`<site>/page-<nom>.html`, liens « À lire » de la page du site ; topo à un seul
   site : `pages/<nom>.html`, liens sur l'accueil). Dans les PDF, elle devient un chapitre, juste après la présentation du
-  site et avant ses secteurs, sur deux colonnes. Le texte est le Markdown habituel (paragraphes, `## titres`, listes,
-  gras, italique, liens). Une **image** se place seule sur sa ligne, avec un chemin relatif au dossier du site :
+  site et avant ses secteurs, sur deux colonnes. Le texte est le Markdown habituel (paragraphes, `## titres`, listes
+  à puces ou numérotées, citations `> …`, séparateurs `---`, gras, italique, liens), plus des **passages alignés** :
+  `::: center` (ou `right`, `justify`, `left`) sur une ligne, le passage, puis `:::` seul sur une ligne (syntaxe des
+  blocs de Pandoc et markdown-it ; pas d'imbrication ; un bloc jamais fermé reste du texte). Sans passage aligné, le
+  site aligne à gauche et le PDF justifie. Ces règles valent aussi pour l'introduction et les descriptions. Une **image** se place seule sur sa ligne, avec un chemin relatif au dossier du site :
   `![légende](images/photo.jpg)` ; une légende différente du texte alternatif peut aller en titre :
   `![Le mur](images/mur.jpg "Le mur en 1985")`. Dans l'éditeur : onglet « Pages » du site (`/edit/site/<site>/_pages`) :
   liste des pages à gauche (créer, ordonner par glisser-déposer, supprimer : le fichier va dans la corbeille du site),

@@ -464,8 +464,14 @@ try {
   await P.press('Enter', 0, 'Enter'); await typeVis('Un texte ');
   await tool('Gras'); await typeVis('fort'); await tool('Gras'); await typeVis(' puis normal.');
   await P.press('Enter', 0, 'Enter'); await tool('Liste à puces'); await typeVis('premier'); await P.press('Enter', 0, 'Enter'); await typeVis('second');
+  // alignement : sortie de la liste (Entrée deux fois), paragraphe aligné à droite ; Entrée garde l'alignement
+  await P.press('Enter', 0, 'Enter'); await P.press('Enter', 0, 'Enter');
+  await typeVis('Signé : le club'); await tool('Aligner à droite');
+  await P.press('Enter', 0, 'Enter'); await typeVis('Bouilland, 2026');
   await sleep(2200);
   const visMd = fs.readFileSync(pageFile, 'utf8');
+  ok('mode visuel : aligné à droite, en un seul passage « ::: right »', /::: right\nSigné : le club\n\nBouilland, 2026\n:::/.test(visMd) &&
+    await P.ev(`[...document.querySelectorAll('.doctools-vis button')].find(b => b.getAttribute('aria-label') === 'Aligner à droite').getAttribute('aria-pressed') === 'true'`), visMd);
   ok('mode visuel : titre, gras, liste et Retour arrière donnent du Markdown', /^## Les débuts$/m.test(visMd) && visMd.includes('Un texte **fort** puis normal.') && /^- premier\n- second$/m.test(visMd), visMd);
   // image envoyée depuis l'éditeur visuel (bouton Image…, fenêtre de choix, envoi d'un fichier) : rangée dans le dossier
   // du site, montrée dans le texte, citée par un chemin relatif au site
@@ -485,6 +491,8 @@ try {
   // mode avancé : les symboles, l'aperçu à côté ; le choix se garde
   await P.ev(`document.querySelector('.docmode').click()`); await sleep(500);
   ok('mode avancé : le Markdown et l\'aperçu', await P.ev(`document.querySelector('.docvis').hidden && !document.querySelector('.docsplit').hidden && document.querySelector('.docta').value.includes('**fort**') && document.querySelector('.docmode').getAttribute('aria-pressed') === 'true'`));
+  await sleep(600);
+  ok('mode avancé : l\'aperçu montre le passage aligné', await P.ev(`!!document.querySelector('.docprev .md-align-right')`));
   await P.ev(`(()=>{const ta=document.querySelector('.docta'); ta.value=''; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(1800);
   const typeInPage = t => P.ev(`(()=>{const ta=document.querySelector('.docta'); ta.value += ${JSON.stringify(t)}; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await typeInPage('## Les débuts\n\nPremier jet.');

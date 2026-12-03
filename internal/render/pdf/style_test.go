@@ -233,3 +233,32 @@ func TestPDFPageScope(t *testing.T) {
 		t.Errorf("%d page(s) rendue(s), attendu 1", len(pngs))
 	}
 }
+
+// Textes de l'éditeur dans le PDF : passages alignés, listes numérotées et imbriquées, citation, séparateur, code,
+// « 1\. » qui n'est pas une liste : le gabarit compile la page (Typst).
+func TestPDFPageEditorConstructs(t *testing.T) {
+	if _, err := exec.LookPath("typst"); err != nil {
+		t.Skip("typst absent")
+	}
+	text := "## Histoire\n\n::: center\n### Centré\n\nUn texte **centré**.\n:::\n\n::: right\n*Signé : le club*\n:::\n\n::: justify\nUn long paragraphe justifié.\n:::\n\n" +
+		"1. premier\n2. second\n   - imbriqué\n\n> Une citation\n> sur deux lignes\n\n---\n\n```\ncode *brut*\n```\n\n1\\. pas une liste\n"
+	dir := writeSites(t, map[string]string{
+		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\npages:\n  - { title: Histoire, file: pages/h.md }\n",
+		"sites/a/pages/h.md": text, "sites/a/images/p.jpg": "", "sites/a/sectors/01-x.yaml": pdfSectorFor("X", "Aigle"),
+	})
+	topo, err := model.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, err := theme.Load(topo.Dir, topo.Theme, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = th.Close() }()
+	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+	defer func() { _ = cache.Close() }()
+	rc := &render.Context{Topo: topo, Theme: th, OutDir: filepath.Join(t.TempDir(), "pdf"), Cache: cache, Logf: func(string, ...any) {}, TypstTimeout: 60 * time.Second, PreviewPPI: 10, PDFScope: "page:a/h"}
+	if err := (pdf.Renderer{}).Render(context.Background(), rc); err != nil {
+		t.Fatal(err)
+	}
+}

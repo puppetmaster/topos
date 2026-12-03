@@ -500,3 +500,10 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .zoom-bar .zoom-close { background: #fff; }
 .route-tip { z-index: 950; }
 @media print { .zoom-btn { display: none; } }
+
+/* Passages alignés (« ::: center » … « ::: » dans les textes, voir internal/render/site/mdalign.go) */
+.md-align-center { text-align: center; }
+.md-align-right { text-align: right; }
+.md-align-justify { text-align: justify; hyphens: auto; }
+.md-align-left { text-align: left; }
+.md-align-center ul, .md-align-center ol, .md-align-right ul, .md-align-right ol { list-style-position: inside; padding-left: 0; }
