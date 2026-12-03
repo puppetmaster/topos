@@ -180,7 +180,7 @@ func newDeployKey(comment string) (public string, private []byte, err error) {
 	if err != nil {
 		return "", nil, err
 	}
-	str := func(b []byte) []byte { return append(binary.BigEndian.AppendUint32(nil, uint32(len(b))), b...) }
+	str := func(b []byte) []byte { return append(binary.BigEndian.AppendUint32(nil, uint32(len(b))), b...) } //nolint:gosec // champs de quelques dizaines d'octets
 	cat := func(parts ...[]byte) []byte { return bytes.Join(parts, nil) }
 	pubBlob := cat(str([]byte("ssh-ed25519")), str(pub))
 	var check [4]byte
