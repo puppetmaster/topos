@@ -226,13 +226,18 @@ func (c *Client) GetRepo(ctx context.Context, token, owner, name string) (Repo, 
 	return r, err
 }
 
-// CreateRepo crée un dépôt du compte connecté.
-func (c *Client) CreateRepo(ctx context.Context, token, name, description string, private bool) (Repo, error) {
+// CreateRepo crée un dépôt : celui du compte connecté (org vide), ou d'une organisation
+// dont le compte est membre.
+func (c *Client) CreateRepo(ctx context.Context, token, org, name, description string, private bool) (Repo, error) {
 	var r Repo
-	if !ValidRepoName(name) {
+	if !ValidRepoName(name) || (org != "" && !ValidRepoName(org)) {
 		return r, errors.New("nom de dépôt invalide : lettres, chiffres, . _ - seulement")
 	}
-	err := c.call(ctx, token, "POST", "/user/repos", map[string]any{
+	path := "/user/repos"
+	if org != "" {
+		path = "/orgs/" + org + "/repos"
+	}
+	err := c.call(ctx, token, "POST", path, map[string]any{
 		"name": name, "description": description, "private": private, "has_issues": false, "has_wiki": false, "has_projects": false,
 	}, &r)
 	return r, err

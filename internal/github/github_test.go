@@ -162,11 +162,11 @@ func TestReposAndPages(t *testing.T) {
 	if _, err := c.GetRepo(ctx, "gho_secret", "Moi", "../x"); err == nil {
 		t.Fatal("nom de dépôt avec ../ accepté")
 	}
-	r, err := c.CreateRepo(ctx, "gho_secret", "site", "d", false)
+	r, err := c.CreateRepo(ctx, "gho_secret", "", "site", "d", false)
 	if err != nil || r.FullName != "Moi/site" || !r.Permissions.Push {
 		t.Fatalf("CreateRepo = %+v, %v", r, err)
 	}
-	if _, err := c.CreateRepo(ctx, "gho_secret", "site", "d", false); err == nil || !strings.Contains(err.Error(), "already exists") {
+	if _, err := c.CreateRepo(ctx, "gho_secret", "", "site", "d", false); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("doublon : %v", err)
 	}
 	if r, err := c.GetRepo(ctx, "gho_secret", "Moi", "site"); err != nil || r.Name != "site" {

@@ -10,9 +10,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
-- Publication : connexion à un compte GitHub par code (« Se connecter à GitHub », sans clé SSH ni jeton à copier),
-  puis « Publier sur GitHub » crée le dépôt du site, publie et active GitHub Pages. Les réglages manuels passent
-  sous « Réglages avancés ».
+- Éditeur : menu « Envoyer sur GitHub… ». Connexion à un compte GitHub par code (sans clé SSH ni jeton à copier) ;
+  données du dossier ouvert rangées dans un dépôt privé (« Envoyer les données » : version, récupération des
+  modifications faites ailleurs avec fusion, envoi) ; site publié dans un dépôt public créé au besoin, GitHub Pages
+  activé par topo.
+
+### Retiré
+- Éditeur : réglages manuels de publication (adresse git, branche). La clé `publish:` de `topo.yaml` et les tâches
+  `publish:pages` / `publish:rsync` restent.
 
 ## [0.9.1] - 2026-12-03
 

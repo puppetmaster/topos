@@ -541,6 +541,9 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST /api/github/login", jsonOnly(s.handleGitHubLogin))
 		mux.HandleFunc("POST /api/github/login/cancel", jsonOnly(s.handleGitHubCancel))
 		mux.HandleFunc("POST /api/github/logout", jsonOnly(s.handleGitHubLogout))
+		mux.HandleFunc("GET /api/github/data", s.handleDataGet)
+		mux.HandleFunc("POST /api/github/data/connect", jsonOnly(s.handleDataConnect))
+		mux.HandleFunc("POST /api/github/data/sync", jsonOnly(s.handleDataSync))
 	}
 	// historique Git de l'espace de travail (history_api.go)
 	mux.HandleFunc("GET /api/history/status", s.handleHistoryStatus)

@@ -158,6 +158,11 @@ func (r *Repo) rels(paths []string) ([]string, error) {
 func (r *Repo) run(ctx context.Context, env []string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	return r.runT(ctx, env, args...)
+}
+
+// runT : comme run, borné par ctx seul (commandes réseau, voir remote.go).
+func (r *Repo) runT(ctx context.Context, env []string, args ...string) ([]byte, error) {
 	full := append([]string{"-C", r.Root, "-c", "core.quotepath=off", "-c", "core.hooksPath=/dev/null",
 		"-c", "commit.gpgsign=false", "-c", "log.showSignature=false"}, args...)
 	// r.git : chemin trouvé par LookPath ; les arguments sont des options fixes, des
