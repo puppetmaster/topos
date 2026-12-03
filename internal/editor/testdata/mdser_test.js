@@ -16,6 +16,10 @@ eq(S.toMarkdown([{ t: 'img', src: 'images/p.jpg', cap: 'Le mur' }]), '![Le mur](
 eq(S.toMarkdown([{ t: 'p', c: [{ t: 'a', href: 'https://ex.org/a b', c: [t('lien')] }] }]), '[lien](https://ex.org/a%20b)\n');
 eq(S.toMarkdown([{ t: 'p', c: [] }, { t: 'p', c: [t(' ')] }]), '', 'paragraphes vides');
 eq(S.toMarkdown([t('texte nu'), { t: 'p', c: [t('suite')] }]), 'texte nu\n\nsuite\n', 'texte hors paragraphe');
+// alignement : blocs voisins de même sens regroupés ; un autre sens ouvre un autre passage
+eq(S.toMarkdown([{ t: 'h', l: 2, a: 'center', c: [t('T')] }, { t: 'p', a: 'center', c: [t('a')] }, { t: 'p', a: 'right', c: [t('b')] }, { t: 'p', c: [t('c')] }]),
+  '::: center\n## T\n\na\n:::\n\n::: right\nb\n:::\n\nc\n', 'alignements');
+eq(S.toMarkdown([{ t: 'al', x: 'justify', c: [{ t: 'p', c: [t('j')] }] }]), '::: justify\nj\n:::\n', 'arbre du site (al)');
 
 // aller-retour : arbres reçus sur l'entrée standard -> Markdown (JSON sur la sortie)
 let input = '';

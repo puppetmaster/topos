@@ -75,15 +75,58 @@ func Inline(md string) string {
 	return convert(strings.Join(strings.Fields(md), " "))
 }
 
-// Blocks convertit du Markdown multi-paragraphes.
+// Blocks convertit du Markdown multi-paragraphes : paragraphes, titres, listes à puces et numérotées (un niveau
+// d'imbrication par deux espaces), citations (« > »), séparateurs (« --- »), blocs de code (« ``` ») et passages
+// alignés (« ::: center » … « ::: », voir internal/render/site/mdalign.go : center, right, justify, left).
 func Blocks(md string) string {
-	md = strings.ReplaceAll(md, "\r\n", "\n")
+	return blocks(strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n"))
+}
+
+// alignWords : sens d'alignement des blocs « ::: » (mêmes que le site).
+var alignWords = map[string]bool{"center": true, "right": true, "justify": true, "left": true}
+
+// alignOpen : sens d'une ligne « ::: sens » ; closing : ligne « ::: » seule.
+func alignOpen(t string) (word string, closing bool) {
+	if !strings.HasPrefix(t, ":::") {
+		return "", false
+	}
+	rest := strings.ToLower(strings.TrimSpace(strings.TrimLeft(t, ":")))
+	if rest == "" {
+		return "", true
+	}
+	if alignWords[rest] {
+		return rest, false
+	}
+	return "", false
+}
+
+// hrLine : « --- », « *** », « ___ » (espaces permis).
+func hrLine(t string) bool {
+	c := strings.ReplaceAll(t, " ", "")
+	if len(c) < 3 {
+		return false
+	}
+	return strings.Trim(c, "-") == "" || strings.Trim(c, "*") == "" || strings.Trim(c, "_") == ""
+}
+
+// olItem : élément de liste numérotée « 12. texte » ou « 12) texte » : numéro et texte.
+func olItem(t string) (string, string, bool) {
+	n := 0
+	for n < len(t) && n < 9 && t[n] >= '0' && t[n] <= '9' {
+		n++
+	}
+	if n == 0 || n+1 >= len(t) || (t[n] != '.' && t[n] != ')') || t[n+1] != ' ' {
+		return "", "", false
+	}
+	return t[:n], strings.TrimSpace(t[n+2:]), true
+}
+
+func blocks(lines []string) string {
 	var out []string
-	var para []string
-	var list []string
+	var para, list []string
 	flushPara := func() {
 		if len(para) > 0 {
-			out = append(out, convert(strings.Join(strings.Fields(strings.Join(para, " ")), " ")))
+			out = append(out, notEnum(convert(strings.Join(strings.Fields(strings.Join(para, " ")), " "))))
 			para = nil
 		}
 	}
@@ -93,31 +136,103 @@ func Blocks(md string) string {
 			list = nil
 		}
 	}
-	for _, line := range strings.Split(md, "\n") {
+	flush := func() { flushPara(); flushList() }
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
 		t := strings.TrimSpace(line)
+		indent := strings.Repeat("  ", (len(line)-len(strings.TrimLeft(line, " ")))/2)
+		if w, _ := alignOpen(t); w != "" {
+			// passage aligné : jusqu'à la ligne « ::: » (sinon, texte ordinaire)
+			end := -1
+			for k := i + 1; k < len(lines); k++ {
+				if _, c := alignOpen(strings.TrimSpace(lines[k])); c {
+					end = k
+					break
+				}
+			}
+			if end > 0 {
+				flush()
+				out = append(out, alignBlock(w, blocks(lines[i+1:end])))
+				i = end
+				continue
+			}
+		}
 		switch {
 		case t == "":
-			flushPara()
+			flush()
+		case strings.HasPrefix(t, "```"):
+			// bloc de code : texte brut jusqu'à la clôture
+			flush()
+			var code []string
+			k := i + 1
+			for ; k < len(lines) && !strings.HasPrefix(strings.TrimSpace(lines[k]), "```"); k++ {
+				code = append(code, lines[k])
+			}
+			out = append(out, "#raw(block: true, "+String(strings.Join(code, "\n"))+")")
+			i = k
+		case hrLine(t) && len(para) == 0:
 			flushList()
-		case strings.HasPrefix(t, "- ") || strings.HasPrefix(t, "* "):
+			out = append(out, `#line(length: 100%, stroke: 0.6pt + luma(170))`)
+		case strings.HasPrefix(t, ">"):
+			// citation : ses lignes (sans « > »), converties à leur tour
+			flush()
+			var q []string
+			k := i
+			for ; k < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[k]), ">"); k++ {
+				q = append(q, strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(lines[k]), ">"), " "))
+			}
+			out = append(out, "#quote(block: true)["+blocks(q)+"]")
+			i = k - 1
+		case strings.HasPrefix(t, "- ") || strings.HasPrefix(t, "* ") || strings.HasPrefix(t, "+ "):
 			flushPara()
-			list = append(list, "- "+convert(strings.TrimSpace(t[2:])))
+			list = append(list, indent+"- "+convert(strings.TrimSpace(t[2:])))
 		case strings.HasPrefix(t, "#"):
-			flushPara()
-			flushList()
+			flush()
 			n := len(t) - len(strings.TrimLeft(t, "#"))
 			if n > 4 {
 				n = 4
 			}
 			out = append(out, strings.Repeat("=", n+1)+" "+convert(strings.TrimSpace(t[n:])))
 		default:
+			if num, txt, ok := olItem(t); ok && (len(para) == 0 || len(list) > 0) {
+				flushPara()
+				list = append(list, indent+num+". "+convert(txt))
+				continue
+			}
+			if len(list) > 0 && indent != "" {
+				// suite d'un élément de liste (ligne en retrait) : ajoutée à cet élément
+				list[len(list)-1] += " " + convert(t)
+				continue
+			}
 			flushList()
 			para = append(para, t)
 		}
 	}
-	flushPara()
-	flushList()
+	flush()
 	return strings.Join(out, "\n\n")
+}
+
+// notEnum : un paragraphe qui commence par « 12. » (écrit « 12\. » en Markdown : pas une liste) serait une liste
+// numérotée pour Typst : le point est écrit #[.].
+func notEnum(p string) string {
+	n := 0
+	for n < len(p) && p[n] >= '0' && p[n] <= '9' {
+		n++
+	}
+	if n > 0 && n+1 < len(p) && p[n] == '.' && p[n+1] == ' ' {
+		return p[:n] + "#[.]" + p[n+1:]
+	}
+	return p
+}
+
+// alignBlock : passage aligné ; hors « justify », les lignes ne sont pas justifiées (un texte centré justifié
+// s'étirerait sur toute la largeur).
+func alignBlock(word, body string) string {
+	set := "#set par(justify: false)\n#set align(" + word + ")"
+	if word == "justify" {
+		set = "#set par(justify: true)"
+	}
+	return "#block(width: 100%)[" + set + "\n" + body + "\n]"
 }
 
 func isPunct(b byte) bool { return strings.IndexByte("\\`*_{}[]()#+-.!<>~|$@\"'/=", b) >= 0 }

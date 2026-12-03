@@ -16,7 +16,7 @@ import (
 // ses éléments lui-même, à partir de la liste fermée de types ci-dessous, donc
 // aucune balise ni attribut du texte saisi ne peut atteindre le DOM.
 //
-// Types : p, h (Level 1-6), ul, ol (Start), li, bq, pre (Text), hr, br, t
+// Types : p, h (Level 1-6), ul, ol (Start), li, bq, al (Text : sens d'alignement, voir mdalign.go), pre (Text), hr, br, t
 // (Text), em, strong, code (Text), a (Href absolu http/https/mailto, ou To pour
 // un lien relatif qui n'est qu'affiché). Le HTML brut est supprimé, les images
 // sont remplacées par leur texte alternatif.
@@ -95,6 +95,8 @@ func mdNode(n ast.Node, src []byte, depth int) []MDNode {
 		return wrap("h", func(m *MDNode) { m.Level = max(1, min(t.Level, 6)) })
 	case *ast.Blockquote:
 		return wrap("bq", nil)
+	case *AlignNode:
+		return wrap("al", func(m *MDNode) { m.Text = t.Align })
 	case *ast.List:
 		if t.IsOrdered() {
 			return wrap("ol", func(m *MDNode) {

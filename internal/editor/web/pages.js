@@ -70,8 +70,10 @@ function docEditor(o) {
   }
   // arbre -> nœuds de la zone visuelle (liens non suivis : data-href)
   function visNode(n) {
-    const kids = () => (n.c || []).map(visNode).filter(Boolean);
+    const kids = () => (n.c || []).flatMap(visNode).filter(Boolean);
     switch (n.t) {
+      // passage aligné : ses blocs portent l'alignement (Entrée le reprend dans le paragraphe suivant)
+      case 'al': return kids().map(e => { if (e.nodeType === 1) e.dataset.align = n.x; return e; });
       case 'img': return imgBlock(n.src, n.cap);
       case 'a': return h('a', { 'data-href': n.href || n.to || '', title: n.href || n.to || '' }, kids());
       case 'pre': return h('pre', null, n.x || '');
@@ -101,7 +103,7 @@ function docEditor(o) {
     let tree = [];
     try { tree = await parse(text); } catch (e) { toast('Mise en forme impossible : ' + e.message, 'err'); }
     if (seq !== loading) return;
-    const nodes = tree.map(visNode).filter(Boolean);
+    const nodes = tree.flatMap(visNode).filter(Boolean);
     vis.replaceChildren(...(nodes.length ? nodes : [h('p', null, h('br'))]));
     vis.contentEditable = 'true'; vis.classList.remove('loading');
     md = text; visDirty = false; countWords();
@@ -124,7 +126,29 @@ function docEditor(o) {
 
   // ----- commandes du mode visuel -----
   const keep = ev => ev.preventDefault(); // un bouton ne prend pas le focus : la sélection reste dans le texte
-  const exec = (cmd, arg) => { vis.focus(); document.execCommand(cmd, false, arg); visDirty = true; changed(); syncTools(); };
+  const exec = (cmd, arg) => {
+    vis.focus(); document.execCommand(cmd, false, arg);
+    if (cmd === 'insertUnorderedList' || cmd === 'insertOrderedList') unnestLists();
+    visDirty = true; changed(); syncTools();
+  };
+  // Chromium crée parfois une liste DANS le paragraphe (<p><ul>…</ul></p>) : la liste en sort, le texte autour
+  // reste en paragraphes, le curseur ne bouge pas (sans quoi aligner ce paragraphe alignerait aussi la liste)
+  function unnestLists() {
+    const sel = getSelection();
+    const keepNode = sel && sel.rangeCount ? sel.anchorNode : null, keepOff = sel && sel.rangeCount ? sel.anchorOffset : 0;
+    for (const p of [...vis.children]) {
+      if (!/^(P|DIV)$/.test(p.tagName) || !p.querySelector(':scope > ul, :scope > ol')) continue;
+      const parts = [];
+      let run = null;
+      for (const c of [...p.childNodes]) {
+        if (c.nodeType === 1 && /^(UL|OL)$/.test(/** @type {Element} */ (c).tagName)) { run = null; parts.push(c); continue; }
+        if (!run) { run = h('p'); if (p.dataset.align) run.dataset.align = p.dataset.align; parts.push(run); }
+        run.append(c);
+      }
+      p.replaceWith(...parts.filter(x => x.tagName !== 'P' || x.textContent.trim() || x.querySelector('img, br')));
+    }
+    if (keepNode && vis.contains(keepNode)) { try { sel.collapse(keepNode, keepOff); } catch (e) { /* position perdue : le curseur reste où il est */ } }
+  }
   /** @returns {HTMLElement | null} bloc (paragraphe, titre, élément de liste…) du curseur */
   const blockOf = () => {
     const sel = getSelection();
@@ -140,6 +164,24 @@ function docEditor(o) {
     return null;
   };
   const fmt = tag => { const b = blockOf(); exec('formatBlock', b && b.tagName === tag.toUpperCase() ? 'P' : tag); };
+  // alignement des blocs de premier niveau touchés par la sélection ; le sens déjà actif l'enlève (retour au défaut)
+  const topBlocks = () => {
+    const sel = getSelection();
+    if (!sel || !sel.rangeCount || !vis.contains(sel.anchorNode)) return [];
+    const r = sel.getRangeAt(0);
+    const top = n => { while (n && n.parentNode !== vis) n = n.parentNode; return n; };
+    // curseur seul : son bloc (une position en limite « toucherait » aussi le bloc voisin) ; sélection : les blocs touchés
+    const hit = r.collapsed ? [] : [...vis.children].filter(c => r.intersectsNode(c));
+    if (!hit.length) { const b = top(r.startContainer); if (b && b.nodeType === 1) hit.push(b); }
+    return hit.filter(c => !c.classList.contains('docimg'));
+  };
+  function align(word) {
+    const bs = topBlocks();
+    if (!bs.length) return;
+    const off = bs.every(b => b.dataset.align === word);
+    for (const b of bs) { if (off) delete b.dataset.align; else b.dataset.align = word; }
+    visDirty = true; changed(); syncTools(); vis.focus();
+  }
   async function link() {
     const sel = getSelection();
     const range = sel && sel.rangeCount && vis.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
@@ -188,6 +230,10 @@ function docEditor(o) {
     bq: tb('« Citation »', 'Citation', () => fmt('BLOCKQUOTE'), { state: 1 }),
     link: tb('Lien', 'Lien (Ctrl+K)', link),
     hr: tb('—', 'Séparateur', () => exec('insertHorizontalRule')),
+    left: tb('⇤', 'Aligner à gauche', () => align('left'), { state: 1 }),
+    center: tb('↔', 'Centrer', () => align('center'), { state: 1 }),
+    right: tb('⇥', 'Aligner à droite', () => align('right'), { state: 1 }),
+    justify: tb('☰', 'Justifier', () => align('justify'), { state: 1 }),
     undo: tb('↶', 'Annuler (Ctrl+Z)', () => exec('undo')),
     redo: tb('↷', 'Rétablir (Ctrl+Maj+Z)', () => exec('redo')),
   };
@@ -197,6 +243,8 @@ function docEditor(o) {
     const on = (k, v) => tools[k].setAttribute('aria-pressed', String(!!v));
     on('bold', document.queryCommandState('bold')); on('italic', document.queryCommandState('italic'));
     on('h2', tag === 'H2'); on('h3', tag === 'H3'); on('ul', inTag('UL')); on('ol', inTag('OL')); on('bq', inTag('BLOCKQUOTE'));
+    const tops = topBlocks(), al = tops.length ? tops[0].dataset.align || '' : '';
+    for (const w of ['left', 'center', 'right', 'justify']) on(w, al === w);
   }
   document.addEventListener('selectionchange', syncTools);
   vis.addEventListener('focus', () => { try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* ignoré */ } });
@@ -222,6 +270,7 @@ function docEditor(o) {
     if (a && (ev.ctrlKey || ev.metaKey) && /^(https?:|mailto:)/i.test(a.dataset.href || '')) window.open(a.dataset.href, '_blank', 'noopener');
   });
   const visTools = h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, tools.h2, tools.h3, tools.ul, tools.ol, tools.bq, tools.link, tools.hr,
+    h('span', { class: 'docsep', 'aria-hidden': 'true' }), tools.left, tools.center, tools.right, tools.justify, h('span', { class: 'docsep', 'aria-hidden': 'true' }),
     o.insertImage ? tb('Image…', 'Insérer une image du site', insertImg) : null, tools.undo, tools.redo);
   // barre du mode avancé : celle du Markdown (gras, italique, lien, liste) + titres + image
   const heading = lvl => {

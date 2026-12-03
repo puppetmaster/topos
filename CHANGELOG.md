@@ -10,6 +10,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Corrigé
+- PDF : les listes numérotées, les citations (`> …`), les séparateurs (`---`) et les blocs de code des textes sortaient
+  comme du texte brut ; un paragraphe commençant par « 1\\. » (pas une liste) devenait une liste numérotée.
+- Éditeur visuel : une liste créée dans un paragraphe vide (Chromium la plaçait DANS le paragraphe) en sort ;
+  aligner ou réécrire le texte d'après ne touche plus la liste.
 - Éditeur de pages : « Insérer une image… » › « Envoyer une image… » refusait tout fichier (« type d'envoi
   inconnu »), quel que soit son format. L'image est maintenant rangée dans le dossier images/ du site et insérée
   dans la page (JPEG, PNG, WebP ou GIF).
@@ -62,6 +66,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   modifications sont en jeu. Les changements arrivent aussitôt (flux d'événements), sans attendre le sondage.
 
 ### Ajouté
+- Textes (pages des sites, introduction, descriptions) : passages alignés, `::: center` (ou `right`, `justify`,
+  `left`) … `:::`, sur le site web et dans le PDF. Éditeur visuel : boutons « Aligner à gauche », « Centrer »,
+  « Aligner à droite », « Justifier » (sur le bloc du curseur ou les blocs sélectionnés ; un nouveau paragraphe garde
+  l'alignement) ; en mode avancé, la syntaxe se voit et l'aperçu l'applique.
 - Éditeur de textes (pages des sites, introduction) : on écrit directement dans le texte mis en forme, comme dans un
   traitement de texte (gras, italique, titre, sous-titre, listes, citation, lien, séparateur, image avec sa légende,
   annuler / rétablir ; Ctrl+B, Ctrl+I, Ctrl+K). « Mode avancé » montre les symboles Markdown avec l'aperçu à côté ; le

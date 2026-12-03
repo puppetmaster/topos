@@ -1296,3 +1296,11 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .docvis .docimg .docimg-tools { position: absolute; top: .4rem; right: .4rem; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
 .docvis .docimg:hover .docimg-tools, .docvis .docimg:focus-within .docimg-tools { opacity: 1; }
 .doced.docfs .docvis { flex: 1 1 auto; height: auto; min-height: 0; }
+
+/* alignements (blocs « ::: sens ») : éditeur visuel (data-align) et aperçus (md-align-*) */
+.docvis [data-align="center"], .md-align-center { text-align: center; }
+.docvis [data-align="right"], .md-align-right { text-align: right; }
+.docvis [data-align="justify"], .md-align-justify { text-align: justify; }
+.docvis [data-align="left"], .md-align-left { text-align: left; }
+.docvis ul[data-align="center"], .docvis ol[data-align="center"], .docvis ul[data-align="right"], .docvis ol[data-align="right"] { list-style-position: inside; padding-left: 0; }
+.doctools .docsep { display: inline-block; width: 1px; height: 1.2rem; margin: 0 2px; background: var(--border); }

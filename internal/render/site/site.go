@@ -642,7 +642,7 @@ func routeID(num string) string {
 	return "voie-" + model.Slugify(n)
 }
 
-var md = goldmark.New(goldmark.WithExtensions(extension.Linkify), linkPolicy())
+var md = goldmark.New(goldmark.WithExtensions(extension.Linkify, AlignExtension), linkPolicy())
 
 func mdBlock(s string) template.HTML {
 	if strings.TrimSpace(s) == "" {

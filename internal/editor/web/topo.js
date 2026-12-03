@@ -142,6 +142,7 @@ function mdNode(n) {
     case 'ol': return h('ol', { start: n.s || 1 }, kids());
     case 'li': return h('li', null, kids());
     case 'bq': return h('blockquote', null, kids());
+    case 'al': return h('div', { class: 'md-align-' + (['center', 'right', 'justify', 'left'].includes(n.x) ? n.x : 'left') }, kids()); // passage « ::: sens »
     case 'pre': return h('pre', null, h('code', null, n.x || ''));
     case 'hr': return h('hr');
     case 'br': return h('br');
