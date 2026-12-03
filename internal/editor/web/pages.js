@@ -38,6 +38,9 @@ function docEditor(o) {
   const prev = h('div', { class: 'mdprev docprev', 'aria-label': 'Aperçu : ' + o.label });
   // ----- mode visuel : zone éditable -----
   const vis = h('div', { class: 'docvis', role: 'textbox', 'aria-multiline': 'true', 'aria-label': o.label, spellcheck: 'true', 'data-placeholder': 'Écrivez ici…' });
+  // la feuille (page claire, comme le PDF) posée sur un fond : ses bords se voient, quel que soit le thème
+  const desk = h('div', { class: 'docdesk' }, vis);
+  desk.addEventListener('mousedown', ev => { if (ev.target === desk) { ev.preventDefault(); vis.focus(); } }); // clic à côté de la feuille : on écrit
   const words = h('span', { class: 'note docwords', 'aria-live': 'off' });
   const fsBtn = h('button', { class: 'btn sm', type: 'button', 'aria-pressed': 'false', title: 'Écrire en plein écran (Échap pour sortir)' }, 'Plein écran');
   const modeBtn = h('button', { class: 'btn sm docmode', type: 'button', 'aria-pressed': 'false', title: 'Montrer les symboles Markdown (**gras**, ## titre…) avec l\'aperçu à côté' }, 'Mode avancé');
@@ -302,7 +305,7 @@ function docEditor(o) {
     try { localStorage.setItem(DOC_MODE_KEY, mode); } catch (e) { /* ignoré */ }
     modeBtn.setAttribute('aria-pressed', String(mode === 'source'));
     visTools.hidden = mode !== 'visual'; srcTools.hidden = mode !== 'source';
-    vis.hidden = mode !== 'visual'; split.hidden = mode !== 'source';
+    desk.hidden = mode !== 'visual'; split.hidden = mode !== 'source';
     if (mode === 'source') renderPreview();
     countWords();
     (mode === 'source' ? ta : vis).focus();
@@ -329,7 +332,7 @@ function docEditor(o) {
   fsBtn.addEventListener('click', () => setFS(!root.classList.contains('docfs')));
   root = h('div', { class: 'doced' },
     h('div', { class: 'doctools', role: 'toolbar', 'aria-label': 'Mise en forme' }, visTools, srcTools, h('span', { class: 'sp' }), words, modeBtn, fsBtn),
-    vis, split);
+    desk, split);
   root.addEventListener('keydown', ev => { if (ev.key === 'Escape' && root.classList.contains('docfs') && !$('.modal')) { ev.preventDefault(); ev.stopPropagation(); setFS(false); } });
   ta.value = md;
   loadVisual(md);

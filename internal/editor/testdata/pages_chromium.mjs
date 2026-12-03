@@ -453,7 +453,7 @@ try {
   const pageFile = path.join(TOPO_DIR, 'sites/demo/pages', pg + '.md');
   // Mode visuel (par défaut) : vraies frappes (Input.insertText, Retour arrière), boutons de mise en forme ; le fichier
   // reste du Markdown
-  ok('mode visuel par défaut', await P.ev(`!document.querySelector('.docvis').hidden && document.querySelector('.docsplit').hidden`));
+  ok('mode visuel par défaut', await P.ev(`!document.querySelector('.docdesk').hidden && document.querySelector('.docsplit').hidden`));
   await P.waitFor(`document.querySelector('.docvis').contentEditable === 'true'`);
   const caretEnd = () => P.ev(`(()=>{const v=document.querySelector('.docvis'); v.focus(); const last=v.lastElementChild; const r=document.createRange(); r.selectNodeContents(last); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r);})()`);
   const typeVis = async t => { await P.send('Input.insertText', { text: t }); await sleep(100); };
@@ -490,7 +490,7 @@ try {
     await P.ev(`!!document.querySelector('.docvis .docimg img[src]')`) && withImg.includes('![Légende de la photo](images/photo-du-mur.jpg)'), withImg.slice(-120) + ' | ' + await P.ev(`document.querySelector('.modal .note.warn')?.textContent || ''`));
   // mode avancé : les symboles, l'aperçu à côté ; le choix se garde
   await P.ev(`document.querySelector('.docmode').click()`); await sleep(500);
-  ok('mode avancé : le Markdown et l\'aperçu', await P.ev(`document.querySelector('.docvis').hidden && !document.querySelector('.docsplit').hidden && document.querySelector('.docta').value.includes('**fort**') && document.querySelector('.docmode').getAttribute('aria-pressed') === 'true'`));
+  ok('mode avancé : le Markdown et l\'aperçu', await P.ev(`document.querySelector('.docdesk').hidden && !document.querySelector('.docsplit').hidden && document.querySelector('.docta').value.includes('**fort**') && document.querySelector('.docmode').getAttribute('aria-pressed') === 'true'`));
   await sleep(600);
   ok('mode avancé : l\'aperçu montre le passage aligné', await P.ev(`!!document.querySelector('.docprev .md-align-right')`));
   await P.ev(`(()=>{const ta=document.querySelector('.docta'); ta.value=''; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(1800);
