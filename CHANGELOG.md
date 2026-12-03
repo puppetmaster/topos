@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.9.1] - 2026-12-03
+
 ### Ajouté
 - Pages des sites : placement libre des images. Taille (petite, moyenne, grande) et position (gauche, centre, droite)
   par image, écrites `![légende](images/x.jpg){moyenne droite}` ; une image petite ou moyenne à gauche ou à droite a le
@@ -349,7 +351,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.9.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/puppetmaster/topos/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/puppetmaster/topos/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/puppetmaster/topos/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/puppetmaster/topos/compare/v0.6.1...v0.7.0
