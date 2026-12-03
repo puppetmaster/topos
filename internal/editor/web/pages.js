@@ -26,7 +26,8 @@ const pagesURL = (slug, page) => siteURL(slug, '_pages' + (page ? '/' + enc(page
 // (le Markdown avec ses symboles, aperçu à côté). Le texte enregistré est toujours du Markdown (mdser.js le réécrit
 // depuis le mode visuel, dans le sous-ensemble que le site et le PDF affichent). Le mode choisi se garde.
 // o : { value, label, placeholder, oninput(), images (chemin -> adresse, pour montrer les images ; absent : pas
-// d'images), insertImage (async () => chemin relatif ou null ; absent : pas de bouton) }.
+// d'images), insertImage (async () => chemin relatif ou null ; absent : pas de bouton), readOnly (texte montré,
+// non modifiable : pas de barre de mise en forme) }.
 // Renvoie { root, value(), set(text), preview(), exitFS(), mode() }.
 const DOC_MODE_KEY = 'topo.docmode';
 function docEditor(o) {
@@ -108,7 +109,7 @@ function docEditor(o) {
     if (seq !== loading) return;
     const nodes = tree.flatMap(visNode).filter(Boolean);
     vis.replaceChildren(...(nodes.length ? nodes : [h('p', null, h('br'))]));
-    vis.contentEditable = 'true'; vis.classList.remove('loading');
+    vis.contentEditable = o.readOnly ? 'false' : 'true'; vis.classList.remove('loading');
     md = text; visDirty = false; countWords();
   }
   // aperçu du mode avancé
@@ -304,11 +305,11 @@ function docEditor(o) {
     if (!first) { const v = value(); mode = m; if (m === 'source') { ta.value = v; } else { await loadVisual(v); } }
     try { localStorage.setItem(DOC_MODE_KEY, mode); } catch (e) { /* ignoré */ }
     modeBtn.setAttribute('aria-pressed', String(mode === 'source'));
-    visTools.hidden = mode !== 'visual'; srcTools.hidden = mode !== 'source';
+    visTools.hidden = !!o.readOnly || mode !== 'visual'; srcTools.hidden = !!o.readOnly || mode !== 'source';
     desk.hidden = mode !== 'visual'; split.hidden = mode !== 'source';
     if (mode === 'source') renderPreview();
     countWords();
-    (mode === 'source' ? ta : vis).focus();
+    if (!first) (mode === 'source' ? ta : vis).focus(); // à l'ouverture, la page ne saute pas jusqu'à l'éditeur
   }
   modeBtn.addEventListener('click', () => setMode(mode === 'source' ? 'visual' : 'source'));
 
@@ -330,7 +331,8 @@ function docEditor(o) {
     document.body.classList.toggle('docfs-on', on); (mode === 'source' ? ta : vis).focus();
   };
   fsBtn.addEventListener('click', () => setFS(!root.classList.contains('docfs')));
-  root = h('div', { class: 'doced' },
+  if (o.readOnly) { ta.readOnly = true; visTools.hidden = true; srcTools.hidden = true; }
+  root = h('div', { class: 'doced' + (o.readOnly ? ' docro' : '') },
     h('div', { class: 'doctools', role: 'toolbar', 'aria-label': 'Mise en forme' }, visTools, srcTools, h('span', { class: 'sp' }), words, modeBtn, fsBtn),
     desk, split);
   root.addEventListener('keydown', ev => { if (ev.key === 'Escape' && root.classList.contains('docfs') && !$('.modal')) { ev.preventDefault(); ev.stopPropagation(); setFS(false); } });
