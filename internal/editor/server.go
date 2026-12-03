@@ -573,6 +573,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST "+p+"/publish", jsonOnly(s.shared(sc((*scope).handlePublish))))
 		if s.gh.cfg != nil {
 			mux.HandleFunc("POST "+p+"/publish/github", jsonOnly(s.shared(sc((*scope).handlePublishGitHub))))
+			mux.HandleFunc("POST "+p+"/publish/auto", jsonOnly(s.shared(sc((*scope).handlePublishAuto))))
 		}
 		mux.HandleFunc("POST "+p+"/topo", jsonOnly(s.shared(sc((*scope).handleTopoSave))))
 		mux.HandleFunc("GET "+p+"/topo/intro", sc((*scope).handleIntroGet))

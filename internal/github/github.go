@@ -11,6 +11,7 @@ package github
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -21,11 +22,13 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"golang.org/x/crypto/nacl/box"
 )
 
-// Scope : droits demandés. repo : créer un dépôt, pousser le site (dépôt public) et, plus
-// tard, synchroniser les données (dépôt privé).
-const Scope = "repo"
+// Scope : droits demandés. repo : créer les dépôts, envoyer les données et le site ;
+// workflow : installer le workflow de publication automatique dans le dépôt des données.
+const Scope = "repo workflow"
 
 // Erreurs de l'attente de la connexion (PollDevice).
 var (
@@ -305,4 +308,115 @@ func firstNonEmpty(a ...string) string {
 		}
 	}
 	return ""
+}
+
+// Scopes : droits accordés au jeton (en-tête X-OAuth-Scopes de GitHub).
+func (c *Client) Scopes(ctx context.Context, token string) ([]string, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", c.API+"/user", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("GitHub injoignable : %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode == 401 {
+		return nil, ErrAuth
+	}
+	var out []string
+	for _, s := range strings.Split(resp.Header.Get("X-OAuth-Scopes"), ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
+// HasScope : le droit want figure parmi scopes.
+func HasScope(scopes []string, want string) bool {
+	for _, s := range scopes {
+		if s == want {
+			return true
+		}
+	}
+	return false
+}
+
+// AddDeployKey ajoute une clé SSH publique au dépôt (écriture si !readOnly) ; une clé
+// de même titre est d'abord retirée.
+func (c *Client) AddDeployKey(ctx context.Context, token, owner, name, title, publicKey string, readOnly bool) error {
+	if err := c.DeleteDeployKey(ctx, token, owner, name, title); err != nil {
+		return err
+	}
+	return c.call(ctx, token, "POST", "/repos/"+owner+"/"+name+"/keys",
+		map[string]any{"title": title, "key": publicKey, "read_only": readOnly}, nil)
+}
+
+// DeleteDeployKey retire les clés de déploiement du dépôt qui portent ce titre.
+func (c *Client) DeleteDeployKey(ctx context.Context, token, owner, name, title string) error {
+	if !ValidRepoName(owner) || !ValidRepoName(name) {
+		return errors.New("nom de dépôt invalide")
+	}
+	var keys []struct {
+		ID    int64  `json:"id"`
+		Title string `json:"title"`
+	}
+	if err := c.call(ctx, token, "GET", "/repos/"+owner+"/"+name+"/keys?per_page=100", nil, &keys); err != nil {
+		return err
+	}
+	for _, k := range keys {
+		if k.Title == title {
+			if err := c.call(ctx, token, "DELETE", fmt.Sprintf("/repos/%s/%s/keys/%d", owner, name, k.ID), nil, nil); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+var secretNameRe = regexp.MustCompile(`^[A-Z_][A-Z0-9_]{0,99}$`)
+
+// SetSecret range un secret d'Actions dans le dépôt, chiffré pour sa clé publique
+// (boîte scellée de libsodium, comme l'exige GitHub).
+func (c *Client) SetSecret(ctx context.Context, token, owner, name, secret string, value []byte) error {
+	if !ValidRepoName(owner) || !ValidRepoName(name) || !secretNameRe.MatchString(secret) {
+		return errors.New("nom de dépôt ou de secret invalide")
+	}
+	var pk struct {
+		KeyID string `json:"key_id"`
+		Key   string `json:"key"`
+	}
+	base := "/repos/" + owner + "/" + name + "/actions/secrets/"
+	if err := c.call(ctx, token, "GET", base+"public-key", nil, &pk); err != nil {
+		return err
+	}
+	raw, err := base64.StdEncoding.DecodeString(pk.Key)
+	if err != nil || len(raw) != 32 {
+		return errors.New("clé publique des secrets du dépôt illisible")
+	}
+	var recipient [32]byte
+	copy(recipient[:], raw)
+	sealed, err := box.SealAnonymous(nil, value, &recipient, rand.Reader)
+	if err != nil {
+		return err
+	}
+	return c.call(ctx, token, "PUT", base+secret, map[string]string{
+		"encrypted_value": base64.StdEncoding.EncodeToString(sealed), "key_id": pk.KeyID,
+	}, nil)
+}
+
+// DeleteSecret retire un secret d'Actions (absent : sans erreur).
+func (c *Client) DeleteSecret(ctx context.Context, token, owner, name, secret string) error {
+	if !ValidRepoName(owner) || !ValidRepoName(name) || !secretNameRe.MatchString(secret) {
+		return errors.New("nom de dépôt ou de secret invalide")
+	}
+	err := c.call(ctx, token, "DELETE", "/repos/"+owner+"/"+name+"/actions/secrets/"+secret, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
 }
