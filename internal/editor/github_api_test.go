@@ -168,6 +168,46 @@ func TestGitHubConnectAndPublish(t *testing.T) {
 		t.Errorf("branche publiée : %v %s", err, out)
 	}
 
+	// données : dépôt « donnees » créé, réglé comme origin, puis envoi
+	dataBare := filepath.Join(remotes, "grimpeur", "donnees.git")
+	if out, err := exec.Command("git", "init", "-q", "--bare", "-b", "main", dataBare).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	if w := do(s, "POST", "/api/github/data/sync", nil, `{}`); w.Code != 400 {
+		t.Fatalf("envoi sans dépôt : %d %s", w.Code, w.Body)
+	}
+	var data struct {
+		Versioned bool
+		Repo      string
+		Ahead     int
+		Job       *struct {
+			State, Error string
+			Result       *struct{ Pushed int }
+		}
+	}
+	histJSON(t, s, "POST", "/api/github/data/connect", `{"repo":"donnees"}`, &data)
+	mu.Lock()
+	madeData := created["donnees"]
+	mu.Unlock()
+	if !data.Versioned || data.Repo != "grimpeur/donnees" || !madeData {
+		t.Fatalf("dépôt des données : %+v", data)
+	}
+	if w := do(s, "POST", "/api/github/data/sync", nil, `{}`); w.Code != 202 {
+		t.Fatalf("envoi : %d %s", w.Code, w.Body)
+	}
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		histJSON(t, s, "GET", "/api/github/data", "", &data)
+		if data.Job != nil && data.Job.State != "running" {
+			break
+		}
+	}
+	if data.Job == nil || data.Job.State != "done" || data.Job.Result == nil || data.Job.Result.Pushed < 1 || data.Ahead != 0 {
+		t.Fatalf("envoi des données : %+v %+v", data, data.Job)
+	}
+	if out, err := exec.Command("git", "-C", dataBare, "ls-tree", "-r", "--name-only", "main").CombinedOutput(); err != nil || !strings.Contains(string(out), "topo.yaml") {
+		t.Errorf("données envoyées : %v %s", err, out)
+	}
+
 	st = state{}
 	histJSON(t, s, "POST", "/api/github/logout", `{}`, &st)
 	if st.Account != nil {

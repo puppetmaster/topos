@@ -112,6 +112,7 @@ type ghState struct {
 	cfg   *GitHubOptions // nil : indisponible
 	mu    sync.Mutex
 	login *ghLogin
+	data  *dataJob // envoi des données (github_data.go)
 }
 
 // account : compte connecté, nil sinon (ou fichier illisible).
@@ -284,11 +285,6 @@ func (s *scope) handlePublishGitHub(w http.ResponseWriter, r *http.Request) {
 	if s.provisional(w) {
 		return
 	}
-	req.Repo = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(req.Repo), ".git"))
-	if !github.ValidRepoName(req.Repo) {
-		apiError(w, 400, "nom de dépôt invalide : lettres, chiffres, . _ - seulement")
-		return
-	}
 	acct := s.gh.account()
 	if acct == nil {
 		apiError(w, 400, "connectez d'abord votre compte GitHub")
@@ -313,25 +309,14 @@ func (s *scope) handlePublishGitHub(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	c := s.gh.cfg.Client
-	repo, err := c.GetRepo(ctx, acct.Token, acct.Login, req.Repo)
+	desc := "Site du topo"
+	if t.Title != "" {
+		desc += " « " + t.Title + " »"
+	}
+	repo, _, err := s.Server.ensureRepo(ctx, acct, req.Repo, desc+" (publié par topo)", false)
 	switch {
-	case errors.Is(err, github.ErrNotFound):
-		desc := "Site du topo"
-		if t.Title != "" {
-			desc += " « " + t.Title + " »"
-		}
-		repo, err = c.CreateRepo(ctx, acct.Token, req.Repo, desc+" (publié par topo)", false)
-		if err != nil {
-			apiError(w, 502, "création du dépôt : %v", err)
-			return
-		}
-		s.logf("GitHub : dépôt %s créé", repo.FullName)
 	case err != nil:
-		apiError(w, 502, "%v", err)
-		return
-	case !repo.Permissions.Push:
-		apiError(w, 403, "le compte %s ne peut pas écrire dans %s", acct.Login, repo.FullName)
+		apiError(w, 400, "%v", err)
 		return
 	case repo.Private:
 		apiError(w, 400, "le dépôt %s est privé : GitHub Pages demande un dépôt public (ou un compte payant) ; choisissez un autre nom", repo.FullName)
