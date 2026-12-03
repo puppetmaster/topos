@@ -30,7 +30,7 @@ import (
 // GitHubClientID : identifiant (public) de l'application OAuth de topo sur GitHub, fixé à
 // la construction (-ldflags "-X …/internal/editor.GitHubClientID=…") ; la variable
 // TOPO_GITHUB_CLIENT_ID le remplace. Vide : connexion GitHub indisponible.
-var GitHubClientID = ""
+var GitHubClientID = "Ov23liFKm6BKKq43fb1N"
 
 // GitHubOptions : application OAuth, compte rangé, client de l'API.
 type GitHubOptions struct {

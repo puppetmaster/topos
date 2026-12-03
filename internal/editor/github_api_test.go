@@ -178,9 +178,22 @@ func TestGitHubConnectAndPublish(t *testing.T) {
 	}
 }
 
+// Sans identifiant d'application, pas de routes GitHub ; avec celui de topo (défaut), routes présentes.
+func TestGitHubDefault(t *testing.T) {
+	t.Setenv("TOPO_GITHUB_CLIENT_ID", "")
+	s, _ := newTestServer(t)
+	var st struct{ Available bool }
+	histJSON(t, s, "GET", "/api/github", "", &st)
+	if !st.Available || GitHubClientID == "" {
+		t.Fatal("connexion GitHub indisponible par défaut")
+	}
+}
+
 // Sans identifiant d'application (ni en mode hébergé), pas de routes GitHub.
 func TestGitHubUnavailable(t *testing.T) {
 	t.Setenv("TOPO_GITHUB_CLIENT_ID", "")
+	defer func(id string) { GitHubClientID = id }(GitHubClientID)
+	GitHubClientID = ""
 	s, _ := newTestServer(t)
 	if w := do(s, "GET", "/api/github", nil, ""); w.Code != 404 {
 		t.Fatalf("route GitHub sans application : %d", w.Code)
