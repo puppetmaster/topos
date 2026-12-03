@@ -2,6 +2,8 @@ package editor
 
 import (
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -49,5 +51,31 @@ func TestWorkflowRender(t *testing.T) {
 		if err := os.WriteFile(p, b, 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// Clé de déploiement : lisible par ssh-keygen (format OpenSSH), publique cohérente.
+func TestDeployKeyFormat(t *testing.T) {
+	pub, priv, err := newDeployKey("topo test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(pub, "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5") || !strings.HasSuffix(pub, " topo test") {
+		t.Fatalf("clé publique : %q", pub)
+	}
+	kg, err := exec.LookPath("ssh-keygen")
+	if err != nil {
+		t.Skip("ssh-keygen absent")
+	}
+	f := filepath.Join(t.TempDir(), "k")
+	if err := os.WriteFile(f, priv, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(kg, "-y", "-f", f).CombinedOutput()
+	if err != nil {
+		t.Fatalf("ssh-keygen : %v %s", err, out)
+	}
+	if got := strings.Fields(string(out)); len(got) < 2 || got[1] != strings.Fields(pub)[1] {
+		t.Errorf("clé publique relue %q, attendue %q", out, pub)
 	}
 }

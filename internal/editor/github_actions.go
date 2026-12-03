@@ -5,6 +5,8 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -16,8 +18,6 @@ import (
 	"strings"
 	"text/template"
 	"time"
-
-	"golang.org/x/crypto/ssh"
 
 	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/history"
@@ -173,21 +173,28 @@ func renderWorkflow(d workflowData) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// newDeployKey : paire ed25519 ; clé publique au format authorized_keys, privée en PEM OpenSSH.
+// newDeployKey : paire ed25519 ; clé publique au format authorized_keys, privée au format
+// OpenSSH (« openssh-key-v1 », sans phrase de passe), écrits avec la seule bibliothèque standard.
 func newDeployKey(comment string) (public string, private []byte, err error) {
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		return "", nil, err
 	}
-	sp, err := ssh.NewPublicKey(pub)
-	if err != nil {
+	str := func(b []byte) []byte { return append(binary.BigEndian.AppendUint32(nil, uint32(len(b))), b...) }
+	cat := func(parts ...[]byte) []byte { return bytes.Join(parts, nil) }
+	pubBlob := cat(str([]byte("ssh-ed25519")), str(pub))
+	var check [4]byte
+	if _, err := rand.Read(check[:]); err != nil {
 		return "", nil, err
 	}
-	block, err := ssh.MarshalPrivateKey(priv, comment)
-	if err != nil {
-		return "", nil, err
+	body := cat(check[:], check[:], str([]byte("ssh-ed25519")), str(pub), str(priv), str([]byte(comment)))
+	for i := byte(1); len(body)%8 != 0; i++ { // bourrage 1, 2, 3… jusqu'à un multiple de 8
+		body = append(body, i)
 	}
-	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sp))), pem.EncodeToMemory(block), nil
+	key := cat([]byte("openssh-key-v1\x00"), str([]byte("none")), str([]byte("none")), str(nil),
+		binary.BigEndian.AppendUint32(nil, 1), str(pubBlob), str(body))
+	public = "ssh-ed25519 " + base64.StdEncoding.EncodeToString(pubBlob) + " " + comment
+	return public, pem.EncodeToMemory(&pem.Block{Type: "OPENSSH PRIVATE KEY", Bytes: key}), nil
 }
 
 func (s *scope) handlePublishAuto(w http.ResponseWriter, r *http.Request) {
