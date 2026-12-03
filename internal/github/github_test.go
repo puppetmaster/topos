@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -10,9 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+
+	"golang.org/x/crypto/nacl/box"
 )
 
 // fake : faux github.com et api.github.com (connexion par code, compte, dépôts, Pages).
@@ -223,5 +227,127 @@ func TestStore(t *testing.T) {
 	}
 	if a, _ := s.Load(); a != nil {
 		t.Error("compte non oublié")
+	}
+}
+
+// Clés de déploiement (remplacées par titre) et secret d'Actions chiffré pour la clé
+// publique du dépôt (relu ici avec la clé privée).
+func TestDeployKeysAndSecrets(t *testing.T) {
+	pub, priv, err := box.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	keys := map[int64]string{}
+	next := int64(1)
+	secrets := map[string][]byte{}
+	mux := http.NewServeMux()
+	js := func(w http.ResponseWriter, code int, v any) {
+		w.WriteHeader(code)
+		if v != nil {
+			_ = json.NewEncoder(w).Encode(v)
+		}
+	}
+	mux.HandleFunc("GET /user", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-OAuth-Scopes", "repo, workflow")
+		js(w, 200, User{Login: "moi"})
+	})
+	mux.HandleFunc("GET /repos/moi/site/keys", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		var out []map[string]any
+		for id, title := range keys {
+			out = append(out, map[string]any{"id": id, "title": title})
+		}
+		js(w, 200, out)
+	})
+	mux.HandleFunc("POST /repos/moi/site/keys", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Title, Key string
+			ReadOnly   bool `json:"read_only"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		if !strings.HasPrefix(in.Key, "ssh-ed25519 ") || in.ReadOnly {
+			js(w, 422, map[string]string{"message": "bad key"})
+			return
+		}
+		mu.Lock()
+		keys[next] = in.Title
+		next++
+		mu.Unlock()
+		js(w, 201, map[string]any{})
+	})
+	mux.HandleFunc("DELETE /repos/moi/site/keys/{id}", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		for id := range keys {
+			if r.PathValue("id") == strconv.FormatInt(id, 10) {
+				delete(keys, id)
+			}
+		}
+		js(w, 204, nil)
+	})
+	mux.HandleFunc("GET /repos/moi/data/actions/secrets/public-key", func(w http.ResponseWriter, r *http.Request) {
+		js(w, 200, map[string]string{"key_id": "k1", "key": base64.StdEncoding.EncodeToString(pub[:])})
+	})
+	mux.HandleFunc("PUT /repos/moi/data/actions/secrets/{name}", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Value string `json:"encrypted_value"`
+			KeyID string `json:"key_id"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		sealed, _ := base64.StdEncoding.DecodeString(in.Value)
+		plain, ok := box.OpenAnonymous(nil, sealed, pub, priv)
+		if !ok || in.KeyID != "k1" {
+			js(w, 422, map[string]string{"message": "bad secret"})
+			return
+		}
+		mu.Lock()
+		secrets[r.PathValue("name")] = plain
+		mu.Unlock()
+		js(w, 201, nil)
+	})
+	mux.HandleFunc("DELETE /repos/moi/data/actions/secrets/{name}", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if _, ok := secrets[r.PathValue("name")]; !ok {
+			js(w, 404, map[string]string{"message": "Not Found"})
+			return
+		}
+		delete(secrets, r.PathValue("name"))
+		js(w, 204, nil)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	c := &Client{Web: srv.URL, API: srv.URL, HTTP: srv.Client()}
+	ctx := context.Background()
+
+	if sc, err := c.Scopes(ctx, "t"); err != nil || !HasScope(sc, "workflow") || !HasScope(sc, "repo") {
+		t.Fatalf("Scopes = %v, %v", sc, err)
+	}
+	for range 2 { // la seconde remplace la première
+		if err := c.AddDeployKey(ctx, "t", "moi", "site", "topo : x", "ssh-ed25519 AAAA topo", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(keys) != 1 {
+		t.Errorf("clés : %v", keys)
+	}
+	if err := c.DeleteDeployKey(ctx, "t", "moi", "site", "topo : x"); err != nil || len(keys) != 0 {
+		t.Errorf("retrait de la clé : %v %v", err, keys)
+	}
+	if err := c.SetSecret(ctx, "t", "moi", "data", "TOPO_SITE_KEY_X", []byte("privé")); err != nil {
+		t.Fatal(err)
+	}
+	if string(secrets["TOPO_SITE_KEY_X"]) != "privé" {
+		t.Errorf("secret déchiffré : %q", secrets["TOPO_SITE_KEY_X"])
+	}
+	if err := c.SetSecret(ctx, "t", "moi", "data", "bad-name", nil); err == nil {
+		t.Error("nom de secret invalide accepté")
+	}
+	for range 2 { // absent la seconde fois : sans erreur
+		if err := c.DeleteSecret(ctx, "t", "moi", "data", "TOPO_SITE_KEY_X"); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

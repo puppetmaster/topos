@@ -811,7 +811,7 @@ copier. Le compte est rangé sur la machine, lisible par l'utilisateur seul (`~/
 dossier de configuration du système ailleurs), et n'est jamais envoyé au navigateur ; git reçoit l'accès le temps
 d'une commande, par l'environnement (rien dans sa configuration ni dans l'adresse d'un dépôt). « Se déconnecter »
 oublie le compte ; on peut aussi retirer l'accès sur GitHub (*Settings › Applications › Authorized OAuth Apps*).
-Droit demandé : `repo`. Indisponible en mode hébergé. L'application OAuth de topo est fixée dans le code
+Droits demandés : `repo` (dépôts) et `workflow` (publication automatique). Indisponible en mode hébergé. L'application OAuth de topo est fixée dans le code
 (`internal/editor.GitHubClientID`) ; `TOPO_GITHUB_CLIENT_ID` la remplace (essais, autre application).
 
 **2. Données** (le dossier ouvert : bibliothèque ou topo autonome, avec ses photos). « Relier ce dépôt » : nom proposé
@@ -833,6 +833,17 @@ son historique est conservé (jamais de `push -f`) et ses fichiers que le site n
 domaine personnalisé). Garde-fous : le dépôt est d'abord lu (une branche existante mais injoignable refuse la
 publication), aucun fichier caché ni lien symbolique, fichiers de moins de 100 Mo, `.nojekyll` ajouté. L'adresse
 d'un dépôt n'apparaît jamais dans les messages d'erreur.
+
+**Publication automatique** (case « Publier automatiquement à chaque envoi des données », une fois le site publié et
+les données reliées, toutes deux sur GitHub) : à chaque envoi des données, GitHub Actions reconstruit le site et le
+publie, sans passer par la machine (utile à plusieurs : le site suit les données envoyées par chacun). topo crée une
+paire de clés SSH : la publique devient une clé de déploiement (écriture) du seul dépôt du site, la privée un secret
+d'Actions du dépôt des données (`TOPO_SITE_KEY_<TOPO>`, chiffré pour ce dépôt ; elle ne reste pas sur la machine). Il
+écrit `.github/workflows/topo-site-<topo>.yml` dans le dépôt des données, le versionne et envoie les données. Le
+workflow extrait les données et topo (dépôt public, version de l'éditeur), installe Typst (somme vérifiée), construit
+le site et le publie par `scripts/publish-pages.sh`, en vérifiant la clé d'hôte de GitHub. Décocher retire le fichier,
+la clé et le secret. Droit GitHub nécessaire : `workflow` (une connexion antérieure à cette option doit être refaite).
+Le fichier généré est vérifié par `task ci:publication:check` (actionlint).
 
 **Autres hébergeurs, clé SSH** : plus dans la fenêtre. La clé `publish:` de `topo.yaml` reste lue (le bouton
 « Publier le site » utilise alors l'accès de git sur la machine) :

@@ -89,7 +89,7 @@ func (s *scope) publishInfo() (map[string]any, error) {
 	}
 	return map[string]any{
 		"config": cfg, "pages_url": t.Publish.PagesURL(), "git": gitAvailable(), "typst": typstAvailable(),
-		"job": s.pub.get(s.v.key), "github": s.gh.info(), "title": t.Title,
+		"job": s.pub.get(s.v.key), "github": s.gh.info(), "title": t.Title, "auto": s.gh.cfg != nil && s.autoState(),
 	}, nil
 }
 

@@ -27,8 +27,8 @@ async function publishDialog() {
   }
   if (!info.git) body.append(h('p', { class: 'puberr' }, 'git est introuvable sur cette machine : installez-le pour envoyer les données et publier le site.'));
   const acct = githubAccount(info.github, () => { data.paint(); site.paint(); });
-  const data = githubData(acct);
-  const site = githubSite(info, acct);
+  const data = githubData(acct, () => site.paint());
+  const site = githubSite(info, acct, data);
   body.append(acct.el, data.el, site.el);
   acct.focus();
 }
@@ -102,10 +102,11 @@ function jobLine(j, okText) {
 }
 
 // Données (dossier ouvert : bibliothèque ou topo) : dépôt privé relié, envoi des versions.
-function githubData(acct) {
+// changed : appelé quand l'état des données change (la partie Site en dépend).
+function githubData(acct, changed) {
   const el = h('section', { class: 'pubsec' });
   let st = null, watch = 0, name = '';
-  async function load() { try { st = await api('/api/github/data'); } catch (e) { toast(e.message, 'err'); } paint(); }
+  async function load() { try { st = await api('/api/github/data'); } catch (e) { toast(e.message, 'err'); } paint(); changed(); }
   function poll() {
     clearTimeout(watch);
     if (st && st.job && st.job.state === 'running') watch = setTimeout(async () => {
@@ -123,6 +124,7 @@ function githubData(acct) {
     if (st.public) toast('Attention : ce dépôt est public, tout le monde peut lire vos fichiers', 'err');
     name = '';
     paint();
+    changed();
   }
   async function send() {
     try { await jsonPost('/api/github/data/sync', {}); } catch (e) { toast(e.message, 'err'); return; }
@@ -164,11 +166,12 @@ function githubData(acct) {
   }
   paint();
   load().then(poll);
-  return { el, paint };
+  return { el, paint, state: () => st, send };
 }
 
 // Site du topo : dépôt public, publication sur la branche gh-pages, GitHub Pages activé.
-function githubSite(info, acct) {
+// data : partie Données (publication automatique : dépôt des données sur GitHub requis).
+function githubSite(info, acct, data) {
   const el = h('section', { class: 'pubsec' });
   let name = '';
   const cfgRepo = () => { const m = /^https:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/i.exec(info.config ? info.config.git : ''); return m ? m[1] + '/' + m[2] : ''; };
@@ -229,6 +232,15 @@ function githubSite(info, acct) {
     } else {
       kids.push(h('p', null, 'Le site du topo est publié gratuitement par GitHub Pages, dans un dépôt public à part : vos fichiers de travail n\'y sont pas.'));
     }
+    // publication automatique par GitHub Actions : site déjà publié dans un dépôt GitHub, données reliées à GitHub
+    const ds = data.state();
+    if (logged && cur && ds && ds.repo) {
+      const box = h('input', { type: 'checkbox', checked: !!info.auto, disabled: running, onchange: () => setAuto(box) });
+      kids.push(h('label', { class: 'pubcheck' }, box, ' Publier automatiquement à chaque envoi des données (GitHub Actions)'),
+        h('p', { class: 'note' }, info.auto
+          ? ['GitHub reconstruit et publie le site après chaque envoi des données, sans cette machine : ', h('a', { href: 'https://github.com/' + ds.repo + '/actions', target: '_blank', rel: 'noopener noreferrer' }, 'suivre les publications ↗'), '.']
+          : 'Utile à plusieurs : le site suit les données envoyées par chacun, sans que personne n\'ait à le publier.'));
+    }
     if (logged && !running) {
       if (!name) name = cur || repoSlug(info.title) + '-site';
       const inp = h('input', { type: 'text', value: name, maxlength: 201, autocomplete: 'off', spellcheck: false, 'aria-label': 'Dépôt du site', oninput: () => { name = inp.value.trim(); show(); } });
@@ -249,6 +261,18 @@ function githubSite(info, acct) {
       kids.push(st);
     }
     el.replaceChildren(...kids);
+  }
+  async function setAuto(box) {
+    const on = box.checked;
+    const ok = await dialog(on ? { title: 'Publication automatique ?', confirm: 'Activer', wide: true, body: [
+      h('p', null, 'À chaque envoi des données, GitHub reconstruira le site et le publiera dans ', h('code', null, cfgRepo()), '.'),
+      h('p', { class: 'note' }, 'topo crée une clé réservée à ce dépôt du site, rangée comme secret dans le dépôt des données, et y ajoute le fichier de publication (.github/workflows). Les données sont ensuite envoyées pour le mettre en service.')] }
+      : { title: 'Arrêter la publication automatique ?', confirm: 'Arrêter', body: [h('p', null, 'Le fichier de publication, la clé et le secret sont retirés. Le site déjà publié reste en ligne.')] });
+    if (!ok) { box.checked = !on; return; }
+    try { info.auto = (await jsonPost('/api/publish/auto', { enabled: on })).auto; } catch (e) { box.checked = !on; toast(e.message, 'err'); return; }
+    paint();
+    toast(on ? 'Publication automatique activée : envoi des données…' : 'Publication automatique arrêtée : envoi des données…');
+    data.send();
   }
   paint();
   if (info.job && info.job.state === 'running') poll();

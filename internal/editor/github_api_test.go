@@ -45,7 +45,49 @@ func TestGitHubConnectAndPublish(t *testing.T) {
 		}
 		js(w, 200, map[string]string{"access_token": "gho_tres_secret"})
 	})
-	mux.HandleFunc("GET /user", func(w http.ResponseWriter, r *http.Request) { js(w, 200, map[string]string{"login": "grimpeur"}) })
+	mux.HandleFunc("GET /user", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-OAuth-Scopes", "repo, workflow")
+		js(w, 200, map[string]string{"login": "grimpeur"})
+	})
+	deployKeys, secrets := map[string]string{}, map[string]bool{} // dépôt -> titre ; dépôt/secret
+	mux.HandleFunc("GET /repos/grimpeur/{n}/keys", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		out := []map[string]any{}
+		if t, ok := deployKeys[r.PathValue("n")]; ok {
+			out = append(out, map[string]any{"id": 7, "title": t})
+		}
+		js(w, 200, out)
+	})
+	mux.HandleFunc("POST /repos/grimpeur/{n}/keys", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Title string }
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		mu.Lock()
+		deployKeys[r.PathValue("n")] = in.Title
+		mu.Unlock()
+		js(w, 201, map[string]any{})
+	})
+	mux.HandleFunc("DELETE /repos/grimpeur/{n}/keys/7", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		delete(deployKeys, r.PathValue("n"))
+		mu.Unlock()
+		w.WriteHeader(204)
+	})
+	mux.HandleFunc("GET /repos/grimpeur/{n}/actions/secrets/public-key", func(w http.ResponseWriter, r *http.Request) {
+		js(w, 200, map[string]string{"key_id": "k", "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
+	})
+	mux.HandleFunc("PUT /repos/grimpeur/{n}/actions/secrets/{s}", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		secrets[r.PathValue("n")+"/"+r.PathValue("s")] = true
+		mu.Unlock()
+		w.WriteHeader(201)
+	})
+	mux.HandleFunc("DELETE /repos/grimpeur/{n}/actions/secrets/{s}", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		delete(secrets, r.PathValue("n")+"/"+r.PathValue("s"))
+		mu.Unlock()
+		w.WriteHeader(204)
+	})
 	repo := func(name string, private bool) map[string]any {
 		return map[string]any{"name": name, "full_name": "grimpeur/" + name, "private": private, "owner": map[string]string{"login": "grimpeur"}, "permissions": map[string]bool{"push": true}}
 	}
@@ -206,6 +248,36 @@ func TestGitHubConnectAndPublish(t *testing.T) {
 	}
 	if out, err := exec.Command("git", "-C", dataBare, "ls-tree", "-r", "--name-only", "main").CombinedOutput(); err != nil || !strings.Contains(string(out), "topo.yaml") {
 		t.Errorf("données envoyées : %v %s", err, out)
+	}
+
+	// publication automatique : clé de déploiement sur le dépôt du site, secret dans celui
+	// des données, workflow écrit et versionné ; puis arrêt
+	var auto struct{ Auto bool }
+	histJSON(t, s, "POST", "/api/publish/auto", `{"enabled":true}`, &auto)
+	wfs, _ := filepath.Glob(filepath.Join(dir, ".github", "workflows", "topo-site-*.yml"))
+	mu.Lock()
+	keyOK, secOK := strings.Contains(deployKeys["mon-site"], "grimpeur/donnees"), len(secrets) == 1
+	mu.Unlock()
+	if !auto.Auto || len(wfs) != 1 || !keyOK || !secOK {
+		t.Fatalf("activation : %+v, workflow %v, clé %v, secret %v", auto, wfs, keyOK, secOK)
+	}
+	if b, _ := os.ReadFile(wfs[0]); !strings.Contains(string(b), bare) && !strings.Contains(string(b), "git@github.com:grimpeur/mon-site.git") {
+		t.Errorf("workflow : %s", b)
+	}
+	if out, _ := exec.Command("git", "-C", dir, "log", "-1", "--format=%s").Output(); !strings.Contains(string(out), "Publication automatique") {
+		t.Errorf("workflow non versionné : %s", out)
+	}
+	var pinfo struct{ Auto bool }
+	histJSON(t, s, "GET", "/api/publish", "", &pinfo)
+	if !pinfo.Auto {
+		t.Error("publication automatique non signalée")
+	}
+	histJSON(t, s, "POST", "/api/publish/auto", `{"enabled":false}`, &auto)
+	mu.Lock()
+	left := len(deployKeys) + len(secrets)
+	mu.Unlock()
+	if _, err := os.Stat(wfs[0]); auto.Auto || !os.IsNotExist(err) || left != 0 {
+		t.Fatalf("arrêt : %+v, workflow %v, restes %d", auto, err, left)
 	}
 
 	st = state{}

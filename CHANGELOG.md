@@ -13,7 +13,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Éditeur : menu « Envoyer sur GitHub… ». Connexion à un compte GitHub par code (sans clé SSH ni jeton à copier) ;
   données du dossier ouvert rangées dans un dépôt privé (« Envoyer les données » : version, récupération des
   modifications faites ailleurs avec fusion, envoi) ; site publié dans un dépôt public créé au besoin, GitHub Pages
-  activé par topo.
+  activé par topo. Case « Publier automatiquement à chaque envoi des données » : workflow GitHub Actions écrit dans le
+  dépôt des données, clé de déploiement limitée au dépôt du site, sans jeton personnel.
 
 ### Retiré
 - Éditeur : réglages manuels de publication (adresse git, branche). La clé `publish:` de `topo.yaml` et les tâches
