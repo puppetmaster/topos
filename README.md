@@ -69,10 +69,11 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   l'en-tête, un **fil d'Ariane** dont chaque niveau est un lien (`Topos › Côte-d'Or › Apparence`, `Sites › Arcenant › Ultime
   atome`). Chaque niveau a une icône, une couleur et un mot constants (**Topo**, **Site**, **Secteur** : jamais la couleur
   seule), de sorte que l'on voit d'un coup d'œil dans quel topo, quel site ou quel secteur on est.
-- **En-tête commun** (toutes les pages, toujours dans le même ordre) : marque, navigation, état d'enregistrement
-  (« Enregistré » / « Enregistrement… » / « Non enregistré : raison »), Annuler / Rétablir (icônes, infobulle),
-  bouton à bascule **Aperçu PDF** (pages Secteur, Site, Informations, Apparence ; `P` ; pas sur téléphone, où il reste
-  dans le menu), **Aperçu ▾** (menu : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
+- **En-tête commun** (toutes les pages, toujours dans le même ordre, en groupes séparés par un filet) : marque,
+  navigation ; état d'enregistrement (« Enregistré » / « Enregistrement… » / « Non enregistré : raison »), Annuler /
+  Rétablir (icônes, infobulle) ; **Historique** ; bouton à bascule **PDF** (aperçu PDF à côté de la page : pages
+  Secteur, Site, Informations, Apparence ; `P` ; pas sur téléphone, où il reste dans le menu) accolé à **Aperçu ▾** ;
+  **Publier** (pages d'un topo : données et site sur GitHub, voir « Envoyer sur GitHub »). Le menu **Aperçu ▾** contient : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
   plusieurs topos utilisent le site) et « ? » (aide : 8 lignes essentielles, « Tous les raccourcis » replié). **Il n'y a
   plus de bouton Enregistrer** : voir « Enregistrement automatique ». Sur un secteur, le sélecteur de secteur est dans le fil
   d'Ariane (avec la page du site et les autres sites).
@@ -803,7 +804,7 @@ et limites : `DESIGN.md`, section « Hébergement ».
 
 ## Envoyer sur GitHub depuis l'éditeur
 
-Menu **Aperçu › Envoyer sur GitHub…** (éditeur et application de bureau). Trois parties :
+Bouton **Publier** de l'en-tête (éditeur et application de bureau). Trois parties :
 
 **1. Compte GitHub.** « Se connecter à GitHub » affiche un code de 8 caractères ; « Copier le code et ouvrir GitHub »
 ouvre `github.com/login/device` : coller le code, valider l'accès. Une fois par machine, sans clé SSH ni jeton à

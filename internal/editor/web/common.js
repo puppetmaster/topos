@@ -314,13 +314,22 @@ function previewMenu(o, web) {
     o.pv ? { label: PV.isOpen() ? 'Masquer l\'aperçu PDF' : 'Aperçu PDF à côté de la page', note: 'raccourci : P', onclick: () => PV.toggle() } : null,
     web == null ? null : { label: 'Voir la page web', note: 'dans un nouvel onglet', onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
     fullPDFAvailable() ? { label: 'PDF complet', note: topo.pdf ? 'toutes les pages' : 'construit à la demande', onclick: () => fullPDF() } : null,
-    CTX.topo ? (WS && WS.hosted ? { label: 'Publier le site…', note: 'en ligne', onclick: () => publishDialog() }
-      : { label: 'Envoyer sur GitHub…', note: 'données et site', onclick: () => publishDialog() }) : null,
     ...(o.previewItems ? ['-', ...o.previewItems()] : []),
   ].filter(Boolean);
   if (!items().length) return null;
   return h('span', { class: 'kebabbox' }, kebab('Aperçu', items, { text: [sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
     sv('path', { d: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z' }), sv('circle', { cx: 8, cy: 8, r: 2 })), h('span', { class: 'lb' }, 'Aperçu'), ' ▾'], cls: 'btn ib previewbtn', title: 'Voir le résultat : aperçu PDF, page web, PDF complet' }));
+}
+// Groupe de l'en-tête : rien s'il est vide.
+function hgroup(cls, ...kids) {
+  kids = kids.filter(Boolean);
+  return kids.length ? h('span', { class: 'hgroup ' + cls }, ...kids) : null;
+}
+// Bouton « Publier » de l'en-tête (pages d'un topo) : données et site sur GitHub, ou site en ligne (service hébergé).
+function publishButton() {
+  if (!CTX.topo) return null;
+  const hosted = !!(WS && WS.hosted);
+  return ibtn('⇪', 'Publier', { c: 'c2 pubbtn', title: hosted ? 'Publier le site en ligne' : 'Envoyer les données et publier le site sur GitHub', onclick: () => publishDialog() });
 }
 function appHeader(o) {
   helpSector = !!o.sector;
@@ -330,10 +339,13 @@ function appHeader(o) {
     navBar(o.active, o.guard),
     o.controls && o.controls.length ? h('div', { class: 'headctl' }, ...o.controls) : null,
     h('span', { class: 'sp' }),
-    presenceBadge(), o.status, o.undo, o.redo,
-    histButton(),
-    o.pv || null, // bouton à bascule de l'aperçu PDF (PV.attach), à portée d'un clic
-    previewMenu(o, web),
+    presenceBadge(),
+    // groupes séparés par un filet : édition (état, annuler, rétablir) · historique · résultat (aperçu PDF, menu
+    // Aperçu) · publier · aide
+    hgroup('hg-edit', o.status, o.undo, o.redo),
+    hgroup('hg-hist', histButton()),
+    hgroup('hg-view hseg', o.pv || null, previewMenu(o, web)), // pv : bouton à bascule de l'aperçu PDF (PV.attach)
+    hgroup('hg-pub', publishButton()),
     h('button', { class: 'btn icon helpbtn', title: 'Aide et raccourcis (?)', 'aria-label': 'Aide et raccourcis', onclick: () => toggleHelp() }, '?')),
     o.crumbs ? crumbBar(o.crumbs, o.guard, o.crumbExtra) : null,
     o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard) : null);
@@ -393,6 +405,7 @@ const HELP_COMMON = ['Général', [
   ['Ctrl+S', 'enregistrer tout de suite (sinon, c\'est automatique, une seconde après la dernière modification)'],
   ['P', 'afficher / masquer l\'aperçu PDF fidèle du brouillon (rendu Typst, sans enregistrer)'],
   ['?', 'afficher / masquer cette aide'],
+  ['Ctrl+Maj+M', 'application de bureau : masquer / rétablir la barre de menu de la fenêtre'],
 ]];
 const HELP_SITES = ['Topos, sites et secteurs', [
   ['Topos · Sites', 'un topo choisit un ou plusieurs sites d\'escalade de la bibliothèque ; un site (une falaise) peut servir à plusieurs topos et n\'est corrigé qu\'une fois'],
@@ -514,12 +527,25 @@ function toggleHelp() {
     h('table', { class: 'helpmain' }, rowsOf(helpSector ? HELP_ESSENTIAL_SECTOR : HELP_ESSENTIAL_PAGE)),
     h('details', { class: 'helpall' }, h('summary', null, 'Tous les raccourcis'), h('table', null, allRows)),
     about,
-    h('p', { style: { textAlign: 'right', margin: '1rem 0 0' } }, h('button', { class: 'btn', onclick: closeHelp }, 'Fermer')));
+    h('p', { class: 'helpacts' }, WS && WS.menubar ? h('button', { class: 'btn helpmenubar', title: 'Ctrl+Maj+M', onclick: () => toggleMenuBar() }, 'Barre de menu : afficher / masquer') : null,
+      h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: closeHelp }, 'Fermer')));
   const m = h('div', { class: 'modal help', onclick: ev => { if (ev.target === m) closeHelp(); } }, box);
   m._prev = document.activeElement;
   document.body.append(m);
   box.focus();
 }
+// Application de bureau (hors macOS) : Ctrl+Maj+M masque ou rétablit la barre de menu de la fenêtre. Lu par la page : la
+// barre masquée n'a plus de raccourcis.
+async function toggleMenuBar() {
+  try {
+    const r = await api('/api/desktop/menubar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"toggle":true}' });
+    toast(r.shown ? 'Barre de menu affichée' : 'Barre de menu masquée : Ctrl+Maj+M pour la rétablir');
+    const b = $('.helpmenubar'); if (b) b.textContent = r.shown ? 'Masquer la barre de menu' : 'Afficher la barre de menu';
+  } catch (e) { toast(e.message, 'err'); }
+}
+document.addEventListener('keydown', ev => {
+  if (WS && WS.menubar && (ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && (ev.key === 'M' || ev.key === 'm')) { ev.preventDefault(); ev.stopPropagation(); toggleMenuBar(); }
+}, true);
 // « ? » ouvre l'aide sur toutes les pages, Échap la ferme (phase de capture : les autres écouteurs ne voient pas la touche).
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && $('.modal.help')) { ev.preventDefault(); ev.stopPropagation(); closeHelp(); return; }
