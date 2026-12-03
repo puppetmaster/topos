@@ -36,6 +36,11 @@ func (d *desk) home() http.Handler {
 		d.chooseAndOpen()
 		w.WriteHeader(http.StatusNoContent)
 	})
+	// Ctrl+Maj+M sur l'accueil : barre de menu masquée ou rétablie (voir showMenuBar)
+	mux.HandleFunc("POST /action/menubar", func(w http.ResponseWriter, r *http.Request) {
+		d.showMenuBar(d.cfg.menuHidden())
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("POST /action/new", func(w http.ResponseWriter, r *http.Request) {
 		d.createAndOpen()
 		w.WriteHeader(http.StatusNoContent)
@@ -126,6 +131,12 @@ document.addEventListener('click', async ev => {
     if (!r.ok) document.getElementById('err').textContent = await r.text();
     else if (b.dataset.reload) location.reload();
   } finally { all.forEach(x => { x.disabled = x.closest('.missing') && x.classList.contains('go'); }); }
+});
+document.addEventListener('keydown', ev => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && (ev.key === 'M' || ev.key === 'm')) {
+    ev.preventDefault();
+    fetch('/action/menubar', { method: 'POST', headers: { 'X-Topo-Desktop': '1' } });
+  }
 });
 </script>
 </body></html>`))

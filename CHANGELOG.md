@@ -16,6 +16,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   activé par topo. Case « Publier automatiquement à chaque envoi des données » : workflow GitHub Actions écrit dans le
   dépôt des données, clé de déploiement limitée au dépôt du site, sans jeton personnel.
 
+### Modifié
+- Éditeur : en-tête rangé. Groupes séparés par un filet (édition, historique, aperçu, publication, aide), boutons de
+  même aspect (désactivés estompés, sans tirets), bouton « PDF » accolé au menu « Aperçu », bouton **Publier** dédié,
+  niveaux du fil d'Ariane plus discrets.
+- Application de bureau (Linux, Windows) : barre de menu masquable (Affichage › Masquer la barre de menu, ou
+  Ctrl+Maj+M, qui la rétablit aussi ; bouton dans l'aide) ; le choix est retenu d'un lancement à l'autre.
+
 ### Retiré
 - Éditeur : réglages manuels de publication (adresse git, branche). La clé `publish:` de `topo.yaml` et les tâches
   `publish:pages` / `publish:rsync` restent.

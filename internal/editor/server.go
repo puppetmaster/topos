@@ -88,6 +88,9 @@ type Options struct {
 	// OpenURL ouvre une adresse dans le navigateur du système (application de
 	// bureau : la fenêtre n'a pas d'onglets ; voir desktop_api.go). Nil : route absente.
 	OpenURL func(url string) error
+	// MenuBar : barre de menu de la fenêtre (application de bureau, hors macOS) ; show nil :
+	// état actuel, sinon l'affiche ou la masque. Renvoie l'état obtenu. Nil : route absente.
+	MenuBar func(show *bool) bool
 	// GitHub : connexion à un compte GitHub (github_api.go) ; nil : réglage par défaut
 	// (TOPO_GITHUB_CLIENT_ID ou GitHubClientID, compte rangé dans le dossier de
 	// configuration), jamais en mode hébergé.
@@ -534,6 +537,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/events", s.handleAPIEvents) // modifications et présence (events.go)
 	if s.opts.OpenURL != nil {
 		mux.HandleFunc("POST /api/desktop/open", jsonOnly(s.handleDesktopOpen))
+	}
+	if s.opts.MenuBar != nil {
+		mux.HandleFunc("POST /api/desktop/menubar", jsonOnly(s.handleDesktopMenuBar))
 	}
 	// compte GitHub (github_api.go) : application de bureau et topo serve seulement
 	if s.gh.cfg != nil {
