@@ -313,7 +313,7 @@ func (s *scope) handlePublishGitHub(w http.ResponseWriter, r *http.Request) {
 	if t.Title != "" {
 		desc += " « " + t.Title + " »"
 	}
-	repo, _, err := s.Server.ensureRepo(ctx, acct, req.Repo, desc+" (publié par topo)", false)
+	repo, _, err := s.ensureRepo(ctx, acct, req.Repo, desc+" (publié par topo)", false)
 	switch {
 	case err != nil:
 		apiError(w, 400, "%v", err)
