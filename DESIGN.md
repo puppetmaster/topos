@@ -1022,15 +1022,22 @@ en italique ; filet de 1 pt de la couleur de bande.
   RGBA, sans repasser par du JPEG) : 2400 → 1600 → 800. Mesuré sur 3 photos réelles (3000 px) : SSIM direct/cascade
   ≥ 0,9994, PSNR ≥ 49 dB (sous le bruit de JPEG q80). Le résultat ne dépend pas de ce qui est déjà en cache (une largeur
   présente mais utile aux suivantes est recalculée sans être réécrite).
-- **Redimensionneur** : `xdraw.CatmullRom.NewScaler` mis en cache par jeu de dimensions (son tampon intermédiaire de
-  32 o × largeur × hauteur source, plusieurs centaines de Mo, n'est plus réalloué à chaque variante).
+- **Redimensionneur** (`imgproc/resample.go`) : Catmull-Rom séparable « en flux », identique au bit près à
+  `xdraw.CatmullRom.Scale` (mêmes poids, conversions et arrondis ; vérifié par `TestScaleMatchesXDraw` sur tous les types
+  d'image des décodeurs), mais sans son tampon intermédiaire de 32 o × largeur cible × hauteur source (163 Mo pour une
+  photo de 17 Mpx réduite à 1 500 px, 520 Mo à 4 000 px) : seules les lignes réduites horizontalement dont le noyau
+  vertical a besoin sont gardées dans un anneau (quelques centaines de Ko). Les variantes déjà en cache restent valides.
+- **Mémoire rendue au système** : quand plus aucun calcul ne tourne, `debug.FreeOSMemory` 2 s après le dernier
+  (`releaseSoon`), sinon le runtime garde les bitmaps libérés jusqu'au GC suivant (jusqu'à 2 min au repos). Sous Android,
+  `topo` se relance une fois au démarrage avec `GODEBUG=madvdontneed=1` (`cmd/topo/madvise_android.go`) : avec le défaut
+  `MADV_FREE`, la mémoire rendue restait comptée dans celle du processus (≈ 200 Mo après une photo, 28 Mo avec).
 - **Préchauffage** (`Cache.Warm`, `render.WarmImages`) : au début de `Render` (site, et PDF complet), toutes les sources
   de `render.ImageSources` sont calculées en parallèle (`min(NumCPU, 8)` tâches, ou `$TOPO_IMG_WORKERS`) ; le rendu retrouve
   les variantes dans le cache. Un `singleflight` maison regroupe les demandes identiques. Mémoire bornée : un budget
-  (bitmap + tampon du noyau + image réduite par calcul en cours ; un calcul plus gros passe seul) égal à la moitié de
-  `MemAvailable` (`/proc/meminfo`), entre 128 Mio et `BudgetBytes` (1,25 Gio, valeur prise si la mémoire est inconnue), ou
+  (décodage, 4 o/pixel ou 8 pour un JPEG progressif, + deux plus grandes images réduites, par calcul en cours ; un calcul plus gros passe seul) égal au quart de
+  `MemAvailable` (le navigateur qui affiche l'éditeur partage la mémoire d'un téléphone) (`/proc/meminfo`), entre 128 Mio et `BudgetBytes` (1,25 Gio, valeur prise si la mémoire est inconnue), ou
   `$TOPO_IMG_BUDGET_MB` ; et `debug.SetMemoryLimit(imgproc.MemoryLimit())` dans `build` et `serve` (sauf `GOMEMLIMIT`) :
-  budget + 512 Mio, entre 512 Mio et 2 Gio, au plus la moitié de la mémoire totale (`imgproc/memory.go`). Sur un téléphone
+  budget + 128 Mio (limite serrée mais peu coûteuse : les bitmaps ne contiennent aucun pointeur), entre 256 Mio et 2 Gio, au plus la moitié de la mémoire totale (`imgproc/memory.go`). Sur un téléphone
   (Termux, Android), le budget fixe dépassait la mémoire disponible et le système tuait le processus. Une image illisible n'arrête pas le reste : le rendu
   la signale à sa place.
 - **Purge** : à la fin de `build` et au démarrage de `serve`, au plus une fois par jour (`.purge`), suppression des
@@ -1339,7 +1346,7 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   (`apiWriteError`, pour tous les enregistrements).
 - *API annexes* : `GET /api/images` (niveau supérieur de `images/` seulement, fichiers ordinaires, lu par `os.Root`),
   `POST /api/topo/upload` (`kind` = cover | panorama ; même `readImageUpload`, plafonds et réservation de nom que les
-  photos de secteur ; le YAML n'est pas touché), `GET /media/…?w=N` (vignette via le cache d'images),
+  photos de secteur ; le YAML n'est pas touché), `GET /media/…?w=N` (réduction via le cache d'images, N ≤ 4096 ; l'éditeur n'affiche jamais un original : `mediaAt` de `common.js`, paliers 320 à 4096 px d'après la taille à l'écran, densité comptée jusqu'à 2 ; la photo d'un secteur monte de palier au zoom, et sur un appareil lent les tracés ne sont redessinés qu'une fois le zoom posé : `scheduleZoomSvg`),
   `GET /api/topo/grading-impact?grading=` (essai à blanc), `GET /api/license?l=` (`model.LicenseURL`, source unique du PDF,
   du site et de l'éditeur), `POST /api/markdown`.
 - *Aperçu Markdown* : `site.MarkdownTree` analyse avec **le même goldmark et la même politique de liens** que le site, puis

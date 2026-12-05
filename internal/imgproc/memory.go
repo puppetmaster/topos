@@ -23,7 +23,7 @@ const (
 	// le budget s'exécute quand même, seul : le plancher ne bloque rien.
 	MinBudgetBytes = 128 << 20
 	// MinMemoryLimit et MaxMemoryLimit encadrent la limite proposée au GC.
-	MinMemoryLimit = 512 << 20
+	MinMemoryLimit = 256 << 20
 	MaxMemoryLimit = 2 << 30
 )
 
@@ -69,7 +69,7 @@ func systemMemory() (total, avail int64) {
 	return parseMeminfo(f)
 }
 
-// budgetFor : budget d'après $TOPO_IMG_BUDGET_MB, sinon la moitié de la
+// budgetFor : budget d'après $TOPO_IMG_BUDGET_MB, sinon le quart de la
 // mémoire disponible, entre MinBudgetBytes et BudgetBytes (BudgetBytes si la
 // mémoire est inconnue).
 func budgetFor(envMB, avail int64) int64 {
@@ -79,17 +79,21 @@ func budgetFor(envMB, avail int64) int64 {
 	if avail <= 0 {
 		return BudgetBytes
 	}
-	return min(max(avail/2, MinBudgetBytes), BudgetBytes)
+	return min(max(avail/4, MinBudgetBytes), BudgetBytes)
 }
 
 // Budget : budget mémoire des redimensionnements simultanés de ce processus.
 func Budget() int64 { return memBudget.limit }
 
 // MemoryLimit : limite conseillée au GC (debug.SetMemoryLimit) : le budget des
-// images plus une marge pour le reste du programme, entre MinMemoryLimit et
-// MaxMemoryLimit, et pas plus que la mémoire totale.
+// images plus une marge pour le reste du programme (128 Mo), entre
+// MinMemoryLimit et MaxMemoryLimit, et pas plus que la moitié de la mémoire
+// totale. Une limite serrée coûte peu : les bitmaps décodés ne contiennent
+// aucun pointeur, le GC ne les parcourt pas. Sans elle, le tas grossit jusqu'au
+// double de la mémoire vivante avant chaque GC : sur un téléphone, ouvrir un
+// secteur de 17 photos jamais calculées montait à 564 Mo, 404 Mo avec elle.
 func MemoryLimit() int64 {
-	l := min(max(Budget()+512<<20, MinMemoryLimit), MaxMemoryLimit)
+	l := min(max(Budget()+128<<20, MinMemoryLimit), MaxMemoryLimit)
 	if total, _ := systemMemory(); total > 0 {
 		l = min(l, max(total/2, MinMemoryLimit))
 	}
@@ -107,4 +111,60 @@ func defaultWorkers() int {
 func newMemBudget() *budget {
 	_, avail := systemMemory()
 	return newBudget(budgetFor(envInt(EnvBudget), avail))
+}
+
+// decodeBytesPerPixel : mémoire du décodage de src par pixel, mesurée sur des
+// photos réelles : au plus 4 o (NRGBA d'un PNG, 1,5 o pour le YCbCr d'un JPEG),
+// mais 7,5 o pour un JPEG progressif, dont le décodeur garde les coefficients
+// DCT de toute l'image ; compté 8.
+func decodeBytesPerPixel(src string) int64 {
+	f, err := os.Open(src)
+	if err != nil {
+		return 4
+	}
+	defer f.Close() //nolint:errcheck // lecture seule
+	if jpegProgressive(bufio.NewReader(f)) {
+		return 8
+	}
+	return 4
+}
+
+// jpegProgressive parcourt les segments d'un JPEG jusqu'à son en-tête de trame
+// (SOFn), sans rien décoder ; false pour tout autre format.
+func jpegProgressive(r *bufio.Reader) bool {
+	var b [2]byte
+	if _, err := io.ReadFull(r, b[:]); err != nil || b[0] != 0xFF || b[1] != 0xD8 {
+		return false
+	}
+	for {
+		c, err := r.ReadByte()
+		if err != nil || c != 0xFF {
+			return false
+		}
+		for c == 0xFF { // octets de bourrage
+			if c, err = r.ReadByte(); err != nil {
+				return false
+			}
+		}
+		switch {
+		case c == 0xC2 || c == 0xC6 || c == 0xCA || c == 0xCE: // SOF progressif
+			return true
+		case c >= 0xC0 && c <= 0xCF && c != 0xC4 && c != 0xC8 && c != 0xCC: // autre SOF
+			return false
+		case c == 0xDA || c == 0xD9: // données ou fin avant toute trame
+			return false
+		case c == 0x01 || (c >= 0xD0 && c <= 0xD7): // marqueurs sans longueur
+			continue
+		}
+		if _, err := io.ReadFull(r, b[:]); err != nil {
+			return false
+		}
+		n := int(b[0])<<8 | int(b[1])
+		if n < 2 {
+			return false
+		}
+		if _, err := r.Discard(n - 2); err != nil {
+			return false
+		}
+	}
 }

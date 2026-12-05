@@ -15,7 +15,7 @@ const refName = (r, i) => r.label || (r.file.split('/').pop() || `Référence ${
 function applyRef() {
   const r = curRef();
   if (!r || !(S.refVisible || S.refCompare)) { el.ref.style.display = 'none'; return; }
-  if (el.ref.dataset.rid !== String(r.rid)) { el.ref.dataset.rid = r.rid; el.ref.src = r.url; }
+  if (el.ref.dataset.rid !== String(r.rid)) { el.ref.dataset.rid = r.rid; el.ref.src = r.w && r.h ? mediaAt(r.url, 1024, r.w) : r.url; } // calque : 2048 px suffisent
   const g = refG(r), h2 = g.W / g.aspect, t = r.transform;
   Object.assign(el.ref.style, {
     display: 'block', width: g.W + 'px', height: h2 + 'px',

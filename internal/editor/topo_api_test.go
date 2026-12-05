@@ -261,10 +261,14 @@ func TestMediaThumbnail(t *testing.T) {
 	if w.Code != 200 || w.Body.Len() == 0 || w.Body.Len() >= len(jpegBytes(t, 400, 300)) {
 		t.Errorf("vignette : %d %d", w.Code, w.Body.Len())
 	}
-	for _, q := range []string{"w=0", "w=99999", "w=abc"} {
+	for _, q := range []string{"w=0", "w=99999", "w=abc", "w=4097"} {
 		if w := do(s, "GET", "/media/images/big.jpg?"+q, nil, ""); w.Code != 400 {
 			t.Errorf("%s : %d", q, w.Code)
 		}
+	}
+	// dernier palier de l'éditeur (MEDIA_TIERS) : jamais agrandi au-delà de l'original
+	if w := do(s, "GET", "/media/images/big.jpg?w=4096", nil, ""); w.Code != 200 {
+		t.Errorf("w=4096 : %d", w.Code)
 	}
 }
 

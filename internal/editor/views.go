@@ -1148,6 +1148,10 @@ func (s *Server) handleMediaTopo(w http.ResponseWriter, r *http.Request) {
 	s.serveMedia(w, r, filepath.Join(s.dir, model.ToposDir, topo), rel)
 }
 
+// maxMediaWidth : plus grande réduction servie par /media/…?w=N (dernier palier de
+// MEDIA_TIERS, common.js : la photo d'un secteur zoomée).
+const maxMediaWidth = 4096
+
 func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, root, rel string) {
 	if !model.IsRaster(rel) {
 		http.NotFound(w, r)
@@ -1159,11 +1163,11 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, root, rel st
 		return
 	}
 	w.Header().Set("Cache-Control", "no-cache")
-	// ?w=N : vignette JPEG (cache d'images, plafonds de pixels vérifiés avant décodage),
-	// pour les grilles de choix d'image de l'éditeur.
+	// ?w=N : réduction JPEG (cache d'images, plafonds de pixels vérifiés avant décodage) :
+	// l'éditeur n'affiche jamais un original (mediaAt, common.js), trop lourd pour un téléphone.
 	if ws := r.URL.Query().Get("w"); ws != "" {
 		n, err := strconv.Atoi(ws)
-		if err != nil || n < 32 || n > 1600 {
+		if err != nil || n < 32 || n > maxMediaWidth {
 			http.Error(w, "largeur invalide", http.StatusBadRequest)
 			return
 		}

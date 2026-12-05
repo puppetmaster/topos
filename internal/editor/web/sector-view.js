@@ -20,6 +20,38 @@ function applyView() {
   el.zoom.textContent = Math.round(v.s * 100) + '%';
   if (el.zoomRange && +el.zoomRange.value !== zToV(v.s)) el.zoomRange.value = zToV(v.s);
   placeCtxBar();
+  photoResCheck();
+}
+
+// ----- résolution de la photo affichée -----
+// La photo n'est pas chargée en pleine résolution (voir mediaAt) : le palier suit sa taille à l'écran, zoom compris,
+// et monte quand on zoome (sans jamais redescendre pour la même photo : pas de rechargements en va-et-vient). La
+// géométrie ne bouge pas : l'image remplit #world, qui garde les dimensions de l'original (p.w × p.h).
+// Dimensions inconnues : l'original, dont naturalWidth donne alors la géométrie.
+let photoRes = { id: null, tier: 0 }, photoResT = 0;
+
+function photoSrc(p) {
+  if (!(p.w && p.h)) return { url: p.url, tier: Infinity };
+  const url = mediaAt(p.url, S.W * (S.view.s || 0), p.w);
+  return { url, tier: url === p.url ? Infinity : mediaTier(S.W * (S.view.s || 0)) };
+}
+
+function photoResCheck() {
+  const p = photo();
+  if (!p || photoRes.id !== p.id || photoSrc(p).tier <= photoRes.tier) return;
+  clearTimeout(photoResT);
+  photoResT = setTimeout(() => { // une fois le zoom posé
+    const q = photo(); // relue : la liste des photos peut avoir été rechargée entre-temps
+    if (!q || q.id !== photoRes.id) return;
+    const src = photoSrc(q);
+    if (src.tier <= photoRes.tier) return;
+    photoRes.tier = src.tier;
+    // préchargée et décodée hors de la page, puis échangée d'un coup : pas d'image vide pendant le chargement
+    const im = new Image();
+    im.src = src.url;
+    const swap = () => { const c = photo(); if (c && c.id === q.id && photoRes.id === q.id && photoRes.tier === src.tier) el.img.src = src.url; };
+    (im.decode ? im.decode() : new Promise((ok, ko) => { im.onload = ok; im.onerror = ko; })).then(swap, () => {});
+  }, 250);
 }
 
 function fit() {
@@ -38,7 +70,7 @@ function zoomAt(f, cx, cy) {
   const ns = Math.max(Z_MIN, Math.min(Z_MAX, v.s * f));
   f = ns / v.s;
   v.tx = cx - (cx - v.tx) * f; v.ty = cy - (cy - v.ty) * f; v.s = ns;
-  applyView(); scheduleSvg();
+  applyView(); scheduleZoomSvg();
 }
 
 function zoomBy(f) { const r = el.stage.getBoundingClientRect(); zoomAt(f, r.width / 2, r.height / 2); }
@@ -64,15 +96,18 @@ function loadPhoto() {
   const p = photo();
   el.empty.hidden = !!p;
   renderPhotoSel();
-  if (!p) { el.img.removeAttribute('src'); return; }
+  if (!p) { photoRes = { id: null, tier: 0 }; el.img.removeAttribute('src'); return; }
   S.W = p.w || 1000; S.H = p.h || 1000;
   sizeWorld();
+  fit(); // le zoom d'ajustement choisit la résolution chargée
+  const src = photoSrc(p);
+  photoRes = { id: p.id, tier: src.tier };
   el.img.onload = () => {
+    el.img.onload = null; // une résolution plus fine chargée ensuite ne refait pas l'ajustement
     if (!p.w) { S.W = el.img.naturalWidth; S.H = el.img.naturalHeight; sizeWorld(); applyRef(); }
     fit();
   };
-  el.img.src = p.url;
-  fit();
+  el.img.src = src.url;
 }
 
 function sizeWorld() {

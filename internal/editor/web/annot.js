@@ -260,7 +260,7 @@ function annotPanoramaDialog(url, list) {
     const undo = [], redo = [];
     let W = 1000, H = 500;
     const svg = sv('svg', { 'aria-hidden': 'true' });
-    const img = h('img', { src: url, alt: 'Panorama', draggable: false });
+    const img = h('img', { src: mediaAt(url, Math.min(window.innerWidth, 1400)), alt: 'Panorama', draggable: false });
     const stage = h('div', { class: 'anstage' }, img, svg);
     const bar = h('div', { class: 'annotbarwrap' });
     const help = h('p', { class: 'note' }, 'Choisissez un type puis cliquez sur l\'image. Cliquez une annotation pour la modifier ou la déplacer ; Suppr la retire.');
