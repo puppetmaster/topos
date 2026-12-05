@@ -27,7 +27,6 @@ import (
 	"sync"
 	"time"
 
-	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 
 	"github.com/puppetmaster/topos/internal/safefs"
@@ -195,7 +194,7 @@ func (c *Cache) compute(root *os.Root, src string, info srcInfo, quality int, st
 	if last < 0 {
 		return nil
 	}
-	release := memBudget.acquire(estimateCost(info, order))
+	release := memBudget.acquire(estimateCost(src, info, order))
 	defer release()
 
 	f, err := os.Open(src)
@@ -240,30 +239,6 @@ func writeJPEG(root *os.Root, name string, img image.Image, q int) error {
 		return err
 	}
 	return w.Commit()
-}
-
-// scalers : un redimensionneur par jeu de dimensions, qui garde son tampon
-// intermédiaire (x/image/draw le réalloue sinon à chaque appel : plusieurs
-// centaines de Mo par photo). Le tampon est rendu au GC quand il n'est plus utilisé.
-var scalers = struct {
-	sync.Mutex
-	m map[[4]int]xdraw.Scaler
-}{m: map[[4]int]xdraw.Scaler{}}
-
-func scale(dst *image.RGBA, src image.Image) {
-	db, sb := dst.Bounds(), src.Bounds()
-	k := [4]int{db.Dx(), db.Dy(), sb.Dx(), sb.Dy()}
-	scalers.Lock()
-	z, ok := scalers.m[k]
-	if !ok {
-		if len(scalers.m) >= 32 {
-			clear(scalers.m)
-		}
-		z = xdraw.CatmullRom.NewScaler(k[0], k[1], k[2], k[3])
-		scalers.m[k] = z
-	}
-	scalers.Unlock()
-	z.Scale(dst, db, src, sb, xdraw.Over, nil)
 }
 
 // CopyTo copie la variante v (lue dans le cache, sans suivre de lien sortant)

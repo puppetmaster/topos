@@ -14,7 +14,28 @@ function haloOf(hex) {
   return l > 0.45 ? '#1a1a1a' : '#fff';
 }
 
-function scheduleSvg() { if (!svgQueued) { svgQueued = true; requestAnimationFrame(() => { svgQueued = false; renderSvg(); }); } }
+function scheduleSvg() {
+  if (svgQueued) return;
+  svgQueued = true;
+  requestAnimationFrame(() => {
+    svgQueued = false;
+    const t0 = performance.now();
+    renderSvg();
+    svgCost = 0.7 * svgCost + 0.3 * (performance.now() - t0);
+  });
+}
+
+// Zoom (pincement, molette, curseur) : les tracés suivent la transformation CSS de #world ; renderSvg ne recalcule
+// que les épaisseurs (en 1/zoom). Sur un appareil où il coûte plus d'une demi-image (téléphone, gros secteur), il
+// n'est refait qu'une fois le geste posé, et #world reste une couche composée pendant le geste : le zoom ne fait
+// alors que déplacer des pixels déjà dessinés, sans saccade. Ailleurs, rien ne change (un rendu par image).
+let svgCost = 0, zoomSvgT = 0;
+function scheduleZoomSvg() {
+  if (svgCost < 8) { scheduleSvg(); return; }
+  el.stage.classList.add('zooming');
+  clearTimeout(zoomSvgT);
+  zoomSvgT = setTimeout(() => { el.stage.classList.remove('zooming'); scheduleSvg(); }, 150);
+}
 
 
 function renderSvg() {

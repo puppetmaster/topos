@@ -234,7 +234,7 @@ function initPointer() {
     const n = gestState(), v = S.view, k0 = gest.v0;
     const ns = Math.max(Z_MIN, Math.min(Z_MAX, k0.s * n.d / gest.d)), f = ns / k0.s;
     v.s = ns; v.tx = n.cx - (gest.cx - k0.tx) * f; v.ty = n.cy - (gest.cy - k0.ty) * f;
-    applyView(); scheduleSvg();
+    applyView(); scheduleZoomSvg();
     ev.stopImmediatePropagation(); ev.preventDefault();
   }, true);
   el.stage.addEventListener('pointerup', endTouch, true);

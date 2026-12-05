@@ -317,7 +317,7 @@ async function pdfBlocksDialog(sel) {
       h('button', { class: 'pbchip' + (i === M.sel ? ' sel' : ''), type: 'button', 'data-ill': i, 'aria-pressed': i === M.sel ? 'true' : 'false',
         title: 'Illustration ' + (i + 1) + ' (' + pdfbWhere(il) + ') : cliquer pour la choisir, glisser sur une zone pour la placer',
         onpointerdown: ev => illDown(ev, i), onclick: () => selectIll(i) },
-      h('img', { src: il.url, alt: '' }), 'Illustration ' + (i + 1) + ' · ' + pdfbWhere(il))));
+      h('img', { src: mediaAt(il.url, 48, il.w), alt: '', decoding: 'async' }), 'Illustration ' + (i + 1) + ' · ' + pdfbWhere(il))));
   }
 
   function renderBar() {

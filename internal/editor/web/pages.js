@@ -112,7 +112,7 @@ function docEditor(o) {
     };
     const tbtn = (label, title, onclick, set) => h('button', { class: 'btn sm', type: 'button', title, 'aria-label': title, 'data-set': set || null, onmousedown: ev => ev.preventDefault(), onclick }, label);
     const url = o.images && o.images[src];
-    fig.append(url ? h('img', { src: url, alt: cap || '', draggable: 'false' }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + src), caption,
+    fig.append(url ? h('img', { src: mediaAt(url, 800), alt: cap || '', draggable: 'false', decoding: 'async' }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + src), caption,
       h('span', { class: 'docimg-tools', role: 'toolbar', 'aria-label': 'Image' },
         ...SIZES.map(([v, l, t]) => tbtn(l, t, () => { fig.dataset.size = fig.dataset.size === v ? '' : v; touch(); }, 'size:' + v)),
         h('span', { class: 'docsep', 'aria-hidden': 'true' }),
@@ -158,7 +158,7 @@ function docEditor(o) {
     try { tree = await parse(ta.value); } catch (e) { prev.replaceChildren(h('p', { class: 'note warn' }, e.message)); return; }
     if (seq !== pseq) return;
     const out = tree.map(n => n.t === 'img'
-      ? h('figure', { class: 'pagefig' + (n.size ? ' fig-' + n.size : '') + (n.pos ? ' fig-' + n.pos : '') }, o.images && o.images[n.src] ? h('img', { src: o.images[n.src], alt: n.cap }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + n.src), n.cap ? h('figcaption', null, n.cap) : null)
+      ? h('figure', { class: 'pagefig' + (n.size ? ' fig-' + n.size : '') + (n.pos ? ' fig-' + n.pos : '') }, o.images && o.images[n.src] ? h('img', { src: mediaAt(o.images[n.src], 800), alt: n.cap, decoding: 'async' }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + n.src), n.cap ? h('figcaption', null, n.cap) : null)
       : mdNode(n)).filter(Boolean);
     prev.replaceChildren(...(out.length ? out : [h('p', { class: 'note' }, 'L\'aperçu apparaît ici.')]));
   }

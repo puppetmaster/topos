@@ -1,6 +1,10 @@
 package imgproc
 
 import (
+	"bufio"
+	"bytes"
+	"image"
+	"image/jpeg"
 	"runtime"
 	"strings"
 	"testing"
@@ -22,7 +26,7 @@ func TestBudgetFor(t *testing.T) {
 		env, avail, want int64
 	}{
 		{0, 0, BudgetBytes},            // mémoire inconnue : plafond
-		{0, 1 << 30, 512 << 20},        // téléphone : moitié du disponible
+		{0, 1 << 30, 256 << 20},        // téléphone : quart du disponible
 		{0, 100 << 20, MinBudgetBytes}, // plancher
 		{0, 16 << 30, BudgetBytes},     // grosse machine : plafond
 		{300, 16 << 30, 300 << 20},     // variable d'environnement prioritaire
@@ -56,5 +60,35 @@ func TestMemoryLimit(t *testing.T) {
 	l := MemoryLimit()
 	if l < MinMemoryLimit || l > MaxMemoryLimit {
 		t.Errorf("MemoryLimit = %d hors de [%d, %d]", l, MinMemoryLimit, MaxMemoryLimit)
+	}
+}
+
+func TestJPEGProgressive(t *testing.T) {
+	seg := func(code byte, n int) []byte { // segment de n octets de données
+		return append([]byte{0xFF, code, byte((n + 2) >> 8), byte(n + 2)}, make([]byte, n)...)
+	}
+	soi := []byte{0xFF, 0xD8}
+	cat := func(parts ...[]byte) []byte { return bytes.Join(parts, nil) }
+	for name, c := range map[string]struct {
+		in   []byte
+		want bool
+	}{
+		"progressif après EXIF": {cat(soi, seg(0xE1, 65000), seg(0xDB, 64), seg(0xC2, 15)), true},
+		"séquentiel":            {cat(soi, seg(0xE0, 14), seg(0xC0, 15), seg(0xC4, 20)), false},
+		"bourrage FF":           {cat(soi, []byte{0xFF}, seg(0xC2, 15)), true},
+		"DHT avant la trame":    {cat(soi, seg(0xC4, 20), seg(0xC2, 15)), true},
+		"tronqué":               {cat(soi, seg(0xE1, 100))[:50], false},
+		"PNG":                   {[]byte("\x89PNG\r\n\x1a\n"), false},
+		"vide":                  {nil, false},
+	} {
+		if got := jpegProgressive(bufio.NewReader(bytes.NewReader(c.in))); got != c.want {
+			t.Errorf("%s : %v, attendu %v", name, got, c.want)
+		}
+	}
+	// le codec standard écrit des JPEG séquentiels
+	var buf bytes.Buffer
+	_ = jpeg.Encode(&buf, image.NewGray(image.Rect(0, 0, 16, 16)), nil)
+	if jpegProgressive(bufio.NewReader(&buf)) {
+		t.Error("JPEG de image/jpeg vu progressif")
 	}
 }

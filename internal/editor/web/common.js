@@ -21,6 +21,22 @@ function h(tag, attrs, ...kids) {
   for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(c));
   return el;
 }
+// Images de l'éditeur à la taille utile, jamais en pleine résolution : une photo de 17 Mpx décodée occupe 70 Mo
+// dans le navigateur, de quoi faire saccader ou tuer l'onglet d'un téléphone. /media/…?w=N sert une réduction du
+// cache d'images du serveur ; les largeurs vont par paliers fixes pour que ce cache serve à tous les écrans.
+// cssW : largeur affichée en pixels CSS ; la densité de l'écran est comptée jusqu'à 2 (au-delà, l'œil ne voit
+// pas la différence et la mémoire double encore). natW : largeur de l'original quand on la connaît.
+const MEDIA_TIERS = [320, 640, 1024, 2048, 4096];
+const mediaTier = cssW => {
+  const need = cssW * Math.min(window.devicePixelRatio || 1, 2);
+  return MEDIA_TIERS.find(t => t >= need) || MEDIA_TIERS[MEDIA_TIERS.length - 1];
+};
+function mediaAt(u, cssW, natW) {
+  if (!u || !u.startsWith('/media/') || u.includes('?')) return u;
+  const t = mediaTier(cssW);
+  return natW && natW <= t ? u : u + '?w=' + t;
+}
+
 // Élément SVG construit par attributs et textContent : aucune donnée n'est jamais
 // interprétée comme du balisage (pas d'innerHTML).
 function sv(tag, attrs, ...kids) {
