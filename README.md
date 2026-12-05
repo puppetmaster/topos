@@ -967,7 +967,9 @@ Les tâches courantes passent par [Task](https://taskfile.dev) (`task` pour la l
 Cache d'images : les redimensionnements sont mis en cache hors du dossier de sortie, dans le dossier de cache de
 l'utilisateur (`~/.cache/topo/img` sous Linux), partagé entre `build` et `serve` : un `-o` neuf ou un `rm -rf build` ne
 repart donc pas de zéro. `TOPO_CACHE_DIR=/chemin` choisit un autre dossier. Les images sont calculées en parallèle
-(jusqu'à 8 tâches, mémoire bornée). Purge automatique, au plus une fois par jour : variantes inutilisées depuis 60 jours,
+(jusqu'à 8 tâches, mémoire bornée). La mémoire suit celle de la machine : le budget des redimensionnements est la
+moitié de la mémoire disponible (entre 128 Mo et 1,25 Go), pour que le système ne tue pas `topo` sur un téléphone
+(Termux) ; pour forcer : `TOPO_IMG_WORKERS=n` (tâches parallèles), `TOPO_IMG_BUDGET_MB=n` (budget en Mo). Purge automatique, au plus une fois par jour : variantes inutilisées depuis 60 jours,
 puis les plus anciennes au-delà de 4 Gio ; supprimer le dossier à la main est toujours sans danger.
 
 **Publier le site seul dans un dépôt public séparé.** `task publish:pages` ne pousse que le contenu de `build/site` (plus un `.nojekyll`) : il remplace celui de la branche `PAGES_BRANCH` (défaut `gh-pages`, jamais `main`/`master`) du remote `PAGES_REMOTE` du dépôt du projet, en ajoutant un commit à son historique — le `CNAME` déjà sur la branche est conservé. Pour ne rien exposer des sources (YAML, photos d'origine, `.corbeille/`, `.bak`), ajoutez le dépôt public vide comme remote : `git remote add site git@github.com:moi/mon-topo-site.git`, puis `task publish:pages TOPO=mon-topo PAGES_REMOTE=site`, et activez GitHub Pages sur la branche `gh-pages`. Le commit est signé d'une identité neutre (`topo <topo@users.noreply.github.com>`), jamais de votre `user.name`/`user.email` ; pour une autre : `PAGES_AUTHOR_NAME=… PAGES_AUTHOR_EMAIL=… task publish:pages …`. Avec `PAGES_PDF=1`, le PDF est joint au site publié (`topo build -site-pdf` : `<topo>.pdf` à la racine, bouton « Télécharger le PDF » avec sa taille sur l'accueil, jamais préchargé hors ligne).

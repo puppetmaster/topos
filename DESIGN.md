@@ -1025,10 +1025,13 @@ en italique ; filet de 1 pt de la couleur de bande.
 - **Redimensionneur** : `xdraw.CatmullRom.NewScaler` mis en cache par jeu de dimensions (son tampon intermédiaire de
   32 o × largeur × hauteur source, plusieurs centaines de Mo, n'est plus réalloué à chaque variante).
 - **Préchauffage** (`Cache.Warm`, `render.WarmImages`) : au début de `Render` (site, et PDF complet), toutes les sources
-  de `render.ImageSources` sont calculées en parallèle (`min(NumCPU, 8)` tâches) ; le rendu retrouve les variantes dans le
-  cache. Un `singleflight` maison regroupe les demandes identiques. Mémoire bornée : un budget (`BudgetBytes`, 1,25 Gio estimés
-  = bitmap + tampon du noyau + image réduite par calcul en cours ; un calcul plus gros passe seul) et
-  `debug.SetMemoryLimit(2 Gio)` dans `build` et `serve` (sauf `GOMEMLIMIT`). Une image illisible n'arrête pas le reste : le rendu
+  de `render.ImageSources` sont calculées en parallèle (`min(NumCPU, 8)` tâches, ou `$TOPO_IMG_WORKERS`) ; le rendu retrouve
+  les variantes dans le cache. Un `singleflight` maison regroupe les demandes identiques. Mémoire bornée : un budget
+  (bitmap + tampon du noyau + image réduite par calcul en cours ; un calcul plus gros passe seul) égal à la moitié de
+  `MemAvailable` (`/proc/meminfo`), entre 128 Mio et `BudgetBytes` (1,25 Gio, valeur prise si la mémoire est inconnue), ou
+  `$TOPO_IMG_BUDGET_MB` ; et `debug.SetMemoryLimit(imgproc.MemoryLimit())` dans `build` et `serve` (sauf `GOMEMLIMIT`) :
+  budget + 512 Mio, entre 512 Mio et 2 Gio, au plus la moitié de la mémoire totale (`imgproc/memory.go`). Sur un téléphone
+  (Termux, Android), le budget fixe dépassait la mémoire disponible et le système tuait le processus. Une image illisible n'arrête pas le reste : le rendu
   la signale à sa place.
 - **Purge** : à la fin de `build` et au démarrage de `serve`, au plus une fois par jour (`.purge`), suppression des
   variantes non utilisées depuis 60 jours (`DefaultMaxAge`) puis des plus anciennes au-delà de 4 Gio (`DefaultMaxBytes`),
