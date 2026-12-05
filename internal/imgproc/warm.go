@@ -3,7 +3,6 @@ package imgproc
 import (
 	"context"
 	"errors"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,10 +20,11 @@ type Job struct {
 // que le processeur ne gagne.
 const MaxWorkers = 8
 
-// Workers : nombre de tâches parallèles de Warm (n ≤ 0 : min(CPU, MaxWorkers)).
+// Workers : nombre de tâches parallèles de Warm (n ≤ 0 : $TOPO_IMG_WORKERS,
+// sinon le nombre de processeurs ; au plus MaxWorkers).
 func Workers(n int) int {
 	if n <= 0 {
-		n = runtime.NumCPU()
+		n = defaultWorkers()
 	}
 	return max(1, min(n, MaxWorkers))
 }
@@ -132,7 +132,8 @@ func (f *flights) do(key string, fn func() error) error {
 // BudgetBytes borne la mémoire estimée des redimensionnements simultanés
 // (bitmap décodé + tampon du noyau + image réduite). Un calcul plus gros que le
 // budget s'exécute seul. Les photos de 12 Mpx coûtent de l'ordre de 300 Mo
-// chacune : le budget tient donc environ 4 photos en parallèle.
+// chacune : le budget tient donc environ 4 photos en parallèle. C'est un
+// plafond : le budget réel suit la mémoire disponible (voir budgetFor).
 const BudgetBytes = 1280 << 20
 
 type budget struct {
@@ -148,7 +149,7 @@ func newBudget(limit int64) *budget {
 	return b
 }
 
-var memBudget = newBudget(BudgetBytes)
+var memBudget = newMemBudget()
 
 // acquire attend qu'il reste n octets de budget (ou que plus rien ne tourne) ;
 // la fonction renvoyée les rend.

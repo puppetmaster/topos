@@ -456,10 +456,11 @@ func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, r
 }
 
 // limitMemory : la parallélisation des images garde de gros tampons ; le GC doit
-// serrer avant de gonfler (sauf si l'utilisateur a fixé GOMEMLIMIT).
+// serrer avant de gonfler (sauf si l'utilisateur a fixé GOMEMLIMIT). La limite
+// suit la mémoire de la machine (2 Go au plus).
 func limitMemory() {
 	if os.Getenv("GOMEMLIMIT") == "" {
-		debug.SetMemoryLimit(2 << 30)
+		debug.SetMemoryLimit(imgproc.MemoryLimit())
 	}
 }
 
