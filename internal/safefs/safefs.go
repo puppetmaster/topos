@@ -279,14 +279,16 @@ func (w *Writer) commit(at *time.Time) (int64, error) {
 		_ = w.root.Remove(w.tmp)
 		return 0, err
 	}
+	// Mode posé par le descripteur (fchmod) et non par Root.Chmod : celui-ci
+	// passe par fchmodat2, que le filtre seccomp d'Android interdit (processus
+	// tué par SIGSYS, par exemple sous Termux).
+	if err := f.Chmod(w.mode); err != nil {
+		return fail(err)
+	}
 	if err := f.Sync(); err != nil {
 		return fail(err)
 	}
 	if err := f.Close(); err != nil {
-		_ = w.root.Remove(w.tmp)
-		return 0, err
-	}
-	if err := w.root.Chmod(w.tmp, w.mode); err != nil {
 		_ = w.root.Remove(w.tmp)
 		return 0, err
 	}
