@@ -438,7 +438,7 @@ const HELP_ESSENTIAL_PAGE = [
 const HELP_SECTOR = [
   ['Outils', [
     ['S · T · R · D', 'outil Sélection (par défaut) · Tracer · Relais · Annoter ; la photo ne reçoit un point que dans l\'outil Tracer'],
-    ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable)'],
+    ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable) ; les numéros, noms et cotations des autres voies ne détournent pas le tracé (Alt / Ctrl + clic, la liste ou ◀ ▶ en plein écran : changer de voie)'],
     ['Prolonger depuis le pied / le sommet', 'sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton de la barre de la voie passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : choisir « Aucun » dans Départ commun'],
     ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
     ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : ⋯ de la barre de la voie)'],
@@ -487,6 +487,8 @@ const HELP_SECTOR = [
     ['Molette', 'zoom autour du curseur'],
     ['glisser sur la photo · Maj + molette', 'déplacer la photo (aussi Espace + glisser, bouton du milieu)'],
     ['F · + · −', 'ajuster · zoomer · dézoomer'],
+    ['E', 'plein écran : la photo et ses outils seuls (stylet : il édite, les doigts déplacent et zooment)'],
+    ['Stylet · Tracer', 'glisser le stylet trace la voie à main levée (simplifiée en points au lever) ; un toucher pose un point'],
     ['H', 'masquer / afficher tous les tracés, pastilles et cotations (comparer avec la photo ; non enregistré)'],
   ]],
   ['Référence (onglet « Référence »)', [

@@ -43,6 +43,7 @@ function syncTodo() {
 function toggleTodo() { S.untraced = !S.untraced; renderList(); }
 
 function renderList() {
+  syncFsBar(); // plein écran : choix de la voie de la barre du bas
   syncTodo();
   const vis = visibleRoutes(), q = S.filter.trim(), filtered = !!q || !!S.untraced;
   if (S.quick) renderQuick(vis);

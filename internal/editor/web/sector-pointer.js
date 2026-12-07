@@ -27,6 +27,47 @@ const endTouch = ev => {
 
 const panning = () => S.space;
 
+// ----- stylet -----
+// Dès qu'un stylet touche la photo (S.pen), il édite et les doigts ne font plus que naviguer : un doigt déplace la vue,
+// deux zooment ; la paume posée sur l'écran n'ajoute ni ne déplace jamais de point. Tant que le stylet touche l'écran
+// ou le survole (moins d'une demi-seconde), les contacts de la paume sont ignorés tout à fait. Le bouton « Doigts » de la
+// barre du bas rend l'édition au doigt (S.fingerEdit). Gomme du stylet : retire le nœud touché ; bouton latéral :
+// comme le clic droit (retire le nœud visé). Un appui long du stylet ou du doigt ne retire rien.
+let penId = null, penSeen = -1e9, lastDown = { type: 'mouse', button: 0 };
+const penNear = () => penId != null || performance.now() - penSeen < 500;
+const fingerPans = ev => ev.pointerType === 'touch' && S.pen && !S.fingerEdit;
+
+function setPen(on) {
+  S.pen = on;
+  el.penBtn.hidden = !on;
+  el.penBtn.setAttribute('aria-pressed', String(!!S.fingerEdit));
+  el.penBtn.lastChild.textContent = S.fingerEdit ? 'Doigts : édition' : 'Doigts : vue';
+  el.penBtn.title = S.fingerEdit ? 'Les doigts éditent aussi la photo (toucher : revenir aux doigts qui ne font que déplacer et zoomer)'
+    : 'Stylet : il édite, les doigts déplacent et zooment seulement (toucher : éditer aussi au doigt)';
+}
+
+// filtre posé avant tous les autres écouteurs de la photo (phase de capture)
+function penFilter(ev) {
+  if (ev.pointerType === 'pen') {
+    penSeen = performance.now();
+    if (ev.type === 'pointerdown') {
+      penId = ev.pointerId; lastDown = { type: 'pen', button: ev.button };
+      if (!S.pen) { setPen(true); toast('Stylet : il édite la photo, les doigts la déplacent et la zooment'); }
+      if (ev.button === 5 || (ev.buttons & 32)) { // gomme
+        ev.stopImmediatePropagation(); ev.preventDefault();
+        const pt = ev.target.closest && ev.target.closest('[data-pt]');
+        if (pt && S.mode !== 'annot') deletePoint(+pt.dataset.pt);
+      }
+    } else if ((ev.type === 'pointerup' || ev.type === 'pointercancel') && ev.pointerId === penId) penId = null;
+    return;
+  }
+  if (ev.type === 'pointerdown') lastDown = { type: ev.pointerType, button: ev.button };
+  if (ev.pointerType !== 'touch' || !S.pen || !penNear()) return;
+  // paume : ignorée ; un doigt déjà posé qui se lève est seulement oublié (jamais traité comme la fin d'un geste du stylet)
+  if (ev.type === 'pointerup' || ev.type === 'pointercancel') { tpts.delete(ev.pointerId); if (tpts.size < 2) gest = null; }
+  ev.stopImmediatePropagation(); ev.preventDefault();
+}
+
 // voie sélectionnée dont les nœuds sont sélectionnables (visibles, sur la photo affichée)
 function selectableRoute() {
   const r = selRoute();
@@ -146,6 +187,10 @@ const endPointer = ev => {
   if (d.type === 'calib') { if (!d.moved) calibClick(d.ev); return; }
   if (d.type === 'belay-pt') { if (!d.moved) belayClick(d.idx); return; }
   if (d.type === 'pick') { if (!d.moved) selectRoute(d.id); return; }
+  if (d.type === 'free') { // stylet, outil Tracer : trait à main levée ; un simple toucher pose un point, comme un clic
+    if (d.moved) { freeFinish(d); return; }
+    freeCancel(); d.type = 'bg';
+  }
   if (d.type === 'pan' || d.moved) return;
   // clic sur le fond ou sur un tracé
   const t = d.target.closest ? d.target : d.target.parentNode;
@@ -215,6 +260,10 @@ const CALIB_STEPS = [
 ];
 
 function initPointer() {
+  // aperçu du tracé à main levée : au-dessus des tracés, dans le même repère que la photo
+  el.free = document.createElementNS(SVGNS, 'svg'); el.free.id = 'free'; el.free.setAttribute('aria-hidden', 'true'); el.free.setAttribute('hidden', '');
+  el.world.append(el.free);
+  for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) el.stage.addEventListener(t, penFilter, true);
   el.stage.addEventListener('pointerdown', ev => {
     lastTouch = ev.pointerType === 'touch' || ev.pointerType === 'pen';
     if (ev.pointerType !== 'touch') return;
@@ -243,6 +292,7 @@ function initPointer() {
     ev.preventDefault();
     if (S.align || S.calib || S.tool) return;
     if (ev.ctrlKey && ev.button === 0) return; // Ctrl + clic (macOS) : sélection multiple, pas un clic droit
+    if (lastDown.type === 'touch' || (lastDown.type === 'pen' && lastDown.button !== 2)) return; // appui long : ne retire rien (bouton latéral du stylet : si)
     const pt = ev.target.closest && ev.target.closest('[data-pt]');
     if (pt) deletePoint(+pt.dataset.pt);
   });
@@ -252,7 +302,7 @@ function initPointer() {
     el.stage.setPointerCapture(ev.pointerId);
     // alt : Alt (ou Ctrl / Cmd) change de voie quand on clique sur un tracé ; Ctrl / Cmd sert en plus à la sélection multiple
     down = { x: ev.clientX, y: ev.clientY, moved: false, target: ev.target, shift: ev.shiftKey, alt: ev.altKey || ev.ctrlKey || ev.metaKey, ctrl: ev.ctrlKey || ev.metaKey, type: 'bg', ev };
-    if (ev.button === 1 || (ev.button === 0 && panning())) {
+    if (ev.button === 1 || (ev.button === 0 && panning()) || fingerPans(ev)) { // stylet en service : le doigt déplace la vue
       ev.preventDefault();
       down.type = 'pan'; down.tx = S.view.tx; down.ty = S.view.ty;
       el.stage.classList.add('panning');
@@ -264,8 +314,16 @@ function initPointer() {
     if (S.align && curRef()) { down.type = 'align'; down.t0 = curRef().transform.slice(); down.p0 = toNorm(ev); return; }
     if (S.mode === 'annot') { down = null; annotC().down(ev); return; } // outil Annoter : les voies ne se modifient pas
     const t = ev.target.closest ? ev.target : ev.target.parentNode;
-    const pt = t.closest('[data-pt]'), bd = t.closest('[data-badge]'), gt = t.closest('[data-gtag]'), nt = t.closest('[data-ntag]'), hd = t.closest('[data-handle]');
+    const pt = t.closest('[data-pt]'), hd = t.closest('[data-handle]');
+    let bd = t.closest('[data-badge]'), gt = t.closest('[data-gtag]'), nt = t.closest('[data-ntag]');
     const m = S.mode;
+    // outil Tracer, une voie en cours : les étiquettes (numéro, nom, cotation) des autres voies, souvent juste à côté
+    // du tracé, ne changent plus de voie par accident : le clic (ou le trait du stylet) vaut comme sur la photo.
+    // Alt / Ctrl + clic, la liste ou le sélecteur du plein écran changent de voie.
+    if (m === 'draw' && S.sel != null && !down.alt) {
+      const lab = nt || bd || gt;
+      if (lab && +(nt ? nt.dataset.ntag : bd ? bd.dataset.badge : gt.dataset.gtag) !== S.sel) bd = gt = nt = null;
+    }
     if (hd && m !== 'belay') { down.type = 'handle'; down.h = startHandle(hd.dataset.handle); if (!down.h) down = null; }
     else if ((nt || bd || gt) && m !== 'select') { down.type = 'pick'; down.id = +(nt || bd || gt).dataset[nt ? 'ntag' : bd ? 'badge' : 'gtag']; }
     else if (nt) { down.type = 'ntag'; down.id = +nt.dataset.ntag; }
@@ -286,6 +344,7 @@ function initPointer() {
     else if (bd) { down.type = 'badge'; down.id = +bd.dataset.badge; }
     else if (gt) { down.type = 'gtag'; down.id = +gt.dataset.gtag; }
     else if (down.ctrl && m === 'select' && selectableRoute()) { down.type = 'rect'; down.add = ev.shiftKey; } // Ctrl + glisser sur le fond : rectangle de sélection
+    else if (m === 'draw' && ev.pointerType === 'pen' && !S.hideLines) freeStart(down); // stylet : glisser trace à main levée (sector-tools.js)
   });
   el.stage.addEventListener('pointermove', ev => {
     S.ptr = photo() ? toNorm(ev) : null;
@@ -314,7 +373,7 @@ function initPointer() {
       return;
     }
     const dx = ev.clientX - down.x, dy = ev.clientY - down.y;
-    if (!down.moved && Math.hypot(dx, dy) > (down.ev && down.ev.pointerType === 'touch' ? 9 : 3)) {
+    if (!down.moved && Math.hypot(dx, dy) > (!down.ev ? 3 : down.ev.pointerType === 'touch' ? 9 : down.ev.pointerType === 'pen' ? 5 : 3)) {
       down.moved = true;
       if (down.type === 'pt' || down.type === 'badge' || down.type === 'gtag' || down.type === 'ntag' || down.type === 'align' || down.type === 'handle') { pushHistory(); S.refKey = null; }
       if (down.type === 'pt') down.drag = startPtDrag(down, ev);
@@ -337,6 +396,8 @@ function initPointer() {
       dragHandle(down.h, ev);
     } else if (down.type === 'pt') {
       dragPoints(down.drag, ev);
+    } else if (down.type === 'free') {
+      freeMove(down, ev);
     } else if (down.type === 'rect') {
       drawSelRect(down, ev);
     } else if (down.type === 'badge') {
@@ -356,7 +417,7 @@ function initPointer() {
     }
   });
   el.stage.addEventListener('pointerup', endPointer);
-  el.stage.addEventListener('pointercancel', () => { if (S.dragHandle) { S.dragHandle = false; renderSvg(); } down = null; S.magnet = null; el.selRect.hidden = true; el.stage.classList.remove('panning'); });
+  el.stage.addEventListener('pointercancel', () => { if (S.dragHandle) { S.dragHandle = false; renderSvg(); } down = null; freeCancel(); S.magnet = null; el.selRect.hidden = true; el.stage.classList.remove('panning'); });
   el.stage.addEventListener('pointerleave', () => { if ((S.hoverPt != null || S.magnet) && !down) { S.hoverPt = null; S.magnet = null; renderSvg(); } });
   document.addEventListener('keyup', ev => {
     if (ev.code === 'Space') { S.space = false; el.stage.classList.remove('pan'); }
@@ -420,14 +481,11 @@ function initPointer() {
     }
     if (k === 'ArrowDown' || k === 'ArrowUp') {
       ev.preventDefault();
-      if (!S.routes.length) return;
-      const i = S.routes.findIndex(r => r.id === S.sel);
-      const j = i < 0 ? (k === 'ArrowDown' ? 0 : S.routes.length - 1) : Math.max(0, Math.min(S.routes.length - 1, i + (k === 'ArrowDown' ? 1 : -1)));
-      selectRoute(S.routes[j].id);
+      stepRoute(k === 'ArrowDown' ? 1 : -1);
       return;
     }
     if (/^[0-9]$/.test(k) || (S.buf && /^[a-zA-Z'’]$/.test(k))) { setBuf(S.buf + k); return; }
-    // outils de la photo : S Sélection, T Tracer, R Relais, D Annoter (G, N, B, M, V, C, A, H, F, P étaient déjà pris)
+    // outils de la photo : S Sélection, T Tracer, R Relais, D Annoter (G, N, B, M, V, C, A, H, F, P étaient déjà pris ; E : plein écran)
     const goTool = { s: 'select', t: 'draw', r: 'belay', d: 'annot' }[k.toLowerCase()];
     if (goTool && k.length === 1 && photo()) { if (S.mode !== goTool) setMode(goTool); return; }
     if (k === 'v' || k === 'V') { toggleRefVisible(); return; }
@@ -442,6 +500,7 @@ function initPointer() {
     }
     if (k === 'n' || k === 'N') { cycleNodeType(ev.shiftKey ? -1 : 1); return; }
     if (k === 'f' || k === 'F') { fit(); return; }
+    if (k === 'e' || k === 'E') { toggleFullscreen(); return; }
     if (k === '+' || k === '=') { zoomBy(1.3); return; }
     if (k === '-') { zoomBy(1 / 1.3); return; }
   });

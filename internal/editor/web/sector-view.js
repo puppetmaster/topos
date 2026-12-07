@@ -226,7 +226,71 @@ function gradePosOf(r) {
 // ----- relais typés -----
 // line.belays : [{ at, type }] (type vide : défaut du thème) ; line.top : type du relais final.
 
+// ----- plein écran -----
+// La photo et ses outils seuls, sur tout l'écran : l'en-tête, le guide et la colonne des voies disparaissent ; la barre
+// du bas reçoit le choix de la voie et Annuler / Rétablir. L'API Fullscreen masque en plus les barres du navigateur et
+// d'Android ; elle porte sur toute la page (pas seulement l'éditeur) pour que boîtes de dialogue, menus et messages,
+// posés sur le corps de la page, restent visibles. Sans elle (refus, iOS), l'éditeur recouvre seul la fenêtre.
+// Sortie : E, le bouton, ou la sortie du plein écran du navigateur (Échap, geste retour).
+const fsIco = on => svgIco([sv('path', { d: on ? 'M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5' : 'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10' })]);
+
+function renderFsBtn() {
+  const on = !!S.fs;
+  el.fsBtn.setAttribute('aria-pressed', String(on));
+  el.fsBtn.title = on ? 'Quitter le plein écran (E)' : 'Plein écran (E) : la photo seule, avec ses outils';
+  el.fsBtn.replaceChildren(fsIco(on), h('span', { class: 'lb' }, on ? 'Quitter' : 'Plein écran'));
+}
+
+function setFullscreen(on) {
+  on = !!on;
+  if (!!S.fs === on) return;
+  S.fs = on; fsChanged = performance.now();
+  el.editor.classList.toggle('sfs', on);
+  if (!on) setFsSide(false);
+  renderFsBtn(); syncFsBar();
+  const d = document, root = d.documentElement;
+  if (on && !d.fullscreenElement && root.requestFullscreen) root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  if (!on && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {});
+  requestAnimationFrame(() => fit()); // la zone de la photo a changé de taille
+}
+
+const toggleFullscreen = () => setFullscreen(!S.fs);
+
+// panneau des voies par-dessus la photo en plein écran (bouton Infos) : fiche de la voie choisie (nom, cotation,
+// description…) et onglets du secteur ; la photo reste visible à côté (tablette) ou au-dessus (téléphone)
+function setFsSide(on) {
+  on = !!on && !!S.fs;
+  S.fsSide = on;
+  el.editor.classList.toggle('sfs-side', on);
+  el.fsInfo.setAttribute('aria-pressed', String(on));
+  if (on && S.tab !== 'routes') showTab('routes');
+}
+const toggleFsSide = () => setFsSide(!S.fsSide);
+let fsChanged = -1e9; // instant du dernier passage en plein écran ou retour (réajustements de la photo)
+
+// choix de la voie de la barre du plein écran (rendu avec la liste des voies)
+function syncFsBar() {
+  if (!S.fs) return;
+  const i = S.routes.findIndex(r => r.id === S.sel);
+  el.fsRoute.replaceChildren(h('option', { value: '' }, S.routes.length ? 'Voie…' : 'Aucune voie'),
+    ...S.routes.map((r, j) => h('option', { value: j, selected: j === i },
+      (r.num || '?') + ' · ' + (r.name || '(sans nom)') + (r.line && r.line.points.length ? '' : ' ○'))));
+  el.fsPrev.disabled = i <= 0;
+  el.fsNext.disabled = !S.routes.length || i >= S.routes.length - 1;
+}
+
+// voie précédente (d = -1) ou suivante (+1) de la liste ; sans voie choisie : la première ou la dernière
+function stepRoute(d) {
+  if (!S.routes.length) return;
+  const i = S.routes.findIndex(r => r.id === S.sel);
+  const j = i < 0 ? (d > 0 ? 0 : S.routes.length - 1) : Math.max(0, Math.min(S.routes.length - 1, i + d));
+  selectRoute(S.routes[j].id);
+}
+
 function initView() {
+  renderFsBtn();
+  // sortie par le navigateur (Échap, geste retour) ; entrée : l'écran change de taille après coup, on réajuste la photo
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.fs) setFullscreen(false); else { fsChanged = performance.now(); requestAnimationFrame(() => fit()); } });
   document.addEventListener('focusout', () => { S.typing = false; });
   el.stage.addEventListener('wheel', ev => {
     ev.preventDefault();
@@ -248,6 +312,8 @@ function initView() {
     const r = el.stage.getBoundingClientRect();
     zoomAt(Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0015)), ev.clientX - r.left, ev.clientY - r.top);
   }, { passive: false });
-  new ResizeObserver(() => { if (S.needFit) fit(); else scheduleSvg(); }).observe(el.stage);
+  // entrée et sortie du plein écran : Android change la taille de l'écran en plusieurs fois ; la photo est réajustée à chacune
+  // (sinon elle reste placée pour une taille intermédiaire, hors de la vue : écran noir)
+  new ResizeObserver(() => { if (S.needFit || performance.now() - fsChanged < 1500) fit(); else scheduleSvg(); }).observe(el.stage);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.needFit) fit(); });
 }
