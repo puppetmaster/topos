@@ -500,3 +500,73 @@ function deleteSelection() {
   renderList(); renderSvg(); updateStatus(); updateHint();
   toast(idx.length + ' points retirés');
 }
+
+// ----- tracé à main levée (stylet) -----
+// Outil Tracer, stylet posé hors d'un objet puis glissé : le trait suit la pointe (aperçu en direct), puis, au lever,
+// il est simplifié (Douglas-Peucker, tolérance de FREE_TOL pixels à l'écran) en points ordinaires, que l'éditeur lisse
+// comme ceux posés au clic. Sans voie choisie, le trait crée la voie (comme un clic) ; sinon il prolonge son sommet.
+// Le premier point s'accroche à l'aimant (nœud d'une autre voie). Un simple toucher du stylet pose un point, comme avant.
+const FREE_TOL = 3.5; // pixels à l'écran
+const FREE_STEP = 2;  // écart minimal entre deux échantillons, pixels à l'écran
+
+function freeStart(d) {
+  d.type = 'free';
+  d.pts = [toNorm(d.ev)];
+  el.free.setAttribute('viewBox', `0 0 ${S.W} ${S.H}`);
+  el.free.removeAttribute('hidden');
+  freeDraw(d);
+}
+
+function freeMove(d, ev) {
+  const evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
+  for (const e of evs.length ? evs : [ev]) {
+    const p = toNorm(e), q = d.pts[d.pts.length - 1];
+    if (Math.hypot((p[0] - q[0]) * S.W, (p[1] - q[1]) * S.H) * S.view.s >= FREE_STEP) d.pts.push([clamp01(p[0]), clamp01(p[1])]);
+  }
+  freeDraw(d);
+}
+
+function freeDraw(d) {
+  const r = selRoute(), k = 1 / S.view.s;
+  el.free.replaceChildren(sv('polyline', { points: d.pts.map(p => p[0] * S.W + ',' + p[1] * S.H).join(' '), fill: 'none',
+    stroke: (r && r.color) || '#ff3b30', 'stroke-width': 3 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.85 }));
+}
+
+function freeCancel() { el.free.setAttribute('hidden', ''); el.free.replaceChildren(); }
+
+// Douglas-Peucker sur des points en pixels de l'image ; eps en pixels de l'image
+function simplifyPts(pts, eps) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let best = -1, bd = eps;
+    for (let i = a + 1; i < b; i++) {
+      const dd = distSeg(pts[i][0], pts[i][1], pts[a][0], pts[a][1], pts[b][0], pts[b][1]);
+      if (dd > bd) { bd = dd; best = i; }
+    }
+    if (best > 0) { keep[best] = 1; stack.push([a, best], [best, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+function freeFinish(d) {
+  freeCancel();
+  const px = d.pts.map(p => [p[0] * S.W, p[1] * S.H]);
+  const simp = simplifyPts(px, FREE_TOL / S.view.s).map(p => [r4(p[0] / S.W), r4(p[1] / S.H)]);
+  if (simp.length < 2) return;
+  pushHistory();
+  let r = selRoute();
+  if (!r) r = newDrawnRoute();
+  const line = ensureLine(r);
+  line.photo = S.photoId;
+  const fresh = !line.points.length;
+  if (fresh && magnetActive()) { const m = magnetFind(simp[0]); if (m) simp[0] = m.pos; }
+  // trait qui repart du sommet : son premier point est ce sommet, pas un doublon
+  const last = line.points[line.points.length - 1];
+  if (last && Math.hypot((last[0] - simp[0][0]) * S.W, (last[1] - simp[0][1]) * S.H) * S.view.s < 12) simp.shift();
+  for (const p of simp) insertPoint(line, line.points.length, p);
+  S.selPt = line.points.length - 1; S.lastAdd = 0; S.magnet = null; S.insHover = null;
+  renderForm(); renderList(); renderSvg(); updateStatus(); syncMode();
+}

@@ -238,6 +238,7 @@ function updateStatus() {
   renderTabs(); syncGuide();
   el.undo.disabled = !S.undo.length;
   el.redo.disabled = !S.redo.length;
+  if (el.fsUndo) { el.fsUndo.disabled = el.undo.disabled; el.fsRedo.disabled = el.redo.disabled; }
   const o = el.sectorSel.selectedOptions[0]; if (o && o.value === slug) o.textContent = S.name || '(sans nom)';
   AS.touch();
   PV.notify();
@@ -333,10 +334,26 @@ function initDom() {
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
   el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);
+  // plein écran (setFullscreen) : la colonne des voies disparaît ; la barre du bas reçoit le choix de la voie et
+  // Annuler / Rétablir (l'en-tête aussi est masqué)
+  el.fsBtn = h('button', { class: 'btn sm ib fsbtn', type: 'button', id: 'f-fs', 'aria-pressed': 'false', 'aria-keyshortcuts': 'E', onclick: () => toggleFullscreen() });
+  el.fsRoute = h('select', { id: 'f-fsroute', 'aria-label': 'Voie choisie', title: 'Voie choisie (○ : pas encore tracée)', onchange: ev => {
+    const r = S.routes[+ev.target.value]; ev.target.blur();
+    if (r) selectRoute(r.id); else if (S.sel != null) deselect();
+  } });
+  el.fsPrev = h('button', { class: 'btn sm', type: 'button', title: 'Voie précédente (↑)', 'aria-label': 'Voie précédente', onclick: () => stepRoute(-1) }, '‹');
+  el.fsNext = h('button', { class: 'btn sm', type: 'button', title: 'Voie suivante (↓)', 'aria-label': 'Voie suivante', onclick: () => stepRoute(1) }, '›');
+  el.fsUndo = h('button', { class: 'btn sm', type: 'button', title: 'Annuler (Ctrl+Z)', 'aria-label': 'Annuler', onclick: () => undo() }, '↶');
+  el.fsRedo = h('button', { class: 'btn sm', type: 'button', title: 'Rétablir (Ctrl+Maj+Z)', 'aria-label': 'Rétablir', onclick: () => redo() }, '↷');
+  el.fsInfo = h('button', { class: 'btn sm ib', type: 'button', id: 'f-fsinfo', 'aria-pressed': 'false', title: 'Informations de la voie (nom, cotation, description…) et réglages du secteur, par-dessus la photo', onclick: () => toggleFsSide() },
+    svgIco([sv('path', { d: 'M10.5 2.5l3 3-7.5 7.5H3v-3z' }), sv('path', { d: 'M9 4l3 3' })]), h('span', { class: 'lb' }, 'Infos'));
+  el.fsGrp = h('div', { class: 'fsgrp', role: 'group', 'aria-label': 'Voie et historique' }, el.fsPrev, el.fsRoute, el.fsNext, el.fsInfo, el.fsUndo, el.fsRedo);
+  el.penBtn = h('button', { class: 'btn sm ib penbtn', type: 'button', id: 'f-pen', hidden: true, 'aria-pressed': 'false', onclick: () => { S.fingerEdit = !S.fingerEdit; setPen(true); } },
+    svgIco([sv('path', { d: 'M5.5 9V3.8a1 1 0 0 1 2 0V8m0-3.2V3a1 1 0 0 1 2 0v5m0-3.6a1 1 0 0 1 2 0V9m0-2.6a1 1 0 0 1 2 0v3.4c0 2.6-1.8 4.7-4.6 4.7-1.8 0-2.8-.8-3.7-2.2L3 9.8a1 1 0 0 1 1.6-1.2l.9 1' })]), h('span', { class: 'lb' }, ''));
   el.bar = h('div', { class: 'stagebar' },
     h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' }, el.zoomRange, el.zoom,
       h('button', { class: 'btn sm', id: 'f-fit', title: 'Tout voir (F)', onclick: fit }, 'Ajuster')),
-    el.photoBox, el.bufbox, el.hidden, el.stageNote);
+    el.fsGrp, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote, el.fsBtn);
 
   // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
   el.overlay = h('select', { title: 'Ce que le PDF et le site dessinent sur la photo', onchange: ev => {
