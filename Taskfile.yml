@@ -354,6 +354,16 @@ tasks:
     cmds:
       - scripts/package-arch.sh {{.PKG_VERSION | shellQuote}} {{.DIST}}
 
+  android:build:
+    desc: "APK de l'application Android, construit sur l'appareil (Termux arm64, sans Gradle) -> android/dist/"
+    cmds:
+      - bash android/build-local.sh
+
+  android:install:
+    desc: "Construit l'APK Android et ouvre l'installateur d'Android (Termux)"
+    cmds:
+      - bash android/build-local.sh --install
+
   desktop:check:
     desc: "Vet, tests et vulnérabilités de l'application de bureau"
     dir: desktop

@@ -14,6 +14,7 @@ Pour le PDF, `typst` (≥ 0.13) doit être à côté du programme `topo`, dans l
 ### Application de bureau
 
 L'éditeur existe aussi en application (fenêtre native, sans `topo serve` à lancer) : voir [desktop/README.md](desktop/README.md).
+Et en application **Android** (téléphones et tablettes arm64, Typst fourni, sans Termux) : voir [android/README.md](android/README.md).
 ```sh
 task desktop:run                  # ou : task desktop:run DIR=mon-topo
 ```

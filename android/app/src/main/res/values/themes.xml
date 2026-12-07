@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- plein écran, sans barre de titre : l'éditeur occupe tout l'écran -->
+    <style name="Theme.Topo" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">#1d2127</item>
+        <item name="android:statusBarColor">#1d2127</item>
+        <item name="android:navigationBarColor">#1d2127</item>
+    </style>
+</resources>
