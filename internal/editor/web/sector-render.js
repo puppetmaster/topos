@@ -25,6 +25,31 @@ function scheduleSvg() {
   });
 }
 
+// Outil Tracer, survol (souris, stylet proche de l'écran) : quand seul le pointeur bouge, le trait provisoire
+// suit sans refaire tout le rendu (toutes les voies, numéros, cotations : plusieurs ms par image sur un gros
+// secteur). provKey résume ce dont dépend le reste du trait ; s'il change, ou sans trait affiché, rendu complet.
+function provKey(r, end) {
+  const l = r.line, p = l.points[end === 'foot' ? 0 : l.points.length - 1];
+  return [r.id, end, end === 'foot' && footLocked(r), l.points.length, p[0], p[1], S.view.s, r.color].join();
+}
+
+let provQueued = false;
+function provMove() {
+  if (provQueued) return;
+  provQueued = true;
+  requestAnimationFrame(() => {
+    provQueued = false;
+    if (svgQueued) return; // un rendu complet est déjà prévu pour cette image
+    const r = selRoute(), l = r && r.line, ls = el.ov.querySelectorAll('line.prov'), p = S.ptr;
+    const inside = p && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1;
+    if (!l || !l.points.length || ls.length !== 2 || !inside || S.insHover || S.magnet || S.dragHandle) { scheduleSvg(); return; }
+    const end = l.points.length >= 2 && drawEnd(l, p) === 'foot' ? 'foot' : 'top';
+    if (ls[0].dataset.key !== provKey(r, end)) { scheduleSvg(); return; }
+    const x = String(p[0] * S.W), y = String(p[1] * S.H);
+    for (const ln of ls) { ln.setAttribute('x2', x); ln.setAttribute('y2', y); }
+  });
+}
+
 // Zoom (pincement, molette, curseur) : les tracés suivent la transformation CSS de #world ; renderSvg ne recalcule
 // que les épaisseurs (en 1/zoom). Sur un appareil où il coûte plus d'une demi-image (téléphone, gros secteur), il
 // n'est refait qu'une fois le geste posé, et #world reste une couche composée pendant le geste : le zoom ne fait
@@ -206,8 +231,11 @@ function renderSvg() {
             sv('circle', { cx: x, cy: y, r: 9 * k, fill: 'none', stroke: col, 'stroke-width': 2 * k, 'pointer-events': 'none' }));
         } else if (S.ptr[0] >= 0 && S.ptr[0] <= 1 && S.ptr[1] >= 0 && S.ptr[1] <= 1) {
           const lockedFoot = l.points.length >= 2 && drawEnd(l, S.ptr) === 'foot' && footLocked(r); // refusé : trait rouge
-          const lp2 = l.points[l.points.length >= 2 && drawEnd(l, S.ptr) === 'foot' ? 0 : l.points.length - 1], tg = S.magnet ? S.magnet.pos : S.ptr;
-          const a = { x1: lp2[0] * S.W, y1: lp2[1] * S.H, x2: tg[0] * S.W, y2: tg[1] * S.H, 'stroke-linecap': 'round', 'pointer-events': 'none' };
+          const end = l.points.length >= 2 && drawEnd(l, S.ptr) === 'foot' ? 'foot' : 'top';
+          const lp2 = l.points[end === 'foot' ? 0 : l.points.length - 1], tg = S.magnet ? S.magnet.pos : S.ptr;
+          // class prov, data-key : provMove (survol) ne déplace que ces deux traits tant que rien d'autre ne change
+          const a = { x1: lp2[0] * S.W, y1: lp2[1] * S.H, x2: tg[0] * S.W, y2: tg[1] * S.H, 'stroke-linecap': 'round', 'pointer-events': 'none',
+            class: 'prov', 'data-key': provKey(r, end) };
           top.push(sv('line', { ...a, stroke: '#fff', 'stroke-width': (w + 3) * k, 'stroke-opacity': 0.8 }),
             sv('line', { ...a, stroke: lockedFoot ? WARN_COLOR : col, 'stroke-width': w * k, 'stroke-dasharray': `${7 * k} ${6 * k}` }));
         }
