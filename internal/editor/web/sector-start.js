@@ -91,9 +91,10 @@ async function pollExternal() {
   if (document.hidden || S.sending || AS.inConflict()) return;
   const seq = S.seq;
   try {
-    const d = await api(API);
+    // since : inchangé, le serveur répond 204 sans rien construire ni envoyer (d === null)
+    const d = await api(API + (S.mtime ? '?since=' + encodeURIComponent(S.mtime) : ''));
     if (S.sending || S.seq !== seq || AS.inConflict()) return; // un enregistrement a eu lieu pendant la lecture
-    if (d.mtime === S.mtime) return;
+    if (!d || d.mtime === S.mtime) return;
     // rien en attente ici : on prend la version d'ailleurs sans rien demander ; sinon, choix habituel (conflit)
     if (!AS.hasUnsaved()) adoptExternal(d); else AS.setConflict('Le secteur a été modifié en dehors de cet écran.');
   } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }

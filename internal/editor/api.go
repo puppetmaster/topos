@@ -455,7 +455,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		v.Routes = append(v.Routes, rj)
 	}
 	base := t.SiteWhere(site, filepath.Base(sec.Path))
-	for _, is := range t.Check() {
+	for _, is := range s.v.check(t) {
 		if !is.Warning && strings.HasPrefix(is.Where, base) {
 			v.Issues = append(v.Issues, is.Where+" : "+is.Msg)
 		}
@@ -472,6 +472,13 @@ func (s *scope) handleSectorGet(w http.ResponseWriter, r *http.Request) {
 	st, sec, err := s.sectorPath(t, r.PathValue("site"), r.PathValue("slug"))
 	if err != nil {
 		sectorFail(w, err)
+		return
+	}
+	// ?since=<mtime> : la page vérifie seulement que le secteur n'a pas changé (sondage toutes les 4 s) ;
+	// inchangé, rien à construire ni à envoyer (204)
+	if since := r.URL.Query().Get("since"); since != "" && since == strconv.FormatInt(sec.MTime, 10) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	writeJSON(w, 200, s.sectorView(t, th, st, sec))
