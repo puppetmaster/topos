@@ -489,6 +489,9 @@ const HELP_SECTOR = [
     ['F · + · −', 'ajuster · zoomer · dézoomer'],
     ['E', 'plein écran : la photo et ses outils seuls (stylet : il édite, les doigts déplacent et zooment)'],
     ['Stylet · Tracer', 'glisser le stylet trace la voie à main levée (simplifiée en points au lever) ; un toucher pose un point'],
+    ['Multi (écran tactile)', 'outil Sélection : bouton Multi enfoncé, toucher un nœud l\'ajoute à la sélection ou l\'en retire, glisser sur la photo encadre plusieurs nœuds ; relâcher Multi pour déplacer le groupe'],
+    ['Cotation (écran tactile)', 'sous le champ, des pastilles composent la cotation dans l\'échelle du topo (chiffre, lettre, signe) et rappellent celles du secteur'],
+    ['Retour (application Android)', 'ferme d\'abord ce qui est ouvert (menu, boîte, panneau Infos), puis termine l\'outil, désélectionne et quitte le plein écran ; ensuite seulement, la page précédente'],
     ['H', 'masquer / afficher tous les tracés, pastilles et cotations (comparer avec la photo ; non enregistré)'],
   ]],
   ['Référence (onglet « Référence »)', [
@@ -610,3 +613,20 @@ const nameOf = (slug, list) => ((list || []).find(x => x.slug === slug) || { nam
 // Sens interdit (disque rouge, barre blanche : dessiné en CSS) qui marque une voie, un secteur ou un site concerné
 // par une interdiction ou un avertissement ; le texte alternatif porte le sens, pas la couleur seule.
 const warnSign = (label) => h('span', { class: 'wsign', role: 'img', 'aria-label': label || 'Interdiction ou avertissement', title: label || 'Interdiction ou avertissement' });
+
+// ----- bouton Retour (application Android) -----
+// L'éditeur ne met pas ses états internes (menu, boîte de dialogue, panneau, plein écran, voie choisie) dans
+// l'historique du navigateur : sans ce relais, Retour quitterait la page. L'application (android/) appelle
+// topoBack() avant de reculer : true = Retour a servi ici (fermer, sortir, désélectionner), false = rien à
+// défaire, l'application recule d'une page. Une page peut ajouter ses propres étapes par backHook (éditeur de
+// secteur : voir sector-view.js), appelée quand aucun menu ni aucune boîte de dialogue n'est ouvert.
+let backHook = null;
+function topoBack() {
+  const a = document.activeElement;
+  if (openMenu || $('.modal') || $('.menu')) {
+    // la fenêtre du dessus gère Échap (menu, dialogue, aide, historique, publication…)
+    (a && a !== document.body ? a : document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    return true;
+  }
+  return !!(backHook && backHook());
+}

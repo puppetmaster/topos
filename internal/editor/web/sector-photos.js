@@ -240,7 +240,17 @@ function renderAll() {
 }
 
 // une phrase d'aide, une seule ligne, selon l'outil
+// bouton Multi : offert dans l'outil Sélection sur une voie tracée de cette photo ; relâché dès qu'il ne sert plus
+function syncMulti() {
+  const on = S.mode === 'select' && !!selectableRoute();
+  if (!on) S.multi = false;
+  el.multiBtn.hidden = !on;
+  el.multiBtn.setAttribute('aria-pressed', String(!!S.multi));
+  el.stage.classList.toggle('multi', !!S.multi);
+}
+
 function updateHint() {
+  syncMulti();
   const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
   el.toolbar.classList.toggle('mode', !!(S.align || S.calib));
   let t, long = '';
