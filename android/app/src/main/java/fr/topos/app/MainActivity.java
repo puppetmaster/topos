@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private final ArrayDeque<String> log = new ArrayDeque<>();
     private ValueCallback<Uri[]> fileCallback;
     private AlertDialog dialog;
+    private final Runnable pauseTimers = () -> web.pauseTimers();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -156,6 +157,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        web.onResume();
+        web.removeCallbacks(pauseTimers);
+        web.resumeTimers();
         hideBars();
         if (server != null || (dialog != null && dialog.isShowing())) return;
         if (!Environment.isExternalStorageManager()) {
@@ -168,6 +172,16 @@ public class MainActivity extends Activity {
             return;
         }
         startServer(dir);
+    }
+
+    // Arrière-plan : la page se fige (minuteries JavaScript, sondages de l'éditeur) ; sans requête, le serveur
+    // ralentit sa surveillance du dossier (voir watch dans internal/editor). Les modifications en cours sont
+    // déjà enregistrées : l'éditeur enregistre au fil de l'eau.
+    @Override
+    protected void onPause() {
+        web.onPause();
+        web.postDelayed(pauseTimers, 2000); // après l'enregistrement de sortie (visibilitychange, requête keepalive)
+        super.onPause();
     }
 
     @Override

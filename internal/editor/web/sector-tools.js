@@ -509,27 +509,42 @@ function deleteSelection() {
 const FREE_TOL = 3.5; // pixels à l'écran
 const FREE_STEP = 2;  // écart minimal entre deux échantillons, pixels à l'écran
 
+// Le trait suit le stylet sans refaire tout le tracé à chaque événement (120 à 240 par seconde, regroupés) :
+// une polyline créée au départ, à laquelle chaque image ajoute les seuls nouveaux points (coût constant,
+// quelle que soit la longueur du trait).
 function freeStart(d) {
   d.type = 'free';
   d.pts = [toNorm(d.ev)];
+  d.drawn = 0;
+  const r = selRoute();
   el.free.setAttribute('viewBox', `0 0 ${S.W} ${S.H}`);
+  d.line = sv('polyline', { fill: 'none', stroke: (r && r.color) || '#ff3b30', 'stroke-width': 3 / S.view.s,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.85 });
+  el.free.replaceChildren(d.line);
   el.free.removeAttribute('hidden');
   freeDraw(d);
 }
 
 function freeMove(d, ev) {
   const evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
+  const rc = el.world.getBoundingClientRect(); // une mesure par événement, pas par point regroupé
   for (const e of evs.length ? evs : [ev]) {
-    const p = toNorm(e), q = d.pts[d.pts.length - 1];
+    const p = [(e.clientX - rc.left) / rc.width, (e.clientY - rc.top) / rc.height], q = d.pts[d.pts.length - 1];
     if (Math.hypot((p[0] - q[0]) * S.W, (p[1] - q[1]) * S.H) * S.view.s >= FREE_STEP) d.pts.push([clamp01(p[0]), clamp01(p[1])]);
   }
-  freeDraw(d);
+  if (d.drawn < d.pts.length && !d.queued) {
+    d.queued = true;
+    requestAnimationFrame(() => { d.queued = false; if (down === d) freeDraw(d); });
+  }
 }
 
 function freeDraw(d) {
-  const r = selRoute(), k = 1 / S.view.s;
-  el.free.replaceChildren(sv('polyline', { points: d.pts.map(p => p[0] * S.W + ',' + p[1] * S.H).join(' '), fill: 'none',
-    stroke: (r && r.color) || '#ff3b30', 'stroke-width': 3 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.85 }));
+  const list = d.line.points;
+  for (; d.drawn < d.pts.length; d.drawn++) {
+    const p = el.free.createSVGPoint();
+    p.x = d.pts[d.drawn][0] * S.W; p.y = d.pts[d.drawn][1] * S.H;
+    list.appendItem(p);
+  }
 }
 
 function freeCancel() { el.free.setAttribute('hidden', ''); el.free.replaceChildren(); }

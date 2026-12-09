@@ -369,7 +369,8 @@ function initPointer() {
       if (mk !== was) S.magnet = m;
       const insChanged = (ins ? ins.join() : '') !== (S.insHover ? S.insHover.join() : '');
       S.insHover = ins;
-      if (i !== S.hoverPt || mk !== was || insChanged || (S.mode === 'draw' && selRoute())) { S.hoverPt = i; if (S.mode === 'draw') scheduleSvg(); else renderSvg(); }
+      if (i !== S.hoverPt || mk !== was || insChanged) { S.hoverPt = i; if (S.mode === 'draw') scheduleSvg(); else renderSvg(); }
+      else if (S.mode === 'draw' && selRoute()) provMove(); // seul le pointeur a bougé : le trait provisoire suit (sector-render.js)
       return;
     }
     const dx = ev.clientX - down.x, dy = ev.clientY - down.y;
