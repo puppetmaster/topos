@@ -250,10 +250,10 @@ func scale(dst *image.RGBA, src image.Image) {
 			}
 			pr, pg, pb = min(pr, pa), min(pg, pa), min(pb, pa)
 			q := d[dx*4 : dx*4+4 : dx*4+4]
-			q[0] = uint8(ftou(pr*s.invTotalWeight) >> 8)
-			q[1] = uint8(ftou(pg*s.invTotalWeight) >> 8)
-			q[2] = uint8(ftou(pb*s.invTotalWeight) >> 8)
-			q[3] = uint8(ftou(pa*s.invTotalWeight) >> 8)
+			q[0] = uint8(ftou(pr*s.invTotalWeight) >> 8) //nolint:gosec // ftou borne à 0xffff : >> 8 tient dans un octet
+			q[1] = uint8(ftou(pg*s.invTotalWeight) >> 8) //nolint:gosec // ftou borne à 0xffff : >> 8 tient dans un octet
+			q[2] = uint8(ftou(pb*s.invTotalWeight) >> 8) //nolint:gosec // ftou borne à 0xffff : >> 8 tient dans un octet
+			q[3] = uint8(ftou(pa*s.invTotalWeight) >> 8) //nolint:gosec // ftou borne à 0xffff : >> 8 tient dans un octet
 		}
 	}
 }
