@@ -50,6 +50,12 @@ type topoView struct {
 	themeMT     int64    // date du fichier du thème local au chargement (0 : aucun), relevée avant la lecture
 	lastSites   []string // sites du topo au dernier chargement réussi
 
+	// vérification du topo chargé (Check : 20 ms et plus sur un gros topo), refaite seulement pour un autre
+	// chargement : une page de secteur ouverte la demandait à chaque relecture (toutes les 4 s)
+	checkMu     sync.Mutex
+	checkOf     *model.Topo
+	checkIssues []model.Issue
+
 	// tailles de texte du thème, mises à jour à chaque reconstruction :
 	// /smooth est appelé à chaque déplacement de point et ne doit pas
 	// recharger tout le topo (lecture des YAML, dimensions des images).
@@ -115,6 +121,9 @@ func (v *topoView) invalidate() {
 	v.loadMu.Lock()
 	v.cachedTopo, v.cachedTheme = nil, nil
 	v.loadMu.Unlock()
+	v.checkMu.Lock()
+	v.checkOf, v.checkIssues = nil, nil
+	v.checkMu.Unlock()
 }
 
 func (v *topoView) usesSite(slug string) bool {
@@ -1227,4 +1236,16 @@ var errNotFound = errors.New("introuvable")
 // (422, message du modèle : il dit quel fichier et pourquoi).
 func (s *scope) failLoad(w http.ResponseWriter, err error) {
 	apiError(w, 422, "%v", err)
+}
+
+// check renvoie les problèmes du topo t (Topo.Check), calculés une fois par chargement : t est le topo en
+// cache de la vue (loadView), remplacé à chaque modification d'un fichier du dossier, images comprises
+// (voir watch) ; la liste renvoyée est partagée, en lecture seule.
+func (v *topoView) check(t *model.Topo) []model.Issue {
+	v.checkMu.Lock()
+	defer v.checkMu.Unlock()
+	if v.checkOf != t {
+		v.checkOf, v.checkIssues = t, t.Check()
+	}
+	return v.checkIssues
 }
