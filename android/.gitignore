@@ -1,0 +1,10 @@
+.gradle/
+build/
+app/build/
+local.properties
+# binaire topo compilé par la CI (ou à la main, voir README.md)
+app/src/main/jniLibs/
+app/src/main/assets/
+*.jks
+*.keystore
+dist/

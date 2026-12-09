@@ -682,6 +682,28 @@ types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` :
   `.selrect`), au relâchement remplace la sélection (Maj : ajoute) ; Ctrl+clic sans glisser : vide ou, sur le tracé d'une autre
   voie, la sélectionne (comme Alt+clic). Le pan, Maj+clic, Alt+clic, la poignée, la pastille, la cotation et le nom gardent
   leur priorité et leur rôle. `contextmenu` ignore Ctrl+clic (macOS).
+- **Tactile et stylet** (`sector-pointer.js`) : `penFilter` (écouteur en capture, avant les autres) ignore les contacts
+  pendant qu'un stylet est proche (paume) ; une fois un stylet vu, `fingerPans` réserve le doigt au déplacement et au
+  zoom (`S.fingerEdit`, bouton à main, le rend à l'édition). Bouton **Multi** (`S.multi`, `syncMulti` depuis
+  `updateHint`, offert seulement dans Sélection sur une voie tracée de la photo, relâché sinon) : `down.ctrl` et
+  `down.add` vrais sans clavier ; un toucher à côté d'un nœud ne vide pas la sélection. Outil Tracer, voie choisie : les
+  étiquettes (`data-badge`, `data-ntag`, `data-gtag`) des autres voies sont ignorées au `pointerdown` sauf Alt / Ctrl.
+- **Tracé à main levée** (`sector-tools.js`, `free*`) : stylet, outil Tracer ; une `polyline` dans `#free` créée au
+  `pointerdown`, à laquelle chaque image (`requestAnimationFrame`) ajoute les seuls nouveaux points
+  (`SVGPointList.appendItem`, coût constant) ; échantillons espacés d'au moins `FREE_STEP` px d'écran (événements
+  regroupés `getCoalescedEvents`, une mesure de `#world` par événement) ; au lever, Douglas-Peucker (`simplifyPts`,
+  `FREE_TOL` px d'écran) puis `insertPoint` : des points ordinaires, une entrée d'historique.
+- **Survol de Tracer** (`provMove`, `sector-render.js`) : quand seul le pointeur bouge, seuls les deux traits du trait
+  provisoire (`line.prov`) suivent ; `data-key` (`provKey` : voie, bout, pied verrouillé, nombre de points, point
+  d'attache, zoom, couleur) dit si le reste du dessin est encore juste, sinon rendu complet (`scheduleSvg`).
+- **Plein écran** (`sector-view.js`) : `S.fs`, classe `.sfs` sur `.editor`, Fullscreen API sur `documentElement` (les
+  boîtes de dialogue et messages restent visibles) ; `S.fsSide` / `.sfs-side` : la fiche par-dessus la photo.
+  `fsChanged` laisse 1,5 s au `ResizeObserver` pour réajuster la photo après le changement de taille.
+- **Retour d'Android** (`topoBack`, `common.js`) : l'application l'appelle avant de reculer. Menu ou `.modal` ouverts :
+  un `Échap` simulé (leurs écouteurs sont sur `document`) ; sinon `backHook` de la page (éditeur de secteur :
+  outil, Infos, étalonnage, tracé, nœuds, voie, plein écran). `false` : rien à défaire, l'application recule.
+- **Pavé de cotation** (`gradePad`, `sector-list.js`, visible si `pointer: coarse`) : `GRADE_PADS` par échelle
+  (`topo.grading`) ; il écrit dans le champ et déclenche `input`, donc même validation et même enregistrement.
 - **Glisser** (`startPtDrag`, `dragPoints`) : un seul nœud : sous le pointeur, borné, aimant ; groupe : décalage commun (arrondi à
   4 décimales une seule fois, donc groupe non déformé) borné pour que tous restent dans la photo. Les nœuds confondus des autres
   voies de la photo (`otherPoints`, clé = position texte) sont déplacés à la même position si `S.moveTogether` et pas Alt ; un
@@ -886,6 +908,14 @@ la falaise, partagée ; *secteur* ; *page web* = le site Internet généré d'un
   seul `buildLoop`, regroupement 150 ms). Message SSE `reload:<topo>` (le script de la page filtre sur sa clé).
   `reloadScriptFor` fabrique le lien « ✎ Éditer » : `/edit/topo/<t>`, `/edit/site/<s>?topo=<t>`, `/edit/site/<s>/<secteur>?topo=<t>`
   (pour un topo à un seul site, le script embarque son identifiant : `/secteurs/<x>.html` n'indique pas le site).
+- **Coût au repos** (téléphone, stockage partagé d'Android : un `stat` y passe par FUSE, 18 ms la passe de 130 fichiers
+  contre 1 ms sur disque). Le surveillant relit la `signature` toutes les 500 ms tant qu'une requête est arrivée dans les
+  15 dernières secondes (une page visible sonde toutes les 4 s), toutes les 5 s sinon ; `Server.active` (autour de
+  `Handler` et `PreviewHandler`) note l'heure de chaque requête (`lastReq`) et réveille aussitôt le surveillant ralenti
+  (`wake`) : une page qui revient ne voit rien plus tard qu'avant. `topoView.check` garde le résultat de `Topo.Check()`
+  (20 ms et plus sur un gros topo) pour le topo en cache, qu'il suit : remplacé à toute modification d'un fichier du
+  dossier, images comprises, il emporte la vérification avec lui. Le sondage d'une page de secteur passe `?since=<mtime>` :
+  inchangé, `204` sans rien construire ni envoyer.
 - **Cohérence contenu / date** (`model.ReadFileStable`, `writeBytes`) : `Topo.MTime`, `Topo.IntroMTime`, `Site.MTime`, `Sector.MTime` sont les dates
   des fichiers **telles que lues** (date relevée avant la lecture, revérifiée après avec `os.SameFile` ; sinon `ErrConflict`) ; les API
   renvoient ces valeurs, jamais un `os.Stat` fait après coup, et `Topo.Stale()` / `Workspace.Stale()` (dates relues) invalident le cache d'une vue
@@ -1022,13 +1052,23 @@ en italique ; filet de 1 pt de la couleur de bande.
   RGBA, sans repasser par du JPEG) : 2400 → 1600 → 800. Mesuré sur 3 photos réelles (3000 px) : SSIM direct/cascade
   ≥ 0,9994, PSNR ≥ 49 dB (sous le bruit de JPEG q80). Le résultat ne dépend pas de ce qui est déjà en cache (une largeur
   présente mais utile aux suivantes est recalculée sans être réécrite).
-- **Redimensionneur** : `xdraw.CatmullRom.NewScaler` mis en cache par jeu de dimensions (son tampon intermédiaire de
-  32 o × largeur × hauteur source, plusieurs centaines de Mo, n'est plus réalloué à chaque variante).
+- **Redimensionneur** (`imgproc/resample.go`) : Catmull-Rom séparable « en flux », identique au bit près à
+  `xdraw.CatmullRom.Scale` (mêmes poids, conversions et arrondis ; vérifié par `TestScaleMatchesXDraw` sur tous les types
+  d'image des décodeurs), mais sans son tampon intermédiaire de 32 o × largeur cible × hauteur source (163 Mo pour une
+  photo de 17 Mpx réduite à 1 500 px, 520 Mo à 4 000 px) : seules les lignes réduites horizontalement dont le noyau
+  vertical a besoin sont gardées dans un anneau (quelques centaines de Ko). Les variantes déjà en cache restent valides.
+- **Mémoire rendue au système** : quand plus aucun calcul ne tourne, `debug.FreeOSMemory` 2 s après le dernier
+  (`releaseSoon`), sinon le runtime garde les bitmaps libérés jusqu'au GC suivant (jusqu'à 2 min au repos). Sous Android,
+  `topo` se relance une fois au démarrage avec `GODEBUG=madvdontneed=1` (`cmd/topo/madvise_android.go`) : avec le défaut
+  `MADV_FREE`, la mémoire rendue restait comptée dans celle du processus (≈ 200 Mo après une photo, 28 Mo avec).
 - **Préchauffage** (`Cache.Warm`, `render.WarmImages`) : au début de `Render` (site, et PDF complet), toutes les sources
-  de `render.ImageSources` sont calculées en parallèle (`min(NumCPU, 8)` tâches) ; le rendu retrouve les variantes dans le
-  cache. Un `singleflight` maison regroupe les demandes identiques. Mémoire bornée : un budget (`BudgetBytes`, 1,25 Gio estimés
-  = bitmap + tampon du noyau + image réduite par calcul en cours ; un calcul plus gros passe seul) et
-  `debug.SetMemoryLimit(2 Gio)` dans `build` et `serve` (sauf `GOMEMLIMIT`). Une image illisible n'arrête pas le reste : le rendu
+  de `render.ImageSources` sont calculées en parallèle (`min(NumCPU, 8)` tâches, ou `$TOPO_IMG_WORKERS`) ; le rendu retrouve
+  les variantes dans le cache. Un `singleflight` maison regroupe les demandes identiques. Mémoire bornée : un budget
+  (décodage, 4 o/pixel ou 8 pour un JPEG progressif, + deux plus grandes images réduites, par calcul en cours ; un calcul plus gros passe seul) égal au quart de
+  `MemAvailable` (le navigateur qui affiche l'éditeur partage la mémoire d'un téléphone) (`/proc/meminfo`), entre 128 Mio et `BudgetBytes` (1,25 Gio, valeur prise si la mémoire est inconnue), ou
+  `$TOPO_IMG_BUDGET_MB` ; et `debug.SetMemoryLimit(imgproc.MemoryLimit())` dans `build` et `serve` (sauf `GOMEMLIMIT`) :
+  budget + 128 Mio (limite serrée mais peu coûteuse : les bitmaps ne contiennent aucun pointeur), entre 256 Mio et 2 Gio, au plus la moitié de la mémoire totale (`imgproc/memory.go`). Sur un téléphone
+  (Termux, Android), le budget fixe dépassait la mémoire disponible et le système tuait le processus. Une image illisible n'arrête pas le reste : le rendu
   la signale à sa place.
 - **Purge** : à la fin de `build` et au démarrage de `serve`, au plus une fois par jour (`.purge`), suppression des
   variantes non utilisées depuis 60 jours (`DefaultMaxAge`) puis des plus anciennes au-delà de 4 Gio (`DefaultMaxBytes`),
@@ -1336,7 +1376,7 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   (`apiWriteError`, pour tous les enregistrements).
 - *API annexes* : `GET /api/images` (niveau supérieur de `images/` seulement, fichiers ordinaires, lu par `os.Root`),
   `POST /api/topo/upload` (`kind` = cover | panorama ; même `readImageUpload`, plafonds et réservation de nom que les
-  photos de secteur ; le YAML n'est pas touché), `GET /media/…?w=N` (vignette via le cache d'images),
+  photos de secteur ; le YAML n'est pas touché), `GET /media/…?w=N` (réduction via le cache d'images, N ≤ 4096 ; l'éditeur n'affiche jamais un original : `mediaAt` de `common.js`, paliers 320 à 4096 px d'après la taille à l'écran, densité comptée jusqu'à 2 ; la photo d'un secteur monte de palier au zoom, et sur un appareil lent les tracés ne sont redessinés qu'une fois le zoom posé : `scheduleZoomSvg`),
   `GET /api/topo/grading-impact?grading=` (essai à blanc), `GET /api/license?l=` (`model.LicenseURL`, source unique du PDF,
   du site et de l'éditeur), `POST /api/markdown`.
 - *Aperçu Markdown* : `site.MarkdownTree` analyse avec **le même goldmark et la même politique de liens** que le site, puis

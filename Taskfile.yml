@@ -130,8 +130,9 @@ tasks:
     cmds:
       # outils figés par tools/js/package-lock.json, installés sans scripts d'installation
       - test -d tools/js/node_modules || npm ci --prefix tools/js --ignore-scripts --no-audit --no-fund
-      - tools/js/node_modules/.bin/eslint -c tools/js/eslint.config.mjs
-      - tools/js/node_modules/.bin/tsc -p tools/js/jsconfig.json
+      # par node, pas par node_modules/.bin : leurs scripts commencent par #!/usr/bin/env (absent sous Termux)
+      - node tools/js/node_modules/eslint/bin/eslint.js -c tools/js/eslint.config.mjs
+      - node tools/js/node_modules/typescript/bin/tsc -p tools/js/jsconfig.json
 
   test:
     desc: Tests unitaires
@@ -353,6 +354,16 @@ tasks:
       PKG_VERSION: '{{.VERSION | default "v0.0.0-dev"}}'
     cmds:
       - scripts/package-arch.sh {{.PKG_VERSION | shellQuote}} {{.DIST}}
+
+  android:build:
+    desc: "APK de l'application Android, construit sur l'appareil (Termux arm64, sans Gradle) -> android/dist/"
+    cmds:
+      - bash android/build-local.sh
+
+  android:install:
+    desc: "Construit l'APK Android et ouvre l'installateur d'Android (Termux)"
+    cmds:
+      - bash android/build-local.sh --install
 
   desktop:check:
     desc: "Vet, tests et vulnérabilités de l'application de bureau"

@@ -3,10 +3,11 @@ package imgproc
 import (
 	"context"
 	"errors"
-	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Job : une image source et les largeurs à en tirer (même appel que Variants).
@@ -21,10 +22,11 @@ type Job struct {
 // que le processeur ne gagne.
 const MaxWorkers = 8
 
-// Workers : nombre de tâches parallèles de Warm (n ≤ 0 : min(CPU, MaxWorkers)).
+// Workers : nombre de tâches parallèles de Warm (n ≤ 0 : $TOPO_IMG_WORKERS,
+// sinon le nombre de processeurs ; au plus MaxWorkers).
 func Workers(n int) int {
 	if n <= 0 {
-		n = runtime.NumCPU()
+		n = defaultWorkers()
 	}
 	return max(1, min(n, MaxWorkers))
 }
@@ -130,9 +132,10 @@ func (f *flights) do(key string, fn func() error) error {
 }
 
 // BudgetBytes borne la mémoire estimée des redimensionnements simultanés
-// (bitmap décodé + tampon du noyau + image réduite). Un calcul plus gros que le
-// budget s'exécute seul. Les photos de 12 Mpx coûtent de l'ordre de 300 Mo
-// chacune : le budget tient donc environ 4 photos en parallèle.
+// (bitmap décodé + images réduites). Un calcul plus gros que le budget
+// s'exécute seul. Une photo de 12 Mpx coûte de l'ordre de 60 Mo (estimation
+// haute) : le plafond n'est atteint que par de très grandes images. C'est un
+// plafond : le budget réel suit la mémoire disponible (voir budgetFor).
 const BudgetBytes = 1280 << 20
 
 type budget struct {
@@ -148,7 +151,7 @@ func newBudget(limit int64) *budget {
 	return b
 }
 
-var memBudget = newBudget(BudgetBytes)
+var memBudget = newMemBudget()
 
 // acquire attend qu'il reste n octets de budget (ou que plus rien ne tourne) ;
 // la fonction renvoyée les rend.
@@ -162,18 +165,60 @@ func (b *budget) acquire(n int64) func() {
 	return func() {
 		b.mu.Lock()
 		b.used -= n
+		idle := b.used == 0
 		b.mu.Unlock()
 		b.cond.Broadcast()
+		if idle {
+			releaseSoon()
+		}
 	}
 }
 
-// estimateCost estime la mémoire d'un calcul : source décodée (4 o/pixel, au
-// plus), tampon intermédiaire du noyau (32 o × largeur cible × hauteur source) et
-// plus grande image réduite.
-func estimateCost(info srcInfo, order []*step) int64 {
-	cost := int64(info.W) * int64(info.H) * 4
-	if len(order) > 0 && order[0].tw < info.W {
-		cost += int64(order[0].tw)*int64(info.H)*32 + int64(order[0].tw)*int64(order[0].th)*4
+// releaseDelay : délai après le dernier calcul d'image avant de rendre la
+// mémoire au système.
+const releaseDelay = 2 * time.Second
+
+var releaseTimer = struct {
+	sync.Mutex
+	t *time.Timer
+}{}
+
+// releaseSoon rend au système, peu après la fin des calculs, la mémoire des
+// images décodées. Sans cela, le runtime la garde jusqu'au prochain GC, qui
+// peut attendre deux minutes quand topo serve ne fait plus rien : sur un
+// téléphone, autant de mémoire prise au navigateur qui affiche l'éditeur.
+// Un nouveau calcul repousse l'échéance (une seule libération par rafale).
+func releaseSoon() {
+	releaseTimer.Lock()
+	defer releaseTimer.Unlock()
+	if releaseTimer.t == nil {
+		releaseTimer.t = time.AfterFunc(releaseDelay, func() {
+			if memBudget.busy() {
+				return // un calcul a repris : il rappellera releaseSoon en finissant
+			}
+			debug.FreeOSMemory()
+		})
+		return
+	}
+	releaseTimer.t.Reset(releaseDelay)
+}
+
+func (b *budget) busy() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.used > 0
+}
+
+// estimateCost estime la mémoire d'un calcul : décodage de la source
+// (decodeBytesPerPixel) et les deux plus grandes images réduites (la cascade
+// tient la précédente pendant qu'elle calcule la suivante). Le
+// redimensionnement en flux (resample.go) n'ajoute que quelques lignes.
+func estimateCost(src string, info srcInfo, order []*step) int64 {
+	cost := int64(info.W) * int64(info.H) * decodeBytesPerPixel(src)
+	for _, s := range order[:min(len(order), 2)] {
+		if s.tw < info.W {
+			cost += int64(s.tw) * int64(s.th) * 4
+		}
 	}
 	return cost
 }

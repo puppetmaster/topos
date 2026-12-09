@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -456,10 +457,11 @@ func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, r
 }
 
 // limitMemory : la parallélisation des images garde de gros tampons ; le GC doit
-// serrer avant de gonfler (sauf si l'utilisateur a fixé GOMEMLIMIT).
+// serrer avant de gonfler (sauf si l'utilisateur a fixé GOMEMLIMIT). La limite
+// suit la mémoire de la machine (2 Go au plus).
 func limitMemory() {
 	if os.Getenv("GOMEMLIMIT") == "" {
-		debug.SetMemoryLimit(2 << 30)
+		debug.SetMemoryLimit(imgproc.MemoryLimit())
 	}
 }
 
@@ -471,6 +473,9 @@ func cmdServe(args []string) error {
 	allowExt := fs.Bool("allow-external-theme", false, "autorise un thème situé hors du dossier du topo (thème de confiance seulement)")
 	allowHost := fs.String("allow-host", "", "noms d'hôte supplémentaires acceptés dans l'en-tête Host (séparés par des virgules)")
 	typstTimeout := fs.Duration("typst-timeout", 0, "durée maximale de typst (défaut : TOPO_TYPST_TIMEOUT ou 5m)")
+	// --app : lancé par l'application Android (android/) : jeton exigé même sur 127.0.0.1 (les autres applications
+	// du téléphone peuvent joindre ce port) et ligne « TOPO_READY <adresse> » que l'application lit pour ouvrir l'éditeur.
+	app := fs.Bool("app", false, "mode application (Android) : jeton exigé, ligne TOPO_READY sur la sortie standard")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
@@ -484,13 +489,19 @@ func cmdServe(args []string) error {
 			hosts = append(hosts, h)
 		}
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	// SIGTERM : arrêt demandé par Android (ou un gestionnaire de services) ; arrêt propre comme Ctrl+C
+	// (dernière version automatique de l'historique comprise)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return editor.Serve(ctx, editor.Options{
 		Dir: dirArg(pos), Addr: *addr, PDF: *doPDF, BuildQuiet: 5 * time.Second, Version: version,
-		AllowExternalTheme: *allowExt, AllowedHosts: hosts, TypstTimeout: *typstTimeout,
+		AllowExternalTheme: *allowExt, AllowedHosts: hosts, TypstTimeout: *typstTimeout, RequireToken: *app,
 		Logf: func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) },
 		Ready: func(editorAddr, previewAddr, token string) {
+			if *app {
+				fmt.Printf("TOPO_READY http://%s%s?token=%s\n", editorAddr, editor.EditPath(dirArg(pos)), token)
+				return
+			}
 			// 0.0.0.0 / [::] : adresse d'écoute, pas une adresse à ouvrir (et refusée par le contrôle de Host)
 			fix := strings.NewReplacer("0.0.0.0:", "localhost:", "[::]:", "localhost:").Replace
 			q := ""

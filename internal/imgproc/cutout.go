@@ -101,7 +101,7 @@ func (c *Cache) computeCutout(root *os.Root, src string, info srcInfo, steps []*
 	order := slices.Clone(steps)
 	slices.SortStableFunc(order, func(a, b *step) int { return b.tw - a.tw })
 	// source décodée + masque + image détourée (RGBA) + variantes
-	release := memBudget.acquire(estimateCost(info, order) + int64(info.W)*int64(info.H)*5)
+	release := memBudget.acquire(estimateCost(src, info, order) + int64(info.W)*int64(info.H)*5)
 	defer release()
 	f, err := os.Open(src)
 	if err != nil {

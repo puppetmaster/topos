@@ -21,6 +21,22 @@ function h(tag, attrs, ...kids) {
   for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(c));
   return el;
 }
+// Images de l'éditeur à la taille utile, jamais en pleine résolution : une photo de 17 Mpx décodée occupe 70 Mo
+// dans le navigateur, de quoi faire saccader ou tuer l'onglet d'un téléphone. /media/…?w=N sert une réduction du
+// cache d'images du serveur ; les largeurs vont par paliers fixes pour que ce cache serve à tous les écrans.
+// cssW : largeur affichée en pixels CSS ; la densité de l'écran est comptée jusqu'à 2 (au-delà, l'œil ne voit
+// pas la différence et la mémoire double encore). natW : largeur de l'original quand on la connaît.
+const MEDIA_TIERS = [320, 640, 1024, 2048, 4096];
+const mediaTier = cssW => {
+  const need = cssW * Math.min(window.devicePixelRatio || 1, 2);
+  return MEDIA_TIERS.find(t => t >= need) || MEDIA_TIERS[MEDIA_TIERS.length - 1];
+};
+function mediaAt(u, cssW, natW) {
+  if (!u || !u.startsWith('/media/') || u.includes('?')) return u;
+  const t = mediaTier(cssW);
+  return natW && natW <= t ? u : u + '?w=' + t;
+}
+
 // Élément SVG construit par attributs et textContent : aucune donnée n'est jamais
 // interprétée comme du balisage (pas d'innerHTML).
 function sv(tag, attrs, ...kids) {
@@ -422,7 +438,7 @@ const HELP_ESSENTIAL_PAGE = [
 const HELP_SECTOR = [
   ['Outils', [
     ['S · T · R · D', 'outil Sélection (par défaut) · Tracer · Relais · Annoter ; la photo ne reçoit un point que dans l\'outil Tracer'],
-    ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable)'],
+    ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable) ; les numéros, noms et cotations des autres voies ne détournent pas le tracé (Alt / Ctrl + clic, la liste ou ◀ ▶ en plein écran : changer de voie)'],
     ['Prolonger depuis le pied / le sommet', 'sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton de la barre de la voie passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : choisir « Aucun » dans Départ commun'],
     ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
     ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : ⋯ de la barre de la voie)'],
@@ -471,6 +487,11 @@ const HELP_SECTOR = [
     ['Molette', 'zoom autour du curseur'],
     ['glisser sur la photo · Maj + molette', 'déplacer la photo (aussi Espace + glisser, bouton du milieu)'],
     ['F · + · −', 'ajuster · zoomer · dézoomer'],
+    ['E', 'plein écran : la photo et ses outils seuls (stylet : il édite, les doigts déplacent et zooment)'],
+    ['Stylet · Tracer', 'glisser le stylet trace la voie à main levée (simplifiée en points au lever) ; un toucher pose un point'],
+    ['Multi (écran tactile)', 'outil Sélection : bouton Multi enfoncé, toucher un nœud l\'ajoute à la sélection ou l\'en retire, glisser sur la photo encadre plusieurs nœuds ; relâcher Multi pour déplacer le groupe'],
+    ['Cotation (écran tactile)', 'sous le champ, des pastilles composent la cotation dans l\'échelle du topo (chiffre, lettre, signe) et rappellent celles du secteur'],
+    ['Retour (application Android)', 'ferme d\'abord ce qui est ouvert (menu, boîte, panneau Infos), puis termine l\'outil, désélectionne et quitte le plein écran ; ensuite seulement, la page précédente'],
     ['H', 'masquer / afficher tous les tracés, pastilles et cotations (comparer avec la photo ; non enregistré)'],
   ]],
   ['Référence (onglet « Référence »)', [
@@ -592,3 +613,21 @@ const nameOf = (slug, list) => ((list || []).find(x => x.slug === slug) || { nam
 // Sens interdit (disque rouge, barre blanche : dessiné en CSS) qui marque une voie, un secteur ou un site concerné
 // par une interdiction ou un avertissement ; le texte alternatif porte le sens, pas la couleur seule.
 const warnSign = (label) => h('span', { class: 'wsign', role: 'img', 'aria-label': label || 'Interdiction ou avertissement', title: label || 'Interdiction ou avertissement' });
+
+// ----- bouton Retour (application Android) -----
+// L'éditeur ne met pas ses états internes (menu, boîte de dialogue, panneau, plein écran, voie choisie) dans
+// l'historique du navigateur : sans ce relais, Retour quitterait la page. L'application (android/) appelle
+// topoBack() avant de reculer : true = Retour a servi ici (fermer, sortir, désélectionner), false = rien à
+// défaire, l'application recule d'une page. Une page peut ajouter ses propres étapes par backHook (éditeur de
+// secteur : voir sector-view.js), appelée quand aucun menu ni aucune boîte de dialogue n'est ouvert.
+/** @type {(() => boolean) | null} */
+let backHook = null;
+function topoBack() {
+  const a = document.activeElement;
+  if (openMenu || $('.modal') || $('.menu')) {
+    // la fenêtre du dessus gère Échap (menu, dialogue, aide, historique, publication…)
+    (a && a !== document.body ? a : document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    return true;
+  }
+  return !!(backHook && backHook());
+}

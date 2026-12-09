@@ -72,7 +72,7 @@ function renderIllPanel() {
   const items = S.illustrations.map((il, i) => h('div', { class: 'item', 'data-ill': i, 'data-iid': il.iid },
     h('div', { class: 'itemhead' },
       n > 1 ? sortHandle('l\'illustration ' + (i + 1), 'y') : null,
-      h('div', { class: 'thumbbtn static' }, h('img', { src: il.url, alt: '' })),
+      h('div', { class: 'thumbbtn static' }, h('img', { src: mediaAt(il.url, 64, il.w), alt: '', decoding: 'async' })),
       h('div', { class: 'iteminfo' }, h('strong', null, `Illustration ${i + 1}`), h('span', { class: 'muted' }, il.w ? `${il.w}×${il.h}` : '')),
       h('div', { class: 'itemtools' },
         h('button', { class: 'btn sm icon f-ill-up', title: 'Monter', 'aria-label': 'Monter l\'illustration ' + (i + 1), disabled: i === 0, onclick: () => moveIll(i, -1) }, '↑'),
@@ -240,7 +240,17 @@ function renderAll() {
 }
 
 // une phrase d'aide, une seule ligne, selon l'outil
+// bouton Multi : offert dans l'outil Sélection sur une voie tracée de cette photo ; relâché dès qu'il ne sert plus
+function syncMulti() {
+  const on = S.mode === 'select' && !!selectableRoute();
+  if (!on) S.multi = false;
+  el.multiBtn.hidden = !on;
+  el.multiBtn.setAttribute('aria-pressed', String(!!S.multi));
+  el.stage.classList.toggle('multi', !!S.multi);
+}
+
 function updateHint() {
+  syncMulti();
   const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
   el.toolbar.classList.toggle('mode', !!(S.align || S.calib));
   let t, long = '';

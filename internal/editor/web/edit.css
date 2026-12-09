@@ -168,9 +168,10 @@ a.card:focus-visible { outline-offset: -2px; }
 #stage.idle { cursor: default; }
 #stage.aligning { cursor: move; }
 #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#stage.zooming #world { will-change: transform; } /* geste de zoom sur appareil lent : couche composée (scheduleZoomSvg) */
 #world img { display: block; width: 100%; height: 100%; -webkit-user-drag: none; pointer-events: auto; }
 #world img.ref { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 50% 50%; pointer-events: none; }
-#ov { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#ov, #free { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 #ov .hit { pointer-events: stroke; cursor: pointer; fill: none; stroke: transparent; }
 #ov .pt, #ov .badge, #ov .hd { pointer-events: all; }
 #ov .pt { cursor: move; }
@@ -1350,3 +1351,42 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .docprev .pagefig.fig-right:is(.fig-small, .fig-medium) { float: right; margin: .3rem 0 .6rem 1rem; }
 .docprev .pagefig:is(.fig-small, .fig-medium) img { width: 100%; }
 .docprev::after { content: ""; display: block; clear: both; }
+
+/* ---------- éditeur de secteur en plein écran (setFullscreen, sector-view.js) ---------- */
+/* la photo et ses outils seuls ; la barre du bas reçoit le choix de la voie et Annuler / Rétablir */
+.fsgrp { display: none; align-items: center; gap: var(--s1); }
+.fsgrp select { min-height: var(--ctl-h-sm); max-width: 14rem; padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); color: var(--fg); }
+.fsgrp .btn { min-width: var(--ctl-h-sm); font-size: 16px; }
+.stagebar .fsbtn { margin-left: auto; }
+.stagebar .penbtn[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.editor.sfs { position: fixed; inset: 0; z-index: 40; height: 100vh; height: 100dvh; background: var(--bg); grid-template-rows: auto minmax(0, 1fr); } /* en-tête masqué : bandeau puis photo */
+.editor.sfs > .appbar, .editor.sfs .guide, .editor.sfs .side, .editor.sfs .sidegrip { display: none; }
+.editor.sfs .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.editor.sfs .fsgrp { display: inline-flex; }
+/* stylet et doigt : cibles des barres assez grandes pour être touchées sans viser */
+@media (pointer: coarse) { .editor.sfs .stagebar .btn, .editor.sfs .toolbar .btn { min-height: 2.5rem; } .editor.sfs .fsgrp select { min-height: 2.5rem; } }
+/* plein écran + Infos : le panneau des voies par-dessus la photo, à droite (tablette) ou en bas (téléphone) */
+.editor.sfs .main { position: relative; }
+.editor.sfs.sfs-side .side { display: flex; position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; width: min(420px, 92vw); border-left: 1px solid var(--border); box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
+@media (max-width: 900px) {
+  .editor.sfs.sfs-side .side { left: 0; top: auto; width: auto; height: 55%; border-left: 0; border-top: 1px solid var(--border); box-shadow: 0 -8px 28px rgb(0 0 0 / .35); }
+}
+.editor.sfs .fsgrp .ib[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+/* la barre du bas (Infos, Quitter) reste au-dessus du panneau : on peut toujours le refermer */
+.editor.sfs.sfs-side .stagebar { position: relative; z-index: 7; }
+.editor.sfs.sfs-side .side { padding-bottom: 3.2rem; }
+@media (pointer: coarse) { .editor.sfs.sfs-side .side { padding-bottom: 3.8rem; } }
+
+/* pavé de cotation (sector-list.js, gradePad) : écran tactile seulement ; au clavier, la saisie directe va plus vite */
+.gradepad { display: none; }
+@media (pointer: coarse) {
+  .gradepad { display: flex; flex-direction: column; gap: var(--s1); margin-top: var(--s2); }
+  .gradepad .grow { display: flex; flex-wrap: wrap; gap: var(--s1); align-items: center; }
+  .gradepad .gchip { min-width: 2.75rem; min-height: 2.5rem; padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); color: inherit; font: inherit; font-weight: 600; }
+  .gradepad .gchip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .gradepad .recent .note { margin: 0 var(--s1) 0 0; }
+}
+/* bouton Multi (sélection multiple sans clavier) : écran tactile seulement, Ctrl suffit à la souris */
+@media not (pointer: coarse) { .multibtn { display: none; } }
+.multibtn[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
+#stage.multi { cursor: crosshair; }

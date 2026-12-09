@@ -95,6 +95,8 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
   passer ; les scripts de l'éditeur partagent une portée globale : ESLint relève leurs déclarations de premier niveau
   (`tools/js/eslint.config.mjs`), TypeScript les vérifie ensemble (`tools/js/jsconfig.json`, déclarations dans `tools/types/`). Le site
   publié garde le style ES5 (`var`).
+  Sous Termux (Android), ESLint tourne mais pas TypeScript (pas de binaire natif pour Android) : `task js` s'arrête après
+  ESLint ; `node --check` sur chaque fichier de `internal/editor/web/` vérifie au moins la syntaxe.
 - **Rendus** : un calcul partagé entre PDF, site et éditeur vit une seule fois en Go (`internal/render`,
   `internal/geom`) ; l'éditeur le demande au serveur plutôt que de le refaire.
 

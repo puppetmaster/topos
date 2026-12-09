@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/puppetmaster/topos/internal/belay"
@@ -112,7 +113,11 @@ type Server struct {
 	dirty   map[string]bool // vues à reconstruire (page web, PDF)
 	urgent  map[string]bool // parmi elles, celles à reconstruire sans attendre le calme
 	// lastSoft : dernier changement de fichier signalé (voir markDirtySoft)
-	lastSoft  time.Time
+	lastSoft time.Time
+	// lastReq : dernière requête reçue (UnixNano) ; wake : réveille la surveillance des fichiers ralentie
+	// (voir watch). Sans page ouverte, inutile de relire le dossier deux fois par seconde.
+	lastReq   atomic.Int64
+	wake      chan struct{}
 	trigger   chan struct{}
 	done      chan struct{}
 	closeOnce sync.Once
@@ -255,6 +260,7 @@ func New(opts Options) (*Server, error) {
 		dirty:      map[string]bool{},
 		urgent:     map[string]bool{},
 		trigger:    make(chan struct{}, 1),
+		wake:       make(chan struct{}, 1),
 		done:       make(chan struct{}),
 		pres:       newPresence(),
 		subs:       map[chan string]struct{}{},
@@ -602,7 +608,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /media/site/{site}/{path...}", s.handleMediaSite)
 	mux.HandleFunc("GET /media/topo/{topo}/{path...}", s.handleMediaTopo)
 	mux.HandleFunc("GET /media/{path...}", s.handleMedia)
-	return s.guard(m, s.allowedHosts, s.editorPort, false)
+	return s.active(s.guard(m, s.allowedHosts, s.editorPort, false))
 }
 
 // PreviewHandler renvoie le routeur de l'aperçu : les pages web des topos (avec le
@@ -643,7 +649,7 @@ func (s *Server) PreviewHandler() http.Handler {
 		mux.HandleFunc("GET /{topo}/topo.pdf", s.handlePDF)
 	}
 	mux.HandleFunc("GET /", s.handleSite)
-	return s.guard(m, s.previewHosts, s.previewPort, true)
+	return s.active(s.guard(m, s.previewHosts, s.previewPort, true))
 }
 
 // handleBelaySprite sert les symboles de relais (internal/belay), les mêmes que
