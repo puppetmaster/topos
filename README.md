@@ -63,7 +63,8 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   Le JavaScript d'un thème tourne sur l'origine des pages web et ne peut donc pas appeler l'éditeur.
 - **Pages web** : celle de chaque topo est servie sous `/<topo>/` (à la racine pour un topo autonome ; la racine d'une
   bibliothèque liste ses topos). Elle est **générée à la demande** (au premier affichage), puis reconstruite et rechargée
-  toute seule quand un fichier qui la concerne change (surveillance toutes les 500 ms, `build/` ignoré). Modifier un site
+  toute seule quand un fichier qui la concerne change (surveillance toutes les 500 ms tant que l'éditeur sert des pages,
+  toutes les 5 s au repos et réveillée à la première requête ; `build/` ignoré). Modifier un site
   partagé ne reconstruit que les topos qui l'utilisent et dont la page web a déjà été ouverte : jamais tous les topos à
   chaque frappe. Le lien « ✎ Éditer » de la page web ouvre ce qu'elle montre (topo, site ou secteur).
 - **Navigation** : en tête, la marque **Topo** (retour à l'accueil) et deux entrées, **Topos** et **Sites** ; sous
@@ -346,6 +347,30 @@ un clic simple sur un nœud non sélectionné le sélectionne seul ; `Échap` vi
 - `B` : si tous les nœuds sélectionnés (sauf le dernier point, toujours relais) sont déjà des relais, on les retire ; sinon
   ils deviennent tous des relais. `Maj`+`B` : tous les relais sélectionnés prennent le type qui suit celui du premier.
 - Les poignées ne s'affichent que pour un seul nœud sélectionné.
+
+Sur écran tactile, sans clavier : le bouton **Multi** de la barre de la photo (outil Sélection, voie tracée) fait office de
+`Ctrl` tant qu'il est enfoncé : toucher un nœud l'ajoute ou le retire, glisser sur la photo encadre des nœuds qui
+s'ajoutent à la sélection, et un toucher à côté ne la vide pas. Relâcher Multi pour glisser le groupe.
+
+### Plein écran, écran tactile et stylet
+
+- **Plein écran** (`E` ou le bouton de la barre de la photo) : la photo occupe tout l'écran, avec une barre pour changer
+  de voie (liste, ◀ ▶ ; flèches ← → au clavier), annuler / rétablir et **Infos**, qui ouvre la fiche de la voie
+  par-dessus la photo (à droite, ou en bas sur un écran étroit). `Échap` ou le bouton le quitte.
+- **Stylet** : le premier contact du stylet le fait reconnaître ; dès lors la paume est ignorée et **le doigt déplace
+  et zoome** la photo sans rien modifier (le bouton à main, dans la barre, rend au doigt l'édition). La gomme retire un
+  point, le bouton latéral fait un clic droit.
+- **Tracé à main levée** : outil Tracer, glisser le stylet dessine la voie d'un trait ; au lever, le trait est simplifié
+  en points ordinaires (tolérance de quelques pixels à l'écran), lissés et modifiables comme ceux posés au clic. Sans voie
+  choisie, le trait crée la voie ; sinon il prolonge son sommet. Le premier point s'accroche à l'aimant. Un simple
+  toucher du stylet pose un point.
+- En traçant, toucher le numéro, le nom ou la cotation d'**une autre voie** ne change pas de voie : le toucher compte
+  comme sur la photo (changer de voie : `Alt` / `Ctrl` + clic, la liste ou ◀ ▶).
+- **Pavé de cotation** (écran tactile) : sous le champ Cotation, des pastilles composent la cotation dans l'échelle du
+  topo (chiffre, puis lettre et signe ; française, Font, UIAA ou YDS) et rappellent les cotations déjà utilisées dans le
+  secteur. Le champ reste modifiable au clavier, avec la même vérification.
+- Application Android : **Retour** défait d'abord ce qui est ouvert, une étape à la fois (menu ou boîte de dialogue,
+  panneau d'outil, Infos, tracé en cours, nœuds, voie, plein écran), puis revient à la page précédente.
 
 ### Voies qui partagent des points
 

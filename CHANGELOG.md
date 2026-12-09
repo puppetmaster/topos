@@ -9,6 +9,42 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Application **Android** (`android/`, téléphones et tablettes arm64, Android 11 ou plus) : l'éditeur et Typst
+  embarqués dans un APK, sans Termux. Le dossier des topos est choisi dans la mémoire du téléphone (un dossier vide
+  devient une bibliothèque) ; photos par le sélecteur d'Android, PDF enregistrés dans Téléchargements. APK construit
+  sur la tablette sous Termux (`task android:install`, sans Gradle) ou par le workflow `android-release`.
+- `topo serve --app` (utilisé par l'application) : jeton exigé même sur 127.0.0.1, ligne `TOPO_READY <adresse>`.
+  `topo serve` s'arrête aussi proprement sur SIGTERM (dernière version de l'historique comprise).
+- Éditeur de secteur, **plein écran** (`E` ou bouton) : la photo seule, une barre pour changer de voie (◀ ▶),
+  annuler / rétablir, et un panneau **Infos** par-dessus la photo pour remplir la fiche de la voie.
+- **Stylet** : la paume est ignorée ; dès qu'un stylet est vu, le doigt déplace et zoome la photo ; gomme = retirer
+  un point, bouton latéral = clic droit. Outil Tracer : **glisser le stylet trace la voie à main levée**, simplifiée
+  en points ordinaires au lever.
+- Écran tactile : bouton **Multi** (sélection de plusieurs nœuds sans `Ctrl` : toucher ajoute ou retire, glisser
+  encadre) et **pavé de cotation** sous le champ (chiffre, lettre, signe dans l'échelle du topo, cotations déjà
+  utilisées dans le secteur).
+- Application Android : **Retour** ferme d'abord ce qui est ouvert (menu, boîte, panneau, outil, sélection, plein
+  écran) avant de quitter la page.
+
+### Modifié
+- Mémoire des images adaptée à la machine : budget au quart de la mémoire disponible, redimensionnement en flux
+  (identique au bit près, 2 à 3 fois moins de mémoire), mémoire rendue au système après les calculs. Un téléphone
+  ouvre les plus gros secteurs sans que Termux soit tué. `TOPO_IMG_WORKERS` et `TOPO_IMG_BUDGET_MB` forcent les valeurs.
+- Éditeur : photos jamais servies en pleine résolution (paliers de 320 à 4096 px, la photo du secteur monte de
+  palier au zoom) ; zoom fluide sur appareil lent (tracés redessinés une fois le geste posé).
+- Éditeur : la surveillance des fichiers ralentit au repos (toutes les 5 s au lieu de 500 ms quand aucune page ne
+  sert l'éditeur, réveillée à la première requête) ; une page de secteur ouverte ne relit plus le secteur entier
+  toutes les 4 s (réponse vide s'il n'a pas changé) et la vérification du topo n'est plus refaite à chaque lecture
+  (lecture d'un secteur : de 20 à 45 ms à 3 ms sur un topo de 180 voies). Tracé au stylet et survol de l'outil
+  Tracer sans redessiner toutes les voies.
+
+### Corrigé
+- Outil Tracer : toucher le numéro, le nom ou la cotation d'une autre voie en traçant ne change plus de voie par
+  accident (`Alt` / `Ctrl` + clic, la liste ou ◀ ▶ pour changer).
+- Android (Termux) : l'écriture d'un fichier tuait `topo` (appel système `fchmodat2` interdit) ; plein écran du
+  secteur : la photo ne s'affichait pas (page noire).
+
 ## [0.9.1] - 2026-12-03
 
 ### Ajouté

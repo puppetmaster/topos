@@ -20,8 +20,13 @@ Sur le téléphone : ouvrir l'APK, accepter l'installation d'applications de cet
    git dans Termux, partage).
 2. Choisir le **dossier des topos** (par exemple `Documents/topos`) : un topo, une bibliothèque, ou un
    dossier vide, qui devient une bibliothèque.
-3. **Retour** (en haut de la navigation) : changer de dossier ou quitter. Quitter arrête l'éditeur proprement
-   (dernière version automatique de l'historique comprise).
+3. **Retour** défait d'abord ce qui est ouvert dans l'éditeur, une étape à la fois (menu, boîte de dialogue,
+   panneau Infos, tracé en cours, sélection, plein écran), puis revient à la page précédente. Tout en haut de la
+   navigation : changer de dossier ou quitter. Quitter arrête l'éditeur proprement (dernière version automatique
+   de l'historique comprise).
+4. Sur une tablette avec stylet, ouvrir un secteur en **plein écran** (bouton ou `E`) : le doigt déplace et zoome
+   la photo, le stylet trace (à main levée dans l'outil Tracer). Voir « Plein écran, écran tactile et stylet »
+   dans le [README](../README.md) principal.
 
 Les PDF et autres fichiers téléchargés depuis l'éditeur sont enregistrés dans **Téléchargements**.
 
@@ -34,6 +39,11 @@ Les PDF et autres fichiers téléchargés depuis l'éditeur sont enregistrés da
   exigé** (les autres applications du téléphone peuvent joindre 127.0.0.1), et ligne `TOPO_READY <adresse>`
   que l'activité lit pour ouvrir l'éditeur. Arrêt : SIGTERM.
 - Le cache des images est dans le cache de l'application (`TOPO_CACHE_DIR`), qu'Android peut vider.
+- En arrière-plan, la page est figée (`WebView.onPause`, minuteries arrêtées 2 s après, le temps de l'enregistrement
+  de sortie) ; sans requête, le serveur ralentit sa surveillance du dossier (toutes les 5 s au lieu de 500 ms) : sur
+  le stockage partagé, chaque passe coûte un `stat` par fichier à travers FUSE.
+- **Retour** appelle d'abord `topoBack()` dans la page (voir `internal/editor/web/common.js`) ; seulement si elle
+  n'a rien à défaire, l'activité recule ou propose de changer de dossier.
 
 ## Construire sur la tablette (Termux, arm64)
 
