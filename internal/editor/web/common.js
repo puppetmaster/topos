@@ -620,6 +620,7 @@ const warnSign = (label) => h('span', { class: 'wsign', role: 'img', 'aria-label
 // topoBack() avant de reculer : true = Retour a servi ici (fermer, sortir, désélectionner), false = rien à
 // défaire, l'application recule d'une page. Une page peut ajouter ses propres étapes par backHook (éditeur de
 // secteur : voir sector-view.js), appelée quand aucun menu ni aucune boîte de dialogue n'est ouvert.
+/** @type {(() => boolean) | null} */
 let backHook = null;
 function topoBack() {
   const a = document.activeElement;

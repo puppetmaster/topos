@@ -682,6 +682,28 @@ types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` :
   `.selrect`), au relâchement remplace la sélection (Maj : ajoute) ; Ctrl+clic sans glisser : vide ou, sur le tracé d'une autre
   voie, la sélectionne (comme Alt+clic). Le pan, Maj+clic, Alt+clic, la poignée, la pastille, la cotation et le nom gardent
   leur priorité et leur rôle. `contextmenu` ignore Ctrl+clic (macOS).
+- **Tactile et stylet** (`sector-pointer.js`) : `penFilter` (écouteur en capture, avant les autres) ignore les contacts
+  pendant qu'un stylet est proche (paume) ; une fois un stylet vu, `fingerPans` réserve le doigt au déplacement et au
+  zoom (`S.fingerEdit`, bouton à main, le rend à l'édition). Bouton **Multi** (`S.multi`, `syncMulti` depuis
+  `updateHint`, offert seulement dans Sélection sur une voie tracée de la photo, relâché sinon) : `down.ctrl` et
+  `down.add` vrais sans clavier ; un toucher à côté d'un nœud ne vide pas la sélection. Outil Tracer, voie choisie : les
+  étiquettes (`data-badge`, `data-ntag`, `data-gtag`) des autres voies sont ignorées au `pointerdown` sauf Alt / Ctrl.
+- **Tracé à main levée** (`sector-tools.js`, `free*`) : stylet, outil Tracer ; une `polyline` dans `#free` créée au
+  `pointerdown`, à laquelle chaque image (`requestAnimationFrame`) ajoute les seuls nouveaux points
+  (`SVGPointList.appendItem`, coût constant) ; échantillons espacés d'au moins `FREE_STEP` px d'écran (événements
+  regroupés `getCoalescedEvents`, une mesure de `#world` par événement) ; au lever, Douglas-Peucker (`simplifyPts`,
+  `FREE_TOL` px d'écran) puis `insertPoint` : des points ordinaires, une entrée d'historique.
+- **Survol de Tracer** (`provMove`, `sector-render.js`) : quand seul le pointeur bouge, seuls les deux traits du trait
+  provisoire (`line.prov`) suivent ; `data-key` (`provKey` : voie, bout, pied verrouillé, nombre de points, point
+  d'attache, zoom, couleur) dit si le reste du dessin est encore juste, sinon rendu complet (`scheduleSvg`).
+- **Plein écran** (`sector-view.js`) : `S.fs`, classe `.sfs` sur `.editor`, Fullscreen API sur `documentElement` (les
+  boîtes de dialogue et messages restent visibles) ; `S.fsSide` / `.sfs-side` : la fiche par-dessus la photo.
+  `fsChanged` laisse 1,5 s au `ResizeObserver` pour réajuster la photo après le changement de taille.
+- **Retour d'Android** (`topoBack`, `common.js`) : l'application l'appelle avant de reculer. Menu ou `.modal` ouverts :
+  un `Échap` simulé (leurs écouteurs sont sur `document`) ; sinon `backHook` de la page (éditeur de secteur :
+  outil, Infos, étalonnage, tracé, nœuds, voie, plein écran). `false` : rien à défaire, l'application recule.
+- **Pavé de cotation** (`gradePad`, `sector-list.js`, visible si `pointer: coarse`) : `GRADE_PADS` par échelle
+  (`topo.grading`) ; il écrit dans le champ et déclenche `input`, donc même validation et même enregistrement.
 - **Glisser** (`startPtDrag`, `dragPoints`) : un seul nœud : sous le pointeur, borné, aimant ; groupe : décalage commun (arrondi à
   4 décimales une seule fois, donc groupe non déformé) borné pour que tous restent dans la photo. Les nœuds confondus des autres
   voies de la photo (`otherPoints`, clé = position texte) sont déplacés à la même position si `S.moveTogether` et pas Alt ; un
@@ -886,6 +908,14 @@ la falaise, partagée ; *secteur* ; *page web* = le site Internet généré d'un
   seul `buildLoop`, regroupement 150 ms). Message SSE `reload:<topo>` (le script de la page filtre sur sa clé).
   `reloadScriptFor` fabrique le lien « ✎ Éditer » : `/edit/topo/<t>`, `/edit/site/<s>?topo=<t>`, `/edit/site/<s>/<secteur>?topo=<t>`
   (pour un topo à un seul site, le script embarque son identifiant : `/secteurs/<x>.html` n'indique pas le site).
+- **Coût au repos** (téléphone, stockage partagé d'Android : un `stat` y passe par FUSE, 18 ms la passe de 130 fichiers
+  contre 1 ms sur disque). Le surveillant relit la `signature` toutes les 500 ms tant qu'une requête est arrivée dans les
+  15 dernières secondes (une page visible sonde toutes les 4 s), toutes les 5 s sinon ; `Server.active` (autour de
+  `Handler` et `PreviewHandler`) note l'heure de chaque requête (`lastReq`) et réveille aussitôt le surveillant ralenti
+  (`wake`) : une page qui revient ne voit rien plus tard qu'avant. `topoView.check` garde le résultat de `Topo.Check()`
+  (20 ms et plus sur un gros topo) pour le topo en cache, qu'il suit : remplacé à toute modification d'un fichier du
+  dossier, images comprises, il emporte la vérification avec lui. Le sondage d'une page de secteur passe `?since=<mtime>` :
+  inchangé, `204` sans rien construire ni envoyer.
 - **Cohérence contenu / date** (`model.ReadFileStable`, `writeBytes`) : `Topo.MTime`, `Topo.IntroMTime`, `Site.MTime`, `Sector.MTime` sont les dates
   des fichiers **telles que lues** (date relevée avant la lecture, revérifiée après avec `os.SameFile` ; sinon `ErrConflict`) ; les API
   renvoient ces valeurs, jamais un `os.Stat` fait après coup, et `Topo.Stale()` / `Workspace.Stale()` (dates relues) invalident le cache d'une vue
