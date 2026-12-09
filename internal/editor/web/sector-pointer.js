@@ -167,7 +167,8 @@ const endPointer = ev => {
     const t0 = d.target.closest ? d.target : d.target.parentNode, hit0 = t0.closest('[data-route]');
     if (hit0 && +hit0.dataset.route !== S.sel) { selectRoute(+hit0.dataset.route); return; }
     if (hit0 && +hit0.dataset.route === S.sel) pickPitchAt(d); // grande voie : le morceau cliqué sélectionne sa longueur
-    setSelPts([]); S.magnet = null; renderSvg(); updateHint();
+    if (!S.multi) setSelPts([]); // Multi : un toucher à côté d'un nœud ne défait pas la sélection en cours
+    S.magnet = null; renderSvg(); updateHint();
     return;
   }
   if (d.type === 'pt') {
@@ -301,7 +302,7 @@ function initPointer() {
     if (ev.button === 2) return;
     el.stage.setPointerCapture(ev.pointerId);
     // alt : Alt (ou Ctrl / Cmd) change de voie quand on clique sur un tracé ; Ctrl / Cmd sert en plus à la sélection multiple
-    down = { x: ev.clientX, y: ev.clientY, moved: false, target: ev.target, shift: ev.shiftKey, alt: ev.altKey || ev.ctrlKey || ev.metaKey, ctrl: ev.ctrlKey || ev.metaKey, type: 'bg', ev };
+    down = { x: ev.clientX, y: ev.clientY, moved: false, target: ev.target, shift: ev.shiftKey, alt: ev.altKey || ev.ctrlKey || ev.metaKey, ctrl: ev.ctrlKey || ev.metaKey || !!S.multi, type: 'bg', ev }; // Multi : Ctrl sans clavier
     if (ev.button === 1 || (ev.button === 0 && panning()) || fingerPans(ev)) { // stylet en service : le doigt déplace la vue
       ev.preventDefault();
       down.type = 'pan'; down.tx = S.view.tx; down.ty = S.view.ty;
@@ -343,7 +344,7 @@ function initPointer() {
     }
     else if (bd) { down.type = 'badge'; down.id = +bd.dataset.badge; }
     else if (gt) { down.type = 'gtag'; down.id = +gt.dataset.gtag; }
-    else if (down.ctrl && m === 'select' && selectableRoute()) { down.type = 'rect'; down.add = ev.shiftKey; } // Ctrl + glisser sur le fond : rectangle de sélection
+    else if (down.ctrl && m === 'select' && selectableRoute()) { down.type = 'rect'; down.add = ev.shiftKey || !!S.multi; } // Ctrl + glisser sur le fond (ou Multi) : rectangle de sélection
     else if (m === 'draw' && ev.pointerType === 'pen' && !S.hideLines) freeStart(down); // stylet : glisser trace à main levée (sector-tools.js)
   });
   el.stage.addEventListener('pointermove', ev => {

@@ -348,12 +348,18 @@ function initDom() {
   el.fsInfo = h('button', { class: 'btn sm ib', type: 'button', id: 'f-fsinfo', 'aria-pressed': 'false', title: 'Informations de la voie (nom, cotation, description…) et réglages du secteur, par-dessus la photo', onclick: () => toggleFsSide() },
     svgIco([sv('path', { d: 'M10.5 2.5l3 3-7.5 7.5H3v-3z' }), sv('path', { d: 'M9 4l3 3' })]), h('span', { class: 'lb' }, 'Infos'));
   el.fsGrp = h('div', { class: 'fsgrp', role: 'group', 'aria-label': 'Voie et historique' }, el.fsPrev, el.fsRoute, el.fsNext, el.fsInfo, el.fsUndo, el.fsRedo);
+  // Multi : sélection multiple sans clavier (écran tactile, stylet) ; tant qu'il est enfoncé, toucher un nœud l'ajoute
+  // ou le retire (comme Ctrl + clic) et glisser sur le fond trace un rectangle qui ajoute (comme Ctrl + glisser)
+  el.multiBtn = h('button', { class: 'btn sm ib multibtn', type: 'button', id: 'f-multi', hidden: true, 'aria-pressed': 'false',
+    title: 'Sélection multiple : toucher un nœud l\'ajoute ou le retire, glisser sur la photo encadre plusieurs nœuds (Ctrl + clic au clavier). Relâcher Multi pour déplacer le groupe.',
+    onclick: () => { S.multi = !S.multi; syncMulti(); } },
+    svgIco([sv('rect', { x: 2.5, y: 2.5, width: 11, height: 11, rx: 1.5, 'stroke-dasharray': '2.2 1.8' }), sv('circle', { cx: 6, cy: 7, r: 1.3, fill: 'currentColor', stroke: 'none' }), sv('circle', { cx: 10, cy: 9.5, r: 1.3, fill: 'currentColor', stroke: 'none' })]), h('span', { class: 'lb' }, 'Multi'));
   el.penBtn = h('button', { class: 'btn sm ib penbtn', type: 'button', id: 'f-pen', hidden: true, 'aria-pressed': 'false', onclick: () => { S.fingerEdit = !S.fingerEdit; setPen(true); } },
     svgIco([sv('path', { d: 'M5.5 9V3.8a1 1 0 0 1 2 0V8m0-3.2V3a1 1 0 0 1 2 0v5m0-3.6a1 1 0 0 1 2 0V9m0-2.6a1 1 0 0 1 2 0v3.4c0 2.6-1.8 4.7-4.6 4.7-1.8 0-2.8-.8-3.7-2.2L3 9.8a1 1 0 0 1 1.6-1.2l.9 1' })]), h('span', { class: 'lb' }, ''));
   el.bar = h('div', { class: 'stagebar' },
     h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' }, el.zoomRange, el.zoom,
       h('button', { class: 'btn sm', id: 'f-fit', title: 'Tout voir (F)', onclick: fit }, 'Ajuster')),
-    el.fsGrp, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote, el.fsBtn);
+    el.fsGrp, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote, el.fsBtn);
 
   // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
   el.overlay = h('select', { title: 'Ce que le PDF et le site dessinent sur la photo', onchange: ev => {

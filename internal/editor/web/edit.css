@@ -1376,3 +1376,17 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .editor.sfs.sfs-side .stagebar { position: relative; z-index: 7; }
 .editor.sfs.sfs-side .side { padding-bottom: 3.2rem; }
 @media (pointer: coarse) { .editor.sfs.sfs-side .side { padding-bottom: 3.8rem; } }
+
+/* pavé de cotation (sector-list.js, gradePad) : écran tactile seulement ; au clavier, la saisie directe va plus vite */
+.gradepad { display: none; }
+@media (pointer: coarse) {
+  .gradepad { display: flex; flex-direction: column; gap: var(--s1); margin-top: var(--s2); }
+  .gradepad .grow { display: flex; flex-wrap: wrap; gap: var(--s1); align-items: center; }
+  .gradepad .gchip { min-width: 2.75rem; min-height: 2.5rem; padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); color: inherit; font: inherit; font-weight: 600; }
+  .gradepad .gchip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .gradepad .recent .note { margin: 0 var(--s1) 0 0; }
+}
+/* bouton Multi (sélection multiple sans clavier) : écran tactile seulement, Ctrl suffit à la souris */
+@media not (pointer: coarse) { .multibtn { display: none; } }
+.multibtn[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
+#stage.multi { cursor: crosshair; }

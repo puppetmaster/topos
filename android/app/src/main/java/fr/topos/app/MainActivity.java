@@ -192,6 +192,14 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        // d'abord la page : fermer un menu, une boîte de dialogue, le panneau Infos, sortir du plein écran,
+        // désélectionner… (topoBack, internal/editor/web/common.js) ; seulement s'il n'y a rien à défaire, reculer
+        web.evaluateJavascript("typeof topoBack === 'function' && topoBack()", r -> {
+            if (!"true".equals(r)) backPage();
+        });
+    }
+
+    private void backPage() {
         if (web.canGoBack()) {
             web.goBack();
             return;

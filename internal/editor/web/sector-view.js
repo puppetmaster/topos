@@ -288,6 +288,20 @@ function stepRoute(d) {
 }
 
 function initView() {
+  // Retour (application Android, voir topoBack) : comme Échap, une étape à la fois, du plus passager au plus durable :
+  // panneau d'outil, panneau Infos, étalonnage / alignement, tracé en cours, autre outil, nœuds, voie, puis plein écran.
+  backHook = () => {
+    if (S.tool) { closeTool(true); return true; }
+    if (S.fsSide) { setFsSide(false); return true; }
+    if (S.calib || S.align) { leaveModes(); return true; }
+    if (S.mode === 'draw') { finishDraw(true); return true; }
+    if (S.mode !== 'select') { setMode('select'); return true; }
+    if (S.buf) { setBuf(''); return true; }
+    if (S.selPts.length) { setSelPts([]); S.selPt = null; renderSvg(); updateHint(); return true; }
+    if (S.sel != null) { deselect(); return true; }
+    if (S.fs) { setFullscreen(false); return true; }
+    return false;
+  };
   renderFsBtn();
   // sortie par le navigateur (Échap, geste retour) ; entrée : l'écran change de taille après coup, on réajuste la photo
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.fs) setFullscreen(false); else { fsChanged = performance.now(); requestAnimationFrame(() => fit()); } });
