@@ -790,7 +790,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   // Le site se reconstruit tout seul après l'écriture : on signale un échec.
   async function checkBuild() {
     await new Promise(r => setTimeout(r, 1800));
-    try { const t = await api('/api/topo'); if (t.buildError) setBanner('Erreur de construction : ' + t.buildError); } catch (e) { /* ignoré */ }
+    try { const t = await api('/api/topo'); if (t.buildError) setBanner(buildMessage(t.buildError).text); } catch (e) { /* ignoré */ }
   }
 
   // ----- navigation et clavier -----
@@ -819,7 +819,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,
       el.banner2,
-      topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
+      topo.buildError ? buildBanner(topo.buildError) : null,
       el.body))));
   buildBody();
   setTitle(false, 'Apparence', topo.title, 'Topos');

@@ -52,7 +52,7 @@ Usage :
                                   (par défaut les deux ; dossier = <dir>/build) ; bibliothèque : tous ses
                                   topos (<biblio>/topos/<t>/build, ou <dossier>/<t> avec -o), --topo t pour
                                   un seul ; <biblio>/topos/<t> en construit un seul
-  topo serve [dir] [--addr a] [--pdf] [--allow-external-theme] [--allow-host h,…] [--typst-timeout d]
+  topo serve [dir] [--addr a] [--root d] [--pdf] [--allow-external-theme] [--allow-host h,…] [--typst-timeout d]
                                   éditeur sur /edit (topos, sites, secteurs, tracés) + pages web des topos
                                   avec rechargement auto ; dir : une bibliothèque, un de ses topos
                                   (<biblio>/topos/x) ou sites (<biblio>/sites/y : la bibliothèque s'ouvre
@@ -499,12 +499,22 @@ func cmdServe(args []string) error {
 	// --app : lancé par l'application Android (android/) : jeton exigé même sur 127.0.0.1 (les autres applications
 	// du téléphone peuvent joindre ce port) et ligne « TOPO_READY <adresse> » que l'application lit pour ouvrir l'éditeur.
 	app := fs.Bool("app", false, "mode application (Android) : jeton exigé, ligne TOPO_READY sur la sortie standard")
+	root := fs.String("root", "", "dossier des topos (accueil, menu « Mes topos » : listés, nouveaux topos et copies rangés dedans) ; défaut : ~/Topos")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
-	if _, _, err := model.Classify(dirArg(pos)); err != nil {
-		return err
+	// sans dossier, hors d'un topo : l'accueil (topo serve sur cette machine)
+	home := len(pos) == 0 && !*app
+	if home {
+		if k, _, err := model.Classify("."); err == nil && k != model.KindUnknown {
+			home = false
+		}
+	}
+	if !home {
+		if _, _, err := model.Classify(dirArg(pos)); err != nil {
+			return err
+		}
 	}
 	var hosts []string
 	for _, h := range strings.Split(*allowHost, ",") {
@@ -543,7 +553,17 @@ func cmdServe(args []string) error {
 	if *app { // Android : un seul dossier, choisi par l'application
 		return editor.Serve(ctx, opts)
 	}
-	return serveLoop(ctx, opts)
+	if home {
+		opts.Dir, first = "", false
+	}
+	if *root != "" {
+		abs, err := filepath.Abs(*root)
+		if err != nil {
+			return err
+		}
+		*root = abs
+	}
+	return serveLoop(ctx, opts, *root)
 }
 
 // titleWords met une majuscule à chaque mot (strings.Title est déprécié).

@@ -271,15 +271,22 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		Drawn    int    `json:"drawn"`
 		Photos   int    `json:"photos"`
 		Sectors  []sec  `json:"sectors"`
-		Warn     bool   `json:"warn"`  // un avertissement touche le site
-		Draft    bool   `json:"draft"` // site en construction (publié seulement nommé, grisé)
+		Warn     bool   `json:"warn"`   // un avertissement touche le site
+		Draft    bool   `json:"draft"`  // site en construction (publié seulement nommé, grisé)
+		Access   bool   `json:"access"` // position, parking ou pied de la falaise renseignés
 	}
 	secs := []sec{}
 	sites := []siteEntry{}
 	for _, st := range t.Sites {
-		se := siteEntry{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: siteMTime(st), Sectors: []sec{}, Warn: render.SiteHasWarning(st), Draft: st.Draft}
+		se := siteEntry{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: siteMTime(st), Sectors: []sec{}, Warn: render.SiteHasWarning(st), Draft: st.Draft,
+			Access: st.Location != nil || st.Parking != nil || st.Foot != nil}
 		for _, x := range st.Sectors {
-			e := sec{Site: st.Slug, Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Photos: len(x.Photos), Warn: render.SectorHasWarning(st, x)}
+			e := sec{Site: st.Slug, Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Warn: render.SectorHasWarning(st, x)}
+			for _, ph := range x.Photos {
+				if ph.Width > 0 { // fichier présent et lisible (une photo d'exemple absente ne compte pas)
+					e.Photos++
+				}
+			}
 			for _, rt := range x.Routes {
 				if rt.Drawn() {
 					e.Drawn++
@@ -308,6 +315,8 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		"legacy":    len(t.Sites) == 1 && t.Sites[0].Implicit,
 		"topoMTime": strconv.FormatInt(topoMTime, 10), "manualOrder": manualOrder(t), "trashDir": model.TrashDir,
 		"title": t.Title, "subtitle": t.Subtitle, "grading": t.System.Name(),
+		// premiers pas : auteurs encore ceux du squelette, publication réglée
+		"authorsDefault": authorsDefault(t), "publishSet": t.Publish != nil && t.Publish.Git != "",
 		"fonts": th.Fonts, "text": th.Text, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": scrubPaths(berr),
 		"pdf": s.opts.PDF, "pdfReady": hasPDF, "typst": typstAvailable(), "previewPort": s.previewPort, "previewOrigin": s.previewOrigin(),
 	})
@@ -1456,4 +1465,16 @@ func lineFromJSON(num string, lj *lineJSON, photoIDs map[string]bool) (*model.Li
 	}
 	l.NameOnLine, l.NameAt, l.NameSide, l.NameSize = lj.Name, lj.NameAt, lj.NameSide, lj.NameSize
 	return l, nil
+}
+
+// authorsDefault : auteurs absents, ou encore « Votre nom » (squelette d'un nouveau topo).
+func authorsDefault(t *model.Topo) bool {
+	for _, c := range t.Authors {
+		for _, n := range c.Names {
+			if n != "" && n != "Votre nom" {
+				return false
+			}
+		}
+	}
+	return true
 }

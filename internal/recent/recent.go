@@ -1,6 +1,7 @@
-// Package recent : les dossiers ouverts récemment (topos, bibliothèques), partagés par
-// l'application de bureau et `topo serve` (menu « Mes topos » de l'éditeur). Le plus récent
-// en tête, sans doublon, Max au plus, dans <dossier de configuration>/topo/recent.json.
+// Package recent : les dossiers ouverts récemment (topos, bibliothèques) et le dossier des
+// topos (racine : où se créent les nouveaux, ~/Topos par défaut), partagés par l'application
+// de bureau et `topo serve` (accueil, menu « Mes topos »). Le plus récent en tête, sans
+// doublon, Max au plus, dans <dossier de configuration>/topo/recent.json.
 package recent
 
 import (
@@ -16,9 +17,10 @@ const Max = 12
 
 // List : la liste, relue à chaque lecture (un autre programme a pu l'écrire).
 type List struct {
-	mu   sync.Mutex
-	Path string // fichier ; vide : en mémoire seulement
-	mem  []string
+	mu      sync.Mutex
+	Path    string // fichier ; vide : en mémoire seulement
+	mem     []string
+	memRoot string
 }
 
 // Default : la liste de l'utilisateur. legacy : ancien fichier dont la clé « recent » sert
@@ -69,25 +71,58 @@ func (l *List) Forget(dir string) {
 	l.save(slices.DeleteFunc(l.load(), func(s string) bool { return s == dir }))
 }
 
-func (l *List) load() []string {
+// Root : dossier des topos (réglé, sinon ~/Topos).
+func (l *List) Root() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if r := l.file().Root; r != "" {
+		return r
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		return filepath.Join(home, "Topos")
+	}
+	return ""
+}
+
+// SetRoot règle le dossier des topos (vide : ~/Topos).
+func (l *List) SetRoot(dir string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	f := l.file()
+	f.Root = dir
+	l.write(f)
+}
+
+type fileData struct {
+	Recent []string `json:"recent"`
+	Root   string   `json:"root,omitempty"`
+}
+
+func (l *List) file() fileData {
 	if l.Path == "" {
-		return slices.Clone(l.mem)
+		return fileData{Recent: slices.Clone(l.mem), Root: l.memRoot}
 	}
-	var v struct {
-		Recent []string `json:"recent"`
-	}
+	var v fileData
 	if b, err := os.ReadFile(l.Path); err == nil {
 		_ = json.Unmarshal(b, &v)
 	}
-	return v.Recent
+	return v
 }
 
+func (l *List) load() []string { return l.file().Recent }
+
 func (l *List) save(ps []string) {
+	f := l.file()
+	f.Recent = ps
+	l.write(f)
+}
+
+func (l *List) write(f fileData) {
 	if l.Path == "" {
-		l.mem = slices.Clone(ps)
+		l.mem, l.memRoot = slices.Clone(f.Recent), f.Root
 		return
 	}
-	b, _ := json.MarshalIndent(map[string][]string{"recent": ps}, "", "  ")
+	b, _ := json.MarshalIndent(f, "", "  ")
 	if err := os.MkdirAll(filepath.Dir(l.Path), 0o700); err != nil {
 		return
 	}

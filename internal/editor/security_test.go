@@ -2,9 +2,11 @@ package editor
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -33,9 +35,11 @@ func TestNonLoopbackNeedsToken(t *testing.T) {
 	if w := do(s, "GET", "/api/topo?token=faux", h, ""); w.Code != 403 {
 		t.Errorf("mauvais jeton : %d", w.Code)
 	}
+	// première visite : cookie, puis la page repart vers l'adresse sans jeton (pas de redirection HTTP :
+	// le cookie SameSite=Strict ne suivrait pas une navigation venue d'une autre application)
 	w := do(s, "GET", "/edit?token=tok123", h, "")
-	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/edit" {
-		t.Fatalf("première visite : %d %q", w.Code, w.Header().Get("Location"))
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `content="0;url=/edit"`) || strings.Contains(w.Body.String(), "tok123") {
+		t.Fatalf("première visite : %d %s", w.Code, w.Body)
 	}
 	ck := w.Result().Cookies()
 	names := map[string]bool{}
@@ -371,7 +375,7 @@ func TestServeUsesTwoOrigins(t *testing.T) {
 	}
 }
 
-// N06 : après dépôt du jeton, la redirection reste sur le même site.
+// N06 : après dépôt du jeton, la page repart vers le même site (adresse de la balise refresh).
 func TestTokenRedirectIsSameOrigin(t *testing.T) {
 	s, _ := newTestServer(t)
 	s.setAllowedHosts("192.168.1.5:8080")
@@ -391,11 +395,12 @@ func TestTokenRedirectIsSameOrigin(t *testing.T) {
 	}
 	for in, want := range cases {
 		w := do(s, "GET", in, h, "")
-		loc := w.Header().Get("Location")
-		if w.Code != http.StatusSeeOther {
-			t.Errorf("%s : %d", in, w.Code)
+		m := regexp.MustCompile(`content="0;url=([^"]*)"`).FindStringSubmatch(w.Body.String())
+		if w.Code != 200 || m == nil {
+			t.Errorf("%s : %d %s", in, w.Code, w.Body)
 			continue
 		}
+		loc := html.UnescapeString(m[1])
 		if strings.HasPrefix(loc, "//") || strings.Contains(loc, "\\") || strings.Contains(loc, "://") {
 			t.Errorf("%s : redirection non locale %q", in, loc)
 		}

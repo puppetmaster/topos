@@ -529,7 +529,8 @@ PAGES.topo = async function topoPage(key, focus) {
     appHeader({ active: 'topos', web: '/', pv: PV.attach({ scope: () => 'front', draft: () => ({}) }),
       crumbs: [{ label: 'Topos', href: '/edit' }, { label: topo.title, level: 'topo' }], tabs: topoTabs(key, 'sites'), tabsLabel: 'Sections du topo' }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
-      topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
+      topo.buildError ? buildBanner(topo.buildError) : null,
+      firstSteps(key),
       h('section', { class: 'summary', 'aria-label': 'Résumé du topo' },
         h('div', null,
           pageTitle('topo', topo.title, topo.subtitle),
@@ -554,6 +555,36 @@ PAGES.topo = async function topoPage(key, focus) {
   }
   if (!focus) refreshOnFocus(() => redraw());
 };
+
+// « Premiers pas » d'un topo neuf : ce qui reste à faire pour le publier, coché tout seul d'après le topo ; masquable,
+// absent dès que tout est fait.
+function firstSteps(key) {
+  const dismissKey = 'topo:premiers-pas:' + key;
+  try { if (localStorage.getItem(dismissKey)) return null; } catch (e) { /* stockage indisponible */ }
+  const st = topo.sites[0];
+  if (!st) return null;
+  const sec = st.sectors[0];
+  const secHref = sec ? secURL(st.slug, sec.slug) : siteURL(st.slug);
+  const steps = [
+    { done: topo.sites.some(x => x.photos > 0), label: 'Ajouter une photo de la falaise', note: 'dans un secteur, la photo sur laquelle on trace les voies', href: secHref, onclick: null },
+    { done: topo.sites.some(x => x.drawn > 0), label: 'Tracer une première voie', note: 'cliquez sur la photo, du pied au sommet', href: secHref },
+    { done: topo.sites.some(x => x.access), label: 'Indiquer l\'accès', note: 'position de la falaise, parking : itinéraire sur la page web et QR code dans le PDF', href: siteURL(st.slug, '_infos') },
+    { done: !topo.authorsDefault, label: 'Compléter les informations', note: 'auteurs, date, licence', href: topoURL(key, '_infos') },
+  ];
+  if (!(WS && WS.hosted)) steps.push({ done: topo.publishSet, label: 'Publier', note: 'le site web et le PDF en ligne, les données sauvegardées', href: null, onclick: () => publishDialog() });
+  const left = steps.filter(x => !x.done).length;
+  if (!left) return null;
+  const box = h('section', { class: 'firststeps', 'aria-label': 'Premiers pas' },
+    h('div', { class: 'fshead' }, h('h2', null, 'Premiers pas'), h('span', { class: 'muted' }, (steps.length - left) + ' sur ' + steps.length),
+      h('button', { class: 'linkbtn', onclick: () => { try { localStorage.setItem(dismissKey, '1'); } catch (e) { /* ignoré */ } box.remove(); } }, 'Masquer')),
+    h('ol', null, steps.map(x => h('li', { class: x.done ? 'done' : null },
+      h('span', { class: 'fscheck', 'aria-hidden': 'true' }, x.done ? '✓' : ''),
+      h('span', { class: 'fstext' },
+        x.done ? h('span', null, x.label) : (x.href ? h('a', { href: x.href }, x.label) : h('button', { class: 'linkbtn', onclick: x.onclick }, x.label)),
+        h('span', { class: 'muted' }, ' — ' + x.note),
+        x.done ? h('span', { class: 'sr' }, ' (fait)') : null)))));
+  return box;
+}
 
 // ---------------------------------------------------------------------------
 // Page d'un site : onglet « Secteurs »
@@ -609,7 +640,7 @@ PAGES.site = async function sitePage(slug, focus) {
   app.replaceChildren(h('div', { class: 'shell' },
     appHeader({ active: 'sites', web: previewSitePath(slug), crumbs: siteCrumbs(slug, st.name), crumbExtra: previewWith(slug), tabs: siteTabs(slug, 'secteurs'), tabsLabel: 'Sections du site' }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
-      topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
+      topo.buildError ? buildBanner(topo.buildError) : null,
       sharedBanner(slug),
       h('section', { class: 'summary', 'aria-label': 'Résumé du site' },
         h('div', null,

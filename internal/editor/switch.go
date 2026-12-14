@@ -37,6 +37,10 @@ type Switcher interface {
 	Clone(ctx context.Context, repo, parent string) (string, error)
 	New(ctx context.Context, kind, path, title string) (string, error)
 	Forget(path string)
+	// SetRoot règle le dossier des topos (path vide : dialogue du système).
+	SetRoot(ctx context.Context, path string) error
+	// Home : retour à l'accueil (adresse où aller ; vide : la fenêtre y va d'elle-même).
+	Home(ctx context.Context) (string, error)
 }
 
 // Places : l'espace ouvert, les autres, et ce que le mode sait faire.
@@ -49,12 +53,19 @@ type Places struct {
 	// système ; New : nouveau topo ou nouvelle bibliothèque (dossier à part) ; Clone : copie
 	// depuis GitHub ou Codeberg.
 	OpenPath bool `json:"open_path"`
+	// NewNamed : la création se fait dans Parent, dossier nommé d'après le titre (pas de chemin à donner).
+	NewNamed bool `json:"new_named"`
+	// HomePage : il y a un accueil (application de bureau, topo serve sur cette machine).
+	HomePage bool `json:"home_page"`
 	Browse   bool `json:"browse"`
 	New      bool `json:"new"`
 	Clone    bool `json:"clone"`
 	// Parent : dossier proposé pour ranger une copie ou une nouvelle bibliothèque (vide :
 	// dialogue du système).
 	Parent string `json:"parent,omitempty"`
+	// Root : dossier des topos (affiché) ; RootSet : il peut être changé ici.
+	Root    string `json:"root,omitempty"`
+	RootSet bool   `json:"root_set"`
 }
 
 // Place : un dossier ou un espace.
@@ -80,19 +91,81 @@ type LocalSwitcher struct {
 	// Browse : choix d'un dossier par le dialogue du système (vide : annulé) ; nil :
 	// pas de dialogue (topo serve), le chemin est tapé.
 	Browse func(title string) (string, error)
+	// GoHome : ferme l'éditeur en cours et revient à l'accueil, après la réponse ; nil :
+	// pas d'accueil.
+	GoHome func() (string, error)
 	// PathAllowed : ouvrir un chemin tapé (topo serve sur cette machine seulement).
 	PathAllowed bool
-	// Parent : dossier proposé pour les copies et nouvelles bibliothèques (sans Browse).
+	// Parent : dossier proposé pour les copies et nouvelles bibliothèques (sans Browse ni
+	// dossier des topos).
 	Parent string
+	// RootDir : dossier des topos imposé (topo serve --root) ; vide : celui de Recent
+	// (~/Topos par défaut). Tout ce qu'il contient est listé ; nouveaux topos et copies s'y
+	// rangent ; sur le réseau, seuls ses dossiers s'ouvrent.
+	RootDir string
+	// NoRoot : pas de dossier des topos (tests, anciens appels).
+	NoRoot bool
+}
+
+// root : dossier des topos (vide : aucun).
+func (l *LocalSwitcher) root() string {
+	switch {
+	case l.NoRoot:
+		return ""
+	case l.RootDir != "":
+		return l.RootDir
+	case l.Recent != nil:
+		return l.Recent.Root()
+	}
+	return ""
+}
+
+// inRoot : dir est dans le dossier des topos.
+func (l *LocalSwitcher) inRoot(dir string) bool {
+	r := l.root()
+	if r == "" {
+		return false
+	}
+	rel, err := filepath.Rel(r, dir)
+	return err == nil && rel != "." && !strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel)
+}
+
+// rootDirs : topos et bibliothèques du dossier des topos (un niveau), par nom.
+func (l *LocalSwitcher) rootDirs() []string {
+	r := l.root()
+	if r == "" {
+		return nil
+	}
+	ents, err := os.ReadDir(r)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range ents {
+		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+			if d := filepath.Join(r, e.Name()); isWorkspaceDir(d) {
+				out = append(out, d)
+			}
+		}
+	}
+	return out
 }
 
 func (l *LocalSwitcher) Places(*http.Request) (Places, error) {
 	cur := l.Current()
-	p := Places{Current: cur, OpenPath: l.PathAllowed, Browse: l.Browse != nil, New: l.PathAllowed || l.Browse != nil,
-		Clone: l.PathAllowed || l.Browse != nil, Items: []Place{}}
-	if l.Browse == nil {
+	// sur le réseau (ni chemin tapé ni dialogue) : nouveau topo ou bibliothèque seulement à côté du dossier
+	// ouvert, nommé d'après le titre (NewNamed)
+	root := l.root()
+	p := Places{Current: cur, OpenPath: l.PathAllowed, Browse: l.Browse != nil, New: l.PathAllowed || l.Browse != nil || l.Parent != "" || root != "",
+		Clone: l.PathAllowed || l.Browse != nil || root != "", Items: []Place{}}
+	// avec un dossier des topos, on crée d'après le titre, dedans ; sur le réseau, à côté du dossier ouvert
+	p.NewNamed = root != "" || (!l.PathAllowed && l.Browse == nil)
+	if root != "" {
+		p.Root, p.Parent, p.RootSet = shortPath(root), root, l.PathAllowed || l.Browse != nil
+	} else if l.Browse == nil {
 		p.Parent = l.Parent
 	}
+	p.HomePage = l.GoHome != nil
 	seen := map[string]bool{}
 	add := func(dir string) {
 		if seen[dir] {
@@ -104,8 +177,21 @@ func (l *LocalSwitcher) Places(*http.Request) (Places, error) {
 	if cur != "" {
 		add(cur)
 	}
+	for _, d := range l.rootDirs() {
+		add(d)
+	}
 	for _, d := range l.Recent.Paths() {
 		add(d)
+	}
+	// noms en double (un topo et sa copie) : le dossier les distingue
+	n := map[string]int{}
+	for _, it := range p.Items {
+		n[it.Name]++
+	}
+	for i, it := range p.Items {
+		if n[it.Name] > 1 {
+			p.Items[i].Name += " (" + filepath.Base(it.ID) + ")"
+		}
 	}
 	return p, nil
 }
@@ -122,8 +208,13 @@ func (l *LocalSwitcher) Open(_ context.Context, path string) (string, error) {
 }
 
 func (l *LocalSwitcher) Clone(ctx context.Context, repo, parent string) (string, error) {
-	parent, err := l.pick(parent, "Où ranger la copie ? (un dossier « "+CloneName(repo)+" » y sera créé)")
-	if err != nil || parent == "" {
+	var err error
+	if strings.TrimSpace(parent) == "" && l.root() != "" {
+		parent = l.root() // dans le dossier des topos, créé au besoin
+		if err := os.MkdirAll(parent, 0o755); err != nil {
+			return "", err
+		}
+	} else if parent, err = l.pick(parent, "Où ranger la copie ? (un dossier « "+CloneName(repo)+" » y sera créé)"); err != nil || parent == "" {
 		return "", err
 	}
 	dir, err := Clone(ctx, CloneOptions{Repo: repo, Dest: filepath.Join(parent, CloneName(repo))})
@@ -138,8 +229,26 @@ func (l *LocalSwitcher) New(_ context.Context, kind, path, title string) (string
 	if what == "" {
 		return "", errors.New("création inconnue : topo ou library")
 	}
-	dir, err := l.pick(path, "Dossier "+what+" (vide)")
-	if err != nil || dir == "" {
+	var dir string
+	var err error
+	if base := l.root(); strings.TrimSpace(path) == "" && (base != "" || (l.Browse == nil && !l.PathAllowed)) {
+		// d'après le titre, dans le dossier des topos (sinon, sur le réseau, à côté du dossier
+		// ouvert) ; jamais un dossier existant
+		if base == "" {
+			base = l.Parent
+		}
+		slug := model.Slugify(title)
+		if base == "" || slug == "" {
+			return "", errors.New("titre manquant")
+		}
+		if err := os.MkdirAll(base, 0o755); err != nil {
+			return "", err
+		}
+		dir = filepath.Join(base, slug)
+		if _, err := os.Stat(dir); err == nil {
+			return "", errors.New("un dossier « " + slug + " » existe déjà : choisissez un autre titre")
+		}
+	} else if dir, err = l.pick(path, "Dossier "+what+" (vide)"); err != nil || dir == "" {
 		return "", err
 	}
 	if kind == "topo" {
@@ -159,6 +268,35 @@ func (l *LocalSwitcher) New(_ context.Context, kind, path, title string) (string
 		return "", err
 	}
 	return l.Switch(dir)
+}
+
+func (l *LocalSwitcher) SetRoot(_ context.Context, path string) error {
+	if !l.PathAllowed && l.Browse == nil {
+		return errNoSwitch
+	}
+	dir, err := l.pick(path, "Dossier des topos")
+	if err != nil || dir == "" {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return errors.New(dir + " n'est pas un dossier")
+	}
+	if isWorkspaceDir(dir) {
+		return errors.New(dir + " est un topo ou une bibliothèque : choisissez le dossier qui les contient")
+	}
+	l.RootDir = ""
+	l.Recent.SetRoot(dir)
+	return nil
+}
+
+func (l *LocalSwitcher) Home(context.Context) (string, error) {
+	if l.GoHome == nil {
+		return "", errNoSwitch
+	}
+	return l.GoHome()
 }
 
 func (l *LocalSwitcher) Forget(path string) {
@@ -186,7 +324,7 @@ func (l *LocalSwitcher) pick(path, title string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !l.PathAllowed && !l.known(abs) {
+	if !l.PathAllowed && !l.known(abs) && !l.inRoot(abs) {
 		return "", errNoSwitch
 	}
 	return abs, nil
@@ -284,6 +422,13 @@ func (s *Server) handleSwitchAct(act string) http.HandlerFunc {
 			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Minute)
 			defer cancel()
 			url, err = sw.Clone(ctx, req.Repo, req.Parent)
+		case "home":
+			url, err = sw.Home(r.Context())
+		case "root":
+			if err = sw.SetRoot(r.Context(), req.Path); err == nil {
+				s.handleSwitchGet(w, r)
+				return
+			}
 		case "forget":
 			sw.Forget(req.Path)
 			s.handleSwitchGet(w, r)

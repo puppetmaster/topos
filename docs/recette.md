@@ -107,7 +107,29 @@ Avec un compte connecté dans `~/.config/topo/` :
 3. Adresse refusée : `http://…`, `https://localhost/…`, une adresse IP interne, un dépôt qui n'est pas un topo ; aucun
    espace créé.
 
-## 5. Version du format des fichiers
+## 5. Accueil, premiers pas, connexion et conflits
+
+1. `topo serve` lancé dans un dossier vide : l'accueil (Nouveau topo, Ouvrir depuis GitHub ou Codeberg, Ouvrir un
+   dossier, Nouvelle bibliothèque, dossiers récents). « Nouveau topo », titre « Essai » : le topo s'ouvre ;
+   « Mes topos › Accueil » y ramène. `topo serve --addr 0.0.0.0:8080` sans dossier : refus clair.
+2. Le topo neuf montre « Premiers pas » 0 sur 5 ; ajouter une photo, tracer une voie, renseigner le parking, changer
+   les auteurs : chaque ligne se coche ; « Masquer » la retire pour ce topo.
+3. Un secteur qui cite une photo absente : bandeau « Une image est introuvable dans le secteur … » et bouton « Ouvrir
+   le secteur ».
+4. Codeberg avec l'application enregistrée (`TOPO_CODEBERG_CLIENT_ID=…`) : « Se connecter à Codeberg » ouvre la page
+   « Autoriser » ; après autorisation, l'onglet dit « Connecté à Codeberg » et l'assistant passe à la publication sans
+   rien coller. Une heure plus tard, publier marche encore (jeton renouvelé).
+5. Conflit : modifier le même secteur sur deux copies, publier l'une puis l'autre : « Choisir les versions à garder… »
+   montre les deux versions ; garder l'autre version, puis la publication se termine ; l'autre copie récupère le
+   résultat.
+6. Pendant « Mise en ligne », le lien « le voir ↗ » ouvre le site.
+7. Dossier des topos : l'accueil affiche « Vos topos sont rangés dans ~/Topos » ; « Nouveau topo » ne demande qu'un
+   titre et crée `~/Topos/<titre>` ; « Changer… » vers un autre dossier, puis vers un topo (refusé).
+8. Téléphone : `topo serve <topo> --addr <ip>:<port>`, lien avec jeton ouvert depuis une messagerie : l'éditeur
+   s'ouvre (pas de « jeton manquant ») ; « Nouveau topo » crée dans le dossier des topos ; un chemin hors de ce
+   dossier est refusé.
+
+## 6. Version du format des fichiers
 
 1. `/tmp/topo version` : « (format des fichiers : 1) ».
 2. `/tmp/topo init /tmp/nouveau` : `topo.yaml` commence par `format: 1`.
@@ -115,7 +137,7 @@ Avec un compte connecté dans `~/.config/topo/` :
    celui que lit cette version de topo (format 1) : mettez topo à jour ». Même chose dans l'éditeur.
 4. `format: 0` ou `format: deux` : erreur « format … invalide ».
 
-## 6. Site web sur téléphone : section Accès
+## 7. Site web sur téléphone : section Accès
 
 Sur un vrai téléphone, page du site (ou accueil d'un topo à un seul site) :
 
@@ -126,7 +148,7 @@ Sur un vrai téléphone, page du site (ou accueil d'un topo à un seul site) :
    carte » ; toucher ailleurs ferme le menu ; un seul menu ouvert à la fois.
 5. Impression (aperçu) : la section est ouverte, sans les boutons.
 
-## 7. GitHub (non-régression)
+## 8. GitHub (non-régression)
 
 1. Publier avec un compte GitHub : connexion par code, puis jusqu'à « C'est en ligne ! » (GitHub Pages).
 2. Options › « Utiliser un dépôt existant… » : vos dépôts GitHub.

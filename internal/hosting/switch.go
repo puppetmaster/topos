@@ -41,3 +41,9 @@ func (switcher) New(context.Context, string, string, string) (string, error) {
 	return "", errHostedSwitch
 }
 func (switcher) Forget(string) {}
+
+// Home : la page de tous les espaces du compte.
+func (s switcher) Home(context.Context) (string, error) { return s.h.origin("") + "/", nil }
+
+// SetRoot : rien sur le disque du serveur.
+func (switcher) SetRoot(context.Context, string) error { return errHostedSwitch }

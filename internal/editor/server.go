@@ -10,6 +10,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"fmt"
+	"html"
 	"io/fs"
 	"mime"
 	"net"
@@ -561,6 +562,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /api/github/check", s.handleGitHubCheck)
 		mux.HandleFunc("POST /api/forge/probe", jsonOnly(s.handleForgeProbe))
 		mux.HandleFunc("POST /api/forge/token", jsonOnly(s.handleForgeToken))
+		mux.HandleFunc("POST /api/forge/oauth/start", jsonOnly(s.handleOAuthStart))
+		mux.HandleFunc("GET "+oauthCallbackPath, s.handleOAuthCallback)
 		mux.HandleFunc("POST /api/github/login", jsonOnly(s.handleGitHubLogin))
 		mux.HandleFunc("POST /api/github/login/cancel", jsonOnly(s.handleGitHubCancel))
 		mux.HandleFunc("POST /api/github/logout", jsonOnly(s.handleGitHubLogout))
@@ -568,10 +571,12 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /api/github/data", s.handleDataGet)
 		mux.HandleFunc("POST /api/github/data/connect", jsonOnly(s.handleDataConnect))
 		mux.HandleFunc("POST /api/github/data/sync", jsonOnly(s.handleDataSync))
+		mux.HandleFunc("GET /api/github/data/conflicts", s.handleDataConflicts)
+		mux.HandleFunc("POST /api/github/data/resolve", jsonOnly(s.handleDataResolve)) // pas de shared : la fusion prend le verrou en écriture
 	}
 	if s.opts.Switcher != nil {
 		mux.HandleFunc("GET /api/switch", s.handleSwitchGet)
-		for _, a := range []string{"open", "clone", "new", "forget"} {
+		for _, a := range []string{"open", "clone", "new", "forget", "home", "root"} {
 			mux.HandleFunc("POST /api/switch/"+a, jsonOnly(s.handleSwitchAct(a)))
 		}
 	}
@@ -759,7 +764,10 @@ func (s *Server) guard(next http.Handler, hosts map[string]bool, port string, pr
 			http.Error(w, "hôte non autorisé", http.StatusForbidden)
 			return
 		}
-		if s.token != "" && !s.authorized(w, r, port) {
+		// retour de l'hébergeur (connexion OAuth) : dans le navigateur du système, sans le cookie de
+		// l'éditeur ; protégé par son state (oauth_api.go)
+		oauthBack := !preview && r.Method == http.MethodGet && r.URL.Path == oauthCallbackPath
+		if s.token != "" && !oauthBack && !s.authorized(w, r, port) {
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -801,7 +809,16 @@ func (s *Server) authorized(w http.ResponseWriter, r *http.Request, port string)
 		}
 		q.Del("token")
 		u := url.URL{Path: safeRedirectPath(r.URL.Path), RawQuery: q.Encode()}
-		http.Redirect(w, r, u.String(), http.StatusSeeOther)
+		// Pas de redirection HTTP : le lien vient souvent d'une autre application (messagerie,
+		// QR code) et le navigateur n'enverrait pas le cookie SameSite=Strict à la suite de cette
+		// navigation. La page repart d'elle-même vers l'adresse sans jeton : navigation du même
+		// site, le cookie suit.
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		target := html.EscapeString(u.String())
+		_, _ = w.Write([]byte(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=` + target +
+			`"><title>Topo</title><p><a href="` + target + `">Ouvrir topo</a></p>`))
 		return false
 	}
 	http.Error(w, "jeton d'accès manquant ou invalide (ouvrez l'adresse affichée au démarrage, avec ?token=…)", http.StatusForbidden)

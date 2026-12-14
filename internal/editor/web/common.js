@@ -348,6 +348,28 @@ function publishButton() {
   if (!hosted) setTimeout(pubBadgeRefresh, 0); // pastille : modifications pas encore publiées
   return ibtn('⇪', 'Publier', { c: 'c2 pubbtn', title: hosted ? 'Publier le site en ligne' : 'Publier le site et sauvegarder les données sur GitHub', onclick: () => publishDialog() });
 }
+// Erreur de construction de la page web, en clair : « topo invalide : erreur: 01-x.yaml: image introuvable: sites/a/images/p.jpg »
+// devient « Image introuvable dans le secteur 01-x : sites/a/images/p.jpg », avec un lien vers le secteur. Le texte brut
+// reste en infobulle.
+function buildMessage(raw) {
+  let m = String(raw || '').replace(/^topo invalide\s*:\s*/i, '').replace(/^erreur\s*:\s*/i, '');
+  let link = null;
+  const img = /^(?:([a-z0-9-]+)\/)?([^\s:/]+)\.yaml\s*:\s*image introuvable\s*:\s*(\S+)/i.exec(m);
+  if (img) {
+    const site = img[1] || (/sites\/([a-z0-9-]+)\//.exec(img[3]) || [])[1];
+    m = 'Une image est introuvable dans le secteur « ' + img[2] + ' » : ' + img[3] + '. Ajoutez le fichier, ou changez la photo dans le secteur.';
+    if (site) link = { label: 'Ouvrir le secteur', href: secURL(site, img[2]) };
+  } else if (/introuvable/i.test(m)) {
+    m = 'Un fichier est introuvable : ' + m;
+  } else {
+    m = 'La page web ne peut pas être construite : ' + m;
+  }
+  return { text: m, link };
+}
+function buildBanner(raw) {
+  const b = buildMessage(raw);
+  return h('div', { class: 'banner', title: String(raw) }, h('span', null, b.text), b.link ? [' ', h('a', { class: 'btn small', href: b.link.href }, b.link.label)] : null);
+}
 // Menu « Mes topos » (GET /api/switch) : passer à un autre dossier (application, topo serve) ou à un
 // autre espace (service hébergé) sans quitter l'éditeur. La liste est relue à chaque ouverture du menu.
 let PLACES = null;
@@ -369,8 +391,9 @@ function placesButton(guard) {
     // topo serve : le même serveur redémarre sur l'autre dossier ; on attend qu'il réponde
     const t0 = Date.now();
     await new Promise(res => setTimeout(res, 600));
+    const probe = r.url === '/' ? '/action/places' : '/api/workspace'; // accueil, ou éditeur
     while (Date.now() - t0 < 30000) {
-      try { const x = await fetch('/api/workspace', { cache: 'no-store' }); if (x.ok) break; } catch (e) { /* redémarrage */ }
+      try { const x = await fetch(probe, { cache: 'no-store' }); if (x.ok) break; } catch (e) { /* redémarrage */ }
       await new Promise(res => setTimeout(res, 400));
     }
     location.href = r.url;
@@ -395,17 +418,28 @@ function placesButton(guard) {
       const create = async (kind, what) => {
         const base = p.parent ? p.parent.replace(/\/+$/, '') + '/' : '';
         const fields = [{ label: kind === 'topo' ? 'Titre du topo' : 'Nom de la bibliothèque', value: '' }];
-        if (!p.browse) fields.push({ label: 'Dossier (vide ou absent ; par défaut : d\'après le titre)', value: base });
-        const v = await dialog({ title: what, confirm: p.browse ? 'Choisir le dossier…' : 'Créer', fields, valid: v => !!v[0].trim() });
+        if (!p.browse && !p.new_named) fields.push({ label: 'Dossier (vide ou absent ; par défaut : d\'après le titre)', value: base });
+        const v = await dialog({ title: what, confirm: p.browse && !p.new_named ? 'Choisir le dossier…' : 'Créer', fields, valid: v => !!v[0].trim(),
+          body: p.root ? [h('p', { class: 'note' }, 'Rangé dans ' + p.root + ', dans un dossier nommé d\'après le titre.')] : [] });
         if (!v) return;
-        let path = p.browse ? '' : v[1].trim();
-        if (!p.browse && (path === '' || path === base || path.endsWith('/'))) path = (path || base) + slugOf(v[0]);
+        let path = p.browse || p.new_named ? '' : v[1].trim();
+        if (!p.browse && !p.new_named && (path === '' || path === base || path.endsWith('/'))) path = (path || base) + slugOf(v[0]);
         go('new', { kind, path, title: v[0].trim() }, 'Création de « ' + v[0].trim() + ' »…');
       };
       acts.push({ label: 'Nouveau topo…', note: 'dans un dossier à part', onclick: () => create('topo', 'Nouveau topo') });
       acts.push({ label: 'Nouvelle bibliothèque…', note: 'plusieurs topos qui partagent leurs sites', onclick: () => create('library', 'Nouvelle bibliothèque') });
     }
     if (p.home) acts.push({ label: 'Tous mes espaces', note: 'page du compte', onclick: () => { location.href = p.home; } });
+    if (p.root_set) acts.push({ label: 'Dossier des topos…', note: p.root, onclick: async () => {
+      let path = '';
+      if (!p.browse) {
+        const v = await dialog({ title: 'Dossier des topos', confirm: 'Choisir', fields: [{ label: 'Dossier où sont rangés vos topos (créé s\'il n\'existe pas)', value: p.parent || '' }], valid: v => !!v[0].trim() });
+        if (!v) return;
+        path = v[0].trim();
+      }
+      try { PLACES = await jsonPost('/api/switch/root', { path }); toast('Dossier des topos : ' + PLACES.root); } catch (e) { toast(e.message, 'err'); }
+    } });
+    if (p.home_page) acts.push({ label: 'Accueil', note: 'dossiers récents, nouveau topo…', onclick: () => go('home', {}, 'Retour à l\'accueil…') });
     const missing = p.items.filter(it => it.missing);
     if (missing.length) acts.push({ label: 'Retirer les dossiers introuvables', onclick: async () => { for (const it of missing) await jsonPost('/api/switch/forget', { path: it.id }).catch(() => {}); loadPlaces(); } });
     return [...out, ...(acts.length ? ['-', ...acts] : [])];
@@ -425,19 +459,20 @@ async function cloneDialog(p, go) {
   const sel = h('select', { size: 7, class: 'publist', 'aria-label': 'Dépôts du compte' }, ...repos.map(r => h('option', { value: r.repo }, r.repo + (r.private ? ' (privé)' : ''))));
   const url = h('input', { type: 'text', placeholder: 'ou l\'adresse : https://codeberg.org/compte/mon-topo-donnees.git', 'aria-label': 'Adresse du dépôt', autocomplete: 'off', spellcheck: false });
   const parent = h('input', { type: 'text', value: p.parent || '', 'aria-label': 'Dossier où ranger la copie' });
+  const named = !!p.root; // dossier des topos : la copie s'y range, au nom du dépôt
   let ctl;
   const pick = () => url.value.trim() || sel.value;
   sel.onchange = () => { url.value = ''; ctl.sync(); };
   url.oninput = () => ctl.sync();
   parent.oninput = () => ctl.sync();
-  const ok = await dialog({ title: 'Ouvrir depuis GitHub ou Codeberg', confirm: p.browse ? 'Choisir le dossier…' : 'Copier et ouvrir', wide: true,
+  const ok = await dialog({ title: 'Ouvrir depuis GitHub ou Codeberg', confirm: p.browse && !named ? 'Choisir le dossier…' : 'Copier et ouvrir', wide: true,
     body: c => { ctl = c; return [
       h('p', null, 'topo copie le dépôt des données d\'un topo ou d\'une bibliothèque, puis l\'ouvre. « Publier » continue sur les mêmes dépôts.'),
       repos.length ? sel : h('p', { class: 'note' }, 'Aucun compte connecté (ou aucun dépôt) : donnez l\'adresse du dépôt ; git doit y avoir accès sur cette machine.'),
       url,
-      p.browse ? null : h('label', { class: 'dlgfield' }, 'Ranger la copie dans (un dossier au nom du dépôt y sera créé)', parent)]; },
-    valid: () => !!pick() && (p.browse || !!parent.value.trim()) });
-  if (ok) go('clone', { repo: pick(), parent: p.browse ? '' : parent.value.trim() }, 'Copie de ' + pick() + '…');
+      named ? h('p', { class: 'note' }, 'La copie sera rangée dans ' + p.root + '.') : p.browse ? null : h('label', { class: 'dlgfield' }, 'Ranger la copie dans (un dossier au nom du dépôt y sera créé)', parent)]; },
+    valid: () => !!pick() && (p.browse || named || !!parent.value.trim()) });
+  if (ok) go('clone', { repo: pick(), parent: p.browse || named ? '' : parent.value.trim() }, 'Copie de ' + pick() + '…');
 }
 function appHeader(o) {
   helpSector = !!o.sector;
