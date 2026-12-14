@@ -56,3 +56,34 @@ func TestDesktopOpen(t *testing.T) {
 		t.Error("ouverture depuis une autre origine acceptée")
 	}
 }
+
+// Barre de menu de la fenêtre : route absente sans Options.MenuBar ; sinon état, bascule,
+// choix explicite ; annoncée dans l'espace de travail.
+func TestDesktopMenuBar(t *testing.T) {
+	s, _ := newTestServer(t)
+	if w := do(s, "POST", "/api/desktop/menubar", nil, `{"toggle":true}`); w.Code != 404 {
+		t.Fatalf("route sans MenuBar : %d", w.Code)
+	}
+	shown := true
+	s2, _ := newTestServer(t)
+	s2.opts.MenuBar = func(v *bool) bool {
+		if v != nil {
+			shown = *v
+		}
+		return shown
+	}
+	var r struct{ Shown bool }
+	histJSON(t, s2, "POST", "/api/desktop/menubar", `{"toggle":true}`, &r)
+	if r.Shown || shown {
+		t.Fatalf("bascule : %+v", r)
+	}
+	histJSON(t, s2, "POST", "/api/desktop/menubar", `{"show":true}`, &r)
+	if !r.Shown || !shown {
+		t.Fatalf("affichage : %+v", r)
+	}
+	var ws struct{ Menubar bool }
+	histJSON(t, s2, "GET", "/api/workspace", "", &ws)
+	if !ws.Menubar {
+		t.Error("barre de menu non annoncée")
+	}
+}

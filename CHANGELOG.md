@@ -26,6 +26,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   utilisées dans le secteur).
 - Application Android : **Retour** ferme d'abord ce qui est ouvert (menu, boîte, panneau, outil, sélection, plein
   écran) avant de quitter la page.
+- Éditeur : menu « Envoyer sur GitHub… ». Connexion à un compte GitHub par code (sans clé SSH ni jeton à copier) ;
+  données du dossier ouvert rangées dans un dépôt privé (« Envoyer les données » : version, récupération des
+  modifications faites ailleurs avec fusion, envoi) ; site publié dans un dépôt public créé au besoin, GitHub Pages
+  activé par topo. Case « Publier automatiquement à chaque envoi des données » : workflow GitHub Actions écrit dans le
+  dépôt des données, clé de déploiement limitée au dépôt du site, sans jeton personnel.
 
 ### Modifié
 - Mémoire des images adaptée à la machine : budget au quart de la mémoire disponible, redimensionnement en flux
@@ -38,12 +43,22 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   toutes les 4 s (réponse vide s'il n'a pas changé) et la vérification du topo n'est plus refaite à chaque lecture
   (lecture d'un secteur : de 20 à 45 ms à 3 ms sur un topo de 180 voies). Tracé au stylet et survol de l'outil
   Tracer sans redessiner toutes les voies.
+- Éditeur : en-tête rangé. Groupes séparés par un filet (édition, historique, aperçu, publication, aide), boutons de
+  même aspect (désactivés estompés, sans tirets), bouton « PDF » accolé au menu « Aperçu », bouton **Publier** dédié,
+  niveaux du fil d'Ariane plus discrets.
+- Application de bureau (Linux, Windows) : barre de menu masquable (Affichage › Masquer la barre de menu, ou
+  Ctrl+Maj+M, qui la rétablit aussi ; bouton dans l'aide) ; le choix est retenu d'un lancement à l'autre.
+
+### Retiré
+- Éditeur : réglages manuels de publication (adresse git, branche). La clé `publish:` de `topo.yaml` et les tâches
+  `publish:pages` / `publish:rsync` restent.
 
 ### Corrigé
 - Outil Tracer : toucher le numéro, le nom ou la cotation d'une autre voie en traçant ne change plus de voie par
   accident (`Alt` / `Ctrl` + clic, la liste ou ◀ ▶ pour changer).
 - Android (Termux) : l'écriture d'un fichier tuait `topo` (appel système `fchmodat2` interdit) ; plein écran du
   secteur : la photo ne s'affichait pas (page noire).
+
 
 ## [0.9.1] - 2026-12-03
 

@@ -15,6 +15,7 @@ import (
 func newTestServer(t *testing.T) (*Server, string) {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // compte GitHub : jamais celui de la machine
 	dir := t.TempDir()
 	must := func(err error) {
 		if err != nil {
