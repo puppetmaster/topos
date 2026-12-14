@@ -138,7 +138,7 @@ var readOnlyPOST = []string{"/smooth", "/simplify", "/preview", "/photo-widths",
 func isManage(pattern string) bool {
 	p := pattern[strings.IndexByte(pattern, ' ')+1:]
 	switch {
-	case strings.HasPrefix(p, "/api/library/"), strings.HasPrefix(p, "/api/history/"), strings.HasPrefix(p, "/api/desktop/"):
+	case strings.HasPrefix(p, "/api/library/"), strings.HasPrefix(p, "/api/history/"), strings.HasPrefix(p, "/api/desktop/"), strings.HasPrefix(p, "/api/switch/"):
 		return true
 	case strings.HasSuffix(p, "/migrate"), strings.HasSuffix(p, "/theme"), strings.HasSuffix(p, "/publish"), strings.HasSuffix(p, "/publish/config"):
 		return true
@@ -171,7 +171,8 @@ func hostedOff(pattern string) bool {
 	p := pattern[strings.IndexByte(pattern, ' ')+1:]
 	return strings.HasPrefix(p, "/api/history/") || p == "/api/library/convert" || strings.HasSuffix(p, "/migrate") ||
 		strings.HasSuffix(p, "/publish/config") || // réglages Git : la publication passe par le service
-		strings.HasPrefix(p, "/api/desktop/")
+		strings.HasPrefix(p, "/api/desktop/") ||
+		strings.HasPrefix(p, "/api/switch/") // dossiers de la machine ; les espaces sont des liens
 }
 
 // authz enveloppe le gestionnaire d'une route : sans Authorizer, rien ; sinon la

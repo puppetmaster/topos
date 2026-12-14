@@ -96,6 +96,11 @@ type Options struct {
 	// (TOPO_GITHUB_CLIENT_ID ou GitHubClientID, compte rangé dans le dossier de
 	// configuration), jamais en mode hébergé.
 	GitHub *GitHubOptions
+	// Switcher : menu « Mes topos » (switch.go) ; nil : pas de menu.
+	Switcher Switcher
+	// Token : jeton d'accès imposé (topo serve qui change de dossier : la page garde son
+	// accès) ; vide : tiré au hasard quand il en faut un.
+	Token string
 }
 
 // Server est le serveur d'édition d'un espace de travail : une bibliothèque de
@@ -325,7 +330,10 @@ func Serve(ctx context.Context, opts Options) error {
 	s.setAllowedHosts(ln.Addr().String(), opts.AllowedHosts...)
 	s.setPreviewHosts(pln.Addr().String(), opts.AllowedHosts...)
 	if !isLoopback(ln.Addr().String()) || opts.RequireToken {
-		if s.token, err = newToken(); err != nil {
+		if s.token = opts.Token; s.token == "" {
+			s.token, err = newToken()
+		}
+		if err != nil {
 			_ = ln.Close()
 			_ = pln.Close()
 			return err
@@ -560,6 +568,12 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /api/github/data", s.handleDataGet)
 		mux.HandleFunc("POST /api/github/data/connect", jsonOnly(s.handleDataConnect))
 		mux.HandleFunc("POST /api/github/data/sync", jsonOnly(s.handleDataSync))
+	}
+	if s.opts.Switcher != nil {
+		mux.HandleFunc("GET /api/switch", s.handleSwitchGet)
+		for _, a := range []string{"open", "clone", "new", "forget"} {
+			mux.HandleFunc("POST /api/switch/"+a, jsonOnly(s.handleSwitchAct(a)))
+		}
 	}
 	// historique Git de l'espace de travail (history_api.go)
 	mux.HandleFunc("GET /api/history/status", s.handleHistoryStatus)

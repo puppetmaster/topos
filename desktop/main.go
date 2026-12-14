@@ -85,8 +85,8 @@ func main() {
 	start := ""
 	if len(os.Args) > 1 {
 		start = os.Args[1]
-	} else if len(d.cfg.Recent) > 0 {
-		start = d.cfg.Recent[0]
+	} else if rec := d.cfg.recent(); len(rec) > 0 {
+		start = rec[0]
 	}
 	if start != "" {
 		d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
@@ -261,6 +261,7 @@ func (d *desk) openDir(dir string) error {
 			RequireToken: true,
 			OpenURL:      d.app.Browser.OpenURL,
 			MenuBar:      d.menuBarFunc(),
+			Switcher:     d.switcher(),
 			BuildQuiet:   time.Second,
 			Logf:         log.Printf,
 			Ready: func(editorAddr, _, token string) {
@@ -318,6 +319,34 @@ func (d *desk) createAndOpen() {
 	}
 	if err := d.openDir(dir); err != nil {
 		d.errorBox("Impossible d'ouvrir la bibliothèque", err)
+	}
+}
+
+// switcher : menu « Mes topos » de l'éditeur : dossiers récents, dialogues du système ; le
+// changement de dossier est fait après la réponse (l'éditeur en cours est arrêté), la
+// fenêtre va d'elle-même au nouvel éditeur.
+func (d *desk) switcher() *editor.LocalSwitcher {
+	return &editor.LocalSwitcher{
+		Recent: d.cfg.rec,
+		Current: func() string {
+			if s := d.current(); s != nil {
+				return s.dir
+			}
+			return ""
+		},
+		Browse: func(title string) (string, error) {
+			return d.app.Dialog.OpenFile().CanChooseDirectories(true).CanChooseFiles(false).CanCreateDirectories(true).
+				SetTitle(title).SetButtonText("Choisir").AttachToWindow(d.win).PromptForSingleSelection()
+		},
+		Switch: func(dir string) (string, error) {
+			go func() {
+				time.Sleep(300 * time.Millisecond) // la réponse part avant l'arrêt de l'éditeur
+				if err := d.openDir(dir); err != nil {
+					d.errorBox("Impossible d'ouvrir ce dossier", err)
+				}
+			}()
+			return "", nil
+		},
 	}
 }
 

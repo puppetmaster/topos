@@ -322,6 +322,12 @@ commit. Migrations : goose. Requêtes : sqlc.
   devenir un dépôt Git (un commit par révision).
 - Dans l'interface : « Télécharger l'espace (.zip) » pour les propriétaires, « Importer un dossier (.zip) » à la
   création.
+- **Depuis un dépôt** (page Administration, « Créer un espace ») : adresse `https://` du dépôt des données d'un topo ou
+  d'une bibliothèque (GitHub, Codeberg…), et son jeton s'il est privé. Le serveur en fait une copie (hôte public
+  seulement : ni fichier local, ni réseau interne, ni redirection ; le jeton ne sert qu'à la copie, jamais gardé ni
+  journalisé), vérifie que c'est un topo ou une bibliothèque, puis la charge dans l'espace comme `topo-host import`.
+- **Navigation** : le menu « Mes topos » de l'éditeur d'un espace liste les espaces du compte (liens vers leur
+  éditeur) et mène à la page de tous les espaces ; il n'ouvre rien sur le disque du serveur.
 
 ## 11. Étapes
 

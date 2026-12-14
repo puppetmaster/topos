@@ -35,7 +35,10 @@ Typst est fourni dans chaque paquet : rien d'autre à installer pour le PDF.
     l'adresse d'un dépôt collée ; topo en fait une copie dans le dossier choisi (un sous-dossier au nom du dépôt,
     sans « -donnees »), puis l'ouvre. « Publier » y continue sur les mêmes dépôts. Pour retrouver ses topos sur une
     nouvelle machine, ou travailler à plusieurs ;
-  - les **dossiers récents** (8 au plus ; ✕ pour en retirer un).
+  - les **dossiers récents** (12 au plus, partagés avec `topo serve` ; ✕ pour en retirer un).
+- **Dans l'éditeur**, le menu « Mes topos » (à gauche de l'en-tête) fait la même chose sans repasser par l'accueil :
+  dossiers récents, ouvrir un dossier, depuis GitHub ou Codeberg, nouveau topo, nouvelle bibliothèque (dialogues du
+  système).
 - **Menu Fichier** : les mêmes actions (Ctrl+O, Ctrl+N, « Ouvrir depuis GitHub ou Codeberg… »), « Accueil », « Ouvrir le dossier dans le gestionnaire
   de fichiers ». Un dossier peut aussi être passé en argument : `topo-desktop mon-topo`.
 - **Publier** : menu Aperçu › « Publier le site… » de l'éditeur (GitHub Pages, voir le README principal).
@@ -43,8 +46,8 @@ Typst est fourni dans chaque paquet : rien d'autre à installer pour le PDF.
   n'a pas d'onglets).
 - **À la fermeture**, l'éditeur s'arrête proprement : les modifications en attente sont versionnées si
   l'historique est activé.
-- **Préférences** (dossiers récents) : `<dossier de configuration>/topo/desktop.json`, par exemple
-  `~/.config/topo/desktop.json` sous Linux.
+- **Préférences** : `<dossier de configuration>/topo/desktop.json` (barre de menu) et `recent.json` (dossiers
+  récents, partagés avec `topo serve`), par exemple dans `~/.config/topo/` sous Linux.
 
 ## Fonctionnement
 
