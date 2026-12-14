@@ -10,6 +10,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Publier sur **Codeberg** : le site est envoyé directement à git-pages (le nouveau serveur de Codeberg Pages, seul
+  ouvert aux comptes récents), en plus de la branche `pages` ; aucun webhook ni réglage à faire sur Codeberg.
+- **Ouvrir un topo depuis GitHub ou Codeberg** : `topo clone <compte/dépôt | adresse> [dossier]`, et « Ouvrir
+  depuis GitHub ou Codeberg… » dans l'application de bureau (accueil, menu Fichier) : copie du dépôt des données avec
+  le compte connecté (dépôts privés compris), vérifiée (topo ou bibliothèque), puis ouverte ; « Publier » y continue
+  sur les mêmes dépôts.
 - Assistant « Publier », Options : **« Utiliser un dépôt existant… »** pour les données et pour le site (liste des
   dépôts du compte, GitHub ou Forgejo). Des données déjà présentes dans le dépôt sont réunies avec celles du dossier
   si elles ne se contredisent pas ; sinon rien ne change et l'assistant propose un autre dépôt.

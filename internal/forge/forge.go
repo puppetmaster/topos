@@ -6,7 +6,7 @@
 //     (branche gh-pages), mise en ligne suivie par l'API, publication automatique par
 //     GitHub Actions ;
 //   - Forgejo et Gitea (Codeberg, ou toute instance) : connexion par un jeton créé sur
-//     l'instance, même API pour les dépôts. Site sur Codeberg Pages (branche pages) pour
+//     l'instance, même API pour les dépôts. Site sur Codeberg Pages (branche pages, envoyée aussi à git-pages : PagesUpload) pour
 //     codeberg.org ; une autre instance n'héberge pas de site (données seulement).
 //
 // L'éditeur ne connaît que l'interface Forge ; le compte connecté (Account) dit laquelle.
@@ -93,6 +93,12 @@ type Forge interface {
 // lui, l'éditeur lit un fichier témoin sur le site publié.
 type PagesBuilds interface {
 	PagesLive(ctx context.Context, token, owner, name, commit string) (live bool, failure string, err error)
+}
+
+// PagesUpload : l'hébergeur reçoit le site construit directement, après l'envoi de la
+// branche du site (Codeberg : git-pages).
+type PagesUpload interface {
+	UploadPages(ctx context.Context, token, owner, name, dir string, extra map[string][]byte) error
 }
 
 // TokenLogin : l'hébergeur se connecte par un jeton à créer sur sa page TokenURL.
