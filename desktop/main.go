@@ -37,14 +37,14 @@ var icon []byte
 
 // desk : l'application, sa fenêtre et l'éditeur en cours (un dossier à la fois).
 type desk struct {
-	app   *application.App
-	win   *application.WebviewWindow
+	app     *application.App
+	win     *application.WebviewWindow
 	menuBar *application.Menu // barre de menu de la fenêtre (retirée puis remise : showMenuBar)
-	cfg   *config
-	mu    sync.Mutex
-	cur   *session
-	stuck *session   // éditeur arrêté trop lentement (voir stop)
-	open  sync.Mutex // une ouverture à la fois (dialogues, démarrage de l'éditeur)
+	cfg     *config
+	mu      sync.Mutex
+	cur     *session
+	stuck   *session   // éditeur arrêté trop lentement (voir stop)
+	open    sync.Mutex // une ouverture à la fois (dialogues, démarrage de l'éditeur)
 }
 
 // session : l'éditeur d'un dossier ; stop l'arrête et attend la fin (dernière version
@@ -111,6 +111,7 @@ func (d *desk) menu() *application.Menu {
 	f := m.AddSubmenu("Fichier")
 	f.Add("Ouvrir un dossier…").SetAccelerator("CmdOrCtrl+O").OnClick(func(*application.Context) { go d.chooseAndOpen() })
 	f.Add("Nouvelle bibliothèque…").SetAccelerator("CmdOrCtrl+N").OnClick(func(*application.Context) { go d.createAndOpen() })
+	f.Add("Ouvrir depuis GitHub ou Codeberg…").OnClick(func(*application.Context) { go d.goHomeTo("/?clone=1") })
 	f.Add("Accueil (dossiers récents)").OnClick(func(*application.Context) { go d.goHome() })
 	f.AddSeparator()
 	f.Add("Ouvrir le dossier dans le gestionnaire de fichiers").OnClick(func(*application.Context) {
@@ -225,10 +226,13 @@ func (d *desk) busy(dir string) bool {
 	}
 }
 
-func (d *desk) goHome() {
+func (d *desk) goHome() { d.goHomeTo("/") }
+
+// goHomeTo : l'accueil (u : son adresse, « /?clone=1 » ouvre le choix d'un dépôt).
+func (d *desk) goHomeTo(u string) {
 	_ = d.stop()
 	d.win.SetTitle("Topo")
-	d.win.SetURL("/")
+	d.win.SetURL(u)
 }
 
 // openDir ouvre un dossier (topo, bibliothèque, ou topo et site d'une bibliothèque)
@@ -315,6 +319,25 @@ func (d *desk) createAndOpen() {
 	if err := d.openDir(dir); err != nil {
 		d.errorBox("Impossible d'ouvrir la bibliothèque", err)
 	}
+}
+
+// cloneAndOpen : copie du dépôt dans un dossier choisi (un sous-dossier au nom du dépôt y
+// est créé), puis ouverture. Erreur renvoyée à la page d'accueil, qui l'affiche.
+func (d *desk) cloneAndOpen(repo string) error {
+	parent, err := d.app.Dialog.OpenFile().
+		CanChooseDirectories(true).CanChooseFiles(false).CanCreateDirectories(true).
+		SetTitle("Où ranger la copie ? (un dossier « " + editor.CloneName(repo) + " » y sera créé)").
+		SetButtonText("Copier ici").
+		AttachToWindow(d.win).
+		PromptForSingleSelection()
+	if err != nil || parent == "" {
+		return nil // annulé
+	}
+	dir, err := editor.Clone(context.Background(), editor.CloneOptions{Repo: repo, Dest: filepath.Join(parent, editor.CloneName(repo))})
+	if err != nil {
+		return err
+	}
+	return d.openDir(dir)
 }
 
 func (d *desk) errorBox(title string, err error) {
