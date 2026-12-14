@@ -32,6 +32,22 @@ var (
 	ErrNotFound = github.ErrNotFound // dépôt ou compte introuvable
 )
 
+// ScopeError : jeton valable, mais sans un droit dont topo a besoin (Forgejo : « token does
+// not have at least one of required scope(s): [write:user] »). Remède : un nouveau jeton avec
+// les droits indiqués par TokenHelp.
+type ScopeError struct{ Forge, Msg string }
+
+func (e *ScopeError) Error() string {
+	return "le jeton donné à topo n'a pas tous les droits nécessaires sur " + e.Forge + " (" + e.Msg + ")"
+}
+
+// authError : jeton refusé par une forge nommée (errors.Is(err, ErrAuth) ; le message
+// d'ErrAuth parle de GitHub).
+type authError struct{ forge string }
+
+func (e *authError) Error() string        { return "accès refusé par " + e.forge + " : reconnectez-vous" }
+func (e *authError) Is(target error) bool { return target == ErrAuth }
+
 // User : le compte d'un jeton.
 type User struct {
 	Login string
