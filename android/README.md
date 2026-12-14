@@ -1,7 +1,8 @@
 # Topo sur Android
 
 L'éditeur de topos sur votre téléphone ou votre tablette, pour corriger un topo au pied de la falaise ou tracer les
-voies au stylet. Tout est dans l'application, y compris Typst pour le PDF : pas besoin de Termux.
+voies au stylet. Tout est dans l'application, y compris Typst pour le PDF et git pour la sauvegarde : pas besoin de
+Termux.
 
 Il faut un appareil **arm64** (presque tous les téléphones et tablettes récents) avec **Android 11** ou plus.
 
@@ -29,9 +30,9 @@ Les PDF et autres fichiers téléchargés depuis l'éditeur arrivent dans **Tél
 Si vous aviez choisi un topo ou une bibliothèque avec une version précédente, il s'ouvre comme avant, et le dossier
 qui le contient sert de dossier des topos.
 
-Ce qui manque encore sur Android : l'accueil des autres versions, et « Ouvrir depuis GitHub ou Codeberg » (il faut
-`git`, absent du téléphone). Pour récupérer un topo sauvegardé, copiez-le avec git dans Termux, dans le dossier des
-topos.
+« Mes topos › Ouvrir depuis GitHub ou Codeberg » récupère un topo sauvegardé dans le dossier des topos ; **Publier**,
+l'historique et le travail à plusieurs marchent comme sur l'ordinateur (voir [Publier et
+sauvegarder](../docs/guide/publier.md)). Seul l'accueil des autres versions n'existe pas sur Android.
 
 ## Pour les développeurs
 
@@ -46,6 +47,13 @@ topos.
 - Changer de topo (menu « Mes topos ») relance l'éditeur dans le même processus, sur le même port et avec le même
   jeton : la page garde son accès. Pas d'accueil (il n'exige pas de jeton) ni de chemin tapé : seuls les dossiers du
   dossier des topos et les récents s'ouvrent.
+- **git** (statique, compilé par `scripts/build-git-static.sh`) est rangé sous `libgit.so` et
+  `libgit-remote-https.so`. git appelle ses programmes par leur nom : l'activité crée des liens `git` et
+  `git-remote-https` dans `files/git-core` (`GIT_EXEC_PATH`, en tête du `PATH`), réunit les certificats du système
+  dans `files/cacert.pem` (`GIT_SSL_CAINFO`) et accepte les dépôts du stockage partagé (`safe.directory`).
+- **DNS** : topo (Go sans cgo) et git (statique) n'ont pas accès au résolveur d'Android. L'activité écrit les
+  serveurs DNS du réseau actif dans `files/dns-servers` (`TOPO_DNS_FILE`) et les tient à jour ; topo s'en sert
+  (`internal/sysdns`) et donne à git l'adresse de l'hôte du dépôt toute faite (`http.curloptResolve`).
 - Le cache des images est dans le cache de l'application (`TOPO_CACHE_DIR`), qu'Android peut vider.
 - En arrière-plan, la page est mise en pause et le serveur surveille le dossier moins souvent (toutes les 5 s au lieu
   de 500 ms) : sur le stockage partagé, chaque passage coûte cher.
@@ -75,6 +83,8 @@ mkdir -p android/app/src/main/jniLibs/arm64-v8a
 CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags '-s -w' \
   -o android/app/src/main/jniLibs/arm64-v8a/libtopo.so ./cmd/topo
 scripts/fetch-typst.sh linux-arm64 /tmp/typst && cp /tmp/typst/typst android/app/src/main/jniLibs/arm64-v8a/libtypst.so
+scripts/fetch-git.sh /tmp/git && cp /tmp/git/git android/app/src/main/jniLibs/arm64-v8a/libgit.so \
+  && cp /tmp/git/git-remote-https android/app/src/main/jniLibs/arm64-v8a/libgit-remote-https.so
 gradle -p android assembleRelease    # android/app/build/outputs/apk/release/app-release.apk
 ```
 
@@ -94,3 +104,11 @@ base64 -w0 topo.jks    # valeur du secret ANDROID_KEYSTORE_B64
 
 puis déclarez dans les secrets du dépôt `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
 (`topo`) et `ANDROID_KEY_PASSWORD`. Gardez `topo.jks` en lieu sûr, hors du dépôt.
+
+### git embarqué
+
+git est compilé en statique (musl, arm64) par le workflow `git-static`, lancé à la main, qui le publie dans la
+version `git-static-<version>` du dépôt ; `scripts/fetch-git.sh` le télécharge et vérifie son empreinte. Pour changer
+de version de git : modifier `GIT_VERSION` et `GIT_SRC_SHA256` dans `scripts/git-release.env`, lancer le workflow,
+puis reporter l'empreinte qu'il affiche dans `GIT_LINUX_ARM64_SHA256`. git est sous licence GPL v2 : sa licence est
+dans l'APK (`git-COPYING.txt`) et la version publiée indique ses sources.
