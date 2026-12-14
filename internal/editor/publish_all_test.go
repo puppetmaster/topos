@@ -191,3 +191,118 @@ func TestFixOf(t *testing.T) {
 		}
 	}
 }
+
+// Autre hébergeur (Forgejo, sans site) : instance reconnue, connexion par jeton, puis
+// « Publier » sauvegarde les données seulement ; la publication automatique est refusée.
+func TestPublishAllForgejo(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git absent")
+	}
+	remotes := t.TempDir()
+	bare := func(name string) string { return filepath.Join(remotes, "moi", name+".git") }
+	mux := http.NewServeMux()
+	js := func(w http.ResponseWriter, code int, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(v)
+	}
+	var mu sync.Mutex
+	repos := map[string]bool{}
+	mux.HandleFunc("GET /api/v1/version", func(w http.ResponseWriter, r *http.Request) { js(w, 200, map[string]string{"version": "11.0.0"}) })
+	mux.HandleFunc("GET /api/v1/user", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "token jeton-forgejo" {
+			js(w, 401, map[string]string{"message": "invalid token"})
+			return
+		}
+		js(w, 200, map[string]string{"login": "moi", "full_name": "Moi"})
+	})
+	mux.HandleFunc("GET /api/v1/repos/moi/{n}", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if p, ok := repos[r.PathValue("n")]; ok {
+			js(w, 200, map[string]any{"name": r.PathValue("n"), "private": p, "owner": map[string]string{"login": "moi"}, "permissions": map[string]bool{"push": true}})
+			return
+		}
+		js(w, 404, map[string]string{"message": "not found"})
+	})
+	mux.HandleFunc("POST /api/v1/user/repos", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Name    string
+			Private bool
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		if out, err := exec.Command("git", "init", "-q", "--bare", bare(in.Name)).CombinedOutput(); err != nil {
+			js(w, 500, map[string]string{"message": string(out)})
+			return
+		}
+		mu.Lock()
+		repos[in.Name] = in.Private
+		mu.Unlock()
+		js(w, 201, map[string]any{"name": in.Name, "private": in.Private, "owner": map[string]string{"login": "moi"}, "permissions": map[string]bool{"push": true}})
+	})
+	fake := httptest.NewServer(mux)
+	defer fake.Close()
+
+	s, _ := newTestServer(t)
+	store := &github.Store{Path: filepath.Join(t.TempDir(), "github.json")}
+	s.gh.cfg = &GitHubOptions{ClientID: "cid", Store: store, Client: github.New(), HTTP: fake.Client(),
+		Remote: func(o, n string) string { return bare(n) }}
+	defer s.wg.Wait()
+
+	var probe struct {
+		Name     string
+		TokenURL string `json:"token_url"`
+		Pages    bool
+	}
+	histJSON(t, s, "POST", "/api/forge/probe", `{"url":"`+fake.URL+`"}`, &probe)
+	if probe.TokenURL != fake.URL+"/user/settings/applications" || probe.Pages {
+		t.Fatalf("instance : %+v", probe)
+	}
+	if w := do(s, "POST", "/api/forge/probe", nil, `{"url":"https://github.com"}`); w.Code != 400 {
+		t.Errorf("GitHub par jeton : %d", w.Code)
+	}
+	if w := do(s, "POST", "/api/forge/token", nil, `{"url":"`+fake.URL+`","token":"faux"}`); w.Code != 400 || !strings.Contains(w.Body.String(), "refuse") {
+		t.Fatalf("jeton refusé : %d %s", w.Code, w.Body)
+	}
+	w := do(s, "POST", "/api/forge/token", nil, `{"url":"`+fake.URL+`","token":"jeton-forgejo"}`)
+	if w.Code != 200 || strings.Contains(w.Body.String(), "jeton-forgejo") || !strings.Contains(w.Body.String(), `"kind":"forgejo"`) {
+		t.Fatalf("connexion : %d %s", w.Code, w.Body)
+	}
+	if a, _ := store.Load(); a == nil || a.Forge != "forgejo" || a.URL != fake.URL || a.Login != "moi" {
+		t.Fatalf("compte rangé : %+v", a)
+	}
+	var chk struct{ OK bool }
+	histJSON(t, s, "GET", "/api/github/check", "", &chk)
+	if !chk.OK {
+		t.Fatal("jeton Forgejo refusé à la vérification")
+	}
+
+	if w := do(s, "POST", "/api/publish/all", nil, `{"pdf":false}`); w.Code != 202 {
+		t.Fatalf("publication : %d %s", w.Code, w.Body)
+	}
+	var st struct {
+		Pending int
+		Forge   string
+		Job     *pubJob
+	}
+	for deadline := time.Now().Add(60 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		st.Job = nil
+		histJSON(t, s, "GET", "/api/publish", "", &st)
+		if st.Job != nil && st.Job.State != "running" {
+			break
+		}
+	}
+	j := st.Job
+	if j == nil || j.State != "done" || !j.NoSite || j.DataRepo != "moi/t-donnees" || !repos["t-donnees"] || j.SiteRepo != "" || st.Forge == "" {
+		t.Fatalf("publication : %+v (forge %q)", j, st.Forge)
+	}
+	if st.Pending != 0 {
+		t.Errorf("après sauvegarde : %d en attente", st.Pending)
+	}
+	if out, err := exec.Command("git", "--git-dir", bare("t-donnees"), "log", "--all", "--oneline").Output(); err != nil || len(out) == 0 {
+		t.Fatalf("données non envoyées : %v", err)
+	}
+	if w := do(s, "POST", "/api/publish/auto", nil, `{"enabled":true}`); w.Code != 400 || !strings.Contains(w.Body.String(), "GitHub") {
+		t.Errorf("publication automatique hors GitHub : %d %s", w.Code, w.Body)
+	}
+}

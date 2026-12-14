@@ -859,6 +859,20 @@ action, sans nom à choisir ni réglage à comprendre.
 - **Options** (repliées) : le compte et « Se déconnecter », les liens des deux dépôts, la **publication automatique
   à plusieurs** (plus bas).
 
+**Autres hébergeurs : Codeberg, Forgejo, Gitea.** À l'étape 1, « Codeberg, Forgejo ou Gitea » : l'adresse de
+l'hébergeur (`codeberg.org` par défaut, ou celle d'une instance), puis un **jeton d'accès** créé sur sa page des
+jetons (« Ouvrir la page des jetons » ; cocher `repository : Lecture et écriture` et `user : Lecture`), collé dans la
+fenêtre. Ensuite, le même bouton **Publier** :
+- **Codeberg** : données dans un dépôt privé, site sur **Codeberg Pages** (branche `pages`, adresse
+  `https://<compte>.codeberg.page/<titre>/`), mise en ligne vérifiée par un fichier témoin publié avec le site
+  (`topo-publication.txt`) ;
+- **autre instance Forgejo ou Gitea** : elles n'hébergent pas de sites ; le bouton **Sauvegarder** y range les
+  données (dépôt privé).
+
+La publication automatique à plusieurs n'existe que sur GitHub. Le code de chaque hébergeur est dans
+`internal/forge` (interface `Forge` : comptes, dépôts, accès de git, site) ; en ajouter un, c'est une
+implémentation de plus.
+
 Le compte est rangé sur la machine, lisible par l'utilisateur seul (`~/.config/topo/github.json` sous Linux,
 dossier de configuration du système ailleurs), et n'est jamais envoyé au navigateur ; git reçoit l'accès le temps
 d'une commande, par l'environnement (rien dans sa configuration ni dans l'adresse d'un dépôt). « Se déconnecter »
