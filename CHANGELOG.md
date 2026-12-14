@@ -10,6 +10,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Éditeur : menu **Mes topos** dans l'en-tête, dans tous les modes, pour passer d'un dossier ou d'un espace à
+  l'autre : dossiers récents (partagés entre l'application et `topo serve`), ouvrir un dossier, ouvrir depuis GitHub ou
+  Codeberg, nouveau topo (dossier à part, ou dans la bibliothèque ouverte), nouvelle bibliothèque ; `topo serve` change de dossier sans redémarrer (sur la machine seulement pour un
+  chemin tapé) ; service hébergé : les espaces du compte.
+- Service hébergé : **créer un espace depuis un dépôt** (page Administration) : copie https d'un hôte public, jeton
+  facultatif jamais gardé, contenu vérifié puis chargé dans l'espace.
 - Publier sur **Codeberg** : le site est envoyé directement à git-pages (le nouveau serveur de Codeberg Pages, seul
   ouvert aux comptes récents), en plus de la branche `pages` ; aucun webhook ni réglage à faire sur Codeberg.
 - **Ouvrir un topo depuis GitHub ou Codeberg** : `topo clone <compte/dépôt | adresse> [dossier]`, et « Ouvrir

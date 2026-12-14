@@ -77,8 +77,10 @@ var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 <label>Nom<input name="name" required maxlength="80"></label>
 <label>Identifiant (adresse)<input name="slug" required pattern="[a-z0-9][a-z0-9-]*" maxlength="63"></label>
 <label>Propriétaire (adresse e-mail)<input type="email" name="owner" required></label>
+<label>Importer depuis un dépôt (facultatif)<input name="repo" type="url" placeholder="https://codeberg.org/compte/mon-topo-donnees.git" pattern="https://.*"></label>
+<label>Jeton du dépôt, s'il est privé<input name="repo_token" type="password" autocomplete="off"></label>
 <button>Créer</button></form>
-<p class="muted">Un compte existant devient propriétaire tout de suite ; sinon il reçoit une invitation.</p>
+<p class="muted">Un compte existant devient propriétaire tout de suite ; sinon il reçoit une invitation. Avec un dépôt (GitHub, Codeberg… en https), l'espace reçoit son topo ou sa bibliothèque ; le jeton ne sert qu'à la copie et n'est jamais gardé.</p>
 <h2>Comptes</h2>
 <table><thead><tr><th>Compte</th><th>Espaces</th><th></th></tr></thead><tbody>
 {{range .Users}}<tr><td>{{.Name}}{{if .ServiceAdmin}} <span class="muted">(administrateur du service)</span>{{end}}<br><span class="muted">{{.Email}}</span></td>

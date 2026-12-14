@@ -50,7 +50,7 @@ function sv(tag, attrs, ...kids) {
 // d'un site qu'aucun topo n'utilise). Tout appel /api/… (sauf l'espace de travail, la bibliothèque et les images
 // d'aperçu) est automatiquement préfixé par /api/t/<topo>/… : les pages ne connaissent que les anciennes adresses.
 const CTX = { topo: null };
-const NO_CTX = /^\/api\/(workspace|library\/|preview\/|pdf-preview-img\/|history\/|desktop\/|github(\/|$)|forge\/)/;
+const NO_CTX = /^\/api\/(workspace|library\/|preview\/|pdf-preview-img\/|history\/|desktop\/|github(\/|$)|forge\/|switch(\/|$))/;
 const ctxURL = url => (CTX.topo && url.startsWith('/api/') && !NO_CTX.test(url) ? '/api/t/' + encodeURIComponent(CTX.topo) + url.slice(4) : url);
 async function api(url, opts) {
   const r = await fetch(ctxURL(url), opts);
@@ -348,11 +348,103 @@ function publishButton() {
   if (!hosted) setTimeout(pubBadgeRefresh, 0); // pastille : modifications pas encore publiées
   return ibtn('⇪', 'Publier', { c: 'c2 pubbtn', title: hosted ? 'Publier le site en ligne' : 'Publier le site et sauvegarder les données sur GitHub', onclick: () => publishDialog() });
 }
+// Menu « Mes topos » (GET /api/switch) : passer à un autre dossier (application, topo serve) ou à un
+// autre espace (service hébergé) sans quitter l'éditeur. La liste est relue à chaque ouverture du menu.
+let PLACES = null;
+function loadPlaces() { return api('/api/switch').then(p => { PLACES = p; return p; }).catch(() => PLACES); }
+function placesButton(guard) {
+  if (!WS || !WS.switch) return null;
+  if (!PLACES) loadPlaces();
+  const go = async (act, body, label) => {
+    if (guard && !guard('/edit')) return;
+    const veil = h('div', { class: 'switchveil', role: 'status' }, h('p', null, label || 'Ouverture…'));
+    document.body.append(veil);
+    let r;
+    try { r = await jsonPost('/api/switch/' + act, body); } catch (e) { veil.remove(); toast(e.message, 'err'); return; }
+    if (!r || r.url == null) { veil.remove(); return; }
+    if (r.url === '') { // la fenêtre de l'application change d'elle-même ; annulé si rien ne se passe
+      setTimeout(() => veil.remove(), 15000);
+      return;
+    }
+    // topo serve : le même serveur redémarre sur l'autre dossier ; on attend qu'il réponde
+    const t0 = Date.now();
+    await new Promise(res => setTimeout(res, 600));
+    while (Date.now() - t0 < 30000) {
+      try { const x = await fetch('/api/workspace', { cache: 'no-store' }); if (x.ok) break; } catch (e) { /* redémarrage */ }
+      await new Promise(res => setTimeout(res, 400));
+    }
+    location.href = r.url;
+  };
+  const items = () => {
+    const p = PLACES || { items: [] };
+    const out = p.items.map(it => ({
+      label: it.name, note: it.missing ? it.detail + ' — introuvable' : it.detail, checked: !!it.current, disabled: it.missing || it.current,
+      onclick: () => (it.url ? (location.href = it.url) : go('open', { path: it.id }, 'Ouverture de « ' + it.name + ' »…')),
+    }));
+    const acts = [];
+    if (p.browse) acts.push({ label: 'Ouvrir un dossier…', onclick: () => go('open', { path: '' }) });
+    else if (p.open_path) acts.push({ label: 'Ouvrir un dossier…', onclick: async () => {
+      const v = await dialog({ title: 'Ouvrir un dossier', confirm: 'Ouvrir', fields: [{ label: 'Chemin du topo ou de la bibliothèque', value: p.parent ? p.parent + '/' : '' }], valid: v => !!v[0].trim() });
+      if (v) go('open', { path: v[0] });
+    } });
+    if (p.clone) acts.push({ label: 'Ouvrir depuis GitHub ou Codeberg…', onclick: () => cloneDialog(p, go) });
+    // nouveau topo dans la bibliothèque ouverte (même formulaire que l'onglet Topos)
+    if (WS && !WS.standalone && typeof createTopoFlow === 'function') acts.push({ label: 'Nouveau topo dans « ' + (WS.name || 'cette bibliothèque') + ' »…', onclick: async () => { const sl = await createTopoFlow(); if (sl) location.href = topoURL(sl); } });
+    if (p.new) {
+      // dossier à part : titre, puis dossier (dialogue du système, ou chemin proposé sous le dossier parent)
+      const create = async (kind, what) => {
+        const base = p.parent ? p.parent.replace(/\/+$/, '') + '/' : '';
+        const fields = [{ label: kind === 'topo' ? 'Titre du topo' : 'Nom de la bibliothèque', value: '' }];
+        if (!p.browse) fields.push({ label: 'Dossier (vide ou absent ; par défaut : d\'après le titre)', value: base });
+        const v = await dialog({ title: what, confirm: p.browse ? 'Choisir le dossier…' : 'Créer', fields, valid: v => !!v[0].trim() });
+        if (!v) return;
+        let path = p.browse ? '' : v[1].trim();
+        if (!p.browse && (path === '' || path === base || path.endsWith('/'))) path = (path || base) + slugOf(v[0]);
+        go('new', { kind, path, title: v[0].trim() }, 'Création de « ' + v[0].trim() + ' »…');
+      };
+      acts.push({ label: 'Nouveau topo…', note: 'dans un dossier à part', onclick: () => create('topo', 'Nouveau topo') });
+      acts.push({ label: 'Nouvelle bibliothèque…', note: 'plusieurs topos qui partagent leurs sites', onclick: () => create('library', 'Nouvelle bibliothèque') });
+    }
+    if (p.home) acts.push({ label: 'Tous mes espaces', note: 'page du compte', onclick: () => { location.href = p.home; } });
+    const missing = p.items.filter(it => it.missing);
+    if (missing.length) acts.push({ label: 'Retirer les dossiers introuvables', onclick: async () => { for (const it of missing) await jsonPost('/api/switch/forget', { path: it.id }).catch(() => {}); loadPlaces(); } });
+    return [...out, ...(acts.length ? ['-', ...acts] : [])];
+  };
+  const name = (WS && WS.name) || 'Topos';
+  const btn = kebab('Mes topos', items, { cls: 'btn ib placesbtn', title: 'Mes topos : changer de dossier ou d\'espace', text: [h('span', { class: 'lb placesname' }, name), ' ▾'] });
+  btn.addEventListener('pointerenter', () => loadPlaces(), { once: true });
+  btn.addEventListener('focus', () => loadPlaces(), { once: true });
+  return h('span', { class: 'kebabbox placesbox' }, btn);
+}
+// slugOf : nom de dossier tiré d'un titre (« Les Dentelles » : les-dentelles).
+const slugOf = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'topo';
+// Copie d'un dépôt (compte connecté : sa liste ; sinon une adresse), puis ouverture.
+async function cloneDialog(p, go) {
+  let repos = [];
+  try { repos = (await api('/api/forge/repos')).repos || []; } catch (e) { /* aucun compte : l'adresse seule */ }
+  const sel = h('select', { size: 7, class: 'publist', 'aria-label': 'Dépôts du compte' }, ...repos.map(r => h('option', { value: r.repo }, r.repo + (r.private ? ' (privé)' : ''))));
+  const url = h('input', { type: 'text', placeholder: 'ou l\'adresse : https://codeberg.org/compte/mon-topo-donnees.git', 'aria-label': 'Adresse du dépôt', autocomplete: 'off', spellcheck: false });
+  const parent = h('input', { type: 'text', value: p.parent || '', 'aria-label': 'Dossier où ranger la copie' });
+  let ctl;
+  const pick = () => url.value.trim() || sel.value;
+  sel.onchange = () => { url.value = ''; ctl.sync(); };
+  url.oninput = () => ctl.sync();
+  parent.oninput = () => ctl.sync();
+  const ok = await dialog({ title: 'Ouvrir depuis GitHub ou Codeberg', confirm: p.browse ? 'Choisir le dossier…' : 'Copier et ouvrir', wide: true,
+    body: c => { ctl = c; return [
+      h('p', null, 'topo copie le dépôt des données d\'un topo ou d\'une bibliothèque, puis l\'ouvre. « Publier » continue sur les mêmes dépôts.'),
+      repos.length ? sel : h('p', { class: 'note' }, 'Aucun compte connecté (ou aucun dépôt) : donnez l\'adresse du dépôt ; git doit y avoir accès sur cette machine.'),
+      url,
+      p.browse ? null : h('label', { class: 'dlgfield' }, 'Ranger la copie dans (un dossier au nom du dépôt y sera créé)', parent)]; },
+    valid: () => !!pick() && (p.browse || !!parent.value.trim()) });
+  if (ok) go('clone', { repo: pick(), parent: p.browse ? '' : parent.value.trim() }, 'Copie de ' + pick() + '…');
+}
 function appHeader(o) {
   helpSector = !!o.sector;
   const web = o.web === undefined ? (CTX.topo ? '/' : null) : o.web;
   return h('div', { class: 'appbar' }, h('header', { class: 'apphead' },
     h('a', { class: 'brand', href: '/edit', title: 'Topo : accueil (tous les topos)', 'aria-label': 'Topo : accueil', onclick: o.guard ? ev => { if (!o.guard('/edit')) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, 'Topo')),
+    placesButton(o.guard),
     navBar(o.active, o.guard),
     o.controls && o.controls.length ? h('div', { class: 'headctl' }, ...o.controls) : null,
     h('span', { class: 'sp' }),

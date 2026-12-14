@@ -58,6 +58,15 @@ topo serve ma-biblio/topos/cote-d-or      # la bibliothèque s'ouvre directement
 topo serve mon-topo                       # topo autonome : même interface, un seul topo
 topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi les PDF (/<topo>/topo.pdf sur le port des pages web, typst requis)
 ```
+- **Mes topos** (menu à gauche de l'en-tête, au nom du dossier ouvert) : passer à un autre topo ou à une autre
+  bibliothèque sans quitter l'éditeur, dans tous les modes. Avec `topo serve` et l'application de bureau : les
+  **dossiers récents** (partagés entre les deux, `~/.config/topo/recent.json`), « Ouvrir un dossier… », « Ouvrir
+  depuis GitHub ou Codeberg… » (copie du dépôt, voir plus bas), « Nouveau topo… » (topo autonome dans un dossier à
+  part : un site et un secteur vide, prêts à remplir) et « Nouvelle bibliothèque… » ; une bibliothèque ouverte propose
+  aussi « Nouveau topo dans … » (le formulaire de l'onglet Topos, partout, service hébergé compris) ; `topo serve` change
+  de dossier sans redémarrer (même adresse, même jeton : la page garde son accès). Ouvrir un chemin, créer ou copier
+  n'est permis que si `topo serve` écoute sur cette machine (`127.0.0.1`, par défaut) : ouvert sur le réseau, il ne
+  propose que les dossiers récents. Dans le service hébergé : les espaces du compte, et « Tous mes espaces ».
 - **Deux ports, deux origines** : l'éditeur et son API d'écriture sont sur le port de `--addr` (8080), les pages web
   sur le port suivant (8081, ou un port libre si celui-ci est pris ; les deux adresses sont affichées au démarrage).
   Le JavaScript d'un thème tourne sur l'origine des pages web et ne peut donc pas appeler l'éditeur.

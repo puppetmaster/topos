@@ -2,9 +2,12 @@ package editor
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,6 +37,12 @@ type CloneOptions struct {
 	Store  *github.Store
 	Client *github.Client
 	HTTP   *http.Client
+	// Server : copie faite par un serveur (service hébergé) : aucun compte de la machine,
+	// adresse https d'un hôte public seulement (ni fichier local, ni réseau interne, ni
+	// redirection), Token facultatif pour un dépôt privé (utilisé le temps de la copie,
+	// jamais écrit).
+	Server bool
+	Token  string
 }
 
 // Account : le compte connecté sur cette machine (nil sans compte) et son hébergeur.
@@ -97,13 +106,31 @@ func Clone(ctx context.Context, o CloneOptions) (string, error) {
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
-	a, f, err := Account(o.Store, o.Client, o.HTTP)
-	if err != nil {
-		return "", err
-	}
-	remote, env, err := cloneSource(o.Repo, a, f)
-	if err != nil {
-		return "", err
+	var a *github.Account
+	var f forge.Forge
+	var remote string
+	var env []string
+	if o.Server {
+		u, err := PublicRepoURL(ctx, o.Repo)
+		if err != nil {
+			return "", err
+		}
+		remote = u.String()
+		env = []string{"GIT_ALLOW_PROTOCOL=https", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
+			"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=http.followRedirects", "GIT_CONFIG_VALUE_0=false"}
+		if o.Token != "" {
+			env = append(env, "GIT_CONFIG_KEY_1=http.https://"+u.Host+"/.extraheader",
+				"GIT_CONFIG_VALUE_1=Authorization: Basic "+base64.StdEncoding.EncodeToString([]byte("x-access-token:"+o.Token)))
+		} else {
+			env = append(env, "GIT_CONFIG_KEY_1=http.lowSpeedTime", "GIT_CONFIG_VALUE_1=60")
+		}
+	} else {
+		if a, f, err = Account(o.Store, o.Client, o.HTTP); err != nil {
+			return "", err
+		}
+		if remote, env, err = cloneSource(o.Repo, a, f); err != nil {
+			return "", err
+		}
 	}
 	_, statErr := os.Stat(dest)
 	created := errors.Is(statErr, os.ErrNotExist)
@@ -122,6 +149,41 @@ func Clone(ctx context.Context, o CloneOptions) (string, error) {
 		return "", fmt.Errorf("%s n'est pas un dépôt de données de topo (ni topo.yaml ni library.yaml) : rien n'a été gardé", cleanRemote(remote))
 	}
 	return dest, nil
+}
+
+// PublicRepoURL : adresse https d'un dépôt sur un hôte public (copie faite par un serveur) :
+// ni identifiant dans l'adresse, ni port exotique, ni hôte qui résout vers une adresse
+// locale, privée ou réservée.
+func PublicRepoURL(ctx context.Context, raw string) (*url.URL, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return nil, errors.New("adresse du dépôt : https://hôte/compte/dépôt(.git) attendue")
+	}
+	if p := u.Port(); p != "" && p != "443" {
+		return nil, errors.New("adresse du dépôt : port 443 seulement")
+	}
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, u.Hostname())
+	if err != nil || len(ips) == 0 {
+		return nil, errors.New("hôte du dépôt introuvable : " + u.Hostname())
+	}
+	for _, ip := range ips {
+		a := ip.IP
+		if a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() || a.IsUnspecified() || a.IsMulticast() ||
+			a.IsInterfaceLocalMulticast() || isReserved(a) {
+			return nil, errors.New("hôte du dépôt refusé : adresse non publique")
+		}
+	}
+	return u, nil
+}
+
+// isReserved : plages ni privées ni publiques (partage d'opérateur, documentation…).
+func isReserved(ip net.IP) bool {
+	for _, c := range []string{"100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "64:ff9b::/96", "2001:db8::/32"} {
+		if _, n, err := net.ParseCIDR(c); err == nil && n.Contains(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 // cloneSource : adresse à copier et accès de git. « compte/dépôt » et les adresses https de

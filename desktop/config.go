@@ -5,21 +5,23 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 
 	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/recent"
 )
 
-const maxRecent = 8
+const maxRecent = recent.Max
 
 // config : préférences de l'application (dossiers récents, le plus récent en tête),
 // dans <dossier de configuration de l'utilisateur>/topo/desktop.json.
 type config struct {
-	mu     sync.Mutex
-	path   string
-	Recent []string `json:"recent"`
+	mu   sync.Mutex
+	path string
+	rec  *recent.List // dossiers récents, partagés avec topo serve (internal/recent)
+	// Recent : ancienne liste (repris une fois dans recent.json), plus écrite.
+	Recent []string `json:"recent,omitempty"`
 	// MenuHidden : barre de menu masquée (Linux, Windows ; Ctrl+Maj+M la rétablit).
 	MenuHidden bool `json:"menu_hidden,omitempty"`
 }
@@ -51,34 +53,31 @@ func loadConfig() *config {
 			log.Printf("%s illisible, ignoré : %v", c.path, err)
 		}
 	}
+	c.rec = recent.Default(c.path)
+	c.Recent = nil
 	return c
 }
 
-// recent : copie de la liste des dossiers récents.
+// recent : les dossiers récents, le plus récent en tête.
 func (c *config) recent() []string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return slices.Clone(c.Recent)
+	if c.rec == nil {
+		return nil
+	}
+	return c.rec.Paths()
 }
 
-// remember place dir en tête des dossiers récents et enregistre.
+// remember place dir en tête des dossiers récents.
 func (c *config) remember(dir string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.Recent = slices.DeleteFunc(c.Recent, func(s string) bool { return s == dir })
-	c.Recent = append([]string{dir}, c.Recent...)
-	if len(c.Recent) > maxRecent {
-		c.Recent = c.Recent[:maxRecent]
+	if c.rec != nil {
+		c.rec.Add(dir)
 	}
-	c.saveLocked()
 }
 
 // forget retire dir des dossiers récents.
 func (c *config) forget(dir string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.Recent = slices.DeleteFunc(c.Recent, func(s string) bool { return s == dir })
-	c.saveLocked()
+	if c.rec != nil {
+		c.rec.Forget(dir)
+	}
 }
 
 func (c *config) saveLocked() {

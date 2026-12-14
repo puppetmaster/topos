@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"strconv"
@@ -15,7 +17,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/puppetmaster/topos/internal/auth"
+	"github.com/puppetmaster/topos/internal/editor"
 	"github.com/puppetmaster/topos/internal/store"
+	"github.com/puppetmaster/topos/internal/store/mirror"
 	"github.com/puppetmaster/topos/internal/store/pgstore"
 )
 
@@ -139,6 +143,24 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 		data["Error"] = "nom de l'espace manquant"
 		return
 	}
+	// dépôt de données à importer (facultatif) : copié avant de créer l'espace (une adresse
+	// refusée ou un dépôt qui n'est pas un topo ne laisse rien derrière)
+	var src string
+	if repo := strings.TrimSpace(r.PostFormValue("repo")); repo != "" {
+		tmp, err := os.MkdirTemp(h.cfg.CacheDir, "import-")
+		if err != nil {
+			data["Error"] = "import : " + err.Error()
+			return
+		}
+		defer func() { _ = os.RemoveAll(tmp) }()
+		cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+		src, err = editor.Clone(cctx, editor.CloneOptions{Repo: repo, Dest: filepath.Join(tmp, "depot"), Server: true, Token: strings.TrimSpace(r.PostFormValue("repo_token"))})
+		cancel()
+		if err != nil {
+			data["Error"] = "import du dépôt : " + err.Error()
+			return
+		}
+	}
 	if err := pgstore.CreateWorkspace(ctx, h.cfg.Pool, slug, name); err != nil {
 		if errors.Is(err, store.ErrExists) {
 			data["Error"] = "un espace « " + slug + " » existe déjà"
@@ -147,9 +169,17 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 		}
 		return
 	}
-	// un espace vide doit contenir un topo pour que l'éditeur s'ouvre : squelette d'un topo autonome
+	// un espace vide doit contenir un topo pour que l'éditeur s'ouvre : squelette d'un topo
+	// autonome, ou le contenu du dépôt importé
 	st, err := pgstore.Open(ctx, h.cfg.Pool, slug, h.cfg.Blobs)
-	if err == nil {
+	switch {
+	case err != nil:
+	case src != "":
+		var n int
+		if n, err = mirror.Seed(ctx, st, src); err == nil {
+			data["Imported"] = n
+		}
+	default:
 		_, err = st.Write(ctx, "topo.yaml", []byte("title: "+yamlString(name)+"\n"), store.Absent)
 	}
 	if err != nil {
@@ -174,6 +204,9 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 		data["Info"] = "Espace « " + name + " » créé ; invitation envoyée à " + email + "."
 	} else {
 		data["Info"] = "Espace « " + name + " » créé. Transmettez ce lien à " + email + " (valable 7 jours) : " + link
+	}
+	if n, ok := data["Imported"].(int); ok {
+		data["Info"] = data["Info"].(string) + " " + strconv.Itoa(n) + " fichiers importés du dépôt."
 	}
 }
 

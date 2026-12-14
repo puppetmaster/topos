@@ -516,7 +516,8 @@ func cmdServe(args []string) error {
 	// (dernière version automatique de l'historique comprise)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return editor.Serve(ctx, editor.Options{
+	first := true
+	opts := editor.Options{
 		Dir: dirArg(pos), Addr: *addr, PDF: *doPDF, BuildQuiet: 5 * time.Second, Version: version,
 		AllowExternalTheme: *allowExt, AllowedHosts: hosts, TypstTimeout: *typstTimeout, RequireToken: *app,
 		Logf: func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) },
@@ -532,9 +533,17 @@ func cmdServe(args []string) error {
 				q = "?token=" + token // écoute réseau : le jeton est exigé, il est mis en cookie à la première visite
 			}
 			// pages web (aperçu) et éditeur (API d'écriture) : deux ports, donc deux origines
-			fmt.Printf("topo serve : éditeur http://%s%s%s  ·  pages web http://%s/%s  (Ctrl+C pour arrêter)\n", fix(editorAddr), editor.EditPath(dirArg(pos)), q, fix(previewAddr), q)
+			path := "/edit" // après un changement de dossier (menu « Mes topos »)
+			if first {
+				path, first = editor.EditPath(dirArg(pos)), false
+			}
+			fmt.Printf("topo serve : éditeur http://%s%s%s  ·  pages web http://%s/%s  (Ctrl+C pour arrêter)\n", fix(editorAddr), path, q, fix(previewAddr), q)
 		},
-	})
+	}
+	if *app { // Android : un seul dossier, choisi par l'application
+		return editor.Serve(ctx, opts)
+	}
+	return serveLoop(ctx, opts)
 }
 
 // titleWords met une majuscule à chaque mot (strings.Title est déprécié).
@@ -572,49 +581,11 @@ func cmdInit(args []string) error {
 	if _, err := os.Stat(filepath.Join(dir, model.LibraryFile)); err == nil {
 		return fmt.Errorf("%s est une bibliothèque : `topo new-topo` y crée un topo", dir)
 	}
-	title := titleWords(strings.ReplaceAll(filepath.Base(dir), "-", " "))
-	slug := model.Slugify(title)
-	if !model.ValidSlug(slug) || model.ReservedSiteSlug(slug) {
-		slug = "site"
-	}
-	site := path.Join(model.SitesDir, slug)
-	files := map[string]string{
-		"topo.yaml": model.FormatLine() + fmt.Sprintf(`title: %s
-subtitle: Falaise
-date: %s
-lang: fr
-grading: french        # french | uiaa | yds | font
-theme: default
-# cover: images/cover.jpg
-authors:
-  - { role: Auteur, names: [Votre nom] }
-license: CC BY-NC-SA 4.0
-intro: intro.md
-pdf: { paper: a4, orientation: landscape }
-# sites: [%s]          # ordre des sites (sinon : ordre alphabétique des dossiers de sites/)
-`, title, "2025-01", slug),
-		"intro.md": "Présentation du topo : accès, conseils.\n",
-		path.Join(site, model.SiteFile): fmt.Sprintf(`name: %s
-description: |
-  Présentation du site (Markdown).
-approach: Accès depuis le parking
-# location: { lat: 45.0, lon: 5.0 }
-# panorama: { image: images/panorama.jpg, caption: Vue d'ensemble }
-`, title),
-		path.Join(site, "sectors/01-premier-secteur.yaml"): model.SectorTemplate("Premier secteur", true),
-		path.Join(site, "images/.gitkeep"):                 "",
-	}
-	root, err := safefs.OpenDir(dir)
+	slug, err := model.CreateTopo(dir, titleWords(strings.ReplaceAll(filepath.Base(dir), "-", " ")), true)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = root.Close() }() // rien en attente d'écriture
-	for name, content := range files {
-		// écriture atomique qui ne suit aucun lien symbolique du dossier
-		if err := safefs.WriteFile(root, name, []byte(content), 0o644); err != nil {
-			return err
-		}
-	}
+	site := path.Join(model.SitesDir, slug)
 	fmt.Printf("topo créé dans %s (site %s) : ajoutez des photos dans %s/images/ puis `topo check %s`\n", dir, slug, site, dir)
 	return nil
 }
