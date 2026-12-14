@@ -179,8 +179,10 @@ async function publishDialog() {
     let at = STEPS.findIndex(([k]) => cur.startsWith(k) || (k === 'Construction' && /^(PDF|Construction)/.test(cur)) || (k === 'Envoi' && /^(Envoi|Activation)/.test(cur)));
     if (!j.all) at = -1;
     const s = Math.round((Date.now() - new Date(j.started).getTime()) / 1000);
+    // détail sous l'étape (« PDF du site … », sous-étape de la sauvegarde), jamais une redite de son nom
+    const detail = (k, t) => { const d = cur.replace(/^Sauvegarde des données( · )?/, ''); return d && d !== cur ? d : d && !d.startsWith(k) && d !== t ? d : ''; };
     return [
-      j.all ? h('ol', { class: 'pubprog' }, STEPS.map(([, t], i) => h('li', { class: i < at ? 'done' : i === at ? 'cur' : '' }, t, i === at && cur && cur !== t ? h('span', { class: 'note' }, ' · ' + cur.replace(/^Sauvegarde des données · /, '')) : null))) : h('p', null, cur + '…'),
+      j.all ? h('ol', { class: 'pubprog' }, STEPS.map(([k, t], i) => { const d = i === at ? detail(k, t) : ''; return h('li', { class: i < at ? 'done' : i === at ? 'cur' : '' }, t, d ? h('span', { class: 'note' }, ' · ' + d) : null); })) : h('p', null, cur + '…'),
       h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' ' + s + ' s. ', pdfOn ? 'Le PDF peut prendre quelques minutes. ' : '', 'Vous pouvez fermer cette fenêtre et continuer à travailler : la publication se poursuit.')];
   }
   function success(j) {
