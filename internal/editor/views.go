@@ -50,6 +50,12 @@ type topoView struct {
 	themeMT     int64    // date du fichier du thème local au chargement (0 : aucun), relevée avant la lecture
 	lastSites   []string // sites du topo au dernier chargement réussi
 
+	// vérification du topo chargé (Check : 20 ms et plus sur un gros topo), refaite seulement pour un autre
+	// chargement : une page de secteur ouverte la demandait à chaque relecture (toutes les 4 s)
+	checkMu     sync.Mutex
+	checkOf     *model.Topo
+	checkIssues []model.Issue
+
 	// tailles de texte du thème, mises à jour à chaque reconstruction :
 	// /smooth est appelé à chaque déplacement de point et ne doit pas
 	// recharger tout le topo (lecture des YAML, dimensions des images).
@@ -115,6 +121,9 @@ func (v *topoView) invalidate() {
 	v.loadMu.Lock()
 	v.cachedTopo, v.cachedTheme = nil, nil
 	v.loadMu.Unlock()
+	v.checkMu.Lock()
+	v.checkOf, v.checkIssues = nil, nil
+	v.checkMu.Unlock()
 }
 
 func (v *topoView) usesSite(slug string) bool {
@@ -778,17 +787,56 @@ func (s *Server) changedKeys(prev, cur map[string]string) []string {
 	return out
 }
 
+// Surveillance des fichiers : le dossier est relu (un stat par fichier) toutes les watchActive tant que
+// l'éditeur sert des requêtes (une page visible en envoie au moins toutes les 4 s), toutes les watchIdle
+// sinon : application Android en arrière-plan, onglet masqué. Sur le stockage partagé d'Android (FUSE),
+// une passe coûte bien plus que sur un disque (18 ms pour 130 fichiers, contre 1 ms) : la relire deux
+// fois par seconde sans personne pour en profiter use la batterie. La première requête après le calme
+// réveille la surveillance aussitôt : rien n'est vu plus tard qu'avant par une page qui revient.
+const (
+	watchActive = 500 * time.Millisecond
+	watchIdle   = 5 * time.Second
+	idleAfter   = 15 * time.Second
+)
+
+// active note l'heure de chaque requête et réveille la surveillance si elle était ralentie.
+func (s *Server) active(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		now := time.Now().UnixNano()
+		if prev := s.lastReq.Swap(now); time.Duration(now-prev) > idleAfter {
+			select {
+			case s.wake <- struct{}{}:
+			default:
+			}
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
 func (s *Server) watch(ctx context.Context) {
 	prev := s.signature()
-	tick := time.NewTicker(500 * time.Millisecond)
-	defer tick.Stop()
+	s.lastReq.CompareAndSwap(0, time.Now().UnixNano()) // démarrage : rythme actif
+	t := time.NewTimer(watchActive)
+	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-tick.C:
+		case <-t.C:
+		case <-s.wake:
+			if !t.Stop() {
+				select {
+				case <-t.C:
+				default:
+				}
+			}
+		}
+		next := watchActive
+		if time.Since(time.Unix(0, s.lastReq.Load())) > idleAfter {
+			next = watchIdle
 		}
 		cur := s.signature()
+		t.Reset(next)
 		if sameSig(prev, cur) {
 			continue
 		}
@@ -1148,6 +1196,10 @@ func (s *Server) handleMediaTopo(w http.ResponseWriter, r *http.Request) {
 	s.serveMedia(w, r, filepath.Join(s.dir, model.ToposDir, topo), rel)
 }
 
+// maxMediaWidth : plus grande réduction servie par /media/…?w=N (dernier palier de
+// MEDIA_TIERS, common.js : la photo d'un secteur zoomée).
+const maxMediaWidth = 4096
+
 func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, root, rel string) {
 	if !model.IsRaster(rel) {
 		http.NotFound(w, r)
@@ -1159,11 +1211,11 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, root, rel st
 		return
 	}
 	w.Header().Set("Cache-Control", "no-cache")
-	// ?w=N : vignette JPEG (cache d'images, plafonds de pixels vérifiés avant décodage),
-	// pour les grilles de choix d'image de l'éditeur.
+	// ?w=N : réduction JPEG (cache d'images, plafonds de pixels vérifiés avant décodage) :
+	// l'éditeur n'affiche jamais un original (mediaAt, common.js), trop lourd pour un téléphone.
 	if ws := r.URL.Query().Get("w"); ws != "" {
 		n, err := strconv.Atoi(ws)
-		if err != nil || n < 32 || n > 1600 {
+		if err != nil || n < 32 || n > maxMediaWidth {
 			http.Error(w, "largeur invalide", http.StatusBadRequest)
 			return
 		}
@@ -1184,4 +1236,16 @@ var errNotFound = errors.New("introuvable")
 // (422, message du modèle : il dit quel fichier et pourquoi).
 func (s *scope) failLoad(w http.ResponseWriter, err error) {
 	apiError(w, 422, "%v", err)
+}
+
+// check renvoie les problèmes du topo t (Topo.Check), calculés une fois par chargement : t est le topo en
+// cache de la vue (loadView), remplacé à chaque modification d'un fichier du dossier, images comprises
+// (voir watch) ; la liste renvoyée est partagée, en lecture seule.
+func (v *topoView) check(t *model.Topo) []model.Issue {
+	v.checkMu.Lock()
+	defer v.checkMu.Unlock()
+	if v.checkOf != t {
+		v.checkOf, v.checkIssues = t, t.Check()
+	}
+	return v.checkIssues
 }

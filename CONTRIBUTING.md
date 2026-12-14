@@ -8,7 +8,7 @@ de chaque fonctionnalité.
 
 | Outil | Version | Pour quoi |
 |---|---|---|
-| [Go](https://go.dev/dl/) | celle de `go.mod` (1.27.4) | compiler, tester |
+| [Go](https://go.dev/dl/) | celle de `go.mod` (1.27.5) | compiler, tester |
 | [Task](https://taskfile.dev) | 3.45.5 (celle de la CI) | toutes les commandes du projet |
 | [Typst](https://typst.app) | celle de `scripts/typst-release.env` (0.15.1) | PDF et ses tests ; `bash scripts/install-typst.sh ~/.local/bin` (Linux x86_64) |
 | Node.js + Chromium (ou Chrome) | récents | test de l'éditeur dans un navigateur sans fenêtre ; variable `CHROMIUM` si le binaire n'est pas dans le `PATH` |
@@ -95,6 +95,8 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
   passer ; les scripts de l'éditeur partagent une portée globale : ESLint relève leurs déclarations de premier niveau
   (`tools/js/eslint.config.mjs`), TypeScript les vérifie ensemble (`tools/js/jsconfig.json`, déclarations dans `tools/types/`). Le site
   publié garde le style ES5 (`var`).
+  Sous Termux (Android), ESLint tourne mais pas TypeScript (pas de binaire natif pour Android) : `task js` s'arrête après
+  ESLint ; `node --check` sur chaque fichier de `internal/editor/web/` vérifie au moins la syntaxe.
 - **Rendus** : un calcul partagé entre PDF, site et éditeur vit une seule fois en Go (`internal/render`,
   `internal/geom`) ; l'éditeur le demande au serveur plutôt que de le refaire.
 

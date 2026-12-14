@@ -20,6 +20,23 @@ type config struct {
 	mu     sync.Mutex
 	path   string
 	Recent []string `json:"recent"`
+	// MenuHidden : barre de menu masquée (Linux, Windows ; Ctrl+Maj+M la rétablit).
+	MenuHidden bool `json:"menu_hidden,omitempty"`
+}
+
+// menuHidden : la barre de menu est-elle masquée ?
+func (c *config) menuHidden() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.MenuHidden
+}
+
+// setMenuHidden enregistre l'état de la barre de menu.
+func (c *config) setMenuHidden(h bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.MenuHidden = h
+	c.saveLocked()
 }
 
 func loadConfig() *config {

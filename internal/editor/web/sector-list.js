@@ -43,6 +43,7 @@ function syncTodo() {
 function toggleTodo() { S.untraced = !S.untraced; renderList(); }
 
 function renderList() {
+  syncFsBar(); // plein écran : choix de la voie de la barre du bas
   syncTodo();
   const vis = visibleRoutes(), q = S.filter.trim(), filtered = !!q || !!S.untraced;
   if (S.quick) renderQuick(vis);
@@ -265,6 +266,7 @@ function renderForm() {
       h('label', null, 'Cotation', gbadge, gradeIn),
       h('label', null, 'Ouvreur(s)', h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: 'séparés par des virgules', oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) }))),
     gradeErr,
+    gradePad(gradeIn),
     el.calc = h('p', { class: 'note calc', id: 'f-calc', hidden: true }),
     h('label', null, 'Description', h('textarea', { rows: 2, id: 'f-desc', value: r.description, oninput: bind('description') })),
     // « Tracer cette voie » juste sous la description : l'étape suivante d'une voie neuve reste en vue
@@ -302,4 +304,39 @@ function nameControls(r) {
       h('label', null, 'Côté', side),
       h('label', null, 'Position (glisser le nom aussi)', at)),
     h('label', null, 'Taille du nom ', sizeVal, h('span', { class: 'rangerow' }, size, sizeReset)));
+}
+
+// ----- pavé de cotation (écran tactile) -----
+// Taper « 6a+ » au clavier virtuel oblige à changer de clavier : sur écran tactile, des pastilles composent la
+// cotation (chiffre, lettre, signe) dans l'échelle du topo, et rappellent celles déjà utilisées dans le secteur.
+// Elles écrivent dans le champ comme une frappe (événement input : même validation, même enregistrement).
+const GRADE_PADS = {
+  french: { re: /^(\d)([abc]?)(\+?)$/, bases: ['3', '4', '5', '6', '7', '8', '9'], letters: ['a', 'b', 'c'], mods: ['+'], fmt: (b, l, m) => b + l + m },
+  font: { re: /^(\d)([ABC]?)(\+?)$/i, bases: ['3', '4', '5', '6', '7', '8', '9'], letters: ['A', 'B', 'C'], mods: ['+'], fmt: (b, l, m) => b + l.toUpperCase() + m },
+  uiaa: { re: /^(\d{1,2})()([+-]?)$/, bases: ['3', '4', '5', '6', '7', '8', '9', '10', '11'], letters: [], mods: ['+', '-'], fmt: (b, l, m) => b + m },
+  yds: { re: /^5\.(\d{1,2})([abcd]?)([+-]?)$/, bases: ['5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15'], letters: ['a', 'b', 'c', 'd'], mods: ['+', '-'], fmt: (b, l, m) => '5.' + b + l + m, label: b => '5.' + b },
+};
+
+function gradePad(inp) {
+  const pad = GRADE_PADS[(topo && topo.grading) || 'french'] || GRADE_PADS.french;
+  const box = h('div', { class: 'gradepad', role: 'group', 'aria-label': 'Composer la cotation' });
+  const set = v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); draw(); };
+  const chip = (label, on, onclick, title) => h('button', { type: 'button', class: 'gchip' + (on ? ' on' : ''), 'aria-pressed': String(!!on), title, onclick }, label);
+  function draw() {
+    const m = pad.re.exec(inp.value.trim()) || [];
+    const [b, l, md] = [m[1] || '', m[2] || '', m[3] || ''];
+    const used = new Map();
+    for (const r of S.routes) if (r.grade && r.grade !== inp.value.trim()) used.set(r.grade, (used.get(r.grade) || 0) + 1);
+    const recent = [...used].sort((x, y) => y[1] - x[1]).slice(0, 8).map(x => x[0]).sort((x, y) => x.localeCompare(y, 'fr', { numeric: true }));
+    box.replaceChildren(
+      h('div', { class: 'grow' }, pad.bases.map(x => chip(pad.label ? pad.label(x) : x, x === b, () => set(pad.fmt(x, '', ''))))),
+      pad.letters.length || pad.mods.length ? h('div', { class: 'grow' },
+        pad.letters.map(x => chip(x, l.toLowerCase() === x.toLowerCase(), () => b && set(pad.fmt(b, l.toLowerCase() === x.toLowerCase() ? '' : x, md)), b ? null : 'choisir d\'abord le chiffre')),
+        pad.mods.map(x => chip(x === '-' ? '−' : x, md === x, () => b && set(pad.fmt(b, l, md === x ? '' : x)), b ? null : 'choisir d\'abord le chiffre')),
+        inp.value ? chip('Effacer', false, () => set('')) : null) : null,
+      recent.length ? h('div', { class: 'grow recent' }, h('span', { class: 'note' }, 'Du secteur :'), recent.map(x => chip(x, false, () => set(x)))) : null);
+  }
+  inp.addEventListener('input', ev => { if (ev.isTrusted) draw(); });
+  draw();
+  return box;
 }

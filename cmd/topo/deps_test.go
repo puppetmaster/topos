@@ -11,7 +11,10 @@ import (
 // objet, comptes, tâches). Ajouter un module ici est une décision, pas un détail.
 var allowedModules = []string{
 	"github.com/yuin/goldmark",
+	// chiffrement des secrets d'Actions (nacl/box, exigé par GitHub : publication automatique)
+	"golang.org/x/crypto",
 	"golang.org/x/image",
+	"golang.org/x/sys", // dépendance de golang.org/x/crypto
 	"gopkg.in/yaml.v3",
 }
 

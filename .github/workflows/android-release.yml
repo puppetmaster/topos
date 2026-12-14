@@ -1,0 +1,109 @@
+name: android-release
+
+# Application Android (android/) : l'éditeur topo serve et Typst embarqués dans un APK (arm64).
+# À la pose d'un tag vX.Y.Z : APK joint à la release GitHub créée par `task release`.
+# Lancement manuel (workflow_dispatch) : APK en artefact du run seulement, pour essai.
+#
+# Signature : avec les secrets ANDROID_KEYSTORE_B64 (keystore en base64), ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS et ANDROID_KEY_PASSWORD, l'APK est signé par cette clé (les mises à jour
+# s'installent par-dessus). Sans eux : clé de débogage du runner, différente à chaque run (désinstaller
+# l'application avant d'installer une nouvelle version). Voir android/README.md.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_VERSION: "8.10.2"
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Version
+        id: v
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then v=$REF_NAME; else v=v0.0.0-dev.$GITHUB_RUN_NUMBER; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: topo pour Android (arm64, sans cgo)
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath \
+            -ldflags "-s -w -X main.version=$VERSION" \
+            -o android/app/src/main/jniLibs/arm64-v8a/libtopo.so ./cmd/topo
+      - name: "Typst (linux-arm64, statique : s'exécute sous Android)"
+        run: |
+          scripts/fetch-typst.sh linux-arm64 "$RUNNER_TEMP/typst"
+          cp "$RUNNER_TEMP/typst/typst" android/app/src/main/jniLibs/arm64-v8a/libtypst.so
+          mkdir -p android/app/src/main/assets
+          cp "$RUNNER_TEMP/typst/typst-LICENSE.txt" "$RUNNER_TEMP/typst/typst-NOTICE.txt" android/app/src/main/assets/
+      - name: Gradle ${{ env.GRADLE_VERSION }}
+        run: |
+          cd "$RUNNER_TEMP"
+          base=https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip
+          curl --fail --silent --show-error --location --retry 3 -o gradle.zip "$base"
+          echo "$(curl --fail --silent --show-error --location --retry 3 "$base.sha256")  gradle.zip" | sha256sum -c -
+          unzip -q gradle.zip
+          echo "$RUNNER_TEMP/gradle-${GRADLE_VERSION}/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/topo.jks"
+            echo "TOPO_KEYSTORE=$RUNNER_TEMP/topo.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::secret ANDROID_KEYSTORE_B64 absent : APK signé avec une clé de débogage"
+          fi
+      - name: APK
+        env:
+          TOPO_VERSION: ${{ steps.v.outputs.version }}
+          TOPO_VERSION_CODE: ${{ github.run_number }}
+          TOPO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TOPO_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TOPO_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle --no-daemon -p android assembleRelease
+          mkdir -p dist-android
+          cp android/app/build/outputs/apk/release/app-release.apk "dist-android/topo-${TOPO_VERSION}-android-arm64.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-arm64
+          path: dist-android/*
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # joindre l'APK à la release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: android-arm64
+      - name: Joindre à la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # la release est créée par `task release` juste après la pose du tag : on l'attend
+          for _ in $(seq 1 30); do
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break
+            sleep 20
+          done
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber -- *.apk

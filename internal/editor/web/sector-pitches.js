@@ -444,7 +444,7 @@ function renderPhotosPanel() {
     ...S.photos.map((q, i) => h('div', { class: 'thumbitem', 'data-photo': q.id },
       h('button', { class: 'thumbbtn big' + (q.id === S.photoId ? ' cur' : ''), 'data-photo': q.id, type: 'button', 'aria-pressed': String(q.id === S.photoId),
         title: q.caption || 'Photo ' + (i + 1), 'aria-label': 'Afficher la photo ' + (i + 1) + (q.caption ? ' : ' + q.caption : ''), onclick: () => { if (q.id !== S.photoId) setPhoto(q.id); } },
-      h('img', { src: q.url, alt: '' }), h('span', { class: 'thumbn', 'aria-hidden': 'true' }, String(i + 1))),
+      h('img', { src: mediaAt(q.url, 320, q.w), alt: '', decoding: 'async' }), h('span', { class: 'thumbn', 'aria-hidden': 'true' }, String(i + 1))),
       n > 1 ? sortHandle('la photo ' + (i + 1), 'x') : null)),
     h('button', { class: 'thumbadd', id: 'f-photo-add', type: 'button', title: 'Ajouter une photo (ou la déposer n\'importe où sur la page)', 'aria-label': 'Ajouter une photo', onclick: () => el.upload.click() },
       h('span', { class: 'plus', 'aria-hidden': 'true' }, '+'), h('span', { class: 'lb' }, 'Ajouter')));

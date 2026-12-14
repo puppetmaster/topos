@@ -2,4 +2,4 @@
 // des « go test ./... », « go vet ./... » et golangci-lint du projet.
 module github.com/puppetmaster/topos/tools/js
 
-go 1.27.4
+go 1.27.5
