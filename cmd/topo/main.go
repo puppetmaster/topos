@@ -500,7 +500,8 @@ func cmdServe(args []string) error {
 	allowHost := fs.String("allow-host", "", "noms d'hôte supplémentaires acceptés dans l'en-tête Host (séparés par des virgules)")
 	typstTimeout := fs.Duration("typst-timeout", 0, "durée maximale de typst (défaut : TOPO_TYPST_TIMEOUT ou 5m)")
 	// --app : lancé par l'application Android (android/) : jeton exigé même sur 127.0.0.1 (les autres applications
-	// du téléphone peuvent joindre ce port) et ligne « TOPO_READY <adresse> » que l'application lit pour ouvrir l'éditeur.
+	// du téléphone peuvent joindre ce port), ligne « TOPO_READY <adresse> » que l'application lit pour ouvrir l'éditeur,
+	// et « TOPO_ORIGINS <éditeur> <pages web> » : les seules origines locales que sa WebView peut charger.
 	app := fs.Bool("app", false, "mode application (Android) : jeton exigé, ligne TOPO_READY sur la sortie standard")
 	root := fs.String("root", "", "dossier des topos (accueil, menu « Mes topos » : listés, nouveaux topos et copies rangés dedans) ; défaut : ~/Topos")
 	pos, err := parseArgs(fs, args)
@@ -546,7 +547,10 @@ func cmdServe(args []string) error {
 		Logf: func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) },
 		Ready: func(editorAddr, previewAddr, token string) {
 			if *app {
-				if first { // l'application n'attend que la première ligne
+				// à chaque (re)lancement : les origines que la WebView peut charger (éditeur, pages web) ;
+				// la première fois, l'adresse à ouvrir
+				fmt.Printf("TOPO_ORIGINS http://%s http://%s\n", editorAddr, previewAddr)
+				if first {
 					fmt.Printf("TOPO_READY http://%s%s?token=%s\n", editorAddr, editor.EditPath(startDir), token)
 					first = false
 				}

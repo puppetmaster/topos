@@ -70,6 +70,11 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private AlertDialog dialog;
     private final Runnable pauseTimers = () -> web.pauseTimers();
+    // origines locales que la WebView peut charger (éditeur, pages web), annoncées par TOPO_ORIGINS : le cookie
+    // du jeton vaut pour tout 127.0.0.1, quel que soit le port ; une page d'une autre application, sur un
+    // autre port, ne doit jamais s'ouvrir ici ni recevoir ce cookie
+    private volatile String[] origins = new String[0];
+    private ConnectivityManager.NetworkCallback dnsCallback;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -93,6 +98,9 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true); // chrome://inspect depuis un ordinateur
         }
@@ -100,11 +108,16 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                String host = u.getHost();
-                if ("127.0.0.1".equals(host) || "localhost".equals(host)) return false;
-                // liens extérieurs (aide, cartes, licence…) : dans le navigateur
+                if (isOwnOrigin(u)) return false;
+                if (isLocal(u)) return true; // autre service de la machine : jamais
+                // liens extérieurs (aide, cartes, licence…) : dans le navigateur ; les autres schémas (intent:,
+                // file:, content:…) ne partent pas d'un lien de topo
+                String sc = u.getScheme() == null ? "" : u.getScheme().toLowerCase(java.util.Locale.ROOT);
+                if (!sc.equals("http") && !sc.equals("https") && !sc.equals("mailto") && !sc.equals("geo") && !sc.equals("tel")) {
+                    return true;
+                }
                 try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                    startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE));
                 } catch (Exception ignored) {
                     // aucune application pour ce lien
                 }
@@ -134,12 +147,32 @@ public class MainActivity extends Activity {
         showMessage("Topo", "Démarrage…");
     }
 
+    /** u est l'éditeur ou ses pages web (origines annoncées par TOPO_ORIGINS). */
+    private boolean isOwnOrigin(Uri u) {
+        if (!"http".equals(u.getScheme()) || !isLocal(u)) return false;
+        String o = "http://" + u.getHost() + ":" + u.getPort();
+        for (String a : origins) if (a.equals(o)) return true;
+        return false;
+    }
+
+    private static boolean isLocal(Uri u) {
+        String h = u.getHost();
+        return "127.0.0.1".equals(h) || "localhost".equals(h) || "[::1]".equals(h) || "::1".equals(h);
+    }
+
     private void download(String url, String disposition, String mime) {
         String name = URLUtil.guessFileName(url, disposition, mime);
+        if (!isOwnOrigin(Uri.parse(url))) { // le cookie du jeton ne part que vers l'éditeur
+            toast("Téléchargement refusé : " + name);
+            return;
+        }
         try {
             File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
             if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("dossier Téléchargements introuvable");
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(10_000);
+            c.setReadTimeout(10 * 60_000); // PDF complet : le rendu peut être long
             String cookie = CookieManager.getInstance().getCookie(url);
             if (cookie != null) c.setRequestProperty("Cookie", cookie);
             if (c.getResponseCode() != HttpURLConnection.HTTP_OK) throw new Exception("HTTP " + c.getResponseCode());
@@ -194,6 +227,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         stopServer();
+        if (dnsCallback != null) {
+            ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+            if (cm != null) cm.unregisterNetworkCallback(dnsCallback);
+            dnsCallback = null;
+        }
         super.onDestroy();
     }
 
@@ -318,7 +356,7 @@ public class MainActivity extends Activity {
         if (typst.canExecute()) env.put("TOPO_TYPST", typst.getPath());
         // DNS : ni topo (Go sans cgo) ni git (statique) n'ont accès au résolveur d'Android
         env.put("TOPO_DNS_FILE", dnsFile().getPath());
-        setupGit(env);
+        setupGit(env, dir);
         final Process p;
         try {
             p = pb.start();
@@ -333,6 +371,10 @@ public class MainActivity extends Activity {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = r.readLine()) != null) {
+                    if (line.startsWith("TOPO_ORIGINS ")) {
+                        origins = line.substring("TOPO_ORIGINS ".length()).trim().split(" ");
+                        continue;
+                    }
                     if (!ready && line.startsWith("TOPO_READY ")) {
                         ready = true;
                         final String url = line.substring("TOPO_READY ".length()).trim();
@@ -388,14 +430,16 @@ public class MainActivity extends Activity {
         if (cm == null) return;
         Network n = cm.getActiveNetwork();
         if (n != null) writeDns(cm.getLinkProperties(n));
+        dnsCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onLinkPropertiesChanged(Network network, LinkProperties lp) {
+                writeDns(lp);
+            }
+        };
         try {
-            cm.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
-                @Override
-                public void onLinkPropertiesChanged(Network network, LinkProperties lp) {
-                    writeDns(lp);
-                }
-            });
+            cm.registerDefaultNetworkCallback(dnsCallback);
         } catch (Exception e) {
+            dnsCallback = null;
             addLog("DNS : " + e);
         }
     }
@@ -419,7 +463,7 @@ public class MainActivity extends Activity {
      * l'application, sous leur nom ; git cherche ses programmes par leur nom (git, git-remote-https) dans
      * GIT_EXEC_PATH : des liens y mènent. Certificats : ceux du système, réunis en un fichier.
      */
-    private void setupGit(Map<String, String> env) {
+    private void setupGit(Map<String, String> env, String root) {
         File lib = new File(getApplicationInfo().nativeLibraryDir);
         if (!new File(lib, "libgit.so").canExecute()) return;
         File core = new File(getFilesDir(), "git-core");
@@ -434,12 +478,20 @@ public class MainActivity extends Activity {
                 Files.deleteIfExists(link.toPath()); // le dossier des bibliothèques change à chaque mise à jour
                 Files.createSymbolicLink(link.toPath(), new File(lib, l[1]).toPath());
             }
-            // git refuse un dépôt qui ne lui appartient pas : le stockage partagé n'a pas de propriétaire fiable
+            // git refuse un dépôt qui ne lui appartient pas, et le stockage partagé n'a pas de propriétaire fiable :
+            // on accepte le seul dossier des topos et ce qu'il contient (git ≥ 2.46 : « /* »)
+            // dossier choisi avec une version précédente (un topo ou une bibliothèque) : topo prend celui qui le
+            // contient comme dossier des topos (appFolders, cmd/topo)
+            File chosen = new File(root);
+            if (new File(chosen, "topo.yaml").isFile() || new File(chosen, "library.yaml").isFile()) {
+                String parent = chosen.getParent();
+                if (parent != null) root = parent;
+            }
             File cfg = new File(getFilesDir(), ".gitconfig");
-            if (!cfg.exists()) {
-                try (OutputStream o = new FileOutputStream(cfg)) {
-                    o.write("[safe]\n\tdirectory = *\n[core]\n\tfileMode = false\n".getBytes(StandardCharsets.UTF_8));
-                }
+            String conf = "[safe]\n\tdirectory = " + gitQuote(root) + "\n\tdirectory = " + gitQuote(root + "/*")
+                    + "\n[core]\n\tfileMode = false\n";
+            try (OutputStream o = new FileOutputStream(cfg)) {
+                o.write(conf.getBytes(StandardCharsets.UTF_8));
             }
         } catch (Exception e) {
             addLog("git : " + e);
@@ -454,21 +506,39 @@ public class MainActivity extends Activity {
         if (ca != null) env.put("GIT_SSL_CAINFO", ca.getPath());
     }
 
-    /** Certificats racines du système (dossier APEX depuis Android 14), réunis pour git (OpenSSL). */
+    /** Valeur de configuration git entre guillemets (chemin avec espaces, # ou ;). */
+    static String gitQuote(String v) {
+        return "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    /**
+     * Certificats racines du système (dossier APEX depuis Android 14), réunis pour git (OpenSSL) ; refait
+     * seulement si le dossier du système a changé (mise à jour d'Android ou de ses certificats).
+     */
     private File caBundle() {
         File out = new File(getFilesDir(), "cacert.pem");
         for (String d : new String[]{"/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"}) {
-            File[] certs = new File(d).listFiles();
+            File dir = new File(d);
+            File[] certs = dir.listFiles();
             if (certs == null || certs.length == 0) continue;
-            try (OutputStream o = new FileOutputStream(out)) {
+            String stamp = d + " " + certs.length + " " + dir.lastModified();
+            if (out.isFile() && stamp.equals(prefs.getString("cacerts", null))) return out;
+            File tmp = new File(out.getPath() + ".tmp");
+            try (OutputStream o = new FileOutputStream(tmp)) {
                 for (File c : certs) {
                     o.write(Files.readAllBytes(c.toPath()));
                     o.write('\n');
                 }
-                return out;
             } catch (Exception e) {
                 addLog("certificats : " + e);
+                continue;
             }
+            if (!tmp.renameTo(out)) {
+                addLog("certificats : " + out + " non écrit");
+                return null;
+            }
+            prefs.edit().putString("cacerts", stamp).apply();
+            return out;
         }
         return null;
     }

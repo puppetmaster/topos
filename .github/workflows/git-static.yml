@@ -30,6 +30,7 @@ jobs:
         run: |
           . scripts/git-release.env
           echo "GIT_VERSION=$GIT_VERSION" >> "$GITHUB_ENV"
+          echo "GIT_LINUX_ARM64_SHA256=$GIT_LINUX_ARM64_SHA256" >> "$GITHUB_ENV"
           f=git-${GIT_VERSION}-linux-arm64.tar.gz
           if gh release download "git-static-$GIT_VERSION" --repo "$GITHUB_REPOSITORY" --pattern "$f" --dir out 2>/dev/null; then
             echo "GIT_LINUX_ARM64_SHA256=$(sha256sum "out/$f" | cut -d' ' -f1) (déjà publiée)" >> "$GITHUB_STEP_SUMMARY"
@@ -55,3 +56,22 @@ jobs:
               --notes "git ${GIT_VERSION} compilé en statique (musl, arm64) par scripts/build-git-static.sh, embarqué dans l'application Android. Licence : GPL v2 (COPYING dans l'archive) ; sources : https://mirrors.edge.kernel.org/pub/software/scm/git/git-${GIT_VERSION}.tar.xz et https://curl.se/download/"
           fi
           gh release upload "$tag" --repo "$GITHUB_REPOSITORY" -- "$f"
+      - name: Essai (comme sous Android, sans DNS ni git installé)
+        run: |
+          f=$PWD/out/git-${GIT_VERSION}-linux-arm64.tar.gz
+          # empreinte inscrite (vide pour une nouvelle version, le temps de la reporter)
+          if [ -n "$GIT_LINUX_ARM64_SHA256" ]; then echo "$GIT_LINUX_ARM64_SHA256  $f" | sha256sum -c -; fi
+          ip=$(getent ahostsv4 github.com | head -1 | cut -d' ' -f1)
+          : > "$RUNNER_TEMP/resolv.conf"
+          docker run --rm -v "$f:/git.tar.gz:ro" -v "$RUNNER_TEMP/resolv.conf:/etc/resolv.conf:ro" \
+            -v /etc/ssl/certs/ca-certificates.crt:/ca.pem:ro -e IP="$ip" alpine:3.22 sh -euc '
+              mkdir -p /lib-app /files/git-core /files/tpl && tar -xzf /git.tar.gz -C /lib-app
+              mv /lib-app/git /lib-app/libgit.so && mv /lib-app/git-remote-https /lib-app/libgit-remote-https.so
+              ln -s /lib-app/libgit.so /files/git-core/git
+              ln -s /lib-app/libgit-remote-https.so /files/git-core/git-remote-https
+              export HOME=/files PATH=/files/git-core:$PATH GIT_EXEC_PATH=/files/git-core GIT_TEMPLATE_DIR=/files/tpl \
+                GIT_CONFIG_NOSYSTEM=1 GIT_SSL_CAINFO=/ca.pem
+              git --version
+              GIT_CONFIG_PARAMETERS="'"'"'http.curloptResolve=github.com:443:'"'"'$IP" \
+                git clone -q --depth 1 https://github.com/octocat/Hello-World /tmp/h
+              git -C /tmp/h log --oneline -1'
