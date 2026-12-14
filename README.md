@@ -75,7 +75,7 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   navigation ; état d'enregistrement (« Enregistré » / « Enregistrement… » / « Non enregistré : raison »), Annuler /
   Rétablir (icônes, infobulle) ; **Historique** ; bouton à bascule **PDF** (aperçu PDF à côté de la page : pages
   Secteur, Site, Informations, Apparence ; `P` ; pas sur téléphone, où il reste dans le menu) accolé à **Aperçu ▾** ;
-  **Publier** (pages d'un topo : données et site sur GitHub, voir « Envoyer sur GitHub »). Le menu **Aperçu ▾** contient : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
+  **Publier** (pages d'un topo : données et site sur GitHub, voir « Publier sur GitHub depuis l'éditeur »). Le menu **Aperçu ▾** contient : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
   plusieurs topos utilisent le site. Enfin « ? » (aide : 8 lignes essentielles, « Tous les raccourcis » replié). **Il n'y a
   plus de bouton Enregistrer** : voir « Enregistrement automatique ». Sur un secteur, le sélecteur de secteur est dans le fil
   d'Ariane (avec la page du site et les autres sites).
@@ -828,32 +828,44 @@ contenu) ; compression gzip/brotli pour HTML, CSS, JS, JSON ; HTTPS. GitHub Page
 (aucun réglage possible) : acceptable, le service worker recharge ce qu'il précharge sans passer par ce cache. Détails
 et limites : `DESIGN.md`, section « Hébergement ».
 
-## Envoyer sur GitHub depuis l'éditeur
+## Publier sur GitHub depuis l'éditeur
 
-Bouton **Publier** de l'en-tête (éditeur et application de bureau). Trois parties :
+Bouton **Publier** de l'en-tête (éditeur et application de bureau) : un assistant qui mène toujours à une seule
+action, sans nom à choisir ni réglage à comprendre.
 
-**1. Compte GitHub.** « Se connecter à GitHub » affiche un code de 8 caractères ; « Copier le code et ouvrir GitHub »
-ouvre `github.com/login/device` : coller le code, valider l'accès. Une fois par machine, sans clé SSH ni jeton à
-copier. Le compte est rangé sur la machine, lisible par l'utilisateur seul (`~/.config/topo/github.json` sous Linux,
+- **git absent** : la fenêtre dit comment l'installer (lien de téléchargement sous Windows, commande sous macOS et
+  Linux), puis « C'est installé, continuer ».
+- **Étape 1, compte GitHub** (une fois par machine). « Se connecter à GitHub » affiche un code de 8 caractères ;
+  « Copier le code et ouvrir GitHub » ouvre `github.com/login/device` : coller le code, cliquer sur *Authorize*. La
+  fenêtre continue toute seule. Une connexion devenue invalide (accès retiré sur GitHub) est vue à l'ouverture de la
+  fenêtre : « Se reconnecter ».
+- **Étape 2, publication.** La fenêtre donne l'adresse du site (`https://<compte>.github.io/<titre>/`) ; un seul
+  bouton, **Publier** (case « Proposer aussi le PDF »). En un geste :
+  1. le dossier ouvert (bibliothèque ou topo autonome, avec ses photos) est relié au besoin à un dépôt **privé**
+     `<nom>-donnees`, et le topo à un dépôt **public** `<titre>` (GitHub Pages l'exige pour un compte gratuit ; il ne
+     contient que le site, jamais les fichiers de travail). Les dépôts sont créés par topo ; si un nom est pris, un
+     nom libre est choisi (`-2`, `-3`…), jamais un dépôt existant ;
+  2. les données sont sauvegardées : une version des modifications en cours, les modifications faites ailleurs
+     (autre machine, autre membre de l'équipe) récupérées et fusionnées, puis l'envoi ;
+  3. le site est construit à neuf (comme `topo build --site-pdf`), poussé sur la branche `gh-pages` du dépôt du
+     site, GitHub Pages activé ;
+  4. la fenêtre attend que GitHub Pages ait mis la nouvelle version en ligne, puis « C'est en ligne ! » avec le lien.
+
+  On peut fermer la fenêtre pendant la publication. Ensuite, la fenêtre dit si tout est publié ou combien de
+  modifications attendent, et le bouton **Publier** de l'en-tête porte une pastille avec ce nombre.
+- **Un échec dit quoi faire** : se reconnecter (accès refusé), installer git, publier sans le PDF (typst absent),
+  corriger les erreurs du topo (listées avant même de publier), vérifier la connexion à Internet, ou, si quelqu'un
+  a modifié les mêmes lignes ailleurs, ouvrir l'Historique : la fusion est alors annulée, rien n'est perdu ni publié.
+- **Options** (repliées) : le compte et « Se déconnecter », les liens des deux dépôts, la **publication automatique
+  à plusieurs** (plus bas).
+
+Le compte est rangé sur la machine, lisible par l'utilisateur seul (`~/.config/topo/github.json` sous Linux,
 dossier de configuration du système ailleurs), et n'est jamais envoyé au navigateur ; git reçoit l'accès le temps
 d'une commande, par l'environnement (rien dans sa configuration ni dans l'adresse d'un dépôt). « Se déconnecter »
 oublie le compte ; on peut aussi retirer l'accès sur GitHub (*Settings › Applications › Authorized OAuth Apps*).
 Droits demandés : `repo` (dépôts) et `workflow` (publication automatique). Indisponible en mode hébergé. L'application OAuth de topo est fixée dans le code
-(`internal/editor.GitHubClientID`) ; `TOPO_GITHUB_CLIENT_ID` la remplace (essais, autre application).
-
-**2. Données** (le dossier ouvert : bibliothèque ou topo autonome, avec ses photos). « Relier ce dépôt » : nom proposé
-d'après le titre, `nom` pour votre compte ou `organisation/nom` ; le dépôt est créé **privé** s'il n'existe pas,
-l'historique Git est activé au besoin et le dépôt devient son `origin`. « **Envoyer les données** » crée une version
-des modifications en cours, récupère celles faites ailleurs (autre machine, autre membre de l'équipe) puis envoie.
-Des modifications indépendantes sont fusionnées ; si les mêmes lignes ont changé des deux côtés, la fusion est
-annulée et rien ne change (message « conflit »). L'éditeur suspend les écritures le temps de la fusion. Un dossier
-déjà relié à un autre dépôt (adresse SSH, autre hébergeur) s'envoie avec l'accès de git sur la machine.
-
-**3. Site web du topo.** Nom du dépôt du site (proposé : `<titre>-site`) et « Joindre le PDF ». « **Publier sur
-GitHub** » crée le dépôt s'il n'existe pas (**public** : GitHub Pages l'exige pour un compte gratuit ; il ne contient
-que le site, jamais les fichiers de travail), le règle dans `topo.yaml` (`publish:`), construit le site à neuf
-(comme `topo build --site-pdf`), le pousse sur la branche `gh-pages` et **active GitHub Pages**. La fenêtre donne
-l'adresse du site (`https://<compte>.github.io/<dépôt>/`). Ensuite, « Publier le site » republie dans le même dépôt.
+(`internal/editor.GitHubClientID`) ; `TOPO_GITHUB_CLIENT_ID` la remplace (essais, autre application). Un dossier
+déjà relié à un autre dépôt (adresse SSH, autre hébergeur) est sauvegardé avec l'accès de git sur la machine.
 
 La publication ajoute un commit à `gh-pages`, d'une identité neutre : la branche ne contient ensuite que le site,
 son historique est conservé (jamais de `push -f`) et ses fichiers que le site ne produit pas sont repris (`CNAME` :
@@ -861,8 +873,8 @@ domaine personnalisé). Garde-fous : le dépôt est d'abord lu (une branche exis
 publication), aucun fichier caché ni lien symbolique, fichiers de moins de 100 Mo, `.nojekyll` ajouté. L'adresse
 d'un dépôt n'apparaît jamais dans les messages d'erreur.
 
-**Publication automatique** (case « Publier automatiquement à chaque envoi des données », une fois le site publié et
-les données reliées, toutes deux sur GitHub) : à chaque envoi des données, GitHub Actions reconstruit le site et le
+**Publication automatique à plusieurs** (case des Options, une fois le site publié et les données reliées, toutes
+deux sur GitHub) : à chaque sauvegarde des données, GitHub Actions reconstruit le site et le
 publie, sans passer par la machine (utile à plusieurs : le site suit les données envoyées par chacun). topo crée une
 paire de clés SSH : la publique devient une clé de déploiement (écriture) du seul dépôt du site, la privée un secret
 d'Actions du dépôt des données (`TOPO_SITE_KEY_<TOPO>`, chiffré pour ce dépôt ; elle ne reste pas sur la machine). Il
