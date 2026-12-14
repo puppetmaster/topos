@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -38,10 +39,11 @@ import (
 const (
 	fixConnect   = "connect"  // compte GitHub à connecter, ou jeton refusé : se reconnecter
 	fixGit       = "git"      // git à installer
-	fixTypst     = "typst"    // typst absent : publier sans le PDF
+	fixTypst     = "typst"    // PDF impossible (typst absent, délai dépassé) : publier sans le PDF
+	fixForge     = "forge"    // topo relié à un autre hébergeur que celui du compte : changer de compte
 	fixTopo      = "topo"     // erreurs du topo à corriger (page de vérification)
 	fixConflict  = "conflict" // modifications faites ailleurs sur les mêmes fichiers
-	fixNetwork   = "network"  // GitHub injoignable : vérifier la connexion
+	fixNetwork   = "network"  // hébergeur injoignable : vérifier la connexion
 	fixRetry     = "retry"    // autre échec : réessayer
 	pagesTimeout = 5 * time.Minute
 )
@@ -53,19 +55,56 @@ func apiFix(w http.ResponseWriter, code int, fix, msg string) {
 // fixOf : remède d'un échec de la publication.
 func fixOf(err error) string {
 	msg := strings.ToLower(err.Error())
+	var of *otherForgeError
 	switch {
-	case errors.Is(err, forge.ErrAuth), strings.Contains(msg, "authentication failed"), strings.Contains(msg, "could not read username"),
-		strings.Contains(msg, "invalid username or password"), strings.Contains(msg, "permission to") && strings.Contains(msg, "denied"):
-		return fixConnect
+	case errors.As(err, &of):
+		return fixForge
+	case errors.Is(err, forge.ErrAuth), containsAny(msg, "authentication failed", "could not read username", "invalid username or password",
+		"returned error: 401", "returned error: 403"), strings.Contains(msg, "permission to") && strings.Contains(msg, "denied"):
+		return fixConnect // (403 : jeton sans droit d'écriture)
 	case errors.Is(err, history.ErrConflict):
 		return fixConflict
 	case errors.Is(err, errTopoInvalid):
 		return fixTopo
-	case strings.Contains(msg, "injoignable"), strings.Contains(msg, "could not resolve host"), strings.Contains(msg, "unable to access"),
-		strings.Contains(msg, "timeout"), strings.Contains(msg, "connection refused"), strings.Contains(msg, "network is unreachable"):
+	case strings.Contains(msg, "typst"):
+		return fixTypst // PDF : délai dépassé, échec de typst
+	case containsAny(msg, "injoignable", "could not resolve host", "failed to connect", "connection timed out", "operation timed out",
+		"connection refused", "network is unreachable", "no route to host"):
 		return fixNetwork
 	}
 	return fixRetry
+}
+
+func containsAny(s string, subs ...string) bool {
+	for _, x := range subs {
+		if strings.Contains(s, x) {
+			return true
+		}
+	}
+	return false
+}
+
+// otherForgeError : le topo est relié (données ou site) à un dépôt d'un autre hébergeur
+// que celui du compte connecté ; topo n'y a aucun accès.
+type otherForgeError struct{ What, Host, Account string }
+
+func (e *otherForgeError) Error() string {
+	return e.What + " de ce topo sont sur " + e.Host + ", mais le compte connecté est sur " + e.Account +
+		" : connectez-vous à " + e.Host + " pour continuer"
+}
+
+// foreignHost : hôte d'une adresse https d'un dépôt que la forge du compte ne reconnaît
+// pas (vide : adresse de la forge du compte, ou ssh / chemin local, publiés avec l'accès de
+// git sur la machine).
+func (s *Server) foreignHost(remote string) string {
+	if _, _, ok := s.gh.repoOf(remote); ok {
+		return ""
+	}
+	u, err := url.Parse(remote)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return ""
+	}
+	return u.Host
 }
 
 var errTopoInvalid = errors.New("le topo a des erreurs à corriger avant de publier")
@@ -132,24 +171,28 @@ func (s *scope) handlePublishAll(w http.ResponseWriter, r *http.Request) {
 	if s.provisional(w) {
 		return
 	}
-	if s.gh.account() == nil {
-		apiFix(w, 400, fixConnect, "connectez d'abord votre compte GitHub")
+	acct := s.gh.account()
+	if acct == nil {
+		apiFix(w, 400, fixConnect, "connectez d'abord votre compte")
 		return
 	}
 	if !gitAvailable() {
 		apiFix(w, 400, fixGit, "git est introuvable sur cette machine")
 		return
 	}
-	if req.PDF && !typstAvailable() {
-		apiFix(w, 400, fixTypst, "typst est introuvable : le PDF ne peut pas être joint")
-		return
-	}
+	// site à construire : hébergeur avec site, ou réglage déjà présent ; sinon la sauvegarde
+	// des données seulement, jamais bloquée par les erreurs du topo ni par typst
 	t, _, err := s.loadTopo()
 	if err != nil {
 		s.failLoad(w, err)
 		return
 	}
-	if errs := topoErrors(t); len(errs) > 0 {
+	site := s.gh.forge(acct).PagesBranch() != "" || (t.Publish != nil && t.Publish.Git != "")
+	if site && req.PDF && !typstAvailable() {
+		apiFix(w, 400, fixTypst, "typst est introuvable : le PDF ne peut pas être joint")
+		return
+	}
+	if errs := topoErrors(t); site && len(errs) > 0 {
 		msg := errTopoInvalid.Error() + " : " + errs[0]
 		if len(errs) > 1 {
 			msg += fmt.Sprintf(" (et %d autres)", len(errs)-1)
@@ -230,11 +273,18 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 	if err != nil && !noSite {
 		return err
 	}
-	owner, name, _ := s.gh.repoOf(cfg.Git)
+	owner, name, onForge := s.gh.repoOf(cfg.Git) // faux : dépôt ssh ou local, hors de la forge
+	siteURL := ""
+	if onForge {
+		siteURL = f.PagesURL(owner, name)
+	}
 	s.pub.update(key, func(j *pubJob) {
 		j.Forge, j.NoSite = f.Name(), noSite
 		if !noSite {
-			j.SiteRepo, j.Branch, j.PagesURL = owner+"/"+name, cfg.BranchName(), f.PagesURL(owner, name)
+			j.Branch, j.PagesURL = cfg.BranchName(), siteURL
+			if onForge {
+				j.SiteRepo = owner + "/" + name
+			}
 		}
 	})
 
@@ -284,7 +334,7 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 	// est la mise en ligne
 	var extra map[string][]byte
 	marker := ""
-	if _, builds := f.(forge.PagesBuilds); !builds {
+	if _, builds := f.(forge.PagesBuilds); !builds && siteURL != "" {
 		b := make([]byte, 12)
 		_, _ = rand.Read(b)
 		marker = hex.EncodeToString(b)
@@ -297,8 +347,10 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 	s.pub.update(key, func(j *pubJob) { j.Result = &pres })
 
 	// 4. mise en ligne (une à deux minutes) : jamais un échec de la publication
-	step("Mise en ligne par " + f.Name())
-	s.waitPages(ctx, acct, owner, name, pres.Commit, f.PagesURL(owner, name), marker, key)
+	if onForge {
+		step("Mise en ligne par " + f.Name())
+		s.waitPages(ctx, acct, owner, name, pres.Commit, siteURL, marker, key)
+	}
 	return nil
 }
 
@@ -309,7 +361,10 @@ func (s *scope) ensureDataRepo(ctx context.Context, acct *github.Account, t *mod
 			if o, n, ok := s.gh.repoOf(rem); ok {
 				return o + "/" + n, nil
 			}
-			return cleanRemote(rem), nil // autre hébergeur : l'accès de git sur la machine
+			if h := s.foreignHost(rem); h != "" {
+				return "", &otherForgeError{What: "Les données", Host: h, Account: s.gh.forge(acct).Name()}
+			}
+			return cleanRemote(rem), nil // ssh, chemin local : l'accès de git sur la machine
 		}
 	}
 	title := t.Title
@@ -343,14 +398,17 @@ func (s *scope) ensureDataRepo(ctx context.Context, acct *github.Account, t *mod
 // suit la case de la publication.
 func (s *scope) ensureSiteRepo(ctx context.Context, acct *github.Account, t *model.Topo, withPDF bool, key string) (model.Publish, error) {
 	if p := t.Publish; p != nil && p.Git != "" {
-		if _, _, ok := s.gh.repoOf(p.Git); ok {
-			cfg := *p
-			if cfg.PDF == withPDF {
-				return cfg, nil
-			}
-			cfg.PDF = withPDF
-			return cfg, s.savePublish(&cfg, key)
+		// réglage existant : jamais remplacé (un dépôt d'un autre hébergeur est signalé,
+		// ssh ou chemin local publiés avec l'accès de git sur la machine)
+		if h := s.foreignHost(p.Git); h != "" {
+			return model.Publish{}, &otherForgeError{What: "Le site", Host: h, Account: s.gh.forge(acct).Name()}
 		}
+		cfg := *p
+		if cfg.PDF == withPDF {
+			return cfg, nil
+		}
+		cfg.PDF = withPDF
+		return cfg, s.savePublish(&cfg, key)
 	}
 	desc := "Site du topo"
 	if t.Title != "" {
@@ -431,6 +489,8 @@ const pagesMarker = "topo-publication.txt"
 
 // markerOnline : le site sert-il le témoin de cette version ?
 func (s *scope) markerOnline(ctx context.Context, u, marker string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second) // une tentative bloquée ne prend pas toute l'attente
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", u+"?v="+marker, nil)
 	if err != nil {
 		return false
@@ -450,5 +510,5 @@ func (s *scope) markerOnline(ctx context.Context, u, marker string) bool {
 
 var errNoPages = errors.New("cet hébergeur ne publie pas de site web")
 
-// pagesPoll : rythme du suivi de GitHub Pages (les tests le raccourcissent).
+// pagesPoll : rythme du suivi de la mise en ligne (les tests le raccourcissent).
 var pagesPoll = 5 * time.Second

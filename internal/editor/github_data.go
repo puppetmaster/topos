@@ -117,7 +117,7 @@ func (s *Server) handleDataConnect(w http.ResponseWriter, r *http.Request) {
 	}
 	acct := s.gh.account()
 	if acct == nil {
-		apiError(w, 400, "connectez d'abord votre compte GitHub")
+		apiError(w, 400, "connectez d'abord votre compte")
 		return
 	}
 	if !gitAvailable() {

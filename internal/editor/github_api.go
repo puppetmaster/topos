@@ -42,6 +42,8 @@ type GitHubOptions struct {
 	Client   *github.Client
 	// HTTP : client des autres forges (nil : par défaut ; les tests y mettent le leur).
 	HTTP *http.Client
+	// AllowHTTP : accepter une forge en http (tests seulement : le jeton passerait en clair).
+	AllowHTTP bool
 	// Remote : adresse git d'un dépôt (défaut : celle de la forge du compte) ; les tests
 	// y mettent un dépôt nu local.
 	Remote func(owner, name string) string
@@ -303,7 +305,7 @@ func (s *scope) handlePublishGitHub(w http.ResponseWriter, r *http.Request) {
 	}
 	acct := s.gh.account()
 	if acct == nil {
-		apiError(w, 400, "connectez d'abord votre compte GitHub")
+		apiError(w, 400, "connectez d'abord votre compte")
 		return
 	}
 	if !gitAvailable() {
@@ -378,7 +380,7 @@ func (s *Server) forgeOf(w http.ResponseWriter, r *http.Request, withToken bool)
 		apiError(w, 400, "pour GitHub, utilisez « Se connecter à GitHub »")
 		return nil, "", "", false
 	}
-	if !strings.HasPrefix(base, "https://") && s.gh.cfg.HTTP == nil { // (les tests : faux hébergeur en http)
+	if !strings.HasPrefix(base, "https://") && !s.gh.cfg.AllowHTTP {
 		apiError(w, 400, "l'adresse de l'hébergeur doit commencer par https://")
 		return nil, "", "", false
 	}
