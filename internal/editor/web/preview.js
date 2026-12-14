@@ -199,7 +199,7 @@ const PV = (function () {
       el.scope.textContent = SCOPE_NOTE[kind] || '';
       el.title.textContent = kind === 'front' ? 'Aperçu des premières pages' : 'Aperçu PDF';
       el.full.hidden = !fullPDFAvailable();
-      btn = ibtn('▤', 'Aperçu PDF', { c: 'c3 pvtoggle', title: 'Aperçu PDF fidèle du brouillon (P)', onclick: () => open(!st.open) });
+      btn = ibtn('▤', 'PDF', { c: 'c3 pvtoggle', aria: 'Aperçu PDF à côté', title: 'Aperçu PDF fidèle du brouillon, à côté de la page (P)', onclick: () => open(!st.open) });
       btn.setAttribute('aria-pressed', String(st.open));
       layout();
       // un secteur encore vide (ni photo ni voie) ne s'ouvre jamais sur l'aperçu tout seul

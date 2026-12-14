@@ -15,6 +15,23 @@ import (
 // d'accès : le navigateur du système n'a pas le cookie de la fenêtre.
 //
 //	POST /api/desktop/open {url} -> {}   (seulement si Options.OpenURL est fourni)
+//	POST /api/desktop/menubar {show?} -> {shown}   (barre de menu de la fenêtre ; Options.MenuBar)
+
+func (s *Server) handleDesktopMenuBar(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Show   *bool `json:"show"`
+		Toggle bool  `json:"toggle"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide")
+		return
+	}
+	if req.Toggle {
+		v := !s.opts.MenuBar(nil)
+		req.Show = &v
+	}
+	writeJSON(w, 200, map[string]any{"shown": s.opts.MenuBar(req.Show)})
+}
 
 func (s *Server) handleDesktopOpen(w http.ResponseWriter, r *http.Request) {
 	var req struct {

@@ -472,11 +472,13 @@ tasks:
   # ───────────────────────────── Publication du site d'un topo ─────────────────────────────
 
   ci:publication:check:
-    desc: Valide le modèle de workflow docs/ci/publication.yml (actionlint, version de Typst, actions épinglées)
+    desc: Valide le modèle de workflow docs/ci/publication.yml et celui que l'éditeur écrit (publication automatique) avec actionlint, version de Typst, actions épinglées
     cmds:
       - go test ./internal/cipublication/
+      # workflow écrit par l'éditeur (internal/editor/github_actions.go) : exemple généré puis vérifié
+      - mkdir -p build && TOPO_WORKFLOW_SAMPLE=$PWD/build/topo-site-exemple.yml go test ./internal/editor -run TestWorkflowRender -count=1
       # version épinglée (pas de @latest) ; le module est téléchargé par go run
-      - go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 docs/ci/publication.yml
+      - go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 docs/ci/publication.yml build/topo-site-exemple.yml
 
   publish:pages:
     desc: "Publie le site du topo sur une branche dédiée (GitHub Pages) : PAGES_REMOTE=<remote du dépôt du projet> obligatoire, PAGES_BRANCH (jamais main/master)"

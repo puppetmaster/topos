@@ -996,7 +996,7 @@ details.sect details.sect { border-top-style: dashed; }
   .apphead .brand .brandname { display: none; }
   .apphead .ib { min-width: 40px; }
   .apphead .pvtoggle { display: none; } /* téléphone : l'aperçu reste dans le menu Aperçu */
-  .apphead .histbtn .lb, .apphead .previewbtn .lb { display: none; } /* icône seule : nom accessible et infobulle restent */
+  .apphead .histbtn .lb, .apphead .previewbtn .lb, .apphead .pubbtn .lb { display: none; } /* icône seule : nom accessible et infobulle restent */
   .apphead { gap: var(--s1); }
   .crumbbar { flex-wrap: nowrap; overflow: hidden; }
   .crumbs ol { flex-wrap: nowrap; }
@@ -1390,3 +1390,37 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 @media not (pointer: coarse) { .multibtn { display: none; } }
 .multibtn[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
 #stage.multi { cursor: crosshair; }
+
+/* dialogue GitHub (publish.js) */
+.pubsec h3 { margin: .2rem 0 .6rem; font-size: 1rem; }
+.pubacct { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.ghcode { font: 600 1.8rem/1.2 ui-monospace, monospace; letter-spacing: .15em; margin: .4rem 0 .6rem; user-select: all; }
+.pubadv { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: .5rem; }
+.pubadv summary { cursor: pointer; color: var(--muted, inherit); margin-bottom: .5rem; }
+.pubsec + .pubsec { border-top: 1px solid var(--border); margin-top: .8rem; padding-top: .4rem; }
+
+/* ---------- en-tête rangé : groupes séparés par un filet, boutons homogènes ---------- */
+.hgroup { display: inline-flex; align-items: center; gap: var(--s1); flex: none; }
+.hgroup + .hgroup, .hgroup + .helpbtn { margin-left: var(--s1); padding-left: var(--s3); border-left: 1px solid var(--border); }
+.hg-edit .status { margin-right: var(--s1); }
+/* boutons de l'en-tête : même hauteur, même fond, même bordure ; désactivés : seulement estompés (pas de tirets) */
+.apphead .btn { background: var(--surface); border-color: var(--input-border); }
+.apphead .btn:hover:not(:disabled) { background: var(--surface2); }
+.apphead .btn:disabled { border-style: solid; border-color: var(--input-border); background: var(--surface); opacity: .45; }
+/* boutons accolés (aperçu PDF | menu Aperçu) */
+.hseg { gap: 0; }
+.hseg > .btn, .hseg > .kebabbox > .btn { border-radius: 0; }
+.hseg > :first-child, .hseg > :first-child > .btn { border-radius: var(--r) 0 0 var(--r); }
+.hseg > :last-child, .hseg > :last-child > .btn { border-radius: 0 var(--r) var(--r) 0; }
+.hseg > :only-child, .hseg > :only-child > .btn { border-radius: var(--r); }
+.hseg > * + *, .hseg > * + * > .btn { margin-left: -1px; }
+.apphead .pvtoggle[aria-pressed=true] { position: relative; z-index: 1; }
+/* fil d'Ariane : niveaux discrets (icône et mot en couleur, sans pastille) */
+.crumbbar .lvchip { padding: 0; border: 0; background: none; font-size: 10px; opacity: .9; }
+.crumbbar .crumb > a, .crumbbar .crumb > span { gap: .35rem; }
+/* téléphone : pas de filets entre les groupes, la place manque */
+@media (max-width: 600px) {
+  .hgroup + .hgroup, .hgroup + .helpbtn { margin-left: 0; padding-left: 0; border-left: 0; }
+  .hg-edit .status { margin-right: 0; }
+}
+.helpacts { display: flex; align-items: center; gap: var(--s2); margin: 1rem 0 0; }

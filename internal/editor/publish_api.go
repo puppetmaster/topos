@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/pages"
@@ -27,12 +28,13 @@ import (
 // Réglages dans topo.yaml (publish: git, branch, pdf) ; le site (et le PDF) est
 // construit à neuf comme par `topo build --site-pdf`, puis poussé sur la branche dédiée
 // (internal/pages) : le contenu de la branche est remplacé, son historique et ses fichiers
-// non générés (CNAME) conservés. L'accès au dépôt est celui de git
-// sur la machine : topo ne stocke ni ne demande aucun jeton.
+// non générés (CNAME) conservés. L'accès au dépôt est celui du compte GitHub connecté
+// (github_api.go) pour un dépôt https de github.com, sinon celui de git sur la machine.
 //
 //	GET  /api/publish                           -> {config, pages_url, git, job}
 //	POST /api/publish/config {git,branch,pdf}   -> {config, pages_url, topo_mtime}   (git vide : réglages retirés)
 //	POST /api/publish {}                        -> 202 {job}   (une publication à la fois par topo)
+//	POST /api/publish/github {repo,pdf}         -> 202 {job}   (compte connecté : dépôt créé au besoin, réglé, publié)
 //
 // (et /api/t/{topo}/publish… dans une bibliothèque)
 
@@ -87,7 +89,7 @@ func (s *scope) publishInfo() (map[string]any, error) {
 	}
 	return map[string]any{
 		"config": cfg, "pages_url": t.Publish.PagesURL(), "git": gitAvailable(), "typst": typstAvailable(),
-		"job": s.pub.get(s.v.key),
+		"job": s.pub.get(s.v.key), "github": s.gh.info(), "title": t.Title, "auto": s.gh.cfg != nil && s.autoState(),
 	}, nil
 }
 
@@ -169,6 +171,13 @@ func (s *scope) handlePublish(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "typst est introuvable : nécessaire pour joindre le PDF (ou décochez « Joindre le PDF »)")
 		return
 	}
+	s.startPublish(w, *t.Publish, 0)
+}
+
+// startPublish lance la publication (réglages validés) et répond 202, ou 409 si une
+// publication du topo est déjà en cours. topoMTime : nouvelle date de topo.yaml à
+// renvoyer (0 : aucune).
+func (s *scope) startPublish(w http.ResponseWriter, cfg model.Publish, topoMTime int64) {
 	key := s.v.key
 	s.pub.mu.Lock()
 	if j := s.pub.jobs[key]; j != nil && j.State == "running" {
@@ -179,7 +188,7 @@ func (s *scope) handlePublish(w http.ResponseWriter, r *http.Request) {
 	if s.pub.jobs == nil {
 		s.pub.jobs = map[string]*pubJob{}
 	}
-	job := &pubJob{State: "running", Step: "Vérification du topo", Started: time.Now(), Branch: t.Publish.BranchName(), PagesURL: t.Publish.PagesURL()}
+	job := &pubJob{State: "running", Step: "Vérification du topo", Started: time.Now(), Branch: cfg.BranchName(), PagesURL: cfg.PagesURL()}
 	s.pub.jobs[key] = job
 	s.pub.mu.Unlock()
 	bg := s.bg
@@ -187,8 +196,12 @@ func (s *scope) handlePublish(w http.ResponseWriter, r *http.Request) {
 		bg = context.Background()
 	}
 	s.wg.Add(1)
-	go func() { defer s.wg.Done(); s.runPublish(bg, key, *t.Publish) }()
-	writeJSON(w, 202, map[string]any{"job": s.pub.get(key)})
+	go func() { defer s.wg.Done(); s.runPublish(bg, key, cfg) }()
+	resp := map[string]any{"job": s.pub.get(key)}
+	if topoMTime != 0 {
+		resp["topo_mtime"] = strconv.FormatInt(topoMTime, 10)
+	}
+	writeJSON(w, 202, resp)
 }
 
 // runPublish construit le site (et le PDF) dans le cache du serveur, puis le publie.
@@ -226,7 +239,30 @@ func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step fun
 	if v := s.opts.Version; v != "" {
 		msg += " (topo " + v + ")"
 	}
-	return pages.Publish(ctx, out, pages.Options{URL: cfg.Git, Branch: cfg.BranchName(), Message: msg, WorkDir: s.cacheDir})
+	// dépôt de github.com et compte connecté : git reçoit l'accès du compte, puis GitHub
+	// Pages est activé sur la branche (une fois, sans passer par les réglages du dépôt)
+	owner, repo, onGitHub := s.gh.repoOf(cfg.Git)
+	var acct *github.Account
+	if onGitHub {
+		acct = s.gh.account()
+	}
+	o := pages.Options{URL: cfg.Git, Branch: cfg.BranchName(), Message: msg, WorkDir: s.cacheDir}
+	if acct != nil {
+		o.Env = github.GitEnv(acct.Token)
+	}
+	res, err = pages.Publish(ctx, out, o)
+	if err != nil || acct == nil {
+		return res, err
+	}
+	step("Activation de GitHub Pages")
+	u, perr := s.gh.cfg.Client.EnablePages(ctx, acct.Token, owner, repo, cfg.BranchName())
+	switch {
+	case perr != nil:
+		res.Warnings = append(res.Warnings, "GitHub Pages n'a pas pu être activé ("+perr.Error()+") : dans le dépôt, Settings › Pages, choisissez la branche "+cfg.BranchName()+".")
+	case u != "":
+		s.pub.update(s.v.key, func(j *pubJob) { j.PagesURL = u })
+	}
+	return res, nil
 }
 
 // BuildOptions : construction du site d'un topo pour le publier.
