@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -57,6 +58,10 @@ Usage :
                                   (<biblio>/topos/x) ou sites (<biblio>/sites/y : la bibliothèque s'ouvre
                                   dessus), ou un topo autonome (écoute réseau : un jeton d'accès est
                                   exigé, affiché au démarrage)
+  topo clone <compte/dépôt | adresse> [dossier]
+                                  copie le dépôt des données d'un topo ou d'une bibliothèque (accès du
+                                  compte connecté par « Publier », sinon de git sur la machine) ;
+                                  dossier par défaut : le nom du dépôt sans « -donnees »
   topo version                    affiche la version
 
 Un thème est du code (gabarits HTML, JS, Typst) : n'utilisez que des thèmes de confiance.
@@ -86,6 +91,8 @@ func main() {
 		err = cmdBuild(args)
 	case "serve":
 		err = cmdServe(args)
+	case "clone":
+		err = cmdClone(args)
 	case "version", "--version":
 		fmt.Printf("topo %s (format des fichiers : %d)\n", version, model.FormatVersion)
 	case "help", "-h", "--help":
@@ -463,6 +470,22 @@ func limitMemory() {
 	if os.Getenv("GOMEMLIMIT") == "" {
 		debug.SetMemoryLimit(imgproc.MemoryLimit())
 	}
+}
+
+func cmdClone(args []string) error {
+	if len(args) < 1 || len(args) > 2 || strings.HasPrefix(args[0], "-") {
+		return errors.New("usage : topo clone <compte/dépôt | adresse> [dossier]")
+	}
+	dest := editor.CloneName(args[0])
+	if len(args) == 2 {
+		dest = args[1]
+	}
+	dir, err := editor.Clone(context.Background(), editor.CloneOptions{Repo: args[0], Dest: dest})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("copié dans %s ; pour l'ouvrir : topo serve %s\n", dir, dir)
+	return nil
 }
 
 func cmdServe(args []string) error {
