@@ -103,6 +103,9 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
 ## Tests
 
 - Tout correctif arrive avec un test qui échouait avant ; toute fonctionnalité avec ses tests.
+- **Recette manuelle** : [docs/recette.md](docs/recette.md), le plan de test de ce que les tests automatiques ne voient
+  pas (vrais hébergeurs GitHub et Codeberg, application de bureau, site sur téléphone), avant de fusionner une branche
+  qui y touche et avant une version.
 - Tests de table, `t.TempDir()` pour les fichiers ; images de test fabriquées par `internal/testimg`.
 - `go test -short ./...` saute les tests lents (géométrie exhaustive, navigateur) ; la CI exécute tout, avec `-race`.
 - Mode hébergé : les tests qui demandent PostgreSQL ou S3 sont ignorés sans `TOPO_TEST_PG` / `TOPO_TEST_S3` ;

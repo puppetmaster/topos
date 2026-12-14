@@ -1,0 +1,137 @@
+# Recette : plan de test manuel
+
+Les tests automatiques (`task test`) couvrent la logique ; ce plan couvre ce qu'ils ne voient pas : les vrais
+hébergeurs (GitHub, Codeberg), l'application de bureau et le rendu sur téléphone. À dérouler avant de fusionner une
+branche qui touche la publication, les hébergeurs, l'ouverture de dossiers ou le site web, et avant une version.
+
+Notez pour chaque point : OK, ou ce qui coince avec le message exact affiché.
+
+## Préparation
+
+- **Comptes** : un compte GitHub et un compte Codeberg de test (pas ceux d'un vrai topo).
+- **Binaire** à jour :
+  ```sh
+  go build -o /tmp/topo ./cmd/topo
+  ```
+- **Éditeur isolé** (compte rangé à part, pas dans votre configuration) :
+  ```sh
+  XDG_CONFIG_HOME=/tmp/topo-recette /tmp/topo serve <copie d'un topo> --addr 127.0.0.1:8099
+  ```
+  Utilisez une copie d'un topo qui a un parking ou un pied de falaise (section Accès du site).
+- **Application de bureau** (votre vrai compte, `~/.config/topo/`) :
+  ```sh
+  task desktop:run
+  ```
+- **Jetons Codeberg** (Paramètres › Applications) : un **complet** (`repository` et `user` en lecture et écriture) et
+  un **incomplet** (`user` en lecture seule).
+
+## 1. Publier sur Codeberg
+
+1. Publier › « Codeberg, Forgejo ou Gitea » : l'adresse est préremplie (`codeberg.org`) ; « Continuer ».
+2. Collez le jeton **incomplet**, « Connecter », puis « Publier » : « Le jeton donné à topo n'a pas tous les droits
+   nécessaires », avec le droit manquant (`write:user`) et le bouton « Créer un nouveau jeton ». Aucun dépôt créé.
+3. « Créer un nouveau jeton », collez le jeton **complet**, « Publier » : étapes jusqu'à « Envoi du site à Codeberg
+   Pages », puis « C'est en ligne ! ». Deux dépôts créés : `<titre>-donnees` (privé), `<titre>` (public, branche
+   `pages`). **Aucun webhook** sur le dépôt du site (Paramètres › Webhooks).
+4. Le site `https://<compte>.codeberg.page/<titre>/` s'affiche, PDF compris.
+5. Modifiez un texte visible, « Publier à nouveau » : la modification est en ligne à la fin, sans rien faire sur
+   Codeberg.
+
+## 2. Utiliser un dépôt existant (Publier › Options)
+
+1. « Utiliser un dépôt existant… » à côté de **Site** : seuls les dépôts **publics** où le compte écrit sont listés ;
+   le filtre marche ; « Annuler » ne change rien.
+2. Créez un dépôt public vide `essai-site`, choisissez-le, publiez : le site est en ligne sur
+   `https://<compte>.codeberg.page/essai-site/`, et `topo.yaml` a `publish: {git: …/essai-site.git, branch: pages}`.
+3. **Données** vers un dépôt privé **vide** (`essai-donnees`) : publiez ; les données y sont.
+4. **Données** vers un dépôt **public** : la fenêtre avertit que les données seraient visibles par tous.
+5. **Données** vers un dépôt dont un fichier contredit le dossier (par exemple un `topo.yaml` différent) : « Le dépôt
+   choisi pour les données ne correspond pas à ce dossier », bouton « Choisir un autre dépôt » ; le dossier n'a pas
+   changé (Historique).
+6. **Données** vers un dépôt rempli sur une autre branche (`master`) : même écran, le message cite la branche.
+7. Remettez les dépôts d'origine.
+
+## 3. Ouvrir un topo depuis GitHub ou Codeberg
+
+### En ligne de commande
+
+Avec un compte connecté dans `~/.config/topo/` :
+
+1. `/tmp/topo clone <compte>/<titre>-donnees /tmp/essai-clone` : « copié dans … ». Le dossier contient le topo ;
+   `git -C /tmp/essai-clone remote -v` montre l'adresse du dépôt, **sans jeton** ; `.git/config` n'en contient pas.
+2. `/tmp/topo serve /tmp/essai-clone`, Publier : « Tout est publié et sauvegardé », mêmes dépôts que l'original.
+3. Même commande une deuxième fois : refus, le dossier n'est pas vide.
+4. Un dépôt qui n'est pas un topo (le dépôt du site, par exemple) : « n'est pas un dépôt de données de topo », aucun
+   dossier laissé.
+5. Une adresse complète d'un autre hébergeur que celui du compte : copiée avec l'accès de git de la machine.
+
+### Dans l'application de bureau
+
+1. Accueil › « Ouvrir depuis GitHub ou Codeberg… » : la liste des dépôts du compte, avec un filtre. Sans compte
+   connecté : le message propose de coller une adresse.
+2. Choisissez un dépôt de données, « Choisir le dossier et ouvrir… », un dossier parent : un sous-dossier au nom du
+   dépôt (sans « -donnees ») est créé et ouvert dans l'éditeur ; il apparaît dans « Récemment ouverts ».
+3. Avec un topo ouvert : menu Fichier › « Ouvrir depuis GitHub ou Codeberg… » ferme le topo et ouvre le choix.
+4. Annuler le choix du dossier : rien n'est créé.
+
+## 4. Naviguer entre les topos (menu « Mes topos »)
+
+### `topo serve`
+
+1. Lancez `topo serve` sur un dossier : le menu « Mes topos » (à gauche de l'en-tête) porte son nom.
+2. « Ouvrir un dossier… », chemin d'un autre topo : l'éditeur passe à ce dossier sans rechargement manuel, même
+   adresse ; le premier reste dans la liste. Revenez-y d'un clic.
+3. « Ouvrir depuis GitHub ou Codeberg… » : liste des dépôts du compte connecté (ou adresse), dossier où ranger la
+   copie ; la copie s'ouvre.
+4. « Nouveau topo… », titre « Essai » (dossier proposé d'après le titre) : le topo s'ouvre, sans erreur (un site,
+   un secteur vide) ; `topo check` sur son dossier ne signale rien.
+5. « Nouvelle bibliothèque… », un dossier vide : elle s'ouvre ; son menu propose alors « Nouveau topo dans … » (le
+   formulaire de l'onglet Topos), et le topo créé s'ouvre.
+6. `topo serve <dossier> --addr 0.0.0.0:8080` (avec le jeton) : le menu ne propose que les dossiers récents ; un
+   chemin tapé est refusé.
+7. Un dossier récent supprimé du disque : grisé, « introuvable » ; « Retirer les dossiers introuvables ».
+
+### Application de bureau
+
+1. Le menu « Mes topos » liste les mêmes dossiers récents que `topo serve`.
+2. « Ouvrir un dossier… » ouvre le dialogue du système ; la fenêtre passe à l'autre dossier.
+3. « Ouvrir depuis GitHub ou Codeberg… » : choix du dépôt, puis dialogue du dossier parent.
+
+### Service hébergé
+
+1. Le menu liste les espaces du compte ; un clic ouvre l'éditeur de l'espace ; « Tous mes espaces » mène à la page du
+   compte. Aucune action « Ouvrir un dossier ».
+2. Administration › Créer un espace avec « Importer depuis un dépôt » : un dépôt public de données de topo ; l'espace
+   contient le topo importé. Avec un dépôt privé et son jeton : même chose ; le jeton n'apparaît nulle part
+   (journaux, page).
+3. Adresse refusée : `http://…`, `https://localhost/…`, une adresse IP interne, un dépôt qui n'est pas un topo ; aucun
+   espace créé.
+
+## 5. Version du format des fichiers
+
+1. `/tmp/topo version` : « (format des fichiers : 1) ».
+2. `/tmp/topo init /tmp/nouveau` : `topo.yaml` commence par `format: 1`.
+3. Dans une copie d'un topo, `format: 99` en tête de `topo.yaml`, puis `topo check` : « au format 99, plus récent que
+   celui que lit cette version de topo (format 1) : mettez topo à jour ». Même chose dans l'éditeur.
+4. `format: 0` ou `format: deux` : erreur « format … invalide ».
+
+## 6. Site web sur téléphone : section Accès
+
+Sur un vrai téléphone, page du site (ou accueil d'un topo à un seul site) :
+
+1. La section « Accès » est **repliée** au chargement ; un toucher l'ouvre. Sur ordinateur, elle est ouverte.
+2. Une ligne par point (parking, pied de la falaise, position du site) : nom, coordonnées, « Itinéraire », ⋯.
+3. Toucher les coordonnées : « Copié », puis le collage donne `lat, lon`.
+4. ⋯ : « Application de cartes » (sur iPhone : vérifier que quelque chose s'ouvre), Google Maps, « Voir sur la
+   carte » ; toucher ailleurs ferme le menu ; un seul menu ouvert à la fois.
+5. Impression (aperçu) : la section est ouverte, sans les boutons.
+
+## 7. GitHub (non-régression)
+
+1. Publier avec un compte GitHub : connexion par code, puis jusqu'à « C'est en ligne ! » (GitHub Pages).
+2. Options › « Utiliser un dépôt existant… » : vos dépôts GitHub.
+3. Publication automatique à plusieurs : la case est toujours là (GitHub seulement).
+
+## Après la recette
+
+Supprimez les dépôts de test sur GitHub et Codeberg, et les jetons créés pour l'occasion.
