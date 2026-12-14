@@ -54,6 +54,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   `publish:pages` / `publish:rsync` restent.
 
 ### Corrigé
+- Sécurité : Go 1.27.5 et golang.org/x/net 0.64.0 (failles GO-2026-7049, GO-2026-7051 et GO-2026-7052 de `net/http`
+  et HTTP/2, plus `encoding/json` et `mime/multipart`), qui touchent `topo serve` et l'application de bureau.
 - Outil Tracer : toucher le numéro, le nom ou la cotation d'une autre voie en traçant ne change plus de voie par
   accident (`Alt` / `Ctrl` + clic, la liste ou ◀ ▶ pour changer).
 - Android (Termux) : l'écriture d'un fichier tuait `topo` (appel système `fchmodat2` interdit) ; plein écran du
