@@ -84,6 +84,10 @@ envoyé au navigateur ni écrit dans un dépôt. Voir [Publier › Comment ça m
   10 secondes au plus, un seul rendu à la fois ; rien n'est écrit dans le topo.
 - Application de bureau : les liens « nouvel onglet » s'ouvrent dans le navigateur du système (`http` et `https`
   seulement).
+- Application Android : jeton exigé (les autres applications du téléphone joignent `127.0.0.1`), ni accueil ni chemin
+  tapé ; la WebView ne charge que l'origine de l'éditeur et celle de ses pages web (le cookie du jeton vaut pour tout
+  `127.0.0.1`, quel que soit le port) ; les liens extérieurs (`http`, `https`, `mailto`, `geo`, `tel` seulement)
+  partent dans le navigateur. git n'accepte que les dépôts du dossier des topos (`safe.directory`).
 
 ### Service hébergé
 

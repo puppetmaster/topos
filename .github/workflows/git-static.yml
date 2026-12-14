@@ -72,6 +72,6 @@ jobs:
               export HOME=/files PATH=/files/git-core:$PATH GIT_EXEC_PATH=/files/git-core GIT_TEMPLATE_DIR=/files/tpl \
                 GIT_CONFIG_NOSYSTEM=1 GIT_SSL_CAINFO=/ca.pem
               git --version
-              GIT_CONFIG_PARAMETERS="'"'"'http.curloptResolve=github.com:443:'"'"'$IP" \
+              GIT_CONFIG_PARAMETERS="'"'"'http.curloptResolve=github.com:443:$IP'"'"'" \
                 git clone -q --depth 1 https://github.com/octocat/Hello-World /tmp/h
               git -C /tmp/h log --oneline -1'
