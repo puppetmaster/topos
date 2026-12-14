@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/forge"
 	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/history"
 )
@@ -212,6 +213,7 @@ func TestFixOf(t *testing.T) {
 		{errors.New("fatal: unable to access 'https://codeberg.org/x/y.git/': The requested URL returned error: 403"), fixConnect},
 		{errors.New("PDF : typst compile : délai dépassé (5m) ; TOPO_TYPST_TIMEOUT ou --typst-timeout pour l'allonger"), fixTypst},
 		{&otherForgeError{What: "Le site", Host: "codeberg.org", Account: "GitHub"}, fixForge},
+		{fmt.Errorf("création du dépôt : %w", &forge.ScopeError{Forge: "Codeberg", Msg: "required=[write:user]"}), fixScope},
 		{errors.New("autre chose"), fixRetry},
 	} {
 		if got := fixOf(c.err); got != c.want {

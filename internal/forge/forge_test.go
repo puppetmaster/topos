@@ -95,6 +95,10 @@ func TestForgejoAPI(t *testing.T) {
 		Private bool
 	}
 	mux.HandleFunc("POST /api/v1/user/repos", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") == "token lecture" { // jeton valable, user en lecture seule
+			js(w, 403, map[string]string{"message": "token does not have at least one of required scope(s), required=[write:user], token scope=read:user,write:repository"})
+			return
+		}
 		_ = json.NewDecoder(r.Body).Decode(&created)
 		js(w, 201, map[string]any{"name": created.Name, "private": created.Private, "owner": map[string]string{"login": "moi"}, "permissions": map[string]bool{"push": true}})
 	})
@@ -108,8 +112,12 @@ func TestForgejoAPI(t *testing.T) {
 	if err := Check(ctx, NewForgejo(srv.URL+"/rien", srv.Client())); err == nil || !strings.Contains(err.Error(), "Forgejo") {
 		t.Errorf("instance inconnue : %v", err)
 	}
-	if _, err := f.User(ctx, "mauvais"); !errors.Is(err, ErrAuth) {
+	if _, err := f.User(ctx, "mauvais"); !errors.Is(err, ErrAuth) || strings.Contains(err.Error(), "GitHub") {
 		t.Errorf("jeton refusé : %v", err)
+	}
+	var se *ScopeError
+	if _, err := f.CreateRepo(ctx, "lecture", "", "neuf", "d", true); !errors.As(err, &se) || errors.Is(err, ErrAuth) || !strings.Contains(err.Error(), "write:user") {
+		t.Errorf("jeton sans droit d'écriture : %v", err)
 	}
 	u, err := f.User(ctx, "bon")
 	if err != nil || u.Login != "moi" || u.Name != "Moi" {

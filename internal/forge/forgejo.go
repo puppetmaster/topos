@@ -53,7 +53,7 @@ func (f forgejo) Name() string {
 // TokenURL : page des jetons de l'instance.
 func (f forgejo) TokenURL() string { return f.base + "/user/settings/applications" }
 func (f forgejo) TokenHelp() string {
-	return "Donnez un nom au jeton (topo), cochez « repository : Lecture et écriture » et « user : Lecture », puis « Générer le jeton »."
+	return "Donnez un nom au jeton (topo), cochez « repository : Lecture et écriture » et « user : Lecture et écriture » (pour créer les dépôts), puis « Générer le jeton »."
 }
 
 type fjRepo struct {
@@ -105,25 +105,29 @@ func (f forgejo) call(ctx context.Context, token, method, path string, in, out a
 	}
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 300 {
+		if out != nil && len(b) > 0 {
+			return json.Unmarshal(b, out)
+		}
+		return nil
+	}
+	var m struct {
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(b, &m)
+	low := strings.ToLower(m.Message + " " + string(b))
 	switch {
-	case resp.StatusCode == 401 || resp.StatusCode == 403 && token != "" && strings.Contains(strings.ToLower(string(b)), "token"):
-		return ErrAuth
+	case resp.StatusCode == 403 && token != "" && strings.Contains(low, "scope"):
+		return &ScopeError{Forge: f.Name(), Msg: m.Message}
+	case resp.StatusCode == 401 || resp.StatusCode == 403 && token != "" && strings.Contains(low, "token"):
+		return &authError{forge: f.Name()}
 	case resp.StatusCode == 404:
 		return ErrNotFound
-	case resp.StatusCode >= 300:
-		var m struct {
-			Message string `json:"message"`
-		}
-		_ = json.Unmarshal(b, &m)
-		if m.Message == "" {
-			m.Message = http.StatusText(resp.StatusCode)
-		}
-		return &fjError{Status: resp.StatusCode, Msg: m.Message}
 	}
-	if out != nil && len(b) > 0 {
-		return json.Unmarshal(b, out)
+	if m.Message == "" {
+		m.Message = http.StatusText(resp.StatusCode)
 	}
-	return nil
+	return &fjError{Status: resp.StatusCode, Msg: m.Message}
 }
 
 // Check : l'adresse est-elle une instance Forgejo ou Gitea (GET /api/v1/version) ?

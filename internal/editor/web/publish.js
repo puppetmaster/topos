@@ -250,6 +250,9 @@ async function publishDialog() {
     const again = h('button', { class: 'btn primary', onclick: publish }, 'Réessayer');
     const what = {
       connect: [h('p', null, FN() + ' a refusé l\'accès : la connexion de topo à votre compte n\'est plus valable.'), h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Se reconnecter'))],
+      scope: [h('p', null, 'Le jeton donné à topo n\'a pas tous les droits nécessaires :'), h('p', { class: 'puberr' }, j.error),
+        h('p', { class: 'note' }, 'Créez un nouveau jeton en cochant les droits indiqués, puis collez-le à la place de l\'ancien.'),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Créer un nouveau jeton'))],
       git: needGit(),
       typst: [h('p', null, 'Le PDF n\'a pas pu être construit sur cette machine :'), h('p', { class: 'puberr' }, j.error),
         h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => { pdfOn = false; publish(); } }, 'Publier sans le PDF'))],
