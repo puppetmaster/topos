@@ -10,6 +10,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Assistant « Publier », Options : **« Utiliser un dépôt existant… »** pour les données et pour le site (liste des
+  dépôts du compte, GitHub ou Forgejo). Des données déjà présentes dans le dépôt sont réunies avec celles du dossier
+  si elles ne se contredisent pas ; sinon rien ne change et l'assistant propose un autre dépôt.
 - **Version du format des fichiers** : clé `format:` à la racine de `topo.yaml` et de `library.yaml` (absente : 1).
   Un topo d'un format plus récent est refusé avec un message clair (« mettez topo à jour ») au lieu d'une erreur sur
   une clé inconnue ; les fichiers créés par topo portent `format: 1` ; `topo version` affiche le format lu.

@@ -41,6 +41,7 @@ const (
 	fixGit       = "git"      // git à installer
 	fixTypst     = "typst"    // PDF impossible (typst absent, délai dépassé) : publier sans le PDF
 	fixScope     = "scope"    // jeton sans un droit nécessaire : en créer un nouveau
+	fixDataRepo  = "datarepo" // dépôt des données choisi : d'autres données, sans lien avec le dossier
 	fixForge     = "forge"    // topo relié à un autre hébergeur que celui du compte : changer de compte
 	fixTopo      = "topo"     // erreurs du topo à corriger (page de vérification)
 	fixConflict  = "conflict" // modifications faites ailleurs sur les mêmes fichiers
@@ -63,6 +64,8 @@ func fixOf(err error) string {
 		return fixForge
 	case errors.As(err, &se):
 		return fixScope
+	case errors.Is(err, history.ErrUnrelated), errors.As(err, new(*history.NoBranchError)):
+		return fixDataRepo
 	case errors.Is(err, forge.ErrAuth), containsAny(msg, "authentication failed", "could not read username", "invalid username or password",
 		"returned error: 401", "returned error: 403"), strings.Contains(msg, "permission to") && strings.Contains(msg, "denied"):
 		return fixConnect // (403 : jeton sans droit d'écriture)

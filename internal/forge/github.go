@@ -35,6 +35,15 @@ func (g gitHub) GetRepo(ctx context.Context, token, owner, name string) (Repo, e
 	return repoOfGH(r), err
 }
 
+func (g gitHub) ListRepos(ctx context.Context, token string) ([]Repo, error) {
+	rs, err := g.c.ListRepos(ctx, token)
+	out := make([]Repo, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, repoOfGH(r))
+	}
+	return out, err
+}
+
 func (g gitHub) CreateRepo(ctx context.Context, token, org, name, desc string, private bool) (Repo, error) {
 	r, err := g.c.CreateRepo(ctx, token, org, name, desc, private)
 	return repoOfGH(r), err
