@@ -1,15 +1,21 @@
 package forge
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +27,8 @@ type forgejo struct {
 	host string
 	path string // chemin de l'instance (souvent vide)
 	http *http.Client
+	// pagesURL : adresse où envoyer le site (tests ; nil : PagesURL).
+	pagesURL func(owner, name string) string
 }
 
 // CodebergURL : l'instance Codeberg, la seule avec un hébergement de sites connu.
@@ -241,9 +249,120 @@ func (f forgejo) PagesURL(owner, name string) string {
 	return "https://" + o + ".codeberg.page/" + name + "/"
 }
 
+// EnablePages : sur Codeberg, rien à activer : le site est envoyé à git-pages (UploadPages).
 func (f forgejo) EnablePages(ctx context.Context, token, owner, name, branch string) (string, error) {
 	if !f.codeberg() {
 		return "", errors.New(f.Name() + " n'héberge pas de sites")
 	}
 	return f.PagesURL(owner, name), nil
+}
+
+// UploadPages envoie le site à git-pages, le serveur de Codeberg Pages : archive tar.gz du
+// dossier (et des fichiers extra à sa racine) en PUT sur l'adresse du site, avec le jeton
+// du compte (en-tête Forge-Authorization ; git-pages vérifie auprès de Codeberg que le
+// compte peut écrire dans le dépôt). Le site entier est remplacé. Les comptes récents n'ont
+// que ce serveur : l'ancien, qui lisait la branche pages, leur est fermé.
+func (f forgejo) UploadPages(ctx context.Context, token, owner, name, dir string, extra map[string][]byte) error {
+	u := f.PagesURL(owner, name)
+	if f.pagesURL != nil {
+		u = f.pagesURL(owner, name)
+	}
+	if u == "" {
+		return errors.New(f.Name() + " n'héberge pas de sites")
+	}
+	pr, pw := io.Pipe()
+	go func() { pw.CloseWithError(writeSiteArchive(pw, dir, extra)) }()
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "PUT", u, pr)
+	if err != nil {
+		_ = pr.Close()
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-tar+gzip")
+	req.Header.Set("Forge-Authorization", "token "+token)
+	resp, err := f.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("%s Pages injoignable : %w", f.Name(), err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode/100 != 2 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		msg := strings.TrimSpace(string(b))
+		if resp.StatusCode == 401 || resp.StatusCode == 403 {
+			return fmt.Errorf("%w (%s Pages : %s)", &authError{forge: f.Name()}, f.Name(), firstLine(msg))
+		}
+		return fmt.Errorf("%s Pages a refusé le site (%d) : %s", f.Name(), resp.StatusCode, firstLine(msg))
+	}
+	return nil
+}
+
+func firstLine(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	if s == "" {
+		return "sans message"
+	}
+	return s
+}
+
+// writeSiteArchive écrit l'archive tar.gz du dossier : fichiers ordinaires et dossiers
+// seulement (aucun lien), chemins relatifs, puis les fichiers extra à la racine.
+func writeSiteArchive(w io.Writer, dir string, extra map[string][]byte) error {
+	gz := gzip.NewWriter(w)
+	tw := tar.NewWriter(gz)
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err != nil || rel == "." {
+			return err
+		}
+		if _, ok := extra[rel]; ok {
+			return nil // remplacé par la version extra
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		switch {
+		case d.IsDir():
+			return tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: filepath.ToSlash(rel) + "/", Mode: 0o755, ModTime: info.ModTime()})
+		case !info.Mode().IsRegular():
+			return nil
+		}
+		if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: filepath.ToSlash(rel), Mode: 0o644, Size: info.Size(), ModTime: info.ModTime()}); err != nil {
+			return err
+		}
+		fh, err := os.Open(p) //nolint:gosec // fichier du site construit par topo, parcouru par WalkDir
+		if err != nil {
+			return err
+		}
+		_, err = io.Copy(tw, fh)
+		_ = fh.Close()
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	names := make([]string, 0, len(extra))
+	for n := range extra {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		b := extra[n]
+		if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: n, Mode: 0o644, Size: int64(len(b)), ModTime: time.Now()}); err != nil {
+			return err
+		}
+		if _, err := tw.Write(b); err != nil {
+			return err
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return err
+	}
+	return gz.Close()
 }

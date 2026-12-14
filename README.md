@@ -867,15 +867,29 @@ action, sans nom à choisir ni réglage à comprendre.
   - *Données* : un dépôt privé de préférence (un dépôt public est signalé). S'il contient déjà des données de topo,
     elles sont réunies avec celles du dossier à la publication suivante ; si elles se contredisent (mêmes fichiers,
     contenus différents) ou si le dépôt a d'autres données sur une autre branche, rien ne change et l'assistant
-    propose d'en choisir un autre. Pour reprendre sur une autre machine un topo déjà sauvegardé, le plus simple reste
-    d'en ouvrir une copie : `git clone <dépôt des données> mon-topo`, puis `topo serve mon-topo`.
+    propose d'en choisir un autre.
+
+**Ouvrir un topo depuis GitHub ou Codeberg** (une autre machine, un topo d'un ami) : dans l'application de bureau,
+« Ouvrir depuis GitHub ou Codeberg… » (accueil et menu Fichier) ; en ligne de commande :
+```sh
+topo clone moi/bouilland-donnees          # dépôt du compte connecté : copie dans ./bouilland
+topo clone https://codeberg.org/moi/t-donnees.git mon-topo
+topo serve bouilland
+```
+La copie passe par le compte connecté dans « Publier » (dépôts privés compris, sans réglage de git), ou par l'accès
+de git sur la machine pour un autre hébergeur. Le dépôt doit contenir un topo ou une bibliothèque (sinon la copie est
+retirée) et le dossier être absent ou vide. « Publier » y reprend les mêmes dépôts (données : `origin` ; site :
+`publish:` du topo) ; aucun jeton n'est écrit dans la copie.
 
 **Autres hébergeurs : Codeberg, Forgejo, Gitea.** À l'étape 1, « Codeberg, Forgejo ou Gitea » : l'adresse de
 l'hébergeur (`codeberg.org` par défaut, ou celle d'une instance), puis un **jeton d'accès** créé sur sa page des
 jetons (« Ouvrir la page des jetons » ; cocher `repository : Lecture et écriture` et `user : Lecture et écriture`, nécessaire pour créer les dépôts), collé dans la
 fenêtre. Ensuite, le même bouton **Publier** :
-- **Codeberg** : données dans un dépôt privé, site sur **Codeberg Pages** (branche `pages`, adresse
-  `https://<compte>.codeberg.page/<titre>/`), mise en ligne vérifiée par un fichier témoin publié avec le site
+- **Codeberg** : données dans un dépôt privé, site sur **Codeberg Pages** (adresse
+  `https://<compte>.codeberg.page/<titre>/`). topo pousse le site sur la branche `pages` de son dépôt, puis l'envoie
+  directement à git-pages, le serveur de Codeberg Pages (archive du site, avec le jeton du compte) : aucun webhook ni
+  réglage à faire sur Codeberg (l'ancien serveur, qui lisait la branche `pages`, est fermé aux comptes récents). Mise
+  en ligne vérifiée par un fichier témoin publié avec le site
   (`topo-publication.txt`) ;
 - **autre instance Forgejo ou Gitea** : elles n'hébergent pas de sites ; le bouton **Sauvegarder** y range les
   données (dépôt privé).

@@ -1,12 +1,17 @@
 package forge
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -141,5 +146,69 @@ func TestForgejoAPI(t *testing.T) {
 	}
 	if r, err := f.CreateRepo(ctx, "bon", "", "neuf", "d", true); err != nil || r.Name != "neuf" || !created.Private {
 		t.Errorf("création : %+v %v", r, err)
+	}
+}
+
+// Envoi du site à git-pages : PUT d'une archive tar.gz (fichiers du site, sous-dossiers, fichiers
+// extra à la racine, aucun lien) avec le jeton en Forge-Authorization ; un refus est une erreur.
+func TestUploadPages(t *testing.T) {
+	dir := t.TempDir()
+	for n, b := range map[string]string{"index.html": "accueil", "secteurs/a.html": "a", "topo-publication.txt": "ancien"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, n)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(b), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("/etc/passwd", filepath.Join(dir, "lien")); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	var auth, ctype, path string
+	status := 200
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth, ctype, path = r.Header.Get("Forge-Authorization"), r.Header.Get("Content-Type"), r.URL.Path
+		gz, err := gzip.NewReader(r.Body)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		tr := tar.NewReader(gz)
+		for {
+			h, err := tr.Next()
+			if err != nil {
+				break
+			}
+			if h.Typeflag == tar.TypeReg {
+				b, _ := io.ReadAll(tr)
+				got[h.Name] = string(b)
+			}
+		}
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, "unauthorized\n- détail")
+	}))
+	defer srv.Close()
+	f := NewForgejo("https://codeberg.org", srv.Client()).(forgejo)
+	f.pagesURL = func(o, n string) string { return srv.URL + "/" + n + "/" }
+	ctx := context.Background()
+	if err := f.UploadPages(ctx, "jeton", "moi", "site", dir, map[string][]byte{"topo-publication.txt": []byte("nouveau")}); err != nil {
+		t.Fatal(err)
+	}
+	if auth != "token jeton" || ctype != "application/x-tar+gzip" || path != "/site/" {
+		t.Errorf("requête : %q %q %q", auth, ctype, path)
+	}
+	want := map[string]string{"index.html": "accueil", "secteurs/a.html": "a", "topo-publication.txt": "nouveau"}
+	if len(got) != len(want) {
+		t.Errorf("archive : %v", got)
+	}
+	for n, b := range want {
+		if got[n] != b {
+			t.Errorf("%s = %q, attendu %q", n, got[n], b)
+		}
+	}
+	status = 401
+	if err := f.UploadPages(ctx, "jeton", "moi", "site", dir, nil); !errors.Is(err, ErrAuth) || !strings.Contains(err.Error(), "unauthorized") {
+		t.Errorf("refus : %v", err)
 	}
 }

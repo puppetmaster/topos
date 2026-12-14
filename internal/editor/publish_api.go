@@ -318,6 +318,12 @@ func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step fun
 	if err != nil || acct == nil || f.PagesBranch() == "" {
 		return res, err
 	}
+	if up, ok := f.(forge.PagesUpload); ok {
+		step("Envoi du site à " + f.Name() + " Pages")
+		if err := up.UploadPages(ctx, acct.Token, owner, repo, out, extra); err != nil {
+			return res, err
+		}
+	}
 	step("Activation du site sur " + f.Name())
 	u, perr := f.EnablePages(ctx, acct.Token, owner, repo, cfg.BranchName())
 	switch {
