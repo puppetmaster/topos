@@ -250,6 +250,9 @@ async function publishDialog() {
     const again = h('button', { class: 'btn primary', onclick: publish }, 'Réessayer');
     const what = {
       connect: [h('p', null, FN() + ' a refusé l\'accès : la connexion de topo à votre compte n\'est plus valable.'), h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Se reconnecter'))],
+      datarepo: [h('p', null, 'Le dépôt choisi pour les données ne correspond pas à ce dossier :'), h('p', { class: 'puberr' }, j.error),
+        h('p', { class: 'note' }, 'Choisissez un autre dépôt (ou un dépôt vide). Pour reprendre sur cette machine un topo déjà sauvegardé, ouvrez plutôt une copie du dépôt (git clone) dans un dossier vide.'),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => chooseRepo('data') }, 'Choisir un autre dépôt'))],
       scope: [h('p', null, 'Le jeton donné à topo n\'a pas tous les droits nécessaires :'), h('p', { class: 'puberr' }, j.error),
         h('p', { class: 'note' }, 'Créez un nouveau jeton en cochant les droits indiqués, puis collez-le à la place de l\'ancien.'),
         h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Créer un nouveau jeton'))],
@@ -275,16 +278,60 @@ async function publishDialog() {
     const kids = [h('summary', null, 'Options')];
     kids.push(h('p', null, 'Compte ' + FN() + ' : ', h('strong', null, acct.login || '?'), ' ',
       h('button', { class: 'btn small', onclick: async () => { if (await dialog({ title: 'Se déconnecter de ' + FN() + ' ?', confirm: 'Se déconnecter', body: [h('p', null, 'Le compte est oublié sur cette machine. Le site et les données déjà publiés restent en ligne.')] })) { const r = await post('/api/github/logout'); if (r) info.github = r; paint(); } } }, 'Se déconnecter')));
-    if (d.repo) kids.push(h('p', null, 'Données (privé) : ', link(d.repo)));
-    else if (d.remote) kids.push(h('p', null, 'Données : ', h('code', null, d.remote)));
-    if (cfgRepo) kids.push(h('p', null, 'Site (public) : ', link(cfgRepo)));
-    else if (info.config) kids.push(h('p', null, 'Site : ', h('code', null, info.config.git)));
+    const pick = kind => h('button', { class: 'linkbtn', onclick: () => chooseRepo(kind) }, 'Utiliser un dépôt existant…');
+    if (d.repo) kids.push(h('p', null, 'Données (privé) : ', link(d.repo), ' ', pick('data')));
+    else if (d.remote) kids.push(h('p', null, 'Données : ', h('code', null, d.remote), ' ', pick('data')));
+    else kids.push(h('p', null, 'Données : dépôt privé créé par topo à la première publication. ', pick('data')));
+    if (cfgRepo) kids.push(h('p', null, 'Site (public) : ', link(cfgRepo), info.pages === false ? null : [' ', pick('site')]));
+    else if (info.config) kids.push(h('p', null, 'Site : ', h('code', null, info.config.git), info.pages === false ? null : [' ', pick('site')]));
+    else if (info.pages !== false) kids.push(h('p', null, 'Site : dépôt public créé par topo à la première publication. ', pick('site')));
     if (cfgRepo && d.repo && acct.kind === 'github') {
       const box = h('input', { type: 'checkbox', checked: !!info.auto, onchange: () => setAuto(box, cfgRepo) });
       kids.push(h('label', { class: 'pubcheck' }, box, ' Publication automatique à plusieurs'),
         h('p', { class: 'note' }, 'Chaque fois que quelqu\'un sauvegarde les données de ce topo, GitHub remet le site à jour tout seul, même si cette machine est éteinte.'));
     }
     return h('details', { class: 'pubadv' }, ...kids);
+  }
+  // dépôt existant du compte, pour les données (privé de préférence) ou le site (public)
+  async function chooseRepo(kind) {
+    let list;
+    try { list = (await api('/api/forge/repos')).repos || []; } catch (e) { toast(e.message, 'err'); return; }
+    if (kind === 'site') list = list.filter(r => !r.private);
+    const sel = h('select', { size: 8, class: 'publist', 'aria-label': 'Dépôts' });
+    const fill = q => {
+      sel.replaceChildren(...list.filter(r => r.repo.toLowerCase().includes(q.toLowerCase()))
+        .map(r => h('option', { value: r.repo }, r.repo + (r.private ? ' (privé)' : ' (public)'))));
+    };
+    fill('');
+    const filter = h('input', { type: 'search', placeholder: 'Filtrer…', 'aria-label': 'Filtrer les dépôts', oninput: () => fill(filter.value) });
+    const warn = h('p', { class: 'note puberr' });
+    const branch = FN() === 'GitHub' ? 'gh-pages' : 'pages';
+    let ctl;
+    sel.onchange = () => {
+      const r = list.find(x => x.repo === sel.value);
+      warn.textContent = kind === 'data' && r && !r.private ? 'Ce dépôt est public : les données du topo (photos, textes) y seraient visibles par tous.' : '';
+      ctl.sync();
+    };
+    sel.ondblclick = () => { if (sel.value) ctl.close([]); };
+    const ok = await dialog({
+      title: kind === 'data' ? 'Dépôt des données' : 'Dépôt du site', confirm: 'Utiliser ce dépôt', wide: true,
+      body: c => {
+        ctl = c;
+        return [h('p', null, kind === 'data'
+          ? 'Les données de ce dossier seront envoyées dans le dépôt choisi. S\'il contient déjà des données de topo, elles seront réunies avec les vôtres à la prochaine publication ; si elles se contredisent, rien n\'est changé.'
+          : ['Le site sera publié dans le dépôt choisi, sur la branche ', h('code', null, branch), ' : son contenu y est remplacé à chaque publication. Les autres branches ne sont pas touchées.']),
+        list.length ? filter : h('p', { class: 'note' }, kind === 'site' ? 'Aucun dépôt public où ce compte peut écrire.' : 'Aucun dépôt où ce compte peut écrire.'),
+        list.length ? sel : null, warn];
+      },
+      valid: () => !!sel.value,
+    });
+    if (!ok) return;
+    const r = kind === 'data' ? await post('/api/github/data/connect', { repo: sel.value }) : await post('/api/publish/site', { repo: sel.value });
+    if (!r) return;
+    await reload();
+    info.job = null;
+    toast(kind === 'data' ? 'Données reliées à ' + sel.value : 'Site relié à ' + sel.value);
+    paint();
   }
   async function setAuto(box, cfgRepo) {
     const on = box.checked;

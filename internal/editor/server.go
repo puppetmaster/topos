@@ -556,6 +556,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST /api/github/login", jsonOnly(s.handleGitHubLogin))
 		mux.HandleFunc("POST /api/github/login/cancel", jsonOnly(s.handleGitHubCancel))
 		mux.HandleFunc("POST /api/github/logout", jsonOnly(s.handleGitHubLogout))
+		mux.HandleFunc("GET /api/forge/repos", s.handleForgeRepos)
 		mux.HandleFunc("GET /api/github/data", s.handleDataGet)
 		mux.HandleFunc("POST /api/github/data/connect", jsonOnly(s.handleDataConnect))
 		mux.HandleFunc("POST /api/github/data/sync", jsonOnly(s.handleDataSync))
@@ -590,6 +591,7 @@ func (s *Server) Handler() http.Handler {
 			mux.HandleFunc("POST "+p+"/publish/github", jsonOnly(s.shared(sc((*scope).handlePublishGitHub))))
 			mux.HandleFunc("POST "+p+"/publish/auto", jsonOnly(s.shared(sc((*scope).handlePublishAuto))))
 			mux.HandleFunc("POST "+p+"/publish/all", jsonOnly(s.shared(sc((*scope).handlePublishAll))))
+			mux.HandleFunc("POST "+p+"/publish/site", jsonOnly(s.shared(sc((*scope).handlePublishSite))))
 		}
 		mux.HandleFunc("POST "+p+"/topo", jsonOnly(s.shared(sc((*scope).handleTopoSave))))
 		mux.HandleFunc("GET "+p+"/topo/intro", sc((*scope).handleIntroGet))

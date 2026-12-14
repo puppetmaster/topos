@@ -860,11 +860,19 @@ action, sans nom à choisir ni réglage à comprendre.
   corriger les erreurs du topo (listées avant même de publier), vérifier la connexion à Internet, ou, si quelqu'un
   a modifié les mêmes lignes ailleurs, ouvrir l'Historique : la fusion est alors annulée, rien n'est perdu ni publié.
 - **Options** (repliées) : le compte et « Se déconnecter », les liens des deux dépôts, la **publication automatique
-  à plusieurs** (plus bas).
+  à plusieurs** (plus bas), et **« Utiliser un dépôt existant… »** pour les données comme pour le site, au lieu des
+  dépôts que topo crée : une liste des dépôts du compte où il peut écrire (filtrable).
+  - *Site* : un dépôt **public** ; sa branche du site (`gh-pages`, `pages` sur Codeberg) est **remplacée** à chaque
+    publication, les autres branches ne sont pas touchées.
+  - *Données* : un dépôt privé de préférence (un dépôt public est signalé). S'il contient déjà des données de topo,
+    elles sont réunies avec celles du dossier à la publication suivante ; si elles se contredisent (mêmes fichiers,
+    contenus différents) ou si le dépôt a d'autres données sur une autre branche, rien ne change et l'assistant
+    propose d'en choisir un autre. Pour reprendre sur une autre machine un topo déjà sauvegardé, le plus simple reste
+    d'en ouvrir une copie : `git clone <dépôt des données> mon-topo`, puis `topo serve mon-topo`.
 
 **Autres hébergeurs : Codeberg, Forgejo, Gitea.** À l'étape 1, « Codeberg, Forgejo ou Gitea » : l'adresse de
 l'hébergeur (`codeberg.org` par défaut, ou celle d'une instance), puis un **jeton d'accès** créé sur sa page des
-jetons (« Ouvrir la page des jetons » ; cocher `repository : Lecture et écriture` et `user : Lecture`), collé dans la
+jetons (« Ouvrir la page des jetons » ; cocher `repository : Lecture et écriture` et `user : Lecture et écriture`, nécessaire pour créer les dépôts), collé dans la
 fenêtre. Ensuite, le même bouton **Publier** :
 - **Codeberg** : données dans un dépôt privé, site sur **Codeberg Pages** (branche `pages`, adresse
   `https://<compte>.codeberg.page/<titre>/`), mise en ligne vérifiée par un fichier témoin publié avec le site

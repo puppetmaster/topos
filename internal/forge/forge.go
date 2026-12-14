@@ -70,6 +70,8 @@ type Forge interface {
 	Name() string // nom montré à l'utilisateur : GitHub, Codeberg, git.exemple.org
 	User(ctx context.Context, token string) (User, error)
 	GetRepo(ctx context.Context, token, owner, name string) (Repo, error)
+	// ListRepos : dépôts accessibles au compte du jeton (100 au plus).
+	ListRepos(ctx context.Context, token string) ([]Repo, error)
 	// CreateRepo : dépôt du compte du jeton (org vide) ou d'une organisation.
 	CreateRepo(ctx context.Context, token, org, name, description string, private bool) (Repo, error)
 	// Remote : adresse git (https) d'un dépôt ; RepoOf : l'inverse (ok faux pour une

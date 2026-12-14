@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -161,6 +162,24 @@ func (f forgejo) GetRepo(ctx context.Context, token, owner, name string) (Repo, 
 	var r fjRepo
 	err := f.call(ctx, token, "GET", "/repos/"+owner+"/"+name, nil, &r)
 	return r.repo(), err
+}
+
+// ListRepos : deux pages de 50 (plafond de Forgejo par page).
+func (f forgejo) ListRepos(ctx context.Context, token string) ([]Repo, error) {
+	var out []Repo
+	for page := 1; page <= 2; page++ {
+		var rs []fjRepo
+		if err := f.call(ctx, token, "GET", "/user/repos?limit=50&page="+strconv.Itoa(page), nil, &rs); err != nil {
+			return out, err
+		}
+		for _, r := range rs {
+			out = append(out, r.repo())
+		}
+		if len(rs) < 50 {
+			break
+		}
+	}
+	return out, nil
 }
 
 func (f forgejo) CreateRepo(ctx context.Context, token, org, name, desc string, private bool) (Repo, error) {

@@ -90,6 +90,13 @@ func TestForgejoAPI(t *testing.T) {
 		}
 		js(w, 200, map[string]any{"name": "existe", "private": true, "owner": map[string]string{"login": "moi"}, "permissions": map[string]bool{"push": true}})
 	})
+	mux.HandleFunc("GET /api/v1/user/repos", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("page") != "1" {
+			js(w, 200, []any{})
+			return
+		}
+		js(w, 200, []any{map[string]any{"name": "existe", "private": true, "owner": map[string]string{"login": "moi"}, "permissions": map[string]bool{"push": true}}})
+	})
 	var created struct {
 		Name    string
 		Private bool
@@ -125,6 +132,9 @@ func TestForgejoAPI(t *testing.T) {
 	}
 	if r, err := f.GetRepo(ctx, "bon", "moi", "existe"); err != nil || !r.Private || !r.CanPush || r.FullName() != "moi/existe" {
 		t.Errorf("dépôt : %+v %v", r, err)
+	}
+	if rs, err := f.ListRepos(ctx, "bon"); err != nil || len(rs) != 1 || rs[0].FullName() != "moi/existe" || !rs[0].CanPush {
+		t.Errorf("liste des dépôts : %+v %v", rs, err)
 	}
 	if _, err := f.GetRepo(ctx, "bon", "moi", "absent"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("dépôt absent : %v", err)
