@@ -1,67 +1,66 @@
-# Application Android de topo
+# Topo sur Android
 
-L'éditeur de topos (`topo serve`) dans une application Android, **sans Termux** : le serveur Go et Typst
-(pour le PDF) sont installés avec l'application, l'éditeur s'affiche dans une WebView en plein écran.
-Téléphones et tablettes **arm64**, **Android 11** ou plus récent.
+L'éditeur de topos sur votre téléphone ou votre tablette, pour corriger un topo au pied de la falaise ou tracer les
+voies au stylet. Tout est dans l'application, y compris Typst pour le PDF : pas besoin de Termux.
+
+Il faut un appareil **arm64** (presque tous les téléphones et tablettes récents) avec **Android 11** ou plus.
 
 ## Installer
 
-L'APK est construit par GitHub Actions (workflow `android-release`) :
+Téléchargez `topo-vX.Y.Z-android-arm64.apk` sur la [page des versions](https://github.com/puppetmaster/topos/releases),
+ouvrez-le sur l'appareil et acceptez l'installation d'applications de cette source.
 
-- à chaque tag `vX.Y.Z`, il est joint à la release (`topo-vX.Y.Z-android-arm64.apk`) ;
-- à la demande : onglet *Actions* → *android-release* → *Run workflow*, puis l'APK dans les artefacts du run.
+## Utiliser
 
-Sur le téléphone : ouvrir l'APK, accepter l'installation d'applications de cette source.
+1. Au premier lancement, Android demande l'**accès à tous les fichiers**. Topo range vos topos dans un dossier
+   ordinaire du téléphone : les autres applications y ont accès aussi (sauvegarde, partage, git dans Termux).
+2. Choisissez le **dossier de vos topos**, par exemple `Documents/topos` : un topo, une bibliothèque, ou un dossier vide,
+   qui devient une bibliothèque.
+3. Le bouton **Retour** défait d'abord ce qui est ouvert dans l'éditeur, une étape à la fois (menu, boîte de dialogue,
+   panneau, tracé en cours, sélection, plein écran), puis revient à la page précédente. Tout en haut, il propose de
+   changer de dossier ou de quitter. Quitter arrête l'éditeur proprement, sans rien perdre.
+4. Sur une tablette avec stylet, ouvrez un secteur en **plein écran** (bouton, ou `E`) : le doigt déplace et zoome la
+   photo, le stylet trace. Voir [Au doigt et au stylet](../docs/guide/editeur.md#au-doigt-et-au-stylet) dans le guide
+   de l'éditeur.
 
-## Utilisation
+Les PDF et autres fichiers téléchargés depuis l'éditeur arrivent dans **Téléchargements**.
 
-1. Au premier lancement, Android demande l'**accès à tous les fichiers** : Topo lit et écrit vos topos par
-   chemin, dans un dossier ordinaire du téléphone, accessible aussi aux autres applications (sauvegarde,
-   git dans Termux, partage).
-2. Choisir le **dossier des topos** (par exemple `Documents/topos`) : un topo, une bibliothèque, ou un
-   dossier vide, qui devient une bibliothèque.
-3. **Retour** défait d'abord ce qui est ouvert dans l'éditeur, une étape à la fois (menu, boîte de dialogue,
-   panneau Infos, tracé en cours, sélection, plein écran), puis revient à la page précédente. Tout en haut de la
-   navigation : changer de dossier ou quitter. Quitter arrête l'éditeur proprement (dernière version automatique
-   de l'historique comprise).
-4. Sur une tablette avec stylet, ouvrir un secteur en **plein écran** (bouton ou `E`) : le doigt déplace et zoome
-   la photo, le stylet trace (à main levée dans l'outil Tracer). Voir « Plein écran, écran tactile et stylet »
-   dans le [README](../README.md) principal.
+Sur Android, on change de dossier par le bouton Retour, tout en haut de la navigation : le menu « Mes topos » et
+l'accueil des autres versions n'y sont pas proposés.
 
-Les PDF et autres fichiers téléchargés depuis l'éditeur sont enregistrés dans **Téléchargements**.
+## Pour les développeurs
 
-## Fonctionnement
+### Comment ça marche
 
-- Le binaire `topo` (compilé pour `android/arm64`, sans cgo) est rangé dans l'APK sous le nom
-  `lib/arm64-v8a/libtopo.so` : seuls les fichiers des bibliothèques natives peuvent être exécutés par une
-  application Android. Typst (build statique `linux-arm64` officiel) l'est de même sous `libtypst.so`.
-- `MainActivity` lance `libtopo.so serve --app --addr 127.0.0.1:0 <dossier>` : port libre, **jeton d'accès
-  exigé** (les autres applications du téléphone peuvent joindre 127.0.0.1), et ligne `TOPO_READY <adresse>`
-  que l'activité lit pour ouvrir l'éditeur. Arrêt : SIGTERM.
+- Une application Android ne peut exécuter que ses bibliothèques natives : le programme `topo` (compilé pour
+  `android/arm64`, sans cgo) est donc rangé dans l'APK sous le nom `lib/arm64-v8a/libtopo.so`, et Typst (sa version
+  officielle `linux-arm64`, statique) sous `libtypst.so`.
+- `MainActivity` lance `libtopo.so serve --app --addr 127.0.0.1:0 <dossier>` : un port libre, un **jeton d'accès
+  exigé** (les autres applications du téléphone peuvent joindre 127.0.0.1), et une ligne `TOPO_READY <adresse>` que
+  l'activité lit pour afficher l'éditeur dans une WebView. Arrêt : SIGTERM.
 - Le cache des images est dans le cache de l'application (`TOPO_CACHE_DIR`), qu'Android peut vider.
-- En arrière-plan, la page est figée (`WebView.onPause`, minuteries arrêtées 2 s après, le temps de l'enregistrement
-  de sortie) ; sans requête, le serveur ralentit sa surveillance du dossier (toutes les 5 s au lieu de 500 ms) : sur
-  le stockage partagé, chaque passe coûte un `stat` par fichier à travers FUSE.
-- **Retour** appelle d'abord `topoBack()` dans la page (voir `internal/editor/web/common.js`) ; seulement si elle
-  n'a rien à défaire, l'activité recule ou propose de changer de dossier.
+- En arrière-plan, la page est mise en pause et le serveur surveille le dossier moins souvent (toutes les 5 s au lieu
+  de 500 ms) : sur le stockage partagé, chaque passage coûte cher.
+- **Retour** appelle d'abord `topoBack()` dans la page (`internal/editor/web/common.js`) ; l'activité ne recule que
+  s'il n'y a rien à défaire.
 
-## Construire sur la tablette (Termux, arm64)
+### Construire sur la tablette (Termux, arm64)
 
 Sans Gradle ni SDK complet, en une trentaine de secondes :
 
 ```sh
 pkg install golang openjdk-17 aapt2 aapt d8 apksigner
-go-task android:install    # APK dans android/dist/, puis l'installateur d'Android (ou android/build-local.sh --install)
+go-task android:install    # APK dans android/dist/, puis l'installateur d'Android
 ```
 
-Au premier lancement, le script crée la clé de signature dans `~/.config/topo-android/` (`topo.jks` et son
-mot de passe) : **la sauvegarder**, les mises à jour ne s'installent par-dessus que signées par la même clé.
-Une fois pour toutes : `termux-setup-storage` (l'APK est copié dans Téléchargements pour l'installateur, qui lit
-mal les fichiers privés de Termux), et autoriser Termux à installer des applications (proposé par Android).
+Au premier lancement, le script crée la clé de signature dans `~/.config/topo-android/` (`topo.jks` et son mot de
+passe). **Sauvegardez-la** : une mise à jour ne s'installe par-dessus que si elle est signée par la même clé. Une fois
+pour toutes : `termux-setup-storage` (l'APK est copié dans Téléchargements pour l'installateur), et autorisez Termux à
+installer des applications quand Android le propose.
 
-## Construire à la main
+### Construire à la main
 
-Il faut Go, un JDK 17, le SDK Android (plateforme 35) et Gradle ≥ 8.9 :
+Il faut Go, un JDK 17, le SDK Android (plateforme 35) et Gradle 8.9 ou plus :
 
 ```sh
 mkdir -p android/app/src/main/jniLibs/arm64-v8a
@@ -71,16 +70,19 @@ scripts/fetch-typst.sh linux-arm64 /tmp/typst && cp /tmp/typst/typst android/app
 gradle -p android assembleRelease    # android/app/build/outputs/apk/release/app-release.apk
 ```
 
-## Signature
+### Versions publiées et signature
 
-Sans clé, l'APK est signé avec la clé de débogage du runner, qui change à chaque construction : il faut
-désinstaller l'application avant d'en installer une nouvelle version (les topos, dans leur dossier, ne sont
-pas touchés). Pour des mises à jour directes, créer une fois une clé :
+L'APK est construit par le workflow `android-release` : à chaque tag `vX.Y.Z`, il est joint à la version ; on peut
+aussi le lancer à la main (onglet *Actions* › *android-release* › *Run workflow*) et récupérer l'APK dans les artefacts.
+
+Sans clé de signature, l'APK est signé avec une clé de débogage qui change à chaque construction : il faut
+désinstaller l'application avant d'en installer une nouvelle version (vos topos, dans leur dossier, ne sont pas
+touchés). Pour des mises à jour directes, créez une fois une clé :
 
 ```sh
 keytool -genkeypair -v -keystore topo.jks -alias topo -keyalg RSA -keysize 4096 -validity 10000
-base64 -w0 topo.jks    # -> secret ANDROID_KEYSTORE_B64
+base64 -w0 topo.jks    # valeur du secret ANDROID_KEYSTORE_B64
 ```
 
-et déclarer dans les secrets du dépôt `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`,
-`ANDROID_KEY_ALIAS` (`topo`) et `ANDROID_KEY_PASSWORD`. Garder `topo.jks` en lieu sûr, hors du dépôt.
+puis déclarez dans les secrets du dépôt `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
+(`topo`) et `ANDROID_KEY_PASSWORD`. Gardez `topo.jks` en lieu sûr, hors du dépôt.

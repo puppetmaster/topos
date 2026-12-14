@@ -47,7 +47,7 @@ Usage :
                                   copie un ou plusieurs topos autonomes dans une bibliothèque (nouvelle
                                   ou existante) ; les sources ne sont jamais modifiées
   topo check [dir]                validation d'un topo, ou de toute une bibliothèque (topos et sites)
-  topo build [dir] [--pdf] [--site] [-o dossier] [--topo t] [--allow-external-theme] [--typst-timeout d]
+  topo build [dir] [--pdf] [--site] [--site-pdf] [-o dossier] [--topo t] [--allow-external-theme] [--typst-timeout d]
                                   génère <dossier>/pdf/<slug>.pdf et <dossier>/site/
                                   (par défaut les deux ; dossier = <dir>/build) ; bibliothèque : tous ses
                                   topos (<biblio>/topos/<t>/build, ou <dossier>/<t> avec -o), --topo t pour
