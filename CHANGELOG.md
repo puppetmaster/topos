@@ -10,6 +10,17 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- **Dossier des topos** (`~/Topos` par défaut, `topo serve --root`) : son contenu est listé dans l'accueil et « Mes
+  topos », les nouveaux topos et les copies s'y rangent d'après leur titre ; sur le réseau, création et ouverture
+  limitées à ce dossier.
+- **Accueil commun** à l'application de bureau et à `topo serve` sans dossier : nouveau topo, ouvrir depuis GitHub ou
+  Codeberg, ouvrir un dossier, nouvelle bibliothèque, dossiers récents ; « Mes topos › Accueil » y revient.
+- Topo neuf : carte **Premiers pas** (photo, tracé, accès, informations, publication), cochée toute seule ; erreurs de
+  construction dites en clair, avec un lien vers le secteur à corriger.
+- **Se connecter à Codeberg** sans jeton à créer (OAuth avec PKCE, retour sur l'éditeur, renouvellement automatique),
+  quand l'application « topo » est enregistrée sur Codeberg ; le jeton collé reste possible.
+- Publier : en cas de conflit, **choisir les versions à garder** (deux versions côte à côte, fichier par fichier), puis
+  fusion, envoi et publication ; le lien du site est proposé dès son envoi.
 - Éditeur : menu **Mes topos** dans l'en-tête, dans tous les modes, pour passer d'un dossier ou d'un espace à
   l'autre : dossiers récents (partagés entre l'application et `topo serve`), ouvrir un dossier, ouvrir depuis GitHub ou
   Codeberg, nouveau topo (dossier à part, ou dans la bibliothèque ouverte), nouvelle bibliothèque ; `topo serve` change de dossier sans redémarrer (sur la machine seulement pour un
@@ -56,6 +67,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Éditeur ouvert par un lien avec jeton depuis une autre application (téléphone) : le cookie d'accès suit (page qui
+  repart vers l'éditeur au lieu d'une redirection HTTP).
 - Site web, section **Accès** (parking, pied de la falaise, position du site) : une ligne compacte par point
   (coordonnées copiées d'un toucher, bouton « Itinéraire », menu ⋯ pour les autres cartes), section repliable,
   fermée sur téléphone.

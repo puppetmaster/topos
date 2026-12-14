@@ -642,7 +642,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   // Le site se reconstruit tout seul après l'écriture (surveillance des fichiers) : on signale un échec.
   async function checkBuild() {
     await new Promise(r => setTimeout(r, 1800));
-    try { const t = await api('/api/topo'); if (t.buildError) setBanner('Erreur de construction : ' + t.buildError); } catch (e) { /* ignoré */ }
+    try { const t = await api('/api/topo'); if (t.buildError) setBanner(buildMessage(t.buildError).text); } catch (e) { /* ignoré */ }
   }
 
   // ----- navigation et clavier -----
@@ -667,7 +667,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       crumbs: [{ label: 'Topos', href: '/edit' }, { label: topo.title, href: topoURL(key), level: 'topo' }, { label: 'Informations' }], tabs: topoTabs(key, 'infos'), tabsLabel: 'Sections du topo' }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,
-      topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
+      topo.buildError ? buildBanner(topo.buildError) : null,
       el.body))));
   buildBody(); validate(); refreshUI();
   setTitle(false, 'Informations', topo.title, 'Topos');

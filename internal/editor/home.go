@@ -1,0 +1,283 @@
+package editor
+
+import (
+	"context"
+	"html/template"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// Accueil commun à l'application de bureau et à `topo serve` sans dossier : dossiers
+// récents, nouveau topo, nouvelle bibliothèque, ouvrir un dossier, ouvrir depuis GitHub ou
+// Codeberg. Les actions passent par le même LocalSwitcher que le menu « Mes topos » ; la page
+// les appelle avec l'en-tête X-Topo-Home (une page d'une autre origine ne peut pas l'envoyer
+// sans requête CORS préalable, refusée).
+//
+//	GET  /                      page
+//	GET  /action/places         Places
+//	GET  /action/repos          {account, repos}  (compte connecté par « Publier »)
+//	POST /action/{open,clone,new,forget}  mêmes corps que /api/switch/…
+
+// HomeOptions : accueil.
+type HomeOptions struct {
+	Switcher *LocalSwitcher
+	Version  string
+	// Extra : routes en plus (application de bureau : barre de menu).
+	Extra map[string]http.HandlerFunc
+	// Hosts : en-têtes Host acceptés (topo serve : contre le « DNS rebinding ») ; vide :
+	// pas de contrôle (application de bureau, servie par la fenêtre).
+	Hosts []string
+}
+
+// HomeHeader : en-tête exigé des actions de l'accueil.
+const HomeHeader = "X-Topo-Home"
+
+// HomeHandler : l'accueil.
+func HomeHandler(o HomeOptions) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'")
+		if err := homeTmpl.Execute(w, map[string]any{"Version": o.Version}); err != nil {
+			log.Print(err)
+		}
+	})
+	mux.HandleFunc("GET /action/places", func(w http.ResponseWriter, r *http.Request) {
+		p, err := o.Switcher.Places(r)
+		if err != nil {
+			apiError(w, 500, "%s", err.Error())
+			return
+		}
+		writeJSON(w, 200, p)
+	})
+	mux.HandleFunc("GET /action/repos", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
+		out := map[string]any{"repos": []any{}}
+		a, rs, err := AccountRepos(ctx, nil, nil, nil)
+		if a != nil {
+			_, f, _ := Account(nil, nil, nil)
+			out["account"] = map[string]string{"login": a.Login, "forge": f.Name()}
+			list := []map[string]any{}
+			for _, x := range rs {
+				list = append(list, map[string]any{"repo": x.FullName(), "private": x.Private})
+			}
+			out["repos"] = list
+		}
+		if err != nil {
+			out["error"] = err.Error()
+		}
+		writeJSON(w, 200, out)
+	})
+	srv := &Server{opts: Options{Switcher: o.Switcher}}
+	for _, a := range []string{"open", "clone", "new", "forget", "home", "root"} {
+		mux.HandleFunc("POST /action/"+a, srv.handleSwitchAct(a))
+	}
+	for p, h := range o.Extra {
+		mux.HandleFunc(p, h)
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(o.Hosts) > 0 && !hostIn(r.Host, o.Hosts) {
+			http.Error(w, "hôte refusé", http.StatusForbidden)
+			return
+		}
+		if r.Method != http.MethodGet && r.Header.Get(HomeHeader) != "1" {
+			http.Error(w, "requête refusée", http.StatusForbidden)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func hostIn(h string, hosts []string) bool {
+	for _, x := range hosts {
+		if strings.EqualFold(h, x) {
+			return true
+		}
+	}
+	return false
+}
+
+var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Topo</title>
+<style>
+:root { color-scheme: light dark; --bg: #f5f1e8; --surface: #fffdf8; --fg: #1f2320; --muted: #6b6f68; --accent: #1f6fb5; --border: #ddd6c8; --err: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #131512; --surface: #1c1f1b; --fg: #ecebe6; --muted: #a3a79f; --accent: #6fa8dc; --border: #34382f; --err: #f2b8b5; } }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: start center; background: var(--bg); color: var(--fg); font: 400 1rem/1.5 system-ui, sans-serif; }
+main { width: min(46rem, 92vw); padding: 3rem 0 2rem; }
+h1 { font-size: 2.4rem; margin: 0 0 .2rem; letter-spacing: .02em; }
+.sub { color: var(--muted); margin: 0 0 1.6rem; }
+.acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .7rem; margin-bottom: 1.2rem; }
+.act { text-align: left; display: grid; gap: .15rem; padding: .9rem 1rem; }
+.act strong { font-weight: 650; }
+.act small { color: var(--muted); }
+.act.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.act.primary small { color: #e8f0fa; }
+button { font: inherit; cursor: pointer; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); padding: .6rem 1rem; }
+button:disabled { opacity: .6; cursor: progress; }
+h2 { font-size: 1rem; color: var(--muted); font-weight: 600; margin: 1.6rem 0 .6rem; }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+li { display: flex; align-items: center; gap: .5rem; }
+li .go { flex: 1; text-align: left; display: grid; gap: .1rem; padding: .6rem .9rem; min-width: 0; }
+li .go strong { font-weight: 600; }
+li .go small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li .x { padding: .4rem .7rem; color: var(--muted); }
+.missing .go { opacity: .55; }
+#err { color: var(--err); min-height: 1.5em; margin: .3rem 0; }
+.panel { margin: 1rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.panel h3 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.panel label { display: block; margin: .6rem 0 .2rem; font-size: .9rem; color: var(--muted); }
+.panel input, .panel select { width: 100%; font: inherit; padding: .45rem .55rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
+.panel .row { display: flex; gap: .6rem; justify-content: flex-end; margin-top: .8rem; }
+.panel .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.note { color: var(--muted); font-size: .9rem; }
+button.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; font-size: inherit; }
+.veil { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 75%, transparent); }
+.veil p { padding: 1rem 1.5rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-weight: 600; }
+footer { margin-top: 2.5rem; color: var(--muted); font-size: .85rem; }
+</style></head>
+<body><main>
+<h1>Topo</h1>
+<p class="sub">Topos d'escalade : photos et tracés des voies, PDF à imprimer et site web.</p>
+<p class="note" id="root" hidden></p>
+<div class="acts">
+  <button class="act primary" data-panel="topo"><strong>Nouveau topo</strong><small>Une falaise, ses secteurs et ses voies</small></button>
+  <button class="act" data-panel="clone"><strong>Ouvrir depuis GitHub ou Codeberg</strong><small>Reprendre un topo déjà sauvegardé</small></button>
+  <button class="act" id="openDir"><strong>Ouvrir un dossier</strong><small>Un topo ou une bibliothèque sur cette machine</small></button>
+  <button class="act" data-panel="library"><strong>Nouvelle bibliothèque</strong><small>Plusieurs topos qui partagent leurs sites</small></button>
+</div>
+<div id="panel"></div>
+<p id="err" role="alert"></p>
+<section id="recents" hidden><h2>Récemment ouverts</h2><ul id="list"></ul></section>
+<footer>topo {{.Version}} · logiciel libre (AGPL v3)</footer>
+</main>
+<script>
+const H = { 'X-Topo-Home': '1' };
+const $ = s => document.querySelector(s);
+const el = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v); } for (const k of kids.flat()) if (k != null) e.append(k); return e; };
+let P = null;
+const slugOf = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'topo';
+const err = m => { $('#err').textContent = m || ''; };
+async function places() {
+  P = await (await fetch('/action/places', { headers: H })).json();
+  const list = $('#list');
+  list.replaceChildren(...P.items.map(it => el('li', { class: it.missing ? 'missing' : null },
+    el('button', { class: 'go', title: it.id, disabled: it.missing, onclick: () => act('open', { path: it.id }, 'Ouverture de « ' + it.name + ' »…') },
+      el('strong', null, it.name), el('small', null, it.detail + (it.missing ? ' — introuvable' : ''))),
+    el('button', { class: 'x', title: 'Retirer de la liste', 'aria-label': 'Retirer ' + it.name + ' de la liste', onclick: async () => { await post('forget', { path: it.id }); places(); } }, '✕'))));
+  $('#recents').hidden = !P.items.length;
+  const root = $('#root');
+  root.hidden = !P.root;
+  root.replaceChildren('Vos topos sont rangés dans ', el('strong', null, P.root || ''), P.root_set ? [' · ', el('button', { class: 'link', onclick: changeRoot }, 'Changer…')] : null);
+  $('#openDir').hidden = !(P.browse || P.open_path);
+  if (!P.new) document.querySelectorAll('[data-panel=topo],[data-panel=library]').forEach(b => { b.hidden = true; });
+  if (!P.clone) document.querySelector('[data-panel=clone]').hidden = true;
+}
+async function post(a, body) {
+  const r = await fetch('/action/' + a, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify(body) });
+  const t = await r.text();
+  let j = {}; try { j = JSON.parse(t); } catch (e) { /* texte */ }
+  if (!r.ok) throw new Error(j.error || t);
+  return j;
+}
+async function act(a, body, label) {
+  err('');
+  const veil = el('div', { class: 'veil', role: 'status' }, el('p', null, label || 'Un instant…'));
+  document.body.append(veil);
+  let r;
+  try { r = await post(a, body); } catch (e) { veil.remove(); err(e.message); return; }
+  if (r.url == null) { veil.remove(); return; }
+  if (r.url === '') { setTimeout(() => veil.remove(), 15000); return; } // la fenêtre change d'elle-même
+  const t0 = Date.now();
+  await new Promise(res => setTimeout(res, 600));
+  while (Date.now() - t0 < 30000) {
+    try { const x = await fetch('/api/workspace', { cache: 'no-store' }); if (x.ok) break; } catch (e) { /* redémarrage */ }
+    await new Promise(res => setTimeout(res, 400));
+  }
+  location.href = r.url;
+}
+async function changeRoot() {
+  if (P.browse) { try { await post('root', { path: '' }); } catch (e) { err(e.message); } places(); return; }
+  const box = $('#panel');
+  box.dataset.kind = 'root';
+  const path = el('input', { value: P.parent || '', spellcheck: 'false' });
+  box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, 'Dossier des topos'),
+    el('p', { class: 'note' }, 'Les topos et bibliothèques qu\'il contient sont listés ici ; les nouveaux y sont rangés. Il est créé s\'il n\'existe pas.'),
+    field('Dossier', path),
+    el('div', { class: 'row' }, el('button', { onclick: () => { box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler'),
+      el('button', { class: 'primary', onclick: async () => { try { await post('root', { path: path.value.trim() }); box.replaceChildren(); box.dataset.kind = ''; places(); } catch (e) { err(e.message); } } }, 'Choisir'))));
+  path.focus();
+}
+function field(label, input) { return [el('label', null, label), input]; }
+function panel(kind) {
+  const box = $('#panel');
+  if (box.dataset.kind === kind) { box.replaceChildren(); box.dataset.kind = ''; return; }
+  box.dataset.kind = kind;
+  const base = P && P.parent ? P.parent.replace(/\/+$/, '') + '/' : '';
+  const go = el('button', { class: 'primary' }, P.browse && !P.new_named ? 'Choisir le dossier…' : 'Créer');
+  const cancel = el('button', { onclick: () => { box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler');
+  if (kind === 'topo' || kind === 'library') {
+    const title = el('input', { maxlength: 120, placeholder: kind === 'topo' ? 'ex. Falaise de Bouilland' : 'ex. Topos de Côte-d\'Or' });
+    const dir = el('input', { value: base, spellcheck: 'false' });
+    title.addEventListener('input', () => { if (!dir.dataset.touched) dir.value = base + (title.value.trim() ? slugOf(title.value) : ''); });
+    dir.addEventListener('input', () => { dir.dataset.touched = '1'; });
+    go.addEventListener('click', () => {
+      if (!title.value.trim()) { title.focus(); return; }
+      act('new', { kind, title: title.value.trim(), path: P.browse || P.new_named ? '' : dir.value.trim() }, 'Création de « ' + title.value.trim() + ' »…');
+    });
+    box.replaceChildren(el('div', { class: 'panel' },
+      el('h3', null, kind === 'topo' ? 'Nouveau topo' : 'Nouvelle bibliothèque'),
+      el('p', { class: 'note' }, kind === 'topo' ? 'Un dossier avec le topo, un premier site et un premier secteur, prêts à remplir.' : 'Un dossier pour plusieurs topos qui partagent leurs sites : un site s\'y corrige une seule fois.'),
+      field(kind === 'topo' ? 'Titre du topo' : 'Nom de la bibliothèque', title),
+      P.new_named ? el('p', { class: 'note' }, 'Rangé dans ' + (P.root || P.parent) + ', dans un dossier nommé d\'après le titre.') : P.browse ? null : field('Dossier (créé s\'il n\'existe pas)', dir),
+      el('div', { class: 'row' }, cancel, go)));
+    title.focus();
+    return;
+  }
+  // clone
+  const sel = el('select', { size: 7, 'aria-label': 'Dépôts du compte' });
+  const url = el('input', { placeholder: 'https://codeberg.org/compte/mon-topo-donnees.git', spellcheck: 'false' });
+  const parent = el('input', { value: P.parent || '', spellcheck: 'false' });
+  const acct = el('p', { class: 'note' }, 'Lecture des dépôts du compte…');
+  go.textContent = P.browse && !P.root ? 'Choisir le dossier…' : 'Copier et ouvrir';
+  go.addEventListener('click', () => {
+    const repo = url.value.trim() || sel.value;
+    if (!repo) { url.focus(); return; }
+    act('clone', { repo, parent: P.browse || P.root ? '' : parent.value.trim() }, 'Copie de ' + repo + '…');
+  });
+  sel.addEventListener('change', () => { url.value = ''; });
+  sel.addEventListener('dblclick', () => go.click());
+  box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, 'Ouvrir depuis GitHub ou Codeberg'), acct, sel,
+    field('Ou l\'adresse du dépôt', url), P.root ? el('p', { class: 'note' }, 'La copie sera rangée dans ' + P.root + '.') : P.browse ? null : field('Ranger la copie dans (un dossier au nom du dépôt y sera créé)', parent),
+    el('div', { class: 'row' }, cancel, go)));
+  sel.hidden = true;
+  fetch('/action/repos', { headers: H }).then(r => r.json()).then(j => {
+    const rs = j.repos || [];
+    sel.replaceChildren(...rs.map(r => el('option', { value: r.repo }, r.repo + (r.private ? ' (privé)' : ''))));
+    sel.hidden = !rs.length;
+    acct.textContent = j.account ? 'Compte ' + j.account.forge + ' : ' + j.account.login + (rs.length ? '' : ' — aucun dépôt') : 'Aucun compte connecté : collez l\'adresse du dépôt (git doit y avoir accès), ou connectez un compte depuis « Publier » une fois un topo ouvert.';
+  }).catch(() => { acct.textContent = ''; });
+}
+document.querySelectorAll('[data-panel]').forEach(b => b.addEventListener('click', () => panel(b.dataset.panel)));
+$('#openDir').addEventListener('click', async () => {
+  if (P.browse) { act('open', { path: '' }); return; }
+  const base = P.parent ? P.parent.replace(/\/+$/, '') + '/' : '';
+  const box = $('#panel');
+  box.dataset.kind = 'open';
+  const path = el('input', { value: base, spellcheck: 'false' });
+  box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, 'Ouvrir un dossier'), field('Chemin du topo ou de la bibliothèque', path),
+    el('div', { class: 'row' }, el('button', { onclick: () => { box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler'),
+      el('button', { class: 'primary', onclick: () => act('open', { path: path.value.trim() }) }, 'Ouvrir'))));
+  path.focus();
+});
+places().then(() => { if (new URLSearchParams(location.search).has('clone') && P.clone) panel('clone'); }).catch(e => err(String(e)));
+// application de bureau : Ctrl+Maj+M rétablit la barre de menu (route absente ailleurs : sans effet)
+document.addEventListener('keydown', ev => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && (ev.key === 'M' || ev.key === 'm')) { ev.preventDefault(); fetch('/action/menubar', { method: 'POST', headers: H }).catch(() => {}); }
+});
+</script>
+</body></html>`))

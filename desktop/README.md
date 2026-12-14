@@ -27,7 +27,8 @@ Typst est fourni dans chaque paquet : rien d'autre à installer pour le PDF.
 
 ## Utilisation
 
-- **Au démarrage**, le dernier dossier ouvert se rouvre. Sinon, l'accueil propose :
+- **Au démarrage**, le dernier dossier ouvert se rouvre. Sinon, l'accueil (le même que `topo serve` sans dossier)
+  propose « Nouveau topo » et :
   - **Ouvrir un dossier…** : un topo autonome (`topo.yaml`), une bibliothèque (`library.yaml`), ou un topo ou un
     site d'une bibliothèque ;
   - **Nouvelle bibliothèque…** : dans un dossier vide ; les topos et les sites se créent ensuite dans l'éditeur ;

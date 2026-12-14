@@ -56,8 +56,19 @@ L'application s'appelle **Topo**. Son vocabulaire est le même partout :
 topo serve ma-biblio                      # éditeur http://127.0.0.1:8080/edit ; pages web http://127.0.0.1:8081/<topo>/
 topo serve ma-biblio/topos/cote-d-or      # la bibliothèque s'ouvre directement sur ce topo (ma-biblio/sites/arcenant : sur ce site)
 topo serve mon-topo                       # topo autonome : même interface, un seul topo
+topo serve                                # hors d'un topo : l'accueil (dossiers récents, nouveau topo, ouvrir…)
 topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi les PDF (/<topo>/topo.pdf sur le port des pages web, typst requis)
 ```
+- **Dossier des topos** (`~/Topos` par défaut ; « Changer… » sur l'accueil, « Mes topos › Dossier des topos… », ou
+  `topo serve --root <dossier>`) : tout ce qu'il contient est listé dans l'accueil et « Mes topos » ; nouveaux topos,
+  bibliothèques et copies y sont rangés, dans un dossier nommé d'après le titre ou le dépôt (aucun chemin à donner).
+  Sur le réseau, seuls ses dossiers s'ouvrent et s'y créent.
+- **Accueil** (`topo serve` sans dossier, hors d'un topo, et l'application de bureau) : « Nouveau topo », « Ouvrir
+  depuis GitHub ou Codeberg », « Ouvrir un dossier », « Nouvelle bibliothèque » et les dossiers récents ; seulement
+  sur cette machine (écoute `127.0.0.1`). On y revient par « Mes topos › Accueil ».
+- **Premiers pas** : un topo neuf montre ce qui reste à faire pour le publier (photo, tracé, accès, informations,
+  publication), coché tout seul ; la carte disparaît quand tout est fait (ou « Masquer »). Les erreurs de construction
+  sont dites en clair, avec un lien vers ce qui est à corriger (« Ouvrir le secteur »).
 - **Mes topos** (menu à gauche de l'en-tête, au nom du dossier ouvert) : passer à un autre topo ou à une autre
   bibliothèque sans quitter l'éditeur, dans tous les modes. Avec `topo serve` et l'application de bureau : les
   **dossiers récents** (partagés entre les deux, `~/.config/topo/recent.json`), « Ouvrir un dossier… », « Ouvrir
@@ -867,7 +878,9 @@ action, sans nom à choisir ni réglage à comprendre.
   modifications attendent, et le bouton **Publier** de l'en-tête porte une pastille avec ce nombre.
 - **Un échec dit quoi faire** : se reconnecter (accès refusé), installer git, publier sans le PDF (typst absent),
   corriger les erreurs du topo (listées avant même de publier), vérifier la connexion à Internet, ou, si quelqu'un
-  a modifié les mêmes lignes ailleurs, ouvrir l'Historique : la fusion est alors annulée, rien n'est perdu ni publié.
+  a modifié les mêmes lignes ailleurs, **choisir les versions à garder** : pour chaque fichier modifié des deux côtés,
+  les deux versions côte à côte (lignes différentes surlignées), « Garder ma version » ou « Garder l'autre version »
+  (ou tout d'un côté), puis topo fusionne, envoie et publie. Tant que rien n'est choisi, rien n'est perdu ni publié.
 - **Options** (repliées) : le compte et « Se déconnecter », les liens des deux dépôts, la **publication automatique
   à plusieurs** (plus bas), et **« Utiliser un dépôt existant… »** pour les données comme pour le site, au lieu des
   dépôts que topo crée : une liste des dépôts du compte où il peut écrire (filtrable).
@@ -891,7 +904,11 @@ retirée) et le dossier être absent ou vide. « Publier » y reprend les mêmes
 `publish:` du topo) ; aucun jeton n'est écrit dans la copie.
 
 **Autres hébergeurs : Codeberg, Forgejo, Gitea.** À l'étape 1, « Codeberg, Forgejo ou Gitea » : l'adresse de
-l'hébergeur (`codeberg.org` par défaut, ou celle d'une instance), puis un **jeton d'accès** créé sur sa page des
+l'hébergeur (`codeberg.org` par défaut, ou celle d'une instance). Sur Codeberg, quand l'application « topo » y est
+enregistrée (`forge.CodebergClientID`, ou `TOPO_CODEBERG_CLIENT_ID`) et que l'éditeur tourne sur cette machine :
+**« Se connecter à Codeberg »** ouvre la page « Autoriser » de Codeberg, puis revient tout seul ; aucun jeton à créer
+(connexion OAuth avec PKCE ; le jeton obtenu a les droits du compte, Forgejo n'en limite pas, et se renouvelle seul).
+Sinon, ou en choisissant « utiliser un jeton d'accès » : un **jeton d'accès** créé sur sa page des
 jetons (« Ouvrir la page des jetons » ; cocher `repository : Lecture et écriture` et `user : Lecture et écriture`, nécessaire pour créer les dépôts), collé dans la
 fenêtre. Ensuite, le même bouton **Publier** :
 - **Codeberg** : données dans un dépôt privé, site sur **Codeberg Pages** (adresse

@@ -347,26 +347,11 @@ func (d *desk) switcher() *editor.LocalSwitcher {
 			}()
 			return "", nil
 		},
+		GoHome: func() (string, error) {
+			go func() { time.Sleep(300 * time.Millisecond); d.goHome() }()
+			return "", nil
+		},
 	}
-}
-
-// cloneAndOpen : copie du dépôt dans un dossier choisi (un sous-dossier au nom du dépôt y
-// est créé), puis ouverture. Erreur renvoyée à la page d'accueil, qui l'affiche.
-func (d *desk) cloneAndOpen(repo string) error {
-	parent, err := d.app.Dialog.OpenFile().
-		CanChooseDirectories(true).CanChooseFiles(false).CanCreateDirectories(true).
-		SetTitle("Où ranger la copie ? (un dossier « " + editor.CloneName(repo) + " » y sera créé)").
-		SetButtonText("Copier ici").
-		AttachToWindow(d.win).
-		PromptForSingleSelection()
-	if err != nil || parent == "" {
-		return nil // annulé
-	}
-	dir, err := editor.Clone(context.Background(), editor.CloneOptions{Repo: repo, Dest: filepath.Join(parent, editor.CloneName(repo))})
-	if err != nil {
-		return err
-	}
-	return d.openDir(dir)
 }
 
 func (d *desk) errorBox(title string, err error) {

@@ -33,7 +33,7 @@ func TestLocalSwitcher(t *testing.T) {
 	rec.Add(filepath.Join(base, "parti"))
 	rec.Add(topo)
 	var switched []string
-	sw := &LocalSwitcher{Recent: rec, Current: func() string { return lib },
+	sw := &LocalSwitcher{Recent: rec, Current: func() string { return lib }, NoRoot: true,
 		Switch: func(d string) (string, error) { switched = append(switched, d); return "/edit", nil }}
 	p, err := sw.Places(nil)
 	if err != nil || len(p.Items) != 3 || p.OpenPath || p.Clone || p.New {
@@ -48,6 +48,19 @@ func TestLocalSwitcher(t *testing.T) {
 	if it := p.Items[2]; !it.Missing {
 		t.Errorf("dossier disparu : %+v", it)
 	}
+	// même titre : le dossier distingue
+	copie := filepath.Join(base, "copie")
+	if err := os.MkdirAll(copie, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(copie, "topo.yaml"), []byte("title: Bouilland\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rec.Add(copie)
+	if p, _ := sw.Places(nil); p.Items[1].Name != "Bouilland (copie)" || p.Items[2].Name != "Bouilland (autonome)" {
+		t.Errorf("noms en double : %+v", p.Items)
+	}
+	rec.Forget(copie)
 	ctx := context.Background()
 	if _, err := sw.Open(ctx, topo); err != nil || len(switched) != 1 || switched[0] != topo {
 		t.Fatalf("ouverture d'un récent : %v %v", switched, err)
@@ -88,6 +101,21 @@ func TestLocalSwitcher(t *testing.T) {
 	if _, err := sw.New(ctx, "x", nt, ""); err == nil {
 		t.Error("création inconnue acceptée")
 	}
+	// sur le réseau : création à côté du dossier ouvert, d'après le titre seulement
+	net := &LocalSwitcher{Recent: rec, Current: func() string { return lib }, Parent: base, NoRoot: true,
+		Switch: func(d string) (string, error) { switched = append(switched, d); return "/edit", nil }}
+	if p, _ := net.Places(nil); !p.New || !p.NewNamed || p.OpenPath {
+		t.Errorf("réseau : %+v", p)
+	}
+	if _, err := net.New(ctx, "topo", "", "Vieux Château"); err != nil || switched[len(switched)-1] != filepath.Join(base, "vieux-chateau") {
+		t.Fatalf("création sur le réseau : %v %v", switched, err)
+	}
+	if _, err := net.New(ctx, "topo", "", "Vieux Château"); err == nil {
+		t.Error("dossier existant réutilisé")
+	}
+	if _, err := net.New(ctx, "topo", "/tmp/ailleurs", "X"); !errors.Is(err, errNoSwitch) {
+		t.Errorf("chemin tapé sur le réseau : %v", err)
+	}
 	sw.Forget(lib) // le dossier ouvert reste
 	sw.Forget(filepath.Join(base, "parti"))
 	if got := rec.Paths(); len(got) != 1 || got[0] != topo {
@@ -108,7 +136,7 @@ func TestSwitchAPI(t *testing.T) {
 	rec := &recent.List{}
 	rec.Add(other)
 	var to string
-	s2, _ := newTestServerOpts(t, Options{Switcher: &LocalSwitcher{Recent: rec, Current: func() string { return dir },
+	s2, _ := newTestServerOpts(t, Options{Switcher: &LocalSwitcher{Recent: rec, Current: func() string { return dir }, NoRoot: true,
 		Switch: func(d string) (string, error) { to = d; return "/edit?x", nil }}})
 	var p Places
 	if w := do(s2, "GET", "/api/switch", nil, ""); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &p) != nil || len(p.Items) != 2 {
@@ -147,5 +175,53 @@ func TestSwitchHostedRoutes(t *testing.T) {
 		if !hostedOff("POST /api/switch/" + a) {
 			t.Errorf("%s ouvert en mode hébergé", a)
 		}
+	}
+}
+
+// Dossier des topos : tout ce qu'il contient est listé ; nouveau topo et copie s'y rangent
+// d'après le titre ; sur le réseau, un dossier de la racine s'ouvre, pas un dossier d'ailleurs ;
+// le dossier se change sur la machine seulement, jamais vers un topo.
+func TestSwitchRoot(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "Topos")
+	if err := os.MkdirAll(filepath.Join(root, "a"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "a", "topo.yaml"), []byte("title: A\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "pas-un-topo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := &recent.List{}
+	rec.SetRoot(root)
+	var to string
+	sw := &LocalSwitcher{Recent: rec, Current: func() string { return "" }, Switch: func(d string) (string, error) { to = d; return "/edit", nil }}
+	p, _ := sw.Places(nil)
+	if len(p.Items) != 1 || p.Items[0].Name != "A" || !p.New || !p.NewNamed || !p.Clone || p.Parent != root || p.RootSet {
+		t.Fatalf("places : %+v", p)
+	}
+	ctx := context.Background()
+	if _, err := sw.New(ctx, "topo", "", "Le Saussois"); err != nil || to != filepath.Join(root, "le-saussois") {
+		t.Fatalf("nouveau topo : %q %v", to, err)
+	}
+	if _, err := sw.Open(ctx, filepath.Join(root, "a")); err != nil || to != filepath.Join(root, "a") {
+		t.Errorf("dossier de la racine (réseau) : %q %v", to, err)
+	}
+	if _, err := sw.Open(ctx, t.TempDir()); !errors.Is(err, errNoSwitch) {
+		t.Errorf("dossier hors racine (réseau) : %v", err)
+	}
+	if err := sw.SetRoot(ctx, t.TempDir()); !errors.Is(err, errNoSwitch) {
+		t.Errorf("changer la racine sur le réseau : %v", err)
+	}
+	sw.PathAllowed = true
+	if err := sw.SetRoot(ctx, filepath.Join(root, "a")); err == nil {
+		t.Error("racine dans un topo acceptée")
+	}
+	autre := filepath.Join(t.TempDir(), "Escalade")
+	if err := sw.SetRoot(ctx, autre); err != nil || rec.Root() != autre {
+		t.Fatalf("nouvelle racine : %q %v", rec.Root(), err)
+	}
+	if p, _ := sw.Places(nil); !p.RootSet || p.Parent != autre {
+		t.Errorf("places après changement : %+v", p)
 	}
 }
