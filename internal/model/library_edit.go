@@ -91,7 +91,7 @@ func CreateLibrary(dir, name string) error {
 	for _, f := range []struct{ name, data string }{
 		{path.Join(SitesDir, ".gitkeep"), ""},
 		{path.Join(ToposDir, ".gitkeep"), ""},
-		{LibraryFile, "name: " + strings.TrimSpace(string(q)) + "\n"},
+		{LibraryFile, FormatLine() + "name: " + strings.TrimSpace(string(q)) + "\n"},
 	} {
 		if err := mount.WriteFile(root, f.name, []byte(f.data), 0o644); err != nil {
 			return err
@@ -124,7 +124,7 @@ func TopoTemplate(title string, sites []string) string {
 	if err != nil {
 		t = fmt.Sprintf("%q", title)
 	}
-	return fmt.Sprintf(`title: %s
+	return FormatLine() + fmt.Sprintf(`title: %s
 date: %s
 lang: fr
 grading: french        # french | uiaa | yds | font

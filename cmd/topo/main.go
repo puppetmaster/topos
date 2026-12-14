@@ -87,7 +87,7 @@ func main() {
 	case "serve":
 		err = cmdServe(args)
 	case "version", "--version":
-		fmt.Println("topo", version)
+		fmt.Printf("topo %s (format des fichiers : %d)\n", version, model.FormatVersion)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
@@ -556,7 +556,7 @@ func cmdInit(args []string) error {
 	}
 	site := path.Join(model.SitesDir, slug)
 	files := map[string]string{
-		"topo.yaml": fmt.Sprintf(`title: %s
+		"topo.yaml": model.FormatLine() + fmt.Sprintf(`title: %s
 subtitle: Falaise
 date: %s
 lang: fr

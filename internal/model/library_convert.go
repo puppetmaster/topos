@@ -571,7 +571,7 @@ func (p *ConvertPlan) Apply() (err error) {
 	if err != nil {
 		return err
 	}
-	if err := safefs.WriteFile(root, path.Join(stage, LibraryFile), []byte("name: "+strings.TrimSpace(string(q))+"\n"), 0o644); err != nil {
+	if err := safefs.WriteFile(root, path.Join(stage, LibraryFile), []byte(FormatLine()+"name: "+strings.TrimSpace(string(q))+"\n"), 0o644); err != nil {
 		return err
 	}
 	for _, s := range p.Sites {
@@ -625,7 +625,7 @@ func (p *ConvertPlan) Apply() (err error) {
 		}
 	}
 	if p.NewLibrary {
-		if err := safefs.WriteFile(root, LibraryFile, []byte("name: "+strings.TrimSpace(string(q))+"\n"), 0o644); err != nil {
+		if err := safefs.WriteFile(root, LibraryFile, []byte(FormatLine()+"name: "+strings.TrimSpace(string(q))+"\n"), 0o644); err != nil {
 			return err
 		}
 		wroteLib = true

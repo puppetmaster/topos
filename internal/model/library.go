@@ -34,7 +34,8 @@ const (
 
 // LibraryMeta est le contenu de library.yaml.
 type LibraryMeta struct {
-	Name string `yaml:"name"`
+	Format int    `yaml:"format,omitempty"` // voir FormatVersion ; 0 (absent) = 1
+	Name   string `yaml:"name"`
 }
 
 // LibraryOf indique si topoDir est le dossier d'un topo de bibliothèque
@@ -274,6 +275,9 @@ func readLibraryMeta(dir string) (*LibraryMeta, error) {
 			}
 			return nil, fmt.Errorf("%s n'est pas une bibliothèque (%s introuvable)", dir, LibraryFile)
 		}
+		return nil, err
+	}
+	if err := checkFormat(LibraryFile, data); err != nil {
 		return nil, err
 	}
 	meta := &LibraryMeta{}
