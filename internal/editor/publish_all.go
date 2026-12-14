@@ -2,14 +2,18 @@ package editor
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/forge"
 	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/history"
 	"github.com/puppetmaster/topos/internal/model"
@@ -50,7 +54,7 @@ func apiFix(w http.ResponseWriter, code int, fix, msg string) {
 func fixOf(err error) string {
 	msg := strings.ToLower(err.Error())
 	switch {
-	case errors.Is(err, github.ErrAuth), strings.Contains(msg, "authentication failed"), strings.Contains(msg, "could not read username"),
+	case errors.Is(err, forge.ErrAuth), strings.Contains(msg, "authentication failed"), strings.Contains(msg, "could not read username"),
 		strings.Contains(msg, "invalid username or password"), strings.Contains(msg, "permission to") && strings.Contains(msg, "denied"):
 		return fixConnect
 	case errors.Is(err, history.ErrConflict):
@@ -83,7 +87,7 @@ func repoBase(title, fallback string) string {
 	if len(b) > 80 {
 		b = strings.TrimRight(b[:80], "-")
 	}
-	if b == "" || !github.ValidRepoName(b) {
+	if b == "" || !forge.ValidRepoName(b) {
 		return fallback
 	}
 	return b
@@ -91,8 +95,8 @@ func repoBase(title, fallback string) string {
 
 // freeRepo crée un dépôt du compte nommé base, ou base-2… base-20 si le nom est pris
 // (jamais un dépôt existant : il pourrait contenir autre chose).
-func (s *Server) freeRepo(ctx context.Context, acct *github.Account, base, desc string, private bool) (github.Repo, error) {
-	c := s.gh.cfg.Client
+func (s *Server) freeRepo(ctx context.Context, acct *github.Account, base, desc string, private bool) (forge.Repo, error) {
+	c := s.gh.forge(acct)
 	for i := 1; i <= 20; i++ {
 		name := base
 		if i > 1 {
@@ -102,17 +106,17 @@ func (s *Server) freeRepo(ctx context.Context, acct *github.Account, base, desc 
 		if err == nil {
 			continue // pris
 		}
-		if !errors.Is(err, github.ErrNotFound) {
-			return github.Repo{}, err
+		if !errors.Is(err, forge.ErrNotFound) {
+			return forge.Repo{}, err
 		}
 		repo, err := c.CreateRepo(ctx, acct.Token, "", name, desc, private)
 		if err != nil {
 			return repo, fmt.Errorf("création du dépôt %s : %w", name, err)
 		}
-		s.logf("GitHub : dépôt %s créé", repo.FullName)
+		s.logf("%s : dépôt %s créé", c.Name(), repo.FullName())
 		return repo, nil
 	}
-	return github.Repo{}, fmt.Errorf("aucun nom libre pour le dépôt %s", base)
+	return forge.Repo{}, fmt.Errorf("aucun nom libre pour le dépôt %s", base)
 }
 
 func (s *scope) handlePublishAll(w http.ResponseWriter, r *http.Request) {
@@ -205,7 +209,7 @@ func (s *scope) runPublishAll(ctx context.Context, key string, withPDF bool) {
 func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step func(string)) error {
 	acct := s.gh.account()
 	if acct == nil {
-		return github.ErrAuth
+		return forge.ErrAuth
 	}
 	t, _, err := s.loadTopo()
 	if err != nil {
@@ -220,13 +224,18 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 		return err
 	}
 	s.pub.update(key, func(j *pubJob) { j.DataRepo = dataRepo })
+	f := s.gh.forge(acct)
 	cfg, err := s.ensureSiteRepo(ctx, acct, t, withPDF, key)
-	if err != nil {
+	noSite := errors.Is(err, errNoPages) // hébergeur sans site : les données seulement
+	if err != nil && !noSite {
 		return err
 	}
 	owner, name, _ := s.gh.repoOf(cfg.Git)
 	s.pub.update(key, func(j *pubJob) {
-		j.SiteRepo, j.Branch, j.PagesURL = owner+"/"+name, cfg.BranchName(), cfg.PagesURL()
+		j.Forge, j.NoSite = f.Name(), noSite
+		if !noSite {
+			j.SiteRepo, j.Branch, j.PagesURL = owner+"/"+name, cfg.BranchName(), f.PagesURL(owner, name)
+		}
 	})
 
 	// 2. sauvegarde des données
@@ -256,6 +265,10 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 	}
 	s.pub.update(key, func(j *pubJob) { j.Data = &res })
 
+	if noSite {
+		return nil
+	}
+
 	// 3. site, construit après la récupération des modifications faites ailleurs
 	t, _, err = s.loadTopo()
 	if err != nil {
@@ -267,15 +280,25 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 	if t.Publish != nil && t.Publish.Git == cfg.Git { // réglages éventuellement venus d'ailleurs (branche)
 		cfg.Branch = t.Publish.Branch
 	}
-	pres, err := s.buildAndPublish(ctx, cfg, step)
+	// témoin de cette version, lu sur le site quand l'hébergeur ne dit pas lui-même où en
+	// est la mise en ligne
+	var extra map[string][]byte
+	marker := ""
+	if _, builds := f.(forge.PagesBuilds); !builds {
+		b := make([]byte, 12)
+		_, _ = rand.Read(b)
+		marker = hex.EncodeToString(b)
+		extra = map[string][]byte{pagesMarker: []byte(marker + "\n")}
+	}
+	pres, err := s.buildAndPublish(ctx, cfg, step, extra)
 	if err != nil {
 		return err
 	}
 	s.pub.update(key, func(j *pubJob) { j.Result = &pres })
 
-	// 4. mise en ligne par GitHub Pages (une à deux minutes) : jamais un échec de la publication
-	step("Mise en ligne par GitHub Pages")
-	s.waitPages(ctx, acct, owner, name, pres.Commit, key)
+	// 4. mise en ligne (une à deux minutes) : jamais un échec de la publication
+	step("Mise en ligne par " + f.Name())
+	s.waitPages(ctx, acct, owner, name, pres.Commit, f.PagesURL(owner, name), marker, key)
 	return nil
 }
 
@@ -309,11 +332,11 @@ func (s *scope) ensureDataRepo(ctx context.Context, acct *github.Account, t *mod
 	if err != nil {
 		return "", errors.New(scrubPaths(err.Error()))
 	}
-	if err := lr.SetRemote(s.gh.cfg.remote(repo.Owner.Login, repo.Name)); err != nil {
+	if err := lr.SetRemote(s.gh.remote(s.gh.forge(acct), repo.Owner, repo.Name)); err != nil {
 		return "", errors.New(scrubPaths(err.Error()))
 	}
 	s.broadcast("history")
-	return repo.FullName, nil
+	return repo.FullName(), nil
 }
 
 // ensureSiteRepo : réglages de publication du topo, dépôt public créé au besoin. Le PDF
@@ -333,11 +356,18 @@ func (s *scope) ensureSiteRepo(ctx context.Context, acct *github.Account, t *mod
 	if t.Title != "" {
 		desc += " « " + t.Title + " »"
 	}
+	f := s.gh.forge(acct)
+	if f.PagesBranch() == "" {
+		return model.Publish{}, errNoPages
+	}
 	repo, err := s.freeRepo(ctx, acct, repoBase(t.Title, "topo"), desc+" (publié par topo)", false)
 	if err != nil {
 		return model.Publish{}, err
 	}
-	cfg := model.Publish{Git: s.gh.cfg.remote(repo.Owner.Login, repo.Name), PDF: withPDF}
+	cfg := model.Publish{Git: s.gh.remote(f, repo.Owner, repo.Name), PDF: withPDF}
+	if b := f.PagesBranch(); b != model.DefaultPagesBranch {
+		cfg.Branch = b
+	}
 	return cfg, s.savePublish(&cfg, key)
 }
 
@@ -353,9 +383,11 @@ func (s *scope) savePublish(cfg *model.Publish, key string) error {
 	return nil
 }
 
-// waitPages attend que GitHub Pages ait construit le commit publié (Live), au plus
-// pagesTimeout ; sinon un avertissement, la publication elle-même est faite.
-func (s *scope) waitPages(ctx context.Context, acct *github.Account, owner, name, commit, key string) {
+// waitPages attend que la nouvelle version du site soit en ligne (Live), au plus
+// pagesTimeout ; sinon un avertissement, la publication elle-même est faite. GitHub le dit
+// (forge.PagesBuilds) ; ailleurs, l'éditeur lit sur le site le fichier témoin publié avec
+// cette version (marker).
+func (s *scope) waitPages(ctx context.Context, acct *github.Account, owner, name, commit, siteURL, marker, key string) {
 	ctx, cancel := context.WithTimeout(ctx, pagesTimeout)
 	defer cancel()
 	warn := func(w string) {
@@ -365,28 +397,58 @@ func (s *scope) waitPages(ctx context.Context, acct *github.Account, owner, name
 			}
 		})
 	}
+	f := s.gh.forge(acct)
+	builds, _ := f.(forge.PagesBuilds)
 	for {
-		b, err := s.gh.cfg.Client.LatestPagesBuild(ctx, acct.Token, owner, name)
-		if err == nil && commit != "" && strings.HasPrefix(b.Commit, commit) {
-			switch b.Status {
-			case "built":
-				s.pub.update(key, func(j *pubJob) { j.Live = true })
-				return
-			case "errored":
-				warn("GitHub Pages n'a pas pu mettre le site en ligne : " + b.Error.Message)
-				return
-			}
+		var live bool
+		var failure string
+		if builds != nil {
+			live, failure, _ = builds.PagesLive(ctx, acct.Token, owner, name, commit)
+		} else if siteURL != "" && marker != "" {
+			live = s.markerOnline(ctx, siteURL+pagesMarker, marker)
+		}
+		switch {
+		case live:
+			s.pub.update(key, func(j *pubJob) { j.Live = true })
+			return
+		case failure != "":
+			warn(f.Name() + " n'a pas pu mettre le site en ligne : " + failure)
+			return
 		}
 		select {
 		case <-ctx.Done():
 			if ctx.Err() == context.DeadlineExceeded {
-				warn("GitHub Pages n'a pas encore mis la nouvelle version en ligne : elle le sera dans quelques minutes.")
+				warn(f.Name() + " n'a pas encore mis la nouvelle version en ligne : elle le sera dans quelques minutes.")
 			}
 			return
 		case <-time.After(pagesPoll):
 		}
 	}
 }
+
+// pagesMarker : fichier témoin publié à la racine du site (contenu : marqueur de la version).
+const pagesMarker = "topo-publication.txt"
+
+// markerOnline : le site sert-il le témoin de cette version ?
+func (s *scope) markerOnline(ctx context.Context, u, marker string) bool {
+	req, err := http.NewRequestWithContext(ctx, "GET", u+"?v="+marker, nil)
+	if err != nil {
+		return false
+	}
+	h := http.DefaultClient
+	if s.gh.cfg != nil && s.gh.cfg.HTTP != nil {
+		h = s.gh.cfg.HTTP
+	}
+	resp, err := h.Do(req)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+	return resp.StatusCode == 200 && strings.TrimSpace(string(b)) == marker
+}
+
+var errNoPages = errors.New("cet hébergeur ne publie pas de site web")
 
 // pagesPoll : rythme du suivi de GitHub Pages (les tests le raccourcissent).
 var pagesPoll = 5 * time.Second

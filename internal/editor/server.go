@@ -551,6 +551,8 @@ func (s *Server) Handler() http.Handler {
 	if s.gh.cfg != nil {
 		mux.HandleFunc("GET /api/github", s.handleGitHubGet)
 		mux.HandleFunc("GET /api/github/check", s.handleGitHubCheck)
+		mux.HandleFunc("POST /api/forge/probe", jsonOnly(s.handleForgeProbe))
+		mux.HandleFunc("POST /api/forge/token", jsonOnly(s.handleForgeToken))
 		mux.HandleFunc("POST /api/github/login", jsonOnly(s.handleGitHubLogin))
 		mux.HandleFunc("POST /api/github/login/cancel", jsonOnly(s.handleGitHubCancel))
 		mux.HandleFunc("POST /api/github/logout", jsonOnly(s.handleGitHubLogout))

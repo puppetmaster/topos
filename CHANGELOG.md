@@ -33,6 +33,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   erreurs du topo listées avant de publier, connexion à Internet, conflit). Pastille sur le bouton : modifications
   pas encore publiées. Option « Publication automatique à plusieurs » : workflow GitHub Actions écrit dans le dépôt
   des données, clé de déploiement limitée au dépôt du site, sans jeton personnel.
+- Éditeur : **Publier** aussi sur **Codeberg** (données dans un dépôt privé, site sur Codeberg Pages) et sur toute
+  instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
 - Mémoire des images adaptée à la machine : budget au quart de la mémoire disponible, redimensionnement en flux

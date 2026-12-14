@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/forge"
 	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/history"
 )
@@ -34,17 +35,17 @@ type dataJob struct {
 
 // ensureRepo : le dépôt nommé par l'utilisateur (« nom » : celui du compte connecté,
 // « compte/nom » : d'un autre compte ou d'une organisation), créé s'il n'existe pas.
-func (s *Server) ensureRepo(ctx context.Context, acct *github.Account, input, desc string, private bool) (github.Repo, bool, error) {
+func (s *Server) ensureRepo(ctx context.Context, acct *github.Account, input, desc string, private bool) (forge.Repo, bool, error) {
 	owner, name := acct.Login, strings.TrimSuffix(strings.TrimSpace(input), ".git")
 	if i := strings.IndexByte(name, '/'); i >= 0 {
 		owner, name = name[:i], name[i+1:]
 	}
-	if !github.ValidRepoName(owner) || !github.ValidRepoName(name) {
-		return github.Repo{}, false, errors.New("nom de dépôt invalide : lettres, chiffres, . _ - seulement (ou compte/nom)")
+	if !forge.ValidRepoName(owner) || !forge.ValidRepoName(name) {
+		return forge.Repo{}, false, errors.New("nom de dépôt invalide : lettres, chiffres, . _ - seulement (ou compte/nom)")
 	}
-	c := s.gh.cfg.Client
+	c := s.gh.forge(acct)
 	repo, err := c.GetRepo(ctx, acct.Token, owner, name)
-	if errors.Is(err, github.ErrNotFound) {
+	if errors.Is(err, forge.ErrNotFound) {
 		org := ""
 		if !strings.EqualFold(owner, acct.Login) {
 			org = owner
@@ -53,14 +54,14 @@ func (s *Server) ensureRepo(ctx context.Context, acct *github.Account, input, de
 		if err != nil {
 			return repo, false, errors.New("création du dépôt : " + err.Error())
 		}
-		s.logf("GitHub : dépôt %s créé", repo.FullName)
+		s.logf("%s : dépôt %s créé", c.Name(), repo.FullName())
 		return repo, true, nil
 	}
 	if err != nil {
 		return repo, false, err
 	}
-	if !repo.Permissions.Push {
-		return repo, false, errors.New("le compte " + acct.Login + " ne peut pas écrire dans " + repo.FullName)
+	if !repo.CanPush {
+		return repo, false, errors.New("le compte " + acct.Login + " ne peut pas écrire dans " + repo.FullName())
 	}
 	return repo, false, nil
 }
@@ -139,7 +140,7 @@ func (s *Server) handleDataConnect(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 500, "%s", scrubPaths(err.Error()))
 		return
 	}
-	if err := lr.SetRemote(s.gh.cfg.remote(repo.Owner.Login, repo.Name)); err != nil {
+	if err := lr.SetRemote(s.gh.remote(s.gh.forge(acct), repo.Owner, repo.Name)); err != nil {
 		apiError(w, 500, "%s", scrubPaths(err.Error()))
 		return
 	}
@@ -224,7 +225,7 @@ func (s *Server) syncData(ctx context.Context, step func(string)) (history.SyncR
 	var env []string
 	if _, _, ok := s.gh.repoOf(repo.Remote()); ok {
 		if a := s.gh.account(); a != nil {
-			env = github.GitEnv(a.Token)
+			env = s.gh.forge(a).GitEnv(*a)
 		}
 	}
 	return repo.Sync(ctx, history.SyncOptions{Env: env, Author: s.author(), Step: step,

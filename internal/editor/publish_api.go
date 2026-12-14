@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/forge"
 	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/history"
 	"github.com/puppetmaster/topos/internal/imgproc"
@@ -56,6 +57,8 @@ type pubJob struct {
 	DataRepo  string              `json:"data_repo,omitempty"`  // compte/dépôt des données
 	SiteRepo  string              `json:"site_repo,omitempty"`  // compte/dépôt du site
 	Live      bool                `json:"live,omitempty"`       // GitHub Pages a mis la nouvelle version en ligne
+	Forge     string              `json:"forge,omitempty"`      // hébergeur (GitHub, Codeberg…)
+	NoSite    bool                `json:"no_site,omitempty"`    // l'hébergeur ne publie pas de site : données seulement
 	TopoMTime string              `json:"topo_mtime,omitempty"` // topo.yaml réécrit (réglages de publication)
 }
 
@@ -107,9 +110,17 @@ func (s *scope) publishInfo() (map[string]any, error) {
 		if errs := topoErrors(t); len(errs) > 0 {
 			m["topo_errors"] = errs[:min(len(errs), 10)]
 		}
-		if t.Publish != nil {
-			if _, _, ok := s.gh.repoOf(t.Publish.Git); ok {
-				m["site_on_github"] = true
+		if a := s.gh.account(); a != nil {
+			f := s.gh.forge(a)
+			m["forge"], m["pages"] = f.Name(), f.PagesBranch() != ""
+			m["pages_preview"] = f.PagesURL(a.Login, repoBase(t.Title, "topo"))
+			if t.Publish != nil {
+				if o, n, ok := s.gh.repoOf(t.Publish.Git); ok {
+					m["site_on_github"] = true // (sur la forge du compte, GitHub ou une autre)
+					if u := f.PagesURL(o, n); u != "" {
+						m["pages_url"] = u
+					}
+				}
 			}
 		}
 	}
@@ -140,8 +151,8 @@ func (s *Server) handleGitHubCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
-	_, err := s.gh.cfg.Client.User(ctx, a.Token)
-	writeJSON(w, 200, map[string]any{"ok": !errors.Is(err, github.ErrAuth), "account": true})
+	_, err := s.gh.forge(a).User(ctx, a.Token)
+	writeJSON(w, 200, map[string]any{"ok": !errors.Is(err, forge.ErrAuth), "account": true})
 }
 
 func (s *scope) handlePublishGet(w http.ResponseWriter, r *http.Request) {
@@ -258,7 +269,7 @@ func (s *scope) startPublish(w http.ResponseWriter, cfg model.Publish, topoMTime
 // runPublish construit le site (et le PDF) dans le cache du serveur, puis le publie.
 func (s *scope) runPublish(ctx context.Context, key string, cfg model.Publish) {
 	step := func(txt string) { s.pub.update(key, func(j *pubJob) { j.Step = txt }) }
-	res, err := s.buildAndPublish(ctx, cfg, step)
+	res, err := s.buildAndPublish(ctx, cfg, step, nil)
 	now := time.Now()
 	s.pub.update(key, func(j *pubJob) {
 		j.Finished = &now
@@ -277,7 +288,8 @@ func (s *scope) runPublish(ctx context.Context, key string, cfg model.Publish) {
 	s.broadcast("publish:" + key)
 }
 
-func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step func(string)) (pages.Result, error) {
+// extra : fichiers ajoutés à la racine du site publié (pages.Options.Extra).
+func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step func(string), extra map[string][]byte) (pages.Result, error) {
 	var res pages.Result
 	out, cleanup, err := BuildSite(ctx, BuildOptions{Dir: s.dir, PDF: cfg.PDF, Cache: s.cache, TmpDir: s.cacheDir,
 		TypstTimeout: s.opts.TypstTimeout, AllowExternalTheme: s.opts.AllowExternalTheme, Step: step})
@@ -290,26 +302,31 @@ func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step fun
 	if v := s.opts.Version; v != "" {
 		msg += " (topo " + v + ")"
 	}
-	// dépôt de github.com et compte connecté : git reçoit l'accès du compte, puis GitHub
-	// Pages est activé sur la branche (une fois, sans passer par les réglages du dépôt)
-	owner, repo, onGitHub := s.gh.repoOf(cfg.Git)
+	// dépôt de la forge du compte connecté : git reçoit l'accès du compte, puis le site
+	// est activé sur la branche (GitHub Pages : une fois, sans passer par les réglages)
+	owner, repo, onForge := s.gh.repoOf(cfg.Git)
 	var acct *github.Account
-	if onGitHub {
+	if onForge {
 		acct = s.gh.account()
 	}
-	o := pages.Options{URL: cfg.Git, Branch: cfg.BranchName(), Message: msg, WorkDir: s.cacheDir}
+	o := pages.Options{URL: cfg.Git, Branch: cfg.BranchName(), Message: msg, WorkDir: s.cacheDir, Extra: extra}
+	f := s.gh.forge(acct)
 	if acct != nil {
-		o.Env = github.GitEnv(acct.Token)
+		o.Env = f.GitEnv(*acct)
 	}
 	res, err = pages.Publish(ctx, out, o)
-	if err != nil || acct == nil {
+	if err != nil || acct == nil || f.PagesBranch() == "" {
 		return res, err
 	}
-	step("Activation de GitHub Pages")
-	u, perr := s.gh.cfg.Client.EnablePages(ctx, acct.Token, owner, repo, cfg.BranchName())
+	step("Activation du site sur " + f.Name())
+	u, perr := f.EnablePages(ctx, acct.Token, owner, repo, cfg.BranchName())
 	switch {
 	case perr != nil:
-		res.Warnings = append(res.Warnings, "GitHub Pages n'a pas pu être activé ("+perr.Error()+") : dans le dépôt, Settings › Pages, choisissez la branche "+cfg.BranchName()+".")
+		w := f.Name() + " n'a pas pu activer le site (" + perr.Error() + ")"
+		if f.Kind() == forge.KindGitHub {
+			w += " : dans le dépôt, Settings › Pages, choisissez la branche " + cfg.BranchName() + "."
+		}
+		res.Warnings = append(res.Warnings, w)
 	case u != "":
 		s.pub.update(s.v.key, func(j *pubJob) { j.PagesURL = u })
 	}

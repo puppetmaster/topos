@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/forge"
 	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/model"
 )
@@ -32,38 +34,51 @@ import (
 // TOPO_GITHUB_CLIENT_ID le remplace. Vide : connexion GitHub indisponible.
 var GitHubClientID = "Ov23liFKm6BKKq43fb1N"
 
-// GitHubOptions : application OAuth, compte rangé, client de l'API.
+// GitHubOptions : application OAuth de GitHub, compte rangé, clients des hébergeurs.
+// (Le compte peut être celui d'une autre forge : Forgejo, Gitea, Codeberg, voir internal/forge.)
 type GitHubOptions struct {
 	ClientID string
 	Store    *github.Store
 	Client   *github.Client
-	// Remote : adresse git d'un dépôt (défaut https://github.com/<compte>/<dépôt>.git) ;
-	// les tests y mettent un dépôt nu local.
+	// HTTP : client des autres forges (nil : par défaut ; les tests y mettent le leur).
+	HTTP *http.Client
+	// Remote : adresse git d'un dépôt (défaut : celle de la forge du compte) ; les tests
+	// y mettent un dépôt nu local.
 	Remote func(owner, name string) string
 }
 
-func (g *GitHubOptions) remote(owner, name string) string {
-	if g.Remote != nil {
-		return g.Remote(owner, name)
+// forge : l'hébergeur du compte a (nil : GitHub).
+func (g *ghState) forge(a *github.Account) forge.Forge {
+	if g.cfg == nil {
+		return forge.NewGitHub(nil)
 	}
-	return "https://github.com/" + owner + "/" + name + ".git"
+	return forge.For(a, g.cfg.Client, g.cfg.HTTP)
 }
 
-// repoOf : compte et dépôt d'une adresse de publication qui désigne un dépôt GitHub
-// (ok faux pour un autre hébergeur : la publication garde alors l'accès de git).
+// remote : adresse git d'un dépôt de la forge f.
+func (g *ghState) remote(f forge.Forge, owner, name string) string {
+	if g.cfg != nil && g.cfg.Remote != nil {
+		return g.cfg.Remote(owner, name)
+	}
+	return f.Remote(owner, name)
+}
+
+// repoOf : compte et dépôt d'une adresse qui désigne un dépôt de la forge du compte
+// connecté (ok faux pour un autre hébergeur : la publication garde alors l'accès de git).
 func (g *ghState) repoOf(remote string) (owner, name string, ok bool) {
 	if g.cfg == nil {
 		return "", "", false
 	}
+	f := g.forge(g.account())
 	if g.cfg.Remote == nil {
-		return github.RepoOf(remote)
+		return f.RepoOf(remote)
 	}
 	parts := strings.Split(strings.TrimSuffix(strings.TrimRight(remote, "/"), ".git"), "/")
 	if len(parts) < 2 {
 		return "", "", false
 	}
 	owner, name = parts[len(parts)-2], parts[len(parts)-1]
-	return owner, name, github.ValidRepoName(owner) && github.ValidRepoName(name) && g.cfg.remote(owner, name) == remote
+	return owner, name, forge.ValidRepoName(owner) && forge.ValidRepoName(name) && g.cfg.Remote(owner, name) == remote
 }
 
 // githubConfig : réglage de la connexion GitHub, nil si indisponible (mode hébergé,
@@ -138,7 +153,8 @@ func (g *ghState) info() map[string]any {
 	case err != nil:
 		m["error"] = scrubPaths(err.Error())
 	case a != nil:
-		m["account"] = map[string]string{"login": a.Login, "name": a.Name}
+		f := g.forge(a)
+		m["account"] = map[string]any{"login": a.Login, "name": a.Name, "forge": f.Name(), "kind": f.Kind(), "url": a.URL, "pages": f.PagesBranch() != ""}
 	}
 	g.mu.Lock()
 	if l := g.login; l != nil {
@@ -319,10 +335,10 @@ func (s *scope) handlePublishGitHub(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "%v", err)
 		return
 	case repo.Private:
-		apiError(w, 400, "le dépôt %s est privé : GitHub Pages demande un dépôt public (ou un compte payant) ; choisissez un autre nom", repo.FullName)
+		apiError(w, 400, "le dépôt %s est privé : GitHub Pages demande un dépôt public (ou un compte payant) ; choisissez un autre nom", repo.FullName())
 		return
 	}
-	cfg := model.Publish{Git: s.gh.cfg.remote(repo.Owner.Login, repo.Name), PDF: req.PDF}
+	cfg := model.Publish{Git: s.gh.remote(s.gh.forge(acct), repo.Owner, repo.Name), PDF: req.PDF}
 	if t.Publish != nil && t.Publish.Git == cfg.Git {
 		cfg.Branch = t.Publish.Branch
 	}
@@ -335,4 +351,88 @@ func (s *scope) handlePublishGitHub(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.startPublish(w, cfg, mt)
+}
+
+// Connexion par jeton (Forgejo, Gitea, Codeberg : pas de connexion par code) :
+//
+//	POST /api/forge/probe {url}        -> {name, url, token_url, token_help, pages}   (instance reconnue)
+//	POST /api/forge/token {url, token} -> idem GET /api/github (compte rangé, jeton jamais renvoyé)
+
+func (s *Server) forgeOf(w http.ResponseWriter, r *http.Request, withToken bool) (forge.Forge, string, string, bool) {
+	var req struct {
+		URL   string `json:"url"`
+		Token string `json:"token"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide : %v", err)
+		return nil, "", "", false
+	}
+	base, err := forge.NormalizeURL(req.URL)
+	if err != nil {
+		apiError(w, 400, "%v", err)
+		return nil, "", "", false
+	}
+	if u, _ := url.Parse(base); u != nil && strings.EqualFold(u.Hostname(), "github.com") {
+		apiError(w, 400, "pour GitHub, utilisez « Se connecter à GitHub »")
+		return nil, "", "", false
+	}
+	if !strings.HasPrefix(base, "https://") && s.gh.cfg.HTTP == nil { // (les tests : faux hébergeur en http)
+		apiError(w, 400, "l'adresse de l'hébergeur doit commencer par https://")
+		return nil, "", "", false
+	}
+	tok := strings.TrimSpace(req.Token)
+	if withToken && (tok == "" || len(tok) > 200 || strings.ContainsAny(tok, " \t\r\n")) {
+		apiError(w, 400, "jeton invalide : collez le jeton affiché par l'hébergeur")
+		return nil, "", "", false
+	}
+	f := forge.NewForgejo(base, s.gh.cfg.HTTP)
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	if err := forge.Check(ctx, f); err != nil {
+		apiError(w, 400, "%v", err)
+		return nil, "", "", false
+	}
+	return f, base, tok, true
+}
+
+func (s *Server) handleForgeProbe(w http.ResponseWriter, r *http.Request) {
+	f, base, _, ok := s.forgeOf(w, r, false)
+	if !ok {
+		return
+	}
+	tl := f.(forge.TokenLogin)
+	writeJSON(w, 200, map[string]any{"name": f.Name(), "url": base, "token_url": tl.TokenURL(), "token_help": tl.TokenHelp(), "pages": f.PagesBranch() != ""})
+}
+
+func (s *Server) handleForgeToken(w http.ResponseWriter, r *http.Request) {
+	f, base, tok, ok := s.forgeOf(w, r, true)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	u, err := f.User(ctx, tok)
+	switch {
+	case errors.Is(err, forge.ErrAuth):
+		apiError(w, 400, "%s refuse ce jeton : vérifiez qu'il est copié en entier et qu'il a les droits demandés", f.Name())
+		return
+	case err != nil:
+		apiError(w, 502, "%v", err)
+		return
+	}
+	if err := s.gh.cfg.Store.Save(github.Account{Forge: forge.KindForgejo, URL: base, Login: u.Login, Name: u.Name, Token: tok}); err != nil {
+		apiError(w, 500, "enregistrement du compte : %s", scrubPaths(err.Error()))
+		return
+	}
+	s.gh.mu.Lock()
+	if l := s.gh.login; l != nil && l.cancel != nil { // connexion GitHub commencée : abandonnée
+		l.cancel()
+	}
+	s.gh.login = nil
+	s.gh.mu.Unlock()
+	s.logf("%s : compte %s connecté", f.Name(), u.Login)
+	s.broadcast("github")
+	writeJSON(w, 200, s.gh.info())
 }

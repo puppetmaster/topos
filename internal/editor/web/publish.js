@@ -1,6 +1,6 @@
 'use strict';
-/* Bouton « Publier » de l'en-tête : sur GitHub (topo serve, application de bureau), un assistant qui connecte le compte
-   une fois puis, d'un clic, sauvegarde les données dans un dépôt privé et met le site en ligne (POST /api/publish/all,
+/* Bouton « Publier » de l'en-tête : sur GitHub ou une autre forge (Codeberg, Forgejo, Gitea ; topo serve, application
+   de bureau), un assistant qui connecte le compte une fois puis, d'un clic, sauvegarde les données dans un dépôt privé et met le site en ligne (POST /api/publish/all,
    voir internal/editor/publish_all.go). Aucun jeton n'est saisi ici. Les réglages manuels (autre hébergeur, clé SSH)
    restent dans topo.yaml (publish:) et les tâches publish:pages / publish:rsync.
    Service hébergé : hostedPublishDialog. */
@@ -11,7 +11,7 @@ const pubSize = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mo' :
 
 // Publier (bouton de l'en-tête) : un assistant qui mène toujours à une seule action.
 //   1. pas de git : comment l'installer ;
-//   2. pas de compte GitHub (ou connexion expirée) : connexion par code ;
+//   2. pas de compte (ou connexion expirée) : GitHub par code, ou une autre forge par un jeton (POST /api/forge/…) ;
 //   3. sinon un seul bouton « Publier » : les données sont sauvegardées dans un dépôt privé et le site mis en
 //      ligne sur GitHub Pages (POST /api/publish/all), dépôts créés et nommés par topo. Un échec dit quoi faire.
 // Les réglages (dépôts, publication automatique, compte) sont rangés sous « Options ».
@@ -31,6 +31,9 @@ async function publishDialog() {
   document.body.append(box);
   let pdfOn = info.config ? !!info.config.pdf : !!info.typst;
   let justDone = false; // la publication vient de finir dans cette fenêtre : écran « C'est en ligne »
+  let other = null; // connexion à une autre forge : {url, probe} (null : GitHub)
+  const acc = () => (info.github || {}).account || {};
+  const FN = () => acc().forge || 'GitHub'; // nom de l'hébergeur du compte
 
   async function reload() {
     try { Object.assign(info, await api('/api/publish')); } catch (e) { /* réessai au prochain tour */ }
@@ -47,7 +50,7 @@ async function publishDialog() {
     wait = setTimeout(async () => {
       const was = !!(info.github && info.github.account);
       await reload();
-      if (info.github && info.github.account && !was) { check = true; toast('Compte GitHub connecté'); }
+      if (info.github && info.github.account && !was) { check = true; toast('Compte ' + FN() + ' connecté'); }
       if (running && info.job && info.job.state !== 'running') {
         justDone = info.job.state === 'done';
         if (info.job.topo_mtime) { // topo.yaml a reçu les réglages : pas de faux conflit sur la page Topo
@@ -67,10 +70,25 @@ async function publishDialog() {
     paint(); follow();
   }
   async function relogin() {
+    const a = acc();
     const r = await post('/api/github/logout');
     if (r) info.github = r;
     check = null;
+    if (a.kind === 'forgejo') { other = { url: a.url || 'codeberg.org' }; paint(); return; } // nouveau jeton
     await login();
+  }
+  async function probe(url) {
+    let p;
+    try { p = await jsonPost('/api/forge/probe', { url }); } catch (e) { toast(e.message, 'err'); return; }
+    other = { url: p.url, probe: p };
+    paint();
+  }
+  async function tokenLogin(tok) {
+    let r;
+    try { r = await jsonPost('/api/forge/token', { url: other.url, token: tok }); } catch (e) { toast(e.message, 'err'); return; }
+    info.github = r; other = null; check = true;
+    toast('Compte ' + FN() + ' connecté');
+    await reload(); paint();
   }
   async function publish() {
     let r;
@@ -89,10 +107,10 @@ async function publishDialog() {
     const gh = info.github || {};
     const job = info.job && info.job.all ? info.job : (info.job && info.job.state === 'running' ? info.job : null);
     let kids;
-    if (!gh.available) kids = [h('p', null, 'La publication sur GitHub n\'est pas disponible dans cette version de topo.')];
+    if (!gh.available) kids = [h('p', null, 'La publication n\'est pas disponible dans cette version de topo.')];
     else if (!info.git) kids = needGit();
     else if (job && job.state === 'running') kids = progress(job);
-    else if (!gh.account) kids = connect(gh);
+    else if (!gh.account) kids = other ? connectOther() : connect(gh);
     else if (check === false) kids = expired();
     else if (job && job.state === 'error') kids = failure(job);
     else if (justDone && job && job.state === 'done') kids = success(job);
@@ -104,7 +122,7 @@ async function publishDialog() {
 
   // ---- étapes ----
   function stepper(n) {
-    const names = ['Compte GitHub', 'Publication'];
+    const names = ['Connexion', 'Publication'];
     return h('ol', { class: 'pubsteps' }, names.map((t, i) => h('li', { class: i + 1 < n ? 'done' : i + 1 === n ? 'cur' : '' }, t)));
   }
   function needGit() {
@@ -136,26 +154,54 @@ async function publishDialog() {
       l && l.state === 'error' ? h('p', { class: 'puberr' }, 'La connexion n\'a pas abouti (' + l.error + '). Recommencez :') : null,
       h('p', null, 'topo publie votre topo grâce à ', h('strong', null, 'GitHub'), ', un service gratuit. Connectez votre compte une seule fois : ensuite, un clic suffit.'),
       h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: login }, 'Se connecter à GitHub')),
-      h('p', { class: 'note' }, 'Pas encore de compte ? ', h('a', { href: 'https://github.com/signup', target: '_blank', rel: 'noopener noreferrer' }, 'Créez-en un gratuitement ↗'), ', puis revenez ici.')];
+      h('p', { class: 'note' }, 'Pas encore de compte ? ', h('a', { href: 'https://github.com/signup', target: '_blank', rel: 'noopener noreferrer' }, 'Créez-en un gratuitement ↗'), ', puis revenez ici.'),
+      h('p', { class: 'note' }, 'Vous préférez un hébergeur libre ? ', h('button', { class: 'linkbtn', onclick: () => { other = { url: 'codeberg.org' }; paint(); } }, 'Codeberg, Forgejo ou Gitea'))];
+  }
+  // autre forge : l'instance (Codeberg par défaut), puis un jeton créé sur sa page
+  function connectOther() {
+    const back = h('button', { class: 'linkbtn', onclick: () => { other = null; paint(); } }, 'Revenir à GitHub');
+    if (!other.probe) {
+      const inp = h('input', { type: 'text', value: other.url, autocomplete: 'off', spellcheck: false, 'aria-label': 'Adresse de l\'hébergeur', onkeydown: ev => { if (ev.key === 'Enter') probe(inp.value); } });
+      return [stepper(1),
+        h('p', null, 'Où est votre compte ? ', h('strong', null, 'Codeberg'), ' (gratuit, association à but non lucratif) publie aussi le site ; sur une autre instance Forgejo ou Gitea, topo y sauvegarde les données.'),
+        h('label', { class: 'dlgfield' }, 'Adresse de l\'hébergeur', inp),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => probe(inp.value) }, 'Continuer')),
+        h('p', { class: 'note' }, 'Pas encore de compte ? ', h('a', { href: 'https://codeberg.org/user/sign_up', target: '_blank', rel: 'noopener noreferrer' }, 'Créez-en un sur Codeberg ↗'), '. ', back)];
+    }
+    const p = other.probe;
+    const tok = h('input', { type: 'password', autocomplete: 'off', spellcheck: false, 'aria-label': 'Jeton', onkeydown: ev => { if (ev.key === 'Enter') tokenLogin(tok.value); } });
+    return [stepper(1),
+      h('p', null, '1. Sur ', h('strong', null, p.name), ', créez un jeton d\'accès pour topo :'),
+      h('p', { class: 'pubacts' }, h('a', { class: 'btn primary', href: p.token_url, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir la page des jetons ↗')),
+      h('p', { class: 'note' }, p.token_help),
+      h('p', null, '2. Copiez le jeton affiché et collez-le ici :'),
+      h('label', { class: 'dlgfield' }, 'Jeton', tok),
+      h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => tokenLogin(tok.value) }, 'Connecter')),
+      p.pages ? null : h('p', { class: 'note' }, p.name + ' ne publie pas de site web : topo y sauvegardera les données du topo.'),
+      h('p', { class: 'note' }, 'Le jeton reste sur cette machine. ', back)];
   }
   function expired() {
-    return [h('p', null, 'La connexion de topo à votre compte GitHub ', h('strong', null, (info.github.account || {}).login), ' n\'est plus valable (accès retiré sur GitHub ou expiré).'),
+    return [h('p', null, 'La connexion de topo à votre compte ' + FN() + ' ', h('strong', null, acc().login), ' n\'est plus valable (accès retiré ou expiré).'),
       h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Se reconnecter'))];
   }
-  function siteURL() {
-    if (info.pages_url) return info.pages_url;
-    const login = ((info.github || {}).account || {}).login || '';
-    return 'https://' + login.toLowerCase() + '.github.io/' + repoSlug(info.title) + '/';
-  }
+  const siteURL = () => info.pages_url || info.pages_preview || '';
   function pdfBox() {
     const box = h('input', { type: 'checkbox', checked: pdfOn && !!info.typst, disabled: !info.typst, onchange: () => { pdfOn = box.checked; } });
     return [h('label', { class: 'pubcheck' }, box, ' Proposer aussi le PDF du topo en téléchargement'),
       info.typst ? null : h('p', { class: 'note' }, 'typst est introuvable sur cette machine : le PDF ne peut pas être joint.')];
   }
   function ready() {
-    const first = !info.site_on_github;
     const errs = info.topo_errors || [];
     const kids = [];
+    if (info.pages === false) { // hébergeur sans site : sauvegarde des données seulement
+      const n = info.pending;
+      kids.push(h('p', null, 'Les données du topo (secteurs, photos, textes) sont sauvegardées sur ', h('strong', null, FN()), ', dans un dépôt privé.'),
+        h('p', { class: n ? '' : 'pubok' }, n > 0 ? n + (n > 1 ? ' modifications ne sont pas encore sauvegardées.' : ' modification n\'est pas encore sauvegardée.') : n < 0 ? 'Pas encore sauvegardé.' : '✓ Tout est sauvegardé.'),
+        h('p', { class: 'note' }, FN() + ' ne publie pas de site web.'),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary big', onclick: publish }, 'Sauvegarder')), options());
+      return kids;
+    }
+    const first = !info.site_on_github;
     if (first) {
       kids.push(stepper(2),
         h('p', null, 'Votre topo sera en ligne à l\'adresse ', h('strong', null, siteURL()), ', visible par tous.'),
@@ -186,11 +232,16 @@ async function publishDialog() {
       h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' ' + s + ' s. ', pdfOn ? 'Le PDF peut prendre quelques minutes. ' : '', 'Vous pouvez fermer cette fenêtre et continuer à travailler : la publication se poursuit.')];
   }
   function success(j) {
+    if (j.no_site) {
+      return [h('p', { class: 'pubbig' }, '✓ Données sauvegardées'),
+        h('p', null, 'Dans le dépôt privé ', h('strong', null, j.data_repo || ''), ' sur ' + FN() + '.'),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: () => { justDone = false; paint(); } }, 'OK'))];
+    }
     const url = j.pages_url || siteURL();
     const r = j.result || {};
     return [h('p', { class: 'pubbig' }, j.live ? '✓ C\'est en ligne !' : '✓ Publié !'),
       h('p', null, h('a', { class: 'btn primary', href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Voir le site ↗'), ' ', h('code', null, url)),
-      j.live ? null : h('p', { class: 'note' }, 'GitHub met le site à jour : la nouvelle version est visible d\'ici une à deux minutes.'),
+      j.live ? null : h('p', { class: 'note' }, FN() + ' met le site à jour : la nouvelle version est visible d\'ici une à deux minutes.'),
       h('p', { class: 'note' }, 'Vos données sont sauvegardées' + (j.data_repo ? ' dans le dépôt privé ' + j.data_repo : '') + '.' + (j.data && j.data.pulled ? ' ' + j.data.pulled + (j.data.pulled > 1 ? ' modifications faites ailleurs ont été récupérées.' : ' modification faite ailleurs a été récupérée.') : '')),
       ...(r.warnings || []).map(w => h('p', { class: 'note' }, '⚠ ' + w)),
       h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: () => { justDone = false; paint(); } }, 'OK'))];
@@ -198,13 +249,13 @@ async function publishDialog() {
   function failure(j) {
     const again = h('button', { class: 'btn primary', onclick: publish }, 'Réessayer');
     const what = {
-      connect: [h('p', null, 'GitHub a refusé l\'accès : la connexion de topo à votre compte n\'est plus valable.'), h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Se reconnecter'))],
+      connect: [h('p', null, FN() + ' a refusé l\'accès : la connexion de topo à votre compte n\'est plus valable.'), h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Se reconnecter'))],
       git: needGit(),
       typst: [h('p', null, 'Le PDF ne peut pas être construit sur cette machine (typst est introuvable).'), h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => { pdfOn = false; publish(); } }, 'Publier sans le PDF'))],
       topo: [h('p', null, 'Le topo a des erreurs à corriger avant d\'être publié :'), h('p', { class: 'puberr' }, j.error), h('p', { class: 'note' }, 'Corrigez-les dans l\'éditeur, puis publiez à nouveau.')],
       conflict: [h('p', null, 'Quelqu\'un d\'autre a modifié les mêmes fichiers que vous, ailleurs : topo n\'a rien mélangé et rien n\'a été perdu.'),
         h('p', { class: 'note' }, 'Ouvrez l\'Historique pour voir les deux versions, ou demandez à la personne de ne pas modifier les mêmes secteurs en même temps. Le site n\'a pas été publié.')],
-      network: [h('p', null, 'GitHub ne répond pas : vérifiez la connexion à Internet de cette machine.'), h('p', { class: 'pubacts' }, again)],
+      network: [h('p', null, FN() + ' ne répond pas : vérifiez la connexion à Internet de cette machine.'), h('p', { class: 'pubacts' }, again)],
     }[j.fix] || [h('p', null, 'La publication n\'a pas abouti :'), h('p', { class: 'puberr' }, j.error), h('p', { class: 'pubacts' }, again)];
     return [h('p', null, h('strong', { class: 'puberr' }, 'Pas publié.')), ...what,
       h('p', { class: 'note' }, h('button', { class: 'linkbtn', onclick: () => { info.job = null; paint(); } }, 'Retour'))];
@@ -212,16 +263,17 @@ async function publishDialog() {
   function options() {
     const d = info.data || {};
     const acct = (info.github || {}).account || {};
-    const cfgRepo = (() => { const m = /github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/i.exec(info.config ? info.config.git : ''); return m ? m[1] + '/' + m[2] : ''; })();
-    const link = r => h('a', { href: 'https://github.com/' + r, target: '_blank', rel: 'noopener noreferrer' }, r + ' ↗');
+    const web = acct.kind === 'forgejo' ? (acct.url || '') : 'https://github.com'; // pages des dépôts
+    const cfgRepo = (() => { const m = /\/([^/]+)\/([^/]+?)(?:\.git)?$/.exec(info.site_on_github && info.config ? info.config.git : ''); return m ? m[1] + '/' + m[2] : ''; })();
+    const link = r => h('a', { href: web + '/' + r, target: '_blank', rel: 'noopener noreferrer' }, r + ' ↗');
     const kids = [h('summary', null, 'Options')];
-    kids.push(h('p', null, 'Compte GitHub : ', h('strong', null, acct.login || '?'), ' ',
-      h('button', { class: 'btn small', onclick: async () => { if (await dialog({ title: 'Se déconnecter de GitHub ?', confirm: 'Se déconnecter', body: [h('p', null, 'Le compte est oublié sur cette machine. Le site et les données déjà publiés restent en ligne.')] })) { const r = await post('/api/github/logout'); if (r) info.github = r; paint(); } } }, 'Se déconnecter')));
+    kids.push(h('p', null, 'Compte ' + FN() + ' : ', h('strong', null, acct.login || '?'), ' ',
+      h('button', { class: 'btn small', onclick: async () => { if (await dialog({ title: 'Se déconnecter de ' + FN() + ' ?', confirm: 'Se déconnecter', body: [h('p', null, 'Le compte est oublié sur cette machine. Le site et les données déjà publiés restent en ligne.')] })) { const r = await post('/api/github/logout'); if (r) info.github = r; paint(); } } }, 'Se déconnecter')));
     if (d.repo) kids.push(h('p', null, 'Données (privé) : ', link(d.repo)));
     else if (d.remote) kids.push(h('p', null, 'Données : ', h('code', null, d.remote)));
     if (cfgRepo) kids.push(h('p', null, 'Site (public) : ', link(cfgRepo)));
     else if (info.config) kids.push(h('p', null, 'Site : ', h('code', null, info.config.git)));
-    if (cfgRepo && d.repo) {
+    if (cfgRepo && d.repo && acct.kind === 'github') {
       const box = h('input', { type: 'checkbox', checked: !!info.auto, onchange: () => setAuto(box, cfgRepo) });
       kids.push(h('label', { class: 'pubcheck' }, box, ' Publication automatique à plusieurs'),
         h('p', { class: 'note' }, 'Chaque fois que quelqu\'un sauvegarde les données de ce topo, GitHub remet le site à jour tout seul, même si cette machine est éteinte.'));
@@ -249,10 +301,6 @@ async function publishDialog() {
   }
 }
 
-// nom de dépôt proposé d'après un titre (« Topo du Beaunois » -> topo-du-beaunois), comme repoBase côté serveur
-const repoSlug = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae').toLowerCase()
-  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/, '') || 'topo';
-
 // Pastille du bouton « Publier » : modifications pas encore publiées (topo serve, application de bureau).
 let pubBadgeTimer = 0;
 async function pubBadgeRefresh() {
@@ -262,11 +310,11 @@ async function pubBadgeRefresh() {
   let info;
   try { info = await api('/api/publish'); } catch (e) { info = null; }
   if (info && !info.hosted && info.github && info.github.available) {
-    const n = info.site_on_github ? info.pending : 0;
+    const n = info.site_on_github || info.pages === false ? info.pending : 0; // (hébergeur sans site : données seulement)
     const running = info.job && info.job.state === 'running';
     btn.classList.toggle('haspending', n > 0 || running);
     btn.dataset.pending = running ? '…' : n > 0 ? (n > 99 ? '99+' : String(n)) : '';
-    btn.title = running ? 'Publication en cours' : n > 0 ? n + (n > 1 ? ' modifications pas encore publiées' : ' modification pas encore publiée') + ' : publier' : 'Publier le site et sauvegarder les données sur GitHub';
+    btn.title = running ? 'Publication en cours' : n > 0 ? n + (n > 1 ? ' modifications pas encore publiées' : ' modification pas encore publiée') + ' : publier' : 'Publier le site et sauvegarder les données';
   }
   pubBadgeTimer = setTimeout(pubBadgeRefresh, document.hidden ? 300000 : 60000);
 }
