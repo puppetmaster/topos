@@ -23,6 +23,8 @@ import (
 // contient un ou plusieurs sites d'escalade (Sites, jamais vide pour un topo
 // valide) ; un site contient des secteurs, un secteur des voies.
 type Topo struct {
+	// Format : version du format des fichiers (voir FormatVersion) ; 0 (absent) = 1.
+	Format   int    `yaml:"format,omitempty"`
 	Title    string `yaml:"title"`
 	Subtitle string `yaml:"subtitle,omitempty"`
 	Date     string `yaml:"date,omitempty"`

@@ -229,6 +229,14 @@ func (c *Client) GetRepo(ctx context.Context, token, owner, name string) (Repo, 
 	return r, err
 }
 
+// ListRepos : dépôts du compte du jeton (les siens, ceux de ses organisations et ceux où il
+// collabore), les plus récemment modifiés d'abord ; 100 au plus.
+func (c *Client) ListRepos(ctx context.Context, token string) ([]Repo, error) {
+	var rs []Repo
+	err := c.call(ctx, token, "GET", "/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member", nil, &rs)
+	return rs, err
+}
+
 // CreateRepo crée un dépôt : celui du compte connecté (org vide), ou d'une organisation
 // dont le compte est membre.
 func (c *Client) CreateRepo(ctx context.Context, token, org, name, description string, private bool) (Repo, error) {
@@ -265,6 +273,25 @@ func (c *Client) EnablePages(ctx context.Context, token, owner, name, branch str
 		}
 	}
 	return p.HTMLURL, err
+}
+
+// PagesBuild : dernière construction du site par GitHub Pages.
+type PagesBuild struct {
+	Status string `json:"status"` // queued | building | built | errored
+	Commit string `json:"commit"` // commit construit (hash complet)
+	Error  struct {
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+// LatestPagesBuild : où en est la mise en ligne du site (ErrNotFound : aucune encore).
+func (c *Client) LatestPagesBuild(ctx context.Context, token, owner, name string) (PagesBuild, error) {
+	var b PagesBuild
+	if !ValidRepoName(owner) || !ValidRepoName(name) {
+		return b, errors.New("nom de dépôt invalide")
+	}
+	err := c.call(ctx, token, "GET", "/repos/"+owner+"/"+name+"/pages/builds/latest", nil, &b)
+	return b, err
 }
 
 var repoNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}$`)

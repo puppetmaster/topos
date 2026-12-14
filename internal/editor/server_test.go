@@ -14,6 +14,12 @@ import (
 
 func newTestServer(t *testing.T) (*Server, string) {
 	t.Helper()
+	return newTestServerOpts(t, Options{})
+}
+
+// newTestServerOpts : newTestServer avec des options (Dir est imposé).
+func newTestServerOpts(t *testing.T, o Options) (*Server, string) {
+	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // compte GitHub : jamais celui de la machine
 	dir := t.TempDir()
@@ -28,7 +34,8 @@ func newTestServer(t *testing.T) (*Server, string) {
 	must(os.WriteFile(filepath.Join(dir, "sectors", "01-a.yaml"), []byte("name: A\nroutes:\n  - num: \"1\"\n    name: V\n"), 0o644))
 	must(os.WriteFile(filepath.Join(dir, "secret.jpg.txt"), []byte("x"), 0o644))
 	must(os.WriteFile(filepath.Join(filepath.Dir(dir), "outside.jpg"), []byte("x"), 0o644))
-	s, err := New(Options{Dir: dir})
+	o.Dir = dir
+	s, err := New(o)
 	must(err)
 	s.setAllowedHosts("127.0.0.1:8080")
 	s.setPreviewHosts("127.0.0.1:8081")

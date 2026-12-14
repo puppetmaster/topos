@@ -10,6 +10,25 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Éditeur : menu **Mes topos** dans l'en-tête, dans tous les modes, pour passer d'un dossier ou d'un espace à
+  l'autre : dossiers récents (partagés entre l'application et `topo serve`), ouvrir un dossier, ouvrir depuis GitHub ou
+  Codeberg, nouveau topo (dossier à part, ou dans la bibliothèque ouverte), nouvelle bibliothèque ; `topo serve` change de dossier sans redémarrer (sur la machine seulement pour un
+  chemin tapé) ; service hébergé : les espaces du compte.
+- Service hébergé : **créer un espace depuis un dépôt** (page Administration) : copie https d'un hôte public, jeton
+  facultatif jamais gardé, contenu vérifié puis chargé dans l'espace.
+- Publier sur **Codeberg** : le site est envoyé directement à git-pages (le nouveau serveur de Codeberg Pages, seul
+  ouvert aux comptes récents), en plus de la branche `pages` ; aucun webhook ni réglage à faire sur Codeberg.
+- **Ouvrir un topo depuis GitHub ou Codeberg** : `topo clone <compte/dépôt | adresse> [dossier]`, et « Ouvrir
+  depuis GitHub ou Codeberg… » dans l'application de bureau (accueil, menu Fichier) : copie du dépôt des données avec
+  le compte connecté (dépôts privés compris), vérifiée (topo ou bibliothèque), puis ouverte ; « Publier » y continue
+  sur les mêmes dépôts.
+- Assistant « Publier », Options : **« Utiliser un dépôt existant… »** pour les données et pour le site (liste des
+  dépôts du compte, GitHub ou Forgejo). Des données déjà présentes dans le dépôt sont réunies avec celles du dossier
+  si elles ne se contredisent pas ; sinon rien ne change et l'assistant propose un autre dépôt.
+- **Version du format des fichiers** : clé `format:` à la racine de `topo.yaml` et de `library.yaml` (absente : 1).
+  Un topo d'un format plus récent est refusé avec un message clair (« mettez topo à jour ») au lieu d'une erreur sur
+  une clé inconnue ; les fichiers créés par topo portent `format: 1` ; `topo version` affiche le format lu.
+  Référence complète du modèle de données, clé par clé : `docs/format.md`.
 - Application **Android** (`android/`, téléphones et tablettes arm64, Android 11 ou plus) : l'éditeur et Typst
   embarqués dans un APK, sans Termux. Le dossier des topos est choisi dans la mémoire du téléphone (un dossier vide
   devient une bibliothèque) ; photos par le sélecteur d'Android, PDF enregistrés dans Téléchargements. APK construit
@@ -26,13 +45,20 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   utilisées dans le secteur).
 - Application Android : **Retour** ferme d'abord ce qui est ouvert (menu, boîte, panneau, outil, sélection, plein
   écran) avant de quitter la page.
-- Éditeur : menu « Envoyer sur GitHub… ». Connexion à un compte GitHub par code (sans clé SSH ni jeton à copier) ;
-  données du dossier ouvert rangées dans un dépôt privé (« Envoyer les données » : version, récupération des
-  modifications faites ailleurs avec fusion, envoi) ; site publié dans un dépôt public créé au besoin, GitHub Pages
-  activé par topo. Case « Publier automatiquement à chaque envoi des données » : workflow GitHub Actions écrit dans le
-  dépôt des données, clé de déploiement limitée au dépôt du site, sans jeton personnel.
+- Éditeur : bouton **Publier** sur GitHub, un assistant guidé de bout en bout. Connexion au compte une fois, par code
+  (sans clé SSH ni jeton à copier) ; ensuite un seul bouton sauvegarde les données dans un dépôt privé (modifications
+  faites ailleurs récupérées et fusionnées) et met le site en ligne sur GitHub Pages, dépôts créés et nommés par topo,
+  jusqu'à « C'est en ligne ! ». Chaque échec propose son remède (se reconnecter, installer git, publier sans le PDF,
+  erreurs du topo listées avant de publier, connexion à Internet, conflit). Pastille sur le bouton : modifications
+  pas encore publiées. Option « Publication automatique à plusieurs » : workflow GitHub Actions écrit dans le dépôt
+  des données, clé de déploiement limitée au dépôt du site, sans jeton personnel.
+- Éditeur : **Publier** aussi sur **Codeberg** (données dans un dépôt privé, site sur Codeberg Pages) et sur toute
+  instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Site web, section **Accès** (parking, pied de la falaise, position du site) : une ligne compacte par point
+  (coordonnées copiées d'un toucher, bouton « Itinéraire », menu ⋯ pour les autres cartes), section repliable,
+  fermée sur téléphone.
 - Mémoire des images adaptée à la machine : budget au quart de la mémoire disponible, redimensionnement en flux
   (identique au bit près, 2 à 3 fois moins de mémoire), mémoire rendue au système après les calculs. Un téléphone
   ouvre les plus gros secteurs sans que Termux soit tué. `TOPO_IMG_WORKERS` et `TOPO_IMG_BUDGET_MB` forcent les valeurs.

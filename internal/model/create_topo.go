@@ -1,0 +1,99 @@
+package model
+
+import (
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/puppetmaster/topos/internal/safefs"
+)
+
+// CreateTopo crée un topo autonome dans dir (dossier vide ou absent) : topo.yaml,
+// introduction, un site et son premier secteur (squelette de `topo init`). title vide : le
+// nom du dossier. example : secteur avec une photo et une voie d'exemple à remplacer (`topo
+// init`) ; sinon un secteur vide, valide tel quel (éditeur). Renvoie l'identifiant du site.
+func CreateTopo(dir, title string, example bool) (string, error) {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	for _, n := range []string{"topo.yaml", LibraryFile, SitesDir, "sectors"} {
+		if _, err := os.Lstat(filepath.Join(dir, n)); err == nil {
+			if n == LibraryFile {
+				return "", fmt.Errorf("%s est une bibliothèque : créez-y le topo depuis l'onglet Topos (ou `topo new-topo`)", dir)
+			}
+			return "", fmt.Errorf("%s contient déjà %s : topo non créé", dir, n)
+		}
+	}
+	title = strings.TrimSpace(title)
+	if title == "" {
+		title = titleCase(strings.ReplaceAll(filepath.Base(dir), "-", " "))
+	}
+	if strings.ContainsAny(title, "\n\r") || len([]rune(title)) > MaxTitle {
+		return "", fmt.Errorf("titre invalide (une ligne, %d caractères au plus)", MaxTitle)
+	}
+	slug := Slugify(title)
+	if !ValidSlug(slug) || ReservedSiteSlug(slug) {
+		slug = "site"
+	}
+	q, err := yaml.Marshal(title)
+	if err != nil {
+		return "", err
+	}
+	t := strings.TrimSpace(string(q))
+	site := path.Join(SitesDir, slug)
+	files := map[string]string{
+		"topo.yaml": FormatLine() + fmt.Sprintf(`title: %s
+subtitle: Falaise
+date: %s
+lang: fr
+grading: french        # french | uiaa | yds | font
+theme: default
+# cover: images/cover.jpg
+authors:
+  - { role: Auteur, names: [Votre nom] }
+license: CC BY-NC-SA 4.0
+intro: intro.md
+pdf: { paper: a4, orientation: landscape }
+# sites: [%s]          # ordre des sites (sinon : ordre alphabétique des dossiers de sites/)
+`, t, time.Now().Format("2006-01"), slug),
+		"intro.md": "Présentation du topo : accès, conseils.\n",
+		path.Join(site, SiteFile): fmt.Sprintf(`name: %s
+description: |
+  Présentation du site (Markdown).
+approach: Accès depuis le parking
+# location: { lat: 45.0, lon: 5.0 }
+# panorama: { image: images/panorama.jpg, caption: Vue d'ensemble }
+`, t),
+		path.Join(site, "sectors/01-premier-secteur.yaml"): SectorTemplate("Premier secteur", example),
+		path.Join(site, "images/.gitkeep"):                 "",
+	}
+	root, err := safefs.OpenDir(dir)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = root.Close() }() // rien en attente d'écriture
+	for name, content := range files {
+		// écriture atomique qui ne suit aucun lien symbolique du dossier
+		if err := safefs.WriteFile(root, name, []byte(content), 0o644); err != nil {
+			return "", err
+		}
+	}
+	return slug, nil
+}
+
+// titleCase met une majuscule à chaque mot.
+func titleCase(s string) string {
+	words := strings.Fields(s)
+	for i, w := range words {
+		r := []rune(w)
+		r[0] = []rune(strings.ToUpper(string(r[0])))[0]
+		words[i] = string(r)
+	}
+	return strings.Join(words, " ")
+}

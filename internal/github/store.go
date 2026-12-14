@@ -13,6 +13,10 @@ import (
 
 // Account : compte connecté (rangé sur la machine, jamais envoyé au navigateur).
 type Account struct {
+	// Forge : hébergeur du compte (vide ou « github » : GitHub ; « forgejo » : Forgejo,
+	// Gitea, Codeberg, voir internal/forge) ; URL : adresse de l'instance (forgejo).
+	Forge string `json:"forge,omitempty"`
+	URL   string `json:"url,omitempty"`
 	Login string `json:"login"`
 	Name  string `json:"name,omitempty"`
 	Token string `json:"token"`
