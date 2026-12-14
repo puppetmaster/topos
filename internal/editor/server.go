@@ -96,6 +96,11 @@ type Options struct {
 	// (TOPO_GITHUB_CLIENT_ID ou GitHubClientID, compte rangé dans le dossier de
 	// configuration), jamais en mode hébergé.
 	GitHub *GitHubOptions
+	// Switcher : menu « Mes topos » (switch.go) ; nil : pas de menu.
+	Switcher Switcher
+	// Token : jeton d'accès imposé (topo serve qui change de dossier : la page garde son
+	// accès) ; vide : tiré au hasard quand il en faut un.
+	Token string
 }
 
 // Server est le serveur d'édition d'un espace de travail : une bibliothèque de
@@ -325,7 +330,10 @@ func Serve(ctx context.Context, opts Options) error {
 	s.setAllowedHosts(ln.Addr().String(), opts.AllowedHosts...)
 	s.setPreviewHosts(pln.Addr().String(), opts.AllowedHosts...)
 	if !isLoopback(ln.Addr().String()) || opts.RequireToken {
-		if s.token, err = newToken(); err != nil {
+		if s.token = opts.Token; s.token == "" {
+			s.token, err = newToken()
+		}
+		if err != nil {
 			_ = ln.Close()
 			_ = pln.Close()
 			return err
@@ -550,12 +558,22 @@ func (s *Server) Handler() http.Handler {
 	// compte GitHub (github_api.go) : application de bureau et topo serve seulement
 	if s.gh.cfg != nil {
 		mux.HandleFunc("GET /api/github", s.handleGitHubGet)
+		mux.HandleFunc("GET /api/github/check", s.handleGitHubCheck)
+		mux.HandleFunc("POST /api/forge/probe", jsonOnly(s.handleForgeProbe))
+		mux.HandleFunc("POST /api/forge/token", jsonOnly(s.handleForgeToken))
 		mux.HandleFunc("POST /api/github/login", jsonOnly(s.handleGitHubLogin))
 		mux.HandleFunc("POST /api/github/login/cancel", jsonOnly(s.handleGitHubCancel))
 		mux.HandleFunc("POST /api/github/logout", jsonOnly(s.handleGitHubLogout))
+		mux.HandleFunc("GET /api/forge/repos", s.handleForgeRepos)
 		mux.HandleFunc("GET /api/github/data", s.handleDataGet)
 		mux.HandleFunc("POST /api/github/data/connect", jsonOnly(s.handleDataConnect))
 		mux.HandleFunc("POST /api/github/data/sync", jsonOnly(s.handleDataSync))
+	}
+	if s.opts.Switcher != nil {
+		mux.HandleFunc("GET /api/switch", s.handleSwitchGet)
+		for _, a := range []string{"open", "clone", "new", "forget"} {
+			mux.HandleFunc("POST /api/switch/"+a, jsonOnly(s.handleSwitchAct(a)))
+		}
 	}
 	// historique Git de l'espace de travail (history_api.go)
 	mux.HandleFunc("GET /api/history/status", s.handleHistoryStatus)
@@ -586,6 +604,8 @@ func (s *Server) Handler() http.Handler {
 		if s.gh.cfg != nil {
 			mux.HandleFunc("POST "+p+"/publish/github", jsonOnly(s.shared(sc((*scope).handlePublishGitHub))))
 			mux.HandleFunc("POST "+p+"/publish/auto", jsonOnly(s.shared(sc((*scope).handlePublishAuto))))
+			mux.HandleFunc("POST "+p+"/publish/all", jsonOnly(s.shared(sc((*scope).handlePublishAll))))
+			mux.HandleFunc("POST "+p+"/publish/site", jsonOnly(s.shared(sc((*scope).handlePublishSite))))
 		}
 		mux.HandleFunc("POST "+p+"/topo", jsonOnly(s.shared(sc((*scope).handleTopoSave))))
 		mux.HandleFunc("GET "+p+"/topo/intro", sc((*scope).handleIntroGet))

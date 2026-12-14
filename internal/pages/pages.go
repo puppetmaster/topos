@@ -57,6 +57,9 @@ type Options struct {
 	// Env : variables ajoutées à chaque commande git (accès au dépôt donné par
 	// github.GitEnv quand un compte GitHub est connecté).
 	Env []string
+	// Extra : fichiers ajoutés à la racine du site publié (nom simple, sans dossier ni
+	// point initial) ; sert à reconnaître la version en ligne (internal/editor).
+	Extra map[string][]byte
 }
 
 // Result : ce qui a été publié.
@@ -112,6 +115,14 @@ func Publish(ctx context.Context, siteDir string, o Options) (Result, error) {
 	}
 	if err := os.WriteFile(filepath.Join(tmp, ".nojekyll"), nil, 0o644); err != nil {
 		return res, err
+	}
+	for name, b := range o.Extra {
+		if name == "" || strings.ContainsAny(name, "/\\") || strings.HasPrefix(name, ".") || name != filepath.Base(name) {
+			return res, fmt.Errorf("fichier ajouté au site : nom %q refusé", name)
+		}
+		if err := os.WriteFile(filepath.Join(tmp, name), b, 0o644); err != nil {
+			return res, err
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, o.Timeout)

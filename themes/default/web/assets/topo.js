@@ -552,6 +552,27 @@
     });
   });
 
+  /* ---------- accès : section fermée sur petit écran, menus ⋯ fermés par un clic ailleurs ou Échap ---------- */
+  if (window.matchMedia && matchMedia('(max-width: 40rem)').matches) {
+    $$('[data-access]').forEach(function (d) { d.open = false; });
+  }
+  window.addEventListener('beforeprint', function () { $$('[data-access]').forEach(function (d) { d.open = true; }); });
+  var pops = $$('[data-pop]');
+  if (pops.length) {
+    pops.forEach(function (p) {
+      p.addEventListener('toggle', function () {
+        if (p.open) pops.forEach(function (o) { if (o !== p) o.open = false; });
+      });
+    });
+    document.addEventListener('click', function (e) {
+      pops.forEach(function (p) { if (p.open && !p.contains(e.target)) p.open = false; });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      pops.forEach(function (p) { if (p.open) { p.open = false; p.querySelector('summary').focus(); } });
+    });
+  }
+
   /* ---------- lecture hors ligne : service worker du site (publié à côté du manifeste) ---------- */
   var manifest = $('link[rel="manifest"]');
   var note = $('[data-offline]');

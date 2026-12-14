@@ -58,6 +58,15 @@ topo serve ma-biblio/topos/cote-d-or      # la bibliothèque s'ouvre directement
 topo serve mon-topo                       # topo autonome : même interface, un seul topo
 topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi les PDF (/<topo>/topo.pdf sur le port des pages web, typst requis)
 ```
+- **Mes topos** (menu à gauche de l'en-tête, au nom du dossier ouvert) : passer à un autre topo ou à une autre
+  bibliothèque sans quitter l'éditeur, dans tous les modes. Avec `topo serve` et l'application de bureau : les
+  **dossiers récents** (partagés entre les deux, `~/.config/topo/recent.json`), « Ouvrir un dossier… », « Ouvrir
+  depuis GitHub ou Codeberg… » (copie du dépôt, voir plus bas), « Nouveau topo… » (topo autonome dans un dossier à
+  part : un site et un secteur vide, prêts à remplir) et « Nouvelle bibliothèque… » ; une bibliothèque ouverte propose
+  aussi « Nouveau topo dans … » (le formulaire de l'onglet Topos, partout, service hébergé compris) ; `topo serve` change
+  de dossier sans redémarrer (même adresse, même jeton : la page garde son accès). Ouvrir un chemin, créer ou copier
+  n'est permis que si `topo serve` écoute sur cette machine (`127.0.0.1`, par défaut) : ouvert sur le réseau, il ne
+  propose que les dossiers récents. Dans le service hébergé : les espaces du compte, et « Tous mes espaces ».
 - **Deux ports, deux origines** : l'éditeur et son API d'écriture sont sur le port de `--addr` (8080), les pages web
   sur le port suivant (8081, ou un port libre si celui-ci est pris ; les deux adresses sont affichées au démarrage).
   Le JavaScript d'un thème tourne sur l'origine des pages web et ne peut donc pas appeler l'éditeur.
@@ -75,7 +84,7 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   navigation ; état d'enregistrement (« Enregistré » / « Enregistrement… » / « Non enregistré : raison »), Annuler /
   Rétablir (icônes, infobulle) ; **Historique** ; bouton à bascule **PDF** (aperçu PDF à côté de la page : pages
   Secteur, Site, Informations, Apparence ; `P` ; pas sur téléphone, où il reste dans le menu) accolé à **Aperçu ▾** ;
-  **Publier** (pages d'un topo : données et site sur GitHub, voir « Envoyer sur GitHub »). Le menu **Aperçu ▾** contient : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
+  **Publier** (pages d'un topo : données et site sur GitHub, voir « Publier sur GitHub depuis l'éditeur »). Le menu **Aperçu ▾** contient : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
   plusieurs topos utilisent le site. Enfin « ? » (aide : 8 lignes essentielles, « Tous les raccourcis » replié). **Il n'y a
   plus de bouton Enregistrer** : voir « Enregistrement automatique ». Sur un secteur, le sélecteur de secteur est dans le fil
   d'Ariane (avec la page du site et les autres sites).
@@ -452,6 +461,8 @@ simplement indisponible. Les versions restent locales : les envoyer (`git push`)
 
 ## Format
 
+Référence complète, clé par clé, et version du format (`format:`) : [docs/format.md](docs/format.md).
+
 Un topo contient **un ou plusieurs sites** d'escalade (au moins un). Un site (ex. Bouilland) contient plusieurs
 **secteurs** (ex. Dernier cri, Les enfants rois) ; un secteur contient des **voies**.
 
@@ -738,10 +749,11 @@ parking:  { lat: 47.09871, lon: 4.77632 }   # parking où l'on se gare
 foot:     { lat: 47.09934, lon: 4.77705 }   # point d'accès au pied de la falaise
 ```
 
-- Page web : avec `parking` ou `foot`, une section « Accès » (page du site ; accueil pour un topo à un seul site) liste
-  chaque point avec ses coordonnées (bouton « Copier ») et les liens « Itinéraire vers le parking / le pied de la falaise »
-  (OpenStreetMap), Google Maps, « Application de cartes » (lien `geo:` : le téléphone propose son appli de cartes) et
-  « Voir sur la carte ». Ce ne sont que des liens : aucune API ni clé, rien n'est chargé depuis ces services.
+- Page web : avec `parking` ou `foot`, une section « Accès » repliable (page du site ; accueil pour un topo à un seul
+  site), fermée sur téléphone et ouverte sur ordinateur. Une ligne par point : son nom, ses coordonnées (un toucher les
+  copie), un bouton « Itinéraire » (OpenStreetMap) et un menu ⋯ avec « Application de cartes » (lien `geo:` : le
+  téléphone propose son appli de cartes), Google Maps et « Voir sur la carte ». Ce ne sont que des liens : aucune API
+  ni clé, rien n'est chargé depuis ces services.
 - PDF : sur la page d'ouverture de chaque site (page des secteurs pour un topo à un seul site), un code QR de l'itinéraire
   OpenStreetMap vers le parking (à défaut le pied, à défaut `location`), avec les coordonnées du parking et du pied. Rien
   sans coordonnées. Le QR est dessiné en vectoriel par `internal/qr` (petit encodeur sans dépendance).
@@ -828,32 +840,80 @@ contenu) ; compression gzip/brotli pour HTML, CSS, JS, JSON ; HTTPS. GitHub Page
 (aucun réglage possible) : acceptable, le service worker recharge ce qu'il précharge sans passer par ce cache. Détails
 et limites : `DESIGN.md`, section « Hébergement ».
 
-## Envoyer sur GitHub depuis l'éditeur
+## Publier sur GitHub depuis l'éditeur
 
-Bouton **Publier** de l'en-tête (éditeur et application de bureau). Trois parties :
+Bouton **Publier** de l'en-tête (éditeur et application de bureau) : un assistant qui mène toujours à une seule
+action, sans nom à choisir ni réglage à comprendre.
 
-**1. Compte GitHub.** « Se connecter à GitHub » affiche un code de 8 caractères ; « Copier le code et ouvrir GitHub »
-ouvre `github.com/login/device` : coller le code, valider l'accès. Une fois par machine, sans clé SSH ni jeton à
-copier. Le compte est rangé sur la machine, lisible par l'utilisateur seul (`~/.config/topo/github.json` sous Linux,
+- **git absent** : la fenêtre dit comment l'installer (lien de téléchargement sous Windows, commande sous macOS et
+  Linux), puis « C'est installé, continuer ».
+- **Étape 1, compte GitHub** (une fois par machine). « Se connecter à GitHub » affiche un code de 8 caractères ;
+  « Copier le code et ouvrir GitHub » ouvre `github.com/login/device` : coller le code, cliquer sur *Authorize*. La
+  fenêtre continue toute seule. Une connexion devenue invalide (accès retiré sur GitHub) est vue à l'ouverture de la
+  fenêtre : « Se reconnecter ».
+- **Étape 2, publication.** La fenêtre donne l'adresse du site (`https://<compte>.github.io/<titre>/`) ; un seul
+  bouton, **Publier** (case « Proposer aussi le PDF »). En un geste :
+  1. le dossier ouvert (bibliothèque ou topo autonome, avec ses photos) est relié au besoin à un dépôt **privé**
+     `<nom>-donnees`, et le topo à un dépôt **public** `<titre>` (GitHub Pages l'exige pour un compte gratuit ; il ne
+     contient que le site, jamais les fichiers de travail). Les dépôts sont créés par topo ; si un nom est pris, un
+     nom libre est choisi (`-2`, `-3`…), jamais un dépôt existant ;
+  2. les données sont sauvegardées : une version des modifications en cours, les modifications faites ailleurs
+     (autre machine, autre membre de l'équipe) récupérées et fusionnées, puis l'envoi ;
+  3. le site est construit à neuf (comme `topo build --site-pdf`), poussé sur la branche `gh-pages` du dépôt du
+     site, GitHub Pages activé ;
+  4. la fenêtre attend que GitHub Pages ait mis la nouvelle version en ligne, puis « C'est en ligne ! » avec le lien.
+
+  On peut fermer la fenêtre pendant la publication. Ensuite, la fenêtre dit si tout est publié ou combien de
+  modifications attendent, et le bouton **Publier** de l'en-tête porte une pastille avec ce nombre.
+- **Un échec dit quoi faire** : se reconnecter (accès refusé), installer git, publier sans le PDF (typst absent),
+  corriger les erreurs du topo (listées avant même de publier), vérifier la connexion à Internet, ou, si quelqu'un
+  a modifié les mêmes lignes ailleurs, ouvrir l'Historique : la fusion est alors annulée, rien n'est perdu ni publié.
+- **Options** (repliées) : le compte et « Se déconnecter », les liens des deux dépôts, la **publication automatique
+  à plusieurs** (plus bas), et **« Utiliser un dépôt existant… »** pour les données comme pour le site, au lieu des
+  dépôts que topo crée : une liste des dépôts du compte où il peut écrire (filtrable).
+  - *Site* : un dépôt **public** ; sa branche du site (`gh-pages`, `pages` sur Codeberg) est **remplacée** à chaque
+    publication, les autres branches ne sont pas touchées.
+  - *Données* : un dépôt privé de préférence (un dépôt public est signalé). S'il contient déjà des données de topo,
+    elles sont réunies avec celles du dossier à la publication suivante ; si elles se contredisent (mêmes fichiers,
+    contenus différents) ou si le dépôt a d'autres données sur une autre branche, rien ne change et l'assistant
+    propose d'en choisir un autre.
+
+**Ouvrir un topo depuis GitHub ou Codeberg** (une autre machine, un topo d'un ami) : dans l'application de bureau,
+« Ouvrir depuis GitHub ou Codeberg… » (accueil et menu Fichier) ; en ligne de commande :
+```sh
+topo clone moi/bouilland-donnees          # dépôt du compte connecté : copie dans ./bouilland
+topo clone https://codeberg.org/moi/t-donnees.git mon-topo
+topo serve bouilland
+```
+La copie passe par le compte connecté dans « Publier » (dépôts privés compris, sans réglage de git), ou par l'accès
+de git sur la machine pour un autre hébergeur. Le dépôt doit contenir un topo ou une bibliothèque (sinon la copie est
+retirée) et le dossier être absent ou vide. « Publier » y reprend les mêmes dépôts (données : `origin` ; site :
+`publish:` du topo) ; aucun jeton n'est écrit dans la copie.
+
+**Autres hébergeurs : Codeberg, Forgejo, Gitea.** À l'étape 1, « Codeberg, Forgejo ou Gitea » : l'adresse de
+l'hébergeur (`codeberg.org` par défaut, ou celle d'une instance), puis un **jeton d'accès** créé sur sa page des
+jetons (« Ouvrir la page des jetons » ; cocher `repository : Lecture et écriture` et `user : Lecture et écriture`, nécessaire pour créer les dépôts), collé dans la
+fenêtre. Ensuite, le même bouton **Publier** :
+- **Codeberg** : données dans un dépôt privé, site sur **Codeberg Pages** (adresse
+  `https://<compte>.codeberg.page/<titre>/`). topo pousse le site sur la branche `pages` de son dépôt, puis l'envoie
+  directement à git-pages, le serveur de Codeberg Pages (archive du site, avec le jeton du compte) : aucun webhook ni
+  réglage à faire sur Codeberg (l'ancien serveur, qui lisait la branche `pages`, est fermé aux comptes récents). Mise
+  en ligne vérifiée par un fichier témoin publié avec le site
+  (`topo-publication.txt`) ;
+- **autre instance Forgejo ou Gitea** : elles n'hébergent pas de sites ; le bouton **Sauvegarder** y range les
+  données (dépôt privé).
+
+La publication automatique à plusieurs n'existe que sur GitHub. Le code de chaque hébergeur est dans
+`internal/forge` (interface `Forge` : comptes, dépôts, accès de git, site) ; en ajouter un, c'est une
+implémentation de plus.
+
+Le compte est rangé sur la machine, lisible par l'utilisateur seul (`~/.config/topo/github.json` sous Linux,
 dossier de configuration du système ailleurs), et n'est jamais envoyé au navigateur ; git reçoit l'accès le temps
 d'une commande, par l'environnement (rien dans sa configuration ni dans l'adresse d'un dépôt). « Se déconnecter »
 oublie le compte ; on peut aussi retirer l'accès sur GitHub (*Settings › Applications › Authorized OAuth Apps*).
 Droits demandés : `repo` (dépôts) et `workflow` (publication automatique). Indisponible en mode hébergé. L'application OAuth de topo est fixée dans le code
-(`internal/editor.GitHubClientID`) ; `TOPO_GITHUB_CLIENT_ID` la remplace (essais, autre application).
-
-**2. Données** (le dossier ouvert : bibliothèque ou topo autonome, avec ses photos). « Relier ce dépôt » : nom proposé
-d'après le titre, `nom` pour votre compte ou `organisation/nom` ; le dépôt est créé **privé** s'il n'existe pas,
-l'historique Git est activé au besoin et le dépôt devient son `origin`. « **Envoyer les données** » crée une version
-des modifications en cours, récupère celles faites ailleurs (autre machine, autre membre de l'équipe) puis envoie.
-Des modifications indépendantes sont fusionnées ; si les mêmes lignes ont changé des deux côtés, la fusion est
-annulée et rien ne change (message « conflit »). L'éditeur suspend les écritures le temps de la fusion. Un dossier
-déjà relié à un autre dépôt (adresse SSH, autre hébergeur) s'envoie avec l'accès de git sur la machine.
-
-**3. Site web du topo.** Nom du dépôt du site (proposé : `<titre>-site`) et « Joindre le PDF ». « **Publier sur
-GitHub** » crée le dépôt s'il n'existe pas (**public** : GitHub Pages l'exige pour un compte gratuit ; il ne contient
-que le site, jamais les fichiers de travail), le règle dans `topo.yaml` (`publish:`), construit le site à neuf
-(comme `topo build --site-pdf`), le pousse sur la branche `gh-pages` et **active GitHub Pages**. La fenêtre donne
-l'adresse du site (`https://<compte>.github.io/<dépôt>/`). Ensuite, « Publier le site » republie dans le même dépôt.
+(`internal/editor.GitHubClientID`) ; `TOPO_GITHUB_CLIENT_ID` la remplace (essais, autre application). Un dossier
+déjà relié à un autre dépôt (adresse SSH, autre hébergeur) est sauvegardé avec l'accès de git sur la machine.
 
 La publication ajoute un commit à `gh-pages`, d'une identité neutre : la branche ne contient ensuite que le site,
 son historique est conservé (jamais de `push -f`) et ses fichiers que le site ne produit pas sont repris (`CNAME` :
@@ -861,8 +921,8 @@ domaine personnalisé). Garde-fous : le dépôt est d'abord lu (une branche exis
 publication), aucun fichier caché ni lien symbolique, fichiers de moins de 100 Mo, `.nojekyll` ajouté. L'adresse
 d'un dépôt n'apparaît jamais dans les messages d'erreur.
 
-**Publication automatique** (case « Publier automatiquement à chaque envoi des données », une fois le site publié et
-les données reliées, toutes deux sur GitHub) : à chaque envoi des données, GitHub Actions reconstruit le site et le
+**Publication automatique à plusieurs** (case des Options, une fois le site publié et les données reliées, toutes
+deux sur GitHub) : à chaque sauvegarde des données, GitHub Actions reconstruit le site et le
 publie, sans passer par la machine (utile à plusieurs : le site suit les données envoyées par chacun). topo crée une
 paire de clés SSH : la publique devient une clé de déploiement (écriture) du seul dépôt du site, la privée un secret
 d'Actions du dépôt des données (`TOPO_SITE_KEY_<TOPO>`, chiffré pour ce dépôt ; elle ne reste pas sur la machine). Il

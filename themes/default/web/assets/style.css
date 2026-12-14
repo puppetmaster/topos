@@ -390,21 +390,34 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .button.reset { border: 0; font: inherit; font-weight: 700; cursor: pointer; min-height: 2.75rem; }
 .row a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 
-/* accès : parking, pied de la falaise, position */
-.access { margin: 1.25rem 0; }
-.points { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
-.point { background: var(--surface); border-radius: 10px; padding: .75rem .9rem; box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
-.point p { margin: 0; }
-.point-head { display: flex; flex-wrap: wrap; gap: .4rem .7rem; align-items: center; }
-.coords { font-size: .95rem; user-select: all; }
-.copy { font: inherit; font-size: .85rem; padding: .3rem .8rem; border-radius: 99px; border: 2px solid var(--link); background: transparent; color: var(--link); cursor: pointer; min-height: 2.25rem; }
-.point-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem !important; }
-.point-links .button { font-size: .9rem; padding: .5rem .9rem; }
+/* accès : parking, pied de la falaise, position. Une ligne par point (nom et coordonnées, itinéraire,
+   menu ⋯ des autres cartes) ; section repliable, fermée par topo.js sur petit écran. */
+.access { margin: 2.5rem 0 1.25rem; }
+.access > summary { display: flex; align-items: center; gap: .6rem; cursor: pointer; list-style: none; margin-bottom: .75rem; }
+.access > summary::-webkit-details-marker { display: none; }
+.access > summary h2 { margin: 0; }
+.access > summary::after { content: ""; width: .55rem; height: .55rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); transition: transform .15s; }
+.access[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.points { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 10px; box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.point { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name go more" "coords go more"; align-items: center; gap: 0 .5rem; padding: .55rem .6rem .55rem .9rem; }
+.point + .point { border-top: 1px solid var(--border); }
+.point-name { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coords { grid-area: coords; justify-self: start; font: .85rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); background: none; border: 0; padding: .15rem 0; cursor: copy; user-select: all; text-align: left; }
+.coords:hover, .coords:focus-visible { color: var(--link); text-decoration: underline dotted; }
+.point-go { grid-area: go; font-size: .9rem; padding: .45rem .85rem; }
+.point-more { grid-area: more; position: relative; }
+.point-more > summary { list-style: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 99px; cursor: pointer; font-size: 1.3rem; line-height: 1; color: var(--fg); }
+.point-more > summary::-webkit-details-marker { display: none; }
+.point-more > summary:hover, .point-more[open] > summary { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.point-menu { position: absolute; right: 0; top: calc(100% + .25rem); z-index: 20; min-width: 13rem; padding: .35rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / .18); }
+.point-menu a { display: block; padding: .55rem .7rem; border-radius: 8px; color: var(--fg); text-decoration: none; }
+.point-menu a:hover, .point-menu a:focus-visible { background: color-mix(in srgb, var(--ocre) 14%, transparent); }
+@media print { .point-go, .point-more { display: none !important; } .access > summary::after { display: none; } }
 
 /* indication hors ligne (pied de page) */
 .offline { color: var(--muted); font-size: .85rem; margin: .25rem 0 0; }
 .offline.is-ready::before { content: "✓ "; color: var(--link); font-weight: 700; }
-@media print { .offline, .filters, .copy { display: none !important; } }
+@media print { .offline, .filters { display: none !important; } }
 
 /* Grande voie : étiquettes « L1 » sur la photo, tableau des longueurs dans la fiche.
    Un morceau survolé (ou sélectionné) au tableau ou sur la photo est surligné sur le tracé. */

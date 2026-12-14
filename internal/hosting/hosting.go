@@ -302,6 +302,7 @@ func (h *Host) space(slug string) (*space, error) {
 		Authorizer: authorizer{}, Logf: h.cfg.Logf, Identify: identify, Presence: sp.bus, Publisher: publisher{h},
 		Hosted: &editor.Hosted{EditorOrigin: h.origin(slug), PreviewOrigin: h.origin(slug + "--pages"),
 			Home: h.origin("") + "/", Members: h.origin(slug) + "/_membres"},
+		Switcher: switcher{h, slug},
 	})
 	if err != nil {
 		unmount()

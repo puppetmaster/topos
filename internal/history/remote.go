@@ -23,6 +23,22 @@ const netTimeout = 15 * time.Minute
 // été modifié (la fusion est annulée).
 var ErrConflict = errors.New("des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : rien n'a été fusionné")
 
+// ErrUnrelated : le dépôt distant a ses propres versions, sans lien avec celles de ce
+// dossier, et elles se contredisent ; rien n'a été modifié. Pour reprendre ce dépôt,
+// l'ouvrir dans un dossier vide (clone).
+var ErrUnrelated = errors.New("le dépôt contient déjà d'autres données que celles de ce dossier (mêmes fichiers, contenus différents) : rien n'a été fusionné")
+
+// NoBranchError : le dépôt distant a des versions, mais pas sur la branche locale.
+type NoBranchError struct {
+	Branch   string
+	Branches []string
+}
+
+func (e *NoBranchError) Error() string {
+	return fmt.Sprintf("le dépôt contient déjà d'autres données (branche %s), mais pas de branche %s : choisissez un dépôt vide ou un dépôt de données de topo",
+		strings.Join(e.Branches, ", "), e.Branch)
+}
+
 // Remote : adresse du dépôt distant origin ("" s'il n'y en a pas).
 func (r *Repo) Remote() string {
 	out, err := r.run(context.Background(), nil, "config", "--get", "remote.origin.url")
@@ -148,9 +164,16 @@ func (r *Repo) Sync(ctx context.Context, o SyncOptions) (SyncResult, error) {
 		}
 		if behind > 0 {
 			o.Step("Fusion des modifications faites ailleurs")
+			// historiques sans lien (dépôt existant choisi pour ce dossier) : fusionnés s'ils
+			// ne se contredisent pas, sinon rien ne change
+			_, mbErr := r.run(ctx, nil, "merge-base", "HEAD", remoteRef)
+			unrelated := mbErr != nil && ahead > 0
 			unlock := o.Lock()
-			err := r.merge(ctx, remoteRef, ahead == 0, o.Author)
+			err := r.merge(ctx, remoteRef, ahead == 0, o.Author, unrelated)
 			unlock()
+			if unrelated && errors.Is(err, ErrConflict) {
+				err = ErrUnrelated
+			}
 			if err != nil {
 				return res, err
 			}
@@ -158,6 +181,18 @@ func (r *Repo) Sync(ctx context.Context, o SyncOptions) (SyncResult, error) {
 		}
 		res.Pushed = ahead
 	} else {
+		// pas de branche locale là-bas : un dépôt vide, ou d'autres données
+		if out, err := r.run(ctx, nil, "for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin/"); err == nil {
+			var bs []string
+			for _, l := range strings.Fields(string(out)) {
+				if l != "HEAD" {
+					bs = append(bs, l)
+				}
+			}
+			if len(bs) > 0 {
+				return res, &NoBranchError{Branch: b, Branches: bs}
+			}
+		}
 		out, err := r.run(ctx, nil, "rev-list", "--count", "HEAD")
 		if err == nil {
 			res.Pushed, _ = strconv.Atoi(strings.TrimSpace(string(out)))
@@ -174,7 +209,7 @@ func (r *Repo) Sync(ctx context.Context, o SyncOptions) (SyncResult, error) {
 
 // merge fusionne ref : en avance rapide si possible, sinon par une version de fusion ;
 // en cas de conflit, la fusion est annulée (ErrConflict) et rien ne change.
-func (r *Repo) merge(ctx context.Context, ref string, ff bool, a Author) error {
+func (r *Repo) merge(ctx context.Context, ref string, ff bool, a Author, unrelated bool) error {
 	if ff {
 		_, err := r.run(ctx, nil, "merge", "-q", "--ff-only", ref)
 		return err
@@ -194,7 +229,11 @@ func (r *Repo) merge(ctx context.Context, ref string, ff bool, a Author) error {
 	if name != "" {
 		env = []string{"GIT_AUTHOR_NAME=" + name, "GIT_AUTHOR_EMAIL=" + email, "GIT_COMMITTER_NAME=" + name, "GIT_COMMITTER_EMAIL=" + email}
 	}
-	if _, err := r.run(ctx, env, "merge", "-q", "--no-edit", "--no-verify", "-m", "Fusion des modifications faites ailleurs", ref); err != nil {
+	args := []string{"merge", "-q", "--no-edit", "--no-verify", "-m", "Fusion des modifications faites ailleurs"}
+	if unrelated {
+		args = append(args, "--allow-unrelated-histories")
+	}
+	if _, err := r.run(ctx, env, append(args, ref)...); err != nil {
 		// fusion commencée puis arrêtée (MERGE_HEAD) : conflit ; elle est annulée
 		if _, herr := r.run(ctx, nil, "rev-parse", "-q", "--verify", "MERGE_HEAD"); herr == nil {
 			_, _ = r.run(ctx, nil, "merge", "--abort")

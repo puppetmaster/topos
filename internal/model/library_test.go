@@ -527,7 +527,7 @@ func TestCreateLibrary(t *testing.T) {
 	if err := CreateLibrary(dir, "Autre"); err == nil || !strings.Contains(err.Error(), "contient déjà") {
 		t.Errorf("recréation = %v ; rien ne doit être écrasé", err)
 	}
-	if got := read(t, filepath.Join(dir, "library.yaml")); got != "name: Ma biblio\n" {
+	if got := read(t, filepath.Join(dir, "library.yaml")); got != FormatLine()+"name: Ma biblio\n" {
 		t.Errorf("library.yaml = %q", got)
 	}
 	for name, d := range map[string]string{"nom vide": "", "nom multi-ligne": "a\nb"} {

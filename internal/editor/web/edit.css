@@ -1424,3 +1424,35 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
   .hg-edit .status { margin-right: 0; }
 }
 .helpacts { display: flex; align-items: center; gap: var(--s2); margin: 1rem 0 0; }
+
+/* assistant de publication (publish.js, publishDialog) */
+.pubsteps { display: flex; gap: var(--s3); list-style: none; padding: 0; margin: 0 0 var(--s3); counter-reset: st; font-size: .9rem; color: var(--muted); }
+.pubsteps li { counter-increment: st; display: flex; align-items: center; gap: .4rem; }
+.pubsteps li::before { content: counter(st); display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1px solid var(--border); font-weight: 600; }
+.pubsteps li.cur { color: var(--fg); font-weight: 600; }
+.pubsteps li.cur::before { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.pubsteps li.done::before { content: "✓"; color: var(--ok); border-color: var(--ok); }
+.pubprog { list-style: none; padding: 0; margin: 0 0 var(--s2); }
+.pubprog li { padding: .25rem 0 .25rem 1.6rem; position: relative; color: var(--muted); }
+.pubprog li::before { content: "○"; position: absolute; left: .2rem; }
+.pubprog li.done { color: var(--fg); }
+.pubprog li.done::before { content: "✓"; color: var(--ok); }
+.pubprog li.cur { color: var(--fg); font-weight: 600; }
+.pubprog li.cur::before { content: "●"; color: var(--accent); animation: pvblink 1.2s ease-in-out infinite; }
+@keyframes pvblink { 50% { opacity: .3; } }
+.pubbig { font-size: 1.4rem; font-weight: 700; color: var(--ok); margin: .2rem 0 .8rem; }
+.publive { font-weight: 600; }
+.puberrs { border: 1px solid var(--danger); border-radius: var(--r); padding: .2rem .8rem; margin: .6rem 0; }
+.puberrs ul { margin: .2rem 0 .6rem; padding-left: 1.2rem; }
+.btn.big { min-height: 2.6rem; padding: 0 1.4rem; font-size: 1.05rem; }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+/* pastille du bouton Publier : modifications pas encore publiées */
+.apphead .pubbtn { position: relative; }
+.apphead .pubbtn.haspending::after { content: attr(data-pending); position: absolute; top: -.35rem; right: -.35rem; min-width: 1.1rem; height: 1.1rem; padding: 0 .25rem;
+  border-radius: .55rem; background: var(--accent); color: var(--accent-fg); font: 700 .65rem/1.1rem system-ui, sans-serif; text-align: center; }
+.publist { width: 100%; margin: .4rem 0; font: inherit; }
+.placesbtn { max-width: 16rem; font-weight: 600; }
+.placesbtn .placesname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; max-width: 13rem; vertical-align: bottom; }
+.switchveil { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: color-mix(in srgb, var(--bg, #000) 70%, transparent); }
+.switchveil p { padding: 1rem 1.5rem; border-radius: 12px; background: var(--surface, #222); box-shadow: 0 12px 32px rgb(0 0 0 / .25); font-weight: 600; }
+@media (max-width: 720px) { .placesbtn .placesname { max-width: 7rem; } }

@@ -19,6 +19,7 @@ import (
 	"text/template"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/forge"
 	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/history"
 )
@@ -213,6 +214,10 @@ func (s *scope) handlePublishAuto(w http.ResponseWriter, r *http.Request) {
 	acct := s.gh.account()
 	if acct == nil {
 		apiError(w, 400, "connectez d'abord votre compte GitHub")
+		return
+	}
+	if s.gh.forge(acct).Kind() != forge.KindGitHub {
+		apiError(w, 400, "la publication automatique n'existe que sur GitHub")
 		return
 	}
 	t, _, err := s.loadTopo()
