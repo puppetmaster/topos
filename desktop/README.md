@@ -1,95 +1,112 @@
-# Topo — application de bureau
+# Topo, l'application de bureau
 
-L'éditeur de topo dans une fenêtre native (Windows, macOS, Linux), sans `topo serve` à lancer ni navigateur à
-ouvrir. C'est l'étape 2 de l'architecture décrite dans l'issue #13 (mode « local seul »).
+L'éditeur de topos dans une vraie fenêtre, sur Windows, macOS et Linux : rien à lancer à côté, pas de navigateur à
+ouvrir. C'est la façon la plus simple d'utiliser topo.
 
-## Installation
+## Installer
 
-Chaque version publie les paquets sur la page des releases (https://github.com/puppetmaster/topos/releases).
-Typst est fourni dans chaque paquet : rien d'autre à installer pour le PDF.
+Téléchargez le paquet de votre système sur la [page des versions](https://github.com/puppetmaster/topos/releases).
+Typst, qui fabrique le PDF, est fourni : il n'y a rien d'autre à installer.
 
-- **Linux** (`topo-desktop-<version>-linux-x86_64.tar.gz`) : décompresser, puis lancer `./install.sh`. Topo
-  s'installe dans `~/.local`, sans droits d'administration, et apparaît dans le menu des applications. GTK 4 et
-  WebKitGTK 6 doivent être présents : `libgtk-4-1 libwebkitgtk-6.0-4` (Debian, Ubuntu 24.04 et plus récents),
-  `gtk4 webkitgtk6.0` (Fedora), `gtk4 webkitgtk-6.0` (Arch).
-- **Arch Linux** (`topos-<version>-1-x86_64.pkg.tar.zst`) : `sudo pacman -U topos-*.pkg.tar.zst`. Le paquet
-  installe la commande `topo` et l'application (menu des applications, ou `topo-desktop`). Typst, GTK 4 et
-  WebKitGTK 6 viennent des paquets d'Arch. Pour le construire soi-même : `task desktop:package:arch`
-  (`packaging/arch/PKGBUILD`).
-- **macOS** (`Topo-<version>-macos-arm64.zip` pour Apple Silicon, `-x86_64` pour Intel) : décompresser et glisser
-  `Topo.app` dans Applications. L'application n'est pas notarisée par Apple : au premier lancement, clic droit
-  sur Topo › Ouvrir, puis Ouvrir (ou Réglages Système › Confidentialité et sécurité › « Ouvrir quand même »).
-- **Windows** (`Topo-<version>-windows-x86_64.zip`) : décompresser le dossier où l'on veut, puis lancer `Topo.exe`.
-  WebView2 est déjà présent sur Windows 10 et 11 à jour. L'exécutable n'est pas signé : SmartScreen peut avertir
-  (« Informations complémentaires » › « Exécuter quand même »).
+**Windows** (`Topo-<version>-windows-x86_64.zip`) : décompressez le dossier où vous voulez, puis lancez `Topo.exe`.
+L'application n'est pas signée : Windows peut afficher un avertissement SmartScreen ; cliquez sur « Informations
+complémentaires », puis « Exécuter quand même ».
 
-`SHA256SUMS-desktop` donne l'empreinte de chaque paquet.
+**macOS** (`Topo-<version>-macos-arm64.zip` pour les Mac Apple Silicon, `-x86_64` pour les Mac Intel) : décompressez,
+puis glissez `Topo.app` dans Applications. L'application n'est pas encore validée par Apple : au premier lancement,
+faites un clic droit sur Topo › Ouvrir, puis Ouvrir (ou Réglages Système › Confidentialité et sécurité › « Ouvrir quand
+même »).
 
-## Utilisation
+**Linux** (`topo-desktop-<version>-linux-x86_64.tar.gz`) : décompressez, puis lancez `./install.sh`. Topo s'installe
+dans votre dossier personnel (`~/.local`), sans droits d'administration, et apparaît dans le menu des applications.
+Il a besoin de GTK 4 et WebKitGTK 6, déjà présents sur la plupart des distributions récentes ; sinon :
 
-- **Au démarrage**, le dernier dossier ouvert se rouvre. Sinon, l'accueil (le même que `topo serve` sans dossier)
-  propose « Nouveau topo » et :
-  - **Ouvrir un dossier…** : un topo autonome (`topo.yaml`), une bibliothèque (`library.yaml`), ou un topo ou un
-    site d'une bibliothèque ;
-  - **Nouvelle bibliothèque…** : dans un dossier vide ; les topos et les sites se créent ensuite dans l'éditeur ;
-  - **Ouvrir depuis GitHub ou Codeberg…** : la liste des dépôts du compte connecté (celui de « Publier »), ou
-    l'adresse d'un dépôt collée ; topo en fait une copie dans le dossier choisi (un sous-dossier au nom du dépôt,
-    sans « -donnees »), puis l'ouvre. « Publier » y continue sur les mêmes dépôts. Pour retrouver ses topos sur une
-    nouvelle machine, ou travailler à plusieurs ;
-  - les **dossiers récents** (12 au plus, partagés avec `topo serve` ; ✕ pour en retirer un).
-- **Dans l'éditeur**, le menu « Mes topos » (à gauche de l'en-tête) fait la même chose sans repasser par l'accueil :
-  dossiers récents, ouvrir un dossier, depuis GitHub ou Codeberg, nouveau topo, nouvelle bibliothèque (dialogues du
-  système).
-- **Menu Fichier** : les mêmes actions (Ctrl+O, Ctrl+N, « Ouvrir depuis GitHub ou Codeberg… »), « Accueil », « Ouvrir le dossier dans le gestionnaire
-  de fichiers ». Un dossier peut aussi être passé en argument : `topo-desktop mon-topo`.
-- **Publier** : menu Aperçu › « Publier le site… » de l'éditeur (GitHub Pages, voir le README principal).
-- **Page web, PDF complet, OpenStreetMap, licence** : ils s'ouvrent dans le navigateur du système (la fenêtre
-  n'a pas d'onglets).
-- **À la fermeture**, l'éditeur s'arrête proprement : les modifications en attente sont versionnées si
-  l'historique est activé.
-- **Préférences** : `<dossier de configuration>/topo/desktop.json` (barre de menu) et `recent.json` (dossiers
-  récents, partagés avec `topo serve`), par exemple dans `~/.config/topo/` sous Linux.
+| Distribution | Paquets |
+|---|---|
+| Debian, Ubuntu 24.04 et plus récent | `libgtk-4-1 libwebkitgtk-6.0-4` |
+| Fedora | `gtk4 webkitgtk6.0` |
+| Arch | `gtk4 webkitgtk-6.0` |
 
-## Fonctionnement
+**Arch Linux** : un paquet tout prêt (`topos-<version>-1-x86_64.pkg.tar.zst`) s'installe avec
+`sudo pacman -U topos-*.pkg.tar.zst`. Il apporte aussi la commande `topo`.
 
-L'application lance l'éditeur de `internal/editor` sur `127.0.0.1`, sur un port libre. Le jeton d'accès y est
-toujours exigé (`Options.RequireToken`) et seule la fenêtre le connaît : aucun autre programme de la machine
-ne peut écrire par l'éditeur. La fenêtre affiche l'éditeur tel quel, avec la même interface que `topo serve`.
+Le fichier `SHA256SUMS-desktop` donne l'empreinte de chaque paquet, pour vérifier un téléchargement.
 
-L'éditeur sait qu'il tourne dans l'application (`desktop: true` dans `/api/workspace`). Les liens « nouvel
-onglet » et `window.open` passent alors par `POST /api/desktop/open` (voir `internal/editor/desktop_api.go`).
-Une adresse de l'éditeur ou de l'aperçu y reçoit le jeton, car le navigateur du système n'a pas le cookie de
-la fenêtre.
+## Premiers pas
 
-Pour le PDF, Typst est cherché d'abord à côté de l'exécutable, puis dans le `PATH` (ou désigné par
-`TOPO_TYPST`). Un installeur peut donc fournir Typst avec l'application.
+Au premier lancement, l'**accueil** s'ouvre :
 
-## Compiler
+- **Nouveau topo** : donnez un titre, topo crée le topo dans votre dossier des topos (`~/Topos`) et l'ouvre ;
+- **Ouvrir depuis GitHub ou Codeberg** : retrouver un topo déjà sauvegardé, sur une nouvelle machine ou pour
+  travailler à plusieurs ;
+- **Ouvrir un dossier** : un topo ou une bibliothèque déjà sur votre ordinateur ;
+- **Nouvelle bibliothèque** : pour plusieurs topos qui partagent leurs falaises ;
+- vos **dossiers récents**.
 
-Le module Go est à part (`desktop/go.mod`), parce que Wails exige cgo : le module principal, ses tests et sa
-CI n'en dépendent pas.
+Ensuite, Topo rouvre tout seul le dernier topo ouvert. Pour la suite, le [guide de
+l'éditeur](../docs/guide/editeur.md) explique tout, du premier tracé à la publication.
+
+## Au quotidien
+
+- **Changer de topo** : le menu « Mes topos », en haut à gauche de l'éditeur, ou le menu **Fichier** (`Ctrl+O` pour
+  ouvrir un dossier, `Ctrl+N` pour une nouvelle bibliothèque, « Accueil » pour revenir à l'accueil).
+- **Publier** : le bouton **Publier** de l'éditeur met votre topo en ligne et sauvegarde votre travail (voir
+  [Publier et sauvegarder](../docs/guide/publier.md)).
+- **Voir la page web ou le PDF complet** : ils s'ouvrent dans votre navigateur habituel (la fenêtre n'a pas
+  d'onglets).
+- **Ouvrir le dossier d'un topo** dans le gestionnaire de fichiers : menu Fichier.
+- **Masquer la barre de menu** (Linux, Windows) : menu Affichage ; `Ctrl+Maj+M` la fait revenir.
+- **Fermer** : rien n'est perdu, l'éditeur s'arrête proprement et garde une dernière version si l'historique est
+  activé.
+
+Un dossier peut aussi être donné au lancement : `topo-desktop mon-topo`.
+
+Vos préférences sont dans le dossier de configuration (`~/.config/topo/` sous Linux) : `recent.json` (dossiers
+récents et dossier des topos, partagés avec `topo serve`) et `desktop.json` (barre de menu).
+
+## Pour les développeurs
+
+### Comment ça marche
+
+L'application lance l'éditeur de topo (`internal/editor`) sur `127.0.0.1`, sur un port libre, et l'affiche dans sa
+fenêtre. L'éditeur exige toujours un jeton d'accès que seule la fenêtre connaît : aucun autre programme de la machine
+ne peut écrire par lui.
+
+L'éditeur sait qu'il tourne dans l'application (`desktop: true` dans `/api/workspace`). Les liens « nouvel onglet »
+passent alors par `POST /api/desktop/open` (`internal/editor/desktop_api.go`) et s'ouvrent dans le navigateur du
+système ; une adresse de l'éditeur y reçoit le jeton, puisque ce navigateur n'a pas le cookie de la fenêtre.
+
+L'accueil est celui de `topo serve` (`editor.HomeHandler`), avec les dialogues de fichiers du système.
+
+Typst est cherché d'abord à côté de l'exécutable, puis dans le `PATH` (ou là où `TOPO_TYPST` l'indique) : un paquet
+peut donc le fournir.
+
+### Compiler
+
+Le module Go est à part (`desktop/go.mod`), parce que Wails exige cgo : le module principal, ses tests et sa CI n'en
+dépendent pas. Il faut :
 
 - Linux : GTK 4 et WebKitGTK 6 (`libgtk-4-dev libwebkitgtk-6.0-dev` sous Debian et Ubuntu, `gtk4 webkitgtk-6.0`
-  sous Arch).
-- macOS : Xcode Command Line Tools.
+  sous Arch) ;
+- macOS : les Xcode Command Line Tools ;
 - Windows : WebView2 (présent sur Windows 10 et 11 à jour).
 
 ```sh
-task desktop:build     # -> bin/topo-desktop
+task desktop:build     # bin/topo-desktop
 task desktop:run       # DIR=<dossier> facultatif
 task desktop:check     # vet, tests, vulnérabilités
 ```
 
-## Paquets
+### Paquets
 
 `scripts/package-desktop.sh <cible> <version> <sortie>` construit le paquet d'un système. Le workflow
-`desktop-release.yml` le lance sur chaque système à la pose d'un tag, puis joint les paquets à la release.
-Lancé à la main depuis l'onglet Actions, il ne produit que des artefacts d'essai. En local : `task desktop:package`
-(Linux), `task desktop:package:arch` (Arch Linux, avec makepkg). Typst vient de sa release officielle (`scripts/fetch-typst.sh`), et chaque archive est vérifiée par son
-empreinte SHA-256, inscrite dans `scripts/typst-release.env`.
+`desktop-release.yml` le lance sur chaque système à la pose d'un tag, puis joint les paquets à la version ; lancé à
+la main depuis l'onglet Actions, il ne produit que des paquets d'essai. En local : `task desktop:package` (Linux) et
+`task desktop:package:arch` (Arch Linux, avec makepkg et `packaging/arch/PKGBUILD`). Typst vient de sa version
+officielle (`scripts/fetch-typst.sh`), vérifiée par l'empreinte inscrite dans `scripts/typst-release.env`.
 
-## Pas encore fait
+### Pas encore fait
 
-- Signature et notarisation (macOS, Windows) : il faut des certificats payants. En attendant, le système
-  avertit au premier lancement.
+- Signature et validation par Apple et Microsoft : il faut des certificats payants. En attendant, le système avertit
+  au premier lancement.
 - Installeurs natifs (.dmg, .msi, .deb, AppImage) et mises à jour automatiques.

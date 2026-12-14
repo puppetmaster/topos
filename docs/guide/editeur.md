@@ -1,0 +1,442 @@
+# Utiliser l'éditeur
+
+L'éditeur est l'endroit où l'on fabrique un topo : on y ajoute les photos, on trace les voies à la souris, au doigt
+ou au stylet, on remplit les informations, et l'on voit le PDF et la page web se construire au fur et à mesure.
+
+Il s'ouvre de trois façons, avec la même interface :
+
+- l'**application de bureau** (voir [desktop/README.md](../../desktop/README.md)) ;
+- l'**application Android** (voir [android/README.md](../../android/README.md)) ;
+- `topo serve`, dans un navigateur :
+
+  ```sh
+  topo serve                      # l'accueil : vos topos, « Nouveau topo »…
+  topo serve mon-topo             # directement un topo
+  topo serve ma-biblio            # une bibliothèque (plusieurs topos qui partagent leurs sites)
+  ```
+
+  L'éditeur est alors sur <http://127.0.0.1:8080/edit> et la page web du topo sur le port suivant (8081). Les deux
+  adresses sont affichées au démarrage.
+
+## Sommaire
+
+- [Les mots de topo](#les-mots-de-topo)
+- [L'accueil et le menu « Mes topos »](#laccueil-et-le-menu--mes-topos-)
+- [Se repérer dans l'éditeur](#se-repérer-dans-léditeur)
+- [Les pages : topos, sites, informations](#les-pages--topos-sites-informations)
+- [L'éditeur de secteur](#léditeur-de-secteur)
+- [Tracer finement](#tracer-finement)
+- [Au doigt et au stylet](#au-doigt-et-au-stylet)
+- [Numéros des voies](#numéros-des-voies)
+- [Enregistrement, conflits et historique](#enregistrement-conflits-et-historique)
+- [Aperçu PDF et apparence](#aperçu-pdf-et-apparence)
+- [Raccourcis clavier](#raccourcis-clavier)
+- [Pour les curieux : sous le capot](#pour-les-curieux--sous-le-capot)
+
+## Les mots de topo
+
+Le même vocabulaire sert partout :
+
+- un **topo** est le document que l'on publie : un titre, des informations, une apparence, et un ou plusieurs sites ;
+- un **site** (d'escalade) est une falaise : ses secteurs, leurs photos et leurs voies. Un site peut figurer dans
+  plusieurs topos d'une même **bibliothèque** ; il n'est alors corrigé qu'une fois ;
+- un **secteur** regroupe des photos et les voies tracées dessus ;
+- la **page web** est le site Internet généré pour un topo (on ne dit jamais « le site » pour elle, pour ne pas la
+  confondre avec la falaise) ; le **PDF** est le topo à imprimer.
+
+Dans l'éditeur, chaque niveau a toujours la même icône, la même couleur et le même mot (**Topo**, **Site**,
+**Secteur**) : on voit d'un coup d'œil où l'on se trouve.
+
+## L'accueil et le menu « Mes topos »
+
+### L'accueil
+
+C'est la première page quand aucun topo n'est ouvert : `topo serve` lancé hors d'un topo, ou l'application de bureau
+au premier lancement. Elle propose :
+
+- **Nouveau topo** : il suffit d'un titre. topo crée le dossier, un premier site et un premier secteur, puis l'ouvre ;
+- **Ouvrir depuis GitHub ou Codeberg** : reprendre un topo déjà sauvegardé en ligne (voir
+  [Publier](publier.md#ouvrir-un-topo-depuis-github-ou-codeberg)) ;
+- **Ouvrir un dossier** : un topo ou une bibliothèque déjà sur la machine ;
+- **Nouvelle bibliothèque** : pour plusieurs topos qui partagent leurs sites ;
+- vos **dossiers récents**.
+
+### Le dossier des topos
+
+Vos topos vivent par défaut dans `~/Topos`. Tout ce que ce dossier contient apparaît dans l'accueil, et les nouveaux
+topos, bibliothèques et copies y sont rangés dans un dossier nommé d'après leur titre : vous n'avez jamais de chemin à
+taper. Pour en changer : « Changer… » sur l'accueil, « Mes topos › Dossier des topos… », ou `topo serve --root
+<dossier>`. Le réglage est gardé dans `~/.config/topo/recent.json`, partagé avec l'application de bureau.
+
+### Le menu « Mes topos »
+
+En haut à gauche de chaque page, au nom du dossier ouvert, ce menu sert à changer de topo sans quitter l'éditeur :
+dossiers récents (ceux qui ont disparu sont grisés et peuvent être retirés), ouvrir un dossier, ouvrir depuis GitHub
+ou Codeberg, nouveau topo, nouvelle bibliothèque, et « Accueil ». Dans une bibliothèque ouverte, il propose aussi
+« Nouveau topo dans … ». Avec `topo serve`, le changement se fait sans redémarrer : même adresse, même accès.
+
+Dans le service hébergé, le menu liste vos espaces et mène à la page de votre compte.
+
+> **Sur le réseau** (`topo serve --addr 192.168.1.10:8080`, pour travailler depuis un téléphone ou une tablette) :
+> on ne peut ouvrir et créer que dans le dossier des topos, jamais ailleurs sur le disque, et l'accueil n'est pas
+> servi. Voir aussi [Sécurité](securite.md).
+
+### Premiers pas
+
+Un topo neuf affiche une carte **Premiers pas** qui dit ce qui reste à faire pour le publier : ajouter une photo,
+tracer une voie, indiquer l'accès, compléter les informations, publier. Chaque ligne se coche toute seule ; la carte
+disparaît quand tout est fait (ou avec « Masquer »).
+
+## Se repérer dans l'éditeur
+
+### L'en-tête
+
+Il est le même sur toutes les pages, toujours dans le même ordre :
+
+1. **Mes topos**, puis la navigation **Topos** et **Sites** ;
+2. l'état d'enregistrement (« Enregistré », « Enregistrement… », ou « Non enregistré : » et la raison), Annuler et
+   Rétablir ;
+3. **Historique** ;
+4. **PDF** (l'aperçu PDF à côté de la page, touche `P`) et le menu **Aperçu ▾** : aperçu PDF, page web, PDF complet ;
+5. **Publier** (sur les pages d'un topo) ;
+6. **?** : l'aide et les raccourcis.
+
+Il n'y a pas de bouton Enregistrer : tout s'enregistre tout seul (voir
+[Enregistrement](#enregistrement-conflits-et-historique)).
+
+### Le fil d'Ariane
+
+Sous l'en-tête, un fil d'Ariane dit où vous êtes, et chaque niveau est un lien : `Topos › Côte-d'Or › Apparence`, ou
+`Sites › Arcenant › Ultime atome`. Sur un secteur, il contient aussi le sélecteur des autres secteurs du site.
+
+### Sur petit écran
+
+Sous 900 px de large, la photo passe en haut et le panneau en bas ; une glissière règle leur partage. Sous 600 px,
+Historique et Aperçu ne gardent que leur icône. La page ne déborde jamais. Sur un téléphone, l'éditeur sert surtout à
+consulter et à faire de petites corrections.
+
+## Les pages : topos, sites, informations
+
+### Topos
+
+`/edit` liste les topos de la bibliothèque, chacun en carte (couverture, titre, sites inclus, nombres de secteurs et
+de voies). « **+ Topo** » en crée un : un titre, puis les sites à cocher, dans l'ordre voulu. Le menu ⋯ d'une carte
+propose Dupliquer, Renommer (seul le titre change) et Supprimer (il faut taper le titre ; le dossier part dans la
+corbeille `.corbeille/`, les sites ne sont pas touchés).
+
+Un topo qui ne se charge pas est présenté en erreur, avec le fichier à corriger, sans empêcher d'ouvrir les autres.
+
+### Un topo
+
+La page d'un topo a quatre onglets :
+
+- **Sites** : ses sites, dans l'ordre de publication, en grandes cartes (panorama, secteurs, interdictions, autres
+  topos qui les utilisent). On les réordonne, on en ajoute (« + Ajouter un site » : un site de la bibliothèque ou un
+  nouveau), on en retire (« Retirer du topo » ne supprime jamais le site ; un topo garde au moins un site) ;
+- **Informations** : titre, sous-titre, date, langue, **système de cotation**, papier et orientation du PDF, licence,
+  couverture, panorama, crédits et introduction (Markdown, avec un aperçu à droite). Changer le système de cotation
+  ne convertit rien : topo compte d'abord les cotations qui deviendraient illisibles et demande confirmation ;
+- **Pages** : l'introduction du topo et les pages libres de ses sites (histoire, conseils…), écrites directement mises
+  en forme comme dans un traitement de texte (« Mode avancé » : le Markdown et son aperçu) ;
+- **Apparence** : voir [Apparence](#apparence).
+
+### Sites
+
+`/edit/sites` montre une carte par site, avec les topos qui l'utilisent. Un site ne peut pas être supprimé tant qu'un
+topo l'utilise : la liste de ces topos est donnée.
+
+### Un site
+
+La page d'un site a trois onglets :
+
+- **Secteurs** : une carte par secteur, avec la photo et l'avancement (« 12/12 voies tracées »). Le bouton
+  « **Tracer (k)** » ouvre directement la première voie sans tracé ;
+- **Informations** : nom, description, accès, interdiction, position GPS, parking et pied de la falaise, panorama ;
+- **Pages** : les pages libres du site (histoire, anecdotes, conseils), publiées sur la page web et dans le PDF.
+
+Quand le site sert à plusieurs topos, un bandeau le rappelle : « Modifié ici, changé dans : A, B ».
+
+**Aperçu avec.** Un site partagé se dessine avec le thème et le système de cotation d'un topo. Sur la page d'un site
+et dans l'éditeur de secteur, « Aperçu avec : » choisit lequel. Un site qu'aucun topo n'utilise est montré avec un topo
+provisoire, en mémoire.
+
+### Topo autonome
+
+Un topo seul (sans bibliothèque) a la même interface, avec un seul topo : l'accueil ouvre directement sa page. Pour
+partager des sites entre plusieurs topos, « **Convertir en bibliothèque…** » copie le topo et ses sites dans un
+nouveau dossier, après vous avoir montré le plan. Les sources ne sont jamais modifiées.
+
+Les très anciens topos (dossier `sectors/` à la racine, sans `sites/`) restent lus tels quels. L'éditeur ne les
+convertit jamais de lui-même : « + Créer un site » montre d'abord le plan de conversion (comme `topo migrate
+--dry-run`) et attend votre accord.
+
+### Gestion des secteurs
+
+Créer, réordonner ou supprimer un secteur se fait depuis la page du site (menu ⋯ d'une carte) ou l'onglet Secteur de
+l'éditeur. Ces actions sont immédiates et confirmées. Supprimer demande de taper le nom du secteur ; le fichier est
+déplacé dans `.corbeille/`, jamais effacé, et le dernier secteur d'un site ne peut pas être supprimé.
+
+### Ordonner
+
+Sites, secteurs, voies, photos et illustrations se réordonnent de la même façon : glisser la poignée ⠿ (souris,
+doigt, stylet), les flèches du clavier sur la poignée, ou le menu ⋯ « Monter » / « Descendre ». Un déplacement de
+site ou de secteur propose « Annuler » ; pour les voies, c'est `Ctrl+Z`.
+
+## L'éditeur de secteur
+
+C'est là que l'on trace. La photo occupe la gauche ; au-dessus, une barre d'outils ; à droite, deux onglets, **Voies**
+et **Secteur**.
+
+### Un secteur vide
+
+Une grande zone invite à déposer une photo ou à choisir un fichier ; quelques étapes guident ensuite (photo, voie,
+tracé) puis s'effacent. Une photo glissée sur l'écran est ajoutée à tout moment.
+
+### Les outils
+
+Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi faire.
+
+- **Sélection** (`S`, par défaut) : cliquer une voie (tracé, pastille ou nom) la choisit ; glisser un point, une
+  pastille, une cotation ou un nom le déplace ; glisser le fond déplace la vue. Un clic n'ajoute **jamais** de point
+  dans cet outil.
+- **Tracer** (`T`) : crée et trace une voie. Sans voie choisie, le premier clic crée une voie au numéro suivant ; on
+  clique ensuite du pied au sommet. On termine par le bouton Terminer, `Entrée`, `Échap`, un double-clic ou un clic
+  sur le dernier point. Une voie créée en traçant a son nom prêt à être saisi. Sur une voie déjà tracée, cliquer sur le
+  trait insère un point sans déformer la courbe, et cliquer au-delà d'un bout **prolonge** le sommet ou le pied.
+- **Relais** (`R`) : cliquer un point en fait un relais (ou plus), cliquer sur le trait ajoute un point relais. Le type
+  de relais se choisit dans la barre.
+- **Annoter** (`D`) : sentiers, textes, pictogrammes et zones d'interdiction dessinés sur la photo.
+
+**Retirer un point** : clic droit ou `Suppr` ; au doigt, le sélectionner puis « Retirer ». Une voie garde au moins
+deux points ; effacer tout le tracé est dans le menu ⋯ de la barre de la voie.
+
+### L'onglet Voies
+
+La liste se filtre (`/`). « **À tracer (n)** » ne montre que les voies sans tracé. La voie choisie est dans l'adresse
+(`#voie-12`) : un rechargement ou un lien la rouvre.
+
+- **+ Voie** ajoute une voie au numéro suivant, curseur sur le nom, puis propose « Tracer cette voie ».
+- La **fiche** d'une voie contient ses données (numéro, nom, cotation, ouvreurs, description, statut, longueur,
+  interdiction, longueurs d'une grande voie) et, pour une voie tracée, **Sur la photo** : nom écrit le long du tracé
+  (côté, position, taille) et type de relais.
+- **Saisie rapide** (« ✎ Saisie rapide ») : chaque ligne de la liste devient éditable, nom et cotation. `Tab` passe au
+  champ suivant, `Entrée` au même champ de la voie suivante ; `Entrée` sur la dernière crée une nouvelle voie. Idéal
+  pour saisir un secteur depuis un vieux topo papier.
+
+### La barre de la voie
+
+Dans l'outil Sélection, une petite barre se pose sur la photo, à côté du tracé de la voie choisie. Elle regroupe les
+actions sur le tracé : type des nœuds sélectionnés, « Retirer », « + Prolonger le pied / le sommet »,
+**Simplifier…**, **Départ commun…** et le menu ⋯ (aimant, positions automatiques, effacer le tracé).
+
+### L'onglet Secteur
+
+Nom, approche, orientation et description du secteur, puis :
+
+- **Photos** : ajouter, réordonner, légende, crédit, remplacer ; et pour la photo choisie, son **affichage** (ce qui
+  est dessiné dessus, taille du texte) ;
+- **PDF** : la mise en page du secteur dans le PDF et ses **illustrations** (voir [Le PDF et la page
+  web](contenu.md#mise-en-page-dun-secteur-dans-le-pdf)) ;
+- **Plus d'options** : image de référence, interdiction du secteur, gestion des secteurs.
+
+### Ce que vous voyez est ce qui sera imprimé
+
+Sur la photo, l'éditeur dessine tracés, cotations, noms, relais et pastilles exactement comme le PDF : même police,
+mêmes épaisseurs, mêmes tailles par rapport à la photo. Placer une pastille ou une cotation à la main donne donc le
+résultat du papier. Le zoom agrandit tout comme une loupe ; seuls les points et poignées gardent une taille constante.
+
+Au pied des voies serrées, les pastilles numérotées ne se recouvrent jamais : chacune s'écarte au minimum, avec un
+petit trait vers son pied. Une pastille déplacée à la main ne bouge plus ; les autres s'écartent d'elle.
+
+## Tracer finement
+
+### Nœuds à poignées
+
+Par défaut, la courbe passe en douceur par vos points. Pour la régler, sélectionnez un point : ses poignées
+apparaissent. Le marqueur dit le type du nœud :
+
+| Marqueur | Type | Comportement |
+|---|---|---|
+| rond | auto | la courbe est calculée ; tirer une poignée le rend lisse |
+| carré arrondi | lisse | les deux poignées restent alignées |
+| carré arrondi pointé | symétrique | alignées et de même longueur |
+| losange | angle | chaque poignée est libre (`Alt` en fait un angle à tout moment) |
+
+Changer de type (boutons de la barre de la voie, ou `N`) ne déforme pas la courbe. « Retirer les poignées » donne un
+angle net.
+
+### Plusieurs nœuds à la fois
+
+Sur la voie choisie : `Ctrl`+clic ajoute ou retire un nœud de la sélection, `Ctrl`+glisser sur le fond trace un
+rectangle de sélection, `Ctrl+A` prend tous les nœuds de la voie. On peut alors les déplacer ensemble, les supprimer
+(`Suppr`), changer leur type, ou en faire des relais (`B`). Au doigt, le bouton **Multi** de la barre fait office de
+`Ctrl`.
+
+### Voies qui partagent des points
+
+Départ commun, traversée, relais partagé au sommet : les voies d'une même photo peuvent avoir des points exactement
+confondus.
+
+- L'**aimant** (actif par défaut, dans le ⋯ de la barre de la voie) accroche un point déplacé à moins de 10 px d'un
+  point d'une autre voie ; maintenir `M` le coupe le temps d'un geste.
+- Un point partagé est marqué d'un anneau pointillé. Sélectionné, il propose « Déplacer ensemble » : le glisser
+  déplace aussi les points confondus des autres voies. `Alt`+glisser ne déplace que la voie choisie.
+- **Départ commun…** fait partir la voie d'un relais d'une autre voie : la partie commune n'est dessinée qu'une fois.
+
+### Simplifier un tracé
+
+Un tracé fait à main levée peut avoir beaucoup de points. « **Simplifier…** » le remplace par une courbe équivalente
+avec moins de points (par exemple « 33 → 9 points, écart max 1,2 px »). Un curseur règle la tolérance ; l'aperçu
+montre le résultat par-dessus l'ancien tracé. Les extrémités, les relais et les angles sont gardés exactement.
+
+### Images de référence
+
+Pour retracer vos voies par-dessus le dessin d'un autre ouvreur, une photo peut porter une **image de référence** :
+un calque semi-transparent, réservé à l'éditeur (jamais dans le PDF ni la page web). L'onglet « Référence » permet
+d'en importer une, de régler son opacité et de la caler :
+
+- **Mode Caler** (`A`) : glisser déplace la référence, `Maj`+molette la met à l'échelle, `Alt`+molette la fait tourner ;
+- **Calage en 2 points** : cliquer un point sur la référence puis le même sur la photo, deux fois ; topo calcule le
+  calage.
+
+`V` masque ou affiche la référence ; `C` (maintenu) la montre à 100 % pour comparer.
+
+## Au doigt et au stylet
+
+- **Au doigt** : toucher pour choisir ou poser un point, glisser un point ou le fond, **pincer** pour zoomer, **deux
+  doigts** pour déplacer la vue (ce geste ne modifie jamais rien).
+- **Au stylet** : dès le premier contact, la paume est ignorée et le doigt ne sert plus qu'à déplacer et zoomer (le
+  bouton à main de la barre rend l'édition au doigt). Dans l'outil Tracer, glisser le stylet trace la voie d'un trait :
+  au lever, il est simplifié en points ordinaires. La gomme du stylet retire un point.
+- **Plein écran** (`E`) : la photo seule, avec une barre pour changer de voie, annuler et ouvrir la fiche par-dessus
+  (**Infos**).
+- **Pavé de cotation** : sur écran tactile, des pastilles composent la cotation (chiffre, lettre, signe) et rappellent
+  celles déjà utilisées dans le secteur.
+- **Application Android** : le bouton Retour défait d'abord ce qui est ouvert (menu, panneau, tracé en cours…), puis
+  revient à la page précédente.
+
+## Numéros des voies
+
+topo tient les numéros en ordre pour vous, et dit toujours ce qu'il a fait :
+
+- « + Voie après celle-ci » donne le numéro suivant (11 après 10) ; si 11 existe déjà, les voies suivantes avancent
+  d'un cran, et un message propose plutôt « 10b » ;
+- supprimer la voie 11 fait remonter les suivantes (« Garder les numéros » l'annule) ;
+- déplacer une voie dans la liste, ou saisir un numéro déjà pris, renumérote les voies entre les deux places ;
+- ⋯ › « Renuméroter dans l'ordre de la liste… » remet tout en ordre, avec un aperçu.
+
+Les numéros sans chiffre en tête (`A`, `L1`) ne bougent jamais, ni les variantes déplacées (`11b`). Chaque opération
+s'annule d'un `Ctrl+Z`.
+
+> **Attention** : les liens vers une voie de la page web (`#voie-12`) suivent le numéro. Après une renumérotation, un
+> lien déjà partagé peut viser une autre voie.
+
+## Enregistrement, conflits et historique
+
+### Tout s'enregistre tout seul
+
+Une seconde environ après votre dernière modification, et tout de suite quand vous changez de page, de voie ou
+d'onglet. `Ctrl+S` force l'enregistrement. Annuler et Rétablir continuent de marcher après un enregistrement.
+
+topo n'écrit jamais un fichier invalide : un champ incorrect (cotation illisible, latitude impossible, couleur en
+cours de frappe…) garde sa dernière bonne valeur, le reste s'enregistre, et l'en-tête dit « Non enregistré : » avec
+la raison. Si le serveur ne répond plus, topo réessaie ; rien n'est perdu tant que la page reste ouverte.
+
+### Fichier modifié ailleurs
+
+Si un fichier change pendant que vous travaillez (autre onglet, autre personne, éditeur de texte), un bandeau le dit
+avec deux choix : **Recharger** ou **Garder ma version** (la liste de ce qui serait remplacé est montrée). Rien n'est
+écrasé en silence. À chaque session, topo garde aussi une copie `.bak` de l'état d'avant votre première modification.
+
+### Historique des versions
+
+Si le dossier est versionné (bouton **Historique**, « Activer l'historique », ou dépôt git existant), topo garde chaque
+étape de votre travail :
+
+- une **version** est créée automatiquement après 3 minutes sans modification, avec un message qui nomme les secteurs
+  touchés ; « **Enregistrer une version** » en crée une tout de suite ;
+- le panneau Historique liste les versions du secteur ouvert (ou de tout le topo), avec ce qui a changé : voies
+  ajoutées, renumérotées, cotations, tracés… ;
+- **Revenir à cette version** rétablit un secteur, sans rien perdre : l'état actuel est d'abord gardé.
+
+L'auteur des versions est l'identité git de la machine. Les versions restent sur la machine jusqu'à ce que vous
+publiiez (voir [Publier](publier.md)).
+
+## Aperçu PDF et apparence
+
+### Aperçu PDF
+
+Le bouton **PDF** de l'en-tête (ou `P`) ouvre à côté de la page le **vrai rendu** du PDF, page par page, avec vos
+modifications en cours, même pas encore enregistrées. Sur un secteur, ce sont les pages de ce secteur ; sur les
+informations d'un topo, la couverture et la présentation ; sur l'apparence, un secteur représentatif. L'aperçu se
+rafraîchit tout seul moins d'une seconde après une modification. Il faut que Typst soit installé.
+
+« PDF complet » (menu Aperçu) construit le PDF de tout le topo et l'ouvre.
+
+### Apparence
+
+L'onglet **Apparence** d'un topo propose d'abord l'essentiel :
+
+- une **palette** (Classique, Contrasté, Daltonisme, Doux, Dégradé), toutes vérifiées pour la lisibilité ;
+- la **taille du texte** (Petit, Normal, Grand) et l'**écriture** (Manuscrite ou Sobre) ;
+- le type de relais par défaut et les étiquettes L1, L2… des grandes voies ;
+- un **grand aperçu**, une vraie page du PDF.
+
+« **Réglages détaillés** » donne accès à tout : couleur de chaque bande de cotation (avec son contraste vérifié et
+un bouton « Utiliser du texte noir / blanc »), couleurs du texte et de l'accent, tailles, polices, allure du PDF
+(marges, coins, titres, pied de page). Seules vos modifications sont écrites, dans un thème propre au topo
+(`theme/theme.yaml`) ; le thème d'origine n'est jamais modifié. Voir aussi [Thèmes](contenu.md#thèmes).
+
+## Raccourcis clavier
+
+`?` affiche l'aide dans l'éditeur. Les principaux :
+
+| Raccourci | Action |
+|---|---|
+| `S`, `T`, `R`, `D` | outils Sélection, Tracer, Relais, Annoter |
+| clic (outil Tracer) | ajouter un point, du pied au sommet ; au-delà d'un bout, prolonger la voie |
+| `Maj`+clic | insérer un point sur la courbe, sans la déformer |
+| clic droit, `Suppr` | retirer le point survolé ou sélectionné |
+| `B` / `Maj`+`B` | relais oui/non sur le point / type de relais suivant |
+| `N` / `Maj`+`N` | type de nœud suivant / précédent (auto, lisse, symétrique, angle) |
+| `Alt`+glisser une poignée | poignée indépendante (le nœud devient un angle) |
+| `Alt`+glisser un nœud | déplacer ce nœud dans cette voie seulement |
+| `Alt`+clic sur un tracé | choisir cette voie |
+| `Ctrl`+clic, `Ctrl`+glisser, `Ctrl+A` | sélectionner plusieurs nœuds |
+| `M` (maintenu) | sans aimant, le temps du geste |
+| `G` | cotation de la voie : position automatique |
+| numéro puis `Entrée` ; `↑` `↓` | aller à une voie ; voie précédente, suivante |
+| `/` | filtrer la liste des voies |
+| `Échap` | désélectionner (les nœuds, puis la voie) |
+| molette ; glisser le fond | zoomer ; déplacer la vue (aussi `Espace`+glisser) |
+| `F`, `+`, `-` | ajuster, zoomer, dézoomer |
+| `E` | plein écran |
+| `H` | masquer / afficher les tracés (pour comparer avec la photo) |
+| `V` ; `C` (maintenu) ; `[` `]` | image de référence : afficher ; à 100 % ; opacité |
+| `A` | caler l'image de référence |
+| `P` | aperçu PDF |
+| `Ctrl+Z`, `Ctrl+Maj+Z` | annuler, rétablir |
+| `Ctrl+S` | enregistrer tout de suite |
+| `?` | aide et raccourcis |
+
+## Pour les curieux : sous le capot
+
+Ces détails n'ont pas besoin d'être connus pour utiliser topo, mais expliquent son comportement.
+
+- **Deux adresses.** L'éditeur (et son API d'écriture) et la page web sont sur deux ports différents : le
+  JavaScript d'un thème, exécuté par la page web, ne peut donc pas écrire dans vos fichiers.
+- **Page web à la demande.** La page web d'un topo est construite à la première visite, puis reconstruite toute seule
+  quelques secondes après une modification (une construction en cours est abandonnée si un fichier change encore).
+  Modifier un site partagé ne reconstruit que les topos qui l'utilisent et qui ont été ouverts. Le lien « ✎ Éditer »
+  de la page web ouvre ce qu'elle montre.
+- **Écritures sûres.** Chaque fichier est écrit d'un coup (fichier temporaire puis renommage), en gardant les
+  commentaires et l'ordre des clés. Si un fichier a changé sur le disque depuis sa lecture, l'écriture est refusée
+  plutôt que d'écraser : c'est ce qui déclenche le bandeau « Fichier modifié ailleurs ». Deux topos qui partagent un
+  site peuvent l'enregistrer en même temps sans rien perdre.
+- **Confinement.** L'éditeur n'écrit que dans le dossier ouvert (et, dans une bibliothèque, chaque site dans son
+  dossier) ; tout chemin qui en sortirait est refusé, et aucun lien symbolique n'est suivi. Les messages d'erreur ne
+  montrent jamais de chemin absolu.
+- **Anciennes adresses.** Les adresses des premières versions (`/edit/_topo`, `/edit/<secteur>`…) redirigent vers les
+  nouvelles.
+
+Le fonctionnement détaillé est décrit dans [DESIGN.md](../../DESIGN.md).

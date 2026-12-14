@@ -1,7 +1,7 @@
 # Architecture de topo
 
 Vue d'ensemble pour qui reprend le code. Le détail de chaque fonctionnalité (format exact, règles de rendu, cas
-limites) est dans [DESIGN.md](../DESIGN.md) ; l'usage dans le [README](../README.md) ; la façon de contribuer dans
+limites) est dans [DESIGN.md](../DESIGN.md) ; l'usage dans le [README](../README.md) et les [guides](guide/) ; la façon de contribuer dans
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## En une phrase
@@ -54,7 +54,7 @@ depuis le navigateur. Aucune base de données : les fichiers sont la source de v
   un conflit (fichier modifié entre-temps) est détecté par la date de modification.
 - **Topo reçu = donnée non fiable, thème = code.** Chemins confinés au dossier du topo, liens symboliques refusés,
   images bornées, Typst sans réseau, CSP stricte sur le site et l'éditeur, jeton d'accès dès que l'éditeur écoute
-  hors loopback. Voir la section Sécurité du README et `docs/audit-*`.
+  hors loopback. Voir le guide [Sécurité](guide/securite.md) et `docs/audit-*`.
 - **Pas de dépendance côté navigateur.** Le site et l'éditeur sont en JavaScript sans framework ni étape de build ;
   le DOM est construit par `h()` / `sv()` (jamais `innerHTML`).
 - **Binaire autonome.** Un seul exécutable Go (thème embarqué, sans CGO) ; seul Typst est externe, pour le PDF.

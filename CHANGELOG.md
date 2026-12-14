@@ -67,6 +67,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Documentation réorganisée et réécrite : un README court (installer, premier topo, vocabulaire, commandes) et des
+  guides dans `docs/guide/` (éditeur, PDF et page web, bibliothèques, publication, publication manuelle, sécurité,
+  service hébergé) ; README des applications de bureau et Android et CONTRIBUTING réécrits ;
+  passages périmés corrigés (enregistrement automatique, Publier sur plusieurs hébergeurs, onglets Pages, licence
+  d'Open Sans) ; `topo help` cite `--site-pdf`.
 - Éditeur ouvert par un lien avec jeton depuis une autre application (téléphone) : le cookie d'accès suit (page qui
   repart vers l'éditeur au lieu d'une redirection HTTP).
 - Site web, section **Accès** (parking, pied de la falaise, position du site) : une ligne compacte par point

@@ -1,0 +1,167 @@
+# Publier et sauvegarder
+
+Publier, c'est mettre la page web et le PDF de votre topo en ligne, et sauvegarder vos fichiers de travail (photos,
+tracés, textes) hors de votre machine. Dans topo, les deux se font d'un seul bouton : **Publier**, en haut de chaque
+page d'un topo, dans l'éditeur comme dans l'application.
+
+Il faut un compte gratuit chez un hébergeur de code : **GitHub** ou **Codeberg** (une association à but non lucratif).
+topo s'occupe de tout le reste.
+
+## Sommaire
+
+- [La première publication](#la-première-publication)
+- [Les publications suivantes](#les-publications-suivantes)
+- [Quand quelque chose bloque](#quand-quelque-chose-bloque)
+- [Codeberg, Forgejo, Gitea](#codeberg-forgejo-gitea)
+- [Utiliser des dépôts existants](#utiliser-des-dépôts-existants)
+- [Ouvrir un topo depuis GitHub ou Codeberg](#ouvrir-un-topo-depuis-github-ou-codeberg)
+- [Publication automatique à plusieurs](#publication-automatique-à-plusieurs)
+- [Héberger la page web soi-même](#héberger-la-page-web-soi-même)
+- [Comment ça marche](#comment-ça-marche)
+
+## La première publication
+
+1. Cliquez sur **Publier**.
+2. Si git n'est pas installé sur la machine, la fenêtre explique comment faire, puis « C'est installé, continuer ».
+3. **Connectez votre compte**, une fois pour toutes sur cette machine :
+   - **GitHub** : « Se connecter à GitHub » affiche un code de 8 caractères ; « Copier le code et ouvrir GitHub »,
+     collez-le, cliquez sur *Authorize*. La fenêtre continue toute seule ;
+   - **Codeberg** : voir [plus bas](#codeberg-forgejo-gitea).
+4. La fenêtre montre l'adresse qu'aura votre site, par exemple `https://moi.github.io/bouilland/`. Cochez « Proposer
+   aussi le PDF » si vous voulez qu'il soit téléchargeable, puis **Publier**.
+
+En un geste, topo :
+
+1. crée deux dépôts sur votre compte : un **privé** pour vos données (`bouilland-donnees`) et un **public** pour le
+   site (`bouilland`). Vous n'avez aucun nom à choisir ; si un nom est déjà pris, topo en prend un libre (`-2`, `-3`…),
+   jamais un dépôt existant ;
+2. **sauvegarde vos données** dans le dépôt privé ;
+3. **construit le site** et le PDF, et les met en ligne ;
+4. attend que l'hébergeur ait bien mis la nouvelle version en ligne, puis affiche « C'est en ligne ! » avec le lien.
+   Pendant l'attente, un lien « le voir » ouvre déjà le site.
+
+Vous pouvez fermer la fenêtre pendant la publication : elle se poursuit.
+
+## Les publications suivantes
+
+Après chaque modification, le bouton **Publier** porte une pastille avec le nombre de modifications pas encore
+publiées. Un clic suffit : topo récupère d'abord ce qui a été modifié ailleurs (une autre machine, un autre membre de
+l'équipe), le réunit avec votre travail, envoie le tout, puis remet le site à jour.
+
+## Quand quelque chose bloque
+
+topo dit toujours quoi faire, avec un bouton pour le faire :
+
+- **accès refusé** ou connexion expirée : « Se reconnecter » ;
+- **jeton sans les bons droits** (Codeberg) : « Créer un nouveau jeton », avec le droit qui manque ;
+- **git absent** : comment l'installer ;
+- **PDF impossible** (Typst absent ou trop lent) : « Publier sans le PDF » ;
+- **erreurs dans le topo** : la liste, avant même de publier ;
+- **pas de réseau** : vérifier la connexion ;
+- **quelqu'un a modifié les mêmes fichiers ailleurs** : « Choisir les versions à garder… ». Pour chaque fichier, les
+  deux versions s'affichent côte à côte, les lignes qui diffèrent surlignées ; vous gardez la vôtre ou l'autre (ou
+  tout d'un côté), puis topo réunit, envoie et publie. Tant que vous n'avez rien choisi, rien n'est perdu ni publié.
+
+## Codeberg, Forgejo, Gitea
+
+[Codeberg](https://codeberg.org) est une alternative à GitHub gérée par une association. Dans Publier, à l'étape du
+compte, choisissez « Codeberg, Forgejo ou Gitea ».
+
+**Se connecter.** Deux cas :
+
+- quand l'application topo est enregistrée sur Codeberg, « **Se connecter à Codeberg** » ouvre la page « Autoriser » de
+  Codeberg, puis revient tout seul : rien à créer, rien à coller. Ce mode n'est disponible que si l'éditeur tourne sur
+  cette machine ;
+- sinon (ou en choisissant « utiliser un jeton d'accès ») : « Ouvrir la page des jetons », créez un jeton en cochant
+  **repository : Lecture et écriture** et **user : Lecture et écriture** (nécessaire pour créer les dépôts), puis
+  collez-le dans la fenêtre.
+
+**Ce qui est publié** :
+
+- sur **Codeberg**, le site va sur **Codeberg Pages**, à l'adresse `https://moi.codeberg.page/bouilland/`. topo
+  l'envoie directement au serveur de Codeberg Pages : aucun réglage à faire sur Codeberg ;
+- une autre instance **Forgejo ou Gitea** n'héberge pas de site : le bouton devient **Sauvegarder** et range vos
+  données dans un dépôt privé.
+
+La publication automatique à plusieurs n'existe que sur GitHub.
+
+## Utiliser des dépôts existants
+
+Par défaut, topo crée ses dépôts. Pour en utiliser d'autres : **Options** de la fenêtre Publier, « Utiliser un dépôt
+existant… », à côté des données ou du site. La liste montre les dépôts où votre compte peut écrire.
+
+- **Pour le site** : un dépôt public. Sa branche du site (`gh-pages`, ou `pages` sur Codeberg) est **remplacée** à
+  chaque publication ; ses autres branches ne sont pas touchées.
+- **Pour les données** : un dépôt privé, de préférence (un dépôt public est signalé : vos photos y seraient visibles
+  par tous). S'il contient déjà des données de topo, elles sont réunies avec les vôtres à la publication suivante ; si
+  elles se contredisent, rien ne change et topo propose d'en choisir un autre.
+
+## Ouvrir un topo depuis GitHub ou Codeberg
+
+Sur une nouvelle machine, ou pour travailler sur le topo d'un ami : **Ouvrir depuis GitHub ou Codeberg** (accueil, ou
+menu « Mes topos »). Choisissez le dépôt des données dans la liste de votre compte, ou collez son adresse ; topo en
+fait une copie dans votre dossier des topos et l'ouvre. Publier continue ensuite sur les mêmes dépôts.
+
+En ligne de commande :
+
+```sh
+topo clone moi/bouilland-donnees            # dépôt du compte connecté : copie dans ./bouilland
+topo clone https://codeberg.org/moi/bouilland-donnees.git mon-topo
+topo serve bouilland
+```
+
+La copie utilise le compte connecté dans Publier (dépôts privés compris), ou l'accès de git sur la machine pour un
+autre hébergeur. Aucun jeton n'est écrit dans la copie. Le dépôt doit contenir un topo ou une bibliothèque, et le
+dossier de destination être vide.
+
+## Publication automatique à plusieurs
+
+Quand plusieurs personnes travaillent sur un même topo, chacune publie ses données ; il serait pratique que le site
+suive tout seul. Cochez **Publication automatique** (Options de Publier, sur GitHub, une fois le site publié) : à
+chaque sauvegarde des données par n'importe qui, GitHub reconstruit et republie le site, même si votre machine est
+éteinte.
+
+topo installe pour cela un petit programme (un « workflow » GitHub Actions) dans le dépôt des données, avec une clé qui
+ne donne accès qu'au dépôt du site. Décocher retire tout.
+
+Pour mettre en place la même chose à la main, sans l'éditeur, voir
+[publication automatique manuelle](publication-manuelle.md).
+
+## Héberger la page web soi-même
+
+La page web générée (`build/site/`, ou `topo build --site`) est un simple dossier de fichiers : elle se publie sur
+n'importe quel hébergement statique.
+
+- **GitHub Pages ou Codeberg Pages** : le bouton Publier s'en charge.
+- **Votre serveur** : `task publish:rsync DEST=moi@serveur:/var/www/topo`.
+- **La branche d'un dépôt git** : `task publish:pages PAGES_REMOTE=<remote>` (voir
+  [publication manuelle](publication-manuelle.md)).
+- **Une clé SSH ou un autre hébergeur** : la clé `publish:` de `topo.yaml` est toujours lue ; Publier utilise alors
+  l'accès de git de la machine :
+
+  ```yaml
+  publish: {git: git@github.com:moi/mon-topo.git, branch: gh-pages, pdf: true}
+  ```
+
+Réglages conseillés du serveur : HTTPS ; `Cache-Control: no-cache` pour `sw.js`, `manifest.webmanifest` et les
+`.html` ; un cache court (10 minutes à 1 jour) pour `assets/` et les images ; compression gzip ou brotli pour HTML,
+CSS, JS et JSON.
+
+**Limites de GitHub Pages** : un fichier de plus de 100 Mo est refusé (un PDF trop lourd : réduisez la taille des
+photos), un site ne devrait pas dépasser 1 Go, et tout ce qui est publié est public, PDF compris.
+
+## Comment ça marche
+
+- **Le compte** est rangé sur la machine, lisible par vous seul (`~/.config/topo/github.json` sous Linux). Il n'est
+  jamais envoyé au navigateur. git reçoit l'accès le temps d'une commande, par l'environnement : rien n'est écrit dans
+  sa configuration ni dans l'adresse d'un dépôt. « Se déconnecter » oublie le compte ; on peut aussi retirer l'accès
+  depuis GitHub (*Settings › Applications*).
+- **Droits demandés à GitHub** : `repo` (créer et écrire les dépôts) et `workflow` (publication automatique).
+- **Sur Codeberg**, une connexion par « Autoriser » donne un jeton avec les droits du compte (Forgejo ne permet pas de
+  les limiter) ; il expire au bout d'une heure et topo le renouvelle tout seul.
+- **Le dépôt du site** ne contient que le site, jamais vos fichiers de travail. Chaque publication y ajoute une
+  version, signée d'une identité neutre (`topo`), sans jamais effacer l'historique ; un fichier `CNAME` (domaine
+  personnalisé) est conservé. Garde-fous : aucun fichier caché ni lien symbolique, fichiers de moins de 100 Mo.
+- **Les données** sont un dépôt git ordinaire : un dossier déjà relié à un autre dépôt (adresse SSH, autre hébergeur)
+  est sauvegardé avec l'accès de git de la machine.
+- Le code de chaque hébergeur est dans `internal/forge` ; en ajouter un, c'est écrire une implémentation de plus.
