@@ -47,7 +47,8 @@ import java.util.concurrent.TimeUnit;
  * applications du téléphone peuvent joindre ce port) et annonce son adresse par une ligne TOPO_READY.
  *
  * Les topos sont dans un dossier choisi par l'utilisateur (Documents/topos…), lu et écrit par chemin grâce à
- * l'accès à tous les fichiers ; un dossier vide devient une bibliothèque. Retour (à la racine de la
+ * l'accès à tous les fichiers : c'est le dossier des topos (--root), dont le menu « Mes topos » de l'éditeur
+ * liste les topos et où il range les nouveaux ; vide, un premier topo y est créé. Retour (à la racine de la
  * navigation) : changer de dossier ou quitter. Quitter arrête le serveur proprement (SIGTERM : dernière
  * version automatique de l'historique comprise).
  */
@@ -204,7 +205,7 @@ public class MainActivity extends Activity {
             web.goBack();
             return;
         }
-        String title = serverDir != null ? "Dossier : " + serverDir : "Topo";
+        String title = serverDir != null ? "Dossier des topos : " + serverDir : "Topo";
         dialog = new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setItems(new String[]{"Changer de dossier…", "Quitter"}, (d, which) -> {
@@ -259,8 +260,8 @@ public class MainActivity extends Activity {
     private void askDir() {
         dialog = new AlertDialog.Builder(this)
                 .setTitle("Dossier des topos")
-                .setMessage("Choisissez le dossier de vos topos : un topo, une bibliothèque, ou un dossier vide "
-                        + "(il devient une bibliothèque).")
+                .setMessage("Choisissez le dossier où ranger vos topos, par exemple Documents/topos (vide : "
+                        + "un premier topo y est créé). Le menu « Mes topos » de l'éditeur passe de l'un à l'autre.")
                 .setCancelable(false)
                 .setPositiveButton("Choisir…", (d, w) -> chooseDir())
                 .setNegativeButton("Quitter", (d, w) -> finish())
@@ -300,7 +301,7 @@ public class MainActivity extends Activity {
         }
         showMessage("Topo", "Ouverture de " + dir + "…");
         final String exe = getApplicationInfo().nativeLibraryDir + "/libtopo.so";
-        final ProcessBuilder pb = new ProcessBuilder(exe, "serve", "--app", "--addr", "127.0.0.1:0", dir);
+        final ProcessBuilder pb = new ProcessBuilder(exe, "serve", "--app", "--addr", "127.0.0.1:0", "--root", dir);
         pb.redirectErrorStream(true);
         Map<String, String> env = pb.environment();
         env.put("HOME", getFilesDir().getPath());
@@ -311,8 +312,6 @@ public class MainActivity extends Activity {
         if (typst.canExecute()) env.put("TOPO_TYPST", typst.getPath());
         final Process p;
         try {
-            String[] kids = new File(dir).list();
-            if (kids != null && kids.length == 0) run(exe, "init", "--library", dir); // dossier vide : bibliothèque
             p = pb.start();
         } catch (Exception e) {
             addLog(e.toString());
@@ -347,15 +346,6 @@ public class MainActivity extends Activity {
         }, "topo-serve").start();
     }
 
-    private void run(String... cmd) throws Exception {
-        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = r.readLine()) != null) addLog(line);
-        }
-        if (p.waitFor() != 0) throw new Exception(String.join(" ", cmd) + " : échec");
-    }
-
     private void stopServer() {
         final Process p = server;
         server = null;
@@ -385,7 +375,7 @@ public class MainActivity extends Activity {
             lines = String.join("\n", log);
         }
         showMessage("L'éditeur s'est arrêté" + (code >= 0 ? " (code " + code + ")" : ""),
-                "Dossier : " + serverDir + "\n\n" + lines + "\n\nRetour : changer de dossier ou quitter.");
+                "Dossier des topos : " + serverDir + "\n\n" + lines + "\n\nRetour : changer de dossier ou quitter.");
     }
 
     private void showMessage(String title, String text) {

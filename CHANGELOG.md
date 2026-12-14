@@ -10,6 +10,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Application **Android** : le dossier choisi devient le dossier des topos ; le menu « Mes topos » passe d'un topo à
+  l'autre et crée un nouveau topo ou une bibliothèque, sans relancer l'application. Un dossier vide reçoit un premier
+  topo ; un topo ou une bibliothèque choisi avec une version précédente s'ouvre comme avant.
 - **Dossier des topos** (`~/Topos` par défaut, `topo serve --root`) : son contenu est listé dans l'accueil et « Mes
   topos », les nouveaux topos et les copies s'y rangent d'après leur titre ; sur le réseau, création et ouverture
   limitées à ce dossier.
@@ -67,6 +70,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- « Ouvrir depuis GitHub ou Codeberg » n'est proposé que si `git` est installé (pas dans l'application Android).
 - Documentation réorganisée et réécrite : un README court (installer, premier topo, vocabulaire, commandes) et des
   guides dans `docs/guide/` (éditeur, PDF et page web, bibliothèques, publication, publication manuelle, sécurité,
   service hébergé) ; README des applications de bureau et Android et CONTRIBUTING réécrits ;

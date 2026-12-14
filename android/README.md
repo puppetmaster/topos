@@ -14,19 +14,24 @@ ouvrez-le sur l'appareil et acceptez l'installation d'applications de cette sour
 
 1. Au premier lancement, Android demande l'**accès à tous les fichiers**. Topo range vos topos dans un dossier
    ordinaire du téléphone : les autres applications y ont accès aussi (sauvegarde, partage, git dans Termux).
-2. Choisissez le **dossier de vos topos**, par exemple `Documents/topos` : un topo, une bibliothèque, ou un dossier vide,
-   qui devient une bibliothèque.
+2. Choisissez le **dossier de vos topos**, par exemple `Documents/topos`. S'il est vide, Topo y crée un premier topo.
+   Le menu **Mes topos**, en haut à gauche de l'éditeur, liste les topos de ce dossier, passe de l'un à l'autre et en
+   crée de nouveaux (« Nouveau topo », « Nouvelle bibliothèque »), rangés dedans d'après leur titre.
 3. Le bouton **Retour** défait d'abord ce qui est ouvert dans l'éditeur, une étape à la fois (menu, boîte de dialogue,
    panneau, tracé en cours, sélection, plein écran), puis revient à la page précédente. Tout en haut, il propose de
-   changer de dossier ou de quitter. Quitter arrête l'éditeur proprement, sans rien perdre.
+   changer de dossier des topos ou de quitter. Quitter arrête l'éditeur proprement, sans rien perdre.
 4. Sur une tablette avec stylet, ouvrez un secteur en **plein écran** (bouton, ou `E`) : le doigt déplace et zoome la
    photo, le stylet trace. Voir [Au doigt et au stylet](../docs/guide/editeur.md#au-doigt-et-au-stylet) dans le guide
    de l'éditeur.
 
 Les PDF et autres fichiers téléchargés depuis l'éditeur arrivent dans **Téléchargements**.
 
-Sur Android, on change de dossier par le bouton Retour, tout en haut de la navigation : le menu « Mes topos » et
-l'accueil des autres versions n'y sont pas proposés.
+Si vous aviez choisi un topo ou une bibliothèque avec une version précédente, il s'ouvre comme avant, et le dossier
+qui le contient sert de dossier des topos.
+
+Ce qui manque encore sur Android : l'accueil des autres versions, et « Ouvrir depuis GitHub ou Codeberg » (il faut
+`git`, absent du téléphone). Pour récupérer un topo sauvegardé, copiez-le avec git dans Termux, dans le dossier des
+topos.
 
 ## Pour les développeurs
 
@@ -35,9 +40,12 @@ l'accueil des autres versions n'y sont pas proposés.
 - Une application Android ne peut exécuter que ses bibliothèques natives : le programme `topo` (compilé pour
   `android/arm64`, sans cgo) est donc rangé dans l'APK sous le nom `lib/arm64-v8a/libtopo.so`, et Typst (sa version
   officielle `linux-arm64`, statique) sous `libtypst.so`.
-- `MainActivity` lance `libtopo.so serve --app --addr 127.0.0.1:0 <dossier>` : un port libre, un **jeton d'accès
-  exigé** (les autres applications du téléphone peuvent joindre 127.0.0.1), et une ligne `TOPO_READY <adresse>` que
-  l'activité lit pour afficher l'éditeur dans une WebView. Arrêt : SIGTERM.
+- `MainActivity` lance `libtopo.so serve --app --addr 127.0.0.1:0 --root <dossier des topos>` : un port libre, un
+  **jeton d'accès exigé** (les autres applications du téléphone peuvent joindre 127.0.0.1), et une ligne
+  `TOPO_READY <adresse>` que l'activité lit pour afficher l'éditeur dans une WebView. Arrêt : SIGTERM.
+- Changer de topo (menu « Mes topos ») relance l'éditeur dans le même processus, sur le même port et avec le même
+  jeton : la page garde son accès. Pas d'accueil (il n'exige pas de jeton) ni de chemin tapé : seuls les dossiers du
+  dossier des topos et les récents s'ouvrent.
 - Le cache des images est dans le cache de l'application (`TOPO_CACHE_DIR`), qu'Android peut vider.
 - En arrière-plan, la page est mise en pause et le serveur surveille le dossier moins souvent (toutes les 5 s au lieu
   de 500 ms) : sur le stockage partagé, chaque passage coûte cher.

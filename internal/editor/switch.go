@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -157,7 +158,7 @@ func (l *LocalSwitcher) Places(*http.Request) (Places, error) {
 	// ouvert, nommé d'après le titre (NewNamed)
 	root := l.root()
 	p := Places{Current: cur, OpenPath: l.PathAllowed, Browse: l.Browse != nil, New: l.PathAllowed || l.Browse != nil || l.Parent != "" || root != "",
-		Clone: l.PathAllowed || l.Browse != nil || root != "", Items: []Place{}}
+		Clone: (l.PathAllowed || l.Browse != nil || root != "") && hasGit(), Items: []Place{}}
 	// avec un dossier des topos, on crée d'après le titre, dedans ; sur le réseau, à côté du dossier ouvert
 	p.NewNamed = root != "" || (!l.PathAllowed && l.Browse == nil)
 	if root != "" {
@@ -347,6 +348,12 @@ func shortPath(dir string) string {
 		}
 	}
 	return dir
+}
+
+// hasGit : git est installé (copie d'un dépôt ; absent de l'application Android).
+func hasGit() bool {
+	_, err := exec.LookPath("git")
+	return err == nil
 }
 
 // isWorkspaceDir : dossier que l'éditeur sait ouvrir.
