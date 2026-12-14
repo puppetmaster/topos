@@ -1,0 +1,223 @@
+package history
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Dépôt distant des données (« origin ») : envoyer les versions locales et récupérer
+// celles faites ailleurs (une autre machine, un autre membre de l'équipe). Les commandes
+// réseau ne posent jamais de question : l'accès vient de env (github.GitEnv) ou de git
+// sur la machine (clé SSH sans phrase de passe à saisir, gestionnaire d'identifiants).
+
+// netTimeout borne une commande réseau (photos d'un premier envoi : plusieurs centaines de Mo).
+const netTimeout = 15 * time.Minute
+
+// ErrConflict : les versions locales et distantes touchent les mêmes lignes ; rien n'a
+// été modifié (la fusion est annulée).
+var ErrConflict = errors.New("des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : rien n'a été fusionné")
+
+// Remote : adresse du dépôt distant origin ("" s'il n'y en a pas).
+func (r *Repo) Remote() string {
+	out, err := r.run(context.Background(), nil, "config", "--get", "remote.origin.url")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// SetRemote règle l'adresse d'origin (créé s'il n'existe pas).
+func (r *Repo) SetRemote(url string) error {
+	if url == "" || strings.HasPrefix(url, "-") || strings.ContainsAny(url, " \t\r\n") {
+		return errors.New("adresse de dépôt invalide")
+	}
+	ctx := context.Background()
+	if r.Remote() == "" {
+		_, err := r.run(ctx, nil, "remote", "add", "origin", url)
+		return err
+	}
+	_, err := r.run(ctx, nil, "remote", "set-url", "origin", url)
+	return err
+}
+
+var branchRe = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,200}$`)
+
+// Branch : la branche courante (main pour un dépôt neuf).
+func (r *Repo) Branch() (string, error) {
+	out, err := r.run(context.Background(), nil, "symbolic-ref", "--short", "-q", "HEAD")
+	b := strings.TrimSpace(string(out))
+	if err != nil || !branchRe.MatchString(b) || strings.HasPrefix(b, "-") {
+		return "", errors.New("aucune branche courante (HEAD détaché) : envoi impossible")
+	}
+	return b, nil
+}
+
+// hasCommit : le dépôt a au moins une version.
+func (r *Repo) hasCommit() bool {
+	_, err := r.run(context.Background(), nil, "rev-parse", "-q", "--verify", "HEAD")
+	return err == nil
+}
+
+// Ahead : versions locales pas encore envoyées, d'après le dernier état connu du dépôt
+// distant (sans réseau) ; -1 si la branche n'y a jamais été envoyée.
+func (r *Repo) Ahead() int {
+	b, err := r.Branch()
+	if err != nil || !r.hasCommit() {
+		return 0
+	}
+	if _, err := r.run(context.Background(), nil, "rev-parse", "-q", "--verify", "refs/remotes/origin/"+b); err != nil {
+		return -1
+	}
+	out, err := r.run(context.Background(), nil, "rev-list", "--count", "refs/remotes/origin/"+b+"..HEAD")
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(strings.TrimSpace(string(out)))
+	return n
+}
+
+// SyncResult : bilan d'un envoi.
+type SyncResult struct {
+	Branch string `json:"branch"`
+	Pulled int    `json:"pulled"` // versions récupérées du dépôt distant
+	Pushed int    `json:"pushed"` // versions envoyées
+}
+
+// SyncOptions : accès réseau, auteur de la fusion, et verrou pris pendant la
+// modification des fichiers (fusion) : l'éditeur y suspend les écritures.
+type SyncOptions struct {
+	Env    []string
+	Author Author
+	Lock   func() (unlock func())
+	Step   func(string)
+}
+
+// Sync récupère les versions du dépôt distant (fusion, annulée en cas de conflit) puis
+// envoie les versions locales. Les modifications non versionnées doivent l'avoir été
+// avant (l'éditeur crée une version juste avant).
+func (r *Repo) Sync(ctx context.Context, o SyncOptions) (SyncResult, error) {
+	var res SyncResult
+	if o.Step == nil {
+		o.Step = func(string) {}
+	}
+	if o.Lock == nil {
+		o.Lock = func() func() { return func() {} }
+	}
+	if r.Remote() == "" {
+		return res, errors.New("aucun dépôt distant réglé")
+	}
+	b, err := r.Branch()
+	if err != nil {
+		return res, err
+	}
+	res.Branch = b
+	if !r.hasCommit() {
+		return res, errors.New("rien à envoyer : aucune version")
+	}
+	env := append([]string{}, o.Env...)
+	if os.Getenv("GIT_SSH_COMMAND") == "" && os.Getenv("GIT_SSH") == "" {
+		if v, _ := r.run(ctx, nil, "config", "--get", "core.sshCommand"); strings.TrimSpace(string(v)) == "" {
+			env = append(env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
+		}
+	}
+	net := func(args ...string) ([]byte, error) {
+		c, cancel := context.WithTimeout(ctx, netTimeout)
+		defer cancel()
+		return r.runT(c, env, args...)
+	}
+
+	o.Step("Récupération des modifications faites ailleurs")
+	if _, err := net("fetch", "-q", "--no-tags", "origin"); err != nil {
+		return res, netError(err)
+	}
+	remoteRef := "refs/remotes/origin/" + b
+	if _, err := r.run(ctx, nil, "rev-parse", "-q", "--verify", remoteRef); err == nil {
+		out, err := r.run(ctx, nil, "rev-list", "--left-right", "--count", "HEAD..."+remoteRef)
+		if err != nil {
+			return res, err
+		}
+		var ahead, behind int
+		if _, err := fmt.Sscanf(strings.TrimSpace(string(out)), "%d %d", &ahead, &behind); err != nil {
+			return res, fmt.Errorf("git rev-list : %q", out)
+		}
+		if behind > 0 {
+			o.Step("Fusion des modifications faites ailleurs")
+			unlock := o.Lock()
+			err := r.merge(ctx, remoteRef, ahead == 0, o.Author)
+			unlock()
+			if err != nil {
+				return res, err
+			}
+			res.Pulled = behind
+		}
+		res.Pushed = ahead
+	} else {
+		out, err := r.run(ctx, nil, "rev-list", "--count", "HEAD")
+		if err == nil {
+			res.Pushed, _ = strconv.Atoi(strings.TrimSpace(string(out)))
+		}
+	}
+	if res.Pushed > 0 || res.Pulled > 0 {
+		o.Step("Envoi des versions")
+		if _, err := net("push", "-q", "--no-verify", "-u", "origin", "HEAD:refs/heads/"+b); err != nil {
+			return res, netError(err)
+		}
+	}
+	return res, nil
+}
+
+// merge fusionne ref : en avance rapide si possible, sinon par une version de fusion ;
+// en cas de conflit, la fusion est annulée (ErrConflict) et rien ne change.
+func (r *Repo) merge(ctx context.Context, ref string, ff bool, a Author) error {
+	if ff {
+		_, err := r.run(ctx, nil, "merge", "-q", "--ff-only", ref)
+		return err
+	}
+	name, email := a.Name, a.Email
+	if !r.hasIdentity() || name != "" {
+		if name == "" {
+			name = "topo"
+		}
+		if email == "" {
+			email = "topo@localhost"
+		}
+	} else {
+		name, email = "", ""
+	}
+	var env []string
+	if name != "" {
+		env = []string{"GIT_AUTHOR_NAME=" + name, "GIT_AUTHOR_EMAIL=" + email, "GIT_COMMITTER_NAME=" + name, "GIT_COMMITTER_EMAIL=" + email}
+	}
+	if _, err := r.run(ctx, env, "merge", "-q", "--no-edit", "--no-verify", "-m", "Fusion des modifications faites ailleurs", ref); err != nil {
+		// fusion commencée puis arrêtée (MERGE_HEAD) : conflit ; elle est annulée
+		if _, herr := r.run(ctx, nil, "rev-parse", "-q", "--verify", "MERGE_HEAD"); herr == nil {
+			_, _ = r.run(ctx, nil, "merge", "--abort")
+			return ErrConflict
+		}
+		return err
+	}
+	return nil
+}
+
+// netError : message compréhensible pour les échecs d'accès courants.
+func netError(err error) error {
+	m := err.Error()
+	switch {
+	case strings.Contains(m, "Authentication failed") || strings.Contains(m, "could not read Username") ||
+		strings.Contains(m, "Permission denied") || strings.Contains(m, "403"):
+		return errors.New("accès au dépôt refusé : reconnectez votre compte GitHub (ou vérifiez la clé SSH de cette machine)")
+	case strings.Contains(m, "Could not resolve host") || strings.Contains(m, "unable to access"):
+		return errors.New("dépôt injoignable : vérifiez la connexion à Internet")
+	case strings.Contains(m, "rejected"):
+		return errors.New("envoi refusé : le dépôt a changé pendant l'envoi, recommencez")
+	case strings.Contains(m, "not found") || strings.Contains(m, "does not appear to be a git repository"):
+		return errors.New("dépôt introuvable : vérifiez son nom et vos droits")
+	}
+	return err
+}

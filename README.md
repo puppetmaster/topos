@@ -14,6 +14,7 @@ Pour le PDF, `typst` (≥ 0.13) doit être à côté du programme `topo`, dans l
 ### Application de bureau
 
 L'éditeur existe aussi en application (fenêtre native, sans `topo serve` à lancer) : voir [desktop/README.md](desktop/README.md).
+Et en application **Android** (téléphones et tablettes arm64, Typst fourni, sans Termux) : voir [android/README.md](android/README.md).
 ```sh
 task desktop:run                  # ou : task desktop:run DIR=mon-topo
 ```
@@ -62,18 +63,20 @@ topo serve ma-biblio --addr 127.0.0.1:9000 --pdf   # --pdf : reconstruit aussi l
   Le JavaScript d'un thème tourne sur l'origine des pages web et ne peut donc pas appeler l'éditeur.
 - **Pages web** : celle de chaque topo est servie sous `/<topo>/` (à la racine pour un topo autonome ; la racine d'une
   bibliothèque liste ses topos). Elle est **générée à la demande** (au premier affichage), puis reconstruite et rechargée
-  toute seule quand un fichier qui la concerne change (surveillance toutes les 500 ms, `build/` ignoré). Modifier un site
+  toute seule quand un fichier qui la concerne change (surveillance toutes les 500 ms tant que l'éditeur sert des pages,
+  toutes les 5 s au repos et réveillée à la première requête ; `build/` ignoré). Modifier un site
   partagé ne reconstruit que les topos qui l'utilisent et dont la page web a déjà été ouverte : jamais tous les topos à
   chaque frappe. Le lien « ✎ Éditer » de la page web ouvre ce qu'elle montre (topo, site ou secteur).
 - **Navigation** : en tête, la marque **Topo** (retour à l'accueil) et deux entrées, **Topos** et **Sites** ; sous
   l'en-tête, un **fil d'Ariane** dont chaque niveau est un lien (`Topos › Côte-d'Or › Apparence`, `Sites › Arcenant › Ultime
   atome`). Chaque niveau a une icône, une couleur et un mot constants (**Topo**, **Site**, **Secteur** : jamais la couleur
   seule), de sorte que l'on voit d'un coup d'œil dans quel topo, quel site ou quel secteur on est.
-- **En-tête commun** (toutes les pages, toujours dans le même ordre) : marque, navigation, état d'enregistrement
-  (« Enregistré » / « Enregistrement… » / « Non enregistré : raison »), Annuler / Rétablir (icônes, infobulle),
-  bouton à bascule **Aperçu PDF** (pages Secteur, Site, Informations, Apparence ; `P` ; pas sur téléphone, où il reste
-  dans le menu), **Aperçu ▾** (menu : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
-  plusieurs topos utilisent le site) et « ? » (aide : 8 lignes essentielles, « Tous les raccourcis » replié). **Il n'y a
+- **En-tête commun** (toutes les pages, toujours dans le même ordre, en groupes séparés par un filet) : marque,
+  navigation ; état d'enregistrement (« Enregistré » / « Enregistrement… » / « Non enregistré : raison »), Annuler /
+  Rétablir (icônes, infobulle) ; **Historique** ; bouton à bascule **PDF** (aperçu PDF à côté de la page : pages
+  Secteur, Site, Informations, Apparence ; `P` ; pas sur téléphone, où il reste dans le menu) accolé à **Aperçu ▾** ;
+  **Publier** (pages d'un topo : données et site sur GitHub, voir « Envoyer sur GitHub »). Le menu **Aperçu ▾** contient : aperçu PDF à côté de la page, page web, **PDF complet**, et « Avec le topo … » seulement quand
+  plusieurs topos utilisent le site. Enfin « ? » (aide : 8 lignes essentielles, « Tous les raccourcis » replié). **Il n'y a
   plus de bouton Enregistrer** : voir « Enregistrement automatique ». Sur un secteur, le sélecteur de secteur est dans le fil
   d'Ariane (avec la page du site et les autres sites).
 - **Topos** (`/edit`, l'accueil) : le nom de la bibliothèque, une **carte par topo** (couverture ou vignette de repli,
@@ -345,6 +348,30 @@ un clic simple sur un nœud non sélectionné le sélectionne seul ; `Échap` vi
 - `B` : si tous les nœuds sélectionnés (sauf le dernier point, toujours relais) sont déjà des relais, on les retire ; sinon
   ils deviennent tous des relais. `Maj`+`B` : tous les relais sélectionnés prennent le type qui suit celui du premier.
 - Les poignées ne s'affichent que pour un seul nœud sélectionné.
+
+Sur écran tactile, sans clavier : le bouton **Multi** de la barre de la photo (outil Sélection, voie tracée) fait office de
+`Ctrl` tant qu'il est enfoncé : toucher un nœud l'ajoute ou le retire, glisser sur la photo encadre des nœuds qui
+s'ajoutent à la sélection, et un toucher à côté ne la vide pas. Relâcher Multi pour glisser le groupe.
+
+### Plein écran, écran tactile et stylet
+
+- **Plein écran** (`E` ou le bouton de la barre de la photo) : la photo occupe tout l'écran, avec une barre pour changer
+  de voie (liste, ◀ ▶ ; flèches ← → au clavier), annuler / rétablir et **Infos**, qui ouvre la fiche de la voie
+  par-dessus la photo (à droite, ou en bas sur un écran étroit). `Échap` ou le bouton le quitte.
+- **Stylet** : le premier contact du stylet le fait reconnaître ; dès lors la paume est ignorée et **le doigt déplace
+  et zoome** la photo sans rien modifier (le bouton à main, dans la barre, rend au doigt l'édition). La gomme retire un
+  point, le bouton latéral fait un clic droit.
+- **Tracé à main levée** : outil Tracer, glisser le stylet dessine la voie d'un trait ; au lever, le trait est simplifié
+  en points ordinaires (tolérance de quelques pixels à l'écran), lissés et modifiables comme ceux posés au clic. Sans voie
+  choisie, le trait crée la voie ; sinon il prolonge son sommet. Le premier point s'accroche à l'aimant. Un simple
+  toucher du stylet pose un point.
+- En traçant, toucher le numéro, le nom ou la cotation d'**une autre voie** ne change pas de voie : le toucher compte
+  comme sur la photo (changer de voie : `Alt` / `Ctrl` + clic, la liste ou ◀ ▶).
+- **Pavé de cotation** (écran tactile) : sous le champ Cotation, des pastilles composent la cotation dans l'échelle du
+  topo (chiffre, puis lettre et signe ; française, Font, UIAA ou YDS) et rappellent les cotations déjà utilisées dans le
+  secteur. Le champ reste modifiable au clavier, avec la même vérification.
+- Application Android : **Retour** défait d'abord ce qui est ouvert, une étape à la fois (menu ou boîte de dialogue,
+  panneau d'outil, Infos, tracé en cours, nœuds, voie, plein écran), puis revient à la page précédente.
 
 ### Voies qui partagent des points
 
@@ -801,30 +828,56 @@ contenu) ; compression gzip/brotli pour HTML, CSS, JS, JSON ; HTTPS. GitHub Page
 (aucun réglage possible) : acceptable, le service worker recharge ce qu'il précharge sans passer par ce cache. Détails
 et limites : `DESIGN.md`, section « Hébergement ».
 
-## Publier depuis l'éditeur
+## Envoyer sur GitHub depuis l'éditeur
 
-Menu **Aperçu › Publier le site…** (éditeur et application de bureau) :
+Bouton **Publier** de l'en-tête (éditeur et application de bureau). Trois parties :
 
-- **Réglages** : l'adresse du dépôt (`https://github.com/moi/mon-topo.git` ou `git@github.com:moi/mon-topo.git`), la
-  branche du site (`gh-pages` par défaut, jamais `main` ni `master`) et « Joindre le PDF ». Ils sont enregistrés dans
-  `topo.yaml` :
-  ```yaml
-  publish: {git: https://github.com/moi/mon-topo.git, pdf: true}   # branch: gh-pages par défaut
-  ```
-- **« Publier maintenant »** construit le site à neuf (et le PDF), comme `topo build --site-pdf`. Il le pousse ensuite
-  par un nouveau commit sur la branche choisie, d'une identité neutre : la branche ne contient ensuite que le site (les
-  fichiers qu'il ne produit plus en disparaissent), mais son historique est conservé (le commit distant en devient le
-  parent, jamais de `push -f` ; seule la différence est envoyée) et ses fichiers que le site ne produit pas sont repris
-  (`CNAME` : domaine personnalisé). Mêmes garde-fous que `task publish:pages` : le dépôt est
-  d'abord lu (une branche existante mais injoignable refuse la publication), aucun fichier caché ni lien symbolique,
-  fichiers de moins de 100 Mo, `.nojekyll` ajouté. La fenêtre montre l'étape en cours, puis le résultat et le lien vers
-  le site.
-- **Accès au dépôt** : ce sont ceux de git sur la machine. Pour GitHub, une clé SSH, ou `gh auth login` puis
-  `gh auth setup-git`. Topo ne stocke et ne demande **aucun jeton**, et une adresse qui contient un identifiant ou un
-  jeton est refusée. Git ne pose aucune question pendant l'envoi : sans accès, la publication échoue avec un message
-  qui explique quoi faire. L'adresse du dépôt n'apparaît jamais dans les messages d'erreur.
-- **Dans le dépôt GitHub**, une seule fois : *Settings › Pages › Build and deployment › Deploy from a branch*, puis
-  la branche choisie, dossier `/ (root)`.
+**1. Compte GitHub.** « Se connecter à GitHub » affiche un code de 8 caractères ; « Copier le code et ouvrir GitHub »
+ouvre `github.com/login/device` : coller le code, valider l'accès. Une fois par machine, sans clé SSH ni jeton à
+copier. Le compte est rangé sur la machine, lisible par l'utilisateur seul (`~/.config/topo/github.json` sous Linux,
+dossier de configuration du système ailleurs), et n'est jamais envoyé au navigateur ; git reçoit l'accès le temps
+d'une commande, par l'environnement (rien dans sa configuration ni dans l'adresse d'un dépôt). « Se déconnecter »
+oublie le compte ; on peut aussi retirer l'accès sur GitHub (*Settings › Applications › Authorized OAuth Apps*).
+Droits demandés : `repo` (dépôts) et `workflow` (publication automatique). Indisponible en mode hébergé. L'application OAuth de topo est fixée dans le code
+(`internal/editor.GitHubClientID`) ; `TOPO_GITHUB_CLIENT_ID` la remplace (essais, autre application).
+
+**2. Données** (le dossier ouvert : bibliothèque ou topo autonome, avec ses photos). « Relier ce dépôt » : nom proposé
+d'après le titre, `nom` pour votre compte ou `organisation/nom` ; le dépôt est créé **privé** s'il n'existe pas,
+l'historique Git est activé au besoin et le dépôt devient son `origin`. « **Envoyer les données** » crée une version
+des modifications en cours, récupère celles faites ailleurs (autre machine, autre membre de l'équipe) puis envoie.
+Des modifications indépendantes sont fusionnées ; si les mêmes lignes ont changé des deux côtés, la fusion est
+annulée et rien ne change (message « conflit »). L'éditeur suspend les écritures le temps de la fusion. Un dossier
+déjà relié à un autre dépôt (adresse SSH, autre hébergeur) s'envoie avec l'accès de git sur la machine.
+
+**3. Site web du topo.** Nom du dépôt du site (proposé : `<titre>-site`) et « Joindre le PDF ». « **Publier sur
+GitHub** » crée le dépôt s'il n'existe pas (**public** : GitHub Pages l'exige pour un compte gratuit ; il ne contient
+que le site, jamais les fichiers de travail), le règle dans `topo.yaml` (`publish:`), construit le site à neuf
+(comme `topo build --site-pdf`), le pousse sur la branche `gh-pages` et **active GitHub Pages**. La fenêtre donne
+l'adresse du site (`https://<compte>.github.io/<dépôt>/`). Ensuite, « Publier le site » republie dans le même dépôt.
+
+La publication ajoute un commit à `gh-pages`, d'une identité neutre : la branche ne contient ensuite que le site,
+son historique est conservé (jamais de `push -f`) et ses fichiers que le site ne produit pas sont repris (`CNAME` :
+domaine personnalisé). Garde-fous : le dépôt est d'abord lu (une branche existante mais injoignable refuse la
+publication), aucun fichier caché ni lien symbolique, fichiers de moins de 100 Mo, `.nojekyll` ajouté. L'adresse
+d'un dépôt n'apparaît jamais dans les messages d'erreur.
+
+**Publication automatique** (case « Publier automatiquement à chaque envoi des données », une fois le site publié et
+les données reliées, toutes deux sur GitHub) : à chaque envoi des données, GitHub Actions reconstruit le site et le
+publie, sans passer par la machine (utile à plusieurs : le site suit les données envoyées par chacun). topo crée une
+paire de clés SSH : la publique devient une clé de déploiement (écriture) du seul dépôt du site, la privée un secret
+d'Actions du dépôt des données (`TOPO_SITE_KEY_<TOPO>`, chiffré pour ce dépôt ; elle ne reste pas sur la machine). Il
+écrit `.github/workflows/topo-site-<topo>.yml` dans le dépôt des données, le versionne et envoie les données. Le
+workflow extrait les données et topo (dépôt public, version de l'éditeur), installe Typst (somme vérifiée), construit
+le site et le publie par `scripts/publish-pages.sh`, en vérifiant la clé d'hôte de GitHub. Décocher retire le fichier,
+la clé et le secret. Droit GitHub nécessaire : `workflow` (une connexion antérieure à cette option doit être refaite).
+Le fichier généré est vérifié par `task ci:publication:check` (actionlint).
+
+**Autres hébergeurs, clé SSH** : plus dans la fenêtre. La clé `publish:` de `topo.yaml` reste lue (le bouton
+« Publier le site » utilise alors l'accès de git sur la machine) :
+```yaml
+publish: {git: git@github.com:moi/mon-topo.git, branch: gh-pages, pdf: true}
+```
+et les tâches `task publish:pages` (branche d'un dépôt git) et `task publish:rsync` (serveur) restent disponibles.
 
 ## Publication automatique
 
@@ -967,7 +1020,10 @@ Les tâches courantes passent par [Task](https://taskfile.dev) (`task` pour la l
 Cache d'images : les redimensionnements sont mis en cache hors du dossier de sortie, dans le dossier de cache de
 l'utilisateur (`~/.cache/topo/img` sous Linux), partagé entre `build` et `serve` : un `-o` neuf ou un `rm -rf build` ne
 repart donc pas de zéro. `TOPO_CACHE_DIR=/chemin` choisit un autre dossier. Les images sont calculées en parallèle
-(jusqu'à 8 tâches, mémoire bornée). Purge automatique, au plus une fois par jour : variantes inutilisées depuis 60 jours,
+(jusqu'à 8 tâches, mémoire bornée). La mémoire suit celle de la machine : le budget des redimensionnements est le
+quart de la mémoire disponible (entre 128 Mo et 1,25 Go), pour que le système ne tue ni `topo` ni le navigateur sur un
+téléphone (Termux), et elle est rendue au système dès que les calculs sont finis ; l'éditeur n'affiche jamais une photo
+en pleine résolution (réductions `?w=` du cache, montées au zoom) ; pour forcer : `TOPO_IMG_WORKERS=n` (tâches parallèles), `TOPO_IMG_BUDGET_MB=n` (budget en Mo). Purge automatique, au plus une fois par jour : variantes inutilisées depuis 60 jours,
 puis les plus anciennes au-delà de 4 Gio ; supprimer le dossier à la main est toujours sans danger.
 
 **Publier le site seul dans un dépôt public séparé.** `task publish:pages` ne pousse que le contenu de `build/site` (plus un `.nojekyll`) : il remplace celui de la branche `PAGES_BRANCH` (défaut `gh-pages`, jamais `main`/`master`) du remote `PAGES_REMOTE` du dépôt du projet, en ajoutant un commit à son historique — le `CNAME` déjà sur la branche est conservé. Pour ne rien exposer des sources (YAML, photos d'origine, `.corbeille/`, `.bak`), ajoutez le dépôt public vide comme remote : `git remote add site git@github.com:moi/mon-topo-site.git`, puis `task publish:pages TOPO=mon-topo PAGES_REMOTE=site`, et activez GitHub Pages sur la branche `gh-pages`. Le commit est signé d'une identité neutre (`topo <topo@users.noreply.github.com>`), jamais de votre `user.name`/`user.email` ; pour une autre : `PAGES_AUTHOR_NAME=… PAGES_AUTHOR_EMAIL=… task publish:pages …`. Avec `PAGES_PDF=1`, le PDF est joint au site publié (`topo build -site-pdf` : `<topo>.pdf` à la racine, bouton « Télécharger le PDF » avec sa taille sur l'accueil, jamais préchargé hors ligne).

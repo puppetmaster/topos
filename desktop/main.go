@@ -39,6 +39,7 @@ var icon []byte
 type desk struct {
 	app   *application.App
 	win   *application.WebviewWindow
+	menuBar *application.Menu // barre de menu de la fenêtre (retirée puis remise : showMenuBar)
 	cfg   *config
 	mu    sync.Mutex
 	cur   *session
@@ -65,7 +66,8 @@ func main() {
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 		OnShutdown:  func() { _ = d.stop() },
 	})
-	d.app.Menu.Set(d.menu())
+	d.menuBar = d.menu()
+	d.app.Menu.Set(d.menuBar)
 	d.win = d.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "Topo",
 		Width:     1400,
@@ -73,6 +75,12 @@ func main() {
 		MinWidth:  800,
 		MinHeight: 560,
 		URL:       "/",
+	})
+	// barre de menu masquée au dernier lancement : retirée une fois la fenêtre construite
+	d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		if d.cfg.menuHidden() {
+			d.showMenuBar(false)
+		}
 	})
 	start := ""
 	if len(os.Args) > 1 {
@@ -121,11 +129,51 @@ func (d *desk) menu() *application.Menu {
 	}
 	v := m.AddSubmenu("Affichage")
 	v.Add("Recharger").SetAccelerator("CmdOrCtrl+R").OnClick(func(*application.Context) { d.win.Reload() })
+	if menuBarHideable() {
+		// sans raccourci de menu : la barre masquée n'en a plus ; Ctrl+Maj+M est lu par la page (les deux basculeraient)
+		v.Add("Masquer la barre de menu (Ctrl+Maj+M)").OnClick(func(*application.Context) { go d.showMenuBar(false) })
+	}
 	m.AddRole(application.WindowMenu)
 	h := m.AddSubmenu("Aide")
 	h.Add("Code source et licence (AGPL v3)").OnClick(func(*application.Context) { _ = d.app.Browser.OpenURL(editor.SourceURL) })
 	h.Add("Version " + version).SetEnabled(false)
 	return m
+}
+
+// menuBarHideable : la barre de menu appartient à la fenêtre (Linux, Windows) ; sous
+// macOS, elle est celle du système, en haut de l'écran.
+func menuBarHideable() bool { return runtime.GOOS != "darwin" }
+
+// menuBarFunc : réglage passé à l'éditeur (nil sous macOS : rien à masquer).
+func (d *desk) menuBarFunc() func(*bool) bool {
+	if !menuBarHideable() {
+		return nil
+	}
+	return d.menuBarAPI
+}
+
+// showMenuBar affiche ou masque la barre de menu de la fenêtre et retient le choix. Wails
+// n'a pas de « masquer » sous Linux : la fenêtre perd son menu (et ses raccourcis), puis
+// le retrouve. Renvoie l'état obtenu.
+func (d *desk) showMenuBar(show bool) bool {
+	if !menuBarHideable() {
+		return true
+	}
+	if show {
+		d.win.SetMenu(d.menuBar)
+	} else {
+		d.win.SetMenu(nil)
+	}
+	d.cfg.setMenuHidden(!show)
+	return show
+}
+
+// menuBarAPI : réglage de la barre de menu depuis la page (editor.Options.MenuBar, accueil).
+func (d *desk) menuBarAPI(show *bool) bool {
+	if show != nil {
+		return d.showMenuBar(*show)
+	}
+	return !d.cfg.menuHidden()
 }
 
 func (d *desk) current() *session {
@@ -208,6 +256,7 @@ func (d *desk) openDir(dir string) error {
 			Version:      version,
 			RequireToken: true,
 			OpenURL:      d.app.Browser.OpenURL,
+			MenuBar:      d.menuBarFunc(),
 			BuildQuiet:   time.Second,
 			Logf:         log.Printf,
 			Ready: func(editorAddr, _, token string) {

@@ -14,9 +14,9 @@ import (
 // Publish : où publier le site du topo depuis l'éditeur (bouton « Publier »).
 // Le site est poussé sur une branche dédiée du dépôt (GitHub Pages) : le contenu de la
 // branche est remplacé, son historique et ses fichiers non générés (CNAME) conservés.
-// L'accès au dépôt est celui de git sur la machine (clé SSH,
-// gestionnaire d'identifiants) : topo ne stocke aucun jeton, et une adresse qui
-// contient un mot de passe ou un jeton est refusée.
+// L'accès au dépôt est celui du compte GitHub connecté dans l'éditeur (internal/github)
+// ou celui de git sur la machine (clé SSH, gestionnaire d'identifiants) : jamais dans
+// topo.yaml, et une adresse qui contient un mot de passe ou un jeton est refusée.
 type Publish struct {
 	// Git : adresse du dépôt (https://github.com/moi/mon-topo.git ou git@github.com:moi/mon-topo.git).
 	Git string `yaml:"git"`

@@ -1,0 +1,233 @@
+package editor
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/puppetmaster/topos/internal/github"
+	"github.com/puppetmaster/topos/internal/history"
+)
+
+// Données de l'espace de travail sur GitHub (le dossier ouvert : bibliothèque ou topo
+// autonome, tel qu'il est versionné par l'historique) : un dépôt privé, réglé comme
+// « origin » du dépôt Git local. « Envoyer » crée une version des modifications en cours,
+// récupère celles faites ailleurs (fusion, annulée en cas de conflit) puis envoie.
+//
+//	GET  /api/github/data                -> {git, versioned, remote, repo, ahead, changes, job}
+//	POST /api/github/data/connect {repo} -> idem   (dépôt « nom » ou « compte/nom », créé privé au besoin)
+//	POST /api/github/data/sync {}        -> 202 {job}
+
+// dataJob : envoi en cours ou dernier envoi des données (en mémoire).
+type dataJob struct {
+	State    string              `json:"state"` // running | done | error
+	Step     string              `json:"step,omitempty"`
+	Started  time.Time           `json:"started"`
+	Finished *time.Time          `json:"finished,omitempty"`
+	Error    string              `json:"error,omitempty"`
+	Result   *history.SyncResult `json:"result,omitempty"`
+}
+
+// ensureRepo : le dépôt nommé par l'utilisateur (« nom » : celui du compte connecté,
+// « compte/nom » : d'un autre compte ou d'une organisation), créé s'il n'existe pas.
+func (s *Server) ensureRepo(ctx context.Context, acct *github.Account, input, desc string, private bool) (github.Repo, bool, error) {
+	owner, name := acct.Login, strings.TrimSuffix(strings.TrimSpace(input), ".git")
+	if i := strings.IndexByte(name, '/'); i >= 0 {
+		owner, name = name[:i], name[i+1:]
+	}
+	if !github.ValidRepoName(owner) || !github.ValidRepoName(name) {
+		return github.Repo{}, false, errors.New("nom de dépôt invalide : lettres, chiffres, . _ - seulement (ou compte/nom)")
+	}
+	c := s.gh.cfg.Client
+	repo, err := c.GetRepo(ctx, acct.Token, owner, name)
+	if errors.Is(err, github.ErrNotFound) {
+		org := ""
+		if !strings.EqualFold(owner, acct.Login) {
+			org = owner
+		}
+		repo, err = c.CreateRepo(ctx, acct.Token, org, name, desc, private)
+		if err != nil {
+			return repo, false, errors.New("création du dépôt : " + err.Error())
+		}
+		s.logf("GitHub : dépôt %s créé", repo.FullName)
+		return repo, true, nil
+	}
+	if err != nil {
+		return repo, false, err
+	}
+	if !repo.Permissions.Push {
+		return repo, false, errors.New("le compte " + acct.Login + " ne peut pas écrire dans " + repo.FullName)
+	}
+	return repo, false, nil
+}
+
+// cleanRemote : adresse affichable (sans identifiant éventuel).
+func cleanRemote(raw string) string {
+	if u, err := url.Parse(raw); err == nil && u.User != nil {
+		u.User = nil
+		return u.String()
+	}
+	return raw
+}
+
+func (s *Server) dataInfo() map[string]any {
+	m := map[string]any{"git": gitAvailable(), "versioned": false}
+	g := &s.gh
+	g.mu.Lock()
+	if j := g.data; j != nil {
+		c := *j
+		m["job"] = &c
+	}
+	g.mu.Unlock()
+	repo, err := s.repo()
+	if err != nil {
+		return m
+	}
+	m["versioned"] = true
+	rem := repo.Remote()
+	m["remote"] = cleanRemote(rem)
+	if o, n, ok := g.repoOf(rem); ok {
+		m["repo"] = o + "/" + n
+	}
+	m["ahead"] = repo.Ahead()
+	if ch, err := repo.Changes(s.dir); err == nil {
+		m["changes"] = len(ch)
+	}
+	return m
+}
+
+func (s *Server) handleDataGet(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, s.dataInfo())
+}
+
+func (s *Server) handleDataConnect(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Repo string `json:"repo"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide : %v", err)
+		return
+	}
+	acct := s.gh.account()
+	if acct == nil {
+		apiError(w, 400, "connectez d'abord votre compte GitHub")
+		return
+	}
+	if !gitAvailable() {
+		apiError(w, 400, "git est introuvable : installez-le pour envoyer les données")
+		return
+	}
+	if s.dataRunning() {
+		apiError(w, 409, "un envoi est en cours")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	repo, _, err := s.ensureRepo(ctx, acct, req.Repo, "Données du topo (topo)", true)
+	if err != nil {
+		apiError(w, 400, "%v", err)
+		return
+	}
+	lr, err := history.Init(s.dir)
+	if err != nil {
+		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		return
+	}
+	if err := lr.SetRemote(s.gh.cfg.remote(repo.Owner.Login, repo.Name)); err != nil {
+		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		return
+	}
+	s.broadcast("history")
+	m := s.dataInfo()
+	m["public"] = !repo.Private
+	writeJSON(w, 200, m)
+}
+
+func (s *Server) dataRunning() bool {
+	s.gh.mu.Lock()
+	defer s.gh.mu.Unlock()
+	return s.gh.data != nil && s.gh.data.State == "running"
+}
+
+func (s *Server) handleDataSync(w http.ResponseWriter, r *http.Request) {
+	if !gitAvailable() {
+		apiError(w, 400, "git est introuvable : installez-le pour envoyer les données")
+		return
+	}
+	repo, err := s.repo()
+	if err != nil {
+		apiError(w, 400, "réglez d'abord le dépôt des données")
+		return
+	}
+	if repo.Remote() == "" {
+		apiError(w, 400, "réglez d'abord le dépôt des données")
+		return
+	}
+	g := &s.gh
+	g.mu.Lock()
+	if g.data != nil && g.data.State == "running" {
+		g.mu.Unlock()
+		apiError(w, 409, "un envoi est déjà en cours")
+		return
+	}
+	job := &dataJob{State: "running", Step: "Enregistrement d'une version", Started: time.Now()}
+	g.data = job
+	g.mu.Unlock()
+	bg := s.bg
+	if bg == nil {
+		bg = context.Background()
+	}
+	s.wg.Add(1)
+	go func() { defer s.wg.Done(); s.runDataSync(bg, job) }()
+	writeJSON(w, 202, map[string]any{"job": s.dataInfo()["job"]})
+}
+
+func (s *Server) runDataSync(ctx context.Context, job *dataJob) {
+	step := func(t string) { s.gh.mu.Lock(); job.Step = t; s.gh.mu.Unlock(); s.broadcast("github:data") }
+	res, err := s.syncData(ctx, step)
+	now := time.Now()
+	s.gh.mu.Lock()
+	job.Finished, job.Step = &now, ""
+	if err != nil {
+		job.State, job.Error = "error", scrubPaths(err.Error())
+	} else {
+		job.State, job.Result = "done", &res
+	}
+	s.gh.mu.Unlock()
+	if err != nil {
+		s.logf("envoi des données : %v", err)
+	} else {
+		s.logf("envoi des données : %d versions envoyées, %d récupérées (%s)", res.Pushed, res.Pulled, res.Branch)
+	}
+	s.broadcast("github:data")
+	s.broadcast("history")
+}
+
+func (s *Server) syncData(ctx context.Context, step func(string)) (history.SyncResult, error) {
+	// version des modifications en cours (écritures de l'éditeur suspendues le temps du commit)
+	s.migMu.RLock()
+	_, err := s.versionAll("")
+	s.migMu.RUnlock()
+	if err != nil {
+		return history.SyncResult{}, err
+	}
+	repo, err := s.repo()
+	if err != nil {
+		return history.SyncResult{}, err
+	}
+	var env []string
+	if _, _, ok := s.gh.repoOf(repo.Remote()); ok {
+		if a := s.gh.account(); a != nil {
+			env = github.GitEnv(a.Token)
+		}
+	}
+	return repo.Sync(ctx, history.SyncOptions{Env: env, Author: s.author(), Step: step,
+		// la fusion réécrit des fichiers : aucune écriture de l'éditeur pendant ce temps
+		Lock: func() func() { s.migMu.Lock(); return s.migMu.Unlock }})
+}
