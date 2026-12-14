@@ -222,13 +222,83 @@ func (s *Server) syncData(ctx context.Context, step func(string)) (history.SyncR
 	if err != nil {
 		return history.SyncResult{}, err
 	}
+	return repo.Sync(ctx, s.syncOptions(repo, step))
+}
+
+// syncOptions : accès de git (compte connecté pour un dépôt de son hébergeur), auteur des
+// fusions, et verrou des écritures de l'éditeur pendant qu'une fusion réécrit des fichiers.
+func (s *Server) syncOptions(repo *history.Repo, step func(string)) history.SyncOptions {
 	var env []string
 	if _, _, ok := s.gh.repoOf(repo.Remote()); ok {
 		if a := s.gh.account(); a != nil {
 			env = s.gh.forge(a).GitEnv(*a)
 		}
 	}
-	return repo.Sync(ctx, history.SyncOptions{Env: env, Author: s.author(), Step: step,
-		// la fusion réécrit des fichiers : aucune écriture de l'éditeur pendant ce temps
-		Lock: func() func() { s.migMu.Lock(); return s.migMu.Unlock }})
+	return history.SyncOptions{Env: env, Author: s.author(), Step: step,
+		Lock: func() func() { s.migMu.Lock(); return s.migMu.Unlock }}
+}
+
+// GET /api/github/data/conflicts -> {files: [{path, mine, theirs, binary}]}   (rien n'est modifié)
+func (s *Server) handleDataConflicts(w http.ResponseWriter, r *http.Request) {
+	repo, err := s.repo()
+	if err != nil || repo.Remote() == "" {
+		apiError(w, 400, "réglez d'abord le dépôt des données")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+	defer cancel()
+	files, err := repo.Conflicts(ctx, s.syncOptions(repo, nil))
+	if err != nil {
+		apiError(w, 502, "%s", scrubPaths(err.Error()))
+		return
+	}
+	if files == nil {
+		files = []history.ConflictFile{}
+	}
+	writeJSON(w, 200, map[string]any{"files": files})
+}
+
+// POST /api/github/data/resolve {choices: {chemin: mine|theirs}} -> {result}
+func (s *Server) handleDataResolve(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Choices map[string]string `json:"choices"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide : %v", err)
+		return
+	}
+	for p, c := range req.Choices {
+		if c != history.KeepMine && c != history.KeepTheirs {
+			apiError(w, 400, "choix invalide pour %s", p)
+			return
+		}
+	}
+	repo, err := s.repo()
+	if err != nil || repo.Remote() == "" {
+		apiError(w, 400, "réglez d'abord le dépôt des données")
+		return
+	}
+	if s.dataRunning() {
+		apiError(w, 409, "un envoi est en cours")
+		return
+	}
+	s.migMu.RLock()
+	_, err = s.versionAll("")
+	s.migMu.RUnlock()
+	if err != nil {
+		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Minute)
+	defer cancel()
+	res, err := repo.Resolve(ctx, s.syncOptions(repo, nil), req.Choices)
+	if err != nil {
+		apiError(w, 400, "%s", scrubPaths(err.Error()))
+		return
+	}
+	s.broadcast("history")
+	s.logf("conflit résolu : %d versions envoyées", res.Pushed)
+	writeJSON(w, 200, map[string]any{"result": res})
 }

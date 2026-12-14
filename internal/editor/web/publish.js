@@ -83,6 +83,62 @@ async function publishDialog() {
     other = { url: p.url, probe: p };
     paint();
   }
+  // connexion directe (OAuth) : la page « Autoriser topo » de l'hébergeur, puis retour automatique ; on attend le compte
+  async function oauthLogin() {
+    let r;
+    try { r = await jsonPost('/api/forge/oauth/start', { url: other.url }); } catch (e) { toast(e.message, 'err'); return; }
+    window.open(r.url, '_blank', 'noopener'); // application de bureau : navigateur du système
+    other.waiting = Date.now();
+    paint();
+    const tick = async () => {
+      if (closed || !other || !other.waiting) return;
+      await reload();
+      if (info.github && info.github.account) { other = null; check = true; toast('Compte ' + FN() + ' connecté'); paint(); return; }
+      if (Date.now() - other.waiting > 10 * 60 * 1000) { other.waiting = 0; paint(); return; }
+      setTimeout(tick, 2000);
+    };
+    setTimeout(tick, 2000);
+  }
+  // conflit : les deux versions de chaque fichier, côte à côte ; on garde l'une ou l'autre, puis on publie
+  async function resolveConflicts() {
+    let files;
+    try { files = (await api('/api/github/data/conflicts')).files || []; } catch (e) { toast(e.message, 'err'); return; }
+    if (!files.length) { toast('Plus de conflit : publication'); publish(); return; }
+    const choice = {};
+    const label = p => {
+      const m = /^(?:sites\/([^/]+)\/)?sectors\/([^/]+)\.ya?ml$/.exec(p);
+      if (m) return 'Secteur « ' + m[2] + ' »' + (m[1] ? ' (site ' + m[1] + ')' : '');
+      if (/site\.yaml$/.test(p)) return 'Informations du site ' + (p.split('/')[1] || '');
+      if (/(^|\/)topo\.yaml$/.test(p)) return 'Informations du topo';
+      return p;
+    };
+    const pane = (txt, other) => {
+      const a = (txt || '').split('\n'), b = (other || '').split('\n');
+      return h('pre', { class: 'cfpane' }, a.map((l, i) => h('span', { class: l !== b[i] ? 'cfdiff' : null }, l + '\n')));
+    };
+    const rows = files.map(f => {
+      const pick = v => { choice[f.path] = v; mine.classList.toggle('on', v === 'mine'); theirs.classList.toggle('on', v === 'theirs'); ctl && ctl.sync(); };
+      const mine = h('button', { class: 'btn cfpick', onclick: () => pick('mine') }, 'Garder ma version');
+      const theirs = h('button', { class: 'btn cfpick', onclick: () => pick('theirs') }, 'Garder l\'autre version');
+      return { f, pick, node: h('section', { class: 'cffile' }, h('h3', null, label(f.path)), h('p', { class: 'note' }, f.path),
+        f.binary ? h('p', { class: 'note' }, 'Fichier image : pas d\'aperçu.') : h('div', { class: 'cfcols' },
+          h('div', null, h('p', { class: 'cfh' }, 'Ma version'), pane(f.mine, f.theirs)),
+          h('div', null, h('p', { class: 'cfh' }, 'L\'autre version (dépôt)'), pane(f.theirs, f.mine))),
+        h('p', { class: 'pubacts' }, mine, ' ', theirs)) };
+    });
+    let ctl = null;
+    const ok = await dialog({ title: 'Choisir les versions à garder', confirm: 'Appliquer et publier', wide: true,
+      body: c => { ctl = c; return [
+        h('p', null, plural(files.length, 'fichier a été modifié', 'fichiers ont été modifiés') + ' ici et ailleurs. Les lignes qui diffèrent sont surlignées.'),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn small', onclick: () => rows.forEach(r => r.pick('mine')) }, 'Tout garder de mon côté'), ' ',
+          h('button', { class: 'btn small', onclick: () => rows.forEach(r => r.pick('theirs')) }, 'Tout prendre de l\'autre côté')),
+        ...rows.map(r => r.node)]; },
+      valid: () => files.every(f => choice[f.path]) });
+    if (!ok) return;
+    try { await jsonPost('/api/github/data/resolve', { choices: choice }); } catch (e) { toast(e.message, 'err'); return; }
+    toast('Versions fusionnées');
+    publish();
+  }
   async function tokenLogin(tok) {
     let r;
     try { r = await jsonPost('/api/forge/token', { url: other.url, token: tok }); } catch (e) { toast(e.message, 'err'); return; }
@@ -169,6 +225,19 @@ async function publishDialog() {
         h('p', { class: 'note' }, 'Pas encore de compte ? ', h('a', { href: 'https://codeberg.org/user/sign_up', target: '_blank', rel: 'noopener noreferrer' }, 'Créez-en un sur Codeberg ↗'), '. ', back)];
     }
     const p = other.probe;
+    if (p.oauth && !other.token) {
+      const useToken = h('button', { class: 'linkbtn', onclick: () => { other.token = true; other.waiting = 0; paint(); } }, 'utiliser un jeton d\'accès');
+      if (other.waiting) return [stepper(1),
+        h('p', { class: 'pubbig' }, 'Autorisez topo sur ' + p.name + '…'),
+        h('p', null, 'La page de ' + p.name + ' s\'est ouverte dans le navigateur : connectez-vous si besoin, puis cliquez sur « Autoriser ». Cette fenêtre continue toute seule.'),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: () => oauthLogin() }, 'Rouvrir la page')),
+        h('p', { class: 'note' }, 'Ça ne marche pas ? Vous pouvez aussi ', useToken, '. ', back)];
+      return [stepper(1),
+        h('p', null, 'Topo va ouvrir la page de ', h('strong', null, p.name), ' : connectez-vous, puis autorisez topo. Aucun jeton à créer.'),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary big', onclick: () => oauthLogin() }, 'Se connecter à ' + p.name)),
+        p.pages ? null : h('p', { class: 'note' }, p.name + ' ne publie pas de site web : topo y sauvegardera les données du topo.'),
+        h('p', { class: 'note' }, 'Ou ', useToken, '. Le compte reste sur cette machine. ', back)];
+    }
     const tok = h('input', { type: 'password', autocomplete: 'off', spellcheck: false, 'aria-label': 'Jeton', onkeydown: ev => { if (ev.key === 'Enter') tokenLogin(tok.value); } });
     return [stepper(1),
       h('p', null, '1. Sur ', h('strong', null, p.name), ', créez un jeton d\'accès pour topo :'),
@@ -229,6 +298,8 @@ async function publishDialog() {
     const detail = (k, t) => { const d = cur.replace(/^Sauvegarde des données( · )?/, ''); return d && d !== cur ? d : d && !d.startsWith(k) && d !== t ? d : ''; };
     return [
       j.all ? h('ol', { class: 'pubprog' }, STEPS.map(([k, t], i) => { const d = i === at ? detail(k, t) : ''; return h('li', { class: i < at ? 'done' : i === at ? 'cur' : '' }, t, d ? h('span', { class: 'note' }, ' · ' + d) : null); })) : h('p', null, cur + '…'),
+      // dernière étape : le site est envoyé, l'hébergeur le met en ligne ; il est souvent déjà visible
+      j.all && at === STEPS.length - 1 && j.pages_url ? h('p', null, 'Le site est envoyé : ', h('a', { href: j.pages_url, target: '_blank', rel: 'noopener noreferrer' }, 'le voir ↗'), h('span', { class: 'note' }, ' (l\'ancienne version peut encore s\'afficher quelques instants)')) : null,
       h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' ' + s + ' s. ', pdfOn ? 'Le PDF peut prendre quelques minutes. ' : '', 'Vous pouvez fermer cette fenêtre et continuer à travailler : la publication se poursuit.')];
   }
   function success(j) {
@@ -263,7 +334,8 @@ async function publishDialog() {
         h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: async () => { const r = await post('/api/github/logout'); if (r) info.github = r; info.job = null; check = null; paint(); } }, 'Changer de compte'))],
       topo: [h('p', null, 'Le topo a des erreurs à corriger avant d\'être publié :'), h('p', { class: 'puberr' }, j.error), h('p', { class: 'note' }, 'Corrigez-les dans l\'éditeur, puis publiez à nouveau.')],
       conflict: [h('p', null, 'Quelqu\'un d\'autre a modifié les mêmes fichiers que vous, ailleurs : topo n\'a rien mélangé et rien n\'a été perdu.'),
-        h('p', { class: 'note' }, 'Ouvrez l\'Historique pour voir les deux versions, ou demandez à la personne de ne pas modifier les mêmes secteurs en même temps. Le site n\'a pas été publié.')],
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => resolveConflicts() }, 'Choisir les versions à garder…')),
+        h('p', { class: 'note' }, 'Pour chaque fichier, vous gardez votre version ou celle de l\'autre personne ; puis topo publie. Le site n\'a pas encore été publié.')],
       network: [h('p', null, FN() + ' ne répond pas : vérifiez la connexion à Internet de cette machine.'), h('p', { class: 'pubacts' }, again)],
     }[j.fix] || [h('p', null, 'La publication n\'a pas abouti :'), h('p', { class: 'puberr' }, j.error), h('p', { class: 'pubacts' }, again)];
     return [h('p', null, h('strong', { class: 'puberr' }, 'Pas publié.')), ...what,

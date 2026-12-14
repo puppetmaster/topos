@@ -378,7 +378,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       pv: PV.attach({ scope: () => 'front', draft: pvDraft }) }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,
-      topo.buildError ? h('div', { class: 'banner' }, 'Erreur de construction : ' + topo.buildError) : null,
+      topo.buildError ? buildBanner(topo.buildError) : null,
       sharedBanner(slug),
       h('div', { class: 'pagehead lv-site' }, h('h1', null, el.titleName = h('span', { class: 'ptitle' }, meta.name))),
       el.body))));
