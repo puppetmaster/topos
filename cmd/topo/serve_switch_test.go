@@ -36,7 +36,7 @@ func TestServeSwitch(t *testing.T) {
 	_ = ln.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- serveLoop(ctx, editor.Options{Dir: a, Addr: addr}, "") }()
+	go func() { done <- serveLoop(ctx, editor.Options{Dir: a, Addr: addr}, "", false) }()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {
@@ -103,7 +103,7 @@ func TestServeHome(t *testing.T) {
 	_ = ln.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- serveLoop(ctx, editor.Options{Addr: addr}, "") }()
+	go func() { done <- serveLoop(ctx, editor.Options{Addr: addr}, "", false) }()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {
