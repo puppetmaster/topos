@@ -6,6 +6,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Insets;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -32,8 +35,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -70,6 +75,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("topo", MODE_PRIVATE);
+        watchDns();
 
         FrameLayout root = new FrameLayout(this);
         web = new WebView(this);
@@ -310,6 +316,9 @@ public class MainActivity extends Activity {
         // Typst (PDF) : binaire statique installé avec l'application, comme topo
         File typst = new File(getApplicationInfo().nativeLibraryDir, "libtypst.so");
         if (typst.canExecute()) env.put("TOPO_TYPST", typst.getPath());
+        // DNS : ni topo (Go sans cgo) ni git (statique) n'ont accès au résolveur d'Android
+        env.put("TOPO_DNS_FILE", dnsFile().getPath());
+        setupGit(env);
         final Process p;
         try {
             p = pb.start();
@@ -365,6 +374,103 @@ public class MainActivity extends Activity {
             log.addLast(line);
             while (log.size() > LOG_LINES) log.removeFirst();
         }
+    }
+
+    // ----- git et réseau -----
+
+    private File dnsFile() {
+        return new File(getFilesDir(), "dns-servers");
+    }
+
+    /** Serveurs DNS du réseau actif, écrits pour topo (TOPO_DNS_FILE) et tenus à jour quand le réseau change. */
+    private void watchDns() {
+        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        if (cm == null) return;
+        Network n = cm.getActiveNetwork();
+        if (n != null) writeDns(cm.getLinkProperties(n));
+        try {
+            cm.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onLinkPropertiesChanged(Network network, LinkProperties lp) {
+                    writeDns(lp);
+                }
+            });
+        } catch (Exception e) {
+            addLog("DNS : " + e);
+        }
+    }
+
+    private void writeDns(LinkProperties lp) {
+        if (lp == null) return;
+        StringBuilder b = new StringBuilder();
+        for (InetAddress a : lp.getDnsServers()) b.append(a.getHostAddress()).append('\n');
+        File f = dnsFile(), tmp = new File(f.getPath() + ".tmp");
+        try (OutputStream o = new FileOutputStream(tmp)) {
+            o.write(b.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            addLog("DNS : " + e);
+            return;
+        }
+        if (!tmp.renameTo(f)) addLog("DNS : " + f + " non écrit");
+    }
+
+    /**
+     * git embarqué (libgit.so, libgit-remote-https.so) : Android n'exécute que les bibliothèques de
+     * l'application, sous leur nom ; git cherche ses programmes par leur nom (git, git-remote-https) dans
+     * GIT_EXEC_PATH : des liens y mènent. Certificats : ceux du système, réunis en un fichier.
+     */
+    private void setupGit(Map<String, String> env) {
+        File lib = new File(getApplicationInfo().nativeLibraryDir);
+        if (!new File(lib, "libgit.so").canExecute()) return;
+        File core = new File(getFilesDir(), "git-core");
+        File templates = new File(getFilesDir(), "git-templates");
+        try {
+            if (!core.isDirectory() && !core.mkdirs()) throw new Exception(core + " : création impossible");
+            if (!templates.isDirectory() && !templates.mkdirs()) throw new Exception(templates + " : création impossible");
+            String[][] links = {{"git", "libgit.so"}, {"git-remote-https", "libgit-remote-https.so"},
+                    {"git-remote-http", "libgit-remote-https.so"}};
+            for (String[] l : links) {
+                File link = new File(core, l[0]);
+                Files.deleteIfExists(link.toPath()); // le dossier des bibliothèques change à chaque mise à jour
+                Files.createSymbolicLink(link.toPath(), new File(lib, l[1]).toPath());
+            }
+            // git refuse un dépôt qui ne lui appartient pas : le stockage partagé n'a pas de propriétaire fiable
+            File cfg = new File(getFilesDir(), ".gitconfig");
+            if (!cfg.exists()) {
+                try (OutputStream o = new FileOutputStream(cfg)) {
+                    o.write("[safe]\n\tdirectory = *\n[core]\n\tfileMode = false\n".getBytes(StandardCharsets.UTF_8));
+                }
+            }
+        } catch (Exception e) {
+            addLog("git : " + e);
+            return;
+        }
+        String path = System.getenv("PATH");
+        env.put("PATH", core.getPath() + (path != null ? ":" + path : ""));
+        env.put("GIT_EXEC_PATH", core.getPath());
+        env.put("GIT_TEMPLATE_DIR", templates.getPath());
+        env.put("GIT_CONFIG_NOSYSTEM", "1");
+        File ca = caBundle();
+        if (ca != null) env.put("GIT_SSL_CAINFO", ca.getPath());
+    }
+
+    /** Certificats racines du système (dossier APEX depuis Android 14), réunis pour git (OpenSSL). */
+    private File caBundle() {
+        File out = new File(getFilesDir(), "cacert.pem");
+        for (String d : new String[]{"/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"}) {
+            File[] certs = new File(d).listFiles();
+            if (certs == null || certs.length == 0) continue;
+            try (OutputStream o = new FileOutputStream(out)) {
+                for (File c : certs) {
+                    o.write(Files.readAllBytes(c.toPath()));
+                    o.write('\n');
+                }
+                return out;
+            } catch (Exception e) {
+                addLog("certificats : " + e);
+            }
+        }
+        return null;
     }
 
     // ----- affichage -----

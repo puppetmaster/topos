@@ -4,6 +4,8 @@
 
     <!-- l'éditeur écoute sur 127.0.0.1 : la WebView s'y connecte -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- serveurs DNS du réseau actif, transmis à topo et à git (programmes statiques, sans résolveur Android) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- dossier de topos choisi par l'utilisateur (Documents/…) lu et écrit par le serveur Go, par chemin -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />

@@ -25,6 +25,7 @@ import (
 	"github.com/puppetmaster/topos/internal/render/pdf"
 	"github.com/puppetmaster/topos/internal/render/site"
 	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/sysdns"
 	"github.com/puppetmaster/topos/internal/theme"
 )
 
@@ -70,6 +71,7 @@ Un thème situé hors du dossier du topo est refusé sauf avec --allow-external-
 `
 
 func main() {
+	sysdns.Setup() // Android : serveurs DNS donnés par l'application
 	if len(os.Args) < 2 {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)

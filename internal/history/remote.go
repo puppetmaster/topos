@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/puppetmaster/topos/internal/sysdns"
 )
 
 // Dépôt distant des données (« origin ») : envoyer les versions locales et récupérer
@@ -205,6 +207,7 @@ func (r *Repo) Sync(ctx context.Context, o SyncOptions) (SyncResult, error) {
 // netEnv : accès de git pour les commandes réseau (o.Env, et SSH sans question).
 func (r *Repo) netEnv(ctx context.Context, o SyncOptions) []string {
 	env := append([]string{}, o.Env...)
+	env = append(env, sysdns.GitEnv(ctx, r.Remote())...) // Android : git ne résout pas les noms lui-même
 	if os.Getenv("GIT_SSH_COMMAND") == "" && os.Getenv("GIT_SSH") == "" {
 		if v, _ := r.run(ctx, nil, "config", "--get", "core.sshCommand"); strings.TrimSpace(string(v)) == "" {
 			env = append(env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
