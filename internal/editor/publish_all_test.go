@@ -171,6 +171,31 @@ func TestPublishAll(t *testing.T) {
 	if creates != n || st.Job.SiteRepo != "grimpeur/t-2" || st.Pending != 0 {
 		t.Fatalf("seconde publication : %d dépôts créés, site %s, %d en attente", creates-n, st.Job.SiteRepo, st.Pending)
 	}
+
+	// site réglé sur un autre hébergeur : signalé, jamais remplacé, aucun dépôt créé
+	yml := filepath.Join(s.dir, "topo.yaml")
+	foreign := []byte("title: T\npublish: {git: 'https://codeberg.org/autre/site.git'}\n")
+	if err := os.WriteFile(yml, foreign, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.invalidateAll()
+	if w := do(s, "POST", "/api/publish/all", nil, `{"pdf":false}`); w.Code != 202 {
+		t.Fatalf("publication : %d %s", w.Code, w.Body)
+	}
+	var fst info
+	for deadline := time.Now().Add(60 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		fst = info{}
+		histJSON(t, s, "GET", "/api/publish", "", &fst)
+		if fst.Job != nil && fst.Job.State != "running" {
+			break
+		}
+	}
+	if fst.Job == nil || fst.Job.State != "error" || fst.Job.Fix != fixForge || !strings.Contains(fst.Job.Error, "codeberg.org") {
+		t.Fatalf("site sur un autre hébergeur : %+v", fst.Job)
+	}
+	if b, _ := os.ReadFile(yml); string(b) != string(foreign) || creates != n {
+		t.Fatalf("réglage remplacé (%d dépôts créés) : %s", creates-n, b)
+	}
 }
 
 // Chaque échec mène à un remède.
@@ -184,6 +209,9 @@ func TestFixOf(t *testing.T) {
 		{fmt.Errorf("envoi : %w", history.ErrConflict), fixConflict},
 		{fmt.Errorf("%w : secteur A", errTopoInvalid), fixTopo},
 		{errors.New("fatal: unable to access 'https://github.com/x/y.git/': Could not resolve host: github.com"), fixNetwork},
+		{errors.New("fatal: unable to access 'https://codeberg.org/x/y.git/': The requested URL returned error: 403"), fixConnect},
+		{errors.New("PDF : typst compile : délai dépassé (5m) ; TOPO_TYPST_TIMEOUT ou --typst-timeout pour l'allonger"), fixTypst},
+		{&otherForgeError{What: "Le site", Host: "codeberg.org", Account: "GitHub"}, fixForge},
 		{errors.New("autre chose"), fixRetry},
 	} {
 		if got := fixOf(c.err); got != c.want {
@@ -245,7 +273,7 @@ func TestPublishAllForgejo(t *testing.T) {
 
 	s, _ := newTestServer(t)
 	store := &github.Store{Path: filepath.Join(t.TempDir(), "github.json")}
-	s.gh.cfg = &GitHubOptions{ClientID: "cid", Store: store, Client: github.New(), HTTP: fake.Client(),
+	s.gh.cfg = &GitHubOptions{ClientID: "cid", Store: store, Client: github.New(), HTTP: fake.Client(), AllowHTTP: true,
 		Remote: func(o, n string) string { return bare(n) }}
 	defer s.wg.Wait()
 

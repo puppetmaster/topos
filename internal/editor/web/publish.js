@@ -251,7 +251,10 @@ async function publishDialog() {
     const what = {
       connect: [h('p', null, FN() + ' a refusé l\'accès : la connexion de topo à votre compte n\'est plus valable.'), h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Se reconnecter'))],
       git: needGit(),
-      typst: [h('p', null, 'Le PDF ne peut pas être construit sur cette machine (typst est introuvable).'), h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => { pdfOn = false; publish(); } }, 'Publier sans le PDF'))],
+      typst: [h('p', null, 'Le PDF n\'a pas pu être construit sur cette machine :'), h('p', { class: 'puberr' }, j.error),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => { pdfOn = false; publish(); } }, 'Publier sans le PDF'))],
+      forge: [h('p', null, j.error + '.'),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: async () => { const r = await post('/api/github/logout'); if (r) info.github = r; info.job = null; check = null; paint(); } }, 'Changer de compte'))],
       topo: [h('p', null, 'Le topo a des erreurs à corriger avant d\'être publié :'), h('p', { class: 'puberr' }, j.error), h('p', { class: 'note' }, 'Corrigez-les dans l\'éditeur, puis publiez à nouveau.')],
       conflict: [h('p', null, 'Quelqu\'un d\'autre a modifié les mêmes fichiers que vous, ailleurs : topo n\'a rien mélangé et rien n\'a été perdu.'),
         h('p', { class: 'note' }, 'Ouvrez l\'Historique pour voir les deux versions, ou demandez à la personne de ne pas modifier les mêmes secteurs en même temps. Le site n\'a pas été publié.')],
