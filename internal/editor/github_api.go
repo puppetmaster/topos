@@ -129,7 +129,9 @@ type ghState struct {
 	cfg   *GitHubOptions // nil : indisponible
 	mu    sync.Mutex
 	login *ghLogin
-	data  *dataJob // envoi des données (github_data.go)
+	data  *dataJob   // envoi des données (github_data.go)
+	oauth *ghOAuth   // connexion OAuth en cours (oauth_api.go)
+	rmu   sync.Mutex // un renouvellement de jeton OAuth à la fois
 }
 
 // account : compte connecté, nil sinon (ou fichier illisible).
@@ -137,11 +139,13 @@ func (g *ghState) account() *github.Account {
 	if g.cfg == nil {
 		return nil
 	}
+	g.rmu.Lock()
+	defer g.rmu.Unlock()
 	a, err := g.cfg.Store.Load()
 	if err != nil {
 		return nil
 	}
-	return a
+	return g.refreshed(a)
 }
 
 // info : état public (jamais le jeton).
@@ -405,7 +409,8 @@ func (s *Server) handleForgeProbe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tl := f.(forge.TokenLogin)
-	writeJSON(w, 200, map[string]any{"name": f.Name(), "url": base, "token_url": tl.TokenURL(), "token_help": tl.TokenHelp(), "pages": f.PagesBranch() != ""})
+	_, _, _, oauth := oauthOf(f, r)
+	writeJSON(w, 200, map[string]any{"name": f.Name(), "url": base, "token_url": tl.TokenURL(), "token_help": tl.TokenHelp(), "pages": f.PagesBranch() != "", "oauth": oauth})
 }
 
 func (s *Server) handleForgeToken(w http.ResponseWriter, r *http.Request) {

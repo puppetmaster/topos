@@ -20,6 +20,11 @@ type Account struct {
 	Login string `json:"login"`
 	Name  string `json:"name,omitempty"`
 	Token string `json:"token"`
+	// Connexion OAuth (Forgejo) : jeton de renouvellement, expiration du jeton (Unix) et
+	// application qui l'a obtenu ; vides pour un jeton collé ou GitHub.
+	Refresh  string `json:"refresh,omitempty"`
+	Expires  int64  `json:"expires,omitempty"`
+	ClientID string `json:"client_id,omitempty"`
 }
 
 // Store : le compte connecté, dans un fichier lisible par l'utilisateur seul

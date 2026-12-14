@@ -136,12 +136,7 @@ func (r *Repo) Sync(ctx context.Context, o SyncOptions) (SyncResult, error) {
 	if !r.hasCommit() {
 		return res, errors.New("rien à envoyer : aucune version")
 	}
-	env := append([]string{}, o.Env...)
-	if os.Getenv("GIT_SSH_COMMAND") == "" && os.Getenv("GIT_SSH") == "" {
-		if v, _ := r.run(ctx, nil, "config", "--get", "core.sshCommand"); strings.TrimSpace(string(v)) == "" {
-			env = append(env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
-		}
-	}
+	env := r.netEnv(ctx, o)
 	net := func(args ...string) ([]byte, error) {
 		c, cancel := context.WithTimeout(ctx, netTimeout)
 		defer cancel()
@@ -205,6 +200,17 @@ func (r *Repo) Sync(ctx context.Context, o SyncOptions) (SyncResult, error) {
 		}
 	}
 	return res, nil
+}
+
+// netEnv : accès de git pour les commandes réseau (o.Env, et SSH sans question).
+func (r *Repo) netEnv(ctx context.Context, o SyncOptions) []string {
+	env := append([]string{}, o.Env...)
+	if os.Getenv("GIT_SSH_COMMAND") == "" && os.Getenv("GIT_SSH") == "" {
+		if v, _ := r.run(ctx, nil, "config", "--get", "core.sshCommand"); strings.TrimSpace(string(v)) == "" {
+			env = append(env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
+		}
+	}
+	return env
 }
 
 // merge fusionne ref : en avance rapide si possible, sinon par une version de fusion ;
