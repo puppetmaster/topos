@@ -1,8 +1,24 @@
 # Contribuer à topo
 
-Ce guide s'adresse aux développeurs. Le [README](README.md) décrit l'usage (format des topos, éditeur, publication),
-[docs/architecture.md](docs/architecture.md) la structure du code et [DESIGN.md](DESIGN.md) la spécification détaillée
-de chaque fonctionnalité.
+Merci de vouloir améliorer topo ! Corriger une faute dans la doc, signaler un défaut, ajouter un style de PDF ou une
+fonction de l'éditeur : toute aide compte. Ce guide explique comment installer l'environnement, comment le projet
+est organisé, et ce qu'on attend d'une contribution.
+
+Pour s'y retrouver :
+
+- l'usage : le [README](README.md) et les guides de [docs/guide/](docs/guide/) ;
+- le format des fichiers : [docs/format.md](docs/format.md) ;
+- la structure du code : [docs/architecture.md](docs/architecture.md) ;
+- la spécification détaillée de chaque fonction : [DESIGN.md](DESIGN.md).
+
+## Une première contribution
+
+1. Choisissez une issue (celles marquées « bon premier sujet », s'il y en a), ou ouvrez-en une pour décrire ce que
+   vous voulez faire : on en discute avant que vous ne passiez du temps à coder.
+2. Installez les [prérequis](#prérequis), puis `task dev` : si tout passe, votre environnement est prêt.
+3. Faites votre modification sur une branche, avec ses tests, et une ligne dans le CHANGELOG si elle se voit.
+4. `task ci`, puis ouvrez une pull request. La CI et une relecture suivent ; n'hésitez pas à poser des questions dans
+   la PR.
 
 ## Prérequis
 
@@ -26,7 +42,42 @@ task topo:serve    # éditeur sur le topo de démonstration (examples/demo), htt
 task ci            # tout ce que fait la CI, avant de proposer une PR
 ```
 
-`task` seul liste toutes les tâches.
+`task` seul liste toutes les tâches. Les plus utiles :
+
+| Tâche | Rôle |
+|---|---|
+| `task dev` | format, vet, tests, build : la boucle rapide |
+| `task ci` | toutes les vérifications de la CI, plus la génération de l'exemple |
+| `task build` / `task install` | binaire dans `bin/` / dans `$GOBIN` |
+| `task topo:serve [TOPO=…]` | éditeur sur un topo (défaut : `examples/demo`) |
+| `task topo:check` / `topo:build` / `topo:pdf` / `topo:site` | vérification et génération ; `TOPO` peut être une bibliothèque ou `<biblio>/topos/x` ; `OUT` vide : `<topo>/build` |
+| `task topo:sector NAME=… [SITE=…]` | nouveau secteur |
+| `task desktop:run [DIR=…]` | application de bureau (voir [desktop/README.md](desktop/README.md)) |
+| `task publish:pages PAGES_REMOTE=…` / `task publish:rsync DEST=…` | publier un site à la main (voir [publication manuelle](docs/guide/publication-manuelle.md)) |
+| `task release VERSION=v0.1.0` | tag, binaires multi-plateformes, release GitHub |
+| `task docker:build` | images `topo:dev` et `topo-host:dev` |
+
+### Cache d'images
+
+Les photos redimensionnées sont mises en cache hors du dossier de sortie, dans le dossier de cache de l'utilisateur
+(`~/.cache/topo/img` sous Linux), partagé par `build` et `serve` : un `rm -rf build` ne repart pas de zéro.
+`TOPO_CACHE_DIR` choisit un autre dossier. Les images sont calculées en parallèle (8 tâches au plus) avec un budget
+mémoire d'un quart de la mémoire disponible (entre 128 Mo et 1,25 Go), pour ne pas faire tomber un téléphone ;
+`TOPO_IMG_WORKERS` et `TOPO_IMG_BUDGET_MB` les forcent. Le cache se purge seul (variantes inutilisées depuis 60 jours,
+puis les plus anciennes au-delà de 4 Gio) ; le supprimer à la main est sans danger.
+
+### Versionner un topo
+
+`topo init` et `new-topo` ne créent pas de `.gitignore`. Pour versionner un topo ou une bibliothèque à la main,
+ajoutez au moins :
+
+```
+build/
+.corbeille/
+*.bak
+```
+
+(« Activer l'historique » dans l'éditeur, et la première publication, créent ce fichier eux-mêmes.)
 
 ### Service hébergé (`topo-host`)
 
@@ -99,6 +150,12 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
   ESLint ; `node --check` sur chaque fichier de `internal/editor/web/` vérifie au moins la syntaxe.
 - **Rendus** : un calcul partagé entre PDF, site et éditeur vit une seule fois en Go (`internal/render`,
   `internal/geom`) ; l'éditeur le demande au serveur plutôt que de le refaire.
+- **Format des fichiers** : une clé ou une valeur nouvelle, qu'une version plus ancienne de topo ne saurait pas lire,
+  augmente la version du format (`model.FormatVersion`) ; la marche à suivre est dans
+  [docs/format.md](docs/format.md#quand-le-format-change).
+- **Documentation** : une fonction visible se documente dans le guide qui la concerne ([docs/guide/](docs/guide/)),
+  en phrases simples, pour quelqu'un qui grimpe plus qu'il ne code ; les détails d'implémentation vont dans
+  [DESIGN.md](DESIGN.md).
 
 ## Tests
 

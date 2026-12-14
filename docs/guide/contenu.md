@@ -1,0 +1,281 @@
+# Le PDF et la page web
+
+Un topo produit deux choses à partir des mêmes données : un **PDF** à imprimer (construit par
+[Typst](https://typst.app)) et une **page web** statique, qui se lit aussi hors ligne sur un téléphone. Ce guide
+explique ce que l'on peut régler, depuis l'éditeur ou dans les fichiers.
+
+La référence complète des fichiers, clé par clé, est dans [docs/format.md](../format.md). Ici, on explique à quoi
+servent les réglages.
+
+## Sommaire
+
+- [Comment un topo est rangé](#comment-un-topo-est-rangé)
+- [Un ou plusieurs sites](#un-ou-plusieurs-sites)
+- [Textes : introduction, descriptions, pages libres](#textes--introduction-descriptions-pages-libres)
+- [Interdictions et avertissements](#interdictions-et-avertissements)
+- [Les voies sur la photo](#les-voies-sur-la-photo)
+- [Mise en page d'un secteur dans le PDF](#mise-en-page-dun-secteur-dans-le-pdf)
+- [Accès, recherche et lecture hors ligne](#accès-recherche-et-lecture-hors-ligne)
+- [Thèmes](#thèmes)
+
+## Comment un topo est rangé
+
+Un topo est un dossier :
+
+```
+mon-topo/
+  topo.yaml                         le topo : titre, cotation, crédits, licence, PDF…
+  intro.md                          son introduction
+  images/                           couverture, panorama
+  sites/bouilland/site.yaml         un site : nom, description, accès, position…
+  sites/bouilland/pages/            ses pages libres (histoire…)
+  sites/bouilland/sectors/          un fichier par secteur : photos, voies, tracés
+  sites/bouilland/images/           les photos du site
+  build/                            ce que topo génère (pdf/, site/) : jamais à modifier
+```
+
+Tout ce qu'un topo utilise reste dans son dossier. Les chemins d'images d'un secteur sont relatifs au fichier du
+secteur (`../images/mur.jpg`).
+
+Plusieurs topos qui partagent des sites forment une **bibliothèque** : voir [Bibliothèques](bibliotheque.md).
+
+## Un ou plusieurs sites
+
+- Avec **un seul site**, le PDF et la page web ne montrent pas de niveau « site » : l'accueil présente directement les
+  secteurs.
+- Avec **plusieurs sites**, l'accueil de la page web montre une carte par site ; chaque site a sa page (description,
+  accès, carte, panorama, secteurs) et le PDF une page d'ouverture par site. La table des matières et l'index des
+  voies sont groupés par site.
+- **Chaque site, un petit topo** : `topo build --pdf` produit aussi le PDF de chaque site seul
+  (`build/pdf-sites/<site>/<topo>-<site>.pdf`), avec sa propre couverture (`cover:` du site). Publié avec le PDF
+  (`--site-pdf`, ou la case « Proposer aussi le PDF » de Publier), il se télécharge depuis la page du site.
+- **Site en construction** : `draft: true` dans `site.yaml` (case « Site en construction » dans l'éditeur). Le PDF et
+  la page web publiés le nomment, grisé, sans rien en montrer ; l'éditeur le montre en entier pour continuer à y
+  travailler.
+
+## Textes : introduction, descriptions, pages libres
+
+L'introduction, les descriptions et les pages libres s'écrivent en Markdown : paragraphes, `## titres`, listes,
+citations, gras, italique, liens. Dans l'éditeur, les pages s'écrivent directement mises en forme, comme dans un
+traitement de texte.
+
+**Pages libres d'un site.** Une histoire de la falaise, des anecdotes, des conseils : chaque page est un fichier
+Markdown du site, citée dans `site.yaml` :
+
+```yaml
+pages:
+  - { title: Histoire du site, file: pages/histoire.md }
+```
+
+Elle devient une page de la page web et un chapitre du PDF, juste avant les secteurs du site.
+
+**Images dans une page.** Seule sur sa ligne : `![Le mur](images/mur.jpg)`. Un réglage facultatif suit :
+`{moyenne droite}`. La taille vaut `petite`, `moyenne` ou `grande`, et la position `gauche`, `centre` ou `droite`. Une
+image petite ou moyenne à gauche ou à droite a le texte qui suit à côté d'elle.
+
+**Passages alignés.** `::: center` (ou `right`, `justify`, `left`) seul sur une ligne, le passage, puis `:::`.
+
+## Interdictions et avertissements
+
+Une falaise fermée pour la nidification, une voie dangereuse : `warning:` sur un site, un secteur ou une voie (champ
+« Interdiction / avertissement » dans l'éditeur).
+
+```yaml
+name: Ultime atome
+warning: "Secteur interdit du 15/02 au 15/06 pour cause de nidification."   # tout le secteur
+routes:
+  - num: "11"
+    name: Conduite à gauche
+    warning: Escalade interdite du 15/02 au 15/06.                          # cette voie
+```
+
+C'est une phrase (200 caractères au plus), toujours affichée : topo ne lit pas les dates, c'est à vous de la retirer.
+
+- **Dans le PDF** : un bandeau rouge en haut des pages du secteur, avec un sens interdit et le mot « Attention »
+  (lisible même en noir et blanc) ; les voies concernées ont un petit sens interdit près de leur numéro.
+- **Sur la page web** : un bandeau en haut de la page et les mêmes marques sur les voies, dans l'index et sur les
+  cartes de secteur.
+
+La couleur se règle dans le thème (`colors.warning`) ; topo refuse une couleur trop peu lisible avec du texte blanc.
+
+## Les voies sur la photo
+
+### Le tracé
+
+Chaque voie a un tracé : des points posés du pied au sommet, lissés en une courbe identique dans le PDF, la page web
+et l'éditeur. Dans le fichier, ce sont des coordonnées entre 0 et 1 (origine en haut à gauche) ; on ne les écrit
+presque jamais à la main.
+
+### Les relais
+
+Le dernier point est toujours un relais ; d'autres points peuvent l'être. Chaque relais a un type, dessiné par un
+symbole :
+
+| Type | Symbole |
+|---|---|
+| `relais` (par défaut) | cercle blanc |
+| `moulinette` | cercle et flèche vers le bas |
+| `rappel` | cercle et « R » |
+| `chaine` | disque noir à anneau blanc |
+| `non_relie` | deux points |
+| `arbre` | sapin |
+| `sommet` | triangle |
+| `a_equiper` | cercle en pointillés |
+
+Une légende sous la photo liste les types utilisés (rien si seul le relais simple l'est).
+
+### Grandes voies
+
+Une voie de plusieurs longueurs décrit chaque longueur, du pied au sommet :
+
+```yaml
+- num: "1"
+  name: Grande voie
+  pitches:
+    - { grade: 5c, length: 30, bolts: 9 }
+    - { grade: 6b, length: 35, bolts: 11, description: Beau **pilier**. }
+    - { grade: 6a+, length: 25 }
+```
+
+La longueur 1 va du pied au premier relais, la longueur 2 jusqu'au suivant, et ainsi de suite : il suffit que le
+tracé ait autant de relais que de longueurs (`topo check` prévient sinon). La cotation et la longueur de la voie se
+calculent toutes seules. Sur la photo, chaque longueur prend la couleur de sa cotation, avec une étiquette « L2 » ; un
+liseré sombre continu distingue la grande voie. Dans l'éditeur, la section **Grande voie** de la fiche montre les
+longueurs en échelle, sommet en haut.
+
+### Départ commun
+
+Une voie qui reprend le début d'une autre part d'un de ses relais : la partie commune n'est dessinée qu'une fois.
+Dans l'éditeur : « Départ commun » dans la section Grande voie.
+
+### Le nom le long du tracé
+
+« Nom le long du tracé » (dans la fiche, « Sur la photo ») écrit le nom de la voie sur la photo, le long de son
+tracé. On règle son côté, sa position et sa taille ; un nom trop long rétrécit tout seul.
+
+### Une voie sur plusieurs photos
+
+Une voie visible à la jonction de deux photos peut avoir un tracé sur chacune.
+
+### Ce qui est dessiné sur une photo
+
+Certaines photos portent déjà des tracés peints. Le réglage **Superposition** de la photo choisit ce que topo y
+dessine : tout (par défaut), seulement les pastilles numérotées, ou rien. Sur la page web, les tracés masqués
+apparaissent au survol ou au toucher d'une voie de la liste.
+
+### Taille du texte
+
+Cotations, noms et pastilles ont une taille de base, réglable à trois niveaux qui se multiplient : le thème (tout le
+topo), la photo, et la voie (pour son nom). Les facteurs vont de 0,3 à 3.
+
+### Sur la page web
+
+Survoler ou toucher une voie (tracé, pastille, nom) affiche sa fiche en infobulle ; un appui long, ou « Voir dans la
+liste », amène à la fiche dans la liste.
+
+## Mise en page d'un secteur dans le PDF
+
+Dans l'éditeur : onglet Secteur, groupe **PDF**. Un aperçu cliquable montre les vraies pages du secteur.
+
+### Disposition
+
+- **Automatique** (par défaut) : photo et liste des voies sur la même page quand elles y tiennent sans trop réduire la
+  photo ;
+- **Photo au-dessus** : la photo au-dessus de la liste ;
+- **Séparées** : une page pour la photo, une pour la liste ;
+- **Compacte** : photo et liste sur la même page dès que possible.
+
+Quand la photo est à côté de la liste, elle peut être à gauche ou à droite (réglage de la photo).
+
+**Secteur à plusieurs photos** : la première avec la liste et les autres seules (par défaut), toutes côte à côte
+au-dessus de la liste, ou une partie par photo avec les voies tracées dessus.
+
+### Illustrations
+
+Des images qui illustrent la liste des voies (un grimpeur, un croquis, une carte). Elles n'ont que deux réglages, faits
+à la souris dans l'aperçu :
+
+- **où** : avec la liste (après une voie choisie), sur une page d'illustrations après le secteur, ou absente du PDF
+  (elle reste sur la page web) ;
+- **quelle largeur** : en pourcentage de la page ; par défaut, la largeur d'une colonne.
+
+topo essaie de placer une illustration dans les colonnes de la liste, puis à côté, puis dessous ; ce qui ne tient pas
+part sur une page d'illustrations, sans jamais rien perdre. **Réduire une illustration la ramène vers la liste** et
+peut économiser une page. Les photos, elles, ne sont jamais réduites pour faire de la place.
+
+### Sauts de page
+
+Pour forcer la liste à changer de page avant une voie : « Couper ici » au survol du début d'une voie dans l'aperçu.
+Les sauts s'accrochent aux voies, pas aux numéros de page : ils survivent à l'ajout d'une voie.
+
+## Accès, recherche et lecture hors ligne
+
+### Accès GPS
+
+Trois points facultatifs par site, en degrés décimaux :
+
+```yaml
+location: { lat: 47.10000, lon: 4.78000 }   # position générale du site
+parking:  { lat: 47.09871, lon: 4.77632 }   # où l'on se gare
+foot:     { lat: 47.09934, lon: 4.77705 }   # pied de la falaise
+```
+
+- **Page web** : une section **Accès**, repliée sur téléphone, avec une ligne par point : ses coordonnées (un toucher
+  les copie), un bouton **Itinéraire** (OpenStreetMap) et un menu ⋯ (application de cartes du téléphone, Google Maps,
+  voir sur la carte). Ce ne sont que des liens : rien n'est chargé depuis ces services.
+- **PDF** : sur la page d'ouverture du site, un **code QR** de l'itinéraire vers le parking, avec les coordonnées.
+
+### Recherche
+
+L'**Index des voies** de la page web cherche dans tout le topo par nom, numéro, secteur, cotation ou ouvreur (accents
+et majuscules ignorés), et filtre par cotation, site, secteur et longueur. Au clavier : `/` pour chercher. Les filtres
+sont dans l'adresse : une recherche se partage par un lien.
+
+### Lecture hors ligne
+
+La page web s'installe comme une application (sur l'écran d'accueil du téléphone). À la première visite, elle
+télécharge discrètement toutes ses pages et ses images en taille moyenne : sans réseau, au pied de la falaise, tout
+reste consultable. La mention « Disponible hors ligne » en bas de page dit quand c'est prêt. Chaque nouvelle
+publication remplace l'ancienne version. Il faut que la page soit servie en HTTPS (c'est le cas sur GitHub Pages et
+Codeberg Pages).
+
+## Thèmes
+
+Un thème décide de l'allure du PDF et de la page web : polices, couleurs, marges, coins des photos. Le plus simple est
+de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md#apparence)).
+
+### Trois styles de PDF
+
+| Style | Nom | Allure |
+|---|---|---|
+| Classique | `default` | titres manuscrits, couleurs vives, photos aux coins arrondis (par défaut) |
+| Sobre | `sobre` | une seule police, gris foncé au lieu des couleurs, coins carrés ; pensé pour l'impression |
+| Compact | `compact` | textes et marges resserrés, titres en bandeau : plus de voies par page |
+
+Le format du papier (A4 ou A5) et l'orientation sont des réglages du topo : un topo de poche combine par exemple le
+style Compact et le format A5.
+
+### Un thème à vous
+
+L'éditeur écrit vos réglages dans `theme/theme.yaml`, dans le dossier du topo, en partant d'un style :
+
+```yaml
+base: compact        # style de départ (default si absent)
+pdf:
+  scale: 0.9         # échelle des textes et des espacements (0,8 à 1,25)
+  margin: 10         # marges, en mm (6 à 25)
+  corners: 0         # coins des photos, en mm (0 : carrés ; 8 au plus)
+  titles: band       # rule (filets) | plain (texte seul) | band (bandeau)
+  footer: number     # pages (« 6 / 37 ») | number (« 6 ») | none
+```
+
+On peut aller plus loin en ajoutant au thème ses propres fichiers : gabarit Typst (`typst/topo.typ`), gabarits de la
+page web (`web/*.html.tmpl`), feuille de style, script, polices (`fonts/`, en `.ttf` ou `.otf`). Tout fichier absent
+est repris du thème par défaut. Le plus simple : copier `themes/default` et ne garder que ce que l'on modifie. La
+référence commentée de toutes les clés est [themes/default/theme.yaml](../../themes/default/theme.yaml).
+
+> **Un thème est du code** (gabarits, JavaScript, Typst) : n'utilisez que des thèmes de confiance. Un thème situé
+> hors du dossier du topo est refusé, sauf avec `--allow-external-theme`.
+
+Le thème par défaut garantit un contraste d'au moins 4,5:1 entre chaque bande de cotation et son texte ; un test le
+vérifie.

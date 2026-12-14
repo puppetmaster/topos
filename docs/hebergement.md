@@ -1,6 +1,8 @@
 # Conception : topo en service hébergé
 
-> Statut : **proposition**, rien n'est codé. Branche `hosted-store`. À valider avant toute implémentation.
+> Statut : **réalisé** (`cmd/topo-host`, `internal/hosting`, `internal/store`). Ce document garde la conception et
+> ses choix ; le mode d'emploi, pour les membres et les administrateurs, est le guide
+> [Le service hébergé](guide/service-heberge.md). Les questions encore ouvertes sont au § 13.
 
 Objectif : proposer topo comme service en ligne (édition à plusieurs, comptes, rôles, hébergement des topos publiés)
 **sans rien retirer au fonctionnement autonome** : `topo` (ligne de commande, `topo serve`, application de bureau)

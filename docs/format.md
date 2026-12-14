@@ -1,7 +1,8 @@
 # Format des fichiers de topo
 
-Référence du modèle de données : chaque fichier, chaque clé, son type, sa valeur par défaut et ses contraintes. Le
-README explique l'usage (éditeur, mise en page, exemples commentés) ; ce document dit ce qu'un fichier peut contenir.
+Référence du modèle de données : chaque fichier, chaque clé, son type, sa valeur par défaut et ses contraintes. Les
+guides expliquent l'usage : [l'éditeur](guide/editeur.md), et [le PDF et la page web](guide/contenu.md) pour ce que
+font les réglages, avec des exemples commentés. Ce document dit ce qu'un fichier peut contenir.
 
 **Format actuel : 1.** `topo version` affiche la version de topo et celle du format qu'il lit.
 
@@ -134,7 +135,7 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `sites` | liste d'identifiants | ordre alphabétique | Ordre des sites. **Obligatoire** dans une bibliothèque (au moins un, sans doublon). |
 
 Format hérité seulement (refusées dès que le topo a des sites) : `location`, `parking`, `foot` (voir
-[Site](#sitesitesiteyaml)) et `sectors` (ordre des secteurs).
+[Site](#sitessitesiteyaml)) et `sectors` (ordre des secteurs).
 
 ### Crédit
 
