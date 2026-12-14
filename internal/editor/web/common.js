@@ -56,7 +56,7 @@ async function api(url, opts) {
   const r = await fetch(ctxURL(url), opts);
   let j = null;
   try { j = await r.json(); } catch (e) { /* corps non JSON */ }
-  if (!r.ok) throw Object.assign(new Error((j && j.error) || r.statusText), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error((j && j.error) || r.statusText), { status: r.status, data: j });
   return j;
 }
 
@@ -345,7 +345,8 @@ function hgroup(cls, ...kids) {
 function publishButton() {
   if (!CTX.topo) return null;
   const hosted = !!(WS && WS.hosted);
-  return ibtn('⇪', 'Publier', { c: 'c2 pubbtn', title: hosted ? 'Publier le site en ligne' : 'Envoyer les données et publier le site sur GitHub', onclick: () => publishDialog() });
+  if (!hosted) setTimeout(pubBadgeRefresh, 0); // pastille : modifications pas encore publiées
+  return ibtn('⇪', 'Publier', { c: 'c2 pubbtn', title: hosted ? 'Publier le site en ligne' : 'Publier le site et sauvegarder les données sur GitHub', onclick: () => publishDialog() });
 }
 function appHeader(o) {
   helpSector = !!o.sector;

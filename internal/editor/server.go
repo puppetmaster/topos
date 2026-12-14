@@ -550,6 +550,7 @@ func (s *Server) Handler() http.Handler {
 	// compte GitHub (github_api.go) : application de bureau et topo serve seulement
 	if s.gh.cfg != nil {
 		mux.HandleFunc("GET /api/github", s.handleGitHubGet)
+		mux.HandleFunc("GET /api/github/check", s.handleGitHubCheck)
 		mux.HandleFunc("POST /api/github/login", jsonOnly(s.handleGitHubLogin))
 		mux.HandleFunc("POST /api/github/login/cancel", jsonOnly(s.handleGitHubCancel))
 		mux.HandleFunc("POST /api/github/logout", jsonOnly(s.handleGitHubLogout))
@@ -586,6 +587,7 @@ func (s *Server) Handler() http.Handler {
 		if s.gh.cfg != nil {
 			mux.HandleFunc("POST "+p+"/publish/github", jsonOnly(s.shared(sc((*scope).handlePublishGitHub))))
 			mux.HandleFunc("POST "+p+"/publish/auto", jsonOnly(s.shared(sc((*scope).handlePublishAuto))))
+			mux.HandleFunc("POST "+p+"/publish/all", jsonOnly(s.shared(sc((*scope).handlePublishAll))))
 		}
 		mux.HandleFunc("POST "+p+"/topo", jsonOnly(s.shared(sc((*scope).handleTopoSave))))
 		mux.HandleFunc("GET "+p+"/topo/intro", sc((*scope).handleIntroGet))

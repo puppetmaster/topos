@@ -26,11 +26,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   utilisées dans le secteur).
 - Application Android : **Retour** ferme d'abord ce qui est ouvert (menu, boîte, panneau, outil, sélection, plein
   écran) avant de quitter la page.
-- Éditeur : menu « Envoyer sur GitHub… ». Connexion à un compte GitHub par code (sans clé SSH ni jeton à copier) ;
-  données du dossier ouvert rangées dans un dépôt privé (« Envoyer les données » : version, récupération des
-  modifications faites ailleurs avec fusion, envoi) ; site publié dans un dépôt public créé au besoin, GitHub Pages
-  activé par topo. Case « Publier automatiquement à chaque envoi des données » : workflow GitHub Actions écrit dans le
-  dépôt des données, clé de déploiement limitée au dépôt du site, sans jeton personnel.
+- Éditeur : bouton **Publier** sur GitHub, un assistant guidé de bout en bout. Connexion au compte une fois, par code
+  (sans clé SSH ni jeton à copier) ; ensuite un seul bouton sauvegarde les données dans un dépôt privé (modifications
+  faites ailleurs récupérées et fusionnées) et met le site en ligne sur GitHub Pages, dépôts créés et nommés par topo,
+  jusqu'à « C'est en ligne ! ». Chaque échec propose son remède (se reconnecter, installer git, publier sans le PDF,
+  erreurs du topo listées avant de publier, connexion à Internet, conflit). Pastille sur le bouton : modifications
+  pas encore publiées. Option « Publication automatique à plusieurs » : workflow GitHub Actions écrit dans le dépôt
+  des données, clé de déploiement limitée au dépôt du site, sans jeton personnel.
 
 ### Modifié
 - Mémoire des images adaptée à la machine : budget au quart de la mémoire disponible, redimensionnement en flux
