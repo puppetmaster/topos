@@ -68,6 +68,9 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 			return nil, fmt.Errorf("lecture de topo.yaml : %w", err)
 		}
 	}
+	if err := checkFormat("topo.yaml", data); err != nil {
+		return nil, err
+	}
 	t := &Topo{}
 	if err := strictUnmarshal(data, t); err != nil {
 		return nil, fmt.Errorf("topo.yaml : %w", err)

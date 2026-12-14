@@ -10,6 +10,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- **Version du format des fichiers** : clé `format:` à la racine de `topo.yaml` et de `library.yaml` (absente : 1).
+  Un topo d'un format plus récent est refusé avec un message clair (« mettez topo à jour ») au lieu d'une erreur sur
+  une clé inconnue ; les fichiers créés par topo portent `format: 1` ; `topo version` affiche le format lu.
+  Référence complète du modèle de données, clé par clé : `docs/format.md`.
 - Application **Android** (`android/`, téléphones et tablettes arm64, Android 11 ou plus) : l'éditeur et Typst
   embarqués dans un APK, sans Termux. Le dossier des topos est choisi dans la mémoire du téléphone (un dossier vide
   devient une bibliothèque) ; photos par le sélecteur d'Android, PDF enregistrés dans Téléchargements. APK construit
@@ -37,6 +41,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Site web, section **Accès** (parking, pied de la falaise, position du site) : une ligne compacte par point
+  (coordonnées copiées d'un toucher, bouton « Itinéraire », menu ⋯ pour les autres cartes), section repliable,
+  fermée sur téléphone.
 - Mémoire des images adaptée à la machine : budget au quart de la mémoire disponible, redimensionnement en flux
   (identique au bit près, 2 à 3 fois moins de mémoire), mémoire rendue au système après les calculs. Un téléphone
   ouvre les plus gros secteurs sans que Termux soit tué. `TOPO_IMG_WORKERS` et `TOPO_IMG_BUDGET_MB` forcent les valeurs.

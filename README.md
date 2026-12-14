@@ -452,6 +452,8 @@ simplement indisponible. Les versions restent locales : les envoyer (`git push`)
 
 ## Format
 
+Référence complète, clé par clé, et version du format (`format:`) : [docs/format.md](docs/format.md).
+
 Un topo contient **un ou plusieurs sites** d'escalade (au moins un). Un site (ex. Bouilland) contient plusieurs
 **secteurs** (ex. Dernier cri, Les enfants rois) ; un secteur contient des **voies**.
 
@@ -738,10 +740,11 @@ parking:  { lat: 47.09871, lon: 4.77632 }   # parking où l'on se gare
 foot:     { lat: 47.09934, lon: 4.77705 }   # point d'accès au pied de la falaise
 ```
 
-- Page web : avec `parking` ou `foot`, une section « Accès » (page du site ; accueil pour un topo à un seul site) liste
-  chaque point avec ses coordonnées (bouton « Copier ») et les liens « Itinéraire vers le parking / le pied de la falaise »
-  (OpenStreetMap), Google Maps, « Application de cartes » (lien `geo:` : le téléphone propose son appli de cartes) et
-  « Voir sur la carte ». Ce ne sont que des liens : aucune API ni clé, rien n'est chargé depuis ces services.
+- Page web : avec `parking` ou `foot`, une section « Accès » repliable (page du site ; accueil pour un topo à un seul
+  site), fermée sur téléphone et ouverte sur ordinateur. Une ligne par point : son nom, ses coordonnées (un toucher les
+  copie), un bouton « Itinéraire » (OpenStreetMap) et un menu ⋯ avec « Application de cartes » (lien `geo:` : le
+  téléphone propose son appli de cartes), Google Maps et « Voir sur la carte ». Ce ne sont que des liens : aucune API
+  ni clé, rien n'est chargé depuis ces services.
 - PDF : sur la page d'ouverture de chaque site (page des secteurs pour un topo à un seul site), un code QR de l'itinéraire
   OpenStreetMap vers le parking (à défaut le pied, à défaut `location`), avec les coordonnées du parking et du pied. Rien
   sans coordonnées. Le QR est dessiné en vectoriel par `internal/qr` (petit encodeur sans dépendance).

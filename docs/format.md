@@ -1,0 +1,411 @@
+# Format des fichiers de topo
+
+Référence du modèle de données : chaque fichier, chaque clé, son type, sa valeur par défaut et ses contraintes. Le
+README explique l'usage (éditeur, mise en page, exemples commentés) ; ce document dit ce qu'un fichier peut contenir.
+
+**Format actuel : 1.** `topo version` affiche la version de topo et celle du format qu'il lit.
+
+## Principes
+
+- Tout est **texte** : YAML (UTF-8) pour les données, Markdown pour les textes longs, images à côté. Un topo se range
+  dans git, se relit et se corrige avec n'importe quel éditeur de texte.
+- Lecture **stricte** : une clé inconnue ou mal typée est une erreur, avec le fichier et la ligne. Une faute de frappe
+  ne passe donc jamais inaperçue.
+- **Chemins relatifs** au fichier qui les cite (sauf mention contraire), et **confinés** : un fichier ne peut rien lire
+  hors de son topo, ou, dans une bibliothèque, hors de son site. Chemins absolus, `..` qui sortent et liens symboliques
+  sortants sont refusés.
+- **Coordonnées normalisées** sur les photos : `[x, y]`, x en fraction de la largeur, y en fraction de la hauteur,
+  origine en haut à gauche. Une tolérance de 5 % hors du cadre est admise pour les annotations.
+- **Coordonnées GPS** en degrés décimaux WGS 84 : `{ lat, lon }`, latitude dans [-90, 90], longitude dans [-180, 180].
+- Clé absente = valeur par défaut. L'éditeur n'écrit pas les valeurs par défaut.
+
+## Version du format
+
+La clé `format:` se place à la racine de `topo.yaml` (topo autonome ou topo de bibliothèque) et de `library.yaml`.
+Absente, elle vaut **1**. Les fichiers de sites, de secteurs et de pages suivent la version de leur fichier racine.
+
+```yaml
+format: 1
+title: Bouilland
+```
+
+- Un fichier d'un **format plus récent** que celui de la version installée est refusé avec un message clair : « topo.yaml
+  est au format 2, plus récent que celui que lit cette version de topo (format 1) : mettez topo à jour ». Sans ce
+  contrôle, l'ancienne version buterait sur la première clé nouvelle avec une erreur obscure.
+- Une valeur qui n'est pas un entier de 1 ou plus est une erreur.
+- Les fichiers racine que topo crée portent `format: 1` : `topo init`, `topo new-topo`, `topo init --library`, nouveau
+  topo ou nouvelle bibliothèque dans l'éditeur, bibliothèque créée par `topo migrate --library`.
+- Les **anciens formats restent lus**. Les anciennes écritures encore acceptées sont listées dans
+  [Écritures anciennes](#écritures-anciennes), et `topo check` les signale.
+
+### Quand le format change
+
+Le numéro augmente à toute modification qu'une version antérieure de topo ne saurait pas lire : clé nouvelle, valeur
+nouvelle, sens changé. Une telle modification doit, dans le même changement :
+
+1. augmenter `model.FormatVersion` (`internal/model/format.go`) ;
+2. faire écrire la nouvelle valeur de `format:` dans le fichier racine dès qu'un fichier du topo utilise la nouveauté
+   (`model.FormatLine`) ;
+3. ajouter une entrée à l'[historique](#historique-du-format) ci-dessous, et une ligne au CHANGELOG ;
+4. garder la lecture des fichiers des versions précédentes (sans `format:` compris).
+
+Corriger un défaut de lecture, ou ajouter un contrôle à `topo check`, ne change pas le format.
+
+### Historique du format
+
+| Format | Version de topo | Changements |
+|---|---|---|
+| 1 | décembre 2026 (0.x) | Première version numérotée : le format décrit dans ce document. Les topos écrits avant, sans `format:`, sont au format 1. |
+
+## Organisation des dossiers
+
+### Topo autonome
+
+```
+mon-topo/
+  topo.yaml                         le topo (obligatoire)
+  intro.md                          introduction (nom libre, cité par intro:)
+  images/                           couverture, bannière, panorama du topo
+  theme/theme.yaml                  thème propre au topo (facultatif)
+  sites/<site>/site.yaml            un site (obligatoire pour chaque dossier de sites/)
+  sites/<site>/sectors/<nn-xxx>.yaml  un secteur par fichier
+  sites/<site>/pages/<nom>.md       pages libres du site
+  sites/<site>/images/              photos du site
+  build/                            sorties de topo build (pdf/, site/, pdf-sites/) : jamais lues
+  .corbeille/                       fichiers supprimés depuis l'éditeur : jamais lus
+```
+
+- Identifiant de site : le nom de son dossier. Il est fait de `a-z`, `0-9` et `-` ; `assets`, `images` et `secteurs`
+  sont réservés. Un dossier de `sites/` sans `site.yaml` est ignoré.
+- Identifiant de secteur : le nom de son fichier sans `.yaml`. Il est unique dans un site ; deux sites peuvent avoir un
+  secteur de même identifiant.
+- Identifiant du topo : celui de son titre, qui donne aussi le nom du PDF.
+
+### Bibliothèque
+
+```
+mes-topos/
+  library.yaml                      marque le dossier comme bibliothèque (obligatoire)
+  sites/<site>/…                    sites partagés : mêmes fichiers que dans un topo autonome
+  topos/<topo>/topo.yaml            un topo ; sites: (obligatoire) choisit ses sites
+  topos/<topo>/{intro.md,images/,theme/,build/}
+  .corbeille/                       sites et topos supprimés (jamais détruits)
+```
+
+- L'identifiant d'un topo de bibliothèque est le nom de son dossier : `a-z`, `0-9` et `-`.
+- Confinement : un site ne lit que son propre dossier, et un topo que le sien.
+
+### Format hérité (sans sites)
+
+Les premiers topos n'avaient pas de niveau « site » : `sectors/` à la racine, et `location`, `parking`, `foot` et
+`sectors` dans `topo.yaml`. Ce format est toujours lu, comme un topo à un seul site implicite : son nom est le titre du
+topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `warning`, ni `draft`, ni `pages`.
+
+- `topo migrate <dir>` le convertit au format à sites.
+- Mélanger les deux formats (`sites/` et `sectors/` à la racine, chacun non vide) est refusé.
+
+## `library.yaml`
+
+| Clé | Type | Défaut | Description |
+|---|---|---|---|
+| `format` | entier | 1 | Version du format. |
+| `name` | texte | **obligatoire** | Nom de la bibliothèque : une ligne, 120 caractères au plus. |
+
+## `topo.yaml`
+
+| Clé | Type | Défaut | Description |
+|---|---|---|---|
+| `format` | entier | 1 | Version du format. |
+| `title` | texte | **obligatoire** | Titre du topo. |
+| `subtitle` | texte | | Sous-titre (couverture, en-tête du site). |
+| `date` | texte | | Date d'édition, libre (`2026-01`). |
+| `lang` | `fr` \| `en` | `fr` | Langue des textes générés (libellés du PDF et du site). Toute autre valeur est refusée. |
+| `grading` | `french` \| `uiaa` \| `yds` \| `font` | `french` | Système de cotation de toutes les voies du topo. |
+| `theme` | texte | `default` | Thème : nom d'un thème embarqué, ou thème du dossier `theme/` du topo. |
+| `cover` | chemin | | Image de couverture du PDF. Sans elle, couverture générée (mosaïque de photos, sinon panorama, sinon aplat). |
+| `cover_title` | booléen | `true` | Superposer titre et auteurs à la couverture. `false` si l'image contient déjà son titre. |
+| `banner` | chemin | | Image de l'en-tête de l'accueil du site web. Défaut : couverture, sinon panorama, sinon mosaïque des sites. |
+| `panorama` | [Panorama](#panorama) | | Vue générale du topo. |
+| `authors` | liste de [Crédit](#crédit) | | Auteurs, photographes, etc. |
+| `license` | texte | | Licence (`CC BY-NC-SA 4.0`). |
+| `intro` | chemin | | Fichier Markdown de l'introduction ([Markdown](#textes-markdown)). |
+| `pdf` | `{ paper, orientation }` | `a4`, `landscape` | Papier : `a4` \| `a5` ; orientation : `landscape` \| `portrait`. |
+| `publish` | [Publication](#publication) | | Où l'éditeur publie le site (bouton « Publier »). |
+| `sites` | liste d'identifiants | ordre alphabétique | Ordre des sites. **Obligatoire** dans une bibliothèque (au moins un, sans doublon). |
+
+Format hérité seulement (refusées dès que le topo a des sites) : `location`, `parking`, `foot` (voir
+[Site](#sitesitesiteyaml)) et `sectors` (ordre des secteurs).
+
+### Crédit
+
+```yaml
+authors:
+  - { role: Auteur, names: [Jeanne Martin, Paul Durand] }
+```
+
+| Clé | Type | Description |
+|---|---|---|
+| `role` | texte | Rôle (Auteur, Photos, Relecture…). |
+| `names` | liste de textes | Personnes. |
+
+### Publication
+
+```yaml
+publish: { git: https://github.com/moi/mon-topo.git, branch: gh-pages, pdf: true }
+```
+
+| Clé | Type | Défaut | Description |
+|---|---|---|---|
+| `git` | adresse | **obligatoire** | Dépôt du site : `https://…` ou `git@hôte:compte/dépôt.git`. Une adresse qui contient un mot de passe ou un jeton est refusée. |
+| `branch` | texte | `gh-pages` | Branche du site. Jamais `main`, `master` ni `HEAD`. Codeberg : `pages`. |
+| `pdf` | booléen | `false` | Joindre le PDF au site. |
+
+L'accès au dépôt n'est jamais dans `topo.yaml`. C'est celui du compte connecté dans l'éditeur ou celui de git sur la
+machine.
+
+## `sites/<site>/site.yaml`
+
+| Clé | Type | Défaut | Description |
+|---|---|---|---|
+| `name` | texte | **obligatoire** | Nom du site. |
+| `draft` | booléen | `false` | Site en construction : nommé, grisé et sans lien dans le PDF et le site publiés ; montré en entier dans l'aperçu. |
+| `warning` | [Avertissement](#avertissement) | | Interdiction ou avertissement valable pour tout le site. |
+| `description` | Markdown | | Présentation du site. |
+| `approach` | Markdown | | Accès (marche d'approche). |
+| `location` | `{ lat, lon }` | | Position générale du site (lien « Voir sur la carte »). |
+| `parking` | `{ lat, lon }` | | Parking de départ de l'approche. |
+| `foot` | `{ lat, lon }` | | Point d'accès au pied de la falaise. |
+| `panorama` | [Panorama](#panorama) | | Vue d'ensemble du site. |
+| `thumb` | chemin | première photo des secteurs | Vignette du site (accueil, en-tête). |
+| `cover` | chemin | vignette, sinon mosaïque | Couverture du PDF du site seul. |
+| `pages` | liste de [Page](#page-libre) | | Pages libres du site. |
+| `sectors` | liste de noms de fichiers | ordre alphabétique | Ordre des secteurs (`01-mur.yaml`). |
+
+Avec `parking` ou `foot`, le site web a une section « Accès » et le PDF un code QR d'itinéraire.
+
+### Page libre
+
+```yaml
+pages:
+  - { title: Histoire du site, file: pages/histoire.md }
+```
+
+| Clé | Type | Description |
+|---|---|---|
+| `title` | texte | Titre de la page. |
+| `file` | chemin | Fichier Markdown, relatif au dossier du site. Son nom donne l'adresse de la page web. 256 Kio au plus. |
+
+## `sites/<site>/sectors/<secteur>.yaml`
+
+| Clé | Type | Défaut | Description |
+|---|---|---|---|
+| `name` | texte | **obligatoire** | Nom du secteur. |
+| `warning` | [Avertissement](#avertissement) | | Interdiction ou avertissement pour tout le secteur. |
+| `description` | Markdown | | Présentation. |
+| `approach` | Markdown | | Accès au secteur. |
+| `orientation` | texte | | Orientation de la paroi (`Sud-Est`). |
+| `pdf_layout` | `auto` \| `compact` \| `split` \| `above` | `auto` | Disposition photo et liste dans le PDF. |
+| `pdf_photos` | `auto` \| `together` \| `each` | `auto` | Mise en page d'un secteur à plusieurs photos. |
+| `page_breaks` | liste de numéros de voie | | La liste du PDF change de page avant ces voies. |
+| `photos` | liste de [Photo](#photo) | | Photos sur lesquelles les voies sont tracées. |
+| `illustrations` | liste d'[Illustration](#illustration) | | Images décoratives. |
+| `routes` | liste de [Voie](#voie) | **obligatoire** (peut être vide) | Voies, dans l'ordre de la liste. |
+
+Les chemins d'images d'un secteur sont relatifs au fichier du secteur : `../images/mur.jpg`.
+
+### Photo
+
+| Clé | Type | Défaut | Description |
+|---|---|---|---|
+| `id` | texte | **obligatoire** | Identifiant, unique dans le secteur, cité par `line.photo`. |
+| `file` | chemin | **obligatoire** | Image. |
+| `caption` | Markdown en ligne | | Légende. |
+| `credit` | texte | | Crédit photo. |
+| `no_title` | booléen | `false` | La photo contient déjà son titre (aucun titre incrusté dans le PDF). |
+| `overlay` | `full` \| `badges` \| `none` | `full` | Ce que le PDF et le site dessinent : tout, les pastilles seules, rien (photo aux tracés peints). |
+| `pdf_side` | `left` \| `right` | au choix de la mise en page | Côté de la photo posée à côté de sa liste. |
+| `text_scale` | nombre ou `{ grade, name, badge }` | 1 | Taille du texte sur les tracés de cette photo, de 0,3 à 3. Un nombre vaut pour les trois. |
+| `references` | liste de [Référence](#référence) | | Calques de l'éditeur, jamais publiés. |
+| `annotations` | liste d'[Annotation](#annotation) | | Sentiers, textes, pictogrammes et zones dessinés sur la photo. |
+
+### Référence
+
+Image de calque (tracés d'un autre ouvreur…) superposée à la photo dans l'éditeur seulement.
+
+| Clé | Type | Défaut | Description |
+|---|---|---|---|
+| `file` | chemin | **obligatoire** | Image. |
+| `label` | texte | | Nom affiché dans l'éditeur. |
+| `opacity` | nombre de 0 à 1 | 0,5 | Opacité. |
+| `transform` | `[dx, dy, échelle, rotation]` | `[0, 0, 1, 0]` | Calage : décalage en fraction de la photo, échelle relative à la largeur de la photo, rotation en degrés (sens horaire). |
+
+### Illustration
+
+| Clé | Type | Défaut | Description |
+|---|---|---|---|
+| `file` | chemin | **obligatoire** | Image. |
+| `caption` | Markdown en ligne | | Légende. |
+| `credit` | texte | | Crédit. |
+| `place` | `auto` \| `page` \| `none` | `auto` | Avec la liste, en page d'illustrations après le secteur, ou absente du PDF (gardée sur le site). |
+| `route` | numéro de voie | | Avec `auto` : l'illustration suit cette voie. |
+| `width` | nombre de 10 à 100 | largeur d'une colonne | Largeur voulue, en % de la largeur utile de la page. |
+
+### Voie
+
+| Clé | Type | Défaut | Description |
+|---|---|---|---|
+| `num` | texte | **obligatoire** | Numéro, unique dans le secteur. À guillemeter (`"12"`, `"12b"`). |
+| `name` | texte | **obligatoire** | Nom. |
+| `grade` | cotation | cotation la plus haute des longueurs | Cotation, dans le système du topo (`6a+`, `V+`, `5.10a`, `7A`). |
+| `warning` | [Avertissement](#avertissement) | | Interdiction ou avertissement propre à la voie. |
+| `description` | Markdown | | Description. |
+| `openers` | liste de textes | | Ouvreurs. |
+| `status` | `project` \| `closed` | | Voie en projet, ou fermée. |
+| `length` | entier (m) | somme des longueurs | Longueur de la voie. |
+| `pitches` | liste de [Longueur](#longueur) | | Longueurs d'une grande voie, du pied au sommet. |
+| `line` | [Tracé](#tracé) | | Tracé principal. |
+| `lines` | liste de [Tracé](#tracé) | | Tracés sur d'autres photos du secteur : un au plus par photo, jamais celle de `line`, `photo` obligatoire. |
+
+`grade` et `length` absents sont calculés à partir des longueurs pour l'affichage, et jamais écrits.
+
+### Longueur
+
+| Clé | Type | Description |
+|---|---|---|
+| `grade` | cotation | **Obligatoire.** |
+| `length` | entier (m) | Mètres. |
+| `bolts` | entier | Nombre de dégaines. |
+| `name` | texte | Nom propre de la longueur. |
+| `description` | Markdown en ligne | Court commentaire. |
+
+La longueur *i* va du relais *i−1* (ou du pied) au relais *i* du tracé ; le dernier relais est le sommet. Le lien est
+implicite, par l'ordre. `topo check` avertit quand le nombre de longueurs diffère du nombre de relais.
+
+### Tracé
+
+```yaml
+line:
+  photo: main
+  points: [[0.42, 0.95], [0.40, 0.60], [0.45, 0.12]]
+  belays: [1, { at: 2, type: rappel }]
+  top: moulinette
+```
+
+| Clé | Type | Défaut | Description |
+|---|---|---|---|
+| `photo` | identifiant de photo | la photo du secteur s'il n'en a qu'une | Photo du tracé. |
+| `points` | liste de `[x, y]` | **obligatoire** | Points normalisés, du pied au sommet. Le tracé est lissé (Catmull-Rom centripète). |
+| `from` | `{ route, belay }` | | Départ commun : le tracé propre part du `belay`-ième relais intermédiaire (1 = le premier) de la voie `route` du même secteur. |
+| `belays` | liste d'entiers ou de `{ at, type }` | | Relais intermédiaires : indices de points. Un entier prend le type par défaut du thème. |
+| `top` | [type de relais](#types-de-relais) | défaut du thème | Type du relais final (le dernier point est toujours un relais). |
+| `nodes` | liste de [Nœud](#nœud) | | Poignées imposées de certains points ; les autres sont lissés automatiquement. |
+| `label` | `[x, y]` | placement automatique | Position de la pastille numérotée. |
+| `grade_pos` | `[x, y]` | milieu du tracé | Position de la cotation écrite sur le tracé. |
+| `name` | booléen | `false` | Écrire le nom de la voie le long du tracé. |
+| `name_at` | nombre dans ]0, 1[ | 0,62 | Centre du nom, en fraction de la longueur du tracé. |
+| `name_side` | `left` \| `right` \| `on` | `left` | Nom à gauche du trait, à droite, ou dessus. |
+| `name_size` | nombre de 0,3 à 3 | 1 | Taille du nom de cette voie. |
+
+`topo check` refuse un indice hors des points ou en double, et un type inconnu.
+
+#### Types de relais
+
+`relais` (défaut), `moulinette`, `rappel`, `chaine`, `non_relie`, `arbre`, `sommet`, `a_equiper`. Le défaut se règle
+dans le thème (`belay: { default: … }`).
+
+#### Nœud
+
+```yaml
+nodes:
+  - { at: 1, type: smooth, in: [0.01, 0.08], out: [-0.01, -0.10] }
+```
+
+| Clé | Type | Description |
+|---|---|---|
+| `at` | entier | **Obligatoire.** Indice du point. |
+| `type` | `smooth` \| `symmetric` \| `corner` | Poignées alignées ; alignées et de même longueur ; indépendantes. |
+| `in`, `out` | `[dx, dy]` | Poignées, décalages relatifs au point (côté précédent, côté suivant). Obligatoires pour `smooth` et `symmetric` sur un point intérieur. |
+
+Toute autre clé est refusée.
+
+## Panorama
+
+```yaml
+panorama:
+  image: images/panorama.jpg
+  caption: Vue depuis le parking
+```
+
+| Clé | Type | Description |
+|---|---|---|
+| `image` | chemin | **Obligatoire.** Relatif au dossier du topo (`topo.yaml`) ou du site (`site.yaml`). |
+| `caption` | Markdown en ligne | Légende. |
+| `annotations` | liste d'[Annotation](#annotation) | Éléments dessinés sur le panorama. |
+
+## Annotation
+
+Élément libre dessiné sur une photo de secteur ou un panorama, hors des voies. Au plus 200 par image.
+
+| Clé | Type | Pour | Description |
+|---|---|---|---|
+| `kind` | `path` \| `text` \| `picto` \| `zone` | tous | **Obligatoire.** |
+| `points` | liste de `[x, y]` | `path` (2 au moins), `zone` (3 au moins) | Tracé lissé, ou polygone fermé. 500 points au plus. |
+| `style` | `sentier` \| `fleche` \| `limite` | `path` | Pointillés (défaut), trait terminé par une pointe, ou tirets rouges. |
+| `at` | `[x, y]` | `text`, `picto` | Position. |
+| `text` | texte (200 caractères au plus) | `text`, `picto`, `zone` | Texte, précision du pictogramme, ou motif de la zone. |
+| `picto` | `interdit` \| `faune` \| `chute_pierres` \| `danger` \| `info` \| `eau` \| `parking` | `picto` | Pictogramme. |
+| `period` | texte | `zone` | Période (« du 15/02 au 15/06 »). |
+| `size` | nombre de 0,25 à 4 | `text`, `picto` | Taille (défaut 1). |
+
+## Avertissement
+
+`warning:` d'un site, d'un secteur ou d'une voie : une phrase de 200 caractères au plus, sur une ligne, sans caractère
+de contrôle, Markdown en ligne permis. À guillemeter dès qu'elle contient « : ». Le texte est toujours affiché, sans
+aucune logique de date : c'est à l'auteur de le retirer.
+
+## Textes Markdown
+
+`intro.md`, les pages libres et les champs `description` et `approach` sont en Markdown : paragraphes, `## titres`,
+listes, citations, `---`, gras, italique, liens. S'y ajoutent :
+
+- **Passages alignés** : `::: center` (ou `right`, `justify`, `left`) seul sur une ligne, le passage, puis `:::`. Ils
+  ne s'imbriquent pas, et un bloc jamais fermé reste du texte.
+- **Images**, dans les pages libres seulement, seules sur leur ligne et relatives au dossier du site :
+  `![légende](images/photo.jpg "titre facultatif"){moyenne droite}`. La taille vaut `petite`, `moyenne` ou `grande`, et
+  la position `gauche`, `centre` ou `droite` ; les mots anglais sont acceptés.
+
+Les légendes et les avertissements acceptent le Markdown **en ligne** seulement (gras, italique, liens).
+
+## Thème (`theme/theme.yaml`)
+
+Un topo peut avoir son propre thème dans `theme/` (fichier `theme.yaml`, et éventuellement des gabarits). Ce fichier
+est fusionné clé par clé avec le thème embarqué qu'il nomme par `base:`. La référence commentée de toutes les clés est
+[`themes/default/theme.yaml`](../themes/default/theme.yaml) :
+- `fonts` : polices ;
+- `text` : tailles sur les tracés ;
+- `belay` : relais par défaut ;
+- `pitches` : étiquettes et halo des grandes voies ;
+- `pdf` : échelle, marges, coins, titres, pied de page, pages portrait ;
+- `colors` : couleurs du texte, d'accent, d'avertissement, et des bandes de cotation.
+
+Une valeur hors bornes est refusée au chargement du thème.
+
+## Écritures anciennes
+
+Encore lues, signalées par `topo check` et réécrites par l'éditeur au premier enregistrement :
+
+| Écriture | Où | Équivalent actuel |
+|---|---|---|
+| `sectors/` à la racine, `location`, `parking`, `foot` et `sectors` dans `topo.yaml` | topo | format à sites (`topo migrate`) |
+| `size: l\|m\|s` (40, 32, 24 %) et `scale` | illustration | `width` (`size` × `scale`) |
+| `place: list`, `after` ou `photo` | illustration | `place: auto` |
+| `place: full` | illustration | `place: page`, `width: 100` |
+| `offset` | illustration | ignoré |
+
+## Fichiers qui ne sont pas des données du topo
+
+- `build/` : sorties de `topo build`, régénérables, jamais lues.
+- `.corbeille/` : fichiers supprimés depuis l'éditeur, gardés pour être récupérés, jamais lus.
+- `*.bak` : copies de sécurité de l'éditeur.
+- Le compte d'hébergement connecté (GitHub, Codeberg…) est rangé dans le dossier de configuration de l'utilisateur
+  (sous Linux, `~/.config/topo/`), jamais dans le topo.
