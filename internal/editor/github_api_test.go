@@ -1,6 +1,9 @@
 package editor
 
 import (
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -25,6 +28,10 @@ func TestGitHubConnectAndPublish(t *testing.T) {
 	}
 	var mu sync.Mutex
 	polls, created, pagesOn := 0, map[string]bool{}, map[string]bool{}
+	secretKey, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
 	mux := http.NewServeMux()
 	js := func(w http.ResponseWriter, code int, v any) {
 		w.Header().Set("Content-Type", "application/json")
@@ -74,7 +81,8 @@ func TestGitHubConnectAndPublish(t *testing.T) {
 		w.WriteHeader(204)
 	})
 	mux.HandleFunc("GET /repos/grimpeur/{n}/actions/secrets/public-key", func(w http.ResponseWriter, r *http.Request) {
-		js(w, 200, map[string]string{"key_id": "k", "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
+		// vraie clé X25519 : une clé nulle (point d'ordre faible) est refusée au chiffrement
+		js(w, 200, map[string]string{"key_id": "k", "key": base64.StdEncoding.EncodeToString(secretKey.PublicKey().Bytes())})
 	})
 	mux.HandleFunc("PUT /repos/grimpeur/{n}/actions/secrets/{s}", func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
