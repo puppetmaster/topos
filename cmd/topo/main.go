@@ -20,10 +20,12 @@ import (
 	"github.com/puppetmaster/topos/internal/editor"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/recent"
 	"github.com/puppetmaster/topos/internal/render"
 	"github.com/puppetmaster/topos/internal/render/pdf"
 	"github.com/puppetmaster/topos/internal/render/site"
 	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/sysdns"
 	"github.com/puppetmaster/topos/internal/theme"
 )
 
@@ -69,6 +71,7 @@ Un thème situé hors du dossier du topo est refusé sauf avec --allow-external-
 `
 
 func main() {
+	sysdns.Setup() // Android : serveurs DNS donnés par l'application
 	if len(os.Args) < 2 {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
@@ -497,7 +500,8 @@ func cmdServe(args []string) error {
 	allowHost := fs.String("allow-host", "", "noms d'hôte supplémentaires acceptés dans l'en-tête Host (séparés par des virgules)")
 	typstTimeout := fs.Duration("typst-timeout", 0, "durée maximale de typst (défaut : TOPO_TYPST_TIMEOUT ou 5m)")
 	// --app : lancé par l'application Android (android/) : jeton exigé même sur 127.0.0.1 (les autres applications
-	// du téléphone peuvent joindre ce port) et ligne « TOPO_READY <adresse> » que l'application lit pour ouvrir l'éditeur.
+	// du téléphone peuvent joindre ce port), ligne « TOPO_READY <adresse> » que l'application lit pour ouvrir l'éditeur,
+	// et « TOPO_ORIGINS <éditeur> <pages web> » : les seules origines locales que sa WebView peut charger.
 	app := fs.Bool("app", false, "mode application (Android) : jeton exigé, ligne TOPO_READY sur la sortie standard")
 	root := fs.String("root", "", "dossier des topos (accueil, menu « Mes topos » : listés, nouveaux topos et copies rangés dedans) ; défaut : ~/Topos")
 	pos, err := parseArgs(fs, args)
@@ -511,8 +515,18 @@ func cmdServe(args []string) error {
 			home = false
 		}
 	}
+	startDir := dirArg(pos)
+	if *app && len(pos) == 0 {
+		// Android : --root est le dossier choisi dans l'application ; on y ouvre un topo
+		if *root == "" {
+			return errors.New("topo serve --app : donnez un dossier, ou le dossier des topos (--root)")
+		}
+		if startDir, *root, err = appFolders(*root, recent.Default().Paths()); err != nil {
+			return err
+		}
+	}
 	if !home {
-		if _, _, err := model.Classify(dirArg(pos)); err != nil {
+		if _, _, err := model.Classify(startDir); err != nil {
 			return err
 		}
 	}
@@ -528,12 +542,18 @@ func cmdServe(args []string) error {
 	defer stop()
 	first := true
 	opts := editor.Options{
-		Dir: dirArg(pos), Addr: *addr, PDF: *doPDF, BuildQuiet: 5 * time.Second, Version: version,
+		Dir: startDir, Addr: *addr, PDF: *doPDF, BuildQuiet: 5 * time.Second, Version: version,
 		AllowExternalTheme: *allowExt, AllowedHosts: hosts, TypstTimeout: *typstTimeout, RequireToken: *app,
 		Logf: func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) },
 		Ready: func(editorAddr, previewAddr, token string) {
 			if *app {
-				fmt.Printf("TOPO_READY http://%s%s?token=%s\n", editorAddr, editor.EditPath(dirArg(pos)), token)
+				// à chaque (re)lancement : les origines que la WebView peut charger (éditeur, pages web) ;
+				// la première fois, l'adresse à ouvrir
+				fmt.Printf("TOPO_ORIGINS http://%s http://%s\n", editorAddr, previewAddr)
+				if first {
+					fmt.Printf("TOPO_READY http://%s%s?token=%s\n", editorAddr, editor.EditPath(startDir), token)
+					first = false
+				}
 				return
 			}
 			// 0.0.0.0 / [::] : adresse d'écoute, pas une adresse à ouvrir (et refusée par le contrôle de Host)
@@ -545,13 +565,10 @@ func cmdServe(args []string) error {
 			// pages web (aperçu) et éditeur (API d'écriture) : deux ports, donc deux origines
 			path := "/edit" // après un changement de dossier (menu « Mes topos »)
 			if first {
-				path, first = editor.EditPath(dirArg(pos)), false
+				path, first = editor.EditPath(startDir), false
 			}
 			fmt.Printf("topo serve : éditeur http://%s%s%s  ·  pages web http://%s/%s  (Ctrl+C pour arrêter)\n", fix(editorAddr), path, q, fix(previewAddr), q)
 		},
-	}
-	if *app { // Android : un seul dossier, choisi par l'application
-		return editor.Serve(ctx, opts)
 	}
 	if home {
 		opts.Dir, first = "", false
@@ -563,7 +580,7 @@ func cmdServe(args []string) error {
 		}
 		*root = abs
 	}
-	return serveLoop(ctx, opts, *root)
+	return serveLoop(ctx, opts, *root, *app)
 }
 
 // titleWords met une majuscule à chaque mot (strings.Title est déprécié).

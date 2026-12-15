@@ -10,6 +10,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Application **Android** : le dossier choisi devient le dossier des topos ; le menu « Mes topos » passe d'un topo à
+  l'autre et crée un nouveau topo ou une bibliothèque, sans relancer l'application. Un dossier vide reçoit un premier
+  topo ; un topo ou une bibliothèque choisi avec une version précédente s'ouvre comme avant.
+- Application **Android** : git est embarqué. « Ouvrir depuis GitHub ou Codeberg », l'historique, la publication
+  des données et le travail à plusieurs y marchent comme sur l'ordinateur.
 - **Dossier des topos** (`~/Topos` par défaut, `topo serve --root`) : son contenu est listé dans l'accueil et « Mes
   topos », les nouveaux topos et les copies s'y rangent d'après leur titre ; sur le réseau, création et ouverture
   limitées à ce dossier.
@@ -67,6 +72,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- « Ouvrir depuis GitHub ou Codeberg » n'est proposé que si `git` est installé.
 - Documentation réorganisée et réécrite : un README court (installer, premier topo, vocabulaire, commandes) et des
   guides dans `docs/guide/` (éditeur, PDF et page web, bibliothèques, publication, publication manuelle, sécurité,
   service hébergé) ; README des applications de bureau et Android et CONTRIBUTING réécrits ;
@@ -98,6 +104,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   `publish:pages` / `publish:rsync` restent.
 
 ### Corrigé
+- Application Android : les noms de domaine n'étaient pas résolus (ni `/etc/resolv.conf` ni résolveur pour un
+  programme Go sans cgo) : publier ou se connecter à GitHub et Codeberg échouait. L'application transmet les serveurs
+  DNS du réseau actif.
 - Sécurité : Go 1.27.5 et golang.org/x/net 0.64.0 (failles GO-2026-7049, GO-2026-7051 et GO-2026-7052 de `net/http`
   et HTTP/2, plus `encoding/json` et `mime/multipart`), qui touchent `topo serve` et l'application de bureau.
 - Outil Tracer : toucher le numéro, le nom ou la cotation d'une autre voie en traçant ne change plus de voie par

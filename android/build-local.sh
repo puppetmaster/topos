@@ -47,6 +47,14 @@ if [ ! -x "$cache/typst/typst" ]; then "$root/scripts/fetch-typst.sh" linux-arm6
 cp "$cache/typst/typst" "$w/apk/lib/arm64-v8a/libtypst.so"
 cp "$cache/typst/typst-LICENSE.txt" "$cache/typst/typst-NOTICE.txt" "$w/assets/"
 
+echo "· git"
+# shellcheck source=../scripts/git-release.env
+. "$root/scripts/git-release.env"
+if [ ! -x "$cache/git-$GIT_VERSION/git" ]; then "$root/scripts/fetch-git.sh" "$cache/git-$GIT_VERSION" >/dev/null; fi
+cp "$cache/git-$GIT_VERSION/git" "$w/apk/lib/arm64-v8a/libgit.so"
+cp "$cache/git-$GIT_VERSION/git-remote-https" "$w/apk/lib/arm64-v8a/libgit-remote-https.so"
+cp "$cache/git-$GIT_VERSION/git-COPYING.txt" "$w/assets/"
+
 echo "· ressources"
 # manifeste : paquet explicite (Gradle le tire de namespace), attributs tools: (lint) retirés
 sed -e "s|<manifest |<manifest package=\"$pkg\" |" -e 's| *xmlns:tools="[^"]*"||' -e 's| *tools:ignore="[^"]*"||' \
@@ -63,7 +71,8 @@ d8 --release --min-api $min_sdk --lib "$jar" --output "$w/dex" $(find "$w/classe
 
 echo "· apk"
 cp "$w/dex/classes.dex" "$w/apk/"
-(cd "$w/apk" && aapt add -v "$w/base.apk" classes.dex lib/arm64-v8a/libtopo.so lib/arm64-v8a/libtypst.so >/dev/null)
+(cd "$w/apk" && aapt add -v "$w/base.apk" classes.dex lib/arm64-v8a/libtopo.so lib/arm64-v8a/libtypst.so \
+  lib/arm64-v8a/libgit.so lib/arm64-v8a/libgit-remote-https.so >/dev/null)
 zipalign -f -p 4 "$w/base.apk" "$w/aligned.apk"
 
 if [ ! -f "$keys/topo.jks" ]; then

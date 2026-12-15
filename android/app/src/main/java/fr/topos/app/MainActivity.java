@@ -6,6 +6,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Insets;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -32,8 +35,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -47,7 +52,8 @@ import java.util.concurrent.TimeUnit;
  * applications du téléphone peuvent joindre ce port) et annonce son adresse par une ligne TOPO_READY.
  *
  * Les topos sont dans un dossier choisi par l'utilisateur (Documents/topos…), lu et écrit par chemin grâce à
- * l'accès à tous les fichiers ; un dossier vide devient une bibliothèque. Retour (à la racine de la
+ * l'accès à tous les fichiers : c'est le dossier des topos (--root), dont le menu « Mes topos » de l'éditeur
+ * liste les topos et où il range les nouveaux ; vide, un premier topo y est créé. Retour (à la racine de la
  * navigation) : changer de dossier ou quitter. Quitter arrête le serveur proprement (SIGTERM : dernière
  * version automatique de l'historique comprise).
  */
@@ -64,11 +70,17 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private AlertDialog dialog;
     private final Runnable pauseTimers = () -> web.pauseTimers();
+    // origines locales que la WebView peut charger (éditeur, pages web), annoncées par TOPO_ORIGINS : le cookie
+    // du jeton vaut pour tout 127.0.0.1, quel que soit le port ; une page d'une autre application, sur un
+    // autre port, ne doit jamais s'ouvrir ici ni recevoir ce cookie
+    private volatile String[] origins = new String[0];
+    private ConnectivityManager.NetworkCallback dnsCallback;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("topo", MODE_PRIVATE);
+        watchDns();
 
         FrameLayout root = new FrameLayout(this);
         web = new WebView(this);
@@ -86,6 +98,9 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true); // chrome://inspect depuis un ordinateur
         }
@@ -93,11 +108,16 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                String host = u.getHost();
-                if ("127.0.0.1".equals(host) || "localhost".equals(host)) return false;
-                // liens extérieurs (aide, cartes, licence…) : dans le navigateur
+                if (isOwnOrigin(u)) return false;
+                if (isLocal(u)) return true; // autre service de la machine : jamais
+                // liens extérieurs (aide, cartes, licence…) : dans le navigateur ; les autres schémas (intent:,
+                // file:, content:…) ne partent pas d'un lien de topo
+                String sc = u.getScheme() == null ? "" : u.getScheme().toLowerCase(java.util.Locale.ROOT);
+                if (!sc.equals("http") && !sc.equals("https") && !sc.equals("mailto") && !sc.equals("geo") && !sc.equals("tel")) {
+                    return true;
+                }
                 try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                    startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE));
                 } catch (Exception ignored) {
                     // aucune application pour ce lien
                 }
@@ -127,12 +147,32 @@ public class MainActivity extends Activity {
         showMessage("Topo", "Démarrage…");
     }
 
+    /** u est l'éditeur ou ses pages web (origines annoncées par TOPO_ORIGINS). */
+    private boolean isOwnOrigin(Uri u) {
+        if (!"http".equals(u.getScheme()) || !isLocal(u)) return false;
+        String o = "http://" + u.getHost() + ":" + u.getPort();
+        for (String a : origins) if (a.equals(o)) return true;
+        return false;
+    }
+
+    private static boolean isLocal(Uri u) {
+        String h = u.getHost();
+        return "127.0.0.1".equals(h) || "localhost".equals(h) || "[::1]".equals(h) || "::1".equals(h);
+    }
+
     private void download(String url, String disposition, String mime) {
         String name = URLUtil.guessFileName(url, disposition, mime);
+        if (!isOwnOrigin(Uri.parse(url))) { // le cookie du jeton ne part que vers l'éditeur
+            toast("Téléchargement refusé : " + name);
+            return;
+        }
         try {
             File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
             if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("dossier Téléchargements introuvable");
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(10_000);
+            c.setReadTimeout(10 * 60_000); // PDF complet : le rendu peut être long
             String cookie = CookieManager.getInstance().getCookie(url);
             if (cookie != null) c.setRequestProperty("Cookie", cookie);
             if (c.getResponseCode() != HttpURLConnection.HTTP_OK) throw new Exception("HTTP " + c.getResponseCode());
@@ -187,6 +227,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         stopServer();
+        if (dnsCallback != null) {
+            ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+            if (cm != null) cm.unregisterNetworkCallback(dnsCallback);
+            dnsCallback = null;
+        }
         super.onDestroy();
     }
 
@@ -204,7 +249,7 @@ public class MainActivity extends Activity {
             web.goBack();
             return;
         }
-        String title = serverDir != null ? "Dossier : " + serverDir : "Topo";
+        String title = serverDir != null ? "Dossier des topos : " + serverDir : "Topo";
         dialog = new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setItems(new String[]{"Changer de dossier…", "Quitter"}, (d, which) -> {
@@ -259,8 +304,8 @@ public class MainActivity extends Activity {
     private void askDir() {
         dialog = new AlertDialog.Builder(this)
                 .setTitle("Dossier des topos")
-                .setMessage("Choisissez le dossier de vos topos : un topo, une bibliothèque, ou un dossier vide "
-                        + "(il devient une bibliothèque).")
+                .setMessage("Choisissez le dossier où ranger vos topos, par exemple Documents/topos (vide : "
+                        + "un premier topo y est créé). Le menu « Mes topos » de l'éditeur passe de l'un à l'autre.")
                 .setCancelable(false)
                 .setPositiveButton("Choisir…", (d, w) -> chooseDir())
                 .setNegativeButton("Quitter", (d, w) -> finish())
@@ -300,7 +345,7 @@ public class MainActivity extends Activity {
         }
         showMessage("Topo", "Ouverture de " + dir + "…");
         final String exe = getApplicationInfo().nativeLibraryDir + "/libtopo.so";
-        final ProcessBuilder pb = new ProcessBuilder(exe, "serve", "--app", "--addr", "127.0.0.1:0", dir);
+        final ProcessBuilder pb = new ProcessBuilder(exe, "serve", "--app", "--addr", "127.0.0.1:0", "--root", dir);
         pb.redirectErrorStream(true);
         Map<String, String> env = pb.environment();
         env.put("HOME", getFilesDir().getPath());
@@ -309,10 +354,11 @@ public class MainActivity extends Activity {
         // Typst (PDF) : binaire statique installé avec l'application, comme topo
         File typst = new File(getApplicationInfo().nativeLibraryDir, "libtypst.so");
         if (typst.canExecute()) env.put("TOPO_TYPST", typst.getPath());
+        // DNS : ni topo (Go sans cgo) ni git (statique) n'ont accès au résolveur d'Android
+        env.put("TOPO_DNS_FILE", dnsFile().getPath());
+        setupGit(env, dir);
         final Process p;
         try {
-            String[] kids = new File(dir).list();
-            if (kids != null && kids.length == 0) run(exe, "init", "--library", dir); // dossier vide : bibliothèque
             p = pb.start();
         } catch (Exception e) {
             addLog(e.toString());
@@ -325,6 +371,10 @@ public class MainActivity extends Activity {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = r.readLine()) != null) {
+                    if (line.startsWith("TOPO_ORIGINS ")) {
+                        origins = line.substring("TOPO_ORIGINS ".length()).trim().split(" ");
+                        continue;
+                    }
                     if (!ready && line.startsWith("TOPO_READY ")) {
                         ready = true;
                         final String url = line.substring("TOPO_READY ".length()).trim();
@@ -345,15 +395,6 @@ public class MainActivity extends Activity {
                 addLog(e.toString());
             }
         }, "topo-serve").start();
-    }
-
-    private void run(String... cmd) throws Exception {
-        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = r.readLine()) != null) addLog(line);
-        }
-        if (p.waitFor() != 0) throw new Exception(String.join(" ", cmd) + " : échec");
     }
 
     private void stopServer() {
@@ -377,6 +418,131 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ----- git et réseau -----
+
+    private File dnsFile() {
+        return new File(getFilesDir(), "dns-servers");
+    }
+
+    /** Serveurs DNS du réseau actif, écrits pour topo (TOPO_DNS_FILE) et tenus à jour quand le réseau change. */
+    private void watchDns() {
+        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        if (cm == null) return;
+        Network n = cm.getActiveNetwork();
+        if (n != null) writeDns(cm.getLinkProperties(n));
+        dnsCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onLinkPropertiesChanged(Network network, LinkProperties lp) {
+                writeDns(lp);
+            }
+        };
+        try {
+            cm.registerDefaultNetworkCallback(dnsCallback);
+        } catch (Exception e) {
+            dnsCallback = null;
+            addLog("DNS : " + e);
+        }
+    }
+
+    private void writeDns(LinkProperties lp) {
+        if (lp == null) return;
+        StringBuilder b = new StringBuilder();
+        for (InetAddress a : lp.getDnsServers()) b.append(a.getHostAddress()).append('\n');
+        File f = dnsFile(), tmp = new File(f.getPath() + ".tmp");
+        try (OutputStream o = new FileOutputStream(tmp)) {
+            o.write(b.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            addLog("DNS : " + e);
+            return;
+        }
+        if (!tmp.renameTo(f)) addLog("DNS : " + f + " non écrit");
+    }
+
+    /**
+     * git embarqué (libgit.so, libgit-remote-https.so) : Android n'exécute que les bibliothèques de
+     * l'application, sous leur nom ; git cherche ses programmes par leur nom (git, git-remote-https) dans
+     * GIT_EXEC_PATH : des liens y mènent. Certificats : ceux du système, réunis en un fichier.
+     */
+    private void setupGit(Map<String, String> env, String root) {
+        File lib = new File(getApplicationInfo().nativeLibraryDir);
+        if (!new File(lib, "libgit.so").canExecute()) return;
+        File core = new File(getFilesDir(), "git-core");
+        File templates = new File(getFilesDir(), "git-templates");
+        try {
+            if (!core.isDirectory() && !core.mkdirs()) throw new Exception(core + " : création impossible");
+            if (!templates.isDirectory() && !templates.mkdirs()) throw new Exception(templates + " : création impossible");
+            String[][] links = {{"git", "libgit.so"}, {"git-remote-https", "libgit-remote-https.so"},
+                    {"git-remote-http", "libgit-remote-https.so"}};
+            for (String[] l : links) {
+                File link = new File(core, l[0]);
+                Files.deleteIfExists(link.toPath()); // le dossier des bibliothèques change à chaque mise à jour
+                Files.createSymbolicLink(link.toPath(), new File(lib, l[1]).toPath());
+            }
+            // git refuse un dépôt qui ne lui appartient pas, et le stockage partagé n'a pas de propriétaire fiable :
+            // on accepte le seul dossier des topos et ce qu'il contient (git ≥ 2.46 : « /* »)
+            // dossier choisi avec une version précédente (un topo ou une bibliothèque) : topo prend celui qui le
+            // contient comme dossier des topos (appFolders, cmd/topo)
+            File chosen = new File(root);
+            if (new File(chosen, "topo.yaml").isFile() || new File(chosen, "library.yaml").isFile()) {
+                String parent = chosen.getParent();
+                if (parent != null) root = parent;
+            }
+            File cfg = new File(getFilesDir(), ".gitconfig");
+            String conf = "[safe]\n\tdirectory = " + gitQuote(root) + "\n\tdirectory = " + gitQuote(root + "/*")
+                    + "\n[core]\n\tfileMode = false\n";
+            try (OutputStream o = new FileOutputStream(cfg)) {
+                o.write(conf.getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (Exception e) {
+            addLog("git : " + e);
+            return;
+        }
+        String path = System.getenv("PATH");
+        env.put("PATH", core.getPath() + (path != null ? ":" + path : ""));
+        env.put("GIT_EXEC_PATH", core.getPath());
+        env.put("GIT_TEMPLATE_DIR", templates.getPath());
+        env.put("GIT_CONFIG_NOSYSTEM", "1");
+        File ca = caBundle();
+        if (ca != null) env.put("GIT_SSL_CAINFO", ca.getPath());
+    }
+
+    /** Valeur de configuration git entre guillemets (chemin avec espaces, # ou ;). */
+    static String gitQuote(String v) {
+        return "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    /**
+     * Certificats racines du système (dossier APEX depuis Android 14), réunis pour git (OpenSSL) ; refait
+     * seulement si le dossier du système a changé (mise à jour d'Android ou de ses certificats).
+     */
+    private File caBundle() {
+        File out = new File(getFilesDir(), "cacert.pem");
+        for (String d : new String[]{"/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"}) {
+            File dir = new File(d);
+            File[] certs = dir.listFiles();
+            if (certs == null || certs.length == 0) continue;
+            String stamp = d + " " + certs.length + " " + dir.lastModified();
+            if (out.isFile() && stamp.equals(prefs.getString("cacerts", null))) return out;
+            File tmp = new File(out.getPath() + ".tmp");
+            try (OutputStream o = new FileOutputStream(tmp)) {
+                for (File c : certs) {
+                    o.write(Files.readAllBytes(c.toPath()));
+                    o.write('\n');
+                }
+            } catch (Exception e) {
+                addLog("certificats : " + e);
+                continue;
+            }
+            if (!tmp.renameTo(out)) {
+                addLog("certificats : " + out + " non écrit");
+                return null;
+            }
+            prefs.edit().putString("cacerts", stamp).apply();
+            return out;
+        }
+        return null;
+    }
+
     // ----- affichage -----
 
     private void showFailure(int code) {
@@ -385,7 +551,7 @@ public class MainActivity extends Activity {
             lines = String.join("\n", log);
         }
         showMessage("L'éditeur s'est arrêté" + (code >= 0 ? " (code " + code + ")" : ""),
-                "Dossier : " + serverDir + "\n\n" + lines + "\n\nRetour : changer de dossier ou quitter.");
+                "Dossier des topos : " + serverDir + "\n\n" + lines + "\n\nRetour : changer de dossier ou quitter.");
     }
 
     private void showMessage(String title, String text) {
