@@ -33,7 +33,9 @@
 html, body, #app { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--fg); font: 400 14px/1.45 var(--font-body); overflow: hidden; }
 a { color: var(--link); }
-h1, h2 { font-family: var(--font-title); font-weight: 700; margin: 0; line-height: 1.2; }
+h1, h2 { font-weight: 700; margin: 0; line-height: 1.2; }
+/* police manuscrite : le grand titre de la page seulement (et le tracé des voies) ; le reste dans celle du texte */
+h1 { font-family: var(--font-title); }
 button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 kbd { font: 600 11px var(--font-body); background: var(--surface2); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
@@ -133,7 +135,7 @@ a.card:focus-visible { outline-offset: -2px; }
 .sitecards .cardfoot { padding: var(--s2) var(--s3); }
 .sitecards .cardfoot .f-trace { flex: none; text-decoration: none; }
 .card .body { padding: var(--s2) var(--s3) var(--s2); }
-.card h3 { font-family: var(--font-title); font-size: 1.15rem; margin: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.card h3 { font-size: 1.02rem; font-weight: 650; margin: 0; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
 .card .meta { color: var(--muted); font-size: 12px; }
 .prog { margin-top: var(--s1); }
 .proglabel { display: flex; justify-content: space-between; gap: var(--s2); font-size: 12px; color: var(--muted); }
@@ -280,7 +282,7 @@ button.chip.warnchip { cursor: pointer; }
 .listempty { margin: var(--s3) var(--s4); color: var(--muted); }
 .detailhead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4); background: var(--surface); border-bottom: 1px solid var(--border); }
 .detailtitle { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4) 0; min-width: 0; }
-.detailtitle .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-title); font-weight: 700; font-size: 1.25rem; }
+.detailtitle .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 1.25rem; }
 .form { padding: var(--s2) var(--s4) var(--s5); }
 .form .row { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); gap: var(--s3); }
 .form .row3 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--s3); }
@@ -768,7 +770,7 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .empty { z-index: 3; color: var(--fg); }
 .empty .dropbox { display: grid; justify-items: center; gap: var(--s3); width: min(30rem, 92%); padding: var(--s6) var(--s5); border: 3px dashed var(--input-border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .empty .dropbox .ico { width: 3.2rem; height: 3.2rem; color: var(--muted); }
-.empty .droptitle { margin: 0; font-size: 1.35rem; font-weight: 700; font-family: var(--font-title); }
+.empty .droptitle { margin: 0; font-size: 1.2rem; font-weight: 700; }
 .empty .note { margin: 0; color: var(--muted); font-size: 13px; }
 .guide { padding: var(--s1) var(--s3); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-bottom: 1px solid var(--border); }
 .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); align-items: center; font-size: 13px; }
@@ -1521,3 +1523,10 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .buildbanner .bbmore { color: var(--muted); font-size: 13px; text-decoration: underline; }
 .buildbanner[open] .bbmore { display: none; }
 .buildbanner > p { margin: 0; padding: 0 var(--s4) var(--s3); }
+
+/* bouton d'ajout (« + Secteur », « + Voie »…) : contour bleu ; le seul bouton plein de l'écran est l'action
+   principale (Publier, ou le premier ajout d'une page vide) */
+.btn.accent { background: var(--surface); border-color: var(--accent); color: var(--link); font-weight: 600; }
+.btn.accent:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.proglabel.done { color: var(--ok); }
+.card .meta.shared { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

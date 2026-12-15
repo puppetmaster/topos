@@ -456,7 +456,7 @@ function initDom() {
     title: 'Ne montrer que les voies sans tracé (ou avec un seul point)' }, 'À tracer');
   el.quickBar = h('div', { class: 'quickbar' }, el.quickBtn, h('span', { class: 'note' }, 'Entrée : voie suivante'), el.todoBtn);
   el.listView = h('div', { id: 'listview' },
-    h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn primary', id: 'f-addroute', onclick: addRoute, title: 'Ajouter une voie (après la sélection ; les numéros suivants se décalent si besoin)' }, '+ Voie'), h('span', { class: 'kebabbox' }, el.listMenu)),
+    h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn accent', id: 'f-addroute', onclick: addRoute, title: 'Ajouter une voie (après la sélection ; les numéros suivants se décalent si besoin)' }, '+ Voie'), h('span', { class: 'kebabbox' }, el.listMenu)),
     el.quickBar,
     el.count, el.listEmpty, el.list);
   el.detailView = h('div', { id: 'detailview', hidden: true },

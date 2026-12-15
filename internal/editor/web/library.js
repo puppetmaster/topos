@@ -11,6 +11,15 @@ const thumbW = (u, w) => (u && u.startsWith('/media/') ? u + (u.includes('?') ? 
 const bgStyle = (u, w) => (u ? { backgroundImage: `url("${thumbW(u, w || 480)}")` } : {});
 const joinNames = names => names.join(', ');
 const statsLine = (...parts) => parts.filter(Boolean).join(' · ');
+// Avancement du tracé d'une carte : la barre tant qu'il reste des voies à tracer, puis une simple coche.
+function progBlock(drawn, routes) {
+  if (!routes) return h('div', { class: 'prog proglabel' }, 'Aucune voie pour l\'instant');
+  if (drawn >= routes) return h('div', { class: 'prog proglabel done' }, h('span', null, '✓ Tout est tracé'));
+  return h('div', { class: 'prog' },
+    h('div', { class: 'proglabel' }, h('span', null, `${drawn}/${routes} ${routes > 1 ? 'voies tracées' : 'voie tracée'}`), h('span', null, `${routes - drawn} à tracer`)),
+    h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Voies tracées', 'aria-valuemin': 0, 'aria-valuemax': routes, 'aria-valuenow': drawn },
+      h('i', { style: { width: 100 * drawn / routes + '%' } })));
+}
 
 // ---------------------------------------------------------------------------
 // Composants
@@ -325,7 +334,7 @@ PAGES.topos = async function toposPage(focus) {
       h('li', null, h('strong', null, 'Créez un site'), ' d\'escalade (une falaise, avec ses secteurs, ses photos et ses voies) ', h('a', { href: '/edit/sites' }, 'dans « Sites »'), '.'),
       h('li', null, h('strong', null, 'Créez un topo'), ' avec « + Topo » : un titre, et les sites à y inclure (un site peut servir à plusieurs topos).'),
       h('li', null, h('strong', null, 'Générez'), ' sa page web (« Voir la page web », sur la page du topo) et son PDF (« Aperçu PDF » ; « Télécharger le PDF » avec ', h('code', null, 'topo serve --pdf'), '), ou en ligne de commande avec ', h('code', null, 'topo build'), '.')),
-    h('button', { class: 'btn primary', onclick: add }, '+ Topo'));
+    h('button', { class: 'btn accent', onclick: add }, '+ Topo'));
 
   app.replaceChildren(h('div', { class: 'shell' },
     appHeader({ active: 'topos', web: stand ? '/' : null, crumbs: [{ label: 'Topos' }] }),
@@ -339,7 +348,7 @@ PAGES.topos = async function toposPage(focus) {
             h('span', { class: 'stat' }, h('b', null, WS.sites.length), WS.sites.length > 1 ? 'sites' : 'site'))),
         h('div', { class: 'sumlinks' },
           h('a', { class: 'btn', href: '/edit/sites' }, 'Voir les sites'),
-          h('button', { class: 'btn primary', id: 'add-topo', onclick: add, disabled: stand, 'aria-describedby': stand ? 'standalone-why' : null,
+          h('button', { class: 'btn accent', id: 'add-topo', onclick: add, disabled: stand, 'aria-describedby': stand ? 'standalone-why' : null,
             title: stand ? 'Un topo autonome n\'a qu\'un topo : convertissez-le en bibliothèque' : 'Créer un topo' }, '+ Topo'))),
       stand && !(WS && WS.hosted) ? h('div', { id: 'standalone-why' }, standaloneNote()) : null,
       WS.topos.length ? h('div', { class: 'tgrid' }, WS.topos.map(card)) : empty()))));
@@ -394,7 +403,7 @@ PAGES.sites = async function sitesPage(focus) {
           h('h1', null, 'Sites d\'escalade'),
           h('p', { class: 'subtitle' }, stand ? 'Les sites de ce topo.' : 'Les falaises de la bibliothèque. Un site peut servir à plusieurs topos et n\'est corrigé qu\'une fois.'),
           h('div', { class: 'sumstats' }, h('span', { class: 'stat' }, h('b', null, WS.sites.length), WS.sites.length > 1 ? 'sites' : 'site'))),
-        h('div', { class: 'sumlinks' }, h('button', { class: 'btn primary', id: 'add-site', onclick: add }, '+ Site'))),
+        h('div', { class: 'sumlinks' }, h('button', { class: 'btn accent', id: 'add-site', onclick: add }, '+ Site'))),
       WS.sites.length ? h('div', { class: 'sgrid' }, WS.sites.map(card)) : empty()))));
   if (!focus) refreshOnFocus(() => redraw());
 };
@@ -475,35 +484,34 @@ PAGES.topo = async function topoPage(key, focus) {
     if (await deleteSiteFlow(sc)) await redraw();
   };
 
+  // carte d'un site, au format des cartes de secteur : photo, nom, chiffres, avancement ; ⋯ et poignée en bas
   const siteItem = (st, i) => {
     const sc = WS.sites.find(x => x.slug === st.slug) || {};
     const others = (sc.used_by || []).filter(t => t.slug !== key);
     const href = siteURL(st.slug);
     const only = nSites <= 1;
-    return h('li', { class: 'sitewide lv-site', 'data-site': st.slug, 'aria-labelledby': 'sw-' + st.slug },
-      nSites > 1 && !st.implicit ? sortHandle('le site ' + st.name) : null,
-      h('div', { class: 'swpano', 'aria-hidden': 'true', style: bgStyle(sc.cover, 640) }, sc.cover ? null : noCover('site', st.name)),
-      h('div', { class: 'swmain' },
-        h('div', { class: 'swhead' },
-          h('h3', { id: 'sw-' + st.slug }, h('a', { class: 'stretch', href }, st.name))),
-        h('p', { class: 'swstats' }, statsLine(plural(st.sectors.length, 'secteur', 'secteurs'), plural(st.routes, 'voie', 'voies'), st.routes ? `${st.drawn}/${st.routes} tracées` : null), st.warn ? [' ', warnBadge('Interdiction ou avertissement sur ce site')] : null, st.draft ? [' ', draftBadge()] : null),
-        !stand ? h('p', { class: 'swshared' }, others.length ? ['Aussi utilisé dans : ', ...topoLinks(others)] : 'Utilisé seulement dans ce topo.') : null,
-        h('span', { class: 'kebabbox swmenu' }, kebab('Actions du site ' + st.name, [
+    return h('article', { class: 'cardwrap sitecard lv-site', 'data-site': st.slug },
+      h('a', { class: 'card', href, 'aria-label': 'Ouvrir le site ' + st.name },
+        h('div', { class: 'thumb', style: bgStyle(sc.cover, 640) }, sc.cover ? null : noCover('site', st.name)),
+        h('div', { class: 'body' },
+          h('h3', null, st.name),
+          h('div', { class: 'meta' }, statsLine(plural(st.sectors.length, 'secteur', 'secteurs'), plural(st.routes, 'voie', 'voies')),
+            st.warn ? [' ', warnSign('Interdiction ou avertissement sur ce site')] : null, st.draft ? [' ', draftBadge()] : null),
+          !stand && others.length ? h('div', { class: 'meta shared' }, 'Aussi dans : ' + others.map(t => t.title).join(', ')) : null,
+          progBlock(st.drawn, st.routes))),
+      h('div', { class: 'cardfoot' }, nSites > 1 && !st.implicit ? sortHandle('le site ' + st.name, 'x') : null, h('span', { class: 'footnum' }),
+        kebab('Actions du site ' + st.name, [
           { label: 'Monter', disabled: i === 0 || st.implicit, onclick: () => move(st, -1) },
           { label: 'Descendre', disabled: i === nSites - 1 || st.implicit, onclick: () => move(st, 1) },
           '-',
           stand ? { label: 'Supprimer le site…', danger: true, disabled: only, note: only ? 'Un topo garde au moins un site : créez-en un autre d\'abord' : null, onclick: () => deleteOwn(st) }
             : { label: 'Retirer du topo', disabled: only, note: only ? 'Un topo garde au moins un site : ajoutez-en un autre d\'abord' : 'Le site n\'est pas supprimé', onclick: () => remove(st) },
-        ])),
-        st.sectors.length ? h('details', { class: 'swsectors' }, h('summary', null, 'Secteurs (' + st.sectors.length + ')'),
-          h('ul', { class: 'minis' }, st.sectors.map(x => h('li', null, h('a', { class: 'mini', href: secURL(st.slug, x.slug), 'aria-label': 'Ouvrir le secteur ' + x.name },
-            h('span', { class: 'mthumb', style: bgStyle(x.cover, 240) }), h('span', { class: 'mname' }, x.name), h('span', { class: 'muted' }, plural(x.routes, 'voie', 'voies')), x.warn ? warnSign('Interdiction ou avertissement sur ce secteur') : null)))))
-          : h('p', { class: 'note' }, 'Aucun secteur dans ce site.')));
+        ])));
   };
 
   const addBtn = stand
-    ? h('button', { class: 'btn primary', id: 'add-site', onclick: addNew, title: legacy ? 'Ajouter un second site (propose d\'abord de convertir le topo au format à sites)' : 'Créer un site dans ce topo' }, '+ Créer un site')
-    : h('button', { class: 'btn primary', id: 'add-site', onclick: addExisting }, '+ Ajouter un site');
+    ? h('button', { class: 'btn accent', id: 'add-site', onclick: addNew, title: legacy ? 'Ajouter un second site (propose d\'abord de convertir le topo au format à sites)' : 'Créer un site dans ce topo' }, '+ Créer un site')
+    : h('button', { class: 'btn accent', id: 'add-site', onclick: addExisting }, '+ Ajouter un site');
 
   app.replaceChildren(h('div', { class: 'shell' },
     appHeader({ active: 'topos', web: '/', pv: PV.attach({ scope: () => 'front', draft: () => ({}) }),
@@ -521,11 +529,11 @@ PAGES.topo = async function topoPage(key, focus) {
         ]) : null)),
       stand ? null : h('p', { class: 'helpline' }, 'Corriger un site le corrige dans tous les topos qui l\'utilisent.'),
       h('h2', { class: 'sr', id: 'sitelist-h' }, 'Sites du topo'),
-      h('ol', { class: 'sitelist', 'aria-labelledby': 'sitelist-h' }, topo.sites.map(siteItem))))));
-  sortable($('.sitelist'), { itemSel: '.sitewide', key: e => e.dataset.site, label: e => 'Site ' + nameOf(e.dataset.site, topo.sites),
+      h('div', { class: 'cards sitecards sitelist', role: 'list', 'aria-labelledby': 'sitelist-h' }, topo.sites.map(siteItem))))));
+  sortable($('.sitelist'), { itemSel: '.cardwrap', axis: 'x', key: e => e.dataset.site, label: e => 'Site ' + nameOf(e.dataset.site, topo.sites),
     enabled: () => nSites > 1, onMove: (from, to) => moveTo(topo.sites[from].slug, to) });
   if (focus && focus.site) {
-    const it = $(`.sitewide[data-site="${CSS.escape(focus.site)}"]`);
+    const it = $(`.sitelist .cardwrap[data-site="${CSS.escape(focus.site)}"]`);
     const t = it && (focus.handle ? $('.draghandle', it) : $('.kebab', it));
     if (t) t.focus();
   }
@@ -607,13 +615,10 @@ PAGES.site = async function sitePage(slug, focus) {
       h('div', { class: 'body' },
         h('h3', null, s.name),
         h('div', { class: 'meta' }, plural(s.routes, 'voie', 'voies') + ' · ' + plural(s.photos, 'photo', 'photos'), s.warn ? [' ', warnSign('Interdiction ou avertissement sur ce secteur'), h('span', { class: 'warntxt' }, ' Interdiction')] : null),
-        s.routes ? h('div', { class: 'prog' },
-          h('div', { class: 'proglabel' }, h('span', null, `${s.drawn}/${s.routes} ${s.routes > 1 ? 'voies tracées' : 'voie tracée'}`), s.drawn < s.routes ? h('span', null, `${s.routes - s.drawn} à tracer`) : h('span', null, '✓')),
-          h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Voies tracées', 'aria-valuemin': 0, 'aria-valuemax': s.routes, 'aria-valuenow': s.drawn },
-            h('i', { class: s.drawn >= s.routes ? 'full' : '', style: { width: 100 * s.drawn / s.routes + '%' } }))) : h('div', { class: 'prog proglabel' }, 'Aucune voie pour l\'instant'))),
+        progBlock(s.drawn, s.routes))),
     h('div', { class: 'cardfoot' }, nSec > 1 ? sortHandle('le secteur ' + s.name, 'x') : null, h('span', { class: 'footnum' }),
       // des voies sans tracé : ouvre le secteur sur la première (l'éditeur rouvre la voie de l'adresse)
-      s.first_untraced && s.drawn < s.routes ? h('a', { class: 'btn sm primary f-trace', href: secURL(st.slug, s.slug) + '#voie-' + encodeURIComponent(s.first_untraced),
+      s.first_untraced && s.drawn < s.routes ? h('a', { class: 'btn sm accent f-trace', href: secURL(st.slug, s.slug) + '#voie-' + encodeURIComponent(s.first_untraced),
         title: 'Ouvrir le secteur sur la voie ' + s.first_untraced + ', la première sans tracé', 'aria-label': `Tracer les ${s.routes - s.drawn} voies sans tracé du secteur ${s.name}, en commençant par la voie ${s.first_untraced}` }, `Tracer (${s.routes - s.drawn})`) : null,
       kebab('Actions du secteur ' + s.name, [
         { label: 'Monter', disabled: i === 0, onclick: () => reorder(s, -1) },
@@ -634,7 +639,7 @@ PAGES.site = async function sitePage(slug, focus) {
             st.warn ? warnBadge('Interdiction ou avertissement sur ce site') : null,
             st.draft ? draftBadge() : null,
             !WS.standalone && sc && sc.used_by.length < 2 ? h('span', { class: 'usedin' + (sc.used_by.length ? '' : ' none') }, sc.used_by.length ? ['Utilisé dans : ', ...topoLinks(sc.used_by)] : 'Dans aucun topo') : null)),
-        h('div', { class: 'sumlinks' }, h('button', { class: 'btn primary', id: 'add-sector', onclick: addSector }, '+ Secteur'))),
+        h('div', { class: 'sumlinks' }, h('button', { class: 'btn accent', id: 'add-sector', onclick: addSector }, '+ Secteur'))),
       nSec ? h('div', { class: 'cards sitecards' }, st.sectors.map(card))
         : h('div', { class: 'emptystate' }, h('h3', null, 'Aucun secteur dans ce site'), h('p', null, 'Un secteur regroupe une ou plusieurs photos de falaise et leurs voies.'),
           h('button', { class: 'btn primary', onclick: addSector }, 'Créer le premier secteur'))))));

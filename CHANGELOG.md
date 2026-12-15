@@ -76,6 +76,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Éditeur : **finitions visuelles**. La police manuscrite ne sert plus qu'au grand titre de la page (et au tracé des
+  voies) ; les boutons d'ajout (« + Secteur », « + Voie »…) passent en contour, Publier restant le seul bouton plein ;
+  les sites de la page Topo prennent le format des cartes de secteur ; la barre d'avancement ne reste que tant qu'il
+  y a des voies à tracer.
 - Éditeur : **pages Topo et Site allégées**. « Premiers pas » tient sur une ligne (avancement et prochaine étape,
   la liste se déplie) ; « Convertir en bibliothèque… » passe dans le menu ⋯ du topo ; les chiffres tiennent sur une
   ligne sous le titre ; plus de « Site 1 sur 1 », « Secteur 1 sur 2 », d'étiquettes en capitales sur les cartes ni de
