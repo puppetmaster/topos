@@ -199,7 +199,7 @@ que les images des pages, dans la section Illustrations du secteur et dans l'ape
 
 - **où** : avec les voies, sur une page d'illustrations après le secteur, ou hors du PDF (elle reste sur la page web) ;
 - **taille** : petite (un quart de la page), moyenne (une colonne, le défaut) ou grande (environ 60 % : les voies
-  l'habillent) ; les poignées de l'aperçu, ou les flèches ← →, ajustent finement (taille dite « personnalisée ») ;
+  l'habillent) ; le curseur à côté, les poignées de l'aperçu ou les flèches ← → la règlent au pour cent près ;
 - **côté** : à droite (par défaut) ou à gauche des voies.
 
 Une illustration « après la voie N » (ancien réglage, clé `route`) garde sa place, mais seulement si elle tient dans une

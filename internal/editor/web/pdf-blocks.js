@@ -9,8 +9,8 @@
    Une illustration a trois réglages, les mêmes mots que les images des pages (illControls, aussi dans le panneau
    Illustrations) ; le gabarit choisit la disposition qui tient (voir topo.typ) :
    - où : avec les voies, page à part, hors du PDF. Glisser l'illustration sur la liste ou sur une zone du bandeau ;
-   - taille : petite, moyenne (une colonne, le défaut), grande (habillée par les voies) ; réglage fin : poignées
-     de coin ou flèches ← → (5 %), dit « personnalisée » ;
+   - taille : petite, moyenne (une colonne, le défaut), grande (habillée par les voies) ; au pour cent près :
+     curseur, poignées de coin ou flèches ← → (5 %) ;
    - côté : à gauche ou à droite des voies.
    - « couper ici » entre deux voies : saut de page (page_breaks).
    Chaque action passe par l'état du formulaire (S.illustrations, S.pageBreaks, historique, enregistrement
@@ -36,6 +36,15 @@ function illSeg(cls, label, opts, cur, on) {
   return h('div', { class: 'seg illseg ' + cls, role: 'group', 'aria-label': label },
     opts.map(([v, l]) => h('button', { type: 'button', class: 'btn sm', 'data-v': v, 'aria-pressed': String(cur === v), onclick: () => { if (cur !== v) on(v); } }, l)));
 }
+/** Largeur précise (% de la page) : curseur, valeur au lâcher ; « colonne » pour la largeur d'une colonne (défaut). */
+function illWidthRange(il, n, on) {
+  const txt = w => (illIsCol(w) ? 'colonne' : w + ' %');
+  const out = h('output', { class: 'f-ill-wv' }, txt(il.width || 0));
+  return h('label', { class: 'illwidth' },
+    h('input', { type: 'range', class: 'f-ill-width', min: ILL_W_MIN, max: ILL_W_MAX, step: 1, value: illWidthPct(il), 'aria-label': 'Largeur de l\'illustration ' + n + ', en % de la page',
+      oninput: ev => { out.textContent = txt(+ev.target.value); },
+      onchange: ev => { const w = pdfbW(+ev.target.value); if (w !== (il.width || ILL_W_COL)) on(illIsCol(w) ? 0 : w); } }), out);
+}
 /** Les trois réglages de l'illustration il (rang n, à partir de 1) ; set(mut) applique mut (historique et enregistrement : l'appelant). */
 function illControls(il, n, set) {
   const auto = (il.place || 'auto') === 'auto';
@@ -46,7 +55,7 @@ function illControls(il, n, set) {
   const size = illSize(il);
   out.push(row('Taille', illSeg('f-ill-size', 'Taille de l\'illustration ' + n, ILL_SIZES.map(([v, l]) => [v, l]), size,
     v => set(() => { il.width = ILL_SIZES.find(x => x[0] === v)[2]; })),
-  size ? null : h('span', { class: 'note f-ill-custom' }, 'personnalisée : ' + il.width + ' %')));
+  illWidthRange(il, n, w => set(() => { il.width = w; }))));
   out.push(row('Côté', illSeg('f-ill-side', 'Côté de l\'illustration ' + n + ' par rapport aux voies', ILL_SIDES, il.side === 'left' ? 'left' : 'right',
     v => set(() => { il.side = v; }))));
   // ancien réglage « après la voie N » (YAML route) : gardé, mais suivi seulement dans une colonne de la liste

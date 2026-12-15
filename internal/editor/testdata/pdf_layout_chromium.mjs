@@ -83,7 +83,7 @@ try {
   const head = () => readYaml().split('routes:')[0];
   const pressed = (scope, cls) => P.ev(`[...document.querySelectorAll('${scope} .${cls} .btn[aria-pressed="true"]')].map(b=>b.dataset.v).join(',')`);
   ok('panneau : avec les voies, taille personnalisée (30 %), à droite', await pressed('#sec-ill', 'f-ill-where') === 'auto' && await pressed('#sec-ill', 'f-ill-size') === '' &&
-    /30 %/.test(await P.ev(`document.querySelector('#sec-ill .f-ill-custom')?.textContent||''`)) && await pressed('#sec-ill', 'f-ill-side') === 'right');
+    await P.ev(`document.querySelector('#sec-ill .f-ill-wv')?.textContent`) === '30 %' && await pressed('#sec-ill', 'f-ill-side') === 'right');
   await P.ev(`document.querySelector('#sec-ill .f-ill-size [data-v="small"]').click()`);
   ok('« Petite » : width 25', await yamlWait(/width: 25\b/), head());
   await P.ev(`document.querySelector('#sec-ill .f-ill-side [data-v="left"]').click()`);
@@ -121,7 +121,7 @@ try {
   const wOf = () => +((/width:\s*([0-9]+)/.exec(readYaml()) || [])[1] || 0);
   await P.ev(`document.querySelector('.pbill').focus()`);
   await P.press('ArrowLeft', 0, 'ArrowLeft'); await sleep(200); await loaded(); await sleep(300);
-  ok('flèche gauche : largeur 20 %, dite personnalisée', wOf() === 20 && /20 %/.test(await P.ev(`document.querySelector('.pbbar .f-ill-custom')?.textContent||''`)), String(wOf()));
+  ok('flèche gauche : largeur 20 %, curseur à jour', wOf() === 20 && await P.ev(`document.querySelector('.pbbar .f-ill-width')?.value`) === '20', String(wOf()));
 
   // poignée de coin : largeur réduite
   const hd = await P.ev(`(()=>{const h=document.querySelector('.pbill.sel .pbh-se'); h.scrollIntoView({block:'center'}); const b=h.getBoundingClientRect(); const f=document.querySelector('.pbill').getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2,f.x+f.width/2,f.y+f.height/2];})()`);
@@ -136,6 +136,10 @@ try {
   await P.click('.f-pb-undo'); await sleep(300); await loaded(); await sleep(300);
   ok('Annuler : largeur 20 % rétablie', wOf() === 20, String(wOf()));
 
+  // curseur de la barre : 35 %
+  await P.ev(`(()=>{const r=document.querySelector('.pbbar .f-ill-width'); r.value='35'; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));})()`);
+  await sleep(300); await loaded(); await sleep(300);
+  ok('curseur : largeur 35 %', wOf() === 35 && await P.ev(`document.querySelector('.pbbar .f-ill-wv')?.textContent`) === '35 %', String(wOf()));
   // « Moyenne » : largeur d'une colonne de la liste (clé width retirée, le défaut), bouton enfoncé
   await P.click('.pbbar .f-ill-size [data-v="medium"]'); await sleep(300); await loaded(); await sleep(300);
   ok('« Moyenne » : width retiré', !/width:/.test(head()) && await pressed('.pbbar', 'f-ill-size') === 'medium', head());

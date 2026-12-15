@@ -1105,6 +1105,9 @@ details.sect details.sect { border-top-style: dashed; }
 .illseg .btn:first-child { border-radius: var(--r, 6px) 0 0 var(--r, 6px); }
 .illseg .btn:last-child { border-radius: 0 var(--r, 6px) var(--r, 6px) 0; }
 .f-ill-route { margin: 0; }
+.illwidth { display: inline-flex; align-items: center; gap: .35rem; }
+.illwidth input { width: 9rem; }
+.illwidth output { min-width: 3.6em; font-variant-numeric: tabular-nums; }
 .pbctl { display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: center; }
 .pbctl .f-ill-route { flex-basis: 100%; }
 /* Mise en page du PDF (sector-photos.js, pdfLayoutControls) : vignettes de disposition, photos, sauts de page ;
