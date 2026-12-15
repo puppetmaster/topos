@@ -24,7 +24,7 @@
 #let colw = (cw - gut) / 2
 
 // ---- pages portrait dans un document paysage (pdf.portrait) ----------------
-// Certaines pages (pdf.portrait : cover, pages, stats, index) passent en vraies pages portrait quand le document
+// Certaines pages (pdf.portrait : cover, intro, site, pages, stats, index) passent en vraies pages portrait quand le document
 // est en paysage : la page elle-même change de format (le texte reste droit à l'écran, l'imprimante tourne la
 // feuille) et son contenu continue sur autant de pages portrait qu'il faut (rien n'est jamais coupé).
 #let portrait-kinds = style.at("portrait", default: none)
@@ -578,7 +578,8 @@
       line(length: 100%, stroke: 1.2pt + c-accent)
     }))
 }
-#if cover-p { page(width: short, height: long, cover-body) } else { cover-body }
+// (sans couverture dans ce périmètre, aucune page : page() en créerait une vide)
+#if cover-p and show-front { page(width: short, height: long, cover-body) } else { cover-body }
 
 // ---- pages courantes -------------------------------------------------------
 #set page(margin: (x: mg, top: mg, bottom: mg-bottom), footer-descent: 3mm,
@@ -705,9 +706,14 @@
 #let table-h() = table-packed(1.0).h + table-access-h()
 
 // Présentation : titre, introduction, panorama, ouvreurs, crédits si la place le permet.
+// Page portrait si « intro » est dans pdf.portrait (document paysage) : zone utile iw × ih.
+#let intro-p = want-portrait("intro")
+#let iw = if intro-p { cw-p } else { cw }
+#let ih = if intro-p { ch-p } else { ch }
 #if show-front { context {
+  let intro-body = {
   let head = {
-    warn-top(data.at("warnings", default: ()), cw)
+    warn-top(data.at("warnings", default: ()), iw)
     // pas de préfixe quand le titre commence déjà par « Topo » ou « Topos » (« Topos du pays Beaunois »)
     title-rule(if data.title.contains(regex("(?i)^\\s*topos?\\b")) { data.title } else { L.topo_of + " " + data.title }, size: 18pt)
     if data.subtitle != "" { align(center, text(size: 9pt * k, fill: c-muted, style: "italic", data.subtitle)) }
@@ -727,20 +733,20 @@
   head
   if data.panorama != none {
     // tout ce qui entoure le panorama, légende comprise (sans elle, la dernière ligne des ouvreurs passait seule sur une page)
-    let cap = if data.panorama.caption != "" { measure(block(width: cw, align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))))).height } else { 0pt }
-    let used = measure(block(width: cw, head)).height + measure(block(width: cw, openers)).height + 12mm + cap + measure(block(width: cw, annot-legend(data.panorama.at("annot_legend", default: ())))).height
-    let w = calc.min(cw, (ch - used) * data.panorama.w / data.panorama.h)
+    let cap = if data.panorama.caption != "" { measure(block(width: iw, align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))))).height } else { 0pt }
+    let used = measure(block(width: iw, head)).height + measure(block(width: iw, openers)).height + 12mm + cap + measure(block(width: iw, annot-legend(data.panorama.at("annot_legend", default: ())))).height
+    let w = calc.min(iw, (ih - used) * data.panorama.w / data.panorama.h)
     align(center, pano-box(data.panorama, w))
     if data.panorama.at("annot_legend", default: ()).len() > 0 { v(1mm); annot-legend(data.panorama.annot_legend) }
     if data.panorama.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))) }
   }
   openers
   if data.panorama == none {
-    let used = measure(block(width: cw, { head; openers })).height
-    let cr = measure(block(width: cw, credits-block)).height
-    let th = measure(block(width: cw, table-title)).height + 4mm * k + table-h()
-    // table en pages portrait : jamais sur la page de présentation (paysage)
-    if not stats-p and used + 8mm + th + 10mm + cr <= ch {
+    let used = measure(block(width: iw, { head; openers })).height
+    let cr = measure(block(width: iw, credits-block)).height
+    let th = measure(block(width: iw, table-title)).height + 4mm * k + table-h()
+    // table sur la page de présentation seulement si les deux ont le même format (portrait ou paysage)
+    if stats-p == intro-p and used + 8mm + th + 10mm + cr <= ih {
       // petit topo : présentation, table et crédits sur une seule page
       v(8mm)
       table-title
@@ -750,15 +756,18 @@
       credits-block
       credits-on-intro.update(true)
       table-on-intro.update(true)
-    } else if used + 10mm + cr <= ch {
+    } else if used + 10mm + cr <= ih {
       v(1fr)
       credits-block
       credits-on-intro.update(true)
     }
   }
+  }
+  if intro-p { portrait-pages(intro-body) } else { intro-body }
 } }
 #if show-front { context { if not table-on-intro.get() {
-  if not stats-p { pagebreak() }
+  // faible : après une présentation en page portrait, la page suivante est déjà neuve
+  if not stats-p { pagebreak(weak: true) }
   // Corps de la table des secteurs (crédits éventuels + table) ; en pages portrait si « stats » est dans pdf.portrait.
   let stats-body = {
     if not credits-on-intro.get() { credits-block; v(8mm * k) }
@@ -1428,66 +1437,82 @@
 }
 // Page d'ouverture d'un site (topo à plusieurs sites) : nom, description, accès,
 // position, panorama et table de ses secteurs.
-#let site-opening(st) = context {
+// Page d'ouverture d'un site ; page portrait si « site » est dans pdf.portrait (document paysage) : zone ow × oh.
+#let site-opening(st) = {
   pagebreak(weak: true)
-  [#metadata(none)#label("site-" + st.slug)]
-  let head = {
-    warn-top(st.at("warnings", default: ()), cw)
-    title-rule(st.name, size: 22pt)
-    v(3mm * k)
-    if st.approach != "" or st.position != "" {
-      align(center, text(size: 8.5pt * k, fill: c-muted)[
-        #if st.approach != "" [#strong(L.access + " :") #md(st.approach)]#if st.approach != "" and st.position != "" [ · ]#if st.position != "" [#L.position : #st.position]])
-      v(2mm * k)
+  let sp = want-portrait("site")
+  let ow = if sp { cw-p } else { cw }
+  let oh = if sp { ch-p } else { ch }
+  let body = context {
+    [#metadata(none)#label("site-" + st.slug)]
+    let head = {
+      warn-top(st.at("warnings", default: ()), ow)
+      title-rule(st.name, size: 22pt)
+      v(3mm * k)
+      if st.approach != "" or st.position != "" {
+        align(center, text(size: 8.5pt * k, fill: c-muted)[
+          #if st.approach != "" [#strong(L.access + " :") #md(st.approach)]#if st.approach != "" and st.position != "" [ · ]#if st.position != "" [#L.position : #st.position]])
+        v(2mm * k)
+      }
+      if st.description != "" { block(width: ow, text(size: 9pt * k, md(st.description))) }
+      if st.at("access", default: none) != none { v(3mm * k); align(center, access-block(st.access)) }
     }
-    if st.description != "" { block(width: cw, text(size: 9pt * k, md(st.description))) }
-    if st.at("access", default: none) != none { v(3mm * k); align(center, access-block(st.access)) }
+    let table = {
+      v(2mm * k)
+      // 3 colonnes (2 en A5 portrait, ou page portrait) : table basse, panorama plus grand
+      let n = if (a5 and not land) or sp { 2 } else { 3 }
+      grid(columns: (1fr,) * n, column-gutter: if n == 3 { gut } else { 14mm * k }, row-gutter: 2.8mm * k,
+        ..site-sectors(st).map(sec => sector-row(sec, pad: 0pt)))
+    }
+    let pano = st.panorama
+    let cap = if pano != none and (pano.caption != "" or pano.at("annot_legend", default: ()).len() > 0) {
+      if pano.at("annot_legend", default: ()).len() > 0 { v(1mm); annot-legend(pano.annot_legend) }
+      if pano.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(pano.caption))) }
+    }
+    let fixed = measure(block(width: ow, head)).height + measure(block(width: ow, table)).height
+    let caph = if cap == none { 0pt } else { measure(block(width: ow, cap)).height + 1.5mm }
+    if pano != none and sp and fixed + 50mm <= oh {
+      // page portrait : le panorama (souvent limité par la largeur) puis la table juste dessous, sans vide entre eux
+      head
+      let w = calc.min(ow, (oh - fixed - caph - 12mm) * pano.w / pano.h)
+      if w > 40mm { v(1.5mm); align(center, pano-box(pano, w)); cap }
+      v(6mm * k)
+      table
+    } else if pano != none and fixed + 50mm <= oh {
+      // le panorama prend exactement la hauteur laissée par l'en-tête et la table : page pleine
+      block(width: ow, height: oh, grid(columns: (ow,), rows: (auto, 1fr, auto), head,
+        layout(sz => {
+          let room = sz.height - 3mm - (if cap == none { 0pt } else { measure(block(width: ow, cap)).height + 1.5mm })
+          let w = calc.min(ow, room * pano.w / pano.h)
+          if w > 40mm {
+            v(1.5mm)
+            align(center, pano-box(pano, w))
+            cap
+          }
+        }),
+        table))
+    } else {
+      head
+      table
+    }
+
   }
-  let table = {
-    v(2mm * k)
-    // 3 colonnes (2 en A5 portrait) : table basse, panorama plus grand
-    let n = if a5 and not land { 2 } else { 3 }
-    grid(columns: (1fr,) * n, column-gutter: if n == 3 { gut } else { 14mm * k }, row-gutter: 2.8mm * k,
-      ..site-sectors(st).map(sec => sector-row(sec, pad: 0pt)))
-  }
-  let pano = st.panorama
-  let cap = if pano != none and (pano.caption != "" or pano.at("annot_legend", default: ()).len() > 0) {
-    if pano.at("annot_legend", default: ()).len() > 0 { v(1mm); annot-legend(pano.annot_legend) }
-    if pano.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(pano.caption))) }
-  }
-  let fixed = measure(block(width: cw, head)).height + measure(block(width: cw, table)).height
-  if pano != none and fixed + 50mm <= ch {
-    // le panorama prend exactement la hauteur laissée par l'en-tête et la table : page pleine
-    block(width: cw, height: ch, grid(columns: (cw,), rows: (auto, 1fr, auto), head,
-      layout(sz => {
-        let room = sz.height - 3mm - (if cap == none { 0pt } else { measure(block(width: cw, cap)).height + 1.5mm })
-        let w = calc.min(cw, room * pano.w / pano.h)
-        if w > 40mm {
-          v(1.5mm)
-          align(center, pano-box(pano, w))
-          cap
-        }
-      }),
-      table))
-  } else {
-    head
-    table
-  }
+  if sp { portrait-pages(body) } else { body }
 }
 // Pages libres d'un site (histoire, anecdotes) : un chapitre chacune, texte sur deux
-// colonnes (une en A5 portrait), figures légendées à la largeur de la colonne.
+// une colonne (170 mm au plus, centrée), figures légendées à la largeur du texte.
 // En pages portrait si « pages » est dans pdf.portrait (document paysage).
 #let site-pages(pages) = for p in pages {
   pagebreak(weak: true)
   let pp = want-portrait("pages")
-  let n = if a5 and (pp or not land) { 1 } else { 2 }
   let bw = if pp { cw-p } else { cw }
   let bh = if pp { ch-p } else { ch }
-  let colw = (bw - (n - 1) * gut) / n
+  // une seule colonne, comme dans l'éditeur ; lignes de 170 mm au plus (lisibles), centrées sur la page
+  let colw = calc.min(bw, 170mm * k)
   let sp-body = {
     title-rule(p.title, size: 18pt)
     v(4mm * k)
-    columns(n, gutter: gut, context {
+    pad(x: (bw - colw) / 2, block(width: colw, context {
       set par(justify: true)
       set text(size: 9.5pt * k)
       // texte à la mesure de la page (les mesures ne voient pas les règles posées ici)
@@ -1501,7 +1526,7 @@
           let pos = b.at("pos", default: "")
           let frac = if size == "small" { 1 / 3 } else if size == "medium" { 0.5 } else { 1 }
           let w = if size == "" { calc.min(colw, bh * 0.45 * b.w / b.h) } else { calc.min(colw * frac, bh * 0.6 * b.w / b.h) }
-          let cap-align = if pos == "left" { left } else if pos == "right" { right } else { center }
+          let cap-align = if pos == "left" { left } else if pos == "right" { right } else { center } // center, middle : centrée
           let fig = {
             image(b.file, width: w)
             if b.at("caption", default: "") != "" {
@@ -1530,6 +1555,41 @@
               container(height: fh + 1.5mm * k, margin: 0pt)
               content(styled(md(parts.join("\n\n"))))
             }))
+          } else if pos == "middle" and frac < 1 and parts.len() > 0 {
+            // image encerclée (meander) : quelques lignes au-dessus sur toute la largeur, puis le texte coule dans
+            // la colonne de gauche puis dans celle de droite de l'image, puis reprend toute la largeur dessous.
+            let fh = measure(block(width: w, fig)).height
+            skip = parts.len()
+            let txt = parts.join("\n\n")
+            // lignes au-dessus : seulement si le texte commence par un paragraphe ordinaire (un passage aligné,
+            // « ::: » devenu #block, ne se coupe pas : la bande resterait vide)
+            let lead = if parts.first().trim().starts-with("#block") { 0pt } else {
+              // trois lignes, puis l'interligne avant les colonnes qui longent l'image
+              let l1 = measure(styled[x]).height
+              measure(styled[x \ x \ x]).height + (measure(styled[x \ x]).height - 2 * l1) + 1pt
+            }
+            // texte trop court pour remplir les deux côtés : l'image passe à droite, habillée comme d'habitude
+            let side = (colw - w) / 2 - 4mm * k
+            let both = measure(block(width: side, styled(md(txt)))).height > 2 * fh + lead * 3
+            let need = lead + fh + 8mm * k
+            block(width: 100%, height: need, breakable: false, above: 3mm * k, below: 0pt)
+            v(-need, weak: false)
+            block(width: 100%, above: 0pt, below: 0pt, meander.reflow({
+              import meander: *
+              opt.placement.spacing(below: par.spacing)
+              if both {
+                // l'image commence sous la bande du haut (sa marge n'y empiète pas : la dernière ligne serait coupée)
+                placed(top + center, dy: lead + 1.5mm * k, boundary: contour.margin(x: 4mm * k, bottom: 1.5mm * k), fig)
+                // deux cadres : les lignes au-dessus (toute la largeur), puis la hauteur de l'image (une colonne de
+                // chaque côté) ; un seul cadre serait découpé en bandes verticales sur toute sa hauteur
+                if lead > 0pt { container(height: lead - 2pt, margin: 0pt) }
+                container(dy: lead, height: fh + 3mm * k, margin: 0pt)
+              } else {
+                placed(top + right, boundary: contour.margin(left: 4mm * k, bottom: 1.5mm * k), fig)
+                container(height: fh + 1.5mm * k, margin: 0pt)
+              }
+              content(styled(md(txt)))
+            }))
           } else {
             block(breakable: false, width: 100%, above: 3mm * k, below: 4mm * k,
               align(if pos == "left" { left } else if pos == "right" { right } else { center }, box(width: w, fig)))
@@ -1544,7 +1604,7 @@
           v(2mm * k)
         }
       }
-    })
+    }))
   }
   if pp { portrait-pages(sp-body) } else { sp-body }
 }
