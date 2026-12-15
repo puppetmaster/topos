@@ -87,9 +87,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
-- Éditeur : les illustrations d'un secteur se règlent avec **les mêmes mots que les images des pages**, au même endroit
-  dans la section Illustrations et dans l'aperçu du PDF : **où** (avec les voies, page à part, hors du PDF), **taille**
-  (petite, moyenne, grande, et un curseur au pour cent près) et **côté**. Le choix « après la voie N » disparaît ; un
+- Éditeur : les illustrations d'un secteur ont **trois réglages**, les mêmes dans la section Illustrations et dans
+  l'aperçu du PDF : **où** (avec les voies, page à part, hors du PDF), **taille** (un curseur au pour cent près,
+  « colonne » par défaut) et **côté**. Le choix « après la voie N » disparaît ; un
   ancien « après la voie N » est signalé, avec un bouton pour le retirer.
 - Éditeur : fiche d'une voie plus claire. Une ligne d'en-tête (‹ Voies, voie précédente et suivante, ⋯) ; le
   numéro et le nom, modifiables, servent de titre ; statut, longueur et interdiction dans un repli « Plus », ouvert

@@ -11,7 +11,7 @@ import (
 
 // TestPDFLayoutChromium règle l'illustration d'un secteur d'essai dans Chromium headless : panneau Illustrations
 // (taille, côté), puis « Mise en page PDF… » (glisser sur « Page à part », retour avec les voies, largeur fine aux
-// flèches et à la poignée, annuler, « Moyenne », saut de page, « Hors du PDF ») ; le YAML est vérifié à chaque étape
+// flèches, à la poignée et au curseur, annuler, une colonne, saut de page, « Hors du PDF ») ; le YAML est vérifié à chaque étape
 // (voir testdata/pdf_layout_chromium.mjs).
 // Ignoré sans node, Chromium (CHROMIUM : chemin du navigateur) ou typst, et avec -short.
 func TestPDFLayoutChromium(t *testing.T) {

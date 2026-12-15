@@ -1108,8 +1108,6 @@ details.sect details.sect { border-top-style: dashed; }
 .illwidth { display: inline-flex; align-items: center; gap: .35rem; }
 .illwidth input { width: 9rem; }
 .illwidth output { min-width: 3.6em; font-variant-numeric: tabular-nums; }
-/* panneau étroit : le curseur sous les tailles, aligné sur les boutons */
-.illpdf .illwidth { flex-basis: 100%; padding-left: 3.8rem; }
 .pbctl { display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: center; }
 .pbctl .f-ill-route { flex-basis: 100%; }
 /* Mise en page du PDF (sector-photos.js, pdfLayoutControls) : vignettes de disposition, photos, sauts de page ;

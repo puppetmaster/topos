@@ -9,8 +9,8 @@
    Une illustration a trois réglages, les mêmes mots que les images des pages (illControls, aussi dans le panneau
    Illustrations) ; le gabarit choisit la disposition qui tient (voir topo.typ) :
    - où : avec les voies, page à part, hors du PDF. Glisser l'illustration sur la liste ou sur une zone du bandeau ;
-   - taille : petite, moyenne (une colonne, le défaut), grande (habillée par les voies) ; au pour cent près :
-     curseur, poignées de coin ou flèches ← → (5 %) ;
+   - taille, au pour cent près : curseur, poignées de coin ou flèches ← → (5 %) ; « colonne » (le défaut) : une
+     colonne de la liste ; plus large, les voies l'habillent ;
    - côté : à gauche ou à droite des voies.
    - « couper ici » entre deux voies : saut de page (page_breaks).
    Chaque action passe par l'état du formulaire (S.illustrations, S.pageBreaks, historique, enregistrement
@@ -25,13 +25,11 @@ const PDFB_LEGEND = ['title', 'desc', 'photo', 'list', 'illustration'];
 const PDFB_ZONES = [['auto', 'Avec les voies'], ['page', 'Page à part'], ['none', 'Hors du PDF']];
 const PDFB_PLACE_TXT = { auto: 'avec les voies', page: 'page à part', none: 'hors du PDF' };
 
-// ----- réglages d'une illustration : mêmes mots que les images des pages (taille, côté), et où -----
-// Tailles : largeur voulue en % de la page (0 : une colonne de la liste) ; une autre largeur est « personnalisée ».
-// Grande dépasse une colonne : les voies l'habillent (topo.typ, wrap).
-const ILL_SIZES = [['small', 'Petite', 25], ['medium', 'Moyenne', 0], ['large', 'Grande', 60]];
+// ----- réglages d'une illustration : où, taille (curseur), côté -----
+// Taille : largeur voulue en % de la page ; « colonne » : la largeur d'une colonne de la liste (le défaut). Plus large
+// qu'une colonne, les voies l'habillent (topo.typ, wrap).
 const ILL_SIDES = [['left', 'À gauche'], ['right', 'À droite']];
-const illSize = il => { const w = il.width || 0; if (illIsCol(w)) return 'medium'; const s = ILL_SIZES.find(x => x[2] === w); return s ? s[0] : ''; };
-const illSizeTxt = il => { const s = ILL_SIZES.find(x => x[0] === illSize(il)); return s ? String(s[1]).toLowerCase() : 'personnalisée (' + il.width + ' %)'; };
+const illSizeTxt = il => (illIsCol(il.width || 0) ? 'colonne' : il.width + ' %');
 function illSeg(cls, label, opts, cur, on) {
   return h('div', { class: 'seg illseg ' + cls, role: 'group', 'aria-label': label },
     opts.map(([v, l]) => h('button', { type: 'button', class: 'btn sm', 'data-v': v, 'aria-pressed': String(cur === v), onclick: () => { if (cur !== v) on(v); } }, l)));
@@ -52,10 +50,7 @@ function illControls(il, n, set) {
   const out = [row('Où', illSeg('f-ill-where', 'Où, dans le PDF, l\'illustration ' + n, PDFB_ZONES, il.place || 'auto',
     v => set(() => { il.place = v; if (v !== 'auto') il.route = ''; })))];
   if (!auto) return out;
-  const size = illSize(il);
-  out.push(row('Taille', illSeg('f-ill-size', 'Taille de l\'illustration ' + n, ILL_SIZES.map(([v, l]) => [v, l]), size,
-    v => set(() => { il.width = ILL_SIZES.find(x => x[0] === v)[2]; })),
-  illWidthRange(il, n, w => set(() => { il.width = w; }))));
+  out.push(row('Taille', illWidthRange(il, n, w => set(() => { il.width = w; }))));
   out.push(row('Côté', illSeg('f-ill-side', 'Côté de l\'illustration ' + n + ' par rapport aux voies', ILL_SIDES, il.side === 'left' ? 'left' : 'right',
     v => set(() => { il.side = v; }))));
   // ancien réglage « après la voie N » (YAML route) : gardé, mais suivi seulement dans une colonne de la liste
@@ -72,7 +67,7 @@ const PDFB_GOT_TXT = { page: 'en page d\'illustrations' };
 const pdfbWantTxt = (want, il) => (want === 'route' ? 'après la voie ' + il.route : 'avec la liste');
 
 /** Une illustration : texte de son emplacement actuel. */
-const pdfbWhere = il => (PDFB_PLACE_TXT[il.place || 'auto'] || il.place) + ((il.place || 'auto') === 'auto' ? ' · ' + illSizeTxt(il) + ' · ' + (il.side === 'left' ? 'à gauche' : 'à droite') : '');
+const pdfbWhere = il => (PDFB_PLACE_TXT[il.place || 'auto'] || il.place) + ((il.place || 'auto') === 'auto' ? ' · largeur ' + illSizeTxt(il) + ' · ' + (il.side === 'left' ? 'à gauche' : 'à droite') : '');
 
 // ----- aperçu du PDF dans le groupe PDF de l'onglet Secteur -----
 // Les pages du secteur enregistré (même rendu que la fenêtre, mis en cache par le serveur) en petites images, dans un
