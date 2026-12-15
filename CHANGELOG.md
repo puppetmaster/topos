@@ -108,6 +108,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   `publish:pages` / `publish:rsync` restent.
 
 ### Corrigé
+- Application Android : l'application se fermait quand elle passait en arrière-plan (navigateur ouvert pour se
+  connecter à GitHub ou Codeberg) et la connexion n'aboutissait jamais. Un service au premier plan (notification
+  « Topo est ouvert ») la garde en vie ; l'éditeur survit à la fenêtre ; un plantage s'affiche au lancement suivant.
 - Accueil : le lien « Changer… » du dossier des topos s'affichait en « [object HTMLButtonElement] ».
 - Application Android : les noms de domaine n'étaient pas résolus (ni `/etc/resolv.conf` ni résolveur pour un
   programme Go sans cgo) : publier ou se connecter à GitHub et Codeberg échouait. L'application transmet les serveurs

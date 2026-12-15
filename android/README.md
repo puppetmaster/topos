@@ -27,6 +27,11 @@ ouvrez-le sur l'appareil et acceptez l'installation d'applications de cette sour
 
 Les PDF et autres fichiers téléchargés depuis l'éditeur arrivent dans **Téléchargements**.
 
+Tant que l'éditeur tourne, une notification **« Topo est ouvert »** reste affichée : elle empêche Android de fermer
+l'application quand elle passe en arrière-plan (connexion à GitHub ou Codeberg dans le navigateur, par exemple).
+Retour › Quitter, ou fermer Topo depuis les applications récentes, arrête l'éditeur proprement. Si Topo s'est arrêté
+sur une erreur, le détail s'affiche au lancement suivant, à copier pour le signaler.
+
 Si vous aviez choisi un topo ou une bibliothèque avec une version précédente, il s'ouvre comme avant, et le dossier
 qui le contient sert de dossier des topos.
 
@@ -54,6 +59,10 @@ sauvegarder](../docs/guide/publier.md)). Seul l'accueil des autres versions n'ex
 - **DNS** : topo (Go sans cgo) et git (statique) n'ont pas accès au résolveur d'Android. L'activité écrit les
   serveurs DNS du réseau actif dans `files/dns-servers` (`TOPO_DNS_FILE`) et les tient à jour ; topo s'en sert
   (`internal/sysdns`) et donne à git l'adresse de l'hôte du dépôt toute faite (`http.curloptResolve`).
+- L'éditeur appartient au processus de l'application, pas à la fenêtre : Android peut détruire puis recréer
+  l'activité sans l'arrêter. `TopoService`, service au premier plan (`specialUse`), garde le processus en vie tant
+  que l'éditeur tourne et tient à jour les serveurs DNS. Un plantage est écrit dans `files/crash.txt` (`CrashLog`)
+  et montré au lancement suivant.
 - Le cache des images est dans le cache de l'application (`TOPO_CACHE_DIR`), qu'Android peut vider.
 - En arrière-plan, la page est mise en pause et le serveur surveille le dossier moins souvent (toutes les 5 s au lieu
   de 500 ms) : sur le stockage partagé, chaque passage coûte cher.
