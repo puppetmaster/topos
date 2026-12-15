@@ -31,7 +31,7 @@ if [ ! -f "$jar" ]; then
   rm -rf "$tmp"
 fi
 
-version=$(git -C "$root" describe --tags --always --dirty 2>/dev/null || echo dev)
+version=$(git -C "$root" describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo dev)
 code=$(date +%s) # croissant : chaque construction peut remplacer la précédente
 
 w=$(mktemp -d)
