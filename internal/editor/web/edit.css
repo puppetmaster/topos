@@ -1098,6 +1098,10 @@ details.sect details.sect { border-top-style: dashed; }
 /* Illustrations : emplacement et taille dans le PDF (sector-photos.js) */
 .illpdf { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin-top: .3rem; font-size: .85rem; color: var(--muted); }
 .illpdf select { font-size: .85rem; }
+.illside { display: inline-flex; }
+.illside .btn { border-radius: 0; }
+.illside .btn:first-child { border-radius: var(--r, 6px) 0 0 var(--r, 6px); }
+.illside .btn:last-child { border-radius: 0 var(--r, 6px) var(--r, 6px) 0; }
 /* Mise en page du PDF (sector-photos.js, pdfLayoutControls) : vignettes de disposition, photos, sauts de page ;
    formulaire (groupe PDF) et fenêtre « Mise en page PDF » (.pbphotos) */
 .photopdf { display: grid; gap: var(--s1); margin: var(--s2) 0; }

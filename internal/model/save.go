@@ -116,6 +116,8 @@ type IllustrationEdit struct {
 	Place string  `json:"place"`
 	Route string  `json:"route"`
 	Width float64 `json:"width"`
+	// Side : left | right (vide et right : clé retirée).
+	Side string `json:"side"`
 }
 
 // SectorEdit est l'état éditable d'un secteur.
@@ -180,7 +182,7 @@ var (
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line", "lines"}
 	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "pdf_side", "text_scale", "references", "annotations"}
-	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width"}
+	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width", "side"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}
 )
@@ -624,6 +626,14 @@ func applyIllustrations(root *yaml.Node, list *[]IllustrationEdit) error {
 			mapDel(n, "width")
 		} else {
 			mapSet(n, "width", scalarNode(strconv.Itoa(int(w)), "!!int"), illKeyOrder)
+		}
+		switch ie.Side {
+		case "", "right":
+			mapDel(n, "side")
+		case "left":
+			setStr(n, "side", "left", true, illKeyOrder)
+		default:
+			return fmt.Errorf("illustration %d : côté %q inconnu", i+1, ie.Side)
 		}
 		for _, k := range []string{"size", "scale", "offset"} {
 			mapDel(n, k)

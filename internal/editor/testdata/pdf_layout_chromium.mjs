@@ -78,6 +78,13 @@ try {
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
   await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1000);
   await P.ev(`window.__topoEditor.showTab('sector')`);
+  // côté (side) dans le panneau Illustrations : « À gauche » enregistré, « À droite » retire la clé
+  const yamlWait = async re => { for (let i = 0; i < 75 && !re.test(readYaml()); i++) await sleep(200); return re.test(readYaml()); };
+  ok('panneau Illustrations : côté à droite par défaut', await P.ev(`document.querySelector('#sec-ill .illside .btn:last-child')?.getAttribute('aria-pressed')==='true'`));
+  await P.ev(`document.querySelector('#sec-ill .illside .btn:first-child').click()`);
+  ok('« À gauche » : side: left', await yamlWait(/side: left/), readYaml().split('routes:')[0]);
+  await P.ev(`document.querySelector('#sec-ill .illside .btn:last-child').click()`);
+  ok('« À droite » : clé side retirée', await yamlWait(/^(?![\s\S]*side:)/), readYaml().split('routes:')[0]);
   await P.click('#f-pdfblocks');
   const loaded = () => P.waitFor(`!!document.querySelector('.pbpage .pbill') && !document.querySelector('.pbpages.loading')`, 90000);
   await loaded(); await sleep(300);

@@ -173,3 +173,36 @@ func TestPageBreaksAddPage(t *testing.T) {
 		t.Errorf("illustration ancrée : %+v (%v)", il, ok)
 	}
 }
+
+// Habillage : une illustration plus large qu'une colonne, avec une liste plus haute qu'elle,
+// se pose en haut, du côté voulu ; les premières voies la longent, les suivantes reprennent
+// toute la largeur dessous, sur deux colonnes.
+func TestIllustrationWrappedByList(t *testing.T) {
+	if _, err := exec.LookPath("typst"); err != nil {
+		t.Skip("typst absent")
+	}
+	const colw = (297.0 - 24 - 8) / 2
+	for _, side := range []string{"", "left"} {
+		var b strings.Builder
+		fmt.Fprintf(&b, "name: Long\nillustrations:\n  - { file: ../images/p.jpg, width: 55, side: %q }\nroutes:\n", side)
+		for i := 1; i <= 24; i++ {
+			fmt.Fprintf(&b, "  - { num: \"%d\", name: Voie %d, grade: 6a, description: \"Une description assez longue pour occuper une ligne.\" }\n", i, i)
+		}
+		els := renderSector(t, b.String())
+		il, ok := findEl(els, "illustration", "0")
+		first, ok1 := findEl(els, "route", "1")
+		last, ok2 := findEl(els, "route", "24")
+		if !ok || !ok1 || !ok2 || lastPage(els) != 1 {
+			t.Fatalf("side %q : %d pages, illustration %+v", side, lastPage(els), il)
+		}
+		// la première voie longe l'image, du bon côté
+		beside := first.Y < il.Y+il.H && (side == "left") == (first.X > il.X+il.W-1)
+		if !beside || first.W >= colw {
+			t.Errorf("side %q : voie 1 %+v, illustration %+v : attendue à côté", side, first, il)
+		}
+		// la dernière est dessous, à la largeur d'une colonne
+		if last.Y < il.Y+il.H || abs(last.W-colw) > 0.6 {
+			t.Errorf("side %q : voie 24 %+v, illustration %+v : attendue dessous, colonne de %.1f mm", side, last, il, colw)
+		}
+	}
+}
