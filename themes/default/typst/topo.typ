@@ -1526,7 +1526,7 @@
           let pos = b.at("pos", default: "")
           let frac = if size == "small" { 1 / 3 } else if size == "medium" { 0.5 } else { 1 }
           let w = if size == "" { calc.min(colw, bh * 0.45 * b.w / b.h) } else { calc.min(colw * frac, bh * 0.6 * b.w / b.h) }
-          let cap-align = if pos == "left" { left } else if pos == "right" { right } else { center }
+          let cap-align = if pos == "left" { left } else if pos == "right" { right } else { center } // center, middle : centrée
           let fig = {
             image(b.file, width: w)
             if b.at("caption", default: "") != "" {
@@ -1554,6 +1554,41 @@
                 fig)
               container(height: fh + 1.5mm * k, margin: 0pt)
               content(styled(md(parts.join("\n\n"))))
+            }))
+          } else if pos == "middle" and frac < 1 and parts.len() > 0 {
+            // image encerclée (meander) : quelques lignes au-dessus sur toute la largeur, puis le texte coule dans
+            // la colonne de gauche puis dans celle de droite de l'image, puis reprend toute la largeur dessous.
+            let fh = measure(block(width: w, fig)).height
+            skip = parts.len()
+            let txt = parts.join("\n\n")
+            // lignes au-dessus : seulement si le texte commence par un paragraphe ordinaire (un passage aligné,
+            // « ::: » devenu #block, ne se coupe pas : la bande resterait vide)
+            let lead = if parts.first().trim().starts-with("#block") { 0pt } else {
+              // trois lignes, puis l'interligne avant les colonnes qui longent l'image
+              let l1 = measure(styled[x]).height
+              measure(styled[x \ x \ x]).height + (measure(styled[x \ x]).height - 2 * l1) + 1pt
+            }
+            // texte trop court pour remplir les deux côtés : l'image passe à droite, habillée comme d'habitude
+            let side = (colw - w) / 2 - 4mm * k
+            let both = measure(block(width: side, styled(md(txt)))).height > 2 * fh + lead * 3
+            let need = lead + fh + 8mm * k
+            block(width: 100%, height: need, breakable: false, above: 3mm * k, below: 0pt)
+            v(-need, weak: false)
+            block(width: 100%, above: 0pt, below: 0pt, meander.reflow({
+              import meander: *
+              opt.placement.spacing(below: par.spacing)
+              if both {
+                // l'image commence sous la bande du haut (sa marge n'y empiète pas : la dernière ligne serait coupée)
+                placed(top + center, dy: lead + 1.5mm * k, boundary: contour.margin(x: 4mm * k, bottom: 1.5mm * k), fig)
+                // deux cadres : les lignes au-dessus (toute la largeur), puis la hauteur de l'image (une colonne de
+                // chaque côté) ; un seul cadre serait découpé en bandes verticales sur toute sa hauteur
+                if lead > 0pt { container(height: lead - 2pt, margin: 0pt) }
+                container(dy: lead, height: fh + 3mm * k, margin: 0pt)
+              } else {
+                placed(top + right, boundary: contour.margin(left: 4mm * k, bottom: 1.5mm * k), fig)
+                container(height: fh + 1.5mm * k, margin: 0pt)
+              }
+              content(styled(md(txt)))
             }))
           } else {
             block(breakable: false, width: 100%, above: 3mm * k, below: 4mm * k,

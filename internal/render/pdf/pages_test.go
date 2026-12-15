@@ -99,7 +99,8 @@ func TestPDFRendersIllustrationPlaces(t *testing.T) {
 		// habillage (meander, embarqué dans le thème) : image moyenne à gauche, petite à droite, texte autour
 		"sites/a/pages/h.md": "Texte.\n\n![Légende](images/p.jpg)\n\n![Gauche](images/p.jpg){moyenne gauche}\n\n" +
 			strings.Repeat("Un long paragraphe sur la falaise et ses voies. ", 40) + "\n\n![Droite](images/p.jpg){petite droite}\n\n" +
-			strings.Repeat("Encore du texte pour habiller la petite image. ", 30) + "\n", "sites/a/images/p.jpg": "",
+			strings.Repeat("Encore du texte pour habiller la petite image. ", 30) + "\n\n![Milieu](images/p.jpg){petite milieu}\n\n" +
+			strings.Repeat("Du texte tout autour de l'image, au-dessus, des deux côtés et dessous. ", 60) + "\n", "sites/a/images/p.jpg": "",
 		"sites/a/sectors/01-x.yaml": "pdf_layout: split\n" + strings.Replace(pdfSectorFor("X", "Aigle"), "routes:", ill, 1),
 		"sites/a/sectors/02-y.yaml": "pdf_layout: compact\n" + strings.Replace(pdfSectorFor("Y", "Bison"), "routes:", ill, 1),
 		"sites/b/site.yaml":         "name: B\n", "sites/b/images/p.jpg": "", "sites/b/sectors/01-z.yaml": strings.Replace(pdfSectorFor("Z", "Chat"), "routes:", ill, 1),

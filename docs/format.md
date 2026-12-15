@@ -374,7 +374,8 @@ listes, citations, `---`, gras, italique, liens. S'y ajoutent :
   ne s'imbriquent pas, et un bloc jamais fermé reste du texte.
 - **Images**, dans les pages libres seulement, seules sur leur ligne et relatives au dossier du site :
   `![légende](images/photo.jpg "titre facultatif"){moyenne droite}`. La taille vaut `petite`, `moyenne` ou `grande`, et
-  la position `gauche`, `centre` ou `droite` ; les mots anglais sont acceptés.
+  la position `gauche`, `centre`, `milieu` (PDF : entourée par le texte) ou `droite` ; les mots anglais sont acceptés
+  (`middle` pour `milieu`).
 
 Les légendes et les avertissements acceptent le Markdown **en ligne** seulement (gras, italique, liens).
 

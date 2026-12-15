@@ -12,6 +12,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [0.10.0] - 2026-12-15
 
 ### Ajouté
+- PDF : une image de page **au milieu** (`{petite milieu}`, bouton ◎ de l'éditeur) est **entourée par le texte** :
+  trois lignes au-dessus, une colonne de chaque côté, puis toute la largeur dessous. Un texte trop court pour remplir
+  les deux côtés l'habille à droite ; sur le site web, elle est centrée.
 - PDF : une image petite ou moyenne, à gauche ou à droite dans une page libre, est **habillée par le texte** comme dans
   un journal : le texte coule le long de l'image puis reprend toute la largeur dessous. Le gabarit embarque le paquet
   Typst meander (et hy-dro-gen pour la césure), sous licence MIT, dans `themes/default/typst/vendor/` ; les fichiers
