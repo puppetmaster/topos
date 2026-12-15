@@ -461,12 +461,14 @@ function initDom() {
     el.quickBar,
     el.count, el.listEmpty, el.list);
   el.detailView = h('div', { id: 'detailview', hidden: true },
+    // une ligne : retour à la liste, voie précédente / suivante, ⋯ (ajouter après, monter, descendre, supprimer) ; le
+    // numéro et le nom, en tête du formulaire, servent de titre (renderForm)
     h('div', { class: 'detailhead' },
-      h('button', { class: 'btn sm', id: 'f-back', title: 'Revenir à la liste des voies (Échap)', onclick: () => deselect() }, '← Toutes les voies'),
+      h('button', { class: 'btn sm', id: 'f-back', title: 'Revenir à la liste des voies (Échap)', onclick: () => deselect() }, '‹ Voies'),
       h('span', { class: 'sp' }),
-      h('button', { class: 'btn sm', id: 'f-addafter', title: 'Ajouter une voie juste après celle-ci : elle prend le numéro suivant, les suivantes se décalent si besoin', onclick: () => addRoute() }, '+ Voie après'),
+      h('button', { class: 'btn sm icon', id: 'f-prev', type: 'button', title: 'Voie précédente (↑)', 'aria-label': 'Voie précédente', onclick: () => stepRoute(-1) }, '‹'),
+      h('button', { class: 'btn sm icon', id: 'f-next', type: 'button', title: 'Voie suivante (↓)', 'aria-label': 'Voie suivante', onclick: () => stepRoute(1) }, '›'),
       h('span', { class: 'kebabbox' }, el.routeMenu)),
-    h('div', { class: 'detailtitle' }, el.dPill, el.dName),
     el.toolBox = h('section', { class: 'toolbox', id: 'toolbox', role: 'group', hidden: true }), el.form);
 
   // sections repliables de l'onglet Secteur : le rare est rangé

@@ -206,16 +206,17 @@ function renderForm() {
   if (!r) { el.form.replaceChildren(); return; }
   const bind = (prop, conv) => ev => field(() => { r[prop] = conv ? conv(ev.target.value) : ev.target.value; });
   let numBefore = r.num;
+  let numColor = () => {}; // couleur du numéro (titre) quand la cotation change ; fixée plus bas
   const gbadge = h('span', { class: 'gradebadge', style: { background: r.color } });
   const gradeErr = h('p', { class: 'fielderr', id: 'f-grade-err', role: 'alert', hidden: true });
   const gradeIn = h('input', {
     type: 'text', value: r.grade, id: 'f-grade', 'aria-describedby': 'f-grade-err', autocomplete: 'off', oninput: async ev => {
-      field(() => { r.grade = ev.target.value.trim(); applyGrade(r); gbadge.style.background = r.color; });
+      field(() => { r.grade = ev.target.value.trim(); applyGrade(r); gbadge.style.background = r.color; numColor(); });
       const asked = r.grade;
       try {
         const g = await fetchGrade(asked);
         if (r.grade !== asked) return; // saisie plus récente
-        applyGrade(r); gbadge.style.background = g.color; renderList(); renderSvg();
+        applyGrade(r); gbadge.style.background = g.color; numColor(); renderList(); renderSvg();
         showGradeState(); updateStatus();
       } catch (e) { /* ignoré */ }
     },
@@ -236,12 +237,15 @@ function renderForm() {
   const tp = tracedPhotos(r).filter(id => id !== S.photoId).map(id => S.photos.findIndex(p => p.id === id) + 1);
   const elsewhere = !ln && tp.length ? (tp.length > 1 ? 'les photos ' : 'la photo ') + tp.join(', ') : '';
   // données de la voie : statut et longueur, puis l'interdiction (dans la fiche, sans repli)
-  const dataRows = () => [
+  // repli « Plus » : ouvert d'office dès qu'un de ses champs est rempli (rien de renseigné n'est caché)
+  const dataFilled = !!(r.status || r.length || r.warning);
+  const dataRows = () => [h('details', { class: 'more', id: 'f-data', open: dataFilled || null },
+    h('summary', null, 'Plus', h('span', { class: 'muted' }, ' · statut, longueur, interdiction')),
     h('div', { class: 'row2' },
       h('label', null, 'Statut', h('select', { id: 'f-status', onchange: bind('status') },
         [['', 'normale'], ['project', 'projet'], ['closed', 'fermée']].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))),
       h('label', null, 'Longueur (m)', h('input', { type: 'number', id: 'f-length', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }))),
-    ...warnField()];
+    ...warnField())];
   // rendu sur la photo (nom le long du tracé, relais) : repliable, seulement avec un tracé ; son contenu n'est construit
   // qu'à l'ouverture : rien de caché ne reste dans la page
   const onphotoBody = () => [nameControls(r), (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true }))];
@@ -256,12 +260,15 @@ function renderForm() {
   const nameIn = h('input', { type: 'text', value: r.name, id: 'f-name', oninput: bind('name'), onkeydown: ev => {
     if (ev.key === 'Enter' && !r.line) { ev.preventDefault(); const b = $('#f-draw-route'); if (b) b.focus(); }
   } });
+  // numéro et nom : le titre de la fiche, modifiables directement (le numéro aux couleurs de la cotation)
+  const numIn = h('input', { type: 'text', value: r.num, id: 'f-num', 'aria-label': 'Numéro', title: 'Numéro de la voie', oninput: bind('num'),
+    style: { background: r.color, color: r.text },
+    // numéro d'avant la saisie ; la renumérotation des voisines se décide à la validation (change), jamais à chaque frappe
+    onfocus: () => { numBefore = r.num; }, onchange: () => { const b = numBefore; numBefore = r.num; numTyped(r, b); } });
+  nameIn.setAttribute('aria-label', 'Nom'); nameIn.placeholder = 'Nom de la voie';
+  numColor = () => { numIn.style.background = r.color; numIn.style.color = r.text; };
   el.form.replaceChildren(...[
-    h('div', { class: 'row' },
-      h('label', null, 'Numéro', h('input', { type: 'text', value: r.num, id: 'f-num', oninput: bind('num'),
-        // numéro d'avant la saisie ; la renumérotation des voisines se décide à la validation (change), jamais à chaque frappe
-        onfocus: () => { numBefore = r.num; }, onchange: () => { const b = numBefore; numBefore = r.num; numTyped(r, b); } })),
-      h('label', null, 'Nom', nameIn)),
+    h('div', { class: 'titlerow' }, numIn, nameIn),
     h('div', { class: 'row2c' },
       h('label', null, 'Cotation', gbadge, gradeIn),
       h('label', null, 'Ouvreur(s)', h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: 'séparés par des virgules', oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) }))),
@@ -329,14 +336,25 @@ function gradePad(inp) {
     for (const r of S.routes) if (r.grade && r.grade !== inp.value.trim()) used.set(r.grade, (used.get(r.grade) || 0) + 1);
     const recent = [...used].sort((x, y) => y[1] - x[1]).slice(0, 8).map(x => x[0]).sort((x, y) => x.localeCompare(y, 'fr', { numeric: true }));
     box.replaceChildren(
-      h('div', { class: 'grow' }, pad.bases.map(x => chip(pad.label ? pad.label(x) : x, x === b, () => set(pad.fmt(x, '', ''))))),
-      pad.letters.length || pad.mods.length ? h('div', { class: 'grow' },
+      h('div', { class: 'grow bases' }, pad.bases.map(x => chip(pad.label ? pad.label(x) : x, x === b, () => set(pad.fmt(x, '', ''))))),
+      pad.letters.length || pad.mods.length ? h('div', { class: 'grow marks' },
         pad.letters.map(x => chip(x, l.toLowerCase() === x.toLowerCase(), () => b && set(pad.fmt(b, l.toLowerCase() === x.toLowerCase() ? '' : x, md)), b ? null : 'choisir d\'abord le chiffre')),
         pad.mods.map(x => chip(x === '-' ? '−' : x, md === x, () => b && set(pad.fmt(b, l, md === x ? '' : x)), b ? null : 'choisir d\'abord le chiffre')),
-        inp.value ? chip('Effacer', false, () => set('')) : null) : null,
+        inp.value ? h('button', { type: 'button', class: 'gclear', onclick: () => set('') }, 'Effacer') : null) : null,
       recent.length ? h('div', { class: 'grow recent' }, h('span', { class: 'note' }, 'Du secteur :'), recent.map(x => chip(x, false, () => set(x)))) : null);
   }
   inp.addEventListener('input', ev => { if (ev.isTrusted) draw(); });
+  // replié tant qu'on ne touche pas la cotation : il s'ouvre avec le champ, reste ouvert tant qu'on touche le champ ou
+  // le pavé (il se redessine à chaque choix), et se replie dès qu'on touche ailleurs ou qu'un autre champ prend la main
+  inp.addEventListener('focus', () => box.classList.add('open'));
+  const away = ev => {
+    if (!box.isConnected) { document.removeEventListener('pointerdown', away, true); document.removeEventListener('focusin', away, true); return; }
+    const t = ev.target;
+    if (t === inp || box.contains(t) || (ev.type === 'focusin' && !(t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement))) return;
+    box.classList.remove('open');
+  };
+  document.addEventListener('pointerdown', away, true);
+  document.addEventListener('focusin', away, true);
   draw();
   return box;
 }
