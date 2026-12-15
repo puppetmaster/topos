@@ -194,14 +194,21 @@ au-dessus de la liste, ou une partie par photo avec les voies tracées dessus.
 
 ### Illustrations
 
-Des images qui illustrent la liste des voies (un grimpeur, un croquis, une carte). Elles n'ont que deux réglages, faits
-à la souris dans l'aperçu :
+Des images qui illustrent la liste des voies (un grimpeur, un croquis, une carte). Trois réglages, dans la
+section Illustrations du secteur et dans l'aperçu du PDF :
 
-- **où** : avec la liste (après une voie choisie), sur une page d'illustrations après le secteur, ou absente du PDF
-  (elle reste sur la page web) ;
-- **quelle largeur** : en pourcentage de la page ; par défaut, la largeur d'une colonne.
+- **où** : avec les voies, sur une page d'illustrations après le secteur, ou hors du PDF (elle reste sur la page web) ;
+- **taille** : un curseur, en pourcentage de la page (aussi les poignées de l'aperçu, ou les flèches ← →). Par défaut,
+  la largeur d'une colonne (« colonne ») ; plus large qu'une colonne, les voies l'habillent ;
+- **côté** : à droite (par défaut) ou à gauche des voies.
 
-topo essaie de placer une illustration dans les colonnes de la liste, puis à côté, puis dessous ; ce qui ne tient pas
+Une illustration « après la voie N » (ancien réglage, clé `route`) garde sa place, mais seulement si elle tient dans une
+colonne ; le panneau le signale et permet de retirer ce réglage.
+
+topo essaie de placer une illustration dans les colonnes de la liste, puis **habillée par les voies**, comme dans un
+journal (en haut de la page, les premières voies la longent, les suivantes reprennent toute la largeur dessous), puis à
+côté de la liste, puis dessous. Une fiche de voie n'est jamais coupée : elle passe sous l'image si elle ne tient plus à
+côté. Ce qui ne tient pas
 part sur une page d'illustrations, sans jamais rien perdre. **Réduire une illustration la ramène vers la liste** et
 peut économiser une page. Les photos, elles, ne sont jamais réduites pour faire de la place.
 

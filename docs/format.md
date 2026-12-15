@@ -248,8 +248,9 @@ Image de calque (tracés d'un autre ouvreur…) superposée à la photo dans l'�
 | `caption` | Markdown en ligne | | Légende. |
 | `credit` | texte | | Crédit. |
 | `place` | `auto` \| `page` \| `none` | `auto` | Avec la liste, en page d'illustrations après le secteur, ou absente du PDF (gardée sur le site). |
-| `route` | numéro de voie | | Avec `auto` : l'illustration suit cette voie. |
+| `route` | numéro de voie | | Avec `auto` : l'illustration suit cette voie, si elle tient dans une colonne (ancien réglage, plus proposé par l'éditeur). |
 | `width` | nombre de 10 à 100 | largeur d'une colonne | Largeur voulue, en % de la largeur utile de la page. |
+| `side` | `left` \| `right` | `right` | Avec `auto` : côté de l'illustration quand les voies l'habillent ou la longent. |
 
 ### Voie
 

@@ -109,9 +109,11 @@ type illJSON struct {
 	Place string  `json:"place"`
 	Route string  `json:"route"`
 	Width float64 `json:"width"`
-	URL   string  `json:"url"`
-	W     int     `json:"w"`
-	H     int     `json:"h"`
+	// Side : left | right (effectif).
+	Side string `json:"side"`
+	URL  string `json:"url"`
+	W    int    `json:"w"`
+	H    int    `json:"h"`
 }
 
 // refJSON est une image de référence (calque d'édition) d'une photo.
@@ -435,7 +437,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		v.Photos = append(v.Photos, pj)
 	}
 	for _, il := range sec.Illustrations {
-		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, Place: il.EffPlace(), Route: il.Route, Width: il.EffWidth(), URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
+		v.Illustrations = append(v.Illustrations, illJSON{File: il.File, Caption: il.Caption, Credit: il.Credit, Place: il.EffPlace(), Route: il.Route, Width: il.EffWidth(), Side: il.EffSide(), URL: s.mediaURL(il.Abs), W: il.Width, H: il.Height})
 	}
 	for i, r := range sec.Routes {
 		g := gradeInfo(t, th, r.EffGrade()) // grande voie sans cotation : celle de ses longueurs (couleur, liste)
@@ -510,6 +512,8 @@ type illSaveJSON struct {
 	Route   string `json:"route"`
 	// Width : largeur en % ; 0 = par défaut.
 	Width float64 `json:"width"`
+	// Side : left | right ; vide = right.
+	Side string `json:"side"`
 }
 
 type photoSaveJSON struct {
@@ -787,7 +791,10 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 			if w := ij.Width; w != 0 && !(w >= model.IllustrationWidthMin && w <= model.IllustrationWidthMax) {
 				return edit, badReqf("illustration %d : largeur hors de %v à %v %%", i+1, model.IllustrationWidthMin, model.IllustrationWidthMax)
 			}
-			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit, Place: ij.Place, Route: ij.Route, Width: ij.Width})
+			if ij.Side != "" && !slices.Contains(model.IllustrationSides, ij.Side) {
+				return edit, badReqf("illustration %d : côté %q inconnu", i+1, ij.Side)
+			}
+			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit, Place: ij.Place, Route: ij.Route, Width: ij.Width, Side: ij.Side})
 		}
 		edit.Illustrations = &list
 	}
@@ -1098,7 +1105,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 			apiError(w, 500, "%v", err)
 			return
 		}
-		writeJSON(w, 200, illJSON{File: filepath.ToSlash(rel), Place: "auto", Width: model.IllustrationWidthColumn, URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height})
+		writeJSON(w, 200, illJSON{File: filepath.ToSlash(rel), Place: "auto", Width: model.IllustrationWidthColumn, Side: "right", URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height})
 		return
 	}
 	if replaceID != "" {
