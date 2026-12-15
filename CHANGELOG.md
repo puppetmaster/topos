@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.10.0] - 2026-12-15
+
 ### Ajouté
 - **Ouvrir depuis GitHub ou Codeberg** devient un assistant : il connecte le compte (GitHub, Codeberg, autre Forgejo ou
   Gitea) sans quitter la fenêtre, puis liste les **topos** du compte, et non plus tous ses dépôts : chaque dépôt des
@@ -476,7 +478,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.9.1...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/puppetmaster/topos/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/puppetmaster/topos/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/puppetmaster/topos/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/puppetmaster/topos/compare/v0.7.0...v0.8.0
