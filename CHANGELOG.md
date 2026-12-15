@@ -87,6 +87,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- PDF en paysage : la couverture, la présentation et les crédits, la table des sites, les pages libres et l'index
+  sont désormais **en portrait par défaut** (`pdf.portrait` du thème) ; secteurs et pages d'ouverture des sites
+  restent en paysage. La présentation (`intro`) rejoint les pages qui peuvent passer en portrait ; `portrait: []`
+  dans le thème garde tout en paysage.
 - Éditeur : les illustrations d'un secteur ont **trois réglages**, les mêmes dans la section Illustrations et dans
   l'aperçu du PDF : **où** (avec les voies, page à part, hors du PDF), **taille** (un curseur au pour cent près,
   « colonne » par défaut) et **côté**. Le choix « après la voie N » disparaît ; un
@@ -147,6 +151,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   `publish:pages` / `publish:rsync` restent.
 
 ### Corrigé
+- PDF : avec la couverture en portrait, l'aperçu d'une page libre ou d'un secteur s'ouvrait sur une page blanche.
 - Application Android : l'application se fermait quand elle passait en arrière-plan (navigateur ouvert pour se
   connecter à GitHub ou Codeberg) et la connexion n'aboutissait jamais. Un service au premier plan (notification
   « Topo est ouvert ») la garde en vie ; l'éditeur survit à la fenêtre ; un plantage s'affiche au lancement suivant.
