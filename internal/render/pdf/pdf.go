@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -228,13 +229,16 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if err := safefs.WriteFile(root, "data.json", js, 0o644); err != nil {
 		return err
 	}
-	// Gabarit(s) Typst du thème, aplatis à côté de data.json ; polices.
+	// Gabarit(s) Typst du thème, à côté de data.json, avec leurs sous-dossiers (paquets embarqués
+	// dans typst/vendor/, importés par chemin relatif : Typst n'a pas accès aux paquets en ligne) ;
+	// polices.
 	for _, f := range rc.Theme.Files("typst") {
 		b, err := rc.Theme.ReadFile(f)
 		if err != nil {
 			return err
 		}
-		if err := safefs.WriteFile(root, filepath.Base(f), b, 0o644); err != nil {
+		rel := strings.TrimPrefix(path.Clean(f), "typst/")
+		if err := safefs.WriteFile(root, rel, b, 0o644); err != nil {
 			return err
 		}
 	}
