@@ -101,7 +101,8 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   }
   function textField(key, label, o) {
     o = o || {};
-    const inp = h('input', { type: 'text', value: F[key], maxlength: o.max, placeholder: o.placeholder || '', autocomplete: 'off', spellcheck: o.spell !== false, disabled: implicit(),
+    // o.note : sous le champ (ce qui évite une erreur) ; o.tip : en infobulle (le reste)
+    const inp = h('input', { type: 'text', value: F[key], maxlength: o.max, placeholder: o.placeholder || '', title: o.tip || null, autocomplete: 'off', spellcheck: o.spell !== false, disabled: implicit(),
       oninput: () => { F[key] = inp.value; changed(); } });
     return h('div', null, fld(label, inp), errSlot(key, inp), o.note ? h('p', { class: 'note' }, o.note) : null);
   }
@@ -122,10 +123,10 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       implicit()
         ? h('div', null, fld('Nom du site', h('input', { type: 'text', value: F.name, disabled: true })),
           h('p', { class: 'note' }, 'Un topo de l\'ancien format n\'a qu\'un site, qui porte le titre du topo : ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'le modifier dans les informations du topo'), '.'))
-        : textField('name', 'Nom du site', { max: lim.name, note: 'Le nom change à l\'écran, pas l\'adresse de la page.' }),
+        : textField('name', 'Nom du site', { max: lim.name, tip: 'Le nom change à l\'écran, pas l\'adresse de la page.' }),
       implicit()
         ? h('div', null, fld('Accès', h('input', { type: 'text', disabled: true })), convertNote())
-        : textField('approach', 'Accès', { max: lim.approach, placeholder: 'ex. 5 min depuis le parking du Moulin', note: 'Marche d\'approche, parking.' }),
+        : textField('approach', 'Accès', { max: lim.approach, placeholder: 'ex. 5 min depuis le parking du Moulin', tip: 'Marche d\'approche, parking.' }),
       implicit()
         ? h('div', null, fld('Interdiction / avertissement', h('input', { type: 'text', disabled: true })), h('p', { class: 'note' }, 'Ce topo est dans l\'ancien format : l\'avertissement du site est disponible après la conversion. Écrivez-le en attendant sur le secteur.'))
         : textField('warning', 'Interdiction / avertissement', { max: lim.warning, placeholder: 'ex. Falaise fermée pour travaux jusqu\'au 30/06.', note: 'Affiché en rouge en haut de chaque secteur, dans le PDF et la page web.' }));
@@ -380,7 +381,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       el.banner,
       topo.buildError ? buildBanner(topo.buildError) : null,
       sharedBanner(slug),
-      h('div', { class: 'pagehead lv-site' }, h('h1', null, el.titleName = h('span', { class: 'ptitle' }, meta.name))),
+      h('div', { class: 'pagehead lv-site sr' }, h('h1', null, el.titleName = h('span', { class: 'ptitle' }, meta.name))),
       el.body))));
   buildBody(); validate(); refreshUI();
   setTitle(false, 'Informations', meta.name, 'Sites');
