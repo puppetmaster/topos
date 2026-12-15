@@ -2,7 +2,7 @@
 // Lancé par TestPDFLayoutChromium (pdf_layout_chromium_test.go) ; à la main :
 //   BASE=http://127.0.0.1:8080 CHROMIUM=chromium TOPO_DIR=<copie de examples/demo, avec une illustration> WORK=<dossier vide> node pdf_layout_chromium.mjs
 // Règle l'illustration du secteur mur-echauffement (six voies) dans le panneau (taille, côté), ouvre « Mise en page PDF… »,
-// la glisse sur « Page à part », la ramène avec les voies, puis : largeur fine (flèches, poignée), annuler, « Moyenne »,
+// la glisse sur « Page à part », la ramène avec les voies, puis : largeur (flèches, poignée, curseur), annuler, colonne,
 // saut de page « couper ici », « Hors du PDF ». Si SHOTS est défini : captures PNG dans ce dossier.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -82,10 +82,10 @@ try {
   const yamlWait = async re => { for (let i = 0; i < 75 && !re.test(readYaml()); i++) await sleep(200); return re.test(readYaml()); };
   const head = () => readYaml().split('routes:')[0];
   const pressed = (scope, cls) => P.ev(`[...document.querySelectorAll('${scope} .${cls} .btn[aria-pressed="true"]')].map(b=>b.dataset.v).join(',')`);
-  ok('panneau : avec les voies, taille personnalisée (30 %), à droite', await pressed('#sec-ill', 'f-ill-where') === 'auto' && await pressed('#sec-ill', 'f-ill-size') === '' &&
+  ok('panneau : avec les voies, curseur à 30 %, à droite', await pressed('#sec-ill', 'f-ill-where') === 'auto' && await P.ev(`!document.querySelector('#sec-ill .f-ill-size')`) &&
     await P.ev(`document.querySelector('#sec-ill .f-ill-wv')?.textContent`) === '30 %' && await pressed('#sec-ill', 'f-ill-side') === 'right');
-  await P.ev(`document.querySelector('#sec-ill .f-ill-size [data-v="small"]').click()`);
-  ok('« Petite » : width 25', await yamlWait(/width: 25\b/), head());
+  await P.ev(`(()=>{const r=document.querySelector('#sec-ill .f-ill-width'); r.value='25'; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));})()`);
+  ok('curseur du panneau : width 25', await yamlWait(/width: 25\b/), head());
   await P.ev(`document.querySelector('#sec-ill .f-ill-side [data-v="left"]').click()`);
   ok('« À gauche » : side: left', await yamlWait(/side: left/), head());
   await P.ev(`document.querySelector('#sec-ill .f-ill-side [data-v="right"]').click()`);
@@ -111,7 +111,7 @@ try {
   await P.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: zone[0], y: zone[1], button: 'left', buttons: 0, clickCount: 1 });
   await sleep(300); await loaded(); await sleep(300);
   ok('dépôt sur « Page à part » : place page', /place: page/.test(head()) && !/offset|scale|size:/.test(head()), head());
-  ok('barre : « Page à part » choisi, sans taille ni côté', await pressed('.pbbar', 'f-ill-where') === 'page' && await P.ev(`!document.querySelector('.pbbar .f-ill-size, .pbbar .f-ill-side')`));
+  ok('barre : « Page à part » choisi, sans taille ni côté', await pressed('.pbbar', 'f-ill-where') === 'page' && await P.ev(`!document.querySelector('.pbbar .f-ill-width, .pbbar .f-ill-side')`));
   ok('sélection gardée après rechargement', await P.ev(`!!document.querySelector('.pbill.sel')`));
   await P.click('.pbbar .f-ill-where [data-v="auto"]'); await sleep(300); await loaded(); await sleep(300);
   ok('barre « Avec les voies » : place retirée', !/place:/.test(head()), head());
@@ -140,9 +140,10 @@ try {
   await P.ev(`(()=>{const r=document.querySelector('.pbbar .f-ill-width'); r.value='35'; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));})()`);
   await sleep(300); await loaded(); await sleep(300);
   ok('curseur : largeur 35 %', wOf() === 35 && await P.ev(`document.querySelector('.pbbar .f-ill-wv')?.textContent`) === '35 %', String(wOf()));
-  // « Moyenne » : largeur d'une colonne de la liste (clé width retirée, le défaut), bouton enfoncé
-  await P.click('.pbbar .f-ill-size [data-v="medium"]'); await sleep(300); await loaded(); await sleep(300);
-  ok('« Moyenne » : width retiré', !/width:/.test(head()) && await pressed('.pbbar', 'f-ill-size') === 'medium', head());
+  // curseur sur une colonne (aimant de 42 à 54 %) : clé width retirée, le défaut, dit « colonne »
+  await P.ev(`(()=>{const r=document.querySelector('.pbbar .f-ill-width'); r.value='48'; r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change'));})()`);
+  await sleep(300); await loaded(); await sleep(300);
+  ok('curseur à 48 % : une colonne, width retiré', !/width:/.test(head()) && await P.ev(`document.querySelector('.pbbar .f-ill-wv')?.textContent`) === 'colonne', head());
   // saut de page : « couper ici » avant la voie 4
   await P.ev(`document.querySelector('.pbroute[data-route="4"]').scrollIntoView({block:'center'})`);
   const rc = await P.ev(`(()=>{const b=document.querySelector('.pbroute[data-route="4"]').getBoundingClientRect(); return [b.x+8,b.y+4];})()`);
@@ -166,7 +167,7 @@ try {
   await sleep(200);
   ok('Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.pb')`));
   // panneau Illustrations : même choix, sans taille ni côté, ni menu ni curseur ; « Voir dans l'aperçu » ouvre la fenêtre avec l'illustration choisie
-  ok('panneau Illustrations : « Hors du PDF », sans taille ni côté', await pressed('#sec-ill', 'f-ill-where') === 'none' && await P.ev(`(()=>{const it=document.querySelector('#sec-ill .item'); return !it.querySelector('.f-ill-size, .f-ill-side, select, input[type=range]');})()`),
+  ok('panneau Illustrations : « Hors du PDF », sans taille ni côté', await pressed('#sec-ill', 'f-ill-where') === 'none' && await P.ev(`(()=>{const it=document.querySelector('#sec-ill .item'); return !it.querySelector('.f-ill-width, .f-ill-side, select');})()`),
     await P.ev(`document.querySelector('#sec-ill .item')?.textContent||''`));
   await P.ev(`document.querySelector('#sec-ill .f-ill-place').click()`);
   await P.waitFor(`!!document.querySelector('.pbpage') && !document.querySelector('.pbpages.loading')`, 90000); await sleep(300);

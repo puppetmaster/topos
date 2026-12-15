@@ -194,12 +194,12 @@ au-dessus de la liste, ou une partie par photo avec les voies tracées dessus.
 
 ### Illustrations
 
-Des images qui illustrent la liste des voies (un grimpeur, un croquis, une carte). Trois réglages, avec les mêmes mots
-que les images des pages, dans la section Illustrations du secteur et dans l'aperçu du PDF :
+Des images qui illustrent la liste des voies (un grimpeur, un croquis, une carte). Trois réglages, dans la
+section Illustrations du secteur et dans l'aperçu du PDF :
 
 - **où** : avec les voies, sur une page d'illustrations après le secteur, ou hors du PDF (elle reste sur la page web) ;
-- **taille** : petite (un quart de la page), moyenne (une colonne, le défaut) ou grande (environ 60 % : les voies
-  l'habillent) ; le curseur à côté, les poignées de l'aperçu ou les flèches ← → la règlent au pour cent près ;
+- **taille** : un curseur, en pourcentage de la page (aussi les poignées de l'aperçu, ou les flèches ← →). Par défaut,
+  la largeur d'une colonne (« colonne ») ; plus large qu'une colonne, les voies l'habillent ;
 - **côté** : à droite (par défaut) ou à gauche des voies.
 
 Une illustration « après la voie N » (ancien réglage, clé `route`) garde sa place, mais seulement si elle tient dans une
