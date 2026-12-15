@@ -78,6 +78,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Éditeur : sur téléphone, les outils de la photo tiennent sur une ligne (seul l'outil actif garde son nom) ;
+  l'assistant Publier propose l'hébergeur en un bouton (GitHub, Codeberg, autre) ; Apparence ne montre
+  « réinitialiser » qu'à côté d'un réglage modifié ; écarts réguliers entre les blocs des pages.
 - Éditeur : **finitions visuelles**. La police manuscrite ne sert plus qu'au grand titre de la page (et au tracé des
   voies) ; les boutons d'ajout (« + Secteur », « + Voie »…) passent en contour, Publier restant le seul bouton plein ;
   les sites de la page Topo prennent le format des cartes de secteur ; la barre d'avancement ne reste que tant qu'il

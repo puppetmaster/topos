@@ -1530,3 +1530,20 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .btn.accent:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .proglabel.done { color: var(--ok); }
 .card .meta.shared { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* téléphone : les outils de la photo sur une ligne ; seul l'outil actif garde son mot (les autres : icône,
+   nom accessible et infobulle) */
+@media (max-width: 600px) {
+  .toolgrp { flex-wrap: nowrap; }
+  .btn.tool .lb { display: none; }
+  .btn.tool[aria-pressed="true"] .lb { display: inline; }
+  .btn.tool { min-width: 40px; justify-content: center; }
+}
+.btn.resetbtn.isdefault { visibility: hidden; }
+/* rythme des pages : un même écart entre les blocs (alerte, Premiers pas, résumé, aide, cartes), le même rayon et
+   le même retrait intérieur pour les bandeaux */
+.pagewrap { --block: var(--s4); }
+.pagewrap .banner, .firststeps, .summary, .helpline, .standalonenote, .sharedbar { margin: 0 0 var(--block); }
+.pagewrap .banner, .firststeps { border-radius: var(--radius); }
+.firststeps { padding: var(--s2) var(--s4); }
+.cards { gap: var(--s4); }
+@media (max-width: 600px) { .pagewrap { --block: var(--s3); } .cards, .sitecards { gap: var(--s3); } }
