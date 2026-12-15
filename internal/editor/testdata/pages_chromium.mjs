@@ -381,7 +381,8 @@ try {
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
   await P.ev(`localStorage.removeItem('topo.edit.onphoto')`);
   await loadSector('#voie-2');
-  ok('fiche : données dans la fiche (statut, longueur, interdiction), sans repli', await P.ev(`['#f-status','#f-length','#f-warning'].every(q => { const e = document.querySelector('#detailview ' + q); return !!e && !e.closest('details'); })`));
+  ok('fiche : statut, longueur, interdiction dans « Plus », ouvert d\'office si l\'un est rempli', await P.ev(`(() => { const d = document.querySelector('#detailview #f-data'); const r = S.routes.find(x => x.id === S.sel); return !!d && ['#f-status','#f-length','#f-warning'].every(q => !!d.querySelector(q)) && d.open === !!(r.status || r.length || r.warning); })()`));
+  ok('fiche : numéro et nom en titre, voie précédente et suivante', await P.ev(`!!document.querySelector('#detailview .titlerow #f-num') && !!document.querySelector('#detailview .titlerow #f-name') && !!document.querySelector('#f-prev') && !!document.querySelector('#f-next') && !document.querySelector('.detailtitle')`));
   ok('fiche : plus de « Plus d\'options »', await P.ev(`!document.querySelector('#f-more')`));
   ok('fiche : « Sur la photo » replié, sans contenu construit', await P.ev(`(() => { const d = document.querySelector('#f-onphoto'); return !!d && !d.open && !document.querySelector('#f-nameon'); })()`));
   await P.click('#f-onphoto > summary'); await sleep(300);
