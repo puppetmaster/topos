@@ -78,6 +78,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Éditeur : le plein écran d'un secteur devient une icône dans le coin de la photo (elle y reste pour en sortir) ; la
+  barre sous la photo ne garde que le zoom.
 - Éditeur : barre du texte (pages, descriptions) réduite aux mises en forme courantes, le reste (sous-titre, citation,
   alignement…) dans un menu ⋯ ; grand titre seulement sur l'onglet principal d'un topo ou d'un site ; aides de champs
   secondaires en infobulle ; le ⋯ d'une carte seule passe dans le coin de la photo ; panneau des voies un peu plus bas
