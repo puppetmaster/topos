@@ -19,8 +19,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - PDF : les **illustrations des secteurs sont habillées par la liste des voies**. Une illustration plus large qu'une
   colonne, quand la liste est plus haute qu'elle, se pose en haut de la page : les premières voies la longent (sur une
   ou deux colonnes), les suivantes reprennent toute la largeur dessous ; une fiche de voie ne se coupe jamais. Nouveau
-  réglage **côté** (`side: left`, à droite par défaut), dans la section Illustrations du secteur : il vaut aussi pour
-  une illustration posée à côté de la liste.
+  réglage **côté** (`side: left`, à droite par défaut) : il vaut aussi pour une illustration posée dans une colonne ou à
+  côté de la liste.
 - **Ouvrir depuis GitHub ou Codeberg** devient un assistant : il connecte le compte (GitHub, Codeberg, autre Forgejo ou
   Gitea) sans quitter la fenêtre, puis liste les **topos** du compte, et non plus tous ses dépôts : chaque dépôt des
   données avec son site (dépôt et adresse en ligne), les sites des topos d'une bibliothèque ; un topo déjà copié sur
@@ -87,6 +87,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Éditeur : les illustrations d'un secteur se règlent avec **les mêmes mots que les images des pages**, au même endroit
+  dans la section Illustrations et dans l'aperçu du PDF : **où** (avec les voies, page à part, hors du PDF), **taille**
+  (petite, moyenne, grande) et **côté**. Le curseur de largeur et le choix « après la voie N » disparaissent ; les
+  poignées de l'aperçu ajustent toujours finement la taille, et un ancien « après la voie N » est signalé, avec un
+  bouton pour le retirer.
 - Éditeur : fiche d'une voie plus claire. Une ligne d'en-tête (‹ Voies, voie précédente et suivante, ⋯) ; le
   numéro et le nom, modifiables, servent de titre ; statut, longueur et interdiction dans un repli « Plus », ouvert
   d'office si l'un est rempli. Sur écran tactile, le pavé de cotation ne s'ouvre qu'en touchant le champ, en cases

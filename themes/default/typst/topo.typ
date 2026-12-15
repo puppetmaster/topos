@@ -1025,10 +1025,12 @@
         }
         let hh = if head == none { 0pt } else { measure(head).height + 2mm }
         // coupure qui équilibre les deux colonnes (la seconde s'ouvre sur les illustrations non ancrées)
+        // côté (« side ») de la première illustration non ancrée : à gauche, elles ouvrent la première colonne
+        let hl = free.len() > 0 and ils.at(free.first()).at("side", default: "right") == "left"
         let total = hs.sum(default: 0pt)
         let (cut, hm, acc) = (0, none, 0pt)
         for c in range(hs.len() + 1) {
-          let m = calc.max(acc, total - acc + hh)
+          let m = if hl { calc.max(acc + hh, total - acc) } else { calc.max(acc, total - acc + hh) }
           if hm == none or m < hm { cut = c; hm = m }
           if c < hs.len() { acc += hs.at(c) }
         }
@@ -1048,8 +1050,7 @@
         }
         if hm <= room {
           res = grid(columns: (colw, colw), column-gutter: gut, align: top,
-            col(0, cut, 0pt),
-            { head; col(cut, items.len(), hh) })
+            ..if hl { ({ head; col(0, cut, hh) }, col(cut, items.len(), 0pt)) } else { (col(0, cut, 0pt), { head; col(cut, items.len(), hh) }) })
         }
       }
     }

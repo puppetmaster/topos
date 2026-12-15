@@ -194,13 +194,16 @@ au-dessus de la liste, ou une partie par photo avec les voies tracées dessus.
 
 ### Illustrations
 
-Des images qui illustrent la liste des voies (un grimpeur, un croquis, une carte). Trois réglages : les deux premiers
-à la souris dans l'aperçu, le côté dans la section Illustrations du secteur :
+Des images qui illustrent la liste des voies (un grimpeur, un croquis, une carte). Trois réglages, avec les mêmes mots
+que les images des pages, dans la section Illustrations du secteur et dans l'aperçu du PDF :
 
-- **où** : avec la liste (après une voie choisie), sur une page d'illustrations après le secteur, ou absente du PDF
-  (elle reste sur la page web) ;
-- **quelle largeur** : en pourcentage de la page ; par défaut, la largeur d'une colonne ;
-- **quel côté** : à droite (par défaut) ou à gauche des voies.
+- **où** : avec les voies, sur une page d'illustrations après le secteur, ou hors du PDF (elle reste sur la page web) ;
+- **taille** : petite (un quart de la page), moyenne (une colonne, le défaut) ou grande (environ 60 % : les voies
+  l'habillent) ; les poignées de l'aperçu, ou les flèches ← →, ajustent finement (taille dite « personnalisée ») ;
+- **côté** : à droite (par défaut) ou à gauche des voies.
+
+Une illustration « après la voie N » (ancien réglage, clé `route`) garde sa place, mais seulement si elle tient dans une
+colonne ; le panneau le signale et permet de retirer ce réglage.
 
 topo essaie de placer une illustration dans les colonnes de la liste, puis **habillée par les voies**, comme dans un
 journal (en haut de la page, les premières voies la longent, les suivantes reprennent toute la largeur dessous), puis à

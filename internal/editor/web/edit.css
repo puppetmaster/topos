@@ -1096,12 +1096,17 @@ details.sect details.sect { border-top-style: dashed; }
 .pagefig figcaption { text-align: center; font-size: .85rem; font-style: italic; color: var(--muted); }
 
 /* Illustrations : emplacement et taille dans le PDF (sector-photos.js) */
-.illpdf { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin-top: .3rem; font-size: .85rem; color: var(--muted); }
-.illpdf select { font-size: .85rem; }
-.illside { display: inline-flex; }
-.illside .btn { border-radius: 0; }
-.illside .btn:first-child { border-radius: var(--r, 6px) 0 0 var(--r, 6px); }
-.illside .btn:last-child { border-radius: 0 var(--r, 6px) var(--r, 6px) 0; }
+.illpdf { display: grid; gap: .35rem; margin-top: .4rem; font-size: .85rem; color: var(--muted); justify-items: start; }
+.illrow { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.illlab { min-width: 3.2rem; }
+.illseg { display: inline-flex; }
+.illseg .btn { border-radius: 0; }
+.illseg .btn + .btn { margin-left: -1px; }
+.illseg .btn:first-child { border-radius: var(--r, 6px) 0 0 var(--r, 6px); }
+.illseg .btn:last-child { border-radius: 0 var(--r, 6px) var(--r, 6px) 0; }
+.f-ill-route { margin: 0; }
+.pbctl { display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: center; }
+.pbctl .f-ill-route { flex-basis: 100%; }
 /* Mise en page du PDF (sector-photos.js, pdfLayoutControls) : vignettes de disposition, photos, sauts de page ;
    formulaire (groupe PDF) et fenêtre « Mise en page PDF » (.pbphotos) */
 .photopdf { display: grid; gap: var(--s1); margin: var(--s2) 0; }
@@ -1167,8 +1172,6 @@ details.sect details.sect { border-top-style: dashed; }
 .pbbar select { max-width: 14rem; }
 .pbbar .pbstatus { margin-left: auto; }
 .pbundo { display: inline-flex; gap: .25rem; }
-.pbwidth, .f-ill-wl { display: inline-flex; align-items: center; gap: .35rem; }
-.pbwidth output, .f-ill-wl output { min-width: 3.2em; font-variant-numeric: tabular-nums; }
 .pbdock { display: none; position: absolute; inset: .4rem 0; gap: .4rem; background: var(--surface); }
 .pbtop.dragging .pbbar { visibility: hidden; }
 .pbtop.dragging .pbdock { display: flex; }
@@ -1195,10 +1198,6 @@ details.sect details.sect { border-top-style: dashed; }
 .pbh::after { content: ''; position: absolute; inset: -8px; }
 .pbh-nw { left: -7px; top: -7px; cursor: nwse-resize; } .pbh-se { right: -7px; bottom: -7px; cursor: nwse-resize; }
 .pbh-ne { right: -7px; top: -7px; cursor: nesw-resize; } .pbh-sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
-.routezone { position: absolute; height: 0; border-top: 2px dashed #1f6fb5; z-index: 3; pointer-events: none; }
-.routezone span { position: absolute; right: 0; top: -1.25em; font-size: 10px; line-height: 1.25; background: #1f6fb5; color: #fff; padding: 0 .25rem; opacity: .75; }
-.routezone.on { border-top: 4px solid #1f6fb5; }
-.routezone.on span { opacity: 1; }
 .listzone { position: absolute; z-index: 2; border: 2px dashed #1c8a4a; background: color-mix(in srgb, #1c8a4a 6%, transparent); pointer-events: none; }
 .listzone span { position: absolute; left: 0; bottom: 0; font-size: 10px; background: #1c8a4a; color: #fff; padding: 0 .25rem; opacity: .75; }
 .listzone.on { background: color-mix(in srgb, #1c8a4a 20%, transparent); }

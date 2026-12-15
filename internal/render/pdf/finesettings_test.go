@@ -206,3 +206,22 @@ func TestIllustrationWrappedByList(t *testing.T) {
 		}
 	}
 }
+
+// Petite illustration sans voie : en tête de la deuxième colonne, ou de la première avec side: left.
+func TestIllustrationSideInColumns(t *testing.T) {
+	if _, err := exec.LookPath("typst"); err != nil {
+		t.Skip("typst absent")
+	}
+	const colw = (297.0 - 24 - 8) / 2
+	for _, c := range []struct {
+		side string
+		left bool
+	}{{"", false}, {"left", true}} {
+		sec := "name: Mur\npdf_layout: split\nphotos:\n  - { id: g, file: ../images/p.jpg }\nillustrations:\n  - { file: ../images/p.jpg, width: 20, side: \"" + c.side + "\" }\nroutes:\n" +
+			"  - { num: \"1\", name: Un, grade: 6a }\n  - { num: \"2\", name: Deux, grade: 6b }\n  - { num: \"3\", name: Trois, grade: 6c }\n"
+		il := sectorElements(t, sec)["illustration:0"]
+		if len(il) != 1 || (il[0].X < 12+colw) != c.left {
+			t.Errorf("side %q : %+v, attendu dans la colonne %s", c.side, il, map[bool]string{true: "de gauche", false: "de droite"}[c.left])
+		}
+	}
+}
