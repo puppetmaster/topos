@@ -979,8 +979,21 @@ details.sect details.sect { border-top-style: dashed; }
   .crumb select { max-width: 11rem; }
   .pagewrap { padding-left: var(--s3); padding-right: var(--s3); }
   .tgrid, .sgrid { grid-template-columns: minmax(0, 1fr); }
-  .cards, .sitecards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+  /* sites : une carte par ligne (grande photo, nom entier) ; secteurs : deux par ligne, nom un peu plus petit */
+  .sitecards { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+  .cards:not(.sitecards) .card h3 { font-size: .95rem; }
   .mdsplit { grid-template-columns: minmax(0, 1fr) !important; }
+  /* réglages à curseur (Apparence) : le nom sur sa ligne, le curseur et sa valeur dessous */
+  .pdffield { grid-template-columns: minmax(0, 1fr) 4.5rem auto; row-gap: var(--s1); }
+  .pdffield > .lbl { grid-column: 1 / -1; }
+  .pdffield select { grid-column: 1 / -1; }
+}
+/* très petit écran : l'en-tête tient sur une ligne (boutons et espaces resserrés) */
+@media (max-width: 420px) {
+  .apphead { gap: 4px; }
+  .apphead .btn.ib, .apphead .placesbtn, .apphead .morebtn, .apphead .hg-view > .btn, .apphead .kebabbox > .btn.icon { min-width: 36px; width: 36px; padding: 0; }
+  .apphead .pubbtn { padding: 0 var(--s2); }
 }
 @media (max-width: 900px) { .toolgrp { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; } }
 /* icônes de l'en-tête (annuler, rétablir, historique, aperçu) */
@@ -1267,7 +1280,11 @@ body.docfs-on { overflow: hidden; }
 
 /* ---------- onglet « Pages » d'un site ---------- */
 .pgwrap { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--s5); max-width: 110rem; margin: 0 auto; padding: var(--s4) clamp(var(--s3), 2.5vw, var(--s5)) 3rem; }
-@media (max-width: 800px) { .pgwrap { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 800px) { .pgwrap { grid-template-columns: minmax(0, 1fr); } .pg-side { order: 2; padding-top: var(--s3); border-top: 1px solid var(--border); } }
+/* menu des pages : téléphone et petite fenêtre seulement (la liste est sinon à gauche) */
+select.pg-pick { display: none; }
+@media (max-width: 800px) { select.pg-pick { display: block; width: 100%; min-height: var(--ctl-h); padding: 0 var(--s2); font-weight: 600;
+  border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); color: var(--fg); } }
 .pg-side h2 { margin: 0 0 var(--s2); font-size: 1rem; }
 .pg-nav { list-style: none; margin: 0 0 var(--s3); padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .pg-item { display: flex; align-items: center; gap: var(--s1); padding: 2px 4px; border-radius: var(--r); }
@@ -1294,7 +1311,12 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .doctools .docmode[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 /* le bureau : fond un peu plus sombre (thème clair) ou plus clair (thème sombre) que la page, défile, se redimensionne */
 .docdesk { height: clamp(22rem, calc(100dvh - 21rem), 60rem); min-height: 16rem; overflow: auto; resize: vertical; padding: 1.6rem clamp(.5rem, 3vw, 2rem) 3rem;
-  border-radius: var(--r); border: 1px solid var(--border); background: color-mix(in srgb, var(--fg) 13%, var(--bg)); cursor: text; }
+  border-radius: var(--r); border: 1px solid var(--border); background: color-mix(in srgb, var(--fg) 7%, var(--bg)); cursor: text; }
+/* téléphone : la feuille prend toute la largeur, sans le bureau autour */
+@media (max-width: 600px) {
+  .docdesk { padding: 0; border: 0; background: none; height: auto; min-height: 60dvh; resize: none; overflow: visible; }
+  .docdesk .docvis { padding: 1.2rem 1rem 2rem; border-radius: var(--r); box-shadow: 0 0 0 1px var(--border); }
+}
 /* la feuille : page claire de la largeur d'une page de topo, avec ombre ; palette claire à l'intérieur (texte, liens,
    citations, boutons des images), comme le PDF imprimé, quel que soit le thème de l'éditeur */
 .docvis { --bg: #ffffff; --surface: #ffffff; --surface2: #f3f1ea; --fg: #1c1c1c; --muted: #5f5f5f; --border: #ddd9cf; --input-border: #8f8a7e; --link: #1a62a4;
@@ -1318,8 +1340,6 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .docvis .docimg { position: relative; margin: 1rem auto; text-align: center; user-select: none; }
 .docvis .docimg img { max-width: 100%; max-height: 24rem; border-radius: 6px; }
 .docvis .docimg figcaption { color: var(--muted); font-style: italic; font-size: 14px; }
-.docvis .docimg .docimg-tools { position: absolute; top: .4rem; right: .4rem; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
-.docvis .docimg:hover .docimg-tools, .docvis .docimg:focus-within .docimg-tools { opacity: 1; }
 .doced.docfs .docdesk { flex: 1 1 auto; height: auto; min-height: 0; resize: none; }
 
 /* alignements (blocs « ::: sens ») : éditeur visuel (data-align) et aperçus (md-align-*) */
@@ -1328,6 +1348,22 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .docvis [data-align="justify"], .md-align-justify { text-align: justify; }
 .docvis [data-align="left"], .md-align-left { text-align: left; }
 .docvis ul[data-align="center"], .docvis ol[data-align="center"], .docvis ul[data-align="right"], .docvis ol[data-align="right"] { list-style-position: inside; padding-left: 0; }
+/* barre de texte d'une seule rangée sur téléphone (défile de côté) ; la barre de l'image, elle, en bas de l'écran */
+@media (max-width: 600px) {
+  .doctools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .doctools .docwords { display: none; }
+  .doctools-vis { flex-wrap: nowrap; }
+  .docimgbar:not([hidden]) { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; padding: var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom));
+    background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -4px 16px rgb(0 0 0 / .2); }
+  .docimgbar { gap: var(--s2); }
+  .docimgbar .imggrp { flex: 1 1 100%; min-width: 0; }
+  .docimgbar .imglbl { flex: 0 0 4rem; }
+  .docimgbar .seg { flex: 1 1 auto; min-width: 0; }
+  .docimgbar .seg .btn { flex: 1 1 0; min-width: 0; padding: .2rem .25rem; }
+  .docimgbar .seg [data-k="pos"] { flex-direction: column; gap: 1px; font-size: 11px; line-height: 1.1; min-height: 2.6rem; }
+  .docimgbar .docimgcap { flex: 1 1 100%; width: 100%; }
+  .docimgbar .imggrp:last-child .btn { flex: 1 1 auto; }
+}
 .doctools .docsep { display: inline-block; width: 1px; height: 1.2rem; margin: 0 2px; background: var(--border); }
 
 /* description du site (fiche du site) : même éditeur que les pages, dans la colonne de droite */
@@ -1352,14 +1388,29 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .docvis .docimg.fig-right figcaption { text-align: right; }
 .docvis h2, .docvis h3 { clear: both; }
 .docvis::after { content: ""; display: block; clear: both; }
-/* barre de l'image : au-dessus d'elle, sur une ligne (même sur une petite image), côté de l'image */
-.docvis .docimg .docimg-tools { top: auto; bottom: calc(100% + 4px); left: 50%; right: auto; transform: translateX(-50%); flex-wrap: nowrap; white-space: nowrap; z-index: 5;
-  padding: 3px; border-radius: 8px; background: rgb(255 255 255 / .96); box-shadow: 0 2px 8px rgb(0 0 0 / .25); }
-.docvis .docimg.fig-left .docimg-tools { left: 0; transform: none; }
-.docvis .docimg.fig-right .docimg-tools { left: auto; right: 0; transform: none; }
-.docvis .docimg .docimg-tools .btn { min-width: 0; padding: .1rem .45rem; }
-.docvis .docimg .docimg-tools .btn[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
-.docvis .docimg .docimg-tools .docsep { height: 1rem; }
+/* image choisie : cadre ; « au milieu » : rappel de ce que fait le PDF (le texte l'entoure) */
+.docvis .docimg.sel { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+.docvis .docimg .docimg-pdf { display: none; }
+.docvis .docimg.fig-middle:is(.fig-small, .fig-medium) .docimg-pdf { display: inline-block; margin-top: 2px; padding: 0 .4rem; border-radius: 999px; font-size: 11px; white-space: nowrap;
+  background: var(--surface2); color: var(--muted); }
+/* barre de l'image choisie : à la place de la barre de texte ; groupes nommés, positions en petits schémas */
+.docimgbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.docimgbar[hidden] { display: none; }
+.docimgbar .imggrp { display: inline-flex; align-items: center; gap: var(--s1); }
+.docimgbar .imglbl { font-size: 12px; color: var(--muted); }
+.docimgbar .seg { display: inline-flex; }
+.docimgbar .seg .btn { border-radius: 0; gap: .3rem; }
+.docimgbar .seg .btn + .btn { margin-left: -1px; }
+.docimgbar .seg .btn:first-child { border-radius: var(--r) 0 0 var(--r); }
+.docimgbar .seg .btn:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.docimgbar .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); position: relative; }
+.docimgbar .poseicon { width: 20px; height: 14px; fill: currentColor; stroke: currentColor; stroke-width: 1.2; }
+.docimgbar .poseicon path { fill: none; opacity: .75; }
+.docimgbar .docimgcap { width: 14rem; max-width: 100%; min-height: var(--ctl-h-sm); padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--bg); color: var(--fg); }
+/* grande image : la position ne change rien (elle prend toute la largeur) */
+.docimgbar.poswide .seg [data-k="pos"][aria-pressed="true"] { opacity: .6; }
+/* image choisie : sa barre prend toute la rangée (mots, Markdown et plein écran reviennent avec le texte) */
+.doced.docimgon .doctools > :is(.sp, .docwords, .docmode, .docfsbtn) { display: none; }
 .docvis .docimg.dragging { opacity: .35; }
 .docvis .docdrop { height: 0; margin: .3rem 0; border-top: 3px solid var(--focus); border-radius: 2px; clear: both; }
 /* aperçu du mode avancé */
