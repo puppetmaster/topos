@@ -238,11 +238,7 @@ func ApplyThemeOverrides(root *yaml.Node, ov ThemeOverrides) {
 			mapSet(s, k, floatNode(x), themePDFOrder)
 		case string:
 			setStr(s, k, x, false, themePDFOrder)
-		case []string: // liste (portrait) : [cover, stats] ; vide : clé retirée
-			if len(x) == 0 {
-				mapDel(s, k)
-				continue
-			}
+		case []string: // liste (portrait) : [cover, stats] ; vide : écrite [] (le défaut peut ne pas l'être)
 			seq := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
 			for _, it := range x {
 				seq.Content = append(seq.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: it})

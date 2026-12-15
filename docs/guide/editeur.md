@@ -384,7 +384,7 @@ L'onglet **Apparence** d'un topo propose d'abord l'essentiel :
 
 « **Réglages détaillés** » donne accès à tout : couleur de chaque bande de cotation (avec son contraste vérifié et
 un bouton « Utiliser du texte noir / blanc »), couleurs du texte et de l'accent, tailles, polices, allure du PDF
-(marges, coins, titres, pied de page, pages en portrait). Seules vos modifications sont écrites, dans un thème propre au topo
+(marges, coins, titres, pied de page, rotation automatique des pages). Seules vos modifications sont écrites, dans un thème propre au topo
 (`theme/theme.yaml`) ; le thème d'origine n'est jamais modifié. Voir aussi [Thèmes](contenu.md#thèmes).
 
 ## Raccourcis clavier

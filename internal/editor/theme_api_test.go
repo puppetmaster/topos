@@ -601,3 +601,25 @@ func TestThemePDFStyleAndBase(t *testing.T) {
 		t.Errorf("base non retirée :\n%s", th)
 	}
 }
+
+// Rotation automatique décochée : pdf.portrait vide est écrit « [] » (le défaut la met en marche) ; recochée (null,
+// le défaut) : clé retirée.
+func TestThemePortraitOff(t *testing.T) {
+	s, dir := localThemeServer(t)
+	m := getTheme(t, s)
+	w := do(s, "POST", "/api/theme", nil, themeBody(m, `{"pdf":{"portrait":[]}}`))
+	if w.Code != 200 {
+		t.Fatalf("POST : %d %s", w.Code, w.Body)
+	}
+	if got := readFile(t, filepath.Join(dir, "look", "theme.yaml")); !strings.Contains(got, "portrait: []") {
+		t.Fatalf("portrait: [] attendu :\n%s", got)
+	}
+	m = getTheme(t, s)
+	w = do(s, "POST", "/api/theme", nil, themeBody(m, `{"pdf":{"portrait":null}}`))
+	if w.Code != 200 {
+		t.Fatalf("POST : %d %s", w.Code, w.Body)
+	}
+	if got := readFile(t, filepath.Join(dir, "look", "theme.yaml")); strings.Contains(got, "portrait") {
+		t.Errorf("portrait devrait être retiré :\n%s", got)
+	}
+}

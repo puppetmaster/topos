@@ -87,10 +87,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
-- PDF en paysage : la couverture, la présentation et les crédits, la table des sites, les pages libres et l'index
-  sont désormais **en portrait par défaut** (`pdf.portrait` du thème) ; secteurs et pages d'ouverture des sites
-  restent en paysage. La présentation (`intro`) rejoint les pages qui peuvent passer en portrait ; `portrait: []`
-  dans le thème garde tout en paysage.
+- PDF en paysage : **rotation automatique des pages**. Seules les pages des secteurs restent en paysage ; couverture,
+  présentation et crédits, table des sites, ouverture de chaque site, pages libres et index passent en portrait
+  (`pdf.portrait` du thème, désormais complet par défaut ; nouveaux types `intro` et `site`). Dans l'Apparence, une
+  seule case « Rotation automatique des pages » remplace les cases par type de page ; décochée, tout reste en paysage
+  (`portrait: []`, enfin enregistré : une liste vide retirait la clé).
 - Éditeur : les illustrations d'un secteur ont **trois réglages**, les mêmes dans la section Illustrations et dans
   l'aperçu du PDF : **où** (avec les voies, page à part, hors du PDF), **taille** (un curseur au pour cent près,
   « colonne » par défaut) et **côté**. Le choix « après la voie N » disparaît ; un

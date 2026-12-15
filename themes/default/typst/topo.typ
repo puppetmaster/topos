@@ -24,7 +24,7 @@
 #let colw = (cw - gut) / 2
 
 // ---- pages portrait dans un document paysage (pdf.portrait) ----------------
-// Certaines pages (pdf.portrait : cover, intro, pages, stats, index) passent en vraies pages portrait quand le document
+// Certaines pages (pdf.portrait : cover, intro, site, pages, stats, index) passent en vraies pages portrait quand le document
 // est en paysage : la page elle-même change de format (le texte reste droit à l'écran, l'imprimante tourne la
 // feuille) et son contenu continue sur autant de pages portrait qu'il faut (rien n'est jamais coupé).
 #let portrait-kinds = style.at("portrait", default: none)
@@ -1437,51 +1437,67 @@
 }
 // Page d'ouverture d'un site (topo à plusieurs sites) : nom, description, accès,
 // position, panorama et table de ses secteurs.
-#let site-opening(st) = context {
+// Page d'ouverture d'un site ; page portrait si « site » est dans pdf.portrait (document paysage) : zone ow × oh.
+#let site-opening(st) = {
   pagebreak(weak: true)
-  [#metadata(none)#label("site-" + st.slug)]
-  let head = {
-    warn-top(st.at("warnings", default: ()), cw)
-    title-rule(st.name, size: 22pt)
-    v(3mm * k)
-    if st.approach != "" or st.position != "" {
-      align(center, text(size: 8.5pt * k, fill: c-muted)[
-        #if st.approach != "" [#strong(L.access + " :") #md(st.approach)]#if st.approach != "" and st.position != "" [ · ]#if st.position != "" [#L.position : #st.position]])
-      v(2mm * k)
+  let sp = want-portrait("site")
+  let ow = if sp { cw-p } else { cw }
+  let oh = if sp { ch-p } else { ch }
+  let body = context {
+    [#metadata(none)#label("site-" + st.slug)]
+    let head = {
+      warn-top(st.at("warnings", default: ()), ow)
+      title-rule(st.name, size: 22pt)
+      v(3mm * k)
+      if st.approach != "" or st.position != "" {
+        align(center, text(size: 8.5pt * k, fill: c-muted)[
+          #if st.approach != "" [#strong(L.access + " :") #md(st.approach)]#if st.approach != "" and st.position != "" [ · ]#if st.position != "" [#L.position : #st.position]])
+        v(2mm * k)
+      }
+      if st.description != "" { block(width: ow, text(size: 9pt * k, md(st.description))) }
+      if st.at("access", default: none) != none { v(3mm * k); align(center, access-block(st.access)) }
     }
-    if st.description != "" { block(width: cw, text(size: 9pt * k, md(st.description))) }
-    if st.at("access", default: none) != none { v(3mm * k); align(center, access-block(st.access)) }
+    let table = {
+      v(2mm * k)
+      // 3 colonnes (2 en A5 portrait, ou page portrait) : table basse, panorama plus grand
+      let n = if (a5 and not land) or sp { 2 } else { 3 }
+      grid(columns: (1fr,) * n, column-gutter: if n == 3 { gut } else { 14mm * k }, row-gutter: 2.8mm * k,
+        ..site-sectors(st).map(sec => sector-row(sec, pad: 0pt)))
+    }
+    let pano = st.panorama
+    let cap = if pano != none and (pano.caption != "" or pano.at("annot_legend", default: ()).len() > 0) {
+      if pano.at("annot_legend", default: ()).len() > 0 { v(1mm); annot-legend(pano.annot_legend) }
+      if pano.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(pano.caption))) }
+    }
+    let fixed = measure(block(width: ow, head)).height + measure(block(width: ow, table)).height
+    let caph = if cap == none { 0pt } else { measure(block(width: ow, cap)).height + 1.5mm }
+    if pano != none and sp and fixed + 50mm <= oh {
+      // page portrait : le panorama (souvent limité par la largeur) puis la table juste dessous, sans vide entre eux
+      head
+      let w = calc.min(ow, (oh - fixed - caph - 12mm) * pano.w / pano.h)
+      if w > 40mm { v(1.5mm); align(center, pano-box(pano, w)); cap }
+      v(6mm * k)
+      table
+    } else if pano != none and fixed + 50mm <= oh {
+      // le panorama prend exactement la hauteur laissée par l'en-tête et la table : page pleine
+      block(width: ow, height: oh, grid(columns: (ow,), rows: (auto, 1fr, auto), head,
+        layout(sz => {
+          let room = sz.height - 3mm - (if cap == none { 0pt } else { measure(block(width: ow, cap)).height + 1.5mm })
+          let w = calc.min(ow, room * pano.w / pano.h)
+          if w > 40mm {
+            v(1.5mm)
+            align(center, pano-box(pano, w))
+            cap
+          }
+        }),
+        table))
+    } else {
+      head
+      table
+    }
+
   }
-  let table = {
-    v(2mm * k)
-    // 3 colonnes (2 en A5 portrait) : table basse, panorama plus grand
-    let n = if a5 and not land { 2 } else { 3 }
-    grid(columns: (1fr,) * n, column-gutter: if n == 3 { gut } else { 14mm * k }, row-gutter: 2.8mm * k,
-      ..site-sectors(st).map(sec => sector-row(sec, pad: 0pt)))
-  }
-  let pano = st.panorama
-  let cap = if pano != none and (pano.caption != "" or pano.at("annot_legend", default: ()).len() > 0) {
-    if pano.at("annot_legend", default: ()).len() > 0 { v(1mm); annot-legend(pano.annot_legend) }
-    if pano.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(pano.caption))) }
-  }
-  let fixed = measure(block(width: cw, head)).height + measure(block(width: cw, table)).height
-  if pano != none and fixed + 50mm <= ch {
-    // le panorama prend exactement la hauteur laissée par l'en-tête et la table : page pleine
-    block(width: cw, height: ch, grid(columns: (cw,), rows: (auto, 1fr, auto), head,
-      layout(sz => {
-        let room = sz.height - 3mm - (if cap == none { 0pt } else { measure(block(width: cw, cap)).height + 1.5mm })
-        let w = calc.min(cw, room * pano.w / pano.h)
-        if w > 40mm {
-          v(1.5mm)
-          align(center, pano-box(pano, w))
-          cap
-        }
-      }),
-      table))
-  } else {
-    head
-    table
-  }
+  if sp { portrait-pages(body) } else { body }
 }
 // Pages libres d'un site (histoire, anecdotes) : un chapitre chacune, texte sur deux
 // colonnes (une en A5 portrait), figures légendées à la largeur de la colonne.

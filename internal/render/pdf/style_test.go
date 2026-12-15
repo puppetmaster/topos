@@ -132,7 +132,7 @@ func TestPDFPortraitPages(t *testing.T) {
 	if p, l := shapes("pdf: { portrait: [] }\n"); p != 0 || l == 0 {
 		t.Errorf("pdf.portrait vide : %d pages portrait, %d paysage", p, l)
 	}
-	// par défaut (thème par défaut) : toutes en portrait, sauf les secteurs
+	// par défaut (thème par défaut) : rotation automatique, toutes en portrait sauf les secteurs
 	p, l := shapes("pdf: { footer: pages }\n")
 	t.Logf("pdf.portrait : %d pages portrait, %d paysage", p, l)
 	// couverture 1 + table 1 + histoire (au moins 2 : elle continue) + index 1 ; le secteur reste en paysage
