@@ -80,9 +80,11 @@ func TestApplyThemeOverridesAllSections(t *testing.T) {
 		}
 	}
 	// ordre des sections : celui du thème embarqué (base, fonts, text, belay, pitches, pdf, colors)
-	if !(strings.Index(out, "base:") < strings.Index(out, "fonts:") && strings.Index(out, "fonts:") < strings.Index(out, "pdf:") &&
-		strings.Index(out, "pdf:") < strings.Index(out, "colors:")) {
-		t.Errorf("ordre des sections :\n%s", out)
+	keys := []string{"base:", "fonts:", "pdf:", "colors:"}
+	for i := 1; i < len(keys); i++ {
+		if strings.Index(out, keys[i-1]) > strings.Index(out, keys[i]) {
+			t.Errorf("ordre des sections (%s avant %s) :\n%s", keys[i-1], keys[i], out)
+		}
 	}
 	// retour au défaut : toutes les clés à null ; les sections vidées disparaissent
 	ApplyThemeOverrides(doc.Content[0], ThemeOverrides{
