@@ -76,6 +76,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Éditeur : **pages Topo et Site allégées**. « Premiers pas » tient sur une ligne (avancement et prochaine étape,
+  la liste se déplie) ; « Convertir en bibliothèque… » passe dans le menu ⋯ du topo ; les chiffres tiennent sur une
+  ligne sous le titre ; plus de « Site 1 sur 1 », « Secteur 1 sur 2 », d'étiquettes en capitales sur les cartes ni de
+  phrases d'aide permanentes ; une erreur de construction tient sur une ligne, détail à déplier.
 - Éditeur : **en-tête allégé**, sur une seule barre. Le fil d'Ariane y entre, sans répéter le dossier ouvert ni
   l'onglet actif ; Topos | Sites n'apparaît que dans une bibliothèque ; **Publier** est un bouton plein, avec son
   texte, même sur téléphone ; Historique et Aide passent dans un menu ⋯ ; « Mes topos » prend une icône de dossier.

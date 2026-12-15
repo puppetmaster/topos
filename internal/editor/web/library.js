@@ -188,29 +188,10 @@ async function convertLibraryFlow() {
   }
 }
 
-// Explication affichée quand « + Topo » est désactivé (topo autonome). « Masquer » la réduit à une ligne (mémorisé dans
-// le navigateur, pour toutes les pages) ; « Pourquoi ? » la redéploie. La conversion reste à portée dans les deux cas.
+// Liste des topos d'un topo autonome : pourquoi « + Topo » est désactivé, en une ligne, et la conversion.
 function standaloneNote() {
-  const box = h('div', { class: 'standalonenote' });
-  const set = v => { try { localStorage.setItem('topo.edit.standnote', v); } catch (e) { /* ignoré */ } };
-  const paint = focusSel => {
-    let compact = false;
-    try { compact = localStorage.getItem('topo.edit.standnote') === '0'; } catch (e) { /* stockage indisponible : déployée */ }
-    box.classList.toggle('compact', compact);
-    const convert = h('button', { class: compact ? 'btn sm' : 'btn', id: 'convert-lib', onclick: convertLibraryFlow }, 'Convertir en bibliothèque…');
-    box.replaceChildren(...(compact ? [
-      h('p', null, h('strong', null, 'Topo autonome'), ' : un seul topo, des sites qui ne sont pas partagés.'),
-      h('button', { class: 'btn sm', id: 'standalone-more', 'aria-expanded': 'false', onclick: () => { set('1'); paint('#standalone-hide'); } }, 'Pourquoi ?'),
-      convert,
-    ] : [
-      h('p', null, h('strong', null, 'Ce dossier est un topo autonome.'), ' Il ne contient qu\'un topo, et ses sites ne sont partagés avec aucun autre. Pour créer d\'autres topos et partager des sites entre eux, convertissez-le en bibliothèque : le topo et ses sites sont copiés dans un nouveau dossier, sans rien modifier ici.'),
-      h('div', { class: 'actions' }, convert,
-        h('button', { class: 'btn', id: 'standalone-hide', onclick: () => { set('0'); paint('#standalone-more'); } }, 'Masquer cette explication')),
-    ]));
-    const f = focusSel && box.querySelector(focusSel); if (f) f.focus();
-  };
-  paint();
-  return box;
+  return h('p', { class: 'standalonenote' }, h('strong', null, 'Topo autonome'), ' : un seul topo, des sites qui ne sont pas partagés. ',
+    h('button', { class: 'linkbtn', id: 'convert-lib', onclick: convertLibraryFlow }, 'Convertir en bibliothèque…'));
 }
 
 // ---------------------------------------------------------------------------
@@ -504,8 +485,7 @@ PAGES.topo = async function topoPage(key, focus) {
       h('div', { class: 'swpano', 'aria-hidden': 'true', style: bgStyle(sc.cover, 640) }, sc.cover ? null : noCover('site', st.name)),
       h('div', { class: 'swmain' },
         h('div', { class: 'swhead' },
-          h('span', { class: 'swnum' }, `Site ${i + 1} sur ${nSites}`),
-          h('h3', { id: 'sw-' + st.slug }, lvChip('site'), h('a', { class: 'stretch', href }, st.name))),
+          h('h3', { id: 'sw-' + st.slug }, h('a', { class: 'stretch', href }, st.name))),
         h('p', { class: 'swstats' }, statsLine(plural(st.sectors.length, 'secteur', 'secteurs'), plural(st.routes, 'voie', 'voies'), st.routes ? `${st.drawn}/${st.routes} tracées` : null), st.warn ? [' ', warnBadge('Interdiction ou avertissement sur ce site')] : null, st.draft ? [' ', draftBadge()] : null),
         !stand ? h('p', { class: 'swshared' }, others.length ? ['Aussi utilisé dans : ', ...topoLinks(others)] : 'Utilisé seulement dans ce topo.') : null,
         h('span', { class: 'kebabbox swmenu' }, kebab('Actions du site ' + st.name, [
@@ -534,16 +514,12 @@ PAGES.topo = async function topoPage(key, focus) {
       h('section', { class: 'summary', 'aria-label': 'Résumé du topo' },
         h('div', null,
           pageTitle('topo', topo.title, topo.subtitle),
-          h('div', { class: 'sumstats' },
-            h('span', { class: 'stat' }, h('b', null, nSites), nSites > 1 ? 'sites' : 'site'),
-            h('span', { class: 'stat' }, h('b', null, tot.sec), tot.sec > 1 ? 'secteurs' : 'secteur'),
-            h('span', { class: 'stat' }, h('b', null, tot.routes), tot.routes > 1 ? 'voies' : 'voie'),
-            h('span', { class: 'stat', title: 'Voies dont le tracé est dessiné sur une photo' }, h('b', null, `${tot.drawn}/${tot.routes}`), 'tracées'))),
-        h('div', { class: 'sumlinks' }, addBtn)),
-      h('p', { class: 'helpline' }, stand
-        ? 'Les sites de ce topo. Glissez la poignée ⠿ d\'un site pour changer l\'ordre.'
-        : 'Les sites de ce topo, dans l\'ordre de publication (glissez la poignée ⠿ pour le changer). Corriger un site le corrige dans tous les topos qui l\'utilisent.'),
-      stand && !(WS && WS.hosted) ? h('div', { id: 'standalone-why' }, standaloneNote()) : null,
+          h('p', { class: 'sumline' }, statsLine(plural(nSites, 'site', 'sites'), plural(tot.sec, 'secteur', 'secteurs'), plural(tot.routes, 'voie', 'voies'),
+            tot.routes ? `${tot.drawn}/${tot.routes} tracées` : null))),
+        h('div', { class: 'sumlinks' }, addBtn, stand && !(WS && WS.hosted) ? kebab('Autres actions du topo', [
+          { label: 'Convertir en bibliothèque…', note: 'pour plusieurs topos qui partagent leurs sites ; rien n\'est modifié ici', onclick: convertLibraryFlow },
+        ]) : null)),
+      stand ? null : h('p', { class: 'helpline' }, 'Corriger un site le corrige dans tous les topos qui l\'utilisent.'),
       h('h2', { class: 'sr', id: 'sitelist-h' }, 'Sites du topo'),
       h('ol', { class: 'sitelist', 'aria-labelledby': 'sitelist-h' }, topo.sites.map(siteItem))))));
   sortable($('.sitelist'), { itemSel: '.sitewide', key: e => e.dataset.site, label: e => 'Site ' + nameOf(e.dataset.site, topo.sites),
@@ -574,15 +550,23 @@ function firstSteps(key) {
   if (!(WS && WS.hosted)) steps.push({ done: topo.publishSet, label: 'Publier', note: 'le site web et le PDF en ligne, les données sauvegardées', href: null, onclick: () => publishDialog() });
   const left = steps.filter(x => !x.done).length;
   if (!left) return null;
-  const box = h('section', { class: 'firststeps', 'aria-label': 'Premiers pas' },
-    h('div', { class: 'fshead' }, h('h2', null, 'Premiers pas'), h('span', { class: 'muted' }, (steps.length - left) + ' sur ' + steps.length),
-      h('button', { class: 'linkbtn', onclick: () => { try { localStorage.setItem(dismissKey, '1'); } catch (e) { /* ignoré */ } box.remove(); } }, 'Masquer')),
-    h('ol', null, steps.map(x => h('li', { class: x.done ? 'done' : null },
+  // une ligne : l'avancement et la prochaine étape ; la liste complète se déplie
+  const next = steps.find(x => !x.done);
+  const action = (x, cls) => (x.href ? h('a', { class: cls, href: x.href }, x.label) : h('button', { class: 'linkbtn ' + (cls || ''), onclick: x.onclick }, x.label));
+  const list = h('ol', { id: 'fs-list', hidden: true }, steps.map(x => h('li', { class: x.done ? 'done' : null },
       h('span', { class: 'fscheck', 'aria-hidden': 'true' }, x.done ? '✓' : ''),
       h('span', { class: 'fstext' },
         x.done ? h('span', null, x.label) : (x.href ? h('a', { href: x.href }, x.label) : h('button', { class: 'linkbtn', onclick: x.onclick }, x.label)),
         h('span', { class: 'muted' }, ' — ' + x.note),
-        x.done ? h('span', { class: 'sr' }, ' (fait)') : null)))));
+        x.done ? h('span', { class: 'sr' }, ' (fait)') : null))));
+  const toggle = h('button', { class: 'fstoggle', 'aria-expanded': 'false', 'aria-controls': 'fs-list', onclick: () => {
+    const open = list.hidden; list.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
+  } }, h('strong', null, 'Premiers pas'), ' ', h('span', { class: 'muted' }, (steps.length - left) + '/' + steps.length), h('span', { class: 'caret', 'aria-hidden': 'true' }, ' ▾'));
+  const box = h('section', { class: 'firststeps', 'aria-label': 'Premiers pas' },
+    h('div', { class: 'fshead' }, toggle,
+      h('span', { class: 'fsnext' }, h('span', { class: 'muted' }, 'Prochaine étape : '), action(next, 'fsnextlink'), h('span', { class: 'muted fsnote' }, ' — ' + next.note)),
+      h('button', { class: 'linkbtn fshide', onclick: () => { try { localStorage.setItem(dismissKey, '1'); } catch (e) { /* ignoré */ } box.remove(); } }, 'Masquer')),
+    list);
   return box;
 }
 
@@ -619,7 +603,7 @@ PAGES.site = async function sitePage(slug, focus) {
   const sc = WS.sites.find(x => x.slug === slug);
   const card = (s, i) => h('article', { class: 'cardwrap', 'data-site': st.slug, 'data-slug': s.slug },
     h('a', { class: 'card', href: secURL(st.slug, s.slug), 'aria-label': 'Ouvrir le secteur ' + s.name + ' du site ' + st.name },
-      h('div', { class: 'thumb', style: s.cover ? { backgroundImage: `url("${s.cover}")` } : {} }, lvChip('sector')),
+      h('div', { class: 'thumb', style: s.cover ? { backgroundImage: `url("${s.cover}")` } : {} }),
       h('div', { class: 'body' },
         h('h3', null, s.name),
         h('div', { class: 'meta' }, plural(s.routes, 'voie', 'voies') + ' · ' + plural(s.photos, 'photo', 'photos'), s.warn ? [' ', warnSign('Interdiction ou avertissement sur ce secteur'), h('span', { class: 'warntxt' }, ' Interdiction')] : null),
@@ -627,7 +611,7 @@ PAGES.site = async function sitePage(slug, focus) {
           h('div', { class: 'proglabel' }, h('span', null, `${s.drawn}/${s.routes} ${s.routes > 1 ? 'voies tracées' : 'voie tracée'}`), s.drawn < s.routes ? h('span', null, `${s.routes - s.drawn} à tracer`) : h('span', null, '✓')),
           h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Voies tracées', 'aria-valuemin': 0, 'aria-valuemax': s.routes, 'aria-valuenow': s.drawn },
             h('i', { class: s.drawn >= s.routes ? 'full' : '', style: { width: 100 * s.drawn / s.routes + '%' } }))) : h('div', { class: 'prog proglabel' }, 'Aucune voie pour l\'instant'))),
-    h('div', { class: 'cardfoot' }, nSec > 1 ? sortHandle('le secteur ' + s.name, 'x') : null, h('span', { class: 'footnum' }, `Secteur ${i + 1} sur ${nSec}`),
+    h('div', { class: 'cardfoot' }, nSec > 1 ? sortHandle('le secteur ' + s.name, 'x') : null, h('span', { class: 'footnum' }),
       // des voies sans tracé : ouvre le secteur sur la première (l'éditeur rouvre la voie de l'adresse)
       s.first_untraced && s.drawn < s.routes ? h('a', { class: 'btn sm primary f-trace', href: secURL(st.slug, s.slug) + '#voie-' + encodeURIComponent(s.first_untraced),
         title: 'Ouvrir le secteur sur la voie ' + s.first_untraced + ', la première sans tracé', 'aria-label': `Tracer les ${s.routes - s.drawn} voies sans tracé du secteur ${s.name}, en commençant par la voie ${s.first_untraced}` }, `Tracer (${s.routes - s.drawn})`) : null,
@@ -645,16 +629,13 @@ PAGES.site = async function sitePage(slug, focus) {
       h('section', { class: 'summary', 'aria-label': 'Résumé du site' },
         h('div', null,
           pageTitle('site', st.name, null),
-          h('div', { class: 'sumstats' },
-            h('span', { class: 'stat' }, h('b', null, nSec), nSec > 1 ? 'secteurs' : 'secteur'),
-            h('span', { class: 'stat' }, h('b', null, st.routes), st.routes > 1 ? 'voies' : 'voie'),
-            h('span', { class: 'stat', title: 'Voies dont le tracé est dessiné sur une photo' }, h('b', null, `${st.drawn}/${st.routes}`), 'tracées'),
+          h('p', { class: 'sumline' },
+            statsLine(plural(nSec, 'secteur', 'secteurs'), plural(st.routes, 'voie', 'voies'), st.routes ? `${st.drawn}/${st.routes} tracées` : null),
             st.warn ? warnBadge('Interdiction ou avertissement sur ce site') : null,
             st.draft ? draftBadge() : null,
             !WS.standalone && sc && sc.used_by.length < 2 ? h('span', { class: 'usedin' + (sc.used_by.length ? '' : ' none') }, sc.used_by.length ? ['Utilisé dans : ', ...topoLinks(sc.used_by)] : 'Dans aucun topo') : null)),
         h('div', { class: 'sumlinks' }, h('button', { class: 'btn primary', id: 'add-sector', onclick: addSector }, '+ Secteur'))),
-      nSec ? [h('p', { class: 'helpline' }, 'Choisissez un secteur pour tracer ses voies. Glissez la poignée ⠿ pour changer l\'ordre.'),
-        h('div', { class: 'cards sitecards' }, st.sectors.map(card))]
+      nSec ? h('div', { class: 'cards sitecards' }, st.sectors.map(card))
         : h('div', { class: 'emptystate' }, h('h3', null, 'Aucun secteur dans ce site'), h('p', null, 'Un secteur regroupe une ou plusieurs photos de falaise et leurs voies.'),
           h('button', { class: 'btn primary', onclick: addSector }, 'Créer le premier secteur'))))));
   const cardsBox = $('.cards');

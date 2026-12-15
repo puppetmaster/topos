@@ -368,22 +368,29 @@ function publishButton() {
 // reste en infobulle.
 function buildMessage(raw) {
   let m = String(raw || '').replace(/^topo invalide\s*:\s*/i, '').replace(/^erreur\s*:\s*/i, '');
-  let link = null;
+  let link = null, short;
   const img = /^(?:([a-z0-9-]+)\/)?([^\s:/]+)\.yaml\s*:\s*image introuvable\s*:\s*(\S+)/i.exec(m);
   if (img) {
     const site = img[1] || (/sites\/([a-z0-9-]+)\//.exec(img[3]) || [])[1];
+    short = 'Image introuvable dans le secteur « ' + img[2] + ' »';
     m = 'Une image est introuvable dans le secteur « ' + img[2] + ' » : ' + img[3] + '. Ajoutez le fichier, ou changez la photo dans le secteur.';
     if (site) link = { label: 'Ouvrir le secteur', href: secURL(site, img[2]) };
   } else if (/introuvable/i.test(m)) {
+    short = 'Un fichier est introuvable';
     m = 'Un fichier est introuvable : ' + m;
   } else {
+    short = 'La page web ne peut pas être construite';
     m = 'La page web ne peut pas être construite : ' + m;
   }
-  return { text: m, link };
+  return { text: m, short, link };
 }
+// Une ligne : le problème en bref, le lien qui le règle, le détail à déplier.
 function buildBanner(raw) {
   const b = buildMessage(raw);
-  return h('div', { class: 'banner', title: String(raw) }, h('span', null, b.text), b.link ? [' ', h('a', { class: 'btn small', href: b.link.href }, b.link.label)] : null);
+  return h('details', { class: 'banner buildbanner', title: String(raw) },
+    h('summary', null, h('span', { class: 'bbico', 'aria-hidden': 'true' }, '⚠'), h('span', { class: 'bbtext' }, b.short),
+      b.link ? h('a', { class: 'bblink', href: b.link.href }, b.link.label + ' ›') : null, h('span', { class: 'bbmore' }, 'Détails')),
+    h('p', null, b.text));
 }
 // Menu « Mes topos » (GET /api/switch) : passer à un autre dossier (application, topo serve) ou à un
 // autre espace (service hébergé) sans quitter l'éditeur. La liste est relue à chaque ouverture du menu.

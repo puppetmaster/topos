@@ -1499,3 +1499,25 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .cfpane .cfdiff { background: color-mix(in srgb, #e0a800 28%, transparent); }
 .cfpick.on { background: var(--accent, #1f6fb5); border-color: var(--accent, #1f6fb5); color: #fff; }
 @media (max-width: 700px) { .cfcols { grid-template-columns: 1fr; } }
+
+/* pages Topo et Site allégées : chiffres sur une ligne, Premiers pas en barre, alertes d'une ligne */
+.sumline { margin: var(--s1) 0 0; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.sumlinks { display: flex; align-items: center; gap: var(--s2); }
+.standalonenote { margin: 0 0 var(--s4); color: var(--muted); font-size: 14px; }
+.standalonenote strong { color: var(--fg); }
+.firststeps { padding: .5rem .9rem; }
+.firststeps .fshead { align-items: center; flex-wrap: wrap; gap: .3rem .9rem; }
+.firststeps .fstoggle { border: 0; background: none; color: inherit; font: inherit; padding: .2rem 0; cursor: pointer; display: inline-flex; align-items: baseline; gap: .3rem; }
+.firststeps .fstoggle[aria-expanded=true] .caret { display: inline-block; transform: rotate(180deg); }
+.firststeps .fsnext { flex: 1 1 16rem; min-width: 0; }
+.firststeps .fsnextlink { font-weight: 600; }
+.firststeps ol[hidden] { display: none; }
+@media (max-width: 600px) { .firststeps .fsnote { display: none; } }
+.buildbanner { padding: 0; }
+.buildbanner > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; padding: var(--s2) var(--s4); }
+.buildbanner > summary::-webkit-details-marker { display: none; }
+.buildbanner .bbtext { flex: 1 1 14rem; min-width: 0; font-weight: 600; }
+.buildbanner .bblink { font-weight: 600; }
+.buildbanner .bbmore { color: var(--muted); font-size: 13px; text-decoration: underline; }
+.buildbanner[open] .bbmore { display: none; }
+.buildbanner > p { margin: 0; padding: 0 var(--s4) var(--s3); }
