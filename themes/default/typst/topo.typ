@@ -1500,19 +1500,19 @@
   if sp { portrait-pages(body) } else { body }
 }
 // Pages libres d'un site (histoire, anecdotes) : un chapitre chacune, texte sur deux
-// colonnes (une en A5 portrait), figures légendées à la largeur de la colonne.
+// une colonne (170 mm au plus, centrée), figures légendées à la largeur du texte.
 // En pages portrait si « pages » est dans pdf.portrait (document paysage).
 #let site-pages(pages) = for p in pages {
   pagebreak(weak: true)
   let pp = want-portrait("pages")
-  let n = if a5 and (pp or not land) { 1 } else { 2 }
   let bw = if pp { cw-p } else { cw }
   let bh = if pp { ch-p } else { ch }
-  let colw = (bw - (n - 1) * gut) / n
+  // une seule colonne, comme dans l'éditeur ; lignes de 170 mm au plus (lisibles), centrées sur la page
+  let colw = calc.min(bw, 170mm * k)
   let sp-body = {
     title-rule(p.title, size: 18pt)
     v(4mm * k)
-    columns(n, gutter: gut, context {
+    pad(x: (bw - colw) / 2, block(width: colw, context {
       set par(justify: true)
       set text(size: 9.5pt * k)
       // texte à la mesure de la page (les mesures ne voient pas les règles posées ici)
@@ -1569,7 +1569,7 @@
           v(2mm * k)
         }
       }
-    })
+    }))
   }
   if pp { portrait-pages(sp-body) } else { sp-body }
 }

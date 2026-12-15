@@ -87,6 +87,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- PDF : les **pages libres** (histoire…) sont sur **une seule colonne**, comme dans l'éditeur, et non plus deux ; lignes
+  de 170 mm au plus, centrées.
 - PDF en paysage : **rotation automatique des pages**. Seules les pages des secteurs restent en paysage ; couverture,
   présentation et crédits, table des sites, ouverture de chaque site, pages libres et index passent en portrait
   (`pdf.portrait` du thème, désormais complet par défaut ; nouveaux types `intro` et `site`). Dans l'Apparence, une
