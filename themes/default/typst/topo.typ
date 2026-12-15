@@ -844,11 +844,18 @@
   res
 }
 // extra : (largeur, contenu) d'une troisième colonne (illustrations à côté de la liste), centrée en hauteur
-#let two-cols(ll, w: colw, extra: none) = grid(
-  columns: if extra == none { (w, w) } else { (w, w, extra.at(0)) }, column-gutter: gut, align: if extra == none { top } else { (top, top, horizon) },
-  stack(spacing: ll.gap, ..ll.items.slice(0, ll.cut)),
-  stack(spacing: ll.gap, ..ll.items.slice(ll.cut)),
-  ..if extra == none { () } else { (extra.at(1),) })
+// (à gauche de la liste avec left)
+#let two-cols(ll, w: colw, extra: none, left: false) = {
+  let a = stack(spacing: ll.gap, ..ll.items.slice(0, ll.cut))
+  let b = stack(spacing: ll.gap, ..ll.items.slice(ll.cut))
+  if extra == none {
+    grid(columns: (w, w), column-gutter: gut, align: top, a, b)
+  } else if left {
+    grid(columns: (extra.at(0), w, w), column-gutter: gut, align: (horizon, top, top), extra.at(1), a, b)
+  } else {
+    grid(columns: (w, w, extra.at(0)), column-gutter: gut, align: (top, top, horizon), a, b, extra.at(1))
+  }
+}
 
 // bloc en ligne (photo, image) : le repère est dans la boîte, à son origine
 #let tag-box(sec, kind, id, body) = context {
@@ -1064,7 +1071,67 @@
     let iw = w0 * g
     let lw = (cw - iw - 2 * gut) / 2
     let ll = texts-up.map(sc => list-layout(sec, sc, lw)).find(l => l.h <= room)
-    if ll == none { none } else { two-cols(ll, w: lw, extra: (iw, col(g))) }
+    let left = ils.at(sel.first()).at("side", default: "right") == "left"
+    if ll == none { none } else { two-cols(ll, w: lw, extra: (iw, col(g)), left: left) }
+  }
+  // 2 bis. habillage, comme dans un journal : les illustrations en haut à droite (ou à gauche : « side ») de la zone de la liste, à leur
+  // largeur voulue ; les voies coulent à côté (une colonne, ou deux si la place le permet), puis reprennent
+  // toute la largeur dessous, sur deux colonnes. Une fiche de voie ne se coupe jamais : elle passe dessous
+  // si elle ne tient plus à côté. Ne sert que si la liste déborde sous l'image (sinon : « à côté »).
+  let wrap(sel, f, room) = {
+    // côté (« side ») : celui de la première illustration, à droite par défaut
+    let left = ils.at(sel.first()).at("side", default: "right") == "left"
+    let iw = calc.min(cw * 0.6, calc.max(..sel.map(i => il-want(ils.at(i)) * f)))
+    let icol = stack(spacing: 4mm, ..sel.map(i => {
+      let il = ils.at(i)
+      align(center, il-block(il, calc.min(iw, il-want(il) * f)))
+    }))
+    let ih = measure(block(width: iw, icol)).height
+    if ih > room * 0.9 { return none }
+    let wa = cw - iw - gut
+    // deux colonnes à côté de l'image si chacune garde 60 mm (fiches lisibles), sinon une
+    let na = if wa >= 2 * 60mm * k + gut { 2 } else { 1 }
+    let wca = (wa - (na - 1) * gut) / na
+    if wca < 45mm * k { return none }
+    let res = none
+    for sc in texts {
+      if res == none {
+        let la = list-layout(sec, sc, wca)
+        let lb = list-layout(sec, sc, colw)
+        let ha = la.items.map(it => measure(block(width: wca, it)).height + la.gap)
+        let hb = lb.items.map(it => measure(block(width: colw, it)).height + lb.gap)
+        // colonnes à côté de l'image : remplies dans l'ordre jusqu'au bas de l'image (légende comprise)
+        let cuts = (0,)
+        for c in range(na) {
+          let (acc, j) = (0pt, cuts.last())
+          while j < ha.len() and acc + ha.at(j) - la.gap <= ih + 1mm { acc += ha.at(j); j += 1 }
+          cuts.push(j)
+        }
+        let n = cuts.last()
+        // rien à côté, ou rien dessous : une autre disposition fait mieux
+        // au moins quatre voies dessous (deux par colonne) : moins, deux fiches perdues sous l'image
+        if n > 0 and ha.len() - n >= 4 {
+          let (cut, hB) = best-split(hb.slice(n))
+          let vgap = 4mm * k
+          if ih + vgap + hB <= room {
+            let cols = range(na).map(c => stack(spacing: la.gap, ..la.items.slice(cuts.at(c), cuts.at(c + 1))))
+            let txt = grid(columns: range(na).map(_ => wca), column-gutter: gut, align: top, ..cols)
+            res = {
+              if left {
+                grid(columns: (iw, wa), column-gutter: gut, align: top, icol, txt)
+              } else {
+                grid(columns: (wa, iw), column-gutter: gut, align: top, txt, icol)
+              }
+              v(vgap)
+              grid(columns: (colw, colw), column-gutter: gut, align: top,
+                stack(spacing: lb.gap, ..lb.items.slice(n, n + cut)),
+                stack(spacing: lb.gap, ..lb.items.slice(n + cut)))
+            }
+          }
+        }
+      }
+    }
+    res
   }
   // 3. sous la liste, en une rangée centrée (resserrée en largeur s'il le faut, jusqu'à 80 %)
   let below(sel, f, room) = {
@@ -1084,7 +1151,9 @@
     for n in range(flow.len(), 0, step: -1) {
       let sel = flow.slice(0, n)
       for f in shrink {
-        for lay in (in-cols, beside, below) {
+        // l'habillage passe avant « à côté » même avec une image réduite (à côté, elle rapetisse aussi)
+        let wrap-any(sel, f, room) = if f == shrink.first() { shrink.map(g => wrap(sel, g, room)).find(b => b != none) }
+        for lay in (in-cols, wrap-any, beside, below) {
           if found == none {
             let b = lay(sel, f, room)
             if b != none { found = (body: b, used: sel) }
