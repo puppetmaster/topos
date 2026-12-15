@@ -979,8 +979,21 @@ details.sect details.sect { border-top-style: dashed; }
   .crumb select { max-width: 11rem; }
   .pagewrap { padding-left: var(--s3); padding-right: var(--s3); }
   .tgrid, .sgrid { grid-template-columns: minmax(0, 1fr); }
-  .cards, .sitecards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+  /* sites : une carte par ligne (grande photo, nom entier) ; secteurs : deux par ligne, nom un peu plus petit */
+  .sitecards { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+  .cards:not(.sitecards) .card h3 { font-size: .95rem; }
   .mdsplit { grid-template-columns: minmax(0, 1fr) !important; }
+  /* réglages à curseur (Apparence) : le nom sur sa ligne, le curseur et sa valeur dessous */
+  .pdffield { grid-template-columns: minmax(0, 1fr) 4.5rem auto; row-gap: var(--s1); }
+  .pdffield > .lbl { grid-column: 1 / -1; }
+  .pdffield select { grid-column: 1 / -1; }
+}
+/* très petit écran : l'en-tête tient sur une ligne (boutons et espaces resserrés) */
+@media (max-width: 420px) {
+  .apphead { gap: 4px; }
+  .apphead .btn.ib, .apphead .placesbtn, .apphead .morebtn, .apphead .hg-view > .btn, .apphead .kebabbox > .btn.icon { min-width: 36px; width: 36px; padding: 0; }
+  .apphead .pubbtn { padding: 0 var(--s2); }
 }
 @media (max-width: 900px) { .toolgrp { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; } }
 /* icônes de l'en-tête (annuler, rétablir, historique, aperçu) */
