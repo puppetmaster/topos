@@ -96,7 +96,10 @@ func TestPDFRendersIllustrationPlaces(t *testing.T) {
 	ill := "illustrations:\n  - { file: ../images/p.jpg, route: \"1\", width: 30 }\n  - { file: ../images/p.jpg, place: after, size: s }\n  - { file: ../images/p.jpg, place: full }\n  - { file: ../images/p.jpg, place: page }\n  - { file: ../images/p.jpg, width: 90 }\nroutes:"
 	dir := writeSites(t, map[string]string{
 		"topo.yaml": "title: T\n", "sites/a/site.yaml": "name: A\npages:\n  - { title: Histoire, file: pages/h.md }\n",
-		"sites/a/pages/h.md": "Texte.\n\n![Légende](images/p.jpg)\n", "sites/a/images/p.jpg": "",
+		// habillage (meander, embarqué dans le thème) : image moyenne à gauche, petite à droite, texte autour
+		"sites/a/pages/h.md": "Texte.\n\n![Légende](images/p.jpg)\n\n![Gauche](images/p.jpg){moyenne gauche}\n\n" +
+			strings.Repeat("Un long paragraphe sur la falaise et ses voies. ", 40) + "\n\n![Droite](images/p.jpg){petite droite}\n\n" +
+			strings.Repeat("Encore du texte pour habiller la petite image. ", 30) + "\n", "sites/a/images/p.jpg": "",
 		"sites/a/sectors/01-x.yaml": "pdf_layout: split\n" + strings.Replace(pdfSectorFor("X", "Aigle"), "routes:", ill, 1),
 		"sites/a/sectors/02-y.yaml": "pdf_layout: compact\n" + strings.Replace(pdfSectorFor("Y", "Bison"), "routes:", ill, 1),
 		"sites/b/site.yaml":         "name: B\n", "sites/b/images/p.jpg": "", "sites/b/sectors/01-z.yaml": strings.Replace(pdfSectorFor("Z", "Chat"), "routes:", ill, 1),

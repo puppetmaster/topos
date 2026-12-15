@@ -71,7 +71,9 @@ Elle devient une page de la page web et un chapitre du PDF, juste avant les sect
 
 **Images dans une page.** Seule sur sa ligne : `![Le mur](images/mur.jpg)`. Un réglage facultatif suit :
 `{moyenne droite}`. La taille vaut `petite`, `moyenne` ou `grande`, et la position `gauche`, `centre` ou `droite`. Une
-image petite ou moyenne à gauche ou à droite a le texte qui suit à côté d'elle.
+image petite ou moyenne à gauche ou à droite est habillée par le texte qui suit, comme dans un journal : il coule le
+long de l'image, puis reprend toute la largeur dessous. Si l'image ne tient plus en bas de la colonne, elle passe en
+haut de la suivante.
 
 **Passages alignés.** `::: center` (ou `right`, `justify`, `left`) seul sur une ligne, le passage, puis `:::`.
 

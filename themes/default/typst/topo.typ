@@ -74,6 +74,8 @@
 
 // ---- briques -----------------------------------------------------------
 #let md(s) = eval(s, mode: "markup")
+// meander (vendor/, voir vendor/README.md) : texte qui habille les images des pages, comme dans un journal
+#import "vendor/meander/src/lib.typ" as meander
 
 // mark : repère de position (voir el-mark), posé au début du texte du titre.
 // Style (pdf.titles) : rule, filets de part et d'autre ; plain, texte seul ; band, bandeau d'accent.
@@ -1440,20 +1442,24 @@
           let next = bs.at(i + 1, default: (:))
           let parts = next.at("parts", default: ())
           if pos in ("left", "right") and frac < 1 and parts.len() > 0 {
-            // à côté du texte qui suit : autant de morceaux que la hauteur de l'image en porte (un au moins)
-            let tw = colw - w - 4mm * k
+            // habillage (meander) : le texte qui suit coule à côté de l'image, puis reprend toute la largeur
+            // dessous, comme dans un journal. Le cadre a la hauteur de l'image ; le texte qui n'y tient pas
+            // continue dans le flux habituel de la colonne.
             let fh = measure(block(width: w, fig)).height
-            let (n2, acc) = (0, 0pt)
-            for pt in parts {
-              if n2 > 0 and acc >= fh { break }
-              acc += measure(block(width: tw, styled(md(pt)))).height + 2mm * k
-              n2 += 1
-            }
-            skip = n2
-            let txt = md(parts.slice(0, n2).join("\n\n"))
-            block(width: 100%, above: 3mm * k, below: 3mm * k, grid(
-              columns: if pos == "left" { (w, 1fr) } else { (1fr, w) }, column-gutter: 4mm * k, align: top,
-              ..if pos == "left" { (fig, txt) } else { (txt, fig) }))
+            skip = parts.len()
+            // place pour l'image (et une ligne) avant de commencer : sinon, colonne ou page suivante
+            let need = fh + 6mm * k
+            block(width: 100%, height: need, breakable: false, above: 3mm * k, below: 0pt)
+            v(-need, weak: false)
+            block(width: 100%, above: 0pt, below: 0pt, meander.reflow({
+              import meander: *
+              opt.placement.spacing(below: par.spacing)
+              placed(if pos == "left" { top + left } else { top + right },
+                boundary: contour.margin(..if pos == "left" { (right: 4mm * k, bottom: 1.5mm * k) } else { (left: 4mm * k, bottom: 1.5mm * k) }),
+                fig)
+              container(height: fh + 1.5mm * k, margin: 0pt)
+              content(styled(md(parts.join("\n\n"))))
+            }))
           } else {
             block(breakable: false, width: 100%, above: 3mm * k, below: 4mm * k,
               align(if pos == "left" { left } else if pos == "right" { right } else { center }, box(width: w, fig)))
