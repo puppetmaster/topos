@@ -238,7 +238,8 @@ function renderFsBtn() {
   const on = !!S.fs;
   el.fsBtn.setAttribute('aria-pressed', String(on));
   el.fsBtn.title = on ? 'Quitter le plein écran (E)' : 'Plein écran (E) : la photo seule, avec ses outils';
-  el.fsBtn.replaceChildren(fsIco(on), h('span', { class: 'lb' }, on ? 'Quitter' : 'Plein écran'));
+  el.fsBtn.setAttribute('aria-label', on ? 'Quitter le plein écran' : 'Plein écran');
+  el.fsBtn.replaceChildren(fsIco(on));
 }
 
 function setFullscreen(on) {
