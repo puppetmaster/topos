@@ -89,9 +89,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Modifié
 - Éditeur : les illustrations d'un secteur se règlent avec **les mêmes mots que les images des pages**, au même endroit
   dans la section Illustrations et dans l'aperçu du PDF : **où** (avec les voies, page à part, hors du PDF), **taille**
-  (petite, moyenne, grande) et **côté**. Le curseur de largeur et le choix « après la voie N » disparaissent ; les
-  poignées de l'aperçu ajustent toujours finement la taille, et un ancien « après la voie N » est signalé, avec un
-  bouton pour le retirer.
+  (petite, moyenne, grande, et un curseur au pour cent près) et **côté**. Le choix « après la voie N » disparaît ; un
+  ancien « après la voie N » est signalé, avec un bouton pour le retirer.
 - Éditeur : fiche d'une voie plus claire. Une ligne d'en-tête (‹ Voies, voie précédente et suivante, ⋯) ; le
   numéro et le nom, modifiables, servent de titre ; statut, longueur et interdiction dans un repli « Plus », ouvert
   d'office si l'un est rempli. Sur écran tactile, le pavé de cotation ne s'ouvre qu'en touchant le champ, en cases
