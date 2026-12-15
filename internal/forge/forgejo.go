@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/puppetmaster/topos/internal/github"
 )
 
 // forgejo : Forgejo ou Gitea (même API, /api/v1), dont Codeberg.
@@ -188,6 +190,21 @@ func (f forgejo) ListRepos(ctx context.Context, token string) ([]Repo, error) {
 		}
 	}
 	return out, nil
+}
+
+func (f forgejo) Contents(ctx context.Context, token, owner, name, path string) ([]byte, []Entry, error) {
+	if !ValidRepoName(owner) || !ValidRepoName(name) {
+		return nil, nil, errors.New("nom de dépôt invalide")
+	}
+	p, err := github.ContentsPath(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	var raw json.RawMessage
+	if err := f.call(ctx, token, "GET", "/repos/"+owner+"/"+name+"/contents"+p, nil, &raw); err != nil {
+		return nil, nil, err
+	}
+	return github.DecodeContents(raw)
 }
 
 func (f forgejo) CreateRepo(ctx context.Context, token, org, name, desc string, private bool) (Repo, error) {

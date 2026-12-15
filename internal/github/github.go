@@ -447,3 +447,68 @@ func (c *Client) DeleteSecret(ctx context.Context, token, owner, name, secret st
 	}
 	return err
 }
+
+// Entry : une entrée d'un dossier de dépôt (Type : file, dir, symlink, submodule).
+type Entry struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
+// Contents lit, sur la branche par défaut, le fichier (contenu) ou le dossier (entrées) au
+// chemin path du dépôt ; path vide : la racine. ErrNotFound s'il n'existe pas (ou dépôt vide).
+func (c *Client) Contents(ctx context.Context, token, owner, name, path string) ([]byte, []Entry, error) {
+	if !ValidRepoName(owner) || !ValidRepoName(name) {
+		return nil, nil, errors.New("nom de dépôt invalide")
+	}
+	p, err := ContentsPath(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	var raw json.RawMessage
+	if err := c.call(ctx, token, "GET", "/repos/"+owner+"/"+name+"/contents"+p, nil, &raw); err != nil {
+		return nil, nil, err
+	}
+	return DecodeContents(raw)
+}
+
+// ContentsPath : chemin d'API (« /a/b », vide pour la racine) d'un chemin de dépôt ; refuse
+// « . », « .. » et les segments vides.
+func ContentsPath(path string) (string, error) {
+	if path == "" {
+		return "", nil
+	}
+	var b strings.Builder
+	for _, seg := range strings.Split(path, "/") {
+		if seg == "" || seg == "." || seg == ".." || strings.ContainsAny(seg, "\\\x00") {
+			return "", errors.New("chemin invalide : " + path)
+		}
+		b.WriteString("/" + url.PathEscape(seg))
+	}
+	return b.String(), nil
+}
+
+// DecodeContents : réponse de l'API « contents » (GitHub, Forgejo et Gitea ont la même
+// forme) : une liste pour un dossier, un objet (contenu en base64) pour un fichier.
+func DecodeContents(raw json.RawMessage) ([]byte, []Entry, error) {
+	s := bytes.TrimSpace(raw)
+	if len(s) > 0 && s[0] == '[' {
+		var es []Entry
+		if err := json.Unmarshal(s, &es); err != nil {
+			return nil, nil, err
+		}
+		return nil, es, nil
+	}
+	var f struct {
+		Type     string `json:"type"`
+		Encoding string `json:"encoding"`
+		Content  string `json:"content"`
+	}
+	if err := json.Unmarshal(s, &f); err != nil {
+		return nil, nil, err
+	}
+	if f.Type != "file" || f.Encoding != "base64" {
+		return nil, nil, errors.New("pas un fichier lisible")
+	}
+	b, err := base64.StdEncoding.DecodeString(strings.NewReplacer("\n", "", "\r", "").Replace(f.Content))
+	return b, nil, err
+}

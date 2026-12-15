@@ -99,8 +99,18 @@ existant… », à côté des données ou du site. La liste montre les dépôts 
 ## Ouvrir un topo depuis GitHub ou Codeberg
 
 Sur une nouvelle machine, ou pour travailler sur le topo d'un ami : **Ouvrir depuis GitHub ou Codeberg** (accueil, ou
-menu « Mes topos »). Choisissez le dépôt des données dans la liste de votre compte, ou collez son adresse ; topo en
-fait une copie dans votre dossier des topos et l'ouvre. Publier continue ensuite sur les mêmes dépôts.
+menu « Mes topos »). Un assistant connecte votre compte s'il ne l'est pas encore (le même que pour Publier), puis
+liste **vos topos** :
+
+- un topo publié, ce sont deux dépôts : celui des **données** (le topo lui-même) et celui du **site**. L'assistant
+  ne montre que les dépôts de données, chacun avec son site et son adresse en ligne ; une bibliothèque montre le
+  site de chacun de ses topos ;
+- **Copier et ouvrir** fait une copie du dépôt des données dans votre dossier des topos et l'ouvre ; Publier
+  continue ensuite sur les mêmes dépôts ;
+- un topo déjà copié sur l'appareil s'**ouvre** directement, sans nouvelle copie.
+
+Les autres dépôts du compte n'apparaissent pas. Pour un dépôt qui n'est pas à vous (le topo public d'un ami), « Copier
+un autre dépôt par son adresse » : collez l'adresse du dépôt des données.
 
 En ligne de commande :
 

@@ -568,6 +568,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST /api/github/login/cancel", jsonOnly(s.handleGitHubCancel))
 		mux.HandleFunc("POST /api/github/logout", jsonOnly(s.handleGitHubLogout))
 		mux.HandleFunc("GET /api/forge/repos", s.handleForgeRepos)
+		mux.HandleFunc("GET /api/forge/topos", s.handleForgeTopos)
 		mux.HandleFunc("GET /api/github/data", s.handleDataGet)
 		mux.HandleFunc("POST /api/github/data/connect", jsonOnly(s.handleDataConnect))
 		mux.HandleFunc("POST /api/github/data/sync", jsonOnly(s.handleDataSync))

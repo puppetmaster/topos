@@ -62,25 +62,32 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 2;
     private static final int LOG_LINES = 40;
 
-    private WebView web;
-    private SharedPreferences prefs;
-    private volatile Process server;
-    private String serverDir;
-    private final ArrayDeque<String> log = new ArrayDeque<>();
-    private ValueCallback<Uri[]> fileCallback;
-    private AlertDialog dialog;
-    private final Runnable pauseTimers = () -> web.pauseTimers();
+    // L'éditeur (processus libtopo.so) appartient au processus de l'application, pas à la fenêtre : Android peut
+    // détruire puis recréer l'activité (mémoire, retour depuis le navigateur après « Se connecter à GitHub ») sans
+    // que l'éditeur s'arrête ni perde une connexion en cours. TopoService (service au premier plan) garde le
+    // processus en vie tant que l'éditeur tourne.
+    private static volatile Process server;
+    private static volatile String serverDir;
+    private static volatile String readyURL; // adresse annoncée par TOPO_READY (avec le jeton)
+    private static final ArrayDeque<String> log = new ArrayDeque<>();
     // origines locales que la WebView peut charger (éditeur, pages web), annoncées par TOPO_ORIGINS : le cookie
     // du jeton vaut pour tout 127.0.0.1, quel que soit le port ; une page d'une autre application, sur un
     // autre port, ne doit jamais s'ouvrir ici ni recevoir ce cookie
-    private volatile String[] origins = new String[0];
-    private ConnectivityManager.NetworkCallback dnsCallback;
+    private static volatile String[] origins = new String[0];
+    private static volatile MainActivity current; // fenêtre affichée (null entre deux)
+
+    private WebView web;
+    private SharedPreferences prefs;
+    private ValueCallback<Uri[]> fileCallback;
+    private AlertDialog dialog;
+    private final Runnable pauseTimers = () -> web.pauseTimers();
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        CrashLog.install(this);
         prefs = getSharedPreferences("topo", MODE_PRIVATE);
-        watchDns();
+        current = this;
 
         FrameLayout root = new FrameLayout(this);
         web = new WebView(this);
@@ -144,7 +151,14 @@ public class MainActivity extends Activity {
         web.setDownloadListener((url, agent, disposition, mime, length) ->
                 new Thread(() -> download(url, disposition, mime), "topo-download").start());
         hideBars();
-        showMessage("Topo", "Démarrage…");
+        String crash = CrashLog.take(this);
+        if (crash != null) {
+            showCrash(crash);
+        } else if (server != null && readyURL != null) {
+            web.loadUrl(readyURL); // fenêtre recréée : l'éditeur tourne toujours
+        } else {
+            showMessage("Topo", "Démarrage…");
+        }
     }
 
     /** u est l'éditeur ou ses pages web (origines annoncées par TOPO_ORIGINS). */
@@ -201,6 +215,11 @@ public class MainActivity extends Activity {
         web.removeCallbacks(pauseTimers);
         web.resumeTimers();
         hideBars();
+        maybeStart();
+    }
+
+    /** Démarre l'éditeur s'il ne tourne pas et que rien n'attend une réponse (autorisation, dossier). */
+    private void maybeStart() {
         if (server != null || (dialog != null && dialog.isShowing())) return;
         if (!Environment.isExternalStorageManager()) {
             askAllFiles();
@@ -226,12 +245,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        stopServer();
-        if (dnsCallback != null) {
-            ConnectivityManager cm = getSystemService(ConnectivityManager.class);
-            if (cm != null) cm.unregisterNetworkCallback(dnsCallback);
-            dnsCallback = null;
-        }
+        // Quitter (Retour › Quitter) : l'éditeur s'arrête ; fenêtre détruite par Android : il continue
+        if (isFinishing()) stopServer(this);
+        if (current == this) current = null;
         super.onDestroy();
     }
 
@@ -277,7 +293,7 @@ public class MainActivity extends Activity {
             return;
         }
         prefs.edit().putString("dir", path).apply();
-        stopServer(); // onResume (qui suit) démarre l'éditeur sur le nouveau dossier
+        stopServer(this); // onResume (qui suit) démarre l'éditeur sur le nouveau dossier
     }
 
     // ----- dossier et autorisation -----
@@ -340,9 +356,11 @@ public class MainActivity extends Activity {
 
     private void startServer(final String dir) {
         serverDir = dir;
+        readyURL = null;
         synchronized (log) {
             log.clear();
         }
+        askNotifications();
         showMessage("Topo", "Ouverture de " + dir + "…");
         final String exe = getApplicationInfo().nativeLibraryDir + "/libtopo.so";
         final ProcessBuilder pb = new ProcessBuilder(exe, "serve", "--app", "--addr", "127.0.0.1:0", "--root", dir);
@@ -355,7 +373,8 @@ public class MainActivity extends Activity {
         File typst = new File(getApplicationInfo().nativeLibraryDir, "libtypst.so");
         if (typst.canExecute()) env.put("TOPO_TYPST", typst.getPath());
         // DNS : ni topo (Go sans cgo) ni git (statique) n'ont accès au résolveur d'Android
-        env.put("TOPO_DNS_FILE", dnsFile().getPath());
+        env.put("TOPO_DNS_FILE", dnsFile(this).getPath());
+        writeDns(this);
         setupGit(env, dir);
         final Process p;
         try {
@@ -366,6 +385,12 @@ public class MainActivity extends Activity {
             return;
         }
         server = p;
+        try {
+            startForegroundService(new Intent(this, TopoService.class)); // garde l'application en vie
+        } catch (Exception e) {
+            addLog("service : " + e);
+        }
+        final android.content.Context app = getApplicationContext();
         new Thread(() -> {
             boolean ready = false;
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
@@ -378,9 +403,11 @@ public class MainActivity extends Activity {
                     if (!ready && line.startsWith("TOPO_READY ")) {
                         ready = true;
                         final String url = line.substring("TOPO_READY ".length()).trim();
-                        runOnUiThread(() -> {
-                            web.clearHistory();
-                            web.loadUrl(url);
+                        readyURL = url;
+                        final MainActivity a = current;
+                        if (a != null) a.runOnUiThread(() -> {
+                            a.web.clearHistory();
+                            a.web.loadUrl(url);
                         });
                         continue;
                     }
@@ -389,7 +416,10 @@ public class MainActivity extends Activity {
                 int code = p.waitFor();
                 if (server == p) { // arrêt imprévu (pas demandé par stopServer)
                     server = null;
-                    runOnUiThread(() -> showFailure(code));
+                    readyURL = null;
+                    app.stopService(new Intent(app, TopoService.class));
+                    final MainActivity a = current;
+                    if (a != null) a.runOnUiThread(() -> a.showFailure(code));
                 }
             } catch (Exception e) {
                 addLog(e.toString());
@@ -397,9 +427,12 @@ public class MainActivity extends Activity {
         }, "topo-serve").start();
     }
 
-    private void stopServer() {
+    /** Arrête l'éditeur (SIGTERM : arrêt propre) et le service qui garde l'application en vie. */
+    static void stopServer(android.content.Context c) {
         final Process p = server;
         server = null;
+        readyURL = null;
+        c.getApplicationContext().stopService(new Intent(c.getApplicationContext(), TopoService.class));
         if (p == null) return;
         p.destroy(); // SIGTERM : arrêt propre
         new Thread(() -> {
@@ -411,7 +444,13 @@ public class MainActivity extends Activity {
         }, "topo-stop").start();
     }
 
-    private void addLog(String line) {
+    static String logText() {
+        synchronized (log) {
+            return String.join("\n", log);
+        }
+    }
+
+    static void addLog(String line) {
         synchronized (log) {
             log.addLast(line);
             while (log.size() > LOG_LINES) log.removeFirst();
@@ -420,35 +459,22 @@ public class MainActivity extends Activity {
 
     // ----- git et réseau -----
 
-    private File dnsFile() {
-        return new File(getFilesDir(), "dns-servers");
+    static File dnsFile(android.content.Context c) {
+        return new File(c.getFilesDir(), "dns-servers");
     }
 
-    /** Serveurs DNS du réseau actif, écrits pour topo (TOPO_DNS_FILE) et tenus à jour quand le réseau change. */
-    private void watchDns() {
-        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
-        if (cm == null) return;
-        Network n = cm.getActiveNetwork();
-        if (n != null) writeDns(cm.getLinkProperties(n));
-        dnsCallback = new ConnectivityManager.NetworkCallback() {
-            @Override
-            public void onLinkPropertiesChanged(Network network, LinkProperties lp) {
-                writeDns(lp);
-            }
-        };
-        try {
-            cm.registerDefaultNetworkCallback(dnsCallback);
-        } catch (Exception e) {
-            dnsCallback = null;
-            addLog("DNS : " + e);
-        }
+    /** Serveurs DNS du réseau actif, écrits pour topo (TOPO_DNS_FILE) ; TopoService les tient à jour. */
+    static void writeDns(android.content.Context c) {
+        ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
+        Network n = cm == null ? null : cm.getActiveNetwork();
+        if (n != null) writeDns(c, cm.getLinkProperties(n));
     }
 
-    private void writeDns(LinkProperties lp) {
+    static void writeDns(android.content.Context c, LinkProperties lp) {
         if (lp == null) return;
         StringBuilder b = new StringBuilder();
         for (InetAddress a : lp.getDnsServers()) b.append(a.getHostAddress()).append('\n');
-        File f = dnsFile(), tmp = new File(f.getPath() + ".tmp");
+        File f = dnsFile(c), tmp = new File(f.getPath() + ".tmp");
         try (OutputStream o = new FileOutputStream(tmp)) {
             o.write(b.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) {
@@ -541,6 +567,36 @@ public class MainActivity extends Activity {
             return out;
         }
         return null;
+    }
+
+    // Android 13 et plus : la notification du service (« Topo est ouvert ») demande l'accord ; sans lui, le
+    // service garde quand même l'application en vie
+    private void askNotifications() {
+        if (android.os.Build.VERSION.SDK_INT < 33 || prefs.getBoolean("askedNotif", false)) return;
+        prefs.edit().putBoolean("askedNotif", true).apply();
+        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
+        }
+    }
+
+    /** Plantage de la fois précédente : le texte, à copier pour le signaler ; puis démarrage normal. */
+    private void showCrash(String text) {
+        showMessage("Topo s'est arrêté la dernière fois", text);
+        dialog = new AlertDialog.Builder(this)
+                .setTitle("Topo s'est arrêté la dernière fois")
+                .setMessage("Le détail est affiché. Copiez-le pour le signaler, puis continuez.")
+                .setPositiveButton("Copier et continuer", (d, w) -> {
+                    android.content.ClipboardManager cb = getSystemService(android.content.ClipboardManager.class);
+                    if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("Topo", text));
+                    dialog = null;
+                    maybeStart();
+                })
+                .setNegativeButton("Continuer", (d, w) -> {
+                    dialog = null;
+                    maybeStart();
+                })
+                .setCancelable(false)
+                .show();
     }
 
     // ----- affichage -----

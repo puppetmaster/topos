@@ -179,23 +179,38 @@ const logo = () => sv('svg', { class: 'logo', viewBox: '0 0 32 32', width: 24, h
 // Titre de l'onglet : « Ultime atome · Arcenant · Topo ».
 const setTitle = (dirty, ...parts) => { document.title = (dirty ? '● ' : '') + parts.filter(Boolean).join(' · ') + ' · Topo'; };
 
-// Fil d'Ariane : items [{ label, href, level }] ; le dernier est la page courante (pas de lien). extra : contrôle à droite.
-function crumbBar(items, guard, extra) {
-  // topo autonome : « Topos » mènerait au topo lui-même (l'accueil s'y redirige) ; le fil commence au topo
-  if (WS && WS.standalone && items.length > 1 && items[0].href === '/edit') items = items.slice(1);
+// Fil d'Ariane de l'en-tête : items [{ label, href, level }] ; le dernier est la page courante (pas de lien). Il ne
+// répète pas ce que l'en-tête montre déjà : le dossier ouvert (« Mes topos »), la liste Topos ou Sites (boutons
+// Topos | Sites d'une bibliothèque), la section de la page (onglets). Topo autonome : le topo, déjà nommé par « Mes
+// topos », n'y figure qu'en icône, pour remonter depuis un site.
+function headCrumbs(items, tabs) {
+  const standalone = !!(WS && WS.standalone);
+  items = items.filter(it => it.level || it.node || !((it.href === '/edit' || it.href === '/edit/sites') || (!it.href && (it.label === 'Topos' || it.label === 'Sites'))));
+  if (tabs && items.length) {
+    const last = items[items.length - 1];
+    if (!last.level && !last.node && !last.href) items = items.slice(0, -1); // « Informations », « Pages »… : l'onglet actif
+  }
+  if (standalone) {
+    if (items.length && items[0].level === 'topo') items = items.slice(1);
+    const t = WS.topos && WS.topos[0];
+    if (items.length && t) items = [{ label: t.title || 'Topo', href: topoURL(t.slug), level: 'topo', compact: true }, ...items];
+  }
+  return items;
+}
+function crumbNav(items, guard) {
   const lis = items.map((it, i) => {
     const last = i === items.length - 1;
-    const inner = [it.level ? lvChip(it.level) : null, it.node || h('span', { class: 'cname' }, it.label)];
-    return h('li', { class: 'crumb' + (it.level ? ' lv-' + it.level : '') }, last || !it.href ? h('span', { 'aria-current': last ? 'page' : null }, ...inner)
-      : h('a', { href: it.href, onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, ...inner));
+    const inner = it.compact ? [lvIcon(it.level)] : [it.level ? h('span', { class: 'lvico-wrap', title: LEVELS[it.level].word }, lvIcon(it.level)) : null, it.node || h('span', { class: 'cname' }, it.label)];
+    return h('li', { class: 'crumb' + (it.level ? ' lv-' + it.level : '') + (it.compact ? ' compact' : '') }, last || !it.href ? h('span', { 'aria-current': last ? 'page' : null }, ...inner)
+      : h('a', { href: it.href, title: it.compact ? it.label : null, 'aria-label': it.compact ? it.label : null, onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, ...inner));
   });
-  return h('div', { class: 'crumbbar' }, h('nav', { class: 'crumbs', 'aria-label': 'Fil d\'Ariane' }, h('ol', null, ...lis)), extra || null);
+  return h('nav', { class: 'crumbs', 'aria-label': 'Fil d\'Ariane' }, h('ol', null, ...lis));
 }
-// Onglets d'une page : { items: [{ id, label, href }], active }.
-function tabBar(t, label, guard) {
-  return h('nav', { class: 'tabbar', 'aria-label': label || 'Sections de la page' }, t.items.map(it => h('a', {
+// Onglets d'une page : { items: [{ id, label, href }], active } ; extra : contrôle à droite (aperçu d'un site partagé).
+function tabBar(t, label, guard, extra) {
+  return h('div', { class: 'tabbar' }, h('nav', { class: 'tabnav', 'aria-label': label || 'Sections de la page' }, t.items.map(it => h('a', {
     class: 'ptab', href: it.href, 'aria-current': it.id === t.active ? 'page' : null,
-    onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, it.label)));
+    onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, it.label))), extra || null);
 }
 
 // ---------- composants communs : boutons, état, en-tête, menu, aide ----------
@@ -334,7 +349,7 @@ function previewMenu(o, web) {
   ].filter(Boolean);
   if (!items().length) return null;
   return h('span', { class: 'kebabbox' }, kebab('Aperçu', items, { text: [sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
-    sv('path', { d: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z' }), sv('circle', { cx: 8, cy: 8, r: 2 })), h('span', { class: 'lb' }, 'Aperçu'), ' ▾'], cls: 'btn ib previewbtn', title: 'Voir le résultat : aperçu PDF, page web, PDF complet' }));
+    sv('path', { d: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z' }), sv('circle', { cx: 8, cy: 8, r: 2 })), h('span', { class: 'lb' }, 'Aperçu'), h('span', { class: 'caret' }, ' ▾')], cls: 'btn ib previewbtn', title: 'Voir le résultat : aperçu PDF, page web, PDF complet' }));
 }
 // Groupe de l'en-tête : rien s'il est vide.
 function hgroup(cls, ...kids) {
@@ -346,29 +361,36 @@ function publishButton() {
   if (!CTX.topo) return null;
   const hosted = !!(WS && WS.hosted);
   if (!hosted) setTimeout(pubBadgeRefresh, 0); // pastille : modifications pas encore publiées
-  return ibtn('⇪', 'Publier', { c: 'c2 pubbtn', title: hosted ? 'Publier le site en ligne' : 'Publier le site et sauvegarder les données sur GitHub', onclick: () => publishDialog() });
+  return h('button', { class: 'btn primary pubbtn', type: 'button', title: hosted ? 'Publier le site en ligne' : 'Publier le site et sauvegarder les données', onclick: () => publishDialog() }, 'Publier');
 }
 // Erreur de construction de la page web, en clair : « topo invalide : erreur: 01-x.yaml: image introuvable: sites/a/images/p.jpg »
 // devient « Image introuvable dans le secteur 01-x : sites/a/images/p.jpg », avec un lien vers le secteur. Le texte brut
 // reste en infobulle.
 function buildMessage(raw) {
   let m = String(raw || '').replace(/^topo invalide\s*:\s*/i, '').replace(/^erreur\s*:\s*/i, '');
-  let link = null;
+  let link = null, short;
   const img = /^(?:([a-z0-9-]+)\/)?([^\s:/]+)\.yaml\s*:\s*image introuvable\s*:\s*(\S+)/i.exec(m);
   if (img) {
     const site = img[1] || (/sites\/([a-z0-9-]+)\//.exec(img[3]) || [])[1];
+    short = 'Image introuvable dans le secteur « ' + img[2] + ' »';
     m = 'Une image est introuvable dans le secteur « ' + img[2] + ' » : ' + img[3] + '. Ajoutez le fichier, ou changez la photo dans le secteur.';
     if (site) link = { label: 'Ouvrir le secteur', href: secURL(site, img[2]) };
   } else if (/introuvable/i.test(m)) {
+    short = 'Un fichier est introuvable';
     m = 'Un fichier est introuvable : ' + m;
   } else {
+    short = 'La page web ne peut pas être construite';
     m = 'La page web ne peut pas être construite : ' + m;
   }
-  return { text: m, link };
+  return { text: m, short, link };
 }
+// Une ligne : le problème en bref, le lien qui le règle, le détail à déplier.
 function buildBanner(raw) {
   const b = buildMessage(raw);
-  return h('div', { class: 'banner', title: String(raw) }, h('span', null, b.text), b.link ? [' ', h('a', { class: 'btn small', href: b.link.href }, b.link.label)] : null);
+  return h('details', { class: 'banner buildbanner', title: String(raw) },
+    h('summary', null, h('span', { class: 'bbico', 'aria-hidden': 'true' }, '⚠'), h('span', { class: 'bbtext' }, b.short),
+      b.link ? h('a', { class: 'bblink', href: b.link.href }, b.link.label + ' ›') : null, h('span', { class: 'bbmore' }, 'Détails')),
+    h('p', null, b.text));
 }
 // Menu « Mes topos » (GET /api/switch) : passer à un autre dossier (application, topo serve) ou à un
 // autre espace (service hébergé) sans quitter l'éditeur. La liste est relue à chaque ouverture du menu.
@@ -445,7 +467,9 @@ function placesButton(guard) {
     return [...out, ...(acts.length ? ['-', ...acts] : [])];
   };
   const name = (WS && WS.name) || 'Topos';
-  const btn = kebab('Mes topos', items, { cls: 'btn ib placesbtn', title: 'Mes topos : changer de dossier ou d\'espace', text: [h('span', { class: 'lb placesname' }, name), ' ▾'] });
+  const folder = sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
+    sv('path', { d: 'M1.8 4.2a1 1 0 0 1 1-1h3.4l1.4 1.6h5.6a1 1 0 0 1 1 1v6.9a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1z' }));
+  const btn = kebab('Mes topos', items, { cls: 'btn ib placesbtn', title: 'Mes topos : ' + name + ' (changer de dossier ou d\'espace)', text: [folder, h('span', { class: 'lb placesname' }, name), h('span', { class: 'caret' }, ' ▾')] });
   btn.addEventListener('pointerenter', () => loadPlaces(), { once: true });
   btn.addEventListener('focus', () => loadPlaces(), { once: true });
   return h('span', { class: 'kebabbox placesbox' }, btn);
@@ -453,46 +477,57 @@ function placesButton(guard) {
 // slugOf : nom de dossier tiré d'un titre (« Les Dentelles » : les-dentelles).
 const slugOf = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'topo';
 // Copie d'un dépôt (compte connecté : sa liste ; sinon une adresse), puis ouverture.
-async function cloneDialog(p, go) {
-  let repos = [];
-  try { repos = (await api('/api/forge/repos')).repos || []; } catch (e) { /* aucun compte : l'adresse seule */ }
-  const sel = h('select', { size: 7, class: 'publist', 'aria-label': 'Dépôts du compte' }, ...repos.map(r => h('option', { value: r.repo }, r.repo + (r.private ? ' (privé)' : ''))));
-  const url = h('input', { type: 'text', placeholder: 'ou l\'adresse : https://codeberg.org/compte/mon-topo-donnees.git', 'aria-label': 'Adresse du dépôt', autocomplete: 'off', spellcheck: false });
-  const parent = h('input', { type: 'text', value: p.parent || '', 'aria-label': 'Dossier où ranger la copie' });
+// « Ouvrir depuis GitHub ou Codeberg » : l'assistant partagé (openrepo.js) dans une fenêtre de l'éditeur.
+function cloneDialog(p, go) {
   const named = !!p.root; // dossier des topos : la copie s'y range, au nom du dépôt
-  let ctl;
-  const pick = () => url.value.trim() || sel.value;
-  sel.onchange = () => { url.value = ''; ctl.sync(); };
-  url.oninput = () => ctl.sync();
-  parent.oninput = () => ctl.sync();
-  const ok = await dialog({ title: 'Ouvrir depuis GitHub ou Codeberg', confirm: p.browse && !named ? 'Choisir le dossier…' : 'Copier et ouvrir', wide: true,
-    body: c => { ctl = c; return [
-      h('p', null, 'topo copie le dépôt des données d\'un topo ou d\'une bibliothèque, puis l\'ouvre. « Publier » continue sur les mêmes dépôts.'),
-      repos.length ? sel : h('p', { class: 'note' }, 'Aucun compte connecté (ou aucun dépôt) : donnez l\'adresse du dépôt ; git doit y avoir accès sur cette machine.'),
-      url,
-      named ? h('p', { class: 'note' }, 'La copie sera rangée dans ' + p.root + '.') : p.browse ? null : h('label', { class: 'dlgfield' }, 'Ranger la copie dans (un dossier au nom du dépôt y sera créé)', parent)]; },
-    valid: () => !!pick() && (p.browse || named || !!parent.value.trim()) });
-  if (ok) go('clone', { repo: pick(), parent: p.browse || named ? '' : parent.value.trim() }, 'Copie de ' + pick() + '…');
+  const prev = document.activeElement;
+  let w = null;
+  const close = () => { w.destroy(); document.removeEventListener('keydown', onkey, true); box.remove(); if (prev && prev.focus) prev.focus(); };
+  const onkey = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } };
+  w = topoOpenRepo({
+    base: '/api', cls: { btn: 'btn', primary: 'btn primary', note: 'note', err: 'puberr', link: 'linkbtn' },
+    parent: { need: !named && !p.browse, value: p.parent || '' },
+    rootNote: named ? 'La copie sera rangée dans ' + p.root + '.' : '',
+    onClone: (repo, parent) => { close(); go('clone', { repo, parent: p.browse || named ? '' : parent }, 'Copie de ' + repo + '…'); },
+    onOpenLocal: path => { close(); go('open', { path }, 'Ouverture…'); },
+  });
+  const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) close(); } },
+    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ouvrir depuis GitHub ou Codeberg' },
+      h('h2', null, 'Ouvrir depuis GitHub ou Codeberg'), w.el,
+      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, 'Fermer'))));
+  document.addEventListener('keydown', onkey, true);
+  document.body.append(box);
 }
+// En-tête : une seule barre. Le dossier ouvert (« Mes topos »), Topos | Sites (bibliothèque seulement), le fil
+// d'Ariane, puis l'état d'enregistrement, Aperçu, Publier et le menu ⋯ (historique, aide). Les onglets de la page
+// suivent, sur leur propre ligne.
 function appHeader(o) {
   helpSector = !!o.sector;
   const web = o.web === undefined ? (CTX.topo ? '/' : null) : o.web;
+  const crumbs = o.crumbs ? headCrumbs(o.crumbs, o.tabs) : [];
   return h('div', { class: 'appbar' }, h('header', { class: 'apphead' },
-    h('a', { class: 'brand', href: '/edit', title: 'Topo : accueil (tous les topos)', 'aria-label': 'Topo : accueil', onclick: o.guard ? ev => { if (!o.guard('/edit')) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, 'Topo')),
+    h('a', { class: 'brand', href: '/edit', title: 'Topo : accueil', 'aria-label': 'Topo : accueil', onclick: o.guard ? ev => { if (!o.guard('/edit')) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, 'Topo')),
     placesButton(o.guard),
-    navBar(o.active, o.guard),
-    o.controls && o.controls.length ? h('div', { class: 'headctl' }, ...o.controls) : null,
-    h('span', { class: 'sp' }),
+    WS && !WS.standalone ? navBar(o.active, o.guard) : null,
+    crumbs.length ? crumbNav(crumbs, o.guard) : h('span', { class: 'sp' }),
     presenceBadge(),
-    // groupes séparés par un filet : édition (état, annuler, rétablir) · historique · résultat (aperçu PDF, menu
-    // Aperçu) · publier · aide
     hgroup('hg-edit', o.status, o.undo, o.redo),
-    hgroup('hg-hist', histButton()),
     hgroup('hg-view hseg', o.pv || null, previewMenu(o, web)), // pv : bouton à bascule de l'aperçu PDF (PV.attach)
-    hgroup('hg-pub', publishButton()),
-    h('button', { class: 'btn icon helpbtn', title: 'Aide et raccourcis (?)', 'aria-label': 'Aide et raccourcis', onclick: () => toggleHelp() }, '?')),
-    o.crumbs ? crumbBar(o.crumbs, o.guard, o.crumbExtra) : null,
-    o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard) : null);
+    publishButton(),
+    moreMenu()),
+    o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard, o.crumbExtra) : (o.crumbExtra ? h('div', { class: 'tabbar' }, h('span', { class: 'sp' }), o.crumbExtra) : null));
+}
+// Menu ⋯ de l'en-tête : historique des versions (ou, service hébergé, membres et espaces) et aide.
+function moreMenu() {
+  const hosted = WS && WS.hosted;
+  if (!hosted) histStart();
+  const items = () => [
+    hosted ? null : { label: 'Historique', note: histNote(), onclick: () => histDialog() },
+    hosted && hosted.members ? { label: 'Membres', onclick: () => { location.href = hosted.members; } } : null,
+    hosted && hosted.home ? { label: 'Mes espaces', onclick: () => { location.href = hosted.home; } } : null,
+    { label: 'Aide et raccourcis', note: 'touche ?', onclick: () => toggleHelp() },
+  ].filter(Boolean);
+  return kebab('Historique et aide', items, { cls: 'btn icon morebtn', title: 'Historique, aide et raccourcis' });
 }
 
 // Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title, note (explication visible sous le libellé),
