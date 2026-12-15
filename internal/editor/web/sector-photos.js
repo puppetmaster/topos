@@ -82,16 +82,12 @@ function renderIllPanel() {
       oninput: ev => field(() => { il.caption = ev.target.value; }) }),
     h('input', { type: 'text', class: 'f-ill-credit', placeholder: 'Crédit', maxlength: 200, 'aria-label': 'Crédit de l\'illustration ' + (i + 1), value: il.credit,
       oninput: ev => field(() => { il.credit = ev.target.value; }) }),
-    // PDF : où elle est (place, voie, largeur : voir model.IllustrationPlaces), en clair ; elle se place à la souris dans
-    // l'aperçu (« Mise en page PDF », l'illustration y est choisie). Déplacée faute de place : dit ici aussi.
+    // PDF : où, taille, côté (illControls, les mêmes dans l'aperçu « Mise en page PDF ») ; le résultat se voit dans
+    // l'aperçu, ouvert avec l'illustration choisie. Déplacée faute de place : dit ici aussi.
     h('div', { class: 'illpdf' },
-      h('span', { class: 'f-ill-where' }, 'PDF : ' + pdfbWhere(il)),
-      h('button', { type: 'button', class: 'btn sm f-ill-place', title: 'Ouvrir l\'aperçu du PDF avec cette illustration choisie : glissez-la, réglez sa largeur',
-        'aria-label': 'Placer l\'illustration ' + (i + 1) + ' dans l\'aperçu du PDF', onclick: () => pdfBlocksDialog(i) }, 'Placer dans l\'aperçu'),
-      // côté (model.IllustrationSides) : là où elle se pose quand les voies l'habillent ou la longent
-      (il.place || 'auto') === 'auto' ? h('div', { class: 'seg illside', role: 'group', 'aria-label': 'Côté de l\'illustration ' + (i + 1) + ' à côté des voies' },
-        [['left', 'À gauche'], ['right', 'À droite']].map(([v, l]) => h('button', { type: 'button', class: 'btn sm', 'aria-pressed': String((il.side || 'right') === v),
-          title: 'Illustration ' + l.toLowerCase() + ' des voies, qui l\'habillent', onclick: () => { if ((il.side || 'right') !== v) { pushHistory(); il.side = v; renderIllPanel(); updateStatus(); } } }, l))) : null),
+      ...illControls(il, i + 1, mut => { pushHistory(); mut(); renderIllPanel(); updateStatus(); }),
+      h('button', { type: 'button', class: 'btn sm f-ill-place', title: 'Ouvrir l\'aperçu du PDF avec cette illustration choisie',
+        'aria-label': 'Voir l\'illustration ' + (i + 1) + ' dans l\'aperçu du PDF', onclick: () => pdfBlocksDialog(i) }, 'Voir dans l\'aperçu')),
     illMovedNote(i)));
   // l'arrondi des coins vaut pour tout le topo : il se règle dans Apparence (thème)
   const look = h('p', { class: 'note f-ill-look' }, 'Coins arrondis des illustrations : pour tout le topo, dans ',

@@ -6,10 +6,12 @@
    (x, y, w, h en mm sur page_w_mm × page_h_mm).
 
    Seules les illustrations et les sauts de page se règlent ici (les photos, le titre et la liste ne bougent pas).
-   Une illustration n'a que deux réglages, le gabarit choisit la disposition qui tient (voir topo.typ) :
-   - où : avec la liste (après une voie, ou sans voie), page à part, hors du PDF. Glisser l'illustration sur le
-     bas d'une voie, sur la liste ou sur une zone du bandeau ; la barre du haut fait de même ;
-   - largeur voulue (% de la largeur utile) : poignées de coin, curseur de la barre, ou flèches ← → (5 %).
+   Une illustration a trois réglages, les mêmes mots que les images des pages (illControls, aussi dans le panneau
+   Illustrations) ; le gabarit choisit la disposition qui tient (voir topo.typ) :
+   - où : avec les voies, page à part, hors du PDF. Glisser l'illustration sur la liste ou sur une zone du bandeau ;
+   - taille : petite, moyenne (une colonne, le défaut), grande (habillée par les voies) ; réglage fin : poignées
+     de coin ou flèches ← → (5 %), dit « personnalisée » ;
+   - côté : à gauche ou à droite des voies.
    - « couper ici » entre deux voies : saut de page (page_breaks).
    Chaque action passe par l'état du formulaire (S.illustrations, S.pageBreaks, historique, enregistrement
    automatique et contrôle de conflit existants), puis l'aperçu est rechargé ; pendant un glisser, seul un cadre
@@ -20,8 +22,40 @@
 
 const PDFB_KINDS = { title: 'Titre', desc: 'Description', photo: 'Photo', list: 'Liste des voies', illustration: 'Illustration', route: 'Voie' };
 const PDFB_LEGEND = ['title', 'desc', 'photo', 'list', 'illustration'];
-const PDFB_ZONES = [['auto', 'Avec la liste'], ['page', 'Page à part'], ['none', 'Hors du PDF']];
-const PDFB_PLACE_TXT = { auto: 'avec la liste', page: 'page à part', none: 'hors du PDF' };
+const PDFB_ZONES = [['auto', 'Avec les voies'], ['page', 'Page à part'], ['none', 'Hors du PDF']];
+const PDFB_PLACE_TXT = { auto: 'avec les voies', page: 'page à part', none: 'hors du PDF' };
+
+// ----- réglages d'une illustration : mêmes mots que les images des pages (taille, côté), et où -----
+// Tailles : largeur voulue en % de la page (0 : une colonne de la liste) ; une autre largeur est « personnalisée ».
+// Grande dépasse une colonne : les voies l'habillent (topo.typ, wrap).
+const ILL_SIZES = [['small', 'Petite', 25], ['medium', 'Moyenne', 0], ['large', 'Grande', 60]];
+const ILL_SIDES = [['left', 'À gauche'], ['right', 'À droite']];
+const illSize = il => { const w = il.width || 0; if (illIsCol(w)) return 'medium'; const s = ILL_SIZES.find(x => x[2] === w); return s ? s[0] : ''; };
+const illSizeTxt = il => { const s = ILL_SIZES.find(x => x[0] === illSize(il)); return s ? String(s[1]).toLowerCase() : 'personnalisée (' + il.width + ' %)'; };
+function illSeg(cls, label, opts, cur, on) {
+  return h('div', { class: 'seg illseg ' + cls, role: 'group', 'aria-label': label },
+    opts.map(([v, l]) => h('button', { type: 'button', class: 'btn sm', 'data-v': v, 'aria-pressed': String(cur === v), onclick: () => { if (cur !== v) on(v); } }, l)));
+}
+/** Les trois réglages de l'illustration il (rang n, à partir de 1) ; set(mut) applique mut (historique et enregistrement : l'appelant). */
+function illControls(il, n, set) {
+  const auto = (il.place || 'auto') === 'auto';
+  const row = (lab, ...kids) => h('div', { class: 'illrow' }, h('span', { class: 'illlab' }, lab), ...kids);
+  const out = [row('Où', illSeg('f-ill-where', 'Où, dans le PDF, l\'illustration ' + n, PDFB_ZONES, il.place || 'auto',
+    v => set(() => { il.place = v; if (v !== 'auto') il.route = ''; })))];
+  if (!auto) return out;
+  const size = illSize(il);
+  out.push(row('Taille', illSeg('f-ill-size', 'Taille de l\'illustration ' + n, ILL_SIZES.map(([v, l]) => [v, l]), size,
+    v => set(() => { il.width = ILL_SIZES.find(x => x[0] === v)[2]; })),
+  size ? null : h('span', { class: 'note f-ill-custom' }, 'personnalisée : ' + il.width + ' %')));
+  out.push(row('Côté', illSeg('f-ill-side', 'Côté de l\'illustration ' + n + ' par rapport aux voies', ILL_SIDES, il.side === 'left' ? 'left' : 'right',
+    v => set(() => { il.side = v; }))));
+  // ancien réglage « après la voie N » (YAML route) : gardé, mais suivi seulement dans une colonne de la liste
+  if (il.route) {
+    out.push(h('p', { class: 'note f-ill-route' }, 'Placée après la voie ' + il.route + ' (ancien réglage) : suivi seulement si l\'image tient dans une colonne. ',
+      h('button', { type: 'button', class: 'btn sm f-ill-unroute', onclick: () => set(() => { il.route = ''; }) }, 'Retirer')));
+  }
+  return out;
+}
 const pdfbW = v => clampNum(Math.round(v), ILL_W_MIN, ILL_W_MAX, ILL_W_COL);
 
 const PDFB_GOT_TXT = { page: 'en page d\'illustrations' };
@@ -29,7 +63,7 @@ const PDFB_GOT_TXT = { page: 'en page d\'illustrations' };
 const pdfbWantTxt = (want, il) => (want === 'route' ? 'après la voie ' + il.route : 'avec la liste');
 
 /** Une illustration : texte de son emplacement actuel. */
-const pdfbWhere = il => (il.place === 'auto' && il.route ? 'après la voie ' + il.route : PDFB_PLACE_TXT[il.place || 'auto'] || il.place) + (il.place === 'auto' ? ' · largeur ' + illWidthTxt(il) : '');
+const pdfbWhere = il => (PDFB_PLACE_TXT[il.place || 'auto'] || il.place) + ((il.place || 'auto') === 'auto' ? ' · ' + illSizeTxt(il) + ' · ' + (il.side === 'left' ? 'à gauche' : 'à droite') : '');
 
 // ----- aperçu du PDF dans le groupe PDF de l'onglet Secteur -----
 // Les pages du secteur enregistré (même rendu que la fenêtre, mis en cache par le serveur) en petites images, dans un
@@ -117,8 +151,8 @@ async function pdfBlocksDialog(sel) {
   const top = h('div', { class: 'pbtop' }, bar, dock);
   const help = h('details', { class: 'pbhelp' }, h('summary', null, 'Comment faire'),
     h('ul', null,
-      h('li', null, 'Cliquez une illustration pour la choisir, puis glissez-la : sur le bas d\'une voie (elle se place après), sur la liste, ou sur « Page à part » / « Hors du PDF » en haut.'),
-      h('li', null, 'Poignées de coin, curseur de la barre ou flèches ← → : largeur voulue. Le PDF place l\'illustration là où elle tient : dans la liste, à côté, ou dessous ; réduisez-la pour la rapprocher de la liste.'),
+      h('li', null, 'Cliquez une illustration pour la choisir : la barre du haut règle où elle va, sa taille et son côté. Glissez-la sur la liste, ou sur « Page à part » / « Hors du PDF » en haut.'),
+      h('li', null, 'Petite ou moyenne, elle se pose dans une colonne de la liste ; grande, les voies l\'habillent. Le PDF la place là où elle tient ; réduisez-la pour la rapprocher de la liste. Réglage fin : poignées de coin ou flèches ← →.'),
       h('li', null, 'Survolez le début d\'une voie : « couper ici » force un saut de page avant elle.'),
       h('li', null, 'Sans souris : Tab choisit une illustration ; les boutons et listes de la barre font les mêmes réglages.'),
       h('li', null, 'Les photos, le titre et la liste ne se déplacent pas : ils ne servent que de repères.')));
@@ -156,7 +190,6 @@ async function pdfBlocksDialog(sel) {
   // ----- données et accès -----
   const ills = () => S.illustrations;
   const illEl = i => (M.d ? M.d.elements.find(e => e.kind === 'illustration' && e.id === String(i)) : null);
-  const routeEls = () => (M.d ? M.d.elements.filter(e => e.kind === 'route') : []);
   const routeNums = () => S.routes.map(r => r.num);
   const breaks = () => pageBreakList(S.pageBreaks);
   const pageBox = k => pagesBox.children[k - 1] && pagesBox.children[k - 1].querySelector('.pbpage');
@@ -184,8 +217,8 @@ async function pdfBlocksDialog(sel) {
     await load();
   }
 
-  function setPlace(i, place, route) {
-    return commit(() => { const il = ills()[i]; il.place = place; il.route = place === 'auto' ? route || '' : ''; });
+  function setPlace(i, place) {
+    return commit(() => { const il = ills()[i]; il.place = place; if (place !== 'auto') il.route = ''; });
   }
   // v : % de la page, ou 0 : la largeur de la colonne
   function setWidth(i, v, group) {
@@ -333,21 +366,10 @@ async function pdfBlocksDialog(sel) {
       bar.replaceChildren(h('span', { class: 'note' }, 'Choisissez une illustration (clic ou Tab) pour la placer.'), cutSel, ...(cuts ? [cuts] : []), undoRedo, status);
       return;
     }
-    const auto = il.place === 'auto';
-    const whereSel = h('select', { 'aria-label': 'Emplacement de l\'illustration', class: 'f-pb-where-sel', onchange: ev => { const v = ev.target.value; if (v.startsWith('r:')) setPlace(i, 'auto', v.slice(2)); else setPlace(i, v); } },
-      h('option', { value: 'auto', selected: auto && !il.route }, 'Avec la liste'),
-      ...S.routes.map(r => h('option', { value: 'r:' + r.num, selected: auto && il.route === r.num }, 'Après la voie ' + r.num + (r.name ? ' – ' + r.name : ''))),
-      h('option', { value: 'page', selected: il.place === 'page' }, 'Page à part'),
-      h('option', { value: 'none', selected: il.place === 'none' }, 'Hors du PDF'));
-    const wOut = h('output', { class: 'f-pb-wv' }, illIsCol(il.width) ? 'colonne' : il.width + ' %');
-    const width = auto ? h('label', { class: 'pbwidth' }, 'Largeur ',
-      h('input', { type: 'range', class: 'f-pb-width', min: ILL_W_MIN, max: ILL_W_MAX, step: 1, value: illWidthPct(il), 'aria-label': 'Largeur voulue, en % de la page',
-        oninput: ev => { wOut.textContent = illIsCol(+ev.target.value) ? 'colonne' : ev.target.value + ' %'; }, onchange: ev => { M.focusSel = false; setWidth(i, +ev.target.value); } }), wOut) : null;
-    // largeur exacte d'une colonne de la liste (le défaut)
-    const colBtn = auto ? h('button', { class: 'btn sm f-pb-col' + (!il.width ? ' on' : ''), type: 'button', 'aria-pressed': !il.width ? 'true' : 'false',
-      title: 'Largeur d\'une colonne de la liste (le défaut)', onclick: () => setWidth(i, 0) }, 'Colonne') : null;
+    // mêmes réglages que le panneau Illustrations
+    const ctl = h('div', { class: 'pbctl' }, ...illControls(il, i + 1, mut => { M.focusSel = true; return commit(mut); }));
     bar.replaceChildren(
-      h('strong', { class: 'pbsel' }, 'Illustration ' + (i + 1)), whereSel, ...(width ? [width, colBtn] : []),
+      h('strong', { class: 'pbsel' }, 'Illustration ' + (i + 1)), ctl,
       cutSel, ...(cuts ? [cuts] : []), undoRedo, status);
   }
 
@@ -394,15 +416,11 @@ async function pdfBlocksDialog(sel) {
     // point saisi, en mm, relatif à l'angle du cadre (centre pour une illustration hors page)
     const pb = drag.e && pageBox(drag.e.page);
     if (pb) { const [mx, my] = mmOf({ clientX: drag.x0, clientY: drag.y0 }, pb); drag.gx = mx - drag.e.x; drag.gy = my - drag.e.y; } else { drag.gx = drag.w / 2; drag.gy = drag.h / 2; }
-    // zones d'accroche : une barre au bas de chaque voie, la liste, le bandeau ; visibles pendant tout le glisser
+    // zones d'accroche : la liste, le bandeau ; visibles pendant tout le glisser
     const d = M.d;
-    for (const r of routeEls()) {
-      const pb2 = pageBox(r.page);
-      if (pb2) pb2.append(h('div', { class: 'pbzone routezone', 'data-after': r.id, style: { left: pct(r.x, d.page_w_mm), top: pct(r.y + r.h, d.page_h_mm), width: pct(r.w, d.page_w_mm) } }, h('span', null, 'après la voie ' + r.id)));
-    }
     for (const l of d.elements.filter(x => x.kind === 'list')) {
       const pb2 = pageBox(l.page);
-      if (pb2) pb2.append(h('div', { class: 'pbzone listzone', 'data-page': l.page, style: frameStyle(l, d) }, h('span', null, 'avec la liste')));
+      if (pb2) pb2.append(h('div', { class: 'pbzone listzone', 'data-page': l.page, style: frameStyle(l, d) }, h('span', null, 'avec les voies')));
     }
     top.classList.add('dragging'); pagesBox.classList.add('dragging'); box.classList.add('pbdragging');
     // défilement automatique près des bords de la fenêtre (cible sur une autre page)
@@ -422,37 +440,23 @@ async function pdfBlocksDialog(sel) {
     g.last = { clientX: ev.clientX, clientY: ev.clientY, altKey: ev.altKey, shiftKey: ev.shiftKey, pointerId: ev.pointerId, preventDefault() {} };
     const d = M.d;
     g.target = null;
-    for (const z of pagesBox.querySelectorAll('.routezone, .listzone')) z.classList.remove('on');
+    for (const z of pagesBox.querySelectorAll('.listzone')) z.classList.remove('on');
     for (const z of dock.children) z.classList.remove('on');
     const ghost = g.ghost, tag = ghost.firstChild;
     // zone du bandeau sous le pointeur ?
     for (const z of dock.children) {
-      if (inRect(ev, z.getBoundingClientRect())) { z.classList.add('on'); g.target = { place: z.dataset.zone, route: '' }; ghost.remove(); return; }
+      if (inRect(ev, z.getBoundingClientRect())) { z.classList.add('on'); g.target = { place: z.dataset.zone }; ghost.remove(); return; }
     }
     const pb = [...pagesBox.querySelectorAll('.pbpage')].find(p => inRect(ev, p.getBoundingClientRect()));
     if (!pb) { ghost.remove(); return; }
     const pageNo = +pb.dataset.page, [mx, my] = mmOf(ev, pb);
-    // 1. bas d'une voie (à 5 mm près, dans sa colonne) ; 2. à défaut, la liste
-    let best = null;
-    for (const r of routeEls()) {
-      if (r.page !== pageNo || mx < r.x - 3 || mx > r.x + r.w + 3) continue;
-      const dist = Math.abs(my - (r.y + r.h));
-      if (dist <= 5 && (!best || dist < best.dist)) best = { r, dist };
-    }
-    if (best) {
-      const r = best.r;
-      g.target = { place: 'auto', route: r.id };
-      for (const z of pb.querySelectorAll('.routezone')) if (z.dataset.after === r.id) z.classList.add('on');
-      place(pb, r.x + (r.w - g.w) / 2, r.y + r.h - g.h / 2, 'snap');
-      tag.textContent = 'après la voie ' + r.id;
-      return;
-    }
     const l = d.elements.find(x => x.kind === 'list' && x.page === pageNo && mx >= x.x && mx <= x.x + x.w && my >= x.y && my <= x.y + x.h);
     if (l) {
-      g.target = { place: 'auto', route: '' };
+      g.target = { place: 'auto' };
       for (const z of pb.querySelectorAll('.listzone')) z.classList.add('on');
-      place(pb, l.x + l.w - g.w, l.y, 'snap');
-      tag.textContent = 'avec la liste';
+      const left = ills()[g.i].side === 'left';
+      place(pb, left ? l.x : l.x + l.w - g.w, l.y, 'snap');
+      tag.textContent = 'avec les voies';
       return;
     }
     place(pb, mx - g.gx, my - g.gy, 'free');
@@ -476,7 +480,7 @@ async function pdfBlocksDialog(sel) {
     if (g && g.timer) clearInterval(g.timer);
     if (g && g.ghost) g.ghost.remove();
     box.classList.remove('pbdragging');
-    for (const z of pagesBox.querySelectorAll('.routezone, .listzone')) z.remove();
+    for (const z of pagesBox.querySelectorAll('.listzone')) z.remove();
     for (const z of dock.children) z.classList.remove('on');
     top.classList.remove('dragging'); pagesBox.classList.remove('dragging');
     for (const f of pagesBox.querySelectorAll('.lifted')) f.classList.remove('lifted');
@@ -491,7 +495,7 @@ async function pdfBlocksDialog(sel) {
     if (!g.started || !t) return;
     M.focusSel = true;
     const il = ills()[g.i];
-    if (t.place !== il.place || (t.route || '') !== (il.route || '')) setPlace(g.i, t.place, t.route);
+    if (t.place !== il.place) setPlace(g.i, t.place);
   }
 
   // ----- largeur par une poignée de coin : le cadre suit, la largeur voulue change au lâcher -----

@@ -143,7 +143,6 @@ const clampNum = (v, lo, hi, def) => { const x = parseFloat(v); return Number.is
 const ILL_W_MIN = 10, ILL_W_MAX = 100, ILL_W_DEF = 0, ILL_W_COL = 49;
 const illIsCol = w => !w || (w > ILL_W_COL * 0.85 && w < ILL_W_COL * 1.12);
 const illWidthPct = il => il.width || ILL_W_COL;
-const illWidthTxt = il => (illIsCol(il.width) ? 'de la colonne' : il.width + ' %');
 // « 3, 7 » -> ["3", "7"] (doublons et vides écartés ; le serveur vérifie les numéros)
 const pageBreakList = t => [...new Set(String(t || '').split(/[\s,;]+/).filter(Boolean))];
 
