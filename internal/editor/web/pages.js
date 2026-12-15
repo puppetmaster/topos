@@ -88,7 +88,7 @@ function docEditor(o) {
   // Image (pages des sites) : bloc non éditable, avec sa barre (taille, position, monter, descendre, légende, retirer)
   // et déplaçable à la souris (glisser-déposer entre deux blocs). Taille et position : comme sur le site (fig-*).
   const SIZES = [['small', 'Petite', 'Un tiers de la largeur'], ['medium', 'Moyenne', 'La moitié de la largeur'], ['large', 'Grande', 'Toute la largeur']];
-  const POSES = [['left', '⇤', 'À gauche (petite ou moyenne : le texte qui suit à côté)'], ['center', '↔', 'Centrée'], ['right', '⇥', 'À droite (petite ou moyenne : le texte qui suit à côté)']];
+  const POSES = [['left', '⇤', 'À gauche (petite ou moyenne : le texte qui suit l\'habille)'], ['center', '↔', 'Centrée'], ['right', '⇥', 'À droite (petite ou moyenne : le texte qui suit l\'habille)']];
   function figClass(fig) {
     fig.className = 'docimg' + (fig.dataset.size ? ' fig-' + fig.dataset.size : '') + (fig.dataset.pos ? ' fig-' + fig.dataset.pos : '');
     for (const b of fig.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String(fig.dataset[k] === v)); }
