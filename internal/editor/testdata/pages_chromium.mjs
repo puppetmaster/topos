@@ -492,14 +492,19 @@ try {
   const withImg = fs.readFileSync(pageFile, 'utf8');
   ok('image envoyée depuis l\'éditeur : dans le dossier du site, montrée, citée en images/…', fs.existsSync(path.join(TOPO_DIR, 'sites/demo/images/photo-du-mur.jpg')) &&
     await P.ev(`!!document.querySelector('.docvis .docimg img[src]')`) && withImg.includes('![Légende de la photo](images/photo-du-mur.jpg)'), withImg.slice(-120) + ' | ' + await P.ev(`document.querySelector('.modal .note.warn')?.textContent || ''`));
-  // barre de l'image : taille, position, monter ; le réglage s'écrit {moyenne droite}
-  const figBtn = label => P.ev(`(()=>{const f=[...document.querySelectorAll('.docvis .docimg')].pop(); const b=[...f.querySelectorAll('.docimg-tools button')].find(b=>b.getAttribute('aria-label').startsWith(${JSON.stringify(label)})); b.click();})()`);
+  // image choisie : sa barre remplace celle du texte (taille, position, légende, monter) ; le réglage s'écrit {moyenne droite}
+  await P.ev(`[...document.querySelectorAll('.docvis .docimg')].pop().focus()`); await sleep(150);
+  ok('image choisie : sa barre à la place de celle du texte', await P.ev(`!document.querySelector('.docimgbar').hidden && document.querySelector('.doctools-vis').hidden && [...document.querySelectorAll('.docvis .docimg')].pop().classList.contains('sel')`));
+  const figBtn = label => P.ev(`(()=>{const b=[...document.querySelectorAll('.docimgbar button')].find(b=>b.getAttribute('aria-label').startsWith(${JSON.stringify(label)})); b.click();})()`);
   await figBtn('La moitié'); await figBtn('À droite'); await figBtn('Monter');
+  await P.ev(`(()=>{const i=document.querySelector('.docimgcap'); i.value='Le mur au printemps'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await sleep(2200);
   const figMd = fs.readFileSync(pageFile, 'utf8');
-  ok('image : moyenne, à droite, montée d\'un bloc ; écrite {moyenne droite}', figMd.includes('![Légende de la photo](images/photo-du-mur.jpg){moyenne droite}') &&
+  ok('image : moyenne, à droite, montée d\'un bloc, légende ; écrite {moyenne droite}', figMd.includes('![Le mur au printemps](images/photo-du-mur.jpg){moyenne droite}') &&
     figMd.indexOf('{moyenne droite}') < figMd.indexOf('Bouilland, 2026') &&
-    await P.ev(`[...document.querySelectorAll('.docvis .docimg')].pop().className === 'docimg fig-medium fig-right'`), figMd.slice(-200));
+    await P.ev(`[...document.querySelectorAll('.docvis .docimg')].pop().className === 'docimg fig-medium fig-right sel'`), figMd.slice(-200));
+  await P.ev(`document.querySelector('.docvis').focus()`); await sleep(150);
+  ok('retour au texte : la barre de texte revient', await P.ev(`document.querySelector('.docimgbar').hidden && !document.querySelector('.doctools-vis').hidden`));
   // mode avancé : les symboles, l'aperçu à côté ; le choix se garde
   await P.ev(`document.querySelector('.docmode').click()`); await sleep(500);
   ok('mode avancé : le Markdown et l\'aperçu', await P.ev(`document.querySelector('.docdesk').hidden && !document.querySelector('.docsplit').hidden && document.querySelector('.docta').value.includes('**fort**') && document.querySelector('.docmode').getAttribute('aria-pressed') === 'true'`));
@@ -536,7 +541,7 @@ try {
   // ordre : poignée au clavier (flèche haut sur la seconde page)
   await P.ev(`document.querySelectorAll('.pg-item .draghandle')[1].focus()`); await P.press('ArrowUp', 0, 'ArrowUp'); await sleep(800);
   ok('ordre des pages : la seconde passe en tête (site.yaml)', /pages:\s*\n\s*- title: Conseils aux grimpeurs/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')), fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8').split('pages:')[1] || '');
-  await P.ev(`[...document.querySelectorAll('.doctools button')].find(b => b.textContent === 'Plein écran').click()`); await sleep(200);
+  await P.ev(`document.querySelector('.doctools .docfsbtn').click()`); await sleep(200);
   ok('plein écran, puis Échap en sort', await P.ev(`document.querySelector('.doced').classList.contains('docfs')`) &&
     await (async () => { await P.ev(`document.querySelector('.docta').focus()`); await P.press('Escape', 0, 'Escape'); await sleep(200); return P.ev(`!document.querySelector('.doced').classList.contains('docfs')`); })());
   if (process.env.TYPST) {

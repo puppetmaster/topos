@@ -90,6 +90,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Éditeur de pages : une image choisie a **sa propre barre**, à la place de celle du texte (sur téléphone, un panneau
+  en bas de l'écran) : Taille et Position nommées, positions en petits schémas, légende modifiable sur place, Monter,
+  Descendre, Retirer en toutes lettres. Barre de texte d'une seule rangée (« Markdown », icône de plein écran) ; sur
+  téléphone, un menu des pages en haut et la feuille sur toute la largeur.
+- Éditeur sur téléphone : en-tête sur une seule ligne, sites en une carte par ligne, curseurs d'Apparence lisibles.
 - PDF : les **pages libres** (histoire…) sont sur **une seule colonne**, comme dans l'éditeur, et non plus deux ; lignes
   de 170 mm au plus, centrées.
 - PDF en paysage : **rotation automatique des pages**. Seules les pages des secteurs restent en paysage ; couverture,
