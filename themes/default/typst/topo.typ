@@ -24,7 +24,7 @@
 #let colw = (cw - gut) / 2
 
 // ---- pages portrait dans un document paysage (pdf.portrait) ----------------
-// Certaines pages (pdf.portrait : cover, pages, stats, index) passent en vraies pages portrait quand le document
+// Certaines pages (pdf.portrait : cover, intro, pages, stats, index) passent en vraies pages portrait quand le document
 // est en paysage : la page elle-même change de format (le texte reste droit à l'écran, l'imprimante tourne la
 // feuille) et son contenu continue sur autant de pages portrait qu'il faut (rien n'est jamais coupé).
 #let portrait-kinds = style.at("portrait", default: none)
@@ -578,7 +578,8 @@
       line(length: 100%, stroke: 1.2pt + c-accent)
     }))
 }
-#if cover-p { page(width: short, height: long, cover-body) } else { cover-body }
+// (sans couverture dans ce périmètre, aucune page : page() en créerait une vide)
+#if cover-p and show-front { page(width: short, height: long, cover-body) } else { cover-body }
 
 // ---- pages courantes -------------------------------------------------------
 #set page(margin: (x: mg, top: mg, bottom: mg-bottom), footer-descent: 3mm,
@@ -705,9 +706,14 @@
 #let table-h() = table-packed(1.0).h + table-access-h()
 
 // Présentation : titre, introduction, panorama, ouvreurs, crédits si la place le permet.
+// Page portrait si « intro » est dans pdf.portrait (document paysage) : zone utile iw × ih.
+#let intro-p = want-portrait("intro")
+#let iw = if intro-p { cw-p } else { cw }
+#let ih = if intro-p { ch-p } else { ch }
 #if show-front { context {
+  let intro-body = {
   let head = {
-    warn-top(data.at("warnings", default: ()), cw)
+    warn-top(data.at("warnings", default: ()), iw)
     // pas de préfixe quand le titre commence déjà par « Topo » ou « Topos » (« Topos du pays Beaunois »)
     title-rule(if data.title.contains(regex("(?i)^\\s*topos?\\b")) { data.title } else { L.topo_of + " " + data.title }, size: 18pt)
     if data.subtitle != "" { align(center, text(size: 9pt * k, fill: c-muted, style: "italic", data.subtitle)) }
@@ -727,20 +733,20 @@
   head
   if data.panorama != none {
     // tout ce qui entoure le panorama, légende comprise (sans elle, la dernière ligne des ouvreurs passait seule sur une page)
-    let cap = if data.panorama.caption != "" { measure(block(width: cw, align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))))).height } else { 0pt }
-    let used = measure(block(width: cw, head)).height + measure(block(width: cw, openers)).height + 12mm + cap + measure(block(width: cw, annot-legend(data.panorama.at("annot_legend", default: ())))).height
-    let w = calc.min(cw, (ch - used) * data.panorama.w / data.panorama.h)
+    let cap = if data.panorama.caption != "" { measure(block(width: iw, align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))))).height } else { 0pt }
+    let used = measure(block(width: iw, head)).height + measure(block(width: iw, openers)).height + 12mm + cap + measure(block(width: iw, annot-legend(data.panorama.at("annot_legend", default: ())))).height
+    let w = calc.min(iw, (ih - used) * data.panorama.w / data.panorama.h)
     align(center, pano-box(data.panorama, w))
     if data.panorama.at("annot_legend", default: ()).len() > 0 { v(1mm); annot-legend(data.panorama.annot_legend) }
     if data.panorama.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))) }
   }
   openers
   if data.panorama == none {
-    let used = measure(block(width: cw, { head; openers })).height
-    let cr = measure(block(width: cw, credits-block)).height
-    let th = measure(block(width: cw, table-title)).height + 4mm * k + table-h()
-    // table en pages portrait : jamais sur la page de présentation (paysage)
-    if not stats-p and used + 8mm + th + 10mm + cr <= ch {
+    let used = measure(block(width: iw, { head; openers })).height
+    let cr = measure(block(width: iw, credits-block)).height
+    let th = measure(block(width: iw, table-title)).height + 4mm * k + table-h()
+    // table sur la page de présentation seulement si les deux ont le même format (portrait ou paysage)
+    if stats-p == intro-p and used + 8mm + th + 10mm + cr <= ih {
       // petit topo : présentation, table et crédits sur une seule page
       v(8mm)
       table-title
@@ -750,15 +756,18 @@
       credits-block
       credits-on-intro.update(true)
       table-on-intro.update(true)
-    } else if used + 10mm + cr <= ch {
+    } else if used + 10mm + cr <= ih {
       v(1fr)
       credits-block
       credits-on-intro.update(true)
     }
   }
+  }
+  if intro-p { portrait-pages(intro-body) } else { intro-body }
 } }
 #if show-front { context { if not table-on-intro.get() {
-  if not stats-p { pagebreak() }
+  // faible : après une présentation en page portrait, la page suivante est déjà neuve
+  if not stats-p { pagebreak(weak: true) }
   // Corps de la table des secteurs (crédits éventuels + table) ; en pages portrait si « stats » est dans pdf.portrait.
   let stats-body = {
     if not credits-on-intro.get() { credits-block; v(8mm * k) }

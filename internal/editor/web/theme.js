@@ -68,7 +68,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   // allure du PDF (theme.yaml, section pdf) ; format et orientation : page Topo
   // portrait : liste écrite « cover,stats » dans F (comparable par valeur), envoyée en tableau
   const PDF_KEYS = ['scale', 'margin', 'corners', 'illustration_corners', 'titles', 'footer', 'portrait'];
-  const PDF_PORTRAITS = { cover: 'Couverture', pages: 'Pages des sites (histoire…)', stats: 'Table des secteurs', index: 'Index des voies' };
+  const PDF_PORTRAITS = { cover: 'Couverture', intro: 'Présentation et crédits', pages: 'Pages des sites (histoire…)', stats: 'Table des secteurs', index: 'Index des voies' };
   const PDF_TITLES = { rule: 'Filets de part et d\'autre', plain: 'Texte seul', band: 'Bandeau de couleur' };
   const PDF_FOOTERS = { pages: 'Numéro et total (6 / 37)', number: 'Numéro seul (6)', none: 'Aucun' };
   const SAMPLE_TEXT = 'Le grimpeur vise la dalle 6a+';
