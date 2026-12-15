@@ -466,12 +466,15 @@ try {
   await P.press('Enter', 0, 'Enter'); await tool('Liste à puces'); await typeVis('premier'); await P.press('Enter', 0, 'Enter'); await typeVis('second');
   // alignement : sortie de la liste (Entrée deux fois), paragraphe aligné à droite ; Entrée garde l'alignement
   await P.press('Enter', 0, 'Enter'); await P.press('Enter', 0, 'Enter');
-  await typeVis('Signé : le club'); await tool('Aligner à droite');
+  // les mises en forme rares sont dans le menu ⋯ de la barre (la sélection du texte y est gardée)
+  const openMore = () => P.ev(`(()=>{const k=[...document.querySelectorAll('.doctools-vis button')].find(b=>b.getAttribute('aria-label')==='Autres mises en forme'); k.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})); k.click();})()`);
+  const menuTool = async label => { await openMore(); await P.ev(`[...document.querySelectorAll('.menu .menuitem')].find(b=>b.querySelector('.mlabel').textContent===${JSON.stringify(label)}).click()`); };
+  await typeVis('Signé : le club'); await menuTool('Aligner à droite');
   await P.press('Enter', 0, 'Enter'); await typeVis('Bouilland, 2026');
   await sleep(2200);
   const visMd = fs.readFileSync(pageFile, 'utf8');
   ok('mode visuel : aligné à droite, en un seul passage « ::: right »', /::: right\nSigné : le club\n\nBouilland, 2026\n:::/.test(visMd) &&
-    await P.ev(`[...document.querySelectorAll('.doctools-vis button')].find(b => b.getAttribute('aria-label') === 'Aligner à droite').getAttribute('aria-pressed') === 'true'`), visMd);
+    await (async () => { await openMore(); const on = await P.ev(`[...document.querySelectorAll('.menu .menuitem')].find(b=>b.querySelector('.mlabel').textContent==='Aligner à droite').getAttribute('aria-checked') === 'true'`); await P.press('Escape', 0, 'Escape'); return on; })(), visMd);
   ok('mode visuel : titre, gras, liste et Retour arrière donnent du Markdown', /^## Les débuts$/m.test(visMd) && visMd.includes('Un texte **fort** puis normal.') && /^- premier\n- second$/m.test(visMd), visMd);
   // image envoyée depuis l'éditeur visuel (bouton Image…, fenêtre de choix, envoi d'un fichier) : rangée dans le dossier
   // du site, montrée dans le texte, citée par un chemin relatif au site

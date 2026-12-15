@@ -948,7 +948,7 @@ details.sect details.sect { border-top-style: dashed; }
 .sidegrip { display: none; }
 @media (max-width: 900px) {
   /* photo en haut, panneau en bas ; une glissière règle la hauteur du panneau */
-  .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--side-h, 42%); }
+  .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--side-h, 36%); }
   .side { border-left: 0; border-top: 1px solid var(--border); min-width: 0; }
   .sidegrip { display: flex; align-items: center; gap: var(--s2); flex: none; padding: 0 var(--s2); background: var(--surface2); border-bottom: 1px solid var(--border); }
   .gripbar { flex: 1; display: grid; place-items: center; min-height: 2.5rem; cursor: row-resize; touch-action: none; border-radius: var(--r); }
@@ -1547,3 +1547,10 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .firststeps { padding: var(--s2) var(--s4); }
 .cards { gap: var(--s4); }
 @media (max-width: 600px) { .pagewrap { --block: var(--s3); } .cards, .sitecards { gap: var(--s3); } }
+/* l'aide pour ordonner les pages : seulement quand il y en a au moins deux */
+.pg-side:not(:has(li + li)) .pgorder { display: none; }
+/* pied de carte réduit au seul ⋯ (une carte, rien à ordonner ni à tracer) : le ⋯ passe dans le coin de la photo */
+.cardwrap:has(> .cardfoot) { position: relative; }
+.cardfoot:not(:has(.draghandle, .f-trace)) { position: absolute; top: var(--s2); right: var(--s2); padding: 0; border: 0; background: none; }
+.cardfoot:not(:has(.draghandle, .f-trace)) .footnum { display: none; }
+.cardfoot:not(:has(.draghandle, .f-trace)) .kebab { background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }

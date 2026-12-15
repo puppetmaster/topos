@@ -78,6 +78,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Éditeur : barre du texte (pages, descriptions) réduite aux mises en forme courantes, le reste (sous-titre, citation,
+  alignement…) dans un menu ⋯ ; grand titre seulement sur l'onglet principal d'un topo ou d'un site ; aides de champs
+  secondaires en infobulle ; le ⋯ d'une carte seule passe dans le coin de la photo ; panneau des voies un peu plus bas
+  sur tablette en hauteur et téléphone, pour une photo plus grande.
 - Éditeur : sur téléphone, les outils de la photo tiennent sur une ligne (seul l'outil actif garde son nom) ;
   l'assistant Publier propose l'hébergeur en un bouton (GitHub, Codeberg, autre) ; Apparence ne montre
   « réinitialiser » qu'à côté d'un réglage modifié ; écarts réguliers entre les blocs des pages.
