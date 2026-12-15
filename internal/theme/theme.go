@@ -160,9 +160,11 @@ var (
 )
 
 // PDFPortraits : pages que pdf.portrait peut mettre en format portrait dans un document
-// paysage (cover : couverture ; intro : présentation du topo et crédits ; pages : pages
-// libres des sites ; stats : table des secteurs ; index : index alphabétique des voies).
-var PDFPortraits = []string{"cover", "intro", "pages", "stats", "index"}
+// paysage (cover : couverture ; intro : présentation du topo et crédits ; site : page
+// d'ouverture d'un site ; pages : pages libres des sites ; stats : table des secteurs ;
+// index : index alphabétique des voies). Toutes par défaut : en paysage, seuls les
+// secteurs le restent (« rotation automatique » de l'éditeur ; vide : tout en paysage).
+var PDFPortraits = []string{"cover", "intro", "site", "pages", "stats", "index"}
 
 // Colors : couleurs du thème.
 type Colors struct {

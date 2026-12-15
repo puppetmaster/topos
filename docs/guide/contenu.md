@@ -264,10 +264,10 @@ de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md
 Le format du papier (A4 ou A5) et l'orientation sont des réglages du topo : un topo de poche combine par exemple le
 style Compact et le format A5.
 
-Dans un PDF en paysage, la couverture, la présentation et les crédits, la table des sites, les pages libres (histoire…)
-et l'index sont par défaut de vraies pages **portrait** : l'imprimante tourne la feuille, le texte reste droit à
-l'écran. Les secteurs et la page d'ouverture de chaque site (panorama) restent en paysage. « Pages en portrait », dans
-les réglages détaillés de l'Apparence, choisit lesquelles.
+Un PDF en portrait l'est sur toutes ses pages. Un PDF en paysage garde en paysage les pages des secteurs ; toutes les
+autres (couverture, présentation et crédits, table des sites, ouverture de chaque site, histoire et autres pages
+libres, index) sont de vraies pages **portrait** : l'imprimante tourne la feuille, le texte reste droit à l'écran.
+Pour tout garder en paysage, décochez « Rotation automatique des pages » dans les réglages détaillés de l'Apparence.
 
 ### Un thème à vous
 

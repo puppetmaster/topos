@@ -387,7 +387,8 @@ est fusionné clé par clé avec le thème embarqué qu'il nomme par `base:`. La
 - `text` : tailles sur les tracés ;
 - `belay` : relais par défaut ;
 - `pitches` : étiquettes et halo des grandes voies ;
-- `pdf` : échelle, marges, coins, titres, pied de page, pages portrait ;
+- `pdf` : échelle, marges, coins, titres, pied de page, pages portrait (`portrait` : par défaut toutes sauf les
+  secteurs ; `[]` : tout en paysage) ;
 - `colors` : couleurs du texte, d'accent, d'avertissement, et des bandes de cotation.
 
 Une valeur hors bornes est refusée au chargement du thème.
