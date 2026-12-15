@@ -618,7 +618,14 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .crumb > a:hover .cname { text-decoration: underline; }
 .crumb > span { color: var(--fg); font-weight: 700; }
 .crumb .cname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tabbar { display: flex; flex-wrap: wrap; gap: var(--s1); padding: 0 var(--s3); border-top: 1px solid var(--border); background: var(--surface); }
+.tabbar { display: flex; align-items: center; gap: var(--s1) var(--s4); padding: 0 var(--s3); border-top: 1px solid var(--border); background: var(--surface); }
+.tabbar > .tabnav { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--s1); }
+.tabbar > .sp { flex: 1 1 auto; }
+/* fil d'Ariane dans l'en-tête : il prend la place libre et s'abrège (ellipse) plutôt que de passer à la ligne */
+.apphead > .crumbs { flex: 1 1 auto; min-width: 0; overflow: hidden; padding-left: var(--s2); }
+.apphead > .crumbs ol { flex-wrap: nowrap; }
+.crumb .lvico-wrap { display: inline-flex; color: var(--lvc); }
+.crumb.compact > a { padding: 4px 6px; color: var(--lvc); }
 .ptab { display: inline-flex; align-items: center; padding: .55rem var(--s3) .45rem; border-bottom: 3px solid transparent; color: var(--muted); font-weight: 600; text-decoration: none; }
 .ptab:hover { color: var(--fg); background: var(--surface2); }
 .ptab[aria-current="page"] { color: var(--fg); border-bottom-color: var(--accent); }
@@ -992,11 +999,14 @@ details.sect details.sect { border-top-style: dashed; }
 /* téléphone (≤ 600 px) : en-tête sur une ligne, fil d'Ariane sur une ligne, la photo garde sa place */
 @media (max-width: 600px) {
   .mainnav { display: none; }
-  .appbar .apphead { flex-wrap: nowrap; }
   .apphead .brand .brandname { display: none; }
   .apphead .ib { min-width: 40px; }
   .apphead .pvtoggle { display: none; } /* téléphone : l'aperçu reste dans le menu Aperçu */
-  .apphead .histbtn .lb, .apphead .previewbtn .lb, .apphead .pubbtn .lb { display: none; } /* icône seule : nom accessible et infobulle restent */
+  .apphead .previewbtn .lb { display: none; } /* icône seule : nom accessible et infobulle restent ; Publier garde son texte */
+  .appbar .apphead { flex-wrap: wrap; } /* le fil d'Ariane passe sur une seconde ligne, pleine largeur */
+  .apphead > .crumbs { order: 10; flex: 1 0 100%; padding: 0 0 var(--s1); }
+  .apphead > .sp { flex: 1 1 0; }
+  .placesbtn { max-width: 9rem; }
   .apphead { gap: var(--s1); }
   .crumbbar { flex-wrap: nowrap; overflow: hidden; }
   .crumbs ol { flex-wrap: nowrap; }
@@ -1407,6 +1417,22 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .apphead .btn { background: var(--surface); border-color: var(--input-border); }
 .apphead .btn:hover:not(:disabled) { background: var(--surface2); }
 .apphead .btn:disabled { border-style: solid; border-color: var(--input-border); background: var(--surface); opacity: .45; }
+/* Publier : l'action principale de l'en-tête, seul bouton plein */
+.apphead .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 650; }
+.apphead .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, #000); }
+/* fil d'Ariane de l'en-tête : le sélecteur de secteur ne prend pas tout ; les noms se partagent la place */
+@media (min-width: 601px) { .apphead > .crumbs .crumb select { max-width: 14rem; } .apphead > .crumbs .crumb > a { max-width: 16rem; } }
+.placesbtn { gap: .4rem; }
+@container (max-width: 1300px) { .apphead .brand .brandname { display: none; } .apphead .brand { margin-right: 0; } .placesbtn .placesname { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; } }
+/* téléphone : une ligne d'actions (dossier, état, annuler, Aperçu, Publier, ⋯), le fil d'Ariane sur la seconde */
+@media (max-width: 600px) {
+  .apphead .placesbtn .placesname, .apphead .placesbtn .caret, .apphead .previewbtn .caret { display: none; }
+  .apphead .hgroup { gap: 2px; padding-left: 0; margin-left: 0; border-left: 0; }
+  .apphead .status .sl, .apphead .status .ss { display: none; }
+  .apphead .pubbtn { padding: 0 var(--s3); }
+  .apphead .crumb.compact { display: none; } /* le logo ramène au topo */
+  .apphead .crumb.compact + .crumb::before { content: none; }
+}
 /* boutons accolés (aperçu PDF | menu Aperçu) */
 .hseg { gap: 0; }
 .hseg > .btn, .hseg > .kebabbox > .btn { border-radius: 0; }

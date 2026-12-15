@@ -76,6 +76,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Éditeur : **en-tête allégé**, sur une seule barre. Le fil d'Ariane y entre, sans répéter le dossier ouvert ni
+  l'onglet actif ; Topos | Sites n'apparaît que dans une bibliothèque ; **Publier** est un bouton plein, avec son
+  texte, même sur téléphone ; Historique et Aide passent dans un menu ⋯ ; « Mes topos » prend une icône de dossier.
 - « Ouvrir depuis GitHub ou Codeberg » n'est proposé que si `git` est installé.
 - Documentation réorganisée et réécrite : un README court (installer, premier topo, vocabulaire, commandes) et des
   guides dans `docs/guide/` (éditeur, PDF et page web, bibliothèques, publication, publication manuelle, sécurité,
