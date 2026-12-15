@@ -70,10 +70,12 @@ pages:
 Elle devient une page de la page web et un chapitre du PDF, juste avant les secteurs du site.
 
 **Images dans une page.** Seule sur sa ligne : `![Le mur](images/mur.jpg)`. Un réglage facultatif suit :
-`{moyenne droite}`. La taille vaut `petite`, `moyenne` ou `grande`, et la position `gauche`, `centre` ou `droite`. Une
-image petite ou moyenne à gauche ou à droite est habillée par le texte qui suit, comme dans un journal : il coule le
-long de l'image, puis reprend toute la largeur dessous. Si l'image ne tient plus en bas de la colonne, elle passe en
-haut de la suivante.
+`{moyenne droite}`. La taille vaut `petite`, `moyenne` ou `grande`, et la position `gauche`, `centre`, `milieu` ou
+`droite`. Dans le PDF, une image petite ou moyenne à gauche ou à droite est habillée par le texte qui suit, comme dans
+un journal : il coule le long de l'image, puis reprend toute la largeur dessous. **Au milieu**, le texte l'entoure :
+trois lignes au-dessus sur toute la largeur, puis une colonne à gauche et une à droite de l'image, puis toute la
+largeur dessous ; un texte trop court pour remplir les deux côtés l'habille seulement à droite. Si l'image ne tient
+plus en bas de la page, elle passe en haut de la suivante. Sur le site web, une image au milieu est centrée.
 
 **Passages alignés.** `::: center` (ou `right`, `justify`, `left`) seul sur une ligne, le passage, puis `:::`.
 
@@ -263,6 +265,11 @@ de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md
 
 Le format du papier (A4 ou A5) et l'orientation sont des réglages du topo : un topo de poche combine par exemple le
 style Compact et le format A5.
+
+Un PDF en portrait l'est sur toutes ses pages. Un PDF en paysage garde en paysage les pages des secteurs ; toutes les
+autres (couverture, présentation et crédits, table des sites, ouverture de chaque site, histoire et autres pages
+libres, index) sont de vraies pages **portrait** : l'imprimante tourne la feuille, le texte reste droit à l'écran.
+Pour tout garder en paysage, décochez « Rotation automatique des pages » dans les réglages détaillés de l'Apparence.
 
 ### Un thème à vous
 

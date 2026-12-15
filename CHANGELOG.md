@@ -12,6 +12,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [0.10.0] - 2026-12-15
 
 ### Ajouté
+- PDF : une image de page **au milieu** (`{petite milieu}`, bouton ◎ de l'éditeur) est **entourée par le texte** :
+  trois lignes au-dessus, une colonne de chaque côté, puis toute la largeur dessous. Un texte trop court pour remplir
+  les deux côtés l'habille à droite ; sur le site web, elle est centrée.
 - PDF : une image petite ou moyenne, à gauche ou à droite dans une page libre, est **habillée par le texte** comme dans
   un journal : le texte coule le long de l'image puis reprend toute la largeur dessous. Le gabarit embarque le paquet
   Typst meander (et hy-dro-gen pour la césure), sous licence MIT, dans `themes/default/typst/vendor/` ; les fichiers
@@ -87,6 +90,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- PDF : les **pages libres** (histoire…) sont sur **une seule colonne**, comme dans l'éditeur, et non plus deux ; lignes
+  de 170 mm au plus, centrées.
+- PDF en paysage : **rotation automatique des pages**. Seules les pages des secteurs restent en paysage ; couverture,
+  présentation et crédits, table des sites, ouverture de chaque site, pages libres et index passent en portrait
+  (`pdf.portrait` du thème, désormais complet par défaut ; nouveaux types `intro` et `site`). Dans l'Apparence, une
+  seule case « Rotation automatique des pages » remplace les cases par type de page ; décochée, tout reste en paysage
+  (`portrait: []`, enfin enregistré : une liste vide retirait la clé).
 - Éditeur : les illustrations d'un secteur ont **trois réglages**, les mêmes dans la section Illustrations et dans
   l'aperçu du PDF : **où** (avec les voies, page à part, hors du PDF), **taille** (un curseur au pour cent près,
   « colonne » par défaut) et **côté**. Le choix « après la voie N » disparaît ; un
@@ -147,6 +157,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   `publish:pages` / `publish:rsync` restent.
 
 ### Corrigé
+- PDF : avec la couverture en portrait, l'aperçu d'une page libre ou d'un secteur s'ouvrait sur une page blanche.
 - Application Android : l'application se fermait quand elle passait en arrière-plan (navigateur ouvert pour se
   connecter à GitHub ou Codeberg) et la connexion n'aboutissait jamais. Un service au premier plan (notification
   « Topo est ouvert ») la garde en vie ; l'éditeur survit à la fenêtre ; un plantage s'affiche au lancement suivant.

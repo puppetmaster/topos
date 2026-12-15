@@ -221,7 +221,7 @@ func TestForSector(t *testing.T) {
 func TestPageImageOpts(t *testing.T) {
 	for in, want := range map[string][2]string{
 		"moyenne droite": {"medium", "right"}, "Gauche, PETITE": {"small", "left"}, "large center": {"large", "center"},
-		"grande": {"large", ""}, "centre": {"", "center"}, "énorme": {"", ""}, "": {"", ""},
+		"grande": {"large", ""}, "centre": {"", "center"}, "petite milieu": {"small", "middle"}, "middle": {"", "middle"}, "énorme": {"", ""}, "": {"", ""},
 	} {
 		if s, p := ImageOpts(in); s != want[0] || p != want[1] {
 			t.Errorf("ImageOpts(%q) = %q %q, attendu %v", in, s, p, want)

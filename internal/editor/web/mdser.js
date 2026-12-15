@@ -148,13 +148,13 @@ const MdSer = (() => {
   }
   // Réglage d'une image de page ({moyenne droite}) : même lecture que le modèle (internal/model/pages.go, ImageOpts)
   const SIZE_W = { petite: 'small', petit: 'small', small: 'small', moyenne: 'medium', moyen: 'medium', medium: 'medium', grande: 'large', grand: 'large', large: 'large' };
-  const POS_W = { gauche: 'left', left: 'left', centre: 'center', 'centrée': 'center', centree: 'center', center: 'center', droite: 'right', right: 'right' };
+  const POS_W = { gauche: 'left', left: 'left', centre: 'center', 'centrée': 'center', centree: 'center', center: 'center', milieu: 'middle', middle: 'middle', droite: 'right', right: 'right' };
   function imageOpts(s) {
     let size = '', pos = '';
     for (const w of String(s || '').toLowerCase().split(/[\s,.]+/)) { if (SIZE_W[w]) size = SIZE_W[w]; if (POS_W[w]) pos = POS_W[w]; }
     return { size, pos };
   }
-  const SIZE_FR = { small: 'petite', medium: 'moyenne', large: 'grande' }, POS_FR = { left: 'gauche', center: 'centre', right: 'droite' };
+  const SIZE_FR = { small: 'petite', medium: 'moyenne', large: 'grande' }, POS_FR = { left: 'gauche', center: 'centre', middle: 'milieu', right: 'droite' };
   function optsText(size, pos) {
     const w = [SIZE_FR[size], POS_FR[pos]].filter(Boolean);
     return w.length ? '{' + w.join(' ') + '}' : '';

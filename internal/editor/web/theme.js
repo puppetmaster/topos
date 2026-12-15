@@ -68,7 +68,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   // allure du PDF (theme.yaml, section pdf) ; format et orientation : page Topo
   // portrait : liste écrite « cover,stats » dans F (comparable par valeur), envoyée en tableau
   const PDF_KEYS = ['scale', 'margin', 'corners', 'illustration_corners', 'titles', 'footer', 'portrait'];
-  const PDF_PORTRAITS = { cover: 'Couverture', pages: 'Pages des sites (histoire…)', stats: 'Table des secteurs', index: 'Index des voies' };
+  const PDF_PORTRAITS = { cover: 'Couverture', intro: 'Présentation et crédits', site: 'Ouverture des sites', pages: 'Pages des sites (histoire…)', stats: 'Table des secteurs', index: 'Index des voies' };
   const PDF_TITLES = { rule: 'Filets de part et d\'autre', plain: 'Texte seul', band: 'Bandeau de couleur' };
   const PDF_FOOTERS = { pages: 'Numéro et total (6 / 37)', number: 'Numéro seul (6)', none: 'Aucun' };
   const SAMPLE_TEXT = 'Le grimpeur vise la dalle 6a+';
@@ -508,25 +508,27 @@ PAGES['topo-theme'] = async function themePage(key) {
       h('p', { class: 'note' }, 'La taille des textes agrandit ou resserre aussi les espacements : plus petite, plus de voies tiennent sur une page.'));
   }
 
-  // Pages en format portrait dans un document paysage (pdf.portrait) : une case par sorte de page
+  // Rotation automatique des pages (pdf.portrait) : dans un PDF paysage, toutes les pages sauf les secteurs passent en
+  // portrait (liste complète) ; décochée, tout reste en paysage (liste vide). Une liste partielle (écrite à la main) est
+  // dite telle quelle ; cocher la case la complète.
   function portraitField() {
     const L = meta.pdf_limits.portrait || [];
     const cur = () => (F.pdf.portrait || '').split(',').filter(Boolean);
-    const boxes = L.map(k => {
-      const cb = h('input', { type: 'checkbox', id: 'pdf-portrait-' + k, disabled: readOnly(), onchange: () => {
-        const on = new Set(cur()); if (cb.checked) on.add(k); else on.delete(k);
-        F.pdf.portrait = L.filter(x => on.has(x)).join(','); changed(true);
-      } });
-      syncers.push(() => { cb.checked = cur().includes(k); cb.disabled = readOnly(); });
-      return h('label', { class: 'chk' }, cb, ' ', PDF_PORTRAITS[k] || k);
+    const cb = h('input', { type: 'checkbox', id: 'pdf-portrait', disabled: readOnly(), onchange: () => {
+      F.pdf.portrait = cb.checked ? L.join(',') : ''; changed(true);
+    } });
+    const part = h('span', { class: 'note pdfportrait-part' });
+    syncers.push(() => {
+      const c = cur();
+      cb.checked = c.length > 0; cb.indeterminate = c.length > 0 && c.length < L.length; cb.disabled = readOnly();
+      part.textContent = cb.indeterminate ? ' (en partie : ' + c.map(k => (PDF_PORTRAITS[k] || k).toLowerCase()).join(', ') + ')' : '';
     });
     const land = meta.orientation !== 'portrait';
-    return h('div', { class: 'cfield pdffield pdfportrait', role: 'group', 'aria-labelledby': 'pdf-portrait-lbl' },
-      h('span', { class: 'lbl', id: 'pdf-portrait-lbl' }, 'Pages en portrait'),
-      h('div', { class: 'chks' }, ...boxes),
-      resetBtn('pages en portrait', () => F.pdf.portrait === D.pdf.portrait, () => { F.pdf.portrait = D.pdf.portrait; }),
-      h('p', { class: 'note' }, (land ? '' : 'Sans effet ici : le PDF de ce topo est en portrait. ') +
-        'Dans un PDF paysage, ces pages passent en vraies pages portrait (texte droit à l\'écran, l\'imprimante tourne la feuille) ; leur contenu continue sur autant de pages qu\'il faut.'));
+    return h('div', { class: 'cfield pdffield pdfportrait' },
+      h('label', { class: 'chk' }, cb, ' Rotation automatique des pages', part),
+      resetBtn('rotation automatique des pages', () => F.pdf.portrait === D.pdf.portrait, () => { F.pdf.portrait = D.pdf.portrait; }),
+      h('p', { class: 'note' }, (land ? '' : 'Sans effet ici : le PDF de ce topo est en portrait, toutes ses pages aussi. ') +
+        'PDF en paysage : les secteurs restent en paysage, toutes les autres pages (couverture, présentation, sites, histoire, index) passent en portrait ; l\'imprimante tourne la feuille. Décochée : tout en paysage.'));
   }
 
   // ----- réglages simples : palette, taille du texte, police, relais -----

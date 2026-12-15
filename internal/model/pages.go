@@ -20,8 +20,9 @@ import (
 // Une image se place seule sur sa ligne : ![légende](images/photo.jpg) (chemin relatif
 // au dossier du site) ; elle devient une figure, avec sa légende. Un réglage facultatif suit :
 // ![légende](images/photo.jpg){moyenne droite} : taille (petite, moyenne, grande) et position
-// (gauche, centre, droite ; dans le PDF, une image petite ou moyenne à gauche ou à droite est habillée
-// par le texte qui suit, puis le texte reprend toute la largeur). Sans réglage : rendu habituel. Le reste
+// (gauche, centre, milieu, droite ; dans le PDF, une image petite ou moyenne à gauche ou à droite est habillée
+// par le texte qui suit, puis le texte reprend toute la largeur ; au milieu, le texte l'entoure : quelques lignes
+// au-dessus, une colonne de chaque côté, puis toute la largeur dessous). Sans réglage : rendu habituel. Le reste
 // est le Markdown habituel.
 
 // MaxPageBytes : taille maximale du texte d'une page.
@@ -42,7 +43,7 @@ type SitePage struct {
 }
 
 // PageBlock : morceau d'une page, du texte Markdown ou une image (Image : chemin résolu ;
-// Size : small | medium | large, Pos : left | center | right, vides sans réglage).
+// Size : small | medium | large, Pos : left | center | middle | right, vides sans réglage).
 type PageBlock struct {
 	Text    string
 	Image   string
@@ -68,6 +69,8 @@ func ImageOpts(s string) (size, pos string) {
 			pos = "center"
 		case "droite", "right":
 			pos = "right"
+		case "milieu", "middle":
+			pos = "middle"
 		}
 	}
 	return size, pos
