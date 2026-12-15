@@ -205,24 +205,31 @@ async function publishDialog() {
         h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' topo attend votre accord sur GitHub, cette fenêtre continuera toute seule. ',
           h('button', { class: 'linkbtn', onclick: async () => { const r = await post('/api/github/login/cancel'); if (r) info.github = r; paint(); } }, 'Annuler'))];
     }
+    // même choix que l'assistant d'ouverture (openrepo.js) : l'hébergeur en un bouton
     return [stepper(1),
       gh.error ? h('p', { class: 'puberr' }, gh.error) : null,
       l && l.state === 'error' ? h('p', { class: 'puberr' }, 'La connexion n\'a pas abouti (' + l.error + '). Recommencez :') : null,
-      h('p', null, 'topo publie votre topo grâce à ', h('strong', null, 'GitHub'), ', un service gratuit. Connectez votre compte une seule fois : ensuite, un clic suffit.'),
-      h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: login }, 'Se connecter à GitHub')),
-      h('p', { class: 'note' }, 'Pas encore de compte ? ', h('a', { href: 'https://github.com/signup', target: '_blank', rel: 'noopener noreferrer' }, 'Créez-en un gratuitement ↗'), ', puis revenez ici.'),
-      h('p', { class: 'note' }, 'Vous préférez un hébergeur libre ? ', h('button', { class: 'linkbtn', onclick: () => { other = { url: 'codeberg.org' }; paint(); } }, 'Codeberg, Forgejo ou Gitea'))];
+      h('p', null, 'Où publier ? Connectez votre compte une seule fois : ensuite, un clic suffit. Les deux sont gratuits.'),
+      h('div', { class: 'orp-choices' },
+        h('button', { class: 'btn primary', onclick: login }, 'GitHub'),
+        h('button', { class: 'btn primary', onclick: () => probe('codeberg.org') }, 'Codeberg'),
+        h('button', { class: 'btn', onclick: () => { other = { url: '' }; paint(); } }, 'Autre hébergeur…')),
+      h('p', { class: 'note' }, 'Pas encore de compte ? ',
+        h('a', { href: 'https://github.com/signup', target: '_blank', rel: 'noopener noreferrer' }, 'GitHub ↗'), ' · ',
+        h('a', { href: 'https://codeberg.org/user/sign_up', target: '_blank', rel: 'noopener noreferrer' }, 'Codeberg ↗'),
+        ' (association à but non lucratif), puis revenez ici.')];
   }
   // autre forge : l'instance (Codeberg par défaut), puis un jeton créé sur sa page
   function connectOther() {
-    const back = h('button', { class: 'linkbtn', onclick: () => { other = null; paint(); } }, 'Revenir à GitHub');
+    const back = h('button', { class: 'linkbtn', onclick: () => { other = null; paint(); } }, 'Retour');
     if (!other.probe) {
-      const inp = h('input', { type: 'text', value: other.url, autocomplete: 'off', spellcheck: false, 'aria-label': 'Adresse de l\'hébergeur', onkeydown: ev => { if (ev.key === 'Enter') probe(inp.value); } });
+      const inp = h('input', { type: 'text', value: other.url, placeholder: 'git.exemple.org', autocomplete: 'off', spellcheck: false, 'aria-label': 'Adresse de l\'hébergeur', onkeydown: ev => { if (ev.key === 'Enter') probe(inp.value); } });
+      setTimeout(() => inp.focus());
       return [stepper(1),
-        h('p', null, 'Où est votre compte ? ', h('strong', null, 'Codeberg'), ' (gratuit, association à but non lucratif) publie aussi le site ; sur une autre instance Forgejo ou Gitea, topo y sauvegarde les données.'),
+        h('p', null, 'Adresse de votre instance Forgejo ou Gitea : topo y sauvegarde les données du topo (et y publie le site si elle le permet).'),
         h('label', { class: 'dlgfield' }, 'Adresse de l\'hébergeur', inp),
         h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => probe(inp.value) }, 'Continuer')),
-        h('p', { class: 'note' }, 'Pas encore de compte ? ', h('a', { href: 'https://codeberg.org/user/sign_up', target: '_blank', rel: 'noopener noreferrer' }, 'Créez-en un sur Codeberg ↗'), '. ', back)];
+        h('p', { class: 'note' }, back)];
     }
     const p = other.probe;
     if (p.oauth && !other.token) {

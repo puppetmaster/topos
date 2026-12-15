@@ -277,10 +277,12 @@ PAGES['topo-theme'] = async function themePage(key) {
     return h('span', { class: 'colorrow' }, pick, txt);
   };
   const resetBtn = (label, isDefault, doReset) => {
-    const b = h('button', { class: 'btn sm', type: 'button', title: 'Revenir à la valeur du thème par défaut', 'aria-label': 'Réinitialiser ' + label,
+    // visible seulement à côté d'un réglage modifié (la place reste réservée : les lignes ne bougent pas)
+    const b = h('button', { class: 'btn sm resetbtn', type: 'button', title: 'Revenir à la valeur du thème par défaut', 'aria-label': 'Réinitialiser ' + label,
       onclick: () => { doReset(); changed(true); buildBody(); } }, 'réinitialiser');
-    syncers.push(() => { b.disabled = readOnly() || isDefault(); });
-    b.disabled = readOnly() || isDefault();
+    const sync = () => { const d = isDefault(); b.disabled = readOnly() || d; b.classList.toggle('isdefault', d); };
+    syncers.push(sync);
+    sync();
     return b;
   };
 
