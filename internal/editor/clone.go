@@ -17,6 +17,7 @@ import (
 	"github.com/puppetmaster/topos/internal/forge"
 	"github.com/puppetmaster/topos/internal/github"
 	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/sysdns"
 )
 
 // Ouvrir un topo depuis un hébergeur : copie locale (git clone) du dépôt des données d'un
@@ -139,6 +140,7 @@ func Clone(ctx context.Context, o CloneOptions) (string, error) {
 	// git fixe, arguments séparés par « -- » : remote est validée par cloneSource (jamais une option)
 	cmd := exec.CommandContext(ctx, "git", "clone", "-q", "--no-tags", "--", remote, dest) //nolint:gosec // G204 : voir ci-dessus
 	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes"), env...)
+	cmd.Env = append(cmd.Env, sysdns.GitEnv(ctx, remote)...) // Android : git ne résout pas les noms lui-même
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", cloneError(strings.TrimSpace(string(out)), f)
 	}

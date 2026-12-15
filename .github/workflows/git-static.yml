@@ -1,0 +1,77 @@
+name: git-static
+
+# git statique (musl, arm64) pour l'application Android : compilé par scripts/build-git-static.sh
+# (version de scripts/git-release.env) et publié dans la version « git-static-<version> » du dépôt,
+# d'où scripts/fetch-git.sh le télécharge. Lancé quand la recette change (ou à la main) ; une
+# archive déjà publiée n'est jamais remplacée (son empreinte est inscrite dans
+# GIT_LINUX_ARM64_SHA256) : changer de version de git crée une nouvelle version du dépôt.
+on:
+  push:
+    paths:
+      - scripts/build-git-static.sh
+      - scripts/git-release.env
+      - .github/workflows/git-static.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write # créer la version git-static-<version>
+    steps:
+      - uses: actions/checkout@v7
+      - name: Déjà publiée ?
+        id: have
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          . scripts/git-release.env
+          echo "GIT_VERSION=$GIT_VERSION" >> "$GITHUB_ENV"
+          echo "GIT_LINUX_ARM64_SHA256=$GIT_LINUX_ARM64_SHA256" >> "$GITHUB_ENV"
+          f=git-${GIT_VERSION}-linux-arm64.tar.gz
+          if gh release download "git-static-$GIT_VERSION" --repo "$GITHUB_REPOSITORY" --pattern "$f" --dir out 2>/dev/null; then
+            echo "GIT_LINUX_ARM64_SHA256=$(sha256sum "out/$f" | cut -d' ' -f1) (déjà publiée)" >> "$GITHUB_STEP_SUMMARY"
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Compilation (Alpine, statique)
+        if: steps.have.outputs.done != 'true'
+        run: |
+          . scripts/git-release.env
+          mkdir -p out
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/out:/out" "$GIT_BUILD_IMAGE" sh /src/scripts/build-git-static.sh /out
+      - name: Publication
+        if: steps.have.outputs.done != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f=out/git-${GIT_VERSION}-linux-arm64.tar.gz
+          echo "GIT_LINUX_ARM64_SHA256=$(sha256sum "$f" | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+          tag=git-static-${GIT_VERSION}
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+              --title "git ${GIT_VERSION} statique (Android)" \
+              --notes "git ${GIT_VERSION} compilé en statique (musl, arm64) par scripts/build-git-static.sh, embarqué dans l'application Android. Licence : GPL v2 (COPYING dans l'archive) ; sources : https://mirrors.edge.kernel.org/pub/software/scm/git/git-${GIT_VERSION}.tar.xz et https://curl.se/download/"
+          fi
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" -- "$f"
+      - name: Essai (comme sous Android, sans DNS ni git installé)
+        run: |
+          f=$PWD/out/git-${GIT_VERSION}-linux-arm64.tar.gz
+          # empreinte inscrite (vide pour une nouvelle version, le temps de la reporter)
+          if [ -n "$GIT_LINUX_ARM64_SHA256" ]; then echo "$GIT_LINUX_ARM64_SHA256  $f" | sha256sum -c -; fi
+          ip=$(getent ahostsv4 github.com | head -1 | cut -d' ' -f1)
+          : > "$RUNNER_TEMP/resolv.conf"
+          docker run --rm -v "$f:/git.tar.gz:ro" -v "$RUNNER_TEMP/resolv.conf:/etc/resolv.conf:ro" \
+            -v /etc/ssl/certs/ca-certificates.crt:/ca.pem:ro -e IP="$ip" alpine:3.22 sh -euc '
+              mkdir -p /lib-app /files/git-core /files/tpl && tar -xzf /git.tar.gz -C /lib-app
+              mv /lib-app/git /lib-app/libgit.so && mv /lib-app/git-remote-https /lib-app/libgit-remote-https.so
+              ln -s /lib-app/libgit.so /files/git-core/git
+              ln -s /lib-app/libgit-remote-https.so /files/git-core/git-remote-https
+              export HOME=/files PATH=/files/git-core:$PATH GIT_EXEC_PATH=/files/git-core GIT_TEMPLATE_DIR=/files/tpl \
+                GIT_CONFIG_NOSYSTEM=1 GIT_SSL_CAINFO=/ca.pem
+              git --version
+              GIT_CONFIG_PARAMETERS="'"'"'http.curloptResolve=github.com:443:$IP'"'"'" \
+                git clone -q --depth 1 https://github.com/octocat/Hello-World /tmp/h
+              git -C /tmp/h log --oneline -1'

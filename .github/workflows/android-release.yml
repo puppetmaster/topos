@@ -1,6 +1,6 @@
 name: android-release
 
-# Application Android (android/) : l'éditeur topo serve et Typst embarqués dans un APK (arm64).
+# Application Android (android/) : l'éditeur topo serve, Typst et git embarqués dans un APK (arm64).
 # À la pose d'un tag vX.Y.Z : APK joint à la release GitHub créée par `task release`.
 # Lancement manuel (workflow_dispatch) : APK en artefact du run seulement, pour essai.
 #
@@ -50,6 +50,12 @@ jobs:
           cp "$RUNNER_TEMP/typst/typst" android/app/src/main/jniLibs/arm64-v8a/libtypst.so
           mkdir -p android/app/src/main/assets
           cp "$RUNNER_TEMP/typst/typst-LICENSE.txt" "$RUNNER_TEMP/typst/typst-NOTICE.txt" android/app/src/main/assets/
+      - name: "git (statique, compilé par le workflow git-static)"
+        run: |
+          scripts/fetch-git.sh "$RUNNER_TEMP/git"
+          cp "$RUNNER_TEMP/git/git" android/app/src/main/jniLibs/arm64-v8a/libgit.so
+          cp "$RUNNER_TEMP/git/git-remote-https" android/app/src/main/jniLibs/arm64-v8a/libgit-remote-https.so
+          cp "$RUNNER_TEMP/git/git-COPYING.txt" android/app/src/main/assets/
       - name: Gradle ${{ env.GRADLE_VERSION }}
         run: |
           cd "$RUNNER_TEMP"

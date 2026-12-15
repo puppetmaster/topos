@@ -168,7 +168,10 @@ func (r *Repo) runT(ctx context.Context, env []string, args ...string) ([]byte, 
 	// r.git : chemin trouvé par LookPath ; les arguments sont des options fixes, des
 	// identifiants contrôlés (validHash) et des chemins confinés passés après « -- ».
 	cmd := exec.CommandContext(ctx, r.git, full...) //nolint:gosec // voir ci-dessus
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_PAGER=cat", "LC_ALL=C")
+	// GIT_OPTIONAL_LOCKS=0 : les lectures (status, diff) ne prennent pas le verrou de l'index pour le
+	// rafraîchir au passage ; sans quoi un « git commit » lancé au même moment (publication pendant que la
+	// page interroge l'état) échoue sur « index.lock: File exists »
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_PAGER=cat", "LC_ALL=C", "GIT_OPTIONAL_LOCKS=0")
 	cmd.Env = append(cmd.Env, env...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

@@ -154,6 +154,27 @@ Sur un vrai téléphone, page du site (ou accueil d'un topo à un seul site) :
 2. Options › « Utiliser un dépôt existant… » : vos dépôts GitHub.
 3. Publication automatique à plusieurs : la case est toujours là (GitHub seulement).
 
+## 9. Application Android
+
+Sur la tablette, dans Termux : `git pull`, puis `go-task android:install` (APK construit et signé par votre clé, installé
+par-dessus l'ancien). Un compte de test GitHub ou Codeberg.
+
+1. **Dossier des topos** : au lancement, l'ancien dossier s'ouvre comme avant. Retour (tout en haut) › « Changer de
+   dossier… » › un dossier **vide** (`Documents/topos-essai`) : « Mon topo » y est créé et s'ouvre.
+2. **Mes topos** : le menu liste les topos du dossier ; « Nouveau topo… » (un titre) crée et ouvre le topo, sans
+   relancer l'application ; revenir au premier par le menu. Aucune page « jeton d'accès manquant ».
+3. **Ouvrir depuis GitHub ou Codeberg** : la proposition est là ; copier un dépôt de topo **public** par son adresse
+   `https://…` ; il s'ouvre, rangé dans le dossier des topos. Puis un dépôt privé de votre compte, après connexion.
+4. **Publier** depuis la tablette, en Wi-Fi puis en 4G (le réseau change pendant que l'application tourne) : jusqu'à
+   « C'est en ligne ! ». Codeberg : « Se connecter » ouvre le navigateur ; après « Autoriser », revenir à Topo :
+   le compte apparaît tout seul.
+5. **Historique** : modifier un secteur, ouvrir l'historique, une version apparaît ; revenir à une version.
+6. **Travail à plusieurs** : modifier le même secteur sur l'ordinateur, publier ; sur la tablette, publier : la fusion
+   (ou la résolution d'un conflit) se fait.
+7. **Liens** : dans les informations d'un topo, un lien `https://…` s'ouvre dans le navigateur ; le PDF complet
+   arrive dans Téléchargements.
+8. En cas d'échec, Retour (tout en haut) affiche les dernières lignes du journal : notez-les.
+
 ## Après la recette
 
 Supprimez les dépôts de test sur GitHub et Codeberg, et les jetons créés pour l'occasion.
