@@ -89,6 +89,15 @@ type Forge interface {
 	EnablePages(ctx context.Context, token, owner, name, branch string) (string, error)
 }
 
+// Entry : une entrée d'un dossier de dépôt (Type : file, dir…).
+type Entry = github.Entry
+
+// ContentReader : lecture d'un dépôt sur la branche par défaut, sans le copier : le fichier
+// (contenu) ou le dossier (entrées) au chemin path ; ErrNotFound s'il n'existe pas.
+type ContentReader interface {
+	Contents(ctx context.Context, token, owner, name, path string) ([]byte, []Entry, error)
+}
+
 // PagesBuilds : l'hébergeur dit quand une version du site est en ligne (GitHub). Sans
 // lui, l'éditeur lit un fichier témoin sur le site publié.
 type PagesBuilds interface {

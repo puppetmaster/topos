@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/puppetmaster/topos/internal/editor"
@@ -12,10 +13,19 @@ import (
 // passe ensuite à l'éditeur. Ctrl+Maj+M : barre de menu (voir showMenuBar).
 func (d *desk) home() http.Handler {
 	sw := d.switcher()
-	return editor.HomeHandler(editor.HomeOptions{Switcher: sw, Version: version, Extra: map[string]http.HandlerFunc{
+	return editor.HomeHandler(editor.HomeOptions{Switcher: sw, Version: version, OpenURL: d.openURL, Extra: map[string]http.HandlerFunc{
 		"POST /action/menubar": func(w http.ResponseWriter, r *http.Request) {
 			d.showMenuBar(d.cfg.menuHidden())
 			w.WriteHeader(http.StatusNoContent)
 		},
 	}})
+}
+
+// openURL : une adresse dans le navigateur du système (liens de l'accueil : connexion à
+// GitHub ou Codeberg, sites publiés).
+func (d *desk) openURL(u string) error {
+	if d.app == nil {
+		return errors.New("application pas encore prête")
+	}
+	return d.app.Browser.OpenURL(u)
 }

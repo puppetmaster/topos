@@ -84,3 +84,7 @@ func (g gitHub) PagesLive(ctx context.Context, token, owner, name, commit string
 
 // Client : le client GitHub (connexion par code, publication automatique).
 func (g gitHub) Client() *github.Client { return g.c }
+
+func (g gitHub) Contents(ctx context.Context, token, owner, name, path string) ([]byte, []Entry, error) {
+	return g.c.Contents(ctx, token, owner, name, path)
+}

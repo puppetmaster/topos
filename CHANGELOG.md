@@ -10,6 +10,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- **Ouvrir depuis GitHub ou Codeberg** devient un assistant : il connecte le compte (GitHub, Codeberg, autre Forgejo ou
+  Gitea) sans quitter la fenêtre, puis liste les **topos** du compte, et non plus tous ses dépôts : chaque dépôt des
+  données avec son site (dépôt et adresse en ligne), les sites des topos d'une bibliothèque ; un topo déjà copié sur
+  l'appareil s'ouvre directement. Le même assistant sur l'accueil et dans « Mes topos ».
 - Application **Android** : le dossier choisi devient le dossier des topos ; le menu « Mes topos » passe d'un topo à
   l'autre et crée un nouveau topo ou une bibliothèque, sans relancer l'application. Un dossier vide reçoit un premier
   topo ; un topo ou une bibliothèque choisi avec une version précédente s'ouvre comme avant.
@@ -104,6 +108,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   `publish:pages` / `publish:rsync` restent.
 
 ### Corrigé
+- Accueil : le lien « Changer… » du dossier des topos s'affichait en « [object HTMLButtonElement] ».
 - Application Android : les noms de domaine n'étaient pas résolus (ni `/etc/resolv.conf` ni résolveur pour un
   programme Go sans cgo) : publier ou se connecter à GitHub et Codeberg échouait. L'application transmet les serveurs
   DNS du réseau actif.

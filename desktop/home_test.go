@@ -9,7 +9,7 @@ import (
 )
 
 // Accueil : l'accueil commun (nouveau topo, ouvrir depuis GitHub ou Codeberg…) ; la liste
-// des dépôts sans compte connecté est vide ; une action sans l'en-tête de l'accueil est refusée.
+// des projets topo sans compte connecté est vide ; une action sans l'en-tête de l'accueil est refusée.
 func TestHomeForge(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // aucun compte, aucun dossier récent
 	t.Setenv("HOME", t.TempDir())
@@ -23,13 +23,16 @@ func TestHomeForge(t *testing.T) {
 	if w := get("/"); w.Code != 200 || !strings.Contains(w.Body.String(), "Ouvrir depuis GitHub ou Codeberg") || !strings.Contains(w.Body.String(), "Nouveau topo") {
 		t.Fatalf("accueil : %d", w.Code)
 	}
-	w := get("/action/repos")
+	w := get("/action/forge/topos")
 	var j struct {
-		Account *struct{ Login string }
-		Repos   []any
+		Account  *struct{ Login string }
+		Projects []any
 	}
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &j) != nil || j.Account != nil || j.Repos == nil || len(j.Repos) != 0 {
-		t.Errorf("dépôts sans compte : %d %s", w.Code, w.Body)
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &j) != nil || j.Account != nil || j.Projects == nil || len(j.Projects) != 0 {
+		t.Errorf("projets sans compte : %d %s", w.Code, w.Body)
+	}
+	if w := get("/action/openrepo.js"); w.Code != 200 || !strings.Contains(w.Body.String(), "function topoOpenRepo") {
+		t.Errorf("assistant : %d", w.Code)
 	}
 	var p struct {
 		Browse bool `json:"browse"`

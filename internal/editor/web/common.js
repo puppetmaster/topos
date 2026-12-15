@@ -453,26 +453,26 @@ function placesButton(guard) {
 // slugOf : nom de dossier tiré d'un titre (« Les Dentelles » : les-dentelles).
 const slugOf = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'topo';
 // Copie d'un dépôt (compte connecté : sa liste ; sinon une adresse), puis ouverture.
-async function cloneDialog(p, go) {
-  let repos = [];
-  try { repos = (await api('/api/forge/repos')).repos || []; } catch (e) { /* aucun compte : l'adresse seule */ }
-  const sel = h('select', { size: 7, class: 'publist', 'aria-label': 'Dépôts du compte' }, ...repos.map(r => h('option', { value: r.repo }, r.repo + (r.private ? ' (privé)' : ''))));
-  const url = h('input', { type: 'text', placeholder: 'ou l\'adresse : https://codeberg.org/compte/mon-topo-donnees.git', 'aria-label': 'Adresse du dépôt', autocomplete: 'off', spellcheck: false });
-  const parent = h('input', { type: 'text', value: p.parent || '', 'aria-label': 'Dossier où ranger la copie' });
+// « Ouvrir depuis GitHub ou Codeberg » : l'assistant partagé (openrepo.js) dans une fenêtre de l'éditeur.
+function cloneDialog(p, go) {
   const named = !!p.root; // dossier des topos : la copie s'y range, au nom du dépôt
-  let ctl;
-  const pick = () => url.value.trim() || sel.value;
-  sel.onchange = () => { url.value = ''; ctl.sync(); };
-  url.oninput = () => ctl.sync();
-  parent.oninput = () => ctl.sync();
-  const ok = await dialog({ title: 'Ouvrir depuis GitHub ou Codeberg', confirm: p.browse && !named ? 'Choisir le dossier…' : 'Copier et ouvrir', wide: true,
-    body: c => { ctl = c; return [
-      h('p', null, 'topo copie le dépôt des données d\'un topo ou d\'une bibliothèque, puis l\'ouvre. « Publier » continue sur les mêmes dépôts.'),
-      repos.length ? sel : h('p', { class: 'note' }, 'Aucun compte connecté (ou aucun dépôt) : donnez l\'adresse du dépôt ; git doit y avoir accès sur cette machine.'),
-      url,
-      named ? h('p', { class: 'note' }, 'La copie sera rangée dans ' + p.root + '.') : p.browse ? null : h('label', { class: 'dlgfield' }, 'Ranger la copie dans (un dossier au nom du dépôt y sera créé)', parent)]; },
-    valid: () => !!pick() && (p.browse || named || !!parent.value.trim()) });
-  if (ok) go('clone', { repo: pick(), parent: p.browse || named ? '' : parent.value.trim() }, 'Copie de ' + pick() + '…');
+  const prev = document.activeElement;
+  let w = null;
+  const close = () => { w.destroy(); document.removeEventListener('keydown', onkey, true); box.remove(); if (prev && prev.focus) prev.focus(); };
+  const onkey = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } };
+  w = topoOpenRepo({
+    base: '/api', cls: { btn: 'btn', primary: 'btn primary', note: 'note', err: 'puberr', link: 'linkbtn' },
+    parent: { need: !named && !p.browse, value: p.parent || '' },
+    rootNote: named ? 'La copie sera rangée dans ' + p.root + '.' : '',
+    onClone: (repo, parent) => { close(); go('clone', { repo, parent: p.browse || named ? '' : parent }, 'Copie de ' + repo + '…'); },
+    onOpenLocal: path => { close(); go('open', { path }, 'Ouverture…'); },
+  });
+  const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) close(); } },
+    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ouvrir depuis GitHub ou Codeberg' },
+      h('h2', null, 'Ouvrir depuis GitHub ou Codeberg'), w.el,
+      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, 'Fermer'))));
+  document.addEventListener('keydown', onkey, true);
+  document.body.append(box);
 }
 function appHeader(o) {
   helpSector = !!o.sector;
