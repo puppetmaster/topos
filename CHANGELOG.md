@@ -78,6 +78,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Éditeur : fiche d'une voie plus claire. Une ligne d'en-tête (‹ Voies, voie précédente et suivante, ⋯) ; le
+  numéro et le nom, modifiables, servent de titre ; statut, longueur et interdiction dans un repli « Plus », ouvert
+  d'office si l'un est rempli. Sur écran tactile, le pavé de cotation ne s'ouvre qu'en touchant le champ, en cases
+  régulières, le choix en cours en contour.
 - Éditeur : le plein écran d'un secteur devient une icône dans le coin de la photo (elle y reste pour en sortir) ; la
   barre sous la photo ne garde que le zoom.
 - Éditeur : barre du texte (pages, descriptions) réduite aux mises en forme courantes, le reste (sous-titre, citation,
