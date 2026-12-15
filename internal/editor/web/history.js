@@ -27,20 +27,20 @@ function histPaint() {
       : 'Tout est versionné' + (st.last ? ' (dernière version : ' + histDate(st.last.time) + ')' : '');
 }
 
-// Bouton de l'en-tête (appHeader) : rafraîchi toutes les 20 s et au retour sur la page.
-function histButton() {
-  // service hébergé : pas d'historique Git (révisions en base) ; liens du compte et des membres à la place
-  if (WS && WS.hosted) {
-    return h('span', { class: 'hostlinks' },
-      WS.hosted.members ? h('a', { class: 'btn', href: WS.hosted.members }, 'Membres') : null,
-      WS.hosted.home ? h('a', { class: 'btn', href: WS.hosted.home }, 'Mes espaces') : null);
-  }
-  HIST.btn = h('button', { class: 'btn ib histbtn', type: 'button', 'aria-label': 'Historique', onclick: () => histDialog() }, histIco(), h('span', { class: 'lb' }, 'Historique'));
+// État de l'historique, lu toutes les 20 s et au retour sur la page (menu ⋯ de l'en-tête : histNote).
+function histStart() {
+  if (HIST.timer) return;
   histRefresh();
-  clearInterval(HIST.timer);
   HIST.timer = setInterval(() => { if (!document.hidden) histRefresh(); }, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) histRefresh(); });
-  return HIST.btn;
+}
+// Une ligne sous « Historique » dans le menu ⋯.
+function histNote() {
+  const st = HIST.status, n = st && st.enabled ? st.changes.length : 0;
+  if (!st) return 'versions du topo';
+  if (!st.enabled) return st.reason || 'désactivé';
+  if (n) return n + (n > 1 ? ' modifications' : ' modification') + ' pas encore versionnée' + (n > 1 ? 's' : '');
+  return 'tout est versionné' + (st.last ? ' · ' + histDate(st.last.time) : '');
 }
 
 function histDiffList(d) {

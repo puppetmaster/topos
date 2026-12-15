@@ -502,7 +502,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     return h('section', { class: 'tcard intro' }, h('h2', null, 'Introduction'),
       h('p', { class: 'note' }, 'Texte affiché au début du topo, sur la page web et dans le PDF. Elle s\'écrit dans l\'onglet Pages, comme les pages des sites.'),
       F.intro.trim() ? h('blockquote', { class: 'introsum' }, start.length > 280 ? start.slice(0, 280) + '…' : start) : h('p', { class: 'note' }, 'Pas encore d\'introduction.'),
-      h('p', null, h('a', { class: 'btn primary', id: 'open-intro', href: topoURL(key, '_pages/intro') }, F.intro.trim() ? 'Écrire l\'introduction →' : 'Écrire une introduction →'),
+      h('p', null, h('a', { class: 'btn accent', id: 'open-intro', href: topoURL(key, '_pages/intro') }, F.intro.trim() ? 'Écrire l\'introduction →' : 'Écrire une introduction →'),
         F.intro.trim() ? h('span', { class: 'note' }, ' ' + words + (words > 1 ? ' mots' : ' mot')) : null));
   }
 

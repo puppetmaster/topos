@@ -405,7 +405,7 @@ function sitePagesCard(slug) {
       : [h('li', { class: 'note' }, 'Aucune page pour l\'instant.')]));
   })();
   return card('Pages', h('p', { class: 'note' }, 'Histoire du site, anecdotes, conseils… Chaque page est publiée sur le site web (lien « À lire » de la page du site) et dans les PDF, avant les secteurs du site.'),
-    list, h('p', null, h('a', { class: 'btn primary', id: 'open-pages', href: pagesURL(slug) }, 'Écrire les pages →')));
+    list, h('p', null, h('a', { class: 'btn accent', id: 'open-pages', href: pagesURL(slug) }, 'Écrire les pages →')));
 }
 
 // ---------- espace des pages : onglet Pages d'un topo (introduction + pages de ses sites) ou d'un site ----------

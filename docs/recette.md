@@ -67,12 +67,19 @@ Avec un compte connecté dans `~/.config/topo/` :
 
 ### Dans l'application de bureau
 
-1. Accueil › « Ouvrir depuis GitHub ou Codeberg… » : la liste des dépôts du compte, avec un filtre. Sans compte
-   connecté : le message propose de coller une adresse.
-2. Choisissez un dépôt de données, « Choisir le dossier et ouvrir… », un dossier parent : un sous-dossier au nom du
-   dépôt (sans « -donnees ») est créé et ouvert dans l'éditeur ; il apparaît dans « Récemment ouverts ».
-3. Avec un topo ouvert : menu Fichier › « Ouvrir depuis GitHub ou Codeberg… » ferme le topo et ouvre le choix.
-4. Annuler le choix du dossier : rien n'est créé.
+1. Accueil › « Ouvrir depuis GitHub ou Codeberg… » sans compte connecté : l'assistant propose GitHub, Codeberg ou
+   un autre hébergeur. Se connecter (GitHub : code ; Codeberg : jeton, ou page « Autoriser » si l'application OAuth
+   est inscrite) : la liste arrive sans fermer l'assistant.
+2. La liste ne montre que les **topos** : chaque dépôt de données avec son site (`compte/dépôt` et adresse en ligne) ;
+   une bibliothèque, le site de chacun de ses topos ; ni le dépôt du site, ni les autres dépôts du compte. Plus de six
+   topos : un champ de recherche.
+3. Un topo déjà copié dans le dossier des topos : « Déjà sur cet appareil », bouton **Ouvrir** (pas de nouvelle
+   copie).
+4. « Changer de compte » : confirmation, puis retour au choix de l'hébergeur (Publier demande aussi de se reconnecter).
+5. « Copier et ouvrir » : un sous-dossier au nom du dépôt (sans « -donnees ») est créé dans le dossier des topos et
+   ouvert dans l'éditeur ; il apparaît dans « Récemment ouverts ».
+6. Avec un topo ouvert : menu « Mes topos › Ouvrir depuis GitHub ou Codeberg… » : le même assistant.
+7. Les liens (page de GitHub, page des jetons, sites) s'ouvrent dans le navigateur du système.
 
 ## 4. Naviguer entre les topos (menu « Mes topos »)
 
@@ -163,8 +170,9 @@ par-dessus l'ancien). Un compte de test GitHub ou Codeberg.
    dossier… » › un dossier **vide** (`Documents/topos-essai`) : « Mon topo » y est créé et s'ouvre.
 2. **Mes topos** : le menu liste les topos du dossier ; « Nouveau topo… » (un titre) crée et ouvre le topo, sans
    relancer l'application ; revenir au premier par le menu. Aucune page « jeton d'accès manquant ».
-3. **Ouvrir depuis GitHub ou Codeberg** : la proposition est là ; copier un dépôt de topo **public** par son adresse
-   `https://…` ; il s'ouvre, rangé dans le dossier des topos. Puis un dépôt privé de votre compte, après connexion.
+3. **Ouvrir depuis GitHub ou Codeberg** : l'assistant connecte le compte (la page de connexion s'ouvre dans le
+   navigateur ; revenir à Topo), liste vos topos ; « Copier et ouvrir » un topo privé : il s'ouvre, rangé dans le
+   dossier des topos. Puis un topo **public** d'un autre compte par son adresse `https://…`.
 4. **Publier** depuis la tablette, en Wi-Fi puis en 4G (le réseau change pendant que l'application tourne) : jusqu'à
    « C'est en ligne ! ». Codeberg : « Se connecter » ouvre le navigateur ; après « Autoriser », revenir à Topo :
    le compte apparaît tout seul.

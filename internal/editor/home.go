@@ -1,12 +1,10 @@
 package editor
 
 import (
-	"context"
 	"html/template"
 	"log"
 	"net/http"
 	"strings"
-	"time"
 )
 
 // Accueil commun à l'application de bureau et à `topo serve` sans dossier : dossiers
@@ -17,13 +15,17 @@ import (
 //
 //	GET  /                      page
 //	GET  /action/places         Places
-//	GET  /action/repos          {account, repos}  (compte connecté par « Publier »)
 //	POST /action/{open,clone,new,forget}  mêmes corps que /api/switch/…
+//	GET  /action/openrepo.{js,css}  assistant « Ouvrir depuis GitHub ou Codeberg » (web/openrepo.*)
+//	GET  /action/github, /action/forge/topos, POST /action/github/login…  connexion du compte
+//	     et projets topo du compte, comme /api/… dans l'éditeur (forge_topos.go)
 
 // HomeOptions : accueil.
 type HomeOptions struct {
 	Switcher *LocalSwitcher
 	Version  string
+	// OpenURL : ouvre une adresse dans le navigateur du système (application de bureau).
+	OpenURL func(url string) error
 	// Extra : routes en plus (application de bureau : barre de menu).
 	Extra map[string]http.HandlerFunc
 	// Hosts : en-têtes Host acceptés (topo serve : contre le « DNS rebinding ») ; vide :
@@ -41,7 +43,7 @@ func HomeHandler(o HomeOptions) http.Handler {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'")
-		if err := homeTmpl.Execute(w, map[string]any{"Version": o.Version}); err != nil {
+		if err := homeTmpl.Execute(w, map[string]any{"Version": o.Version, "Desktop": o.OpenURL != nil}); err != nil {
 			log.Print(err)
 		}
 	})
@@ -53,28 +55,37 @@ func HomeHandler(o HomeOptions) http.Handler {
 		}
 		writeJSON(w, 200, p)
 	})
-	mux.HandleFunc("GET /action/repos", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-		defer cancel()
-		out := map[string]any{"repos": []any{}}
-		a, rs, err := AccountRepos(ctx, nil, nil, nil)
-		if a != nil {
-			_, f, _ := Account(nil, nil, nil)
-			out["account"] = map[string]string{"login": a.Login, "forge": f.Name()}
-			list := []map[string]any{}
-			for _, x := range rs {
-				list = append(list, map[string]any{"repo": x.FullName(), "private": x.Private})
-			}
-			out["repos"] = list
-		}
-		if err != nil {
-			out["error"] = err.Error()
-		}
-		writeJSON(w, 200, out)
-	})
-	srv := &Server{opts: Options{Switcher: o.Switcher}}
+	srv := &Server{opts: Options{Switcher: o.Switcher, OpenURL: o.OpenURL}}
 	for _, a := range []string{"open", "clone", "new", "forget", "home", "root"} {
 		mux.HandleFunc("POST /action/"+a, srv.handleSwitchAct(a))
+	}
+	// compte (celui de « Publier ») et projets topo : l'assistant d'ouverture
+	srv.gh.cfg = githubConfig(srv.opts, log.Printf)
+	mux.HandleFunc("GET /action/github", srv.handleGitHubGet)
+	mux.HandleFunc("GET /action/forge/topos", srv.handleForgeTopos)
+	if srv.gh.cfg != nil {
+		mux.HandleFunc("POST /action/github/login", jsonOnly(srv.handleGitHubLogin))
+		mux.HandleFunc("POST /action/github/login/cancel", jsonOnly(srv.handleGitHubCancel))
+		mux.HandleFunc("POST /action/github/logout", jsonOnly(srv.handleGitHubLogout))
+		mux.HandleFunc("POST /action/forge/probe", jsonOnly(srv.handleForgeProbe))
+		mux.HandleFunc("POST /action/forge/token", jsonOnly(srv.handleForgeToken))
+		mux.HandleFunc("POST /action/forge/oauth/start", jsonOnly(srv.handleOAuthStart))
+		mux.HandleFunc("GET "+oauthCallbackPath, srv.handleOAuthCallback)
+	}
+	if o.OpenURL != nil { // application de bureau : liens dans le navigateur du système
+		mux.HandleFunc("POST /action/desktop/open", jsonOnly(srv.handleDesktopOpen))
+	}
+	for name, typ := range map[string]string{"openrepo.js": "text/javascript", "openrepo.css": "text/css"} {
+		mux.HandleFunc("GET /action/"+name, func(w http.ResponseWriter, r *http.Request) {
+			b, err := webFS.ReadFile("web/" + name)
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", typ+"; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-cache")
+			_, _ = w.Write(b)
+		})
 	}
 	for p, h := range o.Extra {
 		mux.HandleFunc(p, h)
@@ -139,7 +150,7 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); tex
 .veil { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 75%, transparent); }
 .veil p { padding: 1rem 1.5rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-weight: 600; }
 footer { margin-top: 2.5rem; color: var(--muted); font-size: .85rem; }
-</style></head>
+</style><link rel="stylesheet" href="/action/openrepo.css"></head>
 <body><main>
 <h1>Topo</h1>
 <p class="sub">Topos d'escalade : photos et tracés des voies, PDF à imprimer et site web.</p>
@@ -155,8 +166,11 @@ footer { margin-top: 2.5rem; color: var(--muted); font-size: .85rem; }
 <section id="recents" hidden><h2>Récemment ouverts</h2><ul id="list"></ul></section>
 <footer>topo {{.Version}} · logiciel libre (AGPL v3)</footer>
 </main>
+<script src="/action/openrepo.js"></script>
 <script>
 const H = { 'X-Topo-Home': '1' };
+// application de bureau : la fenêtre n'a pas d'onglets ; window.open passe par le navigateur du système
+if ({{.Desktop}}) window.open = url => { if (url) fetch('/action/desktop/open', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ url: new URL(url, location.href).href }) }).catch(() => {}); return null; };
 const $ = s => document.querySelector(s);
 const el = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v); } for (const k of kids.flat()) if (k != null) e.append(k); return e; };
 let P = null;
@@ -172,7 +186,7 @@ async function places() {
   $('#recents').hidden = !P.items.length;
   const root = $('#root');
   root.hidden = !P.root;
-  root.replaceChildren('Vos topos sont rangés dans ', el('strong', null, P.root || ''), P.root_set ? [' · ', el('button', { class: 'link', onclick: changeRoot }, 'Changer…')] : null);
+  root.replaceChildren('Vos topos sont rangés dans ', el('strong', null, P.root || ''), ...(P.root_set ? [' · ', el('button', { class: 'link', onclick: changeRoot }, 'Changer…')] : []));
   $('#openDir').hidden = !(P.browse || P.open_path);
   if (!P.new) document.querySelectorAll('[data-panel=topo],[data-panel=library]').forEach(b => { b.hidden = true; });
   if (!P.clone) document.querySelector('[data-panel=clone]').hidden = true;
@@ -215,11 +229,12 @@ async function changeRoot() {
 function field(label, input) { return [el('label', null, label), input]; }
 function panel(kind) {
   const box = $('#panel');
+  if (box.closeWizard) { box.closeWizard(); box.closeWizard = null; } // l'assistant d'ouverture cesse d'attendre
   if (box.dataset.kind === kind) { box.replaceChildren(); box.dataset.kind = ''; return; }
   box.dataset.kind = kind;
   const base = P && P.parent ? P.parent.replace(/\/+$/, '') + '/' : '';
   const go = el('button', { class: 'primary' }, P.browse && !P.new_named ? 'Choisir le dossier…' : 'Créer');
-  const cancel = el('button', { onclick: () => { box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler');
+  const cancel = el('button', { onclick: () => { if (box.closeWizard) { box.closeWizard(); box.closeWizard = null; } box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler');
   if (kind === 'topo' || kind === 'library') {
     const title = el('input', { maxlength: 120, placeholder: kind === 'topo' ? 'ex. Falaise de Bouilland' : 'ex. Topos de Côte-d\'Or' });
     const dir = el('input', { value: base, spellcheck: 'false' });
@@ -238,29 +253,16 @@ function panel(kind) {
     title.focus();
     return;
   }
-  // clone
-  const sel = el('select', { size: 7, 'aria-label': 'Dépôts du compte' });
-  const url = el('input', { placeholder: 'https://codeberg.org/compte/mon-topo-donnees.git', spellcheck: 'false' });
-  const parent = el('input', { value: P.parent || '', spellcheck: 'false' });
-  const acct = el('p', { class: 'note' }, 'Lecture des dépôts du compte…');
-  go.textContent = P.browse && !P.root ? 'Choisir le dossier…' : 'Copier et ouvrir';
-  go.addEventListener('click', () => {
-    const repo = url.value.trim() || sel.value;
-    if (!repo) { url.focus(); return; }
-    act('clone', { repo, parent: P.browse || P.root ? '' : parent.value.trim() }, 'Copie de ' + repo + '…');
+  // clone : l'assistant partagé (openrepo.js)
+  const w = topoOpenRepo({
+    base: '/action', headers: H, cls: { btn: '', primary: 'primary', note: 'note', link: 'link' },
+    parent: { need: !P.browse && !P.root, value: P.parent || '' },
+    rootNote: P.root ? 'La copie sera rangée dans ' + P.root + '.' : '',
+    onClone: (repo, parent) => act('clone', { repo, parent: P.browse || P.root ? '' : parent }, 'Copie de ' + repo + '…'),
+    onOpenLocal: path => act('open', { path }, 'Ouverture…'),
   });
-  sel.addEventListener('change', () => { url.value = ''; });
-  sel.addEventListener('dblclick', () => go.click());
-  box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, 'Ouvrir depuis GitHub ou Codeberg'), acct, sel,
-    field('Ou l\'adresse du dépôt', url), P.root ? el('p', { class: 'note' }, 'La copie sera rangée dans ' + P.root + '.') : P.browse ? null : field('Ranger la copie dans (un dossier au nom du dépôt y sera créé)', parent),
-    el('div', { class: 'row' }, cancel, go)));
-  sel.hidden = true;
-  fetch('/action/repos', { headers: H }).then(r => r.json()).then(j => {
-    const rs = j.repos || [];
-    sel.replaceChildren(...rs.map(r => el('option', { value: r.repo }, r.repo + (r.private ? ' (privé)' : ''))));
-    sel.hidden = !rs.length;
-    acct.textContent = j.account ? 'Compte ' + j.account.forge + ' : ' + j.account.login + (rs.length ? '' : ' — aucun dépôt') : 'Aucun compte connecté : collez l\'adresse du dépôt (git doit y avoir accès), ou connectez un compte depuis « Publier » une fois un topo ouvert.';
-  }).catch(() => { acct.textContent = ''; });
+  box.closeWizard = () => w.destroy();
+  box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, 'Ouvrir depuis GitHub ou Codeberg'), w.el, el('div', { class: 'row' }, cancel)));
 }
 document.querySelectorAll('[data-panel]').forEach(b => b.addEventListener('click', () => panel(b.dataset.panel)));
 $('#openDir').addEventListener('click', async () => {

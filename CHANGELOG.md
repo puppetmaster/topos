@@ -10,6 +10,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- **Ouvrir depuis GitHub ou Codeberg** devient un assistant : il connecte le compte (GitHub, Codeberg, autre Forgejo ou
+  Gitea) sans quitter la fenêtre, puis liste les **topos** du compte, et non plus tous ses dépôts : chaque dépôt des
+  données avec son site (dépôt et adresse en ligne), les sites des topos d'une bibliothèque ; un topo déjà copié sur
+  l'appareil s'ouvre directement. Le même assistant sur l'accueil et dans « Mes topos ».
 - Application **Android** : le dossier choisi devient le dossier des topos ; le menu « Mes topos » passe d'un topo à
   l'autre et crée un nouveau topo ou une bibliothèque, sans relancer l'application. Un dossier vide reçoit un premier
   topo ; un topo ou une bibliothèque choisi avec une version précédente s'ouvre comme avant.
@@ -72,6 +76,17 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   instance **Forgejo** ou **Gitea** (sauvegarde des données), connectée par un jeton créé sur l'hébergeur.
 
 ### Modifié
+- Éditeur : **finitions visuelles**. La police manuscrite ne sert plus qu'au grand titre de la page (et au tracé des
+  voies) ; les boutons d'ajout (« + Secteur », « + Voie »…) passent en contour, Publier restant le seul bouton plein ;
+  les sites de la page Topo prennent le format des cartes de secteur ; la barre d'avancement ne reste que tant qu'il
+  y a des voies à tracer.
+- Éditeur : **pages Topo et Site allégées**. « Premiers pas » tient sur une ligne (avancement et prochaine étape,
+  la liste se déplie) ; « Convertir en bibliothèque… » passe dans le menu ⋯ du topo ; les chiffres tiennent sur une
+  ligne sous le titre ; plus de « Site 1 sur 1 », « Secteur 1 sur 2 », d'étiquettes en capitales sur les cartes ni de
+  phrases d'aide permanentes ; une erreur de construction tient sur une ligne, détail à déplier.
+- Éditeur : **en-tête allégé**, sur une seule barre. Le fil d'Ariane y entre, sans répéter le dossier ouvert ni
+  l'onglet actif ; Topos | Sites n'apparaît que dans une bibliothèque ; **Publier** est un bouton plein, avec son
+  texte, même sur téléphone ; Historique et Aide passent dans un menu ⋯ ; « Mes topos » prend une icône de dossier.
 - « Ouvrir depuis GitHub ou Codeberg » n'est proposé que si `git` est installé.
 - Documentation réorganisée et réécrite : un README court (installer, premier topo, vocabulaire, commandes) et des
   guides dans `docs/guide/` (éditeur, PDF et page web, bibliothèques, publication, publication manuelle, sécurité,
@@ -104,6 +119,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   `publish:pages` / `publish:rsync` restent.
 
 ### Corrigé
+- Application Android : l'application se fermait quand elle passait en arrière-plan (navigateur ouvert pour se
+  connecter à GitHub ou Codeberg) et la connexion n'aboutissait jamais. Un service au premier plan (notification
+  « Topo est ouvert ») la garde en vie ; l'éditeur survit à la fenêtre ; un plantage s'affiche au lancement suivant.
+- Accueil : le lien « Changer… » du dossier des topos s'affichait en « [object HTMLButtonElement] ».
 - Application Android : les noms de domaine n'étaient pas résolus (ni `/etc/resolv.conf` ni résolveur pour un
   programme Go sans cgo) : publier ou se connecter à GitHub et Codeberg échouait. L'application transmet les serveurs
   DNS du réseau actif.
