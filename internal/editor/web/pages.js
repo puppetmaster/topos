@@ -322,9 +322,28 @@ function docEditor(o) {
     const a = ev.target.closest && ev.target.closest('a');
     if (a && (ev.ctrlKey || ev.metaKey) && /^(https?:|mailto:)/i.test(a.dataset.href || '')) window.open(a.dataset.href, '_blank', 'noopener');
   });
-  const visTools = h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, tools.h2, tools.h3, tools.ul, tools.ol, tools.bq, tools.link, tools.hr,
-    h('span', { class: 'docsep', 'aria-hidden': 'true' }), tools.left, tools.center, tools.right, tools.justify, h('span', { class: 'docsep', 'aria-hidden': 'true' }),
-    o.insertImage ? tb('Image…', 'Insérer une image du site', insertImg) : null, tools.undo, tools.redo);
+  // en vue : les mises en forme courantes ; le reste dans ⋯ (la sélection du texte est gardée pendant le menu)
+  let savedRange = null;
+  const saveSel = () => { const sl = getSelection(); savedRange = sl.rangeCount && vis.contains(sl.anchorNode) ? sl.getRangeAt(0).cloneRange() : null; };
+  const withSel = fn => () => { vis.focus(); if (savedRange) { const sl = getSelection(); sl.removeAllRanges(); sl.addRange(savedRange); } fn(); };
+  const more = kebab('Autres mises en forme', () => [
+    { label: 'Sous-titre', onclick: withSel(() => fmt('H3')) },
+    { label: 'Liste numérotée', onclick: withSel(() => exec('insertOrderedList')) },
+    { label: 'Citation', onclick: withSel(() => fmt('BLOCKQUOTE')) },
+    { label: 'Séparateur', onclick: withSel(() => exec('insertHorizontalRule')) },
+    '-',
+    { label: 'Aligner à gauche', checked: tools.left.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('left')) },
+    { label: 'Centrer', checked: tools.center.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('center')) },
+    { label: 'Aligner à droite', checked: tools.right.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('right')) },
+    { label: 'Justifier', checked: tools.justify.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('justify')) },
+    '-',
+    { label: 'Annuler', note: 'Ctrl+Z', onclick: withSel(() => exec('undo')) },
+    { label: 'Rétablir', note: 'Ctrl+Maj+Z', onclick: withSel(() => exec('redo')) },
+  ], { cls: 'btn sm icon mdbtn', title: 'Sous-titre, liste numérotée, citation, alignement, annuler…' });
+  more.addEventListener('mousedown', saveSel);
+  more.addEventListener('touchstart', saveSel, { passive: true });
+  const visTools = h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, tools.h2, tools.ul, tools.link,
+    o.insertImage ? tb('Image…', 'Insérer une image du site', insertImg) : null, more);
   // barre du mode avancé : celle du Markdown (gras, italique, lien, liste) + titres + image
   const heading = lvl => {
     const st = ta.value.lastIndexOf('\n', ta.selectionStart - 1) + 1;
@@ -606,7 +625,7 @@ async function pagesWorkspace(o) {
   app.replaceChildren(h('div', { class: 'shell' }, o.header({ pv, status: el.status, guard }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pgwrap' },
       h('nav', { class: 'pg-side', 'aria-label': 'Pages' }, h('h2', null, 'Pages'), el.nav,
-        h('p', { class: 'note' }, 'Glissez ⠿ pour changer l\'ordre : c\'est celui du site web et du PDF.')),
+        h('p', { class: 'note pgorder' }, 'Glissez ⠿ pour changer l\'ordre : c\'est celui du site web et du PDF.')),
       el.main))));
   paintNav();
   await open(first);
