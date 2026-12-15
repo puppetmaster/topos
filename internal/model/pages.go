@@ -20,8 +20,9 @@ import (
 // Une image se place seule sur sa ligne : ![légende](images/photo.jpg) (chemin relatif
 // au dossier du site) ; elle devient une figure, avec sa légende. Un réglage facultatif suit :
 // ![légende](images/photo.jpg){moyenne droite} : taille (petite, moyenne, grande) et position
-// (gauche, centre, droite ; une image petite ou moyenne à gauche ou à droite a le texte qui suit
-// à côté d'elle). Sans réglage : rendu habituel. Le reste est le Markdown habituel.
+// (gauche, centre, droite ; dans le PDF, une image petite ou moyenne à gauche ou à droite est habillée
+// par le texte qui suit, puis le texte reprend toute la largeur). Sans réglage : rendu habituel. Le reste
+// est le Markdown habituel.
 
 // MaxPageBytes : taille maximale du texte d'une page.
 const MaxPageBytes = 256 << 10

@@ -12,6 +12,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [0.10.0] - 2026-12-15
 
 ### Ajouté
+- PDF : une image petite ou moyenne, à gauche ou à droite dans une page libre, est **habillée par le texte** comme dans
+  un journal : le texte coule le long de l'image puis reprend toute la largeur dessous. Le gabarit embarque le paquet
+  Typst meander (et hy-dro-gen pour la césure), sous licence MIT, dans `themes/default/typst/vendor/` ; les fichiers
+  Typst d'un thème gardent désormais leurs sous-dossiers.
 - **Ouvrir depuis GitHub ou Codeberg** devient un assistant : il connecte le compte (GitHub, Codeberg, autre Forgejo ou
   Gitea) sans quitter la fenêtre, puis liste les **topos** du compte, et non plus tous ses dépôts : chaque dépôt des
   données avec son site (dépôt et adresse en ligne), les sites des topos d'une bibliothèque ; un topo déjà copié sur
