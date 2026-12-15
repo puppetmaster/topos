@@ -97,7 +97,7 @@ function loadFrom(d) {
   S.pageBreaks = (d.page_breaks || []).join(', '); // « Sauts de page avant les voies » : numéros séparés par des virgules
   S.warning = d.warning || ''; S.siteWarning = d.site_warning || '';
   S.illOrig = new Map(); S.pitchOrig = new Map();
-  S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', place: il.place || 'auto', route: il.route || '', width: il.width || 0, url: il.url, w: il.w, h: il.h }; });
+  S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', place: il.place || 'auto', route: il.route || '', width: il.width || 0, side: il.side === 'left' ? 'left' : 'right', url: il.url, w: il.w, h: il.h }; });
   S.refOrig = new Map(); S.photos = wrapPhotos(d.photos);
   S.refSel = null; S.align = false; S.calib = null;
   S.origById = new Map();
@@ -143,7 +143,6 @@ const clampNum = (v, lo, hi, def) => { const x = parseFloat(v); return Number.is
 const ILL_W_MIN = 10, ILL_W_MAX = 100, ILL_W_DEF = 0, ILL_W_COL = 49;
 const illIsCol = w => !w || (w > ILL_W_COL * 0.85 && w < ILL_W_COL * 1.12);
 const illWidthPct = il => il.width || ILL_W_COL;
-const illWidthTxt = il => (illIsCol(il.width) ? 'de la colonne' : il.width + ' %');
 // « 3, 7 » -> ["3", "7"] (doublons et vides écartés ; le serveur vérifie les numéros)
 const pageBreakList = t => [...new Set(String(t || '').split(/[\s,;]+/).filter(Boolean))];
 
@@ -157,7 +156,7 @@ const payload = () => (syncFrom(), {
   })),
   photos: S.photos.map(photoPayload),
   photo_order: S.photos.map(p => p.id),
-  illustrations: S.illustrations.map(il => ({ orig: S.illOrig.has(il.iid) ? S.illOrig.get(il.iid) : -1, file: il.file, caption: il.caption, credit: il.credit, place: il.place || 'auto', route: il.place === 'auto' ? il.route || '' : '', width: il.width ? clampNum(il.width, ILL_W_MIN, ILL_W_MAX, ILL_W_COL) : 0 })),
+  illustrations: S.illustrations.map(il => ({ orig: S.illOrig.has(il.iid) ? S.illOrig.get(il.iid) : -1, file: il.file, caption: il.caption, credit: il.credit, place: il.place || 'auto', route: il.place === 'auto' ? il.route || '' : '', width: il.width ? clampNum(il.width, ILL_W_MIN, ILL_W_MAX, ILL_W_COL) : 0, side: il.side === 'left' ? 'left' : '' })),
 });
 
 // facteurs de taille du texte de la photo (1 par défaut), arrondis comme le serveur

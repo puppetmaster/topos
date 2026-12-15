@@ -281,6 +281,35 @@ func TestSaveIllustrations(t *testing.T) {
 	}
 }
 
+func TestSaveIllustrationSide(t *testing.T) {
+	p := writeRich(t)
+	e := richEdit(t, p)
+	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../images/i1.jpg", Side: "left"}, {Orig: 1, File: "../images/i2.jpg", Side: "right"}}
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadSector(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Illustrations[0].Side != "left" || s.Illustrations[0].EffSide() != "left" || s.Illustrations[1].Side != "" || s.Illustrations[1].EffSide() != "right" {
+		t.Fatalf("%+v", s.Illustrations)
+	}
+	// retour à droite : clé retirée ; côté inconnu : refusé
+	e = richEdit(t, p)
+	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../images/i1.jpg"}}
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	if out := readFile(t, p); strings.Contains(out, "side:") {
+		t.Errorf("side non retiré :\n%s", out)
+	}
+	e.Illustrations = &[]IllustrationEdit{{Orig: 0, File: "../images/i1.jpg", Side: "haut"}}
+	if _, err := SaveSector(p, e, 0); err == nil {
+		t.Error("côté inconnu accepté")
+	}
+}
+
 func TestSavePitches(t *testing.T) {
 	p := writeRich(t)
 	// nil : longueurs et commentaire conservés

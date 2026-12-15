@@ -615,6 +615,8 @@ type Illustration struct {
 	Place string  `json:"place"`
 	Route string  `json:"route"`
 	Frac  float64 `json:"width"`
+	// Side : left | right (model.Illustration.EffSide) : côté de l'image quand la liste l'habille.
+	Side string `json:"side"`
 }
 
 // Relay : un relais (position normalisée) et son type (internal/belay).
@@ -1032,7 +1034,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 				if err != nil {
 					return nil, err
 				}
-				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, il.Route, il.EffWidth() / 100})
+				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, il.Route, il.EffWidth() / 100, il.EffSide()})
 			}
 			for _, r := range s.Routes {
 				color := rc.Theme.BandColor(r.Parsed.Band)

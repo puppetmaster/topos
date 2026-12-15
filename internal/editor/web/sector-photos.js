@@ -82,12 +82,12 @@ function renderIllPanel() {
       oninput: ev => field(() => { il.caption = ev.target.value; }) }),
     h('input', { type: 'text', class: 'f-ill-credit', placeholder: 'Crédit', maxlength: 200, 'aria-label': 'Crédit de l\'illustration ' + (i + 1), value: il.credit,
       oninput: ev => field(() => { il.credit = ev.target.value; }) }),
-    // PDF : où elle est (place, voie, largeur : voir model.IllustrationPlaces), en clair ; elle se place à la souris dans
-    // l'aperçu (« Mise en page PDF », l'illustration y est choisie). Déplacée faute de place : dit ici aussi.
+    // PDF : où, taille, côté (illControls, les mêmes dans l'aperçu « Mise en page PDF ») ; le résultat se voit dans
+    // l'aperçu, ouvert avec l'illustration choisie. Déplacée faute de place : dit ici aussi.
     h('div', { class: 'illpdf' },
-      h('span', { class: 'f-ill-where' }, 'PDF : ' + pdfbWhere(il)),
-      h('button', { type: 'button', class: 'btn sm f-ill-place', title: 'Ouvrir l\'aperçu du PDF avec cette illustration choisie : glissez-la, réglez sa largeur',
-        'aria-label': 'Placer l\'illustration ' + (i + 1) + ' dans l\'aperçu du PDF', onclick: () => pdfBlocksDialog(i) }, 'Placer dans l\'aperçu')),
+      ...illControls(il, i + 1, mut => { pushHistory(); mut(); renderIllPanel(); updateStatus(); }),
+      h('button', { type: 'button', class: 'btn sm f-ill-place', title: 'Ouvrir l\'aperçu du PDF avec cette illustration choisie',
+        'aria-label': 'Voir l\'illustration ' + (i + 1) + ' dans l\'aperçu du PDF', onclick: () => pdfBlocksDialog(i) }, 'Voir dans l\'aperçu')),
     illMovedNote(i)));
   // l'arrondi des coins vaut pour tout le topo : il se règle dans Apparence (thème)
   const look = h('p', { class: 'note f-ill-look' }, 'Coins arrondis des illustrations : pour tout le topo, dans ',
@@ -133,7 +133,7 @@ async function uploadIllustration(ev) {
     toast('Envoi de ' + f.name + '…');
     const res = await api(API + '/photo', { method: 'POST', body: fd });
     pushHistory();
-    S.illustrations.push({ iid: uid++, file: res.file, caption: '', credit: '', place: 'auto', route: '', width: res.width || ILL_W_DEF, url: res.url, w: res.w, h: res.h });
+    S.illustrations.push({ iid: uid++, file: res.file, caption: '', credit: '', place: 'auto', route: '', width: res.width || ILL_W_DEF, side: 'right', url: res.url, w: res.w, h: res.h });
     renderIllPanel(); updateStatus();
     toast('Illustration ajoutée');
   });

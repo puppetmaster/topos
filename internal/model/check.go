@@ -325,6 +325,9 @@ func (t *Topo) check(want issueScope) []Issue {
 				if il.Route != "" && !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == il.Route }) {
 					warnf(where, "illustration %d : route %q : aucune voie de ce numéro (placée à la suite de la liste)", i+1, il.Route)
 				}
+				if il.Side != "" && !slices.Contains(IllustrationSides, il.Side) {
+					errf(where, "illustration %d : side %q inconnu (%s)", i+1, il.Side, strings.Join(IllustrationSides, ", "))
+				}
 				if il.WidthPct != 0 && !(il.WidthPct >= IllustrationWidthMin && il.WidthPct <= IllustrationWidthMax) {
 					errf(where, "illustration %d : width %v hors de %v à %v", i+1, il.WidthPct, IllustrationWidthMin, IllustrationWidthMax)
 				}

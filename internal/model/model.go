@@ -415,9 +415,11 @@ type Illustration struct {
 	// WidthPct : largeur voulue dans le fil de la liste, en % de la largeur utile de la page
 	// (IllustrationWidthMin à Max) ; 0 (absent) = largeur d'une colonne de la liste (ou déduite
 	// des anciennes clés, voir EffWidth).
+	// Side : côté de l'illustration quand le texte de la liste l'habille (left | right ; vide : right).
 	Place    string  `yaml:"place,omitempty"`
 	Route    string  `yaml:"route,omitempty"`
 	WidthPct float64 `yaml:"width,omitempty"`
+	Side     string  `yaml:"side,omitempty"`
 	// Anciennes clés, lues seulement (EffWidth, EffPlace) et retirées à l'enregistrement par
 	// l'éditeur : size (s | m | l), scale (facteur), offset (décalage fin, ignoré).
 	Size   string  `yaml:"size,omitempty"`
@@ -465,6 +467,14 @@ func (il Illustration) EffWidth() float64 {
 		}
 	}
 	return math.Round(min(max(w, IllustrationWidthMin), IllustrationWidthMax))
+}
+
+// EffSide : côté effectif, left | right (right par défaut).
+func (il Illustration) EffSide() string {
+	if il.Side == "left" {
+		return "left"
+	}
+	return "right"
 }
 
 // Legacy : anciennes clés présentes (size, scale, offset, ou place list | after | photo | full).
@@ -791,13 +801,17 @@ func ValidWarning(s string) error {
 // IllustrationPlaces : emplacements d'une illustration dans le PDF (les photos du secteur ne sont
 // jamais réduites ni déplacées pour une illustration) :
 //   - auto : dans le fil de la liste, à sa largeur voulue : dans les colonnes (après sa voie, ou en
-//     tête de la deuxième colonne), sinon à côté de la liste, sinon dessous ; en page d'illustrations
+//     tête de la deuxième colonne), sinon habillée par la liste (en haut, du côté Side), sinon à côté
+//     de la liste, sinon dessous ; en page d'illustrations
 //     si rien ne tient sur la page de la liste
 //   - page : page d'illustrations après le secteur (jusqu'à 3 par page)
 //   - none : absente du PDF (reste sur le site web)
 //
 // Anciennes valeurs acceptées (voir EffPlace) : list, after, photo, full.
 var IllustrationPlaces = []string{"auto", "page", "none"}
+
+// IllustrationSides : côtés d'une illustration habillée par la liste des voies (vide : right).
+var IllustrationSides = []string{"left", "right"}
 
 // illustrationLegacyPlaces : anciennes valeurs de place, encore lues.
 var illustrationLegacyPlaces = []string{"list", "after", "photo", "full"}
