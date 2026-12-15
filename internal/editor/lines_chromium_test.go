@@ -37,6 +37,7 @@ func TestLinesChromium(t *testing.T) {
 
 	work := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(work, "xdg"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(work, "config")) // compte GitHub : jamais celui de la machine
 	demo := filepath.Join(work, "demo")
 	copyTree(t, filepath.Join("..", "..", "examples", "demo"), demo)
 	// une seconde photo (l'image d'un autre secteur du site)
