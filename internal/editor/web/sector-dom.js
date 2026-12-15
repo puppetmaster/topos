@@ -335,8 +335,9 @@ function initDom() {
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
   el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);
   // plein écran (setFullscreen) : la colonne des voies disparaît ; la barre du bas reçoit le choix de la voie et
-  // Annuler / Rétablir (l'en-tête aussi est masqué)
-  el.fsBtn = h('button', { class: 'btn sm ib fsbtn', type: 'button', id: 'f-fs', 'aria-pressed': 'false', 'aria-keyshortcuts': 'E', onclick: () => toggleFullscreen() });
+  // Annuler / Rétablir (l'en-tête aussi est masqué). Le bouton est une icône dans le coin de la photo, comme sur une
+  // carte ou une vidéo ; il y reste pour sortir du plein écran.
+  el.fsBtn = h('button', { class: 'btn ib fsbtn', type: 'button', id: 'f-fs', 'aria-pressed': 'false', 'aria-keyshortcuts': 'E', onclick: () => toggleFullscreen() });
   el.fsRoute = h('select', { id: 'f-fsroute', 'aria-label': 'Voie choisie', title: 'Voie choisie (○ : pas encore tracée)', onchange: ev => {
     const r = S.routes[+ev.target.value]; ev.target.blur();
     if (r) selectRoute(r.id); else if (S.sel != null) deselect();
@@ -359,7 +360,7 @@ function initDom() {
   el.bar = h('div', { class: 'stagebar' },
     h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' }, el.zoomRange, el.zoom,
       h('button', { class: 'btn sm', id: 'f-fit', title: 'Tout voir (F)', onclick: fit }, 'Ajuster')),
-    el.fsGrp, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote, el.fsBtn);
+    el.fsGrp, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote);
 
   // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
   el.overlay = h('select', { title: 'Ce que le PDF et le site dessinent sur la photo', onchange: ev => {
@@ -523,7 +524,7 @@ function initDom() {
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
 
-  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.sharedGrp, el.ctxBar), el.bar), el.side);
+  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.sharedGrp, el.ctxBar, el.fsBtn), el.bar), el.side);
   el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
   app.replaceChildren(el.editor);
   setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * (window.innerWidth <= 600 ? 0.36 : 0.42)) || 300, true);

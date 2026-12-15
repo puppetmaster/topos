@@ -1369,7 +1369,11 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .fsgrp { display: none; align-items: center; gap: var(--s1); }
 .fsgrp select { min-height: var(--ctl-h-sm); max-width: 14rem; padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); color: var(--fg); }
 .fsgrp .btn { min-width: var(--ctl-h-sm); font-size: 16px; }
-.stagebar .fsbtn { margin-left: auto; }
+/* plein écran : une icône dans le coin haut droit de la photo (les actions du tracé occupent le coin gauche) */
+.stagewrap > .fsbtn { position: absolute; z-index: 6; top: var(--s2); right: var(--s2); min-width: 40px; min-height: 40px; padding: 0; justify-content: center;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.stagewrap > .fsbtn .hico, .stagewrap > .fsbtn svg { width: 18px; height: 18px; }
+.ctxbar { max-width: calc(100% - 2 * var(--s2) - 48px); }
 .stagebar .penbtn[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .editor.sfs { position: fixed; inset: 0; z-index: 40; height: 100vh; height: 100dvh; background: var(--bg); grid-template-rows: auto minmax(0, 1fr); } /* en-tête masqué : bandeau puis photo */
 .editor.sfs > .appbar, .editor.sfs .guide, .editor.sfs .side, .editor.sfs .sidegrip { display: none; }
