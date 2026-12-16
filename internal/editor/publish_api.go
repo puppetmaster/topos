@@ -390,7 +390,7 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 	cleanup = func() { _ = os.RemoveAll(out) }
 	fail := func(e error) (string, func(), error) { cleanup(); return "", nil, e }
 	rc := func(sub string) *render.Context {
-		return &render.Context{Topo: t, Theme: th, OutDir: filepath.Join(out, sub), Cache: o.Cache, TypstTimeout: o.TypstTimeout,
+		return &render.Context{NoSystemFonts: o.EmbeddedThemeOnly, Topo: t, Theme: th, OutDir: filepath.Join(out, sub), Cache: o.Cache, TypstTimeout: o.TypstTimeout,
 			Logf: func(string, ...any) {}}
 	}
 	sr := site.Renderer{}

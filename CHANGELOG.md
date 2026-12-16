@@ -9,6 +9,33 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- PDF **pour une imprimerie** : `topo build --print` produit, dans `build/print/`, les pages intérieures (fond perdu
+  de 3 mm, marge de reliure côté dos, numéros côté extérieur, un seul format, nombre de pages pair, images en haute
+  définition) et la couverture à plat pour une reliure dos carré collé (4e de couverture, dos avec le titre, 1re),
+  avec un récapitulatif à transmettre à l'imprimeur. Le dos est estimé d'après le nombre de feuilles (`--paper`) ou
+  donné (`--spine`). `--pdfx` ajoute une version PDF/X-4 en CMJN (FOGRA39) avec Ghostscript. Voir
+  [Faire imprimer le topo](docs/guide/impression.md).
+- **Couvertures composées** dans l'éditeur (« Composer… », pages Informations du topo et de chaque site) : image
+  cadrée en la glissant, textes posés librement (glissés, élargis par leur poignée), police, taille, gras, italique,
+  alignement, couleur, contour et ombre ; formes et dessins (rectangle, ellipse, trait, flèche, crayon à main levée),
+  derrière ou devant les textes, avec annuler et rétablir ; images posées (logo, photo) et choix de l'image de fond
+  depuis la fenêtre ; alignement sur la page ou entre plusieurs éléments choisis, aimant au centre de la page. Les polices sont celles du thème et celles installées sur l'ordinateur (pas
+  sur le service hébergé) ; l'aperçu utilise les mêmes fichiers que le PDF, qui les copie à côté de son gabarit. Clé
+  `cover_design:` de `topo.yaml` et `site.yaml` (voir le format).
+- PDF : la **couverture d'un site ouvre ce site** dans le topo complet (une page pleine avant sa présentation) ; elle
+  servait seulement au PDF du site seul.
+- Éditeur : menu Aperçu ▾, « **Pour l'imprimerie…** » prépare ces fichiers (papier des pages intérieures choisi dans une liste, dos calculé ou donné par l'imprimeur, PDF/X-4 au choix), affiche le récapitulatif et
+  les télécharge dans une archive zip, sans rien écrire dans le topo ni le publier avec la page web.
+
+### Modifié
+- **Format des fichiers 2** : un topo qui a une couverture composée (`cover_design:`) passe au format 2 (écrit par
+  l'éditeur dans `topo.yaml`, ou `library.yaml` pour un site de bibliothèque) ; les versions précédentes de topo le
+  refusent avec un message clair. Les autres topos restent au format 1.
+- PDF : **rien n'est plus écrit sur une image de couverture** (titre, auteurs, date) : elle est imprimée telle quelle,
+  les textes se composent dans l'éditeur. `cover_title` n'a plus d'effet. Le PDF d'un site sans couverture a une
+  couverture générée (ses photos et son nom) au lieu de sa vignette sans titre.
+
 ## [0.10.0] - 2026-12-15
 
 ### Ajouté

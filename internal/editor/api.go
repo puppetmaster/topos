@@ -320,7 +320,7 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		// premiers pas : auteurs encore ceux du squelette, publication réglée
 		"authorsDefault": authorsDefault(t), "publishSet": t.Publish != nil && t.Publish.Git != "",
 		"fonts": th.Fonts, "text": th.Text, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": scrubPaths(berr),
-		"pdf": s.opts.PDF, "pdfReady": hasPDF, "typst": typstAvailable(), "previewPort": s.previewPort, "previewOrigin": s.previewOrigin(),
+		"pdf": s.opts.PDF, "pdfReady": hasPDF, "typst": typstAvailable(), "gs": ghostscriptAvailable(), "previewPort": s.previewPort, "previewOrigin": s.previewOrigin(),
 	})
 }
 

@@ -266,6 +266,31 @@ de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md
 Le format du papier (A4 ou A5) et l'orientation sont des réglages du topo : un topo de poche combine par exemple le
 style Compact et le format A5.
 
+### Couvertures
+
+Le topo et chacun de ses sites ont une couverture, que l'on compose dans l'éditeur (pages Informations du topo et
+du site, « Composer… ») :
+
+- **une image** (« Image… ») est imprimée telle quelle : rien n'est jamais écrit dessus. On la cadre en la glissant ;
+- **des textes** se posent où l'on veut : on les glisse, on les élargit par leur poignée, on règle la police, la
+  taille, le gras ou l'italique, l'alignement, la couleur, un contour et une ombre pour rester lisible sur une photo ;
+- **des formes et des dessins** : rectangle ou bandeau (sous un titre, pour qu'il reste lisible sur la photo),
+  ellipse ou pastille, trait, flèche, et crayon pour dessiner à main levée au doigt, à la souris ou au stylet. Chaque
+  forme a sa couleur, son contour, son épaisseur, son opacité, et se place derrière ou devant les textes ; Maj
+  dessine un carré ou un cercle. Annuler (Ctrl+Z) reprend le dernier geste ;
+- **des images posées** (logo, photo, dessin) : choisies parmi celles du topo ou envoyées depuis la fenêtre, elles
+  se redimensionnent par leurs coins sans se déformer. L'image de fond se choisit aussi depuis la fenêtre ;
+- **l'alignement** : un élément choisi se centre ou se cale sur un bord de la page ; plusieurs (Maj + clic, ou le
+  bouton ⊕ sur tablette) s'alignent entre eux. En glissant, un élément s'aimante au centre de la page, repère à
+  l'appui ;
+- **les polices** sont celles du thème et toutes celles installées sur l'ordinateur ; l'aperçu utilise les mêmes
+  fichiers que le PDF ;
+- **sans image ni texte**, la couverture du topo est générée : titre, sous-titre, auteurs et date sur un cartouche,
+  par-dessus une mosaïque de vos photos.
+
+La couverture d'un site **ouvre ce site dans le PDF du topo complet** (une page pleine juste avant sa présentation) et
+fait aussi la couverture du PDF du site seul. Un site sans couverture s'ouvre directement sur sa présentation.
+
 Un PDF en portrait l'est sur toutes ses pages. Un PDF en paysage garde en paysage les pages des secteurs ; toutes les
 autres (couverture, présentation et crédits, table des sites, ouverture de chaque site, histoire et autres pages
 libres, index) sont de vraies pages **portrait** : l'imprimante tourne la feuille, le texte reste droit à l'écran.

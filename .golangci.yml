@@ -39,9 +39,9 @@ linters:
           - gosec
           - gocritic
       # Fichiers hors périmètre de cette passe (modifiés en parallèle) : faux positifs justifiés, ciblés par texte.
-      - path: internal/render/pdf/(pdf|elements)\.go
+      - path: internal/render/pdf/(pdf|elements|print)\.go
         linters: [gosec]
-        text: "G204" # typst lancé sans shell, arguments construits par le programme
+        text: "G204" # typst et gs lancés sans shell, arguments construits par le programme
       - path: internal/render/site/offline\.go
         linters: [gosec]
         text: "G115" # composantes d'une couleur #rrggbb déjà bornées

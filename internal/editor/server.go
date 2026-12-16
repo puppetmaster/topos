@@ -653,6 +653,10 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST "+p+"/preview", jsonOnly(sc((*scope).handlePreview)))
 		mux.HandleFunc("POST "+p+"/photo-widths", jsonOnly(sc((*scope).handlePhotoWidths)))
 		mux.HandleFunc("POST "+p+"/pdf", jsonOnly(sc((*scope).handlePDFBuild)))
+		mux.HandleFunc("POST "+p+"/print", jsonOnly(sc((*scope).handlePrintBuild)))
+		mux.HandleFunc("GET "+p+"/fonts", sc((*scope).handleFonts))
+		mux.HandleFunc("GET "+p+"/font/{id}", sc((*scope).handleFontFile))
+		mux.HandleFunc("GET "+p+"/print.zip", sc((*scope).handlePrintZip))
 		mux.HandleFunc("GET "+p+"/pdf-preview/{site}/{sector}", sc((*scope).handlePDFPreview))
 	}
 	// médias : confinés au dossier d'un site, ou d'un topo (jamais l'un dans l'autre) ;

@@ -34,7 +34,30 @@ type Context struct {
 	// PreviewPPI > 0 : rend les pages en PNG (<OutDir>/p-NN.png) à cette
 	// résolution au lieu d'un PDF (aperçu de l'éditeur).
 	PreviewPPI int
+	// NoSystemFonts : les couvertures n'utilisent que les polices du thème (service hébergé : les polices
+	// de la machine ne sont pas celles des utilisateurs).
+	NoSystemFonts bool
+	// Print : PDF pour une imprimerie (nil : PDF à l'écran). Voir Print.
+	Print *Print
 }
+
+// Print : réglages du PDF pour une imprimerie (reliure dos carré collé) : pages intérieures
+// avec fond perdu et marge de reliure, et couverture à plat (4e, dos, 1re) dans un second fichier.
+type Print struct {
+	Bleed   float64 // fond perdu autour de chaque page, en mm
+	Binding float64 // marge ajoutée côté dos (la reliure collée en mange une partie), en mm
+	Spine   float64 // épaisseur du dos, en mm (0 : nombre de feuilles × Paper)
+	Paper   float64 // épaisseur d'une feuille, en mm (calcul du dos)
+	PDFX    bool    // aussi en PDF/X-4 CMJN (Ghostscript nécessaire)
+	ICC     string  // profil CMJN du PDF/X-4 (vide : FOGRA39 s'il est trouvé, sinon celui de Ghostscript)
+}
+
+// Réglages par défaut d'un PDF pour l'imprimerie.
+const (
+	PrintBleed   = 3.0 // fond perdu usuel des imprimeries
+	PrintBinding = 4.0 // dos carré collé
+	PrintPaper   = 0.1 // papier couché 115 g environ
+)
 
 // Renderer produit une sortie à partir d'un topo.
 type Renderer interface {

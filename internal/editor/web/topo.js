@@ -195,7 +195,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     return {
       title: m.title, subtitle: m.subtitle || '', date: m.date || '', lang: m.lang, grading: m.grading,
       license: m.license || '',
-      cover: m.cover || '', coverURL: m.cover_url || '', coverTitle: m.cover_title,
+      cover: m.cover || '', coverURL: m.cover_url || '', coverDesign: m.cover_design || {},
       banner: m.banner || '', bannerURL: m.banner_url || '',
       panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
       panoAnnots: m.panorama ? m.panorama.annotations || [] : [],
@@ -211,7 +211,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     return {
       ...(meta.multi ? {} : { parking: geoBody(f.parking), foot: geoBody(f.foot) }), // à plusieurs sites : propres à chaque site
       title: f.title, subtitle: f.subtitle, date: f.date, lang: f.lang, grading: f.grading, license: f.license,
-      cover: f.cover, cover_title: f.coverTitle, banner: f.banner,
+      cover: f.cover, cover_design: f.coverDesign || {}, banner: f.banner,
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
       authors: f.authors.map(a => ({ orig: a.orig, role: a.role, names: splitNames(a.names) })),
@@ -423,31 +423,42 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       h('p', { class: 'note' }, (topo.inLibrary ? 'Les sites sont partagés entre topos : ' : 'Ce topo a plusieurs sites : ') + 'la position (latitude, longitude), le panorama, la description et l\'accès de chaque site se règlent sur sa page' + (topo.inLibrary ? ' (le changement vaut dans tous les topos qui utilisent le site).' : '.')),
       h('ul', { class: 'sitelinks' }, topo.sites.map(st => h('li', null, h('a', { href: siteURL(st.slug), onclick: ev => { if (!guard(siteURL(st.slug))) ev.preventDefault(); } }, st.name)))));
   }
-  let coverOwn = null, coverStash = null; // coverOwn : choix « Mon image » avant d'avoir choisi le fichier
   function imagesCard() {
     el.images = mount(() => {
-      // Couverture : générée (titre, auteurs, date sur une mosaïque de photos du topo, son panorama ou un aplat de la couleur
-      // d'accent) ou image fournie ; « l'image contient déjà le titre » = cover_title: false.
-      const own = coverOwn || F.cover !== '';
-      const ct = h('input', { type: 'checkbox', checked: !F.coverTitle, onchange: () => { F.coverTitle = !ct.checked; changed(true); } });
-      const mode = (value, label, hint) => {
-        const r = h('input', { type: 'radio', name: 'covermode', checked: own === value, onchange: () => {
-          coverOwn = value;
-          if (!value) { coverStash = { path: F.cover, url: F.coverURL }; F.cover = ''; F.coverURL = ''; F.coverTitle = true; }
-          else if (coverStash && coverStash.path) { F.cover = coverStash.path; F.coverURL = coverStash.url; }
-          changed(true); el.images.update();
-        } });
-        return h('label', { class: 'chk' }, r, ' ', h('strong', null, label), ' ', h('span', { class: 'note' }, hint));
-      };
+      // Couverture du PDF : une image (rien n'est écrit dessus) et/ou des textes composés (coverEditor) ; sans
+      // rien, la couverture générée (titre, sous-titre, auteurs et date sur une mosaïque de photos du topo).
       const cap = h('input', { type: 'text', value: F.panoCaption, maxlength: lim.caption, disabled: F.panoImage === '', placeholder: 'Légende du panorama', autocomplete: 'off', 'aria-label': 'Légende du panorama',
         oninput: () => { F.panoCaption = cap.value; changed(); } });
+      const d = F.coverDesign || {};
+      const composed = F.cover !== '' || (d.texts || []).length > 0 || !!d.color;
+      const compose = async () => {
+        const r = await coverEditor({ title: 'Couverture du topo', image: F.cover ? { path: F.cover, url: coverImgURL(F.coverURL, 1600) } : null,
+          aspect: meta.cover_aspect, design: F.coverDesign, defaultText: F.title });
+        if (r === null) return;
+        F.coverDesign = r.design;
+        if (!r.image) { F.cover = ''; F.coverURL = ''; } else if (r.image.path !== F.cover) { F.cover = r.image.path; F.coverURL = r.image.url; }
+        changed(true); el.images.update();
+      };
       return [
-        h('div', { role: 'radiogroup', 'aria-label': 'Couverture du PDF' },
-          mode(false, 'Couverture générée', ': titre, sous-titre, auteurs et date sur une mosaïque de vos photos (ou le panorama).'),
-          mode(true, 'Mon image', ': une image de couverture à vous.')),
-        own ? imageRow('cover', 'cover', 'coverURL', 'Image de couverture') : null,
-        own ? h('label', { class: 'chk' }, ct, ' L\'image contient déjà le titre (ne pas le superposer)') : null,
-        own && F.cover === '' ? h('p', { class: 'note warn' }, 'Aucune image choisie : le PDF utilise la couverture générée.') : null,
+        h('div', { class: 'imgrow covrow' },
+          h('button', { class: 'cvprevbtn', title: 'Composer la couverture', 'aria-label': 'Composer la couverture', onclick: compose },
+            coverThumb({ design: d, image: coverImgURL(F.coverURL, 480), aspect: meta.cover_aspect,
+              generated: h('span', { class: 'note' }, 'générée') })),
+          h('div', { class: 'imginfo' },
+            h('strong', null, 'Couverture du PDF'),
+            h('div', { class: 'imgbtns' },
+              h('button', { class: 'btn sm primary', onclick: compose }, 'Composer…'),
+              h('button', { class: 'btn sm', onclick: async () => {
+                const r = await pickImage('cover', F.cover);
+                if (r === null) return;
+                if (r === 'none') { F.cover = ''; F.coverURL = ''; } else { F.cover = r.path; F.coverURL = r.url; }
+                changed(true); el.images.update();
+              } }, F.cover ? 'Changer l\'image…' : 'Image…'),
+              F.cover ? h('button', { class: 'btn sm danger', onclick: () => { F.cover = ''; F.coverURL = ''; changed(true); el.images.update(); } }, 'Sans image') : null,
+              composed && !F.cover ? h('button', { class: 'btn sm', onclick: () => { F.coverDesign = {}; changed(true); el.images.update(); } }, 'Couverture générée') : null),
+            h('p', { class: 'note' }, F.cover ? 'L\'image est imprimée telle quelle, rien n\'y est écrit : ajoutez vos textes avec « Composer… ».'
+              : composed ? 'Couverture composée sur un aplat de couleur.'
+              : 'Générée : titre, sous-titre, auteurs et date sur une mosaïque de vos photos. « Composer… » pour la faire vous-même.'))),
         h('hr'),
         imageRow('banner', 'banner', 'bannerURL', 'Bannière du site web'),
         h('p', { class: 'note' }, F.banner ? 'Grande image en tête de l\'accueil du site web, titre et chiffres clés par-dessus.'
@@ -609,7 +620,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     let m;
     try { m = await api('/api/topo/meta'); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
     const d = formFrom(m);
-    const lines = Autosave.diffFields(d, F, { title: 'Titre', subtitle: 'Sous-titre', date: 'Date', lang: 'Langue', grading: 'Système de cotation', license: 'Licence', cover: 'Couverture', coverTitle: 'Titre sur la couverture',
+    const lines = Autosave.diffFields(d, F, { title: 'Titre', subtitle: 'Sous-titre', date: 'Date', lang: 'Langue', grading: 'Système de cotation', license: 'Licence', cover: 'Couverture', coverDesign: 'Couverture composée',
       panoImage: 'Panorama', panoCaption: 'Légende du panorama', banner: 'Bannière du site web', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', pdfPaper: 'Papier', pdfOri: 'Orientation du PDF', authors: 'Auteurs', intro: 'Introduction' });
     if (!await Autosave.keepDialog(lines)) return;
     mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text; savedKey = '';

@@ -34,7 +34,8 @@ title: Bouilland
   est au format 2, plus récent que celui que lit cette version de topo (format 1) : mettez topo à jour ». Sans ce
   contrôle, l'ancienne version buterait sur la première clé nouvelle avec une erreur obscure.
 - Une valeur qui n'est pas un entier de 1 ou plus est une erreur.
-- Les fichiers racine que topo crée portent `format: 1` : `topo init`, `topo new-topo`, `topo init --library`, nouveau
+- Les fichiers racine que topo crée portent `format: 1`, et ne passent à un format plus récent que lorsqu'ils en
+  utilisent une nouveauté : `topo init`, `topo new-topo`, `topo init --library`, nouveau
   topo ou nouvelle bibliothèque dans l'éditeur, bibliothèque créée par `topo migrate --library`.
 - Les **anciens formats restent lus**. Les anciennes écritures encore acceptées sont listées dans
   [Écritures anciennes](#écritures-anciennes), et `topo check` les signale.
@@ -57,6 +58,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `topo check`, ne chan
 | Format | Version de topo | Changements |
 |---|---|---|
 | 1 | décembre 2026 (0.x) | Première version numérotée : le format décrit dans ce document. Les topos écrits avant, sans `format:`, sont au format 1. |
+| 2 | 0.11 | Couvertures composées : clé `cover_design:` de `topo.yaml` et de `site.yaml`. L'éditeur écrit `format: 2` dans `topo.yaml` (ou dans `library.yaml` pour un site de bibliothèque) dès qu'une couverture composée est enregistrée ; un topo qui n'en a pas reste au format 1, lisible par les versions précédentes. |
 
 ## Organisation des dossiers
 
@@ -123,8 +125,9 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `lang` | `fr` \| `en` | `fr` | Langue des textes générés (libellés du PDF et du site). Toute autre valeur est refusée. |
 | `grading` | `french` \| `uiaa` \| `yds` \| `font` | `french` | Système de cotation de toutes les voies du topo. |
 | `theme` | texte | `default` | Thème : nom d'un thème embarqué, ou thème du dossier `theme/` du topo. |
-| `cover` | chemin | | Image de couverture du PDF. Sans elle, couverture générée (mosaïque de photos, sinon panorama, sinon aplat). |
-| `cover_title` | booléen | `true` | Superposer titre et auteurs à la couverture. `false` si l'image contient déjà son titre. |
+| `cover` | chemin | | Image de couverture du PDF, imprimée telle quelle (rien n'y est écrit). Sans elle ni `cover_design`, couverture générée (titre, auteurs et date sur une mosaïque de photos, sinon le panorama, sinon un aplat). |
+| `cover_design` | [Couverture composée](#couverture-composée) | | Cadrage de l'image, fond sans image et textes de la couverture. |
+| `cover_title` | booléen | | Ancienne clé, sans effet : rien n'est écrit sur une image de couverture. L'éditeur la retire. |
 | `banner` | chemin | | Image de l'en-tête de l'accueil du site web. Défaut : couverture, sinon panorama, sinon mosaïque des sites. |
 | `panorama` | [Panorama](#panorama) | | Vue générale du topo. |
 | `authors` | liste de [Crédit](#crédit) | | Auteurs, photographes, etc. |
@@ -178,7 +181,8 @@ machine.
 | `foot` | `{ lat, lon }` | | Point d'accès au pied de la falaise. |
 | `panorama` | [Panorama](#panorama) | | Vue d'ensemble du site. |
 | `thumb` | chemin | première photo des secteurs | Vignette du site (accueil, en-tête). |
-| `cover` | chemin | vignette, sinon mosaïque | Couverture du PDF du site seul. |
+| `cover` | chemin | | Couverture du site : ouvre le site dans le PDF du topo complet (une page pleine avant sa présentation) et fait la couverture du PDF du site seul. Sans elle ni `cover_design` : pas de page de couverture, et le PDF du site seul a une couverture générée. |
+| `cover_design` | [Couverture composée](#couverture-composée) | | Comme celle du topo. |
 | `pages` | liste de [Page](#page-libre) | | Pages libres du site. |
 | `sectors` | liste de noms de fichiers | ordre alphabétique | Ordre des secteurs (`01-mur.yaml`). |
 
@@ -343,6 +347,47 @@ panorama:
 | `image` | chemin | **Obligatoire.** Relatif au dossier du topo (`topo.yaml`) ou du site (`site.yaml`). |
 | `caption` | Markdown en ligne | Légende. |
 | `annotations` | liste d'[Annotation](#annotation) | Éléments dessinés sur le panorama. |
+
+## Couverture composée
+
+Clé `cover_design:` de `topo.yaml` et de `site.yaml`, écrite par l'éditeur (« Composer… »). Positions et tailles sont
+relatives à la page : la même composition vaut en A4 ou A5, en portrait ou en paysage.
+
+| Clé | Type | Défaut | Rôle |
+|---|---|---|---|
+| `focus` | `[x, y]` | `[0.5, 0.5]` | Point de l'image (`cover`) gardé visible quand elle est rognée au format de la page (0 à 1). |
+| `color` | `#rrggbb` | couleur d'accent | Fond de la couverture sans image. |
+| `texts` | liste | | Textes posés sur la couverture (20 au plus). |
+| `shapes` | liste | | Formes et dessins (100 au plus), dans l'ordre du dessin : derrière les textes, sauf `front`. |
+
+Chaque texte : `text` (300 caractères au plus, retours à la ligne permis), `x` et `y` (0 à 1 : `y` est le haut du
+bloc, `x` son bord gauche, son milieu ou son bord droit selon `align`), `w` (largeur du bloc, 0,05 à 1, défaut 0,9),
+`size` (taille en pour cent de la hauteur de la page, 0,5 à 40), `font` (famille ; défaut : la police des titres),
+`bold`, `italic`, `align` (`left` | `center` | `right`, défaut `center`), `color` (défaut blanc), `outline` (couleur du
+contour, aucun par défaut), `shadow` (ombre portée).
+
+Chaque forme : `kind` (`rect`, `ellipse`, `image` : boîte `x`, `y`, `w`, `h` ; une `image` a son fichier dans `file`,
+relatif au dossier du topo ou du site comme `cover`, et ni remplissage ni trait ; `line` : deux `points` ; `path` : tracé à main
+levée, courbe lisse passant par ses `points`), `fill` (remplissage d'un rectangle ou d'une ellipse), `stroke` et `width`
+(couleur et épaisseur du trait, en pour cent de la hauteur de la page, 5 au plus), `opacity` (0,05 à 1, opaque par
+défaut), `radius` (coins d'un rectangle), `arrow` (pointe au bout d'un trait), `front` (devant les textes). Les
+coordonnées peuvent déborder un peu de la page (−0,5 à 1,5), dans le fond perdu ; 20 000 points de tracé au plus.
+
+```yaml
+cover: images/couverture.jpg
+cover_design:
+  focus: [0.5, 0.3]
+  texts:
+    - {text: Les topos du pays beaunois, x: 0.5, "y": 0.08, size: 9, font: Abril Fatface, shadow: true}
+    - {text: "Escalade\nen Côte-d'Or", x: 0.94, "y": 0.85, w: 0.5, size: 4, align: right, italic: true}
+  shapes:
+    - {kind: rect, x: 0, "y": 0.05, w: 1, h: 0.14, fill: '#000000', opacity: 0.4}
+    - {kind: line, points: [[0.1, 0.9], [0.5, 0.82]], stroke: '#f1d750', width: 0.6, arrow: true}
+```
+
+La police est cherchée dans le thème du topo, puis parmi les polices installées sur l'ordinateur (pas sur le service
+hébergé) ; ses fichiers sont copiés à côté du gabarit du PDF à chaque génération. Introuvable, elle est remplacée par
+la police des titres, avec un avertissement.
 
 ## Annotation
 

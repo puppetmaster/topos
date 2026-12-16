@@ -385,6 +385,7 @@ label .val { float: right; font-variant-numeric: tabular-nums; color: var(--fg);
 .modal.dlg .note { color: var(--muted); font-size: 13px; }
 .dlgfield { display: block; margin-top: .6rem; font-size: 12px; color: var(--muted); }
 .dlgfield input { width: 100%; padding: .4rem .6rem; margin-top: .2rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); font-size: 14px; }
+.dlgcheck { display: flex; gap: .5rem; align-items: center; margin-top: .8rem; font-size: 13px; }
 .dlgactions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem !important; }
 
 /* page « Topo » (topo.js) */
@@ -1625,3 +1626,61 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .form .titlerow #f-num { flex: none; width: 3.2rem; text-align: center; font-weight: 700; font-size: 1.1rem; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
 .form .titlerow #f-name { flex: 1 1 auto; min-width: 0; font-weight: 650; font-size: 1.1rem; }
 .form details#f-data > summary .muted { font-weight: 400; }
+
+/* ----- couvertures composées (cover-editor.js) : page à l'échelle, textes en unités de sa hauteur (cqh) ----- */
+.cvpage { position: relative; overflow: hidden; container-type: size; background: var(--surface2); width: 100%; user-select: none; }
+.cvpage.generated { display: grid; place-items: center; }
+.cvimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: auto; }
+.cvtext { position: absolute; white-space: pre-wrap; overflow-wrap: normal; word-break: normal; margin: 0; } /* comme le PDF : un mot trop long dépasse, jamais coupé */
+.cvpage.edit .cvtext { cursor: move; touch-action: none; }
+.cvpage.edit .cvtext:hover { outline: 1px dashed rgb(255 255 255 / .7); }
+.cvpage.edit .cvtext.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cvpage.edit .cvimg { cursor: grab; touch-action: none; }
+.cvgrip { position: absolute; right: -9px; top: 50%; width: 14px; height: 28px; margin-top: -14px; border-radius: 6px; background: var(--accent); border: 2px solid #fff; cursor: ew-resize; touch-action: none; }
+.cvthumb { width: 100%; }
+.cvprevbtn { flex: none; width: 112px; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface2); cursor: pointer; }
+.cvprevbtn:hover { border-color: var(--accent); }
+.covrow { align-items: flex-start; }
+.modal.coved { padding: var(--s3); }
+.modal.coved .box { max-width: min(76rem, 100%); width: 100%; max-height: 96vh; display: flex; flex-direction: column; padding: var(--s3) var(--s4) var(--s4); }
+.cvhead { display: flex; align-items: center; gap: var(--s2); }
+.cvhead h2 { margin: 0; }
+.cvhead .sp { flex: 1; }
+.cvbody { display: flex; gap: var(--s4); min-height: 0; flex: 1; margin-top: var(--s3); }
+.cvwrap { flex: 1; min-width: 0; display: grid; place-items: center; background: var(--surface2); border-radius: 10px; padding: var(--s3); }
+.cvstage { height: min(78vh, 900px); max-width: 100%; display: grid; place-items: center; }
+.cvstage { width: 100%; }
+.cvstage .cvpage { box-shadow: var(--shadow); } /* taille posée en pixels par cover-editor.js (fit) */
+.cvpanel { width: 19rem; flex: none; overflow: auto; display: flex; flex-direction: column; gap: var(--s2); }
+.cvtools { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.cvfield { display: flex; flex-direction: column; gap: .2rem; font-size: 12px; color: var(--muted); }
+.cvfield textarea, .cvfield input[type=text] { font-size: 14px; padding: .35rem .5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); }
+.cvrow { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; font-size: 13px; }
+.cvrow input[type=color], .cvtools input[type=color] { width: 2rem; height: 1.6rem; padding: 0; border: 1px solid var(--border); border-radius: 6px; vertical-align: middle; }
+.cvpanel .seg .btn.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+@media (max-width: 760px) {
+  .modal.coved { padding: 0; }
+  .modal.coved .box { max-height: 100vh; height: 100vh; border-radius: 0; padding: var(--s2) var(--s3); }
+  .cvbody { flex-direction: column; overflow: auto; }
+  .cvstage { height: 52vh; }
+  .cvpanel { width: auto; overflow: visible; }
+}
+/* formes et tracés des couvertures (calques SVG de la page) */
+.cvshapes, .cvhandles { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.cvpage.edit .cvshapes g > * { pointer-events: visiblePainted; cursor: move; }
+.cvpage.edit .cvshapes .cvhit { pointer-events: stroke; }
+.cvpage.edit .cvshapes g.sel > :not(.cvhit) { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 3px var(--accent)); }
+.cvknob { pointer-events: all; fill: #fff; stroke: var(--accent); stroke-width: 4; cursor: nwse-resize; touch-action: none; }
+.cvstage:not([data-tool="select"]) .cvpage { cursor: crosshair; }
+.cvstage:not([data-tool="select"]) .cvpage * { pointer-events: none !important; }
+.cvtoolbar { display: flex; gap: .3rem; flex-wrap: wrap; margin-top: var(--s2); }
+.cvtoolbar .btn { min-width: 2.2rem; font-size: 15px; }
+.cvtoolbar .btn.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.cvpage.edit { touch-action: none; } /* dessin au doigt ou au stylet : pas de défilement */
+.cvguides { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cvguides line { stroke: #ff3da0; stroke-width: 2; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; }
+.cvsep { width: 1px; align-self: stretch; background: var(--border); margin: 0 .2rem; }
+.cvalign .btn { min-width: 2rem; }
+.modal.dlg .dlgsub { font-size: 14px; margin: var(--s3) 0 0; }
+.modal.dlg .dlgfield select { width: 100%; padding: .4rem .5rem; margin-top: .2rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 14px; }
+.printspec { white-space: pre-wrap; font-size: 12px; background: var(--surface2); padding: var(--s2) var(--s3); border-radius: 8px; margin: var(--s2) 0; }

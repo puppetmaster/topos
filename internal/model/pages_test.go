@@ -25,8 +25,8 @@ func twoSites(t *testing.T, extra map[string]string) string {
 	return tree(t, files)
 }
 
-// Le PDF d'un site seul : titre du site, topo en sous-titre, couverture du site (sinon
-// sa vignette), description en introduction ; le topo d'origine est intact.
+// Le PDF d'un site seul : titre du site, topo en sous-titre, couverture du site (sans elle, la couverture
+// générée : jamais la vignette), description en introduction ; le topo d'origine est intact.
 func TestForSite(t *testing.T) {
 	tp, err := Load(twoSites(t, nil))
 	if err != nil {
@@ -34,7 +34,7 @@ func TestForSite(t *testing.T) {
 	}
 	a := tp.ForSite("a")
 	if a == nil || a.Title != "Arc" || a.Subtitle != "Les topos" || a.Slug != tp.Slug+"-a" || len(a.Sites) != 1 ||
-		a.Intro != "Le site **A**." || !strings.HasSuffix(a.CoverAbs, "vignette.jpg") || len(a.Authors) != 1 {
+		a.Intro != "Le site **A**." || a.CoverAbs != "" || len(a.Authors) != 1 {
 		t.Fatalf("site a : %+v", a)
 	}
 	if b := tp.ForSite("b"); !strings.HasSuffix(b.CoverAbs, "couv.jpg") {

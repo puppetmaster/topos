@@ -130,6 +130,64 @@ try {
   await P.press('Escape'); await sleep(200);
   ok('Publier : Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.pub')`));
 
+  // Pour l'imprimerie : papier dans une liste, dos calculé (son champ n'apparaît que si l'imprimeur a donné sa valeur),
+  // une valeur illisible bloque le bouton
+  await P.ev(`(printDialog(), 0)`); // sans attendre sa promesse (résolue à la fermeture)
+  await P.waitFor(`!!document.querySelector('.modal.dlg[class] [aria-label="Fichiers pour l\\'imprimerie"]')`, 5000);
+  ok('imprimerie : papier en liste (couché mat 115 g par défaut), dos calculé', await P.ev(`(() => {
+    const sel = document.querySelector('.modal.dlg select[aria-label="Papier des pages intérieures"]');
+    const sp = document.querySelector('.modal.dlg [aria-label="Épaisseur du dos en mm"]');
+    return !!sel && sel.value === '0.1' && sp.closest('label').hidden && !document.querySelector('.modal.dlg .dlgactions .primary').disabled;
+  })()`));
+  await P.ev(`(() => { const c = [...document.querySelectorAll('.modal.dlg .dlgcheck input')].find(i => /imprimeur m/.test(i.parentElement.textContent)); c.click();
+    const i = document.querySelector('.modal.dlg [aria-label="Épaisseur du dos en mm"]'); i.value = 'abc'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  ok('imprimerie : épaisseur de l\'imprimeur illisible, bouton bloqué', await P.ev(`document.querySelector('.modal.dlg .dlgactions .primary').disabled`));
+  await P.ev(`(() => { const i = document.querySelector('.modal.dlg [aria-label="Épaisseur du dos en mm"]'); i.value = '8,4'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  ok('imprimerie : « 8,4 » accepté', await P.ev(`!document.querySelector('.modal.dlg .dlgactions .primary').disabled`));
+  await P.ev(`(() => { const s = document.querySelector('.modal.dlg select'); s.value = 'other'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  ok('imprimerie : « Autre papier » demande l\'épaisseur d\'une feuille', await P.ev(`!document.querySelector('.modal.dlg [aria-label="Épaisseur d\\'une feuille en mm"]').closest('label').hidden`));
+  await P.press('Escape'); await sleep(200);
+  ok('imprimerie : Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.dlg')`));
+
+  // Couverture composée : la fenêtre montre les textes, « + Texte » en ajoute un, les polices arrivent (thème d'abord)
+  await P.ev(`(coverEditor({ title: 'Couverture', aspect: 210 / 297, design: { texts: [{ text: 'Mon topo', x: 0.5, y: 0.2, size: 8 }] } }), 0)`);
+  await P.waitFor(`!!document.querySelector('.modal.coved .cvpage .cvtext')`, 5000);
+  ok('couverture : le texte est posé', await P.ev(`document.querySelectorAll('.modal.coved .cvtext').length === 1 && document.querySelector('.modal.coved .cvtext').textContent === 'Mon topo'`));
+  await P.ev(`document.querySelector('.cvtoolbar [aria-label="Texte"]').click()`);
+  ok('couverture : l\'outil Texte en ajoute un, sélectionné', await P.ev(`document.querySelectorAll('.modal.coved .cvtext').length === 2 && !!document.querySelector('.modal.coved .cvtext.sel')`));
+  ok('couverture : polices du thème proposées', await P.ev(`[...document.querySelectorAll('#cvfonts option')].some(o => o.value === 'Kalam')`));
+  // dessin : un rectangle tracé avec son outil est choisi (poignées), « Annuler » le retire, « Rétablir » le remet
+  await P.ev(`(() => {
+    document.querySelector('.cvtoolbar [aria-label="Rectangle ou bandeau"]').click();
+    const pg = document.querySelector('.cvstage .cvpage'), r = pg.getBoundingClientRect();
+    const at = (x, y) => ({ bubbles: true, clientX: r.left + x * r.width, clientY: r.top + y * r.height, pointerId: 1 });
+    pg.dispatchEvent(new PointerEvent('pointerdown', at(0.1, 0.6)));
+    window.dispatchEvent(new PointerEvent('pointermove', at(0.8, 0.75)));
+    window.dispatchEvent(new PointerEvent('pointerup', at(0.8, 0.75)));
+  })()`);
+  ok('couverture : rectangle dessiné, choisi, outil Sélection repris', await P.ev(`document.querySelectorAll('.cvstage .cvshapes rect').length === 1 && document.querySelectorAll('.cvknob').length === 4 && document.querySelector('.cvstage').dataset.tool === 'select'`));
+  await P.ev(`document.querySelector('.modal.coved [aria-label="Annuler le dernier geste"]').click()`);
+  ok('couverture : Annuler retire le rectangle', await P.ev(`document.querySelectorAll('.cvstage .cvshapes rect').length === 0`));
+  await P.ev(`document.querySelector('.modal.coved [aria-label="Rétablir le geste annulé"]').click()`);
+  ok('couverture : Rétablir le remet', await P.ev(`document.querySelectorAll('.cvstage .cvshapes rect').length === 1`));
+  // alignement : deux éléments choisis (Maj + clic), alignés à gauche ; puis un seul, centré sur la page
+  await P.ev(`(() => {
+    const t = document.querySelectorAll('.cvstage .cvtext'), sh = document.querySelector('.cvstage .cvshapes rect');
+    t[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+    document.querySelector('.cvstage .cvshapes rect').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, shiftKey: true, pointerId: 1 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+  })()`);
+  ok('couverture : Maj + clic choisit deux éléments', await P.ev(`/2 éléments choisis/.test(document.querySelector('.cvpanel').textContent)`));
+  await P.ev(`document.querySelector('.cvpanel [aria-label="Aligner à gauche"]').click()`);
+  ok('couverture : alignés à gauche', await P.ev(`(() => { const a = document.querySelector('.cvstage .cvtext').getBoundingClientRect().left, b = document.querySelector('.cvstage .cvshapes rect').getBoundingClientRect().left; return Math.abs(a - b) < 1.5; })()`),
+    await P.ev(`[document.querySelector('.cvstage .cvtext').getBoundingClientRect().left, document.querySelector('.cvstage .cvshapes rect').getBoundingClientRect().left]`));
+  await P.ev(`(() => { const pg = document.querySelector('.cvstage .cvpage'); pg.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 })); })()`);
+  await P.ev(`(() => { const r = document.querySelector('.cvstage .cvshapes rect'); r.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 })); })()`);
+  await P.ev(`document.querySelector('.cvpanel [aria-label="Centrer horizontalement sur la page"]').click()`);
+  ok('couverture : un élément centré sur la page', await P.ev(`(() => { const p = document.querySelector('.cvstage .cvpage').getBoundingClientRect(), r = document.querySelector('.cvstage .cvshapes rect').getBoundingClientRect(); return Math.abs((r.left + r.width / 2) - (p.left + p.width / 2)) < 1.5; })()`));
+  await P.press('Escape'); await sleep(200);
+  ok('couverture : Échap ferme sans enregistrer', await P.ev(`!document.querySelector('.modal.coved')`));
+
   // assistant : sans compte connecté (configuration du test vide), il mène à une adresse de dépôt ou à « Autre hébergeur… »
   await P.ev(`cloneDialog({}, () => {})`);
   await P.waitFor(`!!document.querySelector('.modal [aria-label="Ouvrir depuis GitHub ou Codeberg"] button')`, 15000);

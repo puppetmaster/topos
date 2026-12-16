@@ -76,6 +76,8 @@ type topoView struct {
 	invGen atomic.Int64
 	pdfFor int64
 	flight *pdfFlight
+
+	printMu sync.Mutex // PDF pour l'imprimerie : une préparation à la fois
 }
 
 // pdfFlight : une construction du PDF en cours ; les demandes simultanées l'attendent.
@@ -516,7 +518,7 @@ func (s *Server) rebuildSite(ctx context.Context, v *topoView) error {
 	v.gen++
 	out := filepath.Join(s.cacheDir, fmt.Sprintf("site-%s-%d", v.key, v.gen))
 	v.mu.Unlock()
-	rc := &render.Context{
+	rc := &render.Context{NoSystemFonts: s.noSystemFonts(),
 		Topo: t, Theme: th, OutDir: out,
 		Cache: s.cache,
 		Logf:  func(string, ...any) {},
@@ -555,7 +557,7 @@ func (s *Server) rebuildPDF(ctx context.Context, v *topoView) error {
 	if issues := previewIssues(t); len(issues) > 0 {
 		return fmt.Errorf("topo invalide : %s", issues[0])
 	}
-	rc := &render.Context{
+	rc := &render.Context{NoSystemFonts: s.noSystemFonts(),
 		Topo: t, Theme: th, OutDir: filepath.Join(s.cacheDir, "pdf-"+v.key),
 		Cache: s.cache, TypstTimeout: s.opts.TypstTimeout,
 		Logf: func(string, ...any) {},

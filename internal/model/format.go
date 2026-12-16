@@ -25,13 +25,23 @@ import (
 //   - écrire `format: <nouvelle version>` dans topo.yaml ou library.yaml dès qu'un
 //     fichier du topo utilise une nouveauté (FormatLine donne la ligne à écrire) ;
 //   - décrire le changement dans docs/format.md (« Historique du format »).
-const FormatVersion = 1
+//
+// Format 2 : couvertures composées (`cover_design:` de topo.yaml et de site.yaml).
+const FormatVersion = 2
+
+// FormatCoverDesign : premier format qui connaît `cover_design:`.
+const FormatCoverDesign = 2
 
 // ErrNewerFormat : fichier d'un format plus récent que FormatVersion (mettre topo à jour).
 var ErrNewerFormat = errors.New("format plus récent que cette version de topo")
 
-// FormatLine : ligne `format:` des fichiers racine écrits par topo.
-func FormatLine() string { return "format: " + strconv.Itoa(FormatVersion) + "\n" }
+// FormatBase : format des fichiers racine créés par topo. Un topo n'est écrit dans un format plus récent
+// que lorsqu'il en utilise une nouveauté (raiseFormat) : les versions plus anciennes de topo lisent tous les
+// autres.
+const FormatBase = 1
+
+// FormatLine : ligne `format:` des fichiers racine créés par topo.
+func FormatLine() string { return "format: " + strconv.Itoa(FormatBase) + "\n" }
 
 // checkFormat lit la clé `format:` de data (fichier racine nommé file) avant la lecture
 // stricte : un format plus récent est refusé avec un message clair, une valeur
@@ -52,4 +62,45 @@ func checkFormat(file string, data []byte) error {
 			file, n, FormatVersion, ErrNewerFormat)
 	}
 	return nil
+}
+
+// formatOf : valeur de `format:` à la racine (1 si absente ou illisible).
+func formatOf(root *yaml.Node) int {
+	if _, n := mapGet(root, "format"); n != nil {
+		if v, err := strconv.Atoi(n.Value); err == nil && v >= 1 {
+			return v
+		}
+	}
+	return 1
+}
+
+// raiseFormat écrit `format: v` en tête de root s'il est absent ou plus ancien (jamais d'abaissement).
+func raiseFormat(root *yaml.Node, v int) {
+	if formatOf(root) >= v {
+		return
+	}
+	if _, n := mapGet(root, "format"); n != nil { // valeur remplacée sur place : commentaire gardé
+		n.Value, n.Tag, n.Kind, n.Style = strconv.Itoa(v), "!!int", yaml.ScalarNode, 0
+		return
+	}
+	key := scalarNode("format", "!!str")
+	if len(root.Content) > 0 { // le commentaire d'en-tête du fichier reste en tête
+		key.HeadComment, root.Content[0].HeadComment = root.Content[0].HeadComment, ""
+	}
+	root.Content = append([]*yaml.Node{key, scalarNode(strconv.Itoa(v), "!!int")}, root.Content...)
+}
+
+// RaiseFormatFile : raiseFormat dans un fichier racine (topo.yaml ou library.yaml). Rien n'est écrit si son
+// format suffit déjà ; renvoie alors 0, sinon la nouvelle date du fichier.
+func RaiseFormatFile(path string, v int) (int64, error) {
+	doc, mt, err := readDoc(path, 0)
+	if err != nil {
+		return 0, err
+	}
+	root := doc.Content[0]
+	if formatOf(root) >= v {
+		return 0, nil
+	}
+	raiseFormat(root, v)
+	return writeDocValid(path, doc, mt, func([]byte) error { return nil })
 }

@@ -149,7 +149,21 @@ const (
 	pdfMaxSide  = 2000
 	pdfQuality  = 78
 	previewSide = 1800 // un aperçu n'a pas besoin de la pleine définition
+	// imprimé : 300 dpi environ pour une photo pleine largeur d'une page A4 paysage
+	printSide    = 3600
+	printQuality = 90
 )
+
+// imageSize : plus grand côté et qualité JPEG des images du PDF.
+func imageSize(rc *render.Context) (side, quality int) {
+	switch {
+	case rc.PreviewPPI > 0:
+		return previewSide, pdfQuality
+	case rc.Print != nil:
+		return printSide, printQuality
+	}
+	return pdfMaxSide, pdfQuality
+}
 
 // pdfWidth : largeur cible d'une image pour que son plus grand côté fasse au plus
 // side pixels (side si ses dimensions sont illisibles : la lecture échouera ensuite).
@@ -198,8 +212,9 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 		// préchauffage parallèle du cache, à la largeur propre à chaque image
 		if rc.Cache != nil {
 			var jobs []imgproc.Job
+			side, q := imageSize(rc)
 			for _, src := range render.ImageSources(rc.Topo) {
-				jobs = append(jobs, imgproc.Job{Src: src, Widths: []int{pdfWidth(src, pdfMaxSide)}, Quality: pdfQuality})
+				jobs = append(jobs, imgproc.Job{Src: src, Widths: []int{pdfWidth(src, side)}, Quality: q})
 			}
 			_ = rc.Cache.Warm(ctx, jobs, 0) // erreurs d'image : rapportées par le rendu
 			if err := ctx.Err(); err != nil {
@@ -245,6 +260,9 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if err := rc.Theme.Export("fonts", root); err != nil {
 		return err
 	}
+	if err := copyCoverFonts(rc, data); err != nil {
+		return err
+	}
 	typst, err := TypstPath()
 	if err != nil {
 		return fmt.Errorf("typst introuvable (nécessaire pour le PDF ; à côté de topo, dans le PATH ou TOPO_TYPST) : %w", err)
@@ -263,6 +281,9 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 		} else if err != nil {
 			return err
 		}
+	}
+	if rc.Print != nil && rc.PreviewPPI == 0 && r.PhotoWidths == nil {
+		return renderPrint(ctx, rc, root, data, typst)
 	}
 	args := append([]string{"compile"}, typstCommon(rc.OutDir)...)
 	if rc.PreviewPPI > 0 && r.PhotoWidths == nil {
@@ -333,11 +354,13 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 
 // Data est le contenu de data.json.
 type Data struct {
-	written     map[string]bool   // fichiers img/ de cette génération (non sérialisé)
-	Title       string            `json:"title"`
-	Subtitle    string            `json:"subtitle"`
-	Date        string            `json:"date"`
-	Scope       string            `json:"scope,omitempty"` // aperçu partiel : front | sector | sample (absent : complet)
+	written  map[string]bool // fichiers img/ de cette génération (non sérialisé)
+	Title    string          `json:"title"`
+	Subtitle string          `json:"subtitle"`
+	Date     string          `json:"date"`
+	Scope    string          `json:"scope,omitempty"` // aperçu partiel : front | sector | sample ; cover : couverture imprimée (absent : complet)
+	// Print : PDF pour une imprimerie (absent : à l'écran).
+	Print       *PrintData        `json:"print,omitempty"`
 	Lang        string            `json:"lang"`
 	License     string            `json:"license"`
 	LicenseURL  string            `json:"license_url"`
@@ -355,13 +378,16 @@ type Data struct {
 	CoverTitle bool              `json:"cover_title"`
 	// CoverArt : images de la couverture générée (sans image de couverture) : le panorama
 	// du topo ou d'un site, sinon jusqu'à quatre photos de secteurs différents ; vide : aplat.
-	CoverArt []Panorama   `json:"cover_art"`
-	Panorama *Panorama    `json:"panorama"`
-	Intro    string       `json:"intro"`
-	Authors  []Credit     `json:"authors"`
-	Openers  []string     `json:"openers"`
-	Sectors  []Sector     `json:"sectors"`
-	Index    []IndexEntry `json:"index"`
+	CoverArt []Panorama `json:"cover_art"`
+	// CoverDesign : couverture faite d'une image (sans rien écrit dessus) et des textes composés dans
+	// l'éditeur ; absente : couverture générée (CoverArt, titre sur un cartouche).
+	CoverDesign *CoverData   `json:"cover_design,omitempty"`
+	Panorama    *Panorama    `json:"panorama"`
+	Intro       string       `json:"intro"`
+	Authors     []Credit     `json:"authors"`
+	Openers     []string     `json:"openers"`
+	Sectors     []Sector     `json:"sectors"`
+	Index       []IndexEntry `json:"index"`
 	// Sites : présent seulement pour un topo à plusieurs sites (absent avec un
 	// seul : data.json est alors celui d'avant les sites). Chaque secteur et
 	// chaque entrée d'index porte le slug de son site ("site").
@@ -376,6 +402,42 @@ type Data struct {
 	Access   *Access    `json:"access,omitempty"`
 	// Pictos : SVG autonome de chaque pictogramme (internal/picto).
 	Pictos map[string]string `json:"pictos"`
+}
+
+// CoverData : couverture composée : image (cadrée sur Focus), fond sans image, textes.
+type CoverData struct {
+	Image string      `json:"image"`
+	W     int         `json:"w"`
+	H     int         `json:"h"`
+	Focus [2]float64  `json:"focus"`
+	Color string      `json:"color"` // vide : couleur d'accent
+	Texts []CoverText `json:"texts"`
+	// Shapes : formes et tracés (model.CoverShape), dans l'ordre du dessin.
+	Shapes []model.CoverShape `json:"shapes"`
+}
+
+// CoverText : un texte de couverture (model.CoverText, valeurs par défaut appliquées).
+type CoverText struct {
+	Text    string  `json:"text"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+	W       float64 `json:"w"`
+	Size    float64 `json:"size"`
+	Font    string  `json:"font"` // vide : police des titres
+	Bold    bool    `json:"bold"`
+	Italic  bool    `json:"italic"`
+	Align   string  `json:"align"`
+	Color   string  `json:"color"`
+	Outline string  `json:"outline"`
+	Shadow  bool    `json:"shadow"`
+}
+
+// PrintData : réglages de l'imprimé passés au gabarit (mm).
+type PrintData struct {
+	Part    string  `json:"part"` // interior | cover
+	Bleed   float64 `json:"bleed"`
+	Binding float64 `json:"binding"`
+	Spine   float64 `json:"spine"`
 }
 
 // Access : accès d'un site sur sa page d'ouverture (ou sur la page des secteurs d'un
@@ -484,6 +546,8 @@ type Site struct {
 	Warnings []WarnItem `json:"warnings,omitempty"`
 	Warn     bool       `json:"warn,omitempty"`
 	Access   *Access    `json:"access,omitempty"`
+	// Cover : couverture du site (image ou textes composés) ; elle ouvre le site dans le document complet.
+	Cover *CoverData `json:"cover,omitempty"`
 	// Pages : pages libres du site (histoire, anecdotes), après sa page d'ouverture.
 	Pages []Page `json:"pages,omitempty"`
 }
@@ -781,12 +845,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 	}
 	// fichier PDF-prêt : plus grand côté ≤ pdfMaxSide, JPEG pdfQuality. name ne contient
 	// que des identifiants validés (slug de secteur, id de photo).
-	side := pdfMaxSide
-	if rc.PreviewPPI > 0 {
-		side = previewSide
-	}
+	side, quality := imageSize(rc)
 	prep := func(src, name string) (string, int, int, error) {
-		v, err := rc.Cache.Resize(src, pdfWidth(src, side), pdfQuality)
+		v, err := rc.Cache.Resize(src, pdfWidth(src, side), quality)
 		if err != nil {
 			return "", 0, 0, err
 		}
@@ -804,7 +865,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
 		LicenseURL: licenseURL(t.License), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF,
-		CoverTitle: t.ShowCoverTitle(), CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
+		CoverTitle: false, CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
 			"text": rc.Theme.Colors.Text, "muted": rc.Theme.Colors.Muted,
 			"background": rc.Theme.Colors.Background, "accent": rc.Theme.Colors.Accent, "badge": rc.Theme.Colors.Badge,
@@ -840,12 +901,13 @@ func BuildData(rc *render.Context) (*Data, error) {
 	for _, k := range keys {
 		d.Bands = append(d.Bands, Band{k, rc.Theme.BandColor(k), rc.Theme.BandText(k)})
 	}
-	if t.Cover != "" && front {
-		f, _, _, err := prep(t.CoverAbs, "cover")
-		if err != nil {
+	if front {
+		if d.CoverDesign, err = coverData(t.CoverAbs, t.CoverDesign, "cover", prep); err != nil {
 			return nil, err
 		}
-		d.Cover = f
+		if d.CoverDesign != nil {
+			d.Cover = d.CoverDesign.Image
+		}
 	}
 	// panorama du document : celui du topo ; avec un seul site, celui du site s'il
 	// en a un (topo hérité : celui de topo.yaml, le même).
@@ -861,7 +923,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		d.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(pano.Caption)}
 		d.Panorama.Annots, d.Panorama.AnnotLegend = annots(pano.Annotations, float64(w)/float64(h), t.Lang)
 	}
-	if front && t.Cover == "" {
+	if front && d.CoverDesign == nil {
 		art, err := coverArt(t, pano, prep)
 		if err != nil {
 			return nil, err
@@ -931,6 +993,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 			}
 			if kind == "" { // document complet seulement (pas les aperçus partiels)
 				if ds0.Pages, err = sitePages(st, prep); err != nil {
+					return nil, err
+				}
+				if ds0.Cover, err = coverData(st.CoverAbs, st.CoverDesign, st.Slug+"-cover", prep); err != nil {
 					return nil, err
 				}
 			}

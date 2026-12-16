@@ -31,7 +31,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     panoImage: m.panorama ? m.panorama.image : '', panoURL: m.panorama ? m.panorama.url : '', panoCaption: m.panorama ? m.panorama.caption : '',
     panoAnnots: m.panorama ? m.panorama.annotations || [] : [],
     thumbImage: m.thumb ? m.thumb.image : '', thumbURL: m.thumb ? m.thumb.url : '',
-    coverImage: m.cover ? m.cover.image : '', coverURL: m.cover ? m.cover.url : '',
+    coverImage: m.cover ? m.cover.image : '', coverURL: m.cover ? m.cover.url : '', coverDesign: m.cover_design || {},
   });
   siteMTimeSink = d => { mtime = d; if (meta) meta.mtime = d; }; // pages du site (pages.js)
   function adopt(m) {
@@ -48,7 +48,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
       parking: geoBody(f.parking), foot: geoBody(f.foot),
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
-      thumb: f.thumbImage, cover: f.coverImage,
+      thumb: f.thumbImage, cover: f.coverImage, cover_design: f.coverDesign || {},
     };
   }
   adopt(meta);
@@ -181,25 +181,37 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     });
     return card('Vignette', el.thumb);
   }
-  // Couverture du PDF du site seul (topo à plusieurs sites) : aucune = la vignette, sinon une mosaïque de photos
+  // Couverture du site : image (rien n'y est écrit) et textes composés (coverEditor). Elle ouvre le site dans le PDF du
+  // topo complet et fait la couverture du PDF du site seul ; sans elle, le PDF du site a une couverture générée.
   function coverCard() {
     el.cover = mount(() => {
-      const has = F.coverImage !== '';
+      const d = F.coverDesign || {};
+      const has = F.coverImage !== '' || (d.texts || []).length > 0 || !!d.color;
+      const compose = async () => {
+        const r = await coverEditor({ title: 'Couverture du site', image: F.coverImage ? { path: F.coverImage, url: coverImgURL(F.coverURL, 1600) } : null,
+          aspect: meta.cover_aspect, design: F.coverDesign, defaultText: F.name, site: slug });
+        if (r === null) return;
+        F.coverDesign = r.design;
+        if (!r.image) { F.coverImage = ''; F.coverURL = ''; } else if (r.image.path !== F.coverImage) { F.coverImage = r.image.path; F.coverURL = r.image.url; }
+        changed(true); el.cover.update();
+      };
       return [
-        h('div', { class: 'imgrow' },
-          h('div', { class: 'imgprev' }, has && F.coverURL ? h('img', { src: thumb(F.coverURL), alt: 'Couverture du PDF du site' }) : h('span', { class: 'note' }, 'automatique')),
+        h('div', { class: 'imgrow covrow' },
+          h('button', { class: 'cvprevbtn', title: 'Composer la couverture', 'aria-label': 'Composer la couverture du site', onclick: compose },
+            coverThumb({ design: d, image: coverImgURL(F.coverURL, 480), aspect: meta.cover_aspect, generated: h('span', { class: 'note' }, 'aucune') })),
           h('div', { class: 'imginfo' },
-            h('strong', null, 'Couverture du PDF du site'),
+            h('strong', null, 'Couverture du site'),
             h('div', { class: 'imgbtns' },
+              h('button', { class: 'btn sm primary', onclick: compose }, 'Composer…'),
               h('button', { class: 'btn sm', id: 'cover-pick', onclick: async () => {
                 const r = await pickImage('cover', F.coverImage, slug);
                 if (r === null) return;
                 if (r === 'none') { F.coverImage = ''; F.coverURL = ''; } else { F.coverImage = r.path; F.coverURL = r.url; }
                 changed(true); el.cover.update();
-              } }, has ? 'Changer…' : 'Choisir…'),
-              has ? h('button', { class: 'btn sm', onclick: () => { F.coverImage = ''; F.coverURL = ''; changed(true); el.cover.update(); } }, 'Automatique') : null))),
-        h('p', { class: 'note' }, 'Le site a son propre PDF, téléchargeable depuis sa page web (topos à plusieurs sites). ' +
-          (has ? 'Cette image en fait la couverture.' : 'Sans choix, sa couverture est la vignette du site, ou à défaut une mosaïque de ses photos.')),
+              } }, F.coverImage ? 'Changer l\'image…' : 'Image…'),
+              has ? h('button', { class: 'btn sm danger', onclick: () => { F.coverImage = ''; F.coverURL = ''; F.coverDesign = {}; changed(true); el.cover.update(); } }, 'Aucune') : null))),
+        h('p', { class: 'note' }, has ? 'Elle ouvre le site dans le PDF du topo complet (une page pleine) et fait la couverture du PDF du site seul. Rien n\'est écrit sur l\'image : vos textes s\'ajoutent avec « Composer… ».'
+          : 'Aucune : le site s\'ouvre directement sur sa page de présentation ; son PDF à part a une couverture générée (ses photos et son nom).'),
       ];
     });
     return card('Couverture', el.cover);

@@ -132,6 +132,9 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 			return nil, err
 		}
 	}
+	if err := t.CoverDesign.resolveImages(dir, dir, "topo.yaml"); err != nil {
+		return nil, err
+	}
 	if t.Cover != "" {
 		if t.CoverAbs, err = safefs.Resolve(dir, dir, t.Cover); err != nil {
 			return nil, refErr("topo.yaml", "cover", t.Cover, err)
@@ -298,6 +301,9 @@ func (t *Topo) readSite(root, sp, slug, rel string, d *Draft, scope string) (*Si
 		if err := checkSize(where, "thumb", st.ThumbAbs); err != nil {
 			return nil, err
 		}
+	}
+	if err := st.CoverDesign.resolveImages(root, st.Dir, where); err != nil {
+		return nil, err
 	}
 	if st.Cover != "" {
 		var err error

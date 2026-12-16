@@ -46,7 +46,8 @@ func TestFormatLibrary(t *testing.T) {
 	for data, want := range map[string]error{
 		"name: B\n":                nil,
 		FormatLine() + "name: B\n": nil,
-		"format: 2\nname: B\n":     ErrNewerFormat,
+		"format: 1\nname: B\n":     nil,
+		"format: 3\nname: B\n":     ErrNewerFormat,
 	} {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, LibraryFile), []byte(data), 0o644); err != nil {
@@ -60,5 +61,50 @@ func TestFormatLibrary(t *testing.T) {
 	// une bibliothèque créée par topo porte le format
 	if !strings.HasPrefix(TopoTemplate("T", []string{"a"}), FormatLine()) {
 		t.Error("gabarit de topo sans format")
+	}
+}
+
+// Une couverture composée fait passer le fichier racine au format 2 (en tête, sans jamais l'abaisser) ;
+// une couverture retirée ne le fait pas redescendre.
+func TestCoverDesignRaisesFormat(t *testing.T) {
+	dir := tree(t, map[string]string{"topo.yaml": "# mon topo\ntitle: T\n", "sites/s/site.yaml": "name: S\n", "sites/s/sectors/01-a.yaml": sec("A")})
+	d := &CoverDesign{Texts: []CoverText{{Text: "T", X: 0.5, Y: 0.5, Size: 10}}}
+	if _, err := SaveTopo(dir, TopoEdit{Title: "T", CoverTitle: true}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if b := read(t, filepath.Join(dir, "topo.yaml")); strings.Contains(b, "format") {
+		t.Errorf("sans couverture composée : format écrit\n%s", b)
+	}
+	if _, err := SaveTopo(dir, TopoEdit{Title: "T", CoverTitle: true, CoverDesign: d}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if b := read(t, filepath.Join(dir, "topo.yaml")); !strings.HasPrefix(b, "# mon topo\nformat: 2\ntitle: T\n") {
+		t.Errorf("topo.yaml :\n%s", b)
+	}
+	if _, err := SaveTopo(dir, TopoEdit{Title: "T", CoverTitle: true, CoverDesign: &CoverDesign{}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if b := read(t, filepath.Join(dir, "topo.yaml")); !strings.Contains(b, "format: 2") {
+		t.Errorf("format abaissé :\n%s", b)
+	}
+	// fichier racine à part (site d'une bibliothèque : library.yaml)
+	lib := filepath.Join(t.TempDir(), LibraryFile)
+	if err := os.WriteFile(lib, []byte("format: 1 # version\nname: B\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if mt, err := RaiseFormatFile(lib, FormatCoverDesign); err != nil || mt == 0 {
+		t.Fatalf("library.yaml : %d %v", mt, err)
+	}
+	if b := read(t, lib); b != "format: 2 # version\nname: B\n" {
+		t.Errorf("library.yaml :\n%s", b)
+	}
+	if mt, err := RaiseFormatFile(lib, FormatCoverDesign); err != nil || mt != 0 {
+		t.Errorf("déjà au format : %d %v", mt, err)
+	}
+	if err := os.WriteFile(lib, []byte("format: 9\nname: B\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RaiseFormatFile(lib, FormatCoverDesign); err != nil || read(t, lib) != "format: 9\nname: B\n" {
+		t.Errorf("format plus récent touché : %v", err)
 	}
 }
