@@ -1539,6 +1539,12 @@ synchronisée, copies côté serveur), aucune abstraction du stockage n'est néc
 - Versions automatiques (`autoVersionLoop`) : l'empreinte des modifications non versionnées (chemins et dates) est relevée
   régulièrement ; stable depuis `Options.AutoVersion` (3 min ; négatif : jamais), elle donne une version « Modifications :
   <secteurs>, topo, N images ». À l'arrêt du serveur, ce qui reste est versionné.
+- Récupération automatique (`autoPullLoop`, `internal/editor/autopull.go`) : dépôt des données relié, toutes les
+  `Options.AutoPull` (2 min ; négatif : jamais) tant qu'une requête est arrivée depuis moins de 10 min, `Repo.Pull` fait
+  `fetch` puis fusionne (avance rapide ou version de fusion), sans `push`. Sous le verrou exclusif de `migMu`, rien n'est
+  fusionné si un fichier suivi a des modifications non versionnées ; conflit ou historiques sans lien : rien ne change.
+  `ghState.smu` sérialise envoi, résolution et récupération (celle-ci passe son tour si le verrou est pris). L'état
+  (`data.pull` : `behind`, `merged_at`, `conflict`, `error`) alimente la pastille « Publier » et un message (`pullNotice`).
 - Interface : bouton « Historique » de l'en-tête (pastille = fichiers non versionnés, rafraîchie toutes les 20 s) ; fenêtre
   avec « Enregistrer une version », journal « Ce secteur » / « Tout », « Détails » et « Revenir à cette version » (la page
   de secteur enregistre d'abord ses modifications en cours : `HIST.beforeRestore`).
