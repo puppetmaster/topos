@@ -251,7 +251,7 @@ async function coverEditor(o) {
     async function pickBackground() {
       const r = await pickImage('cover', bg ? bg.path : '', o.site);
       if (r === null) return;
-      bg = r === 'none' ? null : { path: r.path, url: r.url };
+      bg = r === 'none' ? null : { path: r.path, url: coverImgURL(r.url, 1600) };
       D.focus = [0.5, 0.5];
       loadNatural(); commit(); draw(); syncPanel(); syncTools();
     }
@@ -313,10 +313,24 @@ async function coverEditor(o) {
         if (ev.target === page || ev.target.classList.contains('cvimg') || ev.target.classList.contains('cvshapes')) startPan(ev);
       });
       stage.replaceChildren(page);
+      fit();
       // hauteur réelle des textes (pour les aligner)
       const pr = page.getBoundingClientRect();
       textBoxes = [...page.querySelectorAll('.cvtext')].map(n => { const r = n.getBoundingClientRect(); return pr.height ? r.height / pr.height : 0; });
     }
+    // taille de la page en pixels, la plus grande qui tienne dans la zone de travail : WebKit (application de
+    // bureau) ne déduit pas la largeur d'un conteneur de taille (container-type) de sa hauteur et de aspect-ratio
+    function fit() {
+      const page = stage.firstChild;
+      if (!page) return;
+      const r = stage.getBoundingClientRect();
+      let hh = r.height, w = hh * aspect;
+      if (w > r.width) { w = r.width; hh = w / aspect; }
+      page.style.width = w + 'px';
+      page.style.height = hh + 'px';
+    }
+    const onResize = () => { fit(); };
+    window.addEventListener('resize', onResize);
     function boxOf(x) {
       if (x.k === 't') { const t = D.texts[x.i], l = t.x - coverAx(t.align) * t.w; return [l, t.y, l + t.w, t.y + (textBoxes[x.i] || t.size / 100 * 1.3)]; }
       return coverShapeBox(D.shapes[x.i]);
@@ -616,6 +630,7 @@ async function coverEditor(o) {
     }
     function done(v) {
       document.removeEventListener('keydown', onkey, true);
+      window.removeEventListener('resize', onResize);
       box.remove();
       if (prev && prev.focus) prev.focus();
       resolve(v);
