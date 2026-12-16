@@ -1,0 +1,153 @@
+// Écrans de l'éditeur dans Chromium headless (protocole CDP, sans dépendance).
+// Lancé par TestScreensChromium (screens_chromium_test.go) ; à la main :
+//   BASE=http://127.0.0.1:8080 CHROMIUM=chromium TOPO_DIR=<copie de examples/demo> WORK=<dossier vide> node screens_chromium.mjs
+// 1. Téléphone (375 × 812) : chaque écran principal (topo, Informations, Pages, Apparence, site, secteur, fiche d'une
+//    voie) s'ouvre sans erreur, ne déborde pas sur le côté, et son en-tête tient sur une ligne.
+// 2. Ordinateur : Apparence (style, taille des textes, rotation automatique : theme/theme.yaml), fenêtre Publier,
+//    assistant « Ouvrir depuis GitHub ou Codeberg » (sans connexion : écran d'adresse), sans erreur console.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const { BASE, CHROMIUM = 'chromium', TOPO_DIR, WORK } = process.env;
+if (!BASE || !TOPO_DIR || !WORK) { console.error('BASE, TOPO_DIR et WORK sont obligatoires'); process.exit(2); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failed = 0;
+const ok = (name, cond, extra = '') => { console.log((cond ? 'OK    ' : 'ECHEC ') + name + (extra !== '' ? ' : ' + extra : '')); if (!cond) failed++; };
+
+// ----- Chromium -----
+const profile = path.join(WORK, 'profile');
+fs.mkdirSync(profile, { recursive: true });
+// CI (runner GitHub Ubuntu 24.04) : AppArmor interdit le bac à sable de Chromium ; les pages chargées sont celles
+// de l'éditeur local du test, seules à s'ouvrir.
+const flags = ['--headless', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--disable-gpu'];
+if (process.env.CI) flags.push('--no-sandbox');
+const chr = spawn(CHROMIUM, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+let chrErr = '';
+chr.stderr.on('data', d => { if (chrErr.length < 4000) chrErr += d; });
+const portFile = path.join(profile, 'DevToolsActivePort');
+let port = 0;
+for (let i = 0; i < 100 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
+if (!port) { chr.kill(); console.error('Chromium injoignable\n' + chrErr); process.exit(2); }
+
+async function openTab(width = 1366, height = 768) {
+  const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+  const ws = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise(r => { ws.onopen = r; });
+  let id = 0;
+  const pend = new Map();
+  const errs = [];
+  ws.onmessage = m => {
+    const d = JSON.parse(m.data);
+    if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
+    else if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type)) errs.push('console.' + d.params.type + ' ' + d.params.args.map(a => a.value ?? a.description).join(' '));
+    else if (d.method === 'Runtime.exceptionThrown') errs.push('exception ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
+    else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errs.push('log.error ' + d.params.entry.text + ' ' + (d.params.entry.url || ''));
+    else if (d.method === 'Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog', { accept: true });
+  };
+  const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pend.set(i, d => d.error ? rej(new Error(method + ' ' + JSON.stringify(d.error))) : res(d.result)); ws.send(JSON.stringify({ id: i, method, params })); });
+  const ev = async expr => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails)); return r.result.value; };
+  const waitFor = async (expr, ms = 15000) => { const t = Date.now(); let last; while (Date.now() - t < ms) { try { if (await ev(expr)) return true; } catch (e) { last = e; } await sleep(100); } throw new Error('délai dépassé : ' + expr + (last ? ' ' + last.message : '')); };
+  await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  const mouse = (type, x, y, modifiers = 0) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, modifiers });
+  const center = async sel => { const r = await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; e.scrollIntoView({block:'center'}); const b=e.getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2];})()`); if (!r) throw new Error('introuvable : ' + sel); return r; };
+  const clickAt = async (x, y, modifiers = 0) => { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, modifiers }); await mouse('mousePressed', x, y, modifiers); await mouse('mouseReleased', x, y, modifiers); await sleep(150); };
+  const click = async sel => { const [x, y] = await center(sel); await clickAt(x, y); };
+  const drag = async (x0, y0, x1, y1, steps = 8) => {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 }); await mouse('mousePressed', x0, y0);
+    for (let i = 1; i <= steps; i++) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0 + (x1 - x0) * i / steps, y: y0 + (y1 - y0) * i / steps, button: 'left', buttons: 1 }); await sleep(15); }
+    await mouse('mouseReleased', x1, y1); await sleep(200);
+  };
+  const press = async (key, mods = 0, code) => {
+    const vk = { Enter: 13, Escape: 27 }[key] || key.toUpperCase().charCodeAt(0);
+    const text = key.length === 1 && !(mods & 2) ? key : undefined;
+    await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code: code || key, modifiers: mods, windowsVirtualKeyCode: vk, text });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: code || key, modifiers: mods, windowsVirtualKeyCode: vk });
+    await sleep(150);
+  };
+  const goto = async url => { errs.length = 0; await send('Page.navigate', { url }); await sleep(300); };
+  return { ev, send, waitFor, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
+}
+
+const themeFile = () => { for (const d of ['theme', 'look']) { const f = path.join(TOPO_DIR, d, 'theme.yaml'); if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8'); } return ''; };
+const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return true; await sleep(200); } return fn(); };
+let P;
+try {
+  // ----- 1. téléphone -----
+  P = await openTab(375, 812);
+  const screens = [
+    ['topo', '/edit/topo/demo', '.sitecards .card'],
+    ['Informations', '/edit/topo/demo/_infos', 'input'],
+    ['Pages', '/edit/topo/demo/_pages', '.docvis, .docta'],
+    ['Apparence', '/edit/topo/demo/_apparence', '#pdf-portrait'],
+    ['site', '/edit/site/demo', '.cards .card'],
+    ['secteur', '/edit/site/demo/mur-echauffement', '#routes'],
+    ['fiche d\'une voie', '/edit/site/demo/mur-echauffement#voie-1', '.titlerow'],
+  ];
+  const phoneErrs = [];
+  for (const [name, url, sel] of screens) {
+    await P.goto(BASE + url);
+    await P.waitFor(`!!document.querySelector(${JSON.stringify(sel)})`, 20000).catch(() => {});
+    await sleep(500);
+    const r = await P.ev(`(()=>{
+      const sw = document.documentElement.scrollWidth, w = innerWidth;
+      const hd = document.querySelector('.apphead');
+      // en-tête : ses boutons sur une seule ligne (centres à quelques pixels près) ; le fil d'Ariane, lui, a la sienne
+      const tops = hd ? [...hd.children].filter(e => e.offsetWidth > 0 && e.offsetHeight > 10 && !e.matches('nav.crumbs')).map(e => { const b = e.getBoundingClientRect(); return Math.round(b.top + b.height / 2); }) : [];
+      const oneRow = tops.length > 0 && Math.max(...tops) - Math.min(...tops) <= 8;
+      return { found: !!document.querySelector(${JSON.stringify(sel)}), overflow: sw - w, oneRow, tops };
+    })()`);
+    ok(`téléphone, ${name} : affiché, sans débordement de côté, en-tête sur une ligne`, r.found && r.overflow <= 1 && r.oneRow, JSON.stringify(r));
+    phoneErrs.push(...P.errs.map(e => name + ' : ' + e));
+  }
+  ok('téléphone : aucune erreur console', phoneErrs.length === 0, JSON.stringify(phoneErrs));
+  await P.close();
+
+  // ----- 2. ordinateur -----
+  P = await openTab(1400, 1000);
+  await P.goto(BASE + '/edit/topo/demo/_apparence');
+  await P.waitFor(`!!document.querySelector('#pdf-portrait')`, 20000);
+  await sleep(500);
+  // style « Sobre », taille des textes 90 %, rotation automatique décochée : tout s'écrit dans le thème du topo
+  await P.ev(`[...document.querySelectorAll('.choices.bases .choice')].find(b => /Sobre/.test(b.textContent)).click()`);
+  const saved = () => P.waitFor(`/Enregistré/.test(document.querySelector('.apphead .status')?.title || document.querySelector('.apphead .status')?.textContent || 'Enregistré')`, 15000).catch(() => {});
+  ok('Apparence : style Sobre enregistré (base: sobre)', await until(() => /base: sobre/.test(themeFile())), themeFile());
+  await saved(); await sleep(600);
+  await P.ev(`(()=>{const r=document.querySelector('#pdf-scale'); r.value='0.9'; r.dispatchEvent(new Event('input',{bubbles:true})); r.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  ok('Apparence : taille des textes 90 % (scale: 0.9)', await until(() => /scale: 0\.9/.test(themeFile())), themeFile());
+  await saved(); await sleep(600);
+  await P.ev(`document.querySelector('#pdf-portrait').click()`);
+  ok('Apparence : rotation automatique décochée (portrait: [])', await until(() => /portrait: \[\]/.test(themeFile())), themeFile());
+  await saved(); await sleep(600);
+  await P.ev(`document.querySelector('#pdf-portrait').click()`);
+  ok('Apparence : recochée, la clé disparaît', await until(() => !/portrait:/.test(themeFile())), themeFile());
+
+  // Publier : la fenêtre s'ouvre (sans compte : se connecter), Échap la ferme
+  await P.ev(`document.querySelector('.pubbtn').click()`);
+  await P.waitFor(`!!document.querySelector('.modal.pub .pubbody') && document.querySelector('.modal.pub .pubbody').textContent.length > 20`, 15000);
+  ok('Publier : la fenêtre s\'ouvre et propose un hébergeur', await P.ev(`/GitHub|Codeberg|hébergeur/i.test(document.querySelector('.modal.pub').textContent)`), await P.ev(`document.querySelector('.modal.pub').textContent.slice(0, 200)`));
+  await P.press('Escape'); await sleep(200);
+  ok('Publier : Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.pub')`));
+
+  // assistant : sans compte connecté (configuration du test vide), il mène à une adresse de dépôt ou à « Autre hébergeur… »
+  await P.ev(`cloneDialog({}, () => {})`);
+  await P.waitFor(`!!document.querySelector('.modal [aria-label="Ouvrir depuis GitHub ou Codeberg"] button')`, 15000);
+  await sleep(300);
+  const other = await P.ev(`(()=>{const b=[...document.querySelectorAll('.modal button')].find(b => /Autre hébergeur/.test(b.textContent)); if (b) b.click(); return !!b;})()`);
+  await sleep(300);
+  ok('assistant : un champ d\'adresse (dépôt ou hébergeur)' + (other ? ' après « Autre hébergeur… »' : ''), await P.ev(`!!document.querySelector('.modal input[type=text], .modal input[type=url], .modal input:not([type])')`),
+    await P.ev(`document.querySelector('.modal').textContent.slice(0, 200)`));
+  await P.press('Escape'); await sleep(200);
+  ok('assistant : Échap ferme la fenêtre', await P.ev(`!document.querySelector('[aria-label="Ouvrir depuis GitHub ou Codeberg"]')`));
+  ok('ordinateur : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
+} catch (e) {
+  ok('exécution', false, e.stack || String(e));
+} finally {
+  if (P) await P.close();
+  const gone = new Promise(r => chr.once('exit', r));
+  chr.kill();
+  await Promise.race([gone, sleep(5000)]);
+  await sleep(1500);
+}
+process.exit(failed ? 1 : 0);
