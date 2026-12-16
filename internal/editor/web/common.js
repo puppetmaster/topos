@@ -345,24 +345,56 @@ function fullPDF() {
 const PRINT_KEY = 'topo.print.';
 const mmVal = s => { const t = String(s).trim().replace(',', '.'); return t === '' ? 0 : (/^\d+(\.\d+)?$/.test(t) ? parseFloat(t) : NaN); };
 let printRun = null;
+// papiers intérieurs courants : épaisseur d'une feuille (mm, valeurs moyennes ; l'imprimeur donne la sienne)
+const PRINT_PAPERS = [
+  [0.1, 'Couché mat 115 g — le plus courant pour un topo en couleurs'],
+  [0.09, 'Couché brillant 115 g'],
+  [0.12, 'Couché mat 135 g'],
+  [0.13, 'Couché mat 150 g'],
+  [0.11, 'Offset 90 g (papier non couché)'],
+  [0.14, 'Offset 120 g'],
+];
 async function printDialog() {
   if (printRun) { toast('Préparation pour l\'imprimerie déjà en cours…'); return; }
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(PRINT_KEY + CTX.topo) || '{}') || {}; } catch (e) { /* stockage indisponible */ }
   const x4 = h('input', { type: 'checkbox', checked: !!(saved.pdfx && topo.gs), disabled: !topo.gs });
+  const known = PRINT_PAPERS.some(([v]) => v === saved.paper);
+  // papier : une liste, ou « Autre » et l'épaisseur d'une feuille
+  const paperSel = h('select', { 'aria-label': 'Papier des pages intérieures' },
+    ...PRINT_PAPERS.map(([v, label]) => h('option', { value: String(v), selected: (saved.paper || 0.1) === v }, label)),
+    h('option', { value: 'other', selected: !!saved.paper && !known }, 'Autre papier…'));
+  const paperMM = h('input', { type: 'text', value: saved.paper && !known ? String(saved.paper).replace('.', ',') : '0,1', autocomplete: 'off', 'aria-label': 'Épaisseur d\'une feuille en mm' });
+  const paperOther = h('label', { class: 'dlgfield', hidden: known || !saved.paper }, 'Épaisseur d\'une feuille, en mm', paperMM);
+  // dos : calculé, sauf si l'imprimeur a donné sa valeur
+  const hasSpine = h('input', { type: 'checkbox', checked: !!saved.spine });
+  const spineIn = h('input', { type: 'text', value: saved.spine ? String(saved.spine).replace('.', ',') : '', placeholder: 'par exemple 8,4', autocomplete: 'off', 'aria-label': 'Épaisseur du dos en mm' });
+  const spineBox = h('label', { class: 'dlgfield', hidden: !saved.spine }, 'Épaisseur du dos donnée par l\'imprimeur, en mm', spineIn);
+  const paperVal = () => (paperSel.value === 'other' ? mmVal(paperMM.value) : +paperSel.value);
+  const spineVal = () => (hasSpine.checked ? mmVal(spineIn.value) : 0);
   const v = await dialog({
     title: 'Fichiers pour l\'imprimerie', confirm: 'Préparer et télécharger', wide: true,
-    body: [h('p', null, 'Pour une reliure dos carré collé : les pages intérieures (fond perdu de 3 mm, marge de reliure, nombre de pages pair, images en haute définition) et la couverture à plat (4e de couverture, dos, 1re), avec un récapitulatif à transmettre à l\'imprimeur. Une archive zip, rien n\'est publié.')],
-    fields: [
-      { label: 'Épaisseur du dos, en mm (donnée par l\'imprimeur ; vide : estimée)', value: saved.spine ? String(saved.spine) : '', placeholder: 'estimée d\'après le nombre de pages' },
-      { label: 'Épaisseur d\'une feuille, en mm (pour l\'estimation)', value: String(saved.paper || 0.1) },
-    ],
-    after: () => [h('label', { class: 'dlgcheck' }, x4, ' Aussi en PDF/X-4 CMJN (pour les imprimeries qui l\'exigent)'),
+    body: ctl => {
+      const sync = () => { paperOther.hidden = paperSel.value !== 'other'; spineBox.hidden = !hasSpine.checked; ctl.sync(); };
+      paperSel.onchange = sync; paperMM.oninput = sync; hasSpine.onchange = () => { sync(); if (hasSpine.checked) spineIn.focus(); }; spineIn.oninput = sync;
+      return [
+        h('p', null, 'Pour une reliure dos carré collé : les pages intérieures (fond perdu de 3 mm, marge de reliure, nombre de pages pair, images en haute définition) et la couverture à plat (4e de couverture, dos, 1re), avec un récapitulatif à transmettre à l\'imprimeur. Une archive zip, rien n\'est publié.'),
+        h('h3', { class: 'dlgsub' }, 'Le dos du livre'),
+        h('p', { class: 'note' }, 'Sa largeur dépend du nombre de pages et du papier : choisissez le papier prévu, topo calcule le dos. Si vous ne savez pas, gardez le premier choix. ' +
+          'Quand l\'imprimeur vous annonce l\'épaisseur exacte (dans son devis ou son gabarit de couverture), donnez-la : seule la couverture change.'),
+        h('label', { class: 'dlgfield' }, 'Papier des pages intérieures', paperSel),
+        paperOther,
+        h('label', { class: 'dlgcheck' }, hasSpine, ' L\'imprimeur m\'a donné l\'épaisseur du dos'),
+        spineBox,
+      ];
+    },
+    after: () => [h('h3', { class: 'dlgsub' }, 'Couleurs'),
+      h('label', { class: 'dlgcheck' }, x4, ' Aussi en PDF/X-4 CMJN (seulement si l\'imprimerie l\'exige)'),
       topo.gs ? null : h('p', { class: 'note' }, 'Ghostscript est introuvable sur cette machine : seulement en RVB (la plupart des imprimeurs le convertissent eux-mêmes).')],
-    valid: v => { const sp = mmVal(v[0]), pa = mmVal(v[1]); return sp >= 0 && sp <= 100 && pa >= 0.03 && pa <= 1; },
+    valid: () => { const sp = spineVal(), pa = paperVal(); return (!hasSpine.checked || (sp > 0 && sp <= 100)) && pa >= 0.03 && pa <= 1; },
   });
   if (!v) return;
-  const req = { spine: mmVal(v[0]), paper: mmVal(v[1]), pdfx: x4.checked };
+  const req = { spine: spineVal(), paper: paperVal(), pdfx: x4.checked };
   try { localStorage.setItem(PRINT_KEY + CTX.topo, JSON.stringify(req)); } catch (e) { /* stockage indisponible */ }
   const t0 = Date.now();
   const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, 'Préparation pour l\'imprimerie… 0 s'));
@@ -374,7 +406,13 @@ async function printDialog() {
     const res = await printRun;
     const a = h('a', { href: ctxURL(res.url), download: res.name, hidden: true });
     document.body.append(a); a.click(); a.remove();
-    toast('Fichiers pour l\'imprimerie : ' + plural(res.pages, 'page', 'pages') + ', dos de ' + String(res.spine).replace('.', ',') + ' mm');
+    // le récapitulatif : ce que l'imprimeur demandera (format, pages, dos, taille de la couverture)
+    await dialog({ title: 'Fichiers prêts', confirm: 'Fermer', hideCancel: true, wide: true, body: [
+      h('p', null, 'L\'archive ' + res.name + ' est téléchargée : ' + plural(res.pages, 'page intérieure', 'pages intérieures') + ', dos de ' + String(res.spine).replace('.', ',') + ' mm.'),
+      h('pre', { class: 'printspec' }, res.spec || ''),
+      h('p', { class: 'note' }, req.spine ? 'Le dos a l\'épaisseur que vous avez donnée.'
+        : 'Le dos est calculé d\'après le papier choisi. Si l\'imprimeur annonce une autre épaisseur, refaites les fichiers avec sa valeur : seule la couverture change.'),
+    ] });
   } catch (e) { toast('Imprimerie : ' + e.message, 'err'); }
 }
 function previewMenu(o, web) {

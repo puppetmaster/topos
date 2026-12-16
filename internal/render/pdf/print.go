@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/puppetmaster/topos/internal/render"
@@ -139,21 +140,24 @@ func PrintSpecText(paper, orientation string, pages int, spine float64, p *rende
 	if orientation == "landscape" {
 		w, h = h, w
 	}
+	// nombres à la française (virgule) : le récapitulatif se lit et se recopie tel quel
+	n := func(v float64) string { return strings.ReplaceAll(strconv.FormatFloat(v, 'f', -1, 64), ".", ",") }
+	n1 := func(v float64) string { return strings.ReplaceAll(strconv.FormatFloat(v, 'f', 1, 64), ".", ",") }
 	var b strings.Builder
 	fmt.Fprintf(&b, "Reliure : dos carré collé\n")
-	fmt.Fprintf(&b, "Format fini : %g × %g mm (%s %s)\n", w, h, strings.ToUpper(paper), map[bool]string{true: "paysage", false: "portrait"}[orientation == "landscape"])
-	fmt.Fprintf(&b, "Pages intérieures : %d (fichier -interieur.pdf, fond perdu %g mm, %g × %g mm avec le fond perdu)\n", pages, p.Bleed, w+2*p.Bleed, h+2*p.Bleed)
-	fmt.Fprintf(&b, "Épaisseur du dos : %.1f mm", spine)
+	fmt.Fprintf(&b, "Format fini : %s × %s mm (%s %s)\n", n(w), n(h), strings.ToUpper(paper), map[bool]string{true: "paysage", false: "portrait"}[orientation == "landscape"])
+	fmt.Fprintf(&b, "Pages intérieures : %d (fichier -interieur.pdf, fond perdu de %s mm : %s × %s mm avec le fond perdu)\n", pages, n(p.Bleed), n(w+2*p.Bleed), n(h+2*p.Bleed))
+	fmt.Fprintf(&b, "Épaisseur du dos : %s mm", n1(spine))
 	if p.Spine > 0 {
-		fmt.Fprintf(&b, " (donnée)\n")
+		fmt.Fprintf(&b, " (donnée par l'imprimeur)\n")
 	} else {
 		paperT := p.Paper
 		if paperT <= 0 {
 			paperT = render.PrintPaper
 		}
-		fmt.Fprintf(&b, " (%d feuilles de %g mm : à corriger avec la valeur de l'imprimeur, option --spine)\n", (pages+1)/2, paperT)
+		fmt.Fprintf(&b, " (calculée : %d feuilles de %s mm ; à remplacer par la valeur de l'imprimeur s'il en donne une autre)\n", (pages+1)/2, n(paperT))
 	}
-	fmt.Fprintf(&b, "Couverture à plat : %.1f × %g mm, fond perdu compris (4e, dos, 1re ; fichier -couverture.pdf)\n", 2*w+spine+2*p.Bleed, h+2*p.Bleed)
+	fmt.Fprintf(&b, "Couverture à plat : %s × %s mm, fond perdu compris (4e, dos, 1re ; fichier -couverture.pdf)\n", n1(2*w+spine+2*p.Bleed), n(h+2*p.Bleed))
 	if icc != "" {
 		fmt.Fprintf(&b, "Couleurs : PDF/X-4 en CMJN (profil %s) dans les fichiers -x4 ; sinon RVB\n", filepath.Base(icc))
 	} else {

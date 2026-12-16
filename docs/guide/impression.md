@@ -6,8 +6,10 @@ commerce).
 
 ## Depuis l'éditeur
 
-Menu **Aperçu ▾**, « **Pour l'imprimerie…** » : indiquez l'épaisseur du dos si l'imprimeur l'a donnée (sinon elle
-est estimée), cochez PDF/X-4 si l'imprimerie l'exige, puis « Préparer et télécharger ». Les fichiers arrivent dans
+Menu **Aperçu ▾**, « **Pour l'imprimerie…** » : choisissez le papier des pages intérieures (dans le doute, gardez le
+couché mat 115 g proposé : topo en déduit l'épaisseur du dos), cochez « L'imprimeur m'a donné l'épaisseur du dos » si
+vous l'avez, et PDF/X-4 seulement si l'imprimerie l'exige, puis « Préparer et télécharger ». Le récapitulatif s'affiche
+une fois les fichiers prêts. Les fichiers arrivent dans
 une archive zip (une dizaine de secondes pour 80 pages, une minute de plus avec le PDF/X-4). Ils ne sont ni écrits
 dans le dossier du topo ni publiés avec la page web : c'est un téléchargement, à refaire après chaque modification.
 
@@ -42,8 +44,10 @@ Dans `mon-topo/build/print/` :
 
 ## L'épaisseur du dos
 
-Elle dépend du nombre de pages et du papier. Par défaut, topo l'estime à 0,1 mm par feuille (papier couché de
-115 g environ). L'imprimeur donne la valeur exacte une fois le papier choisi : refaites alors la couverture avec
+Elle dépend du nombre de pages et du papier : nombre de feuilles (pages ÷ 2) × épaisseur d'une feuille. Par défaut,
+topo compte 0,1 mm par feuille (papier couché mat de 115 g) ; l'éditeur propose les papiers courants (couché mat ou
+brillant de 115 à 150 g, offset de 90 ou 120 g). Ce sont des moyennes : un imprimeur en ligne calcule souvent le dos
+lui-même d'après le papier commandé, et le donne dans son devis ou son gabarit de couverture. L'imprimeur donne la valeur exacte une fois le papier choisi : refaites alors la couverture avec
 elle.
 
 ```bash

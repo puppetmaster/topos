@@ -25,7 +25,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   `cover_design:` de `topo.yaml` et `site.yaml` (voir le format).
 - PDF : la **couverture d'un site ouvre ce site** dans le topo complet (une page pleine avant sa présentation) ; elle
   servait seulement au PDF du site seul.
-- Éditeur : menu Aperçu ▾, « **Pour l'imprimerie…** » prépare ces fichiers (épaisseur du dos, PDF/X-4 au choix) et
+- Éditeur : menu Aperçu ▾, « **Pour l'imprimerie…** » prépare ces fichiers (papier des pages intérieures choisi dans une liste, dos calculé ou donné par l'imprimeur, PDF/X-4 au choix), affiche le récapitulatif et
   les télécharge dans une archive zip, sans rien écrire dans le topo ni le publier avec la page web.
 
 ### Modifié

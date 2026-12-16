@@ -1681,3 +1681,6 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .cvguides line { stroke: #ff3da0; stroke-width: 2; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; }
 .cvsep { width: 1px; align-self: stretch; background: var(--border); margin: 0 .2rem; }
 .cvalign .btn { min-width: 2rem; }
+.modal.dlg .dlgsub { font-size: 14px; margin: var(--s3) 0 0; }
+.modal.dlg .dlgfield select { width: 100%; padding: .4rem .5rem; margin-top: .2rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 14px; }
+.printspec { white-space: pre-wrap; font-size: 12px; background: var(--surface2); padding: var(--s2) var(--s3); border-radius: 8px; margin: var(--s2) 0; }

@@ -130,14 +130,22 @@ try {
   await P.press('Escape'); await sleep(200);
   ok('Publier : Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.pub')`));
 
-  // Pour l'imprimerie : la fenêtre des réglages (dos, feuille, PDF/X-4) ; une valeur illisible bloque le bouton
+  // Pour l'imprimerie : papier dans une liste, dos calculé (son champ n'apparaît que si l'imprimeur a donné sa valeur),
+  // une valeur illisible bloque le bouton
   await P.ev(`(printDialog(), 0)`); // sans attendre sa promesse (résolue à la fermeture)
   await P.waitFor(`!!document.querySelector('.modal.dlg[class] [aria-label="Fichiers pour l\\'imprimerie"]')`, 5000);
-  ok('imprimerie : deux champs et la case PDF/X-4', await P.ev(`document.querySelectorAll('.modal.dlg input[type=text]').length === 2 && !!document.querySelector('.modal.dlg .dlgcheck input[type=checkbox]')`));
-  await P.ev(`(()=>{const i=document.querySelector('.modal.dlg input[type=text]'); i.value='abc'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-  ok('imprimerie : épaisseur illisible, bouton bloqué', await P.ev(`document.querySelector('.modal.dlg .dlgactions .primary').disabled`));
-  await P.ev(`(()=>{const i=document.querySelector('.modal.dlg input[type=text]'); i.value='8,4'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  ok('imprimerie : papier en liste (couché mat 115 g par défaut), dos calculé', await P.ev(`(() => {
+    const sel = document.querySelector('.modal.dlg select[aria-label="Papier des pages intérieures"]');
+    const sp = document.querySelector('.modal.dlg [aria-label="Épaisseur du dos en mm"]');
+    return !!sel && sel.value === '0.1' && sp.closest('label').hidden && !document.querySelector('.modal.dlg .dlgactions .primary').disabled;
+  })()`));
+  await P.ev(`(() => { const c = [...document.querySelectorAll('.modal.dlg .dlgcheck input')].find(i => /imprimeur m/.test(i.parentElement.textContent)); c.click();
+    const i = document.querySelector('.modal.dlg [aria-label="Épaisseur du dos en mm"]'); i.value = 'abc'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  ok('imprimerie : épaisseur de l\'imprimeur illisible, bouton bloqué', await P.ev(`document.querySelector('.modal.dlg .dlgactions .primary').disabled`));
+  await P.ev(`(() => { const i = document.querySelector('.modal.dlg [aria-label="Épaisseur du dos en mm"]'); i.value = '8,4'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   ok('imprimerie : « 8,4 » accepté', await P.ev(`!document.querySelector('.modal.dlg .dlgactions .primary').disabled`));
+  await P.ev(`(() => { const s = document.querySelector('.modal.dlg select'); s.value = 'other'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  ok('imprimerie : « Autre papier » demande l\'épaisseur d\'une feuille', await P.ev(`!document.querySelector('.modal.dlg [aria-label="Épaisseur d\\'une feuille en mm"]').closest('label').hidden`));
   await P.press('Escape'); await sleep(200);
   ok('imprimerie : Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.dlg')`));
 

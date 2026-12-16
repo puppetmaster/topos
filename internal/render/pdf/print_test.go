@@ -38,14 +38,14 @@ func TestSpineWidth(t *testing.T) {
 
 func TestPrintSpecText(t *testing.T) {
 	s := pdf.PrintSpecText("a4", "landscape", 80, 4, &render.Print{Bleed: 3, Paper: 0.1}, "")
-	for _, want := range []string{"297 × 210 mm (A4 paysage)", "Pages intérieures : 80", "303 × 216 mm", "4.0 mm (40 feuilles de 0.1 mm",
-		"Couverture à plat : 604.0 × 216 mm", "RVB"} {
+	for _, want := range []string{"297 × 210 mm (A4 paysage)", "Pages intérieures : 80", "303 × 216 mm", "4,0 mm (calculée : 40 feuilles de 0,1 mm",
+		"Couverture à plat : 604,0 × 216 mm", "RVB"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("manque %q :\n%s", want, s)
 		}
 	}
 	s = pdf.PrintSpecText("a5", "portrait", 64, 3.2, &render.Print{Bleed: 5, Spine: 3.2}, "/x/FOGRA39L_coated.icc")
-	for _, want := range []string{"148 × 210 mm (A5 portrait)", "3.2 mm (donnée)", "Couverture à plat : 309.2 × 220 mm", "PDF/X-4", "FOGRA39L_coated.icc"} {
+	for _, want := range []string{"148 × 210 mm (A5 portrait)", "3,2 mm (donnée par l'imprimeur)", "Couverture à plat : 309,2 × 220 mm", "PDF/X-4", "FOGRA39L_coated.icc"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("manque %q :\n%s", want, s)
 		}
