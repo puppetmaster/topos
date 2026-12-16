@@ -171,3 +171,19 @@ func TestQuota(t *testing.T) {
 		t.Errorf("usage : %d / %d %v", used, quota, err)
 	}
 }
+
+func TestRejectedBinaryLeavesNoBlob(t *testing.T) {
+	p := pool(t)
+	ctx := context.Background()
+	bs := blob.NewMem()
+	s := workspace(t, p, bs)
+	if _, err := p.Exec(ctx, `UPDATE workspaces SET quota_bytes = 10 WHERE id = $1`, s.ID()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Write(ctx, "images/a.jpg", make([]byte, 20), store.Absent); !errors.Is(err, store.ErrQuota) {
+		t.Errorf("quota rejeté : %v", err)
+	}
+	if bs.Len() != 0 {
+		t.Errorf("binaire rejeté laissé dans le stockage : %d", bs.Len())
+	}
+}

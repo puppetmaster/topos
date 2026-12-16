@@ -79,6 +79,22 @@ func (s *S3) Get(ctx context.Context, key string) ([]byte, error) {
 	return b, nil
 }
 
+func (s *S3) Open(ctx context.Context, key string) (blob.ReadSeekCloser, int64, error) {
+	o, err := s.c.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, 0, err
+	}
+	info, err := o.Stat()
+	if err != nil {
+		_ = o.Close()
+		if minio.ToErrorResponse(err).Code == "NoSuchKey" {
+			return nil, 0, blob.ErrNotFound
+		}
+		return nil, 0, err
+	}
+	return o, info.Size, nil
+}
+
 func (s *S3) Delete(ctx context.Context, key string) error {
 	return s.c.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
 }

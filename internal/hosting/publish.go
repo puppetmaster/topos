@@ -328,13 +328,14 @@ func (h *Host) serveSite(w http.ResponseWriter, r *http.Request, wsSlug, topo, r
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	data, err := h.cfg.Blobs.Get(r.Context(), key)
+	f, _, err := h.cfg.Blobs.Open(r.Context(), key)
 	if err != nil {
 		http.Error(w, "fichier indisponible", http.StatusServiceUnavailable)
 		return
 	}
+	defer func() { _ = f.Close() }()
 	hd.Set("Content-Type", ct)
-	http.ServeContent(w, r, "", time.Time{}, strings.NewReader(string(data)))
+	http.ServeContent(w, r, "", time.Time{}, f)
 }
 
 // localPath : chemin de redirection resté sur le même hôte (jamais « //autre-hôte »).

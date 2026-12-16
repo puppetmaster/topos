@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"sync"
 )
 
@@ -18,8 +19,21 @@ var ErrNotFound = errors.New("binaire introuvable")
 type Store interface {
 	Put(ctx context.Context, key string, data []byte, contentType string) error
 	Get(ctx context.Context, key string) ([]byte, error)
+	Open(ctx context.Context, key string) (ReadSeekCloser, int64, error)
 	Delete(ctx context.Context, key string) error
 }
+
+// ReadSeekCloser : binaire ouvert pour une diffusion sans charger son contenu entier.
+type ReadSeekCloser interface {
+	io.ReadSeeker
+	io.Closer
+}
+
+type memReader struct {
+	*bytes.Reader
+}
+
+func (*memReader) Close() error { return nil }
 
 // Mem : binaires en mémoire.
 type Mem struct {
@@ -45,6 +59,17 @@ func (b *Mem) Get(_ context.Context, key string) ([]byte, error) {
 		return nil, ErrNotFound
 	}
 	return bytes.Clone(d), nil
+}
+
+func (b *Mem) Open(_ context.Context, key string) (ReadSeekCloser, int64, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	d, ok := b.m[key]
+	if !ok {
+		return nil, 0, ErrNotFound
+	}
+	r := &memReader{Reader: bytes.NewReader(bytes.Clone(d))}
+	return r, int64(len(d)), nil
 }
 
 func (b *Mem) Delete(_ context.Context, key string) error {

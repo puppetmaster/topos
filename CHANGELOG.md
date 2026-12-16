@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Hébergement : les fichiers publiés sont diffusés sans être entièrement chargés en mémoire, les membres sont vérifiés avant d'initialiser un espace, les écritures concurrentes respectent le quota et les binaires rejetés ne laissent plus de stockage orphelin.
+- Images : le cache reprend toujours l'empreinte réelle du fichier source, même si une image remplacée conserve sa taille et ses dates.
+
 ## [0.11.0] - 2026-12-16
 
 ### Ajouté

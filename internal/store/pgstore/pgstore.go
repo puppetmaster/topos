@@ -80,11 +80,12 @@ func CreateWorkspace(ctx context.Context, pool *pgxpool.Pool, slug, name string)
 
 // Store : un espace en base.
 type Store struct {
-	pool  *pgxpool.Pool
-	tx    pgx.Tx // non nul : dans Tx
-	ws    string // id de l'espace
-	slug  string
-	blobs blob.Store
+	pool            *pgxpool.Pool
+	tx              pgx.Tx // non nul : dans Tx
+	ws              string // id de l'espace
+	slug            string
+	blobs           blob.Store
+	pendingBlobKeys *[]string
 }
 
 // Open ouvre l'espace slug ; blobs reçoit les binaires (nil : en base, table blob_data).
@@ -122,7 +123,14 @@ func (s *Store) run(ctx context.Context, fn func(tx pgx.Tx) error) error {
 	if s.tx != nil {
 		return fn(s.tx)
 	}
-	return pgx.BeginFunc(ctx, s.pool, fn)
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// Sérialise les écritures standalone d'un même espace. Tx prend déjà ce
+		// verrou à son entrée, avant d'appeler les méthodes du Store.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, s.ws); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
 }
 
 func ver(n int64) store.Version { return store.Version(strconv.FormatInt(n, 10)) }
@@ -209,16 +217,11 @@ func (s *Store) Write(ctx context.Context, p string, data []byte, base store.Ver
 	if err != nil {
 		return "", err
 	}
-	// binaire : rangé avant la transaction, par empreinte (idempotent ; un binaire
-	// orphelin après un échec est sans conséquence)
 	var key *string
-	if ct, ok := binaryType(p); ok && s.blobs != nil {
-		sum := sha256.Sum256(data)
-		k := s.ws + "/" + hex.EncodeToString(sum[:])
-		if err := s.blobs.Put(ctx, k, data, ct); err != nil {
-			return "", err
-		}
-		key = &k
+	var localPending []string
+	pendingKeys := &localPending
+	if s.pendingBlobKeys != nil {
+		pendingKeys = s.pendingBlobKeys
 	}
 	var out store.Version
 	err = s.run(ctx, func(tx pgx.Tx) error {
@@ -244,6 +247,15 @@ func (s *Store) Write(ctx context.Context, p string, data []byte, base store.Ver
 		case base != store.Absent && base != store.Any && (!exists || ver(oldV) != base):
 			return store.ErrConflict
 		}
+		if _, ok := binaryType(p); ok && s.blobs != nil {
+			sum := sha256.Sum256(data)
+			k := s.ws + "/" + hex.EncodeToString(sum[:])
+			if oldKey != nil && k == *oldKey {
+				key = oldKey
+			} else {
+				key = &k
+			}
+		}
 		if exists && ((key == nil && oldKey == nil && bytes.Equal(old, data)) || (key != nil && oldKey != nil && *key == *oldKey)) {
 			out = ver(oldV)
 			return nil
@@ -263,6 +275,14 @@ func (s *Store) Write(ctx context.Context, p string, data []byte, base store.Ver
 		}
 		if grow := int64(len(data)) - oldSize; grow > 0 && used+grow > quota {
 			return store.ErrQuota
+		}
+		if ct, ok := binaryType(p); ok && s.blobs != nil {
+			if oldKey == nil || *key != *oldKey {
+				if err := s.blobs.Put(ctx, *key, data, ct); err != nil {
+					return err
+				}
+				*pendingKeys = append(*pendingKeys, *key)
+			}
 		}
 		n := next(oldV)
 		var stored []byte
@@ -291,7 +311,26 @@ func (s *Store) Write(ctx context.Context, p string, data []byte, base store.Ver
 		out = ver(n)
 		return s.notify(ctx, tx, p, out)
 	})
+	if err != nil && s.tx == nil {
+		for _, key := range *pendingKeys {
+			s.cleanupBlob(ctx, key)
+		}
+	}
 	return out, err
+}
+
+func (s *Store) cleanupBlob(ctx context.Context, key string) {
+	ctx = context.WithoutCancel(ctx)
+	_ = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, s.ws); err != nil {
+			return err
+		}
+		var referenced bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM documents WHERE blob_key = $1)`, key).Scan(&referenced); err != nil || referenced {
+			return err
+		}
+		return s.blobs.Delete(ctx, key)
+	})
 }
 
 func (s *Store) Delete(ctx context.Context, p string, base store.Version) error {
@@ -493,15 +532,23 @@ func (s *Store) Tx(ctx context.Context, fn func(store.Store) error) error {
 	if s.tx != nil {
 		return fn(s)
 	}
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	var pending []string
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// sérialise les Tx d'un même espace (verrou consultatif, levé au commit)
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, s.ws); err != nil {
 			return err
 		}
 		c := *s
 		c.tx = tx
+		c.pendingBlobKeys = &pending
 		return fn(&c)
 	})
+	if err != nil {
+		for _, key := range pending {
+			s.cleanupBlob(ctx, key)
+		}
+	}
+	return err
 }
 
 // Listen appelle fn pour chaque écriture notifiée (toutes instances, tous espaces)
@@ -532,6 +579,12 @@ var _ store.Store = (*Store)(nil)
 // Blobs : binaires en base (table blob_data), quand aucun stockage objet n'est configuré.
 type Blobs struct{ pool *pgxpool.Pool }
 
+type blobMemReader struct {
+	*bytes.Reader
+}
+
+func (*blobMemReader) Close() error { return nil }
+
 // NewBlobs : binaires dans la base pool.
 func NewBlobs(pool *pgxpool.Pool) *Blobs { return &Blobs{pool: pool} }
 
@@ -550,6 +603,15 @@ func (b *Blobs) Get(ctx context.Context, key string) ([]byte, error) {
 		return nil, blob.ErrNotFound
 	}
 	return d, err
+}
+
+func (b *Blobs) Open(ctx context.Context, key string) (blob.ReadSeekCloser, int64, error) {
+	d, err := b.Get(ctx, key)
+	if err != nil {
+		return nil, 0, err
+	}
+	r := &blobMemReader{Reader: bytes.NewReader(d)}
+	return r, int64(len(d)), nil
 }
 
 func (b *Blobs) Delete(ctx context.Context, key string) error {
