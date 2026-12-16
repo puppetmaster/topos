@@ -15,6 +15,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   jour, avec un message. Rien n'est envoyé ; la fusion attend qu'aucune modification ne soit en cours, et un conflit ne
   change rien : le bouton « Publier » porte un « ! » et propose de choisir quoi garder.
 
+### Modifié
+- **Nouveau logo** : une falaise, une voie et son relais, pour l'application de bureau, Android, l'en-tête de l'éditeur
+  et l'icône de l'onglet. L'en-tête et le titre des onglets disent désormais « Croquis ».
+
 ## [0.12.0] - 2026-12-16
 
 ### Modifié
