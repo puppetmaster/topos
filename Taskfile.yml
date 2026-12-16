@@ -1,10 +1,10 @@
-# Taskfile du projet topo — https://taskfile.dev
+# Taskfile du projet croquis — https://taskfile.dev
 #
 #   task              liste des tâches
 #   task dev          vérifications rapides + build
 #   task ci           tout ce que doit passer une PR
 #   task topo:serve   éditeur + pages web sur l'exemple (TOPO=… : un topo, une bibliothèque, ou <biblio>/topos/x)
-#   task host:dev     service hébergé topo-host prêt à l'emploi (Docker : PostgreSQL + S3, comptes d'essai)
+#   task host:dev     service hébergé croquis-host prêt à l'emploi (Docker : PostgreSQL + S3, comptes d'essai)
 #   task docker:dev   le même, tout en conteneurs, reconstruit à chaque modification (compose.yaml)
 #   task release VERSION=v0.1.0
 #
@@ -12,9 +12,9 @@ version: "3"
 
 vars:
   BIN_DIR: bin
-  BIN: "{{.BIN_DIR}}/topo{{exeExt}}"
+  BIN: "{{.BIN_DIR}}/croquis{{exeExt}}"
   DIST: dist
-  PKG: ./cmd/topo
+  PKG: ./cmd/croquis
   VERSION:
     sh: git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo dev
   LDFLAGS: -s -w -X main.version={{.VERSION}}
@@ -42,7 +42,7 @@ vars:
   HOST_SPACE: demo
   HOST_DB_PORT: "55433"
   HOST_S3_PORT: "58334"
-  HOST_CACHE: build/topo-host
+  HOST_CACHE: build/croquis-host
   # mot de passe des comptes d'essai (base locale seulement, jamais en production)
   HOST_PASSWORD: topo-dev-motdepasse
   # Images Docker (Dockerfile ; publication : .github/workflows/docker.yml, ou task docker:publish)
@@ -147,7 +147,7 @@ tasks:
       - go test -race ./...
 
   test:host:
-    desc: Tests du mode hébergé (stockage, comptes, service, topo-host) contre PostgreSQL et S3 jetables (Docker)
+    desc: Tests du mode hébergé (stockage, comptes, service, croquis-host) contre PostgreSQL et S3 jetables (Docker)
     env:
       CGO_ENABLED: "1" # -race
       TOPO_TEST_PG: postgres://topo:topo@127.0.0.1:55432/topo
@@ -158,9 +158,9 @@ tasks:
       - docker run -d --rm --name topo-s3-test -p 127.0.0.1:58333:8333 chrislusf/seaweedfs:4.56 server -s3
       - defer: docker stop topo-pg-test topo-s3-test >/dev/null
       - for i in $(seq 1 60); do docker exec topo-pg-test pg_isready -U topo -q && curl -s -o /dev/null http://127.0.0.1:58333/ && break; sleep 1; done
-      - go test -race ./internal/store/... ./internal/auth/ ./internal/hosting/ ./cmd/topo-host/ {{.CLI_ARGS}}
+      - go test -race ./internal/store/... ./internal/auth/ ./internal/hosting/ ./cmd/croquis-host/ {{.CLI_ARGS}}
 
-  # ───────────────────────── Service hébergé (topo-host) ─────────────────────────
+  # ───────────────────────── Service hébergé (croquis-host) ─────────────────────────
   # task host:dev : tout en une commande. Comptes d'essai : admin@exemple.org (administrateur du
   # service, propriétaire), editeur@exemple.org, lecteur@exemple.org ; mot de passe HOST_PASSWORD.
 
@@ -182,9 +182,9 @@ tasks:
       TOPO_HOST_S3: http://127.0.0.1:{{.HOST_S3_PORT}}
       TOPO_HOST_URL: "{{.HOST_URL}}"
     cmds:
-      - go build -o "{{.BIN_DIR}}/topo-host{{exeExt}}" ./cmd/topo-host
+      - go build -o "{{.BIN_DIR}}/croquis-host{{exeExt}}" ./cmd/croquis-host
       - |
-        h="./{{.BIN_DIR}}/topo-host{{exeExt}}"
+        h="./{{.BIN_DIR}}/croquis-host{{exeExt}}"
         "$h" migrate-db
         "$h" import "$TK_HOST_SPACE" "$TK_TOPO"
         # compte d'essai : adresse, nom, rôle, --admin (facultatif) ; déjà créé : seulement remis à jour
@@ -199,7 +199,7 @@ tasks:
         echo "comptes : admin@exemple.org (administrateur), editeur@exemple.org, lecteur@exemple.org · mot de passe : $TK_HOST_PASSWORD"
 
   host:serve:
-    desc: Lance topo-host (HOST_URL, défaut http://topos.localhost:8080)
+    desc: Lance croquis-host (HOST_URL, défaut http://topos.localhost:8080)
     interactive: true
     env:
       TOPO_HOST_DB: postgres://topo:topo@127.0.0.1:{{.HOST_DB_PORT}}/topo
@@ -208,7 +208,7 @@ tasks:
     cmds:
       - |
         echo "→ {{.HOST_URL}}  ·  espace : http://$TK_HOST_SPACE.{{.HOST_URL | trimPrefix "http://"}}  ·  administration : {{.HOST_URL}}/admin"
-        go run ./cmd/topo-host serve --addr "$TK_HOST_ADDR" --cache "$TK_HOST_CACHE" {{.CLI_ARGS}}
+        go run ./cmd/croquis-host serve --addr "$TK_HOST_ADDR" --cache "$TK_HOST_CACHE" {{.CLI_ARGS}}
 
   host:dev:
     desc: Service hébergé prêt à l'emploi (conteneurs, espace et comptes d'essai, serveur)
@@ -225,7 +225,7 @@ tasks:
       TOPO_HOST_S3: http://127.0.0.1:{{.HOST_S3_PORT}}
       TOPO_HOST_URL: http://topos.localhost:8090
     cmds:
-      - go run ./cmd/topo-host serve --addr 127.0.0.1:8090 --cache "$TK_HOST_CACHE-2" --workers 0 {{.CLI_ARGS}}
+      - go run ./cmd/croquis-host serve --addr 127.0.0.1:8090 --cache "$TK_HOST_CACHE-2" --workers 0 {{.CLI_ARGS}}
 
   host:worker:
     desc: Worker seul (constructions et publications), comme sur une autre machine
@@ -235,17 +235,17 @@ tasks:
       TOPO_HOST_S3: http://127.0.0.1:{{.HOST_S3_PORT}}
       TOPO_HOST_URL: "{{.HOST_URL}}"
     cmds:
-      - go run ./cmd/topo-host worker --cache "$TK_HOST_CACHE-worker" {{.CLI_ARGS}}
+      - go run ./cmd/croquis-host worker --cache "$TK_HOST_CACHE-worker" {{.CLI_ARGS}}
 
   host:cli:
-    desc: "Commande topo-host sur la base de développement (ex. : task host:cli -- user reset editeur@exemple.org)"
+    desc: "Commande croquis-host sur la base de développement (ex. : task host:cli -- user reset editeur@exemple.org)"
     interactive: true
     env:
       TOPO_HOST_DB: postgres://topo:topo@127.0.0.1:{{.HOST_DB_PORT}}/topo
       TOPO_HOST_S3: http://127.0.0.1:{{.HOST_S3_PORT}}
       TOPO_HOST_URL: "{{.HOST_URL}}"
     cmds:
-      - go run ./cmd/topo-host {{.CLI_ARGS}}
+      - go run ./cmd/croquis-host {{.CLI_ARGS}}
 
   host:psql:
     desc: Console psql de la base de développement
@@ -268,11 +268,11 @@ tasks:
   # ───────────────────────────── Images Docker ─────────────────────────────
 
   docker:build:
-    desc: Construit les images topo:dev et topo-host:dev (architecture de la machine)
+    desc: Construit les images croquis:dev et croquis-host:dev (architecture de la machine)
     cmds:
-      - docker buildx build --load --target topo --build-arg VERSION="$TK_VERSION" -t topo:dev .
-      - docker buildx build --load --target topo-host --build-arg VERSION="$TK_VERSION" -t topo-host:dev .
-      - docker run --rm topo-host:dev version
+      - docker buildx build --load --target croquis --build-arg VERSION="$TK_VERSION" -t croquis:dev .
+      - docker buildx build --load --target croquis-host --build-arg VERSION="$TK_VERSION" -t croquis-host:dev .
+      - docker run --rm croquis-host:dev version
 
   docker:dev:
     desc: "Service hébergé tout en conteneurs, reconstruit à chaque modification (http://topos.localhost:8080)"
@@ -288,10 +288,10 @@ tasks:
 
   docker:publish:
     desc: "Construit et pousse les images multi-architectures (IMAGE_REGISTRY, défaut ghcr.io/puppetmaster ; connexion préalable : docker login)"
-    prompt: Pousser les images topo et topo-host {{.VERSION}} vers {{.IMAGE_REGISTRY}} ?
+    prompt: Pousser les images croquis et croquis-host {{.VERSION}} vers {{.IMAGE_REGISTRY}} ?
     cmds:
       - |
-        for t in topo topo-host; do
+        for t in croquis croquis-host; do
           docker buildx build --platform "$TK_IMAGE_PLATFORMS" --target "$t" --build-arg VERSION="$TK_VERSION" \
             -t "$TK_IMAGE_REGISTRY/$t:$TK_VERSION" --provenance=mode=max --sbom=true --push .
         done
@@ -332,13 +332,13 @@ tasks:
     env:
       CGO_ENABLED: "1"   # Wails : cgo obligatoire
     cmds:
-      - go build -trimpath -ldflags '{{.LDFLAGS}}' -o ../{{.BIN_DIR}}/topo-desktop{{exeExt}} .
+      - go build -trimpath -ldflags '{{.LDFLAGS}}' -o ../{{.BIN_DIR}}/croquis-desktop{{exeExt}} .
 
   desktop:run:
     desc: "Lance l'application de bureau (DIR=<dossier> facultatif : sinon le dernier ouvert, ou l'accueil)"
     deps: [desktop:build]
     cmds:
-      - "{{.BIN_DIR}}/topo-desktop{{exeExt}} {{.DIR}}"
+      - "{{.BIN_DIR}}/croquis-desktop{{exeExt}} {{.DIR}}"
 
   desktop:package:
     desc: "Paquet de l'application de bureau pour ce système, Typst fourni (TARGET=linux-x86_64 par défaut ; VERSION=vX.Y.Z) -> dist/"
@@ -349,7 +349,7 @@ tasks:
       - scripts/package-desktop.sh {{.TARGET | shellQuote}} {{.PKG_VERSION | shellQuote}} {{.DIST}}
 
   desktop:package:arch:
-    desc: "Paquet Arch Linux (commande topo et application de bureau ; makepkg ; VERSION=vX.Y.Z) -> dist/"
+    desc: "Paquet Arch Linux (commande croquis et application de bureau ; makepkg ; VERSION=vX.Y.Z) -> dist/"
     vars:
       PKG_VERSION: '{{.VERSION | default "v0.0.0-dev"}}'
     cmds:
@@ -376,12 +376,12 @@ tasks:
       - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
   install:
-    desc: Installe topo dans $GOBIN (ou ~/go/bin)
+    desc: Installe croquis dans $GOBIN (ou ~/go/bin)
     cmds:
       - go install -trimpath -ldflags '{{.LDFLAGS}}' {{.PKG}}
 
   run:
-    desc: "Lance topo avec des arguments : task run -- check examples/demo"
+    desc: "Lance croquis avec des arguments : task run -- check examples/demo"
     cmds:
       - go run {{.PKG}} {{.CLI_ARGS}}
 
@@ -591,14 +591,14 @@ tasks:
     vars:
       GOOS: '{{index (splitList "/" .PLATFORM) 0}}'
       GOARCH: '{{index (splitList "/" .PLATFORM) 1}}'
-      NAME: topo_{{.VERSION}}_{{.GOOS}}_{{.GOARCH}}
+      NAME: croquis_{{.VERSION}}_{{.GOOS}}_{{.GOARCH}}
       EXE: '{{if eq .GOOS "windows"}}.exe{{end}}'
     env:
       GOOS: "{{.GOOS}}"
       GOARCH: "{{.GOARCH}}"
     cmds:
       - mkdir -p {{.DIST}}/{{.NAME}}
-      - go build -trimpath -ldflags '{{.LDFLAGS}}' -o {{.DIST}}/{{.NAME}}/topo{{.EXE}} {{.PKG}}
+      - go build -trimpath -ldflags '{{.LDFLAGS}}' -o {{.DIST}}/{{.NAME}}/croquis{{.EXE}} {{.PKG}}
       - cp README.md DESIGN.md LICENSE CHANGELOG.md {{.DIST}}/{{.NAME}}/
       - |
         cd {{.DIST}}
@@ -625,8 +625,8 @@ tasks:
     cmds:
       # CI GitHub de ce commit réutilisée si elle est verte (`task ci` en local sinon, ou avec LOCAL_CI=1)
       - scripts/release-ci.sh
-      - git tag -a {{.VERSION}} -m "topo {{.VERSION}}"
+      - git tag -a {{.VERSION}} -m "croquis {{.VERSION}}"
       - task: dist
         vars: { VERSION: "{{.VERSION}}" }
       - git push origin {{.VERSION}}
-      - gh release create {{.VERSION}} {{.DIST}}/*.tar.gz {{.DIST}}/*.zip {{.DIST}}/SHA256SUMS --title "topo {{.VERSION}}" --generate-notes
+      - gh release create {{.VERSION}} {{.DIST}}/*.tar.gz {{.DIST}}/*.zip {{.DIST}}/SHA256SUMS --title "croquis {{.VERSION}}" --generate-notes

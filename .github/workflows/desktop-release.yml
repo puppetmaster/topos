@@ -127,7 +127,7 @@ jobs:
           mkdir -m 700 "$GNUPGHOME"
           printf '%s\n' "$KEY" | gpg --batch --import
           fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
-          pkg=$(ls pkg/topos-*.pkg.tar.zst)
+          pkg=$(ls pkg/croquis-*.pkg.tar.zst)
           r=(--repo "$GITHUB_REPOSITORY")
           if ! gh release view arch "${r[@]}" >/dev/null 2>&1; then
             gh release create arch "${r[@]}" --prerelease --latest=false --title "Dépôt Arch Linux" \

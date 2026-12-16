@@ -92,13 +92,13 @@ jobs:
 
       - name: Compiler topo
         working-directory: topos
-        run: go build -trimpath -o "$RUNNER_TEMP/topo" ./cmd/topo
+        run: go build -trimpath -o "$RUNNER_TEMP/croquis" ./cmd/croquis
 
       - name: Vérifier les données
-        run: '"$RUNNER_TEMP/topo" check data'
+        run: '"$RUNNER_TEMP/croquis" check data'
 
       - name: Générer le site et le PDF
-        run: '"$RUNNER_TEMP/topo" build data -site-pdf -o "$RUNNER_TEMP/out"'
+        run: '"$RUNNER_TEMP/croquis" build data -site-pdf -o "$RUNNER_TEMP/out"'
 
       # Le jeton n'est exposé qu'à cette étape, via l'environnement ; le script ne
       # l'affiche jamais (ni l'URL, ni les en-têtes).

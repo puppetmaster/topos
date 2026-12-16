@@ -1,4 +1,4 @@
-// Package hosting : le service hébergé de topo-host (docs/hebergement.md). Un seul
+// Package hosting : le service hébergé de croquis-host (docs/hebergement.md). Un seul
 // serveur HTTP aiguille par l'en-tête Host :
 //
 //   - <base>                 : comptes (connexion, invitation, mot de passe, liste des espaces) ;
@@ -8,7 +8,7 @@
 // La session (cookie du domaine de base) identifie le compte ; l'Authorizer de chaque
 // espace décide de chaque route d'après ses rôles (auth.Allow). Les éditeurs sont
 // créés à la première visite d'un espace, sur un miroir local synchronisé (mount).
-// Réservé à cmd/topo-host.
+// Réservé à cmd/croquis-host.
 package hosting
 
 import (

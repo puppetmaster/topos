@@ -19,7 +19,7 @@ const maxRecent = recent.Max
 type config struct {
 	mu   sync.Mutex
 	path string
-	rec  *recent.List // dossiers récents, partagés avec topo serve (internal/recent)
+	rec  *recent.List // dossiers récents, partagés avec croquis serve (internal/recent)
 	// Recent : ancienne liste (repris une fois dans recent.json), plus écrite.
 	Recent []string `json:"recent,omitempty"`
 	// MenuHidden : barre de menu masquée (Linux, Windows ; Ctrl+Maj+M la rétablit).

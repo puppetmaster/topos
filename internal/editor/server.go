@@ -1,4 +1,4 @@
-// Package editor implémente `topo serve` : aperçu du site avec rechargement
+// Package editor implémente `croquis serve` : aperçu du site avec rechargement
 // automatique et éditeur de tracés (/edit).
 package editor
 
@@ -76,16 +76,16 @@ type Options struct {
 	// bureau : aucun autre programme de la machine ne doit écrire par l'éditeur).
 	RequireToken bool
 	// Authorizer : mode hébergé, décision par route (voir authz.go) ; nil : le jeton
-	// d'accès protège tout (topo serve, application de bureau).
+	// d'accès protège tout (croquis serve, application de bureau).
 	Authorizer Authorizer
 	// Hosted : mode hébergé, origines publiques de l'éditeur et de l'aperçu (Start).
 	Hosted *Hosted
 	// Identify : qui fait la requête (identifiant, nom), pour la présence sur les pages
-	// (« Marie édite aussi ce secteur ») ; nil : pas de présence (topo serve).
+	// (« Marie édite aussi ce secteur ») ; nil : pas de présence (croquis serve).
 	Identify func(r *http.Request) (id, name string, ok bool)
-	// Presence : partage de la présence entre instances (topo-host) ; nil : une instance.
+	// Presence : partage de la présence entre instances (croquis-host) ; nil : une instance.
 	Presence PresenceBus
-	// Publisher : publication par le service hébergé (topo-host) ; nil : publication Git.
+	// Publisher : publication par le service hébergé (croquis-host) ; nil : publication Git.
 	Publisher Publisher
 	// OpenURL ouvre une adresse dans le navigateur du système (application de
 	// bureau : la fenêtre n'a pas d'onglets ; voir desktop_api.go). Nil : route absente.
@@ -99,7 +99,7 @@ type Options struct {
 	GitHub *GitHubOptions
 	// Switcher : menu « Mes topos » (switch.go) ; nil : pas de menu.
 	Switcher Switcher
-	// Token : jeton d'accès imposé (topo serve qui change de dossier : la page garde son
+	// Token : jeton d'accès imposé (croquis serve qui change de dossier : la page garde son
 	// accès) ; vide : tiré au hasard quand il en faut un.
 	Token string
 }
@@ -288,7 +288,7 @@ func New(opts Options) (*Server, error) {
 	if err := os.MkdirAll(s.cacheDir, 0o755); err != nil {
 		return nil, err
 	}
-	// cache d'images durable, partagé avec `topo build` ; à défaut, propre au serveur
+	// cache d'images durable, partagé avec `croquis build` ; à défaut, propre au serveur
 	imgDir, err := imgproc.DefaultDir()
 	if err != nil {
 		imgDir = filepath.Join(s.cacheDir, "img")
@@ -556,7 +556,7 @@ func (s *Server) Handler() http.Handler {
 	if s.opts.MenuBar != nil {
 		mux.HandleFunc("POST /api/desktop/menubar", jsonOnly(s.handleDesktopMenuBar))
 	}
-	// compte GitHub (github_api.go) : application de bureau et topo serve seulement
+	// compte GitHub (github_api.go) : application de bureau et croquis serve seulement
 	if s.gh.cfg != nil {
 		mux.HandleFunc("GET /api/github", s.handleGitHubGet)
 		mux.HandleFunc("GET /api/github/check", s.handleGitHubCheck)
@@ -823,7 +823,7 @@ func (s *Server) authorized(w http.ResponseWriter, r *http.Request, port string)
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		target := html.EscapeString(u.String())
 		_, _ = w.Write([]byte(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=` + target +
-			`"><title>Topo</title><p><a href="` + target + `">Ouvrir topo</a></p>`))
+			`"><title>Croquis</title><p><a href="` + target + `">Ouvrir Croquis</a></p>`))
 		return false
 	}
 	http.Error(w, "jeton d'accès manquant ou invalide (ouvrez l'adresse affichée au démarrage, avec ?token=…)", http.StatusForbidden)

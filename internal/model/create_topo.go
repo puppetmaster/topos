@@ -14,7 +14,7 @@ import (
 )
 
 // CreateTopo crée un topo autonome dans dir (dossier vide ou absent) : topo.yaml,
-// introduction, un site et son premier secteur (squelette de `topo init`). title vide : le
+// introduction, un site et son premier secteur (squelette de `croquis init`). title vide : le
 // nom du dossier. example : secteur avec une photo et une voie d'exemple à remplacer (`topo
 // init`) ; sinon un secteur vide, valide tel quel (éditeur). Renvoie l'identifiant du site.
 func CreateTopo(dir, title string, example bool) (string, error) {
@@ -25,7 +25,7 @@ func CreateTopo(dir, title string, example bool) (string, error) {
 	for _, n := range []string{"topo.yaml", LibraryFile, SitesDir, "sectors"} {
 		if _, err := os.Lstat(filepath.Join(dir, n)); err == nil {
 			if n == LibraryFile {
-				return "", fmt.Errorf("%s est une bibliothèque : créez-y le topo depuis l'onglet Topos (ou `topo new-topo`)", dir)
+				return "", fmt.Errorf("%s est une bibliothèque : créez-y le topo depuis l'onglet Topos (ou `croquis new-topo`)", dir)
 			}
 			return "", fmt.Errorf("%s contient déjà %s : topo non créé", dir, n)
 		}

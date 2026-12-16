@@ -1,4 +1,4 @@
-# Topo sur Android
+# Croquis sur Android
 
 L'éditeur de topos sur votre téléphone ou votre tablette, pour corriger un topo au pied de la falaise ou tracer les
 voies au stylet. Tout est dans l'application, y compris Typst pour le PDF et git pour la sauvegarde : pas besoin de
@@ -8,14 +8,14 @@ Il faut un appareil **arm64** (presque tous les téléphones et tablettes récen
 
 ## Installer
 
-Téléchargez `topo-vX.Y.Z-android-arm64.apk` sur la [page des versions](https://github.com/puppetmaster/topos/releases),
+Téléchargez `croquis-vX.Y.Z-android-arm64.apk` sur la [page des versions](https://github.com/puppetmaster/topos/releases),
 ouvrez-le sur l'appareil et acceptez l'installation d'applications de cette source.
 
 ## Utiliser
 
-1. Au premier lancement, Android demande l'**accès à tous les fichiers**. Topo range vos topos dans un dossier
+1. Au premier lancement, Android demande l'**accès à tous les fichiers**. Croquis range vos topos dans un dossier
    ordinaire du téléphone : les autres applications y ont accès aussi (sauvegarde, partage, git dans Termux).
-2. Choisissez le **dossier de vos topos**, par exemple `Documents/topos`. S'il est vide, Topo y crée un premier topo.
+2. Choisissez le **dossier de vos topos**, par exemple `Documents/topos`. S'il est vide, Croquis y crée un premier topo.
    Le menu **Mes topos**, en haut à gauche de l'éditeur, liste les topos de ce dossier, passe de l'un à l'autre et en
    crée de nouveaux (« Nouveau topo », « Nouvelle bibliothèque »), rangés dedans d'après leur titre.
 3. Le bouton **Retour** défait d'abord ce qui est ouvert dans l'éditeur, une étape à la fois (menu, boîte de dialogue,
@@ -27,9 +27,9 @@ ouvrez-le sur l'appareil et acceptez l'installation d'applications de cette sour
 
 Les PDF et autres fichiers téléchargés depuis l'éditeur arrivent dans **Téléchargements**.
 
-Tant que l'éditeur tourne, une notification **« Topo est ouvert »** reste affichée : elle empêche Android de fermer
+Tant que l'éditeur tourne, une notification **« Croquis est ouvert »** reste affichée : elle empêche Android de fermer
 l'application quand elle passe en arrière-plan (connexion à GitHub ou Codeberg dans le navigateur, par exemple).
-Retour › Quitter, ou fermer Topo depuis les applications récentes, arrête l'éditeur proprement. Si Topo s'est arrêté
+Retour › Quitter, ou fermer Croquis depuis les applications récentes, arrête l'éditeur proprement. Si Croquis s'est arrêté
 sur une erreur, le détail s'affiche au lancement suivant, à copier pour le signaler.
 
 Si vous aviez choisi un topo ou une bibliothèque avec une version précédente, il s'ouvre comme avant, et le dossier
@@ -90,7 +90,7 @@ Il faut Go, un JDK 17, le SDK Android (plateforme 35) et Gradle 8.9 ou plus :
 ```sh
 mkdir -p android/app/src/main/jniLibs/arm64-v8a
 CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags '-s -w' \
-  -o android/app/src/main/jniLibs/arm64-v8a/libtopo.so ./cmd/topo
+  -o android/app/src/main/jniLibs/arm64-v8a/libtopo.so ./cmd/croquis
 scripts/fetch-typst.sh linux-arm64 /tmp/typst && cp /tmp/typst/typst android/app/src/main/jniLibs/arm64-v8a/libtypst.so
 scripts/fetch-git.sh /tmp/git && cp /tmp/git/git android/app/src/main/jniLibs/arm64-v8a/libgit.so \
   && cp /tmp/git/git-remote-https android/app/src/main/jniLibs/arm64-v8a/libgit-remote-https.so

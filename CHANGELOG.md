@@ -9,8 +9,18 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- **topo s'appelle désormais croquis.** La commande devient `croquis` (`croquis build`, `croquis serve`…),
+  l'application de bureau `croquis-desktop` (fenêtre « Croquis », `Croquis.app`, `Croquis.exe`), le service hébergé
+  `croquis-host`, l'application Android « Croquis » ; archives `croquis_<version>_…`, paquets et APK `croquis-…`,
+  images `ghcr.io/puppetmaster/croquis` et `croquis-host`. Rien ne change pour les topos eux-mêmes : un **topo** reste le
+  document, avec son `topo.yaml`. L'ancien nom marche encore : `topo` dans le paquet Arch et l'image Docker, `./cmd/topo`
+  pour les workflows de publication déjà installés, et l'application Android se met à jour par-dessus l'ancienne.
+- Arch Linux : le paquet `croquis` remplace `topos` dans le dépôt pacman `[topos]` (inchangé) ; `pacman -Syu` propose
+  le remplacement.
+
 ### Corrigé
-- Application de bureau et accueil de `topo serve` : la **connexion à GitHub** depuis « Ouvrir depuis GitHub ou
+- Application de bureau et accueil de `croquis serve` : la **connexion à GitHub** depuis « Ouvrir depuis GitHub ou
   Codeberg » arrêtait l'application au moment où le compte était connecté (il fallait la relancer, connectée).
 
 ## [0.11.0] - 2026-12-16

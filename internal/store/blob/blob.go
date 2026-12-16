@@ -1,6 +1,6 @@
 // Package blob : stockage des binaires d'un espace hébergé (photos, illustrations,
 // polices), adressés par une clé ; implémentations : Mem (tests) et s3blob (S3 :
-// SeaweedFS, Garage…). Réservé au service hébergé (cmd/topo-host).
+// SeaweedFS, Garage…). Réservé au service hébergé (cmd/croquis-host).
 package blob
 
 import (

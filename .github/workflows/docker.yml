@@ -1,8 +1,8 @@
 name: docker
 
-# Images topo et topo-host (Dockerfile) publiées sur ghcr.io à chaque version (tag v*) :
-#   ghcr.io/<propriétaire>/topo:0.9.0, :0.9, :latest   (latest : versions finales seulement)
-#   ghcr.io/<propriétaire>/topo-host:…
+# Images croquis et croquis-host (Dockerfile) publiées sur ghcr.io à chaque version (tag v*) :
+#   ghcr.io/<propriétaire>/croquis:0.9.0, :0.9, :latest   (latest : versions finales seulement)
+#   ghcr.io/<propriétaire>/croquis-host:…
 # Multi-architecture (linux/amd64, linux/arm64), avec provenance et SBOM. Lancement manuel
 # possible (onglet Actions) : images marquées du commit (sha-…).
 on:
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [topo, topo-host]
+        target: [croquis, croquis-host]
     steps:
       - uses: actions/checkout@v7
         with:

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"github.com/puppetmaster/topos/internal/editor"
 )
 
-// topo serve change de dossier sans redémarrer : même adresse, l'éditeur sert l'autre dossier.
+// croquis serve change de dossier sans redémarrer : même adresse, l'éditeur sert l'autre dossier.
 func TestServeSwitch(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -89,7 +89,7 @@ func TestServeSwitch(t *testing.T) {
 	t.Fatal("le serveur n'a pas changé de dossier")
 }
 
-// topo serve sans dossier : l'accueil ; « Nouveau topo » ouvre l'éditeur sur le topo créé ;
+// croquis serve sans dossier : l'accueil ; « Nouveau topo » ouvre l'éditeur sur le topo créé ;
 // « Accueil » y revient ; un Host étranger est refusé (DNS rebinding).
 func TestServeHome(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())

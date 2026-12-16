@@ -6,12 +6,12 @@ limites) est dans [DESIGN.md](../DESIGN.md) ; l'usage dans le [README](../README
 
 ## En une phrase
 
-Un topo est un **dossier de données** (YAML, Markdown, photos) ; `topo` le **charge** en un modèle Go, le **valide**,
-puis le **rend** en PDF (via Typst) et en site web statique ; l'éditeur `topo serve` **réécrit ces mêmes fichiers**
+Un topo est un **dossier de données** (YAML, Markdown, photos) ; `croquis` le **charge** en un modèle Go, le **valide**,
+puis le **rend** en PDF (via Typst) et en site web statique ; l'éditeur `croquis serve` **réécrit ces mêmes fichiers**
 depuis le navigateur. Aucune base de données : les fichiers sont la source de vérité, versionnables avec Git.
 
 ```
-                       ┌──────────────── topo serve (internal/editor) ────────────────┐
+                       ┌──────────────── croquis serve (internal/editor) ────────────────┐
                        │  navigateur : web/*.js  ──JSON──▶  API  ──▶ model.Save*      │
                        └──────────────────────────────────────────────┬───────────────┘
                                                                       │ réécrit (commentaires conservés)
@@ -24,21 +24,21 @@ depuis le navigateur. Aucune base de données : les fichiers sont la source de v
 
 | Paquet | Rôle |
 |---|---|
-| `cmd/topo` | ligne de commande : `init`, `new-*`, `migrate`, `check`, `build`, `serve`, `version` |
+| `cmd/croquis` | ligne de commande : `init`, `new-*`, `migrate`, `check`, `build`, `serve`, `version` |
 | `internal/model` | types (topo, site, secteur, voie, photo, tracé, annotation), chargement, validation (`Check`), **écritures** qui conservent commentaires et ordre des clés (`save.go`, `sites.go`, `topo_edit.go`…), bibliothèque de sites partagés, migration |
 | `internal/render` | calculs communs au PDF, au site et à l'éditeur : géométrie des tracés, pastilles, noms le long du tracé, relais, grandes voies, avertissements, annotations |
 | `internal/render/pdf` | produit `data.json` et lance Typst sur le gabarit du thème |
 | `internal/render/site` | génère le site statique (gabarits HTML, images responsives, hors ligne, CSP) |
-| `internal/editor` | serveur de `topo serve` : API JSON, pages de l'éditeur (`web/`), aperçu PDF, sécurité (Host, Origin, jeton) |
+| `internal/editor` | serveur de `croquis serve` : API JSON, pages de l'éditeur (`web/`), aperçu PDF, sécurité (Host, Origin, jeton) |
 | `internal/geom` | géométrie pure : lissage Catmull-Rom, Bézier, simplification, décalages |
 | `internal/theme` | chargement d'un thème (embarqué ou dossier du topo), couleurs, polices, palettes |
 | `internal/imgproc` | redimensionnement avec cache durable, limites mémoire |
 | `internal/store` | stockage des documents d'un espace (chemin logique + version) : `fsstore` (le dossier sur disque, règles d'écriture de l'éditeur), `memstore` (en mémoire, référence des tests), `mirror` (service hébergé : Store distant puis copie locale, date = version), `mount` (aiguillage des écritures de `model` et de l'éditeur vers le Store monté sur un dossier ; rien de monté en autonome = disque comme avant), `storetest` (conformité). Voir [hebergement.md](hebergement.md) |
-| `internal/store/pgstore`, `internal/store/blob` | service hébergé seulement : espace en PostgreSQL (pgx, migrations goose embarquées, révisions, `NOTIFY`), binaires en S3 (`blob/s3blob`, minio-go). Jamais importés par `cmd/topo` (`cmd/topo/deps_test.go`) |
+| `internal/store/pgstore`, `internal/store/blob` | service hébergé seulement : espace en PostgreSQL (pgx, migrations goose embarquées, révisions, `NOTIFY`), binaires en S3 (`blob/s3blob`, minio-go). Jamais importés par `cmd/croquis` (`internal/cli/deps_test.go`) |
 | `internal/auth` | service hébergé seulement : comptes, sessions, mots de passe argon2id, rôles (propriétaire, administrateur, éditeur, lecteur ; sur l'espace ou restreints à un topo ou un site), invitations, journal ; décision `Allow` |
 | `internal/hosting` | service hébergé seulement : aiguillage par sous-domaine (comptes sur la base, éditeur sur `<espace>.`, aperçu sur `<espace>--pages.`), pages de connexion, d'invitation, de mot de passe et des membres, éditeurs embarqués (`editor.Start` + `Authorizer`), synchronisation des miroirs et présence par `NOTIFY`, publication des sites par la file River (worker, fichiers par empreinte, domaines propres, TLS à la demande), recherche, quotas, page d'administration, santé et métriques, e-mails SMTP facultatifs |
-| `Dockerfile`, `compose.yaml`, `deploy/` | images `topo` et `topo-host` (Typst inclus), environnement de développement en conteneurs, exemple de production (Caddy) |
-| `cmd/topo-host` | binaire du service hébergé : `migrate-db`, `create`, `import`, `export`, `user`, `member`, `invite`, `domain`, `backup`, `serve`, `worker` |
+| `Dockerfile`, `compose.yaml`, `deploy/` | images `croquis` et `croquis-host` (Typst inclus), environnement de développement en conteneurs, exemple de production (Caddy) |
+| `cmd/croquis-host` | binaire du service hébergé : `migrate-db`, `create`, `import`, `export`, `user`, `member`, `invite`, `domain`, `backup`, `serve`, `worker` |
 | `internal/safefs` | toutes les opérations de fichiers sûres : écriture atomique, confinement, refus des liens |
 | `internal/grade`, `belay`, `picto`, `qr`, `mdtypst`, `urlpolicy` | cotations, types de relais, pictogrammes, codes QR, Markdown → Typst, liens autorisés |
 | `themes/default` | thème embarqué : `typst/topo.typ` (gabarit PDF), `web/` (gabarits, CSS, JS du site), polices |

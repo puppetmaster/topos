@@ -7,12 +7,12 @@ Il s'ouvre de trois façons, avec la même interface :
 
 - l'**application de bureau** (voir [desktop/README.md](../../desktop/README.md)) ;
 - l'**application Android** (voir [android/README.md](../../android/README.md)) ;
-- `topo serve`, dans un navigateur :
+- `croquis serve`, dans un navigateur :
 
   ```sh
-  topo serve                      # l'accueil : vos topos, « Nouveau topo »…
-  topo serve mon-topo             # directement un topo
-  topo serve ma-biblio            # une bibliothèque (plusieurs topos qui partagent leurs sites)
+  croquis serve                      # l'accueil : vos topos, « Nouveau topo »…
+  croquis serve mon-topo             # directement un topo
+  croquis serve ma-biblio            # une bibliothèque (plusieurs topos qui partagent leurs sites)
   ```
 
   L'éditeur est alors sur <http://127.0.0.1:8080/edit> et la page web du topo sur le port suivant (8081). Les deux
@@ -20,7 +20,7 @@ Il s'ouvre de trois façons, avec la même interface :
 
 ## Sommaire
 
-- [Les mots de topo](#les-mots-de-topo)
+- [Les mots de croquis](#les-mots-de-croquis)
 - [L'accueil et le menu « Mes topos »](#laccueil-et-le-menu--mes-topos-)
 - [Se repérer dans l'éditeur](#se-repérer-dans-léditeur)
 - [Les pages : topos, sites, informations](#les-pages--topos-sites-informations)
@@ -33,7 +33,7 @@ Il s'ouvre de trois façons, avec la même interface :
 - [Raccourcis clavier](#raccourcis-clavier)
 - [Pour les curieux : sous le capot](#pour-les-curieux--sous-le-capot)
 
-## Les mots de topo
+## Les mots de croquis
 
 Le même vocabulaire sert partout :
 
@@ -51,10 +51,10 @@ Dans l'éditeur, chaque niveau a toujours la même icône, la même couleur et l
 
 ### L'accueil
 
-C'est la première page quand aucun topo n'est ouvert : `topo serve` lancé hors d'un topo, ou l'application de bureau
+C'est la première page quand aucun topo n'est ouvert : `croquis serve` lancé hors d'un topo, ou l'application de bureau
 au premier lancement. Elle propose :
 
-- **Nouveau topo** : il suffit d'un titre. topo crée le dossier, un premier site et un premier secteur, puis l'ouvre ;
+- **Nouveau topo** : il suffit d'un titre. croquis crée le dossier, un premier site et un premier secteur, puis l'ouvre ;
 - **Ouvrir depuis GitHub ou Codeberg** : reprendre un topo déjà sauvegardé en ligne (voir
   [Publier](publier.md#ouvrir-un-topo-depuis-github-ou-codeberg)) ;
 - **Ouvrir un dossier** : un topo ou une bibliothèque déjà sur la machine ;
@@ -65,7 +65,7 @@ au premier lancement. Elle propose :
 
 Vos topos vivent par défaut dans `~/Topos`. Tout ce que ce dossier contient apparaît dans l'accueil, et les nouveaux
 topos, bibliothèques et copies y sont rangés dans un dossier nommé d'après leur titre : vous n'avez jamais de chemin à
-taper. Pour en changer : « Changer… » sur l'accueil, « Mes topos › Dossier des topos… », ou `topo serve --root
+taper. Pour en changer : « Changer… » sur l'accueil, « Mes topos › Dossier des topos… », ou `croquis serve --root
 <dossier>`. Le réglage est gardé dans `~/.config/topo/recent.json`, partagé avec l'application de bureau.
 
 ### Le menu « Mes topos »
@@ -73,11 +73,11 @@ taper. Pour en changer : « Changer… » sur l'accueil, « Mes topos › Dossie
 En haut à gauche de chaque page, au nom du dossier ouvert, ce menu sert à changer de topo sans quitter l'éditeur :
 dossiers récents (ceux qui ont disparu sont grisés et peuvent être retirés), ouvrir un dossier, ouvrir depuis GitHub
 ou Codeberg, nouveau topo, nouvelle bibliothèque, et « Accueil ». Dans une bibliothèque ouverte, il propose aussi
-« Nouveau topo dans … ». Avec `topo serve`, le changement se fait sans redémarrer : même adresse, même accès.
+« Nouveau topo dans … ». Avec `croquis serve`, le changement se fait sans redémarrer : même adresse, même accès.
 
 Dans le service hébergé, le menu liste vos espaces et mène à la page de votre compte.
 
-> **Sur le réseau** (`topo serve --addr 192.168.1.10:8080`, pour travailler depuis un téléphone ou une tablette) :
+> **Sur le réseau** (`croquis serve --addr 192.168.1.10:8080`, pour travailler depuis un téléphone ou une tablette) :
 > on ne peut ouvrir et créer que dans le dossier des topos, jamais ailleurs sur le disque, et l'accueil n'est pas
 > servi. Voir aussi [Sécurité](securite.md).
 
@@ -135,7 +135,7 @@ La page d'un topo a quatre onglets :
   nouveau), on en retire (« Retirer du topo » ne supprime jamais le site ; un topo garde au moins un site) ;
 - **Informations** : titre, sous-titre, date, langue, **système de cotation**, papier et orientation du PDF, licence,
   couverture (« Composer… » : image, textes et polices, voir [Couvertures](contenu.md#couvertures)), panorama, crédits et introduction (Markdown, avec un aperçu à droite). Changer le système de cotation
-  ne convertit rien : topo compte d'abord les cotations qui deviendraient illisibles et demande confirmation ;
+  ne convertit rien : croquis compte d'abord les cotations qui deviendraient illisibles et demande confirmation ;
 - **Pages** : l'introduction du topo et les pages libres de ses sites (histoire, conseils…), écrites directement mises
   en forme comme dans un traitement de texte (« Mode avancé » : le Markdown et son aperçu) ;
 - **Apparence** : voir [Apparence](#apparence).
@@ -143,7 +143,7 @@ La page d'un topo a quatre onglets :
 ### Sites
 
 `/edit/sites` montre une carte par site, avec les topos qui l'utilisent. Un site ne peut pas être supprimé tant qu'un
-topo l'utilise : la liste de ces topos est donnée.
+croquis l'utilise : la liste de ces topos est donnée.
 
 ### Un site
 
@@ -167,7 +167,7 @@ partager des sites entre plusieurs topos, « **Convertir en bibliothèque…** �
 nouveau dossier, après vous avoir montré le plan. Les sources ne sont jamais modifiées.
 
 Les très anciens topos (dossier `sectors/` à la racine, sans `sites/`) restent lus tels quels. L'éditeur ne les
-convertit jamais de lui-même : « + Créer un site » montre d'abord le plan de conversion (comme `topo migrate
+convertit jamais de lui-même : « + Créer un site » montre d'abord le plan de conversion (comme `croquis migrate
 --dry-run`) et attend votre accord.
 
 ### Gestion des secteurs
@@ -296,7 +296,7 @@ un calque semi-transparent, réservé à l'éditeur (jamais dans le PDF ni la pa
 d'en importer une, de régler son opacité et de la caler :
 
 - **Mode Caler** (`A`) : glisser déplace la référence, `Maj`+molette la met à l'échelle, `Alt`+molette la fait tourner ;
-- **Calage en 2 points** : cliquer un point sur la référence puis le même sur la photo, deux fois ; topo calcule le
+- **Calage en 2 points** : cliquer un point sur la référence puis le même sur la photo, deux fois ; croquis calcule le
   calage.
 
 `V` masque ou affiche la référence ; `C` (maintenu) la montre à 100 % pour comparer.
@@ -317,7 +317,7 @@ d'en importer une, de régler son opacité et de la caler :
 
 ## Numéros des voies
 
-topo tient les numéros en ordre pour vous, et dit toujours ce qu'il a fait :
+croquis tient les numéros en ordre pour vous, et dit toujours ce qu'il a fait :
 
 - « + Voie après celle-ci » donne le numéro suivant (11 après 10) ; si 11 existe déjà, les voies suivantes avancent
   d'un cran, et un message propose plutôt « 10b » ;
@@ -338,19 +338,19 @@ s'annule d'un `Ctrl+Z`.
 Une seconde environ après votre dernière modification, et tout de suite quand vous changez de page, de voie ou
 d'onglet. `Ctrl+S` force l'enregistrement. Annuler et Rétablir continuent de marcher après un enregistrement.
 
-topo n'écrit jamais un fichier invalide : un champ incorrect (cotation illisible, latitude impossible, couleur en
+croquis n'écrit jamais un fichier invalide : un champ incorrect (cotation illisible, latitude impossible, couleur en
 cours de frappe…) garde sa dernière bonne valeur, le reste s'enregistre, et l'en-tête dit « Non enregistré : » avec
-la raison. Si le serveur ne répond plus, topo réessaie ; rien n'est perdu tant que la page reste ouverte.
+la raison. Si le serveur ne répond plus, croquis réessaie ; rien n'est perdu tant que la page reste ouverte.
 
 ### Fichier modifié ailleurs
 
 Si un fichier change pendant que vous travaillez (autre onglet, autre personne, éditeur de texte), un bandeau le dit
 avec deux choix : **Recharger** ou **Garder ma version** (la liste de ce qui serait remplacé est montrée). Rien n'est
-écrasé en silence. À chaque session, topo garde aussi une copie `.bak` de l'état d'avant votre première modification.
+écrasé en silence. À chaque session, croquis garde aussi une copie `.bak` de l'état d'avant votre première modification.
 
 ### Historique des versions
 
-Si le dossier est versionné (bouton **Historique**, « Activer l'historique », ou dépôt git existant), topo garde chaque
+Si le dossier est versionné (bouton **Historique**, « Activer l'historique », ou dépôt git existant), croquis garde chaque
 étape de votre travail :
 
 - une **version** est créée automatiquement après 3 minutes sans modification, avec un message qui nomme les secteurs
@@ -421,7 +421,7 @@ un bouton « Utiliser du texte noir / blanc »), couleurs du texte et de l'accen
 
 ## Pour les curieux : sous le capot
 
-Ces détails n'ont pas besoin d'être connus pour utiliser topo, mais expliquent son comportement.
+Ces détails n'ont pas besoin d'être connus pour utiliser croquis, mais expliquent son comportement.
 
 - **Deux adresses.** L'éditeur (et son API d'écriture) et la page web sont sur deux ports différents : le
   JavaScript d'un thème, exécuté par la page web, ne peut donc pas écrire dans vos fichiers.

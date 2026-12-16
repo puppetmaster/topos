@@ -17,7 +17,7 @@ import (
 
 // Menu « Mes topos » de l'en-tête : passer d'un dossier (ou d'un espace hébergé) à un
 // autre sans quitter l'éditeur. Chaque mode fournit son Switcher (Options.Switcher) :
-//   - application de bureau et topo serve : LocalSwitcher (dossiers récents, ouvrir un
+//   - application de bureau et croquis serve : LocalSwitcher (dossiers récents, ouvrir un
 //     dossier, nouvelle bibliothèque, copie depuis GitHub ou Codeberg) ;
 //   - service hébergé : les espaces du compte (internal/hosting).
 //
@@ -56,7 +56,7 @@ type Places struct {
 	OpenPath bool `json:"open_path"`
 	// NewNamed : la création se fait dans Parent, dossier nommé d'après le titre (pas de chemin à donner).
 	NewNamed bool `json:"new_named"`
-	// HomePage : il y a un accueil (application de bureau, topo serve sur cette machine).
+	// HomePage : il y a un accueil (application de bureau, croquis serve sur cette machine).
 	HomePage bool `json:"home_page"`
 	Browse   bool `json:"browse"`
 	New      bool `json:"new"`
@@ -81,7 +81,7 @@ type Place struct {
 
 var errNoSwitch = errors.New("indisponible ici")
 
-// LocalSwitcher : dossiers de la machine (application de bureau, topo serve).
+// LocalSwitcher : dossiers de la machine (application de bureau, croquis serve).
 type LocalSwitcher struct {
 	Recent *recent.List
 	// Current : dossier ouvert.
@@ -90,17 +90,17 @@ type LocalSwitcher struct {
 	// où aller (vide : la fenêtre y va d'elle-même).
 	Switch func(dir string) (string, error)
 	// Browse : choix d'un dossier par le dialogue du système (vide : annulé) ; nil :
-	// pas de dialogue (topo serve), le chemin est tapé.
+	// pas de dialogue (croquis serve), le chemin est tapé.
 	Browse func(title string) (string, error)
 	// GoHome : ferme l'éditeur en cours et revient à l'accueil, après la réponse ; nil :
 	// pas d'accueil.
 	GoHome func() (string, error)
-	// PathAllowed : ouvrir un chemin tapé (topo serve sur cette machine seulement).
+	// PathAllowed : ouvrir un chemin tapé (croquis serve sur cette machine seulement).
 	PathAllowed bool
 	// Parent : dossier proposé pour les copies et nouvelles bibliothèques (sans Browse ni
 	// dossier des topos).
 	Parent string
-	// RootDir : dossier des topos imposé (topo serve --root) ; vide : celui de Recent
+	// RootDir : dossier des topos imposé (croquis serve --root) ; vide : celui de Recent
 	// (~/Topos par défaut). Tout ce qu'il contient est listé ; nouveaux topos et copies s'y
 	// rangent ; sur le réseau, seuls ses dossiers s'ouvrent.
 	RootDir string

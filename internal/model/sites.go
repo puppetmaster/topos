@@ -185,7 +185,7 @@ func applySite(topoDir, siteDir string, root *yaml.Node, e SiteEdit) error {
 // nouvelle date de modification (ns).
 func SaveSite(topoDir string, st *Site, e SiteEdit, modTimeNano int64) (int64, error) {
 	if st.Implicit {
-		return 0, invalidf("le site implicite d'un topo hérité n'a pas de site.yaml (convertissez le topo avec « topo migrate »)")
+		return 0, invalidf("le site implicite d'un topo hérité n'a pas de site.yaml (convertissez le topo avec « croquis migrate »)")
 	}
 	defer LockSector(st.Path)()
 	doc, base, err := readDoc(st.Path, modTimeNano)
@@ -270,7 +270,7 @@ func SiteTemplate(name string) string {
 // CreateSite crée sites/<slug>/site.yaml (slug = identifiant du nom) et un
 // premier secteur (firstSector, « Premier secteur » si vide). Refuse un nom
 // dont le dossier existe déjà, ou un topo hérité (sectors/ à la racine :
-// « topo migrate » d'abord). Ne touche pas à `sites:` de topo.yaml : voir
+// « croquis migrate » d'abord). Ne touche pas à `sites:` de topo.yaml : voir
 // SaveSiteListOrder. Renvoie le slug du site et le chemin relatif du secteur
 // (à topoDir). Si la création du secteur échoue, le site n'est pas laissé en
 // place.
@@ -286,7 +286,7 @@ func CreateSite(topoDir, name, firstSector string, example bool) (slug, sectorRe
 		return "", "", err
 	}
 	if len(globYAML(topoDir, "sectors")) > 0 {
-		return "", "", errors.New("ce topo est au format hérité (sectors/ à la racine) : convertissez-le d'abord (topo migrate)")
+		return "", "", errors.New("ce topo est au format hérité (sectors/ à la racine) : convertissez-le d'abord (croquis migrate)")
 	}
 	rel := path.Join(SitesDir, slug)
 	root, err := safefs.OpenDir(topoDir)

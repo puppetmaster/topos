@@ -101,7 +101,7 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 	}
 	for _, is := range t.Check() {
 		if !is.Warning {
-			return nil, fmt.Errorf("le topo est invalide, corrigez-le avant de le convertir (topo check) : %s", is)
+			return nil, fmt.Errorf("le topo est invalide, corrigez-le avant de le convertir (croquis check) : %s", is)
 		}
 	}
 	slug := Slugify(t.Title)

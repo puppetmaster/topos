@@ -43,7 +43,7 @@ l'ancien topo ; la cible est ici le site `$DATA/sites/bouilland`, `DATA` étant 
    fichier YAML écrit. Attention : `sector` réécrit le fichier en entier, les retouches
    faites ensuite (description, éditeur) sont perdues si on le relance.
 
-3. Vérifier avec `topo check`, puis ouvrir le secteur dans l'éditeur pour les retouches
+3. Vérifier avec `croquis check`, puis ouvrir le secteur dans l'éditeur pour les retouches
    (description, orientation, accès, crédit photo).
 
 `--area-rect` désigne le rectangle du SVG qui délimite la zone exportée (celle de l'ancien

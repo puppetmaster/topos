@@ -126,7 +126,7 @@ func WrongDirHint(dir string) string {
 	case err != nil:
 		return err.Error()
 	case kind == KindLibrary:
-		return fmt.Sprintf("%s est une bibliothèque (%s), pas un topo : donnez un de ses topos (%s/<topo>) ou utilisez `topo build`/`topo check` sur la bibliothèque", dir, LibraryFile, filepath.Join(dir, ToposDir))
+		return fmt.Sprintf("%s est une bibliothèque (%s), pas un topo : donnez un de ses topos (%s/<topo>) ou utilisez `croquis build`/`croquis check` sur la bibliothèque", dir, LibraryFile, filepath.Join(dir, ToposDir))
 	case kind == KindLibrarySite:
 		return fmt.Sprintf("%s est un site de la bibliothèque %s, pas un topo : donnez la bibliothèque ou l'un de ses topos (%s/<topo>)", dir, lib, filepath.Join(lib, ToposDir))
 	}
@@ -482,7 +482,7 @@ func librarySiteNames(lib string) string {
 		}
 	}
 	if len(ok) == 0 {
-		return "aucun (créez-en un avec `topo new-site`)"
+		return "aucun (créez-en un avec `croquis new-site`)"
 	}
 	return strings.Join(ok, ", ")
 }

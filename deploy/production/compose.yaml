@@ -1,11 +1,11 @@
-# Déploiement de production de topo-host (exemple) : Caddy (TLS automatique), topo-host,
+# Déploiement de production de croquis-host (exemple) : Caddy (TLS automatique), croquis-host,
 # un worker de publication, PostgreSQL et SeaweedFS (S3). Mode d'emploi : deploy/production/README.md.
 #   cp .env.example .env   (puis adapter)
 #   docker compose up -d
 name: topo
 
 x-host: &host
-  image: ghcr.io/puppetmaster/topo-host:${TOPO_VERSION:-latest}
+  image: ghcr.io/puppetmaster/croquis-host:${TOPO_VERSION:-latest}
   restart: unless-stopped
   environment: &host-env
     TOPO_HOST_DB: postgres://topo:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@db:5432/topo

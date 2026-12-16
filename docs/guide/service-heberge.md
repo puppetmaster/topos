@@ -1,10 +1,10 @@
-# Le service hébergé (topo-host)
+# Le service hébergé (croquis-host)
 
-Un club, un comité ou une fédération peut faire tourner topo en ligne : ses membres éditent leurs topos dans le
-navigateur, à plusieurs, sans rien installer, et les topos sont publiés par le service. C'est `topo-host`.
+Un club, un comité ou une fédération peut faire tourner croquis en ligne : ses membres éditent leurs topos dans le
+navigateur, à plusieurs, sans rien installer, et les topos sont publiés par le service. C'est `croquis-host`.
 
-Le fonctionnement sur votre machine (application, `topo serve`) n'en dépend pas : il reste sans compte, sans base de
-données et sans réseau. Un espace hébergé s'exporte en un dossier que `topo serve` ouvre tel quel, et inversement.
+Le fonctionnement sur votre machine (application, `croquis serve`) n'en dépend pas : il reste sans compte, sans base de
+données et sans réseau. Un espace hébergé s'exporte en un dossier que `croquis serve` ouvre tel quel, et inversement.
 
 La conception détaillée (stockage, schéma, sécurité) est dans [docs/hebergement.md](../hebergement.md).
 
@@ -54,7 +54,7 @@ retirer un accès.
 
 ### Installer
 
-L'exemple complet, avec Docker, est dans [deploy/production/](../../deploy/production/README.md) : `topo-host`, un
+L'exemple complet, avec Docker, est dans [deploy/production/](../../deploy/production/README.md) : `croquis-host`, un
 worker de publication, PostgreSQL, un stockage S3 (SeaweedFS) et Caddy devant, pour le HTTPS automatique.
 
 Il faut un nom de domaine avec un joker : `topos.example.org` et `*.topos.example.org` pointent vers le serveur. Chaque
@@ -62,7 +62,7 @@ espace est un sous-domaine (`club.topos.example.org`, et `club--pages.topos.exam
 
 ```bash
 docker compose up -d
-docker compose exec host topo-host user add moi@example.org "Mon nom" --admin   # affiche le lien du mot de passe
+docker compose exec host croquis-host user add moi@example.org "Mon nom" --admin   # affiche le lien du mot de passe
 ```
 
 ### Créer un espace
@@ -74,19 +74,19 @@ L'espace peut partir de zéro, ou d'un topo existant :
 
 - **depuis un dépôt** GitHub ou Codeberg : donnez l'adresse `https://…` du dépôt des données, et son jeton s'il est
   privé (il ne sert qu'à la copie, il n'est jamais gardé) ;
-- **depuis un dossier** du serveur : `topo-host import club /chemin/du/topo`.
+- **depuis un dossier** du serveur : `croquis-host import club /chemin/du/topo`.
 
 ### Le quotidien
 
 | Besoin | Comment |
 |---|---|
-| inviter quelqu'un | page Membres de l'espace, ou `topo-host invite <espace> <adresse> <rôle>` |
-| redonner un mot de passe | `topo-host user reset <adresse>` (nouveau lien) |
+| inviter quelqu'un | page Membres de l'espace, ou `croquis-host invite <espace> <adresse> <rôle>` |
+| redonner un mot de passe | `croquis-host user reset <adresse>` (nouveau lien) |
 | changer le quota d'un espace | page Administration |
 | désactiver un compte | page Administration |
-| domaine propre pour un site | `topo-host domain add topo.club.fr club mon-topo` (le domaine pointe vers le service) |
-| récupérer un espace en dossier | `topo-host export <espace> <dossier>` |
-| sauvegarder | `pg_dump` de la base, le stockage S3, et `topo-host backup <dossier>` pour une copie lisible de chaque espace |
+| domaine propre pour un site | `croquis-host domain add topo.club.fr club mon-topo` (le domaine pointe vers le service) |
+| récupérer un espace en dossier | `croquis-host export <espace> <dossier>` |
+| sauvegarder | `pg_dump` de la base, le stockage S3, et `croquis-host backup <dossier>` pour une copie lisible de chaque espace |
 | mettre à jour | changer `TOPO_VERSION`, puis `docker compose pull && docker compose up -d` |
 | surveiller | `/sante`, et les métriques Prometheus sur `/metrics` (avec `TOPO_HOST_METRICS_TOKEN`) |
 
@@ -95,7 +95,7 @@ les vous-même, à la bonne personne.
 
 ### Configuration
 
-Par variables d'environnement ; `topo-host` sans argument les liste toutes. Les principales :
+Par variables d'environnement ; `croquis-host` sans argument les liste toutes. Les principales :
 
 | Variable | Rôle |
 |---|---|
@@ -125,4 +125,4 @@ task host:dev     # http://topos.localhost:8080 ; l'espace d'essai : http://demo
 
 Trois comptes sont prêts, avec le mot de passe `topo-dev-motdepasse` : `admin@exemple.org` (administrateur),
 `editeur@exemple.org` et `lecteur@exemple.org`. Pour travailler à deux, ouvrez le second compte dans une fenêtre
-privée. Les autres tâches sont décrites dans [CONTRIBUTING.md](../../CONTRIBUTING.md#service-hébergé-topo-host).
+privée. Les autres tâches sont décrites dans [CONTRIBUTING.md](../../CONTRIBUTING.md#service-hébergé-croquis-host).

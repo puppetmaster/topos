@@ -40,7 +40,7 @@ func validPageTitle(title string) (string, error) {
 // editPages applique f à la liste `pages:` de site.yaml (nœuds YAML), puis l'écrit.
 func editPages(st *Site, f func(seq *yaml.Node) error) (int64, error) {
 	if st.Implicit {
-		return 0, invalidf("le site implicite d'un topo hérité n'a pas de site.yaml (convertissez le topo avec « topo migrate »)")
+		return 0, invalidf("le site implicite d'un topo hérité n'a pas de site.yaml (convertissez le topo avec « croquis migrate »)")
 	}
 	defer LockSector(st.Path)()
 	doc, base, err := readDoc(st.Path, 0)

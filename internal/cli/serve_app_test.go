@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -40,7 +40,7 @@ func TestAppFolders(t *testing.T) {
 	}
 }
 
-// topo serve --app : jeton exigé, changement de dossier sur le même port (tiré au hasard
+// croquis serve --app : jeton exigé, changement de dossier sur le même port (tiré au hasard
 // au premier lancement), ni accueil ni chemin tapé.
 func TestServeAppSwitch(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())

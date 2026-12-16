@@ -68,7 +68,7 @@ func TestClone(t *testing.T) {
 	}
 	// pas un topo : retiré
 	other := filepath.Join(t.TempDir(), "autre")
-	if _, err := Clone(ctx, CloneOptions{Repo: repo(map[string]string{"README.md": "x\n"}), Dest: other, Store: store}); err == nil || !strings.Contains(err.Error(), "pas un dépôt de données de topo") {
+	if _, err := Clone(ctx, CloneOptions{Repo: repo(map[string]string{"README.md": "x\n"}), Dest: other, Store: store}); err == nil || !strings.Contains(err.Error(), "pas un dépôt de données de croquis") {
 		t.Errorf("pas un topo : %v", err)
 	}
 	if _, err := os.Stat(other); !os.IsNotExist(err) {

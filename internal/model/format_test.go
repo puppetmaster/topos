@@ -32,7 +32,7 @@ func TestFormatVersion(t *testing.T) {
 	}
 	// format futur avec une clé que ce topo ne connaît pas : le format est signalé, pas la clé
 	err := load("format: 99\ntitle: T\ncle_future: oui\n")
-	if !errors.Is(err, ErrNewerFormat) || !strings.Contains(err.Error(), "format 99") || !strings.Contains(err.Error(), "mettez topo à jour") {
+	if !errors.Is(err, ErrNewerFormat) || !strings.Contains(err.Error(), "format 99") || !strings.Contains(err.Error(), "mettez croquis à jour") {
 		t.Errorf("format plus récent : %v", err)
 	}
 	for _, bad := range []string{"format: 0\ntitle: T\n", "format: deux\ntitle: T\n", "format: [1]\ntitle: T\n"} {

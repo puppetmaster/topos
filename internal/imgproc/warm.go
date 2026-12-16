@@ -185,7 +185,7 @@ var releaseTimer = struct {
 
 // releaseSoon rend au système, peu après la fin des calculs, la mémoire des
 // images décodées. Sans cela, le runtime la garde jusqu'au prochain GC, qui
-// peut attendre deux minutes quand topo serve ne fait plus rien : sur un
+// peut attendre deux minutes quand croquis serve ne fait plus rien : sur un
 // téléphone, autant de mémoire prise au navigateur qui affiche l'éditeur.
 // Un nouveau calcul repousse l'échéance (une seule libération par rafale).
 func releaseSoon() {

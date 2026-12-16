@@ -39,9 +39,9 @@ var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 	},
 }).Parse(`
 {{define "layout"}}<!doctype html><html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{{.Title}} · Topo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{{.Title}} · Croquis</title>
 <link rel="stylesheet" href="{{.Base}}/style.css"></head><body><main>
-<header><a class="brand" href="{{.Base}}/">Topo</a>{{if .User}}<span class="who">{{.User.Name}}
+<header><a class="brand" href="{{.Base}}/">Croquis</a>{{if .User}}<span class="who">{{.User.Name}}
 <form method="post" action="{{.Base}}/deconnexion"><button class="link">Se déconnecter</button></form></span>{{end}}</header>
 <h1>{{.Title}}</h1>{{if .Error}}<p class="err" role="alert">{{.Error}}</p>{{end}}{{if .Info}}<p class="info" role="status">{{.Info}}</p>{{end}}
 {{template "body" .}}
@@ -318,7 +318,7 @@ func (h *Host) reset(w http.ResponseWriter, r *http.Request) {
 }
 
 // forgot : lien de mot de passe envoyé par e-mail (réponse identique que le compte
-// existe ou non) ; sans envoi d'e-mails, l'administrateur fournit le lien (topo-host user reset).
+// existe ou non) ; sans envoi d'e-mails, l'administrateur fournit le lien (croquis-host user reset).
 func (h *Host) forgot(w http.ResponseWriter, r *http.Request) {
 	if h.cfg.Mailer == nil {
 		h.page(w, r, 200, "Mot de passe oublié", tplMessage, map[string]any{
@@ -328,7 +328,7 @@ func (h *Host) forgot(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		if u, err := h.auth.UserByEmail(r.Context(), r.PostFormValue("email")); err == nil {
 			if t, err := h.auth.ResetToken(r.Context(), u.ID); err == nil {
-				h.mail(u.Email, "Votre mot de passe Topo", "Bonjour "+u.Name+",\n\nPour choisir un nouveau mot de passe (lien valable 2 heures) :\n"+
+				h.mail(u.Email, "Votre mot de passe Croquis", "Bonjour "+u.Name+",\n\nPour choisir un nouveau mot de passe (lien valable 2 heures) :\n"+
 					h.origin("")+"/compte/mot-de-passe?t="+t+"\n\nSi vous n'avez rien demandé, ignorez ce message.\n")
 			}
 		}
@@ -384,7 +384,7 @@ func (h *Host) members(w http.ResponseWriter, r *http.Request) {
 			link := h.origin("") + "/invitation?t=" + t
 			if h.cfg.Mailer != nil {
 				h.mail(email, "Invitation à l'espace "+v.ws.name, "Bonjour,\n\n"+v.user.Name+" vous invite à rejoindre l'espace « "+v.ws.name+
-					" » sur Topo comme "+g.Role.Label()+".\n\nPour accepter (lien valable 7 jours) :\n"+link+"\n")
+					" » sur Croquis comme "+g.Role.Label()+".\n\nPour accepter (lien valable 7 jours) :\n"+link+"\n")
 				data["Info"] = "Invitation envoyée à " + email + "."
 			} else {
 				data["Info"] = "Invitation créée. Transmettez ce lien à " + email + " (valable 7 jours) : " + link

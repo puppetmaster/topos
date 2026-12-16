@@ -544,6 +544,6 @@ func (s *Server) handleConvertLibrary(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{
 		"dry_run": req.DryRun, "name": plan.Name, "folder": name, "target": plan.Target,
-		"command": "topo serve " + shellQuote(plan.Target), "topos": topos, "sites": sites,
+		"command": "croquis serve " + shellQuote(plan.Target), "topos": topos, "sites": sites,
 	})
 }

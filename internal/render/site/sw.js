@@ -1,4 +1,4 @@
-/* Service worker du topo : lecture hors ligne, sans dépendance. Généré par « topo build » :
+/* Service worker du topo : lecture hors ligne, sans dépendance. Généré par « croquis build » :
    VERSION (empreinte du contenu du build) et FILES (fichiers préchargés, relatifs à ce fichier)
    sont remplacés à la publication ; un nouveau build change VERSION, donc le cache.
    FILES : pages, feuilles, scripts, polices, icônes, manifeste et la variante 800 px des photos ;

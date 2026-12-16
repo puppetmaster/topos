@@ -28,9 +28,9 @@ import (
 )
 
 // Publication des sites (docs/hebergement.md § 7 et 8). « Publier » dans l'éditeur
-// met une tâche dans la file River (PostgreSQL) ; un worker (topo-host serve, ou
-// topo-host worker sur une autre machine) synchronise sa copie de l'espace, construit
-// le site (et le PDF) comme topo build, range les fichiers dans le stockage objet par
+// met une tâche dans la file River (PostgreSQL) ; un worker (croquis-host serve, ou
+// croquis-host worker sur une autre machine) synchronise sa copie de l'espace, construit
+// le site (et le PDF) comme croquis build, range les fichiers dans le stockage objet par
 // empreinte, puis remplace d'un coup la liste des fichiers en ligne. Le site est servi
 // sur <sites>/<espace>/<topo>/ et sur les domaines propres du topo.
 

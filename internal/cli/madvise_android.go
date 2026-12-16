@@ -1,6 +1,6 @@
 //go:build android
 
-package main
+package cli
 
 import (
 	"os"
@@ -10,7 +10,7 @@ import (
 
 // Sous Android (Termux), le runtime Go rend la mémoire libérée avec MADV_FREE :
 // elle reste comptée dans la mémoire résidente de topo tant que le système n'en
-// manque pas. Après le calcul de quelques photos, topo serve semblait ainsi
+// manque pas. Après le calcul de quelques photos, croquis serve semblait ainsi
 // garder 150 à 200 Mo, que le téléphone attribue à Termux, à côté du navigateur
 // qui affiche l'éditeur. Avec GODEBUG=madvdontneed=1, la mémoire rendue
 // (imgproc.releaseSoon) quitte vraiment le processus.

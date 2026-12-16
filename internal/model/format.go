@@ -33,7 +33,7 @@ const FormatVersion = 2
 const FormatCoverDesign = 2
 
 // ErrNewerFormat : fichier d'un format plus récent que FormatVersion (mettre topo à jour).
-var ErrNewerFormat = errors.New("format plus récent que cette version de topo")
+var ErrNewerFormat = errors.New("format plus récent que cette version de croquis")
 
 // FormatBase : format des fichiers racine créés par topo. Un topo n'est écrit dans un format plus récent
 // que lorsqu'il en utilise une nouveauté (raiseFormat) : les versions plus anciennes de topo lisent tous les
@@ -58,7 +58,7 @@ func checkFormat(file string, data []byte) error {
 		return fmt.Errorf("%s : format %q invalide (entier, 1 ou plus)", file, v.Format.Value)
 	}
 	if n > FormatVersion {
-		return fmt.Errorf("%s est au format %d, plus récent que celui que lit cette version de topo (format %d) : mettez topo à jour : %w",
+		return fmt.Errorf("%s est au format %d, plus récent que celui que lit cette version de croquis (format %d) : mettez croquis à jour : %w",
 			file, n, FormatVersion, ErrNewerFormat)
 	}
 	return nil

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Accueil commun à l'application de bureau et à `topo serve` sans dossier : dossiers
+// Accueil commun à l'application de bureau et à `croquis serve` sans dossier : dossiers
 // récents, nouveau topo, nouvelle bibliothèque, ouvrir un dossier, ouvrir depuis GitHub ou
 // Codeberg. Les actions passent par le même LocalSwitcher que le menu « Mes topos » ; la page
 // les appelle avec l'en-tête X-Topo-Home (une page d'une autre origine ne peut pas l'envoyer
@@ -28,7 +28,7 @@ type HomeOptions struct {
 	OpenURL func(url string) error
 	// Extra : routes en plus (application de bureau : barre de menu).
 	Extra map[string]http.HandlerFunc
-	// Hosts : en-têtes Host acceptés (topo serve : contre le « DNS rebinding ») ; vide :
+	// Hosts : en-têtes Host acceptés (croquis serve : contre le « DNS rebinding ») ; vide :
 	// pas de contrôle (application de bureau, servie par la fenêtre).
 	Hosts []string
 	// GitHub : connexion au compte (nil : celle de topo, comme l'éditeur ; tests : faux GitHub).
@@ -117,7 +117,7 @@ func hostIn(h string, hosts []string) bool {
 }
 
 var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Topo</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Croquis</title>
 <style>
 :root { color-scheme: light dark; --bg: #f5f1e8; --surface: #fffdf8; --fg: #1f2320; --muted: #6b6f68; --accent: #1f6fb5; --border: #ddd6c8; --err: #b3261e; }
 @media (prefers-color-scheme: dark) { :root { --bg: #131512; --surface: #1c1f1b; --fg: #ecebe6; --muted: #a3a79f; --accent: #6fa8dc; --border: #34382f; --err: #f2b8b5; } }
@@ -156,7 +156,7 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); tex
 footer { margin-top: 2.5rem; color: var(--muted); font-size: .85rem; }
 </style><link rel="stylesheet" href="/action/openrepo.css"></head>
 <body><main>
-<h1>Topo</h1>
+<h1>Croquis</h1>
 <p class="sub">Topos d'escalade : photos et tracés des voies, PDF à imprimer et site web.</p>
 <p class="note" id="root" hidden></p>
 <div class="acts">
@@ -168,7 +168,7 @@ footer { margin-top: 2.5rem; color: var(--muted); font-size: .85rem; }
 <div id="panel"></div>
 <p id="err" role="alert"></p>
 <section id="recents" hidden><h2>Récemment ouverts</h2><ul id="list"></ul></section>
-<footer>topo {{.Version}} · logiciel libre (AGPL v3)</footer>
+<footer>croquis {{.Version}} · logiciel libre (AGPL v3)</footer>
 </main>
 <script src="/action/openrepo.js"></script>
 <script>

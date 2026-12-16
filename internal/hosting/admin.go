@@ -200,7 +200,7 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 	}
 	link := h.origin("") + "/invitation?t=" + t
 	if h.cfg.Mailer != nil {
-		h.mail(email, "Votre espace "+name+" sur Topo", "Bonjour,\n\nL'espace « "+name+" » vient d'être créé pour vous sur Topo.\n\nPour en devenir propriétaire (lien valable 7 jours) :\n"+link+"\n")
+		h.mail(email, "Votre espace "+name+" sur Croquis", "Bonjour,\n\nL'espace « "+name+" » vient d'être créé pour vous sur Topo.\n\nPour en devenir propriétaire (lien valable 7 jours) :\n"+link+"\n")
 		data["Info"] = "Espace « " + name + " » créé ; invitation envoyée à " + email + "."
 	} else {
 		data["Info"] = "Espace « " + name + " » créé. Transmettez ce lien à " + email + " (valable 7 jours) : " + link

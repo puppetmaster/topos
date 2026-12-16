@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -17,14 +17,14 @@ import (
 	"github.com/puppetmaster/topos/internal/recent"
 )
 
-// serveLoop : topo serve qui change de dossier sans redémarrer (menu « Mes topos » de
+// serveLoop : croquis serve qui change de dossier sans redémarrer (menu « Mes topos » de
 // l'éditeur) : l'éditeur en cours est arrêté, puis relancé sur l'autre dossier, sur la même
 // adresse et avec le même jeton (la page ouverte garde son accès). Ouvrir un dossier par
 // son chemin, en créer un ou copier un dépôt n'est permis qu'en écoute loopback : sur le
 // réseau, seuls les dossiers récents sont proposés. base.Dir vide : l'accueil (dossiers
 // récents, nouveau topo…), sur cette machine seulement.
 //
-// app : application Android (topo serve --app) : un dossier est toujours ouvert, pas
+// app : application Android (croquis serve --app) : un dossier est toujours ouvert, pas
 // d'accueil (il n'exige pas de jeton, et les autres applications du téléphone joignent
 // 127.0.0.1) ni de chemin tapé ; on passe d'un topo à l'autre du dossier des topos.
 func serveLoop(ctx context.Context, base editor.Options, root string, app bool) error {
@@ -36,9 +36,9 @@ func serveLoop(ctx context.Context, base editor.Options, root string, app bool) 
 			return err
 		}
 	case app:
-		return errors.New("topo serve --app : dossier manquant")
+		return errors.New("croquis serve --app : dossier manquant")
 	case !loopbackAddr(base.Addr):
-		return errors.New("l'accueil (topo serve sans dossier) n'est servi que sur cette machine : donnez un dossier, ou --addr 127.0.0.1:…")
+		return errors.New("l'accueil (croquis serve sans dossier) n'est servi que sur cette machine : donnez un dossier, ou --addr 127.0.0.1:…")
 	}
 	recents := recent.Default()
 	next := make(chan string, 1)
@@ -117,14 +117,14 @@ func serveLoop(ctx context.Context, base editor.Options, root string, app bool) 
 			time.Sleep(300 * time.Millisecond) // la réponse part avant l'arrêt
 			cancel()
 			if err := <-done; err != nil {
-				fmt.Println("topo serve :", err)
+				fmt.Println("croquis serve :", err)
 			}
 			mu.Lock()
 			cur = d
 			mu.Unlock()
 			if d != "" {
 				sw.Parent = parentOf(d)
-				fmt.Println("topo serve : ouverture de", d)
+				fmt.Println("croquis serve : ouverture de", d)
 			}
 		}
 	}
@@ -142,7 +142,7 @@ func serveHome(ctx context.Context, addr string, sw *editor.LocalSwitcher, versi
 	srv := &http.Server{Handler: editor.HomeHandler(editor.HomeOptions{Switcher: sw, Version: version, Hosts: hosts}), ReadHeaderTimeout: 10 * time.Second}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
-	fmt.Printf("topo serve : accueil http://%s/  (Ctrl+C pour arrêter)\n", ln.Addr())
+	fmt.Printf("croquis serve : accueil http://%s/  (Ctrl+C pour arrêter)\n", ln.Addr())
 	stop := func() {
 		sh, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()

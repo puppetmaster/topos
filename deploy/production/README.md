@@ -1,6 +1,6 @@
-# Déployer topo-host
+# Déployer croquis-host
 
-Exemple de déploiement sur un serveur avec Docker. Caddy (TLS automatique) est devant `topo-host`, avec un worker de
+Exemple de déploiement sur un serveur avec Docker. Caddy (TLS automatique) est devant `croquis-host`, avec un worker de
 publication, PostgreSQL et SeaweedFS (stockage S3). La conception et la sécurité sont dans
 [docs/hebergement.md](../../docs/hebergement.md).
 
@@ -16,7 +16,7 @@ publication, PostgreSQL et SeaweedFS (stockage S3). La conception et la sécurit
 
 ```bash
 docker compose up -d
-docker compose exec host topo-host user add moi@example.org "Mon nom" --admin   # affiche le lien du mot de passe
+docker compose exec host croquis-host user add moi@example.org "Mon nom" --admin   # affiche le lien du mot de passe
 ```
 
 Ouvrez le lien, choisissez le mot de passe, puis créez les espaces depuis `https://topos.example.org/admin`. Pour

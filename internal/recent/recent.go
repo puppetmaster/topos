@@ -1,6 +1,6 @@
 // Package recent : les dossiers ouverts récemment (topos, bibliothèques) et le dossier des
 // topos (racine : où se créent les nouveaux, ~/Topos par défaut), partagés par l'application
-// de bureau et `topo serve` (accueil, menu « Mes topos »). Le plus récent en tête, sans
+// de bureau et `croquis serve` (accueil, menu « Mes topos »). Le plus récent en tête, sans
 // doublon, Max au plus, dans <dossier de configuration>/topo/recent.json.
 package recent
 

@@ -56,7 +56,7 @@ func TestCoverDesignValidate(t *testing.T) {
 }
 
 // Couverture composée : écrite dans topo.yaml (un texte par ligne, valeurs par défaut omises), relue,
-// retirée par un objet vide, intacte avec nil ; refusée invalide ; topo check la contrôle aussi.
+// retirée par un objet vide, intacte avec nil ; refusée invalide ; croquis check la contrôle aussi.
 func TestSaveCoverDesign(t *testing.T) {
 	dir := tree(t, map[string]string{"topo.yaml": "title: T\ncover_title: false\n", "sites/s/site.yaml": "name: S\n", "sites/s/sectors/01-a.yaml": sec("A")})
 	d := &CoverDesign{Focus: []float64{0.5, 0.5}, Texts: []CoverText{{Text: "Mon topo", X: 0.5, Y: 0.123456, Size: 12.345, Font: " Kalam ", Bold: true, Align: "center", Color: "#FFFFFF"}}}
@@ -124,7 +124,7 @@ func hasIssue(is []Issue, sub string) bool {
 	return false
 }
 
-// topo check : une couverture composée (topo ou site d'un topo autonome) dans un topo encore au format 1.
+// croquis check : une couverture composée (topo ou site d'un topo autonome) dans un topo encore au format 1.
 func TestCheckCoverDesignFormat(t *testing.T) {
 	site := "name: S\ncover_design: {color: \"#112233\"}\n"
 	for topoYAML, want := range map[string]bool{"title: T\n": true, "format: 2\ntitle: T\n": false} {

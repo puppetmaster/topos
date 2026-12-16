@@ -44,7 +44,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * L'application Topo : l'éditeur de topo serve dans une WebView, sans Termux.
+ * L'application Croquis : l'éditeur de croquis serve dans une WebView, sans Termux.
  *
  * Le serveur est le binaire Go de topo, installé avec l'application sous le nom libtopo.so (seuls les
  * fichiers « lib….so » des bibliothèques natives sont exécutables sur Android). Il est lancé avec --app :
@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
         } else if (server != null && readyURL != null) {
             web.loadUrl(readyURL); // fenêtre recréée : l'éditeur tourne toujours
         } else {
-            showMessage("Topo", "Démarrage…");
+            showMessage("Croquis", "Démarrage…");
         }
     }
 
@@ -265,7 +265,7 @@ public class MainActivity extends Activity {
             web.goBack();
             return;
         }
-        String title = serverDir != null ? "Dossier des topos : " + serverDir : "Topo";
+        String title = serverDir != null ? "Dossier des topos : " + serverDir : "Croquis";
         dialog = new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setItems(new String[]{"Changer de dossier…", "Quitter"}, (d, which) -> {
@@ -301,7 +301,7 @@ public class MainActivity extends Activity {
     private void askAllFiles() {
         dialog = new AlertDialog.Builder(this)
                 .setTitle("Accès aux fichiers")
-                .setMessage("Topo lit et écrit vos topos (fichiers YAML et photos) dans un dossier du téléphone que vous "
+                .setMessage("Croquis lit et écrit vos topos (fichiers YAML et photos) dans un dossier du téléphone que vous "
                         + "choisirez, par exemple Documents/topos, où d'autres applications peuvent aussi les lire "
                         + "(sauvegarde, git, partage). Android demande pour cela l'accès à tous les fichiers.")
                 .setCancelable(false)
@@ -361,7 +361,7 @@ public class MainActivity extends Activity {
             log.clear();
         }
         askNotifications();
-        showMessage("Topo", "Ouverture de " + dir + "…");
+        showMessage("Croquis", "Ouverture de " + dir + "…");
         final String exe = getApplicationInfo().nativeLibraryDir + "/libtopo.so";
         final ProcessBuilder pb = new ProcessBuilder(exe, "serve", "--app", "--addr", "127.0.0.1:0", "--root", dir);
         pb.redirectErrorStream(true);
@@ -507,7 +507,7 @@ public class MainActivity extends Activity {
             // git refuse un dépôt qui ne lui appartient pas, et le stockage partagé n'a pas de propriétaire fiable :
             // on accepte le seul dossier des topos et ce qu'il contient (git ≥ 2.46 : « /* »)
             // dossier choisi avec une version précédente (un topo ou une bibliothèque) : topo prend celui qui le
-            // contient comme dossier des topos (appFolders, cmd/topo)
+            // contient comme dossier des topos (appFolders, cmd/croquis)
             File chosen = new File(root);
             if (new File(chosen, "topo.yaml").isFile() || new File(chosen, "library.yaml").isFile()) {
                 String parent = chosen.getParent();
@@ -569,7 +569,7 @@ public class MainActivity extends Activity {
         return null;
     }
 
-    // Android 13 et plus : la notification du service (« Topo est ouvert ») demande l'accord ; sans lui, le
+    // Android 13 et plus : la notification du service (« Croquis est ouvert ») demande l'accord ; sans lui, le
     // service garde quand même l'application en vie
     private void askNotifications() {
         if (android.os.Build.VERSION.SDK_INT < 33 || prefs.getBoolean("askedNotif", false)) return;
@@ -581,13 +581,13 @@ public class MainActivity extends Activity {
 
     /** Plantage de la fois précédente : le texte, à copier pour le signaler ; puis démarrage normal. */
     private void showCrash(String text) {
-        showMessage("Topo s'est arrêté la dernière fois", text);
+        showMessage("Croquis s'est arrêté la dernière fois", text);
         dialog = new AlertDialog.Builder(this)
-                .setTitle("Topo s'est arrêté la dernière fois")
+                .setTitle("Croquis s'est arrêté la dernière fois")
                 .setMessage("Le détail est affiché. Copiez-le pour le signaler, puis continuez.")
                 .setPositiveButton("Copier et continuer", (d, w) -> {
                     android.content.ClipboardManager cb = getSystemService(android.content.ClipboardManager.class);
-                    if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("Topo", text));
+                    if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("Croquis", text));
                     dialog = null;
                     maybeStart();
                 })

@@ -31,7 +31,7 @@ mon-topo/
   sites/bouilland/pages/            ses pages libres (histoire…)
   sites/bouilland/sectors/          un fichier par secteur : photos, voies, tracés
   sites/bouilland/images/           les photos du site
-  build/                            ce que topo génère (pdf/, site/) : jamais à modifier
+  build/                            ce que croquis génère (pdf/, site/) : jamais à modifier
 ```
 
 Tout ce qu'un topo utilise reste dans son dossier. Les chemins d'images d'un secteur sont relatifs au fichier du
@@ -46,7 +46,7 @@ Plusieurs topos qui partagent des sites forment une **bibliothèque** : voir [Bi
 - Avec **plusieurs sites**, l'accueil de la page web montre une carte par site ; chaque site a sa page (description,
   accès, carte, panorama, secteurs) et le PDF une page d'ouverture par site. La table des matières et l'index des
   voies sont groupés par site.
-- **Chaque site, un petit topo** : `topo build --pdf` produit aussi le PDF de chaque site seul
+- **Chaque site, un petit topo** : `croquis build --pdf` produit aussi le PDF de chaque site seul
   (`build/pdf-sites/<site>/<topo>-<site>.pdf`), avec sa propre couverture (`cover:` du site). Publié avec le PDF
   (`--site-pdf`, ou la case « Proposer aussi le PDF » de Publier), il se télécharge depuis la page du site.
 - **Site en construction** : `draft: true` dans `site.yaml` (case « Site en construction » dans l'éditeur). Le PDF et
@@ -93,14 +93,14 @@ routes:
     warning: Escalade interdite du 15/02 au 15/06.                          # cette voie
 ```
 
-C'est une phrase (200 caractères au plus), toujours affichée : topo ne lit pas les dates, c'est à vous de la retirer.
+C'est une phrase (200 caractères au plus), toujours affichée : croquis ne lit pas les dates, c'est à vous de la retirer.
 
 - **Dans le PDF** : un bandeau rouge en haut des pages du secteur, avec un sens interdit et le mot « Attention »
   (lisible même en noir et blanc) ; les voies concernées ont un petit sens interdit près de leur numéro.
 - **Sur la page web** : un bandeau en haut de la page et les mêmes marques sur les voies, dans l'index et sur les
   cartes de secteur.
 
-La couleur se règle dans le thème (`colors.warning`) ; topo refuse une couleur trop peu lisible avec du texte blanc.
+La couleur se règle dans le thème (`colors.warning`) ; croquis refuse une couleur trop peu lisible avec du texte blanc.
 
 ## Les voies sur la photo
 
@@ -142,7 +142,7 @@ Une voie de plusieurs longueurs décrit chaque longueur, du pied au sommet :
 ```
 
 La longueur 1 va du pied au premier relais, la longueur 2 jusqu'au suivant, et ainsi de suite : il suffit que le
-tracé ait autant de relais que de longueurs (`topo check` prévient sinon). La cotation et la longueur de la voie se
+tracé ait autant de relais que de longueurs (`croquis check` prévient sinon). La cotation et la longueur de la voie se
 calculent toutes seules. Sur la photo, chaque longueur prend la couleur de sa cotation, avec une étiquette « L2 » ; un
 liseré sombre continu distingue la grande voie. Dans l'éditeur, la section **Grande voie** de la fiche montre les
 longueurs en échelle, sommet en haut.
@@ -196,7 +196,7 @@ au-dessus de la liste, ou une partie par photo avec les voies tracées dessus.
 
 ### Illustrations
 
-Des images qui illustrent la liste des voies (un grimpeur, un croquis, une carte). Trois réglages, dans la
+Des images qui illustrent la liste des voies (un grimpeur, un topo, une carte). Trois réglages, dans la
 section Illustrations du secteur et dans l'aperçu du PDF :
 
 - **où** : avec les voies, sur une page d'illustrations après le secteur, ou hors du PDF (elle reste sur la page web) ;
@@ -207,7 +207,7 @@ section Illustrations du secteur et dans l'aperçu du PDF :
 Une illustration « après la voie N » (ancien réglage, clé `route`) garde sa place, mais seulement si elle tient dans une
 colonne ; le panneau le signale et permet de retirer ce réglage.
 
-topo essaie de placer une illustration dans les colonnes de la liste, puis **habillée par les voies**, comme dans un
+croquis essaie de placer une illustration dans les colonnes de la liste, puis **habillée par les voies**, comme dans un
 journal (en haut de la page, les premières voies la longent, les suivantes reprennent toute la largeur dessous), puis à
 côté de la liste, puis dessous. Une fiche de voie n'est jamais coupée : elle passe sous l'image si elle ne tient plus à
 côté. Ce qui ne tient pas
