@@ -68,10 +68,10 @@ Une imprimerie qui exige du **PDF/X-4 en CMJN** l'obtient avec `--pdfx` :
 topo build --print --pdfx mon-topo
 ```
 
-Il faut [Ghostscript](https://www.ghostscript.com/) (`gs`) sur l'ordinateur. Les fichiers `-x4` s'ajoutent aux
-autres, convertis avec le profil FOGRA39 (papier couché, Europe) s'il est installé (il vient par
-exemple avec TeX Live), sinon avec le profil générique de Ghostscript. `--icc profil.icc` utilise celui que fournit
-l'imprimeur. La conversion prend une minute environ pour un topo de 80 pages.
+Il faut [Ghostscript](https://www.ghostscript.com/) (`gs`) sur l'ordinateur (sur Arch Linux : `pacman -S
+ghostscript`). Les fichiers `-x4` s'ajoutent aux autres, convertis avec le profil FOGRA39 (papier couché, Europe) s'il
+est installé (il vient par exemple avec TeX Live), sinon avec le profil générique de Ghostscript. `--icc profil.icc`
+utilise celui que fournit l'imprimeur. La conversion prend une minute environ pour un topo de 80 pages.
 
 ## Avant d'envoyer
 

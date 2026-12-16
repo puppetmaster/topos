@@ -47,7 +47,7 @@ task ci            # tout ce que fait la CI, avant de proposer une PR
 | Tâche | Rôle |
 |---|---|
 | `task dev` | format, vet, tests, build : la boucle rapide |
-| `task ci` | toutes les vérifications de la CI, plus la génération de l'exemple |
+| `task ci` | toutes les vérifications de la CI (et de l'exemple compilé) |
 | `task build` / `task install` | binaire dans `bin/` / dans `$GOBIN` |
 | `task topo:serve [TOPO=…]` | éditeur sur un topo (défaut : `examples/demo`) |
 | `task topo:check` / `topo:build` / `topo:pdf` / `topo:site` | vérification et génération ; `TOPO` peut être une bibliothèque ou `<biblio>/topos/x` ; `OUT` vide : `<topo>/build` |
@@ -181,7 +181,10 @@ Sur `main` à jour, CI verte, après avoir déplacé les lignes « Non publié �
 task release VERSION=v0.2.0
 ```
 
-La tâche relance `task ci`, crée le tag, construit les binaires (Linux, macOS, Windows) et la release GitHub.
+La tâche reprend le résultat de la CI GitHub du commit (elle attend sa fin si elle tourne encore) ; sans CI GitHub
+pour ce commit, ou avec `LOCAL_CI=1`, elle lance `task ci` en local. Puis elle crée le tag, construit les binaires
+(Linux, macOS, Windows) et la release GitHub ; les paquets de l'application de bureau, l'APK Android et le dépôt
+pacman suivent dans les workflows lancés par le tag.
 Versionnage sémantique ; en 0.x, un changement de format YAML est permis d'une version mineure à l'autre s'il
 s'accompagne d'une conversion (`topo migrate`).
 

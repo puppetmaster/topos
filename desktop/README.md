@@ -27,8 +27,29 @@ Il a besoin de GTK 4 et WebKitGTK 6, déjà présents sur la plupart des distrib
 | Fedora | `gtk4 webkitgtk6.0` |
 | Arch | `gtk4 webkitgtk-6.0` |
 
-**Arch Linux** : un paquet tout prêt (`topos-<version>-1-x86_64.pkg.tar.zst`) s'installe avec
-`sudo pacman -U topos-*.pkg.tar.zst`. Il apporte aussi la commande `topo`.
+**Arch Linux** : le dépôt pacman `topos` apporte l'application et la commande `topo`, et les met à jour avec le
+reste du système. Une fois, importez la clé qui signe le dépôt et vérifiez son empreinte
+(`9B9D39EEE8E95AA4D89000E6C10D4A1829564783`) :
+
+```sh
+curl -LO https://github.com/puppetmaster/topos/releases/download/arch/topos.asc
+sudo pacman-key --add topos.asc
+sudo pacman-key --lsign-key 9B9D39EEE8E95AA4D89000E6C10D4A1829564783
+```
+
+puis ajoutez le dépôt à la fin de `/etc/pacman.conf` et installez :
+
+```ini
+[topos]
+Server = https://github.com/puppetmaster/topos/releases/download/arch
+```
+
+```sh
+sudo pacman -Syu topos
+```
+
+Le paquet de chaque version (`topos-<version>-1-x86_64.pkg.tar.zst`) est aussi joint à sa page de version :
+`sudo pacman -U topos-*.pkg.tar.zst` l'installe sans le dépôt.
 
 Le fichier `SHA256SUMS-desktop` donne l'empreinte de chaque paquet, pour vérifier un téléchargement.
 
@@ -102,7 +123,10 @@ task desktop:check     # vet, tests, vulnérabilités
 `scripts/package-desktop.sh <cible> <version> <sortie>` construit le paquet d'un système. Le workflow
 `desktop-release.yml` le lance sur chaque système à la pose d'un tag, puis joint les paquets à la version ; lancé à
 la main depuis l'onglet Actions, il ne produit que des paquets d'essai. En local : `task desktop:package` (Linux) et
-`task desktop:package:arch` (Arch Linux, avec makepkg et `packaging/arch/PKGBUILD`). Typst vient de sa version
+`task desktop:package:arch` (Arch Linux, avec makepkg et `packaging/arch/PKGBUILD`). Le paquet Arch d'une version
+(pas d'une version d'essai `-rc`) entre aussi dans le dépôt pacman, servi par la release GitHub `arch` :
+`scripts/arch-repo.sh` le signe et met à jour la base `topos.db`, avec la clé GPG du secret `ARCH_REPO_GPG_KEY`
+(créée et déposée une fois par `scripts/arch-repo-key.sh`, clé publique dans `packaging/arch/topos.asc`). Typst vient de sa version
 officielle (`scripts/fetch-typst.sh`), vérifiée par l'empreinte inscrite dans `scripts/typst-release.env`.
 
 ### Pas encore fait

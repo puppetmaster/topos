@@ -606,7 +606,7 @@ tasks:
         rm -rf {{.NAME}}
 
   release:
-    desc: "Tag + archives + release GitHub : task release VERSION=v0.1.0"
+    desc: "Tag + archives + release GitHub : task release VERSION=v0.1.0 (LOCAL_CI=1 : vérifications en local)"
     requires:
       vars: [VERSION]
     preconditions:
@@ -623,7 +623,8 @@ tasks:
       - sh: gh auth status >/dev/null 2>&1
         msg: "gh n'est pas authentifié (gh auth login)."
     cmds:
-      - task: ci
+      # CI GitHub de ce commit réutilisée si elle est verte (`task ci` en local sinon, ou avec LOCAL_CI=1)
+      - scripts/release-ci.sh
       - git tag -a {{.VERSION}} -m "topo {{.VERSION}}"
       - task: dist
         vars: { VERSION: "{{.VERSION}}" }

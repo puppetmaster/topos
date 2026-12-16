@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.11.0] - 2026-12-16
+
 ### Ajouté
 - PDF **pour une imprimerie** : `topo build --print` produit, dans `build/print/`, les pages intérieures (fond perdu
   de 3 mm, marge de reliure côté dos, numéros côté extérieur, un seul format, nombre de pages pair, images en haute
@@ -27,6 +29,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   servait seulement au PDF du site seul.
 - Éditeur : menu Aperçu ▾, « **Pour l'imprimerie…** » prépare ces fichiers (papier des pages intérieures choisi dans une liste, dos calculé ou donné par l'imprimeur, PDF/X-4 au choix), affiche le récapitulatif et
   les télécharge dans une archive zip, sans rien écrire dans le topo ni le publier avec la page web.
+- **Dépôt pacman** `topos` pour Arch Linux, signé avec GPG et mis à jour à chaque version : `pacman -Syu` installe
+  et met à jour l'application et la commande (voir `desktop/README.md`).
 
 ### Modifié
 - **Format des fichiers 2** : un topo qui a une couverture composée (`cover_design:`) passe au format 2 (écrit par
@@ -35,6 +39,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - PDF : **rien n'est plus écrit sur une image de couverture** (titre, auteurs, date) : elle est imprimée telle quelle,
   les textes se composent dans l'éditeur. `cover_title` n'a plus d'effet. Le PDF d'un site sans couverture a une
   couverture générée (ses photos et son nom) au lieu de sa vignette sans titre.
+- Paquet Arch Linux : Ghostscript en dépendance facultative (`ghostscript`), pour le PDF/X-4 de l'imprimerie.
 
 ## [0.10.0] - 2026-12-15
 
@@ -549,7 +554,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.10.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/puppetmaster/topos/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/puppetmaster/topos/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/puppetmaster/topos/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/puppetmaster/topos/compare/v0.8.0...v0.9.0
