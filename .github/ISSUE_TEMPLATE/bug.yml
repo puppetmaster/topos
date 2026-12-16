@@ -26,7 +26,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Sortie de `topo version` ou commit, système (Linux, macOS, Windows), navigateur pour l'éditeur.
+      description: Sortie de `croquis version` ou commit, système (Linux, macOS, Windows), navigateur pour l'éditeur.
   - type: dropdown
     id: zone
     attributes:

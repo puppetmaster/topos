@@ -22,7 +22,7 @@ import (
 //	GET  /api/site/{site}                -> métadonnées du site (voir siteJSON)
 //	POST /api/site/{site}    {mtime, name, description, approach, location, parking?, foot?, panorama}
 //	POST /api/site/{site}/delete {name, topo_mtime}       dossier du site mis à la corbeille
-//	POST /api/migrate        {dry_run?}                    convertit un topo hérité (topo migrate)
+//	POST /api/migrate        {dry_run?}                    convertit un topo hérité (croquis migrate)
 //
 // Les secteurs d'un site : /api/site/{site}/sector/{slug}[/photo|/delete],
 // /api/site/{site}/sectors et /api/site/{site}/sectors/order (mêmes traitements
@@ -440,7 +440,7 @@ func (s *scope) handleSiteDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleMigrate : POST /api/migrate {dry_run?} — convertit un topo hérité (voir
-// model.Migrate / `topo migrate`) ; dry_run renvoie le plan sans rien écrire.
+// model.Migrate / `croquis migrate`) ; dry_run renvoie le plan sans rien écrire.
 func (s *scope) handleMigrate(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	var req struct {

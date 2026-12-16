@@ -1,8 +1,9 @@
-# Paquet Arch Linux de topo : la commande `topo` et l'application de bureau `topo-desktop`.
+# Paquet Arch Linux de croquis : la commande `croquis` (et son ancien nom `topo`) et
+# l'application de bureau `croquis-desktop`. Remplace le paquet `topos` (ancien nom).
 # Typst vient du paquet officiel `typst` (même version que celle du projet :
 # scripts/typst-release.env). Construit par scripts/package-arch.sh (pkgver, _tag et la
 # somme de l'archive y sont renseignés) ; le paquet est joint à chaque release.
-pkgname=topos
+pkgname=croquis
 pkgver=0.0.0
 _tag=v0.0.0
 pkgrel=1
@@ -10,35 +11,40 @@ pkgdesc="Topos d'escalade : édition des secteurs et des tracés, PDF et site we
 arch=('x86_64')
 url="https://github.com/puppetmaster/topos"
 license=('AGPL-3.0-or-later')
+provides=('topos')
+conflicts=('topos')
+replaces=('topos')
 depends=('gtk4' 'webkitgtk-6.0' 'typst' 'git')
 makedepends=('go')
 optdepends=('github-cli: accès à GitHub pour « Publier le site » (gh auth setup-git)'
-            "ghostscript: PDF/X-4 en CMJN pour l'imprimerie (topo build --print --pdfx)")
+            "ghostscript: PDF/X-4 en CMJN pour l'imprimerie (croquis build --print --pdfx)")
 options=('!lto' '!debug')
+_src=topos # archive du dépôt GitHub : dossier topos-<version>
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$_tag.tar.gz")
 sha256sums=('SKIP')
 
 build() {
-  cd "$pkgname-${_tag#v}"
+  cd "$_src-${_tag#v}"
   export CGO_CPPFLAGS="${CPPFLAGS}" CGO_CFLAGS="${CFLAGS}" CGO_CXXFLAGS="${CXXFLAGS}" CGO_LDFLAGS="${LDFLAGS}"
   export GOFLAGS="-buildmode=pie -trimpath -mod=readonly -modcacherw"
   export GOTOOLCHAIN=auto # go.mod peut demander une version de Go plus récente que celle du dépôt Arch
   local ld="-linkmode=external -X main.version=$_tag"
-  go build -ldflags "$ld" -o topo ./cmd/topo
-  (cd desktop && go build -ldflags "$ld" -o ../topo-desktop .)
+  go build -ldflags "$ld" -o croquis ./cmd/croquis
+  (cd desktop && go build -ldflags "$ld" -o ../croquis-desktop .)
 }
 
 check() {
-  cd "$pkgname-${_tag#v}"
-  ./topo version
+  cd "$_src-${_tag#v}"
+  ./croquis version
 }
 
 package() {
-  cd "$pkgname-${_tag#v}"
-  install -Dm755 topo "$pkgdir/usr/bin/topo"
-  install -Dm755 topo-desktop "$pkgdir/usr/bin/topo-desktop"
-  install -Dm644 desktop/build/appicon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/topo.png"
-  install -Dm644 packaging/arch/topo.desktop "$pkgdir/usr/share/applications/topo.desktop"
+  cd "$_src-${_tag#v}"
+  install -Dm755 croquis "$pkgdir/usr/bin/croquis"
+  ln -s croquis "$pkgdir/usr/bin/topo" # ancien nom, pour les scripts déjà écrits
+  install -Dm755 croquis-desktop "$pkgdir/usr/bin/croquis-desktop"
+  install -Dm644 desktop/build/appicon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/croquis.png"
+  install -Dm644 packaging/arch/croquis.desktop "$pkgdir/usr/share/applications/croquis.desktop"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
   install -Dm644 desktop/README.md "$pkgdir/usr/share/doc/$pkgname/desktop.md"

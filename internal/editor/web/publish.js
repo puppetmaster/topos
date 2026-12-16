@@ -1,5 +1,5 @@
 'use strict';
-/* Bouton « Publier » de l'en-tête : sur GitHub ou une autre forge (Codeberg, Forgejo, Gitea ; topo serve, application
+/* Bouton « Publier » de l'en-tête : sur GitHub ou une autre forge (Codeberg, Forgejo, Gitea ; croquis serve, application
    de bureau), un assistant qui connecte le compte une fois puis, d'un clic, sauvegarde les données dans un dépôt privé et met le site en ligne (POST /api/publish/all,
    voir internal/editor/publish_all.go). Aucun jeton n'est saisi ici. Les réglages manuels (autre hébergeur, clé SSH)
    restent dans topo.yaml (publish:) et les tâches publish:pages / publish:rsync.
@@ -247,7 +247,7 @@ async function publishDialog() {
     }
     const tok = h('input', { type: 'password', autocomplete: 'off', spellcheck: false, 'aria-label': 'Jeton', onkeydown: ev => { if (ev.key === 'Enter') tokenLogin(tok.value); } });
     return [stepper(1),
-      h('p', null, '1. Sur ', h('strong', null, p.name), ', créez un jeton d\'accès pour topo :'),
+      h('p', null, '1. Sur ', h('strong', null, p.name), ', créez un jeton d\'accès pour croquis :'),
       h('p', { class: 'pubacts' }, h('a', { class: 'btn primary', href: p.token_url, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir la page des jetons ↗')),
       h('p', { class: 'note' }, p.token_help),
       h('p', null, '2. Copiez le jeton affiché et collez-le ici :'),
@@ -327,7 +327,7 @@ async function publishDialog() {
   function failure(j) {
     const again = h('button', { class: 'btn primary', onclick: publish }, 'Réessayer');
     const what = {
-      connect: [h('p', null, FN() + ' a refusé l\'accès : la connexion de topo à votre compte n\'est plus valable.'), h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Se reconnecter'))],
+      connect: [h('p', null, FN() + ' a refusé l\'accès : la connexion de croquis à votre compte n\'est plus valable.'), h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Se reconnecter'))],
       datarepo: [h('p', null, 'Le dépôt choisi pour les données ne correspond pas à ce dossier :'), h('p', { class: 'puberr' }, j.error),
         h('p', { class: 'note' }, 'Choisissez un autre dépôt (ou un dépôt vide). Pour reprendre sur cette machine un topo déjà sauvegardé, ouvrez plutôt une copie du dépôt (git clone) dans un dossier vide.'),
         h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => chooseRepo('data') }, 'Choisir un autre dépôt'))],
@@ -342,7 +342,7 @@ async function publishDialog() {
       topo: [h('p', null, 'Le topo a des erreurs à corriger avant d\'être publié :'), h('p', { class: 'puberr' }, j.error), h('p', { class: 'note' }, 'Corrigez-les dans l\'éditeur, puis publiez à nouveau.')],
       conflict: [h('p', null, 'Quelqu\'un d\'autre a modifié les mêmes fichiers que vous, ailleurs : topo n\'a rien mélangé et rien n\'a été perdu.'),
         h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => resolveConflicts() }, 'Choisir les versions à garder…')),
-        h('p', { class: 'note' }, 'Pour chaque fichier, vous gardez votre version ou celle de l\'autre personne ; puis topo publie. Le site n\'a pas encore été publié.')],
+        h('p', { class: 'note' }, 'Pour chaque fichier, vous gardez votre version ou celle de l\'autre personne ; puis croquis publie. Le site n\'a pas encore été publié.')],
       network: [h('p', null, FN() + ' ne répond pas : vérifiez la connexion à Internet de cette machine.'), h('p', { class: 'pubacts' }, again)],
     }[j.fix] || [h('p', null, 'La publication n\'a pas abouti :'), h('p', { class: 'puberr' }, j.error), h('p', { class: 'pubacts' }, again)];
     return [h('p', null, h('strong', { class: 'puberr' }, 'Pas publié.')), ...what,
@@ -433,7 +433,7 @@ async function publishDialog() {
   }
 }
 
-// Pastille du bouton « Publier » : modifications pas encore publiées (topo serve, application de bureau).
+// Pastille du bouton « Publier » : modifications pas encore publiées (croquis serve, application de bureau).
 let pubBadgeTimer = 0;
 async function pubBadgeRefresh() {
   clearTimeout(pubBadgeTimer);
@@ -447,11 +447,42 @@ async function pubBadgeRefresh() {
     btn.classList.toggle('haspending', n > 0 || running);
     btn.dataset.pending = running ? '…' : n > 0 ? (n > 99 ? '99+' : String(n)) : '';
     btn.title = running ? 'Publication en cours' : n > 0 ? n + (n > 1 ? ' modifications pas encore publiées' : ' modification pas encore publiée') + ' : publier' : 'Publier le site et sauvegarder les données';
+    const pull = info.data && info.data.pull;
+    if (pull && pull.conflict && !running) {
+      btn.classList.add('haspending');
+      btn.dataset.pending = '!';
+      btn.title = 'Des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : publier pour choisir quoi garder';
+    }
+    if (pull) pullNotice(pull);
   }
   pubBadgeTimer = setTimeout(pubBadgeRefresh, document.hidden ? 300000 : 60000);
 }
 
-// Service hébergé (topo-host) : le site est construit par la file de tâches du service puis servi à son adresse
+// Récupération automatique des versions faites ailleurs (internal/editor/autopull.go) : un message à chaque nouvelle
+// fusion, et une fois par conflit. Mémorisé pour l'onglet : changer de page ne répète rien, et la première page ouverte
+// ne signale pas une fusion plus ancienne qu'elle.
+function pullNotice(pull) {
+  let seen = null;
+  try { seen = sessionStorage.getItem('croquis-pull-merged'); } catch (e) { /* stockage indisponible */ }
+  const merged = pull.merged_at || '';
+  if (seen === null) seen = merged;
+  else if (merged && merged !== seen) {
+    toast('Modifications faites ailleurs récupérées' + (pull.merged > 1 ? ' (' + pull.merged + ' versions)' : ''));
+    seen = merged;
+  }
+  let conflict = '';
+  try { conflict = sessionStorage.getItem('croquis-pull-conflict') || ''; } catch (e) { /* idem */ }
+  if (pull.conflict && !conflict) {
+    toast('Des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : rien n\'a été fusionné.', 'err',
+      { label: 'Publier', onclick: () => publishDialog() });
+  }
+  try {
+    sessionStorage.setItem('croquis-pull-merged', seen);
+    sessionStorage.setItem('croquis-pull-conflict', pull.conflict ? '1' : '');
+  } catch (e) { /* idem */ }
+}
+
+// Service hébergé (croquis-host) : le site est construit par la file de tâches du service puis servi à son adresse
 // (domaine/<espace>/<topo>/, ou un domaine propre). Pas de dépôt à régler.
 function hostedPublishDialog(info) {
   let st = info.hosted;

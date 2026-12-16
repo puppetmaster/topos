@@ -95,6 +95,9 @@ func (s *Server) dataInfo() map[string]any {
 		m["repo"] = o + "/" + n
 	}
 	m["ahead"] = repo.Ahead()
+	if p := g.getPull(); !p.At.IsZero() {
+		m["pull"] = p
+	}
 	if ch, err := repo.Changes(s.dir); err == nil {
 		m["changes"] = len(ch)
 	}
@@ -222,7 +225,13 @@ func (s *Server) syncData(ctx context.Context, step func(string)) (history.SyncR
 	if err != nil {
 		return history.SyncResult{}, err
 	}
-	return repo.Sync(ctx, s.syncOptions(repo, step))
+	s.gh.smu.Lock()
+	defer s.gh.smu.Unlock()
+	res, err := repo.Sync(ctx, s.syncOptions(repo, step))
+	if err == nil {
+		s.gh.setPull(pullState{At: time.Now()}) // à jour avec le dépôt
+	}
+	return res, err
 }
 
 // syncOptions : accès de git (compte connecté pour un dépôt de son hébergeur), auteur des
@@ -293,7 +302,12 @@ func (s *Server) handleDataResolve(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Minute)
 	defer cancel()
+	s.gh.smu.Lock()
 	res, err := repo.Resolve(ctx, s.syncOptions(repo, nil), req.Choices)
+	s.gh.smu.Unlock()
+	if err == nil {
+		s.gh.setPull(pullState{At: time.Now()})
+	}
 	if err != nil {
 		apiError(w, 400, "%s", scrubPaths(err.Error()))
 		return

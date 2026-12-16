@@ -1,7 +1,7 @@
-// Commande topo-host : topo en service hébergé (docs/hebergement.md). Les topos sont
+// Commande croquis-host : topo en service hébergé (docs/hebergement.md). Les topos sont
 // rangés dans PostgreSQL (et les photos dans un stockage objet S3) ; chaque instance
 // édite une copie locale (miroir) synchronisée. Étape 2 : un seul utilisateur, accès
-// par jeton comme `topo serve` ; comptes et rôles viendront ensuite.
+// par jeton comme `croquis serve` ; comptes et rôles viendront ensuite.
 //
 // Ce binaire est distinct de topo, qui reste 100 % autonome et n'embarque rien d'ici.
 package main
@@ -34,34 +34,34 @@ import (
 
 var version = "dev"
 
-const usage = `topo-host — topo en service hébergé (PostgreSQL + S3)
+const usage = `croquis-host — topo en service hébergé (PostgreSQL + S3)
 
 Usage :
-  topo-host migrate-db                      crée ou met à jour le schéma de la base
-  topo-host create <espace> <nom>           crée un espace vide (minuscules, chiffres, tirets)
-  topo-host import <espace> <dossier>       importe un topo ou une bibliothèque dans un espace (créé au besoin)
-  topo-host export <espace> <dossier>       écrit l'espace dans un dossier neuf (que topo serve ouvre tel quel)
-  topo-host serve [--addr a] [--cache d] [--workers n]
+  croquis-host migrate-db                      crée ou met à jour le schéma de la base
+  croquis-host create <espace> <nom>           crée un espace vide (minuscules, chiffres, tirets)
+  croquis-host import <espace> <dossier>       importe un topo ou une bibliothèque dans un espace (créé au besoin)
+  croquis-host export <espace> <dossier>       écrit l'espace dans un dossier neuf (que croquis serve ouvre tel quel)
+  croquis-host serve [--addr a] [--cache d] [--workers n]
                                             le service : comptes sur TOPO_HOST_URL, chaque espace sur son
                                             sous-domaine, sites publiés ; n publications en parallèle (défaut 1)
-  topo-host worker [--cache d] [--workers n]
+  croquis-host worker [--cache d] [--workers n]
                                             constructions et publications seulement (autre machine possible)
-  topo-host domain add <domaine> <espace> <topo> | domain remove <domaine>
+  croquis-host domain add <domaine> <espace> <topo> | domain remove <domaine>
                                             domaine propre d'un site publié (TLS : Caddy, on_demand_tls)
-  topo-host user add <adresse> <nom> [--admin]
+  croquis-host user add <adresse> <nom> [--admin]
                                             crée un compte (--admin : administrateur du service) et affiche
                                             le lien pour choisir son mot de passe
-  topo-host user reset <adresse>            nouveau lien de mot de passe
-  topo-host user password <adresse>         fixe le mot de passe, lu sur l'entrée standard
-  topo-host member add <espace> <adresse> <rôle> [--topo t | --site s]
+  croquis-host user reset <adresse>            nouveau lien de mot de passe
+  croquis-host user password <adresse>         fixe le mot de passe, lu sur l'entrée standard
+  croquis-host member add <espace> <adresse> <rôle> [--topo t | --site s]
                                             donne un rôle (owner, admin, editor, viewer) à un compte existant,
                                             sans acceptation : vérifiez que le compte est bien à cette personne
                                             (sinon : invite)
-  topo-host invite <espace> <adresse> <rôle> [--topo t | --site s]
+  croquis-host invite <espace> <adresse> <rôle> [--topo t | --site s]
                                             invitation (lien à usage unique, 7 jours)
-  topo-host backup <dossier>                copie de chaque espace en dossier (<dossier>/<espace>/, ouvrable par
-                                            topo serve) ; la base entière se sauvegarde avec pg_dump
-  topo-host version
+  croquis-host backup <dossier>                copie de chaque espace en dossier (<dossier>/<espace>/, ouvrable par
+                                            croquis serve) ; la base entière se sauvegarde avec pg_dump
+  croquis-host version
 
 Configuration (variables d'environnement) :
   TOPO_HOST_DB          base PostgreSQL (postgres://utilisateur:motdepasse@hôte:5432/base) — obligatoire
@@ -81,7 +81,7 @@ Configuration (variables d'environnement) :
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "topo-host :", err)
+		fmt.Fprintln(os.Stderr, "croquis-host :", err)
 		os.Exit(1)
 	}
 }
@@ -95,7 +95,7 @@ func run(args []string) error {
 	defer stop()
 	switch args[0] {
 	case "version":
-		fmt.Println("topo-host", version)
+		fmt.Println("croquis-host", version)
 		return nil
 	case "help", "-h", "--help":
 		fmt.Print(usage)
@@ -121,17 +121,17 @@ func run(args []string) error {
 		return nil
 	case "create":
 		if len(args) != 3 {
-			return errors.New("usage : topo-host create <espace> <nom>")
+			return errors.New("usage : croquis-host create <espace> <nom>")
 		}
 		return pgstore.CreateWorkspace(ctx, pool, args[1], args[2])
 	case "import":
 		if len(args) != 3 {
-			return errors.New("usage : topo-host import <espace> <dossier>")
+			return errors.New("usage : croquis-host import <espace> <dossier>")
 		}
 		return cmdImport(ctx, pool, args[1], args[2])
 	case "export":
 		if len(args) != 3 {
-			return errors.New("usage : topo-host export <espace> <dossier>")
+			return errors.New("usage : croquis-host export <espace> <dossier>")
 		}
 		return cmdExport(ctx, pool, args[1], args[2])
 	case "serve":
@@ -142,7 +142,7 @@ func run(args []string) error {
 		return cmdDomain(ctx, pool, args[1:])
 	case "backup":
 		if len(args) != 2 {
-			return errors.New("usage : topo-host backup <dossier>")
+			return errors.New("usage : croquis-host backup <dossier>")
 		}
 		return cmdBackup(ctx, pool, args[1])
 	case "user":
@@ -245,7 +245,7 @@ func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string, web bool) 
 	name := map[bool]string{true: "serve", false: "worker"}[web]
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:8080", "adresse d'écoute (derrière un frontal TLS : Caddy…)")
-	cache := fs.String("cache", "", "dossier des miroirs (défaut : cache utilisateur/topo-host)")
+	cache := fs.String("cache", "", "dossier des miroirs (défaut : cache utilisateur/croquis-host)")
 	defWorkers := 1
 	if !web {
 		defWorkers = 2
@@ -255,14 +255,14 @@ func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string, web bool) 
 		return err
 	}
 	if fs.NArg() > 0 || *workers < 0 || (!web && *workers == 0) {
-		return fmt.Errorf("usage : topo-host %s [--addr a] [--cache d] [--workers n]", name)
+		return fmt.Errorf("usage : croquis-host %s [--addr a] [--cache d] [--workers n]", name)
 	}
 	if *cache == "" {
 		base, err := os.UserCacheDir()
 		if err != nil {
 			return err
 		}
-		*cache = filepath.Join(base, "topo-host")
+		*cache = filepath.Join(base, "croquis-host")
 	}
 	bs, err := blobs(ctx)
 	if err != nil {
@@ -284,10 +284,10 @@ func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string, web bool) 
 	}
 	defer h.Close()
 	if err := h.StartJobs(ctx, *workers); err != nil {
-		return fmt.Errorf("file de tâches (topo-host migrate-db ?) : %w", err)
+		return fmt.Errorf("file de tâches (croquis-host migrate-db ?) : %w", err)
 	}
 	if !web {
-		logf("topo-host worker : %d publication(s) en parallèle (Ctrl+C pour arrêter)", *workers)
+		logf("croquis-host worker : %d publication(s) en parallèle (Ctrl+C pour arrêter)", *workers)
 		<-ctx.Done()
 		return nil
 	}
@@ -299,7 +299,7 @@ func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string, web bool) 
 	if mailer != nil {
 		mail = "e-mails par SMTP"
 	}
-	logf("topo-host : %s (écoute %s) · chaque espace sur son sous-domaine · %s", publicURL(), *addr, mail)
+	logf("croquis-host : %s (écoute %s) · chaque espace sur son sous-domaine · %s", publicURL(), *addr, mail)
 	select {
 	case err := <-errc:
 		return err
@@ -324,7 +324,7 @@ func cmdUser(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 	case len(args) >= 3 && args[0] == "add":
 		admin := len(args) == 4 && args[3] == "--admin"
 		if len(args) > 4 || (len(args) == 4 && !admin) {
-			return errors.New("usage : topo-host user add <adresse> <nom> [--admin]")
+			return errors.New("usage : croquis-host user add <adresse> <nom> [--admin]")
 		}
 		u, err := a.CreateUser(ctx, args[1], args[2], admin)
 		if err != nil {
@@ -353,7 +353,7 @@ func cmdUser(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 		}
 		return printReset(ctx, a, u)
 	}
-	return errors.New("usage : topo-host user add <adresse> <nom> [--admin] | user reset <adresse> | user password <adresse> (mot de passe sur l'entrée standard)")
+	return errors.New("usage : croquis-host user add <adresse> <nom> [--admin] | user reset <adresse> | user password <adresse> (mot de passe sur l'entrée standard)")
 }
 
 func printReset(ctx context.Context, a *auth.Service, u auth.User) error {
@@ -366,7 +366,7 @@ func printReset(ctx context.Context, a *auth.Service, u auth.User) error {
 }
 
 func cmdMember(ctx context.Context, pool *pgxpool.Pool, cmd string, args []string) error {
-	use := fmt.Errorf("usage : topo-host %s <espace> <adresse> <rôle> [--topo t | --site s]", map[string]string{"member": "member add", "invite": "invite"}[cmd])
+	use := fmt.Errorf("usage : croquis-host %s <espace> <adresse> <rôle> [--topo t | --site s]", map[string]string{"member": "member add", "invite": "invite"}[cmd])
 	if cmd == "member" {
 		if len(args) == 0 || args[0] != "add" {
 			return use
@@ -396,7 +396,7 @@ func cmdMember(ctx context.Context, pool *pgxpool.Pool, cmd string, args []strin
 	if cmd == "member" {
 		u, err := a.UserByEmail(ctx, args[1])
 		if err != nil {
-			return fmt.Errorf("compte %q : %w (créez-le : topo-host user add, ou invitez-le)", args[1], err)
+			return fmt.Errorf("compte %q : %w (créez-le : croquis-host user add, ou invitez-le)", args[1], err)
 		}
 		if err := a.Grant(ctx, wsID, u.ID, g, ""); err != nil {
 			return err
@@ -438,7 +438,7 @@ func cmdDomain(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 	if len(args) == 2 && args[0] == "remove" { //nolint:gosec // G602
 		return h.RemoveDomain(ctx, args[1]) //nolint:gosec // G602
 	}
-	return errors.New("usage : topo-host domain add <domaine> <espace> <topo> | domain remove <domaine>")
+	return errors.New("usage : croquis-host domain add <domaine> <espace> <topo> | domain remove <domaine>")
 }
 
 // cmdBackup : chaque espace écrit dans <dossier>/<espace>/ (dossier neuf ou vide).

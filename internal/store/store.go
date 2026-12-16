@@ -4,7 +4,7 @@
 //
 // Deux implémentations sont prévues (voir docs/hebergement.md) : fsstore, le
 // dossier sur disque (le fonctionnement autonome de topo, seul utilisé par
-// cmd/topo), et plus tard une base PostgreSQL pour le service hébergé. Le paquet
+// cmd/croquis), et plus tard une base PostgreSQL pour le service hébergé. Le paquet
 // ne dépend d'aucune bibliothèque extérieure.
 package store
 

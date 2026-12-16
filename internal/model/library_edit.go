@@ -39,7 +39,7 @@ func LockLibrary(dir string) (unlock func()) {
 }
 
 // ErrStandalone : l'opération n'a de sens que dans une bibliothèque.
-var ErrStandalone = errors.New("un topo autonome n'a qu'un seul topo : convertissez-le en bibliothèque (topo migrate --library)")
+var ErrStandalone = errors.New("un topo autonome n'a qu'un seul topo : convertissez-le en bibliothèque (croquis migrate --library)")
 
 // SiteInUseError : suppression d'un site refusée parce que des topos l'utilisent.
 type SiteInUseError struct {

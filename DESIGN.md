@@ -25,7 +25,7 @@ cotation colorées par niveau, ouvreur aligné à droite, filet coloré sous cha
 ## Arborescence du dépôt
 
 ```
-cmd/topo/main.go            CLI (init, new-topo, new-site, new-sector, migrate, check, build, serve)
+internal/cli/main.go           CLI (cmd/croquis, ancien nom cmd/topo) : (init, new-topo, new-site, new-sector, migrate, check, build, serve)
 internal/model/             types, chargement YAML, validation (sites, secteurs), migrate ;
                             library*.go : bibliothèques de sites partagés, écritures, conversion ; workspace.go
 internal/grade/             systèmes de cotation (rang, bande de couleur)
@@ -86,7 +86,7 @@ Panorama, Order, Sectors + Slug, Dir, Path, Implicit}`. `Topo.Sectors` n'existe 
   `DeleteSite` (dossier entier déplacé dans `.corbeille/<horodatage>-site-<slug>` ; refus pour le dernier site et pour un
   site implicite). `Draft` accepte aussi le contenu de `site.yaml` (aperçu).
 
-### `topo migrate <dir> [--dry-run]`
+### `croquis migrate <dir> [--dry-run]`
 
 Convertit un topo hérité (`model.PlanMigrate` puis `Apply`). Crée `sites/<slug du titre>/` avec `site.yaml` (`name` =
 titre ; `location`, `panorama`, `sectors` **déplacés** de `topo.yaml` avec leurs commentaires), déplace `sectors/*.yaml`
@@ -277,7 +277,7 @@ de la voie, halo blanc, lu du pied vers le haut. Géométrie unique, en Go :
 - Éditeur : `/api/smooth` reçoit `name`, `name_at`, `name_side` par tracé et renvoie `name_path` (pixels) et
   `name_scale` ; le JS ne recalcule aucune géométrie. Case, côté et curseur dans le formulaire ; glisser le nom le
   déplace (projection sur le tracé affiché → `name_at`) ; annulable ; `H` le masque avec les tracés.
-- `topo check` : `name_at` dans ]0,1[, `name_side` ∈ left|right|on. Sauvegarde : clés omises quand elles valent le défaut.
+- `croquis check` : `name_at` dans ]0,1[, `name_side` ∈ left|right|on. Sauvegarde : clés omises quand elles valent le défaut.
 
 ### Taille du texte (`text`, `text_scale`, `name_size`)
 
@@ -301,7 +301,7 @@ Facteurs **multiplicatifs** (pas des points), bornes `[0,3 ; 3]` (`model.MinText
   (GET/POST, validés) ; `/api/smooth` reçoit `text_scale` (de la photo) et `name_size` par tracé, combine avec le thème
   et renvoie `grade_scale`, `badge_scale`, `name_scale`. Le JS multiplie lui-même cotation et pastille (thème × photo)
   pour les dessiner ; le nom vient du serveur. Annulation : `text_scale` est dans l'instantané de l'historique.
-- `topo check` signale chaque facteur hors bornes. Sauvegarde : `setTextScale` écrit la forme scalaire si les trois
+- `croquis check` signale chaque facteur hors bornes. Sauvegarde : `setTextScale` écrit la forme scalaire si les trois
   facteurs (arrondis à 2 décimales) sont égaux, une table sinon, retire la clé s'ils valent tous 1, laisse intact (forme et
   commentaires) un réglage inchangé ; `name_size` est omis s'il vaut 1.
 
@@ -396,7 +396,7 @@ longueur reste valide et se rend comme avant.
   maximale des longueurs (comparaison par rang, `AutoGrade`) et la somme des mètres (`AutoLength`) ; le chargement
   remplit `GradeAuto`/`LengthAuto` et `Parsed` (donc la couleur, le tri et le filtre de l'index) à partir de ces valeurs.
   Rien n'est écrit dans le YAML sans action explicite (bouton « Utiliser » de l'éditeur).
-- `topo check` : **avertissement** si une voie a des longueurs et un tracé dont le nombre de relais (sommet compris)
+- `croquis check` : **avertissement** si une voie a des longueurs et un tracé dont le nombre de relais (sommet compris)
   est différent du nombre de longueurs ; **erreur** pour une cotation de longueur illisible ou des dégaines négatives.
   Une voie sans longueur n'est jamais signalée.
 - PDF : les cotations des longueurs sont sur la ligne du nom, à la place de la pastille de la voie
@@ -477,7 +477,7 @@ première » au lieu de retracer la partie commune.
   qui a elle-même un `from` fonctionne (récursif, profondeur bornée par `MaxFromDepth`, jamais de cycle). Nombre de
   longueurs attendu = `ExpectedPitches` : relais du chemin effectif, sommet compris (k + relais propres + 1). Sans
   `from`, rien ne change ; la clé s'écrit `from: {route: "20", belay: 1}` (style flux, après `photo`).
-- `topo check` : **erreur** pour une référence inexistante (ou la voie elle-même), un relais k inexistant, une
+- `croquis check` : **erreur** pour une référence inexistante (ou la voie elle-même), un relais k inexistant, une
   référence sur une autre photo ou sans tracé, une chaîne circulaire ; **avertissement** si une longueur commune est cotée
   autrement que chez la référence, ou si le nombre de longueurs ne correspond pas au chemin effectif.
 - **Rendu photo** (PDF, site, aperçu) : `render.Lines` ne donne à la voie dérivée que son tracé propre (segments, relais,
@@ -756,7 +756,7 @@ annotations:
 ### Superposition (`photos[].overlay`)
 
 Pour une photo qui porte déjà des tracés peints, `overlay` règle ce que les rendus dessinent par-dessus
-(vide = `full`, toute autre valeur est une erreur de `topo check`). Les tracés restent dans le YAML.
+(vide = `full`, toute autre valeur est une erreur de `croquis check`). Les tracés restent dans le YAML.
 
 | valeur | PDF (Typst) | site | éditeur |
 |---|---|---|---|
@@ -847,7 +847,7 @@ fichiers ensuite.** Côté éditeur, ces opérations sont « structurelles » : 
 les enregistrements de fichier gardent le verrou partagé. Pour enregistrer un site de bibliothèque avec `SaveSite`/`applySite`,
 passer `Site.Root` (et non le dossier du topo) comme racine de confinement.
 
-### Conversion (`library_convert.go`) : `topo migrate --library <cible> <topo>...`
+### Conversion (`library_convert.go`) : `croquis migrate --library <cible> <topo>...`
 
 `PlanConvert(target, sources, ConvertOptions{Name, RenameSite, RenameTopo})` → `ConvertPlan` (`Describe`, `Apply`, `Close`) ;
 `ConvertToLibrary(…, dryRun)` enchaîne. **Copie** : les sources ne sont jamais ouvertes en écriture.
@@ -869,7 +869,7 @@ passer `Site.Root` (et non le dossier du topo) comme racine de confinement.
 
 ### Éditeur et bibliothèque (étape 2 : serveur et interface)
 
-`topo serve` ouvre une bibliothèque, un de ses topos ou sites (la bibliothèque s'ouvre dessus : `editor.EditPath`), ou un topo
+`croquis serve` ouvre une bibliothèque, un de ses topos ou sites (la bibliothèque s'ouvre dessus : `editor.EditPath`), ou un topo
 autonome (`Workspace.Standalone`, présenté comme une bibliothèque d'un seul topo : même interface, mêmes routes).
 
 **Vocabulaire** (code, interface, README) : *topo* = le document (informations, apparence, sites choisis) ; *site* (d'escalade) =
@@ -883,7 +883,7 @@ la falaise, partagée ; *secteur* ; *page web* = le site Internet généré d'un
   générée, PDF, erreur de construction. Clés : identifiant du topo (nom de son dossier), `Server.soleKey` (topo autonome :
   nom du dossier, **stable** quand le titre change), ou `_<site>` : le **topo provisoire** d'un site qu'aucun topo n'utilise
   (`LoadDraft` d'un `topo.yaml` fabriqué en mémoire, thème par défaut, dossier fictif `topos/sans-topo`, jamais créé ni
-  écrit ; aucun identifiant de topo ne commence par « _ »).
+  écrit ; aucun identifiant de croquis ne commence par « _ »).
 - Une **portée** (`scope`) est ce que voit une requête : la vue, `dir` (dossier du topo : `topo.yaml`, introduction, thème,
   images du topo) et `root` (racine des chemins de site : le dossier du topo autonome, ou la **bibliothèque**) ; `siteBase(site)`
   confine les écritures d'un site (son propre dossier en bibliothèque : `SaveSite`, envois de photos, contrôle des images
@@ -933,7 +933,7 @@ la falaise, partagée ; *secteur* ; *page web* = le site Internet généré d'un
   secteur d'un site de bibliothèque le met dans `<biblio>/.corbeille/`.
 - **Conversion** (`POST /api/library/convert {name, dry_run}`, topo autonome seulement) : cible = dossier **frère** du dossier
   ouvert (un simple nom validé : pas de chemin, de `..`, de point initial), qui ne doit pas exister ; `ConvertToLibrary` copie,
-  les sources ne sont jamais modifiées (test d'empreinte) ; la réponse donne le plan, le chemin et la commande `topo serve`.
+  les sources ne sont jamais modifiées (test d'empreinte) ; la réponse donne le plan, le chemin et la commande `croquis serve`.
 
 **Interface** (`internal/editor/web`) — pas de framework, DOM construit par `h()`, jamais d'`innerHTML`
 - **Fichiers JavaScript** (`web/`, ordre de chargement de `edit.html` ; scripts classiques, ni bundler ni module ES : la CSP
@@ -996,7 +996,7 @@ Catmull-Rom centripète convertie en segments cubiques, en coordonnées normalis
 
 ## Rendu PDF (Typst)
 
-`topo build --pdf` :
+`croquis build --pdf` :
 1. prépare `build/pdf/` : images redimensionnées (max ~3000 px de large, JPEG q85 —
    corrige le PDF de 30 Mo), `data.json` (tout le modèle résolu : couleurs, Béziers,
    textes en Markdown converti en sous-ensemble Typst : gras, italique, liens).
@@ -1038,7 +1038,7 @@ en italique ; filet de 1 pt de la couleur de bande.
 ## Cache d'images (`internal/imgproc`)
 
 - **Emplacement** : `$TOPO_CACHE_DIR` s'il est défini, sinon `os.UserCacheDir()/topo/img` (`imgproc.DefaultDir`) ; partagé par
-  `topo build` (tous les topos, tous les `-o`) et `topo serve` (qui garde ses sorties dans `serve-<hash>/`). Sans dossier de
+  `croquis build` (tous les topos, tous les `-o`) et `croquis serve` (qui garde ses sorties dans `serve-<hash>/`). Sans dossier de
   cache utilisateur, `build` retombe sur `<sortie>/.cache/img`, `serve` sur `serve-<hash>/img`. Le dossier est ouvert par
   `safefs.OpenDir` (jamais un lien) et tout passe par `os.Root`.
 - **Clés** : `sha256(version de l'algorithme | sha256 du contenu | largeur demandée | qualité)` ; fichier
@@ -1059,7 +1059,7 @@ en italique ; filet de 1 pt de la couleur de bande.
   vertical a besoin sont gardées dans un anneau (quelques centaines de Ko). Les variantes déjà en cache restent valides.
 - **Mémoire rendue au système** : quand plus aucun calcul ne tourne, `debug.FreeOSMemory` 2 s après le dernier
   (`releaseSoon`), sinon le runtime garde les bitmaps libérés jusqu'au GC suivant (jusqu'à 2 min au repos). Sous Android,
-  `topo` se relance une fois au démarrage avec `GODEBUG=madvdontneed=1` (`cmd/topo/madvise_android.go`) : avec le défaut
+  `croquis` se relance une fois au démarrage avec `GODEBUG=madvdontneed=1` (`internal/cli/madvise_android.go`) : avec le défaut
   `MADV_FREE`, la mémoire rendue restait comptée dans celle du processus (≈ 200 Mo après une photo, 28 Mo avec).
 - **Préchauffage** (`Cache.Warm`, `render.WarmImages`) : au début de `Render` (site, et PDF complet), toutes les sources
   de `render.ImageSources` sont calculées en parallèle (`min(NumCPU, 8)` tâches, ou `$TOPO_IMG_WORKERS`) ; le rendu retrouve
@@ -1081,7 +1081,7 @@ en italique ; filet de 1 pt de la couleur de bande.
 
 ## Site web statique
 
-`topo build --site` → `build/site/` :
+`croquis build --site` → `build/site/` :
 - `index.html` : couverture plein écran, intro, panorama, cartes des secteurs
   (vignette, nombre de voies, mini-histogramme), lien carte ;
 - `secteurs/<slug>.html` : photo + overlay SVG interactif ; liste des voies.
@@ -1209,7 +1209,7 @@ précache (~9 Mo sur l'exemple) est téléchargé une fois par visiteur.
 
 ## Éditeur (phase 2)
 
-`topo serve [dir]` : serveur local (éditeur sur 127.0.0.1:8080) qui
+`croquis serve [dir]` : serveur local (éditeur sur 127.0.0.1:8080) qui
 - sert la page web de chaque topo, générée à la demande et reconstruite à chaque modification (watch fichiers, rechargement
   auto), sur un second port (8081, autre origine : le JavaScript du thème ne peut pas appeler l'API d'écriture) ;
 - `/edit` : Topos → page d'un topo → site → secteur `/edit/site/<site>/<secteur>` (anciennement `/edit/<site>/<secteur>`) : photo
@@ -1267,7 +1267,7 @@ Sites :
 | `POST /api/sites` | `{"name","sector"?,"topo_mtime"?}` → `{"site","slug","file",…}` ; crée `sites/<slug>/site.yaml` + un premier secteur ; 400 : nom invalide ou réservé, site existant, topo hérité (migrer d'abord) |
 | `POST /api/sites/order` | `{"slugs":[…],"topo_mtime":"…"}` (permutation de tous les sites) → écrit `sites:` de `topo.yaml` |
 | `POST /api/site/{site}/delete` | `{"name":"<nom exact>","topo_mtime"?}` → `{"trashed":".corbeille/<horodatage>-site-<slug>"}` ; dossier déplacé, jamais détruit ; 400 pour le dernier site et pour le site implicite |
-| `POST /api/migrate` | `{"dry_run"?: true}` → `{"dry_run","site","name","moves":[{"from","to"}],"rewrites":[…],"kept":[…],"unreferenced":[…],"topoMTime"}` ; convertit un topo hérité (voir `topo migrate`), 400 sinon |
+| `POST /api/migrate` | `{"dry_run"?: true}` → `{"dry_run","site","name","moves":[{"from","to"}],"rewrites":[…],"kept":[…],"unreferenced":[…],"topoMTime"}` ; convertit un topo hérité (voir `croquis migrate`), 400 sinon |
 
 ```json
 siteJSON = { "slug": "bouilland", "name": "Bouilland", "description": "Markdown…", "approach": "10 min…",
@@ -1346,7 +1346,7 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
   pointe dessus, l'ancien reste), `reference` et `illustration` (fichier seul ; le client l'ajoute au brouillon).
 - *Gestion des secteurs* (`internal/editor/sectors_api.go`, actions immédiates, confirmées côté client, refusées côté
   client tant que le secteur courant est modifié) : `POST /api/sectors` (création, `model.CreateSector`, partagé avec
-  `topo new-sector`), `POST /api/sectors/order` et `POST /api/sector/{slug}/delete` (corbeille `<topo>/.corbeille/`,
+  `croquis new-sector`), `POST /api/sectors/order` et `POST /api/sector/{slug}/delete` (corbeille `<topo>/.corbeille/`,
   `model.TrashSector`, le nom exact du secteur est exigé). L'ordre vit dans `sectors:` de `topo.yaml`
   (`model.SaveTopoOrder` : édition `yaml.Node`, `.bak`, écriture atomique, conflit par date de modification
   `topo_mtime`) ; création/suppression tiennent la liste à jour si elle existe. Tout passe par le verrou de `topo.yaml`.
@@ -1488,7 +1488,7 @@ Principe : rien n'est supprimé, le rare est rangé (repliés, menus). Fichiers 
   le changement de système de cotation est confirmé au moment du choix.
 - **Sauvegarde `.bak`** (`model.writeBytes`) : l'état d'avant la première modification **de ce fichier par ce processus**
   (`bakDone`), plus réécrit ensuite ; une écriture identique au contenu actuel n'écrit rien (ni date, ni `.bak`).
-- **Reconstruction** : `Options.BuildQuiet` (5 s pour `topo serve`) ; `markDirtySoft` (changement de fichier) attend le calme,
+- **Reconstruction** : `Options.BuildQuiet` (5 s pour `croquis serve`) ; `markDirtySoft` (changement de fichier) attend le calme,
   `markDirty` (première demande) non ; une construction en cours est abandonnée si un fichier change encore.
 
 ### Renumérotation des voies
@@ -1539,6 +1539,12 @@ synchronisée, copies côté serveur), aucune abstraction du stockage n'est néc
 - Versions automatiques (`autoVersionLoop`) : l'empreinte des modifications non versionnées (chemins et dates) est relevée
   régulièrement ; stable depuis `Options.AutoVersion` (3 min ; négatif : jamais), elle donne une version « Modifications :
   <secteurs>, topo, N images ». À l'arrêt du serveur, ce qui reste est versionné.
+- Récupération automatique (`autoPullLoop`, `internal/editor/autopull.go`) : dépôt des données relié, toutes les
+  `Options.AutoPull` (2 min ; négatif : jamais) tant qu'une requête est arrivée depuis moins de 10 min, `Repo.Pull` fait
+  `fetch` puis fusionne (avance rapide ou version de fusion), sans `push`. Sous le verrou exclusif de `migMu`, rien n'est
+  fusionné si un fichier suivi a des modifications non versionnées ; conflit ou historiques sans lien : rien ne change.
+  `ghState.smu` sérialise envoi, résolution et récupération (celle-ci passe son tour si le verrou est pris). L'état
+  (`data.pull` : `behind`, `merged_at`, `conflict`, `error`) alimente la pastille « Publier » et un message (`pullNotice`).
 - Interface : bouton « Historique » de l'en-tête (pastille = fichiers non versionnés, rafraîchie toutes les 20 s) ; fenêtre
   avec « Enregistrer une version », journal « Ce secteur » / « Tout », « Détails » et « Revenir à cette version » (la page
   de secteur enregistre d'abord ses modifications en cours : `HIST.beforeRestore`).
@@ -1546,21 +1552,21 @@ synchronisée, copies côté serveur), aucune abstraction du stockage n'est néc
 ## Commandes
 
 ```
-topo init <dir>                 squelette de topo autonome (un site, un secteur) ; alias : topo new
-topo init --library <dir> [--name n]   bibliothèque vide
-topo new-topo <biblio> <titre> [--sites a,b]   nouveau topo de la bibliothèque (--sites facultatif s'il n'y a qu'un site)
-topo new-site <biblio> <nom>    nouveau site dans la bibliothèque
-topo new-sector <dir> [--site s] <nom>   nouveau fichier secteur (dir : topo ou bibliothèque ; --site obligatoire
+croquis init <dir>                 squelette de topo autonome (un site, un secteur) ; alias : croquis new
+croquis init --library <dir> [--name n]   bibliothèque vide
+croquis new-topo <biblio> <titre> [--sites a,b]   nouveau topo de la bibliothèque (--sites facultatif s'il n'y a qu'un site)
+croquis new-site <biblio> <nom>    nouveau site dans la bibliothèque
+croquis new-sector <dir> [--site s] <nom>   nouveau fichier secteur (dir : topo ou bibliothèque ; --site obligatoire
                                          s'il y a plusieurs sites)
-topo migrate [--dry-run] <dir>  convertit un topo hérité (sectors/ à la racine) au format à sites
-topo migrate --library <cible> [--name n] [--rename-site a=b] [--rename-topo a=b] [--dry-run] <topo>...
+croquis migrate [--dry-run] <dir>  convertit un topo hérité (sectors/ à la racine) au format à sites
+croquis migrate --library <cible> [--name n] [--rename-site a=b] [--rename-topo a=b] [--dry-run] <topo>...
                                 copie des topos autonomes dans une bibliothèque (sources intactes)
-topo check [dir]                validation : numéros en double, images manquantes,
+croquis check [dir]                validation : numéros en double, images manquantes,
                                 cotations illisibles, points hors [0,1], photo inconnue ;
                                 « ok : "T", N site(s), M secteur(s), K voie(s) » ; bibliothèque : tous les topos et
                                 tous les sites, « ok : bibliothèque "B", N topo(s), M site(s), K voie(s) »
-topo build [dir] [--pdf] [--site] [-o build] [--topo t]   (par défaut les deux) ; bibliothèque : tous les topos
-topo serve [dir] [--addr]       éditeur + aperçu (phase 2) ; topo autonome seulement
+croquis build [dir] [--pdf] [--site] [-o build] [--topo t]   (par défaut les deux) ; bibliothèque : tous les topos
+croquis serve [dir] [--addr]       éditeur + aperçu (phase 2) ; topo autonome seulement
 ```
 
 ## Extensibilité

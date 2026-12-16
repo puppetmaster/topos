@@ -6,7 +6,7 @@
 //
 // Chaque écriture est une transaction : contrôle de version (SELECT … FOR UPDATE),
 // écriture, révision (historique), puis NOTIFY topo_doc au commit pour les autres
-// instances. Réservé à cmd/topo-host : cmd/topo n'importe jamais ce paquet.
+// instances. Réservé à cmd/croquis-host : cmd/croquis n'importe jamais ce paquet.
 package pgstore
 
 import (

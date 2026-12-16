@@ -1094,7 +1094,7 @@ func (s *Server) handleLibraryIndex(w http.ResponseWriter, r *http.Request) {
 	var b strings.Builder
 	b.WriteString("<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>")
 	b.WriteString(html.EscapeString(ws.Library.Name))
-	b.WriteString(" · Topo</title><body style=\"font-family:system-ui;max-width:40rem;margin:2rem auto;padding:0 1rem\"><h1>")
+	b.WriteString(" · Croquis</title><body style=\"font-family:system-ui;max-width:40rem;margin:2rem auto;padding:0 1rem\"><h1>")
 	b.WriteString(html.EscapeString(ws.Library.Name))
 	b.WriteString("</h1><p>Pages web des topos de cette bibliothèque :</p><ul>")
 	for _, ts := range ws.Library.Topos {

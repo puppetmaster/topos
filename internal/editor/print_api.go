@@ -20,7 +20,7 @@ import (
 )
 
 // PDF pour une imprimerie, depuis l'éditeur : POST /api/print (ou /api/t/{topo}/print) construit les
-// fichiers de `topo build --print` dans le cache du serveur, les met dans une archive zip et répond
+// fichiers de `croquis build --print` dans le cache du serveur, les met dans une archive zip et répond
 // { url, pages, spine, ms } ; GET /api/print.zip télécharge cette archive. Rien n'est écrit dans le
 // dossier du topo ni publié sur le site : c'est un téléchargement immédiat.
 

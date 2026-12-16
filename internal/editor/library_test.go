@@ -459,7 +459,7 @@ func TestConvertToLibraryAPI(t *testing.T) {
 		t.Fatalf("plan : %d %s", w.Code, w.Body)
 	}
 	jsonOf(t, w, &plan)
-	if !plan.DryRun || plan.Target != target || len(plan.Topos) != 1 || len(plan.Sites) != 2 || !strings.HasPrefix(plan.Command, "topo serve ") {
+	if !plan.DryRun || plan.Target != target || len(plan.Topos) != 1 || len(plan.Sites) != 2 || !strings.HasPrefix(plan.Command, "croquis serve ") {
 		t.Errorf("plan = %+v", plan)
 	}
 	if _, err := os.Stat(target); err == nil {

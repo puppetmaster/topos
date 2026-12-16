@@ -1,11 +1,11 @@
 # Publier et sauvegarder
 
 Publier, c'est mettre la page web et le PDF de votre topo en ligne, et sauvegarder vos fichiers de travail (photos,
-tracés, textes) hors de votre machine. Dans topo, les deux se font d'un seul bouton : **Publier**, en haut de chaque
+tracés, textes) hors de votre machine. Dans croquis, les deux se font d'un seul bouton : **Publier**, en haut de chaque
 page d'un topo, dans l'éditeur comme dans l'application.
 
 Il faut un compte gratuit chez un hébergeur de code : **GitHub** ou **Codeberg** (une association à but non lucratif).
-topo s'occupe de tout le reste.
+croquis s'occupe de tout le reste.
 
 ## Sommaire
 
@@ -33,7 +33,7 @@ topo s'occupe de tout le reste.
 En un geste, topo :
 
 1. crée deux dépôts sur votre compte : un **privé** pour vos données (`bouilland-donnees`) et un **public** pour le
-   site (`bouilland`). Vous n'avez aucun nom à choisir ; si un nom est déjà pris, topo en prend un libre (`-2`, `-3`…),
+   site (`bouilland`). Vous n'avez aucun nom à choisir ; si un nom est déjà pris, croquis en prend un libre (`-2`, `-3`…),
    jamais un dépôt existant ;
 2. **sauvegarde vos données** dans le dépôt privé ;
 3. **construit le site** et le PDF, et les met en ligne ;
@@ -45,12 +45,18 @@ Vous pouvez fermer la fenêtre pendant la publication : elle se poursuit.
 ## Les publications suivantes
 
 Après chaque modification, le bouton **Publier** porte une pastille avec le nombre de modifications pas encore
-publiées. Un clic suffit : topo récupère d'abord ce qui a été modifié ailleurs (une autre machine, un autre membre de
+publiées. Un clic suffit : croquis récupère d'abord ce qui a été modifié ailleurs (une autre machine, un autre membre de
 l'équipe), le réunit avec votre travail, envoie le tout, puis remet le site à jour.
+
+Sans attendre de publier, croquis récupère aussi tout seul, toutes les deux minutes tant que l'éditeur est ouvert, ce que
+les autres ont envoyé : les pages ouvertes se mettent à jour et un message le signale. Rien n'est envoyé sans vous. Si
+vous êtes en train de modifier un fichier, la récupération attend la prochaine version (quelques minutes de calme) ;
+si les mêmes lignes ont changé des deux côtés, rien n'est touché : le bouton **Publier** porte un « ! » et vous laisse
+choisir, fichier par fichier, quelle version garder.
 
 ## Quand quelque chose bloque
 
-topo dit toujours quoi faire, avec un bouton pour le faire :
+croquis dit toujours quoi faire, avec un bouton pour le faire :
 
 - **accès refusé** ou connexion expirée : « Se reconnecter » ;
 - **jeton sans les bons droits** (Codeberg) : « Créer un nouveau jeton », avec le droit qui manque ;
@@ -60,7 +66,7 @@ topo dit toujours quoi faire, avec un bouton pour le faire :
 - **pas de réseau** : vérifier la connexion ;
 - **quelqu'un a modifié les mêmes fichiers ailleurs** : « Choisir les versions à garder… ». Pour chaque fichier, les
   deux versions s'affichent côte à côte, les lignes qui diffèrent surlignées ; vous gardez la vôtre ou l'autre (ou
-  tout d'un côté), puis topo réunit, envoie et publie. Tant que vous n'avez rien choisi, rien n'est perdu ni publié.
+  tout d'un côté), puis croquis réunit, envoie et publie. Tant que vous n'avez rien choisi, rien n'est perdu ni publié.
 
 ## Codeberg, Forgejo, Gitea
 
@@ -69,7 +75,7 @@ compte, choisissez « Codeberg, Forgejo ou Gitea ».
 
 **Se connecter.** Deux cas :
 
-- quand l'application topo est enregistrée sur Codeberg, « **Se connecter à Codeberg** » ouvre la page « Autoriser » de
+- quand l'application croquis est enregistrée sur Codeberg, « **Se connecter à Codeberg** » ouvre la page « Autoriser » de
   Codeberg, puis revient tout seul : rien à créer, rien à coller. Ce mode n'est disponible que si l'éditeur tourne sur
   cette machine ;
 - sinon (ou en choisissant « utiliser un jeton d'accès ») : « Ouvrir la page des jetons », créez un jeton en cochant
@@ -87,14 +93,14 @@ La publication automatique à plusieurs n'existe que sur GitHub.
 
 ## Utiliser des dépôts existants
 
-Par défaut, topo crée ses dépôts. Pour en utiliser d'autres : **Options** de la fenêtre Publier, « Utiliser un dépôt
+Par défaut, croquis crée ses dépôts. Pour en utiliser d'autres : **Options** de la fenêtre Publier, « Utiliser un dépôt
 existant… », à côté des données ou du site. La liste montre les dépôts où votre compte peut écrire.
 
 - **Pour le site** : un dépôt public. Sa branche du site (`gh-pages`, ou `pages` sur Codeberg) est **remplacée** à
   chaque publication ; ses autres branches ne sont pas touchées.
 - **Pour les données** : un dépôt privé, de préférence (un dépôt public est signalé : vos photos y seraient visibles
   par tous). S'il contient déjà des données de topo, elles sont réunies avec les vôtres à la publication suivante ; si
-  elles se contredisent, rien ne change et topo propose d'en choisir un autre.
+  elles se contredisent, rien ne change et croquis propose d'en choisir un autre.
 
 ## Ouvrir un topo depuis GitHub ou Codeberg
 
@@ -115,9 +121,9 @@ un autre dépôt par son adresse » : collez l'adresse du dépôt des données.
 En ligne de commande :
 
 ```sh
-topo clone moi/bouilland-donnees            # dépôt du compte connecté : copie dans ./bouilland
-topo clone https://codeberg.org/moi/bouilland-donnees.git mon-topo
-topo serve bouilland
+croquis clone moi/bouilland-donnees            # dépôt du compte connecté : copie dans ./bouilland
+croquis clone https://codeberg.org/moi/bouilland-donnees.git mon-topo
+croquis serve bouilland
 ```
 
 La copie utilise le compte connecté dans Publier (dépôts privés compris), ou l'accès de git sur la machine pour un
@@ -131,7 +137,7 @@ suive tout seul. Cochez **Publication automatique** (Options de Publier, sur Git
 chaque sauvegarde des données par n'importe qui, GitHub reconstruit et republie le site, même si votre machine est
 éteinte.
 
-topo installe pour cela un petit programme (un « workflow » GitHub Actions) dans le dépôt des données, avec une clé qui
+croquis installe pour cela un petit programme (un « workflow » GitHub Actions) dans le dépôt des données, avec une clé qui
 ne donne accès qu'au dépôt du site. Décocher retire tout.
 
 Pour mettre en place la même chose à la main, sans l'éditeur, voir
@@ -139,7 +145,7 @@ Pour mettre en place la même chose à la main, sans l'éditeur, voir
 
 ## Héberger la page web soi-même
 
-La page web générée (`build/site/`, ou `topo build --site`) est un simple dossier de fichiers : elle se publie sur
+La page web générée (`build/site/`, ou `croquis build --site`) est un simple dossier de fichiers : elle se publie sur
 n'importe quel hébergement statique.
 
 - **GitHub Pages ou Codeberg Pages** : le bouton Publier s'en charge.
@@ -168,7 +174,7 @@ photos), un site ne devrait pas dépasser 1 Go, et tout ce qui est publié est p
   depuis GitHub (*Settings › Applications*).
 - **Droits demandés à GitHub** : `repo` (créer et écrire les dépôts) et `workflow` (publication automatique).
 - **Sur Codeberg**, une connexion par « Autoriser » donne un jeton avec les droits du compte (Forgejo ne permet pas de
-  les limiter) ; il expire au bout d'une heure et topo le renouvelle tout seul.
+  les limiter) ; il expire au bout d'une heure et croquis le renouvelle tout seul.
 - **Le dépôt du site** ne contient que le site, jamais vos fichiers de travail. Chaque publication y ajoute une
   version, signée d'une identité neutre (`topo`), sans jamais effacer l'historique ; un fichier `CNAME` (domaine
   personnalisé) est conservé. Garde-fous : aucun fichier caché ni lien symbolique, fichiers de moins de 100 Mo.

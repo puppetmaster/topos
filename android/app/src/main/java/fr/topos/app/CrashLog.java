@@ -56,7 +56,7 @@ final class CrashLog {
         public void uncaughtException(Thread t, Throwable e) {
             try (FileOutputStream o = new FileOutputStream(file(app))) {
                 StringWriter w = new StringWriter();
-                w.append("Topo ").append(android.os.Build.MODEL).append(", Android ")
+                w.append("Croquis ").append(android.os.Build.MODEL).append(", Android ")
                         .append(android.os.Build.VERSION.RELEASE).append(", fil « ").append(t.getName()).append(" »\n\n");
                 e.printStackTrace(new PrintWriter(w));
                 String lines = MainActivity.logText();

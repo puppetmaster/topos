@@ -1,5 +1,5 @@
 // Package auth : comptes, sessions, invitations et rôles du service hébergé
-// (docs/hebergement.md § 5). Réservé à cmd/topo-host : topo (autonome) n'a ni compte
+// (docs/hebergement.md § 5). Réservé à cmd/croquis-host : topo (autonome) n'a ni compte
 // ni rôle, son éditeur reste protégé par son jeton d'accès.
 package auth
 

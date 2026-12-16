@@ -20,9 +20,9 @@ import (
 //   - {"type":"hello","you":"<id>"} puis {"type":"presence","where":…,"people":[…]} :
 //     qui d'autre a la même page ouverte (?where=sector:<site>/<secteur>), quand
 //     Options.Identify dit qui fait la requête (service hébergé). Sans Identify
-//     (topo serve), pas de présence.
+//     (croquis serve), pas de présence.
 //
-// Entre instances, la présence passe par Options.Presence (topo-host : NOTIFY).
+// Entre instances, la présence passe par Options.Presence (croquis-host : NOTIFY).
 
 // Person : une personne présente.
 type Person struct {

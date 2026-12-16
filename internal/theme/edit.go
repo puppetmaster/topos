@@ -340,7 +340,7 @@ type SaveResult struct {
 }
 
 const newThemeHeader = "Thème local de ce topo : seules les valeurs modifiées par rapport au thème par défaut\n" +
-	"sont écrites ici (page « Apparence » de `topo serve`)."
+	"sont écrites ici (page « Apparence » de `croquis serve`)."
 
 // Save écrit ov (voir model.ThemeOverrides) dans le thème local du topo.
 // Mode embedded : crée <topo>/theme/theme.yaml puis règle `theme: theme` dans

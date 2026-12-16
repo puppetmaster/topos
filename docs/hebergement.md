@@ -1,20 +1,20 @@
 # Conception : topo en service hébergé
 
-> Statut : **réalisé** (`cmd/topo-host`, `internal/hosting`, `internal/store`). Ce document garde la conception et
+> Statut : **réalisé** (`cmd/croquis-host`, `internal/hosting`, `internal/store`). Ce document garde la conception et
 > ses choix ; le mode d'emploi, pour les membres et les administrateurs, est le guide
 > [Le service hébergé](guide/service-heberge.md). Les questions encore ouvertes sont au § 13.
 
 Objectif : proposer topo comme service en ligne (édition à plusieurs, comptes, rôles, hébergement des topos publiés)
-**sans rien retirer au fonctionnement autonome** : `topo` (ligne de commande, `topo serve`, application de bureau)
+**sans rien retirer au fonctionnement autonome** : `croquis` (ligne de commande, `croquis serve`, application de bureau)
 continue de travailler sur un dossier de fichiers, sans base de données, sans compte, sans réseau.
 
 Contraintes :
 
 - **Logiciels libres** uniquement, code en **Go**.
-- **Autonomie totale** : le binaire `topo` n'embarque aucune dépendance du mode hébergé. CI : `go list -deps ./cmd/topo`
+- **Autonomie totale** : le binaire `croquis` n'embarque aucune dépendance du mode hébergé. CI : `go list -deps ./cmd/croquis`
   ne doit contenir ni `pgx`, ni `minio`, ni `river`.
 - **Un seul format** : le YAML d'aujourd'hui reste la forme canonique d'un topo, en ligne comme sur disque. Exporter un
-  espace hébergé donne un dossier que `topo serve` ouvre tel quel, et inversement.
+  espace hébergé donne un dossier que `croquis serve` ouvre tel quel, et inversement.
 - Licence du projet : AGPL-3.0. Un service en ligne doit offrir son code source à ses utilisateurs (lien « Code
   source » dans l'interface, vers la version exacte déployée).
 
@@ -58,10 +58,10 @@ mesure le justifie. A ne ferme pas cette porte.
 
 ```
                  ┌───────────── topo (autonome, inchangé) ─────────────┐
-                 │ CLI, topo serve, bureau → store/fsstore → dossier    │
+                 │ CLI, croquis serve, bureau → store/fsstore → dossier    │
                  └──────────────────────────────────────────────────────┘
 
- navigateur ──HTTPS──▶ Caddy ──▶ topo-host (N instances)
+ navigateur ──HTTPS──▶ Caddy ──▶ croquis-host (N instances)
                                   │  editor (même code) + auth + authz
                                   │  store/pgstore ─────▶ PostgreSQL (documents, révisions, comptes, rôles, tâches)
                                   │  (binaires) ────────▶ SeaweedFS (photos, PDF, sites publiés)
@@ -69,7 +69,7 @@ mesure le justifie. A ne ferme pas cette porte.
  visiteurs ─────────▶ Caddy ──▶ sites publiés (statiques, depuis S3), domaines des clubs
 ```
 
-Nouveaux paquets (aucun n'est importé par `cmd/topo`) :
+Nouveaux paquets (aucun n'est importé par `cmd/croquis`) :
 
 | Paquet | Rôle |
 |---|---|
@@ -82,7 +82,7 @@ Nouveaux paquets (aucun n'est importé par `cmd/topo`) :
 | `internal/auth` | comptes, sessions, mots de passe, OIDC |
 | `internal/authz` | rôles, décision « tel utilisateur peut-il faire telle action sur telle ressource » |
 | `internal/jobs` | rendus PDF et site en tâches de fond (River) |
-| `cmd/topo-host` | binaire du service : `serve`, `worker`, `migrate-db`, `import`, `export`, `user` |
+| `cmd/croquis-host` | binaire du service : `serve`, `worker`, `migrate-db`, `import`, `export`, `user` |
 
 `internal/model`, `internal/render`, `internal/editor` sont **partagés** : ils lisent toujours un dossier (le miroir en
 hébergé), écrivent par le `Store` monté sur ce dossier et reçoivent un `Authorizer`.
@@ -263,7 +263,7 @@ commit. Migrations : goose. Requêtes : sqlc.
   déjà.
 - Mise en œuvre : une interface `Authorizer` interrogée par un intermédiaire HTTP qui associe chaque route à une action
   et une ressource. Le serveur autonome reçoit un `Authorizer` « jeton », qui reprend le comportement actuel (jeton =
-  tous les droits) : aucun changement pour `topo serve`.
+  tous les droits) : aucun changement pour `croquis serve`.
 - Tables simples au départ. **OpenFGA** (Go, Apache-2.0) seulement si les partages entre espaces deviennent riches.
 - Journal `audit_log` : connexions, changements de rôle, publications, suppressions.
 
@@ -299,7 +299,7 @@ commit. Migrations : goose. Requêtes : sqlc.
   service qui vérifie le domaine déclaré).
 - La publication Git actuelle (`gh-pages`) reste disponible pour qui la veut.
 - **Isolation** : le contenu des utilisateurs (pages publiées, aperçu web) est servi depuis un **domaine distinct** de
-  l'éditeur, par exemple `*.topos-pages.example`. La séparation en deux ports de `topo serve` (éditeur / pages web)
+  l'éditeur, par exemple `*.topos-pages.example`. La séparation en deux ports de `croquis serve` (éditeur / pages web)
   applique déjà ce principe en local.
 
 ## 9. Sécurité propre au multi-utilisateur
@@ -318,33 +318,33 @@ commit. Migrations : goose. Requêtes : sqlc.
 
 ## 10. Passage de l'un à l'autre
 
-- `topo-host import <dossier> --workspace club-x` : charge une bibliothèque ou un topo autonome (validé par
+- `croquis-host import <dossier> --workspace club-x` : charge une bibliothèque ou un topo autonome (validé par
   `model.Check`).
-- `topo-host export club-x <dossier>` : produit un dossier que `topo serve` ouvre tel quel. Les révisions peuvent
+- `croquis-host export club-x <dossier>` : produit un dossier que `croquis serve` ouvre tel quel. Les révisions peuvent
   devenir un dépôt Git (un commit par révision).
 - Dans l'interface : « Télécharger l'espace (.zip) » pour les propriétaires, « Importer un dossier (.zip) » à la
   création.
 - **Depuis un dépôt** (page Administration, « Créer un espace ») : adresse `https://` du dépôt des données d'un topo ou
   d'une bibliothèque (GitHub, Codeberg…), et son jeton s'il est privé. Le serveur en fait une copie (hôte public
   seulement : ni fichier local, ni réseau interne, ni redirection ; le jeton ne sert qu'à la copie, jamais gardé ni
-  journalisé), vérifie que c'est un topo ou une bibliothèque, puis la charge dans l'espace comme `topo-host import`.
+  journalisé), vérifie que c'est un topo ou une bibliothèque, puis la charge dans l'espace comme `croquis-host import`.
 - **Navigation** : le menu « Mes topos » de l'éditeur d'un espace liste les espaces du compte (liens vers leur
   éditeur) et mène à la page de tous les espaces ; il n'ouvre rien sur le disque du serveur.
 
 ## 11. Étapes
 
-Chaque étape se termine avec la suite de tests actuelle au vert et `topo` inchangé pour l'utilisateur.
+Chaque étape se termine avec la suite de tests actuelle au vert et `croquis` inchangé pour l'utilisateur.
 
 1. **Interface `Store`, `fsstore`, miroir.** *Fait* : `internal/store` (+ `Rename`, `RemoveAll`, `Mkdir`),
    `fsstore`, `memstore`, `mirror` (`Sync`, `Seed`, `Check`), `mount` ; toutes les écritures de l'espace par `model`
    et l'éditeur passent par `mount` (aucun changement en autonome) ; tests de conformité sur les trois
    implémentations ; tests de l'éditeur sur miroir monté (secteur, conflit entre instances, photo, création,
-   corbeille, ordre ; bibliothèque : topos, sites, pages) ; garde-fou `cmd/topo/deps_test.go`. Hors aiguillage :
-   l'historique Git (remplacé par les révisions en hébergé) et la conversion `topo migrate` (ligne de commande).
-2. **`pgstore`, binaires S3, `cmd/topo-host` mono-utilisateur.** *Fait* : schéma (migration goose embarquée :
+   corbeille, ordre ; bibliothèque : topos, sites, pages) ; garde-fou `internal/cli/deps_test.go`. Hors aiguillage :
+   l'historique Git (remplacé par les révisions en hébergé) et la conversion `croquis migrate` (ligne de commande).
+2. **`pgstore`, binaires S3, `cmd/croquis-host` mono-utilisateur.** *Fait* : schéma (migration goose embarquée :
    espaces, documents, dossiers, révisions), `pgstore` (version = date en ns, `SELECT … FOR UPDATE`, révisions,
    `NOTIFY topo_doc`, `Tx` avec verrou consultatif, `Listen`), `blob` + `s3blob` (photos par empreinte ; sans S3, en
-   base), `topo-host migrate-db | create | import | export | serve` (miroir dans le cache, synchronisé au démarrage
+   base), `croquis-host migrate-db | create | import | export | serve` (miroir dans le cache, synchronisé au démarrage
    puis à chaque notification). Tests : conformité sur PostgreSQL (dont miroir), S3 contre SeaweedFS
    (`task test:host`) ; essai à deux instances (une écriture sur l'une arrive dans le miroir de l'autre, date =
    version).
@@ -352,7 +352,7 @@ Chaque étape se termine avec la suite de tests actuelle au vert et `topo` incha
    espace, comptes sur invitation, espaces créés par l'administrateur du service, SMTP facultatif) : schéma des
    comptes, `internal/auth`, autorisation par route dans l'éditeur (`editor.Authorizer`, `editor.Start`, origines
    hébergées ; historique Git et conversions refusés), `internal/hosting` (connexion, invitation, mot de passe
-   oublié, page des membres, cookie de session du domaine), `topo-host serve | user | member | invite`.
+   oublié, page des membres, cookie de session du domaine), `croquis-host serve | user | member | invite`.
 4. **Présence et événements.** *Fait* : flux SSE `GET /api/events?where=…` de l'éditeur (`events.go`), aussi en
    autonome (deux onglets, fichier modifié à la main) : `change` à chaque modification de l'espace (surveillance des
    fichiers ; en hébergé, la synchro du miroir), la page relit aussitôt. Sans modification locale en attente, le
@@ -363,11 +363,11 @@ Chaque étape se termine avec la suite de tests actuelle au vert et `topo` incha
 5. **Tâches River, publication, domaines propres.** *Fait* (décisions du 2026-12-01 : sites sur
    `domaine/<espace>/<topo>/`, River tout de suite) : « Publier le site » de l'éditeur hébergé met une tâche
    `topo_publish` dans la file River (PostgreSQL ; une seule en attente ou en cours par topo). Un worker
-   (`topo-host serve --workers n`, ou `topo-host worker` sur une autre machine) copie l'espace, construit le site et
+   (`croquis-host serve --workers n`, ou `croquis-host worker` sur une autre machine) copie l'espace, construit le site et
    le PDF (`editor.BuildSite`, thème intégré seulement), range les fichiers dans le stockage objet par empreinte et
    remplace d'un coup la liste des fichiers en ligne (`published_files`). État dans `publications` (affiché par
    l'éditeur). Sites servis sur `TOPO_HOST_URL/<espace>/<topo>/` (ou `TOPO_HOST_SITES_URL`, origine séparée,
-   recommandée en production) et sur les domaines propres (`topo-host domain add`) ; `GET /tls/permis?domain=` pour
+   recommandée en production) et sur les domaines propres (`croquis-host domain add`) ; `GET /tls/permis?domain=` pour
    le TLS à la demande de Caddy. Sans S3, binaires et sites en base (`blob_data`).
 6. **Recherche, quotas, administration, exploitation.** *Fait* :
    - résumé de chaque topo, site et secteur en base (`documents.meta` : titre, coordonnées, voies, texte sans
@@ -379,12 +379,12 @@ Chaque étape se termine avec la suite de tests actuelle au vert et `topo` incha
      création d'un espace et de son propriétaire (toujours par invitation, même pour un compte existant), comptes (désactivation : sessions
      fermées) ;
    - `/sante` (base joignable), `/metrics` au format texte de Prometheus (jeton `TOPO_HOST_METRICS_TOKEN`) ;
-   - `topo-host backup <dossier>` : chaque espace en dossier ouvrable par `topo serve` (un espace en échec n'arrête
+   - `croquis-host backup <dossier>` : chaque espace en dossier ouvrable par `croquis serve` (un espace en échec n'arrête
      pas les autres) ; la base entière : `pg_dump`, les binaires : copie du seau S3 ;
    - sans S3, binaires et sites publiés sont rangés en base (`blob_data`).
    Reste : ménage des binaires orphelins (anciennes versions de photos et de sites).
 
-## Essayer topo-host
+## Essayer croquis-host
 
 ```bash
 task host:dev   # conteneurs, schéma, espace « demo », comptes d'essai, puis le service
@@ -397,20 +397,20 @@ décrites dans `CONTRIBUTING.md`. À la main, sans `task` :
 ```bash
 docker run -d --name topo-pg -e POSTGRES_PASSWORD=topo -e POSTGRES_USER=topo -e POSTGRES_DB=topo -p 127.0.0.1:5432:5432 postgres:17-alpine
 export TOPO_HOST_DB=postgres://topo:topo@127.0.0.1:5432/topo
-go run ./cmd/topo-host migrate-db
-go run ./cmd/topo-host import vigie examples/demo
-go run ./cmd/topo-host user add moi@exemple.org "Moi" --admin   # lien pour choisir le mot de passe
-go run ./cmd/topo-host member add vigie moi@exemple.org owner
-go run ./cmd/topo-host serve
+go run ./cmd/croquis-host migrate-db
+go run ./cmd/croquis-host import vigie examples/demo
+go run ./cmd/croquis-host user add moi@exemple.org "Moi" --admin   # lien pour choisir le mot de passe
+go run ./cmd/croquis-host member add vigie moi@exemple.org owner
+go run ./cmd/croquis-host serve
 ```
 
 Avec ces commandes, l'espace s'ouvre sur `http://vigie.topos.localhost:8080`, son aperçu sur `http://vigie--pages.topos.localhost:8080`
 (les navigateurs résolvent `*.localhost`). En production : `TOPO_HOST_URL=https://topos.example`, un DNS joker
-`*.topos.example`, et Caddy devant `topo-host serve` (TLS, certificat joker). `export` écrit un espace dans un dossier
-que `topo serve` ouvre tel quel.
+`*.topos.example`, et Caddy devant `croquis-host serve` (TLS, certificat joker). `export` écrit un espace dans un dossier
+que `croquis serve` ouvre tel quel.
 
 Production : exemple complet dans [deploy/production/](../deploy/production/README.md) (images
-`ghcr.io/puppetmaster/topo-host`, Caddy, PostgreSQL, SeaweedFS, worker), avec ce Caddyfile :
+`ghcr.io/puppetmaster/croquis-host`, Caddy, PostgreSQL, SeaweedFS, worker), avec ce Caddyfile :
 
 ```caddyfile
 {

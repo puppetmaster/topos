@@ -14,7 +14,7 @@ import android.os.Build;
 import android.os.IBinder;
 
 /**
- * Service au premier plan tant que l'éditeur tourne (notification « Topo est ouvert ») : sans lui, Android ferme
+ * Service au premier plan tant que l'éditeur tourne (notification « Croquis est ouvert ») : sans lui, Android ferme
  * l'application dès qu'elle passe en arrière-plan sur un appareil à court de mémoire (navigateur ouvert pour se
  * connecter à GitHub ou Codeberg, photo prise avec l'appareil photo), ou arrête l'éditeur qu'elle a lancé
  * (processus enfant). Il tient aussi à jour les serveurs DNS donnés à l'éditeur (TOPO_DNS_FILE).
@@ -39,7 +39,7 @@ public class TopoService extends Service {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle("Topo est ouvert")
+                .setContentTitle("Croquis est ouvert")
                 .setContentText("L'éditeur tourne : vos modifications sont enregistrées au fil de l'eau.")
                 .setContentIntent(open)
                 .setOngoing(true)

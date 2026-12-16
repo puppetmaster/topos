@@ -17,7 +17,7 @@ import (
 	"github.com/puppetmaster/topos/internal/safefs"
 )
 
-// Conversion de topos autonomes en bibliothèque (`topo migrate --library`).
+// Conversion de topos autonomes en bibliothèque (`croquis migrate --library`).
 //
 // Par COPIE : les sources ne sont jamais modifiées ni supprimées. Chaque site d'un
 // topo source devient un site de la bibliothèque, chaque topo un topo qui liste ses
@@ -240,7 +240,7 @@ func PlanConvert(target string, sources []string, opt ConvertOptions) (_ *Conver
 		}
 		for _, is := range t.Check() {
 			if !is.Warning {
-				return nil, fmt.Errorf("%s est invalide, corrigez-le avant de le convertir (topo check) : %s", s, is)
+				return nil, fmt.Errorf("%s est invalide, corrigez-le avant de le convertir (croquis check) : %s", s, is)
 			}
 		}
 		if err := checkThemeInside(ct.dir, t.Theme); err != nil {

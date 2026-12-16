@@ -3,7 +3,7 @@
 #   scripts/package-arch.sh <version> <dossier-de-sortie> [options de makepkg, ex. --syncdeps]
 # Sources : fichiers suivis par git et nouveaux fichiers non ignorés, archivés comme le ferait
 # GitHub (dossier topos-<version sans v>) ; PKGBUILD renseigné (pkgver, _tag, somme SHA-256).
-# Résultat : <sortie>/topos-<pkgver>-1-x86_64.pkg.tar.zst et le PKGBUILD renseigné.
+# Résultat : <sortie>/croquis-<pkgver>-1-x86_64.pkg.tar.zst et le PKGBUILD renseigné.
 set -euo pipefail
 
 version=${1:?usage : package-arch.sh <version> <sortie> [options de makepkg]}
@@ -19,7 +19,7 @@ out=$(cd "$out" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-tarball=$work/topos-$pkgver.tar.gz
+tarball=$work/croquis-$pkgver.tar.gz # nom de la source du PKGBUILD
 # (un fichier suivi mais supprimé, pas encore commité, est laissé de côté)
 (cd "$root" && git ls-files -z --cached --others --exclude-standard --deduplicate |
   while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done |
@@ -30,4 +30,4 @@ sed -e "s/^pkgver=.*/pkgver=$pkgver/" -e "s/^_tag=.*/_tag=$version/" \
 
 (cd "$work" && PKGDEST="$out" SRCDEST="$work" BUILDDIR="$work/build" makepkg --force --noconfirm --cleanbuild "$@")
 cp "$work/PKGBUILD" "$out/PKGBUILD"
-ls "$out"/topos-"$pkgver"-*.pkg.tar.zst
+ls "$out"/croquis-"$pkgver"-*.pkg.tar.zst

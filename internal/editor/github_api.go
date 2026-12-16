@@ -16,7 +16,7 @@ import (
 	"github.com/puppetmaster/topos/internal/model"
 )
 
-// Compte GitHub de l'éditeur (application de bureau, topo serve) : connexion par code,
+// Compte GitHub de l'éditeur (application de bureau, croquis serve) : connexion par code,
 // sans clé SSH ni jeton à copier. L'utilisateur reçoit un code de 8 caractères, le saisit
 // sur github.com/login/device et valide ; l'éditeur attend la validation en arrière-plan
 // puis range le compte sur la machine (internal/github, Store). Le jeton n'est jamais
@@ -130,6 +130,10 @@ type ghState struct {
 	mu    sync.Mutex
 	login *ghLogin
 	data  *dataJob   // envoi des données (github_data.go)
+	pull  pullState  // récupération automatique (autopull.go)
+	// smu : une opération sur le dépôt distant à la fois (envoi, résolution de conflit,
+	// récupération automatique, qui passe son tour s'il est pris)
+	smu sync.Mutex
 	oauth *ghOAuth   // connexion OAuth en cours (oauth_api.go)
 	rmu   sync.Mutex // un renouvellement de jeton OAuth à la fois
 }
@@ -335,7 +339,7 @@ func (s *scope) handlePublishGitHub(w http.ResponseWriter, r *http.Request) {
 	if t.Title != "" {
 		desc += " « " + t.Title + " »"
 	}
-	repo, _, err := s.ensureRepo(ctx, acct, req.Repo, desc+" (publié par topo)", false)
+	repo, _, err := s.ensureRepo(ctx, acct, req.Repo, desc+" (publié par croquis)", false)
 	switch {
 	case err != nil:
 		apiError(w, 400, "%v", err)

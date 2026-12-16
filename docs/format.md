@@ -4,7 +4,7 @@ Référence du modèle de données : chaque fichier, chaque clé, son type, sa v
 guides expliquent l'usage : [l'éditeur](guide/editeur.md), et [le PDF et la page web](guide/contenu.md) pour ce que
 font les réglages, avec des exemples commentés. Ce document dit ce qu'un fichier peut contenir.
 
-**Format actuel : 1.** `topo version` affiche la version de topo et celle du format qu'il lit.
+**Format actuel : 1.** `croquis version` affiche la version de topo et celle du format qu'il lit.
 
 ## Principes
 
@@ -34,15 +34,15 @@ title: Bouilland
   est au format 2, plus récent que celui que lit cette version de topo (format 1) : mettez topo à jour ». Sans ce
   contrôle, l'ancienne version buterait sur la première clé nouvelle avec une erreur obscure.
 - Une valeur qui n'est pas un entier de 1 ou plus est une erreur.
-- Les fichiers racine que topo crée portent `format: 1`, et ne passent à un format plus récent que lorsqu'ils en
-  utilisent une nouveauté : `topo init`, `topo new-topo`, `topo init --library`, nouveau
-  topo ou nouvelle bibliothèque dans l'éditeur, bibliothèque créée par `topo migrate --library`.
+- Les fichiers racine que croquis crée portent `format: 1`, et ne passent à un format plus récent que lorsqu'ils en
+  utilisent une nouveauté : `croquis init`, `croquis new-topo`, `croquis init --library`, nouveau
+  topo ou nouvelle bibliothèque dans l'éditeur, bibliothèque créée par `croquis migrate --library`.
 - Les **anciens formats restent lus**. Les anciennes écritures encore acceptées sont listées dans
-  [Écritures anciennes](#écritures-anciennes), et `topo check` les signale.
+  [Écritures anciennes](#écritures-anciennes), et `croquis check` les signale.
 
 ### Quand le format change
 
-Le numéro augmente à toute modification qu'une version antérieure de topo ne saurait pas lire : clé nouvelle, valeur
+Le numéro augmente à toute modification qu'une version antérieure de croquis ne saurait pas lire : clé nouvelle, valeur
 nouvelle, sens changé. Une telle modification doit, dans le même changement :
 
 1. augmenter `model.FormatVersion` (`internal/model/format.go`) ;
@@ -51,7 +51,7 @@ nouvelle, sens changé. Une telle modification doit, dans le même changement :
 3. ajouter une entrée à l'[historique](#historique-du-format) ci-dessous, et une ligne au CHANGELOG ;
 4. garder la lecture des fichiers des versions précédentes (sans `format:` compris).
 
-Corriger un défaut de lecture, ou ajouter un contrôle à `topo check`, ne change pas le format.
+Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne change pas le format.
 
 ### Historique du format
 
@@ -74,7 +74,7 @@ mon-topo/
   sites/<site>/sectors/<nn-xxx>.yaml  un secteur par fichier
   sites/<site>/pages/<nom>.md       pages libres du site
   sites/<site>/images/              photos du site
-  build/                            sorties de topo build (pdf/, site/, pdf-sites/) : jamais lues
+  build/                            sorties de croquis build (pdf/, site/, pdf-sites/) : jamais lues
   .corbeille/                       fichiers supprimés depuis l'éditeur : jamais lus
 ```
 
@@ -104,7 +104,7 @@ Les premiers topos n'avaient pas de niveau « site » : `sectors/` à la racine,
 `sectors` dans `topo.yaml`. Ce format est toujours lu, comme un topo à un seul site implicite : son nom est le titre du
 topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `warning`, ni `draft`, ni `pages`.
 
-- `topo migrate <dir>` le convertit au format à sites.
+- `croquis migrate <dir>` le convertit au format à sites.
 - Mélanger les deux formats (`sites/` et `sectors/` à la racine, chacun non vide) est refusé.
 
 ## `library.yaml`
@@ -285,7 +285,7 @@ Image de calque (tracés d'un autre ouvreur…) superposée à la photo dans l'�
 | `description` | Markdown en ligne | Court commentaire. |
 
 La longueur *i* va du relais *i−1* (ou du pied) au relais *i* du tracé ; le dernier relais est le sommet. Le lien est
-implicite, par l'ordre. `topo check` avertit quand le nombre de longueurs diffère du nombre de relais.
+implicite, par l'ordre. `croquis check` avertit quand le nombre de longueurs diffère du nombre de relais.
 
 ### Tracé
 
@@ -312,7 +312,7 @@ line:
 | `name_side` | `left` \| `right` \| `on` | `left` | Nom à gauche du trait, à droite, ou dessus. |
 | `name_size` | nombre de 0,3 à 3 | 1 | Taille du nom de cette voie. |
 
-`topo check` refuse un indice hors des points ou en double, et un type inconnu.
+`croquis check` refuse un indice hors des points ou en double, et un type inconnu.
 
 #### Types de relais
 
@@ -441,11 +441,11 @@ Une valeur hors bornes est refusée au chargement du thème.
 
 ## Écritures anciennes
 
-Encore lues, signalées par `topo check` et réécrites par l'éditeur au premier enregistrement :
+Encore lues, signalées par `croquis check` et réécrites par l'éditeur au premier enregistrement :
 
 | Écriture | Où | Équivalent actuel |
 |---|---|---|
-| `sectors/` à la racine, `location`, `parking`, `foot` et `sectors` dans `topo.yaml` | topo | format à sites (`topo migrate`) |
+| `sectors/` à la racine, `location`, `parking`, `foot` et `sectors` dans `topo.yaml` | topo | format à sites (`croquis migrate`) |
 | `size: l\|m\|s` (40, 32, 24 %) et `scale` | illustration | `width` (`size` × `scale`) |
 | `place: list`, `after` ou `photo` | illustration | `place: auto` |
 | `place: full` | illustration | `place: page`, `width: 100` |
@@ -453,7 +453,7 @@ Encore lues, signalées par `topo check` et réécrites par l'éditeur au premie
 
 ## Fichiers qui ne sont pas des données du topo
 
-- `build/` : sorties de `topo build`, régénérables, jamais lues.
+- `build/` : sorties de `croquis build`, régénérables, jamais lues.
 - `.corbeille/` : fichiers supprimés depuis l'éditeur, gardés pour être récupérés, jamais lus.
 - `*.bak` : copies de sécurité de l'éditeur.
 - Le compte d'hébergement connecté (GitHub, Codeberg…) est rangé dans le dossier de configuration de l'utilisateur

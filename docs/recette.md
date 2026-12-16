@@ -11,11 +11,11 @@ Notez pour chaque point : OK, ou ce qui coince avec le message exact affiché.
 - **Comptes** : un compte GitHub et un compte Codeberg de test (pas ceux d'un vrai topo).
 - **Binaire** à jour :
   ```sh
-  go build -o /tmp/topo ./cmd/topo
+  go build -o /tmp/topo ./cmd/croquis
   ```
 - **Éditeur isolé** (compte rangé à part, pas dans votre configuration) :
   ```sh
-  XDG_CONFIG_HOME=/tmp/topo-recette /tmp/topo serve <copie d'un topo> --addr 127.0.0.1:8099
+  XDG_CONFIG_HOME=/tmp/topo-recette /tmp/croquis serve <copie d'un topo> --addr 127.0.0.1:8099
   ```
   Utilisez une copie d'un topo qui a un parking ou un pied de falaise (section Accès du site).
 - **Application de bureau** (votre vrai compte, `~/.config/topo/`) :
@@ -28,7 +28,7 @@ Notez pour chaque point : OK, ou ce qui coince avec le message exact affiché.
 ## 1. Publier sur Codeberg
 
 1. Publier › « Codeberg, Forgejo ou Gitea » : l'adresse est préremplie (`codeberg.org`) ; « Continuer ».
-2. Collez le jeton **incomplet**, « Connecter », puis « Publier » : « Le jeton donné à topo n'a pas tous les droits
+2. Collez le jeton **incomplet**, « Connecter », puis « Publier » : « Le jeton donné à croquis n'a pas tous les droits
    nécessaires », avec le droit manquant (`write:user`) et le bouton « Créer un nouveau jeton ». Aucun dépôt créé.
 3. « Créer un nouveau jeton », collez le jeton **complet**, « Publier » : étapes jusqu'à « Envoi du site à Codeberg
    Pages », puis « C'est en ligne ! ». Deux dépôts créés : `<titre>-donnees` (privé), `<titre>` (public, branche
@@ -57,9 +57,9 @@ Notez pour chaque point : OK, ou ce qui coince avec le message exact affiché.
 
 Avec un compte connecté dans `~/.config/topo/` :
 
-1. `/tmp/topo clone <compte>/<titre>-donnees /tmp/essai-clone` : « copié dans … ». Le dossier contient le topo ;
+1. `/tmp/croquis clone <compte>/<titre>-donnees /tmp/essai-clone` : « copié dans … ». Le dossier contient le topo ;
    `git -C /tmp/essai-clone remote -v` montre l'adresse du dépôt, **sans jeton** ; `.git/config` n'en contient pas.
-2. `/tmp/topo serve /tmp/essai-clone`, Publier : « Tout est publié et sauvegardé », mêmes dépôts que l'original.
+2. `/tmp/croquis serve /tmp/essai-clone`, Publier : « Tout est publié et sauvegardé », mêmes dépôts que l'original.
 3. Même commande une deuxième fois : refus, le dossier n'est pas vide.
 4. Un dépôt qui n'est pas un topo (le dépôt du site, par exemple) : « n'est pas un dépôt de données de topo », aucun
    dossier laissé.
@@ -83,24 +83,24 @@ Avec un compte connecté dans `~/.config/topo/` :
 
 ## 4. Naviguer entre les topos (menu « Mes topos »)
 
-### `topo serve`
+### `croquis serve`
 
-1. Lancez `topo serve` sur un dossier : le menu « Mes topos » (à gauche de l'en-tête) porte son nom.
+1. Lancez `croquis serve` sur un dossier : le menu « Mes topos » (à gauche de l'en-tête) porte son nom.
 2. « Ouvrir un dossier… », chemin d'un autre topo : l'éditeur passe à ce dossier sans rechargement manuel, même
    adresse ; le premier reste dans la liste. Revenez-y d'un clic.
 3. « Ouvrir depuis GitHub ou Codeberg… » : liste des dépôts du compte connecté (ou adresse), dossier où ranger la
    copie ; la copie s'ouvre.
 4. « Nouveau topo… », titre « Essai » (dossier proposé d'après le titre) : le topo s'ouvre, sans erreur (un site,
-   un secteur vide) ; `topo check` sur son dossier ne signale rien.
+   un secteur vide) ; `croquis check` sur son dossier ne signale rien.
 5. « Nouvelle bibliothèque… », un dossier vide : elle s'ouvre ; son menu propose alors « Nouveau topo dans … » (le
    formulaire de l'onglet Topos), et le topo créé s'ouvre.
-6. `topo serve <dossier> --addr 0.0.0.0:8080` (avec le jeton) : le menu ne propose que les dossiers récents ; un
+6. `croquis serve <dossier> --addr 0.0.0.0:8080` (avec le jeton) : le menu ne propose que les dossiers récents ; un
    chemin tapé est refusé.
 7. Un dossier récent supprimé du disque : grisé, « introuvable » ; « Retirer les dossiers introuvables ».
 
 ### Application de bureau
 
-1. Le menu « Mes topos » liste les mêmes dossiers récents que `topo serve`.
+1. Le menu « Mes topos » liste les mêmes dossiers récents que `croquis serve`.
 2. « Ouvrir un dossier… » ouvre le dialogue du système ; la fenêtre passe à l'autre dossier.
 3. « Ouvrir depuis GitHub ou Codeberg… » : choix du dépôt, puis dialogue du dossier parent.
 
@@ -116,9 +116,9 @@ Avec un compte connecté dans `~/.config/topo/` :
 
 ## 5. Accueil, premiers pas, connexion et conflits
 
-1. `topo serve` lancé dans un dossier vide : l'accueil (Nouveau topo, Ouvrir depuis GitHub ou Codeberg, Ouvrir un
+1. `croquis serve` lancé dans un dossier vide : l'accueil (Nouveau topo, Ouvrir depuis GitHub ou Codeberg, Ouvrir un
    dossier, Nouvelle bibliothèque, dossiers récents). « Nouveau topo », titre « Essai » : le topo s'ouvre ;
-   « Mes topos › Accueil » y ramène. `topo serve --addr 0.0.0.0:8080` sans dossier : refus clair.
+   « Mes topos › Accueil » y ramène. `croquis serve --addr 0.0.0.0:8080` sans dossier : refus clair.
 2. Le topo neuf montre « Premiers pas » 0 sur 5 ; ajouter une photo, tracer une voie, renseigner le parking, changer
    les auteurs : chaque ligne se coche ; « Masquer » la retire pour ce topo.
 3. Un secteur qui cite une photo absente : bandeau « Une image est introuvable dans le secteur … » et bouton « Ouvrir
@@ -132,15 +132,15 @@ Avec un compte connecté dans `~/.config/topo/` :
 6. Pendant « Mise en ligne », le lien « le voir ↗ » ouvre le site.
 7. Dossier des topos : l'accueil affiche « Vos topos sont rangés dans ~/Topos » ; « Nouveau topo » ne demande qu'un
    titre et crée `~/Topos/<titre>` ; « Changer… » vers un autre dossier, puis vers un topo (refusé).
-8. Téléphone : `topo serve <topo> --addr <ip>:<port>`, lien avec jeton ouvert depuis une messagerie : l'éditeur
+8. Téléphone : `croquis serve <topo> --addr <ip>:<port>`, lien avec jeton ouvert depuis une messagerie : l'éditeur
    s'ouvre (pas de « jeton manquant ») ; « Nouveau topo » crée dans le dossier des topos ; un chemin hors de ce
    dossier est refusé.
 
 ## 6. Version du format des fichiers
 
-1. `/tmp/topo version` : « (format des fichiers : 1) ».
-2. `/tmp/topo init /tmp/nouveau` : `topo.yaml` commence par `format: 1`.
-3. Dans une copie d'un topo, `format: 99` en tête de `topo.yaml`, puis `topo check` : « au format 99, plus récent que
+1. `/tmp/croquis version` : « (format des fichiers : 1) ».
+2. `/tmp/croquis init /tmp/nouveau` : `topo.yaml` commence par `format: 1`.
+3. Dans une copie d'un topo, `format: 99` en tête de `topo.yaml`, puis `croquis check` : « au format 99, plus récent que
    celui que lit cette version de topo (format 1) : mettez topo à jour ». Même chose dans l'éditeur.
 4. `format: 0` ou `format: deux` : erreur « format … invalide ».
 
@@ -171,10 +171,10 @@ par-dessus l'ancien). Un compte de test GitHub ou Codeberg.
 2. **Mes topos** : le menu liste les topos du dossier ; « Nouveau topo… » (un titre) crée et ouvre le topo, sans
    relancer l'application ; revenir au premier par le menu. Aucune page « jeton d'accès manquant ».
 3. **Ouvrir depuis GitHub ou Codeberg** : l'assistant connecte le compte (la page de connexion s'ouvre dans le
-   navigateur ; revenir à Topo), liste vos topos ; « Copier et ouvrir » un topo privé : il s'ouvre, rangé dans le
+   navigateur ; revenir à Croquis), liste vos topos ; « Copier et ouvrir » un topo privé : il s'ouvre, rangé dans le
    dossier des topos. Puis un topo **public** d'un autre compte par son adresse `https://…`.
 4. **Publier** depuis la tablette, en Wi-Fi puis en 4G (le réseau change pendant que l'application tourne) : jusqu'à
-   « C'est en ligne ! ». Codeberg : « Se connecter » ouvre le navigateur ; après « Autoriser », revenir à Topo :
+   « C'est en ligne ! ». Codeberg : « Se connecter » ouvre le navigateur ; après « Autoriser », revenir à Croquis :
    le compte apparaît tout seul.
 5. **Historique** : modifier un secteur, ouvrir l'historique, une version apparaît ; revenir à une version.
 6. **Travail à plusieurs** : modifier le même secteur sur l'ordinateur, publier ; sur la tablette, publier : la fusion

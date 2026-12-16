@@ -31,13 +31,13 @@ sur la branche `gh-pages` d'un dépôt **public**. Il y a donc trois dépôts, p
 
 | Dépôt | Visibilité | Contenu |
 |---|---|---|
-| `moi/topos` | public ou privé | le code de topo |
+| `moi/topos` | public ou privé | le code de croquis |
 | `moi/topos-donnees` | privé | les données (`topo.yaml`, `sites/`…) ; **le workflow y est installé** |
 | `moi/topos-site` | public | seulement le site généré, branche `gh-pages` |
 
 Le modèle de workflow est [`docs/ci/publication.yml`](../ci/publication.yml). Il extrait les données puis le code,
 installe Go et Typst (version et empreinte vérifiées, voir [`scripts/typst-release.env`](../../scripts/typst-release.env)),
-lance `topo check` puis `topo build --site-pdf`, et publie par le même script que `task publish:pages`. Les actions
+lance `croquis check` puis `croquis build --site-pdf`, et publie par le même script que `task publish:pages`. Les actions
 sont épinglées, les droits du workflow réduits au minimum, et un nouvel envoi annule une publication en cours.
 
 ### Quel jeton ?
@@ -78,7 +78,7 @@ Prenez le **jeton fine-grained**, limité aux deux dépôts et avec une date d'e
 6. **Vérifier** : l'exécution est verte, le site est en ligne (comptez une à deux minutes), le bouton « Télécharger le
    PDF » fonctionne.
 
-**Quand le code de topo change**, le workflow ne se relance pas seul : lancez-le à la main (étape 5), ou déclenchez-le
+**Quand le code de croquis change**, le workflow ne se relance pas seul : lancez-le à la main (étape 5), ou déclenchez-le
 depuis le dépôt du code par `repository_dispatch` (type `topos-updated`).
 
 **Renouveler le jeton** avant son expiration : regénérez-le avec les mêmes droits et remplacez le secret. En cas de
@@ -91,8 +91,8 @@ Ouvrez l'exécution dans l'onglet *Actions* du dépôt des données et regardez 
 - *Vérifier la présence du secret* ou *Extraire le code* (« repository not found », 403, 404) : secret absent, jeton
   expiré, ou jeton sans accès au dépôt du code ;
 - *Installer Typst* : réseau, ou empreinte incorrecte ;
-- *Vérifier les données* : `topo check` signale l'erreur, la même qu'en local ;
-- *Générer le site et le PDF* : lancez `topo build <données> --site-pdf` en local pour voir ;
+- *Vérifier les données* : `croquis check` signale l'erreur, la même qu'en local ;
+- *Générer le site et le PDF* : lancez `croquis build <données> --site-pdf` en local pour voir ;
 - *Publier* : branche `gh-pages` protégée, fichier de plus de 100 Mo, ou jeton sans écriture sur le dépôt du site ;
 - rien de neuf en ligne alors que tout est vert : attendez le déploiement de GitHub Pages, puis videz le cache du
   navigateur.

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"os/exec"
@@ -18,7 +18,7 @@ var allowedModules = []string{
 	"gopkg.in/yaml.v3",
 }
 
-// paquets internes réservés au service hébergé (cmd/topo-host)
+// paquets internes réservés au service hébergé (cmd/croquis-host)
 var hostedOnly = []string{
 	"internal/store/pgstore", "internal/store/blob", "internal/auth", "internal/hosting", "internal/jobs",
 }

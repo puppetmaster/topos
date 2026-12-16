@@ -165,7 +165,7 @@ function topoOpenRepo(o) {
     }
     const tok = orpEl('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Jeton', onkeydown: ev => { if (ev.key === 'Enter') tokenLogin(tok.value); } });
     return [
-      orpEl('p', null, '1. Sur ', orpEl('strong', null, p.name), ', créez un jeton d\'accès pour topo :'),
+      orpEl('p', null, '1. Sur ', orpEl('strong', null, p.name), ', créez un jeton d\'accès pour croquis :'),
       orpEl('p', { class: 'orp-acts' }, btn('Ouvrir la page des jetons', () => window.open(p.token_url, '_blank', 'noopener'))),
       note(p.token_help),
       orpEl('p', null, '2. Collez le jeton ici :'), tok,

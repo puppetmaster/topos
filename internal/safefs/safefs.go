@@ -506,7 +506,7 @@ func hasMarker(dir string) bool {
 	return isRegular(MarkerPath(dir)) || isRegular(filepath.Join(dir, Marker))
 }
 
-const markerText = "dossier géré par topo : son contenu est recréé à chaque génération\n"
+const markerText = "dossier géré par croquis : son contenu est recréé à chaque génération\n"
 
 func writeMarker(dir string) error {
 	parent := filepath.Dir(filepath.Clean(dir))

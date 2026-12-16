@@ -13,6 +13,32 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Hébergement : les fichiers publiés sont diffusés sans être entièrement chargés en mémoire, les membres sont vérifiés avant d'initialiser un espace, les écritures concurrentes respectent le quota et les binaires rejetés ne laissent plus de stockage orphelin.
 - Images : le cache reprend toujours l'empreinte réelle du fichier source, même si une image remplacée conserve sa taille et ses dates.
 
+### Ajouté
+- **Travail à plusieurs** : quand un dépôt des données est relié (« Publier »), l'éditeur récupère tout seul, toutes
+  les deux minutes tant qu'il est ouvert, les versions envoyées par les autres, les fusionne et met les pages ouvertes à
+  jour, avec un message. Rien n'est envoyé ; la fusion attend qu'aucune modification ne soit en cours, et un conflit ne
+  change rien : le bouton « Publier » porte un « ! » et propose de choisir quoi garder.
+
+### Modifié
+- **Nouveau logo** : une falaise, une voie et son relais, pour l'application de bureau, Android, l'en-tête de l'éditeur
+  et l'icône de l'onglet. L'en-tête et le titre des onglets disent désormais « Croquis ».
+
+## [0.12.0] - 2026-12-16
+
+### Modifié
+- **topo s'appelle désormais croquis.** La commande devient `croquis` (`croquis build`, `croquis serve`…),
+  l'application de bureau `croquis-desktop` (fenêtre « Croquis », `Croquis.app`, `Croquis.exe`), le service hébergé
+  `croquis-host`, l'application Android « Croquis » ; archives `croquis_<version>_…`, paquets et APK `croquis-…`,
+  images `ghcr.io/puppetmaster/croquis` et `croquis-host`. Rien ne change pour les topos eux-mêmes : un **topo** reste le
+  document, avec son `topo.yaml`. L'ancien nom marche encore : `topo` dans le paquet Arch et l'image Docker, `./cmd/topo`
+  pour les workflows de publication déjà installés, et l'application Android se met à jour par-dessus l'ancienne.
+- Arch Linux : le paquet `croquis` remplace `topos` dans le dépôt pacman `[topos]` (inchangé) ; `pacman -Syu` propose
+  le remplacement.
+
+### Corrigé
+- Application de bureau et accueil de `croquis serve` : la **connexion à GitHub** depuis « Ouvrir depuis GitHub ou
+  Codeberg » arrêtait l'application au moment où le compte était connecté (il fallait la relancer, connectée).
+
 ## [0.11.0] - 2026-12-16
 
 ### Ajouté
@@ -558,7 +584,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.11.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/puppetmaster/topos/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/puppetmaster/topos/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/puppetmaster/topos/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/puppetmaster/topos/compare/v0.9.0...v0.9.1

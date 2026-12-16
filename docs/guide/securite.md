@@ -1,6 +1,6 @@
 # Sécurité
 
-topo est pensé pour une personne qui travaille sur sa propre machine. Deux principes guident tout le reste :
+croquis est pensé pour une personne qui travaille sur sa propre machine. Deux principes guident tout le reste :
 
 - **ce que l'on reçoit d'autrui n'est pas de confiance** : un topo ou un thème copié d'Internet ne doit pouvoir ni
   lire ni écrire hors de son dossier, ni exécuter quoi que ce soit chez vous ;
@@ -12,7 +12,7 @@ Pour signaler une faille, voir [SECURITY.md](../../SECURITY.md).
 
 ### L'éditeur sur votre machine
 
-`topo serve` écoute sur `127.0.0.1` par défaut : seul votre ordinateur peut l'atteindre. Aucun mot de passe n'est
+`croquis serve` écoute sur `127.0.0.1` par défaut : seul votre ordinateur peut l'atteindre. Aucun mot de passe n'est
 demandé, pour que l'adresse `http://localhost:8080` tapée à la main ou un favori continuent de marcher. Mais **tout
 utilisateur de la même machine** pourrait l'atteindre : sur un ordinateur partagé, préférez l'application de bureau,
 ou un conteneur.
@@ -22,7 +22,7 @@ la machine ne peut écrire par elle.
 
 ### L'éditeur sur le réseau
 
-Pour travailler depuis un téléphone ou une tablette : `topo serve mon-topo --addr 192.168.1.10:8080`. topo exige alors
+Pour travailler depuis un téléphone ou une tablette : `croquis serve mon-topo --addr 192.168.1.10:8080`. croquis exige alors
 un **jeton d'accès**, affiché au démarrage dans l'adresse à ouvrir (`?token=…`) ; il est gardé en cookie à la première
 visite. Sur le réseau :
 
@@ -47,11 +47,11 @@ envoyé au navigateur ni écrit dans un dépôt. Voir [Publier › Comment ça m
 
 - Tous les chemins d'un topo (introduction, couverture, panorama, secteurs, photos, illustrations, références)
   doivent rester dans son dossier ; dans une bibliothèque, ceux d'un site dans le dossier de ce site, ceux d'un topo
-  dans celui du topo. Sinon `topo check`, `build` et `serve` s'arrêtent avec un message.
+  dans celui du topo. Sinon `croquis check`, `build` et `serve` s'arrêtent avec un message.
 - Aucune écriture ne suit un lien symbolique ; un dossier `build/` (ou `-o`) qui en serait un est refusé.
 - Les noms réservés de Windows (`CON`, `NUL`, `COM1`…) et les noms finissant par un point ou une espace sont refusés,
   sur toutes les plateformes. Les identifiants de photo suivent `^[a-z0-9][a-z0-9_-]{0,63}$`.
-- `topo build -o <dossier>` ne supprime que ce que topo a créé : `site/` et `pdf/` sont marqués par un fichier voisin
+- `croquis build -o <dossier>` ne supprime que ce que topo a créé : `site/` et `pdf/` sont marqués par un fichier voisin
   (`.site.topo-output`, `.pdf.topo-output`). Un dossier existant, non vide et sans ce marqueur est refusé.
 - Images limitées à 80 mégapixels, 20 000 px de côté et 512 Mo une fois décodées (un PNG 16 bits compte 8 octets par
   pixel : enregistrez-le en 8 bits).
@@ -77,7 +77,7 @@ envoyé au navigateur ni écrit dans un dépôt. Voir [Publier › Comment ça m
   par une navigation du même site, pour que le cookie suive.
 - La page web de l'aperçu est servie sur un autre port, donc une autre origine : son JavaScript ne peut pas appeler
   l'API d'écriture.
-- L'accueil (`topo serve` sans dossier) n'est servi que sur cette machine et vérifie lui aussi l'en-tête `Host`.
+- L'accueil (`croquis serve` sans dossier) n'est servi que sur cette machine et vérifie lui aussi l'en-tête `Host`.
 - Le retour de Codeberg après « Autoriser » (`/oauth/callback`) est la seule adresse servie sans jeton : il n'est
   accepté qu'avec le paramètre `state` tiré au départ, une seule fois, pendant 10 minutes.
 - Aperçu PDF et PDF complet : mêmes contrôles que les écritures, brouillon limité à 2 Mio, 40 demandes par
@@ -91,7 +91,7 @@ envoyé au navigateur ni écrit dans un dépôt. Voir [Publier › Comment ça m
 
 ### Service hébergé
 
-Le service hébergé (`topo-host`) a son propre modèle : comptes, rôles, espaces. Voir
+Le service hébergé (`croquis-host`) a son propre modèle : comptes, rôles, espaces. Voir
 [docs/hebergement.md](../hebergement.md). Créer un espace depuis un dépôt n'accepte qu'une adresse `https` vers un
 hôte public (ni fichier local, ni réseau interne, ni redirection) ; le jeton éventuel ne sert qu'à la copie.
 
