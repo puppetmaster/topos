@@ -18,7 +18,14 @@
 #let k = k0 * st-scale                          // échelle des tailles de texte et des espacements
 #let mg = style.at("margin", default: 12) * 1mm * k0
 #let mg-bottom = mg + 3mm
-#let cw = pw - 2 * mg                           // largeur utile
+// ---- impression (topo build --print) ----------------------------------------
+// data.print absent : PDF à l'écran. Sinon, part = "interior" (pages intérieures : fond perdu, marge de
+// reliure côté dos, nombre de pages pair, sans couverture) ou "cover" (couverture à plat : 4e, dos, 1re).
+#let print = data.at("print", default: none)
+#let print-part = if print == none { "" } else { print.part }
+#let bleed = if print == none { 0pt } else { print.bleed * 1mm }
+#let bind = if print == none { 0pt } else { print.binding * 1mm }   // marge de reliure ajoutée côté dos
+#let cw = pw - 2 * mg - bind                    // largeur utile
 #let ch = ph - mg - mg-bottom                   // hauteur utile
 #let gut = 8mm * k                              // gouttière entre colonnes
 #let colw = (cw - gut) / 2
@@ -28,10 +35,10 @@
 // est en paysage : la page elle-même change de format (le texte reste droit à l'écran, l'imprimante tourne la
 // feuille) et son contenu continue sur autant de pages portrait qu'il faut (rien n'est jamais coupé).
 #let portrait-kinds = style.at("portrait", default: none)
-#let portrait-kinds = if portrait-kinds == none { () } else { portrait-kinds }
+#let portrait-kinds = if portrait-kinds == none or print != none { () } else { portrait-kinds }   // imprimé : un seul format
 #let want-portrait(kind) = land and kind in portrait-kinds
 // zone utile d'une page portrait
-#let cw-p = short - 2 * mg
+#let cw-p = short - 2 * mg - bind
 #let ch-p = long - mg - mg-bottom
 // contenu sur des pages portrait (en-tête et pied de la page courante)
 #let portrait-pages(body) = page(width: short, height: long, body)
@@ -60,7 +67,8 @@
 // pages du ou des secteurs fournis, sans numérotation).
 #let scope = data.at("scope", default: "")
 #let show-front = scope in ("", "front")
-#let show-sectors = scope not in ("front", "page")
+#let show-sectors = scope not in ("front", "page", "cover")
+#let show-cover = show-front and print == none   // imprimé : la couverture est un fichier à part
 #let show-index = scope == ""
 // Topo à plusieurs sites : data.sites est présent (absent avec un seul site, le
 // document est alors celui d'avant les sites).
@@ -524,70 +532,159 @@
 }
 
 // ---- couverture ----------------------------------------------------------
-#set page(width: pw, height: ph, margin: 0pt, footer: none)
-// Couverture : pleine page (fw × fh) ; page portrait si « cover » est dans pdf.portrait.
-#let cover-p = want-portrait("cover")
-#let fw = if cover-p { short } else { pw }
-#let fh = if cover-p { long } else { ph }
-#let cover-body = if show-front and data.cover != "" {
-  image(data.cover, width: fw, height: fh, fit: "cover")
-  if data.cover_title {
-    let title-stack = stack(dir: ttb, spacing: 4mm,
-      text(font: f-title, weight: "bold", size: 76pt * k, fill: white, stroke: 2.5pt + rgb("#3a2010"), data.title),
-      if data.subtitle != "" { text(font: f-title, size: 18pt * k, fill: white, data.subtitle) },
-      text(size: 12pt * k, fill: white, data.authors.filter(a => a.role == "Auteur").map(a => a.names.join(", ")).join(", ")),
-    )
-    place(left + horizon, dx: 16mm,
-      rotate(-90deg, reflow: true, origin: center + horizon, title-stack))
-    if data.date != "" {
-      place(top + right, dx: 24mm, dy: -24mm, circle(radius: 38mm * k, fill: c-badge))
-      place(top + right, dx: -9mm, dy: 9mm, text(font: f-title, size: 13pt * k, fill: white, data.date))
-    }
-  }
-} else if show-front {
-  // Couverture générée (aucune image de couverture) : fond = panorama ou mosaïque de photos du topo,
-  // sinon aplat de la couleur d'accent ; titre, sous-titre, auteurs et date sur un cartouche lisible.
-  let art = data.at("cover_art", default: ())
-  let tile(a) = image(a.file, width: 100%, height: 100%, fit: "cover")
-  let g = 1.2mm
-  if art.len() == 0 {
-    block(width: fw, height: fh, fill: c-accent)
-  } else if art.len() == 1 {
-    block(width: fw, height: fh, clip: true, tile(art.at(0)))
-  } else if art.len() == 2 {
-    block(width: fw, height: fh, grid(columns: if fw > fh { (1fr, 1fr) } else { (1fr,) }, rows: if fw > fh { (fh,) } else { (fh / 2 - g / 2, fh / 2 - g / 2) },
-      gutter: g, ..art.map(tile)))
-  } else if art.len() == 3 {
-    block(width: fw, height: fh, grid(columns: (1.4fr, 1fr), rows: (fh / 2 - g / 2, fh / 2 - g / 2), gutter: g,
-      grid.cell(rowspan: 2, tile(art.at(0))), tile(art.at(1)), tile(art.at(2))))
-  } else {
-    block(width: fw, height: fh, grid(columns: (1fr, 1fr), rows: (fh / 2 - g / 2, fh / 2 - g / 2), gutter: g, ..art.map(tile)))
-  }
-  if art.len() > 0 { place(top + left, rect(width: fw, height: fh, fill: black.transparentize(62%))) }
-  let by = data.authors.filter(a => a.role == "Auteur").map(a => a.names.join(", ")).join(", ")
-  place(center + horizon, block(width: calc.min(fw * 0.78, 190mm), fill: rgb(data.colors.background),
-    radius: 5mm * k, inset: (x: 14mm * k, y: 12mm * k), {
-      set align(center)
-      line(length: 100%, stroke: 1.2pt + c-accent)
-      v(7mm * k)
-      text(font: f-title, weight: "bold", size: 42pt * k, data.title)
-      if data.subtitle != "" { v(3mm * k); text(font: f-title, size: 17pt * k, fill: c-muted, style: "italic", data.subtitle) }
-      if by != "" { v(7mm * k); text(size: 12pt * k, by) }
-      if data.date != "" { v(6mm * k); box(fill: c-badge, radius: 10mm, inset: (x: 5mm * k, y: 1.8mm * k), text(font: f-title, size: 12pt * k, fill: white, data.date)) }
-      v(7mm * k)
-      line(length: 100%, stroke: 1.2pt + c-accent)
-    }))
+#set page(width: pw, height: ph, margin: 0pt, footer: none, bleed: bleed)
+// Face de couverture fw × fh. ext : débord des fonds de chaque côté (fond perdu de l'imprimé ; le texte
+// reste placé d'après la page coupée).
+#let no-ext = (left: 0pt, right: 0pt, top: 0pt, bottom: 0pt)
+// Un texte de couverture composée (data.cover_design.texts) : position, largeur et taille relatives à la
+// page fw × fh ; x est le bord gauche, le milieu ou le bord droit du bloc selon l'alignement, y son haut.
+#let cover-text(t, fw, fh) = {
+  let w = t.w * fw
+  let ax = if t.align == "left" { 0 } else if t.align == "right" { 1 } else { 0.5 }
+  let al = if t.align == "left" { left } else if t.align == "right" { right } else { center }
+  let sz = t.size / 100 * fh
+  let fnt = if t.font != "" { (t.font, f-title) } else { f-title }
+  // lignes de la hauteur de la police (ascendantes et descendantes), comme le texte de l'éditeur
+  let body(fill, stroke) = block(width: w, align(al, {
+    set par(leading: 0.12em, spacing: 0.12em)
+    set text(font: fnt, size: sz, weight: if t.bold { "bold" } else { "regular" }, style: if t.italic { "italic" } else { "normal" },
+      top-edge: "ascender", bottom-edge: "descender", fill: fill, stroke: stroke, hyphenate: false)
+    t.text
+  }))
+  let x = t.x * fw - ax * w
+  let y = t.y * fh
+  if t.shadow { place(top + left, dx: x + sz * 0.05, dy: y + sz * 0.05, body(black.transparentize(40%), none)) }
+  place(top + left, dx: x, dy: y, body(rgb(t.color), if t.outline != "" { (paint: rgb(t.outline), thickness: sz * 0.045) } else { none }))
 }
-// (sans couverture dans ce périmètre, aucune page : page() en créerait une vide)
-#if cover-p and show-front { page(width: short, height: long, cover-body) } else { cover-body }
+// Couverture composée cv (data.cover_design, ou la couverture d'un site) : image cadrée sur cv.focus, sans
+// rien écrit dessus, sinon aplat ; puis les textes posés dans l'éditeur.
+#let designed-face(fw, fh, cv, ext: no-ext) = block(width: fw, height: fh, {
+  let bw = fw + ext.left + ext.right
+  let bh = fh + ext.top + ext.bottom
+  if cv.image != "" {
+    let iw = cv.w * 1pt
+    let ih = cv.h * 1pt
+    let s = calc.max(bw / iw, bh / ih)
+    let dw = iw * s
+    let dh = ih * s
+    place(top + left, dx: -ext.left, dy: -ext.top, block(width: bw, height: bh, clip: true,
+      place(top + left, dx: -(dw - bw) * cv.focus.at(0), dy: -(dh - bh) * cv.focus.at(1), image(cv.image, width: dw, height: dh))))
+  } else {
+    place(top + left, dx: -ext.left, dy: -ext.top, rect(width: bw, height: bh, fill: if cv.color != "" { rgb(cv.color) } else { c-accent }))
+  }
+  for t in cv.texts { cover-text(t, fw, fh) }
+})
+#let cover-face(fw, fh, ext: no-ext) = block(width: fw, height: fh, {
+  let bw = fw + ext.left + ext.right
+  let bh = fh + ext.top + ext.bottom
+  let bg(body) = place(top + left, dx: -ext.left, dy: -ext.top, block(width: bw, height: bh, clip: true, body))
+  let cv = data.at("cover_design", default: none)
+  if cv != none {
+    designed-face(fw, fh, cv, ext: ext)
+  } else {
+    // Couverture générée (aucune image de couverture) : fond = panorama ou mosaïque de photos du topo,
+    // sinon aplat de la couleur d'accent ; titre, sous-titre, auteurs et date sur un cartouche lisible.
+    let art = data.at("cover_art", default: ())
+    let tile(a) = image(a.file, width: 100%, height: 100%, fit: "cover")
+    let g = 1.2mm
+    let half = bh / 2 - g / 2
+    bg(if art.len() == 0 {
+      block(width: bw, height: bh, fill: c-accent)
+    } else if art.len() == 1 {
+      tile(art.at(0))
+    } else if art.len() == 2 {
+      grid(columns: if fw > fh { (1fr, 1fr) } else { (1fr,) }, rows: if fw > fh { (bh,) } else { (half, half) },
+        gutter: g, ..art.map(tile))
+    } else if art.len() == 3 {
+      grid(columns: (1.4fr, 1fr), rows: (half, half), gutter: g,
+        grid.cell(rowspan: 2, tile(art.at(0))), tile(art.at(1)), tile(art.at(2)))
+    } else {
+      grid(columns: (1fr, 1fr), rows: (half, half), gutter: g, ..art.map(tile))
+    })
+    if art.len() > 0 { bg(rect(width: bw, height: bh, fill: black.transparentize(62%))) }
+    let by = data.authors.filter(a => a.role == "Auteur").map(a => a.names.join(", ")).join(", ")
+    place(center + horizon, block(width: calc.min(fw * 0.78, 190mm), fill: rgb(data.colors.background),
+      radius: 5mm * k, inset: (x: 14mm * k, y: 12mm * k), {
+        set align(center)
+        line(length: 100%, stroke: 1.2pt + c-accent)
+        v(7mm * k)
+        text(font: f-title, weight: "bold", size: 42pt * k, data.title)
+        if data.subtitle != "" { v(3mm * k); text(font: f-title, size: 17pt * k, fill: c-muted, style: "italic", data.subtitle) }
+        if by != "" { v(7mm * k); text(size: 12pt * k, by) }
+        if data.date != "" { v(6mm * k); box(fill: c-badge, radius: 10mm, inset: (x: 5mm * k, y: 1.8mm * k), text(font: f-title, size: 12pt * k, fill: white, data.date)) }
+        v(7mm * k)
+        line(length: 100%, stroke: 1.2pt + c-accent)
+      }))
+  }
+})
+// Couverture : pleine page ; page portrait si « cover » est dans pdf.portrait.
+#let cover-p = want-portrait("cover")
+#if show-cover {
+  if cover-p { page(width: short, height: long, cover-face(short, long)) } else { cover-face(pw, ph) }
+}
+
+// Couverture imprimée à plat (scope « cover ») : 4e de couverture, dos, 1re, côte à côte sur une seule page,
+// fond perdu tout autour. Le dos (print.spine, en mm) dépend du nombre de pages et du papier.
+#let back-face(fw, fh, ext: no-ext) = block(width: fw, height: fh, {
+  place(top + left, dx: -ext.left, dy: -ext.top, rect(width: fw + ext.left + ext.right, height: fh + ext.top + ext.bottom, fill: c-accent))
+  let nroutes = data.sectors.map(s => s.num_routes).sum(default: 0)
+  let counts = (
+    if multi { str(sites.len()) + " " + L.at("sites_word", default: "sites") },
+    str(data.sectors.len()) + " " + L.at("sectors_word", default: "secteurs"),
+    str(nroutes) + " " + L.routes,
+  ).filter(x => x != none).join(" · ")
+  let intro = data.intro.split("\n\n").map(p => p.trim()).find(p => p != "" and not p.starts-with("#") and not p.starts-with("!"))
+  let by = data.authors.filter(a => a.role == "Auteur").map(a => a.names.join(", ")).join(", ")
+  place(center + horizon, block(width: calc.min(fw * 0.74, 160mm), fill: rgb(data.colors.background),
+    radius: 4mm * k, inset: (x: 11mm * k, y: 10mm * k), {
+      set align(center)
+      text(font: f-title, weight: "bold", size: 22pt * k, data.title)
+      if data.subtitle != "" { v(2mm * k); text(font: f-title, size: 12pt * k, fill: c-muted, style: "italic", data.subtitle) }
+      v(4mm * k)
+      line(length: 40%, stroke: 1pt + c-accent)
+      v(4mm * k)
+      text(size: 10pt * k, weight: "bold", counts)
+      if intro != none {
+        v(4mm * k)
+        set align(left)
+        set par(justify: true)
+        text(size: 8.5pt * k, md(intro))
+      }
+      v(5mm * k)
+      set align(center)
+      if by != "" { text(size: 9pt * k, by); linebreak() }
+      text(size: 7.5pt * k, fill: c-muted, (data.date, data.license).filter(x => x != "").join(" · "))
+    }))
+})
+#let spine-face(sw, fh, ext: no-ext) = block(width: sw, height: fh, {
+  place(top + left, dy: -ext.top, rect(width: sw, height: fh + ext.top + ext.bottom, fill: c-accent))
+  // titre lisible de bas en haut (usage français), seulement si le dos le permet
+  if sw >= 6mm {
+    let sz = calc.min(sw * 0.5, 16pt)
+    place(center + horizon, rotate(-90deg, reflow: true,
+      box(width: fh - 30mm, align(center + horizon, text(font: f-title, weight: "bold", size: sz, fill: white,
+        data.title + if data.date != "" { h(sz) + text(weight: "regular", data.date) })))))
+  }
+})
+#if scope == "cover" {
+  let sw = print.spine * 1mm
+  page(width: 2 * pw + sw, height: ph, margin: 0pt, footer: none, bleed: bleed, {
+    place(top + left, back-face(pw, ph, ext: (left: bleed, right: 0pt, top: bleed, bottom: bleed)))
+    place(top + left, dx: pw, spine-face(sw, ph, ext: (left: 0pt, right: 0pt, top: bleed, bottom: bleed)))
+    place(top + left, dx: pw + sw, cover-face(pw, ph, ext: (left: 0pt, right: bleed, top: bleed, bottom: bleed)))
+  })
+}
 
 // ---- pages courantes -------------------------------------------------------
-#set page(margin: (x: mg, top: mg, bottom: mg-bottom), footer-descent: 3mm,
+// imprimé : la marge de reliure côté dos (à gauche des pages impaires), le numéro côté extérieur
+#let outer = if print == none { (..) => right } else { p => if calc.odd(p) { right } else { left } }
+#set page(margin: if print == none { (x: mg, top: mg, bottom: mg-bottom) } else { (inside: mg + bind, outside: mg, top: mg, bottom: mg-bottom) },
+  binding: left, footer-descent: 3mm,
   footer: if scope == "" or scope == "front" {
     if st-footer == "none" { none } else if st-footer == "number" {
-      context align(right, text(size: 8pt * k, fill: c-muted, counter(page).display()))
+      context align(outer(here().page()), text(size: 8pt * k, fill: c-muted, counter(page).display()))
     } else {
-      context align(right, text(size: 8pt * k, fill: c-muted)[#counter(page).display() / #counter(page).final().first()])
+      context align(outer(here().page()), text(size: 8pt * k, fill: c-muted)[#counter(page).display() / #counter(page).final().first()])
     }
   } else {
     align(right, text(size: 8pt * k, fill: c-muted, L.at("preview", default: "aperçu")))
@@ -1608,10 +1705,22 @@
   }
   if pp { portrait-pages(sp-body) } else { sp-body }
 }
+// Couverture d'un site (image ou textes composés) : une page pleine, sans numéro, qui ouvre le site dans le
+// document complet ; au format de la couverture du topo. Imprimé : son fond va jusqu'au bord du fond perdu.
+#let site-cover(st) = {
+  let cv = st.at("cover", default: none)
+  if cv != none {
+    pagebreak(weak: true)
+    let p = want-portrait("cover")
+    let (w, h) = if p { (short, long) } else { (pw, ph) }
+    page(width: w, height: h, margin: 0pt, footer: none, header: none,
+      designed-face(w, h, cv, ext: (left: bleed, right: bleed, top: bleed, bottom: bleed)))
+  }
+}
 #if show-sectors {
   if multi {
     for st in sites {
-      if scope == "" { site-opening(st); site-pages(st.at("pages", default: ())) }
+      if scope == "" { site-cover(st); site-opening(st); site-pages(st.at("pages", default: ())) }
       for sec in site-sectors(st) { sector-pages(sec) }
     }
   } else {
@@ -1646,3 +1755,6 @@
   }
   if want-portrait("index") { portrait-pages(toc-body) } else { toc-body }
 }
+
+// imprimé : nombre de pages pair (une feuille = deux pages), pages blanches ajoutées sans numéro
+#if print-part == "interior" { context if calc.odd(here().page()) { page(footer: none, []) } }

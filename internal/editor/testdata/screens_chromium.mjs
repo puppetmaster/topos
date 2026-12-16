@@ -130,6 +130,27 @@ try {
   await P.press('Escape'); await sleep(200);
   ok('Publier : Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.pub')`));
 
+  // Pour l'imprimerie : la fenêtre des réglages (dos, feuille, PDF/X-4) ; une valeur illisible bloque le bouton
+  await P.ev(`(printDialog(), 0)`); // sans attendre sa promesse (résolue à la fermeture)
+  await P.waitFor(`!!document.querySelector('.modal.dlg[class] [aria-label="Fichiers pour l\\'imprimerie"]')`, 5000);
+  ok('imprimerie : deux champs et la case PDF/X-4', await P.ev(`document.querySelectorAll('.modal.dlg input[type=text]').length === 2 && !!document.querySelector('.modal.dlg .dlgcheck input[type=checkbox]')`));
+  await P.ev(`(()=>{const i=document.querySelector('.modal.dlg input[type=text]'); i.value='abc'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  ok('imprimerie : épaisseur illisible, bouton bloqué', await P.ev(`document.querySelector('.modal.dlg .dlgactions .primary').disabled`));
+  await P.ev(`(()=>{const i=document.querySelector('.modal.dlg input[type=text]'); i.value='8,4'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  ok('imprimerie : « 8,4 » accepté', await P.ev(`!document.querySelector('.modal.dlg .dlgactions .primary').disabled`));
+  await P.press('Escape'); await sleep(200);
+  ok('imprimerie : Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.dlg')`));
+
+  // Couverture composée : la fenêtre montre les textes, « + Texte » en ajoute un, les polices arrivent (thème d'abord)
+  await P.ev(`(coverEditor({ title: 'Couverture', aspect: 210 / 297, design: { texts: [{ text: 'Mon topo', x: 0.5, y: 0.2, size: 8 }] } }), 0)`);
+  await P.waitFor(`!!document.querySelector('.modal.coved .cvpage .cvtext')`, 5000);
+  ok('couverture : le texte est posé', await P.ev(`document.querySelectorAll('.modal.coved .cvtext').length === 1 && document.querySelector('.modal.coved .cvtext').textContent === 'Mon topo'`));
+  await P.ev(`[...document.querySelectorAll('.modal.coved button')].find(b => b.textContent === '+ Texte').click()`);
+  ok('couverture : « + Texte » en ajoute un, sélectionné', await P.ev(`document.querySelectorAll('.modal.coved .cvtext').length === 2 && !!document.querySelector('.modal.coved .cvtext.sel')`));
+  ok('couverture : polices du thème proposées', await P.ev(`[...document.querySelectorAll('#cvfonts option')].some(o => o.value === 'Kalam')`));
+  await P.press('Escape'); await sleep(200);
+  ok('couverture : Échap ferme sans enregistrer', await P.ev(`!document.querySelector('.modal.coved')`));
+
   // assistant : sans compte connecté (configuration du test vide), il mène à une adresse de dépôt ou à « Autre hébergeur… »
   await P.ev(`cloneDialog({}, () => {})`);
   await P.waitFor(`!!document.querySelector('.modal [aria-label="Ouvrir depuis GitHub ou Codeberg"] button')`, 15000);

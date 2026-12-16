@@ -147,6 +147,20 @@ func (t *Topo) check(want issueScope) []Issue {
 	if t.Cover != "" { // sans image : couverture générée, rien à signaler
 		checkImage("topo.yaml", t.CoverAbs)
 	}
+	if err := t.CoverDesign.Validate(); err != nil {
+		errf("topo.yaml", "%v", err)
+	}
+	// couverture composée (format 2) dans un fichier racine encore au format 1 : une version plus ancienne de topo
+	// buterait sur la clé ; topo.yaml d'un topo autonome couvre aussi ses sites
+	usesCover := !t.CoverDesign.Empty()
+	if !t.InLibrary() {
+		for _, st := range t.Sites {
+			usesCover = usesCover || !st.CoverDesign.Empty()
+		}
+	}
+	if usesCover && max(t.Format, 1) < FormatCoverDesign {
+		warnf("topo.yaml", "cover_design demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatCoverDesign)
+	}
 	if t.Banner != "" {
 		checkImage("topo.yaml", t.BannerAbs)
 	}
@@ -216,6 +230,9 @@ func (t *Topo) check(want issueScope) []Issue {
 		}
 		if st.Cover != "" {
 			checkImage(sw, st.CoverAbs)
+		}
+		if err := st.CoverDesign.Validate(); err != nil {
+			errf(sw, "%v", err)
 		}
 		for _, pg := range st.Pages {
 			if _, err := os.Stat(pg.Abs); err != nil {

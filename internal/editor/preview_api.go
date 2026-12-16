@@ -199,7 +199,7 @@ func (s *scope) handlePreview(w http.ResponseWriter, r *http.Request) {
 	if timeout <= 0 {
 		timeout = defaultPreviewTO
 	}
-	rc := &render.Context{
+	rc := &render.Context{NoSystemFonts: s.noSystemFonts(),
 		Topo: t, Theme: th, OutDir: out, Cache: s.cache, TypstTimeout: timeout,
 		Logf: func(string, ...any) {}, PDFScope: req.Scope, PreviewPPI: ppi,
 	}
@@ -311,7 +311,7 @@ func (s *scope) handlePhotoWidths(w http.ResponseWriter, r *http.Request) {
 	if timeout <= 0 {
 		timeout = defaultPreviewTO
 	}
-	rc := &render.Context{Topo: t, Theme: th, OutDir: out, Cache: s.cache, TypstTimeout: timeout,
+	rc := &render.Context{NoSystemFonts: s.noSystemFonts(), Topo: t, Theme: th, OutDir: out, Cache: s.cache, TypstTimeout: timeout,
 		Logf: func(string, ...any) {}, PDFScope: req.Scope, PreviewPPI: minPreviewPPI}
 	widths := map[string]float64{}
 	if err := (pdf.Renderer{PhotoWidths: widths}).Render(r.Context(), rc); err != nil {

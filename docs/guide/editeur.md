@@ -97,7 +97,7 @@ Il est le même sur toutes les pages, toujours dans le même ordre :
 2. l'état d'enregistrement (« Enregistré », « Enregistrement… », ou « Non enregistré : » et la raison), Annuler et
    Rétablir ;
 3. **Historique** ;
-4. **PDF** (l'aperçu PDF à côté de la page, touche `P`) et le menu **Aperçu ▾** : aperçu PDF, page web, PDF complet ;
+4. **PDF** (l'aperçu PDF à côté de la page, touche `P`) et le menu **Aperçu ▾** : aperçu PDF, page web, PDF complet, fichiers pour l'imprimerie ([Faire imprimer le topo](impression.md)) ;
 5. **Publier** (sur les pages d'un topo) ;
 6. **?** : l'aide et les raccourcis.
 
@@ -134,7 +134,7 @@ La page d'un topo a quatre onglets :
   topos qui les utilisent). On les réordonne, on en ajoute (« + Ajouter un site » : un site de la bibliothèque ou un
   nouveau), on en retire (« Retirer du topo » ne supprime jamais le site ; un topo garde au moins un site) ;
 - **Informations** : titre, sous-titre, date, langue, **système de cotation**, papier et orientation du PDF, licence,
-  couverture, panorama, crédits et introduction (Markdown, avec un aperçu à droite). Changer le système de cotation
+  couverture (« Composer… » : image, textes et polices, voir [Couvertures](contenu.md#couvertures)), panorama, crédits et introduction (Markdown, avec un aperçu à droite). Changer le système de cotation
   ne convertit rien : topo compte d'abord les cotations qui deviendraient illisibles et demande confirmation ;
 - **Pages** : l'introduction du topo et les pages libres de ses sites (histoire, conseils…), écrites directement mises
   en forme comme dans un traitement de texte (« Mode avancé » : le Markdown et son aperçu) ;

@@ -51,10 +51,13 @@ type siteJSON struct {
 	// Thumb : vignette choisie (image relative au topo et adresse) ; absente = automatique.
 	Thumb *panoJSON `json:"thumb"`
 	// Cover : couverture du PDF du site seul ; absente = la vignette, sinon une mosaïque.
-	Cover   *panoJSON      `json:"cover"`
-	Sectors []sectorRef    `json:"sectors"`
-	Routes  int            `json:"routes"`
-	Limits  map[string]int `json:"limits"`
+	Cover *panoJSON `json:"cover"`
+	// CoverDesign : couverture composée (textes, cadrage, fond) ; CoverAspect : largeur / hauteur de la page.
+	CoverDesign *model.CoverDesign `json:"cover_design"`
+	CoverAspect float64            `json:"cover_aspect"`
+	Sectors     []sectorRef        `json:"sectors"`
+	Routes      int                `json:"routes"`
+	Limits      map[string]int     `json:"limits"`
 }
 
 // siteSaveRequest : état complet de site.yaml (voir model.SiteEdit). Les chemins
@@ -76,6 +79,8 @@ type siteSaveRequest struct {
 	Thumb *string `json:"thumb"`
 	// Cover : couverture du PDF du site (relative au topo) ; absent = inchangée, "" = automatique.
 	Cover *string `json:"cover"`
+	// CoverDesign : couverture composée ; absent = inchangée, objet vide = retirée.
+	CoverDesign *model.CoverDesign `json:"cover_design"`
 }
 
 func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
@@ -85,6 +90,10 @@ func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
 		Limits: map[string]int{"name": model.MaxSiteName, "approach": model.MaxSiteApproach, "description": model.MaxSiteDescription, "caption": model.MaxCaptionLen, "warning": model.MaxWarningLen},
 	}
 	v.MTime = st.MTime // date du contenu chargé, voir sectorView
+	v.CoverDesign = st.CoverDesign
+	if _, th, err := s.loadTopo(); err == nil {
+		v.CoverAspect = coverAspect(t, th)
+	}
 	if l := st.Location; l != nil {
 		v.Location = &locJSON{Lat: l.Lat, Lon: l.Lon}
 	}
@@ -188,6 +197,14 @@ func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mt, err := model.SaveSite(s.siteBase(st), st, e, req.MTime)
+	if err == nil && !e.CoverDesign.Empty() {
+		// une couverture composée demande le format 2 au fichier racine dont le site dépend
+		root := filepath.Join(s.dir, "topo.yaml")
+		if s.lib {
+			root = filepath.Join(s.root, model.LibraryFile)
+		}
+		_, err = model.RaiseFormatFile(root, model.FormatCoverDesign)
+	}
 	s.invalidateLoad()
 	if err != nil {
 		apiWriteError(w, err, "rechargez le site pour récupérer ses modifications (vos changements non enregistrés seraient perdus)")
@@ -234,6 +251,7 @@ func (s *scope) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEd
 		}
 		e.Cover = &cv
 	}
+	e.CoverDesign = req.CoverDesign
 	if req.Warning != nil {
 		w, err := checkWarning("avertissement du site", *req.Warning)
 		if err != nil {

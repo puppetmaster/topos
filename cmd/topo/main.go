@@ -240,6 +240,7 @@ type buildOpts struct {
 	out          string // -o (vide : <topo>/build) ; bibliothèque : <out>/<topo>
 	allowExt     bool
 	typstTimeout time.Duration
+	print        *render.Print // --print : PDF pour une imprimerie (<sortie>/print)
 }
 
 func cmdBuild(args []string) error {
@@ -251,6 +252,13 @@ func cmdBuild(args []string) error {
 	only := fs.String("topo", "", "bibliothèque : ne générer que ce topo (identifiant du dossier dans topos/)")
 	allowExt := fs.Bool("allow-external-theme", false, "autorise un thème situé hors du dossier du topo (thème de confiance seulement)")
 	typstTimeout := fs.Duration("typst-timeout", 0, "durée maximale de typst (défaut : TOPO_TYPST_TIMEOUT ou 5m)")
+	doPrint := fs.Bool("print", false, "PDF pour une imprimerie, reliure dos carré collé (<sortie>/print) : pages intérieures avec fond perdu et marge de reliure, couverture à plat avec le dos")
+	bleed := fs.Float64("bleed", render.PrintBleed, "--print : fond perdu, en mm")
+	binding := fs.Float64("binding", render.PrintBinding, "--print : marge ajoutée côté dos, en mm")
+	spine := fs.Float64("spine", 0, "--print : épaisseur du dos en mm, donnée par l'imprimeur (défaut : nombre de feuilles × --paper)")
+	paper := fs.Float64("paper", render.PrintPaper, "--print : épaisseur d'une feuille en mm (calcul du dos)")
+	pdfx := fs.Bool("pdfx", false, "--print : aussi en PDF/X-4 CMJN (fichiers -x4 ; Ghostscript nécessaire)")
+	icc := fs.String("icc", "", "--print --pdfx : profil CMJN (défaut : FOGRA39 s'il est installé, sinon celui de Ghostscript)")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
@@ -258,10 +266,18 @@ func cmdBuild(args []string) error {
 	if *sitePDF {
 		*doPDF, *doSite = true, true
 	}
-	if !*doPDF && !*doSite {
+	if !*doPDF && !*doSite && !*doPrint {
 		*doPDF, *doSite = true, true
 	}
 	o := buildOpts{pdf: *doPDF, site: *doSite, sitePDF: *sitePDF, out: *out, allowExt: *allowExt, typstTimeout: *typstTimeout}
+	if *doPrint {
+		if *bleed < 0 || *bleed > 10 || *binding < 0 || *binding > 20 || *spine < 0 || *spine > 100 || *paper <= 0 || *paper > 1 {
+			return errors.New("--print : --bleed de 0 à 10 mm, --binding de 0 à 20, --spine de 0 à 100, --paper de 0 à 1")
+		}
+		o.print = &render.Print{Bleed: *bleed, Binding: *binding, Spine: *spine, Paper: *paper, PDFX: *pdfx, ICC: *icc}
+	} else if *pdfx || *icc != "" {
+		return errors.New("--pdfx et --icc s'utilisent avec --print")
+	}
 	dir := dirArg(pos)
 	kind, lib, err := model.Classify(dir)
 	if err != nil {
@@ -371,7 +387,7 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			return err
 		}
 	}
-	for _, r := range []string{"site", "pdf", "pdf-sites"} {
+	for _, r := range []string{"site", "pdf", "pdf-sites", "print"} {
 		if err := safefs.CheckOutputDir(outDir, filepath.Join(outDir, r)); err != nil {
 			return err
 		}
@@ -379,7 +395,7 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 	if defaultOut {
 		// <topo>/build est le dossier de sortie de topo : on adopte celui d'une
 		// version antérieure (sans marqueur). Un dossier -o n'est jamais adopté.
-		for _, r := range []string{"site", "pdf", "pdf-sites"} {
+		for _, r := range []string{"site", "pdf", "pdf-sites", "print"} {
 			if err := safefs.Adopt(filepath.Join(outDir, r)); err != nil {
 				return err
 			}
@@ -414,6 +430,13 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			for slug, p := range sitePDFs {
 				covers[slug] = pdf.CoverPath(filepath.Dir(p), strings.TrimSuffix(filepath.Base(p), ".pdf"))
 			}
+		}
+	}
+	if o.print != nil {
+		rc := rcFor(t, filepath.Join(outDir, "print"))
+		rc.Print = o.print
+		if err := (pdf.Renderer{}).Render(ctx, rc); err != nil {
+			return fmt.Errorf("pdf (imprimerie) : %w", err)
 		}
 	}
 	if o.site {

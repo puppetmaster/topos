@@ -190,6 +190,8 @@ type TopoEdit struct {
 	Banner *string
 	// CoverTitle : superposer titre et auteurs à la couverture (défaut : oui, clé retirée).
 	CoverTitle bool
+	// CoverDesign : couverture composée. Nil = ne pas toucher ; vide = clé retirée.
+	CoverDesign *CoverDesign
 	// Panorama : nil retire la clé ; une légende sans image est refusée.
 	Panorama *Panorama
 	// Location : nil retire la clé.
@@ -266,6 +268,9 @@ func checkImageFileIn(topoDir, baseDir, what, rel string) error {
 func (e *TopoEdit) validate() error {
 	if strings.TrimSpace(e.Title) == "" {
 		return errors.New("le titre est obligatoire")
+	}
+	if err := e.CoverDesign.Validate(); err != nil {
+		return err
 	}
 	for _, f := range []struct {
 		what, v string
@@ -571,6 +576,14 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 		setStr(root, "banner", banner, true, topoKeyOrder)
 	}
 
+	if e.CoverDesign != nil {
+		if err := setCoverDesign(root, e.CoverDesign, topoKeyOrder); err != nil {
+			return err
+		}
+		if !e.CoverDesign.Empty() {
+			raiseFormat(root, FormatCoverDesign)
+		}
+	}
 	switch {
 	case e.CoverTitle:
 		mapDel(root, "cover_title")

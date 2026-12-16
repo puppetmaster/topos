@@ -94,23 +94,25 @@ type introJSON struct {
 
 // topoSaveRequest : état complet de la page (voir model.TopoEdit).
 type topoSaveRequest struct {
-	TopoMTime  int64        `json:"topo_mtime,string"`
-	Title      string       `json:"title"`
-	Subtitle   string       `json:"subtitle"`
-	Date       string       `json:"date"`
-	Lang       string       `json:"lang"`
-	Grading    string       `json:"grading"`
-	License    string       `json:"license"`
-	Cover      string       `json:"cover"`
-	CoverTitle *bool        `json:"cover_title"` // absent = oui
-	Banner     *string      `json:"banner"`      // absent = inchangée, "" = aucune
-	Panorama   *panoJSON    `json:"panorama"`
-	Location   *locJSON     `json:"location"`
-	Parking    optLoc       `json:"parking"` // absent = inchangé, null = retiré
-	Foot       optLoc       `json:"foot"`
-	Authors    []creditJSON `json:"authors"`
-	PDF        pdfJSON      `json:"pdf"`
-	Intro      *introJSON   `json:"intro"` // absent = introduction inchangée
+	TopoMTime  int64  `json:"topo_mtime,string"`
+	Title      string `json:"title"`
+	Subtitle   string `json:"subtitle"`
+	Date       string `json:"date"`
+	Lang       string `json:"lang"`
+	Grading    string `json:"grading"`
+	License    string `json:"license"`
+	Cover      string `json:"cover"`
+	CoverTitle *bool  `json:"cover_title"` // absent = oui
+	// CoverDesign : couverture composée ; absent = inchangée, objet vide = retirée.
+	CoverDesign *model.CoverDesign `json:"cover_design"`
+	Banner      *string            `json:"banner"` // absent = inchangée, "" = aucune
+	Panorama    *panoJSON          `json:"panorama"`
+	Location    *locJSON           `json:"location"`
+	Parking     optLoc             `json:"parking"` // absent = inchangé, null = retiré
+	Foot        optLoc             `json:"foot"`
+	Authors     []creditJSON       `json:"authors"`
+	PDF         pdfJSON            `json:"pdf"`
+	Intro       *introJSON         `json:"intro"` // absent = introduction inchangée
 	// IntroMTime : date de l'introduction chez le client (renvoyée telle quelle quand
 	// l'introduction n'est pas réécrite : la réponse ne donne jamais une date qu'il n'a pas vue).
 	IntroMTime int64 `json:"intro_mtime,string"`
@@ -118,7 +120,7 @@ type topoSaveRequest struct {
 
 // topoMeta lit l'état de la page Topo depuis le disque.
 func (s *scope) topoMeta() (map[string]any, error) {
-	t, _, err := s.loadTopo()
+	t, th, err := s.loadTopo()
 	if err != nil {
 		return nil, err
 	}
@@ -128,6 +130,7 @@ func (s *scope) topoMeta() (map[string]any, error) {
 		"grading": t.System.Name(), "theme": t.Theme,
 		"license": t.License, "license_url": model.LicenseURL(t.License),
 		"cover": t.Cover, "cover_url": "", "cover_title": t.ShowCoverTitle(), "banner": t.Banner, "banner_url": "",
+		"cover_design": t.CoverDesign, "cover_aspect": coverAspect(t, th),
 		"pdf":      pdfJSON{Paper: t.PDF.Paper, Orientation: t.PDF.Orientation},
 		"gradings": grade.Names(), "licenses": model.CommonLicenses,
 		"langs": model.Langs, "papers": model.Papers, "orientations": model.Orientations,
@@ -276,7 +279,7 @@ func (s *scope) handleTopoMeta(w http.ResponseWriter, r *http.Request) {
 func topoEditFrom(req *topoSaveRequest) model.TopoEdit {
 	e := model.TopoEdit{
 		Title: req.Title, Subtitle: req.Subtitle, Date: req.Date, Lang: req.Lang, Grading: req.Grading,
-		Cover: req.Cover, Banner: req.Banner, CoverTitle: req.CoverTitle == nil || *req.CoverTitle,
+		Cover: req.Cover, Banner: req.Banner, CoverTitle: req.CoverTitle == nil || *req.CoverTitle, CoverDesign: req.CoverDesign,
 		License: req.License, PDFPaper: req.PDF.Paper, PDFOrientation: req.PDF.Orientation,
 	}
 	if p := req.Panorama; p != nil {

@@ -340,11 +340,49 @@ function fullPDF() {
     toast('PDF : ' + e.message, 'err');
   });
 }
+// PDF pour une imprimerie (reliure dos carré collé) : pages intérieures et couverture à plat, construites à la demande
+// (POST /api/print) puis téléchargées d'un coup (archive zip). Jamais publiées avec le site.
+const PRINT_KEY = 'topo.print.';
+const mmVal = s => { const t = String(s).trim().replace(',', '.'); return t === '' ? 0 : (/^\d+(\.\d+)?$/.test(t) ? parseFloat(t) : NaN); };
+let printRun = null;
+async function printDialog() {
+  if (printRun) { toast('Préparation pour l\'imprimerie déjà en cours…'); return; }
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(PRINT_KEY + CTX.topo) || '{}') || {}; } catch (e) { /* stockage indisponible */ }
+  const x4 = h('input', { type: 'checkbox', checked: !!(saved.pdfx && topo.gs), disabled: !topo.gs });
+  const v = await dialog({
+    title: 'Fichiers pour l\'imprimerie', confirm: 'Préparer et télécharger', wide: true,
+    body: [h('p', null, 'Pour une reliure dos carré collé : les pages intérieures (fond perdu de 3 mm, marge de reliure, nombre de pages pair, images en haute définition) et la couverture à plat (4e de couverture, dos, 1re), avec un récapitulatif à transmettre à l\'imprimeur. Une archive zip, rien n\'est publié.')],
+    fields: [
+      { label: 'Épaisseur du dos, en mm (donnée par l\'imprimeur ; vide : estimée)', value: saved.spine ? String(saved.spine) : '', placeholder: 'estimée d\'après le nombre de pages' },
+      { label: 'Épaisseur d\'une feuille, en mm (pour l\'estimation)', value: String(saved.paper || 0.1) },
+    ],
+    after: () => [h('label', { class: 'dlgcheck' }, x4, ' Aussi en PDF/X-4 CMJN (pour les imprimeries qui l\'exigent)'),
+      topo.gs ? null : h('p', { class: 'note' }, 'Ghostscript est introuvable sur cette machine : seulement en RVB (la plupart des imprimeurs le convertissent eux-mêmes).')],
+    valid: v => { const sp = mmVal(v[0]), pa = mmVal(v[1]); return sp >= 0 && sp <= 100 && pa >= 0.03 && pa <= 1; },
+  });
+  if (!v) return;
+  const req = { spine: mmVal(v[0]), paper: mmVal(v[1]), pdfx: x4.checked };
+  try { localStorage.setItem(PRINT_KEY + CTX.topo, JSON.stringify(req)); } catch (e) { /* stockage indisponible */ }
+  const t0 = Date.now();
+  const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, 'Préparation pour l\'imprimerie… 0 s'));
+  document.body.append(bar);
+  const tick = setInterval(() => { bar.lastChild.textContent = 'Préparation pour l\'imprimerie… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
+  printRun = api('/api/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) })
+    .finally(() => { clearInterval(tick); bar.remove(); printRun = null; });
+  try {
+    const res = await printRun;
+    const a = h('a', { href: ctxURL(res.url), download: res.name, hidden: true });
+    document.body.append(a); a.click(); a.remove();
+    toast('Fichiers pour l\'imprimerie : ' + plural(res.pages, 'page', 'pages') + ', dos de ' + String(res.spine).replace('.', ',') + ' mm');
+  } catch (e) { toast('Imprimerie : ' + e.message, 'err'); }
+}
 function previewMenu(o, web) {
   const items = () => [
     o.pv ? { label: PV.isOpen() ? 'Masquer l\'aperçu PDF' : 'Aperçu PDF à côté de la page', note: 'raccourci : P', onclick: () => PV.toggle() } : null,
     web == null ? null : { label: 'Voir la page web', note: 'dans un nouvel onglet', onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
     fullPDFAvailable() ? { label: 'PDF complet', note: topo.pdf ? 'toutes les pages' : 'construit à la demande', onclick: () => fullPDF() } : null,
+    fullPDFAvailable() && topo.typst ? { label: 'Pour l\'imprimerie…', note: 'fichiers à télécharger', onclick: () => printDialog() } : null,
     ...(o.previewItems ? ['-', ...o.previewItems()] : []),
   ].filter(Boolean);
   if (!items().length) return null;

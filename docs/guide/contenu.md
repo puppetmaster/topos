@@ -266,6 +266,22 @@ de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md
 Le format du papier (A4 ou A5) et l'orientation sont des réglages du topo : un topo de poche combine par exemple le
 style Compact et le format A5.
 
+### Couvertures
+
+Le topo et chacun de ses sites ont une couverture, que l'on compose dans l'éditeur (pages Informations du topo et
+du site, « Composer… ») :
+
+- **une image** (« Image… ») est imprimée telle quelle : rien n'est jamais écrit dessus. On la cadre en la glissant ;
+- **des textes** se posent où l'on veut : on les glisse, on les élargit par leur poignée, on règle la police, la
+  taille, le gras ou l'italique, l'alignement, la couleur, un contour et une ombre pour rester lisible sur une photo ;
+- **les polices** sont celles du thème et toutes celles installées sur l'ordinateur ; l'aperçu utilise les mêmes
+  fichiers que le PDF ;
+- **sans image ni texte**, la couverture du topo est générée : titre, sous-titre, auteurs et date sur un cartouche,
+  par-dessus une mosaïque de vos photos.
+
+La couverture d'un site **ouvre ce site dans le PDF du topo complet** (une page pleine juste avant sa présentation) et
+fait aussi la couverture du PDF du site seul. Un site sans couverture s'ouvre directement sur sa présentation.
+
 Un PDF en portrait l'est sur toutes ses pages. Un PDF en paysage garde en paysage les pages des secteurs ; toutes les
 autres (couverture, présentation et crédits, table des sites, ouverture de chaque site, histoire et autres pages
 libres, index) sont de vraies pages **portrait** : l'imprimante tourne la feuille, le texte reste droit à l'écran.

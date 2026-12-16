@@ -70,6 +70,7 @@ navigateur.
 | `topo new-site`, `new-topo`, `new-sector` | ajouter un site, un topo ou un secteur |
 | `topo check [dossier]` | vérifier un topo ou une bibliothèque : numéros, images, cotations, tracés |
 | `topo build [dossier]` | générer le PDF et la page web dans `build/` (`--pdf`, `--site`, `--site-pdf`, `-o`) |
+| `topo build --print [dossier]` | PDF pour une imprimerie dans `build/print/` : pages intérieures et couverture à plat (`--spine`, `--pdfx`) |
 | `topo clone <compte/dépôt>` | récupérer un topo sauvegardé sur GitHub ou Codeberg |
 | `topo migrate` | convertir un ancien topo, ou réunir des topos en bibliothèque |
 | `topo version` | la version de topo et du format de fichiers |
@@ -80,6 +81,7 @@ navigateur.
 
 - [Utiliser l'éditeur](docs/guide/editeur.md) : tracer finement, raccourcis, tactile et stylet, historique, apparence.
 - [Le PDF et la page web](docs/guide/contenu.md) : mise en page, grandes voies, interdictions, accès, thèmes.
+- [Faire imprimer le topo](docs/guide/impression.md) : fichiers pour une imprimerie, fond perdu, dos, CMJN.
 - [Bibliothèques](docs/guide/bibliotheque.md) : plusieurs topos qui partagent leurs sites.
 - [Publier et sauvegarder](docs/guide/publier.md) : GitHub, Codeberg, travail à plusieurs, hébergement.
 - [Sécurité](docs/guide/securite.md) : ce que topo protège, et comment.

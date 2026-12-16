@@ -149,7 +149,7 @@ func (s *scope) handlePDFPreview(w http.ResponseWriter, r *http.Request) {
 	if timeout <= 0 {
 		timeout = defaultPreviewTO
 	}
-	rc := &render.Context{
+	rc := &render.Context{NoSystemFonts: s.noSystemFonts(),
 		Topo: sub, Theme: th, OutDir: tmp, Cache: s.cache, TypstTimeout: timeout,
 		Logf: func(string, ...any) {}, PDFScope: "sector:" + site + "/" + sector, PreviewPPI: ppi,
 	}

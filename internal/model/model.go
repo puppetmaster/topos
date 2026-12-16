@@ -35,6 +35,8 @@ type Topo struct {
 	// CoverTitle : superposer titre et auteurs sur la couverture (défaut : oui).
 	// À désactiver si l\'image de couverture contient déjà son titre.
 	CoverTitle *bool `yaml:"cover_title,omitempty"`
+	// CoverDesign : couverture composée dans l'éditeur (cadrage, fond, textes) ; voir cover.go.
+	CoverDesign *CoverDesign `yaml:"cover_design,omitempty"`
 	// Banner : image de l'en-tête de l'accueil du site web (relative au topo) ; vide =
 	// image de couverture, sinon panorama, sinon mosaïque des sites. BannerAbs : chemin résolu.
 	Banner    string `yaml:"banner,omitempty"`
@@ -114,6 +116,9 @@ type Site struct {
 	// site ; vide = la vignette (Thumb), sinon une mosaïque de ses photos. CoverAbs : chemin résolu.
 	Cover    string `yaml:"cover,omitempty"`
 	CoverAbs string `yaml:"-"`
+	// CoverDesign : couverture composée (textes, cadrage, fond). Une couverture de site (image ou
+	// textes) ouvre aussi le site dans le PDF du topo complet.
+	CoverDesign *CoverDesign `yaml:"cover_design,omitempty"`
 	// Pages : pages libres du site (histoire, anecdotes…), voir pages.go.
 	Pages []SitePage `yaml:"pages,omitempty"`
 	// Order : `sectors:` (fichiers, dans l'ordre) ; vide = ordre alphabétique des fichiers de sectors/.
