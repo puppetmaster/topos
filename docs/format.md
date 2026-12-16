@@ -358,12 +358,19 @@ relatives à la page : la même composition vaut en A4 ou A5, en portrait ou en 
 | `focus` | `[x, y]` | `[0.5, 0.5]` | Point de l'image (`cover`) gardé visible quand elle est rognée au format de la page (0 à 1). |
 | `color` | `#rrggbb` | couleur d'accent | Fond de la couverture sans image. |
 | `texts` | liste | | Textes posés sur la couverture (20 au plus). |
+| `shapes` | liste | | Formes et dessins (100 au plus), dans l'ordre du dessin : derrière les textes, sauf `front`. |
 
 Chaque texte : `text` (300 caractères au plus, retours à la ligne permis), `x` et `y` (0 à 1 : `y` est le haut du
 bloc, `x` son bord gauche, son milieu ou son bord droit selon `align`), `w` (largeur du bloc, 0,05 à 1, défaut 0,9),
 `size` (taille en pour cent de la hauteur de la page, 0,5 à 40), `font` (famille ; défaut : la police des titres),
 `bold`, `italic`, `align` (`left` | `center` | `right`, défaut `center`), `color` (défaut blanc), `outline` (couleur du
 contour, aucun par défaut), `shadow` (ombre portée).
+
+Chaque forme : `kind` (`rect`, `ellipse` : boîte `x`, `y`, `w`, `h` ; `line` : deux `points` ; `path` : tracé à main
+levée, courbe lisse passant par ses `points`), `fill` (remplissage d'un rectangle ou d'une ellipse), `stroke` et `width`
+(couleur et épaisseur du trait, en pour cent de la hauteur de la page, 5 au plus), `opacity` (0,05 à 1, opaque par
+défaut), `radius` (coins d'un rectangle), `arrow` (pointe au bout d'un trait), `front` (devant les textes). Les
+coordonnées peuvent déborder un peu de la page (−0,5 à 1,5), dans le fond perdu ; 20 000 points de tracé au plus.
 
 ```yaml
 cover: images/couverture.jpg
@@ -372,6 +379,9 @@ cover_design:
   texts:
     - {text: Les topos du pays beaunois, x: 0.5, "y": 0.08, size: 9, font: Abril Fatface, shadow: true}
     - {text: "Escalade\nen Côte-d'Or", x: 0.94, "y": 0.85, w: 0.5, size: 4, align: right, italic: true}
+  shapes:
+    - {kind: rect, x: 0, "y": 0.05, w: 1, h: 0.14, fill: '#000000', opacity: 0.4}
+    - {kind: line, points: [[0.1, 0.9], [0.5, 0.82]], stroke: '#f1d750', width: 0.6, arrow: true}
 ```
 
 La police est cherchée dans le thème du topo, puis parmi les polices installées sur l'ordinateur (pas sur le service

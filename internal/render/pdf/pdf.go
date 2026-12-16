@@ -412,6 +412,8 @@ type CoverData struct {
 	Focus [2]float64  `json:"focus"`
 	Color string      `json:"color"` // vide : couleur d'accent
 	Texts []CoverText `json:"texts"`
+	// Shapes : formes et tracés (model.CoverShape), dans l'ordre du dessin.
+	Shapes []model.CoverShape `json:"shapes"`
 }
 
 // CoverText : un texte de couverture (model.CoverText, valeurs par défaut appliquées).

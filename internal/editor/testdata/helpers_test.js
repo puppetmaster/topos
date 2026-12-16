@@ -70,4 +70,19 @@ assert.strictEqual(pdfbWhere({ place: 'none' }), 'hors du PDF');
 assert.strictEqual(fn('pdfbWantTxt')('route', { route: '12' }), 'après la voie 12');
 assert.strictEqual(fn('pdfbWantTxt')('list', {}), 'avec la liste');
 
+// ----- couvertures (cover-editor.js) : tracés à main levée -----
+const simplify = fn('coverSimplify'), pathD = fn('coverPathD');
+const line = Array.from({ length: 20 }, (_, i) => [i / 20, 0.5]);
+eq(simplify(line, 0.002, 0.7), [[0, 0.5], [0.95, 0.5]], 'trait droit : deux points');
+const zig = [[0, 0], [0.25, 0.2], [0.5, 0], [0.75, 0.2], [1, 0]];
+eq(simplify(zig, 0.002, 1), zig, 'zigzag : tous ses coins');
+eq(simplify([[0, 0], [0.5, 0.0005], [1, 0]], 0.002, 1), [[0, 0], [1, 0]], 'écart sous la tolérance : retiré');
+// les distances tiennent compte du format de la page (x multiplié par largeur / hauteur)
+assert.strictEqual(simplify([[0, 0], [0.5, 0.0015], [1, 0]], 0.001, 1).length, 3);
+// courbe de Catmull-Rom : passe par chaque point, mêmes cubiques que le PDF
+assert.strictEqual(pathD([[0, 0], [60, 30]]), 'M0 0 C10 5 50 25 60 30');
+assert.match(pathD([[0, 0], [10, 10], [20, 0]]), /^M0 0 C.* 10 10 C.* 20 0$/);
+const k = fn('coverAx');
+assert.deepStrictEqual([k('left'), k('center'), k('right'), k(undefined)], [0, 0.5, 1, 0.5]);
+
 console.log('helpers_test.js : ok');

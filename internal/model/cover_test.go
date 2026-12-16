@@ -134,3 +134,77 @@ func TestCheckCoverDesignFormat(t *testing.T) {
 		}
 	}
 }
+
+func TestCoverShapesValidate(t *testing.T) {
+	ok := &CoverDesign{Shapes: []CoverShape{
+		{Kind: "rect", X: -0.1, Y: 0.2, W: 1.2, H: 0.3, Fill: "#000000", Opacity: 0.4, Radius: 2},
+		{Kind: "ellipse", X: 0.7, Y: -0.05, W: 0.4, H: 0.3, Stroke: "#ffffff", Width: 0.5, Front: true},
+		{Kind: "line", Points: [][2]float64{{0.1, 0.9}, {0.6, 0.8}}, Stroke: "#f1d750", Width: 0.6, Arrow: true},
+		{Kind: "path", Points: [][2]float64{{0.1, 0.6}, {0.2, 0.7}, {0.3, 0.6}}, Stroke: "#ffffff", Width: 0.4},
+	}}
+	if err := ok.Validate(); err != nil || ok.Empty() {
+		t.Fatalf("valide : %v", err)
+	}
+	line := func(f func(*CoverShape)) *CoverDesign {
+		sh := CoverShape{Kind: "line", Points: [][2]float64{{0, 0}, {1, 1}}, Stroke: "#ffffff", Width: 1}
+		f(&sh)
+		return &CoverDesign{Shapes: []CoverShape{sh}}
+	}
+	for name, d := range map[string]*CoverDesign{
+		"sorte inconnue":       line(func(s *CoverShape) { s.Kind = "star" }),
+		"trait à trois points": line(func(s *CoverShape) { s.Points = append(s.Points, [2]float64{0.5, 0.5}) }),
+		"tracé d'un point":     line(func(s *CoverShape) { s.Kind = "path"; s.Points = s.Points[:1] }),
+		"trait invisible":      line(func(s *CoverShape) { s.Width = 0 }),
+		"trait rempli":         line(func(s *CoverShape) { s.Fill = "#000000" }),
+		"point loin":           line(func(s *CoverShape) { s.Points[1] = [2]float64{2, 0} }),
+		"épaisseur":            line(func(s *CoverShape) { s.Width = 6 }),
+		"opacité":              line(func(s *CoverShape) { s.Opacity = 0.01 }),
+		"couleur":              line(func(s *CoverShape) { s.Stroke = "blanc" }),
+		"rectangle vide":       {Shapes: []CoverShape{{Kind: "rect", W: 0.2, H: 0.2}}},
+		"rectangle plat":       {Shapes: []CoverShape{{Kind: "rect", W: 0, H: 0.2, Fill: "#000000"}}},
+		"rectangle à points":   {Shapes: []CoverShape{{Kind: "rect", W: 0.2, H: 0.2, Fill: "#000000", Points: [][2]float64{{0, 0}}}}},
+	} {
+		if err := d.Validate(); err == nil {
+			t.Errorf("%s : accepté", name)
+		}
+	}
+	many := &CoverDesign{Shapes: make([]CoverShape, MaxCoverShapes+1)}
+	for i := range many.Shapes {
+		many.Shapes[i] = CoverShape{Kind: "rect", W: 0.1, H: 0.1, Fill: "#000000"}
+	}
+	if many.Validate() == nil {
+		t.Error("trop de formes acceptées")
+	}
+	pts := make([][2]float64, MaxCoverPoints+1)
+	if (&CoverDesign{Shapes: []CoverShape{{Kind: "path", Points: pts, Stroke: "#ffffff", Width: 1}}}).Validate() == nil {
+		t.Error("trop de points acceptés")
+	}
+}
+
+// Les formes s'écrivent une par ligne, arrondies, l'opacité pleine omise.
+func TestSaveCoverShapes(t *testing.T) {
+	dir := tree(t, map[string]string{"topo.yaml": "title: T\n", "sites/s/site.yaml": "name: S\n", "sites/s/sectors/01-a.yaml": sec("A")})
+	d := &CoverDesign{Shapes: []CoverShape{
+		{Kind: "path", Points: [][2]float64{{0.123456, 0.5}, {0.2, 0.654321}}, Stroke: "#FFFFFF", Width: 0.4567, Opacity: 1},
+		{Kind: "rect", X: 0.1, Y: 0.2, W: 0.3, H: 0.4, Fill: "#000000", Opacity: 0.4, Front: true},
+	}}
+	if _, err := SaveTopo(dir, TopoEdit{Title: "T", CoverTitle: true, CoverDesign: d}, 0); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(dir + "/topo.yaml")
+	for _, want := range []string{
+		"    - {kind: path, points: [[0.1235, 0.5], [0.2, 0.6543]], stroke: '#ffffff', width: 0.46}\n",
+		"    - {kind: rect, x: 0.1, \"y\": 0.2, w: 0.3, h: 0.4, fill: '#000000', opacity: 0.4, front: true}\n",
+	} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("manque %q :\n%s", want, b)
+		}
+	}
+	tp, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sh := tp.CoverDesign.Shapes; len(sh) != 2 || sh[0].Points[1] != [2]float64{0.2, 0.6543} || !sh[1].Front {
+		t.Errorf("relues : %+v", sh)
+	}
+}

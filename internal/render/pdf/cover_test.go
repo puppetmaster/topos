@@ -58,7 +58,13 @@ func renderTopo(t *testing.T, dir string, noSys bool) (map[string]any, int, []st
 // d'un site qui l'ouvre dans le document complet (une page de plus) ; une police introuvable est signalée.
 func TestCoverDesignAndSiteCover(t *testing.T) {
 	files := map[string]string{
-		"topo.yaml": "title: Topo\ncover: images/c.jpg\ncover_design:\n  focus: [0.2, 0.8]\n  texts:\n" +
+		"topo.yaml": "title: Topo\ncover: images/c.jpg\ncover_design:\n  focus: [0.2, 0.8]\n  shapes:\n" +
+			"    - {kind: rect, x: 0.05, \"y\": 0.2, w: 0.9, h: 0.3, fill: '#000000', opacity: 0.4, radius: 2}\n" +
+			"    - {kind: ellipse, x: 0.7, \"y\": -0.05, w: 0.4, h: 0.3, stroke: '#ffffff', width: 0.5, front: true}\n" +
+			"    - {kind: line, points: [[0.1, 0.9], [0.6, 0.8]], stroke: '#f1d750', width: 0.6, arrow: true}\n" +
+			"    - {kind: line, points: [[0.1, 0.1], [0.1, 0.1]], stroke: '#f1d750', width: 0.6, arrow: true}\n" +
+			"    - {kind: path, points: [[0.1, 0.6], [0.2, 0.7], [0.3, 0.6], [0.5, 0.65]], stroke: '#ffffff', width: 0.4}\n" +
+			"  texts:\n" +
 			"    - {text: \"Titre\", x: 0.5, \"y\": 0.1, size: 10, font: Kalam}\n    - {text: \"Autre\", x: 0.1, \"y\": 0.9, size: 3, font: \"Police Absente Xyz\", align: left}\n",
 		"images/c.jpg":                "",
 		"sites/a/site.yaml":           "name: A\n",
@@ -75,6 +81,9 @@ func TestCoverDesignAndSiteCover(t *testing.T) {
 	t0, t1 := tx[0].(map[string]any), tx[1].(map[string]any)
 	if t0["align"] != "center" || t0["color"] != "#ffffff" || t0["w"] != 0.9 || t1["align"] != "left" {
 		t.Errorf("valeurs par défaut : %v", tx)
+	}
+	if sh, _ := cv["shapes"].([]any); len(sh) != 5 || sh[2].(map[string]any)["arrow"] != true {
+		t.Errorf("formes : %v", cv["shapes"])
 	}
 	if d["cover_title"] != false {
 		t.Error("titre superposé à l'image de couverture")

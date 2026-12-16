@@ -145,9 +145,23 @@ try {
   await P.ev(`(coverEditor({ title: 'Couverture', aspect: 210 / 297, design: { texts: [{ text: 'Mon topo', x: 0.5, y: 0.2, size: 8 }] } }), 0)`);
   await P.waitFor(`!!document.querySelector('.modal.coved .cvpage .cvtext')`, 5000);
   ok('couverture : le texte est posé', await P.ev(`document.querySelectorAll('.modal.coved .cvtext').length === 1 && document.querySelector('.modal.coved .cvtext').textContent === 'Mon topo'`));
-  await P.ev(`[...document.querySelectorAll('.modal.coved button')].find(b => b.textContent === '+ Texte').click()`);
-  ok('couverture : « + Texte » en ajoute un, sélectionné', await P.ev(`document.querySelectorAll('.modal.coved .cvtext').length === 2 && !!document.querySelector('.modal.coved .cvtext.sel')`));
+  await P.ev(`document.querySelector('.cvtoolbar [aria-label="Texte"]').click()`);
+  ok('couverture : l\'outil Texte en ajoute un, sélectionné', await P.ev(`document.querySelectorAll('.modal.coved .cvtext').length === 2 && !!document.querySelector('.modal.coved .cvtext.sel')`));
   ok('couverture : polices du thème proposées', await P.ev(`[...document.querySelectorAll('#cvfonts option')].some(o => o.value === 'Kalam')`));
+  // dessin : un rectangle tracé avec son outil est choisi (poignées), « Annuler » le retire, « Rétablir » le remet
+  await P.ev(`(() => {
+    document.querySelector('.cvtoolbar [aria-label="Rectangle ou bandeau"]').click();
+    const pg = document.querySelector('.cvstage .cvpage'), r = pg.getBoundingClientRect();
+    const at = (x, y) => ({ bubbles: true, clientX: r.left + x * r.width, clientY: r.top + y * r.height, pointerId: 1 });
+    pg.dispatchEvent(new PointerEvent('pointerdown', at(0.1, 0.6)));
+    window.dispatchEvent(new PointerEvent('pointermove', at(0.8, 0.75)));
+    window.dispatchEvent(new PointerEvent('pointerup', at(0.8, 0.75)));
+  })()`);
+  ok('couverture : rectangle dessiné, choisi, outil Sélection repris', await P.ev(`document.querySelectorAll('.cvstage .cvshapes rect').length === 1 && document.querySelectorAll('.cvknob').length === 4 && document.querySelector('.cvstage').dataset.tool === 'select'`));
+  await P.ev(`document.querySelector('.modal.coved [aria-label="Annuler le dernier geste"]').click()`);
+  ok('couverture : Annuler retire le rectangle', await P.ev(`document.querySelectorAll('.cvstage .cvshapes rect').length === 0`));
+  await P.ev(`document.querySelector('.modal.coved [aria-label="Rétablir le geste annulé"]').click()`);
+  ok('couverture : Rétablir le remet', await P.ev(`document.querySelectorAll('.cvstage .cvshapes rect').length === 1`));
   await P.press('Escape'); await sleep(200);
   ok('couverture : Échap ferme sans enregistrer', await P.ev(`!document.querySelector('.modal.coved')`));
 

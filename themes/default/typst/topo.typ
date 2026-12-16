@@ -556,6 +556,50 @@
   if t.shadow { place(top + left, dx: x + sz * 0.05, dy: y + sz * 0.05, body(black.transparentize(40%), none)) }
   place(top + left, dx: x, dy: y, body(rgb(t.color), if t.outline != "" { (paint: rgb(t.outline), thickness: sz * 0.045) } else { none }))
 }
+// Formes et tracés d'une couverture composée (cv.shapes), celles de devant (front) ou de derrière les textes.
+// Coordonnées relatives à la page fw × fh, épaisseurs et rayons en pour cent de sa hauteur ; un tracé à main
+// levée est une courbe de Catmull-Rom par ses points (même calcul que l'éditeur, cover-editor.js).
+#let cover-shapes(list, fw, fh, front) = for sh in list.filter(s => s.at("front", default: false) == front) {
+  let op = sh.at("opacity", default: 0)
+  let op = if op == 0 { 1 } else { op }
+  let col(c) = if c == "" { none } else { rgb(c).transparentize((1 - op) * 100%) }
+  let w = sh.at("width", default: 0) / 100 * fh
+  let sc = sh.at("stroke", default: "")
+  let stroke = if sc != "" and w > 0pt { (paint: col(sc), thickness: w, cap: "round", join: "round") } else { none }
+  let fill = col(sh.at("fill", default: ""))
+  if sh.kind == "rect" or sh.kind == "ellipse" {
+    let (bw, bh) = (sh.w * fw, sh.h * fh)
+    place(top + left, dx: sh.at("x", default: 0) * fw, dy: sh.at("y", default: 0) * fh,
+      if sh.kind == "rect" { rect(width: bw, height: bh, fill: fill, stroke: stroke, radius: sh.at("radius", default: 0) / 100 * fh) }
+      else { ellipse(width: bw, height: bh, fill: fill, stroke: stroke) })
+  } else {
+    let pts = sh.points.map(p => (p.at(0) * fw, p.at(1) * fh))
+    if sh.kind == "line" {
+      let (a, b) = (pts.at(0), pts.at(1))
+      if sh.at("arrow", default: false) {
+        // pointe : triangle plein au bout, le trait s'arrête à sa base
+        let (dx, dy) = (b.at(0) - a.at(0), b.at(1) - a.at(1))
+        let len = calc.sqrt(calc.pow(dx / 1pt, 2) + calc.pow(dy / 1pt, 2)) * 1pt
+        let l = calc.min(calc.max(w * 4, 0.012 * fh), len)
+        let (ux, uy) = if len > 0pt { (dx / len, dy / len) } else { (1, 0) }
+        let base = (b.at(0) - ux * l, b.at(1) - uy * l)
+        place(top + left, line(start: a, end: base, stroke: stroke))
+        place(top + left, polygon(fill: col(sc), b, (base.at(0) - uy * l * 0.6, base.at(1) + ux * l * 0.6), (base.at(0) + uy * l * 0.6, base.at(1) - ux * l * 0.6)))
+      } else {
+        place(top + left, line(start: a, end: b, stroke: stroke))
+      }
+    } else {
+      let n = pts.len()
+      let at(i) = pts.at(calc.clamp(i, 0, n - 1))
+      let segs = range(n - 1).map(i => {
+        let (p0, p1, p2, p3) = (at(i - 1), at(i), at(i + 1), at(i + 2))
+        curve.cubic((p1.at(0) + (p2.at(0) - p0.at(0)) / 6, p1.at(1) + (p2.at(1) - p0.at(1)) / 6),
+          (p2.at(0) - (p3.at(0) - p1.at(0)) / 6, p2.at(1) - (p3.at(1) - p1.at(1)) / 6), p2)
+      })
+      place(top + left, curve(stroke: stroke, curve.move(pts.at(0)), ..segs))
+    }
+  }
+}
 // Couverture composée cv (data.cover_design, ou la couverture d'un site) : image cadrée sur cv.focus, sans
 // rien écrit dessus, sinon aplat ; puis les textes posés dans l'éditeur.
 #let designed-face(fw, fh, cv, ext: no-ext) = block(width: fw, height: fh, {
@@ -572,7 +616,10 @@
   } else {
     place(top + left, dx: -ext.left, dy: -ext.top, rect(width: bw, height: bh, fill: if cv.color != "" { rgb(cv.color) } else { c-accent }))
   }
+  let shapes = cv.at("shapes", default: ())
+  cover-shapes(shapes, fw, fh, false)
   for t in cv.texts { cover-text(t, fw, fh) }
+  cover-shapes(shapes, fw, fh, true)
 })
 #let cover-face(fw, fh, ext: no-ext) = block(width: fw, height: fh, {
   let bw = fw + ext.left + ext.right

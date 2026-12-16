@@ -19,7 +19,7 @@ import (
 // coverData : couverture composée d'un topo ou d'un site (image abs, réglages design) ; nil sans image
 // ni texte ni fond (couverture générée, ou pas de page de couverture pour un site).
 func coverData(abs string, design *model.CoverDesign, name string, prep func(src, name string) (string, int, int, error)) (*CoverData, error) {
-	c := &CoverData{Focus: [2]float64{0.5, 0.5}, Texts: []CoverText{}}
+	c := &CoverData{Focus: [2]float64{0.5, 0.5}, Texts: []CoverText{}, Shapes: []model.CoverShape{}}
 	if design != nil {
 		if len(design.Focus) == 2 {
 			c.Focus = [2]float64{design.Focus[0], design.Focus[1]}
@@ -39,6 +39,7 @@ func coverData(abs string, design *model.CoverDesign, name string, prep func(src
 			}
 			c.Texts = append(c.Texts, ct)
 		}
+		c.Shapes = append(c.Shapes, design.Shapes...)
 	}
 	if abs != "" {
 		f, w, h, err := prep(abs, name)
@@ -47,7 +48,7 @@ func coverData(abs string, design *model.CoverDesign, name string, prep func(src
 		}
 		c.Image, c.W, c.H = f, w, h
 	}
-	if c.Image == "" && c.Color == "" && len(c.Texts) == 0 {
+	if c.Image == "" && c.Color == "" && len(c.Texts) == 0 && len(c.Shapes) == 0 {
 		return nil, nil
 	}
 	return c, nil
