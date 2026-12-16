@@ -31,6 +31,8 @@ type HomeOptions struct {
 	// Hosts : en-têtes Host acceptés (topo serve : contre le « DNS rebinding ») ; vide :
 	// pas de contrôle (application de bureau, servie par la fenêtre).
 	Hosts []string
+	// GitHub : connexion au compte (nil : celle de topo, comme l'éditeur ; tests : faux GitHub).
+	GitHub *GitHubOptions
 }
 
 // HomeHeader : en-tête exigé des actions de l'accueil.
@@ -55,7 +57,9 @@ func HomeHandler(o HomeOptions) http.Handler {
 		}
 		writeJSON(w, 200, p)
 	})
-	srv := &Server{opts: Options{Switcher: o.Switcher, OpenURL: o.OpenURL}}
+	// logf : les connexions de compte (waitGitHub, OAuth) écrivent dans le journal ; sans lui,
+	// la fin d'une connexion arrêtait l'application (pointeur nul)
+	srv := &Server{opts: Options{Switcher: o.Switcher, OpenURL: o.OpenURL, GitHub: o.GitHub}, logf: log.Printf}
 	for _, a := range []string{"open", "clone", "new", "forget", "home", "root"} {
 		mux.HandleFunc("POST /action/"+a, srv.handleSwitchAct(a))
 	}
