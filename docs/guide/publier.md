@@ -48,6 +48,12 @@ Après chaque modification, le bouton **Publier** porte une pastille avec le nom
 publiées. Un clic suffit : croquis récupère d'abord ce qui a été modifié ailleurs (une autre machine, un autre membre de
 l'équipe), le réunit avec votre travail, envoie le tout, puis remet le site à jour.
 
+Sans attendre de publier, croquis récupère aussi tout seul, toutes les deux minutes tant que l'éditeur est ouvert, ce que
+les autres ont envoyé : les pages ouvertes se mettent à jour et un message le signale. Rien n'est envoyé sans vous. Si
+vous êtes en train de modifier un fichier, la récupération attend la prochaine version (quelques minutes de calme) ;
+si les mêmes lignes ont changé des deux côtés, rien n'est touché : le bouton **Publier** porte un « ! » et vous laisse
+choisir, fichier par fichier, quelle version garder.
+
 ## Quand quelque chose bloque
 
 croquis dit toujours quoi faire, avec un bouton pour le faire :

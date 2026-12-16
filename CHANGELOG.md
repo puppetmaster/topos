@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- **Travail à plusieurs** : quand un dépôt des données est relié (« Publier »), l'éditeur récupère tout seul, toutes
+  les deux minutes tant qu'il est ouvert, les versions envoyées par les autres, les fusionne et met les pages ouvertes à
+  jour, avec un message. Rien n'est envoyé ; la fusion attend qu'aucune modification ne soit en cours, et un conflit ne
+  change rien : le bouton « Publier » porte un « ! » et propose de choisir quoi garder.
+
 ## [0.12.0] - 2026-12-16
 
 ### Modifié

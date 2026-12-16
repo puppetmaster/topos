@@ -56,7 +56,10 @@ type Options struct {
 	// (0 : DefaultAutoVersion ; négatif : jamais). Author : auteur des versions
 	// (vide : l'identité Git de la machine).
 	AutoVersion time.Duration
-	Author      history.Author
+	// AutoPull : intervalle de la récupération automatique des versions faites ailleurs,
+	// quand un dépôt des données est relié (0 : DefaultAutoPull ; négatif : jamais).
+	AutoPull time.Duration
+	Author   history.Author
 	Logf        func(format string, a ...any)
 	// AllowExternalTheme autorise un thème situé hors du dossier du topo.
 	AllowExternalTheme bool
@@ -351,6 +354,10 @@ func Serve(ctx context.Context, opts Options) error {
 	go func() { defer s.wg.Done(); s.watch(runCtx) }()
 	go func() { defer s.wg.Done(); s.buildLoop(runCtx) }()
 	go func() { defer s.wg.Done(); s.autoVersionLoop(runCtx) }()
+	if opts.AutoPull >= 0 {
+		s.wg.Add(1)
+		go func() { defer s.wg.Done(); s.autoPullLoop(runCtx) }()
+	}
 
 	newSrv := func(h http.Handler) *http.Server {
 		return &http.Server{
