@@ -19,6 +19,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Arch Linux : le paquet `croquis` remplace `topos` dans le dépôt pacman `[topos]` (inchangé) ; `pacman -Syu` propose
   le remplacement.
 
+### Corrigé
+- Application de bureau et accueil de `croquis serve` : la **connexion à GitHub** depuis « Ouvrir depuis GitHub ou
+  Codeberg » arrêtait l'application au moment où le compte était connecté (il fallait la relancer, connectée).
+
 ## [0.11.0] - 2026-12-16
 
 ### Ajouté
