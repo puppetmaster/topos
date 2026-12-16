@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- **Nouveau logo** : une falaise, une voie et son relais, pour l'application de bureau, Android, l'en-tête de l'éditeur
+  et l'icône de l'onglet. L'en-tête et le titre des onglets disent désormais « Croquis ».
+
 ## [0.12.0] - 2026-12-16
 
 ### Modifié
