@@ -203,7 +203,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.needLogin(w, r)
 		return
 	}
-	sp, err := h.space(slug)
+	wsID, wsName, err := h.auth.WorkspaceID(r.Context(), slug)
 	if errors.Is(err, pgstore.ErrNoWorkspace) || errors.Is(err, auth.ErrNotFound) {
 		http.Error(w, "espace inconnu", http.StatusNotFound)
 		return
@@ -213,14 +213,24 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "espace indisponible", http.StatusServiceUnavailable)
 		return
 	}
-	grants, err := h.auth.Grants(r.Context(), u.ID, sp.id)
+	grants, err := h.auth.Grants(r.Context(), u.ID, wsID)
 	if err != nil {
 		http.Error(w, "erreur interne", http.StatusInternalServerError)
 		return
 	}
 	if !u.ServiceAdmin && len(grants) == 0 {
 		h.page(w, r, http.StatusForbidden, "Accès refusé", tplMessage, map[string]any{
-			"Text": "Votre compte (" + u.Email + ") n'est pas membre de l'espace « " + sp.name + " ».", "Back": h.origin("")})
+			"Text": "Votre compte (" + u.Email + ") n'est pas membre de l'espace « " + wsName + " ».", "Back": h.origin("")})
+		return
+	}
+	sp, err := h.space(slug)
+	if errors.Is(err, pgstore.ErrNoWorkspace) || errors.Is(err, auth.ErrNotFound) {
+		http.Error(w, "espace inconnu", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		h.cfg.Logf("espace %s : %v", slug, err)
+		http.Error(w, "espace indisponible", http.StatusServiceUnavailable)
 		return
 	}
 	r = r.WithContext(withViewer(r.Context(), viewer{user: u, grants: grants, ws: sp}))

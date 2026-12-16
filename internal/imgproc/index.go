@@ -122,15 +122,6 @@ func (c *Cache) source(root *os.Root, src string) (srcInfo, error) {
 	day := time.Now().Truncate(24 * time.Hour).Unix()
 	c.mu.Lock()
 	c.loadIndexLocked(root)
-	if e, ok := c.index[src]; ok && e.MTime == fi.ModTime().UnixNano() && e.Size == fi.Size() && e.CTime == ct {
-		if e.Used != day {
-			e.Used = day
-			c.index[src] = e
-			c.dirty = true
-		}
-		c.mu.Unlock()
-		return e, nil
-	}
 	c.mu.Unlock()
 
 	f, err := os.Open(src)
