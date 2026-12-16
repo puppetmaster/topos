@@ -39,7 +39,20 @@ func coverData(abs string, design *model.CoverDesign, name string, prep func(src
 			}
 			c.Texts = append(c.Texts, ct)
 		}
-		c.Shapes = append(c.Shapes, design.Shapes...)
+		for i, sh := range design.Shapes {
+			if sh.Kind == "image" {
+				if sh.Abs == "" {
+					continue // image introuvable au chargement : déjà signalée
+				}
+				f, _, _, err := prep(sh.Abs, name+"-el"+strconv.Itoa(i))
+				if err != nil {
+					return nil, err
+				}
+				sh.File = f
+			}
+			sh.Abs, sh.URL = "", ""
+			c.Shapes = append(c.Shapes, sh)
+		}
 	}
 	if abs != "" {
 		f, w, h, err := prep(abs, name)

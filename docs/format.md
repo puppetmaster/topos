@@ -366,7 +366,8 @@ bloc, `x` son bord gauche, son milieu ou son bord droit selon `align`), `w` (lar
 `bold`, `italic`, `align` (`left` | `center` | `right`, défaut `center`), `color` (défaut blanc), `outline` (couleur du
 contour, aucun par défaut), `shadow` (ombre portée).
 
-Chaque forme : `kind` (`rect`, `ellipse` : boîte `x`, `y`, `w`, `h` ; `line` : deux `points` ; `path` : tracé à main
+Chaque forme : `kind` (`rect`, `ellipse`, `image` : boîte `x`, `y`, `w`, `h` ; une `image` a son fichier dans `file`,
+relatif au dossier du topo ou du site comme `cover`, et ni remplissage ni trait ; `line` : deux `points` ; `path` : tracé à main
 levée, courbe lisse passant par ses `points`), `fill` (remplissage d'un rectangle ou d'une ellipse), `stroke` et `width`
 (couleur et épaisseur du trait, en pour cent de la hauteur de la page, 5 au plus), `opacity` (0,05 à 1, opaque par
 défaut), `radius` (coins d'un rectangle), `arrow` (pointe au bout d'un trait), `front` (devant les textes). Les

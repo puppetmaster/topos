@@ -93,7 +93,9 @@ function coverShapesSVG(shapes, aspect, front) {
     const fill = sh.fill ? { fill: sh.fill, 'fill-opacity': op } : { fill: 'none' };
     const g = svgEl('g', { 'data-s': i });
     const X = x => x * A, Y = y => y * 1000;
-    if (sh.kind === 'rect') {
+    if (sh.kind === 'image') {
+      if (sh.url) g.append(svgEl('image', { href: sh.url, x: X(sh.x || 0), y: Y(sh.y || 0), width: X(sh.w), height: Y(sh.h), preserveAspectRatio: 'none' }));
+    } else if (sh.kind === 'rect') {
       const r = (sh.radius || 0) * 10;
       g.append(svgEl('rect', { x: X(sh.x || 0), y: Y(sh.y || 0), width: X(sh.w), height: Y(sh.h), rx: r, ry: r, ...fill, ...stroke }));
     } else if (sh.kind === 'ellipse') {
@@ -146,11 +148,12 @@ function coverView(o) {
 }
 
 // ----- éditeur -----
-// Outils : sélection (déplacer, régler), texte, rectangle, ellipse, trait, flèche, crayon (main levée). Chaque forme
-// garde les réglages du dernier dessin de son outil.
+// Outils : sélection (déplacer, régler ; Maj ou « ⊕ » pour en choisir plusieurs), texte, rectangle, ellipse, trait,
+// flèche, crayon (main levée), image posée. Chaque forme garde les réglages du dernier dessin de son outil.
 const COVER_TOOLS = [
   ['select', '↖', 'Sélectionner et déplacer'], ['text', 'T', 'Texte'], ['rect', '▭', 'Rectangle ou bandeau'],
   ['ellipse', '◯', 'Ellipse ou pastille'], ['line', '╱', 'Trait'], ['arrow', '→', 'Flèche'], ['path', '✎', 'Dessin à main levée'],
+  ['image', '🖼', 'Poser une image (logo, photo)'],
 ];
 const coverToolStyle = {
   rect: { fill: '#000000', opacity: 0.4, radius: 1 }, ellipse: { fill: '#8e1b1b' },
@@ -170,14 +173,37 @@ function coverSimplify(pts, eps, aspect) {
   if (best <= eps) return [pts[0], pts[pts.length - 1]];
   return coverSimplify(pts.slice(0, at + 1), eps, aspect).slice(0, -1).concat(coverSimplify(pts.slice(at), eps, aspect));
 }
+// boîte d'une forme dans la page [gauche, haut, droite, bas]
+function coverShapeBox(sh) {
+  if (sh.points && sh.points.length) {
+    const xs = sh.points.map(p => p[0]), ys = sh.points.map(p => p[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  }
+  return [sh.x || 0, sh.y || 0, (sh.x || 0) + sh.w, (sh.y || 0) + sh.h];
+}
+// décalage [dx, dy] qui aligne la boîte b sur la référence ref (mêmes repères) : bord gauche, centre, droit, haut, milieu, bas
+function coverAlignDelta(b, ref, how) {
+  switch (how) {
+    case 'left': return [ref[0] - b[0], 0];
+    case 'hcenter': return [(ref[0] + ref[2]) / 2 - (b[0] + b[2]) / 2, 0];
+    case 'right': return [ref[2] - b[2], 0];
+    case 'top': return [0, ref[1] - b[1]];
+    case 'vcenter': return [0, (ref[1] + ref[3]) / 2 - (b[1] + b[3]) / 2];
+    case 'bottom': return [0, ref[3] - b[3]];
+  }
+  return [0, 0];
+}
+// taille d'une image (pixels), pour la poser à ses proportions
+const coverImgSize = url => new Promise(res => { const im = new Image(); im.onload = () => res([im.naturalWidth, im.naturalHeight]); im.onerror = () => res(null); im.src = url; });
 
-// coverEditor(o) : fenêtre de composition. o = { title, image, aspect, design, defaultText }. Résout la nouvelle
-// composition (objet, éventuellement vide) ou null (annulé).
+// coverEditor(o) : fenêtre de composition. o = { title, image: { path, url } | null, aspect, design, defaultText,
+// site (images du site : choix et envois) }. Résout { design, image } (image de fond choisie, ou null) ou null (annulé).
 async function coverEditor(o) {
   let list = null;
   try { list = await coverFonts(); } catch (e) { toast('Polices : ' + e.message, 'err'); }
   const defFont = list ? list.title : '';
   const aspect = o.aspect || 210 / 297;
+  let bg = o.image && o.image.path ? { ...o.image } : null; // image de fond
   let D = JSON.parse(JSON.stringify(o.design || {}));
   const norm = () => {
     D.texts = (D.texts || []).map(coverText);
@@ -185,15 +211,18 @@ async function coverEditor(o) {
     if (!D.focus || D.focus.length !== 2) D.focus = [0.5, 0.5];
   };
   norm();
-  /** @type {{k: string, i: number} | null} */
-  let sel = D.texts.length ? { k: 't', i: 0 } : null;
-  let tool = 'select';
-  let natural = null; // taille de l'image (cadrage)
+  /** @type {{k: string, i: number}[]} */
+  let sels = D.texts.length ? [{ k: 't', i: 0 }] : [];
+  let tool = 'select', multi = false;
+  let natural = null; // taille de l'image de fond (cadrage)
+  const loadNatural = () => { natural = null; if (bg) coverImgSize(bg.url).then(n => { natural = n; }); };
+  loadNatural();
   return new Promise(resolve => {
-    // historique de la fenêtre : un état par geste terminé
-    let undo = [], redo = [], last = JSON.stringify(D);
-    const commit = () => { const now = JSON.stringify(D); if (now !== last) { undo.push(last); if (undo.length > 200) undo.shift(); redo = []; last = now; } syncHead(); };
-    const restore = st => { D = JSON.parse(st); norm(); last = st; sel = null; draw(); syncPanel(); syncHead(); };
+    // historique de la fenêtre : un état par geste terminé (composition et image de fond)
+    const snap = () => JSON.stringify({ D, bg });
+    let undo = [], redo = [], last = snap();
+    const commit = () => { const now = snap(); if (now !== last) { undo.push(last); if (undo.length > 200) undo.shift(); redo = []; last = now; } syncHead(); };
+    const restore = st => { const v = JSON.parse(st); D = v.D; bg = v.bg; norm(); last = st; sels = []; loadNatural(); draw(); syncPanel(); syncHead(); };
     const doUndo = () => { commit(); if (undo.length) { redo.push(last); restore(undo.pop()); } };
     const doRedo = () => { if (redo.length) { undo.push(last); restore(redo.pop()); } };
     const prev = document.activeElement;
@@ -206,56 +235,105 @@ async function coverEditor(o) {
       h('div', { class: 'box', role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title },
         h('div', { class: 'cvhead' }, h('h2', null, o.title), undoB, redoB, h('span', { class: 'sp' }),
           h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'),
-          h('button', { class: 'btn primary', onclick: () => done(clean()) }, 'Valider')),
+          h('button', { class: 'btn primary', onclick: () => done({ design: clean(), image: bg }) }, 'Valider')),
         toolBar,
         h('div', { class: 'cvbody' }, h('div', { class: 'cvwrap' }, stage), panel)));
-    function syncHead() { undoB.disabled = !undo.length && JSON.stringify(D) === last; redoB.disabled = !redo.length; }
+    function syncHead() { undoB.disabled = !undo.length && snap() === last; redoB.disabled = !redo.length; }
+    const setTool = k => { tool = k; stage.dataset.tool = k; syncTools(); };
     function syncTools() {
       toolBar.replaceChildren(...COVER_TOOLS.map(([k, ic, label]) => h('button', { class: 'btn sm' + (tool === k ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(tool === k),
-        onclick: () => { if (k === 'text') { addText(); return; } tool = k; stage.dataset.tool = k; syncTools(); } }, ic)));
+        onclick: () => { if (k === 'text') addText(); else if (k === 'image') addImage(); else setTool(k); } }, ic)),
+        h('span', { class: 'cvsep' }),
+        h('button', { class: 'btn sm' + (multi ? ' on' : ''), title: 'Choisir plusieurs éléments (comme Maj + clic)', 'aria-label': 'Sélection multiple', 'aria-pressed': String(multi),
+          onclick: () => { multi = !multi; syncTools(); } }, '⊕'),
+        h('button', { class: 'btn sm', title: bg ? 'Changer l\'image de fond' : 'Choisir une image de fond', onclick: pickBackground }, bg ? 'Image de fond…' : '+ Image de fond'));
     }
-    if (o.image) {
-      const im = new Image();
-      im.onload = () => { natural = [im.naturalWidth, im.naturalHeight]; };
-      im.src = o.image;
+    async function pickBackground() {
+      const r = await pickImage('cover', bg ? bg.path : '', o.site);
+      if (r === null) return;
+      bg = r === 'none' ? null : { path: r.path, url: r.url };
+      D.focus = [0.5, 0.5];
+      loadNatural(); commit(); draw(); syncPanel(); syncTools();
+    }
+    async function addImage(replace) {
+      const r = await pickImage('cover', replace ? replace.file : '', o.site);
+      if (r === null || r === 'none') return;
+      const n = await coverImgSize(r.url);
+      const ratio = n ? n[0] / n[1] : 1;
+      if (replace) {
+        // même largeur, hauteur aux proportions de la nouvelle image
+        Object.assign(replace, { file: r.path, url: r.url, h: replace.w * aspect / ratio });
+      } else {
+        const w = ratio >= 1 ? 0.4 : 0.3;
+        D.shapes.push({ kind: 'image', file: r.path, url: r.url, x: 0.5 - w / 2, y: 0.35, w, h: w * aspect / ratio, front: true });
+        sels = [{ k: 's', i: D.shapes.length - 1 }];
+      }
+      setTool('select'); commit(); draw(); syncPanel();
     }
     function clean() {
       const out = {};
-      if (o.image && (Math.abs(D.focus[0] - 0.5) > 0.001 || Math.abs(D.focus[1] - 0.5) > 0.001)) out.focus = D.focus.map(v => Math.round(v * 1e4) / 1e4);
-      if (!o.image && D.color) out.color = D.color;
+      if (bg && (Math.abs(D.focus[0] - 0.5) > 0.001 || Math.abs(D.focus[1] - 0.5) > 0.001)) out.focus = D.focus.map(v => Math.round(v * 1e4) / 1e4);
+      if (!bg && D.color) out.color = D.color;
       const texts = D.texts.filter(t => t.text.trim() !== '');
       if (texts.length) out.texts = texts;
-      const shapes = D.shapes.filter(sh => (sh.kind === 'line' || sh.kind === 'path') ? (sh.points || []).length >= 2 && sh.stroke && sh.width > 0 : sh.w > 0 && sh.h > 0 && (sh.fill || (sh.stroke && sh.width > 0)));
+      const shapes = D.shapes.filter(sh => sh.kind === 'image' ? !!sh.file && sh.w > 0 && sh.h > 0
+        : (sh.kind === 'line' || sh.kind === 'path') ? (sh.points || []).length >= 2 && sh.stroke && sh.width > 0 : sh.w > 0 && sh.h > 0 && (sh.fill || (sh.stroke && sh.width > 0)));
       if (shapes.length) out.shapes = shapes.map(sh => { const c = { ...sh }; if (c.opacity >= 1) delete c.opacity; return c; });
       return out;
     }
-    const isSel = (k, i) => sel && sel.k === k && sel.i === i;
-    function draw() {
-      const page = coverView({ design: D, image: o.image, aspect, fonts: list, defFont });
+    const isSel = (k, i) => sels.some(x => x.k === k && x.i === i);
+    let textBoxes = []; // boîtes des textes au dernier dessin (leur hauteur dépend de la police)
+    function draw(guides) {
+      const page = coverView({ design: D, image: bg ? bg.url : '', aspect, fonts: list, defFont });
       page.classList.add('edit');
       [...page.querySelectorAll('.cvtext')].forEach(n => {
         const i = +n.dataset.i;
         if (isSel('t', i)) {
           n.classList.add('sel');
-          n.append(h('span', { class: 'cvgrip', title: 'Largeur du texte', 'aria-hidden': 'true', onpointerdown: ev => startResizeText(ev, i) }));
+          if (sels.length === 1) n.append(h('span', { class: 'cvgrip', title: 'Largeur du texte', 'aria-hidden': 'true', onpointerdown: ev => startResizeText(ev, i) }));
         }
-        n.addEventListener('pointerdown', ev => { if (tool === 'select') startMoveText(ev, i); });
+        n.addEventListener('pointerdown', ev => { if (tool === 'select') startMove(ev, { k: 't', i }); });
         n.addEventListener('dblclick', () => { const ta = panel.querySelector('textarea'); if (ta) ta.focus(); });
       });
       [...page.querySelectorAll('.cvshapes g')].forEach(g => {
         const i = +g.dataset.s;
         if (isSel('s', i)) g.classList.add('sel');
-        g.addEventListener('pointerdown', ev => { if (tool === 'select') startMoveShape(ev, i); });
+        g.addEventListener('pointerdown', ev => { if (tool === 'select') startMove(ev, { k: 's', i }); });
       });
-      if (sel && sel.k === 's' && D.shapes[sel.i]) page.append(handles(D.shapes[sel.i], sel.i));
+      if (sels.length === 1 && sels[0].k === 's' && D.shapes[sels[0].i]) page.append(handles(D.shapes[sels[0].i]));
+      if (guides && (guides.x || guides.y)) {
+        const A = aspect * 1000;
+        const svg = svgEl('svg', { class: 'cvguides', viewBox: `0 0 ${A} 1000`, preserveAspectRatio: 'none' });
+        if (guides.x) svg.append(svgEl('line', { x1: A / 2, y1: 0, x2: A / 2, y2: 1000 }));
+        if (guides.y) svg.append(svgEl('line', { x1: 0, y1: 500, x2: A, y2: 500 }));
+        page.append(svg);
+      }
       page.addEventListener('pointerdown', ev => {
         if (tool !== 'select') { startDraw(ev); return; }
         if (ev.target === page || ev.target.classList.contains('cvimg') || ev.target.classList.contains('cvshapes')) startPan(ev);
       });
       stage.replaceChildren(page);
+      // hauteur réelle des textes (pour les aligner)
+      const pr = page.getBoundingClientRect();
+      textBoxes = [...page.querySelectorAll('.cvtext')].map(n => { const r = n.getBoundingClientRect(); return pr.height ? r.height / pr.height : 0; });
     }
-    // poignées de la forme choisie : coins (rectangle, ellipse), extrémités (trait)
-    function handles(sh, i) {
+    function boxOf(x) {
+      if (x.k === 't') { const t = D.texts[x.i], l = t.x - coverAx(t.align) * t.w; return [l, t.y, l + t.w, t.y + (textBoxes[x.i] || t.size / 100 * 1.3)]; }
+      return coverShapeBox(D.shapes[x.i]);
+    }
+    function shift(x, dx, dy) {
+      if (x.k === 't') { const t = D.texts[x.i]; t.x = clamp01(t.x + dx); t.y = clamp01(t.y + dy); }
+      else { const sh = D.shapes[x.i]; moveShape(sh, JSON.parse(JSON.stringify(sh)), dx, dy); }
+    }
+    // alignement : un élément sur la page ; plusieurs, sur la boîte qui les contient tous
+    function align(how) {
+      const boxes = sels.map(boxOf);
+      const ref = sels.length > 1 ? [Math.min(...boxes.map(b => b[0])), Math.min(...boxes.map(b => b[1])), Math.max(...boxes.map(b => b[2])), Math.max(...boxes.map(b => b[3]))] : [0, 0, 1, 1];
+      sels.forEach((x, j) => { const [dx, dy] = coverAlignDelta(boxes[j], ref, how); shift(x, dx, dy); });
+      commit(); draw(); syncPanel();
+    }
+    // poignées de la forme choisie : coins (rectangle, ellipse, image aux proportions gardées), extrémités (trait)
+    function handles(sh) {
       const A = aspect * 1000;
       const svg = svgEl('svg', { class: 'cvhandles', viewBox: `0 0 ${A} 1000`, preserveAspectRatio: 'none' });
       const knob = (x, y, onmove) => {
@@ -263,12 +341,17 @@ async function coverEditor(o) {
         c.addEventListener('pointerdown', ev => { ev.stopPropagation(); const s0 = JSON.parse(JSON.stringify(sh)); drag(ev, (dx, dy) => { onmove(s0, dx, dy); draw(); }); });
         svg.append(c);
       };
-      if (sh.kind === 'rect' || sh.kind === 'ellipse') {
+      if (sh.kind === 'rect' || sh.kind === 'ellipse' || sh.kind === 'image') {
         for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
           knob((sh.x || 0) + cx * sh.w, (sh.y || 0) + cy * sh.h, (s0, dx, dy) => {
             // le coin opposé reste en place ; la boîte se retourne si on la franchit
             const ox = (s0.x || 0) + (1 - cx) * s0.w, oy = (s0.y || 0) + (1 - cy) * s0.h;
-            const nx = (s0.x || 0) + cx * s0.w + dx, ny = (s0.y || 0) + cy * s0.h + dy;
+            let nx = (s0.x || 0) + cx * s0.w + dx, ny = (s0.y || 0) + cy * s0.h + dy;
+            if (sh.kind === 'image') { // proportions de l'image : la hauteur suit la largeur
+              const r = s0.h / s0.w, w = Math.max(0.02, Math.abs(nx - ox));
+              nx = ox + Math.sign(nx - ox || 1) * w;
+              ny = oy + Math.sign(ny - oy || 1) * w * r;
+            }
             Object.assign(sh, { x: Math.min(ox, nx), y: Math.min(oy, ny), w: Math.max(0.005, Math.abs(nx - ox)), h: Math.max(0.005, Math.abs(ny - oy)) });
           });
         }
@@ -284,36 +367,48 @@ async function coverEditor(o) {
       ev.preventDefault();
       const r = rect(), x0 = ev.clientX, y0 = ev.clientY;
       const mv = e => move((e.clientX - x0) / r.width, (e.clientY - y0) / r.height, r, e);
-      const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); if (end) end(); commit(); syncPanel(); };
+      const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); if (end) end(); commit(); draw(); syncPanel(); };
       window.addEventListener('pointermove', mv);
       window.addEventListener('pointerup', up);
     }
-    const choose = s => { if (JSON.stringify(sel) !== JSON.stringify(s)) { sel = s; draw(); syncPanel(); } };
-    function startMoveText(ev, i) {
+    function moveShape(sh, s0, dx, dy) {
+      if (s0.points) sh.points = s0.points.map(p => [clampP(p[0] + dx), clampP(p[1] + dy)]);
+      else { sh.x = clampP((s0.x || 0) + dx); sh.y = clampP((s0.y || 0) + dy); }
+    }
+    // déplacement de la sélection (Maj, ou « ⊕ » : ajoute ou retire l'élément) ; repères et aimant au centre de la page
+    function startMove(ev, x) {
       if (ev.target.classList.contains('cvgrip')) return;
       ev.stopPropagation();
-      choose({ k: 't', i });
-      const t = D.texts[i], x = t.x, y = t.y;
-      drag(ev, (dx, dy) => { t.x = clamp01(x + dx); t.y = clamp01(y + dy); draw(); });
+      const add = ev.shiftKey || multi;
+      if (add) {
+        sels = isSel(x.k, x.i) ? sels.filter(y => !(y.k === x.k && y.i === x.i)) : [...sels, x];
+        draw(); syncPanel();
+        if (!isSel(x.k, x.i)) return;
+      } else if (!isSel(x.k, x.i)) { sels = [x]; draw(); syncPanel(); }
+      const start = sels.map(y => y.k === 't' ? { ...D.texts[y.i] } : JSON.parse(JSON.stringify(D.shapes[y.i])));
+      const b0 = sels.map(boxOf);
+      const all = [Math.min(...b0.map(b => b[0])), Math.min(...b0.map(b => b[1])), Math.max(...b0.map(b => b[2])), Math.max(...b0.map(b => b[3]))];
+      drag(ev, (dx, dy) => {
+        // aimant : le centre de la sélection se cale sur le centre de la page (à 1 % près)
+        const cx = (all[0] + all[2]) / 2 + dx, cy = (all[1] + all[3]) / 2 + dy;
+        const gx = Math.abs(cx - 0.5) < 0.01, gy = Math.abs(cy - 0.5) < 0.01;
+        if (gx) dx += 0.5 - cx;
+        if (gy) dy += 0.5 - cy;
+        sels.forEach((y, j) => {
+          if (y.k === 't') { const t = D.texts[y.i]; t.x = clamp01(start[j].x + dx); t.y = clamp01(start[j].y + dy); }
+          else moveShape(D.shapes[y.i], start[j], dx, dy);
+        });
+        draw({ x: gx, y: gy });
+      });
     }
     function startResizeText(ev, i) {
       ev.stopPropagation();
       const t = D.texts[i], left = t.x - coverAx(t.align) * t.w, w = t.w;
       drag(ev, dx => { t.w = Math.min(1, Math.max(0.05, w + dx)); t.x = clamp01(left + coverAx(t.align) * t.w); draw(); });
     }
-    function moveShape(sh, s0, dx, dy) {
-      if (s0.points) sh.points = s0.points.map(p => [clampP(p[0] + dx), clampP(p[1] + dy)]);
-      else { sh.x = clampP((s0.x || 0) + dx); sh.y = clampP((s0.y || 0) + dy); }
-    }
-    function startMoveShape(ev, i) {
-      ev.stopPropagation();
-      choose({ k: 's', i });
-      const sh = D.shapes[i], s0 = JSON.parse(JSON.stringify(sh));
-      drag(ev, (dx, dy) => { moveShape(sh, s0, dx, dy); draw(); });
-    }
     function startPan(ev) {
-      choose(null);
-      if (!o.image || !natural) return;
+      if (sels.length) { sels = []; draw(); syncPanel(); }
+      if (!bg || !natural) return;
       const f = D.focus.slice();
       drag(ev, (dx, dy, r) => {
         // débord de l'image (en fractions de la page) sur chaque axe : le cadrage ne bouge que là où l'image dépasse
@@ -335,7 +430,7 @@ async function coverEditor(o) {
       else sh.points = [p0, p0.slice()];
       D.shapes.push(sh);
       const i = D.shapes.length - 1;
-      sel = { k: 's', i };
+      sels = [{ k: 's', i }];
       const raw = [p0];
       drag(ev, (dx, dy, _r, e) => {
         const p = at(e);
@@ -354,45 +449,61 @@ async function coverEditor(o) {
         if (kind === 'path') sh.points = coverSimplify(raw, 0.0015, aspect);
         const tiny = kind === 'rect' || kind === 'ellipse' ? sh.w < 0.01 && sh.h < 0.01
           : Math.hypot((sh.points[sh.points.length - 1][0] - sh.points[0][0]) * aspect, sh.points[sh.points.length - 1][1] - sh.points[0][1]) < 0.01 && sh.points.length < 3;
-        if (tiny) { D.shapes.splice(i, 1); sel = null; }
-        else if (kind === 'path' && sh.points.length < 2) { D.shapes.splice(i, 1); sel = null; }
-        if (tool !== 'path') { tool = 'select'; stage.dataset.tool = 'select'; syncTools(); }
-        draw();
+        if (tiny || sh.points && sh.points.length < 2) { D.shapes.splice(i, 1); sels = []; }
+        if (tool !== 'path') setTool('select');
       });
       draw();
     }
     function addText() {
-      D.texts.push(coverText({ text: o.defaultText || 'Titre', x: 0.5, y: 0.4, size: 8, bold: true, shadow: !!o.image }));
-      sel = { k: 't', i: D.texts.length - 1 };
-      tool = 'select'; stage.dataset.tool = 'select'; syncTools();
-      commit(); draw(); syncPanel();
+      D.texts.push(coverText({ text: o.defaultText || 'Titre', x: 0.5, y: 0.4, size: 8, bold: true, shadow: !!bg }));
+      sels = [{ k: 't', i: D.texts.length - 1 }];
+      setTool('select'); commit(); draw(); syncPanel();
       const ta = panel.querySelector('textarea'); if (ta) { ta.focus(); ta.select(); }
     }
     function remove() {
-      if (!sel) return;
-      (sel.k === 't' ? D.texts : D.shapes).splice(sel.i, 1);
-      sel = null; commit(); draw(); syncPanel();
+      if (!sels.length) return;
+      for (const k of ['t', 's']) {
+        const arr = k === 't' ? D.texts : D.shapes;
+        sels.filter(x => x.k === k).map(x => x.i).sort((a, b) => b - a).forEach(i => arr.splice(i, 1));
+      }
+      sels = []; commit(); draw(); syncPanel();
     }
     const segBtns = (cur, opts, set) => h('span', { class: 'seg' }, opts.map(([v, label, title]) =>
-      h('button', { class: 'btn sm' + (cur === v ? ' on' : ''), 'aria-pressed': String(cur === v), title, onclick: () => set(v) }, label)));
+      h('button', { class: 'btn sm' + (cur === v ? ' on' : ''), 'aria-pressed': String(cur === v), title, 'aria-label': title, onclick: () => set(v) }, label)));
     const fmtPct = v => String(v).replace('.', ',') + ' %';
     // un réglage du panneau : redessine à chaque mouvement, compte pour l'historique à la fin du geste
     const live = (input, apply) => { input.addEventListener('input', () => { apply(); draw(); }); input.addEventListener('change', commit); return input; };
+    function alignBar() {
+      const many = sels.length > 1;
+      const b = (how, ic, label) => h('button', { class: 'btn sm', title: label, 'aria-label': label, onclick: () => align(how) }, ic);
+      return h('div', { class: 'cvfield' }, many ? 'Aligner les éléments choisis' : 'Placer sur la page',
+        h('div', { class: 'cvrow cvalign' },
+          b('left', '⇤', many ? 'Aligner à gauche' : 'Au bord gauche'), b('hcenter', '↔', many ? 'Centrer horizontalement entre eux' : 'Centrer horizontalement sur la page'),
+          b('right', '⇥', many ? 'Aligner à droite' : 'Au bord droit'),
+          b('top', '⤒', many ? 'Aligner en haut' : 'En haut'), b('vcenter', '↕', many ? 'Centrer verticalement entre eux' : 'Centrer verticalement sur la page'),
+          b('bottom', '⤓', many ? 'Aligner en bas' : 'En bas')));
+    }
     function syncPanel() {
       const kids = [];
-      if (!o.image) {
+      if (!bg) {
         kids.push(h('label', { class: 'cvrow' }, 'Fond ',
           live(h('input', { type: 'color', value: D.color || '#1f6fb5', 'aria-label': 'Couleur du fond' }), function () { D.color = this.value; }),
           D.color ? h('button', { class: 'btn sm', onclick: () => { D.color = ''; commit(); draw(); syncPanel(); } }, 'Couleur du thème') : null));
+      } else {
+        kids.push(h('div', { class: 'cvrow' }, h('span', { class: 'note' }, 'Glissez l\'image de fond pour la cadrer.'),
+          h('button', { class: 'btn sm danger', onclick: () => { bg = null; loadNatural(); commit(); draw(); syncPanel(); syncTools(); } }, 'Retirer l\'image de fond')));
       }
-      const t = sel && sel.k === 't' ? D.texts[sel.i] : null;
-      const sh = sel && sel.k === 's' ? D.shapes[sel.i] : null;
-      if (t) kids.push(...textPanel(t));
-      else if (sh) kids.push(...shapePanel(sh));
-      else {
-        kids.push(h('p', { class: 'note' }, (o.image ? 'Glissez l\'image pour la cadrer. ' : '') +
-          'Choisissez un outil pour dessiner (Maj : carré, cercle) ; « ↖ » pour choisir un élément, le déplacer, le régler. ' +
-          (D.texts.length || D.shapes.length ? '' : o.image ? 'Sans rien de plus, l\'image seule fait la couverture.' : 'Ajoutez un titre avec « T ».')));
+      if (sels.length > 1) {
+        kids.push(h('strong', null, plural(sels.length, 'élément choisi', 'éléments choisis')), alignBar(),
+          h('div', { class: 'cvrow' }, h('button', { class: 'btn sm danger', onclick: remove }, 'Supprimer')));
+      } else if (sels.length === 1) {
+        const x = sels[0];
+        kids.push(...(x.k === 't' ? textPanel(D.texts[x.i]) : shapePanel(D.shapes[x.i], x.i)));
+        kids.splice(kids.length - 1, 0, alignBar());
+      } else {
+        kids.push(h('p', { class: 'note' }, 'Choisissez un outil pour dessiner (Maj : carré, cercle) ; « ↖ » pour choisir un élément, le déplacer, le régler ; ' +
+          'Maj + clic ou « ⊕ » pour en choisir plusieurs et les aligner. ' +
+          (D.texts.length || D.shapes.length ? '' : bg ? 'Sans rien de plus, l\'image seule fait la couverture.' : 'Ajoutez un titre avec « T ».')));
       }
       panel.replaceChildren(...kids);
     }
@@ -423,7 +534,7 @@ async function coverEditor(o) {
         h('label', { class: 'cvfield' }, 'Police' + (list && list.system ? ' (thème et ordinateur)' : ' (thème)'), fin, dl),
         h('div', { class: 'cvrow' }, segBtns(t.bold, [[true, 'G', 'Gras']], () => { t.bold = !t.bold; rerender(); }),
           segBtns(t.italic, [[true, 'I', 'Italique']], () => { t.italic = !t.italic; rerender(); }),
-          segBtns(t.align, [['left', '⇤', 'Aligné à gauche'], ['center', '↔', 'Centré'], ['right', '⇥', 'Aligné à droite']], v => {
+          segBtns(t.align, [['left', '⇤', 'Texte aligné à gauche'], ['center', '↔', 'Texte centré'], ['right', '⇥', 'Texte aligné à droite']], v => {
             const left = t.x - coverAx(t.align) * t.w; t.align = v; t.x = clamp01(left + coverAx(v) * t.w); rerender(); })),
         h('label', { class: 'cvfield' }, h('span', null, 'Taille ', sv), size),
         h('label', { class: 'cvfield' }, 'Largeur du bloc', width),
@@ -431,72 +542,77 @@ async function coverEditor(o) {
         actions(() => ({ ...t, y: clamp01(t.y + 0.06) }), D.texts, 't'),
       ];
     }
-    function shapePanel(sh) {
+    function shapePanel(sh, idx) {
       const box = sh.kind === 'rect' || sh.kind === 'ellipse';
       const rerender = () => { commit(); draw(); syncPanel(); };
       const remember = () => { const k = sh.kind === 'line' && sh.arrow ? 'arrow' : sh.kind; coverToolStyle[k] = { ...coverToolStyle[k], ...(box ? { fill: sh.fill } : {}), stroke: sh.stroke, width: sh.width, opacity: sh.opacity, ...(sh.kind === 'rect' ? { radius: sh.radius } : {}) }; };
-      const kids = [h('strong', null, { rect: 'Rectangle', ellipse: 'Ellipse', line: sh.arrow ? 'Flèche' : 'Trait', path: 'Dessin à main levée' }[sh.kind])];
-      if (box) {
-        const fc = live(h('input', { type: 'color', value: sh.fill || '#000000', disabled: !sh.fill, 'aria-label': 'Couleur du remplissage' }), () => { sh.fill = fc.value; remember(); });
-        const fb = live(h('input', { type: 'checkbox', checked: !!sh.fill }), () => {
-          if (!fb.checked && !(sh.stroke && sh.width > 0)) { fb.checked = true; toast('Une forme sans remplissage a besoin d\'un contour', 'err'); return; }
-          sh.fill = fb.checked ? fc.value : ''; fc.disabled = !fb.checked; remember(); });
-        kids.push(h('div', { class: 'cvrow' }, h('label', null, fb, ' Remplissage ', fc)));
-      }
-      const stroked = !!(sh.stroke && sh.width > 0);
-      const sc = live(h('input', { type: 'color', value: sh.stroke || '#ffffff', disabled: box && !stroked, 'aria-label': 'Couleur du trait' }), () => { sh.stroke = sc.value; if (!sh.width) sh.width = 0.5; remember(); });
-      const wv = h('output', null, fmtPct(sh.width || 0));
-      const wr = live(h('input', { type: 'range', min: 0.05, max: 5, step: 0.05, value: sh.width || 0.5, disabled: box && !stroked, 'aria-label': 'Épaisseur du trait' }), () => { sh.width = +wr.value; wv.textContent = fmtPct(sh.width); remember(); });
-      if (box) {
-        const sb = live(h('input', { type: 'checkbox', checked: stroked }), () => {
-          if (!sb.checked && !sh.fill) { sb.checked = true; toast('Une forme sans contour a besoin d\'un remplissage', 'err'); return; }
-          if (sb.checked) { sh.stroke = sc.value; sh.width = +wr.value; } else { sh.stroke = ''; sh.width = 0; }
-          sc.disabled = wr.disabled = !sb.checked; remember(); });
-        kids.push(h('div', { class: 'cvrow' }, h('label', null, sb, ' Contour ', sc)));
+      const kids = [h('strong', null, { rect: 'Rectangle', ellipse: 'Ellipse', image: 'Image', line: sh.arrow ? 'Flèche' : 'Trait', path: 'Dessin à main levée' }[sh.kind])];
+      if (sh.kind === 'image') {
+        kids.push(h('div', { class: 'cvrow' }, h('button', { class: 'btn sm', onclick: () => addImage(sh) }, 'Remplacer l\'image…')),
+          h('p', { class: 'note' }, 'Ses coins la redimensionnent sans la déformer.'));
       } else {
-        kids.push(h('div', { class: 'cvrow' }, h('label', null, 'Couleur ', sc)));
-      }
-      kids.push(h('label', { class: 'cvfield' }, h('span', null, 'Épaisseur ', wv), wr));
-      const ov = h('output', null, Math.round((sh.opacity || 1) * 100) + ' %');
-      const op = live(h('input', { type: 'range', min: 5, max: 100, step: 5, value: Math.round((sh.opacity || 1) * 100), 'aria-label': 'Opacité' }), () => { sh.opacity = +op.value / 100; ov.textContent = op.value + ' %'; remember(); });
-      kids.push(h('label', { class: 'cvfield' }, h('span', null, 'Opacité ', ov), op));
-      if (sh.kind === 'rect') {
-        const rv = h('output', null, fmtPct(sh.radius || 0));
-        const rr = live(h('input', { type: 'range', min: 0, max: 15, step: 0.5, value: sh.radius || 0, 'aria-label': 'Coins arrondis' }), () => { sh.radius = +rr.value; rv.textContent = fmtPct(sh.radius); remember(); });
-        kids.push(h('label', { class: 'cvfield' }, h('span', null, 'Coins arrondis ', rv), rr));
-      }
-      if (sh.kind === 'line') {
-        kids.push(h('div', { class: 'cvrow' }, h('label', null, live(h('input', { type: 'checkbox', checked: !!sh.arrow }), function () { sh.arrow = this.checked; }), ' Pointe de flèche')));
+        if (box) {
+          const fc = live(h('input', { type: 'color', value: sh.fill || '#000000', disabled: !sh.fill, 'aria-label': 'Couleur du remplissage' }), () => { sh.fill = fc.value; remember(); });
+          const fb = live(h('input', { type: 'checkbox', checked: !!sh.fill }), () => {
+            if (!fb.checked && !(sh.stroke && sh.width > 0)) { fb.checked = true; toast('Une forme sans remplissage a besoin d\'un contour', 'err'); return; }
+            sh.fill = fb.checked ? fc.value : ''; fc.disabled = !fb.checked; remember(); });
+          kids.push(h('div', { class: 'cvrow' }, h('label', null, fb, ' Remplissage ', fc)));
+        }
+        const stroked = !!(sh.stroke && sh.width > 0);
+        const sc = live(h('input', { type: 'color', value: sh.stroke || '#ffffff', disabled: box && !stroked, 'aria-label': 'Couleur du trait' }), () => { sh.stroke = sc.value; if (!sh.width) sh.width = 0.5; remember(); });
+        const wv = h('output', null, fmtPct(sh.width || 0));
+        const wr = live(h('input', { type: 'range', min: 0.05, max: 5, step: 0.05, value: sh.width || 0.5, disabled: box && !stroked, 'aria-label': 'Épaisseur du trait' }), () => { sh.width = +wr.value; wv.textContent = fmtPct(sh.width); remember(); });
+        if (box) {
+          const sb = live(h('input', { type: 'checkbox', checked: stroked }), () => {
+            if (!sb.checked && !sh.fill) { sb.checked = true; toast('Une forme sans contour a besoin d\'un remplissage', 'err'); return; }
+            if (sb.checked) { sh.stroke = sc.value; sh.width = +wr.value; } else { sh.stroke = ''; sh.width = 0; }
+            sc.disabled = wr.disabled = !sb.checked; remember(); });
+          kids.push(h('div', { class: 'cvrow' }, h('label', null, sb, ' Contour ', sc)));
+        } else {
+          kids.push(h('div', { class: 'cvrow' }, h('label', null, 'Couleur ', sc)));
+        }
+        kids.push(h('label', { class: 'cvfield' }, h('span', null, 'Épaisseur ', wv), wr));
+        const ov = h('output', null, Math.round((sh.opacity || 1) * 100) + ' %');
+        const op = live(h('input', { type: 'range', min: 5, max: 100, step: 5, value: Math.round((sh.opacity || 1) * 100), 'aria-label': 'Opacité' }), () => { sh.opacity = +op.value / 100; ov.textContent = op.value + ' %'; remember(); });
+        kids.push(h('label', { class: 'cvfield' }, h('span', null, 'Opacité ', ov), op));
+        if (sh.kind === 'rect') {
+          const rv = h('output', null, fmtPct(sh.radius || 0));
+          const rr = live(h('input', { type: 'range', min: 0, max: 15, step: 0.5, value: sh.radius || 0, 'aria-label': 'Coins arrondis' }), () => { sh.radius = +rr.value; rv.textContent = fmtPct(sh.radius); remember(); });
+          kids.push(h('label', { class: 'cvfield' }, h('span', null, 'Coins arrondis ', rv), rr));
+        }
+        if (sh.kind === 'line') {
+          kids.push(h('div', { class: 'cvrow' }, h('label', null, live(h('input', { type: 'checkbox', checked: !!sh.arrow }), function () { sh.arrow = this.checked; }), ' Pointe de flèche')));
+        }
       }
       kids.push(h('div', { class: 'cvrow' }, h('label', null, h('input', { type: 'checkbox', checked: !!sh.front, onchange: ev => { sh.front = ev.target.checked; rerender(); } }), ' Devant les textes')));
       kids.push(h('div', { class: 'cvrow' },
-        h('button', { class: 'btn sm', title: 'Dessinée par-dessus les autres formes', onclick: () => { D.shapes.push(...D.shapes.splice(sel.i, 1)); sel = { k: 's', i: D.shapes.length - 1 }; rerender(); } }, 'Au-dessus'),
-        h('button', { class: 'btn sm', title: 'Dessinée sous les autres formes', onclick: () => { D.shapes.unshift(...D.shapes.splice(sel.i, 1)); sel = { k: 's', i: 0 }; rerender(); } }, 'En dessous')));
+        h('button', { class: 'btn sm', title: 'Dessinée par-dessus les autres formes', onclick: () => { D.shapes.push(...D.shapes.splice(idx, 1)); sels = [{ k: 's', i: D.shapes.length - 1 }]; rerender(); } }, 'Au-dessus'),
+        h('button', { class: 'btn sm', title: 'Dessinée sous les autres formes', onclick: () => { D.shapes.unshift(...D.shapes.splice(idx, 1)); sels = [{ k: 's', i: 0 }]; rerender(); } }, 'En dessous')));
       kids.push(actions(() => { const c = JSON.parse(JSON.stringify(sh)); moveShape(c, sh, 0.03, 0.03); return c; }, D.shapes, 's'));
       return kids;
     }
     function actions(copy, arr, k) {
       return h('div', { class: 'cvrow' },
-        h('button', { class: 'btn sm', onclick: () => { arr.push(copy()); sel = { k, i: arr.length - 1 }; commit(); draw(); syncPanel(); } }, 'Dupliquer'),
+        h('button', { class: 'btn sm', onclick: () => { arr.push(copy()); sels = [{ k, i: arr.length - 1 }]; commit(); draw(); syncPanel(); } }, 'Dupliquer'),
         h('button', { class: 'btn sm danger', onclick: remove }, 'Supprimer'));
     }
     function onkey(ev) {
+      if ([...document.querySelectorAll('.modal')].pop() !== box) return; // une fenêtre par-dessus (choix d'image) : à elle les touches
       if (ev.key === 'Escape') {
         ev.preventDefault(); ev.stopPropagation();
-        if (tool !== 'select') { tool = 'select'; stage.dataset.tool = 'select'; syncTools(); return; }
+        if (tool !== 'select') { setTool('select'); return; }
         done(null); return;
       }
       if (isTyping(ev.target)) return;
       if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'z' || ev.key === 'Z')) { ev.preventDefault(); ev.stopPropagation(); if (ev.shiftKey) doRedo(); else doUndo(); return; }
-      if (!sel) return;
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'a' || ev.key === 'A')) {
+        ev.preventDefault(); sels = [...D.texts.map((_, i) => ({ k: 't', i })), ...D.shapes.map((_, i) => ({ k: 's', i }))]; draw(); syncPanel(); return;
+      }
+      if (!sels.length) return;
       const step = ev.shiftKey ? 0.02 : 0.004;
       const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
-      if (mv) {
-        ev.preventDefault();
-        if (sel.k === 't') { const t = D.texts[sel.i]; t.x = clamp01(t.x + mv[0]); t.y = clamp01(t.y + mv[1]); }
-        else { const sh = D.shapes[sel.i]; moveShape(sh, JSON.parse(JSON.stringify(sh)), mv[0], mv[1]); }
-        commit(); draw();
-      } else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); remove(); }
+      if (mv) { ev.preventDefault(); sels.forEach(x => shift(x, mv[0], mv[1])); commit(); draw(); }
+      else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); remove(); }
     }
     function done(v) {
       document.removeEventListener('keydown', onkey, true);

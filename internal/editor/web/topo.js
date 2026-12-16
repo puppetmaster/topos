@@ -432,9 +432,12 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       const d = F.coverDesign || {};
       const composed = F.cover !== '' || (d.texts || []).length > 0 || !!d.color;
       const compose = async () => {
-        const r = await coverEditor({ title: 'Couverture du topo', image: coverImgURL(F.coverURL, 1600), aspect: meta.cover_aspect, design: F.coverDesign, defaultText: F.title });
+        const r = await coverEditor({ title: 'Couverture du topo', image: F.cover ? { path: F.cover, url: coverImgURL(F.coverURL, 1600) } : null,
+          aspect: meta.cover_aspect, design: F.coverDesign, defaultText: F.title });
         if (r === null) return;
-        F.coverDesign = r; changed(true); el.images.update();
+        F.coverDesign = r.design;
+        if (!r.image) { F.cover = ''; F.coverURL = ''; } else if (r.image.path !== F.cover) { F.cover = r.image.path; F.coverURL = r.image.url; }
+        changed(true); el.images.update();
       };
       return [
         h('div', { class: 'imgrow covrow' },

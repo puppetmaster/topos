@@ -142,6 +142,9 @@ func applySite(topoDir, siteDir string, root *yaml.Node, e SiteEdit) error {
 		setStr(root, "cover", cv, true, siteKeyOrder)
 	}
 	if e.CoverDesign != nil {
+		if err := e.CoverDesign.checkNewImages(root, topoDir, siteDir); err != nil {
+			return err
+		}
 		if err := setCoverDesign(root, e.CoverDesign, siteKeyOrder); err != nil {
 			return err
 		}

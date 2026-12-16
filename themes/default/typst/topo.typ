@@ -567,7 +567,9 @@
   let sc = sh.at("stroke", default: "")
   let stroke = if sc != "" and w > 0pt { (paint: col(sc), thickness: w, cap: "round", join: "round") } else { none }
   let fill = col(sh.at("fill", default: ""))
-  if sh.kind == "rect" or sh.kind == "ellipse" {
+  if sh.kind == "image" {
+    place(top + left, dx: sh.at("x", default: 0) * fw, dy: sh.at("y", default: 0) * fh, image(sh.file, width: sh.w * fw, height: sh.h * fh, fit: "stretch"))
+  } else if sh.kind == "rect" or sh.kind == "ellipse" {
     let (bw, bh) = (sh.w * fw, sh.h * fh)
     place(top + left, dx: sh.at("x", default: 0) * fw, dy: sh.at("y", default: 0) * fh,
       if sh.kind == "rect" { rect(width: bw, height: bh, fill: fill, stroke: stroke, radius: sh.at("radius", default: 0) / 100 * fh) }

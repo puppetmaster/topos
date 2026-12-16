@@ -96,3 +96,24 @@ func TestTopoSaveCoverDesign(t *testing.T) {
 		t.Errorf("topo.yaml après la couverture du site :\n%s", b)
 	}
 }
+
+// Image posée sur la couverture d'un site : envoyée relative à la racine (comme /api/images), écrite relative au
+// site, relue avec son adresse.
+func TestSiteCoverImageShape(t *testing.T) {
+	s, dir := sitesServer(t, map[string]string{"topo.yaml": "title: T\n", "sites/s/site.yaml": "name: S\n",
+		"sites/s/images/logo.jpg": string(jpegBytes(t, 8, 6)), "sites/s/sectors/01-a.yaml": apiSec("A")})
+	var site map[string]any
+	getJSON(t, s, "/api/site/s", 200, &site)
+	body := `{"mtime":"` + site["mtime"].(string) + `","name":"S","description":"","approach":"","cover_design":{"shapes":[` +
+		`{"kind":"image","file":"sites/s/images/logo.jpg","url":"/ignorée","x":0.1,"y":0.2,"w":0.3,"h":0.2}]}}`
+	post(t, s, "/api/site/s", body, 200)
+	b, _ := os.ReadFile(filepath.Join(dir, "sites/s/site.yaml"))
+	if !strings.Contains(string(b), "file: images/logo.jpg") || strings.Contains(string(b), "url") {
+		t.Errorf("site.yaml :\n%s", b)
+	}
+	getJSON(t, s, "/api/site/s", 200, &site)
+	sh := site["cover_design"].(map[string]any)["shapes"].([]any)[0].(map[string]any)
+	if sh["file"] != "sites/s/images/logo.jpg" || !strings.HasPrefix(sh["url"].(string), "/media/") {
+		t.Errorf("relue : %v", sh)
+	}
+}

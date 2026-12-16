@@ -577,6 +577,9 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 	}
 
 	if e.CoverDesign != nil {
+		if err := e.CoverDesign.checkNewImages(root, topoDir, topoDir); err != nil {
+			return err
+		}
 		if err := setCoverDesign(root, e.CoverDesign, topoKeyOrder); err != nil {
 			return err
 		}

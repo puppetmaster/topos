@@ -125,3 +125,26 @@ func (s *scope) handleFontFile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	_, _ = w.Write(b)
 }
+
+// coverDesignView : copie de la couverture composée pour l'éditeur : adresse de chaque image posée (URL) ;
+// relRoot, si donné, réécrit leur chemin relativement à la racine des chemins de l'éditeur (images d'un site).
+func (s *Server) coverDesignView(d *model.CoverDesign, relRoot func(string) (string, error)) *model.CoverDesign {
+	if d == nil {
+		return nil
+	}
+	c := *d
+	c.Shapes = append([]model.CoverShape(nil), d.Shapes...)
+	for i := range c.Shapes {
+		sh := &c.Shapes[i]
+		if sh.Kind != "image" || sh.Abs == "" {
+			continue
+		}
+		sh.URL = s.mediaURL(sh.Abs)
+		if relRoot != nil {
+			if rel, err := relRoot(sh.Abs); err == nil {
+				sh.File = rel
+			}
+		}
+	}
+	return &c
+}

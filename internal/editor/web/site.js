@@ -188,9 +188,12 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       const d = F.coverDesign || {};
       const has = F.coverImage !== '' || (d.texts || []).length > 0 || !!d.color;
       const compose = async () => {
-        const r = await coverEditor({ title: 'Couverture du site', image: coverImgURL(F.coverURL, 1600), aspect: meta.cover_aspect, design: F.coverDesign, defaultText: F.name });
+        const r = await coverEditor({ title: 'Couverture du site', image: F.coverImage ? { path: F.coverImage, url: coverImgURL(F.coverURL, 1600) } : null,
+          aspect: meta.cover_aspect, design: F.coverDesign, defaultText: F.name, site: slug });
         if (r === null) return;
-        F.coverDesign = r; changed(true); el.cover.update();
+        F.coverDesign = r.design;
+        if (!r.image) { F.coverImage = ''; F.coverURL = ''; } else if (r.image.path !== F.coverImage) { F.coverImage = r.image.path; F.coverURL = r.image.url; }
+        changed(true); el.cover.update();
       };
       return [
         h('div', { class: 'imgrow covrow' },

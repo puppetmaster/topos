@@ -130,7 +130,7 @@ func (s *scope) topoMeta() (map[string]any, error) {
 		"grading": t.System.Name(), "theme": t.Theme,
 		"license": t.License, "license_url": model.LicenseURL(t.License),
 		"cover": t.Cover, "cover_url": "", "cover_title": t.ShowCoverTitle(), "banner": t.Banner, "banner_url": "",
-		"cover_design": t.CoverDesign, "cover_aspect": coverAspect(t, th),
+		"cover_design": s.coverDesignView(t.CoverDesign, nil), "cover_aspect": coverAspect(t, th),
 		"pdf":      pdfJSON{Paper: t.PDF.Paper, Orientation: t.PDF.Orientation},
 		"gradings": grade.Names(), "licenses": model.CommonLicenses,
 		"langs": model.Langs, "papers": model.Papers, "orientations": model.Orientations,

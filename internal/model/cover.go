@@ -8,6 +8,8 @@ import (
 	"unicode"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/puppetmaster/topos/internal/safefs"
 )
 
 // CoverDesign : couverture composée dans l'éditeur (clé `cover_design:` de topo.yaml et de site.yaml) :
@@ -26,8 +28,8 @@ type CoverDesign struct {
 // CoverShape : une forme de la couverture. Coordonnées relatives à la page (x à sa largeur, y à sa hauteur ; un peu
 // au-delà de 0 à 1 pour déborder dans le fond perdu), épaisseurs et rayons en pour cent de sa hauteur.
 type CoverShape struct {
-	// Kind : rect | ellipse (boîte X, Y, W, H) ; line (deux points) ; path (tracé à main levée : courbe lisse
-	// passant par Points).
+	// Kind : rect | ellipse | image (boîte X, Y, W, H) ; line (deux points) ; path (tracé à main levée : courbe
+	// lisse passant par Points).
 	Kind   string       `yaml:"kind" json:"kind"`
 	X      float64      `yaml:"x,omitempty" json:"x,omitempty"`
 	Y      float64      `yaml:"y,omitempty" json:"y,omitempty"`
@@ -46,6 +48,11 @@ type CoverShape struct {
 	Arrow bool `yaml:"arrow,omitempty" json:"arrow,omitempty"`
 	// Front : dessinée devant les textes.
 	Front bool `yaml:"front,omitempty" json:"front,omitempty"`
+	// File : image posée (kind image), relative au dossier du topo ou du site, comme cover. Abs : chemin
+	// résolu au chargement ; URL : adresse pour l'éditeur (ni l'une ni l'autre ne s'écrit).
+	File string `yaml:"file,omitempty" json:"file,omitempty"`
+	Abs  string `yaml:"-" json:"-"`
+	URL  string `yaml:"-" json:"url,omitempty"`
 }
 
 // CoverText : un texte de la couverture.
@@ -82,7 +89,7 @@ const (
 )
 
 // CoverShapeKinds : sortes de formes de couverture.
-var CoverShapeKinds = []string{"rect", "ellipse", "line", "path"}
+var CoverShapeKinds = []string{"rect", "ellipse", "image", "line", "path"}
 
 // CoverAligns : alignements d'un texte de couverture.
 var CoverAligns = []string{"left", "center", "right"}
@@ -173,6 +180,15 @@ func (sh *CoverShape) validate() error {
 		case sh.Fill == "" && !stroked:
 			return fmt.Errorf("ni remplissage ni trait : forme invisible")
 		}
+	case "image":
+		switch {
+		case len(sh.File) > 512 || !IsRaster(sh.File):
+			return fmt.Errorf("image JPEG, PNG, WebP ou GIF attendue (reçu %q)", sh.File)
+		case !inPage(sh.X) || !inPage(sh.Y) || !(sh.W > 0 && sh.W <= 2) || !(sh.H > 0 && sh.H <= 2):
+			return fmt.Errorf("position ou taille hors de la page")
+		case len(sh.Points) != 0 || sh.Fill != "" || sh.Stroke != "" || sh.Radius != 0 || sh.Arrow:
+			return fmt.Errorf("une image n'a ni points, ni remplissage, ni trait")
+		}
 	case "line", "path":
 		n := len(sh.Points)
 		switch {
@@ -189,7 +205,7 @@ func (sh *CoverShape) validate() error {
 			}
 		}
 	default:
-		return fmt.Errorf("forme %q inconnue (rect, ellipse, line, path)", sh.Kind)
+		return fmt.Errorf("forme %q inconnue (rect, ellipse, image, line, path)", sh.Kind)
 	}
 	return nil
 }
@@ -258,5 +274,53 @@ func setCoverDesign(root *yaml.Node, d *CoverDesign, order []string) error {
 		}
 	}
 	mapSet(root, "cover_design", &n, order)
+	return nil
+}
+
+// resolveImages résout les images posées (kind image) : relatives à base, confinées à root, taille contrôlée.
+func (d *CoverDesign) resolveImages(root, base, where string) error {
+	if d == nil {
+		return nil
+	}
+	for i := range d.Shapes {
+		sh := &d.Shapes[i]
+		if sh.Kind != "image" || sh.File == "" {
+			continue
+		}
+		field := fmt.Sprintf("cover_design.shapes[%d].file", i)
+		abs, err := safefs.Resolve(root, base, sh.File)
+		if err != nil {
+			return refErr(where, field, sh.File, err)
+		}
+		if err := checkSize(where, field, abs); err != nil {
+			return err
+		}
+		sh.Abs = abs
+	}
+	return nil
+}
+
+// checkNewImages vérifie (existence, format) les images posées qui ne sont pas déjà dans le fichier (old).
+func (d *CoverDesign) checkNewImages(old *yaml.Node, topoDir, baseDir string) error {
+	if d == nil {
+		return nil
+	}
+	known := map[string]bool{}
+	if _, n := mapGet(old, "cover_design"); n != nil {
+		if _, sh := mapGet(n, "shapes"); sh != nil {
+			for _, e := range sh.Content {
+				if _, f := mapGet(e, "file"); f != nil {
+					known[f.Value] = true
+				}
+			}
+		}
+	}
+	for _, sh := range d.Shapes {
+		if sh.Kind == "image" && !known[sh.File] {
+			if err := checkImageFileIn(topoDir, baseDir, "image de la couverture", sh.File); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }

@@ -162,6 +162,21 @@ try {
   ok('couverture : Annuler retire le rectangle', await P.ev(`document.querySelectorAll('.cvstage .cvshapes rect').length === 0`));
   await P.ev(`document.querySelector('.modal.coved [aria-label="Rétablir le geste annulé"]').click()`);
   ok('couverture : Rétablir le remet', await P.ev(`document.querySelectorAll('.cvstage .cvshapes rect').length === 1`));
+  // alignement : deux éléments choisis (Maj + clic), alignés à gauche ; puis un seul, centré sur la page
+  await P.ev(`(() => {
+    const t = document.querySelectorAll('.cvstage .cvtext'), sh = document.querySelector('.cvstage .cvshapes rect');
+    t[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+    document.querySelector('.cvstage .cvshapes rect').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, shiftKey: true, pointerId: 1 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+  })()`);
+  ok('couverture : Maj + clic choisit deux éléments', await P.ev(`/2 éléments choisis/.test(document.querySelector('.cvpanel').textContent)`));
+  await P.ev(`document.querySelector('.cvpanel [aria-label="Aligner à gauche"]').click()`);
+  ok('couverture : alignés à gauche', await P.ev(`(() => { const a = document.querySelector('.cvstage .cvtext').getBoundingClientRect().left, b = document.querySelector('.cvstage .cvshapes rect').getBoundingClientRect().left; return Math.abs(a - b) < 1.5; })()`),
+    await P.ev(`[document.querySelector('.cvstage .cvtext').getBoundingClientRect().left, document.querySelector('.cvstage .cvshapes rect').getBoundingClientRect().left]`));
+  await P.ev(`(() => { const pg = document.querySelector('.cvstage .cvpage'); pg.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 })); })()`);
+  await P.ev(`(() => { const r = document.querySelector('.cvstage .cvshapes rect'); r.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 })); })()`);
+  await P.ev(`document.querySelector('.cvpanel [aria-label="Centrer horizontalement sur la page"]').click()`);
+  ok('couverture : un élément centré sur la page', await P.ev(`(() => { const p = document.querySelector('.cvstage .cvpage').getBoundingClientRect(), r = document.querySelector('.cvstage .cvshapes rect').getBoundingClientRect(); return Math.abs((r.left + r.width / 2) - (p.left + p.width / 2)) < 1.5; })()`));
   await P.press('Escape'); await sleep(200);
   ok('couverture : Échap ferme sans enregistrer', await P.ev(`!document.querySelector('.modal.coved')`));
 

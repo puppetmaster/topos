@@ -85,4 +85,16 @@ assert.match(pathD([[0, 0], [10, 10], [20, 0]]), /^M0 0 C.* 10 10 C.* 20 0$/);
 const k = fn('coverAx');
 assert.deepStrictEqual([k('left'), k('center'), k('right'), k(undefined)], [0, 0.5, 1, 0.5]);
 
+// alignement : boîte d'une forme, décalage vers une référence (la page, ou la boîte de la sélection)
+const box = fn('coverShapeBox'), delta = fn('coverAlignDelta');
+eq(box({ kind: 'rect', x: 0.1, y: 0.2, w: 0.3, h: 0.4 }), [0.1, 0.2, 0.4, 0.6000000000000001]);
+eq(box({ kind: 'path', points: [[0.5, 0.1], [0.2, 0.3], [0.4, 0.9]] }), [0.2, 0.1, 0.5, 0.9]);
+const b = [0.1, 0.2, 0.3, 0.4], page = [0, 0, 1, 1];
+eq(delta(b, page, 'hcenter').map(v => +v.toFixed(6)), [0.3, 0]);
+eq(delta(b, page, 'vcenter').map(v => +v.toFixed(6)), [0, 0.2]);
+eq(delta(b, page, 'left'), [-0.1, 0]);
+eq(delta(b, page, 'right').map(v => +v.toFixed(6)), [0.7, 0]);
+eq(delta(b, [0.05, 0.1, 0.5, 0.9], 'top').map(v => +v.toFixed(6)), [0, -0.1]);
+eq(delta(b, [0.05, 0.1, 0.5, 0.9], 'bottom').map(v => +v.toFixed(6)), [0, 0.5]);
+
 console.log('helpers_test.js : ok');

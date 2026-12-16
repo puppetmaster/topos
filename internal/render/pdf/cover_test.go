@@ -64,6 +64,7 @@ func TestCoverDesignAndSiteCover(t *testing.T) {
 			"    - {kind: line, points: [[0.1, 0.9], [0.6, 0.8]], stroke: '#f1d750', width: 0.6, arrow: true}\n" +
 			"    - {kind: line, points: [[0.1, 0.1], [0.1, 0.1]], stroke: '#f1d750', width: 0.6, arrow: true}\n" +
 			"    - {kind: path, points: [[0.1, 0.6], [0.2, 0.7], [0.3, 0.6], [0.5, 0.65]], stroke: '#ffffff', width: 0.4}\n" +
+			"    - {kind: image, file: images/c.jpg, x: 0.3, \"y\": 0.3, w: 0.4, h: 0.2}\n" +
 			"  texts:\n" +
 			"    - {text: \"Titre\", x: 0.5, \"y\": 0.1, size: 10, font: Kalam}\n    - {text: \"Autre\", x: 0.1, \"y\": 0.9, size: 3, font: \"Police Absente Xyz\", align: left}\n",
 		"images/c.jpg":                "",
@@ -82,7 +83,7 @@ func TestCoverDesignAndSiteCover(t *testing.T) {
 	if t0["align"] != "center" || t0["color"] != "#ffffff" || t0["w"] != 0.9 || t1["align"] != "left" {
 		t.Errorf("valeurs par défaut : %v", tx)
 	}
-	if sh, _ := cv["shapes"].([]any); len(sh) != 5 || sh[2].(map[string]any)["arrow"] != true {
+	if sh, _ := cv["shapes"].([]any); len(sh) != 6 || sh[2].(map[string]any)["arrow"] != true || !strings.HasPrefix(fmt.Sprint(sh[5].(map[string]any)["file"]), "img/") {
 		t.Errorf("formes : %v", cv["shapes"])
 	}
 	if d["cover_title"] != false {

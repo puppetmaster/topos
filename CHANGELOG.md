@@ -19,7 +19,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - **Couvertures composées** dans l'éditeur (« Composer… », pages Informations du topo et de chaque site) : image
   cadrée en la glissant, textes posés librement (glissés, élargis par leur poignée), police, taille, gras, italique,
   alignement, couleur, contour et ombre ; formes et dessins (rectangle, ellipse, trait, flèche, crayon à main levée),
-  derrière ou devant les textes, avec annuler et rétablir. Les polices sont celles du thème et celles installées sur l'ordinateur (pas
+  derrière ou devant les textes, avec annuler et rétablir ; images posées (logo, photo) et choix de l'image de fond
+  depuis la fenêtre ; alignement sur la page ou entre plusieurs éléments choisis, aimant au centre de la page. Les polices sont celles du thème et celles installées sur l'ordinateur (pas
   sur le service hébergé) ; l'aperçu utilise les mêmes fichiers que le PDF, qui les copie à côté de son gabarit. Clé
   `cover_design:` de `topo.yaml` et `site.yaml` (voir le format).
 - PDF : la **couverture d'un site ouvre ce site** dans le topo complet (une page pleine avant sa présentation) ; elle

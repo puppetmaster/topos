@@ -278,6 +278,11 @@ du site, « Composer… ») :
   ellipse ou pastille, trait, flèche, et crayon pour dessiner à main levée au doigt, à la souris ou au stylet. Chaque
   forme a sa couleur, son contour, son épaisseur, son opacité, et se place derrière ou devant les textes ; Maj
   dessine un carré ou un cercle. Annuler (Ctrl+Z) reprend le dernier geste ;
+- **des images posées** (logo, photo, dessin) : choisies parmi celles du topo ou envoyées depuis la fenêtre, elles
+  se redimensionnent par leurs coins sans se déformer. L'image de fond se choisit aussi depuis la fenêtre ;
+- **l'alignement** : un élément choisi se centre ou se cale sur un bord de la page ; plusieurs (Maj + clic, ou le
+  bouton ⊕ sur tablette) s'alignent entre eux. En glissant, un élément s'aimante au centre de la page, repère à
+  l'appui ;
 - **les polices** sont celles du thème et toutes celles installées sur l'ordinateur ; l'aperçu utilise les mêmes
   fichiers que le PDF ;
 - **sans image ni texte**, la couverture du topo est générée : titre, sous-titre, auteurs et date sur un cartouche,

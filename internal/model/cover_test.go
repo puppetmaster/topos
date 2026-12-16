@@ -1,7 +1,11 @@
 package model
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -206,5 +210,64 @@ func TestSaveCoverShapes(t *testing.T) {
 	}
 	if sh := tp.CoverDesign.Shapes; len(sh) != 2 || sh[0].Points[1] != [2]float64{0.2, 0.6543} || !sh[1].Front {
 		t.Errorf("relues : %+v", sh)
+	}
+}
+
+// Images posées : validées, vérifiées à l'enregistrement (fichier présent), résolues au chargement.
+func TestCoverImageShapes(t *testing.T) {
+	img := CoverShape{Kind: "image", File: "images/logo.png", X: 0.1, Y: 0.1, W: 0.3, H: 0.2}
+	if err := (&CoverDesign{Shapes: []CoverShape{img}}).Validate(); err != nil {
+		t.Fatalf("valide : %v", err)
+	}
+	for name, f := range map[string]func(*CoverShape){
+		"sans fichier":  func(s *CoverShape) { s.File = "" },
+		"pas une image": func(s *CoverShape) { s.File = "images/a.pdf" },
+		"remplie":       func(s *CoverShape) { s.Fill = "#000000" },
+		"taille nulle":  func(s *CoverShape) { s.W = 0 },
+	} {
+		c := img
+		f(&c)
+		if (&CoverDesign{Shapes: []CoverShape{c}}).Validate() == nil {
+			t.Errorf("%s : acceptée", name)
+		}
+	}
+	var png1 bytes.Buffer
+	if err := png.Encode(&png1, image.NewRGBA(image.Rect(0, 0, 4, 3))); err != nil {
+		t.Fatal(err)
+	}
+	dir := tree(t, map[string]string{"topo.yaml": "title: T\n", "images/logo.png": png1.String(), "sites/s/site.yaml": "name: S\n",
+		"sites/s/images/s.png": png1.String(), "sites/s/sectors/01-a.yaml": sec("A")})
+	missing := img
+	missing.File = "images/absent.png"
+	if _, err := SaveTopo(dir, TopoEdit{Title: "T", CoverTitle: true, CoverDesign: &CoverDesign{Shapes: []CoverShape{missing}}}, 0); err == nil {
+		t.Error("image absente enregistrée")
+	}
+	if _, err := SaveTopo(dir, TopoEdit{Title: "T", CoverTitle: true, CoverDesign: &CoverDesign{Shapes: []CoverShape{img}}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	tp, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sh := tp.CoverDesign.Shapes[0]; sh.Abs != filepath.Join(dir, "images", "logo.png") {
+		t.Errorf("topo : %q", sh.Abs)
+	}
+	si := img
+	si.File = "images/s.png" // relative au dossier du site
+	if _, err := SaveSite(dir, tp.Sites[0], SiteEdit{Name: "S", CoverDesign: &CoverDesign{Shapes: []CoverShape{si}}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if tp, err = Load(dir); err != nil {
+		t.Fatal(err)
+	}
+	if sh := tp.Sites[0].CoverDesign.Shapes[0]; sh.Abs != filepath.Join(dir, "sites", "s", "images", "s.png") {
+		t.Errorf("site : %q", sh.Abs)
+	}
+	// une image hors du dossier est refusée au chargement
+	if err := os.WriteFile(filepath.Join(dir, "topo.yaml"), []byte("format: 2\ntitle: T\ncover_design: {shapes: [{kind: image, file: ../x.png, x: 0, \"y\": 0, w: 0.1, h: 0.1}]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(dir); err == nil {
+		t.Error("image hors du topo acceptée")
 	}
 }

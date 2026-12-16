@@ -90,7 +90,7 @@ func (s *scope) siteView(t *model.Topo, st *model.Site) siteJSON {
 		Limits: map[string]int{"name": model.MaxSiteName, "approach": model.MaxSiteApproach, "description": model.MaxSiteDescription, "caption": model.MaxCaptionLen, "warning": model.MaxWarningLen},
 	}
 	v.MTime = st.MTime // date du contenu chargé, voir sectorView
-	v.CoverDesign = st.CoverDesign
+	v.CoverDesign = s.coverDesignView(st.CoverDesign, s.relRoot)
 	if _, th, err := s.loadTopo(); err == nil {
 		v.CoverAspect = coverAspect(t, th)
 	}
@@ -250,6 +250,18 @@ func (s *scope) siteEditFrom(st *model.Site, req *siteSaveRequest) (model.SiteEd
 			cv = filepath.ToSlash(rel)
 		}
 		e.Cover = &cv
+	}
+	if d := req.CoverDesign; d != nil {
+		// images posées : chemins relatifs à la racine (comme /api/images) -> relatifs au dossier du site
+		for i := range d.Shapes {
+			if sh := &d.Shapes[i]; sh.Kind == "image" && sh.File != "" {
+				rel, err := filepath.Rel(st.Dir, filepath.Join(s.root, filepath.FromSlash(sh.File)))
+				if err != nil {
+					return e, badReqf("couverture : chemin d'image invalide")
+				}
+				sh.File = filepath.ToSlash(rel)
+			}
+		}
 	}
 	e.CoverDesign = req.CoverDesign
 	if req.Warning != nil {
