@@ -29,12 +29,12 @@ Il a besoin de GTK 4 et WebKitGTK 6, déjà présents sur la plupart des distrib
 
 **Arch Linux** : le dépôt pacman `topos` apporte l'application et la commande `topo`, et les met à jour avec le
 reste du système. Une fois, importez la clé qui signe le dépôt et vérifiez son empreinte
-(`EMPREINTE_A_REMPLIR`) :
+(`9B9D39EEE8E95AA4D89000E6C10D4A1829564783`) :
 
 ```sh
 curl -LO https://github.com/puppetmaster/topos/releases/download/arch/topos.asc
 sudo pacman-key --add topos.asc
-sudo pacman-key --lsign-key EMPREINTE_A_REMPLIR
+sudo pacman-key --lsign-key 9B9D39EEE8E95AA4D89000E6C10D4A1829564783
 ```
 
 puis ajoutez le dépôt à la fin de `/etc/pacman.conf` et installez :
