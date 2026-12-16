@@ -10,7 +10,7 @@ async function reloadFromDisk() {
   try {
     const d = await api(API);
     loadFrom(d);
-    S.savedP = payload(); S.savedKey = keyOf(S.savedP); S.undo = []; S.redo = []; S.sel = null; S.selPt = null; S.guideDone = false;
+    S.savedP = structuredClone(payload()); S.savedKey = keyOf(S.savedP); S.undo = []; S.redo = []; S.sel = null; S.selPt = null; S.guideDone = false;
     if (!S.photos.some(p => p.id === S.photoId)) S.photoId = S.photos[0] && S.photos[0].id;
     el.banner.replaceChildren(); AS.clearConflict(); loadPhoto(); renderAll(); toast('Secteur rechargé');
   } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
@@ -59,7 +59,7 @@ function diffWithDisk(d) {
 function adoptExternal(d) {
   const selNum = selRoute() && selRoute().num, ph = S.photoId;
   loadFrom(d);
-  S.savedP = payload(); S.savedKey = keyOf(S.savedP); S.undo = []; S.redo = []; S.sel = null; S.selPt = null;
+  S.savedP = structuredClone(payload()); S.savedKey = keyOf(S.savedP); S.undo = []; S.redo = []; S.sel = null; S.selPt = null;
   S.photoId = S.photos.some(p => p.id === ph) ? ph : S.photos[0] && S.photos[0].id;
   loadPhoto(); renderAll();
   const r = selNum != null && S.routes.find(x => x.num === selNum);
