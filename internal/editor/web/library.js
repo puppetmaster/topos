@@ -333,7 +333,7 @@ PAGES.topos = async function toposPage(focus) {
     h('ol', { class: 'stepslist' },
       h('li', null, h('strong', null, 'Créez un site'), ' d\'escalade (une falaise, avec ses secteurs, ses photos et ses voies) ', h('a', { href: '/edit/sites' }, 'dans « Sites »'), '.'),
       h('li', null, h('strong', null, 'Créez un topo'), ' avec « + Topo » : un titre, et les sites à y inclure (un site peut servir à plusieurs topos).'),
-      h('li', null, h('strong', null, 'Générez'), ' sa page web (« Voir la page web », sur la page du topo) et son PDF (« Aperçu PDF » ; « Télécharger le PDF » avec ', h('code', null, 'topo serve --pdf'), '), ou en ligne de commande avec ', h('code', null, 'topo build'), '.')),
+      h('li', null, h('strong', null, 'Générez'), ' sa page web (« Voir la page web », sur la page du topo) et son PDF (« Aperçu PDF » ; « Télécharger le PDF » avec ', h('code', null, 'croquis serve --pdf'), '), ou en ligne de commande avec ', h('code', null, 'croquis build'), '.')),
     h('button', { class: 'btn accent', onclick: add }, '+ Topo'));
 
   app.replaceChildren(h('div', { class: 'shell' },

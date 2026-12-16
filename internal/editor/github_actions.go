@@ -139,13 +139,13 @@ jobs:
 
       - name: Compiler topo
         working-directory: topos
-        run: go build -trimpath -o "$RUNNER_TEMP/topo" ./cmd/topo
+        run: go build -trimpath -o "$RUNNER_TEMP/croquis" ./cmd/croquis
 
       - name: Vérifier le topo
-        run: '"$RUNNER_TEMP/topo" check [[.TopoPath]]'
+        run: '"$RUNNER_TEMP/croquis" check [[.TopoPath]]'
 
       - name: Construire le site
-        run: '"$RUNNER_TEMP/topo" build [[.TopoPath]] [[.BuildFlag]] -o "$RUNNER_TEMP/out"'
+        run: '"$RUNNER_TEMP/croquis" build [[.TopoPath]] [[.BuildFlag]] -o "$RUNNER_TEMP/out"'
 
       # Clé de déploiement du dépôt du site (écriture sur ce seul dépôt) ; clé d'hôte de
       # GitHub vérifiée.

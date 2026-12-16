@@ -1,5 +1,5 @@
 // Application de bureau de topo : l'éditeur dans une fenêtre native (Wails), sans
-// `topo serve` à lancer. Au démarrage, le dernier dossier ouvert (ou celui donné en
+// `croquis serve` à lancer. Au démarrage, le dernier dossier ouvert (ou celui donné en
 // argument) s'ouvre directement ; sinon une page d'accueil propose d'ouvrir un dossier,
 // de créer une bibliothèque ou de reprendre un dossier récent.
 //
@@ -59,7 +59,7 @@ func main() {
 	log.SetFlags(log.Ltime)
 	d := &desk{cfg: loadConfig()}
 	d.app = application.New(application.Options{
-		Name:        "Topo",
+		Name:        "Croquis",
 		Description: "Topos d'escalade : édition, PDF et site web",
 		Icon:        icon,
 		Assets:      application.AssetOptions{Handler: d.home()},
@@ -69,7 +69,7 @@ func main() {
 	d.menuBar = d.menu()
 	d.app.Menu.Set(d.menuBar)
 	d.win = d.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     "Topo",
+		Title:     "Croquis",
 		Width:     1400,
 		Height:    900,
 		MinWidth:  800,
@@ -231,7 +231,7 @@ func (d *desk) goHome() { d.goHomeTo("/") }
 // goHomeTo : l'accueil (u : son adresse, « /?clone=1 » ouvre le choix d'un dépôt).
 func (d *desk) goHomeTo(u string) {
 	_ = d.stop()
-	d.win.SetTitle("Topo")
+	d.win.SetTitle("Croquis")
 	d.win.SetURL(u)
 }
 
@@ -276,7 +276,7 @@ func (d *desk) openDir(dir string) error {
 		d.cur = s
 		d.mu.Unlock()
 		d.cfg.remember(abs)
-		d.win.SetTitle("Topo — " + filepath.Base(abs))
+		d.win.SetTitle("Croquis — " + filepath.Base(abs))
 		d.win.SetURL(u)
 		return nil
 	case err := <-s.done:

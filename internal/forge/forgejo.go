@@ -64,7 +64,7 @@ func (f forgejo) Name() string {
 // TokenURL : page des jetons de l'instance.
 func (f forgejo) TokenURL() string { return f.base + "/user/settings/applications" }
 func (f forgejo) TokenHelp() string {
-	return "Donnez un nom au jeton (topo), cochez « repository : Lecture et écriture » et « user : Lecture et écriture » (pour créer les dépôts), puis « Générer le jeton »."
+	return "Donnez un nom au jeton (croquis), cochez « repository : Lecture et écriture » et « user : Lecture et écriture » (pour créer les dépôts), puis « Générer le jeton »."
 }
 
 type fjRepo struct {

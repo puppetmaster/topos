@@ -2,7 +2,7 @@
 # Construit l'APK de l'application Android directement sur un appareil arm64 (Termux), sans Gradle
 # ni SDK complet : go, javac, aapt2, d8, zipalign, apksigner.
 #   pkg install golang openjdk-17 aapt2 aapt d8 apksigner
-#   android/build-local.sh            -> android/dist/topo-<version>-android-arm64.apk
+#   android/build-local.sh            -> android/dist/croquis-<version>-android-arm64.apk
 #   android/build-local.sh --install  -> idem, puis ouvre l'installateur d'Android
 #
 # Clé de signature : créée au premier lancement dans ~/.config/topo-android/ (topo.jks et son mot de
@@ -40,7 +40,7 @@ mkdir -p "$w/apk/lib/arm64-v8a" "$w/assets" "$w/res" "$w/gen" "$w/classes" "$w/d
 
 echo "· topo (android/arm64)"
 (cd "$root" && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath \
-  -ldflags "-s -w -X main.version=$version" -o "$w/apk/lib/arm64-v8a/libtopo.so" ./cmd/topo)
+  -ldflags "-s -w -X main.version=$version" -o "$w/apk/lib/arm64-v8a/libtopo.so" ./cmd/croquis)
 
 echo "· typst"
 if [ ! -x "$cache/typst/typst" ]; then "$root/scripts/fetch-typst.sh" linux-arm64 "$cache/typst" >/dev/null; fi
@@ -83,7 +83,7 @@ if [ ! -f "$keys/topo.jks" ]; then
     -dname "CN=topo" -storepass:file "$keys/password" -keypass:file "$keys/password" >/dev/null 2>&1
 fi
 mkdir -p "$here/dist"
-out=$here/dist/topo-$version-android-arm64.apk
+out=$here/dist/croquis-$version-android-arm64.apk
 apksigner sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "$keys/topo.jks" --ks-key-alias topo --ks-pass "file:$keys/password" \
   --out "$out" "$w/aligned.apk"
 rm -f "$out.idsig"
@@ -99,8 +99,8 @@ if [ "${1:-}" = --install ]; then
     exit 1
   fi
   # nom propre à chaque construction : ni le sélecteur de fichiers ni l'installateur ne gardent une copie périmée
-  rm -f "$dl"/topo-android*.apk
-  name=topo-android-$(date +%Y%m%d-%H%M%S).apk
+  rm -f "$dl"/croquis-android*.apk "$dl"/topo-android*.apk
+  name=croquis-android-$(date +%Y%m%d-%H%M%S).apk
   cp "$out" "$dl/$name"
   echo "copié dans Téléchargements : $name"
   termux-open --content-type application/vnd.android.package-archive "$dl/$name"

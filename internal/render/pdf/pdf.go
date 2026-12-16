@@ -265,7 +265,7 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	}
 	typst, err := TypstPath()
 	if err != nil {
-		return fmt.Errorf("typst introuvable (nécessaire pour le PDF ; à côté de topo, dans le PATH ou TOPO_TYPST) : %w", err)
+		return fmt.Errorf("typst introuvable (nécessaire pour le PDF ; à côté de croquis, dans le PATH ou TOPO_TYPST) : %w", err)
 	}
 	// Dossiers de paquets vides : un gabarit de thème ne peut rien importer de local.
 	pkgs := ".packages"

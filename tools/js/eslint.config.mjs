@@ -47,7 +47,7 @@ export default [
   },
   {
     files: ['internal/render/site/sw.js'],
-    // __FILES__ : liste remplacée par « topo build »
+    // __FILES__ : liste remplacée par « croquis build »
     languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: { ...globals.serviceworker, __FILES__: 'readonly' } },
     rules: { ...rules, 'no-var': 'off' },
   },

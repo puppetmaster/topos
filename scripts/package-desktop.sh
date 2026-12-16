@@ -6,11 +6,11 @@
 # macOS ; Windows sans cgo) ; macOS compile aussi l'autre architecture.
 #
 # Paquets :
-#   linux   topo-desktop-<v>-linux-x86_64.tar.gz : programme, typst, icône, raccourci
+#   linux   croquis-desktop-<v>-linux-x86_64.tar.gz : programme, typst, icône, raccourci
 #           et install.sh (installation dans ~/.local, sans droits d'administration)
-#   darwin  Topo-<v>-macos-<arch>.zip : Topo.app (typst dans Contents/Resources),
+#   darwin  Croquis-<v>-macos-<arch>.zip : Croquis.app (typst dans Contents/Resources),
 #           signature ad hoc (non notarisée)
-#   windows Topo-<v>-windows-x86_64.zip : Topo.exe et typst.exe
+#   windows Croquis-<v>-windows-x86_64.zip : Croquis.exe et typst.exe
 set -euo pipefail
 
 target=${1:?usage : package-desktop.sh <cible> <version> <sortie>}
@@ -42,7 +42,7 @@ docs() { # docs <dossier> : licences et mode d'emploi
   cp "$root/LICENSE" "$1/LICENSE.txt"
   cp "$work/typst/typst-LICENSE.txt" "$work/typst/typst-NOTICE.txt" "$1/"
   cat > "$1/LISEZMOI.txt" <<EOF
-Topo $version : topos d'escalade (édition, PDF et site web).
+Croquis $version : topos d'escalade (édition, PDF et site web).
 
 Logiciel libre sous licence AGPL v3 (LICENSE.txt) : https://github.com/puppetmaster/topos
 Typst ${TYPST_VERSION} est fourni pour le PDF (licence Apache 2.0 : typst-LICENSE.txt, typst-NOTICE.txt).
@@ -55,37 +55,37 @@ EOF
 
 case "$goos" in
 linux)
-  name=topo-desktop-$version-$target
+  name=croquis-desktop-$version-$target
   d=$work/$name
   mkdir -p "$d"
-  build "$d/topo-desktop"
+  build "$d/croquis-desktop"
   install -m 0755 "$work/typst/typst" "$d/typst"
-  cp "$root/desktop/build/appicon.png" "$d/topo.png"
-  cat > "$d/topo.desktop" <<'EOF'
+  cp "$root/desktop/build/appicon.png" "$d/croquis.png"
+  cat > "$d/croquis.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=Topo
+Name=Croquis
 Comment=Topos d'escalade : édition, PDF et site web
-Exec=topo-desktop %f
-Icon=topo
+Exec=croquis-desktop %f
+Icon=croquis
 Terminal=false
 Categories=Graphics;Office;
 EOF
   cat > "$d/install.sh" <<'EOF'
 #!/bin/sh
-# Installe Topo pour l'utilisateur courant (~/.local), sans droits d'administration.
+# Installe Croquis pour l'utilisateur courant (~/.local), sans droits d'administration.
 # Nécessite GTK 4 et WebKitGTK 6 (Debian/Ubuntu : libgtk-4-1 libwebkitgtk-6.0-4 ;
 # Fedora : gtk4 webkitgtk6.0 ; Arch : gtk4 webkitgtk-6.0).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 lib="${XDG_DATA_HOME:-$HOME/.local/share}"
 bin="$HOME/.local/bin"
-mkdir -p "$lib/topo" "$bin" "$lib/applications" "$lib/icons/hicolor/512x512/apps"
-cp "$here/topo-desktop" "$here/typst" "$here"/*.txt "$lib/topo/"
-ln -sf "$lib/topo/topo-desktop" "$bin/topo-desktop"
-cp "$here/topo.png" "$lib/icons/hicolor/512x512/apps/topo.png"
-sed "s#^Exec=topo-desktop#Exec=$lib/topo/topo-desktop#" "$here/topo.desktop" > "$lib/applications/topo.desktop"
-echo "Topo installé : menu des applications, ou $bin/topo-desktop"
+mkdir -p "$lib/croquis" "$bin" "$lib/applications" "$lib/icons/hicolor/512x512/apps"
+cp "$here/croquis-desktop" "$here/typst" "$here"/*.txt "$lib/croquis/"
+ln -sf "$lib/croquis/croquis-desktop" "$bin/croquis-desktop"
+cp "$here/croquis.png" "$lib/icons/hicolor/512x512/apps/croquis.png"
+sed "s#^Exec=croquis-desktop#Exec=$lib/croquis/croquis-desktop#" "$here/croquis.desktop" > "$lib/applications/croquis.desktop"
+echo "Croquis installé : menu des applications, ou $bin/croquis-desktop"
 EOF
   chmod 0755 "$d/install.sh"
   docs "$d"
@@ -94,30 +94,30 @@ EOF
   ;;
 darwin)
   arch=${target#darwin-}
-  app=$work/Topo.app
+  app=$work/Croquis.app
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-  build "$app/Contents/MacOS/topo-desktop"
+  build "$app/Contents/MacOS/croquis-desktop"
   install -m 0755 "$work/typst/typst" "$app/Contents/Resources/typst"
   docs "$app/Contents/Resources"
-  # icône : appicon.png -> Topo.icns (sips et iconutil de macOS)
-  set_ico=$work/Topo.iconset
+  # icône : appicon.png -> Croquis.icns (sips et iconutil de macOS)
+  set_ico=$work/Croquis.iconset
   mkdir -p "$set_ico"
   for s in 16 32 128 256 512; do
     sips -z $s $s "$root/desktop/build/appicon.png" --out "$set_ico/icon_${s}x${s}.png" >/dev/null
     sips -z $((s * 2)) $((s * 2)) "$root/desktop/build/appicon.png" --out "$set_ico/icon_${s}x${s}@2x.png" >/dev/null
   done
-  iconutil -c icns "$set_ico" -o "$app/Contents/Resources/Topo.icns"
+  iconutil -c icns "$set_ico" -o "$app/Contents/Resources/Croquis.icns"
   short=${version#v}
   cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Topo</string>
-  <key>CFBundleDisplayName</key><string>Topo</string>
+  <key>CFBundleName</key><string>Croquis</string>
+  <key>CFBundleDisplayName</key><string>Croquis</string>
   <key>CFBundleIdentifier</key><string>io.github.puppetmaster.topo</string>
-  <key>CFBundleExecutable</key><string>topo-desktop</string>
-  <key>CFBundleIconFile</key><string>Topo</string>
+  <key>CFBundleExecutable</key><string>croquis-desktop</string>
+  <key>CFBundleIconFile</key><string>Croquis</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${short%%-*}</string>
   <key>CFBundleVersion</key><string>${short}</string>
@@ -128,15 +128,15 @@ darwin)
 </plist>
 EOF
   codesign --force --deep --sign - "$app" # signature ad hoc : exigée sur Apple Silicon (pas de notarisation)
-  name=Topo-$version-macos-$arch.zip
-  (cd "$work" && ditto -c -k --keepParent Topo.app "$out/$name")
+  name=Croquis-$version-macos-$arch.zip
+  (cd "$work" && ditto -c -k --keepParent Croquis.app "$out/$name")
   echo "$out/$name"
   ;;
 windows)
-  name=Topo-$version-$target
+  name=Croquis-$version-$target
   d=$work/$name
   mkdir -p "$d"
-  build "$d/Topo.exe"
+  build "$d/Croquis.exe"
   cp "$work/typst/typst.exe" "$d/typst.exe"
   docs "$d"
   if command -v zip >/dev/null; then

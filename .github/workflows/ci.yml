@@ -42,7 +42,7 @@ jobs:
         with:
           version: v2.15.0
 
-  # Mode hébergé (stockage, comptes, service, topo-host) : ses tests demandent PostgreSQL et S3,
+  # Mode hébergé (stockage, comptes, service, croquis-host) : ses tests demandent PostgreSQL et S3,
   # lancés jetables par task test:host (Docker) ; sans eux, ils sont ignorés dans le job ci.
   host:
     runs-on: ubuntu-latest
@@ -64,13 +64,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
-      - name: Construire topo et topo-host
+      - name: Construire topo et croquis-host
         run: |
           docker buildx build --load --target topo -t topo:ci .
-          docker buildx build --load --target topo-host -t topo-host:ci .
+          docker buildx build --load --target croquis-host -t croquis-host:ci .
       - name: Essai des images
         run: |
-          docker run --rm topo-host:ci version
+          docker run --rm croquis-host:ci version
           docker run --rm -v "$PWD/examples/demo:/topo:ro" topo:ci check /topo
           out=$(mktemp -d) && chmod 777 "$out"
           docker run --rm -v "$PWD/examples/demo:/topo:ro" -v "$out:/out" topo:ci build /topo -o /out
@@ -98,7 +98,7 @@ jobs:
         run: |
           go vet ./...
           go test ./...
-          go build -trimpath -o topo-desktop .
+          go build -trimpath -o croquis-desktop .
       - name: Vulnérabilités connues
         working-directory: desktop
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...

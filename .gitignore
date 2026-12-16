@@ -9,5 +9,5 @@ coverage.html
 *.pid
 __pycache__/
 node_modules/
-desktop/topo-desktop
+desktop/croquis-desktop
 !desktop/build/

@@ -12,14 +12,14 @@ for i in $(seq 1 60); do
   sleep 1
 done
 
-topo-host migrate-db
-topo-host import "$space" /demo
+croquis-host migrate-db
+croquis-host import "$space" /demo
 
 # compte d'essai : adresse, nom, rôle, --admin (facultatif)
 acct() {
-  topo-host user add "$1" "$2" ${4:-} >/dev/null 2>&1 || true   # déjà créé
-  printf '%s\n' "$pw" | topo-host user password "$1" >/dev/null
-  topo-host member add "$space" "$1" "$3" >/dev/null
+  croquis-host user add "$1" "$2" ${4:-} >/dev/null 2>&1 || true   # déjà créé
+  printf '%s\n' "$pw" | croquis-host user password "$1" >/dev/null
+  croquis-host member add "$space" "$1" "$3" >/dev/null
 }
 acct admin@exemple.org "Admin du service" owner --admin
 acct editeur@exemple.org "Éditrice" editor

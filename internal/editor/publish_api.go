@@ -28,7 +28,7 @@ import (
 
 // Publication du site sur GitHub Pages depuis l'éditeur (menu Aperçu › Publier le site).
 // Réglages dans topo.yaml (publish: git, branch, pdf) ; le site (et le PDF) est
-// construit à neuf comme par `topo build --site-pdf`, puis poussé sur la branche dédiée
+// construit à neuf comme par `croquis build --site-pdf`, puis poussé sur la branche dédiée
 // (internal/pages) : le contenu de la branche est remplacé, son historique et ses fichiers
 // non générés (CNAME) conservés. L'accès au dépôt est celui du compte GitHub connecté
 // (github_api.go) pour un dépôt https de github.com, sinon celui de git sur la machine.
@@ -300,7 +300,7 @@ func (s *scope) buildAndPublish(ctx context.Context, cfg model.Publish, step fun
 	step("Envoi vers le dépôt")
 	msg := "Publication du topo"
 	if v := s.opts.Version; v != "" {
-		msg += " (topo " + v + ")"
+		msg += " (croquis " + v + ")"
 	}
 	// dépôt de la forge du compte connecté : git reçoit l'accès du compte, puis le site
 	// est activé sur la branche (GitHub Pages : une fois, sans passer par les réglages)
@@ -353,10 +353,10 @@ type BuildOptions struct {
 	EmbeddedThemeOnly bool
 }
 
-// BuildSite construit à neuf le site du topo (comme topo build --site --pdf) dans un
+// BuildSite construit à neuf le site du topo (comme croquis build --site --pdf) dans un
 // dossier temporaire et renvoie le dossier du site ; cleanup supprime le tout. Le topo
 // et le thème sont chargés à part : une construction longue ne bloque pas l'édition.
-// Publication Git (topo serve) et service hébergé (topo-host) l'utilisent.
+// Publication Git (croquis serve) et service hébergé (croquis-host) l'utilisent.
 func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup func(), err error) {
 	step := o.Step
 	if step == nil {
@@ -454,7 +454,7 @@ type HostedPublication struct {
 // ErrPublishBusy : une publication du topo est déjà en attente ou en cours.
 var ErrPublishBusy = errors.New("une publication de ce topo est déjà en cours")
 
-// Publisher : publication dans le service hébergé (topo-host) ; nil : publication Git.
+// Publisher : publication dans le service hébergé (croquis-host) ; nil : publication Git.
 type Publisher interface {
 	Status(ctx context.Context, r *http.Request, topo string) (HostedPublication, error)
 	Publish(ctx context.Context, r *http.Request, topo string, pdf bool) error

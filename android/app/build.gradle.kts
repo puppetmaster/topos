@@ -1,4 +1,4 @@
-// Application Android de topo : l'éditeur (topo serve, binaire Go embarqué) dans une WebView.
+// Application Android de topo : l'éditeur (croquis serve, binaire Go embarqué) dans une WebView.
 // Le binaire est attendu dans src/main/jniLibs/arm64-v8a/libtopo.so (voir README.md) : le nommer
 // « lib….so » est ce qui permet à Android de l'installer comme fichier exécutable.
 plugins {

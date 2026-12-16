@@ -208,7 +208,7 @@ func (t *Topo) loadSites(dir, topoPath string, d *Draft) error {
 		return t.loadImplicitSite(dir, topoPath, d, legacyFiles)
 	}
 	if ks := legacyGeoKeys(t); len(ks) > 0 {
-		return fmt.Errorf("topo.yaml : « %s » appartient à sites/<site>/site.yaml dans le format à sites (« topo migrate » convertit un topo hérité)", ks[0])
+		return fmt.Errorf("topo.yaml : « %s » appartient à sites/<site>/site.yaml dans le format à sites (« croquis migrate » convertit un topo hérité)", ks[0])
 	}
 	if len(legacyFiles) > 0 {
 		return errors.New("format mixte : sites/ contient des sites et sectors/ (ou « sectors: » de topo.yaml) des secteurs ; " +

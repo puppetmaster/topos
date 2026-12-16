@@ -1,6 +1,6 @@
 name: android-release
 
-# Application Android (android/) : l'éditeur topo serve, Typst et git embarqués dans un APK (arm64).
+# Application Android (android/) : l'éditeur croquis serve, Typst et git embarqués dans un APK (arm64).
 # À la pose d'un tag vX.Y.Z : APK joint à la release GitHub créée par `task release`.
 # Lancement manuel (workflow_dispatch) : APK en artefact du run seulement, pour essai.
 #
@@ -43,7 +43,7 @@ jobs:
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath \
             -ldflags "-s -w -X main.version=$VERSION" \
-            -o android/app/src/main/jniLibs/arm64-v8a/libtopo.so ./cmd/topo
+            -o android/app/src/main/jniLibs/arm64-v8a/libtopo.so ./cmd/croquis
       - name: "Typst (linux-arm64, statique : s'exécute sous Android)"
         run: |
           scripts/fetch-typst.sh linux-arm64 "$RUNNER_TEMP/typst"
@@ -70,8 +70,8 @@ jobs:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/topo.jks"
-            echo "TOPO_KEYSTORE=$RUNNER_TEMP/topo.jks" >> "$GITHUB_ENV"
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/croquis.jks"
+            echo "TOPO_KEYSTORE=$RUNNER_TEMP/croquis.jks" >> "$GITHUB_ENV"
           else
             echo "::warning::secret ANDROID_KEYSTORE_B64 absent : APK signé avec une clé de débogage"
           fi
@@ -85,7 +85,7 @@ jobs:
         run: |
           gradle --no-daemon -p android assembleRelease
           mkdir -p dist-android
-          cp android/app/build/outputs/apk/release/app-release.apk "dist-android/topo-${TOPO_VERSION}-android-arm64.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist-android/croquis-${TOPO_VERSION}-android-arm64.apk"
       - uses: actions/upload-artifact@v7
         with:
           name: android-arm64

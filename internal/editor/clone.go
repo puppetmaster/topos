@@ -25,7 +25,7 @@ import (
 // pour l'ouvrir ensuite comme n'importe quel dossier. « Publier » y reprend les mêmes
 // dépôts : origin est l'adresse du dépôt copié, publish: est dans topo.yaml.
 //
-// Utilisé par `topo clone` et par l'accueil de l'application de bureau.
+// Utilisé par `croquis clone` et par l'accueil de l'application de bureau.
 
 // CloneOptions : un dépôt à copier dans Dest.
 type CloneOptions struct {
@@ -148,7 +148,7 @@ func Clone(ctx context.Context, o CloneOptions) (string, error) {
 		if created {
 			_ = os.RemoveAll(dest)
 		}
-		return "", fmt.Errorf("%s n'est pas un dépôt de données de topo (ni topo.yaml ni library.yaml) : rien n'a été gardé", cleanRemote(remote))
+		return "", fmt.Errorf("%s n'est pas un dépôt de données de croquis (ni topo.yaml ni library.yaml) : rien n'a été gardé", cleanRemote(remote))
 	}
 	return dest, nil
 }

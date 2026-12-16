@@ -74,7 +74,7 @@ func virtualLibrary(t *Topo) *Library {
 }
 
 // CreateSite crée un site (dossier + site.yaml + premier secteur). Topo autonome :
-// sites/<slug> du topo (hérité : refusé, « topo migrate » d'abord) ; ne touche pas à `sites:`.
+// sites/<slug> du topo (hérité : refusé, « croquis migrate » d'abord) ; ne touche pas à `sites:`.
 func (w *Workspace) CreateSite(name, firstSector string, example bool) (slug, sectorRel string, err error) {
 	if w.Standalone {
 		defer LockSector(filepath.Join(w.Dir, "topo.yaml"))()

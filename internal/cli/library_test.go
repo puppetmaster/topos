@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -231,7 +231,7 @@ func TestBuildLibraryChecksFirst(t *testing.T) {
 	}
 }
 
-// `topo serve` ouvre une bibliothèque, et l'adresse affichée mène au topo ou au site donné.
+// `croquis serve` ouvre une bibliothèque, et l'adresse affichée mène au topo ou au site donné.
 func TestServeEditPath(t *testing.T) {
 	lib := cliLib(t)
 	for dir, want := range map[string]string{

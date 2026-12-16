@@ -468,7 +468,7 @@ function buildBanner(raw) {
       b.link ? h('a', { class: 'bblink', href: b.link.href }, b.link.label + ' ›') : null, h('span', { class: 'bbmore' }, 'Détails')),
     h('p', null, b.text));
 }
-// Menu « Mes topos » (GET /api/switch) : passer à un autre dossier (application, topo serve) ou à un
+// Menu « Mes topos » (GET /api/switch) : passer à un autre dossier (application, croquis serve) ou à un
 // autre espace (service hébergé) sans quitter l'éditeur. La liste est relue à chaque ouverture du menu.
 let PLACES = null;
 function loadPlaces() { return api('/api/switch').then(p => { PLACES = p; return p; }).catch(() => PLACES); }
@@ -486,7 +486,7 @@ function placesButton(guard) {
       setTimeout(() => veil.remove(), 15000);
       return;
     }
-    // topo serve : le même serveur redémarre sur l'autre dossier ; on attend qu'il réponde
+    // croquis serve : le même serveur redémarre sur l'autre dossier ; on attend qu'il réponde
     const t0 = Date.now();
     await new Promise(res => setTimeout(res, 600));
     const probe = r.url === '/' ? '/action/places' : '/api/workspace'; // accueil, ou éditeur
@@ -776,7 +776,7 @@ function toggleHelp() {
   // version et code source (AGPL v3 : tout utilisateur de l'éditeur peut obtenir le code)
   const about = h('p', { class: 'note helpabout' }, 'topo — logiciel libre (GNU AGPL v3).');
   fetch('/_edit/about.json').then(r => r.json()).then(a => about.replaceChildren(
-    'topo ' + a.version + ' — logiciel libre (GNU AGPL v3) · ',
+    'croquis ' + a.version + ' — logiciel libre (GNU AGPL v3) · ',
     h('a', { href: a.source, target: '_blank', rel: 'noopener noreferrer' }, 'Code source'))).catch(() => {});
   const keys = a => a.split(' · ').flatMap((x, i) => [i ? ' ' : '', h('kbd', null, x)]);
   const rowsOf = list => list.map(([a, b]) => h('tr', null, h('td', null, ...keys(a)), h('td', null, b)));

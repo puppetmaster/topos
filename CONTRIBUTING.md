@@ -1,6 +1,6 @@
-# Contribuer à topo
+# Contribuer à croquis
 
-Merci de vouloir améliorer topo ! Corriger une faute dans la doc, signaler un défaut, ajouter un style de PDF ou une
+Merci de vouloir améliorer croquis ! Corriger une faute dans la doc, signaler un défaut, ajouter un style de PDF ou une
 fonction de l'éditeur : toute aide compte. Ce guide explique comment installer l'environnement, comment le projet
 est organisé, et ce qu'on attend d'une contribution.
 
@@ -55,7 +55,7 @@ task ci            # tout ce que fait la CI, avant de proposer une PR
 | `task desktop:run [DIR=…]` | application de bureau (voir [desktop/README.md](desktop/README.md)) |
 | `task publish:pages PAGES_REMOTE=…` / `task publish:rsync DEST=…` | publier un site à la main (voir [publication manuelle](docs/guide/publication-manuelle.md)) |
 | `task release VERSION=v0.1.0` | tag, binaires multi-plateformes, release GitHub |
-| `task docker:build` | images `topo:dev` et `topo-host:dev` |
+| `task docker:build` | images `croquis:dev` et `croquis-host:dev` |
 
 ### Cache d'images
 
@@ -68,7 +68,7 @@ puis les plus anciennes au-delà de 4 Gio) ; le supprimer à la main est sans da
 
 ### Versionner un topo
 
-`topo init` et `new-topo` ne créent pas de `.gitignore`. Pour versionner un topo ou une bibliothèque à la main,
+`croquis init` et `new-topo` ne créent pas de `.gitignore`. Pour versionner un topo ou une bibliothèque à la main,
 ajoutez au moins :
 
 ```
@@ -79,7 +79,7 @@ build/
 
 (« Activer l'historique » dans l'éditeur, et la première publication, créent ce fichier eux-mêmes.)
 
-### Service hébergé (`topo-host`)
+### Service hébergé (`croquis-host`)
 
 Il faut Docker en plus. Une commande lance tout : PostgreSQL et un stockage S3 (SeaweedFS) de développement, le
 schéma, l'espace d'essai `demo` (le topo de démonstration) et trois comptes, puis le service.
@@ -104,7 +104,7 @@ Mot de passe de ces trois comptes : `topo-dev-motdepasse` (base locale seulement
 | `task host:serve` | le service seul |
 | `task host:serve2` | seconde instance sur `http://topos.localhost:8090`, même base (synchronisation, présence) |
 | `task host:worker` | worker de publication seul |
-| `task host:cli -- …` | une commande `topo-host` sur la base de développement (`task host:cli -- user reset editeur@exemple.org`) |
+| `task host:cli -- …` | une commande `croquis-host` sur la base de développement (`task host:cli -- user reset editeur@exemple.org`) |
 | `task host:psql` | console SQL |
 | `task host:reset` | efface tout (base, S3, miroirs) |
 | `task test:host` | tests du mode hébergé contre une base et un S3 jetables |
@@ -115,7 +115,7 @@ reconstruit et relancé à chaque modification du code Go, des thèmes ou de l'�
 que `task host:dev` (n'en lancez qu'un à la fois : même port 8080). `task docker:logs` affiche les journaux ;
 `docker compose --profile worker up` ajoute un worker de publication à part.
 
-**Images** (`Dockerfile`, cibles `topo` et `topo-host`) : `task docker:build` les construit en local. Chaque tag `v*`
+**Images** (`Dockerfile`, cibles `croquis` et `croquis-host`) : `task docker:build` les construit en local. Chaque tag `v*`
 les publie sur ghcr.io en multi-architecture (`.github/workflows/docker.yml`), et la CI les construit et les essaie à
 chaque poussée. `task docker:publish` pousse à la main (après `docker login`). Exemple de déploiement :
 [deploy/production/](deploy/production/README.md).
@@ -150,7 +150,7 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
   ESLint ; `node --check` sur chaque fichier de `internal/editor/web/` vérifie au moins la syntaxe.
 - **Rendus** : un calcul partagé entre PDF, site et éditeur vit une seule fois en Go (`internal/render`,
   `internal/geom`) ; l'éditeur le demande au serveur plutôt que de le refaire.
-- **Format des fichiers** : une clé ou une valeur nouvelle, qu'une version plus ancienne de topo ne saurait pas lire,
+- **Format des fichiers** : une clé ou une valeur nouvelle, qu'une version plus ancienne de croquis ne saurait pas lire,
   augmente la version du format (`model.FormatVersion`) ; la marche à suivre est dans
   [docs/format.md](docs/format.md#quand-le-format-change).
 - **Documentation** : une fonction visible se documente dans le guide qui la concerne ([docs/guide/](docs/guide/)),
@@ -186,7 +186,7 @@ pour ce commit, ou avec `LOCAL_CI=1`, elle lance `task ci` en local. Puis elle c
 (Linux, macOS, Windows) et la release GitHub ; les paquets de l'application de bureau, l'APK Android et le dépôt
 pacman suivent dans les workflows lancés par le tag.
 Versionnage sémantique ; en 0.x, un changement de format YAML est permis d'une version mineure à l'autre s'il
-s'accompagne d'une conversion (`topo migrate`).
+s'accompagne d'une conversion (`croquis migrate`).
 
 ## Sécurité
 

@@ -1,5 +1,5 @@
 // Package s3blob : blob.Store sur un stockage objet compatible S3 (SeaweedFS,
-// Garage, MinIO…) par minio-go. Réservé au service hébergé (cmd/topo-host).
+// Garage, MinIO…) par minio-go. Réservé au service hébergé (cmd/croquis-host).
 package s3blob
 
 import (

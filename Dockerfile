@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-# Images de topo (deux cibles) :
-#   docker build --target topo      -t topo .        topo autonome (check, build, serve) ; Typst inclus
-#   docker build --target topo-host -t topo-host .   service hébergé (docs/hebergement.md) ; Typst inclus
+# Images de croquis (deux cibles) :
+#   docker build --target croquis      -t croquis .        croquis autonome (check, build, serve) ; Typst inclus
+#   docker build --target croquis-host -t croquis-host .   service hébergé (docs/hebergement.md) ; Typst inclus
 # Multi-architecture (linux/amd64, linux/arm64) avec docker buildx ; voir aussi `task docker:*`
 # et .github/workflows/docker.yml (publication sur ghcr.io à chaque version).
 
@@ -18,7 +18,7 @@ ARG TARGETOS TARGETARCH
 ARG VERSION=dev
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/ ./cmd/topo ./cmd/topo-host
+    go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/ ./cmd/croquis ./cmd/croquis-host
 
 # ---- Typst : binaire officiel, somme SHA-256 vérifiée (scripts/typst-release.env) ----
 FROM --platform=$BUILDPLATFORM ${BASE_IMAGE} AS typst
@@ -37,30 +37,32 @@ RUN apk add --no-cache ca-certificates tzdata && \
     adduser -D -H -u 10001 -s /sbin/nologin topo
 COPY --from=typst /typst/typst /usr/local/bin/typst
 COPY --from=typst /typst/typst-LICENSE.txt /typst/typst-NOTICE.txt /usr/share/doc/typst/
-COPY LICENSE /usr/share/doc/topo/LICENSE
+COPY LICENSE /usr/share/doc/croquis/LICENSE
 # utilisateur sans dossier personnel : HOME en /tmp (git, caches), caches précisés par image
 ENV TOPO_TYPST=/usr/local/bin/typst HOME=/tmp
 LABEL org.opencontainers.image.source="https://github.com/puppetmaster/topos" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"
 
-# ---- topo autonome : le topo est monté sur /topo ----
-FROM base AS topo
-# git : publication du site sur GitHub Pages (topo serve, menu Publier)
+# ---- croquis autonome : le topo est monté sur /topo ----
+FROM base AS croquis
+# git : publication du site sur GitHub Pages (croquis serve, menu Publier)
 RUN apk add --no-cache git
-COPY --from=build /out/topo /usr/local/bin/topo
+COPY --from=build /out/croquis /usr/local/bin/croquis
+# ancien nom, pour les commandes déjà écrites (docker run … topo build)
+RUN ln -s croquis /usr/local/bin/topo
 USER topo
 WORKDIR /topo
 ENV XDG_CACHE_HOME=/tmp/cache
 EXPOSE 8080 8081
-ENTRYPOINT ["topo"]
+ENTRYPOINT ["croquis"]
 # écoute réseau : un jeton d'accès est exigé (affiché au démarrage)
 CMD ["serve", "/topo", "--addr", "0.0.0.0:8080"]
-LABEL org.opencontainers.image.title="topo" \
-      org.opencontainers.image.description="topo : topos d'escalade en données (PDF, site web, éditeur)"
+LABEL org.opencontainers.image.title="croquis" \
+      org.opencontainers.image.description="croquis : topos d'escalade en données (PDF, site web, éditeur)"
 
-# ---- service hébergé : configuration par variables TOPO_HOST_* (topo-host help) ----
-FROM base AS topo-host
-COPY --from=build /out/topo-host /usr/local/bin/topo-host
+# ---- service hébergé : configuration par variables TOPO_HOST_* (croquis-host help) ----
+FROM base AS croquis-host
+COPY --from=build /out/croquis-host /usr/local/bin/croquis-host
 RUN mkdir -p /cache && chown topo:topo /cache
 USER topo
 WORKDIR /cache
@@ -69,7 +71,7 @@ ENV XDG_CACHE_HOME=/cache/xdg
 VOLUME /cache
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD wget -q -O /dev/null http://127.0.0.1:8080/sante || exit 1
-ENTRYPOINT ["topo-host"]
+ENTRYPOINT ["croquis-host"]
 CMD ["serve", "--addr", "0.0.0.0:8080", "--cache", "/cache"]
-LABEL org.opencontainers.image.title="topo-host" \
-      org.opencontainers.image.description="topo-host : topos d'escalade en service hébergé (PostgreSQL, S3)"
+LABEL org.opencontainers.image.title="croquis-host" \
+      org.opencontainers.image.description="croquis-host : topos d'escalade en service hébergé (PostgreSQL, S3)"

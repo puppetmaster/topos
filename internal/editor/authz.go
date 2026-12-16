@@ -8,10 +8,10 @@ import (
 	"strings"
 )
 
-// Mode hébergé (docs/hebergement.md § 5) : l'éditeur est embarqué par cmd/topo-host,
+// Mode hébergé (docs/hebergement.md § 5) : l'éditeur est embarqué par cmd/croquis-host,
 // un par espace, derrière l'authentification du service. Il ne connaît ni comptes ni
 // rôles : il classe chaque route (lire, modifier le contenu, gérer la structure) et
-// demande à l'Authorizer fourni. Sans Authorizer (topo serve, application de bureau),
+// demande à l'Authorizer fourni. Sans Authorizer (croquis serve, application de bureau),
 // rien ne change : le jeton d'accès protège tout.
 
 // Action : ce qu'une route demande.

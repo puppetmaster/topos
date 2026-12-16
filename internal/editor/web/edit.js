@@ -4,7 +4,7 @@
 
 // ---------- routage ----------
 const errorPage = (title, msg, file, back) => {
-  document.title = title + ' · Topo';
+  document.title = title + ' · Croquis';
   $('#app').replaceChildren(h('div', { class: 'shell' }, appHeader({ active: back && back.active || 'topos', web: null, crumbs: [{ label: back && back.label || 'Topos', href: back && back.href || '/edit' }, { label: title }] }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       h('div', { class: 'banner', role: 'alert' }, h('div', null, h('strong', null, title), h('p', { class: 'errmsg' }, msg),

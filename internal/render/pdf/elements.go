@@ -89,7 +89,7 @@ func parseElements(b []byte) ([]Element, error) {
 func QueryElements(ctx context.Context, rc *render.Context) ([]Element, error) {
 	typst, err := TypstPath()
 	if err != nil {
-		return nil, fmt.Errorf("typst introuvable (nécessaire pour le PDF ; à côté de topo, dans le PATH ou TOPO_TYPST) : %w", err)
+		return nil, fmt.Errorf("typst introuvable (nécessaire pour le PDF ; à côté de croquis, dans le PATH ou TOPO_TYPST) : %w", err)
 	}
 	args := append([]string{"query"}, typstCommon(rc.OutDir)...)
 	args = append(args, "topo.typ", elementLabel, "--field", "value")

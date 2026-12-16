@@ -1,7 +1,7 @@
-# topo — des topos d'escalade, du terrain à l'imprimé
+# croquis — des topos d'escalade, du terrain à l'imprimé
 
-**topo** sert à fabriquer des topos d'escalade : vous ajoutez les photos de la falaise, vous tracez les voies à la
-souris, au doigt ou au stylet, vous remplissez les informations, et topo produit en même temps :
+**croquis** sert à fabriquer des topos d'escalade : vous ajoutez les photos de la falaise, vous tracez les voies à la
+souris, au doigt ou au stylet, vous remplissez les informations, et croquis produit en même temps :
 
 - un **PDF** soigné, prêt à imprimer ou à partager ;
 - une **page web** qui se lit sur téléphone, même sans réseau au pied de la falaise, avec recherche de voies,
@@ -9,7 +9,7 @@ souris, au doigt ou au stylet, vous remplissez les informations, et topo produit
 
 et les publie en ligne d'un clic, gratuitement, sur GitHub ou Codeberg.
 
-Vos topos restent des fichiers à vous (texte, Markdown et photos), lisibles sans topo, faciles à sauvegarder et à
+Vos topos restent des fichiers à vous (texte, Markdown et photos), lisibles sans croquis, faciles à sauvegarder et à
 partager. Plusieurs topos peuvent partager les mêmes falaises : une correction se fait une seule fois.
 
 ## Installer
@@ -22,24 +22,24 @@ partager. Plusieurs topos peuvent partager les mêmes falaises : une correction 
 **En ligne de commande**, avec Go installé :
 
 ```sh
-go install github.com/puppetmaster/topos/cmd/topo@latest
+go install github.com/puppetmaster/topos/cmd/croquis@latest
 ```
 
 Pour produire le PDF, il faut aussi [Typst](https://typst.app) : la version testée est Typst 0.15.1, que
-`scripts/install-typst.sh` installe. topo le cherche à côté de lui-même, dans le `PATH`, ou à l'emplacement donné
+`scripts/install-typst.sh` installe. croquis le cherche à côté de lui-même, dans le `PATH`, ou à l'emplacement donné
 par `TOPO_TYPST`. Les polices sont fournies.
 
 **Avec Docker**, Typst compris :
 
 ```sh
 docker run --rm -p 8080:8080 -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/topo   # l'éditeur (jeton affiché au démarrage)
-docker run --rm -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/topo build /topo
+docker run --rm -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/croquis build /topo
 ```
 
 ## Votre premier topo
 
-1. Ouvrez l'application, ou lancez `topo serve` puis ouvrez <http://127.0.0.1:8080>.
-2. Sur l'accueil, cliquez sur **Nouveau topo** et donnez-lui un titre. topo crée le topo, un premier site et un
+1. Ouvrez l'application, ou lancez `croquis serve` puis ouvrez <http://127.0.0.1:8080>.
+2. Sur l'accueil, cliquez sur **Nouveau topo** et donnez-lui un titre. croquis crée le topo, un premier site et un
    premier secteur dans votre dossier des topos (`~/Topos`).
 3. Une carte **Premiers pas** vous guide : déposez une **photo** de la falaise dans le secteur.
 4. Choisissez l'outil **Tracer**, cliquez du pied au sommet d'une voie, puis donnez-lui un nom et une cotation.
@@ -49,10 +49,10 @@ docker run --rm -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/topo build /topo
 
 Tout s'enregistre tout seul, et chaque étape s'annule avec `Ctrl+Z`.
 
-Pour voir un topo complet : `topo build examples/demo`, puis ouvrez `examples/demo/build/site/index.html` dans un
+Pour voir un topo complet : `croquis build examples/demo`, puis ouvrez `examples/demo/build/site/index.html` dans un
 navigateur.
 
-## Les mots de topo
+## Les mots de croquis
 
 - Un **topo** est le document que l'on publie : un titre, des informations, une apparence, et un ou plusieurs sites.
 - Un **site** est une falaise ; il est découpé en **secteurs**, qui portent les photos et les voies.
@@ -64,18 +64,18 @@ navigateur.
 
 | Commande | Rôle |
 |---|---|
-| `topo serve [dossier]` | l'éditeur ; sans dossier, l'accueil |
-| `topo init <dossier>` | un nouveau topo (un site, un secteur d'exemple) |
-| `topo init --library <dossier>` | une nouvelle bibliothèque |
-| `topo new-site`, `new-topo`, `new-sector` | ajouter un site, un topo ou un secteur |
-| `topo check [dossier]` | vérifier un topo ou une bibliothèque : numéros, images, cotations, tracés |
-| `topo build [dossier]` | générer le PDF et la page web dans `build/` (`--pdf`, `--site`, `--site-pdf`, `-o`) |
-| `topo build --print [dossier]` | PDF pour une imprimerie dans `build/print/` : pages intérieures et couverture à plat (`--spine`, `--pdfx`) |
-| `topo clone <compte/dépôt>` | récupérer un topo sauvegardé sur GitHub ou Codeberg |
-| `topo migrate` | convertir un ancien topo, ou réunir des topos en bibliothèque |
-| `topo version` | la version de topo et du format de fichiers |
+| `croquis serve [dossier]` | l'éditeur ; sans dossier, l'accueil |
+| `croquis init <dossier>` | un nouveau topo (un site, un secteur d'exemple) |
+| `croquis init --library <dossier>` | une nouvelle bibliothèque |
+| `croquis new-site`, `new-topo`, `new-sector` | ajouter un site, un topo ou un secteur |
+| `croquis check [dossier]` | vérifier un topo ou une bibliothèque : numéros, images, cotations, tracés |
+| `croquis build [dossier]` | générer le PDF et la page web dans `build/` (`--pdf`, `--site`, `--site-pdf`, `-o`) |
+| `croquis build --print [dossier]` | PDF pour une imprimerie dans `build/print/` : pages intérieures et couverture à plat (`--spine`, `--pdfx`) |
+| `croquis clone <compte/dépôt>` | récupérer un topo sauvegardé sur GitHub ou Codeberg |
+| `croquis migrate` | convertir un ancien topo, ou réunir des topos en bibliothèque |
+| `croquis version` | la version de croquis et du format de fichiers |
 
-`topo help` donne toutes les options.
+`croquis help` donne toutes les options.
 
 ## Pour aller plus loin
 
@@ -84,9 +84,9 @@ navigateur.
 - [Faire imprimer le topo](docs/guide/impression.md) : fichiers pour une imprimerie, fond perdu, dos, CMJN.
 - [Bibliothèques](docs/guide/bibliotheque.md) : plusieurs topos qui partagent leurs sites.
 - [Publier et sauvegarder](docs/guide/publier.md) : GitHub, Codeberg, travail à plusieurs, hébergement.
-- [Sécurité](docs/guide/securite.md) : ce que topo protège, et comment.
+- [Sécurité](docs/guide/securite.md) : ce que croquis protège, et comment.
 - [Le format des fichiers](docs/format.md) : la référence, clé par clé.
-- [Le service hébergé](docs/guide/service-heberge.md) : topo en ligne pour un club ou une fédération (`topo-host`).
+- [Le service hébergé](docs/guide/service-heberge.md) : croquis en ligne pour un club ou une fédération (`croquis-host`).
 - Anciens topos Typst / Inkscape (« shiroa ») : des scripts de migration sont dans [tools/shiroa/](tools/shiroa/README.md).
 
 ## Contribuer

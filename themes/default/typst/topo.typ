@@ -1,4 +1,4 @@
-// Gabarit Typst du thème par défaut : lit data.json (écrit par `topo build`).
+// Gabarit Typst du thème par défaut : lit data.json (écrit par `croquis build`).
 #let data = json("data.json")
 
 // ---- format et mesures -------------------------------------------------
@@ -18,7 +18,7 @@
 #let k = k0 * st-scale                          // échelle des tailles de texte et des espacements
 #let mg = style.at("margin", default: 12) * 1mm * k0
 #let mg-bottom = mg + 3mm
-// ---- impression (topo build --print) ----------------------------------------
+// ---- impression (croquis build --print) ----------------------------------------
 // data.print absent : PDF à l'écran. Sinon, part = "interior" (pages intérieures : fond perdu, marge de
 // reliure côté dos, nombre de pages pair, sans couverture) ou "cover" (couverture à plat : 4e, dos, 1re).
 #let print = data.at("print", default: none)

@@ -425,7 +425,7 @@ func (s *scope) ensureSiteRepo(ctx context.Context, acct *github.Account, t *mod
 	if f.PagesBranch() == "" {
 		return model.Publish{}, errNoPages
 	}
-	repo, err := s.freeRepo(ctx, acct, repoBase(t.Title, "topo"), desc+" (publié par topo)", false)
+	repo, err := s.freeRepo(ctx, acct, repoBase(t.Title, "topo"), desc+" (publié par croquis)", false)
 	if err != nil {
 		return model.Publish{}, err
 	}
