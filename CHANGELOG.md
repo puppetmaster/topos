@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Application de bureau et accueil de `topo serve` : la **connexion à GitHub** depuis « Ouvrir depuis GitHub ou
+  Codeberg » arrêtait l'application au moment où le compte était connecté (il fallait la relancer, connectée).
+
 ## [0.11.0] - 2026-12-16
 
 ### Ajouté
