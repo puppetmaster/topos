@@ -1,0 +1,106 @@
+'use strict';
+// Tests de l'état du secteur (web/sector-state.js : payload, snapshot, historique ; web/sector-nodes.js : points)
+// dans le bac à sable de jsenv.js : lancés par editorjs_test.go ou `node testdata/sector_state_test.js`.
+const assert = require('assert');
+const { load } = require('./jsenv.js');
+// les valeurs du bac à sable viennent d'un autre « royaume » (Array, Object) : comparées en JSON
+const J = x => JSON.parse(JSON.stringify(x));
+const eq = (a, b, msg) => assert.deepStrictEqual(J(a), J(b), msg);
+
+// un secteur de deux voies, comme le renvoie GET /api/sector/…
+function sector() {
+  const env = load();
+  env.run(`site = 'demo'; slug = 'mur'; topo = { sites: [], sectors: [], bands: [], text: {} }; WS = { sites: [] };
+    data = { mtime: '1', file: '01-mur.yaml', name: 'Mur', description: '', photos: [], illustrations: [], page_breaks: ['3'], routes: [
+      { num: '1', name: 'Un', grade: '6a', description: '', openers: ['Moi'], status: '', line: { photo: 'p', points: [[0.1, 0.9], [0.1, 0.5], [0.1, 0.1]], belays: [] }, lines: [], pitches: [] },
+      { num: '2', name: 'Deux', grade: '6b', description: '', openers: [], status: '', line: null, lines: [], pitches: [
+        { orig: 0, grade: '5c', length: 20 }, { orig: 1, grade: '6a', length: 25 } ] } ] };
+    for (const g of ['6a', '6b', '5c']) grades.set(g, { valid: true });
+    grades.set('zz', { valid: false });
+    initState();
+    // page non construite : ses éléments (el) sont de faux éléments, que les rendus peuvent toucher
+    Object.setPrototypeOf(el, __fake('el'));`);
+  return env;
+}
+
+// ce qui s'écrit : le secteur tel qu'il est, positions dans le fichier comprises
+let env = sector();
+let p = env.get('payload')();
+assert.strictEqual(p.name, 'Mur');
+eq(p.page_breaks, ['3']);
+assert.strictEqual(p.pdf_layout, '', 'auto : clé vide');
+eq(p.routes.map(r => [r.orig, r.num, r.grade]), [[0, '1', '6a'], [1, '2', '6b']]);
+eq(p.routes[1].pitches.map(x => [x.orig, x.grade, x.length]), [[0, '5c', 20], [1, '6a', 25]]);
+// la clé de comparaison ignore les positions (orig), qui changent à chaque enregistrement
+const keyOf = env.get('keyOf');
+assert.strictEqual(keyOf({ a: 1, orig: 3 }), keyOf({ a: 1, orig: 7 }));
+assert.strictEqual(env.get('snapshot')().problems.length, 0);
+assert.strictEqual(env.get('snapshot')().key, env.run('S.savedKey'), 'au chargement : tout est enregistré');
+
+// Un tracé réduit à un point (removePoint, qui modifie le tracé sur place) : le dernier tracé enregistré part à sa
+// place, jamais le tracé à un point (régression : l'état enregistré partageait les objets de tracé).
+env.run(`const l = S.routes[0].lines[0]; removePoint(l, 2); removePoint(l, 1);`);
+assert.strictEqual(env.run('S.routes[0].lines[0].points.length'), 1);
+let s = env.get('snapshot')();
+eq(s.problems, ['le tracé de la voie 1 n\'a qu\'un point (il en faut 2 au moins)']);
+assert.strictEqual(s.body.routes[0].line.points.length, 3, 'repli : le dernier tracé enregistré');
+assert.strictEqual(s.body.routes[1].name, 'Deux', 'le reste s\'écrit');
+
+// cotation illisible, nom vide, interdiction trop longue : chaque partie garde sa dernière valeur enregistrée
+env = sector();
+env.run(`S.routes[1].grade = 'zz'; S.name = ' '; S.routes[0].warning = 'x'.repeat(2000); S.routes[0].name = 'Un bis';`);
+s = env.get('snapshot')();
+assert.strictEqual(s.body.routes[1].grade, '6b');
+assert.strictEqual(s.body.name, 'Mur');
+assert.strictEqual(s.body.routes[0].warning, '');
+assert.strictEqual(s.body.routes[0].name, 'Un bis', 'les autres changements partent');
+assert.strictEqual(s.problems.length, 3, JSON.stringify(s.problems));
+// cotation en cours de vérification (inconnue du cache) : pas encore écrite non plus
+env.run(`S.routes[1].grade = '7c'; S.name = 'Mur'; S.routes[0].warning = '';`);
+s = env.get('snapshot')();
+eq(s.problems, ['cotation de la voie 2 en cours de vérification']);
+// longueur sans cotation : les longueurs enregistrées partent, telles quelles
+env = sector();
+env.run(`S.routes[1].pitches[0].grade = '';`);
+s = env.get('snapshot')();
+eq(s.body.routes[1].pitches.map(x => x.grade), ['5c', '6a']);
+assert.strictEqual(s.pitchSubst[1], true);
+
+// historique : annuler et rétablir
+env = sector();
+env.run(`pushHistory(); S.name = 'Nouveau nom'; S.routes[0].grade = '6b';`);
+env.run('undo()');
+assert.strictEqual(env.run('S.name'), 'Mur');
+assert.strictEqual(env.run('S.routes[0].grade'), '6a');
+env.run('redo()');
+assert.strictEqual(env.run('S.name'), 'Nouveau nom');
+assert.strictEqual(env.run('S.undo.length'), 1);
+// plafond : 300 étapes
+env.run('for (let i = 0; i < 320; i++) pushHistory();');
+assert.strictEqual(env.run('S.undo.length'), 300);
+assert.strictEqual(env.run('S.redo.length'), 0, 'une nouvelle action vide « rétablir »');
+
+// points : insertion et suppression renumérotent relais et nœuds
+env = sector();
+env.run(`globalThis.L = { points: [[0, 1], [0, 0.5], [0, 0]], belays: [{ at: 1, type: 'relais' }, { at: 2, type: 'chaine' }], nodes: [] };
+  insertPoint(L, 1, [0, 0.8]);`);
+eq(env.run('L.belays.map(b => b.at)'), [2, 3]);
+env.run('removePoint(L, 2)');
+eq(env.run('L.belays'), [{ at: 2, type: 'chaine' }], 'le relais du point retiré part avec lui');
+assert.strictEqual(env.run('L.points.length'), 3);
+
+// petites fonctions de l'état
+const clampNum = env.get('clampNum'), illIsCol = env.get('illIsCol'), pageBreakList = env.get('pageBreakList');
+assert.strictEqual(clampNum('12,5', 0, 100, 1), 12, 'virgule : parseFloat s\'arrête à la virgule');
+assert.strictEqual(clampNum('150', 0, 100, 1), 100);
+assert.strictEqual(clampNum('0.123', 0, 1, 1), 0.12);
+assert.strictEqual(clampNum('abc', 0, 1, 7), 7);
+assert.strictEqual(illIsCol(0), true, 'absente : une colonne');
+assert.strictEqual(illIsCol(48), true, 'aimant de la colonne');
+assert.strictEqual(illIsCol(30), false);
+assert.strictEqual(illIsCol(60), false);
+eq(pageBreakList('3, 7;7  12'), ['3', '7', '12']);
+eq(pageBreakList(''), []);
+eq(pageBreakList(null), []);
+
+console.log('sector_state_test.js : ok');

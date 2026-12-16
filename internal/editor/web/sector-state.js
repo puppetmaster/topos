@@ -225,7 +225,9 @@ async function send(snap, o) {
     for (const ts of topo.sectors) if (ts.site === site && ts.slug === slug) ts.name = res.name;
     const sts = mySite(), sec = sts && sts.sectors.find(x => x.slug === slug); if (sec) sec.name = res.name;
     S.mtime = res.mtime;
-    S.savedP = snap.body; S.savedKey = snap.key;
+    // une copie : payload() reprend les objets de tracé eux-mêmes, que l'édition modifie sur place (removePoint…) ; le
+    // dernier état enregistré, qui sert de repli à snapshot(), ne doit pas les suivre
+    S.savedP = structuredClone(snap.body); S.savedKey = snap.key;
     if (el.banner) el.banner.replaceChildren();
     if (res.issues && res.issues.length) toast('Attention : ' + res.issues.slice(0, 3).join(' ; '), 'warn');
     renderList(); renderSvg();
@@ -300,7 +302,7 @@ function initState() {
   try { S.magnetOn = localStorage.getItem('topo.edit.magnet') !== '0'; } catch (e) { /* stockage indisponible : actif */ }
   try { S.onphoto = localStorage.getItem('topo.edit.onphoto') === '1'; S.quick = localStorage.getItem('topo.edit.quick') === '1'; } catch (e) { /* stockage indisponible : repliés */ }
   loadFrom(data);
-  S.savedP = payload(); S.savedKey = keyOf(S.savedP);
+  S.savedP = structuredClone(payload()); S.savedKey = keyOf(S.savedP); // copie : voir send()
   AS = Autosave.create({
     snapshot, saved: () => S.savedKey, send,
     onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); titleOf(i.state !== 'ok'); } },
