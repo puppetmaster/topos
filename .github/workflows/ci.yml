@@ -35,6 +35,9 @@ jobs:
         run: task fmt:check vet test test:race build topo:check
       - name: Vulnérabilités connues
         run: task vuln
+      # avec les étapes ci-dessus, tout `task ci` : `task release` se fie à ce job
+      - name: Exemple compilé (PDF, site), workflows de publication
+        run: task topo:build ci:publication:check
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15.0
