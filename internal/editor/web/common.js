@@ -172,12 +172,17 @@ function lvIcon(level) {
 }
 // Pastille de niveau : icône + mot (« Topo », « Site », « Secteur »).
 const lvChip = level => h('span', { class: 'lvchip lv-' + level }, lvIcon(level), h('span', { class: 'lvword' }, LEVELS[level].word));
-// Logo de l'application : un rond bleu et une voie (comme l'icône de l'onglet).
-const logo = () => sv('svg', { class: 'logo', viewBox: '0 0 32 32', width: 24, height: 24, 'aria-hidden': 'true', focusable: 'false' },
-  sv('circle', { cx: 16, cy: 16, r: 15, fill: 'currentColor' }),
-  sv('path', { d: 'M9 24 C12 14 14 12 16 8 S 21 6 23 7', stroke: '#fff', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }));
-// Titre de l'onglet : « Ultime atome · Arcenant · Topo ».
-const setTitle = (dirty, ...parts) => { document.title = (dirty ? '● ' : '') + parts.filter(Boolean).join(' · ') + ' · Topo'; };
+// Logo de l'application (desktop/build/appicon.svg, sans les traits fins illisibles à cette taille ; comme l'icône
+// de l'onglet) : une falaise, une voie et son relais.
+const logo = () => sv('svg', { class: 'logo', viewBox: '-1.5 -1.5 99 99', width: 24, height: 24, 'aria-hidden': 'true', focusable: 'false' },
+  sv('rect', { width: 96, height: 96, rx: 6, fill: '#faf8f5', stroke: '#1e293b', 'stroke-width': 4 }),
+  sv('path', { d: 'm18 24h36l4 10-3 18 4 16-3 12H18z', fill: '#fff', stroke: '#1e293b', 'stroke-width': 5, 'stroke-linejoin': 'round' }),
+  sv('path', { d: 'M54 24h20v56H56l3-12-4-16 3-18z', fill: '#e2e8f0', stroke: '#1e293b', 'stroke-width': 4, 'stroke-linejoin': 'round' }),
+  sv('path', { d: 'M38 76c-3-14 5-26 2-44', fill: 'none', stroke: '#d95d39', 'stroke-width': 5, 'stroke-linecap': 'round' }),
+  sv('circle', { cx: 40, cy: 30, r: 6, fill: '#d95d39', stroke: '#1e293b', 'stroke-width': 2 }),
+  sv('path', { d: 'M14 80h66', stroke: '#1e293b', 'stroke-width': 6, 'stroke-linecap': 'round' }));
+// Titre de l'onglet : « Ultime atome · Arcenant · Croquis ».
+const setTitle = (dirty, ...parts) => { document.title = (dirty ? '● ' : '') + parts.filter(Boolean).join(' · ') + ' · Croquis'; };
 
 // Fil d'Ariane de l'en-tête : items [{ label, href, level }] ; le dernier est la page courante (pas de lien). Il ne
 // répète pas ce que l'en-tête montre déjà : le dossier ouvert (« Mes topos »), la liste Topos ou Sites (boutons
@@ -582,7 +587,7 @@ function appHeader(o) {
   const web = o.web === undefined ? (CTX.topo ? '/' : null) : o.web;
   const crumbs = o.crumbs ? headCrumbs(o.crumbs, o.tabs) : [];
   return h('div', { class: 'appbar' }, h('header', { class: 'apphead' },
-    h('a', { class: 'brand', href: '/edit', title: 'Topo : accueil', 'aria-label': 'Topo : accueil', onclick: o.guard ? ev => { if (!o.guard('/edit')) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, 'Topo')),
+    h('a', { class: 'brand', href: '/edit', title: 'Croquis : accueil', 'aria-label': 'Croquis : accueil', onclick: o.guard ? ev => { if (!o.guard('/edit')) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, 'Croquis')),
     placesButton(o.guard),
     WS && !WS.standalone ? navBar(o.active, o.guard) : null,
     crumbs.length ? crumbNav(crumbs, o.guard) : h('span', { class: 'sp' }),
