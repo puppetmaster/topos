@@ -12,7 +12,8 @@ url="https://github.com/puppetmaster/topos"
 license=('AGPL-3.0-or-later')
 depends=('gtk4' 'webkitgtk-6.0' 'typst' 'git')
 makedepends=('go')
-optdepends=('github-cli: accès à GitHub pour « Publier le site » (gh auth setup-git)')
+optdepends=('github-cli: accès à GitHub pour « Publier le site » (gh auth setup-git)'
+            "ghostscript: PDF/X-4 en CMJN pour l'imprimerie (topo build --print --pdfx)")
 options=('!lto' '!debug')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$_tag.tar.gz")
 sha256sums=('SKIP')

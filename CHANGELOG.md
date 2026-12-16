@@ -37,6 +37,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - PDF : **rien n'est plus écrit sur une image de couverture** (titre, auteurs, date) : elle est imprimée telle quelle,
   les textes se composent dans l'éditeur. `cover_title` n'a plus d'effet. Le PDF d'un site sans couverture a une
   couverture générée (ses photos et son nom) au lieu de sa vignette sans titre.
+- Paquet Arch Linux : Ghostscript en dépendance facultative (`ghostscript`), pour le PDF/X-4 de l'imprimerie.
 
 ## [0.10.0] - 2026-12-15
 
