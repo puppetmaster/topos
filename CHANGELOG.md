@@ -162,6 +162,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   `publish:pages` / `publish:rsync` restent.
 
 ### Corrigé
+- Éditeur : un tracé réduit à un seul point (points supprimés un à un) partait à l'enregistrement automatique au
+  lieu du dernier tracé valide ; `topo check` le signalait ensuite (« doit contenir au moins 2 points »).
 - PDF : avec la couverture en portrait, l'aperçu d'une page libre ou d'un secteur s'ouvrait sur une page blanche.
 - Application Android : l'application se fermait quand elle passait en arrière-plan (navigateur ouvert pour se
   connecter à GitHub ou Codeberg) et la connexion n'aboutissait jamais. Un service au premier plan (notification
