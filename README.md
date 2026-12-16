@@ -32,7 +32,7 @@ par `TOPO_TYPST`. Les polices sont fournies.
 **Avec Docker**, Typst compris :
 
 ```sh
-docker run --rm -p 8080:8080 -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/topo   # l'éditeur (jeton affiché au démarrage)
+docker run --rm -p 8080:8080 -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/croquis# l'éditeur (jeton affiché au démarrage)
 docker run --rm -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/croquis build /topo
 ```
 

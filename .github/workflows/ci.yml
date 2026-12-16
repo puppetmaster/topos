@@ -64,16 +64,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
-      - name: Construire topo et croquis-host
+      - name: Construire croquis et croquis-host
         run: |
-          docker buildx build --load --target topo -t topo:ci .
+          docker buildx build --load --target croquis -t croquis:ci .
           docker buildx build --load --target croquis-host -t croquis-host:ci .
       - name: Essai des images
         run: |
           docker run --rm croquis-host:ci version
-          docker run --rm -v "$PWD/examples/demo:/topo:ro" topo:ci check /topo
+          docker run --rm -v "$PWD/examples/demo:/topo:ro" croquis:ci check /topo
           out=$(mktemp -d) && chmod 777 "$out"
-          docker run --rm -v "$PWD/examples/demo:/topo:ro" -v "$out:/out" topo:ci build /topo -o /out
+          docker run --rm -v "$PWD/examples/demo:/topo:ro" -v "$out:/out" croquis:ci build /topo -o /out
           test -s "$out"/pdf/*.pdf
 
   # Application de bureau (desktop/, module à part : Wails, cgo, GTK 4 et WebKitGTK 6) :
