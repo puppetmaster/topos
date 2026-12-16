@@ -29,6 +29,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   servait seulement au PDF du site seul.
 - Éditeur : menu Aperçu ▾, « **Pour l'imprimerie…** » prépare ces fichiers (papier des pages intérieures choisi dans une liste, dos calculé ou donné par l'imprimeur, PDF/X-4 au choix), affiche le récapitulatif et
   les télécharge dans une archive zip, sans rien écrire dans le topo ni le publier avec la page web.
+- **Dépôt pacman** `topos` pour Arch Linux, signé avec GPG et mis à jour à chaque version : `pacman -Syu` installe
+  et met à jour l'application et la commande (voir `desktop/README.md`).
 
 ### Modifié
 - **Format des fichiers 2** : un topo qui a une couverture composée (`cover_design:`) passe au format 2 (écrit par

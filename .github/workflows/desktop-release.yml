@@ -93,6 +93,59 @@ jobs:
           path: dist-arch/*.pkg.tar.zst
           if-no-files-found: error
 
+  # Dépôt pacman « topos » servi par la release GitHub « arch » (pré-version, jamais la
+  # dernière version) : le paquet du tag, sa signature et la base topos.db signée. Clé GPG dans
+  # le secret ARCH_REPO_GPG_KEY (scripts/arch-repo-key.sh) ; sans lui, le dépôt n'est pas mis à
+  # jour et le run le signale.
+  arch-repo:
+    if: github.ref_type == 'tag' && !contains(github.ref_name, '-') # pas les versions d'essai (v1.2.0-rc.1)
+    needs: [arch]
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    permissions:
+      contents: write # release « arch »
+    concurrency: arch-repo
+    steps:
+      - name: Dépendances
+        run: pacman -Syu --noconfirm --needed git github-cli gnupg
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-arch-x86_64
+          path: pkg
+      - name: Dépôt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ secrets.ARCH_REPO_GPG_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::secret ARCH_REPO_GPG_KEY absent : dépôt Arch non mis à jour (scripts/arch-repo-key.sh)"
+            exit 0
+          fi
+          export GNUPGHOME=$RUNNER_TEMP/gnupg
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s\n' "$KEY" | gpg --batch --import
+          fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
+          pkg=$(ls pkg/topos-*.pkg.tar.zst)
+          r=(--repo "$GITHUB_REPOSITORY")
+          if ! gh release view arch "${r[@]}" >/dev/null 2>&1; then
+            gh release create arch "${r[@]}" --prerelease --latest=false --title "Dépôt Arch Linux" \
+              --notes "Dépôt pacman de topo, mis à jour à chaque version. Installation : desktop/README.md (Arch Linux)."
+          fi
+          mkdir repo
+          gh release download arch "${r[@]}" -D repo -p 'topos.db' -p 'topos.db.sig' -p 'topos.files' -p 'topos.files.sig' || true
+          old=$(gh release view arch "${r[@]}" --json assets --jq '.assets[].name | select(endswith(".pkg.tar.zst") or endswith(".pkg.tar.zst.sig"))')
+          scripts/arch-repo.sh "$pkg" repo "$fpr"
+          gpg --batch --armor --export "$fpr" > repo/topos.asc
+          name=$(basename "$pkg")
+          cd repo
+          gh release upload arch "${r[@]}" --clobber -- "$name" "$name.sig" topos.db topos.db.sig topos.files topos.files.sig topos.asc
+          # anciennes versions : retirées de la base par repo-add, puis de la release
+          for a in $old; do
+            case "$a" in "$name" | "$name.sig") ;; *) gh release delete-asset arch "$a" "${r[@]}" --yes ;; esac
+          done
+
   release:
     if: github.ref_type == 'tag'
     needs: [package, arch]
