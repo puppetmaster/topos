@@ -42,9 +42,10 @@ func (french) Parse(s string) (Grade, bool) {
 		return unknown(s), false
 	}
 	if _, rest, has := strings.Cut(t, "/"); has {
-		// alternative : "c", "c+" ou "6a" ; doit être lisible.
+		// alternative : "c", "c+", "6a" ou le "+" implicite de "7a/+".
 		rest = strings.TrimSpace(rest)
-		if _, _, ok := frenchRank(rest); !ok && !regexp.MustCompile(`^[abc]\+?$`).MatchString(rest) {
+		shorthandPlus := rest == "+" && strings.ContainsAny(first, "abc") && !strings.HasSuffix(first, "+")
+		if _, _, ok := frenchRank(rest); !ok && !regexp.MustCompile(`^[abc]\+?$`).MatchString(rest) && !shorthandPlus {
 			return unknown(s), false
 		}
 	}

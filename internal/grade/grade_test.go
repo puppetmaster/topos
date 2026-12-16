@@ -16,6 +16,7 @@ func TestFrenchParse(t *testing.T) {
 		{"6b+/c", true, "6", false},
 		{"5c+/6a", true, "5", false},
 		{"7a+/b", true, "7", false},
+		{"7a/+", true, "7", false},
 		{"?", true, "?", true},
 		{"", true, "?", true},
 		{"4c+", true, "4", false},
@@ -29,6 +30,10 @@ func TestFrenchParse(t *testing.T) {
 		if ok != c.ok || g.Band != c.band || g.IsUnknown() != c.unk {
 			t.Errorf("Parse(%q) = %+v ok=%v ; attendu ok=%v band=%s", c.in, g, ok, c.ok, c.band)
 		}
+	}
+	g, ok := sys.Parse("7a/+")
+	if !ok || g.Rank != 700 || g.Band != "7" {
+		t.Errorf("Parse(%q) = %+v ok=%v ; attendu le rang de 7a dans la bande 7", "7a/+", g, ok)
 	}
 }
 
