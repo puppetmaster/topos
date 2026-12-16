@@ -88,6 +88,10 @@ func Start(ctx context.Context, opts Options) (*Server, error) {
 		s.wg.Add(1)
 		go func() { defer s.wg.Done(); s.autoVersionLoop(runCtx) }()
 	}
+	if opts.AutoPull >= 0 {
+		s.wg.Add(1)
+		go func() { defer s.wg.Done(); s.autoPullLoop(runCtx) }()
+	}
 	return s, nil
 }
 

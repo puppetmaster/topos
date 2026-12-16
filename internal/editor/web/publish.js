@@ -447,8 +447,39 @@ async function pubBadgeRefresh() {
     btn.classList.toggle('haspending', n > 0 || running);
     btn.dataset.pending = running ? '…' : n > 0 ? (n > 99 ? '99+' : String(n)) : '';
     btn.title = running ? 'Publication en cours' : n > 0 ? n + (n > 1 ? ' modifications pas encore publiées' : ' modification pas encore publiée') + ' : publier' : 'Publier le site et sauvegarder les données';
+    const pull = info.data && info.data.pull;
+    if (pull && pull.conflict && !running) {
+      btn.classList.add('haspending');
+      btn.dataset.pending = '!';
+      btn.title = 'Des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : publier pour choisir quoi garder';
+    }
+    if (pull) pullNotice(pull);
   }
   pubBadgeTimer = setTimeout(pubBadgeRefresh, document.hidden ? 300000 : 60000);
+}
+
+// Récupération automatique des versions faites ailleurs (internal/editor/autopull.go) : un message à chaque nouvelle
+// fusion, et une fois par conflit. Mémorisé pour l'onglet : changer de page ne répète rien, et la première page ouverte
+// ne signale pas une fusion plus ancienne qu'elle.
+function pullNotice(pull) {
+  let seen = null;
+  try { seen = sessionStorage.getItem('croquis-pull-merged'); } catch (e) { /* stockage indisponible */ }
+  const merged = pull.merged_at || '';
+  if (seen === null) seen = merged;
+  else if (merged && merged !== seen) {
+    toast('Modifications faites ailleurs récupérées' + (pull.merged > 1 ? ' (' + pull.merged + ' versions)' : ''));
+    seen = merged;
+  }
+  let conflict = '';
+  try { conflict = sessionStorage.getItem('croquis-pull-conflict') || ''; } catch (e) { /* idem */ }
+  if (pull.conflict && !conflict) {
+    toast('Des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : rien n\'a été fusionné.', 'err',
+      { label: 'Publier', onclick: () => publishDialog() });
+  }
+  try {
+    sessionStorage.setItem('croquis-pull-merged', seen);
+    sessionStorage.setItem('croquis-pull-conflict', pull.conflict ? '1' : '');
+  } catch (e) { /* idem */ }
 }
 
 // Service hébergé (croquis-host) : le site est construit par la file de tâches du service puis servi à son adresse
