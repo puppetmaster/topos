@@ -88,10 +88,18 @@ var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 {{if .Disabled}}<input type="hidden" name="disable" value="0"><button class="link">Réactiver</button>{{else}}<input type="hidden" name="disable" value="1"><button class="link">Désactiver</button>{{end}}</form>{{end}}</td></tr>{{end}}
 </tbody></table>{{end}}
 
-{{define "home"}}{{if .User.ServiceAdmin}}<p><a href="{{.Base}}/admin">Administration du service</a></p>{{end}}{{template "searchform" .}}{{if .Spaces}}<ul class="cards">{{range .Spaces}}<li><a href="{{.URL}}"><strong>{{.Name}}</strong></a>
-<span class="muted">{{range $i, $g := .Grants}}{{if $i}}, {{end}}{{label $g.Role}} ({{scope $g}}){{end}}</span>
-{{if .Manage}}<a class="small" href="{{.URL}}/_membres">Membres</a>{{end}}</li>{{end}}</ul>
-{{else}}<p>Vous n'êtes membre d'aucun espace pour l'instant.</p>{{end}}{{end}}
+{{define "home"}}{{if .User.ServiceAdmin}}<p><a href="{{.Base}}/admin">Administration du service</a></p>{{end}}{{template "searchform" .}}
+{{if .Spaces}}<section aria-labelledby="spaces-title"><h2 id="spaces-title">Vos espaces</h2>
+<ul class="workspace-grid">{{range .Spaces}}<li class="workspace-card">
+<div><span class="workspace-kicker">Espace</span><h3><a href="{{.URL}}">{{.Name}}</a></h3></div>
+<div class="workspace-access"><span class="muted">Votre accès</span><ul>{{range .Grants}}<li><span class="role">{{label .Role}}</span><span>{{scope .}}</span></li>{{end}}</ul></div>
+<div class="workspace-actions"><a class="workspace-open" href="{{.URL}}" aria-label="Ouvrir l’espace {{.Name}}">Ouvrir l’espace <span aria-hidden="true">→</span></a>
+{{if .Manage}}<a href="{{.URL}}/_membres">Gérer les membres</a>{{end}}</div>
+</li>{{end}}</ul></section>
+{{else}}<section class="workspace-empty" aria-labelledby="spaces-empty-title"><h2 id="spaces-empty-title">Aucun espace pour le moment</h2>
+<p>Demandez à un membre de vous envoyer une invitation. Une fois acceptée, l’espace apparaîtra ici.</p>
+{{if .User.ServiceAdmin}}<a class="workspace-open" href="{{.Base}}/admin">Créer un espace <span aria-hidden="true">→</span></a>{{end}}
+</section>{{end}}{{end}}
 
 {{define "invite"}}<p>Invitation à rejoindre <strong>{{.Inv.WorkspaceName}}</strong> comme {{label .Inv.Grant.Role}} ({{scope .Inv.Grant}}), pour {{.Inv.Email}}.</p>
 {{if .Exists}}{{if .User}}<form method="post"><input type="hidden" name="t" value="{{.Token}}"><button>Accepter</button></form>
