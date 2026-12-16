@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.11.0] - 2026-12-16
+
 ### Ajouté
 - PDF **pour une imprimerie** : `topo build --print` produit, dans `build/print/`, les pages intérieures (fond perdu
   de 3 mm, marge de reliure côté dos, numéros côté extérieur, un seul format, nombre de pages pair, images en haute
@@ -549,7 +551,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.10.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/puppetmaster/topos/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/puppetmaster/topos/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/puppetmaster/topos/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/puppetmaster/topos/compare/v0.8.0...v0.9.0
