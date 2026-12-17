@@ -66,8 +66,14 @@ async function openTab(width = 1366, height = 768) {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: code || key, modifiers: mods, windowsVirtualKeyCode: vk });
     await sleep(150);
   };
+  const capture = async name => {
+    if (!process.env.SCREENSHOTS) return;
+    fs.mkdirSync(process.env.SCREENSHOTS, { recursive: true });
+    const { data } = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(process.env.SCREENSHOTS, name), Buffer.from(data, 'base64'));
+  };
   const goto = async url => { errs.length = 0; await send('Page.navigate', { url }); await sleep(300); };
-  return { ev, send, waitFor, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
+  return { ev, send, waitFor, click, clickAt, drag, press, goto, errs, center, capture, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
 }
 
 const themeFile = () => { for (const d of ['theme', 'look']) { const f = path.join(TOPO_DIR, d, 'theme.yaml'); if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8'); } return ''; };
@@ -102,9 +108,29 @@ try {
     phoneErrs.push(...P.errs.map(e => name + ' : ' + e));
   }
   ok('téléphone : aucune erreur console', phoneErrs.length === 0, JSON.stringify(phoneErrs));
+  await P.capture('mobile-panel-open.png');
+  const panelBefore = await P.ev(`document.querySelector('.stagewrap').getBoundingClientRect().height`);
+  await P.click('#f-side-toggle');
+  await P.capture('mobile-panel-collapsed.png');
+  ok('téléphone, panneau replié : contenu masqué et photo agrandie', await P.ev(`(() => {
+    const b = document.querySelector('#f-side-toggle'), s = document.querySelector('#f-side');
+    return b.getAttribute('aria-expanded') === 'false' &&
+      b.getAttribute('aria-controls') === 'f-side' &&
+      s.classList.contains('collapsed') &&
+      getComputedStyle(s.querySelector('.tablist')).display === 'none' &&
+      document.querySelector('.stagewrap').getBoundingClientRect().height > ${panelBefore};
+  })()`));
+  await P.click('#f-side-toggle');
+  ok('téléphone, panneau déplié : navigation rétablie', await P.ev(`(() => {
+    const b = document.querySelector('#f-side-toggle'), s = document.querySelector('#f-side');
+    return b.getAttribute('aria-expanded') === 'true' &&
+      !s.classList.contains('collapsed') &&
+      getComputedStyle(s.querySelector('.tablist')).display !== 'none';
+  })()`));
   await P.close();
 
   // ----- 2. ordinateur -----
+  if (!process.env.MOBILE_ONLY) {
   P = await openTab(1400, 1000);
   await P.goto(BASE + '/edit/topo/demo/_apparence');
   await P.waitFor(`!!document.querySelector('#pdf-portrait')`, 20000);
@@ -199,6 +225,7 @@ try {
   await P.press('Escape'); await sleep(200);
   ok('assistant : Échap ferme la fenêtre', await P.ev(`!document.querySelector('[aria-label="Ouvrir depuis GitHub ou Codeberg"]')`));
   ok('ordinateur : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
+  }
 } catch (e) {
   ok('exécution', false, e.stack || String(e));
 } finally {

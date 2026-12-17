@@ -102,8 +102,10 @@ let sideH = 0;
 const setSideH = (px, keep) => {
   sideH = Math.round(Math.min(Math.max(px, SIDE_MIN), sideMax()));
   el.main.style.setProperty('--side-h', sideH + 'px');
-  el.sideToggle.setAttribute('aria-expanded', String(sideH > SIDE_MIN + 8));
-  el.sideToggle.textContent = sideH > SIDE_MIN + 8 ? '▾ Replier la liste' : '▴ Voies et réglages';
+  const expanded = sideH > SIDE_MIN + 8;
+  el.side.classList.toggle('collapsed', !expanded);
+  el.sideToggle.setAttribute('aria-expanded', String(expanded));
+  el.sideToggle.textContent = expanded ? '▾ Masquer le panneau' : '▴ Voies et réglages';
   if (!keep) { try { sessionStorage.setItem(SIDE_KEY, String(sideH)); } catch (e) { /* ignoré */ } }
 };
 
@@ -509,7 +511,8 @@ function initDom() {
     el.tabPanel[id] = h('div', { class: 'tabpanel' + (flush ? ' flush' : ''), id: 'tp-' + id, role: 'tabpanel', 'aria-labelledby': 'tab-' + id, hidden: true }, ...kids);
   }
   try { sideH = +sessionStorage.getItem(SIDE_KEY) || 0; } catch (e) { /* stockage indisponible */ }
-  el.sideToggle = h('button', { type: 'button', class: 'btn sm sidetoggle', onclick: () => setSideH(sideH > SIDE_MIN + 8 ? SIDE_MIN : Math.round(el.editor.getBoundingClientRect().height * 0.45)) });
+  el.sideToggle = h('button', { type: 'button', id: 'f-side-toggle', class: 'btn sm sidetoggle', 'aria-controls': 'f-side',
+    onclick: () => setSideH(sideH > SIDE_MIN + 8 ? SIDE_MIN : Math.round(el.editor.getBoundingClientRect().height * 0.45)) });
   el.sideGrip = h('div', { class: 'sidegrip' },
     h('div', { class: 'gripbar', role: 'separator', 'aria-orientation': 'horizontal', tabindex: 0, 'aria-label': 'Hauteur du panneau : glisser, ou flèches haut et bas',
       onkeydown: ev => { if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); setSideH(sideH + (ev.key === 'ArrowUp' ? 40 : -40)); } },
@@ -521,7 +524,7 @@ function initDom() {
         g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
       } }, h('span', { 'aria-hidden': 'true' })),
     el.sideToggle);
-  el.side = h('aside', { class: 'side', 'aria-label': 'Voies et réglages du secteur' },
+  el.side = h('aside', { class: 'side', id: 'f-side', 'aria-label': 'Voies et réglages du secteur' },
     el.sideGrip,
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
