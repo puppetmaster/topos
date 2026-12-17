@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.14.0] - 2026-12-17
+
 ### Ajouté
 - **Bouton Compte** en haut de l'éditeur et de l'accueil (menu ⋯ sur un petit écran) : le compte GitHub ou Codeberg
   de l'appareil d'un coup d'œil (pastille verte et identifiant, ou « Se connecter »), et une fenêtre pour le connecter,
@@ -630,7 +632,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.13.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/puppetmaster/topos/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/puppetmaster/topos/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/puppetmaster/topos/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/puppetmaster/topos/compare/v0.10.0...v0.11.0
