@@ -16,6 +16,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   chaque page (la loupe sur téléphone) y mène directement.
 
 ### Modifié
+- **Site web sur téléphone** : le bouton du menu de navigation, ses liens et la loupe de recherche offrent une cible
+  tactile d'au moins 44 px.
 - **Éditeur de tracé plus cohérent entre le mode normal et le plein écran** : la même barre du bas dans les deux modes
   (‹ voie › aussi en mode normal ; Annuler et Rétablir avec les icônes de l'en-tête en plein écran) ; le zoom est gardé
   au passage d'un mode à l'autre et la vue se recadre en douceur ; le panneau Infos s'ouvre à côté de la photo au lieu

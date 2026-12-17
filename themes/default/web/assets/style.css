@@ -89,12 +89,14 @@ main h2::after { content: ""; display: block; width: 2.6rem; height: 3px; margin
 @media (max-width: 40rem) {
   .site-header { flex-wrap: nowrap; }
   .brand { font-size: 1.25rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .nav-menu > summary { max-width: 9rem; }
+  .nav-menu > summary { max-width: 9rem; min-height: 44px; }
   .nav-link { display: none; } /* l'index des voies passe dans le menu */
   .nav-panel .nav-panel-index { display: block; }
   .nav-panel { position: fixed; left: var(--gutter); right: var(--gutter); top: 3.6rem; width: auto; }
   .nav-search { border: 0; background: none; flex: none; }
   .nav-search input { display: none; }
+  .nav-search-go { width: 44px; height: 44px; }
+  .nav-panel a { display: flex; align-items: center; gap: .4em; min-height: 44px; }
 }
 
 /* accueil */
