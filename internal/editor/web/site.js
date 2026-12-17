@@ -353,7 +353,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       const m = await api(siteAPI(slug));
       if (sending || seq !== s0 || AS.inConflict()) return;
       if (m.mtime === mtime) return;
-      if (!AS.hasUnsaved()) { await refreshTopo(); adopt(m); buildBody(); validate(); refreshUI(); toast('Site mis à jour : modifié ailleurs'); } else AS.setConflict('Le site a été modifié en dehors de cet écran.');
+      if (!AS.hasUnsaved()) { await refreshTopo(); adopt(m); buildBody(); validate(); refreshUI(); toast('Site mis à jour : modifié ailleurs', 'info'); } else AS.setConflict('Le site a été modifié en dehors de cet écran.');
     } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
   }
   setInterval(pollExternal, 4000);

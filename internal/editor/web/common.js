@@ -67,7 +67,7 @@ function toast(msg, kind, action) {
   const t = h('div', { class: 'toast ' + (kind || '') }, msg);
   if (action) t.append(' ', h('button', { type: 'button', class: 'toastbtn', onclick: () => { t.remove(); action.onclick(); } }, action.label));
   box.append(t);
-  setTimeout(() => t.remove(), kind === 'err' ? 7000 : action ? 8000 : 2600);
+  setTimeout(() => t.remove(), kind === 'err' ? 7000 : action || kind === 'info' ? 8000 : 2600);
 }
 
 const isTyping = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -280,10 +280,10 @@ function ilink(ico, label, href, o) {
 // Indicateur d'état : texte complet, version courte et simple pastille selon la largeur (CSS) ; lu en entier par les lecteurs d'écran.
 // Enregistrement automatique : « Enregistré », « Enregistrement… », « Non enregistré : raison » (voir autosave.js).
 const STATUS_TEXT = {
-  dirty: ['●', 'Modifications non enregistrées', 'Non enregistré'],
+  dirty: ['●', 'Modifications non enregistrées', 'À enregistrer'],
   ok: ['✓', 'Enregistré', 'Enregistré'],
-  saving: ['…', 'Enregistrement…', 'Enregistrement…'],
-  pending: ['…', 'Enregistrement…', 'Enregistrement…'],
+  saving: ['…', 'Enregistrement…', 'Envoi…'],
+  pending: ['…', 'Enregistrement…', 'Envoi…'],
   blocked: ['⚠', 'Non enregistré', 'Non enregistré'],
   offline: ['⚠', 'Non enregistré', 'Non enregistré'],
   conflict: ['⚠', 'Conflit', 'Conflit'],

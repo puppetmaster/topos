@@ -64,7 +64,7 @@ function adoptExternal(d) {
   loadPhoto(); renderAll();
   const r = selNum != null && S.routes.find(x => x.num === selNum);
   if (r) selectRoute(r.id);
-  toast('Secteur mis à jour : modifié ailleurs');
+  toast('Secteur mis à jour : modifié ailleurs', 'info');
 }
 
 async function keepMine() {

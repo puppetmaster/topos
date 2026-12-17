@@ -107,6 +107,33 @@ try {
     ok(`téléphone, ${name} : affiché, sans débordement de côté, en-tête sur une ligne`, r.found && r.overflow <= 1 && r.oneRow, JSON.stringify(r));
     phoneErrs.push(...P.errs.map(e => name + ' : ' + e));
   }
+  // état d'enregistrement : libellé court écrit dès 480 px ; en dessous, pastille seule (texte complet dans title)
+  // pour que l'en-tête reste sur une ligne
+  const statusProbe = `(() => {
+    const s = document.querySelector('.status'), hd = document.querySelector('.apphead');
+    const result = kind => {
+      setStatus(s, kind);
+      const short = s.querySelector('.ss');
+      const ys = [...hd.children].filter(e => e.offsetWidth > 0 && e.offsetHeight > 10 && !e.matches('nav.crumbs')).map(e => { const b = e.getBoundingClientRect(); return Math.round(b.top + b.height / 2); });
+      return { label: short.textContent, visible: getComputedStyle(short).display !== 'none', full: s.title,
+        oneRow: Math.max(...ys) - Math.min(...ys) <= 8, overflow: document.documentElement.scrollWidth - innerWidth };
+    };
+    return { dirty: result('dirty'), busy: result('saving') };
+  })()`;
+  const statusOK = (c, visible) => ['dirty', 'busy'].every(k => c[k].visible === visible && c[k].oneRow && c[k].overflow <= 1) &&
+    c.dirty.label === 'À enregistrer' && c.busy.label === 'Envoi…' && c.dirty.full === 'Modifications non enregistrées';
+  const phoneStatus = await P.ev(statusProbe);
+  await P.ev(`setStatus(document.querySelector('.status'), 'dirty')`);
+  await P.capture('status-unsaved.png');
+  ok('téléphone : modifications en attente et envoi signalés, en-tête sur une ligne', statusOK(phoneStatus, false), JSON.stringify(phoneStatus));
+  const notice = await P.ev(`(() => {
+    toast('Secteur mis à jour : modifié ailleurs', 'info');
+    const box = document.querySelector('#toasts');
+    return box.getAttribute('aria-live') === 'polite' && box.textContent.includes('modifié ailleurs') &&
+      box.firstElementChild.classList.contains('info');
+  })()`);
+  await P.capture('status-remote-update.png');
+  ok('téléphone : mise à jour distante annoncée dans un message informatif', notice);
   ok('téléphone : aucune erreur console', phoneErrs.length === 0, JSON.stringify(phoneErrs));
   await P.capture('mobile-panel-open.png');
   const panelBefore = await P.ev(`document.querySelector('.stagewrap').getBoundingClientRect().height`);
@@ -127,6 +154,13 @@ try {
       !s.classList.contains('collapsed') &&
       getComputedStyle(s.querySelector('.tablist')).display !== 'none';
   })()`));
+  await P.close();
+  P = await openTab(800, 1000);
+  await P.goto(BASE + '/edit/site/demo/mur-echauffement');
+  await P.waitFor(`!!document.querySelector('#routes')`, 20000);
+  await sleep(500);
+  const tabletStatus = await P.ev(statusProbe);
+  ok('tablette : modifications en attente et envoi nommés dans l\'en-tête', statusOK(tabletStatus, true), JSON.stringify(tabletStatus));
   await P.close();
 
   // ----- 2. ordinateur -----
