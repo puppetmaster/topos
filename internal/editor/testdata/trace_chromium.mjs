@@ -1,7 +1,7 @@
 // Éditeur de tracé, mode normal et plein écran, dans Chromium headless (protocole CDP, sans dépendance).
 // Lancé par TestTraceChromium (trace_chromium_test.go) ; à la main :
 //   BASE=http://127.0.0.1:8080 CHROMIUM=chromium TOPO_DIR=<copie de examples/demo> WORK=<dossier vide> node trace_chromium.mjs
-// Bandeau de la voie entre les outils et la photo ; barre du bas commune (‹ voie › dans les deux modes ; Infos, Annuler, Rétablir en plein écran) ; zoom gardé au passage
+// Une seule barre au-dessus de la photo (outils, voie choisie, actions) ; barre du bas commune (‹ voie › dans les deux modes ; Infos, Annuler, Rétablir en plein écran) ; zoom gardé au passage
 // en plein écran ; panneau Infos à côté de la photo, voie choisie visible ; Échap dans l'ordre de Retour (Infos, puis
 // voie, puis plein écran) ; tracé : Retour arrière retire le dernier point, un seul Ctrl+Z retire tout le tracé terminé.
 import fs from 'node:fs';
@@ -85,10 +85,12 @@ try {
   await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1000);
   const r3 = `${E}.S.routes.find(r=>r.num==='3')`;
   await P.ev(`${E}.selectRoute(${r3}.id)`); await sleep(300);
-  // bandeau de la voie : entre les outils et la photo, jamais dessus ; pastille, nom, cotation, actions
-  const cb = await box('.ctxbar'), sb0 = await box('#stage');
-  ok('bandeau de la voie au-dessus de la photo, sans la recouvrir', cb.h > 20 && cb.b <= sb0.y + 1, JSON.stringify([cb, sb0]));
-  ok('bandeau : nom, cotation et actions de la voie 3', await P.ev(`document.querySelector('.ctxname').textContent==='La fissure5c' && !document.querySelector('#f-ctxbar').hidden && !document.querySelector('.ctxempty').getClientRects().length`), await P.ev(`document.querySelector('.ctxname').textContent`));
+  // une seule barre au-dessus de la photo : outils, voie choisie (pastille, nom, cotation), actions du tracé ; la
+  // consigne passe dans la barre du bas
+  const tb = await box('.toolbar'), sb0 = await box('#stage');
+  ok('voie et actions dans la barre d\'outils, une seule ligne au-dessus de la photo', await P.ev(`!!document.querySelector('.toolbar > .ctxroute:not([hidden])') && !!document.querySelector('.toolbar > #f-ctxbar:not([hidden])')`) && tb.b <= sb0.y + 1 && tb.h < 60, JSON.stringify([tb, sb0]));
+  ok('barre : nom et cotation de la voie 3', await P.ev(`document.querySelector('.ctxname').textContent`) === 'La fissure5c', await P.ev(`document.querySelector('.ctxname').textContent`));
+  ok('consigne dans la barre du bas', await P.ev(`!!document.querySelector('.stagebar > #f-toolhelp') && document.querySelector('#f-toolhelp').textContent.length > 0`));
   // mode normal : ‹ voie › dans la barre du bas, sans Infos ni Annuler (l'en-tête et la colonne les portent)
   ok('normal : choix de la voie dans la barre du bas', await shown('#f-fsroute') && await P.ev(`document.querySelector('#f-fsroute').selectedOptions[0].textContent.startsWith('3 ·')`));
   ok('normal : Infos et Annuler du bas masqués', !await shown('#f-fsinfo') && !await shown('.fsgrp .fsonly'));
@@ -116,7 +118,7 @@ try {
   ok('Échap 1 : panneau fermé, voie gardée, plein écran gardé', await P.ev(`!${E}.S.fsSide && ${E}.S.sel!=null && ${E}.S.fs`));
   await P.press('Escape', 0, 'Escape'); await sleep(300);
   ok('Échap 2 : voie désélectionnée', await P.ev(`${E}.S.sel==null && ${E}.S.fs`));
-  ok('sans voie : le bandeau reste (la photo ne bouge pas), « Aucune voie choisie »', await shown('.ctxempty') && await shown('.ctxbar') && !await shown('#f-ctxbar'));
+  ok('sans voie : ni pastille ni actions dans la barre', !await shown('.ctxroute') && !await shown('#f-ctxbar'));
   await P.press('Escape', 0, 'Escape'); await sleep(600);
   ok('Échap 3 : sortie du plein écran', await P.ev(`!${E}.S.fs`));
   // tracé d'une nouvelle voie : 4 points, Retour arrière en retire un, Échap termine, un Ctrl+Z retire la voie

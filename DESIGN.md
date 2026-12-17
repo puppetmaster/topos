@@ -632,12 +632,12 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
   `in = D − P`, `out = E − P` ; voisin de départ `out = A − p0`, voisin d'arrivée `in = C − p1` (A…E : points
   intermédiaires de Casteljau). Voisin auto → lisse avec l'autre poignée figée ; symétrique → lisse ; angle reste angle.
   Écart mesuré avec la courbe d'origine < 1e-4 en normalisé. Loin de la courbe : insertion sur le segment de polyligne.
-- Bandeau de la voie (`.ctxbar`, `syncCtxBar`, `sector-handles.js`) : une rangée de `.stagecol` entre `.toolbar` et
-  `.stagewrap`, jamais sur la photo, dans les deux modes. Toujours présent quand le secteur a une photo (choisir une voie
-  ne change pas la taille de la zone photo) : pastille, nom et cotation (`.ctxroute`, largeur réservée), ou « Aucune voie
-  choisie ». Actions (`.ctxacts`, `#f-ctxbar`) en outil Sélection seulement, sans panneau d'outil ni calage : `.nodegrp`
-  (icônes, `aria-pressed`), « Retirer », « Prolonger », Simplifier…, Départ commun…, ⋯ ; puis le nœud partagé
-  (`.sharedgrp`). Boutons sans bordure ; place étroite : la rangée défile.
+- Voie choisie dans la barre d'outils (`syncCtxBar`, `sector-handles.js`) : une seule barre au-dessus de la photo,
+  dans les deux modes, rien sur la photo. Après les outils, `.ctxroute` (pastille, nom, cotation ; pastille seule sous
+  600 px) ; les actions de l'outil (`.toolextra`) ; à droite `.ctxacts` (`#f-ctxbar`, outil Sélection seulement, sans
+  panneau d'outil ni calage) : `.nodegrp` (icônes, `aria-pressed`), « Retirer », « Prolonger », Simplifier…, Départ
+  commun…, ⋯ ; puis le nœud partagé (`.sharedgrp`). Avec des actions, la barre reste sur une ligne (`:has`) : le nom
+  s'abrège et les actions défilent. La consigne de l'outil (`#f-toolhelp`) est dans la barre du bas (`.stagebar`).
 
 #### Simplification d'un tracé : `geom.Simplify`, `POST /api/simplify`
 

@@ -293,17 +293,15 @@ function initNodeBar() {
   el.nodeBar.replaceChildren(el.nodeCount, ...el.nodeBtns, el.nodeNone);
 }
 
-// Bandeau de la voie choisie (entre les outils et la photo) : pastille, nom et cotation de la voie ; ses actions sur le
-// tracé en outil Sélection seulement (pas pendant un panneau d'outil ni le calage de l'image de référence). Boutons de
+// Voie choisie dans la barre d'outils : pastille, nom et cotation ; ses actions sur le tracé (à droite de la barre) en
+// outil Sélection seulement (pas pendant un panneau d'outil ni le calage de l'image de référence). Boutons de
 // type de nœud : seulement si au moins un nœud de la voie est sélectionné ; ils agissent sur tous les nœuds sélectionnés
 // (types différents : état « mixed »). « Prolonger depuis le pied / le sommet » : quand le premier ou le dernier nœud
 // est le seul sélectionné.
 function syncCtxBar() {
   const r = selRoute(), l = r && r.line, idx = S.selPts;
   const on = !!(l && l.photo === S.photoId && l.points.length >= 2 && photo() && !S.hideLines && S.mode === 'select' && !S.tool && !S.align && !S.calib);
-  el.ctxBar.hidden = !photo();
-  el.ctxEmpty.hidden = !!r;
-  el.ctxNum.parentNode.hidden = !r;
+  el.ctxRoute.hidden = !r || !photo();
   if (r) {
     el.ctxNum.textContent = r.num || '?';
     el.ctxNum.style.background = r.color || unknownBand().color;

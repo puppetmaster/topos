@@ -317,11 +317,12 @@ function initDom() {
   el.toolExtra = h('div', { class: 'toolextra' });
   el.toolbar = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Outils de la photo' },
     h('div', { class: 'toolgrp' }, TOOLS.map(t => el.toolBtns[t.id] = h('button', { class: 'btn tool', type: 'button', 'data-tool': t.id, 'aria-pressed': String(t.id === S.mode), 'aria-keyshortcuts': t.key,
-      title: `${t.label} (${t.key}) : ${t.tip}`, onclick: () => setMode(t.id) }, svgIco(t.ico()), h('span', { class: 'lb' }, t.label)))),
-    el.toolHelp, el.toolExtra);
+      title: `${t.label} (${t.key}) : ${t.tip}`, onclick: () => setMode(t.id) }, svgIco(t.ico()), h('span', { class: 'lb' }, t.label)))));
+  // suite de la barre (voie choisie, actions de l'outil, actions du tracé, nœud partagé) : ajoutée avec la barre de la
+  // voie, plus bas
   el.guide = h('div', { class: 'guide', hidden: true });
 
-  // actions du bandeau de la voie choisie (outil Sélection), voir el.ctxBar plus bas. Type du ou des nœuds
+  // actions sur le tracé de la voie choisie (outil Sélection), à droite de la barre d'outils. Type du ou des nœuds
   // sélectionnés, prolonger un bout, simplifier, départ commun ; le reste (aimant, positions, effacer) sous ⋯.
   el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true });
   el.extendBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-extend', hidden: true, 'aria-pressed': 'false', onclick: () => startExtend(el.extendBtn.dataset.end) });
@@ -330,15 +331,14 @@ function initDom() {
   el.simplifyBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-simplify', onclick: () => openSimplify() }, 'Simplifier…');
   el.commonBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-common', title: 'Reprendre le début du tracé d\'une autre voie de la photo (aperçu avant d\'appliquer)', onclick: () => openCommon() }, 'Départ commun…');
   el.ctxMore = kebab('Autres actions sur le tracé', () => ctxMoreItems(), { id: 'f-ctxmore', title: 'Aimant, positions automatiques, effacer le tracé…' });
-  // bandeau de la voie choisie, entre les outils et la photo (jamais sur la photo) : pastille, nom et cotation, puis les
-  // actions sur le tracé (outil Sélection) et le nœud partagé ; sans voie choisie, une indication discrète. Toujours là
-  // quand le secteur a une photo : choisir une voie ne fait pas bouger la photo.
+  // voie choisie dans la barre d'outils (une seule barre au-dessus de la photo, jamais sur la photo) : pastille, nom et
+  // cotation après les outils, puis à droite les actions sur le tracé (outil Sélection) et le nœud partagé
   el.ctxNum = h('span', { class: 'ctxnum', 'aria-hidden': 'true' });
   el.ctxName = h('span', { class: 'ctxname' });
-  el.ctxEmpty = h('span', { class: 'ctxempty' }, 'Aucune voie choisie');
-  el.ctxActs = h('div', { class: 'ctxacts', id: 'f-ctxbar', role: 'toolbar', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
+  el.ctxRoute = h('span', { class: 'ctxroute', hidden: true }, el.ctxNum, el.ctxName);
+  el.ctxActs = h('div', { class: 'ctxacts', id: 'f-ctxbar', role: 'group', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
     el.nodeBar, el.removePtBtn, el.extendBtn, el.simplifyBtn, el.commonBtn, h('span', { class: 'kebabbox' }, el.ctxMore));
-  el.ctxBar = h('div', { class: 'ctxbar', hidden: true }, el.ctxEmpty, h('span', { class: 'ctxroute' }, el.ctxNum, el.ctxName), el.ctxActs, el.sharedGrp);
+  el.toolbar.append(el.ctxRoute, el.toolExtra, el.ctxActs, el.sharedGrp);
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
   el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);
@@ -371,7 +371,7 @@ function initDom() {
   el.bar = h('div', { class: 'stagebar' },
     h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' }, el.zoomRange, el.zoom,
       h('button', { class: 'btn sm', id: 'f-fit', title: 'Tout voir (F)', onclick: fit }, 'Ajuster')),
-    el.fsGrp, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote);
+    el.fsGrp, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote, el.toolHelp);
 
   // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
   el.overlay = h('select', { title: 'Ce que le PDF et le site dessinent sur la photo', onchange: ev => {
@@ -538,7 +538,7 @@ function initDom() {
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
 
-  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, el.ctxBar, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn), el.bar), el.side);
+  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn), el.bar), el.side);
   el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
   app.replaceChildren(el.editor);
   setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * (window.innerWidth <= 600 ? 0.36 : 0.42)) || 300, true);
