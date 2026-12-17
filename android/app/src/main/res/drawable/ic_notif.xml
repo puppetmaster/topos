@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- icône de la notification « Croquis est ouvert » : une falaise et une voie, en une couleur -->
+<!-- icône de la notification « Croquis est ouvert » : le logo (falaise, voie, relais, sol) en une couleur ;
+     même dessin que desktop/build/appicon.svg, traits épaissis -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    android:width="24dp" android:height="24dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#8CFFFFFF"
+        android:pathData="M57,24h19v56H59l3,-12l-4,-16l3,-18z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineJoin="round"
+        android:pathData="M18,24h36l4,10l-3,18l4,16l-3,12H18z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M38,76c-3,-14 5,-26 2,-44" />
     <path android:fillColor="#FFFFFFFF"
-        android:pathData="M3,21L9.5,6L13,13L15.5,9L21,21Z" />
+        android:pathData="M40,23a7,7 0,1 0,0.01 0z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round"
+        android:pathData="M10,86h76" />
 </vector>
