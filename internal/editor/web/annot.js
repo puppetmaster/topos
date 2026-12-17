@@ -211,10 +211,58 @@ function annotLayer(list, W, H, k, opt) {
 // Sélection : C.sels (indices, le dernier est la sélection principale C.sel). Une annotation verrouillée (locked) ne
 // se choisit plus sur l'image, seulement dans la liste ; une annotation masquée (_hid, le temps de la séance) n'est
 // plus dessinée dans l'éditeur.
+// Styles enregistrés (`annot_styles:` du topo) : réglages nommés, partagés par toutes les photos du topo.
+// Clés reprises par type : jamais la position, le texte ni la rotation.
+const ANNOT_SAVED_KEYS = { path: ['style', 'size', 'color'], text: ['size', 'color', 'font', 'weight', 'italic', 'bg', 'align'], picto: ['picto', 'size'], belay: ['belay', 'size'], zone: ['color', 'fill'] };
+const ANNOT_SAVED_MAX = 50;
+let annotSavedP = null; // promesse de la liste
+function annotSaved() {
+  if (!annotSavedP) annotSavedP = api('/api/annot-styles').then(r => (r && r.styles) || []).catch(() => { annotSavedP = null; return []; });
+  return annotSavedP;
+}
+async function annotSavedWrite(list) {
+  const r = await api('/api/annot-styles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ styles: list }) });
+  annotSavedP = Promise.resolve((r && r.styles) || []);
+  if (r && r.topo_mtime) { // topo.yaml a changé : pas de faux conflit sur la page Topo
+    if (typeof topo !== 'undefined' && topo) topo.topoMTime = r.topo_mtime;
+    document.dispatchEvent(new CustomEvent('topo-mtime', { detail: r.topo_mtime }));
+  }
+  document.dispatchEvent(new Event('annot-styles'));
+  return annotSavedP;
+}
+// réglages de a à enregistrer sous name
+function annotSavedFrom(a, name) {
+  const s = { name, kind: a.kind };
+  for (const k of ANNOT_SAVED_KEYS[a.kind] || []) {
+    const v = a[k];
+    if (v == null || v === '' || v === false || (k === 'size' && v === 1)) continue;
+    s[k] = k === 'color' ? String(v).toLowerCase() : v;
+  }
+  if (a.kind === 'path' && !s.style) s.style = 'sentier';
+  return s;
+}
+// applique le style s à a (les réglages absents du style reviennent au défaut)
+function annotSavedApply(a, s) {
+  for (const k of ANNOT_SAVED_KEYS[a.kind] || []) {
+    if (k === 'picto' || k === 'belay' || k === 'style') { if (s[k]) a[k] = s[k]; continue; }
+    if (s[k] == null || s[k] === '') delete a[k]; else a[k] = s[k];
+  }
+  if (a.kind === 'text' && a.font) annotFontFamily(a);
+  return a;
+}
+
 const ANNOT_CLIP = 'croquis-annot-clip';
 const ANNOT_SNAP_PX = 10; // rayon de l'aimant, en pixels d'écran
 function annotController(o) {
-  const C = { kind: 'path', style: 'sentier', picto: 'interdit', belay: 'rappel', sels: [], draft: null, ptr: null, drag: null, box: null, snapAt: null, W: 1000, H: 1000, k: 1 };
+  const C = { kind: 'path', style: 'sentier', picto: 'interdit', belay: 'rappel', sels: [], draft: null, ptr: null, drag: null, box: null, snapAt: null, W: 1000, H: 1000, k: 1,
+    saved: [], preset: {} }; // saved : styles enregistrés ; preset[type] : nom du style posé au prochain clic
+  annotSaved().then(l => { C.saved = l; if (l.length) o.changed(true); });
+  const onSaved = () => annotSaved().then(l => { C.saved = l; o.changed(true); });
+  document.addEventListener('annot-styles', onSaved);
+  C.dispose = () => document.removeEventListener('annot-styles', onSaved);
+  const savedOf = kind => C.saved.filter(s => s.kind === kind);
+  // nouvelle annotation : le style enregistré choisi dans la barre, s'il y en a un
+  const born = a => { const s = savedOf(a.kind).find(x => x.name === C.preset[a.kind]); return s ? annotSavedApply(a, s) : a; };
   Object.defineProperty(C, 'sel', {
     get: () => (C.sels.length ? C.sels[C.sels.length - 1] : null),
     set: v => { C.sels = v == null ? [] : [v]; },
@@ -345,15 +393,15 @@ function annotController(o) {
     if (C.sels.length) { C.sels = []; o.changed(true); return true; } // un clic sur le fond quitte d'abord la sélection
     if (C.kind === 'path' || C.kind === 'zone') {
       o.commit();
-      L.push(C.kind === 'path' ? { kind: 'path', style: C.style, points: [q] } : { kind: 'zone', points: [q], text: '', period: '' });
+      L.push(born(C.kind === 'path' ? { kind: 'path', style: C.style, points: [q] } : { kind: 'zone', points: [q], text: '', period: '' }));
       C.draft = L.length - 1; C.sel = C.draft; o.changed(true);
     } else if (C.kind === 'picto') {
-      o.commit(); L.push({ kind: 'picto', picto: C.picto, at: q, size: 1 }); C.sel = L.length - 1; o.changed(true);
+      o.commit(); L.push(born({ kind: 'picto', picto: C.picto, at: q, size: 1 })); C.sel = L.length - 1; o.changed(true);
     } else if (C.kind === 'belay') {
-      o.commit(); L.push({ kind: 'belay', belay: C.belay, at: q, size: 1 }); C.sel = L.length - 1; o.changed(true);
+      o.commit(); L.push(born({ kind: 'belay', belay: C.belay, at: q, size: 1 })); C.sel = L.length - 1; o.changed(true);
     } else if (C.kind === 'text') {
       const s = await o.ask('Texte d\'indication', '');
-      if (s && s.trim()) { o.commit(); list().push({ kind: 'text', at: q, text: s.trim().slice(0, ANNOT_TEXT_MAX), size: 1 }); C.sel = list().length - 1; o.changed(true); }
+      if (s && s.trim()) { o.commit(); list().push(born({ kind: 'text', at: q, text: s.trim().slice(0, ANNOT_TEXT_MAX), size: 1 })); C.sel = list().length - 1; o.changed(true); }
     }
     return true;
   };
@@ -449,6 +497,16 @@ function annotController(o) {
     if (C.kind === 'path') box.append(annotSelect(ANNOT_STYLES, C.style, v => { C.style = v; }, 'Style du prochain chemin'));
     if (C.kind === 'picto') box.append(annotSelect(ANNOT_PICTOS, C.picto, v => { C.picto = v; }, 'Prochain pictogramme'));
     if (C.kind === 'belay') box.append(annotSelect(ANNOT_BELAYS, C.belay, v => { C.belay = v; }, 'Prochain relais'));
+    const mine = savedOf(C.kind);
+    if (mine.length) {
+      if (C.preset[C.kind] && !mine.some(s => s.name === C.preset[C.kind])) delete C.preset[C.kind];
+      const kind = C.kind;
+      box.append(annotSelect([['', 'Sans style enregistré'], ...mine.map(s => [s.name, '★ ' + s.name])], C.preset[kind] || '', v => { if (v) C.preset[kind] = v; else delete C.preset[kind]; o.changed(true); }, 'Style enregistré de la prochaine annotation'));
+      const cur = C.preset[kind];
+      if (cur) box.append(h('button', { class: 'btn small', type: 'button', title: 'Oublier ce style pour tout le topo (les annotations déjà posées gardent leurs réglages)', onclick: async () => {
+        try { await annotSavedWrite((await annotSaved()).filter(s => !(s.kind === kind && s.name === cur))); delete C.preset[kind]; toast('Style « ' + cur + ' » oublié'); } catch (e) { toast(e.message, 'error'); }
+      } }, 'Oublier'));
+    }
     if (C.draft != null) box.append(h('button', { class: 'btn small primary', type: 'button', onclick: () => C.finish() }, 'Terminer'));
     return box;
   };
@@ -517,16 +575,35 @@ function annotController(o) {
       row('Fond', annotSelect([['etiquette', 'Étiquette'], ['contour', 'Contour'], ['aucun', 'Aucun']], a.bg || 'etiquette', v => set('bg', v === 'etiquette' ? null : v), 'Fond du texte')),
       row('Taille', size()), row('Couleur', annotSwatches(a, set)), row('Rotation', h('span', { class: 'anrow' }, rot, out)), lead];
   };
+  // styles enregistrés : appliquer l'un d'eux à a, enregistrer les réglages de a, en oublier un
+  C.savedRow = a => {
+    const mine = savedOf(a.kind);
+    const apply = v => { const s = mine.find(x => x.name === v); if (!s) return; o.commit(); annotSavedApply(a, s); if (a.kind === 'path') C.style = a.style; o.changed(true); };
+    const save = async () => {
+      const name = await o.ask('Nom du style (pour tout le topo)', '');
+      const n = (name || '').trim().slice(0, 40);
+      if (!n) return;
+      const all = (await annotSaved()).filter(s => !(s.kind === a.kind && s.name.toLowerCase() === n.toLowerCase()));
+      if (all.length >= ANNOT_SAVED_MAX) { toast('Trop de styles enregistrés (' + ANNOT_SAVED_MAX + ' au plus)', 'error'); return; }
+      try { await annotSavedWrite([...all, annotSavedFrom(a, n)]); C.preset[a.kind] = n; toast('Style « ' + n + ' » enregistré : choisissez-le dans la barre pour vos prochaines annotations'); } catch (e) { toast(e.message, 'error'); }
+    };
+    const ctl = h('span', { class: 'anrow' });
+    if (mine.length) ctl.append(annotSelect([['', 'Appliquer…'], ...mine.map(s => [s.name, '★ ' + s.name])], '', apply, 'Appliquer un style enregistré'));
+    ctl.append(h('button', { class: 'btn small', type: 'button', title: 'Enregistrer ces réglages sous un nom, pour toutes les photos du topo', onclick: save }, 'Enregistrer…'));
+    return h('div', { class: 'anfield' }, h('span', null, 'Style enregistré'), ctl);
+  };
   // réglages de l'annotation a
   C.props = a => {
     const box = h('div', { class: 'anprops' });
+    box.append(C.savedRow(a));
     let once = false;
     const touch = () => { if (!once) { once = true; o.commit(); } };
     const row = (label, ctl) => h('label', { class: 'anfield' }, h('span', null, label), ctl);
     const txt = (val, label, on, ph) => h('input', { type: 'text', value: val || '', maxlength: ANNOT_TEXT_MAX, placeholder: ph || '', 'aria-label': label, oninput: e => { touch(); on(e.target.value); o.changed(false); } });
     const size = label => h('input', { type: 'range', min: 0.5, max: 3, step: 0.1, value: a.size || 1, 'aria-label': label || 'Taille', oninput: e => { touch(); a.size = +e.target.value; o.changed(false); } });
     const set = (key, v) => { o.commit(); if (v == null || v === '') delete a[key]; else a[key] = v; o.changed(true); };
-    if (a.kind === 'path') box.append(row('Style', annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, 'Style du chemin')), row('Couleur', annotSwatches(a, set)), row('Épaisseur', size('Épaisseur')));
+    if (a.kind === 'path') box.append(row('Style', annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, 'Style du chemin')), row('Couleur', annotSwatches(a, set)), row('Épaisseur', size('Épaisseur')),
+      row('Légende', txt(a.text, 'Libellé dans la légende', v => { a.text = v; }, 'ex. Sentier d\'accès (facultatif)')));
     if (a.kind === 'text') box.append(...C.textProps(a, row, size, set, touch));
     if (a.kind === 'belay') box.append(row('Relais', annotSelect(ANNOT_BELAYS, a.belay, v => { o.commit(); a.belay = v; C.belay = v; o.changed(true); }, 'Type de relais')), row('Taille', size()), row('Précision', txt(a.text, 'Précision (légende)', v => { a.text = v; }, 'ex. 2 × 30 m, dans la légende')));
     if (a.kind === 'picto') box.append(row('Pictogramme', annotSelect(ANNOT_PICTOS, a.picto, v => { o.commit(); a.picto = v; C.picto = v; o.changed(true); }, 'Pictogramme')), row('Taille', size()), row('Précision', txt(a.text, 'Précision (légende)', v => { a.text = v; }, 'facultatif, dans la légende')));
@@ -558,7 +635,7 @@ function annotLabel(a) {
   const kind = (ANNOT_KINDS.find(k => k.id === a.kind) || { label: a.kind }).label;
   if (a.kind === 'text') return a.text || 'Texte';
   if (a.kind === 'picto') { const p = ANNOT_PICTOS.find(x => x[0] === a.picto); return (p ? p[1] : 'Picto') + (a.text ? ' — ' + a.text : ''); }
-  if (a.kind === 'path') { const s = ANNOT_STYLES.find(x => x[0] === (a.style || 'sentier')); return s ? s[1] : kind; }
+  if (a.kind === 'path') { const s = ANNOT_STYLES.find(x => x[0] === (a.style || 'sentier')); return a.text ? a.text : s ? s[1] : kind; }
   if (a.kind === 'zone') return 'Zone' + (a.text ? ' — ' + a.text : '');
   if (a.kind === 'belay') { const b = ANNOT_BELAYS.find(x => x[0] === a.belay); return (b ? b[1] : 'Relais') + (a.text ? ' — ' + a.text : ''); }
   return kind;
@@ -663,7 +740,7 @@ function annotPanoramaDialog(url, list) {
         h('h2', null, 'Annoter le panorama'), bar, h('div', { class: 'anlayout' }, h('div', null, stage, help), side),
         h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'),
           h('button', { class: 'btn primary', onclick: () => { C.finish(); done(annotClean(L)); } }, 'OK'))));
-    function done(v) { document.removeEventListener('keydown', onkey, true); document.removeEventListener('annot-font', draw); box.remove(); resolve(v); }
+    function done(v) { document.removeEventListener('keydown', onkey, true); document.removeEventListener('annot-font', draw); C.dispose(); box.remove(); resolve(v); }
     document.body.append(box);
     bar.replaceChildren(C.toolbar()); side.replaceChildren(C.panel());
     new ResizeObserver(() => draw()).observe(stage);

@@ -66,7 +66,8 @@ const (
 // panorama, hors des voies. Coordonnées normalisées (x fraction de la largeur,
 // y fraction de la hauteur), comme les tracés.
 //
-//   - path : Points (2 au moins, lissés au rendu), Style ;
+//   - path : Points (2 au moins, lissés au rendu), Style, Text (libellé facultatif : le
+//     chemin entre alors dans la légende, comme toute descente en rappel) ;
 //   - zone : Points (3 au moins, polygone fermé), Text (motif), Period ;
 //   - text : At, Text, Size ;
 //   - picto : At, Picto, Size, Text (précision facultative, légende) ;

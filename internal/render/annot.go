@@ -134,8 +134,9 @@ func arrowHead(b geom.Bezier, aspect float64) *[3][2]float64 {
 
 // AnnotLegendItem : une entrée de légende des annotations.
 type AnnotLegendItem struct {
-	// Kind : picto | belay | zone ; Picto : identifiant du pictogramme ; Belay : type de relais.
-	Kind, Picto, Belay string
+	// Kind : picto | belay | path | zone ; Picto : identifiant du pictogramme ; Belay : type de relais ;
+	// Style : style d'un chemin.
+	Kind, Picto, Belay, Style string
 	// Color, Fill : couleur et remplissage d'une zone (symbole de légende).
 	Color, Fill string
 	// NoClimb : zone interdite (rouge hachurée, celle par défaut) ; elle seule avertit.
@@ -147,9 +148,13 @@ type AnnotLegendItem struct {
 
 // AnnotLegend renvoie les entrées de légende des annotations : un pictogramme
 // par type utilisé (ordre canonique ; la précision du premier qui en porte une),
-// un relais par type, puis chaque zone (motif, période). Une zone rouge
-// hachurée (celle par défaut) est une zone interdite ; les autres, une zone.
+// un relais par type, chaque chemin qui porte un libellé (ou une descente en
+// rappel), une fois par style, couleur et libellé, puis chaque zone (motif,
+// période). Une zone rouge hachurée (celle par défaut) est une zone interdite ;
+// les autres, une zone.
 func AnnotLegend(gs []AnnotGeom, lang string) []AnnotLegendItem {
+	var paths []AnnotLegendItem
+	pathSeen := map[string]bool{}
 	detail := map[string]string{}
 	used := map[string]bool{}
 	bDetail := map[string]string{}
@@ -161,6 +166,15 @@ func AnnotLegend(gs []AnnotGeom, lang string) []AnnotLegendItem {
 			used[g.Picto] = true
 			if detail[g.Picto] == "" {
 				detail[g.Picto] = g.Text
+			}
+		case model.AnnotPath:
+			label := g.Text
+			if label == "" && g.Style == model.StyleAbsei {
+				label = map[bool]string{true: "Descente en rappel", false: "Abseil descent"}[lang == "fr"]
+			}
+			if k := g.Style + "\x00" + g.Color + "\x00" + label; label != "" && !pathSeen[k] {
+				pathSeen[k] = true
+				paths = append(paths, AnnotLegendItem{Kind: model.AnnotPath, Style: g.Style, Color: g.Color, Label: label})
 			}
 		case model.AnnotBelay:
 			bUsed[g.Belay] = true
@@ -189,6 +203,7 @@ func AnnotLegend(gs []AnnotGeom, lang string) []AnnotLegendItem {
 			out = append(out, AnnotLegendItem{Kind: model.AnnotBelay, Belay: id, Label: belay.Label(id, lang), Detail: bDetail[id]})
 		}
 	}
+	out = append(out, paths...)
 	return append(out, zones...)
 }
 

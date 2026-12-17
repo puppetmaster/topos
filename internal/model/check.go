@@ -123,6 +123,9 @@ func (t *Topo) check(want issueScope) []Issue {
 			warnf("topo.yaml", "publish : %v (publication impossible)", err)
 		}
 	}
+	if err := ValidateAnnotStyles(t.AnnotStyles); err != nil {
+		warnf("topo.yaml", "annot_styles : %v", err)
+	}
 	for _, g := range []struct {
 		key string
 		loc *Location

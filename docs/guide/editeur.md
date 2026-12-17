@@ -219,7 +219,8 @@ Il liste les annotations de la photo, la plus haute (dessinée au-dessus des aut
 choisie :
 
 - **Chemin** : style (sentier en pointillés, flèche, double flèche, descente en rappel, limite en tirets), couleur,
-  épaisseur.
+  épaisseur, et un libellé facultatif (« Sentier d'accès ») : le chemin entre alors dans la légende, avec son trait.
+  Une descente en rappel y entre toujours.
 - **Relais** : un relais posé hors des voies (relais de rappel, arbre, sortie au sommet…), avec les symboles des
   voies, et une précision pour la légende (« 2 × 30 m »).
 - **Picto** : danger, chute de pierres, rocher instable, faune, escalade interdite, accès, descente, abri, point de
@@ -238,6 +239,13 @@ choisie :
   libres, OFL par exemple, le permettent).
 
 Le nuancier propose neuf couleurs, une couleur libre et **Défaut** (celle du style).
+
+**Styles enregistrés** : réglez une annotation (un sentier brun épais, un texte d'avertissement rouge sur contour…),
+puis **Enregistrer…** sous **Style enregistré** et donnez-lui un nom. Le style vaut pour tout le topo : toutes les
+photos et tous les panoramas. Dans la barre, choisissez-le pour que vos prochaines annotations de ce type le reçoivent,
+ou appliquez-le à une annotation déjà posée (**Appliquer…**). Un style ne retient que l'apparence (style, taille,
+couleur, police, fond…), jamais la position ni le texte. **Oublier** (dans la barre) le retire du topo ; les
+annotations déjà posées gardent leurs réglages.
 
 - **Choisir plusieurs annotations** : `Maj`+clic sur la photo ou dans la liste, `Maj`+glisser sur le fond pour un cadre,
   `Ctrl+A` pour toutes. Glisser l'une d'elles déplace le groupe ; les flèches du clavier le décalent d'un pixel

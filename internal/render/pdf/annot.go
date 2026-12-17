@@ -38,6 +38,7 @@ type AnnotLegendItem struct {
 	Kind   string `json:"kind"`
 	Picto  string `json:"picto,omitempty"`
 	Belay  string `json:"belay,omitempty"`
+	Style  string `json:"style,omitempty"`
 	Color  string `json:"color,omitempty"`
 	Fill   string `json:"fill,omitempty"`
 	Label  string `json:"label"`
@@ -67,7 +68,7 @@ func annots(list []model.Annotation, aspect float64, lang string) ([]Annot, []An
 	}
 	lg := []AnnotLegendItem{}
 	for _, it := range render.AnnotLegend(gs, lang) {
-		lg = append(lg, AnnotLegendItem{Kind: it.Kind, Picto: it.Picto, Belay: it.Belay, Color: it.Color, Fill: it.Fill, Label: it.Label, Detail: it.Detail})
+		lg = append(lg, AnnotLegendItem{Kind: it.Kind, Picto: it.Picto, Belay: it.Belay, Style: it.Style, Color: it.Color, Fill: it.Fill, Label: it.Label, Detail: it.Detail})
 	}
 	return out, lg
 }
