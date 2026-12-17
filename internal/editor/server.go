@@ -60,7 +60,7 @@ type Options struct {
 	// quand un dépôt des données est relié (0 : DefaultAutoPull ; négatif : jamais).
 	AutoPull time.Duration
 	Author   history.Author
-	Logf        func(format string, a ...any)
+	Logf     func(format string, a ...any)
 	// AllowExternalTheme autorise un thème situé hors du dossier du topo.
 	AllowExternalTheme bool
 	// AllowedHosts : noms d'hôte supplémentaires acceptés dans l'en-tête Host.

@@ -129,11 +129,11 @@ type ghState struct {
 	cfg   *GitHubOptions // nil : indisponible
 	mu    sync.Mutex
 	login *ghLogin
-	data  *dataJob   // envoi des données (github_data.go)
-	pull  pullState  // récupération automatique (autopull.go)
+	data  *dataJob  // envoi des données (github_data.go)
+	pull  pullState // récupération automatique (autopull.go)
 	// smu : une opération sur le dépôt distant à la fois (envoi, résolution de conflit,
 	// récupération automatique, qui passe son tour s'il est pris)
-	smu sync.Mutex
+	smu   sync.Mutex
 	oauth *ghOAuth   // connexion OAuth en cours (oauth_api.go)
 	rmu   sync.Mutex // un renouvellement de jeton OAuth à la fois
 }
