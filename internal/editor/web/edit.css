@@ -1729,3 +1729,23 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .acctbtn:not(.on) .lb { color: var(--muted); }
 /* étroit : le compte passe dans le menu ⋯ (« Compte… ») */
 @container (max-width: 760px) { .apphead .acctbtn { display: none; } }
+
+/* panneau des annotations (onglet Annotations du secteur, éditeur de panorama) : la liste, puis la sélection */
+.annotpanel { display: grid; gap: var(--s2); }
+.annotpanel .anhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.anlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: min(40vh, 22rem); overflow: auto; border: 1px solid var(--border); border-radius: var(--r, 6px); }
+.anitem { display: flex; align-items: center; gap: 2px; padding: 0 4px; }
+.anitem.on { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.anitem.hid .anpick, .anitem.locked .anpick { color: var(--muted); }
+.anitem .anpick { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2); border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 6px 4px; cursor: pointer; }
+.anitem .anlabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anitem .anico { flex: none; }
+.anitem .anicon { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.anitem .anicon:hover, .anitem .anicon[aria-pressed="true"] { color: var(--fg); background: var(--surface2); }
+.anacts { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.anprops { display: grid; gap: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--border); }
+.anfield { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); align-items: center; gap: var(--s2); font-size: .9em; }
+.anfield > span { color: var(--muted); }
+.anfield input[type="text"], .anfield select { width: 100%; min-width: 0; }
+.annotdlg .anlayout { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: var(--s3, 12px); align-items: start; }
+@media (max-width: 900px) { .annotdlg .anlayout { grid-template-columns: minmax(0, 1fr); } }

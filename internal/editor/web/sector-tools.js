@@ -41,6 +41,7 @@ function setMode(m, keep) {
   S.drawMark = m === 'draw' ? S.undo.length : null;
   if (S.align || S.calib) { S.align = false; S.calib = null; refChanged(); }
   syncMode(); renderSvg(); renderForm(); syncGuide();
+  if (m === 'annot') showTab('annots'); else if (S.tab === 'annots') showTab('routes'); // après S.mode : showTab('annots') choisit l'outil
 }
 
 // Une séance de l'outil Tracer (de l'entrée à la sortie) est une seule étape d'annulation une fois terminée : Ctrl+Z

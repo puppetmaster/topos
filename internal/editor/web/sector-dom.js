@@ -126,6 +126,7 @@ function showTab(id, focus) {
     id = 'sector';
   }
   S.tab = id;
+  if (id === 'annots') { if (S.mode !== 'annot' && photo()) setMode('annot'); annotPanelSync(); }
   if (id === 'sector' && PT.stale) pdfThumbSchedule(150); // aperçu du PDF : recalculé à l'ouverture de l'onglet
   for (const [tid] of TABS) {
     const on = tid === id;
@@ -148,6 +149,8 @@ function tabKey(ev, id) {
 function renderTabs() {
   const p = photo();
   el.tabBadge.routes.hidden = !S.routes.length; el.tabBadge.routes.textContent = S.routes.length;
+  const na = p && p.annotations ? p.annotations.length : 0;
+  el.tabBadge.annots.hidden = !na; el.tabBadge.annots.textContent = na;
   for (const [id, n] of Object.entries({ photos: S.photos.length, ill: S.illustrations.length, ref: p ? p.references.length : 0 })) { el.secCount[id].hidden = !n; el.secCount[id].textContent = n; }
 }
 
@@ -508,8 +511,10 @@ function initDom() {
       section('ill', 'Illustrations', [el.illBody, el.illFile])]),
     el.secMore,
     el.orientList];
+  el.annotPanel = h('div', { class: 'annotpanelwrap', id: 'f-annots' });
   TABS = [
     ['routes', 'Voies', [el.listView, el.detailView], true],
+    ['annots', 'Annotations', [el.annotPanel]],
     ['sector', 'Secteur', sectorPanel],
   ];
   el.tabBadge = {}; el.tabBtn = {}; el.tabPanel = {};

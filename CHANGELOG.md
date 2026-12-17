@@ -9,6 +9,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- **Annoter un secteur chargé** : un onglet **Annotations** liste les marques de la photo (la plus haute en tête) et
+  règle celle qui est choisie ; chacune peut être masquée le temps de la séance ou verrouillée (elle ne se choisit plus
+  sur la photo). Plusieurs annotations se choisissent d'un coup (`Maj`+clic, `Maj`+glisser un cadre, `Ctrl+A`) et se
+  déplacent ensemble ; `Ctrl+D` duplique, `Ctrl+C` / `Ctrl+V` copient d'une photo à l'autre, Avancer / Reculer changent
+  l'ordre, les flèches décalent d'un pixel. Un bouton masque les voies, et l'aimant accroche les points aux nœuds des
+  voies et aux sommets des autres annotations. Jusqu'à 500 annotations par image (200 avant).
+
 ## [0.14.0] - 2026-12-17
 
 ### Ajouté

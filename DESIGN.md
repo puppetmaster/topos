@@ -757,7 +757,10 @@ annotations:
   - {kind: text, at: [0.2, 0.78], text: Accès par la vire, size: 1.5}
   - {kind: picto, picto: interdit, at: [0.9, 0.3], text: arrêté préfectoral}
   - {kind: zone, points: [[0.78, 0.15], [0.95, 0.12], [0.96, 0.55]], text: Nidification du faucon, period: 15 fév. – 30 juin}
+  - {kind: path, points: [[0.1, 0.9], [0.4, 0.85]], locked: true}   # verrouillée dans l'éditeur, sans effet au rendu
 ```
+
+Au plus 500 annotations par image (`MaxAnnotations`).
 
 - Tracés lissés comme les voies (Catmull-Rom centripète, `geom.SmoothAspect`) ; une flèche reçoit une pointe orientée
   selon la tangente finale. Zone : polygone fermé, hachuré rouge, contour en tirets.
@@ -771,6 +774,11 @@ annotations:
 - Éditeur : outil « Annoter » (touche D) du secteur et bouton « Annoter… » du panorama (pages Site et Topo, boîte
   modale), partagés par `annot.js` (`annotController`, `annotLayer`). Les annotations voyagent avec la photo
   (`photos[].annotations`) ou le panorama (`panorama.annotations`, absent = inchangé) dans les enregistrements existants.
+  Le contrôleur tient une sélection multiple (`C.sels`, la dernière est la principale `C.sel`) ; `C.toolbar()` donne
+  la barre (types, réglage du prochain objet), `C.panel()` la liste (ordre, masquer `_hid` le temps de la séance,
+  verrouiller `locked`) et les réglages de la sélection : onglet « Annotations » du secteur, colonne de la boîte du
+  panorama. Presse-papiers (`Ctrl+C` / `Ctrl+V`) dans `localStorage` (`croquis-annot-clip`), d'une photo à l'autre.
+  Aimant (10 px d'écran) sur les sommets des autres annotations et, au secteur, les nœuds des voies (`o.snapPts`).
 
 ### Superposition (`photos[].overlay`)
 

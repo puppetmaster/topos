@@ -206,10 +206,30 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
   trait insère un point sans déformer la courbe, et cliquer au-delà d'un bout **prolonge** le sommet ou le pied.
 - **Relais** (`R`) : cliquer un point en fait un relais (ou plus), cliquer sur le trait ajoute un point relais. Le type
   de relais se choisit dans la barre.
-- **Annoter** (`D`) : sentiers, textes, pictogrammes et zones d'interdiction dessinés sur la photo.
+- **Annoter** (`D`) : sentiers, textes, pictogrammes et zones d'interdiction dessinés sur la photo. La barre choisit
+  le type (Chemin, Texte, Picto, Zone) et ce que le prochain clic pose ; l'onglet **Annotations** de la colonne s'ouvre
+  avec l'outil (voir plus bas).
 
 **Retirer un point** : clic droit ou `Suppr` ; au doigt, le sélectionner puis « Retirer ». Une voie garde au moins
 deux points ; effacer tout le tracé est dans le menu **Tracé** de la barre.
+
+### L'onglet Annotations
+
+Il liste les annotations de la photo, la plus haute (dessinée au-dessus des autres) en tête, et règle celle qui est
+choisie (texte, style, pictogramme, taille, motif et période d'une zone).
+
+- **Choisir plusieurs annotations** : `Maj`+clic sur la photo ou dans la liste, `Maj`+glisser sur le fond pour un cadre,
+  `Ctrl+A` pour toutes. Glisser l'une d'elles déplace le groupe ; les flèches du clavier le décalent d'un pixel
+  (`Maj` : dix).
+- **Dupliquer** (`Ctrl+D`), **copier** puis **coller** (`Ctrl+C`, `Ctrl+V`) : le collage marche aussi sur une autre
+  photo, voire un autre secteur, au même endroit de l'image.
+- **Avancer**, **Reculer** : changent l'ordre d'affichage.
+- **Œil** : masque l'annotation le temps de la séance, pour travailler dessous ; elle reste dans le topo.
+- **Cadenas** : verrouille l'annotation (enregistré dans le topo) ; elle ne se choisit plus sur la photo, seulement
+  dans la liste. Pratique pour une zone ou un sentier qui couvre la photo.
+- **Masquer les voies** (aussi `H`) : la photo seule, pour annoter un secteur chargé.
+- **Aimant** : un point posé ou glissé près d'un nœud de voie ou du sommet d'une autre annotation s'y accroche (anneau
+  orange) ; `M` maintenu le suspend.
 
 ### L'onglet Voies
 
@@ -408,6 +428,9 @@ un bouton « Utiliser du texte noir / blanc »), couleurs du texte et de l'accen
 | `Alt`+glisser un nœud | déplacer ce nœud dans cette voie seulement |
 | `Alt`+clic sur un tracé | choisir cette voie |
 | `Ctrl`+clic, `Ctrl`+glisser, `Ctrl+A` | sélectionner plusieurs nœuds |
+| `Maj`+clic, `Maj`+glisser, `Ctrl+A` (outil Annoter) | choisir plusieurs annotations |
+| `Ctrl+D`, `Ctrl+C`, `Ctrl+V` (outil Annoter) | dupliquer, copier, coller des annotations (d'une photo à l'autre) |
+| flèches (outil Annoter) | décaler les annotations choisies d'un pixel (`Maj` : dix) |
 | `M` (maintenu) | sans aimant, le temps du geste |
 | `G` | cotation de la voie : position automatique |
 | numéro puis `Entrée` ; `↑` `↓` | aller à une voie ; voie précédente, suivante |
