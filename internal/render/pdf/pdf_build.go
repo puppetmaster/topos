@@ -137,6 +137,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		}
 		d.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(pano.Caption)}
 		d.Panorama.Annots, d.Panorama.AnnotLegend = annots(pano.Annotations, float64(w)/float64(h), t.Lang)
+		d.annotFonts = append(d.annotFonts, render.AnnotFonts(pano.Annotations)...)
 	}
 	if front && d.CoverDesign == nil {
 		art, err := coverArt(t, pano, prep)
@@ -205,6 +206,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 				}
 				ds0.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(st.Panorama.Caption)}
 				ds0.Panorama.Annots, ds0.Panorama.AnnotLegend = annots(st.Panorama.Annotations, float64(w)/float64(h), t.Lang)
+				d.annotFonts = append(d.annotFonts, render.AnnotFonts(st.Panorama.Annotations)...)
 			}
 			if kind == "" { // document complet seulement (pas les aperçus partiels)
 				if ds0.Pages, err = sitePages(st, prep); err != nil {
@@ -257,6 +259,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 				}
 				dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Side: p.PDFSide, Lines: []Line{}, Legend: []LegendItem{}}
 				dp.Annots, dp.AnnotLegend = annots(p.Annotations, p.Aspect(), t.Lang)
+				d.annotFonts = append(d.annotFonts, render.AnnotFonts(p.Annotations)...)
 				sc := render.PhotoScales(rc.Theme, p)
 				dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
 				lvs := render.Lines(rc, s, p)

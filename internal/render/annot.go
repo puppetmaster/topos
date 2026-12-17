@@ -25,6 +25,14 @@ type AnnotGeom struct {
 	Arrow, Arrow0 *[3][2]float64
 	// At : position (text, picto) ; centre approximatif d'une zone.
 	At [2]float64
+	// Texte : lignes, police (vide : celle des titres), gras, italique, fond, alignement, rotation (degrés),
+	// bout du trait de rappel.
+	Lines        []string
+	Font         string
+	Bold, Italic bool
+	Bg, Align    string
+	Rotate       float64
+	Leader       *[2]float64
 }
 
 // Tailles de base, en fraction de la largeur de l'image.
@@ -51,6 +59,13 @@ func AnnotLayout(list []model.Annotation, aspect float64) []AnnotGeom {
 		}
 		if a.Kind == model.AnnotZone {
 			g.Fill = a.EffFill()
+		}
+		if a.Kind == model.AnnotText {
+			g.Lines, g.Font, g.Bold, g.Italic, g.Bg, g.Rotate, g.Leader = a.Lines(), strings.TrimSpace(a.Font), a.Bold(), a.Italic, a.EffBg(), a.Rotate, a.Leader
+			g.Text = strings.Join(g.Lines, "\n")
+			if g.Align = a.Align; g.Align == "" {
+				g.Align = "center"
+			}
 		}
 		if a.At != nil {
 			g.At = *a.At
@@ -201,6 +216,20 @@ func AnnotZoneWarnings(gs []AnnotGeom, lang string) []string {
 	for _, it := range AnnotLegend(gs, lang) {
 		if it.Kind == model.AnnotZone && it.Detail != "" && it.NoClimb {
 			out = append(out, it.Label+" : "+it.Detail)
+		}
+	}
+	return out
+}
+
+// AnnotFonts renvoie les polices nommées par les textes (ordre d'apparition, sans doublon).
+func AnnotFonts(list []model.Annotation) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, a := range list {
+		f := strings.TrimSpace(a.Font)
+		if a.Kind == model.AnnotText && f != "" && !seen[strings.ToLower(f)] {
+			seen[strings.ToLower(f)] = true
+			out = append(out, f)
 		}
 	}
 	return out

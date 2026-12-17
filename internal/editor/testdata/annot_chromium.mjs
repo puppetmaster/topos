@@ -174,10 +174,31 @@ try {
   ok('nuancier : chemin vert', await P.ev(`${AL}[${pathIdx}].color`) === '#2e7d32');
   await P.ev(`(()=>{const s=[...document.querySelectorAll('#f-annots .anprops select')][0]; s.value='double'; s.dispatchEvent(new Event('change'));})()`); await sleep(150);
   ok('double flèche : deux pointes', await P.ev(`${AL}[${pathIdx}].style`) === 'double' && await P.ev(`document.querySelectorAll('#ov path[fill="#2e7d32"]').length`) === 2);
+  // texte : plusieurs lignes, police du thème (liste /api/fonts), italique, alignement, trait de rappel déplacé
+  await desel();
+  await P.ev(`${PH}.annotations.push({kind:'text', at:[0.5,0.5], text:'Accès', size:1})`);
+  const ti = await P.ev(`${AL}.length - 1`);
+  await P.ev(`AN.select(${ti})`); await sleep(200);
+  await P.ev(`(()=>{const t=document.querySelector('#f-annots .antext'); t.focus(); t.value='Descente\\npar le sentier'; t.dispatchEvent(new Event('input', {bubbles:true}));})()`);
+  await P.waitFor(`document.querySelectorAll('#anfonts option').length > 0`);
+  ok('liste des polices : celles du thème', await P.ev(`[...document.querySelectorAll('#anfonts option')].some(o=>o.value==='Open Sans' && o.textContent==='thème')`));
+  await P.ev(`(()=>{const f=document.querySelector('#f-annots .anprops input[list="anfonts"]'); f.value='Open Sans'; f.dispatchEvent(new Event('change'));})()`); await sleep(200);
+  await P.click('#f-annots .anprops button[title="Italique"]'); await sleep(150);
+  await P.click('#f-annots .anprops button[title="Gras"]'); await sleep(150);
+  await P.ev(`(()=>{const s=document.querySelector('#f-annots .anprops select[aria-label="Fond du texte"]'); s.value='contour'; s.dispatchEvent(new Event('change'));})()`); await sleep(150);
+  await P.ev(`(()=>{const c=document.querySelector('#f-annots .anck input'); c.click();})()`); await sleep(200);
+  const tx = await P.ev(`JSON.stringify(${AL}[${ti}])`);
+  ok('texte : deux lignes, police, italique, sans gras, contour, trait de rappel', /"text":"Descente\\npar le sentier"/.test(tx) && /"font":"Open Sans"/.test(tx) && /"italic":true/.test(tx) && /"weight":"regular"/.test(tx) && /"bg":"contour"/.test(tx) && /"leader":\[0\.56,0\.58\]/.test(tx), tx);
+  ok('texte dessiné sur deux lignes, police posée', await P.ev(`[...document.querySelectorAll('#ov g[data-an="${ti}"] text')].map(t=>t.textContent).join('|')`) === 'Descente|par le sentier'
+    && (await P.ev(`document.querySelector('#ov g[data-an="${ti}"] text').style.fontFamily`)).includes('Open Sans'));
+  await dragN(0.56, 0.58, 0.7, 0.75);
+  const ld = await P.ev(`${AL}[${ti}].leader`);
+  ok('poignée du trait de rappel déplacée', Math.abs(ld[0] - 0.7) < 0.01 && Math.abs(ld[1] - 0.75) < 0.01, JSON.stringify(ld));
   // enregistrement : verrou écrit dans le YAML
   await P.press('s', 2, 'KeyS'); await sleep(1200);
   const yml = fs.readFileSync(path.join(TOPO_DIR, 'sites', 'demo', 'sectors', '01-mur-echauffement.yaml'), 'utf8');
   ok('YAML : locked: true écrit', /locked: true/.test(yml));
+  ok('YAML : texte enrichi écrit', /font: Open Sans/.test(yml) && /italic: true/.test(yml) && /bg: contour/.test(yml) && /leader: \[0\.7, 0\.75\]/.test(yml), yml.slice(yml.indexOf('Descente') - 40, yml.indexOf('Descente') + 260));
   ok('YAML : relais, couleur et style écrits', /kind: belay\n\s+belay: arbre/.test(yml) && /style: double/.test(yml) && /color: '#2e7d32'/.test(yml), yml.slice(yml.indexOf('annotations')));
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {

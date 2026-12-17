@@ -303,11 +303,42 @@
       let d = calc.max(3.4mm * k, w * 0.03) * a.size
       place(top + left, dx: a.at.at(0) * w - d / 2, dy: a.at.at(1) * h - d / 2, relay-symbol(a.belay, d))
     } else if layer == "marks" and a.kind == "text" {
+      // texte : police (celle des titres à défaut), gras, italique, plusieurs lignes, alignement ; fond étiquette
+      // (défaut), contour (lettres cernées de blanc) ou aucun ; rotation autour du centre ; trait de rappel
+      // de l'étiquette à un point (leader)
       let sz = calc.max(5.6pt * k, calc.min(w * 0.0175, 10.5pt * k)) * a.size
-      let b = box(fill: white.transparentize(8%), inset: (x: 0.45em, y: 0.22em), radius: 0.35em,
-        text(font: f-title, weight: "bold", size: sz, fill: annot-col(a, rgb("#111111")), a.text))
+      let col = annot-col(a, rgb("#111111"))
+      let fnt = if a.at("font", default: "") != "" { (a.font, f-title) } else { f-title }
+      let bg = a.at("bg", default: "etiquette")
+      let al = a.at("align", default: "center")
+      let alg = if al == "left" { left } else if al == "right" { right } else { center }
+      let halo = if col == rgb("#ffffff") { rgb("#111111") } else { white }
+      let body(fill, stroke) = align(alg, {
+        set par(leading: 0.28em, spacing: 0.28em)
+        set text(font: fnt, size: sz, weight: if a.at("bold", default: true) { "bold" } else { "regular" },
+          style: if a.at("italic", default: false) { "italic" } else { "normal" }, fill: fill, stroke: stroke, hyphenate: false)
+        a.text.split("\n").join(linebreak())
+      })
+      let b = if bg == "contour" {
+        let ow = (paint: halo, thickness: sz * 0.2, join: "round")
+        box(inset: (x: 0.12em, y: 0.1em), { place(top + left, dx: 0.12em, dy: 0.1em, body(halo, ow)); body(col, none) })
+      } else if bg == "aucun" {
+        box(body(col, none))
+      } else {
+        box(fill: halo.transparentize(8%), inset: (x: 0.45em, y: 0.22em), radius: 0.35em, body(col, none))
+      }
       let m = measure(b)
-      place(top + left, dx: a.at.at(0) * w - m.width / 2, dy: a.at.at(1) * h - m.height / 2, b)
+      let (x, y) = pt(..a.at)
+      let ld = a.at("leader", default: none)
+      if ld != none {
+        let lc = if col == rgb("#ffffff") { rgb("#111111") } else { col }
+        let tip = pt(..ld)
+        place(top + left, line(start: (x, y), end: tip, stroke: (paint: white.transparentize(15%), thickness: lw * 2, cap: "round")))
+        place(top + left, line(start: (x, y), end: tip, stroke: (paint: lc, thickness: lw * 0.9, cap: "round")))
+        place(top + left, dx: tip.at(0) - lw * 1.6, dy: tip.at(1) - lw * 1.6, circle(radius: lw * 1.6, fill: lc, stroke: (paint: white, thickness: lw * 0.6)))
+      }
+      let r = a.at("rotate", default: 0)
+      place(top + left, dx: x - m.width / 2, dy: y - m.height / 2, if r != 0 { rotate(r * 1deg, origin: center + horizon, b) } else { b })
     }
   }
 }

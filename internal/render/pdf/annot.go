@@ -23,6 +23,14 @@ type Annot struct {
 	Belay  string       `json:"belay,omitempty"`
 	Color  string       `json:"color,omitempty"`
 	Fill   string       `json:"fill,omitempty"`
+	// texte : police, gras, italique, fond, alignement, rotation, trait de rappel
+	Font   string      `json:"font,omitempty"`
+	Bold   bool        `json:"bold"` // toujours écrit : absent vaudrait gras dans le gabarit
+	Italic bool        `json:"italic,omitempty"`
+	Bg     string      `json:"bg,omitempty"`
+	Align  string      `json:"align,omitempty"`
+	Rotate float64     `json:"rotate,omitempty"`
+	Leader *[2]float64 `json:"leader,omitempty"`
 }
 
 // AnnotLegendItem : entrée de la légende des annotations (picto | zone).
@@ -41,7 +49,8 @@ func annots(list []model.Annotation, aspect float64, lang string) ([]Annot, []An
 	gs := render.AnnotLayout(list, aspect)
 	out := []Annot{}
 	for _, g := range gs {
-		a := Annot{Kind: g.Kind, Style: g.Style, At: g.At, Size: g.Size, Text: g.Text, Picto: g.Picto, Belay: g.Belay, Color: g.Color, Fill: g.Fill, Poly: g.Poly}
+		a := Annot{Kind: g.Kind, Style: g.Style, At: g.At, Size: g.Size, Text: g.Text, Picto: g.Picto, Belay: g.Belay, Color: g.Color, Fill: g.Fill, Poly: g.Poly,
+			Font: g.Font, Bold: g.Bold, Italic: g.Italic, Bg: g.Bg, Align: g.Align, Rotate: g.Rotate, Leader: g.Leader}
 		if len(g.Segs) > 0 {
 			a.Start = &[2]float64{g.Segs[0].P0.X, g.Segs[0].P0.Y}
 			for _, s := range g.Segs {

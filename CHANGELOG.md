@@ -21,6 +21,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   épaisseur des chemins, couleur des textes ; zones teintées ou en contour seul, de la couleur voulue (seule la zone
   rouge hachurée reste une zone interdite, signalée dans les avertissements) ; cinq pictogrammes de plus : accès,
   descente, rocher instable, abri, point de vue.
+- **Textes des annotations** : choix de la **police**, parmi celles du thème et celles installées sur l'ordinateur
+  (copiées dans le site et le PDF à leur création ; le service en ligne s'en tient à celles du thème), gras,
+  italique, plusieurs lignes, alignement, fond (étiquette, contour blanc ou aucun, désormais pareil dans l'éditeur,
+  le site et le PDF), rotation, et **trait de rappel** de l'étiquette jusqu'à un point de la photo.
 
 ## [0.14.0] - 2026-12-17
 

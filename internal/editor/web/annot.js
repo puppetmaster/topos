@@ -67,6 +67,41 @@ function annotArrow(seg, W) {
 
 let annotHatchN = 0;
 
+// Polices des textes : celles du thème et de la machine (GET /api/fonts, les mêmes que les couvertures et le PDF),
+// chargées à la demande sous un nom à part (coverFontCSS) ; à leur arrivée, l'événement « annot-font » redessine.
+const annotFontState = new Map(); // nom (minuscules) -> 'loading' | 'ready' | 'missing'
+function annotFontFamily(a) {
+  const title = 'var(--font-title, sans-serif)';
+  if (!a.font) return title;
+  const key = a.font.toLowerCase();
+  if (!annotFontState.has(key) && typeof coverFonts === 'function') {
+    annotFontState.set(key, 'loading');
+    coverFonts().then(list => {
+      const ok = list && list.fonts.some(f => f.name.toLowerCase() === key);
+      annotFontState.set(key, ok ? 'ready' : 'missing');
+      return ok ? coverLoadFont(list, a.font) : null;
+    }).catch(() => annotFontState.set(key, 'missing')).finally(() => document.dispatchEvent(new Event('annot-font')));
+  }
+  return `"${coverFontCSS(a.font)}", ${title}`;
+}
+// largeur d'une ligne (pixels), mesurée avec la police résolue (canvas : sans variable CSS)
+const annotCanvas = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+function annotMeasure(line, a, fs) {
+  if (!annotCanvas) return fs * 0.6 * line.length;
+  const root = getComputedStyle(/** @type {Element} */ (/** @type {unknown} */ (document.documentElement))).getPropertyValue('--font-title').trim() || 'sans-serif';
+  const fam = a.font ? `"${coverFontCSS(a.font)}", ${root}` : root;
+  annotCanvas.font = `${a.italic ? 'italic ' : ''}${a.weight === 'regular' ? 400 : 700} ${fs}px ${fam}`;
+  return annotCanvas.measureText(line).width;
+}
+// géométrie d'un texte : lignes, taille, boîte (pixels, centrée sur at), position de chaque ligne
+function annotTextBox(a, W, H, k) {
+  const fs = Math.max(0.0175 * W, 9 * k) * (a.size || 1), x = a.at[0] * W, y = a.at[1] * H;
+  const lines = (a.text || '').split('\n'), lh = fs * 1.28;
+  const bw = Math.max(fs, ...lines.map(l => annotMeasure(l, a, fs))), bh = lh * lines.length;
+  const pad = a.bg === 'aucun' ? fs * 0.1 : a.bg === 'contour' ? fs * 0.2 : fs * 0.45;
+  return { fs, x, y, lines, lh, bw, bh, pad, padY: a.bg ? pad : fs * 0.22 };
+}
+
 // Rendu des annotations dans un SVG en pixels de l'image (W × H). k : 1 / zoom (épaisseurs des poignées constantes à
 // l'écran). opt.sels : indices sélectionnés ; opt.draft : indice en cours de tracé ; opt.ptr : pointeur (normalisé)
 // pour le trait provisoire ; opt.edit : poignées et cibles cliquables (pas pour une annotation verrouillée ; une
@@ -122,11 +157,33 @@ function annotLayer(list, W, H, k, opt) {
       if (isSel) marks.push(sv('circle', { cx: x, cy: y, r: d * 0.66, fill: 'none', stroke: '#2b7cff', 'stroke-width': 3 * k, 'pointer-events': 'none' }));
       marks.push(sv('use', { ...data, href: '/_edit/belays.svg#bel-' + a.belay, x: x - d / 2, y: y - d / 2, width: d, height: d }));
     } else if (a.kind === 'text' && a.at) {
-      const fs = Math.max(0.0175 * W, 9 * k) * (a.size || 1), [x, y] = px(a.at);
-      const t = sv('text', { ...data, x, y, 'font-size': fs, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: annotColor(a), stroke: annotColor(a) === '#ffffff' ? '#111' : '#fff', 'stroke-width': fs * 0.55, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', style: 'font-family: var(--font-title, sans-serif)' });
-      t.textContent = a.text || '';
-      if (isSel) marks.push(sv('rect', { x: x - fs * 0.32 * Math.max(2, (a.text || '').length), y: y - fs * 0.85, width: fs * 0.64 * Math.max(2, (a.text || '').length), height: fs * 1.7, rx: fs * 0.3, fill: 'none', stroke: '#2b7cff', 'stroke-width': 2.5 * k, 'pointer-events': 'none' }));
-      marks.push(t);
+      // texte : comme le site et le PDF ; fond étiquette (défaut), contour ou aucun ; lignes alignées ; rotation
+      // autour du centre ; trait de rappel jusqu'au point leader
+      const b = annotTextBox(a, W, H, k), col = annotColor(a), halo = col === '#ffffff' ? '#111111' : '#ffffff';
+      if (a.leader) {
+        const lc = col === '#ffffff' ? '#111111' : col, [lx, ly] = px(a.leader);
+        marks.push(sv('line', { x1: b.x, y1: b.y, x2: lx, y2: ly, stroke: '#fff', 'stroke-opacity': 0.85, 'stroke-width': lw * 2, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
+          sv('line', { x1: b.x, y1: b.y, x2: lx, y2: ly, stroke: lc, 'stroke-width': lw * 0.9, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
+          sv('circle', { cx: lx, cy: ly, r: lw * 1.6, fill: lc, stroke: '#fff', 'stroke-width': lw * 0.6, 'pointer-events': 'none' }));
+      }
+      const grp = sv('g', { ...data, transform: a.rotate ? `rotate(${a.rotate} ${b.x} ${b.y})` : null });
+      const bx = b.x - b.bw / 2 - b.pad, by = b.y - b.bh / 2 - b.padY, bw = b.bw + 2 * b.pad, bh = b.bh + 2 * b.padY;
+      // l'étiquette sert aussi de cible (transparente sans fond)
+      grp.append(sv('rect', { x: bx, y: by, width: bw, height: bh, rx: b.fs * 0.35, fill: a.bg === 'contour' || a.bg === 'aucun' ? 'transparent' : halo, 'fill-opacity': a.bg ? 1 : 0.92 }));
+      const al = a.align || 'center', tx = al === 'left' ? b.x - b.bw / 2 : al === 'right' ? b.x + b.bw / 2 : b.x;
+      b.lines.forEach((line, n) => {
+        const t = sv('text', { x: tx, y: b.y - b.bh / 2 + b.lh * (n + 0.5), 'font-size': b.fs, 'dominant-baseline': 'central', fill: col,
+          stroke: a.bg === 'contour' ? halo : null, 'stroke-width': a.bg === 'contour' ? b.fs * 0.32 : null, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill' });
+        // propriétés posées par le CSSOM : elles passent devant la règle #ov text (et l'attribut style est refusé par la CSP)
+        t.style.setProperty('font-family', annotFontFamily(a));
+        t.style.setProperty('font-weight', a.weight === 'regular' ? '400' : '700');
+        t.style.setProperty('font-style', a.italic ? 'italic' : 'normal');
+        t.style.setProperty('text-anchor', al === 'left' ? 'start' : al === 'right' ? 'end' : 'middle');
+        t.textContent = line;
+        grp.append(t);
+      });
+      if (isSel) grp.append(sv('rect', { x: bx - 3 * k, y: by - 3 * k, width: bw + 6 * k, height: bh + 6 * k, rx: b.fs * 0.4, fill: 'none', stroke: '#2b7cff', 'stroke-width': 2.5 * k, 'pointer-events': 'none' }));
+      marks.push(grp);
     }
   });
   g.append(...marks);
@@ -141,6 +198,8 @@ function annotLayer(list, W, H, k, opt) {
     }
     a.points.forEach((p, j) => g.append(sv('circle', { 'data-anpt': cur + ':' + j, cx: p[0] * W, cy: p[1] * H, r: 6 * k, fill: '#fff', stroke: '#2b7cff', 'stroke-width': 2.5 * k, class: 'an-pt' })));
   }
+  // poignée du bout du trait de rappel d'un texte choisi seul
+  if (opt.edit && a && a.leader && !a.locked) g.append(sv('circle', { 'data-anpt': cur + ':L', cx: a.leader[0] * W, cy: a.leader[1] * H, r: 6 * k, fill: '#fff', stroke: '#2b7cff', 'stroke-width': 2.5 * k, class: 'an-pt' }));
   return g;
 }
 
@@ -164,7 +223,7 @@ function annotController(o) {
   const sizeOK = a => a.kind === 'path' ? a.points.length >= 2 : a.kind === 'zone' ? a.points.length >= 3 : true;
   const editable = i => { const a = list()[i]; return !!a && !a.locked && !a._hid; };
   const clone = a => { const c = JSON.parse(JSON.stringify(a)); delete c._hid; return c; };
-  const ptsOf = a => a.points || (a.at ? [a.at] : []);
+  const ptsOf = a => a.points || (a.at ? (a.leader ? [a.at, a.leader] : [a.at]) : []);
   C.isSel = i => C.sels.includes(i);
   C.finish = () => {
     if (C.draft == null) return false;
@@ -267,7 +326,7 @@ function annotController(o) {
     const p = o.norm(ev);
     C.snapAt = null;
     if (vx && C.sels.length <= 1) {
-      const [i, j] = vx.dataset.anpt.split(':').map(Number);
+      const [si, sj] = vx.dataset.anpt.split(':'), i = +si, j = sj === 'L' ? 'L' : +sj;
       C.drag = { type: 'vertex', i, j, moved: false };
       return true;
     }
@@ -310,7 +369,8 @@ function annotController(o) {
       const a = list()[d.i];
       if (!a) return true;
       if (!d.moved) { d.moved = true; o.commit(); }
-      a.points[d.j] = annotPt(snap(p, new Set([d.i])));
+      if (d.j === 'L') a.leader = annotPt(snap(p, new Set([d.i])));
+      else a.points[d.j] = annotPt(snap(p, new Set([d.i])));
     } else {
       if (!d.ids.length) return true;
       if (!d.moved) { d.moved = true; o.commit(); }
@@ -431,6 +491,32 @@ function annotController(o) {
     else if (n > 1) box.append(h('p', { class: 'note' }, n + ' annotations choisies : glissez-en une pour déplacer le groupe, flèches du clavier pour l\'ajuster.'));
     return box;
   };
+  // réglages d'un texte : lignes, police, gras, italique, alignement, fond, taille, couleur, rotation, rappel
+  C.textProps = (a, row, size, set, touch) => {
+    const area = h('textarea', { rows: Math.min(6, Math.max(2, (a.text || '').split('\n').length)), maxlength: ANNOT_TEXT_MAX, 'aria-label': 'Texte', class: 'antext',
+      oninput: e => { touch(); a.text = e.target.value.split('\n').slice(0, 8).join('\n'); o.changed(false); } }, a.text || '');
+    const fonts = h('datalist', { id: 'anfonts' });
+    const font = h('input', { type: 'text', list: 'anfonts', value: a.font || '', placeholder: 'Police des titres', 'aria-label': 'Police', autocomplete: 'off',
+      onchange: e => set('font', e.target.value.trim()) });
+    if (typeof coverFonts === 'function') {
+      coverFonts().then(list => {
+        fonts.replaceChildren(...(list ? list.fonts : []).map(f => h('option', { value: f.name }, f.source === 'theme' ? 'thème' : 'machine')));
+        if (list && !a.font) font.placeholder = (list.title || 'Police des titres') + ' (titres)';
+      }).catch(() => { /* liste indisponible : saisie libre */ });
+    }
+    const tog = (label, key, on, off, tip) => h('button', { type: 'button', class: 'btn small', 'aria-pressed': String(key === 'weight' ? a.weight !== 'regular' : !!a[key]), title: tip,
+      onclick: () => set(key, key === 'weight' ? (a.weight === 'regular' ? null : 'regular') : (a[key] ? null : on)) }, label);
+    const rot = h('input', { type: 'range', min: -90, max: 90, step: 1, value: a.rotate || 0, 'aria-label': 'Rotation (degrés)',
+      oninput: e => { touch(); const v = +e.target.value; if (v) a.rotate = v; else delete a.rotate; out.textContent = v + '°'; o.changed(false); } });
+    const out = h('output', null, (a.rotate || 0) + '°');
+    const lead = h('label', { class: 'anck' }, h('input', { type: 'checkbox', checked: !!a.leader,
+      onchange: e => set('leader', e.target.checked ? annotPt([a.at[0] + 0.06, a.at[1] + 0.08]) : null) }), 'Trait de rappel (glissez son bout)');
+    return [row('Texte', area), row('Police', h('span', { class: 'anrow' }, font, fonts)),
+      row('Style', h('span', { class: 'anrow' }, tog('G', 'weight', null, null, 'Gras'), tog('I', 'italic', true, null, 'Italique'),
+        annotSelect([['center', 'Centré'], ['left', 'À gauche'], ['right', 'À droite']], a.align || 'center', v => set('align', v === 'center' ? null : v), 'Alignement des lignes'))),
+      row('Fond', annotSelect([['etiquette', 'Étiquette'], ['contour', 'Contour'], ['aucun', 'Aucun']], a.bg || 'etiquette', v => set('bg', v === 'etiquette' ? null : v), 'Fond du texte')),
+      row('Taille', size()), row('Couleur', annotSwatches(a, set)), row('Rotation', h('span', { class: 'anrow' }, rot, out)), lead];
+  };
   // réglages de l'annotation a
   C.props = a => {
     const box = h('div', { class: 'anprops' });
@@ -441,7 +527,7 @@ function annotController(o) {
     const size = label => h('input', { type: 'range', min: 0.5, max: 3, step: 0.1, value: a.size || 1, 'aria-label': label || 'Taille', oninput: e => { touch(); a.size = +e.target.value; o.changed(false); } });
     const set = (key, v) => { o.commit(); if (v == null || v === '') delete a[key]; else a[key] = v; o.changed(true); };
     if (a.kind === 'path') box.append(row('Style', annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, 'Style du chemin')), row('Couleur', annotSwatches(a, set)), row('Épaisseur', size('Épaisseur')));
-    if (a.kind === 'text') box.append(row('Texte', txt(a.text, 'Texte', v => { a.text = v; })), row('Taille', size()), row('Couleur', annotSwatches(a, set)));
+    if (a.kind === 'text') box.append(...C.textProps(a, row, size, set, touch));
     if (a.kind === 'belay') box.append(row('Relais', annotSelect(ANNOT_BELAYS, a.belay, v => { o.commit(); a.belay = v; C.belay = v; o.changed(true); }, 'Type de relais')), row('Taille', size()), row('Précision', txt(a.text, 'Précision (légende)', v => { a.text = v; }, 'ex. 2 × 30 m, dans la légende')));
     if (a.kind === 'picto') box.append(row('Pictogramme', annotSelect(ANNOT_PICTOS, a.picto, v => { o.commit(); a.picto = v; C.picto = v; o.changed(true); }, 'Pictogramme')), row('Taille', size()), row('Précision', txt(a.text, 'Précision (légende)', v => { a.text = v; }, 'facultatif, dans la légende')));
     if (a.kind === 'zone') box.append(row('Motif', txt(a.text, 'Motif', v => { a.text = v; }, 'ex. nidification du faucon')), row('Période', txt(a.period, 'Période', v => { a.period = v; }, 'ex. 15 fév. – 30 juin')),
@@ -511,6 +597,16 @@ function annotClean(list) {
       if (a.size && a.size !== 1) o.size = Math.round(a.size * 100) / 100;
       if (a.color && (a.kind === 'path' || a.kind === 'zone' || a.kind === 'text')) o.color = a.color.toLowerCase();
       if (a.fill && a.kind === 'zone' && a.fill !== 'hachures') o.fill = a.fill;
+      if (a.kind === 'text') {
+        if ((a.font || '').trim()) o.font = a.font.trim();
+        if (a.weight === 'regular') o.weight = 'regular';
+        if (a.italic) o.italic = true;
+        if (a.bg && a.bg !== 'etiquette') o.bg = a.bg;
+        if (a.align && a.align !== 'center') o.align = a.align;
+        if (a.rotate) o.rotate = Math.round(a.rotate * 10) / 10;
+        if (a.leader) o.leader = a.leader;
+        o.text = (a.text || '').split('\n').map(l => l.trim()).join('\n').trim();
+      }
       if (a.locked) o.locked = true;
       return o;
     });
@@ -561,12 +657,13 @@ function annotPanoramaDialog(url, list) {
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(null); }
     }
     document.addEventListener('keydown', onkey, true);
+    document.addEventListener('annot-font', draw); // police d'un texte arrivée : redessiner
     const box = h('div', { class: 'modal dlg' },
       h('div', { class: 'box wide annotdlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Annoter le panorama' },
         h('h2', null, 'Annoter le panorama'), bar, h('div', { class: 'anlayout' }, h('div', null, stage, help), side),
         h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'),
           h('button', { class: 'btn primary', onclick: () => { C.finish(); done(annotClean(L)); } }, 'OK'))));
-    function done(v) { document.removeEventListener('keydown', onkey, true); box.remove(); resolve(v); }
+    function done(v) { document.removeEventListener('keydown', onkey, true); document.removeEventListener('annot-font', draw); box.remove(); resolve(v); }
     document.body.append(box);
     bar.replaceChildren(C.toolbar()); side.replaceChildren(C.panel());
     new ResizeObserver(() => draw()).observe(stage);

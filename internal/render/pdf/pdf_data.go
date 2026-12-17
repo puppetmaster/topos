@@ -15,11 +15,13 @@ import (
 
 // Data est le contenu de data.json.
 type Data struct {
-	written  map[string]bool // fichiers img/ de cette génération (non sérialisé)
-	Title    string          `json:"title"`
-	Subtitle string          `json:"subtitle"`
-	Date     string          `json:"date"`
-	Scope    string          `json:"scope,omitempty"` // aperçu partiel : front | sector | sample ; cover : couverture imprimée (absent : complet)
+	written map[string]bool // fichiers img/ de cette génération (non sérialisé)
+	// annotFonts : polices nommées par les textes des annotations (non sérialisé ; copyCoverFonts)
+	annotFonts []string
+	Title      string `json:"title"`
+	Subtitle   string `json:"subtitle"`
+	Date       string `json:"date"`
+	Scope      string `json:"scope,omitempty"` // aperçu partiel : front | sector | sample ; cover : couverture imprimée (absent : complet)
 	// Print : PDF pour une imprimerie (absent : à l'écran).
 	Print       *PrintData        `json:"print,omitempty"`
 	Lang        string            `json:"lang"`

@@ -74,7 +74,12 @@ func TestAnnotationValidate(t *testing.T) {
 		{Kind: AnnotText, At: &at},
 		{Kind: AnnotText, Text: "x"},
 		{Kind: AnnotText, At: &far, Text: "x"},
-		{Kind: AnnotText, At: &at, Text: "a\nb"},
+		{Kind: AnnotText, At: &at, Text: strings.Repeat("ligne\n", MaxAnnotLines) + "de trop"},
+		{Kind: AnnotPicto, At: &at, Picto: "eau", Text: "a\nb"},
+		{Kind: AnnotText, At: &at, Text: "x", Font: `Comic"; x`},
+		{Kind: AnnotText, At: &at, Text: "x", Bg: "nuage"},
+		{Kind: AnnotText, At: &at, Text: "x", Rotate: 200},
+		{Kind: AnnotPicto, At: &at, Picto: "eau", Font: "Kalam"},
 		{Kind: AnnotPicto, At: &at, Picto: "licorne"},
 		{Kind: AnnotPicto, At: &at, Picto: "eau", Size: 10},
 	}
@@ -177,5 +182,42 @@ func TestAnnotationBelayColorFill(t *testing.T) {
 	}
 	if strings.Contains(out, "fill: hachures") {
 		t.Errorf("remplissage par défaut écrit :\n%s", out)
+	}
+}
+
+func TestAnnotationTextStyle(t *testing.T) {
+	at, lead := [2]float64{0.4, 0.2}, [2]float64{0.55, 0.4123456}
+	a := Annotation{Kind: AnnotText, At: &at, Text: " Relais \n  à 25 m ", Font: "DejaVu Serif", Weight: "regular", Italic: true, Bg: BgOutline, Align: "left", Rotate: -12.34, Leader: &lead}
+	if err := a.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if l := a.Lines(); len(l) != 2 || l[1] != "à 25 m" || a.Bold() {
+		t.Errorf("lignes %q, gras %v", l, a.Bold())
+	}
+	p := writeSample(t)
+	e := edit(t, p)
+	list := []Annotation{a, {Kind: AnnotText, At: &at, Text: "Défauts", Bg: BgLabel, Align: "center", Weight: "bold"}}
+	e.Photos = []PhotoEdit{{ID: "main", Annotations: &list}}
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	out := string(b)
+	for _, want := range []string{"text: |-\n", "Relais\n", "à 25 m", "font: DejaVu Serif", "weight: regular", "italic: true", "bg: contour", "align: left", "rotate: -12.3", "leader: [0.55, 0.4123]"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("YAML sans %q :\n%s", want, out)
+		}
+	}
+	for _, no := range []string{"bg: etiquette", "align: center", "weight: bold"} {
+		if strings.Contains(out, no) {
+			t.Errorf("valeur par défaut %q écrite :\n%s", no, out)
+		}
+	}
+	s, err := LoadSector(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Photos[0].Annotations[0]; got.Text != "Relais\nà 25 m" || got.Leader == nil || got.Rotate != -12.3 {
+		t.Errorf("relu : %+v", got)
 	}
 }

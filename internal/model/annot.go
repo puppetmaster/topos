@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
@@ -39,8 +40,18 @@ const (
 	FillOutline = "contour" // contour seul
 )
 
+// Fonds d'un texte (Annotation.Bg ; vide = étiquette blanche).
+const (
+	BgLabel   = "etiquette" // étiquette blanche arrondie
+	BgOutline = "contour"   // lettres cernées de blanc, sans étiquette
+	BgNone    = "aucun"     // lettres seules
+)
+
 // Plafonds des annotations.
 const (
+	MaxAnnotLines     = 8   // lignes d'un texte
+	MaxAnnotFontName  = 80  // nom de famille de police
+	MaxAnnotRotate    = 180 // rotation d'un texte, en degrés (de -180 à 180)
 	MaxAnnotations    = 500
 	MaxAnnotPoints    = 500
 	MaxAnnotText      = 200
@@ -63,6 +74,11 @@ const (
 //
 // Color (#rrggbb) change la couleur d'un tracé, d'une zone ou d'un texte (vide : celle
 // du style) ; Fill, le remplissage d'une zone.
+//
+// Texte : Text peut tenir sur plusieurs lignes (MaxAnnotLines) ; Font (famille du
+// thème ou de la machine ; vide : celle des titres du thème), Weight (vide : gras ;
+// « regular »), Italic, Bg (étiquette, contour, aucun), Align (vide : centré ; left,
+// right), Rotate (degrés), Leader (bout d'un trait de rappel, de l'étiquette à ce point).
 type Annotation struct {
 	Kind   string       `yaml:"kind" json:"kind"`
 	Style  string       `yaml:"style,omitempty" json:"style,omitempty"`
@@ -75,6 +91,13 @@ type Annotation struct {
 	Size   float64      `yaml:"size,omitempty" json:"size,omitempty"`
 	Color  string       `yaml:"color,omitempty" json:"color,omitempty"`
 	Fill   string       `yaml:"fill,omitempty" json:"fill,omitempty"`
+	Font   string       `yaml:"font,omitempty" json:"font,omitempty"`
+	Weight string       `yaml:"weight,omitempty" json:"weight,omitempty"`
+	Italic bool         `yaml:"italic,omitempty" json:"italic,omitempty"`
+	Bg     string       `yaml:"bg,omitempty" json:"bg,omitempty"`
+	Align  string       `yaml:"align,omitempty" json:"align,omitempty"`
+	Rotate float64      `yaml:"rotate,omitempty" json:"rotate,omitempty"`
+	Leader *[2]float64  `yaml:"leader,omitempty" json:"leader,omitempty"`
 	// Locked : verrouillée dans l'éditeur (ne se choisit plus sur la photo) ; sans effet sur le rendu.
 	Locked bool `yaml:"locked,omitempty" json:"locked,omitempty"`
 }
@@ -113,6 +136,32 @@ func (a Annotation) EffFill() string {
 		return FillHatch
 	}
 	return a.Fill
+}
+
+// EffBg renvoie le fond effectif d'un texte (étiquette si vide).
+func (a Annotation) EffBg() string {
+	if a.Bg == "" {
+		return BgLabel
+	}
+	return a.Bg
+}
+
+// Bold indique un texte en gras (par défaut).
+func (a Annotation) Bold() bool { return a.Weight != "regular" }
+
+// Lines renvoie les lignes d'un texte (espaces de bord retirés).
+func (a Annotation) Lines() []string {
+	var out []string
+	for _, l := range strings.Split(strings.TrimSpace(a.Text), "\n") {
+		out = append(out, strings.TrimSpace(l))
+	}
+	return out
+}
+
+// FontNameOK indique un nom de famille de police acceptable (sans guillemet,
+// barre oblique inverse ni caractère de contrôle ; vide accepté).
+func FontNameOK(s string) bool {
+	return len(s) <= MaxAnnotFontName && strings.IndexFunc(s, unicode.IsControl) < 0 && !strings.ContainsAny(s, `"\;{}<>`)
 }
 
 // ColorOK indique si s est une couleur #rrggbb.
@@ -154,11 +203,19 @@ func coordOK(p [2]float64) bool {
 }
 
 func annotText(field, s string, required bool) error {
+	return annotTextN(field, s, required, 1)
+}
+
+// annotTextN : texte de lines lignes au plus (séparées par \n).
+func annotTextN(field, s string, required bool, lines int) error {
 	t := strings.TrimSpace(s)
 	if required && t == "" {
 		return fmt.Errorf("%s vide", field)
 	}
-	if utf8.RuneCountInString(t) > MaxAnnotText || !utf8.ValidString(t) || strings.ContainsAny(t, "\x00\n\r") {
+	if utf8.RuneCountInString(t) > MaxAnnotText || !utf8.ValidString(t) || strings.ContainsAny(t, "\x00\r") || strings.Count(t, "\n") >= lines {
+		if lines > 1 {
+			return fmt.Errorf("%s invalide (%d lignes, %d caractères au plus)", field, lines, MaxAnnotText)
+		}
 		return fmt.Errorf("%s invalide (une ligne, %d caractères au plus)", field, MaxAnnotText)
 	}
 	return nil
@@ -189,6 +246,27 @@ func (a Annotation) Validate() error {
 	if a.Fill != "" && (a.Kind != AnnotZone || !slices.Contains(AnnotFills(), a.Fill)) {
 		return fmt.Errorf("remplissage %q invalide (zone : %s)", a.Fill, strings.Join(AnnotFills(), "|"))
 	}
+	if (a.Font != "" || a.Weight != "" || a.Italic || a.Bg != "" || a.Align != "" || a.Rotate != 0 || a.Leader != nil) && a.Kind != AnnotText {
+		return fmt.Errorf("police, graisse, fond, alignement, rotation et trait de rappel : texte seulement")
+	}
+	if !FontNameOK(a.Font) {
+		return fmt.Errorf("police %q invalide", a.Font)
+	}
+	if a.Weight != "" && a.Weight != "regular" && a.Weight != "bold" {
+		return fmt.Errorf("graisse %q inconnue (regular|bold)", a.Weight)
+	}
+	if a.Bg != "" && a.Bg != BgLabel && a.Bg != BgOutline && a.Bg != BgNone {
+		return fmt.Errorf("fond %q inconnu (%s|%s|%s)", a.Bg, BgLabel, BgOutline, BgNone)
+	}
+	if a.Align != "" && a.Align != "left" && a.Align != "center" && a.Align != "right" {
+		return fmt.Errorf("alignement %q inconnu (left|center|right)", a.Align)
+	}
+	if math.IsNaN(a.Rotate) || math.Abs(a.Rotate) > MaxAnnotRotate {
+		return fmt.Errorf("rotation %v hors de [-%d, %d]", a.Rotate, MaxAnnotRotate, MaxAnnotRotate)
+	}
+	if a.Leader != nil && !coordOK(*a.Leader) {
+		return fmt.Errorf("trait de rappel hors de la photo")
+	}
 	switch a.Kind {
 	case AnnotPath:
 		if len(a.Points) < 2 {
@@ -207,7 +285,7 @@ func (a Annotation) Validate() error {
 		if a.At == nil {
 			return fmt.Errorf("texte sans position (at)")
 		}
-		return annotText("text", a.Text, true)
+		return annotTextN("text", a.Text, true, MaxAnnotLines)
 	case AnnotPicto:
 		if a.At == nil {
 			return fmt.Errorf("pictogramme sans position (at)")
@@ -241,7 +319,7 @@ func ValidateAnnotations(list []Annotation) error {
 	return nil
 }
 
-var annotKeyOrder = []string{"kind", "style", "picto", "belay", "at", "points", "text", "period", "size", "color", "fill", "locked"}
+var annotKeyOrder = []string{"kind", "style", "picto", "belay", "at", "points", "text", "period", "size", "color", "fill", "font", "weight", "italic", "bg", "align", "rotate", "leader", "locked"}
 
 // cleanAnnotations arrondit les coordonnées à 4 décimales et retire les espaces
 // superflus des textes (forme écrite dans le YAML).
@@ -252,6 +330,24 @@ func cleanAnnotations(list []Annotation) []Annotation {
 		c := Annotation{Kind: a.Kind, Style: a.Style, Picto: a.Picto, Belay: a.Belay, Color: strings.ToLower(a.Color), Fill: a.Fill, Text: strings.TrimSpace(a.Text), Period: strings.TrimSpace(a.Period), Size: math.Round(a.Size*100) / 100, Locked: a.Locked}
 		if c.Kind == AnnotPath && c.Style == defaultAnnotStyle {
 			c.Style = ""
+		}
+		c.Font, c.Italic, c.Align = strings.TrimSpace(a.Font), a.Italic, a.Align
+		if a.Weight == "regular" {
+			c.Weight = a.Weight
+		}
+		if a.Bg != BgLabel {
+			c.Bg = a.Bg
+		}
+		if c.Align == "center" {
+			c.Align = ""
+		}
+		c.Rotate = math.Round(a.Rotate*10) / 10
+		if a.Leader != nil {
+			p := r(*a.Leader)
+			c.Leader = &p
+		}
+		if c.Kind == AnnotText {
+			c.Text = strings.Join(a.Lines(), "\n")
 		}
 		if c.Kind == AnnotZone && c.Fill == FillHatch {
 			c.Fill = ""
@@ -294,6 +390,19 @@ func annotNode(a Annotation) *yaml.Node {
 	}
 	setStr(m, "color", a.Color, true, annotKeyOrder)
 	setStr(m, "fill", a.Fill, true, annotKeyOrder)
+	setStr(m, "font", a.Font, true, annotKeyOrder)
+	setStr(m, "weight", a.Weight, true, annotKeyOrder)
+	if a.Italic {
+		setScalar(m, "italic", "true", "!!bool", annotKeyOrder)
+	}
+	setStr(m, "bg", a.Bg, true, annotKeyOrder)
+	setStr(m, "align", a.Align, true, annotKeyOrder)
+	if a.Rotate != 0 {
+		setScalar(m, "rotate", fmtNum(a.Rotate), "!!float", annotKeyOrder)
+	}
+	if a.Leader != nil {
+		mapSet(m, "leader", pairNode(*a.Leader), annotKeyOrder)
+	}
 	if a.Locked {
 		setScalar(m, "locked", "true", "!!bool", annotKeyOrder)
 	}

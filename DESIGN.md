@@ -761,6 +761,18 @@ annotations:
   - {kind: path, style: rappel, points: [[0.9, 0.1], [0.92, 0.8]], color: '#1565c0', size: 1.5}
   - {kind: belay, belay: rappel, at: [0.9, 0.08], text: 2 × 30 m}      # symboles d'internal/belay
   - {kind: zone, fill: teinte, color: '#ef6c00', points: [[0.3, 0.3], [0.5, 0.3], [0.5, 0.5]], text: Éboulis}
+  - kind: text
+    at: [0.3, 0.25]
+    text: |-
+      Descente à pied
+      par le sentier
+    font: Noto Serif     # thème ou machine ; vide : police des titres
+    weight: regular      # vide : gras
+    italic: true
+    bg: contour          # etiquette (défaut) | contour | aucun
+    align: left          # center (défaut) | left | right
+    rotate: -12          # degrés, de -180 à 180
+    leader: [0.2, 0.45]  # bout du trait de rappel
 ```
 
 - Styles de tracé : `sentier` (défaut), `fleche`, `double` (pointe à chaque bout), `rappel` (trait mixte, pointe au
@@ -771,6 +783,15 @@ annotations:
 - Site : couleur et épaisseur passées en variables CSS (`--c`, `--s`) ; un motif hachuré par couleur
   (`annot-hatch-<rrggbb>`) ; relais par `<use href="#anbel-…">` (sprite propre aux annotations, pour ne pas doubler
   les `bel-…` des voies). PDF : `relay-symbol` du gabarit, `annot-fill` pour le remplissage.
+- Textes : huit lignes au plus (`MaxAnnotLines`) ; police, graisse, italique, fond, alignement, rotation et trait de
+  rappel réservés au type `text`. Le centre du bloc est `at` ; la rotation tourne autour de lui ; le trait part de
+  lui (sous l'étiquette) jusqu'à `leader`. Les polices viennent de la même liste que celles des couvertures
+  (`GET /api/fonts` : thème, puis machine sauf en mode hébergé) : l'éditeur les charge sous un nom à part
+  (`coverFontCSS`), le PDF copie les familles de la machine absentes du thème dans `fonts/system/`
+  (`copyCoverFonts`, qui reçoit aussi `Data.annotFonts`), le site publie sous `assets/fonts/annot/` les seuls
+  fichiers utiles (graisse la plus proche, italique) et les déclare dans `theme.css` (`annotFontCSS`). Le nom est
+  contrôlé (`FontNameOK` : ni guillemet, ni `\ ; { } < >`) avant d'entrer dans une déclaration CSS. Police
+  introuvable : signalée au build, texte dans la police des titres.
 
 Au plus 500 annotations par image (`MaxAnnotations`).
 
