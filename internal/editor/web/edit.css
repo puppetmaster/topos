@@ -719,10 +719,11 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 /* ---------- enregistrement automatique, en-tête allégé, menus ---------- */
 .apphead .ib.c0 .lb { display: none; }
 .apphead .ib.c0 { min-width: var(--ctl-h); padding: 0 var(--s2); }
-.status.busy { color: var(--muted); }
+.status.busy { color: var(--accent); }
 .status.warn { color: var(--warn); font-weight: 600; }
 .status.warn .sl { display: inline !important; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; }
 .status.warn .ss { display: none !important; }
+@container (min-width: 480px) and (max-width: 1120px) { .status.dirty .ss, .status.busy .ss { display: inline !important; } }
 @container (max-width: 1100px) { .status.warn .sl { max-width: 11rem; } }
 .btn.previewbtn { font-weight: 600; }
 .menu.right { right: 0; left: auto; }

@@ -22,6 +22,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Modifié
 - Service hébergé : l’accueil présente les espaces en cartes avec les rôles, les portées d’accès et des raccourcis; l’état sans espace indique comment recevoir une invitation.
 - Éditeur mobile : le panneau des voies et réglages se replie sans laisser son contenu déborder sur la photo; le bouton indique clairement l’action et l’état.
+- Éditeur : sur tablette ou dans une fenêtre étroite, « À enregistrer » et « Envoi… » restent écrits dans l'en-tête ; les mises à jour reçues d'ailleurs restent signalées plus longtemps.
 - **Nouveau logo** : une falaise, une voie et son relais, pour l'application de bureau, Android, l'en-tête de l'éditeur
   et l'icône de l'onglet. L'en-tête et le titre des onglets disent désormais « Croquis ».
 
