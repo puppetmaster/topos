@@ -151,6 +151,7 @@ function setPhoto(id) {
   S.selPt = null; S.hoverPt = null; S.extendEnd = null;
   loadPhoto();
   renderAll();
+  annotPanelSync();
 }
 
 function renderPhotoSel() {

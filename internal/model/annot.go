@@ -29,7 +29,7 @@ const (
 
 // Plafonds des annotations.
 const (
-	MaxAnnotations    = 200
+	MaxAnnotations    = 500
 	MaxAnnotPoints    = 500
 	MaxAnnotText      = 200
 	MinAnnotSize      = 0.25
@@ -56,6 +56,8 @@ type Annotation struct {
 	Text   string       `yaml:"text,omitempty" json:"text,omitempty"`
 	Period string       `yaml:"period,omitempty" json:"period,omitempty"`
 	Size   float64      `yaml:"size,omitempty" json:"size,omitempty"`
+	// Locked : verrouillée dans l'éditeur (ne se choisit plus sur la photo) ; sans effet sur le rendu.
+	Locked bool `yaml:"locked,omitempty" json:"locked,omitempty"`
 }
 
 // AnnotStyles liste les styles de tracé libre.
@@ -162,7 +164,7 @@ func ValidateAnnotations(list []Annotation) error {
 	return nil
 }
 
-var annotKeyOrder = []string{"kind", "style", "picto", "at", "points", "text", "period", "size"}
+var annotKeyOrder = []string{"kind", "style", "picto", "at", "points", "text", "period", "size", "locked"}
 
 // cleanAnnotations arrondit les coordonnées à 4 décimales et retire les espaces
 // superflus des textes (forme écrite dans le YAML).
@@ -170,7 +172,7 @@ func cleanAnnotations(list []Annotation) []Annotation {
 	out := make([]Annotation, len(list))
 	r := func(p [2]float64) [2]float64 { return [2]float64{Round4(p[0]), Round4(p[1])} }
 	for i, a := range list {
-		c := Annotation{Kind: a.Kind, Style: a.Style, Picto: a.Picto, Text: strings.TrimSpace(a.Text), Period: strings.TrimSpace(a.Period), Size: math.Round(a.Size*100) / 100}
+		c := Annotation{Kind: a.Kind, Style: a.Style, Picto: a.Picto, Text: strings.TrimSpace(a.Text), Period: strings.TrimSpace(a.Period), Size: math.Round(a.Size*100) / 100, Locked: a.Locked}
 		if c.Kind == AnnotPath && c.Style == defaultAnnotStyle {
 			c.Style = ""
 		}
@@ -208,6 +210,9 @@ func annotNode(a Annotation) *yaml.Node {
 	setStr(m, "period", a.Period, true, annotKeyOrder)
 	if a.Size != 0 {
 		setScalar(m, "size", fmtNum(a.Size), "!!float", annotKeyOrder)
+	}
+	if a.Locked {
+		setScalar(m, "locked", "true", "!!bool", annotKeyOrder)
 	}
 	return m
 }

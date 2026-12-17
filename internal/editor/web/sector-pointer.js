@@ -440,6 +440,8 @@ function initPointer() {
     // nom de la voie pas encore modifié (il reçoit le curseur à la fin d'un tracé) : Ctrl+Z annule dans l'éditeur (le tracé)
     if (isTyping(ev.target) && mod && !ev.altKey && (k === 'z' || k === 'Z') && !S.typing && ev.target === $('#f-name')) { ev.preventDefault(); ev.target.blur(); ev.shiftKey ? redo() : undo(); return; }
     if (isTyping(ev.target)) { if (k === 'Escape') ev.target.blur(); return; }
+    // outil Annoter : Ctrl+D dupliquer, Ctrl+C / Ctrl+V copier et coller (d'une photo à l'autre), Ctrl+A tout choisir
+    if (mod && S.mode === 'annot' && photo() && annotC().modKey(ev)) return;
     if (mod && !ev.shiftKey && !ev.altKey && (k === 'a' || k === 'A')) { // Ctrl+A : tous les nœuds de la voie sélectionnée
       const r = selRoute();
       if (!r || !r.line || !r.line.points.length) return;

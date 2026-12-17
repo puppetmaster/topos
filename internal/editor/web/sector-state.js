@@ -62,12 +62,17 @@ let inflight = false, queued = false;
 let AN = null;
 const annotList = () => { const p = photo(); if (!p.annotations) p.annotations = []; return p.annotations; };
 const annotAsk = async (title, value) => { const r = await dialog({ title, confirm: 'Poser', fields: [{ label: 'Texte', value, maxlength: ANNOT_TEXT_MAX }], valid: v => !!v[0].trim() }); return r ? r[0] : null; };
+const annotPanelSync = () => { if (el.annotPanel && AN) el.annotPanel.replaceChildren(AN.panel()); if (el.tabBadge && el.tabBadge.annots) { const n = photo() ? annotList().length : 0; el.tabBadge.annots.hidden = !n; el.tabBadge.annots.textContent = n; } };
 const annotC = () => AN || (AN = annotController({
   list: annotList,
   commit: () => pushHistory(),
-  changed: full => { renderSvg(); if (full) syncMode(); else updateHint(); AS.touch(); },
+  changed: full => { renderSvg(); if (full) { syncMode(); annotPanelSync(); } else updateHint(); AS.touch(); },
   norm: ev => toNorm(ev),
   ask: annotAsk,
+  // aimant : nœuds des voies de la photo (M maintenu : suspendu, comme pour les tracés)
+  snapPts: () => S.hideLines ? [] : S.routes.flatMap(r => (r.line ? r.line.points : [])),
+  noSnap: () => !!S.noMagnet,
+  routes: { hidden: () => !!S.hideLines, toggle: () => { toggleHideLines(); annotPanelSync(); } },
 }));
 
 
@@ -261,6 +266,7 @@ function restore(js) {
   S.selPt = null; S.hoverPt = null; S.magnet = null; closeTool(); if (AN) AN.reset();
   if (!photo()) { S.photoId = S.photos[0] ? S.photos[0].id : null; S.refSel = null; S.align = false; S.calib = null; loadPhoto(); } else renderPhotoSel();
   renderAll();
+  annotPanelSync();
 }
 
 function pushHistory() {

@@ -266,9 +266,10 @@ function updateHint() {
   }
   else if (S.mode === 'belay') { t = !r ? 'Cliquez une voie, puis un point.' : 'Cliquez un point : relais oui/non.'; long = 'Clic sur un point : relais ou non (type choisi dans la barre) · clic sur le tracé : nouveau point relais.'; }
   else if (S.mode === 'annot') {
-    const C = annotC(), a = C.sel != null ? photo().annotations[C.sel] : null, kd = ANNOT_KINDS.find(k => k.id === C.kind) || ANNOT_KINDS[0];
-    t = C.draft != null ? 'Cliquez les points suivants · Entrée : terminer.' : a ? 'Glissez l\'annotation ou ses points.' : kd.tip[0].toUpperCase() + kd.tip.slice(1) + '.';
-    long = C.draft != null ? 'Entrée ou Échap : terminer · Suppr : retirer le dernier point.' : a ? 'Suppr : la retirer · Échap : désélectionner.' : 'Clic sur une annotation : la choisir.';
+    const C = annotC(), n = C.sels.length, kd = ANNOT_KINDS.find(k => k.id === C.kind) || ANNOT_KINDS[0];
+    t = C.draft != null ? 'Cliquez les points suivants · Entrée : terminer.' : n > 1 ? n + ' annotations : glissez-les ensemble.' : n ? 'Glissez l\'annotation ou ses points.' : kd.tip[0].toUpperCase() + kd.tip.slice(1) + '.';
+    long = C.draft != null ? 'Entrée ou Échap : terminer · Suppr : retirer le dernier point.' : n ? 'Suppr : retirer · flèches : décaler · Ctrl+D : dupliquer · Ctrl+C / Ctrl+V : copier sur une autre photo · Échap : désélectionner.'
+      : 'Clic sur une annotation : la choisir · Maj+clic : en ajouter · Maj+glisser : un cadre · Ctrl+A : toutes · M maintenu : sans aimant.';
   }
   else {
     t = !r ? 'Cliquez une voie pour la choisir.' : S.selPts.length > 1 ? `${S.selPts.length} points : glissez-les ensemble.` : 'Glissez un point pour le déplacer.';

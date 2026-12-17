@@ -60,8 +60,9 @@ function annotArrow(seg, W) {
 let annotHatchN = 0;
 
 // Rendu des annotations dans un SVG en pixels de l'image (W × H). k : 1 / zoom (épaisseurs des poignées constantes à
-// l'écran). opt.sel : indice sélectionné ; opt.draft : indice en cours de tracé ; opt.ptr : pointeur (normalisé) pour
-// le trait provisoire ; opt.edit : poignées et cibles cliquables.
+// l'écran). opt.sels : indices sélectionnés ; opt.draft : indice en cours de tracé ; opt.ptr : pointeur (normalisé)
+// pour le trait provisoire ; opt.edit : poignées et cibles cliquables (pas pour une annotation verrouillée ; une
+// annotation masquée, _hid, n'est pas dessinée).
 function annotLayer(list, W, H, k, opt) {
   opt = opt || {};
   const g = sv('g', { class: 'annots' }), marks = [];
@@ -69,15 +70,17 @@ function annotLayer(list, W, H, k, opt) {
   const lw = Math.max(2, 0.0035 * W);
   g.append(sv('defs', null, sv('pattern', { id: hid, patternUnits: 'userSpaceOnUse', width: 0.014 * W, height: 0.014 * W, patternTransform: 'rotate(45)' },
     sv('rect', { width: 0.005 * W, height: 0.014 * W, fill: ANNOT_RED, 'fill-opacity': 0.55 }))));
+  const sels = opt.sels || (opt.sel != null ? [opt.sel] : []);
   (list || []).forEach((a, i) => {
-    const isSel = opt.sel === i, data = opt.edit ? { 'data-an': i } : {};
+    if (opt.edit && a._hid) return;
+    const isSel = sels.includes(i), data = opt.edit && !a.locked ? { 'data-an': i } : {};
     const px = p => [p[0] * W, p[1] * H];
     if (a.kind === 'path' && a.points && a.points.length) {
       const segs = annotSmooth(a.points.map(px)), st = a.style || 'sentier', col = ANNOT_COLORS[st] || ANNOT_COLORS.sentier;
       const d = segs.length ? annotD(segs) : `M${px(a.points[0]).join(' ')}`;
       const w = st === 'sentier' ? lw : lw * 1.15;
       const dash = st === 'sentier' ? `${w * 2.6} ${w * 2}` : st === 'limite' ? `${w * 3.6} ${w * 2}` : null;
-      if (opt.edit) g.append(sv('path', { ...data, d, fill: 'none', stroke: 'transparent', 'stroke-width': 16 * k, 'stroke-linecap': 'round', class: 'an-hit' }));
+      if (opt.edit && !a.locked) g.append(sv('path', { ...data, d, fill: 'none', stroke: 'transparent', 'stroke-width': 16 * k, 'stroke-linecap': 'round', class: 'an-hit' }));
       if (isSel) g.append(sv('path', { d, fill: 'none', stroke: '#2b7cff', 'stroke-opacity': 0.45, 'stroke-width': w * 2.1 + 8 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
       g.append(sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.85, 'stroke-width': w * 2.1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
         sv('path', { d, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dash, 'pointer-events': 'none' }));
@@ -103,10 +106,10 @@ function annotLayer(list, W, H, k, opt) {
     }
   });
   g.append(...marks);
-  // poignées : sommets de l'annotation choisie (ou en cours), trait provisoire jusqu'au pointeur
-  const cur = opt.draft != null ? opt.draft : opt.sel;
+  // poignées : sommets de l'annotation choisie seule (ou en cours), trait provisoire jusqu'au pointeur
+  const cur = opt.draft != null ? opt.draft : sels.length === 1 ? sels[0] : null;
   const a = cur != null && list ? list[cur] : null;
-  if (opt.edit && a && a.points) {
+  if (opt.edit && a && a.points && !a.locked) {
     const last = a.points[a.points.length - 1];
     if (opt.draft != null && opt.ptr && last) {
       const ln = { x1: last[0] * W, y1: last[1] * H, x2: opt.ptr[0] * W, y2: opt.ptr[1] * H, 'pointer-events': 'none', 'stroke-linecap': 'round' };
@@ -118,12 +121,27 @@ function annotLayer(list, W, H, k, opt) {
 }
 
 // Contrôleur d'édition. o : { list() (tableau modifiable, créé au besoin), commit() (avant une modification :
-// historique), changed(full) (après : rendu, enregistrement ; full = la barre d'outils doit être refaite),
-// norm(ev) → [x, y] normalisé, ask(title, value) → Promise<string|null> }.
+// historique), changed(full) (après : rendu, enregistrement ; full = barre et panneau à refaire), norm(ev) → [x, y]
+// normalisé, ask(title, value) → Promise<string|null> ; facultatifs : snapPts() → points d'accroche venus d'ailleurs
+// (nœuds des voies, normalisés), noSnap() → aimant suspendu, routes: { hidden(), toggle() } (masquer les voies),
+// sprite (adresse des pictogrammes) }.
+// Sélection : C.sels (indices, le dernier est la sélection principale C.sel). Une annotation verrouillée (locked) ne
+// se choisit plus sur l'image, seulement dans la liste ; une annotation masquée (_hid, le temps de la séance) n'est
+// plus dessinée dans l'éditeur.
+const ANNOT_CLIP = 'croquis-annot-clip';
+const ANNOT_SNAP_PX = 10; // rayon de l'aimant, en pixels d'écran
 function annotController(o) {
-  const C = { kind: 'path', style: 'sentier', picto: 'interdit', sel: null, draft: null, ptr: null, drag: null };
+  const C = { kind: 'path', style: 'sentier', picto: 'interdit', sels: [], draft: null, ptr: null, drag: null, box: null, snapAt: null, W: 1000, H: 1000, k: 1 };
+  Object.defineProperty(C, 'sel', {
+    get: () => (C.sels.length ? C.sels[C.sels.length - 1] : null),
+    set: v => { C.sels = v == null ? [] : [v]; },
+  });
   const list = () => o.list();
   const sizeOK = a => a.kind === 'path' ? a.points.length >= 2 : a.kind === 'zone' ? a.points.length >= 3 : true;
+  const editable = i => { const a = list()[i]; return !!a && !a.locked && !a._hid; };
+  const clone = a => { const c = JSON.parse(JSON.stringify(a)); delete c._hid; return c; };
+  const ptsOf = a => a.points || (a.at ? [a.at] : []);
+  C.isSel = i => C.sels.includes(i);
   C.finish = () => {
     if (C.draft == null) return false;
     const L = list(), a = L[C.draft];
@@ -132,35 +150,120 @@ function annotController(o) {
     return true;
   };
   C.remove = () => {
-    if (C.sel == null) return false;
-    o.commit(); list().splice(C.sel, 1); C.sel = null; C.draft = null; o.changed(true);
+    if (!C.sels.length) return false;
+    o.commit();
+    const L = list();
+    [...C.sels].sort((a, b) => b - a).forEach(i => L.splice(i, 1));
+    C.sels = []; C.draft = null; o.changed(true);
     return true;
   };
   C.setKind = k => { C.finish(); C.kind = k; C.sel = null; o.changed(true); };
-  C.reset = () => { C.sel = null; C.draft = null; C.drag = null; C.ptr = null; };
+  C.reset = () => { C.sels = []; C.draft = null; C.drag = null; C.ptr = null; C.box = null; C.snapAt = null; };
+  C.select = (i, add) => {
+    if (i == null) C.sels = [];
+    else if (add) C.sels = C.isSel(i) ? C.sels.filter(j => j !== i) : [...C.sels, i];
+    else C.sels = [i];
+    o.changed(true);
+  };
+  C.selectAll = () => { C.finish(); C.sels = list().map((_, i) => i).filter(editable); o.changed(true); return true; };
+  // ordre d'affichage : la dernière annotation est dessinée au-dessus. dir : +1 avancer, -1 reculer
+  C.reorder = dir => {
+    if (!C.sels.length) return false;
+    const L = list(), n = L.length, picked = new Set(C.sels);
+    o.commit();
+    const ids = L.map((_, i) => i);
+    const order = dir > 0 ? [...ids].reverse() : ids;
+    for (const i of order) {
+      if (!picked.has(i)) continue;
+      const pos = ids.indexOf(i), to = pos + dir;
+      if (to < 0 || to >= n || picked.has(ids[to])) continue;
+      [ids[pos], ids[to]] = [ids[to], ids[pos]];
+    }
+    const copy = ids.map(i => L[i]);
+    L.splice(0, n, ...copy);
+    C.sels = C.sels.map(i => ids.indexOf(i));
+    o.changed(true);
+    return true;
+  };
+  const shift = (a, dx, dy) => { const sh = q => annotPt([q[0] + dx, q[1] + dy]); if (a.at) a.at = sh(a.at); if (a.points) a.points = a.points.map(sh); return a; };
+  // copies ajoutées en tête de liste, puis choisies ; dx, dy : décalage (normalisé)
+  const insert = (items, dx, dy) => {
+    if (!items.length) return false;
+    o.commit();
+    const L = list(), at = L.length;
+    items.forEach(a => L.push(shift(clone(a), dx, dy)));
+    C.sels = items.map((_, j) => at + j);
+    o.changed(true);
+    return true;
+  };
+  C.duplicate = () => insert(C.sels.map(i => list()[i]), 0.02, 0.02);
+  C.copy = () => {
+    if (!C.sels.length) return false;
+    try { localStorage.setItem(ANNOT_CLIP, JSON.stringify(C.sels.map(i => clone(list()[i])))); } catch (e) { return false; }
+    return true;
+  };
+  C.paste = () => {
+    let items;
+    try { items = JSON.parse(localStorage.getItem(ANNOT_CLIP) || 'null'); } catch (e) { items = null; }
+    if (!Array.isArray(items) || !items.length) return false;
+    // même photo, même endroit : décalé, sinon la copie cacherait l'original
+    const same = new Set(list().map(a => JSON.stringify(clone(a))));
+    const over = items.some(a => same.has(JSON.stringify(a)));
+    return insert(items, over ? 0.02 : 0, over ? 0.02 : 0);
+  };
+  C.toggleLock = i => { const a = list()[i]; if (!a) return; o.commit(); if (a.locked) delete a.locked; else { a.locked = true; C.sels = C.sels.filter(j => j !== i); } o.changed(true); };
+  C.toggleHide = i => { const a = list()[i]; if (!a) return; if (a._hid) delete a._hid; else { a._hid = true; C.sels = C.sels.filter(j => j !== i); } o.changed(true); };
+  C.nudge = (dx, dy) => {
+    const ids = C.sels.filter(editable);
+    if (!ids.length) return false;
+    o.commit();
+    ids.forEach(i => shift(list()[i], dx, dy));
+    o.changed(false);
+    return true;
+  };
+
+  // aimant : sommet d'une autre annotation, ou point venu d'ailleurs (nœuds des voies), à moins de ANNOT_SNAP_PX
+  // pixels d'écran ; skip : annotations à ignorer (celles que l'on déplace)
+  const snap = (p, skip) => {
+    C.snapAt = null;
+    if (o.noSnap && o.noSnap()) return p;
+    const tol = ANNOT_SNAP_PX * C.k;
+    let best = null, bd = tol;
+    const test = q => { const d = Math.hypot((q[0] - p[0]) * C.W, (q[1] - p[1]) * C.H); if (d < bd) { bd = d; best = q; } };
+    list().forEach((a, i) => { if (!a._hid && !(skip && skip.has(i))) ptsOf(a).forEach(test); });
+    if (o.snapPts) o.snapPts().forEach(test);
+    if (!best) return p;
+    C.snapAt = best;
+    return [best[0], best[1]];
+  };
+
   C.down = async ev => {
     const t = ev.target && ev.target.closest ? ev.target : ev.target.parentNode;
     const vx = t && t.closest('[data-anpt]'), an = t && t.closest('[data-an]');
     const p = o.norm(ev);
-    if (vx) {
+    C.snapAt = null;
+    if (vx && C.sels.length <= 1) {
       const [i, j] = vx.dataset.anpt.split(':').map(Number);
       C.drag = { type: 'vertex', i, j, moved: false };
       return true;
     }
     if (an && C.draft == null) {
       const i = +an.dataset.an;
-      if (C.sel !== i) { C.sel = i; o.changed(true); }
-      C.drag = { type: 'move', i, p0: p, orig: JSON.parse(JSON.stringify(list()[i])), moved: false };
+      if (ev.shiftKey) { C.select(i, true); return true; }
+      if (!C.isSel(i)) C.select(i);
+      const ids = C.sels.filter(editable);
+      C.drag = { type: 'move', ids, p0: p, orig: ids.map(j => clone(list()[j])), moved: false };
       return true;
     }
+    if (ev.shiftKey && C.draft == null) { C.box = { p0: p, p1: p, add: C.sels.slice() }; return true; } // Maj + glisser : cadre de sélection
     if (p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1) return true;
-    const L = list(), q = annotPt(p);
+    const L = list(), q = annotPt(snap(p));
     if (C.draft != null) { o.commit(); L[C.draft].points.push(q); o.changed(false); return true; }
-    if (C.sel != null) { C.sel = null; o.changed(true); return true; } // un clic sur le fond quitte d'abord la sélection
+    if (C.sels.length) { C.sels = []; o.changed(true); return true; } // un clic sur le fond quitte d'abord la sélection
     if (C.kind === 'path' || C.kind === 'zone') {
       o.commit();
       L.push(C.kind === 'path' ? { kind: 'path', style: C.style, points: [q] } : { kind: 'zone', points: [q], text: '', period: '' });
-      C.draft = C.sel = L.length - 1; o.changed(true);
+      C.draft = L.length - 1; C.sel = C.draft; o.changed(true);
     } else if (C.kind === 'picto') {
       o.commit(); L.push({ kind: 'picto', picto: C.picto, at: q, size: 1 }); C.sel = L.length - 1; o.changed(true);
     } else if (C.kind === 'text') {
@@ -171,69 +274,181 @@ function annotController(o) {
   };
   C.move = ev => {
     const p = o.norm(ev);
+    if (C.box) { C.box.p1 = p; o.changed(false); return true; }
     if (!C.drag) {
-      if (C.draft != null) { C.ptr = p; o.changed(false); return true; }
+      if (C.draft != null) { C.ptr = snap(p); o.changed(false); return true; }
       return false;
     }
-    const d = C.drag, a = list()[d.i];
-    if (!a) return true;
-    if (!d.moved) { d.moved = true; o.commit(); }
-    if (d.type === 'vertex') a.points[d.j] = annotPt(p);
-    else {
-      const dx = p[0] - d.p0[0], dy = p[1] - d.p0[1], sh = q => annotPt([q[0] + dx, q[1] + dy]);
-      if (d.orig.at) a.at = sh(d.orig.at);
-      if (d.orig.points) a.points = d.orig.points.map(sh);
+    const d = C.drag;
+    if (d.type === 'vertex') {
+      const a = list()[d.i];
+      if (!a) return true;
+      if (!d.moved) { d.moved = true; o.commit(); }
+      a.points[d.j] = annotPt(snap(p, new Set([d.i])));
+    } else {
+      if (!d.ids.length) return true;
+      if (!d.moved) { d.moved = true; o.commit(); }
+      // une seule annotation à un point (texte, picto) : elle s'accroche ; sinon le groupe suit le pointeur
+      let dx = p[0] - d.p0[0], dy = p[1] - d.p0[1];
+      if (d.ids.length === 1 && d.orig[0].at) { const s = snap([d.orig[0].at[0] + dx, d.orig[0].at[1] + dy], new Set(d.ids)); dx = s[0] - d.orig[0].at[0]; dy = s[1] - d.orig[0].at[1]; }
+      d.ids.forEach((i, j) => { const a = list()[i], src = d.orig[j]; if (src.at) a.at = annotPt([src.at[0] + dx, src.at[1] + dy]); if (src.points) a.points = src.points.map(q => annotPt([q[0] + dx, q[1] + dy])); });
     }
     o.changed(false);
     return true;
   };
-  C.up = () => { const had = !!C.drag; C.drag = null; return had; };
+  C.up = () => {
+    if (C.box) {
+      const b = C.box, x0 = Math.min(b.p0[0], b.p1[0]), x1 = Math.max(b.p0[0], b.p1[0]), y0 = Math.min(b.p0[1], b.p1[1]), y1 = Math.max(b.p0[1], b.p1[1]);
+      const inside = q => q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1;
+      const hit = list().map((a, i) => i).filter(i => editable(i) && ptsOf(list()[i]).some(inside));
+      C.sels = [...new Set([...b.add, ...hit])];
+      C.box = null; o.changed(true);
+      return true;
+    }
+    const had = !!C.drag; C.drag = null; C.snapAt = null;
+    if (had) o.changed(true);
+    return had;
+  };
   C.key = ev => {
     const k = ev.key;
     if (k === 'Enter' && C.draft != null) { ev.preventDefault(); return C.finish(); }
     if (k === 'Escape') {
       if (C.draft != null) { ev.preventDefault(); return C.finish(); }
-      if (C.sel != null) { ev.preventDefault(); C.sel = null; o.changed(true); return true; }
+      if (C.sels.length) { ev.preventDefault(); C.sels = []; o.changed(true); return true; }
       return false;
     }
     if ((k === 'Delete' || k === 'Backspace') && C.draft != null) {
       ev.preventDefault(); o.commit();
       const a = list()[C.draft]; a.points.pop();
-      if (!a.points.length) { list().splice(C.draft, 1); C.draft = C.sel = null; o.changed(true); } else o.changed(false);
+      if (!a.points.length) { list().splice(C.draft, 1); C.draft = null; C.sel = null; o.changed(true); } else o.changed(false);
       return true;
     }
-    if ((k === 'Delete' || k === 'Backspace') && C.sel != null) { ev.preventDefault(); return C.remove(); }
+    if ((k === 'Delete' || k === 'Backspace') && C.sels.length) { ev.preventDefault(); return C.remove(); }
+    // flèches : décaler la sélection d'un pixel (Maj : 10)
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[k] && C.sels.length && C.draft == null) {
+      ev.preventDefault();
+      const s = (ev.shiftKey ? 10 : 1) * C.k;
+      return C.nudge(arrows[k][0] * s / C.W, arrows[k][1] * s / C.H);
+    }
     return false;
   };
-  C.layer = (W, H, k) => annotLayer(list(), W, H, k, { sel: C.sel, draft: C.draft, ptr: C.ptr, edit: true });
+  // Ctrl (ou Cmd) + touche : D dupliquer, C copier, V coller (d'une photo à l'autre), A tout choisir
+  C.modKey = ev => {
+    if (ev.altKey || ev.shiftKey) return false;
+    const k = ev.key.toLowerCase();
+    const done = r => { if (r) ev.preventDefault(); return r; };
+    if (k === 'd') { ev.preventDefault(); return C.duplicate() || true; }
+    if (k === 'c') return done(C.copy());
+    if (k === 'v') return done(C.paste());
+    if (k === 'a') { ev.preventDefault(); return C.selectAll(); }
+    return false;
+  };
+  C.layer = (W, H, k) => {
+    C.W = W; C.H = H; C.k = k;
+    const g = annotLayer(list(), W, H, k, { sels: C.sels, draft: C.draft, ptr: C.ptr, edit: true });
+    if (C.box) {
+      const b = C.box, x = Math.min(b.p0[0], b.p1[0]) * W, y = Math.min(b.p0[1], b.p1[1]) * H;
+      g.append(sv('rect', { x, y, width: Math.abs(b.p1[0] - b.p0[0]) * W, height: Math.abs(b.p1[1] - b.p0[1]) * H, fill: 'rgba(43,124,255,.08)', stroke: '#2b7cff', 'stroke-width': 1.5 * k, 'stroke-dasharray': `${5 * k} ${4 * k}`, 'pointer-events': 'none' }));
+    }
+    if (C.snapAt) g.append(sv('circle', { cx: C.snapAt[0] * W, cy: C.snapAt[1] * H, r: 9 * k, fill: 'none', stroke: '#ff9800', 'stroke-width': 2.5 * k, 'pointer-events': 'none' }));
+    return g;
+  };
 
-  // barre d'outils : types, réglage par défaut, et propriétés de l'annotation choisie
+  // barre d'outils : les types, et le réglage de ce que le prochain clic pose
   C.toolbar = () => {
     const box = h('div', { class: 'annotbar' });
     box.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Type d\'annotation' }, ANNOT_KINDS.map(t =>
-      h('button', { class: 'btn small', type: 'button', title: t.tip, 'aria-pressed': String(C.kind === t.id && C.sel == null), onclick: () => C.setKind(t.id) }, t.label))));
-    let once = false;
-    const touch = () => { if (!once) { once = true; o.commit(); } };
-    const sel = (opts, val, on, label) => h('select', { 'aria-label': label, title: label, onchange: e => on(e.target.value) },
-      opts.map(([v, l]) => h('option', { value: v, selected: v === val }, l)));
-    const a = C.sel != null ? list()[C.sel] : null;
-    if (!a) {
-      if (C.kind === 'path') box.append(sel(ANNOT_STYLES, C.style, v => { C.style = v; }, 'Style du chemin'));
-      if (C.kind === 'picto') box.append(sel(ANNOT_PICTOS, C.picto, v => { C.picto = v; }, 'Pictogramme'));
+      h('button', { class: 'btn small', type: 'button', title: t.tip, 'aria-pressed': String(C.kind === t.id), onclick: () => C.setKind(t.id) }, t.label))));
+    if (C.kind === 'path') box.append(annotSelect(ANNOT_STYLES, C.style, v => { C.style = v; }, 'Style du prochain chemin'));
+    if (C.kind === 'picto') box.append(annotSelect(ANNOT_PICTOS, C.picto, v => { C.picto = v; }, 'Prochain pictogramme'));
+    if (C.draft != null) box.append(h('button', { class: 'btn small primary', type: 'button', onclick: () => C.finish() }, 'Terminer'));
+    return box;
+  };
+
+  // panneau : la liste des annotations (la plus haute en tête), masquer, verrouiller ; les réglages de la sélection
+  C.panel = () => {
+    const L = list();
+    const box = h('div', { class: 'annotpanel' });
+    const head = h('div', { class: 'anhead' }, h('strong', null, L.length ? L.length + (L.length > 1 ? ' annotations' : ' annotation') : 'Aucune annotation'));
+    if (o.routes) {
+      const hid = o.routes.hidden();
+      head.append(h('button', { class: 'btn small', type: 'button', 'aria-pressed': String(hid), title: 'Masquer les voies pour mieux voir la photo (H)', onclick: () => o.routes.toggle() }, hid ? 'Afficher les voies' : 'Masquer les voies'));
+    }
+    box.append(head);
+    if (!L.length) {
+      box.append(h('p', { class: 'note' }, 'Choisissez un type dans la barre (Chemin, Texte, Picto, Zone), puis cliquez sur la photo.'));
       return box;
     }
-    const txt = (val, label, on, ph) => h('input', { type: 'text', value: val || '', maxlength: ANNOT_TEXT_MAX, placeholder: ph || '', 'aria-label': label, title: label, oninput: e => { touch(); on(e.target.value); o.changed(false); } });
-    const size = () => h('label', { class: 'annotsize', title: 'Taille' }, 'Taille ', h('input', { type: 'range', min: 0.5, max: 3, step: 0.1, value: a.size || 1,
-      oninput: e => { touch(); a.size = +e.target.value; o.changed(false); } }));
-    if (a.kind === 'path') box.append(sel(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(false); }, 'Style du chemin'));
-    if (a.kind === 'text') box.append(txt(a.text, 'Texte', v => { a.text = v; }), size());
-    if (a.kind === 'picto') box.append(sel(ANNOT_PICTOS, a.picto, v => { o.commit(); a.picto = v; C.picto = v; o.changed(false); }, 'Pictogramme'), size(), txt(a.text, 'Précision (légende)', v => { a.text = v; }, 'précision (facultatif)'));
-    if (a.kind === 'zone') box.append(txt(a.text, 'Motif', v => { a.text = v; }, 'motif, ex. nidification du faucon'), txt(a.period, 'Période', v => { a.period = v; }, 'période, ex. 15 fév. – 30 juin'));
-    if (C.draft != null) box.append(h('button', { class: 'btn small primary', type: 'button', onclick: () => C.finish() }, 'Terminer'));
-    box.append(h('button', { class: 'btn small danger', type: 'button', title: 'Supprimer l\'annotation (Suppr)', onclick: () => C.remove() }, 'Supprimer'));
+    const ol = h('ol', { class: 'anlist', 'aria-label': 'Annotations, de la plus haute à la plus basse' });
+    for (let i = L.length - 1; i >= 0; i--) {
+      const a = L[i], on = C.isSel(i);
+      const pick = ev => { if (a.locked || a._hid) return; C.select(i, ev.shiftKey || ev.ctrlKey || ev.metaKey); };
+      ol.append(h('li', { class: 'anitem' + (on ? ' on' : '') + (a._hid ? ' hid' : '') + (a.locked ? ' locked' : '') },
+        h('button', { type: 'button', class: 'anpick', 'aria-pressed': String(on), title: a.locked ? 'Verrouillée : déverrouillez-la pour la modifier' : 'Choisir (Maj : ajouter à la sélection)', onclick: pick },
+          annotIcon(a, o.sprite), h('span', { class: 'anlabel' }, annotLabel(a))),
+        h('button', { type: 'button', class: 'anicon', 'aria-pressed': String(!!a._hid), title: a._hid ? 'Afficher' : 'Masquer (le temps de la séance)', 'aria-label': (a._hid ? 'Afficher ' : 'Masquer ') + annotLabel(a), onclick: () => C.toggleHide(i) }, annotGlyph(a._hid ? 'eyeoff' : 'eye')),
+        h('button', { type: 'button', class: 'anicon', 'aria-pressed': String(!!a.locked), title: a.locked ? 'Déverrouiller' : 'Verrouiller : ne se choisit plus sur la photo', 'aria-label': (a.locked ? 'Déverrouiller ' : 'Verrouiller ') + annotLabel(a), onclick: () => C.toggleLock(i) }, annotGlyph(a.locked ? 'lock' : 'unlock'))));
+    }
+    box.append(ol);
+    const n = C.sels.length;
+    if (n) {
+      box.append(h('div', { class: 'anacts' },
+        h('button', { class: 'btn small', type: 'button', title: 'Dupliquer (Ctrl+D)', onclick: () => C.duplicate() }, 'Dupliquer'),
+        h('button', { class: 'btn small', type: 'button', title: 'Copier, pour coller sur une autre photo (Ctrl+C, puis Ctrl+V)', onclick: () => { if (C.copy() && typeof toast === 'function') toast(n > 1 ? n + ' annotations copiées : Ctrl+V pour les coller' : 'Annotation copiée : Ctrl+V pour la coller'); } }, 'Copier'),
+        h('button', { class: 'btn small', type: 'button', title: 'Passer devant', onclick: () => C.reorder(1) }, 'Avancer'),
+        h('button', { class: 'btn small', type: 'button', title: 'Passer derrière', onclick: () => C.reorder(-1) }, 'Reculer'),
+        h('button', { class: 'btn small danger', type: 'button', title: 'Supprimer (Suppr)', onclick: () => C.remove() }, 'Supprimer')));
+    }
+    if (n === 1) box.append(C.props(L[C.sel]));
+    else if (n > 1) box.append(h('p', { class: 'note' }, n + ' annotations choisies : glissez-en une pour déplacer le groupe, flèches du clavier pour l\'ajuster.'));
+    return box;
+  };
+  // réglages de l'annotation a
+  C.props = a => {
+    const box = h('div', { class: 'anprops' });
+    let once = false;
+    const touch = () => { if (!once) { once = true; o.commit(); } };
+    const row = (label, ctl) => h('label', { class: 'anfield' }, h('span', null, label), ctl);
+    const txt = (val, label, on, ph) => h('input', { type: 'text', value: val || '', maxlength: ANNOT_TEXT_MAX, placeholder: ph || '', 'aria-label': label, oninput: e => { touch(); on(e.target.value); o.changed(false); } });
+    const size = () => h('input', { type: 'range', min: 0.5, max: 3, step: 0.1, value: a.size || 1, 'aria-label': 'Taille', oninput: e => { touch(); a.size = +e.target.value; o.changed(false); } });
+    if (a.kind === 'path') box.append(row('Style', annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, 'Style du chemin')));
+    if (a.kind === 'text') box.append(row('Texte', txt(a.text, 'Texte', v => { a.text = v; })), row('Taille', size()));
+    if (a.kind === 'picto') box.append(row('Pictogramme', annotSelect(ANNOT_PICTOS, a.picto, v => { o.commit(); a.picto = v; C.picto = v; o.changed(true); }, 'Pictogramme')), row('Taille', size()), row('Précision', txt(a.text, 'Précision (légende)', v => { a.text = v; }, 'facultatif, dans la légende')));
+    if (a.kind === 'zone') box.append(row('Motif', txt(a.text, 'Motif', v => { a.text = v; }, 'ex. nidification du faucon')), row('Période', txt(a.period, 'Période', v => { a.period = v; }, 'ex. 15 fév. – 30 juin')));
     return box;
   };
   return C;
+}
+
+const annotSelect = (opts, val, on, label) => h('select', { 'aria-label': label, title: label, onchange: e => on(e.target.value) },
+  opts.map(([v, l]) => h('option', { value: v, selected: v === val }, l)));
+
+// libellé d'une annotation dans la liste
+function annotLabel(a) {
+  const kind = (ANNOT_KINDS.find(k => k.id === a.kind) || { label: a.kind }).label;
+  if (a.kind === 'text') return a.text || 'Texte';
+  if (a.kind === 'picto') { const p = ANNOT_PICTOS.find(x => x[0] === a.picto); return (p ? p[1] : 'Picto') + (a.text ? ' — ' + a.text : ''); }
+  if (a.kind === 'path') { const s = ANNOT_STYLES.find(x => x[0] === (a.style || 'sentier')); return s ? s[1] : kind; }
+  if (a.kind === 'zone') return 'Zone' + (a.text ? ' — ' + a.text : '');
+  return kind;
+}
+// icône d'une annotation dans la liste (pictogramme : son dessin)
+function annotIcon(a, sprite) {
+  const box = { class: 'anico', width: 18, height: 18, viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' };
+  if (a.kind === 'picto') return sv('svg', box, sv('use', { href: (sprite || '/_edit/pictos.svg') + '#pic-' + a.picto }));
+  if (a.kind === 'text') return sv('svg', box, sv('text', { x: 12, y: 18, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: 'currentColor' }, 'T'));
+  if (a.kind === 'zone') return sv('svg', box, sv('path', { d: 'M4 6L18 3L21 17L7 21Z', fill: 'none', stroke: ANNOT_RED, 'stroke-width': 2, 'stroke-dasharray': '3 2' }), sv('path', { d: 'M8 17L16 7M11 18L18 10', stroke: ANNOT_RED, 'stroke-width': 1.5 }));
+  const col = ANNOT_COLORS[a.style || 'sentier'] || ANNOT_COLORS.sentier;
+  return sv('svg', box, sv('path', { d: 'M3 18C8 18 9 7 14 7S19 12 21 6', fill: 'none', stroke: col, 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-dasharray': (a.style || 'sentier') === 'fleche' ? null : '4 3' }));
+}
+// petites icônes des boutons de la liste
+function annotGlyph(name) {
+  const s = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' };
+  if (name === 'eye') return sv('svg', s, sv('path', { d: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z' }), sv('circle', { cx: 8, cy: 8, r: 2 }));
+  if (name === 'eyeoff') return sv('svg', s, sv('path', { d: 'M2 2L14 14M6.5 4C7 3.7 7.5 3.5 8 3.5 12 3.5 14.5 8 14.5 8 14 9 13.3 9.9 12.5 10.6M9.5 11.9C9 12.2 8.5 12.5 8 12.5 4 12.5 1.5 8 1.5 8 2.1 6.9 2.9 6 3.7 5.3' }));
+  if (name === 'lock') return sv('svg', s, sv('rect', { x: 3.5, y: 7, width: 9, height: 7, rx: 1.5 }), sv('path', { d: 'M5.5 7V5a2.5 2.5 0 0 1 5 0v2' }));
+  return sv('svg', s, sv('rect', { x: 3.5, y: 7, width: 9, height: 7, rx: 1.5 }), sv('path', { d: 'M5.5 7V5a2.5 2.5 0 0 1 4.8-1' }));
 }
 
 // nettoyage avant envoi au serveur : seules les clés du modèle, annotations incomplètes retirées
@@ -248,12 +463,14 @@ function annotClean(list) {
       if ((a.text || '').trim()) o.text = a.text.trim();
       if ((a.period || '').trim()) o.period = a.period.trim();
       if (a.size && a.size !== 1) o.size = Math.round(a.size * 100) / 100;
+      if (a.locked) o.locked = true;
       return o;
     });
 }
 
-// Éditeur d'annotations d'un panorama (pages Site et Topo) : boîte modale, image ajustée à la largeur, mêmes outils
-// que l'éditeur de secteur. Renvoie la nouvelle liste (OK) ou null (Annuler). Ctrl+Z / Ctrl+Maj+Z : annuler / rétablir.
+// Éditeur d'annotations d'un panorama (pages Site et Topo) : boîte modale, image ajustée à la largeur et panneau des
+// annotations à côté, mêmes outils que l'éditeur de secteur. Renvoie la nouvelle liste (OK) ou null (Annuler).
+// Ctrl+Z / Ctrl+Maj+Z : annuler / rétablir.
 function annotPanoramaDialog(url, list) {
   return new Promise(resolve => {
     let L = JSON.parse(JSON.stringify(list || []));
@@ -263,14 +480,17 @@ function annotPanoramaDialog(url, list) {
     const img = h('img', { src: mediaAt(url, Math.min(window.innerWidth, 1400)), alt: 'Panorama', draggable: false });
     const stage = h('div', { class: 'anstage' }, img, svg);
     const bar = h('div', { class: 'annotbarwrap' });
-    const help = h('p', { class: 'note' }, 'Choisissez un type puis cliquez sur l\'image. Cliquez une annotation pour la modifier ou la déplacer ; Suppr la retire.');
+    const side = h('div', { class: 'anside' });
+    const help = h('p', { class: 'note' }, 'Choisissez un type puis cliquez sur l\'image. Cliquez une annotation pour la modifier ou la déplacer (Maj : en choisir plusieurs, Maj + glisser : un cadre) ; Suppr la retire.');
     const C = annotController({
       list: () => L,
       commit: () => { undo.push(JSON.stringify(L)); if (undo.length > 200) undo.shift(); redo.length = 0; },
-      changed: full => { draw(); if (full) bar.replaceChildren(C.toolbar()); },
+      changed: full => { draw(); if (full) { bar.replaceChildren(C.toolbar()); side.replaceChildren(C.panel()); } },
       norm: ev => { const r = stage.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; },
       ask: (title, value) => dialog({ title, confirm: 'Poser', fields: [{ label: 'Texte', value, maxlength: ANNOT_TEXT_MAX }], valid: v => !!v[0].trim() }).then(r => r ? r[0] : null),
+      noSnap: () => noSnap,
     });
+    let noSnap = false;
     C.kind = 'path';
     function draw() {
       const k = W / Math.max(1, stage.clientWidth);
@@ -278,27 +498,29 @@ function annotPanoramaDialog(url, list) {
       svg.replaceChildren(C.layer(W, H, k));
     }
     img.addEventListener('load', () => { W = img.naturalWidth || 1000; H = img.naturalHeight || 500; draw(); });
-    stage.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; stage.setPointerCapture(ev.pointerId); ev.preventDefault(); C.down(ev); });
-    stage.addEventListener('pointermove', ev => { C.move(ev); });
+    stage.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; stage.setPointerCapture(ev.pointerId); ev.preventDefault(); noSnap = ev.altKey; C.down(ev); });
+    stage.addEventListener('pointermove', ev => { noSnap = ev.altKey; C.move(ev); });
     stage.addEventListener('pointerup', () => { C.up(); });
-    const step = (from, to) => { if (!from.length) return; to.push(JSON.stringify(L)); L = JSON.parse(from.pop()); C.reset(); draw(); bar.replaceChildren(C.toolbar()); };
+    const step = (from, to) => { if (!from.length) return; to.push(JSON.stringify(L)); L = JSON.parse(from.pop()); C.reset(); draw(); bar.replaceChildren(C.toolbar()); side.replaceChildren(C.panel()); };
     function onkey(ev) {
       if (document.querySelectorAll('.modal.dlg').length > 1) return; // boîte « Texte » ouverte par-dessus
       const t = ev.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
-      if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'z' || ev.key === 'Z') && !typing) { ev.preventDefault(); ev.stopPropagation(); if (ev.shiftKey) step(redo, undo); else step(undo, redo); return; }
+      const mod = ev.ctrlKey || ev.metaKey;
+      if (mod && (ev.key === 'z' || ev.key === 'Z') && !typing) { ev.preventDefault(); ev.stopPropagation(); if (ev.shiftKey) step(redo, undo); else step(undo, redo); return; }
       if (typing) { if (ev.key === 'Escape') { ev.stopPropagation(); t.blur(); } return; }
+      if (mod) { if (C.modKey(ev)) ev.stopPropagation(); return; }
       if (C.key(ev)) { ev.stopPropagation(); return; }
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(null); }
     }
     document.addEventListener('keydown', onkey, true);
     const box = h('div', { class: 'modal dlg' },
       h('div', { class: 'box wide annotdlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Annoter le panorama' },
-        h('h2', null, 'Annoter le panorama'), bar, stage, help,
+        h('h2', null, 'Annoter le panorama'), bar, h('div', { class: 'anlayout' }, h('div', null, stage, help), side),
         h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'),
           h('button', { class: 'btn primary', onclick: () => { C.finish(); done(annotClean(L)); } }, 'OK'))));
     function done(v) { document.removeEventListener('keydown', onkey, true); box.remove(); resolve(v); }
     document.body.append(box);
-    bar.replaceChildren(C.toolbar());
+    bar.replaceChildren(C.toolbar()); side.replaceChildren(C.panel());
     new ResizeObserver(() => draw()).observe(stage);
   });
 }
