@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.15.0] - 2026-12-17
+
 ### Ajouté
 - **Annoter un secteur chargé** : un onglet **Annotations** liste les marques de la photo (la plus haute en tête) et
   règle celle qui est choisie ; chacune peut être masquée le temps de la séance ou verrouillée (elle ne se choisit plus
@@ -653,7 +655,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.14.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/puppetmaster/topos/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/puppetmaster/topos/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/puppetmaster/topos/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/puppetmaster/topos/compare/v0.11.0...v0.12.0
