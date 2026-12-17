@@ -19,7 +19,6 @@ function applyView() {
   el.world.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.s})`;
   el.zoom.textContent = Math.round(v.s * 100) + '%';
   if (el.zoomRange && +el.zoomRange.value !== zToV(v.s)) el.zoomRange.value = zToV(v.s);
-  placeCtxBar();
   photoResCheck();
 }
 
@@ -60,12 +59,79 @@ function fit() {
   // réessaiera dès qu'elle en aura une, sinon le zoom resterait à 0 %.
   if (!(r.width > 0 && r.height > 0 && S.W > 0 && S.H > 0)) { S.needFit = true; return; }
   S.needFit = false;
-  const s = Math.min(r.width / S.W, r.height / S.H) * 0.97;
-  S.view = { s, tx: (r.width - S.W * s) / 2, ty: (r.height - S.H * s) / 2 };
+  stopViewAnim();
+  stageWH = { w: r.width, h: r.height };
+  S.view = fitView(r.width, r.height);
   applyView(); renderSvg();
 }
 
+// vue « tout voir » pour une zone w × h
+function fitView(w, h) {
+  const s = Math.min(w / S.W, h / S.H) * 0.97;
+  return { s, tx: (w - S.W * s) / 2, ty: (h - S.H * s) / 2 };
+}
+const nearFit = (v, w, h) => { const f = fitView(w, h); return Math.abs(v.s / f.s - 1) < 0.01 && Math.abs(v.tx - f.tx) < 2 && Math.abs(v.ty - f.ty) < 2; };
+
+// ----- recadrage quand la zone de la photo change de taille -----
+// Plein écran, panneau Infos, rotation, glissière du panneau : une photo vue en entier le reste (à la nouvelle taille) ;
+// une photo zoomée garde son zoom et son centre, et la voie choisie reste dans la vue (keepSelVisible). Le passage est
+// animé (animateView), sauf si l'utilisateur préfère moins d'animations. Android change la taille de l'écran en
+// plusieurs fois à l'entrée du plein écran : chaque étape repart de la cible de la précédente.
+let stageWH = null, viewAnim = null;
+
+function reframe() {
+  const r = el.stage.getBoundingClientRect();
+  if (!(r.width > 0 && r.height > 0)) return;
+  if (S.needFit || !stageWH || !(S.W > 0)) { fit(); return; }
+  const old = stageWH;
+  if (Math.abs(old.w - r.width) < 0.5 && Math.abs(old.h - r.height) < 0.5) { scheduleSvg(); return; }
+  stageWH = { w: r.width, h: r.height };
+  const v = viewAnim ? viewAnim.to : S.view, wasFit = viewAnim ? viewAnim.fit : nearFit(v, old.w, old.h);
+  const to = wasFit ? fitView(r.width, r.height)
+    : keepSelVisible({ s: v.s, tx: v.tx + (r.width - old.w) / 2, ty: v.ty + (r.height - old.h) / 2 }, r.width, r.height);
+  animateView(to, wasFit);
+}
+
+// décale la vue v (zone w × h) juste assez pour que le tracé de la voie choisie y soit en entier (marge 32 px) ;
+// trop grand pour la zone : centré
+function keepSelVisible(v, w, hh) {
+  const r = selRoute(), l = r && r.line;
+  if (!l || l.photo !== S.photoId || !l.points.length) return v;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of l.points) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const m = 32, axis = (a, b, t, size) => {
+    const lo = a + t, hi = b + t;
+    if (hi - lo > size - 2 * m) return t + size / 2 - (lo + hi) / 2;
+    if (lo < m) return t + m - lo;
+    if (hi > size - m) return t + size - m - hi;
+    return t;
+  };
+  return { s: v.s, tx: axis(x0 * S.W * v.s, x1 * S.W * v.s, v.tx, w), ty: axis(y0 * S.H * v.s, y1 * S.H * v.s, v.ty, hh) };
+}
+
+function stopViewAnim() { if (viewAnim) { cancelAnimationFrame(viewAnim.raf); viewAnim = null; } }
+
+// passe de la vue actuelle à « to » en 220 ms (le tracé suit à chaque image) ; fit : « to » est la vue « tout voir »
+function animateView(to, fit) {
+  stopViewAnim();
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { S.view = to; applyView(); renderSvg(); return; }
+  const from = { ...S.view }, t0 = performance.now(), D = 220;
+  const a = viewAnim = { to, fit, raf: 0 };
+  const step = now => {
+    if (viewAnim !== a) return;
+    const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    // échelle interpolée en logarithme : le zoom paraît régulier
+    const s = from.s * Math.pow(to.s / from.s, e);
+    S.view = { s, tx: from.tx + (to.tx - from.tx) * e, ty: from.ty + (to.ty - from.ty) * e };
+    applyView();
+    if (k < 1) { scheduleSvg(); a.raf = requestAnimationFrame(step); }
+    else { viewAnim = null; S.view = to; applyView(); renderSvg(); }
+  };
+  a.raf = requestAnimationFrame(step);
+}
+
 function zoomAt(f, cx, cy) {
+  stopViewAnim();
   const v = S.view;
   const ns = Math.max(Z_MIN, Math.min(Z_MAX, v.s * f));
   f = ns / v.s;
@@ -228,7 +294,7 @@ function gradePosOf(r) {
 
 // ----- plein écran -----
 // La photo et ses outils seuls, sur tout l'écran : l'en-tête, le guide et la colonne des voies disparaissent ; la barre
-// du bas reçoit le choix de la voie et Annuler / Rétablir. L'API Fullscreen masque en plus les barres du navigateur et
+// du bas (la même qu'en mode normal, avec le choix de la voie) reçoit en plus Infos et Annuler / Rétablir. L'API Fullscreen masque en plus les barres du navigateur et
 // d'Android ; elle porte sur toute la page (pas seulement l'éditeur) pour que boîtes de dialogue, menus et messages,
 // posés sur le corps de la page, restent visibles. Sans elle (refus, iOS), l'éditeur recouvre seul la fenêtre.
 // Sortie : E, le bouton, ou la sortie du plein écran du navigateur (Échap, geste retour).
@@ -245,14 +311,14 @@ function renderFsBtn() {
 function setFullscreen(on) {
   on = !!on;
   if (!!S.fs === on) return;
-  S.fs = on; fsChanged = performance.now();
+  S.fs = on;
   el.editor.classList.toggle('sfs', on);
   if (!on) setFsSide(false);
   renderFsBtn(); syncFsBar();
   const d = document, root = d.documentElement;
   if (on && !d.fullscreenElement && root.requestFullscreen) root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
   if (!on && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {});
-  requestAnimationFrame(() => fit()); // la zone de la photo a changé de taille
+  // la zone de la photo change de taille : ResizeObserver › reframe
 }
 
 const toggleFullscreen = () => setFullscreen(!S.fs);
@@ -267,11 +333,9 @@ function setFsSide(on) {
   if (on && S.tab !== 'routes') showTab('routes');
 }
 const toggleFsSide = () => setFsSide(!S.fsSide);
-let fsChanged = -1e9; // instant du dernier passage en plein écran ou retour (réajustements de la photo)
 
-// choix de la voie de la barre du plein écran (rendu avec la liste des voies)
+// choix de la voie de la barre du bas, dans les deux modes (rendu avec la liste des voies)
 function syncFsBar() {
-  if (!S.fs) return;
   const i = S.routes.findIndex(r => r.id === S.sel);
   el.fsRoute.replaceChildren(h('option', { value: '' }, S.routes.length ? 'Voie…' : 'Aucune voie'),
     ...S.routes.map((r, j) => h('option', { value: j, selected: j === i },
@@ -288,24 +352,27 @@ function stepRoute(d) {
   selectRoute(S.routes[j].id);
 }
 
+// Échap et Retour (application Android, voir topoBack) : une étape à la fois, du plus passager au plus durable :
+// panneau d'outil, panneau Infos, étalonnage / alignement, tracé en cours, saisie d'un numéro, autre outil, nœuds,
+// voie, puis plein écran. false : rien à refermer (Retour quitte alors la page).
+function stepBack() {
+  if (S.tool) { closeTool(true); return true; }
+  if (S.fsSide) { setFsSide(false); return true; }
+  if (S.calib || S.align) { leaveModes(); return true; }
+  if (S.mode === 'draw') { finishDraw(true); return true; }
+  if (S.buf) { setBuf(''); return true; }
+  if (S.mode !== 'select') { setMode('select'); return true; }
+  if (S.selPts.length) { setSelPts([]); S.selPt = null; renderSvg(); updateHint(); return true; }
+  if (S.sel != null) { deselect(); return true; }
+  if (S.fs) { setFullscreen(false); return true; }
+  return false;
+}
+
 function initView() {
-  // Retour (application Android, voir topoBack) : comme Échap, une étape à la fois, du plus passager au plus durable :
-  // panneau d'outil, panneau Infos, étalonnage / alignement, tracé en cours, autre outil, nœuds, voie, puis plein écran.
-  backHook = () => {
-    if (S.tool) { closeTool(true); return true; }
-    if (S.fsSide) { setFsSide(false); return true; }
-    if (S.calib || S.align) { leaveModes(); return true; }
-    if (S.mode === 'draw') { finishDraw(true); return true; }
-    if (S.mode !== 'select') { setMode('select'); return true; }
-    if (S.buf) { setBuf(''); return true; }
-    if (S.selPts.length) { setSelPts([]); S.selPt = null; renderSvg(); updateHint(); return true; }
-    if (S.sel != null) { deselect(); return true; }
-    if (S.fs) { setFullscreen(false); return true; }
-    return false;
-  };
+  backHook = stepBack;
   renderFsBtn();
   // sortie par le navigateur (Échap, geste retour) ; entrée : l'écran change de taille après coup, on réajuste la photo
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.fs) setFullscreen(false); else { fsChanged = performance.now(); requestAnimationFrame(() => fit()); } });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && S.fs) setFullscreen(false); });
   document.addEventListener('focusout', () => { S.typing = false; });
   el.stage.addEventListener('wheel', ev => {
     ev.preventDefault();
@@ -321,14 +388,13 @@ function initView() {
     if (ev.shiftKey || (!ev.ctrlKey && Math.abs(ev.deltaX) > Math.abs(ev.deltaY))) {
       // Maj+molette, ou balayage horizontal du pavé tactile : défilement horizontal
       const d = (ev.deltaY || ev.deltaX) * (ev.deltaMode === 1 ? 16 : 1);
-      S.view.tx -= d; applyView(); scheduleSvg();
+      stopViewAnim(); S.view.tx -= d; applyView(); scheduleSvg();
       return;
     }
     const r = el.stage.getBoundingClientRect();
     zoomAt(Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0015)), ev.clientX - r.left, ev.clientY - r.top);
   }, { passive: false });
-  // entrée et sortie du plein écran : Android change la taille de l'écran en plusieurs fois ; la photo est réajustée à chacune
-  // (sinon elle reste placée pour une taille intermédiaire, hors de la vue : écran noir)
-  new ResizeObserver(() => { if (S.needFit || performance.now() - fsChanged < 1500) fit(); else scheduleSvg(); }).observe(el.stage);
+  // plein écran, panneau Infos, rotation de l'écran… : la vue se recadre (reframe)
+  new ResizeObserver(() => reframe()).observe(el.stage);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.needFit) fit(); });
 }

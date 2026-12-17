@@ -632,10 +632,12 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
   `in = D − P`, `out = E − P` ; voisin de départ `out = A − p0`, voisin d'arrivée `in = C − p1` (A…E : points
   intermédiaires de Casteljau). Voisin auto → lisse avec l'autre poignée figée ; symétrique → lisse ; angle reste angle.
   Écart mesuré avec la courbe d'origine < 1e-4 en normalisé. Loin de la courbe : insertion sur le segment de polyligne.
-- Barre de la voie (`.ctxbar`, `syncCtxBar` / `placeCtxBar`) : posée sur la photo à côté de la boîte englobante du tracé
-  (en pixels d'écran, recalculée à chaque `applyView`), au-dessus du sommet, sinon à droite, à gauche, sous le pied, bornée à la
-  photo ; en bas à gauche sous 600 px. Contient `.nodegrp` (boutons à `aria-pressed`, icônes seules), « Prolonger »,
-  Simplifier…, Départ commun… et un ⋯. Visible seulement en Sélection, sans panneau d'outil ni calage de référence.
+- Bandeau de la voie (`.ctxbar`, `syncCtxBar`, `sector-handles.js`) : une rangée de `.stagecol` entre `.toolbar` et
+  `.stagewrap`, jamais sur la photo, dans les deux modes. Toujours présent quand le secteur a une photo (choisir une voie
+  ne change pas la taille de la zone photo) : pastille, nom et cotation (`.ctxroute`, largeur réservée), ou « Aucune voie
+  choisie ». Actions (`.ctxacts`, `#f-ctxbar`) en outil Sélection seulement, sans panneau d'outil ni calage : `.nodegrp`
+  (icônes, `aria-pressed`), « Retirer », « Prolonger », Simplifier…, Départ commun…, ⋯ ; puis le nœud partagé
+  (`.sharedgrp`). Boutons sans bordure ; place étroite : la rangée défile.
 
 #### Simplification d'un tracé : `geom.Simplify`, `POST /api/simplify`
 
@@ -697,8 +699,20 @@ types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` :
   provisoire (`line.prov`) suivent ; `data-key` (`provKey` : voie, bout, pied verrouillé, nombre de points, point
   d'attache, zoom, couleur) dit si le reste du dessin est encore juste, sinon rendu complet (`scheduleSvg`).
 - **Plein écran** (`sector-view.js`) : `S.fs`, classe `.sfs` sur `.editor`, Fullscreen API sur `documentElement` (les
-  boîtes de dialogue et messages restent visibles) ; `S.fsSide` / `.sfs-side` : la fiche par-dessus la photo.
-  `fsChanged` laisse 1,5 s au `ResizeObserver` pour réajuster la photo après le changement de taille.
+  boîtes de dialogue et messages restent visibles) ; `S.fsSide` / `.sfs-side` : la fiche dans une colonne de la grille
+  (en bas sous 900 px), la photo rétrécit. La barre du bas (`.fsgrp` : ‹ voie ›) est la même dans les deux modes ;
+  `.fsonly` (Infos, Annuler, Rétablir avec les icônes de l'en-tête) n'apparaît qu'en plein écran.
+- **Recadrage** (`reframe`, `ResizeObserver` de `#stage`) : à tout changement de taille de la zone photo (plein écran,
+  Infos, rotation, glissière), une vue « tout voir » (`nearFit`) est recalculée pour la nouvelle taille ; sinon zoom et
+  centre sont gardés et `keepSelVisible` décale juste assez pour que la voie choisie reste en vue. `animateView` passe de
+  l'une à l'autre en 220 ms (échelle interpolée en logarithme ; immédiat avec `prefers-reduced-motion`) ; les étapes de
+  taille successives (Android) repartent de la cible en cours. Zoom ou panoramique de l'utilisateur : `stopViewAnim`.
+- **Échap** et Retour partagent `stepBack` (`sector-view.js`) : outil, Infos, étalonnage, tracé, numéro tapé, outil
+  actif, nœuds, voie, plein écran.
+- **Séance de tracé** (`S.drawMark`, `squashDraw`, `sector-tools.js`) : à la sortie de l'outil Tracer, les étapes
+  d'annulation posées pendant la séance sont fondues en une (celle d'avant le premier point) : un `Ctrl+Z` retire le
+  tracé entier et la voie qu'il a créée. Pendant le tracé, `Retour arrière` hors d'un point survolé retire le dernier
+  point posé (`dropDrawPoint`).
 - **Retour d'Android** (`topoBack`, `common.js`) : l'application l'appelle avant de reculer. Menu ou `.modal` ouverts :
   un `Échap` simulé (leurs écouteurs sont sur `document`) ; sinon `backHook` de la page (éditeur de secteur :
   outil, Infos, étalonnage, tracé, nœuds, voie, plein écran). `false` : rien à défaire, l'application recule.

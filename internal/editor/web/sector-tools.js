@@ -32,13 +32,45 @@ function setMode(m, keep) {
   if (m === S.mode) { if (m !== 'select') setMode('select'); return; }
   closeTool();
   dropLonePoint();
+  if (S.mode === 'draw') squashDraw();
   if (S.mode === 'annot' && AN) { AN.finish(); AN.reset(); }
   S.drawnNew = null;
   const r = selRoute();
   if (m === 'draw' && !keep && r && r.line && r.line.points.length >= 2) { S.sel = null; S.selPt = null; S.selPts = []; renderList(); }
   S.mode = m; S.magnet = null; S.hoverPt = null; S.insHover = null; S.lastAdd = null; S.extendEnd = null;
+  S.drawMark = m === 'draw' ? S.undo.length : null;
   if (S.align || S.calib) { S.align = false; S.calib = null; refChanged(); }
   syncMode(); renderSvg(); renderForm(); syncGuide();
+}
+
+// Une séance de l'outil Tracer (de l'entrée à la sortie) est une seule étape d'annulation une fois terminée : Ctrl+Z
+// juste après retire tout le tracé (et la voie qu'il a créée). Pendant le tracé, Ctrl+Z et Retour arrière retirent
+// les points un à un. S.drawMark : longueur de la pile d'annulation à l'entrée dans l'outil.
+function squashDraw() {
+  const m = S.drawMark;
+  S.drawMark = null;
+  if (m == null || S.undo.length <= m + 1) return;
+  S.undo.splice(m + 1);
+}
+
+// Retour arrière / Suppr pendant le tracé, hors d'un point survolé : retire le dernier point posé (au sommet, ou au pied
+// quand on prolonge par le bas) ; le tracé reste en cours. Dernier point d'une voie créée par ce tracé : la voie part avec.
+function dropDrawPoint() {
+  const r = selRoute(), l = r && r.line;
+  if (!l || !l.points.length) return false;
+  const i = S.selPt === 0 && l.points.length > 1 ? 0 : l.points.length - 1;
+  if (l.points.length === 1) {
+    pushHistory();
+    if (r.id === S.drawnNew) { S.routes = S.routes.filter(x => x !== r); S.sel = null; S.drawnNew = null; }
+    else r.line = null;
+    S.selPt = null; S.hoverPt = null;
+    renderAll(); syncMode();
+    return true;
+  }
+  deletePoint(i);
+  S.selPt = i === 0 ? 0 : l.points.length - 1;
+  renderSvg(); syncMode();
+  return true;
 }
 
 function startDraw(r) {
@@ -89,10 +121,10 @@ function finishDraw(force) {
   if (n === 1 && !force) { toast('Posez au moins 2 points : le pied, puis le sommet.', 'warn'); return; }
   const fresh = n >= 2 && r.id === S.drawnNew;
   setMode('select');
-  if (!fresh) { if (n >= 2) toast('Tracé terminé'); return; }
+  if (!fresh) { if (n >= 2) toast('Tracé terminé (Ctrl+Z pour le défaire)'); return; }
   const inp = $('#f-name'); if (inp) { inp.focus(); inp.select(); }
   const sug = placeNum(r);
-  toast(`Voie ${r.num} créée : donnez-lui un nom.`, '', !sug ? null : { label: `Numéroter ${sug.num} (à sa place)`, onclick: () => {
+  toast(`Voie ${r.num} créée : donnez-lui un nom (Ctrl+Z pour la retirer).`, '', !sug ? null : { label: `Numéroter ${sug.num} (à sa place)`, onclick: () => {
     const s2 = S.routes.includes(r) ? placeNum(r) : null;
     if (!s2) return toast('Le numéro de cette voie n\'est plus à changer.', 'warn');
     const avant = r.num;

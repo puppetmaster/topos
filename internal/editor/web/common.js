@@ -696,13 +696,13 @@ const HELP_ESSENTIAL_PAGE = [
 const HELP_SECTOR = [
   ['Outils', [
     ['S · T · R · D', 'outil Sélection (par défaut) · Tracer · Relais · Annoter ; la photo ne reçoit un point que dans l\'outil Tracer'],
-    ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur) ; Entrée, Échap, double-clic ou « Terminer » ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable) ; les numéros, noms et cotations des autres voies ne détournent pas le tracé (Alt / Ctrl + clic, la liste ou ◀ ▶ en plein écran : changer de voie)'],
+    ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur), Retour arrière retire le dernier point ; Entrée, Échap, double-clic ou « Terminer » (un Ctrl+Z juste après retire tout le tracé) ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable) ; les numéros, noms et cotations des autres voies ne détournent pas le tracé (Alt / Ctrl + clic, la liste ou ◀ ▶ en plein écran : changer de voie)'],
     ['Prolonger depuis le pied / le sommet', 'sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton de la barre de la voie passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : choisir « Aucun » dans Départ commun'],
     ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
     ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : ⋯ de la barre de la voie)'],
   ]],
   ['Tracé', [
-    ['Barre de la voie', 'posée sur la photo à côté de la voie choisie (outil Sélection) : type du nœud, prolonger un bout, Simplifier…, Départ commun… ; ⋯ : aimant, positions automatiques, effacer le tracé'],
+    ['Bandeau de la voie', 'entre les outils et la photo : la voie choisie, et en outil Sélection : type du nœud, prolonger un bout, Simplifier…, Départ commun… ; ⋯ : aimant, positions automatiques, effacer le tracé'],
     ['Maj + clic', 'outil Sélection : insérer un point au milieu du tracé, aussi près du premier et du dernier segment : près de la courbe sans la déformer (le nouveau nœud est lisse), ailleurs sur le segment le plus proche'],
     ['Glisser un point', 'le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)'],
     ['Glisser une poignée', 'courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante'],
@@ -739,13 +739,13 @@ const HELP_SECTOR = [
     ['✎ Saisie rapide', 'nom et cotation dans chaque ligne de la liste ; Tab : champ suivant ; Entrée : même champ de la voie suivante (Maj : précédente) ; sur la dernière voie : nouvelle voie'],
     ['↑ / ↓', 'voie précédente / suivante'],
     ['Alt + clic sur un tracé', 'sélectionner cette voie'],
-    ['Échap', 'désélectionner point, puis voie (retour à la liste) ; dans Tracer : terminer le tracé'],
+    ['Échap', 'refermer un cran à la fois : panneau d\'outil ou Infos, tracé (terminé), outil, nœuds, voie, puis plein écran'],
   ]],
   ['Photo', [
     ['Molette', 'zoom autour du curseur'],
     ['glisser sur la photo · Maj + molette', 'déplacer la photo (aussi Espace + glisser, bouton du milieu)'],
     ['F · + · −', 'ajuster · zoomer · dézoomer'],
-    ['E', 'plein écran : la photo et ses outils seuls (stylet : il édite, les doigts déplacent et zooment)'],
+    ['E', 'plein écran : la photo et ses outils seuls, zoom gardé ; barre du bas : ‹ voie ›, Infos (la fiche à côté de la photo), Annuler, Rétablir (stylet : il édite, les doigts déplacent et zooment)'],
     ['Stylet · Tracer', 'glisser le stylet trace la voie à main levée (simplifiée en points au lever) ; un toucher pose un point'],
     ['Multi (écran tactile)', 'outil Sélection : bouton Multi enfoncé, toucher un nœud l\'ajoute à la sélection ou l\'en retire, glisser sur la photo encadre plusieurs nœuds ; relâcher Multi pour déplacer le groupe'],
     ['Cotation (écran tactile)', 'sous le champ, des pastilles composent la cotation dans l\'échelle du topo (chiffre, lettre, signe) et rappellent celles du secteur'],
