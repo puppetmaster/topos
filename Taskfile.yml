@@ -140,11 +140,13 @@ tasks:
       - go test ./... {{.CLI_ARGS}}
 
   test:race:
-    desc: Tests avec détecteur de concurrence
+    desc: Tests avec détecteur de concurrence (sans les tests lents, déjà passés par `task test`)
     env:
       CGO_ENABLED: "1"
     cmds:
-      - go test -race ./...
+      # -short : sans les parcours Chromium ni les tests exhaustifs mono-goroutine, que -race ne rend
+      # pas plus sûrs ; ils tournent dans `task test`. Les tests de concurrence restent tous ici.
+      - go test -race -short ./... {{.CLI_ARGS}}
 
   test:host:
     desc: Tests du mode hébergé (stockage, comptes, service, croquis-host) contre PostgreSQL et S3 jetables (Docker)

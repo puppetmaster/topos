@@ -8,7 +8,9 @@ permissions:
   contents: read
 
 jobs:
-  ci:
+  # `task ci` en deux jobs parallèles (`task release` se fie à tout le workflow) : les tests complets,
+  # navigateur compris (le plus long), et le reste des vérifications.
+  tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,15 +29,34 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Tests (parcours Chromium compris)
+        run: task test
+
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Installer Task
+        run: go install github.com/go-task/task/v3/cmd/task@v3.45.5
+      - name: Installer Typst (tests du PDF)
+        run: |
+          bash scripts/install-typst.sh "$RUNNER_TEMP/typst-bin"
+          echo "$RUNNER_TEMP/typst-bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
           cache: npm
           cache-dependency-path: tools/js/package-lock.json
       - name: Lint et types du JavaScript
         run: task js
-      - name: Format, vet, tests, build, topo:check
-        run: task fmt:check vet test test:race build topo:check
+      - name: Format, vet, tests avec -race, build, topo:check
+        run: task fmt:check vet test:race build topo:check
       - name: Vulnérabilités connues
         run: task vuln
-      # avec les étapes ci-dessus, tout `task ci` : `task release` se fie à ce job
       - name: Exemple compilé (PDF, site), workflows de publication
         run: task topo:build ci:publication:check
       - uses: golangci/golangci-lint-action@v9

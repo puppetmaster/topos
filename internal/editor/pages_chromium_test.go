@@ -20,6 +20,7 @@ func TestEditorPagesChromium(t *testing.T) {
 	if testing.Short() {
 		t.Skip("-short : parcours Chromium ignoré")
 	}
+	t.Parallel() // navigateur et serveur à soi (port, dossier, cache) ; XDG : TestMain
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node absent : parcours Chromium ignoré")
@@ -38,8 +39,6 @@ func TestEditorPagesChromium(t *testing.T) {
 	}
 
 	work := t.TempDir()
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(work, "xdg"))
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(work, "config")) // compte GitHub : jamais celui de la machine
 	demo := filepath.Join(work, "demo")
 	copyTree(t, filepath.Join("..", "..", "examples", "demo"), demo)
 
