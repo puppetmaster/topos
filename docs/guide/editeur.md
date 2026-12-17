@@ -209,7 +209,7 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
 - **Annoter** (`D`) : sentiers, textes, pictogrammes et zones d'interdiction dessinés sur la photo.
 
 **Retirer un point** : clic droit ou `Suppr` ; au doigt, le sélectionner puis « Retirer ». Une voie garde au moins
-deux points ; effacer tout le tracé est dans le menu ⋯ de la barre de la voie.
+deux points ; effacer tout le tracé est dans le menu **Tracé** de la barre.
 
 ### L'onglet Voies
 
@@ -228,8 +228,10 @@ La liste se filtre (`/`). « **À tracer (n)** » ne montre que les voies sans t
 
 Une seule barre au-dessus de la photo, la même en plein écran : les outils, puis la voie choisie (pastille, nom,
 cotation), et à droite, dans l'outil Sélection, les actions sur le tracé ; rien n'est posé sur la photo. La consigne de
-l'outil (« Glissez un point… ») est dans la barre du bas. Les actions sur le tracé : type des nœuds sélectionnés, « Retirer », « + Prolonger le pied / le sommet »,
-**Simplifier…**, **Départ commun…** et le menu ⋯ (aimant, positions automatiques, effacer le tracé).
+l'outil (« Glissez un point… ») est dans la barre du bas. Les actions sur le tracé, discrètes : le **type des nœuds**
+sélectionnés (un bouton qui montre le type actuel et ouvre la liste), « Retirer », « + Prolonger le pied / le sommet »,
+et le menu **Tracé** (Simplifier…, Départ commun…, aimant, positions automatiques, effacer le tracé). Seul l'outil actif
+est en couleur.
 
 ### L'onglet Secteur
 
@@ -264,7 +266,7 @@ apparaissent. Le marqueur dit le type du nœud :
 | carré arrondi pointé | symétrique | alignées et de même longueur |
 | losange | angle | chaque poignée est libre (`Alt` en fait un angle à tout moment) |
 
-Changer de type (boutons de la barre de la voie, ou `N`) ne déforme pas la courbe. « Retirer les poignées » donne un
+Changer de type (menu du type de nœud dans la barre, ou `N`) ne déforme pas la courbe. « Retirer les poignées » donne un
 angle net.
 
 ### Plusieurs nœuds à la fois
@@ -279,7 +281,7 @@ rectangle de sélection, `Ctrl+A` prend tous les nœuds de la voie. On peut alor
 Départ commun, traversée, relais partagé au sommet : les voies d'une même photo peuvent avoir des points exactement
 confondus.
 
-- L'**aimant** (actif par défaut, dans le ⋯ de la barre de la voie) accroche un point déplacé à moins de 10 px d'un
+- L'**aimant** (actif par défaut, dans le menu **Tracé** de la barre) accroche un point déplacé à moins de 10 px d'un
   point d'une autre voie ; maintenir `M` le coupe le temps d'un geste.
 - Un point partagé est marqué d'un anneau pointillé. Sélectionné, il propose « Déplacer ensemble » : le glisser
   déplace aussi les points confondus des autres voies. `Alt`+glisser ne déplace que la voie choisie.

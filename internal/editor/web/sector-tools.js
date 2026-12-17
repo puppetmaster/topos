@@ -169,8 +169,11 @@ function removeSelPts() {
 
 // ⋯ de la barre de la voie : réglages et remises à zéro, plus rares que les boutons de la barre
 function ctxMoreItems() {
-  const r = selRoute(), l = r && r.line;
+  const r = selRoute(), l = r && r.line, few = !l || l.points.length < 3;
   return [
+    { label: 'Simplifier…', note: few ? 'au moins 3 points' : 'moins de points, même courbe', disabled: few, onclick: () => openSimplify() },
+    { label: 'Départ commun…', note: 'reprendre le début d\'une autre voie', disabled: !l, onclick: () => openCommon() },
+    '-',
     { label: 'Aimant (s\'accrocher aux autres voies)', checked: S.magnetOn, onclick: toggleMagnet },
     '-',
     { label: 'Cotation : position automatique', disabled: !l || !l.grade_pos, onclick: resetGradePos },

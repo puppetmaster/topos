@@ -323,21 +323,21 @@ function initDom() {
   el.guide = h('div', { class: 'guide', hidden: true });
 
   // actions sur le tracé de la voie choisie (outil Sélection), à droite de la barre d'outils. Type du ou des nœuds
-  // sélectionnés, prolonger un bout, simplifier, départ commun ; le reste (aimant, positions, effacer) sous ⋯.
+  // sélectionnés (un menu), prolonger un bout, retirer ; le reste sous le menu « Tracé ».
   el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true });
   el.extendBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-extend', hidden: true, 'aria-pressed': 'false', onclick: () => startExtend(el.extendBtn.dataset.end) });
   el.removePtBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-removept', onclick: () => removeSelPts() },
     svgIco([sv('path', { d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5' })]), h('span', { class: 'lb' }, 'Retirer'));
-  el.simplifyBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-simplify', onclick: () => openSimplify() }, 'Simplifier…');
-  el.commonBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-common', title: 'Reprendre le début du tracé d\'une autre voie de la photo (aperçu avant d\'appliquer)', onclick: () => openCommon() }, 'Départ commun…');
-  el.ctxMore = kebab('Autres actions sur le tracé', () => ctxMoreItems(), { id: 'f-ctxmore', title: 'Aimant, positions automatiques, effacer le tracé…' });
+  // menu « Tracé » : les actions moins fréquentes (simplifier, départ commun, aimant, positions, effacer)
+  el.ctxMore = kebab('Actions sur le tracé', () => ctxMoreItems(), { id: 'f-ctxmore', cls: 'btn sm menubtn', text: 'Tracé', title: 'Simplifier, départ commun, aimant, positions automatiques, effacer le tracé…' });
+  el.ctxMore.append(h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
   // voie choisie dans la barre d'outils (une seule barre au-dessus de la photo, jamais sur la photo) : pastille, nom et
   // cotation après les outils, puis à droite les actions sur le tracé (outil Sélection) et le nœud partagé
   el.ctxNum = h('span', { class: 'ctxnum', 'aria-hidden': 'true' });
   el.ctxName = h('span', { class: 'ctxname' });
   el.ctxRoute = h('span', { class: 'ctxroute', hidden: true }, el.ctxNum, el.ctxName);
   el.ctxActs = h('div', { class: 'ctxacts', id: 'f-ctxbar', role: 'group', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
-    el.nodeBar, el.removePtBtn, el.extendBtn, el.simplifyBtn, el.commonBtn, h('span', { class: 'kebabbox' }, el.ctxMore));
+    el.extendBtn, el.nodeBar, el.removePtBtn, h('span', { class: 'kebabbox' }, el.ctxMore));
   el.toolbar.append(el.ctxRoute, el.toolExtra, el.ctxActs, el.sharedGrp);
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo

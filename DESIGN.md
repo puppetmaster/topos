@@ -635,9 +635,14 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
 - Voie choisie dans la barre d'outils (`syncCtxBar`, `sector-handles.js`) : une seule barre au-dessus de la photo,
   dans les deux modes, rien sur la photo. Après les outils, `.ctxroute` (pastille, nom, cotation ; pastille seule sous
   600 px) ; les actions de l'outil (`.toolextra`) ; à droite `.ctxacts` (`#f-ctxbar`, outil Sélection seulement, sans
-  panneau d'outil ni calage) : `.nodegrp` (icônes, `aria-pressed`), « Retirer », « Prolonger », Simplifier…, Départ
-  commun…, ⋯ ; puis le nœud partagé (`.sharedgrp`). Avec des actions, la barre reste sur une ligne (`:has`) : le nom
+  panneau d'outil ni calage) : « Prolonger », le type des nœuds (`#f-nodetype`, un menu qui montre le type actuel),
+  « Retirer », et le menu « Tracé » (`#f-ctxmore`, `ctxMoreItems` : Simplifier…, Départ commun…, aimant, positions,
+  effacer) ; puis le nœud partagé (`.sharedgrp`). Avec des actions, la barre reste sur une ligne (`:has`) : le nom
   s'abrège et les actions défilent. La consigne de l'outil (`#f-toolhelp`) est dans la barre du bas (`.stagebar`).
+  Une seule famille de boutons dans la barre (fin d'`edit.css`) : outils en groupe segmenté, seul l'outil actif en
+  couleur ; le reste sans cadre, même hauteur ; « Terminer » seul bouton plein ; enfoncé ou menu ouvert : teinte légère.
+  Ctrl+Z dans `#f-name` pas encore modifié (`!S.typing`, le curseur y est posé à la fin d'un tracé) : annulation de
+  l'éditeur.
 
 #### Simplification d'un tracé : `geom.Simplify`, `POST /api/simplify`
 

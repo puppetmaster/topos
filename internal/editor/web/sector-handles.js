@@ -281,16 +281,20 @@ const NODE_ICONS = {
   none: () => [sv('path', { d: 'M2.5 13.5L13.5 2.5' }), sv('circle', { cx: 2.5, cy: 13.5, r: 1.6, fill: 'currentColor' }), sv('circle', { cx: 13.5, cy: 2.5, r: 1.6, fill: 'currentColor' })],
 };
 
+const nodeIco = key => sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' }, ...NODE_ICONS[key]());
+
 function initNodeBar() {
-  const mk = (key, label, title, fn, type) => h('button', { class: 'btn sm ib nb', type: 'button', 'data-nb': key, 'aria-pressed': type ? 'false' : null, title, 'aria-label': label, onclick: fn },
-    sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' }, ...NODE_ICONS[key]()),
-    h('span', { class: 'lb' }, label));
   const hintTxt = { auto: 'tangente automatique', smooth: 'poignées alignées', symmetric: 'poignées alignées et de même longueur', corner: 'poignées indépendantes' };
-  el.nodeBtns = NODE_TYPES.map(t => mk(t, NODE_LABEL[t], `${NODE_LABEL[t]} : ${hintTxt[t]} (N : type suivant)`, () => setNodeTypes(S.selPts.slice(), t), true));
-  el.nodeNone = mk('none', 'Retirer les poignées', 'Retirer les poignées : angle sans poignées (segment droit)', () => setNodeTypes(S.selPts.slice(), 'corner', true));
-  el.nodeNone.querySelector('.lb').hidden = true;
+  // un seul bouton : le type actuel (icône et nom), qui ouvre la liste des types (N : type suivant au clavier)
+  const types = () => { const r = selRoute(), l = r && r.line; return l ? new Set(S.selPts.filter(i => l.points[i]).map(i => nodeType(l, i))) : new Set(); };
+  el.nodeMenu = kebab('Type du nœud', () => {
+    const r = selRoute(), l = r && r.line, ts = types(), idx = S.selPts.slice();
+    return [...NODE_TYPES.map(t => ({ label: NODE_LABEL[t], note: hintTxt[t], icon: nodeIco(t), checked: ts.size === 1 && ts.has(t), onclick: () => setNodeTypes(idx, t) })), '-',
+      { label: 'Retirer les poignées', note: 'angle, segments droits', icon: nodeIco('none'), onclick: () => setNodeTypes(idx, 'corner', true),
+        disabled: !l || idx.every(i => { const nd = getNode(l, i); return nd && nd.type === 'corner' && !(nd.in || nd.out); }) }];
+  }, { id: 'f-nodetype', cls: 'btn sm ib menubtn', title: 'Type du ou des nœuds sélectionnés (N : type suivant)' });
   el.nodeCount = h('span', { class: 'sr', 'aria-live': 'polite' }); // lu par les lecteurs d'écran ; le nombre est visible dans l'indication de la barre
-  el.nodeBar.replaceChildren(el.nodeCount, ...el.nodeBtns, el.nodeNone);
+  el.nodeBar.replaceChildren(el.nodeCount, el.nodeMenu);
 }
 
 // Voie choisie dans la barre d'outils : pastille, nom et cotation ; ses actions sur le tracé (à droite de la barre) en
@@ -320,9 +324,6 @@ function syncCtxBar() {
     el.extendBtn.title = endSel === 'foot' ? 'Passer en Tracer : les clics ajoutent des points sous le pied (Échap : quitter)' : 'Passer en Tracer : les clics ajoutent des points au-dessus du sommet (Échap : quitter)';
     el.extendBtn.setAttribute('aria-pressed', 'false');
   }
-  const few = l.points.length < 3;
-  el.simplifyBtn.disabled = few;
-  el.simplifyBtn.title = few ? 'Il faut au moins 3 points pour simplifier' : 'Même courbe avec moins de points (aperçu avant d\'appliquer)';
   el.nodeBar.hidden = !nodes;
   el.removePtBtn.hidden = !nodes;
   if (nodes) {
@@ -332,8 +333,9 @@ function syncCtxBar() {
   }
   if (nodes) {
     const types = new Set(idx.map(i => nodeType(l, i)));
-    for (const b of el.nodeBtns) b.setAttribute('aria-pressed', types.has(b.dataset.nb) ? (types.size > 1 ? 'mixed' : 'true') : 'false');
-    el.nodeNone.disabled = idx.every(i => { const nd = getNode(l, i); return nd && nd.type === 'corner' && !(nd.in || nd.out); });
+    const one = types.size === 1 ? [...types][0] : null;
+    el.nodeMenu.replaceChildren(nodeIco(one || 'auto'), h('span', { class: 'lb' }, one ? NODE_LABEL[one] : 'Types mêlés'), h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
+    el.nodeMenu.setAttribute('aria-label', 'Type du nœud : ' + (one ? NODE_LABEL[one] : 'types mêlés'));
     el.nodeCount.textContent = idx.length > 1 ? idx.length + ' nœuds sélectionnés' : '';
   }
 }

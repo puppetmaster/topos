@@ -381,6 +381,12 @@ try {
   const n4 = await P.ev(`selRoute().line.points.length`);
   await P.ev(`S.selPts=[1]; renderSvg()`); await sleep(200);
   ok('« Retirer » visible avec un nœud choisi', await P.ev(`!document.querySelector('#f-removept').hidden && !document.querySelector('#f-ctxbar').hidden`));
+  // type du nœud : un seul bouton (le type actuel), qui ouvre la liste
+  await P.click('#f-nodetype'); await sleep(200);
+  ok('type du nœud : menu des 4 types et « Retirer les poignées »', await P.ev(`[...document.querySelectorAll('.menu .mlabel')].map(e=>e.textContent).join('|')`) === 'Auto|Lisse|Symétrique|Angle|Retirer les poignées');
+  await P.ev(`[...document.querySelectorAll('.menu .menuitem')].find(b=>b.querySelector('.mlabel').textContent==='Angle').click()`); await sleep(200);
+  ok('type du nœud : Angle appliqué, bouton à jour', await P.ev(`nodeType(selRoute().line, 1)==='corner' && document.querySelector('#f-nodetype .lb').textContent==='Angle'`));
+  await undo(); await P.ev(`S.selPts=[1]; renderSvg()`); await sleep(200);
   await P.click('#f-removept'); await sleep(300);
   ok('« Retirer » : un point de moins', await P.ev(`selRoute().line.points.length`) === n4 - 1);
   await undo();
