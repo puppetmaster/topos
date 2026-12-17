@@ -2,8 +2,9 @@
 // Pages) : le contenu de la branche est remplacé par le site, mais son historique est
 // conservé (le commit distant en devient le parent) et ses fichiers que le site ne
 // produit pas sont repris (CNAME : domaine personnalisé). La publication ajoute un
-// commit à la branche (jamais un push en force) : si elle bouge pendant l'opération,
-// elle est refusée plutôt qu'écrasée. Même logique et mêmes garde-fous que
+// commit à la branche (jamais un push en force) : si elle bouge pendant l'opération (autre
+// publication), la publication repart de son nouvel état, quelques fois au plus,
+// plutôt que de l'écraser. Mêmes garde-fous que
 // scripts/publish-pages.sh (tâche publish:pages et workflow de publication
 // automatique), pour le bouton « Publier » de l'éditeur.
 //
@@ -155,52 +156,83 @@ func Publish(ctx context.Context, siteDir string, o Options) (Result, error) {
 			sshEnv = []string{"GIT_SSH_COMMAND=ssh -o BatchMode=yes"}
 		}
 	}
-	// Base : la branche du site telle qu'elle est sur le dépôt. Son historique devient
-	// celui du nouveau commit (aucun écrasement) et ses fichiers que le site ne produit
-	// pas sont repris. Branche absente : première publication, la branche naît ici.
-	hasRemote, err := remoteBranch(run, o)
-	if err != nil {
-		return res, err
-	}
 	if _, eout, err := run("init", "-q", "-b", o.Branch); err != nil {
 		return res, fmt.Errorf("git init : %s", firstLine(eout, err))
 	}
-	if hasRemote {
-		if err := fetchBranch(run, o); err != nil {
+	// Une autre publication peut faire avancer la branche entre la lecture et l'envoi : le
+	// push est alors refusé (jamais forcé). La publication repart de la branche telle
+	// qu'elle est devenue, quelques fois au plus ; toute autre erreur arrête tout.
+	base := res
+	base.Warnings = append([]string(nil), res.Warnings...)
+	var fromRemote []string // fichiers repris du dépôt au dernier essai
+	for attempt := 1; ; attempt++ {
+		res = base
+		res.Warnings = append([]string(nil), base.Warnings...)
+		for _, f := range fromRemote {
+			if err := os.Remove(filepath.Join(tmp, f)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return res, err
+			}
+		}
+		fromRemote = nil
+		// Base : la branche du site telle qu'elle est sur le dépôt. Son historique devient
+		// celui du nouveau commit (aucun écrasement) et ses fichiers que le site ne produit
+		// pas sont repris. Branche absente : première publication, la branche naît ici.
+		hasRemote, err := remoteBranch(run, o)
+		if err != nil {
 			return res, err
 		}
-		// HEAD devient le commit distant : celui qui va suivre en sera l'enfant, et
-		// `add -A` alignera ensuite l'index sur le site.
-		if _, eout, err := run("reset", "-q", "--soft", "FETCH_HEAD"); err != nil {
-			return res, fmt.Errorf("git reset : %s", firstLine(eout, err))
+		if hasRemote {
+			if err := fetchBranch(run, o); err != nil {
+				return res, err
+			}
+			// HEAD devient le commit distant : celui qui va suivre en sera l'enfant, et
+			// `add -A` alignera ensuite l'index sur le site.
+			if _, eout, err := run("reset", "-q", "--soft", "FETCH_HEAD"); err != nil {
+				return res, fmt.Errorf("git reset : %s", firstLine(eout, err))
+			}
+			if fromRemote, err = keepPreserved(run, tmp, &res); err != nil {
+				return res, err
+			}
+		} else if attempt > 1 {
+			// branche supprimée entre deux essais : le commit repart sans parent
+			if _, eout, err := run("update-ref", "-d", "refs/heads/"+o.Branch); err != nil {
+				return res, fmt.Errorf("git update-ref : %s", firstLine(eout, err))
+			}
 		}
-		if err := keepPreserved(run, tmp, &res); err != nil {
-			return res, err
+		if _, eout, err := run("add", "-A"); err != nil {
+			return res, fmt.Errorf("git add : %s", firstLine(eout, err))
 		}
-	}
-	if _, eout, err := run("add", "-A"); err != nil {
-		return res, fmt.Errorf("git add : %s", firstLine(eout, err))
-	}
-	// Publication déjà en place : rien à envoyer (pas de commit vide). L'index vient d'être
-	// aligné sur le site, il se compare donc au commit distant.
-	if out, eout, err := run("status", "--porcelain"); err != nil {
-		return res, fmt.Errorf("git status : %s", firstLine(eout, err))
-	} else if out == "" {
-		if res.Commit, err = shortHead(run); err != nil {
-			return res, err
+		// Publication déjà en place : rien à envoyer (pas de commit vide). L'index vient d'être
+		// aligné sur le site, il se compare donc au commit distant.
+		if out, eout, err := run("status", "--porcelain"); err != nil {
+			return res, fmt.Errorf("git status : %s", firstLine(eout, err))
+		} else if out == "" {
+			if res.Commit, err = shortHead(run); err != nil {
+				return res, err
+			}
+			return res, nil
 		}
-		return res, nil
-	}
-	if _, eout, err := run("commit", "-q", "-m", o.Message); err != nil {
-		return res, fmt.Errorf("git commit : %s", firstLine(eout, err))
-	}
-	// Jamais de force : le commit est un enfant du head distant, la branche avance. Si
-	// elle a bougé entre-temps, le refus par git vaut mieux qu'un contenu écrasé.
-	if _, eout, err := run("push", "--", o.URL, "refs/heads/"+o.Branch+":refs/heads/"+o.Branch); err != nil {
+		if _, eout, err := run("commit", "-q", "-m", o.Message); err != nil {
+			return res, fmt.Errorf("git commit : %s", firstLine(eout, err))
+		}
+		if beforePush != nil {
+			beforePush(attempt)
+		}
+		// Jamais de force : le commit est un enfant du head distant, la branche avance. Si
+		// elle a bougé entre-temps, git refuse : on recommence depuis son nouvel état.
+		_, eout, err := run("push", "--", o.URL, "refs/heads/"+o.Branch+":refs/heads/"+o.Branch)
+		if err == nil {
+			break
+		}
 		if ctx.Err() != nil {
 			return res, errors.New("envoi trop long, abandonné")
 		}
-		return res, remoteErr(eout, o.URL, "de l'envoi", err)
+		if !concurrentUpdate(eout) {
+			return res, remoteErr(eout, o.URL, "de l'envoi", err)
+		}
+		if attempt >= pushAttempts {
+			return res, fmt.Errorf("%w (%d essais)", remoteErr(eout, o.URL, "de l'envoi", err), attempt)
+		}
 	}
 	h, _, err := run("rev-parse", "--short", "HEAD")
 	if err != nil {
@@ -208,6 +240,20 @@ func Publish(ctx context.Context, siteDir string, o Options) (Result, error) {
 	}
 	res.Commit = h
 	return res, nil
+}
+
+// pushAttempts : essais d'envoi quand la branche avance pendant la publication.
+const pushAttempts = 3
+
+// beforePush : appelé juste avant chaque envoi (tests : faire avancer la branche).
+var beforePush func(attempt int)
+
+// concurrentUpdate : l'envoi est refusé parce que la branche distante a avancé (autre
+// publication en même temps) ; repartir de son nouvel état a un sens.
+func concurrentUpdate(out string) bool {
+	l := strings.ToLower(out)
+	return strings.Contains(l, "fetch first") || strings.Contains(l, "non-fast-forward") ||
+		strings.Contains(l, "cannot lock ref")
 }
 
 // runFunc : une commande git exécutée dans le dossier de publication. Renvoie la sortie
@@ -266,13 +312,14 @@ func fetchBranch(run runFunc, o Options) error {
 		"(pour ne pas effacer son contenu) — %s", o.Branch, remoteErr(eout, o.URL, "de la récupération", err))
 }
 
-// keepPreserved : reprend de la branche distante les fichiers que le site ne produit pas.
-// Un fichier déjà présent dans le site gagne (le site ne peut pas être amputé).
-func keepPreserved(run runFunc, dir string, res *Result) error {
+// keepPreserved : reprend de la branche distante les fichiers que le site ne produit pas, et
+// les nomme. Un fichier déjà présent dans le site gagne (le site ne peut pas être amputé).
+func keepPreserved(run runFunc, dir string, res *Result) ([]string, error) {
 	out, eout, err := run("ls-tree", "--name-only", "FETCH_HEAD")
 	if err != nil {
-		return fmt.Errorf("git ls-tree : %s", firstLine(eout, err))
+		return nil, fmt.Errorf("git ls-tree : %s", firstLine(eout, err))
 	}
+	var kept []string
 	root := map[string]bool{}
 	for _, n := range strings.Split(out, "\n") {
 		if n = strings.TrimSpace(n); n != "" {
@@ -289,14 +336,15 @@ func keepPreserved(run runFunc, dir string, res *Result) error {
 			continue
 		}
 		if _, eout, err := run("checkout", "FETCH_HEAD", "--", f); err != nil {
-			return fmt.Errorf("reprise de %s depuis le dépôt : %s", f, firstLine(eout, err))
+			return kept, fmt.Errorf("reprise de %s depuis le dépôt : %s", f, firstLine(eout, err))
 		}
+		kept = append(kept, f)
 		if st, err := os.Stat(abs); err == nil {
 			res.Files++
 			res.Bytes += st.Size()
 		}
 	}
-	return nil
+	return kept, nil
 }
 
 // shortHead : hash court du commit récupéré du dépôt.

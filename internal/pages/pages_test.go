@@ -289,3 +289,112 @@ func TestPublishErrorMessages(t *testing.T) {
 		}
 	}
 }
+
+// advance : une autre publication fait avancer gh-pages sur le dépôt (fichiers remplacés).
+func advance(t *testing.T, remote string, files map[string]string) {
+	t.Helper()
+	w := filepath.Join(t.TempDir(), "w")
+	gitOut(t, filepath.Dir(w), "clone", "-q", "-b", "gh-pages", remote, w)
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(w, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitOut(t, w, "add", "-A")
+	gitOut(t, w, "-c", "user.name=autre", "-c", "user.email=autre@users.noreply.github.com",
+		"-c", "commit.gpgsign=false", "commit", "-q", "-m", "autre publication")
+	gitOut(t, w, "push", "-q", "origin", "gh-pages")
+}
+
+func withBeforePush(t *testing.T, f func(int)) {
+	t.Helper()
+	beforePush = f
+	t.Cleanup(func() { beforePush = nil })
+}
+
+// La branche avance entre la lecture et l'envoi : la publication repart de son nouvel état
+// (historique gardé, CNAME du nouvel état repris), sans jamais forcer.
+func TestPublishRetriesWhenBranchMoves(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git absent")
+	}
+	remote := filepath.Join(t.TempDir(), "r.git")
+	gitOut(t, filepath.Dir(remote), "init", "-q", "--bare", remote)
+	seedRemote(t, remote, map[string]string{"index.html": "v1", "CNAME": "ancien.example.org"})
+	calls := 0
+	withBeforePush(t, func(attempt int) {
+		calls++
+		if attempt == 1 {
+			advance(t, remote, map[string]string{"CNAME": "nouveau.example.org", "autre.html": "x"})
+		}
+	})
+	res, err := Publish(context.Background(), site(t, map[string]string{"index.html": "v2"}),
+		Options{URL: remote, WorkDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Errorf("envois : %d (attendu 2)", calls)
+	}
+	if got := gitOut(t, remote, "show", "gh-pages:CNAME"); got != "nouveau.example.org" {
+		t.Errorf("CNAME : %q (celui de la branche telle qu'elle est devenue)", got)
+	}
+	if got := gitOut(t, remote, "ls-tree", "-r", "--name-only", "gh-pages"); got != ".nojekyll\nCNAME\nindex.html" {
+		t.Errorf("fichiers : %q", got)
+	}
+	if got := gitOut(t, remote, "log", "--format=%s", "gh-pages"); got != "Publication du topo\nautre publication\nsite antérieur" {
+		t.Errorf("historique : %q (rien d'écrasé)", got)
+	}
+	if res.Files != 2 || res.Commit != gitOut(t, remote, "rev-parse", "--short", "gh-pages") {
+		t.Errorf("résultat : %+v", res)
+	}
+}
+
+// La branche avance à chaque essai : abandon après quelques essais, message clair, rien d'écrasé.
+func TestPublishGivesUpWhenBranchKeepsMoving(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git absent")
+	}
+	remote := filepath.Join(t.TempDir(), "r.git")
+	gitOut(t, filepath.Dir(remote), "init", "-q", "--bare", remote)
+	seedRemote(t, remote, map[string]string{"index.html": "v1"})
+	calls := 0
+	withBeforePush(t, func(attempt int) {
+		calls++
+		advance(t, remote, map[string]string{"index.html": "autre " + strings.Repeat("x", attempt)})
+	})
+	_, err := Publish(context.Background(), site(t, map[string]string{"index.html": "v2"}),
+		Options{URL: remote, WorkDir: t.TempDir()})
+	if err == nil || !strings.Contains(err.Error(), "a changé pendant la publication") || !strings.Contains(err.Error(), "3 essais") {
+		t.Fatalf("erreur : %v", err)
+	}
+	if calls != pushAttempts {
+		t.Errorf("envois : %d (attendu %d)", calls, pushAttempts)
+	}
+	if got := gitOut(t, remote, "log", "-1", "--format=%s", "gh-pages"); got != "autre publication" {
+		t.Errorf("dernier commit : %q", got)
+	}
+}
+
+// Un refus qui n'est pas dû à une autre publication (ici un hook du serveur) n'est pas retenté.
+func TestPublishNoRetryOnOtherRefusal(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git absent")
+	}
+	remote := filepath.Join(t.TempDir(), "r.git")
+	gitOut(t, filepath.Dir(remote), "init", "-q", "--bare", remote)
+	hook := filepath.Join(remote, "hooks", "pre-receive")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'publication interdite' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	withBeforePush(t, func(int) { calls++ })
+	_, err := Publish(context.Background(), site(t, map[string]string{"index.html": "v1"}),
+		Options{URL: remote, WorkDir: t.TempDir()})
+	if err == nil || strings.Contains(err.Error(), "a changé") {
+		t.Fatalf("erreur : %v", err)
+	}
+	if calls != 1 {
+		t.Errorf("envois : %d (attendu 1 : pas de nouvel essai)", calls)
+	}
+}
