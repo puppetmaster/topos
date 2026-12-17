@@ -7,6 +7,12 @@
   $$('.js-only, [data-chips]').forEach(function (el) { el.hidden = false; });
 
   /* ---------- menu de navigation : fermé par un clic ailleurs, Échap ou le choix d'un lien ---------- */
+  // recherche de l'en-tête : ouvre l'index des voies avec le texte (pas d'envoi de formulaire : CSP form-action 'none')
+  var navSearch = $('[data-nav-search]');
+  if (navSearch) navSearch.addEventListener('submit', function (e) {
+    e.preventDefault();
+    location.href = navSearch.getAttribute('action') + '?q=' + encodeURIComponent(navSearch.elements.q.value.trim());
+  });
   var navMenu = $('[data-nav-menu]');
   if (navMenu) {
     document.addEventListener('click', function (e) { if (navMenu.open && !navMenu.contains(e.target)) navMenu.open = false; });
@@ -394,10 +400,15 @@
     var lenMin = $('[data-len-min]');
     var lenMax = $('[data-len-max]');
     var resetBtn = $('[data-reset]');
+    var gMin = $('[data-grade-min]');
+    var gMax = $('[data-grade-max]');
+    var onlyMulti = $('[data-only-multi]');
+    var onlyWarn = $('[data-only-warn]');
+    var hideClosed = $('[data-hide-closed]');
     var unit = count.textContent.replace(/^\d+\s*/, '');
     var bands = {};
     rows.forEach(function (r) {
-      r.dataset.key = norm([r.dataset.name, r.dataset.num, r.dataset.sector, r.dataset.grade, r.dataset.opener].join(' '));
+      r.dataset.key = norm([r.dataset.name, r.dataset.num, r.dataset.sector, r.dataset.grade, r.dataset.opener, r.dataset.text || ''].join(' '));
       bands[r.dataset.band] = true;
     });
     // pas de puce pour une bande absente du topo
@@ -412,6 +423,20 @@
       var fs = $('.length');
       if (fs) fs.hidden = true;
     }
+    // case qui ne changerait rien dans ce topo (aucune voie concernée, ou toutes : un
+    // avertissement sur tout le site) : retirée
+    var checks = [[onlyMulti, 'multi', function (d) { return 'multi' in d; }],
+      [onlyWarn, 'warn', function (d) { return 'warn' in d; }],
+      [hideClosed, 'closed', function (d) { return !!d.status; }]];
+    checks.forEach(function (c) {
+      var hit = rows.filter(function (r) { return c[2](r.dataset); }).length;
+      if (c[0] && (hit === 0 || hit === rows.length)) {
+        var l = $('[data-check="' + c[1] + '"]');
+        if (l) l.hidden = true;
+        c[0] = null;
+      }
+    });
+    onlyMulti = checks[0][0]; onlyWarn = checks[1][0]; hideClosed = checks[2][0];
     var bandOn = {};
     // options de secteur : celles du site choisi (toutes sans choix de site)
     var secOpts = secSel ? $$('option', secSel) : [];
@@ -437,6 +462,11 @@
       if (secSel && secSel.value) p.set('sec', secSel.value);
       if (lenMin && lenMin.value) p.set('min', lenMin.value);
       if (lenMax && lenMax.value) p.set('max', lenMax.value);
+      if (gMin && gMin.value) p.set('gmin', gMin.selectedOptions[0].textContent);
+      if (gMax && gMax.value) p.set('gmax', gMax.selectedOptions[0].textContent);
+      if (onlyMulti && onlyMulti.checked) p.set('gv', '1');
+      if (onlyWarn && onlyWarn.checked) p.set('warn', '1');
+      if (hideClosed && hideClosed.checked) p.set('open', '1');
       var s = p.toString();
       try { history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) { /* adresse non modifiable */ }
     };
@@ -445,6 +475,7 @@
       var any = Object.keys(bandOn).length > 0;
       var site = siteSel ? siteSel.value : '', sec = secSel ? secSel.value : '';
       var lo = lenMin ? num(lenMin) : null, hi = lenMax ? num(lenMax) : null;
+      var glo = gMin ? num(gMin) : null, ghi = gMax ? num(gMax) : null;
       rows.forEach(function (r) {
         var d = r.dataset, ok = terms.every(function (t) { return d.key.indexOf(t) >= 0; });
         if (ok && any) ok = !!bandOn[d.band];
@@ -454,6 +485,13 @@
           var l = +d.length; // longueur inconnue (0) : écartée dès qu'on filtre sur la longueur
           ok = l > 0 && (lo === null || l >= lo) && (hi === null || l <= hi);
         }
+        if (ok && (glo !== null || ghi !== null)) {
+          var g = +d.rank; // cotation inconnue (0) : écartée dès qu'on filtre sur la cotation
+          ok = g > 0 && (glo === null || g >= glo) && (ghi === null || g <= ghi);
+        }
+        if (ok && onlyMulti && onlyMulti.checked) ok = 'multi' in d;
+        if (ok && onlyWarn && onlyWarn.checked) ok = 'warn' in d;
+        if (ok && hideClosed && hideClosed.checked) ok = !d.status;
         r.classList.toggle('is-off', !ok);
         if (ok) n++;
       });
@@ -484,6 +522,7 @@
     if (siteSel) siteSel.addEventListener('change', function () { fillSectors(); update(); });
     if (secSel) secSel.addEventListener('change', function () { update(); });
     [lenMin, lenMax].forEach(function (el) { if (el) el.addEventListener('input', function () { update(); }); });
+    [gMin, gMax, onlyMulti, onlyWarn, hideClosed].forEach(function (el) { if (el) el.addEventListener('change', function () { update(); }); });
     if (resetBtn) resetBtn.addEventListener('click', function () {
       q.value = '';
       bandOn = {};
@@ -493,6 +532,8 @@
       if (secSel) secSel.selectedIndex = 0;
       if (lenMin) lenMin.value = '';
       if (lenMax) lenMax.value = '';
+      [gMin, gMax].forEach(function (el) { if (el) el.value = ''; });
+      [onlyMulti, onlyWarn, hideClosed].forEach(function (el) { if (el) el.checked = false; });
       update();
       q.focus();
     });
@@ -525,7 +566,17 @@
     if (secSel && params.get('sec')) secSel.value = params.get('sec');
     if (lenMin) lenMin.value = params.get('min') || '';
     if (lenMax) lenMax.value = params.get('max') || '';
+    // cotations écrites telles quelles dans l'adresse (?gmin=6a&gmax=7a) : lien lisible et stable
+    [[gMin, 'gmin'], [gMax, 'gmax']].forEach(function (x) {
+      if (!x[0] || !params.get(x[1])) return;
+      $$('option', x[0]).forEach(function (o) { if (o.value && o.textContent === params.get(x[1])) x[0].value = o.value; });
+    });
+    if (onlyMulti) onlyMulti.checked = params.get('gv') === '1';
+    if (onlyWarn) onlyWarn.checked = params.get('warn') === '1';
+    if (hideClosed) hideClosed.checked = params.get('open') === '1';
     update(true);
+    // arrivée par le bouton de recherche de l'en-tête sans texte : le curseur est dans la recherche
+    if (params.get('q') === '' && document.activeElement === document.body) { q.focus(); }
   }
 
   /* ---------- coordonnées copiables ---------- */

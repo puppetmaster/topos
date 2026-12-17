@@ -279,6 +279,7 @@ func (b *builder) build() (*Page, error) {
 					}
 				}
 				rv.Warn, rv.WarnText = render.RouteWarned(st, s, r), mdInline(render.WarningText(r.Warning))
+				rv.Text = searchText(r)
 				sv.Routes = append(sv.Routes, rv)
 				p.Routes = append(p.Routes, rv)
 			}
@@ -409,7 +410,9 @@ func labels(lang string) map[string]string {
 			"route_parking": "Itinéraire vers le parking", "route_foot": "Itinéraire vers le pied de la falaise", "route_site": "Itinéraire vers le site",
 			"google_maps": "Google Maps", "maps_app": "Application de cartes", "copy": "Copier les coordonnées", "copy_short": "Copier", "copied": "Copié", "route_short": "Itinéraire", "more_links": "Autres liens",
 			"bolts": "dég.", "pitches": "Longueurs", "filters": "Filtres", "length": "Longueur (m)", "min": "mini", "max": "maxi", "all_sites": "Tous les sites", "all_sectors": "Tous les secteurs",
-			"reset": "Effacer les filtres", "search_label": "Rechercher par nom ou numéro",
+			"reset": "Effacer les filtres", "search_label": "Rechercher par nom, numéro, cotation ou mot-clé",
+			"grade_range": "Cotation", "only_multi": "Grandes voies seulement", "only_warn": "Avec un avertissement", "hide_closed": "Masquer projets et voies fermées",
+			"search_routes": "Rechercher une voie", "search_go": "Rechercher",
 			"tap_hint": "Touchez une voie pour voir ses infos, appui long pour la retrouver dans la liste.", "see_in_list": "Voir dans la liste",
 		}
 	}
@@ -426,7 +429,9 @@ func labels(lang string) map[string]string {
 		"route_parking": "Directions to the parking", "route_foot": "Directions to the foot of the cliff", "route_site": "Directions to the site",
 		"google_maps": "Google Maps", "maps_app": "Maps app", "copy": "Copy coordinates", "copy_short": "Copy", "copied": "Copied", "route_short": "Directions", "more_links": "More links",
 		"bolts": "bolts", "pitches": "Pitches", "filters": "Filters", "length": "Length (m)", "min": "min", "max": "max", "all_sites": "All sites", "all_sectors": "All sectors",
-		"reset": "Clear filters", "search_label": "Search by name or number",
+		"reset": "Clear filters", "search_label": "Search by name, number, grade or keyword",
+		"grade_range": "Grade", "only_multi": "Multi-pitch only", "only_warn": "With a warning", "hide_closed": "Hide projects and closed routes",
+		"search_routes": "Search a route", "search_go": "Search",
 		"tap_hint": "Tap a route to see its info, long-press to find it in the list.", "see_in_list": "See in list",
 	}
 }

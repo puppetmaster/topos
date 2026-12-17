@@ -79,6 +79,13 @@ main h2::after { content: ""; display: block; width: 2.6rem; height: 3px; margin
 .nav-name { display: block; font-weight: 600; }
 .nav-meta { display: block; color: var(--muted); font-size: .8rem; }
 .nav-panel .nav-panel-index { display: none; margin: .6rem .5rem .2rem; font-weight: 700; color: var(--link); text-decoration: none; }
+/* recherche de l'en-tête : ouvre l'index des voies ; sur téléphone, la loupe seule */
+.nav-search { display: flex; align-items: center; border: 2px solid var(--border); border-radius: 99px; background: var(--surface); }
+.nav-search input { font: inherit; font-size: .9rem; width: 11rem; padding: .3rem 0 .3rem .8rem; border: 0; background: none; color: var(--fg); }
+.nav-search input:focus { outline: none; }
+.nav-search:focus-within { border-color: var(--ocre); }
+.nav-search-go { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; border-radius: 99px; background: none; color: var(--fg); cursor: pointer; }
+.nav-search-go:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
 @media (max-width: 40rem) {
   .site-header { flex-wrap: nowrap; }
   .brand { font-size: 1.25rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -86,6 +93,8 @@ main h2::after { content: ""; display: block; width: 2.6rem; height: 3px; margin
   .nav-link { display: none; } /* l'index des voies passe dans le menu */
   .nav-panel .nav-panel-index { display: block; }
   .nav-panel { position: fixed; left: var(--gutter); right: var(--gutter); top: 3.6rem; width: auto; }
+  .nav-search { border: 0; background: none; flex: none; }
+  .nav-search input { display: none; }
 }
 
 /* accueil */
@@ -386,6 +395,10 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .length { border: 0; margin: 0; padding: 0; display: flex; align-items: end; gap: .4rem; flex-wrap: wrap; }
 .length legend { flex: 1 1 100%; }
 .length input { width: 5rem; }
+.grade-range select { min-width: 5.5rem; }
+.checks { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; min-height: 2.75rem; }
+.filter-row .check { display: inline-flex; align-items: center; gap: .4rem; color: var(--fg); font-size: .9rem; cursor: pointer; }
+.filter-row .check input { width: 1.15rem; height: 1.15rem; accent-color: var(--ocre); margin: 0; }
 .chip { min-height: 2.5rem; }
 .button.reset { border: 0; font: inherit; font-weight: 700; cursor: pointer; min-height: 2.75rem; }
 .row a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }

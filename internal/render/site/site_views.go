@@ -20,6 +20,7 @@ type Page struct {
 	Labels          map[string]string
 	Sectors         []*SectorView
 	Bands           []BandView
+	GradeSteps      []GradeStep // index des voies : fourchette de cotation
 	Cover           *Image
 	CoverTitle      bool
 	Panorama        *Image
@@ -360,6 +361,8 @@ type RouteView struct {
 	// plusieurs sites, précédé du nom du site (recherche et tri par site).
 	SectorKey, SectorLabel string
 	Length                 int // longueur en mètres (0 : inconnue), filtre de l'index
+	// Text : texte brut cherché par l'index des voies (description, avertissement, longueurs).
+	Text string
 	// Pitches : tableau des longueurs d'une grande voie (au moins deux), vide sinon.
 	Pitches []PitchRowView
 	// PitchDetails : une longueur au moins dit autre chose que sa cotation (mètres,

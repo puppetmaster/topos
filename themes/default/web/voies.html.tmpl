@@ -45,6 +45,27 @@
           <label class="sr-only" for="len-max">{{.Labels.length}} {{.Labels.max}}</label>
           <input id="len-max" type="number" inputmode="numeric" min="0" max="999" step="1" placeholder="{{.Labels.max}}" data-len-max>
         </fieldset>
+        {{if .GradeSteps}}<fieldset class="length grade-range">
+          <legend>{{.Labels.grade_range}}</legend>
+          <label class="sr-only" for="grade-min">{{.Labels.grade_range}} {{.Labels.min}}</label>
+          <select id="grade-min" data-grade-min>
+            <option value="">{{.Labels.min}}</option>
+            {{range .GradeSteps}}<option value="{{.Rank}}">{{.Label}}</option>
+            {{end}}
+          </select>
+          <span aria-hidden="true">–</span>
+          <label class="sr-only" for="grade-max">{{.Labels.grade_range}} {{.Labels.max}}</label>
+          <select id="grade-max" data-grade-max>
+            <option value="">{{.Labels.max}}</option>
+            {{range .GradeSteps}}<option value="{{.Rank}}">{{.Label}}</option>
+            {{end}}
+          </select>
+        </fieldset>{{end}}
+        <div class="checks">
+          <label class="check" data-check="multi"><input type="checkbox" data-only-multi> {{.Labels.only_multi}}</label>
+          <label class="check" data-check="warn"><input type="checkbox" data-only-warn> {{.Labels.only_warn}}</label>
+          <label class="check" data-check="closed"><input type="checkbox" data-hide-closed> {{.Labels.hide_closed}}</label>
+        </div>
         <button type="button" class="button secondary reset" data-reset>{{.Labels.reset}}</button>
       </div>
     </div>
@@ -52,7 +73,7 @@
   <p class="count" aria-live="polite" data-count>{{len .Routes}} {{.Labels.routes}}</p>
   <ul class="route-index" data-list>
     {{range .Routes}}
-    <li class="row" data-name="{{.Name}}" data-num="{{.Num}}" data-sector="{{.SectorKey}}" data-grade="{{.Grade}}" data-rank="{{.Rank}}" data-opener="{{.Openers}}" data-band="{{.Band}}" data-length="{{.Length}}" data-site="{{.Sector.Site.Name}}">
+    <li class="row" data-name="{{.Name}}" data-num="{{.Num}}" data-sector="{{.SectorKey}}" data-grade="{{.Grade}}" data-rank="{{.Rank}}" data-opener="{{.Openers}}" data-band="{{.Band}}" data-length="{{.Length}}" data-text="{{.Text}}" data-status="{{.Status}}"{{if .Pitches}} data-multi{{end}}{{if .Warn}} data-warn{{end}} data-site="{{.Sector.Site.Name}}">
       <a href="{{$.Root}}{{.Sector.URL}}#{{.ID}}">
         <span class="row-name">{{.Name}}{{if .Warn}} {{template "warnsign" $.Labels.warning}}{{end}}</span>
         <span class="row-sector">{{.SectorLabel}} · {{.Num}}</span>
