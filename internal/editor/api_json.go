@@ -1,0 +1,290 @@
+// Échanges JSON de l'API de l'éditeur : formes des secteurs, photos, voies et tracés, réponses et erreurs.
+
+package editor
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/puppetmaster/topos/internal/belay"
+	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/store"
+	"github.com/puppetmaster/topos/internal/theme"
+)
+
+type lineJSON struct {
+	Photo string `json:"photo"`
+	// From : départ commun (voir model.From) ; les Points sont alors le tracé propre,
+	// dont le premier point est recollé sur le relais de la référence à l'enregistrement.
+	From   *model.From  `json:"from"`
+	Points [][2]float64 `json:"points"`
+	// Belays : relais intermédiaires ; type vide = défaut du thème. Top : type du
+	// relais final (vide = défaut du thème).
+	Belays []model.Belay `json:"belays"`
+	// Nodes : nœuds à poignées (voir model.Node) ; les points sans entrée sont
+	// auto. Absent ou null à l'enregistrement : nœuds existants conservés tels
+	// quels (voir model.SectorEdit) ; [] : tous retirés. La lecture renvoie toujours une liste.
+	Nodes []model.Node `json:"nodes"`
+	Top   string       `json:"top"`
+	Label *[2]float64  `json:"label"`
+	// GradePos : position imposée de la cotation (nil : placement automatique).
+	GradePos *[2]float64 `json:"grade_pos"`
+	// Nom de la voie écrit le long du tracé (voir model.Line).
+	Name     bool     `json:"name"`
+	NameAt   *float64 `json:"name_at"`
+	NameSide string   `json:"name_side"`
+	// NameSize : facteur de taille du nom (nil = 1), voir model.Line.
+	NameSize *float64 `json:"name_size"`
+}
+
+type routeJSON struct {
+	Orig        int      `json:"orig"`
+	Num         string   `json:"num"`
+	Name        string   `json:"name"`
+	Grade       string   `json:"grade"`
+	Description string   `json:"description"`
+	Openers     []string `json:"openers"`
+	Status      string   `json:"status"`
+	Length      int      `json:"length"`
+	// Warning : interdiction ou avertissement propre à la voie. À l'enregistrement,
+	// absent (ou null) = inchangé, "" = retiré ; la lecture le renvoie toujours.
+	// Warned (lecture seule) : la voie est concernée par un avertissement, le sien
+	// ou celui de son secteur ou de son site.
+	Warning *string `json:"warning"`
+	Warned  bool    `json:"warned"`
+	// Pitches : longueurs (grandes voies). À l'enregistrement, absent = inchangé,
+	// liste vide = longueurs retirées.
+	Pitches []pitchJSON `json:"pitches"`
+	Band    string      `json:"band"`
+	Color   string      `json:"color"`
+	Text    string      `json:"text"`
+	Line    *lineJSON   `json:"line"`
+	// Lines : tracés sur les autres photos (voir model.Route.Lines). La lecture renvoie
+	// toujours une liste ; à l'enregistrement, absent (ou null) = inchangés, [] = retirés.
+	Lines *[]lineJSON `json:"lines"`
+}
+
+// pitchJSON est une longueur d'une grande voie ; Band, Color et Text (lecture
+// seule) donnent la couleur de sa cotation.
+type pitchJSON struct {
+	Orig   int    `json:"orig"`
+	Grade  string `json:"grade"`
+	Length int    `json:"length"`
+	Bolts  int    `json:"bolts"`
+	Name   string `json:"name"`
+	// Description : Markdown en ligne, court.
+	Description string `json:"description"`
+	Band        string `json:"band,omitempty"`
+	Color       string `json:"color,omitempty"`
+	Text        string `json:"text,omitempty"`
+	// Rank (lecture seule) : rang de la cotation (-1 si inconnue), pour calculer le maximum.
+	Rank int `json:"rank"`
+}
+
+// illJSON est une illustration du secteur.
+type illJSON struct {
+	File    string `json:"file"`
+	Caption string `json:"caption"`
+	Credit  string `json:"credit"`
+	// Place : auto | page | none (effectif, anciennes valeurs converties) ; Width : largeur
+	// voulue en % de la largeur utile (effective, toujours présente).
+	Place string  `json:"place"`
+	Route string  `json:"route"`
+	Width float64 `json:"width"`
+	// Side : left | right (effectif).
+	Side string `json:"side"`
+	URL  string `json:"url"`
+	W    int    `json:"w"`
+	H    int    `json:"h"`
+}
+
+// refJSON est une image de référence (calque d'édition) d'une photo.
+type refJSON struct {
+	File      string     `json:"file"`
+	Label     string     `json:"label"`
+	URL       string     `json:"url"`
+	W         int        `json:"w"`
+	H         int        `json:"h"`
+	Opacity   float64    `json:"opacity"`
+	Transform [4]float64 `json:"transform"`
+}
+
+type photoJSON struct {
+	ID      string `json:"id"`
+	File    string `json:"file"`
+	Caption string `json:"caption"`
+	Credit  string `json:"credit"`
+	NoTitle bool   `json:"no_title"`
+	URL     string `json:"url"`
+	W       int    `json:"w"`
+	H       int    `json:"h"`
+	Overlay string `json:"overlay"` // full | badges | none
+	// PDFSide : côté de la photo à côté de sa liste dans le PDF (left | right ; vide = au choix).
+	PDFSide string `json:"pdf_side"`
+	// TextScale : facteurs de taille du texte de la photo (1 par défaut), à
+	// multiplier par ceux du thème (/api/topo : text).
+	TextScale  model.TextScale `json:"text_scale"`
+	References []refJSON       `json:"references"`
+	// Annotations : tracés libres, textes, pictogrammes et zones de la photo.
+	Annotations []model.Annotation `json:"annotations"`
+}
+
+type sectorJSON struct {
+	Site string `json:"site"` // slug du site (un topo hérité a un site implicite)
+	Slug string `json:"slug"`
+	File string `json:"file"` // nom du fichier YAML (non renommé avec le secteur)
+	// Path : fichier du secteur relatif à l'espace de travail (historique : /api/history/…?path=).
+	Path        string `json:"path"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Approach    string `json:"approach"`
+	Orientation string `json:"orientation"`
+	PDFLayout   string `json:"pdf_layout"`
+	// PDFPhotos : mise en page des photos (model.SectorPhotoLayouts ; vide = auto).
+	PDFPhotos string `json:"pdf_photos"`
+	// PageBreaks : voies avant lesquelles la liste change de page (toujours présent).
+	PageBreaks []string `json:"page_breaks"`
+	// Warning : avertissement du secteur ; SiteWarning (lecture seule) : celui de
+	// son site, pour que l'éditeur marque les voies concernées.
+	Warning       string      `json:"warning"`
+	SiteWarning   string      `json:"site_warning"`
+	MTime         int64       `json:"mtime,string"`
+	Photos        []photoJSON `json:"photos"`
+	Illustrations []illJSON   `json:"illustrations"`
+	Routes        []routeJSON `json:"routes"`
+	Issues        []string    `json:"issues"`
+	// BelayDefault : type des relais sans type propre (belay.default du thème).
+	BelayDefault string `json:"belay_default"`
+	// PitchPieces : une grande voie se dessine en morceaux colorés par cotation
+	// (faux si le thème masque les étiquettes de longueurs : voie simple).
+	PitchPieces bool `json:"pitch_pieces"`
+	// PitchHalo : halo des grandes voies du thème (absent : aucun).
+	PitchHalo *theme.Halo `json:"pitch_halo,omitempty"`
+	// BelayTypes : types de relais proposés (ordre canonique, libellés français).
+	BelayTypes []belayChoice `json:"belay_types"`
+	// PDFPage : format du PDF (papier, orientation) ; l'éditeur dessine les tracés
+	// aux tailles du gabarit pour ce format (même rendu que le PDF).
+	PDFPage pdfPageJSON `json:"pdf_page"`
+	// TitleFont : police des titres du thème (cotations, noms, numéros sur la photo).
+	TitleFont *fontFamilyJSON `json:"title_font,omitempty"`
+}
+
+type pdfPageJSON struct {
+	Paper       string `json:"paper"`       // a4 (défaut) | a5
+	Orientation string `json:"orientation"` // portrait (défaut) | landscape
+}
+
+type gradeJSON struct {
+	Band  string `json:"band"`
+	Color string `json:"color"`
+	Text  string `json:"text"`
+	Valid bool   `json:"valid"` // cotation lisible dans le système du topo
+	// Rank : rang comparable (-1 si inconnue), pour comparer des cotations.
+	Rank int `json:"rank"`
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func apiError(w http.ResponseWriter, code int, format string, a ...any) {
+	writeJSON(w, code, map[string]string{"error": scrubPaths(fmt.Sprintf(format, a...))})
+}
+
+// apiWriteError traduit l'erreur d'une écriture du modèle : conflit 409,
+// donnée refusée par la validation 400, le reste 500.
+func apiWriteError(w http.ResponseWriter, err error, conflictMsg string) {
+	var invalid *model.InvalidError
+	switch {
+	case errors.Is(err, model.ErrConflict):
+		apiError(w, 409, "%v : %s", err, conflictMsg)
+	case errors.Is(err, store.ErrQuota):
+		apiError(w, http.StatusInsufficientStorage, "%v", store.ErrQuota)
+	case errors.As(err, &invalid):
+		apiError(w, 400, "%v", err)
+	default:
+		apiError(w, 500, "%v", err)
+	}
+}
+
+func gradeInfo(t *model.Topo, th *theme.Theme, g string) gradeJSON {
+	parsed, ok := t.System.Parse(g)
+	return gradeJSON{Band: parsed.Band, Color: th.BandColor(parsed.Band), Text: th.BandText(parsed.Band), Valid: ok, Rank: parsed.Rank}
+}
+
+// maxExtraLines : plafond des tracés d'une voie sur les autres photos.
+const maxExtraLines = 32
+
+// lineToJSON : un tracé pour la réponse JSON.
+func lineToJSON(l *model.Line) *lineJSON {
+	return &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, GradePos: l.GradePos,
+		Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
+}
+
+// lineFromJSON vérifie un tracé reçu de la voie num et le convertit (points ramenés dans [0,1]).
+func lineFromJSON(num string, lj *lineJSON, photoIDs map[string]bool) (*model.Line, error) {
+	if lj.Photo != "" && !photoIDs[lj.Photo] {
+		return nil, badReqf("voie %q : photo %q inconnue ou retirée (retirez d'abord son tracé)", num, lj.Photo)
+	}
+	l := &model.Line{Photo: lj.Photo}
+	if f := lj.From; f != nil {
+		if f.Route == "" || len(f.Route) > 64 || f.Belay < 1 || f.Belay > model.MaxPitches {
+			return nil, badReqf("voie %q : départ commun invalide (voie de référence et relais ≥ 1 attendus)", num)
+		}
+		if f.Route == num {
+			return nil, badReqf("voie %q : une voie ne peut pas partir de son propre relais", num)
+		}
+		l.From = &model.From{Route: f.Route, Belay: f.Belay}
+	}
+	for _, p := range lj.Points {
+		l.Points = append(l.Points, [2]float64{clamp(p[0]), clamp(p[1])})
+	}
+	if len(lj.Belays) > len(lj.Points) {
+		return nil, badReqf("voie %q : trop de relais", num)
+	}
+	for _, b := range lj.Belays {
+		if b.At < 0 || b.At >= len(lj.Points) {
+			return nil, badReqf("voie %q : relais %d hors des points", num, b.At)
+		}
+		if b.Type != "" && !belay.Valid(b.Type) {
+			return nil, badReqf("voie %q : type de relais %q inconnu", num, b.Type)
+		}
+	}
+	if lj.Top != "" && !belay.Valid(lj.Top) {
+		return nil, badReqf("voie %q : type de relais final %q inconnu", num, lj.Top)
+	}
+	l.Belays, l.Top = lj.Belays, lj.Top
+	if lj.Nodes != nil {
+		if len(lj.Nodes) > len(lj.Points) {
+			return nil, badReqf("voie %q : trop de nœuds", num)
+		}
+		for _, is := range model.CheckNodes(lj.Nodes, len(lj.Points), 0) {
+			if !is.Warning {
+				return nil, badReqf("voie %q : %s", num, is.Msg)
+			}
+		}
+		l.Nodes = lj.Nodes
+	}
+	if lj.Label != nil {
+		l.Label = &[2]float64{clamp(lj.Label[0]), clamp(lj.Label[1])}
+	}
+	if lj.GradePos != nil {
+		l.GradePos = &[2]float64{clamp(lj.GradePos[0]), clamp(lj.GradePos[1])}
+	}
+	if !model.ValidNameSide(lj.NameSide) {
+		return nil, badReqf("voie %q : name_side %q inconnu (left|right|on)", num, lj.NameSide)
+	}
+	if at := lj.NameAt; at != nil && !(*at > 0 && *at < 1) {
+		return nil, badReqf("voie %q : name_at doit être dans ]0,1[", num)
+	}
+	if sz := lj.NameSize; sz != nil && !model.ValidTextScale(*sz) {
+		return nil, badReqf("voie %q : name_size doit être dans [%v, %v]", num, model.MinTextScale, model.MaxTextScale)
+	}
+	l.NameOnLine, l.NameAt, l.NameSide, l.NameSize = lj.Name, lj.NameAt, lj.NameSide, lj.NameSize
+	return l, nil
+}
