@@ -12,6 +12,8 @@ type PullResult struct {
 	Behind int  // versions du dépôt distant pas encore ici (après la récupération : 0 si fusionnées)
 	Merged int  // versions fusionnées
 	Busy   bool // des modifications non versionnées : rien n'a été fusionné, à refaire plus tard
+	// Authors : auteurs des versions faites ailleurs (Behind ou Merged), sans doublon, du plus récent au plus ancien
+	Authors []string
 }
 
 // Pull récupère les versions faites ailleurs et les fusionne, sans rien envoyer. Rien
@@ -56,6 +58,15 @@ func (r *Repo) Pull(ctx context.Context, o SyncOptions) (PullResult, error) {
 	}
 	if _, err := r.run(ctx, nil, "merge-base", "HEAD", remoteRef); err != nil {
 		return res, ErrUnrelated
+	}
+	if out, err := r.run(ctx, nil, "log", "--format=%an", "HEAD.."+remoteRef); err == nil {
+		seen := map[string]bool{}
+		for _, a := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if a = strings.TrimSpace(a); a != "" && !seen[a] {
+				seen[a] = true
+				res.Authors = append(res.Authors, a)
+			}
+		}
 	}
 	unlock := o.Lock()
 	defer unlock()

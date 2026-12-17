@@ -285,6 +285,7 @@ async function publishDialog() {
       const n = info.pending;
       kids.push(h('p', { class: n ? '' : 'pubok' }, n > 0 ? (n + (n > 1 ? ' modifications ne sont pas encore publiées.' : ' modification n\'est pas encore publiée.')) : n < 0 ? 'Les données n\'ont pas encore été sauvegardées.' : '✓ Tout est publié et sauvegardé.'));
     }
+    if (!first) kids.push(pullLine(info.data && info.data.pull));
     if (errs.length) {
       kids.push(h('div', { class: 'puberrs' }, h('p', null, h('strong', null, 'À corriger avant de publier :')), h('ul', null, errs.map(e => h('li', null, e)))));
     }
@@ -450,23 +451,34 @@ async function pubBadgeRefresh() {
       btn.classList.add('haspending');
       btn.dataset.pending = '!';
       btn.title = 'Des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : publier pour choisir quoi garder';
+    } else if (pull && pull.behind > 0 && !running) {
+      // versions faites ailleurs qui attendent que vos modifications soient enregistrées : Publier les prend tout de suite
+      btn.classList.add('haspending');
+      btn.dataset.pending = '↓' + (n > 0 ? ' ' + btn.dataset.pending : '');
+      btn.title = pullWaiting(pull) + ' Publier ' + (pull.behind > 1 ? 'les' : 'la') + ' récupère tout de suite' + (n > 0 ? ' et envoie vos ' + n + ' modification' + (n > 1 ? 's' : '') : '') + '.';
     }
     if (pull) pullNotice(pull);
   }
   pubBadgeTimer = setTimeout(pubBadgeRefresh, document.hidden ? 300000 : 60000);
 }
 
-// Récupération automatique des versions faites ailleurs (internal/editor/autopull.go) : un message à chaque nouvelle
-// fusion, et une fois par conflit. Mémorisé pour l'onglet : changer de page ne répète rien, et la première page ouverte
-// ne signale pas une fusion plus ancienne qu'elle.
+// Récupération automatique des versions faites ailleurs (internal/editor/autopull.go) : un message par fusion, avec
+// qui l'a faite, même si elle a eu lieu avant l'ouverture de la page (au démarrage, la première récupération a lieu
+// au bout de 5 s) ; une fois par conflit. La fusion déjà annoncée est mémorisée pour l'appareil (localStorage) : changer
+// de page ou ouvrir un autre onglet ne répète rien. Le serveur prévient les pages (« github:data », liveEvents).
+const pullWho = by => (by && by.length ? (by.length > 2 ? by.slice(0, 2).join(', ') + ' et ' + (by.length - 2) + ' autre' + (by.length > 3 ? 's' : '') : by.join(' et ')) : '');
+function pullWaiting(pull) {
+  const who = pullWho(pull.by);
+  return pull.behind + (pull.behind > 1 ? ' versions faites ailleurs' : ' version faite ailleurs') + (who ? ' (' + who + ')' : '') + ' en attente : ' + (pull.behind > 1 ? 'elles arrivent' : 'elle arrive') + ' dès que vos modifications sont enregistrées.';
+}
 function pullNotice(pull) {
-  let seen = null;
-  try { seen = sessionStorage.getItem('croquis-pull-merged'); } catch (e) { /* stockage indisponible */ }
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* stockage indisponible */ } return null; };
   const merged = pull.merged_at || '';
-  if (seen === null) seen = merged;
-  else if (merged && merged !== seen) {
-    toast('Modifications faites ailleurs récupérées' + (pull.merged > 1 ? ' (' + pull.merged + ' versions)' : ''));
-    seen = merged;
+  if (merged && store('croquis-pull-seen') !== merged) {
+    store('croquis-pull-seen', merged);
+    const n = pull.last_merged || 0, who = pullWho(pull.merged_by);
+    toast('Topo mis à jour : ' + (n > 1 ? n + ' versions faites ailleurs' : 'une version faite ailleurs') + (who ? ' par ' + who : '') + ' récupérée' + (n > 1 ? 's' : '') + '.', '',
+      typeof histDialog === 'function' ? { label: 'Historique', onclick: () => histDialog() } : undefined);
   }
   let conflict = '';
   try { conflict = sessionStorage.getItem('croquis-pull-conflict') || ''; } catch (e) { /* idem */ }
@@ -474,10 +486,17 @@ function pullNotice(pull) {
     toast('Des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : rien n\'a été fusionné.', 'err',
       { label: 'Publier', onclick: () => publishDialog() });
   }
-  try {
-    sessionStorage.setItem('croquis-pull-merged', seen);
-    sessionStorage.setItem('croquis-pull-conflict', pull.conflict ? '1' : '');
-  } catch (e) { /* idem */ }
+  try { sessionStorage.setItem('croquis-pull-conflict', pull.conflict ? '1' : ''); } catch (e) { /* idem */ }
+}
+// Publier : où en est la récupération automatique (une ligne)
+function pullLine(pull) {
+  if (!pull || !pull.at) return null;
+  const hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (pull.error) return h('p', { class: 'note' }, 'Récupération des modifications faites ailleurs impossible (' + hm(pull.at) + ') : ' + pull.error);
+  if (pull.conflict) return null; // dit plus haut
+  if (pull.behind > 0) return h('p', { class: 'note' }, pullWaiting(pull));
+  const last = pull.merged_at ? ' Dernière mise à jour reçue à ' + hm(pull.merged_at) + (pullWho(pull.merged_by) ? ', de ' + pullWho(pull.merged_by) : '') + '.' : '';
+  return h('p', { class: 'note' }, '✓ À jour avec la sauvegarde en ligne (vérifié à ' + hm(pull.at) + ').' + last);
 }
 
 // Service hébergé (croquis-host) : le site est construit par la file de tâches du service puis servi à son adresse
