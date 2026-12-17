@@ -9,22 +9,29 @@ import (
 // Annot : une annotation libre (coordonnées normalisées ; segments = c1x c1y
 // c2x c2y x y comme ceux des voies). Textes bruts (jamais évalués par Typst).
 type Annot struct {
-	Kind  string       `json:"kind"`
-	Style string       `json:"style,omitempty"`
-	Start *[2]float64  `json:"start,omitempty"`
-	Segs  [][6]float64 `json:"segs,omitempty"`
-	Poly  [][2]float64 `json:"poly,omitempty"`
-	Arrow [][2]float64 `json:"arrow,omitempty"`
-	At    [2]float64   `json:"at"`
-	Size  float64      `json:"size"`
-	Text  string       `json:"text,omitempty"`
-	Picto string       `json:"picto,omitempty"`
+	Kind   string       `json:"kind"`
+	Style  string       `json:"style,omitempty"`
+	Start  *[2]float64  `json:"start,omitempty"`
+	Segs   [][6]float64 `json:"segs,omitempty"`
+	Poly   [][2]float64 `json:"poly,omitempty"`
+	Arrow  [][2]float64 `json:"arrow,omitempty"`
+	Arrow0 [][2]float64 `json:"arrow0,omitempty"`
+	At     [2]float64   `json:"at"`
+	Size   float64      `json:"size"`
+	Text   string       `json:"text,omitempty"`
+	Picto  string       `json:"picto,omitempty"`
+	Belay  string       `json:"belay,omitempty"`
+	Color  string       `json:"color,omitempty"`
+	Fill   string       `json:"fill,omitempty"`
 }
 
 // AnnotLegendItem : entrée de la légende des annotations (picto | zone).
 type AnnotLegendItem struct {
 	Kind   string `json:"kind"`
 	Picto  string `json:"picto,omitempty"`
+	Belay  string `json:"belay,omitempty"`
+	Color  string `json:"color,omitempty"`
+	Fill   string `json:"fill,omitempty"`
 	Label  string `json:"label"`
 	Detail string `json:"detail,omitempty"`
 }
@@ -34,7 +41,7 @@ func annots(list []model.Annotation, aspect float64, lang string) ([]Annot, []An
 	gs := render.AnnotLayout(list, aspect)
 	out := []Annot{}
 	for _, g := range gs {
-		a := Annot{Kind: g.Kind, Style: g.Style, At: g.At, Size: g.Size, Text: g.Text, Picto: g.Picto, Poly: g.Poly}
+		a := Annot{Kind: g.Kind, Style: g.Style, At: g.At, Size: g.Size, Text: g.Text, Picto: g.Picto, Belay: g.Belay, Color: g.Color, Fill: g.Fill, Poly: g.Poly}
 		if len(g.Segs) > 0 {
 			a.Start = &[2]float64{g.Segs[0].P0.X, g.Segs[0].P0.Y}
 			for _, s := range g.Segs {
@@ -44,11 +51,14 @@ func annots(list []model.Annotation, aspect float64, lang string) ([]Annot, []An
 		if g.Arrow != nil {
 			a.Arrow = g.Arrow[:]
 		}
+		if g.Arrow0 != nil {
+			a.Arrow0 = g.Arrow0[:]
+		}
 		out = append(out, a)
 	}
 	lg := []AnnotLegendItem{}
 	for _, it := range render.AnnotLegend(gs, lang) {
-		lg = append(lg, AnnotLegendItem{Kind: it.Kind, Picto: it.Picto, Label: it.Label, Detail: it.Detail})
+		lg = append(lg, AnnotLegendItem{Kind: it.Kind, Picto: it.Picto, Belay: it.Belay, Color: it.Color, Fill: it.Fill, Label: it.Label, Detail: it.Detail})
 	}
 	return out, lg
 }

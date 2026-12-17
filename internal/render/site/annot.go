@@ -3,8 +3,10 @@ package site
 import (
 	"fmt"
 	"html/template"
+	"slices"
 	"strings"
 
+	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/picto"
 	"github.com/puppetmaster/topos/internal/render"
@@ -14,8 +16,11 @@ import (
 // l'image, textes et pictogrammes en éléments posés en pourcentage).
 type AnnotView struct {
 	Kind, Style, Picto string
+	Belay              string // type de relais (belay)
 	Path               string // d du tracé ou du contour de la zone (viewBox)
-	Arrow              string // d de la pointe d'une flèche
+	Arrow, Arrow0      string // d des pointes d'une flèche (bout, départ)
+	Color              string // couleur effective (#rrggbb) : tracé, zone, texte
+	ZoneFill           string // remplissage d'une zone (motif hachuré, teinte ou none)
 	X, Y               float64
 	Size               float64
 	Text               string
@@ -28,6 +33,30 @@ type AnnotSet struct {
 	Items    []*AnnotView
 	Legend   []render.AnnotLegendItem
 	Pictos   []string
+	Belays   []string
+	Hatches  []string // couleurs (sans #) des zones hachurées : motifs annot-hatch-<couleur>
+}
+
+// HatchURL : motif hachuré d'une couleur (#rrggbb).
+func HatchURL(color string) string { return "url(#annot-hatch-" + strings.TrimPrefix(color, "#") + ")" }
+
+// zoneFill : remplissage SVG d'une zone.
+func zoneFill(color, fill string) string {
+	switch fill {
+	case model.FillTint:
+		return color
+	case model.FillOutline:
+		return "none"
+	}
+	return HatchURL(color)
+}
+
+// FillOpacity : opacité du remplissage d'une zone (teinte : transparente).
+func (a *AnnotView) FillOpacity() string {
+	if a.ZoneFill != "" && !strings.HasPrefix(a.ZoneFill, "url(") {
+		return ".28"
+	}
+	return "1"
 }
 
 // Shapes : tracés et zones (dans le SVG).
@@ -45,7 +74,7 @@ func (s *AnnotSet) Shapes() []*AnnotView {
 func (s *AnnotSet) Marks() []*AnnotView {
 	var out []*AnnotView
 	for _, a := range s.Items {
-		if a.Kind == model.AnnotText || a.Kind == model.AnnotPicto {
+		if a.Kind == model.AnnotText || a.Kind == model.AnnotPicto || a.Kind == model.AnnotBelay {
 			out = append(out, a)
 		}
 	}
@@ -61,8 +90,9 @@ func annotSet(list []model.Annotation, aspect float64, lang string) *AnnotSet {
 	s := &AnnotSet{VBW: 1000, VBH: int(1000/aspect + 0.5)}
 	w, h := float64(s.VBW), float64(s.VBH)
 	f := func(x, y float64) string { return fmt.Sprintf("%.1f %.1f", x*w, y*h) }
+	hatch := map[string]bool{}
 	for _, g := range gs {
-		v := &AnnotView{Kind: g.Kind, Style: g.Style, Picto: g.Picto, X: g.At[0] * 100, Y: g.At[1] * 100, Size: g.Size, Text: g.Text}
+		v := &AnnotView{Kind: g.Kind, Style: g.Style, Picto: g.Picto, Belay: g.Belay, Color: g.Color, X: g.At[0] * 100, Y: g.At[1] * 100, Size: g.Size, Text: g.Text}
 		switch g.Kind {
 		case model.AnnotPath:
 			var b strings.Builder
@@ -73,10 +103,13 @@ func annotSet(list []model.Annotation, aspect float64, lang string) *AnnotSet {
 				b.WriteString(" C" + f(sg.C1.X, sg.C1.Y) + " " + f(sg.C2.X, sg.C2.Y) + " " + f(sg.P1.X, sg.P1.Y))
 			}
 			v.Path = b.String()
-			if g.Arrow != nil {
-				a := g.Arrow
-				v.Arrow = "M" + f(a[0][0], a[0][1]) + " L" + f(a[1][0], a[1][1]) + " L" + f(a[2][0], a[2][1]) + " Z"
+			tri := func(a *[3][2]float64) string {
+				if a == nil {
+					return ""
+				}
+				return "M" + f(a[0][0], a[0][1]) + " L" + f(a[1][0], a[1][1]) + " L" + f(a[2][0], a[2][1]) + " Z"
 			}
+			v.Arrow, v.Arrow0 = tri(g.Arrow), tri(g.Arrow0)
 		case model.AnnotZone:
 			var b strings.Builder
 			for i, p := range g.Poly {
@@ -87,6 +120,15 @@ func annotSet(list []model.Annotation, aspect float64, lang string) *AnnotSet {
 				}
 			}
 			v.Path = b.String() + " Z"
+			v.ZoneFill = zoneFill(g.Color, g.Fill)
+			if g.Fill == model.FillHatch {
+				hatch[strings.TrimPrefix(g.Color, "#")] = true
+			}
+		case model.AnnotBelay:
+			v.Label = belay.Label(g.Belay, lang)
+			if g.Text != "" {
+				v.Label += " — " + g.Text
+			}
 		case model.AnnotPicto:
 			v.Label = picto.Label(g.Picto, lang)
 			if g.Text != "" {
@@ -96,42 +138,83 @@ func annotSet(list []model.Annotation, aspect float64, lang string) *AnnotSet {
 		s.Items = append(s.Items, v)
 	}
 	s.Legend = render.AnnotLegend(gs, lang)
+	for _, it := range s.Legend {
+		if it.Kind == model.AnnotZone && it.Fill == model.FillHatch {
+			hatch[strings.TrimPrefix(it.Color, "#")] = true
+		}
+	}
+	for c := range hatch {
+		s.Hatches = append(s.Hatches, c)
+	}
+	slices.Sort(s.Hatches)
 	s.Pictos = render.AnnotPictos(gs)
+	s.Belays = render.AnnotBelays(gs)
 	return s
 }
 
-// annotHatch : motif hachuré des zones (url(#annot-hatch)).
-const annotHatch = `<defs><pattern id="annot-hatch" patternUnits="userSpaceOnUse" width="14" height="14" patternTransform="rotate(45)">` +
-	`<rect width="5" height="14" fill="#d40000" fill-opacity="0.55"/></pattern></defs>`
+// LegendFill : remplissage du symbole de légende d'une zone.
+func LegendFill(it render.AnnotLegendItem) string { return zoneFill(it.Color, it.Fill) }
 
-// annotSprite : symboles des pictogrammes utilisés et motif des zones (SVG
-// constant d'internal/picto), à poser une fois dans la page.
+// annotHatch : motif hachuré des zones d'une couleur c (6 chiffres hexadécimaux,
+// contrôlés par le modèle) : url(#annot-hatch-<c>).
+func annotHatch(c string) string {
+	return `<pattern id="annot-hatch-` + c + `" patternUnits="userSpaceOnUse" width="14" height="14" patternTransform="rotate(45)">` +
+		`<rect width="5" height="14" fill="#` + c + `" fill-opacity="0.55"/></pattern>`
+}
+
+// annotSprite : symboles des pictogrammes et relais utilisés et motifs des
+// zones (SVG constant d'internal/picto et d'internal/belay ; couleurs validées
+// #rrggbb), à poser une fois dans la page. Les relais y prennent l'identifiant
+// anbel-<type>, pour ne pas doubler ceux des voies (bel-<type>).
 func annotSprite(sets ...*AnnotSet) template.HTML {
-	used := map[string]bool{}
-	any := false
+	used, bused, hatch := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, s := range sets {
 		if s == nil {
 			continue
 		}
-		any = true
 		for _, id := range s.Pictos {
 			used[id] = true
 		}
+		for _, id := range s.Belays {
+			bused[id] = true
+		}
+		for _, c := range s.Hatches {
+			if model.ColorOK("#" + c) {
+				hatch[c] = true
+			}
+		}
 	}
-	if !any {
-		return ""
+	var b strings.Builder
+	if len(hatch) > 0 {
+		cs := make([]string, 0, len(hatch))
+		for c := range hatch {
+			cs = append(cs, c)
+		}
+		slices.Sort(cs)
+		b.WriteString("<defs>")
+		for _, c := range cs {
+			b.WriteString(annotHatch(c))
+		}
+		b.WriteString("</defs>")
 	}
-	var ids []string
+	var ids, bids []string
 	for _, id := range picto.IDs() {
 		if used[id] {
 			ids = append(ids, id)
 		}
 	}
-	out := template.HTML(annotHatch) // SVG constant
-	if len(ids) > 0 {
-		out += template.HTML(picto.Symbols(ids...)) // SVG constant de internal/picto
+	for _, id := range belay.IDs() {
+		if bused[id] {
+			bids = append(bids, id)
+		}
 	}
-	return out
+	if len(ids) > 0 {
+		b.WriteString(picto.Symbols(ids...))
+	}
+	if len(bids) > 0 {
+		b.WriteString(strings.ReplaceAll(belay.Symbols(bids...), `id="bel-`, `id="anbel-`))
+	}
+	return template.HTML(b.String()) // SVG constant (internal/picto, internal/belay) et couleurs validées
 }
 
 // imgAspect : rapport largeur / hauteur d'une image (1 si inconnu).

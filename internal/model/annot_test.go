@@ -125,3 +125,57 @@ func TestSaveSitePanoramaAnnotations(t *testing.T) {
 		t.Errorf("clé non retirée :\n%s", got)
 	}
 }
+
+func TestAnnotationBelayColorFill(t *testing.T) {
+	at := [2]float64{0.4, 0.2}
+	ok := []Annotation{
+		{Kind: AnnotBelay, At: &at, Belay: "rappel", Text: "2 × 30 m"},
+		{Kind: AnnotPath, Style: StyleBoth, Color: "#2E7D32", Points: [][2]float64{{0.1, 0.1}, {0.2, 0.2}}},
+		{Kind: AnnotPath, Style: StyleAbsei, Size: 2, Points: [][2]float64{{0.1, 0.1}, {0.2, 0.2}}},
+		{Kind: AnnotZone, Fill: FillTint, Color: "#1565c0", Points: [][2]float64{{0.1, 0.1}, {0.2, 0.1}, {0.2, 0.2}}},
+		{Kind: AnnotText, At: &at, Text: "Relais de rappel", Color: "#ffffff"},
+	}
+	for i, a := range ok {
+		if err := a.Validate(); err != nil {
+			t.Errorf("%d : %v", i, err)
+		}
+	}
+	bad := []Annotation{
+		{Kind: AnnotBelay, At: &at, Belay: "piton"},
+		{Kind: AnnotBelay, Belay: "relais"},
+		{Kind: AnnotPath, Color: "red", Points: [][2]float64{{0.1, 0.1}, {0.2, 0.2}}},
+		{Kind: AnnotZone, Fill: "pois", Points: [][2]float64{{0.1, 0.1}, {0.2, 0.1}, {0.2, 0.2}}},
+		{Kind: AnnotPath, Fill: FillTint, Points: [][2]float64{{0.1, 0.1}, {0.2, 0.2}}},
+	}
+	for i, a := range bad {
+		if a.Validate() == nil {
+			t.Errorf("%d : %+v accepté", i, a)
+		}
+	}
+	if c := ok[1].EffColor(); c != "#2e7d32" {
+		t.Errorf("couleur : %q", c)
+	}
+	if c := ok[2].EffColor(); c != "#1565c0" {
+		t.Errorf("couleur du rappel : %q", c)
+	}
+	if (Annotation{Kind: AnnotZone}).EffFill() != FillHatch {
+		t.Error("remplissage par défaut")
+	}
+	p := writeSample(t)
+	e := edit(t, p)
+	hatch := append(ok, Annotation{Kind: AnnotZone, Fill: FillHatch, Points: [][2]float64{{0.1, 0.1}, {0.2, 0.1}, {0.2, 0.2}}})
+	e.Photos = []PhotoEdit{{ID: "main", Annotations: &hatch}}
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	out := string(b)
+	for _, want := range []string{"kind: belay", "belay: rappel", "style: double", "color: '#2e7d32'", "fill: teinte", "style: rappel"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("YAML sans %q :\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "fill: hachures") {
+		t.Errorf("remplissage par défaut écrit :\n%s", out)
+	}
+}

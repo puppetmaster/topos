@@ -16,6 +16,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   déplacent ensemble ; `Ctrl+D` duplique, `Ctrl+C` / `Ctrl+V` copient d'une photo à l'autre, Avancer / Reculer changent
   l'ordre, les flèches décalent d'un pixel. Un bouton masque les voies, et l'aimant accroche les points aux nœuds des
   voies et aux sommets des autres annotations. Jusqu'à 500 annotations par image (200 avant).
+- **Nouvelles marques** : relais posés hors des voies (relais de rappel, arbre, sortie au sommet…, avec les symboles
+  des voies et une précision dans la légende) ; chemins en double flèche et en descente en rappel ; couleur et
+  épaisseur des chemins, couleur des textes ; zones teintées ou en contour seul, de la couleur voulue (seule la zone
+  rouge hachurée reste une zone interdite, signalée dans les avertissements) ; cinq pictogrammes de plus : accès,
+  descente, rocher instable, abri, point de vue.
 
 ## [0.14.0] - 2026-12-17
 

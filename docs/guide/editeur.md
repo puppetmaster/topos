@@ -206,9 +206,9 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
   trait insère un point sans déformer la courbe, et cliquer au-delà d'un bout **prolonge** le sommet ou le pied.
 - **Relais** (`R`) : cliquer un point en fait un relais (ou plus), cliquer sur le trait ajoute un point relais. Le type
   de relais se choisit dans la barre.
-- **Annoter** (`D`) : sentiers, textes, pictogrammes et zones d'interdiction dessinés sur la photo. La barre choisit
-  le type (Chemin, Texte, Picto, Zone) et ce que le prochain clic pose ; l'onglet **Annotations** de la colonne s'ouvre
-  avec l'outil (voir plus bas).
+- **Annoter** (`D`) : sentiers, flèches, descentes en rappel, textes, pictogrammes, relais hors des voies et zones
+  dessinés sur la photo. La barre choisit le type (Chemin, Texte, Picto, Relais, Zone) et ce que le prochain clic pose ;
+  l'onglet **Annotations** de la colonne s'ouvre avec l'outil (voir plus bas).
 
 **Retirer un point** : clic droit ou `Suppr` ; au doigt, le sélectionner puis « Retirer ». Une voie garde au moins
 deux points ; effacer tout le tracé est dans le menu **Tracé** de la barre.
@@ -216,7 +216,20 @@ deux points ; effacer tout le tracé est dans le menu **Tracé** de la barre.
 ### L'onglet Annotations
 
 Il liste les annotations de la photo, la plus haute (dessinée au-dessus des autres) en tête, et règle celle qui est
-choisie (texte, style, pictogramme, taille, motif et période d'une zone).
+choisie :
+
+- **Chemin** : style (sentier en pointillés, flèche, double flèche, descente en rappel, limite en tirets), couleur,
+  épaisseur.
+- **Relais** : un relais posé hors des voies (relais de rappel, arbre, sortie au sommet…), avec les symboles des
+  voies, et une précision pour la légende (« 2 × 30 m »).
+- **Picto** : danger, chute de pierres, rocher instable, faune, escalade interdite, accès, descente, abri, point de
+  vue, point d'eau, parking, information.
+- **Zone** : motif, période, remplissage (hachures, teinte ou contour seul) et couleur. Une zone rouge hachurée est une
+  **zone interdite** : son motif et sa période rejoignent les avertissements du secteur. Les autres zones (pied de voie
+  glissant, éboulis…) n'apparaissent que dans la légende.
+- **Texte** : texte, taille, couleur.
+
+Le nuancier propose neuf couleurs, une couleur libre et **Défaut** (celle du style).
 
 - **Choisir plusieurs annotations** : `Maj`+clic sur la photo ou dans la liste, `Maj`+glisser sur le fond pour un cadre,
   `Ctrl+A` pour toutes. Glisser l'une d'elles déplace le groupe ; les flèches du clavier le décalent d'un pixel

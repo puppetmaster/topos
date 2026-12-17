@@ -758,7 +758,19 @@ annotations:
   - {kind: picto, picto: interdit, at: [0.9, 0.3], text: arrêté préfectoral}
   - {kind: zone, points: [[0.78, 0.15], [0.95, 0.12], [0.96, 0.55]], text: Nidification du faucon, period: 15 fév. – 30 juin}
   - {kind: path, points: [[0.1, 0.9], [0.4, 0.85]], locked: true}   # verrouillée dans l'éditeur, sans effet au rendu
+  - {kind: path, style: rappel, points: [[0.9, 0.1], [0.92, 0.8]], color: '#1565c0', size: 1.5}
+  - {kind: belay, belay: rappel, at: [0.9, 0.08], text: 2 × 30 m}      # symboles d'internal/belay
+  - {kind: zone, fill: teinte, color: '#ef6c00', points: [[0.3, 0.3], [0.5, 0.3], [0.5, 0.5]], text: Éboulis}
 ```
+
+- Styles de tracé : `sentier` (défaut), `fleche`, `double` (pointe à chaque bout), `rappel` (trait mixte, pointe au
+  bout), `limite`. `size` règle l'épaisseur d'un tracé, la taille d'un texte, d'un pictogramme ou d'un relais.
+- `color` (`#rrggbb`, tracé, zone, texte ; vide = couleur du style, `annotDefaultColor`). `fill` (zone) : `hachures`
+  (défaut, non écrit), `teinte`, `contour`. Seule une zone rouge hachurée (la zone par défaut) est une zone interdite
+  (`AnnotLegendItem.NoClimb`) : libellé « Zone interdite » et avertissement du secteur ; les autres sont des « Zone ».
+- Site : couleur et épaisseur passées en variables CSS (`--c`, `--s`) ; un motif hachuré par couleur
+  (`annot-hatch-<rrggbb>`) ; relais par `<use href="#anbel-…">` (sprite propre aux annotations, pour ne pas doubler
+  les `bel-…` des voies). PDF : `relay-symbol` du gabarit, `annot-fill` pour le remplissage.
 
 Au plus 500 annotations par image (`MaxAnnotations`).
 

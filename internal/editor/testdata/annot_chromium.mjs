@@ -161,10 +161,24 @@ try {
   await at(node[0] + 0.004, node[1] + 0.004);
   const last = await P.ev(`${AL}.at(-1).at`);
   ok('aimant : picto posé sur le nœud de la voie 3', Math.abs(last[0] - node[0]) < 1e-3 && Math.abs(last[1] - node[1]) < 1e-3, JSON.stringify([node, last]));
+  // relais posé hors des voies ; couleur d'un chemin au nuancier ; zone teintée
+  await desel();
+  await P.click('.annotbar .seg button:nth-child(4)'); await sleep(150);
+  await P.ev(`(()=>{const s=document.querySelector('.annotbar select'); s.value='arbre'; s.dispatchEvent(new Event('change'));})()`);
+  await at(0.6, 0.1);
+  ok('relais posé : arbre', await P.ev(`JSON.stringify(${AL}.at(-1))`) === JSON.stringify({ kind: 'belay', belay: 'arbre', at: [0.6, 0.1], size: 1 }), await P.ev(`JSON.stringify(${AL}.at(-1))`));
+  ok('relais dessiné par le symbole des relais', await P.ev(`!!document.querySelector('#ov use[href="/_edit/belays.svg#bel-arbre"]')`));
+  const pathIdx = await P.ev(`${AL}.findIndex(a=>a.kind==='path')`);
+  await P.ev(`AN.select(${pathIdx})`); await sleep(150);
+  await P.click('#f-annots .answatch[title="vert"]'); await sleep(150);
+  ok('nuancier : chemin vert', await P.ev(`${AL}[${pathIdx}].color`) === '#2e7d32');
+  await P.ev(`(()=>{const s=[...document.querySelectorAll('#f-annots .anprops select')][0]; s.value='double'; s.dispatchEvent(new Event('change'));})()`); await sleep(150);
+  ok('double flèche : deux pointes', await P.ev(`${AL}[${pathIdx}].style`) === 'double' && await P.ev(`document.querySelectorAll('#ov path[fill="#2e7d32"]').length`) === 2);
   // enregistrement : verrou écrit dans le YAML
   await P.press('s', 2, 'KeyS'); await sleep(1200);
   const yml = fs.readFileSync(path.join(TOPO_DIR, 'sites', 'demo', 'sectors', '01-mur-echauffement.yaml'), 'utf8');
   ok('YAML : locked: true écrit', /locked: true/.test(yml));
+  ok('YAML : relais, couleur et style écrits', /kind: belay\n\s+belay: arbre/.test(yml) && /style: double/.test(yml) && /color: '#2e7d32'/.test(yml), yml.slice(yml.indexOf('annotations')));
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));
