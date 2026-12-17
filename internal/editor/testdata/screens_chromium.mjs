@@ -1,7 +1,7 @@
 // Écrans de l'éditeur dans Chromium headless (protocole CDP, sans dépendance).
 // Lancé par TestScreensChromium (screens_chromium_test.go) ; à la main :
 //   BASE=http://127.0.0.1:8080 CHROMIUM=chromium TOPO_DIR=<copie de examples/demo> WORK=<dossier vide> node screens_chromium.mjs
-// 1. Téléphone (375 × 812) : chaque écran principal (topo, Informations, Pages, Apparence, site, secteur, fiche d'une
+// 1. Téléphone (375 et 320 × 812) : chaque écran principal (topo, Informations, Pages, Apparence, site, secteur, fiche d'une
 //    voie) s'ouvre sans erreur, ne déborde pas sur le côté, et son en-tête tient sur une ligne.
 // 2. Ordinateur : Apparence (style, taille des textes, rotation automatique : theme/theme.yaml), fenêtre Publier,
 //    assistant « Ouvrir depuis GitHub ou Codeberg » (sans connexion : écran d'adresse), sans erreur console.
@@ -81,7 +81,6 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now(
 let P;
 try {
   // ----- 1. téléphone -----
-  P = await openTab(375, 812);
   const screens = [
     ['topo', '/edit/topo/demo', '.sitecards .card'],
     ['Informations', '/edit/topo/demo/_infos', 'input'],
@@ -91,22 +90,6 @@ try {
     ['secteur', '/edit/site/demo/mur-echauffement', '#routes'],
     ['fiche d\'une voie', '/edit/site/demo/mur-echauffement#voie-1', '.titlerow'],
   ];
-  const phoneErrs = [];
-  for (const [name, url, sel] of screens) {
-    await P.goto(BASE + url);
-    await P.waitFor(`!!document.querySelector(${JSON.stringify(sel)})`, 20000).catch(() => {});
-    await sleep(500);
-    const r = await P.ev(`(()=>{
-      const sw = document.documentElement.scrollWidth, w = innerWidth;
-      const hd = document.querySelector('.apphead');
-      // en-tête : ses boutons sur une seule ligne (centres à quelques pixels près) ; le fil d'Ariane, lui, a la sienne
-      const tops = hd ? [...hd.children].filter(e => e.offsetWidth > 0 && e.offsetHeight > 10 && !e.matches('nav.crumbs')).map(e => { const b = e.getBoundingClientRect(); return Math.round(b.top + b.height / 2); }) : [];
-      const oneRow = tops.length > 0 && Math.max(...tops) - Math.min(...tops) <= 8;
-      return { found: !!document.querySelector(${JSON.stringify(sel)}), overflow: sw - w, oneRow, tops };
-    })()`);
-    ok(`téléphone, ${name} : affiché, sans débordement de côté, en-tête sur une ligne`, r.found && r.overflow <= 1 && r.oneRow, JSON.stringify(r));
-    phoneErrs.push(...P.errs.map(e => name + ' : ' + e));
-  }
   // état d'enregistrement : libellé court écrit dès 480 px ; en dessous, pastille seule (texte complet dans title)
   // pour que l'en-tête reste sur une ligne
   const statusProbe = `(() => {
@@ -122,24 +105,47 @@ try {
   })()`;
   const statusOK = (c, visible) => ['dirty', 'busy'].every(k => c[k].visible === visible && c[k].oneRow && c[k].overflow <= 1) &&
     c.dirty.label === 'À enregistrer' && c.busy.label === 'Envoi…' && c.dirty.full === 'Modifications non enregistrées';
+  for (const width of [375, 320]) {
+  P = await openTab(width, 812);
+  const phoneErrs = [];
+  for (const [name, url, sel] of screens) {
+    await P.goto(BASE + url);
+    await P.waitFor(`!!document.querySelector(${JSON.stringify(sel)})`, 20000).catch(() => {});
+    await sleep(500);
+    const r = await P.ev(`(()=>{
+      const sw = document.documentElement.scrollWidth, w = innerWidth;
+      const hd = document.querySelector('.apphead');
+      // en-tête : ses boutons sur une seule ligne (centres à quelques pixels près) ; le fil d'Ariane, lui, a la sienne
+      const controls = hd ? [...hd.children].filter(e => e.offsetWidth > 0 && e.offsetHeight > 10 && !e.matches('nav.crumbs')).map(e => {
+        const b = e.getBoundingClientRect();
+        return { tag: e.tagName, class: e.className, y: Math.round(b.top + b.height / 2), x: Math.round(b.left), w: Math.round(b.width) };
+      }) : [];
+      const ys = controls.map(e => e.y);
+      const oneRow = ys.length > 0 && Math.max(...ys) - Math.min(...ys) <= 8;
+      return { found: !!document.querySelector(${JSON.stringify(sel)}), overflow: sw - w, oneRow, controls };
+    })()`);
+    ok(`téléphone ${width}px, ${name} : affiché, sans débordement, en-tête sur une ligne`, r.found && r.overflow <= 1 && r.oneRow, JSON.stringify(r));
+    if (width === 320 && name === 'Informations') await P.capture('mobile-header-320.png');
+    phoneErrs.push(...P.errs.map(e => name + ' : ' + e));
+  }
   const phoneStatus = await P.ev(statusProbe);
   await P.ev(`setStatus(document.querySelector('.status'), 'dirty')`);
-  await P.capture('status-unsaved.png');
-  ok('téléphone : modifications en attente et envoi signalés, en-tête sur une ligne', statusOK(phoneStatus, false), JSON.stringify(phoneStatus));
+  await P.capture(`status-unsaved-${width}.png`);
+  ok(`téléphone ${width}px : modifications en attente et envoi signalés, en-tête sur une ligne`, statusOK(phoneStatus, false), JSON.stringify(phoneStatus));
   const notice = await P.ev(`(() => {
     toast('Secteur mis à jour : modifié ailleurs', 'info');
     const box = document.querySelector('#toasts');
     return box.getAttribute('aria-live') === 'polite' && box.textContent.includes('modifié ailleurs') &&
       box.firstElementChild.classList.contains('info');
   })()`);
-  await P.capture('status-remote-update.png');
-  ok('téléphone : mise à jour distante annoncée dans un message informatif', notice);
-  ok('téléphone : aucune erreur console', phoneErrs.length === 0, JSON.stringify(phoneErrs));
-  await P.capture('mobile-panel-open.png');
+  await P.capture(`status-remote-update-${width}.png`);
+  ok(`téléphone ${width}px : mise à jour distante annoncée dans un message informatif`, notice);
+  ok(`téléphone ${width}px : aucune erreur console`, phoneErrs.length === 0, JSON.stringify(phoneErrs));
+  await P.capture(`mobile-panel-open-${width}.png`);
   const panelBefore = await P.ev(`document.querySelector('.stagewrap').getBoundingClientRect().height`);
   await P.click('#f-side-toggle');
-  await P.capture('mobile-panel-collapsed.png');
-  ok('téléphone, panneau replié : contenu masqué et photo agrandie', await P.ev(`(() => {
+  await P.capture(`mobile-panel-collapsed-${width}.png`);
+  ok(`téléphone ${width}px, panneau replié : contenu masqué et photo agrandie`, await P.ev(`(() => {
     const b = document.querySelector('#f-side-toggle'), s = document.querySelector('#f-side');
     return b.getAttribute('aria-expanded') === 'false' &&
       b.getAttribute('aria-controls') === 'f-side' &&
@@ -148,13 +154,14 @@ try {
       document.querySelector('.stagewrap').getBoundingClientRect().height > ${panelBefore};
   })()`));
   await P.click('#f-side-toggle');
-  ok('téléphone, panneau déplié : navigation rétablie', await P.ev(`(() => {
+  ok(`téléphone ${width}px, panneau déplié : navigation rétablie`, await P.ev(`(() => {
     const b = document.querySelector('#f-side-toggle'), s = document.querySelector('#f-side');
     return b.getAttribute('aria-expanded') === 'true' &&
       !s.classList.contains('collapsed') &&
       getComputedStyle(s.querySelector('.tablist')).display !== 'none';
   })()`));
   await P.close();
+  }
   P = await openTab(800, 1000);
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
   await P.waitFor(`!!document.querySelector('#routes')`, 20000);

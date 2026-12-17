@@ -999,6 +999,7 @@ details.sect details.sect { border-top-style: dashed; }
   .apphead .btn.ib, .apphead .placesbtn, .apphead .morebtn, .apphead .hg-view > .btn, .apphead .kebabbox > .btn.icon { min-width: 36px; width: 36px; padding: 0; }
   .apphead .pubbtn { padding: 0 var(--s2); }
 }
+@media (max-width: 360px) { .apphead > .sp { display: none; } }
 @media (max-width: 900px) { .toolgrp { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; } }
 /* icônes de l'en-tête (annuler, rétablir, historique, aperçu) */
 .hico { flex: none; display: block; }
