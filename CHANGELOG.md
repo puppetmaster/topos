@@ -25,7 +25,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Éditeur : sur tablette ou dans une fenêtre étroite, « À enregistrer » et « Envoi… » restent écrits dans l'en-tête ; les mises à jour reçues d'ailleurs restent signalées plus longtemps.
 - Éditeur : sur les téléphones étroits, la barre d'actions reste sur une ligne sans sacrifier le menu principal.
 - **Nouveau logo** : une falaise, une voie et son relais, pour l'application de bureau, Android, l'en-tête de l'éditeur
-  et l'icône de l'onglet. L'en-tête et le titre des onglets disent désormais « Croquis ».
+  et l'icône de l'onglet. L'en-tête et le titre des onglets disent désormais « Croquis ». `Croquis.exe` (Windows) porte
+  enfin une icône, et la notification Android reprend le nouveau dessin.
 
 ## [0.12.0] - 2026-12-16
 

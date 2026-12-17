@@ -36,7 +36,13 @@ if [ "$goos" = windows ]; then
   ldflags="$ldflags -H windowsgui" # pas de console derrière la fenêtre
 fi
 build() { # build <fichier>
+  if [ "$goos" = windows ]; then # icône et nom de Croquis.exe (ressource Windows, retirée après la compilation)
+    (cd "$root/desktop" && go run github.com/tc-hib/go-winres@v0.3.3 simply --arch "$goarch" --out rsrc \
+      --icon build/appicon.png --manifest none --product-name Croquis --file-description Croquis \
+      --original-filename Croquis.exe)
+  fi
   (cd "$root/desktop" && CGO_ENABLED=$cgo GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags "$ldflags" -o "$1" .)
+  rm -f "$root"/desktop/rsrc_windows_*.syso
 }
 docs() { # docs <dossier> : licences et mode d'emploi
   cp "$root/LICENSE" "$1/LICENSE.txt"
