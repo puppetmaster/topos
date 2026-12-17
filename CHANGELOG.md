@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Mention discrète « Réalisé avec croquis vX.Y.Z » (version du programme, lien vers le projet) sous les crédits du PDF
+  et en pied de page du site.
+
 ## [0.15.0] - 2026-12-17
 
 ### Ajouté

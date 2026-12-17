@@ -78,7 +78,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		written: written,
 		Scope:   kind,
 		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
-		LicenseURL: licenseURL(t.License), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
+		LicenseURL: licenseURL(t.License), MadeWith: render.MadeWith(), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF,
 		CoverTitle: false, CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
@@ -430,13 +430,13 @@ func labels(lang string) map[string]string {
 		return map[string]string{
 			"unknown": "Inconnu", "openers": "Les voies ont été ouvertes par :", "credits": "Crédits",
 			"published": "Parution", "license": "Document sous licence", "sectors": "Secteurs",
-			"index": "Index des voies", "routes": "voies", "bolts": "dég.", "page": "p.", "topo_of": "Topo de", "photo": "Photo", "preview": "aperçu", "continued": "(suite)", "draft": "En construction",
+			"index": "Index des voies", "routes": "voies", "bolts": "dég.", "page": "p.", "topo_of": "Topo de", "photo": "Photo", "preview": "aperçu", "continued": "(suite)", "draft": "En construction", "made_with": "Réalisé avec",
 		}
 	}
 	return map[string]string{
 		"unknown": "Unknown", "openers": "Routes opened by:", "credits": "Credits",
 		"published": "Published", "license": "Licensed under", "sectors": "Sectors",
-		"index": "Route index", "routes": "routes", "bolts": "bolts", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview", "continued": "(continued)", "draft": "Under construction",
+		"index": "Route index", "routes": "routes", "bolts": "bolts", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview", "continued": "(continued)", "draft": "Under construction", "made_with": "Made with",
 	}
 }
 

@@ -45,6 +45,7 @@
 
 {{define "footer"}}<footer class="site-footer">
   <p>{{.Topo.Title}}{{if .Date}} · {{.Date}}{{end}}{{if .Topo.License}} · {{if .LicenseURL}}<a href="{{.LicenseURL}}" rel="license">{{.Topo.License}}</a>{{else}}{{.Topo.License}}{{end}}{{end}}</p>
+  <p class="made-with">{{.Labels.made_with}} <a href="https://github.com/puppetmaster/topos">{{or .MadeWith "croquis"}}</a></p>
   {{if .Offline}}<p class="offline" role="status" hidden data-offline data-wait="{{.Labels.offline_wait}}" data-ready="{{.Labels.offline_ready}}"></p>{{end}}
 </footer>
 {{end}}

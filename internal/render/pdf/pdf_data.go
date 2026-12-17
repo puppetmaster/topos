@@ -23,10 +23,12 @@ type Data struct {
 	Date       string `json:"date"`
 	Scope      string `json:"scope,omitempty"` // aperçu partiel : front | sector | sample ; cover : couverture imprimée (absent : complet)
 	// Print : PDF pour une imprimerie (absent : à l'écran).
-	Print       *PrintData        `json:"print,omitempty"`
-	Lang        string            `json:"lang"`
-	License     string            `json:"license"`
-	LicenseURL  string            `json:"license_url"`
+	Print      *PrintData `json:"print,omitempty"`
+	Lang       string     `json:"lang"`
+	License    string     `json:"license"`
+	LicenseURL string     `json:"license_url"`
+	// MadeWith : outil et version pour la mention sous les crédits (« croquis v1.2.3 »).
+	MadeWith    string            `json:"made_with"`
 	Paper       string            `json:"paper"`
 	Orientation string            `json:"orientation"`
 	Labels      map[string]string `json:"labels"`

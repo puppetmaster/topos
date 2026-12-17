@@ -32,6 +32,7 @@ type Page struct {
 	Openers        []string
 	Authors        []model.Credit
 	LicenseURL     string
+	MadeWith       string // outil et version (« croquis v1.2.3 ») pour le pied de page
 	MapURL         string
 	Date           string
 	Sector         *SectorView // page de secteur

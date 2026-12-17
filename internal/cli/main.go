@@ -76,6 +76,7 @@ Un thème situé hors du dossier du topo est refusé sauf avec --allow-external-
 func Main(v string) {
 	if v != "" {
 		version = v
+		render.Version = v
 	}
 	sysdns.Setup() // Android : serveurs DNS donnés par l'application
 	if len(os.Args) < 2 {

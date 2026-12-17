@@ -171,6 +171,8 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .site-footer { position: relative; text-align: center; color: var(--muted); font-size: .85rem; padding: 2.25rem var(--gutter); border-top: 1px solid var(--border); overflow: hidden; isolation: isolate; }
 .site-footer::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--fg); opacity: .05;
   -webkit-mask: url("contours.svg") center / cover no-repeat; mask: url("contours.svg") center / cover no-repeat; }
+.site-footer .made-with { font-size: .75rem; margin-top: .4rem; }
+.site-footer .made-with a { color: inherit; }
 
 /* grade */
 .grade { display: inline-block; min-width: 2.2em; text-align: center; padding: .1em .55em; border-radius: .45em; background: var(--c); color: var(--t); font-weight: 700; font-size: .85rem; white-space: nowrap; }
