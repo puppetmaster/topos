@@ -172,8 +172,12 @@ func TestService(t *testing.T) {
 	if w := ann.do("GET", ws, "/api/workspace", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"previewOrigin":"https://`+pages+`"`) {
 		t.Errorf("espace : %d %s", w.Code, w.Body)
 	}
-	if w := ann.do("GET", base, "/", nil); w.Code != 200 || !strings.Contains(w.Body.String(), "Club d") {
-		t.Errorf("accueil : %d", w.Code)
+	if w := ann.do("GET", base, "/", nil); w.Code != 200 ||
+		!strings.Contains(w.Body.String(), `class="workspace-grid"`) ||
+		!strings.Contains(w.Body.String(), "Votre accès") ||
+		!strings.Contains(w.Body.String(), "propriétaire") ||
+		!strings.Contains(w.Body.String(), "Gérer les membres") {
+		t.Errorf("accueil et accès à l'espace : %d %s", w.Code, w.Body)
 	}
 
 	// membres : invitation d'un lecteur (sans e-mail : lien affiché)
@@ -235,6 +239,11 @@ func TestService(t *testing.T) {
 	other, _ := a.CreateUser(ctx, slug+"-chloe@exemple.org", "Chloé", false)
 	rt, _ = a.ResetToken(ctx, other.ID)
 	tok, _, _ := a.ResetPassword(ctx, rt, "mot-de-passe-de-chloe")
+	if w := (&client{t: t, h: h, cookie: tok}).do("GET", base, "/", nil); w.Code != 200 ||
+		!strings.Contains(w.Body.String(), "Aucun espace pour le moment") ||
+		!strings.Contains(w.Body.String(), "Demandez à un membre") {
+		t.Errorf("accueil sans espace : %d %s", w.Code, w.Body)
+	}
 	if w := (&client{t: t, h: h, cookie: tok}).do("GET", ws, "/edit", nil); w.Code != 403 {
 		t.Errorf("non-membre : %d", w.Code)
 	}

@@ -20,6 +20,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   change rien : le bouton « Publier » porte un « ! » et propose de choisir quoi garder.
 
 ### Modifié
+- Service hébergé : l’accueil présente les espaces en cartes avec les rôles, les portées d’accès et des raccourcis; l’état sans espace indique comment recevoir une invitation.
 - **Nouveau logo** : une falaise, une voie et son relais, pour l'application de bureau, Android, l'en-tête de l'éditeur
   et l'icône de l'onglet. L'en-tête et le titre des onglets disent désormais « Croquis ».
 
