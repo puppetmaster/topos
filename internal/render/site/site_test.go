@@ -2,11 +2,12 @@ package site
 
 import (
 	"context"
-	"github.com/puppetmaster/topos/internal/safefs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/puppetmaster/topos/internal/safefs"
 
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"

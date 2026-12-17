@@ -1,0 +1,275 @@
+// Utilitaires yaml.Node de l'enregistrement : nombres, paires, listes, clés.
+
+package model
+
+import (
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// fmtNum formate un flottant YAML à 2 décimales (sans zéros inutiles).
+func fmtNum(x float64) string {
+	s := strconv.FormatFloat(Round2(x), 'f', -1, 64)
+	if !strings.Contains(s, ".") {
+		s += ".0"
+	}
+	return s
+}
+
+// Round4 arrondit à 4 décimales.
+func Round4(x float64) float64 { return math.Round(x*1e4) / 1e4 }
+
+// Round6 arrondit à 6 décimales (précision des coordonnées renvoyées par l'API).
+func Round6(x float64) float64 { return math.Round(x*1e6) / 1e6 }
+
+// fmtFloat formate un flottant YAML ; les entiers gardent ".0" pour rester
+// des !!float (sinon yaml.v3 écrirait une étiquette explicite).
+func fmtFloat(x float64) string {
+	s := strconv.FormatFloat(Round4(x)+0, 'f', -1, 64)
+	if !strings.Contains(s, ".") {
+		s += ".0"
+	}
+	return s
+}
+
+func pairNode(p [2]float64) *yaml.Node {
+	return &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle, Content: []*yaml.Node{
+		scalarNode(fmtFloat(p[0]), "!!float"), scalarNode(fmtFloat(p[1]), "!!float"),
+	}}
+}
+
+func readPair(n *yaml.Node) ([2]float64, bool) {
+	if n.Kind != yaml.SequenceNode || len(n.Content) != 2 {
+		return [2]float64{}, false
+	}
+	a, e1 := strconv.ParseFloat(n.Content[0].Value, 64)
+	b, e2 := strconv.ParseFloat(n.Content[1].Value, 64)
+	return [2]float64{a, b}, e1 == nil && e2 == nil
+}
+
+func setPair(m *yaml.Node, key string, p [2]float64) {
+	if _, cur := mapGet(m, key); cur != nil {
+		if q, ok := readPair(cur); ok && Round4(q[0]) == Round4(p[0]) && Round4(q[1]) == Round4(p[1]) {
+			return
+		}
+	}
+	mapSet(m, key, pairNode(p), lineKeyOrder)
+}
+
+// setPoints écrit points en style flux, sauf s'ils sont inchangés (aux
+// arrondis près) : le style d'origine est alors conservé.
+func setPoints(ln *yaml.Node, pts [][2]float64) {
+	if _, cur := mapGet(ln, "points"); cur != nil && cur.Kind == yaml.SequenceNode && len(cur.Content) == len(pts) {
+		same := true
+		for i, c := range cur.Content {
+			if q, ok := readPair(c); !ok || Round4(q[0]) != Round4(pts[i][0]) || Round4(q[1]) != Round4(pts[i][1]) {
+				same = false
+				break
+			}
+		}
+		if same {
+			return
+		}
+	}
+	seq := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+	for _, p := range pts {
+		seq.Content = append(seq.Content, pairNode(p))
+	}
+	mapSet(ln, "points", seq, lineKeyOrder)
+}
+
+// setNodes écrit nodes (style flux, 4 décimales, triés par indice). nil = ne pas
+// toucher à la clé existante (client qui ignore les nœuds) ; elle doit alors
+// rester cohérente avec les npoints points, sinon erreur : jamais de nœud
+// orphelin ni de perte silencieuse. Liste vide : clé retirée. Liste inchangée
+// (aux arrondis près) : nœud YAML non touché, commentaires compris.
+func setNodes(ln *yaml.Node, nodes []Node, npoints int) error {
+	if nodes == nil {
+		_, cur := mapGet(ln, "nodes")
+		if cur == nil || cur.Kind != yaml.SequenceNode {
+			return nil
+		}
+		for _, c := range cur.Content {
+			var old Node
+			if err := c.Decode(&old); err != nil {
+				return invalidf("nodes illisible : %v", err)
+			}
+			if old.At < 0 || old.At >= npoints {
+				return invalidf("le nœud %d n'a plus de point : envoyez « nodes » avec les points modifiés", old.At)
+			}
+		}
+		return nil
+	}
+	list := append([]Node(nil), nodes...)
+	sort.SliceStable(list, func(i, j int) bool { return list[i].At < list[j].At })
+	for _, is := range CheckNodes(list, npoints, 0) {
+		if !is.Warning {
+			return invalidf("%s", is.Msg)
+		}
+	}
+	if len(list) == 0 {
+		mapDel(ln, "nodes")
+		return nil
+	}
+	if _, cur := mapGet(ln, "nodes"); cur != nil && cur.Kind == yaml.SequenceNode && len(cur.Content) == len(list) {
+		same := true
+		for i, c := range cur.Content {
+			var old Node
+			if err := c.Decode(&old); err != nil || !sameNode(old, list[i]) {
+				same = false
+				break
+			}
+		}
+		if same {
+			return nil
+		}
+	}
+	seq := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+	for _, nd := range list {
+		seq.Content = append(seq.Content, nodeNode(nd))
+	}
+	mapSet(ln, "nodes", seq, lineKeyOrder)
+	return nil
+}
+
+// sameNode compare deux nœuds aux arrondis d'écriture près (4 décimales).
+func sameNode(a, b Node) bool {
+	same := func(p, q *[2]float64) bool {
+		if p == nil || q == nil {
+			return p == q
+		}
+		return Round4(p[0]) == Round4(q[0]) && Round4(p[1]) == Round4(q[1])
+	}
+	return a.At == b.At && a.Type == b.Type && same(a.In, b.In) && same(a.Out, b.Out)
+}
+
+// ---- utilitaires yaml.Node ----
+
+func scalarNode(v, tag string) *yaml.Node {
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: tag, Value: v}
+}
+
+// mapGet renvoie l'indice de la clé et le nœud valeur (-1, nil si absent).
+func mapGet(m *yaml.Node, key string) (int, *yaml.Node) {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return i, m.Content[i+1]
+		}
+	}
+	return -1, nil
+}
+
+func mapDel(m *yaml.Node, key string) {
+	if i, _ := mapGet(m, key); i >= 0 {
+		m.Content = append(m.Content[:i], m.Content[i+2:]...)
+	}
+}
+
+// mapSet remplace la valeur de key, ou insère la clé à sa place canonique.
+func mapSet(m *yaml.Node, key string, v *yaml.Node, order []string) {
+	if i, old := mapGet(m, key); i >= 0 {
+		v.HeadComment, v.LineComment, v.FootComment = old.HeadComment, old.LineComment, old.FootComment
+		m.Content[i+1] = v
+		return
+	}
+	pos := len(m.Content)
+	rank := indexOf(order, key)
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if r := indexOf(order, m.Content[i].Value); r > rank && rank >= 0 {
+			pos = i
+			break
+		}
+	}
+	kn := scalarNode(key, "!!str")
+	m.Content = append(m.Content, nil, nil)
+	copy(m.Content[pos+2:], m.Content[pos:])
+	m.Content[pos], m.Content[pos+1] = kn, v
+}
+
+func indexOf(s []string, k string) int {
+	for i, x := range s {
+		if x == k {
+			return i
+		}
+	}
+	return -1
+}
+
+func ensureSeq(m *yaml.Node, key string, order []string) *yaml.Node {
+	if _, v := mapGet(m, key); v != nil && v.Kind == yaml.SequenceNode {
+		return v
+	}
+	v := &yaml.Node{Kind: yaml.SequenceNode}
+	mapSet(m, key, v, order)
+	return v
+}
+
+// setScalar écrit un scalaire s'il a changé (le style d'origine est gardé).
+func setScalar(m *yaml.Node, key, val, tag string, order []string) {
+	if _, cur := mapGet(m, key); cur != nil && cur.Kind == yaml.ScalarNode {
+		if cur.Value == val {
+			return
+		}
+		cur.Value, cur.Tag = val, tag
+		return
+	}
+	mapSet(m, key, scalarNode(val, tag), order)
+}
+
+// setStr écrit une chaîne. omitEmpty : une valeur vide supprime la clé.
+func setStr(m *yaml.Node, key, val string, omitEmpty bool, order []string) {
+	if val == "" && omitEmpty {
+		mapDel(m, key)
+		return
+	}
+	if _, cur := mapGet(m, key); cur != nil && cur.Kind == yaml.ScalarNode {
+		if cur.Value == val || strings.TrimRight(cur.Value, "\n") == strings.TrimRight(val, "\n") && strings.Contains(val, "\n") == strings.Contains(cur.Value, "\n") {
+			return
+		}
+		cur.Value, cur.Tag = val, "!!str"
+		if strings.Contains(val, "\n") && cur.Style&(yaml.LiteralStyle|yaml.FoldedStyle) == 0 {
+			cur.Style = yaml.LiteralStyle
+		} else if !strings.Contains(val, "\n") && cur.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
+			cur.Style = 0
+		}
+		return
+	}
+	n := scalarNode(val, "!!str")
+	if strings.Contains(val, "\n") {
+		n.Style = yaml.LiteralStyle
+	}
+	mapSet(m, key, n, order)
+}
+
+func setStrList(m *yaml.Node, key string, vals []string, order []string) {
+	var clean []string
+	for _, v := range vals {
+		if v = strings.TrimSpace(v); v != "" {
+			clean = append(clean, v)
+		}
+	}
+	if len(clean) == 0 {
+		mapDel(m, key)
+		return
+	}
+	if _, cur := mapGet(m, key); cur != nil && cur.Kind == yaml.SequenceNode && len(cur.Content) == len(clean) {
+		same := true
+		for i, c := range cur.Content {
+			if c.Value != clean[i] {
+				same = false
+			}
+		}
+		if same {
+			return
+		}
+	}
+	seq := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+	for _, v := range clean {
+		seq.Content = append(seq.Content, scalarNode(v, "!!str"))
+	}
+	mapSet(m, key, seq, order)
+}

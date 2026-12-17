@@ -2,12 +2,13 @@ package pdf_test
 
 import (
 	"context"
-	"github.com/puppetmaster/topos/internal/safefs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/puppetmaster/topos/internal/safefs"
 
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"

@@ -1,0 +1,368 @@
+// Vues passées aux gabarits du site.
+
+package site
+
+import (
+	"html/template"
+	"strconv"
+
+	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/render"
+)
+
+// Page est le contexte commun à tous les gabarits.
+type Page struct {
+	Topo            *model.Topo
+	Lang            string
+	Title           string // <title>
+	Root            string // préfixe relatif vers la racine du site ("" ou "../")
+	ThemeCSS        template.CSS
+	Labels          map[string]string
+	Sectors         []*SectorView
+	Bands           []BandView
+	Cover           *Image
+	CoverTitle      bool
+	Panorama        *Image
+	PanoramaCaption template.HTML
+	// PanoramaAnnots, PanoramaSprite : annotations du panorama (nil / vide sans).
+	PanoramaAnnots *AnnotSet
+	PanoramaSprite template.HTML
+	Intro          template.HTML
+	Openers        []string
+	Authors        []model.Credit
+	LicenseURL     string
+	MapURL         string
+	Date           string
+	Sector         *SectorView // page de secteur
+	SitePage       *PageView   // page libre d'un site
+	Pages          []*PageView // topo à un seul site : ses pages libres (accueil)
+	Prev, Next     *SectorView
+	// Multi : plusieurs sites (accueil en cartes de sites, <site>/index.html,
+	// <site>/<secteur>.html). Avec un seul site, rien de tout cela n'existe : le
+	// site généré est celui d'avant les sites (secteurs/<secteur>.html).
+	Multi bool
+	Sites []*SiteView
+	// Drafts : noms des sites en construction (Topo.DraftSites) : cartes et menu grisés, sans lien ni page.
+	Drafts []string
+	Site   *SiteView    // page de site, et site du secteur d'une page de secteur
+	Routes []*RouteView // page voies.html
+	Body   string       // classe du <body>
+	// Offline : le site publie manifeste et service worker (lecture hors ligne) ;
+	// ThemeColor : couleur de la barre du navigateur (manifeste).
+	Offline    bool
+	ThemeColor string
+	// Stats : chiffres clés de l'accueil ; HeroArt : images de l'en-tête sans
+	// image de couverture (panorama, sinon jusqu'à 4 vignettes de sites ou secteurs).
+	Stats   HomeStats
+	HeroArt []*Image
+	// Banner : bannière choisie (topo.yaml : banner), prioritaire pour l'en-tête.
+	Banner *Image
+	// PDFHref, PDFSize : PDF joint au site (lien de l'accueil) et sa taille lisible.
+	PDFHref, PDFSize string
+	// Downloads : PDF au choix (topo complet et chaque site seul) ; fenêtre de l'accueil
+	// quand il y en a plusieurs.
+	Downloads []*DownloadView
+	// Access : parking, pied de la falaise et position du site d'un topo à un seul
+	// site (avec plusieurs sites, chaque site a le sien) ; nil sans parking ni pied.
+	Access *AccessView
+	// HomeBanner : avertissement du site d'un topo à un seul site, en haut de
+	// l'accueil (avec plusieurs sites il est sur la page du site). Nil sans avertissement.
+	HomeBanner *BannerView
+}
+
+// BannerView : bandeau d'interdiction (div role="note") d'une page ; nil sans avertissement.
+type BannerView struct {
+	Label string // mot affiché avec le symbole, nom accessible du bandeau
+	Items []WarnView
+}
+
+// WarnView : une ligne du bandeau. Prefix (« Voies 11, 12 », texte brut) est vide
+// pour un site ou un secteur ; Text est du HTML issu du Markdown en ligne (échappé).
+type WarnView struct {
+	Scope, Prefix string
+	Text          template.HTML
+}
+
+// banner construit le bandeau de ces avertissements (nil si vide).
+func banner(items []render.WarningItem, lang string, labels map[string]string) *BannerView {
+	if len(items) == 0 {
+		return nil
+	}
+	b := &BannerView{Label: labels["warning"]}
+	for _, w := range items {
+		b.Items = append(b.Items, WarnView{Scope: w.Scope, Prefix: w.Prefix(lang), Text: mdInline(w.Text)})
+	}
+	return b
+}
+
+// AccessView : points d'accès d'un site (section « Accès » de la page).
+type AccessView struct {
+	Labels map[string]string
+	Points []PointView
+}
+
+// PointView : un point (parking, pied de la falaise, position du site) et ses liens.
+type PointView struct {
+	Kind, Title, RouteLabel, Coords string
+	// Geo : URI geo: (template.URL : html/template refuse ce schéma sinon).
+	Geo                template.URL
+	Place, OSM, Google string
+}
+
+// BandView décrit une bande de cotation (filtres, légende).
+type BandView struct{ Key, Color, Text string }
+
+// Image est une image responsive.
+type Image struct {
+	Src    string // image par défaut
+	Srcset string
+	W, H   int // dimensions de l'image par défaut
+	Alt    string
+}
+
+// SiteView est un site d'escalade prêt à afficher (topos à plusieurs sites).
+type SiteView struct {
+	Slug, Name, Approach string
+	Description          template.HTML
+	MapURL               string
+	Panorama             *Image
+	PanoramaCaption      template.HTML
+	PanoramaAnnots       *AnnotSet
+	PanoramaSprite       template.HTML
+	Sectors              []*SectorView
+	// Banner : avertissement du site (page du site) ; Warn : un avertissement touche
+	// le site (le sien, un secteur ou une voie : sens interdit sur sa carte).
+	Banner *BannerView
+	Warn   bool
+	// Draft : site en construction montré quand même (aperçu de l'éditeur) : mention sur sa carte.
+	Draft      bool
+	Access     *AccessView
+	NumSectors int
+	NumRoutes  int
+	Histogram  []HistView
+	Thumb      *Image
+	// GradeRange : cotations extrêmes du site (« 4 – 8 »), vide sans voie cotée.
+	GradeRange string
+	URL        string // <site>/index.html, relatif à la racine du site
+	// Pages : pages libres du site (lien depuis sa page ; topo à un site : depuis l'accueil).
+	Pages []*PageView
+	// PDFHref, PDFSize : PDF du site seul (lien de sa page), relatif à la racine du site.
+	PDFHref, PDFSize string
+	// Hero : photo de l'en-tête de la page du site : sa vignette, sinon sa couverture,
+	// la première photo de ses secteurs ou son panorama ; nil : aplat.
+	Hero *Image
+	// Orientations : orientations de ses secteurs, dans l'ordre de première apparition ; Compass :
+	// leur rose des vents (nil si aucune n'est reconnue : la liste seule).
+	Orientations []OrientView
+	Compass      *CompassView
+}
+
+// PageView : page libre d'un site (histoire, anecdotes…), voir model.SitePage.
+type PageView struct {
+	Slug, Title string
+	URL         string        // relatif à la racine du site
+	Body        template.HTML // texte et figures (chemins relatifs à la page)
+}
+
+// SectorView est un secteur prêt à afficher.
+type SectorView struct {
+	Site                              *SiteView
+	Slug, Name, Approach, Orientation string
+	// OrientIcon : petite rose de l'orientation (vide si elle n'est pas reconnue).
+	OrientIcon    template.HTML
+	Description   template.HTML
+	NumRoutes     int
+	Histogram     []HistView
+	Photos        []*PhotoView
+	Illustrations []*IllustrationView
+	Routes        []*RouteView
+	// Banner : avertissements du secteur (site, secteur, voies regroupées) ; Warn :
+	// un avertissement touche le secteur (sens interdit sur sa carte).
+	Banner *BannerView
+	Warn   bool
+	Thumb  *Image
+	// GradeRange : cotations extrêmes du secteur (« 4 – 8 »), vide sans voie cotée.
+	GradeRange string
+	// BelaySprite : <symbol> des types de relais utilisés dans le secteur
+	// (internal/belay), posés par <use href="#bel-…">.
+	BelaySprite template.HTML
+	// AnnotSprite : symboles des pictogrammes et motif des zones des photos.
+	AnnotSprite template.HTML
+	URL         string // relatif à la racine du site
+}
+
+// HistView : part d'une bande dans le secteur.
+type HistView struct {
+	Band, Color string
+	Count       int
+	Pct         float64
+	// Rel : part de la bande la plus fournie (100 = la plus haute colonne), pour les
+	// colonnes de la fiche des cotations de la page de site.
+	Rel float64
+}
+
+// OrientView : orientation des secteurs d'un site (« Ouest », 2 secteurs).
+type OrientView struct {
+	Name    string
+	Sectors int
+}
+
+// PhotoView : photo + tracés.
+type PhotoView struct {
+	ID       string
+	Image    Image
+	Caption  template.HTML
+	Credit   string
+	Aspect   float64
+	VBW, VBH int // viewBox du SVG
+	// Overlay : full | badges | none. Avec badges ou none, les tracés (et relais,
+	// cotations) sont émis mais masqués par CSS, révélés au survol d'une voie.
+	Overlay string
+	// GradeScale, BadgeScale : facteurs effectifs (thème × photo) de la taille des
+	// cotations et des pastilles, exposés en variables CSS sur .photo-wrap. Le
+	// nom, lui, est dessiné dans le SVG : son corps tient déjà compte du facteur.
+	GradeScale, BadgeScale float64
+	Lines                  []*LineView
+	// Legend : types de relais utilisés sur la photo (hors overlay full : vide,
+	// les symboles n'étant pas affichés au repos).
+	Legend []LegendItem
+	// Annots : annotations libres de la photo (nil sans annotation).
+	Annots *AnnotSet
+}
+
+// LegendItem : un type de relais de la légende.
+type LegendItem struct{ Type, Label string }
+
+// RelayView : un relais (position en % de la photo) et son type.
+type RelayView struct {
+	X, Y float64
+	Type string
+}
+
+// Scale écrit un facteur de taille pour une variable CSS (3 chiffres significatifs).
+func (p *PhotoView) Scale(v float64) string { return strconv.FormatFloat(v, 'g', 3, 64) }
+
+// OverlayClass est la classe CSS de .photo-wrap pour cet overlay (vide si full).
+func (p *PhotoView) OverlayClass() string {
+	switch p.Overlay {
+	case model.OverlayBadges, model.OverlayNone:
+		return " overlay-" + p.Overlay
+	}
+	return ""
+}
+
+// HasReveal indique si le secteur a au moins un tracé à mettre en évidence.
+func (s *SectorView) HasReveal() bool {
+	for _, p := range s.Photos {
+		if len(p.Lines) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// IllustrationView : image décorative d'un secteur, avec légende et crédit.
+type IllustrationView struct {
+	Image Image
+	// Dark : la même, détourée (fond transparent), servie en mode sombre ; nil pour une
+	// photo ou un dessin sans fond blanc.
+	Dark    *Image
+	Caption template.HTML
+	Credit  string
+	// Place dans la grille des voies (habillage) : colonne (1 ou 2), première rangée et
+	// nombre de rangées sur deux colonnes ; MRow : rangée sur une colonne (téléphone).
+	Col, Row, Rows, MRow int
+}
+
+// LineView : tracé SVG d'une voie.
+type LineView struct {
+	RouteID, Num, Label, Band, Color, TextColor string
+	Path                                        string
+	Dotted                                      bool
+	Relays                                      []RelayView
+	LabelPos                                    PctPoint
+	// Leader : trait de rappel (chemin SVG, unités du viewBox) du pied du tracé à la
+	// pastille écartée ; vide si la pastille est sur son pied.
+	Leader   string
+	Grade    string
+	GradePos PctPoint
+	// Nom écrit le long du tracé : ligne de base (chemin SVG, unités du viewBox),
+	// corps du texte (unités du viewBox). NamePath vide : pas de nom.
+	NameText, NamePath string
+	NameFont           float64
+	// Warned : la voie est concernée par un avertissement (le sien, celui du
+	// secteur ou du site) ; WarnSide : côté de la pastille du sens interdit (r|l|t|b).
+	Warned   bool
+	WarnSide string
+	// WarnOwn : la voie porte son propre avertissement (liseré rouge du tracé).
+	WarnOwn bool
+	// Pitches : morceaux d'une grande voie (étiquette « L1 » et tracé du morceau).
+	Pitches []PitchSegView
+	// Pieces : tracé d'une grande voie découpé aux relais, chaque morceau à la
+	// couleur de sa cotation (vide : voie simple). Halo : la voie porte le halo.
+	Pieces []PieceView
+	Halo   bool
+	// Common : partie commune d'une voie qui part du relais d'une autre (nil
+	// sinon). Dessinée une seule fois, par la référence ; cette copie, invisible au
+	// repos, ne sert qu'à la mettre en évidence quand on survole la voie.
+	Common *CommonView
+}
+
+// CommonView : le chemin de la référence jusqu'au relais de départ (Path, ou
+// Pieces colorés par longueur), et un surlignage par longueur commune (Pitches :
+// N « L1 », liés à la voie dérivée par data-pr pour le survol de sa ligne du nom).
+type CommonView struct {
+	Path    string
+	Color   string
+	Halo    bool
+	Pieces  []PieceView
+	Pitches []PitchSegView
+}
+
+// PieceView : un morceau coloré du tracé (chemin SVG, couleur de sa cotation).
+type PieceView struct{ Path, Color string }
+
+// PitchSegView : un morceau de tracé entre deux relais et son étiquette « L1 6a ».
+// N : « L1 » ; Path : son chemin SVG (unités du viewBox) ; Pos : centre de
+// l'étiquette (% de la photo).
+type PitchSegView struct {
+	N    string
+	Path string
+	Pos  PctPoint
+	// Grade : cotation de la longueur (vide : aucune) ; Color : sa couleur (celle
+	// de la voie sans cotation).
+	Grade, Color string
+}
+
+// PitchRowView : une ligne du tableau des longueurs d'une grande voie.
+type PitchRowView struct {
+	N, Grade, Color, TextColor, Name string
+	Length, Bolts                    int
+	Desc                             template.HTML
+}
+
+// PctPoint : position en pourcentage de la photo.
+type PctPoint struct{ X, Y float64 }
+
+// RouteView : voie.
+type RouteView struct {
+	ID, Num, Name, Grade, Band, Color, TextColor string
+	Desc                                         template.HTML
+	Openers, Meta, Status                        string
+	Sector                                       *SectorView
+	HasLine                                      bool
+	Rank                                         int
+	// Warn : voie concernée par un avertissement (symbole) ; WarnText : son
+	// avertissement propre (HTML du Markdown en ligne).
+	Warn     bool
+	WarnText template.HTML
+	// SectorKey et SectorLabel : le secteur dans l'index des voies ; avec
+	// plusieurs sites, précédé du nom du site (recherche et tri par site).
+	SectorKey, SectorLabel string
+	Length                 int // longueur en mètres (0 : inconnue), filtre de l'index
+	// Pitches : tableau des longueurs d'une grande voie (au moins deux), vide sinon.
+	Pitches []PitchRowView
+	// PitchDetails : une longueur au moins dit autre chose que sa cotation (mètres,
+	// dégaines, nom, description) ; sinon pas de tableau, les cotations étant sur la ligne du nom.
+	PitchDetails bool
+}
