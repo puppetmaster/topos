@@ -1,0 +1,159 @@
+// Éditeur de tracé, mode normal et plein écran, dans Chromium headless (protocole CDP, sans dépendance).
+// Lancé par TestTraceChromium (trace_chromium_test.go) ; à la main :
+//   BASE=http://127.0.0.1:8080 CHROMIUM=chromium TOPO_DIR=<copie de examples/demo> WORK=<dossier vide> node trace_chromium.mjs
+// Bandeau de la voie entre les outils et la photo ; barre du bas commune (‹ voie › dans les deux modes ; Infos, Annuler, Rétablir en plein écran) ; zoom gardé au passage
+// en plein écran ; panneau Infos à côté de la photo, voie choisie visible ; Échap dans l'ordre de Retour (Infos, puis
+// voie, puis plein écran) ; tracé : Retour arrière retire le dernier point, un seul Ctrl+Z retire tout le tracé terminé.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const { BASE, CHROMIUM = 'chromium', TOPO_DIR, WORK } = process.env;
+if (!BASE || !TOPO_DIR || !WORK) { console.error('BASE, TOPO_DIR et WORK sont obligatoires'); process.exit(2); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failed = 0;
+const ok = (name, cond, extra = '') => { console.log((cond ? 'OK    ' : 'ECHEC ') + name + (extra !== '' ? ' : ' + extra : '')); if (!cond) failed++; };
+
+// ----- Chromium -----
+const profile = path.join(WORK, 'profile');
+fs.mkdirSync(profile, { recursive: true });
+// CI (runner GitHub Ubuntu 24.04) : AppArmor interdit le bac à sable de Chromium ; les pages chargées sont celles
+// de l'éditeur local du test, seules à s'ouvrir.
+const flags = ['--headless', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--disable-gpu'];
+if (process.env.CI) flags.push('--no-sandbox');
+const chr = spawn(CHROMIUM, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+let chrErr = '';
+chr.stderr.on('data', d => { if (chrErr.length < 4000) chrErr += d; });
+const portFile = path.join(profile, 'DevToolsActivePort');
+let port = 0;
+for (let i = 0; i < 100 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
+if (!port) { chr.kill(); console.error('Chromium injoignable\n' + chrErr); process.exit(2); }
+
+async function openTab(width = 1366, height = 768) {
+  const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+  const ws = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise(r => { ws.onopen = r; });
+  let id = 0;
+  const pend = new Map();
+  const errs = [];
+  ws.onmessage = m => {
+    const d = JSON.parse(m.data);
+    if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
+    else if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type)) errs.push('console.' + d.params.type + ' ' + d.params.args.map(a => a.value ?? a.description).join(' '));
+    else if (d.method === 'Runtime.exceptionThrown') errs.push('exception ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
+    else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errs.push('log.error ' + d.params.entry.text + ' ' + (d.params.entry.url || ''));
+    else if (d.method === 'Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog', { accept: true });
+  };
+  const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pend.set(i, d => d.error ? rej(new Error(method + ' ' + JSON.stringify(d.error))) : res(d.result)); ws.send(JSON.stringify({ id: i, method, params })); });
+  const ev = async expr => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails)); return r.result.value; };
+  const waitFor = async (expr, ms = 15000) => { const t = Date.now(); let last; while (Date.now() - t < ms) { try { if (await ev(expr)) return true; } catch (e) { last = e; } await sleep(100); } throw new Error('délai dépassé : ' + expr + (last ? ' ' + last.message : '')); };
+  await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  const mouse = (type, x, y, modifiers = 0) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, modifiers });
+  const center = async sel => { const r = await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; e.scrollIntoView({block:'center'}); const b=e.getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2];})()`); if (!r) throw new Error('introuvable : ' + sel); return r; };
+  const clickAt = async (x, y, modifiers = 0) => { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, modifiers }); await mouse('mousePressed', x, y, modifiers); await mouse('mouseReleased', x, y, modifiers); await sleep(150); };
+  const click = async sel => { const [x, y] = await center(sel); await clickAt(x, y); };
+  const drag = async (x0, y0, x1, y1, steps = 8) => {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 }); await mouse('mousePressed', x0, y0);
+    for (let i = 1; i <= steps; i++) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0 + (x1 - x0) * i / steps, y: y0 + (y1 - y0) * i / steps, button: 'left', buttons: 1 }); await sleep(15); }
+    await mouse('mouseReleased', x1, y1); await sleep(200);
+  };
+  const press = async (key, mods = 0, code) => {
+    const vk = { Enter: 13, Escape: 27, Backspace: 8 }[key] || key.toUpperCase().charCodeAt(0);
+    const text = key.length === 1 && !(mods & 2) ? key : undefined;
+    await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code: code || key, modifiers: mods, windowsVirtualKeyCode: vk, text });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: code || key, modifiers: mods, windowsVirtualKeyCode: vk });
+    await sleep(150);
+  };
+  const goto = async url => { errs.length = 0; await send('Page.navigate', { url }); await sleep(300); };
+  return { ev, send, waitFor, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
+}
+
+const E = 'window.__topoEditor';
+const zoom = () => P.ev(`${E}.S.view.s`);
+const box = sel => P.ev(`(()=>{const b=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return {x:b.x,y:b.y,r:b.right,b:b.bottom,w:b.width,h:b.height};})()`);
+const shown = sel => P.ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); return !!e && e.getClientRects().length>0 && getComputedStyle(e).display!=='none';})()`);
+// rectangle à l'écran du tracé de la voie choisie (points normalisés × taille × vue)
+const selRect = () => P.ev(`(()=>{const S=${E}.S, r=S.routes.find(x=>x.id===S.sel), st=document.querySelector('#stage').getBoundingClientRect();
+  const xs=r.line.points.map(p=>st.x+S.view.tx+p[0]*S.W*S.view.s), ys=r.line.points.map(p=>st.y+S.view.ty+p[1]*S.H*S.view.s);
+  return {x:Math.min(...xs),r:Math.max(...xs),y:Math.min(...ys),b:Math.max(...ys)};})()`);
+const inside = (a, b) => a.x >= b.x - 1 && a.r <= b.r + 1 && a.y >= b.y - 1 && a.b <= b.b + 1;
+let P;
+try {
+  P = await openTab(1400, 900);
+  await P.goto(BASE + '/edit/site/demo/mur-echauffement');
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1000);
+  const r3 = `${E}.S.routes.find(r=>r.num==='3')`;
+  await P.ev(`${E}.selectRoute(${r3}.id)`); await sleep(300);
+  // bandeau de la voie : entre les outils et la photo, jamais dessus ; pastille, nom, cotation, actions
+  const cb = await box('.ctxbar'), sb0 = await box('#stage');
+  ok('bandeau de la voie au-dessus de la photo, sans la recouvrir', cb.h > 20 && cb.b <= sb0.y + 1, JSON.stringify([cb, sb0]));
+  ok('bandeau : nom, cotation et actions de la voie 3', await P.ev(`document.querySelector('.ctxname').textContent==='La fissure5c' && !document.querySelector('#f-ctxbar').hidden && !document.querySelector('.ctxempty').getClientRects().length`), await P.ev(`document.querySelector('.ctxname').textContent`));
+  // mode normal : ‹ voie › dans la barre du bas, sans Infos ni Annuler (l'en-tête et la colonne les portent)
+  ok('normal : choix de la voie dans la barre du bas', await shown('#f-fsroute') && await P.ev(`document.querySelector('#f-fsroute').selectedOptions[0].textContent.startsWith('3 ·')`));
+  ok('normal : Infos et Annuler du bas masqués', !await shown('#f-fsinfo') && !await shown('.fsgrp .fsonly'));
+  await P.click('.fsgrp .btn[aria-label="Voie suivante"]'); await sleep(200);
+  ok('normal : › passe à la voie 4', await P.ev(`${E}.S.routes.find(r=>r.id===${E}.S.sel).num`) === '4');
+  await P.ev(`${E}.selectRoute(${r3}.id)`); await sleep(200);
+  // zoom de l'utilisateur, puis plein écran : le zoom reste, la voie choisie reste dans la vue
+  const st = await box('#stage');
+  const [cx, cy] = await P.ev(`(()=>{const S=${E}.S, r=S.routes.find(x=>x.id===S.sel), st=document.querySelector('#stage').getBoundingClientRect(), p=r.line.points[1]; return [st.x+S.view.tx+p[0]*S.W*S.view.s, st.y+S.view.ty+p[1]*S.H*S.view.s];})()`);
+  await P.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: cx, y: cy, deltaX: 0, deltaY: -200 }); await sleep(400);
+  const z0 = await zoom();
+  ok('zoom avant le plein écran', z0 > 0 && st.w > 0, String(z0));
+  await P.press('e'); await sleep(800);
+  ok('plein écran : zoom gardé', Math.abs(await zoom() / z0 - 1) < 0.01, `${z0} → ${await zoom()}`);
+  ok('plein écran : voie choisie dans la vue', inside(await selRect(), await box('#stage')), JSON.stringify([await selRect(), await box('#stage')]));
+  ok('plein écran : Infos, Annuler, Rétablir dans la barre du bas', await shown('#f-fsinfo') && await P.ev(`[...document.querySelectorAll('.fsgrp .fsonly')].every(e=>e.getClientRects().length>0)`));
+  ok('plein écran : Annuler en icône, comme l\'en-tête', await P.ev(`!!document.querySelector('.fsgrp .fsonly svg.hico')`));
+  // Infos : le panneau à côté de la photo, qui rétrécit ; la voie reste visible
+  await P.click('#f-fsinfo'); await sleep(800);
+  const sb = await box('#stage'), side = await box('.side');
+  ok('Infos : panneau à côté de la photo, sans la recouvrir', side.w > 200 && sb.r <= side.x + 1, JSON.stringify([sb, side]));
+  ok('Infos : voie choisie toujours visible', inside(await selRect(), sb), JSON.stringify([await selRect(), sb]));
+  // Échap : d'abord le panneau, puis la voie, puis le plein écran (même ordre que Retour)
+  await P.press('Escape', 0, 'Escape'); await sleep(300);
+  ok('Échap 1 : panneau fermé, voie gardée, plein écran gardé', await P.ev(`!${E}.S.fsSide && ${E}.S.sel!=null && ${E}.S.fs`));
+  await P.press('Escape', 0, 'Escape'); await sleep(300);
+  ok('Échap 2 : voie désélectionnée', await P.ev(`${E}.S.sel==null && ${E}.S.fs`));
+  ok('sans voie : le bandeau reste (la photo ne bouge pas), « Aucune voie choisie »', await shown('.ctxempty') && await shown('.ctxbar') && !await shown('#f-ctxbar'));
+  await P.press('Escape', 0, 'Escape'); await sleep(600);
+  ok('Échap 3 : sortie du plein écran', await P.ev(`!${E}.S.fs`));
+  // tracé d'une nouvelle voie : 4 points, Retour arrière en retire un, Échap termine, un Ctrl+Z retire la voie
+  const n0 = await P.ev(`${E}.S.routes.length`), undo0 = await P.ev(`${E}.S.undo.length`);
+  await P.press('f'); await sleep(300); // Ajuster : toute la photo à l'écran
+  await P.press('t');
+  const at = async (fx, fy) => { const [x, y] = await P.ev(`(()=>{const b=document.querySelector('#world img').getBoundingClientRect(); return [b.x+b.width*${fx}, b.y+b.height*${fy}];})()`); await P.clickAt(x, y); await sleep(250); };
+  await at(0.56, 0.9); await at(0.57, 0.65); await at(0.58, 0.4); await at(0.59, 0.15);
+  const pts = () => P.ev(`(${E}.S.routes.find(r=>r.id===${E}.S.sel)?.line?.points.length)||0`);
+  ok('tracé : 4 points posés, nouvelle voie', await pts() === 4 && await P.ev(`${E}.S.routes.length`) === n0 + 1, String(await pts()));
+  await P.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 }); // hors de tout point
+  await P.press('Backspace', 0, 'Backspace');
+  ok('Retour arrière : dernier point retiré, tracé en cours', await pts() === 3 && await P.ev(`${E}.S.mode`) === 'draw', String(await pts()));
+  await P.press('Escape', 0, 'Escape'); await sleep(300);
+  ok('Échap : tracé terminé (3 points gardés)', await P.ev(`${E}.S.mode`) === 'select' && await pts() === 3);
+  ok('tracé terminé : une seule étape d\'annulation', await P.ev(`${E}.S.undo.length`) === undo0 + 1, `${undo0} → ${await P.ev(`${E}.S.undo.length`)}`);
+  await P.ev(`document.activeElement && document.activeElement.blur()`);
+  await P.press('z', 2, 'KeyZ'); await sleep(300);
+  ok('un Ctrl+Z : la voie tracée disparaît', await P.ev(`${E}.S.routes.length`) === n0, String(await P.ev(`${E}.S.routes.length`)));
+  // prolonger une voie tracée : Retour arrière pendant le tracé, puis Ctrl+Z rend le tracé d'origine
+  await P.ev(`${E}.selectRoute(${r3}.id)`); await sleep(200);
+  const orig = await P.ev(`JSON.stringify(${r3}.line.points)`);
+  await P.ev(`${E}.setMode('draw', true)`); await sleep(200);
+  await at(0.42, 0.05); await at(0.44, 0.02);
+  await P.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
+  await P.press('Backspace', 0, 'Backspace');
+  await P.press('Escape', 0, 'Escape'); await sleep(200);
+  await P.press('z', 2, 'KeyZ'); await sleep(300);
+  ok('prolongement annulé d\'un coup : tracé d\'origine', await P.ev(`JSON.stringify(${r3}.line.points)`) === orig);
+  ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
+} catch (e) {
+  ok('exécution', false, e.stack || String(e));
+} finally {
+  if (P) await P.close();
+  const gone = new Promise(r => chr.once('exit', r));
+  chr.kill();
+  await Promise.race([gone, sleep(5000)]);
+  await sleep(1500);
+}
+process.exit(failed ? 1 : 0);

@@ -15,6 +15,21 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   voies ou les voies sous avertissement, et masquer projets et voies fermées. Un champ de recherche dans l'en-tête de
   chaque page (la loupe sur téléphone) y mène directement.
 
+### Modifié
+- **Éditeur de tracé plus cohérent entre le mode normal et le plein écran** : la même barre du bas dans les deux modes
+  (‹ voie › aussi en mode normal ; Annuler et Rétablir avec les icônes de l'en-tête en plein écran) ; le zoom est gardé
+  au passage d'un mode à l'autre et la vue se recadre en douceur ; le panneau Infos s'ouvre à côté de la photo au lieu
+  de la recouvrir, la voie choisie reste visible ; l'outil actif garde son nom quand la place manque.
+- **Barre de la voie** : la petite barre qui flottait sur la photo devient un bandeau sobre entre les outils et la
+  photo (pastille, nom et cotation de la voie, puis ses actions) ; elle ne cache plus le tracé et ne bouge plus avec la
+  vue.
+- **Tracé** : `Retour arrière` retire le dernier point posé ; un seul `Ctrl+Z` après la fin du tracé retire tout le
+  tracé (et la voie qu'il a créée) au lieu d'un point à la fois.
+
+### Corrigé
+- **Échap en plein écran** : il referme d'abord le panneau Infos (comme le bouton Retour d'Android) au lieu de
+  désélectionner la voie.
+
 ## [0.13.0] - 2026-12-17
 
 ### Corrigé

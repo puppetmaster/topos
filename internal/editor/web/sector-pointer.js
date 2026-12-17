@@ -305,7 +305,7 @@ function initPointer() {
     down = { x: ev.clientX, y: ev.clientY, moved: false, target: ev.target, shift: ev.shiftKey, alt: ev.altKey || ev.ctrlKey || ev.metaKey, ctrl: ev.ctrlKey || ev.metaKey || !!S.multi, type: 'bg', ev }; // Multi : Ctrl sans clavier
     if (ev.button === 1 || (ev.button === 0 && panning()) || fingerPans(ev)) { // stylet en service : le doigt déplace la vue
       ev.preventDefault();
-      down.type = 'pan'; down.tx = S.view.tx; down.ty = S.view.ty;
+      stopViewAnim(); down.type = 'pan'; down.tx = S.view.tx; down.ty = S.view.ty;
       el.stage.classList.add('panning');
       return;
     }
@@ -384,7 +384,7 @@ function initPointer() {
     // glisser sur le fond (ou un tracé) déplace la vue ; un simple clic sans
     // bouger ajoute toujours un point (traité au relâchement)
     if (down.type === 'bg') {
-      down.type = 'pan'; down.tx = S.view.tx; down.ty = S.view.ty;
+      stopViewAnim(); down.type = 'pan'; down.tx = S.view.tx; down.ty = S.view.ty;
       el.stage.classList.add('panning');
     }
     if (down.type === 'pan') {
@@ -456,13 +456,7 @@ function initPointer() {
     if ((k === 'm' || k === 'M') && !ev.repeat) { setNoMagnet(true); return; }
     if (ev.code === 'Space') { ev.preventDefault(); S.space = true; el.stage.classList.add('pan'); return; }
     if (k === '/') { ev.preventDefault(); if (S.sel != null) deselect(); showTab('routes'); el.filter.focus(); el.filter.select(); return; }
-    if (k === 'Escape') {
-      if (S.calib || S.align) { leaveModes(); return; }
-      if (S.mode === 'draw') { finishDraw(true); return; }
-      if (S.mode !== 'select' && !S.buf) { setMode('select'); return; }
-      if (S.buf) setBuf(''); else if (S.selPts.length) { S.selPt = null; renderSvg(); updateHint(); } else if (S.sel != null) deselect();
-      return;
-    }
+    if (k === 'Escape') { if (stepBack()) ev.preventDefault(); return; } // même ordre que Retour (sector-view.js)
     if (k === 'Enter') {
       if (S.buf) {
         const q = S.buf.toLowerCase();
@@ -478,6 +472,7 @@ function initPointer() {
     }
     if (k === 'Delete' || k === 'Backspace') {
       ev.preventDefault();
+      if (S.mode === 'draw' && S.hoverPt == null && S.selPts.length <= 1) { dropDrawPoint(); return; }
       if (S.selPts.length > 1) deleteSelection(); else deletePoint(S.hoverPt != null ? S.hoverPt : S.selPt);
       return;
     }

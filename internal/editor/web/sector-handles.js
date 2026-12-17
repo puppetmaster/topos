@@ -293,18 +293,26 @@ function initNodeBar() {
   el.nodeBar.replaceChildren(el.nodeCount, ...el.nodeBtns, el.nodeNone);
 }
 
-// Barre de la voie choisie, posée sur la photo à côté du tracé (outil Sélection, pas pendant un panneau d'outil ni le calage
-// de l'image de référence). Boutons de type de nœud : seulement si au moins un nœud de la voie est sélectionné ; ils
-// agissent sur tous les nœuds sélectionnés (types différents : état « mixed »). « Prolonger depuis le pied / le sommet » :
-// quand le premier ou le dernier nœud est le seul sélectionné.
+// Bandeau de la voie choisie (entre les outils et la photo) : pastille, nom et cotation de la voie ; ses actions sur le
+// tracé en outil Sélection seulement (pas pendant un panneau d'outil ni le calage de l'image de référence). Boutons de
+// type de nœud : seulement si au moins un nœud de la voie est sélectionné ; ils agissent sur tous les nœuds sélectionnés
+// (types différents : état « mixed »). « Prolonger depuis le pied / le sommet » : quand le premier ou le dernier nœud
+// est le seul sélectionné.
 function syncCtxBar() {
   const r = selRoute(), l = r && r.line, idx = S.selPts;
   const on = !!(l && l.photo === S.photoId && l.points.length >= 2 && photo() && !S.hideLines && S.mode === 'select' && !S.tool && !S.align && !S.calib);
-  el.ctxBar.hidden = !on;
+  el.ctxBar.hidden = !photo();
+  el.ctxEmpty.hidden = !!r;
+  el.ctxNum.parentNode.hidden = !r;
+  if (r) {
+    el.ctxNum.textContent = r.num || '?';
+    el.ctxNum.style.background = r.color || unknownBand().color;
+    el.ctxNum.style.color = r.text || '#fff';
+    el.ctxName.replaceChildren(h('b', null, r.name || '(sans nom)'), r.grade ? h('span', { class: 'ctxgrade' }, r.grade) : '');
+    el.ctxName.title = (r.num || '?') + ' · ' + (r.name || '(sans nom)') + (r.grade ? ' · ' + r.grade : '');
+  }
+  el.ctxActs.hidden = !on;
   if (!on) return;
-  el.ctxNum.textContent = r.num || '?';
-  el.ctxNum.style.background = r.color || unknownBand().color;
-  el.ctxNum.style.color = r.text || '#fff';
   const nodes = idx.length > 0 && idx.every(i => l.points[i]);
   const endSel = nodes && idx.length === 1 && (idx[0] === 0 || idx[0] === l.points.length - 1) ? (idx[0] === 0 ? 'foot' : 'top') : null;
   el.extendBtn.hidden = !endSel;
@@ -330,36 +338,7 @@ function syncCtxBar() {
     el.nodeNone.disabled = idx.every(i => { const nd = getNode(l, i); return nd && nd.type === 'corner' && !(nd.in || nd.out); });
     el.nodeCount.textContent = idx.length > 1 ? idx.length + ' nœuds sélectionnés' : '';
   }
-  placeCtxBar();
 }
-
-// Place la barre près du tracé (au-dessus du sommet, sinon à droite, à gauche, sous le pied), toujours dans la photo.
-// Zone photo étroite (téléphone, aperçu PDF ouvert) : en bas à gauche, pour ne pas suivre le doigt.
-function placeCtxBar() {
-  const b = el.ctxBar;
-  if (!b || b.hidden) return;
-  const r = selRoute(), l = r && r.line;
-  if (!l) return;
-  const v = S.view, W = el.stage.clientWidth, H = el.stage.clientHeight, bw = b.offsetWidth, bh = b.offsetHeight, m = 8, gap = 18;
-  const clampX = x => Math.max(m, Math.min(W - bw - m, x)), clampY = y => Math.max(m, Math.min(H - bh - m, y));
-  let x, y;
-  if (W < 600) { x = m; y = H - bh - m; } else {
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, xTop = 0;
-    for (const p of l.points) {
-      const sx = p[0] * S.W * v.s + v.tx, sy = p[1] * S.H * v.s + v.ty;
-      if (sy < y0) { y0 = sy; xTop = sx; }
-      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y1 = Math.max(y1, sy);
-    }
-    const top = clampY(Math.max(y0, m));
-    // au-dessus du sommet (rarement d'autres tracés), sinon à droite, à gauche, enfin sous le pied
-    if (y0 - gap - bh >= m) { x = clampX(xTop - bw / 2); y = y0 - gap - bh; }
-    else if (x1 + gap + bw <= W - m) { x = Math.max(m, x1 + gap); y = top; }
-    else if (x0 - gap - bw >= m) { x = Math.min(W - bw - m, x0 - gap - bw); y = top; }
-    else { x = clampX(x0); y = clampY(y1 + gap); }
-  }
-  b.style.left = Math.round(x) + 'px'; b.style.top = Math.round(y) + 'px';
-}
-
 
 function toggleBelay(i) {
   const r = selRoute();

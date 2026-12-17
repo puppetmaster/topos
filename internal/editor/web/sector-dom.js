@@ -321,7 +321,7 @@ function initDom() {
     el.toolHelp, el.toolExtra);
   el.guide = h('div', { class: 'guide', hidden: true });
 
-  // barre de la voie choisie : posée sur la photo, à côté du tracé (outil Sélection). Type du ou des nœuds
+  // actions du bandeau de la voie choisie (outil Sélection), voir el.ctxBar plus bas. Type du ou des nœuds
   // sélectionnés, prolonger un bout, simplifier, départ commun ; le reste (aimant, positions, effacer) sous ⋯.
   el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true });
   el.extendBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-extend', hidden: true, 'aria-pressed': 'false', onclick: () => startExtend(el.extendBtn.dataset.end) });
@@ -330,14 +330,20 @@ function initDom() {
   el.simplifyBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-simplify', onclick: () => openSimplify() }, 'Simplifier…');
   el.commonBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-common', title: 'Reprendre le début du tracé d\'une autre voie de la photo (aperçu avant d\'appliquer)', onclick: () => openCommon() }, 'Départ commun…');
   el.ctxMore = kebab('Autres actions sur le tracé', () => ctxMoreItems(), { id: 'f-ctxmore', title: 'Aimant, positions automatiques, effacer le tracé…' });
+  // bandeau de la voie choisie, entre les outils et la photo (jamais sur la photo) : pastille, nom et cotation, puis les
+  // actions sur le tracé (outil Sélection) et le nœud partagé ; sans voie choisie, une indication discrète. Toujours là
+  // quand le secteur a une photo : choisir une voie ne fait pas bouger la photo.
   el.ctxNum = h('span', { class: 'ctxnum', 'aria-hidden': 'true' });
-  el.ctxBar = h('div', { class: 'ctxbar', id: 'f-ctxbar', role: 'toolbar', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
-    el.ctxNum, el.nodeBar, el.removePtBtn, el.extendBtn, el.simplifyBtn, el.commonBtn, h('span', { class: 'kebabbox' }, el.ctxMore));
+  el.ctxName = h('span', { class: 'ctxname' });
+  el.ctxEmpty = h('span', { class: 'ctxempty' }, 'Aucune voie choisie');
+  el.ctxActs = h('div', { class: 'ctxacts', id: 'f-ctxbar', role: 'toolbar', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
+    el.nodeBar, el.removePtBtn, el.extendBtn, el.simplifyBtn, el.commonBtn, h('span', { class: 'kebabbox' }, el.ctxMore));
+  el.ctxBar = h('div', { class: 'ctxbar', hidden: true }, el.ctxEmpty, h('span', { class: 'ctxroute' }, el.ctxNum, el.ctxName), el.ctxActs, el.sharedGrp);
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
   el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);
-  // plein écran (setFullscreen) : la colonne des voies disparaît ; la barre du bas reçoit le choix de la voie et
-  // Annuler / Rétablir (l'en-tête aussi est masqué). Le bouton est une icône dans le coin de la photo, comme sur une
+  // plein écran (setFullscreen) : la colonne des voies et l'en-tête disparaissent ; la barre du bas, la même dans les
+  // deux modes, reçoit en plus Infos et Annuler / Rétablir. Le bouton est une icône dans le coin de la photo, comme sur une
   // carte ou une vidéo ; il y reste pour sortir du plein écran.
   el.fsBtn = h('button', { class: 'btn ib fsbtn', type: 'button', id: 'f-fs', 'aria-pressed': 'false', 'aria-keyshortcuts': 'E', onclick: () => toggleFullscreen() });
   el.fsRoute = h('select', { id: 'f-fsroute', 'aria-label': 'Voie choisie', title: 'Voie choisie (○ : pas encore tracée)', onchange: ev => {
@@ -346,11 +352,14 @@ function initDom() {
   } });
   el.fsPrev = h('button', { class: 'btn sm', type: 'button', title: 'Voie précédente (↑)', 'aria-label': 'Voie précédente', onclick: () => stepRoute(-1) }, '‹');
   el.fsNext = h('button', { class: 'btn sm', type: 'button', title: 'Voie suivante (↓)', 'aria-label': 'Voie suivante', onclick: () => stepRoute(1) }, '›');
-  el.fsUndo = h('button', { class: 'btn sm', type: 'button', title: 'Annuler (Ctrl+Z)', 'aria-label': 'Annuler', onclick: () => undo() }, '↶');
-  el.fsRedo = h('button', { class: 'btn sm', type: 'button', title: 'Rétablir (Ctrl+Maj+Z)', 'aria-label': 'Rétablir', onclick: () => redo() }, '↷');
-  el.fsInfo = h('button', { class: 'btn sm ib', type: 'button', id: 'f-fsinfo', 'aria-pressed': 'false', title: 'Informations de la voie (nom, cotation, description…) et réglages du secteur, par-dessus la photo', onclick: () => toggleFsSide() },
+  // Annuler / Rétablir du plein écran : les mêmes icônes que dans l'en-tête (masqué en plein écran)
+  el.fsUndo = undoBtn(() => undo()); el.fsUndo.classList.add('sm', 'fsonly'); el.fsUndo.type = 'button';
+  el.fsRedo = redoBtn(() => redo()); el.fsRedo.classList.add('sm', 'fsonly'); el.fsRedo.type = 'button';
+  el.fsInfo = h('button', { class: 'btn sm ib fsonly', type: 'button', id: 'f-fsinfo', 'aria-pressed': 'false', title: 'Informations de la voie (nom, cotation, description…) et réglages du secteur, par-dessus la photo', onclick: () => toggleFsSide() },
     svgIco([sv('path', { d: 'M10.5 2.5l3 3-7.5 7.5H3v-3z' }), sv('path', { d: 'M9 4l3 3' })]), h('span', { class: 'lb' }, 'Infos'));
-  el.fsGrp = h('div', { class: 'fsgrp', role: 'group', 'aria-label': 'Voie et historique' }, el.fsPrev, el.fsRoute, el.fsNext, el.fsInfo, el.fsUndo, el.fsRedo);
+  // choix de la voie (‹ voie ›) dans les deux modes ; Infos, Annuler et Rétablir en plein écran seulement (.fsonly) :
+  // en mode normal, la colonne des voies et l'en-tête les portent déjà
+  el.fsGrp = h('div', { class: 'fsgrp', role: 'group', 'aria-label': 'Voie choisie et historique' }, el.fsPrev, el.fsRoute, el.fsNext, el.fsInfo, el.fsUndo, el.fsRedo);
   // Multi : sélection multiple sans clavier (écran tactile, stylet) ; tant qu'il est enfoncé, toucher un nœud l'ajoute
   // ou le retire (comme Ctrl + clic) et glisser sur le fond trace un rectangle qui ajoute (comme Ctrl + glisser)
   el.multiBtn = h('button', { class: 'btn sm ib multibtn', type: 'button', id: 'f-multi', hidden: true, 'aria-pressed': 'false',
@@ -529,7 +538,7 @@ function initDom() {
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
 
-  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.sharedGrp, el.ctxBar, el.fsBtn), el.bar), el.side);
+  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, el.ctxBar, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn), el.bar), el.side);
   el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
   app.replaceChildren(el.editor);
   setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * (window.innerWidth <= 600 ? 0.36 : 0.42)) || 300, true);

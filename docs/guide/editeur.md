@@ -200,8 +200,9 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
   pastille, une cotation ou un nom le déplace ; glisser le fond déplace la vue. Un clic n'ajoute **jamais** de point
   dans cet outil.
 - **Tracer** (`T`) : crée et trace une voie. Sans voie choisie, le premier clic crée une voie au numéro suivant ; on
-  clique ensuite du pied au sommet. On termine par le bouton Terminer, `Entrée`, `Échap`, un double-clic ou un clic
-  sur le dernier point. Une voie créée en traçant a son nom prêt à être saisi. Sur une voie déjà tracée, cliquer sur le
+  clique ensuite du pied au sommet ; `Retour arrière` retire le dernier point posé. On termine par le bouton Terminer,
+  `Entrée`, `Échap`, un double-clic ou un clic sur le dernier point. Un seul `Ctrl+Z` juste après retire tout le tracé
+  (et la voie qu'il a créée). Une voie créée en traçant a son nom prêt à être saisi. Sur une voie déjà tracée, cliquer sur le
   trait insère un point sans déformer la courbe, et cliquer au-delà d'un bout **prolonge** le sommet ou le pied.
 - **Relais** (`R`) : cliquer un point en fait un relais (ou plus), cliquer sur le trait ajoute un point relais. Le type
   de relais se choisit dans la barre.
@@ -225,8 +226,8 @@ La liste se filtre (`/`). « **À tracer (n)** » ne montre que les voies sans t
 
 ### La barre de la voie
 
-Dans l'outil Sélection, une petite barre se pose sur la photo, à côté du tracé de la voie choisie. Elle regroupe les
-actions sur le tracé : type des nœuds sélectionnés, « Retirer », « + Prolonger le pied / le sommet »,
+Entre les outils et la photo, un bandeau rappelle la voie choisie (pastille, nom, cotation) ; il ne recouvre jamais la
+photo et reste le même en plein écran. Dans l'outil Sélection, il regroupe à droite les actions sur le tracé : type des nœuds sélectionnés, « Retirer », « + Prolonger le pied / le sommet »,
 **Simplifier…**, **Départ commun…** et le menu ⋯ (aimant, positions automatiques, effacer le tracé).
 
 ### L'onglet Secteur
@@ -308,8 +309,9 @@ d'en importer une, de régler son opacité et de la caler :
 - **Au stylet** : dès le premier contact, la paume est ignorée et le doigt ne sert plus qu'à déplacer et zoomer (le
   bouton à main de la barre rend l'édition au doigt). Dans l'outil Tracer, glisser le stylet trace la voie d'un trait :
   au lever, il est simplifié en points ordinaires. La gomme du stylet retire un point.
-- **Plein écran** (`E`) : la photo seule, avec une barre pour changer de voie, annuler et ouvrir la fiche par-dessus
-  (**Infos**).
+- **Plein écran** (`E`) : la photo seule. La barre du bas est la même qu'en mode normal (zoom, ‹ voie ›), avec en plus
+  Annuler, Rétablir et **Infos**, qui ouvre la fiche à côté de la photo (en dessous sur téléphone) sans cacher la voie.
+  Le zoom est gardé d'un mode à l'autre ; une photo vue en entier est réajustée en douceur.
 - **Pavé de cotation** : sur écran tactile, des pastilles composent la cotation (chiffre, lettre, signe) et rappellent
   celles déjà utilisées dans le secteur.
 - **Application Android** : le bouton Retour défait d'abord ce qui est ouvert (menu, panneau, tracé en cours…), puis
@@ -407,7 +409,8 @@ un bouton « Utiliser du texte noir / blanc »), couleurs du texte et de l'accen
 | `G` | cotation de la voie : position automatique |
 | numéro puis `Entrée` ; `↑` `↓` | aller à une voie ; voie précédente, suivante |
 | `/` | filtrer la liste des voies |
-| `Échap` | désélectionner (les nœuds, puis la voie) |
+| `Échap` | refermer, un cran à la fois : panneau d'outil ou Infos, tracé en cours, outil, nœuds, voie, plein écran |
+| `Retour arrière` (outil Tracer) | retirer le dernier point posé |
 | molette ; glisser le fond | zoomer ; déplacer la vue (aussi `Espace`+glisser) |
 | `F`, `+`, `-` | ajuster, zoomer, dézoomer |
 | `E` | plein écran |
