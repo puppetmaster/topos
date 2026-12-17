@@ -66,8 +66,12 @@ publiées. Un clic suffit : croquis récupère d'abord ce qui a été modifié a
 l'équipe), le réunit avec votre travail, envoie le tout, puis remet le site à jour.
 
 Sans attendre de publier, croquis récupère aussi tout seul, toutes les deux minutes tant que l'éditeur est ouvert, ce que
-les autres ont envoyé : les pages ouvertes se mettent à jour et un message le signale. Rien n'est envoyé sans vous. Si
-vous êtes en train de modifier un fichier, la récupération attend la prochaine version (quelques minutes de calme) ;
+les autres ont envoyé : les pages ouvertes se mettent à jour et un message dit qui a modifié le topo (« Topo mis à jour :
+une version faite ailleurs par Camille récupérée », avec un lien vers l'**Historique**). Le message vient aussi pour
+ce qui est arrivé juste à l'ouverture de croquis, et une seule fois par appareil. La fenêtre Publier dit quand croquis a
+vérifié pour la dernière fois et ce qu'il a reçu. Rien n'est envoyé sans vous. Si
+vous êtes en train de modifier un fichier, la récupération attend la prochaine version (quelques minutes de calme) :
+une flèche ↓ sur le bouton **Publier** le signale, et un clic sur Publier la fait tout de suite ;
 si les mêmes lignes ont changé des deux côtés, rien n'est touché : le bouton **Publier** porte un « ! » et vous laisse
 choisir, fichier par fichier, quelle version garder.
 

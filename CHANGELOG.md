@@ -38,6 +38,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   tracé (et la voie qu'il a créée) au lieu d'un point à la fois.
 
 ### Corrigé
+- **Mises à jour faites ailleurs enfin visibles** : le message « Topo mis à jour » dit qui a modifié le topo et mène à
+  l'Historique. Il n'était jamais montré pour une récupération faite à l'ouverture de croquis (le cas le plus courant),
+  et arrivait jusqu'à une minute en retard. Des versions qui attendent la fin de vos modifications sont signalées par
+  une flèche ↓ sur **Publier**, et la fenêtre Publier dit quand croquis a vérifié pour la dernière fois.
 - **Ctrl+Z juste après un tracé** : le curseur posé dans le nom de la nouvelle voie n'empêche plus d'annuler le tracé.
 - **Échap en plein écran** : il referme d'abord le panneau Infos (comme le bouton Retour d'Android) au lieu de
   désélectionner la voie.

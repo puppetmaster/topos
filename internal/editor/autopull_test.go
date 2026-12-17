@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -81,7 +82,7 @@ func TestAutoPull(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.autoPull(t.Context())
-	if p := pull(); p.Behind != 1 || p.Merged != 0 || p.Conflict || p.Error != "" || strings.Contains(topoYAML(dir), "Ailleurs") {
+	if p := pull(); p.Behind != 1 || p.Merged != 0 || p.Conflict || p.Error != "" || strings.Contains(topoYAML(dir), "Ailleurs") || !slices.Equal(p.By, []string{"x"}) {
 		t.Fatalf("en cours : %+v", p)
 	}
 	// versionnée : fusionnée
@@ -89,7 +90,7 @@ func TestAutoPull(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.autoPull(t.Context())
-	if p := pull(); p.Merged != 1 || p.Behind != 0 || p.MergedAt == nil || p.Conflict {
+	if p := pull(); p.Merged != 1 || p.Behind != 0 || p.MergedAt == nil || p.Conflict || p.LastMerged != 1 || !slices.Equal(p.MergedBy, []string{"x"}) {
 		t.Fatalf("fusion : %+v", p)
 	}
 	if !strings.Contains(topoYAML(dir), "title: Ailleurs") {
@@ -100,7 +101,7 @@ func TestAutoPull(t *testing.T) {
 	}
 	// rien de neuf : la date de la dernière fusion reste
 	s.autoPull(t.Context())
-	if p := pull(); p.Merged != 0 || p.MergedAt == nil {
+	if p := pull(); p.Merged != 0 || p.MergedAt == nil || p.LastMerged != 1 || !slices.Equal(p.MergedBy, []string{"x"}) {
 		t.Fatalf("rien de neuf : %+v", p)
 	}
 

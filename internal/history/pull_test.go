@@ -54,7 +54,7 @@ func TestPull(t *testing.T) {
 	write(a, "y.yaml", "deux\n")
 	commit(ra, "v1")
 	// branche jamais envoyée : rien à récupérer, rien d'envoyé
-	if res, err := ra.Pull(ctx, SyncOptions{}); err != nil || res != (PullResult{}) {
+	if res, err := ra.Pull(ctx, SyncOptions{}); err != nil || res.Behind != 0 || res.Merged != 0 || res.Busy || res.Authors != nil {
 		t.Fatalf("avant envoi : %+v %v", res, err)
 	}
 	if n := ra.Ahead(); n != -1 {
@@ -82,7 +82,7 @@ func TestPull(t *testing.T) {
 	locked := 0
 	lock := func() func() { locked++; return func() {} }
 	res, err := ra.Pull(ctx, SyncOptions{Lock: lock})
-	if err != nil || !res.Busy || res.Behind != 1 || res.Merged != 0 || locked != 1 {
+	if err != nil || !res.Busy || res.Behind != 1 || res.Merged != 0 || locked != 1 || len(res.Authors) != 1 {
 		t.Fatalf("modifications en cours : %+v %v (verrou %d)", res, err, locked)
 	}
 	if read(a, "x.yaml") != "un\n" {
@@ -115,7 +115,7 @@ func TestPull(t *testing.T) {
 		t.Errorf("b/y.yaml = %q", read(b, "y.yaml"))
 	}
 	// rien de neuf
-	if res, err := rb.Pull(ctx, SyncOptions{}); err != nil || res != (PullResult{}) {
+	if res, err := rb.Pull(ctx, SyncOptions{}); err != nil || res.Behind != 0 || res.Merged != 0 || res.Busy || res.Authors != nil {
 		t.Fatalf("rien de neuf : %+v %v", res, err)
 	}
 

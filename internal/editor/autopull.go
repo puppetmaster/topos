@@ -32,9 +32,13 @@ type pullState struct {
 	At       time.Time  `json:"at"`
 	Behind   int        `json:"behind,omitempty"`    // versions faites ailleurs pas encore fusionnées
 	Merged   int        `json:"merged,omitempty"`    // versions fusionnées par la dernière récupération
+	By       []string   `json:"by,omitempty"`        // auteurs des versions faites ailleurs (Behind ou Merged)
 	MergedAt *time.Time `json:"merged_at,omitempty"` // dernière fusion automatique
-	Conflict bool       `json:"conflict,omitempty"`  // fusion impossible : « Publier » pour choisir
-	Error    string     `json:"error,omitempty"`     // récupération impossible (réseau, accès…)
+	// LastMerged, MergedBy : nombre de versions et auteurs de la dernière fusion automatique (gardés avec MergedAt)
+	LastMerged int      `json:"last_merged,omitempty"`
+	MergedBy   []string `json:"merged_by,omitempty"`
+	Conflict   bool     `json:"conflict,omitempty"` // fusion impossible : « Publier » pour choisir
+	Error      string   `json:"error,omitempty"`    // récupération impossible (réseau, accès…)
 }
 
 func (g *ghState) getPull() pullState {
@@ -43,12 +47,12 @@ func (g *ghState) getPull() pullState {
 	return g.pull
 }
 
-// setPull remplace l'état ; la date de la dernière fusion est gardée si p n'en a pas.
+// setPull remplace l'état ; la dernière fusion (date, nombre, auteurs) est gardée si p n'en a pas.
 func (g *ghState) setPull(p pullState) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if p.MergedAt == nil {
-		p.MergedAt = g.pull.MergedAt
+		p.MergedAt, p.LastMerged, p.MergedBy = g.pull.MergedAt, g.pull.LastMerged, g.pull.MergedBy
 	}
 	g.pull = p
 }
@@ -95,7 +99,7 @@ func (s *Server) autoPull(ctx context.Context) {
 		return
 	}
 	prev := s.gh.getPull()
-	st := pullState{At: time.Now(), Behind: res.Behind, Merged: res.Merged}
+	st := pullState{At: time.Now(), Behind: res.Behind, Merged: res.Merged, By: res.Authors}
 	switch {
 	case errors.Is(err, history.ErrConflict), errors.Is(err, history.ErrUnrelated):
 		st.Conflict = true
@@ -107,7 +111,7 @@ func (s *Server) autoPull(ctx context.Context) {
 	}
 	if res.Merged > 0 {
 		now := st.At
-		st.MergedAt = &now
+		st.MergedAt, st.LastMerged, st.MergedBy = &now, res.Merged, res.Authors
 		s.logf("récupération automatique : %d version(s) faite(s) ailleurs fusionnée(s)", res.Merged)
 		select { // les pages ouvertes relisent sans attendre la surveillance des fichiers
 		case s.wake <- struct{}{}:

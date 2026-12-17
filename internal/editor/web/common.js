@@ -94,6 +94,7 @@ function liveEvents(where, onChange) {
   LIVE.where = where;
   const es = new EventSource('/api/events?where=' + encodeURIComponent(where));
   es.onmessage = e => {
+    if (e.data === 'github:data') { if (typeof pubBadgeRefresh === 'function') pubBadgeRefresh(); return; } // récupération automatique
     let m;
     try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.type === 'hello') LIVE.you = m.you || '';
