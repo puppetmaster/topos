@@ -20,6 +20,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   change rien : le bouton « Publier » porte un « ! » et propose de choisir quoi garder.
 
 ### Modifié
+- Publier le site : si quelqu'un d'autre publie au même moment, la publication repart de la version en ligne
+  (jusqu'à 3 essais, sans jamais l'écraser) au lieu de demander de la relancer.
 - Service hébergé : l’accueil présente les espaces en cartes avec les rôles, les portées d’accès et des raccourcis; l’état sans espace indique comment recevoir une invitation.
 - Éditeur mobile : le panneau des voies et réglages se replie sans laisser son contenu déborder sur la photo; le bouton indique clairement l’action et l’état.
 - Éditeur : sur tablette ou dans une fenêtre étroite, « À enregistrer » et « Envoi… » restent écrits dans l'en-tête ; les mises à jour reçues d'ailleurs restent signalées plus longtemps.
