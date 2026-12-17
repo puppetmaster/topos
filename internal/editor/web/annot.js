@@ -8,11 +8,19 @@ const ANNOT_KINDS = [
   { id: 'path', label: 'Chemin', tip: 'tracé libre (sentier, flèche, limite) : cliquez les points, Entrée pour terminer' },
   { id: 'text', label: 'Texte', tip: 'texte d\'indication : cliquez où le poser' },
   { id: 'picto', label: 'Picto', tip: 'pictogramme : cliquez où le poser' },
+  { id: 'belay', label: 'Relais', tip: 'relais hors des voies (rappel, arbre, sortie…) : cliquez où le poser' },
   { id: 'zone', label: 'Zone', tip: 'zone hachurée (interdiction) : cliquez les sommets, Entrée pour fermer' },
 ];
-const ANNOT_STYLES = [['sentier', 'Sentier (pointillés)'], ['fleche', 'Flèche'], ['limite', 'Limite (tirets rouges)']];
-const ANNOT_PICTOS = [['interdit', 'Escalade interdite'], ['faune', 'Faune protégée'], ['chute_pierres', 'Chute de pierres'], ['danger', 'Danger'], ['info', 'Information'], ['eau', 'Point d\'eau'], ['parking', 'Parking']];
-const ANNOT_COLORS = { sentier: '#7a4a12', fleche: '#111111', limite: '#d40000' };
+const ANNOT_STYLES = [['sentier', 'Sentier (pointillés)'], ['fleche', 'Flèche'], ['double', 'Double flèche'], ['rappel', 'Descente en rappel'], ['limite', 'Limite (tirets)']];
+const ANNOT_PICTOS = [['interdit', 'Escalade interdite'], ['faune', 'Faune protégée'], ['chute_pierres', 'Chute de pierres'], ['danger', 'Danger'], ['info', 'Information'], ['eau', 'Point d\'eau'], ['parking', 'Parking'],
+  ['acces', 'Accès'], ['descente', 'Descente'], ['instable', 'Rocher instable'], ['abri', 'Abri'], ['vue', 'Point de vue']];
+const ANNOT_BELAYS = [['relais', 'Relais'], ['moulinette', 'Moulinette'], ['rappel', 'Rappel'], ['chaine', 'Relais chaîné'], ['non_relie', 'Points non reliés'], ['arbre', 'Arbre'], ['sommet', 'Sortie au sommet'], ['a_equiper', 'Relais à équiper']];
+const ANNOT_FILLS = [['hachures', 'Hachures'], ['teinte', 'Teinte'], ['contour', 'Contour seul']];
+// couleurs par défaut (internal/model annotDefaultColor) et nuancier proposé
+const ANNOT_COLORS = { sentier: '#7a4a12', fleche: '#111111', double: '#111111', rappel: '#1565c0', limite: '#d40000', zone: '#d40000', text: '#111111' };
+const ANNOT_PALETTE = [['#d40000', 'rouge'], ['#ef6c00', 'orange'], ['#f9a825', 'jaune'], ['#2e7d32', 'vert'], ['#1565c0', 'bleu'], ['#6a1b9a', 'violet'], ['#7a4a12', 'brun'], ['#111111', 'noir'], ['#ffffff', 'blanc']];
+const annotColor = a => (a.color && /^#[0-9a-f]{6}$/i.test(a.color) && (a.kind === 'path' || a.kind === 'zone' || a.kind === 'text')) ? a.color.toLowerCase()
+  : a.kind === 'path' ? (ANNOT_COLORS[a.style || 'sentier'] || ANNOT_COLORS.sentier) : (ANNOT_COLORS[a.kind] || '#111111');
 const ANNOT_RED = '#d40000';
 const ANNOT_TEXT_MAX = 200;
 
@@ -66,40 +74,56 @@ let annotHatchN = 0;
 function annotLayer(list, W, H, k, opt) {
   opt = opt || {};
   const g = sv('g', { class: 'annots' }), marks = [];
-  const hid = 'an-hatch-' + (++annotHatchN);
   const lw = Math.max(2, 0.0035 * W);
-  g.append(sv('defs', null, sv('pattern', { id: hid, patternUnits: 'userSpaceOnUse', width: 0.014 * W, height: 0.014 * W, patternTransform: 'rotate(45)' },
-    sv('rect', { width: 0.005 * W, height: 0.014 * W, fill: ANNOT_RED, 'fill-opacity': 0.55 }))));
+  // un motif hachuré par couleur de zone
+  const defs = sv('defs'), hatches = {}, run = ++annotHatchN;
+  const hatch = col => {
+    if (!hatches[col]) {
+      hatches[col] = 'an-hatch-' + run + '-' + col.slice(1);
+      defs.append(sv('pattern', { id: hatches[col], patternUnits: 'userSpaceOnUse', width: 0.014 * W, height: 0.014 * W, patternTransform: 'rotate(45)' },
+        sv('rect', { width: 0.005 * W, height: 0.014 * W, fill: col, 'fill-opacity': 0.55 })));
+    }
+    return `url(#${hatches[col]})`;
+  };
+  g.append(defs);
   const sels = opt.sels || (opt.sel != null ? [opt.sel] : []);
   (list || []).forEach((a, i) => {
     if (opt.edit && a._hid) return;
     const isSel = sels.includes(i), data = opt.edit && !a.locked ? { 'data-an': i } : {};
     const px = p => [p[0] * W, p[1] * H];
     if (a.kind === 'path' && a.points && a.points.length) {
-      const segs = annotSmooth(a.points.map(px)), st = a.style || 'sentier', col = ANNOT_COLORS[st] || ANNOT_COLORS.sentier;
+      const segs = annotSmooth(a.points.map(px)), st = a.style || 'sentier', col = annotColor(a);
       const d = segs.length ? annotD(segs) : `M${px(a.points[0]).join(' ')}`;
-      const w = st === 'sentier' ? lw : lw * 1.15;
-      const dash = st === 'sentier' ? `${w * 2.6} ${w * 2}` : st === 'limite' ? `${w * 3.6} ${w * 2}` : null;
+      const w = (st === 'sentier' ? lw : lw * 1.15) * (a.size || 1);
+      const dash = st === 'sentier' ? `${w * 2.6} ${w * 2}` : st === 'limite' ? `${w * 3.6} ${w * 2}` : st === 'rappel' ? `${w * 4} ${w * 1.6} ${w * 0.6} ${w * 1.6}` : null;
       if (opt.edit && !a.locked) g.append(sv('path', { ...data, d, fill: 'none', stroke: 'transparent', 'stroke-width': 16 * k, 'stroke-linecap': 'round', class: 'an-hit' }));
       if (isSel) g.append(sv('path', { d, fill: 'none', stroke: '#2b7cff', 'stroke-opacity': 0.45, 'stroke-width': w * 2.1 + 8 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
       g.append(sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.85, 'stroke-width': w * 2.1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
         sv('path', { d, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dash, 'pointer-events': 'none' }));
-      if (st === 'fleche' && segs.length) {
-        const ad = annotArrow(segs[segs.length - 1], W);
-        if (ad) g.append(sv('path', { ...data, d: ad, fill: col, stroke: '#fff', 'stroke-width': w * 0.6, 'paint-order': 'stroke fill' }));
+      if ((st === 'fleche' || st === 'double' || st === 'rappel') && segs.length) {
+        const s0 = segs[0], heads = [annotArrow(segs[segs.length - 1], W)];
+        if (st === 'double') heads.push(annotArrow({ p0: s0.p1, c1: s0.c2, c2: s0.c1, p1: s0.p0 }, W));
+        for (const ad of heads) if (ad) g.append(sv('path', { ...data, d: ad, fill: col, stroke: '#fff', 'stroke-width': lw * 0.6, 'paint-order': 'stroke fill' }));
       }
     } else if (a.kind === 'zone' && a.points && a.points.length) {
       const d = a.points.map((p, j) => (j ? 'L' : 'M') + px(p).map(v => v.toFixed(1)).join(' ')).join(' ') + (a.points.length >= 3 ? ' Z' : '');
       if (isSel) g.append(sv('path', { d, fill: 'none', stroke: '#2b7cff', 'stroke-opacity': 0.45, 'stroke-width': lw * 1.8 + 8 * k, 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
       g.append(sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.8, 'stroke-width': lw * 1.8, 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
-        sv('path', { ...data, d, fill: a.points.length >= 3 ? `url(#${hid})` : 'none', stroke: ANNOT_RED, 'stroke-width': lw * 0.9, 'stroke-dasharray': `${lw * 3} ${lw * 1.8}`, 'stroke-linejoin': 'round' }));
+        sv('path', { ...data, d, fill: a.points.length < 3 || a.fill === 'contour' ? 'none' : a.fill === 'teinte' ? annotColor(a) : hatch(annotColor(a)), 'fill-opacity': a.fill === 'teinte' ? 0.28 : 1,
+          stroke: annotColor(a), 'stroke-width': lw * 0.9, 'stroke-dasharray': `${lw * 3} ${lw * 1.8}`, 'stroke-linejoin': 'round' }));
+      // une zone sans remplissage se choisit aussi par son intérieur
+      if (opt.edit && !a.locked && a.fill === 'contour' && a.points.length >= 3) g.append(sv('path', { ...data, d, fill: 'transparent', stroke: 'none', class: 'an-hit' }));
     } else if (a.kind === 'picto' && a.at) {
       const d = Math.max(0.045 * W, 12 * k) * (a.size || 1), [x, y] = px(a.at);
       if (isSel) marks.push(sv('circle', { cx: x, cy: y, r: d * 0.62, fill: 'none', stroke: '#2b7cff', 'stroke-width': 3 * k, 'pointer-events': 'none' }));
       marks.push(sv('use', { ...data, href: '/_edit/pictos.svg#pic-' + a.picto, x: x - d / 2, y: y - d / 2, width: d, height: d }));
+    } else if (a.kind === 'belay' && a.at) {
+      const d = Math.max(0.03 * W, 10 * k) * (a.size || 1), [x, y] = px(a.at);
+      if (isSel) marks.push(sv('circle', { cx: x, cy: y, r: d * 0.66, fill: 'none', stroke: '#2b7cff', 'stroke-width': 3 * k, 'pointer-events': 'none' }));
+      marks.push(sv('use', { ...data, href: '/_edit/belays.svg#bel-' + a.belay, x: x - d / 2, y: y - d / 2, width: d, height: d }));
     } else if (a.kind === 'text' && a.at) {
       const fs = Math.max(0.0175 * W, 9 * k) * (a.size || 1), [x, y] = px(a.at);
-      const t = sv('text', { ...data, x, y, 'font-size': fs, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#111', stroke: '#fff', 'stroke-width': fs * 0.55, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', style: 'font-family: var(--font-title, sans-serif)' });
+      const t = sv('text', { ...data, x, y, 'font-size': fs, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: annotColor(a), stroke: annotColor(a) === '#ffffff' ? '#111' : '#fff', 'stroke-width': fs * 0.55, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', style: 'font-family: var(--font-title, sans-serif)' });
       t.textContent = a.text || '';
       if (isSel) marks.push(sv('rect', { x: x - fs * 0.32 * Math.max(2, (a.text || '').length), y: y - fs * 0.85, width: fs * 0.64 * Math.max(2, (a.text || '').length), height: fs * 1.7, rx: fs * 0.3, fill: 'none', stroke: '#2b7cff', 'stroke-width': 2.5 * k, 'pointer-events': 'none' }));
       marks.push(t);
@@ -131,7 +155,7 @@ function annotLayer(list, W, H, k, opt) {
 const ANNOT_CLIP = 'croquis-annot-clip';
 const ANNOT_SNAP_PX = 10; // rayon de l'aimant, en pixels d'écran
 function annotController(o) {
-  const C = { kind: 'path', style: 'sentier', picto: 'interdit', sels: [], draft: null, ptr: null, drag: null, box: null, snapAt: null, W: 1000, H: 1000, k: 1 };
+  const C = { kind: 'path', style: 'sentier', picto: 'interdit', belay: 'rappel', sels: [], draft: null, ptr: null, drag: null, box: null, snapAt: null, W: 1000, H: 1000, k: 1 };
   Object.defineProperty(C, 'sel', {
     get: () => (C.sels.length ? C.sels[C.sels.length - 1] : null),
     set: v => { C.sels = v == null ? [] : [v]; },
@@ -266,6 +290,8 @@ function annotController(o) {
       C.draft = L.length - 1; C.sel = C.draft; o.changed(true);
     } else if (C.kind === 'picto') {
       o.commit(); L.push({ kind: 'picto', picto: C.picto, at: q, size: 1 }); C.sel = L.length - 1; o.changed(true);
+    } else if (C.kind === 'belay') {
+      o.commit(); L.push({ kind: 'belay', belay: C.belay, at: q, size: 1 }); C.sel = L.length - 1; o.changed(true);
     } else if (C.kind === 'text') {
       const s = await o.ask('Texte d\'indication', '');
       if (s && s.trim()) { o.commit(); list().push({ kind: 'text', at: q, text: s.trim().slice(0, ANNOT_TEXT_MAX), size: 1 }); C.sel = list().length - 1; o.changed(true); }
@@ -362,6 +388,7 @@ function annotController(o) {
       h('button', { class: 'btn small', type: 'button', title: t.tip, 'aria-pressed': String(C.kind === t.id), onclick: () => C.setKind(t.id) }, t.label))));
     if (C.kind === 'path') box.append(annotSelect(ANNOT_STYLES, C.style, v => { C.style = v; }, 'Style du prochain chemin'));
     if (C.kind === 'picto') box.append(annotSelect(ANNOT_PICTOS, C.picto, v => { C.picto = v; }, 'Prochain pictogramme'));
+    if (C.kind === 'belay') box.append(annotSelect(ANNOT_BELAYS, C.belay, v => { C.belay = v; }, 'Prochain relais'));
     if (C.draft != null) box.append(h('button', { class: 'btn small primary', type: 'button', onclick: () => C.finish() }, 'Terminer'));
     return box;
   };
@@ -411,14 +438,30 @@ function annotController(o) {
     const touch = () => { if (!once) { once = true; o.commit(); } };
     const row = (label, ctl) => h('label', { class: 'anfield' }, h('span', null, label), ctl);
     const txt = (val, label, on, ph) => h('input', { type: 'text', value: val || '', maxlength: ANNOT_TEXT_MAX, placeholder: ph || '', 'aria-label': label, oninput: e => { touch(); on(e.target.value); o.changed(false); } });
-    const size = () => h('input', { type: 'range', min: 0.5, max: 3, step: 0.1, value: a.size || 1, 'aria-label': 'Taille', oninput: e => { touch(); a.size = +e.target.value; o.changed(false); } });
-    if (a.kind === 'path') box.append(row('Style', annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, 'Style du chemin')));
-    if (a.kind === 'text') box.append(row('Texte', txt(a.text, 'Texte', v => { a.text = v; })), row('Taille', size()));
+    const size = label => h('input', { type: 'range', min: 0.5, max: 3, step: 0.1, value: a.size || 1, 'aria-label': label || 'Taille', oninput: e => { touch(); a.size = +e.target.value; o.changed(false); } });
+    const set = (key, v) => { o.commit(); if (v == null || v === '') delete a[key]; else a[key] = v; o.changed(true); };
+    if (a.kind === 'path') box.append(row('Style', annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, 'Style du chemin')), row('Couleur', annotSwatches(a, set)), row('Épaisseur', size('Épaisseur')));
+    if (a.kind === 'text') box.append(row('Texte', txt(a.text, 'Texte', v => { a.text = v; })), row('Taille', size()), row('Couleur', annotSwatches(a, set)));
+    if (a.kind === 'belay') box.append(row('Relais', annotSelect(ANNOT_BELAYS, a.belay, v => { o.commit(); a.belay = v; C.belay = v; o.changed(true); }, 'Type de relais')), row('Taille', size()), row('Précision', txt(a.text, 'Précision (légende)', v => { a.text = v; }, 'ex. 2 × 30 m, dans la légende')));
     if (a.kind === 'picto') box.append(row('Pictogramme', annotSelect(ANNOT_PICTOS, a.picto, v => { o.commit(); a.picto = v; C.picto = v; o.changed(true); }, 'Pictogramme')), row('Taille', size()), row('Précision', txt(a.text, 'Précision (légende)', v => { a.text = v; }, 'facultatif, dans la légende')));
-    if (a.kind === 'zone') box.append(row('Motif', txt(a.text, 'Motif', v => { a.text = v; }, 'ex. nidification du faucon')), row('Période', txt(a.period, 'Période', v => { a.period = v; }, 'ex. 15 fév. – 30 juin')));
+    if (a.kind === 'zone') box.append(row('Motif', txt(a.text, 'Motif', v => { a.text = v; }, 'ex. nidification du faucon')), row('Période', txt(a.period, 'Période', v => { a.period = v; }, 'ex. 15 fév. – 30 juin')),
+      row('Remplissage', annotSelect(ANNOT_FILLS, a.fill || 'hachures', v => set('fill', v === 'hachures' ? null : v), 'Remplissage de la zone')), row('Couleur', annotSwatches(a, set)),
+      h('p', { class: 'note' }, 'Une zone rouge hachurée est une zone interdite : son motif et sa période s\'affichent avec les avertissements du secteur.'));
     return box;
   };
   return C;
+}
+
+// nuancier : couleurs proposées, couleur libre, retour à celle du style
+function annotSwatches(a, set) {
+  const cur = annotColor(a);
+  const box = h('div', { class: 'answatches', role: 'group', 'aria-label': 'Couleur' });
+  for (const [c, name] of ANNOT_PALETTE) {
+    box.append(h('button', { type: 'button', class: 'answatch', style: `--sw:${c}`, title: name, 'aria-label': name, 'aria-pressed': String(cur === c), onclick: () => set('color', c) }));
+  }
+  box.append(h('input', { type: 'color', value: cur, title: 'Autre couleur', 'aria-label': 'Autre couleur', onchange: e => set('color', e.target.value.toLowerCase()) }));
+  if (a.color) box.append(h('button', { type: 'button', class: 'btn small', title: 'Couleur par défaut du style', onclick: () => set('color', null) }, 'Défaut'));
+  return box;
 }
 
 const annotSelect = (opts, val, on, label) => h('select', { 'aria-label': label, title: label, onchange: e => on(e.target.value) },
@@ -431,16 +474,18 @@ function annotLabel(a) {
   if (a.kind === 'picto') { const p = ANNOT_PICTOS.find(x => x[0] === a.picto); return (p ? p[1] : 'Picto') + (a.text ? ' — ' + a.text : ''); }
   if (a.kind === 'path') { const s = ANNOT_STYLES.find(x => x[0] === (a.style || 'sentier')); return s ? s[1] : kind; }
   if (a.kind === 'zone') return 'Zone' + (a.text ? ' — ' + a.text : '');
+  if (a.kind === 'belay') { const b = ANNOT_BELAYS.find(x => x[0] === a.belay); return (b ? b[1] : 'Relais') + (a.text ? ' — ' + a.text : ''); }
   return kind;
 }
 // icône d'une annotation dans la liste (pictogramme : son dessin)
 function annotIcon(a, sprite) {
   const box = { class: 'anico', width: 18, height: 18, viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' };
   if (a.kind === 'picto') return sv('svg', box, sv('use', { href: (sprite || '/_edit/pictos.svg') + '#pic-' + a.picto }));
-  if (a.kind === 'text') return sv('svg', box, sv('text', { x: 12, y: 18, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: 'currentColor' }, 'T'));
-  if (a.kind === 'zone') return sv('svg', box, sv('path', { d: 'M4 6L18 3L21 17L7 21Z', fill: 'none', stroke: ANNOT_RED, 'stroke-width': 2, 'stroke-dasharray': '3 2' }), sv('path', { d: 'M8 17L16 7M11 18L18 10', stroke: ANNOT_RED, 'stroke-width': 1.5 }));
-  const col = ANNOT_COLORS[a.style || 'sentier'] || ANNOT_COLORS.sentier;
-  return sv('svg', box, sv('path', { d: 'M3 18C8 18 9 7 14 7S19 12 21 6', fill: 'none', stroke: col, 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-dasharray': (a.style || 'sentier') === 'fleche' ? null : '4 3' }));
+  if (a.kind === 'belay') return sv('svg', box, sv('use', { href: '/_edit/belays.svg#bel-' + a.belay }));
+  if (a.kind === 'text') return sv('svg', box, sv('text', { x: 12, y: 18, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: annotColor(a) === '#ffffff' ? 'currentColor' : annotColor(a) }, 'T'));
+  if (a.kind === 'zone') return sv('svg', box, sv('path', { d: 'M4 6L18 3L21 17L7 21Z', fill: a.fill === 'teinte' ? annotColor(a) : 'none', 'fill-opacity': 0.3, stroke: annotColor(a), 'stroke-width': 2, 'stroke-dasharray': '3 2' }), a.fill ? null : sv('path', { d: 'M8 17L16 7M11 18L18 10', stroke: annotColor(a), 'stroke-width': 1.5 }));
+  const st = a.style || 'sentier';
+  return sv('svg', box, sv('path', { d: 'M3 18C8 18 9 7 14 7S19 12 21 6', fill: 'none', stroke: annotColor(a), 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-dasharray': st === 'sentier' ? '4 3' : st === 'limite' ? '6 3' : st === 'rappel' ? '6 2 1.5 2' : null }));
 }
 // petites icônes des boutons de la liste
 function annotGlyph(name) {
@@ -453,16 +498,19 @@ function annotGlyph(name) {
 
 // nettoyage avant envoi au serveur : seules les clés du modèle, annotations incomplètes retirées
 function annotClean(list) {
-  return (list || []).filter(a => a && (a.kind === 'path' ? a.points && a.points.length >= 2 : a.kind === 'zone' ? a.points && a.points.length >= 3 : a.kind === 'text' ? a.at && (a.text || '').trim() : a.kind === 'picto' ? a.at && a.picto : false))
+  return (list || []).filter(a => a && (a.kind === 'path' ? a.points && a.points.length >= 2 : a.kind === 'zone' ? a.points && a.points.length >= 3 : a.kind === 'text' ? a.at && (a.text || '').trim() : a.kind === 'picto' ? a.at && a.picto : a.kind === 'belay' ? a.at && a.belay : false))
     .map(a => {
       const o = { kind: a.kind };
       if (a.kind === 'path') o.style = a.style || 'sentier';
       if (a.picto) o.picto = a.picto;
+      if (a.kind === 'belay') o.belay = a.belay;
       if (a.at) o.at = a.at;
       if (a.points) o.points = a.points;
       if ((a.text || '').trim()) o.text = a.text.trim();
       if ((a.period || '').trim()) o.period = a.period.trim();
       if (a.size && a.size !== 1) o.size = Math.round(a.size * 100) / 100;
+      if (a.color && (a.kind === 'path' || a.kind === 'zone' || a.kind === 'text')) o.color = a.color.toLowerCase();
+      if (a.fill && a.kind === 'zone' && a.fill !== 'hachures') o.fill = a.fill;
       if (a.locked) o.locked = true;
       return o;
     });

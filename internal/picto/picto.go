@@ -20,6 +20,11 @@ const (
 	Info         = "info"
 	Eau          = "eau"
 	Parking      = "parking"
+	Acces        = "acces"
+	Descente     = "descente"
+	Instable     = "instable"
+	Abri         = "abri"
+	Vue          = "vue"
 )
 
 // Type : un pictogramme et ses libellés de légende.
@@ -37,6 +42,11 @@ var types = []Type{
 	{Info, "Information", "Information"},
 	{Eau, "Point d'eau", "Water"},
 	{Parking, "Parking", "Parking"},
+	{Acces, "Accès", "Access"},
+	{Descente, "Descente", "Descent"},
+	{Instable, "Rocher instable", "Loose rock"},
+	{Abri, "Abri", "Shelter"},
+	{Vue, "Point de vue", "Viewpoint"},
 }
 
 // Types renvoie les pictogrammes dans l'ordre canonique.
@@ -97,6 +107,19 @@ var inner = map[string]string{
 		`<circle cx="12" cy="6.8" r="1.6" fill="` + white + `"/><path d="M12 10.4V17.6" stroke="` + white + `" stroke-width="2.8" stroke-linecap="round"/>`,
 	Eau: `<circle cx="12" cy="12" r="10.6" fill="` + blue + `"/>` +
 		`<path d="M12 4.6C14.8 8.4 17 10.8 17 13.6A5 5 0 0 1 7 13.6C7 10.8 9.2 8.4 12 4.6Z" fill="` + white + `"/>`,
+	Acces: `<circle cx="12" cy="12" r="10.6" fill="` + green + `"/>` +
+		`<path d="M6 12H17M12.6 7.2L17.4 12L12.6 16.8" fill="none" stroke="` + white + `" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`,
+	Descente: `<circle cx="12" cy="12" r="10.6" fill="` + blue + `"/>` +
+		`<path d="M12 5.6V17.2M7.4 12.8L12 17.4L16.6 12.8" fill="none" stroke="` + white + `" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` +
+		`<path d="M5.4 19.4H18.6" stroke="` + white + `" stroke-width="1.6" stroke-linecap="round"/>`,
+	Instable: triangle +
+		`<path d="M6.4 18.2L8.6 13.6L12.2 12.4L15.8 14.2L17.6 18.2Z" fill="` + ink + `"/>` +
+		`<path d="M11.4 12.6L12.6 15.2L11.6 18" fill="none" stroke="` + white + `" stroke-width="1.2" stroke-linejoin="round"/>`,
+	Abri: `<rect x="1.6" y="1.6" width="20.8" height="20.8" rx="3.4" fill="` + blue + `"/>` +
+		`<path d="M4.6 12.4L12 5.4L19.4 12.4M7 10.6V18.4H17V10.6" fill="none" stroke="` + white + `" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+	Vue: `<circle cx="12" cy="12" r="10.6" fill="` + blue + `"/>` +
+		`<path d="M3.8 12C6 8.2 8.8 6.6 12 6.6S18 8.2 20.2 12C18 15.8 15.2 17.4 12 17.4S6 15.8 3.8 12Z" fill="` + white + `"/>` +
+		`<circle cx="12" cy="12" r="3" fill="` + blue + `"/>`,
 	Parking: `<rect x="1.6" y="1.6" width="20.8" height="20.8" rx="3.4" fill="` + blue + `"/>` +
 		`<path d="M9 18.4V5.6H13.2A3.7 3.7 0 0 1 13.2 13H9" fill="none" stroke="` + white + `" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`,
 }

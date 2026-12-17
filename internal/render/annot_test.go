@@ -59,3 +59,33 @@ func TestSectorWarningsZones(t *testing.T) {
 		t.Error("secteur non signalé")
 	}
 }
+
+func TestAnnotBelayDoubleAndZones(t *testing.T) {
+	at := [2]float64{0.5, 0.5}
+	z := [][2]float64{{0.6, 0.1}, {0.9, 0.1}, {0.9, 0.4}}
+	list := []model.Annotation{
+		{Kind: model.AnnotPath, Style: model.StyleBoth, Points: [][2]float64{{0.1, 0.5}, {0.3, 0.5}}},
+		{Kind: model.AnnotBelay, Belay: "rappel", At: &at, Text: "2 × 30 m"},
+		{Kind: model.AnnotBelay, Belay: "arbre", At: &at},
+		{Kind: model.AnnotZone, Points: z, Fill: model.FillTint, Color: "#1565c0", Text: "Pied de voie glissant"},
+		{Kind: model.AnnotZone, Points: z, Text: "Faucon"},
+	}
+	gs := AnnotLayout(list, 2)
+	if a, b := gs[0].Arrow, gs[0].Arrow0; a == nil || b == nil || b[0] != [2]float64{0.1, 0.5} || !(b[1][0] > 0.1) {
+		t.Errorf("double flèche : %v %v", a, b)
+	}
+	var got []string
+	for _, it := range AnnotLegend(gs, "fr") {
+		got = append(got, it.Kind+":"+it.Belay+":"+it.Label+":"+it.Detail)
+	}
+	want := "belay:rappel:Rappel:2 × 30 m|belay:arbre:Arbre:|zone::Zone:Pied de voie glissant|zone::Zone interdite:Faucon"
+	if strings.Join(got, "|") != want {
+		t.Errorf("légende :\n%s\nattendu\n%s", strings.Join(got, "|"), want)
+	}
+	if ws := AnnotZoneWarnings(gs, "fr"); len(ws) != 1 || ws[0] != "Zone interdite : Faucon" {
+		t.Errorf("seule la zone interdite avertit : %v", ws)
+	}
+	if bs := AnnotBelays(gs); strings.Join(bs, ",") != "rappel,arbre" {
+		t.Errorf("relais : %v", bs)
+	}
+}

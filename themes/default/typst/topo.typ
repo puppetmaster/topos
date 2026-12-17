@@ -261,8 +261,12 @@
 // "shapes" (tracés, zones : sous les voies) ou "marks" (textes, pictogrammes :
 // au-dessus). Épaisseurs proportionnelles à l'image, comme les tracés.
 #let annot-red = rgb("#d40000")
-#let annot-hatch = tiling(size: (4.2pt, 4.2pt), place(top + left,
-  line(start: (0%, 100%), end: (100%, 0%), stroke: 1.5pt + annot-red.transparentize(40%))))
+#let annot-hatch-of(c) = tiling(size: (4.2pt, 4.2pt), place(top + left,
+  line(start: (0%, 100%), end: (100%, 0%), stroke: 1.5pt + c.transparentize(40%))))
+#let annot-hatch = annot-hatch-of(annot-red)
+// remplissage d'une zone : hachures (défaut), teinte (aplat transparent), contour (rien)
+#let annot-fill(c, f) = if f == "teinte" { c.transparentize(72%) } else if f == "contour" { none } else { annot-hatch-of(c) }
+#let annot-col(a, dflt) = { let c = a.at("color", default: ""); if c == "" or c == none { dflt } else { rgb(c) } }
 #let picto-img(id, d) = {
   let svg = data.at("pictos", default: (:)).at(id, default: none)
   if svg == none { box(width: d, height: d) } else { image(bytes(svg), format: "svg", width: d, height: d) }
@@ -276,24 +280,32 @@
       let cv(stroke) = place(top + left, curve(stroke: stroke, curve.move(pt(..a.start)),
         ..a.segs.map(s => curve.cubic(pt(s.at(0), s.at(1)), pt(s.at(2), s.at(3)), pt(s.at(4), s.at(5))))))
       let st = a.at("style", default: "sentier")
-      let (col, th, dash) = if st == "fleche" { (rgb("#111111"), lw * 1.15, none) } else if st == "limite" { (annot-red, lw * 1.15, (array: (lw * 3.6, lw * 2), phase: 0pt)) } else { (rgb("#7a4a12"), lw, (array: (lw * 2.6, lw * 2), phase: 0pt)) }
+      let lw = lw * a.at("size", default: 1)
+      let (col, th, dash) = if st == "fleche" or st == "double" { (rgb("#111111"), lw * 1.15, none) } else if st == "limite" { (annot-red, lw * 1.15, (array: (lw * 3.6, lw * 2), phase: 0pt)) } else if st == "rappel" { (rgb("#1565c0"), lw * 1.15, (array: (lw * 4, lw * 1.6, lw * 0.6, lw * 1.6), phase: 0pt)) } else { (rgb("#7a4a12"), lw, (array: (lw * 2.6, lw * 2), phase: 0pt)) }
+      let col = annot-col(a, col)
       cv((paint: white.transparentize(15%), thickness: th * 2.1, cap: "round", join: "round"))
       cv((paint: col, thickness: th, cap: "round", join: "round", dash: dash))
-      let ar = a.at("arrow", default: none)
-      if ar != none {
-        place(top + left, polygon(fill: col, stroke: (paint: white, thickness: lw * 0.6, join: "round"), ..ar.map(q => pt(..q))))
+      for key in ("arrow", "arrow0") {
+        let ar = a.at(key, default: none)
+        if ar != none {
+          place(top + left, polygon(fill: col, stroke: (paint: white, thickness: lw * 0.6, join: "round"), ..ar.map(q => pt(..q))))
+        }
       }
     } else if layer == "shapes" and a.kind == "zone" {
       let pts = a.poly.map(q => pt(..q))
       place(top + left, polygon(fill: none, stroke: (paint: white.transparentize(20%), thickness: lw * 1.8, join: "round"), ..pts))
-      place(top + left, polygon(fill: annot-hatch, stroke: (paint: annot-red, thickness: lw * 0.9, join: "round", dash: (array: (lw * 3, lw * 1.8), phase: 0pt)), ..pts))
+      let col = annot-col(a, annot-red)
+      place(top + left, polygon(fill: annot-fill(col, a.at("fill", default: "hachures")), stroke: (paint: col, thickness: lw * 0.9, join: "round", dash: (array: (lw * 3, lw * 1.8), phase: 0pt)), ..pts))
     } else if layer == "marks" and a.kind == "picto" {
       let d = calc.max(4.2mm * k, w * 0.045) * a.size
       place(top + left, dx: a.at.at(0) * w - d / 2, dy: a.at.at(1) * h - d / 2, picto-img(a.picto, d))
+    } else if layer == "marks" and a.kind == "belay" {
+      let d = calc.max(3.4mm * k, w * 0.03) * a.size
+      place(top + left, dx: a.at.at(0) * w - d / 2, dy: a.at.at(1) * h - d / 2, relay-symbol(a.belay, d))
     } else if layer == "marks" and a.kind == "text" {
       let sz = calc.max(5.6pt * k, calc.min(w * 0.0175, 10.5pt * k)) * a.size
       let b = box(fill: white.transparentize(8%), inset: (x: 0.45em, y: 0.22em), radius: 0.35em,
-        text(font: f-title, weight: "bold", size: sz, fill: rgb("#111111"), a.text))
+        text(font: f-title, weight: "bold", size: sz, fill: annot-col(a, rgb("#111111")), a.text))
       let m = measure(b)
       place(top + left, dx: a.at.at(0) * w - m.width / 2, dy: a.at.at(1) * h - m.height / 2, b)
     }
@@ -301,8 +313,9 @@
 }
 // Légende des annotations : un pictogramme par type, chaque zone (motif, période).
 #let annot-legend-items(lg, d) = lg.map(e => box(baseline: 25%, if e.kind == "zone" {
-    box(width: d, height: d, rect(width: d, height: d, fill: annot-hatch, stroke: (paint: annot-red, thickness: 0.6pt, dash: (array: (1.6pt, 1pt), phase: 0pt))))
-  } else { picto-img(e.picto, d) }) + h(1mm) + text(weight: "bold", e.label) + if e.at("detail", default: "") != "" { [ : ] + e.detail })
+    let col = annot-col(e, annot-red)
+    box(width: d, height: d, rect(width: d, height: d, fill: annot-fill(col, e.at("fill", default: "hachures")), stroke: (paint: col, thickness: 0.6pt, dash: (array: (1.6pt, 1pt), phase: 0pt))))
+  } else if e.kind == "belay" { relay-symbol(e.belay, d) } else { picto-img(e.picto, d) }) + h(1mm) + text(weight: "bold", e.label) + if e.at("detail", default: "") != "" { [ : ] + e.detail })
 #let annot-legend(lg) = if lg != none and lg.len() > 0 {
   align(center, block(width: cw, text(size: 6.8pt * k, fill: c-muted, annot-legend-items(lg, 3.6mm * k).join(h(3.5mm)))))
 }

@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/geom"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/picto"
@@ -12,13 +13,16 @@ import (
 // AnnotGeom : une annotation prête à dessiner (coordonnées normalisées).
 type AnnotGeom struct {
 	Kind, Style, Picto string
+	Belay              string // type de relais (belay)
 	Text, Period       string
-	Size               float64 // facteur effectif (1 = taille de base)
+	// Color : couleur effective (#rrggbb) d'un tracé, d'une zone, d'un texte ; Fill : remplissage d'une zone.
+	Color, Fill string
+	Size        float64 // facteur effectif (1 = taille de base)
 	// Segs : tracé lissé (path) ; Poly : contour fermé (zone).
 	Segs []geom.Bezier
 	Poly [][2]float64
-	// Arrow : pointe d'une flèche (sommet, côté gauche, côté droit).
-	Arrow *[3][2]float64
+	// Arrow : pointe d'une flèche (sommet, côté gauche, côté droit) ; Arrow0 : celle du départ (double).
+	Arrow, Arrow0 *[3][2]float64
 	// At : position (text, picto) ; centre approximatif d'une zone.
 	At [2]float64
 }
@@ -41,9 +45,12 @@ func AnnotLayout(list []model.Annotation, aspect float64) []AnnotGeom {
 		if a.Validate() != nil {
 			continue
 		}
-		g := AnnotGeom{Kind: a.Kind, Style: a.EffStyle(), Picto: a.Picto, Text: strings.TrimSpace(a.Text), Period: strings.TrimSpace(a.Period), Size: a.EffSize()}
+		g := AnnotGeom{Kind: a.Kind, Style: a.EffStyle(), Picto: a.Picto, Belay: a.Belay, Text: strings.TrimSpace(a.Text), Period: strings.TrimSpace(a.Period), Size: a.EffSize(), Color: a.EffColor()}
 		if a.Kind != model.AnnotPath {
 			g.Style = ""
+		}
+		if a.Kind == model.AnnotZone {
+			g.Fill = a.EffFill()
 		}
 		if a.At != nil {
 			g.At = *a.At
@@ -58,8 +65,12 @@ func AnnotLayout(list []model.Annotation, aspect float64) []AnnotGeom {
 			if len(g.Segs) == 0 {
 				continue
 			}
-			if g.Style == model.StyleArrow {
+			switch g.Style {
+			case model.StyleArrow, model.StyleAbsei:
 				g.Arrow = arrowHead(g.Segs[len(g.Segs)-1], aspect)
+			case model.StyleBoth:
+				g.Arrow = arrowHead(g.Segs[len(g.Segs)-1], aspect)
+				g.Arrow0 = arrowHead(reverse(g.Segs[0]), aspect)
 			}
 		case model.AnnotZone:
 			g.Poly = append([][2]float64(nil), a.Points...)
@@ -73,6 +84,11 @@ func AnnotLayout(list []model.Annotation, aspect float64) []AnnotGeom {
 		out = append(out, g)
 	}
 	return out
+}
+
+// reverse : le segment b parcouru à l'envers (pointe au départ d'un tracé).
+func reverse(b geom.Bezier) geom.Bezier {
+	return geom.Bezier{P0: b.P1, C1: b.C2, C2: b.C1, P1: b.P0}
 }
 
 // arrowHead : pointe au bout du segment b, orientée selon sa tangente finale
@@ -103,30 +119,38 @@ func arrowHead(b geom.Bezier, aspect float64) *[3][2]float64 {
 
 // AnnotLegendItem : une entrée de légende des annotations.
 type AnnotLegendItem struct {
-	// Kind : picto | zone ; Picto : identifiant du pictogramme.
-	Kind, Picto string
-	Label       string
+	// Kind : picto | belay | zone ; Picto : identifiant du pictogramme ; Belay : type de relais.
+	Kind, Picto, Belay string
+	// Color, Fill : couleur et remplissage d'une zone (symbole de légende).
+	Color, Fill string
+	// NoClimb : zone interdite (rouge hachurée, celle par défaut) ; elle seule avertit.
+	NoClimb bool
+	Label   string
 	// Detail : motif et période d'une zone, précision d'un pictogramme.
 	Detail string
 }
 
 // AnnotLegend renvoie les entrées de légende des annotations : un pictogramme
 // par type utilisé (ordre canonique ; la précision du premier qui en porte une),
-// puis chaque zone (motif, période).
+// un relais par type, puis chaque zone (motif, période). Une zone rouge
+// hachurée (celle par défaut) est une zone interdite ; les autres, une zone.
 func AnnotLegend(gs []AnnotGeom, lang string) []AnnotLegendItem {
 	detail := map[string]string{}
 	used := map[string]bool{}
+	bDetail := map[string]string{}
+	bUsed := map[string]bool{}
 	var zones []AnnotLegendItem
-	zoneLabel := "Zone interdite"
-	if lang != "fr" {
-		zoneLabel = "No-climbing zone"
-	}
 	for _, g := range gs {
 		switch g.Kind {
 		case model.AnnotPicto:
 			used[g.Picto] = true
 			if detail[g.Picto] == "" {
 				detail[g.Picto] = g.Text
+			}
+		case model.AnnotBelay:
+			bUsed[g.Belay] = true
+			if bDetail[g.Belay] == "" {
+				bDetail[g.Belay] = g.Text
 			}
 		case model.AnnotZone:
 			d := g.Text
@@ -136,7 +160,7 @@ func AnnotLegend(gs []AnnotGeom, lang string) []AnnotLegendItem {
 				}
 				d += g.Period
 			}
-			zones = append(zones, AnnotLegendItem{Kind: model.AnnotZone, Label: zoneLabel, Detail: d})
+			zones = append(zones, AnnotLegendItem{Kind: model.AnnotZone, Label: zoneLabel(g, lang), Detail: d, Color: g.Color, Fill: g.Fill, NoClimb: zoneNoClimb(g)})
 		}
 	}
 	var out []AnnotLegendItem
@@ -145,7 +169,29 @@ func AnnotLegend(gs []AnnotGeom, lang string) []AnnotLegendItem {
 			out = append(out, AnnotLegendItem{Kind: model.AnnotPicto, Picto: id, Label: picto.Label(id, lang), Detail: detail[id]})
 		}
 	}
+	for _, id := range belay.IDs() {
+		if bUsed[id] {
+			out = append(out, AnnotLegendItem{Kind: model.AnnotBelay, Belay: id, Label: belay.Label(id, lang), Detail: bDetail[id]})
+		}
+	}
 	return append(out, zones...)
+}
+
+// zoneNoClimb indique une zone interdite : rouge et hachurée (la zone par défaut).
+func zoneNoClimb(g AnnotGeom) bool {
+	return g.Color == model.Annotation{Kind: model.AnnotZone}.EffColor() && g.Fill == model.FillHatch
+}
+
+func zoneLabel(g AnnotGeom, lang string) string {
+	switch {
+	case zoneNoClimb(g) && lang == "fr":
+		return "Zone interdite"
+	case zoneNoClimb(g):
+		return "No-climbing zone"
+	case lang == "fr":
+		return "Zone"
+	}
+	return "Area"
 }
 
 // AnnotZoneWarnings renvoie le texte d'avertissement de chaque zone qui porte
@@ -153,8 +199,25 @@ func AnnotLegend(gs []AnnotGeom, lang string) []AnnotLegendItem {
 func AnnotZoneWarnings(gs []AnnotGeom, lang string) []string {
 	var out []string
 	for _, it := range AnnotLegend(gs, lang) {
-		if it.Kind == model.AnnotZone && it.Detail != "" {
+		if it.Kind == model.AnnotZone && it.Detail != "" && it.NoClimb {
 			out = append(out, it.Label+" : "+it.Detail)
+		}
+	}
+	return out
+}
+
+// AnnotBelays renvoie les types de relais posés en annotation (ordre canonique).
+func AnnotBelays(gs []AnnotGeom) []string {
+	used := map[string]bool{}
+	for _, g := range gs {
+		if g.Kind == model.AnnotBelay {
+			used[g.Belay] = true
+		}
+	}
+	var out []string
+	for _, id := range belay.IDs() {
+		if used[id] {
+			out = append(out, id)
 		}
 	}
 	return out

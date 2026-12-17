@@ -517,8 +517,9 @@ type readMoreView struct {
 
 func loadTemplates(th *theme.Theme) (*template.Template, error) {
 	root := template.New("").Funcs(template.FuncMap{
-		"pct":  func(f float64) string { return fmt.Sprintf("%.3f", f) },
-		"halo": theme.HaloOn,
+		"pct":        func(f float64) string { return fmt.Sprintf("%.3f", f) },
+		"legendFill": LegendFill,
+		"halo":       theme.HaloOn,
 		"pano": func(root string, img *Image, caption template.HTML, annots *AnnotSet, sprite template.HTML) panoView {
 			return panoView{Root: root, Img: img, Caption: caption, Annots: annots, Sprite: sprite}
 		},

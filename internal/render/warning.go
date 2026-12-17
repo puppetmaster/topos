@@ -18,7 +18,7 @@ const (
 	ScopeSite   = "site"
 	ScopeSector = "sector"
 	ScopeRoute  = "route"
-	// ScopeZone : zone hachurée d'une photo (annotation zone avec motif ou période).
+	// ScopeZone : zone interdite d'une photo (zone rouge hachurée avec motif ou période).
 	ScopeZone = "zone"
 )
 
@@ -113,7 +113,7 @@ func sectorZoneTexts(s *model.Sector) []string {
 	var out []string
 	for i := range s.Photos {
 		for _, it := range AnnotLegend(AnnotLayout(s.Photos[i].Annotations, s.Photos[i].Aspect()), "fr") {
-			if it.Kind == model.AnnotZone && it.Detail != "" {
+			if it.Kind == model.AnnotZone && it.Detail != "" && it.NoClimb {
 				out = append(out, it.Detail)
 			}
 		}
