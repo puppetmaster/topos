@@ -146,8 +146,12 @@ jobs:
             case "$a" in "$name" | "$name.sig") ;; *) gh release delete-asset arch "$a" "${r[@]}" --yes ;; esac
           done
 
+  # Joint à la release les paquets qui ont pu être construits, même si un système manque
+  # (runner macOS jamais attribué, par exemple) : chaque absent est signalé par un
+  # avertissement. Relancer plus tard le job manquant (gh run rerun <id> --failed) relance
+  # aussi celui-ci, qui complète la release.
   release:
-    if: github.ref_type == 'tag'
+    if: always() && github.ref_type == 'tag'
     needs: [package, arch]
     runs-on: ubuntu-latest
     permissions:
@@ -156,8 +160,18 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           pattern: desktop-*
-          path: dist-desktop
-          merge-multiple: true
+          path: artifacts
+      - name: Paquets présents
+        run: |
+          mkdir dist-desktop
+          for t in linux-x86_64 darwin-arm64 darwin-x86_64 windows-x86_64 arch-x86_64; do
+            if [ -d "artifacts/desktop-$t" ] && [ -n "$(ls -A "artifacts/desktop-$t")" ]; then
+              cp -- artifacts/desktop-"$t"/* dist-desktop/
+            else
+              echo "::warning::paquet $t absent : non joint à la release"
+            fi
+          done
+          [ -n "$(ls -A dist-desktop)" ] || { echo "::error::aucun paquet de bureau construit"; exit 1; }
       - name: Joindre à la release
         env:
           GH_TOKEN: ${{ github.token }}
