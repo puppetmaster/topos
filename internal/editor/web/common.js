@@ -477,30 +477,32 @@ function buildBanner(raw) {
 // autre espace (service hébergé) sans quitter l'éditeur. La liste est relue à chaque ouverture du menu.
 let PLACES = null;
 function loadPlaces() { return api('/api/switch').then(p => { PLACES = p; return p; }).catch(() => PLACES); }
+// Passer à un autre dossier (menu « Mes topos », fenêtre Compte) : POST /api/switch/<act>, puis la page suivante.
+async function switchGo(guard, act, body, label) {
+  if (guard && !guard('/edit')) return;
+  const veil = h('div', { class: 'switchveil', role: 'status' }, h('p', null, label || 'Ouverture…'));
+  document.body.append(veil);
+  let r;
+  try { r = await jsonPost('/api/switch/' + act, body); } catch (e) { veil.remove(); toast(e.message, 'err'); return; }
+  if (!r || r.url == null) { veil.remove(); return; }
+  if (r.url === '') { // la fenêtre de l'application change d'elle-même ; annulé si rien ne se passe
+    setTimeout(() => veil.remove(), 15000);
+    return;
+  }
+  // croquis serve : le même serveur redémarre sur l'autre dossier ; on attend qu'il réponde
+  const t0 = Date.now();
+  await new Promise(res => setTimeout(res, 600));
+  const probe = r.url === '/' ? '/action/places' : '/api/workspace'; // accueil, ou éditeur
+  while (Date.now() - t0 < 30000) {
+    try { const x = await fetch(probe, { cache: 'no-store' }); if (x.ok) break; } catch (e) { /* redémarrage */ }
+    await new Promise(res => setTimeout(res, 400));
+  }
+  location.href = r.url;
+}
 function placesButton(guard) {
   if (!WS || !WS.switch) return null;
   if (!PLACES) loadPlaces();
-  const go = async (act, body, label) => {
-    if (guard && !guard('/edit')) return;
-    const veil = h('div', { class: 'switchveil', role: 'status' }, h('p', null, label || 'Ouverture…'));
-    document.body.append(veil);
-    let r;
-    try { r = await jsonPost('/api/switch/' + act, body); } catch (e) { veil.remove(); toast(e.message, 'err'); return; }
-    if (!r || r.url == null) { veil.remove(); return; }
-    if (r.url === '') { // la fenêtre de l'application change d'elle-même ; annulé si rien ne se passe
-      setTimeout(() => veil.remove(), 15000);
-      return;
-    }
-    // croquis serve : le même serveur redémarre sur l'autre dossier ; on attend qu'il réponde
-    const t0 = Date.now();
-    await new Promise(res => setTimeout(res, 600));
-    const probe = r.url === '/' ? '/action/places' : '/api/workspace'; // accueil, ou éditeur
-    while (Date.now() - t0 < 30000) {
-      try { const x = await fetch(probe, { cache: 'no-store' }); if (x.ok) break; } catch (e) { /* redémarrage */ }
-      await new Promise(res => setTimeout(res, 400));
-    }
-    location.href = r.url;
-  };
+  const go = (act, body, label) => switchGo(guard, act, body, label);
   const items = () => {
     const p = PLACES || { items: [] };
     const out = p.items.map(it => ({
@@ -579,6 +581,60 @@ function cloneDialog(p, go) {
   document.addEventListener('keydown', onkey, true);
   document.body.append(box);
 }
+// Bouton « Compte » de l'en-tête (pas dans le service hébergé, qui a ses propres comptes) : le compte GitHub ou
+// Codeberg de cet appareil, celui de Publier et des topos en ligne. Pastille verte et identifiant une fois connecté,
+// « Se connecter » sinon ; un clic ouvre la fenêtre Compte. Caché si croquis n'a pas de connexion aux hébergeurs.
+/** @type {any} */ let ACCOUNT = null; // GET /api/github
+const accountBtns = new Set();
+function accountPaint() {
+  const gh = ACCOUNT || {}, a = gh.account;
+  for (const b of accountBtns) {
+    if (!b.isConnected) { accountBtns.delete(b); continue; }
+    b.hidden = !gh.available;
+    b.classList.toggle('on', !!a);
+    b.querySelector('.lb').textContent = a ? a.login : 'Se connecter';
+    b.title = a ? 'Compte ' + (a.forge || 'GitHub') + ' : ' + a.login + ' (sauvegarde, publication, topos en ligne)' : 'Connecter un compte GitHub ou Codeberg pour publier et sauvegarder';
+    b.setAttribute('aria-label', a ? 'Compte ' + (a.forge || 'GitHub') + ' : ' + a.login : 'Compte : pas connecté');
+  }
+}
+function accountRefresh() {
+  return api('/api/github').then(gh => { ACCOUNT = gh; accountPaint(); return gh; }).catch(() => ACCOUNT);
+}
+function accountButton(guard) {
+  if (WS && WS.hosted) return null;
+  const b = h('button', { class: 'btn ib c1 acctbtn', type: 'button', hidden: true, onclick: () => accountDialog(guard) },
+    sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'aria-hidden': 'true', focusable: 'false' },
+      sv('circle', { cx: 8, cy: 5.5, r: 2.8 }), sv('path', { d: 'M2.5 14.5c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6' })),
+    h('span', { class: 'acctdot', 'aria-hidden': 'true' }), h('span', { class: 'lb' }, ''));
+  accountBtns.add(b);
+  if (ACCOUNT) setTimeout(accountPaint); else accountRefresh();
+  return b;
+}
+// Fenêtre « Compte » : l'assistant partagé (openrepo.js) en mode compte : qui est connecté, se déconnecter, ses topos
+// en ligne ; sans compte, le choix de l'hébergeur.
+async function accountDialog(guard) {
+  if (!PLACES && WS && WS.switch) await loadPlaces(); // « Mes topos en ligne » : copier ou ouvrir comme le menu Mes topos
+  const prev = document.activeElement;
+  let w = null;
+  const close = () => { w.destroy(); document.removeEventListener('keydown', onkey, true); box.remove(); if (prev && prev.focus) prev.focus(); };
+  const onkey = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } };
+  const p = PLACES || {};
+  const named = !!p.root;
+  w = topoOpenRepo({
+    base: '/api', account: true, cls: { btn: 'btn', primary: 'btn primary', note: 'note', err: 'puberr', link: 'linkbtn' },
+    parent: { need: !named && !p.browse, value: p.parent || '' },
+    rootNote: named ? 'La copie sera rangée dans ' + p.root + '.' : '',
+    onClone: p.clone ? (repo, parent) => { close(); switchGo(guard, 'clone', { repo, parent: p.browse || named ? '' : parent }, 'Copie de ' + repo + '…'); } : null,
+    onOpenLocal: path => { close(); switchGo(guard, 'open', { path }, 'Ouverture…'); },
+    onAccount: gh => { ACCOUNT = gh; accountPaint(); },
+  });
+  const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) close(); } },
+    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Compte' },
+      h('h2', null, 'Compte'), w.el,
+      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, 'Fermer'))));
+  document.addEventListener('keydown', onkey, true);
+  document.body.append(box);
+}
 // En-tête : une seule barre. Le dossier ouvert (« Mes topos »), Topos | Sites (bibliothèque seulement), le fil
 // d'Ariane, puis l'état d'enregistrement, Aperçu, Publier et le menu ⋯ (historique, aide). Les onglets de la page
 // suivent, sur leur propre ligne.
@@ -595,6 +651,7 @@ function appHeader(o) {
     hgroup('hg-edit', o.status, o.undo, o.redo),
     hgroup('hg-view hseg', o.pv || null, previewMenu(o, web)), // pv : bouton à bascule de l'aperçu PDF (PV.attach)
     publishButton(),
+    accountButton(o.guard),
     moreMenu()),
     o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard, o.crumbExtra) : (o.crumbExtra ? h('div', { class: 'tabbar' }, h('span', { class: 'sp' }), o.crumbExtra) : null));
 }
@@ -606,9 +663,10 @@ function moreMenu() {
     hosted ? null : { label: 'Historique', note: histNote(), onclick: () => histDialog() },
     hosted && hosted.members ? { label: 'Membres', onclick: () => { location.href = hosted.members; } } : null,
     hosted && hosted.home ? { label: 'Mes espaces', onclick: () => { location.href = hosted.home; } } : null,
+    !hosted && ACCOUNT && ACCOUNT.available ? { label: 'Compte…', note: ACCOUNT.account ? (ACCOUNT.account.forge || 'GitHub') + ' : ' + ACCOUNT.account.login : 'pas connecté', onclick: () => accountDialog() } : null,
     { label: 'Aide et raccourcis', note: 'touche ?', onclick: () => toggleHelp() },
   ].filter(Boolean);
-  return kebab('Historique et aide', items, { cls: 'btn icon morebtn', title: 'Historique, aide et raccourcis' });
+  return kebab('Historique et aide', items, { cls: 'btn icon morebtn', title: 'Historique, compte, aide et raccourcis' });
 }
 
 // Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title, note (explication visible sous le libellé),

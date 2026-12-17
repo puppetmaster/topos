@@ -255,16 +255,39 @@ try {
   await P.press('Escape'); await sleep(200);
   ok('couverture : Échap ferme sans enregistrer', await P.ev(`!document.querySelector('.modal.coved')`));
 
-  // assistant : sans compte connecté (configuration du test vide), il mène à une adresse de dépôt ou à « Autre hébergeur… »
+  // assistant : sans compte connecté (configuration du test vide), il mène à une adresse de dépôt ou à « Mon propre serveur »
   await P.ev(`cloneDialog({}, () => {})`);
   await P.waitFor(`!!document.querySelector('.modal [aria-label="Ouvrir depuis GitHub ou Codeberg"] button')`, 15000);
   await sleep(300);
-  const other = await P.ev(`(()=>{const b=[...document.querySelectorAll('.modal button')].find(b => /Autre hébergeur/.test(b.textContent)); if (b) b.click(); return !!b;})()`);
+  const other = await P.ev(`(()=>{const b=[...document.querySelectorAll('.modal button')].find(b => /Mon propre serveur/.test(b.textContent)); if (b) b.click(); return !!b;})()`);
   await sleep(300);
-  ok('assistant : un champ d\'adresse (dépôt ou hébergeur)' + (other ? ' après « Autre hébergeur… »' : ''), await P.ev(`!!document.querySelector('.modal input[type=text], .modal input[type=url], .modal input:not([type])')`),
+  ok('assistant : un champ d\'adresse (dépôt ou hébergeur)' + (other ? ' après « Mon propre serveur »' : ''), await P.ev(`!!document.querySelector('.modal input[type=text], .modal input[type=url], .modal input:not([type])')`),
     await P.ev(`document.querySelector('.modal').textContent.slice(0, 200)`));
   await P.press('Escape'); await sleep(200);
   ok('assistant : Échap ferme la fenêtre', await P.ev(`!document.querySelector('[aria-label="Ouvrir depuis GitHub ou Codeberg"]')`));
+
+  // bouton Compte de l'en-tête : « Se connecter » sans compte ; la fenêtre propose les trois hébergeurs en cartes
+  const hasAcct = await P.ev(`(() => { const b = document.querySelector('.apphead .acctbtn'); return b && !b.hidden; })()`);
+  if (hasAcct) {
+    ok('compte : « Se connecter » sans compte', await P.ev(`document.querySelector('.apphead .acctbtn .lb').textContent === 'Se connecter' && !document.querySelector('.apphead .acctbtn').classList.contains('on')`));
+    await P.ev(`document.querySelector('.apphead .acctbtn').click()`);
+    await P.waitFor(`document.querySelectorAll('.modal [aria-label="Compte"] .orp-host').length === 3`, 15000);
+    ok('compte : trois cartes (GitHub, Codeberg, Mon propre serveur)', await P.ev(`[...document.querySelectorAll('.modal .orp-host strong')].map(e => e.textContent).join('|')`) === 'GitHub|Codeberg|Mon propre serveur');
+    await P.press('Escape'); await sleep(200);
+    // compte connecté (réponse simulée dans la page : aucun vrai compte) : identifiant dans l'en-tête, fenêtre du compte
+    await P.ev(`(() => { const f = window.fetch; window.__fetch0 = f; window.fetch = (u, o) => String(u).endsWith('/api/github') ? Promise.resolve(new Response(JSON.stringify({ available: true, account: { login: 'grimpeuse', forge: 'GitHub', kind: 'github' } }), { headers: { 'Content-Type': 'application/json' } })) : f(u, o); })()`);
+    await P.ev(`accountRefresh()`); await sleep(200);
+    ok('compte : identifiant et pastille verte dans l\'en-tête', await P.ev(`document.querySelector('.apphead .acctbtn .lb').textContent === 'grimpeuse' && document.querySelector('.apphead .acctbtn').classList.contains('on')`));
+    await P.ev(`document.querySelector('.apphead .acctbtn').click()`);
+    await P.waitFor(`!!document.querySelector('.modal [aria-label="Compte"] .orp-who')`, 15000);
+    ok('compte : « Connecté à GitHub : grimpeuse »', /Connecté à GitHub : grimpeuse/.test(await P.ev(`document.querySelector('.modal .orp-who').textContent`)));
+    await P.ev(`[...document.querySelectorAll('.modal button')].find(b => b.textContent === 'Se déconnecter').click()`); await sleep(200);
+    ok('compte : déconnexion confirmée d\'abord, rien n\'est supprimé en ligne', /Rien n'est supprimé en ligne/.test(await P.ev(`document.querySelector('.modal').textContent`)));
+    await P.ev(`[...document.querySelectorAll('.modal button')].find(b => b.textContent === 'Annuler').click()`); await sleep(200);
+    ok('compte : Annuler revient au compte', await P.ev(`!!document.querySelector('.modal .orp-who')`));
+    await P.press('Escape'); await sleep(200);
+    await P.ev(`window.fetch = window.__fetch0; accountRefresh()`); await sleep(200);
+  }
   ok('ordinateur : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
   }
 } catch (e) {

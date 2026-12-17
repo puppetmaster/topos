@@ -17,3 +17,13 @@
 @keyframes orp-pulse { 50% { opacity: .15; } }
 @media (prefers-reduced-motion: reduce) { .orp-dot { animation: none; } }
 @media (max-width: 30rem) { .orp-item { flex-wrap: wrap; } .orp-item > button { width: 100%; } }
+/* choix de l'hébergeur (orpHostChoice) : des cartes, une ligne d'explication chacune */
+.orp-hosts { display: grid; gap: .5rem; }
+.orp-host { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: .15rem .5rem; text-align: left; font: inherit; color: inherit; padding: .65rem .85rem; border-radius: 10px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); background: transparent; cursor: pointer; }
+.orp-host:hover, .orp-host:focus-visible { background: color-mix(in srgb, currentColor 7%, transparent); border-color: color-mix(in srgb, currentColor 45%, transparent); }
+.orp-host > strong { font-size: 1.02em; }
+.orp-host > .orp-tag { justify-self: start; }
+.orp-host > small { grid-column: 1 / -1; opacity: .75; }
+.orp-hostnote { font-size: .85em; opacity: .75; }
+.orp-who { font-size: 1.05em; }
+.orp-dot.on { background: #2e9e5b; opacity: 1; animation: none; }

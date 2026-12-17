@@ -154,9 +154,15 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); tex
 .veil { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 75%, transparent); }
 .veil p { padding: 1rem 1.5rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-weight: 600; }
 footer { margin-top: 2.5rem; color: var(--muted); font-size: .85rem; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.acct { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .85rem; border-radius: 99px; font-size: .9rem; max-width: 50%; }
+.acct .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.acct.on .dot { background: #2e9e5b; }
+.acct .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct:not(.on) .who { color: var(--muted); }
 </style><link rel="stylesheet" href="/action/openrepo.css"></head>
 <body><main>
-<h1>Croquis</h1>
+<div class="top"><h1>Croquis</h1><button class="acct" id="acct" data-panel="account" hidden><span class="dot" aria-hidden="true"></span><span class="who"></span></button></div>
 <p class="sub">Topos d'escalade : photos et tracés des voies, PDF à imprimer et site web.</p>
 <p class="note" id="root" hidden></p>
 <div class="acts">
@@ -257,17 +263,29 @@ function panel(kind) {
     title.focus();
     return;
   }
-  // clone : l'assistant partagé (openrepo.js)
+  // clone, account : l'assistant partagé (openrepo.js) ; account : le compte d'abord, ses topos sur demande
   const w = topoOpenRepo({
     base: '/action', headers: H, cls: { btn: '', primary: 'primary', note: 'note', link: 'link' },
+    account: kind === 'account', onAccount: gh => account(gh),
     parent: { need: !P.browse && !P.root, value: P.parent || '' },
     rootNote: P.root ? 'La copie sera rangée dans ' + P.root + '.' : '',
-    onClone: (repo, parent) => act('clone', { repo, parent: P.browse || P.root ? '' : parent }, 'Copie de ' + repo + '…'),
+    onClone: !P.clone ? null : (repo, parent) => act('clone', { repo, parent: P.browse || P.root ? '' : parent }, 'Copie de ' + repo + '…'),
     onOpenLocal: path => act('open', { path }, 'Ouverture…'),
   });
   box.closeWizard = () => w.destroy();
-  box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, 'Ouvrir depuis GitHub ou Codeberg'), w.el, el('div', { class: 'row' }, cancel)));
+  box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, kind === 'account' ? 'Compte' : 'Ouvrir depuis GitHub ou Codeberg'), w.el, el('div', { class: 'row' }, cancel)));
 }
+// bouton Compte : le compte GitHub ou Codeberg de cet appareil (celui de Publier), caché sans connexion possible
+async function account(gh) {
+  if (!gh) { try { gh = await (await fetch('/action/github', { headers: H })).json(); } catch (e) { gh = {}; } }
+  const b = $('#acct'), a = gh.account;
+  b.hidden = !gh.available;
+  b.classList.toggle('on', !!a);
+  b.querySelector('.who').textContent = a ? a.login + ' · ' + (a.forge || 'GitHub') : 'Se connecter';
+  b.title = a ? 'Compte ' + (a.forge || 'GitHub') + ' de cet appareil : publication, sauvegarde, topos en ligne' : 'Connecter un compte GitHub ou Codeberg';
+  b.setAttribute('aria-label', a ? 'Compte ' + (a.forge || 'GitHub') + ' : ' + a.login : 'Compte : pas connecté');
+}
+account();
 document.querySelectorAll('[data-panel]').forEach(b => b.addEventListener('click', () => panel(b.dataset.panel)));
 $('#openDir').addEventListener('click', async () => {
   if (P.browse) { act('open', { path: '' }); return; }

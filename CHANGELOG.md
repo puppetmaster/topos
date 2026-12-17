@@ -10,12 +10,19 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- **Bouton Compte** en haut de l'éditeur et de l'accueil (menu ⋯ sur un petit écran) : le compte GitHub ou Codeberg
+  de l'appareil d'un coup d'œil (pastille verte et identifiant, ou « Se connecter »), et une fenêtre pour le connecter,
+  retrouver ses topos en ligne ou se déconnecter.
 - **Recherche du site enrichie** : l'index des voies trouve aussi les mots des descriptions, des avertissements et des
   longueurs (« dalle », « dévers »…), filtre par fourchette de cotation (de 6a+ à 7a), peut ne garder que les grandes
   voies ou les voies sous avertissement, et masquer projets et voies fermées. Un champ de recherche dans l'en-tête de
   chaque page (la loupe sur téléphone) y mène directement.
 
 ### Modifié
+- **Choix de l'hébergeur plus clair** : trois cartes qui disent ce que chacun permet (GitHub, Codeberg, Mon propre
+  serveur), dans Publier comme dans « Ouvrir depuis GitHub ou Codeberg ». Les fenêtres parlent de « sauvegarde » et de
+  « page web » plutôt que de dépôts, disent toutes « Se déconnecter », et nomment l'application « croquis » (il restait
+  des « topo »).
 - **Site web sur téléphone** : le bouton du menu de navigation, ses liens et la loupe de recherche offrent une cible
   tactile d'au moins 44 px.
 - **Éditeur de tracé plus cohérent entre le mode normal et le plein écran** : la même barre du bas dans les deux modes
