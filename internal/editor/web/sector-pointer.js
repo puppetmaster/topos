@@ -437,6 +437,8 @@ function initPointer() {
       else if (k === 'Enter' && (ev.target === document.body || (ev.target.type === 'range'))) { ev.preventDefault(); S.tool.apply(); }
       return;
     }
+    // nom de la voie pas encore modifié (il reçoit le curseur à la fin d'un tracé) : Ctrl+Z annule dans l'éditeur (le tracé)
+    if (isTyping(ev.target) && mod && !ev.altKey && (k === 'z' || k === 'Z') && !S.typing && ev.target === $('#f-name')) { ev.preventDefault(); ev.target.blur(); ev.shiftKey ? redo() : undo(); return; }
     if (isTyping(ev.target)) { if (k === 'Escape') ev.target.blur(); return; }
     if (mod && !ev.shiftKey && !ev.altKey && (k === 'a' || k === 'A')) { // Ctrl+A : tous les nœuds de la voie sélectionnée
       const r = selRoute();

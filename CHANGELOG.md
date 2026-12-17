@@ -22,11 +22,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   de la recouvrir, la voie choisie reste visible ; l'outil actif garde son nom quand la place manque.
 - **Barre de la voie** : la petite barre qui flottait sur la photo rejoint la barre des outils (une seule barre
   au-dessus de la photo : outils, pastille, nom et cotation de la voie, puis ses actions) ; elle ne cache plus le tracé
-  et ne bouge plus avec la vue. La consigne de l'outil passe dans la barre du bas.
+  et ne bouge plus avec la vue. La consigne de l'outil passe dans la barre du bas. Barre plus sobre : un seul style de
+  bouton (outils en groupe, seul l'outil actif en couleur), type du nœud en un menu, Simplifier… et Départ commun…
+  dans le menu **Tracé**.
 - **Tracé** : `Retour arrière` retire le dernier point posé ; un seul `Ctrl+Z` après la fin du tracé retire tout le
   tracé (et la voie qu'il a créée) au lieu d'un point à la fois.
 
 ### Corrigé
+- **Ctrl+Z juste après un tracé** : le curseur posé dans le nom de la nouvelle voie n'empêche plus d'annuler le tracé.
 - **Échap en plein écran** : il referme d'abord le panneau Infos (comme le bouton Retour d'Android) au lieu de
   désélectionner la voie.
 

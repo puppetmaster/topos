@@ -90,6 +90,10 @@ try {
   const tb = await box('.toolbar'), sb0 = await box('#stage');
   ok('voie et actions dans la barre d\'outils, une seule ligne au-dessus de la photo', await P.ev(`!!document.querySelector('.toolbar > .ctxroute:not([hidden])') && !!document.querySelector('.toolbar > #f-ctxbar:not([hidden])')`) && tb.b <= sb0.y + 1 && tb.h < 60, JSON.stringify([tb, sb0]));
   ok('barre : nom et cotation de la voie 3', await P.ev(`document.querySelector('.ctxname').textContent`) === 'La fissure5c', await P.ev(`document.querySelector('.ctxname').textContent`));
+  ok('barre sobre : actions rares dans le menu « Tracé », pas de Simplifier ni Départ commun en boutons', await P.ev(`!document.querySelector('#f-simplify') && !document.querySelector('#f-common') && document.querySelector('#f-ctxmore').textContent.startsWith('Tracé')`));
+  await P.click('#f-ctxmore'); await sleep(200);
+  ok('menu « Tracé » : Simplifier… et Départ commun…', await P.ev(`[...document.querySelectorAll('.menu .mlabel')].map(e=>e.textContent).join('|').startsWith('Simplifier…|Départ commun…')`));
+  await P.press('Escape', 0, 'Escape'); await sleep(150);
   ok('consigne dans la barre du bas', await P.ev(`!!document.querySelector('.stagebar > #f-toolhelp') && document.querySelector('#f-toolhelp').textContent.length > 0`));
   // mode normal : ‹ voie › dans la barre du bas, sans Infos ni Annuler (l'en-tête et la colonne les portent)
   ok('normal : choix de la voie dans la barre du bas', await shown('#f-fsroute') && await P.ev(`document.querySelector('#f-fsroute').selectedOptions[0].textContent.startsWith('3 ·')`));
@@ -135,9 +139,9 @@ try {
   await P.press('Escape', 0, 'Escape'); await sleep(300);
   ok('Échap : tracé terminé (3 points gardés)', await P.ev(`${E}.S.mode`) === 'select' && await pts() === 3);
   ok('tracé terminé : une seule étape d\'annulation', await P.ev(`${E}.S.undo.length`) === undo0 + 1, `${undo0} → ${await P.ev(`${E}.S.undo.length`)}`);
-  await P.ev(`document.activeElement && document.activeElement.blur()`);
+  ok('fin du tracé : le curseur est dans le nom de la voie', await P.ev(`document.activeElement && document.activeElement.id==='f-name'`));
   await P.press('z', 2, 'KeyZ'); await sleep(300);
-  ok('un Ctrl+Z : la voie tracée disparaît', await P.ev(`${E}.S.routes.length`) === n0, String(await P.ev(`${E}.S.routes.length`)));
+  ok('un Ctrl+Z, curseur dans le nom intact : la voie tracée disparaît', await P.ev(`${E}.S.routes.length`) === n0, String(await P.ev(`${E}.S.routes.length`)));
   // prolonger une voie tracée : Retour arrière pendant le tracé, puis Ctrl+Z rend le tracé d'origine
   await P.ev(`${E}.selectRoute(${r3}.id)`); await sleep(200);
   const orig = await P.ev(`JSON.stringify(${r3}.line.points)`);

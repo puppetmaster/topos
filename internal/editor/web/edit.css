@@ -200,10 +200,7 @@ a.card:focus-visible { outline-offset: -2px; }
 .ctxname b { font-weight: 600; }
 .ctxgrade { margin-left: .45em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ctxacts { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; font-size: 12px; }
-.ctxacts .btn, .toolbar > .sharedgrp .btn { border-color: transparent; background: transparent; box-shadow: none; }
-.ctxacts .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, transparent); }
-.ctxacts .btn[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); }
-.toolbar > .sharedgrp { position: static; box-shadow: none; max-width: none; }
+.toolbar > .sharedgrp { position: static; box-shadow: none; max-width: none; padding: 0; border: 0; background: none; }
 /* place étroite : les actions du tracé sur une ligne qui défile (le menu ⋯ est posé à l'écran, jamais rogné) */
 /* une voie choisie : la barre reste sur une ligne ; les actions du tracé prennent la place qui reste et défilent */
 .toolbar:has(> .ctxacts:not([hidden])) { flex-wrap: nowrap; }
@@ -1708,3 +1705,18 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .modal.dlg .dlgsub { font-size: 14px; margin: var(--s3) 0 0; }
 .modal.dlg .dlgfield select { width: 100%; padding: .4rem .5rem; margin-top: .2rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 14px; }
 .printspec { white-space: pre-wrap; font-size: 12px; background: var(--surface2); padding: var(--s2) var(--s3); border-radius: 8px; margin: var(--s2) 0; }
+
+/* ---------- barre de la photo : une seule famille de boutons ----------
+   Les outils forment un groupe segmenté (un cadre commun), seul l'outil actif est en couleur ; tout le reste (voie,
+   actions du tracé, menus, actions de l'outil) : boutons sans cadre, même hauteur, survol teinté. Seul « Terminer »
+   (tracé en cours) est un bouton plein. Un bouton enfoncé hors outils (Prolonger) : teinte légère, pas de bleu plein. */
+.toolbar .toolgrp { gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: calc(var(--r) + 2px); background: var(--bg); }
+.toolbar .btn { min-height: 2rem; border-color: transparent; background: transparent; box-shadow: none; font-size: 13px; font-weight: 500; }
+.toolbar .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, transparent); filter: none; }
+.toolbar .btn:disabled { border-color: transparent; }
+.toolbar .btn.tool { font-weight: 600; }
+.toolbar .btn.tool[aria-pressed="true"], .toolbar .btn.tool[aria-pressed="true"]:hover { background: var(--accent); color: var(--accent-fg); box-shadow: none; }
+.toolbar .btn.primary, .toolbar .btn.primary:hover:not(:disabled) { background: var(--accent); color: var(--accent-fg); }
+.toolbar .btn[aria-pressed="true"]:not(.tool), .toolbar .btn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--fg); }
+.toolbar .caret { font-size: 10px; opacity: .65; }
+.toolbar .menubtn { gap: .35rem; }
