@@ -253,6 +253,7 @@ function updateHint() {
   syncMulti();
   const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
   el.toolbar.classList.toggle('mode', !!(S.align || S.calib));
+  el.toolHelp.classList.toggle('mode', !!(S.align || S.calib)); // consigne dans la barre du bas
   let t, long = '';
   if (S.calib) t = CALIB_STEPS[S.calib.step] + ' — Échap : annuler';
   else if (S.align) t = 'Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter';

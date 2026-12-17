@@ -20,9 +20,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   (‹ voie › aussi en mode normal ; Annuler et Rétablir avec les icônes de l'en-tête en plein écran) ; le zoom est gardé
   au passage d'un mode à l'autre et la vue se recadre en douceur ; le panneau Infos s'ouvre à côté de la photo au lieu
   de la recouvrir, la voie choisie reste visible ; l'outil actif garde son nom quand la place manque.
-- **Barre de la voie** : la petite barre qui flottait sur la photo devient un bandeau sobre entre les outils et la
-  photo (pastille, nom et cotation de la voie, puis ses actions) ; elle ne cache plus le tracé et ne bouge plus avec la
-  vue.
+- **Barre de la voie** : la petite barre qui flottait sur la photo rejoint la barre des outils (une seule barre
+  au-dessus de la photo : outils, pastille, nom et cotation de la voie, puis ses actions) ; elle ne cache plus le tracé
+  et ne bouge plus avec la vue. La consigne de l'outil passe dans la barre du bas.
 - **Tracé** : `Retour arrière` retire le dernier point posé ; un seul `Ctrl+Z` après la fin du tracé retire tout le
   tracé (et la voie qu'il a créée) au lieu d'un point à la fois.
 

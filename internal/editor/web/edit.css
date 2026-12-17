@@ -161,7 +161,7 @@ a.card:focus-visible { outline-offset: -2px; }
 /* éditeur de secteur */
 .editor { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100%; container-type: inline-size; }
 .main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 32cqw, 440px); min-height: 0; }
-.stagecol { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; min-height: 0; min-width: 0; }
+.stagecol { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; min-width: 0; }
 .stagewrap { position: relative; display: grid; min-height: 0; min-width: 0; }
 
 #stage { position: relative; overflow: hidden; background: var(--stage); min-height: 0; touch-action: none; cursor: crosshair; user-select: none; }
@@ -192,22 +192,30 @@ a.card:focus-visible { outline-offset: -2px; }
 .stagebar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s3); min-height: 2.6rem; padding: var(--s1) var(--s3); background: var(--surface); border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .zoomgrp { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
 .stagecol { container: stagecol / inline-size; }
-/* bandeau de la voie choisie : une ligne entre les outils et la photo (jamais sur la photo), le même dans les deux modes.
-   Pastille et nom à gauche, actions à droite en boutons discrets ; place étroite : une ligne qui défile. */
-.ctxbar { display: flex; align-items: center; gap: var(--s2); min-height: 2.5rem; padding: 0 var(--s3); background: var(--surface2);
-  border-bottom: 1px solid var(--border); color: var(--fg); font-size: 13px; overflow-x: auto; scrollbar-width: none; }
-.ctxbar > * { flex: none; }
-.ctxempty { color: var(--muted); }
-.ctxroute { display: inline-flex; align-items: center; gap: var(--s2); flex: none; max-width: min(16rem, 45%); } /* jamais écrasée par les actions, qui défilent */
+/* voie choisie dans la barre d'outils : pastille, nom, cotation après les outils ; actions du tracé à droite, en
+   boutons discrets. Une seule barre au-dessus de la photo, dans les deux modes ; rien n'est posé sur la photo. */
+.ctxroute { display: inline-flex; align-items: center; gap: var(--s2); flex: 0 1 auto; min-width: 4rem; max-width: 16rem;
+  padding-left: var(--s3); border-left: 1px solid var(--border); font-size: 13px; }
 .ctxname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctxname b { font-weight: 600; }
 .ctxgrade { margin-left: .45em; color: var(--muted); font-variant-numeric: tabular-nums; }
-.ctxacts { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
-.ctxbar .btn { border-color: transparent; background: transparent; box-shadow: none; }
-.ctxbar .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, transparent); }
-.ctxbar .btn[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); }
-.ctxbar .nodegrp { border-color: var(--border); }
-.ctxbar .sharedgrp { position: static; box-shadow: none; border-color: var(--border); background: var(--surface); max-width: none; }
+.ctxacts { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; font-size: 12px; }
+.ctxacts .btn, .toolbar > .sharedgrp .btn { border-color: transparent; background: transparent; box-shadow: none; }
+.ctxacts .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+.ctxacts .btn[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); }
+.toolbar > .sharedgrp { position: static; box-shadow: none; max-width: none; }
+/* place étroite : les actions du tracé sur une ligne qui défile (le menu ⋯ est posé à l'écran, jamais rogné) */
+/* une voie choisie : la barre reste sur une ligne ; les actions du tracé prennent la place qui reste et défilent */
+.toolbar:has(> .ctxacts:not([hidden])) { flex-wrap: nowrap; }
+.toolbar:has(> .ctxacts:not([hidden])) > .toolgrp { flex: none; }
+/* téléphone : outils en icônes et pastille seule (le nom est dans le panneau sous la photo) */
+@media (max-width: 600px) {
+  .toolbar:has(> .ctxacts:not([hidden])) .btn.tool .lb { display: none; }
+  .ctxname { display: none; }
+  .ctxroute { min-width: 0; padding-left: var(--s2); }
+}
+.ctxacts { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ctxacts > * { flex: none; }
 .ctxnum { display: inline-grid; place-items: center; flex: none; min-width: 1.6rem; height: 1.6rem; padding: 0 .35rem; border-radius: 999px; font-weight: 700; font-size: 12px; }
 /* type du nœud sélectionné : icônes seules (libellé accessible + infobulle) */
 .nodegrp { display: inline-flex; align-items: center; gap: var(--s1); flex: none; padding: 0 var(--s1); border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
@@ -757,18 +765,18 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 /* ---------- éditeur de secteur : outils, étapes, zone de dépôt, fiche courte ---------- */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); min-height: 2.9rem; padding: var(--s1) var(--s3); background: var(--surface); border-bottom: 1px solid var(--border); }
 .toolbar.mode { background: var(--accent); color: var(--accent-fg); }
-.toolbar.mode .toolhelp { color: var(--accent-fg); font-weight: 600; }
+.toolhelp.mode { color: var(--link); font-weight: 600; }
 .toolgrp { display: inline-flex; gap: var(--s1); flex: none; }
 .btn.tool { gap: .4rem; padding: 0 var(--s3); font-weight: 600; }
 .btn.tool .ico { flex: none; }
 .btn.tool[aria-pressed="true"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
-.toolhelp { flex: 1 1 12rem; min-width: 0; font-size: 13px; line-height: 1.3; color: var(--muted); } /* jamais coupée : elle passe sous les outils quand la place manque */
+.toolhelp { flex: 1 1 12rem; min-width: 0; margin-left: auto; text-align: right; font-size: 12px; line-height: 1.3; color: var(--muted); } /* dans la barre du bas, à droite ; jamais coupée : elle passe à la ligne quand la place manque */
 .toolextra { flex: none; display: inline-flex; align-items: center; gap: var(--s2); }
 .toolextra .btn.primary { font-weight: 700; }
 .belaymenu { gap: .4rem; }
 .belaymenu .belayico { background: #fff; border-radius: 4px; flex: none; }
 /* peu de place (colonne de la photo étroite, quel que soit le mode) : icônes seules, sauf l'outil actif qui garde son mot */
-@container stagecol (max-width: 700px) { .btn.tool:not([aria-pressed="true"]) .lb { display: none; } .btn.tool { padding: 0 var(--s2); } .toolhelp { font-size: 12px; } }
+@container stagecol (max-width: 700px) { .btn.tool:not([aria-pressed="true"]) .lb { display: none; } .btn.tool { padding: 0 var(--s2); } }
 #stage { cursor: default; }
 #stage.m-select { cursor: default; }
 #stage.m-draw { cursor: crosshair; }
@@ -837,7 +845,7 @@ details.sect details.sect { border-top-style: dashed; }
 .renumlist .was { color: var(--muted, inherit); text-decoration: line-through; }
 .renumlist .nm { color: var(--muted, inherit); }
 @media (max-height: 800px) { .form .row2c, .form .row { margin-top: var(--s2); } .form > label { margin-top: var(--s2); } }
-.stagecol > .guide { grid-row: 1; } .stagecol > .toolbar { grid-row: 2; } .stagecol > .ctxbar { grid-row: 3; } .stagecol > .stagewrap { grid-row: 4; } .stagecol > .stagebar { grid-row: 5; }
+.stagecol > .guide { grid-row: 1; } .stagecol > .toolbar { grid-row: 2; } .stagecol > .stagewrap { grid-row: 3; } .stagecol > .stagebar { grid-row: 4; }
 
 .menu { min-width: 14rem; max-width: 21rem; }
 .menuitem { white-space: normal; }
@@ -848,7 +856,7 @@ details.sect details.sect { border-top-style: dashed; }
 
 /* ---------- place limitée : rien n'est coupé ---------- */
 /* phrase d'aide des outils : sous les outils (pleine largeur) dès que la colonne de la photo est étroite */
-@container stagecol (max-width: 620px) { .toolhelp { flex: 1 1 100%; order: 5; padding-bottom: var(--s1); } }
+@container stagecol (max-width: 620px) { .toolhelp { flex: 1 1 100%; order: 5; text-align: left; } }
 /* étapes guidées : la précision (« déposez-la… ») disparaît quand la colonne est étroite ; les 3 étapes restent entières */
 @container stagecol (max-width: 560px) { .stepnote { display: none; } .steps { gap: var(--s1) var(--s3); } .guide { padding-left: var(--s2); padding-right: var(--s2); } }
 /* zone de dépôt : se serre, défile si vraiment trop petite, jamais coupée */

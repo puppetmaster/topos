@@ -702,7 +702,7 @@ const HELP_SECTOR = [
     ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : ⋯ de la barre de la voie)'],
   ]],
   ['Tracé', [
-    ['Bandeau de la voie', 'entre les outils et la photo : la voie choisie, et en outil Sélection : type du nœud, prolonger un bout, Simplifier…, Départ commun… ; ⋯ : aimant, positions automatiques, effacer le tracé'],
+    ['Barre de la voie', 'dans la barre des outils, après eux : la voie choisie, et en outil Sélection : type du nœud, prolonger un bout, Simplifier…, Départ commun… ; ⋯ : aimant, positions automatiques, effacer le tracé'],
     ['Maj + clic', 'outil Sélection : insérer un point au milieu du tracé, aussi près du premier et du dernier segment : près de la courbe sans la déformer (le nouveau nœud est lisse), ailleurs sur le segment le plus proche'],
     ['Glisser un point', 'le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)'],
     ['Glisser une poignée', 'courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante'],

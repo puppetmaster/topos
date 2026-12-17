@@ -226,8 +226,9 @@ La liste se filtre (`/`). « **À tracer (n)** » ne montre que les voies sans t
 
 ### La barre de la voie
 
-Entre les outils et la photo, un bandeau rappelle la voie choisie (pastille, nom, cotation) ; il ne recouvre jamais la
-photo et reste le même en plein écran. Dans l'outil Sélection, il regroupe à droite les actions sur le tracé : type des nœuds sélectionnés, « Retirer », « + Prolonger le pied / le sommet »,
+Une seule barre au-dessus de la photo, la même en plein écran : les outils, puis la voie choisie (pastille, nom,
+cotation), et à droite, dans l'outil Sélection, les actions sur le tracé ; rien n'est posé sur la photo. La consigne de
+l'outil (« Glissez un point… ») est dans la barre du bas. Les actions sur le tracé : type des nœuds sélectionnés, « Retirer », « + Prolonger le pied / le sommet »,
 **Simplifier…**, **Départ commun…** et le menu ⋯ (aimant, positions automatiques, effacer le tracé).
 
 ### L'onglet Secteur
