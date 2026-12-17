@@ -78,7 +78,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		written: written,
 		Scope:   kind,
 		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
-		LicenseURL: licenseURL(t.License), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
+		LicenseURL: licenseURL(t.License), MadeWith: render.MadeWith(), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF,
 		CoverTitle: false, CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{

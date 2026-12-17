@@ -25,6 +25,7 @@ import (
 	"github.com/puppetmaster/topos/internal/auth"
 	"github.com/puppetmaster/topos/internal/hosting"
 	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/render"
 	"github.com/puppetmaster/topos/internal/store"
 	"github.com/puppetmaster/topos/internal/store/blob"
 	"github.com/puppetmaster/topos/internal/store/blob/s3blob"
@@ -80,6 +81,7 @@ Configuration (variables d'environnement) :
 `
 
 func main() {
+	render.Version = version
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "croquis-host :", err)
 		os.Exit(1)

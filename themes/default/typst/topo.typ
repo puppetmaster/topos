@@ -806,7 +806,7 @@
     ])
   // Mention discrète de l'outil, sous les crédits.
   v(3mm * k)
-  align(center, text(size: 7pt * k, fill: c-muted)[#L.at("made_with", default: "Réalisé avec") #link("https://github.com/puppetmaster/topos")[croquis]])
+  align(center, text(size: 7pt * k, fill: c-muted)[#L.at("made_with", default: "Réalisé avec") #link("https://github.com/puppetmaster/topos", data.at("made_with", default: "croquis"))])
 }
 // Les crédits rejoignent la présentation quand il reste la place (sinon : en tête de la table des sites).
 #let credits-on-intro = state("credits-on-intro", false)

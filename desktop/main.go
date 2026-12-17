@@ -27,6 +27,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/puppetmaster/topos/internal/editor"
+	"github.com/puppetmaster/topos/internal/render"
 )
 
 // version est injectée à la compilation : -ldflags "-X main.version=v1.2.3".
@@ -56,6 +57,7 @@ type session struct {
 }
 
 func main() {
+	render.Version = version
 	log.SetFlags(log.Ltime)
 	d := &desk{cfg: loadConfig()}
 	d.app = application.New(application.Options{
