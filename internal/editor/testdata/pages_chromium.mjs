@@ -64,6 +64,9 @@ async function openTab(width = 1366, height = 768) {
   const ev = async expr => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails)); return r.result.value; };
   const waitFor = async (expr, ms = 15000) => { const t = Date.now(); let last; while (Date.now() - t < ms) { try { if (await ev(expr)) return true; } catch (e) { last = e; } await sleep(100); } throw new Error('délai dépassé : ' + expr + (last ? ' ' + last.message : '')); };
   await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
+  // requêtes en cours (fetch), pour settle()
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { window.__inflight = 0; const f = window.fetch;
+    window.fetch = function () { window.__inflight++; const r = f.apply(this, arguments); const done = () => { window.__inflight--; }; r.then(done, done); return r; }; })()` });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   const mouse = (type, x, y, modifiers = 0) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, modifiers });
   const center = async sel => { const r = await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; e.scrollIntoView({block:'center'}); const b=e.getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2];})()`); if (!r) throw new Error('introuvable : ' + sel); return r; };
@@ -81,8 +84,21 @@ async function openTab(width = 1366, height = 768) {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: code || key, modifiers: mods, windowsVirtualKeyCode: vk });
     await sleep(150);
   };
+  // page au repos : aucune requête en cours, rien en attente d'enregistrement (indicateur d'état), et ce pendant
+  // `quiet` ms ; remplace les pauses fixes qui couvraient le délai d'enregistrement automatique (~1 s) et les chargements
+  const settle = async (quiet = 250, ms = 15000) => {
+    const busy = `(window.__inflight || 0) > 0 || !!document.querySelector('.status.dirty, .status.busy') || document.readyState !== 'complete'`;
+    const t = Date.now(); let calm = 0;
+    await sleep(50);
+    while (Date.now() - t < ms) {
+      let b = true; try { b = await ev(busy); } catch (e) { /* navigation en cours */ }
+      if (b) calm = 0; else if (!calm) calm = Date.now(); else if (Date.now() - calm >= quiet) return;
+      await sleep(50);
+    }
+    throw new Error('page jamais au repos (' + ms + ' ms)');
+  };
   const goto = async url => { errs.length = 0; await send('Page.navigate', { url }); await sleep(300); };
-  return { tiles, ev, send, waitFor, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
+  return { tiles, ev, send, waitFor, settle, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
 }
 
 const sector = path.join(TOPO_DIR, 'sites/demo/sectors/01-mur-echauffement.yaml');
@@ -103,7 +119,7 @@ try {
     await P.goto(BASE + url);
     let shell = true;
     try { await P.waitFor(`!!document.querySelector('#app .shell, #app #stage')`); } catch (e) { shell = false; }
-    await sleep(1200);
+    await P.settle();
     const info = shell ? await P.ev(`JSON.stringify({ path: location.pathname, h1: (document.querySelector('h1')||{}).textContent||'', ctl: document.querySelectorAll('#app button, #app a[href], #app input, #app select, #app textarea').length })`) : '';
     ok('page ' + label + ' (' + url + ')', shell && P.errs.length === 0, shell ? info : 'pas de page : ' + JSON.stringify(P.errs));
     if (P.errs.length) console.log('      ' + JSON.stringify(P.errs));
@@ -118,7 +134,7 @@ try {
 
   // ----- 2. parcours scripté -----
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
-  await P.waitFor(`document.querySelectorAll('#routes li').length===6`); await sleep(1200);
+  await P.waitFor(`document.querySelectorAll('#routes li').length===6`); await P.settle();
   const ptPos = i => P.ev(`(()=>{const e=document.querySelector('#ov [data-pt="${i}"]'); if(!e) return null; const b=e.getBoundingClientRect(); return [b.x+b.width/2,b.y+b.height/2];})()`);
   const orig = fs.readFileSync(sector, 'utf8');
 
@@ -138,14 +154,14 @@ try {
   const hasFrom = await P.ev(`!!document.querySelector('#f-from') && document.querySelector('#f-from').options.length>1`);
   ok('départ commun proposé', hasFrom);
   if (hasFrom) {
-    await P.ev(`(()=>{const s=document.querySelector('#f-from'); s.value=s.options[1].value; s.dispatchEvent(new Event('change',{bubbles:true}));})()`); await sleep(600);
+    await P.ev(`(()=>{const s=document.querySelector('#f-from'); s.value=s.options[1].value; s.dispatchEvent(new Event('change',{bubbles:true}));})()`); await P.settle();
     ok('départ commun choisi', await P.ev(`!!document.querySelector('#f-from-note')`));
   }
 
   // ajouter une longueur à la voie 6
   if (await P.ev(`!document.querySelector('#f-bigwall').open`)) await P.click('#f-bigwall > summary');
   await sleep(200);
-  await P.click('#f-pitch-add'); await sleep(600);
+  await P.click('#f-pitch-add'); await P.settle();
   const cards = () => P.ev(`document.querySelectorAll('.bwcard').length`);
   const c1 = await cards();
   ok('longueur ajoutée', c1 >= 1, String(c1));
@@ -169,7 +185,7 @@ try {
   // enregistrement automatique : le YAML est réécrit avec les trois modifications
   let yaml = orig;
   for (let i = 0; i < 100 && yaml === orig; i++) { await sleep(200); yaml = fs.readFileSync(sector, 'utf8'); }
-  await sleep(3500); // les enregistrements de la rafale sont regroupés
+  await P.settle();
   yaml = fs.readFileSync(sector, 'utf8');
   ok('autosave : YAML réécrit', yaml !== orig);
   ok('autosave : point déplacé écrit', !/points: \[\[0\.10, 0\.88\], \[0\.11, 0\.65\]/.test(yaml) && /^\s+name: Première marche/m.test(yaml));
@@ -198,7 +214,7 @@ try {
   const n1 = await ptPos(1);
   await P.clickAt(n1[0], n1[1]); await sleep(300);
   await P.press('n'); await sleep(300);
-  await sleep(3500);
+  await P.settle();
   const base5 = routeYaml(fs.readFileSync(sector, 'utf8'), '5'), pts5 = ptsOf(base5);
   ok('voie 5 : relais sur le point 2 avant le test', pts5 && pts5.length === 4 && ats(base5).includes(2) && nodeAts(base5).join() === '1', JSON.stringify([ats(base5), nodeAts(base5)]));
 
@@ -353,12 +369,12 @@ try {
   await undo(); await undo(); await undo();
   await P.ev(`selectRoute(S.routes.find(r=>r.num==='3').id)`); await sleep(200);
   ok('voie choisie dans l\'adresse', await P.ev(`location.hash==='#voie-3'`), await P.ev(`location.hash`));
-  await P.ev(`AS.flush()`); await sleep(800);
+  await P.ev(`AS.flush()`); await P.settle();
   await P.goto(BASE + '/edit/site/demo/mur-echauffement#voie-4');
-  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1200);
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
   ok('#voie-4 : rouvre la voie 4', await P.ev(`!!selRoute() && selRoute().num==='4' && !document.querySelector('#detailview').hidden`));
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
-  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1200);
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
   ok('onglet : la dernière voie choisie revient', await P.ev(`!!selRoute() && selRoute().num==='4' && location.hash==='#voie-4'`));
   // plus d'outil Gomme : « Retirer » de la barre de la voie retire le nœud choisi (jamais sous 2 points)
   ok('pas d\'outil Gomme', await P.ev(`!document.querySelector('[data-tool="erase"]')`));
@@ -371,12 +387,12 @@ try {
   ok('« Retirer » : annulable', await P.ev(`selRoute().line.points.length`) === n4);
   await P.ev(`deselect()`); await sleep(200);
   await P.goto(BASE + '/edit');
-  await P.waitFor(`location.pathname!=='/edit' && !!document.querySelector('#app .shell')`); await sleep(800);
+  await P.waitFor(`location.pathname!=='/edit' && !!document.querySelector('#app .shell')`); await P.settle();
   ok('topo autonome : /edit ouvre le topo, fil sans « Topos »', await P.ev(`location.pathname==='/edit/topo/${topo}' && ![...document.querySelectorAll('.crumbs a')].some(a=>a.getAttribute('href')==='/edit')`));
   // ----- 7. fiche de la voie en deux parties, onglet Secteur en deux groupes, cartes du site, fil d'Ariane sur téléphone -----
   const loadSector = async hash => {
     await P.goto(BASE + '/edit/site/demo/mur-echauffement' + (hash || ''));
-    await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1200);
+    await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
   };
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
   await P.ev(`localStorage.removeItem('topo.edit.onphoto')`);
@@ -400,22 +416,22 @@ try {
   ok('onglet Secteur : nom, approche, orientation, description en tête', await P.ev(`(() => { const p = document.querySelector('#tp-sector'); const g = document.querySelector('#grp-photos'); return ['#f-sname','#f-approach','#f-orientation','#f-sdesc'].every(q => { const e = p.querySelector(q); return !!e && !!(e.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING); }); })()`));
   ok('onglet Secteur : compteur des photos sur le groupe', await P.ev(`el.secCount.photos.textContent===String(S.photos.length)`));
   // page du site : « Tracer (k) » ouvre le secteur sur la première voie sans tracé
-  await P.ev(`AS.flush()`); await sleep(800);
+  await P.ev(`AS.flush()`); await P.settle();
   fs.appendFileSync(sector, '  - num: "7"\n    name: Sans tracé\n    grade: 5a\n');
   await P.goto(BASE + '/edit/site/demo');
-  await P.waitFor(`!!document.querySelector('.cardwrap[data-slug="mur-echauffement"]')`); await sleep(600);
+  await P.waitFor(`!!document.querySelector('.cardwrap[data-slug="mur-echauffement"]')`); await P.settle();
   const trace = await P.ev(`(async () => { const a = document.querySelector('.cardwrap[data-slug="mur-echauffement"] a.f-trace'); const s = (await (await fetch('/api/topo')).json()).sectors.find(x => x.slug === 'mur-echauffement'); return a ? JSON.stringify([a.textContent, a.getAttribute('href'), 'Tracer (' + (s.routes - s.drawn) + ')']) : null; })()`);
   ok('site : « Tracer (k) » vers la première voie sans tracé', trace !== null && JSON.parse(trace)[0] === JSON.parse(trace)[2] && JSON.parse(trace)[1].endsWith('/mur-echauffement#voie-7'), String(trace));
   ok('site : pas de « Tracer » sur un secteur entièrement tracé', await P.ev(`!document.querySelector('.cardwrap[data-slug="pilier-vigie"] .f-trace')`));
   ok('site : cartes plus grandes', await P.ev(`document.querySelector('.cardwrap').getBoundingClientRect().width >= 280`));
   await P.click('.cardwrap[data-slug="mur-echauffement"] a.f-trace');
-  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1200);
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
   ok('« Tracer » : le secteur s\'ouvre sur la voie 7', await P.ev(`!!selRoute() && selRoute().num==='7' && !document.querySelector('#detailview').hidden`));
   // Carte « Choisir sur la carte… » (page du site) : tuiles OpenStreetMap seulement à l'ouverture, centrée sur la position du
   // site (repère gris), clic = repère, « Utiliser ce point » remplit le parking, enregistré dans site.yaml ; Échap annule.
   await P.send('Fetch.enable', { patterns: [{ urlPattern: 'https://tile.openstreetmap.org/*' }] });
   await P.goto(BASE + '/edit/site/demo/_infos');
-  await P.waitFor(`!!document.querySelector('#map-parking')`); await sleep(600);
+  await P.waitFor(`!!document.querySelector('#map-parking')`); await P.settle();
   ok('carte : aucune tuile avant l\'ouverture', P.tiles.length === 0, String(P.tiles.length));
   await P.click('#more-site-more summary'); await sleep(200); // « Position, accès, panorama… » (replié)
   await P.click('#map-parking');
@@ -434,7 +450,7 @@ try {
   ok('carte : + au clavier zoome (tuiles au zoom 15)', P.tiles.some(u => u.includes('/15/')));
   await P.click('.dlgactions .btn.primary'); await sleep(300);
   ok('carte : le champ Parking reçoit le point', await P.ev(`document.querySelector('input[aria-label="Parking"]').value`) === pt, await P.ev(`document.querySelector('input[aria-label="Parking"]').value`));
-  await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await sleep(1200);
+  await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await P.settle();
   const siteY = fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8');
   ok('carte : parking enregistré dans site.yaml', new RegExp('parking:[\\s\\S]*lat: ' + plat).test(siteY), siteY.split('\n').filter(l => /parking|lat|lon/.test(l)).join(' | '));
   await P.click('#map-foot'); await P.waitFor(`!!document.querySelector('#gmap')`); await sleep(300);
@@ -472,7 +488,7 @@ try {
   const menuTool = async label => { await openMore(); await P.ev(`[...document.querySelectorAll('.menu .menuitem')].find(b=>b.querySelector('.mlabel').textContent===${JSON.stringify(label)}).click()`); };
   await typeVis('Signé : le club'); await menuTool('Aligner à droite');
   await P.press('Enter', 0, 'Enter'); await typeVis('Bouilland, 2026');
-  await sleep(2200);
+  await P.settle();
   const visMd = fs.readFileSync(pageFile, 'utf8');
   ok('mode visuel : aligné à droite, en un seul passage « ::: right »', /::: right\nSigné : le club\n\nBouilland, 2026\n:::/.test(visMd) &&
     await (async () => { await openMore(); const on = await P.ev(`[...document.querySelectorAll('.menu .menuitem')].find(b=>b.querySelector('.mlabel').textContent==='Aligner à droite').getAttribute('aria-checked') === 'true'`); await P.press('Escape', 0, 'Escape'); return on; })(), visMd);
@@ -488,7 +504,7 @@ try {
   const fileNode = await P.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '.modal input[type=file]' });
   await P.send('DOM.setFileInputFiles', { nodeId: fileNode.nodeId, files: [upl] });
   await P.waitFor(`!!document.querySelector('.docvis .docimg img')`, 15000).catch(() => {});
-  await sleep(2200);
+  await P.settle();
   const withImg = fs.readFileSync(pageFile, 'utf8');
   ok('image envoyée depuis l\'éditeur : dans le dossier du site, montrée, citée en images/…', fs.existsSync(path.join(TOPO_DIR, 'sites/demo/images/photo-du-mur.jpg')) &&
     await P.ev(`!!document.querySelector('.docvis .docimg img[src]')`) && withImg.includes('![Légende de la photo](images/photo-du-mur.jpg)'), withImg.slice(-120) + ' | ' + await P.ev(`document.querySelector('.modal .note.warn')?.textContent || ''`));
@@ -498,7 +514,7 @@ try {
   const figBtn = label => P.ev(`(()=>{const b=[...document.querySelectorAll('.docimgbar button')].find(b=>b.getAttribute('aria-label').startsWith(${JSON.stringify(label)})); b.click();})()`);
   await figBtn('La moitié'); await figBtn('À droite'); await figBtn('Monter');
   await P.ev(`(()=>{const i=document.querySelector('.docimgcap'); i.value='Le mur au printemps'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-  await sleep(2200);
+  await P.settle();
   const figMd = fs.readFileSync(pageFile, 'utf8');
   ok('image : moyenne, à droite, montée d\'un bloc, légende ; écrite {moyenne droite}', figMd.includes('![Le mur au printemps](images/photo-du-mur.jpg){moyenne droite}') &&
     figMd.indexOf('{moyenne droite}') < figMd.indexOf('Bouilland, 2026') &&
@@ -510,10 +526,10 @@ try {
   ok('mode avancé : le Markdown et l\'aperçu', await P.ev(`document.querySelector('.docdesk').hidden && !document.querySelector('.docsplit').hidden && document.querySelector('.docta').value.includes('**fort**') && document.querySelector('.docmode').getAttribute('aria-pressed') === 'true'`));
   await sleep(600);
   ok('mode avancé : l\'aperçu montre le passage aligné', await P.ev(`!!document.querySelector('.docprev .md-align-right')`));
-  await P.ev(`(()=>{const ta=document.querySelector('.docta'); ta.value=''; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(1800);
+  await P.ev(`(()=>{const ta=document.querySelector('.docta'); ta.value=''; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`); await P.settle();
   const typeInPage = t => P.ev(`(()=>{const ta=document.querySelector('.docta'); ta.value += ${JSON.stringify(t)}; ta.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await typeInPage('## Les débuts\n\nPremier jet.');
-  await sleep(2200);
+  await P.settle();
   ok('page : enregistrée toute seule, aperçu à jour', fs.readFileSync(pageFile, 'utf8').includes('Premier jet.') && await P.ev(`[...document.querySelectorAll('.docprev h2')].some(e => e.textContent === 'Les débuts')`), fs.readFileSync(pageFile, 'utf8'));
   await typeInPage(' Deuxième phrase.');
   const prevented = await P.ev(`(()=>{const e=new KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true,cancelable:true}); document.querySelector('.docta').dispatchEvent(e); return e.defaultPrevented;})()`);
@@ -523,11 +539,11 @@ try {
   await sleep(1100); // date de fichier distincte
   fs.appendFileSync(pageFile, '\nAjout ailleurs.\n');
   await typeInPage(' MON TEXTE');
-  await sleep(2200);
+  await P.settle();
   ok('page : conflit signalé par un bandeau', await P.ev(`!document.querySelector('.pageconflict').hidden && !!document.querySelector('#page-keep-mine')`));
   // changer de page pendant le conflit : demande avant de perdre le texte
   const pg2 = await P.ev(`jsonPost('/api/site/demo/pages', { title: 'Conseils' }).then(r => r.slug)`);
-  await P.ev(`document.querySelector('#page-keep-mine').click()`); await sleep(800);
+  await P.ev(`document.querySelector('#page-keep-mine').click()`); await P.settle();
   ok('page : « Garder ma version » enregistre et retire le bandeau', fs.readFileSync(pageFile, 'utf8').includes('MON TEXTE') && await P.ev(`document.querySelector('.pageconflict').hidden`));
   await P.goto(BASE + '/edit/site/demo/_pages/' + pg2);
   await P.waitFor(`!!document.querySelector('.pg-main .docta')`); await sleep(400);
@@ -539,7 +555,7 @@ try {
   ok('changer de page enregistre la précédente (titre compris)', /Conseils aux grimpeurs/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')) &&
     fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/pages', pg2 + '.md'), 'utf8').includes('Grimpez prudemment.') && await P.ev(`[...document.querySelectorAll('.pg-item a')].some(a => a.textContent === 'Conseils aux grimpeurs')`));
   // ordre : poignée au clavier (flèche haut sur la seconde page)
-  await P.ev(`document.querySelectorAll('.pg-item .draghandle')[1].focus()`); await P.press('ArrowUp', 0, 'ArrowUp'); await sleep(800);
+  await P.ev(`document.querySelectorAll('.pg-item .draghandle')[1].focus()`); await P.press('ArrowUp', 0, 'ArrowUp'); await P.settle();
   ok('ordre des pages : la seconde passe en tête (site.yaml)', /pages:\s*\n\s*- title: Conseils aux grimpeurs/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')), fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8').split('pages:')[1] || '');
   await P.ev(`document.querySelector('.doctools .docfsbtn').click()`); await sleep(200);
   ok('plein écran, puis Échap en sort', await P.ev(`document.querySelector('.doced').classList.contains('docfs')`) &&
@@ -552,7 +568,7 @@ try {
   }
   await P.ev(`[...document.querySelectorAll('.pg-item')].find(li => li.querySelector('a').textContent === 'Histoire').querySelector('.kebab, button[aria-haspopup]').click()`); await sleep(200);
   await P.ev(`[...document.querySelectorAll('.menu button, .menu [role=menuitem]')].find(b => /Supprimer/.test(b.textContent)).click()`); await sleep(300);
-  await P.ev(`[...document.querySelectorAll('.modal.dlg .btn')].find(b => b.textContent === 'Supprimer').click()`); await sleep(800);
+  await P.ev(`[...document.querySelectorAll('.modal.dlg .btn')].find(b => b.textContent === 'Supprimer').click()`); await P.settle();
   ok('supprimer une page : retirée de la liste et de site.yaml', await P.ev(`document.querySelectorAll('.pg-item').length === 1`) && !/title: Histoire/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')));
   // Onglet « Pages » du topo : l'introduction est une page comme les autres, en tête, suivie des pages des sites
   await P.goto(BASE + '/edit/topo/' + topo + '/_infos');
@@ -563,7 +579,7 @@ try {
     document.querySelectorAll('.pg-item')[0].dataset.key === 'intro' && [...document.querySelectorAll('.pg-item')].some(li => li.dataset.key.startsWith('demo/')) && !document.querySelector('.pg-intro .kebab')`));
   const introFile = () => { const m = fs.readFileSync(path.join(TOPO_DIR, 'topo.yaml'), 'utf8').match(/^intro: (.+)$/m); return m ? fs.readFileSync(path.join(TOPO_DIR, m[1].trim()), 'utf8') : ''; };
   await typeInPage('\n\nUn mot de l\'introduction.');
-  await sleep(2200);
+  await P.settle();
   ok('introduction : enregistrée toute seule (comme une page)', introFile().includes('Un mot de l\'introduction.'), introFile().slice(-80));
   await P.ev(`[...document.querySelectorAll('.pg-item a')].find(a => a.closest('.pg-item').dataset.key.startsWith('demo/')).click()`);
   await P.waitFor(`!!document.querySelector('.pg-title-in')`); await sleep(400);
@@ -576,25 +592,25 @@ try {
     await P.waitFor(`document.querySelectorAll('.pvpages img').length > 0 || !document.querySelector('.pverr').hidden`, 90000).catch(() => {});
     ok('aperçu PDF de l\'introduction (premières pages)', await P.ev(`document.querySelectorAll('.pvpages img').length > 0 && document.querySelector('.pverr').hidden`), await P.ev(`document.querySelector('.pverr').textContent`));
     await P.ev(`if (PV.isOpen()) PV.toggle()`);
-    await sleep(2000);
+    await P.settle();
   }
   await P.goto(BASE + '/edit/site/demo/_infos');
   await P.waitFor(`!!document.querySelector('#site-draft')`); await sleep(400);
   // Description du site : même éditeur que les pages (mode du dernier choix : on repasse en visuel), enregistrée
   // dans site.yaml avec la fiche ; l'ouverture de la fiche ne fait pas sauter la page jusqu'à l'éditeur
   ok('description du site : éditeur de pages, page non défilée à l\'ouverture', await P.ev(`!!document.querySelector('.sitedesc .doced') && document.querySelector('.pagescroll').scrollTop === 0`));
-  if (await P.ev(`document.querySelector('.sitedesc .docmode').getAttribute('aria-pressed') === 'true'`)) { await P.ev(`document.querySelector('.sitedesc .docmode').click()`); await sleep(800); }
+  if (await P.ev(`document.querySelector('.sitedesc .docmode').getAttribute('aria-pressed') === 'true'`)) { await P.ev(`document.querySelector('.sitedesc .docmode').click()`); await P.settle(); }
   await P.waitFor(`document.querySelector('.sitedesc .docvis').contentEditable === 'true'`);
   await P.ev(`(()=>{const v=document.querySelector('.sitedesc .docvis'); v.focus(); const r=document.createRange(); r.selectNodeContents(v.lastElementChild); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r);})()`);
   await P.press('Enter', 0, 'Enter'); await P.send('Input.insertText', { text: 'Rocher ' });
   await P.ev(`(()=>{const b=[...document.querySelectorAll('.sitedesc .doctools-vis button')].find(b=>b.getAttribute('aria-label').startsWith('Gras')); b.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true})); b.click();})()`);
   await P.send('Input.insertText', { text: 'rugueux' });
-  await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await sleep(1500);
+  await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await P.settle();
   ok('description du site : écrite en visuel, enregistrée en Markdown', /description: \|[\s\S]*Rocher \*\*rugueux\*\*/.test(fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8')),
     fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8').split('approach:')[0]);
   // Site en construction : la case de la fiche écrit draft: true dans site.yaml, la décocher retire la clé
   const siteYaml = () => fs.readFileSync(path.join(TOPO_DIR, 'sites/demo/site.yaml'), 'utf8');
-  const saveSite = async () => { await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await sleep(1200); };
+  const saveSite = async () => { await P.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))`); await P.settle(); };
   await P.ev(`document.querySelector('#site-draft').click()`); await saveSite();
   ok('site en construction : draft: true écrit', /^draft: true$/m.test(siteYaml()) && await P.ev(`document.querySelector('.draftfield .note').classList.contains('warn')`), siteYaml().split('\n').slice(0, 3).join(' | '));
   await P.ev(`document.querySelector('#site-draft').click()`); await saveSite();
@@ -602,7 +618,7 @@ try {
   // téléphone : le nom du secteur du fil d'Ariane reste lisible, sans débordement horizontal
   await P.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
-  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1200);
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
   const crumb = await P.ev(`(() => { const s = document.querySelector('.crumb select'); const r = s.getBoundingClientRect(); const cv = document.createElement('canvas').getContext('2d'); cv.font = getComputedStyle(s).font; return JSON.stringify({ sw: document.documentElement.scrollWidth, iw: innerWidth, right: r.right, room: r.width - 40, need: cv.measureText(s.options[s.selectedIndex].textContent).width }); })()`);
   const cr = JSON.parse(crumb);
   ok('téléphone : pas de débordement horizontal', cr.sw === cr.iw, crumb);

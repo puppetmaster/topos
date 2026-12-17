@@ -26,6 +26,7 @@ func runChromium(t *testing.T, script, dir, work string) {
 	if testing.Short() {
 		t.Skip("-short : parcours Chromium ignoré")
 	}
+	t.Parallel() // navigateur et serveur à soi (port, dossier, cache) ; XDG : TestMain
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node absent : parcours Chromium ignoré")
@@ -42,8 +43,6 @@ func runChromium(t *testing.T, script, dir, work string) {
 	if chromium == "" {
 		t.Skip("Chromium absent : parcours ignoré")
 	}
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(work, "xdg"))
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(work, "config")) // compte GitHub : jamais celui de la machine
 
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan string, 1)
