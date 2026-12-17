@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- **Recherche du site enrichie** : l'index des voies trouve aussi les mots des descriptions, des avertissements et des
+  longueurs (« dalle », « dévers »…), filtre par fourchette de cotation (de 6a+ à 7a), peut ne garder que les grandes
+  voies ou les voies sous avertissement, et masquer projets et voies fermées. Un champ de recherche dans l'en-tête de
+  chaque page (la loupe sur téléphone) y mène directement.
+
 ## [0.13.0] - 2026-12-17
 
 ### Corrigé

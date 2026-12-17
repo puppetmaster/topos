@@ -1186,8 +1186,17 @@ précache (~9 Mo sur l'exemple) est téléchargé une fois par visiteur.
 - `internal/qr` : encodeur QR maison, octets, correction M, versions 1 à 10 (213 octets), masque choisi par pénalité ;
   ~300 lignes plutôt qu'une dépendance (un seul usage, URL courte). Test : décodage par `zbarimg` s'il est installé
   (toutes longueurs de 1 à 213 octets), sinon structure.
-- Index des voies : `voies.html` porte `data-length`, `data-site`, `data-sector` sur chaque ligne ; `topo.js` filtre
-  (texte, bandes, site/secteur, longueur) sans dépendance et garde l'état dans l'adresse (`history.replaceState`).
+- Index des voies : `voies.html` porte `data-length`, `data-site`, `data-sector`, `data-rank`, `data-text` (texte brut
+  cherché : description, avertissement propre, noms et descriptions des longueurs, sans Markdown : `searchText`),
+  `data-status`, `data-multi` (grande voie) et `data-warn` sur chaque ligne ; `Page.GradeSteps` (une cotation par rang
+  présent, `gradeSteps`) remplit la fourchette de cotation. `topo.js` filtre (texte, bandes, fourchette sur le rang —
+  voie non cotée écartée dès qu'on s'en sert —, site/secteur, longueur, grandes voies, avertissement, projets et voies
+  fermées masqués) sans dépendance ; une case qui ne changerait rien (aucune voie ou toutes) est retirée. État dans
+  l'adresse (`history.replaceState`) : `q`, `b`, `site`, `sec`, `min`, `max`, `gmin`/`gmax` (la cotation écrite, pas le
+  rang), `gv`, `warn`, `open`. Recherche de l'en-tête (`base.html.tmpl`, toutes les pages sauf l'index) : un formulaire
+  `data-nav-search` que `topo.js` transforme en navigation vers `voies.html?q=…` — la CSP garde `form-action 'none'` ;
+  sans JS il est masqué (`.js-only`) et le lien « Index des voies » reste. `?q=` vide (la loupe seule, sur téléphone)
+  place le curseur dans la recherche. Test navigateur : `TestRouteIndexChromium` (`testdata/index_chromium.mjs`).
 - Hors ligne (`render/site/offline.go`, `sw.js` embarqué) : après l'écriture des pages, `writeOffline` publie
   `manifest.webmanifest`, `assets/icon-{180,192,512}.png` (dessinées en Go) et `sw.js` dont `__VERSION__` (SHA-256 du
   contenu des fichiers préchargés, 12 hexa) et `__FILES__` (chemins relatifs à `sw.js`) sont remplacés. Précache : tout

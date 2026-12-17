@@ -194,6 +194,7 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	}
 	vp := *page
 	vp.Body = "routes"
+	vp.GradeSteps = gradeSteps(page.Routes)
 	vp.Title = page.Labels["route_index"] + " — " + t.Title
 	if err := write("voies.html", "voies", &vp); err != nil {
 		return err

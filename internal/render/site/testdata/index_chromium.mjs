@@ -1,0 +1,111 @@
+// Recherche du site publié dans Chromium headless (protocole CDP, sans dépendance).
+// Lancé par TestRouteIndexChromium (index_chromium_test.go) ; à la main :
+//   BASE=http://127.0.0.1:8000/ CHROMIUM=chromium WORK=<dossier vide> node index_chromium.mjs
+// Champ de l'en-tête → index des voies ; mots-clés de la description ; fourchette de cotation ; grandes voies,
+// avertissements, projets ; état dans l'adresse ; « Effacer les filtres » ; téléphone : la loupe seule.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const { BASE, CHROMIUM = 'chromium', WORK } = process.env;
+if (!BASE || !WORK) { console.error('BASE et WORK sont obligatoires'); process.exit(2); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failed = 0;
+const ok = (name, cond, extra = '') => { console.log((cond ? 'OK    ' : 'ECHEC ') + name + (extra !== '' ? ' : ' + extra : '')); if (!cond) failed++; };
+
+const profile = path.join(WORK, 'profile');
+fs.mkdirSync(profile, { recursive: true });
+// CI : AppArmor interdit le bac à sable de Chromium ; seules les pages du site local du test s'ouvrent.
+const flags = ['--headless', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--disable-gpu'];
+if (process.env.CI) flags.push('--no-sandbox');
+const chr = spawn(CHROMIUM, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+let chrErr = '';
+chr.stderr.on('data', d => { if (chrErr.length < 4000) chrErr += d; });
+const portFile = path.join(profile, 'DevToolsActivePort');
+let port = 0;
+for (let i = 0; i < 100 && !port; i++) { try { port = +fs.readFileSync(portFile, 'utf8').split('\n')[0]; } catch (e) { await sleep(200); } }
+if (!port) { chr.kill(); console.error('Chromium injoignable\n' + chrErr); process.exit(2); }
+
+async function openTab(width, height, mobile = false) {
+  const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+  const ws = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise(r => { ws.onopen = r; });
+  let id = 0;
+  const pend = new Map();
+  const errs = [];
+  ws.onmessage = m => {
+    const d = JSON.parse(m.data);
+    if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
+    else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errs.push('console.error ' + d.params.args.map(a => a.value ?? a.description).join(' '));
+    else if (d.method === 'Runtime.exceptionThrown') errs.push('exception ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
+  };
+  const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pend.set(i, d => d.error ? rej(new Error(method + ' ' + JSON.stringify(d.error))) : res(d.result)); ws.send(JSON.stringify({ id: i, method, params })); });
+  const ev = async expr => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails)); return r.result.value; };
+  const waitFor = async (expr, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await ev(expr)) return true; } catch (e) { /* navigation */ } await sleep(100); } throw new Error('délai dépassé : ' + expr); };
+  await send('Page.enable'); await send('Runtime.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+  const goto = async url => { await send('Page.navigate', { url }); await sleep(200); await waitFor(`document.readyState === 'complete'`); };
+  return { ev, send, waitFor, goto, errs, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
+}
+
+// noms des voies visibles, dans l'ordre de la liste
+const VIS = `[...document.querySelectorAll('.row:not(.is-off)')].map(r => r.dataset.name).join(',')`;
+const set = (sel, v) => `(() => { const e = document.querySelector('${sel}'); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input')); })()`;
+const pick = (sel, label) => `(() => { const e = document.querySelector('${sel}'); e.value = [...e.options].find(o => o.textContent === ${JSON.stringify(label)}).value; e.dispatchEvent(new Event('change')); })()`;
+const check = sel => `(() => { const e = document.querySelector('${sel}'); e.checked = true; e.dispatchEvent(new Event('change')); })()`;
+const reset = `document.querySelector('[data-reset]').click()`;
+
+let P;
+try {
+  P = await openTab(1280, 900);
+  // en-tête : recherche « grise » (description seulement) → index des voies filtré
+  await P.goto(BASE + 'index.html');
+  await P.ev(`(() => { const f = document.querySelector('[data-nav-search]'); f.elements.q.value = 'grise'; f.requestSubmit(); })()`);
+  await P.waitFor(`location.pathname.endsWith('/voies.html') && !!document.querySelector('[data-list]')`);
+  await sleep(200);
+  ok('en-tête : l\'index s\'ouvre avec la recherche', await P.ev(`location.search === '?q=grise' && document.querySelector('[data-search]').value === 'grise'`), await P.ev(`location.search`));
+  ok('mot-clé de la description trouvé', await P.ev(VIS) === 'Dalle', await P.ev(VIS));
+  await P.ev(set('[data-search]', ''));
+  ok('sans filtre : toutes les voies', await P.ev(VIS) === 'Dalle,Pilier,Projet', await P.ev(VIS));
+  // fourchette : 6a à 6a ; la voie non cotée est écartée
+  await P.ev(pick('[data-grade-min]', '6a')); await P.ev(pick('[data-grade-max]', '6a'));
+  ok('fourchette de cotation', await P.ev(VIS) === 'Pilier', await P.ev(VIS));
+  ok('fourchette écrite dans l\'adresse', await P.ev(`location.search`) === '?gmin=6a&gmax=6a', await P.ev(`location.search`));
+  await P.ev(reset);
+  await P.ev(check('[data-only-multi]'));
+  ok('grandes voies seulement', await P.ev(VIS) === 'Pilier', await P.ev(VIS));
+  await P.ev(reset); await P.ev(check('[data-only-warn]'));
+  ok('avec un avertissement', await P.ev(VIS) === 'Projet', await P.ev(VIS));
+  await P.ev(reset); await P.ev(check('[data-hide-closed]'));
+  ok('projets et voies fermées masqués', await P.ev(VIS) === 'Dalle,Pilier', await P.ev(VIS));
+  await P.ev(reset);
+  ok('« Effacer les filtres » : tout revient, adresse nue', await P.ev(VIS) === 'Dalle,Pilier,Projet' && await P.ev(`location.search`) === '' &&
+    await P.ev(`!document.querySelector('[data-hide-closed]').checked && document.querySelector('[data-grade-min]').value === ''`));
+  // lien partagé : l'état revient de l'adresse
+  await P.goto(BASE + 'voies.html?gmin=5c&gv=1&open=1');
+  await sleep(200);
+  ok('lien partagé : filtres rétablis', await P.ev(VIS) === 'Pilier' &&
+    await P.ev(`document.querySelector('[data-grade-min]').selectedOptions[0].textContent === '5c' && document.querySelector('[data-only-multi]').checked && document.querySelector('[data-hide-closed]').checked`), await P.ev(VIS));
+  ok('ordinateur : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
+  await P.close();
+
+  // téléphone : la loupe seule dans l'en-tête ; elle ouvre l'index, curseur dans la recherche
+  P = await openTab(375, 812, true);
+  await P.goto(BASE + 'secteurs/a.html');
+  const head = await P.ev(`(() => { const f = document.querySelector('[data-nav-search]'); return { input: getComputedStyle(f.elements.q).display, button: getComputedStyle(f.querySelector('button')).display, overflow: document.documentElement.scrollWidth - innerWidth }; })()`);
+  ok('téléphone : loupe seule, sans débordement', head.input === 'none' && head.button !== 'none' && head.overflow <= 1, JSON.stringify(head));
+  await P.ev(`document.querySelector('[data-nav-search] button').click()`);
+  await P.waitFor(`location.pathname.endsWith('/voies.html') && !!document.querySelector('[data-list]')`);
+  await sleep(200);
+  ok('téléphone : l\'index s\'ouvre, curseur dans la recherche', await P.ev(`document.activeElement === document.querySelector('[data-search]')`));
+  ok('téléphone : aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
+} catch (e) {
+  ok('exécution', false, e.stack || String(e));
+} finally {
+  if (P) await P.close();
+  const gone = new Promise(r => chr.once('exit', r));
+  chr.kill();
+  await Promise.race([gone, sleep(5000)]);
+  await sleep(500);
+}
+process.exit(failed ? 1 : 0);
