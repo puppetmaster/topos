@@ -2,8 +2,10 @@ package site
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,6 +32,8 @@ func TestSectorAnnotMarkup(t *testing.T) {
 		{Kind: model.AnnotZone, Points: z, Fill: model.FillTint, Color: "#1565c0", Text: "Pied glissant"},
 		{Kind: model.AnnotZone, Points: z, Color: "#ff9800"},
 		{Kind: model.AnnotText, At: &at, Text: "Sortie", Color: "#d40000"},
+		{Kind: model.AnnotText, At: &at, Text: "Descente\npar le sentier", Font: "Kalam", Weight: "regular", Italic: true, Bg: model.BgOutline, Align: "left", Rotate: -12, Leader: &[2]float64{0.2, 0.8}},
+		{Kind: model.AnnotText, At: &at, Text: "Police absente", Font: "Police Introuvable Zz"},
 	}
 	th, err := theme.Load(topo.Dir, topo.Theme, false)
 	if err != nil {
@@ -39,7 +43,8 @@ func TestSectorAnnotMarkup(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "site")
 	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
 	defer func() { _ = cache.Close() }()
-	rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, Logf: func(string, ...any) {}}
+	var logs []string
+	rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, Logf: func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }}
 	if err := (Renderer{}).Render(context.Background(), rc); err != nil {
 		t.Fatal(err)
 	}
@@ -56,6 +61,8 @@ func TestSectorAnnotMarkup(t *testing.T) {
 		`fill="url(#annot-hatch-ff9800)"`, `<pattern id="annot-hatch-ff9800"`,
 		`--c:#d40000">Sortie</span>`,
 		`<strong>Rappel</strong> : 2 × 30 m`, `<strong>Zone</strong> : Pied glissant`,
+		`class="annot-text bg-contour al-left rg it"`, `--r:-12deg;font-family:&#34;Kalam&#34;,var(--font-title)">Descente` + "\n" + `par le sentier</span>`,
+		`<g class="annot-leader" style="--c:#111111"><path class="al-halo" d="M500.0`, `class="annot-text bg-etiquette al-center"`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page sans %q", want)
@@ -63,5 +70,12 @@ func TestSectorAnnotMarkup(t *testing.T) {
 	}
 	if n := strings.Count(page, `class="ap-arrow"`); n != 3 {
 		t.Errorf("%d pointes, attendu 3 (double : 2, rappel : 1)", n)
+	}
+	// police du thème : rien à publier ; police introuvable : signalée, texte dans la police des titres
+	if !slices.ContainsFunc(logs, func(l string) bool { return strings.Contains(l, `"Police Introuvable Zz" introuvable`) }) {
+		t.Errorf("police introuvable non signalée : %q", logs)
+	}
+	if css, _ := os.ReadFile(filepath.Join(out, "assets", "theme.css")); strings.Contains(string(css), "fonts/annot/") {
+		t.Errorf("police du thème publiée en double")
 	}
 }

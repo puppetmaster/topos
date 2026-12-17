@@ -31,6 +31,11 @@ func (b *builder) build() (*Page, error) {
 	// variables CSS du thème
 	var css strings.Builder
 	css.WriteString(rc.Theme.FontFaceCSS()) // polices ajoutées par le thème du topo
+	afc, aerr := b.annotFontCSS()           // polices de la machine nommées par les annotations
+	if aerr != nil {
+		return nil, aerr
+	}
+	css.WriteString(afc)
 	css.WriteString(":root{")
 	// ordre trié : la table Go n'a pas d'ordre fixe, le site doit être reproductible
 	bandKeys := make([]string, 0, len(rc.Theme.Colors.Bands))

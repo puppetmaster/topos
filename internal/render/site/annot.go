@@ -3,6 +3,7 @@ package site
 import (
 	"fmt"
 	"html/template"
+	"math"
 	"slices"
 	"strings"
 
@@ -21,10 +22,18 @@ type AnnotView struct {
 	Arrow, Arrow0      string // d des pointes d'une flèche (bout, départ)
 	Color              string // couleur effective (#rrggbb) : tracé, zone, texte
 	ZoneFill           string // remplissage d'une zone (motif hachuré, teinte ou none)
-	X, Y               float64
-	Size               float64
-	Text               string
-	Label              string // libellé du pictogramme (title / aria)
+	// Texte : classes (fond, alignement, graisse, italique), police (déclaration CSS sûre), rotation (degrés),
+	// trait de rappel (d dans la viewBox, bout, couleur).
+	TextClass        string
+	FontCSS          template.CSS
+	Rotate           float64
+	LeaderD          string
+	LeaderX, LeaderY float64
+	LeaderColor      string
+	X, Y             float64
+	Size             float64
+	Text             string
+	Label            string // libellé du pictogramme (title / aria)
 }
 
 // AnnotSet : les annotations d'une image et leur légende.
@@ -123,6 +132,27 @@ func annotSet(list []model.Annotation, aspect float64, lang string) *AnnotSet {
 			v.ZoneFill = zoneFill(g.Color, g.Fill)
 			if g.Fill == model.FillHatch {
 				hatch[strings.TrimPrefix(g.Color, "#")] = true
+			}
+		case model.AnnotText:
+			cls := []string{"bg-" + g.Bg, "al-" + g.Align}
+			if !g.Bold {
+				cls = append(cls, "rg")
+			}
+			if g.Italic {
+				cls = append(cls, "it")
+			}
+			v.TextClass = " " + strings.Join(cls, " ")
+			if g.Font != "" && model.FontNameOK(g.Font) {
+				// nom contrôlé (ni guillemet, ni barre oblique inverse, ni ; { } < >) : déclaration sûre
+				v.FontCSS = template.CSS(`font-family:"` + g.Font + `",var(--font-title)`)
+			}
+			v.Rotate = math.Round(g.Rotate*10) / 10
+			if g.Leader != nil {
+				v.LeaderD = "M" + f(g.At[0], g.At[1]) + " L" + f(g.Leader[0], g.Leader[1])
+				v.LeaderX, v.LeaderY = g.Leader[0]*w, g.Leader[1]*h
+				if v.LeaderColor = g.Color; v.LeaderColor == "#ffffff" {
+					v.LeaderColor = "#111111"
+				}
 			}
 		case model.AnnotBelay:
 			v.Label = belay.Label(g.Belay, lang)

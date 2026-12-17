@@ -479,6 +479,16 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .annot-picto { position: absolute; width: calc(max(18px, 4.5cqw) * var(--s, 1)); aspect-ratio: 1; transform: translate(-50%, -50%); overflow: visible; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .45)); pointer-events: auto; }
 .annot-belay { width: calc(max(14px, 3cqw) * var(--s, 1)); }
 .annot-text { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; padding: .12em .45em; border-radius: .35em; background: rgb(255 255 255 / .9); color: var(--c, #111); font: 600 calc(clamp(.65rem, 1.75cqw, 1.2rem) * var(--s, 1))/1.15 var(--font-title); box-shadow: 0 1px 2px rgb(0 0 0 / .35); pointer-events: none; }
+.annot-text { white-space: pre; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); }
+.annot-text.al-left { text-align: left; }
+.annot-text.al-right { text-align: right; }
+.annot-text.rg { font-weight: 400; }
+.annot-text.it { font-style: italic; }
+.annot-text.bg-contour, .annot-text.bg-aucun { background: none; box-shadow: none; }
+.annot-text.bg-contour { -webkit-text-stroke: .22em #fff; paint-order: stroke fill; }
+.annot-leader .al-halo { fill: none; stroke: #fff; stroke-width: 5px; stroke-opacity: .85; stroke-linecap: round; }
+.annot-leader .al { fill: none; stroke: var(--c, #111); stroke-width: 2.2px; stroke-linecap: round; }
+.annot-leader circle { fill: var(--c, #111); stroke: #fff; stroke-width: 1.5px; }
 .annot-legend { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; margin: .5rem 0 0; padding: 0; font-size: .9rem; }
 .annot-legend li { display: flex; align-items: center; gap: .4rem; }
 .annot-sym { width: 1.3rem; height: 1.3rem; flex: none; }

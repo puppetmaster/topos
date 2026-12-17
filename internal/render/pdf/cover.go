@@ -67,10 +67,16 @@ func coverData(abs string, design *model.CoverDesign, name string, prep func(src
 	return c, nil
 }
 
-// coverFonts : familles demandées par les textes des couvertures du document.
+// coverFonts : familles demandées par les textes des couvertures et des annotations du document.
 func coverFonts(d *Data) []string {
 	seen := map[string]bool{}
 	var out []string
+	for _, f := range d.annotFonts {
+		if k := strings.ToLower(f); !seen[k] {
+			seen[k] = true
+			out = append(out, f)
+		}
+	}
 	add := func(c *CoverData) {
 		if c == nil {
 			return
@@ -125,7 +131,7 @@ func copyCoverFonts(rc *render.Context, d *Data) error {
 			fam, ok = fonts.Find(fonts.System(), name)
 		}
 		if !ok {
-			rc.Logf("couverture : police %q introuvable, remplacée par celle des titres", name)
+			rc.Logf("police %q introuvable (couverture ou annotation), remplacée par celle des titres", name)
 			continue
 		}
 		for _, f := range fam.Faces {

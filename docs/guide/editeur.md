@@ -227,7 +227,15 @@ choisie :
 - **Zone** : motif, période, remplissage (hachures, teinte ou contour seul) et couleur. Une zone rouge hachurée est une
   **zone interdite** : son motif et sa période rejoignent les avertissements du secteur. Les autres zones (pied de voie
   glissant, éboulis…) n'apparaissent que dans la légende.
-- **Texte** : texte, taille, couleur.
+- **Texte** : texte (jusqu'à huit lignes), **police**, gras, italique, alignement des lignes, fond (**étiquette**
+  blanche, **contour** blanc autour des lettres, ou **aucun**), taille, couleur, **rotation**, et un **trait de
+  rappel** : une ligne de l'étiquette jusqu'à un point de la photo (un relais, un passage), dont on glisse le bout.
+
+  La police se choisit parmi celles du thème (titres, texte) et **celles installées sur votre ordinateur**. Une police
+  de l'ordinateur est copiée dans le site et dans le PDF à leur création : elle doit donc être installée sur la machine
+  qui construit le topo (la vôtre, en général). Ailleurs, et dans le service en ligne, qui ne propose que les polices du
+  thème, le texte prend la police des titres. Vérifiez que la licence de la police permet de la publier (les polices
+  libres, OFL par exemple, le permettent).
 
 Le nuancier propose neuf couleurs, une couleur libre et **Défaut** (celle du style).
 
