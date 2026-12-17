@@ -38,7 +38,7 @@ var (
 type ScopeError struct{ Forge, Msg string }
 
 func (e *ScopeError) Error() string {
-	return "le jeton donné à topo n'a pas tous les droits nécessaires sur " + e.Forge + " (" + e.Msg + ")"
+	return "le jeton donné à croquis n'a pas tous les droits nécessaires sur " + e.Forge + " (" + e.Msg + ")"
 }
 
 // authError : jeton refusé par une forge nommée (errors.Is(err, ErrAuth) ; le message

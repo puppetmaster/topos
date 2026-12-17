@@ -27,7 +27,7 @@ Notez pour chaque point : OK, ou ce qui coince avec le message exact affiché.
 
 ## 1. Publier sur Codeberg
 
-1. Publier › « Codeberg, Forgejo ou Gitea » : l'adresse est préremplie (`codeberg.org`) ; « Continuer ».
+1. Publier › carte « Codeberg ».
 2. Collez le jeton **incomplet**, « Connecter », puis « Publier » : « Le jeton donné à croquis n'a pas tous les droits
    nécessaires », avec le droit manquant (`write:user`) et le bouton « Créer un nouveau jeton ». Aucun dépôt créé.
 3. « Créer un nouveau jeton », collez le jeton **complet**, « Publier » : étapes jusqu'à « Envoi du site à Codeberg
@@ -75,7 +75,8 @@ Avec un compte connecté dans `~/.config/topo/` :
    topos : un champ de recherche.
 3. Un topo déjà copié dans le dossier des topos : « Déjà sur cet appareil », bouton **Ouvrir** (pas de nouvelle
    copie).
-4. « Changer de compte » : confirmation, puis retour au choix de l'hébergeur (Publier demande aussi de se reconnecter).
+4. « Se déconnecter » : confirmation, puis retour au choix de l'hébergeur (Publier demande aussi de se reconnecter) ;
+   le bouton Compte de l'en-tête repasse à « Se connecter ».
 5. « Copier et ouvrir » : un sous-dossier au nom du dépôt (sans « -donnees ») est créé dans le dossier des topos et
    ouvert dans l'éditeur ; il apparaît dans « Récemment ouverts ».
 6. Avec un topo ouvert : menu « Mes topos › Ouvrir depuis GitHub ou Codeberg… » : le même assistant.

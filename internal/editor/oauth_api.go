@@ -104,11 +104,11 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	s.gh.mu.Unlock()
 	if !valid {
-		page(400, "Lien expiré", "Cette connexion n'est plus valable. Revenez à topo et cliquez à nouveau sur « Se connecter ».")
+		page(400, "Lien expiré", "Cette connexion n'est plus valable. Revenez à croquis et cliquez à nouveau sur « Se connecter ».")
 		return
 	}
 	if e := q.Get("error"); e != "" || q.Get("code") == "" {
-		page(400, "Connexion annulée", "L'autorisation n'a pas été donnée. Revenez à topo pour réessayer.")
+		page(400, "Connexion annulée", "L'autorisation n'a pas été donnée. Revenez à croquis pour réessayer.")
 		return
 	}
 	f := forge.NewForgejo(st.base, s.gh.cfg.HTTP)
@@ -142,7 +142,7 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	s.gh.mu.Unlock()
 	s.logf("%s : compte %s connecté", f.Name(), u.Login)
 	s.broadcast("github")
-	page(200, "Connecté à "+f.Name(), "Compte "+u.Login+" connecté. Vous pouvez fermer cet onglet et revenir à topo.")
+	page(200, "Connecté à "+f.Name(), "Compte "+u.Login+" connecté. Vous pouvez fermer cet onglet et revenir à croquis.")
 }
 
 // refreshed : le compte, son jeton OAuth renouvelé s'il expire dans moins de 2 minutes

@@ -9,6 +9,7 @@ croquis s'occupe de tout le reste.
 
 ## Sommaire
 
+- [Votre compte](#votre-compte)
 - [La première publication](#la-première-publication)
 - [Les publications suivantes](#les-publications-suivantes)
 - [Quand quelque chose bloque](#quand-quelque-chose-bloque)
@@ -19,11 +20,27 @@ croquis s'occupe de tout le reste.
 - [Héberger la page web soi-même](#héberger-la-page-web-soi-même)
 - [Comment ça marche](#comment-ça-marche)
 
+## Votre compte
+
+Un appareil a **un seul compte** à la fois, GitHub ou Codeberg : c'est là que croquis sauvegarde vos topos et publie
+leur page web. Le bouton **Compte**, en haut à droite de l'éditeur et de l'accueil (dans le menu ⋯ sur un petit
+écran), dit qui est connecté : une pastille verte et votre identifiant, ou « Se connecter ». Il ouvre la fenêtre
+**Compte** :
+
+- **sans compte**, le choix de l'hébergeur, chacun avec ce qu'il permet :
+  - **GitHub**, le plus courant : page web gratuite, publication automatique quand vous êtes plusieurs ;
+  - **Codeberg**, une association à but non lucratif, en Europe : page web gratuite ;
+  - **Mon propre serveur** (Forgejo ou Gitea) : sauvegarde seulement, pas de page web ;
+- **avec un compte** : « Mes topos en ligne » (les retrouver sur un autre appareil) et « Se déconnecter ». Pour changer
+  de compte, déconnectez celui-ci : rien n'est supprimé en ligne, vos topos et leur page web restent.
+
+Publier se sert du même compte, et le demande s'il n'y en a pas encore.
+
 ## La première publication
 
 1. Cliquez sur **Publier**.
 2. Si git n'est pas installé sur la machine, la fenêtre explique comment faire, puis « C'est installé, continuer ».
-3. **Connectez votre compte**, une fois pour toutes sur cette machine :
+3. **Connectez votre compte**, une fois pour toutes sur cet appareil (les mêmes cartes que la fenêtre Compte) :
    - **GitHub** : « Se connecter à GitHub » affiche un code de 8 caractères ; « Copier le code et ouvrir GitHub »,
      collez-le, cliquez sur *Authorize*. La fenêtre continue toute seule ;
    - **Codeberg** : voir [plus bas](#codeberg-forgejo-gitea).
@@ -32,8 +49,8 @@ croquis s'occupe de tout le reste.
 
 En un geste, topo :
 
-1. crée deux dépôts sur votre compte : un **privé** pour vos données (`bouilland-donnees`) et un **public** pour le
-   site (`bouilland`). Vous n'avez aucun nom à choisir ; si un nom est déjà pris, croquis en prend un libre (`-2`, `-3`…),
+1. crée deux dépôts sur votre compte : la **sauvegarde**, privée, pour vos données (`bouilland-donnees`), et la
+   **page web**, publique (`bouilland`). Vous n'avez aucun nom à choisir ; si un nom est déjà pris, croquis en prend un libre (`-2`, `-3`…),
    jamais un dépôt existant ;
 2. **sauvegarde vos données** dans le dépôt privé ;
 3. **construit le site** et le PDF, et les met en ligne ;
@@ -70,8 +87,8 @@ croquis dit toujours quoi faire, avec un bouton pour le faire :
 
 ## Codeberg, Forgejo, Gitea
 
-[Codeberg](https://codeberg.org) est une alternative à GitHub gérée par une association. Dans Publier, à l'étape du
-compte, choisissez « Codeberg, Forgejo ou Gitea ».
+[Codeberg](https://codeberg.org) est une alternative à GitHub gérée par une association. Dans Publier ou la fenêtre
+Compte, choisissez **Codeberg** ; pour une autre instance, **Mon propre serveur**, puis son adresse.
 
 **Se connecter.** Deux cas :
 
