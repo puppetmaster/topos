@@ -792,6 +792,13 @@ annotations:
   fichiers utiles (graisse la plus proche, italique) et les déclare dans `theme.css` (`annotFontCSS`). Le nom est
   contrôlé (`FontNameOK` : ni guillemet, ni `\ ; { } < >`) avant d'entrer dans une déclaration CSS. Police
   introuvable : signalée au build, texte dans la police des titres.
+- Styles enregistrés : `annot_styles:` de topo.yaml (`AnnotStyle`, 50 au plus, noms uniques sans égard à la casse),
+  lus et écrits par `GET|POST /api/annot-styles` (`SaveTopoAnnotStyles`, qui garde les commentaires du fichier ; la
+  réponse donne `topo_mtime`, propagé par l'évènement `topo-mtime` pour éviter un faux conflit sur la page Topo). Un
+  style n'est qu'un raccourci de l'éditeur : appliqué, il copie ses réglages dans l'annotation ; le rendu ne le lit
+  jamais. Clés retenues par type : `ANNOT_SAVED_KEYS` (annot.js). Contrôle : celui d'une annotation du même type.
+- Légende (`AnnotLegend`) : pictogrammes, relais, puis chaque chemin qui porte un libellé (`text`) ou une descente en
+  rappel, une fois par style, couleur et libellé, avec son trait, puis les zones.
 
 Au plus 500 annotations par image (`MaxAnnotations`).
 

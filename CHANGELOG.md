@@ -25,6 +25,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   (copiées dans le site et le PDF à leur création ; le service en ligne s'en tient à celles du thème), gras,
   italique, plusieurs lignes, alignement, fond (étiquette, contour blanc ou aucun, désormais pareil dans l'éditeur,
   le site et le PDF), rotation, et **trait de rappel** de l'étiquette jusqu'à un point de la photo.
+- **Styles enregistrés** : les réglages d'une annotation se gardent sous un nom (« Sentier d'accès »,
+  « Avertissement »), pour tout le topo ; choisis dans la barre, ils habillent les prochaines annotations, ou
+  s'appliquent à une annotation posée.
+- **Légende** : un chemin qui porte un libellé, et toute descente en rappel, y figure avec son trait.
 
 ## [0.14.0] - 2026-12-17
 

@@ -346,7 +346,15 @@
 #let annot-legend-items(lg, d) = lg.map(e => box(baseline: 25%, if e.kind == "zone" {
     let col = annot-col(e, annot-red)
     box(width: d, height: d, rect(width: d, height: d, fill: annot-fill(col, e.at("fill", default: "hachures")), stroke: (paint: col, thickness: 0.6pt, dash: (array: (1.6pt, 1pt), phase: 0pt))))
-  } else if e.kind == "belay" { relay-symbol(e.belay, d) } else { picto-img(e.picto, d) }) + h(1mm) + text(weight: "bold", e.label) + if e.at("detail", default: "") != "" { [ : ] + e.detail })
+  } else if e.kind == "belay" { relay-symbol(e.belay, d) } else if e.kind == "path" {
+    // trait du chemin, à son style
+    let st = e.at("style", default: "sentier")
+    let col = annot-col(e, rgb("#7a4a12"))
+    let t = 0.9pt
+    let dash = if st == "sentier" { (array: (t * 2.4, t * 1.8), phase: 0pt) } else if st == "limite" { (array: (t * 3.4, t * 1.8), phase: 0pt) } else if st == "rappel" { (array: (t * 3.6, t * 1.4, t * 0.6, t * 1.4), phase: 0pt) } else { none }
+    box(width: d, height: d, place(top + left, curve(stroke: (paint: col, thickness: t, cap: "round", dash: dash),
+      curve.move((0pt, d * 0.7)), curve.cubic((d * 0.35, d * 0.7), (d * 0.45, d * 0.3), (d, d * 0.3)))))
+  } else { picto-img(e.picto, d) }) + h(1mm) + text(weight: "bold", e.label) + if e.at("detail", default: "") != "" { [ : ] + e.detail })
 #let annot-legend(lg) = if lg != none and lg.len() > 0 {
   align(center, block(width: cw, text(size: 6.8pt * k, fill: c-muted, annot-legend-items(lg, 3.6mm * k).join(h(3.5mm)))))
 }

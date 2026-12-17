@@ -50,6 +50,8 @@ type Topo struct {
 	PDF       PDFOptions `yaml:"pdf,omitempty"`
 	// Publish : publication du site sur GitHub Pages depuis l'éditeur (voir publish.go).
 	Publish *Publish `yaml:"publish,omitempty"`
+	// AnnotStyles : styles d'annotation enregistrés, partagés par tout le topo (voir annot_styles.go).
+	AnnotStyles []AnnotStyle `yaml:"annot_styles,omitempty"`
 	// SiteOrder : `sites:` (slugs, dans l'ordre) ; vide = dossiers de sites/ par ordre alphabétique.
 	SiteOrder []string `yaml:"sites,omitempty"`
 	// LegacyLocation et LegacyOrder (`location:` et `sectors:`) n'existent que

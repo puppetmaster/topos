@@ -621,6 +621,8 @@ func (s *Server) Handler() http.Handler {
 			mux.HandleFunc("POST "+p+"/publish/site", jsonOnly(s.shared(sc((*scope).handlePublishSite))))
 		}
 		mux.HandleFunc("POST "+p+"/topo", jsonOnly(s.shared(sc((*scope).handleTopoSave))))
+		mux.HandleFunc("GET "+p+"/annot-styles", s.shared(sc((*scope).handleAnnotStylesGet)))
+		mux.HandleFunc("POST "+p+"/annot-styles", jsonOnly(s.shared(sc((*scope).handleAnnotStylesSave))))
 		mux.HandleFunc("GET "+p+"/topo/intro", sc((*scope).handleIntroGet))
 		mux.HandleFunc("POST "+p+"/topo/intro", jsonOnly(s.shared(sc((*scope).handleIntroSave))))
 		mux.HandleFunc("GET "+p+"/topo/grading-impact", sc((*scope).handleGradingImpact))

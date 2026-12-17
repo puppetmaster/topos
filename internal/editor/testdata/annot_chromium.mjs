@@ -200,6 +200,25 @@ try {
   ok('YAML : locked: true écrit', /locked: true/.test(yml));
   ok('YAML : texte enrichi écrit', /font: Open Sans/.test(yml) && /italic: true/.test(yml) && /bg: contour/.test(yml) && /leader: \[0\.7, 0\.75\]/.test(yml), yml.slice(yml.indexOf('Descente') - 40, yml.indexOf('Descente') + 260));
   ok('YAML : relais, couleur et style écrits', /kind: belay\n\s+belay: arbre/.test(yml) && /style: double/.test(yml) && /color: '#2e7d32'/.test(yml), yml.slice(yml.indexOf('annotations')));
+  // styles enregistrés : le texte choisi devient « Avertissement », partagé par le topo ; un nouveau texte le reçoit
+  await P.ev(`AN.select(${ti})`); await sleep(200);
+  await P.ev(`[...document.querySelectorAll('#f-annots .anprops button')].find(b=>b.textContent==='Enregistrer…').click()`); await sleep(300);
+  await P.ev(`(()=>{const i=document.querySelector('.modal.dlg input'); i.value='Avertissement'; i.dispatchEvent(new Event('input'));})()`);
+  await P.click('.modal.dlg .btn.primary'); await sleep(800);
+  const topoYml = fs.readFileSync(path.join(TOPO_DIR, 'topo.yaml'), 'utf8');
+  ok('topo.yaml : style enregistré', /annot_styles:\n\s+- \{name: Avertissement, kind: text, font: Open Sans, weight: regular, italic: true, bg: contour\}/.test(topoYml), topoYml);
+  await desel();
+  await P.ev(`AN.setKind('text')`); await sleep(200);
+  ok('barre : style enregistré proposé et choisi', await P.ev(`(()=>{const s=document.querySelector('.annotbar select[aria-label^="Style enregistré"]'); return !!s && s.value==='Avertissement';})()`));
+  const n0 = await P.ev(`${AL}.length`);
+  await at(0.2, 0.2); await sleep(300);
+  await P.ev(`(()=>{const i=document.querySelector('.modal.dlg input'); i.value='Prudence'; i.dispatchEvent(new Event('input'));})()`);
+  await P.click('.modal.dlg .btn.primary'); await sleep(300);
+  const nt = await P.ev(`JSON.stringify(${AL}[${n0}])`);
+  ok('nouveau texte au style enregistré', /"text":"Prudence"/.test(nt) && /"font":"Open Sans"/.test(nt) && /"bg":"contour"/.test(nt) && /"italic":true/.test(nt) && !/leader/.test(nt), nt);
+  // oublier : la clé quitte topo.yaml
+  await P.ev(`[...document.querySelectorAll('.annotbar button')].find(b=>b.textContent==='Oublier').click()`); await sleep(800);
+  ok('style oublié', !/annot_styles/.test(fs.readFileSync(path.join(TOPO_DIR, 'topo.yaml'), 'utf8')) && !(await P.ev(`!!document.querySelector('.annotbar select[aria-label^="Style enregistré"]')`)));
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));

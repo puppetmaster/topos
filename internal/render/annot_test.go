@@ -65,6 +65,9 @@ func TestAnnotBelayDoubleAndZones(t *testing.T) {
 	z := [][2]float64{{0.6, 0.1}, {0.9, 0.1}, {0.9, 0.4}}
 	list := []model.Annotation{
 		{Kind: model.AnnotPath, Style: model.StyleBoth, Points: [][2]float64{{0.1, 0.5}, {0.3, 0.5}}},
+		{Kind: model.AnnotPath, Style: model.StyleAbsei, Points: [][2]float64{{0.1, 0.5}, {0.1, 0.9}}},
+		{Kind: model.AnnotPath, Points: [][2]float64{{0.2, 0.5}, {0.3, 0.9}}, Text: "Accès"},
+		{Kind: model.AnnotPath, Points: [][2]float64{{0.4, 0.5}, {0.5, 0.9}}, Text: "Accès"},
 		{Kind: model.AnnotBelay, Belay: "rappel", At: &at, Text: "2 × 30 m"},
 		{Kind: model.AnnotBelay, Belay: "arbre", At: &at},
 		{Kind: model.AnnotZone, Points: z, Fill: model.FillTint, Color: "#1565c0", Text: "Pied de voie glissant"},
@@ -78,7 +81,7 @@ func TestAnnotBelayDoubleAndZones(t *testing.T) {
 	for _, it := range AnnotLegend(gs, "fr") {
 		got = append(got, it.Kind+":"+it.Belay+":"+it.Label+":"+it.Detail)
 	}
-	want := "belay:rappel:Rappel:2 × 30 m|belay:arbre:Arbre:|zone::Zone:Pied de voie glissant|zone::Zone interdite:Faucon"
+	want := "belay:rappel:Rappel:2 × 30 m|belay:arbre:Arbre:|path::Descente en rappel:|path::Accès:|zone::Zone:Pied de voie glissant|zone::Zone interdite:Faucon"
 	if strings.Join(got, "|") != want {
 		t.Errorf("légende :\n%s\nattendu\n%s", strings.Join(got, "|"), want)
 	}
