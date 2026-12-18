@@ -257,23 +257,8 @@ func BuildData(rc *render.Context) (*Data, error) {
 				if err != nil {
 					return nil, err
 				}
-				dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Side: p.PDFSide, Lines: []Line{}, Legend: []LegendItem{}}
-				dp.Annots, dp.AnnotLegend = annots(p.Annotations, p.Aspect(), t.Lang)
+				dp := pdfPhoto(rc, s, p, f, w, h)
 				d.annotFonts = append(d.annotFonts, render.AnnotFonts(p.Annotations)...)
-				sc := render.PhotoScales(rc.Theme, p)
-				dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
-				lvs := render.Lines(rc, s, p)
-				if dp.Overlay == model.OverlayFull {
-					for _, id := range render.LegendTypes(lvs) {
-						dp.Legend = append(dp.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
-					}
-					if haloOn && render.HasPitchHalo(lvs) {
-						dp.Legend = append(dp.Legend, LegendItem{Type: render.HaloLegendType, Label: render.HaloLegendLabel(t.Lang)})
-					}
-				}
-				for _, lv := range lvs {
-					dp.Lines = append(dp.Lines, pdfLine(lv))
-				}
 				ds.Photos = append(ds.Photos, dp)
 			}
 			for i, il := range s.Illustrations {
@@ -314,6 +299,29 @@ func BuildData(rc *render.Context) (*Data, error) {
 		return nil, errors.New("page vide ou introuvable : rien à montrer")
 	}
 	return d, nil
+}
+
+// pdfPhoto : une photo de secteur dans la forme de data.json : image préparée (f, w × h), annotations et leur
+// légende, tailles de texte, tracés des voies, légende des relais.
+func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, h int) Photo {
+	t, haloOn := rc.Topo, rc.Theme.Pitches.Halo.Visible()
+	dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Side: p.PDFSide, Lines: []Line{}, Legend: []LegendItem{}}
+	dp.Annots, dp.AnnotLegend = annots(p.Annotations, p.Aspect(), t.Lang)
+	sc := render.PhotoScales(rc.Theme, p)
+	dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
+	lvs := render.Lines(rc, s, p)
+	if dp.Overlay == model.OverlayFull {
+		for _, id := range render.LegendTypes(lvs) {
+			dp.Legend = append(dp.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
+		}
+		if haloOn && render.HasPitchHalo(lvs) {
+			dp.Legend = append(dp.Legend, LegendItem{Type: render.HaloLegendType, Label: render.HaloLegendLabel(t.Lang)})
+		}
+	}
+	for _, lv := range lvs {
+		dp.Lines = append(dp.Lines, pdfLine(lv))
+	}
+	return dp
 }
 
 // pdfRoute : une voie dans la forme de data.json : cotation, couleur de son niveau, ouvreurs, photos où elle est
