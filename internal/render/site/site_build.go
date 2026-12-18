@@ -232,36 +232,7 @@ func (b *builder) build() (*Page, error) {
 			}
 			placeIllustrations(sv.Illustrations, len(s.Routes))
 			for _, r := range s.Routes {
-				color := rc.Theme.BandColor(r.Parsed.Band)
-				g := r.EffGrade()
-				if g == "" {
-					g = "?"
-				}
-				op := unknown
-				if len(r.Openers) > 0 {
-					op = strings.Join(r.Openers, ", ")
-				}
-				rv := &RouteView{
-					ID: routeID(r.Num), Num: r.Num, Name: r.Name, Grade: g, Band: r.Parsed.Band, Color: color,
-					TextColor: rc.Theme.BandText(r.Parsed.Band), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
-					Status: r.Status, Sector: sv, HasLine: slices.ContainsFunc(r.AllLines(), func(l *model.Line) bool { return photoByID[l.Photo] != nil }), Rank: r.Parsed.Rank,
-					SectorKey: s.Name, SectorLabel: s.Name, Length: r.EffLength(),
-				}
-				if p.Multi {
-					rv.SectorKey, rv.SectorLabel = st.Name+" — "+s.Name, st.Name+" · "+s.Name
-				}
-				if r.MultiPitch() {
-					for i, pt := range r.Pitches {
-						pg, _ := t.System.Parse(pt.Grade)
-						rv.Pitches = append(rv.Pitches, PitchRowView{
-							N: fmt.Sprintf("L%d", i+1), Grade: pt.Grade, Color: rc.Theme.BandColor(pg.Band), TextColor: rc.Theme.BandText(pg.Band),
-							Name: pt.Name, Length: pt.Length, Bolts: pt.Bolts, Desc: mdInline(pt.Description),
-						})
-						rv.PitchDetails = rv.PitchDetails || pt.Length > 0 || pt.Bolts > 0 || pt.Name != "" || pt.Description != ""
-					}
-				}
-				rv.Warn, rv.WarnText = render.RouteWarned(st, s, r), mdInline(render.WarningText(r.Warning))
-				rv.Text = searchText(r)
+				rv := b.routeView(st, s, sv, r, photoByID, unknown, p.Multi)
 				sv.Routes = append(sv.Routes, rv)
 				p.Routes = append(p.Routes, rv)
 			}
@@ -294,6 +265,44 @@ func (b *builder) build() (*Page, error) {
 		return model.Slugify(p.Routes[i].Name) < model.Slugify(p.Routes[j].Name)
 	})
 	return p, nil
+}
+
+// routeView : une voie pour le site : cotation et couleur de son niveau, ouvreurs, tracée sur une photo du
+// secteur ou non, longueurs, avertissement, texte de recherche ; clé de secteur préfixée du site si multi.
+func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *model.Route, photoByID map[string]*PhotoView, unknownOpener string, multi bool) *RouteView {
+	rc := b.rc
+	t := rc.Topo
+	color := rc.Theme.BandColor(r.Parsed.Band)
+	g := r.EffGrade()
+	if g == "" {
+		g = "?"
+	}
+	op := unknownOpener
+	if len(r.Openers) > 0 {
+		op = strings.Join(r.Openers, ", ")
+	}
+	rv := &RouteView{
+		ID: routeID(r.Num), Num: r.Num, Name: r.Name, Grade: g, Band: r.Parsed.Band, Color: color,
+		TextColor: rc.Theme.BandText(r.Parsed.Band), Desc: mdInline(r.Description), Openers: op, Meta: routeMeta(r),
+		Status: r.Status, Sector: sv, HasLine: slices.ContainsFunc(r.AllLines(), func(l *model.Line) bool { return photoByID[l.Photo] != nil }), Rank: r.Parsed.Rank,
+		SectorKey: s.Name, SectorLabel: s.Name, Length: r.EffLength(),
+	}
+	if multi {
+		rv.SectorKey, rv.SectorLabel = st.Name+" — "+s.Name, st.Name+" · "+s.Name
+	}
+	if r.MultiPitch() {
+		for i, pt := range r.Pitches {
+			pg, _ := t.System.Parse(pt.Grade)
+			rv.Pitches = append(rv.Pitches, PitchRowView{
+				N: fmt.Sprintf("L%d", i+1), Grade: pt.Grade, Color: rc.Theme.BandColor(pg.Band), TextColor: rc.Theme.BandText(pg.Band),
+				Name: pt.Name, Length: pt.Length, Bolts: pt.Bolts, Desc: mdInline(pt.Description),
+			})
+			rv.PitchDetails = rv.PitchDetails || pt.Length > 0 || pt.Bolts > 0 || pt.Name != "" || pt.Description != ""
+		}
+	}
+	rv.Warn, rv.WarnText = render.RouteWarned(st, s, r), mdInline(render.WarningText(r.Warning))
+	rv.Text = searchText(r)
+	return rv
 }
 
 // themeCSS : polices (thème, annotations) et variables CSS du thème (couleurs des niveaux, accent,
