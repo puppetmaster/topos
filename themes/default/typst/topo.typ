@@ -1339,45 +1339,42 @@
     let na = if wa >= 2 * 60mm * k + gut { 2 } else { 1 }
     let wca = (wa - (na - 1) * gut) / na
     if wca < 45mm * k { return none }
-    let res = none
-    for sc in texts {
-      if res == none {
-        let la = list-layout(sec, sc, wca)
-        let lb = list-layout(sec, sc, colw)
-        let ha = la.items.map(it => measure(block(width: wca, it)).height + la.gap)
-        let hb = lb.items.map(it => measure(block(width: colw, it)).height + lb.gap)
-        // colonnes à côté de l'image : remplies dans l'ordre jusqu'au bas de l'image (légende comprise)
-        let cuts = (0,)
-        for c in range(na) {
-          let (acc, j) = (0pt, cuts.last())
-          while j < ha.len() and acc + ha.at(j) - la.gap <= ih + 1mm { acc += ha.at(j); j += 1 }
-          cuts.push(j)
-        }
-        let n = cuts.last()
-        // rien à côté, ou rien dessous : une autre disposition fait mieux
-        // au moins quatre voies dessous (deux par colonne) : moins, deux fiches perdues sous l'image
-        if n > 0 and ha.len() - n >= 4 {
-          let (cut, hB) = best-split(hb.slice(n))
-          let vgap = 4mm * k
-          if ih + vgap + hB <= room {
-            let cols = range(na).map(c => stack(spacing: la.gap, ..la.items.slice(cuts.at(c), cuts.at(c + 1))))
-            let txt = grid(columns: range(na).map(_ => wca), column-gutter: gut, align: top, ..cols)
-            res = {
-              if left {
-                grid(columns: (iw, wa), column-gutter: gut, align: top, icol, txt)
-              } else {
-                grid(columns: (wa, iw), column-gutter: gut, align: top, txt, icol)
-              }
-              v(vgap)
-              grid(columns: (colw, colw), column-gutter: gut, align: top,
-                stack(spacing: lb.gap, ..lb.items.slice(n, n + cut)),
-                stack(spacing: lb.gap, ..lb.items.slice(n + cut)))
+    first-fit(texts, sc => {
+      let la = list-layout(sec, sc, wca)
+      let lb = list-layout(sec, sc, colw)
+      let ha = la.items.map(it => measure(block(width: wca, it)).height + la.gap)
+      let hb = lb.items.map(it => measure(block(width: colw, it)).height + lb.gap)
+      // colonnes à côté de l'image : remplies dans l'ordre jusqu'au bas de l'image (légende comprise)
+      let cuts = (0,)
+      for c in range(na) {
+        let (acc, j) = (0pt, cuts.last())
+        while j < ha.len() and acc + ha.at(j) - la.gap <= ih + 1mm { acc += ha.at(j); j += 1 }
+        cuts.push(j)
+      }
+      let n = cuts.last()
+      // rien à côté, ou rien dessous : une autre disposition fait mieux
+      // au moins quatre voies dessous (deux par colonne) : moins, deux fiches perdues sous l'image
+      if n > 0 and ha.len() - n >= 4 {
+        let (cut, hB) = best-split(hb.slice(n))
+        let vgap = 4mm * k
+        if ih + vgap + hB <= room {
+          let cols = range(na).map(c => stack(spacing: la.gap, ..la.items.slice(cuts.at(c), cuts.at(c + 1))))
+          let txt = grid(columns: range(na).map(_ => wca), column-gutter: gut, align: top, ..cols)
+          return {
+            if left {
+              grid(columns: (iw, wa), column-gutter: gut, align: top, icol, txt)
+            } else {
+              grid(columns: (wa, iw), column-gutter: gut, align: top, txt, icol)
             }
+            v(vgap)
+            grid(columns: (colw, colw), column-gutter: gut, align: top,
+              stack(spacing: lb.gap, ..lb.items.slice(n, n + cut)),
+              stack(spacing: lb.gap, ..lb.items.slice(n + cut)))
           }
         }
       }
-    }
-    res
+      none
+    })
   }
   // 3. sous la liste, en une rangée centrée (resserrée en largeur s'il le faut, jusqu'à 80 %)
   let below(sel, f, room) = {
