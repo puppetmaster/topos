@@ -28,33 +28,11 @@ func (b *builder) build() (*Page, error) {
 	if t.Title != "" && t.Subtitle != "" {
 		p.Title = t.Title + " — " + t.Subtitle
 	}
-	// variables CSS du thème
-	var css strings.Builder
-	css.WriteString(rc.Theme.FontFaceCSS()) // polices ajoutées par le thème du topo
-	afc, aerr := b.annotFontCSS()           // polices de la machine nommées par les annotations
-	if aerr != nil {
-		return nil, aerr
+	css, err := b.themeCSS()
+	if err != nil {
+		return nil, err
 	}
-	css.WriteString(afc)
-	css.WriteString(":root{")
-	// ordre trié : la table Go n'a pas d'ordre fixe, le site doit être reproductible
-	bandKeys := make([]string, 0, len(rc.Theme.Colors.Bands))
-	for k := range rc.Theme.Colors.Bands {
-		bandKeys = append(bandKeys, k)
-	}
-	sort.Strings(bandKeys)
-	for _, k := range bandKeys {
-		fmt.Fprintf(&css, "--band-%s:%s;--band-%s-text:%s;", cssKey(k), rc.Theme.BandColor(k), cssKey(k), rc.Theme.BandText(k))
-	}
-	fmt.Fprintf(&css, "--accent:%s;--warning:%s;--font-title:%q;--font-body:%q;", rc.Theme.Colors.Accent, rc.Theme.WarningColor(), rc.Theme.Fonts.Title, rc.Theme.Fonts.Body)
-	if h := rc.Theme.Pitches.Halo; h.Visible() { // halo des grandes voies (couleur, largeur en multiple du trait, opacité)
-		fmt.Fprintf(&css, "--pitch-halo:%s;--pitch-halo-w:%s;--pitch-halo-o:%s;", h.Color, strconv.FormatFloat(h.Width, 'f', -1, 64), strconv.FormatFloat(h.Opacity, 'f', -1, 64))
-	}
-	if r := rc.Theme.PDF.IllustrationCorners; r > 0 { // coins des illustrations (thème, section pdf), en mm comme le PDF
-		fmt.Fprintf(&css, "--ill-radius:%smm;", strconv.FormatFloat(r, 'f', -1, 64))
-	}
-	css.WriteString("}")
-	p.ThemeCSS = template.CSS(css.String())
+	p.ThemeCSS = css
 	for _, k := range append(t.System.Bands(), "?") {
 		p.Bands = append(p.Bands, BandView{k, rc.Theme.BandColor(k), rc.Theme.BandText(k)})
 	}
@@ -62,7 +40,6 @@ func (b *builder) build() (*Page, error) {
 	for _, st := range t.DraftSites {
 		p.Drafts = append(p.Drafts, st.Name)
 	}
-	var err error
 	if t.Cover != "" {
 		if p.Cover, err = b.images(t.CoverAbs, "cover"); err != nil {
 			return nil, err
@@ -317,6 +294,38 @@ func (b *builder) build() (*Page, error) {
 		return model.Slugify(p.Routes[i].Name) < model.Slugify(p.Routes[j].Name)
 	})
 	return p, nil
+}
+
+// themeCSS : polices (thème, annotations) et variables CSS du thème (couleurs des niveaux, accent,
+// avertissement, polices, halo des grandes voies, coins des illustrations), dans un ordre fixe.
+func (b *builder) themeCSS() (template.CSS, error) {
+	rc := b.rc
+	var css strings.Builder
+	css.WriteString(rc.Theme.FontFaceCSS()) // polices ajoutées par le thème du topo
+	afc, aerr := b.annotFontCSS()           // polices de la machine nommées par les annotations
+	if aerr != nil {
+		return "", aerr
+	}
+	css.WriteString(afc)
+	css.WriteString(":root{")
+	// ordre trié : la table Go n'a pas d'ordre fixe, le site doit être reproductible
+	bandKeys := make([]string, 0, len(rc.Theme.Colors.Bands))
+	for k := range rc.Theme.Colors.Bands {
+		bandKeys = append(bandKeys, k)
+	}
+	sort.Strings(bandKeys)
+	for _, k := range bandKeys {
+		fmt.Fprintf(&css, "--band-%s:%s;--band-%s-text:%s;", cssKey(k), rc.Theme.BandColor(k), cssKey(k), rc.Theme.BandText(k))
+	}
+	fmt.Fprintf(&css, "--accent:%s;--warning:%s;--font-title:%q;--font-body:%q;", rc.Theme.Colors.Accent, rc.Theme.WarningColor(), rc.Theme.Fonts.Title, rc.Theme.Fonts.Body)
+	if h := rc.Theme.Pitches.Halo; h.Visible() { // halo des grandes voies (couleur, largeur en multiple du trait, opacité)
+		fmt.Fprintf(&css, "--pitch-halo:%s;--pitch-halo-w:%s;--pitch-halo-o:%s;", h.Color, strconv.FormatFloat(h.Width, 'f', -1, 64), strconv.FormatFloat(h.Opacity, 'f', -1, 64))
+	}
+	if r := rc.Theme.PDF.IllustrationCorners; r > 0 { // coins des illustrations (thème, section pdf), en mm comme le PDF
+		fmt.Fprintf(&css, "--ill-radius:%smm;", strconv.FormatFloat(r, 'f', -1, 64))
+	}
+	css.WriteString("}")
+	return template.CSS(css.String()), nil
 }
 
 func cssKey(k string) string {
