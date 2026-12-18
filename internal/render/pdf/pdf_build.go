@@ -423,20 +423,27 @@ func multiLabels(lang string) map[string]string {
 	return map[string]string{"sites": "Sites", "access": "Access", "position": "Position", "sector_table": "Sectors of the site"}
 }
 
-func labels(lang string) map[string]string {
-	if lang == "fr" {
-		return map[string]string{
-			"unknown": "Inconnu", "openers": "Les voies ont été ouvertes par :", "credits": "Crédits",
-			"published": "Parution", "license": "Document sous licence", "sectors": "Secteurs",
-			"index": "Index des voies", "routes": "voies", "bolts": "dég.", "page": "p.", "topo_of": "Topo de", "photo": "Photo", "preview": "aperçu", "continued": "(suite)", "draft": "En construction", "made_with": "Réalisé avec",
-		}
-	}
-	return map[string]string{
-		"unknown": "Unknown", "openers": "Routes opened by:", "credits": "Credits",
-		"published": "Published", "license": "Licensed under", "sectors": "Sectors",
-		"index": "Route index", "routes": "routes", "bolts": "bolts", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview", "continued": "(continued)", "draft": "Under construction", "made_with": "Made with",
-	}
+// pdfLabels : libellés du PDF (data.json, clé labels ; lus par topo.typ).
+var pdfLabels = map[string]render.Label{
+	"bolts":     {"dég.", "bolts"},
+	"continued": {"(suite)", "(continued)"},
+	"credits":   {"Crédits", "Credits"},
+	"draft":     {"En construction", "Under construction"},
+	"index":     {"Index des voies", "Route index"},
+	"license":   {"Document sous licence", "Licensed under"},
+	"made_with": {"Réalisé avec", "Made with"},
+	"openers":   {"Les voies ont été ouvertes par :", "Routes opened by:"},
+	"page":      {"p.", "p."},
+	"photo":     {"Photo", "Photo"},
+	"preview":   {"aperçu", "preview"},
+	"published": {"Parution", "Published"},
+	"routes":    {"voies", "routes"},
+	"sectors":   {"Secteurs", "Sectors"},
+	"topo_of":   {"Topo de", "Topo of"},
+	"unknown":   {"Inconnu", "Unknown"},
 }
+
+func labels(lang string) map[string]string { return render.Labels(pdfLabels, lang) }
 
 // coverArt choisit les images de la couverture générée : une mosaïque de photos prises
 // dans des secteurs différents (la première photo de chacun, quatre au plus, trois au
