@@ -276,7 +276,7 @@ func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]str
 // checkRouteLines : chaque tracé d'une voie, dans la vue de sa photo (photo connue, points, relais, départ
 // commun, nœuds, réglages de l'étiquette). ids : photos du secteur ; aspects : leurs proportions connues.
 func checkRouteLines(c *checker, rw string, s *Sector, r *Route, ids map[string]bool, aspects map[string]float64) {
-	errfC, errf, warnf := c.errfC, c.errf, c.warnf
+	errf := c.errf
 	// chaque tracé, dans la vue de sa photo (départ commun : référence tracée sur la même photo)
 	seenPhoto := map[string]bool{}
 	for li, l := range r.AllLines() {
@@ -293,73 +293,86 @@ func checkRouteLines(c *checker, rw string, s *Sector, r *Route, ids map[string]
 			errf(rw, "lines : tracé sans photo")
 			continue
 		}
-		view := RoutesOnPhoto(s.Routes, l.Photo)
-		rv := view[slices.Index(s.Routes, r)]
-		if l.Photo == "" || !ids[l.Photo] {
-			errf(rw, "%s.photo %q inconnue", key, l.Photo)
+		checkRouteLine(c, rw, key, s, r, l, ids, aspects)
+	}
+}
+
+// checkRouteLine : un tracé d'une voie (key : line ou lines[photo]) dans la vue de sa photo : photo connue,
+// points, relais, départ commun, longueurs, nœuds, étiquette.
+func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, ids map[string]bool, aspects map[string]float64) {
+	errfC, errf, warnf := c.errfC, c.errf, c.warnf
+	view := RoutesOnPhoto(s.Routes, l.Photo)
+	rv := view[slices.Index(s.Routes, r)]
+	if l.Photo == "" || !ids[l.Photo] {
+		errf(rw, "%s.photo %q inconnue", key, l.Photo)
+	}
+	if len(l.Points) < 2 {
+		errfC(IssueCodeLinePoints, rw, "%s.points doit contenir au moins 2 points", key)
+	}
+	for i, p := range l.Points {
+		if p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
+			errf(rw, "point %d hors [0,1] : %v", i, p)
 		}
-		if len(l.Points) < 2 {
-			errfC(IssueCodeLinePoints, rw, "%s.points doit contenir au moins 2 points", key)
-		}
-		for i, p := range l.Points {
-			if p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
-				errf(rw, "point %d hors [0,1] : %v", i, p)
-			}
-		}
-		seenBelay := map[int]bool{}
-		for _, b := range l.Belays {
-			if b.At < 0 || b.At >= len(l.Points) {
-				errf(rw, "relais %d hors des points", b.At)
-			}
-			if seenBelay[b.At] {
-				errf(rw, "relais %d en double", b.At)
-			}
-			seenBelay[b.At] = true
-			if b.Type != "" && !belay.Valid(b.Type) {
-				errf(rw, "relais %d : type %q inconnu (%s)", b.At, b.Type, strings.Join(belay.IDs(), "|"))
-			}
-		}
-		n := len(l.PitchEnds())
-		if l.From != nil {
-			eff, err := EffectiveLine(view, rv)
-			if ref := s.RouteByNum(l.From.Route); err != nil && ref != nil && ref != r && ref.LineOn(l.Photo) == nil && len(ref.AllLines()) > 0 {
-				errf(rw, "%s.from : la voie %q est sur une autre photo (tracez-la aussi sur celle-ci)", key, ref.Num)
-			} else if err != nil {
-				errf(rw, "%s.from : %s", key, strings.TrimPrefix(err.Error(), ErrFrom.Error()+" : "))
-			} else {
-				n = len(eff.PitchEnds())
-				ref := s.RouteByNum(l.From.Route)
-				for j := 0; j < l.From.Belay && j < len(r.Pitches) && j < len(ref.Pitches); j++ {
-					if r.Pitches[j].Grade != ref.Pitches[j].Grade {
-						warnf(rw, "longueur L%d commune avec la voie %s : cotée %q ici, %q sur la voie %s", j+1, ref.Num, r.Pitches[j].Grade, ref.Pitches[j].Grade, ref.Num)
-					}
+	}
+	checkBelays(c, rw, l)
+	n := len(l.PitchEnds())
+	if l.From != nil {
+		eff, err := EffectiveLine(view, rv)
+		if ref := s.RouteByNum(l.From.Route); err != nil && ref != nil && ref != r && ref.LineOn(l.Photo) == nil && len(ref.AllLines()) > 0 {
+			errf(rw, "%s.from : la voie %q est sur une autre photo (tracez-la aussi sur celle-ci)", key, ref.Num)
+		} else if err != nil {
+			errf(rw, "%s.from : %s", key, strings.TrimPrefix(err.Error(), ErrFrom.Error()+" : "))
+		} else {
+			n = len(eff.PitchEnds())
+			ref := s.RouteByNum(l.From.Route)
+			for j := 0; j < l.From.Belay && j < len(r.Pitches) && j < len(ref.Pitches); j++ {
+				if r.Pitches[j].Grade != ref.Pitches[j].Grade {
+					warnf(rw, "longueur L%d commune avec la voie %s : cotée %q ici, %q sur la voie %s", j+1, ref.Num, r.Pitches[j].Grade, ref.Pitches[j].Grade, ref.Num)
 				}
 			}
 		}
-		if len(r.Pitches) > 0 && len(r.Pitches) != n {
-			warnf(rw, "%d longueur(s) pour %d relais sur le tracé (sommet compris) : une longueur par relais", len(r.Pitches), n)
+	}
+	if len(r.Pitches) > 0 && len(r.Pitches) != n {
+		warnf(rw, "%d longueur(s) pour %d relais sur le tracé (sommet compris) : une longueur par relais", len(r.Pitches), n)
+	}
+	for _, ni := range CheckNodes(l.Nodes, len(l.Points), aspects[l.Photo]) {
+		if ni.Warning {
+			warnf(rw, "%s", ni.Msg)
+		} else {
+			errf(rw, "%s", ni.Msg)
 		}
-		for _, ni := range CheckNodes(l.Nodes, len(l.Points), aspects[l.Photo]) {
-			if ni.Warning {
-				warnf(rw, "%s", ni.Msg)
-			} else {
-				errf(rw, "%s", ni.Msg)
-			}
+	}
+	if l.Top != "" && !belay.Valid(l.Top) {
+		errf(rw, "%s.top %q inconnu (%s)", key, l.Top, strings.Join(belay.IDs(), "|"))
+	}
+	if l.Label != nil && (l.Label[0] < 0 || l.Label[0] > 1 || l.Label[1] < 0 || l.Label[1] > 1) {
+		errf(rw, "%s.label hors [0,1]", key)
+	}
+	if l.NameAt != nil && !(*l.NameAt > 0 && *l.NameAt < 1) {
+		errf(rw, "%s.name_at %v hors de ]0,1[", key, *l.NameAt)
+	}
+	if l.NameSize != nil && !ValidTextScale(*l.NameSize) {
+		errf(rw, "%s.name_size %v hors de [%v, %v]", key, *l.NameSize, MinTextScale, MaxTextScale)
+	}
+	if !ValidNameSide(l.NameSide) {
+		errf(rw, "%s.name_side %q inconnu (left|right|on)", key, l.NameSide)
+	}
+}
+
+// checkBelays : relais d'un tracé (sur un point du tracé, sans doublon, type connu).
+func checkBelays(c *checker, rw string, l *Line) {
+	errf := c.errf
+	seenBelay := map[int]bool{}
+	for _, b := range l.Belays {
+		if b.At < 0 || b.At >= len(l.Points) {
+			errf(rw, "relais %d hors des points", b.At)
 		}
-		if l.Top != "" && !belay.Valid(l.Top) {
-			errf(rw, "%s.top %q inconnu (%s)", key, l.Top, strings.Join(belay.IDs(), "|"))
+		if seenBelay[b.At] {
+			errf(rw, "relais %d en double", b.At)
 		}
-		if l.Label != nil && (l.Label[0] < 0 || l.Label[0] > 1 || l.Label[1] < 0 || l.Label[1] > 1) {
-			errf(rw, "%s.label hors [0,1]", key)
-		}
-		if l.NameAt != nil && !(*l.NameAt > 0 && *l.NameAt < 1) {
-			errf(rw, "%s.name_at %v hors de ]0,1[", key, *l.NameAt)
-		}
-		if l.NameSize != nil && !ValidTextScale(*l.NameSize) {
-			errf(rw, "%s.name_size %v hors de [%v, %v]", key, *l.NameSize, MinTextScale, MaxTextScale)
-		}
-		if !ValidNameSide(l.NameSide) {
-			errf(rw, "%s.name_side %q inconnu (left|right|on)", key, l.NameSide)
+		seenBelay[b.At] = true
+		if b.Type != "" && !belay.Valid(b.Type) {
+			errf(rw, "relais %d : type %q inconnu (%s)", b.At, b.Type, strings.Join(belay.IDs(), "|"))
 		}
 	}
 }
