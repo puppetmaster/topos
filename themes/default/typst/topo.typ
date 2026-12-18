@@ -873,19 +873,26 @@
 // remplit la première colonne jusqu'au bas de la page et repousserait ce qui suit (les crédits).
 #let balance-cols(hs, n) = {
   let total = hs.sum(default: 0pt)
-  let t = calc.max(total / n, ..hs, 0pt)
-  let cuts = ()
-  for _ in range(0, 400) {
-    cuts = (0,)
+  let low = calc.max(total / n, ..hs, 0pt)
+  let high = total
+  for _ in range(0, 32) {
+    if high - low <= 0.1pt { break }
+    let mid = (low + high) / 2
+    let cols = 1
     let acc = 0pt
-    for (i, h) in hs.enumerate() {
-      if acc + h > t and acc > 0pt { cuts.push(i); acc = 0pt }
+    for h in hs {
+      if acc + h > mid and acc > 0pt { cols += 1; acc = 0pt }
       acc += h
     }
-    cuts.push(hs.len())
-    if cuts.len() - 1 <= n { break }
-    t += total * 0.005 + 0.2pt
+    if cols <= n { high = mid } else { low = mid }
   }
+  let cuts = (0,)
+  let acc = 0pt
+  for (i, h) in hs.enumerate() {
+    if acc + h > high and acc > 0pt { cuts.push(i); acc = 0pt }
+    acc += h
+  }
+  cuts.push(hs.len())
   cuts
 }
 #let table-access-h() = if not multi and data.at("access", default: none) != none { measure(block(width: tbl-w, access-block(data.access))).height + 5mm } else { 0pt }
