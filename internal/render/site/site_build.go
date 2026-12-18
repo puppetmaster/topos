@@ -152,53 +152,10 @@ func (b *builder) build() (*Page, error) {
 			}
 			photoByID := map[string]*PhotoView{}
 			usedBelays := map[string]bool{}
+			photoLabel := p.Labels["photo"]
 			for i := range s.Photos {
-				ph := &s.Photos[i]
-				if !model.ValidID(ph.ID) {
-					return nil, fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, ph.ID)
-				}
-				img, err := b.images(ph.Abs, imgPrefix+"-"+ph.ID)
-				if err != nil {
+				if err := b.photoView(s, &s.Photos[i], sv, imgPrefix, photoLabel, photoByID, usedBelays); err != nil {
 					return nil, err
-				}
-				img.Alt = fmt.Sprintf("%s — %s", s.Name, p.Labels["photo"])
-				if ph.Caption != "" {
-					img.Alt = ph.Caption
-				}
-				pv := &PhotoView{ID: ph.ID, Image: *img, Caption: mdInline(ph.Caption), Credit: ph.Credit, Aspect: ph.Aspect(), VBW: 1000, Overlay: ph.EffOverlay()}
-				sc := render.PhotoScales(rc.Theme, ph)
-				pv.GradeScale, pv.BadgeScale = sc.Grade, sc.Badge
-				pv.VBH = int(1000/ph.Aspect() + 0.5)
-				pv.Annots = annotSet(ph.Annotations, ph.Aspect(), t.Lang)
-				photoByID[ph.ID] = pv
-				sv.Photos = append(sv.Photos, pv)
-				if sv.Thumb == nil {
-					th, err := b.thumb(ph.Abs, imgPrefix+"-"+ph.ID, img)
-					if err != nil {
-						return nil, err
-					}
-					th.Alt = s.Name
-					sv.Thumb = th
-				}
-				lvs := render.Lines(rc, s, ph)
-				for _, lv := range lvs {
-					lw := lineView(lv, pv)
-					lw.Halo = len(lw.Pieces) > 0 && rc.Theme.Pitches.Halo.Visible()
-					if lw.Common != nil {
-						lw.Common.Halo = len(lw.Common.Pieces) > 0 && rc.Theme.Pitches.Halo.Visible()
-					}
-					pv.Lines = append(pv.Lines, lw)
-					for _, r := range lv.Relays {
-						usedBelays[r.Type] = true
-					}
-				}
-				if pv.Overlay == model.OverlayFull {
-					for _, id := range render.LegendTypes(lvs) {
-						pv.Legend = append(pv.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
-					}
-					if rc.Theme.Pitches.Halo.Visible() && render.HasPitchHalo(lvs) {
-						pv.Legend = append(pv.Legend, LegendItem{Type: render.HaloLegendType, Label: render.HaloLegendLabel(t.Lang)})
-					}
 				}
 			}
 			var ids []string
@@ -265,6 +222,61 @@ func (b *builder) build() (*Page, error) {
 		return model.Slugify(p.Routes[i].Name) < model.Slugify(p.Routes[j].Name)
 	})
 	return p, nil
+}
+
+// photoView : une photo d'un secteur pour le site, ajoutée à sv (et à photoByID) : image et texte de
+// remplacement, tailles de texte, annotations, tracés des voies, légende ; la première fait la vignette du
+// secteur. Les types de relais tracés s'ajoutent à usedBelays.
+func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, imgPrefix, photoLabel string, photoByID map[string]*PhotoView, usedBelays map[string]bool) error {
+	rc := b.rc
+	t := rc.Topo
+	if !model.ValidID(ph.ID) {
+		return fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, ph.ID)
+	}
+	img, err := b.images(ph.Abs, imgPrefix+"-"+ph.ID)
+	if err != nil {
+		return err
+	}
+	img.Alt = fmt.Sprintf("%s — %s", s.Name, photoLabel)
+	if ph.Caption != "" {
+		img.Alt = ph.Caption
+	}
+	pv := &PhotoView{ID: ph.ID, Image: *img, Caption: mdInline(ph.Caption), Credit: ph.Credit, Aspect: ph.Aspect(), VBW: 1000, Overlay: ph.EffOverlay()}
+	sc := render.PhotoScales(rc.Theme, ph)
+	pv.GradeScale, pv.BadgeScale = sc.Grade, sc.Badge
+	pv.VBH = int(1000/ph.Aspect() + 0.5)
+	pv.Annots = annotSet(ph.Annotations, ph.Aspect(), t.Lang)
+	photoByID[ph.ID] = pv
+	sv.Photos = append(sv.Photos, pv)
+	if sv.Thumb == nil {
+		th, err := b.thumb(ph.Abs, imgPrefix+"-"+ph.ID, img)
+		if err != nil {
+			return err
+		}
+		th.Alt = s.Name
+		sv.Thumb = th
+	}
+	lvs := render.Lines(rc, s, ph)
+	for _, lv := range lvs {
+		lw := lineView(lv, pv)
+		lw.Halo = len(lw.Pieces) > 0 && rc.Theme.Pitches.Halo.Visible()
+		if lw.Common != nil {
+			lw.Common.Halo = len(lw.Common.Pieces) > 0 && rc.Theme.Pitches.Halo.Visible()
+		}
+		pv.Lines = append(pv.Lines, lw)
+		for _, r := range lv.Relays {
+			usedBelays[r.Type] = true
+		}
+	}
+	if pv.Overlay == model.OverlayFull {
+		for _, id := range render.LegendTypes(lvs) {
+			pv.Legend = append(pv.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
+		}
+		if rc.Theme.Pitches.Halo.Visible() && render.HasPitchHalo(lvs) {
+			pv.Legend = append(pv.Legend, LegendItem{Type: render.HaloLegendType, Label: render.HaloLegendLabel(t.Lang)})
+		}
+	}
+	return nil
 }
 
 // routeView : une voie pour le site : cotation et couleur de son niveau, ouvreurs, tracée sur une photo du
