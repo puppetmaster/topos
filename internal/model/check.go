@@ -254,26 +254,7 @@ func (t *Topo) check(want issueScope) []Issue {
 						}
 					}
 				}
-				for j, ref := range p.References {
-					rwh := fmt.Sprintf("%s photo %q référence %d", where, p.ID, j+1)
-					if ref.File == "" {
-						errfC(IssueCodeReference, rwh, "référence sans file")
-					} else if _, err := os.Stat(ref.Abs); err != nil {
-						errfC(IssueCodeReference, rwh, "image de référence introuvable : %s", ref.Abs)
-					} else if _, _, err := imgproc.ProbeFile(ref.Abs); err != nil {
-						errfC(IssueCodeReference, rwh, "image de référence illisible : %s : %v", ref.Abs, err)
-					}
-					if o := ref.EffOpacity(); !(o >= 0 && o <= 1) {
-						errfC(IssueCodeReference, rwh, "référence : opacity %v hors [0,1]", o)
-					}
-					if ref.Transform != nil {
-						if len(ref.Transform) != 4 {
-							errfC(IssueCodeReference, rwh, "référence : transform doit contenir 4 nombres [dx, dy, échelle, rotation]")
-						} else if sc := ref.Transform[2]; !(sc > 0) {
-							errfC(IssueCodeReference, rwh, "référence : échelle de transform %v doit être > 0", sc)
-						}
-					}
-				}
+				checkPhotoRefs(c, where, &p)
 			}
 			if s.PDFPhotos != "" && !slices.Contains(SectorPhotoLayouts, s.PDFPhotos) {
 				errf(where, "pdf_photos %q inconnu (%s)", s.PDFPhotos, strings.Join(SectorPhotoLayouts, ", "))
@@ -416,6 +397,31 @@ func (t *Topo) check(want issueScope) []Issue {
 		}
 	}
 	return c.out
+}
+
+// checkPhotoRefs : images de référence d'une photo (fichier lisible, opacité, transformation).
+func checkPhotoRefs(c *checker, where string, p *Photo) {
+	errfC := c.errfC
+	for j, ref := range p.References {
+		rwh := fmt.Sprintf("%s photo %q référence %d", where, p.ID, j+1)
+		if ref.File == "" {
+			errfC(IssueCodeReference, rwh, "référence sans file")
+		} else if _, err := os.Stat(ref.Abs); err != nil {
+			errfC(IssueCodeReference, rwh, "image de référence introuvable : %s", ref.Abs)
+		} else if _, _, err := imgproc.ProbeFile(ref.Abs); err != nil {
+			errfC(IssueCodeReference, rwh, "image de référence illisible : %s : %v", ref.Abs, err)
+		}
+		if o := ref.EffOpacity(); !(o >= 0 && o <= 1) {
+			errfC(IssueCodeReference, rwh, "référence : opacity %v hors [0,1]", o)
+		}
+		if ref.Transform != nil {
+			if len(ref.Transform) != 4 {
+				errfC(IssueCodeReference, rwh, "référence : transform doit contenir 4 nombres [dx, dy, échelle, rotation]")
+			} else if sc := ref.Transform[2]; !(sc > 0) {
+				errfC(IssueCodeReference, rwh, "référence : échelle de transform %v doit être > 0", sc)
+			}
+		}
+	}
 }
 
 // checkPageBreaks : sauts de page d'un secteur (voies existantes, sans doublon).
