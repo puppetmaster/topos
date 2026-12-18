@@ -130,8 +130,24 @@ func (c *checker) checkImage(where, abs string) {
 
 func (t *Topo) check(want issueScope) []Issue {
 	c := &checker{want: want, sc: scopeMeta}
-	errf, warnf, checkImage := c.errf, c.warnf, c.checkImage
+	t.checkTopoMeta(c)
+	c.sc = scopeData
+	for _, st := range t.Sites {
+		t.checkSiteMeta(c, st)
+	}
+	for _, st := range t.Sites {
+		slugs := map[string]string{}
+		for _, s := range st.Sectors {
+			t.checkSector(c, st, s, slugs)
+		}
+	}
+	return c.out
+}
 
+// checkTopoMeta : métadonnées du topo (topo.yaml) : titre, date, langue, publication, styles d'annotation,
+// positions, couverture, bannière, panorama, PDF, présence de sites.
+func (t *Topo) checkTopoMeta(c *checker) {
+	errf, warnf, checkImage := c.errf, c.warnf, c.checkImage
 	if t.Title == "" {
 		errf("topo.yaml", "title est obligatoire")
 	}
@@ -198,17 +214,6 @@ func (t *Topo) check(want issueScope) []Issue {
 	if len(t.Sites) == 0 {
 		errf("topo.yaml", "aucun site (créez sites/<nom>/site.yaml)")
 	}
-	c.sc = scopeData
-	for _, st := range t.Sites {
-		t.checkSiteMeta(c, st)
-	}
-	for _, st := range t.Sites {
-		slugs := map[string]string{}
-		for _, s := range st.Sectors {
-			t.checkSector(c, st, s, slugs)
-		}
-	}
-	return c.out
 }
 
 // checkSector : un secteur et ses voies (identifiant unique dans le site, photos, mise en page, illustrations,
