@@ -200,72 +200,7 @@ func (t *Topo) check(want issueScope) []Issue {
 	}
 	c.sc = scopeData
 	for _, st := range t.Sites {
-		if st.Implicit {
-			// métadonnées déjà contrôlées sous topo.yaml (location, panorama)
-			if len(st.Sectors) == 0 {
-				errf("topo.yaml", "aucun secteur")
-			}
-			continue
-		}
-		sw := t.SiteWhere(st, SiteFile)
-		if st.Name == "" {
-			errf(sw, "name est obligatoire")
-		}
-		if !ValidSlug(st.Slug) {
-			errf(sw, "identifiant de site %q invalide (nom de dossier : a-z, 0-9 et « - »)", st.Slug)
-		} else if ReservedSiteSlug(st.Slug) {
-			errf(sw, "identifiant de site %q réservé (il serait confondu avec un dossier du site généré)", st.Slug)
-		}
-		if err := ValidWarning(st.Warning); err != nil {
-			errf(sw, "warning : %v", err)
-		}
-		for _, g := range []struct {
-			key string
-			loc *Location
-		}{{"location", st.Location}, {"parking", st.Parking}, {"foot", st.Foot}} {
-			if g.loc == nil {
-				continue
-			}
-			if err := CheckLocation(g.loc.Lat, g.loc.Lon); err != nil {
-				errf(sw, "%s : %v", g.key, err)
-			}
-		}
-		if st.Panorama != nil {
-			if st.Panorama.Image == "" {
-				errf(sw, "panorama sans image")
-			} else {
-				checkImage(sw, st.Panorama.Abs)
-			}
-			if err := ValidateAnnotations(st.Panorama.Annotations); err != nil && !st.Implicit {
-				errf(sw, "panorama : %v", err)
-			}
-		}
-		if st.Thumb != "" {
-			checkImage(sw, st.ThumbAbs)
-		}
-		if st.Cover != "" {
-			checkImage(sw, st.CoverAbs)
-		}
-		if err := st.CoverDesign.Validate(); err != nil {
-			errf(sw, "%v", err)
-		}
-		for _, pg := range st.Pages {
-			if _, err := os.Stat(pg.Abs); err != nil {
-				errf(sw, "page %q : fichier introuvable : %s", pg.Title, pg.File)
-				continue
-			}
-			for _, ref := range pageImageRefs(pg.Text) { // ordre du texte : messages stables
-				abs := pg.Images[ref]
-				if _, err := os.Stat(abs); err != nil {
-					errf(sw, "page %q : image introuvable : %s", pg.Title, ref)
-					continue
-				}
-				checkImage(sw, abs)
-			}
-		}
-		if len(st.Sectors) == 0 {
-			errf(sw, "aucun secteur")
-		}
+		t.checkSiteMeta(c, st)
 	}
 	for _, st := range t.Sites {
 		slugs := map[string]string{}
@@ -515,4 +450,76 @@ func (t *Topo) check(want issueScope) []Issue {
 		}
 	}
 	return c.out
+}
+
+// checkSiteMeta : métadonnées d'un site (site.yaml) : nom, identifiant, avertissement, positions, images, pages
+// libres, présence de secteurs.
+func (t *Topo) checkSiteMeta(c *checker, st *Site) {
+	errf, checkImage := c.errf, c.checkImage
+	if st.Implicit {
+		// métadonnées déjà contrôlées sous topo.yaml (location, panorama)
+		if len(st.Sectors) == 0 {
+			errf("topo.yaml", "aucun secteur")
+		}
+		return
+	}
+	sw := t.SiteWhere(st, SiteFile)
+	if st.Name == "" {
+		errf(sw, "name est obligatoire")
+	}
+	if !ValidSlug(st.Slug) {
+		errf(sw, "identifiant de site %q invalide (nom de dossier : a-z, 0-9 et « - »)", st.Slug)
+	} else if ReservedSiteSlug(st.Slug) {
+		errf(sw, "identifiant de site %q réservé (il serait confondu avec un dossier du site généré)", st.Slug)
+	}
+	if err := ValidWarning(st.Warning); err != nil {
+		errf(sw, "warning : %v", err)
+	}
+	for _, g := range []struct {
+		key string
+		loc *Location
+	}{{"location", st.Location}, {"parking", st.Parking}, {"foot", st.Foot}} {
+		if g.loc == nil {
+			continue
+		}
+		if err := CheckLocation(g.loc.Lat, g.loc.Lon); err != nil {
+			errf(sw, "%s : %v", g.key, err)
+		}
+	}
+	if st.Panorama != nil {
+		if st.Panorama.Image == "" {
+			errf(sw, "panorama sans image")
+		} else {
+			checkImage(sw, st.Panorama.Abs)
+		}
+		if err := ValidateAnnotations(st.Panorama.Annotations); err != nil && !st.Implicit {
+			errf(sw, "panorama : %v", err)
+		}
+	}
+	if st.Thumb != "" {
+		checkImage(sw, st.ThumbAbs)
+	}
+	if st.Cover != "" {
+		checkImage(sw, st.CoverAbs)
+	}
+	if err := st.CoverDesign.Validate(); err != nil {
+		errf(sw, "%v", err)
+	}
+	for _, pg := range st.Pages {
+		if _, err := os.Stat(pg.Abs); err != nil {
+			errf(sw, "page %q : fichier introuvable : %s", pg.Title, pg.File)
+			continue
+		}
+		for _, ref := range pageImageRefs(pg.Text) { // ordre du texte : messages stables
+			abs := pg.Images[ref]
+			if _, err := os.Stat(abs); err != nil {
+				errf(sw, "page %q : image introuvable : %s", pg.Title, ref)
+				continue
+			}
+			checkImage(sw, abs)
+		}
+	}
+	if len(st.Sectors) == 0 {
+		errf(sw, "aucun secteur")
+	}
 }
