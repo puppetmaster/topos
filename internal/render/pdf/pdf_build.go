@@ -288,40 +288,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, il.Route, il.EffWidth() / 100, il.EffSide()})
 			}
 			for _, r := range s.Routes {
-				color := rc.Theme.BandColor(r.Parsed.Band)
-				g := r.EffGrade()
-				if g == "" {
-					g = "?"
-				}
-				op := unknownOpener
-				if len(r.Openers) > 0 {
-					op = strings.Join(r.Openers, ", ")
-				}
-				dr := Route{
-					Num: r.Num, Name: r.Name, Grade: g,
-					Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
-					Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status, Photos: []string{},
-				}
-				for _, l := range r.AllLines() {
-					if len(l.Points) >= 2 && !slices.Contains(dr.Photos, l.Photo) && slices.ContainsFunc(s.Photos, func(p model.Photo) bool { return p.ID == l.Photo }) {
-						dr.Photos = append(dr.Photos, l.Photo)
-					}
-				}
-				dr.Warn = render.RouteWarned(st, s, r)
-				if w := render.WarningText(r.Warning); w != "" {
-					dr.WarnText = mdtypst.Inline(w)
-				}
-				if r.MultiPitch() {
-					for i, p := range r.Pitches {
-						pg, _ := t.System.Parse(p.Grade)
-						dr.Pitches = append(dr.Pitches, PitchRow{
-							N: fmt.Sprintf("L%d", i+1), Grade: p.Grade, Color: rc.Theme.BandColor(pg.Band), Text: rc.Theme.BandText(pg.Band),
-							Length: p.Length, Bolts: p.Bolts, Name: p.Name, Desc: mdtypst.Inline(p.Description),
-						})
-					}
-				}
+				dr := pdfRoute(rc, st, s, r, unknownOpener)
 				ds.Routes = append(ds.Routes, dr)
-				d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, dr.Warn})
+				d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, dr.Color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, dr.Warn})
 			}
 			d.Sectors = append(d.Sectors, ds)
 		}
@@ -345,6 +314,45 @@ func BuildData(rc *render.Context) (*Data, error) {
 		return nil, errors.New("page vide ou introuvable : rien à montrer")
 	}
 	return d, nil
+}
+
+// pdfRoute : une voie dans la forme de data.json : cotation, couleur de son niveau, ouvreurs, photos où elle est
+// tracée, avertissement, longueurs.
+func pdfRoute(rc *render.Context, st *model.Site, s *model.Sector, r *model.Route, unknownOpener string) Route {
+	t := rc.Topo
+	color := rc.Theme.BandColor(r.Parsed.Band)
+	g := r.EffGrade()
+	if g == "" {
+		g = "?"
+	}
+	op := unknownOpener
+	if len(r.Openers) > 0 {
+		op = strings.Join(r.Openers, ", ")
+	}
+	dr := Route{
+		Num: r.Num, Name: r.Name, Grade: g,
+		Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
+		Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status, Photos: []string{},
+	}
+	for _, l := range r.AllLines() {
+		if len(l.Points) >= 2 && !slices.Contains(dr.Photos, l.Photo) && slices.ContainsFunc(s.Photos, func(p model.Photo) bool { return p.ID == l.Photo }) {
+			dr.Photos = append(dr.Photos, l.Photo)
+		}
+	}
+	dr.Warn = render.RouteWarned(st, s, r)
+	if w := render.WarningText(r.Warning); w != "" {
+		dr.WarnText = mdtypst.Inline(w)
+	}
+	if r.MultiPitch() {
+		for i, p := range r.Pitches {
+			pg, _ := t.System.Parse(p.Grade)
+			dr.Pitches = append(dr.Pitches, PitchRow{
+				N: fmt.Sprintf("L%d", i+1), Grade: p.Grade, Color: rc.Theme.BandColor(pg.Band), Text: rc.Theme.BandText(pg.Band),
+				Length: p.Length, Bolts: p.Bolts, Name: p.Name, Desc: mdtypst.Inline(p.Description),
+			})
+		}
+	}
+	return dr
 }
 
 // pdfLine : un tracé calculé (render.LineView) dans la forme de data.json : segments de Bézier, relais,
