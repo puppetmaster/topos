@@ -205,60 +205,67 @@ func (t *Topo) check(want issueScope) []Issue {
 	for _, st := range t.Sites {
 		slugs := map[string]string{}
 		for _, s := range st.Sectors {
-			where := t.SiteWhere(st, filepath.Base(s.Path))
-			if s.Name == "" {
-				errf(where, "name est obligatoire")
-			}
-			if !ValidSlug(s.Slug) {
-				errf(where, "identifiant de secteur %q invalide (a-z, 0-9 et « - » ; donnez un name ou renommez le fichier)", s.Slug)
-			}
-			if prev, dup := slugs[s.Slug]; dup {
-				errf(where, "identifiant de secteur %q déjà utilisé par %s", s.Slug, prev)
-			}
-			slugs[s.Slug] = where
-			if err := ValidWarning(s.Warning); err != nil {
-				errf(where, "warning : %v", err)
-			}
-			ids := map[string]bool{}
-			aspects := map[string]float64{} // 0 : dimensions de la photo inconnues
-			for _, p := range s.Photos {
-				checkPhoto(c, where, &p, ids, aspects)
-			}
-			if s.PDFPhotos != "" && !slices.Contains(SectorPhotoLayouts, s.PDFPhotos) {
-				errf(where, "pdf_photos %q inconnu (%s)", s.PDFPhotos, strings.Join(SectorPhotoLayouts, ", "))
-			}
-			if s.PDFLayout != "" && !slices.Contains(SectorLayouts, s.PDFLayout) {
-				errf(where, "pdf_layout %q inconnu (%s)", s.PDFLayout, strings.Join(SectorLayouts, ", "))
-			}
-			checkIllustrations(c, where, s)
-			checkPageBreaks(c, where, s)
-			nums := map[string]bool{}
-			for _, r := range s.Routes {
-				rw := fmt.Sprintf("%s voie %q", where, r.Num)
-				if r.Num == "" {
-					errf(where, "voie %q sans num", r.Name)
-				}
-				if nums[r.Num] {
-					errf(rw, "numéro en double")
-				}
-				nums[r.Num] = true
-				if err := ValidWarning(r.Warning); err != nil {
-					errf(rw, "warning : %v", err)
-				}
-				if r.Name == "" {
-					errf(rw, "name est obligatoire")
-				}
-				t.checkRouteGrades(c, rw, r)
-				switch r.Status {
-				case "", "project", "closed":
-				default:
-					errf(rw, "status %q inconnu (project|closed)", r.Status)
-				}
-				checkRouteLines(c, rw, s, r, ids, aspects)
-			}
+			t.checkSector(c, st, s, slugs)
 		}
 	}
 	return c.out
+}
+
+// checkSector : un secteur et ses voies (identifiant unique dans le site, photos, mise en page, illustrations,
+// sauts de page, voies). slugs : identifiants des secteurs du site déjà vus.
+func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]string) {
+	errf := c.errf
+	where := t.SiteWhere(st, filepath.Base(s.Path))
+	if s.Name == "" {
+		errf(where, "name est obligatoire")
+	}
+	if !ValidSlug(s.Slug) {
+		errf(where, "identifiant de secteur %q invalide (a-z, 0-9 et « - » ; donnez un name ou renommez le fichier)", s.Slug)
+	}
+	if prev, dup := slugs[s.Slug]; dup {
+		errf(where, "identifiant de secteur %q déjà utilisé par %s", s.Slug, prev)
+	}
+	slugs[s.Slug] = where
+	if err := ValidWarning(s.Warning); err != nil {
+		errf(where, "warning : %v", err)
+	}
+	ids := map[string]bool{}
+	aspects := map[string]float64{} // 0 : dimensions de la photo inconnues
+	for _, p := range s.Photos {
+		checkPhoto(c, where, &p, ids, aspects)
+	}
+	if s.PDFPhotos != "" && !slices.Contains(SectorPhotoLayouts, s.PDFPhotos) {
+		errf(where, "pdf_photos %q inconnu (%s)", s.PDFPhotos, strings.Join(SectorPhotoLayouts, ", "))
+	}
+	if s.PDFLayout != "" && !slices.Contains(SectorLayouts, s.PDFLayout) {
+		errf(where, "pdf_layout %q inconnu (%s)", s.PDFLayout, strings.Join(SectorLayouts, ", "))
+	}
+	checkIllustrations(c, where, s)
+	checkPageBreaks(c, where, s)
+	nums := map[string]bool{}
+	for _, r := range s.Routes {
+		rw := fmt.Sprintf("%s voie %q", where, r.Num)
+		if r.Num == "" {
+			errf(where, "voie %q sans num", r.Name)
+		}
+		if nums[r.Num] {
+			errf(rw, "numéro en double")
+		}
+		nums[r.Num] = true
+		if err := ValidWarning(r.Warning); err != nil {
+			errf(rw, "warning : %v", err)
+		}
+		if r.Name == "" {
+			errf(rw, "name est obligatoire")
+		}
+		t.checkRouteGrades(c, rw, r)
+		switch r.Status {
+		case "", "project", "closed":
+		default:
+			errf(rw, "status %q inconnu (project|closed)", r.Status)
+		}
+		checkRouteLines(c, rw, s, r, ids, aspects)
+	}
 }
 
 // checkRouteLines : chaque tracé d'une voie, dans la vue de sa photo (photo connue, points, relais, départ
