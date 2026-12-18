@@ -329,7 +329,7 @@ func (s *scope) handlePublishGitHub(w http.ResponseWriter, r *http.Request) {
 		s.failLoad(w, err)
 		return
 	}
-	if j := s.pub.get(s.v.key); j != nil && j.State == "running" {
+	if j := s.pub.get(s.v.key); j != nil && j.State == jobRunning {
 		apiError(w, 409, "une publication est déjà en cours")
 		return
 	}

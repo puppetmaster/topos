@@ -25,7 +25,7 @@ import (
 
 // dataJob : envoi en cours ou dernier envoi des données (en mémoire).
 type dataJob struct {
-	State    string              `json:"state"` // running | done | error
+	State    jobState            `json:"state"`
 	Step     string              `json:"step,omitempty"`
 	Started  time.Time           `json:"started"`
 	Finished *time.Time          `json:"finished,omitempty"`
@@ -156,7 +156,7 @@ func (s *Server) handleDataConnect(w http.ResponseWriter, r *http.Request) {
 func (s *Server) dataRunning() bool {
 	s.gh.mu.Lock()
 	defer s.gh.mu.Unlock()
-	return s.gh.data != nil && s.gh.data.State == "running"
+	return s.gh.data != nil && s.gh.data.State == jobRunning
 }
 
 func (s *Server) handleDataSync(w http.ResponseWriter, r *http.Request) {
@@ -175,12 +175,12 @@ func (s *Server) handleDataSync(w http.ResponseWriter, r *http.Request) {
 	}
 	g := &s.gh
 	g.mu.Lock()
-	if g.data != nil && g.data.State == "running" {
+	if g.data != nil && g.data.State == jobRunning {
 		g.mu.Unlock()
 		apiError(w, 409, "un envoi est déjà en cours")
 		return
 	}
-	job := &dataJob{State: "running", Step: "Enregistrement d'une version", Started: time.Now()}
+	job := &dataJob{State: jobRunning, Step: "Enregistrement d'une version", Started: time.Now()}
 	g.data = job
 	g.mu.Unlock()
 	bg := s.bg
@@ -199,9 +199,9 @@ func (s *Server) runDataSync(ctx context.Context, job *dataJob) {
 	s.gh.mu.Lock()
 	job.Finished, job.Step = &now, ""
 	if err != nil {
-		job.State, job.Error = "error", scrubPaths(err.Error())
+		job.State, job.Error = jobError, scrubPaths(err.Error())
 	} else {
-		job.State, job.Result = "done", &res
+		job.State, job.Result = jobDone, &res
 	}
 	s.gh.mu.Unlock()
 	if err != nil {

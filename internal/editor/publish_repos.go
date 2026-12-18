@@ -79,7 +79,7 @@ func (s *scope) handlePublishSite(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "dépôt attendu sous la forme compte/nom")
 		return
 	}
-	if j := s.pub.get(s.v.key); j != nil && j.State == "running" {
+	if j := s.pub.get(s.v.key); j != nil && j.State == jobRunning {
 		apiError(w, 409, "une publication est en cours")
 		return
 	}

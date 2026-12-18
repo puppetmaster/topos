@@ -40,10 +40,19 @@ import (
 //
 // (et /api/t/{topo}/publish… dans une bibliothèque)
 
+// jobState : état d'une tâche de fond (publication, envoi des données), tel que le lit l'éditeur.
+type jobState string
+
+const (
+	jobRunning jobState = "running"
+	jobDone    jobState = "done"
+	jobError   jobState = "error"
+)
+
 // pubJob : publication en cours ou dernière publication d'un topo (en mémoire).
 type pubJob struct {
-	State    string        `json:"state"` // running | done | error
-	Step     string        `json:"step"`  // étape en cours (texte)
+	State    jobState      `json:"state"`
+	Step     string        `json:"step"` // étape en cours (texte)
 	Started  time.Time     `json:"started"`
 	Finished *time.Time    `json:"finished,omitempty"`
 	Error    string        `json:"error,omitempty"`
@@ -242,7 +251,7 @@ func (s *scope) handlePublish(w http.ResponseWriter, r *http.Request) {
 func (s *scope) startPublish(w http.ResponseWriter, cfg model.Publish, topoMTime int64) {
 	key := s.v.key
 	s.pub.mu.Lock()
-	if j := s.pub.jobs[key]; j != nil && j.State == "running" {
+	if j := s.pub.jobs[key]; j != nil && j.State == jobRunning {
 		s.pub.mu.Unlock()
 		apiError(w, 409, "une publication est déjà en cours")
 		return
@@ -250,7 +259,7 @@ func (s *scope) startPublish(w http.ResponseWriter, cfg model.Publish, topoMTime
 	if s.pub.jobs == nil {
 		s.pub.jobs = map[string]*pubJob{}
 	}
-	job := &pubJob{State: "running", Step: "Vérification du topo", Started: time.Now(), Branch: cfg.BranchName(), PagesURL: cfg.PagesURL()}
+	job := &pubJob{State: jobRunning, Step: "Vérification du topo", Started: time.Now(), Branch: cfg.BranchName(), PagesURL: cfg.PagesURL()}
 	s.pub.jobs[key] = job
 	s.pub.mu.Unlock()
 	bg := s.bg
@@ -275,10 +284,10 @@ func (s *scope) runPublish(ctx context.Context, key string, cfg model.Publish) {
 		j.Finished = &now
 		j.Step = ""
 		if err != nil {
-			j.State, j.Error = "error", scrubPaths(err.Error())
+			j.State, j.Error = jobError, scrubPaths(err.Error())
 			return
 		}
-		j.State, j.Result = "done", &res
+		j.State, j.Result = jobDone, &res
 	})
 	if err != nil {
 		s.logf("publication de %s : %v", key, err)

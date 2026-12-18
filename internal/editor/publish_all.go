@@ -213,7 +213,7 @@ func (s *scope) handlePublishAll(w http.ResponseWriter, r *http.Request) {
 	}
 	key := s.v.key
 	s.pub.mu.Lock()
-	if j := s.pub.jobs[key]; j != nil && j.State == "running" {
+	if j := s.pub.jobs[key]; j != nil && j.State == jobRunning {
 		s.pub.mu.Unlock()
 		apiError(w, 409, "une publication est déjà en cours")
 		return
@@ -221,7 +221,7 @@ func (s *scope) handlePublishAll(w http.ResponseWriter, r *http.Request) {
 	if s.pub.jobs == nil {
 		s.pub.jobs = map[string]*pubJob{}
 	}
-	job := &pubJob{State: "running", Step: "Préparation", Started: time.Now(), All: true}
+	job := &pubJob{State: jobRunning, Step: "Préparation", Started: time.Now(), All: true}
 	s.pub.jobs[key] = job
 	s.pub.mu.Unlock()
 	bg := s.bg
@@ -243,10 +243,10 @@ func (s *scope) runPublishAll(ctx context.Context, key string, withPDF bool) {
 	s.pub.update(key, func(j *pubJob) {
 		j.Finished, j.Step = &now, ""
 		if err != nil {
-			j.State, j.Error, j.Fix = "error", scrubPaths(err.Error()), fixOf(err)
+			j.State, j.Error, j.Fix = jobError, scrubPaths(err.Error()), fixOf(err)
 			return
 		}
-		j.State = "done"
+		j.State = jobDone
 	})
 	if err != nil {
 		s.logf("publication de %s : %v", key, err)
@@ -298,8 +298,8 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 	// 2. sauvegarde des données
 	step("Sauvegarde des données")
 	s.gh.mu.Lock()
-	running := s.gh.data != nil && s.gh.data.State == "running"
-	djob := &dataJob{State: "running", Step: "Enregistrement d'une version", Started: time.Now()}
+	running := s.gh.data != nil && s.gh.data.State == jobRunning
+	djob := &dataJob{State: jobRunning, Step: "Enregistrement d'une version", Started: time.Now()}
 	if !running {
 		s.gh.data = djob
 	}
@@ -312,9 +312,9 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 	s.gh.mu.Lock()
 	djob.Finished, djob.Step = &now, ""
 	if err != nil {
-		djob.State, djob.Error = "error", scrubPaths(err.Error())
+		djob.State, djob.Error = jobError, scrubPaths(err.Error())
 	} else {
-		djob.State, djob.Result = "done", &res
+		djob.State, djob.Result = jobDone, &res
 	}
 	s.gh.mu.Unlock()
 	if err != nil {
