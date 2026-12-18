@@ -12,6 +12,11 @@ const { BASE, CHROMIUM = 'chromium', TOPO_DIR, WORK } = process.env;
 if (!BASE || !TOPO_DIR || !WORK) { console.error('BASE, TOPO_DIR et WORK sont obligatoires'); process.exit(2); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
+// waitFile : attend (15 s au plus) que le fichier vérifie pred ; enregistrement différé de l'éditeur. Ne lève pas :
+// la vérification qui suit signale l'échec avec le contenu.
+const waitFile = async (file, pred, ms = 15000) => {
+  for (const t = Date.now(); Date.now() - t < ms; await sleep(100)) { try { if (pred(fs.readFileSync(file, 'utf8'))) return; } catch (e) { /* pas encore écrit */ } }
+};
 const ok = (name, cond, extra = '') => { console.log((cond ? 'OK    ' : 'ECHEC ') + name + (extra !== '' ? ' : ' + extra : '')); if (!cond) failed++; };
 
 // ----- Chromium -----
@@ -65,8 +70,16 @@ async function openTab(width = 1366, height = 768) {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: code || key, modifiers: mods, windowsVirtualKeyCode: vk });
     await sleep(150);
   };
+  // clickText : bouton (ou élément) de sel au texte exact, attendu s'il n'est pas encore affiché (barre, dialogue
+  // reconstruits après un enregistrement)
+  const clickText = async (sel, text) => {
+    const q = `[...document.querySelectorAll(${JSON.stringify(sel)})].find(b=>b.textContent===${JSON.stringify(text)})`;
+    await waitFor(`!!${q}`); await ev(`${q}.click()`); await sleep(150);
+  };
+  // waitSel : attend qu'un élément de sel soit affiché
+  const waitSel = sel => waitFor(`!!document.querySelector(${JSON.stringify(sel)})`);
   const goto = async url => { errs.length = 0; await send('Page.navigate', { url }); await sleep(300); };
-  return { ev, send, waitFor, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
+  return { ev, send, waitFor, waitSel, clickText, click, clickAt, drag, press, goto, errs, center, close: async () => { try { await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`); } catch (e) { /* ignoré */ } } };
 }
 
 const E = 'window.__topoEditor';
@@ -195,29 +208,36 @@ try {
   const ld = await P.ev(`${AL}[${ti}].leader`);
   ok('poignée du trait de rappel déplacée', Math.abs(ld[0] - 0.7) < 0.01 && Math.abs(ld[1] - 0.75) < 0.01, JSON.stringify(ld));
   // enregistrement : verrou écrit dans le YAML
-  await P.press('s', 2, 'KeyS'); await sleep(1200);
-  const yml = fs.readFileSync(path.join(TOPO_DIR, 'sites', 'demo', 'sectors', '01-mur-echauffement.yaml'), 'utf8');
+  const secYml = path.join(TOPO_DIR, 'sites', 'demo', 'sectors', '01-mur-echauffement.yaml');
+  await P.press('s', 2, 'KeyS');
+  await waitFile(secYml, t => /locked: true/.test(t) && /leader:/.test(t) && /style: double/.test(t));
+  const yml = fs.readFileSync(secYml, 'utf8');
   ok('YAML : locked: true écrit', /locked: true/.test(yml));
   ok('YAML : texte enrichi écrit', /font: Open Sans/.test(yml) && /italic: true/.test(yml) && /bg: contour/.test(yml) && /leader: \[0\.7, 0\.75\]/.test(yml), yml.slice(yml.indexOf('Descente') - 40, yml.indexOf('Descente') + 260));
   ok('YAML : relais, couleur et style écrits', /kind: belay\n\s+belay: arbre/.test(yml) && /style: double/.test(yml) && /color: '#2e7d32'/.test(yml), yml.slice(yml.indexOf('annotations')));
   // styles enregistrés : le texte choisi devient « Avertissement », partagé par le topo ; un nouveau texte le reçoit
   await P.ev(`AN.select(${ti})`); await sleep(200);
-  await P.ev(`[...document.querySelectorAll('#f-annots .anprops button')].find(b=>b.textContent==='Enregistrer…').click()`); await sleep(300);
+  await P.clickText('#f-annots .anprops button', 'Enregistrer…');
+  await P.waitSel('.modal.dlg input');
   await P.ev(`(()=>{const i=document.querySelector('.modal.dlg input'); i.value='Avertissement'; i.dispatchEvent(new Event('input'));})()`);
-  await P.click('.modal.dlg .btn.primary'); await sleep(800);
+  await P.click('.modal.dlg .btn.primary');
+  await waitFile(path.join(TOPO_DIR, 'topo.yaml'), t => /annot_styles/.test(t));
   const topoYml = fs.readFileSync(path.join(TOPO_DIR, 'topo.yaml'), 'utf8');
   ok('topo.yaml : style enregistré', /annot_styles:\n\s+- \{name: Avertissement, kind: text, font: Open Sans, weight: regular, italic: true, bg: contour\}/.test(topoYml), topoYml);
   await desel();
   await P.ev(`AN.setKind('text')`); await sleep(200);
+  await P.waitFor(`document.querySelector('.annotbar select[aria-label^="Style enregistré"]')?.value==='Avertissement'`).catch(() => {});
   ok('barre : style enregistré proposé et choisi', await P.ev(`(()=>{const s=document.querySelector('.annotbar select[aria-label^="Style enregistré"]'); return !!s && s.value==='Avertissement';})()`));
   const n0 = await P.ev(`${AL}.length`);
-  await at(0.2, 0.2); await sleep(300);
+  await at(0.2, 0.2);
+  await P.waitSel('.modal.dlg input');
   await P.ev(`(()=>{const i=document.querySelector('.modal.dlg input'); i.value='Prudence'; i.dispatchEvent(new Event('input'));})()`);
   await P.click('.modal.dlg .btn.primary'); await sleep(300);
   const nt = await P.ev(`JSON.stringify(${AL}[${n0}])`);
   ok('nouveau texte au style enregistré', /"text":"Prudence"/.test(nt) && /"font":"Open Sans"/.test(nt) && /"bg":"contour"/.test(nt) && /"italic":true/.test(nt) && !/leader/.test(nt), nt);
   // oublier : la clé quitte topo.yaml
-  await P.ev(`[...document.querySelectorAll('.annotbar button')].find(b=>b.textContent==='Oublier').click()`); await sleep(800);
+  await P.clickText('.annotbar button', 'Oublier');
+  await waitFile(path.join(TOPO_DIR, 'topo.yaml'), t => !/annot_styles/.test(t));
   ok('style oublié', !/annot_styles/.test(fs.readFileSync(path.join(TOPO_DIR, 'topo.yaml'), 'utf8')) && !(await P.ev(`!!document.querySelector('.annotbar select[aria-label^="Style enregistré"]')`)));
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {

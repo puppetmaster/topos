@@ -25,6 +25,11 @@ if (!BASE || !TOPO_DIR || !WORK) { console.error('BASE, TOPO_DIR et WORK sont ob
 const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4BwAAzgDNh4GmLwAAAABJRU5ErkJggg==';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
+// waitFile : attend (15 s au plus) que le fichier vérifie pred ; enregistrement différé de l'éditeur. Ne lève pas :
+// la vérification qui suit signale l'échec avec le contenu.
+const waitFile = async (file, pred, ms = 15000) => {
+  for (const t = Date.now(); Date.now() - t < ms; await sleep(100)) { try { if (pred(fs.readFileSync(file, 'utf8'))) return; } catch (e) { /* pas encore écrit */ } }
+};
 const ok = (name, cond, extra = '') => { console.log((cond ? 'OK    ' : 'ECHEC ') + name + (extra !== '' ? ' : ' + extra : '')); if (!cond) failed++; };
 
 // ----- Chromium -----
@@ -539,7 +544,9 @@ try {
   ok('page : enregistrée toute seule, aperçu à jour', fs.readFileSync(pageFile, 'utf8').includes('Premier jet.') && await P.ev(`[...document.querySelectorAll('.docprev h2')].some(e => e.textContent === 'Les débuts')`), fs.readFileSync(pageFile, 'utf8'));
   await typeInPage(' Deuxième phrase.');
   const prevented = await P.ev(`(()=>{const e=new KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true,cancelable:true}); document.querySelector('.docta').dispatchEvent(e); return e.defaultPrevented;})()`);
-  await sleep(700);
+  // « tout de suite » : avant l'enregistrement automatique (Autosave.DELAY, 1 s de calme) ; fichier surveillé jusqu'à
+  // 950 ms au lieu d'une pause fixe de 700 ms (trop juste sur un runner chargé)
+  await waitFile(pageFile, t => t.includes('Deuxième phrase.'), 950);
   ok('page : Ctrl+S enregistre tout de suite (sans la fenêtre du navigateur)', prevented && fs.readFileSync(pageFile, 'utf8').includes('Deuxième phrase.'));
   ok('page : titres et nombre de mots', await P.ev(`/[0-9]+ mots/.test(document.querySelector('.docwords').textContent)`));
   await sleep(1100); // date de fichier distincte
