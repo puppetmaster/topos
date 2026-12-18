@@ -538,13 +538,19 @@ func (s *Server) handlePreviewImage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	root, err := os.OpenRoot(s.previewBase())
+	servePreviewPage(w, r, s.previewBase(), id, name)
+}
+
+// servePreviewPage sert la page rendue base/dir/name (PNG) ; dir et name sont déjà contrôlés par
+// expression régulière, et os.Root empêche de sortir de base. Aperçus HTML et PDF.
+func servePreviewPage(w http.ResponseWriter, r *http.Request, base, dir, name string) {
+	root, err := os.OpenRoot(base)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
 	defer func() { _ = root.Close() }() // lecture seule
-	f, err := root.Open(id + "/" + name)
+	f, err := root.Open(dir + "/" + name)
 	if err != nil {
 		http.NotFound(w, r)
 		return
