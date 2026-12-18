@@ -281,42 +281,8 @@ func (t *Topo) check(want issueScope) []Issue {
 			if s.PDFLayout != "" && !slices.Contains(SectorLayouts, s.PDFLayout) {
 				errf(where, "pdf_layout %q inconnu (%s)", s.PDFLayout, strings.Join(SectorLayouts, ", "))
 			}
-			for i, il := range s.Illustrations {
-				checkImage(where, il.Abs)
-				if il.Place != "" && !slices.Contains(IllustrationPlaces, il.Place) && !slices.Contains(illustrationLegacyPlaces, il.Place) {
-					errf(where, "illustration %d : place %q inconnu (%s)", i+1, il.Place, strings.Join(IllustrationPlaces, ", "))
-				}
-				if il.Size != "" && il.Size != "s" && il.Size != "m" && il.Size != "l" {
-					errf(where, "illustration %d : size %q inconnu (s, m ou l)", i+1, il.Size)
-				}
-				if il.Route != "" && !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == il.Route }) {
-					warnf(where, "illustration %d : route %q : aucune voie de ce numéro (placée à la suite de la liste)", i+1, il.Route)
-				}
-				if il.Side != "" && !slices.Contains(IllustrationSides, il.Side) {
-					errf(where, "illustration %d : side %q inconnu (%s)", i+1, il.Side, strings.Join(IllustrationSides, ", "))
-				}
-				if il.WidthPct != 0 && !(il.WidthPct >= IllustrationWidthMin && il.WidthPct <= IllustrationWidthMax) {
-					errf(where, "illustration %d : width %v hors de %v à %v", i+1, il.WidthPct, IllustrationWidthMin, IllustrationWidthMax)
-				}
-				if il.Legacy() {
-					w := fmt.Sprint(il.EffWidth())
-					if il.EffWidth() == IllustrationWidthColumn {
-						w = "absent (largeur d'une colonne)"
-					}
-					warnf(where, "illustration %d : clés anciennes (size, scale, offset ou place %s) : lues comme width %s et place %s ; l'éditeur les convertit à l'enregistrement",
-						i+1, strings.Join(illustrationLegacyPlaces, " | "), w, il.EffPlace())
-				}
-			}
-			seenBreak := map[string]bool{}
-			for _, n := range s.PageBreaks {
-				if seenBreak[n] {
-					warnf(where, "page_breaks : voie %q en double", n)
-				}
-				seenBreak[n] = true
-				if !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == n }) {
-					warnf(where, "page_breaks : voie %q : aucune voie de ce numéro (saut ignoré)", n)
-				}
-			}
+			checkIllustrations(c, where, s)
+			checkPageBreaks(c, where, s)
 			nums := map[string]bool{}
 			for _, r := range s.Routes {
 				rw := fmt.Sprintf("%s voie %q", where, r.Num)
@@ -450,6 +416,52 @@ func (t *Topo) check(want issueScope) []Issue {
 		}
 	}
 	return c.out
+}
+
+// checkPageBreaks : sauts de page d'un secteur (voies existantes, sans doublon).
+func checkPageBreaks(c *checker, where string, s *Sector) {
+	warnf := c.warnf
+	seenBreak := map[string]bool{}
+	for _, n := range s.PageBreaks {
+		if seenBreak[n] {
+			warnf(where, "page_breaks : voie %q en double", n)
+		}
+		seenBreak[n] = true
+		if !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == n }) {
+			warnf(where, "page_breaks : voie %q : aucune voie de ce numéro (saut ignoré)", n)
+		}
+	}
+}
+
+// checkIllustrations : illustrations d'un secteur (image, place, taille, voie de rattachement, clés anciennes).
+func checkIllustrations(c *checker, where string, s *Sector) {
+	errf, warnf, checkImage := c.errf, c.warnf, c.checkImage
+	for i, il := range s.Illustrations {
+		checkImage(where, il.Abs)
+		if il.Place != "" && !slices.Contains(IllustrationPlaces, il.Place) && !slices.Contains(illustrationLegacyPlaces, il.Place) {
+			errf(where, "illustration %d : place %q inconnu (%s)", i+1, il.Place, strings.Join(IllustrationPlaces, ", "))
+		}
+		if il.Size != "" && il.Size != "s" && il.Size != "m" && il.Size != "l" {
+			errf(where, "illustration %d : size %q inconnu (s, m ou l)", i+1, il.Size)
+		}
+		if il.Route != "" && !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == il.Route }) {
+			warnf(where, "illustration %d : route %q : aucune voie de ce numéro (placée à la suite de la liste)", i+1, il.Route)
+		}
+		if il.Side != "" && !slices.Contains(IllustrationSides, il.Side) {
+			errf(where, "illustration %d : side %q inconnu (%s)", i+1, il.Side, strings.Join(IllustrationSides, ", "))
+		}
+		if il.WidthPct != 0 && !(il.WidthPct >= IllustrationWidthMin && il.WidthPct <= IllustrationWidthMax) {
+			errf(where, "illustration %d : width %v hors de %v à %v", i+1, il.WidthPct, IllustrationWidthMin, IllustrationWidthMax)
+		}
+		if il.Legacy() {
+			w := fmt.Sprint(il.EffWidth())
+			if il.EffWidth() == IllustrationWidthColumn {
+				w = "absent (largeur d'une colonne)"
+			}
+			warnf(where, "illustration %d : clés anciennes (size, scale, offset ou place %s) : lues comme width %s et place %s ; l'éditeur les convertit à l'enregistrement",
+				i+1, strings.Join(illustrationLegacyPlaces, " | "), w, il.EffPlace())
+		}
+	}
 }
 
 // checkSiteMeta : métadonnées d'un site (site.yaml) : nom, identifiant, avertissement, positions, images, pages
