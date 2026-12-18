@@ -130,78 +130,9 @@ func (b *builder) build() (*Page, error) {
 		}
 		siteCounts := map[string]int{}
 		for _, s := range st.Sectors {
-			if !model.ValidSlug(s.Slug) {
-				return nil, fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
+			if err := b.sectorView(p, st, stv, s, siteCounts, unknown); err != nil {
+				return nil, err
 			}
-			imgPrefix := s.Slug
-			sv := &SectorView{
-				Site: stv,
-				Slug: s.Slug, Name: s.Name, Approach: s.Approach, Orientation: s.Orientation, OrientIcon: orientIcon(s.Orientation, t.Lang),
-				Description: mdBlock(s.Description), NumRoutes: len(s.Routes), URL: "secteurs/" + s.Slug + ".html",
-			}
-			sv.Banner, sv.Warn = banner(render.SectorWarnings(st, s), t.Lang, p.Labels), render.SectorHasWarning(st, s)
-			if p.Multi {
-				imgPrefix = st.Slug + "-" + s.Slug
-				sv.URL = st.Slug + "/" + s.Slug + ".html"
-			}
-			for _, h := range t.Histogram(s) {
-				if h.Count == 0 {
-					continue
-				}
-				sv.Histogram = append(sv.Histogram, HistView{Band: h.Band, Color: rc.Theme.BandColor(h.Band), Count: h.Count, Pct: 100 * float64(h.Count) / float64(len(s.Routes))})
-			}
-			photoByID := map[string]*PhotoView{}
-			usedBelays := map[string]bool{}
-			photoLabel := p.Labels["photo"]
-			for i := range s.Photos {
-				if err := b.photoView(s, &s.Photos[i], sv, imgPrefix, photoLabel, photoByID, usedBelays); err != nil {
-					return nil, err
-				}
-			}
-			var ids []string
-			for _, id := range belay.IDs() {
-				if usedBelays[id] {
-					ids = append(ids, id)
-				}
-			}
-			if len(ids) > 0 {
-				sv.BelaySprite = template.HTML(belay.Symbols(ids...)) // SVG constant de internal/belay
-			}
-			var sets []*AnnotSet
-			for _, pv := range sv.Photos {
-				sets = append(sets, pv.Annots)
-			}
-			sv.AnnotSprite = annotSprite(sets...)
-			for i, il := range s.Illustrations {
-				img, err := b.images(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
-				if err != nil {
-					return nil, err
-				}
-				img.Alt = il.Caption
-				if img.Alt == "" {
-					img.Alt = s.Name
-				}
-				dark, err := b.cutout(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
-				if err != nil {
-					return nil, err
-				}
-				sv.Illustrations = append(sv.Illustrations, &IllustrationView{Image: *img, Dark: dark, Caption: mdInline(il.Caption), Credit: il.Credit})
-			}
-			placeIllustrations(sv.Illustrations, len(s.Routes))
-			for _, r := range s.Routes {
-				rv := b.routeView(st, s, sv, r, photoByID, unknown, p.Multi)
-				sv.Routes = append(sv.Routes, rv)
-				p.Routes = append(p.Routes, rv)
-			}
-			for _, h := range t.Histogram(s) {
-				siteCounts[h.Band] += h.Count
-			}
-			if stv.Thumb == nil && sv.Thumb != nil {
-				stv.Thumb = sv.Thumb
-			}
-			sv.GradeRange = gradeRange(sv.Histogram)
-			stv.Sectors = append(stv.Sectors, sv)
-			p.Sectors = append(p.Sectors, sv)
 		}
 		for _, bk := range append(t.System.Bands(), "?") {
 			if n := siteCounts[bk]; n > 0 {
@@ -222,6 +153,87 @@ func (b *builder) build() (*Page, error) {
 		return model.Slugify(p.Routes[i].Name) < model.Slugify(p.Routes[j].Name)
 	})
 	return p, nil
+}
+
+// sectorView : un secteur pour le site, ajouté à la page (p.Sectors, p.Routes) et à son site (stv) : présentation,
+// avertissement, histogramme, photos et tracés, sprites des relais et annotations, illustrations, voies. Ses
+// cotations s'ajoutent à siteCounts.
+func (b *builder) sectorView(p *Page, st *model.Site, stv *SiteView, s *model.Sector, siteCounts map[string]int, unknown string) error {
+	rc := b.rc
+	t := rc.Topo
+	if !model.ValidSlug(s.Slug) {
+		return fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
+	}
+	imgPrefix := s.Slug
+	sv := &SectorView{
+		Site: stv,
+		Slug: s.Slug, Name: s.Name, Approach: s.Approach, Orientation: s.Orientation, OrientIcon: orientIcon(s.Orientation, t.Lang),
+		Description: mdBlock(s.Description), NumRoutes: len(s.Routes), URL: "secteurs/" + s.Slug + ".html",
+	}
+	sv.Banner, sv.Warn = banner(render.SectorWarnings(st, s), t.Lang, p.Labels), render.SectorHasWarning(st, s)
+	if p.Multi {
+		imgPrefix = st.Slug + "-" + s.Slug
+		sv.URL = st.Slug + "/" + s.Slug + ".html"
+	}
+	for _, h := range t.Histogram(s) {
+		if h.Count == 0 {
+			continue
+		}
+		sv.Histogram = append(sv.Histogram, HistView{Band: h.Band, Color: rc.Theme.BandColor(h.Band), Count: h.Count, Pct: 100 * float64(h.Count) / float64(len(s.Routes))})
+	}
+	photoByID := map[string]*PhotoView{}
+	usedBelays := map[string]bool{}
+	photoLabel := p.Labels["photo"]
+	for i := range s.Photos {
+		if err := b.photoView(s, &s.Photos[i], sv, imgPrefix, photoLabel, photoByID, usedBelays); err != nil {
+			return err
+		}
+	}
+	var ids []string
+	for _, id := range belay.IDs() {
+		if usedBelays[id] {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) > 0 {
+		sv.BelaySprite = template.HTML(belay.Symbols(ids...)) // SVG constant de internal/belay
+	}
+	var sets []*AnnotSet
+	for _, pv := range sv.Photos {
+		sets = append(sets, pv.Annots)
+	}
+	sv.AnnotSprite = annotSprite(sets...)
+	for i, il := range s.Illustrations {
+		img, err := b.images(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
+		if err != nil {
+			return err
+		}
+		img.Alt = il.Caption
+		if img.Alt == "" {
+			img.Alt = s.Name
+		}
+		dark, err := b.cutout(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
+		if err != nil {
+			return err
+		}
+		sv.Illustrations = append(sv.Illustrations, &IllustrationView{Image: *img, Dark: dark, Caption: mdInline(il.Caption), Credit: il.Credit})
+	}
+	placeIllustrations(sv.Illustrations, len(s.Routes))
+	for _, r := range s.Routes {
+		rv := b.routeView(st, s, sv, r, photoByID, unknown, p.Multi)
+		sv.Routes = append(sv.Routes, rv)
+		p.Routes = append(p.Routes, rv)
+	}
+	for _, h := range t.Histogram(s) {
+		siteCounts[h.Band] += h.Count
+	}
+	if stv.Thumb == nil && sv.Thumb != nil {
+		stv.Thumb = sv.Thumb
+	}
+	sv.GradeRange = gradeRange(sv.Histogram)
+	stv.Sectors = append(stv.Sectors, sv)
+	p.Sectors = append(p.Sectors, sv)
+	return nil
 }
 
 // photoView : une photo d'un secteur pour le site, ajoutée à sv (et à photoByID) : image et texte de
