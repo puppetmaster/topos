@@ -1038,6 +1038,14 @@
   let gap = route-gap * s
   sec.routes.map(r => measure(block(width: w, route-entry(r, s))).height + gap).sum(default: 0pt)
 }
+// Évalue les variantes dans l'ordre et s'arrête à la première qui convient.
+#let first-fit(values, make) = {
+  for value in values {
+    let result = make(value)
+    if result != none { return result }
+  }
+  none
+}
 // Répartit des hauteurs hs en au plus n colonnes de hauteur ≤ room, aussi égales que
 // possible (remplissage glouton vers une cible croissante) ; none si impossible.
 #let pack-cols(hs, n, room) = {
@@ -1305,7 +1313,10 @@
     if colh(g) > room or w0 * g < 28mm { return none }
     let iw = w0 * g
     let lw = (cw - iw - 2 * gut) / 2
-    let ll = texts-up.map(sc => list-layout(sec, sc, lw)).find(l => l.h <= room)
+    let ll = first-fit(texts-up, sc => {
+      let l = list-layout(sec, sc, lw)
+      if l.h <= room { l } else { none }
+    })
     let left = ils.at(sel.first()).at("side", default: "right") == "left"
     if ll == none { none } else { two-cols(ll, w: lw, extra: (iw, col(g)), left: left) }
   }
@@ -1375,7 +1386,10 @@
     if kw < 0.8 { return none }
     let row = stack(dir: ltr, spacing: gut, ..sel.zip(ws).map(((i, w)) => box(width: w * kw, il-block(ils.at(i), w * kw))))
     let rh = measure(row).height
-    let ll = texts-up.map(sc => list-layout(sec, sc, colw)).find(l => l.h + 5mm + rh <= room)
+    let ll = first-fit(texts-up, sc => {
+      let l = list-layout(sec, sc, colw)
+      if l.h + 5mm + rh <= room { l } else { none }
+    })
     if ll == none { return none }
     { two-cols(ll); v(5mm); align(center, row) }
   }
@@ -1387,7 +1401,7 @@
       let sel = flow.slice(0, n)
       for f in shrink {
         // l'habillage passe avant « à côté » même avec une image réduite (à côté, elle rapetisse aussi)
-        let wrap-any(sel, f, room) = if f == shrink.first() { shrink.map(g => wrap(sel, g, room)).find(b => b != none) }
+        let wrap-any(sel, f, room) = if f == shrink.first() { first-fit(shrink, g => wrap(sel, g, room)) }
         for lay in (in-cols, wrap-any, beside, below) {
           if found == none {
             let b = lay(sel, f, room)
@@ -1398,7 +1412,10 @@
     }
     if found == none {
       // liste seule : texte agrandi tant qu'il reste de la place (jusqu'à +30 %)
-      let ll = (1.3, 1.2, 1.1, 1.0, 0.95, 0.9, 0.85).map(s => list-layout(sec, s, colw)).find(l => l.h <= room)
+      let ll = first-fit((1.3, 1.2, 1.1, 1.0, 0.95, 0.9, 0.85), s => {
+        let l = list-layout(sec, s, colw)
+        if l.h <= room { l } else { none }
+      })
       found = (body: if ll == none { none } else { two-cols(ll) }, used: ())
     }
     if found.body == none { return (body: none, used: ()) }
