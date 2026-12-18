@@ -78,7 +78,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		written: written,
 		Scope:   kind,
 		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
-		LicenseURL: licenseURL(t.License), MadeWith: render.MadeWith(), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
+		LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF,
 		CoverTitle: false, CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
@@ -399,8 +399,6 @@ func meta(r *model.Route) string {
 	}
 	return strings.Join(parts, " · ")
 }
-
-func licenseURL(l string) string { return model.LicenseURL(l) }
 
 var monthsFR = []string{"Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"}
 var monthsEN = []string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}

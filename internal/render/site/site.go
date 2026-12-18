@@ -439,8 +439,6 @@ func (b *builder) thumb(src, name string, img *Image) (*Image, error) {
 	return &th, nil
 }
 
-func licenseURL(l string) string { return model.LicenseURL(l) }
-
 // copyAssets publie les ressources du thème (web/assets, fonts) dont
 // l'extension est autorisée, plus theme.css (variables du thème).
 func (b *builder) copyAssets(css string, multi bool) error {
