@@ -222,39 +222,7 @@ func (t *Topo) check(want issueScope) []Issue {
 			ids := map[string]bool{}
 			aspects := map[string]float64{} // 0 : dimensions de la photo inconnues
 			for _, p := range s.Photos {
-				if p.Width > 0 && p.Height > 0 {
-					aspects[p.ID] = p.Aspect()
-				}
-				if p.ID == "" {
-					errf(where, "photo %s sans id", p.File)
-				} else if !ValidID(p.ID) {
-					errf(where, "photo id %q invalide (attendu : a-z, 0-9, « _ » et « - », 64 caractères au plus, commençant par une lettre ou un chiffre)", p.ID)
-				}
-				if ids[p.ID] {
-					errf(where, "photo id %q en double", p.ID)
-				}
-				ids[p.ID] = true
-				checkImage(where, p.Abs)
-				if p.PDFSide != "" && !slices.Contains(PhotoSides, p.PDFSide) {
-					errf(where, "photo %q : pdf_side %q inconnu (left|right)", p.ID, p.PDFSide)
-				}
-				if !ValidOverlay(p.Overlay) {
-					errf(where, "photo %q : overlay %q inconnu (full|badges|none)", p.ID, p.Overlay)
-				}
-				if err := ValidateAnnotations(p.Annotations); err != nil {
-					errf(where, "photo %q : %v", p.ID, err)
-				}
-				if ts := p.TextScale; ts != nil {
-					for _, f := range []struct {
-						k string
-						v float64
-					}{{"grade", ts.Grade}, {"name", ts.Name}, {"badge", ts.Badge}} {
-						if !ValidTextScale(f.v) {
-							errf(where, "photo %q : text_scale.%s %v hors de [%v, %v]", p.ID, f.k, f.v, MinTextScale, MaxTextScale)
-						}
-					}
-				}
-				checkPhotoRefs(c, where, &p)
+				checkPhoto(c, where, &p, ids, aspects)
 			}
 			if s.PDFPhotos != "" && !slices.Contains(SectorPhotoLayouts, s.PDFPhotos) {
 				errf(where, "pdf_photos %q inconnu (%s)", s.PDFPhotos, strings.Join(SectorPhotoLayouts, ", "))
@@ -397,6 +365,45 @@ func (t *Topo) check(want issueScope) []Issue {
 		}
 	}
 	return c.out
+}
+
+// checkPhoto : une photo d'un secteur (id unique, image, réglages, annotations, références). ids : ids déjà vus ;
+// aspects : proportions des photos aux dimensions connues, pour les voies.
+func checkPhoto(c *checker, where string, p *Photo, ids map[string]bool, aspects map[string]float64) {
+	errf, checkImage := c.errf, c.checkImage
+	if p.Width > 0 && p.Height > 0 {
+		aspects[p.ID] = p.Aspect()
+	}
+	if p.ID == "" {
+		errf(where, "photo %s sans id", p.File)
+	} else if !ValidID(p.ID) {
+		errf(where, "photo id %q invalide (attendu : a-z, 0-9, « _ » et « - », 64 caractères au plus, commençant par une lettre ou un chiffre)", p.ID)
+	}
+	if ids[p.ID] {
+		errf(where, "photo id %q en double", p.ID)
+	}
+	ids[p.ID] = true
+	checkImage(where, p.Abs)
+	if p.PDFSide != "" && !slices.Contains(PhotoSides, p.PDFSide) {
+		errf(where, "photo %q : pdf_side %q inconnu (left|right)", p.ID, p.PDFSide)
+	}
+	if !ValidOverlay(p.Overlay) {
+		errf(where, "photo %q : overlay %q inconnu (full|badges|none)", p.ID, p.Overlay)
+	}
+	if err := ValidateAnnotations(p.Annotations); err != nil {
+		errf(where, "photo %q : %v", p.ID, err)
+	}
+	if ts := p.TextScale; ts != nil {
+		for _, f := range []struct {
+			k string
+			v float64
+		}{{"grade", ts.Grade}, {"name", ts.Name}, {"badge", ts.Badge}} {
+			if !ValidTextScale(f.v) {
+				errf(where, "photo %q : text_scale.%s %v hors de [%v, %v]", p.ID, f.k, f.v, MinTextScale, MaxTextScale)
+			}
+		}
+	}
+	checkPhotoRefs(c, where, p)
 }
 
 // checkPhotoRefs : images de référence d'une photo (fichier lisible, opacité, transformation).
