@@ -415,21 +415,21 @@ const maxImageList = 500
 // bibliothèque pour un site).
 func (s *scope) imageDirs(siteSlug string) (base string, dirs []string) {
 	if siteSlug == "" {
-		return s.dir, []string{"images"}
+		return s.dir, []string{model.ImagesDir}
 	}
 	t, _, err := s.loadTopo()
 	if err != nil {
-		return s.dir, []string{"images"}
+		return s.dir, []string{model.ImagesDir}
 	}
 	st := t.Site(siteSlug)
 	if st == nil || st.Implicit {
-		return s.dir, []string{"images"}
+		return s.dir, []string{model.ImagesDir}
 	}
-	rel := path.Join(s.mustRelRoot(st.Dir), "images")
+	rel := path.Join(s.mustRelRoot(st.Dir), model.ImagesDir)
 	if s.lib {
 		return s.root, []string{rel}
 	}
-	return s.dir, []string{rel, "images"}
+	return s.dir, []string{rel, model.ImagesDir}
 }
 
 // handleImages : GET /api/images[?site=<slug>] — images du dossier images/ du site
@@ -440,7 +440,7 @@ func (s *scope) handleImages(w http.ResponseWriter, r *http.Request) {
 	out := []imageEntry{}
 	site := r.URL.Query().Get("site")
 	base, dirs := s.imageDirs(site)
-	if site != "" && s.lib && (len(dirs) != 1 || dirs[0] == "images") {
+	if site != "" && s.lib && (len(dirs) != 1 || dirs[0] == model.ImagesDir) {
 		apiError(w, 404, "site introuvable")
 		return
 	}
@@ -524,10 +524,10 @@ func (s *scope) handleTopoUpload(w http.ResponseWriter, r *http.Request) {
 	if stem == "" {
 		stem = kind
 	}
-	base, imgDir := s.dir, "images"
+	base, imgDir := s.dir, model.ImagesDir
 	if site := r.FormValue("site"); site != "" {
 		b, dirs := s.imageDirs(site)
-		if (s.lib && (len(dirs) != 1 || dirs[0] == "images")) || len(dirs) < 1 || (!s.lib && len(dirs) < 2) {
+		if (s.lib && (len(dirs) != 1 || dirs[0] == model.ImagesDir)) || len(dirs) < 1 || (!s.lib && len(dirs) < 2) {
 			apiError(w, 400, "site inconnu, ou topo au format hérité (images/ à la racine)")
 			return
 		}

@@ -138,7 +138,7 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 			secFiles = append(secFiles, r)
 		}
 	}
-	for _, f := range globYAML(dir, "sectors") {
+	for _, f := range globYAML(dir, SectorsDir) {
 		if r := filepath.ToSlash(f); !secSet[r] {
 			secSet[r] = true
 			secFiles = append(secFiles, r)
@@ -422,9 +422,9 @@ func (p *MigratePlan) Apply() (err error) {
 	}
 	undo = append(undo, func() { _ = safefs.WriteFile(root, "topo.yaml", p.topoOld, 0o644) })
 	// sectors/ vide (hors .bak) : retiré, il ne sert plus à rien
-	if ents, e := fs.ReadDir(root.FS(), "sectors"); e == nil && len(ents) == 0 {
-		if e := root.Remove("sectors"); e == nil {
-			undo = append(undo, func() { _ = root.Mkdir("sectors", 0o755) })
+	if ents, e := fs.ReadDir(root.FS(), SectorsDir); e == nil && len(ents) == 0 {
+		if e := root.Remove(SectorsDir); e == nil {
+			undo = append(undo, func() { _ = root.Mkdir(SectorsDir, 0o755) })
 		}
 	}
 	// le résultat doit se charger, valider, et contenir les mêmes voies

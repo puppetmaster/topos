@@ -109,7 +109,7 @@ func CreateSectorIn(siteDir, name string, example bool) (string, error) {
 		return "", err
 	}
 	slug := Slugify(name)
-	existing, _ := filepath.Glob(filepath.Join(siteDir, "sectors", "*.y*ml"))
+	existing, _ := filepath.Glob(filepath.Join(siteDir, SectorsDir, "*.y*ml"))
 	maxNum := 0
 	for _, f := range existing {
 		b := filepath.Base(f)
@@ -122,7 +122,7 @@ func CreateSectorIn(siteDir, name string, example bool) (string, error) {
 			}
 		}
 	}
-	rel := path.Join("sectors", fmt.Sprintf("%02d-%s.yaml", maxNum+1, slug))
+	rel := path.Join(SectorsDir, fmt.Sprintf("%02d-%s.yaml", maxNum+1, slug))
 	root, err := safefs.OpenDir(siteDir)
 	if err != nil {
 		return "", err
@@ -271,7 +271,7 @@ func saveOrder(metaPath, baseDir, key string, files []string, modTimeNano int64,
 			continue
 		}
 		v := r
-		if key == "sectors" && bare && path.Dir(r) == "sectors" {
+		if key == "sectors" && bare && path.Dir(r) == SectorsDir {
 			v = path.Base(r)
 		}
 		content = append(content, scalarNode(v, "!!str"))

@@ -442,7 +442,7 @@ func (t *Topo) loadLibrarySites(dir string, d *Draft) error {
 		return fmt.Errorf("un topo de bibliothèque n'a pas de dossier %s/ : ses sites sont ceux de la bibliothèque (%s) et se listent dans « sites: » de topo.yaml",
 			SitesDir, filepath.Join(t.LibDir, SitesDir))
 	}
-	if len(globYAML(dir, "sectors")) > 0 || len(t.LegacyOrder) > 0 {
+	if len(globYAML(dir, SectorsDir)) > 0 || len(t.LegacyOrder) > 0 {
 		return errors.New("un topo de bibliothèque n'a pas de secteurs à lui (sectors/, « sectors: ») : les secteurs sont dans les sites de la bibliothèque")
 	}
 	if ks := legacyGeoKeys(t); len(ks) > 0 {

@@ -374,7 +374,7 @@ func checkNoLinks(dir string) error {
 // à part dans la bibliothèque), sectors/ (reste d'un format hérité), build, corbeille,
 // sauvegardes.
 func skipConvertTop(rel string, d fs.DirEntry) bool {
-	if rel == SitesDir || rel == "sectors" || rel == ".git" {
+	if rel == SitesDir || rel == SectorsDir || rel == ".git" {
 		return true
 	}
 	return skipTopoCopy(rel, d)
@@ -400,7 +400,7 @@ func siteRefNodes(root *yaml.Node, isSite bool) []*yaml.Node {
 // lit que ses propres fichiers.
 func planSiteRefs(topoDir string, st *Site, cs *ConvertSite) error {
 	files := map[string]bool{SiteFile: true}
-	for _, f := range globYAML(st.Dir, "sectors") {
+	for _, f := range globYAML(st.Dir, SectorsDir) {
 		files[filepath.ToSlash(f)] = true
 	}
 	for _, s := range st.Sectors {
@@ -414,7 +414,7 @@ func planSiteRefs(topoDir string, st *Site, cs *ConvertSite) error {
 	}
 	sort.Strings(names)
 	taken := map[string]bool{}
-	if ents, err := os.ReadDir(filepath.Join(st.Dir, "images")); err == nil {
+	if ents, err := os.ReadDir(filepath.Join(st.Dir, ImagesDir)); err == nil {
 		for _, e := range ents {
 			taken[e.Name()] = true
 		}

@@ -124,10 +124,10 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	data, cfg, ext, stem := up.data, up.cfg, up.ext, up.stem
 	// les images d'un site vont dans son dossier images/ (celui du topo pour un topo hérité)
 	imgBase := s.siteBase(st) // dossier du topo (autonome) ou du site (bibliothèque) : rien n'est écrit ailleurs
-	imgDir := "images"
+	imgDir := model.ImagesDir
 	if !st.Implicit {
 		if rel, err := filepath.Rel(imgBase, st.Dir); err == nil {
-			imgDir = path.Join(filepath.ToSlash(rel), "images")
+			imgDir = path.Join(filepath.ToSlash(rel), model.ImagesDir)
 		}
 	}
 	subdir, defStem := imgDir, "photo"

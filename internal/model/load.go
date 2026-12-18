@@ -160,6 +160,13 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 // SitesDir est le dossier (sous celui du topo) qui contient les sites.
 const SitesDir = "sites"
 
+// SectorsDir : dossier des fichiers secteurs, dans celui d'un site (ou d'un topo hérité).
+// ImagesDir : dossier des photos, dans celui d'un topo ou d'un site.
+const (
+	SectorsDir = "sectors"
+	ImagesDir  = "images"
+)
+
 // SiteFile est le fichier de métadonnées d'un site.
 const SiteFile = "site.yaml"
 
@@ -201,7 +208,7 @@ func (t *Topo) loadSites(dir, topoPath string, d *Draft) error {
 	found, hasDir := discoverSites(dir)
 	legacyFiles := t.LegacyOrder
 	if len(legacyFiles) == 0 {
-		legacyFiles = globYAML(dir, "sectors")
+		legacyFiles = globYAML(dir, SectorsDir)
 	}
 	multi := len(t.SiteOrder) > 0 || len(found) > 0 || (hasDir && len(legacyFiles) == 0)
 	if !multi {
@@ -319,7 +326,7 @@ func (t *Topo) readSite(root, sp, slug, rel string, d *Draft, scope string) (*Si
 	}
 	files := st.Order
 	if len(files) == 0 {
-		files = globYAML(st.Dir, "sectors")
+		files = globYAML(st.Dir, SectorsDir)
 	}
 	if err := st.loadSectors(root, d, files, t.System, where, scope); err != nil {
 		return nil, err
