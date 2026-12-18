@@ -1065,6 +1065,18 @@
     cuts-at(high)
   }
 }
+// Choisit le nombre minimal de pages (deux colonnes par page), puis équilibre les colonnes.
+#let pack-pages(hs, min-pages, max-pages, room) = {
+  let cols = 1
+  let acc = 0pt
+  for h in hs {
+    if h > room { return none }
+    if acc + h > room and acc > 0pt { cols += 1; acc = 0pt }
+    acc += h
+  }
+  let pages = calc.max(min-pages, calc.ceil(cols / 2))
+  if pages > max-pages { none } else { pack-cols(hs, pages * 2, room) }
+}
 // extra : (largeur, contenu) d'une troisième colonne (illustrations à côté de la liste), centrée en hauteur
 // (à gauche de la liste avec left)
 #let two-cols(ll, w: colw, extra: none, left: false) = {
@@ -1455,7 +1467,7 @@
   // suite de la liste sur des pages à deux colonnes (titre « (suite) »)
   let more-pages(items, hs, gap) = if items.len() > 0 {
     let room = ch - head-h - wb-h - 4mm
-    let cuts = range(1, 12).map(n => pack-cols(hs, n * 2, room)).find(c => c != none)
+    let cuts = pack-pages(hs, 1, 11, room)
     let cols = if cuts == none { (items,) } else { range(cuts.len() - 1).map(c => items.slice(cuts.at(c), cuts.at(c + 1))) }
     for pair in cols.chunks(2) {
       pagebreak(); warn-top(wi, cw); sec-title(if cont { sec-name } else { sec.name + " " + L.at("continued", default: "(suite)") }); v(3mm)
@@ -1557,7 +1569,7 @@
       // trop longue même resserrée : colonnes équilibrées sur le nombre de pages minimal
       let l = list-layout(sec, 1.0, colw)
       let hs = l.items.map(it => measure(block(width: colw, it)).height + l.gap)
-      let cuts = range(2, 9).map(n => pack-cols(hs, n * 2, room)).find(c => c != none)
+      let cuts = pack-pages(hs, 2, 8, room)
       if cuts == none { columns(2, gutter: gut, stack(spacing: l.gap, ..l.items)) } else {
         let cols = range(cuts.len() - 1).map(c => stack(spacing: l.gap, ..l.items.slice(cuts.at(c), cuts.at(c + 1))))
         for (p, pair) in cols.chunks(2).enumerate() {
