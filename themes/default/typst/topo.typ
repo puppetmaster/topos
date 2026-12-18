@@ -1031,7 +1031,7 @@
   // repère de chaque voie (kind route, id = numéro) à l'origine de son entrée : sans taille, il ne change pas la mise en page
   let items = sec.routes.zip(plain, hs).map(((r, it, hh)) => { el-mark(sec, "route", r.num, w, hh - gap); it })
   let (cut, h) = best-split(hs)
-  (items: items, cut: cut, h: h, gap: gap)
+  (items: items, heights: hs, cut: cut, h: h, gap: gap)
 }
 // Liste en une colonne de largeur w (hauteur totale, sans coupure).
 #let one-col-h(sec, s, w) = {
@@ -1250,7 +1250,7 @@
         let isil = () // l'entrée est une illustration
         for (j, it) in ll.items.enumerate() {
           items.push(it)
-          hs.push(measure(block(width: colw, it)).height + ll.gap)
+          hs.push(ll.heights.at(j))
           isil.push(false)
           for i in sel.filter(i => anchor(ils.at(i)) == sec.routes.at(j).num) {
             let il = ils.at(i)
