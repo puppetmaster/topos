@@ -183,38 +183,8 @@ func BuildData(rc *render.Context) (*Data, error) {
 		}
 		var ds0 *Site
 		if multi {
-			if !model.ValidSlug(st.Slug) {
-				return nil, fmt.Errorf("identifiant de site invalide %q", st.Slug)
-			}
-			ds0 = &Site{
-				Name: st.Name, Slug: st.Slug, Description: mdtypst.Blocks(st.Description), Approach: mdtypst.Inline(st.Approach),
-				NumRoutes: st.NumRoutes(), Sectors: []string{},
-			}
-			ds0.Warnings = warnItems(render.SiteWarnings(st), t.Lang)
-			ds0.Warn = render.SiteHasWarning(st)
-			if loc := st.Location; loc != nil {
-				ds0.Position = fmt.Sprintf("%.5f, %.5f", loc.Lat, loc.Lon)
-				ds0.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", loc.Lat, loc.Lon, loc.Lat, loc.Lon)
-			}
-			if ds0.Access, err = buildAccess(st, t.Lang); err != nil {
+			if ds0, err = d.siteData(st, kind, front, prep); err != nil {
 				return nil, err
-			}
-			if st.Panorama != nil && front {
-				f, w, h, err := prep(st.Panorama.Abs, st.Slug+"-panorama")
-				if err != nil {
-					return nil, err
-				}
-				ds0.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(st.Panorama.Caption)}
-				ds0.Panorama.Annots, ds0.Panorama.AnnotLegend = annots(st.Panorama.Annotations, float64(w)/float64(h), t.Lang)
-				d.annotFonts = append(d.annotFonts, render.AnnotFonts(st.Panorama.Annotations)...)
-			}
-			if kind == "" { // document complet seulement (pas les aperçus partiels)
-				if ds0.Pages, err = sitePages(st, prep); err != nil {
-					return nil, err
-				}
-				if ds0.Cover, err = coverData(st.CoverAbs, st.CoverDesign, st.Slug+"-cover", prep); err != nil {
-					return nil, err
-				}
 			}
 			d.Sites = append(d.Sites, *ds0)
 		}
@@ -299,6 +269,47 @@ func BuildData(rc *render.Context) (*Data, error) {
 		return nil, errors.New("page vide ou introuvable : rien à montrer")
 	}
 	return d, nil
+}
+
+// siteData : un site d'un topo à plusieurs sites dans la forme de data.json : présentation, avertissements,
+// position, accès ; panorama si la présentation est rendue (front) ; pages libres et couverture dans le document
+// complet seulement (kind vide). Les polices de ses annotations s'ajoutent à d.annotFonts.
+func (d *Data) siteData(st *model.Site, kind string, front bool, prep func(src, name string) (string, int, int, error)) (*Site, error) {
+	var err error
+	if !model.ValidSlug(st.Slug) {
+		return nil, fmt.Errorf("identifiant de site invalide %q", st.Slug)
+	}
+	ds0 := &Site{
+		Name: st.Name, Slug: st.Slug, Description: mdtypst.Blocks(st.Description), Approach: mdtypst.Inline(st.Approach),
+		NumRoutes: st.NumRoutes(), Sectors: []string{},
+	}
+	ds0.Warnings = warnItems(render.SiteWarnings(st), d.Lang)
+	ds0.Warn = render.SiteHasWarning(st)
+	if loc := st.Location; loc != nil {
+		ds0.Position = fmt.Sprintf("%.5f, %.5f", loc.Lat, loc.Lon)
+		ds0.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", loc.Lat, loc.Lon, loc.Lat, loc.Lon)
+	}
+	if ds0.Access, err = buildAccess(st, d.Lang); err != nil {
+		return nil, err
+	}
+	if st.Panorama != nil && front {
+		f, w, h, err := prep(st.Panorama.Abs, st.Slug+"-panorama")
+		if err != nil {
+			return nil, err
+		}
+		ds0.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(st.Panorama.Caption)}
+		ds0.Panorama.Annots, ds0.Panorama.AnnotLegend = annots(st.Panorama.Annotations, float64(w)/float64(h), d.Lang)
+		d.annotFonts = append(d.annotFonts, render.AnnotFonts(st.Panorama.Annotations)...)
+	}
+	if kind == "" { // document complet seulement (pas les aperçus partiels)
+		if ds0.Pages, err = sitePages(st, prep); err != nil {
+			return nil, err
+		}
+		if ds0.Cover, err = coverData(st.CoverAbs, st.CoverDesign, st.Slug+"-cover", prep); err != nil {
+			return nil, err
+		}
+	}
+	return ds0, nil
 }
 
 // pdfPhoto : une photo de secteur dans la forme de data.json : image préparée (f, w × h), annotations et leur
