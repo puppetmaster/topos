@@ -1042,9 +1042,7 @@
 // possible (remplissage glouton vers une cible croissante) ; none si impossible.
 #let pack-cols(hs, n, room) = {
   let total = hs.sum(default: 0pt)
-  let res = none
-  for f in range(0, 40) {
-    let t = calc.min(room, total / n * (1 + f * 0.025))
+  let cuts-at(t) = {
     let cuts = (0,)
     let acc = 0pt
     for (i, h) in hs.enumerate() {
@@ -1052,13 +1050,20 @@
       acc += h
     }
     cuts.push(hs.len())
-    if cuts.len() - 1 <= n {
-      let ok = range(cuts.len() - 1).all(c => hs.slice(cuts.at(c), cuts.at(c + 1)).sum(default: 0pt) <= room)
-      if ok { res = cuts; break }
-    }
-    if t >= room { break }
+    cuts
   }
-  res
+  let min-h = calc.max(total / n, ..hs, 0pt)
+  let max-h = calc.max(..hs, 0pt)
+  if n < 1 or max-h > room or cuts-at(room).len() - 1 > n { none } else {
+    let low = min-h
+    let high = room
+    for _ in range(0, 32) {
+      if high - low <= 0.1pt { break }
+      let mid = (low + high) / 2
+      if cuts-at(mid).len() - 1 <= n { high = mid } else { low = mid }
+    }
+    cuts-at(high)
+  }
 }
 // extra : (largeur, contenu) d'une troisième colonne (illustrations à côté de la liste), centrée en hauteur
 // (à gauche de la liste avec left)
