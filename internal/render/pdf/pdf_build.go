@@ -189,65 +189,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 			d.Sites = append(d.Sites, *ds0)
 		}
 		for _, s := range st.Sectors {
-			if !model.ValidSlug(s.Slug) {
-				return nil, fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
+			if err := d.sectorData(rc, st, s, kind, chosen, prep, unknownOpener); err != nil {
+				return nil, err
 			}
-			layout := s.PDFLayout
-			if layout == "" {
-				layout = "auto"
-			}
-			ds := Sector{
-				Name: s.Name, Slug: s.Slug, Layout: layout, PhotoLayout: cmp.Or(s.PDFPhotos, "auto"), PageBreaks: append([]string{}, s.PageBreaks...), Description: mdtypst.Blocks(s.Description),
-				Approach: mdtypst.Inline(s.Approach), Orientation: s.Orientation, NumRoutes: len(s.Routes),
-				Histogram: []HistBar{}, Photos: []Photo{}, Illustrations: []Illustration{}, Routes: []Route{},
-			}
-			ds.Warnings = warnItems(render.SectorWarnings(st, s), t.Lang)
-			ds.Warn = render.SectorHasWarning(st, s)
-			imgPrefix := s.Slug // nom des images : unique dans le document
-			if multi {
-				ds.Site, ds.Key = st.Slug, st.Slug+"-"+s.Slug
-				imgPrefix = ds.Key
-			}
-			for _, h := range t.Histogram(s) {
-				ds.Histogram = append(ds.Histogram, HistBar{h.Band, rc.Theme.BandColor(h.Band), h.Count})
-			}
-			if kind == ScopeFront {
-				d.Sectors = append(d.Sectors, ds) // la table des secteurs seule : ni photos ni voies
-				continue
-			}
-			if chosen != nil && s != chosen {
-				continue
-			}
-			for i := range s.Photos {
-				p := &s.Photos[i]
-				if !model.ValidID(p.ID) {
-					return nil, fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, p.ID)
-				}
-				f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", imgPrefix, p.ID))
-				if err != nil {
-					return nil, err
-				}
-				dp := pdfPhoto(rc, s, p, f, w, h)
-				d.annotFonts = append(d.annotFonts, render.AnnotFonts(p.Annotations)...)
-				ds.Photos = append(ds.Photos, dp)
-			}
-			for i, il := range s.Illustrations {
-				place := il.EffPlace()
-				if place == "none" {
-					continue // absente du PDF
-				}
-				f, w, h, err := prep(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
-				if err != nil {
-					return nil, err
-				}
-				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, il.Route, il.EffWidth() / 100, il.EffSide()})
-			}
-			for _, r := range s.Routes {
-				dr := pdfRoute(rc, st, s, r, unknownOpener)
-				ds.Routes = append(ds.Routes, dr)
-				d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, dr.Color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, dr.Warn})
-			}
-			d.Sectors = append(d.Sectors, ds)
 		}
 	}
 	// l'index est alphabétique ; avec plusieurs sites, site par site
@@ -269,6 +213,74 @@ func BuildData(rc *render.Context) (*Data, error) {
 		return nil, errors.New("page vide ou introuvable : rien à montrer")
 	}
 	return d, nil
+}
+
+// sectorData : un secteur dans la forme de data.json, ajouté à d.Sectors (et ses voies à d.Index) : présentation,
+// avertissements, histogramme ; photos, illustrations et voies sauf pour la table des secteurs seule (front) ou un
+// autre secteur que celui choisi (chosen). Les polices de ses annotations s'ajoutent à d.annotFonts.
+func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, kind string, chosen *model.Sector, prep func(src, name string) (string, int, int, error), unknownOpener string) error {
+	t := rc.Topo
+	multi := t.MultiSite()
+	if !model.ValidSlug(s.Slug) {
+		return fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
+	}
+	layout := s.PDFLayout
+	if layout == "" {
+		layout = "auto"
+	}
+	ds := Sector{
+		Name: s.Name, Slug: s.Slug, Layout: layout, PhotoLayout: cmp.Or(s.PDFPhotos, "auto"), PageBreaks: append([]string{}, s.PageBreaks...), Description: mdtypst.Blocks(s.Description),
+		Approach: mdtypst.Inline(s.Approach), Orientation: s.Orientation, NumRoutes: len(s.Routes),
+		Histogram: []HistBar{}, Photos: []Photo{}, Illustrations: []Illustration{}, Routes: []Route{},
+	}
+	ds.Warnings = warnItems(render.SectorWarnings(st, s), t.Lang)
+	ds.Warn = render.SectorHasWarning(st, s)
+	imgPrefix := s.Slug // nom des images : unique dans le document
+	if multi {
+		ds.Site, ds.Key = st.Slug, st.Slug+"-"+s.Slug
+		imgPrefix = ds.Key
+	}
+	for _, h := range t.Histogram(s) {
+		ds.Histogram = append(ds.Histogram, HistBar{h.Band, rc.Theme.BandColor(h.Band), h.Count})
+	}
+	if kind == ScopeFront {
+		d.Sectors = append(d.Sectors, ds) // la table des secteurs seule : ni photos ni voies
+		return nil
+	}
+	if chosen != nil && s != chosen {
+		return nil
+	}
+	for i := range s.Photos {
+		p := &s.Photos[i]
+		if !model.ValidID(p.ID) {
+			return fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, p.ID)
+		}
+		f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", imgPrefix, p.ID))
+		if err != nil {
+			return err
+		}
+		dp := pdfPhoto(rc, s, p, f, w, h)
+		d.annotFonts = append(d.annotFonts, render.AnnotFonts(p.Annotations)...)
+		ds.Photos = append(ds.Photos, dp)
+	}
+	for i, il := range s.Illustrations {
+		place := il.EffPlace()
+		if place == "none" {
+			continue // absente du PDF
+		}
+		f, w, h, err := prep(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
+		if err != nil {
+			return err
+		}
+		ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, il.Route, il.EffWidth() / 100, il.EffSide()})
+	}
+	for _, r := range s.Routes {
+		dr := pdfRoute(rc, st, s, r, unknownOpener)
+		ds.Routes = append(ds.Routes, dr)
+		d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, dr.Color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, dr.Warn})
+	}
+	d.Sectors = append(d.Sectors, ds)
+	return nil
 }
 
 // siteData : un site d'un topo à plusieurs sites dans la forme de data.json : présentation, avertissements,
