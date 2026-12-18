@@ -92,22 +92,45 @@ func (i Issue) String() string {
 func (t *Topo) Check() []Issue { return t.check(scopeAll) }
 
 // check est Check limité aux problèmes de la catégorie want (voir issueScope).
+// checker : les problèmes relevés par check, rangés par portée. sc : portée des messages en cours (métadonnées,
+// données, cotations) ; seuls ceux de want sont gardés.
+type checker struct {
+	want, sc issueScope
+	out      []Issue
+}
+
+func (c *checker) emit(is Issue) {
+	is.scope = c.sc
+	if c.sc&c.want != 0 {
+		c.out = append(c.out, is)
+	}
+}
+
+func (c *checker) errfC(code, where, f string, a ...any) {
+	c.emit(Issue{Code: code, Where: where, Msg: fmt.Sprintf(f, a...)})
+}
+
+func (c *checker) errf(where, f string, a ...any) { c.errfC("", where, f, a...) }
+
+func (c *checker) warnf(where, f string, a ...any) {
+	c.emit(Issue{Warning: true, Where: where, Msg: fmt.Sprintf(f, a...)})
+}
+
+// checkImage vérifie la présence puis le format et les plafonds (le rendu décode l'image : un fichier renommé
+// .jpg doit être refusé ici, pas au build).
+func (c *checker) checkImage(where, abs string) {
+	if _, err := os.Stat(abs); err != nil {
+		c.errf(where, "image introuvable : %s", abs)
+		return
+	}
+	if _, _, err := imgproc.ProbeFile(abs); err != nil {
+		c.errf(where, "image illisible : %s : %v", abs, err)
+	}
+}
+
 func (t *Topo) check(want issueScope) []Issue {
-	var out []Issue
-	sc := scopeMeta
-	emit := func(is Issue) {
-		is.scope = sc
-		if sc&want != 0 {
-			out = append(out, is)
-		}
-	}
-	errfC := func(code, where, f string, a ...any) {
-		emit(Issue{Code: code, Where: where, Msg: fmt.Sprintf(f, a...)})
-	}
-	errf := func(where, f string, a ...any) { errfC("", where, f, a...) }
-	warnf := func(where, f string, a ...any) {
-		emit(Issue{Warning: true, Where: where, Msg: fmt.Sprintf(f, a...)})
-	}
+	c := &checker{want: want, sc: scopeMeta}
+	errfC, errf, warnf, checkImage := c.errfC, c.errf, c.warnf, c.checkImage
 
 	if t.Title == "" {
 		errf("topo.yaml", "title est obligatoire")
@@ -134,17 +157,6 @@ func (t *Topo) check(want issueScope) []Issue {
 			if err := CheckLocation(g.loc.Lat, g.loc.Lon); err != nil {
 				errf("topo.yaml", "%s : %v", g.key, err)
 			}
-		}
-	}
-	// checkImage vérifie la présence puis le format et les plafonds (le rendu
-	// décode l'image : un fichier renommé .jpg doit être refusé ici, pas au build).
-	checkImage := func(where, abs string) {
-		if _, err := os.Stat(abs); err != nil {
-			errf(where, "image introuvable : %s", abs)
-			return
-		}
-		if _, _, err := imgproc.ProbeFile(abs); err != nil {
-			errf(where, "image illisible : %s : %v", abs, err)
 		}
 	}
 	if t.Cover != "" { // sans image : couverture générée, rien à signaler
@@ -186,7 +198,7 @@ func (t *Topo) check(want issueScope) []Issue {
 	if len(t.Sites) == 0 {
 		errf("topo.yaml", "aucun site (créez sites/<nom>/site.yaml)")
 	}
-	sc = scopeData
+	c.sc = scopeData
 	for _, st := range t.Sites {
 		if st.Implicit {
 			// métadonnées déjà contrôlées sous topo.yaml (location, panorama)
@@ -387,7 +399,7 @@ func (t *Topo) check(want issueScope) []Issue {
 					errf(rw, "name est obligatoire")
 				}
 				if t.System != nil {
-					sc = scopeGrade
+					c.sc = scopeGrade
 					if _, ok := t.System.Parse(r.Grade); !ok {
 						if t.InLibrary() { // le site est partagé : dire quel topo ne sait pas le lire
 							errf(rw, "cotation illisible %q (système %s du topo %q)", r.Grade, t.System.Name(), t.Slug)
@@ -407,7 +419,7 @@ func (t *Topo) check(want issueScope) []Issue {
 							}
 						}
 					}
-					sc = scopeData
+					c.sc = scopeData
 				}
 				switch r.Status {
 				case "", "project", "closed":
@@ -502,5 +514,5 @@ func (t *Topo) check(want issueScope) []Issue {
 			}
 		}
 	}
-	return out
+	return c.out
 }
