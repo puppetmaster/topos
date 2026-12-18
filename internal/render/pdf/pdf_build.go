@@ -272,39 +272,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 					}
 				}
 				for _, lv := range lvs {
-					l := Line{Num: lv.Route.Num, Color: lv.Color, Text: lv.TextColor, Dotted: lv.Dotted,
-						Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: []Relay{},
-						Grade: lv.Grade, GradePos: [2]float64{lv.GradePos.X, lv.GradePos.Y}}
-					l.Start = [2]float64{lv.Segs[0].P0.X, lv.Segs[0].P0.Y}
-					if lv.Leader {
-						l.LeaderFrom = &[2]float64{lv.Foot.X, lv.Foot.Y}
-					}
-					for _, sg := range lv.Segs {
-						l.Segs = append(l.Segs, [6]float64{sg.C1.X, sg.C1.Y, sg.C2.X, sg.C2.Y, sg.P1.X, sg.P1.Y})
-					}
-					for _, r := range lv.Relays {
-						l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
-					}
-					l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
-					for _, pc := range lv.PitchPieces {
-						sg := lv.Segs[pc.Seg0:pc.Seg1]
-						p := Piece{Color: pc.Color, Start: [2]float64{sg[0].P0.X, sg[0].P0.Y}}
-						for _, b := range sg {
-							p.Segs = append(p.Segs, [6]float64{b.C1.X, b.C1.Y, b.C2.X, b.C2.Y, b.P1.X, b.P1.Y})
-						}
-						l.Pieces = append(l.Pieces, p)
-					}
-					for _, pl := range lv.PitchLabels {
-						l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, Grade: pl.Grade, Color: pl.Color, X: pl.Pos.X, Y: pl.Pos.Y})
-					}
-					if lv.NameText != "" && len(lv.NamePath) >= 2 {
-						l.NameText, l.NameFactor = lv.NameText, lv.NameFactor
-						l.NameSize = render.NameFontSize * lv.NameScale / lv.NameFactor
-						for _, q := range lv.NamePath {
-							l.NamePath = append(l.NamePath, [2]float64{q.X, q.Y})
-						}
-					}
-					dp.Lines = append(dp.Lines, l)
+					dp.Lines = append(dp.Lines, pdfLine(lv))
 				}
 				ds.Photos = append(ds.Photos, dp)
 			}
@@ -377,6 +345,44 @@ func BuildData(rc *render.Context) (*Data, error) {
 		return nil, errors.New("page vide ou introuvable : rien à montrer")
 	}
 	return d, nil
+}
+
+// pdfLine : un tracé calculé (render.LineView) dans la forme de data.json : segments de Bézier, relais,
+// morceaux et étiquettes des longueurs, nom le long du tracé.
+func pdfLine(lv render.LineView) Line {
+	l := Line{Num: lv.Route.Num, Color: lv.Color, Text: lv.TextColor, Dotted: lv.Dotted,
+		Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: []Relay{},
+		Grade: lv.Grade, GradePos: [2]float64{lv.GradePos.X, lv.GradePos.Y}}
+	l.Start = [2]float64{lv.Segs[0].P0.X, lv.Segs[0].P0.Y}
+	if lv.Leader {
+		l.LeaderFrom = &[2]float64{lv.Foot.X, lv.Foot.Y}
+	}
+	for _, sg := range lv.Segs {
+		l.Segs = append(l.Segs, [6]float64{sg.C1.X, sg.C1.Y, sg.C2.X, sg.C2.Y, sg.P1.X, sg.P1.Y})
+	}
+	for _, r := range lv.Relays {
+		l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
+	}
+	l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
+	for _, pc := range lv.PitchPieces {
+		sg := lv.Segs[pc.Seg0:pc.Seg1]
+		p := Piece{Color: pc.Color, Start: [2]float64{sg[0].P0.X, sg[0].P0.Y}}
+		for _, b := range sg {
+			p.Segs = append(p.Segs, [6]float64{b.C1.X, b.C1.Y, b.C2.X, b.C2.Y, b.P1.X, b.P1.Y})
+		}
+		l.Pieces = append(l.Pieces, p)
+	}
+	for _, pl := range lv.PitchLabels {
+		l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, Grade: pl.Grade, Color: pl.Color, X: pl.Pos.X, Y: pl.Pos.Y})
+	}
+	if lv.NameText != "" && len(lv.NamePath) >= 2 {
+		l.NameText, l.NameFactor = lv.NameText, lv.NameFactor
+		l.NameSize = render.NameFontSize * lv.NameScale / lv.NameFactor
+		for _, q := range lv.NamePath {
+			l.NamePath = append(l.NamePath, [2]float64{q.X, q.Y})
+		}
+	}
+	return l
 }
 
 // anyWarning indique qu'un site, un secteur ou une voie du topo porte un avertissement.
