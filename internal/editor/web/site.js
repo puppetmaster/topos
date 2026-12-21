@@ -276,7 +276,8 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   async function send(snap, o) {
     sending = true; seq++;
     try {
-      const m = await api(siteAPI(slug), { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!(o && o.keepalive), body: JSON.stringify({ mtime, ...snap.body }) });
+      const body = JSON.stringify({ mtime, ...snap.body });
+      const m = await api(siteAPI(slug), { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: Autosave.keepalive(o, body), body });
       mtime = m.mtime; meta = { ...meta, name: m.name, mtime: m.mtime };
       savedKey = snap.key; savedF = snap.f; savedJSON = JSON.stringify(snap.f);
       setBanner('');

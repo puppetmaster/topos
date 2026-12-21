@@ -1,6 +1,7 @@
 package model
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -288,5 +289,49 @@ func TestLegacyParkingAndFoot(t *testing.T) {
 	}
 	if e := errorsOf(topo); !strings.Contains(e, "foot : latitude") {
 		t.Errorf("pied hors bornes non signalé : %q", e)
+	}
+}
+
+// NaN dans une coordonnée de [0,1] : « v < 0 || v > 1 » le laissait passer (check « ok », puis
+// build en échec sur le JSON). Chaque champ est maintenant refusé par Check.
+func TestCheckRejectsNaNCoords(t *testing.T) {
+	const sector = `name: S
+photos:
+  - { id: main, file: ../a.png }
+routes:
+  - num: "1"
+    name: V
+    grade: 5a
+    pitches: [{ grade: 5a }, { grade: 5b }]
+    line:
+      photo: main
+      points: [[0.1, 0.9], [0.1, 0.5], [0.1, 0.1]]
+      belays: [1]
+`
+	cases := map[string]struct{ old, new, want string }{
+		"point":     {"[0.1, 0.5], [0.1, 0.1]]", "[.nan, 0.5], [0.1, 0.1]]", "point 1 hors [0,1]"},
+		"label":     {"belays: [1]", "belays: [1]\n      label: [.nan, 0.5]", "line.label hors [0,1]"},
+		"pitch_pos": {"belays: [1]", "belays: [1]\n      pitch_pos: { 1: [0.5, .nan] }", "pitch_pos : position de L1"},
+		"grade_pos": {"belays: [1]", "belays: [1]\n      grade_pos: [.nan, 0.5]", "grade_pos"},
+		"border":    {"routes:", "borders:\n  - { sector: autre, route: \"1\", line: { photo: main, points: [[.nan, 0.5], [0.2, 0.1]] } }\nroutes:", "point 0 hors [0,1]"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, topo := writeFine(t, strings.Replace(sector, c.old, c.new, 1))
+			if errs := fineIssues(topo, false); !strings.Contains(errs, c.want) {
+				t.Errorf("erreurs :\n%s\nattendu %q", errs, c.want)
+			}
+		})
+	}
+	_, topo := writeFine(t, sector)
+	if errs := fineIssues(topo, false); errs != "" {
+		t.Errorf("secteur valide refusé :\n%s", errs)
+	}
+}
+
+// inPhoto : NaN et infini refusés, bornes acceptées.
+func TestInPhoto(t *testing.T) {
+	if inPhoto([2]float64{math.NaN(), 0.5}) || inPhoto([2]float64{0.5, math.Inf(1)}) || !inPhoto([2]float64{0, 1}) {
+		t.Error("inPhoto : NaN ou infini accepté, ou bornes refusées")
 	}
 }

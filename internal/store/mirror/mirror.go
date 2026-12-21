@@ -13,9 +13,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -41,6 +43,37 @@ func isLocalOnly(rel string) bool {
 type Mirror struct {
 	Remote store.Store
 	Dir    string
+	// Logf reçoit les écarts de la copie locale qui ne font pas échouer l'opération
+	// (nil : log.Printf).
+	Logf func(format string, args ...any)
+	// touched : chemins modifiés dans la copie locale pendant une Tx (nil hors Tx).
+	touched map[string]bool
+}
+
+func (m *Mirror) logf(format string, args ...any) {
+	if m.Logf != nil {
+		m.Logf(format, args...)
+		return
+	}
+	log.Printf(format, args...)
+}
+
+// touch note un chemin modifié localement pendant une Tx (rattrapé si elle est annulée).
+func (m *Mirror) touch(ps ...string) {
+	if m.touched == nil {
+		return
+	}
+	for _, p := range ps {
+		m.touched[p] = true
+	}
+}
+
+// localFailed : la base a accepté l'opération, seule la copie locale a échoué. L'opération
+// est réussie (la renvoyer en échec ferait recommencer une écriture déjà faite, refusée
+// alors pour conflit) ; l'écart est journalisé et la prochaine synchronisation (NOTIFY de
+// cette écriture, voir hosting.Follow) le rattrape.
+func (m *Mirror) localFailed(op, p string, err error) {
+	m.logf("miroir %s : copie locale de %s (%s) en retard sur la base : %v", m.Dir, p, op, err)
 }
 
 // New : miroir de remote dans dir (créé au besoin).
@@ -103,8 +136,9 @@ func (m *Mirror) Write(ctx context.Context, p string, data []byte, base store.Ve
 	if err != nil {
 		return "", err
 	}
+	m.touch(p)
 	if err := m.put(p, data, v); err != nil {
-		return "", fmt.Errorf("copie locale de %s : %w", p, err)
+		m.localFailed("écriture", p, err)
 	}
 	return v, nil
 }
@@ -113,53 +147,141 @@ func (m *Mirror) Delete(ctx context.Context, p string, base store.Version) error
 	if err := m.Remote.Delete(ctx, p, base); err != nil {
 		return err
 	}
-	return m.local(func(r *os.Root) error { return ignoreMissing(r.Remove(p)) })
+	m.touch(p)
+	m.local("suppression", p, func(r *os.Root) error { return ignoreMissing(r.Remove(p)) })
+	return nil
 }
 
 func (m *Mirror) Rename(ctx context.Context, from, to string) error {
 	if err := m.Remote.Rename(ctx, from, to); err != nil {
 		return err
 	}
-	return m.local(func(r *os.Root) error {
+	m.touch(from, to)
+	m.local("renommage", from, func(r *os.Root) error {
 		if err := safefs.MkdirAll(r, path.Dir(to), 0o755); err != nil {
 			return err
 		}
 		return r.Rename(from, to)
 	})
+	return nil
 }
 
 func (m *Mirror) RemoveAll(ctx context.Context, dir string) error {
 	if err := m.Remote.RemoveAll(ctx, dir); err != nil {
 		return err
 	}
-	return m.local(func(r *os.Root) error { return safefs.RemoveAll(r, dir) })
+	m.touch(dir)
+	m.local("suppression", dir, func(r *os.Root) error { return safefs.RemoveAll(r, dir) })
+	return nil
 }
 
 func (m *Mirror) Mkdir(ctx context.Context, dir string) error {
 	if err := m.Remote.Mkdir(ctx, dir); err != nil {
 		return err
 	}
-	return m.local(func(r *os.Root) error { return safefs.MkdirAll(r, dir, 0o755) })
+	m.touch(dir)
+	m.local("création", dir, func(r *os.Root) error { return safefs.MkdirAll(r, dir, 0o755) })
+	return nil
 }
 
 func (m *Mirror) List(ctx context.Context, dir string) ([]store.Entry, error) {
 	return m.Remote.List(ctx, dir)
 }
 
+// Tx : transaction du Store distant. La copie locale suit chaque opération au fil de
+// fn ; si la transaction est annulée, les chemins touchés sont réalignés sur la base
+// (aucune notification n'annonce une transaction annulée aux autres synchronisations).
 func (m *Mirror) Tx(ctx context.Context, fn func(store.Store) error) error {
-	return m.Remote.Tx(ctx, func(rs store.Store) error { return fn(&Mirror{Remote: rs, Dir: m.Dir}) })
+	touched := map[string]bool{}
+	err := m.Remote.Tx(ctx, func(rs store.Store) error {
+		return fn(&Mirror{Remote: rs, Dir: m.Dir, Logf: m.Logf, touched: touched})
+	})
+	if err != nil && len(touched) > 0 {
+		if rerr := m.resync(context.WithoutCancel(ctx), touched); rerr != nil {
+			m.localFailed("transaction annulée", "", rerr)
+		}
+	}
+	if m.touched != nil { // Tx imbriquée : la transaction englobante rattrapera aussi
+		for p := range touched {
+			m.touched[p] = true
+		}
+	}
+	return err
 }
 
-func (m *Mirror) local(fn func(*os.Root) error) error {
+// local applique fn à la copie locale ; un échec est journalisé (voir localFailed).
+func (m *Mirror) local(op, p string, fn func(*os.Root) error) {
+	r, err := m.root()
+	if err == nil {
+		err = fn(r)
+		_ = r.Close() // aucune écriture en attente sur la racine elle-même
+	}
+	if err != nil {
+		m.localFailed(op, p, err)
+	}
+}
+
+// resync réaligne sur la base les chemins touchés et leurs dossiers parents (créés au
+// passage) : document recopié, dossier resynchronisé, absent de la base supprimé.
+func (m *Mirror) resync(ctx context.Context, touched map[string]bool) error {
 	r, err := m.root()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = r.Close() }()
-	if err := fn(r); err != nil {
-		return fmt.Errorf("copie locale : %w", err)
+	var errs []error
+	parents := map[string]bool{}
+	for p := range touched {
+		for d := path.Dir(p); d != "."; d = path.Dir(d) {
+			if !touched[d] {
+				parents[d] = true
+			}
+		}
 	}
-	return nil
+	for _, g := range []struct {
+		set     map[string]bool
+		content bool
+	}{{touched, true}, {parents, false}} {
+		ps := make([]string, 0, len(g.set))
+		for p := range g.set {
+			ps = append(ps, p)
+		}
+		sort.Strings(ps)
+		for _, p := range ps {
+			if isLocalOnly(p) {
+				continue
+			}
+			if err := m.resyncPath(ctx, r, p, g.content); err != nil {
+				errs = append(errs, fmt.Errorf("%s : %w", p, err))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// resyncPath : p tel que la base le connaît. content faux (dossier parent) : seule son
+// existence compte, son contenu est rattrapé par les chemins touchés.
+func (m *Mirror) resyncPath(ctx context.Context, r *os.Root, p string, content bool) error {
+	data, v, rerr := m.Remote.Read(ctx, p)
+	if rerr == nil {
+		if !content {
+			return nil
+		}
+		return m.put(p, data, v)
+	}
+	_, lerr := m.Remote.List(ctx, p)
+	switch {
+	case lerr == nil && content:
+		_, err := m.syncTree(ctx, r, p)
+		return err
+	case lerr == nil:
+		return nil
+	case errors.Is(lerr, store.ErrNotFound) && errors.Is(rerr, store.ErrNotFound):
+		return safefs.RemoveAll(r, p)
+	case !errors.Is(rerr, store.ErrNotFound):
+		return rerr
+	}
+	return lerr
 }
 
 func ignoreMissing(err error) error {
@@ -178,6 +300,11 @@ func (m *Mirror) Sync(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	defer func() { _ = r.Close() }()
+	return m.syncTree(ctx, r, "")
+}
+
+// syncTree : Sync limité au dossier logique dir ("" : tout l'espace).
+func (m *Mirror) syncTree(ctx context.Context, r *os.Root, dir string) (int, error) {
 	copied := 0
 	var walk func(dir string) error
 	walk = func(dir string) error {
@@ -204,6 +331,12 @@ func (m *Mirror) Sync(ctx context.Context) (int, error) {
 			}
 			if st, err := r.Lstat(p); err == nil && st.Mode().IsRegular() && st.ModTime().UnixNano() == n {
 				continue // à jour
+			} else if err == nil && st.IsDir() {
+				// dossier à la place du document (copie locale restée en arrière) : le
+				// renommage du temporaire ne remplace pas un dossier
+				if err := safefs.RemoveAll(r, p); err != nil {
+					return err
+				}
 			}
 			data, v, err := m.Remote.Read(ctx, p)
 			if err != nil {
@@ -217,6 +350,11 @@ func (m *Mirror) Sync(ctx context.Context) (int, error) {
 		ld := dir
 		if ld == "" {
 			ld = "."
+		}
+		if dir != "" { // dossier à recréer (resync d'un dossier supprimé localement)
+			if err := safefs.MkdirAll(r, dir, 0o755); err != nil {
+				return err
+			}
 		}
 		f, err := r.Open(ld)
 		if err != nil {
@@ -236,7 +374,7 @@ func (m *Mirror) Sync(ctx context.Context) (int, error) {
 		}
 		return nil
 	}
-	return copied, walk("")
+	return copied, walk(dir)
 }
 
 // Seed copie dans le Store distant les documents du dossier dir (import d'un topo ou

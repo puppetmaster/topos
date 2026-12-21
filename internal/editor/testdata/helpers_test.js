@@ -97,4 +97,8 @@ eq(delta(b, page, 'right').map(v => +v.toFixed(6)), [0.7, 0]);
 eq(delta(b, [0.05, 0.1, 0.5, 0.9], 'top').map(v => +v.toFixed(6)), [0, -0.1]);
 eq(delta(b, [0.05, 0.1, 0.5, 0.9], 'bottom').map(v => +v.toFixed(6)), [0, 0.5]);
 
+// ----- adresses (common.js) : un « % » mal formé ne lève jamais -----
+assert.strictEqual(fn('safeDecode')('Mur%20est'), 'Mur est');
+assert.strictEqual(fn('safeDecode')('%E0'), '%E0', 'mal formé : tel quel');
+
 console.log('helpers_test.js : ok');

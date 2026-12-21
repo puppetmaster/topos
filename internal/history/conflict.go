@@ -37,15 +37,15 @@ func (r *Repo) Conflicts(ctx context.Context, o SyncOptions) ([]ConflictFile, er
 	if err != nil {
 		return nil, err
 	}
-	out, err := r.run(ctx, nil, "merge-tree", "--write-tree", "--name-only", "--no-messages", "--allow-unrelated-histories", "HEAD", ref)
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	// -z : noms bruts, séparés par NUL (sans -z, git cite les noms avec « " », « \\ », tabulation…)
+	out, err := r.run(ctx, nil, "merge-tree", "-z", "--write-tree", "--name-only", "--no-messages", "--allow-unrelated-histories", "HEAD", ref)
+	lines := strings.Split(strings.TrimRight(string(out), "\x00"), "\x00")
 	if err == nil || len(lines) < 2 { // fusion propre
 		return nil, nil
 	}
 	var files []ConflictFile
 	seen := map[string]bool{}
 	for _, p := range lines[1:] {
-		p = strings.TrimSpace(p)
 		if p == "" || seen[p] {
 			continue
 		}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"os"
@@ -282,11 +283,36 @@ func ReplacePhotoFile(path, id, file string, modTimeNano int64) (int64, error) {
 // celle du contenu renvoyé laisserait un client écraser une version qu'il n'a
 // jamais vue : en cas de doute, ErrConflict.
 func ReadFileStable(path string) ([]byte, int64, error) {
-	return fsstore.ReadStable(os.Stat, os.ReadFile, path)
+	return readStable(os.Stat, os.Open, path)
 }
 
-func readStable(stat func(string) (fs.FileInfo, error), read func(string) ([]byte, error), name string) ([]byte, int64, error) {
-	return fsstore.ReadStable(stat, read, name)
+// MaxFileSize plafonne la taille d'un fichier texte du topo lu en entier (YAML, introduction,
+// pages) : un fichier énorme (dépôt copié, erreur de manipulation) est refusé avant d'occuper
+// la mémoire.
+const MaxFileSize = 16 << 20
+
+// ErrFileTooLarge : fichier plus gros que MaxFileSize.
+var ErrFileTooLarge = fmt.Errorf("fichier trop gros (%d Mio au plus)", MaxFileSize>>20)
+
+// readCapped lit name en entier (ouvert par open), au plus MaxFileSize octets (ErrFileTooLarge au-delà).
+func readCapped[F io.ReadCloser](open func(string) (F, error), name string) ([]byte, error) {
+	f, err := open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	b, err := io.ReadAll(io.LimitReader(f, MaxFileSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > MaxFileSize {
+		return nil, fmt.Errorf("%s : %w", filepath.Base(name), ErrFileTooLarge)
+	}
+	return b, nil
+}
+
+func readStable[F io.ReadCloser](stat func(string) (fs.FileInfo, error), open func(string) (F, error), name string) ([]byte, int64, error) {
+	return fsstore.ReadStable(stat, func(n string) ([]byte, error) { return readCapped(open, n) }, name)
 }
 
 // TestHook : point d'arrêt des tests (nil hors tests). Appelé avec le nom du

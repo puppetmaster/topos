@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"unicode/utf8"
 
@@ -29,6 +30,17 @@ const (
 // ErrWeakPassword : mot de passe trop court ou trop long.
 var ErrWeakPassword = fmt.Errorf("le mot de passe doit compter de %d à %d caractères", MinPassword, MaxPassword)
 
+// hashSlots borne les calculs argon2id simultanés (19 Mio de mémoire chacun) : une rafale
+// de connexions attend son tour au lieu d'épuiser la mémoire du serveur.
+var hashSlots = make(chan struct{}, max(2, runtime.NumCPU()))
+
+// argon2id : argon2.IDKey sous hashSlots.
+func argon2id(pw, salt []byte, t, m uint32, p uint8, n uint32) []byte {
+	hashSlots <- struct{}{}
+	defer func() { <-hashSlots }()
+	return argon2.IDKey(pw, salt, t, m, p, n)
+}
+
 // HashPassword renvoie l'empreinte argon2id de pw au format PHC
 // ($argon2id$v=19$m=…,t=…,p=…$sel$empreinte).
 func HashPassword(pw string) (string, error) {
@@ -39,7 +51,7 @@ func HashPassword(pw string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	k := argon2.IDKey([]byte(pw), salt, argonTime, argonMem, argonThreads, argonKeyLen)
+	k := argon2id([]byte(pw), salt, argonTime, argonMem, argonThreads, argonKeyLen)
 	b := base64.RawStdEncoding
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, argonMem, argonTime, argonThreads, b.EncodeToString(salt), b.EncodeToString(k)), nil
 }
@@ -75,7 +87,7 @@ func CheckPassword(hash, pw string) (bool, error) {
 	if len(pw) > MaxPassword {
 		return false, nil
 	}
-	got := argon2.IDKey([]byte(pw), salt, t, m, p, uint32(len(want))) //nolint:gosec // G115 : len(want) <= 128
+	got := argon2id([]byte(pw), salt, t, m, p, uint32(len(want))) //nolint:gosec // G115 : len(want) <= 128
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 

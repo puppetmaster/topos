@@ -128,6 +128,13 @@ func TestPublish(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Type"), "text/html") || !strings.Contains(w.Body.String(), `content="default-src 'self'`) {
 		t.Fatalf("site publié : %d %v", w.Code, w.Header())
 	}
+	// hôte de base (même origine que les comptes) : bac à sable, polices lisibles depuis l'origine opaque
+	if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "sandbox allow-scripts") || strings.Contains(csp, "allow-same-origin") {
+		t.Errorf("site sur l'hôte de base sans bac à sable : %q", csp)
+	}
+	if w.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Errorf("CORS des fichiers en bac à sable : %v", w.Header())
+	}
 	if w := get(base, strings.TrimSuffix(u2.Path, "/"), nil); w.Code != 301 {
 		t.Errorf("sans barre finale : %d", w.Code)
 	}
@@ -143,7 +150,7 @@ func TestPublish(t *testing.T) {
 	if err := h.AddDomain(ctx, dom, slug, topo); err != nil {
 		t.Fatal(err)
 	}
-	if w := get(dom, "/", nil); w.Code != 200 || !strings.Contains(w.Body.String(), "<html") {
+	if w := get(dom, "/", nil); w.Code != 200 || !strings.Contains(w.Body.String(), "<html") || strings.Contains(w.Header().Get("Content-Security-Policy"), "sandbox") {
 		t.Errorf("domaine propre : %d %v", w.Code, w.Header())
 	}
 	// TLS à la demande (Caddy)

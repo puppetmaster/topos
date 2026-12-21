@@ -70,14 +70,22 @@ func (s *Store) Load() (*Account, error) {
 func (s *Store) Save(a Account) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
+	dir := filepath.Dir(s.Path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
+	}
+	// MkdirAll ne touche pas un dossier existant : ses droits sont resserrés ici (le jeton
+	// y passe par un temporaire)
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(dir, 0o700); err != nil {
+			return err
+		}
 	}
 	b, err := json.Marshal(a)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.Path), ".github-*.json")
+	tmp, err := os.CreateTemp(dir, ".github-*.json")
 	if err != nil {
 		return err
 	}
@@ -87,6 +95,11 @@ func (s *Store) Save(a Account) error {
 		return err
 	}
 	if _, err := tmp.Write(b); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	// données sur le disque avant le renommage : après une panne, jamais de fichier vide
+	if err := tmp.Sync(); err != nil {
 		_ = tmp.Close()
 		return err
 	}

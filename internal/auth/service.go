@@ -460,6 +460,9 @@ func (s *Service) Accept(ctx context.Context, tok string, current *User, name, p
 			}
 			if err := tx.QueryRow(ctx, `INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3) RETURNING id::text, email, name, service_admin`,
 				in.Email, name, hash).Scan(&u.ID, &u.Email, &u.Name, &u.ServiceAdmin); err != nil {
+				if uniqueViolation(err) { // compte désactivé de cette adresse : il existe, mais ne peut pas accepter
+					return ErrExists
+				}
 				return err
 			}
 			t, h, err := token()

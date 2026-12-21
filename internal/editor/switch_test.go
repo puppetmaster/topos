@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -223,5 +225,35 @@ func TestSwitchRoot(t *testing.T) {
 	}
 	if p, _ := sw.Places(nil); !p.RootSet || p.Parent != autre {
 		t.Errorf("places après changement : %+v", p)
+	}
+}
+
+// Copie par un serveur : git se connecte aux seules adresses vérifiées (pas de seconde
+// résolution, donc pas de DNS rebinding vers le réseau interne).
+func TestServerCloneEnvPinsAddresses(t *testing.T) {
+	u, _ := url.Parse("https://depot.example/moi/topo.git")
+	env := serverCloneEnv(u, []net.IP{net.ParseIP("1.1.1.1"), net.ParseIP("2606:4700::1111")}, "")
+	want := map[string]bool{
+		"GIT_CONFIG_COUNT=3":                                             true,
+		"GIT_CONFIG_KEY_2=http.curloptResolve":                           true,
+		"GIT_CONFIG_VALUE_2=depot.example:443:1.1.1.1,[2606:4700::1111]": true,
+		"GIT_CONFIG_VALUE_0=false":                                       true,
+		"GIT_CONFIG_PARAMETERS=":                                         true,
+	}
+	for _, e := range env {
+		delete(want, e)
+	}
+	if len(want) > 0 {
+		t.Errorf("manquent %v dans %v", want, env)
+	}
+	// adresse littérale : rien à figer
+	u2, _ := url.Parse("https://1.1.1.1/moi/topo.git")
+	for _, e := range serverCloneEnv(u2, []net.IP{net.ParseIP("1.1.1.1")}, "jeton") {
+		if strings.Contains(e, "curloptResolve") || e == "GIT_CONFIG_COUNT=3" {
+			t.Errorf("adresse littérale : %s", e)
+		}
+	}
+	if _, ips, err := publicRepo(context.Background(), "https://1.1.1.1/moi/topo.git"); err != nil || len(ips) != 1 {
+		t.Errorf("publicRepo : %v %v", ips, err)
 	}
 }

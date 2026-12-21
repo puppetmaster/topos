@@ -633,3 +633,27 @@ func TestSectorShort(t *testing.T) {
 		}
 	}
 }
+
+// Un fichier YAML plus gros que MaxFileSize est refusé avec un message clair, sans être lu en entier.
+func TestReadFileTooLarge(t *testing.T) {
+	p := writeSample(t)
+	if err := os.Truncate(p, MaxFileSize+1); err != nil { // fichier creux : rien n'occupe le disque
+		t.Fatal(err)
+	}
+	if _, _, err := ReadFileStable(p); !errors.Is(err, ErrFileTooLarge) || !strings.Contains(err.Error(), "trop gros") {
+		t.Fatalf("erreur %v ; attendu ErrFileTooLarge", err)
+	}
+	sp, _ := writeFine(t, fineSample) // chargement d'un topo : même refus
+	if err := os.Truncate(sp, MaxFileSize+1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(filepath.Dir(filepath.Dir(sp))); !errors.Is(err, ErrFileTooLarge) {
+		t.Fatalf("Load : %v ; attendu ErrFileTooLarge", err)
+	}
+	if err := os.Truncate(p, MaxFileSize); err != nil { // pile au plafond : lu (puis refusé comme YAML, peu importe)
+		t.Fatal(err)
+	}
+	if b, _, err := ReadFileStable(p); err != nil || len(b) != MaxFileSize {
+		t.Fatalf("fichier au plafond : %d octets, %v", len(b), err)
+	}
+}

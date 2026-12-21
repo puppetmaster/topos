@@ -7,6 +7,7 @@ package memstore
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -137,6 +138,9 @@ func (m *Mem) Rename(_ context.Context, from, to string) error {
 	}
 	if to, err = store.CleanPath(to, false); err != nil {
 		return err
+	}
+	if store.Within(from, to) {
+		return fmt.Errorf("%w : %s déplacé dans lui-même", store.ErrBadPath, from)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()

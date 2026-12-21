@@ -420,3 +420,31 @@ func TestSafeRedirectPath(t *testing.T) {
 		}
 	}
 }
+
+// Sur 127.0.0.1 sans jeton, un site tiers ne déclenche rien par une image, un script ou
+// un fetch (constructions, réductions d'images) ; un lien suivi (navigation) reste permis.
+func TestCrossSiteReadRefused(t *testing.T) {
+	s, _ := newTestServer(t)
+	sub := map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "image"}
+	for _, u := range []string{"/media/images/a.jpg?w=240", "/api/topo", "/edit"} {
+		if w := do(s, "GET", u, sub, ""); w.Code != 403 {
+			t.Errorf("%s depuis un autre site : %d", u, w.Code)
+		}
+	}
+	if w := doPreview(s, "GET", "/topo.pdf", map[string]string{"Host": "127.0.0.1:8081", "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors"}, ""); w.Code != 403 {
+		t.Errorf("aperçu depuis un autre site : %d", w.Code)
+	}
+	nav := map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+	if w := do(s, "GET", "/edit", nav, ""); w.Code != 200 {
+		t.Errorf("lien vers l'éditeur : %d", w.Code)
+	}
+	if w := do(s, "GET", "/api/topo", nav, ""); w.Code != 403 {
+		t.Errorf("navigation vers l'API depuis un autre site : %d", w.Code)
+	}
+	// même site (l'aperçu sur l'autre port), même origine ou sans en-tête : inchangé
+	for _, site := range []string{"same-site", "same-origin", "none", ""} {
+		if w := do(s, "GET", "/api/topo", map[string]string{"Sec-Fetch-Site": site, "Sec-Fetch-Mode": "cors"}, ""); w.Code != 200 {
+			t.Errorf("Sec-Fetch-Site %q : %d", site, w.Code)
+		}
+	}
+}

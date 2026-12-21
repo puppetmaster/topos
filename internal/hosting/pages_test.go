@@ -2,6 +2,8 @@ package hosting
 
 import (
 	"bytes"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -59,6 +61,23 @@ func TestHomeWithoutWorkspace(t *testing.T) {
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("état sans espace sans %q", want)
+		}
+	}
+}
+
+// Site publié sur l'hôte de base (même origine que les comptes) : bac à sable sans
+// allow-same-origin ; sur l'hôte des sites ou un domaine propre : pas de bac à sable.
+func TestSiteCSPSandbox(t *testing.T) {
+	h := &Host{base: &url.URL{Scheme: "https", Host: "topos.test"}}
+	r := httptest.NewRequest("GET", "https://topos.test/club/topo/", nil)
+	csp := h.siteCSP(r)
+	if !strings.Contains(csp, "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox") || strings.Contains(csp, "allow-same-origin") {
+		t.Errorf("hôte de base : %q", csp)
+	}
+	for _, host := range []string{"sites.topos.test", "escalade.example"} {
+		r.Host = host
+		if csp := h.siteCSP(r); strings.Contains(csp, "sandbox") || h.sandboxed(r) {
+			t.Errorf("%s : %q", host, csp)
 		}
 	}
 }

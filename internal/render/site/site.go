@@ -122,6 +122,7 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 		return err
 	}
 	defer func() { _ = root.Close() }() // rien en attente d'écriture
+	render.WarnUserTheme(rc)
 	render.CheckWarningTemplates(rc, "web/sector.html.tmpl")
 	if !t.MultiSite() {
 		if err := safefs.MkdirAll(root, "secteurs", 0o755); err != nil {

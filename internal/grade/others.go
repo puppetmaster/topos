@@ -64,7 +64,8 @@ var ydsTable = map[string]string{
 // font : bloc, "6A+", "7b"…
 type font struct{}
 
-var fontRe = regexp.MustCompile(`^([1-9])([abc])?(\+)?$`)
+// fontRe : le chiffre reste dans les bandes (Bands, 3 à 9).
+var fontRe = regexp.MustCompile(`^([3-9])([abc])?(\+)?$`)
 
 func (font) Name() string    { return "font" }
 func (font) Bands() []string { return []string{"3", "4", "5", "6", "7", "8", "9"} }

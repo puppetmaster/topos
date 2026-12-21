@@ -46,7 +46,7 @@ func (p *MigratePlan) TopoMTime() int64 { return p.topoMTime }
 
 // ReadStableIn est ReadFileStable pour un fichier sous root (os.Root : aucun lien sortant suivi).
 func ReadStableIn(root *os.Root, name string) ([]byte, int64, error) {
-	return readStable(root.Stat, root.ReadFile, name)
+	return readStable(root.Stat, root.Open, name)
 }
 
 // Stale : un topo ou un site résumé a changé sur le disque depuis sa lecture (les

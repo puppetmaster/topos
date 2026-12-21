@@ -3,6 +3,7 @@ package imgproc
 import (
 	"context"
 	"errors"
+	"fmt"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -127,9 +128,24 @@ func (f *flights) do(key string, fn func() error) error {
 		f.mu.Unlock()
 		close(cur.done)
 	}()
-	cur.err = fn()
+	cur.err = protect(fn)
 	return cur.err
 }
+
+// protect exécute fn ; une panique (décodeur d'image sur un fichier corrompu…) devient une erreur. Sans cela,
+// elle tuerait tout le processus (l'éditeur compris) depuis une tâche de Warm, et les appels groupés sur le
+// même calcul recevraient une erreur nulle.
+func protect(fn func() error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("%w : %v", ErrPanic, r)
+		}
+	}()
+	return fn()
+}
+
+// ErrPanic : traitement d'image interrompu par une panique (fichier corrompu, décodeur défaillant).
+var ErrPanic = errors.New("image illisible (erreur interne du décodeur)")
 
 // BudgetBytes borne la mémoire estimée des redimensionnements simultanés
 // (bitmap décodé + images réduites). Un calcul plus gros que le budget

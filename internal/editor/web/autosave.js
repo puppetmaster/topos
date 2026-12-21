@@ -9,22 +9,32 @@
      le reste s'enregistre quand même, jamais un état invalide ;
    - saved() : la clé de ce que le serveur a déjà ;
    - send(snap, { keepalive }) : écrit snap (POST) et, en cas de succès, mémorise sa clé (jamais celle de l'état
-     courant : la page a pu changer pendant l'envoi). Une erreur porte .status (409 : fichier changé ailleurs) ;
+     courant : la page a pu changer pendant l'envoi). keepalive : vrai seulement au départ de la page (arrière-plan,
+     fermeture) ; la page ne le pose sur sa requête que si le corps réel tient (Autosave.keepalive(o, corps)).
+     Une erreur porte .status (409 : fichier changé ailleurs) ;
    - onState(info) : { state, text } à afficher (voir STATUS_TEXT dans common.js).
 
    Règles : ~1 s après la dernière modification (10 s au plus pendant une saisie continue) ; tout de suite
    (flush) au changement de page, de voie ou d'onglet, au passage en arrière-plan et à la fermeture
-   (requête « keepalive » : elle survit à la page tant qu'elle tient dans 64 Ko) ; une seule requête à la fois,
+   (requête « keepalive », au départ seulement : elle survit à la page tant que son corps tient dans 64 Kio,
+   octets UTF-8 comptés ; plus gros, une requête ordinaire, que la fermeture peut interrompre) ; une seule requête à la fois,
    les modifications arrivées entre-temps sont fusionnées dans la suivante ; serveur injoignable : nouveaux
    essais espacés (2, 4, 8, 15 s), rien n'est perdu tant que la page est ouverte ; conflit (409) : plus aucun
    enregistrement jusqu'au choix de l'utilisateur ; refus du serveur (400) : la même version n'est pas
    renvoyée en boucle. */
 const Autosave = (function () {
-  const DELAY = 1000, MAXWAIT = 10000, KEEPALIVE_MAX = 55000, RETRY = [2000, 4000, 8000, 15000];
+  // KEEPALIVE_MAX : octets d'une clé au-delà desquels le départ est signalé (le corps envoyé est un peu plus gros que
+  // la clé : positions dans le fichier) ; KEEPALIVE_BODY : plafond du corps réel d'une requête keepalive (le navigateur
+  // refuse au-delà de 64 Kio en vol : la requête échouerait comme un serveur injoignable)
+  const DELAY = 1000, MAXWAIT = 10000, KEEPALIVE_MAX = 55000, KEEPALIVE_BODY = 63000, RETRY = [2000, 4000, 8000, 15000];
+  const bytes = s => new TextEncoder().encode(s).length;
+  /* option keepalive d'une requête d'enregistrement : demandée (o.keepalive) et corps assez petit (body : texte) */
+  const keepalive = (o, body) => !!(o && o.keepalive) && bytes(body) <= KEEPALIVE_BODY;
 
   function create(cfg) {
     let timer = 0, firstTouch = 0, loop = null, again = false, saving = false, inflight = null;
     let conflict = null, paused = 0, offline = null, refused = null, dropped = false;
+    let exiting = false; // page en partance (arrière-plan, fermeture) : les envois sont en keepalive
     const stats = { requests: 0 };
     const inert = () => !!(cfg.readOnly && cfg.readOnly());
 
@@ -55,7 +65,7 @@ const Autosave = (function () {
       if (snap.key === cfg.saved() || (refused && refused.key === snap.key)) return;
       saving = true; inflight = snap.key; stats.requests++; emit();
       try {
-        await cfg.send(snap, { keepalive: snap.key.length < KEEPALIVE_MAX });
+        await cfg.send(snap, { keepalive: exiting });
         offline = null; refused = null;
       } catch (e) {
         if (e && e.status === 409) { conflict = e.message || 'Le fichier a changé ailleurs.'; if (cfg.onConflict) cfg.onConflict(conflict); }
@@ -116,12 +126,13 @@ const Autosave = (function () {
       /* au départ : reste-t-il du non enregistrable (à signaler) ? Lance l'envoi de ce qui peut l'être. */
       leaving() {
         if (inert() || dropped) return false;
+        exiting = true;
         if (!conflict && !paused) { clearTimeout(timer); run(); }
         const snap = cfg.snapshot();
         if (conflict || offline || snap.problems.length) return true;
         if (refused && refused.key === snap.key) return true;
         if (inflight !== null && inflight !== snap.key) return true; // envoi en cours d'une version plus ancienne : la suite n'aurait plus le temps de partir
-        return (saving || snap.key !== cfg.saved()) && snap.key.length >= KEEPALIVE_MAX; // trop gros pour survivre à la page
+        return (saving || snap.key !== cfg.saved()) && bytes(snap.key) >= KEEPALIVE_MAX; // trop gros pour survivre à la page
       },
       pause() { paused++; },
       resume() { if (paused) paused--; if (!paused) api.touch(); },
@@ -134,7 +145,8 @@ const Autosave = (function () {
       drop() { dropped = true; clearTimeout(timer); },
     };
     // arrière-plan, fermeture : on envoie sans attendre
-    document.addEventListener('visibilitychange', () => { if (document.hidden && !dropped) api.leaving(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) exiting = false; else if (!dropped) api.leaving(); });
+    window.addEventListener('pageshow', () => { exiting = false; }); // retour par l'historique (cache de pages)
     window.addEventListener('pagehide', () => { if (!dropped) api.leaving(); });
     window.addEventListener('beforeunload', ev => { if (api.leaving()) { ev.preventDefault(); ev.returnValue = ''; } });
     window.addEventListener('online', () => { if (offline) { clearTimeout(timer); clearInterval(offline.tick); offline = null; run(); } });
@@ -278,5 +290,5 @@ const Autosave = (function () {
     };
   }
 
-  return { create, guardFor, conflictBar, conflicts, keepDialog, diffFields, fieldErrors, history, DELAY, MAXWAIT, KEEPALIVE_MAX };
+  return { create, guardFor, conflictBar, conflicts, keepDialog, diffFields, fieldErrors, history, keepalive, DELAY, MAXWAIT, KEEPALIVE_MAX, KEEPALIVE_BODY };
 })();

@@ -68,3 +68,33 @@ func TestOtherSystems(t *testing.T) {
 		t.Error("système inconnu accepté")
 	}
 }
+
+// Une cotation acceptée a toujours une bande de Bands (sinon l'histogramme ne la compte pas).
+func TestParsedBandInBands(t *testing.T) {
+	for _, name := range Names() {
+		sys, _ := Get(name)
+		bands := map[string]bool{Unknown: true}
+		for _, b := range sys.Bands() {
+			bands[b] = true
+		}
+		for _, d := range "123456789" {
+			for _, l := range []string{"", "a", "b", "c", "a+", "c+"} {
+				in := string(d) + l
+				if g, ok := sys.Parse(in); ok && !bands[g.Band] {
+					t.Errorf("%s : Parse(%q) accepté, bande %q absente de %v", name, in, g.Band, sys.Bands())
+				}
+			}
+		}
+	}
+	fr, _ := Get("french")
+	if _, ok := fr.Parse("1c"); ok {
+		t.Error("french : 1c accepté (pas de bande 1)")
+	}
+	ft, _ := Get("font")
+	if _, ok := ft.Parse("2a"); ok {
+		t.Error("font : 2a accepté (pas de bande 2)")
+	}
+	if g, ok := ft.Parse("6A+"); !ok || g.Band != "6" {
+		t.Errorf("font 6A+ = %+v %v", g, ok)
+	}
+}

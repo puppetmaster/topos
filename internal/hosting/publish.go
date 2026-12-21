@@ -323,7 +323,12 @@ func (h *Host) serveSite(w http.ResponseWriter, r *http.Request, wsSlug, topo, r
 	hd.Set("Cache-Control", "public, max-age=60")
 	hd.Set("X-Content-Type-Options", "nosniff")
 	hd.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-	hd.Set("Content-Security-Policy", "frame-ancestors 'none'")
+	hd.Set("Content-Security-Policy", h.siteCSP(r))
+	if h.sandboxed(r) {
+		// document en bac à sable : origine opaque, ses polices sont des requêtes CORS
+		// (« Origin: null ») ; un site publié est public, sans cookie : « * » ne livre rien.
+		hd.Set("Access-Control-Allow-Origin", "*")
+	}
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)
 		return
@@ -336,6 +341,19 @@ func (h *Host) serveSite(w http.ResponseWriter, r *http.Request, wsSlug, topo, r
 	defer func() { _ = f.Close() }()
 	hd.Set("Content-Type", ct)
 	http.ServeContent(w, r, "", time.Time{}, f)
+}
+
+// sandboxed : le site est servi sur l'hôte de base (pas d'hôte des sites) : même origine que
+// les comptes. Il y tourne en bac à sable (origine opaque) : ses scripts ne lisent ni
+// n'envoient rien au nom du compte connecté. Hors ligne (service worker) indisponible alors.
+func (h *Host) sandboxed(r *http.Request) bool { return r.Host == h.base.Host }
+
+// siteCSP : en-tête Content-Security-Policy d'un fichier de site publié.
+func (h *Host) siteCSP(r *http.Request) string {
+	if h.sandboxed(r) {
+		return "frame-ancestors 'none'; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads"
+	}
+	return "frame-ancestors 'none'"
 }
 
 // localPath : chemin de redirection resté sur le même hôte (jamais « //autre-hôte »).

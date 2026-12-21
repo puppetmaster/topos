@@ -23,7 +23,7 @@ async function main() {
     CTX.topo = WS.topos[0].slug;
     try { topo = await api('/api/topo'); } catch (e) { errorPage('Ce topo ne peut pas s\'ouvrir', WS.topos[0].error || e.message, WS.topos[0].error_file || null); return; }
   }
-  const parts = location.pathname.replace(/^\/edit\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const parts = location.pathname.replace(/^\/edit\/?/, '').split('/').filter(Boolean).map(safeDecode);
   const go = href => location.replace(href);
   // ----- anciennes adresses -----
   if (parts[0] === '_topo' || parts[0] === '_theme') {

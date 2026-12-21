@@ -70,7 +70,18 @@ type Host struct {
 
 	mu  sync.Mutex
 	wss map[string]*space // par slug
+
+	// échecs de connexion récents, par adresse IP et par adresse e-mail (voir login)
+	loginIP, loginEmail *auth.Limiter
 }
+
+// Limites des échecs de connexion sur loginWindow : par adresse IP (plusieurs personnes
+// derrière une même box) et par compte (un mot de passe deviné depuis mille adresses).
+const (
+	loginWindow   = 15 * time.Minute
+	loginMaxIP    = 30
+	loginMaxEmail = 10
+)
 
 // space : un espace ouvert sur cette instance.
 type space struct {
@@ -108,6 +119,7 @@ func New(ctx context.Context, cfg Config) (*Host, error) {
 	}
 	c, cancel := context.WithCancel(ctx)
 	return &Host{cfg: cfg, auth: auth.New(cfg.Pool), base: u, sites: sites, ctx: c, cancel: cancel, wss: map[string]*space{},
+		loginIP: auth.NewLimiter(loginMaxIP, loginWindow), loginEmail: auth.NewLimiter(loginMaxEmail, loginWindow),
 		images: &imgproc.Cache{Dir: filepath.Join(cfg.CacheDir, "images")}}, nil
 }
 
@@ -164,6 +176,27 @@ func isLoopback(host string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// clientIP : adresse de la personne qui fait la requête. Derrière le frontal (Caddy, sur
+// cette machine ou sur le réseau privé des conteneurs), c'est la dernière adresse de
+// X-Forwarded-For, celle qu'il a ajoutée ; sinon, l'adresse de la connexion. Un client
+// direct ne peut donc pas choisir son adresse (son en-tête n'est pas lu).
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	peer := net.ParseIP(host)
+	if peer != nil && (peer.IsLoopback() || peer.IsPrivate()) {
+		if xff := r.Header.Values("X-Forwarded-For"); len(xff) > 0 {
+			parts := strings.Split(xff[len(xff)-1], ",")
+			if ip := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); ip != nil {
+				return ip.String()
+			}
+		}
+	}
+	return host
 }
 
 // ServeHTTP aiguille par hôte.

@@ -90,7 +90,8 @@ type fontFamilyJSON struct {
 	Faces  []fontFaceJSON `json:"faces"`
 }
 
-// fontFamilies : les polices du thème ; leurs adresses passent par la route du topo (/api/t/<topo>/theme/font/…).
+// fontFamilies : les polices du thème ; leurs adresses passent par la route du topo (/api/t/<topo>/theme/font/…),
+// nom de fichier échappé (l'adresse est posée telle quelle dans url("…") par les pages).
 func fontFamilies(th *theme.Theme, key string) []fontFamilyJSON {
 	out := []fontFamilyJSON{}
 	idx := map[string]int{}
@@ -101,7 +102,7 @@ func fontFamilies(th *theme.Theme, key string) []fontFamilyJSON {
 			idx[f.Family] = i
 			out = append(out, fontFamilyJSON{Family: f.Family, Faces: []fontFaceJSON{}})
 		}
-		out[i].Faces = append(out[i].Faces, fontFaceJSON{File: f.File, URL: "/api/t/" + url.PathEscape(key) + "/theme/font/" + f.File[len("fonts/"):], Weight: f.Weight, Italic: f.Italic})
+		out[i].Faces = append(out[i].Faces, fontFaceJSON{File: f.File, URL: "/api/t/" + url.PathEscape(key) + "/theme/font/" + url.PathEscape(f.File[len("fonts/"):]), Weight: f.Weight, Italic: f.Italic})
 	}
 	// ordre alphabétique des familles (FontFaces est trié par fichier)
 	slices.SortFunc(out, func(a, b fontFamilyJSON) int { return strings.Compare(a.Family, b.Family) })

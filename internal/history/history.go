@@ -5,7 +5,10 @@
 // hors d'un dépôt, l'historique est simplement indisponible (ErrNoGit, ErrNotRepo).
 //
 // Garde-fous : aucune invite (identifiants, éditeur, signature), aucun crochet
-// (hook) exécuté, chemins toujours passés après « -- » et confinés au dépôt.
+// (hook) ni moniteur de fichiers (fsmonitor) exécuté, chemins toujours passés après
+// « -- » et confinés au dépôt. Un dépôt dont la configuration locale (.git/config)
+// lance des commandes (filtres, textconv, credential, sshCommand…) est refusé
+// (ErrUnsafeConfig) : un dossier reçu d'un tiers (zip, archive) ne doit rien exécuter.
 package history
 
 import (
@@ -16,6 +19,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -28,6 +32,8 @@ var (
 	ErrNothing = errors.New("aucune modification à versionner")
 	// ErrOutside : chemin hors du dépôt.
 	ErrOutside = errors.New("chemin hors du dépôt")
+	// ErrUnsafeConfig : la configuration locale du dépôt lance des commandes.
+	ErrUnsafeConfig = errors.New("configuration Git du dossier refusée")
 )
 
 // Timeout d'une commande git.
@@ -94,7 +100,64 @@ func Open(dir string) (*Repo, error) {
 		root = real
 	}
 	r.Root = root
+	if err := r.checkLocalConfig(); err != nil {
+		return nil, err
+	}
 	return r, nil
+}
+
+// Choix : la configuration GLOBALE de l'utilisateur (~/.gitconfig : git-lfs, sshCommand,
+// gestionnaire d'identifiants) est la sienne, elle est respectée. La configuration LOCALE
+// (.git/config et ses inclusions) voyage avec le dossier : une archive reçue peut y glisser
+// une commande, lancée au premier « git status ». Plutôt que d'ignorer ces clés une à une
+// (impossible pour les filtres de .gitattributes), le dépôt est refusé avec le nom des
+// clés à retirer : l'utilisateur décide en connaissance de cause.
+
+// unsafeKey : clé de configuration (nom en minuscules, tel que git le liste) qui fait
+// lancer une commande par git.
+func unsafeKey(k string) bool {
+	k = strings.ToLower(k)
+	section, rest, _ := strings.Cut(k, ".")
+	last := rest
+	if i := strings.LastIndexByte(rest, '.'); i >= 0 {
+		last = rest[i+1:]
+	}
+	switch section {
+	case "filter", "credential", "protocol":
+		return true
+	case "core":
+		// hooksPath, fsmonitor, editor, pager : neutralisés par run (option -c, environnement)
+		switch last {
+		case "sshcommand", "askpass", "gitproxy", "alternaterefscommand":
+			return true
+		}
+	case "diff":
+		return last == "external" || last == "textconv" || last == "command"
+	case "merge":
+		return last == "driver"
+	case "remote":
+		return last == "uploadpack" || last == "receivepack"
+	}
+	return false
+}
+
+// checkLocalConfig refuse un dépôt dont la configuration locale lance des commandes.
+func (r *Repo) checkLocalConfig() error {
+	out, err := r.run(context.Background(), nil, "config", "--local", "--includes", "--name-only", "--list")
+	if err != nil {
+		return nil // pas de configuration locale lisible : rien à craindre d'elle
+	}
+	var bad []string
+	for _, k := range strings.Split(string(out), "\n") {
+		if k = strings.TrimSpace(k); k != "" && unsafeKey(k) && !slices.Contains(bad, k) {
+			bad = append(bad, k)
+		}
+	}
+	if len(bad) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w : %s lance des commandes (%s) ; si vous faites confiance à ce dossier, retirez ces réglages (git config --local --unset <clé>)",
+		ErrUnsafeConfig, filepath.Join(r.Root, ".git", "config"), strings.Join(bad, ", "))
 }
 
 // Init crée un dépôt dans dir (s'il n'y en a pas déjà un), avec un .gitignore par
@@ -102,7 +165,7 @@ func Open(dir string) (*Repo, error) {
 func Init(dir string) (*Repo, error) {
 	if r, err := Open(dir); err == nil {
 		return r, nil
-	} else if errors.Is(err, ErrNoGit) {
+	} else if errors.Is(err, ErrNoGit) || errors.Is(err, ErrUnsafeConfig) {
 		return nil, err
 	}
 	g, err := gitPath()
@@ -163,7 +226,7 @@ func (r *Repo) run(ctx context.Context, env []string, args ...string) ([]byte, e
 
 // runT : comme run, borné par ctx seul (commandes réseau, voir remote.go).
 func (r *Repo) runT(ctx context.Context, env []string, args ...string) ([]byte, error) {
-	full := append([]string{"-C", r.Root, "-c", "core.quotepath=off", "-c", "core.hooksPath=/dev/null",
+	full := append([]string{"-C", r.Root, "-c", "core.quotepath=off", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
 		"-c", "commit.gpgsign=false", "-c", "log.showSignature=false"}, args...)
 	// r.git : chemin trouvé par LookPath ; les arguments sont des options fixes, des
 	// identifiants contrôlés (validHash) et des chemins confinés passés après « -- ».

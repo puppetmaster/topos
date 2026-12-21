@@ -15,6 +15,7 @@ package forge
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -168,6 +169,27 @@ func NormalizeURL(raw string) (string, error) {
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && u.Scheme != "http") {
 		return "", errors.New("adresse de l'hébergeur invalide (ex. codeberg.org)")
 	}
+	if u.Scheme == "http" && !loopback(u.Hostname()) {
+		return "", errors.New("adresse de l'hébergeur en http refusée : le jeton circulerait en clair (utilisez https)")
+	}
 	u.Path = strings.TrimRight(u.Path, "/")
 	return u.String(), nil
 }
+
+// loopback : hôte de la machine elle-même (instance de test, http admis).
+func loopback(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// cleartext : adresse en http vers une autre machine (aucun jeton ne doit y partir).
+func cleartext(base string) bool {
+	u, err := url.Parse(base)
+	return err != nil || u.Scheme != "https" && (u.Scheme != "http" || !loopback(u.Hostname()))
+}
+
+// errCleartext : refus d'envoyer un jeton sans chiffrement.
+var errCleartext = errors.New("hébergeur en http : jeton jamais envoyé en clair (utilisez une adresse https)")

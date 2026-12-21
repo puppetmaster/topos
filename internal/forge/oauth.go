@@ -82,6 +82,9 @@ func (f forgejo) RefreshToken(ctx context.Context, clientID, refresh string) (OA
 }
 
 func (f forgejo) oauthToken(ctx context.Context, form url.Values) (OAuthToken, error) {
+	if cleartext(f.base) {
+		return OAuthToken{}, errCleartext
+	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "POST", f.base+"/login/oauth/access_token", strings.NewReader(form.Encode()))

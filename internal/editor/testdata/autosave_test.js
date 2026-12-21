@@ -9,12 +9,12 @@ const Autosave = env.get('Autosave');
 
 // une page factice : son état (key), ce qui est enregistré (saved), les envois reçus
 function page(o = {}) {
-  const pg = { key: 'v1', problems: [], saved: 'v1', sent: [], fail: null, states: [], conflicts: 0 };
+  const pg = { key: 'v1', problems: [], saved: 'v1', sent: [], keep: [], fail: null, states: [], conflicts: 0 };
   pg.as = Autosave.create({
     snapshot: () => ({ key: pg.key, problems: pg.problems }),
     saved: () => pg.saved,
-    send: async snap => {
-      pg.sent.push(snap.key);
+    send: async (snap, opt) => {
+      pg.sent.push(snap.key); pg.keep.push(!!(opt && opt.keepalive));
       if (pg.fail) { const e = new Error(pg.fail.msg || 'erreur'); e.status = pg.fail.status; throw e; }
       pg.saved = snap.key;
     },
@@ -102,6 +102,18 @@ function page(o = {}) {
   // drop : plus aucun avertissement au départ
   pg = page(); pg.key = 'v2'; pg.problems = ['x']; pg.as.drop();
   assert.strictEqual(pg.as.leaving(), false);
+
+  // keepalive : jamais pour un enregistrement ordinaire ; au départ de la page seulement
+  pg = page(); pg.key = 'v2';
+  await pg.as.flush();
+  assert.deepStrictEqual(pg.keep, [false], 'enregistrement ordinaire : pas de keepalive');
+  pg.key = 'v3';
+  pg.as.leaving(); await pg.as.flush();
+  assert.deepStrictEqual(pg.keep, [false, true], 'au départ : keepalive');
+  // … et seulement si le corps réel tient : octets UTF-8, pas caractères
+  assert.strictEqual(Autosave.keepalive({ keepalive: false }, 'x'), false);
+  assert.strictEqual(Autosave.keepalive({ keepalive: true }, 'x'.repeat(Autosave.KEEPALIVE_BODY)), true);
+  assert.strictEqual(Autosave.keepalive({ keepalive: true }, 'é'.repeat(Autosave.KEEPALIVE_BODY / 2 + 1)), false, 'accents : 2 octets chacun');
 
   // différences lisibles pour « Garder ma version »
   const d = Autosave.diffFields({ name: 'Mur', grade: '6a', long: 'x'.repeat(80) }, { name: 'Mur', grade: '6b', long: '' },

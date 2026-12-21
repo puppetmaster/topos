@@ -277,7 +277,7 @@ function loadTitleFont() {
   if (!f || typeof FontFace === 'undefined') return;
   for (const face of f.faces || []) {
     try {
-      const ff = new FontFace('tftitle', 'url(' + face.url + ')', { weight: String(face.weight), style: face.italic ? 'italic' : 'normal' });
+      const ff = new FontFace('tftitle', 'url("' + face.url + '")', { weight: String(face.weight), style: face.italic ? 'italic' : 'normal' });
       document.fonts.add(ff);
       ff.load().then(() => { textCache.clear(); scheduleSvg(); }, () => {});
     } catch (e) { /* police de repli */ }

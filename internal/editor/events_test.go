@@ -175,3 +175,36 @@ func TestPresenceAcrossInstances(t *testing.T) {
 	stopB()
 	next(t, a, "presence", 1)
 }
+
+// Un compte ne peut pas occuper toutes les places du flux d'un espace : au-delà de
+// maxSubscribersPerAccount, ses flux sont refusés ; les autres membres passent encore.
+func TestEventsQuotaPerAccount(t *testing.T) {
+	ts := liveServer(t, writeLib(t), nil)
+	open := func(user string) (int, context.CancelFunc) {
+		ctx, cancel := context.WithCancel(context.Background())
+		t.Cleanup(cancel)
+		req, _ := http.NewRequestWithContext(ctx, "GET", ts.URL+"/api/events?where=x", nil)
+		req.Host = "club.topos.test"
+		req.Header.Set("X-Role", "viewer")
+		req.Header.Set("X-User", user)
+		resp, err := ts.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != 200 {
+			_ = resp.Body.Close()
+		}
+		return resp.StatusCode, cancel
+	}
+	for i := range maxSubscribersPerAccount {
+		if code, _ := open("u1:Une"); code != 200 {
+			t.Fatalf("flux %d : %d", i, code)
+		}
+	}
+	if code, _ := open("u1:Une"); code != http.StatusServiceUnavailable {
+		t.Errorf("flux en trop : %d", code)
+	}
+	if code, _ := open("u2:Deux"); code != 200 {
+		t.Errorf("autre compte : %d", code)
+	}
+}

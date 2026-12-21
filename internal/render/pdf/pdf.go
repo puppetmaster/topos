@@ -222,6 +222,7 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	defer func() { _ = root.Close() }() // rien en attente d'écriture
 	rc.Out = root
 	defer func() { rc.Out = nil }()
+	render.WarnUserTheme(rc)
 	render.CheckWarningTemplates(rc, "typst/topo.typ")
 	data, err := BuildData(rc)
 	if err == nil {

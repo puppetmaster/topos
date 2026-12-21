@@ -1015,6 +1015,8 @@ function dialog(o) {
 // (?topo=<topo> : topo de l'aperçu). Les « _… » ne sont jamais des identifiants de secteur. Anciennes adresses
 // (/edit/_topo, /edit/_theme, /edit/_site/<site>, /edit/<site>/<secteur>, /edit/<secteur>) : redirigées par main().
 const enc = encodeURIComponent;
+// décodage d'un morceau d'adresse qui ne lève jamais : « % » mal formé (adresse tapée à la main) : le texte tel quel
+const safeDecode = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
 const libMode = () => !!WS && !WS.standalone;
 // topo de l'aperçu à reporter dans l'adresse (pas pour le topo provisoire « _<site> »)
 const topoQ = () => (libMode() && CTX.topo && !CTX.topo.startsWith('_') ? '?topo=' + enc(CTX.topo) : '');
