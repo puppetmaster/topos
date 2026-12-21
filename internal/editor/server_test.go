@@ -181,7 +181,11 @@ func TestOverlayAPIRoundTrip(t *testing.T) {
 	}
 	post := func(mtime, overlay string) int {
 		body := `{"mtime":"` + mtime + `","name":"A","description":"","routes":[],"photos":[{"id":"main","overlay":` + overlay + `,"references":[]}]}`
-		return do(s, "POST", "/api/sector/a", nil, body).Code
+		w := do(s, "POST", "/api/sector/a", nil, body)
+		if w.Code != 200 {
+			t.Log(w.Body.String())
+		}
+		return w.Code
 	}
 	p, mt := get()
 	if p.Overlay != "full" {
@@ -320,7 +324,11 @@ func TestTextScaleAPIRoundTrip(t *testing.T) {
 	post := func(mtime, ts, size string) int {
 		body := `{"mtime":"` + mtime + `","name":"A","description":"","routes":[{"orig":0,"num":"1","name":"V","grade":"6a","line":{"photo":"main","points":[[0.1,0.9],[0.2,0.1]],"belays":[],"label":null,"name":true,"name_size":` + size + `}}],` +
 			`"photos":[{"id":"main","text_scale":` + ts + `,"references":[]}]}`
-		return do(s, "POST", "/api/sector/a", nil, body).Code
+		w := do(s, "POST", "/api/sector/a", nil, body)
+		if w.Code != 200 {
+			t.Log(w.Body.String())
+		}
+		return w.Code
 	}
 	v, mt := get()
 	if v.Photos[0].TextScale != (model.TextScale{Grade: 1, Name: 1, Badge: 1}) || v.Routes[0].Line.NameSize != nil {
@@ -404,5 +412,68 @@ func TestEventsSubscriberCap(t *testing.T) {
 	w := doPreview(s, "GET", "/_events", nil, "")
 	if w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("%d", w.Code)
+	}
+}
+
+// Voies voisines : enregistrées (sans tracé : ignorées), relues avec le numéro préfixé de leur
+// secteur ; l'abréviation du secteur s'écrit et se borne.
+func TestSaveBordersAndAbbr(t *testing.T) {
+	s, dir := newTestServer(t)
+	if err := os.WriteFile(filepath.Join(dir, "sectors", "02-b.yaml"), []byte("name: Le Bout\nroutes:\n  - num: \"3\"\n    name: Fissure\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "images", "p.jpg"), jpegBytes(t, 120, 80), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sectors", "01-a.yaml"), []byte("name: A\nphotos:\n  - id: main\n    file: ../images/p.jpg\nroutes:\n  - num: \"1\"\n    name: V\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	get := func() sectorJSON {
+		t.Helper()
+		w := do(s, "GET", "/api/sector/a", nil, "")
+		if w.Code != 200 {
+			t.Fatalf("GET : %d %s", w.Code, w.Body)
+		}
+		var v sectorJSON
+		if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	v := get()
+	if len(v.Neighbors) != 1 || v.Neighbors[0].Short != "B" || len(v.Neighbors[0].Routes) != 1 || v.Short != "A" {
+		t.Fatalf("secteurs voisins : %+v (short %q)", v.Neighbors, v.Short)
+	}
+	post := func(extra string) int {
+		t.Helper()
+		body := `{"mtime":"` + itoa(get().MTime) + `","name":"A","description":"","routes":[{"orig":0,"num":"1","name":"V"}]` + extra + `}`
+		w := do(s, "POST", "/api/sector/a", nil, body)
+		if w.Code != 200 {
+			t.Log(w.Body.String())
+		}
+		return w.Code
+	}
+	if c := post(`,"abbr":"Abcde"`); c != 400 {
+		t.Errorf("abréviation trop longue : %d", c)
+	}
+	if c := post(`,"abbr":"AA","borders":[{"sector":"b","route":"3","line":{"photo":"main","points":[[0.1,0.9],[0.1,0.1]],"belays":[],"label":null,"labels":[0.5]}},{"sector":"b","route":"3","line":null}]`); c != 200 {
+		t.Fatalf("POST : %d", c)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "sectors", "01-a.yaml"))
+	if !strings.Contains(string(b), "abbr: AA") || strings.Count(string(b), "sector: b") != 1 || !strings.Contains(string(b), "labels: [0.5]") {
+		t.Errorf("fichier inattendu :\n%s", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "topo.yaml")); !strings.HasPrefix(string(b), "format: 3\n") {
+		t.Errorf("topo.yaml non passé au format 3 :\n%s", b)
+	}
+	v = get()
+	if len(v.Borders) != 1 || v.Borders[0].Num != "B3" || v.Borders[0].Name != "Fissure" || v.Borders[0].SectorName != "Le Bout" || v.Borders[0].Line == nil {
+		t.Errorf("relecture : %+v", v.Borders)
+	}
+	if c := post(`,"borders":[]`); c != 200 {
+		t.Fatalf("retrait : %d", c)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "sectors", "01-a.yaml")); strings.Contains(string(b), "borders") {
+		t.Errorf("voies voisines non retirées :\n%s", b)
 	}
 }

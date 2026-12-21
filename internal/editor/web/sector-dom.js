@@ -411,6 +411,7 @@ function initDom() {
     }),
     el.textNote = h('p', { class: 'note', hidden: true }));
   el.sname = h('input', { type: 'text', id: 'f-sname', maxlength: 200, oninput: ev => field(() => { S.name = ev.target.value; }) });
+  el.sabbr = h('input', { type: 'text', id: 'f-sabbr', maxlength: 4, size: 5, 'aria-describedby': 'f-sabbr-note', oninput: ev => field(() => { S.abbr = ev.target.value.trim(); }) });
   el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: 'ex. 5 min depuis le parking', oninput: ev => field(() => { S.approach = ev.target.value; }) });
   el.sorient = h('input', { type: 'text', id: 'f-orientation', maxlength: 40, list: 'orientations', placeholder: 'ex. S, NE…', 'aria-describedby': 'f-orient-note', oninput: ev => { field(() => { S.orientation = ev.target.value; }); syncOrient(); } });
   el.orientRose = buildOrientRose();
@@ -440,6 +441,8 @@ function initDom() {
     } });
   el.count = h('p', { class: 'listcount', hidden: true, 'aria-live': 'polite' });
   el.listEmpty = h('p', { class: 'listempty', hidden: true });
+  // voies des secteurs voisins tracées ici (S.borders) : sous la liste, à part (renderBorders)
+  el.borderBox = h('section', { class: 'borderbox', id: 'f-borders', 'aria-labelledby': 'f-borders-title' });
   el.dPill = h('span', { class: 'pill' });
   el.dName = h('span', { class: 'nm' });
   el.routeMenu = kebab('Autres actions de la voie', () => {
@@ -468,7 +471,7 @@ function initDom() {
   el.listView = h('div', { id: 'listview' },
     h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn accent', id: 'f-addroute', onclick: addRoute, title: 'Ajouter une voie (après la sélection ; les numéros suivants se décalent si besoin)' }, '+ Voie'), h('span', { class: 'kebabbox' }, el.listMenu)),
     el.quickBar,
-    el.count, el.listEmpty, el.list);
+    el.count, el.listEmpty, el.list, el.borderBox);
   el.detailView = h('div', { id: 'detailview', hidden: true },
     // une ligne : retour à la liste, voie précédente / suivante, ⋯ (ajouter après, monter, descendre, supprimer) ; le
     // numéro et le nom, en tête du formulaire, servent de titre (renderForm)
@@ -491,6 +494,8 @@ function initDom() {
     // interdiction propre au secteur (en plus de celles du site et des voies) ; sa portée (PDF, page web) en infobulle
     h('label', { class: 'warnfield', title: WARN_HELP }, 'Interdiction / avertissement du secteur', el.swarn),
     h('p', { class: 'note', id: 'f-swarn-note' }, 'Vaut pour tout le secteur, en plus de celui du site et de ceux des voies.'),
+    h('div', { class: 'abbrrow' }, h('label', null, 'Abréviation', el.sabbr),
+      h('p', { class: 'note', id: 'f-sabbr-note' }, 'Écrite devant le numéro des voies de ce secteur tracées dans un secteur voisin (« P12 ») ; vide : l\'initiale du nom.')),
     h('p', { class: 'note secmgmt', id: 'f-secmgmt' }, 'Ordre, ajout et suppression des secteurs : ',
       h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave(siteURL(site))) ev.preventDefault(); } }, 'page du site'), ' (menu ⋯ de chaque secteur).'),
     el.orientList];

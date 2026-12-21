@@ -160,6 +160,18 @@ Là où une voie croise ou longe d'autres voies, son numéro au pied ne suffit p
 tracé » (dans la fiche, « Sur la photo ») pose un **rappel** : la même pastille, sur le trait. On la fait glisser sur
 la photo, elle reste sur le tracé ; × la retire. Les rappels figurent dans le PDF et sur la page web.
 
+### Voies des secteurs voisins
+
+Une voie à la frontière de deux secteurs est décrite dans l'un, pleine et entière ; l'autre peut la montrer à titre
+indicatif. Dans l'éditeur, sous la liste des voies, « **+ Voie d'un secteur voisin…** » : choisir le secteur puis la
+voie, « Ajouter et tracer ». Elle est tracée en tirets, sans cotation ni relais, et sa pastille porte son numéro précédé
+de l'abréviation de son secteur (« M4 » : voie 4 du Mur d'échauffement). Son nom et sa cotation restent ceux de son
+secteur ; sa fiche ne garde que son tracé, un lien vers son secteur et « Retirer de ce secteur ». La légende de la
+photo dans le PDF et la page web la nomment (« Voies voisines : M4 La fissure, 5c — Mur d'échauffement »), avec un lien
+sur la page web.
+
+L'abréviation d'un secteur se règle dans l'onglet Infos (4 caractères au plus) ; sans elle, c'est l'initiale de son nom.
+
 ### Le nom le long du tracé
 
 « Nom le long du tracé » (dans la fiche, « Sur la photo ») écrit le nom de la voie sur la photo, le long de son

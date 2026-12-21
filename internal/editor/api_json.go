@@ -158,7 +158,13 @@ type sectorJSON struct {
 	Photos        []photoJSON `json:"photos"`
 	Illustrations []illJSON   `json:"illustrations"`
 	Routes        []routeJSON `json:"routes"`
-	Issues        []string    `json:"issues"`
+	// Abbr : abréviation du secteur (vide : initiale de son nom, Short) ; Borders : voies de
+	// secteurs voisins tracées ici ; Neighbors : les autres secteurs du site et leurs voies.
+	Abbr      string         `json:"abbr"`
+	Short     string         `json:"short"`
+	Borders   []borderJSON   `json:"borders"`
+	Neighbors []neighborJSON `json:"neighbors"`
+	Issues    []string       `json:"issues"`
 	// BelayDefault : type des relais sans type propre (belay.default du thème).
 	BelayDefault string `json:"belay_default"`
 	// PitchPieces : une grande voie se dessine en morceaux colorés par cotation
@@ -173,6 +179,38 @@ type sectorJSON struct {
 	PDFPage pdfPageJSON `json:"pdf_page"`
 	// TitleFont : police des titres du thème (cotations, noms, numéros sur la photo).
 	TitleFont *fontFamilyJSON `json:"title_font,omitempty"`
+}
+
+// borderJSON : voie d'un secteur voisin tracée dans ce secteur (model.Border). En lecture, Num (numéro
+// préfixé, écrit dans la pastille), Name, Grade, Band, Color, Text et SectorName décrivent la voie d'origine
+// (vides si elle n'existe plus). À l'enregistrement, seuls Sector, Route et Line comptent.
+type borderJSON struct {
+	Sector     string    `json:"sector"`
+	Route      string    `json:"route"`
+	Line       *lineJSON `json:"line"`
+	Num        string    `json:"num,omitempty"`
+	Name       string    `json:"name,omitempty"`
+	Grade      string    `json:"grade,omitempty"`
+	Band       string    `json:"band,omitempty"`
+	Color      string    `json:"color,omitempty"`
+	Text       string    `json:"text,omitempty"`
+	SectorName string    `json:"sector_name,omitempty"`
+}
+
+// neighborJSON : un autre secteur du site et ses voies, pour choisir une voie voisine.
+type neighborJSON struct {
+	Slug   string              `json:"slug"`
+	Name   string              `json:"name"`
+	Short  string              `json:"short"`
+	Routes []neighborRouteJSON `json:"routes"`
+}
+
+type neighborRouteJSON struct {
+	Num   string `json:"num"`
+	Name  string `json:"name"`
+	Grade string `json:"grade"`
+	Color string `json:"color"`
+	Text  string `json:"text"`
 }
 
 type pdfPageJSON struct {

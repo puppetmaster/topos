@@ -269,6 +269,9 @@ La liste se filtre (`/`). « **À tracer (n)** » ne montre que les voies sans t
 - La **fiche** d'une voie contient ses données (numéro, nom, cotation, ouvreurs, description, statut, longueur,
   interdiction, longueurs d'une grande voie) et, pour une voie tracée, **Sur la photo** : nom écrit le long du tracé
   (côté, position, taille) et type de relais.
+- **Secteurs voisins**, sous la liste : les voies d'autres secteurs tracées ici en tirets, à titre indicatif, et
+  « + Voie d'un secteur voisin… » pour en ajouter une (secteur, voie, « Ajouter et tracer »). Voir
+  [Voies des secteurs voisins](contenu.md#voies-des-secteurs-voisins).
 - **Saisie rapide** (« ✎ Saisie rapide ») : chaque ligne de la liste devient éditable, nom et cotation. `Tab` passe au
   champ suivant, `Entrée` au même champ de la voie suivante ; `Entrée` sur la dernière crée une nouvelle voie. Idéal
   pour saisir un secteur depuis un vieux topo papier.

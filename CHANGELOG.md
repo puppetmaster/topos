@@ -14,6 +14,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   fraction de sa longueur), là où la voie croise ou longe d'autres voies. Dans l'éditeur : « + Étiquette sur le
   tracé » dans la carte « Sur la photo », puis glisser la pastille le long du trait. Dessinés dans le PDF et sur la
   page web ; les autres pastilles, cotations et noms s'en écartent.
+- Voies des secteurs voisins : une voie à la frontière, décrite dans un autre secteur du site, peut être tracée ici à
+  titre indicatif (`borders`) : tirets, sans cotation ni relais, pastille au numéro préfixé de l'abréviation de son
+  secteur (« M4 » ; `abbr`, sinon l'initiale du nom). La légende de la photo (PDF) et la page web la nomment, avec un
+  lien vers sa fiche. Dans l'éditeur : « + Voie d'un secteur voisin… » sous la liste des voies ; abréviation dans
+  l'onglet Infos.
+- Format 3 : `labels`, `borders` et `abbr` ; l'éditeur l'écrit dans le fichier racine dès qu'un secteur en utilise
+  un. Les versions précédentes de croquis refusent alors le topo avec un message clair.
 
 ### Modifié
 - Éditeur : le départ commun sort de « Grande voie » pour une carte « Départ » de la fiche, valable pour toute voie.

@@ -432,6 +432,15 @@ try {
   ok('rappel : « + Étiquette sur le tracé » pose une pastille au milieu du tracé', await P.ev(`(() => { const r = S.routes.find(x => x.id === S.sel); return JSON.stringify(r.line.labels) === '[0.5]' && !!document.querySelector('#ov [data-recall="0"][data-badge="' + r.id + '"]') && /2 étiquettes/.test(document.querySelector('#f-onphoto-sum').textContent); })()`));
   await P.click('[data-recall-row="0"] .btn'); await P.settle();
   ok('rappel : × le retire', await P.ev(`(() => { const r = S.routes.find(x => x.id === S.sel); return !r.line.labels && !document.querySelector('#ov [data-recall]'); })()`));
+  // voies voisines : « + Voie d'un secteur voisin… », secteur et voie, « Ajouter et tracer » ; fiche à part, retrait
+  await P.ev(`deselect()`); await P.settle();
+  ok('voisines : section sous la liste, avec son bouton', await P.ev(`!document.querySelector('#f-borders').hidden && !!document.querySelector('#f-border-new')`));
+  await P.click('#f-border-new'); await sleep(100);
+  await P.ev(`(() => { const s = document.querySelector('#f-border-route'); s.value = s.options[1].value; s.dispatchEvent(new Event('change')); })()`);
+  await P.click('#f-border-add'); await P.settle();
+  ok('voisines : ajoutée, choisie, outil Tracer, hors de la liste des voies', await P.ev(`(() => { const r = selRoute(); return !!r && !!r.ext && S.mode === 'draw' && !S.routes.includes(r) && /^P/.test(r.num) && !!document.querySelector('#f-border-open') && !document.querySelector('#f-num'); })()`));
+  await P.click('#f-border-del'); await P.settle();
+  ok('voisines : « Retirer de ce secteur »', await P.ev(`!borders().length && !selRoute()`));
   await loadSector('#voie-2');
   ok('« Sur la photo » : rouvert au rechargement', await P.ev(`document.querySelector('#f-onphoto').open && !!document.querySelector('#f-nameon')`));
   await P.click('#f-onphoto > summary'); await sleep(200);

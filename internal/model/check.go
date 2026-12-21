@@ -194,6 +194,15 @@ func (t *Topo) checkTopoMeta(c *checker) {
 	if usesCover && max(t.Format, 1) < FormatCoverDesign {
 		warnf("topo.yaml", "cover_design demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatCoverDesign)
 	}
+	// étiquettes de rappel, voies voisines, abréviation (format 3) : même raison
+	if !t.InLibrary() && max(t.Format, 1) < FormatBorders {
+		for _, st := range t.Sites {
+			if slices.ContainsFunc(st.Sectors, func(s *Sector) bool { return s.FormatNeeded() >= FormatBorders }) {
+				warnf("topo.yaml", "labels, borders et abbr demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatBorders)
+				break
+			}
+		}
+	}
 	if t.Banner != "" {
 		checkImage("topo.yaml", t.BannerAbs)
 	}

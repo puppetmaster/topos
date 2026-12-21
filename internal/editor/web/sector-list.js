@@ -66,6 +66,7 @@ function renderList() {
       h('span', { class: 'gr' }, effGrade(r) || ''))));
     el.listDnD = canSort;
   }
+  renderBorders();
   el.count.hidden = !filtered;
   el.count.textContent = `${vis.length} voie${vis.length > 1 ? 's' : ''} sur ${S.routes.length}` + (S.untraced ? ' : à tracer' : '');
   el.listEmpty.hidden = vis.length > 0;
@@ -173,6 +174,69 @@ function syncRoutesView() {
   if (!detail) return;
   el.dPill.textContent = r.num; el.dPill.style.background = r.color; el.dPill.style.color = r.text;
   el.dName.textContent = r.name || '(sans nom)';
+  el.dPill.classList.toggle('border', !!r.ext); if (r.ext) { el.dPill.style.background = '#fff'; el.dPill.style.color = r.color; el.dPill.style.borderColor = r.color; }
+  el.routeMenu.closest('.kebabbox').hidden = !!r.ext; // ajouter après, monter, renuméroter, supprimer : pas pour une voie voisine
+}
+
+// ----- voies des secteurs voisins (S.borders) -----
+// Sous la liste : celles tracées ici (un clic les choisit), puis « + Voie d'un secteur voisin… » : le secteur, la voie,
+// « Ajouter et tracer ». Elles ne se numérotent ni ne se décrivent ici : seule leur fiche d'origine les modifie.
+let borderPick = null; // { sector, route } en cours de choix
+function renderBorders() {
+  const box = el.borderBox, nbs = S.neighbors || [];
+  if (!box) return;
+  const list = borders();
+  box.hidden = !list.length && !nbs.some(n => n.routes.length);
+  if (box.hidden) { box.replaceChildren(); return; }
+  const items = list.map(r => h('li', { class: r.id === S.sel ? 'sel' : '', role: 'option', tabindex: 0, 'aria-selected': String(r.id === S.sel), 'data-border': r.id,
+    onclick: () => selectRoute(r.id), onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectRoute(r.id); } } },
+  h('span', { class: 'pill border', style: { color: r.color, borderColor: r.color } }, r.num),
+  h('span', { class: 'nm' }, r.name || '(voie disparue)'), lineTag(r), h('span', { class: 'tag' }, r.ext.sectorName), h('span', { class: 'gr' }, r.grade || '')));
+  let pick;
+  if (borderPick) {
+    const sec = nbs.find(n => n.slug === borderPick.sector) || nbs[0];
+    const taken = new Set(list.filter(b => b.ext.sector === sec.slug && b.line).map(b => b.ext.route));
+    const ssel = h('select', { id: 'f-border-sector', 'aria-label': 'Secteur voisin', onchange: ev => { borderPick = { sector: ev.target.value, route: '' }; renderBorders(); $('#f-border-route').focus(); } },
+      nbs.filter(n => n.routes.length).map(n => h('option', { value: n.slug, selected: n.slug === sec.slug }, n.name)));
+    const rsel = h('select', { id: 'f-border-route', 'aria-label': 'Voie du secteur voisin', onchange: ev => { borderPick.route = ev.target.value; } },
+      h('option', { value: '' }, 'Choisir une voie…'),
+      sec.routes.map(rt => h('option', { value: rt.num, disabled: taken.has(rt.num) || null, selected: rt.num === borderPick.route }, `${rt.num} · ${rt.name}${rt.grade ? ' (' + rt.grade + ')' : ''}${taken.has(rt.num) ? ' — déjà ici' : ''}`)));
+    borderPick.sector = sec.slug;
+    pick = h('div', { class: 'borderpick' }, h('label', null, 'Secteur', ssel), h('label', null, 'Voie', rsel),
+      h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'btn sm primary', id: 'f-border-add', onclick: () => addBorder(sec, borderPick.route) }, 'Ajouter et tracer'),
+        h('button', { type: 'button', class: 'btn sm', onclick: () => { borderPick = null; renderBorders(); } }, 'Annuler')));
+  } else {
+    pick = nbs.some(n => n.routes.length) ? h('button', { type: 'button', class: 'linkbtn', id: 'f-border-new', onclick: () => { borderPick = { sector: '', route: '' }; renderBorders(); } }, '+ Voie d\'un secteur voisin…') : null;
+  }
+  box.replaceChildren(h('h3', { class: 'subhead', id: 'f-borders-title' }, 'Secteurs voisins'),
+    list.length ? h('ul', { class: 'borderlist', role: 'listbox', 'aria-labelledby': 'f-borders-title' }, items) : h('p', { class: 'note' }, 'Une voie à la frontière, décrite dans un autre secteur, peut être tracée ici à titre indicatif (tirets, sans cotation).'),
+    pick);
+}
+
+function addBorder(sec, num) {
+  const rt = sec.routes.find(x => x.num === num);
+  if (!rt) { toast('Choisissez une voie du secteur ' + sec.name, 'warn'); const s = $('#f-border-route'); if (s) s.focus(); return; }
+  pushHistory(); S.typing = false;
+  const b = mkBorder({ sector: sec.slug, route: rt.num, num: sec.short + rt.num, name: rt.name, grade: rt.grade, color: rt.color, text: rt.text, sector_name: sec.name });
+  S.borders = borders().concat(b); borderPick = null;
+  selectRoute(b.id); startDraw(b); updateStatus();
+}
+
+// fiche d'une voie voisine : ce qu'elle est, où la modifier, son tracé ici (tracer, rappels), la retirer
+function borderForm(r) {
+  const x = r.ext, url = secURL(site, x.sector) + '#voie-' + encodeURIComponent(x.route), n = r.line ? r.line.points.length : 0;
+  el.form.replaceChildren(...[
+    h('div', { class: 'titlerow bordertitle' }, h('span', { class: 'pill border', style: { color: r.color, borderColor: r.color } }, r.num), h('strong', null, r.name || '(voie disparue)')),
+    h('p', { class: 'note', id: 'f-border-note' }, r.name ? `Voie du secteur ${x.sectorName}${r.grade ? ' (' + r.grade + ')' : ''} : nom, cotation et description se modifient dans ce secteur. Ici, seul son tracé, en tirets, à titre indicatif.`
+      : `La voie ${x.route} n'existe plus dans le secteur ${x.sectorName} : retirez-la, ou recréez-la là-bas.`),
+    h('p', null, h('a', { href: url, id: 'f-border-open', onclick: ev => { if (!guardLeave(url)) ev.preventDefault(); } }, 'Ouvrir dans le secteur ' + x.sectorName + ' ›')),
+    n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé' : 'Tracer sur cette photo'),
+      h('span', { class: 'note' }, 'Cliquez sur la photo, du pied au sommet.')) : null,
+    r.line && n >= 2 ? h('details', { class: 'card', open: true }, h('summary', null, h('span', { class: 'cardtitle' }, 'Sur la photo')), h('div', { class: 'cardbody' }, recallControls(r))) : null,
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn sm danger', id: 'f-border-del', onclick: () => {
+      pushHistory(); S.borders = borders().filter(b => b !== r); deselect(); updateStatus(); toast('Voie voisine retirée de ce secteur (Ctrl+Z pour annuler)');
+    } }, 'Retirer de ce secteur'))].filter(Boolean));
 }
 
 
@@ -205,6 +269,7 @@ function renderForm() {
   }
   S.shownSel = r && !S.quick ? S.sel : null;
   if (!r) { el.form.replaceChildren(); return; }
+  if (r.ext) return borderForm(r);
   const bind = (prop, conv) => ev => field(() => { r[prop] = conv ? conv(ev.target.value) : ev.target.value; });
   let numBefore = r.num;
   let numColor = () => {}; // couleur du numéro (titre) quand la cotation change ; fixée plus bas

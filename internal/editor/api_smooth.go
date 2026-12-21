@@ -21,6 +21,8 @@ type smoothLine struct {
 	Label  *[2]float64  `json:"label"`
 	// Labels : étiquettes de rappel (fractions du tracé, voir model.Line.Labels).
 	Labels []float64 `json:"labels"`
+	// Border : voie d'un secteur voisin (ni cotation ni relais).
+	Border bool `json:"border"`
 	// LabelHint : position souhaitée de la pastille quand elle n'est pas imposée
 	// (départ commun : à côté de celle de la référence) ; Num : son texte (largeur).
 	LabelHint *[2]float64 `json:"label_hint"`
@@ -218,7 +220,7 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 		if len(l.Labels) > model.MaxLabels {
 			l.Labels = l.Labels[:model.MaxLabels]
 		}
-		in[i] = render.LineInput{Points: pts, Nodes: l.Nodes, Label: clampPair(l.Label), Labels: l.Labels, LabelHint: clampPair(l.LabelHint), Num: l.Num, Grade: l.Grade, GradePos: clampPair(l.GradePos),
+		in[i] = render.LineInput{Points: pts, Nodes: l.Nodes, Label: clampPair(l.Label), Labels: l.Labels, Border: l.Border, LabelHint: clampPair(l.LabelHint), Num: l.Num, Grade: l.Grade, GradePos: clampPair(l.GradePos),
 			Belays: l.Belays, Top: l.Top,
 			NameText: strings.TrimSpace(l.Name), NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize,
 			PitchGrades: l.PitchGrades, PitchFirst: l.PitchFirst, PitchPos: clampPitchPos(l.PitchPos), Warn: l.Warn}

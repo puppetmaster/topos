@@ -27,10 +27,30 @@ import (
 //   - décrire le changement dans docs/format.md (« Historique du format »).
 //
 // Format 2 : couvertures composées (`cover_design:` de topo.yaml et de site.yaml).
-const FormatVersion = 2
+// Format 3 : étiquettes de rappel (`labels:` d'un tracé), voies voisines (`borders:`) et
+// abréviation d'un secteur (`abbr:`).
+const FormatVersion = 3
 
 // FormatCoverDesign : premier format qui connaît `cover_design:`.
 const FormatCoverDesign = 2
+
+// FormatBorders : premier format qui connaît `labels:`, `borders:` et `abbr:` (secteurs).
+const FormatBorders = 3
+
+// FormatNeeded : format qu'exige le contenu du secteur (1 s'il n'utilise aucune nouveauté).
+func (s *Sector) FormatNeeded() int {
+	if s.Abbr != "" || len(s.Borders) > 0 {
+		return FormatBorders
+	}
+	for _, r := range s.Routes {
+		for _, l := range r.AllLines() {
+			if l != nil && len(l.Labels) > 0 {
+				return FormatBorders
+			}
+		}
+	}
+	return 1
+}
 
 // ErrNewerFormat : fichier d'un format plus récent que FormatVersion (mettre topo à jour).
 var ErrNewerFormat = errors.New("format plus récent que cette version de croquis")

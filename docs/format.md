@@ -59,6 +59,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 |---|---|---|
 | 1 | décembre 2026 (0.x) | Première version numérotée : le format décrit dans ce document. Les topos écrits avant, sans `format:`, sont au format 1. |
 | 2 | 0.11 | Couvertures composées : clé `cover_design:` de `topo.yaml` et de `site.yaml`. L'éditeur écrit `format: 2` dans `topo.yaml` (ou dans `library.yaml` pour un site de bibliothèque) dès qu'une couverture composée est enregistrée ; un topo qui n'en a pas reste au format 1, lisible par les versions précédentes. |
+| 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`) et abréviation (`abbr:`). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
 
 ## Organisation des dossiers
 
@@ -206,6 +207,7 @@ pages:
 |---|---|---|---|
 | `name` | texte | **obligatoire** | Nom du secteur. |
 | `warning` | [Avertissement](#avertissement) | | Interdiction ou avertissement pour tout le secteur. |
+| `abbr` | texte, 4 caractères au plus | initiale du nom | Abréviation écrite devant le numéro des voies de ce secteur tracées dans un secteur voisin (`P` : « P12 »). Sans elle : l'initiale du premier mot du nom qui n'est pas un article. |
 | `description` | Markdown | | Présentation. |
 | `approach` | Markdown | | Accès au secteur. |
 | `orientation` | texte | | Orientation de la paroi (`Sud-Est`). |
@@ -215,8 +217,30 @@ pages:
 | `photos` | liste de [Photo](#photo) | | Photos sur lesquelles les voies sont tracées. |
 | `illustrations` | liste d'[Illustration](#illustration) | | Images décoratives. |
 | `routes` | liste de [Voie](#voie) | **obligatoire** (peut être vide) | Voies, dans l'ordre de la liste. |
+| `borders` | liste de [Voie voisine](#voie-voisine) | | Voies d'autres secteurs du site tracées ici à titre indicatif. |
 
 Les chemins d'images d'un secteur sont relatifs au fichier du secteur : `../images/mur.jpg`.
+
+### Voie voisine
+
+Une voie à la frontière de deux secteurs est décrite dans l'un ; l'autre peut la tracer sur sa photo, à titre
+indicatif : trait en tirets, sans cotation ni relais, pastille au numéro préfixé de l'abréviation de son secteur
+(« M4 »). La légende de la photo du PDF et la page web la nomment, avec un lien vers sa fiche.
+
+| Clé | Type | Défaut | Description |
+|---|---|---|---|
+| `sector` | identifiant de secteur | **obligatoire** | Secteur du même site qui décrit la voie (nom du fichier sans numéro d'ordre : `mur-echauffement`). |
+| `route` | numéro de voie | **obligatoire** | Son numéro dans ce secteur. |
+| `line` | [Tracé](#tracé) | **obligatoire** | Son tracé sur une photo de ce secteur : `photo`, `points`, `labels` ; les relais, le départ commun et le nom sont ignorés. |
+
+```yaml
+borders:
+  - sector: mur-echauffement
+    route: "4"
+    line: {photo: main, points: [[0.08, 0.92], [0.07, 0.1]], labels: [0.6]}
+```
+
+`croquis check` refuse un secteur inconnu ou le secteur lui-même, une voie inconnue et un tracé incomplet.
 
 ### Photo
 
