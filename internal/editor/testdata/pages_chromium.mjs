@@ -654,6 +654,39 @@ try {
     `(() => { const i = ${topoTitle}; i.value += ' bis'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`, `${topoTitle}.value`);
   await undoRedo('apparence', '/edit/topo/' + topo + '/_apparence', `!!document.querySelector('#pitch-labels')`,
     `document.querySelector('#pitch-labels').click()`, `document.querySelector('#pitch-labels').checked`);
+  // Fichier changé ailleurs : bandeau, « Recharger » (sauf le site, rechargé tout seul sans modification en cours),
+  // puis « Garder ma version » après une modification : la version de la page est écrite
+  const conflictFlow = async (name, url, ready, files, edit, mine, autoReload) => {
+    const read = () => files.map(f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '').join('\n');
+    const poll = `window.dispatchEvent(new Event('focus'))`, bar = `!!document.querySelector('#conflict-reload')`;
+    await P.goto(BASE + url); await P.waitFor(ready); await P.settle();
+    await sleep(1100); // date de fichier distincte
+    fs.appendFileSync(files[0], '# changé ailleurs 1\n');
+    await P.ev(poll);
+    if (autoReload) await P.waitFor(`[...document.querySelectorAll('.toast')].some(t => /modifié ailleurs/.test(t.textContent))`);
+    else { await P.waitFor(bar); await P.ev(`document.querySelector('#conflict-reload').click()`); await P.waitFor(`!${bar}`); }
+    await P.settle();
+    const kept = read().includes('# changé ailleurs 1');
+    await sleep(1100);
+    fs.appendFileSync(files[0], '# changé ailleurs 2\n');
+    await P.ev(edit);
+    await P.ev(poll);
+    await P.waitFor(bar);
+    const keep = `[...document.querySelectorAll('.modal .btn')].find(b => b.textContent === 'Remplacer par ma version')`;
+    await P.ev(`document.querySelector('#conflict-keep').click()`);
+    await P.waitFor(`!!${keep}`); await P.ev(`${keep}.click()`);
+    await P.waitFor(`!${bar}`);
+    let ok2 = false;
+    for (let i = 0; i < 75 && !ok2; i++) { await sleep(200); ok2 = mine.test(read()); }
+    await P.settle();
+    ok(name + ' : conflit, rechargement, « Garder ma version »', kept && ok2, read().slice(0, 200));
+  };
+  await conflictFlow('informations du topo', '/edit/topo/' + topo + '/_infos', `!!document.querySelector('#open-intro')`, [path.join(TOPO_DIR, 'topo.yaml')],
+    `(() => { const i = ${topoTitle}; i.value += ' MIEN'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`, /^title: .*MIEN$/m);
+  await conflictFlow('fiche du site', '/edit/site/demo/_infos', `!!document.querySelector('#site-draft')`, [path.join(TOPO_DIR, 'sites/demo/site.yaml')],
+    `document.querySelector('#site-draft').click()`, /^draft: true$/m, true);
+  await conflictFlow('apparence', '/edit/topo/' + topo + '/_apparence', `!!document.querySelector('#pitch-labels')`, [path.join(TOPO_DIR, 'topo.yaml'), path.join(TOPO_DIR, 'theme/theme.yaml')],
+    `document.querySelector('#pitch-labels').click()`, /labels: false/);
   // téléphone : le nom du secteur du fil d'Ariane reste lisible, sans débordement horizontal
   await P.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
