@@ -131,7 +131,7 @@ func (c *Cache) Variants(src string, widths []int, quality int) ([]Variant, erro
 		}
 		seen[tw] = true
 		name := key(info.Sum, w, quality)
-		s := &step{name: name, tw: tw, th: info.H * tw / info.W}
+		s := &step{name: name, tw: tw, th: max(1, info.H*tw/info.W)} // au moins 1 px : une image très large (20000×2) donnait 0
 		s.v = Variant{Path: filepath.Join(c.Dir, name), Width: s.tw, Height: s.th}
 		s.have = hasVariant(root, name)
 		steps = append(steps, s)

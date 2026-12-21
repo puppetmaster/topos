@@ -79,6 +79,37 @@ assert.strictEqual(env.run('S.undo.length'), 1);
 env.run('for (let i = 0; i < 320; i++) pushHistory();');
 assert.strictEqual(env.run('S.undo.length'), 300);
 assert.strictEqual(env.run('S.redo.length'), 0, 'une nouvelle action vide « rétablir »');
+// plafond pendant un tracé commencé au bas de la pile (S.drawMark = 0) : l'état d'avant le tracé reste au fond
+env = sector();
+env.run(`S.name = 'Avant'; S.drawMark = 0; pushHistory(); S.name = 'Pendant'; for (let i = 0; i < 320; i++) pushHistory();`);
+assert.strictEqual(env.run('S.undo.length'), 300);
+assert.strictEqual(env.run('S.drawMark'), 0);
+assert.strictEqual(JSON.parse(env.run('S.undo[0]')).name, 'Avant', 'l\'état d\'avant le tracé n\'est jamais oublié');
+env.run('squashDraw()');
+assert.strictEqual(env.run('S.undo.length'), 1, 'la séance de tracé : une seule étape');
+env.run('undo()');
+assert.strictEqual(env.run('S.name'), 'Avant');
+
+// photo ajoutée : une étape d'annulation ; annuler une modification antérieure ne la retire jamais en silence
+{
+const pe = sector(); // propre à ce test : la suite, asynchrone, finit après les autres (qui réaffectent env)
+pe.run(`api = async () => ({ mtime: '2', photos: [{ id: 'p2', file: 'p2.jpg', url: '/media/p2.jpg', w: 10, h: 10, references: [], annotations: [] }] });
+  loadPhoto = () => {}; renderAll = () => {}; toast = () => {};
+  globalThis.FormData = class { append() {} };
+  pushHistory(); S.name = 'Renommé';
+  S.savedP = structuredClone(payload()); S.savedKey = keyOf(S.savedP); // renommage déjà enregistré`);
+(async () => {
+  await pe.run(`uploadPhotoFile({ name: 'p2.jpg', type: 'image/jpeg' })`);
+  eq(pe.run('S.photos.map(p => p.id)'), ['p2']);
+  assert.strictEqual(pe.run('S.undo.length'), 2, 'l\'ajout est une étape');
+  pe.run('undo()');
+  eq(pe.run('S.photos.map(p => p.id)'), [], 'Ctrl+Z : retire la photo ajoutée');
+  assert.strictEqual(pe.run('S.name'), 'Renommé', '… et rien d\'autre');
+  pe.run('redo()');
+  eq(pe.run('S.photos.map(p => p.id)'), ['p2']);
+  console.log('sector_state_test.js (photo) : ok');
+})().catch(e => { console.error(e); process.exit(1); });
+}
 
 // points : insertion et suppression renumérotent relais et nœuds
 env = sector();

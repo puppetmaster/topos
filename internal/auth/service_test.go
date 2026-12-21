@@ -192,3 +192,29 @@ func TestSetPassword(t *testing.T) {
 		t.Errorf("compte inconnu : %v", err)
 	}
 }
+
+// Invitation vers l'adresse d'un compte désactivé : ErrExists (message prévu), jamais
+// l'erreur brute de la base (contrainte d'unicité).
+func TestAcceptDisabledAccount(t *testing.T) {
+	s, _, slug := setup(t)
+	ctx := context.Background()
+	wsID, _, err := s.WorkspaceID(ctx, slug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := mail("off")
+	u, err := s.CreateUser(ctx, m, "Off", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetDisabled(ctx, u.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	tok, err := s.Invite(ctx, wsID, m, auth.Grant{Role: auth.Viewer, ScopeKind: auth.ScopeWorkspace}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Accept(ctx, tok, nil, "Off", "un-mot-de-passe-long"); !errors.Is(err, auth.ErrExists) {
+		t.Errorf("compte désactivé : %v", err)
+	}
+}

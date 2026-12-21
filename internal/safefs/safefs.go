@@ -18,6 +18,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -30,7 +31,7 @@ var ErrSymlink = errors.New("lien symbolique refusé")
 var ErrEscape = errors.New("chemin hors du dossier du topo")
 
 // ErrReserved : nom de composant interdit (périphérique réservé de Windows,
-// point ou espace final). Refusé sur toutes les plateformes : un topo partagé
+// point ou espace final, caractère < > : " | ? *). Refusé sur toutes les plateformes : un topo partagé
 // doit rester utilisable partout, et lire « CON » bloquerait sous Windows.
 var ErrReserved = errors.New("nom de fichier réservé ou invalide")
 
@@ -38,8 +39,8 @@ var reservedDevices = map[string]bool{"CON": true, "PRN": true, "AUX": true, "NU
 
 // checkComponents refuse les composants de rel (séparateurs "/" ou "\\") qui sont
 // des noms de périphériques Windows (CON, PRN, AUX, NUL, COM1–9, LPT1–9, avec
-// n'importe quelle extension, sans tenir compte de la casse) ou qui se
-// terminent par un point ou une espace.
+// n'importe quelle extension, sans tenir compte de la casse), qui se terminent
+// par un point ou une espace, ou qui contiennent un caractère < > : " | ? *.
 func checkComponents(rel string) error {
 	for _, c := range strings.FieldsFunc(rel, func(r rune) bool { return r == '/' || r == '\\' }) {
 		if c == "." || c == ".." {
@@ -47,6 +48,10 @@ func checkComponents(rel string) error {
 		}
 		if strings.HasSuffix(c, ".") || strings.HasSuffix(c, " ") {
 			return fmt.Errorf("%w : %q (point ou espace final)", ErrReserved, c)
+		}
+		// caractères interdits par Windows (« : » ouvrirait un flux NTFS caché : a.yaml:x)
+		if i := strings.IndexAny(c, `<>:"|?*`); i >= 0 {
+			return fmt.Errorf("%w : %q (caractère %q interdit)", ErrReserved, c, c[i])
 		}
 		stem, _, _ := strings.Cut(c, ".")
 		stem = strings.ToUpper(strings.TrimRight(stem, " "))
@@ -309,7 +314,28 @@ func (w *Writer) commit(at *time.Time) (int64, error) {
 		_ = w.root.Remove(w.tmp)
 		return 0, err
 	}
+	// Le renommage lui-même n'est durable qu'une fois le dossier synchronisé : sans cela,
+	// une panne juste après peut ramener l'ancien contenu. Au mieux : certains systèmes de
+	// fichiers refusent fsync sur un dossier, le fichier écrit reste valable.
+	_ = syncDir(w.root, path.Dir(w.dst))
 	return mtime, nil
+}
+
+// syncDir synchronise le dossier dir de root (entrées : renommages, créations). Sans
+// effet sous Windows (un dossier ne s'y synchronise pas).
+func syncDir(root *os.Root, dir string) error {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	d, err := root.Open(dir)
+	if err != nil {
+		return err
+	}
+	err = d.Sync()
+	if cerr := d.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
 
 // CopyFromAt est CopyFrom avec la date de modification t posée avant le renommage.

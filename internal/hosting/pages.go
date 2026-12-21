@@ -13,6 +13,8 @@ import (
 
 	"github.com/puppetmaster/topos/internal/auth"
 	"github.com/puppetmaster/topos/internal/editor"
+	"github.com/puppetmaster/topos/internal/store"
+	"github.com/puppetmaster/topos/internal/store/pgstore"
 )
 
 //go:embed style.css
@@ -175,6 +177,24 @@ func (h *Host) page(w http.ResponseWriter, r *http.Request, code int, title, bod
 	_ = t.ExecuteTemplate(w, "layout", data)
 }
 
+// shownErrors : erreurs écrites pour l'utilisateur (comptes, rôles, espaces), montrées telles quelles.
+var shownErrors = []error{auth.ErrBadLogin, auth.ErrNoSession, auth.ErrBadToken, auth.ErrExists, auth.ErrNotFound, auth.ErrBadEmail,
+	auth.ErrBadName, auth.ErrLastOwner, auth.ErrBadRole, auth.ErrWrongAccount, auth.ErrWeakPassword, auth.ErrTooManyAttempts,
+	pgstore.ErrNoWorkspace, store.ErrExists, store.ErrQuota}
+
+// userError : message d'une erreur pour la page. Les erreurs prévues (shownErrors) sont
+// montrées ; les autres (base de données, disque…) sont journalisées avec what, la page ne
+// dit que « erreur interne » (rien du schéma ni des chemins du serveur).
+func (h *Host) userError(what string, err error) string {
+	for _, e := range shownErrors {
+		if errors.Is(err, e) {
+			return e.Error()
+		}
+	}
+	h.cfg.Logf("%s : %v", what, err)
+	return "erreur interne : réessayez, ou prévenez l'administrateur du service"
+}
+
 // sameOrigin : une écriture (POST) doit venir de l'origine même de la page.
 func (h *Host) sameOrigin(r *http.Request) bool {
 	// formulaire : le navigateur peut envoyer « Origin: null » (politique de référent) ;
@@ -266,15 +286,31 @@ func (h *Host) login(w http.ResponseWriter, r *http.Request) {
 	next := h.safeNext(r.FormValue("suite"))
 	if r.Method == http.MethodPost {
 		email := r.PostFormValue("email")
+		// échecs récents bornés par adresse IP et par compte (fenêtre glissante) : ni mot de
+		// passe deviné à la chaîne, ni rafale de calculs argon2id
+		ipKey, emailKey := clientIP(r), ""
+		if e, err := auth.NormEmail(email); err == nil {
+			emailKey = e
+		}
+		if h.loginIP.Blocked(ipKey) || h.loginEmail.Blocked(emailKey) {
+			w.Header().Set("Retry-After", strconv.Itoa(int(loginWindow/time.Second)))
+			h.page(w, r, http.StatusTooManyRequests, "Connexion", tplLogin, map[string]any{"Error": auth.ErrTooManyAttempts.Error(), "Email": email, "Next": next})
+			return
+		}
 		tok, _, err := h.auth.Login(r.Context(), email, r.PostFormValue("password"))
 		if err != nil {
 			code := http.StatusUnauthorized
-			if !errors.Is(err, auth.ErrBadLogin) {
+			if errors.Is(err, auth.ErrBadLogin) {
+				h.loginIP.Fail(ipKey)
+				h.loginEmail.Fail(emailKey)
+			} else {
 				code = http.StatusInternalServerError
+				h.cfg.Logf("connexion : %v", err)
 			}
 			h.page(w, r, code, "Connexion", tplLogin, map[string]any{"Error": auth.ErrBadLogin.Error(), "Email": email, "Next": next})
 			return
 		}
+		h.loginEmail.Reset(emailKey)
 		h.setSession(w, tok, int(auth.SessionTTL/time.Second))
 		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
@@ -297,7 +333,7 @@ func (h *Host) invitation(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		sess, _, err := h.auth.Accept(r.Context(), tok, cur, r.PostFormValue("name"), r.PostFormValue("password"))
 		if err != nil {
-			data["Error"] = err.Error()
+			data["Error"] = h.userError("invitation", err)
 			h.page(w, r, http.StatusBadRequest, "Invitation", tplInvite, data)
 			return
 		}
@@ -315,7 +351,7 @@ func (h *Host) reset(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		sess, _, err := h.auth.ResetPassword(r.Context(), tok, r.PostFormValue("password"))
 		if err != nil {
-			h.page(w, r, http.StatusBadRequest, "Mot de passe", tplReset, map[string]any{"Error": err.Error(), "Token": tok})
+			h.page(w, r, http.StatusBadRequest, "Mot de passe", tplReset, map[string]any{"Error": h.userError("mot de passe", err), "Token": tok})
 			return
 		}
 		h.setSession(w, sess, int(auth.SessionTTL/time.Second))
@@ -386,7 +422,7 @@ func (h *Host) members(w http.ResponseWriter, r *http.Request) {
 			}
 			t, err := h.auth.Invite(r.Context(), v.ws.id, email, g, v.user.ID)
 			if err != nil {
-				data["Error"] = err.Error()
+				data["Error"] = h.userError("invitation", err)
 				break
 			}
 			link := h.origin("") + "/invitation?t=" + t
@@ -406,7 +442,7 @@ func (h *Host) members(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if err := h.auth.Revoke(r.Context(), v.ws.id, r.PostFormValue("user"), r.PostFormValue("kind"), r.PostFormValue("slug"), v.user.ID); err != nil {
-				data["Error"] = err.Error()
+				data["Error"] = h.userError("retrait d'un rôle", err)
 			} else {
 				data["Info"] = "Rôle retiré."
 			}

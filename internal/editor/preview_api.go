@@ -52,11 +52,13 @@ var (
 
 // previewState : état de l'aperçu (un rendu à la fois, le plus récent gagne).
 type previewState struct {
-	mu     sync.Mutex // protège cancel, gen, hits
-	cancel context.CancelFunc
-	gen    int
-	hits   []time.Time
-	run    sync.Mutex // un seul rendu à la fois
+	mu sync.Mutex // protège cancels, hits
+	// cancels, hits : par compte (Options.Identify ; « » : croquis serve, une seule personne).
+	// Un compte n'annule que ses propres rendus et n'use que son propre débit : dans un
+	// espace hébergé, un membre ne bloque pas les aperçus des autres.
+	cancels map[string]*previewRun
+	hits    map[string][]time.Time
+	run     sync.Mutex // un seul rendu à la fois
 	// measureMu : une seule mesure des photos (/api/photo-widths) à la fois.
 	measureMu sync.Mutex
 
@@ -93,22 +95,56 @@ type previewSite struct {
 
 func (s *Server) previewBase() string { return filepath.Join(s.cacheDir, "preview") }
 
-// allowPreview limite le débit des requêtes d'aperçu.
-func (p *previewState) allow(now time.Time) bool {
+// allow limite le débit des requêtes d'aperçu du compte who.
+func (p *previewState) allow(who string, now time.Time) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	keep := p.hits[:0]
-	for _, h := range p.hits {
-		if now.Sub(h) < previewWindow {
-			keep = append(keep, h)
+	if p.hits == nil {
+		p.hits = map[string][]time.Time{}
+	}
+	for k, hs := range p.hits { // fenêtres périmées (comptes partis) : oubliées
+		keep := hs[:0]
+		for _, h := range hs {
+			if now.Sub(h) < previewWindow {
+				keep = append(keep, h)
+			}
+		}
+		if len(keep) == 0 {
+			delete(p.hits, k)
+		} else {
+			p.hits[k] = keep
 		}
 	}
-	p.hits = keep
-	if len(p.hits) >= previewMaxPerWin {
+	if len(p.hits[who]) >= previewMaxPerWin {
 		return false
 	}
-	p.hits = append(p.hits, now)
+	p.hits[who] = append(p.hits[who], now)
 	return true
+}
+
+// previewRun : un rendu en cours (son annulation).
+type previewRun struct{ cancel context.CancelFunc }
+
+// supersede annule le rendu en cours du compte who (le plus récent gagne) et enregistre
+// cancel à sa place ; done l'oublie quand le rendu est fini.
+func (p *previewState) supersede(who string, cancel context.CancelFunc) (done func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.cancels == nil {
+		p.cancels = map[string]*previewRun{}
+	}
+	if c := p.cancels[who]; c != nil {
+		c.cancel()
+	}
+	run := &previewRun{cancel: cancel}
+	p.cancels[who] = run
+	return func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.cancels[who] == run {
+			delete(p.cancels, who)
+		}
+	}
 }
 
 func cancelled(w http.ResponseWriter) {
@@ -149,22 +185,17 @@ func (s *scope) handlePreview(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "ppi hors de [%d, %d]", minPreviewPPI, maxPreviewPPI)
 		return
 	}
-	if !s.prev.allow(time.Now()) {
+	who := s.requester(r)
+	if !s.prev.allow(who, time.Now()) {
 		w.Header().Set("Retry-After", "2")
 		apiError(w, http.StatusTooManyRequests, "trop de demandes d'aperçu, patientez un instant")
 		return
 	}
 
-	// La plus récente gagne : on annule le rendu en cours avant d'attendre son tour.
+	// La plus récente (du même compte) gagne : on annule son rendu en cours avant d'attendre son tour.
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	s.prev.mu.Lock()
-	if s.prev.cancel != nil {
-		s.prev.cancel()
-	}
-	s.prev.cancel = cancel
-	s.prev.gen++
-	s.prev.mu.Unlock()
+	defer s.prev.supersede(who, cancel)()
 	s.prev.run.Lock()
 	defer s.prev.run.Unlock()
 	if ctx.Err() != nil {
@@ -436,7 +467,7 @@ func (s *scope) previewModel(req *previewRequest, kind, slug string) (*model.Top
 	if req.Theme != nil {
 		ov = *req.Theme
 	}
-	th, err := theme.Draft(s.dir, t.Theme, s.opts.AllowExternalTheme, ov)
+	th, err := theme.Draft(s.dir, s.themeName(t), s.opts.AllowExternalTheme, ov)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -220,7 +220,7 @@ func (s *Server) loadView(v *topoView) (*model.Topo, *theme.Theme, error) {
 		return nil, nil, err
 	}
 	themeMT := themeFileMTime(t) // avant la lecture du thème
-	th, err := theme.Load(t.Dir, t.Theme, s.opts.AllowExternalTheme)
+	th, err := theme.Load(t.Dir, s.themeName(t), s.opts.AllowExternalTheme)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -242,6 +242,17 @@ func (s *Server) loadView(v *topoView) (*model.Topo, *theme.Theme, error) {
 }
 
 // themeFileMTime : date du fichier du thème local du topo (0 : thème embarqué ou absent).
+// themeName : thème à charger pour t. Service hébergé : le thème intégré (ou une de ses
+// variantes) seulement ; un thème du topo est du code (JavaScript), qui tournerait dans
+// l'aperçu, sous-domaine du service (il pourrait y poser des cookies pour tout le domaine).
+// Comme pour la publication (BuildOptions.EmbeddedThemeOnly), il n'est jamais chargé.
+func (s *Server) themeName(t *model.Topo) string {
+	if s.opts.Hosted != nil && t.Theme != "" && t.Theme != "default" && !theme.IsVariant(t.Theme) {
+		return ""
+	}
+	return t.Theme
+}
+
 func themeFileMTime(t *model.Topo) int64 {
 	tg := theme.Resolve(t.Dir, t.Theme)
 	if tg.Mode != theme.ModeLocal || tg.File == "" {

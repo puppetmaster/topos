@@ -325,8 +325,11 @@ func (s *Store) cleanupBlob(ctx context.Context, key string) {
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, s.ws); err != nil {
 			return err
 		}
+		// un binaire que seule une révision désigne (contenu remplacé depuis) reste : il
+		// sert à relire cette version
 		var referenced bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM documents WHERE blob_key = $1)`, key).Scan(&referenced); err != nil || referenced {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM documents WHERE blob_key = $1)
+			OR EXISTS (SELECT 1 FROM revisions WHERE blob_key = $1)`, key).Scan(&referenced); err != nil || referenced {
 			return err
 		}
 		return s.blobs.Delete(ctx, key)
@@ -371,6 +374,9 @@ func (s *Store) Rename(ctx context.Context, from, to string) error {
 	}
 	if to, err = store.CleanPath(to, false); err != nil {
 		return err
+	}
+	if store.Within(from, to) {
+		return fmt.Errorf("%w : %s déplacé dans lui-même", store.ErrBadPath, from)
 	}
 	return s.run(ctx, func(tx pgx.Tx) error {
 		var isDoc bool

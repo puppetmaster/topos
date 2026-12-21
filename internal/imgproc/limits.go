@@ -68,8 +68,12 @@ func CheckConfig(cfg image.Config) error {
 
 // Probe lit les dimensions et le format d'une image sans la décoder, puis
 // applique les plafonds.
-func Probe(r io.Reader) (image.Config, string, error) {
-	cfg, format, err := image.DecodeConfig(r)
+func Probe(r io.Reader) (cfg image.Config, format string, err error) {
+	err = protect(func() error {
+		var e error
+		cfg, format, e = image.DecodeConfig(r)
+		return e
+	})
 	if err != nil {
 		return cfg, format, err
 	}

@@ -785,6 +785,10 @@ func (s *Server) guard(next http.Handler, hosts map[string]bool, port string, pr
 		if s.token != "" && !oauthBack && !s.authorized(w, r, port) {
 			return
 		}
+		if crossSiteRead(r) {
+			http.Error(w, "requête d'un autre site refusée", http.StatusForbidden)
+			return
+		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			// Origin doit valoir exactement schéma + hôte + port du serveur ; sans
 			// Origin, seul Sec-Fetch-Site: same-origin est accepté.
@@ -800,6 +804,20 @@ func (s *Server) guard(next http.Handler, hosts map[string]bool, port string, pr
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// crossSiteRead : lecture lancée par une page d'un autre site (Sec-Fetch-Site: cross-site)
+// autrement que par une navigation vers une page : image, script ou fetch posés par un site
+// tiers, ou navigation vers l'API. Sur 127.0.0.1 sans jeton, ces requêtes déclencheraient
+// constructions, PDF et réductions d'images (déni de service depuis n'importe quel site
+// visité). L'éditeur et l'aperçu ne se chargent jamais d'un autre site (ils sont du même site
+// l'un pour l'autre) ; un lien suivi depuis ailleurs (messagerie, retour OAuth) est une
+// navigation, acceptée. Sans Sec-Fetch-Site (ancien navigateur, outil) : rien ne change.
+func crossSiteRead(r *http.Request) bool {
+	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || r.Header.Get("Sec-Fetch-Site") != "cross-site" {
+		return false
+	}
+	return r.Header.Get("Sec-Fetch-Mode") != "navigate" || strings.HasPrefix(r.URL.Path, "/api/")
 }
 
 // authorized vérifie le jeton (cookie du port d'écoute). Une visite en GET avec

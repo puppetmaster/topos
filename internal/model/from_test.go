@@ -85,7 +85,7 @@ func TestCheckFromErrors(t *testing.T) {
 		"inexistante": {`{ route: "9", belay: 1 }`, `la voie "9" n'existe pas`},
 		"relais":      {`{ route: "1", belay: 3 }`, `n'a pas de relais 3`},
 		"relais zéro": {`{ route: "1", belay: 0 }`, `n'a pas de relais 0`},
-		"soi-même":    {`{ route: "2", belay: 1 }`, `n'existe pas`},
+		"soi-même":    {`{ route: "2", belay: 1 }`, `part d'elle-même`},
 		"cycle":       {`{ route: "3", belay: 1 }`, `circulaire`},
 	} {
 		sec := strings.Replace(secFrom, `{ route: "1", belay: 1 }`, tc.from, 1)
@@ -279,5 +279,18 @@ func TestFromPointSave(t *testing.T) {
 	}
 	if f := topo2.Sites[0].Sectors[0].Routes[1].Line.From; f == nil || f.Point != 3 || f.Belay != 0 {
 		t.Errorf("rechargement : %+v", f)
+	}
+}
+
+// Une voie qui part d'elle-même : le message le dit (pas « la voie n'existe pas »).
+func TestFromSelfMessage(t *testing.T) {
+	r := &Route{Num: "1", Line: &Line{Points: [][2]float64{{0.3, 0.9}, {0.3, 0.1}}, From: &From{Route: "1", Point: 1}}}
+	_, err := EffectiveLine([]*Route{r}, r)
+	if err == nil || !strings.Contains(err.Error(), "part d'elle-même") {
+		t.Fatalf("erreur %v ; attendu « part d'elle-même »", err)
+	}
+	_, err = EffectiveLine([]*Route{r}, &Route{Num: "2", Line: &Line{Points: r.Line.Points, From: &From{Route: "9", Point: 1}}})
+	if err == nil || !strings.Contains(err.Error(), "n'existe pas") {
+		t.Fatalf("erreur %v ; attendu « n'existe pas »", err)
 	}
 }

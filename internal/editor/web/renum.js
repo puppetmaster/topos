@@ -73,13 +73,15 @@ const Renum = (() => {
 
   /* 1. Insertion après la voie de numéro `selNum` : { num, changes, alt }.
         N+1 libre → pas de décalage ; sinon les bases ≥ N+1 font +1. `alt` : variante « plutôt N + suffixe »
-        (sans décalage), proposée seulement quand il y a eu décalage. Sans base : null (appelant : max+1). */
+        (sans décalage), proposée seulement quand il y a eu décalage. Sans base, ou décalage qui produirait un doublon
+        (« 012 » et « 12 » deviendraient tous deux « 13 ») : null (appelant : max+1). */
   function planInsert(routes, selNum) {
     const n = baseOf(selNum);
     if (n == null) return null;
     const taken = bases(routes);
     if (!taken.has(n + 1)) return { num: String(n + 1), changes: [], alt: null };
-    const changes = shift(routes, n + 1, 1);
+    const changes = safe(routes, shift(routes, n + 1, 1));
+    if (!changes) return null;
     const s = freeVariant(routes, n);
     return { num: String(n + 1), changes, alt: s == null ? null : fmt(n, s) };
   }

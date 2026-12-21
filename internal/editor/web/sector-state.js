@@ -265,7 +265,8 @@ function snapshot() {
 async function send(snap, o) {
   S.sending = true; S.seq++;
   try {
-    const res = await api(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!(o && o.keepalive), body: JSON.stringify({ mtime: S.mtime, ...snap.body }) });
+    const body = JSON.stringify({ mtime: S.mtime, ...snap.body });
+    const res = await api(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: Autosave.keepalive(o, body), body });
     S.origById = new Map();
     res.routes.forEach((sr, i) => {
       const id = snap.ids[i]; if (id == null) return;
@@ -326,7 +327,12 @@ function restore(js) {
 
 function pushHistory() {
   S.undo.push(snap());
-  if (S.undo.length > 300) { S.undo.shift(); if (S.drawMark) S.drawMark--; }
+  if (S.undo.length > 300) {
+    // tracé en cours depuis le bas de la pile : on garde l'état d'avant le tracé (S.undo[0]) et on oublie le plus ancien
+    // point posé, sans quoi la séance réduite par squashDraw ramènerait à un tracé à moitié fait
+    if (S.drawMark === 0) S.undo.splice(1, 1);
+    else { S.undo.shift(); if (S.drawMark) S.drawMark--; }
+  }
   S.redo = [];
   updateStatus();
 }

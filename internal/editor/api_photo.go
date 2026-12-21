@@ -169,22 +169,20 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dst := filepath.Join(imgBase, filepath.FromSlash(dstRel))
+	// chemin de l'image vu du fichier du secteur ; en cas d'échec, l'image écrite n'a plus d'objet
+	rel, err := filepath.Rel(filepath.Dir(sec.Path), dst)
+	if err != nil {
+		_ = mount.Remove(root, dstRel)
+		apiError(w, 500, "%v", err)
+		return
+	}
+	rel = filepath.ToSlash(rel)
 	if isIll {
-		rel, err := filepath.Rel(filepath.Dir(sec.Path), dst)
-		if err != nil {
-			_ = mount.Remove(root, dstRel)
-			apiError(w, 500, "%v", err)
-			return
-		}
-		writeJSON(w, 200, illJSON{File: filepath.ToSlash(rel), Place: "auto", Width: model.IllustrationWidthColumn, Side: "right", URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height})
+		writeJSON(w, 200, illJSON{File: rel, Place: "auto", Width: model.IllustrationWidthColumn, Side: "right", URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height})
 		return
 	}
 	if replaceID != "" {
-		var newMT int64
-		rel, err := filepath.Rel(filepath.Dir(sec.Path), dst)
-		if err == nil {
-			newMT, err = model.ReplacePhotoFile(sec.Path, replaceID, filepath.ToSlash(rel), mtime)
-		}
+		newMT, err := model.ReplacePhotoFile(sec.Path, replaceID, rel, mtime)
 		if err != nil {
 			_ = mount.Remove(root, dstRel)
 			apiWriteError(w, err, "rechargez le secteur")
@@ -195,13 +193,8 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isRef {
-		rel, err := filepath.Rel(filepath.Dir(sec.Path), dst)
-		if err != nil {
-			apiError(w, 500, "%v", err)
-			return
-		}
 		writeJSON(w, 200, refJSON{
-			File: filepath.ToSlash(rel), URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height,
+			File: rel, URL: s.mediaURL(dst), W: cfg.Width, H: cfg.Height,
 			Opacity: model.DefaultReferenceOpacity, Transform: model.IdentityTransform,
 		})
 		return
@@ -215,12 +208,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 	for n := 2; used[id]; n++ {
 		id = fmt.Sprintf("%s-%d", base, n)
 	}
-	rel, err := filepath.Rel(filepath.Dir(sec.Path), dst)
-	if err != nil {
-		apiError(w, 500, "%v", err)
-		return
-	}
-	newMT, err := model.AddPhoto(sec.Path, model.Photo{ID: id, File: filepath.ToSlash(rel), Caption: strings.TrimSpace(r.FormValue("caption"))}, mtime)
+	newMT, err := model.AddPhoto(sec.Path, model.Photo{ID: id, File: rel, Caption: strings.TrimSpace(r.FormValue("caption"))}, mtime)
 	if err != nil {
 		_ = mount.Remove(root, dstRel)
 		apiWriteError(w, err, "rechargez le secteur")

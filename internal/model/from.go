@@ -65,7 +65,9 @@ func effLine(routes []*Route, r *Route, depth int, seen map[*Route]bool) (*Line,
 	defer delete(seen, r)
 	ref := RouteByNum(routes, l.From.Route)
 	switch {
-	case ref == nil || ref == r:
+	case ref == r:
+		return nil, fmt.Errorf("%w : la voie %q part d'elle-même", ErrFrom, l.From.Route)
+	case ref == nil:
 		return nil, fmt.Errorf("%w : la voie %q n'existe pas", ErrFrom, l.From.Route)
 	case ref.Line == nil || len(ref.Line.Points) < 2:
 		return nil, fmt.Errorf("%w : la voie %q n'a pas de tracé", ErrFrom, ref.Num)

@@ -262,3 +262,69 @@ func mustWS(t *testing.T, a *auth.Service, slug string) string {
 	}
 	return id
 }
+
+// Connexion : échecs bornés par compte puis par adresse IP (fenêtre glissante) ; une fois
+// bloqué, même le bon mot de passe attend (aucun calcul argon2id).
+func TestLoginLimit(t *testing.T) {
+	dsn := os.Getenv("TOPO_TEST_PG")
+	if dsn == "" {
+		t.Skip("TOPO_TEST_PG absent")
+	}
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := pgstore.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	a := auth.New(pool)
+	mail := fmt.Sprintf("limite%d@exemple.org", time.Now().UnixNano()%1e9)
+	u, err := a.CreateUser(ctx, mail, "Lim", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt, _ := a.ResetToken(ctx, u.ID)
+	if _, _, err := a.ResetPassword(ctx, rt, "mot-de-passe-solide"); err != nil {
+		t.Fatal(err)
+	}
+	h, err := hosting.New(ctx, hosting.Config{Pool: pool, BaseURL: "https://" + base, CacheDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	login := func(ip, email, pw string) int {
+		r := httptest.NewRequest("POST", "https://"+base+"/connexion", strings.NewReader(url.Values{"email": {email}, "password": {pw}}.Encode()))
+		r.Host = base
+		r.RemoteAddr = "10.0.0.2:4000" // le frontal, sur le réseau privé
+		r.Header.Set("X-Forwarded-For", ip)
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", "https://"+base)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	// par compte : 10 échecs depuis 10 adresses, puis bloqué même avec le bon mot de passe
+	for i := range 10 {
+		if c := login(fmt.Sprintf("203.0.113.%d", i+1), mail, "mauvais-mot-de-passe"); c != 401 {
+			t.Fatalf("échec %d : %d", i, c)
+		}
+	}
+	if c := login("198.51.100.7", strings.ToUpper(mail), "mot-de-passe-solide"); c != http.StatusTooManyRequests {
+		t.Errorf("compte bloqué : %d", c)
+	}
+	// par adresse IP : 30 échecs sur des comptes différents, puis la 31e tentative attend
+	for i := range 30 {
+		if c := login("198.51.100.9", fmt.Sprintf("x%d-%s", i, mail), "mauvais-mot-de-passe"); c != 401 {
+			t.Fatalf("échec IP %d : %d", i, c)
+		}
+	}
+	if c := login("198.51.100.9", "autre-"+mail, "mauvais-mot-de-passe"); c != http.StatusTooManyRequests {
+		t.Errorf("adresse bloquée : %d", c)
+	}
+	if c := login("198.51.100.10", "autre-"+mail, "mauvais-mot-de-passe"); c != 401 {
+		t.Errorf("autre adresse : %d", c)
+	}
+}

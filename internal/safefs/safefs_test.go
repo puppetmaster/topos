@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 )
@@ -78,7 +79,8 @@ func TestReserveUnique(t *testing.T) {
 // N08 : noms de périphériques Windows et points/espaces finaux refusés partout.
 func TestReservedNamesRefused(t *testing.T) {
 	top := t.TempDir()
-	bad := []string{"CON", "con", "NUL.md", "images/aux.txt", "a/Prn.tar.gz", "COM1", "com9.png", "LPT5.x", "LPT1", "nul ", "x/y.", "photo.jpg.", "photo.jpg ", "CON .txt", "sectors/COM³"}
+	bad := []string{"CON", "con", "NUL.md", "images/aux.txt", "a/Prn.tar.gz", "COM1", "com9.png", "LPT5.x", "LPT1", "nul ", "x/y.", "photo.jpg.", "photo.jpg ", "CON .txt", "sectors/COM³",
+		"a.yaml:flux", "images/a<b.jpg", "a>b", `x/"y".md`, "a|b", "quoi?.md", "*.jpg"}
 	for _, r := range bad {
 		if _, err := Join(top, r); !errors.Is(err, ErrReserved) {
 			t.Errorf("Join(%q) = %v ; attendu ErrReserved", r, err)
@@ -87,7 +89,8 @@ func TestReservedNamesRefused(t *testing.T) {
 			t.Errorf("Resolve(%q) = %v ; attendu ErrReserved", r, err)
 		}
 	}
-	good := []string{"console.md", "COM0", "COM10", "LPT", "images/a.jpg", "auxiliaire.txt", "com.txt", ".hidden", "a/../b.md"}
+	good := []string{"console.md", "COM0", "COM10", "LPT", "images/a.jpg", "auxiliaire.txt", "com.txt", ".hidden", "a/../b.md",
+		"sites/la-face-nord/sectors/01-dalle_grise.yaml", "images/Été (2).jpg", "topo-publication.txt", "a+b,c;d=e#f@g!h'i&j%k~l.md"}
 	for _, r := range good {
 		if _, err := Join(top, r); err != nil {
 			t.Errorf("Join(%q) = %v ; attendu accepté", r, err)
@@ -167,5 +170,26 @@ func TestResetDirProtection(t *testing.T) {
 	}
 	if _, err := os.Stat(MarkerPath(other)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Le dossier d'un fichier écrit est synchronisé après le renommage (le renommage tient
+// après une panne) ; syncDir réussit sur un dossier existant.
+func TestSyncDir(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	if err := WriteFile(root, "a/b.yaml", []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{".", "a"} {
+		if err := syncDir(root, d); err != nil {
+			t.Errorf("syncDir(%q) : %v", d, err)
+		}
+	}
+	if err := syncDir(root, "absent"); err == nil && runtime.GOOS != "windows" {
+		t.Error("dossier absent accepté")
 	}
 }

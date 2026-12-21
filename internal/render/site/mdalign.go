@@ -66,31 +66,43 @@ func (alignParser) Open(parent ast.Node, reader text.Reader, pc parser.Context) 
 		return nil, parser.NoChildren
 	}
 	word, _ := alignFence(line)
-	if word == "" || !alignClosed(reader) {
+	if word == "" || !alignClosed(reader, pc) {
 		return nil, parser.NoChildren
 	}
 	reader.AdvanceToEOL()
 	return &AlignNode{Align: word}, parser.HasChildren
 }
 
+// lastCloseKey : position (dans la source) du début de la dernière ligne « ::: » seule, calculée une fois par
+// document : sans elle, chaque « ::: sens » relisait tout le reste du texte (coût quadratique, des dizaines de
+// secondes pour un texte piégé de quelques centaines de Ko).
+var lastCloseKey = parser.NewContextKey()
+
 // alignClosed : une ligne « ::: » ferme plus loin le bloc (sinon « ::: center » reste du texte).
-func alignClosed(reader text.Reader) bool {
-	src := reader.Source()
-	_, seg := reader.PeekLine()
-	rest := src[seg.Stop:]
-	for len(rest) > 0 {
-		i := bytes.IndexByte(rest, '\n')
-		line := rest
-		if i >= 0 {
-			line, rest = rest[:i], rest[i+1:]
-		} else {
-			rest = nil
-		}
-		if _, closing := alignFence(line); closing {
-			return true
-		}
+func alignClosed(reader text.Reader, pc parser.Context) bool {
+	last, ok := pc.Get(lastCloseKey).(int)
+	if !ok {
+		last = lastAlignClose(reader.Source())
+		pc.Set(lastCloseKey, last)
 	}
-	return false
+	_, seg := reader.PeekLine()
+	return last >= seg.Stop
+}
+
+// lastAlignClose : début de la dernière ligne « ::: » seule de src, -1 s'il n'y en a pas.
+func lastAlignClose(src []byte) int {
+	last := -1
+	for start := 0; start < len(src); {
+		end := len(src)
+		if i := bytes.IndexByte(src[start:], '\n'); i >= 0 {
+			end = start + i
+		}
+		if _, closing := alignFence(src[start:end]); closing {
+			last = start
+		}
+		start = end + 1
+	}
+	return last
 }
 
 func (alignParser) Continue(node ast.Node, reader text.Reader, pc parser.Context) parser.State {

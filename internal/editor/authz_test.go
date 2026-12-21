@@ -204,3 +204,29 @@ func TestBuildSiteEmbeddedThemeOnly(t *testing.T) {
 		t.Errorf("thème de topo accepté : %v", err)
 	}
 }
+
+// Service hébergé : un thème du topo (du code) n'est jamais chargé, ni pour l'éditeur ni
+// pour l'aperçu (sous-domaine du service) ; le thème intégré le remplace.
+func TestHostedIgnoresTopoTheme(t *testing.T) {
+	s, _ := hostedServer(t, map[string]string{
+		"topo.yaml":                   "title: T\ntheme: montheme\n",
+		"montheme/theme.yaml":         "name: montheme\n",
+		"montheme/web/assets/evil.js": "alert(1)\n",
+		"sectors/01-a.yaml":           "name: A\nroutes:\n  - num: \"1\"\n    name: V\n",
+	})
+	tp, th, err := s.loadView(s.soleView())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tp.Theme != "montheme" || s.themeName(tp) != "" {
+		t.Fatalf("thème : %q -> %q", tp.Theme, s.themeName(tp))
+	}
+	if _, err := th.ReadFile("web/assets/evil.js"); err == nil {
+		t.Error("le thème du topo a été chargé")
+	}
+	// variante du thème intégré : gardée
+	tp.Theme = "default"
+	if s.themeName(tp) != "default" {
+		t.Error("thème intégré refusé")
+	}
+}

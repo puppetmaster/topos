@@ -119,7 +119,7 @@ PAGES['topo-theme'] = async function themePage(key) {
         if (loadedFaces.has(key) || typeof FontFace === 'undefined') continue;
         loadedFaces.add(key);
         try {
-          const ff = new FontFace('tf' + i, 'url(' + face.url + ')', { weight: String(face.weight), style: face.italic ? 'italic' : 'normal' });
+          const ff = new FontFace('tf' + i, 'url("' + face.url + '")', { weight: String(face.weight), style: face.italic ? 'italic' : 'normal' });
           document.fonts.add(ff);
           ff.load().then(() => { if (el.preview) refreshPreview(); }, () => {});
         } catch (e) { /* aperçu avec la police de repli */ }
@@ -707,7 +707,8 @@ PAGES['topo-theme'] = async function themePage(key) {
   async function send(snap, o) {
     sending = true; seq++;
     try {
-      const m = await api('/api/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!(o && o.keepalive), body: JSON.stringify(snap.body) });
+      const body = JSON.stringify(snap.body);
+      const m = await api('/api/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: Autosave.keepalive(o, body), body });
       meta = m; topo.topoMTime = m.topo_mtime;
       savedJSON = JSON.stringify(snap.f); savedKey = snap.key;
       registerFonts();

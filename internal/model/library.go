@@ -267,7 +267,7 @@ func readLibraryMeta(dir string) (*LibraryMeta, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s : %w", LibraryFile, err)
 	}
-	data, err := os.ReadFile(p)
+	data, err := readCapped(os.Open, p)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			if hint := WrongDirHint(dir); hint != "" {

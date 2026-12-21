@@ -41,6 +41,7 @@ p = R.planInsert(mk(['A', '1', 'L1', '2']), '1');   // sans base préservés
 eq(apply(mk(['A', '1', 'L1', '2']), p.changes), ['A', '1', 'L1', '3']);
 eq(R.planInsert(mk(['A', '1']), 'A'), null);        // sélection sans base : comportement actuel
 eq(R.planInsert(mk(['1']), ''), null);
+eq(R.planInsert(mk(['1', '2', '012', '12']), '1'), null); // « 012 » et « 12 » donneraient deux « 13 » : pas de décalage
 // liste dans le désordre : décalage par valeur
 p = R.planInsert(ROIS, '4');                        // 5 pris (5 et 5')
 eq(apply(ROIS, p.changes), ['1', '2', '4', '6', "6'", '7', '3', '8', '9', '10', '11', '12', '13', '14']);

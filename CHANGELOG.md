@@ -24,9 +24,40 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   cadre. Sur la vue d'ensemble, les tracés déduits sont pâles et non modifiables ; un clic ouvre le zoom.
 - Format 4 : `zoom` ; l'éditeur l'écrit dans le fichier racine dès qu'un secteur en utilise un.
 
+### Sécurité
+- Historique git : un dépôt dont la configuration locale (`.git/config`) lance des commandes (`filter.*`,
+  `credential.*`, `core.sshCommand`, `diff.external`…) est refusé avec la liste des clés à retirer ; `core.fsmonitor`
+  est toujours coupé. La configuration globale de l'utilisateur reste respectée.
+- Forgejo / Codeberg : adresse en `http://` refusée (sauf localhost), jeton jamais envoyé en clair ni à un autre hôte
+  après une redirection.
+- Clone en mode serveur : l'adresse IP vérifiée est imposée à git (plus de DNS rebinding vers le réseau local).
+- Mode hébergé : nombre de tentatives de connexion limité par adresse IP et par email, calculs argon2id bornés ;
+  flux temps réel et aperçus limités par compte ; site servi sur l'adresse principale dans un bac à sable (CSP
+  `sandbox`) ; aperçu avec le thème intégré seul ; erreurs de la base de données plus jamais affichées telles quelles.
+- Éditeur local : une page d'un autre site ne peut plus lancer constructions ni réductions d'images par des requêtes
+  `GET` ; page d'accueil sans script ni style en ligne (CSP stricte).
+- Site : les images Markdown d'un autre site ne sont plus chargées (traçage des visiteurs).
+- Génération : un thème local qui contient du code (gabarits, JavaScript, Typst) est signalé.
+
 ### Corrigé
 - Ajouter une deuxième photo à un secteur ne rend plus invalides ses tracés sans `photo` (implicite tant qu'il n'y en
   a qu'une) : la photo y est écrite.
+- `croquis check` refuse les coordonnées NaN (points, étiquettes, positions des cotations) qui faisaient échouer la
+  construction ; une clé inconnue dans un relais `{at, type}` est signalée ; cotations sous 2 (française) ou 3 (Font)
+  refusées ; « part d'elle-même » pour une voie dont le départ commun la désigne ; fichiers YAML de plus de 16 Mio
+  refusés ; `croquis init .` prend le nom du dossier.
+- Markdown : textes piégés (blocs `:::` non fermés, citations ou styles très imbriqués) traités en temps linéaire au
+  lieu de bloquer la construction ; un `\r` seul ne crée plus de titre ni de liste dans le PDF.
+- Images : une image très large ne donne plus de variante de 0 px ; un fichier image corrompu qui fait paniquer son
+  décodeur devient une erreur au lieu d'arrêter l'éditeur.
+- Éditeur : ajouter une photo est une étape d'annulation (Ctrl+Z ne la faisait plus disparaître en silence) ;
+  l'enregistrement automatique d'un gros secteur ne boucle plus (keepalive seulement au départ de la page, taille en
+  octets) ; pages libres et intro enregistrées quand on quitte la page ; adresse mal encodée sans page blanche ;
+  numérotation sûre à l'insertion d'une voie.
+- Stockage : fichiers écrits puis dossier synchronisé sur disque ; `recent.json` et `github.json` écrits sans risque
+  de corruption ; caractères interdits sous Windows refusés dans les noms ; conflits git sur des noms de fichiers
+  inhabituels résolus ; miroir PostgreSQL remis d'aplomb après une transaction annulée, renommage d'un dossier dans
+  lui-même refusé, binaire encore référencé par une révision gardé.
 
 ## [0.18.0] - 2026-12-21
 

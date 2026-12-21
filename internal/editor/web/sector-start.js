@@ -112,6 +112,9 @@ async function uploadPhotoFile(f) {
     const res = await api(API + '/photo', { method: 'POST', body: fd });
     const have = new Set(S.photos.map(p => p.id));
     const added = wrapPhotos(res.photos.filter(p => !have.has(p.id)));
+    // une étape d'annulation, comme une illustration : Ctrl+Z retire la photo ajoutée (l'image reste dans le dossier),
+    // et n'est jamais perdue en annulant une modification antérieure
+    if (added.length) pushHistory();
     S.photos = [...S.photos, ...added];
     // la photo est déjà dans le fichier : elle fait partie de l'état enregistré
     for (const p of added) { S.savedP.photos.push(photoPayload(p)); S.savedP.photo_order.push(p.id); }
@@ -141,7 +144,7 @@ function initStart() {
   S.memoReady = true;
   // lien #voie-N suivi dans la même page (adresse modifiée à la main, lien interne) : on ouvre cette voie
   window.addEventListener('hashchange', () => {
-    const m = /^#voie-(.+)$/.exec(location.hash), r = m && S.routes.find(x => x.num === decodeURIComponent(m[1]));
+    const m = /^#voie-(.+)$/.exec(location.hash), r = m && S.routes.find(x => x.num === safeDecode(m[1]));
     if (r && r.id !== S.sel) selectRoute(r.id);
   });
   if (r0) selectRoute(r0.id); else syncSelMemo(); // voie de l'adresse (#voie-12) ou de l'onglet

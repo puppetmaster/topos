@@ -205,7 +205,7 @@ function syncSelMemo() {
 // voie à rouvrir au chargement : celle de l'adresse, sinon celle que l'onglet avait choisie
 function rememberedRoute() {
   const m = /^#voie-(.+)$/.exec(location.hash);
-  let num = m ? decodeURIComponent(m[1]) : null;
+  let num = m ? safeDecode(m[1]) : null;
   if (num == null) try { num = sessionStorage.getItem(selMemoKey()); } catch (e) { /* ignoré */ }
   return num == null ? null : S.routes.find(r => r.num === num) || null;
 }

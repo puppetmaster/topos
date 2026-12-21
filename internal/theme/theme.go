@@ -52,10 +52,16 @@ type Theme struct {
 
 	mu    sync.Mutex
 	roots []*os.Root // dossiers de thème ouverts (à fermer par Close)
+	// dir : dossier d'un thème utilisateur (vide : thème embarqué ou variante)
+	dir string
 
 	fontsOnce sync.Once
 	faces     []FontFace
 }
+
+// Dir : dossier d'un thème utilisateur (gabarits, JavaScript et Typst qui lui sont propres : du code, exécuté
+// tel quel dans le site et le PDF) ; vide pour le thème embarqué et ses variantes.
+func (t *Theme) Dir() string { return t.dir }
 
 // Close libère les descripteurs des thèmes utilisateur ouverts par Load.
 // Le thème ne doit plus être lu après Close.
@@ -282,6 +288,7 @@ func Load(baseDir, name string, allowExternal bool) (*Theme, error) {
 	// Le dossier reste ouvert tant que le thème est utilisé : Close le libère.
 	// Il est fermé ici si le chargement échoue.
 	t.roots = append(t.roots, root)
+	t.dir = dir
 	sub := root.FS()
 	// variante de base (clé base) : posée avant le thème local, qui la surcharge
 	if base, err := readBase(sub); err != nil {

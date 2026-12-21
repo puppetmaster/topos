@@ -187,3 +187,35 @@ func TestRejectedBinaryLeavesNoBlob(t *testing.T) {
 		t.Errorf("binaire rejeté laissé dans le stockage : %d", bs.Len())
 	}
 }
+
+// Binaire que seule une révision désigne : une écriture annulée du même contenu ne le
+// supprime pas (la révision reste lisible).
+func TestFailedWriteKeepsRevisionBlob(t *testing.T) {
+	p := pool(t)
+	ctx := context.Background()
+	bs := blob.NewMem()
+	s := workspace(t, p, bs)
+	a, b := []byte("contenu A"), []byte("contenu B")
+	if _, err := s.Write(ctx, "images/a.jpg", a, store.Absent); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Write(ctx, "images/a.jpg", b, store.Any); err != nil {
+		t.Fatal(err)
+	}
+	if bs.Len() != 2 {
+		t.Fatalf("binaires : %d", bs.Len())
+	}
+	boom := errors.New("annulé")
+	err := s.Tx(ctx, func(tx store.Store) error {
+		if _, err := tx.Write(ctx, "images/b.jpg", a, store.Absent); err != nil {
+			return err
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatal(err)
+	}
+	if bs.Len() != 2 {
+		t.Errorf("binaire de la révision supprimé : %d binaires", bs.Len())
+	}
+}

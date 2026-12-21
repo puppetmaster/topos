@@ -1,0 +1,42 @@
+/* Accueil de croquis (home.go) : servi par /action/home.css (pas de style en ligne : CSP). */
+:root { color-scheme: light dark; --bg: #f5f1e8; --surface: #fffdf8; --fg: #1f2320; --muted: #6b6f68; --accent: #1f6fb5; --border: #ddd6c8; --err: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #131512; --surface: #1c1f1b; --fg: #ecebe6; --muted: #a3a79f; --accent: #6fa8dc; --border: #34382f; --err: #f2b8b5; } }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: start center; background: var(--bg); color: var(--fg); font: 400 1rem/1.5 system-ui, sans-serif; }
+main { width: min(46rem, 92vw); padding: 3rem 0 2rem; }
+h1 { font-size: 2.4rem; margin: 0 0 .2rem; letter-spacing: .02em; }
+.sub { color: var(--muted); margin: 0 0 1.6rem; }
+.acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .7rem; margin-bottom: 1.2rem; }
+.act { text-align: left; display: grid; gap: .15rem; padding: .9rem 1rem; }
+.act strong { font-weight: 650; }
+.act small { color: var(--muted); }
+.act.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.act.primary small { color: #e8f0fa; }
+button { font: inherit; cursor: pointer; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--fg); padding: .6rem 1rem; }
+button:disabled { opacity: .6; cursor: progress; }
+h2 { font-size: 1rem; color: var(--muted); font-weight: 600; margin: 1.6rem 0 .6rem; }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+li { display: flex; align-items: center; gap: .5rem; }
+li .go { flex: 1; text-align: left; display: grid; gap: .1rem; padding: .6rem .9rem; min-width: 0; }
+li .go strong { font-weight: 600; }
+li .go small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li .x { padding: .4rem .7rem; color: var(--muted); }
+.missing .go { opacity: .55; }
+#err { color: var(--err); min-height: 1.5em; margin: .3rem 0; }
+.panel { margin: 1rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.panel h3 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.panel label { display: block; margin: .6rem 0 .2rem; font-size: .9rem; color: var(--muted); }
+.panel input, .panel select { width: 100%; font: inherit; padding: .45rem .55rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
+.panel .row { display: flex; gap: .6rem; justify-content: flex-end; margin-top: .8rem; }
+.panel .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.note { color: var(--muted); font-size: .9rem; }
+button.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; font-size: inherit; }
+.veil { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 75%, transparent); }
+.veil p { padding: 1rem 1.5rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); font-weight: 600; }
+footer { margin-top: 2.5rem; color: var(--muted); font-size: .85rem; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.acct { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .85rem; border-radius: 99px; font-size: .9rem; max-width: 50%; }
+.acct .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.acct.on .dot { background: #2e9e5b; }
+.acct .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct:not(.on) .who { color: var(--muted); }

@@ -126,8 +126,15 @@ func (l *List) write(f fileData) {
 	if err := os.MkdirAll(filepath.Dir(l.Path), 0o700); err != nil {
 		return
 	}
-	tmp := l.Path + ".tmp"
-	if os.WriteFile(tmp, append(b, '\n'), 0o600) == nil {
-		_ = os.Rename(tmp, l.Path)
+	// temporaire au nom unique : l'application de bureau et `croquis serve` écrivent le
+	// même fichier ; un nom fixe ferait se mêler deux écritures simultanées (JSON corrompu)
+	tmp, err := os.CreateTemp(filepath.Dir(l.Path), ".recent-*.json")
+	if err != nil {
+		return
+	}
+	name := tmp.Name()
+	_, werr := tmp.Write(append(b, '\n'))
+	if cerr := tmp.Close(); werr != nil || cerr != nil || os.Rename(name, l.Path) != nil {
+		_ = os.Remove(name) // liste récente : un échec n'empêche rien
 	}
 }
