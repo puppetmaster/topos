@@ -654,6 +654,15 @@ try {
     `(() => { const i = ${topoTitle}; i.value += ' bis'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`, `${topoTitle}.value`);
   await undoRedo('apparence', '/edit/topo/' + topo + '/_apparence', `!!document.querySelector('#pitch-labels')`,
     `document.querySelector('#pitch-labels').click()`, `document.querySelector('#pitch-labels').checked`);
+  // Erreur de champ (Autosave.fieldErrors) : titre du topo vidé, message et champ marqué ; Annuler les retire
+  await P.goto(BASE + '/edit/topo/' + topo + '/_infos'); await P.waitFor(`!!document.querySelector('#open-intro')`); await P.settle();
+  const titleErr = `(() => { const i = ${topoTitle}, e = i.closest('label').parentElement.querySelector('.fielderr'); return JSON.stringify([e.hidden, e.textContent, i.classList.contains('bad')]); })()`;
+  await P.ev(`(() => { const i = ${topoTitle}; i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const errOn = await P.ev(titleErr);
+  await P.ev(`document.querySelector('button[title="Annuler (Ctrl+Z)"]').click()`);
+  const errOff = await P.ev(titleErr);
+  await P.settle();
+  ok('erreur de champ : affichée puis retirée par Annuler', errOn === JSON.stringify([false, 'Le titre est obligatoire.', true]) && errOff === JSON.stringify([true, '', false]), errOn + ' ' + errOff);
   // Fichier changé ailleurs : bandeau, « Recharger » (sauf le site, rechargé tout seul sans modification en cours),
   // puis « Garder ma version » après une modification : la version de la page est écrite
   const conflictFlow = async (name, url, ready, files, edit, mine, autoReload) => {
