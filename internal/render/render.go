@@ -111,6 +111,10 @@ type LineView struct {
 	// sinon) ; la voie ne la dessine pas elle-même (c'est la référence qui le
 	// fait), elle ne sert qu'à la mettre en évidence.
 	Common *CommonPart
+	// BadgeEasy, BadgeHard : grande voie dont les longueurs tombent dans des tranches
+	// de couleur différentes : couleurs de la plus facile et de la plus dure ; le
+	// liseré de la pastille passe de l'une (en bas) à l'autre (en haut). Vides sinon.
+	BadgeEasy, BadgeHard string
 	// Ref : voie de référence d'un départ commun (nil sinon) et FromIdx : indice
 	// de l'endroit de départ dans le tracé effectif de la référence.
 	Ref     *model.Route
@@ -458,6 +462,33 @@ func fromFoot(routes []*model.Route, r *model.Route) ([2]float64, *model.Route) 
 	return [2]float64{}, root
 }
 
+// BadgeRange renvoie les couleurs de la longueur la plus facile et de la plus dure
+// d'une grande voie, si elles tombent dans des tranches différentes (vides sinon,
+// et pour une voie d'une longueur) : le liseré de sa pastille va de l'une à l'autre.
+func BadgeRange(rc *Context, r *model.Route) (easy, hard string) {
+	if !r.MultiPitch() {
+		return "", ""
+	}
+	lo, hi := -1, -1
+	var bLo, bHi string
+	for _, p := range r.Pitches {
+		g, ok := rc.Topo.System.Parse(p.Grade)
+		if !ok || g.IsUnknown() {
+			continue
+		}
+		if lo < 0 || g.Rank < lo {
+			lo, bLo = g.Rank, g.Band
+		}
+		if hi < 0 || g.Rank > hi {
+			hi, bHi = g.Rank, g.Band
+		}
+	}
+	if lo < 0 || bLo == bHi {
+		return "", ""
+	}
+	return rc.Theme.BandColor(bLo), rc.Theme.BandColor(bHi)
+}
+
 // pointSegs renvoie, pour chaque point de pts, le nombre de segments lissés
 // (nSegs au total) du premier point jusqu'à lui (voir LineGeom.PointSegs).
 func pointSegs(pts []geom.Point, nSegs int, aspect float64) []int {
@@ -608,6 +639,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			}
 		}
 		lv.Warned, lv.WarnSide, lv.WarnOwn = g.WarnSide != "", g.WarnSide, WarningText(r.Warning) != ""
+		lv.BadgeEasy, lv.BadgeHard = BadgeRange(rc, r)
 		out = append(out, lv)
 	}
 	by := make(map[*model.Route]*LineView, len(out))

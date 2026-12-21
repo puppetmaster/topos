@@ -403,6 +403,7 @@ func pdfLine(lv render.LineView) Line {
 		l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
 	}
 	l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
+	l.BadgeEasy, l.BadgeHard = lv.BadgeEasy, lv.BadgeHard
 	for _, pc := range lv.PitchPieces {
 		sg := lv.Segs[pc.Seg0:pc.Seg1]
 		p := Piece{Color: pc.Color, Start: [2]float64{sg[0].P0.X, sg[0].P0.Y}}

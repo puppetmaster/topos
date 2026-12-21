@@ -10,6 +10,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Pastille d'une grande voie dont les longueurs sont de couleurs de difficulté différentes : son liseré passe en
+  dégradé de la longueur la plus facile (en bas) à la plus dure (en haut), dans le PDF, le site et l'éditeur ; le fond
+  reste blanc.
 - Éditeur : sur une grande voie, l'étiquette de chaque longueur (« L2 » et sa cotation) se glisse comme la cotation
   d'une voie ; sa position est enregistrée (`pitch_pos`) et suivie par le PDF et le site. « Cotation : position
   automatique » (touche G) remet aussi les étiquettes des longueurs en place (#79).

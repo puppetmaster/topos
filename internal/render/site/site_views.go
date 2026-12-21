@@ -283,6 +283,9 @@ type LineView struct {
 	Dotted                                      bool
 	Relays                                      []RelayView
 	LabelPos                                    PctPoint
+	// BadgeEasy, BadgeHard : liseré de la pastille en dégradé (grande voie à plusieurs
+	// tranches de couleur) ; vides sinon.
+	BadgeEasy, BadgeHard string
 	// Leader : trait de rappel (chemin SVG, unités du viewBox) du pied du tracé à la
 	// pastille écartée ; vide si la pastille est sur son pied.
 	Leader   string

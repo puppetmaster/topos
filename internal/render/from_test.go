@@ -186,3 +186,17 @@ func TestLinesFromPoint(t *testing.T) {
 		t.Errorf("pastilles au pied commun : %+v et %+v", ref.Label, v.Label)
 	}
 }
+
+// Pastille d'une grande voie : liseré en dégradé seulement si ses longueurs sont de tranches de couleur différentes.
+func TestBadgeRange(t *testing.T) {
+	rc, _ := topoWith(t, fromSector, "title: T\n")
+	s := rc.Topo.Sites[0].Sectors[0]
+	lvs := render.Lines(rc, s, &s.Photos[0])
+	ref, der, autre := lvs[0], lvs[1], lvs[2]
+	if ref.BadgeEasy != "" || autre.BadgeEasy != "" {
+		t.Errorf("6a et 6c (même tranche), voie simple : pas de dégradé : %q %q", ref.BadgeEasy, autre.BadgeEasy)
+	}
+	if der.BadgeEasy == "" || der.BadgeEasy == der.BadgeHard || der.BadgeHard != der.Color {
+		t.Errorf("6a → 7a : dégradé de la tranche 6 à la 7 (couleur de la voie en haut) : %q → %q (voie %q)", der.BadgeEasy, der.BadgeHard, der.Color)
+	}
+}

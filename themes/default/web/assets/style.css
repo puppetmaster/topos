@@ -231,6 +231,7 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .leader path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .leader .lh { stroke: #fff; stroke-opacity: .85; stroke-width: calc(var(--lw) * 1.06); }
 .leader .ls { stroke: var(--c); stroke-width: calc(var(--lw) * .5); }
+.badge[data-grad] { border-color: transparent; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(to top, var(--ce), var(--ch)) border-box; } /* grande voie : liseré de la longueur la plus facile (bas) à la plus dure (haut) */
 .badge:hover { transform: translate(-50%, -50%) scale(1.15); }
 
 /* mise en évidence route <-> tracé */
