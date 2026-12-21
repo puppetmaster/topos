@@ -504,39 +504,55 @@ function placesButton(guard) {
   if (!WS || !WS.switch) return null;
   if (!PLACES) loadPlaces();
   const go = (act, body, label) => switchGo(guard, act, body, label);
+  const MAX_RECENT = 5; // lignes de dossiers sous l'en-tête ; le reste va à l'accueil, ou sous « N autres »
+  const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
+  const hosted = !!(WS && WS.hosted);
   const items = () => {
     const p = PLACES || { items: [] };
-    const out = p.items.map(it => ({
-      label: it.name, note: it.missing ? it.detail + ' — introuvable' : it.detail, checked: !!it.current, disabled: it.missing || it.current,
-      onclick: () => (it.url ? (location.href = it.url) : go('open', { path: it.id }, 'Ouverture de « ' + it.name + ' »…')),
-    }));
-    const acts = [];
-    if (p.browse) acts.push({ label: 'Ouvrir un dossier…', onclick: () => go('open', { path: '' }) });
-    else if (p.open_path) acts.push({ label: 'Ouvrir un dossier…', onclick: async () => {
+    // dossier à part : titre, puis dossier (dialogue du système, ou chemin proposé sous le dossier parent)
+    const create = async (kind, what) => {
+      const base = p.parent ? p.parent.replace(/\/+$/, '') + '/' : '';
+      const fields = [{ label: kind === 'topo' ? 'Titre du topo' : 'Nom de la bibliothèque', value: '' }];
+      if (!p.browse && !p.new_named) fields.push({ label: 'Dossier (vide ou absent ; par défaut : d\'après le titre)', value: base });
+      const v = await dialog({ title: what, confirm: p.browse && !p.new_named ? 'Choisir le dossier…' : 'Créer', fields, valid: v => !!v[0].trim(),
+        body: p.root ? [h('p', { class: 'note' }, 'Rangé dans ' + p.root + ', dans un dossier nommé d\'après le titre.')] : [] });
+      if (!v) return;
+      let path = p.browse || p.new_named ? '' : v[1].trim();
+      if (!p.browse && !p.new_named && (path === '' || path === base || path.endsWith('/'))) path = (path || base) + slugOf(v[0]);
+      go('new', { kind, path, title: v[0].trim() }, 'Création de « ' + v[0].trim() + ' »…');
+    };
+    // une ligne de dossier : le nom seul ; le chemin (ou, hébergé, le rôle) n'est qu'en infobulle (en indice, le rôle)
+    const place = it => ({ mrow: true, label: it.name, title: hosted ? null : it.detail, hint: hosted ? it.detail : null,
+      onclick: () => (it.url ? (location.href = it.url) : go('open', { path: it.id }, 'Ouverture de « ' + it.name + ' »…')) });
+    const cur = p.items.find(it => it.current);
+    const live = p.items.filter(it => !it.current && !it.missing), missing = p.items.filter(it => it.missing && !it.current);
+    const out = [];
+    // 1. le dossier ouvert, en tête, pour mémoire
+    const kind = hosted ? 'Espace' + (cur && cur.detail ? ' · ' + cur.detail : '') : WS && WS.standalone ? 'Topo' : 'Bibliothèque';
+    out.push({ head: { name: (cur && cur.name) || (WS && WS.name) || 'Topos', sub: kind, title: cur && !hosted ? cur.detail : null } }, '-');
+    // 2. les 5 premiers récents ; au-delà : l'accueil, ou à défaut un groupe replié
+    live.slice(0, MAX_RECENT).forEach(it => out.push(place(it)));
+    const rest = live.slice(MAX_RECENT);
+    if (rest.length && p.home_page) out.push({ mrow: true, cls: 'link', label: 'Tous mes topos…', onclick: () => go('home', {}, 'Retour à l\'accueil…') });
+    else if (rest.length) out.push({ group: { label: 'Autres ' + (hosted ? 'espaces' : 'topos'), items: rest.map(place) }, label: plural(rest.length, 'autre', 'autres') });
+    // 3. dossiers disparus : repliés, avec de quoi les retirer de la liste
+    if (missing.length) out.push({ group: { label: 'Dossiers introuvables', items: [
+      ...missing.map(it => ({ soft: true, label: it.name, title: it.detail })),
+      { mrow: true, label: 'Les retirer de la liste', onclick: async () => { for (const it of missing) await jsonPost('/api/switch/forget', { path: it.id }).catch(() => {}); loadPlaces(); } },
+    ] }, label: plural(missing.length, 'dossier introuvable', 'dossiers introuvables') });
+    // 4. actions : d'abord celles qu'on veut presque toujours, le reste sous « Plus »
+    const acts = [], more = [];
+    const lib = WS && !WS.standalone && typeof createTopoFlow === 'function';
+    if (lib) acts.push({ mrow: true, ic: '＋', cls: 'strong', label: 'Nouveau topo dans « ' + (WS.name || 'cette bibliothèque') + ' »…', onclick: async () => { const sl = await createTopoFlow(); if (sl) location.href = topoURL(sl); } });
+    if (p.new) (lib ? more : acts).push({ mrow: true, ic: lib ? '' : '＋', cls: lib ? '' : 'strong', label: lib ? 'Nouveau topo à part…' : 'Nouveau topo…', onclick: () => create('topo', 'Nouveau topo') });
+    if (p.browse) acts.push({ mrow: true, ic: '▭', label: 'Ouvrir un dossier…', onclick: () => go('open', { path: '' }) });
+    else if (p.open_path) acts.push({ mrow: true, ic: '▭', label: 'Ouvrir un dossier…', onclick: async () => {
       const v = await dialog({ title: 'Ouvrir un dossier', confirm: 'Ouvrir', fields: [{ label: 'Chemin du topo ou de la bibliothèque', value: p.parent ? p.parent + '/' : '' }], valid: v => !!v[0].trim() });
       if (v) go('open', { path: v[0] });
     } });
-    if (p.clone) acts.push({ label: 'Ouvrir depuis GitHub ou Codeberg…', onclick: () => cloneDialog(p, go) });
-    // nouveau topo dans la bibliothèque ouverte (même formulaire que l'onglet Topos)
-    if (WS && !WS.standalone && typeof createTopoFlow === 'function') acts.push({ label: 'Nouveau topo dans « ' + (WS.name || 'cette bibliothèque') + ' »…', onclick: async () => { const sl = await createTopoFlow(); if (sl) location.href = topoURL(sl); } });
-    if (p.new) {
-      // dossier à part : titre, puis dossier (dialogue du système, ou chemin proposé sous le dossier parent)
-      const create = async (kind, what) => {
-        const base = p.parent ? p.parent.replace(/\/+$/, '') + '/' : '';
-        const fields = [{ label: kind === 'topo' ? 'Titre du topo' : 'Nom de la bibliothèque', value: '' }];
-        if (!p.browse && !p.new_named) fields.push({ label: 'Dossier (vide ou absent ; par défaut : d\'après le titre)', value: base });
-        const v = await dialog({ title: what, confirm: p.browse && !p.new_named ? 'Choisir le dossier…' : 'Créer', fields, valid: v => !!v[0].trim(),
-          body: p.root ? [h('p', { class: 'note' }, 'Rangé dans ' + p.root + ', dans un dossier nommé d\'après le titre.')] : [] });
-        if (!v) return;
-        let path = p.browse || p.new_named ? '' : v[1].trim();
-        if (!p.browse && !p.new_named && (path === '' || path === base || path.endsWith('/'))) path = (path || base) + slugOf(v[0]);
-        go('new', { kind, path, title: v[0].trim() }, 'Création de « ' + v[0].trim() + ' »…');
-      };
-      acts.push({ label: 'Nouveau topo…', note: 'dans un dossier à part', onclick: () => create('topo', 'Nouveau topo') });
-      acts.push({ label: 'Nouvelle bibliothèque…', note: 'plusieurs topos qui partagent leurs sites', onclick: () => create('library', 'Nouvelle bibliothèque') });
-    }
-    if (p.home) acts.push({ label: 'Tous mes espaces', note: 'page du compte', onclick: () => { location.href = p.home; } });
-    if (p.root_set) acts.push({ label: 'Dossier des topos…', note: p.root, onclick: async () => {
+    if (p.clone) acts.push({ mrow: true, ic: '⇣', label: 'Ouvrir depuis GitHub ou Codeberg…', onclick: () => cloneDialog(p, go) });
+    if (p.new) more.push({ mrow: true, label: 'Nouvelle bibliothèque…', onclick: () => create('library', 'Nouvelle bibliothèque') });
+    if (p.root_set) more.push({ mrow: true, label: 'Dossier des topos…', title: 'Actuellement : ' + p.root, onclick: async () => {
       let path = '';
       if (!p.browse) {
         const v = await dialog({ title: 'Dossier des topos', confirm: 'Choisir', fields: [{ label: 'Dossier où sont rangés vos topos (créé s\'il n\'existe pas)', value: p.parent || '' }], valid: v => !!v[0].trim() });
@@ -545,15 +561,20 @@ function placesButton(guard) {
       }
       try { PLACES = await jsonPost('/api/switch/root', { path }); toast('Dossier des topos : ' + PLACES.root); } catch (e) { toast(e.message, 'err'); }
     } });
-    if (p.home_page) acts.push({ label: 'Accueil', note: 'dossiers récents, nouveau topo…', onclick: () => go('home', {}, 'Retour à l\'accueil…') });
-    const missing = p.items.filter(it => it.missing);
-    if (missing.length) acts.push({ label: 'Retirer les dossiers introuvables', onclick: async () => { for (const it of missing) await jsonPost('/api/switch/forget', { path: it.id }).catch(() => {}); loadPlaces(); } });
-    return [...out, ...(acts.length ? ['-', ...acts] : [])];
+    if (more.length < 2) acts.push(...more); // « Plus » pour au moins deux actions ; une seule s'affiche directement
+    if (acts.length) out.push('-', ...acts);
+    // 5. ligne du bas : accueil et « Plus » ; hébergé : la page du compte
+    const foot = [];
+    if (p.home_page) foot.push({ mrow: true, ic: '⌂', label: 'Accueil', onclick: () => go('home', {}, 'Retour à l\'accueil…') });
+    if (p.home) foot.push({ mrow: true, ic: '⌂', label: 'Tous mes espaces', hint: '↗', onclick: () => { location.href = p.home; } });
+    if (more.length >= 2) foot.push({ group: { label: 'Plus', trail: true, items: more }, label: 'Plus' });
+    if (foot.length) out.push('-', foot.length > 1 ? { row: foot } : foot[0]);
+    return out;
   };
   const name = (WS && WS.name) || 'Topos';
   const folder = sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
     sv('path', { d: 'M1.8 4.2a1 1 0 0 1 1-1h3.4l1.4 1.6h5.6a1 1 0 0 1 1 1v6.9a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1z' }));
-  const btn = kebab('Mes topos', items, { cls: 'btn ib placesbtn', title: 'Mes topos : ' + name + ' (changer de dossier ou d\'espace)', text: [folder, h('span', { class: 'lb placesname' }, name), h('span', { class: 'caret' }, ' ▾')] });
+  const btn = kebab(hosted ? 'Mes espaces' : 'Mes topos', items, { cls: 'btn ib placesbtn', menuCls: 'placesmenu', title: (hosted ? 'Mes espaces : ' : 'Mes topos : ') + name + ' (changer de dossier ou d\'espace)', text: [folder, h('span', { class: 'lb placesname' }, name), h('span', { class: 'caret' }, ' ▾')] });
   btn.addEventListener('pointerenter', () => loadPlaces(), { once: true });
   btn.addEventListener('focus', () => loadPlaces(), { once: true });
   return h('span', { class: 'kebabbox placesbox' }, btn);
@@ -672,14 +693,80 @@ function moreMenu() {
 
 // Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title, note (explication visible sous le libellé),
 // checked (case à cocher : true / false), icon (nœud placé avant le libellé), keep (le menu reste ouvert) } | '-'] ;
-// Échap, clic ailleurs, flèches. items peut être une fonction (liste calculée à l'ouverture). o : { text, cls, title }
-// pour un bouton à texte (« Aperçu ▾ ») au lieu du « ⋯ ».
-let openMenu = null;
+// Échap, clic ailleurs, flèches. items peut être une fonction (liste calculée à l'ouverture). o : { text, cls, title,
+// menuCls } pour un bouton à texte (« Aperçu ▾ ») au lieu du « ⋯ ». Un item : { label, onclick, note, checked, disabled,
+// danger, icon, keep, title } ou, pour les menus à lignes courtes (« Mes topos ») :
+//   mrow: true, ic, hint   ligne sur une seule ligne : pastille à gauche, indice court à droite
+//   cls                    classe en plus (link : en bleu ; strong : en gras)
+//   soft: true             ligne lisible mais inactive (aria-disabled), qui reste dans l'ordre des flèches
+//   head: { name, sub, title }   en-tête non focalisable
+//   group: { items, open, label, trail }   ligne qui déplie ou replie un groupe (aria-expanded) ; le menu reste ouvert ;
+//                                          trail : flèche ▾ ▴ à droite au lieu de ▸ à gauche
+//   row: [items]           plusieurs boutons sur une ligne
+let openMenu = null, menuSeq = 0;
 function closeMenu(refocus) {
   if (!openMenu) return;
   const { btn, menu } = openMenu;
   openMenu = null; menu.remove(); btn.setAttribute('aria-expanded', 'false');
   if (refocus) btn.focus();
+}
+// Lignes à parcourir au clavier : boutons actifs, hors des groupes repliés.
+const menuItems = menu => [...menu.querySelectorAll('.menuitem:not(:disabled)')].filter(x => !x.closest('[hidden]'));
+// Posé à l'écran (jamais rogné par une zone à défilement) : sous le bouton, aligné à droite, ou au-dessus s'il n'y a pas de place.
+function placeMenu(btn, menu) {
+  menu.style.position = 'fixed'; menu.style.right = 'auto'; menu.style.bottom = 'auto';
+  const br = btn.getBoundingClientRect(), mr = menu.getBoundingClientRect();
+  menu.style.left = Math.min(Math.max(8, br.right - mr.width), window.innerWidth - mr.width - 8) + 'px';
+  menu.style.top = (br.bottom + mr.height + 8 > window.innerHeight ? Math.max(8, br.top - mr.height - 4) : br.bottom + 4) + 'px';
+}
+// Un item du modèle (voir plus haut) : la liste des nœuds qu'il ajoute au menu (un groupe déplié vient après sa ligne).
+function menuEntry(it, btn, menu) {
+  if (it === '-') return [h('hr', { role: 'separator' })];
+  if (it.head) {
+    const hd = it.head;
+    return [h('div', { class: 'menuhead', role: 'presentation', title: hd.title }, h('span', { class: 'mic', 'aria-hidden': 'true' }, '✓'), h('span', { class: 'mhname' }, hd.name), hd.sub ? h('span', { class: 'mhsub' }, hd.sub) : null)];
+  }
+  if (it.row) {
+    const nodes = it.row.map(x => menuEntry(x, btn, menu));
+    return [h('div', { class: 'menurow' }, nodes.map(n => n[0])), ...nodes.flatMap(n => n.slice(1))];
+  }
+  const g = it.group, mrow = it.mrow || g || it.soft;
+  let panel = null, trail = null;
+  const el = h('button', {
+    class: 'menuitem' + (mrow ? ' mrow' : '') + (it.danger ? ' danger' : '') + (it.soft ? ' soft' : '') + (it.cls ? ' ' + it.cls : ''), type: 'button',
+    role: it.checked == null ? 'menuitem' : 'menuitemcheckbox', 'aria-checked': it.checked == null ? null : String(!!it.checked),
+    disabled: it.disabled, title: it.title, 'aria-disabled': it.soft ? 'true' : null, 'aria-expanded': g ? String(!!g.open) : null,
+    onclick: e => {
+      e.stopPropagation();
+      if (it.soft) return;
+      if (g) { // le menu reste ouvert ; le focus va sur la première ligne révélée
+        const open = el.getAttribute('aria-expanded') !== 'true';
+        el.setAttribute('aria-expanded', String(open)); panel.hidden = !open;
+        if (trail) trail.textContent = open ? '▴' : '▾';
+        if (open) { const f = menuItems(panel).find(x => x.getAttribute('aria-disabled') !== 'true') || menuItems(panel)[0]; if (f) f.focus(); }
+        // le menu a grandi ou rétréci : le ramener dans l'écran
+        const mr = menu.getBoundingClientRect(), top = Math.max(8, Math.min(mr.top, window.innerHeight - mr.height - 8));
+        if (Math.abs(top - mr.top) > 0.5) menu.style.top = top + 'px';
+        return;
+      }
+      if (!it.keep) closeMenu(true);
+      if (it.onclick) it.onclick();
+    },
+  });
+  if (it.checked != null) el.append(h('span', { class: 'mcheck', 'aria-hidden': 'true' }, it.checked ? '✓' : ''));
+  if (mrow) el.append(h('span', { class: 'mic', 'aria-hidden': 'true' }, g && !g.trail ? '▸' : it.ic || ''));
+  if (it.icon) el.append(it.icon);
+  el.append(h('span', { class: 'mlabel' }, it.label));
+  if (mrow) {
+    trail = g && g.trail ? h('span', { class: 'mhint', 'aria-hidden': 'true' }, g.open ? '▴' : '▾') : null;
+    el.append(trail || h('span', { class: 'mhint' }, it.hint || ''));
+  }
+  if (it.note) el.append(h('span', { class: 'menunote' }, it.note));
+  if (!g) return [el];
+  const id = 'menugroup' + (++menuSeq);
+  el.setAttribute('aria-controls', id);
+  panel = h('div', { class: 'menugroup' + (g.trail ? '' : ' nested'), id, role: 'group', 'aria-label': g.label || it.label, hidden: !g.open }, g.items.flatMap(x => menuEntry(x, btn, menu)));
+  return [el, panel];
 }
 function kebab(label, items, o) {
   o = o || {};
@@ -688,19 +775,13 @@ function kebab(label, items, o) {
     ev.stopPropagation();
     if (openMenu && openMenu.btn === btn) return closeMenu(true);
     closeMenu();
-    const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': label }, build().map(it => it === '-' ? h('hr', { role: 'separator' }) : h('button', {
-      class: 'menuitem' + (it.danger ? ' danger' : ''), role: it.checked == null ? 'menuitem' : 'menuitemcheckbox', 'aria-checked': it.checked == null ? null : String(!!it.checked),
-      disabled: it.disabled, title: it.title, onclick: e => { e.stopPropagation(); if (!it.keep) closeMenu(true); it.onclick(); },
-    }, it.checked == null ? null : h('span', { class: 'mcheck', 'aria-hidden': 'true' }, it.checked ? '✓' : ''), it.icon || null, h('span', { class: 'mlabel' }, it.label), it.note ? h('span', { class: 'menunote' }, it.note) : null)));
+    const menu = h('div', { class: 'menu' + (o.menuCls ? ' ' + o.menuCls : ''), role: 'menu', 'aria-label': label });
+    menu.append(...build().flatMap(it => menuEntry(it, btn, menu)));
     btn.parentNode.append(menu);
-    // posé à l'écran (jamais rogné par une zone à défilement) : sous le bouton, aligné à droite, ou au-dessus s'il n'y a pas de place
-    menu.style.position = 'fixed'; menu.style.right = 'auto'; menu.style.bottom = 'auto';
-    const br = btn.getBoundingClientRect(), mr = menu.getBoundingClientRect();
-    menu.style.left = Math.min(Math.max(8, br.right - mr.width), window.innerWidth - mr.width - 8) + 'px';
-    menu.style.top = (br.bottom + mr.height + 8 > window.innerHeight ? Math.max(8, br.top - mr.height - 4) : br.bottom + 4) + 'px';
+    placeMenu(btn, menu);
     btn.setAttribute('aria-expanded', 'true');
     openMenu = { btn, menu };
-    const first = $('.menuitem:not(:disabled)', menu); if (first) first.focus();
+    const first = menuItems(menu)[0]; if (first) first.focus();
   } }, o.text || '⋯');
   return btn;
 }
@@ -709,11 +790,23 @@ document.addEventListener('keydown', ev => {
   if (!openMenu) return;
   if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeMenu(true); return; }
   if (ev.key === 'Tab') { closeMenu(); return; }
+  const cur = document.activeElement;
+  if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { // → ouvre un groupe, ← le referme (depuis sa ligne ou l'une de ses lignes)
+    if (!openMenu.menu.contains(cur)) return;
+    const panel = cur.closest('.menugroup[role="group"]'), t = cur.getAttribute('aria-expanded') != null ? cur : null;
+    if (ev.key === 'ArrowRight' && t && t.getAttribute('aria-expanded') === 'false') { ev.preventDefault(); t.click(); }
+    else if (ev.key === 'ArrowLeft' && t && t.getAttribute('aria-expanded') === 'true') { ev.preventDefault(); t.click(); }
+    else if (ev.key === 'ArrowLeft' && panel) {
+      const tg = openMenu.menu.querySelector('[aria-controls="' + panel.id + '"]');
+      if (tg) { ev.preventDefault(); tg.click(); tg.focus(); }
+    }
+    return;
+  }
   if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
   ev.preventDefault();
-  const items = [...openMenu.menu.querySelectorAll('.menuitem:not(:disabled)')];
+  const items = menuItems(openMenu.menu);
   if (!items.length) return;
-  const i = items.indexOf(document.activeElement);
+  const i = items.indexOf(cur);
   items[(i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
 }, true);
 
