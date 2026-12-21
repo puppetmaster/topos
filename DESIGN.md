@@ -469,7 +469,22 @@ première » au lieu de retracer la partie commune.
     photo: main
     from: {route: "20", belay: 1}             # part du 1er relais intermédiaire de la voie 20
     points: [[0.80, 0.74], [0.75, 0.68], [0.77, 0.20]]   # tracé PROPRE, du relais au sommet
+- num: "20b"                      # variante : part d'un point quelconque de la voie 20, relais ou non
+  grade: 6c
+  line:
+    photo: main
+    from: {route: "20", point: 2}             # point 2 du tracé propre de la voie 20 (0 = son premier point)
+    points: [[0.75, 0.25], [0.70, 0.15]]
 ```
+
+**Départ d'un point** (`point` au lieu de `belay`, jamais les deux) : l'indice est celui du tracé propre de la référence.
+`model.Junction` donne l'indice dans le tracé effectif de la référence et le nombre de longueurs communes (relais de la
+référence jusque-là inclus) ; `render.commonPrefix` coupe la partie commune à ce point (`LineGeom.PointSegs`), morceaux
+colorés compris. Éditeur : un tracé neuf dont le premier point est posé par l'aimant sur un point d'une autre voie (pied
+exclu) en part (`autoFrom` ; une voie de même base est préférée), de même qu'une voie déjà tracée dont on glisse le
+premier point sur un tel point, ou dont le pied reçoit un point (≥ 1) glissé de la voie d'origine (`adoptFrom`) ; une
+seule étape d'annulation avec le glisser ; l'indice suit ensuite le point de la référence sur
+lequel est posé le premier point propre (`followFromPoint`, à chaque `syncFrom` : points ajoutés ou retirés avant lui).
 
 - **Modèle** (`model.From{Route, Belay}`, `internal/model/from.go`) : `route` est le numéro d'une voie du même secteur
   (chaîne), `belay` ≥ 1 le rang du relais intermédiaire de son tracé (dans l'ordre du tracé, sommet exclu). Le premier

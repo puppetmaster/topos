@@ -194,3 +194,90 @@ func TestCheckPitchPos(t *testing.T) {
 		t.Errorf("lecture : %v", got)
 	}
 }
+
+// secFromPoint : la variante 1b part du point 2 de la voie 1, qui n'est pas un relais (relais 1 au point 3).
+const secFromPoint = `name: Variante
+photos:
+  - { id: main, file: ../images/c.jpg }
+routes:
+  - num: "1"
+    name: Reference
+    pitches: [{ grade: 6a }, { grade: 6b }]
+    line:
+      photo: main
+      points: [[0.30, 0.9], [0.30, 0.7], [0.30, 0.5], [0.30, 0.3], [0.30, 0.1]]
+      belays: [3]
+  - num: "1b"
+    name: Variante
+    grade: 6c
+    line:
+      photo: main
+      from: { route: "1", point: 2 }
+      points: [[0.31, 0.49], [0.45, 0.3], [0.5, 0.1]]
+`
+
+func TestFromPoint(t *testing.T) {
+	topo, _ := gvTopo(t, secFromPoint)
+	rs := topo.Sites[0].Sectors[0].Routes
+	if got := rs[1].Line.Points[0]; got != [2]float64{0.30, 0.5} {
+		t.Errorf("premier point non recollé sur le point 2 : %v", got)
+	}
+	l, err := EffectiveLine(rs, rs[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Points) != 5 || l.Points[1] != [2]float64{0.30, 0.7} || l.Points[2] != [2]float64{0.30, 0.5} || l.Points[3] != [2]float64{0.45, 0.3} {
+		t.Errorf("points effectifs : %v", l.Points)
+	}
+	if len(l.Belays) != 0 {
+		t.Errorf("aucun relais de la référence avant le point 2 : %v", l.Belays)
+	}
+	ref, idx, k, pos, ok := Junction(rs, rs[1])
+	if !ok || ref != rs[0] || idx != 2 || k != 0 || pos != [2]float64{0.30, 0.5} {
+		t.Errorf("Junction : %v %d %d %v %v", ref, idx, k, pos, ok)
+	}
+	if out := issues(topo); strings.Contains(out, "line.from") {
+		t.Errorf("rien à signaler :\n%s", out)
+	}
+	// après le relais 1 (point 3) : la longueur L1 est commune
+	topo, _ = gvTopo(t, strings.Replace(secFromPoint, "point: 2", "point: 4", 1))
+	rs = topo.Sites[0].Sectors[0].Routes
+	if _, _, k, _, ok := Junction(rs, rs[1]); !ok || k != 1 {
+		t.Errorf("longueurs communes = %d (%v)", k, ok)
+	}
+	for name, tc := range map[string]struct{ from, want string }{
+		"point inexistant": {`{ route: "1", point: 5 }`, `n'a pas de point 5 (points 1 à 4)`},
+		"les deux":         {`{ route: "1", point: 2, belay: 1 }`, `belay ou point, pas les deux`},
+	} {
+		topo, _ := gvTopo(t, strings.Replace(secFromPoint, `{ route: "1", point: 2 }`, tc.from, 1))
+		if out := issues(topo); !strings.Contains(out, tc.want) {
+			t.Errorf("%s : attendu %q :\n%s", name, tc.want, out)
+		}
+	}
+}
+
+func TestFromPointSave(t *testing.T) {
+	topo, dir := gvTopo(t, secFromPoint)
+	sec := topo.Sites[0].Sectors[0]
+	var edit SectorEdit
+	edit.Name = sec.Name
+	for i, r := range sec.Routes {
+		l := *r.Line
+		edit.Routes = append(edit.Routes, RouteEdit{Orig: i, Route: Route{Num: r.Num, Name: r.Name, Grade: r.Grade, Line: &l}})
+	}
+	edit.Routes[1].Line.From = &From{Route: "1", Point: 3}
+	if _, err := SaveSector(sec.Path, edit, 0); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(sec.Path)
+	if !strings.Contains(string(b), `from: {route: "1", point: 3}`) {
+		t.Errorf("from point non écrit :\n%s", b)
+	}
+	topo2, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := topo2.Sites[0].Sectors[0].Routes[1].Line.From; f == nil || f.Point != 3 || f.Belay != 0 {
+		t.Errorf("rechargement : %+v", f)
+	}
+}

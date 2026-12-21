@@ -280,6 +280,27 @@ function addRoute(keepMode) {
   } });
 }
 
+// « + Variante de cette voie » : même base que la voie sélectionnée, premier suffixe libre (23 → 23b, puis 23c…),
+// placée après la dernière voie de cette base dans la liste. Une variante ne compte pas : aucun numéro ne bouge.
+// Le suffixe se change à la main (« 23bis », « 23' ») sans décalage non plus (Renum.planMove).
+function addVariant() {
+  const r = selRoute(), p = r && Renum.parse(r.num);
+  if (!p) return;
+  const s = Renum.freeVariant(S.routes, p.base);
+  if (s == null) return toast('Plus de suffixe libre pour cette voie.', 'warn');
+  dropLonePoint();
+  pushHistory();
+  let at = S.routes.indexOf(r);
+  for (let j = at + 1; j < S.routes.length; j++) { const q = Renum.parse(S.routes[j].num); if (q && q.base === p.base && q.suffix) at = j; else break; }
+  const nr = mkRoute({ id: uid++, num: Renum.fmt(p.base, s), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
+  applyGrade(nr);
+  S.routes.splice(at + 1, 0, nr);
+  selectRoute(nr.id);
+  updateStatus();
+  const inp = S.quick ? quickInput(nr.id) : $('#f-name'); if (inp) { inp.focus(); inp.select(); }
+  toast(`Variante ${nr.num} ajoutée : les autres numéros ne bougent pas.`);
+}
+
 async function deleteRoute() {
   const r = selRoute(); if (!r) return;
   // voies qui partent d'un relais de celle-ci, sur l'une ou l'autre photo
@@ -399,7 +420,7 @@ function footLocked(r) { return !!(r.line && r.line.from); }
 
 function footLockedMsg(r) {
   const f = r.line.from, fr = fromRef(r), ref = fr ? 'de la voie ' + fr.ref.num : f.route ? 'de la voie ' + f.route : 'd\'une autre voie';
-  return 'Le pied de cette voie est le relais ' + f.belay + ' ' + ref + ' (départ commun) : il ne se prolonge pas. Choisissez « Aucun » dans Départ commun pour la détacher, ou prolongez par le sommet.';
+  return 'Le pied de cette voie est le ' + fromWhere(f) + ' ' + ref + ' (départ commun) : il ne se prolonge pas. Choisissez « Aucun » dans Départ commun pour la détacher, ou prolongez par le sommet.';
 }
 
 // « Prolonger depuis le pied / le sommet » (bouton sous la photo) : passe en Tracer, les clics prolongent ce bout
@@ -444,7 +465,8 @@ async function addPoint(ev, shift, draw) {
   const line = ensureLine(r);
   line.photo = S.photoId;
   let p = [r4(x), r4(y)];
-  if (!shift && magnetActive()) { const m = magnetFind([x, y]); if (m) p = m.pos; } // aimant : sur le nœud d'une autre voie, au pied comme au sommet
+  let mkey = null;
+  if (!shift && magnetActive()) { const m = magnetFind([x, y]); if (m) { p = m.pos; mkey = m.key; } } // aimant : sur le nœud d'une autre voie, au pied comme au sommet
   S.magnet = null; S.insHover = null;
   let at = line.points.length;
   if (shift && !draw && line.points.length >= 2) {
@@ -456,6 +478,7 @@ async function addPoint(ev, shift, draw) {
   }
   if (end === 'foot') { PointMath.prependPoint(line, p, { W: S.W, H: S.H }); normalizeNodes(line); at = 0; } // pied : tout glisse d'un cran
   else insertPoint(line, at, p);
+  if (mkey && line.points.length === 1) autoFrom(r, mkey); // premier point sur une autre voie : la variante en part
   S.selPt = at; S.lastAdd = Date.now();
   if (!hadLine || line.points.length <= 2) renderForm(); // la voie vient d'avoir un tracé : sa fiche s'en ressent
   renderList(); renderSvg(); updateStatus(); syncMode();
@@ -615,11 +638,13 @@ function freeFinish(d) {
   const line = ensureLine(r);
   line.photo = S.photoId;
   const fresh = !line.points.length;
-  if (fresh && magnetActive()) { const m = magnetFind(simp[0]); if (m) simp[0] = m.pos; }
+  let mkey = null;
+  if (fresh && magnetActive()) { const m = magnetFind(simp[0]); if (m) { simp[0] = m.pos; mkey = m.key; } }
   // trait qui repart du sommet : son premier point est ce sommet, pas un doublon
   const last = line.points[line.points.length - 1];
   if (last && Math.hypot((last[0] - simp[0][0]) * S.W, (last[1] - simp[0][1]) * S.H) * S.view.s < 12) simp.shift();
   for (const p of simp) insertPoint(line, line.points.length, p);
+  if (mkey) autoFrom(r, mkey); // trait commencé sur une autre voie : la variante en part
   S.selPt = line.points.length - 1; S.lastAdd = 0; S.magnet = null; S.insHover = null;
   renderForm(); renderList(); renderSvg(); updateStatus(); syncMode();
 }

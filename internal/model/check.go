@@ -332,8 +332,9 @@ func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, id
 			errf(rw, "%s.from : %s", key, strings.TrimPrefix(err.Error(), ErrFrom.Error()+" : "))
 		} else {
 			n = len(eff.PitchEnds())
-			ref := s.RouteByNum(l.From.Route)
-			for j := 0; j < l.From.Belay && j < len(r.Pitches) && j < len(ref.Pitches); j++ {
+			ref, common, _ := FromRef(view, rv)
+			ref = s.RouteByNum(ref.Num)
+			for j := 0; j < common && j < len(r.Pitches) && j < len(ref.Pitches); j++ {
 				if r.Pitches[j].Grade != ref.Pitches[j].Grade {
 					warnf(rw, "longueur L%d commune avec la voie %s : cotée %q ici, %q sur la voie %s", j+1, ref.Num, r.Pitches[j].Grade, ref.Pitches[j].Grade, ref.Num)
 				}

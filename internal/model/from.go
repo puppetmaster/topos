@@ -5,14 +5,21 @@ import (
 	"fmt"
 )
 
-// From : départ commun d'une voie avec une autre. Le tracé propre de la voie
-// (Line.Points) commence au relais Belay (k ≥ 1 : k-ième relais intermédiaire,
-// dans l'ordre du tracé) de la voie de référence Route (son numéro, dans le même
-// secteur) ; son premier point coïncide avec ce relais. Le chemin effectif de la
-// voie est celui de la référence du pied à ce relais, puis son tracé propre.
+// From : départ commun d'une voie avec une autre (une variante, par exemple).
+// Le tracé propre de la voie (Line.Points) commence sur le tracé de la voie de
+// référence Route (son numéro, dans le même secteur), à l'un de ces endroits :
+//   - Belay (k ≥ 1) : son k-ième relais intermédiaire, dans l'ordre du tracé
+//     effectif de la référence ;
+//   - Point (j ≥ 1) : le point j de son tracé propre (Line.Points de la
+//     référence, 0 = son premier point), relais ou non.
+//
+// Un seul des deux est renseigné. Le premier point propre de la voie coïncide
+// avec cet endroit ; son chemin effectif est celui de la référence du pied
+// jusque-là, puis son tracé propre.
 type From struct {
 	Route string `yaml:"route" json:"route"`
-	Belay int    `yaml:"belay" json:"belay"`
+	Belay int    `yaml:"belay,omitempty" json:"belay,omitempty"`
+	Point int    `yaml:"point,omitempty" json:"point,omitempty"`
 }
 
 // MaxFromDepth borne la longueur d'une chaîne de départs communs (garde-fou
@@ -69,12 +76,10 @@ func effLine(routes []*Route, r *Route, depth int, seen map[*Route]bool) (*Line,
 	if err != nil {
 		return nil, err
 	}
-	ends := re.PitchEnds()
-	k := l.From.Belay
-	if k < 1 || k > len(ends)-1 {
-		return nil, fmt.Errorf("%w : la voie %q n'a pas de relais %d (%d relais intermédiaire(s))", ErrFrom, ref.Num, k, len(ends)-1)
+	idx, _, err := junction(re, ref, l.From)
+	if err != nil {
+		return nil, err
 	}
-	idx := ends[k-1]
 	out := &Line{Photo: l.Photo, Top: l.Top}
 	out.Points = append(append([][2]float64{}, re.Points[:idx]...), l.Points...)
 	for _, b := range re.Belays {
@@ -88,36 +93,67 @@ func effLine(routes []*Route, r *Route, depth int, seen map[*Route]bool) (*Line,
 	return out, nil
 }
 
-// FromRef renvoie la voie de référence de r et le numéro k de son relais de
-// départ, si le départ commun de r est utilisable (ok faux sinon, ou sans
-// départ commun).
-func FromRef(routes []*Route, r *Route) (ref *Route, k int, ok bool) {
-	if r.Line == nil || r.Line.From == nil {
-		return nil, 0, false
+// junction renvoie l'indice idx, dans le tracé effectif re de la référence ref,
+// de l'endroit d'où part la voie (f), et le nombre k de relais intermédiaires de
+// re jusque-là inclus : les longueurs que la voie partage avec sa référence.
+func junction(re *Line, ref *Route, f *From) (idx, k int, err error) {
+	ends := re.PitchEnds()
+	switch {
+	case f.Belay != 0 && f.Point != 0:
+		return 0, 0, fmt.Errorf("%w : belay ou point, pas les deux", ErrFrom)
+	case f.Point != 0:
+		own := len(ref.Line.Points)
+		if f.Point < 1 || f.Point > own-1 {
+			return 0, 0, fmt.Errorf("%w : la voie %q n'a pas de point %d (points 1 à %d)", ErrFrom, ref.Num, f.Point, own-1)
+		}
+		idx = len(re.Points) - own + f.Point
+		for _, e := range ends[:len(ends)-1] {
+			if e <= idx {
+				k++
+			}
+		}
+		return idx, k, nil
 	}
-	if _, err := EffectiveLine(routes, r); err != nil {
-		return nil, 0, false
+	k = f.Belay
+	if k < 1 || k > len(ends)-1 {
+		return 0, 0, fmt.Errorf("%w : la voie %q n'a pas de relais %d (%d relais intermédiaire(s))", ErrFrom, ref.Num, k, len(ends)-1)
 	}
-	return RouteByNum(routes, r.Line.From.Route), r.Line.From.Belay, true
+	return ends[k-1], k, nil
 }
 
-// FromBelayPoint renvoie la position du relais k de la voie de référence ref
-// (relais intermédiaire k du tracé effectif de ref).
-func FromBelayPoint(routes []*Route, ref *Route, k int) ([2]float64, bool) {
+// Junction décrit le départ commun utilisable de r : sa voie de référence ref,
+// l'indice idx de l'endroit de départ dans le tracé effectif de ref, sa position
+// pos et le nombre k de longueurs partagées (relais intermédiaires de ref
+// jusque-là inclus). ok faux sans départ commun ou s'il est inutilisable.
+func Junction(routes []*Route, r *Route) (ref *Route, idx, k int, pos [2]float64, ok bool) {
+	if r.Line == nil || r.Line.From == nil {
+		return nil, 0, 0, pos, false
+	}
+	if _, err := EffectiveLine(routes, r); err != nil {
+		return nil, 0, 0, pos, false
+	}
+	ref = RouteByNum(routes, r.Line.From.Route)
 	re, err := EffectiveLine(routes, ref)
 	if err != nil || re == nil {
-		return [2]float64{}, false
+		return nil, 0, 0, pos, false
 	}
-	ends := re.PitchEnds()
-	if k < 1 || k > len(ends)-1 {
-		return [2]float64{}, false
+	if idx, k, err = junction(re, ref, r.Line.From); err != nil {
+		return nil, 0, 0, pos, false
 	}
-	return re.Points[ends[k-1]], true
+	return ref, idx, k, re.Points[idx], true
+}
+
+// FromRef renvoie la voie de référence de r et le nombre k de longueurs qu'elle
+// partage avec elle, si le départ commun de r est utilisable (ok faux sinon, ou
+// sans départ commun).
+func FromRef(routes []*Route, r *Route) (ref *Route, k int, ok bool) {
+	ref, _, k, _, ok = Junction(routes, r)
+	return ref, k, ok
 }
 
 // AlignFrom ramène le premier point du tracé propre de chaque voie à départ
-// commun sur le relais de sa référence (au chargement et à l'enregistrement : un
-// tracé légèrement décalé est recollé). Les voies dont le départ commun est
+// commun sur son point de départ (relais ou point de la référence ; au
+// chargement et à l'enregistrement : un tracé légèrement décalé est recollé). Les voies dont le départ commun est
 // inutilisable ne sont pas touchées (Check les signale). Renvoie le nombre de
 // voies déplacées.
 func AlignFrom(routes []*Route) int {
@@ -132,12 +168,8 @@ func AlignFrom(routes []*Route) int {
 		if ref := RouteByNum(routes, r.Line.From.Route); ref != nil && ref != r {
 			align(ref, depth+1) // la référence d'abord : le relais dépend de ses propres points
 		}
-		ref, k, ok := FromRef(routes, r)
-		if !ok || len(r.Line.Points) == 0 {
-			return
-		}
-		p, ok := FromBelayPoint(routes, ref, k)
-		if ok && r.Line.Points[0] != p {
+		_, _, _, p, ok := Junction(routes, r)
+		if ok && len(r.Line.Points) > 0 && r.Line.Points[0] != p {
 			r.Line.Points[0] = p
 			n++
 		}

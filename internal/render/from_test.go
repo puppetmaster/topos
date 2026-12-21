@@ -136,3 +136,53 @@ func TestSiteFromCommonStart(t *testing.T) {
 		t.Error("style de la partie commune absent")
 	}
 }
+
+// la variante 20b part du point 2 de la voie 20 (au milieu de L1, pas un relais)
+const fromPointSector = `name: A
+photos:
+  - { id: p, file: ../images/p.jpg }
+routes:
+  - num: "20"
+    name: Reference
+    pitches: [{ grade: 6a }, { grade: 6c }]
+    line:
+      photo: p
+      points: [[0.3, 0.9], [0.3, 0.75], [0.31, 0.6], [0.3, 0.4], [0.32, 0.2]]
+      belays: [3]
+  - num: "20b"
+    name: Variante
+    grade: 7a
+    line:
+      photo: p
+      from: { route: "20", point: 2 }
+      points: [[0.31, 0.6], [0.45, 0.4], [0.5, 0.15]]
+`
+
+func TestLinesFromPoint(t *testing.T) {
+	rc, _ := topoWith(t, fromPointSector, "title: T\n")
+	s := rc.Topo.Sites[0].Sectors[0]
+	lvs := render.Lines(rc, s, &s.Photos[0])
+	if len(lvs) != 2 {
+		t.Fatalf("%d tracés", len(lvs))
+	}
+	ref, v := lvs[0], lvs[1]
+	if p := v.Segs[0].P0; p.X != 0.31 || p.Y != 0.6 {
+		t.Errorf("départ du tracé propre : %+v", p)
+	}
+	if v.Common == nil || v.Common.Segs[0].P0 != ref.Segs[0].P0 {
+		t.Fatalf("partie commune : %+v", v.Common)
+	}
+	if n := len(v.Common.Segs); n != 2 {
+		t.Errorf("partie commune : %d segments, 2 attendus (pied → point 2)", n)
+	}
+	if last := v.Common.Segs[len(v.Common.Segs)-1].P1; last.X != 0.31 || last.Y != 0.6 {
+		t.Errorf("la partie commune doit finir au point 2 : %+v", last)
+	}
+	// L1 de la référence est coupée au point 2
+	if len(v.Common.Pieces) != 1 || v.Common.Pieces[0].Index != 0 || v.Common.Pieces[0].Seg1 != 2 {
+		t.Errorf("morceaux communs : %+v", v.Common.Pieces)
+	}
+	if ref.Label.Y != 0.9 || v.Label.Y != 0.9 {
+		t.Errorf("pastilles au pied commun : %+v et %+v", ref.Label, v.Label)
+	}
+}

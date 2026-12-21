@@ -452,6 +452,7 @@ function initDom() {
     const i = S.routes.findIndex(r => r.id === S.sel);
     return [
       { label: '+ Voie après celle-ci', note: 'prend le numéro suivant ; décale les suivantes si besoin', onclick: () => addRoute() },
+      { label: '+ Variante de cette voie', note: 'numéro à suffixe (23b, 23c…) : les autres numéros ne bougent pas', disabled: i < 0 || !Renum.parse(S.routes[i].num), onclick: () => addVariant() },
       '-',
       { label: '↑ Monter dans la liste', disabled: i <= 0, onclick: () => moveRoute(-1) },
       { label: '↓ Descendre dans la liste', disabled: i < 0 || i >= S.routes.length - 1, onclick: () => moveRoute(1) },
@@ -459,7 +460,7 @@ function initDom() {
       '-',
       { label: 'Supprimer la voie…', danger: true, onclick: () => deleteRoute() },
     ];
-  }, { title: 'Ajouter une voie après celle-ci, monter, descendre, renuméroter, supprimer' });
+  }, { title: 'Ajouter une voie ou une variante après celle-ci, monter, descendre, renuméroter, supprimer' });
   el.listMenu = kebab('Autres actions sur la liste des voies', () => [
     { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, note: 'toute la liste, avec un aperçu', onclick: () => renumberInOrder() },
   ], { id: 'f-listmenu', title: 'Renuméroter dans l\'ordre de la liste' });
