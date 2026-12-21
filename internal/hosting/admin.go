@@ -88,7 +88,7 @@ func (h *Host) admin(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			if err := pgstore.SetQuota(ctx, h.cfg.Pool, r.PostFormValue("slug"), mo<<20); err != nil {
-				data["Error"] = err.Error()
+				data["Error"] = h.userError("quota", err)
 				break
 			}
 			h.auth.Audit(ctx, "", u.ID, "quota", r.PostFormValue("slug")+" "+strconv.FormatInt(mo, 10)+" Mo")
@@ -100,7 +100,7 @@ func (h *Host) admin(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			if err := h.auth.SetDisabled(ctx, id, off, u.ID); err != nil {
-				data["Error"] = err.Error()
+				data["Error"] = h.userError("compte", err)
 				break
 			}
 			data["Info"] = map[bool]string{true: "Compte désactivé (ses sessions sont fermées).", false: "Compte réactivé."}[off]
@@ -136,7 +136,7 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 	slug, name := strings.TrimSpace(r.PostFormValue("slug")), strings.TrimSpace(r.PostFormValue("name"))
 	email, err := auth.NormEmail(r.PostFormValue("owner"))
 	if err != nil {
-		data["Error"] = err.Error()
+		data["Error"] = h.userError("nouvel espace", err)
 		return
 	}
 	if name == "" {
@@ -149,7 +149,7 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 	if repo := strings.TrimSpace(r.PostFormValue("repo")); repo != "" {
 		tmp, err := os.MkdirTemp(h.cfg.CacheDir, "import-")
 		if err != nil {
-			data["Error"] = "import : " + err.Error()
+			data["Error"] = "import : " + h.userError("import", err)
 			return
 		}
 		defer func() { _ = os.RemoveAll(tmp) }()
@@ -183,7 +183,7 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 		_, err = st.Write(ctx, "topo.yaml", []byte("title: "+yamlString(name)+"\n"), store.Absent)
 	}
 	if err != nil {
-		data["Error"] = "espace créé, mais pas son topo : " + err.Error()
+		data["Error"] = "espace créé, mais pas son topo : " + h.userError("nouvel espace", err)
 		return
 	}
 	wsID, _, _ := h.auth.WorkspaceID(ctx, slug)
@@ -195,7 +195,7 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 	owner := auth.Grant{Role: auth.Owner, ScopeKind: auth.ScopeWorkspace}
 	t, err := h.auth.Invite(ctx, wsID, email, owner, u.ID)
 	if err != nil {
-		data["Error"] = err.Error()
+		data["Error"] = h.userError("invitation", err)
 		return
 	}
 	link := h.origin("") + "/invitation?t=" + t

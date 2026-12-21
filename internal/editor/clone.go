@@ -112,19 +112,12 @@ func Clone(ctx context.Context, o CloneOptions) (string, error) {
 	var remote string
 	var env []string
 	if o.Server {
-		u, err := PublicRepoURL(ctx, o.Repo)
+		u, ips, err := publicRepo(ctx, o.Repo)
 		if err != nil {
 			return "", err
 		}
 		remote = u.String()
-		env = []string{"GIT_ALLOW_PROTOCOL=https", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
-			"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=http.followRedirects", "GIT_CONFIG_VALUE_0=false"}
-		if o.Token != "" {
-			env = append(env, "GIT_CONFIG_KEY_1=http.https://"+u.Host+"/.extraheader",
-				"GIT_CONFIG_VALUE_1=Authorization: Basic "+base64.StdEncoding.EncodeToString([]byte("x-access-token:"+o.Token)))
-		} else {
-			env = append(env, "GIT_CONFIG_KEY_1=http.lowSpeedTime", "GIT_CONFIG_VALUE_1=60")
-		}
+		env = serverCloneEnv(u, ips, o.Token)
 	} else {
 		if a, f, err = Account(o.Store, o.Client, o.HTTP); err != nil {
 			return "", err
@@ -140,7 +133,9 @@ func Clone(ctx context.Context, o CloneOptions) (string, error) {
 	// git fixe, arguments séparés par « -- » : remote est validée par cloneSource (jamais une option)
 	cmd := exec.CommandContext(ctx, "git", "clone", "-q", "--no-tags", "--", remote, dest) //nolint:gosec // G204 : voir ci-dessus
 	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes"), env...)
-	cmd.Env = append(cmd.Env, sysdns.GitEnv(ctx, remote)...) // Android : git ne résout pas les noms lui-même
+	if !o.Server { // copie par un serveur : adresses déjà figées (serverCloneEnv)
+		cmd.Env = append(cmd.Env, sysdns.GitEnv(ctx, remote)...) // Android : git ne résout pas les noms lui-même
+	}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", cloneError(strings.TrimSpace(string(out)), f)
 	}
@@ -157,25 +152,74 @@ func Clone(ctx context.Context, o CloneOptions) (string, error) {
 // ni identifiant dans l'adresse, ni port exotique, ni hôte qui résout vers une adresse
 // locale, privée ou réservée.
 func PublicRepoURL(ctx context.Context, raw string) (*url.URL, error) {
+	u, _, err := publicRepo(ctx, raw)
+	return u, err
+}
+
+// publicRepo : PublicRepoURL, plus les adresses vérifiées de l'hôte. git doit se connecter à
+// ces adresses-là (serverCloneEnv) : une seconde résolution par git pourrait répondre
+// autrement (DNS rebinding) et viser le réseau interne.
+func publicRepo(ctx context.Context, raw string) (*url.URL, []net.IP, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return nil, errors.New("adresse du dépôt : https://hôte/compte/dépôt(.git) attendue")
+		return nil, nil, errors.New("adresse du dépôt : https://hôte/compte/dépôt(.git) attendue")
 	}
 	if p := u.Port(); p != "" && p != "443" {
-		return nil, errors.New("adresse du dépôt : port 443 seulement")
+		return nil, nil, errors.New("adresse du dépôt : port 443 seulement")
 	}
-	ips, err := net.DefaultResolver.LookupIPAddr(ctx, u.Hostname())
-	if err != nil || len(ips) == 0 {
-		return nil, errors.New("hôte du dépôt introuvable : " + u.Hostname())
+	if strings.ContainsAny(u.Hostname(), ":,' \\") && net.ParseIP(u.Hostname()) == nil {
+		return nil, nil, errors.New("adresse du dépôt : nom d'hôte invalide")
 	}
-	for _, ip := range ips {
+	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, u.Hostname())
+	if err != nil || len(addrs) == 0 {
+		return nil, nil, errors.New("hôte du dépôt introuvable : " + u.Hostname())
+	}
+	ips := make([]net.IP, 0, len(addrs))
+	for _, ip := range addrs {
 		a := ip.IP
-		if a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() || a.IsUnspecified() || a.IsMulticast() ||
-			a.IsInterfaceLocalMulticast() || isReserved(a) {
-			return nil, errors.New("hôte du dépôt refusé : adresse non publique")
+		if !publicIP(a) {
+			return nil, nil, errors.New("hôte du dépôt refusé : adresse non publique")
+		}
+		ips = append(ips, a)
+	}
+	return u, ips, nil
+}
+
+// publicIP : adresse joignable sur Internet (ni locale, ni privée, ni réservée).
+func publicIP(a net.IP) bool {
+	return !a.IsLoopback() && !a.IsPrivate() && !a.IsLinkLocalUnicast() && !a.IsLinkLocalMulticast() && !a.IsUnspecified() && !a.IsMulticast() &&
+		!a.IsInterfaceLocalMulticast() && !isReserved(a)
+}
+
+// serverCloneEnv : environnement de git pour une copie faite par un serveur : https seul,
+// aucune configuration de la machine, pas de redirection, et connexion aux seules adresses
+// vérifiées par publicRepo (http.curloptResolve fige la résolution de l'hôte, toutes
+// plateformes). token : accès à un dépôt privé (en-tête, jamais écrit).
+func serverCloneEnv(u *url.URL, ips []net.IP, token string) []string {
+	addrs := make([]string, 0, len(ips))
+	for _, ip := range ips {
+		if ip.To4() != nil {
+			addrs = append(addrs, ip.String())
+		} else {
+			addrs = append(addrs, "["+ip.String()+"]")
 		}
 	}
-	return u, nil
+	env := []string{"GIT_ALLOW_PROTOCOL=https", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
+		"GIT_CONFIG_PARAMETERS=", // aucun « git -c » hérité (une autre résolution, par exemple)
+		"GIT_CONFIG_KEY_0=http.followRedirects", "GIT_CONFIG_VALUE_0=false"}
+	if net.ParseIP(u.Hostname()) == nil { // une adresse littérale ne se résout pas
+		env = append(env, "GIT_CONFIG_COUNT=3",
+			"GIT_CONFIG_KEY_2=http.curloptResolve", "GIT_CONFIG_VALUE_2="+u.Hostname()+":443:"+strings.Join(addrs, ","))
+	} else {
+		env = append(env, "GIT_CONFIG_COUNT=2")
+	}
+	if token != "" {
+		env = append(env, "GIT_CONFIG_KEY_1=http.https://"+u.Host+"/.extraheader",
+			"GIT_CONFIG_VALUE_1=Authorization: Basic "+base64.StdEncoding.EncodeToString([]byte("x-access-token:"+token)))
+	} else {
+		env = append(env, "GIT_CONFIG_KEY_1=http.lowSpeedTime", "GIT_CONFIG_VALUE_1=60")
+	}
+	return env
 }
 
 // isReserved : plages ni privées ni publiques (partage d'opérateur, documentation…).

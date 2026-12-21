@@ -125,6 +125,21 @@ func (p *presence) local(where string) []Person {
 	return out
 }
 
+// maxSubscribersPerAccount : flux simultanés d'un même compte (onglets, appareils) : un
+// membre ne peut pas occuper toutes les places (maxSubscribers) d'un espace.
+const maxSubscribersPerAccount = 16
+
+// count : flux ouverts par le compte id (verrou tenu).
+func (p *presence) count(id string) int {
+	n := 0
+	for c := range p.clients {
+		if c.who.ID == id {
+			n++
+		}
+	}
+	return n
+}
+
 func send(c *evClient, v any) {
 	b, _ := json.Marshal(v)
 	select {
@@ -235,6 +250,17 @@ func validWhere(w string) bool {
 	return true
 }
 
+// requester : le compte de la requête (Options.Identify) ; « » sans identification
+// (croquis serve : une seule personne).
+func (s *Server) requester(r *http.Request) string {
+	if s.opts.Identify != nil {
+		if id, _, ok := s.opts.Identify(r); ok {
+			return id
+		}
+	}
+	return ""
+}
+
 // handleAPIEvents : GET /api/events?where=… (flux SSE de l'éditeur).
 func (s *Server) handleAPIEvents(w http.ResponseWriter, r *http.Request) {
 	fl, ok := w.(http.Flusher)
@@ -254,7 +280,7 @@ func (s *Server) handleAPIEvents(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.pres.mu.Lock()
-	if len(s.pres.clients) >= maxSubscribers {
+	if len(s.pres.clients) >= maxSubscribers || (c.who.ID != "" && s.pres.count(c.who.ID) >= maxSubscribersPerAccount) {
 		s.pres.mu.Unlock()
 		http.Error(w, "trop de connexions", http.StatusServiceUnavailable)
 		return

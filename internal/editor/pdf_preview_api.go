@@ -96,7 +96,7 @@ func (s *scope) handlePDFPreview(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusNotImplemented, "typst est introuvable : installez-le pour voir l'aperçu PDF")
 		return
 	}
-	if !s.prev.allow(time.Now()) {
+	if !s.prev.allow(s.requester(r), time.Now()) {
 		w.Header().Set("Retry-After", "2")
 		apiError(w, http.StatusTooManyRequests, "trop de demandes d'aperçu, patientez un instant")
 		return

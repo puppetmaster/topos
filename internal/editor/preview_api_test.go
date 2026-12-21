@@ -389,3 +389,44 @@ func TestPreviewRealTypst(t *testing.T) {
 		t.Logf("cotation inconnue acceptée (affichée « ? ») : %d", w.Code)
 	}
 }
+
+// Aperçus : débit et annulation propres à chaque compte (un membre n'annule ni ne
+// bloque les rendus d'un autre).
+func TestPreviewStatePerAccount(t *testing.T) {
+	var p previewState
+	now := time.Now()
+	for range previewMaxPerWin {
+		if !p.allow("a", now) {
+			t.Fatal("débit refusé trop tôt")
+		}
+	}
+	if p.allow("a", now) {
+		t.Error("débit du compte a dépassé")
+	}
+	if !p.allow("b", now) {
+		t.Error("le compte b paie le débit de a")
+	}
+	if !p.allow("a", now.Add(previewWindow+time.Second)) {
+		t.Error("fenêtre glissante : a reste bloqué")
+	}
+	ctxA, cancelA := context.WithCancel(context.Background())
+	doneA := p.supersede("a", cancelA)
+	ctxB, cancelB := context.WithCancel(context.Background())
+	defer p.supersede("b", cancelB)()
+	ctxA2, cancelA2 := context.WithCancel(context.Background())
+	doneA2 := p.supersede("a", cancelA2)
+	if ctxA.Err() == nil {
+		t.Error("le rendu précédent du même compte n'est pas annulé")
+	}
+	if ctxB.Err() != nil || ctxA2.Err() != nil {
+		t.Error("rendu d'un autre compte annulé")
+	}
+	doneA() // fin tardive de l'ancien rendu : n'oublie pas le nouveau
+	if p.cancels["a"] == nil {
+		t.Error("le rendu en cours de a a été oublié")
+	}
+	doneA2()
+	if p.cancels["a"] != nil {
+		t.Error("rendu fini encore enregistré")
+	}
+}
