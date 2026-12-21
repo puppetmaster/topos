@@ -628,6 +628,32 @@ try {
   ok('site en construction : draft: true écrit', /^draft: true$/m.test(siteYaml()) && await P.ev(`document.querySelector('.draftfield .note').classList.contains('warn')`), siteYaml().split('\n').slice(0, 3).join(' | '));
   await P.ev(`document.querySelector('#site-draft').click()`); await saveSite();
   ok('site en construction : décochée, clé retirée', !/draft:/.test(siteYaml()));
+  // Annuler / rétablir (Autosave.history) sur les trois pages de formulaire : modifier, Annuler, Rétablir, Annuler
+  const undoRedo = async (name, url, ready, edit, value) => {
+    await P.goto(BASE + url);
+    await P.waitFor(ready); await P.settle();
+    const un = `document.querySelector('button[title="Annuler (Ctrl+Z)"]')`, re = `document.querySelector('button[title="Rétablir (Ctrl+Maj+Z)"]')`;
+    const v0 = await P.ev(value);
+    await P.ev(edit);
+    const v1 = await P.ev(value);
+    await P.waitFor(`!${un}.disabled`);
+    await P.ev(`${un}.click()`);
+    const v2 = await P.ev(value);
+    await P.waitFor(`!${re}.disabled`);
+    await P.ev(`${re}.click()`);
+    const v3 = await P.ev(value);
+    await P.ev(`${un}.click()`);
+    const v4 = await P.ev(value);
+    await P.settle();
+    ok(name + ' : annuler / rétablir', v1 !== v0 && v2 === v0 && v3 === v1 && v4 === v0, JSON.stringify([v0, v1, v2, v3, v4]));
+  };
+  await undoRedo('fiche du site', '/edit/site/demo/_infos', `!!document.querySelector('#site-draft')`,
+    `document.querySelector('#site-draft').click()`, `document.querySelector('#site-draft').checked`);
+  const topoTitle = `[...document.querySelectorAll('label.fld')].find(l => l.querySelector('.lbl').textContent === 'Titre').querySelector('input')`;
+  await undoRedo('informations du topo', '/edit/topo/' + topo + '/_infos', `!!document.querySelector('#open-intro')`,
+    `(() => { const i = ${topoTitle}; i.value += ' bis'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`, `${topoTitle}.value`);
+  await undoRedo('apparence', '/edit/topo/' + topo + '/_apparence', `!!document.querySelector('#pitch-labels')`,
+    `document.querySelector('#pitch-labels').click()`, `document.querySelector('#pitch-labels').checked`);
   // téléphone : le nom du secteur du fil d'Ariane reste lisible, sans débordement horizontal
   await P.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
