@@ -873,19 +873,26 @@
 // remplit la première colonne jusqu'au bas de la page et repousserait ce qui suit (les crédits).
 #let balance-cols(hs, n) = {
   let total = hs.sum(default: 0pt)
-  let t = calc.max(total / n, ..hs, 0pt)
-  let cuts = ()
-  for _ in range(0, 400) {
-    cuts = (0,)
+  let low = calc.max(total / n, ..hs, 0pt)
+  let high = total
+  for _ in range(0, 32) {
+    if high - low <= 0.1pt { break }
+    let mid = (low + high) / 2
+    let cols = 1
     let acc = 0pt
-    for (i, h) in hs.enumerate() {
-      if acc + h > t and acc > 0pt { cuts.push(i); acc = 0pt }
+    for h in hs {
+      if acc + h > mid and acc > 0pt { cols += 1; acc = 0pt }
       acc += h
     }
-    cuts.push(hs.len())
-    if cuts.len() - 1 <= n { break }
-    t += total * 0.005 + 0.2pt
+    if cols <= n { high = mid } else { low = mid }
   }
+  let cuts = (0,)
+  let acc = 0pt
+  for (i, h) in hs.enumerate() {
+    if acc + h > high and acc > 0pt { cuts.push(i); acc = 0pt }
+    acc += h
+  }
+  cuts.push(hs.len())
   cuts
 }
 #let table-access-h() = if not multi and data.at("access", default: none) != none { measure(block(width: tbl-w, access-block(data.access))).height + 5mm } else { 0pt }
@@ -1024,20 +1031,26 @@
   // repère de chaque voie (kind route, id = numéro) à l'origine de son entrée : sans taille, il ne change pas la mise en page
   let items = sec.routes.zip(plain, hs).map(((r, it, hh)) => { el-mark(sec, "route", r.num, w, hh - gap); it })
   let (cut, h) = best-split(hs)
-  (items: items, cut: cut, h: h, gap: gap)
+  (items: items, heights: hs, cut: cut, h: h, gap: gap)
 }
 // Liste en une colonne de largeur w (hauteur totale, sans coupure).
 #let one-col-h(sec, s, w) = {
   let gap = route-gap * s
   sec.routes.map(r => measure(block(width: w, route-entry(r, s))).height + gap).sum(default: 0pt)
 }
+// Évalue les variantes dans l'ordre et s'arrête à la première qui convient.
+#let first-fit(values, make) = {
+  for value in values {
+    let result = make(value)
+    if result != none { return result }
+  }
+  none
+}
 // Répartit des hauteurs hs en au plus n colonnes de hauteur ≤ room, aussi égales que
 // possible (remplissage glouton vers une cible croissante) ; none si impossible.
 #let pack-cols(hs, n, room) = {
   let total = hs.sum(default: 0pt)
-  let res = none
-  for f in range(0, 40) {
-    let t = calc.min(room, total / n * (1 + f * 0.025))
+  let cuts-at(t) = {
     let cuts = (0,)
     let acc = 0pt
     for (i, h) in hs.enumerate() {
@@ -1045,13 +1058,32 @@
       acc += h
     }
     cuts.push(hs.len())
-    if cuts.len() - 1 <= n {
-      let ok = range(cuts.len() - 1).all(c => hs.slice(cuts.at(c), cuts.at(c + 1)).sum(default: 0pt) <= room)
-      if ok { res = cuts; break }
-    }
-    if t >= room { break }
+    cuts
   }
-  res
+  let min-h = calc.max(total / n, ..hs, 0pt)
+  let max-h = calc.max(..hs, 0pt)
+  if n < 1 or max-h > room or cuts-at(room).len() - 1 > n { none } else {
+    let low = min-h
+    let high = room
+    for _ in range(0, 32) {
+      if high - low <= 0.1pt { break }
+      let mid = (low + high) / 2
+      if cuts-at(mid).len() - 1 <= n { high = mid } else { low = mid }
+    }
+    cuts-at(high)
+  }
+}
+// Choisit le nombre minimal de pages (deux colonnes par page), puis équilibre les colonnes.
+#let pack-pages(hs, min-pages, max-pages, room) = {
+  let cols = 1
+  let acc = 0pt
+  for h in hs {
+    if h > room { return none }
+    if acc + h > room and acc > 0pt { cols += 1; acc = 0pt }
+    acc += h
+  }
+  let pages = calc.max(min-pages, calc.ceil(cols / 2))
+  if pages > max-pages { none } else { pack-cols(hs, pages * 2, room) }
 }
 // extra : (largeur, contenu) d'une troisième colonne (illustrations à côté de la liste), centrée en hauteur
 // (à gauche de la liste avec left)
@@ -1218,7 +1250,7 @@
         let isil = () // l'entrée est une illustration
         for (j, it) in ll.items.enumerate() {
           items.push(it)
-          hs.push(measure(block(width: colw, it)).height + ll.gap)
+          hs.push(ll.heights.at(j))
           isil.push(false)
           for i in sel.filter(i => anchor(ils.at(i)) == sec.routes.at(j).num) {
             let il = ils.at(i)
@@ -1281,7 +1313,10 @@
     if colh(g) > room or w0 * g < 28mm { return none }
     let iw = w0 * g
     let lw = (cw - iw - 2 * gut) / 2
-    let ll = texts-up.map(sc => list-layout(sec, sc, lw)).find(l => l.h <= room)
+    let ll = first-fit(texts-up, sc => {
+      let l = list-layout(sec, sc, lw)
+      if l.h <= room { l } else { none }
+    })
     let left = ils.at(sel.first()).at("side", default: "right") == "left"
     if ll == none { none } else { two-cols(ll, w: lw, extra: (iw, col(g)), left: left) }
   }
@@ -1304,45 +1339,42 @@
     let na = if wa >= 2 * 60mm * k + gut { 2 } else { 1 }
     let wca = (wa - (na - 1) * gut) / na
     if wca < 45mm * k { return none }
-    let res = none
-    for sc in texts {
-      if res == none {
-        let la = list-layout(sec, sc, wca)
-        let lb = list-layout(sec, sc, colw)
-        let ha = la.items.map(it => measure(block(width: wca, it)).height + la.gap)
-        let hb = lb.items.map(it => measure(block(width: colw, it)).height + lb.gap)
-        // colonnes à côté de l'image : remplies dans l'ordre jusqu'au bas de l'image (légende comprise)
-        let cuts = (0,)
-        for c in range(na) {
-          let (acc, j) = (0pt, cuts.last())
-          while j < ha.len() and acc + ha.at(j) - la.gap <= ih + 1mm { acc += ha.at(j); j += 1 }
-          cuts.push(j)
-        }
-        let n = cuts.last()
-        // rien à côté, ou rien dessous : une autre disposition fait mieux
-        // au moins quatre voies dessous (deux par colonne) : moins, deux fiches perdues sous l'image
-        if n > 0 and ha.len() - n >= 4 {
-          let (cut, hB) = best-split(hb.slice(n))
-          let vgap = 4mm * k
-          if ih + vgap + hB <= room {
-            let cols = range(na).map(c => stack(spacing: la.gap, ..la.items.slice(cuts.at(c), cuts.at(c + 1))))
-            let txt = grid(columns: range(na).map(_ => wca), column-gutter: gut, align: top, ..cols)
-            res = {
-              if left {
-                grid(columns: (iw, wa), column-gutter: gut, align: top, icol, txt)
-              } else {
-                grid(columns: (wa, iw), column-gutter: gut, align: top, txt, icol)
-              }
-              v(vgap)
-              grid(columns: (colw, colw), column-gutter: gut, align: top,
-                stack(spacing: lb.gap, ..lb.items.slice(n, n + cut)),
-                stack(spacing: lb.gap, ..lb.items.slice(n + cut)))
+    first-fit(texts, sc => {
+      let la = list-layout(sec, sc, wca)
+      let lb = list-layout(sec, sc, colw)
+      let ha = la.items.map(it => measure(block(width: wca, it)).height + la.gap)
+      let hb = lb.items.map(it => measure(block(width: colw, it)).height + lb.gap)
+      // colonnes à côté de l'image : remplies dans l'ordre jusqu'au bas de l'image (légende comprise)
+      let cuts = (0,)
+      for c in range(na) {
+        let (acc, j) = (0pt, cuts.last())
+        while j < ha.len() and acc + ha.at(j) - la.gap <= ih + 1mm { acc += ha.at(j); j += 1 }
+        cuts.push(j)
+      }
+      let n = cuts.last()
+      // rien à côté, ou rien dessous : une autre disposition fait mieux
+      // au moins quatre voies dessous (deux par colonne) : moins, deux fiches perdues sous l'image
+      if n > 0 and ha.len() - n >= 4 {
+        let (cut, hB) = best-split(hb.slice(n))
+        let vgap = 4mm * k
+        if ih + vgap + hB <= room {
+          let cols = range(na).map(c => stack(spacing: la.gap, ..la.items.slice(cuts.at(c), cuts.at(c + 1))))
+          let txt = grid(columns: range(na).map(_ => wca), column-gutter: gut, align: top, ..cols)
+          return {
+            if left {
+              grid(columns: (iw, wa), column-gutter: gut, align: top, icol, txt)
+            } else {
+              grid(columns: (wa, iw), column-gutter: gut, align: top, txt, icol)
             }
+            v(vgap)
+            grid(columns: (colw, colw), column-gutter: gut, align: top,
+              stack(spacing: lb.gap, ..lb.items.slice(n, n + cut)),
+              stack(spacing: lb.gap, ..lb.items.slice(n + cut)))
           }
         }
       }
-    }
-    res
+      none
+    })
   }
   // 3. sous la liste, en une rangée centrée (resserrée en largeur s'il le faut, jusqu'à 80 %)
   let below(sel, f, room) = {
@@ -1351,7 +1383,10 @@
     if kw < 0.8 { return none }
     let row = stack(dir: ltr, spacing: gut, ..sel.zip(ws).map(((i, w)) => box(width: w * kw, il-block(ils.at(i), w * kw))))
     let rh = measure(row).height
-    let ll = texts-up.map(sc => list-layout(sec, sc, colw)).find(l => l.h + 5mm + rh <= room)
+    let ll = first-fit(texts-up, sc => {
+      let l = list-layout(sec, sc, colw)
+      if l.h + 5mm + rh <= room { l } else { none }
+    })
     if ll == none { return none }
     { two-cols(ll); v(5mm); align(center, row) }
   }
@@ -1363,7 +1398,7 @@
       let sel = flow.slice(0, n)
       for f in shrink {
         // l'habillage passe avant « à côté » même avec une image réduite (à côté, elle rapetisse aussi)
-        let wrap-any(sel, f, room) = if f == shrink.first() { shrink.map(g => wrap(sel, g, room)).find(b => b != none) }
+        let wrap-any(sel, f, room) = if f == shrink.first() { first-fit(shrink, g => wrap(sel, g, room)) }
         for lay in (in-cols, wrap-any, beside, below) {
           if found == none {
             let b = lay(sel, f, room)
@@ -1374,7 +1409,10 @@
     }
     if found == none {
       // liste seule : texte agrandi tant qu'il reste de la place (jusqu'à +30 %)
-      let ll = (1.3, 1.2, 1.1, 1.0, 0.95, 0.9, 0.85).map(s => list-layout(sec, s, colw)).find(l => l.h <= room)
+      let ll = first-fit((1.3, 1.2, 1.1, 1.0, 0.95, 0.9, 0.85), s => {
+        let l = list-layout(sec, s, colw)
+        if l.h <= room { l } else { none }
+      })
       found = (body: if ll == none { none } else { two-cols(ll) }, used: ())
     }
     if found.body == none { return (body: none, used: ()) }
@@ -1443,7 +1481,7 @@
   // suite de la liste sur des pages à deux colonnes (titre « (suite) »)
   let more-pages(items, hs, gap) = if items.len() > 0 {
     let room = ch - head-h - wb-h - 4mm
-    let cuts = range(1, 12).map(n => pack-cols(hs, n * 2, room)).find(c => c != none)
+    let cuts = pack-pages(hs, 1, 11, room)
     let cols = if cuts == none { (items,) } else { range(cuts.len() - 1).map(c => items.slice(cuts.at(c), cuts.at(c + 1))) }
     for pair in cols.chunks(2) {
       pagebreak(); warn-top(wi, cw); sec-title(if cont { sec-name } else { sec.name + " " + L.at("continued", default: "(suite)") }); v(3mm)
@@ -1545,7 +1583,7 @@
       // trop longue même resserrée : colonnes équilibrées sur le nombre de pages minimal
       let l = list-layout(sec, 1.0, colw)
       let hs = l.items.map(it => measure(block(width: colw, it)).height + l.gap)
-      let cuts = range(2, 9).map(n => pack-cols(hs, n * 2, room)).find(c => c != none)
+      let cuts = pack-pages(hs, 2, 8, room)
       if cuts == none { columns(2, gutter: gut, stack(spacing: l.gap, ..l.items)) } else {
         let cols = range(cuts.len() - 1).map(c => stack(spacing: l.gap, ..l.items.slice(cuts.at(c), cuts.at(c + 1))))
         for (p, pair) in cols.chunks(2).enumerate() {
