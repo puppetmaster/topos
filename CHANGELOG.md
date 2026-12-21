@@ -17,12 +17,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   23c…), placée après elle ; aucun autre numéro ne bouge. Le suffixe se renomme librement (« 23bis », « 23' »).
 - Départ commun depuis n'importe quel point d'une voie (`from: {route: "23", point: 4}`), plus seulement depuis un
   relais : dans l'éditeur, commencer le tracé d'une variante sur un point de la voie d'origine (aimant), ou y glisser
-  le premier point d'une voie déjà tracée, la fait partir de là ; la partie commune n'est dessinée qu'une fois (PDF, site) et suit les points ajoutés ou retirés avant elle.
+  le premier point d'une voie déjà tracée, ou amener un point de la voie d'origine sur son pied, la fait partir de là ; la partie commune n'est dessinée qu'une fois (PDF, site) et suit les points ajoutés ou retirés avant elle.
 
 ### Corrigé
 - Éditeur : masquer les voies (H, ou depuis le panneau Annotations) ne masque plus les annotations de la photo (#80).
 - Éditeur : numéroter une voie en variante (« 23bis », « 12' ») ne décale plus les voies suivantes ; si elle quitte
-  son propre numéro, les suivantes se resserrent (22, 23, 24, 25 : la 24 devenue 23bis donne 22, 23, 23bis, 24) (#81).
+  son propre numéro, les suivantes se resserrent (22, 23, 24, 25 : la 24 devenue 23bis donne 22, 23, 23bis, 24) ; de
+  même pour une variante sans sa voie de base (23, 24bis, 25 sans 24 : la 24bis devenue 23bis donne 23, 23bis, 24) (#81).
 
 ## [0.16.0] - 2026-12-17
 

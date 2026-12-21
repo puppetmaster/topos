@@ -160,6 +160,19 @@ function commonSegs(r, e, depth = 0) {
   return pre.concat(own.filter(q => q.to <= e));
 }
 
+// point j (≥ 1) de la voie ref glissé (aimant) sur le premier point d'autres voies sans départ commun : elles partent de
+// ce point (l'inverse d'autoFrom : on amène la voie d'origine sur le pied de la variante)
+function adoptFrom(ref, j, key) {
+  if (j < 1 || !ref.line) return;
+  const got = [];
+  for (const o of S.routes) {
+    if (o === ref || !o.line || o.line.from || o.line.photo !== ref.line.photo || !o.line.points.length || ptKey(o.line.points[0]) !== key || dependsOn(ref, o)) continue;
+    o.line.from = { route: ref.num, point: j, rid: ref.id };
+    if (fromPoint(o)) got.push(o.num); else o.line.from = null;
+  }
+  if (got.length) toast(`Départ commun : ${got.length > 1 ? 'les voies ' + got.join(', ') + ' partent' : 'la voie ' + got[0] + ' part'} du point ${j} de la voie ${ref.num} (Ctrl+Z pour annuler).`);
+}
+
 // premier point d'un tracé (posé sur un tracé neuf, ou glissé) accroché par l'aimant à un point d'une autre voie, hors
 // de son pied : la voie en part (départ commun depuis ce point, une variante le plus souvent). Une voie de même base
 // (23 → 23b) est préférée.

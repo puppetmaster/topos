@@ -91,6 +91,11 @@ ch = R.planMove(rs, 3, '24', '23bis');
 eq(apply(rs, ch.concat([{ id: 3, avant: '24', apres: '23bis' }])), ['22', '23', '23bis', '24']);
 rs = mk(['22', '23', '24', '25']);                  // la 22 devient 24bis : base libérée en dessous, rien ne bouge
 eq(R.planMove(rs, 1, '22', "24'"), []);
+rs = mk(['22', '23', '24bis', '25', '26']);         // variante orpheline (pas de 24) devenue 23bis : le trou se referme
+ch = R.planMove(rs, 3, '24bis', '23bis');
+eq(apply(rs, ch.concat([{ id: 3, avant: '24bis', apres: '23bis' }])), ['22', '23', '23bis', '24', '25']);
+rs = mk(['22', '23', '24', '24bis', '25']);         // la 24 reste : la 24bis devenue 23bis ne décale rien
+eq(R.planMove(rs, 4, '24bis', '23bis'), []);
 rs = mk(['22', '23', '23bis', '24']);               // 23bis devient 23ter : même base
 eq(R.planMove(rs, 3, '23bis', '23ter'), []);
 rs = mk(['1', '2', '3', '3b', '4']);                // variante déplacée, sa base reste occupée : insertion

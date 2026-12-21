@@ -176,6 +176,7 @@ const endPointer = ev => {
     // premier point glissé (aimant) sur un point d'une autre voie : la voie en part (départ commun, variante)
     const rr = selRoute();
     if (d.moved && d.idx === 0 && S.magnet && rr && rr.line && !rr.line.from) autoFrom(rr, S.magnet.key);
+    else if (d.moved && d.idx > 0 && S.magnet && rr) adoptFrom(rr, d.idx, S.magnet.key); // ou un point de la voie d'origine amené sur le pied d'une variante
     S.magnet = null; renderSvg(); updateHint();
     // outil Tracer : cliquer le dernier point (le second clic d'un double-clic) termine le tracé
     const r = selRoute();

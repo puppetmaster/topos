@@ -788,7 +788,7 @@ const HELP_SECTOR = [
     ['Nœud partagé', 'nœud confondu (4 décimales) avec des nœuds d\'autres voies : « Partagé avec 10, 11 » ; relais communs au sommet compris'],
     ['Déplacer ensemble (bouton, actif par défaut)', 'glisser un nœud partagé déplace aussi ceux des autres voies, poignées relatives comprises ; une seule entrée d\'annulation'],
     ['Alt + glisser un nœud', 'ne déplace que cette voie (Alt + clic sur un tracé change toujours de voie ; un clic n\'est pas un glisser)'],
-    ['Départ commun avec…', 'menu Tracé de la barre : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée, la fait partir de ce point'],
+    ['Départ commun avec…', 'menu Tracé de la barre : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée (ou amener un point de la voie d\'origine sur son pied), la fait partir de ce point'],
     ['Simplifier…', 'menu Tracé de la barre : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
   ]],
   ['Voies', [

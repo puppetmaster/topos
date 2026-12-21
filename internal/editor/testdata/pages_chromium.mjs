@@ -674,6 +674,12 @@ try {
   await P.ev(`__topoEditor.flush()`); await P.settle();
   const v4 = await P.ev(`JSON.stringify(__topoEditor.S.routes.find(r => r.num === '4').line.from)`);
   ok('variante : premier point d\'une voie existante glissé sur la voie 3 → départ commun', /from: \{route: "3", point: 1\}/.test(fs.readFileSync(pilier, 'utf8')), v4);
+  // l'inverse : un point de la voie d'origine (point 1 de la voie 1) amené sur le pied de la voie 2 → la 2 en part
+  await P.ev(`__topoEditor.selectRoute(__topoEditor.S.routes.find(r => r.num === '1').id)`); await sleep(200);
+  { const [ax, ay] = await scr2(0.21, 0.76), [bx, by] = await scr2(0.452, 0.918); await P.drag(ax, ay, bx, by); await sleep(300); }
+  await P.ev(`__topoEditor.flush()`); await P.settle();
+  ok('variante : point de la voie d\'origine glissé sur le pied d\'une voie → départ commun', /from: \{route: "1", point: 1\}/.test(fs.readFileSync(pilier, 'utf8')),
+    await P.ev(`JSON.stringify(__topoEditor.S.routes.find(r => r.num === '2').line.from)`));
   // Annuler / rétablir (Autosave.history) sur les trois pages de formulaire : modifier, Annuler, Rétablir, Annuler
   const undoRedo = async (name, url, ready, edit, value) => {
     await P.goto(BASE + url);

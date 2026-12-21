@@ -482,7 +482,8 @@ première » au lieu de retracer la partie commune.
 référence jusque-là inclus) ; `render.commonPrefix` coupe la partie commune à ce point (`LineGeom.PointSegs`), morceaux
 colorés compris. Éditeur : un tracé neuf dont le premier point est posé par l'aimant sur un point d'une autre voie (pied
 exclu) en part (`autoFrom` ; une voie de même base est préférée), de même qu'une voie déjà tracée dont on glisse le
-premier point sur un tel point (une seule étape d'annulation avec le glisser) ; l'indice suit ensuite le point de la référence sur
+premier point sur un tel point, ou dont le pied reçoit un point (≥ 1) glissé de la voie d'origine (`adoptFrom`) ; une
+seule étape d'annulation avec le glisser ; l'indice suit ensuite le point de la référence sur
 lequel est posé le premier point propre (`followFromPoint`, à chaque `syncFrom` : points ajoutés ou retirés avant lui).
 
 - **Modèle** (`model.From{Route, Belay}`, `internal/model/from.go`) : `route` est le numéro d'une voie du même secteur
