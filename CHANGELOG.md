@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur : une seule place pour chaque action. Un site se supprime par le menu ⋯ de sa carte (page du topo ou liste
+  des sites), comme un secteur depuis la page du site : la carte « Supprimer le site » quitte ses Informations, qui ne
+  répètent plus non plus l'onglet Pages. Le sélecteur de secteur du fil d'Ariane rétrécit avec la barre au lieu d'être
+  coupé avec sa flèche.
+
 ## [0.18.0] - 2026-12-21
 
 ### Ajouté

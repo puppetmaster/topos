@@ -1524,6 +1524,10 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .apphead .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, #000); }
 /* fil d'Ariane de l'en-tête : le sélecteur de secteur ne prend pas tout ; les noms se partagent la place */
 @media (min-width: 601px) { .apphead > .crumbs .crumb select { max-width: 14rem; } .apphead > .crumbs .crumb > a { max-width: 16rem; } }
+/* le sélecteur du secteur rétrécit avec la barre (ellipse) au lieu d'être coupé avec sa flèche : c'est un menu */
+.apphead > .crumbs .crumb:has(select) { min-width: 6rem; flex: 0 1 auto; }
+.apphead > .crumbs .crumb:has(select) > span { display: flex; min-width: 0; }
+.apphead > .crumbs .crumb select { min-width: 0; width: 100%; text-overflow: ellipsis; }
 .placesbtn { gap: .4rem; }
 @container (max-width: 1300px) { .apphead .brand .brandname { display: none; } .apphead .brand { margin-right: 0; } .placesbtn .placesname { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; } }
 /* téléphone : une ligne d'actions (dossier, état, annuler, Aperçu, Publier, ⋯), le fil d'Ariane sur la seconde */
