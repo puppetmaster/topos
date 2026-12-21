@@ -27,3 +27,25 @@ routes:
 		t.Errorf("trait de rappel mal formé :\n%s", page)
 	}
 }
+
+// Grande voie de tranches différentes : pastille data-grad avec les deux couleurs ; même tranche ou voie simple : non.
+func TestSiteBadgeGradient(t *testing.T) {
+	files := warnFiles("", "", "")
+	files["sites/a/sectors/01-x.yaml"] = `name: Ultime atome
+photos:
+  - id: main
+    file: ../images/p.jpg
+routes:
+  - { num: "1", name: "A", pitches: [{ grade: 5b }, { grade: 6c }], line: { photo: main, points: [[0.2, 0.9], [0.2, 0.5], [0.2, 0.2]], belays: [1] } }
+  - { num: "2", name: "B", pitches: [{ grade: 6a }, { grade: 6c }], line: { photo: main, points: [[0.5, 0.9], [0.5, 0.5], [0.5, 0.2]], belays: [1] } }
+  - { num: "3", name: "C", grade: 5c, line: { photo: main, points: [[0.8, 0.9], [0.8, 0.2]] } }
+`
+	out, _ := renderDir(t, writeTree(t, files))
+	page := string(fileList(t, out)["a/x.html"])
+	if n := strings.Count(page, ` data-grad `); n != 1 {
+		t.Errorf("%d pastilles en dégradé, attendu 1 (la voie 1, 5b → 6c)", n)
+	}
+	if !strings.Contains(page, `;--ce:#`) || !strings.Contains(page, `;--ch:#`) {
+		t.Errorf("couleurs du dégradé absentes :\n%s", page)
+	}
+}

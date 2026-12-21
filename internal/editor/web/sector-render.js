@@ -158,8 +158,11 @@ function renderSvg() {
     if (bp.moved) leaders.push(sv('g', { opacity: g.getAttribute('opacity') },
       sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: '#fff', 'stroke-width': 2.4 * pk * u, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
       sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: col, 'stroke-width': pk * u, 'stroke-linecap': 'round', 'pointer-events': 'none' })));
+    // grande voie à plusieurs tranches de couleur : liseré en dégradé, de la longueur la plus facile (bas) à la plus dure (haut)
+    const br = badgeRange(r), gid = 'bgrad-' + r.id;
     g.append(sv('g', { class: 'badge', 'data-badge': r.id },
-      sv('rect', { x: bx - bwx / 2, y: by - bw / 2, width: bwx, height: bw, rx: 1.2 * MM * pk * bsc * u, fill: '#fff', stroke: col, 'stroke-width': 1.2 * u }),
+      br ? sv('linearGradient', { id: gid, x1: 0, y1: 1, x2: 0, y2: 0 }, sv('stop', { offset: 0, 'stop-color': br.easy }), sv('stop', { offset: 1, 'stop-color': br.hard })) : null,
+      sv('rect', { x: bx - bwx / 2, y: by - bw / 2, width: bwx, height: bw, rx: 1.2 * MM * pk * bsc * u, fill: '#fff', stroke: br ? `url(#${gid})` : col, 'stroke-width': 1.2 * u }),
       sv('text', { x: bx, y: by + nm.cap / 2, fill: '#000', 'font-size': nfs }, String(r.num))));
     // voie concernée par une interdiction : petit sens interdit accolé à la pastille (à droite, ou à gauche près du bord)
     if (warned(r)) {
@@ -340,6 +343,16 @@ const magnetActive = () => S.magnetOn && !S.noMagnet;
 
 // nœud d'une AUTRE voie de la photo le plus proche de pos (normalisé) à moins de MAGNET_PX pixels d'écran :
 // { pos, nums (voies portant un nœud à cette position), key } ou null. skip : Set de « idVoie:indice » à ignorer.
+// couleurs de la longueur la plus facile et de la plus dure d'une grande voie, si elles sont de tranches différentes
+// (null sinon) : liseré de sa pastille en dégradé (même règle que render.BadgeRange)
+function badgeRange(r) {
+  const ps = (r.pitches || []).length >= 2 ? r.pitches.filter(p => p.grade && p.color && p.band && !isNaN(+p.band)) : [];
+  if (!ps.length) return null;
+  let lo = ps[0], hi = ps[0];
+  for (const p of ps) { if (+p.band < +lo.band) lo = p; if (+p.band > +hi.band) hi = p; }
+  return lo.band === hi.band ? null : { easy: lo.color, hard: hi.color };
+}
+
 function magnetFind(pos, skip) {
   const r = selRoute(); if (!r) return null;
   let best = null, bd = MAGNET_PX / S.view.s;

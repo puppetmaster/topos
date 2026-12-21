@@ -101,6 +101,13 @@
   )
 }
 
+// liseré d'une pastille de voie : sa couleur, ou pour une grande voie à plusieurs tranches de couleur, un dégradé de
+// la longueur la plus facile (en bas) à la plus dure (en haut) ; le fond reste blanc
+#let badge-paint(ln) = {
+  let e = ln.at("badge_easy", default: none)
+  if e == none { rgb(ln.color) } else { gradient.linear(rgb(ln.badge_hard), rgb(e), angle: 90deg, relative: "self") }
+}
+
 #let grade-badge(r, size: 7.8pt) = box(
   fill: rgb(r.color), radius: 1.1mm, inset: (x: 1.6mm, y: 0.7mm),
   text(fill: rgb(r.text), weight: "bold", size: size * k, r.grade),
@@ -509,7 +516,7 @@
       // carrée, élargie pour un numéro long (« 12bis »)
       let lw = calc.max(bw, if ln.num.clusters().len() > 2 { measure(num).width + 1.6mm * k * bsc } else { 0pt })
       place(top + left, dx: ln.label.at(0) * w - lw / 2, dy: ln.label.at(1) * h - bw / 2,
-        box(width: lw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + rgb(ln.color),
+        box(width: lw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + badge-paint(ln),
           align(center + horizon, num)))
       // petit sens interdit accolé à la pastille, du côté choisi par le Go (warn_side)
       if ln.at("warn", default: false) {

@@ -634,6 +634,10 @@ try {
   await P.goto(BASE + '/edit/site/demo/pilier-vigie');
   await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
   await P.ev(`__topoEditor.setMode('select')`);
+  // pastille de la grande voie 1 (5b, 6a, 5c : deux tranches) : liseré en dégradé ; la voie 2 (5a) : couleur unie
+  const bstroke = n => P.ev(`(document.querySelector('[data-badge="' + __topoEditor.S.routes.find(r => r.num === '${n}').id + '"] rect') || {}).getAttribute?.('stroke')`);
+  const [bs1, bs2] = [await bstroke('1'), await bstroke('2')];
+  ok('pastille de grande voie : liseré en dégradé', /^url\(#bgrad-/.test(bs1 || '') && /^#/.test(bs2 || '') && await P.ev(`document.querySelectorAll('linearGradient[id^="bgrad-"] stop').length`) === 2, bs1 + ' ' + bs2);
   const l2 = `[data-pltag][data-pitch="2"]`;
   await P.waitFor(`!!document.querySelector('${l2}')`);
   const [lx, ly] = await P.center(l2);
