@@ -9,56 +9,6 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
-### Ajouté
-- Éditeur : « + Nouvelle zone… » dans le menu des zones, au-dessus de la liste des voies, pour découper un
-  sous-secteur sans passer par le panneau Photos. Les images de référence de la vue d'ensemble sont ajoutées au zoom,
-  recalées au même endroit.
-- Éditeur : le bouton « Publier » porte une coche quand rien n'est en attente (infobulle : « À jour », avec l'heure
-  de la dernière vérification de la sauvegarde en ligne). Si les modifications en attente partent sans passer par la
-  fenêtre Publier (envoi git à la main, autre outil), un message le dit.
-- Sous-secteurs découpés : une vue zoomée peut donner sa place dans la vue d'ensemble (`zoom: {of, rect}` d'une
-  photo). Les voies tracées sur le zoom sont alors dessinées aussi sur la vue d'ensemble (PDF, page web, éditeur) :
-  on ne les trace qu'une fois. Un tracé fait à la main sur la vue d'ensemble l'emporte.
-- Éditeur : « Créer un sous-secteur… » dans les réglages d'une photo. Tirer un cadre et le nommer découpe la zone dans
-  l'image d'origine (pleine résolution), l'ajoute comme vue zoomée, et y déplace les tracés qui tiennent dans le
-  cadre. Sur la vue d'ensemble, les tracés déduits sont pâles et non modifiables ; un clic ouvre le zoom.
-- Format 4 : `zoom` ; l'éditeur l'écrit dans le fichier racine dès qu'un secteur en utilise un.
-
-### Sécurité
-- Historique git : un dépôt dont la configuration locale (`.git/config`) lance des commandes (`filter.*`,
-  `credential.*`, `core.sshCommand`, `diff.external`…) est refusé avec la liste des clés à retirer ; `core.fsmonitor`
-  est toujours coupé. La configuration globale de l'utilisateur reste respectée.
-- Forgejo / Codeberg : adresse en `http://` refusée (sauf localhost), jeton jamais envoyé en clair ni à un autre hôte
-  après une redirection.
-- Clone en mode serveur : l'adresse IP vérifiée est imposée à git (plus de DNS rebinding vers le réseau local).
-- Mode hébergé : nombre de tentatives de connexion limité par adresse IP et par email, calculs argon2id bornés ;
-  flux temps réel et aperçus limités par compte ; site servi sur l'adresse principale dans un bac à sable (CSP
-  `sandbox`) ; aperçu avec le thème intégré seul ; erreurs de la base de données plus jamais affichées telles quelles.
-- Éditeur local : une page d'un autre site ne peut plus lancer constructions ni réductions d'images par des requêtes
-  `GET` ; page d'accueil sans script ni style en ligne (CSP stricte).
-- Site : les images Markdown d'un autre site ne sont plus chargées (traçage des visiteurs).
-- Génération : un thème local qui contient du code (gabarits, JavaScript, Typst) est signalé.
-
-### Corrigé
-- Ajouter une deuxième photo à un secteur ne rend plus invalides ses tracés sans `photo` (implicite tant qu'il n'y en
-  a qu'une) : la photo y est écrite.
-- `croquis check` refuse les coordonnées NaN (points, étiquettes, positions des cotations) qui faisaient échouer la
-  construction ; une clé inconnue dans un relais `{at, type}` est signalée ; cotations sous 2 (française) ou 3 (Font)
-  refusées ; « part d'elle-même » pour une voie dont le départ commun la désigne ; fichiers YAML de plus de 16 Mio
-  refusés ; `croquis init .` prend le nom du dossier.
-- Markdown : textes piégés (blocs `:::` non fermés, citations ou styles très imbriqués) traités en temps linéaire au
-  lieu de bloquer la construction ; un `\r` seul ne crée plus de titre ni de liste dans le PDF.
-- Images : une image très large ne donne plus de variante de 0 px ; un fichier image corrompu qui fait paniquer son
-  décodeur devient une erreur au lieu d'arrêter l'éditeur.
-- Éditeur : ajouter une photo est une étape d'annulation (Ctrl+Z ne la faisait plus disparaître en silence) ;
-  l'enregistrement automatique d'un gros secteur ne boucle plus (keepalive seulement au départ de la page, taille en
-  octets) ; pages libres et intro enregistrées quand on quitte la page ; adresse mal encodée sans page blanche ;
-  numérotation sûre à l'insertion d'une voie.
-- Stockage : fichiers écrits puis dossier synchronisé sur disque ; `recent.json` et `github.json` écrits sans risque
-  de corruption ; caractères interdits sous Windows refusés dans les noms ; conflits git sur des noms de fichiers
-  inhabituels résolus ; miroir PostgreSQL remis d'aplomb après une transaction annulée, renommage d'un dossier dans
-  lui-même refusé, binaire encore référencé par une révision gardé.
-
 ## [0.18.0] - 2026-12-21
 
 ### Ajouté
@@ -78,6 +28,19 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   réglages de la photo, et menu des zones au-dessus de la liste des voies.
 - Format 3 : `labels`, `borders`, `abbr` et `part` ; l'éditeur l'écrit dans le fichier racine dès qu'un secteur en utilise
   un. Les versions précédentes de croquis refusent alors le topo avec un message clair.
+- Éditeur : « + Nouvelle zone… » dans le menu des zones, au-dessus de la liste des voies, pour découper un
+  sous-secteur sans passer par le panneau Photos. Les images de référence de la vue d'ensemble sont ajoutées au zoom,
+  recalées au même endroit.
+- Éditeur : le bouton « Publier » porte une coche quand rien n'est en attente (infobulle : « À jour », avec l'heure
+  de la dernière vérification de la sauvegarde en ligne). Si les modifications en attente partent sans passer par la
+  fenêtre Publier (envoi git à la main, autre outil), un message le dit.
+- Sous-secteurs découpés : une vue zoomée peut donner sa place dans la vue d'ensemble (`zoom: {of, rect}` d'une
+  photo). Les voies tracées sur le zoom sont alors dessinées aussi sur la vue d'ensemble (PDF, page web, éditeur) :
+  on ne les trace qu'une fois. Un tracé fait à la main sur la vue d'ensemble l'emporte.
+- Éditeur : « Créer un sous-secteur… » dans les réglages d'une photo. Tirer un cadre et le nommer découpe la zone dans
+  l'image d'origine (pleine résolution), l'ajoute comme vue zoomée, et y déplace les tracés qui tiennent dans le
+  cadre. Sur la vue d'ensemble, les tracés déduits sont pâles et non modifiables ; un clic ouvre le zoom.
+- Format 4 : `zoom` ; l'éditeur l'écrit dans le fichier racine dès qu'un secteur en utilise un.
 
 ### Modifié
 - Éditeur : le départ commun sort de « Grande voie » pour une carte « Départ » de la fiche, valable pour toute voie.
@@ -88,9 +51,42 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   centré sur la page ; la colonne de la liste s'élargit dans la place libre et se centre en hauteur face à la photo.
 - Éditeur : le menu « Mes topos » est plus court et sans chemins : le dossier ouvert en tête (nom, « Topo » ou « Bibliothèque »), cinq récents au plus sur une ligne chacun (chemin en infobulle), « Tous mes topos… » vers l'accueil, dossiers introuvables repliés, « Nouvelle bibliothèque… » et « Dossier des topos… » sous « Plus » ; flèches ↑ ↓, → et ← pour les groupes.
 
+### Sécurité
+- Historique git : un dépôt dont la configuration locale (`.git/config`) lance des commandes (`filter.*`,
+  `credential.*`, `core.sshCommand`, `diff.external`…) est refusé avec la liste des clés à retirer ; `core.fsmonitor`
+  est toujours coupé. La configuration globale de l'utilisateur reste respectée.
+- Forgejo / Codeberg : adresse en `http://` refusée (sauf localhost), jeton jamais envoyé en clair ni à un autre hôte
+  après une redirection.
+- Clone en mode serveur : l'adresse IP vérifiée est imposée à git (plus de DNS rebinding vers le réseau local).
+- Mode hébergé : nombre de tentatives de connexion limité par adresse IP et par email, calculs argon2id bornés ;
+  flux temps réel et aperçus limités par compte ; site servi sur l'adresse principale dans un bac à sable (CSP
+  `sandbox`) ; aperçu avec le thème intégré seul ; erreurs de la base de données plus jamais affichées telles quelles.
+- Éditeur local : une page d'un autre site ne peut plus lancer constructions ni réductions d'images par des requêtes
+  `GET` ; page d'accueil sans script ni style en ligne (CSP stricte).
+- Site : les images Markdown d'un autre site ne sont plus chargées (traçage des visiteurs).
+- Génération : un thème local qui contient du code (gabarits, JavaScript, Typst) est signalé.
+
 ### Corrigé
 - Éditeur : un pictogramme ou un relais posé avec l'outil Annoter se prend aussi sur ses vides et avant le
   chargement de son symbole ; un clic pouvait passer au travers et poser un nouveau picto.
+- Ajouter une deuxième photo à un secteur ne rend plus invalides ses tracés sans `photo` (implicite tant qu'il n'y en
+  a qu'une) : la photo y est écrite.
+- `croquis check` refuse les coordonnées NaN (points, étiquettes, positions des cotations) qui faisaient échouer la
+  construction ; une clé inconnue dans un relais `{at, type}` est signalée ; cotations sous 2 (française) ou 3 (Font)
+  refusées ; « part d'elle-même » pour une voie dont le départ commun la désigne ; fichiers YAML de plus de 16 Mio
+  refusés ; `croquis init .` prend le nom du dossier.
+- Markdown : textes piégés (blocs `:::` non fermés, citations ou styles très imbriqués) traités en temps linéaire au
+  lieu de bloquer la construction ; un `\r` seul ne crée plus de titre ni de liste dans le PDF.
+- Images : une image très large ne donne plus de variante de 0 px ; un fichier image corrompu qui fait paniquer son
+  décodeur devient une erreur au lieu d'arrêter l'éditeur.
+- Éditeur : ajouter une photo est une étape d'annulation (Ctrl+Z ne la faisait plus disparaître en silence) ;
+  l'enregistrement automatique d'un gros secteur ne boucle plus (keepalive seulement au départ de la page, taille en
+  octets) ; pages libres et intro enregistrées quand on quitte la page ; adresse mal encodée sans page blanche ;
+  numérotation sûre à l'insertion d'une voie.
+- Stockage : fichiers écrits puis dossier synchronisé sur disque ; `recent.json` et `github.json` écrits sans risque
+  de corruption ; caractères interdits sous Windows refusés dans les noms ; conflits git sur des noms de fichiers
+  inhabituels résolus ; miroir PostgreSQL remis d'aplomb après une transaction annulée, renommage d'un dossier dans
+  lui-même refusé, binaire encore référencé par une révision gardé.
 
 ## [0.17.0] - 2026-12-21
 
