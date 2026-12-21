@@ -185,5 +185,98 @@ const Autosave = (function () {
     return out;
   }
 
-  return { create, guardFor, conflictBar, keepDialog, diffFields, DELAY, MAXWAIT, KEEPALIVE_MAX };
+  /* Annuler / rétablir par instantanés (JSON) de l'état d'une page de formulaire : une séance de saisie
+     (modifications à moins de 600 ms d'intervalle) donne un seul point, 100 points au plus.
+     - get() : instantané de l'état courant ;
+     - restore(snap) : remplace l'état par snap et reconstruit la page ;
+     - onCommit() : après chaque point (boutons annuler / rétablir). */
+  function history({ get, restore, onCommit }) {
+    let undos = [], redos = [], pending = null, last = '', timer = 0;
+    const go = snap => { last = snap; pending = null; restore(snap); };
+    const H = {
+      reset(snap) { last = snap; pending = null; undos = []; redos = []; },
+      commit() {
+        clearTimeout(timer);
+        const now = get();
+        if (pending !== null && pending !== now) { undos.push(pending); if (undos.length > 100) undos.shift(); redos = []; }
+        pending = null; last = now;
+        onCommit();
+      },
+      changed(now) {
+        if (pending === null) pending = last;
+        clearTimeout(timer);
+        if (now) H.commit(); else timer = setTimeout(H.commit, 600);
+      },
+      undo() { H.commit(); if (!undos.length) return; redos.push(get()); go(undos.pop()); },
+      redo() { H.commit(); if (!redos.length) return; undos.push(get()); go(redos.pop()); },
+      canUndo: () => undos.length > 0 || (pending !== null && pending !== get()),
+      canRedo: () => redos.length > 0,
+    };
+    return H;
+  }
+
+  /* Fichier modifié ailleurs (pages de formulaire) : bandeau « Recharger » / « Garder ma version », surveillance
+     de la date du fichier (toutes les 4 s et au retour sur l'onglet), sans jamais confondre avec nos écritures.
+     - AS : l'Autosave de la page ; banner() : élément du bandeau ; name : « topo »… (conflictBar) ;
+     - mine : « de ce topo »… (dialogue de rechargement) ; reloaded : message après rechargement ;
+     - load() : lit l'état du disque ; reload(m) : l'adopte ; rebuild() : redessine la page ;
+     - diff(m) : différences entre le disque et la page ; keep(m) : la page devient la version à écrire ;
+     - external(m) : lecture du disque pendant la surveillance (AS.setConflict si elle a changé…) ;
+     - token() : null pendant un envoi, sinon un compteur changé par chaque envoi ;
+     - idle() : vrai si la page ne surveille rien (lecture seule) ; refresh() : après l'affichage du bandeau.
+     Rend show(), à appeler par onConflict, et poll() (surveillance, aussi sur événement). */
+  function conflicts(o) {
+    async function reloadFromDisk() {
+      if (o.AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
+        body: [h('p', null, 'Vos modifications ' + o.mine + ' qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
+      try {
+        await o.reload(await o.load());
+        o.banner().replaceChildren(); o.AS.clearConflict(); o.rebuild(); toast(o.reloaded);
+      } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
+    }
+    async function keepMine() {
+      let m;
+      try { m = await o.load(); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
+      if (!await keepDialog(o.diff(m))) return;
+      o.keep(m);
+      o.banner().replaceChildren(); o.AS.clearConflict(); toast('Votre version remplace celle du disque');
+    }
+    async function poll() {
+      if (document.hidden || o.idle() || o.AS.inConflict()) return;
+      const t0 = o.token();
+      if (t0 === null) return;
+      try {
+        const m = await o.load();
+        if (o.token() !== t0 || o.AS.inConflict()) return;
+        await o.external(m);
+      } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
+    }
+    setInterval(poll, 4000);
+    window.addEventListener('focus', poll);
+    return { poll, show() { o.banner().replaceChildren(conflictBar(o.name, reloadFromDisk, keepMine)); o.refresh(); } };
+  }
+
+  /* Messages d'erreur des champs d'un formulaire : slot(key, ...inputs) crée l'emplacement du message errs[key]
+     (inputs : champs marqués .bad en cas d'erreur) ; paint(errs) les met à jour ; clear() les oublie (page redessinée). */
+  function fieldErrors() {
+    const slots = [];
+    return {
+      slot(key, ...inputs) {
+        const node = h('div', { class: 'fielderr', role: 'alert', hidden: true });
+        slots.push({ key, node, inputs });
+        return node;
+      },
+      paint(errs) {
+        for (const e of slots) {
+          const msg = errs[e.key] || '';
+          e.node.textContent = msg;
+          e.node.hidden = !msg;
+          for (const i of e.inputs) i.classList.toggle('bad', !!msg);
+        }
+      },
+      clear() { slots.length = 0; },
+    };
+  }
+
+  return { create, guardFor, conflictBar, conflicts, keepDialog, diffFields, fieldErrors, history, DELAY, MAXWAIT, KEEPALIVE_MAX };
 })();

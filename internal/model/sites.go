@@ -285,7 +285,7 @@ func CreateSite(topoDir, name, firstSector string, example bool) (slug, sectorRe
 	if _, err := ValidSectorName(firstSector); err != nil {
 		return "", "", err
 	}
-	if len(globYAML(topoDir, "sectors")) > 0 {
+	if len(globYAML(topoDir, SectorsDir)) > 0 {
 		return "", "", errors.New("ce topo est au format hérité (sectors/ à la racine) : convertissez-le d'abord (croquis migrate)")
 	}
 	rel := path.Join(SitesDir, slug)

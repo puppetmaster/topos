@@ -92,23 +92,62 @@ func (i Issue) String() string {
 func (t *Topo) Check() []Issue { return t.check(scopeAll) }
 
 // check est Check limité aux problèmes de la catégorie want (voir issueScope).
+// checker : les problèmes relevés par check, rangés par portée. sc : portée des messages en cours (métadonnées,
+// données, cotations) ; seuls ceux de want sont gardés.
+type checker struct {
+	want, sc issueScope
+	out      []Issue
+}
+
+func (c *checker) emit(is Issue) {
+	is.scope = c.sc
+	if c.sc&c.want != 0 {
+		c.out = append(c.out, is)
+	}
+}
+
+func (c *checker) errfC(code, where, f string, a ...any) {
+	c.emit(Issue{Code: code, Where: where, Msg: fmt.Sprintf(f, a...)})
+}
+
+func (c *checker) errf(where, f string, a ...any) { c.errfC("", where, f, a...) }
+
+func (c *checker) warnf(where, f string, a ...any) {
+	c.emit(Issue{Warning: true, Where: where, Msg: fmt.Sprintf(f, a...)})
+}
+
+// checkImage vérifie la présence puis le format et les plafonds (le rendu décode l'image : un fichier renommé
+// .jpg doit être refusé ici, pas au build).
+func (c *checker) checkImage(where, abs string) {
+	if _, err := os.Stat(abs); err != nil {
+		c.errf(where, "image introuvable : %s", abs)
+		return
+	}
+	if _, _, err := imgproc.ProbeFile(abs); err != nil {
+		c.errf(where, "image illisible : %s : %v", abs, err)
+	}
+}
+
 func (t *Topo) check(want issueScope) []Issue {
-	var out []Issue
-	sc := scopeMeta
-	emit := func(is Issue) {
-		is.scope = sc
-		if sc&want != 0 {
-			out = append(out, is)
+	c := &checker{want: want, sc: scopeMeta}
+	t.checkTopoMeta(c)
+	c.sc = scopeData
+	for _, st := range t.Sites {
+		t.checkSiteMeta(c, st)
+	}
+	for _, st := range t.Sites {
+		slugs := map[string]string{}
+		for _, s := range st.Sectors {
+			t.checkSector(c, st, s, slugs)
 		}
 	}
-	errfC := func(code, where, f string, a ...any) {
-		emit(Issue{Code: code, Where: where, Msg: fmt.Sprintf(f, a...)})
-	}
-	errf := func(where, f string, a ...any) { errfC("", where, f, a...) }
-	warnf := func(where, f string, a ...any) {
-		emit(Issue{Warning: true, Where: where, Msg: fmt.Sprintf(f, a...)})
-	}
+	return c.out
+}
 
+// checkTopoMeta : métadonnées du topo (topo.yaml) : titre, date, langue, publication, styles d'annotation,
+// positions, couverture, bannière, panorama, PDF, présence de sites.
+func (t *Topo) checkTopoMeta(c *checker) {
+	errf, warnf, checkImage := c.errf, c.warnf, c.checkImage
 	if t.Title == "" {
 		errf("topo.yaml", "title est obligatoire")
 	}
@@ -134,17 +173,6 @@ func (t *Topo) check(want issueScope) []Issue {
 			if err := CheckLocation(g.loc.Lat, g.loc.Lon); err != nil {
 				errf("topo.yaml", "%s : %v", g.key, err)
 			}
-		}
-	}
-	// checkImage vérifie la présence puis le format et les plafonds (le rendu
-	// décode l'image : un fichier renommé .jpg doit être refusé ici, pas au build).
-	checkImage := func(where, abs string) {
-		if _, err := os.Stat(abs); err != nil {
-			errf(where, "image introuvable : %s", abs)
-			return
-		}
-		if _, _, err := imgproc.ProbeFile(abs); err != nil {
-			errf(where, "image illisible : %s : %v", abs, err)
 		}
 	}
 	if t.Cover != "" { // sans image : couverture générée, rien à signaler
@@ -186,321 +214,376 @@ func (t *Topo) check(want issueScope) []Issue {
 	if len(t.Sites) == 0 {
 		errf("topo.yaml", "aucun site (créez sites/<nom>/site.yaml)")
 	}
-	sc = scopeData
-	for _, st := range t.Sites {
-		if st.Implicit {
-			// métadonnées déjà contrôlées sous topo.yaml (location, panorama)
-			if len(st.Sectors) == 0 {
-				errf("topo.yaml", "aucun secteur")
-			}
+}
+
+// checkSector : un secteur et ses voies (identifiant unique dans le site, photos, mise en page, illustrations,
+// sauts de page, voies). slugs : identifiants des secteurs du site déjà vus.
+func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]string) {
+	errf := c.errf
+	where := t.SiteWhere(st, filepath.Base(s.Path))
+	if s.Name == "" {
+		errf(where, "name est obligatoire")
+	}
+	if !ValidSlug(s.Slug) {
+		errf(where, "identifiant de secteur %q invalide (a-z, 0-9 et « - » ; donnez un name ou renommez le fichier)", s.Slug)
+	}
+	if prev, dup := slugs[s.Slug]; dup {
+		errf(where, "identifiant de secteur %q déjà utilisé par %s", s.Slug, prev)
+	}
+	slugs[s.Slug] = where
+	if err := ValidWarning(s.Warning); err != nil {
+		errf(where, "warning : %v", err)
+	}
+	ids := map[string]bool{}
+	aspects := map[string]float64{} // 0 : dimensions de la photo inconnues
+	for _, p := range s.Photos {
+		checkPhoto(c, where, &p, ids, aspects)
+	}
+	if s.PDFPhotos != "" && !slices.Contains(SectorPhotoLayouts, s.PDFPhotos) {
+		errf(where, "pdf_photos %q inconnu (%s)", s.PDFPhotos, strings.Join(SectorPhotoLayouts, ", "))
+	}
+	if s.PDFLayout != "" && !slices.Contains(SectorLayouts, s.PDFLayout) {
+		errf(where, "pdf_layout %q inconnu (%s)", s.PDFLayout, strings.Join(SectorLayouts, ", "))
+	}
+	checkIllustrations(c, where, s)
+	checkPageBreaks(c, where, s)
+	nums := map[string]bool{}
+	for _, r := range s.Routes {
+		rw := fmt.Sprintf("%s voie %q", where, r.Num)
+		if r.Num == "" {
+			errf(where, "voie %q sans num", r.Name)
+		}
+		if nums[r.Num] {
+			errf(rw, "numéro en double")
+		}
+		nums[r.Num] = true
+		if err := ValidWarning(r.Warning); err != nil {
+			errf(rw, "warning : %v", err)
+		}
+		if r.Name == "" {
+			errf(rw, "name est obligatoire")
+		}
+		t.checkRouteGrades(c, rw, r)
+		switch r.Status {
+		case "", "project", "closed":
+		default:
+			errf(rw, "status %q inconnu (project|closed)", r.Status)
+		}
+		checkRouteLines(c, rw, s, r, ids, aspects)
+	}
+}
+
+// checkRouteLines : chaque tracé d'une voie, dans la vue de sa photo (photo connue, points, relais, départ
+// commun, nœuds, réglages de l'étiquette). ids : photos du secteur ; aspects : leurs proportions connues.
+func checkRouteLines(c *checker, rw string, s *Sector, r *Route, ids map[string]bool, aspects map[string]float64) {
+	errf := c.errf
+	// chaque tracé, dans la vue de sa photo (départ commun : référence tracée sur la même photo)
+	seenPhoto := map[string]bool{}
+	for li, l := range r.AllLines() {
+		key := "line"
+		if li > 0 || r.Line == nil {
+			key = "lines[" + l.Photo + "]"
+		}
+		if seenPhoto[l.Photo] {
+			errf(rw, "%s : deux tracés sur la même photo", key)
 			continue
 		}
-		sw := t.SiteWhere(st, SiteFile)
-		if st.Name == "" {
-			errf(sw, "name est obligatoire")
+		seenPhoto[l.Photo] = true
+		if key != "line" && l.Photo == "" {
+			errf(rw, "lines : tracé sans photo")
+			continue
 		}
-		if !ValidSlug(st.Slug) {
-			errf(sw, "identifiant de site %q invalide (nom de dossier : a-z, 0-9 et « - »)", st.Slug)
-		} else if ReservedSiteSlug(st.Slug) {
-			errf(sw, "identifiant de site %q réservé (il serait confondu avec un dossier du site généré)", st.Slug)
+		checkRouteLine(c, rw, key, s, r, l, ids, aspects)
+	}
+}
+
+// checkRouteLine : un tracé d'une voie (key : line ou lines[photo]) dans la vue de sa photo : photo connue,
+// points, relais, départ commun, longueurs, nœuds, étiquette.
+func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, ids map[string]bool, aspects map[string]float64) {
+	errfC, errf, warnf := c.errfC, c.errf, c.warnf
+	view := RoutesOnPhoto(s.Routes, l.Photo)
+	rv := view[slices.Index(s.Routes, r)]
+	if l.Photo == "" || !ids[l.Photo] {
+		errf(rw, "%s.photo %q inconnue", key, l.Photo)
+	}
+	if len(l.Points) < 2 {
+		errfC(IssueCodeLinePoints, rw, "%s.points doit contenir au moins 2 points", key)
+	}
+	for i, p := range l.Points {
+		if p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
+			errf(rw, "point %d hors [0,1] : %v", i, p)
 		}
-		if err := ValidWarning(st.Warning); err != nil {
-			errf(sw, "warning : %v", err)
-		}
-		for _, g := range []struct {
-			key string
-			loc *Location
-		}{{"location", st.Location}, {"parking", st.Parking}, {"foot", st.Foot}} {
-			if g.loc == nil {
-				continue
+	}
+	checkBelays(c, rw, l)
+	n := len(l.PitchEnds())
+	if l.From != nil {
+		eff, err := EffectiveLine(view, rv)
+		if ref := s.RouteByNum(l.From.Route); err != nil && ref != nil && ref != r && ref.LineOn(l.Photo) == nil && len(ref.AllLines()) > 0 {
+			errf(rw, "%s.from : la voie %q est sur une autre photo (tracez-la aussi sur celle-ci)", key, ref.Num)
+		} else if err != nil {
+			errf(rw, "%s.from : %s", key, strings.TrimPrefix(err.Error(), ErrFrom.Error()+" : "))
+		} else {
+			n = len(eff.PitchEnds())
+			ref := s.RouteByNum(l.From.Route)
+			for j := 0; j < l.From.Belay && j < len(r.Pitches) && j < len(ref.Pitches); j++ {
+				if r.Pitches[j].Grade != ref.Pitches[j].Grade {
+					warnf(rw, "longueur L%d commune avec la voie %s : cotée %q ici, %q sur la voie %s", j+1, ref.Num, r.Pitches[j].Grade, ref.Pitches[j].Grade, ref.Num)
+				}
 			}
-			if err := CheckLocation(g.loc.Lat, g.loc.Lon); err != nil {
-				errf(sw, "%s : %v", g.key, err)
-			}
 		}
-		if st.Panorama != nil {
-			if st.Panorama.Image == "" {
-				errf(sw, "panorama sans image")
+	}
+	if len(r.Pitches) > 0 && len(r.Pitches) != n {
+		warnf(rw, "%d longueur(s) pour %d relais sur le tracé (sommet compris) : une longueur par relais", len(r.Pitches), n)
+	}
+	for _, ni := range CheckNodes(l.Nodes, len(l.Points), aspects[l.Photo]) {
+		if ni.Warning {
+			warnf(rw, "%s", ni.Msg)
+		} else {
+			errf(rw, "%s", ni.Msg)
+		}
+	}
+	if l.Top != "" && !belay.Valid(l.Top) {
+		errf(rw, "%s.top %q inconnu (%s)", key, l.Top, strings.Join(belay.IDs(), "|"))
+	}
+	if l.Label != nil && (l.Label[0] < 0 || l.Label[0] > 1 || l.Label[1] < 0 || l.Label[1] > 1) {
+		errf(rw, "%s.label hors [0,1]", key)
+	}
+	if l.NameAt != nil && !(*l.NameAt > 0 && *l.NameAt < 1) {
+		errf(rw, "%s.name_at %v hors de ]0,1[", key, *l.NameAt)
+	}
+	if l.NameSize != nil && !ValidTextScale(*l.NameSize) {
+		errf(rw, "%s.name_size %v hors de [%v, %v]", key, *l.NameSize, MinTextScale, MaxTextScale)
+	}
+	if !ValidNameSide(l.NameSide) {
+		errf(rw, "%s.name_side %q inconnu (left|right|on)", key, l.NameSide)
+	}
+}
+
+// checkBelays : relais d'un tracé (sur un point du tracé, sans doublon, type connu).
+func checkBelays(c *checker, rw string, l *Line) {
+	errf := c.errf
+	seenBelay := map[int]bool{}
+	for _, b := range l.Belays {
+		if b.At < 0 || b.At >= len(l.Points) {
+			errf(rw, "relais %d hors des points", b.At)
+		}
+		if seenBelay[b.At] {
+			errf(rw, "relais %d en double", b.At)
+		}
+		seenBelay[b.At] = true
+		if b.Type != "" && !belay.Valid(b.Type) {
+			errf(rw, "relais %d : type %q inconnu (%s)", b.At, b.Type, strings.Join(belay.IDs(), "|"))
+		}
+	}
+}
+
+// checkRouteGrades : cotations d'une voie et de ses longueurs, lisibles dans le système du topo (portée
+// « cotations » : un site partagé est relu par chaque topo).
+func (t *Topo) checkRouteGrades(c *checker, rw string, r *Route) {
+	errf := c.errf
+	if t.System != nil {
+		c.sc = scopeGrade
+		if _, ok := t.System.Parse(r.Grade); !ok {
+			if t.InLibrary() { // le site est partagé : dire quel topo ne sait pas le lire
+				errf(rw, "cotation illisible %q (système %s du topo %q)", r.Grade, t.System.Name(), t.Slug)
 			} else {
-				checkImage(sw, st.Panorama.Abs)
-			}
-			if err := ValidateAnnotations(st.Panorama.Annotations); err != nil && !st.Implicit {
-				errf(sw, "panorama : %v", err)
+				errf(rw, "cotation illisible %q (système %s)", r.Grade, t.System.Name())
 			}
 		}
-		if st.Thumb != "" {
-			checkImage(sw, st.ThumbAbs)
+		for _, p := range r.Pitches {
+			if p.Bolts < 0 {
+				errf(rw, "dégaines négatives (%d)", p.Bolts)
+			}
+			if _, ok := t.System.Parse(p.Grade); !ok {
+				if t.InLibrary() {
+					errf(rw, "cotation de longueur illisible %q (système %s du topo %q)", p.Grade, t.System.Name(), t.Slug)
+				} else {
+					errf(rw, "cotation de longueur illisible %q", p.Grade)
+				}
+			}
 		}
-		if st.Cover != "" {
-			checkImage(sw, st.CoverAbs)
+		c.sc = scopeData
+	}
+}
+
+// checkPhoto : une photo d'un secteur (id unique, image, réglages, annotations, références). ids : ids déjà vus ;
+// aspects : proportions des photos aux dimensions connues, pour les voies.
+func checkPhoto(c *checker, where string, p *Photo, ids map[string]bool, aspects map[string]float64) {
+	errf, checkImage := c.errf, c.checkImage
+	if p.Width > 0 && p.Height > 0 {
+		aspects[p.ID] = p.Aspect()
+	}
+	if p.ID == "" {
+		errf(where, "photo %s sans id", p.File)
+	} else if !ValidID(p.ID) {
+		errf(where, "photo id %q invalide (attendu : a-z, 0-9, « _ » et « - », 64 caractères au plus, commençant par une lettre ou un chiffre)", p.ID)
+	}
+	if ids[p.ID] {
+		errf(where, "photo id %q en double", p.ID)
+	}
+	ids[p.ID] = true
+	checkImage(where, p.Abs)
+	if p.PDFSide != "" && !slices.Contains(PhotoSides, p.PDFSide) {
+		errf(where, "photo %q : pdf_side %q inconnu (left|right)", p.ID, p.PDFSide)
+	}
+	if !ValidOverlay(p.Overlay) {
+		errf(where, "photo %q : overlay %q inconnu (full|badges|none)", p.ID, p.Overlay)
+	}
+	if err := ValidateAnnotations(p.Annotations); err != nil {
+		errf(where, "photo %q : %v", p.ID, err)
+	}
+	if ts := p.TextScale; ts != nil {
+		for _, f := range []struct {
+			k string
+			v float64
+		}{{"grade", ts.Grade}, {"name", ts.Name}, {"badge", ts.Badge}} {
+			if !ValidTextScale(f.v) {
+				errf(where, "photo %q : text_scale.%s %v hors de [%v, %v]", p.ID, f.k, f.v, MinTextScale, MaxTextScale)
+			}
 		}
-		if err := st.CoverDesign.Validate(); err != nil {
-			errf(sw, "%v", err)
+	}
+	checkPhotoRefs(c, where, p)
+}
+
+// checkPhotoRefs : images de référence d'une photo (fichier lisible, opacité, transformation).
+func checkPhotoRefs(c *checker, where string, p *Photo) {
+	errfC := c.errfC
+	for j, ref := range p.References {
+		rwh := fmt.Sprintf("%s photo %q référence %d", where, p.ID, j+1)
+		if ref.File == "" {
+			errfC(IssueCodeReference, rwh, "référence sans file")
+		} else if _, err := os.Stat(ref.Abs); err != nil {
+			errfC(IssueCodeReference, rwh, "image de référence introuvable : %s", ref.Abs)
+		} else if _, _, err := imgproc.ProbeFile(ref.Abs); err != nil {
+			errfC(IssueCodeReference, rwh, "image de référence illisible : %s : %v", ref.Abs, err)
 		}
-		for _, pg := range st.Pages {
-			if _, err := os.Stat(pg.Abs); err != nil {
-				errf(sw, "page %q : fichier introuvable : %s", pg.Title, pg.File)
+		if o := ref.EffOpacity(); !(o >= 0 && o <= 1) {
+			errfC(IssueCodeReference, rwh, "référence : opacity %v hors [0,1]", o)
+		}
+		if ref.Transform != nil {
+			if len(ref.Transform) != 4 {
+				errfC(IssueCodeReference, rwh, "référence : transform doit contenir 4 nombres [dx, dy, échelle, rotation]")
+			} else if sc := ref.Transform[2]; !(sc > 0) {
+				errfC(IssueCodeReference, rwh, "référence : échelle de transform %v doit être > 0", sc)
+			}
+		}
+	}
+}
+
+// checkPageBreaks : sauts de page d'un secteur (voies existantes, sans doublon).
+func checkPageBreaks(c *checker, where string, s *Sector) {
+	warnf := c.warnf
+	seenBreak := map[string]bool{}
+	for _, n := range s.PageBreaks {
+		if seenBreak[n] {
+			warnf(where, "page_breaks : voie %q en double", n)
+		}
+		seenBreak[n] = true
+		if !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == n }) {
+			warnf(where, "page_breaks : voie %q : aucune voie de ce numéro (saut ignoré)", n)
+		}
+	}
+}
+
+// checkIllustrations : illustrations d'un secteur (image, place, taille, voie de rattachement, clés anciennes).
+func checkIllustrations(c *checker, where string, s *Sector) {
+	errf, warnf, checkImage := c.errf, c.warnf, c.checkImage
+	for i, il := range s.Illustrations {
+		checkImage(where, il.Abs)
+		if il.Place != "" && !slices.Contains(IllustrationPlaces, il.Place) && !slices.Contains(illustrationLegacyPlaces, il.Place) {
+			errf(where, "illustration %d : place %q inconnu (%s)", i+1, il.Place, strings.Join(IllustrationPlaces, ", "))
+		}
+		if il.Size != "" && il.Size != "s" && il.Size != "m" && il.Size != "l" {
+			errf(where, "illustration %d : size %q inconnu (s, m ou l)", i+1, il.Size)
+		}
+		if il.Route != "" && !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == il.Route }) {
+			warnf(where, "illustration %d : route %q : aucune voie de ce numéro (placée à la suite de la liste)", i+1, il.Route)
+		}
+		if il.Side != "" && !slices.Contains(IllustrationSides, il.Side) {
+			errf(where, "illustration %d : side %q inconnu (%s)", i+1, il.Side, strings.Join(IllustrationSides, ", "))
+		}
+		if il.WidthPct != 0 && !(il.WidthPct >= IllustrationWidthMin && il.WidthPct <= IllustrationWidthMax) {
+			errf(where, "illustration %d : width %v hors de %v à %v", i+1, il.WidthPct, IllustrationWidthMin, IllustrationWidthMax)
+		}
+		if il.Legacy() {
+			w := fmt.Sprint(il.EffWidth())
+			if il.EffWidth() == IllustrationWidthColumn {
+				w = "absent (largeur d'une colonne)"
+			}
+			warnf(where, "illustration %d : clés anciennes (size, scale, offset ou place %s) : lues comme width %s et place %s ; l'éditeur les convertit à l'enregistrement",
+				i+1, strings.Join(illustrationLegacyPlaces, " | "), w, il.EffPlace())
+		}
+	}
+}
+
+// checkSiteMeta : métadonnées d'un site (site.yaml) : nom, identifiant, avertissement, positions, images, pages
+// libres, présence de secteurs.
+func (t *Topo) checkSiteMeta(c *checker, st *Site) {
+	errf, checkImage := c.errf, c.checkImage
+	if st.Implicit {
+		// métadonnées déjà contrôlées sous topo.yaml (location, panorama)
+		if len(st.Sectors) == 0 {
+			errf("topo.yaml", "aucun secteur")
+		}
+		return
+	}
+	sw := t.SiteWhere(st, SiteFile)
+	if st.Name == "" {
+		errf(sw, "name est obligatoire")
+	}
+	if !ValidSlug(st.Slug) {
+		errf(sw, "identifiant de site %q invalide (nom de dossier : a-z, 0-9 et « - »)", st.Slug)
+	} else if ReservedSiteSlug(st.Slug) {
+		errf(sw, "identifiant de site %q réservé (il serait confondu avec un dossier du site généré)", st.Slug)
+	}
+	if err := ValidWarning(st.Warning); err != nil {
+		errf(sw, "warning : %v", err)
+	}
+	for _, g := range []struct {
+		key string
+		loc *Location
+	}{{"location", st.Location}, {"parking", st.Parking}, {"foot", st.Foot}} {
+		if g.loc == nil {
+			continue
+		}
+		if err := CheckLocation(g.loc.Lat, g.loc.Lon); err != nil {
+			errf(sw, "%s : %v", g.key, err)
+		}
+	}
+	if st.Panorama != nil {
+		if st.Panorama.Image == "" {
+			errf(sw, "panorama sans image")
+		} else {
+			checkImage(sw, st.Panorama.Abs)
+		}
+		if err := ValidateAnnotations(st.Panorama.Annotations); err != nil && !st.Implicit {
+			errf(sw, "panorama : %v", err)
+		}
+	}
+	if st.Thumb != "" {
+		checkImage(sw, st.ThumbAbs)
+	}
+	if st.Cover != "" {
+		checkImage(sw, st.CoverAbs)
+	}
+	if err := st.CoverDesign.Validate(); err != nil {
+		errf(sw, "%v", err)
+	}
+	for _, pg := range st.Pages {
+		if _, err := os.Stat(pg.Abs); err != nil {
+			errf(sw, "page %q : fichier introuvable : %s", pg.Title, pg.File)
+			continue
+		}
+		for _, ref := range pageImageRefs(pg.Text) { // ordre du texte : messages stables
+			abs := pg.Images[ref]
+			if _, err := os.Stat(abs); err != nil {
+				errf(sw, "page %q : image introuvable : %s", pg.Title, ref)
 				continue
 			}
-			for _, ref := range pageImageRefs(pg.Text) { // ordre du texte : messages stables
-				abs := pg.Images[ref]
-				if _, err := os.Stat(abs); err != nil {
-					errf(sw, "page %q : image introuvable : %s", pg.Title, ref)
-					continue
-				}
-				checkImage(sw, abs)
-			}
-		}
-		if len(st.Sectors) == 0 {
-			errf(sw, "aucun secteur")
+			checkImage(sw, abs)
 		}
 	}
-	for _, st := range t.Sites {
-		slugs := map[string]string{}
-		for _, s := range st.Sectors {
-			where := t.SiteWhere(st, filepath.Base(s.Path))
-			if s.Name == "" {
-				errf(where, "name est obligatoire")
-			}
-			if !ValidSlug(s.Slug) {
-				errf(where, "identifiant de secteur %q invalide (a-z, 0-9 et « - » ; donnez un name ou renommez le fichier)", s.Slug)
-			}
-			if prev, dup := slugs[s.Slug]; dup {
-				errf(where, "identifiant de secteur %q déjà utilisé par %s", s.Slug, prev)
-			}
-			slugs[s.Slug] = where
-			if err := ValidWarning(s.Warning); err != nil {
-				errf(where, "warning : %v", err)
-			}
-			ids := map[string]bool{}
-			aspects := map[string]float64{} // 0 : dimensions de la photo inconnues
-			for _, p := range s.Photos {
-				if p.Width > 0 && p.Height > 0 {
-					aspects[p.ID] = p.Aspect()
-				}
-				if p.ID == "" {
-					errf(where, "photo %s sans id", p.File)
-				} else if !ValidID(p.ID) {
-					errf(where, "photo id %q invalide (attendu : a-z, 0-9, « _ » et « - », 64 caractères au plus, commençant par une lettre ou un chiffre)", p.ID)
-				}
-				if ids[p.ID] {
-					errf(where, "photo id %q en double", p.ID)
-				}
-				ids[p.ID] = true
-				checkImage(where, p.Abs)
-				if p.PDFSide != "" && !slices.Contains(PhotoSides, p.PDFSide) {
-					errf(where, "photo %q : pdf_side %q inconnu (left|right)", p.ID, p.PDFSide)
-				}
-				if !ValidOverlay(p.Overlay) {
-					errf(where, "photo %q : overlay %q inconnu (full|badges|none)", p.ID, p.Overlay)
-				}
-				if err := ValidateAnnotations(p.Annotations); err != nil {
-					errf(where, "photo %q : %v", p.ID, err)
-				}
-				if ts := p.TextScale; ts != nil {
-					for _, f := range []struct {
-						k string
-						v float64
-					}{{"grade", ts.Grade}, {"name", ts.Name}, {"badge", ts.Badge}} {
-						if !ValidTextScale(f.v) {
-							errf(where, "photo %q : text_scale.%s %v hors de [%v, %v]", p.ID, f.k, f.v, MinTextScale, MaxTextScale)
-						}
-					}
-				}
-				for j, ref := range p.References {
-					rwh := fmt.Sprintf("%s photo %q référence %d", where, p.ID, j+1)
-					if ref.File == "" {
-						errfC(IssueCodeReference, rwh, "référence sans file")
-					} else if _, err := os.Stat(ref.Abs); err != nil {
-						errfC(IssueCodeReference, rwh, "image de référence introuvable : %s", ref.Abs)
-					} else if _, _, err := imgproc.ProbeFile(ref.Abs); err != nil {
-						errfC(IssueCodeReference, rwh, "image de référence illisible : %s : %v", ref.Abs, err)
-					}
-					if o := ref.EffOpacity(); !(o >= 0 && o <= 1) {
-						errfC(IssueCodeReference, rwh, "référence : opacity %v hors [0,1]", o)
-					}
-					if ref.Transform != nil {
-						if len(ref.Transform) != 4 {
-							errfC(IssueCodeReference, rwh, "référence : transform doit contenir 4 nombres [dx, dy, échelle, rotation]")
-						} else if sc := ref.Transform[2]; !(sc > 0) {
-							errfC(IssueCodeReference, rwh, "référence : échelle de transform %v doit être > 0", sc)
-						}
-					}
-				}
-			}
-			if s.PDFPhotos != "" && !slices.Contains(SectorPhotoLayouts, s.PDFPhotos) {
-				errf(where, "pdf_photos %q inconnu (%s)", s.PDFPhotos, strings.Join(SectorPhotoLayouts, ", "))
-			}
-			if s.PDFLayout != "" && !slices.Contains(SectorLayouts, s.PDFLayout) {
-				errf(where, "pdf_layout %q inconnu (%s)", s.PDFLayout, strings.Join(SectorLayouts, ", "))
-			}
-			for i, il := range s.Illustrations {
-				checkImage(where, il.Abs)
-				if il.Place != "" && !slices.Contains(IllustrationPlaces, il.Place) && !slices.Contains(illustrationLegacyPlaces, il.Place) {
-					errf(where, "illustration %d : place %q inconnu (%s)", i+1, il.Place, strings.Join(IllustrationPlaces, ", "))
-				}
-				if il.Size != "" && il.Size != "s" && il.Size != "m" && il.Size != "l" {
-					errf(where, "illustration %d : size %q inconnu (s, m ou l)", i+1, il.Size)
-				}
-				if il.Route != "" && !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == il.Route }) {
-					warnf(where, "illustration %d : route %q : aucune voie de ce numéro (placée à la suite de la liste)", i+1, il.Route)
-				}
-				if il.Side != "" && !slices.Contains(IllustrationSides, il.Side) {
-					errf(where, "illustration %d : side %q inconnu (%s)", i+1, il.Side, strings.Join(IllustrationSides, ", "))
-				}
-				if il.WidthPct != 0 && !(il.WidthPct >= IllustrationWidthMin && il.WidthPct <= IllustrationWidthMax) {
-					errf(where, "illustration %d : width %v hors de %v à %v", i+1, il.WidthPct, IllustrationWidthMin, IllustrationWidthMax)
-				}
-				if il.Legacy() {
-					w := fmt.Sprint(il.EffWidth())
-					if il.EffWidth() == IllustrationWidthColumn {
-						w = "absent (largeur d'une colonne)"
-					}
-					warnf(where, "illustration %d : clés anciennes (size, scale, offset ou place %s) : lues comme width %s et place %s ; l'éditeur les convertit à l'enregistrement",
-						i+1, strings.Join(illustrationLegacyPlaces, " | "), w, il.EffPlace())
-				}
-			}
-			seenBreak := map[string]bool{}
-			for _, n := range s.PageBreaks {
-				if seenBreak[n] {
-					warnf(where, "page_breaks : voie %q en double", n)
-				}
-				seenBreak[n] = true
-				if !slices.ContainsFunc(s.Routes, func(r *Route) bool { return r.Num == n }) {
-					warnf(where, "page_breaks : voie %q : aucune voie de ce numéro (saut ignoré)", n)
-				}
-			}
-			nums := map[string]bool{}
-			for _, r := range s.Routes {
-				rw := fmt.Sprintf("%s voie %q", where, r.Num)
-				if r.Num == "" {
-					errf(where, "voie %q sans num", r.Name)
-				}
-				if nums[r.Num] {
-					errf(rw, "numéro en double")
-				}
-				nums[r.Num] = true
-				if err := ValidWarning(r.Warning); err != nil {
-					errf(rw, "warning : %v", err)
-				}
-				if r.Name == "" {
-					errf(rw, "name est obligatoire")
-				}
-				if t.System != nil {
-					sc = scopeGrade
-					if _, ok := t.System.Parse(r.Grade); !ok {
-						if t.InLibrary() { // le site est partagé : dire quel topo ne sait pas le lire
-							errf(rw, "cotation illisible %q (système %s du topo %q)", r.Grade, t.System.Name(), t.Slug)
-						} else {
-							errf(rw, "cotation illisible %q (système %s)", r.Grade, t.System.Name())
-						}
-					}
-					for _, p := range r.Pitches {
-						if p.Bolts < 0 {
-							errf(rw, "dégaines négatives (%d)", p.Bolts)
-						}
-						if _, ok := t.System.Parse(p.Grade); !ok {
-							if t.InLibrary() {
-								errf(rw, "cotation de longueur illisible %q (système %s du topo %q)", p.Grade, t.System.Name(), t.Slug)
-							} else {
-								errf(rw, "cotation de longueur illisible %q", p.Grade)
-							}
-						}
-					}
-					sc = scopeData
-				}
-				switch r.Status {
-				case "", "project", "closed":
-				default:
-					errf(rw, "status %q inconnu (project|closed)", r.Status)
-				}
-				// chaque tracé, dans la vue de sa photo (départ commun : référence tracée sur la même photo)
-				seenPhoto := map[string]bool{}
-				for li, l := range r.AllLines() {
-					key := "line"
-					if li > 0 || r.Line == nil {
-						key = "lines[" + l.Photo + "]"
-					}
-					if seenPhoto[l.Photo] {
-						errf(rw, "%s : deux tracés sur la même photo", key)
-						continue
-					}
-					seenPhoto[l.Photo] = true
-					if key != "line" && l.Photo == "" {
-						errf(rw, "lines : tracé sans photo")
-						continue
-					}
-					view := RoutesOnPhoto(s.Routes, l.Photo)
-					rv := view[slices.Index(s.Routes, r)]
-					if l.Photo == "" || !ids[l.Photo] {
-						errf(rw, "%s.photo %q inconnue", key, l.Photo)
-					}
-					if len(l.Points) < 2 {
-						errfC(IssueCodeLinePoints, rw, "%s.points doit contenir au moins 2 points", key)
-					}
-					for i, p := range l.Points {
-						if p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
-							errf(rw, "point %d hors [0,1] : %v", i, p)
-						}
-					}
-					seenBelay := map[int]bool{}
-					for _, b := range l.Belays {
-						if b.At < 0 || b.At >= len(l.Points) {
-							errf(rw, "relais %d hors des points", b.At)
-						}
-						if seenBelay[b.At] {
-							errf(rw, "relais %d en double", b.At)
-						}
-						seenBelay[b.At] = true
-						if b.Type != "" && !belay.Valid(b.Type) {
-							errf(rw, "relais %d : type %q inconnu (%s)", b.At, b.Type, strings.Join(belay.IDs(), "|"))
-						}
-					}
-					n := len(l.PitchEnds())
-					if l.From != nil {
-						eff, err := EffectiveLine(view, rv)
-						if ref := s.RouteByNum(l.From.Route); err != nil && ref != nil && ref != r && ref.LineOn(l.Photo) == nil && len(ref.AllLines()) > 0 {
-							errf(rw, "%s.from : la voie %q est sur une autre photo (tracez-la aussi sur celle-ci)", key, ref.Num)
-						} else if err != nil {
-							errf(rw, "%s.from : %s", key, strings.TrimPrefix(err.Error(), ErrFrom.Error()+" : "))
-						} else {
-							n = len(eff.PitchEnds())
-							ref := s.RouteByNum(l.From.Route)
-							for j := 0; j < l.From.Belay && j < len(r.Pitches) && j < len(ref.Pitches); j++ {
-								if r.Pitches[j].Grade != ref.Pitches[j].Grade {
-									warnf(rw, "longueur L%d commune avec la voie %s : cotée %q ici, %q sur la voie %s", j+1, ref.Num, r.Pitches[j].Grade, ref.Pitches[j].Grade, ref.Num)
-								}
-							}
-						}
-					}
-					if len(r.Pitches) > 0 && len(r.Pitches) != n {
-						warnf(rw, "%d longueur(s) pour %d relais sur le tracé (sommet compris) : une longueur par relais", len(r.Pitches), n)
-					}
-					for _, ni := range CheckNodes(l.Nodes, len(l.Points), aspects[l.Photo]) {
-						if ni.Warning {
-							warnf(rw, "%s", ni.Msg)
-						} else {
-							errf(rw, "%s", ni.Msg)
-						}
-					}
-					if l.Top != "" && !belay.Valid(l.Top) {
-						errf(rw, "%s.top %q inconnu (%s)", key, l.Top, strings.Join(belay.IDs(), "|"))
-					}
-					if l.Label != nil && (l.Label[0] < 0 || l.Label[0] > 1 || l.Label[1] < 0 || l.Label[1] > 1) {
-						errf(rw, "%s.label hors [0,1]", key)
-					}
-					if l.NameAt != nil && !(*l.NameAt > 0 && *l.NameAt < 1) {
-						errf(rw, "%s.name_at %v hors de ]0,1[", key, *l.NameAt)
-					}
-					if l.NameSize != nil && !ValidTextScale(*l.NameSize) {
-						errf(rw, "%s.name_size %v hors de [%v, %v]", key, *l.NameSize, MinTextScale, MaxTextScale)
-					}
-					if !ValidNameSide(l.NameSide) {
-						errf(rw, "%s.name_side %q inconnu (left|right|on)", key, l.NameSide)
-					}
-				}
-			}
-		}
+	if len(st.Sectors) == 0 {
+		errf(sw, "aucun secteur")
 	}
-	return out
 }

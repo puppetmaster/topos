@@ -22,7 +22,7 @@ func CreateTopo(dir, title string, example bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, n := range []string{"topo.yaml", LibraryFile, SitesDir, "sectors"} {
+	for _, n := range []string{"topo.yaml", LibraryFile, SitesDir, SectorsDir} {
 		if _, err := os.Lstat(filepath.Join(dir, n)); err == nil {
 			if n == LibraryFile {
 				return "", fmt.Errorf("%s est une bibliothèque : créez-y le topo depuis l'onglet Topos (ou `croquis new-topo`)", dir)

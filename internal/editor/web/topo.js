@@ -184,12 +184,13 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
 
   // ----- état -----
   // F : tout ce que le formulaire édite (instantanés JSON = historique et détection des changements).
-  let F, savedJSON = '', lastSnap = '', pendingBefore = null, snapTimer = 0, savedKey = '', savedF = null, sending = false, seq = 0;
-  let undoStack = [], redoStack = [], mtime = '', introMTime = '0', introLoaded = '';
+  let F, savedJSON = '', savedKey = '', savedF = null, sending = false, seq = 0;
+  let mtime = '', introMTime = '0', introLoaded = '';
   let licOther = false;
   const lim = meta.limits;
   const el = {};          // éléments utiles
-  const errEls = [];      // [{ key, node, inputs }]
+  const FE = Autosave.fieldErrors(), errSlot = FE.slot; // messages d'erreur des champs (clés de errs)
+  const hist = Autosave.history({ get: () => JSON.stringify(F), restore, onCommit: () => refreshUI() });
 
   function formFrom(m) {
     return {
@@ -226,8 +227,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function adopt(m) {
     meta = m; mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text;
     F = formFrom(m);
-    savedJSON = lastSnap = JSON.stringify(F);
-    pendingBefore = null; undoStack = []; redoStack = [];
+    savedJSON = JSON.stringify(F); hist.reset(savedJSON);
     savedF = JSON.parse(savedJSON); savedKey = keyOf(savedF);
     licOther = F.license !== '' && !meta.licenses.includes(F.license);
     topo.topoMTime = m.topo_mtime;
@@ -239,27 +239,17 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
 
 
   // ----- historique (instantanés ; une séance de saisie = un point) -----
-  function commit() {
-    clearTimeout(snapTimer);
-    const now = JSON.stringify(F);
-    if (pendingBefore !== null && pendingBefore !== now) { undoStack.push(pendingBefore); if (undoStack.length > 100) undoStack.shift(); redoStack = []; }
-    pendingBefore = null; lastSnap = now;
-    refreshUI();
-  }
+  function commit() { hist.commit(); }
   function changed(now) {
-    if (pendingBefore === null) pendingBefore = lastSnap;
-    clearTimeout(snapTimer);
-    if (now) commit(); else snapTimer = setTimeout(commit, 600);
+    hist.changed(now);
     validate(); refreshUI();
   }
   function restore(snap) {
     F = JSON.parse(snap);
-    lastSnap = snap; pendingBefore = null;
     licOther = F.license !== '' && !meta.licenses.includes(F.license);
     buildBody(); validate(); refreshUI(); scheduleImpact(); schedulePreview(); scheduleLicense();
   }
-  function undo() { commit(); if (!undoStack.length) return; redoStack.push(JSON.stringify(F)); restore(undoStack.pop()); }
-  function redo() { commit(); if (!redoStack.length) return; undoStack.push(JSON.stringify(F)); restore(redoStack.pop()); }
+  const undo = () => hist.undo(), redo = () => hist.redo();
 
   // ----- validation (miroir de model.SaveTopo ; le serveur reste l'autorité) -----
   const errs = {};
@@ -288,18 +278,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       if (a.role.trim() === '') errs['role' + i] = 'Rôle vide.';
       else if (splitNames(a.names).length === 0) errs['names' + i] = 'Au moins un nom.';
     });
-    for (const e of errEls) {
-      const msg = errs[e.key] || '';
-      e.node.textContent = msg;
-      e.node.hidden = !msg;
-      for (const i of e.inputs) i.classList.toggle('bad', !!msg);
-    }
-  }
-  // errSlot : emplacement du message d'erreur d'un champ (clé de errs)
-  function errSlot(key, ...inputs) {
-    const node = h('div', { class: 'fielderr', role: 'alert', hidden: true });
-    errEls.push({ key, node, inputs });
-    return node;
+    FE.paint(errs);
   }
 
   function textField(key, label, o) {
@@ -519,7 +498,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
 
   // ----- construction -----
   function buildBody() {
-    errEls.length = 0;
+    FE.clear();
     el.gradeWarn = mount(gradeWarning);
     const grading = selectField('grading', 'Système de cotation', meta.gradings.map(g => [g, GRADING_LABEL[g] || g]), () => { scheduleImpact(); el.gradeWarn.update(); }, confirmGrading);
     const left = h('div', { class: 'tcol' },
@@ -588,58 +567,35 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   const AS = Autosave.create({
     snapshot, saved: () => savedKey, send,
     onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok', 'Informations', topo.title, 'Topos'); } },
-    onConflict: () => conflict(),
+    onConflict: () => CF.show(),
   });
 
   // ----- en-tête et état -----
   function refreshUI() {
     PV.notify();
-    el.undo.disabled = !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
-    el.redo.disabled = !redoStack.length;
+    el.undo.disabled = !hist.canUndo();
+    el.redo.disabled = !hist.canRedo();
     AS.touch();
   }
   function setBanner(msg) {
     el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, msg)] : []));
   }
   // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (ni écrasement, ni boucle)
-  function conflict() {
-    el.banner.replaceChildren(Autosave.conflictBar('topo', reloadFromDisk, keepMine));
-    refreshUI();
-  }
-  async function reloadFromDisk() {
-    if (AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
-      body: [h('p', null, 'Vos modifications de ce topo qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
-    try {
-      const m = await api('/api/topo/meta');
-      await refreshTopo();
-      adopt(m);
-      setBanner(''); AS.clearConflict(); buildBody(); validate(); refreshUI(); toast('Topo rechargé');
-    } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
-  }
-  async function keepMine() {
-    let m;
-    try { m = await api('/api/topo/meta'); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
-    const d = formFrom(m);
-    const lines = Autosave.diffFields(d, F, { title: 'Titre', subtitle: 'Sous-titre', date: 'Date', lang: 'Langue', grading: 'Système de cotation', license: 'Licence', cover: 'Couverture', coverDesign: 'Couverture composée',
-      panoImage: 'Panorama', panoCaption: 'Légende du panorama', banner: 'Bannière du site web', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', pdfPaper: 'Papier', pdfOri: 'Orientation du PDF', authors: 'Auteurs', intro: 'Introduction' });
-    if (!await Autosave.keepDialog(lines)) return;
-    mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text; savedKey = '';
-    // les auteurs sont reconnus par leur position dans le fichier : on ne garde que celle qui désigne le même auteur
-    for (const a of F.authors) { const da = m.authors.find(x => x.orig === a.orig); if (!da || da.role !== (savedF.authors.find(x => x.orig === a.orig) || {}).role) a.orig = -1; }
-    setBanner(''); AS.clearConflict(); toast('Votre version remplace celle du disque');
-  }
-  // modification externe : surveillance légère de la date du fichier (sans jamais confondre avec nos propres enregistrements)
-  async function pollExternal() {
-    if (document.hidden || sending || AS.inConflict()) return;
-    const s0 = seq;
-    try {
-      const m = await api('/api/topo/meta');
-      if (sending || seq !== s0 || AS.inConflict()) return;
-      if (m.topo_mtime !== mtime || m.intro.mtime !== introMTime) AS.setConflict('Le topo a été modifié en dehors de cet écran.');
-    } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
-  }
-  setInterval(pollExternal, 4000);
-  window.addEventListener('focus', pollExternal);
+  const CF = Autosave.conflicts({
+    AS, banner: () => el.banner, name: 'topo', mine: 'de ce topo', reloaded: 'Topo rechargé',
+    load: () => api('/api/topo/meta'),
+    reload: async m => { await refreshTopo(); adopt(m); },
+    rebuild: () => { buildBody(); validate(); refreshUI(); },
+    diff: m => Autosave.diffFields(formFrom(m), F, { title: 'Titre', subtitle: 'Sous-titre', date: 'Date', lang: 'Langue', grading: 'Système de cotation', license: 'Licence', cover: 'Couverture', coverDesign: 'Couverture composée',
+      panoImage: 'Panorama', panoCaption: 'Légende du panorama', banner: 'Bannière du site web', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', pdfPaper: 'Papier', pdfOri: 'Orientation du PDF', authors: 'Auteurs', intro: 'Introduction' }),
+    keep: m => {
+      mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text; savedKey = '';
+      // les auteurs sont reconnus par leur position dans le fichier : on ne garde que celle qui désigne le même auteur
+      for (const a of F.authors) { const da = m.authors.find(x => x.orig === a.orig); if (!da || da.role !== (savedF.authors.find(x => x.orig === a.orig) || {}).role) a.orig = -1; }
+    },
+    external: m => { if (m.topo_mtime !== mtime || m.intro.mtime !== introMTime) AS.setConflict('Le topo a été modifié en dehors de cet écran.'); },
+    token: () => (sending ? null : seq), idle: () => false, refresh: () => refreshUI(),
+  });
 
   const draftBody = () => bodyFrom(F);
   function pvDraft() {

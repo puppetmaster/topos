@@ -628,6 +628,74 @@ try {
   ok('site en construction : draft: true écrit', /^draft: true$/m.test(siteYaml()) && await P.ev(`document.querySelector('.draftfield .note').classList.contains('warn')`), siteYaml().split('\n').slice(0, 3).join(' | '));
   await P.ev(`document.querySelector('#site-draft').click()`); await saveSite();
   ok('site en construction : décochée, clé retirée', !/draft:/.test(siteYaml()));
+  // Annuler / rétablir (Autosave.history) sur les trois pages de formulaire : modifier, Annuler, Rétablir, Annuler
+  const undoRedo = async (name, url, ready, edit, value) => {
+    await P.goto(BASE + url);
+    await P.waitFor(ready); await P.settle();
+    const un = `document.querySelector('button[title="Annuler (Ctrl+Z)"]')`, re = `document.querySelector('button[title="Rétablir (Ctrl+Maj+Z)"]')`;
+    const v0 = await P.ev(value);
+    await P.ev(edit);
+    const v1 = await P.ev(value);
+    await P.waitFor(`!${un}.disabled`);
+    await P.ev(`${un}.click()`);
+    const v2 = await P.ev(value);
+    await P.waitFor(`!${re}.disabled`);
+    await P.ev(`${re}.click()`);
+    const v3 = await P.ev(value);
+    await P.ev(`${un}.click()`);
+    const v4 = await P.ev(value);
+    await P.settle();
+    ok(name + ' : annuler / rétablir', v1 !== v0 && v2 === v0 && v3 === v1 && v4 === v0, JSON.stringify([v0, v1, v2, v3, v4]));
+  };
+  await undoRedo('fiche du site', '/edit/site/demo/_infos', `!!document.querySelector('#site-draft')`,
+    `document.querySelector('#site-draft').click()`, `document.querySelector('#site-draft').checked`);
+  const topoTitle = `[...document.querySelectorAll('label.fld')].find(l => l.querySelector('.lbl').textContent === 'Titre').querySelector('input')`;
+  await undoRedo('informations du topo', '/edit/topo/' + topo + '/_infos', `!!document.querySelector('#open-intro')`,
+    `(() => { const i = ${topoTitle}; i.value += ' bis'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`, `${topoTitle}.value`);
+  await undoRedo('apparence', '/edit/topo/' + topo + '/_apparence', `!!document.querySelector('#pitch-labels')`,
+    `document.querySelector('#pitch-labels').click()`, `document.querySelector('#pitch-labels').checked`);
+  // Erreur de champ (Autosave.fieldErrors) : titre du topo vidé, message et champ marqué ; Annuler les retire
+  await P.goto(BASE + '/edit/topo/' + topo + '/_infos'); await P.waitFor(`!!document.querySelector('#open-intro')`); await P.settle();
+  const titleErr = `(() => { const i = ${topoTitle}, e = i.closest('label').parentElement.querySelector('.fielderr'); return JSON.stringify([e.hidden, e.textContent, i.classList.contains('bad')]); })()`;
+  await P.ev(`(() => { const i = ${topoTitle}; i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const errOn = await P.ev(titleErr);
+  await P.ev(`document.querySelector('button[title="Annuler (Ctrl+Z)"]').click()`);
+  const errOff = await P.ev(titleErr);
+  await P.settle();
+  ok('erreur de champ : affichée puis retirée par Annuler', errOn === JSON.stringify([false, 'Le titre est obligatoire.', true]) && errOff === JSON.stringify([true, '', false]), errOn + ' ' + errOff);
+  // Fichier changé ailleurs : bandeau, « Recharger » (sauf le site, rechargé tout seul sans modification en cours),
+  // puis « Garder ma version » après une modification : la version de la page est écrite
+  const conflictFlow = async (name, url, ready, files, edit, mine, autoReload) => {
+    const read = () => files.map(f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '').join('\n');
+    const poll = `window.dispatchEvent(new Event('focus'))`, bar = `!!document.querySelector('#conflict-reload')`;
+    await P.goto(BASE + url); await P.waitFor(ready); await P.settle();
+    await sleep(1100); // date de fichier distincte
+    fs.appendFileSync(files[0], '# changé ailleurs 1\n');
+    await P.ev(poll);
+    if (autoReload) await P.waitFor(`[...document.querySelectorAll('.toast')].some(t => /modifié ailleurs/.test(t.textContent))`);
+    else { await P.waitFor(bar); await P.ev(`document.querySelector('#conflict-reload').click()`); await P.waitFor(`!${bar}`); }
+    await P.settle();
+    const kept = read().includes('# changé ailleurs 1');
+    await sleep(1100);
+    fs.appendFileSync(files[0], '# changé ailleurs 2\n');
+    await P.ev(edit);
+    await P.ev(poll);
+    await P.waitFor(bar);
+    const keep = `[...document.querySelectorAll('.modal .btn')].find(b => b.textContent === 'Remplacer par ma version')`;
+    await P.ev(`document.querySelector('#conflict-keep').click()`);
+    await P.waitFor(`!!${keep}`); await P.ev(`${keep}.click()`);
+    await P.waitFor(`!${bar}`);
+    let ok2 = false;
+    for (let i = 0; i < 75 && !ok2; i++) { await sleep(200); ok2 = mine.test(read()); }
+    await P.settle();
+    ok(name + ' : conflit, rechargement, « Garder ma version »', kept && ok2, read().slice(0, 200));
+  };
+  await conflictFlow('informations du topo', '/edit/topo/' + topo + '/_infos', `!!document.querySelector('#open-intro')`, [path.join(TOPO_DIR, 'topo.yaml')],
+    `(() => { const i = ${topoTitle}; i.value += ' MIEN'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`, /^title: .*MIEN$/m);
+  await conflictFlow('fiche du site', '/edit/site/demo/_infos', `!!document.querySelector('#site-draft')`, [path.join(TOPO_DIR, 'sites/demo/site.yaml')],
+    `document.querySelector('#site-draft').click()`, /^draft: true$/m, true);
+  await conflictFlow('apparence', '/edit/topo/' + topo + '/_apparence', `!!document.querySelector('#pitch-labels')`, [path.join(TOPO_DIR, 'topo.yaml'), path.join(TOPO_DIR, 'theme/theme.yaml')],
+    `document.querySelector('#pitch-labels').click()`, /labels: false/);
   // téléphone : le nom du secteur du fil d'Ariane reste lisible, sans débordement horizontal
   await P.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');

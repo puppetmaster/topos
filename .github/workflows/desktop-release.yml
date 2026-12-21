@@ -37,12 +37,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
       - name: Version
         id: v
-        env:
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          if [ "$REF_TYPE" = tag ]; then v=$REF_NAME; else v=v0.0.0-dev.$GITHUB_RUN_NUMBER; fi
-          echo "version=$v" >> "$GITHUB_OUTPUT"
+        run: scripts/ci-version.sh
       - name: Paquet
         env:
           TARGET: ${{ matrix.target }}
@@ -65,12 +60,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Version
         id: v
-        env:
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          if [ "$REF_TYPE" = tag ]; then v=$REF_NAME; else v=v0.0.0-dev.$GITHUB_RUN_NUMBER; fi
-          echo "version=$v" >> "$GITHUB_OUTPUT"
+        run: scripts/ci-version.sh
       - name: Version de Typst d'Arch
         run: |
           . scripts/typst-release.env

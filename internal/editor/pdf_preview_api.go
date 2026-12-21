@@ -369,24 +369,5 @@ func (s *Server) handlePDFPreviewImage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	root, err := os.OpenRoot(s.pdfPreviewBase())
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	defer func() { _ = root.Close() }() // lecture seule
-	f, err := root.Open(key + "/" + name)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	defer func() { _ = f.Close() }()
-	st, err := f.Stat()
-	if err != nil || !st.Mode().IsRegular() {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("Cache-Control", "private, max-age=300")
-	http.ServeContent(w, r, name, st.ModTime(), f)
+	servePreviewPage(w, r, s.pdfPreviewBase(), key, name)
 }

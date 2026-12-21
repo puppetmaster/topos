@@ -16,11 +16,12 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   try { meta = await api(siteAPI(slug)); } catch (e) { fail('Site introuvable : ' + slug + ' (' + e.message + ')'); return; }
 
   // ----- état -----
-  let F, savedJSON = '', lastSnap = '', pendingBefore = null, snapTimer = 0, savedKey = '', savedF = null, sending = false, seq = 0;
-  let undoStack = [], redoStack = [], mtime = '';
+  let F, savedJSON = '', savedKey = '', savedF = null, sending = false, seq = 0;
+  let mtime = '';
   const lim = meta.limits;
   const el = {};
-  const errEls = [];
+  const FE = Autosave.fieldErrors(), errSlot = FE.slot; // messages d'erreur des champs (clés de errs)
+  const hist = Autosave.history({ get: () => JSON.stringify(F), restore, onCommit: () => refreshUI() });
   const errs = {};
   const implicit = () => meta.implicit;
 
@@ -37,8 +38,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   function adopt(m) {
     meta = m; mtime = m.mtime;
     F = formFrom(m);
-    savedJSON = lastSnap = JSON.stringify(F);
-    pendingBefore = null; undoStack = []; redoStack = [];
+    savedJSON = JSON.stringify(F); hist.reset(savedJSON);
     savedF = JSON.parse(savedJSON); savedKey = JSON.stringify(bodyFrom(savedF));
   }
   // Contenu de la page tel qu'envoyé à l'enregistrement (sans la date) à partir de f : sert aussi à l'aperçu PDF du brouillon.
@@ -54,26 +54,16 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   adopt(meta);
 
   // ----- historique (instantanés ; une séance de saisie = un point) -----
-  function commit() {
-    clearTimeout(snapTimer);
-    const now = JSON.stringify(F);
-    if (pendingBefore !== null && pendingBefore !== now) { undoStack.push(pendingBefore); if (undoStack.length > 100) undoStack.shift(); redoStack = []; }
-    pendingBefore = null; lastSnap = now;
-    refreshUI();
-  }
+  function commit() { hist.commit(); }
   function changed(now) {
-    if (pendingBefore === null) pendingBefore = lastSnap;
-    clearTimeout(snapTimer);
-    if (now) commit(); else snapTimer = setTimeout(commit, 600);
+    hist.changed(now);
     validate(); refreshUI();
   }
   function restore(snap) {
     F = JSON.parse(snap);
-    lastSnap = snap; pendingBefore = null;
     buildBody(); validate(); refreshUI();
   }
-  function undo() { commit(); if (!undoStack.length) return; redoStack.push(JSON.stringify(F)); restore(undoStack.pop()); }
-  function redo() { commit(); if (!redoStack.length) return; undoStack.push(JSON.stringify(F)); restore(redoStack.pop()); }
+  const undo = () => hist.undo(), redo = () => hist.redo();
 
   // ----- validation (miroir de model.SiteEdit ; le serveur reste l'autorité) -----
   function validate() {
@@ -87,17 +77,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       else if (!(b >= -180 && b <= 180)) errs.lon = 'Longitude : un nombre entre −180 et 180.';
     }
     for (const k of ['parking', 'foot']) { const e = geoErr(F[k]); if (e) errs[k] = e; }
-    for (const e of errEls) {
-      const msg = errs[e.key] || '';
-      e.node.textContent = msg;
-      e.node.hidden = !msg;
-      for (const i of e.inputs) i.classList.toggle('bad', !!msg);
-    }
-  }
-  function errSlot(key, ...inputs) {
-    const node = h('div', { class: 'fielderr', role: 'alert', hidden: true });
-    errEls.push({ key, node, inputs });
-    return node;
+    FE.paint(errs);
   }
   function textField(key, label, o) {
     o = o || {};
@@ -275,7 +255,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   }
 
   function buildBody() {
-    errEls.length = 0;
+    FE.clear();
     el.body.replaceChildren(
       h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), implicit() ? null : sitePagesCard(slug), implicit() ? null : thumbCard(), implicit() ? null : coverCard(),
         moreFold('Position, accès, panorama, suppression…', 'site.more', 'Lieu sur la carte, parking et pied de la falaise, vue d\'ensemble et suppression du site.', locationCard(), accessCard(), panoramaCard(), dangerCard())),
@@ -307,14 +287,14 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   const AS = Autosave.create({
     readOnly: implicit, snapshot, saved: () => savedKey, send,
     onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok' && i.state !== 'ro', 'Informations', meta.name, 'Sites'); } },
-    onConflict: () => conflict(),
+    onConflict: () => CF.show(),
   });
 
   // ----- en-tête et état -----
   function refreshUI() {
     PV.notify();
-    el.undo.disabled = implicit() || !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
-    el.redo.disabled = implicit() || !redoStack.length;
+    el.undo.disabled = implicit() || !hist.canUndo();
+    el.redo.disabled = implicit() || !hist.canRedo();
     el.titleName.textContent = meta.name;
     const cn = $('.crumbbar li.lv-site .cname'); if (cn) cn.textContent = meta.name;
     AS.touch();
@@ -323,42 +303,22 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, h('span', null, msg), ...buttons)] : []));
   }
   // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (ni écrasement, ni boucle)
-  function conflict() {
-    el.banner.replaceChildren(Autosave.conflictBar('site', reloadFromDisk, keepMine));
-    refreshUI();
-  }
-  async function reloadFromDisk() {
-    if (AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
-      body: [h('p', null, 'Vos modifications de ce site qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
-    try {
-      const m = await api(siteAPI(slug));
-      await refreshTopo();
-      adopt(m);
-      setBanner(''); AS.clearConflict(); buildBody(); validate(); refreshUI(); toast('Site rechargé');
-    } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
-  }
-  async function keepMine() {
-    let m;
-    try { m = await api(siteAPI(slug)); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
-    const lines = Autosave.diffFields(formFrom(m), F, { name: 'Nom', approach: 'Accès', warning: 'Interdiction', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', description: 'Description', panoImage: 'Image du panorama', panoCaption: 'Légende du panorama', thumbImage: 'Vignette' });
-    if (!await Autosave.keepDialog(lines)) return;
-    mtime = m.mtime; savedKey = '';
-    setBanner(''); AS.clearConflict(); toast('Votre version remplace celle du disque');
-  }
-  // modification externe : surveillance légère de la date du fichier (sans jamais confondre avec nos propres enregistrements)
-  async function pollExternal() {
-    if (document.hidden || implicit() || sending || AS.inConflict()) return;
-    const s0 = seq;
-    try {
-      const m = await api(siteAPI(slug));
-      if (sending || seq !== s0 || AS.inConflict()) return;
+  const rebuild = () => { buildBody(); validate(); refreshUI(); };
+  const CF = Autosave.conflicts({
+    AS, banner: () => el.banner, name: 'site', mine: 'de ce site', reloaded: 'Site rechargé',
+    load: () => api(siteAPI(slug)),
+    reload: async m => { await refreshTopo(); adopt(m); },
+    rebuild,
+    diff: m => Autosave.diffFields(formFrom(m), F, { name: 'Nom', approach: 'Accès', warning: 'Interdiction', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', description: 'Description', panoImage: 'Image du panorama', panoCaption: 'Légende du panorama', thumbImage: 'Vignette' }),
+    keep: m => { mtime = m.mtime; savedKey = ''; },
+    // sans modification en cours, la page suit le disque ; sinon l'utilisateur choisit
+    external: async m => {
       if (m.mtime === mtime) return;
-      if (!AS.hasUnsaved()) { await refreshTopo(); adopt(m); buildBody(); validate(); refreshUI(); toast('Site mis à jour : modifié ailleurs', 'info'); } else AS.setConflict('Le site a été modifié en dehors de cet écran.');
-    } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
-  }
-  setInterval(pollExternal, 4000);
-  window.addEventListener('focus', pollExternal);
-  liveEvents('site:' + slug, pollExternal);
+      if (!AS.hasUnsaved()) { await refreshTopo(); adopt(m); rebuild(); toast('Site mis à jour : modifié ailleurs', 'info'); } else AS.setConflict('Le site a été modifié en dehors de cet écran.');
+    },
+    token: () => (sending ? null : seq), idle: implicit, refresh: () => refreshUI(),
+  });
+  liveEvents('site:' + slug, CF.poll);
 
   const draftBody = () => bodyFrom(F);
   function pvDraft() {

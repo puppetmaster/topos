@@ -130,21 +130,7 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 	}
 
 	// fichiers secteurs : ceux de `sectors:` et tous ceux de sectors/ (brouillons non listés)
-	secSet := map[string]bool{}
-	var secFiles []string
-	for _, s := range t.Sites[0].Sectors {
-		if r := rel(s.Path); !secSet[r] {
-			secSet[r] = true
-			secFiles = append(secFiles, r)
-		}
-	}
-	for _, f := range globYAML(dir, "sectors") {
-		if r := filepath.ToSlash(f); !secSet[r] {
-			secSet[r] = true
-			secFiles = append(secFiles, r)
-		}
-	}
-	sort.Strings(secFiles)
+	secFiles := legacySectorFiles(dir, t.Sites[0].Sectors, rel)
 
 	// images référencées par les secteurs, par le panorama, et « ailleurs »
 	secDocs := map[string]*yaml.Node{}
@@ -190,21 +176,7 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 			refd[panoP] = true
 		}
 	}
-	elsewhere := map[string]bool{}
-	if t.CoverAbs != "" {
-		elsewhere[rel(t.CoverAbs)] = true
-	}
-	if t.Intro != "" && t.IntroFile != "" {
-		idir := dir
-		if abs, err := safefs.Resolve(dir, dir, t.IntroFile); err == nil {
-			idir = filepath.Dir(abs)
-		}
-		for _, m := range mdImageRe.FindAllStringSubmatch(t.Intro, -1) {
-			if abs, err := safefs.Resolve(dir, idir, m[1]); err == nil {
-				elsewhere[rel(abs)] = true
-			}
-		}
-	}
+	elsewhere := imagesUsedElsewhere(dir, t, rel)
 	moved := map[string]bool{}
 	var imgs []string
 	for r := range refd {
@@ -295,7 +267,56 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 		return nil, err
 	}
 
-	// images que rien ne référence, laissées en place
+	p.Unreferenced = unreferencedImages(dir, rel, func(r string) bool { return refd[r] || elsewhere[r] })
+	return p, nil
+}
+
+// legacySectorFiles : fichiers secteurs d'un topo sans sites, relatifs à dir et triés : ceux de `sectors:`
+// et tous ceux de sectors/ (brouillons non listés).
+func legacySectorFiles(dir string, sectors []*Sector, rel func(string) string) []string {
+	secSet := map[string]bool{}
+	var secFiles []string
+	for _, s := range sectors {
+		if r := rel(s.Path); !secSet[r] {
+			secSet[r] = true
+			secFiles = append(secFiles, r)
+		}
+	}
+	for _, f := range globYAML(dir, SectorsDir) {
+		if r := filepath.ToSlash(f); !secSet[r] {
+			secSet[r] = true
+			secFiles = append(secFiles, r)
+		}
+	}
+	sort.Strings(secFiles)
+	return secFiles
+}
+
+// imagesUsedElsewhere : images qu'un fichier autre qu'un secteur ou le panorama utilise (couverture,
+// introduction) ; elles restent en place.
+func imagesUsedElsewhere(dir string, t *Topo, rel func(string) string) map[string]bool {
+	elsewhere := map[string]bool{}
+	if t.CoverAbs != "" {
+		elsewhere[rel(t.CoverAbs)] = true
+	}
+	if t.Intro != "" && t.IntroFile != "" {
+		idir := dir
+		if abs, err := safefs.Resolve(dir, dir, t.IntroFile); err == nil {
+			idir = filepath.Dir(abs)
+		}
+		for _, m := range mdImageRe.FindAllStringSubmatch(t.Intro, -1) {
+			if abs, err := safefs.Resolve(dir, idir, m[1]); err == nil {
+				elsewhere[rel(abs)] = true
+			}
+		}
+	}
+	return elsewhere
+}
+
+// unreferencedImages : images de dir que rien ne référence (used rend faux), hors build, corbeille, .git,
+// sites et thème ; triées.
+func unreferencedImages(dir string, rel func(string) string, used func(string) bool) []string {
+	var out []string
 	skip := map[string]bool{"build": true, TrashDir: true, ".git": true, SitesDir: true, "theme": true}
 	_ = filepath.WalkDir(dir, func(fp string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -308,13 +329,13 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 			}
 			return nil
 		}
-		if d.Type().IsRegular() && IsRaster(d.Name()) && !refd[r] && !elsewhere[r] {
-			p.Unreferenced = append(p.Unreferenced, r)
+		if d.Type().IsRegular() && IsRaster(d.Name()) && !used(r) {
+			out = append(out, r)
 		}
 		return nil
 	})
-	sort.Strings(p.Unreferenced)
-	return p, nil
+	sort.Strings(out)
+	return out
 }
 
 // migrateHook : point d'arrêt des tests (échec simulé après les déplacements).
@@ -422,9 +443,9 @@ func (p *MigratePlan) Apply() (err error) {
 	}
 	undo = append(undo, func() { _ = safefs.WriteFile(root, "topo.yaml", p.topoOld, 0o644) })
 	// sectors/ vide (hors .bak) : retiré, il ne sert plus à rien
-	if ents, e := fs.ReadDir(root.FS(), "sectors"); e == nil && len(ents) == 0 {
-		if e := root.Remove("sectors"); e == nil {
-			undo = append(undo, func() { _ = root.Mkdir("sectors", 0o755) })
+	if ents, e := fs.ReadDir(root.FS(), SectorsDir); e == nil && len(ents) == 0 {
+		if e := root.Remove(SectorsDir); e == nil {
+			undo = append(undo, func() { _ = root.Mkdir(SectorsDir, 0o755) })
 		}
 	}
 	// le résultat doit se charger, valider, et contenir les mêmes voies

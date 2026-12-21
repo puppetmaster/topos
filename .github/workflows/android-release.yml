@@ -30,12 +30,7 @@ jobs:
           cache: true
       - name: Version
         id: v
-        env:
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          if [ "$REF_TYPE" = tag ]; then v=$REF_NAME; else v=v0.0.0-dev.$GITHUB_RUN_NUMBER; fi
-          echo "version=$v" >> "$GITHUB_OUTPUT"
+        run: scripts/ci-version.sh
       - name: topo pour Android (arm64, sans cgo)
         env:
           VERSION: ${{ steps.v.outputs.version }}

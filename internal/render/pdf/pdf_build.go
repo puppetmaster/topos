@@ -78,7 +78,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		written: written,
 		Scope:   kind,
 		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
-		LicenseURL: licenseURL(t.License), MadeWith: render.MadeWith(), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
+		LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(), Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
 		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF,
 		CoverTitle: false, CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
@@ -183,179 +183,15 @@ func BuildData(rc *render.Context) (*Data, error) {
 		}
 		var ds0 *Site
 		if multi {
-			if !model.ValidSlug(st.Slug) {
-				return nil, fmt.Errorf("identifiant de site invalide %q", st.Slug)
-			}
-			ds0 = &Site{
-				Name: st.Name, Slug: st.Slug, Description: mdtypst.Blocks(st.Description), Approach: mdtypst.Inline(st.Approach),
-				NumRoutes: st.NumRoutes(), Sectors: []string{},
-			}
-			ds0.Warnings = warnItems(render.SiteWarnings(st), t.Lang)
-			ds0.Warn = render.SiteHasWarning(st)
-			if loc := st.Location; loc != nil {
-				ds0.Position = fmt.Sprintf("%.5f, %.5f", loc.Lat, loc.Lon)
-				ds0.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", loc.Lat, loc.Lon, loc.Lat, loc.Lon)
-			}
-			if ds0.Access, err = buildAccess(st, t.Lang); err != nil {
+			if ds0, err = d.siteData(st, kind, front, prep); err != nil {
 				return nil, err
-			}
-			if st.Panorama != nil && front {
-				f, w, h, err := prep(st.Panorama.Abs, st.Slug+"-panorama")
-				if err != nil {
-					return nil, err
-				}
-				ds0.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(st.Panorama.Caption)}
-				ds0.Panorama.Annots, ds0.Panorama.AnnotLegend = annots(st.Panorama.Annotations, float64(w)/float64(h), t.Lang)
-				d.annotFonts = append(d.annotFonts, render.AnnotFonts(st.Panorama.Annotations)...)
-			}
-			if kind == "" { // document complet seulement (pas les aperçus partiels)
-				if ds0.Pages, err = sitePages(st, prep); err != nil {
-					return nil, err
-				}
-				if ds0.Cover, err = coverData(st.CoverAbs, st.CoverDesign, st.Slug+"-cover", prep); err != nil {
-					return nil, err
-				}
 			}
 			d.Sites = append(d.Sites, *ds0)
 		}
 		for _, s := range st.Sectors {
-			if !model.ValidSlug(s.Slug) {
-				return nil, fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
+			if err := d.sectorData(rc, st, s, kind, chosen, prep, unknownOpener); err != nil {
+				return nil, err
 			}
-			layout := s.PDFLayout
-			if layout == "" {
-				layout = "auto"
-			}
-			ds := Sector{
-				Name: s.Name, Slug: s.Slug, Layout: layout, PhotoLayout: cmp.Or(s.PDFPhotos, "auto"), PageBreaks: append([]string{}, s.PageBreaks...), Description: mdtypst.Blocks(s.Description),
-				Approach: mdtypst.Inline(s.Approach), Orientation: s.Orientation, NumRoutes: len(s.Routes),
-				Histogram: []HistBar{}, Photos: []Photo{}, Illustrations: []Illustration{}, Routes: []Route{},
-			}
-			ds.Warnings = warnItems(render.SectorWarnings(st, s), t.Lang)
-			ds.Warn = render.SectorHasWarning(st, s)
-			imgPrefix := s.Slug // nom des images : unique dans le document
-			if multi {
-				ds.Site, ds.Key = st.Slug, st.Slug+"-"+s.Slug
-				imgPrefix = ds.Key
-			}
-			for _, h := range t.Histogram(s) {
-				ds.Histogram = append(ds.Histogram, HistBar{h.Band, rc.Theme.BandColor(h.Band), h.Count})
-			}
-			if kind == ScopeFront {
-				d.Sectors = append(d.Sectors, ds) // la table des secteurs seule : ni photos ni voies
-				continue
-			}
-			if chosen != nil && s != chosen {
-				continue
-			}
-			for i := range s.Photos {
-				p := &s.Photos[i]
-				if !model.ValidID(p.ID) {
-					return nil, fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, p.ID)
-				}
-				f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", imgPrefix, p.ID))
-				if err != nil {
-					return nil, err
-				}
-				dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Side: p.PDFSide, Lines: []Line{}, Legend: []LegendItem{}}
-				dp.Annots, dp.AnnotLegend = annots(p.Annotations, p.Aspect(), t.Lang)
-				d.annotFonts = append(d.annotFonts, render.AnnotFonts(p.Annotations)...)
-				sc := render.PhotoScales(rc.Theme, p)
-				dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
-				lvs := render.Lines(rc, s, p)
-				if dp.Overlay == model.OverlayFull {
-					for _, id := range render.LegendTypes(lvs) {
-						dp.Legend = append(dp.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
-					}
-					if haloOn && render.HasPitchHalo(lvs) {
-						dp.Legend = append(dp.Legend, LegendItem{Type: render.HaloLegendType, Label: render.HaloLegendLabel(t.Lang)})
-					}
-				}
-				for _, lv := range lvs {
-					l := Line{Num: lv.Route.Num, Color: lv.Color, Text: lv.TextColor, Dotted: lv.Dotted,
-						Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: []Relay{},
-						Grade: lv.Grade, GradePos: [2]float64{lv.GradePos.X, lv.GradePos.Y}}
-					l.Start = [2]float64{lv.Segs[0].P0.X, lv.Segs[0].P0.Y}
-					if lv.Leader {
-						l.LeaderFrom = &[2]float64{lv.Foot.X, lv.Foot.Y}
-					}
-					for _, sg := range lv.Segs {
-						l.Segs = append(l.Segs, [6]float64{sg.C1.X, sg.C1.Y, sg.C2.X, sg.C2.Y, sg.P1.X, sg.P1.Y})
-					}
-					for _, r := range lv.Relays {
-						l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
-					}
-					l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
-					for _, pc := range lv.PitchPieces {
-						sg := lv.Segs[pc.Seg0:pc.Seg1]
-						p := Piece{Color: pc.Color, Start: [2]float64{sg[0].P0.X, sg[0].P0.Y}}
-						for _, b := range sg {
-							p.Segs = append(p.Segs, [6]float64{b.C1.X, b.C1.Y, b.C2.X, b.C2.Y, b.P1.X, b.P1.Y})
-						}
-						l.Pieces = append(l.Pieces, p)
-					}
-					for _, pl := range lv.PitchLabels {
-						l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, Grade: pl.Grade, Color: pl.Color, X: pl.Pos.X, Y: pl.Pos.Y})
-					}
-					if lv.NameText != "" && len(lv.NamePath) >= 2 {
-						l.NameText, l.NameFactor = lv.NameText, lv.NameFactor
-						l.NameSize = render.NameFontSize * lv.NameScale / lv.NameFactor
-						for _, q := range lv.NamePath {
-							l.NamePath = append(l.NamePath, [2]float64{q.X, q.Y})
-						}
-					}
-					dp.Lines = append(dp.Lines, l)
-				}
-				ds.Photos = append(ds.Photos, dp)
-			}
-			for i, il := range s.Illustrations {
-				place := il.EffPlace()
-				if place == "none" {
-					continue // absente du PDF
-				}
-				f, w, h, err := prep(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
-				if err != nil {
-					return nil, err
-				}
-				ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, il.Route, il.EffWidth() / 100, il.EffSide()})
-			}
-			for _, r := range s.Routes {
-				color := rc.Theme.BandColor(r.Parsed.Band)
-				g := r.EffGrade()
-				if g == "" {
-					g = "?"
-				}
-				op := unknownOpener
-				if len(r.Openers) > 0 {
-					op = strings.Join(r.Openers, ", ")
-				}
-				dr := Route{
-					Num: r.Num, Name: r.Name, Grade: g,
-					Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
-					Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status, Photos: []string{},
-				}
-				for _, l := range r.AllLines() {
-					if len(l.Points) >= 2 && !slices.Contains(dr.Photos, l.Photo) && slices.ContainsFunc(s.Photos, func(p model.Photo) bool { return p.ID == l.Photo }) {
-						dr.Photos = append(dr.Photos, l.Photo)
-					}
-				}
-				dr.Warn = render.RouteWarned(st, s, r)
-				if w := render.WarningText(r.Warning); w != "" {
-					dr.WarnText = mdtypst.Inline(w)
-				}
-				if r.MultiPitch() {
-					for i, p := range r.Pitches {
-						pg, _ := t.System.Parse(p.Grade)
-						dr.Pitches = append(dr.Pitches, PitchRow{
-							N: fmt.Sprintf("L%d", i+1), Grade: p.Grade, Color: rc.Theme.BandColor(pg.Band), Text: rc.Theme.BandText(pg.Band),
-							Length: p.Length, Bolts: p.Bolts, Name: p.Name, Desc: mdtypst.Inline(p.Description),
-						})
-					}
-				}
-				ds.Routes = append(ds.Routes, dr)
-				d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, dr.Warn})
-			}
-			d.Sectors = append(d.Sectors, ds)
 		}
 	}
 	// l'index est alphabétique ; avec plusieurs sites, site par site
@@ -379,6 +215,215 @@ func BuildData(rc *render.Context) (*Data, error) {
 	return d, nil
 }
 
+// sectorData : un secteur dans la forme de data.json, ajouté à d.Sectors (et ses voies à d.Index) : présentation,
+// avertissements, histogramme ; photos, illustrations et voies sauf pour la table des secteurs seule (front) ou un
+// autre secteur que celui choisi (chosen). Les polices de ses annotations s'ajoutent à d.annotFonts.
+func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, kind string, chosen *model.Sector, prep func(src, name string) (string, int, int, error), unknownOpener string) error {
+	t := rc.Topo
+	multi := t.MultiSite()
+	if !model.ValidSlug(s.Slug) {
+		return fmt.Errorf("identifiant de secteur invalide %q", s.Slug)
+	}
+	layout := s.PDFLayout
+	if layout == "" {
+		layout = "auto"
+	}
+	ds := Sector{
+		Name: s.Name, Slug: s.Slug, Layout: layout, PhotoLayout: cmp.Or(s.PDFPhotos, "auto"), PageBreaks: append([]string{}, s.PageBreaks...), Description: mdtypst.Blocks(s.Description),
+		Approach: mdtypst.Inline(s.Approach), Orientation: s.Orientation, NumRoutes: len(s.Routes),
+		Histogram: []HistBar{}, Photos: []Photo{}, Illustrations: []Illustration{}, Routes: []Route{},
+	}
+	ds.Warnings = warnItems(render.SectorWarnings(st, s), t.Lang)
+	ds.Warn = render.SectorHasWarning(st, s)
+	imgPrefix := s.Slug // nom des images : unique dans le document
+	if multi {
+		ds.Site, ds.Key = st.Slug, st.Slug+"-"+s.Slug
+		imgPrefix = ds.Key
+	}
+	for _, h := range t.Histogram(s) {
+		ds.Histogram = append(ds.Histogram, HistBar{h.Band, rc.Theme.BandColor(h.Band), h.Count})
+	}
+	if kind == ScopeFront {
+		d.Sectors = append(d.Sectors, ds) // la table des secteurs seule : ni photos ni voies
+		return nil
+	}
+	if chosen != nil && s != chosen {
+		return nil
+	}
+	for i := range s.Photos {
+		p := &s.Photos[i]
+		if !model.ValidID(p.ID) {
+			return fmt.Errorf("%s : identifiant de photo invalide %q", s.Slug, p.ID)
+		}
+		f, w, h, err := prep(p.Abs, fmt.Sprintf("%s-%s", imgPrefix, p.ID))
+		if err != nil {
+			return err
+		}
+		dp := pdfPhoto(rc, s, p, f, w, h)
+		d.annotFonts = append(d.annotFonts, render.AnnotFonts(p.Annotations)...)
+		ds.Photos = append(ds.Photos, dp)
+	}
+	for i, il := range s.Illustrations {
+		place := il.EffPlace()
+		if place == "none" {
+			continue // absente du PDF
+		}
+		f, w, h, err := prep(il.Abs, fmt.Sprintf("%s-illus%d", imgPrefix, i))
+		if err != nil {
+			return err
+		}
+		ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, il.Route, il.EffWidth() / 100, il.EffSide()})
+	}
+	for _, r := range s.Routes {
+		dr := pdfRoute(rc, st, s, r, unknownOpener)
+		ds.Routes = append(ds.Routes, dr)
+		d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, dr.Color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, dr.Warn})
+	}
+	d.Sectors = append(d.Sectors, ds)
+	return nil
+}
+
+// siteData : un site d'un topo à plusieurs sites dans la forme de data.json : présentation, avertissements,
+// position, accès ; panorama si la présentation est rendue (front) ; pages libres et couverture dans le document
+// complet seulement (kind vide). Les polices de ses annotations s'ajoutent à d.annotFonts.
+func (d *Data) siteData(st *model.Site, kind string, front bool, prep func(src, name string) (string, int, int, error)) (*Site, error) {
+	var err error
+	if !model.ValidSlug(st.Slug) {
+		return nil, fmt.Errorf("identifiant de site invalide %q", st.Slug)
+	}
+	ds0 := &Site{
+		Name: st.Name, Slug: st.Slug, Description: mdtypst.Blocks(st.Description), Approach: mdtypst.Inline(st.Approach),
+		NumRoutes: st.NumRoutes(), Sectors: []string{},
+	}
+	ds0.Warnings = warnItems(render.SiteWarnings(st), d.Lang)
+	ds0.Warn = render.SiteHasWarning(st)
+	if loc := st.Location; loc != nil {
+		ds0.Position = fmt.Sprintf("%.5f, %.5f", loc.Lat, loc.Lon)
+		ds0.MapURL = fmt.Sprintf("https://www.openstreetmap.org/?mlat=%.5f&mlon=%.5f#map=14/%.5f/%.5f", loc.Lat, loc.Lon, loc.Lat, loc.Lon)
+	}
+	if ds0.Access, err = buildAccess(st, d.Lang); err != nil {
+		return nil, err
+	}
+	if st.Panorama != nil && front {
+		f, w, h, err := prep(st.Panorama.Abs, st.Slug+"-panorama")
+		if err != nil {
+			return nil, err
+		}
+		ds0.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(st.Panorama.Caption)}
+		ds0.Panorama.Annots, ds0.Panorama.AnnotLegend = annots(st.Panorama.Annotations, float64(w)/float64(h), d.Lang)
+		d.annotFonts = append(d.annotFonts, render.AnnotFonts(st.Panorama.Annotations)...)
+	}
+	if kind == "" { // document complet seulement (pas les aperçus partiels)
+		if ds0.Pages, err = sitePages(st, prep); err != nil {
+			return nil, err
+		}
+		if ds0.Cover, err = coverData(st.CoverAbs, st.CoverDesign, st.Slug+"-cover", prep); err != nil {
+			return nil, err
+		}
+	}
+	return ds0, nil
+}
+
+// pdfPhoto : une photo de secteur dans la forme de data.json : image préparée (f, w × h), annotations et leur
+// légende, tailles de texte, tracés des voies, légende des relais.
+func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, h int) Photo {
+	t, haloOn := rc.Topo, rc.Theme.Pitches.Halo.Visible()
+	dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Side: p.PDFSide, Lines: []Line{}, Legend: []LegendItem{}}
+	dp.Annots, dp.AnnotLegend = annots(p.Annotations, p.Aspect(), t.Lang)
+	sc := render.PhotoScales(rc.Theme, p)
+	dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
+	lvs := render.Lines(rc, s, p)
+	if dp.Overlay == model.OverlayFull {
+		for _, id := range render.LegendTypes(lvs) {
+			dp.Legend = append(dp.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
+		}
+		if haloOn && render.HasPitchHalo(lvs) {
+			dp.Legend = append(dp.Legend, LegendItem{Type: render.HaloLegendType, Label: render.HaloLegendLabel(t.Lang)})
+		}
+	}
+	for _, lv := range lvs {
+		dp.Lines = append(dp.Lines, pdfLine(lv))
+	}
+	return dp
+}
+
+// pdfRoute : une voie dans la forme de data.json : cotation, couleur de son niveau, ouvreurs, photos où elle est
+// tracée, avertissement, longueurs.
+func pdfRoute(rc *render.Context, st *model.Site, s *model.Sector, r *model.Route, unknownOpener string) Route {
+	t := rc.Topo
+	color := rc.Theme.BandColor(r.Parsed.Band)
+	g := r.EffGrade()
+	if g == "" {
+		g = "?"
+	}
+	op := unknownOpener
+	if len(r.Openers) > 0 {
+		op = strings.Join(r.Openers, ", ")
+	}
+	dr := Route{
+		Num: r.Num, Name: r.Name, Grade: g,
+		Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
+		Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status, Photos: []string{},
+	}
+	for _, l := range r.AllLines() {
+		if len(l.Points) >= 2 && !slices.Contains(dr.Photos, l.Photo) && slices.ContainsFunc(s.Photos, func(p model.Photo) bool { return p.ID == l.Photo }) {
+			dr.Photos = append(dr.Photos, l.Photo)
+		}
+	}
+	dr.Warn = render.RouteWarned(st, s, r)
+	if w := render.WarningText(r.Warning); w != "" {
+		dr.WarnText = mdtypst.Inline(w)
+	}
+	if r.MultiPitch() {
+		for i, p := range r.Pitches {
+			pg, _ := t.System.Parse(p.Grade)
+			dr.Pitches = append(dr.Pitches, PitchRow{
+				N: fmt.Sprintf("L%d", i+1), Grade: p.Grade, Color: rc.Theme.BandColor(pg.Band), Text: rc.Theme.BandText(pg.Band),
+				Length: p.Length, Bolts: p.Bolts, Name: p.Name, Desc: mdtypst.Inline(p.Description),
+			})
+		}
+	}
+	return dr
+}
+
+// pdfLine : un tracé calculé (render.LineView) dans la forme de data.json : segments de Bézier, relais,
+// morceaux et étiquettes des longueurs, nom le long du tracé.
+func pdfLine(lv render.LineView) Line {
+	l := Line{Num: lv.Route.Num, Color: lv.Color, Text: lv.TextColor, Dotted: lv.Dotted,
+		Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: []Relay{},
+		Grade: lv.Grade, GradePos: [2]float64{lv.GradePos.X, lv.GradePos.Y}}
+	l.Start = [2]float64{lv.Segs[0].P0.X, lv.Segs[0].P0.Y}
+	if lv.Leader {
+		l.LeaderFrom = &[2]float64{lv.Foot.X, lv.Foot.Y}
+	}
+	for _, sg := range lv.Segs {
+		l.Segs = append(l.Segs, [6]float64{sg.C1.X, sg.C1.Y, sg.C2.X, sg.C2.Y, sg.P1.X, sg.P1.Y})
+	}
+	for _, r := range lv.Relays {
+		l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
+	}
+	l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
+	for _, pc := range lv.PitchPieces {
+		sg := lv.Segs[pc.Seg0:pc.Seg1]
+		p := Piece{Color: pc.Color, Start: [2]float64{sg[0].P0.X, sg[0].P0.Y}}
+		for _, b := range sg {
+			p.Segs = append(p.Segs, [6]float64{b.C1.X, b.C1.Y, b.C2.X, b.C2.Y, b.P1.X, b.P1.Y})
+		}
+		l.Pieces = append(l.Pieces, p)
+	}
+	for _, pl := range lv.PitchLabels {
+		l.PitchLabels = append(l.PitchLabels, PitchLabel{Text: pl.Text, Grade: pl.Grade, Color: pl.Color, X: pl.Pos.X, Y: pl.Pos.Y})
+	}
+	if lv.NameText != "" && len(lv.NamePath) >= 2 {
+		l.NameText, l.NameFactor = lv.NameText, lv.NameFactor
+		l.NameSize = render.NameFontSize * lv.NameScale / lv.NameFactor
+		for _, q := range lv.NamePath {
+			l.NamePath = append(l.NamePath, [2]float64{q.X, q.Y})
+		}
+	}
+	return l
+}
+
 // anyWarning indique qu'un site, un secteur ou une voie du topo porte un avertissement.
 func anyWarning(t *model.Topo) bool {
 	for _, st := range t.Sites {
@@ -399,8 +444,6 @@ func meta(r *model.Route) string {
 	}
 	return strings.Join(parts, " · ")
 }
-
-func licenseURL(l string) string { return model.LicenseURL(l) }
 
 var monthsFR = []string{"Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"}
 var monthsEN = []string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
@@ -425,20 +468,27 @@ func multiLabels(lang string) map[string]string {
 	return map[string]string{"sites": "Sites", "access": "Access", "position": "Position", "sector_table": "Sectors of the site"}
 }
 
-func labels(lang string) map[string]string {
-	if lang == "fr" {
-		return map[string]string{
-			"unknown": "Inconnu", "openers": "Les voies ont été ouvertes par :", "credits": "Crédits",
-			"published": "Parution", "license": "Document sous licence", "sectors": "Secteurs",
-			"index": "Index des voies", "routes": "voies", "bolts": "dég.", "page": "p.", "topo_of": "Topo de", "photo": "Photo", "preview": "aperçu", "continued": "(suite)", "draft": "En construction", "made_with": "Réalisé avec",
-		}
-	}
-	return map[string]string{
-		"unknown": "Unknown", "openers": "Routes opened by:", "credits": "Credits",
-		"published": "Published", "license": "Licensed under", "sectors": "Sectors",
-		"index": "Route index", "routes": "routes", "bolts": "bolts", "page": "p.", "topo_of": "Topo of", "photo": "Photo", "preview": "preview", "continued": "(continued)", "draft": "Under construction", "made_with": "Made with",
-	}
+// pdfLabels : libellés du PDF (data.json, clé labels ; lus par topo.typ).
+var pdfLabels = map[string]render.Label{
+	"bolts":     {"dég.", "bolts"},
+	"continued": {"(suite)", "(continued)"},
+	"credits":   {"Crédits", "Credits"},
+	"draft":     {"En construction", "Under construction"},
+	"index":     {"Index des voies", "Route index"},
+	"license":   {"Document sous licence", "Licensed under"},
+	"made_with": {"Réalisé avec", "Made with"},
+	"openers":   {"Les voies ont été ouvertes par :", "Routes opened by:"},
+	"page":      {"p.", "p."},
+	"photo":     {"Photo", "Photo"},
+	"preview":   {"aperçu", "preview"},
+	"published": {"Parution", "Published"},
+	"routes":    {"voies", "routes"},
+	"sectors":   {"Secteurs", "Sectors"},
+	"topo_of":   {"Topo de", "Topo of"},
+	"unknown":   {"Inconnu", "Unknown"},
 }
+
+func labels(lang string) map[string]string { return render.Labels(pdfLabels, lang) }
 
 // coverArt choisit les images de la couverture générée : une mosaïque de photos prises
 // dans des secteurs différents (la première photo de chacun, quatre au plus, trois au
