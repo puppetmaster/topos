@@ -72,7 +72,7 @@ const annotC = () => AN || (AN = annotController({
   norm: ev => toNorm(ev),
   ask: annotAsk,
   // aimant : nœuds des voies de la photo (M maintenu : suspendu, comme pour les tracés)
-  snapPts: () => S.hideLines ? [] : S.routes.flatMap(r => (r.line ? r.line.points : [])),
+  snapPts: () => S.hideLines ? [] : S.routes.concat(borders()).flatMap(r => (r.line ? r.line.points : [])),
   noSnap: () => !!S.noMagnet,
   routes: { hidden: () => !!S.hideLines, toggle: () => { toggleHideLines(); annotPanelSync(); } },
 }));
@@ -116,7 +116,20 @@ function loadFrom(d) {
       lines: [r.line, ...(r.lines || [])].filter(Boolean) });
   });
   linkFrom();
+  S.abbr = d.abbr || ''; S.short = d.short || '?'; S.neighbors = d.neighbors || [];
+  S.borders = (d.borders || []).map(mkBorder);
 }
+
+// ----- voies des secteurs voisins (borders) -----
+// Objets voie (mkRoute) gardés à part dans S.borders : les outils de tracé les trouvent par route(id), mais ni la
+// liste, ni la numérotation, ni l'enregistrement des voies ne les voient. ext : { sector, route, sectorName } ; num :
+// le numéro de la pastille, préfixé de l'abréviation du secteur voisin (« M4 »).
+function mkBorder(b) {
+  if (b.grade && b.color) grades.set(b.grade, { band: b.band, color: b.color, text: b.text });
+  return mkRoute({ id: uid++, num: b.num || b.route, name: b.name || '', grade: b.grade || '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [],
+    band: b.band, color: b.color, text: b.text, ext: { sector: b.sector, route: b.route, sectorName: b.sector_name || b.sector }, lines: b.line ? [b.line] : [] });
+}
+const borders = () => S.borders || [];
 
 // départ commun : on retient aussi l'identifiant (interne) de la voie de référence, pour suivre ses changements de numéro
 function linkFrom() {
@@ -161,6 +174,8 @@ const payload = () => (syncFrom(), {
     status: r.status, length: r.length || 0, line: r.lines[0] || null, lines: r.lines.slice(1),
     pitches: (r.pitches || []).map(pi => ({ orig: S.pitchOrig.has(pi.pid) ? S.pitchOrig.get(pi.pid) : -1, grade: pi.grade, length: pi.length || 0, bolts: pi.bolts || 0, name: pi.name || '', description: pi.description || '' })),
   })),
+  abbr: S.abbr || '',
+  borders: borders().map(b => ({ sector: b.ext.sector, route: b.ext.route, line: b.lines[0] || null })),
   photos: S.photos.map(photoPayload),
   photo_order: S.photos.map(p => p.id),
   illustrations: S.illustrations.map(il => ({ orig: S.illOrig.has(il.iid) ? S.illOrig.get(il.iid) : -1, file: il.file, caption: il.caption, credit: il.credit, place: il.place || 'auto', route: il.place === 'auto' ? il.route || '' : '', width: il.width ? clampNum(il.width, ILL_W_MIN, ILL_W_MAX, ILL_W_COL) : 0, side: il.side === 'left' ? 'left' : '' })),
@@ -198,7 +213,10 @@ function snapshot() {
     }
     return out;
   });
-  const body = { ...full, routes };
+  // voie voisine à un seul point : son dernier tracé enregistré (ou rien)
+  const borderList = full.borders.map(b => (b.line && b.line.points.length < 2
+    ? ((sv.borders || []).find(x => x.sector === b.sector && x.route === b.route) || { ...b, line: null }) : b));
+  const body = { ...full, routes, borders: borderList };
   if (!full.name.trim()) { body.name = sv.name; probs.push('le nom du secteur est vide'); }
   if (full.warning.length > WARN_MAX) { body.warning = sv.warning; probs.push('interdiction du secteur trop longue (' + WARN_MAX + ' signes au plus)'); }
   return {
@@ -247,7 +265,7 @@ async function send(snap, o) {
 const unknownBand = () => topo.bands.find(b => b.key === '?') || { color: '#cccccc', text: '#000000' };
 
 
-const route = id => S.routes.find(r => r.id === id) || null;
+const route = id => S.routes.find(r => r.id === id) || borders().find(r => r.id === id) || null;
 
 const selRoute = () => route(S.sel);
 
@@ -255,15 +273,15 @@ const photo = () => S.photos.find(p => p.id === S.photoId) || null;
 
 
 // ----- historique -----
-const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdfLayout: S.pdfLayout, pdfPhotos: S.pdfPhotos, pageBreaks: S.pageBreaks, warning: S.warning, routes: S.routes, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
+const snap = () => JSON.stringify({ name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, pdfLayout: S.pdfLayout, pdfPhotos: S.pdfPhotos, pageBreaks: S.pageBreaks, warning: S.warning, routes: S.routes, borders: borders(), abbr: S.abbr, sel: S.sel, photos: S.photos, illustrations: S.illustrations });
 
 function restore(js) {
   const d = JSON.parse(js);
-  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.pdfLayout = d.pdfLayout || 'auto'; S.pdfPhotos = d.pdfPhotos || 'auto'; S.pageBreaks = d.pageBreaks || ''; S.warning = d.warning || ''; S.routes = d.routes.map(mkRoute); S.illustrations = d.illustrations;
+  S.name = d.name; S.description = d.description; S.approach = d.approach; S.orientation = d.orientation; S.pdfLayout = d.pdfLayout || 'auto'; S.pdfPhotos = d.pdfPhotos || 'auto'; S.pageBreaks = d.pageBreaks || ''; S.warning = d.warning || ''; S.routes = d.routes.map(mkRoute); S.borders = (d.borders || []).map(mkRoute); S.abbr = d.abbr || ''; S.illustrations = d.illustrations;
   // le fichier image d'une photo (remplacement) n'est pas annulable : on garde l'actuel
   S.photos = d.photos.map(rp => { const cur = S.photos.find(q => q.id === rp.id); return cur ? { ...rp, file: cur.file, url: cur.url, w: cur.w, h: cur.h } : rp; });
   S.refKey = null;
-  S.sel = S.routes.some(r => r.id === d.sel) ? d.sel : null;
+  S.sel = route(d.sel) ? d.sel : null;
   if (!S.routes.some(r => (r.pitches || []).some(p => p.pid === S.pitchSel))) S.pitchSel = null;
   S.selPt = null; S.hoverPt = null; S.magnet = null; closeTool(); if (AN) AN.reset();
   if (!photo()) { S.photoId = S.photos[0] ? S.photos[0].id : null; S.refSel = null; S.align = false; S.calib = null; loadPhoto(); } else renderPhotoSel();

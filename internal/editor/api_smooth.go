@@ -19,6 +19,10 @@ type smoothLine struct {
 	Key    string       `json:"key"`
 	Points [][2]float64 `json:"points"`
 	Label  *[2]float64  `json:"label"`
+	// Labels : étiquettes de rappel (fractions du tracé, voir model.Line.Labels).
+	Labels []float64 `json:"labels"`
+	// Border : voie d'un secteur voisin (ni cotation ni relais).
+	Border bool `json:"border"`
 	// LabelHint : position souhaitée de la pastille quand elle n'est pas imposée
 	// (départ commun : à côté de celle de la référence) ; Num : son texte (largeur).
 	LabelHint *[2]float64 `json:"label_hint"`
@@ -110,6 +114,8 @@ type smoothResult struct {
 	BadgePos    [2]float64 `json:"badge_pos"`
 	BadgeFoot   [2]float64 `json:"badge_foot"`
 	BadgeLeader bool       `json:"badge_leader"`
+	// Recalls : centres des étiquettes de rappel (render.LineGeom.Recalls).
+	Recalls [][2]float64 `json:"recalls,omitempty"`
 	// PitchLabels : étiquettes des longueurs (grande voie) ; elles remplacent la cotation.
 	PitchLabels []pitchLabelJSON `json:"pitch_labels,omitempty"`
 	// WarnSide : côté de la pastille où poser le sens interdit (l, r, t, b ; vide : aucun).
@@ -211,7 +217,10 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		in[i] = render.LineInput{Points: pts, Nodes: l.Nodes, Label: clampPair(l.Label), LabelHint: clampPair(l.LabelHint), Num: l.Num, Grade: l.Grade, GradePos: clampPair(l.GradePos),
+		if len(l.Labels) > model.MaxLabels {
+			l.Labels = l.Labels[:model.MaxLabels]
+		}
+		in[i] = render.LineInput{Points: pts, Nodes: l.Nodes, Label: clampPair(l.Label), Labels: l.Labels, Border: l.Border, LabelHint: clampPair(l.LabelHint), Num: l.Num, Grade: l.Grade, GradePos: clampPair(l.GradePos),
 			Belays: l.Belays, Top: l.Top,
 			NameText: strings.TrimSpace(l.Name), NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize,
 			PitchGrades: l.PitchGrades, PitchFirst: l.PitchFirst, PitchPos: clampPitchPos(l.PitchPos), Warn: l.Warn}
@@ -229,6 +238,9 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
 			BadgePos: [2]float64{model.Round6(g.Label.X), model.Round6(g.Label.Y)}, BadgeFoot: [2]float64{model.Round6(g.Foot.X), model.Round6(g.Foot.Y)}, BadgeLeader: g.Leader}
 		res.WarnSide = g.WarnSide
+		for _, c := range g.Recalls {
+			res.Recalls = append(res.Recalls, [2]float64{model.Round6(c.X), model.Round6(c.Y)})
+		}
 		for _, pl := range g.PitchLabels {
 			res.PitchLabels = append(res.PitchLabels, pitchLabelJSON{Pitch: pl.Index + 1, Text: pl.Text, Grade: pl.Grade, X: model.Round6(pl.Pos.X), Y: model.Round6(pl.Pos.Y)})
 		}

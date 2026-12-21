@@ -47,7 +47,8 @@ func TestFormatLibrary(t *testing.T) {
 		"name: B\n":                nil,
 		FormatLine() + "name: B\n": nil,
 		"format: 1\nname: B\n":     nil,
-		"format: 3\nname: B\n":     ErrNewerFormat,
+		"format: 3\nname: B\n":     nil,
+		"format: 4\nname: B\n":     ErrNewerFormat,
 	} {
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, LibraryFile), []byte(data), 0o644); err != nil {

@@ -88,7 +88,8 @@ function renderSvg() {
   const out = [], tags = [], top = [], leaders = [];
   const selSet = new Set(S.selPts), tool = S.tool && S.tool.preview ? S.tool : null;
   const selR = selRoute(), others = selR && selR.line && selR.line.photo === S.photoId ? otherPoints(selR.id) : null; // nœuds des autres voies (partage)
-  const routes = S.routes.filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
+  // voies des secteurs voisins (S.borders) : dessinées comme les autres, en tirets, sans cotation ni relais
+  const routes = S.routes.concat(borders()).filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
   routes.sort((a, b) => Number(a.id === sel) - Number(b.id === sel));
   const badgeAt = badgePlaces(routes);
   // tailles du PDF (draw-photo de topo.typ), en pixels d'image : u = pixels par point
@@ -107,7 +108,7 @@ function renderSvg() {
     // grande voie : morceaux colorés par cotation + halo continu (comme le PDF et la page web) ;
     // pg sert aussi aux étiquettes et au surlignage d'une longueur de la voie choisie
     const pgAll = S.pitchPieces ? pitchGeom(r) : null, pg = isSel ? pgAll : null;
-    const dashed = r.status === 'project' ? `0 ${lw * 2.4}` : null; // en projet : pointillé de points ronds, comme le PDF
+    const dashed = r.status === 'project' ? `0 ${lw * 2.4}` : r.ext ? `${lw * 2.6} ${lw * 1.8}` : null; // en projet : pointillé de points ronds, comme le PDF ; voie voisine : tirets
     const pieces = pgAll ? pgAll.filter(x => x && !x.common) : [];
     if (l.points.length >= 2 && pieces.length && S.pitchHalo) {
       const hh = S.pitchHalo;
@@ -144,7 +145,7 @@ function renderSvg() {
     // relais : symbole du type (mêmes dessins que la page web et le PDF), dernier point compris ;
     // taille proportionnelle à celle des pastilles. Le relais final prend line.top, à défaut le
     // type d'un relais écrit sur ce point, à défaut le type par défaut du thème.
-    const rel = relayTypes(l);
+    const rel = r.ext ? new Map() : relayTypes(l);
     const bsz = 4.4 * MM * pk * bsc * u;
     for (const [i, t] of rel) {
       const p = l.points[i]; if (!p) continue;
@@ -163,7 +164,18 @@ function renderSvg() {
     g.append(sv('g', { class: 'badge', 'data-badge': r.id },
       br ? sv('linearGradient', { id: gid, x1: 0, y1: 1, x2: 0, y2: 0 }, sv('stop', { offset: 0, 'stop-color': br.easy }), sv('stop', { offset: 1, 'stop-color': br.hard })) : null,
       sv('rect', { x: bx - bwx / 2, y: by - bw / 2, width: bwx, height: bw, rx: 1.2 * MM * pk * bsc * u, fill: '#fff', stroke: br ? `url(#${gid})` : col, 'stroke-width': 1.2 * u }),
-      sv('text', { x: bx, y: by + nm.cap / 2, fill: '#000', 'font-size': nfs }, String(r.num))));
+      sv('text', { x: bx, y: by + nm.cap / 2, fill: r.ext ? col : '#000', 'font-size': nfs }, String(r.num))));
+    // étiquettes de rappel (line.labels) : même pastille, posée sur le tracé à la fraction donnée ; position prise sur
+    // le trait dessiné (suit le glisser sans attendre le serveur), à défaut celle du serveur
+    const lp = g.querySelector('path[data-line]');
+    (l.labels || []).forEach((f, i) => {
+      let c = lay && lay.recalls && lay.recalls[i] ? [lay.recalls[i][0] * S.W, lay.recalls[i][1] * S.H] : null;
+      try { const L = lp && lp.getTotalLength(); if (L > 0) { const q = lp.getPointAtLength(L * f); c = [q.x, q.y]; } } catch (e) { /* position du serveur */ }
+      if (!c) return;
+      g.append(sv('g', { class: 'badge recall', 'data-badge': r.id, 'data-recall': i },
+        sv('rect', { x: c[0] - bwx / 2, y: c[1] - bw / 2, width: bwx, height: bw, rx: 1.2 * MM * pk * bsc * u, fill: '#fff', stroke: br ? `url(#${gid})` : col, 'stroke-width': 1.2 * u }),
+        sv('text', { x: c[0], y: c[1] + nm.cap / 2, fill: '#000', 'font-size': nfs }, String(r.num))));
+    });
     // voie concernée par une interdiction : petit sens interdit accolé à la pastille (à droite, ou à gauche près du bord)
     if (warned(r)) {
       const wd = bw * 0.84, gap = 0.5 * MM * pk * u, wr = wd / 2;
@@ -177,7 +189,7 @@ function renderSvg() {
     }
     // cotation écrite sur le tracé : police des titres en gras, couleur de la voie, halo (comme le PDF) ;
     // centrée sur sa hauteur de capitale, comme le gabarit (top-edge: cap-height)
-    const gp = plabels.length ? null : gradePosOf(r), gs = Math.max(8, Math.min(13 * pk * P.rel, 13)) * u * effScale(photo(), 'grade');
+    const gp = plabels.length || r.ext ? null : gradePosOf(r), gs = Math.max(8, Math.min(13 * pk * P.rel, 13)) * u * effScale(photo(), 'grade');
     if (gp) {
       const fs = gs, gt = effGrade(r) || '?';
       tags.push(sv('g', { class: 'gtag', 'data-gtag': r.id, opacity: dim ? 0.4 : 1 },

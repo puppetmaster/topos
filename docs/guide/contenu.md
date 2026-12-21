@@ -149,8 +149,28 @@ longueurs en échelle, sommet en haut.
 
 ### Départ commun
 
-Une voie qui reprend le début d'une autre part d'un de ses relais : la partie commune n'est dessinée qu'une fois.
-Dans l'éditeur : « Départ commun » dans la section Grande voie.
+Une voie qui reprend le début d'une autre (une variante, une voie qui part d'un relais) part d'un de ses relais ou
+d'un point de son tracé : la partie commune n'est dessinée qu'une fois. Valable pour toute voie, simple ou grande voie.
+Dans l'éditeur : carte « Départ » de la fiche, « Part d'une autre voie ». Pour une voie déjà tracée, croquis propose
+l'endroit où son tracé quitte l'autre voie et retire la partie tracée en double ; elle devient ainsi une variante.
+
+### Plusieurs étiquettes sur une voie
+
+Là où une voie croise ou longe d'autres voies, son numéro au pied ne suffit pas toujours. « + Étiquette sur le
+tracé » (dans la fiche, « Sur la photo ») pose un **rappel** : la même pastille, sur le trait. On la fait glisser sur
+la photo, elle reste sur le tracé ; × la retire. Les rappels figurent dans le PDF et sur la page web.
+
+### Voies des secteurs voisins
+
+Une voie à la frontière de deux secteurs est décrite dans l'un, pleine et entière ; l'autre peut la montrer à titre
+indicatif. Dans l'éditeur, sous la liste des voies, « **+ Voie d'un secteur voisin…** » : choisir le secteur puis la
+voie, « Ajouter et tracer ». Elle est tracée en tirets, sans cotation ni relais, et sa pastille porte son numéro précédé
+de l'abréviation de son secteur (« M4 » : voie 4 du Mur d'échauffement). Son nom et sa cotation restent ceux de son
+secteur ; sa fiche ne garde que son tracé, un lien vers son secteur et « Retirer de ce secteur ». La légende de la
+photo dans le PDF et la page web la nomment (« Voies voisines : M4 La fissure, 5c — Mur d'échauffement »), avec un lien
+sur la page web.
+
+L'abréviation d'un secteur se règle dans l'onglet Infos (4 caractères au plus) ; sans elle, c'est l'initiale de son nom.
 
 ### Le nom le long du tracé
 

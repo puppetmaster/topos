@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/imgproc"
@@ -193,6 +194,15 @@ func (t *Topo) checkTopoMeta(c *checker) {
 	if usesCover && max(t.Format, 1) < FormatCoverDesign {
 		warnf("topo.yaml", "cover_design demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatCoverDesign)
 	}
+	// étiquettes de rappel, voies voisines, abréviation (format 3) : même raison
+	if !t.InLibrary() && max(t.Format, 1) < FormatBorders {
+		for _, st := range t.Sites {
+			if slices.ContainsFunc(st.Sectors, func(s *Sector) bool { return s.FormatNeeded() >= FormatBorders }) {
+				warnf("topo.yaml", "labels, borders et abbr demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatBorders)
+				break
+			}
+		}
+	}
 	if t.Banner != "" {
 		checkImage("topo.yaml", t.BannerAbs)
 	}
@@ -271,6 +281,60 @@ func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]str
 			errf(rw, "status %q inconnu (project|closed)", r.Status)
 		}
 		checkRouteLines(c, rw, s, r, ids, aspects)
+	}
+	checkBorders(c, where, st, s, ids)
+}
+
+// checkBorders : abréviation du secteur et voies voisines tracées ici (secteur et voie connus dans le même
+// site, photo du secteur, au moins 2 points dans la photo, étiquettes de rappel).
+func checkBorders(c *checker, where string, st *Site, s *Sector, ids map[string]bool) {
+	if n := utf8.RuneCountInString(strings.TrimSpace(s.Abbr)); n > MaxAbbr {
+		c.errf(where, "abbr %q trop longue (%d caractères au plus)", s.Abbr, MaxAbbr)
+	}
+	seen := map[string]bool{}
+	for _, b := range s.Borders {
+		bw := fmt.Sprintf("%s voie voisine %s/%s", where, b.Sector, b.Route)
+		if b.Sector == s.Slug {
+			c.errf(bw, "sector : c'est ce secteur-ci (une voie voisine vient d'un autre secteur)")
+			continue
+		}
+		if ns, r := st.BorderRoute(b); ns == nil {
+			c.errf(bw, "sector %q inconnu dans le site", b.Sector)
+		} else if r == nil {
+			c.errf(bw, "le secteur %q n'a pas de voie %q", ns.Name, b.Route)
+		}
+		if b.Line == nil {
+			c.warnf(bw, "pas de tracé : rien n'est dessiné")
+			continue
+		}
+		l := b.Line
+		if key := b.Sector + "/" + b.Route + "@" + l.Photo; seen[key] {
+			c.errf(bw, "tracée deux fois sur la même photo")
+		} else {
+			seen[key] = true
+		}
+		if l.Photo == "" || !ids[l.Photo] {
+			c.errf(bw, "line.photo %q inconnue", l.Photo)
+		}
+		if len(l.Points) < 2 {
+			c.errf(bw, "line.points doit contenir au moins 2 points")
+		}
+		for i, p := range l.Points {
+			if p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
+				c.errf(bw, "point %d hors [0,1] : %v", i, p)
+			}
+		}
+		if l.From != nil || len(l.Belays) > 0 || len(l.PitchPos) > 0 || l.NameOnLine {
+			c.warnf(bw, "line : from, belays, pitch_pos et name sont ignorés pour une voie voisine")
+		}
+		if len(l.Labels) > MaxLabels {
+			c.errf(bw, "line.labels : %d étiquettes de rappel, %d au plus", len(l.Labels), MaxLabels)
+		}
+		for _, f := range l.Labels {
+			if !(f > 0 && f < 1) {
+				c.errf(bw, "line.labels : %v hors de ]0,1[", f)
+			}
+		}
 	}
 }
 
@@ -356,6 +420,14 @@ func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, id
 	}
 	if l.Label != nil && (l.Label[0] < 0 || l.Label[0] > 1 || l.Label[1] < 0 || l.Label[1] > 1) {
 		errf(rw, "%s.label hors [0,1]", key)
+	}
+	if len(l.Labels) > MaxLabels {
+		errf(rw, "%s.labels : %d étiquettes de rappel, %d au plus", key, len(l.Labels), MaxLabels)
+	}
+	for _, f := range l.Labels {
+		if !(f > 0 && f < 1) {
+			errf(rw, "%s.labels : %v hors de ]0,1[ (fraction de la longueur du tracé)", key, f)
+		}
 	}
 	if l.NameAt != nil && !(*l.NameAt > 0 && *l.NameAt < 1) {
 		errf(rw, "%s.name_at %v hors de ]0,1[", key, *l.NameAt)

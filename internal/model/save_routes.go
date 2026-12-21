@@ -195,6 +195,7 @@ func applyLine(ln *yaml.Node, l *Line, implicitPhoto bool) error {
 	} else {
 		setPair(ln, "label", *l.Label)
 	}
+	setLabels(ln, l.Labels)
 	if l.GradePos == nil {
 		mapDel(ln, "grade_pos")
 	} else {

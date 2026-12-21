@@ -247,6 +247,29 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		rj.Lines = &lines
 		v.Routes = append(v.Routes, rj)
 	}
+	v.Abbr, v.Short, v.Borders, v.Neighbors = sec.Abbr, sec.Short(), []borderJSON{}, []neighborJSON{}
+	for _, b := range sec.Borders {
+		bj := borderJSON{Sector: b.Sector, Route: b.Route}
+		if b.Line != nil {
+			bj.Line = lineToJSON(b.Line)
+		}
+		if ns, r := site.BorderRoute(b); r != nil {
+			g := gradeInfo(t, th, r.EffGrade())
+			bj.Num, bj.Name, bj.Grade, bj.Band, bj.Color, bj.Text, bj.SectorName = ns.Short()+r.Num, r.Name, r.EffGrade(), g.Band, g.Color, g.Text, ns.Name
+		}
+		v.Borders = append(v.Borders, bj)
+	}
+	for _, ns := range site.Sectors {
+		if ns == sec {
+			continue
+		}
+		nj := neighborJSON{Slug: ns.Slug, Name: ns.Name, Short: ns.Short(), Routes: []neighborRouteJSON{}}
+		for _, r := range ns.Routes {
+			g := gradeInfo(t, th, r.EffGrade())
+			nj.Routes = append(nj.Routes, neighborRouteJSON{Num: r.Num, Name: r.Name, Grade: r.EffGrade(), Color: g.Color, Text: g.Text})
+		}
+		v.Neighbors = append(v.Neighbors, nj)
+	}
 	base := t.SiteWhere(site, filepath.Base(sec.Path))
 	for _, is := range s.v.check(t) {
 		if !is.Warning && strings.HasPrefix(is.Where, base) {

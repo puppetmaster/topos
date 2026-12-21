@@ -156,11 +156,14 @@ try {
 
   // voie 6 : départ commun avec le relais de la voie 5
   await pick(6);
-  const hasFrom = await P.ev(`!!document.querySelector('#f-from') && document.querySelector('#f-from').options.length>1`);
+  ok('carte Départ hors de « Grande voie »', await P.ev(`!!document.querySelector('#f-startcard') && !document.querySelector('#f-bigwall #f-startcard')`));
+  await P.ev(`document.querySelector('#f-startcard').open = true`); await sleep(100);
+  await P.click('#f-start-other'); await P.settle();
+  const hasFrom = await P.ev(`(()=>{const s=document.querySelector('#f-from-route'); if(!s) return !!document.querySelector('#f-from'); const o=[...s.options].find(o=>/^5 ·/.test(o.textContent)); if(!o) return false; s.value=o.value; s.dispatchEvent(new Event('change',{bubbles:true})); return true;})()`); await P.settle();
   ok('départ commun proposé', hasFrom);
   if (hasFrom) {
-    await P.ev(`(()=>{const s=document.querySelector('#f-from'); s.value=s.options[1].value; s.dispatchEvent(new Event('change',{bubbles:true}));})()`); await P.settle();
-    ok('départ commun choisi', await P.ev(`!!document.querySelector('#f-from-note')`));
+    await P.ev(`(()=>{const s=document.querySelector('#f-from'); const o=[...s.options].find(o=>/^relais/.test(o.textContent)); if(o){s.value=o.value; s.dispatchEvent(new Event('change',{bubbles:true}));}})()`); await P.settle();
+    ok('départ commun choisi', await P.ev(`!!document.querySelector('#f-from-note') && /voie 5 · relais 1/.test(document.querySelector('#f-start-sum').textContent)`));
   }
 
   // ajouter une longueur à la voie 6
@@ -305,7 +308,7 @@ try {
   // le message peut arriver après les 400 ms (CI lente, -race) : on l'attend, sans en faire un échec
   try { await P.waitFor(`[...document.querySelectorAll('.toast')].some(t=>/départ commun/.test(t.textContent))`, 5000); } catch (e) { /* vérifié ci-dessous */ }
   const tt = await toastTxt();
-  ok('voie 6 : message clair (départ commun, « Aucun »)', /départ commun/.test(tt) && /Aucun/.test(tt), tt);
+  ok('voie 6 : message clair (départ commun, « Au pied »)', /départ commun/.test(tt) && /Au pied/.test(tt), tt);
   const t6 = await ptPos(n6 - 1);
   await P.clickAt(t6[0], t6[1] - 24); await sleep(400);
   ok('voie 6 : le sommet se prolonge', await nPts('6') === n6 + 1, String(await nPts('6')));
@@ -425,6 +428,19 @@ try {
   await P.click('#f-nameside [data-side="right"]'); await P.settle();
   ok('« Sur la photo » : côté choisi par bouton, résumé à jour', await P.ev(`(() => { const l = S.routes.find(x => x.id === S.sel).line; return l.name_side === 'right' && document.querySelector('#f-nameside [data-side="right"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#f-onphoto-sum').textContent === 'nom à droite'; })()`));
   ok('« Sur la photo » : état mémorisé', await P.ev(`localStorage.getItem('topo.edit.onphoto')==='1'`));
+  await P.click('#f-recall-add'); await P.settle();
+  ok('rappel : « + Étiquette sur le tracé » pose une pastille au milieu du tracé', await P.ev(`(() => { const r = S.routes.find(x => x.id === S.sel); return JSON.stringify(r.line.labels) === '[0.5]' && !!document.querySelector('#ov [data-recall="0"][data-badge="' + r.id + '"]') && /2 étiquettes/.test(document.querySelector('#f-onphoto-sum').textContent); })()`));
+  await P.click('[data-recall-row="0"] .btn'); await P.settle();
+  ok('rappel : × le retire', await P.ev(`(() => { const r = S.routes.find(x => x.id === S.sel); return !r.line.labels && !document.querySelector('#ov [data-recall]'); })()`));
+  // voies voisines : « + Voie d'un secteur voisin… », secteur et voie, « Ajouter et tracer » ; fiche à part, retrait
+  await P.ev(`deselect()`); await P.settle();
+  ok('voisines : section sous la liste, avec son bouton', await P.ev(`!document.querySelector('#f-borders').hidden && !!document.querySelector('#f-border-new')`));
+  await P.click('#f-border-new'); await sleep(100);
+  await P.ev(`(() => { const s = document.querySelector('#f-border-route'); s.value = s.options[1].value; s.dispatchEvent(new Event('change')); })()`);
+  await P.click('#f-border-add'); await P.settle();
+  ok('voisines : ajoutée, choisie, outil Tracer, hors de la liste des voies', await P.ev(`(() => { const r = selRoute(); return !!r && !!r.ext && S.mode === 'draw' && !S.routes.includes(r) && /^P/.test(r.num) && !!document.querySelector('#f-border-open') && !document.querySelector('#f-num'); })()`));
+  await P.click('#f-border-del'); await P.settle();
+  ok('voisines : « Retirer de ce secteur »', await P.ev(`!borders().length && !selRoute()`));
   await loadSector('#voie-2');
   ok('« Sur la photo » : rouvert au rechargement', await P.ev(`document.querySelector('#f-onphoto').open && !!document.querySelector('#f-nameon')`));
   await P.click('#f-onphoto > summary'); await sleep(200);

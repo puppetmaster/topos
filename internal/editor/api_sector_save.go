@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/puppetmaster/topos/internal/geom"
 	"github.com/puppetmaster/topos/internal/model"
@@ -72,6 +73,10 @@ type saveRequest struct {
 	PhotoOrder []string `json:"photo_order"`
 	// Illustrations : liste complète ; absent = inchangé, [] = toutes retirées.
 	Illustrations *[]illSaveJSON `json:"illustrations"`
+	// Abbr : abréviation du secteur (absent = inchangée) ; Borders : voies voisines,
+	// liste complète (absent = inchangées, [] = toutes retirées).
+	Abbr    *string       `json:"abbr"`
+	Borders *[]borderJSON `json:"borders"`
 }
 
 // Plafonds des champs texte d'un secteur.
@@ -255,6 +260,30 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 			return edit, err
 		}
 		edit.Routes = append(edit.Routes, re)
+	}
+	if req.Abbr != nil {
+		a := strings.TrimSpace(*req.Abbr)
+		if utf8.RuneCountInString(a) > model.MaxAbbr {
+			return edit, badReqf("abréviation du secteur : %d caractères au plus", model.MaxAbbr)
+		}
+		edit.Abbr = &a
+	}
+	if req.Borders != nil {
+		bs := []model.Border{}
+		for _, bj := range *req.Borders {
+			if bj.Line == nil {
+				continue // voie voisine choisie mais pas encore tracée : rien à écrire
+			}
+			l, err := lineFromJSON(bj.Sector+"/"+bj.Route, bj.Line, photoIDs)
+			if err != nil {
+				return edit, err
+			}
+			if !model.ValidSlug(bj.Sector) || strings.TrimSpace(bj.Route) == "" {
+				return edit, badReqf("voie voisine : secteur %q ou numéro %q invalide", bj.Sector, bj.Route)
+			}
+			bs = append(bs, model.Border{Sector: bj.Sector, Route: strings.TrimSpace(bj.Route), Line: l})
+		}
+		edit.Borders = &bs
 	}
 	var err error
 	if edit.Photos, err = s.referenceEdits(sec, req.Photos); err != nil {
@@ -485,11 +514,36 @@ func (s *scope) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 	mt, err := model.SaveSector(sec.Path, edit, req.MTime)
 	unlock()
 	s.invalidateLoad()
+	if err == nil {
+		err = s.raiseSectorFormat(st.Slug, sec.Slug)
+	}
 	if err != nil {
 		apiWriteError(w, err, "rechargez le secteur pour récupérer ses modifications (vos changements non enregistrés seraient perdus)")
 		return
 	}
 	s.respondSector(w, st.Slug, sec.Slug, mt)
+}
+
+// raiseSectorFormat : un secteur qui vient d'utiliser une nouveauté du format 3 (étiquettes de rappel, voies
+// voisines, abréviation) fait passer le fichier racine dont il dépend à ce format (jamais d'abaissement).
+func (s *scope) raiseSectorFormat(site, slug string) error {
+	t, _, err := s.loadTopo()
+	if err != nil {
+		return err
+	}
+	_, sec, err := s.sectorPath(t, site, slug)
+	if err != nil || sec.FormatNeeded() < model.FormatBorders {
+		return nil //nolint:nilerr // secteur introuvable : respondSector le dira
+	}
+	root := filepath.Join(s.dir, "topo.yaml")
+	if s.lib {
+		root = filepath.Join(s.root, model.LibraryFile)
+	}
+	if _, err := model.RaiseFormatFile(root, model.FormatBorders); err != nil {
+		return err
+	}
+	s.invalidateLoad()
+	return nil
 }
 
 // respondSector recharge le secteur et le renvoie. mt est la date de l'écriture

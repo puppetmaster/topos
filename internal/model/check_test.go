@@ -144,6 +144,42 @@ routes:
 	}
 }
 
+func TestCheckRecallLabels(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "sectors"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(rel, s string) {
+		if err := os.WriteFile(filepath.Join(dir, rel), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("topo.yaml", "title: T\ncover: a.jpg\n")
+	write("a.jpg", string(testimg.BombPNG(1, 1)))
+	write("sectors/01-a.yaml", `name: A
+photos:
+  - id: p
+    file: ../a.jpg
+routes:
+  - {num: "1", name: ok, grade: 5a, line: {photo: p, points: [[0.1, 0.9], [0.2, 0.2]], labels: [0.3, 0.7]}}
+  - {num: "2", name: out, grade: 5a, line: {photo: p, points: [[0.1, 0.9], [0.2, 0.2]], labels: [1.2]}}
+  - {num: "3", name: many, grade: 5a, line: {photo: p, points: [[0.1, 0.9], [0.2, 0.2]], labels: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]}}
+`)
+	topo, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var msgs []string
+	for _, is := range topo.Check() {
+		if !is.Warning && strings.Contains(is.Msg, "labels") {
+			msgs = append(msgs, is.Where+" | "+is.Msg)
+		}
+	}
+	if len(msgs) != 2 || !strings.Contains(msgs[0], "hors de ]0,1[") || !strings.Contains(msgs[1], "6 au plus") {
+		t.Fatalf("erreurs : %q", msgs)
+	}
+}
+
 func TestCheckRejectsBadImageFormat(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "sectors"), 0o755); err != nil {

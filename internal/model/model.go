@@ -304,6 +304,11 @@ type Sector struct {
 	Photos        []Photo        `yaml:"photos,omitempty"`
 	Illustrations []Illustration `yaml:"illustrations,omitempty"`
 	Routes        []*Route       `yaml:"routes"`
+	// Borders : voies de secteurs voisins tracées ici à titre indicatif (voir Border).
+	Borders []*Border `yaml:"borders,omitempty"`
+	// Abbr : abréviation du secteur (« A », « Pil »), écrite devant le numéro de ses voies
+	// tracées dans un secteur voisin ; vide : initiale de son nom (voir Short).
+	Abbr string `yaml:"abbr,omitempty"`
 
 	// Champs résolus.
 	Slug string `yaml:"-"`
@@ -543,6 +548,10 @@ type Line struct {
 	Nodes []Node      `yaml:"nodes,omitempty"`
 	Top   string      `yaml:"top,omitempty"`
 	Label *[2]float64 `yaml:"label,omitempty"`
+	// Labels : étiquettes de rappel, des pastilles de plus posées sur le tracé (propre) de
+	// la voie, chacune en fraction de sa longueur dans ]0,1[ : là où la voie croise ou longe
+	// d'autres voies. Au plus MaxLabels.
+	Labels []float64 `yaml:"labels,omitempty"`
 	// GradePos place la cotation écrite sur le tracé ; par défaut au milieu du tracé.
 	GradePos *[2]float64 `yaml:"grade_pos,omitempty"`
 	// PitchPos place à la main les étiquettes des longueurs d'une grande voie (clé :
@@ -696,7 +705,9 @@ func (l *Line) EffNameSize() float64 {
 
 // Valeurs par défaut de l'écriture du nom le long du tracé.
 const (
-	DefaultNameAt   = 0.62
+	DefaultNameAt = 0.62
+	// MaxLabels : nombre maximal d'étiquettes de rappel d'un tracé (Line.Labels).
+	MaxLabels       = 6
 	DefaultNameSide = "left"
 )
 

@@ -29,6 +29,8 @@ type lineJSON struct {
 	Nodes []model.Node `json:"nodes"`
 	Top   string       `json:"top"`
 	Label *[2]float64  `json:"label"`
+	// Labels : étiquettes de rappel, fractions de la longueur du tracé (voir model.Line).
+	Labels []float64 `json:"labels,omitempty"`
 	// GradePos : position imposée de la cotation (nil : placement automatique).
 	GradePos *[2]float64 `json:"grade_pos"`
 	// PitchPos : positions imposées des étiquettes des longueurs (clé : numéro, 1 = L1).
@@ -156,7 +158,13 @@ type sectorJSON struct {
 	Photos        []photoJSON `json:"photos"`
 	Illustrations []illJSON   `json:"illustrations"`
 	Routes        []routeJSON `json:"routes"`
-	Issues        []string    `json:"issues"`
+	// Abbr : abréviation du secteur (vide : initiale de son nom, Short) ; Borders : voies de
+	// secteurs voisins tracées ici ; Neighbors : les autres secteurs du site et leurs voies.
+	Abbr      string         `json:"abbr"`
+	Short     string         `json:"short"`
+	Borders   []borderJSON   `json:"borders"`
+	Neighbors []neighborJSON `json:"neighbors"`
+	Issues    []string       `json:"issues"`
 	// BelayDefault : type des relais sans type propre (belay.default du thème).
 	BelayDefault string `json:"belay_default"`
 	// PitchPieces : une grande voie se dessine en morceaux colorés par cotation
@@ -171,6 +179,38 @@ type sectorJSON struct {
 	PDFPage pdfPageJSON `json:"pdf_page"`
 	// TitleFont : police des titres du thème (cotations, noms, numéros sur la photo).
 	TitleFont *fontFamilyJSON `json:"title_font,omitempty"`
+}
+
+// borderJSON : voie d'un secteur voisin tracée dans ce secteur (model.Border). En lecture, Num (numéro
+// préfixé, écrit dans la pastille), Name, Grade, Band, Color, Text et SectorName décrivent la voie d'origine
+// (vides si elle n'existe plus). À l'enregistrement, seuls Sector, Route et Line comptent.
+type borderJSON struct {
+	Sector     string    `json:"sector"`
+	Route      string    `json:"route"`
+	Line       *lineJSON `json:"line"`
+	Num        string    `json:"num,omitempty"`
+	Name       string    `json:"name,omitempty"`
+	Grade      string    `json:"grade,omitempty"`
+	Band       string    `json:"band,omitempty"`
+	Color      string    `json:"color,omitempty"`
+	Text       string    `json:"text,omitempty"`
+	SectorName string    `json:"sector_name,omitempty"`
+}
+
+// neighborJSON : un autre secteur du site et ses voies, pour choisir une voie voisine.
+type neighborJSON struct {
+	Slug   string              `json:"slug"`
+	Name   string              `json:"name"`
+	Short  string              `json:"short"`
+	Routes []neighborRouteJSON `json:"routes"`
+}
+
+type neighborRouteJSON struct {
+	Num   string `json:"num"`
+	Name  string `json:"name"`
+	Grade string `json:"grade"`
+	Color string `json:"color"`
+	Text  string `json:"text"`
 }
 
 type pdfPageJSON struct {
@@ -224,7 +264,7 @@ const maxExtraLines = 32
 
 // lineToJSON : un tracé pour la réponse JSON.
 func lineToJSON(l *model.Line) *lineJSON {
-	return &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, GradePos: l.GradePos, PitchPos: l.PitchPos,
+	return &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, Labels: append([]float64(nil), l.Labels...), GradePos: l.GradePos, PitchPos: l.PitchPos,
 		Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
 }
 
@@ -279,6 +319,15 @@ func lineFromJSON(num string, lj *lineJSON, photoIDs map[string]bool) (*model.Li
 	}
 	if lj.GradePos != nil {
 		l.GradePos = &[2]float64{clamp(lj.GradePos[0]), clamp(lj.GradePos[1])}
+	}
+	if len(lj.Labels) > model.MaxLabels {
+		return nil, badReqf("voie %q : %d étiquettes de rappel au plus", num, model.MaxLabels)
+	}
+	for _, f := range lj.Labels {
+		if !(f > 0 && f < 1) {
+			return nil, badReqf("voie %q : étiquette de rappel hors du tracé (%v)", num, f)
+		}
+		l.Labels = append(l.Labels, model.Round2(f))
 	}
 	if len(lj.PitchPos) > model.MaxPitches {
 		return nil, badReqf("voie %q : trop de positions d'étiquettes de longueurs", num)

@@ -74,6 +74,9 @@ type LineView struct {
 	Segs      []geom.Bezier
 	Relays    []Relay    // relais intermédiaires puis relais final, du pied au sommet
 	Label     geom.Point // centre de la pastille numérotée (après placement : voir placeBadges)
+	// Recalls : centres des étiquettes de rappel (model.Line.Labels), sur le tracé ; même
+	// pastille que Label, sans trait de rappel ni sens interdit.
+	Recalls []geom.Point
 	// Leader : la pastille a été écartée de son emplacement d'origine (Foot : pied du
 	// tracé, ou position souhaitée) : un trait de rappel les relie.
 	Leader   bool
@@ -115,6 +118,9 @@ type LineView struct {
 	// de couleur différentes : couleurs de la plus facile et de la plus dure ; le
 	// liseré de la pastille passe de l'une (en bas) à l'autre (en haut). Vides sinon.
 	BadgeEasy, BadgeHard string
+	// Border : voie d'un secteur voisin tracée ici à titre indicatif (nil sinon) ; Route
+	// est alors une copie de sa voie dont Num porte l'abréviation du secteur (« P12 »).
+	Border *BorderRef
 	// Ref : voie de référence d'un départ commun (nil sinon) et FromIdx : indice
 	// de l'endroit de départ dans le tracé effectif de la référence.
 	Ref     *model.Route
@@ -160,6 +166,10 @@ type LineInput struct {
 	// Nodes : poignées imposées de certains points (nil : tous auto).
 	Nodes []model.Node
 	Label *[2]float64 // position imposée de la pastille, ou nil
+	// Labels : étiquettes de rappel, en fraction de la longueur du tracé (voir model.Line.Labels).
+	Labels []float64
+	// Border : voie d'un secteur voisin (model.Border) : ni cotation ni relais sur la photo.
+	Border bool
 	// LabelHint : position souhaitée de la pastille (au lieu du pied) quand elle n'est
 	// pas imposée ; elle peut encore s'écarter pour éviter les autres pastilles.
 	LabelHint *[2]float64
@@ -272,6 +282,8 @@ func LegendTypes(lines []LineView) []string {
 type LineGeom struct {
 	Segs  []geom.Bezier
 	Label geom.Point
+	// Recalls : voir LineView.
+	Recalls []geom.Point
 	// Leader, Foot : voir LineView.
 	Leader   bool
 	Foot     geom.Point
@@ -357,6 +369,9 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		if lv.Grade == "" {
 			lv.Grade = "?"
 		}
+		if l.Border {
+			lv.Grade = ""
+		}
 		// cotation au milieu visuel du tracé, sauf position imposée
 		lv.GradePos = geom.PointAlong(lv.Segs, 0.5, aspect)
 		if l.GradePos != nil {
@@ -368,7 +383,14 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		if l.Label != nil {
 			lv.Label = geom.Point{X: l.Label[0], Y: l.Label[1]}
 		}
-		lv.Relays = ResolveRelays(l.Points, l.Belays, l.Top, l.DefaultBelay)
+		for _, f := range l.Labels {
+			if f > 0 && f < 1 {
+				lv.Recalls = append(lv.Recalls, geom.PointAlong(lv.Segs, f, aspect))
+			}
+		}
+		if !l.Border {
+			lv.Relays = ResolveRelays(l.Points, l.Belays, l.Top, l.DefaultBelay)
+		}
 		for _, r := range lv.Relays {
 			obs = append(obs, relayBox(r.Pos, aspect, sc.Badge))
 		}
@@ -409,6 +431,12 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 			gradeFixed = append(gradeFixed, gradeBox(lv.Grade, lv.GradePos, aspect, sc.Grade))
 		}
 	}
+	// étiquettes de rappel : fixes, les pastilles automatiques s'en écartent aussi
+	for i, lv := range views {
+		for _, c := range lv.Recalls {
+			gradeFixed = append(gradeFixed, badgeBoxNum(c, nums[i], aspect, sc.Badge))
+		}
+	}
 	leaders := placeBadges(views, nums, lfixed, aspect, sc.Badge, gradeFixed...)
 	// Priorités : positions imposées (label, grade_pos) et pastilles d'abord,
 	// puis le nom le long du tracé, qui s'écarte d'elles, puis les cotations
@@ -416,6 +444,11 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	var fixedBoxes []box
 	for i, lv := range views {
 		fixedBoxes = append(fixedBoxes, badgeBoxNum(lv.Label, nums[i], aspect, sc.Badge))
+		// étiquettes de rappel : posées sur le tracé, les noms, cotations et étiquettes s'en écartent
+		for _, c := range lv.Recalls {
+			b := badgeBoxNum(c, nums[i], aspect, sc.Badge)
+			fixedBoxes, obs = append(fixedBoxes, b), append(obs, b)
+		}
 		if fixed[i] && lv.Grade != "" {
 			fixedBoxes = append(fixedBoxes, gradeBox(lv.Grade, lv.GradePos, aspect, sc.Grade))
 		}
@@ -431,7 +464,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	}
 	labels := placePitchLabels(views, pgrades, pfirst, pranges, ppos, aspect, append(obs, marks...), sc)
 	for k, lv := range views {
-		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Leader: leaders[k], Foot: lv.Foot, Grade: lv.Grade, GradePos: lv.GradePos,
+		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Recalls: lv.Recalls, Leader: leaders[k], Foot: lv.Foot, Grade: lv.Grade, GradePos: lv.GradePos,
 			NameText: lv.NameText, NamePath: lv.NamePath, NameScale: lv.NameScale, NameFactor: lv.NameFactor,
 			GradeScale: sc.Grade, BadgeScale: sc.Badge, Relays: lv.Relays, WarnSide: sides[k], PitchLabels: labels[k], PitchPieces: ppieces[k], PointSegs: psegs[k]}
 	}
@@ -552,6 +585,22 @@ func commonPrefix(routes []*model.Route, by map[*model.Route]*LineView, r *model
 // du point de départ sur sa référence : la partie commune est dessinée une seule fois, par
 // la référence (LineView.Common ne sert qu'à la mettre en évidence). Sa pastille
 // est au pied de la voie commune, à côté de celle de la référence.
+// BorderRef : la voie d'origine d'une voie voisine (model.Border) et son secteur.
+type BorderRef struct {
+	Sector *model.Sector
+	Route  *model.Route
+}
+
+// BorderText : une voie voisine en clair, pour une légende : « P12 L'arête, 6a — Pilier de la Vigie »
+// (num : le numéro préfixé écrit dans sa pastille).
+func BorderText(num string, br *BorderRef) string {
+	t := num + " " + br.Route.Name
+	if g := br.Route.EffGrade(); g != "" {
+		t += ", " + g
+	}
+	return t + " — " + br.Sector.Name
+}
+
 func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	var routes []*model.Route
 	var in []LineInput
@@ -598,10 +647,28 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			pitchGrades = pitchGrades[first:]
 		}
 		routes = append(routes, r)
-		in = append(in, LineInput{Points: l.Points, Nodes: l.Nodes, Label: label, LabelHint: hint, Num: r.Num, Grade: r.EffGrade(), GradePos: l.GradePos, PitchPos: l.PitchPos,
+		in = append(in, LineInput{Points: l.Points, Nodes: l.Nodes, Label: label, Labels: l.Labels, LabelHint: hint, Num: r.Num, Grade: r.EffGrade(), GradePos: l.GradePos, PitchPos: l.PitchPos,
 			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize(),
 			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault(), Warn: RouteWarned(st, s, r),
 			PitchGrades: pitchGrades, PitchFirst: first})
+	}
+	// voies des secteurs voisins (borders) : après celles du secteur ; Route est une copie de la voie d'origine
+	// (numéro préfixé de l'abréviation de son secteur, tracé de ce secteur-ci)
+	borders := map[*model.Route]*BorderRef{}
+	for _, b := range s.Borders {
+		l := b.Line
+		if l == nil || l.Photo != p.ID || len(l.Points) < 2 {
+			continue
+		}
+		ns, ref := st.BorderRoute(b)
+		if ref == nil || ns == s {
+			continue
+		}
+		cp := *ref
+		cp.Num, cp.Line, cp.Lines, cp.Pitches, cp.Warning = ns.Short()+ref.Num, l, nil, nil, ""
+		borders[&cp] = &BorderRef{Sector: ns, Route: ref}
+		routes = append(routes, &cp)
+		in = append(in, LineInput{Points: l.Points, Nodes: l.Nodes, Label: l.Label, Labels: l.Labels, Num: cp.Num, Border: true})
 	}
 	var out []LineView
 	for i, g := range Layout(in, p.Aspect(), PhotoScales(rc.Theme, p)) {
@@ -613,6 +680,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			Dotted:    r.IsProject(),
 			Segs:      g.Segs,
 			Label:     g.Label,
+			Recalls:   g.Recalls,
 			Leader:    g.Leader,
 			Foot:      g.Foot,
 			Grade:     g.Grade,
@@ -638,6 +706,11 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 				pl.Color, pl.TextColor = rc.Theme.BandColor(pg.Band), rc.Theme.BandText(pg.Band)
 			}
 		}
+		if br := borders[r]; br != nil {
+			lv.Border, lv.Dotted = br, false
+			out = append(out, lv)
+			continue
+		}
 		lv.Warned, lv.WarnSide, lv.WarnOwn = g.WarnSide != "", g.WarnSide, WarningText(r.Warning) != ""
 		lv.BadgeEasy, lv.BadgeHard = BadgeRange(rc, r)
 		out = append(out, lv)
@@ -654,7 +727,9 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		}
 	}
 	for i := range out {
-		out[i].Route = orig[out[i].Route]
+		if o, ok := orig[out[i].Route]; ok {
+			out[i].Route = o
+		}
 		if out[i].Ref != nil {
 			out[i].Ref = orig[out[i].Ref]
 		}

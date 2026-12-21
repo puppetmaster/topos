@@ -9,10 +9,31 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Plusieurs étiquettes sur une voie : en plus de la pastille du pied, des rappels posés sur le tracé (`labels`, en
+  fraction de sa longueur), là où la voie croise ou longe d'autres voies. Dans l'éditeur : « + Étiquette sur le
+  tracé » dans la carte « Sur la photo », puis glisser la pastille le long du trait. Dessinés dans le PDF et sur la
+  page web ; les autres pastilles, cotations et noms s'en écartent.
+- Voies des secteurs voisins : une voie à la frontière, décrite dans un autre secteur du site, peut être tracée ici à
+  titre indicatif (`borders`) : tirets, sans cotation ni relais, pastille au numéro préfixé de l'abréviation de son
+  secteur (« M4 » ; `abbr`, sinon l'initiale du nom). La légende de la photo (PDF) et la page web la nomment, avec un
+  lien vers sa fiche. Dans l'éditeur : « + Voie d'un secteur voisin… » sous la liste des voies ; abréviation dans
+  l'onglet Infos.
+- Format 3 : `labels`, `borders` et `abbr` ; l'éditeur l'écrit dans le fichier racine dès qu'un secteur en utilise
+  un. Les versions précédentes de croquis refusent alors le topo avec un message clair.
+
 ### Modifié
+- Éditeur : le départ commun sort de « Grande voie » pour une carte « Départ » de la fiche, valable pour toute voie.
+  « Part d'une autre voie » choisit la voie puis l'endroit (un relais ou un point de son tracé) ; une voie déjà tracée
+  devient ainsi une variante : croquis propose le point où elle se sépare de l'autre et retire la partie tracée en
+  double.
 - PDF : sur un petit secteur dont la photo, haute, est à côté de la liste des voies, le bloc photo + liste est
   centré sur la page ; la colonne de la liste s'élargit dans la place libre et se centre en hauteur face à la photo.
 - Éditeur : le menu « Mes topos » est plus court et sans chemins : le dossier ouvert en tête (nom, « Topo » ou « Bibliothèque »), cinq récents au plus sur une ligne chacun (chemin en infobulle), « Tous mes topos… » vers l'accueil, dossiers introuvables repliés, « Nouvelle bibliothèque… » et « Dossier des topos… » sous « Plus » ; flèches ↑ ↓, → et ← pour les groupes.
+
+### Corrigé
+- Éditeur : un pictogramme ou un relais posé avec l'outil Annoter se prend aussi sur ses vides et avant le
+  chargement de son symbole ; un clic pouvait passer au travers et poser un nouveau picto.
 
 ## [0.17.0] - 2026-12-21
 

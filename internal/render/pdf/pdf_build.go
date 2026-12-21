@@ -341,8 +341,19 @@ func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, 
 			dp.Legend = append(dp.Legend, LegendItem{Type: render.HaloLegendType, Label: render.HaloLegendLabel(t.Lang)})
 		}
 	}
+	var nb []string
 	for _, lv := range lvs {
 		dp.Lines = append(dp.Lines, pdfLine(lv))
+		if br := lv.Border; br != nil && dp.Overlay != model.OverlayNone {
+			nb = append(nb, mdtypst.Escape(render.BorderText(lv.Route.Num, br)))
+		}
+	}
+	// voies des secteurs voisins tracées sur la photo : rappelées dans la légende, avec leur secteur
+	if len(nb) > 0 {
+		if dp.Caption != "" {
+			dp.Caption += " · "
+		}
+		dp.Caption += mdtypst.Escape(labels(t.Lang)["neighbors"]+" : ") + strings.Join(nb, " ; ")
 	}
 	return dp
 }
@@ -396,6 +407,10 @@ func pdfLine(lv render.LineView) Line {
 	if lv.Leader {
 		l.LeaderFrom = &[2]float64{lv.Foot.X, lv.Foot.Y}
 	}
+	for _, c := range lv.Recalls {
+		l.Recalls = append(l.Recalls, [2]float64{c.X, c.Y})
+	}
+	l.Border = lv.Border != nil
 	for _, sg := range lv.Segs {
 		l.Segs = append(l.Segs, [6]float64{sg.C1.X, sg.C1.Y, sg.C2.X, sg.C2.Y, sg.P1.X, sg.P1.Y})
 	}
@@ -481,6 +496,7 @@ var pdfLabels = map[string]render.Label{
 	"openers":   {"Les voies ont été ouvertes par :", "Routes opened by:"},
 	"page":      {"p.", "p."},
 	"photo":     {"Photo", "Photo"},
+	"neighbors": {"Voies voisines", "Neighbouring routes"},
 	"preview":   {"aperçu", "preview"},
 	"published": {"Parution", "Published"},
 	"routes":    {"voies", "routes"},

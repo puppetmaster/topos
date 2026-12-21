@@ -420,7 +420,7 @@ function footLocked(r) { return !!(r.line && r.line.from); }
 
 function footLockedMsg(r) {
   const f = r.line.from, fr = fromRef(r), ref = fr ? 'de la voie ' + fr.ref.num : f.route ? 'de la voie ' + f.route : 'd\'une autre voie';
-  return 'Le pied de cette voie est le ' + fromWhere(f) + ' ' + ref + ' (départ commun) : il ne se prolonge pas. Choisissez « Aucun » dans Départ commun pour la détacher, ou prolongez par le sommet.';
+  return 'Le pied de cette voie est le ' + fromWhere(f) + ' ' + ref + ' (départ commun) : il ne se prolonge pas. Choisissez « Au pied » dans la carte Départ de la fiche pour la détacher, ou prolongez par le sommet.';
 }
 
 // « Prolonger depuis le pied / le sommet » (bouton sous la photo) : passe en Tracer, les clics prolongent ce bout

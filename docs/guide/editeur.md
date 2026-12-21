@@ -280,6 +280,9 @@ La liste se filtre (`/`). « **À tracer (n)** » ne montre que les voies sans t
 - La **fiche** d'une voie contient ses données (numéro, nom, cotation, ouvreurs, description, statut, longueur,
   interdiction, longueurs d'une grande voie) et, pour une voie tracée, **Sur la photo** : nom écrit le long du tracé
   (côté, position, taille) et type de relais.
+- **Secteurs voisins**, sous la liste : les voies d'autres secteurs tracées ici en tirets, à titre indicatif, et
+  « + Voie d'un secteur voisin… » pour en ajouter une (secteur, voie, « Ajouter et tracer »). Voir
+  [Voies des secteurs voisins](contenu.md#voies-des-secteurs-voisins).
 - **Saisie rapide** (« ✎ Saisie rapide ») : chaque ligne de la liste devient éditable, nom et cotation. `Tab` passe au
   champ suivant, `Entrée` au même champ de la voie suivante ; `Entrée` sur la dernière crée une nouvelle voie. Idéal
   pour saisir un secteur depuis un vieux topo papier.
@@ -346,6 +349,10 @@ confondus.
 - Un point partagé est marqué d'un anneau pointillé. Sélectionné, il propose « Déplacer ensemble » : le glisser
   déplace aussi les points confondus des autres voies. `Alt`+glisser ne déplace que la voie choisie.
 - **Départ commun…** fait partir la voie d'un relais d'une autre voie : la partie commune n'est dessinée qu'une fois.
+- La carte **Départ** de la fiche fait de même pour toute voie : « Part d'une autre voie », puis la voie et l'endroit
+  (un relais, ou un point de son tracé). Une voie déjà tracée qui suit le début d'une autre devient sa **variante** :
+  croquis propose le point où elle s'en sépare et retire la partie tracée en double (`Ctrl`+`Z` annule).
+  « Au pied » la détache.
 
 ### Simplifier un tracé
 

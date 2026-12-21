@@ -152,10 +152,14 @@ function annotLayer(list, W, H, k, opt) {
       const d = Math.max(0.045 * W, 12 * k) * (a.size || 1), [x, y] = px(a.at);
       if (isSel) marks.push(sv('circle', { cx: x, cy: y, r: d * 0.62, fill: 'none', stroke: '#2b7cff', 'stroke-width': 3 * k, 'pointer-events': 'none' }));
       marks.push(sv('use', { ...data, href: '/_edit/pictos.svg#pic-' + a.picto, x: x - d / 2, y: y - d / 2, width: d, height: d }));
+      // zone de prise : le symbole vient d'un sprite externe, sans prise tant qu'il n'est pas chargé ni sur ses vides
+      if (data['data-an'] != null) marks.push(sv('rect', { ...data, x: x - d / 2, y: y - d / 2, width: d, height: d, fill: 'transparent' }));
     } else if (a.kind === 'belay' && a.at) {
       const d = Math.max(0.03 * W, 10 * k) * (a.size || 1), [x, y] = px(a.at);
       if (isSel) marks.push(sv('circle', { cx: x, cy: y, r: d * 0.66, fill: 'none', stroke: '#2b7cff', 'stroke-width': 3 * k, 'pointer-events': 'none' }));
       marks.push(sv('use', { ...data, href: '/_edit/belays.svg#bel-' + a.belay, x: x - d / 2, y: y - d / 2, width: d, height: d }));
+      // zone de prise : le symbole vient d'un sprite externe, sans prise tant qu'il n'est pas chargé ni sur ses vides
+      if (data['data-an'] != null) marks.push(sv('rect', { ...data, x: x - d / 2, y: y - d / 2, width: d, height: d, fill: 'transparent' }));
     } else if (a.kind === 'text' && a.at) {
       // texte : comme le site et le PDF ; fond étiquette (défaut), contour ou aucun ; lignes alignées ; rotation
       // autour du centre ; trait de rappel jusqu'au point leader
