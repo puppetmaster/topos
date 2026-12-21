@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Accueil et menu « Mes topos » : mêmes actions dans le même ordre (Nouveau topo, Ouvrir un dossier, Ouvrir depuis un
+  compte en ligne, Nouvelle bibliothèque). « Ouvrir depuis GitHub ou Codeberg » devient « Ouvrir depuis un compte en
+  ligne » (Forgejo compris). Le bouton du compte dit « Compte » partout, plus « Se connecter » d'un côté seulement.
+  Sur téléphone, le formulaire ouvert depuis l'accueil vient à l'écran au lieu de rester sous les cartes.
+
 ## [0.18.0] - 2026-12-21
 
 ### Ajouté

@@ -55,7 +55,7 @@ C'est la première page quand aucun topo n'est ouvert : `croquis serve` lancé h
 au premier lancement. Elle propose :
 
 - **Nouveau topo** : il suffit d'un titre. croquis crée le dossier, un premier site et un premier secteur, puis l'ouvre ;
-- **Ouvrir depuis GitHub ou Codeberg** : reprendre un topo déjà sauvegardé en ligne (voir
+- **Ouvrir depuis un compte en ligne** (GitHub, Codeberg ou votre serveur) : reprendre un topo déjà sauvegardé en ligne (voir
   [Publier](publier.md#ouvrir-un-topo-depuis-github-ou-codeberg)) ;
 - **Ouvrir un dossier** : un topo ou une bibliothèque déjà sur la machine ;
 - **Nouvelle bibliothèque** : pour plusieurs topos qui partagent leurs sites ;
