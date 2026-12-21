@@ -234,7 +234,38 @@ func badReqf(format string, a ...any) error { return &badRequest{msg: fmt.Sprint
 // SectorEdit (enregistrement et aperçu PDF partagent cette validation). Les
 // erreurs de validation sont des *badRequest.
 func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (edit model.SectorEdit, _ error) {
-	// photos du secteur une fois l'enregistrement fait (la liste d'ordre retire les absentes)
+	photoIDs := sectorPhotoIDs(sec, req)
+	edit = model.SectorEdit{Name: strings.TrimSpace(req.Name), Description: req.Description, PhotoOrder: req.PhotoOrder}
+	if err := oneLine("nom", edit.Name, 200); err != nil {
+		return edit, badReqf("%v", err)
+	}
+	if err := sectorFieldEdits(&edit, req); err != nil {
+		return edit, err
+	}
+	if req.Illustrations != nil {
+		list, err := s.illustrationEdits(sec, *req.Illustrations)
+		if err != nil {
+			return edit, err
+		}
+		edit.Illustrations = &list
+	}
+	for _, rj := range req.Routes {
+		re, err := routeEdit(t, rj, photoIDs)
+		if err != nil {
+			return edit, err
+		}
+		edit.Routes = append(edit.Routes, re)
+	}
+	var err error
+	if edit.Photos, err = s.referenceEdits(sec, req.Photos); err != nil {
+		return edit, badReqf("%v", err)
+	}
+	return edit, nil
+}
+
+// sectorPhotoIDs : photos du secteur une fois l'enregistrement fait (la liste d'ordre
+// retire les absentes).
+func sectorPhotoIDs(sec *model.Sector, req *saveRequest) map[string]bool {
 	photoIDs := map[string]bool{}
 	if req.PhotoOrder != nil {
 		for _, id := range req.PhotoOrder {
@@ -245,13 +276,15 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 			photoIDs[p.ID] = true
 		}
 	}
-	edit = model.SectorEdit{Name: strings.TrimSpace(req.Name), Description: req.Description, PhotoOrder: req.PhotoOrder}
-	if err := oneLine("nom", edit.Name, 200); err != nil {
-		return edit, badReqf("%v", err)
-	}
+	return photoIDs
+}
+
+// sectorFieldEdits contrôle et reporte les champs simples du secteur (approche,
+// mises en page, sauts de page, orientation, avertissement).
+func sectorFieldEdits(edit *model.SectorEdit, req *saveRequest) error {
 	if req.Approach != nil {
 		if err := oneLine("approche", *req.Approach, maxApproach); err != nil {
-			return edit, badReqf("%v", err)
+			return badReqf("%v", err)
 		}
 		a := strings.TrimSpace(*req.Approach)
 		edit.Approach = &a
@@ -259,31 +292,31 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 	if req.PDFLayout != nil {
 		l := strings.TrimSpace(*req.PDFLayout)
 		if l != "" && !slices.Contains(model.SectorLayouts, l) {
-			return edit, badReqf("disposition PDF %q inconnue", l)
+			return badReqf("disposition PDF %q inconnue", l)
 		}
 		edit.PDFLayout = &l
 	}
 	if req.PDFPhotos != nil {
 		l := strings.TrimSpace(*req.PDFPhotos)
 		if l != "" && !slices.Contains(model.SectorPhotoLayouts, l) {
-			return edit, badReqf("mise en page des photos %q inconnue", l)
+			return badReqf("mise en page des photos %q inconnue", l)
 		}
 		edit.PDFPhotos = &l
 	}
 	if req.PageBreaks != nil {
 		if len(*req.PageBreaks) > 200 {
-			return edit, badReqf("trop de sauts de page")
+			return badReqf("trop de sauts de page")
 		}
 		for _, n := range *req.PageBreaks {
 			if len(n) > 20 {
-				return edit, badReqf("numéro de voie trop long dans les sauts de page")
+				return badReqf("numéro de voie trop long dans les sauts de page")
 			}
 		}
 		edit.PageBreaks = req.PageBreaks
 	}
 	if req.Orientation != nil {
 		if err := oneLine("orientation", *req.Orientation, maxOrientation); err != nil {
-			return edit, badReqf("%v", err)
+			return badReqf("%v", err)
 		}
 		o := strings.TrimSpace(*req.Orientation)
 		edit.Orientation = &o
@@ -291,115 +324,134 @@ func (s *scope) sectorEdit(t *model.Topo, sec *model.Sector, req *saveRequest) (
 	if req.Warning != nil {
 		w, err := checkWarning("avertissement du secteur", *req.Warning)
 		if err != nil {
-			return edit, err
+			return err
 		}
 		edit.Warning = &w
 	}
-	if req.Illustrations != nil {
-		list := []model.IllustrationEdit{}
-		if len(*req.Illustrations) > 200 {
-			return edit, badReqf("trop d'illustrations")
-		}
-		for i, ij := range *req.Illustrations {
-			if err := s.checkImageRef(sec, ij.File, true); err != nil {
-				return edit, badReqf("illustration %d : %v", i+1, err)
-			}
-			if err := oneLine(fmt.Sprintf("légende de l'illustration %d", i+1), ij.Caption, maxCaption); err != nil {
-				return edit, badReqf("%v", err)
-			}
-			if err := oneLine(fmt.Sprintf("crédit de l'illustration %d", i+1), ij.Credit, maxCredit); err != nil {
-				return edit, badReqf("%v", err)
-			}
-			if w := ij.Width; w != 0 && !(w >= model.IllustrationWidthMin && w <= model.IllustrationWidthMax) {
-				return edit, badReqf("illustration %d : largeur hors de %v à %v %%", i+1, model.IllustrationWidthMin, model.IllustrationWidthMax)
-			}
-			if ij.Side != "" && !slices.Contains(model.IllustrationSides, ij.Side) {
-				return edit, badReqf("illustration %d : côté %q inconnu", i+1, ij.Side)
-			}
-			list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit, Place: ij.Place, Route: ij.Route, Width: ij.Width, Side: ij.Side})
-		}
-		edit.Illustrations = &list
+	return nil
+}
+
+// illustrationEdits contrôle la liste complète des illustrations du secteur.
+func (s *scope) illustrationEdits(sec *model.Sector, ills []illSaveJSON) ([]model.IllustrationEdit, error) {
+	list := []model.IllustrationEdit{}
+	if len(ills) > 200 {
+		return nil, badReqf("trop d'illustrations")
 	}
-	for _, rj := range req.Routes {
-		switch rj.Status {
-		case "", "project", "closed":
-		default:
-			return edit, badReqf("voie %q : statut %q inconnu", rj.Num, rj.Status)
+	for i, ij := range ills {
+		if err := s.checkImageRef(sec, ij.File, true); err != nil {
+			return nil, badReqf("illustration %d : %v", i+1, err)
 		}
-		var warnText *string
-		if rj.Warning != nil {
-			w, err := checkWarning(fmt.Sprintf("voie %q : avertissement", rj.Num), *rj.Warning)
-			if err != nil {
-				return edit, err
-			}
-			warnText = &w
+		if err := oneLine(fmt.Sprintf("légende de l'illustration %d", i+1), ij.Caption, maxCaption); err != nil {
+			return nil, badReqf("%v", err)
 		}
-		re := model.RouteEdit{WarningText: warnText, Orig: rj.Orig, Route: model.Route{
-			Num: strings.TrimSpace(rj.Num), Name: strings.TrimSpace(rj.Name), Grade: strings.TrimSpace(rj.Grade),
-			Description: rj.Description, Openers: rj.Openers, Status: rj.Status, Length: rj.Length,
-		}}
-		if rj.Pitches != nil {
-			if len(rj.Pitches) > model.MaxPitches {
-				return edit, badReqf("voie %q : trop de longueurs (%d au plus)", rj.Num, model.MaxPitches)
-			}
-			list := make([]model.PitchEdit, 0, len(rj.Pitches))
-			for i, pj := range rj.Pitches {
-				g := strings.TrimSpace(pj.Grade)
-				if _, ok := t.System.Parse(g); g == "" || !ok {
-					return edit, badReqf("voie %q : longueur %d : cotation illisible %q (système %s)", rj.Num, i+1, pj.Grade, t.System.Name())
-				}
-				if pj.Length < 0 || pj.Length > model.MaxPitchLength {
-					return edit, badReqf("voie %q : longueur %d : la longueur doit être dans [0, %d] m", rj.Num, i+1, model.MaxPitchLength)
-				}
-				if pj.Bolts < 0 || pj.Bolts > model.MaxPitchBolts {
-					return edit, badReqf("voie %q : longueur %d : les dégaines doivent être dans [0, %d]", rj.Num, i+1, model.MaxPitchBolts)
-				}
-				if len(pj.Name) > 200 || len(pj.Description) > 2000 {
-					return edit, badReqf("voie %q : longueur %d : nom ou description trop long", rj.Num, i+1)
-				}
-				list = append(list, model.PitchEdit{Orig: pj.Orig, Grade: g, Length: pj.Length, Bolts: pj.Bolts, Name: pj.Name, Description: pj.Description})
-			}
-			re.PitchList = &list
+		if err := oneLine(fmt.Sprintf("crédit de l'illustration %d", i+1), ij.Credit, maxCredit); err != nil {
+			return nil, badReqf("%v", err)
 		}
-		if rj.Line != nil {
-			l, err := lineFromJSON(rj.Num, rj.Line, photoIDs)
-			if err != nil {
-				return edit, err
-			}
-			re.Line = l
+		if w := ij.Width; w != 0 && !(w >= model.IllustrationWidthMin && w <= model.IllustrationWidthMax) {
+			return nil, badReqf("illustration %d : largeur hors de %v à %v %%", i+1, model.IllustrationWidthMin, model.IllustrationWidthMax)
 		}
-		if rj.Lines != nil {
-			if len(*rj.Lines) > maxExtraLines {
-				return edit, badReqf("voie %q : trop de tracés", rj.Num)
-			}
-			seen := map[string]bool{}
-			if rj.Line != nil {
-				seen[rj.Line.Photo] = true
-			}
-			for i := range *rj.Lines {
-				lj := &(*rj.Lines)[i]
-				if lj.Photo == "" {
-					return edit, badReqf("voie %q : tracé %d des autres photos sans photo", rj.Num, i+1)
-				}
-				if seen[lj.Photo] {
-					return edit, badReqf("voie %q : deux tracés sur la photo %q", rj.Num, lj.Photo)
-				}
-				seen[lj.Photo] = true
-				l, err := lineFromJSON(rj.Num, lj, photoIDs)
-				if err != nil {
-					return edit, err
-				}
-				re.Lines = append(re.Lines, l)
-			}
-			re.LinesSet = true
+		if ij.Side != "" && !slices.Contains(model.IllustrationSides, ij.Side) {
+			return nil, badReqf("illustration %d : côté %q inconnu", i+1, ij.Side)
 		}
-		edit.Routes = append(edit.Routes, re)
+		list = append(list, model.IllustrationEdit{Orig: ij.Orig, File: ij.File, Caption: ij.Caption, Credit: ij.Credit, Place: ij.Place, Route: ij.Route, Width: ij.Width, Side: ij.Side})
 	}
-	var err error
-	if edit.Photos, err = s.referenceEdits(sec, req.Photos); err != nil {
-		return edit, badReqf("%v", err)
+	return list, nil
+}
+
+// routeEdit contrôle une voie envoyée par le formulaire.
+func routeEdit(t *model.Topo, rj routeJSON, photoIDs map[string]bool) (model.RouteEdit, error) {
+	switch rj.Status {
+	case "", "project", "closed":
+	default:
+		return model.RouteEdit{}, badReqf("voie %q : statut %q inconnu", rj.Num, rj.Status)
 	}
-	return edit, nil
+	var warnText *string
+	if rj.Warning != nil {
+		w, err := checkWarning(fmt.Sprintf("voie %q : avertissement", rj.Num), *rj.Warning)
+		if err != nil {
+			return model.RouteEdit{}, err
+		}
+		warnText = &w
+	}
+	re := model.RouteEdit{WarningText: warnText, Orig: rj.Orig, Route: model.Route{
+		Num: strings.TrimSpace(rj.Num), Name: strings.TrimSpace(rj.Name), Grade: strings.TrimSpace(rj.Grade),
+		Description: rj.Description, Openers: rj.Openers, Status: rj.Status, Length: rj.Length,
+	}}
+	if rj.Pitches != nil {
+		list, err := pitchEdits(t, rj)
+		if err != nil {
+			return re, err
+		}
+		re.PitchList = &list
+	}
+	if rj.Line != nil {
+		l, err := lineFromJSON(rj.Num, rj.Line, photoIDs)
+		if err != nil {
+			return model.RouteEdit{}, err
+		}
+		re.Line = l
+	}
+	if rj.Lines != nil {
+		lines, err := extraLines(rj, photoIDs)
+		if err != nil {
+			return re, err
+		}
+		re.Lines, re.LinesSet = lines, true
+	}
+	return re, nil
+}
+
+// pitchEdits contrôle les longueurs d'une grande voie.
+func pitchEdits(t *model.Topo, rj routeJSON) ([]model.PitchEdit, error) {
+	if len(rj.Pitches) > model.MaxPitches {
+		return nil, badReqf("voie %q : trop de longueurs (%d au plus)", rj.Num, model.MaxPitches)
+	}
+	list := make([]model.PitchEdit, 0, len(rj.Pitches))
+	for i, pj := range rj.Pitches {
+		g := strings.TrimSpace(pj.Grade)
+		if _, ok := t.System.Parse(g); g == "" || !ok {
+			return nil, badReqf("voie %q : longueur %d : cotation illisible %q (système %s)", rj.Num, i+1, pj.Grade, t.System.Name())
+		}
+		if pj.Length < 0 || pj.Length > model.MaxPitchLength {
+			return nil, badReqf("voie %q : longueur %d : la longueur doit être dans [0, %d] m", rj.Num, i+1, model.MaxPitchLength)
+		}
+		if pj.Bolts < 0 || pj.Bolts > model.MaxPitchBolts {
+			return nil, badReqf("voie %q : longueur %d : les dégaines doivent être dans [0, %d]", rj.Num, i+1, model.MaxPitchBolts)
+		}
+		if len(pj.Name) > 200 || len(pj.Description) > 2000 {
+			return nil, badReqf("voie %q : longueur %d : nom ou description trop long", rj.Num, i+1)
+		}
+		list = append(list, model.PitchEdit{Orig: pj.Orig, Grade: g, Length: pj.Length, Bolts: pj.Bolts, Name: pj.Name, Description: pj.Description})
+	}
+	return list, nil
+}
+
+// extraLines contrôle les tracés d'une voie sur ses autres photos.
+func extraLines(rj routeJSON, photoIDs map[string]bool) ([]*model.Line, error) {
+	if len(*rj.Lines) > maxExtraLines {
+		return nil, badReqf("voie %q : trop de tracés", rj.Num)
+	}
+	seen := map[string]bool{}
+	var lines []*model.Line
+	if rj.Line != nil {
+		seen[rj.Line.Photo] = true
+	}
+	for i := range *rj.Lines {
+		lj := &(*rj.Lines)[i]
+		if lj.Photo == "" {
+			return nil, badReqf("voie %q : tracé %d des autres photos sans photo", rj.Num, i+1)
+		}
+		if seen[lj.Photo] {
+			return nil, badReqf("voie %q : deux tracés sur la photo %q", rj.Num, lj.Photo)
+		}
+		seen[lj.Photo] = true
+		l, err := lineFromJSON(rj.Num, lj, photoIDs)
+		if err != nil {
+			return nil, err
+		}
+		lines = append(lines, l)
+	}
+	return lines, nil
 }
 
 func (s *scope) handleSectorSave(w http.ResponseWriter, r *http.Request) {
