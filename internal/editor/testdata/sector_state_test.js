@@ -129,4 +129,23 @@ eq(pageBreakList(null), []);
   eq(e.run('sectorParts()'), [], 'aucune photo nommée : pas de sous-secteur');
 }
 
+// Tracés déduits (derivedLine) : une voie tracée sur un zoom (photo.zoom) apparaît sur sa vue d'ensemble,
+// recalée dans le cadre ; un tracé à la main sur la vue d'ensemble l'emporte ; ailleurs, rien
+{
+  const e = load();
+  e.run(`site = 'demo'; slug = 'mur'; topo = { sites: [], sectors: [], bands: [], text: {} }; WS = { sites: [] };
+    data = { mtime: '1', file: '01-mur.yaml', name: 'Mur', description: '', illustrations: [], page_breaks: [], photos: [
+        { id: 'g', file: 'g.jpg', part: '' }, { id: 'z', file: 'z.jpg', part: 'Droite', zoom: { of: 'g', rect: [0.5, 0, 0.5, 1] } } ], routes: [
+        { num: '1', name: 'Un', grade: '', description: '', openers: [], status: '', line: { photo: 'z', points: [[0, 1], [0.5, 0.2]], belays: [] }, lines: [], pitches: [] },
+        { num: '2', name: 'Deux', grade: '', description: '', openers: [], status: '', line: { photo: 'z', points: [[0.2, 1], [0.4, 0]], belays: [] }, lines: [{ photo: 'g', points: [[0.1, 1], [0.1, 0]], belays: [] }], pitches: [] } ] };
+    initState();
+    Object.setPrototypeOf(el, __fake('el'));`);
+  e.run(`S.photoId = 'g';`);
+  eq(e.run(`derivedLine(S.routes[0])`), { zoom: 'z', points: [[0.5, 1], [0.75, 0.2]] });
+  eq(e.run(`derivedLine(S.routes[1])`), null, 'tracé à la main sur la vue d\'ensemble');
+  e.run(`S.photoId = 'z';`);
+  eq(e.run(`derivedLine(S.routes[0])`), null, 'sur le zoom lui-même : le tracé, pas de déduction');
+  eq(e.get('payload')().photos.map(p => p.part), ['', 'Droite']);
+}
+
 console.log('sector_state_test.js : ok');

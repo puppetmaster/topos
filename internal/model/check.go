@@ -195,12 +195,19 @@ func (t *Topo) checkTopoMeta(c *checker) {
 		warnf("topo.yaml", "cover_design demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatCoverDesign)
 	}
 	// étiquettes de rappel, voies voisines, abréviation (format 3) : même raison
-	if !t.InLibrary() && max(t.Format, 1) < FormatBorders {
+	if !t.InLibrary() {
+		need := 1
 		for _, st := range t.Sites {
-			if slices.ContainsFunc(st.Sectors, func(s *Sector) bool { return s.FormatNeeded() >= FormatBorders }) {
-				warnf("topo.yaml", "labels, borders, abbr et part demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatBorders)
-				break
+			for _, s := range st.Sectors {
+				need = max(need, s.FormatNeeded())
 			}
+		}
+		if need > max(t.Format, 1) {
+			what := "labels, borders, abbr et part demandent"
+			if need >= FormatZoom {
+				what = "zoom (et labels, borders, abbr, part) demande"
+			}
+			warnf("topo.yaml", "%s « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", what, need)
 		}
 	}
 	if t.Banner != "" {
@@ -247,8 +254,13 @@ func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]str
 	}
 	ids := map[string]bool{}
 	aspects := map[string]float64{} // 0 : dimensions de la photo inconnues
+	byID := map[string]*Photo{}
+	for i := range s.Photos {
+		byID[s.Photos[i].ID] = &s.Photos[i]
+	}
 	for _, p := range s.Photos {
 		checkPhoto(c, where, &p, ids, aspects)
+		checkZoom(c, where, &p, byID)
 	}
 	if s.PDFPhotos != "" && !slices.Contains(SectorPhotoLayouts, s.PDFPhotos) {
 		errf(where, "pdf_photos %q inconnu (%s)", s.PDFPhotos, strings.Join(SectorPhotoLayouts, ", "))

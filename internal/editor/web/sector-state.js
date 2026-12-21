@@ -40,6 +40,19 @@ function mkRoute(o) {
 // photos sur lesquelles la voie est tracée (au moins 2 points), dans l'ordre des photos du secteur
 const tracedPhotos = r => S.photos.filter(p => (r.lines || []).some(l => l.photo === p.id && l.points.length >= 2)).map(p => p.id);
 
+// Tracé déduit (miroir de model.Sector.DerivedLine) : une voie pas tracée sur la photo affichée, mais sur un zoom
+// découpé dans celle-ci (photo.zoom.of), y a son tracé reporté par calcul (points seulement) ; null sinon.
+function derivedLine(r) {
+  if (r.line) return null;
+  for (const p of S.photos) {
+    const z = p.zoom;
+    if (!z || z.of !== S.photoId) continue;
+    const l = (r.lines || []).find(x => x.photo === p.id && x.points.length >= 2);
+    if (l) { const [x, y, w, hh] = z.rect; return { zoom: p.id, points: l.points.map(q => [x + q[0] * w, y + q[1] * hh]) }; }
+  }
+  return null;
+}
+
 // Sous-secteurs (miroir de model.Sector.Parts) : une photo nommée (part) est la vue d'une zone ; une voie est dans
 // chaque zone dont une photo porte son tracé, sinon elle suit la voie qui la précède (la première zone en tête).
 // Renvoie [{ name, photos: [id], routes: Set(id) }] dans l'ordre des photos ; [] si aucune photo n'est nommée.

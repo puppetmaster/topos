@@ -78,6 +78,14 @@ func applyPhotoOrder(root *yaml.Node, ids []string) (map[string]bool, []string, 
 			removed[id] = true
 		}
 	}
+	// une vue d'ensemble retirée : ses zooms deviennent des photos indépendantes (zoom.of serait orphelin)
+	for _, n := range content {
+		if _, z := mapGet(n, "zoom"); z != nil {
+			if _, of := mapGet(z, "of"); of != nil && removed[of.Value] {
+				mapDel(n, "zoom")
+			}
+		}
+	}
 	switch {
 	case len(content) == 0 && seq != nil:
 		mapDel(root, "photos")

@@ -29,7 +29,11 @@ import (
 // Format 2 : couvertures composées (`cover_design:` de topo.yaml et de site.yaml).
 // Format 3 : étiquettes de rappel (`labels:` d'un tracé), voies voisines (`borders:`),
 // abréviation d'un secteur (`abbr:`) et sous-secteurs (`part:` d'une photo).
-const FormatVersion = 3
+// Format 4 : place d'une vue zoomée dans sa vue d'ensemble (`zoom:` d'une photo).
+const FormatVersion = 4
+
+// FormatZoom : premier format qui connaît `zoom:` (photos).
+const FormatZoom = 4
 
 // FormatCoverDesign : premier format qui connaît `cover_design:`.
 const FormatCoverDesign = 2
@@ -39,6 +43,11 @@ const FormatBorders = 3
 
 // FormatNeeded : format qu'exige le contenu du secteur (1 s'il n'utilise aucune nouveauté).
 func (s *Sector) FormatNeeded() int {
+	for i := range s.Photos {
+		if s.Photos[i].Zoom != nil {
+			return FormatZoom
+		}
+	}
 	if s.Abbr != "" || len(s.Borders) > 0 || s.HasParts() {
 		return FormatBorders
 	}

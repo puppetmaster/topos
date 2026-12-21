@@ -308,6 +308,12 @@ est en couleur.
   **image de référence**. `Échap` ou × le ferme. Le champ **Sous-secteur** nomme la zone que montre la photo (vue
   zoomée d'un secteur très large) : le PDF et la page web en font une partie titrée, avec les voies tracées sur elle ;
   vide, la photo est la vue d'ensemble (voir [Sous-secteurs](../format.md#sous-secteurs)).
+- **Créer un sous-secteur…**, dans les réglages d'une vue d'ensemble : tirez un cadre sur la zone, puis donnez-lui un
+  nom (« Toute la hauteur de la photo », coché par défaut, en fait une bande verticale). L'éditeur découpe la zone dans
+  l'image d'origine, en pleine résolution, l'ajoute comme vue zoomée nommée, et y déplace les tracés qui tiennent dans
+  le cadre. La vue d'ensemble montre toujours ces voies, en tirets pâles, déduites du zoom : elles ne s'y modifient
+  pas ; un clic sur l'une ouvre le zoom où elle est tracée. Les voies tracées ensuite sur le zoom apparaissent aussi
+  sur la vue d'ensemble.
 
 ### Ce que vous voyez est ce qui sera imprimé
 

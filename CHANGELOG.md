@@ -9,6 +9,15 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Sous-secteurs découpés : une vue zoomée peut donner sa place dans la vue d'ensemble (`zoom: {of, rect}` d'une
+  photo). Les voies tracées sur le zoom sont alors dessinées aussi sur la vue d'ensemble (PDF, page web, éditeur) :
+  on ne les trace qu'une fois. Un tracé fait à la main sur la vue d'ensemble l'emporte.
+- Éditeur : « Créer un sous-secteur… » dans les réglages d'une photo. Tirer un cadre et le nommer découpe la zone dans
+  l'image d'origine (pleine résolution), l'ajoute comme vue zoomée, et y déplace les tracés qui tiennent dans le
+  cadre. Sur la vue d'ensemble, les tracés déduits sont pâles et non modifiables ; un clic ouvre le zoom.
+- Format 4 : `zoom` ; l'éditeur l'écrit dans le fichier racine dès qu'un secteur en utilise un.
+
 ## [0.18.0] - 2026-12-21
 
 ### Ajouté

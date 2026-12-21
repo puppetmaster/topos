@@ -604,6 +604,7 @@ function renderPhotosPanel() {
           oninput: ev => field(() => { p.credit = ev.target.value; }) }),
         h('div', { class: 'itemfoot' },
           h('label', { class: 'inline' }, h('input', { type: 'checkbox', class: 'f-photo-notitle', checked: !!p.no_title, onchange: ev => field(() => { p.no_title = ev.target.checked; }) }), 'Titre déjà dans la photo'),
+          p.zoom ? null : h('button', { class: 'btn sm f-photo-zoom', title: 'Tirer un cadre sur cette photo : la zone devient une vue zoomée nommée (sous-secteur), découpée dans l\'image d\'origine', onclick: () => startZoomFrame(p.id) }, 'Créer un sous-secteur…'),
           h('button', { class: 'btn sm f-photo-replace', title: 'Remplacer l\'image en gardant les tracés et les références', onclick: () => { S.replaceId = p.id; el.replaceFile.click(); } }, 'Remplacer l\'image…'))));
   }
   el.photosBody.replaceChildren(thumbs, ...(n ? [] : [h('p', { class: 'note' }, 'Aucune photo : ajoutez-en une, ou déposez-la sur la page.')]), item);

@@ -60,6 +60,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 1 | décembre 2026 (0.x) | Première version numérotée : le format décrit dans ce document. Les topos écrits avant, sans `format:`, sont au format 1. |
 | 2 | 0.11 | Couvertures composées : clé `cover_design:` de `topo.yaml` et de `site.yaml`. L'éditeur écrit `format: 2` dans `topo.yaml` (ou dans `library.yaml` pour un site de bibliothèque) dès qu'une couverture composée est enregistrée ; un topo qui n'en a pas reste au format 1, lisible par les versions précédentes. |
 | 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`) abréviation (`abbr:`) et [sous-secteurs](#sous-secteurs) (`part:` d'une photo). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
+| 4 | 0.19 | Place d'une vue zoomée dans sa vue d'ensemble (`zoom:` d'une photo, voir [Sous-secteurs](#sous-secteurs)). L'éditeur écrit `format: 4` dès qu'un secteur enregistré en a une. |
 
 ## Organisation des dossiers
 
@@ -278,6 +279,30 @@ une renumérotation ne change rien. Une voie tracée dans deux zones est dans le
 Le PDF montre la vue d'ensemble seule sur sa page (interdictions du site et du secteur, liste des zones), puis une
 partie par zone, titrée « Secteur – Zone », avec ses photos et ses voies (et les avertissements de ses voies) ;
 `pdf_photos` est alors sans effet. La page web suit le même plan, une ancre par zone.
+
+Une vue zoomée découpée dans la vue d'ensemble peut donner sa place dans celle-ci (`zoom`, format 4) : chaque voie
+tracée sur le zoom est alors aussi dessinée sur la vue d'ensemble, son tracé recalé dans le cadre. On ne trace la
+voie qu'une fois, sur le zoom. Un tracé fait à la main sur la vue d'ensemble l'emporte sur le tracé déduit. Le
+tracé déduit n'est jamais écrit dans le fichier : points, courbes et positions imposées (pastille, cotation) sont
+reportés du zoom au moment du rendu.
+
+```yaml
+photos:
+  - { id: tout, file: ../images/fond-de-combe.jpg }
+  - id: chauffe
+    file: ../images/fond-de-combe-chauffe-marcel.jpg
+    part: Chauffe Marcel
+    zoom: {of: tout, rect: [0, 0, 0.36, 1]}   # x, y, largeur, hauteur dans la photo « tout », de 0 à 1
+```
+
+| Clé | Type | Description |
+|---|---|---|
+| `of` | identifiant | La vue d'ensemble, une photo du même secteur qui n'est pas elle-même un zoom. |
+| `rect` | 4 nombres de 0 à 1 | Le cadre du zoom dans `of` : coin haut gauche, largeur, hauteur. |
+
+Les proportions du zoom doivent être celles de son cadre (à 3 % près, sinon `croquis check` prévient : les tracés
+déduits seraient déformés). L'éditeur crée ces vues lui-même (« Créer un sous-secteur… »), en découpant l'image
+d'origine.
 
 ### Référence
 
