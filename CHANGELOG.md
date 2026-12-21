@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.18.0] - 2026-12-21
+
 ### Ajouté
 - Plusieurs étiquettes sur une voie : en plus de la pastille du pied, des rappels posés sur le tracé (`labels`, en
   fraction de sa longueur), là où la voie croise ou longe d'autres voies. Dans l'éditeur : « + Étiquette sur le
@@ -727,7 +729,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.17.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/puppetmaster/topos/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/puppetmaster/topos/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/puppetmaster/topos/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/puppetmaster/topos/compare/v0.14.0...v0.15.0
