@@ -27,6 +27,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   ligne (le repli « Plus » disparaît) ; l'interdiction est un lien tant qu'elle est vide. « Grande voie » et « Sur la
   photo » deviennent des cartes dont l'en-tête résume le contenu ; « Nom le long du tracé » est un interrupteur qui
   n'affiche côté (trois boutons), position et taille qu'une fois allumé ; les textes d'aide sont raccourcis.
+- Éditeur de secteur : l'onglet « Secteur » est scindé. « Infos » garde nom, approche, orientation, description et
+  interdiction ; « PDF » devient un onglet (aperçu, mise en page, illustrations) ; les photos, leur affichage et l'image
+  de référence s'ouvrent par le bouton « Photos » sous la photo, dans un panneau par-dessus elle (Échap le ferme).
+  Réordonner, ajouter ou supprimer un secteur se fait sur la page du site (un lien y mène).
 
 ### Corrigé
 - Éditeur : masquer les voies (H, ou depuis le panneau Annotations) ne masque plus les annotations de la photo (#80).

@@ -77,7 +77,7 @@ try {
   P = await openTab(1400, 1500);
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
   await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1000);
-  await P.ev(`window.__topoEditor.showTab('sector')`);
+  await P.ev(`window.__topoEditor.showTab('pdf')`);
   // panneau Illustrations : où, taille, côté (mêmes mots que les images des pages)
   const yamlWait = async re => { for (let i = 0; i < 75 && !re.test(readYaml()); i++) await sleep(200); return re.test(readYaml()); };
   const head = () => readYaml().split('routes:')[0];

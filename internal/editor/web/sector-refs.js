@@ -101,7 +101,7 @@ function renderRefPanel() {
   el.refCalib.classList.toggle('active', !!S.calib);
 }
 
-function needRef() { if (curRef()) return true; toast('Choisissez ou importez d\'abord une image de référence (onglet Secteur › Image de référence)', 'warn'); return false; }
+function needRef() { if (curRef()) return true; toast('Choisissez ou importez d\'abord une image de référence (bouton Photos › Image de référence)', 'warn'); return false; }
 
 function toggleAlign() {
   if (S.align) { S.align = false; refChanged(); return; }

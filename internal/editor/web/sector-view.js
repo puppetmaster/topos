@@ -359,6 +359,7 @@ function stepRoute(d) {
 function stepBack() {
   if (S.tool) { closeTool(true); return true; }
   if (S.fsSide) { setFsSide(false); return true; }
+  if (el.photosPanel && !el.photosPanel.hidden) { showPhotos(false); return true; } // panneau Photos ouvert sur la photo
   if (S.calib || S.align) { leaveModes(); return true; }
   if (S.mode === 'draw') { finishDraw(true); return true; }
   if (S.buf) { setBuf(''); return true; }

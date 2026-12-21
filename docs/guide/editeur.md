@@ -172,8 +172,8 @@ convertit jamais de lui-même : « + Créer un site » montre d'abord le plan de
 
 ### Gestion des secteurs
 
-Créer, réordonner ou supprimer un secteur se fait depuis la page du site (menu ⋯ d'une carte) ou l'onglet Secteur de
-l'éditeur. Ces actions sont immédiates et confirmées. Supprimer demande de taper le nom du secteur ; le fichier est
+Créer, réordonner ou supprimer un secteur se fait depuis la page du site (« + Secteur », menu ⋯ d'une carte ; l'onglet
+Infos de l'éditeur y mène). Ces actions sont immédiates et confirmées. Supprimer demande de taper le nom du secteur ; le fichier est
 déplacé dans `.corbeille/`, jamais effacé, et le dernier secteur d'un site ne peut pas être supprimé.
 
 ### Ordonner
@@ -184,8 +184,8 @@ site ou de secteur propose « Annuler » ; pour les voies, c'est `Ctrl+Z`.
 
 ## L'éditeur de secteur
 
-C'est là que l'on trace. La photo occupe la gauche ; au-dessus, une barre d'outils ; à droite, deux onglets, **Voies**
-et **Secteur**.
+C'est là que l'on trace. La photo occupe la gauche ; au-dessus, une barre d'outils ; à droite, quatre onglets, **Voies**,
+**Annotations**, **Infos** et **PDF** ; sous la photo, le bouton **Photos**.
 
 ### Un secteur vide
 
@@ -282,15 +282,15 @@ sélectionnés (un bouton qui montre le type actuel et ouvre la liste), « Retir
 et le menu **Tracé** (Simplifier…, Départ commun…, aimant, positions automatiques, effacer le tracé). Seul l'outil actif
 est en couleur.
 
-### L'onglet Secteur
+### Infos, PDF et Photos
 
-Nom, approche, orientation et description du secteur, puis :
-
-- **Photos** : ajouter, réordonner, légende, crédit, remplacer ; et pour la photo choisie, son **affichage** (ce qui
-  est dessiné dessus, taille du texte) ;
-- **PDF** : la mise en page du secteur dans le PDF et ses **illustrations** (voir [Le PDF et la page
-  web](contenu.md#mise-en-page-dun-secteur-dans-le-pdf)) ;
-- **Plus d'options** : image de référence, interdiction du secteur, gestion des secteurs.
+- L'onglet **Infos** : nom, approche, orientation, description et interdiction du secteur, et un lien vers la page du
+  site pour réordonner, ajouter ou supprimer des secteurs.
+- L'onglet **PDF** : la mise en page du secteur dans le PDF et ses **illustrations** (voir [Le PDF et la page
+  web](contenu.md#mise-en-page-dun-secteur-dans-le-pdf)).
+- Le bouton **Photos**, sous la photo, ouvre par-dessus elle le panneau des photos : ajouter, réordonner, légende,
+  crédit, remplacer ; pour la photo choisie, son **affichage** (ce qui est dessiné dessus, taille du texte) et son
+  **image de référence**. `Échap` ou × le ferme.
 
 ### Ce que vous voyez est ce qui sera imprimé
 
@@ -345,8 +345,8 @@ montre le résultat par-dessus l'ancien tracé. Les extrémités, les relais et 
 ### Images de référence
 
 Pour retracer vos voies par-dessus le dessin d'un autre ouvreur, une photo peut porter une **image de référence** :
-un calque semi-transparent, réservé à l'éditeur (jamais dans le PDF ni la page web). L'onglet « Référence » permet
-d'en importer une, de régler son opacité et de la caler :
+un calque semi-transparent, réservé à l'éditeur (jamais dans le PDF ni la page web). La section « Image de référence »
+du panneau **Photos** permet d'en importer une, de régler son opacité et de la caler :
 
 - **Mode Caler** (`A`) : glisser déplace la référence, `Maj`+molette la met à l'échelle, `Alt`+molette la fait tourner ;
 - **Calage en 2 points** : cliquer un point sur la référence puis le même sur la photo, deux fois ; croquis calcule le

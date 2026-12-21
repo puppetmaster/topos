@@ -429,13 +429,18 @@ try {
   ok('« Sur la photo » : rouvert au rechargement', await P.ev(`document.querySelector('#f-onphoto').open && !!document.querySelector('#f-nameon')`));
   await P.click('#f-onphoto > summary'); await sleep(200);
   ok('« Sur la photo » : refermé, état oublié', await P.ev(`!document.querySelector('#f-onphoto').open && localStorage.getItem('topo.edit.onphoto')==='0'`));
-  // onglet Secteur : groupes Photos et PDF, image de référence rangée dans « Plus d'options »
-  await P.click('#tab-sector'); await sleep(300);
-  ok('onglet Secteur : groupe Photos (vignettes, réglages, affichage sur la photo)', await P.ev(`(() => { const g = document.querySelector('#grp-photos'); return !!g && !!g.querySelector('#f-photo-add') && !!g.querySelector('.photoopts') && !!g.querySelector('#sec-display') && !!g.querySelector('#f-ts-label, #f-ts-num, [id^="f-ts-"]'); })()`));
-  ok('onglet Secteur : groupe PDF (mise en page, illustrations)', await P.ev(`(() => { const g = document.querySelector('#grp-pdf'); return !!g && !!g.querySelector('#f-pdf-layout') && !!g.querySelector('#sec-ill') && !g.querySelector('#sec-display'); })()`));
-  ok('onglet Secteur : image de référence dans « Plus d\'options », interdiction du secteur en vue', await P.ev(`(() => { const m = document.querySelector('#sec-more'); return !!m && !!m.querySelector('#sec-ref') && !m.querySelector('#f-swarn') && !!document.querySelector('#f-swarn') && !!m.querySelector('#sec-up') && !document.querySelector('#grp-photos #sec-ref, #grp-pdf #sec-ref'); })()`));
-  ok('onglet Secteur : nom, approche, orientation, description en tête', await P.ev(`(() => { const p = document.querySelector('#tp-sector'); const g = document.querySelector('#grp-photos'); return ['#f-sname','#f-approach','#f-orientation','#f-sdesc'].every(q => { const e = p.querySelector(q); return !!e && !!(e.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING); }); })()`));
-  ok('onglet Secteur : compteur des photos sur le groupe', await P.ev(`el.secCount.photos.textContent===String(S.photos.length)`));
+  // onglets Infos et PDF ; panneau Photos ouvert depuis la barre sous la photo
+  ok('onglets : Voies, Annotations, Infos, PDF', await P.ev(`[...document.querySelectorAll('#f-side .tab')].map(t => t.firstChild.textContent).join(',')`) === 'Voies,Annotations,Infos,PDF');
+  await P.click('#tab-infos'); await sleep(300);
+  ok('onglet Infos : nom, approche, orientation, description, interdiction, rien d\'autre', await P.ev(`(() => { const p = document.querySelector('#tp-infos'); return ['#f-sname','#f-approach','#f-orientation','#f-sdesc','#f-swarn'].every(q => !!p.querySelector(q)) && !p.querySelector('#f-pdf-layout, #sec-ill, .thumbs, #sec-ref, #sec-display') && !document.querySelector('#sec-up, #sec-del, #sec-more'); })()`));
+  ok('onglet Infos : lien vers la page du site pour gérer les secteurs', await P.ev(`(() => { const a = document.querySelector('#f-secmgmt a'); return !!a && a.getAttribute('href') === '/edit/site/demo'; })()`));
+  await P.click('#tab-pdf'); await sleep(300);
+  ok('onglet PDF : aperçu, mise en page, illustrations', await P.ev(`(() => { const p = document.querySelector('#tp-pdf'); return !p.hidden && !!p.querySelector('#f-pdf-thumb') && !!p.querySelector('#f-pdf-layout') && !!p.querySelector('#sec-ill'); })()`));
+  ok('Photos : panneau fermé, compteur sur le bouton', await P.ev(`document.querySelector('#f-photos-panel').hidden && document.querySelector('#f-photos').getAttribute('aria-expanded') === 'false' && el.secCount.photos.textContent === String(S.photos.length)`));
+  await P.click('#f-photos'); await sleep(200);
+  ok('Photos : vignettes, ajout, réglages, affichage sur la photo, image de référence', await P.ev(`(() => { const g = document.querySelector('#f-photos-panel'); return !g.hidden && !!g.querySelector('#f-photo-add') && !!g.querySelector('.photoopts') && !!g.querySelector('#sec-display') && !!g.querySelector('[id^="f-ts-"]') && !!g.querySelector('#sec-ref'); })()`));
+  await P.press('Escape', 0, 'Escape'); await sleep(200);
+  ok('Photos : Échap ferme le panneau', await P.ev(`document.querySelector('#f-photos-panel').hidden && document.querySelector('#f-photos').getAttribute('aria-expanded') === 'false'`));
   // page du site : « Tracer (k) » ouvre le secteur sur la première voie sans tracé
   await P.ev(`AS.flush()`); await P.settle();
   fs.appendFileSync(sector, '  - num: "7"\n    name: Sans tracé\n    grade: 5a\n');

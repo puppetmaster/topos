@@ -114,7 +114,7 @@ try {
   ok('plein écran : Annuler en icône, comme l\'en-tête', await P.ev(`!!document.querySelector('.fsgrp .fsonly svg.hico')`));
   // Infos : le panneau à côté de la photo, qui rétrécit ; la voie reste visible
   await P.click('#f-fsinfo'); await sleep(800);
-  const sb = await box('#stage'), side = await box('.side');
+  const sb = await box('#stage'), side = await box('#f-side');
   ok('Infos : panneau à côté de la photo, sans la recouvrir', side.w > 200 && sb.r <= side.x + 1, JSON.stringify([sb, side]));
   ok('Infos : voie choisie toujours visible', inside(await selRect(), sb), JSON.stringify([await selRect(), sb]));
   // Échap : d'abord le panneau, puis la voie, puis le plein écran (même ordre que Retour)

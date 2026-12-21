@@ -1,5 +1,5 @@
 'use strict';
-/* « Mise en page PDF » de l'onglet Secteur : fenêtre qui montre les pages du PDF du secteur enregistré (rendues seules
+/* « Mise en page PDF » de l'onglet PDF : fenêtre qui montre les pages du PDF du secteur enregistré (rendues seules
    par Typst, API GET /api/pdf-preview/{site}/{secteur}, voir internal/editor/pdf_preview_api.go) avec, en surimpression,
    le cadre de chaque bloc posé par le gabarit : titre, description, photos, liste des voies, illustrations, et la
    position de chaque voie dans la liste (repères « route »). Les cadres sont positionnés en pourcentages de la page
@@ -69,17 +69,17 @@ const pdfbWantTxt = (want, il) => (want === 'route' ? 'après la voie ' + il.rou
 /** Une illustration : texte de son emplacement actuel. */
 const pdfbWhere = il => (PDFB_PLACE_TXT[il.place || 'auto'] || il.place) + ((il.place || 'auto') === 'auto' ? ' · largeur ' + illSizeTxt(il) + ' · ' + (il.side === 'left' ? 'à gauche' : 'à droite') : '');
 
-// ----- aperçu du PDF dans le groupe PDF de l'onglet Secteur -----
+// ----- aperçu du PDF dans l'onglet PDF -----
 // Les pages du secteur enregistré (même rendu que la fenêtre, mis en cache par le serveur) en petites images, dans un
 // bouton qui ouvre « Mise en page PDF », et sous elles les illustrations déplacées faute de place. Recalculé après
-// chaque enregistrement (avec un délai), seulement quand l'onglet Secteur est ouvert ; sinon à son ouverture.
+// chaque enregistrement (avec un délai), seulement quand l'onglet PDF est ouvert ; sinon à son ouverture.
 const PT = { timer: 0, token: 0, stale: true, d: null, err: '', busy: false };
 const PT_MAX = 4; // pages montrées
 
 function pdfThumbSchedule(ms = 1200) {
   PT.stale = true;
   clearTimeout(PT.timer);
-  if (!el.pdfThumb || S.tab !== 'sector') return; // recalculé à l'ouverture de l'onglet
+  if (!el.pdfThumb || S.tab !== 'pdf') return; // recalculé à l'ouverture de l'onglet
   if (!PT.busy) { PT.busy = true; renderPdfThumb(); } // l'image affichée n'est plus à jour : grisée jusqu'au nouveau rendu
   PT.timer = setTimeout(pdfThumbLoad, ms);
 }
@@ -146,7 +146,7 @@ async function pdfBlocksDialog(sel) {
   const tray = h('div', { class: 'pbtray', hidden: true });
   const moved = h('div', { class: 'banner warn pbmoved', role: 'status', hidden: true });
   const layoutNote = h('div', { class: 'pblayoutnote' });
-  // photos dans le PDF (pdf_photos, pdf_side) : mêmes réglages que le groupe PDF de l'onglet Secteur
+  // photos dans le PDF (pdf_photos, pdf_side) : mêmes réglages que l'onglet PDF
   const photoRow = h('div', { class: 'pbphotos' });
   const renderPhotoRow = () => photoRow.replaceChildren(...pdfLayoutControls(mut => commit(mut), 'pb-', false));
   const bar = h('div', { class: 'pbbar' });

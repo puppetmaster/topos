@@ -239,7 +239,7 @@ Champ facultatif `warning: "texte"` sur `site.yaml`, un secteur et une voie (`mo
   `routes[].warned` ; `POST` : `warning` du secteur et `routes[].warning` absents ou `null` = inchangés, `""` = retirés ;
   400 clair (« avertissement du secteur : 200 caractères au plus », « voie "11" : avertissement : une seule ligne… »).
   `GET/POST /api/site/{site}` : `warning` (idem, `limits.warning`) ; `GET /api/topo` : `warn` sur les secteurs et les
-  sites. Éditeur : champ « Interdiction / avertissement » (fiche de voie, onglet Secteur, page Site), dans l'historique
+  sites. Éditeur : champ « Interdiction / avertissement » (fiche de voie, onglet Infos du secteur, page Site), dans l'historique
   (`warning` est dans l'instantané de `snap()`), `Ctrl+S`, conflit de date comme les autres champs ; sens interdit
   (`.wsign`, dessiné en CSS ou en SVG) dans la liste des voies, sur les pastilles de la photo et sur les cartes de l'accueil.
 
@@ -1561,9 +1561,11 @@ Principe : rien n'est supprimé, le rare est rangé (repliés, menus). Fichiers 
   dernier point = Terminer). En `select`, `Maj`+clic insère (`insertOnCurve` / segment le plus proche). Un tracé à un seul
   point est « en cours » : retiré en quittant `draw`, et jamais envoyé au serveur (voir `snapshot`). Fiche : `renderForm`
   en deux parties : données de la voie dans la fiche, rendu sur la photo dans « Sur la photo » (`#f-onphoto`, `S.onphoto` /
-  `pref('onphoto')`, présent seulement avec un tracé ; son contenu n'est construit qu'à l'ouverture). Onglet Secteur : groupes
-  `group()` Photos (`#grp-photos`) et PDF (`#grp-pdf`), « Image de référence » dans « Plus d'options » (`showTab('ref')` ouvre
-  les sections parentes). Page d'un site : `first_untraced` (`/api/topo`, numéro de la première voie sans tracé) alimente « Tracer (k) ». Menus : `kebab(label, items, {text, id})`
+  `pref('onphoto')`, présent seulement avec un tracé ; son contenu n'est construit qu'à l'ouverture). Onglets `infos`
+  (`#tp-infos` : données du secteur, lien vers la page du site pour gérer les secteurs) et `pdf` (`#tp-pdf` : aperçu,
+  mise en page, illustrations) ; photos, affichage et image de référence dans le panneau `#f-photos-panel`, par-dessus
+  la photo, ouvert par `#f-photos` de la barre du bas (`showPhotos`, `showTab('photos' | 'ref')` ; Échap le ferme via
+  `stepBack`). Ce panneau porte la classe `side` pour les styles des champs : la mise en page de la colonne vise `#f-side`. Page d'un site : `first_untraced` (`/api/topo`, numéro de la première voie sans tracé) alimente « Tracer (k) ». Menus : `kebab(label, items, {text, id})`
   (positionnés en `fixed`, éléments cochables, icônes).
 - **Moteur d'enregistrement** (`Autosave.create({ snapshot, saved, send, onState, onConflict, readOnly })`). La page fournit
   `snapshot()` → `{ key, body, problems }` : `body` est ce qui serait écrit, les parties invalides y gardent leur dernière
