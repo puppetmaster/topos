@@ -230,6 +230,14 @@ func CreateZoom(s *Sector, p Photo, modTimeNano int64) (int64, []string, error) 
 	if err := ValidPart(p.Part); err != nil {
 		return 0, nil, fmt.Errorf("sous-secteur : %w", err)
 	}
+	if p.References == nil { // calques de la vue d'ensemble, recalés sur le zoom
+		of := s.Photo(z.Of)
+		for _, r := range of.References {
+			if nr, ok := z.RefIn(r, of); ok {
+				p.References = append(p.References, nr)
+			}
+		}
+	}
 	moves := zoomMoves(s.Routes, z, p.ID)
 	mt, err := AddPhoto(s.Path, p, modTimeNano)
 	if err != nil || len(moves) == 0 {
@@ -253,4 +261,36 @@ func CreateZoom(s *Sector, p Photo, modTimeNano int64) (int64, []string, error) 
 	}
 	mt, err = SaveSector(s.Path, e, mt)
 	return mt, nums, err
+}
+
+// RefIn recale une image de référence de la photo découpée (z.Of, photo of) sur la vue zoomée : même
+// fichier, même opacité, calage recalculé pour que le calque tombe au même endroit de la falaise.
+// Le calage (Reference.Transform, dessiné par applyRef dans l'éditeur) place le coin haut gauche de
+// l'image à (dx·W, dy·H), lui donne la largeur échelle·W et la tourne autour de son centre : on garde
+// le centre et la taille en pixels de la photo d'origine. ok est faux si le calque ne touche pas le cadre.
+func (z *Zoom) RefIn(r Reference, of *Photo) (Reference, bool) {
+	t := r.EffTransform()
+	W, H := float64(of.Width), float64(of.Height)
+	if W <= 0 || H <= 0 {
+		W, H = 1, 1/of.Aspect()
+	}
+	asp := 1.0
+	if r.Width > 0 && r.Height > 0 {
+		asp = float64(r.Width) / float64(r.Height)
+	}
+	rw, rh := t[2]*W, t[2]*W/asp // taille du calque, en pixels de la photo d'origine
+	cx, cy := t[0]*W+rw/2, t[1]*H+rh/2
+	x0, y0, zw, zh := z.Rect[0]*W, z.Rect[1]*H, z.Rect[2]*W, z.Rect[3]*H
+	// recouvrement (boîte englobante du calque tourné)
+	a := t[3] * math.Pi / 180
+	bw := (math.Abs(rw*math.Cos(a)) + math.Abs(rh*math.Sin(a))) / 2
+	bh := (math.Abs(rw*math.Sin(a)) + math.Abs(rh*math.Cos(a))) / 2
+	if cx+bw <= x0 || cx-bw >= x0+zw || cy+bh <= y0 || cy-bh >= y0+zh {
+		return r, false
+	}
+	s := t[2] * W / zw
+	nr := r
+	r4 := func(v float64) float64 { return math.Round(v*1e4) / 1e4 }
+	nr.Transform = []float64{r4((cx - x0 - rw/2) / zw), r4((cy - y0 - rh/2) / zh), r4(s), t[3]}
+	return nr, true
 }

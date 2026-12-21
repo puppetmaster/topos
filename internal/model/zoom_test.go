@@ -151,3 +151,42 @@ func TestZoomOrphan(t *testing.T) {
 		t.Errorf("après retrait :\n%s", got)
 	}
 }
+
+// TestZoomRefIn : un calque de la vue d'ensemble garde sa place sur la falaise une fois recalé sur le zoom.
+func TestZoomRefIn(t *testing.T) {
+	of := &Photo{ID: "g", Width: 400, Height: 100}
+	r := Reference{File: "ref.jpg", Width: 200, Height: 100, Transform: []float64{0.25, 0.1, 0.5, 12}}
+	z := &Zoom{Of: "g", Rect: [4]float64{0.5, 0, 0.5, 1}}
+	got, ok := z.RefIn(r, of)
+	if !ok || got.File != "ref.jpg" || len(got.Transform) != 4 {
+		t.Fatalf("RefIn : %v %+v", ok, got)
+	}
+	if want := []float64{-0.5, 0.1, 1, 12}; got.Transform[0] != want[0] || got.Transform[1] != want[1] || got.Transform[2] != want[2] || got.Transform[3] != want[3] {
+		t.Errorf("calage %v, attendu %v", got.Transform, want)
+	}
+	if r.Transform[0] != 0.25 {
+		t.Error("calque d'origine modifié")
+	}
+	if _, ok := (&Zoom{Of: "g", Rect: [4]float64{0.8, 0, 0.2, 1}}).RefIn(Reference{File: "x", Width: 200, Height: 100, Transform: []float64{0.25, 0.1, 0.5, 0}}, of); ok {
+		t.Error("calque hors du cadre gardé")
+	}
+}
+
+// TestAddPhotoImplicit : la photo d'un tracé, implicite quand le secteur n'en a qu'une, est écrite quand
+// on en ajoute une deuxième.
+func TestAddPhotoImplicit(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "s.yaml")
+	src := "name: S\nphotos:\n  - id: g\n    file: g.jpg\nroutes:\n  - num: \"1\"\n    name: Un\n    line:\n      points: [[0.1, 0.9], [0.1, 0.1]]\n  - num: \"2\"\n    name: Deux\n    line: {photo: g, points: [[0.2, 0.9], [0.2, 0.1]]}\n"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fi, _ := os.Stat(path)
+	if _, err := AddPhoto(path, Photo{ID: "z", File: "z.jpg"}, fi.ModTime().UnixNano()); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(path)
+	if n := strings.Count(string(got), "photo: g"); n != 2 {
+		t.Errorf("%d tracés sur g, attendu 2 :\n%s", n, got)
+	}
+}

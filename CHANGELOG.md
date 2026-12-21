@@ -10,6 +10,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Éditeur : « + Nouvelle zone… » dans le menu des zones, au-dessus de la liste des voies, pour découper un
+  sous-secteur sans passer par le panneau Photos. Les images de référence de la vue d'ensemble sont ajoutées au zoom,
+  recalées au même endroit.
 - Éditeur : le bouton « Publier » porte une coche quand rien n'est en attente (infobulle : « À jour », avec l'heure
   de la dernière vérification de la sauvegarde en ligne). Si les modifications en attente partent sans passer par la
   fenêtre Publier (envoi git à la main, autre outil), un message le dit.
@@ -20,6 +23,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   l'image d'origine (pleine résolution), l'ajoute comme vue zoomée, et y déplace les tracés qui tiennent dans le
   cadre. Sur la vue d'ensemble, les tracés déduits sont pâles et non modifiables ; un clic ouvre le zoom.
 - Format 4 : `zoom` ; l'éditeur l'écrit dans le fichier racine dès qu'un secteur en utilise un.
+
+### Corrigé
+- Ajouter une deuxième photo à un secteur ne rend plus invalides ses tracés sans `photo` (implicite tant qu'il n'y en
+  a qu'une) : la photo y est écrite.
 
 ## [0.18.0] - 2026-12-21
 
