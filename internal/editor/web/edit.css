@@ -354,8 +354,6 @@ label .val { float: right; font-variant-numeric: tabular-nums; color: var(--fg);
 .side label.inline { display: flex; align-items: center; gap: var(--s2); color: var(--fg); margin: 0; }
 
 /* grande voie : l'échelle des longueurs (sommet en haut, comme sur la photo) */
-.form details.bigwall { margin-top: var(--s3); }
-.form details.bigwall > summary .muted { margin-left: auto; font-weight: 400; white-space: nowrap; }
 .ladder { display: flex; flex-direction: column; gap: var(--s1); }
 .bwcard { border: 1px solid var(--border); border-radius: var(--r); padding: var(--s2); background: var(--surface); display: grid; gap: var(--s1); cursor: pointer; }
 .bwcard.sel { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
@@ -803,8 +801,6 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .photobox select { min-height: var(--ctl-h-sm); max-width: 11rem; padding: 0 var(--s2); border: 1px solid var(--input-border); border-radius: var(--r); background: var(--surface); }
 .stagebar .kebabbox { flex: none; }
 /* colonne de droite : fiche courte, sections repliables */
-.form .row2c { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); gap: var(--s3); margin-top: var(--s3); }
-.form .row2c > label { margin-top: 0; }
 .form > label { margin-top: var(--s3); }
 .form .drawcall { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); margin-top: var(--s4); }
 .form .drawcall .note { margin: 0; }
@@ -841,7 +837,7 @@ details.sect details.sect { border-top-style: dashed; }
 .renumlist { list-style: none; margin: var(--s3) 0 0; padding: 0; max-height: 45vh; overflow: auto; display: grid; gap: var(--s1, .25rem); font-variant-numeric: tabular-nums; }
 .renumlist .was { color: var(--muted, inherit); text-decoration: line-through; }
 .renumlist .nm { color: var(--muted, inherit); }
-@media (max-height: 800px) { .form .row2c, .form .row { margin-top: var(--s2); } .form > label { margin-top: var(--s2); } }
+@media (max-height: 800px) { .form .metarow, .form .row { margin-top: var(--s2); } .form > label { margin-top: var(--s2); } }
 .stagecol > .guide { grid-row: 1; } .stagecol > .toolbar { grid-row: 2; } .stagecol > .stagewrap { grid-row: 3; } .stagecol > .stagebar { grid-row: 4; }
 
 .menu { min-width: 14rem; max-width: 21rem; }
@@ -1643,10 +1639,60 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .cardfoot:not(:has(.draghandle, .f-trace)) .kebab { background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
 
 /* fiche d'une voie : le numéro et le nom sont le titre (champs modifiables) */
-.form .titlerow { display: flex; gap: var(--s2); align-items: center; margin-bottom: var(--s3); }
-.form .titlerow #f-num { flex: none; width: 3.2rem; text-align: center; font-weight: 700; font-size: 1.1rem; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
-.form .titlerow #f-name { flex: 1 1 auto; min-width: 0; font-weight: 650; font-size: 1.1rem; }
-.form details#f-data > summary .muted { font-weight: 400; }
+/* le nom se lit comme un titre : sans cadre tant qu'on ne le survole ni ne le modifie */
+.form .titlerow { display: flex; gap: var(--s2); align-items: center; margin-bottom: var(--s2); }
+.form .titlerow #f-num { flex: none; width: 3.2rem; margin-top: 0; text-align: center; font-weight: 700; font-size: 1.1rem; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--input-border); }
+.side .form .titlerow #f-name { flex: 1 1 auto; min-width: 0; margin-top: 0; padding-left: var(--s2); font-weight: 700; font-size: 1.25rem; border-color: transparent; background: transparent; }
+.side .form .titlerow #f-name:hover { border-color: var(--border); }
+.side .form .titlerow #f-name:focus { border-color: var(--input-border); background: var(--bg); }
+/* cotation, longueur, statut : une ligne ; pastille de couleur et unité dans les champs */
+.form .metarow { display: grid; grid-template-columns: minmax(0, 6rem) minmax(0, 5.5rem) minmax(0, 1fr); gap: var(--s2); margin-top: var(--s2); }
+.form .metarow > label { margin-top: 0; }
+.inbox { position: relative; display: block; }
+.inbox .gradebadge { position: absolute; left: .55rem; top: calc(50% + var(--s1) / 2); transform: translateY(-50%); margin: 0; pointer-events: none; }
+.side .inbox.gradein input { padding-left: 1.8rem; }
+.inbox .unit { position: absolute; right: .6rem; top: calc(50% + var(--s1) / 2); transform: translateY(-50%); font-size: 12px; color: var(--muted); pointer-events: none; }
+.side .inbox.unitin input { padding-right: 1.6rem; -moz-appearance: textfield; }
+.inbox.unitin input::-webkit-inner-spin-button, .inbox.unitin input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.form .note.calc { margin-top: var(--s1); }
+/* « + Interdiction ou avertissement » : un lien discret tant qu'il n'y en a pas */
+.linkbtn { display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 13px; cursor: pointer; }
+.linkbtn:hover { text-decoration: underline; }
+.form .warnbox { margin-top: var(--s2); }
+.form .warnbox .note { margin: var(--s1) 0 0; }
+/* cartes repliables de la fiche (grande voie, sur la photo) : en-tête teinté, titre et résumé du contenu */
+.form details.card { margin-top: var(--s4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.form details.card > summary { list-style: none; display: flex; align-items: center; gap: var(--s2); min-height: var(--ctl-h); padding: var(--s1) var(--s3); background: var(--surface2); cursor: pointer; }
+.form details.card > summary::-webkit-details-marker { display: none; }
+.form details.card > summary::after { content: "▸"; flex: none; color: var(--muted); transition: transform .12s; }
+.form details.card[open] > summary::after { transform: rotate(90deg); }
+.form details.card[open] > summary { border-bottom: 1px solid var(--border); }
+.form details.card > summary:focus-visible { outline-offset: -2px; }
+.cardtitle { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--fg); }
+.cardsum { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.form .cardbody { padding: var(--s3); }
+.form .cardbody > :first-child { margin-top: 0; }
+.form .bwactions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.form .bwactions .note { margin: 0; }
+.form .ladder + .bwactions { margin-top: var(--s2); }
+.form .frombox { margin-top: 0; }
+/* nom le long du tracé : interrupteur, puis ses réglages seulement s'il est allumé */
+.side input[type=checkbox].switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 2.2rem; height: 1.25rem; border-radius: 999px; background: var(--input-border); cursor: pointer; transition: background .12s; }
+.side input[type=checkbox].switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: calc(1.25rem - 4px); height: calc(1.25rem - 4px); border-radius: 50%; background: #fff; transition: left .12s; }
+.side input[type=checkbox].switch:checked { background: var(--accent); }
+.side input[type=checkbox].switch:checked::after { left: calc(100% - 1.25rem + 2px); }
+.form .switchrow { min-height: var(--ctl-h-sm); font-size: 13px; cursor: pointer; }
+.nameopts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2) var(--s3); align-items: center; margin-top: var(--s3); }
+.nameopts[hidden] { display: none; }
+.nameopts .k { font-size: 12px; color: var(--muted); }
+.nameopts .rangerow .val { float: none; min-width: 2.8rem; text-align: right; font-size: 12px; }
+.form .seg { display: inline-flex; justify-self: start; }
+.form .seg .btn { border-radius: 0; }
+.form .seg .btn + .btn { margin-left: -1px; }
+.form .seg .btn:first-child { border-radius: var(--r) 0 0 var(--r); }
+.form .seg .btn:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.form .seg .btn[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); position: relative; }
+.form .cardbody .belaybox { margin-top: var(--s3); }
 
 /* ----- couvertures composées (cover-editor.js) : page à l'échelle, textes en unités de sa hauteur (cqh) ----- */
 .cvpage { position: relative; overflow: hidden; container-type: size; background: var(--surface2); width: 100%; user-select: none; }

@@ -264,9 +264,12 @@ function useCalc(r, what) {
   renderList(); renderSvg(); updateStatus(); syncCalc();
 }
 
+// résumé de la carte « Grande voie » (à droite de son titre) : nombre de longueurs, total, ⚠ si les relais ne collent pas
 function bigwallSummary(r) {
-  const list = r.pitches || [], n = nPitches(r);
-  return list.length ? `Grande voie · ${list.length} longueur${list.length > 1 ? 's' : ''}` + (r.line && n !== list.length ? ' ⚠' : '') : 'Grande voie';
+  const list = r.pitches || [], n = nPitches(r), P = list.length;
+  if (!P) return r.line && r.line.from ? 'départ commun' : 'une longueur';
+  const total = list.reduce((a, p) => a + (p.length || 0), 0);
+  return `${P} longueur${P > 1 ? 's' : ''}` + (total && P > 1 ? ` · Σ ${total} m` : '') + (r.line && n !== P ? ' ⚠' : '');
 }
 
 function pitchBanner(r) {
@@ -290,10 +293,10 @@ function fromBox(r) {
     h('option', { value: '' }, 'Aucun'), opts.map(o => h('option', { value: o.value }, o.label)));
   sel.value = cur;
   return h('div', { class: 'frombox' + (f && !ok ? ' bad' : '') },
-    h('label', null, 'Départ commun', sel),
+    h('label', { title: 'Plusieurs voies qui partent du même relais : choisissez-le ici plutôt que de retracer la longueur commune. Une variante qui part d\'ailleurs : commencez son tracé sur un point de la voie d\'origine (aimant).' }, 'Départ commun', sel),
     f && !ok ? h('p', { class: 'note warn', id: 'f-from-bad' }, 'La voie de référence ou son point de départ n\'existe plus : le tracé n\'est pas raccordé.')
-      : f ? h('p', { class: 'note', id: 'f-from-note' }, `Le tracé propre part du ${fromWhere(f)} de la voie ${fr.ref.num} ; la partie commune est dessinée par cette voie (pointillé sur la photo). Décrivez toutes les longueurs, la commune comprise.`)
-        : h('p', { class: 'note' }, 'Plusieurs voies qui partent du même relais : choisissez-le ici plutôt que de retracer la longueur commune. Une variante qui part d\'ailleurs : commencez son tracé sur un point de la voie d\'origine (aimant).'));
+      : f ? h('p', { class: 'note', id: 'f-from-note', title: 'La partie commune est dessinée par la voie ' + fr.ref.num + ' (pointillé sur la photo).' }, `Partie commune avec la voie ${fr.ref.num} : décrivez-la aussi dans les longueurs.`)
+        : null);
 }
 
 function bigwall(r) {
@@ -362,14 +365,14 @@ function bigwall(r) {
     sortable(ladder, { itemSel: '.bwcard', key: e => e.dataset.pid, label: e => 'Longueur ' + e.dataset.n, undo: false, enabled: () => true,
       onMove: (from, to) => movePitchTo(r, P - 1 - from, P - 1 - to) });
   }
-  const total = list.reduce((a, p) => a + (p.length || 0), 0);
-  const det = h('details', { class: 'more bigwall', id: 'f-bigwall', open: open || null, ontoggle: ev => { S.bw.set(r.id, ev.target.open); } },
-    h('summary', null, bigwallSummary(r), total && P > 1 ? h('span', { class: 'muted' }, `Σ ${total} m`) : null),
-    fromBox(r),
-    pitchBanner(r),
-    P ? ladder : h('p', { class: 'note' }, 'Voie d\'une seule longueur. Pour une grande voie, ajoutez ses longueurs : une par relais, du pied vers le sommet.'),
-    h('div', { class: 'bwactions' }, h('button', { class: 'btn sm', id: 'f-pitch-add', type: 'button', onclick: () => addPitch(r) }, P ? '+ Longueur' : '+ Décrire les longueurs')));
-  return det;
+  const add = h('button', { class: 'btn sm', id: 'f-pitch-add', type: 'button', onclick: () => addPitch(r) }, P ? '+ Longueur' : '+ Décrire les longueurs');
+  return h('details', { class: 'card bigwall', id: 'f-bigwall', open: open || null, ontoggle: ev => { S.bw.set(r.id, ev.target.open); } },
+    h('summary', null, h('span', { class: 'cardtitle' }, 'Grande voie'), h('span', { class: 'cardsum' }, bigwallSummary(r))),
+    h('div', { class: 'cardbody' },
+      fromBox(r),
+      pitchBanner(r),
+      P ? ladder : null,
+      h('div', { class: 'bwactions' }, add, P ? null : h('span', { class: 'note' }, 'une par relais, du pied au sommet'))));
 }
 
 function selectPitch(pid, o) {

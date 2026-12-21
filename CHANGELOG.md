@@ -22,6 +22,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   relais : dans l'éditeur, commencer le tracé d'une variante sur un point de la voie d'origine (aimant), ou y glisser
   le premier point d'une voie déjà tracée, ou amener un point de la voie d'origine sur son pied, la fait partir de là ; la partie commune n'est dessinée qu'une fois (PDF, site) et suit les points ajoutés ou retirés avant elle.
 
+### Modifié
+- Éditeur : fiche d'une voie plus lisible. Le nom se lit comme un titre ; cotation, longueur et statut tiennent sur une
+  ligne (le repli « Plus » disparaît) ; l'interdiction est un lien tant qu'elle est vide. « Grande voie » et « Sur la
+  photo » deviennent des cartes dont l'en-tête résume le contenu ; « Nom le long du tracé » est un interrupteur qui
+  n'affiche côté (trois boutons), position et taille qu'une fois allumé ; les textes d'aide sont raccourcis.
+
 ### Corrigé
 - Éditeur : masquer les voies (H, ou depuis le panneau Annotations) ne masque plus les annotations de la photo (#80).
 - Éditeur : numéroter une voie en variante (« 23bis », « 12' ») ne décale plus les voies suivantes ; si elle quitte
