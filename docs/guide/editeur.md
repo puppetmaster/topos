@@ -273,7 +273,8 @@ annotations déjà posées gardent leurs réglages.
 
 ### L'onglet Voies
 
-La liste se filtre (`/`). « **À tracer (n)** » ne montre que les voies sans tracé. La voie choisie est dans l'adresse
+La liste se filtre (`/`). « **À tracer (n)** » ne montre que les voies sans tracé. Dans un secteur découpé en
+sous-secteurs, le menu des zones ne montre que les voies de l'une d'elles et affiche sa photo. La voie choisie est dans l'adresse
 (`#voie-12`) : un rechargement ou un lien la rouvre.
 
 - **+ Voie** ajoute une voie au numéro suivant, curseur sur le nom, puis propose « Tracer cette voie ».
@@ -304,7 +305,9 @@ est en couleur.
   web](contenu.md#mise-en-page-dun-secteur-dans-le-pdf)).
 - Le bouton **Photos**, sous la photo, ouvre par-dessus elle le panneau des photos : ajouter, réordonner, légende,
   crédit, remplacer ; pour la photo choisie, son **affichage** (ce qui est dessiné dessus, taille du texte) et son
-  **image de référence**. `Échap` ou × le ferme.
+  **image de référence**. `Échap` ou × le ferme. Le champ **Sous-secteur** nomme la zone que montre la photo (vue
+  zoomée d'un secteur très large) : le PDF et la page web en font une partie titrée, avec les voies tracées sur elle ;
+  vide, la photo est la vue d'ensemble (voir [Sous-secteurs](../format.md#sous-secteurs)).
 
 ### Ce que vous voyez est ce qui sera imprimé
 

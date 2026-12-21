@@ -121,6 +121,8 @@ type photoJSON struct {
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
 	NoTitle bool   `json:"no_title"`
+	// Part : nom du sous-secteur dont la photo est la vue (vide : vue d'ensemble).
+	Part    string `json:"part"`
 	URL     string `json:"url"`
 	W       int    `json:"w"`
 	H       int    `json:"h"`

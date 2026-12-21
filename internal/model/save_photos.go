@@ -260,6 +260,13 @@ func applyPhotos(root *yaml.Node, photos []PhotoEdit) error {
 				mapDel(pn, "no_title")
 			}
 		}
+		if pe.Part != nil {
+			pt := strings.TrimSpace(*pe.Part)
+			if err := ValidPart(pt); err != nil {
+				return fmt.Errorf("photo %q : part : %w", pe.ID, err)
+			}
+			setStr(pn, "part", pt, true, photoKeyOrder)
+		}
 		if pe.Overlay != nil {
 			if !ValidOverlay(*pe.Overlay) {
 				return fmt.Errorf("photo %q : overlay %q inconnu (full|badges|none)", pe.ID, *pe.Overlay)

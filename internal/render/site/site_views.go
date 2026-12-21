@@ -178,6 +178,10 @@ type SectorView struct {
 	Photos        []*PhotoView
 	Illustrations []*IllustrationView
 	Routes        []*RouteView
+	// Overview, Parts : sous-secteurs (model.Sector.Parts) ; Parts vide = secteur d'un seul tenant.
+	// Overview : photos de la vue d'ensemble ; les photos de chaque sous-secteur sont dans Parts.
+	Overview []*PhotoView
+	Parts    []*PartView
 	// Banner : avertissements du secteur (site, secteur, voies regroupées) ; Warn :
 	// un avertissement touche le secteur (sens interdit sur sa carte).
 	Banner *BannerView
@@ -191,6 +195,21 @@ type SectorView struct {
 	// AnnotSprite : symboles des pictogrammes et motif des zones des photos.
 	AnnotSprite template.HTML
 	URL         string // relatif à la racine du site
+}
+
+// PartView : un sous-secteur de la page de secteur : nom, ancre, photos et voies. Range : premier
+// et dernier numéro de ses voies (« 12–31 »).
+type PartView struct {
+	Name, Anchor, Range string
+	Photos              []*PhotoView
+	Routes              []PartRoute
+}
+
+// PartRoute : une voie d'un sous-secteur ; Dup : déjà listée dans un sous-secteur précédent
+// (voie tracée dans deux zones), sa fiche n'y porte pas d'id.
+type PartRoute struct {
+	*RouteView
+	Dup bool
 }
 
 // HistView : part d'une bande dans le secteur.

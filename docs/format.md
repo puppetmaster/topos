@@ -59,7 +59,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 |---|---|---|
 | 1 | décembre 2026 (0.x) | Première version numérotée : le format décrit dans ce document. Les topos écrits avant, sans `format:`, sont au format 1. |
 | 2 | 0.11 | Couvertures composées : clé `cover_design:` de `topo.yaml` et de `site.yaml`. L'éditeur écrit `format: 2` dans `topo.yaml` (ou dans `library.yaml` pour un site de bibliothèque) dès qu'une couverture composée est enregistrée ; un topo qui n'en a pas reste au format 1, lisible par les versions précédentes. |
-| 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`) et abréviation (`abbr:`). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
+| 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`) abréviation (`abbr:`) et [sous-secteurs](#sous-secteurs) (`part:` d'une photo). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
 
 ## Organisation des dossiers
 
@@ -253,9 +253,31 @@ borders:
 | `no_title` | booléen | `false` | La photo contient déjà son titre (aucun titre incrusté dans le PDF). |
 | `overlay` | `full` \| `badges` \| `none` | `full` | Ce que le PDF et le site dessinent : tout, les pastilles seules, rien (photo aux tracés peints). |
 | `pdf_side` | `left` \| `right` | au choix de la mise en page | Côté de la photo posée à côté de sa liste. |
+| `part` | texte (60 caractères, une ligne) | vide (vue d'ensemble) | Nom du [sous-secteur](#sous-secteurs) dont la photo est la vue zoomée (format 3). |
 | `text_scale` | nombre ou `{ grade, name, badge }` | 1 | Taille du texte sur les tracés de cette photo, de 0,3 à 3. Un nombre vaut pour les trois. |
 | `references` | liste de [Référence](#référence) | | Calques de l'éditeur, jamais publiés. |
 | `annotations` | liste d'[Annotation](#annotation) | | Sentiers, textes, pictogrammes et zones dessinés sur la photo. |
+
+### Sous-secteurs
+
+Un secteur très large se découpe en zones nommées sans devenir plusieurs secteurs : nom, description, approche,
+interdiction et liste des voies restent communs. Chaque photo qui porte un `part` est la vue zoomée d'une zone ; les
+photos sans `part` forment la vue d'ensemble. Deux photos du même nom font une seule zone.
+
+```yaml
+photos:
+  - { id: tout, file: ../images/fond-de-combe.jpg }        # vue d'ensemble
+  - { id: chauffe, file: ../images/fond-de-combe-1.jpg, part: Chauffe Marcel }
+  - { id: tension, file: ../images/fond-de-combe-2.jpg, part: Haute tension }
+```
+
+Les voies d'une zone sont celles tracées (`line` ou `lines`) sur ses photos : aucune plage de numéros à tenir à jour,
+une renumérotation ne change rien. Une voie tracée dans deux zones est dans les deux listes ; une voie sans tracé
+(ou tracée seulement sur la vue d'ensemble) suit la voie qui la précède.
+
+Le PDF montre la vue d'ensemble seule sur sa page (interdictions du site et du secteur, liste des zones), puis une
+partie par zone, titrée « Secteur – Zone », avec ses photos et ses voies (et les avertissements de ses voies) ;
+`pdf_photos` est alors sans effet. La page web suit le même plan, une ancre par zone.
 
 ### Référence
 

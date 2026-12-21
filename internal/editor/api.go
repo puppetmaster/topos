@@ -206,7 +206,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	// fait maintenant : une écriture entre-temps associerait l'ancien contenu à une date neuve.
 	v.MTime = sec.MTime
 	for _, p := range sec.Photos {
-		pj := photoJSON{ID: p.ID, File: p.File, Caption: p.Caption, Credit: p.Credit, NoTitle: p.NoTitle, URL: s.mediaURL(p.Abs), W: p.Width, H: p.Height, Overlay: p.EffOverlay(), PDFSide: p.PDFSide, TextScale: p.TextScale.Eff(), References: []refJSON{}, Annotations: p.Annotations}
+		pj := photoJSON{ID: p.ID, File: p.File, Caption: p.Caption, Credit: p.Credit, NoTitle: p.NoTitle, Part: p.Part, URL: s.mediaURL(p.Abs), W: p.Width, H: p.Height, Overlay: p.EffOverlay(), PDFSide: p.PDFSide, TextScale: p.TextScale.Eff(), References: []refJSON{}, Annotations: p.Annotations}
 		if pj.Annotations == nil {
 			pj.Annotations = []model.Annotation{}
 		}

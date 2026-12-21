@@ -27,19 +27,19 @@ import (
 //   - décrire le changement dans docs/format.md (« Historique du format »).
 //
 // Format 2 : couvertures composées (`cover_design:` de topo.yaml et de site.yaml).
-// Format 3 : étiquettes de rappel (`labels:` d'un tracé), voies voisines (`borders:`) et
-// abréviation d'un secteur (`abbr:`).
+// Format 3 : étiquettes de rappel (`labels:` d'un tracé), voies voisines (`borders:`),
+// abréviation d'un secteur (`abbr:`) et sous-secteurs (`part:` d'une photo).
 const FormatVersion = 3
 
 // FormatCoverDesign : premier format qui connaît `cover_design:`.
 const FormatCoverDesign = 2
 
-// FormatBorders : premier format qui connaît `labels:`, `borders:` et `abbr:` (secteurs).
+// FormatBorders : premier format qui connaît `labels:`, `borders:`, `abbr:` et `part:` (secteurs).
 const FormatBorders = 3
 
 // FormatNeeded : format qu'exige le contenu du secteur (1 s'il n'utilise aucune nouveauté).
 func (s *Sector) FormatNeeded() int {
-	if s.Abbr != "" || len(s.Borders) > 0 {
+	if s.Abbr != "" || len(s.Borders) > 0 || s.HasParts() {
 		return FormatBorders
 	}
 	for _, r := range s.Routes {

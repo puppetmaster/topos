@@ -513,6 +513,20 @@ type readMoreView struct {
 	Label string
 }
 
+// photoCtx, routeCtx : une photo ou une voie de la page de secteur, avec la page (gabarits
+// sector-photo et sector-route). Dup : voie déjà listée dans un sous-secteur précédent (sans id).
+type photoCtx struct {
+	Page any
+	P    *PhotoView
+	I    int
+}
+
+type routeCtx struct {
+	Page any
+	R    *RouteView
+	Dup  bool
+}
+
 func loadTemplates(th *theme.Theme) (*template.Template, error) {
 	root := template.New("").Funcs(template.FuncMap{
 		"pct":        func(f float64) string { return fmt.Sprintf("%.3f", f) },
@@ -524,8 +538,10 @@ func loadTemplates(th *theme.Theme) (*template.Template, error) {
 		"readmore": func(root string, pages []*PageView, label string) readMoreView {
 			return readMoreView{Root: root, Pages: pages, Label: label}
 		},
-		"join": strings.Join,
-		"rel":  func(root, p string) string { return root + p },
+		"photoctx": func(page any, p *PhotoView, i int) photoCtx { return photoCtx{page, p, i} },
+		"routectx": func(page any, r *RouteView, dup bool) routeCtx { return routeCtx{page, r, dup} },
+		"join":     strings.Join,
+		"rel":      func(root, p string) string { return root + p },
 		"relset": func(root, set string) string {
 			parts := strings.Split(set, ", ")
 			for i := range parts {

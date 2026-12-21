@@ -467,7 +467,10 @@ function initDom() {
   // « À tracer (n) » : n'affiche que les voies sans tracé complet (bouton absent quand tout est tracé)
   el.todoBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-todo', hidden: true, 'aria-pressed': 'false', onclick: () => toggleTodo(),
     title: 'Ne montrer que les voies sans tracé (ou avec un seul point)' }, 'À tracer');
-  el.quickBar = h('div', { class: 'quickbar' }, el.quickBtn, h('span', { class: 'note' }, 'Entrée : voie suivante'), el.todoBtn);
+  // « Sous-secteur » : ne montre que les voies d'une zone (photos nommées, voir sectorParts) ; absent sans zone
+  el.partSel = h('select', { id: 'f-part', 'aria-label': 'Sous-secteur', title: 'Ne montrer que les voies d\'un sous-secteur', onchange: ev => choosePart(ev.target.value) });
+  el.partBox = h('span', { class: 'partbox', hidden: true }, el.partSel);
+  el.quickBar = h('div', { class: 'quickbar' }, el.quickBtn, h('span', { class: 'note' }, 'Entrée : voie suivante'), el.todoBtn, el.partBox);
   el.listView = h('div', { id: 'listview' },
     h('div', { class: 'listtools' }, el.filter, h('button', { class: 'btn accent', id: 'f-addroute', onclick: addRoute, title: 'Ajouter une voie (après la sélection ; les numéros suivants se décalent si besoin)' }, '+ Voie'), h('span', { class: 'kebabbox' }, el.listMenu)),
     el.quickBar,

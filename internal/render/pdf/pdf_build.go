@@ -279,6 +279,7 @@ func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, k
 		ds.Routes = append(ds.Routes, dr)
 		d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, dr.Color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, dr.Warn})
 	}
+	ds.Overview, ds.Parts = pdfParts(st, s, t.Lang)
 	d.Sectors = append(d.Sectors, ds)
 	return nil
 }
@@ -495,6 +496,7 @@ var pdfLabels = map[string]render.Label{
 	"made_with": {"Réalisé avec", "Made with"},
 	"openers":   {"Les voies ont été ouvertes par :", "Routes opened by:"},
 	"page":      {"p.", "p."},
+	"parts":     {"Sous-secteurs", "Sub-sectors"},
 	"photo":     {"Photo", "Photo"},
 	"neighbors": {"Voies voisines", "Neighbouring routes"},
 	"preview":   {"aperçu", "preview"},
@@ -570,3 +572,52 @@ func sitePages(st *model.Site, prep func(src, name string) (string, int, int, er
 
 // CoverPath : miniature de couverture produite à côté du PDF (Renderer.Cover).
 func CoverPath(outDir, slug string) string { return filepath.Join(outDir, slug+"-cover.png") }
+
+// pdfParts : vue d'ensemble et sous-secteurs du secteur (nil, nil sans sous-secteur). Chaque
+// sous-secteur ne garde que les avertissements de ses voies, restreints à leurs numéros.
+func pdfParts(st *model.Site, s *model.Sector, lang string) ([]string, []SectorPart) {
+	overview, parts := s.Parts()
+	if parts == nil {
+		return nil, nil
+	}
+	pos := map[*model.Route]int{}
+	for i, r := range s.Routes {
+		pos[r] = i
+	}
+	ws := render.SectorWarnings(st, s)
+	ids := []string{}
+	for _, p := range overview {
+		ids = append(ids, p.ID)
+	}
+	out := make([]SectorPart, 0, len(parts))
+	for _, pt := range parts {
+		sp := SectorPart{Name: pt.Name, Photos: []string{}, Routes: []int{}, Warnings: []WarnItem{}}
+		for _, p := range pt.Photos {
+			sp.Photos = append(sp.Photos, p.ID)
+		}
+		nums := map[string]bool{}
+		for _, r := range pt.Routes {
+			sp.Routes = append(sp.Routes, pos[r])
+			nums[r.Num] = true
+		}
+		var mine []render.WarningItem
+		for _, w := range ws {
+			if w.Scope != render.ScopeRoute {
+				continue
+			}
+			var keep []string
+			for _, n := range w.Nums {
+				if nums[n] {
+					keep = append(keep, n)
+				}
+			}
+			if len(keep) > 0 {
+				w.Nums = keep
+				mine = append(mine, w)
+			}
+		}
+		sp.Warnings = append(sp.Warnings, warnItems(mine, lang)...)
+		out = append(out, sp)
+	}
+	return ids, out
+}

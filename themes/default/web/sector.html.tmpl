@@ -26,12 +26,87 @@
     {{end}}
   </div>
 
+  {{if .Parts}}
+  {{if .Overview}}<div class="sector-overview">
+  {{range $i, $p := .Overview}}{{template "sector-photo" (photoctx $ $p $i)}}{{end}}
+  </div>{{end}}
+  <nav class="parts-nav" aria-label="{{$.Labels.parts}}"><span class="parts-label">{{$.Labels.parts}} :</span>{{range $i, $pt := .Parts}}{{if $i}} · {{end}}<a href="#{{$pt.Anchor}}">{{$pt.Name}}</a>{{if $pt.Range}} <span class="parts-range">({{$pt.Range}})</span>{{end}}{{end}}</nav>
+  {{if .HasReveal}}<p class="hint js-only">{{$.Labels.tap_hint}}</p>{{end}}
+  {{range $n, $pt := .Parts}}
+  <section class="part" id="{{$pt.Anchor}}" aria-labelledby="{{$pt.Anchor}}-t">
+  <h2 class="part-title" id="{{$pt.Anchor}}-t"><a class="part-anchor" href="#{{$pt.Anchor}}">{{$pt.Name}}</a></h2>
   <div class="sector-body">
   <div class="sector-visual">
-  {{range $i, $p := .Photos}}
+  {{range $i, $p := $pt.Photos}}{{template "sector-photo" (photoctx $ $p 1)}}{{end}}
+  </div>
+  <div class="sector-list">
+  <div class="routes-area{{if and (eq $n 0) $.Sector.Illustrations}} with-ill{{end}}">
+  <ol class="routes">
+    {{range $pt.Routes}}{{template "sector-route" (routectx $ .RouteView .Dup)}}{{end}}
+  </ol>
+  {{if eq $n 0}}{{with $.Sector}}
+  {{if .Illustrations}}
+    <section class="illustrations" aria-label="{{$.Labels.illustrations}}">
+      {{range .Illustrations}}
+      <figure class="illustration" style="--col:{{.Col}};--row:{{.Row}};--rows:{{.Rows}};--mrow:{{.MRow}}">
+        <picture>{{if .Dark}}<source media="(prefers-color-scheme: dark)" srcset="{{relset $.Root .Dark.Srcset}}" sizes="(min-width: 1024px) 22rem, (min-width: 900px) 33vw, 100vw" width="{{.Dark.W}}" height="{{.Dark.H}}">{{end}}<img src="{{rel $.Root .Image.Src}}" srcset="{{relset $.Root .Image.Srcset}}" sizes="(min-width: 1024px) 22rem, (min-width: 900px) 33vw, 100vw" width="{{.Image.W}}" height="{{.Image.H}}" alt="{{.Image.Alt}}" loading="lazy"{{if .Dark}} class="cutout"{{end}}></picture>
+        {{if or .Caption .Credit}}<figcaption>{{.Caption}}{{if and .Caption .Credit}} — {{end}}{{.Credit}}</figcaption>{{end}}
+      </figure>
+      {{end}}
+    </section>
+    {{end}}
+  {{end}}{{end}}
+  </div>
+  </div>
+  </div>
+  </section>
+  {{end}}
+  {{else}}
+  <div class="sector-body">
+  <div class="sector-visual">
+  {{range $i, $p := .Photos}}{{template "sector-photo" (photoctx $ $p $i)}}{{end}}
+
+  </div>
+  <div class="sector-list">
+  {{if .HasReveal}}<p class="hint js-only">{{$.Labels.tap_hint}}</p>{{end}}
+
+  <div class="routes-area{{if .Illustrations}} with-ill{{end}}">
+  <ol class="routes">
+    {{range .Routes}}{{template "sector-route" (routectx $ . false)}}{{end}}
+  </ol>
+
+  {{if .Illustrations}}
+  <section class="illustrations" aria-label="{{$.Labels.illustrations}}">
+    {{range .Illustrations}}
+    <figure class="illustration" style="--col:{{.Col}};--row:{{.Row}};--rows:{{.Rows}};--mrow:{{.MRow}}">
+      <picture>{{if .Dark}}<source media="(prefers-color-scheme: dark)" srcset="{{relset $.Root .Dark.Srcset}}" sizes="(min-width: 1024px) 22rem, (min-width: 900px) 33vw, 100vw" width="{{.Dark.W}}" height="{{.Dark.H}}">{{end}}<img src="{{rel $.Root .Image.Src}}" srcset="{{relset $.Root .Image.Srcset}}" sizes="(min-width: 1024px) 22rem, (min-width: 900px) 33vw, 100vw" width="{{.Image.W}}" height="{{.Image.H}}" alt="{{.Image.Alt}}" loading="lazy"{{if .Dark}} class="cutout"{{end}}></picture>
+      {{if or .Caption .Credit}}<figcaption>{{.Caption}}{{if and .Caption .Credit}} — {{end}}{{.Credit}}</figcaption>{{end}}
+    </figure>
+    {{end}}
+  </section>
+  {{end}}
+  </div>
+
+  </div>
+  </div>
+
+  {{end}}
+
+  <nav class="pager" aria-label="Secteurs">
+    {{if $.Prev}}<a class="prev" rel="prev" href="{{$.Prev.Slug}}.html"><span>← {{$.Labels.prev}}</span> {{$.Prev.Name}}</a>{{else}}<span></span>{{end}}
+    {{if $.Next}}<a class="next" rel="next" href="{{$.Next.Slug}}.html"><span>{{$.Labels.next}} →</span> {{$.Next.Name}}</a>{{end}}
+  </nav>
+</main>
+{{end}}
+{{template "footer" .}}
+</body>
+</html>
+{{end}}
+
+{{define "sector-photo"}}{{$pg := .Page}}{{$p := .P}}{{$i := .I}}
   <figure class="photo">
     <div class="photo-wrap{{$p.OverlayClass}}" style="aspect-ratio:{{$p.Image.W}} / {{$p.Image.H}};--ar:{{printf "%.4f" $p.Aspect}};--grade-scale:{{$p.Scale $p.GradeScale}};--badge-scale:{{$p.Scale $p.BadgeScale}}">
-      <img src="{{rel $.Root $p.Image.Src}}" srcset="{{relset $.Root $p.Image.Srcset}}" sizes="(min-width: 1250px) 1200px, 100vw" width="{{$p.Image.W}}" height="{{$p.Image.H}}" alt="{{$p.Image.Alt}}"{{if gt $i 0}} loading="lazy"{{else}} fetchpriority="high"{{end}}>
+      <img src="{{rel $pg.Root $p.Image.Src}}" srcset="{{relset $pg.Root $p.Image.Srcset}}" sizes="(min-width: 1250px) 1200px, 100vw" width="{{$p.Image.W}}" height="{{$p.Image.H}}" alt="{{$p.Image.Alt}}"{{if gt $i 0}} loading="lazy"{{else}} fetchpriority="high"{{end}}>
       <svg class="overlay" viewBox="0 0 {{$p.VBW}} {{$p.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         {{with $p.Annots}}{{template "annot-shapes" .}}{{end}}
         {{range $p.Lines}}<g class="line{{if .WarnOwn}} warn{{end}}{{if .Pieces}} multi{{end}}{{if .Border}} border{{end}}" data-route="{{.RouteID}}" data-band="{{.Band}}" style="--c:{{.Color}};--h:{{halo .Color}}">{{if .Halo}}<path class="grand-halo" d="{{.Path}}"/>{{end}}<path class="halo{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/>{{if .Pieces}}{{$d := .Dotted}}{{range .Pieces}}<path class="stroke{{if $d}} dotted{{end}}" style="--c:{{.Color}};--h:{{halo .Color}}" d="{{.Path}}"/>{{end}}{{else}}<path class="stroke{{if .Dotted}} dotted{{end}}" d="{{.Path}}"/>{{end}}<path class="hit" d="{{.Path}}"/></g>
@@ -50,67 +125,34 @@
       {{end}}{{end}}
       {{with $p.Annots}}{{template "annot-marks" .}}{{end}}
       {{range $p.Lines}}{{$l := .}}{{range .Relays}}<svg class="relay" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" data-belay="{{.Type}}" style="left:{{pct .X}}%;top:{{pct .Y}}%" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}
-      <a class="badge{{if .Border}} border{{end}}" href="{{if .Href}}{{.Href}}{{else}}#{{.RouteID}}{{end}}" data-route="{{.RouteID}}" data-band="{{.Band}}"{{if .Warned}} data-warn="{{.WarnSide}}"{{end}} style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}};--h:{{halo .Color}}{{if .BadgeEasy}};--ce:{{.BadgeEasy}};--ch:{{.BadgeHard}}{{end}}"{{if .BadgeEasy}} data-grad{{end}} aria-label="{{$.Labels.route}} {{.Num}} — {{.Label}}{{if .Warned}} — {{$.Labels.warning}}{{end}}">{{.Num}}</a>
+      <a class="badge{{if .Border}} border{{end}}" href="{{if .Href}}{{.Href}}{{else}}#{{.RouteID}}{{end}}" data-route="{{.RouteID}}" data-band="{{.Band}}"{{if .Warned}} data-warn="{{.WarnSide}}"{{end}} style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}};--h:{{halo .Color}}{{if .BadgeEasy}};--ce:{{.BadgeEasy}};--ch:{{.BadgeHard}}{{end}}"{{if .BadgeEasy}} data-grad{{end}} aria-label="{{$pg.Labels.route}} {{.Num}} — {{.Label}}{{if .Warned}} — {{$pg.Labels.warning}}{{end}}">{{.Num}}</a>
       {{range .Recalls}}<a class="badge recall{{if $l.Border}} border{{end}}" href="{{if $l.Href}}{{$l.Href}}{{else}}#{{$l.RouteID}}{{end}}" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" tabindex="-1" aria-hidden="true" style="left:{{pct .X}}%;top:{{pct .Y}}%;--c:{{$l.Color}};--h:{{halo $l.Color}}{{if $l.BadgeEasy}};--ce:{{$l.BadgeEasy}};--ch:{{$l.BadgeHard}}{{end}}"{{if $l.BadgeEasy}} data-grad{{end}}>{{$l.Num}}</a>{{end}}
       {{end}}
-      <button type="button" class="zoom-btn js-only" data-zoom hidden aria-label="{{$.Labels.zoom}}" title="{{$.Labels.zoom}}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button type="button" class="zoom-btn js-only" data-zoom hidden aria-label="{{$pg.Labels.zoom}}" title="{{$pg.Labels.zoom}}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
-    {{if $p.Legend}}<ul class="belay-legend" aria-label="{{$.Labels.belay_legend}}">{{range $p.Legend}}<li>{{if eq .Type "halo"}}<svg class="halo-sym" viewBox="0 0 40 20" aria-hidden="true" focusable="false"><path class="hs-halo" d="M5 10H35"/><path class="hs-white" d="M5 10H35"/><path d="M5 10H15" stroke="#008000"/><path d="M15 10H25" stroke="#0055d4"/><path d="M25 10H35" stroke="#f1d750"/></svg>{{else}}<svg class="belay-sym" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}{{.Label}}</li>{{end}}</ul>{{end}}
+    {{if $p.Legend}}<ul class="belay-legend" aria-label="{{$pg.Labels.belay_legend}}">{{range $p.Legend}}<li>{{if eq .Type "halo"}}<svg class="halo-sym" viewBox="0 0 40 20" aria-hidden="true" focusable="false"><path class="hs-halo" d="M5 10H35"/><path class="hs-white" d="M5 10H35"/><path d="M5 10H15" stroke="#008000"/><path d="M15 10H25" stroke="#0055d4"/><path d="M25 10H35" stroke="#f1d750"/></svg>{{else}}<svg class="belay-sym" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}{{.Label}}</li>{{end}}</ul>{{end}}
     {{with $p.Annots}}{{template "annot-legend" .}}{{end}}
-    {{if or $p.Caption $p.Credit}}<figcaption>{{$p.Caption}}{{if and $p.Caption $p.Credit}} — {{end}}{{if $p.Credit}}{{$.Labels.photo}} : {{$p.Credit}}{{end}}</figcaption>{{end}}
-    {{with $p.Neighbors}}<p class="neighbors">{{$.Labels.neighbors}} : {{range $i, $n := .}}{{if $i}} ; {{end}}<a href="{{$n.Href}}">{{$n.Text}}</a>{{end}}</p>{{end}}
+    {{if or $p.Caption $p.Credit}}<figcaption>{{$p.Caption}}{{if and $p.Caption $p.Credit}} — {{end}}{{if $p.Credit}}{{$pg.Labels.photo}} : {{$p.Credit}}{{end}}</figcaption>{{end}}
+    {{with $p.Neighbors}}<p class="neighbors">{{$pg.Labels.neighbors}} : {{range $i, $n := .}}{{if $i}} ; {{end}}<a href="{{$n.Href}}">{{$n.Text}}</a>{{end}}</p>{{end}}
   </figure>
-  {{end}}
+{{end}}
 
-  </div>
-  <div class="sector-list">
-  {{if .HasReveal}}<p class="hint js-only">{{$.Labels.tap_hint}}</p>{{end}}
-
-  <div class="routes-area{{if .Illustrations}} with-ill{{end}}">
-  <ol class="routes">
-    {{range .Routes}}
-    <li class="route{{if .HasLine}} has-line{{end}}{{if eq .Status "project"}} is-project{{end}}{{if eq .Status "closed"}} is-closed{{end}}" id="{{.ID}}" data-route="{{.ID}}" data-band="{{.Band}}" style="--c:{{.Color}};--t:{{.TextColor}}">
+{{define "sector-route"}}{{$pg := .Page}}{{$dup := .Dup}}{{with .R}}
+    <li class="route{{if .HasLine}} has-line{{end}}{{if eq .Status "project"}} is-project{{end}}{{if eq .Status "closed"}} is-closed{{end}}" {{if not $dup}}id="{{.ID}}" {{end}}data-route="{{.ID}}" data-band="{{.Band}}" style="--c:{{.Color}};--t:{{.TextColor}}">
       <div class="route-head">
-        <span class="route-num">{{.Num}}</span>{{if .Warn}}{{template "warnsign" $.Labels.warning}}{{end}}
+        <span class="route-num">{{.Num}}</span>{{if .Warn}}{{template "warnsign" $pg.Labels.warning}}{{end}}
         <h2 class="route-name">{{.Name}}</h2>
         {{if .Pitches}}{{$r := .}}<span class="pitch-grades">{{range $i, $p := .Pitches}}{{if $i}}<span class="pg-sep" aria-hidden="true">→</span>{{end}}<span class="pitch pg" tabindex="0" data-pr="{{$r.ID}}" data-pitch="{{.N}}"><span class="pg-n">{{.N}}</span>{{if .Grade}} <span class="grade" style="--c:{{.Color}};--t:{{.TextColor}}">{{.Grade}}</span>{{end}}</span>{{end}}</span>{{else}}{{template "gradebadge" .}}{{end}}
       </div>{{if .WarnText}}<p class="route-warn">{{.WarnText}}</p>{{end}}
       {{if .Desc}}<p class="route-desc">{{.Desc}}</p>{{end}}
-      {{if .PitchDetails}}{{$r := .}}<table class="pitches"><caption class="sr-only">{{$.Labels.pitches}}</caption><tbody>
+      {{if .PitchDetails}}{{$r := .}}<table class="pitches"><caption class="sr-only">{{$pg.Labels.pitches}}</caption><tbody>
         {{range .Pitches}}{{if or .Length .Bolts .Name .Desc}}<tr class="pitch" tabindex="0" data-pr="{{$r.ID}}" data-pitch="{{.N}}">
           <th scope="row">{{.N}}</th>
           <td class="num">{{if .Length}}{{.Length}} m{{end}}</td>
-          <td class="num">{{if .Bolts}}{{.Bolts}} {{$.Labels.bolts}}{{end}}</td>
+          <td class="num">{{if .Bolts}}{{.Bolts}} {{$pg.Labels.bolts}}{{end}}</td>
           <td class="pdesc">{{if .Name}}<strong>{{.Name}}</strong>{{if .Desc}} — {{end}}{{end}}{{.Desc}}</td>
         </tr>
         {{end}}{{end}}</tbody></table>{{end}}
       <p class="route-foot">{{if .Meta}}<span class="route-meta">{{.Meta}}</span>{{end}}<span class="route-opener">{{.Openers}}</span></p>
     </li>
-    {{end}}
-  </ol>
-
-  {{if .Illustrations}}
-  <section class="illustrations" aria-label="{{$.Labels.illustrations}}">
-    {{range .Illustrations}}
-    <figure class="illustration" style="--col:{{.Col}};--row:{{.Row}};--rows:{{.Rows}};--mrow:{{.MRow}}">
-      <picture>{{if .Dark}}<source media="(prefers-color-scheme: dark)" srcset="{{relset $.Root .Dark.Srcset}}" sizes="(min-width: 1024px) 22rem, (min-width: 900px) 33vw, 100vw" width="{{.Dark.W}}" height="{{.Dark.H}}">{{end}}<img src="{{rel $.Root .Image.Src}}" srcset="{{relset $.Root .Image.Srcset}}" sizes="(min-width: 1024px) 22rem, (min-width: 900px) 33vw, 100vw" width="{{.Image.W}}" height="{{.Image.H}}" alt="{{.Image.Alt}}" loading="lazy"{{if .Dark}} class="cutout"{{end}}></picture>
-      {{if or .Caption .Credit}}<figcaption>{{.Caption}}{{if and .Caption .Credit}} — {{end}}{{.Credit}}</figcaption>{{end}}
-    </figure>
-    {{end}}
-  </section>
-  {{end}}
-  </div>
-
-  </div>
-  </div>
-
-  <nav class="pager" aria-label="Secteurs">
-    {{if $.Prev}}<a class="prev" rel="prev" href="{{$.Prev.Slug}}.html"><span>← {{$.Labels.prev}}</span> {{$.Prev.Name}}</a>{{else}}<span></span>{{end}}
-    {{if $.Next}}<a class="next" rel="next" href="{{$.Next.Slug}}.html"><span>{{$.Labels.next}} →</span> {{$.Next.Name}}</a>{{end}}
-  </nav>
-</main>
-{{end}}
-{{template "footer" .}}
-</body>
-</html>
-{{end}}
+{{end}}{{end}}

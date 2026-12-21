@@ -269,3 +269,29 @@ func TestIllustrationCenteredInColumn(t *testing.T) {
 		t.Errorf("illustration %+v, voie 3 %+v : %0.f mm au-dessus, %0.f mm au-dessous", il[0], r3[0], above, below)
 	}
 }
+
+// Sous-secteurs (photos nommées) : la vue d'ensemble d'abord, seule, puis une partie par zone avec ses voies (la 1, tracée
+// dans les deux zones, dans les deux listes ; la 3, sans tracé, avec la 2), quel que soit pdf_photos.
+func TestPhotoParts(t *testing.T) {
+	sec := strings.Replace(photosSector, "%s", "pdf_photos: together", 1)
+	sec = strings.Replace(sec, "%s", ", part: Gauche", 1)
+	sec = strings.Replace(sec, "%s", ", part: Droite", 1)
+	sec = strings.Replace(sec, "photos:\n", "photos:\n  - { id: v, file: ../images/p.jpg }\n", 1)
+	els := sectorElements(t, sec)
+	v, g, d := els["photo:v"], els["photo:g"], els["photo:d"]
+	if len(v) != 1 || len(g) != 1 || len(d) != 1 || v[0].Page >= g[0].Page || g[0].Page >= d[0].Page {
+		t.Fatalf("photos : v %v, g %v, d %v", pages(v), pages(g), pages(d))
+	}
+	pg, pd := g[0].Page, d[0].Page
+	want := map[string][]int{"1": {pg, pd}, "2": {pg}, "3": {pg}, "4": {pd}, "5": {pd}}
+	for num, ps := range want {
+		if got := pages(els["route:"+num]); fmt.Sprint(got) != fmt.Sprint(ps) {
+			t.Errorf("voie %s : pages %v, attendu %v", num, got, ps)
+		}
+	}
+	for _, r := range els["route:1"] {
+		if r.Page == v[0].Page {
+			t.Error("liste sur la page de la vue d'ensemble")
+		}
+	}
+}
