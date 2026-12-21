@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.17.0] - 2026-12-21
+
 ### Ajouté
 - Pastille d'une grande voie dont les longueurs sont de couleurs de difficulté différentes : son liseré passe en
   dégradé de la longueur la plus facile (en bas) à la plus dure (en haut), dans le PDF, le site et l'éditeur ; le fond
@@ -699,7 +701,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.16.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/puppetmaster/topos/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/puppetmaster/topos/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/puppetmaster/topos/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/puppetmaster/topos/compare/v0.13.0...v0.14.0
