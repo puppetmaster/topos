@@ -58,7 +58,8 @@ type Store interface {
 	// ErrNotFound s'il n'existe pas.
 	Delete(ctx context.Context, path string, base Version) error
 	// Rename déplace un document ou un dossier (et son contenu) ; ErrNotFound si from
-	// n'existe pas, ErrExists si to existe déjà. Les dossiers parents de to doivent exister.
+	// n'existe pas, ErrExists si to existe déjà, ErrBadPath si to est from ou dessous.
+	// Les dossiers parents de to doivent exister.
 	// Les versions des documents déplacés ne changent pas.
 	Rename(ctx context.Context, from, to string) error
 	// RemoveAll supprime un dossier et tout son contenu (ou un document) ; absent : sans erreur.
@@ -100,3 +101,7 @@ func CleanPath(p string, dir bool) (string, error) {
 	}
 	return p, nil
 }
+
+// Within indique si p est dir lui-même ou se trouve dessous (chemins logiques nettoyés).
+// Rename refuse de déplacer un dossier dans lui-même (ErrBadPath), comme le disque.
+func Within(dir, p string) bool { return p == dir || strings.HasPrefix(p, dir+"/") }

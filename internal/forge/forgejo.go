@@ -104,6 +104,9 @@ func (f forgejo) call(ctx context.Context, token, method, path string, in, out a
 		return err
 	}
 	if token != "" {
+		if cleartext(f.base) {
+			return errCleartext
+		}
 		req.Header.Set("Authorization", "token "+token)
 	}
 	req.Header.Set("Accept", "application/json")
@@ -231,8 +234,8 @@ func (f forgejo) RepoOf(remote string) (string, string, bool) {
 
 // GitEnv : jeton en mot de passe (identifiant : le compte), par l'environnement.
 func (f forgejo) GitEnv(a Account) []string {
-	if a.Token == "" || f.host == "" {
-		return nil
+	if a.Token == "" || f.host == "" || cleartext(f.base) {
+		return nil // jamais de jeton en clair
 	}
 	login := a.Login
 	if login == "" {
@@ -298,7 +301,7 @@ func (f forgejo) UploadPages(ctx context.Context, token, owner, name, dir string
 	}
 	req.Header.Set("Content-Type", "application/x-tar+gzip")
 	req.Header.Set("Forge-Authorization", "token "+token)
-	resp, err := f.http.Do(req)
+	resp, err := keepTokenHome(f.http).Do(req)
 	if err != nil {
 		return fmt.Errorf("%s Pages injoignable : %w", f.Name(), err)
 	}
@@ -312,6 +315,27 @@ func (f forgejo) UploadPages(ctx context.Context, token, owner, name, dir string
 		return fmt.Errorf("%s Pages a refusé le site (%d) : %s", f.Name(), resp.StatusCode, firstLine(msg))
 	}
 	return nil
+}
+
+// keepTokenHome : copie du client qui retire l'en-tête Forge-Authorization d'une
+// redirection vers un autre hôte. Go ne retire de lui-même que Authorization et Cookie :
+// sans cela, une redirection 301/302 renverrait le jeton à l'hôte désigné.
+func keepTokenHome(h *http.Client) *http.Client {
+	c := *h
+	prev := h.CheckRedirect
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) > 0 && !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
+			req.Header.Del("Forge-Authorization")
+		}
+		if prev != nil {
+			return prev(req, via)
+		}
+		if len(via) >= 10 {
+			return errors.New("trop de redirections")
+		}
+		return nil
+	}
+	return &c
 }
 
 func firstLine(s string) string {

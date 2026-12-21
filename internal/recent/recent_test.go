@@ -1,10 +1,14 @@
 package recent
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
+	"sync"
 	"testing"
 )
 
@@ -35,5 +39,34 @@ func TestList(t *testing.T) {
 	}
 	if fi, err := os.Stat(l.Path); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("droits du fichier : %v %v", fi, err)
+	}
+}
+
+// Deux programmes (deux List sur le même fichier) écrivent en même temps : le fichier reste
+// un JSON valide, sans temporaire oublié.
+func TestConcurrentWritersKeepValidFile(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "topo", "recent.json")
+	a, b := &List{Path: p}, &List{Path: p}
+	var wg sync.WaitGroup
+	for i := range 50 {
+		wg.Add(2)
+		go func() { defer wg.Done(); a.Add(fmt.Sprintf("/a/%d", i)) }()
+		go func() { defer wg.Done(); b.SetRoot(fmt.Sprintf("/racine/%d", i)) }()
+	}
+	wg.Wait()
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v fileData
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatalf("JSON corrompu : %v\n%s", err, raw)
+	}
+	es, _ := os.ReadDir(filepath.Dir(p))
+	if len(es) != 1 {
+		t.Errorf("fichiers restants : %v", es)
+	}
+	if st, err := os.Stat(p); err == nil && runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
+		t.Errorf("droits : %v", st.Mode().Perm())
 	}
 }

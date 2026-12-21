@@ -57,12 +57,12 @@ func TestCodeberg(t *testing.T) {
 }
 
 func TestNormalizeURL(t *testing.T) {
-	for in, want := range map[string]string{"codeberg.org": "https://codeberg.org", " https://git.x.org/f/ ": "https://git.x.org/f", "http://local:3000": "http://local:3000"} {
+	for in, want := range map[string]string{"codeberg.org": "https://codeberg.org", " https://git.x.org/f/ ": "https://git.x.org/f", "http://localhost:3000": "http://localhost:3000", "http://127.0.0.1:3000/f": "http://127.0.0.1:3000/f", "http://[::1]:3000": "http://[::1]:3000"} {
 		if got, err := NormalizeURL(in); err != nil || got != want {
 			t.Errorf("%q : %q %v", in, got, err)
 		}
 	}
-	for _, in := range []string{"", "ftp://x.org", "https://u:p@x.org", "https://x.org/?a=1"} {
+	for _, in := range []string{"", "ftp://x.org", "https://u:p@x.org", "https://x.org/?a=1", "http://git.x.org", "http://192.168.1.2:3000", "http://localhost.evil.org"} {
 		if _, err := NormalizeURL(in); err == nil {
 			t.Errorf("%q accepté", in)
 		}

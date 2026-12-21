@@ -209,6 +209,14 @@ func testDirs(t *testing.T, fresh fresher) {
 	if err := s.Rename(ctx, ".trash/a", ".trash/01.yaml"); !errors.Is(err, store.ErrExists) {
 		t.Errorf("renommage sur un existant : %v", err)
 	}
+	for _, to := range []string{".trash/a/sous", ".trash/a"} {
+		if err := s.Rename(ctx, ".trash/a", to); !errors.Is(err, store.ErrBadPath) {
+			t.Errorf("dossier déplacé dans lui-même (%s) : %v", to, err)
+		}
+	}
+	if b, _, err := s.Read(ctx, ".trash/a/site.yaml"); err != nil || string(b) != "name: A\n" {
+		t.Errorf("dossier touché par un déplacement refusé : %q %v", b, err)
+	}
 	if err := s.RemoveAll(ctx, ".trash/a"); err != nil {
 		t.Fatal(err)
 	}
