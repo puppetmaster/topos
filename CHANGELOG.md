@@ -10,6 +10,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Éditeur : le bouton « Publier » porte une coche quand rien n'est en attente (infobulle : « À jour », avec l'heure
+  de la dernière vérification de la sauvegarde en ligne). Si les modifications en attente partent sans passer par la
+  fenêtre Publier (envoi git à la main, autre outil), un message le dit.
 - Sous-secteurs découpés : une vue zoomée peut donner sa place dans la vue d'ensemble (`zoom: {of, rect}` d'une
   photo). Les voies tracées sur le zoom sont alors dessinées aussi sur la vue d'ensemble (PDF, page web, éditeur) :
   on ne les trace qu'une fois. Un tracé fait à la main sur la vue d'ensemble l'emporte.
