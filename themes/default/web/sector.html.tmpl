@@ -51,6 +51,7 @@
       {{with $p.Annots}}{{template "annot-marks" .}}{{end}}
       {{range $p.Lines}}{{$l := .}}{{range .Relays}}<svg class="relay" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" data-belay="{{.Type}}" style="left:{{pct .X}}%;top:{{pct .Y}}%" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}
       <a class="badge" href="#{{.RouteID}}" data-route="{{.RouteID}}" data-band="{{.Band}}"{{if .Warned}} data-warn="{{.WarnSide}}"{{end}} style="left:{{pct .LabelPos.X}}%;top:{{pct .LabelPos.Y}}%;--c:{{.Color}};--h:{{halo .Color}}{{if .BadgeEasy}};--ce:{{.BadgeEasy}};--ch:{{.BadgeHard}}{{end}}"{{if .BadgeEasy}} data-grad{{end}} aria-label="{{$.Labels.route}} {{.Num}} — {{.Label}}{{if .Warned}} — {{$.Labels.warning}}{{end}}">{{.Num}}</a>
+      {{range .Recalls}}<a class="badge recall" href="#{{$l.RouteID}}" data-route="{{$l.RouteID}}" data-band="{{$l.Band}}" tabindex="-1" aria-hidden="true" style="left:{{pct .X}}%;top:{{pct .Y}}%;--c:{{$l.Color}};--h:{{halo $l.Color}}{{if $l.BadgeEasy}};--ce:{{$l.BadgeEasy}};--ch:{{$l.BadgeHard}}{{end}}"{{if $l.BadgeEasy}} data-grad{{end}}>{{$l.Num}}</a>{{end}}
       {{end}}
       <button type="button" class="zoom-btn js-only" data-zoom hidden aria-label="{{$.Labels.zoom}}" title="{{$.Labels.zoom}}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>

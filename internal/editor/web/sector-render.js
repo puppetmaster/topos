@@ -164,6 +164,17 @@ function renderSvg() {
       br ? sv('linearGradient', { id: gid, x1: 0, y1: 1, x2: 0, y2: 0 }, sv('stop', { offset: 0, 'stop-color': br.easy }), sv('stop', { offset: 1, 'stop-color': br.hard })) : null,
       sv('rect', { x: bx - bwx / 2, y: by - bw / 2, width: bwx, height: bw, rx: 1.2 * MM * pk * bsc * u, fill: '#fff', stroke: br ? `url(#${gid})` : col, 'stroke-width': 1.2 * u }),
       sv('text', { x: bx, y: by + nm.cap / 2, fill: '#000', 'font-size': nfs }, String(r.num))));
+    // étiquettes de rappel (line.labels) : même pastille, posée sur le tracé à la fraction donnée ; position prise sur
+    // le trait dessiné (suit le glisser sans attendre le serveur), à défaut celle du serveur
+    const lp = g.querySelector('path[data-line]');
+    (l.labels || []).forEach((f, i) => {
+      let c = lay && lay.recalls && lay.recalls[i] ? [lay.recalls[i][0] * S.W, lay.recalls[i][1] * S.H] : null;
+      try { const L = lp && lp.getTotalLength(); if (L > 0) { const q = lp.getPointAtLength(L * f); c = [q.x, q.y]; } } catch (e) { /* position du serveur */ }
+      if (!c) return;
+      g.append(sv('g', { class: 'badge recall', 'data-badge': r.id, 'data-recall': i },
+        sv('rect', { x: c[0] - bwx / 2, y: c[1] - bw / 2, width: bwx, height: bw, rx: 1.2 * MM * pk * bsc * u, fill: '#fff', stroke: br ? `url(#${gid})` : col, 'stroke-width': 1.2 * u }),
+        sv('text', { x: c[0], y: c[1] + nm.cap / 2, fill: '#000', 'font-size': nfs }, String(r.num))));
+    });
     // voie concernée par une interdiction : petit sens interdit accolé à la pastille (à droite, ou à gauche près du bord)
     if (warned(r)) {
       const wd = bw * 0.84, gap = 0.5 * MM * pk * u, wr = wd / 2;

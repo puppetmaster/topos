@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Plusieurs étiquettes sur une voie : en plus de la pastille du pied, des rappels posés sur le tracé (`labels`, en
+  fraction de sa longueur), là où la voie croise ou longe d'autres voies. Dans l'éditeur : « + Étiquette sur le
+  tracé » dans la carte « Sur la photo », puis glisser la pastille le long du trait. Dessinés dans le PDF et sur la
+  page web ; les autres pastilles, cotations et noms s'en écartent.
+
 ### Modifié
 - Éditeur : le départ commun sort de « Grande voie » pour une carte « Départ » de la fiche, valable pour toute voie.
   « Part d'une autre voie » choisit la voie puis l'endroit (un relais ou un point de son tracé) ; une voie déjà tracée

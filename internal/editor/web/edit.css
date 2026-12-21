@@ -1696,6 +1696,12 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .side input[type=checkbox].switch:checked { background: var(--accent); }
 .side input[type=checkbox].switch:checked::after { left: calc(100% - 1.25rem + 2px); }
 .form .switchrow { min-height: var(--ctl-h-sm); font-size: 13px; cursor: pointer; }
+.recalls { display: grid; gap: var(--s1); margin-bottom: var(--s3); }
+.recalls .k { font-size: 12px; color: var(--muted); }
+.recallrow { display: flex; align-items: center; gap: var(--s2); font-size: 13px; }
+.recallrow .note, .recallrow .btn { margin-left: auto; }
+.recallpill { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 .25rem; border: 2px solid; border-radius: 6px; background: #fff; color: #000; font-weight: 700; font-size: 12px; }
+.recalls .linkbtn { justify-self: start; }
 .nameopts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2) var(--s3); align-items: center; margin-top: var(--s3); }
 .nameopts[hidden] { display: none; }
 .nameopts .k { font-size: 12px; color: var(--muted); }

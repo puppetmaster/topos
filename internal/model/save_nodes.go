@@ -62,6 +62,30 @@ func setPair(m *yaml.Node, key string, p [2]float64) {
 	mapSet(m, key, pairNode(p), lineKeyOrder)
 }
 
+// setLabels écrit labels (étiquettes de rappel, fractions du tracé) en flux, à 2 décimales ; une
+// liste inchangée garde son texte d'origine.
+func setLabels(ln *yaml.Node, fs []float64) {
+	if len(fs) == 0 {
+		mapDel(ln, "labels")
+		return
+	}
+	if _, cur := mapGet(ln, "labels"); cur != nil && cur.Kind == yaml.SequenceNode && len(cur.Content) == len(fs) {
+		same := true
+		for i, c := range cur.Content {
+			v, err := strconv.ParseFloat(c.Value, 64)
+			same = same && err == nil && Round2(v) == Round2(fs[i])
+		}
+		if same {
+			return
+		}
+	}
+	seq := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+	for _, f := range fs {
+		seq.Content = append(seq.Content, scalarNode(fmtNum(f), "!!float"))
+	}
+	mapSet(ln, "labels", seq, lineKeyOrder)
+}
+
 // setPitchPos écrit pitch_pos (positions des étiquettes des longueurs), en flux et
 // par numéro de longueur croissant ; une position inchangée garde son texte d'origine.
 func setPitchPos(ln *yaml.Node, pos map[int][2]float64) {

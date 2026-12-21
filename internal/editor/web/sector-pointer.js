@@ -346,7 +346,7 @@ function initPointer() {
       else if (S.selPts.length > 1) down.reduce = true;
       renderSvg(); updateHint();
     }
-    else if (bd) { down.type = 'badge'; down.id = +bd.dataset.badge; }
+    else if (bd) { down.type = bd.dataset.recall != null ? 'recall' : 'badge'; down.id = +bd.dataset.badge; down.idx = +bd.dataset.recall; }
     else if (gt && gt.dataset.pltag) { down.type = 'pltag'; down.id = +gt.dataset.pltag; down.pitch = +gt.dataset.pitch; } // étiquette d'une longueur
     else if (gt) { down.type = 'gtag'; down.id = +gt.dataset.gtag; }
     else if (down.ctrl && m === 'select' && selectableRoute()) { down.type = 'rect'; down.add = ev.shiftKey || !!S.multi; } // Ctrl + glisser sur le fond (ou Multi) : rectangle de sélection
@@ -382,7 +382,7 @@ function initPointer() {
     const dx = ev.clientX - down.x, dy = ev.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) > (!down.ev ? 3 : down.ev.pointerType === 'touch' ? 9 : down.ev.pointerType === 'pen' ? 5 : 3)) {
       down.moved = true;
-      if (down.type === 'pt' || down.type === 'badge' || down.type === 'gtag' || down.type === 'pltag' || down.type === 'ntag' || down.type === 'align' || down.type === 'handle') { pushHistory(); S.refKey = null; }
+      if (down.type === 'pt' || down.type === 'badge' || down.type === 'recall' || down.type === 'gtag' || down.type === 'pltag' || down.type === 'ntag' || down.type === 'align' || down.type === 'handle') { pushHistory(); S.refKey = null; }
       if (down.type === 'pt') down.drag = startPtDrag(down, ev);
     }
     if (!down.moved) return;
@@ -412,6 +412,10 @@ function initPointer() {
       const [x, y] = toNorm(ev);
       r.line.label = [r4(clamp01(x)), r4(clamp01(y))];
       scheduleSvg(); updateStatus();
+    } else if (down.type === 'recall') { // étiquette de rappel : glisse le long du tracé
+      const r = route(down.id); if (!r || !r.line || !r.line.labels) return;
+      const f = fractionOnLine(r, toNorm(ev));
+      if (f != null) { r.line.labels[down.idx] = Math.round(Math.max(0.02, Math.min(0.98, f)) * 100) / 100; scheduleSvg(); updateStatus(); if (el.recallPaint && S.sel === r.id && $('#f-recalls')) el.recallPaint(); }
     } else if (down.type === 'ntag') {
       const r = route(down.id); if (!r || !r.line) return;
       const f = fractionOnLine(r, toNorm(ev));

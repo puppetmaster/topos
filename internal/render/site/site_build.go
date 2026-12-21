@@ -408,6 +408,9 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	if lv.Leader {
 		v.Leader = "M" + f(lv.Foot) + " L" + f(lv.Label)
 	}
+	for _, c := range lv.Recalls {
+		v.Recalls = append(v.Recalls, PctPoint{c.X * 100, c.Y * 100})
+	}
 	for _, r := range lv.Relays {
 		v.Relays = append(v.Relays, RelayView{r.Pos.X * 100, r.Pos.Y * 100, r.Type})
 	}

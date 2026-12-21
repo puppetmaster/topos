@@ -515,9 +515,12 @@
       let num = text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: black, top-edge: "cap-height", bottom-edge: "baseline", ln.num)
       // carrée, élargie pour un numéro long (« 12bis »)
       let lw = calc.max(bw, if ln.num.clusters().len() > 2 { measure(num).width + 1.6mm * k * bsc } else { 0pt })
-      place(top + left, dx: ln.label.at(0) * w - lw / 2, dy: ln.label.at(1) * h - bw / 2,
-        box(width: lw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + badge-paint(ln),
-          align(center + horizon, num)))
+      // pastille du pied, puis étiquettes de rappel posées sur le tracé (recalls)
+      for c in (ln.label,) + ln.at("recalls", default: ()) {
+        place(top + left, dx: c.at(0) * w - lw / 2, dy: c.at(1) * h - bw / 2,
+          box(width: lw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + badge-paint(ln),
+            align(center + horizon, num)))
+      }
       // petit sens interdit accolé à la pastille, du côté choisi par le Go (warn_side)
       if ln.at("warn", default: false) {
         let wd = bw * 0.84

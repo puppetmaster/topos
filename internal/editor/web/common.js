@@ -773,6 +773,7 @@ const HELP_SECTOR = [
     ['Glisser la pastille', 'déplacer le numéro (label)'],
     ['Glisser la cotation', 'déplacer la cotation écrite sur le tracé (grade_pos), ou l\'étiquette d\'une longueur d\'une grande voie (pitch_pos)'],
     ['Glisser le nom', 'faire glisser le nom écrit le long du tracé (name_at)'],
+    ['Glisser une étiquette de rappel', 'la pastille posée sur le tracé (« + Étiquette sur le tracé », carte Sur la photo) glisse le long du trait (labels)'],
     ['G', 'cotation (et étiquettes des longueurs) de la voie sélectionnée : retour à la position automatique'],
   ]],
   ['Plusieurs nœuds', [

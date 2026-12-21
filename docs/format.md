@@ -306,6 +306,7 @@ line:
 | `top` | [type de relais](#types-de-relais) | défaut du thème | Type du relais final (le dernier point est toujours un relais). |
 | `nodes` | liste de [Nœud](#nœud) | | Poignées imposées de certains points ; les autres sont lissés automatiquement. |
 | `label` | `[x, y]` | placement automatique | Position de la pastille numérotée. |
+| `labels` | liste de nombres dans ]0, 1[ (6 au plus) | | Étiquettes de rappel : la même pastille posée sur le tracé, en fraction de sa longueur (`[0.75]` : aux trois quarts), là où la voie croise ou longe d'autres voies. |
 | `grade_pos` | `[x, y]` | milieu du tracé | Position de la cotation écrite sur le tracé. |
 | `pitch_pos` | `{n: [x, y]}` | automatique | Grande voie : position de l'étiquette de la longueur n (`{2: [0.4, 0.3]}` pour L2) ; les longueurs absentes restent placées automatiquement. |
 | `name` | booléen | `false` | Écrire le nom de la voie le long du tracé. |

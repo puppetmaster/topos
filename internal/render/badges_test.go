@@ -267,3 +267,23 @@ func TestBadgeAvoidsFixedGrade(t *testing.T) {
 		t.Errorf("cotation imposée déplacée : %v", g[0].GradePos)
 	}
 }
+
+// étiquettes de rappel : posées sur le tracé à la fraction demandée ; la pastille automatique d'une
+// autre voie dont le pied tombe dessus s'en écarte
+func TestRecallLabelsOnLineAndAvoided(t *testing.T) {
+	in := []LineInput{
+		{Points: [][2]float64{{0.5, 0.9}, {0.5, 0.1}}, Num: "1", Labels: []float64{0.5}},
+		{Points: [][2]float64{{0.5, 0.5}, {0.8, 0.1}}, Num: "2"},
+	}
+	g := Layout(in, 1, Scales{})
+	if len(g[0].Recalls) != 1 {
+		t.Fatalf("rappels : %v", g[0].Recalls)
+	}
+	c := g[0].Recalls[0]
+	if math.Abs(c.X-0.5) > 1e-6 || math.Abs(c.Y-0.5) > 0.01 {
+		t.Errorf("rappel hors du milieu du tracé : %v", c)
+	}
+	if badgeBoxNum(c, "1", 1, 1).overlap(badgeBoxNum(g[1].Label, "2", 1, 1)) > 0 {
+		t.Errorf("la pastille de la voie 2 recouvre le rappel : %v / %v", g[1].Label, c)
+	}
+}

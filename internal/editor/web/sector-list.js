@@ -249,7 +249,7 @@ function renderForm() {
   const elsewhere = !ln && tp.length ? (tp.length > 1 ? 'les photos ' : 'la photo ') + tp.join(', ') : '';
   // rendu sur la photo (nom le long du tracé, relais) : carte repliable, seulement avec un tracé ; son contenu n'est
   // construit qu'à l'ouverture (rien de caché ne reste dans la page) ; l'en-tête résume le réglage, même replié
-  const onphotoBody = () => h('div', { class: 'cardbody' }, nameControls(r), (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })));
+  const onphotoBody = () => h('div', { class: 'cardbody' }, recallControls(r), nameControls(r), (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })));
   let onphoto = null;
   if (r.line) {
     onphoto = h('details', { class: 'card', id: 'f-onphoto', open: S.onphoto || null, ontoggle: ev => {
@@ -298,9 +298,45 @@ function renderForm() {
 // résumé de « Sur la photo » (en-tête de la carte) : nom masqué, ou son côté et sa taille
 const NAME_SIDES = [['left', 'gauche'], ['on', 'sur'], ['right', 'droite']];
 function nameSummary(l) {
-  if (!l.name) return 'nom masqué';
+  const n = (l.labels || []).length, rec = n ? ` · ${n + 1} étiquettes` : '';
+  if (!l.name) return 'nom masqué' + rec;
   const side = NAME_SIDES.find(s => s[0] === (l.name_side || 'left'));
-  return 'nom ' + (side[0] === 'on' ? 'sur le trait' : 'à ' + side[1]) + (l.name_size ? ' · ×' + l.name_size.toFixed(2) : '');
+  return 'nom ' + (side[0] === 'on' ? 'sur le trait' : 'à ' + side[1]) + (l.name_size ? ' · ×' + l.name_size.toFixed(2) : '') + rec;
+}
+
+// étiquettes de la voie : la pastille du pied, puis les rappels posés sur le tracé (line.labels, fractions de sa
+// longueur) ; « + Étiquette sur le tracé » en pose une au milieu du plus grand intervalle libre, on la glisse ensuite
+// sur la photo (elle reste sur le trait)
+const MAX_RECALLS = 6; // model.MaxLabels
+function recallControls(r) {
+  const l = r.line, box = h('div', { class: 'recalls', id: 'f-recalls', role: 'group', 'aria-label': 'Étiquettes de la voie' });
+  const pill = () => h('span', { class: 'recallpill', style: { borderColor: r.color } }, String(r.num));
+  const sum = () => { const s = $('#f-onphoto-sum'); if (s) s.textContent = nameSummary(l); };
+  const paint = () => {
+    const ls = l.labels || [];
+    box.replaceChildren(
+      h('span', { class: 'k' }, 'Étiquettes'),
+      h('div', { class: 'recallrow' }, pill(), h('span', null, 'Au pied'), h('span', { class: 'note' }, l.label ? 'placée à la main' : 'placée automatiquement')),
+      ...ls.map((f, i) => h('div', { class: 'recallrow', 'data-recall-row': i }, pill(), h('span', null, `Rappel à ${Math.round(f * 100)} % du tracé`),
+        h('button', { type: 'button', class: 'btn sm icon', title: 'Retirer ce rappel', 'aria-label': 'Retirer le rappel ' + (i + 1), onclick: () => {
+          field(() => { l.labels.splice(i, 1); if (!l.labels.length) delete l.labels; }); paint(); sum();
+        } }, '×'))),
+      ls.length < MAX_RECALLS ? h('button', { type: 'button', class: 'linkbtn', id: 'f-recall-add', onclick: () => {
+        field(() => { l.labels = (l.labels || []).concat(freeFraction(l.labels || [])).sort((a, b) => a - b); }); paint(); sum();
+      } }, '+ Étiquette sur le tracé') : null,
+      h('p', { class: 'note' }, ls.length ? 'Glissez une étiquette sur la photo : elle reste sur le trait.' : 'Un rappel du numéro sur le tracé, là où la voie croise ou longe d\'autres voies.'));
+  };
+  el.recallPaint = paint;
+  paint();
+  return box;
+}
+
+// milieu du plus grand intervalle libre de ]0,1[ entre les rappels existants (0,5 pour le premier)
+function freeFraction(ls) {
+  const cuts = [0, ...ls.slice().sort((a, b) => a - b), 1];
+  let best = 0.5, gap = -1;
+  for (let i = 1; i < cuts.length; i++) if (cuts[i] - cuts[i - 1] > gap) { gap = cuts[i] - cuts[i - 1]; best = (cuts[i] + cuts[i - 1]) / 2; }
+  return Math.round(best * 100) / 100;
 }
 
 // nom de la voie écrit le long du tracé : interrupteur, puis (seulement s'il est allumé) côté, position (name_at) et taille

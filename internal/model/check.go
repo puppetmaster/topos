@@ -357,6 +357,14 @@ func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, id
 	if l.Label != nil && (l.Label[0] < 0 || l.Label[0] > 1 || l.Label[1] < 0 || l.Label[1] > 1) {
 		errf(rw, "%s.label hors [0,1]", key)
 	}
+	if len(l.Labels) > MaxLabels {
+		errf(rw, "%s.labels : %d étiquettes de rappel, %d au plus", key, len(l.Labels), MaxLabels)
+	}
+	for _, f := range l.Labels {
+		if !(f > 0 && f < 1) {
+			errf(rw, "%s.labels : %v hors de ]0,1[ (fraction de la longueur du tracé)", key, f)
+		}
+	}
 	if l.NameAt != nil && !(*l.NameAt > 0 && *l.NameAt < 1) {
 		errf(rw, "%s.name_at %v hors de ]0,1[", key, *l.NameAt)
 	}

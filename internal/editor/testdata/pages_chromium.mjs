@@ -428,6 +428,10 @@ try {
   await P.click('#f-nameside [data-side="right"]'); await P.settle();
   ok('« Sur la photo » : côté choisi par bouton, résumé à jour', await P.ev(`(() => { const l = S.routes.find(x => x.id === S.sel).line; return l.name_side === 'right' && document.querySelector('#f-nameside [data-side="right"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#f-onphoto-sum').textContent === 'nom à droite'; })()`));
   ok('« Sur la photo » : état mémorisé', await P.ev(`localStorage.getItem('topo.edit.onphoto')==='1'`));
+  await P.click('#f-recall-add'); await P.settle();
+  ok('rappel : « + Étiquette sur le tracé » pose une pastille au milieu du tracé', await P.ev(`(() => { const r = S.routes.find(x => x.id === S.sel); return JSON.stringify(r.line.labels) === '[0.5]' && !!document.querySelector('#ov [data-recall="0"][data-badge="' + r.id + '"]') && /2 étiquettes/.test(document.querySelector('#f-onphoto-sum').textContent); })()`));
+  await P.click('[data-recall-row="0"] .btn'); await P.settle();
+  ok('rappel : × le retire', await P.ev(`(() => { const r = S.routes.find(x => x.id === S.sel); return !r.line.labels && !document.querySelector('#ov [data-recall]'); })()`));
   await loadSector('#voie-2');
   ok('« Sur la photo » : rouvert au rechargement', await P.ev(`document.querySelector('#f-onphoto').open && !!document.querySelector('#f-nameon')`));
   await P.click('#f-onphoto > summary'); await sleep(200);

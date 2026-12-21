@@ -371,6 +371,8 @@ type Line struct {
 	Segs   [][6]float64 `json:"segs"`
 	Relays []Relay      `json:"relays"`
 	Label  [2]float64   `json:"label"`
+	// Recalls : étiquettes de rappel posées sur le tracé (même pastille que label).
+	Recalls [][2]float64 `json:"recalls,omitempty"`
 	// BadgeEasy, BadgeHard : grande voie à plusieurs tranches de couleur : liseré de la
 	// pastille en dégradé, de la longueur la plus facile (en bas) à la plus dure (en haut).
 	BadgeEasy string `json:"badge_easy,omitempty"`

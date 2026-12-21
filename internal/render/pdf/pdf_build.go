@@ -396,6 +396,9 @@ func pdfLine(lv render.LineView) Line {
 	if lv.Leader {
 		l.LeaderFrom = &[2]float64{lv.Foot.X, lv.Foot.Y}
 	}
+	for _, c := range lv.Recalls {
+		l.Recalls = append(l.Recalls, [2]float64{c.X, c.Y})
+	}
 	for _, sg := range lv.Segs {
 		l.Segs = append(l.Segs, [6]float64{sg.C1.X, sg.C1.Y, sg.C2.X, sg.C2.Y, sg.P1.X, sg.P1.Y})
 	}

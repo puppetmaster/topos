@@ -283,6 +283,8 @@ type LineView struct {
 	Dotted                                      bool
 	Relays                                      []RelayView
 	LabelPos                                    PctPoint
+	// Recalls : étiquettes de rappel posées sur le tracé (même pastille que LabelPos).
+	Recalls []PctPoint
 	// BadgeEasy, BadgeHard : liseré de la pastille en dégradé (grande voie à plusieurs
 	// tranches de couleur) ; vides sinon.
 	BadgeEasy, BadgeHard string

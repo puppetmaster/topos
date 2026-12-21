@@ -24,6 +24,11 @@ const PointMath = (() => {
       const L = polyLen(l.points, dim), d = Math.hypot((l.points[0][0] - pt[0]) * dim.W, (l.points[0][1] - pt[1]) * dim.H);
       if (L > 0 && d > 0) l.name_at = r4(clamp((l.name_at * L + d) / (L + d), 0.05, 0.95));
     }
+    // étiquettes de rappel (fractions du tracé) : même recalage
+    if (l.labels && l.labels.length && dim && l.points.length >= 2) {
+      const L = polyLen(l.points, dim), d = Math.hypot((l.points[0][0] - pt[0]) * dim.W, (l.points[0][1] - pt[1]) * dim.H);
+      if (L > 0 && d > 0) l.labels = l.labels.map(f => Math.round(clamp((f * L + d) / (L + d), 0.02, 0.98) * 100) / 100);
+    }
     l.points.unshift(pt);
     l.belays = (l.belays || []).map(b => ({ ...b, at: b.at + 1 }));
     if (l.nodes) l.nodes = l.nodes.map(nd => ({ ...nd, at: nd.at + 1 }));

@@ -154,6 +154,12 @@ d'un point de son tracé : la partie commune n'est dessinée qu'une fois. Valabl
 Dans l'éditeur : carte « Départ » de la fiche, « Part d'une autre voie ». Pour une voie déjà tracée, croquis propose
 l'endroit où son tracé quitte l'autre voie et retire la partie tracée en double ; elle devient ainsi une variante.
 
+### Plusieurs étiquettes sur une voie
+
+Là où une voie croise ou longe d'autres voies, son numéro au pied ne suffit pas toujours. « + Étiquette sur le
+tracé » (dans la fiche, « Sur la photo ») pose un **rappel** : la même pastille, sur le trait. On la fait glisser sur
+la photo, elle reste sur le tracé ; × la retire. Les rappels figurent dans le PDF et sur la page web.
+
 ### Le nom le long du tracé
 
 « Nom le long du tracé » (dans la fiche, « Sur la photo ») écrit le nom de la voie sur la photo, le long de son

@@ -561,3 +561,32 @@ func TestBakKeepsStateBeforeFirstModification(t *testing.T) {
 		t.Error("le fichier doit porter la dernière modification")
 	}
 }
+
+func TestSaveRecallLabels(t *testing.T) {
+	p := writeSample(t)
+	e := edit(t, p)
+	e.Routes[0].Line.Labels = []float64{0.256, 0.8}
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	if !strings.Contains(string(b), "labels: [0.26, 0.8]") {
+		t.Fatalf("labels absent :\n%s", b)
+	}
+	s, err := LoadSector(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Routes[0].Line.Labels; len(got) != 2 || got[0] != 0.26 || got[1] != 0.8 {
+		t.Fatalf("relecture : %v", got)
+	}
+	// liste vidée : la clé disparaît
+	e = edit(t, p)
+	e.Routes[0].Line.Labels = nil
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ = os.ReadFile(p); strings.Contains(string(b), "labels") {
+		t.Errorf("labels non retiré :\n%s", b)
+	}
+}
