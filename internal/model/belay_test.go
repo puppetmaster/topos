@@ -154,3 +154,16 @@ func TestBelayCheck(t *testing.T) {
 		}
 	}
 }
+
+// { at, type } est lu de façon stricte : une clé mal orthographiée est une erreur, pas un relais
+// au type par défaut.
+func TestBelayUnknownKey(t *testing.T) {
+	var l Line
+	err := yaml.Unmarshal([]byte("points: [[0, 0], [0.1, 0.1], [0.2, 0.2]]\nbelays: [{at: 1, typo: rappel}]\n"), &l)
+	if err == nil || !strings.Contains(err.Error(), "typo") {
+		t.Fatalf("clé inconnue d'un relais acceptée : %v (%+v)", err, l.Belays)
+	}
+	if err := yaml.Unmarshal([]byte("belays: [{at: 1, type: rappel}]\n"), &l); err != nil || l.Belays[0] != (Belay{At: 1, Type: "rappel"}) {
+		t.Fatalf("relais valide refusé : %v %+v", err, l.Belays)
+	}
+}

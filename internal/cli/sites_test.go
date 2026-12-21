@@ -50,6 +50,37 @@ func TestInitCreatesSiteFormat(t *testing.T) {
 	}
 }
 
+// « croquis init . » : le titre vient du nom du dossier courant, pas de « . ».
+func TestInitDotTakesDirName(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "roc-blanc")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	if _, err := capture(t, func() error { return cmdInit([]string{"."}) }); err != nil {
+		t.Fatal(err)
+	}
+	topo, err := model.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if topo.Title != "Roc Blanc" || topo.Sites[0].Slug != "roc-blanc" {
+		t.Errorf("titre %q, site %q ; attendu « Roc Blanc », roc-blanc", topo.Title, topo.Sites[0].Slug)
+	}
+	lib := filepath.Join(t.TempDir(), "mes-topos")
+	if err := os.Mkdir(lib, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(lib)
+	if _, err := capture(t, func() error { return cmdInit([]string{"--library", "./"}) }); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(lib, model.LibraryFile))
+	if err != nil || !strings.Contains(string(b), "Mes Topos") {
+		t.Errorf("library.yaml : %q %v ; attendu le nom « Mes Topos »", b, err)
+	}
+}
+
 func TestCheckCountsSites(t *testing.T) {
 	cases := map[string]struct {
 		files map[string]string

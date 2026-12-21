@@ -7,13 +7,14 @@ import (
 
 func init() { register(french{}) }
 
-// french : 3a … 9c, avec "+" et cotations composées ("6b+/c", "5c+/6a").
+// french : 2a … 9c, avec "+" et cotations composées ("6b+/c", "5c+/6a"). Le chiffre
+// reste dans les bandes (Bands) : une cotation lue a toujours une bande de l'histogramme.
 type french struct{}
 
 func (french) Name() string    { return "french" }
 func (french) Bands() []string { return []string{"2", "3", "4", "5", "6", "7", "8", "9"} }
 
-var frenchRe = regexp.MustCompile(`^([1-9])([abc])?(\+)?$`)
+var frenchRe = regexp.MustCompile(`^([2-9])([abc])?(\+)?$`)
 
 // frenchRank : 6a=600, 6a+=610, 6b=620 … ; strictement croissant.
 func frenchRank(s string) (rank int, band string, ok bool) {

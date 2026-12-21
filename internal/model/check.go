@@ -332,7 +332,7 @@ func checkBorders(c *checker, where string, st *Site, s *Sector, ids map[string]
 			c.errf(bw, "line.points doit contenir au moins 2 points")
 		}
 		for i, p := range l.Points {
-			if p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
+			if !inPhoto(p) {
 				c.errf(bw, "point %d hors [0,1] : %v", i, p)
 			}
 		}
@@ -387,7 +387,7 @@ func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, id
 		errfC(IssueCodeLinePoints, rw, "%s.points doit contenir au moins 2 points", key)
 	}
 	for i, p := range l.Points {
-		if p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
+		if !inPhoto(p) {
 			errf(rw, "point %d hors [0,1] : %v", i, p)
 		}
 	}
@@ -395,7 +395,7 @@ func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, id
 	for _, k := range slices.Sorted(maps.Keys(l.PitchPos)) {
 		if p := l.PitchPos[k]; k < 1 || k > len(r.Pitches) {
 			warnf(rw, "%s.pitch_pos : la voie n'a pas de longueur L%d (position ignorée)", key, k)
-		} else if p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
+		} else if !inPhoto(p) {
 			errf(rw, "%s.pitch_pos : position de L%d hors [0,1] : %v", key, k, p)
 		}
 	}
@@ -430,8 +430,12 @@ func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, id
 	if l.Top != "" && !belay.Valid(l.Top) {
 		errf(rw, "%s.top %q inconnu (%s)", key, l.Top, strings.Join(belay.IDs(), "|"))
 	}
-	if l.Label != nil && (l.Label[0] < 0 || l.Label[0] > 1 || l.Label[1] < 0 || l.Label[1] > 1) {
+	if l.Label != nil && !inPhoto(*l.Label) {
 		errf(rw, "%s.label hors [0,1]", key)
+	}
+	// grade_pos hors de la photo est ramené dedans au rendu ; une valeur non finie casse les sorties (JSON)
+	if g := l.GradePos; g != nil && (!finite(g[0]) || !finite(g[1])) {
+		errf(rw, "%s.grade_pos %v : nombre attendu", key, *g)
 	}
 	if len(l.Labels) > MaxLabels {
 		errf(rw, "%s.labels : %d étiquettes de rappel, %d au plus", key, len(l.Labels), MaxLabels)
@@ -451,6 +455,13 @@ func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, id
 		errf(rw, "%s.name_side %q inconnu (left|right|on)", key, l.NameSide)
 	}
 }
+
+// inRange01 indique si v est dans [0,1] ; NaN est refusé (toute comparaison avec NaN est fausse :
+// « v < 0 || v > 1 » le laisserait passer).
+func inRange01(v float64) bool { return v >= 0 && v <= 1 }
+
+// inPhoto indique si le point p (coordonnées normalisées) est dans la photo, NaN refusé.
+func inPhoto(p [2]float64) bool { return inRange01(p[0]) && inRange01(p[1]) }
 
 // checkBelays : relais d'un tracé (sur un point du tracé, sans doublon, type connu).
 func checkBelays(c *checker, rw string, l *Line) {

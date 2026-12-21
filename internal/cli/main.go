@@ -624,6 +624,15 @@ func titleWords(s string) string {
 	return strings.Join(words, " ")
 }
 
+// dirTitle : titre proposé d'après le nom du dossier dir, pris sur son chemin absolu
+// (« croquis init . » prend le nom du dossier courant, pas « . »).
+func dirTitle(dir string) string {
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	return titleWords(strings.ReplaceAll(filepath.Base(dir), "-", " "))
+}
+
 func cmdInit(args []string) error {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	lib := fs.Bool("library", false, "crée une bibliothèque (sites partagés + topos) au lieu d'un topo autonome")
@@ -648,7 +657,7 @@ func cmdInit(args []string) error {
 	if _, err := os.Stat(filepath.Join(dir, model.LibraryFile)); err == nil {
 		return fmt.Errorf("%s est une bibliothèque : `croquis new-topo` y crée un topo", dir)
 	}
-	slug, err := model.CreateTopo(dir, titleWords(strings.ReplaceAll(filepath.Base(dir), "-", " ")), true)
+	slug, err := model.CreateTopo(dir, dirTitle(dir), true)
 	if err != nil {
 		return err
 	}
@@ -659,7 +668,7 @@ func cmdInit(args []string) error {
 
 func initLibrary(dir, name string) error {
 	if name == "" {
-		name = titleWords(strings.ReplaceAll(filepath.Base(filepath.Clean(dir)), "-", " "))
+		name = dirTitle(dir)
 	}
 	if err := model.CreateLibrary(dir, name); err != nil {
 		return err

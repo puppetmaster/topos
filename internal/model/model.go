@@ -596,8 +596,9 @@ func (b *Belay) UnmarshalYAML(n *yaml.Node) error {
 		At   *int   `yaml:"at"`
 		Type string `yaml:"type"`
 	}
-	if err := n.Decode(&full); err != nil {
-		return err
+	// strict comme Node : une clé mal orthographiée (« typo: rappel ») n'est pas ignorée en silence
+	if err := strictDecode(n, &full); err != nil {
+		return fmt.Errorf("ligne %d : relais : %w", n.Line, err)
 	}
 	if full.At == nil {
 		return fmt.Errorf("ligne %d : relais sans « at »", n.Line)
