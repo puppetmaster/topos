@@ -34,7 +34,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Éditeur : « Image de référence » simplifiée. Sans référence, une phrase et « Importer une image » ; avec, le choix
   de la référence et un œil pour la masquer, l'opacité, puis « Caler » en deux boutons (à la main, sur 2 points) et ⟲.
   Libellé, décalages (en % de la photo), taille et rotation passent dans « Réglages précis », replié. Le panneau Photos
-  se ferme pendant le calage pour libérer la photo.
+  se ferme pendant le calage pour libérer la photo ; la barre d'outils, en bleu, dit quel calage est en cours et
+  porte « ✓ Terminer » (ou « Annuler » pour le calage sur 2 points) : on n'est plus coincé dans le mode Caler.
 
 ### Corrigé
 - Éditeur : masquer les voies (H, ou depuis le panneau Annotations) ne masque plus les annotations de la photo (#80).

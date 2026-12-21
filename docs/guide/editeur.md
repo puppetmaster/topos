@@ -353,8 +353,9 @@ de la caler :
 - **Sur 2 points** : cliquer un point sur la référence puis le même sur la photo, deux fois ; croquis calcule le
   calage.
 
-Le panneau Photos se ferme pendant le calage pour libérer la photo ; la consigne est dans la barre du bas, `Échap`
-en sort. Le bouton ⟲ annule le calage. **Réglages précis** donne le libellé, les décalages (en % de la photo), la taille
+Le panneau Photos se ferme pendant le calage pour libérer la photo. La barre d'outils, en bleu, dit quel calage est
+en cours ; **✓ Terminer** (ou `Échap`) garde le calage et revient à l'édition, **Annuler** quitte un calage sur
+2 points inachevé. La consigne détaillée est dans la barre du bas. Le bouton ⟲ annule le calage. **Réglages précis** donne le libellé, les décalages (en % de la photo), la taille
 et la rotation au chiffre près. `V` masque ou affiche la référence ; `C` (maintenu) la montre à 100 % pour comparer.
 
 ## Au doigt et au stylet

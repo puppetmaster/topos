@@ -773,6 +773,10 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); min-height: 2.9rem; padding: var(--s1) var(--s3); background: var(--surface); border-bottom: 1px solid var(--border); }
 .toolbar.mode { background: var(--accent); color: var(--accent-fg); }
 .toolhelp.mode { color: var(--link); font-weight: 600; }
+.calbox { display: inline-flex; align-items: center; gap: var(--s2); }
+.calbox[hidden] { display: none; }
+.caltitle { font-weight: 700; font-size: 13px; }
+.toolbar.mode .calbox .btn { background: var(--accent-fg); color: var(--accent); border-color: var(--accent-fg); font-weight: 700; }
 .toolgrp { display: inline-flex; gap: var(--s1); flex: none; }
 .btn.tool { gap: .4rem; padding: 0 var(--s3); font-weight: 600; }
 .btn.tool .ico { flex: none; }

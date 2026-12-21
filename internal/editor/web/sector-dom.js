@@ -310,6 +310,10 @@ function initDom() {
   el.belayMenuBox = h('span', { class: 'kebabbox' }, el.belayMenu);
   el.toolHelp = h('span', { class: 'toolhelp', id: 'f-toolhelp', 'aria-live': 'polite' });
   el.toolExtra = h('div', { class: 'toolextra' });
+  // calage d'une image de référence (barre bleue) : ce qu'on fait et comment en sortir, en vue (pas seulement Échap)
+  el.calTitle = h('span', { class: 'caltitle' });
+  el.calDone = h('button', { class: 'btn sm', type: 'button', id: 'f-cal-done', onclick: () => leaveModes() });
+  el.calBox = h('div', { class: 'calbox', role: 'group', 'aria-label': 'Calage de l\'image de référence', hidden: true }, el.calTitle, el.calDone);
   el.toolbar = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Outils de la photo' },
     h('div', { class: 'toolgrp' }, TOOLS.map(t => el.toolBtns[t.id] = h('button', { class: 'btn tool', type: 'button', 'data-tool': t.id, 'aria-pressed': String(t.id === S.mode), 'aria-keyshortcuts': t.key,
       title: `${t.label} (${t.key}) : ${t.tip}`, onclick: () => setMode(t.id) }, svgIco(t.ico()), h('span', { class: 'lb' }, t.label)))));
@@ -333,7 +337,7 @@ function initDom() {
   el.ctxRoute = h('span', { class: 'ctxroute', hidden: true }, el.ctxNum, el.ctxName);
   el.ctxActs = h('div', { class: 'ctxacts', id: 'f-ctxbar', role: 'group', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
     el.extendBtn, el.nodeBar, el.removePtBtn, h('span', { class: 'kebabbox' }, el.ctxMore));
-  el.toolbar.append(el.ctxRoute, el.toolExtra, el.ctxActs, el.sharedGrp);
+  el.toolbar.append(el.calBox, el.ctxRoute, el.toolExtra, el.ctxActs, el.sharedGrp);
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
   el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);
