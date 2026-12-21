@@ -70,12 +70,23 @@ taper. Pour en changer : « Changer… » sur l'accueil, « Mes topos › Dossie
 
 ### Le menu « Mes topos »
 
-En haut à gauche de chaque page, au nom du dossier ouvert, ce menu sert à changer de topo sans quitter l'éditeur :
-dossiers récents (ceux qui ont disparu sont grisés et peuvent être retirés), ouvrir un dossier, ouvrir depuis GitHub
-ou Codeberg, nouveau topo, nouvelle bibliothèque, et « Accueil ». Dans une bibliothèque ouverte, il propose aussi
-« Nouveau topo dans … ». Avec `croquis serve`, le changement se fait sans redémarrer : même adresse, même accès.
+En haut à gauche de chaque page, au nom du dossier ouvert, ce menu sert à changer de topo sans quitter l'éditeur. Il
+tient en peu de lignes et n'affiche aucun chemin : passez la souris sur un nom pour voir le dossier complet.
 
-Dans le service hébergé, le menu liste vos espaces et mène à la page de votre compte.
+- **En tête** : le dossier ouvert (nom en gras, puis « Topo » ou « Bibliothèque »). Ce n'est pas un bouton.
+- **Les cinq derniers dossiers** ouverts, un par ligne. Au-delà, « Tous mes topos… » mène à l'accueil. Sur le réseau,
+  qui n'a pas d'accueil, « N autres » déplie le reste.
+- **« N dossiers introuvables »**, replié : les dossiers disparus, avec « Les retirer de la liste ».
+- **Les actions** : « Nouveau topo… », « Ouvrir un dossier… » (absent sur le réseau), « Ouvrir depuis GitHub ou
+  Codeberg… ». Dans une bibliothèque ouverte, la première devient « Nouveau topo dans « … »… » ; le topo dans un
+  dossier à part est alors sous « Plus ».
+- **La ligne du bas** : « Accueil » et « Plus », qui déplie « Nouvelle bibliothèque… » et « Dossier des topos… ».
+
+Au clavier : ↑ et ↓ parcourent les lignes, → déplie un groupe (« Plus », dossiers introuvables), ← le referme.
+Avec `croquis serve`, le changement se fait sans redémarrer : même adresse, même accès.
+
+Dans le service hébergé, le bouton devient « Mes espaces » : le menu liste vos espaces (votre rôle à droite de chacun)
+et « Tous mes espaces » mène à la page de votre compte.
 
 > **Sur le réseau** (`croquis serve --addr 192.168.1.10:8080`, pour travailler depuis un téléphone ou une tablette) :
 > on ne peut ouvrir et créer que dans le dossier des topos, jamais ailleurs sur le disque, et l'accueil n'est pas
