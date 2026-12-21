@@ -167,6 +167,14 @@ try {
   // masquer les voies
   await P.click('#f-annots .anhead .btn'); await sleep(200);
   ok('masquer les voies depuis le panneau', await P.ev(`${E}.S.hideLines`) === true);
+  // les voies seulement : les annotations restent dessinées (ticket 80), dans l'outil Annoter comme en Sélection
+  const annNow = () => P.ev(`document.querySelectorAll('#ov [data-an]').length`);
+  const tracesNow = () => P.ev(`document.querySelectorAll('#ov [data-badge], #ov [data-gtag]').length`);
+  const keptAnnot = await annNow(), noTrace = await tracesNow();
+  await P.ev(`${E}.setMode('select')`); await sleep(200);
+  const keptSelect = await P.ev(`document.querySelectorAll('#ov .annots').length`);
+  await P.ev(`${E}.setMode('annot')`); await sleep(200);
+  ok('voies masquées : annotations toujours dessinées, tracés non', keptAnnot === marks0 && noTrace === 0 && keptSelect === 1, JSON.stringify([keptAnnot, marks0, noTrace, keptSelect]));
   await P.click('#f-annots .anhead .btn'); await sleep(200);
   // aimant : un picto lâché près d'un nœud de voie s'y accroche
   const node = await P.ev(`${E}.S.routes.find(r=>r.num==='3').line.points[1]`);

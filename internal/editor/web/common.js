@@ -771,9 +771,9 @@ const HELP_SECTOR = [
     ['B', 'relais (oui/non) sur le point survolé ou sélectionné ; plusieurs nœuds : si tous sont déjà des relais on les retire, sinon ils le deviennent tous'],
     ['Maj + B', 'type de relais suivant (relais, moulinette, rappel, chaîné, non reliés, arbre, sommet, à équiper) ; le dernier point est toujours un relais ; plusieurs : le type qui suit celui du premier relais sélectionné, pour tous'],
     ['Glisser la pastille', 'déplacer le numéro (label)'],
-    ['Glisser la cotation', 'déplacer la cotation écrite sur le tracé (grade_pos)'],
+    ['Glisser la cotation', 'déplacer la cotation écrite sur le tracé (grade_pos), ou l\'étiquette d\'une longueur d\'une grande voie (pitch_pos)'],
     ['Glisser le nom', 'faire glisser le nom écrit le long du tracé (name_at)'],
-    ['G', 'cotation de la voie sélectionnée : retour à la position automatique'],
+    ['G', 'cotation (et étiquettes des longueurs) de la voie sélectionnée : retour à la position automatique'],
   ]],
   ['Plusieurs nœuds', [
     ['Ctrl + clic · Cmd + clic', 'ajouter un nœud à la sélection ou l\'en retirer (un clic simple sur un nœud non sélectionné le sélectionne seul)'],

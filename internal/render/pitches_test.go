@@ -148,3 +148,30 @@ func TestPitchPiecesFillsGaps(t *testing.T) {
 		t.Error("voie simple : aucun morceau attendu")
 	}
 }
+
+func TestPitchLabelsFixedPos(t *testing.T) {
+	// L2 placée à la main : elle reste où elle est, les autres l'évitent
+	a := gvLine(0.3, 3)
+	a.PitchPos = map[int][2]float64{2: {0.36, 0.5}}
+	g := Layout([]LineInput{a}, 1.5, Scales{})[0]
+	if len(g.PitchLabels) != 3 {
+		t.Fatalf("%d étiquettes", len(g.PitchLabels))
+	}
+	if p := g.PitchLabels[1].Pos; p.X != 0.36 || p.Y != 0.5 {
+		t.Errorf("L2 imposée : %+v", p)
+	}
+	fixed := pitchBox("L2", "", g.PitchLabels[1].Pos, 1.5, 1)
+	for _, j := range []int{0, 2} {
+		pl := g.PitchLabels[j]
+		if pitchBox(pl.Text, pl.Grade, pl.Pos, 1.5, 1).overlap(fixed) > 0 {
+			t.Errorf("%s recouvre L2 imposée", pl.Text)
+		}
+	}
+	// départ commun : la première étiquette propre est L2, sa position imposée suit son numéro
+	b := LineInput{Points: [][2]float64{{0.5, 0.6}, {0.5, 0.3}, {0.5, 0.1}}, PitchGrades: []string{"7a"}, PitchFirst: 1,
+		PitchPos: map[int][2]float64{2: {0.6, 0.35}, 7: {0.1, 0.1}}}
+	g = Layout([]LineInput{b}, 1.5, Scales{})[0]
+	if len(g.PitchLabels) != 1 || g.PitchLabels[0].Text != "L2" || g.PitchLabels[0].Pos.X != 0.6 || g.PitchLabels[0].Pos.Y != 0.35 {
+		t.Errorf("dérivée : %+v", g.PitchLabels)
+	}
+}

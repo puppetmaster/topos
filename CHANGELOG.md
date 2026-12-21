@@ -9,6 +9,16 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Éditeur : sur une grande voie, l'étiquette de chaque longueur (« L2 » et sa cotation) se glisse comme la cotation
+  d'une voie ; sa position est enregistrée (`pitch_pos`) et suivie par le PDF et le site. « Cotation : position
+  automatique » (touche G) remet aussi les étiquettes des longueurs en place (#79).
+
+### Corrigé
+- Éditeur : masquer les voies (H, ou depuis le panneau Annotations) ne masque plus les annotations de la photo (#80).
+- Éditeur : numéroter une voie en variante (« 23bis », « 12' ») ne décale plus les voies suivantes ; si elle quitte
+  son propre numéro, les suivantes se resserrent (22, 23, 24, 25 : la 24 devenue 23bis donne 22, 23, 23bis, 24) (#81).
+
 ## [0.16.0] - 2026-12-17
 
 ### Ajouté

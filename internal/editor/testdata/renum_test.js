@@ -83,6 +83,16 @@ eq(R.conflicts(rs, []), false);
 rs = mk(['1', '2', '3', '3b', '4']);                // la 2 devient 4 : [3,4] −1, variantes avec
 ch = R.planMove(rs, 2, '2', '4');
 eq(ch.map(c => [c.avant, c.apres]), [['3', '2'], ['3b', '2b'], ['4', '3']]);
+// variante saisie (ticket 81) : elle ne prend pas de base, rien ne se décale vers le haut
+rs = mk(['22', '23', '24', '30']);                  // nouvelle voie (30) nommée 23bis : la 23 reste 23, la 24 reste 24
+eq(R.planMove(rs, 4, '30', '23bis'), []);
+rs = mk(['22', '23', '24', '25']);                  // la 24 devient 23bis : 25 → 24 (trou refermé)
+ch = R.planMove(rs, 3, '24', '23bis');
+eq(apply(rs, ch.concat([{ id: 3, avant: '24', apres: '23bis' }])), ['22', '23', '23bis', '24']);
+rs = mk(['22', '23', '24', '25']);                  // la 22 devient 24bis : base libérée en dessous, rien ne bouge
+eq(R.planMove(rs, 1, '22', "24'"), []);
+rs = mk(['22', '23', '23bis', '24']);               // 23bis devient 23ter : même base
+eq(R.planMove(rs, 3, '23bis', '23ter'), []);
 rs = mk(['1', '2', '3', '3b', '4']);                // variante déplacée, sa base reste occupée : insertion
 ch = R.planMove(rs, 4, '3b', '1');
 eq(apply(rs, ch).filter((_, i) => i !== 3), ['2', '3', '4', '5']);

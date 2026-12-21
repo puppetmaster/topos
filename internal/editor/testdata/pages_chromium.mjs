@@ -628,6 +628,26 @@ try {
   ok('site en construction : draft: true écrit', /^draft: true$/m.test(siteYaml()) && await P.ev(`document.querySelector('.draftfield .note').classList.contains('warn')`), siteYaml().split('\n').slice(0, 3).join(' | '));
   await P.ev(`document.querySelector('#site-draft').click()`); await saveSite();
   ok('site en construction : décochée, clé retirée', !/draft:/.test(siteYaml()));
+  // Grande voie : l'étiquette d'une longueur se glisse comme une cotation, enregistrée dans pitch_pos (ticket 79) ;
+  // G (cotation : position automatique) la remet en place
+  const pilier = path.join(TOPO_DIR, 'sites/demo/sectors/02-pilier-vigie.yaml');
+  await P.goto(BASE + '/edit/site/demo/pilier-vigie');
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
+  await P.ev(`__topoEditor.setMode('select')`);
+  const l2 = `[data-pltag][data-pitch="2"]`;
+  await P.waitFor(`!!document.querySelector('${l2}')`);
+  const [lx, ly] = await P.center(l2);
+  await P.drag(lx, ly, lx + 40, ly + 25); await sleep(300);
+  const [mx2, my2] = await P.center(l2);
+  await P.ev(`__topoEditor.flush()`); await P.settle();
+  const pyaml = fs.readFileSync(pilier, 'utf8');
+  ok('grande voie : étiquette L2 glissée et enregistrée (pitch_pos)', Math.abs(mx2 - lx - 40) < 4 && Math.abs(my2 - ly - 25) < 4 && /pitch_pos: \{2: \[/.test(pyaml),
+    JSON.stringify([lx, ly, mx2, my2]) + ' ' + (pyaml.match(/pitch_pos.*/) || [''])[0]);
+  await P.ev(`__topoEditor.selectRoute(__topoEditor.S.routes.find(r => r.num === '1').id)`); await sleep(200);
+  await P.ev(`document.activeElement && document.activeElement.blur()`);
+  await P.press('g', 0, 'KeyG'); await sleep(300);
+  await P.ev(`__topoEditor.flush()`); await P.settle();
+  ok('grande voie : G remet l\'étiquette L2 à sa place automatique', !/pitch_pos/.test(fs.readFileSync(pilier, 'utf8')));
   // Annuler / rétablir (Autosave.history) sur les trois pages de formulaire : modifier, Annuler, Rétablir, Annuler
   const undoRedo = async (name, url, ready, edit, value) => {
     await P.goto(BASE + url);

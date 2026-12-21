@@ -63,9 +63,24 @@ function scheduleZoomSvg() {
 }
 
 
+// calque des annotations de la photo : éditable avec l'outil Annoter, sinon inerte
+function annotsLayer(k) {
+  if (S.mode === 'annot') return annotC().layer(S.W, S.H, k);
+  const anns = photo().annotations || [];
+  if (!anns.length) return null;
+  const a = annotLayer(anns, S.W, S.H, k);
+  a.setAttribute('pointer-events', 'none');
+  return a;
+}
+
 function renderSvg() {
   syncBelayBox(); syncCtxBar(); syncShared();
-  if (!photo() || S.hideLines) { el.ov.replaceChildren(...(photo() ? calibMarkers(1 / S.view.s) : [])); return; }
+  if (!photo()) { el.ov.replaceChildren(); return; }
+  if (S.hideLines) { // H : seuls les tracés, pastilles et cotations disparaissent ; les annotations restent
+    const k = 1 / S.view.s, annots = annotsLayer(k);
+    el.ov.replaceChildren(...(annots ? [annots] : []), ...calibMarkers(k));
+    return;
+  }
   syncFrom();
   ensurePaths();
   const k = 1 / S.view.s;
@@ -170,11 +185,14 @@ function renderSvg() {
     // étiquettes des longueurs placées par le serveur : « L2 » en petit au-dessus de la cotation de la longueur, à la
     // couleur de cette cotation, halo comme une cotation ; « L2 » seul, un peu plus petit, sans cotation (comme le PDF)
     for (const pl of plabels) {
-      const pc = (pl.grade && grades.get(pl.grade) && grades.get(pl.grade).color) || col, x = pl.x * S.W, y = pl.y * S.H;
+      // position imposée (pitch_pos) : suivie tout de suite pendant le glisser, sans attendre le serveur
+      const fp = l.pitch_pos && l.pitch_pos[pl.pitch], at = fp || [pl.x, pl.y];
+      const pc = (pl.grade && grades.get(pl.grade) && grades.get(pl.grade).color) || col, x = at[0] * S.W, y = at[1] * S.H;
+      const pa = { class: 'pltag', 'data-pltag': r.id, 'data-pitch': pl.pitch, opacity: dim ? 0.4 : 1 };
       const t = (txt, fs, by) => sv('text', { x, y: by, fill: pc, stroke: haloOf(pc), 'stroke-width': 0.2 * gs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs }, txt);
-      if (!pl.grade) { const fs = gs * 0.8; tags.push(sv('g', { class: 'pltag', opacity: dim ? 0.4 : 1 }, t(pl.text, fs, y + titleMetrics(pl.text, fs).cap / 2))); continue; }
+      if (!pl.grade) { const fs = gs * 0.8; tags.push(sv('g', pa, t(pl.text, fs, y + titleMetrics(pl.text, fs).cap / 2))); continue; }
       const c1 = titleMetrics(pl.text, gs * 0.7).cap, c2 = titleMetrics(pl.grade, gs).cap, y0 = y - (c1 + 0.12 * gs + c2) / 2;
-      tags.push(sv('g', { class: 'pltag', opacity: dim ? 0.4 : 1 }, t(pl.text, gs * 0.7, y0 + c1), t(pl.grade, gs, y0 + c1 + 0.12 * gs + c2)));
+      tags.push(sv('g', pa, t(pl.text, gs * 0.7, y0 + c1), t(pl.grade, gs, y0 + c1 + 0.12 * gs + c2)));
     }
     // étiquettes « L1 », « L2 »… de la voie choisie (thème sans étiquettes de longueurs), à côté du milieu de chaque morceau
     if (pg && !plabels.length) {
@@ -244,10 +262,7 @@ function renderSvg() {
     out.push(g);
   }
   if (S.magnet) top.push(...magnetMarks(S.magnet, k));
-  const p = photo(), anns = p.annotations || [];
-  let annots = null;
-  if (S.mode === 'annot') annots = annotC().layer(S.W, S.H, k);
-  else if (anns.length) { annots = annotLayer(anns, S.W, S.H, k); annots.setAttribute('pointer-events', 'none'); }
+  const annots = annotsLayer(k);
   if (S.mode === 'annot') { el.ov.replaceChildren(...leaders, ...out, ...tags, ...(annots ? [annots] : []), ...calibMarkers(k)); return; }
   el.ov.replaceChildren(...(annots ? [annots] : []), ...leaders, ...out, ...tags, ...top, ...calibMarkers(k));
 }

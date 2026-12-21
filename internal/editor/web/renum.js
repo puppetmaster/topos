@@ -96,6 +96,9 @@ const Renum = (() => {
   /* 3. Changement manuel de numéro (avant → apres) de la voie `id`, vers une base déjà prise par une autre voie :
         un déplacement. B<A : bases [B, A−1] +1 ; B>A : [A+1, B] −1. Si la base A reste occupée (variantes) ou si
         l'ancien numéro n'avait pas de base, la voie compte comme une insertion en B : bases ≥ B +1.
+        Un nouveau numéro à suffixe (« 23bis », « 12' ») est une variante : elle rejoint la base B sans rien décaler ;
+        si elle libère une base A > B (plus aucune voie en A), les bases > A font −1 (« 22, 23, 24, 25 » : la 24
+        devenue 23bis donne « 22, 23, 23bis, 24 »).
         La voie elle-même n'est jamais dans les changements (l'appelant garde le numéro saisi). */
   function planMove(routes, id, avant, apres) {
     const nb = parse(apres), ob = parse(avant);
@@ -103,6 +106,7 @@ const Renum = (() => {
     const others = routes.filter(r => r.id !== id);
     let changes;
     if (!bases(others).has(nb.base) || (ob && ob.base === nb.base)) changes = [];
+    else if (nb.suffix !== '') changes = ob && ob.suffix === '' && ob.base > nb.base && !bases(others).has(ob.base) ? shift(others, ob.base + 1, -1) : [];
     else if (!ob || bases(others).has(ob.base)) changes = shift(others, nb.base, 1);
     else if (nb.base < ob.base) changes = shift(others, nb.base, 1, ob.base - 1);
     else changes = shift(others, ob.base + 1, -1, nb.base);

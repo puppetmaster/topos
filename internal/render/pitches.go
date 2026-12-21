@@ -82,9 +82,10 @@ func pitchSegRanges(pts [][2]float64, belays []model.Belay, segs []geom.Bezier, 
 
 // placePitchLabels pose les étiquettes des longueurs des tracés étiquetés
 // (ranges[i] = morceaux du tracé i, nil : pas d'étiquettes ; grades[i] =
-// cotation de chaque longueur). Elles évitent les obstacles (relais, pastilles,
-// cotations, noms) et les traits des tracés.
-func placePitchLabels(lines []LineView, grades [][]string, firsts []int, ranges [][][2]int, aspect float64, obstacles []box, sc Scales) [][]PitchLabel {
+// cotation de chaque longueur ; fixed[i] = positions imposées, par numéro de
+// longueur). Les étiquettes automatiques évitent les obstacles (relais, pastilles,
+// cotations, noms), les étiquettes imposées et les traits des tracés.
+func placePitchLabels(lines []LineView, grades [][]string, firsts []int, ranges [][][2]int, fixed []map[int][2]float64, aspect float64, obstacles []box, sc Scales) [][]PitchLabel {
 	out := make([][]PitchLabel, len(lines))
 	any := false
 	for _, r := range ranges {
@@ -109,6 +110,21 @@ func placePitchLabels(lines []LineView, grades [][]string, firsts []int, ranges 
 		}
 	}
 	ls := sc.Grade
+	// position imposée de l'étiquette j du tracé i, s'il y en a une
+	fixedAt := func(i, j int) (geom.Point, bool) {
+		if i >= len(fixed) {
+			return geom.Point{}, false
+		}
+		p, ok := fixed[i][j+firsts[i]+1]
+		return geom.Point{X: p[0], Y: p[1]}, ok
+	}
+	for i := range lines {
+		for j, r := range ranges[i] {
+			if p, ok := fixedAt(i, j); ok && j < len(grades[i]) && r[1] > r[0] {
+				obs = append(obs, pitchBox(fmt.Sprintf("L%d", j+firsts[i]+1), grades[i][j], p, aspect, ls))
+			}
+		}
+	}
 	fracs := []float64{0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74}
 	for i, lv := range lines {
 		for j, r := range ranges[i] {
@@ -116,6 +132,10 @@ func placePitchLabels(lines []LineView, grades [][]string, firsts []int, ranges 
 				continue
 			}
 			text, grade := fmt.Sprintf("L%d", j+firsts[i]+1), grades[i][j]
+			if p, ok := fixedAt(i, j); ok {
+				out[i] = append(out[i], PitchLabel{Text: text, Grade: grade, Index: j + firsts[i], Pos: p, Seg0: r[0], Seg1: r[1]})
+				continue
+			}
 			sub := lv.Segs[r[0]:r[1]]
 			cost := func(p geom.Point) float64 {
 				b := pitchBox(text, grade, p, aspect, ls)

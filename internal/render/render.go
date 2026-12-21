@@ -163,6 +163,8 @@ type LineInput struct {
 	Num      string
 	Grade    string      // cotation de la voie (vide : « ? »)
 	GradePos *[2]float64 // position imposée de la cotation, ou nil
+	// PitchPos : positions imposées des étiquettes des longueurs (clé : numéro, 1 = L1).
+	PitchPos map[int][2]float64
 	// Nom écrit le long du tracé : texte (vide : désactivé), centre en fraction
 	// de la longueur (0 : défaut) et côté (left|right|on, vide : left).
 	NameText string
@@ -424,7 +426,11 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	}
 	sides, marks := placeWarnMarks(views, warned, aspect, obs, sc)
 	placeGrades(views, fixed, aspect, append(obs, marks...), sc)
-	labels := placePitchLabels(views, pgrades, pfirst, pranges, aspect, append(obs, marks...), sc)
+	ppos := make([]map[int][2]float64, len(ins))
+	for i := range ins {
+		ppos[i] = ins[i].PitchPos
+	}
+	labels := placePitchLabels(views, pgrades, pfirst, pranges, ppos, aspect, append(obs, marks...), sc)
 	for k, lv := range views {
 		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Leader: leaders[k], Foot: lv.Foot, Grade: lv.Grade, GradePos: lv.GradePos,
 			NameText: lv.NameText, NamePath: lv.NamePath, NameScale: lv.NameScale, NameFactor: lv.NameFactor,
@@ -552,7 +558,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			pitchGrades = pitchGrades[first:]
 		}
 		routes = append(routes, r)
-		in = append(in, LineInput{Points: l.Points, Nodes: l.Nodes, Label: label, LabelHint: hint, Num: r.Num, Grade: r.EffGrade(), GradePos: l.GradePos,
+		in = append(in, LineInput{Points: l.Points, Nodes: l.Nodes, Label: label, LabelHint: hint, Num: r.Num, Grade: r.EffGrade(), GradePos: l.GradePos, PitchPos: l.PitchPos,
 			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize(),
 			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault(), Warn: RouteWarned(st, s, r),
 			PitchGrades: pitchGrades, PitchFirst: first})

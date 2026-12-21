@@ -25,6 +25,8 @@ type smoothLine struct {
 	Num       string      `json:"num"`
 	Grade     string      `json:"grade"`
 	GradePos  *[2]float64 `json:"grade_pos"`
+	// PitchPos : positions imposées des étiquettes des longueurs (voir model.Line).
+	PitchPos map[int][2]float64 `json:"pitch_pos"`
 	// Nodes : nœuds à poignées (absent : tous auto), voir model.Node.
 	Nodes []model.Node `json:"nodes"`
 	// Belays, Top : relais (obstacles du placement des cotations).
@@ -46,6 +48,7 @@ type smoothLine struct {
 
 // pitchLabelJSON : étiquette d'une longueur (« L2 » et sa cotation), centre normalisé.
 type pitchLabelJSON struct {
+	Pitch int     `json:"pitch"` // numéro de la longueur (1 = L1), clé de pitch_pos
 	Text  string  `json:"text"`
 	Grade string  `json:"grade"`
 	X     float64 `json:"x"`
@@ -111,6 +114,21 @@ type smoothResult struct {
 	PitchLabels []pitchLabelJSON `json:"pitch_labels,omitempty"`
 	// WarnSide : côté de la pastille où poser le sens interdit (l, r, t, b ; vide : aucun).
 	WarnSide string `json:"warn_side,omitempty"`
+}
+
+// clampPitchPos borne les positions imposées des étiquettes des longueurs à la photo
+// (au plus model.MaxPitches, les autres ignorées).
+func clampPitchPos(m map[int][2]float64) map[int][2]float64 {
+	if len(m) == 0 {
+		return nil
+	}
+	out := map[int][2]float64{}
+	for n, p := range m {
+		if n >= 1 && n <= model.MaxPitches {
+			out[n] = [2]float64{clamp(p[0]), clamp(p[1])}
+		}
+	}
+	return out
 }
 
 func clampPair(p *[2]float64) *[2]float64 {
@@ -196,7 +214,7 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 		in[i] = render.LineInput{Points: pts, Nodes: l.Nodes, Label: clampPair(l.Label), LabelHint: clampPair(l.LabelHint), Num: l.Num, Grade: l.Grade, GradePos: clampPair(l.GradePos),
 			Belays: l.Belays, Top: l.Top,
 			NameText: strings.TrimSpace(l.Name), NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize,
-			PitchGrades: l.PitchGrades, PitchFirst: l.PitchFirst, Warn: l.Warn}
+			PitchGrades: l.PitchGrades, PitchFirst: l.PitchFirst, PitchPos: clampPitchPos(l.PitchPos), Warn: l.Warn}
 	}
 	out := make(map[string]smoothResult, len(in))
 	for i, g := range render.Layout(in, req.W/req.H, sc) {
@@ -212,7 +230,7 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 			BadgePos: [2]float64{model.Round6(g.Label.X), model.Round6(g.Label.Y)}, BadgeFoot: [2]float64{model.Round6(g.Foot.X), model.Round6(g.Foot.Y)}, BadgeLeader: g.Leader}
 		res.WarnSide = g.WarnSide
 		for _, pl := range g.PitchLabels {
-			res.PitchLabels = append(res.PitchLabels, pitchLabelJSON{Text: pl.Text, Grade: pl.Grade, X: model.Round6(pl.Pos.X), Y: model.Round6(pl.Pos.Y)})
+			res.PitchLabels = append(res.PitchLabels, pitchLabelJSON{Pitch: pl.Index + 1, Text: pl.Text, Grade: pl.Grade, X: model.Round6(pl.Pos.X), Y: model.Round6(pl.Pos.Y)})
 		}
 		if g.NameText != "" && len(g.NamePath) >= 2 {
 			res.NamePath, res.NameScale = polyData(g.NamePath, req.W, req.H), g.NameScale

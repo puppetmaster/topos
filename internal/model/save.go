@@ -177,7 +177,7 @@ type RefEdit struct {
 var (
 	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "pdf_layout", "pdf_photos", "page_breaks", "photos", "illustrations", "routes"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line", "lines"}
-	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "grade_pos", "name", "name_at", "name_side", "name_size"}
+	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "grade_pos", "pitch_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "pdf_side", "text_scale", "references", "annotations"}
 	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width", "side"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}

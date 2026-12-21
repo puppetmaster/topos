@@ -200,6 +200,7 @@ func applyLine(ln *yaml.Node, l *Line, implicitPhoto bool) error {
 	} else {
 		setPair(ln, "grade_pos", *l.GradePos)
 	}
+	setPitchPos(ln, l.PitchPos)
 	if l.NameOnLine {
 		setScalar(ln, "name", "true", "!!bool", lineKeyOrder)
 	} else {

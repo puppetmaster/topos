@@ -3,7 +3,9 @@
 package model
 
 import (
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -58,6 +60,33 @@ func setPair(m *yaml.Node, key string, p [2]float64) {
 		}
 	}
 	mapSet(m, key, pairNode(p), lineKeyOrder)
+}
+
+// setPitchPos écrit pitch_pos (positions des étiquettes des longueurs), en flux et
+// par numéro de longueur croissant ; une position inchangée garde son texte d'origine.
+func setPitchPos(ln *yaml.Node, pos map[int][2]float64) {
+	if len(pos) == 0 {
+		mapDel(ln, "pitch_pos")
+		return
+	}
+	var cur *yaml.Node
+	if _, c := mapGet(ln, "pitch_pos"); c != nil && c.Kind == yaml.MappingNode {
+		cur = c
+	}
+	m := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
+	for _, n := range slices.Sorted(maps.Keys(pos)) {
+		key := strconv.Itoa(n)
+		v := pairNode(pos[n])
+		if cur != nil {
+			if _, old := mapGet(cur, key); old != nil {
+				if q, ok := readPair(old); ok && Round4(q[0]) == Round4(pos[n][0]) && Round4(q[1]) == Round4(pos[n][1]) {
+					v = old
+				}
+			}
+		}
+		m.Content = append(m.Content, scalarNode(key, "!!int"), v)
+	}
+	mapSet(ln, "pitch_pos", m, lineKeyOrder)
 }
 
 // setPoints écrit points en style flux, sauf s'ils sont inchangés (aux

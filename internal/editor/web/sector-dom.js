@@ -197,7 +197,7 @@ function syncText() {
   el.textNote.textContent = mult.length ? 'Multipliés par le thème : ' + mult.join(', ') : '';
 }
 
-// H : masque tous les tracés, pastilles et cotations (affichage seulement, jamais enregistré)
+// H : masque tous les tracés, pastilles et cotations, pas les annotations (affichage seulement, jamais enregistré)
 function toggleHideLines() {
   S.hideLines = !S.hideLines;
   el.hidden.hidden = !S.hideLines;

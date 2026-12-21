@@ -189,6 +189,7 @@ routes:
       top: moulinette                   # optionnel : type du dernier point (toujours un relais)
       label: [0.11, 0.97]               # optionnel : position du numéro, jamais déplacée (défaut = au pied, écartée des voisines si besoin : voir « Pastilles numérotées »)
       grade_pos: [0.12, 0.5]            # optionnel : position de la cotation (défaut = automatique)
+      pitch_pos: {2: [0.3, 0.4]}        # optionnel : position de l'étiquette de L2 (grande voie)
       name: true                        # optionnel : écrire le nom de la voie le long du tracé (défaut false)
       name_at: 0.6                      # optionnel : centre du texte, fraction de la longueur du tracé ]0,1[ (défaut 0.62)
       name_side: left                   # optionnel : left (défaut) | right | on — à gauche / à droite du trait (en allant du pied au sommet), ou dessus
