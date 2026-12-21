@@ -648,6 +648,13 @@ try {
   await P.press('g', 0, 'KeyG'); await sleep(300);
   await P.ev(`__topoEditor.flush()`); await P.settle();
   ok('grande voie : G remet l\'étiquette L2 à sa place automatique', !/pitch_pos/.test(fs.readFileSync(pilier, 'utf8')));
+  // Variante (ticket 81) : « + Variante de cette voie » sur la 2 donne 2b, placée après elle ; aucun autre numéro ne bouge
+  await P.ev(`__topoEditor.selectRoute(__topoEditor.S.routes.find(r => r.num === '2').id)`); await sleep(200);
+  await P.ev(`document.querySelector('button[aria-label="Autres actions de la voie"]').click()`); await sleep(200);
+  await P.ev(`[...document.querySelectorAll('.menu .menuitem')].find(b => b.textContent.startsWith('+ Variante')).click()`); await sleep(200);
+  await P.ev(`__topoEditor.flush()`); await P.settle();
+  const vnums = await P.ev(`__topoEditor.S.routes.map(r => r.num).join(',')`);
+  ok('variante : 2b après la 2, numéros inchangés', vnums === '1,2,2b,3,4' && /num: "?2b"?$/m.test(fs.readFileSync(pilier, 'utf8')), vnums);
   // Annuler / rétablir (Autosave.history) sur les trois pages de formulaire : modifier, Annuler, Rétablir, Annuler
   const undoRedo = async (name, url, ready, edit, value) => {
     await P.goto(BASE + url);

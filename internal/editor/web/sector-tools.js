@@ -280,6 +280,27 @@ function addRoute(keepMode) {
   } });
 }
 
+// « + Variante de cette voie » : même base que la voie sélectionnée, premier suffixe libre (23 → 23b, puis 23c…),
+// placée après la dernière voie de cette base dans la liste. Une variante ne compte pas : aucun numéro ne bouge.
+// Le suffixe se change à la main (« 23bis », « 23' ») sans décalage non plus (Renum.planMove).
+function addVariant() {
+  const r = selRoute(), p = r && Renum.parse(r.num);
+  if (!p) return;
+  const s = Renum.freeVariant(S.routes, p.base);
+  if (s == null) return toast('Plus de suffixe libre pour cette voie.', 'warn');
+  dropLonePoint();
+  pushHistory();
+  let at = S.routes.indexOf(r);
+  for (let j = at + 1; j < S.routes.length; j++) { const q = Renum.parse(S.routes[j].num); if (q && q.base === p.base && q.suffix) at = j; else break; }
+  const nr = mkRoute({ id: uid++, num: Renum.fmt(p.base, s), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
+  applyGrade(nr);
+  S.routes.splice(at + 1, 0, nr);
+  selectRoute(nr.id);
+  updateStatus();
+  const inp = S.quick ? quickInput(nr.id) : $('#f-name'); if (inp) { inp.focus(); inp.select(); }
+  toast(`Variante ${nr.num} ajoutée : les autres numéros ne bougent pas.`);
+}
+
 async function deleteRoute() {
   const r = selRoute(); if (!r) return;
   // voies qui partent d'un relais de celle-ci, sur l'une ou l'autre photo

@@ -793,7 +793,7 @@ const HELP_SECTOR = [
   ]],
   ['Voies', [
     ['Numéro puis Entrée', 'sélectionner une voie (ex. 12 ↵)'],
-    ['+ Voie · numéro saisi · ⋯', '⋯ › « + Voie après celle-ci » prend le numéro suivant la voie choisie et décale les suivantes s\'il est pris (« Plutôt 10b » : sans décalage) ; supprimer une voie referme le trou (« Garder les numéros ») ; saisir un numéro déjà pris déplace la voie (« Annuler ») ; monter ou descendre une voie dans la liste lui donne le numéro de celle qu\'elle dépasse (« Garder les numéros ») ; ⋯ › Renuméroter dans l\'ordre de la liste'],
+    ['+ Voie · numéro saisi · ⋯', '⋯ › « + Voie après celle-ci » prend le numéro suivant la voie choisie et décale les suivantes s\'il est pris (« Plutôt 10b » : sans décalage) ; « + Variante de cette voie » ajoute 10b, 10c… sans rien décaler (une variante ne compte pas, même renommée « 10bis ») ; supprimer une voie referme le trou (« Garder les numéros ») ; saisir un numéro déjà pris déplace la voie (« Annuler ») ; monter ou descendre une voie dans la liste lui donne le numéro de celle qu\'elle dépasse (« Garder les numéros ») ; ⋯ › Renuméroter dans l\'ordre de la liste'],
     ['/', 'filtrer la liste des voies (par numéro, nom ou cotation)'],
     ['✎ Saisie rapide', 'nom et cotation dans chaque ligne de la liste ; Tab : champ suivant ; Entrée : même champ de la voie suivante (Maj : précédente) ; sur la dernière voie : nouvelle voie'],
     ['↑ / ↓', 'voie précédente / suivante'],
