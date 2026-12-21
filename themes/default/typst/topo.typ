@@ -1445,6 +1445,12 @@
     }).filter(o => o != none)
     // photo la plus large ; gardée si elle bat la photo au-dessus de la liste
     let best = opts.fold(none, (b, o) => if b == none or o.pw > b.pw + 0.5mm { o } else { b })
+    // place laissée libre par une photo étroite (haute) : la colonne de la liste s'élargit (jusqu'à 42 % de la page),
+    // le reste est réparti de part et d'autre du bloc photo + liste, centré
+    if best != none {
+      let spare = cw - best.lw - gut - best.pw
+      if spare > 0pt { best.lw = calc.max(best.lw, calc.min(best.lw + spare, cw * 0.42)) }
+    }
     // liste courte : texte agrandi (jusqu'à +30 %) tant qu'elle tient dans la colonne
     if best != none {
       let up = (1.3, 1.2, 1.1).find(sc => sc > best.s and one-col-h(sec, sc, best.lw) <= ch - head-h - desc-h - wb-h - 2mm)
@@ -1551,12 +1557,14 @@
       desc
       let ph-cell = photo-block(mainp, side.pw)
       let list-cell = { tag-block(sec, "list", sec.slug, stack(spacing: ll.gap, ..ll.items), w: side.lw); if below != none { v(4mm); align(center, il-block(ils.at(below.i), below.iw)) } }
-      // photo à gauche (défaut) ou à droite de la liste (pdf_side: right)
-      if want-side == "right" {
-        grid(columns: (side.lw, left-w), column-gutter: gut, align: (left + top, center + top), list-cell, ph-cell)
+      // photo à gauche (défaut) ou à droite de la liste (pdf_side: right) ; le bloc est centré sur la page et la
+      // liste, plus courte que la photo, centrée en hauteur en face d'elle
+      let pw = calc.min(side.pw, left-w)
+      align(center, if want-side == "right" {
+        grid(columns: (side.lw, pw), column-gutter: gut, align: (left + horizon, center + top), list-cell, ph-cell)
       } else {
-        grid(columns: (left-w, side.lw), column-gutter: gut, align: (center + top, left + top), ph-cell, list-cell)
-      }
+        grid(columns: (pw, side.lw), column-gutter: gut, align: (center + top, left + horizon), ph-cell, list-cell)
+      })
     })
   } else if mainp != none and fit-scale != none {
     // photo et liste sur la même page

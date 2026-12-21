@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- PDF : sur un petit secteur dont la photo, haute, est à côté de la liste des voies, le bloc photo + liste est
+  centré sur la page ; la colonne de la liste s'élargit dans la place libre et se centre en hauteur face à la photo.
+
 ## [0.17.0] - 2026-12-21
 
 ### Ajouté
