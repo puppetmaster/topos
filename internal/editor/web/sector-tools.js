@@ -177,7 +177,7 @@ function ctxMoreItems() {
     '-',
     { label: 'Aimant (s\'accrocher aux autres voies)', checked: S.magnetOn, onclick: toggleMagnet },
     '-',
-    { label: 'Cotation : position automatique', disabled: !l || !l.grade_pos, onclick: resetGradePos },
+    { label: 'Cotation : position automatique', note: 'et les étiquettes des longueurs', disabled: !l || (!l.grade_pos && !hasPitchPos(l)), onclick: resetGradePos },
     { label: 'Pastille : retour au pied de la voie', disabled: !l || !l.label, onclick: resetLabel },
     '-',
     { label: 'Effacer le tracé', danger: true, disabled: !l, onclick: clearLine },
@@ -363,10 +363,12 @@ function moveRouteTo(from, to) {
 
 function clearLine() { const r = selRoute(); if (!r) return; closeTool(); pushHistory(); r.line = null; S.selPt = null; renderAll(); toast('Tracé effacé (Ctrl+Z pour le retrouver)'); }
 
+const hasPitchPos = l => !!l.pitch_pos && Object.keys(l.pitch_pos).length > 0;
+// cotation et étiquettes des longueurs (grande voie) : retour au placement automatique
 function resetGradePos() {
   const r = selRoute();
-  if (!r || !r.line || !r.line.grade_pos) return;
-  pushHistory(); r.line.grade_pos = null; renderAll();
+  if (!r || !r.line || (!r.line.grade_pos && !hasPitchPos(r.line))) return;
+  pushHistory(); r.line.grade_pos = null; delete r.line.pitch_pos; renderAll();
 }
 
 function resetLabel() { const r = selRoute(); if (!r || !r.line) return; pushHistory(); r.line.label = null; renderAll(); }

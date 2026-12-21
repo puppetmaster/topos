@@ -272,7 +272,7 @@ func lineChanges(la, lb *Line, suffix string) []string {
 		if !reflect.DeepEqual(la.Belays, lb.Belays) || la.Top != lb.Top {
 			w = append(w, "relais"+suffix)
 		}
-		if !reflect.DeepEqual(la.Label, lb.Label) || !reflect.DeepEqual(la.GradePos, lb.GradePos) ||
+		if !reflect.DeepEqual(la.Label, lb.Label) || !reflect.DeepEqual(la.GradePos, lb.GradePos) || !reflect.DeepEqual(la.PitchPos, lb.PitchPos) ||
 			la.NameOnLine != lb.NameOnLine || !reflect.DeepEqual(la.NameAt, lb.NameAt) || la.NameSide != lb.NameSide || !reflect.DeepEqual(la.NameSize, lb.NameSize) {
 			w = append(w, "étiquettes"+suffix)
 		}

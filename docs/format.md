@@ -307,6 +307,7 @@ line:
 | `nodes` | liste de [Nœud](#nœud) | | Poignées imposées de certains points ; les autres sont lissés automatiquement. |
 | `label` | `[x, y]` | placement automatique | Position de la pastille numérotée. |
 | `grade_pos` | `[x, y]` | milieu du tracé | Position de la cotation écrite sur le tracé. |
+| `pitch_pos` | `{n: [x, y]}` | automatique | Grande voie : position de l'étiquette de la longueur n (`{2: [0.4, 0.3]}` pour L2) ; les longueurs absentes restent placées automatiquement. |
 | `name` | booléen | `false` | Écrire le nom de la voie le long du tracé. |
 | `name_at` | nombre dans ]0, 1[ | 0,62 | Centre du nom, en fraction de la longueur du tracé. |
 | `name_side` | `left` \| `right` \| `on` | `left` | Nom à gauche du trait, à droite, ou dessus. |

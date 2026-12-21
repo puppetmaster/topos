@@ -170,11 +170,14 @@ function renderSvg() {
     // étiquettes des longueurs placées par le serveur : « L2 » en petit au-dessus de la cotation de la longueur, à la
     // couleur de cette cotation, halo comme une cotation ; « L2 » seul, un peu plus petit, sans cotation (comme le PDF)
     for (const pl of plabels) {
-      const pc = (pl.grade && grades.get(pl.grade) && grades.get(pl.grade).color) || col, x = pl.x * S.W, y = pl.y * S.H;
+      // position imposée (pitch_pos) : suivie tout de suite pendant le glisser, sans attendre le serveur
+      const fp = l.pitch_pos && l.pitch_pos[pl.pitch], at = fp || [pl.x, pl.y];
+      const pc = (pl.grade && grades.get(pl.grade) && grades.get(pl.grade).color) || col, x = at[0] * S.W, y = at[1] * S.H;
+      const pa = { class: 'pltag', 'data-pltag': r.id, 'data-pitch': pl.pitch, opacity: dim ? 0.4 : 1 };
       const t = (txt, fs, by) => sv('text', { x, y: by, fill: pc, stroke: haloOf(pc), 'stroke-width': 0.2 * gs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs }, txt);
-      if (!pl.grade) { const fs = gs * 0.8; tags.push(sv('g', { class: 'pltag', opacity: dim ? 0.4 : 1 }, t(pl.text, fs, y + titleMetrics(pl.text, fs).cap / 2))); continue; }
+      if (!pl.grade) { const fs = gs * 0.8; tags.push(sv('g', pa, t(pl.text, fs, y + titleMetrics(pl.text, fs).cap / 2))); continue; }
       const c1 = titleMetrics(pl.text, gs * 0.7).cap, c2 = titleMetrics(pl.grade, gs).cap, y0 = y - (c1 + 0.12 * gs + c2) / 2;
-      tags.push(sv('g', { class: 'pltag', opacity: dim ? 0.4 : 1 }, t(pl.text, gs * 0.7, y0 + c1), t(pl.grade, gs, y0 + c1 + 0.12 * gs + c2)));
+      tags.push(sv('g', pa, t(pl.text, gs * 0.7, y0 + c1), t(pl.grade, gs, y0 + c1 + 0.12 * gs + c2)));
     }
     // étiquettes « L1 », « L2 »… de la voie choisie (thème sans étiquettes de longueurs), à côté du milieu de chaque morceau
     if (pg && !plabels.length) {

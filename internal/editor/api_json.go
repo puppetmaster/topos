@@ -31,6 +31,8 @@ type lineJSON struct {
 	Label *[2]float64  `json:"label"`
 	// GradePos : position imposée de la cotation (nil : placement automatique).
 	GradePos *[2]float64 `json:"grade_pos"`
+	// PitchPos : positions imposées des étiquettes des longueurs (clé : numéro, 1 = L1).
+	PitchPos map[int][2]float64 `json:"pitch_pos,omitempty"`
 	// Nom de la voie écrit le long du tracé (voir model.Line).
 	Name     bool     `json:"name"`
 	NameAt   *float64 `json:"name_at"`
@@ -222,7 +224,7 @@ const maxExtraLines = 32
 
 // lineToJSON : un tracé pour la réponse JSON.
 func lineToJSON(l *model.Line) *lineJSON {
-	return &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, GradePos: l.GradePos,
+	return &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, GradePos: l.GradePos, PitchPos: l.PitchPos,
 		Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
 }
 
@@ -275,6 +277,18 @@ func lineFromJSON(num string, lj *lineJSON, photoIDs map[string]bool) (*model.Li
 	}
 	if lj.GradePos != nil {
 		l.GradePos = &[2]float64{clamp(lj.GradePos[0]), clamp(lj.GradePos[1])}
+	}
+	if len(lj.PitchPos) > model.MaxPitches {
+		return nil, badReqf("voie %q : trop de positions d'étiquettes de longueurs", num)
+	}
+	for n, p := range lj.PitchPos {
+		if n < 1 || n > model.MaxPitches {
+			return nil, badReqf("voie %q : pitch_pos : longueur L%d impossible", num, n)
+		}
+		if l.PitchPos == nil {
+			l.PitchPos = map[int][2]float64{}
+		}
+		l.PitchPos[n] = [2]float64{clamp(p[0]), clamp(p[1])}
 	}
 	if !model.ValidNameSide(lj.NameSide) {
 		return nil, badReqf("voie %q : name_side %q inconnu (left|right|on)", num, lj.NameSide)

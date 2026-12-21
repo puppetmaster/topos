@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Éditeur : sur une grande voie, l'étiquette de chaque longueur (« L2 » et sa cotation) se glisse comme la cotation
+  d'une voie ; sa position est enregistrée (`pitch_pos`) et suivie par le PDF et le site. « Cotation : position
+  automatique » (touche G) remet aussi les étiquettes des longueurs en place (#79).
+
 ## [0.16.0] - 2026-12-17
 
 ### Ajouté

@@ -545,6 +545,9 @@ type Line struct {
 	Label *[2]float64 `yaml:"label,omitempty"`
 	// GradePos place la cotation écrite sur le tracé ; par défaut au milieu du tracé.
 	GradePos *[2]float64 `yaml:"grade_pos,omitempty"`
+	// PitchPos place à la main les étiquettes des longueurs d'une grande voie (clé :
+	// numéro de la longueur, 1 = L1) ; les autres restent placées automatiquement.
+	PitchPos map[int][2]float64 `yaml:"pitch_pos,omitempty"`
 	// NameOnLine écrit le nom de la voie le long du tracé (du pied vers le haut).
 	NameOnLine bool `yaml:"name,omitempty"`
 	// NameAt : centre du texte, en fraction de la longueur du tracé (défaut 0,62).

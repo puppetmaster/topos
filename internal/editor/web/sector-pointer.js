@@ -180,7 +180,7 @@ const endPointer = ev => {
     return;
   }
   if (d.type === 'handle') { S.dragHandle = false; renderSvg(); updateHint(); return; }
-  if (d.type === 'badge' || d.type === 'gtag' || d.type === 'ntag') {
+  if (d.type === 'badge' || d.type === 'gtag' || d.type === 'pltag' || d.type === 'ntag') {
     if (!d.moved) selectRoute(d.id); else { renderForm(); renderSvg(); }
     return;
   }
@@ -316,17 +316,17 @@ function initPointer() {
     if (S.mode === 'annot') { down = null; annotC().down(ev); return; } // outil Annoter : les voies ne se modifient pas
     const t = ev.target.closest ? ev.target : ev.target.parentNode;
     const pt = t.closest('[data-pt]'), hd = t.closest('[data-handle]');
-    let bd = t.closest('[data-badge]'), gt = t.closest('[data-gtag]'), nt = t.closest('[data-ntag]');
+    let bd = t.closest('[data-badge]'), gt = t.closest('[data-gtag]') || t.closest('[data-pltag]'), nt = t.closest('[data-ntag]');
     const m = S.mode;
     // outil Tracer, une voie en cours : les étiquettes (numéro, nom, cotation) des autres voies, souvent juste à côté
     // du tracé, ne changent plus de voie par accident : le clic (ou le trait du stylet) vaut comme sur la photo.
     // Alt / Ctrl + clic, la liste ou le sélecteur du plein écran changent de voie.
     if (m === 'draw' && S.sel != null && !down.alt) {
       const lab = nt || bd || gt;
-      if (lab && +(nt ? nt.dataset.ntag : bd ? bd.dataset.badge : gt.dataset.gtag) !== S.sel) bd = gt = nt = null;
+      if (lab && +(nt ? nt.dataset.ntag : bd ? bd.dataset.badge : gt.dataset.gtag || gt.dataset.pltag) !== S.sel) bd = gt = nt = null;
     }
     if (hd && m !== 'belay') { down.type = 'handle'; down.h = startHandle(hd.dataset.handle); if (!down.h) down = null; }
-    else if ((nt || bd || gt) && m !== 'select') { down.type = 'pick'; down.id = +(nt || bd || gt).dataset[nt ? 'ntag' : bd ? 'badge' : 'gtag']; }
+    else if ((nt || bd || gt) && m !== 'select') { down.type = 'pick'; down.id = +(nt ? nt.dataset.ntag : bd ? bd.dataset.badge : gt.dataset.gtag || gt.dataset.pltag); }
     else if (nt) { down.type = 'ntag'; down.id = +nt.dataset.ntag; }
     else if (pt && m === 'belay') { down.type = 'belay-pt'; down.idx = +pt.dataset.pt; }
     else if (pt) {
@@ -343,6 +343,7 @@ function initPointer() {
       renderSvg(); updateHint();
     }
     else if (bd) { down.type = 'badge'; down.id = +bd.dataset.badge; }
+    else if (gt && gt.dataset.pltag) { down.type = 'pltag'; down.id = +gt.dataset.pltag; down.pitch = +gt.dataset.pitch; } // étiquette d'une longueur
     else if (gt) { down.type = 'gtag'; down.id = +gt.dataset.gtag; }
     else if (down.ctrl && m === 'select' && selectableRoute()) { down.type = 'rect'; down.add = ev.shiftKey || !!S.multi; } // Ctrl + glisser sur le fond (ou Multi) : rectangle de sélection
     else if (m === 'draw' && ev.pointerType === 'pen' && !S.hideLines) freeStart(down); // stylet : glisser trace à main levée (sector-tools.js)
@@ -356,7 +357,7 @@ function initPointer() {
       // aimant : anneau sur le nœud d'une autre voie qu'un clic accrocherait (outil Tracer ; pas sur un objet existant, ni Maj / Ctrl / Alt)
       let m = null, ins = null;
       const free = S.ptr && selRoute() && S.mode === 'draw' && !S.tool && !S.hideLines && !S.align && !S.calib && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey
-        && !(ev.target.closest && ev.target.closest('[data-pt],[data-handle],[data-badge],[data-gtag],[data-ntag]')) && S.ptr[0] >= 0 && S.ptr[0] <= 1 && S.ptr[1] >= 0 && S.ptr[1] <= 1;
+        && !(ev.target.closest && ev.target.closest('[data-pt],[data-handle],[data-badge],[data-gtag],[data-pltag],[data-ntag]')) && S.ptr[0] >= 0 && S.ptr[0] <= 1 && S.ptr[1] >= 0 && S.ptr[1] <= 1;
       if (free && magnetActive()) m = magnetFind(S.ptr);
       // près du tracé existant : un clic y insérera un point
       if (free && !m) {
@@ -377,7 +378,7 @@ function initPointer() {
     const dx = ev.clientX - down.x, dy = ev.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) > (!down.ev ? 3 : down.ev.pointerType === 'touch' ? 9 : down.ev.pointerType === 'pen' ? 5 : 3)) {
       down.moved = true;
-      if (down.type === 'pt' || down.type === 'badge' || down.type === 'gtag' || down.type === 'ntag' || down.type === 'align' || down.type === 'handle') { pushHistory(); S.refKey = null; }
+      if (down.type === 'pt' || down.type === 'badge' || down.type === 'gtag' || down.type === 'pltag' || down.type === 'ntag' || down.type === 'align' || down.type === 'handle') { pushHistory(); S.refKey = null; }
       if (down.type === 'pt') down.drag = startPtDrag(down, ev);
     }
     if (!down.moved) return;
@@ -415,6 +416,11 @@ function initPointer() {
       const r = route(down.id); if (!r || !r.line) return;
       const [x, y] = toNorm(ev);
       r.line.grade_pos = [r4(clamp01(x)), r4(clamp01(y))];
+      scheduleSvg(); updateStatus();
+    } else if (down.type === 'pltag') {
+      const r = route(down.id); if (!r || !r.line) return;
+      const [x, y] = toNorm(ev);
+      r.line.pitch_pos = { ...(r.line.pitch_pos || {}), [down.pitch]: [r4(clamp01(x)), r4(clamp01(y))] };
       scheduleSvg(); updateStatus();
     }
   });

@@ -199,7 +199,7 @@ const r4 = x => Math.round(x * 1e4) / 1e4;
 // une cotation (texte ou position) change.
 // une ligne telle que l'attend /api/smooth (points, nœuds, relais : tout ce qui change la courbe ou la cotation)
 function lineItem(r) {
-  return { key: String(r.id), points: r.line.points, nodes: r.line.nodes || [], label: r.line.label || null, grade: effGrade(r), grade_pos: r.line.grade_pos || null,
+  return { key: String(r.id), points: r.line.points, nodes: r.line.nodes || [], label: r.line.label || null, grade: effGrade(r), grade_pos: r.line.grade_pos || null, pitch_pos: r.line.pitch_pos || null,
     name: r.line.name ? (r.name || '') : '', name_at: r.line.name_at || 0, name_side: r.line.name_side || '', name_size: r.line.name_size || 0,
     belays: r.line.belays, top: r.line.top || '', num: String(r.num), label_hint: badgeHint(r), warn: warned(r), ...pitchInput(r) };
 }

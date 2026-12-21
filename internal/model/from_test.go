@@ -179,3 +179,18 @@ func TestFromSaveRoundTrip(t *testing.T) {
 		t.Errorf("from d'une voie neuve :\n%s", b)
 	}
 }
+
+func TestCheckPitchPos(t *testing.T) {
+	// voie 1 : trois longueurs ; L2 placée à la main, L5 inexistante (avertissement), L3 hors de la photo (erreur)
+	sec := secFrom
+	i := strings.Index(sec, "      points:")
+	sec = sec[:i] + "      pitch_pos: {2: [0.4, 0.3], 5: [0.1, 0.1], 3: [1.5, 0.2]}\n" + sec[i:]
+	topo, _ := gvTopo(t, sec)
+	out := issues(topo)
+	if !strings.Contains(out, "pas de longueur L5") || !strings.Contains(out, "position de L3 hors [0,1]") || strings.Contains(out, "L2") {
+		t.Errorf("contrôle de pitch_pos :\n%s", out)
+	}
+	if got := topo.Sites[0].Sectors[0].Routes[0].Line.PitchPos[2]; got != [2]float64{0.4, 0.3} {
+		t.Errorf("lecture : %v", got)
+	}
+}

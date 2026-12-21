@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -315,6 +316,13 @@ func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, id
 		}
 	}
 	checkBelays(c, rw, l)
+	for _, k := range slices.Sorted(maps.Keys(l.PitchPos)) {
+		if p := l.PitchPos[k]; k < 1 || k > len(r.Pitches) {
+			warnf(rw, "%s.pitch_pos : la voie n'a pas de longueur L%d (position ignorée)", key, k)
+		} else if p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
+			errf(rw, "%s.pitch_pos : position de L%d hors [0,1] : %v", key, k, p)
+		}
+	}
 	n := len(l.PitchEnds())
 	if l.From != nil {
 		eff, err := EffectiveLine(view, rv)

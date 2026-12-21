@@ -380,6 +380,35 @@ func TestSaveGradePos(t *testing.T) {
 	}
 }
 
+func TestSavePitchPos(t *testing.T) {
+	p := writeSample(t)
+	e := edit(t, p)
+	e.Routes[0].Line.PitchPos = map[int][2]float64{3: {0.5, 0.25}, 2: {0.123456, 0.4}}
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	if !strings.Contains(string(b), "pitch_pos: {2: [0.1235, 0.4], 3: [0.5, 0.25]}") {
+		t.Errorf("pitch_pos absent ou mal formaté :\n%s", b)
+	}
+	s, err := LoadSector(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Routes[0].Line.PitchPos; len(got) != 2 || got[2] != [2]float64{0.1235, 0.4} || got[3] != [2]float64{0.5, 0.25} {
+		t.Fatalf("relecture : %v", got)
+	}
+	// effacement : la clé disparaît
+	e = edit(t, p)
+	e.Routes[0].Line.PitchPos = nil
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ = os.ReadFile(p); strings.Contains(string(b), "pitch_pos") {
+		t.Errorf("pitch_pos non effacé :\n%s", b)
+	}
+}
+
 func TestSaveOverlay(t *testing.T) {
 	p := writeSample(t)
 	set := func(o *string) string {
