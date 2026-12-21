@@ -91,6 +91,25 @@ function renderSvg() {
   // voies des secteurs voisins (S.borders) : dessinées comme les autres, en tirets, sans cotation ni relais
   const routes = S.routes.concat(borders()).filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
   routes.sort((a, b) => Number(a.id === sel) - Number(b.id === sel));
+  // tracés déduits des zooms (vue d'ensemble) : pâles, en tirets, non modifiables ; un clic choisit la voie, ce qui
+  // ouvre le zoom où elle est tracée (selectRoute)
+  const ghosts = [];
+  for (const r of S.routes) {
+    const dl = derivedLine(r);
+    if (!dl) continue;
+    const d = polyD(dl), col = r.color || unknownBand().color;
+    const g = sv('g', { class: 'derived', 'data-route': r.id, opacity: sel != null && r.id !== sel ? 0.25 : 0.6 });
+    g.append(sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.7, 'stroke-width': 5 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
+      sv('path', { d, fill: 'none', stroke: col, 'stroke-width': 2.6 * k, 'stroke-dasharray': `${9 * k} ${6 * k}`, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
+      sv('path', { class: 'derived-hit', d, fill: 'none', stroke: 'transparent', 'stroke-width': 14 * k, 'pointer-events': 'stroke', style: 'cursor:pointer' }));
+    const [fx, fy] = dl.points[0];
+    const t = sv('text', { x: fx * S.W, y: fy * S.H + 16 * k, 'font-size': 13 * k, 'text-anchor': 'middle', fill: col, stroke: '#fff', 'stroke-width': 3 * k, 'paint-order': 'stroke', 'font-weight': 700, 'pointer-events': 'none' });
+    t.textContent = r.num;
+    g.append(t);
+    const ttl = sv('title', {}); ttl.textContent = `Voie ${r.num} : tracée sur le zoom (cliquer pour l'y modifier)`; g.append(ttl);
+    g.addEventListener('pointerdown', ev => { ev.stopPropagation(); ev.preventDefault(); selectRoute(r.id); });
+    ghosts.push(g);
+  }
   const badgeAt = badgePlaces(routes);
   // tailles du PDF (draw-photo de topo.typ), en pixels d'image : u = pixels par point
   const P = pdfGeom(), u = P.u, pk = P.k;
@@ -280,7 +299,7 @@ function renderSvg() {
   if (S.magnet) top.push(...magnetMarks(S.magnet, k));
   const annots = annotsLayer(k);
   if (S.mode === 'annot') { el.ov.replaceChildren(...leaders, ...out, ...tags, ...(annots ? [annots] : []), ...calibMarkers(k)); return; }
-  el.ov.replaceChildren(...(annots ? [annots] : []), ...leaders, ...out, ...tags, ...top, ...calibMarkers(k));
+  el.ov.replaceChildren(...(annots ? [annots] : []), ...ghosts, ...leaders, ...out, ...tags, ...top, ...calibMarkers(k));
 }
 
 

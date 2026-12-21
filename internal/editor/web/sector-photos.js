@@ -37,9 +37,11 @@ async function deletePhoto(id) {
 async function withUpload(what, fn) {
   if (!await settle(what)) return;
   AS.pause();
+  // S.sending : la relecture périodique (pollExternal) ne prend pas pour une modification d'ailleurs l'écriture en cours
+  S.sending = true; S.seq++;
   try { await fn(); } catch (e) {
     if (e.status === 409) AS.setConflict(e.message); else toast(what + ' impossible : ' + e.message, 'err');
-  } finally { AS.resume(); }
+  } finally { S.sending = false; S.seq++; AS.resume(); }
 }
 
 async function uploadReplace(ev) {
@@ -286,3 +288,70 @@ function updateHint() {
 
 // ----- outils de la photo -----
 const cursorOf = { select: 'm-select', draw: 'm-draw', belay: 'm-belay', annot: 'm-annot' };
+
+// ----- sous-secteur découpé : un cadre tiré sur une vue d'ensemble devient une photo zoom nommée -----
+// Le serveur découpe l'image d'origine (pleine résolution), ajoute la photo (part, zoom) et y déplace les tracés
+// qui tiennent dans le cadre ; la vue d'ensemble les retrouve par déduction (derivedLine). « Toute la hauteur »
+// (par défaut) fait une bande verticale : le découpage naturel d'une falaise large.
+function startZoomFrame(pid) {
+  if (S.photoId !== pid) setPhoto(pid);
+  freeStage();
+  const cover = h('div', { class: 'zoomframe-cover', title: 'Tirez un cadre sur la zone du sous-secteur (Échap : annuler)' });
+  const box = h('div', { class: 'zoomframe-box', hidden: true });
+  cover.append(box);
+  el.stage.append(cover);
+  toast('Tirez un cadre sur la zone du sous-secteur (Échap : annuler)', 'info');
+  let a = null, b = null;
+  const sr = () => el.stage.getBoundingClientRect(), wr = () => el.world.getBoundingClientRect();
+  const norm = ev => { const r = wr(); return [clamp01((ev.clientX - r.left) / r.width), clamp01((ev.clientY - r.top) / r.height)]; };
+  const draw = () => {
+    if (!a || !b) return;
+    const r = wr(), s = sr();
+    const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    Object.assign(box.style, { left: (r.left - s.left + x0 * r.width) + 'px', top: (r.top - s.top + y0 * r.height) + 'px',
+      width: ((x1 - x0) * r.width) + 'px', height: ((y1 - y0) * r.height) + 'px' });
+    box.hidden = false;
+  };
+  const end = () => { cover.remove(); document.removeEventListener('keydown', esc, true); };
+  const esc = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); end(); } };
+  document.addEventListener('keydown', esc, true);
+  cover.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); cover.setPointerCapture(ev.pointerId); a = norm(ev); b = a; draw(); });
+  cover.addEventListener('pointermove', ev => { ev.stopPropagation(); if (a) { b = norm(ev); draw(); } });
+  cover.addEventListener('pointerup', ev => {
+    ev.stopPropagation();
+    if (!a) return;
+    b = norm(ev); end();
+    const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    if (x1 - x0 < 0.02) { toast('Cadre trop étroit', 'warn'); return; }
+    askZoom(pid, [x0, y0, x1 - x0, Math.max(y1 - y0, 0.02)]);
+  });
+}
+
+async function askZoom(pid, rect) {
+  let full = true;
+  const n = S.routes.filter(r => { const l = (r.lines || []).find(x => x.photo === pid && x.points.length >= 2); return l && l.points.every(q => q[0] >= rect[0] && q[0] <= rect[0] + rect[2]); }).length;
+  const res = await dialog({
+    title: 'Créer un sous-secteur',
+    fields: [{ label: 'Nom du sous-secteur', placeholder: 'Nom de la zone', maxlength: 60 }],
+    body: [h('p', null, `Une vue zoomée sera découpée dans l'image d'origine, de ${Math.round(rect[0] * 100)} à ${Math.round((rect[0] + rect[2]) * 100)} % de sa largeur.`),
+      h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: true, onchange: ev => { full = ev.target.checked; } }), 'Toute la hauteur de la photo'),
+      h('p', { class: 'note' }, n ? `Les tracés qui tiennent dans le cadre (jusqu'à ${n}) passent sur le zoom ; la vue d'ensemble les montre toujours, déduits du zoom.` : 'Les voies tracées ensuite sur le zoom apparaîtront aussi sur la vue d\'ensemble.')],
+    confirm: 'Créer',
+  });
+  if (!res) return;
+  const name = (res[0] || '').trim();
+  if (!name) { toast('Il faut un nom', 'warn'); return; }
+  const rc = full ? [rect[0], 0, rect[2], 1] : rect;
+  await withUpload('Création du sous-secteur', async () => {
+    toast('Découpe de l\'image…');
+    const before = new Set(S.photos.map(p => p.id));
+    const d = await api(API + '/zoom', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mtime: String(S.mtime), photo: pid, rect: rc.map(r4), part: name }) });
+    loadFrom(d);
+    S.savedP = structuredClone(payload()); S.savedKey = keyOf(S.savedP); S.undo = []; S.redo = []; S.sel = null; S.selPt = null;
+    const np = S.photos.find(p => !before.has(p.id));
+    S.photoId = np ? np.id : pid;
+    loadPhoto(); renderAll();
+    toast(`Sous-secteur « ${name} » créé`);
+  });
+}

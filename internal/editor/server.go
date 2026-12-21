@@ -638,6 +638,7 @@ func (s *Server) Handler() http.Handler {
 			mux.HandleFunc("GET "+sp+"/sector/{slug}", s.shared(sc((*scope).handleSectorGet))) // lecture cohérente pendant une conversion
 			mux.HandleFunc("POST "+sp+"/sector/{slug}", jsonOnly(s.shared(sc((*scope).handleSectorSave))))
 			mux.HandleFunc("POST "+sp+"/sector/{slug}/photo", s.shared(sc((*scope).handlePhotoUpload)))
+			mux.HandleFunc("POST "+sp+"/sector/{slug}/zoom", jsonOnly(s.shared(sc((*scope).handleZoomCreate))))
 			mux.HandleFunc("POST "+sp+"/sector/{slug}/delete", jsonOnly(s.shared(sc((*scope).handleSectorDelete))))
 			mux.HandleFunc("POST "+sp+"/sectors", jsonOnly(s.shared(sc((*scope).handleSectorCreate))))
 			mux.HandleFunc("POST "+sp+"/sectors/order", jsonOnly(s.shared(sc((*scope).handleSectorOrder))))

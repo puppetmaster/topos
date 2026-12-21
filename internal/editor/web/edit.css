@@ -600,6 +600,9 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 
 /* sélection multiple, aimant, nœuds partagés, outils sur le tracé */
 .selrect { position: absolute; z-index: 4; pointer-events: none; border: 1.5px dashed #fff; outline: 1px solid rgb(0 0 0 / .55); background: rgb(31 111 181 / .22); }
+/* cadre d'un sous-secteur à découper (startZoomFrame) */
+.zoomframe-cover { position: absolute; inset: 0; z-index: 30; cursor: crosshair; touch-action: none; }
+.zoomframe-box { position: absolute; pointer-events: none; border: 2px dashed #fff; outline: 1px solid rgb(0 0 0 / .6); background: rgb(31 111 181 / .2); }
 .btn[aria-pressed="mixed"] { border-color: var(--accent); background: linear-gradient(135deg, var(--accent) 0 50%, var(--surface) 50% 100%); color: var(--fg); }
 .btn[aria-pressed="mixed"]:hover:not(:disabled) { filter: brightness(1.1); }
 .magnetgrp { display: inline-flex; align-items: center; flex: none; padding-left: var(--s2); border-left: 1px solid var(--border); }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -187,7 +188,7 @@ var (
 	borderKeyOrder = []string{"sector", "route", "line"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line", "lines"}
 	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "labels", "grade_pos", "pitch_pos", "name", "name_at", "name_side", "name_size"}
-	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "part", "overlay", "pdf_side", "text_scale", "references", "annotations"}
+	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "part", "zoom", "overlay", "pdf_side", "text_scale", "references", "annotations"}
 	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width", "side"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}
@@ -239,6 +240,17 @@ func AddPhoto(path string, p Photo, modTimeNano int64) (int64, error) {
 	setStr(m, "file", p.File, false, photoKeyOrder)
 	setStr(m, "caption", p.Caption, true, photoKeyOrder)
 	setStr(m, "credit", p.Credit, true, photoKeyOrder)
+	setStr(m, "part", p.Part, true, photoKeyOrder)
+	if z := p.Zoom; z != nil {
+		zn := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
+		setStr(zn, "of", z.Of, false, nil)
+		rect := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+		for _, v := range z.Rect {
+			rect.Content = append(rect.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: strconv.FormatFloat(math.Round(v*1e4)/1e4, 'f', -1, 64)})
+		}
+		mapSet(zn, "rect", rect, nil)
+		mapSet(m, "zoom", zn, photoKeyOrder)
+	}
 	photos.Content = append(photos.Content, m)
 	return writeDoc(path, doc, base)
 }

@@ -327,6 +327,9 @@ type Photo struct {
 	// Part : nom du sous-secteur dont cette photo est la vue (voir Sector.Parts) ; vide = vue
 	// d'ensemble du secteur. Deux photos du même nom forment un seul sous-secteur.
 	Part string `yaml:"part,omitempty"`
+	// Zoom : place de cette photo dans une autre (vue zoomée découpée dans une vue d'ensemble, voir
+	// Zoom et Sector.RoutesOn) ; nil pour une photo indépendante.
+	Zoom *Zoom `yaml:"zoom,omitempty"`
 	// Overlay : ce que le PDF et le site dessinent sur la photo (full | badges
 	// | none ; vide = full). Pour les photos qui portent déjà des tracés peints.
 	Overlay string `yaml:"overlay,omitempty"`

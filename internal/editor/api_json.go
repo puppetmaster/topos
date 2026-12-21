@@ -122,11 +122,13 @@ type photoJSON struct {
 	Credit  string `json:"credit"`
 	NoTitle bool   `json:"no_title"`
 	// Part : nom du sous-secteur dont la photo est la vue (vide : vue d'ensemble).
-	Part    string `json:"part"`
-	URL     string `json:"url"`
-	W       int    `json:"w"`
-	H       int    `json:"h"`
-	Overlay string `json:"overlay"` // full | badges | none
+	Part string `json:"part"`
+	// Zoom : place de la photo dans sa vue d'ensemble (vue découpée), absent sinon.
+	Zoom    *model.Zoom `json:"zoom,omitempty"`
+	URL     string      `json:"url"`
+	W       int         `json:"w"`
+	H       int         `json:"h"`
+	Overlay string      `json:"overlay"` // full | badges | none
 	// PDFSide : côté de la photo à côté de sa liste dans le PDF (left | right ; vide = au choix).
 	PDFSide string `json:"pdf_side"`
 	// TextScale : facteurs de taille du texte de la photo (1 par défaut), à

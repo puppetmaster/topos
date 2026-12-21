@@ -611,7 +611,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	seats := map[[2]float64]int{} // pied -> nombre de voies déjà posées à ce pied
 	// vue de la photo : Line est le tracé de chaque voie sur cette photo ; les LineView
 	// renvoyées désignent les voies d'origine (orig)
-	view := model.RoutesOnPhoto(s.Routes, p.ID)
+	view, _ := s.RoutesOn(p.ID) // tracés de la photo, et ceux déduits de ses zooms
 	orig := make(map[*model.Route]*model.Route, len(view))
 	for i, v := range view {
 		orig[v] = s.Routes[i]
