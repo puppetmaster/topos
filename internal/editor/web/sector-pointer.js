@@ -173,6 +173,9 @@ const endPointer = ev => {
   }
   if (d.type === 'pt') {
     if (!d.moved && d.reduce) setSelPts([d.idx]);
+    // premier point glissé (aimant) sur un point d'une autre voie : la voie en part (départ commun, variante)
+    const rr = selRoute();
+    if (d.moved && d.idx === 0 && S.magnet && rr && rr.line && !rr.line.from) autoFrom(rr, S.magnet.key);
     S.magnet = null; renderSvg(); updateHint();
     // outil Tracer : cliquer le dernier point (le second clic d'un double-clic) termine le tracé
     const r = selRoute();

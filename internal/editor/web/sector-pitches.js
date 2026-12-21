@@ -160,8 +160,9 @@ function commonSegs(r, e, depth = 0) {
   return pre.concat(own.filter(q => q.to <= e));
 }
 
-// premier point d'un tracé neuf posé (aimant) sur un point d'une autre voie, hors de son pied : la voie en part
-// (départ commun depuis ce point, une variante le plus souvent). Une voie de même base (23 → 23b) est préférée.
+// premier point d'un tracé (posé sur un tracé neuf, ou glissé) accroché par l'aimant à un point d'une autre voie, hors
+// de son pied : la voie en part (départ commun depuis ce point, une variante le plus souvent). Une voie de même base
+// (23 → 23b) est préférée.
 function autoFrom(r, key) {
   const l = r.line;
   if (!l || l.from || !l.points.length) return;

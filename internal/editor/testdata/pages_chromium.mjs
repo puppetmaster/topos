@@ -668,6 +668,12 @@ try {
   await P.ev(`__topoEditor.flush()`); await P.settle();
   ok('variante : l\'indice du point de départ suit un point ajouté avant lui', /from: \{route: "2", point: 2\}/.test(fs.readFileSync(pilier, 'utf8')),
     (fs.readFileSync(pilier, 'utf8').match(/from:.*/) || [''])[0]);
+  // voie existante transformée en variante : son premier point glissé sur le point 1 de la voie 3 (aimant) → elle en part
+  await P.ev(`__topoEditor.selectRoute(__topoEditor.S.routes.find(r => r.num === '4').id)`); await P.ev(`__topoEditor.setMode('select')`); await sleep(200);
+  { const [ax, ay] = await scr2(0.82, 0.92), [bx, by] = await scr2(0.652, 0.682); await P.drag(ax, ay, bx, by); await sleep(300); }
+  await P.ev(`__topoEditor.flush()`); await P.settle();
+  const v4 = await P.ev(`JSON.stringify(__topoEditor.S.routes.find(r => r.num === '4').line.from)`);
+  ok('variante : premier point d\'une voie existante glissé sur la voie 3 → départ commun', /from: \{route: "3", point: 1\}/.test(fs.readFileSync(pilier, 'utf8')), v4);
   // Annuler / rétablir (Autosave.history) sur les trois pages de formulaire : modifier, Annuler, Rétablir, Annuler
   const undoRedo = async (name, url, ready, edit, value) => {
     await P.goto(BASE + url);
