@@ -553,7 +553,8 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   async function send(snap, o) {
     sending = true; seq++;
     try {
-      const m = await api('/api/topo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!(o && o.keepalive), body: JSON.stringify({ topo_mtime: mtime, intro_mtime: introMTime, ...snap.body }) });
+      const body = JSON.stringify({ topo_mtime: mtime, intro_mtime: introMTime, ...snap.body });
+      const m = await api('/api/topo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: Autosave.keepalive(o, body), body });
       mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = snap.f.intro;
       meta = { ...meta, grading: snap.f.grading, title: m.title, topo_mtime: m.topo_mtime };
       topo.topoMTime = m.topo_mtime; topo.title = m.title; // le fil d'Ariane suit le titre enregistré

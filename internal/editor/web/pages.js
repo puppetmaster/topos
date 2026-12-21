@@ -527,19 +527,21 @@ async function pagesWorkspace(o) {
     else if (cur.error) setStatus(el.status, 'blocked', 'Non enregistré : ' + cur.error);
     else setStatus(el.status, unsaved() ? 'dirty' : 'ok');
   }
-  // force : écrase la version du disque (après conflit). Vrai si tout est enregistré.
-  async function save(force) {
+  // force : écrase la version du disque (après conflit) ; leaving : départ de la page (arrière-plan, fermeture) : requête
+  // keepalive, qui survit à la page si son corps tient. Vrai si tout est enregistré.
+  async function save(force, leaving) {
     clearTimeout(timer);
     if (!cur || !unsaved()) return true;
     if (cur.conflict && !force) return false;
-    if (saving) { await saving; return save(force); }
+    if (saving) { await saving; return save(force, leaving); }
     const page = cur, snap = JSON.stringify([titleVal(), ed.value()]), e = page.entry;
     const title = titleVal().trim() || e.title;
     saving = (async () => {
       showStatus();
       try {
         if (force) page.mtime = (await api(page.url)).mtime;
-        const r = await jsonPost(page.url, e.kind === 'intro' ? { text: ed.value(), mtime: page.mtime } : { title, text: ed.value(), mtime: page.mtime });
+        const body = JSON.stringify(e.kind === 'intro' ? { text: ed.value(), mtime: page.mtime } : { title, text: ed.value(), mtime: page.mtime });
+        const r = await api(page.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: Autosave.keepalive({ keepalive: leaving }, body), body });
         page.mtime = r.mtime; page.saved = snap; page.conflict = false; page.error = ''; siteMTimeFrom(r);
         if (e.kind === 'intro' && r.topo_mtime && topo) topo.topoMTime = r.topo_mtime;
         if (e.kind === 'page' && e.title !== title) { e.title = title; paintNav(); }
@@ -680,7 +682,12 @@ async function pagesWorkspace(o) {
     }
   });
   const guard = href => { if (!unsaved()) return true; leaveOK().then(ok => { if (ok) { cur = null; location.href = href; } }); return false; };
-  window.addEventListener('beforeunload', ev => { if (document.body.contains(el.nav) && unsaved()) { save(); ev.preventDefault(); } });
+  // départ : on envoie tout de suite, en keepalive (un téléphone peut tuer l'onglet passé en arrière-plan sans
+  // beforeunload ; le délai de 1,5 s n'aurait pas couru)
+  const leave = () => { if (document.body.contains(el.nav)) save(false, true); }; // rien en attente, ou en conflit : save() ne fait rien
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
+  window.addEventListener('pagehide', leave);
+  window.addEventListener('beforeunload', ev => { if (document.body.contains(el.nav) && unsaved()) { save(false, true); ev.preventDefault(); } });
 
   app.replaceChildren(h('div', { class: 'shell' }, o.header({ pv, status: el.status, guard }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pgwrap' },
