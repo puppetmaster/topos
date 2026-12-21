@@ -189,7 +189,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   let licOther = false;
   const lim = meta.limits;
   const el = {};          // éléments utiles
-  const errEls = [];      // [{ key, node, inputs }]
+  const FE = Autosave.fieldErrors(), errSlot = FE.slot; // messages d'erreur des champs (clés de errs)
   const hist = Autosave.history({ get: () => JSON.stringify(F), restore, onCommit: () => refreshUI() });
 
   function formFrom(m) {
@@ -278,18 +278,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       if (a.role.trim() === '') errs['role' + i] = 'Rôle vide.';
       else if (splitNames(a.names).length === 0) errs['names' + i] = 'Au moins un nom.';
     });
-    for (const e of errEls) {
-      const msg = errs[e.key] || '';
-      e.node.textContent = msg;
-      e.node.hidden = !msg;
-      for (const i of e.inputs) i.classList.toggle('bad', !!msg);
-    }
-  }
-  // errSlot : emplacement du message d'erreur d'un champ (clé de errs)
-  function errSlot(key, ...inputs) {
-    const node = h('div', { class: 'fielderr', role: 'alert', hidden: true });
-    errEls.push({ key, node, inputs });
-    return node;
+    FE.paint(errs);
   }
 
   function textField(key, label, o) {
@@ -509,7 +498,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
 
   // ----- construction -----
   function buildBody() {
-    errEls.length = 0;
+    FE.clear();
     el.gradeWarn = mount(gradeWarning);
     const grading = selectField('grading', 'Système de cotation', meta.gradings.map(g => [g, GRADING_LABEL[g] || g]), () => { scheduleImpact(); el.gradeWarn.update(); }, confirmGrading);
     const left = h('div', { class: 'tcol' },

@@ -20,7 +20,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   let mtime = '';
   const lim = meta.limits;
   const el = {};
-  const errEls = [];
+  const FE = Autosave.fieldErrors(), errSlot = FE.slot; // messages d'erreur des champs (clés de errs)
   const hist = Autosave.history({ get: () => JSON.stringify(F), restore, onCommit: () => refreshUI() });
   const errs = {};
   const implicit = () => meta.implicit;
@@ -77,17 +77,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       else if (!(b >= -180 && b <= 180)) errs.lon = 'Longitude : un nombre entre −180 et 180.';
     }
     for (const k of ['parking', 'foot']) { const e = geoErr(F[k]); if (e) errs[k] = e; }
-    for (const e of errEls) {
-      const msg = errs[e.key] || '';
-      e.node.textContent = msg;
-      e.node.hidden = !msg;
-      for (const i of e.inputs) i.classList.toggle('bad', !!msg);
-    }
-  }
-  function errSlot(key, ...inputs) {
-    const node = h('div', { class: 'fielderr', role: 'alert', hidden: true });
-    errEls.push({ key, node, inputs });
-    return node;
+    FE.paint(errs);
   }
   function textField(key, label, o) {
     o = o || {};
@@ -265,7 +255,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   }
 
   function buildBody() {
-    errEls.length = 0;
+    FE.clear();
     el.body.replaceChildren(
       h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), implicit() ? null : sitePagesCard(slug), implicit() ? null : thumbCard(), implicit() ? null : coverCard(),
         moreFold('Position, accès, panorama, suppression…', 'site.more', 'Lieu sur la carte, parking et pied de la falaise, vue d\'ensemble et suppression du site.', locationCard(), accessCard(), panoramaCard(), dangerCard())),

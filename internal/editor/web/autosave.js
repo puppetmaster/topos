@@ -256,5 +256,27 @@ const Autosave = (function () {
     return { poll, show() { o.banner().replaceChildren(conflictBar(o.name, reloadFromDisk, keepMine)); o.refresh(); } };
   }
 
-  return { create, guardFor, conflictBar, conflicts, keepDialog, diffFields, history, DELAY, MAXWAIT, KEEPALIVE_MAX };
+  /* Messages d'erreur des champs d'un formulaire : slot(key, ...inputs) crée l'emplacement du message errs[key]
+     (inputs : champs marqués .bad en cas d'erreur) ; paint(errs) les met à jour ; clear() les oublie (page redessinée). */
+  function fieldErrors() {
+    const slots = [];
+    return {
+      slot(key, ...inputs) {
+        const node = h('div', { class: 'fielderr', role: 'alert', hidden: true });
+        slots.push({ key, node, inputs });
+        return node;
+      },
+      paint(errs) {
+        for (const e of slots) {
+          const msg = errs[e.key] || '';
+          e.node.textContent = msg;
+          e.node.hidden = !msg;
+          for (const i of e.inputs) i.classList.toggle('bad', !!msg);
+        }
+      },
+      clear() { slots.length = 0; },
+    };
+  }
+
+  return { create, guardFor, conflictBar, conflicts, keepDialog, diffFields, fieldErrors, history, DELAY, MAXWAIT, KEEPALIVE_MAX };
 })();

@@ -349,12 +349,7 @@ PAGES['topo-theme'] = async function themePage(key) {
       h('div', { class: 'bandgrid' }, ...rows));
   }
 
-  const errNodes = [];
-  function errSlot(key) {
-    const node = h('div', { class: 'fielderr', role: 'alert', hidden: true });
-    errNodes.push({ key, node });
-    return node;
-  }
+  const FE = Autosave.fieldErrors(), errSlot = FE.slot; // messages d'erreur des champs (clés de errs)
 
   function colorsCard() {
     return card('Autres couleurs',
@@ -653,7 +648,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   function sync() {
     validate();
     for (const f of syncers) f();
-    for (const e of errNodes) { const m = errs[e.key] || ''; e.node.textContent = m; e.node.hidden = !m; }
+    FE.paint(errs);
     refreshPreview();
     refreshUI();
   }
@@ -671,7 +666,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   }
 
   function buildBody() {
-    syncers.length = 0; errNodes.length = 0;
+    syncers.length = 0; FE.clear();
     el.preview = h('div', { class: 'previewbox' });
     el.realBox = h('div', { class: 'realbox' }, h('p', { class: 'note' }, 'Préparation de l\'aperçu…'));
     el.realBusy = h('span', { class: 'pvspinline', role: 'status', hidden: true }, 'mise à jour…');
