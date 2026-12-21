@@ -190,8 +190,9 @@ function applyGrade(r) {
 }
 
 
-// fiche en deux parties : les données de la voie (numéro, nom, cotation, ouvreurs, description, statut, longueur,
-// interdiction) et, repliée (état mémorisé), « Sur la photo » (rendu du nom, relais) ; les actions sur le tracé sont dans la barre de la voie, sur la photo
+// fiche : les données de la voie (numéro et nom en titre ; cotation, longueur et statut sur une ligne ; ouvreurs,
+// description, interdiction), puis deux cartes repliables dont l'en-tête résume le contenu : « Grande voie » et
+// « Sur la photo » (rendu du nom, relais ; état mémorisé) ; les actions sur le tracé sont dans la barre de la voie, sur la photo
 function renderForm() {
   const r = selRoute();
   syncRoutesView();
@@ -229,33 +230,33 @@ function renderForm() {
     gradeErr.textContent = bad ? 'Cotation illisible : « ' + r.grade + ' » n\'est pas reconnue. Elle ne sera pas enregistrée tant qu\'elle n\'est pas corrigée.' : '';
   }
   showGradeState();
+  // interdiction : un lien tant qu'elle est vide (champ affiché d'office si elle est remplie ; un clic l'ouvre et y met le
+  // curseur) ; la portée (PDF et page web) en infobulle, la note seulement quand le secteur ou le site en a déjà une
+  const inherited = !!(S.warning || S.siteWarning);
   const warnField = () => [
-    h('label', { class: 'warnfield' }, 'Interdiction / avertissement', h('input', { type: 'text', id: 'f-warning', maxlength: WARN_MAX, value: r.warning || '', placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-warning-note', oninput: bind('warning') })),
-    h('p', { class: 'note', id: 'f-warning-note' }, WARN_HELP + (S.warning || S.siteWarning ? ' Le secteur ou le site a déjà un avertissement : cette voie le porte aussi.' : '')),
-  ];
+    h('label', { class: 'warnfield', title: WARN_HELP }, 'Interdiction ou avertissement', h('input', { type: 'text', id: 'f-warning', maxlength: WARN_MAX, value: r.warning || '', placeholder: WARN_EXAMPLE, title: WARN_HELP, 'aria-describedby': inherited ? 'f-warning-note' : null, oninput: bind('warning') })),
+    inherited ? h('p', { class: 'note', id: 'f-warning-note' }, 'Le secteur ou le site a déjà un avertissement : cette voie le porte aussi.') : null,
+  ].filter(Boolean);
+  const warnBox = h('div', { class: 'warnbox' });
+  if (r.warning || S.warnOpen === r.id) warnBox.append(...warnField());
+  else {
+    warnBox.append(h('button', { type: 'button', class: 'linkbtn', id: 'f-warn-add', onclick: () => {
+      S.warnOpen = r.id; warnBox.replaceChildren(...warnField()); $('#f-warning').focus();
+    } }, '+ Interdiction ou avertissement'));
+  }
   const ln = r.line, n = ln ? ln.points.length : 0;
   const tp = tracedPhotos(r).filter(id => id !== S.photoId).map(id => S.photos.findIndex(p => p.id === id) + 1);
   const elsewhere = !ln && tp.length ? (tp.length > 1 ? 'les photos ' : 'la photo ') + tp.join(', ') : '';
-  // données de la voie : statut et longueur, puis l'interdiction (dans la fiche, sans repli)
-  // repli « Plus » : ouvert d'office dès qu'un de ses champs est rempli (rien de renseigné n'est caché)
-  const dataFilled = !!(r.status || r.length || r.warning);
-  const dataRows = () => [h('details', { class: 'more', id: 'f-data', open: dataFilled || null },
-    h('summary', null, 'Plus', h('span', { class: 'muted' }, ' · statut, longueur, interdiction')),
-    h('div', { class: 'row2' },
-      h('label', null, 'Statut', h('select', { id: 'f-status', onchange: bind('status') },
-        [['', 'normale'], ['project', 'projet'], ['closed', 'fermée']].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))),
-      h('label', null, 'Longueur (m)', h('input', { type: 'number', id: 'f-length', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }))),
-    ...warnField())];
-  // rendu sur la photo (nom le long du tracé, relais) : repliable, seulement avec un tracé ; son contenu n'est construit
-  // qu'à l'ouverture : rien de caché ne reste dans la page
-  const onphotoBody = () => [nameControls(r), (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true }))];
+  // rendu sur la photo (nom le long du tracé, relais) : carte repliable, seulement avec un tracé ; son contenu n'est
+  // construit qu'à l'ouverture (rien de caché ne reste dans la page) ; l'en-tête résume le réglage, même replié
+  const onphotoBody = () => h('div', { class: 'cardbody' }, nameControls(r), (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })));
   let onphoto = null;
   if (r.line) {
-    onphoto = h('details', { class: 'more', id: 'f-onphoto', open: S.onphoto || null, ontoggle: ev => {
+    onphoto = h('details', { class: 'card', id: 'f-onphoto', open: S.onphoto || null, ontoggle: ev => {
       S.onphoto = ev.target.open; pref('onphoto', S.onphoto);
-      if (S.onphoto && ev.target.children.length < 2) { ev.target.append(...onphotoBody()); syncBelayBox(); }
-    } }, h('summary', null, 'Sur la photo'));
-    if (S.onphoto) onphoto.append(...onphotoBody());
+      if (S.onphoto && ev.target.children.length < 2) { ev.target.append(onphotoBody()); syncBelayBox(); }
+    } }, h('summary', null, h('span', { class: 'cardtitle' }, 'Sur la photo'), h('span', { class: 'cardsum', id: 'f-onphoto-sum' }, nameSummary(r.line))));
+    if (S.onphoto) onphoto.append(onphotoBody());
   } else el.belayBox = null;
   const nameIn = h('input', { type: 'text', value: r.name, id: 'f-name', oninput: bind('name'), onkeydown: ev => {
     if (ev.key === 'Enter' && !r.line) { ev.preventDefault(); const b = $('#f-draw-route'); if (b) b.focus(); }
@@ -267,50 +268,72 @@ function renderForm() {
     onfocus: () => { numBefore = r.num; }, onchange: () => { const b = numBefore; numBefore = r.num; numTyped(r, b); } });
   nameIn.setAttribute('aria-label', 'Nom'); nameIn.placeholder = 'Nom de la voie';
   numColor = () => { numIn.style.background = r.color; numIn.style.color = r.text; };
+  // cotation, longueur et statut sur une ligne : la pastille de couleur dans le champ de la cotation, « m » dans celui de la longueur
+  const metaRow = h('div', { class: 'metarow' },
+    h('label', null, 'Cotation', h('span', { class: 'inbox gradein' }, gbadge, gradeIn)),
+    h('label', null, 'Longueur', h('span', { class: 'inbox unitin' },
+      h('input', { type: 'number', id: 'f-length', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }),
+      h('span', { class: 'unit', 'aria-hidden': 'true' }, 'm'))),
+    h('label', null, 'Statut', h('select', { id: 'f-status', onchange: bind('status') },
+      [['', 'normale'], ['project', 'projet'], ['closed', 'fermée']].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))));
   el.form.replaceChildren(...[
     h('div', { class: 'titlerow' }, numIn, nameIn),
-    h('div', { class: 'row2c' },
-      h('label', null, 'Cotation', gbadge, gradeIn),
-      h('label', null, 'Ouvreur(s)', h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: 'séparés par des virgules', oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) }))),
+    metaRow,
     gradeErr,
     gradePad(gradeIn),
     el.calc = h('p', { class: 'note calc', id: 'f-calc', hidden: true }),
+    h('label', null, 'Ouvreur(s)', h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: 'séparés par des virgules', oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
     h('label', null, 'Description', h('textarea', { rows: 2, id: 'f-desc', value: r.description, oninput: bind('description') })),
+    warnBox,
     // « Tracer cette voie » juste sous la description : l'étape suivante d'une voie neuve reste en vue
     // voie tracée sur une autre photo seulement : on peut la tracer aussi sur celle-ci (une voie à la jonction de deux photos)
     n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé de cette voie' : elsewhere ? 'Tracer aussi sur cette photo' : 'Tracer cette voie'),
       h('span', { class: 'note' }, n ? 'Un seul point posé pour l\'instant.' : elsewhere ? 'Elle est tracée sur ' + elsewhere + ' ; cliquez sur celle-ci, du pied au sommet.' : 'Cliquez ensuite sur la photo, du pied au sommet.')) : null,
-    ...dataRows(),
     bigwall(r),
     onphoto].filter(Boolean));
   syncBelayBox(); syncCalc();
 }
 
-// nom de la voie écrit le long du tracé : case, côté, position (name_at)
+// résumé de « Sur la photo » (en-tête de la carte) : nom masqué, ou son côté et sa taille
+const NAME_SIDES = [['left', 'gauche'], ['on', 'sur'], ['right', 'droite']];
+function nameSummary(l) {
+  if (!l.name) return 'nom masqué';
+  const side = NAME_SIDES.find(s => s[0] === (l.name_side || 'left'));
+  return 'nom ' + (side[0] === 'on' ? 'sur le trait' : 'à ' + side[1]) + (l.name_size ? ' · ×' + l.name_size.toFixed(2) : '');
+}
+
+// nom de la voie écrit le long du tracé : interrupteur, puis (seulement s'il est allumé) côté, position (name_at) et taille
 function nameControls(r) {
   const l = r.line;
-  const on = h('input', { type: 'checkbox', id: 'f-nameon', checked: !!l.name, onchange: ev => {
-    field(() => { l.name = ev.target.checked; });
-    side.disabled = at.disabled = size.disabled = sizeReset.disabled = !l.name;
+  const sync = () => {
+    opts.hidden = !l.name;
+    const s = $('#f-onphoto-sum'); if (s) s.textContent = nameSummary(l);
+  };
+  const on = h('input', { type: 'checkbox', id: 'f-nameon', role: 'switch', class: 'switch', checked: !!l.name, onchange: ev => {
+    field(() => { l.name = ev.target.checked; }); sync();
   } });
-  const side = h('select', { id: 'f-nameside', disabled: !l.name, onchange: ev => field(() => { l.name_side = ev.target.value === 'left' ? '' : ev.target.value; }) },
-    [['left', 'à gauche du trait'], ['right', 'à droite du trait'], ['on', 'sur le trait']].map(([v, t]) => h('option', { value: v, selected: v === (l.name_side || 'left') }, t)));
-  const at = h('input', { type: 'range', id: 'f-nameat', min: 0.05, max: 0.95, step: 0.01, value: l.name_at || 0.62, disabled: !l.name,
-    oninput: ev => field(() => { l.name_at = r4(+ev.target.value); }) });
+  // côté : trois boutons (un seul enfoncé) au lieu d'une liste
+  const sideBtns = NAME_SIDES.map(([v, t]) => h('button', { type: 'button', class: 'btn sm', 'data-side': v, 'aria-pressed': String(v === (l.name_side || 'left')),
+    onclick: () => {
+      pushHistory(); S.typing = false; l.name_side = v === 'left' ? '' : v;
+      for (const b of sideBtns) b.setAttribute('aria-pressed', String(b.dataset.side === v));
+      sync(); renderSvg(); updateStatus();
+    } }, t));
+  const side = h('div', { class: 'seg', id: 'f-nameside', role: 'group', 'aria-labelledby': 'f-nameside-l' }, sideBtns);
+  const at = h('input', { type: 'range', id: 'f-nameat', min: 0.05, max: 0.95, step: 0.01, value: l.name_at || 0.62, 'aria-labelledby': 'f-nameat-l',
+    title: 'Le nom se glisse aussi directement sur la photo', oninput: ev => field(() => { l.name_at = r4(+ev.target.value); }) });
   // taille du nom : facteur propre à la voie (1 = pas de réglage), multiplié par thème et photo
   const sizeVal = h('span', { class: 'val' }, '×' + (l.name_size || 1).toFixed(2));
-  const size = h('input', { type: 'range', id: 'f-namesize', min: 0.3, max: 3, step: 0.05, value: l.name_size || 1, disabled: !l.name,
-    'aria-label': 'Taille du nom',
-    oninput: ev => field(() => { const v = r2(+ev.target.value); l.name_size = v === 1 ? null : v; sizeVal.textContent = '×' + v.toFixed(2); sizeReset.disabled = !l.name || !l.name_size; }) });
-  const sizeReset = h('button', { class: 'btn sm', id: 'f-namesizer', title: 'Revenir à 1', disabled: !l.name || !l.name_size, onclick: () => {
-    pushHistory(); S.typing = false; l.name_size = null; size.value = 1; sizeVal.textContent = '×1.00'; sizeReset.disabled = true; renderSvg(); updateStatus();
+  const size = h('input', { type: 'range', id: 'f-namesize', min: 0.3, max: 3, step: 0.05, value: l.name_size || 1, 'aria-label': 'Taille du nom',
+    oninput: ev => field(() => { const v = r2(+ev.target.value); l.name_size = v === 1 ? null : v; sizeVal.textContent = '×' + v.toFixed(2); sizeReset.disabled = !l.name_size; sync(); }) });
+  const sizeReset = h('button', { class: 'btn sm icon', id: 'f-namesizer', title: 'Revenir à la taille normale', 'aria-label': 'Revenir à la taille normale', disabled: !l.name_size, onclick: () => {
+    pushHistory(); S.typing = false; l.name_size = null; size.value = 1; sizeVal.textContent = '×1.00'; sizeReset.disabled = true; sync(); renderSvg(); updateStatus();
   } }, '⟲');
-  return h('div', { class: 'namebox' },
-    h('label', { class: 'inline' }, on, 'Nom le long du tracé'),
-    h('div', { class: 'row2' },
-      h('label', null, 'Côté', side),
-      h('label', null, 'Position (glisser le nom aussi)', at)),
-    h('label', null, 'Taille du nom ', sizeVal, h('span', { class: 'rangerow' }, size, sizeReset)));
+  const opts = h('div', { class: 'nameopts', hidden: !l.name },
+    h('span', { class: 'k', id: 'f-nameside-l' }, 'Côté'), side,
+    h('span', { class: 'k', id: 'f-nameat-l' }, 'Position'), h('span', { class: 'rangerow' }, at),
+    h('span', { class: 'k' }, 'Taille'), h('span', { class: 'rangerow' }, size, sizeVal, sizeReset));
+  return h('div', { class: 'namectl' }, h('label', { class: 'inline switchrow' }, on, 'Nom le long du tracé'), opts);
 }
 
 // ----- pavé de cotation (écran tactile) -----

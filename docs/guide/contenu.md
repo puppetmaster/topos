@@ -179,7 +179,7 @@ liste », amène à la fiche dans la liste.
 
 ## Mise en page d'un secteur dans le PDF
 
-Dans l'éditeur : onglet Secteur, groupe **PDF**. Un aperçu cliquable montre les vraies pages du secteur.
+Dans l'éditeur : onglet **PDF**. Un aperçu cliquable montre les vraies pages du secteur.
 
 ### Disposition
 

@@ -1,11 +1,11 @@
 'use strict';
 // mise en page d'un secteur dans le PDF (model.SectorLayouts)
-/* Éditeur de secteur : construction du DOM (el), barre d'outils de la photo, colonne de droite (onglets Voies et Secteur).
+/* Éditeur de secteur : construction du DOM (el), barre d'outils de la photo, colonne de droite (onglets Voies, Annotations, Infos et PDF), panneau Photos.
    Fragment de la fermeture historique d'editorPage : ces déclarations sont de portée globale (partagées par les
    scripts de l'éditeur, voir DESIGN.md) ; les instructions s'exécutent dans initDom(), appelée par editorPage()
    dans l'ordre des fichiers. */
 
-let cur, sectorPanel, TABS;
+let cur, infoPanel, pdfPanel, TABS;
 
 const el = {};
 
@@ -61,27 +61,7 @@ async function settle(what) {
 
 const mySite = () => siteOf(site);
 
-const mySector = () => { const st = mySite(); return (st && st.sectors.find(x => x.slug === slug)) || { slug, name: S.name, file: S.file }; };
-
-function syncSectorSel() {
-  el.sectorSel.replaceChildren(...sectorOptions());
-  const st = mySite(), n = st ? st.sectors.length : 0, i = st ? st.sectors.findIndex(x => x.slug === slug) : -1;
-  el.secUp.disabled = i <= 0; el.secDown.disabled = i < 0 || i >= n - 1;
-  el.secDel.disabled = n <= 1;
-  el.secDelNote.hidden = n > 1;
-}
-
-async function moveMySector(d) {
-  if (!await settle('Réordonner les secteurs')) return;
-  if (await moveSectorFlow(mySite(), slug, d)) { syncSectorSel(); toast('Ordre des secteurs enregistré'); }
-}
-
-// groupe de l'onglet Secteur : titre toujours visible (avec son compteur), contenu à la suite
-const group = (id, title, kids) => {
-  const cnt = h('span', { class: 'seccount', hidden: true });
-  el.secCount[id] = cnt;
-  return h('section', { class: 'secgroup', id: 'grp-' + id, 'aria-labelledby': 'grp-' + id + '-t' }, h('h2', { id: 'grp-' + id + '-t' }, title, cnt), ...kids);
-};
+function syncSectorSel() { el.sectorSel.replaceChildren(...sectorOptions()); }
 
 const section = (id, title, kids, open) => {
   const cnt = h('span', { class: 'seccount', hidden: true });
@@ -116,18 +96,30 @@ const hasFiles = ev => ev.dataTransfer && [...(ev.dataTransfer.types || [])].inc
 let dragDepth = 0;
 
 
-// section à ouvrir pour atteindre un réglage de l'onglet Secteur (les groupes Photos et PDF sont toujours ouverts)
-const SECT_OF = { ill: 'ill', ref: 'ref' };
+// section repliable à ouvrir (avec celles qui la contiennent) pour atteindre un réglage
+function openSect(id) {
+  const d = $('#sec-' + id);
+  if (d) { d.open = true; for (let a = d.parentElement.closest('details'); a; a = a.parentElement.closest('details')) a.open = true; }
+}
 
+// Photos : panneau par-dessus la photo, ouvert par le bouton « Photos » de la barre du bas (Échap ou × le ferme)
+function showPhotos(on, sect) {
+  el.photosPanel.hidden = !on;
+  el.photosBtn.setAttribute('aria-expanded', String(on));
+  if (!on) return;
+  if (sect) openSect(sect);
+  el.photosPanel.focus();
+}
+
+// onglets : routes, annots, infos, pdf ; « photos » et « ref » ouvrent le panneau Photos, « ill » l'onglet PDF ;
+// « sector » (ancien onglet Secteur) mène aux infos
 function showTab(id, focus) {
-  if (SECT_OF[id] || id === 'photos') {
-    const d = SECT_OF[id] && $('#sec-' + SECT_OF[id]);
-    if (d) { d.open = true; for (let a = d.parentElement.closest('details'); a; a = a.parentElement.closest('details')) a.open = true; }
-    id = 'sector';
-  }
+  if (id === 'photos' || id === 'ref') { showPhotos(true, id === 'ref' ? 'ref' : null); return; }
+  if (id === 'ill') { id = 'pdf'; openSect('ill'); }
+  if (id === 'sector') id = 'infos';
   S.tab = id;
   if (id === 'annots') { if (S.mode !== 'annot' && photo()) setMode('annot'); annotPanelSync(); }
-  if (id === 'sector' && PT.stale) pdfThumbSchedule(150); // aperçu du PDF : recalculé à l'ouverture de l'onglet
+  if (id === 'pdf' && PT.stale) pdfThumbSchedule(150); // aperçu du PDF : recalculé à l'ouverture de l'onglet
   for (const [tid] of TABS) {
     const on = tid === id;
     el.tabBtn[tid].setAttribute('aria-selected', String(on));
@@ -318,6 +310,10 @@ function initDom() {
   el.belayMenuBox = h('span', { class: 'kebabbox' }, el.belayMenu);
   el.toolHelp = h('span', { class: 'toolhelp', id: 'f-toolhelp', 'aria-live': 'polite' });
   el.toolExtra = h('div', { class: 'toolextra' });
+  // calage d'une image de référence (barre bleue) : ce qu'on fait et comment en sortir, en vue (pas seulement Échap)
+  el.calTitle = h('span', { class: 'caltitle' });
+  el.calDone = h('button', { class: 'btn sm', type: 'button', id: 'f-cal-done', onclick: () => leaveModes() });
+  el.calBox = h('div', { class: 'calbox', role: 'group', 'aria-label': 'Calage de l\'image de référence', hidden: true }, el.calTitle, el.calDone);
   el.toolbar = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Outils de la photo' },
     h('div', { class: 'toolgrp' }, TOOLS.map(t => el.toolBtns[t.id] = h('button', { class: 'btn tool', type: 'button', 'data-tool': t.id, 'aria-pressed': String(t.id === S.mode), 'aria-keyshortcuts': t.key,
       title: `${t.label} (${t.key}) : ${t.tip}`, onclick: () => setMode(t.id) }, svgIco(t.ico()), h('span', { class: 'lb' }, t.label)))));
@@ -341,7 +337,7 @@ function initDom() {
   el.ctxRoute = h('span', { class: 'ctxroute', hidden: true }, el.ctxNum, el.ctxName);
   el.ctxActs = h('div', { class: 'ctxacts', id: 'f-ctxbar', role: 'group', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
     el.extendBtn, el.nodeBar, el.removePtBtn, h('span', { class: 'kebabbox' }, el.ctxMore));
-  el.toolbar.append(el.ctxRoute, el.toolExtra, el.ctxActs, el.sharedGrp);
+  el.toolbar.append(el.calBox, el.ctxRoute, el.toolExtra, el.ctxActs, el.sharedGrp);
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
   el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);
@@ -371,7 +367,16 @@ function initDom() {
     svgIco([sv('rect', { x: 2.5, y: 2.5, width: 11, height: 11, rx: 1.5, 'stroke-dasharray': '2.2 1.8' }), sv('circle', { cx: 6, cy: 7, r: 1.3, fill: 'currentColor', stroke: 'none' }), sv('circle', { cx: 10, cy: 9.5, r: 1.3, fill: 'currentColor', stroke: 'none' })]), h('span', { class: 'lb' }, 'Multi'));
   el.penBtn = h('button', { class: 'btn sm ib penbtn', type: 'button', id: 'f-pen', hidden: true, 'aria-pressed': 'false', onclick: () => { S.fingerEdit = !S.fingerEdit; setPen(true); } },
     svgIco([sv('path', { d: 'M5.5 9V3.8a1 1 0 0 1 2 0V8m0-3.2V3a1 1 0 0 1 2 0v5m0-3.6a1 1 0 0 1 2 0V9m0-2.6a1 1 0 0 1 2 0v3.4c0 2.6-1.8 4.7-4.6 4.7-1.8 0-2.8-.8-3.7-2.2L3 9.8a1 1 0 0 1 1.6-1.2l.9 1' })]), h('span', { class: 'lb' }, ''));
+  // Photos : vignettes, ajout, réglages et affichage de la photo, image de référence, dans un panneau sur la photo
+  el.secCount = {};
+  el.secCount.photos = h('span', { class: 'badge', hidden: true });
+  el.photosBtn = h('button', { class: 'btn sm ib photosbtn', type: 'button', id: 'f-photos', 'aria-expanded': 'false', 'aria-controls': 'f-photos-panel',
+    title: 'Photos du secteur : ajouter, ordonner, remplacer ; affichage sur la photo ; image de référence',
+    onclick: () => showPhotos(el.photosPanel.hidden) },
+    svgIco([sv('rect', { x: 2, y: 3, width: 12, height: 10, rx: 1.5 }), sv('path', { d: 'M2.5 11.5l3.5-3.5 2.5 2.5 2-2 3 3' }), sv('circle', { cx: 10.5, cy: 6, r: 1 })]),
+    h('span', { class: 'lb' }, 'Photos'), el.secCount.photos);
   el.bar = h('div', { class: 'stagebar' },
+    el.photosBtn,
     h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' }, el.zoomRange, el.zoom,
       h('button', { class: 'btn sm', id: 'f-fit', title: 'Tout voir (F)', onclick: fit }, 'Ajuster')),
     el.fsGrp, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote, el.toolHelp);
@@ -419,17 +424,6 @@ function initDom() {
   sortable(el.list, { itemSel: 'li', key: e => e.dataset.id, label: e => 'Voie ' + ((S.routes.find(r => String(r.id) === e.dataset.id) || {}).num || ''),
     enabled: () => !!el.listDnD, undo: false, onMove: (from, to) => moveRouteTo(from, to) });
   el.form = h('div', { class: 'form' });
-  el.secUp = h('button', { class: 'btn sm', id: 'sec-up', title: 'Placer ce secteur avant le précédent', onclick: () => moveMySector(-1) }, '↑ Monter');
-  el.secDown = h('button', { class: 'btn sm', id: 'sec-down', title: 'Placer ce secteur après le suivant', onclick: () => moveMySector(1) }, '↓ Descendre');
-  el.secNew = h('button', { class: 'btn sm', id: 'sec-new', onclick: async () => {
-    if (!await settle('Créer un secteur')) return;
-    const sl = await createSectorFlow(mySite()); if (sl) { AS.drop(); location.href = secURL(site, sl); }
-  } }, '+ Nouveau secteur');
-  el.secDel = h('button', { class: 'btn sm danger', id: 'sec-del', title: 'Mettre ce secteur à la corbeille', onclick: async () => {
-    if (!await settle('Supprimer ce secteur')) return;
-    if (await deleteSectorFlow(mySite(), { ...mySector(), name: S.name, file: S.file })) { AS.drop(); location.href = siteURL(site); }
-  } }, 'Supprimer ce secteur…');
-  el.secDelNote = h('p', { class: 'note', hidden: true }, topo.multi ? 'Un site garde au moins un secteur : créez-en un autre pour pouvoir supprimer celui-ci.' : 'Le topo garde au moins un secteur : créez-en un autre pour pouvoir supprimer celui-ci.');
 
   el.photosBody = h('div', { class: 'panelbody' });
   el.illBody = h('div', { class: 'panelbody' });
@@ -437,7 +431,7 @@ function initDom() {
     enabled: () => S.illustrations.length > 1, onMove: (from, to) => moveIllTo(from, to, true) });
   el.replaceFile = h('input', { type: 'file', id: 'f-replace-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadReplace });
   el.illFile = h('input', { type: 'file', id: 'f-ill-file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadIllustration });
-  // ----- colonne de droite : deux onglets, Voies et Secteur -----
+  // ----- colonne de droite : onglets Voies, Annotations, Infos et PDF -----
   el.filter = h('input', { type: 'search', id: 'f-filter', placeholder: 'Filtrer : numéro ou nom', 'aria-label': 'Filtrer les voies par numéro ou nom', autocomplete: 'off',
     oninput: ev => { S.filter = ev.target.value; renderList(); },
     onkeydown: ev => {
@@ -486,37 +480,40 @@ function initDom() {
       h('span', { class: 'kebabbox' }, el.routeMenu)),
     el.toolBox = h('section', { class: 'toolbox', id: 'toolbox', role: 'group', hidden: true }), el.form);
 
-  // sections repliables de l'onglet Secteur : le rare est rangé
-  el.secCount = {};
-  el.secMore = section('more', 'Plus d\'options', [
-    section('ref', 'Image de référence', [buildRefPanel()]),
-    h('div', { class: 'mgmt' }, h('h3', null, topo.multi ? 'Secteurs du site' : 'Secteurs'),
-      h('div', { class: 'actions' }, el.secUp, el.secDown, el.secNew, el.secDel), el.secDelNote,
-      h('p', { class: 'note' }, 'Ces actions sont immédiates (pas d\'annulation). Un secteur supprimé est mis à la corbeille : rien n\'est effacé.'))]);
-  sectorPanel = [
+  // onglet Infos : les données du secteur seules ; l'ordre, l'ajout et la suppression des secteurs se font sur la page
+  // du site (menu ⋯ de chaque secteur)
+  infoPanel = [
     h('label', null, 'Nom du secteur', el.sname),
     h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach),
       h('div', { class: 'orientfield' }, h('label', null, 'Orientation', el.sorient), h('div', { class: 'orientrow' }, el.orientRose, el.orientNote))),
     mdToolbar(el.sdesc, () => {}),
     h('label', null, 'Description', el.sdesc),
-    // interdiction propre au secteur (en plus de celles du site et des voies) : en vue, pas dans « Plus d'options »
-    h('label', { class: 'warnfield' }, 'Interdiction / avertissement du secteur', el.swarn),
-    h('p', { class: 'note', id: 'f-swarn-note' }, WARN_HELP + ' Vaut pour tout le secteur, en plus de l\'avertissement du site et de ceux des voies.'),
-    group('photos', 'Photos', [
-      el.photosBody, el.replaceFile,
-      section('display', 'Affichage sur la photo', [el.overlayBox, el.textBox])]),
-    group('pdf', 'PDF', [
-      // en tête : l'aperçu des pages du PDF (vignette cliquable qui ouvre « Mise en page PDF ») et ses avertissements
-      el.pdfThumb = h('div', { class: 'pthbox', id: 'f-pdf-thumb' }),
-      el.photoPdf,
-      section('ill', 'Illustrations', [el.illBody, el.illFile])]),
-    el.secMore,
+    // interdiction propre au secteur (en plus de celles du site et des voies) ; sa portée (PDF, page web) en infobulle
+    h('label', { class: 'warnfield', title: WARN_HELP }, 'Interdiction / avertissement du secteur', el.swarn),
+    h('p', { class: 'note', id: 'f-swarn-note' }, 'Vaut pour tout le secteur, en plus de celui du site et de ceux des voies.'),
+    h('p', { class: 'note secmgmt', id: 'f-secmgmt' }, 'Ordre, ajout et suppression des secteurs : ',
+      h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave(siteURL(site))) ev.preventDefault(); } }, 'page du site'), ' (menu ⋯ de chaque secteur).'),
     el.orientList];
+  // onglet PDF : l'aperçu des pages (vignette cliquable qui ouvre « Mise en page PDF ») et ses avertissements, la
+  // disposition, les sauts de page, les illustrations
+  pdfPanel = [
+    el.pdfThumb = h('div', { class: 'pthbox', id: 'f-pdf-thumb' }),
+    el.photoPdf,
+    section('ill', 'Illustrations', [el.illBody, el.illFile])];
+  el.photosPanel = h('section', { class: 'side photopanel', id: 'f-photos-panel', role: 'dialog', 'aria-labelledby': 'f-photos-title', tabindex: -1, hidden: true,
+    onkeydown: ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); showPhotos(false); el.photosBtn.focus(); } } },
+    h('div', { class: 'photopanelhead' },
+      h('h2', { id: 'f-photos-title' }, 'Photos du secteur'),
+      h('button', { class: 'btn sm icon', type: 'button', id: 'f-photos-close', title: 'Fermer (Échap)', 'aria-label': 'Fermer les photos', onclick: () => { showPhotos(false); el.photosBtn.focus(); } }, '×')),
+    el.photosBody, el.replaceFile,
+    section('display', 'Affichage sur la photo', [el.overlayBox, el.textBox]),
+    section('ref', 'Image de référence', [buildRefPanel()]));
   el.annotPanel = h('div', { class: 'annotpanelwrap', id: 'f-annots' });
   TABS = [
     ['routes', 'Voies', [el.listView, el.detailView], true],
     ['annots', 'Annotations', [el.annotPanel]],
-    ['sector', 'Secteur', sectorPanel],
+    ['infos', 'Infos', infoPanel],
+    ['pdf', 'PDF', pdfPanel],
   ];
   el.tabBadge = {}; el.tabBtn = {}; el.tabPanel = {};
   for (const [id, label, kids, flush] of TABS) {
@@ -544,7 +541,7 @@ function initDom() {
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
 
-  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn), el.bar), el.side);
+  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn, el.photosPanel), el.bar), el.side);
   el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
   app.replaceChildren(el.editor);
   setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * (window.innerWidth <= 600 ? 0.36 : 0.42)) || 300, true);

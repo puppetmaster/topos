@@ -254,6 +254,10 @@ function updateHint() {
   const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
   el.toolbar.classList.toggle('mode', !!(S.align || S.calib));
   el.toolHelp.classList.toggle('mode', !!(S.align || S.calib)); // consigne dans la barre du bas
+  // calage : titre et bouton de sortie dans la barre (Terminer garde le calage, Annuler quitte le calage 2 points)
+  el.calBox.hidden = !(S.align || S.calib);
+  if (S.align) { el.calTitle.textContent = 'Calage à la main'; el.calDone.textContent = '✓ Terminer'; el.calDone.title = 'Garder ce calage et revenir à l\'édition (Échap ou A)'; }
+  else if (S.calib) { el.calTitle.textContent = 'Calage sur 2 points · ' + (S.calib.step + 1) + '/4'; el.calDone.textContent = 'Annuler'; el.calDone.title = 'Quitter sans caler (Échap)'; }
   let t, long = '';
   if (S.calib) t = CALIB_STEPS[S.calib.step] + ' — Échap : annuler';
   else if (S.align) t = 'Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter';

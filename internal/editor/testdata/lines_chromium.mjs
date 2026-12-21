@@ -105,8 +105,7 @@ try {
   ok('Annuler : second tracé retiré', await P.ev(`${r1}.lines.length===1 && ${r1}.lines[0].photo==='main'`));
   await P.ev(`${E}.flush()`); await sleep(500);
   ok('YAML : lines retiré', !/lines:/.test(readYaml().split('- num: "2"')[0]));
-  // Mise en page du PDF (groupe PDF de l'onglet Secteur) : vignettes de disposition, photos multiples, sauts de page
-  await P.ev(`${E}.showTab('sector')`); await sleep(300);
+  await P.ev(`${E}.showTab('infos')`); await sleep(300);
   // Orientation : rose des vents cliquable (souris, clavier) qui écrit le champ texte ; texte libre relu par la rose
   const orient = () => (readYaml().split('routes:')[0].match(/^orientation: (.*)$/m) || [])[1] || '';
   const onDirs = () => P.ev(`[...document.querySelectorAll('#f-orient-rose .ow[aria-checked="true"]')].map(w=>w.dataset.dir).join(',')`);
@@ -128,11 +127,13 @@ try {
   await P.ev(`(()=>{const i=document.querySelector('#f-orientation'); i.value=''; i.dispatchEvent(new Event('input'));})()`); await sleep(200);
   await P.ev(`${E}.flush()`); await sleep(400);
   ok('champ vidé : orientation retirée du YAML', orient() === '');
+  // Mise en page du PDF (onglet PDF) : vignettes de disposition, photos multiples, sauts de page
+  await P.ev(`${E}.showTab('pdf')`); await sleep(300);
   const press1 = async sel => { await P.ev(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(200); await P.ev(`${E}.flush()`); await sleep(400); };
   const head = () => readYaml().split('routes:')[0];
   const checked = sel => P.ev(`document.querySelector(${JSON.stringify(sel)})?.getAttribute('aria-checked')==='true'`);
   ok('groupe PDF : vignettes (5 dispositions, 3 pour les photos), Auto choisie', await P.ev(`document.querySelectorAll('#f-pdf-layout .pcard').length===8`) && await checked('#f-page-auto'));
-  const shot = async name => { if (!process.env.SHOTS) return; fs.mkdirSync(process.env.SHOTS, { recursive: true }); const c = await P.ev(`(()=>{const g=document.querySelector('#grp-pdf'); g.scrollIntoView(); const b=g.getBoundingClientRect(); return {x:b.x,y:b.y,width:b.width,height:Math.min(b.height,900),scale:1};})()`); const r = await P.send('Page.captureScreenshot', { format: 'png', clip: c }); fs.writeFileSync(path.join(process.env.SHOTS, name + '.png'), Buffer.from(r.data, 'base64')); };
+  const shot = async name => { if (!process.env.SHOTS) return; fs.mkdirSync(process.env.SHOTS, { recursive: true }); const c = await P.ev(`(()=>{const g=document.querySelector('#tp-pdf'); g.scrollIntoView(); const b=g.getBoundingClientRect(); return {x:b.x,y:b.y,width:b.width,height:Math.min(b.height,900),scale:1};})()`); const r = await P.send('Page.captureScreenshot', { format: 'png', clip: c }); fs.writeFileSync(path.join(process.env.SHOTS, name + '.png'), Buffer.from(r.data, 'base64')); };
   await shot('groupe-pdf');
   await press1('#f-page-right');
   ok('« Photo à droite » : pdf_side: right sur les deux photos', (head().match(/pdf_side: right/g) || []).length === 2 && !/pdf_layout/.test(head()) && await checked('#f-page-right'), head());

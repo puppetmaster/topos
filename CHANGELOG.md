@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.17.0] - 2026-12-21
+
 ### Ajouté
 - Pastille d'une grande voie dont les longueurs sont de couleurs de difficulté différentes : son liseré passe en
   dégradé de la longueur la plus facile (en bas) à la plus dure (en haut), dans le PDF, le site et l'éditeur ; le fond
@@ -21,6 +23,21 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Départ commun depuis n'importe quel point d'une voie (`from: {route: "23", point: 4}`), plus seulement depuis un
   relais : dans l'éditeur, commencer le tracé d'une variante sur un point de la voie d'origine (aimant), ou y glisser
   le premier point d'une voie déjà tracée, ou amener un point de la voie d'origine sur son pied, la fait partir de là ; la partie commune n'est dessinée qu'une fois (PDF, site) et suit les points ajoutés ou retirés avant elle.
+
+### Modifié
+- Éditeur : fiche d'une voie plus lisible. Le nom se lit comme un titre ; cotation, longueur et statut tiennent sur une
+  ligne (le repli « Plus » disparaît) ; l'interdiction est un lien tant qu'elle est vide. « Grande voie » et « Sur la
+  photo » deviennent des cartes dont l'en-tête résume le contenu ; « Nom le long du tracé » est un interrupteur qui
+  n'affiche côté (trois boutons), position et taille qu'une fois allumé ; les textes d'aide sont raccourcis.
+- Éditeur de secteur : l'onglet « Secteur » est scindé. « Infos » garde nom, approche, orientation, description et
+  interdiction ; « PDF » devient un onglet (aperçu, mise en page, illustrations) ; les photos, leur affichage et l'image
+  de référence s'ouvrent par le bouton « Photos » sous la photo, dans un panneau par-dessus elle (Échap le ferme).
+  Réordonner, ajouter ou supprimer un secteur se fait sur la page du site (un lien y mène).
+- Éditeur : « Image de référence » simplifiée. Sans référence, une phrase et « Importer une image » ; avec, le choix
+  de la référence et un œil pour la masquer, l'opacité, puis « Caler » en deux boutons (à la main, sur 2 points) et ⟲.
+  Libellé, décalages (en % de la photo), taille et rotation passent dans « Réglages précis », replié. Le panneau Photos
+  se ferme pendant le calage pour libérer la photo ; la barre d'outils, en bleu, dit quel calage est en cours et
+  porte « ✓ Terminer » (ou « Annuler » pour le calage sur 2 points) : on n'est plus coincé dans le mode Caler.
 
 ### Corrigé
 - Éditeur : masquer les voies (H, ou depuis le panneau Annotations) ne masque plus les annotations de la photo (#80).
@@ -684,7 +701,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.16.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/puppetmaster/topos/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/puppetmaster/topos/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/puppetmaster/topos/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/puppetmaster/topos/compare/v0.13.0...v0.14.0
