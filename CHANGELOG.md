@@ -31,6 +31,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   centré sur la page ; la colonne de la liste s'élargit dans la place libre et se centre en hauteur face à la photo.
 - Éditeur : le menu « Mes topos » est plus court et sans chemins : le dossier ouvert en tête (nom, « Topo » ou « Bibliothèque »), cinq récents au plus sur une ligne chacun (chemin en infobulle), « Tous mes topos… » vers l'accueil, dossiers introuvables repliés, « Nouvelle bibliothèque… » et « Dossier des topos… » sous « Plus » ; flèches ↑ ↓, → et ← pour les groupes.
 
+### Corrigé
+- Éditeur : un pictogramme ou un relais posé avec l'outil Annoter se prend aussi sur ses vides et avant le
+  chargement de son symbole ; un clic pouvait passer au travers et poser un nouveau picto.
+
 ## [0.17.0] - 2026-12-21
 
 ### Ajouté

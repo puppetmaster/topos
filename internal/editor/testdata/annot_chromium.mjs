@@ -102,6 +102,8 @@ const sels = () => P.ev('JSON.stringify(AN.sels.slice().sort((a,b)=>a-b))');
 let P;
 try {
   P = await openTab(1400, 900);
+  // sprite des pictos bloqué : un picto se prend même sans son symbole chargé (CI lente : clics passés au travers)
+  await P.send('Network.enable'); await P.send('Network.setBlockedURLs', { urls: ['*pictos.svg*'] });
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
   await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(1000);
   await P.ev(`${E}.setMode('annot')`); await sleep(300);
