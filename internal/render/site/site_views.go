@@ -211,14 +211,14 @@ type OrientView struct {
 
 // PhotoView : photo + tracés.
 type PhotoView struct {
-	ID       string
-	Image    Image
+	ID    string
+	Image Image
 	// Neighbors : voies des secteurs voisins tracées sur la photo (lien vers leur fiche).
 	Neighbors []NeighborView
-	Caption  template.HTML
-	Credit   string
-	Aspect   float64
-	VBW, VBH int // viewBox du SVG
+	Caption   template.HTML
+	Credit    string
+	Aspect    float64
+	VBW, VBH  int // viewBox du SVG
 	// Overlay : full | badges | none. Avec badges ou none, les tracés (et relais,
 	// cotations) sont émis mais masqués par CSS, révélés au survol d'une voie.
 	Overlay string
