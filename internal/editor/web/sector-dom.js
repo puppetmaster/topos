@@ -468,7 +468,7 @@ function initDom() {
   el.todoBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-todo', hidden: true, 'aria-pressed': 'false', onclick: () => toggleTodo(),
     title: 'Ne montrer que les voies sans tracé (ou avec un seul point)' }, 'À tracer');
   // « Sous-secteur » : ne montre que les voies d'une zone (photos nommées, voir sectorParts) ; absent sans zone
-  el.partSel = h('select', { id: 'f-part', 'aria-label': 'Sous-secteur', title: 'Ne montrer que les voies d\'un sous-secteur', onchange: ev => choosePart(ev.target.value) });
+  el.partSel = h('select', { id: 'f-part', 'aria-label': 'Sous-secteur', title: 'Ne montrer que les voies d\'un sous-secteur, ou en créer un (+ Nouvelle zone…)', onchange: ev => choosePart(ev.target.value) });
   el.partBox = h('span', { class: 'partbox', hidden: true }, el.partSel);
   el.quickBar = h('div', { class: 'quickbar' }, el.quickBtn, h('span', { class: 'note' }, 'Entrée : voie suivante'), el.todoBtn, el.partBox);
   el.listView = h('div', { id: 'listview' },

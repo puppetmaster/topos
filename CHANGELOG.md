@@ -10,6 +10,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Éditeur : « + Nouvelle zone… » dans le menu des zones, au-dessus de la liste des voies, pour découper un
+  sous-secteur sans passer par le panneau Photos. Les images de référence de la vue d'ensemble sont ajoutées au zoom,
+  recalées au même endroit.
 - Éditeur : le bouton « Publier » porte une coche quand rien n'est en attente (infobulle : « À jour », avec l'heure
   de la dernière vérification de la sauvegarde en ligne). Si les modifications en attente partent sans passer par la
   fenêtre Publier (envoi git à la main, autre outil), un message le dit.
@@ -37,6 +40,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Génération : un thème local qui contient du code (gabarits, JavaScript, Typst) est signalé.
 
 ### Corrigé
+- Ajouter une deuxième photo à un secteur ne rend plus invalides ses tracés sans `photo` (implicite tant qu'il n'y en
+  a qu'une) : la photo y est écrite.
 - `croquis check` refuse les coordonnées NaN (points, étiquettes, positions des cotations) qui faisaient échouer la
   construction ; une clé inconnue dans un relais `{at, type}` est signalée ; cotations sous 2 (française) ou 3 (Font)
   refusées ; « part d'elle-même » pour une voie dont le départ commun la désigne ; fichiers YAML de plus de 16 Mio

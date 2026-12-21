@@ -47,18 +47,38 @@ function toggleTodo() { S.untraced = !S.untraced; renderList(); }
 // sous-secteur choisi dans la liste (S.part, son nom) ; null : toutes les voies (ou plus de tel sous-secteur)
 function curPart() { return S.part ? sectorParts().find(p => p.name === S.part) || null : null; }
 
-// menu « Sous-secteur » de la liste : absent sans photo nommée ; « Tout le secteur » puis chaque zone et son nombre de voies
+// vue d'ensemble où découper une nouvelle zone : la photo affichée si elle n'est pas un zoom, sinon celle dont elle
+// est le zoom, sinon la première photo qui n'est ni un zoom ni une zone ; null s'il n'y en a pas
+function zoneSource() {
+  const cur = photo();
+  if (cur && !cur.zoom && !cur.part) return cur.id;
+  if (cur && cur.zoom && S.photos.some(p => p.id === cur.zoom.of)) return cur.zoom.of;
+  const p = S.photos.find(q => !q.zoom && !q.part) || S.photos.find(q => !q.zoom);
+  return p ? p.id : null;
+}
+
+const NEW_ZONE = '\u0000nouvelle'; // valeur de l'entrée « + Nouvelle zone… » (jamais un nom de zone)
+
+// menu « Sous-secteur » de la liste : « Tout le secteur », chaque zone et son nombre de voies, puis « + Nouvelle
+// zone… » (cadre tiré sur la vue d'ensemble, startZoomFrame) ; absent sans zone ni photo où en découper une
 function syncPartSel() {
   if (!el.partSel) return;
-  const parts = sectorParts();
+  const parts = sectorParts(), src = zoneSource();
   if (S.part && !parts.some(p => p.name === S.part)) S.part = '';
-  el.partBox.hidden = !parts.length;
-  el.partSel.replaceChildren(h('option', { value: '', selected: !S.part }, 'Tout le secteur'),
-    ...parts.map(p => h('option', { value: p.name, selected: p.name === S.part }, `${p.name} (${p.routes.size})`)));
+  el.partBox.hidden = !parts.length && !src;
+  el.partSel.replaceChildren(h('option', { value: '', selected: !S.part }, parts.length ? 'Tout le secteur' : 'Zones…'),
+    ...parts.map(p => h('option', { value: p.name, selected: p.name === S.part }, `${p.name} (${p.routes.size})`)),
+    ...(src ? [h('option', { value: NEW_ZONE }, '+ Nouvelle zone…')] : []));
 }
 
 // choisir un sous-secteur : la liste n'en montre que les voies, et sa photo s'affiche si la photo courante n'en est pas une
 function choosePart(name) {
+  if (name === NEW_ZONE) {
+    el.partSel.value = S.part; // le menu garde la zone affichée
+    const src = zoneSource();
+    if (src) startZoomFrame(src);
+    return;
+  }
   S.part = name;
   const pt = curPart();
   if (pt && !pt.photos.includes(S.photoId)) setPhoto(pt.photos[0]); else renderList();

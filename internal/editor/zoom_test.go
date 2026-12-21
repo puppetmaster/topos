@@ -34,6 +34,10 @@ func TestZoomCreate(t *testing.T) {
 photos:
   - id: large
     file: ../images/large.jpg
+    references:
+      - file: ../images/large.jpg
+        label: Calque
+        transform: [0.25, 0.1, 0.5, 0]
 routes:
   - num: "1"
     name: Dedans
@@ -66,7 +70,7 @@ routes:
 		t.Fatal(err)
 	}
 	ys := string(got)
-	for _, want := range []string{"part: Gauche", "zoom: {of: large, rect: [0, 0, 0.5025, 1]}", "file: ../images/a-gauche.jpg"} {
+	for _, want := range []string{"part: Gauche", "zoom: {of: large, rect: [0, 0, 0.5025, 1]}", "file: ../images/a-gauche.jpg", "label: Calque", "transform: [0.4975, 0.1, 0.995, 0.0]"} {
 		if !strings.Contains(ys, want) {
 			t.Errorf("YAML sans %q :\n%s", want, ys)
 		}

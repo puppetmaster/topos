@@ -302,7 +302,7 @@ photos:
 
 Les proportions du zoom doivent être celles de son cadre (à 3 % près, sinon `croquis check` prévient : les tracés
 déduits seraient déformés). L'éditeur crée ces vues lui-même (« Créer un sous-secteur… »), en découpant l'image
-d'origine.
+d'origine, et y recale les [références](#référence) de la vue d'ensemble.
 
 ### Référence
 

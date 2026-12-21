@@ -236,6 +236,12 @@ func AddPhoto(path string, p Photo, modTimeNano int64) (int64, error) {
 	}
 	root := doc.Content[0]
 	photos := ensureSeq(root, "photos", sectorKeyOrder)
+	if len(photos.Content) == 1 {
+		// la photo d'un tracé est implicite tant que le secteur n'en a qu'une : on l'écrit avant d'en ajouter une
+		if _, id := mapGet(photos.Content[0], "id"); id != nil {
+			explicitLinePhoto(root, id.Value)
+		}
+	}
 	m := &yaml.Node{Kind: yaml.MappingNode}
 	setStr(m, "id", p.ID, false, photoKeyOrder)
 	setStr(m, "file", p.File, false, photoKeyOrder)
@@ -251,6 +257,15 @@ func AddPhoto(path string, p Photo, modTimeNano int64) (int64, error) {
 		}
 		mapSet(zn, "rect", rect, nil)
 		mapSet(m, "zoom", zn, photoKeyOrder)
+	}
+	if len(p.References) > 0 {
+		refs := make([]RefEdit, len(p.References))
+		for i, r := range p.References {
+			refs[i] = RefEdit{Orig: -1, Reference: r}
+		}
+		if err := applyReferences(m, refs); err != nil {
+			return 0, err
+		}
 	}
 	photos.Content = append(photos.Content, m)
 	return writeDoc(path, doc, base)
@@ -610,4 +625,25 @@ func applyBorders(root *yaml.Node, bs []Border, removed map[string]bool, before 
 	}
 	mapSet(root, "borders", seq, sectorKeyOrder)
 	return nil
+}
+
+// explicitLinePhoto écrit photo: id sur les tracés (line des voies et des voies voisines) qui n'ont pas
+// de clé photo : implicite quand le secteur n'a qu'une photo, elle ne l'est plus dès qu'il en a deux.
+func explicitLinePhoto(root *yaml.Node, id string) {
+	for _, key := range []string{"routes", "borders"} {
+		_, seq := mapGet(root, key)
+		if seq == nil || seq.Kind != yaml.SequenceNode {
+			continue
+		}
+		for _, r := range seq.Content {
+			if r.Kind != yaml.MappingNode {
+				continue
+			}
+			if _, ln := mapGet(r, "line"); ln != nil && ln.Kind == yaml.MappingNode {
+				if k, _ := mapGet(ln, "photo"); k < 0 {
+					setStr(ln, "photo", id, false, lineKeyOrder)
+				}
+			}
+		}
+	}
 }
