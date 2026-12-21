@@ -2,7 +2,10 @@ package render
 
 import (
 	"bytes"
+	"io/fs"
+	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/puppetmaster/topos/internal/geom"
 	"github.com/puppetmaster/topos/internal/model"
@@ -239,6 +242,48 @@ func placeWarnMarks(lines []LineView, warned []bool, aspect float64, obs []box, 
 		marks = append(marks, warnMarkBox(lines[i].Label, best, aspect, sc.Badge))
 	}
 	return sides, marks
+}
+
+// themeWarned : dossiers de thème déjà signalés par WarnUserTheme (une fois par processus : l'éditeur régénère
+// à chaque modification).
+var themeWarned sync.Map
+
+// WarnUserTheme signale, à la génération, un thème utilisateur (dossier du topo ou --allow-external-theme) :
+// ses gabarits, son JavaScript et son Typst sont du code, exécuté tel quel dans le site publié et le PDF. Un
+// topo reçu d'un tiers peut en contenir un. Simple avertissement, une fois par dossier : rien n'est bloqué.
+func WarnUserTheme(rc *Context) {
+	if rc.Theme == nil || rc.Logf == nil {
+		return
+	}
+	dir := rc.Theme.Dir()
+	if dir == "" || !themeHasCode(dir) {
+		return
+	}
+	if _, done := themeWarned.LoadOrStore(dir, true); done {
+		return
+	}
+	rc.Logf("ATTENTION : thème local %s : ses gabarits, son JavaScript et son Typst sont du code, repris tels quels "+
+		"dans le site et le PDF ; n'utilisez qu'un thème de confiance", dir)
+}
+
+// themeHasCode : le dossier du thème contient-il du code (gabarits, JavaScript, Typst) ? Un thème fait du
+// seul theme.yaml (couleurs, polices) ne fait que régler le thème embarqué : rien à signaler.
+func themeHasCode(dir string) bool {
+	found := false
+	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil // illisible : ignoré
+		}
+		switch strings.ToLower(filepath.Ext(d.Name())) {
+		case ".tmpl", ".html", ".js", ".mjs", ".typ":
+			if !d.IsDir() {
+				found = true
+				return fs.SkipAll
+			}
+		}
+		return nil
+	})
+	return found
 }
 
 // CheckWarningTemplates signale, à la génération, un thème local dont les
