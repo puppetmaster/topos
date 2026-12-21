@@ -213,6 +213,8 @@ type OrientView struct {
 type PhotoView struct {
 	ID       string
 	Image    Image
+	// Neighbors : voies des secteurs voisins tracées sur la photo (lien vers leur fiche).
+	Neighbors []NeighborView
 	Caption  template.HTML
 	Credit   string
 	Aspect   float64
@@ -276,6 +278,9 @@ type IllustrationView struct {
 	Col, Row, Rows, MRow int
 }
 
+// NeighborView : une voie d'un secteur voisin tracée sur la photo : texte (« P12 L'arête, 6a — Pilier ») et lien.
+type NeighborView struct{ Text, Href string }
+
 // LineView : tracé SVG d'une voie.
 type LineView struct {
 	RouteID, Num, Label, Band, Color, TextColor string
@@ -285,6 +290,9 @@ type LineView struct {
 	LabelPos                                    PctPoint
 	// Recalls : étiquettes de rappel posées sur le tracé (même pastille que LabelPos).
 	Recalls []PctPoint
+	// Border : voie d'un secteur voisin (tirets) ; Href : sa fiche, sur la page de ce secteur.
+	Border bool
+	Href   string
 	// BadgeEasy, BadgeHard : liseré de la pastille en dégradé (grande voie à plusieurs
 	// tranches de couleur) ; vides sinon.
 	BadgeEasy, BadgeHard string

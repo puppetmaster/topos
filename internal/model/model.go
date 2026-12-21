@@ -304,6 +304,11 @@ type Sector struct {
 	Photos        []Photo        `yaml:"photos,omitempty"`
 	Illustrations []Illustration `yaml:"illustrations,omitempty"`
 	Routes        []*Route       `yaml:"routes"`
+	// Borders : voies de secteurs voisins tracées ici à titre indicatif (voir Border).
+	Borders []*Border `yaml:"borders,omitempty"`
+	// Abbr : abréviation du secteur (« A », « Pil »), écrite devant le numéro de ses voies
+	// tracées dans un secteur voisin ; vide : initiale de son nom (voir Short).
+	Abbr string `yaml:"abbr,omitempty"`
 
 	// Champs résolus.
 	Slug string `yaml:"-"`

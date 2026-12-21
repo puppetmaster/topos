@@ -221,6 +221,11 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .photo-wrap .line.common.is-active { visibility: visible; }
 .line .halo.dotted { stroke-dasharray: 0.1 9; stroke-width: calc(var(--lw) * 2.5); }
 .line .stroke.dotted { stroke-dasharray: 0.1 9; stroke-width: calc(var(--lw) * 1.56); }
+/* voie d'un secteur voisin : tirets, plus discrète ; pastille au numéro de sa couleur */
+.line.border { opacity: .85; }
+.line.border .stroke, .line.border .halo { stroke-dasharray: 9 6; }
+.badge.border { color: var(--c); }
+.neighbors { margin: .3rem 0 0; font-size: .85rem; color: var(--muted, #666); }
 .belay-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .relay { position: absolute; width: calc(clamp(9px, 2cqw, 22px) * var(--badge-scale, 1)); aspect-ratio: 1; transform: translate(-50%, -50%); overflow: visible; transition: opacity .15s; }
 .belay-legend { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin: .5rem 0 0; padding: 0; font-size: .82rem; color: var(--muted); }

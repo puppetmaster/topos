@@ -590,3 +590,46 @@ func TestSaveRecallLabels(t *testing.T) {
 		t.Errorf("labels non retiré :\n%s", b)
 	}
 }
+
+func TestSaveBorders(t *testing.T) {
+	p := writeSample(t)
+	e := edit(t, p)
+	abbr := "Pil"
+	e.Abbr = &abbr
+	bs := []Border{{Sector: "voisin", Route: "12", Line: &Line{Photo: "main", Points: [][2]float64{{0.1, 0.9}, {0.15, 0.2}}, Labels: []float64{0.5}, From: &From{Route: "1", Belay: 1}}}}
+	e.Borders = &bs
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	for _, want := range []string{"abbr: Pil", "borders:", "sector: voisin", "route: \"12\"", "labels: [0.5]"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("%q absent :\n%s", want, b)
+		}
+	}
+	s, err := LoadSector(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Borders) != 1 || s.Borders[0].Line.From != nil || len(s.Borders[0].Line.Points) != 2 || s.Short() != "Pil" {
+		t.Fatalf("relecture : %+v", s.Borders)
+	}
+	// liste vide : clé retirée
+	e = edit(t, p)
+	none := []Border{}
+	e.Borders = &none
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ = os.ReadFile(p); strings.Contains(string(b), "borders") {
+		t.Errorf("borders non retiré :\n%s", b)
+	}
+}
+
+func TestSectorShort(t *testing.T) {
+	for name, want := range map[string]string{"Le pilier": "P", "L'arête": "A", "mur d'échauffement": "M", "": "?", "  ": "?"} {
+		if got := (&Sector{Name: name}).Short(); got != want {
+			t.Errorf("Short(%q) = %q, attendu %q", name, got, want)
+		}
+	}
+}

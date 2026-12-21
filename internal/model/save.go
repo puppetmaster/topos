@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 
@@ -143,6 +144,11 @@ type SectorEdit struct {
 	// Illustrations : liste complète à écrire. Nil = ne pas toucher ; liste vide =
 	// retirer la clé. Les fichiers images ne sont jamais supprimés.
 	Illustrations *[]IllustrationEdit `json:"illustrations,omitempty"`
+	// Abbr : abréviation du secteur ; nil = ne pas toucher, "" = retirée.
+	Abbr *string `json:"abbr,omitempty"`
+	// Borders : voies de secteurs voisins tracées ici (liste complète) ; nil = ne pas
+	// toucher, liste vide = clé retirée.
+	Borders *[]Border `json:"borders,omitempty"`
 }
 
 // PhotoEdit est l'état éditable des références d'une photo (identifiée par id).
@@ -175,7 +181,8 @@ type RefEdit struct {
 }
 
 var (
-	sectorKeyOrder = []string{"name", "warning", "description", "approach", "orientation", "pdf_layout", "pdf_photos", "page_breaks", "photos", "illustrations", "routes"}
+	sectorKeyOrder = []string{"name", "abbr", "warning", "description", "approach", "orientation", "pdf_layout", "pdf_photos", "page_breaks", "photos", "illustrations", "routes", "borders"}
+	borderKeyOrder = []string{"sector", "route", "line"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line", "lines"}
 	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "labels", "grade_pos", "pitch_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "pdf_side", "text_scale", "references", "annotations"}
@@ -496,5 +503,71 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 		content = append(content, n)
 	}
 	routes.Content = content
+	if e.Abbr != nil {
+		a := strings.TrimSpace(*e.Abbr)
+		if utf8.RuneCountInString(a) > MaxAbbr {
+			return fmt.Errorf("abréviation du secteur %q trop longue (%d caractères au plus)", a, MaxAbbr)
+		}
+		setStr(root, "abbr", a, true, sectorKeyOrder)
+	}
+	if e.Borders != nil {
+		if err := applyBorders(root, *e.Borders, removed, before); err != nil {
+			return err
+		}
+	} else if _, cur := mapGet(root, "borders"); cur != nil {
+		for _, n := range cur.Content {
+			if id := lineRef(n, removed, before); id != "" {
+				return fmt.Errorf("une voie voisine est tracée sur la photo %q, qui est retirée (retirez d'abord son tracé)", id)
+			}
+		}
+	}
+	return nil
+}
+
+// applyBorders écrit la liste des voies voisines ; une entrée déjà présente (même secteur, voie et photo)
+// garde son nœud (commentaires, mise en forme).
+func applyBorders(root *yaml.Node, bs []Border, removed map[string]bool, before []string) error {
+	if len(bs) == 0 {
+		mapDel(root, "borders")
+		return nil
+	}
+	key := func(sector, route, photo string) string { return sector + "\x00" + route + "\x00" + photo }
+	old := map[string]*yaml.Node{}
+	if _, cur := mapGet(root, "borders"); cur != nil && cur.Kind == yaml.SequenceNode {
+		for _, c := range cur.Content {
+			var b Border
+			if c.Kind == yaml.MappingNode && c.Decode(&b) == nil && b.Line != nil {
+				old[key(b.Sector, b.Route, b.Line.Photo)] = c
+			}
+		}
+	}
+	seq := &yaml.Node{Kind: yaml.SequenceNode}
+	for i, b := range bs {
+		b.Sector, b.Route = strings.TrimSpace(b.Sector), strings.TrimSpace(b.Route)
+		if !ValidSlug(b.Sector) || b.Route == "" || b.Line == nil || b.Line.Photo == "" {
+			return fmt.Errorf("voie voisine %d : secteur, numéro et tracé (avec sa photo) obligatoires", i+1)
+		}
+		n := old[key(b.Sector, b.Route, b.Line.Photo)]
+		if n == nil {
+			n = &yaml.Node{Kind: yaml.MappingNode}
+		}
+		setStr(n, "sector", b.Sector, false, borderKeyOrder)
+		setStr(n, "route", b.Route, false, borderKeyOrder)
+		ln := &yaml.Node{Kind: yaml.MappingNode}
+		if _, cur := mapGet(n, "line"); cur != nil && cur.Kind == yaml.MappingNode {
+			ln = cur
+		}
+		l := *b.Line
+		l.From, l.Belays, l.PitchPos, l.NameOnLine, l.NameAt, l.NameSide, l.NameSize, l.GradePos = nil, nil, nil, false, nil, "", nil, nil
+		if err := applyLine(ln, &l, false); err != nil {
+			return fmt.Errorf("voie voisine %s/%s : %w", b.Sector, b.Route, err)
+		}
+		mapSet(n, "line", ln, borderKeyOrder)
+		if id := lineRef(n, removed, before); id != "" {
+			return fmt.Errorf("voie voisine %s/%s : son tracé est sur la photo %q, qui est retirée", b.Sector, b.Route, id)
+		}
+		seq.Content = append(seq.Content, n)
+	}
+	mapSet(root, "borders", seq, sectorKeyOrder)
 	return nil
 }

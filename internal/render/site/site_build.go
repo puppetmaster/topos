@@ -276,6 +276,9 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 			lw.Common.Halo = len(lw.Common.Pieces) > 0 && rc.Theme.Pitches.Halo.Visible()
 		}
 		pv.Lines = append(pv.Lines, lw)
+		if br := lv.Border; br != nil && pv.Overlay != model.OverlayNone {
+			pv.Neighbors = append(pv.Neighbors, NeighborView{Text: render.BorderText(lv.Route.Num, br), Href: lw.Href})
+		}
 		for _, r := range lv.Relays {
 			usedBelays[r.Type] = true
 		}
@@ -411,6 +414,11 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	for _, c := range lv.Recalls {
 		v.Recalls = append(v.Recalls, PctPoint{c.X * 100, c.Y * 100})
 	}
+	if br := lv.Border; br != nil {
+		// voie voisine : sa fiche est sur la page de son secteur, dans le même dossier que celle-ci
+		v.Border, v.Href = true, br.Sector.Slug+".html#"+routeID(br.Route.Num)
+		v.RouteID = "voisine-" + model.Slugify(br.Sector.Slug+"-"+br.Route.Num)
+	}
 	for _, r := range lv.Relays {
 		v.Relays = append(v.Relays, RelayView{r.Pos.X * 100, r.Pos.Y * 100, r.Type})
 	}
@@ -508,6 +516,7 @@ var siteLabels = map[string]render.Label{
 	"pdf_full":          {"Topo complet", "Full guidebook"},
 	"pdf_site":          {"Site seul", "This crag only"},
 	"photo":             {"Photo", "Photo"},
+	"neighbors":         {"Voies voisines", "Neighbouring routes"},
 	"pitches":           {"Longueurs", "Pitches"},
 	"prev":              {"Secteur précédent", "Previous sector"},
 	"published":         {"Parution", "Published"},

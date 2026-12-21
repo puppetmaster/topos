@@ -404,10 +404,12 @@
         }
       }
       // voies concernées par un avertissement : liseré rouge entre le halo blanc et le trait
-      for ln in ph.lines { path(ln, (paint: halo-of(ln.color), thickness: lw + if warned(ln) { 4.8pt } else { 1.8pt }, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
-      for ln in ph.lines.filter(warned) { path(ln, (paint: c-warn, thickness: lw + 3pt, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })) }
+      // voie d'un secteur voisin (border) : tirets
+      let dash-of(ln) = if ln.dotted { dots } else if ln.at("border", default: false) { (3pt * k, 2pt * k) } else { none }
+      for ln in ph.lines { path(ln, (paint: halo-of(ln.color), thickness: lw + if warned(ln) { 4.8pt } else { 1.8pt }, cap: "round", join: "round", dash: dash-of(ln))) }
+      for ln in ph.lines.filter(warned) { path(ln, (paint: c-warn, thickness: lw + 3pt, cap: "round", join: "round", dash: dash-of(ln))) }
       for ln in ph.lines {
-        let st(c) = (paint: rgb(c), thickness: lw, cap: "round", join: "round", dash: if ln.dotted { dots } else { none })
+        let st(c) = (paint: rgb(c), thickness: lw, cap: "round", join: "round", dash: dash-of(ln))
         // grande voie : chaque morceau (entre deux relais) à la couleur de sa cotation
         let pcs = ln.at("pieces", default: ())
         if pcs.len() > 0 { for pc in pcs { path(pc, st(pc.color)) } } else { path(ln, st(ln.color)) }
@@ -512,7 +514,7 @@
       }
     } }
     if ov != "none" { for ln in ph.lines {
-      let num = text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: black, top-edge: "cap-height", bottom-edge: "baseline", ln.num)
+      let num = text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: if ln.at("border", default: false) { rgb(ln.color) } else { black }, top-edge: "cap-height", bottom-edge: "baseline", ln.num)
       // carrée, élargie pour un numéro long (« 12bis »)
       let lw = calc.max(bw, if ln.num.clusters().len() > 2 { measure(num).width + 1.6mm * k * bsc } else { 0pt })
       // pastille du pied, puis étiquettes de rappel posées sur le tracé (recalls)
