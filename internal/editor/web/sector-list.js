@@ -289,6 +289,7 @@ function renderForm() {
     // voie tracée sur une autre photo seulement : on peut la tracer aussi sur celle-ci (une voie à la jonction de deux photos)
     n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé de cette voie' : elsewhere ? 'Tracer aussi sur cette photo' : 'Tracer cette voie'),
       h('span', { class: 'note' }, n ? 'Un seul point posé pour l\'instant.' : elsewhere ? 'Elle est tracée sur ' + elsewhere + ' ; cliquez sur celle-ci, du pied au sommet.' : 'Cliquez ensuite sur la photo, du pied au sommet.')) : null,
+    startCard(r),
     bigwall(r),
     onphoto].filter(Boolean));
   syncBelayBox(); syncCalc();

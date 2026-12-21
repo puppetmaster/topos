@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur : le départ commun sort de « Grande voie » pour une carte « Départ » de la fiche, valable pour toute voie.
+  « Part d'une autre voie » choisit la voie puis l'endroit (un relais ou un point de son tracé) ; une voie déjà tracée
+  devient ainsi une variante : croquis propose le point où elle se sépare de l'autre et retire la partie tracée en
+  double.
+
 ## [0.17.0] - 2026-12-21
 
 ### Ajouté

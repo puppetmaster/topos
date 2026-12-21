@@ -335,6 +335,10 @@ confondus.
 - Un point partagé est marqué d'un anneau pointillé. Sélectionné, il propose « Déplacer ensemble » : le glisser
   déplace aussi les points confondus des autres voies. `Alt`+glisser ne déplace que la voie choisie.
 - **Départ commun…** fait partir la voie d'un relais d'une autre voie : la partie commune n'est dessinée qu'une fois.
+- La carte **Départ** de la fiche fait de même pour toute voie : « Part d'une autre voie », puis la voie et l'endroit
+  (un relais, ou un point de son tracé). Une voie déjà tracée qui suit le début d'une autre devient sa **variante** :
+  croquis propose le point où elle s'en sépare et retire la partie tracée en double (`Ctrl`+`Z` annule).
+  « Au pied » la détache.
 
 ### Simplifier un tracé
 

@@ -96,21 +96,9 @@ function dependsOn(o, r, depth = 0) {
   return !!fr && (fr.ref === r || dependsOn(fr.ref, r, depth + 1));
 }
 
-// choix possibles : relais intermédiaires des autres voies tracées sur la photo (ceux déjà communs se trouvent chez la racine)
-function fromOptions(r) {
-  const out = [];
-  for (const o of S.routes) {
-    if (o === r || !o.line || o.line.photo !== S.photoId || o.line.points.length < 2 || dependsOn(o, r)) continue;
-    const e = effLine(o);
-    if (!e) continue;
-    for (let k = fromOff(o) + 1; k <= e.ends.length - 1; k++) out.push({ value: o.id + '|' + k, label: `relais ${k} de la voie ${o.num}` });
-  }
-  return out;
-}
-
 // choisit (ou retire, val vide) le départ commun de la voie choisie
 function chooseFrom(r, val) {
-  pushHistory(); S.typing = false;
+  pushHistory(); S.typing = false; startPick = null;
   if (!val) {
     if (r.line) r.line.from = null;
     renderForm(); renderSvg(); renderList(); updateStatus();
@@ -185,7 +173,7 @@ function autoFrom(r, key) {
   const o = cands.find(c => (Renum.parse(c.r.num) || {}).base === base) || cands[0];
   l.from = { route: o.r.num, point: o.j, rid: o.r.id };
   if (!fromPoint(r)) { l.from = null; return; }
-  toast(`Départ commun : la voie ${r.num} part du point ${o.j} de la voie ${o.r.num} (Tracé › Départ commun pour le changer).`);
+  toast(`Départ commun : la voie ${r.num} part du point ${o.j} de la voie ${o.r.num} (carte « Départ » de la fiche pour le changer).`);
 }
 
 
@@ -267,7 +255,7 @@ function useCalc(r, what) {
 // résumé de la carte « Grande voie » (à droite de son titre) : nombre de longueurs, total, ⚠ si les relais ne collent pas
 function bigwallSummary(r) {
   const list = r.pitches || [], n = nPitches(r), P = list.length;
-  if (!P) return r.line && r.line.from ? 'départ commun' : 'une longueur';
+  if (!P) return 'une longueur';
   const total = list.reduce((a, p) => a + (p.length || 0), 0);
   return `${P} longueur${P > 1 ? 's' : ''}` + (total && P > 1 ? ` · Σ ${total} m` : '') + (r.line && n !== P ? ' ⚠' : '');
 }
@@ -283,26 +271,99 @@ function pitchBanner(r) {
     h('span', { class: 'note' }, few ? `Ajoute ${d} longueur${d > 1 ? 's' : ''} en haut, ou placez les relais avec l'outil Relais.` : `Retire ${d} longueur${d > 1 ? 's' : ''} en haut, ou ajoutez des relais au tracé.`));
 }
 
-// « Départ commun » : la voie part du relais k (ou d'un point) d'une autre voie tracée sur la même photo
-function fromBox(r) {
-  const opts = fromOptions(r), f = r.line && r.line.from, fr = f && fromRef(r), ok = !!(fr && effLine(r));
-  const cur = f ? (fr ? fr.ref.id : (f.rid != null ? f.rid : '?')) + '|' + (f.point ? 'p' + f.point : f.belay) : '';
-  if (f && !opts.some(o => o.value === cur)) opts.unshift({ value: cur, label: `${fromWhere(f)} de la voie ${f.route}` });
-  if (!f && !opts.length) return null; // rien à proposer sur cette photo
-  const sel = h('select', { id: 'f-from', 'aria-label': 'Départ commun', onchange: ev => chooseFrom(r, ev.target.value) },
-    h('option', { value: '' }, 'Aucun'), opts.map(o => h('option', { value: o.value }, o.label)));
-  sel.value = cur;
-  return h('div', { class: 'frombox' + (f && !ok ? ' bad' : '') },
-    h('label', { title: 'Plusieurs voies qui partent du même relais : choisissez-le ici plutôt que de retracer la longueur commune. Une variante qui part d\'ailleurs : commencez son tracé sur un point de la voie d\'origine (aimant).' }, 'Départ commun', sel),
-    f && !ok ? h('p', { class: 'note warn', id: 'f-from-bad' }, 'La voie de référence ou son point de départ n\'existe plus : le tracé n\'est pas raccordé.')
-      : f ? h('p', { class: 'note', id: 'f-from-note', title: 'La partie commune est dessinée par la voie ' + fr.ref.num + ' (pointillé sur la photo).' }, `Partie commune avec la voie ${fr.ref.num} : décrivez-la aussi dans les longueurs.`)
-        : null);
+// ----- carte « Départ » : au pied, ou depuis une autre voie (départ commun, variante) -----
+// Pour toute voie (simple ou grande voie). « Part d'une autre voie » : choisir la voie, puis l'endroit (un relais, ou un
+// point de son tracé). Une voie déjà tracée reçoit d'office l'endroit où son tracé quitte l'autre voie (le plus haut
+// point de l'autre voie sur lequel elle passe) ; chooseFrom retire alors la partie tracée en double.
+const startOpen = new Map(); // carte ouverte ou repliée, par voie (à défaut : ouverte avec un départ commun)
+let startPick = null; // voie dont on a demandé « Part d'une autre voie » sans encore choisir l'autre voie
+
+// voies dont `r` peut partir : tracées (2 points au moins) sur la photo, sans cycle
+function fromRoutes(r) {
+  return S.routes.filter(o => o !== r && o.line && o.line.photo === S.photoId && o.line.points.length >= 2 && !dependsOn(o, r) && effLine(o));
+}
+
+// endroits de départ sur la voie o : ses relais propres (hors ceux qu'elle partage déjà), puis les points de son tracé
+function fromSpots(o) {
+  const e = effLine(o), out = [];
+  if (!e) return out;
+  for (let k = fromOff(o) + 1; k <= e.ends.length - 1; k++) out.push({ value: o.id + '|' + k, label: 'relais ' + k });
+  const n = o.line.points.length;
+  for (let j = 1; j < n; j++) out.push({ value: o.id + '|p' + j, label: j === n - 1 ? `point ${j} (sommet)` : 'point ' + j });
+  return out;
+}
+
+// endroit proposé pour faire partir r de o : le plus haut point de o sur lequel passe le tracé de r (la voie s'en
+// sépare là) ; à défaut, le point de o le plus proche du premier point de r ; sans tracé, le premier relais de o
+function suggestSpot(r, o) {
+  const pts = o.line.points, mine = r.line ? r.line.points : [], near = 0.04 * S.W;
+  const d = (p, q) => Math.hypot((p[0] - q[0]) * S.W, (p[1] - q[1]) * S.H);
+  if (!mine.length) { const sp = fromSpots(o); return sp.length ? sp[0].value : null; }
+  let top = 0;
+  for (let j = 1; j < pts.length; j++) if (mine.some(q => d(q, pts[j]) < near)) top = j;
+  if (!top) {
+    let best = Infinity;
+    for (let j = 1; j < pts.length; j++) { const x = d(mine[0], pts[j]); if (x < best) { best = x; top = j; } }
+  }
+  if (top >= pts.length - 1 && pts.length > 2 && mine.length > 1) top = pts.length - 2; // jamais tout le tracé de o
+  return top ? o.id + '|p' + top : null;
+}
+
+function startSummary(r) {
+  const f = r.line && r.line.from, fr = f && fromRef(r);
+  if (!f) return 'au pied';
+  return fr ? `depuis la voie ${fr.ref.num} · ${fromWhere(f)}` : 'raccord perdu ⚠';
+}
+
+function startCard(r) {
+  const f = r.line && r.line.from, fr = f && fromRef(r), ok = !!(fr && effLine(r)), routes = fromRoutes(r);
+  if (!f && !routes.length) return null; // aucune autre voie tracée sur cette photo
+  const other = !!f || startPick === r.id;
+  const seg = h('div', { class: 'seg', id: 'f-start', role: 'group', 'aria-label': 'Départ de la voie' },
+    h('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(!other), id: 'f-start-foot', onclick: () => {
+      startPick = null; if (f) chooseFrom(r, ''); else renderForm();
+    } }, 'Au pied'),
+    h('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(other), id: 'f-start-other',
+      title: 'Départ commun depuis un relais, ou variante qui quitte une voie en cours de route', onclick: () => {
+        if (other) return;
+        startPick = r.id; startOpen.set(r.id, true);
+        if (routes.length === 1) { const v = suggestSpot(r, routes[0]); if (v) return chooseFrom(r, v); }
+        renderForm(); const s = $('#f-from-route'); if (s) s.focus();
+      } }, 'Part d\'une autre voie'));
+  const body = [seg];
+  if (other) {
+    const refId = fr ? fr.ref.id : f && f.rid != null ? f.rid : '';
+    const list = routes.slice();
+    if (fr && !list.includes(fr.ref)) list.unshift(fr.ref);
+    const rsel = h('select', { id: 'f-from-route', 'aria-label': 'Voie de départ', onchange: ev => {
+      const o = route(+ev.target.value), v = o && suggestSpot(r, o);
+      if (v) chooseFrom(r, v);
+    } }, refId === '' ? h('option', { value: '' }, 'Choisir une voie…') : null,
+      list.map(o => h('option', { value: o.id }, `${o.num} · ${o.name || 'sans nom'}`)));
+    rsel.value = String(refId);
+    body.push(h('label', null, 'Voie', rsel));
+    if (fr) {
+      const spots = fromSpots(fr.ref), cur = fr.ref.id + '|' + (f.point ? 'p' + f.point : f.belay);
+      if (!spots.some(o => o.value === cur)) spots.unshift({ value: cur, label: fromWhere(f) });
+      const wsel = h('select', { id: 'f-from', 'aria-label': 'Endroit du départ', onchange: ev => chooseFrom(r, ev.target.value) },
+        spots.map(o => h('option', { value: o.value }, o.label)));
+      wsel.value = cur;
+      body.push(h('label', null, 'Depuis', wsel));
+    }
+    body.push(f && !ok ? h('p', { class: 'note warn', id: 'f-from-bad' }, 'La voie de départ ou son point de départ n\'existe plus : le tracé n\'est pas raccordé.')
+      : f ? h('p', { class: 'note', id: 'f-from-note' }, `Partie commune dessinée par la voie ${fr.ref.num} (pointillé sur la photo). Une grande voie : décrivez-la aussi dans les longueurs.`)
+        : h('p', { class: 'note' }, 'Choisissez la voie : croquis propose l\'endroit où le tracé s\'en sépare et retire la partie tracée en double.'));
+  }
+  const open = startOpen.has(r.id) ? startOpen.get(r.id) : other;
+  return h('details', { class: 'card' + (f && !ok ? ' bad' : ''), id: 'f-startcard', open: open || null, ontoggle: ev => { startOpen.set(r.id, ev.target.open); } },
+    h('summary', null, h('span', { class: 'cardtitle' }, 'Départ'), h('span', { class: 'cardsum', id: 'f-start-sum' }, startSummary(r))),
+    h('div', { class: 'cardbody frombox' }, body));
 }
 
 function bigwall(r) {
   const list = r.pitches || (r.pitches = []), l = r.line, P = list.length;
   const ends = belayEnds(l), last = l && l.points.length - 1, off = fromOff(r), fr = off ? fromRef(r) : null;
-  const open = S.bw.has(r.id) ? S.bw.get(r.id) : P >= 2 || !!(l && l.from);
+  const open = S.bw.has(r.id) ? S.bw.get(r.id) : P >= 2;
   const ladder = h('div', { class: 'ladder', id: 'f-ladder' });
   const relayRow = k => { // relais qui termine la longueur k (du bas vers le haut)
     if (k < off) return h('div', { class: 'bwrelay common' }, h('span', { class: 'bwrl' }, 'Relais ' + (k + 1)), h('span', { class: 'note' }, 'commun avec la voie ' + fr.ref.num));
@@ -369,7 +430,6 @@ function bigwall(r) {
   return h('details', { class: 'card bigwall', id: 'f-bigwall', open: open || null, ontoggle: ev => { S.bw.set(r.id, ev.target.open); } },
     h('summary', null, h('span', { class: 'cardtitle' }, 'Grande voie'), h('span', { class: 'cardsum' }, bigwallSummary(r))),
     h('div', { class: 'cardbody' },
-      fromBox(r),
       pitchBanner(r),
       P ? ladder : null,
       h('div', { class: 'bwactions' }, add, P ? null : h('span', { class: 'note' }, 'une par relais, du pied au sommet'))));

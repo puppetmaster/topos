@@ -156,11 +156,14 @@ try {
 
   // voie 6 : départ commun avec le relais de la voie 5
   await pick(6);
-  const hasFrom = await P.ev(`!!document.querySelector('#f-from') && document.querySelector('#f-from').options.length>1`);
+  ok('carte Départ hors de « Grande voie »', await P.ev(`!!document.querySelector('#f-startcard') && !document.querySelector('#f-bigwall #f-startcard')`));
+  await P.ev(`document.querySelector('#f-startcard').open = true`); await sleep(100);
+  await P.click('#f-start-other'); await P.settle();
+  const hasFrom = await P.ev(`(()=>{const s=document.querySelector('#f-from-route'); if(!s) return !!document.querySelector('#f-from'); const o=[...s.options].find(o=>/^5 ·/.test(o.textContent)); if(!o) return false; s.value=o.value; s.dispatchEvent(new Event('change',{bubbles:true})); return true;})()`); await P.settle();
   ok('départ commun proposé', hasFrom);
   if (hasFrom) {
-    await P.ev(`(()=>{const s=document.querySelector('#f-from'); s.value=s.options[1].value; s.dispatchEvent(new Event('change',{bubbles:true}));})()`); await P.settle();
-    ok('départ commun choisi', await P.ev(`!!document.querySelector('#f-from-note')`));
+    await P.ev(`(()=>{const s=document.querySelector('#f-from'); const o=[...s.options].find(o=>/^relais/.test(o.textContent)); if(o){s.value=o.value; s.dispatchEvent(new Event('change',{bubbles:true}));}})()`); await P.settle();
+    ok('départ commun choisi', await P.ev(`!!document.querySelector('#f-from-note') && /voie 5 · relais 1/.test(document.querySelector('#f-start-sum').textContent)`));
   }
 
   // ajouter une longueur à la voie 6
@@ -305,7 +308,7 @@ try {
   // le message peut arriver après les 400 ms (CI lente, -race) : on l'attend, sans en faire un échec
   try { await P.waitFor(`[...document.querySelectorAll('.toast')].some(t=>/départ commun/.test(t.textContent))`, 5000); } catch (e) { /* vérifié ci-dessous */ }
   const tt = await toastTxt();
-  ok('voie 6 : message clair (départ commun, « Aucun »)', /départ commun/.test(tt) && /Aucun/.test(tt), tt);
+  ok('voie 6 : message clair (départ commun, « Au pied »)', /départ commun/.test(tt) && /Au pied/.test(tt), tt);
   const t6 = await ptPos(n6 - 1);
   await P.clickAt(t6[0], t6[1] - 24); await sleep(400);
   ok('voie 6 : le sommet se prolonge', await nPts('6') === n6 + 1, String(await nPts('6')));

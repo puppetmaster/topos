@@ -149,8 +149,10 @@ longueurs en échelle, sommet en haut.
 
 ### Départ commun
 
-Une voie qui reprend le début d'une autre part d'un de ses relais : la partie commune n'est dessinée qu'une fois.
-Dans l'éditeur : « Départ commun » dans la section Grande voie.
+Une voie qui reprend le début d'une autre (une variante, une voie qui part d'un relais) part d'un de ses relais ou
+d'un point de son tracé : la partie commune n'est dessinée qu'une fois. Valable pour toute voie, simple ou grande voie.
+Dans l'éditeur : carte « Départ » de la fiche, « Part d'une autre voie ». Pour une voie déjà tracée, croquis propose
+l'endroit où son tracé quitte l'autre voie et retire la partie tracée en double ; elle devient ainsi une variante.
 
 ### Le nom le long du tracé
 
