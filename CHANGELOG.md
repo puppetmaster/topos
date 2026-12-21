@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Page web : une voie sans ouvreur n'affiche plus « Inconnu » (le PDF le garde). L'index des voies s'appelle
+  « Toutes les voies » partout ; sur téléphone, ses filtres (secteur, longueur, cotation, cases) sont repliés derrière
+  « Filtres (n) », qui compte ceux qui sont actifs.
+
 ## [0.18.0] - 2026-12-21
 
 ### Ajouté
