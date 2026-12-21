@@ -103,4 +103,30 @@ eq(pageBreakList('3, 7;7  12'), ['3', '7', '12']);
 eq(pageBreakList(''), []);
 eq(pageBreakList(null), []);
 
+
+// Sous-secteurs (sectorParts, miroir de model.Sector.Parts) : une voie tracée sur la photo d'une zone y est ; tracée dans
+// deux zones, elle est dans les deux ; sans tracé (ou seulement sur la vue d'ensemble), elle suit la voie d'avant ; le nom
+// de la photo part dans ce qui s'écrit, sans espaces autour.
+{
+  const e = load();
+  const ln = ph => ({ photo: ph, points: [[0.1, 0.9], [0.1, 0.1]], belays: [] });
+  e.run(`site = 'demo'; slug = 'large'; topo = { sites: [], sectors: [], bands: [], text: {} }; WS = { sites: [] };
+    data = { mtime: '1', file: '01-large.yaml', name: 'Large', description: '', illustrations: [], page_breaks: [],
+      photos: [{ id: 'tout', references: [] }, { id: 'o', part: 'Ouest', references: [] }, { id: 'e1', part: ' Est ', references: [] }, { id: 'e2', part: 'Est', references: [] }],
+      routes: [
+        { num: '1', name: 'Un', grade: '', description: '', openers: [], status: '', line: ${JSON.stringify(ln('tout'))}, lines: [], pitches: [] },
+        { num: '2', name: 'Deux', grade: '', description: '', openers: [], status: '', line: ${JSON.stringify(ln('o'))}, lines: [], pitches: [] },
+        { num: '3', name: 'Trois', grade: '', description: '', openers: [], status: '', line: null, lines: [], pitches: [] },
+        { num: '4', name: 'Quatre', grade: '', description: '', openers: [], status: '', line: ${JSON.stringify(ln('e1'))}, lines: [${JSON.stringify(ln('o'))}], pitches: [] },
+        { num: '5', name: 'Cinq', grade: '', description: '', openers: [], status: '', line: null, lines: [], pitches: [] },
+        { num: '6', name: 'Six', grade: '', description: '', openers: [], status: '', line: ${JSON.stringify(ln('e2'))}, lines: [], pitches: [] } ] };
+    initState();
+    Object.setPrototypeOf(el, __fake('el'));`);
+  const parts = e.run(`sectorParts().map(p => ({ name: p.name, photos: p.photos, nums: S.routes.filter(r => p.routes.has(r.id)).map(r => r.num) }))`);
+  eq(parts, [{ name: 'Ouest', photos: ['o'], nums: ['1', '2', '3', '4'] }, { name: 'Est', photos: ['e1', 'e2'], nums: ['4', '5', '6'] }]);
+  eq(e.get('payload')().photos.map(p => p.part), ['', 'Ouest', 'Est', 'Est']);
+  e.run(`for (const p of S.photos) p.part = '';`);
+  eq(e.run('sectorParts()'), [], 'aucune photo nommée : pas de sous-secteur');
+}
+
 console.log('sector_state_test.js : ok');

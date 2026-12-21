@@ -27,7 +27,9 @@ const untraced = r => !tracedPhotos(r).length;
 // filtre texte (numéro, nom, cotation) et, avec « À tracer », les seules voies sans tracé complet
 function visibleRoutes() {
   const q = fold(S.filter.trim());
-  const rs = S.untraced ? S.routes.filter(untraced) : S.routes;
+  let rs = S.untraced ? S.routes.filter(untraced) : S.routes;
+  const pt = curPart();
+  if (pt) rs = rs.filter(r => pt.routes.has(r.id));
   return q ? rs.filter(r => fold(r.num).includes(q) || fold(r.name).includes(q) || fold(effGrade(r)).includes(q)) : rs;
 }
 
@@ -42,10 +44,31 @@ function syncTodo() {
 
 function toggleTodo() { S.untraced = !S.untraced; renderList(); }
 
+// sous-secteur choisi dans la liste (S.part, son nom) ; null : toutes les voies (ou plus de tel sous-secteur)
+function curPart() { return S.part ? sectorParts().find(p => p.name === S.part) || null : null; }
+
+// menu « Sous-secteur » de la liste : absent sans photo nommée ; « Tout le secteur » puis chaque zone et son nombre de voies
+function syncPartSel() {
+  if (!el.partSel) return;
+  const parts = sectorParts();
+  if (S.part && !parts.some(p => p.name === S.part)) S.part = '';
+  el.partBox.hidden = !parts.length;
+  el.partSel.replaceChildren(h('option', { value: '', selected: !S.part }, 'Tout le secteur'),
+    ...parts.map(p => h('option', { value: p.name, selected: p.name === S.part }, `${p.name} (${p.routes.size})`)));
+}
+
+// choisir un sous-secteur : la liste n'en montre que les voies, et sa photo s'affiche si la photo courante n'en est pas une
+function choosePart(name) {
+  S.part = name;
+  const pt = curPart();
+  if (pt && !pt.photos.includes(S.photoId)) setPhoto(pt.photos[0]); else renderList();
+}
+
 function renderList() {
   syncFsBar(); // choix de la voie de la barre du bas
   syncTodo();
-  const vis = visibleRoutes(), q = S.filter.trim(), filtered = !!q || !!S.untraced;
+  syncPartSel();
+  const vis = visibleRoutes(), q = S.filter.trim(), filtered = !!q || !!S.untraced || !!curPart();
   if (S.quick) renderQuick(vis);
   else {
     delete el.list.dataset.quick;
@@ -68,7 +91,7 @@ function renderList() {
   }
   renderBorders();
   el.count.hidden = !filtered;
-  el.count.textContent = `${vis.length} voie${vis.length > 1 ? 's' : ''} sur ${S.routes.length}` + (S.untraced ? ' : à tracer' : '');
+  el.count.textContent = `${vis.length} voie${vis.length > 1 ? 's' : ''} sur ${S.routes.length}` + (curPart() ? ' : ' + S.part : '') + (S.untraced ? ' : à tracer' : '');
   el.listEmpty.hidden = vis.length > 0;
   el.listEmpty.textContent = S.routes.length ? (q ? `Aucune voie${S.untraced ? ' à tracer' : ''} ne correspond à « ${q} ».` : 'Toutes les voies sont tracées.') : 'Ce secteur n\'a pas encore de voie : « + Voie » pour en ajouter une.';
   syncRoutesView();

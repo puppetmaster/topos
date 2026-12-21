@@ -1,0 +1,120 @@
+package model
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// secParts : une vue d'ensemble et deux sous-secteurs (« Est » a deux photos). La voie 1 est
+// tracée sur la vue d'ensemble seulement, la 2 à l'ouest, la 3 sans tracé, la 4 dans les deux
+// zones, la 5 sans tracé, la 6 sur la seconde photo de l'est.
+const secParts = `name: Large
+photos:
+  - { id: tout, file: ../images/c.jpg }
+  - { id: o, file: ../images/c.jpg, part: Ouest }
+  - { id: e1, file: ../images/c.jpg, part: Est }
+  - { id: e2, file: ../images/c.jpg, part: Est }
+routes:
+  - { num: "1", name: Un, grade: 5a, line: { photo: tout, points: [[0.1, 0.9], [0.1, 0.1]] } }
+  - { num: "2", name: Deux, grade: 5b, line: { photo: o, points: [[0.2, 0.9], [0.2, 0.1]] } }
+  - { num: "3", name: Trois, grade: 5c }
+  - num: "4"
+    name: Quatre
+    grade: 6a
+    line: { photo: e1, points: [[0.1, 0.9], [0.1, 0.1]] }
+    lines: [{ photo: o, points: [[0.9, 0.9], [0.9, 0.1]] }]
+  - { num: "5", name: Cinq, grade: 6b }
+  - { num: "6", name: Six, grade: 6c, line: { photo: e2, points: [[0.5, 0.9], [0.5, 0.1]] } }
+`
+
+func partNums(p Part) string {
+	var out []string
+	for _, r := range p.Routes {
+		out = append(out, r.Num)
+	}
+	return strings.Join(out, ",")
+}
+
+func TestParts(t *testing.T) {
+	topo, _ := gvTopo(t, secParts)
+	s := topo.Sites[0].Sectors[0]
+	if !s.HasParts() {
+		t.Fatal("HasParts")
+	}
+	ov, parts := s.Parts()
+	if len(ov) != 1 || ov[0].ID != "tout" || len(parts) != 2 {
+		t.Fatalf("vue d'ensemble %v, %d sous-secteurs", ov, len(parts))
+	}
+	if parts[0].Name != "Ouest" || len(parts[0].Photos) != 1 || parts[1].Name != "Est" || len(parts[1].Photos) != 2 {
+		t.Errorf("sous-secteurs : %+v", parts)
+	}
+	// 1 (vue d'ensemble seule) en tête : premier sous-secteur ; 3 suit 2 ; 4 dans les deux ; 5 suit 4 (le dernier)
+	if got := partNums(parts[0]); got != "1,2,3,4" {
+		t.Errorf("Ouest : %s", got)
+	}
+	if got := partNums(parts[1]); got != "4,5,6" {
+		t.Errorf("Est : %s", got)
+	}
+	if out := issues(topo); strings.Contains(out, "erreur") {
+		t.Errorf("secteur valide signalé :\n%s", out)
+	}
+	if s.FormatNeeded() != FormatBorders {
+		t.Errorf("format demandé : %d", s.FormatNeeded())
+	}
+	// renumérotation : l'appartenance suit les tracés, pas les numéros
+	s.Routes[1].Num = "20"
+	if _, p := s.Parts(); partNums(p[0]) != "1,20,3,4" {
+		t.Errorf("après renumérotation : %s", partNums(p[0]))
+	}
+}
+
+func TestPartsNone(t *testing.T) {
+	topo, _ := gvTopo(t, secLines)
+	s := topo.Sites[0].Sectors[0]
+	if ov, parts := s.Parts(); s.HasParts() || parts != nil || len(ov) != 2 {
+		t.Errorf("secteur sans sous-secteur : %v %v", ov, parts)
+	}
+}
+
+func TestPartCheck(t *testing.T) {
+	bad := strings.Replace(secParts, "part: Ouest", "part: \" Ouest\"", 1)
+	topo, _ := gvTopo(t, bad)
+	if out := issues(topo); !strings.Contains(out, `photo "o" : part : espaces en trop`) {
+		t.Errorf("nom mal formé non signalé :\n%s", out)
+	}
+	long := strings.Replace(secParts, "part: Ouest", "part: "+strings.Repeat("x", MaxPartLen+1), 1)
+	topo, _ = gvTopo(t, long)
+	if out := issues(topo); !strings.Contains(out, "60 caractères au plus") {
+		t.Errorf("nom trop long non signalé :\n%s", out)
+	}
+}
+
+func TestPartSave(t *testing.T) {
+	_, dir := gvTopo(t, secParts)
+	p := filepath.Join(dir, "sites", "a", "sectors", "01-x.yaml")
+	e := edit(t, p)
+	name, none := "  Centre ", ""
+	e.Photos = []PhotoEdit{{ID: "tout", Part: &name}, {ID: "o", Part: &none}}
+	if _, err := SaveSector(p, e, 0); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadSector(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Photos[0].Part != "Centre" || s.Photos[1].Part != "" || s.Photos[2].Part != "Est" {
+		t.Errorf("parts : %q %q %q", s.Photos[0].Part, s.Photos[1].Part, s.Photos[2].Part)
+	}
+	b, _ := os.ReadFile(p)
+	if strings.Contains(string(b), "Ouest") {
+		t.Errorf("clé part non retirée :\n%s", b)
+	}
+	bad := "a\nb"
+	e = edit(t, p)
+	e.Photos = []PhotoEdit{{ID: "tout", Part: &bad}}
+	if _, err := SaveSector(p, e, 0); err == nil {
+		t.Error("nom sur deux lignes accepté")
+	}
+}

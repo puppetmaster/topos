@@ -324,6 +324,9 @@ type Photo struct {
 	Caption string `yaml:"caption,omitempty"`
 	Credit  string `yaml:"credit,omitempty"`
 	NoTitle bool   `yaml:"no_title,omitempty"` // la photo contient déjà son titre
+	// Part : nom du sous-secteur dont cette photo est la vue (voir Sector.Parts) ; vide = vue
+	// d'ensemble du secteur. Deux photos du même nom forment un seul sous-secteur.
+	Part string `yaml:"part,omitempty"`
 	// Overlay : ce que le PDF et le site dessinent sur la photo (full | badges
 	// | none ; vide = full). Pour les photos qui portent déjà des tracés peints.
 	Overlay string `yaml:"overlay,omitempty"`

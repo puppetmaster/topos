@@ -39,6 +39,28 @@ function mkRoute(o) {
 }
 // photos sur lesquelles la voie est tracée (au moins 2 points), dans l'ordre des photos du secteur
 const tracedPhotos = r => S.photos.filter(p => (r.lines || []).some(l => l.photo === p.id && l.points.length >= 2)).map(p => p.id);
+
+// Sous-secteurs (miroir de model.Sector.Parts) : une photo nommée (part) est la vue d'une zone ; une voie est dans
+// chaque zone dont une photo porte son tracé, sinon elle suit la voie qui la précède (la première zone en tête).
+// Renvoie [{ name, photos: [id], routes: Set(id) }] dans l'ordre des photos ; [] si aucune photo n'est nommée.
+function sectorParts() {
+  const parts = [], byName = new Map(), byPhoto = new Map();
+  for (const p of S.photos) {
+    const n = (p.part || '').trim();
+    if (!n) continue;
+    if (!byName.has(n)) { byName.set(n, parts.length); parts.push({ name: n, photos: [], routes: new Set() }); }
+    parts[byName.get(n)].photos.push(p.id);
+    byPhoto.set(p.id, byName.get(n));
+  }
+  if (!parts.length) return parts;
+  let last = 0;
+  for (const r of S.routes) {
+    const on = [...new Set(tracedPhotos(r).filter(id => byPhoto.has(id)).map(id => byPhoto.get(id)))];
+    if (on.length) last = Math.max(...on); else on.push(last);
+    for (const n of on) parts[n].routes.add(r.id);
+  }
+  return parts;
+}
 // exécute fn avec la photo pid comme photo affichée (r.line désigne alors les tracés de pid), sans rien redessiner
 function withPhoto(pid, fn) {
   const old = S.photoId; S.photoId = pid;
@@ -144,7 +166,7 @@ function linkFrom() {
 
 const photoPayload = p => ({
   id: p.id,
-  caption: p.caption || '', credit: p.credit || '', no_title: !!p.no_title,
+  caption: p.caption || '', credit: p.credit || '', no_title: !!p.no_title, part: (p.part || '').trim(),
   overlay: p.overlay || 'full',
   pdf_side: p.pdf_side || '',
   text_scale: tscale(p),
@@ -317,7 +339,7 @@ function initState() {
     // références : sélection et affichage = interface seulement ; opacité, calage, ajout/retrait = données (historique, enregistrement)
     refOrig: new Map(), illOrig: new Map(), pitchOrig: new Map(), pitchSel: null, bw: new Map(), refSel: null, refVisible: true, refCompare: false, align: false, calib: null, refKey: null, refT: 0, ptr: null,
     belayDefault: data.belay_default || 'relais', pitchPieces: data.pitch_pieces !== false, pitchHalo: data.pitch_halo || null, belayTypes: data.belay_types || [], pdfPage: data.pdf_page || {}, titleFont: data.title_font || null,
-    hideLines: false, drawnNew: null, drawMark: null, local: null, dragHandle: false, filter: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, W: 1, H: 1,
+    hideLines: false, drawnNew: null, drawMark: null, local: null, dragHandle: false, filter: '', part: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, W: 1, H: 1,
   };
   // S.selPts : indices (triés) des nœuds sélectionnés de la voie sélectionnée. S.selPt (un seul nœud, ou null s'il y en a 0
   // ou plusieurs) reste l'interface historique : l'écrire remplace la sélection par ce seul nœud.

@@ -1,0 +1,104 @@
+package model
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// Sous-secteurs. Un secteur très large se découpe en zones nommées sans cesser d'être un
+// seul secteur (nom, description, approche, interdiction et liste de voies communs) : une
+// photo qui porte un nom (Photo.Part) est la vue zoomée d'un sous-secteur ; les photos sans
+// nom sont la vue d'ensemble. Les voies d'un sous-secteur sont celles tracées sur ses photos :
+// aucune plage de numéros à tenir à jour, une renumérotation ne change rien.
+
+// MaxPartLen : longueur maximale (en caractères) d'un nom de sous-secteur.
+const MaxPartLen = 60
+
+// ValidPart vérifie un nom de sous-secteur : vide (vue d'ensemble), ou une ligne d'au plus
+// MaxPartLen caractères, sans caractère de contrôle ni espace autour.
+func ValidPart(s string) error {
+	if !utf8.ValidString(s) {
+		return errors.New("texte invalide (UTF-8 attendu)")
+	}
+	if utf8.RuneCountInString(s) > MaxPartLen {
+		return fmt.Errorf("%d caractères au plus", MaxPartLen)
+	}
+	if strings.TrimSpace(s) != s {
+		return errors.New("espaces en trop au début ou à la fin")
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			return errors.New("une seule ligne, sans caractère de contrôle")
+		}
+	}
+	return nil
+}
+
+// Part est un sous-secteur : son nom, ses photos (dans l'ordre du secteur) et ses voies
+// (dans l'ordre du secteur).
+type Part struct {
+	Name   string
+	Photos []*Photo
+	Routes []*Route
+}
+
+// HasParts indique qu'au moins une photo du secteur porte un nom de sous-secteur.
+func (s *Sector) HasParts() bool {
+	for i := range s.Photos {
+		if s.Photos[i].Part != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// Parts découpe le secteur en sous-secteurs. overview : les photos sans nom (vue d'ensemble) ;
+// parts : un sous-secteur par nom, dans l'ordre de leur première photo ; nil si aucune photo
+// n'est nommée. Une voie est dans chaque sous-secteur dont une photo porte son tracé (2 points
+// au moins) : une voie tracée dans deux zones est dans les deux listes. Une voie qui n'est
+// tracée sur aucune de ces photos (sans tracé, ou tracée seulement sur la vue d'ensemble) suit
+// la voie qui la précède ; en tête de liste, elle va au premier sous-secteur.
+func (s *Sector) Parts() (overview []*Photo, parts []Part) {
+	idx := map[string]int{}   // nom -> sous-secteur
+	photo := map[string]int{} // id de photo -> sous-secteur
+	for i := range s.Photos {
+		p := &s.Photos[i]
+		if p.Part == "" {
+			overview = append(overview, p)
+			continue
+		}
+		n, ok := idx[p.Part]
+		if !ok {
+			n = len(parts)
+			idx[p.Part] = n
+			parts = append(parts, Part{Name: p.Part})
+		}
+		parts[n].Photos = append(parts[n].Photos, p)
+		photo[p.ID] = n
+	}
+	if len(parts) == 0 {
+		return overview, nil
+	}
+	last := 0
+	for _, r := range s.Routes {
+		var on []int
+		for _, l := range r.AllLines() {
+			if n, ok := photo[l.Photo]; ok && len(l.Points) >= 2 && !slices.Contains(on, n) {
+				on = append(on, n)
+			}
+		}
+		if len(on) == 0 {
+			on = []int{last}
+		} else {
+			last = slices.Max(on)
+		}
+		for _, n := range on {
+			parts[n].Routes = append(parts[n].Routes, r)
+		}
+	}
+	return overview, parts
+}

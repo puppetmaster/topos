@@ -155,7 +155,7 @@ function setPhoto(id) {
 }
 
 function renderPhotoSel() {
-  el.photoSel.replaceChildren(...S.photos.map((q, i) => h('option', { value: q.id, selected: q.id === S.photoId }, q.caption ? `${i + 1}. ${q.caption}` : `Photo ${i + 1} (${q.id})`)));
+  el.photoSel.replaceChildren(...S.photos.map((q, i) => h('option', { value: q.id, selected: q.id === S.photoId }, (q.part ? `${i + 1}. ${q.part}` : q.caption ? `${i + 1}. ${q.caption}` : `Photo ${i + 1} (${q.id})`) + (q.part && q.caption ? ' — ' + q.caption : ''))));
   el.photoBox.hidden = S.photos.length < 2;
 }
 

@@ -1178,8 +1178,12 @@
 #let sector-segment(sec) = context {
   pagebreak(weak: true)
   let cont = sec.at("cont", default: false)
-  if not cont { [#metadata(none)#label("sec-" + sec-key(sec))] }
-  let sec-name = if cont { sec.name + " " + L.at("continued", default: "(suite)") } else { sec.name }
+  // part : nom du sous-secteur (voir sector-pages) ; head : la partie qui ouvre le secteur (sans vue d'ensemble)
+  let part = sec.at("part", default: none)
+  if not cont and (part == none or sec.at("head", default: false)) { [#metadata(none)#label("sec-" + sec-key(sec))] }
+  let base-name = if part == none { sec.name } else { sec.name + " – " + part }
+  let sec-name = if cont { base-name + " " + L.at("continued", default: "(suite)") } else { base-name }
+  let cont-name = base-name + " " + L.at("continued", default: "(suite)")
   // titre : le repère est dans la cellule du texte (la grille garde sa mise en page) ; x est la marge
   let sec-title(t) = {
     let h = measure(block(width: cw, title-rule(t, size: 17pt))).height
@@ -1502,7 +1506,7 @@
     let cuts = pack-pages(hs, 1, 11, room)
     let cols = if cuts == none { (items,) } else { range(cuts.len() - 1).map(c => items.slice(cuts.at(c), cuts.at(c + 1))) }
     for pair in cols.chunks(2) {
-      pagebreak(); warn-top(wi, cw); sec-title(if cont { sec-name } else { sec.name + " " + L.at("continued", default: "(suite)") }); v(3mm)
+      pagebreak(); warn-top(wi, cw); sec-title(cont-name); v(3mm)
       tag-block(sec, "list", sec.slug, grid(columns: (colw, colw), column-gutter: gut, align: top, ..pair.map(c => stack(spacing: gap, ..c))))
     }
   }
@@ -1587,7 +1591,7 @@
     }
   } else {
     if mainp != none {
-      photo-page(mainp, title: if mainp.no_title { none } else { sec.name })
+      photo-page(mainp, title: if mainp.no_title { none } else { base-name })
       pagebreak()
     }
     let room = ch - head-h - desc-h - wb-h - 4mm
@@ -1607,7 +1611,7 @@
       if cuts == none { columns(2, gutter: gut, stack(spacing: l.gap, ..l.items)) } else {
         let cols = range(cuts.len() - 1).map(c => stack(spacing: l.gap, ..l.items.slice(cuts.at(c), cuts.at(c + 1))))
         for (p, pair) in cols.chunks(2).enumerate() {
-          if p > 0 { pagebreak(); warn-top(wi, cw); sec-title(if cont { sec-name } else { sec.name + " " + L.at("continued", default: "(suite)") }); v(3mm) }
+          if p > 0 { pagebreak(); warn-top(wi, cw); sec-title(cont-name); v(3mm) }
           tag-block(sec, "list", sec.slug, grid(columns: (colw, colw), column-gutter: gut, align: top, ..pair))
         }
       }
@@ -1652,6 +1656,65 @@
     }
   }
 }
+// Vue d'ensemble d'un secteur découpé en sous-secteurs : bandeau, titre, description, photos sans nom
+// (chacune à la plus grande largeur qui tient, la page partagée entre elles) et liste des sous-secteurs
+// avec leurs premières et dernières voies.
+#let overview-page(sec, photos) = context {
+  pagebreak(weak: true)
+  [#metadata(none)#label("sec-" + sec-key(sec))]
+  let wi = sec.at("warnings", default: ())
+  let head = {
+    warn-top(wi, cw)
+    let h = measure(block(width: cw, title-rule(sec.name, size: 17pt))).height
+    title-rule(sec.name, size: 17pt, mark: el-mark(sec, "title", sec.slug, cw, h, x: mg))
+    v(3mm)
+    if sec.description != "" { block(width: cw, text(size: 8.5pt * k, md(sec.description))) }
+    if sec.approach != "" { block(width: cw, text(size: 8pt * k, fill: c-muted)[#strong[Approche :] #md(sec.approach)]) }
+  }
+  let parts = sec.parts
+  let nums(pt) = pt.routes.map(i => sec.routes.at(i).num)
+  let table = block(width: cw, above: 3mm, align(center, text(size: 9pt * k)[
+    #strong(L.at("parts", default: "Sous-secteurs") + " :")
+    #parts.map(pt => {
+      let n = nums(pt)
+      if n.len() == 0 { pt.name } else if n.len() == 1 { [#pt.name (#n.first())] } else { [#pt.name (#n.first()–#n.last())] }
+    }).join([ · ])]))
+  let room = ch - measure(block(width: cw, head)).height - measure(table).height - 6mm
+  let each-h = room / calc.max(1, photos.len()) - 9mm
+  head
+  for p in photos {
+    let w = calc.min(cw, (each-h - legend-h(p)) * p.w / p.h)
+    align(center, { tag-box(sec, "photo", p.id, draw-photo(p, w, w * p.h / p.w, title: none)); photo-caption(p) })
+    v(2mm)
+  }
+  table
+}
+// Secteur découpé en sous-secteurs (photos nommées, voir model.Sector.Parts) : la vue d'ensemble, puis
+// une partie par sous-secteur (titre « secteur – sous-secteur », ses photos, ses voies), chacune passée par
+// break-pages. Les avertissements du site et du secteur restent sur la vue d'ensemble ; chaque partie
+// porte ceux de ses voies. Sans photo d'ensemble, la première partie ouvre le secteur (description,
+// approche, tous les avertissements). Une illustration ancrée à une voie suit la première partie qui
+// la porte, les autres restent avec la première.
+#let part-pages(sec) = {
+  let byid(id) = sec.photos.find(p => p.id == id)
+  let ov = sec.at("overview", default: ()).map(byid).filter(p => p != none)
+  let parts = sec.parts
+  if ov.len() > 0 { overview-page(sec, ov) }
+  let owner(il) = {
+    let r = il.at("route", default: "")
+    let i = if r == "" { none } else { sec.routes.position(x => x.num == r) }
+    if i == none { 0 } else { let n = parts.position(pt => i in pt.routes); if n == none { 0 } else { n } }
+  }
+  for (n, pt) in parts.enumerate() {
+    let head = n == 0 and ov.len() == 0
+    let part = (part: pt.name, head: head,
+      routes: pt.routes.map(i => sec.routes.at(i)),
+      photos: pt.photos.map(byid).filter(p => p != none),
+      illustrations: sec.illustrations.map(il => if owner(il) == n { il } else { il + (place: "none") }))
+    let extra = if head { (:) } else { (description: "", approach: "", warnings: pt.warnings) }
+    break-pages(sec + part + extra)
+  }
+}
 // Pages d'un secteur selon la mise en page de ses photos (photo_layout, si elles sont plusieurs) :
 //   - together : toutes les photos en une rangée au-dessus de toute la liste (voir sector-segment) ;
 //   - each : une partie par photo, avec les voies tracées sur elle (une voie tracée sur deux photos est dans les deux
@@ -1663,6 +1726,8 @@
 #let sector-pages(sec) = {
   let pl = sec.at("photo_layout", default: "auto")
   let ps = sec.photos
+  let parts = sec.at("parts", default: ())
+  if parts.len() > 0 { return part-pages(sec) }
   if pl == "together" and ps.len() >= 2 { break-pages(sec + (together: true)) } else if pl != "each" or ps.len() < 2 { break-pages(sec) } else {
     let parts = ps.map(p => ())
     let last = 0

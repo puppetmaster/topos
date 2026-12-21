@@ -159,6 +159,8 @@ type PhotoEdit struct {
 	Caption *string `json:"caption,omitempty"`
 	Credit  *string `json:"credit,omitempty"`
 	NoTitle *bool   `json:"no_title,omitempty"`
+	// Part : nom du sous-secteur ; "" = clé retirée (vue d'ensemble). Nil = ne pas toucher.
+	Part *string `json:"part,omitempty"`
 	// Overlay : full | badges | none (vide = full, clé retirée du YAML).
 	// Nil = ne pas toucher.
 	Overlay *string `json:"overlay,omitempty"`
@@ -185,7 +187,7 @@ var (
 	borderKeyOrder = []string{"sector", "route", "line"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line", "lines"}
 	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "labels", "grade_pos", "pitch_pos", "name", "name_at", "name_side", "name_size"}
-	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "overlay", "pdf_side", "text_scale", "references", "annotations"}
+	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "part", "overlay", "pdf_side", "text_scale", "references", "annotations"}
 	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width", "side"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
 	refKeyOrder    = []string{"file", "label", "opacity", "transform"}

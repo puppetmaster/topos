@@ -288,6 +288,20 @@ type Sector struct {
 	// avertissement touche le secteur. Absents sans avertissement.
 	Warnings []WarnItem `json:"warnings,omitempty"`
 	Warn     bool       `json:"warn,omitempty"`
+	// Overview, Parts : sous-secteurs (model.Sector.Parts) ; Parts vide = secteur d'un seul tenant.
+	// Overview : identifiants des photos de la vue d'ensemble.
+	Overview []string     `json:"overview,omitempty"`
+	Parts    []SectorPart `json:"parts,omitempty"`
+}
+
+// SectorPart : un sous-secteur, sa vue (ses photos) et ses voies (indices dans Sector.Routes).
+// Warnings : avertissements de ses voies seulement (ceux du site et du secteur sont sur la vue
+// d'ensemble, une fois).
+type SectorPart struct {
+	Name     string     `json:"name"`
+	Photos   []string   `json:"photos"`
+	Routes   []int      `json:"routes"`
+	Warnings []WarnItem `json:"warnings"`
 }
 
 // HistBar : voies d'une bande.

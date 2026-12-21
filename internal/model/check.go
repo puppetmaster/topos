@@ -198,7 +198,7 @@ func (t *Topo) checkTopoMeta(c *checker) {
 	if !t.InLibrary() && max(t.Format, 1) < FormatBorders {
 		for _, st := range t.Sites {
 			if slices.ContainsFunc(st.Sectors, func(s *Sector) bool { return s.FormatNeeded() >= FormatBorders }) {
-				warnf("topo.yaml", "labels, borders et abbr demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatBorders)
+				warnf("topo.yaml", "labels, borders, abbr et part demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatBorders)
 				break
 			}
 		}
@@ -506,6 +506,9 @@ func checkPhoto(c *checker, where string, p *Photo, ids map[string]bool, aspects
 	checkImage(where, p.Abs)
 	if p.PDFSide != "" && !slices.Contains(PhotoSides, p.PDFSide) {
 		errf(where, "photo %q : pdf_side %q inconnu (left|right)", p.ID, p.PDFSide)
+	}
+	if err := ValidPart(p.Part); err != nil {
+		errf(where, "photo %q : part : %v", p.ID, err)
 	}
 	if !ValidOverlay(p.Overlay) {
 		errf(where, "photo %q : overlay %q inconnu (full|badges|none)", p.ID, p.Overlay)

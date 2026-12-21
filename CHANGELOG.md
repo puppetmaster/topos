@@ -19,7 +19,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   secteur (« M4 » ; `abbr`, sinon l'initiale du nom). La légende de la photo (PDF) et la page web la nomment, avec un
   lien vers sa fiche. Dans l'éditeur : « + Voie d'un secteur voisin… » sous la liste des voies ; abréviation dans
   l'onglet Infos.
-- Format 3 : `labels`, `borders` et `abbr` ; l'éditeur l'écrit dans le fichier racine dès qu'un secteur en utilise
+- Sous-secteurs : un secteur très large se découpe en zones nommées (`part` d'une photo, la vue zoomée de la zone) sans
+  devenir plusieurs secteurs. Le PDF montre la vue d'ensemble, l'interdiction et la liste des zones, puis une partie par
+  zone (« Secteur – Zone », sa photo, ses voies) ; la page web suit le même plan, une ancre par zone. Les voies d'une zone
+  sont celles tracées sur sa photo : une renumérotation ne change rien. Dans l'éditeur : champ « Sous-secteur » dans les
+  réglages de la photo, et menu des zones au-dessus de la liste des voies.
+- Format 3 : `labels`, `borders`, `abbr` et `part` ; l'éditeur l'écrit dans le fichier racine dès qu'un secteur en utilise
   un. Les versions précédentes de croquis refusent alors le topo avec un message clair.
 
 ### Modifié

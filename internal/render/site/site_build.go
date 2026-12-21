@@ -3,6 +3,7 @@
 package site
 
 import (
+	"cmp"
 	"fmt"
 	"html/template"
 	"slices"
@@ -218,11 +219,18 @@ func (b *builder) sectorView(p *Page, st *model.Site, stv *SiteView, s *model.Se
 		}
 		sv.Illustrations = append(sv.Illustrations, &IllustrationView{Image: *img, Dark: dark, Caption: mdInline(il.Caption), Credit: il.Credit})
 	}
-	placeIllustrations(sv.Illustrations, len(s.Routes))
+	byRoute := map[*model.Route]*RouteView{}
 	for _, r := range s.Routes {
 		rv := b.routeView(st, s, sv, r, photoByID, unknown, p.Multi)
 		sv.Routes = append(sv.Routes, rv)
 		p.Routes = append(p.Routes, rv)
+		byRoute[r] = rv
+	}
+	sv.Overview, sv.Parts = partViews(s, photoByID, byRoute)
+	if len(sv.Parts) > 0 {
+		placeIllustrations(sv.Illustrations, len(sv.Parts[0].Routes)) // avec le premier sous-secteur
+	} else {
+		placeIllustrations(sv.Illustrations, len(s.Routes))
 	}
 	for _, h := range t.Histogram(s) {
 		siteCounts[h.Band] += h.Count
@@ -547,6 +555,7 @@ var siteLabels = map[string]render.Label{
 	"skip":              {"Aller au contenu", "Skip to content"},
 	"sort":              {"Trier", "Sort"},
 	"tap_hint":          {"Touchez une voie pour voir ses infos, appui long pour la retrouver dans la liste.", "Tap a route to see its info, long-press to find it in the list."},
+	"parts":             {"Sous-secteurs", "Sub-sectors"},
 	"unknown":           {"Inconnu", "Unknown"},
 	"view_routes":       {"Toutes les voies", "All routes"},
 	"warning":           {"Attention", "Warning"},
@@ -556,3 +565,41 @@ var siteLabels = map[string]render.Label{
 }
 
 func labels(lang string) map[string]string { return render.Labels(siteLabels, lang) }
+
+// partViews : vue d'ensemble et sous-secteurs du secteur (nil, nil sans sous-secteur). Ancres
+// « sous-secteur-<nom> », uniques dans la page ; une voie déjà listée plus haut y est marquée Dup.
+func partViews(s *model.Sector, photoByID map[string]*PhotoView, byRoute map[*model.Route]*RouteView) ([]*PhotoView, []*PartView) {
+	overview, parts := s.Parts()
+	if parts == nil {
+		return nil, nil
+	}
+	var ov []*PhotoView
+	for _, p := range overview {
+		ov = append(ov, photoByID[p.ID])
+	}
+	seen := map[*model.Route]bool{}
+	anchors := map[string]bool{}
+	var out []*PartView
+	for i, pt := range parts {
+		a := "sous-secteur-" + cmp.Or(model.Slugify(pt.Name), strconv.Itoa(i+1))
+		for k := 2; anchors[a]; k++ {
+			a = fmt.Sprintf("sous-secteur-%s-%d", model.Slugify(pt.Name), k)
+		}
+		anchors[a] = true
+		pv := &PartView{Name: pt.Name, Anchor: a}
+		for _, p := range pt.Photos {
+			pv.Photos = append(pv.Photos, photoByID[p.ID])
+		}
+		for _, r := range pt.Routes {
+			pv.Routes = append(pv.Routes, PartRoute{byRoute[r], seen[r]})
+			seen[r] = true
+		}
+		if n := len(pt.Routes); n == 1 {
+			pv.Range = pt.Routes[0].Num
+		} else if n > 1 {
+			pv.Range = pt.Routes[0].Num + "–" + pt.Routes[n-1].Num
+		}
+		out = append(out, pv)
+	}
+	return ov, out
+}

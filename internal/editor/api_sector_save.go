@@ -45,6 +45,8 @@ type photoSaveJSON struct {
 	Caption *string `json:"caption"`
 	Credit  *string `json:"credit"`
 	NoTitle *bool   `json:"no_title"`
+	// Part : nom du sous-secteur ("" : vue d'ensemble) ; absent = inchangé.
+	Part *string `json:"part"`
 	// Overlay : full | badges | none ; absent = inchangé.
 	Overlay *string `json:"overlay"`
 	// PDFSide : left | right | "" (au choix) ; absent = inchangé.
@@ -135,6 +137,13 @@ func (s *scope) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mod
 			}
 			c := strings.TrimSpace(*pj.Credit)
 			pe.Credit = &c
+		}
+		if pj.Part != nil {
+			v := strings.TrimSpace(*pj.Part)
+			if err := model.ValidPart(v); err != nil {
+				return nil, fmt.Errorf("sous-secteur de la photo %s : %w", pj.ID, err)
+			}
+			pe.Part = &v
 		}
 		if pj.Overlay != nil {
 			if !model.ValidOverlay(*pj.Overlay) {
