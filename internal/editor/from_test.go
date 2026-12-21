@@ -45,10 +45,23 @@ func TestFromSectorAPI(t *testing.T) {
 		"soi-même":   `"from":{"route":"2","belay":1},`,
 		"relais <0":  `"from":{"route":"1","belay":-2},`,
 		"relais mur": `"from":{"route":"1","belay":9999},`,
+		"les deux":   `"from":{"route":"1","belay":1,"point":1},`,
+		"point <0":   `"from":{"route":"1","point":-1},`,
 	} {
 		if w := do(s, "POST", "/api/sector/a", nil, saveBody(v, body(bad))); w.Code != 400 {
 			t.Errorf("%s : %d", name, w.Code)
 		}
+	}
+	// départ d'un point (variante) : point 1 de la voie 1, écrit et recollé
+	if w := do(s, "POST", "/api/sector/a", nil, saveBody(v, body(`"from":{"route":"1","point":1,"rid":7},`))); w.Code != 200 {
+		t.Fatalf("POST point : %d %s", w.Code, w.Body)
+	}
+	if b, _ = os.ReadFile(sector); !strings.Contains(string(b), `from: {route: "1", point: 1}`) {
+		t.Errorf("YAML sans from point :\n%s", b)
+	}
+	v = getSector(t, s, "a")
+	if f := v.Routes[1].Line.From; f == nil || f.Point != 1 || f.Belay != 0 {
+		t.Errorf("relecture point : %+v", f)
 	}
 	// détacher : la clé disparaît, le tracé propre reste
 	if w := do(s, "POST", "/api/sector/a", nil, saveBody(v, body(""))); w.Code != 200 {

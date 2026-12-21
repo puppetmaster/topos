@@ -655,6 +655,19 @@ try {
   await P.ev(`__topoEditor.flush()`); await P.settle();
   const vnums = await P.ev(`__topoEditor.S.routes.map(r => r.num).join(',')`);
   ok('variante : 2b après la 2, numéros inchangés', vnums === '1,2,2b,3,4' && /num: "?2b"?$/m.test(fs.readFileSync(pilier, 'utf8')), vnums);
+  // Variante tracée depuis un point de la voie d'origine : premier clic sur le point 1 de la voie 2 (aimant) → départ
+  // commun from: {route: "2", point: 1} ; un point ajouté avant lui sur la voie 2 : l'indice suit (point 2)
+  const scr2 = (x, y) => P.ev(`(()=>{const S=__topoEditor.S, st=document.querySelector('#stage').getBoundingClientRect(); return [st.x+S.view.tx+${x}*S.W*S.view.s, st.y+S.view.ty+${y}*S.H*S.view.s];})()`);
+  await P.ev(`__topoEditor.setMode('draw')`); await sleep(100);
+  for (const [x, y] of [[0.462, 0.702], [0.55, 0.40]]) { const [sx, sy] = await scr2(x, y); await P.clickAt(sx, sy); await sleep(250); }
+  await P.ev(`__topoEditor.setMode('select')`);
+  await P.ev(`__topoEditor.flush()`); await P.settle();
+  const vfrom = await P.ev(`JSON.stringify(__topoEditor.S.routes.find(r => r.num === '2b').line.from)`);
+  ok('variante : tracée depuis le point 1 de la voie 2 (départ commun)', /"route":"2","point":1/.test(vfrom) && /from: \{route: "2", point: 1\}/.test(fs.readFileSync(pilier, 'utf8')), vfrom);
+  await P.ev(`(()=>{const r=__topoEditor.S.routes.find(r => r.num === '2'); r.line.points.splice(1, 0, [0.455, 0.80]); r.line.belays = []; })()`);
+  await P.ev(`__topoEditor.flush()`); await P.settle();
+  ok('variante : l\'indice du point de départ suit un point ajouté avant lui', /from: \{route: "2", point: 2\}/.test(fs.readFileSync(pilier, 'utf8')),
+    (fs.readFileSync(pilier, 'utf8').match(/from:.*/) || [''])[0]);
   // Annuler / rétablir (Autosave.history) sur les trois pages de formulaire : modifier, Annuler, Rétablir, Annuler
   const undoRedo = async (name, url, ready, edit, value) => {
     await P.goto(BASE + url);

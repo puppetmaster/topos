@@ -235,13 +235,15 @@ func lineFromJSON(num string, lj *lineJSON, photoIDs map[string]bool) (*model.Li
 	}
 	l := &model.Line{Photo: lj.Photo}
 	if f := lj.From; f != nil {
-		if f.Route == "" || len(f.Route) > 64 || f.Belay < 1 || f.Belay > model.MaxPitches {
-			return nil, badReqf("voie %q : départ commun invalide (voie de référence et relais ≥ 1 attendus)", num)
+		belayOK := f.Belay >= 1 && f.Belay <= model.MaxPitches && f.Point == 0
+		pointOK := f.Point >= 1 && f.Point <= 100000 && f.Belay == 0
+		if f.Route == "" || len(f.Route) > 64 || (!belayOK && !pointOK) {
+			return nil, badReqf("voie %q : départ commun invalide (voie de référence, et relais ou point ≥ 1 attendus)", num)
 		}
 		if f.Route == num {
-			return nil, badReqf("voie %q : une voie ne peut pas partir de son propre relais", num)
+			return nil, badReqf("voie %q : une voie ne peut pas partir de son propre tracé", num)
 		}
-		l.From = &model.From{Route: f.Route, Belay: f.Belay}
+		l.From = &model.From{Route: f.Route, Belay: f.Belay, Point: f.Point}
 	}
 	for _, p := range lj.Points {
 		l.Points = append(l.Points, [2]float64{clamp(p[0]), clamp(p[1])})

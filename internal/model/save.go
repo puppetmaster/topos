@@ -373,9 +373,13 @@ func setFrom(ln *yaml.Node, f *From) {
 	}
 	route := scalarNode(f.Route, "!!str")
 	route.Style = yaml.DoubleQuotedStyle
+	at, n := "belay", f.Belay
+	if f.Point != 0 {
+		at, n = "point", f.Point
+	}
 	m := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle, Content: []*yaml.Node{
 		scalarNode("route", "!!str"), route,
-		scalarNode("belay", "!!str"), scalarNode(strconv.Itoa(f.Belay), "!!int"),
+		scalarNode(at, "!!str"), scalarNode(strconv.Itoa(n), "!!int"),
 	}}
 	mapSet(ln, "from", m, lineKeyOrder)
 }

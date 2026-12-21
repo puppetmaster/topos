@@ -304,12 +304,12 @@ function titleMetrics(text, size) {
 // pastille d'un départ commun : au pied de la voie commune (celui de la racine, ou sa pastille imposée), à droite
 // de celle de la référence ; null pour une autre voie (même règle que render.Lines)
 function badgeHint(r) {
-  if (r.line.label || !fromOff(r)) return null;
+  if (r.line.label || !fromAt(r)) return null;
   let root = r;
   for (let i = 0; i < 9 && fromRef(root); i++) root = fromRef(root).ref;
   const f0 = effLine(r).points[0];
   const foot = (root !== r && root.line.label) || f0;
-  const same = o => o.line && !o.line.label && fromOff(o) && effLine(o).points[0][0] === f0[0] && effLine(o).points[0][1] === f0[1];
+  const same = o => o.line && !o.line.label && fromAt(o) && effLine(o).points[0][0] === f0[0] && effLine(o).points[0][1] === f0[1];
   const n = S.routes.slice(0, S.routes.indexOf(r)).filter(same).length + 1;
   return [foot[0] + n * BADGE_NOMINAL * badgeScale() * 1.08, foot[1]];
 }

@@ -301,7 +301,7 @@ line:
 |---|---|---|---|
 | `photo` | identifiant de photo | la photo du secteur s'il n'en a qu'une | Photo du tracé. |
 | `points` | liste de `[x, y]` | **obligatoire** | Points normalisés, du pied au sommet. Le tracé est lissé (Catmull-Rom centripète). |
-| `from` | `{ route, belay }` | | Départ commun : le tracé propre part du `belay`-ième relais intermédiaire (1 = le premier) de la voie `route` du même secteur. |
+| `from` | `{ route, belay }` ou `{ route, point }` | | Départ commun (une variante, par exemple) : le tracé propre part du `belay`-ième relais intermédiaire (1 = le premier) de la voie `route` du même secteur, ou de son point `point` (indice dans son tracé propre, 0 = son premier point : `point` ≥ 1), relais ou non. |
 | `belays` | liste d'entiers ou de `{ at, type }` | | Relais intermédiaires : indices de points. Un entier prend le type par défaut du thème. |
 | `top` | [type de relais](#types-de-relais) | défaut du thème | Type du relais final (le dernier point est toujours un relais). |
 | `nodes` | liste de [Nœud](#nœud) | | Poignées imposées de certains points ; les autres sont lissés automatiquement. |

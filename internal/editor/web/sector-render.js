@@ -114,8 +114,9 @@ function renderSvg() {
       g.append(sv('path', { class: 'grandhalo', d: pathOf(r), fill: 'none', stroke: hh.color, 'stroke-opacity': hh.opacity, 'stroke-width': w * hh.width * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
     }
     // départ commun : la partie commune (dessinée par la référence) en pointillé discret sur la voie choisie
-    if (isSel && l.from && fromOff(r)) {
-      const cs = commonSegs(r, l.from.belay);
+    const fj = isSel && l.from && fromAt(r);
+    if (fj) {
+      const cs = commonSegs(r, fj.idx);
       if (cs && cs.length) {
         const cd = segsD(cs);
         g.append(sv('path', { class: 'commonpath', d: cd, fill: 'none', stroke: '#111', 'stroke-opacity': 0.45, 'stroke-width': 4.2 * k, 'stroke-linecap': 'round', 'stroke-dasharray': `0.1 ${7 * k}`, 'pointer-events': 'none' }),

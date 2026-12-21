@@ -15,6 +15,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   automatique » (touche G) remet aussi les étiquettes des longueurs en place (#79).
 - Éditeur : « + Variante de cette voie » (menu ⋯ de la voie) ajoute une variante de la voie choisie (23 → 23b, puis
   23c…), placée après elle ; aucun autre numéro ne bouge. Le suffixe se renomme librement (« 23bis », « 23' »).
+- Départ commun depuis n'importe quel point d'une voie (`from: {route: "23", point: 4}`), plus seulement depuis un
+  relais : dans l'éditeur, commencer le tracé d'une variante sur un point de la voie d'origine (aimant) la fait partir
+  de là ; la partie commune n'est dessinée qu'une fois (PDF, site) et suit les points ajoutés ou retirés avant elle.
 
 ### Corrigé
 - Éditeur : masquer les voies (H, ou depuis le panneau Annotations) ne masque plus les annotations de la photo (#80).

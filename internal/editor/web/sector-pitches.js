@@ -5,8 +5,10 @@
    dans l'ordre des fichiers. */
 
 // ----- départ commun (line.from) -----
-// Le tracé propre d'une voie commence au relais k d'une autre voie (line.from = { route, belay, rid }) : son premier
-// point coïncide avec ce relais ; son chemin effectif est celui de la référence jusqu'au relais, puis le tracé propre.
+// Le tracé propre d'une voie (une variante, par exemple) commence sur une autre voie (line.from = { route, belay|point,
+// rid }) : à son relais k (belay, dans l'ordre de son tracé effectif) ou à son point j (point, indice dans son tracé
+// propre, relais ou non) ; son premier point coïncide avec cet endroit ; son chemin effectif est celui de la
+// référence jusque-là, puis le tracé propre (même règle que model.EffectiveLine).
 // `rid` (identifiant interne de la référence, jamais écrit) fait suivre un changement de numéro ; le serveur l'ignore.
 const routeByNum = n => S.routes.find(r => String(r.num) === String(n)) || null;
 
@@ -14,7 +16,7 @@ function fromRef(r) {
   const f = r.line && r.line.from;
   if (!f) return null;
   const ref = f.rid != null ? route(f.rid) : routeByNum(f.route);
-  return ref && ref !== r && ref.line && ref.line.photo === r.line.photo ? { ref, k: f.belay } : null;
+  return ref && ref !== r && ref.line && ref.line.photo === r.line.photo ? { ref } : null;
 }
 
 // tracé effectif { points, ends } (ends : relais triés, sommet en dernier) ; null si le départ commun est inutilisable
@@ -22,21 +24,54 @@ function effLine(r, depth = 0) {
   const l = r.line;
   if (!l || l.points.length < 2 || depth > 8) return null;
   if (!l.from) return { points: l.points, ends: belayEnds(l) };
-  const fr = fromRef(r), re = fr && effLine(fr.ref, depth + 1);
-  if (!re || !(fr.k >= 1 && fr.k <= re.ends.length - 1)) return null;
-  const idx = re.ends[fr.k - 1];
-  return { points: re.points.slice(0, idx).concat(l.points), ends: re.ends.slice(0, fr.k).concat(belayEnds(l).map(e => e + idx)) };
+  const fr = fromRef(r), re = fr && effLine(fr.ref, depth + 1), j = re && junctionIn(re, fr.ref, l.from);
+  if (!j) return null;
+  return { points: re.points.slice(0, j.idx).concat(l.points), ends: re.ends.slice(0, j.k).concat(belayEnds(l).map(e => e + j.idx)) };
 }
 
-// rang (k) du relais de départ commun si utilisable, sinon 0 : nombre de longueurs que la voie partage avec sa référence
-const fromOff = r => (r.line && r.line.from && fromRef(r) && effLine(r) ? r.line.from.belay : 0);
+// endroit de départ f (relais ou point) sur la référence ref de tracé effectif re : { idx (indice dans re), k (relais
+// intermédiaires de re jusque-là inclus : longueurs communes) }, null s'il n'existe pas (model.junction)
+function junctionIn(re, ref, f) {
+  const inner = re.ends.slice(0, -1);
+  if (f.point) {
+    const own = ref.line.points.length;
+    if (f.belay || !(f.point >= 1 && f.point <= own - 1)) return null;
+    const idx = re.points.length - own + f.point;
+    return { idx, k: inner.filter(e => e <= idx).length };
+  }
+  return f.belay >= 1 && f.belay <= inner.length ? { idx: inner[f.belay - 1], k: f.belay } : null;
+}
+
+// départ commun utilisable de r : { ref, idx, k } (voir junctionIn), sinon null
+function fromAt(r) {
+  const fr = r.line && r.line.from && fromRef(r), re = fr && effLine(r) && effLine(fr.ref);
+  const j = re && junctionIn(re, fr.ref, r.line.from);
+  return j ? { ref: fr.ref, idx: j.idx, k: j.k } : null;
+}
+
+// nombre de longueurs que la voie partage avec sa référence (0 sans départ commun utilisable)
+const fromOff = r => { const j = fromAt(r); return j ? j.k : 0; };
+
+// endroit de départ, en mots : « relais 2 » ou « point 4 »
+const fromWhere = f => (f.point ? 'point ' + f.point : 'relais ' + f.belay);
 
 // longueurs attendues : celles du tracé effectif (une par relais, sommet compris)
 const nPitches = r => (r.line ? fromOff(r) + belayEnds(r.line).length : 0);
 
 function fromPoint(r) {
-  const fr = fromRef(r), re = fr && effLine(fr.ref);
-  return re && fr.k >= 1 && fr.k <= re.ends.length - 1 ? re.points[re.ends[fr.k - 1]] : null;
+  const fr = fromRef(r), re = fr && effLine(fr.ref), j = re && junctionIn(re, fr.ref, r.line.from);
+  return j ? re.points[j.idx] : null;
+}
+
+// départ d'un point (from.point) : l'indice suit le point de la référence sur lequel est posé le premier point propre
+// (points ajoutés ou retirés avant lui sur la référence) ; point retiré : ramené dans le tracé
+function followFromPoint(r) {
+  const f = r.line.from, fr = f && f.point && fromRef(r);
+  if (!fr || !fr.ref.line) return;
+  const pts = fr.ref.line.points, q = r.line.points[0];
+  const j = pts.findIndex((p, i) => i >= 1 && p[0] === q[0] && p[1] === q[1]);
+  if (j >= 1) f.point = j;
+  else if (pts.length >= 2 && f.point > pts.length - 1) f.point = pts.length - 1;
 }
 
 // suit les numéros et colle le premier point propre sur le relais de la référence (le serveur fait de même à l'enregistrement)
@@ -47,6 +82,7 @@ function syncFrom() {
     for (let pass = 0; pass < 3; pass++) {
       for (const r of S.routes) {
         if (!r.line || !r.line.from || !r.line.points.length) continue;
+        followFromPoint(r);
         const pt = fromPoint(r), q = r.line.points[0];
         if (pt && (q[0] !== pt[0] || q[1] !== pt[1])) r.line.points[0] = [pt[0], pt[1]];
       }
@@ -84,9 +120,9 @@ function chooseFrom(r, val) {
   if (!ref) return;
   if (!r.line) r.line = { photo: S.photoId, points: [], belays: [], nodes: [], top: '', label: null, grade_pos: null };
   const l = r.line;
-  l.from = { route: ref.num, belay: +k, rid: ref.id };
+  l.from = k[0] === 'p' ? { route: ref.num, point: +k.slice(1), rid: ref.id } : { route: ref.num, belay: +k, rid: ref.id };
   const p = fromPoint(r);
-  if (!p) { l.from = null; return toast('Ce relais n\'existe pas', 'warn'); }
+  if (!p) { l.from = null; return toast('Cet endroit n\'existe pas sur la voie ' + ref.num, 'warn'); }
   let dropped = 0;
   if (!l.points.length) l.points.push([p[0], p[1]]);
   else {
@@ -103,19 +139,39 @@ function chooseFrom(r, val) {
     l.points[0] = [p[0], p[1]];
   }
   renderForm(); renderSvg(); renderList(); updateStatus();
-  toast(`Départ commun : relais ${k} de la voie ${ref.num}` + (dropped ? ` (${dropped} point${dropped > 1 ? 's' : ''} de la partie commune retiré${dropped > 1 ? 's' : ''})` : ''));
+  toast(`Départ commun : ${fromWhere(l.from)} de la voie ${ref.num}` + (dropped ? ` (${dropped} point${dropped > 1 ? 's' : ''} de la partie commune retiré${dropped > 1 ? 's' : ''})` : ''));
 }
 
-// chemin dessiné de la voie `r` du pied jusqu'à son relais effectif k : segments de la référence (récursif), null si inconnu
-function commonSegs(r, k, depth = 0) {
+// chemin dessiné de la voie `r` du pied jusqu'au point e de son tracé effectif : segments des références (récursif),
+// null si inconnu
+function commonSegs(r, e, depth = 0) {
   if (depth > 8 || !r.line) return null;
-  const f = r.line.from, off = f ? fromOff(r) : 0;
-  if (f && !off) return null;
-  if (f && k <= off) return commonSegs(fromRef(r).ref, k, depth + 1);
-  const own = freshSegs(r), at = belayEnds(r.line)[k - off - 1];
-  if (!own || at == null || !own.every(q => q.to !== undefined)) return null;
-  const pre = off ? commonSegs(fromRef(r).ref, off, depth + 1) : [];
-  return pre ? pre.concat(own.filter(q => q.to <= at)) : null;
+  let pre = [];
+  if (r.line.from) {
+    const j = fromAt(r);
+    if (!j) return null;
+    if (e <= j.idx) return commonSegs(j.ref, e, depth + 1);
+    pre = commonSegs(j.ref, j.idx, depth + 1);
+    if (!pre) return null;
+    e -= j.idx;
+  }
+  const own = freshSegs(r);
+  if (!own || !own.every(q => q.to !== undefined)) return null;
+  return pre.concat(own.filter(q => q.to <= e));
+}
+
+// premier point d'un tracé neuf posé (aimant) sur un point d'une autre voie, hors de son pied : la voie en part
+// (départ commun depuis ce point, une variante le plus souvent). Une voie de même base (23 → 23b) est préférée.
+function autoFrom(r, key) {
+  const l = r.line;
+  if (!l || l.from || !l.points.length) return;
+  const base = (Renum.parse(r.num) || {}).base;
+  const cands = (otherPoints(r.id).get(key) || []).filter(o => o.j >= 1 && o.r.line.points.length >= 2 && !dependsOn(o.r, r));
+  if (!cands.length) return;
+  const o = cands.find(c => (Renum.parse(c.r.num) || {}).base === base) || cands[0];
+  l.from = { route: o.r.num, point: o.j, rid: o.r.id };
+  if (!fromPoint(r)) { l.from = null; return; }
+  toast(`Départ commun : la voie ${r.num} part du point ${o.j} de la voie ${o.r.num} (Tracé › Départ commun pour le changer).`);
 }
 
 
@@ -210,20 +266,20 @@ function pitchBanner(r) {
     h('span', { class: 'note' }, few ? `Ajoute ${d} longueur${d > 1 ? 's' : ''} en haut, ou placez les relais avec l'outil Relais.` : `Retire ${d} longueur${d > 1 ? 's' : ''} en haut, ou ajoutez des relais au tracé.`));
 }
 
-// « Départ commun » : la voie part du relais k d'une autre voie tracée sur la même photo
+// « Départ commun » : la voie part du relais k (ou d'un point) d'une autre voie tracée sur la même photo
 function fromBox(r) {
   const opts = fromOptions(r), f = r.line && r.line.from, fr = f && fromRef(r), ok = !!(fr && effLine(r));
-  const cur = f ? (fr ? fr.ref.id : (f.rid != null ? f.rid : '?')) + '|' + f.belay : '';
-  if (f && !opts.some(o => o.value === cur)) opts.unshift({ value: cur, label: `relais ${f.belay} de la voie ${f.route}` });
+  const cur = f ? (fr ? fr.ref.id : (f.rid != null ? f.rid : '?')) + '|' + (f.point ? 'p' + f.point : f.belay) : '';
+  if (f && !opts.some(o => o.value === cur)) opts.unshift({ value: cur, label: `${fromWhere(f)} de la voie ${f.route}` });
   if (!f && !opts.length) return null; // rien à proposer sur cette photo
   const sel = h('select', { id: 'f-from', 'aria-label': 'Départ commun', onchange: ev => chooseFrom(r, ev.target.value) },
     h('option', { value: '' }, 'Aucun'), opts.map(o => h('option', { value: o.value }, o.label)));
   sel.value = cur;
   return h('div', { class: 'frombox' + (f && !ok ? ' bad' : '') },
     h('label', null, 'Départ commun', sel),
-    f && !ok ? h('p', { class: 'note warn', id: 'f-from-bad' }, 'La voie de référence ou son relais n\'existe plus : le tracé n\'est pas raccordé.')
-      : f ? h('p', { class: 'note', id: 'f-from-note' }, `Le tracé propre part du relais ${f.belay} de la voie ${fr.ref.num} ; la partie commune est dessinée par cette voie (pointillé sur la photo). Décrivez toutes les longueurs, la commune comprise.`)
-        : h('p', { class: 'note' }, 'Plusieurs voies qui partent du même relais : choisissez-le ici plutôt que de retracer la longueur commune.'));
+    f && !ok ? h('p', { class: 'note warn', id: 'f-from-bad' }, 'La voie de référence ou son point de départ n\'existe plus : le tracé n\'est pas raccordé.')
+      : f ? h('p', { class: 'note', id: 'f-from-note' }, `Le tracé propre part du ${fromWhere(f)} de la voie ${fr.ref.num} ; la partie commune est dessinée par cette voie (pointillé sur la photo). Décrivez toutes les longueurs, la commune comprise.`)
+        : h('p', { class: 'note' }, 'Plusieurs voies qui partent du même relais : choisissez-le ici plutôt que de retracer la longueur commune. Une variante qui part d\'ailleurs : commencez son tracé sur un point de la voie d\'origine (aimant).'));
 }
 
 function bigwall(r) {

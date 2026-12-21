@@ -105,19 +105,19 @@ type LineView struct {
 	// à la couleur de sa cotation ; ils recouvrent tous les segments (vide : voie
 	// simple, tracée d'une seule couleur, sans halo).
 	PitchPieces []PitchPiece
-	// BelaySegs : voir LineGeom.
-	BelaySegs []int
-	// Common : la partie commune d'une voie qui part du relais d'une autre (nil
+	// PointSegs : voir LineGeom.
+	PointSegs []int
+	// Common : la partie commune d'une voie qui part d'une autre (relais ou point ; nil
 	// sinon) ; la voie ne la dessine pas elle-même (c'est la référence qui le
 	// fait), elle ne sert qu'à la mettre en évidence.
 	Common *CommonPart
-	// Ref : voie de référence d'un départ commun (nil sinon) et FromBelay : rang
-	// k de son relais de départ.
-	Ref       *model.Route
-	FromBelay int
+	// Ref : voie de référence d'un départ commun (nil sinon) et FromIdx : indice
+	// de l'endroit de départ dans le tracé effectif de la référence.
+	Ref     *model.Route
+	FromIdx int
 }
 
-// CommonPart : le chemin de la référence du pied au relais de départ d'une voie
+// CommonPart : le chemin de la référence du pied au point de départ d'une voie
 // à départ commun. Pieces : ses morceaux colorés (Index = rang de la longueur ;
 // vide si la référence n'est pas étiquetée), Seg0/Seg1 indexant Segs.
 type CommonPart struct {
@@ -287,10 +287,9 @@ type LineGeom struct {
 	PitchLabels []PitchLabel
 	// PitchPieces : morceaux colorés de la grande voie (voir LineView).
 	PitchPieces []PitchPiece
-	// BelaySegs : pour chaque relais intermédiaire du tracé (dans l'ordre), l'indice
-	// de segment où se termine le morceau qui y arrive (Segs[:BelaySegs[i]] va du
-	// départ au relais i+1). Vide sans relais intermédiaire.
-	BelaySegs []int
+	// PointSegs : pour chaque point j du tracé, le nombre de segments du départ
+	// jusqu'à lui (Segs[:PointSegs[j]] va du premier point au point j).
+	PointSegs []int
 }
 
 // GeomNodes convertit les nœuds du modèle en nœuds de géométrie. Un type
@@ -339,7 +338,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	var pranges [][][2]int
 	var ppieces [][]PitchPiece
 	var pfirst []int
-	var bsegs [][]int
+	var psegs [][]int
 	var obs []box // encombrement des relais, puis des noms écrits le long des tracés
 	var ins []LineInput
 	for i, l := range in {
@@ -373,11 +372,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		// reste) ; ses étiquettes remplacent alors la cotation de la voie
 		var rg [][2]int
 		allRg := pitchSegRanges(l.Points, l.Belays, lv.Segs, aspect)
-		var bs []int
-		for j := 0; j+1 < len(allRg); j++ {
-			bs = append(bs, allRg[j][1])
-		}
-		bsegs = append(bsegs, bs)
+		psegs = append(psegs, pointSegs(pts, len(lv.Segs), aspect))
 		if len(l.PitchGrades) >= 2 || (l.PitchFirst > 0 && len(l.PitchGrades) >= 1) {
 			rg = allRg
 			labelled := false
@@ -434,7 +429,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	for k, lv := range views {
 		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Leader: leaders[k], Foot: lv.Foot, Grade: lv.Grade, GradePos: lv.GradePos,
 			NameText: lv.NameText, NamePath: lv.NamePath, NameScale: lv.NameScale, NameFactor: lv.NameFactor,
-			GradeScale: sc.Grade, BadgeScale: sc.Badge, Relays: lv.Relays, WarnSide: sides[k], PitchLabels: labels[k], PitchPieces: ppieces[k], BelaySegs: bsegs[k]}
+			GradeScale: sc.Grade, BadgeScale: sc.Badge, Relays: lv.Relays, WarnSide: sides[k], PitchLabels: labels[k], PitchPieces: ppieces[k], PointSegs: psegs[k]}
 	}
 	return out
 }
@@ -463,40 +458,54 @@ func fromFoot(routes []*model.Route, r *model.Route) ([2]float64, *model.Route) 
 	return [2]float64{}, root
 }
 
-// commonPrefix renvoie le chemin dessiné de r du pied jusqu'à son relais effectif
-// k (relais intermédiaire k du tracé effectif), avec ses morceaux colorés ; les
-// morceaux de la partie commune d'une voie sont ceux de sa référence.
-func commonPrefix(routes []*model.Route, by map[*model.Route]*LineView, r *model.Route, k, depth int) ([]geom.Bezier, []PitchPiece, bool) {
+// pointSegs renvoie, pour chaque point de pts, le nombre de segments lissés
+// (nSegs au total) du premier point jusqu'à lui (voir LineGeom.PointSegs).
+func pointSegs(pts []geom.Point, nSegs int, aspect float64) []int {
+	spans := geom.Spans(pts, aspect)
+	out := make([]int, len(pts))
+	for j := range pts {
+		for _, sp := range spans {
+			if sp.To <= j {
+				out[j]++
+			}
+		}
+		out[j] = min(out[j], nSegs)
+	}
+	return out
+}
+
+// commonPrefix renvoie le chemin dessiné de r du pied jusqu'au point e de son
+// tracé effectif, avec ses morceaux colorés (coupés en e) ; les morceaux de la
+// partie commune d'une voie sont ceux de sa référence.
+func commonPrefix(routes []*model.Route, by map[*model.Route]*LineView, r *model.Route, e, depth int) ([]geom.Bezier, []PitchPiece, bool) {
 	lv := by[r]
 	if lv == nil || depth > model.MaxFromDepth {
 		return nil, nil, false
 	}
 	var pre []geom.Bezier
 	var prePieces []PitchPiece
-	f := 0
 	if r.Line.From != nil {
-		f = r.Line.From.Belay
-		ref := model.RouteByNum(routes, r.Line.From.Route)
-		if ref == nil {
+		ref, idx, _, _, ok := model.Junction(routes, r)
+		if !ok {
 			return nil, nil, false
 		}
-		if k <= f {
-			return commonPrefix(routes, by, ref, k, depth+1)
+		if e <= idx {
+			return commonPrefix(routes, by, ref, e, depth+1)
 		}
-		var ok bool
-		if pre, prePieces, ok = commonPrefix(routes, by, ref, f, depth+1); !ok {
+		if pre, prePieces, ok = commonPrefix(routes, by, ref, idx, depth+1); !ok {
 			return nil, nil, false
 		}
+		e -= idx
 	}
-	own := k - f
-	if own < 1 || own > len(lv.BelaySegs) || lv.BelaySegs[own-1] > len(lv.Segs) {
+	if e < 0 || e >= len(lv.PointSegs) {
 		return nil, nil, false
 	}
-	end := lv.BelaySegs[own-1]
+	end := lv.PointSegs[e]
 	segs := append(append([]geom.Bezier{}, pre...), lv.Segs[:end]...)
 	pieces := append([]PitchPiece{}, prePieces...)
 	for _, pc := range lv.PitchPieces {
-		if pc.Seg1 <= end {
+		if pc.Seg0 < end {
+			pc.Seg1 = min(pc.Seg1, end)
 			pc.Seg0 += len(pre)
 			pc.Seg1 += len(pre)
 			pieces = append(pieces, pc)
@@ -509,7 +518,7 @@ func commonPrefix(routes []*model.Route, by map[*model.Route]*LineView, r *model
 // son tracé sur cette photo (line ou lines, voir model.RoutesOnPhoto).
 //
 // Une voie à départ commun (line.from) ne dessine que son tracé propre, à partir
-// du relais de sa référence : la partie commune est dessinée une seule fois, par
+// du point de départ sur sa référence : la partie commune est dessinée une seule fois, par
 // la référence (LineView.Common ne sert qu'à la mettre en évidence). Sa pastille
 // est au pied de la voie commune, à côté de celle de la référence.
 func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
@@ -518,7 +527,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	st := rc.Topo.SiteOf(s)
 	sc := PhotoScales(rc.Theme, p)
 	refs := map[*model.Route]*model.Route{}
-	ks := map[*model.Route]int{}
+	idxs := map[*model.Route]int{}
 	seats := map[[2]float64]int{} // pied -> nombre de voies déjà posées à ce pied
 	// vue de la photo : Line est le tracé de chaque voie sur cette photo ; les LineView
 	// renvoyées désignent les voies d'origine (orig)
@@ -536,8 +545,8 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		first := 0
 		label := l.Label
 		var hint *[2]float64
-		if ref, k, ok := model.FromRef(view, r); ok {
-			refs[r], ks[r], first = ref, k, k
+		if ref, idx, k, _, ok := model.Junction(view, r); ok {
+			refs[r], idxs[r], first = ref, idx, k
 			foot, root := fromFoot(view, r)
 			if label == nil {
 				if root.Line.Label != nil {
@@ -580,8 +589,8 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			NameText:  g.NameText, NamePath: g.NamePath, NameScale: g.NameScale, NameFactor: g.NameFactor,
 			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
 		}
-		lv.Relays, lv.PitchLabels, lv.PitchPieces, lv.BelaySegs = g.Relays, g.PitchLabels, g.PitchPieces, g.BelaySegs
-		lv.Ref, lv.FromBelay = refs[r], ks[r]
+		lv.Relays, lv.PitchLabels, lv.PitchPieces, lv.PointSegs = g.Relays, g.PitchLabels, g.PitchPieces, g.PointSegs
+		lv.Ref, lv.FromIdx = refs[r], idxs[r]
 		for k := range lv.PitchPieces {
 			pp := &lv.PitchPieces[k]
 			pp.Color = lv.Color
@@ -607,7 +616,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	}
 	for i := range out {
 		if lv := &out[i]; lv.Ref != nil {
-			if segs, pieces, ok := commonPrefix(view, by, lv.Ref, lv.FromBelay, 0); ok {
+			if segs, pieces, ok := commonPrefix(view, by, lv.Ref, lv.FromIdx, 0); ok {
 				lv.Common = &CommonPart{Color: by[lv.Ref].Color, Segs: segs, Pieces: pieces}
 			}
 		}
