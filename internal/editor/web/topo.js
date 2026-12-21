@@ -184,12 +184,13 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
 
   // ----- état -----
   // F : tout ce que le formulaire édite (instantanés JSON = historique et détection des changements).
-  let F, savedJSON = '', lastSnap = '', pendingBefore = null, snapTimer = 0, savedKey = '', savedF = null, sending = false, seq = 0;
-  let undoStack = [], redoStack = [], mtime = '', introMTime = '0', introLoaded = '';
+  let F, savedJSON = '', savedKey = '', savedF = null, sending = false, seq = 0;
+  let mtime = '', introMTime = '0', introLoaded = '';
   let licOther = false;
   const lim = meta.limits;
   const el = {};          // éléments utiles
   const errEls = [];      // [{ key, node, inputs }]
+  const hist = Autosave.history({ get: () => JSON.stringify(F), restore, onCommit: () => refreshUI() });
 
   function formFrom(m) {
     return {
@@ -226,8 +227,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function adopt(m) {
     meta = m; mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text;
     F = formFrom(m);
-    savedJSON = lastSnap = JSON.stringify(F);
-    pendingBefore = null; undoStack = []; redoStack = [];
+    savedJSON = JSON.stringify(F); hist.reset(savedJSON);
     savedF = JSON.parse(savedJSON); savedKey = keyOf(savedF);
     licOther = F.license !== '' && !meta.licenses.includes(F.license);
     topo.topoMTime = m.topo_mtime;
@@ -239,27 +239,17 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
 
 
   // ----- historique (instantanés ; une séance de saisie = un point) -----
-  function commit() {
-    clearTimeout(snapTimer);
-    const now = JSON.stringify(F);
-    if (pendingBefore !== null && pendingBefore !== now) { undoStack.push(pendingBefore); if (undoStack.length > 100) undoStack.shift(); redoStack = []; }
-    pendingBefore = null; lastSnap = now;
-    refreshUI();
-  }
+  function commit() { hist.commit(); }
   function changed(now) {
-    if (pendingBefore === null) pendingBefore = lastSnap;
-    clearTimeout(snapTimer);
-    if (now) commit(); else snapTimer = setTimeout(commit, 600);
+    hist.changed(now);
     validate(); refreshUI();
   }
   function restore(snap) {
     F = JSON.parse(snap);
-    lastSnap = snap; pendingBefore = null;
     licOther = F.license !== '' && !meta.licenses.includes(F.license);
     buildBody(); validate(); refreshUI(); scheduleImpact(); schedulePreview(); scheduleLicense();
   }
-  function undo() { commit(); if (!undoStack.length) return; redoStack.push(JSON.stringify(F)); restore(undoStack.pop()); }
-  function redo() { commit(); if (!redoStack.length) return; undoStack.push(JSON.stringify(F)); restore(redoStack.pop()); }
+  const undo = () => hist.undo(), redo = () => hist.redo();
 
   // ----- validation (miroir de model.SaveTopo ; le serveur reste l'autorité) -----
   const errs = {};
@@ -594,8 +584,8 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   // ----- en-tête et état -----
   function refreshUI() {
     PV.notify();
-    el.undo.disabled = !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
-    el.redo.disabled = !redoStack.length;
+    el.undo.disabled = !hist.canUndo();
+    el.redo.disabled = !hist.canRedo();
     AS.touch();
   }
   function setBanner(msg) {

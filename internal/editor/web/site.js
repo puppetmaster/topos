@@ -16,11 +16,12 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   try { meta = await api(siteAPI(slug)); } catch (e) { fail('Site introuvable : ' + slug + ' (' + e.message + ')'); return; }
 
   // ----- état -----
-  let F, savedJSON = '', lastSnap = '', pendingBefore = null, snapTimer = 0, savedKey = '', savedF = null, sending = false, seq = 0;
-  let undoStack = [], redoStack = [], mtime = '';
+  let F, savedJSON = '', savedKey = '', savedF = null, sending = false, seq = 0;
+  let mtime = '';
   const lim = meta.limits;
   const el = {};
   const errEls = [];
+  const hist = Autosave.history({ get: () => JSON.stringify(F), restore, onCommit: () => refreshUI() });
   const errs = {};
   const implicit = () => meta.implicit;
 
@@ -37,8 +38,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   function adopt(m) {
     meta = m; mtime = m.mtime;
     F = formFrom(m);
-    savedJSON = lastSnap = JSON.stringify(F);
-    pendingBefore = null; undoStack = []; redoStack = [];
+    savedJSON = JSON.stringify(F); hist.reset(savedJSON);
     savedF = JSON.parse(savedJSON); savedKey = JSON.stringify(bodyFrom(savedF));
   }
   // Contenu de la page tel qu'envoyé à l'enregistrement (sans la date) à partir de f : sert aussi à l'aperçu PDF du brouillon.
@@ -54,26 +54,16 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   adopt(meta);
 
   // ----- historique (instantanés ; une séance de saisie = un point) -----
-  function commit() {
-    clearTimeout(snapTimer);
-    const now = JSON.stringify(F);
-    if (pendingBefore !== null && pendingBefore !== now) { undoStack.push(pendingBefore); if (undoStack.length > 100) undoStack.shift(); redoStack = []; }
-    pendingBefore = null; lastSnap = now;
-    refreshUI();
-  }
+  function commit() { hist.commit(); }
   function changed(now) {
-    if (pendingBefore === null) pendingBefore = lastSnap;
-    clearTimeout(snapTimer);
-    if (now) commit(); else snapTimer = setTimeout(commit, 600);
+    hist.changed(now);
     validate(); refreshUI();
   }
   function restore(snap) {
     F = JSON.parse(snap);
-    lastSnap = snap; pendingBefore = null;
     buildBody(); validate(); refreshUI();
   }
-  function undo() { commit(); if (!undoStack.length) return; redoStack.push(JSON.stringify(F)); restore(undoStack.pop()); }
-  function redo() { commit(); if (!redoStack.length) return; undoStack.push(JSON.stringify(F)); restore(redoStack.pop()); }
+  const undo = () => hist.undo(), redo = () => hist.redo();
 
   // ----- validation (miroir de model.SiteEdit ; le serveur reste l'autorité) -----
   function validate() {
@@ -313,8 +303,8 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   // ----- en-tête et état -----
   function refreshUI() {
     PV.notify();
-    el.undo.disabled = implicit() || !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
-    el.redo.disabled = implicit() || !redoStack.length;
+    el.undo.disabled = implicit() || !hist.canUndo();
+    el.redo.disabled = implicit() || !hist.canRedo();
     el.titleName.textContent = meta.name;
     const cn = $('.crumbbar li.lv-site .cname'); if (cn) cn.textContent = meta.name;
     AS.touch();

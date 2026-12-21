@@ -185,5 +185,35 @@ const Autosave = (function () {
     return out;
   }
 
-  return { create, guardFor, conflictBar, keepDialog, diffFields, DELAY, MAXWAIT, KEEPALIVE_MAX };
+  /* Annuler / rétablir par instantanés (JSON) de l'état d'une page de formulaire : une séance de saisie
+     (modifications à moins de 600 ms d'intervalle) donne un seul point, 100 points au plus.
+     - get() : instantané de l'état courant ;
+     - restore(snap) : remplace l'état par snap et reconstruit la page ;
+     - onCommit() : après chaque point (boutons annuler / rétablir). */
+  function history({ get, restore, onCommit }) {
+    let undos = [], redos = [], pending = null, last = '', timer = 0;
+    const go = snap => { last = snap; pending = null; restore(snap); };
+    const H = {
+      reset(snap) { last = snap; pending = null; undos = []; redos = []; },
+      commit() {
+        clearTimeout(timer);
+        const now = get();
+        if (pending !== null && pending !== now) { undos.push(pending); if (undos.length > 100) undos.shift(); redos = []; }
+        pending = null; last = now;
+        onCommit();
+      },
+      changed(now) {
+        if (pending === null) pending = last;
+        clearTimeout(timer);
+        if (now) H.commit(); else timer = setTimeout(H.commit, 600);
+      },
+      undo() { H.commit(); if (!undos.length) return; redos.push(get()); go(undos.pop()); },
+      redo() { H.commit(); if (!redos.length) return; undos.push(get()); go(redos.pop()); },
+      canUndo: () => undos.length > 0 || (pending !== null && pending !== get()),
+      canRedo: () => redos.length > 0,
+    };
+    return H;
+  }
+
+  return { create, guardFor, conflictBar, keepDialog, diffFields, history, DELAY, MAXWAIT, KEEPALIVE_MAX };
 })();

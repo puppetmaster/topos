@@ -76,8 +76,8 @@ PAGES['topo-theme'] = async function themePage(key) {
   // ----- état -----
   // F : valeurs effectives en cours d'édition (instantanés JSON = historique et détection
   // des changements). Une valeur égale à celle du thème embarqué n'est pas une surcharge.
-  let F, D, savedJSON = '', lastSnap = '', pendingBefore = null, snapTimer = 0, sending = false, seq = 0;
-  let undoStack = [], redoStack = [];
+  let F, D, savedJSON = '', sending = false, seq = 0;
+  const hist = Autosave.history({ get: () => JSON.stringify(F), restore, onCommit: () => refreshUI() });
   const el = {};
   const readOnly = () => meta.mode === 'external';
 
@@ -90,34 +90,23 @@ PAGES['topo-theme'] = async function themePage(key) {
     meta = m;
     F = shape(m.effective);
     D = shape(m.defaults);
-    savedJSON = lastSnap = JSON.stringify(F);
-    pendingBefore = null; undoStack = []; redoStack = [];
+    savedJSON = JSON.stringify(F); hist.reset(savedJSON);
     topo.topoMTime = m.topo_mtime;
     registerFonts();
   }
 
 
   // ----- historique -----
-  function commit() {
-    clearTimeout(snapTimer);
-    const now = JSON.stringify(F);
-    if (pendingBefore !== null && pendingBefore !== now) { undoStack.push(pendingBefore); if (undoStack.length > 100) undoStack.shift(); redoStack = []; }
-    pendingBefore = null; lastSnap = now;
-    refreshUI();
-  }
+  function commit() { hist.commit(); }
   function changed(now) {
-    if (pendingBefore === null) pendingBefore = lastSnap;
-    clearTimeout(snapTimer);
-    if (now) commit(); else snapTimer = setTimeout(commit, 600);
+    hist.changed(now);
     sync();
   }
   function restore(snap) {
     F = JSON.parse(snap);
-    lastSnap = snap; pendingBefore = null;
     buildBody();
   }
-  function undo() { commit(); if (!undoStack.length) return; redoStack.push(JSON.stringify(F)); restore(undoStack.pop()); }
-  function redo() { commit(); if (!redoStack.length) return; undoStack.push(JSON.stringify(F)); restore(redoStack.pop()); }
+  const undo = () => hist.undo(), redo = () => hist.redo();
 
   // ----- polices : noms internes tfN (aucun conflit avec les @font-face de la page) -----
   const alias = {};
@@ -741,8 +730,8 @@ PAGES['topo-theme'] = async function themePage(key) {
 
   function refreshUI() {
     realPreview();
-    el.undo.disabled = readOnly() || !(undoStack.length || (pendingBefore !== null && pendingBefore !== JSON.stringify(F)));
-    el.redo.disabled = readOnly() || !redoStack.length;
+    el.undo.disabled = readOnly() || !hist.canUndo();
+    el.redo.disabled = readOnly() || !hist.canRedo();
     AS.touch();
   }
   function setBanner(msg) {
