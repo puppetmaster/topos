@@ -38,7 +38,7 @@ function histStart() {
 function histNote() {
   const st = HIST.status, n = st && st.enabled ? st.changes.length : 0;
   if (!st) return 'versions du topo';
-  if (!st.enabled) return st.reason || 'désactivé';
+  if (!st.enabled) return st.can_init || !st.reason ? 'désactivé' : st.reason;
   if (n) return n + (n > 1 ? ' modifications' : ' modification') + ' pas encore versionnée' + (n > 1 ? 's' : '');
   return 'tout est versionné' + (st.last ? ' · ' + histDate(st.last.time) : '');
 }

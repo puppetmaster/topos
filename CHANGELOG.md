@@ -9,6 +9,17 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur, barre du haut : annuler et rétablir sont à la même place sur toutes les pages (grisés là où rien ne
+  s'annule) ; quand la barre est étroite (aperçu PDF ouvert, tablette), les boutons restent sur une ligne et le fil
+  d'Ariane passe sur la seconde, au lieu de trois lignes mélangées. Plus de doublons : « Compte… » et « Aperçu PDF à
+  côté » ne sont dans les menus que si leur bouton est caché (téléphone). « Pour l'imprimerie… » est séparé des
+  aperçus. L'historique désactivé dit « désactivé », sans parler de dépôt Git.
+
+### Corrigé
+- Éditeur, thème clair : le bouton PDF de l'aperçu ouvert était blanc sur blanc. Son icône est dessinée (le caractère
+  ▤ manque dans certaines polices).
+
 ## [0.18.0] - 2026-12-21
 
 ### Ajouté
