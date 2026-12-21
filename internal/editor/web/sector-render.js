@@ -63,9 +63,24 @@ function scheduleZoomSvg() {
 }
 
 
+// calque des annotations de la photo : éditable avec l'outil Annoter, sinon inerte
+function annotsLayer(k) {
+  if (S.mode === 'annot') return annotC().layer(S.W, S.H, k);
+  const anns = photo().annotations || [];
+  if (!anns.length) return null;
+  const a = annotLayer(anns, S.W, S.H, k);
+  a.setAttribute('pointer-events', 'none');
+  return a;
+}
+
 function renderSvg() {
   syncBelayBox(); syncCtxBar(); syncShared();
-  if (!photo() || S.hideLines) { el.ov.replaceChildren(...(photo() ? calibMarkers(1 / S.view.s) : [])); return; }
+  if (!photo()) { el.ov.replaceChildren(); return; }
+  if (S.hideLines) { // H : seuls les tracés, pastilles et cotations disparaissent ; les annotations restent
+    const k = 1 / S.view.s, annots = annotsLayer(k);
+    el.ov.replaceChildren(...(annots ? [annots] : []), ...calibMarkers(k));
+    return;
+  }
   syncFrom();
   ensurePaths();
   const k = 1 / S.view.s;
@@ -247,10 +262,7 @@ function renderSvg() {
     out.push(g);
   }
   if (S.magnet) top.push(...magnetMarks(S.magnet, k));
-  const p = photo(), anns = p.annotations || [];
-  let annots = null;
-  if (S.mode === 'annot') annots = annotC().layer(S.W, S.H, k);
-  else if (anns.length) { annots = annotLayer(anns, S.W, S.H, k); annots.setAttribute('pointer-events', 'none'); }
+  const annots = annotsLayer(k);
   if (S.mode === 'annot') { el.ov.replaceChildren(...leaders, ...out, ...tags, ...(annots ? [annots] : []), ...calibMarkers(k)); return; }
   el.ov.replaceChildren(...(annots ? [annots] : []), ...leaders, ...out, ...tags, ...top, ...calibMarkers(k));
 }
