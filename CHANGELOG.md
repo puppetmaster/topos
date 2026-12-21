@@ -12,6 +12,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Modifié
 - PDF : sur un petit secteur dont la photo, haute, est à côté de la liste des voies, le bloc photo + liste est
   centré sur la page ; la colonne de la liste s'élargit dans la place libre et se centre en hauteur face à la photo.
+- Éditeur : le menu « Mes topos » est plus court et sans chemins : le dossier ouvert en tête (nom, « Topo » ou « Bibliothèque »), cinq récents au plus sur une ligne chacun (chemin en infobulle), « Tous mes topos… » vers l'accueil, dossiers introuvables repliés, « Nouvelle bibliothèque… » et « Dossier des topos… » sous « Plus » ; flèches ↑ ↓, → et ← pour les groupes.
 
 ## [0.17.0] - 2026-12-21
 
