@@ -16,6 +16,7 @@ const pubSize = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mo' :
 //      ligne sur GitHub Pages (POST /api/publish/all), dépôts créés et nommés par topo. Un échec dit quoi faire.
 // Les réglages (dépôts, publication automatique, compte) sont rangés sous « Options ».
 async function publishDialog() {
+  pubBadge.self = true; // ce qui s'envoie d'ici est annoncé dans la fenêtre : pas de message en plus (pubBadgeRefresh)
   let info;
   try { info = await api('/api/publish'); } catch (e) { toast(e.message, 'err'); return; }
   if (info.hosted) { hostedPublishDialog(info); return; }
@@ -433,7 +434,11 @@ async function publishDialog() {
 }
 
 // Pastille du bouton « Publier » : modifications pas encore publiées (croquis serve, application de bureau).
+// Rien en attente : une coche (.uptodate) et l'heure de la dernière vérification dans l'infobulle. Quand les
+// modifications en attente partent sans passer par la fenêtre Publier (git push à la main, autre outil), un message
+// le dit. pubBadge.pending : dernier nombre vu (null : pas encore lu) ; self : la fenêtre Publier a été ouverte depuis.
 let pubBadgeTimer = 0;
+const pubBadge = { pending: null, self: false };
 async function pubBadgeRefresh() {
   clearTimeout(pubBadgeTimer);
   const btn = $('.apphead .pubbtn');
@@ -457,6 +462,15 @@ async function pubBadgeRefresh() {
       btn.dataset.pending = '↓' + (n > 0 ? ' ' + btn.dataset.pending : '');
       btn.title = pullWaiting(pull) + ' Publier ' + (pull.behind > 1 ? 'les' : 'la') + ' récupère tout de suite' + (n > 0 ? ' et envoie vos ' + n + ' modification' + (n > 1 ? 's' : '') : '') + '.';
     }
+    const synced = (info.site_on_github || info.pages === false) && info.pending === 0;
+    const upToDate = synced && !running && !(pull && (pull.conflict || pull.behind > 0));
+    btn.classList.toggle('uptodate', upToDate);
+    if (upToDate) {
+      const at = pull && pull.at && !pull.error ? new Date(pull.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+      btn.title = 'À jour : ' + (info.pages === false ? 'tout est sauvegardé' : 'tout est publié et sauvegardé') + (at ? ' (sauvegarde en ligne vérifiée à ' + at + ')' : '') + '. Publier à nouveau';
+      if (pubBadge.pending > 0 && !pubBadge.self) toast('Sauvegarde en ligne à jour : plus rien à envoyer.', 'info');
+    }
+    if (!running) { pubBadge.pending = synced ? 0 : n; pubBadge.self = false; }
     if (pull) pullNotice(pull);
   }
   pubBadgeTimer = setTimeout(pubBadgeRefresh, document.hidden ? 300000 : 60000);
