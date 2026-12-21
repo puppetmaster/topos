@@ -297,7 +297,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   const AS = Autosave.create({
     readOnly: implicit, snapshot, saved: () => savedKey, send,
     onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok' && i.state !== 'ro', 'Informations', meta.name, 'Sites'); } },
-    onConflict: () => conflict(),
+    onConflict: () => CF.show(),
   });
 
   // ----- en-tête et état -----
@@ -313,42 +313,22 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, h('span', null, msg), ...buttons)] : []));
   }
   // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (ni écrasement, ni boucle)
-  function conflict() {
-    el.banner.replaceChildren(Autosave.conflictBar('site', reloadFromDisk, keepMine));
-    refreshUI();
-  }
-  async function reloadFromDisk() {
-    if (AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
-      body: [h('p', null, 'Vos modifications de ce site qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
-    try {
-      const m = await api(siteAPI(slug));
-      await refreshTopo();
-      adopt(m);
-      setBanner(''); AS.clearConflict(); buildBody(); validate(); refreshUI(); toast('Site rechargé');
-    } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
-  }
-  async function keepMine() {
-    let m;
-    try { m = await api(siteAPI(slug)); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
-    const lines = Autosave.diffFields(formFrom(m), F, { name: 'Nom', approach: 'Accès', warning: 'Interdiction', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', description: 'Description', panoImage: 'Image du panorama', panoCaption: 'Légende du panorama', thumbImage: 'Vignette' });
-    if (!await Autosave.keepDialog(lines)) return;
-    mtime = m.mtime; savedKey = '';
-    setBanner(''); AS.clearConflict(); toast('Votre version remplace celle du disque');
-  }
-  // modification externe : surveillance légère de la date du fichier (sans jamais confondre avec nos propres enregistrements)
-  async function pollExternal() {
-    if (document.hidden || implicit() || sending || AS.inConflict()) return;
-    const s0 = seq;
-    try {
-      const m = await api(siteAPI(slug));
-      if (sending || seq !== s0 || AS.inConflict()) return;
+  const rebuild = () => { buildBody(); validate(); refreshUI(); };
+  const CF = Autosave.conflicts({
+    AS, banner: () => el.banner, name: 'site', mine: 'de ce site', reloaded: 'Site rechargé',
+    load: () => api(siteAPI(slug)),
+    reload: async m => { await refreshTopo(); adopt(m); },
+    rebuild,
+    diff: m => Autosave.diffFields(formFrom(m), F, { name: 'Nom', approach: 'Accès', warning: 'Interdiction', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', description: 'Description', panoImage: 'Image du panorama', panoCaption: 'Légende du panorama', thumbImage: 'Vignette' }),
+    keep: m => { mtime = m.mtime; savedKey = ''; },
+    // sans modification en cours, la page suit le disque ; sinon l'utilisateur choisit
+    external: async m => {
       if (m.mtime === mtime) return;
-      if (!AS.hasUnsaved()) { await refreshTopo(); adopt(m); buildBody(); validate(); refreshUI(); toast('Site mis à jour : modifié ailleurs', 'info'); } else AS.setConflict('Le site a été modifié en dehors de cet écran.');
-    } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
-  }
-  setInterval(pollExternal, 4000);
-  window.addEventListener('focus', pollExternal);
-  liveEvents('site:' + slug, pollExternal);
+      if (!AS.hasUnsaved()) { await refreshTopo(); adopt(m); rebuild(); toast('Site mis à jour : modifié ailleurs', 'info'); } else AS.setConflict('Le site a été modifié en dehors de cet écran.');
+    },
+    token: () => (sending ? null : seq), idle: implicit, refresh: () => refreshUI(),
+  });
+  liveEvents('site:' + slug, CF.poll);
 
   const draftBody = () => bodyFrom(F);
   function pvDraft() {

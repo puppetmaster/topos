@@ -578,7 +578,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   const AS = Autosave.create({
     snapshot, saved: () => savedKey, send,
     onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok', 'Informations', topo.title, 'Topos'); } },
-    onConflict: () => conflict(),
+    onConflict: () => CF.show(),
   });
 
   // ----- en-tête et état -----
@@ -592,44 +592,21 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, msg)] : []));
   }
   // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (ni écrasement, ni boucle)
-  function conflict() {
-    el.banner.replaceChildren(Autosave.conflictBar('topo', reloadFromDisk, keepMine));
-    refreshUI();
-  }
-  async function reloadFromDisk() {
-    if (AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
-      body: [h('p', null, 'Vos modifications de ce topo qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
-    try {
-      const m = await api('/api/topo/meta');
-      await refreshTopo();
-      adopt(m);
-      setBanner(''); AS.clearConflict(); buildBody(); validate(); refreshUI(); toast('Topo rechargé');
-    } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
-  }
-  async function keepMine() {
-    let m;
-    try { m = await api('/api/topo/meta'); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
-    const d = formFrom(m);
-    const lines = Autosave.diffFields(d, F, { title: 'Titre', subtitle: 'Sous-titre', date: 'Date', lang: 'Langue', grading: 'Système de cotation', license: 'Licence', cover: 'Couverture', coverDesign: 'Couverture composée',
-      panoImage: 'Panorama', panoCaption: 'Légende du panorama', banner: 'Bannière du site web', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', pdfPaper: 'Papier', pdfOri: 'Orientation du PDF', authors: 'Auteurs', intro: 'Introduction' });
-    if (!await Autosave.keepDialog(lines)) return;
-    mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text; savedKey = '';
-    // les auteurs sont reconnus par leur position dans le fichier : on ne garde que celle qui désigne le même auteur
-    for (const a of F.authors) { const da = m.authors.find(x => x.orig === a.orig); if (!da || da.role !== (savedF.authors.find(x => x.orig === a.orig) || {}).role) a.orig = -1; }
-    setBanner(''); AS.clearConflict(); toast('Votre version remplace celle du disque');
-  }
-  // modification externe : surveillance légère de la date du fichier (sans jamais confondre avec nos propres enregistrements)
-  async function pollExternal() {
-    if (document.hidden || sending || AS.inConflict()) return;
-    const s0 = seq;
-    try {
-      const m = await api('/api/topo/meta');
-      if (sending || seq !== s0 || AS.inConflict()) return;
-      if (m.topo_mtime !== mtime || m.intro.mtime !== introMTime) AS.setConflict('Le topo a été modifié en dehors de cet écran.');
-    } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
-  }
-  setInterval(pollExternal, 4000);
-  window.addEventListener('focus', pollExternal);
+  const CF = Autosave.conflicts({
+    AS, banner: () => el.banner, name: 'topo', mine: 'de ce topo', reloaded: 'Topo rechargé',
+    load: () => api('/api/topo/meta'),
+    reload: async m => { await refreshTopo(); adopt(m); },
+    rebuild: () => { buildBody(); validate(); refreshUI(); },
+    diff: m => Autosave.diffFields(formFrom(m), F, { title: 'Titre', subtitle: 'Sous-titre', date: 'Date', lang: 'Langue', grading: 'Système de cotation', license: 'Licence', cover: 'Couverture', coverDesign: 'Couverture composée',
+      panoImage: 'Panorama', panoCaption: 'Légende du panorama', banner: 'Bannière du site web', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', pdfPaper: 'Papier', pdfOri: 'Orientation du PDF', authors: 'Auteurs', intro: 'Introduction' }),
+    keep: m => {
+      mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text; savedKey = '';
+      // les auteurs sont reconnus par leur position dans le fichier : on ne garde que celle qui désigne le même auteur
+      for (const a of F.authors) { const da = m.authors.find(x => x.orig === a.orig); if (!da || da.role !== (savedF.authors.find(x => x.orig === a.orig) || {}).role) a.orig = -1; }
+    },
+    external: m => { if (m.topo_mtime !== mtime || m.intro.mtime !== introMTime) AS.setConflict('Le topo a été modifié en dehors de cet écran.'); },
+    token: () => (sending ? null : seq), idle: () => false, refresh: () => refreshUI(),
+  });
 
   const draftBody = () => bodyFrom(F);
   function pvDraft() {

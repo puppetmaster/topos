@@ -725,7 +725,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   const AS = Autosave.create({
     readOnly: readOnly, snapshot, saved: () => savedKey, send,
     onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok' && i.state !== 'ro', 'Apparence', topo.title, 'Topos'); } },
-    onConflict: () => conflict(),
+    onConflict: () => CF.show(),
   });
 
   function refreshUI() {
@@ -738,47 +738,29 @@ PAGES['topo-theme'] = async function themePage(key) {
     el.banner.replaceChildren(...(msg ? [h('div', { class: 'banner' }, msg)] : []));
   }
   // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (ni écrasement, ni boucle)
-  function conflict() {
-    el.banner.replaceChildren(Autosave.conflictBar('thème', reloadFromDisk, keepMine));
-    refreshUI();
-  }
-  async function reloadFromDisk() {
-    if (AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
-      body: [h('p', null, 'Vos modifications de l\'apparence qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
-    try {
-      const m = await api('/api/theme');
-      adopt(m); savedKey = JSON.stringify(F);
-      setBanner(''); AS.clearConflict(); el.banner2.replaceChildren(modeBanner()); buildBody(); toast('Apparence rechargée');
-    } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
-  }
-  async function keepMine() {
-    let m;
-    try { m = await api('/api/theme'); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
-    const d = shape(m.effective), lines = [];
-    for (const [k, l] of COLOR_KEYS) if (d.colors[k] !== F.colors[k]) lines.push(`Couleur « ${l} » : sur le disque ${d.colors[k]}, chez vous ${F.colors[k]}`);
-    for (const k of Object.keys(F.bands)) if (JSON.stringify(d.bands[k]) !== JSON.stringify(F.bands[k])) lines.push(`Niveau ${k} : couleurs différentes`);
-    for (const [k, l] of TEXT_KEYS) if (d.text[k] !== F.text[k]) lines.push(`${l} : sur le disque ×${d.text[k]}, chez vous ×${F.text[k]}`);
-    for (const [k, l] of FONT_KEYS) if (d.fonts[k] !== F.fonts[k]) lines.push(`${l} : sur le disque ${d.fonts[k]}, chez vous ${F.fonts[k]}`);
-    if (d.belay.default !== F.belay.default) lines.push(`Type de relais par défaut : sur le disque ${d.belay.default}, chez vous ${F.belay.default}`);
-    if (d.base !== F.base) lines.push(`Style du PDF : sur le disque ${d.base}, chez vous ${F.base}`);
-    for (const k of PDF_KEYS) if (d.pdf[k] !== F.pdf[k]) lines.push(`Mise en page du PDF (${k}) : sur le disque ${d.pdf[k]}, chez vous ${F.pdf[k]}`);
-    if (d.pitches.labels !== F.pitches.labels) lines.push(`Étiquettes des longueurs : sur le disque ${d.pitches.labels ? 'affichées' : 'masquées'}, chez vous ${F.pitches.labels ? 'affichées' : 'masquées'}`);
-    if (!await Autosave.keepDialog(lines)) return;
+  const CF = Autosave.conflicts({
+    AS, banner: () => el.banner, name: 'thème', mine: 'de l\'apparence', reloaded: 'Apparence rechargée',
+    load: () => api('/api/theme'),
+    reload: m => { adopt(m); savedKey = JSON.stringify(F); },
+    rebuild: () => { el.banner2.replaceChildren(modeBanner()); buildBody(); },
+    diff: m => {
+      const d = shape(m.effective), lines = [];
+      for (const [k, l] of COLOR_KEYS) if (d.colors[k] !== F.colors[k]) lines.push(`Couleur « ${l} » : sur le disque ${d.colors[k]}, chez vous ${F.colors[k]}`);
+      for (const k of Object.keys(F.bands)) if (JSON.stringify(d.bands[k]) !== JSON.stringify(F.bands[k])) lines.push(`Niveau ${k} : couleurs différentes`);
+      for (const [k, l] of TEXT_KEYS) if (d.text[k] !== F.text[k]) lines.push(`${l} : sur le disque ×${d.text[k]}, chez vous ×${F.text[k]}`);
+      for (const [k, l] of FONT_KEYS) if (d.fonts[k] !== F.fonts[k]) lines.push(`${l} : sur le disque ${d.fonts[k]}, chez vous ${F.fonts[k]}`);
+      if (d.belay.default !== F.belay.default) lines.push(`Type de relais par défaut : sur le disque ${d.belay.default}, chez vous ${F.belay.default}`);
+      if (d.base !== F.base) lines.push(`Style du PDF : sur le disque ${d.base}, chez vous ${F.base}`);
+      for (const k of PDF_KEYS) if (d.pdf[k] !== F.pdf[k]) lines.push(`Mise en page du PDF (${k}) : sur le disque ${d.pdf[k]}, chez vous ${F.pdf[k]}`);
+      if (d.pitches.labels !== F.pitches.labels) lines.push(`Étiquettes des longueurs : sur le disque ${d.pitches.labels ? 'affichées' : 'masquées'}, chez vous ${F.pitches.labels ? 'affichées' : 'masquées'}`);
+      return lines;
+    },
     // les surcharges se calculent par rapport à ce qui est sur le disque : c'est lui, désormais, l'état enregistré
-    meta = m; savedJSON = JSON.stringify(d); savedKey = ''; topo.topoMTime = m.topo_mtime;
-    setBanner(''); AS.clearConflict(); el.banner2.replaceChildren(modeBanner()); toast('Votre version remplace celle du disque');
-  }
-  async function pollExternal() {
-    if (document.hidden || readOnly() || sending || AS.inConflict()) return;
-    const s0 = seq;
-    try {
-      const m = await api('/api/theme');
-      if (sending || seq !== s0 || AS.inConflict()) return;
-      if (m.theme_mtime !== meta.theme_mtime || m.topo_mtime !== meta.topo_mtime) AS.setConflict('L\'apparence a été modifiée en dehors de cet écran.');
-    } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
-  }
-  setInterval(pollExternal, 4000);
-  window.addEventListener('focus', pollExternal);
+    // (shape avant meta = m : elle lit meta.base, comme diff)
+    keep: m => { savedJSON = JSON.stringify(shape(m.effective)); meta = m; savedKey = ''; topo.topoMTime = m.topo_mtime; el.banner2.replaceChildren(modeBanner()); },
+    external: m => { if (m.theme_mtime !== meta.theme_mtime || m.topo_mtime !== meta.topo_mtime) AS.setConflict('L\'apparence a été modifiée en dehors de cet écran.'); },
+    token: () => (sending ? null : seq), idle: readOnly, refresh: () => refreshUI(),
+  });
 
   // Le site se reconstruit tout seul après l'écriture : on signale un échec.
   async function checkBuild() {

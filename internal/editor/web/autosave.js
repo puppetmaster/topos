@@ -215,5 +215,46 @@ const Autosave = (function () {
     return H;
   }
 
-  return { create, guardFor, conflictBar, keepDialog, diffFields, history, DELAY, MAXWAIT, KEEPALIVE_MAX };
+  /* Fichier modifié ailleurs (pages de formulaire) : bandeau « Recharger » / « Garder ma version », surveillance
+     de la date du fichier (toutes les 4 s et au retour sur l'onglet), sans jamais confondre avec nos écritures.
+     - AS : l'Autosave de la page ; banner() : élément du bandeau ; name : « topo »… (conflictBar) ;
+     - mine : « de ce topo »… (dialogue de rechargement) ; reloaded : message après rechargement ;
+     - load() : lit l'état du disque ; reload(m) : l'adopte ; rebuild() : redessine la page ;
+     - diff(m) : différences entre le disque et la page ; keep(m) : la page devient la version à écrire ;
+     - external(m) : lecture du disque pendant la surveillance (AS.setConflict si elle a changé…) ;
+     - token() : null pendant un envoi, sinon un compteur changé par chaque envoi ;
+     - idle() : vrai si la page ne surveille rien (lecture seule) ; refresh() : après l'affichage du bandeau.
+     Rend show(), à appeler par onConflict, et poll() (surveillance, aussi sur événement). */
+  function conflicts(o) {
+    async function reloadFromDisk() {
+      if (o.AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
+        body: [h('p', null, 'Vos modifications ' + o.mine + ' qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
+      try {
+        await o.reload(await o.load());
+        o.banner().replaceChildren(); o.AS.clearConflict(); o.rebuild(); toast(o.reloaded);
+      } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
+    }
+    async function keepMine() {
+      let m;
+      try { m = await o.load(); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
+      if (!await keepDialog(o.diff(m))) return;
+      o.keep(m);
+      o.banner().replaceChildren(); o.AS.clearConflict(); toast('Votre version remplace celle du disque');
+    }
+    async function poll() {
+      if (document.hidden || o.idle() || o.AS.inConflict()) return;
+      const t0 = o.token();
+      if (t0 === null) return;
+      try {
+        const m = await o.load();
+        if (o.token() !== t0 || o.AS.inConflict()) return;
+        await o.external(m);
+      } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
+    }
+    setInterval(poll, 4000);
+    window.addEventListener('focus', poll);
+    return { poll, show() { o.banner().replaceChildren(conflictBar(o.name, reloadFromDisk, keepMine)); o.refresh(); } };
+  }
+
+  return { create, guardFor, conflictBar, conflicts, keepDialog, diffFields, history, DELAY, MAXWAIT, KEEPALIVE_MAX };
 })();
