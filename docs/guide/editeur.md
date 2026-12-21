@@ -346,13 +346,16 @@ montre le résultat par-dessus l'ancien tracé. Les extrémités, les relais et 
 
 Pour retracer vos voies par-dessus le dessin d'un autre ouvreur, une photo peut porter une **image de référence** :
 un calque semi-transparent, réservé à l'éditeur (jamais dans le PDF ni la page web). La section « Image de référence »
-du panneau **Photos** permet d'en importer une, de régler son opacité et de la caler :
+du panneau **Photos** permet d'en importer une, de choisir celle affichée (l'œil la masque), de régler son opacité et
+de la caler :
 
-- **Mode Caler** (`A`) : glisser déplace la référence, `Maj`+molette la met à l'échelle, `Alt`+molette la fait tourner ;
-- **Calage en 2 points** : cliquer un point sur la référence puis le même sur la photo, deux fois ; croquis calcule le
+- **À la main** (`A`) : glisser déplace la référence, `Maj`+molette la met à l'échelle, `Alt`+molette la fait tourner ;
+- **Sur 2 points** : cliquer un point sur la référence puis le même sur la photo, deux fois ; croquis calcule le
   calage.
 
-`V` masque ou affiche la référence ; `C` (maintenu) la montre à 100 % pour comparer.
+Le panneau Photos se ferme pendant le calage pour libérer la photo ; la consigne est dans la barre du bas, `Échap`
+en sort. Le bouton ⟲ annule le calage. **Réglages précis** donne le libellé, les décalages (en % de la photo), la taille
+et la rotation au chiffre près. `V` masque ou affiche la référence ; `C` (maintenu) la montre à 100 % pour comparer.
 
 ## Au doigt et au stylet
 

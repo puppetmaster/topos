@@ -31,6 +31,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   interdiction ; « PDF » devient un onglet (aperçu, mise en page, illustrations) ; les photos, leur affichage et l'image
   de référence s'ouvrent par le bouton « Photos » sous la photo, dans un panneau par-dessus elle (Échap le ferme).
   Réordonner, ajouter ou supprimer un secteur se fait sur la page du site (un lien y mène).
+- Éditeur : « Image de référence » simplifiée. Sans référence, une phrase et « Importer une image » ; avec, le choix
+  de la référence et un œil pour la masquer, l'opacité, puis « Caler » en deux boutons (à la main, sur 2 points) et ⟲.
+  Libellé, décalages (en % de la photo), taille et rotation passent dans « Réglages précis », replié. Le panneau Photos
+  se ferme pendant le calage pour libérer la photo.
 
 ### Corrigé
 - Éditeur : masquer les voies (H, ou depuis le panneau Annotations) ne masque plus les annotations de la photo (#80).

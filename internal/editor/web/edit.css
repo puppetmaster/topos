@@ -260,13 +260,28 @@ button.chip.warnchip { cursor: pointer; }
 .orose .ow:focus-visible { outline: none; stroke: var(--focus); stroke-width: 3; }
 .orose .ow-l { font-size: 15px; font-weight: 600; fill: var(--muted); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .orose .ow-hub { fill: var(--fg); pointer-events: none; }
-.side .refpanel .row4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2); margin-top: var(--s3); }
-.side .refpanel .row4 > label { margin-top: 0; }
-.side .refpanel .row4 input { padding: .25rem .3rem; }
-.side .refpanel label.inline { display: flex; align-items: center; gap: var(--s2); color: var(--fg); }
+/* image de référence : choix et œil sur une ligne, opacité, calage en deux boutons, réglages précis repliés */
+.refpanel [hidden] { display: none !important; }
+.refpanel .note { margin: 0; }
+.refempty { display: grid; gap: var(--s2); justify-items: start; }
+.refhead { display: flex; align-items: center; gap: var(--s2); }
+.side .refhead select { flex: 1; min-width: 0; margin-top: 0; }
+.refeye[aria-pressed="false"] { opacity: .55; }
+.refbody { display: grid; gap: var(--s3); margin-top: var(--s3); }
+.side .refbody > label { margin-top: 0; }
+.refop .rangerow .val { float: none; min-width: 2.8rem; text-align: right; color: var(--fg); font-variant-numeric: tabular-nums; }
 .side .refpanel input[type=range] { width: 100%; }
-.side .refpanel .actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
-.side .refpanel .val { float: right; }
+.refcal { display: grid; gap: var(--s1); }
+.refcal .k { font-size: 12px; color: var(--muted); }
+.refcalbtns { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.refcalbtns .btn:not(.icon) { flex: 1 1 auto; }
+.refexact > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); padding: var(--s1) 0; }
+.refexact[open] > summary { margin-bottom: var(--s1); }
+.refgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2) var(--s3); margin-top: var(--s2); }
+.side .refgrid > label { margin-top: 0; }
+.reffoot { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: var(--s3); }
+.side .linkbtn.danger { color: var(--danger); }
+.refkeys { margin-top: var(--s3) !important; font-size: 11.5px; color: var(--muted); line-height: 1.8; }
 
 /* onglet Voies : liste filtrable, puis fiche de la voie choisie (retour « Toutes les voies ») */
 .listtools { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4) var(--s2); background: var(--surface); }
@@ -1651,8 +1666,8 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .inbox.unitin input::-webkit-inner-spin-button, .inbox.unitin input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .form .note.calc { margin-top: var(--s1); }
 /* « + Interdiction ou avertissement » : un lien discret tant qu'il n'y en a pas */
-.linkbtn { display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 13px; cursor: pointer; }
-.linkbtn:hover { text-decoration: underline; }
+.side .linkbtn { display: inline-flex; align-items: center; min-height: var(--ctl-h-sm); text-decoration: none; color: var(--link); font-size: 13px; }
+.side .linkbtn:hover:not(:disabled) { text-decoration: underline; }
 .form .warnbox { margin-top: var(--s2); }
 .form .warnbox .note { margin: var(--s1) 0 0; }
 /* cartes repliables de la fiche (grande voie, sur la photo) : en-tête teinté, titre et résumé du contenu */

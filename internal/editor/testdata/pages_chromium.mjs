@@ -439,6 +439,7 @@ try {
   ok('Photos : panneau fermé, compteur sur le bouton', await P.ev(`document.querySelector('#f-photos-panel').hidden && document.querySelector('#f-photos').getAttribute('aria-expanded') === 'false' && el.secCount.photos.textContent === String(S.photos.length)`));
   await P.click('#f-photos'); await sleep(200);
   ok('Photos : vignettes, ajout, réglages, affichage sur la photo, image de référence', await P.ev(`(() => { const g = document.querySelector('#f-photos-panel'); return !g.hidden && !!g.querySelector('#f-photo-add') && !!g.querySelector('.photoopts') && !!g.querySelector('#sec-display') && !!g.querySelector('[id^="f-ts-"]') && !!g.querySelector('#sec-ref'); })()`));
+  ok('Image de référence : sans référence, une phrase et « Importer une image » seulement', await P.ev(`(() => { const v = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }; document.querySelector('#sec-ref').open = true; return photo().references.length > 0 || (v('#f-ref-import') && !v('#f-ref-sel') && !v('#f-ref-op') && !v('#f-ref-align') && !v('#f-ref-del')); })()`));
   await P.press('Escape', 0, 'Escape'); await sleep(200);
   ok('Photos : Échap ferme le panneau', await P.ev(`document.querySelector('#f-photos-panel').hidden && document.querySelector('#f-photos').getAttribute('aria-expanded') === 'false'`));
   // page du site : « Tracer (k) » ouvre le secteur sur la première voie sans tracé
