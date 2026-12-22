@@ -24,8 +24,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ### Corrigé
 - Sous-secteurs : en petit, sur la vue d'ensemble, cotations, pastilles, relais et tracés se chevauchaient. Elle ne
-  dessine plus que les tracés, chacun avec son numéro écrit seul (couleur de la voie, liseré blanc), posé près du pied
-  ou du sommet sans chevaucher un autre numéro ni déborder de la photo ; cotations et relais sont sur les vues zoomées.
+  dessine plus que les tracés, chacun avec son numéro écrit seul (couleur de la voie, liseré blanc), posé sur son pied
+  (au sommet si la place manque) sans chevaucher un autre numéro ni déborder de la photo ; cotations et relais sont sur les vues zoomées.
   Nouveau réglage « tracés seuls » (`overlay: lines`) pour toute photo ; « tout » (`overlay: full`) rend l'ancien
   affichage.
 - PDF : un texte d'annotation en « contour » avait son liseré blanc décalé vers la droite et le bas, qui rongeait les

@@ -24,9 +24,9 @@ func NumBox(num string, aspect, scale float64) (hw, hh float64) {
 	return hw, hh
 }
 
-// PlaceNums pose le numéro de chaque voie près de son tracé, sans chevaucher un autre numéro
-// ni, autant que possible, un autre tracé, et sans déborder de la photo : sous le pied, à côté,
-// ou au-dessus du sommet. Les voies sont prises de gauche à droite ; chacune garde la
+// PlaceNums pose le numéro de chaque voie sur le pied de son tracé (point 0), comme une
+// pastille ; s'il y chevaucherait un autre numéro ou un autre tracé : juste dessous, à côté,
+// ou au-dessus du sommet. Jamais hors de la photo. Les voies sont prises de gauche à droite ; chacune garde la
 // première place libre dans cet ordre, sinon la moins encombrée.
 func PlaceNums(lvs []LineView, aspect, scale float64) {
 	if aspect <= 0 {
@@ -67,6 +67,7 @@ func PlaceNums(lvs []LineView, aspect, scale float64) {
 		foot, top := lv.Segs[0].P0, lv.Segs[len(lv.Segs)-1].P1
 		gx, gy := 0.3*hh/aspect, 0.3*hh // écart au tracé
 		cands := []geom.Point{
+			foot,                                       // sur le pied (point 0 du tracé), comme une pastille
 			{X: foot.X, Y: foot.Y + gy + hh},           // sous le pied
 			{X: foot.X - gx - hw, Y: foot.Y - hh},      // à gauche du pied
 			{X: foot.X + gx + hw, Y: foot.Y - hh},      // à droite du pied
@@ -88,10 +89,10 @@ func PlaceNums(lvs []LineView, aspect, scale float64) {
 				}
 			}
 			for j, ps := range pts {
-				w := 30.0 // un autre tracé sous le numéro
 				if j == i {
-					w = 8 // le sien : un peu moins grave
+					continue // le sien : le numéro est posé dessus, à son pied
 				}
+				const w = 30.0 // un autre tracé sous le numéro
 				for _, p := range ps {
 					if math.Abs(p.X-c.X) < hw && math.Abs(p.Y-c.Y) < hh {
 						cost += w
