@@ -23,6 +23,8 @@ const (
 	Arbre      = "arbre"
 	Sommet     = "sommet"
 	AEquiper   = "a_equiper"
+	// Aucun : pas de relais dessiné ; le point reste une fin de longueur, le tracé continue.
+	Aucun = "aucun"
 )
 
 // Type : un type de relais, avec ses libellés de légende.
@@ -42,6 +44,7 @@ var types = []Type{
 	{Arbre, "Arbre", "Tree"},
 	{Sommet, "Sortie au sommet", "Top out"},
 	{AEquiper, "Relais à équiper", "Belay to equip"},
+	{Aucun, "Pas de relais", "No belay"},
 }
 
 // IDs renvoie les identifiants dans l'ordre canonique.
@@ -97,7 +100,12 @@ var inner = map[string]string{
 		`" stroke-width="2.2" stroke-linejoin="round"/>`,
 	AEquiper: `<circle cx="12" cy="12" r="10" fill="` + fill + `" stroke="` + ink +
 		`" stroke-width="2.2" stroke-dasharray="3.6 2.9"/>`,
+	Aucun: "", // symbole vide : rien n'est dessiné
 }
+
+// Drawn indique si le type id se dessine (tous sauf Aucun) : un relais « pas de
+// relais » n'a ni symbole ni ligne de légende.
+func Drawn(id string) bool { return id != Aucun }
 
 // SymbolID est l'identifiant du <symbol> de id dans un sprite.
 func SymbolID(id string) string { return "bel-" + id }

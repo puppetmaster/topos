@@ -41,7 +41,10 @@ function relayList(l) {
   return [...relayTypes(l)].sort((a, b) => a[0] - b[0]).map(([at, t]) => ({ at, t, name: at === last ? 'Sommet' : 'Relais ' + (++n) }));
 }
 
-const belayIco = t => sv('svg', { class: 'ico belayico', viewBox: '0 0 22 22', width: 16, height: 16, 'aria-hidden': 'true' }, belaySymbol(t || S.belayDefault, 1, 1, 20));
+// icône d'un type de relais ; « pas de relais » (aucun, rien dessiné sur la photo) : un cercle barré en pointillés
+const belayIco = t => (t || S.belayDefault) === 'aucun'
+  ? sv('svg', { class: 'ico belayico none', viewBox: '0 0 22 22', width: 16, height: 16, 'aria-hidden': 'true' }, sv('circle', { cx: 11, cy: 11, r: 8, fill: 'none', stroke: '#888', 'stroke-width': 2, 'stroke-dasharray': '3 2.4' }), sv('path', { d: 'M5.5 16.5l11-11', stroke: '#888', 'stroke-width': 2, 'stroke-linecap': 'round' }))
+  : sv('svg', { class: 'ico belayico', viewBox: '0 0 22 22', width: 16, height: 16, 'aria-hidden': 'true' }, belaySymbol(t || S.belayDefault, 1, 1, 20));
 
 // menu « Relais » de la barre (el.relayMenu) : chaque relais, son type en tête ; un groupe par relais (ouvert : celui du point choisi,
 // ou le seul) avec les types, coché le sien ; puis l'outil Relais pour en poser ou en retirer.

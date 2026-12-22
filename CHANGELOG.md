@@ -10,6 +10,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Type de relais « Pas de relais » (`aucun`) : rien n'est dessiné sur la photo ni dans la légende, le tracé continue ;
+  le point sépare toujours deux longueurs. Dans l'éditeur, un repère discret le signale sur la voie choisie.
 - Éditeur, image de référence : un zoom (sous-secteur) qui n'en a pas peut reprendre celle de la vue d'ensemble,
   recalée sur son cadre (« Reprendre celle de la vue d'ensemble »). Jusqu'ici, seul un zoom créé dans l'éditeur la
   recevait.
