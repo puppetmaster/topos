@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur : les descriptions d'un secteur et d'une voie s'écrivent mises en forme, avec le même éditeur que les pages
+  en version compacte (gras, italique, liste, lien ; « Markdown » montre les symboles). Avant : du Markdown brut, avec
+  une autre barre pour le secteur et aucune pour la voie. Sur téléphone, la barre des pages passe à la ligne au lieu
+  de cacher ses derniers boutons.
+
 ## [0.18.0] - 2026-12-21
 
 ### Ajouté

@@ -300,7 +300,9 @@ est en couleur.
 ### Infos, PDF et Photos
 
 - L'onglet **Infos** : nom, approche, orientation, description et interdiction du secteur, et un lien vers la page du
-  site pour réordonner, ajouter ou supprimer des secteurs.
+  site pour réordonner, ajouter ou supprimer des secteurs. La description s'écrit mise en forme, avec le même éditeur
+  que les pages en plus petit (gras, italique, liste, lien ; « Markdown » montre les symboles) ; celle d'une voie
+  aussi, sur une seule ligne (gras, italique, lien).
 - L'onglet **PDF** : la mise en page du secteur dans le PDF et ses **illustrations** (voir [Le PDF et la page
   web](contenu.md#mise-en-page-dun-secteur-dans-le-pdf)).
 - Le bouton **Photos**, sous la photo, ouvre par-dessus elle le panneau des photos : ajouter, réordonner, légende,
