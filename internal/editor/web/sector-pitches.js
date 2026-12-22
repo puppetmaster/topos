@@ -571,6 +571,12 @@ async function removePitch(r, i) {
 
 
 // ----- section Photos : vignettes, ajout ; réglages de la photo affichée (légende, crédit, ordre, retrait, remplacement) -----
+// nombre de voies tracées sur la photo (tenu à jour par renderTabs, à chaque modification)
+function photoUsed(p) {
+  const n = S.routes.filter(r => r.line && r.line.photo === p.id).length;
+  return `${n} tracé${n > 1 ? 's' : ''}`;
+}
+
 function renderPhotosPanel() {
   const n = S.photos.length, p = photo();
   const wasOpen = !!(el.photosBody.querySelector('.photoopts') || {}).open;
@@ -586,11 +592,11 @@ function renderPhotosPanel() {
     label: e => 'Photo ' + (S.photos.findIndex(q => q.id === e.dataset.photo) + 1), enabled: () => n > 1, onMove: (from, to) => movePhotoTo(from, to, true) });
   let item = null;
   if (p) {
-    const i = S.photos.indexOf(p), used = S.routes.filter(r => r.line && r.line.photo === p.id).length;
+    const i = S.photos.indexOf(p);
     item = h('details', { class: 'photoopts', open: wasOpen || null }, h('summary', null, 'Réglages de la photo ' + (i + 1)),
       h('div', { class: 'item cur', 'data-photo': p.id },
         h('div', { class: 'itemhead' },
-          h('div', { class: 'iteminfo' }, h('strong', null, `Photo ${i + 1}`), h('span', { class: 'muted' }, `${p.w}×${p.h} · ${used} tracé${used > 1 ? 's' : ''}`)),
+          h('div', { class: 'iteminfo' }, h('strong', null, `Photo ${i + 1}`), h('span', { class: 'muted' }, `${p.w}×${p.h} · `, h('span', { class: 'f-photo-used' }, photoUsed(p)))),
           h('div', { class: 'itemtools' },
             h('button', { class: 'btn sm icon f-photo-up', title: 'Monter', 'aria-label': 'Monter la photo ' + (i + 1), disabled: i === 0, onclick: () => movePhoto(i, -1) }, '↑'),
             h('button', { class: 'btn sm icon f-photo-down', title: 'Descendre', 'aria-label': 'Descendre la photo ' + (i + 1), disabled: i === n - 1, onclick: () => movePhoto(i, 1) }, '↓'),

@@ -38,6 +38,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   Supprimer. La consigne de l'outil passe au bout de la barre d'outils : une ligne de moins au-dessus de la photo.
 
 ### Corrigé
+- Accueil, premier lancement : les trois choix simples remplacent bien les quatre cartes habituelles, au lieu de s'y
+  ajouter. Entrée valide « Nouveau topo », « Nouvelle bibliothèque », « Ouvrir un dossier » et « Dossier des topos ».
+- Nouveau secteur : plus de description factice (« Description du secteur (Markdown). »), qui était publiée telle quelle
+  si on ne l'effaçait pas.
+- Éditeur, secteur : « Saisie rapide » et « Multi » lisibles une fois activés ; « Rétablir » visible en plein écran sur
+  téléphone ; nombre de tracés à jour dans le panneau Photos ; pas de zoom affiché sans photo ; l'infobulle de l'Aimant
+  cite la bonne touche (M).
 - Sous-secteurs : en petit, sur la vue d'ensemble, cotations, pastilles, relais et tracés se chevauchaient. Elle ne
   dessine plus que les tracés, chacun avec son numéro écrit seul (couleur de la voie, liseré blanc), posé juste sous
   son pied ; des pieds serrés ont leurs numéros alignés dans l'ordre, sur deux rangs en quinconce s'il le faut, sans chevaucher un autre numéro ni déborder de la photo ; cotations et relais sont sur les vues zoomées.

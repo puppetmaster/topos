@@ -41,6 +41,7 @@
     return j;
   }
   async function act(a, body, label) {
+    if ($('.veil')) return; // déjà en cours (Entrée répétée)
     err('');
     const veil = el('div', { class: 'veil', role: 'status' }, el('p', null, label || 'Un instant…'));
     document.body.append(veil);
@@ -61,14 +62,17 @@
     const box = $('#panel');
     box.dataset.kind = 'root';
     const path = el('input', { value: P.parent || '', spellcheck: 'false' });
-    box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, 'Dossier des topos'),
+    const choose = async () => { try { await post('root', { path: path.value.trim() }); box.replaceChildren(); box.dataset.kind = ''; places(); } catch (e) { err(e.message); } };
+    box.replaceChildren(formPanel(choose, el('h3', null, 'Dossier des topos'),
       el('p', { class: 'note' }, 'Les topos et bibliothèques qu\'il contient sont listés ici ; les nouveaux y sont rangés. Il est créé s\'il n\'existe pas.'),
       field('Dossier', path),
-      el('div', { class: 'row' }, el('button', { onclick: () => { box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler'),
-        el('button', { class: 'primary', onclick: async () => { try { await post('root', { path: path.value.trim() }); box.replaceChildren(); box.dataset.kind = ''; places(); } catch (e) { err(e.message); } } }, 'Choisir'))));
+      el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => { box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler'),
+        el('button', { class: 'primary' }, 'Choisir'))));
     reveal();
     path.focus({ preventScroll: true });
   }
+  // panneau de saisie : un vrai formulaire, Entrée vaut son bouton principal (les autres boutons : type=button)
+  const formPanel = (submit, ...kids) => el('form', { class: 'panel', onsubmit: ev => { ev.preventDefault(); submit(); } }, ...kids);
   function field(label, input) { return [el('label', null, label), input]; }
   // le panneau s'ouvre sous les cartes : sur téléphone, hors de vue sans ce défilement
   const reveal = () => { const b = $('#panel'); if (b.firstChild && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
@@ -79,17 +83,17 @@
     box.dataset.kind = kind;
     const base = P && P.parent ? P.parent.replace(/\/+$/, '') + '/' : '';
     const go = el('button', { class: 'primary' }, P.browse && !P.new_named ? 'Choisir le dossier…' : 'Créer');
-    const cancel = el('button', { onclick: () => { if (box.closeWizard) { box.closeWizard(); box.closeWizard = null; } box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler');
+    const cancel = el('button', { type: 'button', onclick: () => { if (box.closeWizard) { box.closeWizard(); box.closeWizard = null; } box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler');
     if (kind === 'topo' || kind === 'library') {
       const title = el('input', { maxlength: 120, placeholder: kind === 'topo' ? 'ex. Falaise de Bouilland' : 'ex. Topos de Côte-d\'Or' });
       const dir = el('input', { value: base, spellcheck: 'false' });
       title.addEventListener('input', () => { if (!dir.dataset.touched) dir.value = base + (title.value.trim() ? slugOf(title.value) : ''); });
       dir.addEventListener('input', () => { dir.dataset.touched = '1'; });
-      go.addEventListener('click', () => {
+      const create = () => {
         if (!title.value.trim()) { title.focus(); return; }
         act('new', { kind, title: title.value.trim(), path: P.browse || P.new_named ? '' : dir.value.trim() }, 'Création de « ' + title.value.trim() + ' »…');
-      });
-      box.replaceChildren(el('div', { class: 'panel' },
+      };
+      box.replaceChildren(formPanel(create,
         el('h3', null, kind === 'topo' ? 'Nouveau topo' : 'Nouvelle bibliothèque'),
         el('p', { class: 'note' }, kind === 'topo' ? 'Un dossier avec le topo, un premier site et un premier secteur, prêts à remplir.' : 'Un dossier pour plusieurs topos qui partagent leurs sites : un site s\'y corrige une seule fois.'),
         field(kind === 'topo' ? 'Titre du topo' : 'Nom de la bibliothèque', title),
@@ -172,9 +176,9 @@
     const box = $('#panel');
     box.dataset.kind = 'open';
     const path = el('input', { value: base, spellcheck: 'false' });
-    box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, 'Ouvrir un dossier'), field('Chemin du topo ou de la bibliothèque', path),
-      el('div', { class: 'row' }, el('button', { onclick: () => { box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler'),
-        el('button', { class: 'primary', onclick: () => act('open', { path: path.value.trim() }) }, 'Ouvrir'))));
+    box.replaceChildren(formPanel(() => act('open', { path: path.value.trim() }), el('h3', null, 'Ouvrir un dossier'), field('Chemin du topo ou de la bibliothèque', path),
+      el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => { box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler'),
+        el('button', { class: 'primary' }, 'Ouvrir'))));
     reveal();
     path.focus({ preventScroll: true });
   });

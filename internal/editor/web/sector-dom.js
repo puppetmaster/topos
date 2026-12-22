@@ -209,6 +209,8 @@ function tabKey(ev, id) {
 function renderTabs() {
   const p = photo();
   el.tabBadge.routes.hidden = !S.routes.length; el.tabBadge.routes.textContent = S.routes.length;
+  const used = el.photosBody.querySelector('.f-photo-used');
+  if (used && p) used.textContent = photoUsed(p);
   const na = p && p.annotations ? p.annotations.length : 0;
   el.tabBadge.annots.hidden = !na; el.tabBadge.annots.textContent = na;
   for (const [id, n] of Object.entries({ photos: S.photos.length, ill: S.illustrations.length, ref: p ? p.references.length : 0 })) { el.secCount[id].hidden = !n; el.secCount[id].textContent = n; }
@@ -397,7 +399,7 @@ function initDom() {
   el.toolHelp = h('div', { class: 'toolhelp', id: 'f-toolhelp', 'aria-live': 'polite' });
   // aimant : un réglage, pas une action sur une voie ; interrupteur près des outils qui posent des points
   el.magnetBtn = h('button', { class: 'btn sm ib magnetbtn', type: 'button', id: 'f-magnet', 'aria-pressed': String(!!S.magnetOn),
-    title: 'Aimant : un point posé ou déplacé près d\'un nœud d\'une autre voie s\'y accroche (Maj : sans aimant)', onclick: () => toggleMagnet() },
+    title: 'Aimant : un point posé ou déplacé près d\'un nœud d\'une autre voie s\'y accroche (M maintenu : sans aimant)', onclick: () => toggleMagnet() },
     svgIco([sv('path', { d: 'M4 2.5v5a4 4 0 0 0 8 0v-5' }), sv('path', { d: 'M4 5h2.5M9.5 5H12M6.5 2.5v5a1.5 1.5 0 0 0 3 0v-5' })]), h('span', { class: 'lb' }, 'Aimant'));
   // à la chaîne : réglage de l'outil Tracer (toggleChain), retenu d'une visite à l'autre
   el.chainBtn = h('button', { class: 'btn sm ib chainbtn', type: 'button', id: 'f-chain', 'aria-pressed': String(!!S.chain),
@@ -469,7 +471,7 @@ function initDom() {
     h('span', { class: 'lb' }, 'Photos'), el.secCount.photos);
   el.bar = h('div', { class: 'stagebar' },
     el.photosBtn,
-    h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' }, el.zoomRange, el.zoom,
+    el.zoomGrp = h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' }, el.zoomRange, el.zoom,
       h('button', { class: 'btn sm', id: 'f-fit', title: 'Tout voir (F)', onclick: fit }, 'Ajuster')),
     el.fsGrp, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote);
 

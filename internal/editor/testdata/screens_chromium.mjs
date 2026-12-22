@@ -218,6 +218,36 @@ try {
   await P.ev(`document.querySelector('#pdf-portrait').click()`);
   ok('Apparence : recochée, la clé disparaît', await until(() => !/portrait:/.test(themeFile())), themeFile());
 
+  // secteur : « Saisie rapide » lisible une fois activée, nombre de tracés à jour, zoom caché sans photo ; plein écran
+  // sur téléphone : toute la barre du bas tient dans l'écran
+  await P.goto(BASE + '/edit/site/demo/mur-echauffement');
+  await P.waitFor(`!!window.__topoEditor && !!document.querySelector('.f-photo-used')`, 20000);
+  await P.ev(`document.querySelector('#f-quick').click()`); await sleep(200);
+  ok('Saisie rapide activée : texte lisible (couleur du texte courant)', await P.ev(`getComputedStyle(document.querySelector('#f-quick')).color === getComputedStyle(document.body).color`));
+  await P.ev(`document.querySelector('#f-quick').click()`);
+  const used = () => P.ev(`document.querySelector('.f-photo-used').textContent`);
+  const used0 = await used();
+  await P.ev(`(()=>{const E=window.__topoEditor; E.selectRoute(E.S.routes[0].id); pushHistory(); E.S.routes[0].line = null; updateStatus();})()`);
+  const used1 = await used();
+  await P.ev(`window.__topoEditor.undo()`);
+  ok('panneau Photos : nombre de tracés à jour', used0 === '6 tracés' && used1 === '5 tracés' && await used() === '6 tracés', used0 + ' → ' + used1);
+  ok('zoom affiché avec une photo, caché sans', await P.ev(`(()=>{const S=window.__topoEditor.S, id=S.photoId, z=()=>document.querySelector('.zoomgrp').offsetWidth>0; const a=z(); S.photoId='aucune'; loadPhoto(); const b=z(); S.photoId=id; loadPhoto(); return a && !b;})()`));
+  for (const w of [390, 320]) {
+    await P.send('Emulation.setDeviceMetricsOverride', { width: w, height: 812, deviceScaleFactor: 1, mobile: true });
+    await P.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await P.goto(BASE + '/edit/site/demo/mur-echauffement#voie-1');
+    await P.waitFor(`!!window.__topoEditor && !!document.querySelector('.stagewrap button')`, 20000); await sleep(300);
+    await P.ev(`[...document.querySelectorAll('.stagewrap button')].find(b => /plein écran/i.test(b.title + b.getAttribute('aria-label'))).click()`); await sleep(400);
+    const out = await P.ev(`[...document.querySelectorAll('.stagebar button, .stagebar select')].filter(e => e.offsetWidth && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < 0)).map(e => e.title)`);
+    ok(`téléphone ${w}px, plein écran : barre du bas entière à l'écran`, await P.ev(`document.querySelector('.editor').classList.contains('sfs')`) && out.length === 0, JSON.stringify(out));
+    await P.capture(`plein-ecran-${w}.png`);
+    await P.goto('about:blank');
+  }
+  await P.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await P.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await P.goto(BASE + '/edit/topo/demo/_apparence');
+  await P.waitFor(`!!document.querySelector('#pdf-portrait')`, 20000); await sleep(300);
+
   // Publier : la fenêtre s'ouvre (sans compte : se connecter), Échap la ferme
   await P.ev(`document.querySelector('.pubbtn').click()`);
   await P.waitFor(`!!document.querySelector('.modal.pub .pubbody') && document.querySelector('.modal.pub .pubbody').textContent.length > 20`, 15000);

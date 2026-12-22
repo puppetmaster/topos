@@ -303,7 +303,7 @@ button.chip.warnchip { cursor: pointer; }
 .quickbar .note { margin: 0; font-size: 13px; color: var(--muted); }
 #f-quick[aria-pressed=false] + .note { display: none; }
 #f-todo { margin-left: auto; }
-#f-todo[aria-pressed=true], #f-quick[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
+#f-todo[aria-pressed=true], #f-quick[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); color: var(--fg); }
 #routes[data-quick] li { cursor: default; gap: var(--s1); }
 #routes[data-quick] .pill { cursor: pointer; }
 #routes[data-quick] input { min-width: 0; min-height: var(--ctl-h-sm); padding: .15rem .45rem; border: 1px solid var(--input-border); border-radius: var(--r); background: var(--bg); color: var(--fg); font: inherit; font-size: 13px; }
@@ -1536,6 +1536,8 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
   .editor.sfs.sfs-side .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 55%; }
   .editor.sfs.sfs-side #f-side { grid-column: 1; grid-row: 2; border-left: 0; border-top: 1px solid var(--border); }
 }
+/* téléphone : la liste des voies rétrécit pour que Rétablir reste à l'écran ; plus étroit encore, la rangée se plie */
+@media (max-width: 600px) { .editor.sfs .fsgrp { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; } .editor.sfs .fsgrp select { flex: 1 1 5rem; min-width: 0; width: 5rem; } }
 .editor.sfs .fsgrp .ib[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 
 /* pavé de cotation (sector-list.js, gradePad) : écran tactile seulement ; au clavier, la saisie directe va plus vite */
@@ -1554,7 +1556,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 }
 /* bouton Multi (sélection multiple sans clavier) : écran tactile seulement, Ctrl suffit à la souris */
 @media not (pointer: coarse) { .multibtn { display: none; } }
-.multibtn[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
+.multibtn[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); color: var(--fg); }
 #stage.multi { cursor: crosshair; }
 
 /* dialogue GitHub (publish.js) */
