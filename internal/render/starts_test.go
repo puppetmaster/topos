@@ -122,12 +122,15 @@ func TestPlaceNums(t *testing.T) {
 	for i := range 8 {
 		x := 0.40 + 0.004*float64(i)
 		lvs = append(lvs, render.LineView{Route: &model.Route{Num: fmt.Sprint(10 + i)},
-			Segs: []geom.Bezier{{P0: geom.Point{X: x, Y: 0.95}, C1: geom.Point{X: x, Y: 0.7}, C2: geom.Point{X: x + 0.05*float64(i%3), Y: 0.4}, P1: geom.Point{X: x + 0.05*float64(i%3), Y: 0.1}}}})
+			Segs: []geom.Bezier{{P0: geom.Point{X: x, Y: 0.8}, C1: geom.Point{X: x, Y: 0.7}, C2: geom.Point{X: x + 0.05*float64(i%3), Y: 0.4}, P1: geom.Point{X: x + 0.05*float64(i%3), Y: 0.1}}}})
 	}
 	const aspect = 3.6
 	render.PlaceNums(lvs, aspect, 1)
 	for i, a := range lvs {
 		hw, hh := render.NumBox(a.Route.Num, aspect, 1)
+		if foot := a.Segs[0].P0; math.Abs(a.NumPos.X-foot.X) > 3*hw || a.NumPos.Y < foot.Y {
+			t.Errorf("%s loin de son pied : %+v / %+v", a.Route.Num, a.NumPos, foot)
+		}
 		if a.NumPos.X-hw < -1e-9 || a.NumPos.X+hw > 1+1e-9 || a.NumPos.Y-hh < -1e-9 || a.NumPos.Y+hh > 1+1e-9 {
 			t.Errorf("%s déborde : %+v", a.Route.Num, a.NumPos)
 		}
