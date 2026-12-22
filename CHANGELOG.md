@@ -10,6 +10,16 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Modifié
+- Éditeur, secteur : quitter l'onglet Annotations rend l'outil Sélection (un clic sur la photo traçait un chemin
+  depuis Infos ou PDF). La consigne de l'outil passe en bandeau sous la barre d'outils, au lieu d'en petit gris en
+  bas à droite. Le choix ‹ voie › sous la photo ne reste qu'en plein écran et sur téléphone (la liste et ‹ › de la
+  fiche suffisent ailleurs). L'aimant devient un interrupteur de la barre, à côté des actions du tracé. Sur écran
+  tactile, outils et boutons font 44 px au moins. « Secteurs voisins » aligné sur la liste.
+- Service hébergé : le logo de l'éditeur ramène à « Vos espaces » ; un bouton Compte dit qui est connecté et mène à
+  « Se déconnecter » (page qui le demande). Page des membres : la portée d'une invitation se choisit dans la liste des
+  topos et des sites, au lieu d'un identifiant à taper ; « Retirer… » demande confirmation et n'apparaît plus sur le
+  seul propriétaire. Pages du service aux couleurs de l'éditeur, avec son logo ; un seul titre « Vos espaces » ;
+  tableaux des membres et de l'administration lisibles sur téléphone (une carte par ligne).
 - Éditeur : les descriptions d'un secteur et d'une voie s'écrivent mises en forme, avec le même éditeur que les pages
   en version compacte (gras, italique, liste, lien ; « Markdown » montre les symboles). Avant : du Markdown brut, avec
   une autre barre pour le secteur et aucune pour la voie. Sur téléphone, la barre des pages passe à la ligne au lieu
