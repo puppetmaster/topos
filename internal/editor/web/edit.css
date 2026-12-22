@@ -1980,11 +1980,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 /* consigne de l'outil, au bout de la barre d'outils : une ligne, le texte entier en infobulle */
 .toolbar .toolhelp { order: 99; flex: 1 1 12rem; min-width: 0; margin-left: auto; padding: 0 var(--s2); background: none; border: 0; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .toolbar .toolhelp.mode { color: var(--link); }
-/* fiche de la voie : onglets Infos / Tracé, actions du tracé */
-.formtabs { display: flex; width: 100%; margin: var(--s1) 0 var(--s2); }
-.formtabs > .btn { flex: 1; }
-.formtabs > .btn[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-.traceacts { display: grid; gap: var(--s1); margin-top: var(--s2); }
-.traceact { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
-.traceact.danger { margin-top: var(--s2); }
-.traceact > .note { margin: 0; }
+/* fiche de la voie : boîte à outils du tracé (type du relais choisi, actions en boutons compacts, Effacer à part) */
+.toolbox .traceacts { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.toolbox .belaybox:not([hidden]) { margin-bottom: var(--s2); }
+.toolbox .tracedanger { margin-top: var(--s2); }

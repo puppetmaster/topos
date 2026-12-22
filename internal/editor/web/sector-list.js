@@ -297,26 +297,24 @@ function applyGrade(r) {
 }
 
 
-// actions sur le tracé (traceItems), au bas de l'onglet « Tracé » : une ligne par action, sa précision à côté
-function traceActions(r) {
-  if (!r.line || r.line.photo !== S.photoId) return null;
-  const items = traceItems(r);
-  return h('div', { class: 'traceacts', id: 'f-traceacts', role: 'group', 'aria-label': 'Actions sur le tracé' },
-    items.map(it => h('div', { class: 'traceact' + (it.danger ? ' danger' : '') },
-      h('button', { type: 'button', class: it.danger ? 'linkbtn danger' : 'btn sm', disabled: it.disabled || null, onclick: it.onclick }, it.label),
-      it.note ? h('span', { class: 'note' }, it.note) : null)));
+// boîte à outils du tracé (voie tracée sur cette photo) : carte ouverte par défaut, juste sous les données de la voie.
+// Le type du relais choisi sur la photo (el.belayBox, syncBelayBox), puis les actions sur le tracé (traceItems) en
+// boutons compacts, leur précision en infobulle ; Effacer le tracé à part, en dernier. État ouvert ou replié retenu.
+function toolboxCard(r) {
+  if (!r.line || r.line.photo !== S.photoId) { el.belayBox = null; return null; }
+  const items = traceItems(r), danger = items.filter(it => it.danger), rest = items.filter(it => !it.danger);
+  const btn = it => h('button', { type: 'button', class: it.danger ? 'linkbtn danger' : 'btn sm', disabled: it.disabled || null, title: it.note || null, onclick: it.onclick }, it.label);
+  return h('details', { class: 'card toolbox', id: 'f-toolbox', open: S.toolbox ? true : null, ontoggle: ev => { S.toolbox = ev.target.open; pref('toolbox', S.toolbox); } },
+    h('summary', null, h('span', { class: 'cardtitle' }, 'Boîte à outils du tracé')),
+    h('div', { class: 'cardbody' },
+      (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })),
+      h('div', { class: 'traceacts', id: 'f-traceacts', role: 'group', 'aria-label': 'Actions sur le tracé' }, rest.map(btn)),
+      danger.length ? h('div', { class: 'tracedanger' }, danger.map(btn)) : null));
 }
 
-// onglets de la fiche : « Infos » (les données de la voie) et « Tracé » (tout ce qui touche au trait) ; retenu
-function formTabs() {
-  const tab = (id, label) => h('button', { type: 'button', class: 'btn sm', role: 'tab', id: 'f-tab-' + id, 'aria-selected': String((S.traceTab ? 'trace' : 'infos') === id),
-    onclick: () => { const t = id === 'trace'; if (S.traceTab === t) return; S.traceTab = t; pref('tracetab', t); renderForm(); } }, label);
-  return h('div', { class: 'seg formtabs', role: 'tablist', 'aria-label': 'Fiche de la voie' }, tab('infos', 'Infos'), tab('trace', 'Tracé'));
-}
-
-// fiche : numéro et nom en titre, puis deux onglets. « Infos » : cotation, longueur et statut sur une ligne, ouvreurs,
-// description, interdiction. « Tracé » : départ, grande voie, « Sur la photo » (étiquettes, nom, style ; cartes repliables
-// dont l'en-tête résume le contenu), puis les actions sur le tracé. « Tracer cette voie » reste sous le titre, dans les deux.
+// fiche : numéro et nom en titre, « Tracer cette voie » tant qu'elle n'est pas tracée, cotation, longueur et statut sur
+// une ligne, ouvreurs, description, interdiction ; puis la boîte à outils du tracé et les cartes repliables (« Départ »,
+// « Grande voie », « Sur la photo ») dont l'en-tête résume le contenu.
 function renderForm() {
   const r = selRoute();
   syncRoutesView();
@@ -383,15 +381,15 @@ function renderForm() {
   const lineCtl = () => h('div', { class: 'namectl linectl' }, h('span', { class: 'k' }, 'Style du tracé'), LineStyleCtl({ idp: 'f-ls', inherit: 'la photo',
     get: () => (r.line && r.line.style) || {},
     set: s => field(() => { if (Object.keys(s).length) r.line.style = s; else delete r.line.style; }) }).el);
-  const onphotoBody = () => h('div', { class: 'cardbody' }, recallControls(r), nameControls(r), lineCtl(), (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })));
+  const onphotoBody = () => h('div', { class: 'cardbody' }, recallControls(r), nameControls(r), lineCtl());
   let onphoto = null;
   if (r.line) {
     onphoto = h('details', { class: 'card', id: 'f-onphoto', open: S.onphoto || null, ontoggle: ev => {
       S.onphoto = ev.target.open; pref('onphoto', S.onphoto);
-      if (S.onphoto && ev.target.children.length < 2) { ev.target.append(onphotoBody()); syncBelayBox(); }
+      if (S.onphoto && ev.target.children.length < 2) ev.target.append(onphotoBody());
     } }, h('summary', null, h('span', { class: 'cardtitle' }, 'Sur la photo'), h('span', { class: 'cardsum', id: 'f-onphoto-sum' }, nameSummary(r.line))));
     if (S.onphoto) onphoto.append(onphotoBody());
-  } else el.belayBox = null;
+  }
   const nameIn = h('input', { type: 'text', value: r.name, id: 'f-name', oninput: bind('name'), onkeydown: ev => {
     if (ev.key === 'Enter' && !r.line) { ev.preventDefault(); const b = $('#f-draw-route'); if (b) b.focus(); }
   } });
@@ -412,22 +410,22 @@ function renderForm() {
       [['', 'normale'], ['project', 'projet'], ['closed', 'fermée']].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))));
   const drawcall = n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé de cette voie' : elsewhere ? 'Tracer aussi sur cette photo' : 'Tracer cette voie'),
     h('span', { class: 'note' }, n ? 'Un seul point posé pour l\'instant.' : elsewhere ? 'Elle est tracée sur ' + elsewhere + ' ; cliquez sur celle-ci, du pied au sommet.' : 'Cliquez ensuite sur la photo, du pied au sommet.')) : null;
-  const trace = S.traceTab ? [startCard(r), bigwall(r), onphoto, traceActions(r)].filter(Boolean) : null;
-  if (trace && !trace.length) trace.push(h('p', { class: 'note' }, 'Tracez d\'abord la voie sur la photo.'));
-  if (!S.traceTab) el.belayBox = null;
   el.form.replaceChildren(...[
     h('div', { class: 'titlerow' }, numIn, nameIn),
     // « Tracer cette voie » juste sous le titre : l'étape suivante d'une voie neuve reste en vue
     // voie tracée sur une autre photo seulement : on peut la tracer aussi sur celle-ci (une voie à la jonction de deux photos)
     drawcall,
-    formTabs(),
-    ...(trace || [metaRow,
+    metaRow,
     gradeErr,
     gradePad(gradeIn),
     el.calc = h('p', { class: 'note calc', id: 'f-calc', hidden: true }),
     h('label', null, 'Ouvreur(s)', h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: 'séparés par des virgules', oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
     descField(r),
-    warnBox])].filter(Boolean));
+    warnBox,
+    toolboxCard(r),
+    startCard(r),
+    bigwall(r),
+    onphoto].filter(Boolean));
   syncBelayBox(); syncCalc();
 }
 

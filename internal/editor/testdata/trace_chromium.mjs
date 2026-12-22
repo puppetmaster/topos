@@ -11,8 +11,6 @@ import { spawn } from 'node:child_process';
 const { BASE, CHROMIUM = 'chromium', TOPO_DIR, WORK } = process.env;
 if (!BASE || !TOPO_DIR || !WORK) { console.error('BASE, TOPO_DIR et WORK sont obligatoires'); process.exit(2); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// onglet de la fiche de la voie (« infos » ou « trace ») : choisi s'il ne l'est pas déjà
-const tab = t => P.ev(`(()=>{const b=document.querySelector('#f-tab-${t}'); if(b && b.getAttribute('aria-selected')!=='true') b.click(); return !!b;})()`).then(r => sleep(150).then(() => r));
 let failed = 0;
 const ok = (name, cond, extra = '') => { console.log((cond ? 'OK    ' : 'ECHEC ') + name + (extra !== '' ? ' : ' + extra : '')); if (!cond) failed++; };
 
@@ -101,14 +99,11 @@ try {
     /^\+ Voie après celle-ci\|.*Renuméroter.*\|Supprimer la voie…$/.test(menuTxt) && !/Simplifier|Départ commun|Effacer le tracé/.test(menuTxt), menuTxt);
   await P.press('Escape', 0, 'Escape'); await sleep(150);
   ok('consigne au bout de la barre d\'outils', await P.ev(`!!document.querySelector('.toolbar > #f-toolhelp') && document.querySelector('#f-toolhelp').textContent.length > 0`));
-  // onglet Tracé de la fiche : actions du tracé (Simplifier…, Départ commun…, Effacer le tracé en dernier) ; onglet retenu
-  await tab('trace');
-  const actTxt = await P.ev(`[...document.querySelectorAll('#f-traceacts button')].map(b=>b.textContent).join('|')`);
-  ok('onglet Tracé : Simplifier…, Départ commun…, puis Effacer le tracé en dernier', /^Simplifier…\|Départ commun…\|.*Effacer le tracé$/.test(actTxt), actTxt);
-  ok('onglet Tracé : Infos masquées', !await shown('#f-grade') && !await shown('#f-openers'));
-  ok('onglet retenu', await P.ev(`localStorage.getItem('topo.edit.tracetab')`) === '1');
-  await tab('infos');
-  ok('onglet Infos : cotation, pas de carte du tracé', await shown('#f-grade') && !await shown('#f-traceacts'));
+  // fiche sur une page : données de la voie, puis la boîte à outils du tracé (ouverte par défaut), puis les cartes
+  const actTxt = await P.ev(`[...document.querySelectorAll('#f-toolbox button')].map(b=>b.textContent).join('|')`);
+  ok('boîte à outils : Simplifier…, Départ commun…, …, Effacer le tracé en dernier', /^Simplifier…\|Départ commun…\|.*Effacer le tracé$/.test(actTxt), actTxt);
+  ok('boîte à outils : ouverte, sous les données de la voie, avant les cartes', await P.ev(`(()=>{const b=document.querySelector('#f-toolbox'), g=document.querySelector('#f-grade'), o=document.querySelector('#f-onphoto'); return !!b && b.open && !!g && !!(g.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) && (!o || !!(b.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING));})()`));
+  ok('fiche : plus d\'onglets', await P.ev(`!document.querySelector('.formtabs, #f-tab-infos')`));
   ok('Aimant : interrupteur avec les actions du tracé, plus dans le menu', await P.ev(`!!document.querySelector('#f-ctxbar #f-magnet')`));
   // mode normal : la liste et ‹ › de la fiche choisissent la voie ; pas de ‹ voie › en double sous la photo, ni Infos
   // ni Annuler (l'en-tête et la colonne les portent)
@@ -185,7 +180,7 @@ try {
   await P.press('z', 2, 'KeyZ'); await sleep(200); await P.press('z', 2, 'KeyZ'); await sleep(300);
   ok('autre départ : Ctrl+Z le retire', !(await P.ev(`(${r3}.line.starts||[]).length`)));
   // style du tracé (fiche de la voie, « Sur la photo ») : tirets, liseré, épaisseur ; une étape d'annulation par réglage
-  await P.ev(`${E}.selectRoute(${r3}.id)`); await sleep(200); await tab('trace');
+  await P.ev(`${E}.selectRoute(${r3}.id)`); await sleep(200);
   await P.ev(`(()=>{const d=document.querySelector('#f-onphoto'); if (d && !d.open) d.open = true;})()`); await sleep(300);
   const us = await P.ev(`${E}.S.undo.length`);
   await P.ev(`document.querySelector('#f-ls-dash button[data-dash="dashed"]').click()`); await sleep(200);

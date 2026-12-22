@@ -952,10 +952,10 @@ const HELP_SECTOR = [
     ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur), Retour arrière retire le dernier point ; Entrée, Échap, double-clic ou « Terminer » (un Ctrl+Z juste après retire tout le tracé) ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable) ; les numéros, noms et cotations des autres voies ne détournent pas le tracé (Alt / Ctrl + clic, la liste ou ◀ ▶ en plein écran : changer de voie)'],
     ['Prolonger depuis le pied / le sommet', 'sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton de la barre de la voie passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : « Au pied » dans la carte Départ de la fiche'],
     ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
-    ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : fiche de la voie, onglet Tracé › Effacer le tracé)'],
+    ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : fiche de la voie, boîte à outils du tracé › Effacer le tracé)'],
   ]],
   ['Tracé', [
-    ['Barre de la voie', 'dans la barre des outils, après eux : la voie choisie, et en outil Sélection : type du nœud (menu), prolonger un bout, retirer ; interrupteur Aimant ; au bout, la consigne de l\'outil. Le reste dans la fiche de la voie, onglet Tracé'],
+    ['Barre de la voie', 'dans la barre des outils, après eux : la voie choisie, et en outil Sélection : type du nœud (menu), prolonger un bout, retirer ; interrupteur Aimant ; au bout, la consigne de l\'outil. Le reste dans la boîte à outils du tracé, dans la fiche de la voie'],
     ['Maj + clic', 'outil Sélection : insérer un point au milieu du tracé, aussi près du premier et du dernier segment : près de la courbe sans la déformer (le nouveau nœud est lisse), ailleurs sur le segment le plus proche'],
     ['Glisser un point', 'le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)'],
     ['Glisser une poignée', 'courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante'],
@@ -983,8 +983,8 @@ const HELP_SECTOR = [
     ['Nœud partagé', 'nœud confondu (4 décimales) avec des nœuds d\'autres voies : « Partagé avec 10, 11 » ; relais communs au sommet compris'],
     ['Déplacer ensemble (bouton, actif par défaut)', 'glisser un nœud partagé déplace aussi ceux des autres voies, poignées relatives comprises ; une seule entrée d\'annulation'],
     ['Alt + glisser un nœud', 'ne déplace que cette voie (Alt + clic sur un tracé change toujours de voie ; un clic n\'est pas un glisser)'],
-    ['Départ commun avec…', 'fiche de la voie, onglet Tracé : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée (ou amener un point de la voie d\'origine sur son pied), la fait partir de ce point'],
-    ['Simplifier…', 'fiche de la voie, onglet Tracé : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
+    ['Départ commun avec…', 'boîte à outils du tracé (fiche de la voie) : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée (ou amener un point de la voie d\'origine sur son pied), la fait partir de ce point'],
+    ['Simplifier…', 'boîte à outils du tracé (fiche de la voie) : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
   ]],
   ['Voies', [
     ['Numéro puis Entrée', 'sélectionner une voie (ex. 12 ↵)'],

@@ -418,12 +418,12 @@ function initDom() {
   el.guide = h('div', { class: 'guide', hidden: true });
 
   // actions sur le tracé de la voie choisie (outil Sélection), à droite de la barre d'outils. Type du ou des nœuds
-  // sélectionnés (un menu), prolonger un bout, retirer ; le reste dans l'onglet « Tracé » de sa fiche.
+  // sélectionnés (un menu), prolonger un bout, retirer ; le reste dans la boîte à outils du tracé, dans sa fiche.
   el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true });
   el.extendBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-extend', hidden: true, 'aria-pressed': 'false', onclick: () => startExtend(el.extendBtn.dataset.end) });
   el.removePtBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-removept', onclick: () => removeSelPts() },
     svgIco([sv('path', { d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5' })]), h('span', { class: 'lb' }, 'Retirer'));
-  // les actions plus rares sur le tracé (simplifier, départ commun, positions, effacer) : onglet « Tracé » de la fiche
+  // les actions plus rares sur le tracé (simplifier, départ commun, positions, effacer) : boîte à outils du tracé, dans la fiche
   // voie choisie dans la barre d'outils (une seule barre au-dessus de la photo, jamais sur la photo) : pastille, nom et
   // cotation après les outils, puis à droite les actions sur le tracé (outil Sélection) et le nœud partagé
   el.ctxNum = h('span', { class: 'ctxnum', 'aria-hidden': 'true' });
