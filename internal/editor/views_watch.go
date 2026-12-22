@@ -132,8 +132,10 @@ func (s *Server) active(h http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) watch(ctx context.Context) {
-	prev := s.signature()
+// watch suit les changements à partir de prev, signature relevée par l'appelant avant de lancer la goroutine :
+// relevée ici, elle manquerait un fichier écrit entre le démarrage du serveur et la première exécution de la
+// goroutine (tardive sur une machine chargée), qui ne serait alors jamais signalé.
+func (s *Server) watch(ctx context.Context, prev map[string]string) {
 	s.lastReq.CompareAndSwap(0, time.Now().UnixNano()) // démarrage : rythme actif
 	t := time.NewTimer(watchActive)
 	defer t.Stop()

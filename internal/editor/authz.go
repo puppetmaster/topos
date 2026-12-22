@@ -83,7 +83,8 @@ func Start(ctx context.Context, opts Options) (*Server, error) {
 	}
 	s.startPresence()
 	s.wg.Add(2)
-	go func() { defer s.wg.Done(); s.watch(runCtx) }()
+	sig := s.signature()
+	go func() { defer s.wg.Done(); s.watch(runCtx, sig) }()
 	go func() { defer s.wg.Done(); s.buildLoop(runCtx) }()
 	if opts.AutoVersion >= 0 {
 		s.wg.Add(1)
