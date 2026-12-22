@@ -188,33 +188,21 @@ function belayClick(i) {
 }
 
 // « Retirer » de la barre de la voie (au doigt, sans clic droit ni Suppr) : le ou les nœuds sélectionnés ; une voie
-// garde au moins 2 points (pour tout effacer : ⋯ de la voie › Effacer le tracé)
+// garde au moins 2 points (pour tout effacer : fiche, onglet Tracé › Effacer le tracé)
 function removeSelPts() {
   const r = selRoute(), l = r && r.line, idx = l ? S.selPts.filter(i => l.points[i]) : [];
   if (!idx.length) return;
-  if (l.points.length - idx.length < 2) return toast('Une voie garde au moins 2 points. Pour effacer tout le tracé : menu ⋯ de la voie › Effacer le tracé.', 'warn');
+  if (l.points.length - idx.length < 2) return toast('Une voie garde au moins 2 points. Pour effacer tout le tracé : fiche de la voie, onglet Tracé › Effacer le tracé.', 'warn');
   if (idx.length > 1) deleteSelection(); else deletePoint(idx[0]);
 }
 
-// Le menu ⋯ de la voie, le seul : en tête de sa fiche (ordinateur, tablette, téléphone). Deux groupes, la voie dans la
-// liste (ajouter après, variante, monter, descendre, renuméroter) et son tracé sur la photo affichée (simplifier, départ
-// commun, positions, effacer), puis Supprimer. Voie d'un secteur voisin (r.ext) : son tracé seulement.
-function routeMenuItems() {
-  const r = selRoute(), i = S.routes.findIndex(x => x.id === S.sel), ext = !!(r && r.ext);
+// Actions sur le tracé de la voie choisie, sur la photo affichée (simplifier, départ commun, autres départs, positions,
+// effacer) : onglet « Tracé » de la fiche (traceActions) ; pour une voie d'un secteur voisin, son menu ⋯.
+function traceItems(r) {
   const l = r && r.line && r.line.photo === S.photoId ? r.line : null, few = !l || l.points.length < 3;
   // les panneaux d'outil (simplifier, départ commun) s'ouvrent depuis l'outil Sélection
   const sel = fn => () => { if (S.mode !== 'select') setMode('select'); fn(); };
-  const list = ext ? [] : [
-    { title: 'Dans la liste' },
-    { label: '+ Voie après celle-ci', note: 'prend le numéro suivant ; décale les suivantes si besoin', onclick: () => addRoute() },
-    { label: '+ Variante de cette voie', note: 'numéro à suffixe (23b, 23c…) : les autres numéros ne bougent pas', disabled: i < 0 || !Renum.parse(S.routes[i].num), onclick: () => addVariant() },
-    { label: '↑ Monter dans la liste', disabled: i <= 0, onclick: () => moveRoute(-1) },
-    { label: '↓ Descendre dans la liste', disabled: i < 0 || i >= S.routes.length - 1, onclick: () => moveRoute(1) },
-    { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, onclick: () => renumberInOrder() },
-  ];
   return [
-    ...list,
-    { title: 'Tracé sur la photo' },
     { label: 'Simplifier…', note: !l ? 'pas tracée sur cette photo' : few ? 'au moins 3 points' : 'moins de points, même courbe', disabled: few, onclick: sel(openSimplify) },
     { label: 'Départ commun…', note: 'reprendre le début d\'une autre voie', disabled: !l, onclick: sel(openCommon) },
     { label: '+ Autre départ', note: !l || l.points.length < 2 ? 'tracez d\'abord la voie' : (l.starts || []).length >= START_MAX ? START_MAX + ' au plus' : 'un second pied, qui rejoint la voie', disabled: !l || l.points.length < 2 || (l.starts || []).length >= START_MAX, onclick: openStart },
@@ -222,7 +210,23 @@ function routeMenuItems() {
     { label: 'Cotation : position automatique', note: 'et les étiquettes des longueurs', disabled: !l || (!l.grade_pos && !hasPitchPos(l)), onclick: resetGradePos },
     { label: 'Pastille : retour au pied de la voie', disabled: !l || !l.label, onclick: resetLabel },
     { label: 'Effacer le tracé', danger: true, disabled: !l, onclick: clearLine },
-    ...(ext ? [] : ['-', { label: 'Supprimer la voie…', danger: true, onclick: () => deleteRoute() }]),
+  ];
+}
+
+// Le menu ⋯ de la voie, en tête de sa fiche (ordinateur, tablette, téléphone) : la voie dans la liste (ajouter après,
+// variante, monter, descendre, renuméroter), puis Supprimer. Le tracé est dans l'onglet « Tracé » de la fiche. Voie
+// d'un secteur voisin (r.ext, fiche sans onglets) : son tracé seulement.
+function routeMenuItems() {
+  const r = selRoute(), i = S.routes.findIndex(x => x.id === S.sel), ext = !!(r && r.ext);
+  if (ext) return traceItems(r);
+  return [
+    { label: '+ Voie après celle-ci', note: 'prend le numéro suivant ; décale les suivantes si besoin', onclick: () => addRoute() },
+    { label: '+ Variante de cette voie', note: 'numéro à suffixe (23b, 23c…) : les autres numéros ne bougent pas', disabled: i < 0 || !Renum.parse(S.routes[i].num), onclick: () => addVariant() },
+    { label: '↑ Monter dans la liste', disabled: i <= 0, onclick: () => moveRoute(-1) },
+    { label: '↓ Descendre dans la liste', disabled: i < 0 || i >= S.routes.length - 1, onclick: () => moveRoute(1) },
+    { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, onclick: () => renumberInOrder() },
+    '-',
+    { label: 'Supprimer la voie…', danger: true, onclick: () => deleteRoute() },
   ];
 }
 

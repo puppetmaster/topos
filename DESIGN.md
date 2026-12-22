@@ -656,7 +656,7 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
   panneau d'outil ni calage) : « Prolonger », le type des nœuds (`#f-nodetype`, un menu qui montre le type actuel),
   « Retirer », et le menu « Tracé » (`#f-ctxmore`, `ctxMoreItems` : Simplifier…, Départ commun…, aimant, positions,
   effacer) ; puis le nœud partagé (`.sharedgrp`). Avec des actions, la barre reste sur une ligne (`:has`) : le nom
-  s'abrège et les actions défilent. La consigne de l'outil (`#f-toolhelp`) est dans la barre du bas (`.stagebar`).
+  s'abrège et les actions défilent. La consigne de l'outil (`#f-toolhelp`) est au bout de la barre d'outils, sur une ligne (texte entier en infobulle). La fiche de la voie a deux onglets, « Infos » et « Tracé » (`S.traceTab`, retenu) : le second réunit départ, grande voie, « Sur la photo » et les actions du tracé (`traceItems`) ; le menu ⋯ de la voie (`routeMenuItems`) ne garde que la liste et Supprimer.
   Une seule famille de boutons dans la barre (fin d'`edit.css`) : outils en groupe segmenté, seul l'outil actif en
   couleur ; le reste sans cadre, même hauteur ; « Terminer » seul bouton plein ; enfoncé ou menu ouvert : teinte légère.
   Ctrl+Z dans `#f-name` pas encore modifié (`!S.typing`, le curseur y est posé à la fin d'un tracé) : annulation de

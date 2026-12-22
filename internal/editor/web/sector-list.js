@@ -297,9 +297,26 @@ function applyGrade(r) {
 }
 
 
-// fiche : les données de la voie (numéro et nom en titre ; cotation, longueur et statut sur une ligne ; ouvreurs,
-// description, interdiction), puis deux cartes repliables dont l'en-tête résume le contenu : « Grande voie » et
-// « Sur la photo » (rendu du nom, relais ; état mémorisé) ; les actions sur le tracé sont dans la barre de la voie, sur la photo
+// actions sur le tracé (traceItems), au bas de l'onglet « Tracé » : une ligne par action, sa précision à côté
+function traceActions(r) {
+  if (!r.line || r.line.photo !== S.photoId) return null;
+  const items = traceItems(r);
+  return h('div', { class: 'traceacts', id: 'f-traceacts', role: 'group', 'aria-label': 'Actions sur le tracé' },
+    items.map(it => h('div', { class: 'traceact' + (it.danger ? ' danger' : '') },
+      h('button', { type: 'button', class: it.danger ? 'linkbtn danger' : 'btn sm', disabled: it.disabled || null, onclick: it.onclick }, it.label),
+      it.note ? h('span', { class: 'note' }, it.note) : null)));
+}
+
+// onglets de la fiche : « Infos » (les données de la voie) et « Tracé » (tout ce qui touche au trait) ; retenu
+function formTabs() {
+  const tab = (id, label) => h('button', { type: 'button', class: 'btn sm', role: 'tab', id: 'f-tab-' + id, 'aria-selected': String((S.traceTab ? 'trace' : 'infos') === id),
+    onclick: () => { const t = id === 'trace'; if (S.traceTab === t) return; S.traceTab = t; pref('tracetab', t); renderForm(); } }, label);
+  return h('div', { class: 'seg formtabs', role: 'tablist', 'aria-label': 'Fiche de la voie' }, tab('infos', 'Infos'), tab('trace', 'Tracé'));
+}
+
+// fiche : numéro et nom en titre, puis deux onglets. « Infos » : cotation, longueur et statut sur une ligne, ouvreurs,
+// description, interdiction. « Tracé » : départ, grande voie, « Sur la photo » (étiquettes, nom, style ; cartes repliables
+// dont l'en-tête résume le contenu), puis les actions sur le tracé. « Tracer cette voie » reste sous le titre, dans les deux.
 function renderForm() {
   const r = selRoute();
   syncRoutesView();
@@ -393,22 +410,24 @@ function renderForm() {
       h('span', { class: 'unit', 'aria-hidden': 'true' }, 'm'))),
     h('label', null, 'Statut', h('select', { id: 'f-status', onchange: bind('status') },
       [['', 'normale'], ['project', 'projet'], ['closed', 'fermée']].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))));
+  const drawcall = n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé de cette voie' : elsewhere ? 'Tracer aussi sur cette photo' : 'Tracer cette voie'),
+    h('span', { class: 'note' }, n ? 'Un seul point posé pour l\'instant.' : elsewhere ? 'Elle est tracée sur ' + elsewhere + ' ; cliquez sur celle-ci, du pied au sommet.' : 'Cliquez ensuite sur la photo, du pied au sommet.')) : null;
+  const trace = S.traceTab ? [startCard(r), bigwall(r), onphoto, traceActions(r)].filter(Boolean) : null;
+  if (trace && !trace.length) trace.push(h('p', { class: 'note' }, 'Tracez d\'abord la voie sur la photo.'));
+  if (!S.traceTab) el.belayBox = null;
   el.form.replaceChildren(...[
     h('div', { class: 'titlerow' }, numIn, nameIn),
-    metaRow,
+    // « Tracer cette voie » juste sous le titre : l'étape suivante d'une voie neuve reste en vue
+    // voie tracée sur une autre photo seulement : on peut la tracer aussi sur celle-ci (une voie à la jonction de deux photos)
+    drawcall,
+    formTabs(),
+    ...(trace || [metaRow,
     gradeErr,
     gradePad(gradeIn),
     el.calc = h('p', { class: 'note calc', id: 'f-calc', hidden: true }),
     h('label', null, 'Ouvreur(s)', h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: 'séparés par des virgules', oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
     descField(r),
-    warnBox,
-    // « Tracer cette voie » juste sous la description : l'étape suivante d'une voie neuve reste en vue
-    // voie tracée sur une autre photo seulement : on peut la tracer aussi sur celle-ci (une voie à la jonction de deux photos)
-    n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé de cette voie' : elsewhere ? 'Tracer aussi sur cette photo' : 'Tracer cette voie'),
-      h('span', { class: 'note' }, n ? 'Un seul point posé pour l\'instant.' : elsewhere ? 'Elle est tracée sur ' + elsewhere + ' ; cliquez sur celle-ci, du pied au sommet.' : 'Cliquez ensuite sur la photo, du pied au sommet.')) : null,
-    startCard(r),
-    bigwall(r),
-    onphoto].filter(Boolean));
+    warnBox])].filter(Boolean));
   syncBelayBox(); syncCalc();
 }
 

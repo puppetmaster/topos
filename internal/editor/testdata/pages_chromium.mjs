@@ -24,6 +24,8 @@ if (!BASE || !TOPO_DIR || !WORK) { console.error('BASE, TOPO_DIR et WORK sont ob
 // PNG 1 × 1 gris : tuile de carte de remplacement
 const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4BwAAzgDNh4GmLwAAAABJRU5ErkJggg==';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// onglet de la fiche de la voie (« infos » ou « trace ») : choisi s'il ne l'est pas déjà
+const tab = t => P.ev(`(()=>{const b=document.querySelector('#f-tab-${t}'); if(b && b.getAttribute('aria-selected')!=='true') b.click(); return !!b;})()`).then(r => sleep(150).then(() => r));
 let failed = 0;
 // waitFile : attend (15 s au plus) que le fichier vérifie pred ; enregistrement différé de l'éditeur. Ne lève pas :
 // la vérification qui suit signale l'échec avec le contenu.
@@ -155,7 +157,7 @@ try {
   ok('relais posé sur la voie 5', await P.ev(`document.querySelectorAll('#ov use').length`) > 0);
 
   // voie 6 : départ commun avec le relais de la voie 5
-  await pick(6);
+  await pick(6); await tab('trace');
   ok('carte Départ hors de « Grande voie »', await P.ev(`!!document.querySelector('#f-startcard') && !document.querySelector('#f-bigwall #f-startcard')`));
   await P.ev(`document.querySelector('#f-startcard').open = true`); await sleep(100);
   await P.click('#f-start-other'); await P.settle();
@@ -409,8 +411,8 @@ try {
     await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
   };
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
-  await P.ev(`localStorage.removeItem('topo.edit.onphoto')`);
-  await loadSector('#voie-2');
+  await P.ev(`localStorage.removeItem('topo.edit.onphoto'); localStorage.removeItem('topo.edit.tracetab')`);
+  await loadSector('#voie-2'); await tab('infos');
   ok('fiche : cotation, longueur et statut sur une ligne, plus de repli « Plus »', await P.ev(`(() => { const m = document.querySelector('#detailview .metarow'); return !!m && ['#f-grade','#f-length','#f-status'].every(q => !!m.querySelector(q)) && !document.querySelector('#f-data'); })()`));
   ok('fiche : interdiction vide = un lien, remplie = le champ', await P.ev(`(() => { const r = S.routes.find(x => x.id === S.sel); return r.warning ? !!document.querySelector('#f-warning') : !!document.querySelector('#f-warn-add') && !document.querySelector('#f-warning'); })()`));
   if (await P.ev(`!!document.querySelector('#f-warn-add')`)) {
@@ -419,6 +421,8 @@ try {
   }
   ok('fiche : numéro et nom en titre, voie précédente et suivante', await P.ev(`!!document.querySelector('#detailview .titlerow #f-num') && !!document.querySelector('#detailview .titlerow #f-name') && !!document.querySelector('#f-prev') && !!document.querySelector('#f-next') && !document.querySelector('.detailtitle')`));
   ok('fiche : plus de « Plus d\'options »', await P.ev(`!document.querySelector('#f-more')`));
+  ok('fiche : onglet Infos par défaut, sans carte du tracé', await P.ev(`document.querySelector('#f-tab-infos').getAttribute('aria-selected') === 'true' && !document.querySelector('#f-onphoto')`));
+  await tab('trace');
   ok('fiche : « Sur la photo » replié, sans contenu construit', await P.ev(`(() => { const d = document.querySelector('#f-onphoto'); return !!d && !d.open && !document.querySelector('#f-nameon'); })()`));
   await P.click('#f-onphoto > summary'); await sleep(300);
   ok('« Sur la photo » : nom le long du tracé, côté, position, taille', await P.ev(`['#f-nameon','#f-nameside','#f-nameat','#f-namesize','#f-namesizer'].every(q => !!document.querySelector('#f-onphoto ' + q))`));
@@ -441,7 +445,7 @@ try {
   ok('voisines : ajoutée, choisie, outil Tracer, hors de la liste des voies', await P.ev(`(() => { const r = selRoute(); return !!r && !!r.ext && S.mode === 'draw' && !S.routes.includes(r) && /^P/.test(r.num) && !!document.querySelector('#f-border-open') && !document.querySelector('#f-num'); })()`));
   await P.click('#f-border-del'); await P.settle();
   ok('voisines : « Retirer de ce secteur »', await P.ev(`!borders().length && !selRoute()`));
-  await loadSector('#voie-2');
+  await loadSector('#voie-2'); await tab('trace');
   ok('« Sur la photo » : rouvert au rechargement', await P.ev(`document.querySelector('#f-onphoto').open && !!document.querySelector('#f-nameon')`));
   await P.click('#f-onphoto > summary'); await sleep(200);
   ok('« Sur la photo » : refermé, état oublié', await P.ev(`!document.querySelector('#f-onphoto').open && localStorage.getItem('topo.edit.onphoto')==='0'`));
