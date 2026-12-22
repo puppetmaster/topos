@@ -31,12 +31,21 @@ var ErrConflict = errors.New("des modifications faites ailleurs touchent les mê
 var ErrUnrelated = errors.New("le dépôt contient déjà d'autres données que celles de ce dossier (mêmes fichiers, contenus différents) : rien n'a été fusionné")
 
 // NoBranchError : le dépôt distant a des versions, mais pas sur la branche locale.
+// Related : celles de ses branches qui partagent l'historique du dossier (même topo, le
+// dossier est seulement sur une autre branche, ex. une copie d'essai) ; vide : d'autres
+// données.
 type NoBranchError struct {
 	Branch   string
 	Branches []string
+	Related  []string
 }
 
 func (e *NoBranchError) Error() string {
+	if len(e.Related) > 0 {
+		return fmt.Sprintf("ce dossier est sur la branche %s, mais le dépôt n'a que la branche %s, du même topo : rien n'a été envoyé ; "+
+			"repassez ce dossier sur la branche %s (git switch %s, puis git merge %s), ou publiez depuis le dossier du topo qui est sur %s",
+			e.Branch, strings.Join(e.Branches, ", "), e.Related[0], e.Related[0], e.Branch, e.Related[0])
+	}
 	return fmt.Sprintf("le dépôt contient déjà d'autres données (branche %s), mais pas de branche %s : choisissez un dépôt vide ou un dépôt de données de topo",
 		strings.Join(e.Branches, ", "), e.Branch)
 }
@@ -187,7 +196,13 @@ func (r *Repo) Sync(ctx context.Context, o SyncOptions) (SyncResult, error) {
 				}
 			}
 			if len(bs) > 0 {
-				return res, &NoBranchError{Branch: b, Branches: bs}
+				nb := &NoBranchError{Branch: b, Branches: bs}
+				for _, x := range bs {
+					if _, err := r.run(ctx, nil, "merge-base", "HEAD", "refs/remotes/origin/"+x); err == nil {
+						nb.Related = append(nb.Related, x)
+					}
+				}
+				return res, nb
 			}
 		}
 		out, err := r.run(ctx, nil, "rev-list", "--count", "HEAD")

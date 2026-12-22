@@ -42,6 +42,7 @@ const (
 	fixTypst     = "typst"    // PDF impossible (typst absent, délai dépassé) : publier sans le PDF
 	fixScope     = "scope"    // jeton sans un droit nécessaire : en créer un nouveau
 	fixDataRepo  = "datarepo" // dépôt des données choisi : d'autres données, sans lien avec le dossier
+	fixBranch    = "branch"   // même topo dans le dépôt, mais le dossier est sur une autre branche
 	fixForge     = "forge"    // topo relié à un autre hébergeur que celui du compte : changer de compte
 	fixTopo      = "topo"     // erreurs du topo à corriger (page de vérification)
 	fixConflict  = "conflict" // modifications faites ailleurs sur les mêmes fichiers
@@ -59,12 +60,15 @@ func fixOf(err error) string {
 	msg := strings.ToLower(err.Error())
 	var of *otherForgeError
 	var se *forge.ScopeError
+	var nb *history.NoBranchError
 	switch {
+	case errors.As(err, &nb) && len(nb.Related) > 0:
+		return fixBranch
 	case errors.As(err, &of):
 		return fixForge
 	case errors.As(err, &se):
 		return fixScope
-	case errors.Is(err, history.ErrUnrelated), errors.As(err, new(*history.NoBranchError)):
+	case errors.Is(err, history.ErrUnrelated), errors.As(err, &nb):
 		return fixDataRepo
 	case errors.Is(err, forge.ErrAuth), containsAny(msg, "authentication failed", "could not read username", "invalid username or password",
 		"returned error: 401", "returned error: 403"), strings.Contains(msg, "permission to") && strings.Contains(msg, "denied"):

@@ -342,6 +342,8 @@ async function publishDialog() {
       datarepo: [h('p', null, 'Le dépôt choisi pour les données ne correspond pas à ce dossier :'), h('p', { class: 'puberr' }, j.error),
         h('p', { class: 'note' }, 'Choisissez un autre dépôt (ou un dépôt vide). Pour reprendre sur cette machine un topo déjà sauvegardé, ouvrez plutôt une copie du dépôt (git clone) dans un dossier vide.'),
         h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => chooseRepo('data') }, 'Choisir un autre dépôt'))],
+      branch: [h('p', null, 'Ce dossier n\'est pas sur la même branche que le dépôt des données :'), h('p', { class: 'puberr' }, j.error),
+        h('p', { class: 'note' }, 'Le dépôt est le bon : ne le changez pas. Vos modifications sont dans ce dossier, rien n\'est perdu.')],
       scope: [h('p', null, 'Le jeton donné à croquis n\'a pas tous les droits nécessaires :'), h('p', { class: 'puberr' }, j.error),
         h('p', { class: 'note' }, 'Créez un nouveau jeton en cochant les droits indiqués, puis collez-le à la place de l\'ancien.'),
         h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Créer un nouveau jeton'))],
