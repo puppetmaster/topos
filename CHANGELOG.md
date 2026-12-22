@@ -9,6 +9,16 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Android : quand Android coupe le moteur de la page faute de mémoire (grosses photos, tablette chargée), la page
+  est recréée et rouverte où l'on était, au lieu d'arrêter toute l'application. Si elle retombe sans cesse, un message
+  le dit au lieu de recharger en boucle. L'éditeur reçoit une limite de mémoire (un quart de celle de l'appareil,
+  entre 256 Mo et 1 Go).
+
+### Ajouté
+- Android : Retour › « Journal (pour signaler un problème)… » montre l'appareil, la version d'Android et les
+  dernières lignes de l'éditeur, à copier.
+
 ## [0.19.0] - 2026-12-22
 
 ### Ajouté
