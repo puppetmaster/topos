@@ -19,12 +19,15 @@ const RATE = 4;
 const SECTOR = '/edit/site/demo/grand-mur';
 const ROUTES = 150;
 // Seuils (ms). Mesures de référence (portable, CPU ralenti 4 fois, machine chargée) : chargement 600 à 1100, presque
-// aucune tâche longue pendant les déplacements, zoom et stylet ; 100 à 300 par mouvement d'étiquette ou choix de voie.
+// aucune tâche longue pendant les déplacements, zoom et stylet ; glisser une étiquette : moins de 10 par mouvement
+// (seule la voie touchée est redessinée) ; 100 à 300 par choix de voie.
 const MAX_LOAD = 8000;        // navigation → photo affichée et toutes les voies tracées
 const MAX_TASK = 1500;        // la plus longue tâche d'un geste
 const MAX_TASKS_TOTAL = 6000; // somme des tâches longues d'un geste (CI : jusqu'à 2 500 pour le zoom)
-// Gestes faits de nombreuses actions qui redessinent chacune les tracés ou la liste : somme plus large.
-const MAX_DRAG_TOTAL = 20000; // glisser une étiquette, 30 mouvements (référence : ~150 ms par mouvement)
+// Glisser une étiquette : moins de 200 ms de tâches longues en tout ; tout redessiner à chaque mouvement (avant le
+// rendu gardé par voie) en faisait 2 300 en local et 6 800 en CI.
+const MAX_DRAG_TOTAL = 4000;  // glisser une étiquette, 30 mouvements
+// Choix de voies : chaque toucher refait la fiche de la voie ; somme plus large.
 const MAX_PICK_TOTAL = 15000; // choisir 10 voies, 20 touchers (référence : ~200 ms par toucher)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -185,6 +188,17 @@ try {
     for (let i = 1; i <= 60; i++) { await pen('mouseMoved', q[0] + i * 3, q[1] - i * 2); await sleep(16); }
     await pen('mouseReleased', q[0] + 180, q[1] - 120);
   });
+  // Rendus gardés d'une image à l'autre (routeMemo, setKids) : une voie non choisie modifiée est bien redessinée, et
+  // le dessin reste celui d'un rendu complet.
+  const fresh = await ev(`(async()=>{
+    const r = S.routes.find(x => x.id !== S.sel && x.line && x.line.photo === S.photoId && x.line.points.length >= 2);
+    r.color = '#123456'; renderSvg(); await new Promise(f => requestAnimationFrame(f));
+    const colored = document.querySelector('#ov path[data-line="' + r.id + '"]').getAttribute('stroke') === '#123456';
+    const kept = document.querySelector('#ov').innerHTML;
+    routeMemo.clear(); renderSvg();
+    return colored && kept === document.querySelector('#ov').innerHTML;
+  })()`);
+  ok('rendu gardé : voie modifiée redessinée, dessin identique à un rendu complet', fresh);
   ok('aucune erreur JavaScript', errs.length === 0, errs.slice(0, 5).join(' | '));
 } catch (e) {
   console.log('ECHEC exception : ' + (e.stack || e.message));
