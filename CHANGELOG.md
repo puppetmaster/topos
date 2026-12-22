@@ -28,6 +28,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   un lien vers la zone, avec ses numéros de voies), dans le PDF comme sur le site.
 
 ### Corrigé
+- Sous-secteurs : en petit, sur la vue d'ensemble, cotations, pastilles, relais et tracés se chevauchaient. Elle ne
+  dessine plus que les tracés, chacun avec son numéro écrit seul (couleur de la voie, liseré blanc), posé sur son pied
+  (au sommet si la place manque) sans chevaucher un autre numéro ni déborder de la photo ; cotations et relais sont sur les vues zoomées.
+  Nouveau réglage « tracés seuls » (`overlay: lines`) pour toute photo ; « tout » (`overlay: full`) rend l'ancien
+  affichage.
 - PDF : un texte d'annotation en « contour » avait son liseré blanc décalé vers la droite et le bas, qui rongeait les
   lettres ; il est de nouveau centré sur elles.
 

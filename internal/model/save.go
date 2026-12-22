@@ -163,7 +163,7 @@ type PhotoEdit struct {
 	NoTitle *bool   `json:"no_title,omitempty"`
 	// Part : nom du sous-secteur ; "" = clé retirée (vue d'ensemble). Nil = ne pas toucher.
 	Part *string `json:"part,omitempty"`
-	// Overlay : full | badges | none (vide = full, clé retirée du YAML).
+	// Overlay : full | lines | badges | none (vide = automatique, clé retirée du YAML).
 	// Nil = ne pas toucher.
 	Overlay *string `json:"overlay,omitempty"`
 	// PDFSide : left | right ; "" = clé retirée (au choix de la mise en page). Nil = ne pas toucher.

@@ -132,7 +132,7 @@ type photoJSON struct {
 	URL     string      `json:"url"`
 	W       int         `json:"w"`
 	H       int         `json:"h"`
-	Overlay string      `json:"overlay"` // full | badges | none
+	Overlay string      `json:"overlay"` // full | lines | badges | none ; vide = automatique
 	// PDFSide : côté de la photo à côté de sa liste dans le PDF (left | right ; vide = au choix).
 	PDFSide string `json:"pdf_side"`
 	// TextScale : facteurs de taille du texte de la photo (1 par défaut), à

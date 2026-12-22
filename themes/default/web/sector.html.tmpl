@@ -121,6 +121,7 @@
       </svg>
       {{range $p.Zones}}<span class="zone{{.Edges}}" style="left:{{pct .X}}%;top:{{pct .Y}}%;width:{{pct .W}}%;height:{{pct .H}}%" aria-hidden="true"></span>
       {{end}}
+      {{range $p.Lines}}{{if .HasNum}}<span class="num-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .NumPos.X}}%;top:{{pct .NumPos.Y}}%;--c:{{.Color}};--h:{{halo .Color}};font-size:max(.5rem, {{printf "%.3f" $p.NumSize}}cqw)" aria-hidden="true">{{.Num}}</span>{{end}}{{end}}
       {{range $p.Lines}}{{if .Grade}}<span class="grade-tag" data-route="{{.RouteID}}" data-band="{{.Band}}" style="left:{{pct .GradePos.X}}%;top:{{pct .GradePos.Y}}%;--c:{{.Color}};--h:{{halo .Color}}" aria-hidden="true">{{.Grade}}</span>
       {{end}}{{end}}
       {{range $p.Lines}}{{$l := .}}{{range .Pitches}}<span class="pitch-tag" data-pr="{{$l.RouteID}}" data-pitch="{{.N}}" data-band="{{$l.Band}}" style="left:{{pct .Pos.X}}%;top:{{pct .Pos.Y}}%;--c:{{.Color}};--h:{{halo .Color}}" aria-hidden="true"><span class="pt-n">{{.N}}</span>{{if .Grade}}<span class="pt-g">{{.Grade}}</span>{{end}}</span>

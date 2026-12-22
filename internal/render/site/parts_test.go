@@ -42,6 +42,13 @@ routes:
 	if n := strings.Count(page, `id="voie-2"`); n != 1 {
 		t.Errorf("id voie-2 %d fois", n)
 	}
+	// vue d'ensemble avec cadres : tracés seuls (automatique) ; vues zoomées : tout
+	if n := strings.Count(page, `overlay-lines`); n != 1 {
+		t.Errorf("overlay-lines %d fois, attendu 1 (vue d'ensemble)", n)
+	}
+	if !strings.Contains(page, `<span class="num-tag" data-route=`) {
+		t.Error("vue d'ensemble : numéros seuls absents")
+	}
 	if strings.Contains(page, `href="#sous-secteur-annee-lumiere" style`) {
 		t.Error("zone sans zoom dessinée sur la vue d'ensemble")
 	}

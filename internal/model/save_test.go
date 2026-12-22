@@ -428,7 +428,7 @@ func TestSaveOverlay(t *testing.T) {
 		t.Fatalf("overlay non écrit ou commentaires perdus :\n%s", out)
 	}
 	s, err := LoadSector(p, nil)
-	if err != nil || s.Photos[0].Overlay != "none" || s.Photos[0].EffOverlay() != OverlayNone {
+	if err != nil || s.Photos[0].Overlay != "none" || s.EffOverlay(&s.Photos[0]) != OverlayNone {
 		t.Fatalf("%v %+v", err, s.Photos)
 	}
 	// l'ordre des clés : overlay après file
@@ -442,11 +442,14 @@ func TestSaveOverlay(t *testing.T) {
 	if out = set(nil); !strings.Contains(out, "overlay: badges") {
 		t.Errorf("nil a modifié l'overlay :\n%s", out)
 	}
-	// full et vide : clé retirée
-	for _, v := range []string{"full", ""} {
-		set(str("none"))
-		if out = set(str(v)); strings.Contains(out, "overlay") {
-			t.Errorf("%q : clé conservée :\n%s", v, out)
+	// vide (automatique) : clé retirée ; full et lines choisis : écrits
+	set(str("none"))
+	if out = set(str("")); strings.Contains(out, "overlay") {
+		t.Errorf("vide : clé conservée :\n%s", out)
+	}
+	for _, v := range []string{"full", "lines"} {
+		if out = set(str(v)); !strings.Contains(out, "overlay: "+v) {
+			t.Errorf("%q : non écrit :\n%s", v, out)
 		}
 	}
 	// valeur inconnue : refus, fichier intact

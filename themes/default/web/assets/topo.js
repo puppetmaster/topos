@@ -367,7 +367,7 @@
       routes.forEach(function (r) { r.classList.toggle('is-off', any && !active[r.dataset.band]); });
       wraps.forEach(function (w) {
         w.classList.toggle('is-filtering', any);
-        $$('.line, .relay, .badge, .grade-tag, .name-tag, .pitch-tag', w).forEach(function (e) { e.classList.toggle('is-off', any && !active[e.dataset.band]); });
+        $$('.line, .relay, .badge, .grade-tag, .name-tag, .pitch-tag, .num-tag', w).forEach(function (e) { e.classList.toggle('is-off', any && !active[e.dataset.band]); });
       });
       if (pinned && any) {
         var p = document.getElementById(pinned);
