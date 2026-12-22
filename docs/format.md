@@ -341,7 +341,7 @@ Image de calque (tracés d'un autre ouvreur…) superposée à la photo dans l'�
 | `warning` | [Avertissement](#avertissement) | | Interdiction ou avertissement propre à la voie. |
 | `description` | Markdown | | Description. |
 | `openers` | liste de textes | | Ouvreurs. |
-| `status` | `project` \| `closed` | | Voie en projet, ou fermée. |
+| `status` | `project` \| `closed` | | Voie en projet (tracé en pointillés), ou fermée : tracé gris en tirets, pastille barrée d'une croix rouge, mention « Fermée » en rouge dans les listes (PDF, page web, éditeur). |
 | `length` | entier (m) | somme des longueurs | Longueur de la voie. |
 | `pitches` | liste de [Longueur](#longueur) | | Longueurs d'une grande voie, du pied au sommet. |
 | `line` | [Tracé](#tracé) | | Tracé principal. |

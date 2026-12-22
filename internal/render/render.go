@@ -109,6 +109,9 @@ type LineView struct {
 	// interdit (SideRight…), vide si Warned est faux.
 	Warned   bool
 	WarnSide string
+	// Closed : voie fermée (status closed) : tracé gris (ClosedColor) en tirets, pastille
+	// barrée d'une croix à la couleur des avertissements.
+	Closed bool
 	// WarnOwn : la voie porte elle-même un `warning` (le tracé reçoit alors un
 	// liseré rouge ; les voies concernées par le seul avertissement de leur secteur
 	// ou de leur site n'ont que le sens interdit, pour ne pas noyer la photo).
@@ -137,6 +140,10 @@ type LineView struct {
 	Ref     *model.Route
 	FromIdx int
 }
+
+// ClosedColor, ClosedText : couleur du tracé et de la pastille d'une voie fermée, et
+// du texte posé dessus (cotation) : un gris neutre, lisible sur la roche comme sur le papier.
+const ClosedColor, ClosedText = "#8c8c8c", "#ffffff"
 
 // EffLineStyle renvoie le style effectif d'un tracé l de la photo p : épaisseur = thème × photo ×
 // tracé ; trait et liseré : ceux du tracé, sinon de la photo, sinon du thème. Un projet sans
@@ -786,6 +793,16 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		}
 		lv.Warned, lv.WarnSide, lv.WarnOwn = g.WarnSide != "", g.WarnSide, WarningText(r.Warning) != ""
 		lv.BadgeEasy, lv.BadgeHard = BadgeRange(rc, r)
+		if r.Status == "closed" { // voie fermée : grise, en tirets, longueurs comprises
+			lv.Closed, lv.Color, lv.TextColor = true, ClosedColor, ClosedText
+			lv.Dash, lv.Dotted, lv.BadgeEasy, lv.BadgeHard = model.DashDashed, false, "", ""
+			for k := range lv.PitchPieces {
+				lv.PitchPieces[k].Color = ClosedColor
+			}
+			for k := range lv.PitchLabels {
+				lv.PitchLabels[k].Color, lv.PitchLabels[k].TextColor = ClosedColor, ClosedText
+			}
+		}
 		out = append(out, lv)
 	}
 	by := make(map[*model.Route]*LineView, len(out))

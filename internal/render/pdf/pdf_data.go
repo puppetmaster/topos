@@ -431,6 +431,8 @@ type Line struct {
 	WarnSide string `json:"warn_side,omitempty"`
 	// WarnOwn : la voie porte son propre avertissement (liseré rouge du tracé).
 	WarnOwn bool `json:"warn_own,omitempty"`
+	// Closed : voie fermée : tracé gris en tirets, pastille barrée d'une croix.
+	Closed bool `json:"closed,omitempty"`
 	// PitchLabels : étiquettes des longueurs d'une grande voie (absentes sinon).
 	PitchLabels []PitchLabel `json:"pitch_labels,omitempty"`
 	// Pieces : une grande voie dessinée en morceaux entre relais, chacun à la

@@ -439,6 +439,7 @@ func pdfLine(lv render.LineView) Line {
 		l.Starts = append(l.Starts, p)
 	}
 	l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
+	l.Closed = lv.Closed
 	l.BadgeEasy, l.BadgeHard = lv.BadgeEasy, lv.BadgeHard
 	for _, pc := range lv.PitchPieces {
 		sg := lv.Segs[pc.Seg0:pc.Seg1]
@@ -476,9 +477,6 @@ func meta(r *model.Route) string {
 	if n := r.EffLength(); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d m", n))
 	}
-	if r.Status == "closed" {
-		parts = append(parts, "fermée")
-	}
 	return strings.Join(parts, " · ")
 }
 
@@ -508,6 +506,7 @@ func multiLabels(lang string) map[string]string {
 // pdfLabels : libellés du PDF (data.json, clé labels ; lus par topo.typ).
 var pdfLabels = map[string]render.Label{
 	"bolts":     {"dég.", "bolts"},
+	"closed":    {"Fermée", "Closed"},
 	"continued": {"(suite)", "(continued)"},
 	"credits":   {"Crédits", "Credits"},
 	"draft":     {"En construction", "Under construction"},
