@@ -20,6 +20,17 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Éditeur : « Télécharger le site… » (menu Aperçu, et Publier sans compte) construit le site web du topo dans une
   archive zip, PDF joint au choix, sans compte ni publication ; Publier sans compte propose aussi le PDF complet.
 
+### Modifié
+- Éditeur, secteur : un seul menu ⋯ par voie, en tête de sa fiche, partout : la voie dans la liste (ajouter après,
+  variante, monter, descendre, renuméroter), son tracé sur la photo (simplifier, départ commun, positions, effacer) et
+  Supprimer. Le menu « Tracé ▾ » de la barre d'outils disparaît.
+- Éditeur, secteur sur téléphone : la photo prend l'écran ; le panneau devient une feuille posée dessus, à trois crans
+  (fermé : la voie choisie entre ‹ et › ; aperçu : la moitié de l'écran ; complet). On la tire, on touche sa poignée
+  ou le nom de la voie ; Retour la referme d'abord. Plus de rangée « ‹ Voie… › » sous la photo.
+- Éditeur, secteur : l'orientation ne se saisit plus qu'une fois, sur la rose des vents ; le résultat s'écrit à côté
+  (« S, SE · Sud / Sud-Est »). Le champ texte en double disparaît ; un ancien texte libre reste affiché, avec
+  « Effacer ».
+
 ### Corrigé
 - Appli de bureau : au changement de dossier (ou retour à l'accueil), l'écran de chargement s'affiche tout de suite
   au lieu de l'ancien éditeur figé pendant son arrêt ; la page enregistre d'abord ce qui attendait, si bien que la
