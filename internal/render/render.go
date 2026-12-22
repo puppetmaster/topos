@@ -72,8 +72,11 @@ type LineView struct {
 	TextColor string
 	Dotted    bool
 	Segs      []geom.Bezier
-	Relays    []Relay    // relais intermédiaires puis relais final, du pied au sommet
-	Label     geom.Point // centre de la pastille numérotée (après placement : voir placeBadges)
+	// Starts : autres départs de la voie (model.Line.Starts), chacun de son pied à la
+	// jonction avec Segs ; dessinés comme le tracé, sans pastille ni relais.
+	Starts [][]geom.Bezier
+	Relays []Relay    // relais intermédiaires puis relais final, du pied au sommet
+	Label  geom.Point // centre de la pastille numérotée (après placement : voir placeBadges)
 	// Recalls : centres des étiquettes de rappel (model.Line.Labels), sur le tracé ; même
 	// pastille que Label, sans trait de rappel ni sens interdit.
 	Recalls []geom.Point
@@ -127,6 +130,15 @@ type LineView struct {
 	FromIdx int
 }
 
+// StartColor : couleur des autres départs d'une voie : celle de sa première longueur
+// (grande voie en morceaux colorés), sinon celle du tracé.
+func StartColor(lv LineView) string {
+	if len(lv.PitchPieces) > 0 && lv.PitchPieces[0].Color != "" {
+		return lv.PitchPieces[0].Color
+	}
+	return lv.Color
+}
+
 // CommonPart : le chemin de la référence du pied au point de départ d'une voie
 // à départ commun. Pieces : ses morceaux colorés (Index = rang de la longueur ;
 // vide si la référence n'est pas étiquetée), Seg0/Seg1 indexant Segs.
@@ -163,6 +175,8 @@ func PhotoScales(th *theme.Theme, p *model.Photo) Scales {
 // l'éditeur) : de quoi calculer sa géométrie finale.
 type LineInput struct {
 	Points [][2]float64
+	// Starts : autres départs, chacun de son pied à sa jonction comprise (model.Start.Path).
+	Starts [][][2]float64
 	// Nodes : poignées imposées de certains points (nil : tous auto).
 	Nodes []model.Node
 	Label *[2]float64 // position imposée de la pastille, ou nil
@@ -280,8 +294,10 @@ func LegendTypes(lines []LineView) []string {
 // LineGeom est la géométrie d'un tracé : béziers lissés, centre de la
 // pastille et de la cotation.
 type LineGeom struct {
-	Segs  []geom.Bezier
-	Label geom.Point
+	Segs []geom.Bezier
+	// Starts : voir LineView.
+	Starts [][]geom.Bezier
+	Label  geom.Point
 	// Recalls : voir LineView.
 	Recalls []geom.Point
 	// Leader, Foot : voir LineView.
@@ -366,6 +382,16 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 			pts[j] = geom.Point{X: q[0], Y: q[1]}
 		}
 		lv := LineView{Segs: geom.SmoothNodes(pts, GeomNodes(l.Nodes), aspect), Label: pts[0], Grade: l.Grade}
+		for _, sp := range l.Starts {
+			if len(sp) < 2 {
+				continue
+			}
+			q := make([]geom.Point, len(sp))
+			for j, p := range sp {
+				q[j] = geom.Point{X: p[0], Y: p[1]}
+			}
+			lv.Starts = append(lv.Starts, geom.SmoothNodes(q, nil, aspect))
+		}
 		if lv.Grade == "" {
 			lv.Grade = "?"
 		}
@@ -464,7 +490,7 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 	}
 	labels := placePitchLabels(views, pgrades, pfirst, pranges, ppos, aspect, append(obs, marks...), sc)
 	for k, lv := range views {
-		out[idx[k]] = LineGeom{Segs: lv.Segs, Label: lv.Label, Recalls: lv.Recalls, Leader: leaders[k], Foot: lv.Foot, Grade: lv.Grade, GradePos: lv.GradePos,
+		out[idx[k]] = LineGeom{Segs: lv.Segs, Starts: lv.Starts, Label: lv.Label, Recalls: lv.Recalls, Leader: leaders[k], Foot: lv.Foot, Grade: lv.Grade, GradePos: lv.GradePos,
 			NameText: lv.NameText, NamePath: lv.NamePath, NameScale: lv.NameScale, NameFactor: lv.NameFactor,
 			GradeScale: sc.Grade, BadgeScale: sc.Badge, Relays: lv.Relays, WarnSide: sides[k], PitchLabels: labels[k], PitchPieces: ppieces[k], PointSegs: psegs[k]}
 	}
@@ -647,7 +673,13 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			pitchGrades = pitchGrades[first:]
 		}
 		routes = append(routes, r)
-		in = append(in, LineInput{Points: l.Points, Nodes: l.Nodes, Label: label, Labels: l.Labels, LabelHint: hint, Num: r.Num, Grade: r.EffGrade(), GradePos: l.GradePos, PitchPos: l.PitchPos,
+		var starts [][][2]float64
+		for _, st := range l.Starts {
+			if p := st.Path(l); p != nil {
+				starts = append(starts, p)
+			}
+		}
+		in = append(in, LineInput{Points: l.Points, Starts: starts, Nodes: l.Nodes, Label: label, Labels: l.Labels, LabelHint: hint, Num: r.Num, Grade: r.EffGrade(), GradePos: l.GradePos, PitchPos: l.PitchPos,
 			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize(),
 			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault(), Warn: RouteWarned(st, s, r),
 			PitchGrades: pitchGrades, PitchFirst: first})
@@ -679,6 +711,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			TextColor: rc.Theme.BandText(r.Parsed.Band),
 			Dotted:    r.IsProject(),
 			Segs:      g.Segs,
+			Starts:    g.Starts,
 			Label:     g.Label,
 			Recalls:   g.Recalls,
 			Leader:    g.Leader,

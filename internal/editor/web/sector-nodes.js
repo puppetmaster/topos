@@ -163,11 +163,12 @@ function normalizeNodes(l) {
   for (const nd of l.nodes) if (nd.type !== 'corner') completeNode(l, nd);
 }
 
-// SEUL point d'entrée pour insérer / supprimer un point : renumérote relais et nœuds
+// SEUL point d'entrée pour insérer / supprimer un point : renumérote relais, nœuds et jonctions des autres départs
 function insertPoint(l, at, p) {
   l.points.splice(at, 0, p);
   l.belays = l.belays.map(b => ({ at: b.at >= at ? b.at + 1 : b.at, type: b.type }));
   if (l.nodes) l.nodes = l.nodes.map(nd => ({ ...nd, at: nd.at >= at ? nd.at + 1 : nd.at }));
+  if (l.starts) l.starts = l.starts.map(s => ({ ...s, at: s.at >= at ? s.at + 1 : s.at }));
   normalizeNodes(l);
 }
 
@@ -175,6 +176,8 @@ function removePoint(l, i) {
   l.points.splice(i, 1);
   l.belays = l.belays.filter(b => b.at !== i).map(b => ({ at: b.at > i ? b.at - 1 : b.at, type: b.type }));
   if (l.nodes) l.nodes = l.nodes.filter(nd => nd.at !== i).map(nd => ({ ...nd, at: nd.at > i ? nd.at - 1 : nd.at }));
+  // autre départ : sa jonction retirée, il rejoint le point suivant (le dernier, au plus) ; plus de tracé : il part avec
+  if (l.starts) l.starts = l.starts.map(s => ({ ...s, at: Math.min(s.at > i ? s.at - 1 : s.at, l.points.length - 1) })).filter(s => s.at >= 1);
   normalizeNodes(l);
 }
 

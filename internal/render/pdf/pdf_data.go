@@ -391,8 +391,10 @@ type Line struct {
 	Dotted bool         `json:"dotted"`
 	Start  [2]float64   `json:"start"`
 	Segs   [][6]float64 `json:"segs"`
-	Relays []Relay      `json:"relays"`
-	Label  [2]float64   `json:"label"`
+	// Starts : autres départs de la voie (même forme qu'un morceau : couleur, départ, segments).
+	Starts []Piece    `json:"starts,omitempty"`
+	Relays []Relay    `json:"relays"`
+	Label  [2]float64 `json:"label"`
 	// Border : voie d'un secteur voisin, tracée à titre indicatif (tirets, sans cotation).
 	Border bool `json:"border,omitempty"`
 	// Recalls : étiquettes de rappel posées sur le tracé (même pastille que label).

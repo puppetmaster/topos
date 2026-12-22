@@ -387,6 +387,10 @@ function initDom() {
   el.magnetBtn = h('button', { class: 'btn sm ib magnetbtn', type: 'button', id: 'f-magnet', 'aria-pressed': String(!!S.magnetOn),
     title: 'Aimant : un point posé ou déplacé près d\'un nœud d\'une autre voie s\'y accroche (Maj : sans aimant)', onclick: () => toggleMagnet() },
     svgIco([sv('path', { d: 'M4 2.5v5a4 4 0 0 0 8 0v-5' }), sv('path', { d: 'M4 5h2.5M9.5 5H12M6.5 2.5v5a1.5 1.5 0 0 0 3 0v-5' })]), h('span', { class: 'lb' }, 'Aimant'));
+  // à la chaîne : réglage de l'outil Tracer (toggleChain), retenu d'une visite à l'autre
+  el.chainBtn = h('button', { class: 'btn sm ib chainbtn', type: 'button', id: 'f-chain', 'aria-pressed': String(!!S.chain),
+    title: 'À la chaîne : après chaque tracé, l\'outil Tracer passe à la voie suivante sans tracé (ou en crée une) ; Échap pour arrêter', onclick: () => toggleChain() },
+    svgIco([sv('path', { d: 'M6.5 9.5l3-3' }), sv('path', { d: 'M7 4.5l1.5-1.5a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5L7.5 13a2.5 2.5 0 0 1-3.5-3.5L5.5 8' })]), h('span', { class: 'lb' }, 'À la chaîne'));
   el.toolExtra = h('div', { class: 'toolextra' });
   // calage d'une image de référence (barre bleue) : ce qu'on fait et comment en sortir, en vue (pas seulement Échap)
   el.calTitle = h('span', { class: 'caltitle' });

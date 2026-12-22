@@ -317,9 +317,11 @@ type NeighborView struct{ Text, Href string }
 type LineView struct {
 	RouteID, Num, Label, Band, Color, TextColor string
 	Path                                        string
-	Dotted                                      bool
-	Relays                                      []RelayView
-	LabelPos                                    PctPoint
+	// StartPath : autres départs de la voie (un sous-chemin chacun, vide sans) ; StartColor : leur couleur.
+	StartPath, StartColor string
+	Dotted                bool
+	Relays                []RelayView
+	LabelPos              PctPoint
 	// Recalls : étiquettes de rappel posées sur le tracé (même pastille que LabelPos).
 	Recalls []PctPoint
 	// Border : voie d'un secteur voisin (tirets) ; Href : sa fiche, sur la page de ce secteur.

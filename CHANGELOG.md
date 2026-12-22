@@ -10,8 +10,21 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Éditeur, secteur : interrupteur « À la chaîne » dans la barre de l'outil Tracer. Une voie terminée (Entrée,
+  double-clic ou « Terminer »), l'outil reste actif et passe à la voie suivante de la liste qui n'est pas encore
+  tracée ; s'il n'en reste pas, le clic suivant crée une voie. Le bandeau rappelle la voie tracée et celle à suivre ;
+  Ctrl+Z défait le dernier tracé, Échap arrête. Réglage retenu d'une visite à l'autre.
+- Voie à deux départs : une voie peut avoir jusqu'à 3 autres pieds (`line.starts`), qui la rejoignent chacun en un
+  point de son tracé. Même numéro, même cotation ; dessinés comme le tracé dans le PDF, le site et l'éditeur, sans
+  pastille ni relais. Dans l'éditeur, menu ⋯ de la voie, « + Autre départ » : un clic pose son pied, les suivants
+  montent, un clic sur un point de la voie la rejoint (Entrée : le point le plus proche ; Échap : annuler). Ses points
+  se déplacent au glisser, un clic droit en retire un ; « Retirer l'autre départ » dans le même menu.
 - Sous-secteurs : la vue d'ensemble montre chaque zone zoomée à sa place, un cadre en tirets et son nom (sur le site,
   un lien vers la zone, avec ses numéros de voies), dans le PDF comme sur le site.
+
+### Corrigé
+- PDF : un texte d'annotation en « contour » avait son liseré blanc décalé vers la droite et le bas, qui rongeait les
+  lettres ; il est de nouveau centré sur elles.
 
 ## [0.20.0] - 2026-12-22
 

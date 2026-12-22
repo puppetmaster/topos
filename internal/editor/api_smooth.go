@@ -18,7 +18,9 @@ import (
 type smoothLine struct {
 	Key    string       `json:"key"`
 	Points [][2]float64 `json:"points"`
-	Label  *[2]float64  `json:"label"`
+	// Starts : autres départs, chacun de son pied à sa jonction comprise (model.Start.Path).
+	Starts [][][2]float64 `json:"starts"`
+	Label  *[2]float64    `json:"label"`
 	// Labels : étiquettes de rappel (fractions du tracé, voir model.Line.Labels).
 	Labels []float64 `json:"labels"`
 	// Border : voie d'un secteur voisin (ni cotation ni relais).
@@ -97,7 +99,9 @@ func segsJSON(segs []geom.Bezier, spans []geom.Span) []smoothSeg {
 }
 
 type smoothResult struct {
-	D        string     `json:"d"`         // chemin SVG, en pixels de l'image
+	D string `json:"d"` // chemin SVG, en pixels de l'image
+	// Starts : chemins SVG des autres départs (pixels de l'image), dans l'ordre reçu.
+	Starts   []string   `json:"starts,omitempty"`
 	GradePos [2]float64 `json:"grade_pos"` // centre de la cotation, normalisé
 	// Segs : les segments de Bézier effectifs du tracé, en coordonnées
 	// normalisées (voir smoothSeg).
@@ -220,7 +224,23 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 		if len(l.Labels) > model.MaxLabels {
 			l.Labels = l.Labels[:model.MaxLabels]
 		}
-		in[i] = render.LineInput{Points: pts, Nodes: l.Nodes, Label: clampPair(l.Label), Labels: l.Labels, Border: l.Border, LabelHint: clampPair(l.LabelHint), Num: l.Num, Grade: l.Grade, GradePos: clampPair(l.GradePos),
+		if len(l.Starts) > model.MaxStarts {
+			apiError(w, 400, "trop d'autres départs")
+			return
+		}
+		var starts [][][2]float64
+		for _, sp := range l.Starts {
+			if len(sp) > 5000 {
+				apiError(w, 400, "tracé trop gros")
+				return
+			}
+			q := make([][2]float64, len(sp))
+			for j, p := range sp {
+				q[j] = [2]float64{clamp(p[0]), clamp(p[1])}
+			}
+			starts = append(starts, q)
+		}
+		in[i] = render.LineInput{Points: pts, Starts: starts, Nodes: l.Nodes, Label: clampPair(l.Label), Labels: l.Labels, Border: l.Border, LabelHint: clampPair(l.LabelHint), Num: l.Num, Grade: l.Grade, GradePos: clampPair(l.GradePos),
 			Belays: l.Belays, Top: l.Top,
 			NameText: strings.TrimSpace(l.Name), NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize,
 			PitchGrades: l.PitchGrades, PitchFirst: l.PitchFirst, PitchPos: clampPitchPos(l.PitchPos), Warn: l.Warn}
@@ -238,6 +258,9 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
 			BadgePos: [2]float64{model.Round6(g.Label.X), model.Round6(g.Label.Y)}, BadgeFoot: [2]float64{model.Round6(g.Foot.X), model.Round6(g.Foot.Y)}, BadgeLeader: g.Leader}
 		res.WarnSide = g.WarnSide
+		for _, st := range g.Starts {
+			res.Starts = append(res.Starts, pathData(st, req.W, req.H))
+		}
 		for _, c := range g.Recalls {
 			res.Recalls = append(res.Recalls, [2]float64{model.Round6(c.X), model.Round6(c.Y)})
 		}

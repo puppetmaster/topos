@@ -540,12 +540,35 @@ type Pitch struct {
 
 // Line est le tracé d'une voie sur une photo, en coordonnées normalisées
 // (origine en haut à gauche), du pied au sommet.
+// Start : un autre départ d'une voie. Points va de son pied vers le tracé, sans le
+// point de jonction : il rejoint le tracé principal en son point At (indice dans
+// Line.Points, 1 au moins : le pied principal n'est pas une jonction).
+type Start struct {
+	At     int          `yaml:"at" json:"at"`
+	Points [][2]float64 `yaml:"points" json:"points"`
+}
+
+// MaxStarts : nombre maximal d'autres départs d'une voie.
+const MaxStarts = 3
+
+// Path renvoie le tracé complet de l'autre départ s de l, de son pied à la jonction
+// comprise ; nil si la jonction n'existe pas.
+func (s Start) Path(l *Line) [][2]float64 {
+	if l == nil || s.At < 1 || s.At >= len(l.Points) || len(s.Points) == 0 {
+		return nil
+	}
+	return append(slices.Clone(s.Points), l.Points[s.At])
+}
+
 type Line struct {
 	Photo string `yaml:"photo,omitempty"`
 	// From : départ commun avec une autre voie (voir From). Les Points sont alors
 	// le tracé propre, à partir du relais de la référence.
 	From   *From        `yaml:"from,omitempty"`
 	Points [][2]float64 `yaml:"points"`
+	// Starts : autres départs de la même voie (même numéro, même cotation), chacun
+	// de son propre pied jusqu'à un point du tracé (voir Start).
+	Starts []Start `yaml:"starts,omitempty"`
 	// Belays : relais intermédiaires (indices de points). Le dernier point est
 	// toujours un relais, dont Top donne le type.
 	Belays []Belay `yaml:"belays,omitempty"`

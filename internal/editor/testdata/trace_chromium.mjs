@@ -155,6 +155,56 @@ try {
   await P.press('Escape', 0, 'Escape'); await sleep(200);
   await P.press('z', 2, 'KeyZ'); await sleep(300);
   ok('prolongement annulé d\'un coup : tracé d\'origine', await P.ev(`JSON.stringify(${r3}.line.points)`) === orig);
+  // un autre départ : un clic pose son pied, un clic sur un point de la voie la rejoint ; une étape d'annulation
+  await P.ev(`${E}.setMode('select'); ${E}.selectRoute(${r3}.id)`); await sleep(200);
+  const u0 = await P.ev(`${E}.S.undo.length`);
+  await P.ev(`${E}.openStart()`); await sleep(150);
+  ok('autre départ : consigne dans le bandeau', /cliquez son pied/.test(await P.ev(`document.querySelector('#f-toolhelp').textContent`)));
+  const j1 = await P.ev(`${r3}.line.points[1]`);
+  await at(Math.min(0.95, j1[0] + 0.12), 0.97);
+  await at(j1[0], j1[1]);
+  ok('autre départ : ajouté, il rejoint le point 1', await P.ev(`JSON.stringify((${r3}.line.starts||[]).map(s=>[s.at,s.points.length]))`) === '[[1,1]]', await P.ev(`JSON.stringify(${r3}.line.starts)`));
+  ok('autre départ : une étape d\'annulation', await P.ev(`${E}.S.undo.length`) === u0 + 1 && await P.ev(`!${E}.S.startDraw`));
+  await P.waitFor(`!!document.querySelector('#ov path.startline') && !!document.querySelector('#ov [data-spt="0:0"]')`);
+  ok('autre départ : dessiné, avec son point déplaçable', true);
+  const sp = await P.center('#ov circle.spt[data-spt="0:0"]');
+  const before = await P.ev(`JSON.stringify(${r3}.line.starts[0].points)`);
+  await P.drag(sp[0], sp[1], sp[0] - 30, sp[1] - 10);
+  ok('autre départ : son point se déplace', await P.ev(`JSON.stringify(${r3}.line.starts[0].points)`) !== before);
+  ok('autre départ : envoyé à l\'enregistrement', await P.ev(`(${E}.payload().routes.find(r=>r.num==='3').line.starts||[]).length`) === 1);
+  await P.press('z', 2, 'KeyZ'); await sleep(200); await P.press('z', 2, 'KeyZ'); await sleep(300);
+  ok('autre départ : Ctrl+Z le retire', !(await P.ev(`(${r3}.line.starts||[]).length`)));
+  // à la chaîne : après chaque tracé, l'outil reste actif et passe à la voie suivante sans tracé, puis crée des voies
+  await P.ev(`${E}.setMode('select'); ${E}.deselect()`); await sleep(200);
+  const [ca, cb] = await P.ev(`(()=>{const ids=[]; for (let i=0;i<2;i++){ ${E}.addRoute(); ids.push(${E}.S.sel); } document.activeElement.blur(); ${E}.deselect(); return ids;})()`);
+  await sleep(200);
+  await P.press('t'); await sleep(200);
+  await P.ev(`document.querySelectorAll('.toast').forEach(t => t.remove())`); // messages de « + Voie » posés sur la barre
+  await P.click('#f-chain');
+  ok('à la chaîne : interrupteur dans la barre Tracer', await P.ev(`${E}.S.chain && document.querySelector('#f-chain').getAttribute('aria-pressed')==='true'`));
+  const nc = await P.ev(`${E}.S.routes.length`), uc = await P.ev(`${E}.S.undo.length`);
+  const trace = async fx => { await at(fx, 0.9); await at(fx + 0.01, 0.5); await P.press('Enter', 0, 'Enter'); await sleep(300); };
+  await P.ev(`document.querySelectorAll('.toast').forEach(t => t.remove())`); // message de l'interrupteur
+  await trace(0.2);
+  ok('à la chaîne 1 : voie créée, outil Tracer gardé, voie suivante sans tracé choisie',
+    await P.ev(`${E}.S.routes.length`) === nc + 1 && await P.ev(`${E}.S.mode`) === 'draw' && await P.ev(`${E}.S.sel`) === ca, String(await P.ev(`${E}.S.sel`)));
+  const help1 = await P.ev(`document.querySelector('#f-toolhelp').textContent`), numA = await P.ev(`${E}.S.routes.find(r=>r.id===${ca}).num`);
+  ok('à la chaîne : le bandeau dit la voie créée et celle à tracer', /Voie \S+ créée/.test(help1) && help1.includes('Voie ' + numA), help1);
+  ok('à la chaîne : aucun message posé sur la photo', await P.ev(`document.querySelectorAll('.toast').length`) === 0, await P.ev(`[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' | ')`));
+  await trace(0.3);
+  ok('à la chaîne 2 : la voie choisie est tracée, la suivante sans tracé est choisie',
+    await P.ev(`(${E}.S.routes.find(r=>r.id===${ca}).line?.points.length)||0`) === 2 && await P.ev(`${E}.S.sel`) === cb);
+  await trace(0.4);
+  ok('à la chaîne 3 : plus de voie sans tracé, le prochain clic créera une voie', await P.ev(`${E}.S.sel`) === null && await P.ev(`${E}.S.mode`) === 'draw');
+  ok('à la chaîne : une étape d\'annulation par voie tracée', await P.ev(`${E}.S.undo.length`) === uc + 3, `${uc} → ${await P.ev(`${E}.S.undo.length`)}`);
+  await P.press('z', 2, 'KeyZ'); await sleep(300);
+  ok('à la chaîne : Ctrl+Z défait le dernier tracé, la chaîne continue',
+    !await P.ev(`${E}.S.routes.find(r=>r.id===${cb}).line`) && await P.ev(`${E}.S.mode`) === 'draw');
+  await trace(0.45);
+  ok('à la chaîne : tracé après Ctrl+Z, toujours une étape par voie', await P.ev(`${E}.S.undo.length`) === uc + 3 && !!await P.ev(`${E}.S.routes.find(r=>r.id===${cb}).line`), String(await P.ev(`${E}.S.undo.length`)));
+  await P.press('Escape', 0, 'Escape'); await sleep(200);
+  ok('à la chaîne : Échap arrête', await P.ev(`${E}.S.mode`) === 'select');
+  await P.ev(`${E}.toggleChain()`);
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));

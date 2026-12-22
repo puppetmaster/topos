@@ -7,14 +7,15 @@
 function syncMode() {
   const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
   for (const t of TOOLS) { const b = el.toolBtns[t.id]; b.setAttribute('aria-pressed', String(S.mode === t.id)); b.disabled = !photo(); }
-  for (const [m, c] of Object.entries(cursorOf)) el.stage.classList.toggle(c, S.mode === m);
+  for (const [m, c] of Object.entries(cursorOf)) el.stage.classList.toggle(c, S.mode === m || (m === 'draw' && !!S.startDraw));
   el.finishBtn.disabled = n < 2; el.finishBtn.title = n < 2 ? 'Posez au moins 2 points (pied, puis sommet)' : 'Terminer le tracé (Entrée)';
   const t = S.belayPick || S.belayDefault;
   el.belayMenu.replaceChildren(sv('svg', { class: 'belayico', width: 18, height: 18, viewBox: '0 0 22 22', 'aria-hidden': 'true' }, belaySymbol(t, 1, 1, 20)), h('span', null, 'Type : ' + belayLabel(t) + ' ▾'));
   // Aimant : avec Tracer (après Terminer), sinon avec les actions du tracé de la voie choisie
   if (S.mode !== 'draw') el.magnetSlot.replaceChildren(el.magnetBtn);
   el.magnetBtn.setAttribute('aria-pressed', String(!!S.magnetOn));
-  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn, el.magnetBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotC().toolbar()] : []).filter(Boolean));
+  el.chainBtn.setAttribute('aria-pressed', String(!!S.chain));
+  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn, el.magnetBtn, el.chainBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotC().toolbar()] : []).filter(Boolean));
   updateHint();
 }
 
@@ -37,7 +38,7 @@ function setMode(m, keep) {
   dropLonePoint();
   if (S.mode === 'draw') squashDraw();
   if (S.mode === 'annot' && AN) { AN.finish(); AN.reset(); }
-  S.drawnNew = null;
+  S.drawnNew = null; S.chainDone = null; S.startDraw = null;
   const r = selRoute();
   if (m === 'draw' && !keep && r && r.line && r.line.points.length >= 2) { S.sel = null; S.selPt = null; S.selPts = []; renderList(); }
   S.mode = m; S.magnet = null; S.hoverPt = null; S.insHover = null; S.lastAdd = null; S.extendEnd = null;
@@ -124,6 +125,7 @@ function finishDraw(force) {
   if (S.mode !== 'draw') return;
   if (n === 1 && !force) { toast('Posez au moins 2 points : le pied, puis le sommet.', 'warn'); return; }
   const fresh = n >= 2 && r.id === S.drawnNew;
+  if (S.chain && !force && n >= 2) { chainNext(r, fresh); return; }
   setMode('select');
   if (!fresh) { if (n >= 2) toast('Tracé terminé (Ctrl+Z pour le défaire)'); return; }
   const inp = $('#f-name'); if (inp) { inp.focus(); inp.select(); }
@@ -136,6 +138,29 @@ function finishDraw(force) {
     applyNums(s2.changes); r.num = s2.num; refreshNums();
     toast(withCheck(`Voie ${avant} passée en ${r.num} : ${Renum.describe(s2.changes)} (Ctrl+Z pour revenir).`, s2.changes));
   } });
+}
+
+// Tracer à la chaîne (S.chain) : le tracé terminé, l'outil Tracer reste actif et passe à la voie suivante de la liste
+// qui n'est tracée nulle part (après la voie terminée, puis depuis le début) ; sans elle, le prochain clic crée une
+// voie (numéro suivant). Chaque voie tracée est sa propre étape d'annulation. Échap quitte la chaîne. Le compte rendu
+// va dans le bandeau de consigne (S.chainDone, updateHint), pas dans un message : posé en haut de la photo, celui-ci
+// couvrirait les sommets de la voie suivante. Noms et cotations se remplissent ensuite dans la liste.
+function chainNext(r, fresh) {
+  squashDraw();
+  S.drawMark = S.undo.length; S.drawnNew = null;
+  S.selPt = null; S.selPts = []; S.hoverPt = null; S.insHover = null; S.lastAdd = null; S.extendEnd = null; S.magnet = null;
+  const i = S.routes.indexOf(r), todo = x => !x.line && !(x.lines && x.lines.length);
+  const next = S.routes.slice(i + 1).find(todo) || S.routes.slice(0, Math.max(i, 0)).find(todo) || null;
+  S.chainDone = `Voie ${r.num} ${fresh ? 'créée' : 'tracée'}`;
+  if (next) selectRoute(next.id); else { S.sel = null; renderList(); renderForm(); }
+  syncMode(); renderSvg(); syncGuide(); updateStatus();
+}
+
+function toggleChain() {
+  S.chain = !S.chain;
+  try { localStorage.setItem('topo.edit.chain', S.chain ? '1' : '0'); } catch (e) { /* ignoré */ }
+  syncMode();
+  toast(S.chain ? 'À la chaîne : après chaque tracé, l\'outil passe à la voie suivante (Échap pour arrêter)' : 'À la chaîne : désactivé');
 }
 
 function restartLine() {
@@ -192,6 +217,8 @@ function routeMenuItems() {
     { title: 'Tracé sur la photo' },
     { label: 'Simplifier…', note: !l ? 'pas tracée sur cette photo' : few ? 'au moins 3 points' : 'moins de points, même courbe', disabled: few, onclick: sel(openSimplify) },
     { label: 'Départ commun…', note: 'reprendre le début d\'une autre voie', disabled: !l, onclick: sel(openCommon) },
+    { label: '+ Autre départ', note: !l || l.points.length < 2 ? 'tracez d\'abord la voie' : (l.starts || []).length >= START_MAX ? START_MAX + ' au plus' : 'un second pied, qui rejoint la voie', disabled: !l || l.points.length < 2 || (l.starts || []).length >= START_MAX, onclick: openStart },
+    ...(l && (l.starts || []).length ? [{ label: 'Retirer ' + (l.starts.length > 1 ? 'les autres départs' : 'l\'autre départ'), onclick: clearStarts }] : []),
     { label: 'Cotation : position automatique', note: 'et les étiquettes des longueurs', disabled: !l || (!l.grade_pos && !hasPitchPos(l)), onclick: resetGradePos },
     { label: 'Pastille : retour au pied de la voie', disabled: !l || !l.label, onclick: resetLabel },
     { label: 'Effacer le tracé', danger: true, disabled: !l, onclick: clearLine },
@@ -200,9 +227,98 @@ function routeMenuItems() {
 }
 
 
+// ----- autres départs (line.starts) -----
+// « + Autre départ » : chaque clic sur la photo pose un point du nouveau départ, de son pied vers la voie ; un clic sur
+// un point de la voie (ou tout près) la rejoint et termine ; Entrée rejoint le point de la voie le plus proche du dernier
+// point posé ; Échap abandonne. Une seule étape d'annulation. Ses points se déplacent ensuite comme les nœuds (outil
+// Sélection), un clic droit en retire un (le départ part avec son dernier point).
+const START_MAX = 3; // model.MaxStarts
+
+function openStart() {
+  const r = selRoute(), l = r && r.line;
+  if (!l || l.photo !== S.photoId || l.points.length < 2) return toast('Tracez d\'abord la voie (2 points au moins)', 'warn');
+  if ((l.starts || []).length >= START_MAX) return toast(START_MAX + ' autres départs au plus', 'warn');
+  if (S.mode !== 'select') setMode('select');
+  closeTool(); setSelPts([]); S.selPt = null;
+  S.startDraw = { rid: r.id, pts: [] };
+  syncMode(); renderSvg(); updateHint();
+}
+
+function cancelStart() {
+  if (!S.startDraw) return false;
+  S.startDraw = null; syncMode(); renderSvg(); updateHint();
+  return true;
+}
+
+// point de jonction possible (indice 1 au moins : le pied principal n'en est pas un) le plus proche de pos ; px : distance
+// maximale en pixels d'écran (sans : aucune). -1 s'il n'y en a pas.
+function startJoinAt(l, pos, px) {
+  let best = -1, bd = px == null ? Infinity : px;
+  for (let i = 1; i < l.points.length; i++) {
+    const q = l.points[i], d = Math.hypot((q[0] - pos[0]) * S.W, (q[1] - pos[1]) * S.H) * (px == null ? 1 : S.view.s);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+function startClick(ev) {
+  const sd = S.startDraw, r = route(sd.rid);
+  if (!r || !r.line || r !== selRoute()) return cancelStart();
+  const [x, y] = toNorm(ev);
+  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  const j = sd.pts.length ? startJoinAt(r.line, [x, y], SNAP_PX) : -1;
+  if (j >= 1) return joinStart(j);
+  sd.pts.push([r4(x), r4(y)]);
+  renderSvg(); updateHint();
+}
+
+// termine l'autre départ en cours sur le point j de la voie (null : le plus proche du dernier point posé)
+function joinStart(j) {
+  const sd = S.startDraw, r = sd && route(sd.rid);
+  if (!r || !r.line || r !== selRoute()) return cancelStart();
+  if (!sd.pts.length) return toast('Cliquez d\'abord le pied de cet autre départ', 'warn');
+  if (j == null) j = startJoinAt(r.line, sd.pts[sd.pts.length - 1]);
+  if (j < 1) return toast('La voie n\'a pas de point où le rejoindre', 'warn');
+  pushHistory();
+  r.line.starts = [...(r.line.starts || []), { at: j, points: sd.pts }];
+  S.startDraw = null;
+  syncMode(); renderSvg(); updateStatus(); updateHint();
+  toast(`Voie ${r.num} : autre départ ajouté (Ctrl+Z pour le retirer)`);
+}
+
+// l'autre départ en cours : points posés, reliés en tirets
+function startDrawMarks(k) {
+  const sd = S.startDraw, r = route(sd.rid);
+  if (!r || !r.line || !sd.pts.length) return [];
+  const col = r.color || unknownBand().color, ps = sd.pts.map(p => [p[0] * S.W, p[1] * S.H]);
+  const d = 'M' + ps.map(p => p.join(' ')).join(' L');
+  return [sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': 5 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
+    sv('path', { d, fill: 'none', stroke: col, 'stroke-width': 2.6 * k, 'stroke-dasharray': `${7 * k} ${5 * k}`, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
+    ...ps.map(p => sv('circle', { cx: p[0], cy: p[1], r: 5 * k, fill: '#fff', stroke: col, 'stroke-width': 2.5 * k, 'pointer-events': 'none' }))];
+}
+
+function removeStartPoint(sk, j) {
+  const r = selRoute(), l = r && r.line, st = l && l.starts && l.starts[sk];
+  if (!st || !st.points[j]) return;
+  pushHistory();
+  l.starts = st.points.length <= 1 ? l.starts.filter((_, i) => i !== sk) : l.starts.map((s, i) => (i === sk ? { ...s, points: s.points.filter((_, q) => q !== j) } : s));
+  if (!l.starts.length) delete l.starts;
+  renderSvg(); updateStatus();
+  toast(st.points.length <= 1 ? 'Autre départ retiré (Ctrl+Z pour le retrouver)' : 'Point de l\'autre départ retiré');
+}
+
+function clearStarts() {
+  const r = selRoute(), l = r && r.line;
+  if (!l || !(l.starts || []).length) return;
+  const n = l.starts.length;
+  pushHistory(); delete l.starts;
+  renderSvg(); updateStatus();
+  toast((n > 1 ? 'Autres départs retirés' : 'Autre départ retiré') + ' (Ctrl+Z pour les retrouver)');
+}
+
 // ----- actions sur les voies -----
 function selectRoute(id) {
-  closeTool(); dropLonePoint(); S.magnet = null; S.insHover = null;
+  closeTool(); dropLonePoint(); S.magnet = null; S.insHover = null; S.startDraw = null;
   if (S.tab !== 'routes') showTab('routes');
   S.sel = id; S.selPt = null; S.hoverPt = null; S.pitchSel = null; S.extendEnd = null;
   const r = selRoute();
@@ -212,7 +328,7 @@ function selectRoute(id) {
   renderList(); renderForm(); renderSvg(); syncMode(); syncGuide();
 }
 
-function deselect() { closeTool(); dropLonePoint(); S.magnet = null; S.insHover = null; S.extendEnd = null; S.sel = null; S.selPt = null; renderList(); renderForm(); renderSvg(); syncMode(); syncGuide(); }
+function deselect() { closeTool(); dropLonePoint(); S.magnet = null; S.startDraw = null; S.insHover = null; S.extendEnd = null; S.sel = null; S.selPt = null; renderList(); renderForm(); renderSvg(); syncMode(); syncGuide(); }
 
 
 function nextNum() {

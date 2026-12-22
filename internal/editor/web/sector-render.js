@@ -174,10 +174,15 @@ function renderSvg() {
     }
     if (l.points.length >= 2) {
       const d = pathOf(r);
+      // autres départs (line.starts) : halos sous celui du tracé, traits par-dessus, à la couleur de la première longueur
+      const sds = r.ext ? [] : startDs(r), scol = (pieces[0] && pieces[0].color) || col;
+      for (const sd of sds) g.append(sv('path', { class: 'hit', 'data-route': r.id, d: sd, 'stroke-width': 16 * k, 'stroke-linecap': 'round' }),
+        sv('path', { class: 'starthalo', d: sd, fill: 'none', stroke: haloOf(scol), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
       g.append(
         sv('path', { class: 'hit', 'data-route': r.id, d, 'stroke-width': 16 * k, 'stroke-linecap': 'round' }),
         sv('path', { d, fill: 'none', stroke: haloOf(col), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
-      if (own) g.append(sv('path', { class: 'warnline', d, fill: 'none', stroke: WARN_COLOR, 'stroke-width': lw + 3 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
+      if (own) for (const x of [...sds, d]) g.append(sv('path', { class: 'warnline', d: x, fill: 'none', stroke: WARN_COLOR, 'stroke-width': lw + 3 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
+      for (const sd of sds) g.append(sv('path', { class: 'startline', 'data-start-line': r.id, d: sd, fill: 'none', stroke: scol, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
       // longueurs sans morceau (plus de longueurs que de relais, ou l'inverse) : le tracé garde la couleur de la voie
       const covered = pieces.length && pieces.length === belayEnds(l).length;
       g.append(sv('path', { 'data-line': r.id, d, fill: 'none', stroke: covered ? 'none' : col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
@@ -296,6 +301,12 @@ function renderSvg() {
         const rr = (active || hov ? 8 : 6) * k;
         g.append(...nodeShape(nt, cx, cy, rr, { class: 'pt', 'data-pt': i, fill: active ? col : '#fff', stroke: active ? '#fff' : col, 'stroke-width': 2.5 * k }, active ? '#fff' : col));
       });
+      // points des autres départs : glisser = déplacer, clic droit = retirer (le départ part avec son dernier point)
+      if (!previewing) (l.starts || []).forEach((st, sk) => st.points.forEach((p, j) => {
+        const cx = p[0] * S.W, cy = p[1] * S.H;
+        if (COARSE()) g.append(sv('circle', { class: 'spt', 'data-spt': sk + ':' + j, cx, cy, r: 22 * k, fill: 'transparent', stroke: 'none' }));
+        g.append(sv('circle', { class: 'spt', 'data-spt': sk + ':' + j, cx, cy, r: 5.5 * k, fill: '#fff', stroke: col, 'stroke-width': 2.5 * k }));
+      }));
       // poignées du nœud sélectionné : couche tout au-dessus (même des cotations), prise prioritaire, taille constante à l'écran
       if (!previewing && l.points.length >= 2 && S.selPt != null && l.points[S.selPt]) top.push(...handleMarks(r, S.selPt, k));
       if (previewing) top.push(...previewMarks(tool, col, w, k));
@@ -324,6 +335,7 @@ function renderSvg() {
   }
   for (const id of routeMemo.keys()) if (!seen.has(id)) routeMemo.delete(id);
   if (S.magnet) top.push(...magnetMarks(S.magnet, k));
+  if (S.startDraw) top.push(...startDrawMarks(k));
   const annots = annotsLayer(k);
   if (S.mode === 'annot') { el.ov.replaceChildren(...leaders, ...out, ...tags, ...(annots ? [annots] : []), ...calibMarkers(k)); return; }
   setKids(el.ov, [...(annots ? [annots] : []), ...ghosts, ...leaders, ...out, ...tags, ...top, ...calibMarkers(k)]);
