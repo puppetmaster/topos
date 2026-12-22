@@ -188,7 +188,7 @@ var (
 	sectorKeyOrder = []string{"name", "abbr", "warning", "description", "approach", "orientation", "pdf_layout", "pdf_photos", "page_breaks", "photos", "illustrations", "routes", "borders"}
 	borderKeyOrder = []string{"sector", "route", "line"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line", "lines"}
-	lineKeyOrder   = []string{"photo", "from", "points", "belays", "nodes", "top", "label", "labels", "grade_pos", "pitch_pos", "name", "name_at", "name_side", "name_size"}
+	lineKeyOrder   = []string{"photo", "from", "points", "starts", "belays", "nodes", "top", "label", "labels", "grade_pos", "pitch_pos", "name", "name_at", "name_side", "name_size"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "part", "zoom", "overlay", "pdf_side", "text_scale", "references", "annotations"}
 	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width", "side"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
@@ -613,7 +613,7 @@ func applyBorders(root *yaml.Node, bs []Border, removed map[string]bool, before 
 			ln = cur
 		}
 		l := *b.Line
-		l.From, l.Belays, l.PitchPos, l.NameOnLine, l.NameAt, l.NameSide, l.NameSize, l.GradePos = nil, nil, nil, false, nil, "", nil, nil
+		l.From, l.Belays, l.PitchPos, l.NameOnLine, l.NameAt, l.NameSide, l.NameSize, l.GradePos, l.Starts = nil, nil, nil, false, nil, "", nil, nil, nil
 		if err := applyLine(ln, &l, false); err != nil {
 			return fmt.Errorf("voie voisine %s/%s : %w", b.Sector, b.Route, err)
 		}

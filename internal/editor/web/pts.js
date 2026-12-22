@@ -1,6 +1,6 @@
 'use strict';
 /* Prolonger un tracé par le pied — fonctions pures, sans DOM (chargé avant common.js ; testdata/pts_test.js, TestPtsJS).
-   Un tracé est { points, belays: [{at, type}], nodes: [{at, type, in, out}], name_at, … } ; `at` est un indice de point.
+   Un tracé est { points, belays: [{at, type}], nodes: [{at, type, in, out}], starts: [{at, points}], name_at, … } ; `at` est un indice de point.
    Les champs en coordonnées (label, grade_pos, pitch_pos) et `top` ne dépendent pas des indices : ils ne bougent pas. */
 const PointMath = (() => {
   const r4 = v => Math.round(v * 1e4) / 1e4;
@@ -32,6 +32,7 @@ const PointMath = (() => {
     l.points.unshift(pt);
     l.belays = (l.belays || []).map(b => ({ ...b, at: b.at + 1 }));
     if (l.nodes) l.nodes = l.nodes.map(nd => ({ ...nd, at: nd.at + 1 }));
+    if (l.starts) l.starts = l.starts.map(s => ({ ...s, at: s.at + 1 })); // autres départs : leur jonction aussi
     return l;
   }
 

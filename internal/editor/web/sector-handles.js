@@ -88,6 +88,7 @@ function openSimplify() {
     const d = tool.res; if (S.tool !== tool || !d || d.points.length >= l.points.length || r.line !== l) return;
     pushHistory();
     l.points = d.points; l.nodes = d.nodes; l.belays = d.belays; // étiquette, cotation imposée, nom, sommet : inchangés
+    if (l.starts) l.starts = l.starts.map((s, k) => ({ ...s, at: d.keep[k] })).filter(s => s.at >= 1); // jonctions gardées par le serveur
     const n0 = tool.n0;
     closeTool(); S.selPt = null;
     renderAll(); toast(`Tracé simplifié : ${n0} → ${d.points.length} points`);
@@ -98,7 +99,7 @@ function openSimplify() {
     const my = ++tool.seq, t = +slider.value;
     S.simplifyTol = t; val.textContent = fmt1(t) + ' px';
     let d;
-    try { d = await jsonPost('/api/simplify', { w: S.W, h: S.H, points: l.points, nodes: l.nodes || [], belays: l.belays, tolerance: t }); } catch (e) {
+    try { d = await jsonPost('/api/simplify', { w: S.W, h: S.H, points: l.points, nodes: l.nodes || [], belays: l.belays, keep: (l.starts || []).map(s => s.at), tolerance: t }); } catch (e) {
       if (S.tool === tool && my === tool.seq) res.textContent = 'Simplification impossible : ' + e.message;
       return;
     }
@@ -163,7 +164,8 @@ function buildCommon(r, o, segsO, segsR) {
   const rNodes = (lr.nodes || []).filter(nd => nd.at >= 1).map(nd => ({ ...nd, in: nd.in && nd.in.slice(), out: nd.out && nd.out.slice(), at: nd.at + shift }));
   const points = [...prefixPts, ...lr.points.slice(1).map(p => p.slice())];
   const belays = lr.belays.map(b => ({ at: b.at === 0 ? jIdx : b.at + shift, type: b.type })).sort((a, b) => a.at - b.at);
-  const line = { ...lr, points, nodes: [...prefixNodes, join, ...rNodes], belays, label: lr.label || foot.slice() };
+  const starts = (lr.starts || []).map(s => ({ at: s.at + shift, points: s.points.map(p => p.slice()) }));
+  const line = { ...lr, points, nodes: [...prefixNodes, join, ...rNodes], belays, starts, label: lr.label || foot.slice() };
   return { line, nPre, off: dpx(foot, Pr), joint: jIdx };
 }
 
@@ -180,7 +182,7 @@ function openCommon() {
   const tool = { kind: 'common', rid: r.id, preview: null, opener: '#f-common', seq: 0, timer: 0, focus: sel, apply: () => {
     const c = tool.cand; if (S.tool !== tool || !c || r.line !== tool.line) return;
     pushHistory();
-    Object.assign(r.line, { points: c.line.points, nodes: c.line.nodes, belays: c.line.belays, label: c.line.label });
+    Object.assign(r.line, { points: c.line.points, nodes: c.line.nodes, belays: c.line.belays, starts: c.line.starts, label: c.line.label });
     closeTool(); S.selPt = null;
     renderAll(); toast('Départ commun appliqué');
     const b = $('#f-common'); if (b) b.focus();

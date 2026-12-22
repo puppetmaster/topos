@@ -406,10 +406,21 @@
       // voies concernées par un avertissement : liseré rouge entre le halo blanc et le trait
       // voie d'un secteur voisin (border) : tirets
       let dash-of(ln) = if ln.dotted { dots } else if ln.at("border", default: false) { (3pt * k, 2pt * k) } else { none }
-      for ln in ph.lines { path(ln, (paint: halo-of(ln.color), thickness: lw + if warned(ln) { 4.8pt } else { 1.8pt }, cap: "round", join: "round", dash: dash-of(ln))) }
-      for ln in ph.lines.filter(warned) { path(ln, (paint: c-warn, thickness: lw + 3pt, cap: "round", join: "round", dash: dash-of(ln))) }
+      // autres départs d'une voie (starts) : chacun de son pied à la jonction, dessiné comme le tracé
+      let starts-of(ln) = ln.at("starts", default: ())
+      for ln in ph.lines {
+        let hs = (paint: halo-of(ln.color), thickness: lw + if warned(ln) { 4.8pt } else { 1.8pt }, cap: "round", join: "round", dash: dash-of(ln))
+        for s in starts-of(ln) { path(s, hs) }
+        path(ln, hs)
+      }
+      for ln in ph.lines.filter(warned) {
+        let ws = (paint: c-warn, thickness: lw + 3pt, cap: "round", join: "round", dash: dash-of(ln))
+        for s in starts-of(ln) { path(s, ws) }
+        path(ln, ws)
+      }
       for ln in ph.lines {
         let st(c) = (paint: rgb(c), thickness: lw, cap: "round", join: "round", dash: dash-of(ln))
+        for s in starts-of(ln) { path(s, st(s.color)) }
         // grande voie : chaque morceau (entre deux relais) à la couleur de sa cotation
         let pcs = ln.at("pieces", default: ())
         if pcs.len() > 0 { for pc in pcs { path(pc, st(pc.color)) } } else { path(ln, st(ln.color)) }

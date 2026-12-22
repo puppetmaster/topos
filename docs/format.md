@@ -364,6 +364,9 @@ implicite, par l'ordre. `croquis check` avertit quand le nombre de longueurs dif
 line:
   photo: main
   points: [[0.42, 0.95], [0.40, 0.60], [0.45, 0.12]]
+  starts:                       # second pied, qui rejoint le point 1
+    - at: 1
+      points: [[0.50, 0.96], [0.47, 0.78]]
   belays: [1, { at: 2, type: rappel }]
   top: moulinette
 ```
@@ -372,6 +375,7 @@ line:
 |---|---|---|---|
 | `photo` | identifiant de photo | la photo du secteur s'il n'en a qu'une | Photo du tracé. |
 | `points` | liste de `[x, y]` | **obligatoire** | Points normalisés, du pied au sommet. Le tracé est lissé (Catmull-Rom centripète). |
+| `starts` | liste de `{ at, points }` (3 au plus) | | Autres départs de la même voie (même numéro, même cotation) : chacun va de son pied (`points`, vers le haut) jusqu'au point `at` du tracé (indice dans `points`, 1 au moins), qu'il rejoint. Dessinés comme le tracé, sans pastille ni relais. |
 | `from` | `{ route, belay }` ou `{ route, point }` | | Départ commun (une variante, par exemple) : le tracé propre part du `belay`-ième relais intermédiaire (1 = le premier) de la voie `route` du même secteur, ou de son point `point` (indice dans son tracé propre, 0 = son premier point : `point` ≥ 1), relais ou non. |
 | `belays` | liste d'entiers ou de `{ at, type }` | | Relais intermédiaires : indices de points. Un entier prend le type par défaut du thème. |
 | `top` | [type de relais](#types-de-relais) | défaut du thème | Type du relais final (le dernier point est toujours un relais). |

@@ -3,8 +3,11 @@
 package model
 
 import (
+	"errors"
+	"fmt"
 	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -115,6 +118,57 @@ func setPitchPos(ln *yaml.Node, pos map[int][2]float64) {
 
 // setPoints écrit points en style flux, sauf s'ils sont inchangés (aux
 // arrondis près) : le style d'origine est alors conservé.
+// setStarts écrit starts (autres départs : { at, points } en flux, 4 décimales) ;
+// clé retirée sans autre départ, inchangée (commentaires compris) si la valeur est la
+// même aux arrondis près. Erreur pour une jonction hors du tracé de npoints points.
+func setStarts(ln *yaml.Node, starts []Start, npoints int) error {
+	if len(starts) > MaxStarts {
+		return fmt.Errorf("%d autres départs, %d au plus", len(starts), MaxStarts)
+	}
+	for i, s := range starts {
+		if s.At < 1 || s.At >= npoints {
+			return fmt.Errorf("autre départ %d : jonction au point %d, hors du tracé", i+1, s.At)
+		}
+		if len(s.Points) == 0 {
+			return fmt.Errorf("autre départ %d : aucun point", i+1)
+		}
+		for _, p := range s.Points {
+			if math.IsNaN(p[0]) || math.IsNaN(p[1]) || math.IsInf(p[0], 0) || math.IsInf(p[1], 0) {
+				return errors.New("point invalide")
+			}
+		}
+	}
+	if len(starts) == 0 {
+		mapDel(ln, "starts")
+		return nil
+	}
+	if _, cur := mapGet(ln, "starts"); cur != nil {
+		var old []Start
+		if err := cur.Decode(&old); err == nil && len(old) == len(starts) {
+			same := true
+			for i := range old {
+				same = same && old[i].At == starts[i].At && reflect.DeepEqual(roundPts(old[i].Points), roundPts(starts[i].Points))
+			}
+			if same {
+				return nil
+			}
+		}
+	}
+	seq := &yaml.Node{Kind: yaml.SequenceNode}
+	for _, s := range starts {
+		pts := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+		for _, p := range s.Points {
+			pts.Content = append(pts.Content, pairNode(p))
+		}
+		seq.Content = append(seq.Content, &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
+			scalarNode("at", "!!str"), scalarNode(strconv.Itoa(s.At), "!!int"),
+			scalarNode("points", "!!str"), pts,
+		}})
+	}
+	mapSet(ln, "starts", seq, lineKeyOrder)
+	return nil
+}
+
 func setPoints(ln *yaml.Node, pts [][2]float64) {
 	if _, cur := mapGet(ln, "points"); cur != nil && cur.Kind == yaml.SequenceNode && len(cur.Content) == len(pts) {
 		same := true

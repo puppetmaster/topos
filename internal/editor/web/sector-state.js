@@ -352,7 +352,7 @@ function initState() {
   S = {
     site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file,
     photoId: null, sel: null, selPts: [], hoverPt: null,
-    magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null, chain: false, chainDone: null,
+    magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null, chain: false, chainDone: null, startDraw: null,
     // outil de la photo : select (défaut) | draw (Tracer) | belay (Relais) | annot (Annoter) ; belayPick : type posé par l'outil Relais ('' = défaut du thème)
     mode: 'select', belayPick: '', adv: false, more: false, insHover: null, extendEnd: null, lastAdd: null, sending: false, seq: 0,
     view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedP: null, savedKey: '',

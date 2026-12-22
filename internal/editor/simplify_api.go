@@ -20,18 +20,22 @@ const (
 )
 
 type simplifyRequest struct {
-	W         float64       `json:"w"` // dimensions de la photo, en pixels
-	H         float64       `json:"h"`
-	Points    [][2]float64  `json:"points"`
-	Nodes     []model.Node  `json:"nodes"`
-	Belays    []model.Belay `json:"belays"`
-	Tolerance float64       `json:"tolerance"` // écart maximal admis, en pixels de la photo
+	W      float64       `json:"w"` // dimensions de la photo, en pixels
+	H      float64       `json:"h"`
+	Points [][2]float64  `json:"points"`
+	Nodes  []model.Node  `json:"nodes"`
+	Belays []model.Belay `json:"belays"`
+	// Keep : autres points à garder (jonctions des autres départs, model.Start.At).
+	Keep      []int   `json:"keep"`
+	Tolerance float64 `json:"tolerance"` // écart maximal admis, en pixels de la photo
 }
 
 type simplifyResponse struct {
 	Points [][2]float64  `json:"points"`
 	Nodes  []model.Node  `json:"nodes"`
 	Belays []model.Belay `json:"belays"` // relais renumérotés (mêmes types)
+	// Keep : les indices de Keep dans le nouveau tracé, dans le même ordre.
+	Keep []int `json:"keep"`
 	// MaxError : écart maximal mesuré entre l'ancienne et la nouvelle courbe, en pixels de la photo.
 	MaxError float64 `json:"max_error"`
 	// Segs : la courbe effective du nouveau tracé (comme /api/smooth), pour l'aperçu.
@@ -83,13 +87,27 @@ func (s *scope) handleSimplify(w http.ResponseWriter, r *http.Request) {
 	for i, p := range req.Points {
 		pts[i] = geom.Point{X: clamp(p[0]), Y: clamp(p[1])}
 	}
-	must := make([]int, len(req.Belays))
-	for i, b := range req.Belays {
-		must[i] = b.At
+	if len(req.Keep) > len(req.Points) {
+		apiError(w, 400, "points à garder en trop")
+		return
+	}
+	must := make([]int, 0, len(req.Belays)+len(req.Keep))
+	for _, b := range req.Belays {
+		must = append(must, b.At)
+	}
+	for _, k := range req.Keep {
+		if k < 0 || k >= len(req.Points) {
+			apiError(w, 400, "point à garder invalide")
+			return
+		}
+		must = append(must, k)
 	}
 	res := geom.Simplify(pts, render.GeomNodes(req.Nodes), must, req.W, req.H, req.Tolerance)
 
-	out := simplifyResponse{Points: make([][2]float64, len(res.Points)), Nodes: []model.Node{}, Belays: []model.Belay{}, MaxError: model.Round4(res.MaxErr)}
+	out := simplifyResponse{Points: make([][2]float64, len(res.Points)), Nodes: []model.Node{}, Belays: []model.Belay{}, Keep: []int{}, MaxError: model.Round4(res.MaxErr)}
+	for _, k := range req.Keep {
+		out.Keep = append(out.Keep, res.Index[k])
+	}
 	for i, p := range res.Points {
 		out.Points[i] = [2]float64{p.X, p.Y}
 	}

@@ -219,7 +219,7 @@ const r4 = x => Math.round(x * 1e4) / 1e4;
 // une cotation (texte ou position) change.
 // une ligne telle que l'attend /api/smooth (points, nœuds, relais : tout ce qui change la courbe ou la cotation)
 function lineItem(r) {
-  return { key: String(r.id), points: r.line.points, nodes: r.line.nodes || [], label: r.line.label || null, labels: r.line.labels || [], grade: effGrade(r), grade_pos: r.line.grade_pos || null, pitch_pos: r.line.pitch_pos || null,
+  return { key: String(r.id), points: r.line.points, starts: r.ext ? [] : startPaths(r.line), nodes: r.line.nodes || [], label: r.line.label || null, labels: r.line.labels || [], grade: effGrade(r), grade_pos: r.line.grade_pos || null, pitch_pos: r.line.pitch_pos || null,
     name: r.line.name ? (r.name || '') : '', name_at: r.line.name_at || 0, name_side: r.line.name_side || '', name_size: r.line.name_size || 0,
     belays: r.line.belays, top: r.line.top || '', num: String(r.num), label_hint: badgeHint(r), warn: warned(r), ...pitchInput(r),
     ...(r.ext ? { border: true, grade: '', name: '', belays: [], warn: false, label_hint: null } : {}) };
@@ -243,6 +243,22 @@ function layoutItems() {
 const lineKey = l => JSON.stringify([l.points, l.nodes || []]);
 
 let layoutKeys = new Map(); // id de voie (texte) -> lineKey de la requête dont vient layout
+let layoutStartKeys = new Map(); // id de voie (texte) -> autres départs (JSON) de la requête dont vient layout
+
+// Autres départs d'un tracé (line.starts) : chacun de son pied à sa jonction comprise, comme model.Start.Path ;
+// les départs dont la jonction n'existe pas (tracé en cours de modification) sont laissés de côté.
+function startPaths(l) {
+  return (l.starts || []).filter(s => s.at >= 1 && s.at < l.points.length && s.points.length).map(s => [...s.points, l.points[s.at]]);
+}
+
+// chemins SVG des autres départs de r : ceux du serveur (lissés comme le PDF) s'ils sont à jour, sinon des polylignes
+function startDs(r) {
+  const l = r.line, ps = startPaths(l);
+  if (!ps.length) return [];
+  const g = layout.get(String(r.id));
+  if (g && g.starts && g.starts.length === ps.length && layoutStartKeys.get(String(r.id)) === JSON.stringify(ps)) return g.starts;
+  return ps.map(p => 'M' + p.map(q => `${q[0] * S.W} ${q[1] * S.H}`).join(' L'));
+}
 
 function ensurePaths() {
   // pendant le glisser d'une poignée la courbe est calculée localement (S.local) : aucune requête
@@ -253,12 +269,12 @@ function ensurePaths() {
   const text_scale = tscale(photo());
   const sig = JSON.stringify([S.photoId, S.W, S.H, lines, text_scale]);
   if (sig === layoutSig) return;
-  const keys = new Map(lines.map(li => [li.key, lineKey(li)]));
+  const keys = new Map(lines.map(li => [li.key, lineKey(li)])), skeys = new Map(lines.map(li => [li.key, JSON.stringify(li.starts || [])]));
   inflight = true;
   api('/api/smooth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w: S.W, h: S.H, lines, text_scale }) })
     .then(res => {
       if (S.dragHandle) return; // réponse périmée : un glisser de poignée a commencé entre-temps
-      layout = new Map(Object.entries(res)); layoutKeys = keys; layoutSig = sig;
+      layout = new Map(Object.entries(res)); layoutKeys = keys; layoutStartKeys = skeys; layoutSig = sig;
       if (S.local && keys.get(String(S.local.id)) === S.local.key) S.local = null;
     })
     .catch(e => toast('Lissage : ' + e.message, 'err'))
@@ -378,6 +394,7 @@ function stepRoute(d) {
 // panneau d'outil, panneau Infos, étalonnage / alignement, tracé en cours, saisie d'un numéro, autre outil, nœuds,
 // voie, puis plein écran. false : rien à refermer (Retour quitte alors la page).
 function stepBack() {
+  if (S.startDraw) { cancelStart(); return true; } // autre départ en cours : abandonné
   if (S.tool) { closeTool(true); return true; }
   if (S.fsSide) { setFsSide(false); return true; }
   if (el.photosPanel && !el.photosPanel.hidden) { showPhotos(false); return true; } // panneau Photos ouvert sur la photo

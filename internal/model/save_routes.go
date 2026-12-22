@@ -146,6 +146,9 @@ func applyLine(ln *yaml.Node, l *Line, implicitPhoto bool) error {
 	}
 	setFrom(ln, l.From)
 	setPoints(ln, l.Points)
+	if err := setStarts(ln, l.Starts, len(l.Points)); err != nil {
+		return err
+	}
 	var belays []Belay
 	seenAt := map[int]bool{}
 	for _, b := range l.Belays {

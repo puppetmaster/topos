@@ -183,6 +183,7 @@ routes:
     line:                               # optionnel : tracé sur une photo
       photo: main
       points: [[0.12, 0.95], [0.13, 0.60], [0.15, 0.20]]   # x,y normalisés, origine haut-gauche, du pied au sommet
+      starts: [{at: 1, points: [[0.2, 0.96]]}]   # optionnel : autres pieds (3 au plus), chacun rejoint le point `at` du tracé
       belays: [2, {at: 5, type: rappel}] # relais intermédiaires : entier (type par défaut) ou {at, type}
       nodes:                            # optionnel : nœuds à poignées (voir « Nœuds à poignées ») ; absent = tous auto
         - {at: 1, type: smooth, in: [0.01, 0.08], out: [-0.01, -0.10]}

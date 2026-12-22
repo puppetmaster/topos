@@ -418,6 +418,13 @@ func pdfLine(lv render.LineView) Line {
 	for _, r := range lv.Relays {
 		l.Relays = append(l.Relays, Relay{X: r.Pos.X, Y: r.Pos.Y, Type: r.Type})
 	}
+	for _, st := range lv.Starts {
+		p := Piece{Color: render.StartColor(lv), Start: [2]float64{st[0].P0.X, st[0].P0.Y}}
+		for _, b := range st {
+			p.Segs = append(p.Segs, [6]float64{b.C1.X, b.C1.Y, b.C2.X, b.C2.Y, b.P1.X, b.P1.Y})
+		}
+		l.Starts = append(l.Starts, p)
+	}
 	l.Warn, l.WarnSide, l.WarnOwn = lv.Warned, lv.WarnSide, lv.WarnOwn
 	l.BadgeEasy, l.BadgeHard = lv.BadgeEasy, lv.BadgeHard
 	for _, pc := range lv.PitchPieces {

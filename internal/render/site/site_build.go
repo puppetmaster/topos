@@ -429,6 +429,13 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	for _, r := range lv.Relays {
 		v.Relays = append(v.Relays, RelayView{r.Pos.X * 100, r.Pos.Y * 100, r.Type})
 	}
+	if len(lv.Starts) > 0 {
+		var sp []string
+		for _, st := range lv.Starts {
+			sp = append(sp, segPath(st))
+		}
+		v.StartPath, v.StartColor = strings.Join(sp, " "), render.StartColor(lv)
+	}
 	for _, pc := range lv.PitchPieces {
 		v.Pieces = append(v.Pieces, PieceView{Path: segPath(lv.Segs[pc.Seg0:pc.Seg1]), Color: pc.Color})
 	}

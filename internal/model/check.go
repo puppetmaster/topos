@@ -336,8 +336,8 @@ func checkBorders(c *checker, where string, st *Site, s *Sector, ids map[string]
 				c.errf(bw, "point %d hors [0,1] : %v", i, p)
 			}
 		}
-		if l.From != nil || len(l.Belays) > 0 || len(l.PitchPos) > 0 || l.NameOnLine {
-			c.warnf(bw, "line : from, belays, pitch_pos et name sont ignorés pour une voie voisine")
+		if l.From != nil || len(l.Belays) > 0 || len(l.PitchPos) > 0 || l.NameOnLine || len(l.Starts) > 0 {
+			c.warnf(bw, "line : from, starts, belays, pitch_pos et name sont ignorés pour une voie voisine")
 		}
 		if len(l.Labels) > MaxLabels {
 			c.errf(bw, "line.labels : %d étiquettes de rappel, %d au plus", len(l.Labels), MaxLabels)
@@ -392,6 +392,22 @@ func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, id
 		}
 	}
 	checkBelays(c, rw, l)
+	if len(l.Starts) > MaxStarts {
+		errf(rw, "%s.starts : %d autres départs, %d au plus", key, len(l.Starts), MaxStarts)
+	}
+	for i, st := range l.Starts {
+		if st.At < 1 || st.At >= len(l.Points) {
+			errf(rw, "%s.starts : départ %d, jonction au point %d hors du tracé (1 à %d)", key, i+1, st.At, len(l.Points)-1)
+		}
+		if len(st.Points) == 0 {
+			errf(rw, "%s.starts : départ %d sans point", key, i+1)
+		}
+		for j, p := range st.Points {
+			if !inPhoto(p) {
+				errf(rw, "%s.starts : départ %d, point %d hors [0,1] : %v", key, i+1, j, p)
+			}
+		}
+	}
 	for _, k := range slices.Sorted(maps.Keys(l.PitchPos)) {
 		if p := l.PitchPos[k]; k < 1 || k > len(r.Pitches) {
 			warnf(rw, "%s.pitch_pos : la voie n'a pas de longueur L%d (position ignorée)", key, k)

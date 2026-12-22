@@ -261,7 +261,11 @@ function updateHint() {
   if (S.align) { el.calTitle.textContent = 'Calage à la main'; el.calDone.textContent = '✓ Terminer'; el.calDone.title = 'Garder ce calage et revenir à l\'édition (Échap ou A)'; }
   else if (S.calib) { el.calTitle.textContent = 'Calage sur 2 points · ' + (S.calib.step + 1) + '/4'; el.calDone.textContent = 'Annuler'; el.calDone.title = 'Quitter sans caler (Échap)'; }
   let t, long = '';
-  if (S.calib) t = CALIB_STEPS[S.calib.step] + ' — Échap : annuler';
+  if (S.startDraw) {
+    t = S.startDraw.pts.length ? 'Cliquez le point suivant, ou un point de la voie pour la rejoindre.' : 'Autre départ : cliquez son pied.';
+    long = 'Du pied de cet autre départ vers la voie ; un clic sur un point de la voie la rejoint · Entrée : rejoindre le point le plus proche · Échap : annuler.';
+  }
+  else if (S.calib) t = CALIB_STEPS[S.calib.step] + ' — Échap : annuler';
   else if (S.align) t = 'Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter';
   else if (S.mode === 'draw') {
     t = !r ? 'Cliquez le pied d\'une nouvelle voie.' : !n ? `Voie ${r.num} : cliquez le pied.` : n === 1 ? 'Cliquez le point suivant, vers le sommet.'

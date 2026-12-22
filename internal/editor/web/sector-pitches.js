@@ -121,6 +121,7 @@ function chooseFrom(r, val) {
       dropped = j;
       l.points.splice(0, j);
       l.belays = (l.belays || []).filter(b => b.at > j).map(b => ({ ...b, at: b.at - j }));
+      if (l.starts) l.starts = l.starts.filter(s => s.at > j).map(s => ({ ...s, at: s.at - j })); // jonction dans la partie retirée : départ retiré
       l.nodes = (l.nodes || []).filter(n => n.at >= j).map(n => (n.at === j ? { ...n, at: 0, type: 'corner', in: null } : { ...n, at: n.at - j })); // le nouveau premier point n'a plus de poignée d'entrée
       S.selPt = null; S.selPts = [];
     }

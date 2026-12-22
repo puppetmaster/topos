@@ -20,6 +20,8 @@ type lineJSON struct {
 	// dont le premier point est recollé sur le relais de la référence à l'enregistrement.
 	From   *model.From  `json:"from"`
 	Points [][2]float64 `json:"points"`
+	// Starts : autres départs (voir model.Start) ; absent : aucun.
+	Starts []model.Start `json:"starts,omitempty"`
 	// Belays : relais intermédiaires ; type vide = défaut du thème. Top : type du
 	// relais final (vide = défaut du thème).
 	Belays []model.Belay `json:"belays"`
@@ -268,7 +270,11 @@ const maxExtraLines = 32
 
 // lineToJSON : un tracé pour la réponse JSON.
 func lineToJSON(l *model.Line) *lineJSON {
-	return &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, Labels: append([]float64(nil), l.Labels...), GradePos: l.GradePos, PitchPos: l.PitchPos,
+	var starts []model.Start
+	for _, s := range l.Starts {
+		starts = append(starts, model.Start{At: s.At, Points: append([][2]float64{}, s.Points...)})
+	}
+	return &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Starts: starts, Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, Labels: append([]float64(nil), l.Labels...), GradePos: l.GradePos, PitchPos: l.PitchPos,
 		Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
 }
 
@@ -291,6 +297,19 @@ func lineFromJSON(num string, lj *lineJSON, photoIDs map[string]bool) (*model.Li
 	}
 	for _, p := range lj.Points {
 		l.Points = append(l.Points, [2]float64{clamp(p[0]), clamp(p[1])})
+	}
+	if len(lj.Starts) > model.MaxStarts {
+		return nil, badReqf("voie %q : %d autres départs, %d au plus", num, len(lj.Starts), model.MaxStarts)
+	}
+	for i, s := range lj.Starts {
+		if s.At < 1 || s.At >= len(lj.Points) || len(s.Points) == 0 || len(s.Points) > 5000 {
+			return nil, badReqf("voie %q : autre départ %d invalide (jonction sur un point du tracé, 1 point au moins)", num, i+1)
+		}
+		st := model.Start{At: s.At}
+		for _, p := range s.Points {
+			st.Points = append(st.Points, [2]float64{clamp(p[0]), clamp(p[1])})
+		}
+		l.Starts = append(l.Starts, st)
 	}
 	if len(lj.Belays) > len(lj.Points) {
 		return nil, badReqf("voie %q : trop de relais", num)
