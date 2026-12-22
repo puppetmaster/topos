@@ -9,7 +9,32 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Accueil, premier lancement : sans rien à rouvrir, trois choix simples, « Créer mon premier topo », « Explorer
+  l'exemple » (une copie du topo de démonstration dans le dossier des topos, à modifier sans rien casser) et « J'ai
+  déjà un topo en ligne », sans demander de compte.
+- Accueil : une fois connecté à un compte (GitHub, Codeberg, Forgejo), « Vos topos en ligne » liste ses topos ; un
+  clic copie et ouvre un topo (ou rouvre la copie déjà sur la machine), sans passer par l'assistant.
+- Choix de l'hébergeur (Publier, Compte, ouvrir un topo en ligne) : une ligne présente le service hébergé
+  croquis-host pour les clubs et fédérations (comptes sur invitation) et renvoie vers son guide.
+- Éditeur : « Télécharger le site… » (menu Aperçu, et Publier sans compte) construit le site web du topo dans une
+  archive zip, PDF joint au choix, sans compte ni publication ; Publier sans compte propose aussi le PDF complet.
+
+### Modifié
+- Éditeur, secteur : un seul menu ⋯ par voie, en tête de sa fiche, partout : la voie dans la liste (ajouter après,
+  variante, monter, descendre, renuméroter), son tracé sur la photo (simplifier, départ commun, positions, effacer) et
+  Supprimer. Le menu « Tracé ▾ » de la barre d'outils disparaît.
+- Éditeur, secteur sur téléphone : la photo prend l'écran ; le panneau devient une feuille posée dessus, à trois crans
+  (fermé : la voie choisie entre ‹ et › ; aperçu : la moitié de l'écran ; complet). On la tire, on touche sa poignée
+  ou le nom de la voie ; Retour la referme d'abord. Plus de rangée « ‹ Voie… › » sous la photo.
+- Éditeur, secteur : l'orientation ne se saisit plus qu'une fois, sur la rose des vents ; le résultat s'écrit à côté
+  (« S, SE · Sud / Sud-Est »). Le champ texte en double disparaît ; un ancien texte libre reste affiché, avec
+  « Effacer ».
+
 ### Corrigé
+- Appli de bureau : au changement de dossier (ou retour à l'accueil), l'écran de chargement s'affiche tout de suite
+  au lieu de l'ancien éditeur figé pendant son arrêt ; la page enregistre d'abord ce qui attendait, si bien que la
+  modification faite juste avant n'est pas perdue.
 - Tablette et téléphone : l'éditeur prend beaucoup moins de mémoire avec les grosses photos. Sur un appareil d'au
   plus 4 Go, une photo zoomée se charge au plus en 2048 px (environ 12 Mo au lieu de 45) ; la mémoire de la page
   après cinq secteurs zoomés passe de 460 à 300 Mo. Les images de couverture, les vignettes des secteurs et les

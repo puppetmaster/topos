@@ -2,7 +2,8 @@
 // Lancé par TestScreensChromium (screens_chromium_test.go) ; à la main :
 //   BASE=http://127.0.0.1:8080 CHROMIUM=chromium TOPO_DIR=<copie de examples/demo> WORK=<dossier vide> node screens_chromium.mjs
 // 1. Téléphone (375 et 320 × 812) : chaque écran principal (topo, Informations, Pages, Apparence, site, secteur, fiche d'une
-//    voie) s'ouvre sans erreur, ne déborde pas sur le côté, et son en-tête tient sur une ligne.
+//    voie) s'ouvre sans erreur, ne déborde pas sur le côté, et son en-tête tient sur une ligne ; secteur : la photo prend
+//    l'écran, le panneau est une feuille à trois crans (fermé, aperçu, complet). Tablette : panneau à glissière.
 // 2. Ordinateur : Apparence (style, taille des textes, rotation automatique : theme/theme.yaml), fenêtre Publier,
 //    assistant « Ouvrir depuis un compte en ligne » (sans connexion : écran d'adresse), sans erreur console.
 import fs from 'node:fs';
@@ -141,25 +142,38 @@ try {
   await P.capture(`status-remote-update-${width}.png`);
   ok(`téléphone ${width}px : mise à jour distante annoncée dans un message informatif`, notice);
   ok(`téléphone ${width}px : aucune erreur console`, phoneErrs.length === 0, JSON.stringify(phoneErrs));
-  await P.capture(`mobile-panel-open-${width}.png`);
-  const panelBefore = await P.ev(`document.querySelector('.stagewrap').getBoundingClientRect().height`);
-  await P.click('#f-side-toggle');
-  await P.capture(`mobile-panel-collapsed-${width}.png`);
-  ok(`téléphone ${width}px, panneau replié : contenu masqué et photo agrandie`, await P.ev(`(() => {
-    const b = document.querySelector('#f-side-toggle'), s = document.querySelector('#f-side');
-    return b.getAttribute('aria-expanded') === 'false' &&
-      b.getAttribute('aria-controls') === 'f-side' &&
-      s.classList.contains('collapsed') &&
-      getComputedStyle(s.querySelector('.tablist')).display === 'none' &&
-      document.querySelector('.stagewrap').getBoundingClientRect().height > ${panelBefore};
-  })()`));
-  await P.click('#f-side-toggle');
-  ok(`téléphone ${width}px, panneau déplié : navigation rétablie`, await P.ev(`(() => {
-    const b = document.querySelector('#f-side-toggle'), s = document.querySelector('#f-side');
-    return b.getAttribute('aria-expanded') === 'true' &&
-      !s.classList.contains('collapsed') &&
-      getComputedStyle(s.querySelector('.tablist')).display !== 'none';
-  })()`));
+  // feuille du téléphone (fiche de la voie 1 ouverte) : la photo d'abord, le panneau à trois crans par-dessus
+  const sheet = `(() => { const s = document.querySelector('#f-side'), m = document.querySelector('.main').getBoundingClientRect(), b = s.getBoundingClientRect();
+    return { stop: s.dataset.sheet, h: Math.round(b.height), mh: Math.round(m.height), top: Math.round(b.top), stageBottom: Math.round(document.querySelector('.stagebar').getBoundingClientRect().bottom),
+      stage: Math.round(document.querySelector('.stagewrap').getBoundingClientRect().height), tabs: getComputedStyle(s.querySelector('.tablist')).display !== 'none',
+      title: document.querySelector('#f-sheet-title').textContent, expanded: document.querySelector('#f-sheet-title').getAttribute('aria-expanded'),
+      voieRow: [...document.querySelectorAll('.fsgrp .fsnav')].some(e => e.offsetWidth > 0), toggle: document.querySelector('#f-side-toggle').offsetWidth > 0 }; })()`;
+  const settle = () => sleep(450); // les crans s'animent en .2 s
+  let sh = await P.ev(sheet);
+  await P.capture(`mobile-sheet-closed-${width}.png`);
+  ok(`téléphone ${width}px, feuille fermée : la photo prend l'écran, la voie choisie entre ‹ et ›`, sh.stop === 'ferme' && sh.h < 100 && !sh.tabs && sh.stageBottom <= sh.top + 1 &&
+    sh.title.startsWith('1') && sh.title.includes('Première marche') && sh.expanded === 'false' && !sh.voieRow && !sh.toggle, JSON.stringify(sh));
+  const photoH = sh.stage;
+  await P.click('#f-sheet-title'); await settle();
+  sh = await P.ev(sheet);
+  await P.capture(`mobile-sheet-preview-${width}.png`);
+  ok(`téléphone ${width}px, toucher la voie : aperçu (moitié de l'écran), photo recouverte sans être redimensionnée`, sh.stop === 'apercu' && Math.abs(sh.h - sh.mh / 2) < 30 && sh.tabs && sh.expanded === 'true' && Math.abs(sh.stage - photoH) <= 2, JSON.stringify(sh));
+  await P.click('.sidegrip .gripbar'); await settle();
+  sh = await P.ev(sheet);
+  await P.capture(`mobile-sheet-full-${width}.png`);
+  ok(`téléphone ${width}px, toucher la poignée : feuille complète`, sh.stop === 'complet' && sh.h > sh.mh * 0.85, JSON.stringify(sh));
+  ok(`téléphone ${width}px, feuille complète : un seul menu ⋯ de la voie, en tête de la fiche, sans ‹ › en double`, await P.ev(`document.querySelectorAll('button[aria-label="Actions de la voie"]').length===1 && document.querySelector('#f-routemenu').offsetWidth > 0 && document.querySelector('#f-prev').offsetWidth === 0`));
+  // tirer la poignée vers le bas, relâcher près du milieu : cran « aperçu »
+  const [gx, gy] = await P.center('.sidegrip .gripbar');
+  await P.drag(gx, gy, gx, gy + (sh.h - sh.mh / 2) - 20); await settle();
+  sh = await P.ev(sheet);
+  ok(`téléphone ${width}px, poignée tirée puis relâchée : va au cran le plus proche (aperçu)`, sh.stop === 'apercu', JSON.stringify(sh));
+  await P.click('#f-sheet-next'); await sleep(300);
+  ok(`téléphone ${width}px, › de la feuille : voie suivante`, (await P.ev(sheet)).title.includes('Petit fil') && await P.ev(`location.hash`) === '#voie-2');
+  await P.ev(`document.activeElement.blur()`);
+  await P.press('Escape'); await settle();
+  sh = await P.ev(sheet);
+  ok(`téléphone ${width}px, Échap (Retour) : la feuille se referme d'abord, la voie reste choisie`, sh.stop === 'ferme' && !sh.tabs && await P.ev(`__topoEditor.S.sel != null`), JSON.stringify(sh));
   await P.close();
   }
   P = await openTab(800, 1000);
@@ -168,6 +182,20 @@ try {
   await sleep(500);
   const tabletStatus = await P.ev(statusProbe);
   ok('tablette : modifications en attente et envoi nommés dans l\'en-tête', statusOK(tabletStatus, true), JSON.stringify(tabletStatus));
+  // tablette : le panneau sous la photo, réglé par sa glissière ; le bouton le replie ou le rouvre
+  const panelBefore = await P.ev(`document.querySelector('.stagewrap').getBoundingClientRect().height`);
+  await P.click('#f-side-toggle');
+  ok('tablette, panneau replié : contenu masqué et photo agrandie', await P.ev(`(() => {
+    const b = document.querySelector('#f-side-toggle'), s = document.querySelector('#f-side');
+    return b.getAttribute('aria-expanded') === 'false' && b.getAttribute('aria-controls') === 'f-side' && s.classList.contains('collapsed') &&
+      getComputedStyle(s.querySelector('.tablist')).display === 'none' && document.querySelector('.stagewrap').getBoundingClientRect().height > ${panelBefore} &&
+      document.querySelector('.sheethead').offsetWidth === 0;
+  })()`));
+  await P.click('#f-side-toggle');
+  ok('tablette, panneau déplié : navigation rétablie', await P.ev(`(() => {
+    const b = document.querySelector('#f-side-toggle'), s = document.querySelector('#f-side');
+    return b.getAttribute('aria-expanded') === 'true' && !s.classList.contains('collapsed') && getComputedStyle(s.querySelector('.tablist')).display !== 'none';
+  })()`));
   await P.close();
 
   // ----- 2. ordinateur -----
@@ -194,8 +222,19 @@ try {
   await P.ev(`document.querySelector('.pubbtn').click()`);
   await P.waitFor(`!!document.querySelector('.modal.pub .pubbody') && document.querySelector('.modal.pub .pubbody').textContent.length > 20`, 15000);
   ok('Publier : la fenêtre s\'ouvre et propose un hébergeur', await P.ev(`/GitHub|Codeberg|hébergeur/i.test(document.querySelector('.modal.pub').textContent)`), await P.ev(`document.querySelector('.modal.pub').textContent.slice(0, 200)`));
+  ok('Publier sans compte : PDF et site en fichiers', await P.ev(`/PDF complet/.test(document.querySelector('.modal.pub .puboffline').textContent) && /Télécharger le site/.test(document.querySelector('.modal.pub .puboffline').textContent)`));
   await P.press('Escape'); await sleep(200);
   ok('Publier : Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.pub')`));
+
+  // Télécharger le site, sans compte : construit puis téléchargé (archive zip), écran « Site prêt »
+  await P.ev(`document.querySelector('.pubbtn').click()`);
+  await P.waitFor(`!!document.querySelector('.modal.pub .puboffline')`, 15000);
+  await P.ev(`[...document.querySelectorAll('.modal.pub .puboffline button')].find(b => /site/.test(b.textContent)).click()`);
+  await P.waitFor(`!document.querySelector('.modal.pub') && !!document.querySelector('.modal.dlg [aria-label="Télécharger le site"]')`, 5000);
+  await P.ev(`(() => { const c = document.querySelector('.modal.dlg .dlgcheck input'); if (c.checked) c.click(); document.querySelector('.modal.dlg .dlgactions .primary').click(); })()`);
+  await P.waitFor(`!!document.querySelector('.modal.dlg [aria-label="Site prêt"]')`, 60000);
+  ok('site : archive prête et téléchargeable', await P.ev(`fetch('/api/site.zip').then(r => r.ok && r.headers.get('Content-Type') === 'application/zip')`));
+  await P.ev(`document.querySelector('.modal.dlg .dlgactions .primary').click()`); await sleep(200);
 
   // Pour l'imprimerie : papier dans une liste, dos calculé (son champ n'apparaît que si l'imprimeur a donné sa valeur),
   // une valeur illisible bloque le bouton

@@ -96,6 +96,10 @@ type Options struct {
 	// MenuBar : barre de menu de la fenêtre (application de bureau, hors macOS) ; show nil :
 	// état actuel, sinon l'affiche ou la masque. Renvoie l'état obtenu. Nil : route absente.
 	MenuBar func(show *bool) bool
+	// Flushed : la page a vidé ses enregistrements en attente (application de bureau, avant
+	// un changement de dossier : voir desktop_api.go) ; ok faux : une partie n'a pas pu
+	// l'être (conflit, erreur, serveur injoignable). Nil : route absente.
+	Flushed func(ok bool)
 	// GitHub : connexion à un compte GitHub (github_api.go) ; nil : réglage par défaut
 	// (TOPO_GITHUB_CLIENT_ID ou GitHubClientID, compte rangé dans le dossier de
 	// configuration), jamais en mode hébergé.
@@ -564,6 +568,9 @@ func (s *Server) Handler() http.Handler {
 	if s.opts.MenuBar != nil {
 		mux.HandleFunc("POST /api/desktop/menubar", jsonOnly(s.handleDesktopMenuBar))
 	}
+	if s.opts.Flushed != nil {
+		mux.HandleFunc("POST /api/desktop/flushed", jsonOnly(s.handleDesktopFlushed))
+	}
 	// compte GitHub (github_api.go) : application de bureau et croquis serve seulement
 	if s.gh.cfg != nil {
 		mux.HandleFunc("GET /api/github", s.handleGitHubGet)
@@ -668,6 +675,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET "+p+"/fonts", sc((*scope).handleFonts))
 		mux.HandleFunc("GET "+p+"/font/{id}", sc((*scope).handleFontFile))
 		mux.HandleFunc("GET "+p+"/print.zip", sc((*scope).handlePrintZip))
+		mux.HandleFunc("POST "+p+"/export-site", jsonOnly(sc((*scope).handleSiteExport)))
+		mux.HandleFunc("GET "+p+"/site.zip", sc((*scope).handleSiteZip))
 		mux.HandleFunc("GET "+p+"/pdf-preview/{site}/{sector}", sc((*scope).handlePDFPreview))
 	}
 	// médias : confinés au dossier d'un site, ou d'un topo (jamais l'un dans l'autre) ;

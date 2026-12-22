@@ -64,6 +64,20 @@ async function api(url, opts) {
   return j;
 }
 
+// Enregistrements en attente de la page (Autosave, pages d'un site), vidés à la demande de l'application de bureau avant
+// un changement de dossier : la fenêtre appelle croquisFlush(), qui enregistre tout puis le signale à l'éditeur
+// (POST /api/desktop/flushed, attendu par la fenêtre avant d'afficher l'écran de chargement et d'arrêter l'éditeur).
+// Sans cela, la modification de la dernière seconde ne partirait qu'au départ de la page, vers un éditeur qui s'arrête.
+const flushHooks = [];
+/** @param {() => Promise<boolean>} fn : enregistre tout ; vrai si tout est enregistré */
+function onFlush(fn) { flushHooks.push(fn); }
+window.croquisFlush = async () => {
+  const rs = await Promise.allSettled(flushHooks.map(f => f()));
+  const ok = rs.every(r => r.status === 'fulfilled' && r.value !== false);
+  try { await api('/api/desktop/flushed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok }) }); } catch (e) { /* hors application de bureau : route absente */ }
+  return ok;
+};
+
 // action (facultative) : { label, onclick } : un bouton dans le message (« Annuler »), qui le laisse plus longtemps.
 function toast(msg, kind, action) {
   let box = $('#toasts');
@@ -450,14 +464,47 @@ async function printDialog() {
     ] });
   } catch (e) { toast('Imprimerie : ' + e.message, 'err'); }
 }
+// Site à télécharger, sans compte ni publication : construit comme « Publier » (POST /api/export-site), puis
+// téléchargé d'un coup (archive zip) ; on dépose son contenu chez l'hébergeur web de son choix.
+let exportRun = null;
+const siteExportAvailable = () => !!(topo && CTX.topo && !(WS && WS.hosted));
+async function siteExport() {
+  if (exportRun) { toast('Préparation du site déjà en cours…'); return; }
+  const withPDF = h('input', { type: 'checkbox', checked: !!topo.typst, disabled: !topo.typst });
+  const v = await dialog({
+    title: 'Télécharger le site', confirm: 'Préparer et télécharger',
+    body: [
+      h('p', null, 'Le site web du topo, prêt à mettre en ligne, dans une archive zip. Pas besoin de compte : rien n\'est publié.'),
+      h('label', { class: 'dlgcheck' }, withPDF, ' Joindre le PDF du topo (lien de téléchargement sur le site ; plus long)'),
+      topo.typst ? null : h('p', { class: 'note' }, 'typst est introuvable sur cette machine : le site sera sans PDF.'),
+    ],
+  });
+  if (!v) return;
+  const t0 = Date.now();
+  const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, 'Préparation du site… 0 s'));
+  document.body.append(bar);
+  const tick = setInterval(() => { bar.lastChild.textContent = 'Préparation du site… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
+  exportRun = api('/api/export-site', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pdf: withPDF.checked }) })
+    .finally(() => { clearInterval(tick); bar.remove(); exportRun = null; });
+  try {
+    const res = await exportRun;
+    const a = h('a', { href: ctxURL(res.url), download: res.name, hidden: true });
+    document.body.append(a); a.click(); a.remove();
+    await dialog({ title: 'Site prêt', confirm: 'Fermer', hideCancel: true, body: [
+      h('p', null, 'L\'archive ' + res.name + ' est téléchargée (' + plural(res.files, 'fichier', 'fichiers') + ').'),
+      h('p', { class: 'note' }, 'Décompressez-la, puis déposez le contenu de son dossier chez n\'importe quel hébergeur web : index.html est la page d\'accueil du topo. Pour le mettre en ligne en un clic et le sauvegarder, utilisez plutôt « Publier ».'),
+    ] });
+  } catch (e) { toast('Site : ' + e.message, 'err'); }
+}
 function previewMenu(o, web) {
   const items = () => [
     // le bouton « PDF » de la barre fait la même chose : l'entrée ne sert que s'il est caché (téléphone)
     o.pv && !o.pv.offsetParent ? { label: PV.isOpen() ? 'Masquer l\'aperçu PDF' : 'Aperçu PDF à côté de la page', note: 'raccourci : P', onclick: () => PV.toggle() } : null,
     web == null ? null : { label: 'Voir la page web', note: 'dans un nouvel onglet', onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
     fullPDFAvailable() ? { label: 'PDF complet', note: topo.pdf ? 'toutes les pages' : 'construit à la demande', onclick: () => fullPDF() } : null,
-    fullPDFAvailable() && topo.typst ? '-' : null,
+    (fullPDFAvailable() && topo.typst) || siteExportAvailable() ? '-' : null,
     fullPDFAvailable() && topo.typst ? { label: 'Pour l\'imprimerie…', note: 'fichiers à télécharger', onclick: () => printDialog() } : null,
+    siteExportAvailable() ? { label: 'Télécharger le site…', note: 'archive zip, sans compte', onclick: () => siteExport() } : null,
     ...(o.previewItems ? ['-', ...o.previewItems()] : []),
   ].filter(Boolean);
   if (!items().length) return null;
@@ -775,6 +822,7 @@ function placeMenu(btn, menu) {
 // Un item du modèle (voir plus haut) : la liste des nœuds qu'il ajoute au menu (un groupe déplié vient après sa ligne).
 function menuEntry(it, btn, menu) {
   if (it === '-') return [h('hr', { role: 'separator' })];
+  if (it.title) return [h('div', { class: 'menutitle', role: 'presentation' }, it.title)]; // titre d'un groupe de lignes
   if (it.head) {
     const hd = it.head;
     return [h('div', { class: 'menuhead', role: 'presentation', title: hd.title }, h('span', { class: 'mic', 'aria-hidden': 'true' }, '✓'), h('span', { class: 'mhname' }, hd.name), hd.sub ? h('span', { class: 'mhsub' }, hd.sub) : null)];
@@ -904,10 +952,10 @@ const HELP_SECTOR = [
     ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur), Retour arrière retire le dernier point ; Entrée, Échap, double-clic ou « Terminer » (un Ctrl+Z juste après retire tout le tracé) ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable) ; les numéros, noms et cotations des autres voies ne détournent pas le tracé (Alt / Ctrl + clic, la liste ou ◀ ▶ en plein écran : changer de voie)'],
     ['Prolonger depuis le pied / le sommet', 'sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton de la barre de la voie passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : « Au pied » dans la carte Départ de la fiche'],
     ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
-    ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : menu Tracé de la barre de la voie)'],
+    ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : menu ⋯ de la voie)'],
   ]],
   ['Tracé', [
-    ['Barre de la voie', 'dans la barre des outils, après eux : la voie choisie, et en outil Sélection : type du nœud (menu), prolonger un bout, retirer ; menu Tracé : Simplifier…, Départ commun…, aimant, positions automatiques, effacer le tracé'],
+    ['Barre de la voie', 'dans la barre des outils, après eux : la voie choisie, et en outil Sélection : type du nœud (menu), prolonger un bout, retirer ; interrupteur Aimant. Le reste dans le menu ⋯ de la voie, en tête de sa fiche'],
     ['Maj + clic', 'outil Sélection : insérer un point au milieu du tracé, aussi près du premier et du dernier segment : près de la courbe sans la déformer (le nouveau nœud est lisse), ailleurs sur le segment le plus proche'],
     ['Glisser un point', 'le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)'],
     ['Glisser une poignée', 'courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante'],
@@ -930,13 +978,13 @@ const HELP_SECTOR = [
     ['Poignées', 'affichées seulement quand un seul nœud est sélectionné'],
   ]],
   ['Voies communes', [
-    ['Aimant (menu Tracé de la barre, actif par défaut)', 'un nœud posé ou déplacé seul s\'accroche à un nœud d\'une autre voie de la photo à moins de 10 px (anneau et numéro de la voie) ; réglage mémorisé'],
+    ['Aimant (interrupteur de la barre, actif par défaut)', 'un nœud posé ou déplacé seul s\'accroche à un nœud d\'une autre voie de la photo à moins de 10 px (anneau et numéro de la voie) ; réglage mémorisé'],
     ['M (maintenu)', 'sans aimant, le temps du geste (Ctrl, Alt et Maj ont déjà un autre rôle)'],
     ['Nœud partagé', 'nœud confondu (4 décimales) avec des nœuds d\'autres voies : « Partagé avec 10, 11 » ; relais communs au sommet compris'],
     ['Déplacer ensemble (bouton, actif par défaut)', 'glisser un nœud partagé déplace aussi ceux des autres voies, poignées relatives comprises ; une seule entrée d\'annulation'],
     ['Alt + glisser un nœud', 'ne déplace que cette voie (Alt + clic sur un tracé change toujours de voie ; un clic n\'est pas un glisser)'],
-    ['Départ commun avec…', 'menu Tracé de la barre : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée (ou amener un point de la voie d\'origine sur son pied), la fait partir de ce point'],
-    ['Simplifier…', 'menu Tracé de la barre : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
+    ['Départ commun avec…', 'menu ⋯ de la voie : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée (ou amener un point de la voie d\'origine sur son pied), la fait partir de ce point'],
+    ['Simplifier…', 'menu ⋯ de la voie : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
   ]],
   ['Voies', [
     ['Numéro puis Entrée', 'sélectionner une voie (ex. 12 ↵)'],

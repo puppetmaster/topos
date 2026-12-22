@@ -68,7 +68,8 @@ type topoView struct {
 	pdfFor int64
 	flight *pdfFlight
 
-	printMu sync.Mutex // PDF pour l'imprimerie : une préparation à la fois
+	printMu  sync.Mutex // PDF pour l'imprimerie : une préparation à la fois
+	exportMu sync.Mutex // site à télécharger (export_api.go) : une construction à la fois
 }
 
 // pdfFlight : une construction du PDF en cours ; les demandes simultanées l'attendent.
