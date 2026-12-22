@@ -251,7 +251,20 @@ type PhotoView struct {
 	Legend []LegendItem
 	// Annots : annotations libres de la photo (nil sans annotation).
 	Annots *AnnotSet
+	// Zones : sous-secteurs zoomés sur cette photo de la vue d'ensemble (nil ailleurs).
+	Zones []ZoneView
 }
+
+// ZoneView : la place d'un sous-secteur sur la vue d'ensemble, lien vers sa section. X, Y, W, H :
+// son cadre en % de la photo ; Range : ses premiers et derniers numéros de voie ; Edges : classes
+// « e-t e-b e-l e-r » des côtés posés sur le bord de la photo (sans trait).
+type ZoneView struct {
+	Name, Anchor, Range, Edges string
+	X, Y, W, H                 float64
+}
+
+// CX : le milieu du cadre, en % de la photo (place de l'étiquette).
+func (z ZoneView) CX() float64 { return z.X + z.W/2 }
 
 // LegendItem : un type de relais de la légende.
 type LegendItem struct{ Type, Label string }

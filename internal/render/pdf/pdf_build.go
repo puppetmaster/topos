@@ -260,6 +260,11 @@ func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, k
 			return err
 		}
 		dp := pdfPhoto(rc, s, p, f, w, h)
+		if p.Part == "" {
+			for _, z := range s.PartZones(p.ID) {
+				dp.Zones = append(dp.Zones, PhotoZone{z.Part, z.Rect})
+			}
+		}
 		d.annotFonts = append(d.annotFonts, render.AnnotFonts(p.Annotations)...)
 		ds.Photos = append(ds.Photos, dp)
 	}

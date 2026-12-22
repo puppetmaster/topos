@@ -274,7 +274,7 @@ func TestIllustrationCenteredInColumn(t *testing.T) {
 // dans les deux zones, dans les deux listes ; la 3, sans tracé, avec la 2), quel que soit pdf_photos.
 func TestPhotoParts(t *testing.T) {
 	sec := strings.Replace(photosSector, "%s", "pdf_photos: together", 1)
-	sec = strings.Replace(sec, "%s", ", part: Gauche", 1)
+	sec = strings.Replace(sec, "%s", ", part: Gauche, zoom: { of: v, rect: [0, 0, 0.5, 1] }", 1) // cadre et nom sur la vue d'ensemble
 	sec = strings.Replace(sec, "%s", ", part: Droite", 1)
 	sec = strings.Replace(sec, "photos:\n", "photos:\n  - { id: v, file: ../images/p.jpg }\n", 1)
 	els := sectorElements(t, sec)

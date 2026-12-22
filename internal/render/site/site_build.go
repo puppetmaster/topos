@@ -607,5 +607,32 @@ func partViews(s *model.Sector, photoByID map[string]*PhotoView, byRoute map[*mo
 		}
 		out = append(out, pv)
 	}
+	byName := map[string]*PartView{}
+	for _, pv := range out {
+		byName[pv.Name] = pv
+	}
+	for _, p := range overview {
+		v := photoByID[p.ID]
+		if v == nil {
+			continue
+		}
+		for _, z := range s.PartZones(p.ID) {
+			if pv := byName[z.Part]; pv != nil {
+				r := z.Rect
+				const eps = 1e-3 // bord de la photo : pas de trait
+				var edge []string
+				for _, e := range []struct {
+					on   bool
+					name string
+				}{{r[1] < eps, "t"}, {r[1]+r[3] > 1-eps, "b"}, {r[0] < eps, "l"}, {r[0]+r[2] > 1-eps, "r"}} {
+					if e.on {
+						edge = append(edge, " e-"+e.name)
+					}
+				}
+				v.Zones = append(v.Zones, ZoneView{Name: pv.Name, Anchor: pv.Anchor, Range: pv.Range,
+					Edges: strings.Join(edge, ""), X: r[0] * 100, Y: r[1] * 100, W: r[2] * 100, H: r[3] * 100})
+			}
+		}
+	}
 	return ov, out
 }

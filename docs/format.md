@@ -285,6 +285,9 @@ tracée sur le zoom est alors aussi dessinée sur la vue d'ensemble, son tracé 
 voie qu'une fois, sur le zoom. Un tracé fait à la main sur la vue d'ensemble l'emporte sur le tracé déduit. Le
 tracé déduit n'est jamais écrit dans le fichier : points, courbes et positions imposées (pastille, cotation) sont
 reportés du zoom au moment du rendu.
+La vue d'ensemble montre aussi chaque zone à sa place, dans le PDF comme sur le site : un cadre en tirets et le nom
+de la zone en haut du cadre (sur le site, un lien vers sa section). Deux cadres voisins qui se recouvrent un peu sont
+séparés par un seul trait, au milieu de la bande commune.
 
 ```yaml
 photos:
