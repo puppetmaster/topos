@@ -1,7 +1,7 @@
 # Variante « Compact » : posée sur le thème par défaut, textes et marges resserrés.
 name: compact
 label: Compact
-description: Textes et marges resserrés, titres en bandeau ; plus de voies par page. Pour un topo de poche, choisissez aussi le format A5 (page Topo).
+description: Textes et marges resserrés, titres en bandeau ; plus de voies par page. Pour un topo de poche, choisissez aussi le format A5 (onglet Informations du topo).
 pdf:
   scale: 0.88
   margin: 8

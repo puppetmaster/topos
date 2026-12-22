@@ -65,7 +65,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     ['badge', 'Pastilles numérotées'],
   ];
   const FONT_KEYS = [['title', 'Police des titres'], ['body', 'Police du texte']];
-  // allure du PDF (theme.yaml, section pdf) ; format et orientation : page Topo
+  // allure du PDF (theme.yaml, section pdf) ; format et orientation : onglet Informations du topo
   // portrait : liste écrite « cover,stats » dans F (comparable par valeur), envoyée en tableau
   const PDF_KEYS = ['scale', 'margin', 'corners', 'illustration_corners', 'titles', 'footer', 'portrait'];
   const PDF_PORTRAITS = { cover: 'Couverture', intro: 'Présentation et crédits', site: 'Ouverture des sites', pages: 'Pages des sites (histoire…)', stats: 'Table des secteurs', index: 'Index des voies' };
@@ -458,7 +458,8 @@ PAGES['topo-theme'] = async function themePage(key) {
     const btns = meta.variants.map(v => choiceBtn([h('strong', null, v.label || v.name), h('span', { class: 'note' }, v.description || '')],
       { id: 'base-' + v.name, cls: 'basechoice', on: () => F.base === v.name, onclick: () => chooseBase(v.name) }));
     return card('Style du PDF', h('div', { class: 'choices bases' }, ...btns),
-      h('p', { class: 'note' }, 'Point de départ de l\'apparence : vos réglages personnels restent appliqués par-dessus. Le format du papier (A4, A5) et l\'orientation se choisissent dans la page Topo.'));
+      h('p', { class: 'note' }, 'Point de départ de l\'apparence : vos réglages personnels restent appliqués par-dessus. Le format du papier (A4, A5) et l\'orientation se choisissent dans l\'onglet ',
+        CTX.topo ? h('a', { href: topoURL(CTX.topo, '_infos') + '#card-pdf' }, 'Informations, carte « Format du PDF »') : 'Informations, carte « Format du PDF »', '.'));
   }
   function pdfCard() {
     const L = meta.pdf_limits;

@@ -14,6 +14,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   des sites), comme un secteur depuis la page du site : la carte « Supprimer le site » quitte ses Informations, qui ne
   répètent plus non plus l'onglet Pages. Le sélecteur de secteur du fil d'Ariane rétrécit avec la barre au lieu d'être
   coupé avec sa flèche.
+- Éditeur, topo : le format du PDF (papier, orientation) a sa carte visible sous « Identité » dans Informations, au
+  lieu d'être replié avec la couverture et les crédits. Apparence renvoie à cette carte par un lien (elle parlait d'une
+  « page Topo » qui n'existe pas). Le bouton de création d'un site s'appelle « + Site », comme « + Secteur » et
+  « + Voie ».
+- Page web : une voie sans ouvreur n'affiche plus « Inconnu » (le PDF le garde). L'index des voies s'appelle
+  « Toutes les voies » partout ; sur téléphone, ses filtres (secteur, longueur, cotation, cases) sont repliés derrière
+  « Filtres (n) », qui compte ceux qui sont actifs.
 
 ## [0.18.0] - 2026-12-21
 
