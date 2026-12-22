@@ -31,11 +31,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   un lien vers la zone, avec ses numéros de voies), dans le PDF comme sur le site.
 
 ### Modifié
-- Éditeur, tracé des voies : chaque commande a une seule place. La fiche de la voie a deux onglets, « Infos »
-  (cotation, longueur, statut, ouvreurs, description, interdiction) et « Tracé » (départ, grande voie, « Sur la
-  photo », puis Simplifier, Départ commun, Autre départ, positions automatiques, Effacer le tracé) ; l'onglet choisi
-  est retenu. Le menu ⋯ de la voie ne garde que la liste (voie après, variante, monter, descendre, renuméroter) et
-  Supprimer. La consigne de l'outil passe au bout de la barre d'outils : une ligne de moins au-dessus de la photo.
+- Éditeur, tracé des voies : chaque commande a une seule place. Dans la fiche de la voie, sous ses données, une
+  « Boîte à outils du tracé » ouverte par défaut réunit le type du relais choisi sur la photo, Simplifier, Départ
+  commun, Autre départ, les positions automatiques et Effacer le tracé. Le menu ⋯ de la voie ne garde que la liste
+  (voie après, variante, monter, descendre, renuméroter) et Supprimer. La consigne de l'outil passe au bout de la
+  barre d'outils : une ligne de moins au-dessus de la photo.
 
 ### Corrigé
 - Accueil, premier lancement : les trois choix simples remplacent bien les quatre cartes habituelles, au lieu de s'y

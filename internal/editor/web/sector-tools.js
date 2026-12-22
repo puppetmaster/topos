@@ -188,16 +188,16 @@ function belayClick(i) {
 }
 
 // « Retirer » de la barre de la voie (au doigt, sans clic droit ni Suppr) : le ou les nœuds sélectionnés ; une voie
-// garde au moins 2 points (pour tout effacer : fiche, onglet Tracé › Effacer le tracé)
+// garde au moins 2 points (pour tout effacer : fiche, boîte à outils du tracé › Effacer le tracé)
 function removeSelPts() {
   const r = selRoute(), l = r && r.line, idx = l ? S.selPts.filter(i => l.points[i]) : [];
   if (!idx.length) return;
-  if (l.points.length - idx.length < 2) return toast('Une voie garde au moins 2 points. Pour effacer tout le tracé : fiche de la voie, onglet Tracé › Effacer le tracé.', 'warn');
+  if (l.points.length - idx.length < 2) return toast('Une voie garde au moins 2 points. Pour effacer tout le tracé : fiche de la voie, boîte à outils du tracé › Effacer le tracé.', 'warn');
   if (idx.length > 1) deleteSelection(); else deletePoint(idx[0]);
 }
 
 // Actions sur le tracé de la voie choisie, sur la photo affichée (simplifier, départ commun, autres départs, positions,
-// effacer) : onglet « Tracé » de la fiche (traceActions) ; pour une voie d'un secteur voisin, son menu ⋯.
+// effacer) : boîte à outils du tracé, dans la fiche (toolboxCard) ; pour une voie d'un secteur voisin, son menu ⋯.
 function traceItems(r) {
   const l = r && r.line && r.line.photo === S.photoId ? r.line : null, few = !l || l.points.length < 3;
   // les panneaux d'outil (simplifier, départ commun) s'ouvrent depuis l'outil Sélection
@@ -214,8 +214,8 @@ function traceItems(r) {
 }
 
 // Le menu ⋯ de la voie, en tête de sa fiche (ordinateur, tablette, téléphone) : la voie dans la liste (ajouter après,
-// variante, monter, descendre, renuméroter), puis Supprimer. Le tracé est dans l'onglet « Tracé » de la fiche. Voie
-// d'un secteur voisin (r.ext, fiche sans onglets) : son tracé seulement.
+// variante, monter, descendre, renuméroter), puis Supprimer. Le tracé : boîte à outils de la fiche. Voie d'un secteur
+// voisin (r.ext, fiche réduite) : son tracé seulement.
 function routeMenuItems() {
   const r = selRoute(), i = S.routes.findIndex(x => x.id === S.sel), ext = !!(r && r.ext);
   if (ext) return traceItems(r);
