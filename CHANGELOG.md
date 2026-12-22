@@ -10,6 +10,36 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Modifié
+- Éditeur, secteur : quitter l'onglet Annotations rend l'outil Sélection (un clic sur la photo traçait un chemin
+  depuis Infos ou PDF). La consigne de l'outil passe en bandeau sous la barre d'outils, au lieu d'en petit gris en
+  bas à droite. Le choix ‹ voie › sous la photo ne reste qu'en plein écran et sur téléphone (la liste et ‹ › de la
+  fiche suffisent ailleurs). L'aimant devient un interrupteur de la barre, à côté des actions du tracé. Sur écran
+  tactile, outils et boutons font 44 px au moins. « Secteurs voisins » aligné sur la liste.
+- Service hébergé : le logo de l'éditeur ramène à « Vos espaces » ; un bouton Compte dit qui est connecté et mène à
+  « Se déconnecter » (page qui le demande). Page des membres : la portée d'une invitation se choisit dans la liste des
+  topos et des sites, au lieu d'un identifiant à taper ; « Retirer… » demande confirmation et n'apparaît plus sur le
+  seul propriétaire. Pages du service aux couleurs de l'éditeur, avec son logo ; un seul titre « Vos espaces » ;
+  tableaux des membres et de l'administration lisibles sur téléphone (une carte par ligne).
+- Éditeur : les descriptions d'un secteur et d'une voie s'écrivent mises en forme, avec le même éditeur que les pages
+  en version compacte (gras, italique, liste, lien ; « Markdown » montre les symboles). Avant : du Markdown brut, avec
+  une autre barre pour le secteur et aucune pour la voie. Sur téléphone, la barre des pages passe à la ligne au lieu
+  de cacher ses derniers boutons.
+- Éditeur : icônes dessinées à la place des caractères ⌂ ▭ ⇣ ＋ ↶ ↷ ⊕ ↖ ✎ 🖼…, qui manquaient dans certaines polices ou
+  changeaient d'allure d'un système à l'autre (menu des topos, éditeur de couverture, pages, crédits). Toutes les
+  sections repliables ont le même chevron ; titres des panneaux en casse normale ; textes d'aide en 13 px au moins.
+- Éditeur, barre du haut : annuler et rétablir sont à la même place sur toutes les pages (grisés là où rien ne
+  s'annule) ; quand la barre est étroite (aperçu PDF ouvert, tablette), les boutons restent sur une ligne et le fil
+  d'Ariane passe sur la seconde, au lieu de trois lignes mélangées. Plus de doublons : « Compte… » et « Aperçu PDF à
+  côté » ne sont dans les menus que si leur bouton est caché (téléphone). « Pour l'imprimerie… » est séparé des
+  aperçus. L'historique désactivé dit « désactivé », sans parler de dépôt Git.
+
+### Corrigé
+- Éditeur, thème clair : le bouton PDF de l'aperçu ouvert était blanc sur blanc. Son icône est dessinée (le caractère
+  ▤ manque dans certaines polices).
+- Accueil et menu « Mes topos » : mêmes actions dans le même ordre (Nouveau topo, Ouvrir un dossier, Ouvrir depuis un
+  compte en ligne, Nouvelle bibliothèque). « Ouvrir depuis GitHub ou Codeberg » devient « Ouvrir depuis un compte en
+  ligne » (Forgejo compris). Le bouton du compte dit « Compte » partout, plus « Se connecter » d'un côté seulement.
+  Sur téléphone, le formulaire ouvert depuis l'accueil vient à l'écran au lieu de rester sous les cartes.
 - Éditeur : une seule place pour chaque action. Un site se supprime par le menu ⋯ de sa carte (page du topo ou liste
   des sites), comme un secteur depuis la page du site : la carte « Supprimer le site » quitte ses Informations, qui ne
   répètent plus non plus l'onglet Pages. Le sélecteur de secteur du fil d'Ariane rétrécit avec la barre au lieu d'être
