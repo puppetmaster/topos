@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.20.0] - 2026-12-22
+
 ### Ajouté
 - Accueil, premier lancement : sans rien à rouvrir, trois choix simples, « Créer mon premier topo », « Explorer
   l'exemple » (une copie du topo de démonstration dans le dossier des topos, à modifier sans rien casser) et « J'ai
@@ -881,7 +883,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.19.1...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/puppetmaster/topos/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/puppetmaster/topos/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/puppetmaster/topos/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/puppetmaster/topos/compare/v0.17.0...v0.18.0
