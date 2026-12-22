@@ -3,6 +3,7 @@ package hosting
 import (
 	"context"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"html/template"
 	"net/http"
@@ -30,6 +31,10 @@ var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 	"kind": func(k string) string {
 		return map[string]string{"topo": "topo", "site": "site", "sector": "secteur"}[k]
 	},
+	// lastOwner : la ligne du seul propriétaire de tout l'espace (son retrait serait refusé : ErrLastOwner)
+	"lastOwner": func(m auth.Member, owners int) bool {
+		return m.Role == auth.Owner && m.ScopeKind == auth.ScopeWorkspace && owners <= 1
+	},
 	"scope": func(g auth.Grant) string {
 		switch g.ScopeKind {
 		case auth.ScopeTopo:
@@ -43,7 +48,10 @@ var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 {{define "layout"}}<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{{.Title}} · Croquis</title>
 <link rel="stylesheet" href="{{.Base}}/style.css"></head><body><main>
-<header><a class="brand" href="{{.Base}}/">Croquis</a>{{if .User}}<span class="who">{{.User.Name}}
+<header><a class="brand" href="{{.Base}}/" title="Croquis : vos espaces"><svg class="logo" viewBox="-1.5 -1.5 99 99" width="26" height="26" aria-hidden="true" focusable="false">
+<rect width="96" height="96" rx="6" fill="#faf8f5" stroke="#1e293b" stroke-width="4"/><path d="m18 24h36l4 10-3 18 4 16-3 12H18z" fill="#fff" stroke="#1e293b" stroke-width="5" stroke-linejoin="round"/>
+<path d="M54 24h20v56H56l3-12-4-16 3-18z" fill="#e2e8f0" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/><path d="M38 76c-3-14 5-26 2-44" fill="none" stroke="#d95d39" stroke-width="5" stroke-linecap="round"/></svg>Croquis</a>
+{{if .User}}<span class="who">{{if .User.ServiceAdmin}}<a href="{{.Base}}/admin">Administration</a>{{end}}<span class="whoname">{{.User.Name}}</span>
 <form method="post" action="{{.Base}}/deconnexion"><button class="link">Se déconnecter</button></form></span>{{end}}</header>
 <h1>{{.Title}}</h1>{{if .Error}}<p class="err" role="alert">{{.Error}}</p>{{end}}{{if .Info}}<p class="info" role="status">{{.Info}}</p>{{end}}
 {{template "body" .}}
@@ -69,10 +77,10 @@ var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 </li>{{end}}</ul>{{else}}<p>Aucun résultat pour « {{.Q}} ».</p>{{end}}{{end}}{{end}}
 
 {{define "admin"}}<h2>Espaces</h2>
-<table><thead><tr><th>Espace</th><th>Membres</th><th>Place</th><th>Publication</th><th>Quota (Mo)</th></tr></thead><tbody>
-{{range .Spaces}}<tr><td><a href="{{.URL}}">{{.Name}}</a><br><span class="muted">{{.Slug}} · <a href="{{.MembersURL}}">membres</a></span></td>
-<td>{{.Members}}</td><td>{{mo .Used}} Mo<br><span class="muted">{{.UsedPct}} %</span></td><td>{{if .PubState}}{{pubstate .PubState}}{{else}}—{{end}}</td>
-<td><form method="post" action="{{$.Base}}/admin/quota" class="inline"><input type="hidden" name="slug" value="{{.Slug}}">
+<table class="stack"><thead><tr><th>Espace</th><th>Membres</th><th>Place</th><th>Publication</th><th>Quota (Mo)</th></tr></thead><tbody>
+{{range .Spaces}}<tr><td data-label="Espace"><a href="{{.URL}}">{{.Name}}</a><br><span class="muted">{{.Slug}} · <a href="{{.MembersURL}}">membres</a></span></td>
+<td data-label="Membres">{{.Members}}</td><td data-label="Place">{{mo .Used}} Mo <span class="muted">({{.UsedPct}} %)</span></td><td data-label="Publication">{{if .PubState}}{{pubstate .PubState}}{{else}}—{{end}}</td>
+<td data-label="Quota (Mo)"><form method="post" action="{{$.Base}}/admin/quota" class="inline"><input type="hidden" name="slug" value="{{.Slug}}">
 <input name="quota" value="{{.QuotaMo}}" inputmode="numeric" size="6" aria-label="Quota de {{.Name}} en Mo"><button class="link">Changer</button></form></td></tr>{{end}}
 </tbody></table>
 <h2>Créer un espace</h2><form method="post" action="{{.Base}}/admin/espace" class="row">
@@ -84,14 +92,14 @@ var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 <button>Créer</button></form>
 <p class="muted">Un compte existant devient propriétaire tout de suite ; sinon il reçoit une invitation. Avec un dépôt (GitHub, Codeberg… en https), l'espace reçoit son topo ou sa bibliothèque ; le jeton ne sert qu'à la copie et n'est jamais gardé.</p>
 <h2>Comptes</h2>
-<table><thead><tr><th>Compte</th><th>Espaces</th><th></th></tr></thead><tbody>
-{{range .Users}}<tr><td>{{.Name}}{{if .ServiceAdmin}} <span class="muted">(administrateur du service)</span>{{end}}<br><span class="muted">{{.Email}}</span></td>
-<td>{{.Spaces}}</td><td>{{if ne .ID $.User.ID}}<form method="post" action="{{$.Base}}/admin/compte" class="inline"><input type="hidden" name="user" value="{{.ID}}">
+<table class="stack"><thead><tr><th>Compte</th><th>Espaces</th><th></th></tr></thead><tbody>
+{{range .Users}}<tr><td data-label="Compte">{{.Name}}{{if .ServiceAdmin}} <span class="muted">(administrateur du service)</span>{{end}}<br><span class="muted">{{.Email}}</span></td>
+<td data-label="Espaces">{{.Spaces}}</td><td>{{if ne .ID $.User.ID}}<form method="post" action="{{$.Base}}/admin/compte" class="inline"><input type="hidden" name="user" value="{{.ID}}">
 {{if .Disabled}}<input type="hidden" name="disable" value="0"><button class="link">Réactiver</button>{{else}}<input type="hidden" name="disable" value="1"><button class="link">Désactiver</button>{{end}}</form>{{end}}</td></tr>{{end}}
 </tbody></table>{{end}}
 
-{{define "home"}}{{if .User.ServiceAdmin}}<p><a href="{{.Base}}/admin">Administration du service</a></p>{{end}}{{template "searchform" .}}
-{{if .Spaces}}<section aria-labelledby="spaces-title"><h2 id="spaces-title">Vos espaces</h2>
+{{define "home"}}{{template "searchform" .}}
+{{if .Spaces}}<section aria-label="Vos espaces">
 <ul class="workspace-grid">{{range .Spaces}}<li class="workspace-card">
 <div><span class="workspace-kicker">Espace</span><h3><a href="{{.URL}}">{{.Name}}</a></h3></div>
 <div class="workspace-access"><span class="muted">Votre accès</span><ul>{{range .Grants}}<li><span class="role">{{label .Role}}</span><span>{{scope .}}</span></li>{{end}}</ul></div>
@@ -118,19 +126,27 @@ var tpls = template.Must(template.New("").Funcs(template.FuncMap{
 {{define "forgot"}}<form method="post"><label>Adresse e-mail du compte<input type="email" name="email" required></label>
 <button>Recevoir un lien</button></form>{{end}}
 
+{{define "logout"}}<p>Vous êtes connecté comme <strong>{{.User.Name}}</strong>{{if .User.Email}} ({{.User.Email}}){{end}}.</p>
+<form method="post" action="{{.Base}}/deconnexion" class="actions"><button>Se déconnecter</button><a href="{{.Base}}/">Annuler</a></form>{{end}}
+
 {{define "message"}}<p>{{.Text}}</p>{{if .Back}}<p><a href="{{.Back}}">Retour</a></p>{{end}}{{end}}
 
 {{define "members"}}<p><a href="{{.Space}}/edit">← Retour à l'éditeur</a></p>
-<table><thead><tr><th>Membre</th><th>Rôle</th><th>Portée</th><th></th></tr></thead><tbody>
-{{range .Members}}<tr><td>{{.Name}}<br><span class="muted">{{.Email}}</span></td><td>{{label .Role}}</td><td>{{scope .Grant}}</td>
-<td>{{if $.Manage}}<form method="post" action="{{$.Space}}/_membres/retirer"><input type="hidden" name="user" value="{{.ID}}">
-<input type="hidden" name="kind" value="{{.ScopeKind}}"><input type="hidden" name="slug" value="{{.ScopeSlug}}"><button class="link">Retirer</button></form>{{end}}</td></tr>{{end}}
+{{with .Confirm}}<form method="post" action="{{$.Space}}/_membres/retirer" class="confirm" role="alertdialog" aria-labelledby="confirm-q">
+<p id="confirm-q"><strong>Retirer {{.Name}} de l'espace ?</strong><br><span class="muted">Son rôle {{label .Role}} ({{scope .Grant}}) lui est retiré ; son compte reste.</span></p>
+<input type="hidden" name="user" value="{{.ID}}"><input type="hidden" name="kind" value="{{.ScopeKind}}"><input type="hidden" name="slug" value="{{.ScopeSlug}}">
+<input type="hidden" name="confirm" value="1"><div class="actions"><button class="danger">Retirer</button><a href="{{$.Space}}/_membres">Annuler</a></div></form>{{end}}
+<table class="stack"><thead><tr><th>Membre</th><th>Rôle</th><th>Portée</th><th></th></tr></thead><tbody>
+{{range .Members}}<tr><td data-label="Membre">{{.Name}}<br><span class="muted">{{.Email}}</span></td><td data-label="Rôle">{{label .Role}}</td><td data-label="Portée">{{scope .Grant}}</td>
+<td>{{if and $.Manage (not (lastOwner . $.Owners))}}<form method="post" action="{{$.Space}}/_membres/retirer"><input type="hidden" name="user" value="{{.ID}}">
+<input type="hidden" name="kind" value="{{.ScopeKind}}"><input type="hidden" name="slug" value="{{.ScopeSlug}}"><button class="link">Retirer…</button></form>{{else if $.Manage}}<span class="muted" title="L'espace doit garder au moins un propriétaire">seul propriétaire</span>{{end}}</td></tr>{{end}}
 </tbody></table>
 {{if .Manage}}<h2>Inviter</h2><form method="post" action="{{.Space}}/_membres/inviter" class="row">
 <label>Adresse e-mail<input type="email" name="email" required></label>
 <label>Rôle<select name="role">{{range .Roles}}<option value="{{.}}"{{if eq (print .) "editor"}} selected{{end}}>{{label .}}</option>{{end}}</select></label>
-<label>Portée<select name="kind"><option value="workspace">tout l'espace</option><option value="topo">un topo</option><option value="site">un site</option></select></label>
-<label>Topo ou site (identifiant)<input name="slug" pattern="[a-z0-9-]*"></label>
+<label>Portée<select name="scope"><option value="workspace:">tout l'espace</option>
+{{if .Topos}}<optgroup label="Un topo">{{range .Topos}}<option value="topo:{{.Slug}}">{{.Title}}</option>{{end}}</optgroup>{{end}}
+{{if .Sites}}<optgroup label="Un site">{{range .Sites}}<option value="site:{{.Slug}}">{{.Title}}</option>{{end}}</optgroup>{{end}}</select></label>
 <button>Inviter</button></form>
 <p class="muted">Un rôle restreint à un topo ou à un site ne peut être qu'éditeur ou lecteur. L'invitation est valable 7 jours.</p>{{end}}{{end}}
 `))
@@ -145,6 +161,7 @@ const (
 	tplMembers = "members"
 	tplSearch  = "search"
 	tplAdmin   = "admin"
+	tplLogout  = "logout"
 )
 
 // page rend une page du service.
@@ -234,6 +251,15 @@ func (h *Host) accounts(w http.ResponseWriter, r *http.Request) {
 	case "/metrics":
 		h.metrics(w, r)
 	case "/deconnexion":
+		if r.Method == http.MethodGet { // lien « Se déconnecter… » de l'éditeur : la page demande
+			u, err := h.user(r)
+			if err != nil {
+				http.Redirect(w, r, h.origin("")+"/connexion", http.StatusSeeOther)
+				return
+			}
+			h.page(w, r, 200, "Se déconnecter", tplLogout, map[string]any{"User": u})
+			return
+		}
 		if r.Method != http.MethodPost {
 			http.Error(w, "méthode", http.StatusMethodNotAllowed)
 			return
@@ -412,6 +438,9 @@ func (h *Host) members(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/_membres/inviter":
 			g := auth.Grant{Role: auth.Role(r.PostFormValue("role")), ScopeKind: r.PostFormValue("kind"), ScopeSlug: strings.TrimSpace(r.PostFormValue("slug"))}
+			if sc := r.PostFormValue("scope"); sc != "" { // menu « Portée » : « topo:<slug> », « site:<slug> », « workspace: »
+				g.ScopeKind, g.ScopeSlug, _ = strings.Cut(sc, ":")
+			}
 			if g.ScopeKind == auth.ScopeWorkspace {
 				g.ScopeSlug = ""
 			}
@@ -434,6 +463,15 @@ func (h *Host) members(w http.ResponseWriter, r *http.Request) {
 				data["Info"] = "Invitation créée. Transmettez ce lien à " + email + " (valable 7 jours) : " + link
 			}
 		case "/_membres/retirer":
+			if r.PostFormValue("confirm") != "1" { // premier clic : la page demande confirmation (pas de script ici)
+				ms, _ := h.auth.Members(r.Context(), v.ws.id)
+				for _, m := range ms {
+					if m.ID == r.PostFormValue("user") && m.ScopeKind == r.PostFormValue("kind") && m.ScopeSlug == r.PostFormValue("slug") {
+						data["Confirm"] = m
+					}
+				}
+				break
+			}
 			gs, _ := h.auth.Grants(r.Context(), r.PostFormValue("user"), v.ws.id)
 			for _, g := range gs {
 				if g.ScopeKind == r.PostFormValue("kind") && g.ScopeSlug == r.PostFormValue("slug") && !auth.CanGrant(v.user.ServiceAdmin, v.grants, g.Role) {
@@ -460,9 +498,55 @@ func (h *Host) members(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data["Members"] = ms
+	owners := 0
+	for _, m := range ms {
+		if m.Role == auth.Owner && m.ScopeKind == auth.ScopeWorkspace {
+			owners++
+		}
+	}
+	data["Owners"] = owners
+	if manage {
+		data["Topos"], data["Sites"] = h.scopeTargets(r.Context(), v.ws.id)
+	}
 	code := 200
 	if data["Error"] != nil {
 		code = http.StatusBadRequest
 	}
 	h.page(w, r, code, "Membres de « "+v.ws.name+" »", tplMembers, data)
+}
+
+// scopeTarget : un topo ou un site d'un espace, proposé comme portée d'une invitation.
+type scopeTarget struct{ Slug, Title string }
+
+// scopeTargets : les topos et les sites d'un espace (index des documents), pour le menu « Portée » des invitations.
+func (h *Host) scopeTargets(ctx context.Context, wsID string) (topos, sites []scopeTarget) {
+	rows, err := h.cfg.Pool.Query(ctx, `SELECT path, meta FROM documents WHERE workspace_id = $1 AND meta ? 'kind'
+		AND (path LIKE 'topos/%/topo.yaml' OR path LIKE 'sites/%/site.yaml') ORDER BY path`, wsID)
+	if err != nil {
+		h.cfg.Logf("portées d'invitation : %v", err)
+		return nil, nil
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p string
+		var raw []byte
+		if rows.Scan(&p, &raw) != nil {
+			continue
+		}
+		parts := strings.Split(p, "/")
+		var m pgstore.Meta
+		if len(parts) != 3 || json.Unmarshal(raw, &m) != nil {
+			continue
+		}
+		t := scopeTarget{Slug: parts[1], Title: m.Title}
+		if t.Title == "" {
+			t.Title = t.Slug
+		}
+		if parts[0] == "topos" {
+			topos = append(topos, t)
+		} else {
+			sites = append(sites, t)
+		}
+	}
+	return topos, sites
 }

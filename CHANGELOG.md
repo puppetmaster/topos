@@ -9,6 +9,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Service hébergé : le logo de l'éditeur ramène à « Vos espaces » ; un bouton Compte dit qui est connecté et mène à
+  « Se déconnecter » (page qui le demande). Page des membres : la portée d'une invitation se choisit dans la liste des
+  topos et des sites, au lieu d'un identifiant à taper ; « Retirer… » demande confirmation et n'apparaît plus sur le
+  seul propriétaire. Pages du service aux couleurs de l'éditeur, avec son logo ; un seul titre « Vos espaces » ;
+  tableaux des membres et de l'administration lisibles sur téléphone (une carte par ligne).
+
 ## [0.18.0] - 2026-12-21
 
 ### Ajouté
