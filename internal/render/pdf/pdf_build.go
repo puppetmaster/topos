@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/puppetmaster/topos/internal/belay"
+	"github.com/puppetmaster/topos/internal/geom"
 	"github.com/puppetmaster/topos/internal/mdtypst"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
@@ -334,11 +335,15 @@ func (d *Data) siteData(st *model.Site, kind string, front bool, prep func(src, 
 // légende, tailles de texte, tracés des voies, légende des relais.
 func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, h int) Photo {
 	t, haloOn := rc.Topo, rc.Theme.Pitches.Halo.Visible()
-	dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Side: p.PDFSide, Lines: []Line{}, Legend: []LegendItem{}}
+	dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: s.EffOverlay(p), Side: p.PDFSide, Lines: []Line{}, Legend: []LegendItem{}}
 	dp.Annots, dp.AnnotLegend = annots(p.Annotations, p.Aspect(), t.Lang)
 	sc := render.PhotoScales(rc.Theme, p)
 	dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
 	lvs := render.Lines(rc, s, p)
+	if dp.Overlay == model.OverlayLines {
+		render.PlaceNums(lvs, p.Aspect(), sc.Badge)
+		dp.NumSize = render.NumSize * render.One(sc.Badge)
+	}
 	if dp.Overlay == model.OverlayFull {
 		for _, id := range render.LegendTypes(lvs) {
 			dp.Legend = append(dp.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
@@ -410,6 +415,9 @@ func pdfLine(lv render.LineView) Line {
 		Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: []Relay{},
 		Grade: lv.Grade, GradePos: [2]float64{lv.GradePos.X, lv.GradePos.Y}}
 	l.Start = [2]float64{lv.Segs[0].P0.X, lv.Segs[0].P0.Y}
+	if lv.NumPos != (geom.Point{}) {
+		l.NumPos = &[2]float64{lv.NumPos.X, lv.NumPos.Y}
+	}
 	if lv.Leader {
 		l.LeaderFrom = &[2]float64{lv.Foot.X, lv.Foot.Y}
 	}

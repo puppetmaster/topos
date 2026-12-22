@@ -320,8 +320,10 @@ type Photo struct {
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
 	NoTitle bool   `json:"no_title"`
-	// Overlay : full | badges | none (ce que le gabarit dessine sur la photo).
+	// Overlay : full | lines | badges | none (ce que le gabarit dessine sur la photo).
 	Overlay string `json:"overlay"`
+	// NumSize : overlay lines, corps des numéros écrits seuls, en fraction de la largeur de la photo.
+	NumSize float64 `json:"num_size,omitempty"`
 	// Side : côté de la photo à côté de sa liste (left | right ; vide : au choix de la mise en page).
 	Side string `json:"side"`
 	// TextScale : facteurs effectifs (thème × photo) de la taille des cotations,
@@ -395,6 +397,8 @@ type Line struct {
 	Starts []Piece    `json:"starts,omitempty"`
 	Relays []Relay    `json:"relays"`
 	Label  [2]float64 `json:"label"`
+	// NumPos : overlay lines, centre du numéro écrit seul, liseré blanc (render.PlaceNums).
+	NumPos *[2]float64 `json:"num_pos,omitempty"`
 	// Border : voie d'un secteur voisin, tracée à titre indicatif (tirets, sans cotation).
 	Border bool `json:"border,omitempty"`
 	// Recalls : étiquettes de rappel posées sur le tracé (même pastille que label).

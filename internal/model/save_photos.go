@@ -277,13 +277,9 @@ func applyPhotos(root *yaml.Node, photos []PhotoEdit) error {
 		}
 		if pe.Overlay != nil {
 			if !ValidOverlay(*pe.Overlay) {
-				return fmt.Errorf("photo %q : overlay %q inconnu (full|badges|none)", pe.ID, *pe.Overlay)
+				return fmt.Errorf("photo %q : overlay %q inconnu (full|lines|badges|none)", pe.ID, *pe.Overlay)
 			}
-			o := *pe.Overlay
-			if o == OverlayFull {
-				o = ""
-			}
-			setStr(pn, "overlay", o, true, photoKeyOrder)
+			setStr(pn, "overlay", *pe.Overlay, true, photoKeyOrder) // vide : automatique, clé retirée
 		}
 		if pe.PDFSide != nil {
 			if *pe.PDFSide != "" && !slices.Contains(PhotoSides, *pe.PDFSide) {

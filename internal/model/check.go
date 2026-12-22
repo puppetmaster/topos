@@ -550,7 +550,7 @@ func checkPhoto(c *checker, where string, p *Photo, ids map[string]bool, aspects
 		errf(where, "photo %q : part : %v", p.ID, err)
 	}
 	if !ValidOverlay(p.Overlay) {
-		errf(where, "photo %q : overlay %q inconnu (full|badges|none)", p.ID, p.Overlay)
+		errf(where, "photo %q : overlay %q inconnu (full|lines|badges|none)", p.ID, p.Overlay)
 	}
 	if err := ValidateAnnotations(p.Annotations); err != nil {
 		errf(where, "photo %q : %v", p.ID, err)

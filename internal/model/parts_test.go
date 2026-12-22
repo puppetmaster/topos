@@ -156,3 +156,28 @@ func TestPartZones(t *testing.T) {
 		t.Errorf("recouvrement large recoupé : %v", z)
 	}
 }
+
+func TestEffOverlayOverview(t *testing.T) {
+	s := &Sector{Photos: []Photo{
+		{ID: "all"},
+		{ID: "z1", Part: "Gauche", Zoom: &Zoom{Of: "all", Rect: [4]float64{0, 0, 0.5, 1}}},
+		{ID: "seule"},
+	}}
+	for _, c := range []struct {
+		i    int
+		set  string
+		want string
+	}{
+		{0, "", OverlayLines},    // vue d'ensemble avec cadres : tracés seuls
+		{0, "full", OverlayFull}, // choisi : gardé
+		{1, "", OverlayFull},     // vue zoomée
+		{2, "", OverlayFull},     // photo sans cadre
+		{2, "none", OverlayNone},
+	} {
+		s.Photos[c.i].Overlay = c.set
+		if got := s.EffOverlay(&s.Photos[c.i]); got != c.want {
+			t.Errorf("photo %s, overlay %q : %q, attendu %q", s.Photos[c.i].ID, c.set, got, c.want)
+		}
+		s.Photos[c.i].Overlay = ""
+	}
+}

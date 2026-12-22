@@ -255,11 +255,12 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .photo-wrap.is-filtering .line.is-off, .photo-wrap.is-filtering .relay.is-off, .photo-wrap.is-filtering .badge.is-off, .photo-wrap.is-filtering .leader.is-off, .photo-wrap.is-filtering .grade-tag.is-off, .photo-wrap.is-filtering .name-tag.is-off, .photo-wrap.is-filtering .pitch-tag.is-off { opacity: .08; pointer-events: none; }
 .photo-wrap .line.is-off .hit, .photo-wrap .name-tag.is-off text { pointer-events: none; }
 
-/* overlay: badges | none — tracés présents mais masqués ; révélés (voie active) au survol, au toucher ou au focus.
+/* overlay: lines | badges | none — éléments présents mais masqués ; révélés (voie active) au survol, au toucher ou au focus.
    Sans JS rien n'est affiché. visibility (et non opacity) : pas de focus ni de survol sur un élément masqué. */
 .photo-wrap.overlay-badges .line, .photo-wrap.overlay-badges .relay, .photo-wrap.overlay-badges .grade-tag, .photo-wrap.overlay-badges .name-tag, .photo-wrap.overlay-badges .pitch-tag,
 .photo-wrap.overlay-none .pitch-tag, .photo-wrap.overlay-none .line, .photo-wrap.overlay-none .relay, .photo-wrap.overlay-none .grade-tag, .photo-wrap.overlay-none .name-tag, .photo-wrap.overlay-none .badge, .photo-wrap.overlay-none .leader { visibility: hidden; }
-.photo-wrap.overlay-badges .is-active, .photo-wrap.overlay-none .is-active { visibility: visible; }
+.photo-wrap.overlay-lines .relay, .photo-wrap.overlay-lines .grade-tag, .photo-wrap.overlay-lines .name-tag, .photo-wrap.overlay-lines .pitch-tag, .photo-wrap.overlay-lines .badge, .photo-wrap.overlay-lines .leader { visibility: hidden; }
+.photo-wrap.overlay-badges .is-active, .photo-wrap.overlay-none .is-active, .photo-wrap.overlay-lines .is-active { visibility: visible; }
 
 .hint { color: var(--muted); font-size: .85rem; margin: .25rem 0 1rem; }
 ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8rem 2rem; }
@@ -354,6 +355,10 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 
 /* Cotation écrite sur le tracé : manuscrite, couleur de la voie, halo blanc. */
 .grade-tag { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; color: var(--c); font: 700 calc(clamp(.7rem, 1.75cqw, 1.2rem) * var(--grade-scale, 1))/1 var(--font-title); -webkit-text-stroke: .22em var(--h, #fff); paint-order: stroke fill; transition: opacity .15s, transform .15s; }
+.num-tag { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; color: var(--c); font-weight: 700; font-family: var(--font-title); line-height: 1; -webkit-text-stroke: .24em var(--h, #fff); paint-order: stroke fill; pointer-events: none; transition: opacity .15s; }
+.photo-wrap.has-active .num-tag:not(.is-active) { opacity: .22; }
+.photo-wrap.is-filtering .num-tag.is-off { opacity: .08; }
+.photo-wrap .num-tag.is-active { visibility: hidden; } /* la pastille de la voie active, révélée, le remplace */
 .grade-tag.is-active { transform: translate(-50%, -50%) scale(1.2); z-index: 2; }
 
 /* Nom de la voie écrit le long du tracé (SVG textPath) : même style que la cotation.

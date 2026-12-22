@@ -180,7 +180,7 @@ function linkFrom() {
 const photoPayload = p => ({
   id: p.id,
   caption: p.caption || '', credit: p.credit || '', no_title: !!p.no_title, part: (p.part || '').trim(),
-  overlay: p.overlay || 'full',
+  overlay: p.overlay || '',
   pdf_side: p.pdf_side || '',
   text_scale: tscale(p),
   annotations: annotClean(p.annotations),

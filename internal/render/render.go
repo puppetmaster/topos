@@ -77,6 +77,8 @@ type LineView struct {
 	Starts [][]geom.Bezier
 	Relays []Relay    // relais intermédiaires puis relais final, du pied au sommet
 	Label  geom.Point // centre de la pastille numérotée (après placement : voir placeBadges)
+	// NumPos : centre du numéro écrit seul (overlay lines, voir PlaceNums) ; zéro sinon.
+	NumPos geom.Point
 	// Recalls : centres des étiquettes de rappel (model.Line.Labels), sur le tracé ; même
 	// pastille que Label, sans trait de rappel ni sens interdit.
 	Recalls []geom.Point
@@ -152,6 +154,9 @@ type CommonPart struct {
 // Scales : facteurs effectifs de taille du texte d'une photo (thème × photo ;
 // 0 = 1). Name est le facteur des noms avant celui de la voie (LineInput.NameSize).
 type Scales struct{ Grade, Name, Badge float64 }
+
+// One renvoie v, ou 1 si v ≤ 0 (facteur de taille absent).
+func One(v float64) float64 { return one(v) }
 
 func one(v float64) float64 {
 	if v > 0 {

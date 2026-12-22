@@ -238,9 +238,11 @@ type PhotoView struct {
 	Credit    string
 	Aspect    float64
 	VBW, VBH  int // viewBox du SVG
-	// Overlay : full | badges | none. Avec badges ou none, les tracés (et relais,
-	// cotations) sont émis mais masqués par CSS, révélés au survol d'une voie.
+	// Overlay : full | lines | badges | none. Hors full, ce qui n'est pas montré (tracés,
+	// relais, cotations, pastilles) est émis mais masqué par CSS, révélé au survol d'une voie.
 	Overlay string
+	// NumSize : overlay lines, corps des numéros écrits seuls, en % de la largeur de la photo (cqw).
+	NumSize float64
 	// GradeScale, BadgeScale : facteurs effectifs (thème × photo) de la taille des
 	// cotations et des pastilles, exposés en variables CSS sur .photo-wrap. Le
 	// nom, lui, est dessiné dans le SVG : son corps tient déjà compte du facteur.
@@ -281,7 +283,7 @@ func (p *PhotoView) Scale(v float64) string { return strconv.FormatFloat(v, 'g',
 // OverlayClass est la classe CSS de .photo-wrap pour cet overlay (vide si full).
 func (p *PhotoView) OverlayClass() string {
 	switch p.Overlay {
-	case model.OverlayBadges, model.OverlayNone:
+	case model.OverlayLines, model.OverlayBadges, model.OverlayNone:
 		return " overlay-" + p.Overlay
 	}
 	return ""
@@ -335,6 +337,9 @@ type LineView struct {
 	Leader   string
 	Grade    string
 	GradePos PctPoint
+	// HasNum, NumPos : overlay lines, numéro écrit seul (liseré blanc) et son centre.
+	HasNum bool
+	NumPos PctPoint
 	// Nom écrit le long du tracé : ligne de base (chemin SVG, unités du viewBox),
 	// corps du texte (unités du viewBox). NamePath vide : pas de nom.
 	NameText, NamePath string
