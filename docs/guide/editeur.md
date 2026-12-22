@@ -86,7 +86,10 @@ Au clavier : ↑ et ↓ parcourent les lignes, → déplie un groupe (« Plus »
 Avec `croquis serve`, le changement se fait sans redémarrer : même adresse, même accès.
 
 Dans le service hébergé, le bouton devient « Mes espaces » : le menu liste vos espaces (votre rôle à droite de chacun)
-et « Tous mes espaces » mène à la page de votre compte.
+et « Tous mes espaces » mène à la page de votre compte. Le logo Croquis y ramène aussi ; le bouton **Compte** dit qui
+est connecté et propose « Vos espaces » et « Se déconnecter… ». Page **Membres** : la portée d'une invitation se
+choisit dans la liste des topos et des sites de l'espace ; « Retirer… » demande confirmation, et le seul propriétaire
+de l'espace ne peut pas être retiré.
 
 > **Sur le réseau** (`croquis serve --addr 192.168.1.10:8080`, pour travailler depuis un téléphone ou une tablette) :
 > on ne peut ouvrir et créer que dans le dossier des topos, jamais ailleurs sur le disque, et l'accueil n'est pas

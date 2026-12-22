@@ -1825,6 +1825,7 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .acctbtn { gap: var(--s1); }
 .acctbtn .acctdot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; margin-left: -2px; align-self: flex-start; margin-top: calc(var(--ctl-h) / 2 - 9px); }
 .acctbtn.on .acctdot { background: #2e9e5b; }
+.hostacct { gap: var(--s1); }
 .acctbtn .lb { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acctbtn:not(.on) .lb { color: var(--muted); }
 /* étroit : le compte passe dans le menu ⋯ (« Compte… ») */

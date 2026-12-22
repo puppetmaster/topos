@@ -42,7 +42,8 @@ type Authorizer interface {
 type Hosted struct {
 	EditorOrigin  string
 	PreviewOrigin string
-	// Home : page du compte (liste des espaces, déconnexion) ; Members : page des membres.
+	// Home : page du compte (liste des espaces, déconnexion ; « Home/deconnexion » la demande) ; Members : page des
+	// membres.
 	Home    string
 	Members string
 }
@@ -117,9 +118,18 @@ func (s *Server) previewOrigin() string {
 }
 
 // hostedLinks : liens du service hébergé pour l'interface (nil en autonome).
-func (s *Server) hostedLinks() map[string]string {
+func (s *Server) hostedLinks(r *http.Request) map[string]string {
 	if h := s.opts.Hosted; h != nil {
-		return map[string]string{"home": h.Home, "members": h.Members}
+		m := map[string]string{"home": h.Home, "members": h.Members}
+		if h.Home != "" {
+			m["logout"] = strings.TrimSuffix(h.Home, "/") + "/deconnexion"
+		}
+		if s.opts.Identify != nil {
+			if _, name, ok := s.opts.Identify(r); ok {
+				m["user"] = name // bouton Compte de l'en-tête
+			}
+		}
+		return m
 	}
 	return nil
 }

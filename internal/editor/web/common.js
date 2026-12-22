@@ -649,8 +649,19 @@ function accountPaint() {
 function accountRefresh() {
   return api('/api/github').then(gh => { ACCOUNT = gh; accountPaint(); return gh; }).catch(() => ACCOUNT);
 }
+// Service hébergé : le compte connecté, « Vos espaces » et « Se déconnecter » (page du service, qui le demande)
+function hostedAccountButton(hs) {
+  const ico = sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'aria-hidden': 'true', focusable: 'false' },
+    sv('circle', { cx: 8, cy: 5.5, r: 2.8 }), sv('path', { d: 'M2.5 14.5c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6' }));
+  const items = () => [
+    hs.user ? { head: { name: hs.user, sub: 'Compte connecté' } } : null, hs.user ? '-' : null,
+    hs.home ? { label: 'Vos espaces', onclick: () => { location.href = hs.home; } } : null,
+    hs.logout ? { label: 'Se déconnecter…', onclick: () => { location.href = hs.logout; } } : null,
+  ].filter(Boolean);
+  return kebab('Compte' + (hs.user ? ' : ' + hs.user : ''), items, { cls: 'btn ib c1 acctbtn on hostacct', title: hs.user ? 'Connecté : ' + hs.user : 'Compte', text: [ico, h('span', { class: 'lb' }, 'Compte')] });
+}
 function accountButton(guard) {
-  if (WS && WS.hosted) return null;
+  if (WS && WS.hosted) return hostedAccountButton(WS.hosted);
   const b = h('button', { class: 'btn ib c1 acctbtn', type: 'button', hidden: true, onclick: () => accountDialog(guard) },
     sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'aria-hidden': 'true', focusable: 'false' },
       sv('circle', { cx: 8, cy: 5.5, r: 2.8 }), sv('path', { d: 'M2.5 14.5c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6' })),
@@ -692,7 +703,9 @@ function appHeader(o) {
   const web = o.web === undefined ? (CTX.topo ? '/' : null) : o.web;
   const crumbs = o.crumbs ? headCrumbs(o.crumbs, o.tabs) : [];
   return h('div', { class: 'appbar' }, h('header', { class: 'apphead' },
-    h('a', { class: 'brand', href: '/edit', title: 'Croquis : accueil', 'aria-label': 'Croquis : accueil', onclick: o.guard ? ev => { if (!o.guard('/edit')) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, 'Croquis')),
+    // hébergé : le logo ramène à « Vos espaces » (la liste des espaces du compte), comme sur les pages du service
+    ((home, label) => h('a', { class: 'brand', href: home, title: label, 'aria-label': label, onclick: o.guard ? ev => { if (!o.guard(home)) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, 'Croquis')))(
+      WS && WS.hosted && WS.hosted.home ? WS.hosted.home : '/edit', WS && WS.hosted && WS.hosted.home ? 'Croquis : vos espaces' : 'Croquis : accueil'),
     placesButton(o.guard),
     WS && !WS.standalone ? navBar(o.active, o.guard) : null,
     crumbs.length ? crumbNav(crumbs, o.guard) : h('span', { class: 'sp' }),
@@ -719,7 +732,7 @@ function moreMenu() {
   const items = () => [
     hosted ? null : { label: 'Historique', note: histNote(), onclick: () => histDialog() },
     hosted && hosted.members ? { label: 'Membres', onclick: () => { location.href = hosted.members; } } : null,
-    hosted && hosted.home ? { label: 'Mes espaces', onclick: () => { location.href = hosted.home; } } : null,
+    hosted && hosted.home ? { label: 'Vos espaces', note: 'compte, déconnexion', onclick: () => { location.href = hosted.home; } } : null,
     // « Compte… » seulement quand le bouton Compte de la barre est caché (téléphone) : pas de doublon
     !hosted && ACCOUNT && ACCOUNT.available && ![...accountBtns].some(b => b.isConnected && b.offsetParent) ? { label: 'Compte…', note: ACCOUNT.account ? (ACCOUNT.account.forge || 'GitHub') + ' : ' + ACCOUNT.account.login : 'pas connecté', onclick: () => accountDialog() } : null,
     { label: 'Aide et raccourcis', note: 'touche ?', onclick: () => toggleHelp() },
