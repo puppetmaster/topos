@@ -355,6 +355,8 @@ type LineView struct {
 	WarnSide string
 	// WarnOwn : la voie porte son propre avertissement (liseré rouge du tracé).
 	WarnOwn bool
+	// Closed : voie fermée : tracé gris en tirets, pastille barrée d'une croix.
+	Closed bool
 	// Pitches : morceaux d'une grande voie (étiquette « L1 » et tracé du morceau).
 	Pitches []PitchSegView
 	// Pieces : tracé d'une grande voie découpé aux relais, chaque morceau à la

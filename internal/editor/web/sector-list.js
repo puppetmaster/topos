@@ -105,7 +105,7 @@ function renderList() {
       warned(r) ? warnSign() : null,
       lineTag(r),
       r.status === 'project' ? h('span', { class: 'tag', title: 'projet' }, 'projet') : null,
-      r.status === 'closed' ? h('span', { class: 'tag', title: 'fermée' }, 'fermée') : null,
+      r.status === 'closed' ? h('span', { class: 'tag closed', title: 'voie fermée' }, 'Fermée') : null,
       h('span', { class: 'gr' }, effGrade(r) || ''))));
     el.listDnD = canSort;
   }

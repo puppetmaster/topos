@@ -6,6 +6,15 @@
 
 // Liseré d'une voie de couleur hex : blanc pour une couleur foncée, presque noir pour une couleur claire
 // (luminance WCAG > 0,45 : jaune, vert pomme, lilas, gris) ; même règle que theme.HaloOn et topo.typ.
+// voie fermée : couleur du tracé et de la pastille (render.ClosedColor), et croix rouge à liseré blanc qui barre
+// la pastille (x, y : centre ; bwx × bh : pastille ; s : échelle des pastilles), comme le PDF
+const CLOSED_COLOR = '#8c8c8c';
+function closedCross(x, y, bwx, bh, s) {
+  const m = 0.6 * MM * s, x0 = x - bwx / 2 - m, x1 = x + bwx / 2 + m, y0 = y - bh / 2 - m, y1 = y + bh / 2 + m;
+  const ln = (stroke, sw) => [[x0, y0, x1, y1], [x0, y1, x1, y0]].map(([a, b, c, d]) => sv('line', { x1: a, y1: b, x2: c, y2: d, stroke, 'stroke-width': sw, 'stroke-linecap': 'round' }));
+  return sv('g', { class: 'closedx', 'pointer-events': 'none' }, ...ln('#fff', 2.6 * s), ...ln(WARN_COLOR, 1.3 * s));
+}
+
 function haloOf(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
   if (!m) return '#fff';
@@ -137,7 +146,9 @@ function renderSvg() {
   for (const r of routes) {
     const l = r.line, isSel = r.id === sel, dim = sel != null && !isSel, lay = layout.get(String(r.id));
     const plabels = (lay && lay.pitch_labels) || []; // grande voie : étiquettes des longueurs à la place de la cotation
-    const col = r.color || unknownBand().color;
+    // voie fermée : grise, en tirets, pastille barrée d'une croix rouge (comme le PDF et la page web)
+    const closed = r.status === 'closed' && !r.ext;
+    const col = closed ? CLOSED_COLOR : r.color || unknownBand().color;
     const own = !!(r.warning || '').trim(); // interdiction propre : liseré rouge entre le halo et le trait
     const ls = effLineStyle(r, photo()), lwr = lw * ls.w; // style du tracé (thème × photo × voie)
     const w = lwr / k, wh = (lwr + (own ? 4.8 : 1.8) * u * ls.w) / k;
@@ -155,7 +166,7 @@ function renderSvg() {
     const pgAll = S.pitchPieces ? pitchGeom(r) : null, pg = isSel ? pgAll : null;
     // pointillé de points ronds (dotted, projets), comme le PDF ; tirets (dashed, voies voisines)
     // tirets : les bouts ronds mangent une épaisseur de chaque espace, d'où un espace plus long que le tiret
-    const dashed = r.ext ? `${lwr * 2.6} ${lwr * 1.8}` : ls.dash === 'dashed' ? `${lwr * 2.6} ${lwr * 2.8}` : ls.dash === 'dotted' ? `0 ${lwr * 2.4}` : null;
+    const dashed = r.ext ? `${lwr * 2.6} ${lwr * 1.8}` : closed || ls.dash === 'dashed' ? `${lwr * 2.6} ${lwr * 2.8}` : ls.dash === 'dotted' ? `0 ${lwr * 2.4}` : null;
     const pieces = pgAll ? pgAll.filter(x => x && !x.common) : [];
     if (l.points.length >= 2 && pieces.length && S.pitchHalo) {
       const hh = S.pitchHalo;
@@ -179,7 +190,7 @@ function renderSvg() {
     if (l.points.length >= 2) {
       const d = pathOf(r);
       // autres départs (line.starts) : halos sous celui du tracé, traits par-dessus, à la couleur de la première longueur
-      const sds = r.ext ? [] : startDs(r), scol = (pieces[0] && pieces[0].color) || col;
+      const sds = r.ext ? [] : startDs(r), scol = (!closed && pieces[0] && pieces[0].color) || col;
       for (const sd of sds) g.append(sv('path', { class: 'hit', 'data-route': r.id, d: sd, 'stroke-width': 16 * k, 'stroke-linecap': 'round' }),
         sv('path', { class: 'starthalo', d: sd, fill: 'none', stroke: haloCol(scol), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
       g.append(
@@ -191,7 +202,7 @@ function renderSvg() {
       const covered = pieces.length && pieces.length === belayEnds(l).length;
       g.append(sv('path', { 'data-line': r.id, d, fill: 'none', stroke: covered ? 'none' : col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
       for (const x of pieces) {
-        g.append(sv('path', { class: 'pitchseg', d: x.d, fill: 'none', stroke: x.color || col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
+        g.append(sv('path', { class: 'pitchseg', d: x.d, fill: 'none', stroke: closed ? col : x.color || col, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
       }
     }
     // relais : symbole du type (mêmes dessins que la page web et le PDF), dernier point compris ;
@@ -212,11 +223,12 @@ function renderSvg() {
       sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: '#fff', 'stroke-width': 2.4 * pk * u, 'stroke-linecap': 'round', 'pointer-events': 'none' }),
       sv('line', { x1: bp.x0, y1: bp.y0, x2: bx, y2: by, stroke: col, 'stroke-width': pk * u, 'stroke-linecap': 'round', 'pointer-events': 'none' })));
     // grande voie à plusieurs tranches de couleur : liseré en dégradé, de la longueur la plus facile (bas) à la plus dure (haut)
-    const br = badgeRange(r), gid = 'bgrad-' + r.id;
+    const br = closed ? null : badgeRange(r), gid = 'bgrad-' + r.id;
     g.append(sv('g', { class: 'badge', 'data-badge': r.id },
       br ? sv('linearGradient', { id: gid, x1: 0, y1: 1, x2: 0, y2: 0 }, sv('stop', { offset: 0, 'stop-color': br.easy }), sv('stop', { offset: 1, 'stop-color': br.hard })) : null,
       sv('rect', { x: bx - bwx / 2, y: by - bw / 2, width: bwx, height: bw, rx: 1.2 * MM * pk * bsc * u, fill: '#fff', stroke: br ? `url(#${gid})` : col, 'stroke-width': 1.2 * u }),
-      sv('text', { x: bx, y: by + nm.cap / 2, fill: r.ext ? col : '#000', 'font-size': nfs }, String(r.num))));
+      sv('text', { x: bx, y: by + nm.cap / 2, fill: r.ext || closed ? col : '#000', 'font-size': nfs }, String(r.num)),
+      closed ? closedCross(bx, by, bwx, bw, pk * bsc * u) : null));
     // étiquettes de rappel (line.labels) : même pastille, posée sur le tracé à la fraction donnée ; position prise sur
     // le trait dessiné (suit le glisser sans attendre le serveur), à défaut celle du serveur
     const lp = g.querySelector('path[data-line]');
@@ -226,7 +238,8 @@ function renderSvg() {
       if (!c) return;
       g.append(sv('g', { class: 'badge recall', 'data-badge': r.id, 'data-recall': i },
         sv('rect', { x: c[0] - bwx / 2, y: c[1] - bw / 2, width: bwx, height: bw, rx: 1.2 * MM * pk * bsc * u, fill: '#fff', stroke: br ? `url(#${gid})` : col, 'stroke-width': 1.2 * u }),
-        sv('text', { x: c[0], y: c[1] + nm.cap / 2, fill: '#000', 'font-size': nfs }, String(r.num))));
+        sv('text', { x: c[0], y: c[1] + nm.cap / 2, fill: closed ? col : '#000', 'font-size': nfs }, String(r.num)),
+        closed ? closedCross(c[0], c[1], bwx, bw, pk * bsc * u) : null));
     });
     // voie concernée par une interdiction : petit sens interdit accolé à la pastille (à droite, ou à gauche près du bord)
     if (warned(r)) {
@@ -255,7 +268,7 @@ function renderSvg() {
     for (const pl of plabels) {
       // position imposée (pitch_pos) : suivie tout de suite pendant le glisser, sans attendre le serveur
       const fp = l.pitch_pos && l.pitch_pos[pl.pitch], at = fp || [pl.x, pl.y];
-      const pc = (pl.grade && grades.get(pl.grade) && grades.get(pl.grade).color) || col, x = at[0] * S.W, y = at[1] * S.H;
+      const pc = (!closed && pl.grade && grades.get(pl.grade) && grades.get(pl.grade).color) || col, x = at[0] * S.W, y = at[1] * S.H;
       const pa = { class: 'pltag', 'data-pltag': r.id, 'data-pitch': pl.pitch, opacity: dim ? 0.4 : 1 };
       const t = (txt, fs, by) => sv('text', { x, y: by, fill: pc, stroke: haloOf(pc), 'stroke-width': 0.2 * gs, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', 'font-size': fs }, txt);
       if (!pl.grade) { const fs = gs * 0.8; tags.push(sv('g', pa, t(pl.text, fs, y + titleMetrics(pl.text, fs).cap / 2))); continue; }

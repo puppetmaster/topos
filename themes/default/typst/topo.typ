@@ -199,13 +199,18 @@
     )).flatten())
 }
 
+// Mention « Fermée » d'une voie fermée, dans la liste : petite étiquette blanche sur
+// fond rouge (couleur des avertissements).
+#let closed-tag(s) = box(fill: c-warn, radius: 0.6mm, inset: (x: 1mm * k * s, y: 0.5mm * k * s), baseline: 0.5mm * k * s,
+  text(font: f-title, style: "normal", weight: "bold", size: 6.2pt * k * s, fill: white, upper(L.closed)))
+
 // Entrée de voie : numéro - nom, pastille de cotation, description, ouvreur à
 // droite en italique, filet de la couleur de bande. `s` = échelle du texte.
 #let route-entry(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1mm * k * s), {
   set par(spacing: 0pt, leading: 0.5em)
   set block(spacing: 0pt)
   grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
-    text(weight: "bold", style: "italic", size: 9.4pt * k * s)[#if r.at("warn", default: false) { inline-no-entry(3.4mm * k * s); h(1mm) }#r.num - #r.name#if r.meta != "" { text(weight: "regular", size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }],
+    text(weight: "bold", style: "italic", size: 9.4pt * k * s)[#if r.at("warn", default: false) { inline-no-entry(3.4mm * k * s); h(1mm) }#r.num - #if r.status == "closed" { strike(r.name) } else { r.name }#if r.status == "closed" { h(1.2mm); closed-tag(s) }#if r.meta != "" { text(weight: "regular", size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }],
     if r.at("pitches", default: ()).len() > 0 { pitch-grades(r, s) } else { grade-badge(r, size: 7.8pt * s) })
   v(0.8mm * s)
   grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + top, right + bottom),
@@ -553,7 +558,8 @@
       }
     } }
     if ov == "full" or ov == "badges" { for ln in ph.lines {
-      let num = text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: if ln.at("border", default: false) { rgb(ln.color) } else { black }, top-edge: "cap-height", bottom-edge: "baseline", ln.num)
+      let closed = ln.at("closed", default: false)
+      let num = text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: if ln.at("border", default: false) or closed { rgb(ln.color) } else { black }, top-edge: "cap-height", bottom-edge: "baseline", ln.num)
       // carrée, élargie pour un numéro long (« 12bis »)
       let lw = calc.max(bw, if ln.num.clusters().len() > 2 { measure(num).width + 1.6mm * k * bsc } else { 0pt })
       // pastille du pied, puis étiquettes de rappel posées sur le tracé (recalls)
@@ -561,6 +567,16 @@
         place(top + left, dx: c.at(0) * w - lw / 2, dy: c.at(1) * h - bw / 2,
           box(width: lw, height: bw, fill: white, radius: 1.2mm * k * bsc, stroke: 1.2pt + badge-paint(ln),
             align(center + horizon, num)))
+        // voie fermée : pastille barrée d'une croix rouge, liseré blanc
+        if closed {
+          let (x0, y0) = (c.at(0) * w - lw / 2 - 0.6mm * k * bsc, c.at(1) * h - bw / 2 - 0.6mm * k * bsc)
+          let (x1, y1) = (c.at(0) * w + lw / 2 + 0.6mm * k * bsc, c.at(1) * h + bw / 2 + 0.6mm * k * bsc)
+          for (paint, th) in ((white, 2.6pt), (c-warn, 1.3pt)) {
+            let st = (paint: paint, thickness: th * k * bsc, cap: "round")
+            place(top + left, line(start: (x0, y0), end: (x1, y1), stroke: st))
+            place(top + left, line(start: (x0, y1), end: (x1, y0), stroke: st))
+          }
+        }
       }
       // petit sens interdit accolé à la pastille, du côté choisi par le Go (warn_side)
       if ln.at("warn", default: false) {

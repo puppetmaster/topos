@@ -31,6 +31,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   un lien vers la zone, avec ses numéros de voies), dans le PDF comme sur le site.
 
 ### Modifié
+- Voies fermées (`status: closed`) : bien visibles. Sur la photo, tracé gris en tirets et pastille grise barrée
+  d'une croix rouge ; dans les listes, mention « Fermée » en rouge et nom barré (PDF, page web, éditeur).
 - Éditeur, tracé des voies : chaque commande a une seule place. Dans la fiche de la voie, sous ses données, une
   « Boîte à outils du tracé » ouverte par défaut réunit le type du relais choisi sur la photo, Simplifier, Départ
   commun, Autre départ, les positions automatiques et Effacer le tracé. Le menu ⋯ de la voie ne garde que la liste

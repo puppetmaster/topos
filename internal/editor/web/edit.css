@@ -321,6 +321,8 @@ button.chip.warnchip { cursor: pointer; }
 #routes .gr { font-size: 12px; color: var(--muted); min-width: 1.6rem; text-align: right; }
 .tag { font-size: 11px; padding: 0 .35rem; border-radius: var(--r-sm); background: var(--surface2); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
 .tag.noline { color: var(--warn); border-color: var(--warn); background: transparent; }
+.tag.closed { color: #fff; background: #b3001b; border-color: #b3001b; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+:has(> .tag.closed) > .nm { text-decoration: line-through; opacity: .7; }
 .listempty { margin: var(--s3) var(--s4); color: var(--muted); }
 .detailhead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4); background: var(--surface); border-bottom: 1px solid var(--border); }
 .detailtitle { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4) 0; min-width: 0; }

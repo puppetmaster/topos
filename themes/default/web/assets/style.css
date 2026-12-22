@@ -282,6 +282,13 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .route-opener { margin-left: auto; font-weight: 600; font-style: italic; text-align: right; color: var(--muted); }
 .is-project .route-name::after { content: " ·····"; color: var(--muted); font-weight: 400; }
 .is-closed .route-name { text-decoration: line-through; opacity: .7; }
+/* voie fermée : mention « Fermée » en rouge dans les listes ; sur la photo, tracé gris en tirets (couleur
+   posée par le Go) et pastille grise barrée d'une croix à la couleur des avertissements */
+.closed-tag { display: inline-block; margin-left: .45em; padding: .05em .45em; border-radius: .3em; background: var(--warning); color: #fff; font: 700 .72rem/1.4 var(--font-title); letter-spacing: .02em; text-transform: uppercase; vertical-align: middle; text-decoration: none; }
+.row-name .closed-tag { margin-left: .2em; }
+.route-head .closed-tag { margin-left: 0; }
+.badge.closed { color: #8c8c8c; }
+.badge.closed::before { content: ""; position: absolute; inset: -14%; pointer-events: none; background: linear-gradient(to top right, transparent calc(50% - 1.6px), var(--warning) calc(50% - 1.6px), var(--warning) calc(50% + 1.6px), transparent calc(50% + 1.6px)), linear-gradient(to top left, transparent calc(50% - 1.6px), var(--warning) calc(50% - 1.6px), var(--warning) calc(50% + 1.6px), transparent calc(50% + 1.6px)); filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
 .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2rem; }
 /* secteur précédent / suivant aussi en haut, sur la ligne du titre (sous le titre sur un écran étroit) */
 .sector-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; }

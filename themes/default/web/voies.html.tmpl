@@ -78,7 +78,7 @@
     {{range .Routes}}
     <li class="row" data-name="{{.Name}}" data-num="{{.Num}}" data-sector="{{.SectorKey}}" data-grade="{{.Grade}}" data-rank="{{.Rank}}" data-opener="{{.Openers}}" data-band="{{.Band}}" data-length="{{.Length}}" data-text="{{.Text}}" data-status="{{.Status}}"{{if .Pitches}} data-multi{{end}}{{if .Warn}} data-warn{{end}} data-site="{{.Sector.Site.Name}}">
       <a href="{{$.Root}}{{.Sector.URL}}#{{.ID}}">
-        <span class="row-name">{{.Name}}{{if .Warn}} {{template "warnsign" $.Labels.warning}}{{end}}</span>
+        <span class="row-name">{{.Name}}{{if .Warn}} {{template "warnsign" $.Labels.warning}}{{end}}{{if eq .Status "closed"}} <span class="closed-tag">{{$.Labels.closed}}</span>{{end}}</span>
         <span class="row-sector">{{.SectorLabel}} · {{.Num}}</span>
         <span class="row-opener">{{.Openers}}</span>
         {{template "gradebadge" .}}
