@@ -125,6 +125,7 @@ symbole :
 | `arbre` | sapin |
 | `sommet` | triangle |
 | `a_equiper` | cercle en pointillés |
+| `aucun` | rien : « pas de relais », le tracé continue (le point sépare toujours deux longueurs) |
 
 Une légende sous la photo liste les types utilisés (rien si seul le relais simple l'est).
 

@@ -90,7 +90,7 @@ try {
   const tb = await box('.toolbar'), sb0 = await box('#stage');
   ok('voie et actions dans la barre d\'outils, une seule ligne au-dessus de la photo', await P.ev(`!!document.querySelector('.toolbar > .ctxroute:not([hidden])') && !!document.querySelector('.toolbar > #f-ctxbar:not([hidden])')`) && tb.b <= sb0.y + 1 && tb.h < 60, JSON.stringify([tb, sb0]));
   ok('barre : nom et cotation de la voie 3', await P.ev(`document.querySelector('.ctxname').textContent`) === 'La fissure5c', await P.ev(`document.querySelector('.ctxname').textContent`));
-  ok('barre sobre : plus de menu « Tracé » dans la barre, pas de Simplifier ni Départ commun en boutons', await P.ev(`!document.querySelector('#f-simplify') && !document.querySelector('#f-common') && !document.querySelector('#f-ctxmore') && !document.querySelector('.toolbar [aria-haspopup="menu"]:not(.belaymenu):not(#f-nodetype)')`));
+  ok('barre : pas d\'ancien menu « Tracé » ; menus : type du nœud, Relais de la voie, ⋯ du tracé', await P.ev(`!document.querySelector('#f-ctxmore') && !document.querySelector('.toolbar [aria-haspopup="menu"]:not(.belaymenu):not(#f-nodetype):not(#f-relaymenu):not(#f-tracemore)')`));
   // un seul menu ⋯ par voie, en tête de sa fiche : la voie dans la liste, puis son tracé, puis Supprimer
   ok('un seul menu ⋯ de la voie, dans la fiche', await P.ev(`document.querySelectorAll('button[aria-label="Actions de la voie"]').length===1 && !!document.querySelector('#detailview .detailhead #f-routemenu')`));
   await P.click('#f-routemenu'); await sleep(200);
@@ -99,10 +99,13 @@ try {
     /^\+ Voie après celle-ci\|.*Renuméroter.*\|Supprimer la voie…$/.test(menuTxt) && !/Simplifier|Départ commun|Effacer le tracé/.test(menuTxt), menuTxt);
   await P.press('Escape', 0, 'Escape'); await sleep(150);
   ok('consigne au bout de la barre d\'outils', await P.ev(`!!document.querySelector('.toolbar > #f-toolhelp') && document.querySelector('#f-toolhelp').textContent.length > 0`));
-  // fiche sur une page : données de la voie, puis la boîte à outils du tracé (ouverte par défaut), puis les cartes
-  const actTxt = await P.ev(`[...document.querySelectorAll('#f-toolbox button')].map(b=>b.textContent).join('|')`);
-  ok('boîte à outils : Simplifier…, Départ commun…, …, Effacer le tracé en dernier', /^Simplifier…\|Départ commun…\|.*Effacer le tracé$/.test(actTxt), actTxt);
-  ok('boîte à outils : ouverte, sous les données de la voie, avant les cartes', await P.ev(`(()=>{const b=document.querySelector('#f-toolbox'), g=document.querySelector('#f-grade'), o=document.querySelector('#f-onphoto'); return !!b && b.open && !!g && !!(g.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) && (!o || !!(b.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING));})()`));
+  // outils du tracé dans la barre au-dessus de la photo : menu Relais, trois icônes, puis ⋯ (Effacer le tracé en dernier)
+  ok('barre : outils du tracé (Relais, Simplifier, Départ commun, Autre départ, ⋯)', await P.ev(`['#f-relaymenu','#f-simplify','#f-common','#f-addstart','#f-tracemore'].every(q => { const b = document.querySelector('.toolbar #f-tracegrp ' + q); return !!b && b.getClientRects().length > 0; })`));
+  await P.click('#f-tracemore'); await sleep(200);
+  const moreTxt = await P.ev(`[...document.querySelectorAll('.menu .menuitem')].map(b=>b.querySelector('.mlabel').textContent).join('|')`);
+  ok('barre, menu ⋯ : positions automatiques, puis Effacer le tracé en dernier', /Cotation : position automatique/.test(moreTxt) && /\|Effacer le tracé$/.test(moreTxt) && !/Simplifier/.test(moreTxt), moreTxt);
+  await P.press('Escape', 0, 'Escape'); await sleep(150);
+  ok('fiche : plus de boîte à outils', await P.ev(`!document.querySelector('#f-toolbox')`));
   ok('fiche : plus d\'onglets', await P.ev(`!document.querySelector('.formtabs, #f-tab-infos')`));
   ok('Aimant : interrupteur avec les actions du tracé, plus dans le menu', await P.ev(`!!document.querySelector('#f-ctxbar #f-magnet')`));
   // mode normal : la liste et ‹ › de la fiche choisissent la voie ; pas de ‹ voie › en double sous la photo, ni Infos

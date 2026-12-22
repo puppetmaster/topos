@@ -273,8 +273,9 @@ type Relay struct {
 	Type string
 }
 
-// ResolveRelays renvoie les relais d'un tracé : chaque relais intermédiaire
-// valide, puis le dernier point, qui est toujours un relais. Un type vide
+// ResolveRelays renvoie les relais dessinés d'un tracé : chaque relais intermédiaire
+// valide, puis le dernier point, qui est toujours un relais ; ceux de type « pas de
+// relais » (belay.Aucun) sont omis (ni symbole ni légende, le tracé continue). Un type vide
 // prend def (belay.Default si vide ou inconnu) ; le type du relais final est
 // top, à défaut celui d'un relais écrit sur le dernier point, à défaut def.
 func ResolveRelays(pts [][2]float64, belays []model.Belay, top, def string) []Relay {
@@ -308,6 +309,9 @@ func ResolveRelays(pts [][2]float64, belays []model.Belay, top, def string) []Re
 				t = def
 			}
 		} else if !ok {
+			continue
+		}
+		if !belay.Drawn(t) {
 			continue
 		}
 		out = append(out, Relay{Pos: geom.Point{X: q[0], Y: q[1]}, Type: t})

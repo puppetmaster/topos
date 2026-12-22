@@ -297,23 +297,8 @@ function applyGrade(r) {
 }
 
 
-// boîte à outils du tracé (voie tracée sur cette photo) : carte ouverte par défaut, juste sous les données de la voie.
-// Le type du relais choisi sur la photo (el.belayBox, syncBelayBox), puis les actions sur le tracé (traceItems) en
-// boutons compacts, leur précision en infobulle ; Effacer le tracé à part, en dernier. État ouvert ou replié retenu.
-function toolboxCard(r) {
-  if (!r.line || r.line.photo !== S.photoId) { el.belayBox = null; return null; }
-  const items = traceItems(r), danger = items.filter(it => it.danger), rest = items.filter(it => !it.danger);
-  const btn = it => h('button', { type: 'button', class: it.danger ? 'linkbtn danger' : 'btn sm', disabled: it.disabled || null, title: it.note || null, onclick: it.onclick }, it.label);
-  return h('details', { class: 'card toolbox', id: 'f-toolbox', open: S.toolbox ? true : null, ontoggle: ev => { S.toolbox = ev.target.open; pref('toolbox', S.toolbox); } },
-    h('summary', null, h('span', { class: 'cardtitle' }, 'Boîte à outils du tracé')),
-    h('div', { class: 'cardbody' },
-      (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })),
-      h('div', { class: 'traceacts', id: 'f-traceacts', role: 'group', 'aria-label': 'Actions sur le tracé' }, rest.map(btn)),
-      danger.length ? h('div', { class: 'tracedanger' }, danger.map(btn)) : null));
-}
-
 // fiche : numéro et nom en titre, « Tracer cette voie » tant qu'elle n'est pas tracée, cotation, longueur et statut sur
-// une ligne, ouvreurs, description, interdiction ; puis la boîte à outils du tracé et les cartes repliables (« Départ »,
+// une ligne, ouvreurs, description, interdiction ; puis les cartes repliables (« Départ »,
 // « Grande voie », « Sur la photo ») dont l'en-tête résume le contenu.
 function renderForm() {
   const r = selRoute();
@@ -422,7 +407,6 @@ function renderForm() {
     h('label', null, 'Ouvreur(s)', h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: 'séparés par des virgules', oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
     descField(r),
     warnBox,
-    toolboxCard(r),
     startCard(r),
     bigwall(r),
     onphoto].filter(Boolean));
