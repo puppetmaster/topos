@@ -330,8 +330,9 @@ type Photo struct {
 	// Zoom : place de cette photo dans une autre (vue zoomée découpée dans une vue d'ensemble, voir
 	// Zoom et Sector.RoutesOn) ; nil pour une photo indépendante.
 	Zoom *Zoom `yaml:"zoom,omitempty"`
-	// Overlay : ce que le PDF et le site dessinent sur la photo (full | badges
-	// | none ; vide = full). Pour les photos qui portent déjà des tracés peints.
+	// Overlay : ce que le PDF et le site dessinent sur la photo (full | lines | badges
+	// | none ; vide = automatique, voir Sector.EffOverlay). badges et none : pour les photos
+	// qui portent déjà des tracés peints ; lines : tracés seuls (vue d'ensemble).
 	Overlay string `yaml:"overlay,omitempty"`
 	// PDFSide : côté de la photo quand le PDF la pose à côté de sa liste de voies (left | right) ;
 	// vide = au choix de la mise en page (à gauche, et dessus quand c'est mieux).
@@ -354,25 +355,31 @@ type Photo struct {
 // Valeurs de Photo.Overlay.
 const (
 	OverlayFull   = "full"
+	OverlayLines  = "lines" // tracés seuls : ni cotation, ni nom, ni relais, ni pastille
 	OverlayBadges = "badges"
 	OverlayNone   = "none"
 )
 
-// ValidOverlay indique si o est une valeur d'overlay acceptable (vide = full).
+// ValidOverlay indique si o est une valeur d'overlay acceptable (vide = automatique).
 func ValidOverlay(o string) bool {
 	switch o {
-	case "", OverlayFull, OverlayBadges, OverlayNone:
+	case "", OverlayFull, OverlayLines, OverlayBadges, OverlayNone:
 		return true
 	}
 	return false
 }
 
-// EffOverlay renvoie l'overlay effectif (full si vide).
-func (p Photo) EffOverlay() string {
-	if p.Overlay == "" {
-		return OverlayFull
+// EffOverlay renvoie l'overlay effectif de la photo p du secteur : celui choisi, sinon
+// tracés seuls pour une vue d'ensemble qui porte les cadres de sous-secteurs (leurs vues
+// zoomées donnent numéros, cotations et relais ; en petit, tout se chevaucherait), sinon full.
+func (s *Sector) EffOverlay(p *Photo) string {
+	switch {
+	case p.Overlay != "":
+		return p.Overlay
+	case p.Part == "" && len(s.PartZones(p.ID)) > 0:
+		return OverlayLines
 	}
-	return p.Overlay
+	return OverlayFull
 }
 
 // Valeurs par défaut d'une référence.

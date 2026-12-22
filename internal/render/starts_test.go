@@ -81,3 +81,28 @@ func TestSiteStarts(t *testing.T) {
 		t.Errorf("site : %d chemins pour l'autre départ :\n%s", n, b)
 	}
 }
+
+// Vue d'ensemble d'un secteur découpé en sous-secteurs : tracés seuls par défaut dans data.json ;
+// la vue zoomée et une photo réglée à la main gardent leur overlay.
+func TestPDFOverviewLines(t *testing.T) {
+	sec := `name: A
+photos:
+  - { id: tout, file: ../images/p.jpg }
+  - { id: z, file: ../images/p.jpg, part: Gauche, zoom: { of: tout, rect: [0, 0, 0.5, 1] } }
+  - { id: f, file: ../images/p.jpg, overlay: badges }
+routes:
+  - { num: "1", name: Un, grade: 5a, lines: [{ photo: tout, points: [[0.2, 0.9], [0.2, 0.1]] }, { photo: z, points: [[0.4, 0.9], [0.4, 0.1]] }] }
+`
+	rc, _ := topoWith(t, sec, "title: T\n")
+	d, err := pdf.BuildData(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, p := range d.Sectors[0].Photos {
+		got[p.ID] = p.Overlay
+	}
+	if got["tout"] != "lines" || got["z"] != "full" || got["f"] != "badges" {
+		t.Errorf("overlay : %v", got)
+	}
+}

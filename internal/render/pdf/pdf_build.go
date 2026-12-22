@@ -334,7 +334,7 @@ func (d *Data) siteData(st *model.Site, kind string, front bool, prep func(src, 
 // légende, tailles de texte, tracés des voies, légende des relais.
 func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, h int) Photo {
 	t, haloOn := rc.Topo, rc.Theme.Pitches.Halo.Visible()
-	dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: p.EffOverlay(), Side: p.PDFSide, Lines: []Line{}, Legend: []LegendItem{}}
+	dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: s.EffOverlay(p), Side: p.PDFSide, Lines: []Line{}, Legend: []LegendItem{}}
 	dp.Annots, dp.AnnotLegend = annots(p.Annotations, p.Aspect(), t.Lang)
 	sc := render.PhotoScales(rc.Theme, p)
 	dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}

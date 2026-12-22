@@ -320,7 +320,7 @@ type Photo struct {
 	Caption string `json:"caption"`
 	Credit  string `json:"credit"`
 	NoTitle bool   `json:"no_title"`
-	// Overlay : full | badges | none (ce que le gabarit dessine sur la photo).
+	// Overlay : full | lines | badges | none (ce que le gabarit dessine sur la photo).
 	Overlay string `json:"overlay"`
 	// Side : côté de la photo à côté de sa liste (left | right ; vide : au choix de la mise en page).
 	Side string `json:"side"`

@@ -260,7 +260,7 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 	if ph.Caption != "" {
 		img.Alt = ph.Caption
 	}
-	pv := &PhotoView{ID: ph.ID, Image: *img, Caption: mdInline(ph.Caption), Credit: ph.Credit, Aspect: ph.Aspect(), VBW: 1000, Overlay: ph.EffOverlay()}
+	pv := &PhotoView{ID: ph.ID, Image: *img, Caption: mdInline(ph.Caption), Credit: ph.Credit, Aspect: ph.Aspect(), VBW: 1000, Overlay: s.EffOverlay(ph)}
 	sc := render.PhotoScales(rc.Theme, ph)
 	pv.GradeScale, pv.BadgeScale = sc.Grade, sc.Badge
 	pv.VBH = int(1000/ph.Aspect() + 0.5)

@@ -23,6 +23,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   un lien vers la zone, avec ses numéros de voies), dans le PDF comme sur le site.
 
 ### Corrigé
+- Sous-secteurs : la vue d'ensemble ne dessine plus que les tracés (ni cotations, ni numéros, ni relais, qui sont sur
+  les vues zoomées) : en petit, tout se chevauchait. Sur le site, survoler une voie montre son numéro. Nouveau réglage
+  « tracés seuls » (`overlay: lines`) pour toute photo ; « tout » (`overlay: full`) rend l'ancien affichage.
 - PDF : un texte d'annotation en « contour » avait son liseré blanc décalé vers la droite et le bas, qui rongeait les
   lettres ; il est de nouveau centré sur elles.
 

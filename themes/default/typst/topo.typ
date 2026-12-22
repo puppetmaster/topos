@@ -401,10 +401,10 @@
       side(x < e, (x, y), (x, y + zh))
       side(x + zw > 1 - e, (x + zw, y), (x + zw, y + zh))
     }
-    // overlay : full (tout) | badges (pastilles seules) | none (photo nue) ;
+    // overlay : full (tout) | lines (tracés seuls) | badges (pastilles seules) | none (photo nue) ;
     // absent = full (anciens data.json)
     let ov = ph.at("overlay", default: "full")
-    if ov == "full" {
+    if ov == "full" or ov == "lines" {
       let dots = (array: (0pt, lw * 2.4), phase: 0pt)
       let warned(ln) = ln.at("warn_own", default: false)
       // grande voie : halo translucide continu (du pied au sommet) sous les contours
@@ -437,6 +437,8 @@
         let pcs = ln.at("pieces", default: ())
         if pcs.len() > 0 { for pc in pcs { path(pc, st(pc.color)) } } else { path(ln, st(ln.color)) }
       }
+    }
+    if ov == "full" {
       // cotations écrites sur le tracé, à la couleur de la voie, avec un halo blanc
       // facteurs de taille du texte (thème × photo) : appliqués après les bornes
       let tsc = ph.at("text_scale", default: (:))
@@ -528,7 +530,7 @@
     let bsc = ph.at("text_scale", default: (:)).at("badge", default: 1.0)
     let bw = 5.4mm * k * bsc
     // traits de rappel des pastilles écartées de leur pied : tous sous les pastilles
-    if ov != "none" { for ln in ph.lines {
+    if ov == "full" or ov == "badges" { for ln in ph.lines {
       if ln.at("leader_from", default: none) != none {
         let (fx, fy) = (ln.leader_from.at(0) * w, ln.leader_from.at(1) * h)
         let (lx, ly) = (ln.label.at(0) * w, ln.label.at(1) * h)
@@ -536,7 +538,7 @@
         place(top + left, line(start: (fx, fy), end: (lx, ly), stroke: (paint: rgb(ln.color), thickness: 1pt * k, cap: "round")))
       }
     } }
-    if ov != "none" { for ln in ph.lines {
+    if ov == "full" or ov == "badges" { for ln in ph.lines {
       let num = text(font: f-title, weight: "bold", size: 9.5pt * k * bsc, fill: if ln.at("border", default: false) { rgb(ln.color) } else { black }, top-edge: "cap-height", bottom-edge: "baseline", ln.num)
       // carrée, élargie pour un numéro long (« 12bis »)
       let lw = calc.max(bw, if ln.num.clusters().len() > 2 { measure(num).width + 1.6mm * k * bsc } else { 0pt })

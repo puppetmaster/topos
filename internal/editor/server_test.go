@@ -188,7 +188,7 @@ func TestOverlayAPIRoundTrip(t *testing.T) {
 		return w.Code
 	}
 	p, mt := get()
-	if p.Overlay != "full" {
+	if p.Overlay != "" { // automatique
 		t.Fatalf("défaut : %q", p.Overlay)
 	}
 	if c := post(mt, `"hidden"`); c != 400 {
@@ -210,11 +210,22 @@ func TestOverlayAPIRoundTrip(t *testing.T) {
 	if c := post(mt, `"full"`); c != 200 {
 		t.Fatalf("POST full : %d", c)
 	}
-	if b, _ := os.ReadFile(sector); strings.Contains(string(b), "overlay") {
-		t.Errorf("clé conservée pour full :\n%s", b)
+	if b, _ := os.ReadFile(sector); !strings.Contains(string(b), "overlay: full") {
+		t.Errorf("full choisi non écrit :\n%s", b)
 	}
-	if p, _ = get(); p.Overlay != "full" {
+	p, mt = get()
+	if p.Overlay != "full" {
 		t.Errorf("relecture full : %q", p.Overlay)
+	}
+	// vide : automatique, clé retirée
+	if c := post(mt, `""`); c != 200 {
+		t.Fatalf("POST vide : %d", c)
+	}
+	if b, _ := os.ReadFile(sector); strings.Contains(string(b), "overlay") {
+		t.Errorf("clé conservée pour vide :\n%s", b)
+	}
+	if p, _ = get(); p.Overlay != "" {
+		t.Errorf("relecture vide : %q", p.Overlay)
 	}
 }
 

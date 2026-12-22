@@ -156,7 +156,7 @@ photos:
     file: ../images/enfants-rois.jpg
     caption: ""
     credit: ""
-    overlay: full        # optionnel : full (défaut) | badges | none — voir « Superposition »
+    overlay: full        # optionnel : full | lines | badges | none (défaut : automatique) — voir « Superposition »
     references:          # optionnel : calques de calage, ÉDITEUR SEULEMENT (ni PDF ni site)
       - file: ../images/refs/td-ouvreur.jpg
         label: Tracé de René Hopf
@@ -839,12 +839,15 @@ Au plus 500 annotations par image (`MaxAnnotations`).
 
 ### Superposition (`photos[].overlay`)
 
-Pour une photo qui porte déjà des tracés peints, `overlay` règle ce que les rendus dessinent par-dessus
-(vide = `full`, toute autre valeur est une erreur de `croquis check`). Les tracés restent dans le YAML.
+`overlay` règle ce que les rendus dessinent par-dessus la photo (toute autre valeur est une erreur de
+`croquis check`). Vide = automatique : `lines` pour une vue d'ensemble qui porte des cadres de sous-secteurs
+(`Sector.EffOverlay` : numéros, cotations et relais sont sur les vues zoomées ; en petit, tout se chevaucherait),
+`full` sinon. `badges` et `none` servent aux photos qui portent déjà des tracés peints. Les tracés restent dans le YAML.
 
 | valeur | PDF (Typst) | site | éditeur |
 |---|---|---|---|
 | `full` | tracés, relais, cotations, pastilles | idem | tout, modifiable |
+| `lines` | tracés seuls | tracés seuls ; relais, cotations et pastilles révélés pour la voie active | tout (avec avertissement) |
 | `badges` | pastilles seules | pastilles seules ; tracés masqués, révélés pour la voie active | tout (avec avertissement) |
 | `none` | photo nue | rien de visible ; tracés et pastilles révélés pour la voie active | tout (avec avertissement) |
 
