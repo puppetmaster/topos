@@ -407,6 +407,12 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 /* filtres de l'index des voies */
 .filters { flex: 1 1 100%; display: grid; gap: .6rem; }
 .filters .chips { margin: 0; }
+.more-filters > summary { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .4rem 1rem; border-radius: 99px; border: 2px solid var(--border); background: var(--surface); color: var(--fg); cursor: pointer; font-size: .95rem; list-style: none; }
+.more-filters > summary::-webkit-details-marker { display: none; }
+.more-filters > summary::after { content: "▾"; margin-left: .4rem; font-size: .8em; }
+.more-filters[open] > summary::after { content: "▴"; }
+.more-filters[open] > summary { margin-bottom: .6rem; }
+@media (min-width: 700px) { .more-filters > summary { display: none; } }
 .filter-row { display: flex; flex-wrap: wrap; gap: .6rem .9rem; align-items: end; }
 .filter-row label, .filter-row legend { display: grid; gap: .2rem; font-size: .85rem; color: var(--muted); padding: 0; }
 .filter-row select, .length input { font: inherit; padding: .5rem .6rem; border-radius: 8px; border: 2px solid var(--border); background: var(--surface); color: var(--fg); min-height: 2.75rem; max-width: 100%; }

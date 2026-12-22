@@ -22,6 +22,8 @@
         {{range .Bands}}<button type="button" class="chip" data-band="{{.Key}}" aria-pressed="false" style="--c:{{.Color}};--t:{{.Text}}">{{.Key}}</button>
         {{end}}
       </div>
+      <details class="more-filters" data-more>
+      <summary>{{.Labels.more_filters}}<span class="more-count" data-more-count></span></summary>
       <div class="filter-row">
         {{if .Multi}}<label>{{.Labels.site}}
           <select data-site-filter>
@@ -68,6 +70,7 @@
         </div>
         <button type="button" class="button secondary reset" data-reset>{{.Labels.reset}}</button>
       </div>
+      </details>
     </div>
   </form>
   <p class="count" aria-live="polite" data-count>{{len .Routes}} {{.Labels.routes}}</p>
