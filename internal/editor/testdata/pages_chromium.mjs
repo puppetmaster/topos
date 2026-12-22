@@ -456,6 +456,15 @@ try {
   await P.click('#f-photos'); await sleep(200);
   ok('Photos : vignettes, ajout, réglages, affichage sur la photo, image de référence', await P.ev(`(() => { const g = document.querySelector('#f-photos-panel'); return !g.hidden && !!g.querySelector('#f-photo-add') && !!g.querySelector('.photoopts') && !!g.querySelector('#sec-display') && !!g.querySelector('[id^="f-ts-"]') && !!g.querySelector('#sec-ref'); })()`));
   ok('Image de référence : sans référence, une phrase et « Importer une image » seulement', await P.ev(`(() => { const v = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }; document.querySelector('#sec-ref').open = true; return photo().references.length > 0 || (v('#f-ref-import') && !v('#f-ref-sel') && !v('#f-ref-op') && !v('#f-ref-align') && !v('#f-ref-del')); })()`));
+  ok('Image de référence : un zoom reprend celle de la vue d\'ensemble, recalée sur son cadre (miroir de Zoom.RefIn)', await P.ev(`(() => {
+    const p0 = photo(), keep = p0.references;
+    p0.references = [{ rid: -1, file: 'x.jpg', label: 'x', url: '', w: 200, h: 100, opacity: 0.5, transform: [0, 0, 1, 0] }];
+    const got = parentRefs({ id: 'zz', zoom: { of: p0.id, rect: [0.25, 0, 0.5, 1] }, references: [] });
+    const out = parentRefs({ id: 'zz', zoom: { of: p0.id, rect: [0.25, 0.9, 0.5, 0.1] }, references: [] }); // calque 2:1 sur photo plus haute : hors cadre si la photo est carrée ou plus haute
+    p0.references = keep;
+    const hiOK = p0.h / p0.w <= 0.5 || out.length === 0;
+    return got.length === 1 && JSON.stringify(got[0].transform) === '[-0.5,0,2,0]' && got[0].file === 'x.jpg' && hiOK && !document.querySelector('#f-ref-inherit').getClientRects().length;
+  })()`));
   ok('calage : bouton de sortie dans la barre d\'outils, caché hors calage', await P.ev(`!!document.querySelector('.toolbar #f-cal-done') && document.querySelector('.calbox').hidden`));
   await P.press('Escape', 0, 'Escape'); await sleep(200);
   ok('Photos : Échap ferme le panneau', await P.ev(`document.querySelector('#f-photos-panel').hidden && document.querySelector('#f-photos').getAttribute('aria-expanded') === 'false'`));

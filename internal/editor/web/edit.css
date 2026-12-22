@@ -275,6 +275,7 @@ button.chip.warnchip { cursor: pointer; }
 .refpanel [hidden] { display: none !important; }
 .refpanel .note { margin: 0; }
 .refempty { display: grid; gap: var(--s2); justify-items: start; }
+.refemptybtns { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .refhead { display: flex; align-items: center; gap: var(--s2); }
 .side .refhead select { flex: 1; min-width: 0; margin-top: 0; }
 .refeye[aria-pressed="false"] { opacity: .55; }

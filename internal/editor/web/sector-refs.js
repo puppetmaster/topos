@@ -82,9 +82,10 @@ function buildRefPanel() {
   const importRef = () => { if (!photo()) return toast('Ce secteur n\'a pas de photo', 'warn'); el.refFile.click(); };
   el.refImport = h('button', { class: 'btn sm', type: 'button', id: 'f-ref-import', onclick: importRef }, 'Importer une image…');
   el.refMore = h('button', { class: 'linkbtn', type: 'button', id: 'f-ref-add', onclick: importRef }, '+ Autre image');
+  el.refInherit = h('button', { class: 'btn sm', type: 'button', id: 'f-ref-inherit', title: 'Les images de référence de la vue d\'ensemble, recalées sur ce zoom', onclick: inheritRefs }, 'Reprendre celle de la vue d\'ensemble');
   el.refEmpty = h('div', { class: 'refempty' },
     h('p', { class: 'note' }, 'Une autre image (ancien topo, croquis) posée sur la photo, pour retracer les voies par-dessus. Jamais dans le PDF ni la page web.'),
-    el.refImport);
+    h('div', { class: 'refemptybtns' }, el.refInherit, el.refImport));
   el.refHead = h('div', { class: 'refhead' }, el.refSel, el.refShow);
   el.refBody = h('div', { class: 'refbody' },
     h('label', { class: 'refop' }, 'Opacité', h('span', { class: 'rangerow' }, el.refOp, el.refOpVal)),
@@ -112,6 +113,7 @@ function renderRefPanel() {
   el.refSel.value = S.refSel == null ? '' : String(S.refSel);
   // sans référence : la phrase et « Importer une image » ; avec : le choix, puis (référence choisie) ses réglages
   el.refEmpty.hidden = refs.length > 0;
+  el.refInherit.hidden = refs.length > 0 || !parentRefs(p).length;
   el.refHead.hidden = el.refFoot.hidden = el.refKeys.hidden = !refs.length;
   el.refBody.hidden = !r;
   el.refDel.hidden = el.refShow.hidden = !r;
@@ -125,6 +127,36 @@ function renderRefPanel() {
   el.refReset.disabled = !r || RefMath.IDENTITY.every((v, i) => r.transform[i] === v);
   el.refAlign.setAttribute('aria-pressed', String(!!S.align));
   el.refCalib.setAttribute('aria-pressed', String(!!S.calib));
+}
+
+// références de la vue d'ensemble recalées sur un zoom (miroir de model.Zoom.RefIn) : même fichier, même
+// opacité, même endroit de la falaise ; [] si la photo n'est pas un zoom ou si aucun calque ne touche son cadre
+function parentRefs(p) {
+  const of = p && p.zoom && S.photos.find(q => q.id === p.zoom.of);
+  if (!of || !of.references.length) return [];
+  let W = of.w, H = of.h;
+  if (!(W > 0 && H > 0)) { W = 1; H = 1; }
+  const [x0, y0, zw, zh] = [p.zoom.rect[0] * W, p.zoom.rect[1] * H, p.zoom.rect[2] * W, p.zoom.rect[3] * H];
+  const r4 = v => Math.round(v * 1e4) / 1e4, out = [];
+  for (const r of of.references) {
+    const t = r.transform, asp = (r.w > 0 && r.h > 0) ? r.w / r.h : 1;
+    const rw = t[2] * W, rh = t[2] * W / asp, cx = t[0] * W + rw / 2, cy = t[1] * H + rh / 2, a = t[3] * Math.PI / 180;
+    const bw = (Math.abs(rw * Math.cos(a)) + Math.abs(rh * Math.sin(a))) / 2, bh = (Math.abs(rw * Math.sin(a)) + Math.abs(rh * Math.cos(a))) / 2;
+    if (cx + bw <= x0 || cx - bw >= x0 + zw || cy + bh <= y0 || cy - bh >= y0 + zh) continue;
+    out.push({ ...r, transform: [r4((cx - x0 - rw / 2) / zw), r4((cy - y0 - rh / 2) / zh), r4(t[2] * W / zw), t[3]] });
+  }
+  return out;
+}
+
+// zoom sans référence : reprend celles de la vue d'ensemble (une étape d'annulation)
+function inheritRefs() {
+  const p = photo(), refs = parentRefs(p).map(r => ({ ...r, rid: uid++ }));
+  if (!refs.length) return toast('La vue d\'ensemble n\'a pas de référence sur ce cadre', 'warn');
+  pushHistory(); S.refKey = null;
+  p.references.push(...refs);
+  S.refSel = refs[0].rid; S.refVisible = true;
+  refChanged();
+  toast(refs.length > 1 ? `${refs.length} références reprises de la vue d'ensemble` : 'Référence reprise de la vue d\'ensemble');
 }
 
 function needRef() { if (curRef()) return true; toast('Choisissez ou importez d\'abord une image de référence (bouton Photos › Image de référence)', 'warn'); return false; }
