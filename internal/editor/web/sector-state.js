@@ -48,7 +48,7 @@ function derivedLine(r) {
     const z = p.zoom;
     if (!z || z.of !== S.photoId) continue;
     const l = (r.lines || []).find(x => x.photo === p.id && x.points.length >= 2);
-    if (l) { const [x, y, w, hh] = z.rect; return { zoom: p.id, points: l.points.map(q => [x + q[0] * w, y + q[1] * hh]) }; }
+    if (l) { const [x, y, w, hh] = z.rect; return { zoom: p.id, style: l.style, points: l.points.map(q => [x + q[0] * w, y + q[1] * hh]) }; }
   }
   return null;
 }
@@ -225,13 +225,18 @@ const tscale = p => { const t = p.text_scale || {}; return { grade: r2(t.grade |
 // facteurs effectifs : thème (topo.text) × photo
 const effScale = (p, k) => ((topo.text && topo.text[k]) || 1) * (p ? tscale(p)[k] : 1);
 
+// vue d'ensemble (miroir de model.Sector.IsOverview) : une autre photo du secteur en est un zoom
+const isOverview = id => S.photos.some(x => x.zoom && x.zoom.of === id && x.zoom.rect);
+
 // style effectif d'un tracé (render.EffLineStyle) : épaisseur = thème (topo.lines) × photo
-// (line_style) × tracé (line.style) ; trait et liseré du niveau le plus précis ; un projet
-// sans trait choisi sur son tracé reste en pointillés
+// (line_style) × tracé (line.style) ; trait et liseré du niveau le plus précis ; sur une vue
+// d'ensemble, tirets sauf trait choisi sur la photo ou le tracé ; un projet sans trait choisi
+// sur son tracé reste en pointillés
 function effLineStyle(r, p) {
   let w = 1, dash = 'solid', halo = 'auto';
-  const own = r.line && r.line.style;
-  for (const s of [topo.lines, p && p.line_style, own]) {
+  const own = r.line && r.line.style, ov = !!(p && isOverview(p.id));
+  for (const [i, s] of [topo.lines, p && p.line_style, own].entries()) {
+    if (i === 1 && ov) dash = 'dashed'; // vue d'ensemble : tirets, sauf trait choisi sur la photo ou le tracé
     if (!s) continue;
     w *= s.width || 1;
     if (s.dash) dash = s.dash;

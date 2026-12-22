@@ -146,15 +146,20 @@ type LineView struct {
 const ClosedColor, ClosedText = "#8c8c8c", "#ffffff"
 
 // EffLineStyle renvoie le style effectif d'un tracé l de la photo p : épaisseur = thème × photo ×
-// tracé ; trait et liseré : ceux du tracé, sinon de la photo, sinon du thème. Un projet sans
-// trait choisi sur son tracé reste en pointillés.
-func EffLineStyle(th *theme.Theme, p *model.Photo, l *model.Line, project bool) (width float64, dash, halo string) {
+// tracé ; trait et liseré : ceux du tracé, sinon de la photo, sinon du thème. Une vue d'ensemble
+// (overview : photo dont d'autres sont des zooms, qui reprend les tracés faits sur eux) est en
+// tirets sauf trait choisi sur la photo ou le tracé. Un projet sans trait choisi sur son tracé
+// reste en pointillés.
+func EffLineStyle(th *theme.Theme, p *model.Photo, l *model.Line, project, overview bool) (width float64, dash, halo string) {
 	levels := []*model.LineStyle{&th.Lines, p.LineStyle}
 	if l != nil {
 		levels = append(levels, l.Style)
 	}
 	width, dash, halo = 1, model.DashSolid, model.HaloAuto
-	for _, s := range levels {
+	for i, s := range levels {
+		if i == 1 && overview { // après le thème, avant la photo et le tracé
+			dash = model.DashDashed
+		}
 		if s == nil {
 			continue
 		}
@@ -673,6 +678,7 @@ func BorderText(num string, br *BorderRef) string {
 }
 
 func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
+	overview := s.IsOverview(p.ID)
 	var routes []*model.Route
 	var in []LineInput
 	st := rc.Topo.SiteOf(s)
@@ -750,7 +756,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	var out []LineView
 	for i, g := range Layout(in, p.Aspect(), PhotoScales(rc.Theme, p)) {
 		r := routes[i]
-		w, dash, halo := EffLineStyle(rc.Theme, p, r.Line, r.IsProject())
+		w, dash, halo := EffLineStyle(rc.Theme, p, r.Line, r.IsProject(), overview)
 		lv := LineView{
 			Route:     r,
 			Color:     rc.Theme.BandColor(r.Parsed.Band),

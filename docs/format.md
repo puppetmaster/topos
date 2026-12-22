@@ -256,7 +256,7 @@ borders:
 | `pdf_side` | `left` \| `right` | au choix de la mise en page | Côté de la photo posée à côté de sa liste. |
 | `part` | texte (60 caractères, une ligne) | vide (vue d'ensemble) | Nom du [sous-secteur](#sous-secteurs) dont la photo est la vue zoomée (format 3). |
 | `text_scale` | nombre ou `{ grade, name, badge }` | 1 | Taille du texte sur les tracés de cette photo, de 0,3 à 3. Un nombre vaut pour les trois. |
-| `line_style` | `{ width, dash, halo }` | celui du thème | Style des tracés de cette photo : `width` épaisseur (facteur de 0,3 à 3, multiplié par celui du thème), `dash` trait `solid` (plein) \| `dotted` (pointillés) \| `dashed` (tirets), `halo` liseré `auto` \| `none` \| `"#rrggbb"`. Chaque clé absente est héritée du thème. |
+| `line_style` | `{ width, dash, halo }` | celui du thème | Style des tracés de cette photo : `width` épaisseur (facteur de 0,3 à 3, multiplié par celui du thème), `dash` trait `solid` (plein) \| `dotted` (pointillés) \| `dashed` (tirets), `halo` liseré `auto` \| `none` \| `"#rrggbb"`. Chaque clé absente est héritée du thème, sauf le trait d'une vue d'ensemble (photo dont une autre est un zoom) : en tirets tant que ni la photo ni la voie ne choisissent le sien. |
 | `references` | liste de [Référence](#référence) | | Calques de l'éditeur, jamais publiés. |
 | `annotations` | liste d'[Annotation](#annotation) | | Sentiers, textes, pictogrammes et zones dessinés sur la photo. |
 

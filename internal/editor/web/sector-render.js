@@ -114,16 +114,23 @@ function renderSvg() {
   // voies des secteurs voisins (S.borders) : dessinées comme les autres, en tirets, sans cotation ni relais
   const routes = S.routes.concat(borders()).filter(r => r.line && r.line.photo === S.photoId && r.line.points.length > 0);
   routes.sort((a, b) => Number(a.id === sel) - Number(b.id === sel));
-  // tracés déduits des zooms (vue d'ensemble) : pâles, en tirets, non modifiables ; un clic choisit la voie, ce qui
+  // tailles du PDF (draw-photo de topo.typ), en pixels d'image : u = pixels par point
+  const P = pdfGeom(), u = P.u, pk = P.k;
+  const lw = Math.max(1.8, Math.min(2.9 * pk * P.rel, 3.3)) * u; // épaisseur du trait
+  // tracés déduits des zooms (vue d'ensemble) : au style effectif, comme le PDF et la page web (tirets par défaut sur
+  // une vue d'ensemble, voir effLineStyle), un peu pâles car non modifiables ici ; un clic choisit la voie, ce qui
   // ouvre le zoom où elle est tracée (selectRoute)
   const ghosts = [];
   for (const r of S.routes) {
     const dl = derivedLine(r);
     if (!dl) continue;
-    const d = polyD(dl), col = r.color || unknownBand().color;
-    const g = sv('g', { class: 'derived', 'data-route': r.id, opacity: sel != null && r.id !== sel ? 0.25 : 0.6 });
-    g.append(sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.7, 'stroke-width': 5 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
-      sv('path', { d, fill: 'none', stroke: col, 'stroke-width': 2.6 * k, 'stroke-dasharray': `${9 * k} ${6 * k}`, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
+    const d = polyD(dl), col = r.status === 'closed' ? CLOSED_COLOR : r.color || unknownBand().color;
+    const ls = effLineStyle({ line: dl, status: r.status }, photo()), lwr = lw * ls.w;
+    const dash = r.status === 'closed' || ls.dash === 'dashed' ? `${lwr * 2.6} ${lwr * 2.8}` : ls.dash === 'dotted' ? `0 ${lwr * 2.4}` : null;
+    const hc = ls.halo === 'none' ? null : ls.halo === 'auto' ? haloOf(col) : ls.halo;
+    const g = sv('g', { class: 'derived', 'data-route': r.id, 'data-dash': ls.dash, opacity: sel != null && r.id !== sel ? 0.3 : 0.85 });
+    g.append(hc ? sv('path', { d, fill: 'none', stroke: hc, 'stroke-width': lwr + 1.8 * u * ls.w, 'stroke-dasharray': dash, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }) : '',
+      sv('path', { d, fill: 'none', stroke: col, 'stroke-width': lwr, 'stroke-dasharray': dash, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
       sv('path', { class: 'derived-hit', d, fill: 'none', stroke: 'transparent', 'stroke-width': 14 * k, 'pointer-events': 'stroke', style: 'cursor:pointer' }));
     const [fx, fy] = dl.points[0];
     const t = sv('text', { x: fx * S.W, y: fy * S.H + 16 * k, 'font-size': 13 * k, 'text-anchor': 'middle', fill: col, stroke: '#fff', 'stroke-width': 3 * k, 'paint-order': 'stroke', 'font-weight': 700, 'pointer-events': 'none' });
@@ -134,9 +141,6 @@ function renderSvg() {
     ghosts.push(g);
   }
   const badgeAt = badgePlaces(routes);
-  // tailles du PDF (draw-photo de topo.typ), en pixels d'image : u = pixels par point
-  const P = pdfGeom(), u = P.u, pk = P.k;
-  const lw = Math.max(1.8, Math.min(2.9 * pk * P.rel, 3.3)) * u; // épaisseur du trait
   const bsc = badgeScale(), bw = 5.4 * MM * pk * bsc * u;          // côté d'une pastille
   const narrow = el.stage.clientWidth < 600; // lu une fois : chaque lecture après un changement du DOM force une mise en page
   // tout ce dont dépend le dessin d'une voie, hors la voie elle-même (routeMemo)
