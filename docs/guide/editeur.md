@@ -237,7 +237,7 @@ choisie :
   épaisseur, et un libellé facultatif (« Sentier d'accès ») : le chemin entre alors dans la légende, avec son trait.
   Une descente en rappel y entre toujours.
 - **Relais** : un relais posé hors des voies (relais de rappel, arbre, sortie au sommet…), avec les symboles des
-  voies, et une précision pour la légende (« 2 × 30 m »).
+  voies, et une précision (« 2 × 30 m ») montrée au survol sur la page web.
 - **Picto** : danger, chute de pierres, rocher instable, faune, escalade interdite, accès, descente, abri, point de
   vue, point d'eau, parking, information.
 - **Zone** : motif, période, remplissage (hachures, teinte ou contour seul) et couleur. Une zone rouge hachurée est une

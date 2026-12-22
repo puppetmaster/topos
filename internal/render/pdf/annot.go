@@ -33,7 +33,8 @@ type Annot struct {
 	Leader *[2]float64 `json:"leader,omitempty"`
 }
 
-// AnnotLegendItem : entrée de la légende des annotations (picto | zone).
+// AnnotLegendItem : entrée de la légende (render.TopoLegend) : belay | halo | project |
+// closed | picto | path | zone.
 type AnnotLegendItem struct {
 	Kind   string `json:"kind"`
 	Picto  string `json:"picto,omitempty"`
@@ -46,7 +47,7 @@ type AnnotLegendItem struct {
 }
 
 // annots convertit les annotations d'une image (rapport aspect) pour data.json.
-func annots(list []model.Annotation, aspect float64, lang string) ([]Annot, []AnnotLegendItem) {
+func annots(list []model.Annotation, aspect float64) []Annot {
 	gs := render.AnnotLayout(list, aspect)
 	out := []Annot{}
 	for _, g := range gs {
@@ -66,11 +67,16 @@ func annots(list []model.Annotation, aspect float64, lang string) ([]Annot, []An
 		}
 		out = append(out, a)
 	}
-	lg := []AnnotLegendItem{}
-	for _, it := range render.AnnotLegend(gs, lang) {
-		lg = append(lg, AnnotLegendItem{Kind: it.Kind, Picto: it.Picto, Belay: it.Belay, Style: it.Style, Color: it.Color, Fill: it.Fill, Label: it.Label, Detail: it.Detail})
+	return out
+}
+
+// legendItems : la légende du document pour data.json.
+func legendItems(items []render.AnnotLegendItem) []AnnotLegendItem {
+	out := []AnnotLegendItem{}
+	for _, it := range items {
+		out = append(out, AnnotLegendItem{Kind: it.Kind, Picto: it.Picto, Belay: it.Belay, Style: it.Style, Color: it.Color, Fill: it.Fill, Label: it.Label})
 	}
-	return out, lg
+	return out
 }
 
 // pictoSVGs : SVG autonome de chaque pictogramme, lu par le gabarit (image(bytes(…))).

@@ -60,13 +60,25 @@ func TestSectorAnnotMarkup(t *testing.T) {
 		`fill="#1565c0" fill-opacity=".28"`,
 		`fill="url(#annot-hatch-ff9800)"`, `<pattern id="annot-hatch-ff9800"`,
 		`--c:#d40000">Sortie</span>`,
-		`<strong>Rappel</strong> : 2 × 30 m`, `<strong>Zone</strong> : Pied glissant`,
 		`class="annot-text bg-contour al-left rg it"`, `--r:-12deg;font-family:&#34;Kalam&#34;,var(--font-title)">Descente` + "\n" + `par le sentier</span>`,
 		`<g class="annot-leader" style="--c:#111111"><path class="al-halo" d="M500.0`, `class="annot-text bg-etiquette al-center"`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page sans %q", want)
 		}
+	}
+	// légende : sur la page Légende seule, sans les précisions propres à la photo (gardées dans l'aria-label)
+	lg, err := os.ReadFile(filepath.Join(out, "legende.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`<use href="#bel-rappel"/></svg><span>Rappel</span>`, `<span>Zone</span>`, `<pattern id="annot-hatch-ff9800"`} {
+		if !strings.Contains(string(lg), want) {
+			t.Errorf("legende.html sans %q", want)
+		}
+	}
+	if strings.Contains(string(lg), "Pied glissant") || strings.Contains(page, "annot-legend") {
+		t.Error("précision de la photo dans la légende, ou légende sous la photo")
 	}
 	if n := strings.Count(page, `class="ap-arrow"`); n != 3 {
 		t.Errorf("%d pointes, attendu 3 (double : 2, rappel : 1)", n)

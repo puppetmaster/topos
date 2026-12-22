@@ -26,6 +26,10 @@ type Page struct {
 	CoverTitle      bool
 	Panorama        *Image
 	PanoramaCaption template.HTML
+	// Legend, LegendSprite : légende unique du site (render.TopoLegend, page legende.html,
+	// vide : pas de page) et les symboles qu'elle utilise.
+	Legend       []render.AnnotLegendItem
+	LegendSprite template.HTML
 	// PanoramaAnnots, PanoramaSprite : annotations du panorama (nil / vide sans).
 	PanoramaAnnots *AnnotSet
 	PanoramaSprite template.HTML
@@ -249,9 +253,9 @@ type PhotoView struct {
 	// nom, lui, est dessiné dans le SVG : son corps tient déjà compte du facteur.
 	GradeScale, BadgeScale float64
 	Lines                  []*LineView
-	// Legend : types de relais utilisés sur la photo (hors overlay full : vide,
-	// les symboles n'étant pas affichés au repos).
-	Legend []LegendItem
+	// HasLegend : la photo montre des symboles (tracés, annotations) : lien vers la page
+	// Légende, la seule du site (Page.Legend).
+	HasLegend bool
 	// Annots : annotations libres de la photo (nil sans annotation).
 	Annots *AnnotSet
 	// Zones : sous-secteurs zoomés sur cette photo de la vue d'ensemble (nil ailleurs).
@@ -268,9 +272,6 @@ type ZoneView struct {
 
 // CX : le milieu du cadre, en % de la photo (place de l'étiquette).
 func (z ZoneView) CX() float64 { return z.X + z.W/2 }
-
-// LegendItem : un type de relais de la légende.
-type LegendItem struct{ Type, Label string }
 
 // RelayView : un relais (position en % de la photo) et son type.
 type RelayView struct {

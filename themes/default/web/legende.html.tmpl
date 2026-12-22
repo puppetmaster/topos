@@ -1,0 +1,16 @@
+{{define "legende"}}<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+{{template "head" .}}
+</head>
+<body class="legend">
+{{template "header" .}}
+<main id="main" class="wrap">
+  <h1>{{.Labels.belay_legend}}</h1>
+  <p class="lede">{{.Labels.legend_intro}}</p>
+  {{template "doc-legend" .}}
+</main>
+{{template "footer" .}}
+</body>
+</html>
+{{end}}

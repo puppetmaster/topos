@@ -63,7 +63,7 @@ func TestSiteGrandeVoie(t *testing.T) {
 	if n := strings.Count(page, `<path class="stroke" style="--c:`); n != 3 {
 		t.Errorf("%d morceaux colorés, attendu 3", n)
 	}
-	if !strings.Contains(page, `class="halo-sym"`) || !strings.Contains(page, "Grande voie</li>") {
+	if lg := string(files["legende.html"]); !strings.Contains(lg, `class="halo-sym"`) || !strings.Contains(lg, "<span>Grande voie</span>") {
 		t.Error("légende : entrée « Grande voie » absente")
 	}
 	if !strings.Contains(string(files["assets/style.css"]), ".grand-halo") || !strings.Contains(string(files["assets/theme.css"]), "--pitch-halo:#1c1c1c;--pitch-halo-w:2.3;--pitch-halo-o:0.9") {

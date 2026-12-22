@@ -240,9 +240,10 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .neighbors { margin: .3rem 0 0; font-size: .85rem; color: var(--muted, #666); }
 .belay-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .relay { position: absolute; width: calc(clamp(9px, 2cqw, 22px) * var(--badge-scale, 1)); aspect-ratio: 1; transform: translate(-50%, -50%); overflow: visible; transition: opacity .15s; }
-.belay-legend { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin: .5rem 0 0; padding: 0; font-size: .82rem; color: var(--muted); }
-.belay-legend li { display: inline-flex; align-items: center; gap: .35rem; }
-.belay-sym { width: 1.3rem; height: 1.3rem; flex: none; padding: 1px; background: #fff; border-radius: 5px; }
+.belay-sym { width: 1.5rem; height: 1.5rem; flex: none; padding: 1px; background: #fff; border-radius: 5px; }
+/* lien de chaque photo vers la page Légende, la seule du site */
+.legend-link { margin: .3rem 0 0; font-size: .82rem; text-align: right; }
+.legend-link a { color: var(--muted); }
 .badge { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: calc(clamp(15px, 2.7cqw, 30px) * var(--badge-scale, 1)); height: calc(clamp(15px, 2.7cqw, 30px) * var(--badge-scale, 1)); padding: 0 .15em; background: #fff; color: #111; border: clamp(1.5px, .17cqw, 2px) solid var(--c); border-radius: 22%; font: 700 calc(clamp(.58rem, 1.6cqw, 1.05rem) * var(--badge-scale, 1))/1 var(--font-title); text-decoration: none; transition: opacity .15s, transform .15s; }
 .leader { pointer-events: none; transition: opacity .15s; }
 .leader path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
@@ -527,9 +528,18 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .annot-leader .al-halo { fill: none; stroke: #fff; stroke-width: 5px; stroke-opacity: .85; stroke-linecap: round; }
 .annot-leader .al { fill: none; stroke: var(--c, #111); stroke-width: 2.2px; stroke-linecap: round; }
 .annot-leader circle { fill: var(--c, #111); stroke: #fff; stroke-width: 1.5px; }
-.annot-legend { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; margin: .5rem 0 0; padding: 0; font-size: .9rem; }
-.annot-legend li { display: flex; align-items: center; gap: .4rem; }
-.annot-sym { width: 1.3rem; height: 1.3rem; flex: none; }
+.annot-sym { width: 1.5rem; height: 1.5rem; flex: none; }
+
+/* Page Légende : chaque symbole des photos, une fois, en colonnes ; symboles centrés dans une case de même largeur */
+.doc-legend { list-style: none; padding: 0; margin: 1rem 0 2rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .7rem 1.5rem; }
+.doc-legend li { display: flex; align-items: center; gap: .7rem; }
+.doc-legend li > svg { box-sizing: content-box; }
+.doc-legend .belay-sym, .doc-legend .annot-sym { margin: 0 .45rem; }
+.line-sym { width: 2.4rem; height: 1.2rem; flex: none; border-radius: 5px; background: #8c8c8c; }
+.line-sym path { fill: none; stroke-linecap: round; stroke-width: 3.2px; }
+.ls-project path { stroke: var(--accent); stroke-dasharray: 0.1 7; stroke-width: 4px; }
+.ls-closed { background: #e9e6df; }
+.ls-closed path { stroke: #8c8c8c; stroke-dasharray: 7.5 8; }
 
 /* Pages libres d'un site (histoire, anecdotes) et liens « À lire » */
 .readmore ul { list-style: none; padding: 0; margin: .5rem 0 1.5rem; display: flex; flex-wrap: wrap; gap: .5rem; }

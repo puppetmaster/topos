@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/geom"
 	"github.com/puppetmaster/topos/internal/mdtypst"
 	"github.com/puppetmaster/topos/internal/model"
@@ -137,7 +136,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 			return nil, err
 		}
 		d.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(pano.Caption)}
-		d.Panorama.Annots, d.Panorama.AnnotLegend = annots(pano.Annotations, float64(w)/float64(h), t.Lang)
+		d.Panorama.Annots = annots(pano.Annotations, float64(w)/float64(h))
 		d.annotFonts = append(d.annotFonts, render.AnnotFonts(pano.Annotations)...)
 	}
 	if front && d.CoverDesign == nil {
@@ -212,6 +211,9 @@ func BuildData(rc *render.Context) (*Data, error) {
 	}
 	if kind == ScopePage && len(d.Pages) == 0 {
 		return nil, errors.New("page vide ou introuvable : rien à montrer")
+	}
+	if front {
+		d.Legend = legendItems(render.TopoLegend(rc))
 	}
 	return d, nil
 }
@@ -317,7 +319,7 @@ func (d *Data) siteData(st *model.Site, kind string, front bool, prep func(src, 
 			return nil, err
 		}
 		ds0.Panorama = &Panorama{File: f, Width: w, Height: h, Caption: mdtypst.Inline(st.Panorama.Caption)}
-		ds0.Panorama.Annots, ds0.Panorama.AnnotLegend = annots(st.Panorama.Annotations, float64(w)/float64(h), d.Lang)
+		ds0.Panorama.Annots = annots(st.Panorama.Annotations, float64(w)/float64(h))
 		d.annotFonts = append(d.annotFonts, render.AnnotFonts(st.Panorama.Annotations)...)
 	}
 	if kind == "" { // document complet seulement (pas les aperçus partiels)
@@ -334,9 +336,9 @@ func (d *Data) siteData(st *model.Site, kind string, front bool, prep func(src, 
 // pdfPhoto : une photo de secteur dans la forme de data.json : image préparée (f, w × h), annotations et leur
 // légende, tailles de texte, tracés des voies, légende des relais.
 func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, h int) Photo {
-	t, haloOn := rc.Topo, rc.Theme.Pitches.Halo.Visible()
-	dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: s.EffOverlay(p), Side: p.PDFSide, Lines: []Line{}, Legend: []LegendItem{}}
-	dp.Annots, dp.AnnotLegend = annots(p.Annotations, p.Aspect(), t.Lang)
+	t := rc.Topo
+	dp := Photo{ID: p.ID, File: f, Width: w, Height: h, Caption: mdtypst.Inline(p.Caption), Credit: p.Credit, NoTitle: p.NoTitle, Overlay: s.EffOverlay(p), Side: p.PDFSide, Lines: []Line{}}
+	dp.Annots = annots(p.Annotations, p.Aspect())
 	sc := render.PhotoScales(rc.Theme, p)
 	dp.TextScale = TextScale{Grade: sc.Grade, Name: sc.Name, Badge: sc.Badge}
 	lvs := render.Lines(rc, s, p)
@@ -344,14 +346,7 @@ func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, 
 		render.PlaceNums(lvs, p.Aspect(), sc.Badge)
 		dp.NumSize = render.NumSize * render.One(sc.Badge)
 	}
-	if dp.Overlay == model.OverlayFull {
-		for _, id := range render.LegendTypes(lvs) {
-			dp.Legend = append(dp.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
-		}
-		if haloOn && render.HasPitchHalo(lvs) {
-			dp.Legend = append(dp.Legend, LegendItem{Type: render.HaloLegendType, Label: render.HaloLegendLabel(t.Lang)})
-		}
-	}
+
 	var nb []string
 	for _, lv := range lvs {
 		dp.Lines = append(dp.Lines, pdfLine(lv))
@@ -518,6 +513,7 @@ var pdfLabels = map[string]render.Label{
 	"parts":     {"Sous-secteurs", "Sub-sectors"},
 	"photo":     {"Photo", "Photo"},
 	"neighbors": {"Voies voisines", "Neighbouring routes"},
+	"legend":    {"Légende", "Legend"},
 	"preview":   {"aperçu", "preview"},
 	"published": {"Parution", "Published"},
 	"routes":    {"voies", "routes"},
