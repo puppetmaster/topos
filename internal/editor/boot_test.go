@@ -10,7 +10,7 @@ func TestLoadingHandler(t *testing.T) {
 	rec := httptest.NewRecorder()
 	LoadingHandler(rec, httptest.NewRequest("GET", "/loading?n=%3Cb%3Etopos%3C%2Fb%3E", nil))
 	body := rec.Body.String()
-	for _, want := range []string{`class="boot"`, "Ouverture de « &lt;b&gt;topos&lt;/b&gt; »…", `font-family: "Kalam"`, ".boot-route"} {
+	for _, want := range []string{`class="boot"`, "Ouverture de « &lt;b&gt;topos&lt;/b&gt; »…", `font-family: "Kalam"`, ".boot-route", `src="/wails/runtime.js"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page de chargement sans %q", want)
 		}

@@ -23,6 +23,13 @@ func TestScreensChromium(t *testing.T) {
 // Ignoré sans node ou Chromium (CHROMIUM : chemin du navigateur), et avec -short.
 func runChromium(t *testing.T, script, dir, work string) {
 	t.Helper()
+	runChromiumWith(t, script, dir, work, Options{})
+}
+
+// runChromiumWith : runChromium avec des options de l'éditeur (Dir, Addr et Ready imposés).
+// Au retour, l'éditeur est arrêté.
+func runChromiumWith(t *testing.T, script, dir, work string, opts Options) {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("-short : parcours Chromium ignoré")
 	}
@@ -48,7 +55,9 @@ func runChromium(t *testing.T, script, dir, work string) {
 	ready := make(chan string, 1)
 	done := make(chan error, 1)
 	go func() {
-		done <- Serve(ctx, Options{Dir: dir, Addr: "127.0.0.1:0", Ready: func(editorAddr, _, _ string) { ready <- editorAddr }})
+		opts.Dir, opts.Addr = dir, "127.0.0.1:0"
+		opts.Ready = func(editorAddr, _, _ string) { ready <- editorAddr }
+		done <- Serve(ctx, opts)
 	}()
 	defer func() {
 		cancel()

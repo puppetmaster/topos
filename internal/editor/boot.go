@@ -41,7 +41,7 @@ func editPage(raw []byte) []byte {
 var loadingTmpl = template.Must(template.New("loading").Parse(`<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Croquis</title>
 <style>:root { color-scheme: light dark; } body { margin: 0; } {{.CSS}}</style>
-</head><body>{{.Boot}}</body></html>`))
+</head><body>{{.Boot}}<script type="module" src="/wails/runtime.js"></script></body></html>`))
 
 // loadingCSS : web/boot.css et la police du nom (Kalam), incluse : la page de l'application
 // de bureau n'a pas l'éditeur derrière elle pour servir /_edit/fonts.
@@ -55,6 +55,11 @@ var loadingCSS = sync.OnceValue(func() template.CSS {
 
 // LoadingHandler : page de l'écran de chargement, pour l'application de bureau pendant que
 // l'éditeur d'un dossier démarre ; ?n= : nom du dossier ouvert.
+//
+// La page charge le runtime de Wails (/wails/runtime.js, servi par la fenêtre) : une fois
+// annoncé, la fenêtre peut exécuter du JavaScript dans les pages suivantes, celles de
+// l'éditeur comprises (vidage des enregistrements avant un changement de dossier, voir
+// desktop_api.go).
 func LoadingHandler(w http.ResponseWriter, r *http.Request) {
 	msg := "Ouverture…"
 	if n := strings.TrimSpace(r.URL.Query().Get("n")); n != "" {
@@ -62,7 +67,7 @@ func LoadingHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'none'")
 	if err := loadingTmpl.Execute(w, map[string]any{
 		"CSS":  loadingCSS(),
 		"Boot": template.HTML(bootHTML(msg)), //nolint:gosec // échappé par bootTmpl

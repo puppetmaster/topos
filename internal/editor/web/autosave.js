@@ -149,6 +149,7 @@ const Autosave = (function () {
     window.addEventListener('pageshow', () => { exiting = false; }); // retour par l'historique (cache de pages)
     window.addEventListener('pagehide', () => { if (!dropped) api.leaving(); });
     window.addEventListener('beforeunload', ev => { if (api.leaving()) { ev.preventDefault(); ev.returnValue = ''; } });
+    onFlush(() => api.flush()); // changement de dossier dans l'application de bureau (common.js)
     window.addEventListener('online', () => { if (offline) { clearTimeout(timer); clearInterval(offline.tick); offline = null; run(); } });
     return api;
   }

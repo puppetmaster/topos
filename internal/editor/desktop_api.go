@@ -16,6 +16,25 @@ import (
 //
 //	POST /api/desktop/open {url} -> {}   (seulement si Options.OpenURL est fourni)
 //	POST /api/desktop/menubar {show?} -> {shown}   (barre de menu de la fenêtre ; Options.MenuBar)
+//	POST /api/desktop/flushed {ok} -> {}   (enregistrements de la page vidés ; Options.Flushed)
+//
+// Changement de dossier : la fenêtre demande à la page de vider ses enregistrements en
+// attente (croquisFlush, common.js), qui le signale par /api/desktop/flushed ; alors
+// seulement la fenêtre affiche l'écran de chargement et arrête cet éditeur. Afficher
+// l'écran d'abord confierait la dernière modification à la requête de départ de la page,
+// qui pourrait arriver après l'arrêt.
+
+func (s *Server) handleDesktopFlushed(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		OK bool `json:"ok"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
+		apiError(w, 400, "requête invalide")
+		return
+	}
+	s.opts.Flushed(req.OK)
+	writeJSON(w, 200, map[string]any{})
+}
 
 func (s *Server) handleDesktopMenuBar(w http.ResponseWriter, r *http.Request) {
 	var req struct {
