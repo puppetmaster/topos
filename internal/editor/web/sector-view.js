@@ -181,6 +181,7 @@ function renderPhotoSel() {
 function loadPhoto() {
   const p = photo();
   el.empty.hidden = !!p;
+  el.zoomGrp.hidden = !p; // sans photo, rien à zoomer
   renderPhotoSel();
   clearTimeout(photoResT); dropPreload(); // le palier en cours de l'ancienne photo ne sert plus
   if (!p) { photoRes = { id: null, tier: 0 }; el.img.removeAttribute('src'); return; }

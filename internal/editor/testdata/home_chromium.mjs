@@ -77,7 +77,7 @@ async function openTab(width = 1366, height = 768) {
 }
 
 
-const vis = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)}); return !!e && !e.closest('[hidden]') && e.getClientRects().length>0;})()`;
+const vis = sel => `(()=>{const e=document.querySelector(${JSON.stringify(sel)}); return !!e && e.getClientRects().length>0;})()`;
 let P;
 try {
   P = await openTab(1280, 900);
@@ -102,6 +102,13 @@ try {
   await P.waitFor(vis('#recents'));
   ok('retour : l\'exemple est dans les récents', await P.ev(`document.querySelector('#list').textContent.includes('Topo de démonstration')`));
   ok('retour : les quatre cartes, plus les trois choix', await P.ev(vis('#acts')) && !(await P.ev(vis('#first'))));
+
+  // Entrée dans le titre vaut « Créer »
+  await P.click('#acts [data-panel=topo]');
+  await P.ev(`(()=>{const i=document.querySelector('#panel input'); i.value='Falaise Entrée'; i.dispatchEvent(new Event('input')); i.focus();})()`);
+  for (const type of ['keyDown', 'keyUp']) await P.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined });
+  await P.waitFor(`location.pathname === '/ouvert'`, 30000);
+  ok('nouveau topo : créé avec Entrée', fs.existsSync(path.join(TOPOS_ROOT, 'falaise-entree', 'topo.yaml')));
 
   // 3. compte connecté
   await fetch(BASE + '/test/login');

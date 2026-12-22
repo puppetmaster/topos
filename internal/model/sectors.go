@@ -78,11 +78,10 @@ func SectorTemplate(name string, example bool) string {
 	}
 	n := strings.TrimSpace(string(q))
 	if !example {
-		return "name: " + n + "\ndescription: |\n  Description du secteur (Markdown).\nroutes: []\n"
+		return "name: " + n + "\nroutes: []\n"
 	}
 	return fmt.Sprintf(`name: %s
-description: |
-  Description du secteur (Markdown).
+# description: le rocher, l'ambiance, les conseils (Markdown)
 photos:
   - id: main
     file: ../images/photo.jpg
