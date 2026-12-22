@@ -153,11 +153,18 @@ try {
   await P.clickAt(bx, by); await sleep(500);
   await P.click('[data-tool="select"]'); await sleep(200);
   ok('relais posé sur la voie 5', await P.ev(`document.querySelectorAll('#ov use').length`) > 0);
-  // type du relais : choisi sur la photo, réglé dans la boîte à outils du tracé (ouverte par défaut)
+  // relais de la voie : menu Relais de la barre, qui les liste tous sans choisir de point (intermédiaire puis sommet)
+  ok('barre : bouton Relais visible', await P.ev(`(()=>{const b=document.querySelector('.toolbar #f-relaymenu'); return !!b && b.getClientRects().length>0 && /relais/i.test(b.getAttribute('aria-label'));})()`));
+  await P.ev(`document.querySelector('#f-relaymenu').click()`); await sleep(200);
+  const relTxt = await P.ev(`[...document.querySelectorAll('.menu .menuitem.belayrow')].map(b=>b.textContent).join('|') + ' #menus=' + document.querySelectorAll('.menu').length`);
+  ok('menu Relais : Relais 1 puis Sommet', /^▸?Relais 1[^|]*\|▸?Sommet[^|]* #/.test(relTxt), relTxt);
+  await P.press('Escape', 0, 'Escape'); await sleep(150);
+  // relais choisi sur la photo : le bouton le nomme, son groupe s'ouvre ; changer son type
   await P.clickAt(bx, by); await sleep(300);
-  ok('relais choisi : son type dans la boîte à outils', await P.ev(`(()=>{const s=document.querySelector('#f-toolbox #f-belaytype'); return !!s && s.getClientRects().length>0;})()`));
-  const bt = await P.ev(`(()=>{const s=document.querySelector('#f-belaytype'); const o=[...s.options].find(o=>o.value); s.value=o.value; s.dispatchEvent(new Event('change',{bubbles:true})); return o.value;})()`); await sleep(200);
-  ok('relais : type changé depuis la boîte à outils', await P.ev(`(()=>{const r=S.routes.find(x=>x.id===S.sel), l=r.line; return l.belays.some(b=>b.at===2 && b.type===${JSON.stringify(bt)});})()`));
+  ok('relais choisi : nommé sur le bouton Relais', await P.ev(`/Relais 1 :/.test(document.querySelector('#f-relaymenu').getAttribute('aria-label'))`));
+  await P.ev(`document.querySelector('#f-relaymenu').click()`); await sleep(200);
+  const bt = await P.ev(`(()=>{const g=document.querySelector('.menu .menugroup:not([hidden])'); const b=[...g.querySelectorAll('.menuitem')][1]; b.click(); return S.belayTypes[0].id;})()`); await sleep(200);
+  ok('relais : type changé depuis le menu Relais', await P.ev(`(()=>{const r=S.routes.find(x=>x.id===S.sel), l=r.line; return l.belays.some(b=>b.at===2 && b.type===${JSON.stringify(bt)});})()`));
 
   // voie 6 : départ commun avec le relais de la voie 5
   await pick(6);
@@ -414,7 +421,7 @@ try {
     await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await P.settle();
   };
   await P.goto(BASE + '/edit/site/demo/mur-echauffement');
-  await P.ev(`localStorage.removeItem('topo.edit.onphoto'); localStorage.removeItem('topo.edit.toolbox')`);
+  await P.ev(`localStorage.removeItem('topo.edit.onphoto')`);
   await loadSector('#voie-2');
   ok('fiche : cotation, longueur et statut sur une ligne, plus de repli « Plus »', await P.ev(`(() => { const m = document.querySelector('#detailview .metarow'); return !!m && ['#f-grade','#f-length','#f-status'].every(q => !!m.querySelector(q)) && !document.querySelector('#f-data'); })()`));
   ok('fiche : interdiction vide = un lien, remplie = le champ', await P.ev(`(() => { const r = S.routes.find(x => x.id === S.sel); return r.warning ? !!document.querySelector('#f-warning') : !!document.querySelector('#f-warn-add') && !document.querySelector('#f-warning'); })()`));
@@ -424,7 +431,7 @@ try {
   }
   ok('fiche : numéro et nom en titre, voie précédente et suivante', await P.ev(`!!document.querySelector('#detailview .titlerow #f-num') && !!document.querySelector('#detailview .titlerow #f-name') && !!document.querySelector('#f-prev') && !!document.querySelector('#f-next') && !document.querySelector('.detailtitle')`));
   ok('fiche : plus de « Plus d\'options »', await P.ev(`!document.querySelector('#f-more')`));
-  ok('fiche : sur une page, boîte à outils ouverte par défaut', await P.ev(`!document.querySelector('#f-tab-infos') && !!document.querySelector('#f-toolbox') && document.querySelector('#f-toolbox').open`));
+  ok('fiche : sur une page, sans boîte à outils', await P.ev(`!document.querySelector('#f-tab-infos') && !document.querySelector('#f-toolbox')`));
   ok('fiche : « Sur la photo » replié, sans contenu construit', await P.ev(`(() => { const d = document.querySelector('#f-onphoto'); return !!d && !d.open && !document.querySelector('#f-nameon'); })()`));
   await P.click('#f-onphoto > summary'); await sleep(300);
   ok('« Sur la photo » : nom le long du tracé, côté, position, taille', await P.ev(`['#f-nameon','#f-nameside','#f-nameat','#f-namesize','#f-namesizer'].every(q => !!document.querySelector('#f-onphoto ' + q))`));

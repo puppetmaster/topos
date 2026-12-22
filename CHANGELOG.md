@@ -33,9 +33,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Modifié
 - Voies fermées (`status: closed`) : bien visibles. Sur la photo, tracé gris en tirets et pastille grise barrée
   d'une croix rouge ; dans les listes, mention « Fermée » en rouge et nom barré (PDF, page web, éditeur).
-- Éditeur, tracé des voies : chaque commande a une seule place. Dans la fiche de la voie, sous ses données, une
-  « Boîte à outils du tracé » ouverte par défaut réunit le type du relais choisi sur la photo, Simplifier, Départ
-  commun, Autre départ, les positions automatiques et Effacer le tracé. Le menu ⋯ de la voie ne garde que la liste
+- Éditeur, tracé des voies : chaque commande a une seule place, près de la photo. Dans la barre au-dessus de la photo,
+  pour la voie choisie : un menu **Relais** qui liste tous ses relais (type de chaque relais, sans avoir à cliquer sur
+  la photo), Simplifier, Départ commun et Autre départ en icônes, puis un menu ⋯ (positions automatiques, autres
+  départs, Effacer le tracé). La fiche de la voie ne garde que ses données et ses cartes. Le menu ⋯ de la voie ne garde que la liste
   (voie après, variante, monter, descendre, renuméroter) et Supprimer. La consigne de l'outil passe au bout de la
   barre d'outils : une ligne de moins au-dessus de la photo.
 

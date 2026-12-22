@@ -216,7 +216,7 @@ a.card:focus-visible { outline-offset: -2px; }
 .toolbar:has(> .ctxacts:not([hidden])) > .toolgrp { flex: none; }
 /* téléphone : outils en icônes et pastille seule (le nom est dans le panneau sous la photo) */
 @media (max-width: 600px) {
-  .toolbar:has(> .ctxacts:not([hidden])) .btn.tool .lb { display: none; }
+  .toolbar:has(> .ctxacts:not([hidden])) .btn.tool .lb, .toolbar:has(> .tracegrp:not([hidden])) .btn.tool .lb { display: none; }
   .ctxname { display: none; }
   .ctxroute { min-width: 0; padding-left: var(--s2); }
 }
@@ -1982,7 +1982,14 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 /* consigne de l'outil, au bout de la barre d'outils : une ligne, le texte entier en infobulle */
 .toolbar .toolhelp { order: 99; flex: 1 1 12rem; min-width: 0; margin-left: auto; padding: 0 var(--s2); background: none; border: 0; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .toolbar .toolhelp.mode { color: var(--link); }
-/* fiche de la voie : boîte à outils du tracé (type du relais choisi, actions en boutons compacts, Effacer à part) */
-.toolbox .traceacts { display: flex; flex-wrap: wrap; gap: var(--s1); }
-.toolbox .belaybox:not([hidden]) { margin-bottom: var(--s2); }
-.toolbox .tracedanger { margin-top: var(--s2); }
+/* outils du tracé de la voie choisie, dans la barre au-dessus de la photo (el.traceGrp) : menu Relais, icônes, ⋯ */
+.toolbar .tracegrp { display: flex; align-items: center; gap: 4px; padding-left: var(--s2); border-left: 1px solid var(--border);
+  flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; } /* place étroite : défile, menus posés à l'écran */
+/* ordinateur : la consigne de l'outil cède la place avant les actions */
+@media (min-width: 601px) { .toolbar .tracegrp, .toolbar .ctxacts { flex-shrink: .05; } }
+.toolbar .tracegrp > * { flex: none; }
+.toolbar .tracegrp[hidden] { display: none; }
+.toolbar .tracegrp .btn.soft { opacity: .45; }
+.toolbar .tracegrp .belayico { background: #fff; border-radius: 3px; }
+.toolbar .tracegrp #f-relaymenu.cur { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.menu .belayico { background: #fff; border-radius: 3px; flex: none; }
