@@ -14,6 +14,7 @@ import (
 func (d *desk) home() http.Handler {
 	sw := d.switcher()
 	return editor.HomeHandler(editor.HomeOptions{Switcher: sw, Version: version, OpenURL: d.openURL, Extra: map[string]http.HandlerFunc{
+		"GET /loading": editor.LoadingHandler, // écran de chargement : l'éditeur d'un dossier démarre
 		"POST /action/menubar": func(w http.ResponseWriter, r *http.Request) {
 			d.showMenuBar(d.cfg.menuHidden())
 			w.WriteHeader(http.StatusNoContent)

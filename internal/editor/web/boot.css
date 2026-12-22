@@ -1,0 +1,22 @@
+/* Écran de chargement : logo de Croquis, sa voie qui se trace, une ligne de texte. Dans l'éditeur, il occupe #app
+   jusqu'à ce que la page le remplace ; dans l'application de bureau, il attend que l'éditeur du dossier démarre
+   (editor.LoadingHandler). N'apparaît qu'après un court délai : un chargement rapide ne clignote pas. */
+.boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: .9rem;
+  background: var(--bg, #fbfaf7); color: var(--muted, #5f5f5f); font: 400 15px/1.45 "Open Sans", system-ui, sans-serif;
+  text-align: center; padding: 1rem; animation: boot-in .25s ease-out .35s both; }
+.boot svg { width: 84px; height: 84px; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .12)); }
+.boot .boot-name { margin: 0; font: 700 1.7rem/1.1 "Kalam", "Comic Sans MS", cursive; color: var(--fg, #1c1c1c); }
+.boot .boot-msg { margin: 0; max-width: 32rem; overflow-wrap: anywhere; }
+.boot .boot-route { stroke-dasharray: 1; stroke-dashoffset: 1; animation: boot-climb 1.6s ease-in-out infinite; }
+.boot .boot-climber { transform-box: fill-box; transform-origin: center; animation: boot-top 1.6s ease-in-out infinite; }
+@keyframes boot-in { from { opacity: 0; } }
+@keyframes boot-climb { 0% { stroke-dashoffset: 1; } 55%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+@keyframes boot-top { 0%, 45% { opacity: 0; transform: scale(.4); } 60%, 85% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+@media (prefers-color-scheme: dark) {
+  .boot { background: var(--bg, #14161a); color: var(--muted, #a6abb3); }
+  .boot .boot-name { color: var(--fg, #ececec); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot, .boot .boot-route, .boot .boot-climber { animation: none; }
+  .boot .boot-route { stroke-dashoffset: 0; }
+}

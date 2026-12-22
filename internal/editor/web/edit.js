@@ -16,7 +16,7 @@ const RESERVED_TOP = new Set(['sites', 'topo', 'site']);
 async function main() {
   const app = $('#app');
   try { WS = await api('/api/workspace'); } catch (e) {
-    app.append(h('p', { style: { padding: '2rem' } }, 'Impossible d\'ouvrir ce dossier : ' + e.message));
+    app.replaceChildren(h('p', { style: { padding: '2rem' } }, 'Impossible d\'ouvrir ce dossier : ' + e.message));
     return;
   }
   if (WS.standalone) { // topo autonome : un seul topo, son identifiant est stable ; il doit se charger
@@ -120,7 +120,7 @@ async function editorPage(siteArg, slugArg) {
   site = siteArg; slug = slugArg;
   API = secAPI(site, slug); // toutes les requêtes du secteur passent par la route de son site
   try { data = await api(API); } catch (e) {
-    $('#app').append(h('p', { style: { padding: '2rem' } }, 'Secteur introuvable : ' + site + '/' + slug + ' — ', h('a', { href: '/edit' }, 'retour')));
+    $('#app').replaceChildren(h('p', { style: { padding: '2rem' } }, 'Secteur introuvable : ' + site + '/' + slug + ' — ', h('a', { href: '/edit' }, 'retour')));
     return;
   }
   setTitle(false, data.name, siteName());
