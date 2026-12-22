@@ -222,6 +222,8 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
   de relais se choisit dans la barre.
 - **Annoter** (`D`) : sentiers, flèches, descentes en rappel, textes, pictogrammes, relais hors des voies et zones
   dessinés sur la photo. La barre choisit le type (Chemin, Texte, Picto, Relais, Zone) et ce que le prochain clic pose ;
+  quand une annotation de ce type est choisie (celle qu'on vient de poser, par exemple), le style, le pictogramme ou
+  le type de relais choisi dans la barre s'applique aussi à elle ;
   l'onglet **Annotations** de la colonne s'ouvre avec l'outil (voir plus bas) ; quitter cet onglet rend l'outil
   Sélection.
 

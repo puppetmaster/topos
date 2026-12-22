@@ -498,9 +498,21 @@ function annotController(o) {
     const box = h('div', { class: 'annotbar' });
     box.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Type d\'annotation' }, ANNOT_KINDS.map(t =>
       h('button', { class: 'btn small', type: 'button', title: t.tip, 'aria-pressed': String(C.kind === t.id), onclick: () => C.setKind(t.id) }, t.label))));
-    if (C.kind === 'path') box.append(annotSelect(ANNOT_STYLES, C.style, v => { C.style = v; }, 'Style du prochain chemin'));
-    if (C.kind === 'picto') box.append(annotSelect(ANNOT_PICTOS, C.picto, v => { C.picto = v; }, 'Prochain pictogramme'));
-    if (C.kind === 'belay') box.append(annotSelect(ANNOT_BELAYS, C.belay, v => { C.belay = v; }, 'Prochain relais'));
+    // choix du type (style, pictogramme, relais) : il vaut pour le prochain clic ET pour les annotations choisies de ce
+    // type (juste après la pose, l'annotation posée est choisie : changer le type la change, comme dans le panneau)
+    const typeSel = (key, opts, next, cur) => {
+      const L = list(), on = C.sels.filter(i => L[i] && L[i].kind === C.kind && !L[i].locked);
+      const val = on.length ? (L[on[on.length - 1]][key] || C[key]) : C[key];
+      box.append(annotSelect(opts, val, v => {
+        C[key] = v;
+        const LL = list(), sel = C.sels.filter(i => LL[i] && LL[i].kind === C.kind && !LL[i].locked);
+        if (!sel.length) return;
+        o.commit(); sel.forEach(i => { LL[i][key] = v; }); o.changed(true);
+      }, on.length ? cur + (on.length > 1 ? ' (' + on.length + ' choisis)' : '') : next));
+    };
+    if (C.kind === 'path') typeSel('style', ANNOT_STYLES, 'Style du prochain chemin', 'Style du chemin choisi');
+    if (C.kind === 'picto') typeSel('picto', ANNOT_PICTOS, 'Prochain pictogramme', 'Pictogramme choisi');
+    if (C.kind === 'belay') typeSel('belay', ANNOT_BELAYS, 'Prochain relais', 'Type du relais choisi');
     const mine = savedOf(C.kind);
     if (mine.length) {
       if (C.preset[C.kind] && !mine.some(s => s.name === C.preset[C.kind])) delete C.preset[C.kind];

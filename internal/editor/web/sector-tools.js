@@ -10,7 +10,7 @@ function syncMode() {
   for (const [m, c] of Object.entries(cursorOf)) el.stage.classList.toggle(c, S.mode === m || (m === 'draw' && !!S.startDraw));
   el.finishBtn.disabled = n < 2; el.finishBtn.title = n < 2 ? 'Posez au moins 2 points (pied, puis sommet)' : 'Terminer le tracé (Entrée)';
   const t = S.belayPick || S.belayDefault;
-  el.belayMenu.replaceChildren(sv('svg', { class: 'belayico', width: 18, height: 18, viewBox: '0 0 22 22', 'aria-hidden': 'true' }, belaySymbol(t, 1, 1, 20)), h('span', null, 'Type : ' + belayLabel(t) + ' ▾'));
+  el.belayMenu.replaceChildren(belayIco(t), h('span', null, 'Type : ' + belayLabel(t) + ' ▾'));
   // Aimant : avec Tracer (après Terminer), sinon avec les actions du tracé de la voie choisie
   if (S.mode !== 'draw') el.magnetSlot.replaceChildren(el.magnetBtn);
   el.magnetBtn.setAttribute('aria-pressed', String(!!S.magnetOn));

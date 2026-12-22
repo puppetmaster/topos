@@ -47,6 +47,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   barre d'outils : une ligne de moins au-dessus de la photo.
 
 ### Corrigé
+- Éditeur, outil Annoter : le choix du type dans la barre (type de relais, pictogramme, style de chemin) ne réglait
+  que la prochaine annotation ; l'annotation choisie, celle qu'on vient de poser par exemple, gardait l'ancien type.
+  Il s'applique maintenant aussi aux annotations choisies de ce type (Ctrl+Z pour revenir).
+- Éditeur, outil Relais : le type « Pas de relais » avait une icône vide dans le menu « Type ».
 - Accueil, premier lancement : les trois choix simples remplacent bien les quatre cartes habituelles, au lieu de s'y
   ajouter. Entrée valide « Nouveau topo », « Nouvelle bibliothèque », « Ouvrir un dossier » et « Dossier des topos ».
 - Nouveau secteur : plus de description factice (« Description du secteur (Markdown). »), qui était publiée telle quelle

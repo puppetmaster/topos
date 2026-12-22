@@ -391,7 +391,7 @@ function initDom() {
   el.finishBtn = h('button', { class: 'btn sm primary', type: 'button', id: 'f-finish', onclick: () => finishDraw() }, '✓ Terminer');
   el.restartBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-restart', title: 'Effacer le tracé de cette voie et le refaire (Ctrl+Z pour revenir)', onclick: () => restartLine() }, 'Recommencer le tracé');
   el.belayMenu = kebab('Type de relais posé par l\'outil', () => S.belayTypes.map(b => ({
-    label: b.label, checked: b.id === (S.belayPick || S.belayDefault), icon: sv('svg', { class: 'belayico', width: 20, height: 20, viewBox: '0 0 22 22', 'aria-hidden': 'true' }, belaySymbol(b.id, 1, 1, 20)),
+    label: b.label, checked: b.id === (S.belayPick || S.belayDefault), icon: belayIco(b.id),
     onclick: () => pickBelay(b.id),
   })), { text: '…', cls: 'btn sm ib belaymenu', title: 'Choisir le type de relais' });
   el.belayMenuBox = h('span', { class: 'kebabbox' }, el.belayMenu);
