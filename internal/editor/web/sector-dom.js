@@ -83,11 +83,75 @@ const setSideH = (px, keep) => {
   sideH = Math.round(Math.min(Math.max(px, SIDE_MIN), sideMax()));
   el.main.style.setProperty('--side-h', sideH + 'px');
   const expanded = sideH > SIDE_MIN + 8;
-  el.side.classList.toggle('collapsed', !expanded);
+  if (!phone()) el.side.classList.toggle('collapsed', !expanded); // téléphone : la feuille à crans (applySheet)
   el.sideToggle.setAttribute('aria-expanded', String(expanded));
   el.sideToggle.textContent = expanded ? '▾ Masquer le panneau' : '▴ Voies et réglages';
   if (!keep) { try { sessionStorage.setItem(SIDE_KEY, String(sideH)); } catch (e) { /* ignoré */ } }
 };
+
+// Téléphone (≤ 600 px) : la photo prend tout l'écran ; le panneau est une feuille posée dessus, à trois crans. Fermé :
+// la poignée et une ligne (la voie choisie entre ‹ et ›, ou « Voies et réglages ») ; aperçu : la moitié de l'écran ;
+// complet : presque tout. La poignée se tire (relâchée, elle va au cran le plus proche), se touche (cran suivant) ou se
+// règle aux flèches haut et bas. Une page de secteur s'ouvre feuille fermée : la photo d'abord.
+const SHEETS = ['ferme', 'apercu', 'complet'];
+const SHEET_LABEL = { ferme: 'fermé', apercu: 'aperçu', complet: 'complet' };
+const phone = () => window.innerWidth <= 600;
+let sheetStop = 'ferme';
+let sheetShut = 0;
+const sheetPx = () => {
+  const mh = el.main.getBoundingClientRect().height || window.innerHeight, peek = el.sideGrip.offsetHeight || 96;
+  return { ferme: peek, apercu: Math.max(peek + 80, Math.round(mh * 0.5)), complet: Math.max(peek + 120, Math.round(mh * 0.9)) };
+};
+// px : hauteur pendant qu'on tire la poignée ; sans : celle du cran
+function applySheet(px) {
+  const st = sheetPx(), hh = px == null ? st[sheetStop] : Math.round(Math.min(Math.max(px, st.ferme), st.complet));
+  el.main.style.setProperty('--sheet-h', hh + 'px');
+  el.main.style.setProperty('--peek-h', st.ferme + 'px');
+  el.side.dataset.sheet = sheetStop;
+  // téléphone : la poignée choisit un cran (curseur à 3 valeurs) ; tablette : elle sépare la photo et le panneau
+  el.sheetGrip.setAttribute('role', phone() ? 'slider' : 'separator');
+  el.sheetGrip.setAttribute('aria-orientation', phone() ? 'vertical' : 'horizontal');
+  if (!phone()) { for (const a of ['aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext']) el.sheetGrip.removeAttribute(a); return; }
+  el.sheetGrip.setAttribute('aria-valuemin', '0'); el.sheetGrip.setAttribute('aria-valuemax', '2');
+  const shut = px == null ? sheetStop === 'ferme' : hh < st.ferme + 24;
+  clearTimeout(sheetShut);
+  // en se refermant, le contenu reste visible le temps que la feuille descende (.2 s, edit.css)
+  if (shut && px == null && !el.side.classList.contains('collapsed') && !matchMedia('(prefers-reduced-motion: reduce)').matches) sheetShut = setTimeout(() => { if (sheetStop === 'ferme') el.side.classList.add('collapsed'); }, 200);
+  else el.side.classList.toggle('collapsed', shut);
+  el.sheetGrip.setAttribute('aria-valuenow', String(SHEETS.indexOf(sheetStop)));
+  el.sheetGrip.setAttribute('aria-valuetext', 'Panneau ' + SHEET_LABEL[sheetStop]);
+  el.sheetTitle.setAttribute('aria-expanded', String(sheetStop !== 'ferme'));
+}
+function setSheet(stop) {
+  if (!SHEETS.includes(stop)) stop = 'ferme';
+  const was = sheetStop;
+  sheetStop = stop; applySheet();
+  // la feuille couvre le bas de la photo : la voie choisie remonte dans la partie visible ; refermée, une photo qui était
+  // vue en entier le redevient
+  if (!phone() || stop === was || !S.view || !(S.W > 0)) return;
+  const r = el.stage.getBoundingClientRect();
+  if (!(r.width > 0 && r.height > 0)) return;
+  if (stop === 'ferme') { if (sheetFit) animateView(fitView(r.width, r.height), true); sheetFit = false; return; }
+  if (was === 'ferme') sheetFit = nearFit(S.view, r.width, r.height);
+  const to = keepSelVisible(S.view, r.width, Math.max(80, r.height - (sheetPx()[stop] - sheetPx().ferme)));
+  if (Math.abs(to.tx - S.view.tx) > 0.5 || Math.abs(to.ty - S.view.ty) > 0.5) animateView(to, false);
+}
+let sheetFit = false; // la photo était vue en entier quand la feuille s'est ouverte
+const nearestSheet = px => { const st = sheetPx(); return SHEETS.reduce((a, b) => (Math.abs(st[b] - px) < Math.abs(st[a] - px) ? b : a)); };
+// ligne de la feuille fermée : la voie choisie (pastille, nom, cotation) ou, sans voie, le nombre de voies
+function syncSheetHead() {
+  if (!el.sheetTitle) return;
+  const r = selRoute();
+  if (r) {
+    const pill = h('span', { class: 'pill' + (r.ext ? ' border' : '') }, r.num || '?');
+    pill.style.background = r.ext ? '#fff' : (r.color || unknownBand().color); pill.style.color = r.ext ? r.color : (r.text || '#fff');
+    if (r.ext) pill.style.borderColor = r.color;
+    el.sheetTitle.replaceChildren(pill, h('b', { class: 'shname' }, r.name || '(sans nom)'), r.grade ? h('span', { class: 'shgrade' }, r.grade) : '');
+  } else {
+    el.sheetTitle.replaceChildren(h('b', { class: 'shname' }, 'Voies et réglages'), h('span', { class: 'shgrade' }, S.routes.length ? S.routes.length + (S.routes.length > 1 ? ' voies' : ' voie') : 'aucune voie'));
+  }
+  el.sheetPrev.disabled = el.sheetNext.disabled = !S.routes.length;
+}
 
 
 // Photos : un fichier glissé n'importe où sur l'écran est ajouté au secteur
@@ -202,15 +266,17 @@ function toggleHideLines() {
 
 
 // ----- état & statut -----
-// Rose des vents de l'orientation du secteur : huit secteurs à cocher (clic, Entrée ou Espace), qui écrivent le champ
-// texte (« S, SE ») ; le champ reste libre et la rose suit ce qu'il contient (lecture de orient.js, la même que le site).
+// Rose des vents de l'orientation du secteur : la seule saisie de l'orientation. Huit secteurs à cocher (clic, Entrée ou
+// Espace) écrivent S.orientation (« S, SE ») ; le résultat s'affiche en texte à côté. Un texte libre d'un ancien fichier
+// (« variable ») est montré tel quel, avec un avertissement : un clic sur une direction le remplace, « Effacer » le retire
+// (lecture de orient.js, la même que le site).
 function buildOrientRose() {
   const r = 44, pt = (deg, rad) => { const a = (deg - 90) * Math.PI / 180; return [+(rad * Math.cos(a)).toFixed(2), +(rad * Math.sin(a)).toFixed(2)]; };
   const pick = d => {
     S.typing = false;
     field(() => { S.orientation = Orient.toggle(S.orientation, d); });
     S.typing = false;
-    el.sorient.value = S.orientation; syncOrient();
+    syncOrient();
   };
   el.orientWedges = {};
   const wedges = Orient.DIRS.map((d, i) => {
@@ -229,10 +295,13 @@ function buildOrientRose() {
 function syncOrient() {
   const dirs = Orient.parse(S.orientation);
   for (const [d, w] of Object.entries(el.orientWedges)) { const on = dirs.includes(d); w.classList.toggle('on', on); w.setAttribute('aria-checked', String(on)); }
-  el.orientNote.textContent = Orient.unknown(S.orientation)
-    ? 'Non reconnue : affichée telle quelle sur le site, sans rose des vents.'
-    : dirs.length ? dirs.map(d => Orient.NAME[d]).join(' / ') : 'Cliquez les directions face auxquelles le secteur est tourné.';
-  el.orientNote.classList.toggle('warn', Orient.unknown(S.orientation));
+  const unk = Orient.unknown(S.orientation);
+  el.orientNote.replaceChildren(...(unk
+    ? [h('b', null, '« ' + S.orientation.trim() + ' »'), ' : non reconnue, affichée telle quelle sur le site, sans rose. Cliquez une direction pour la remplacer.']
+    : dirs.length ? [h('b', null, Orient.format(dirs)), ' · ' + Orient.DIRS.filter(d => dirs.includes(d)).map(d => Orient.NAME[d]).join(' / ')]
+      : ['Cliquez les directions face auxquelles le secteur est tourné.']));
+  el.orientNote.classList.toggle('warn', unk);
+  el.orientClear.hidden = !String(S.orientation || '').trim();
 }
 
 function updateStatus() {
@@ -331,21 +400,19 @@ function initDom() {
   el.guide = h('div', { class: 'guide', hidden: true });
 
   // actions sur le tracé de la voie choisie (outil Sélection), à droite de la barre d'outils. Type du ou des nœuds
-  // sélectionnés (un menu), prolonger un bout, retirer ; le reste sous le menu « Tracé ».
+  // sélectionnés (un menu), prolonger un bout, retirer ; le reste dans le menu ⋯ de la voie (sa fiche).
   el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true });
   el.extendBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-extend', hidden: true, 'aria-pressed': 'false', onclick: () => startExtend(el.extendBtn.dataset.end) });
   el.removePtBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-removept', onclick: () => removeSelPts() },
     svgIco([sv('path', { d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5' })]), h('span', { class: 'lb' }, 'Retirer'));
-  // menu « Tracé » : les actions moins fréquentes (simplifier, départ commun, aimant, positions, effacer)
-  el.ctxMore = kebab('Actions sur le tracé', () => ctxMoreItems(), { id: 'f-ctxmore', cls: 'btn sm menubtn', text: 'Tracé', title: 'Simplifier, départ commun, positions automatiques, effacer le tracé…' });
-  el.ctxMore.append(h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
+  // les actions plus rares sur le tracé (simplifier, départ commun, positions, effacer) : menu ⋯ de la voie, dans sa fiche
   // voie choisie dans la barre d'outils (une seule barre au-dessus de la photo, jamais sur la photo) : pastille, nom et
   // cotation après les outils, puis à droite les actions sur le tracé (outil Sélection) et le nœud partagé
   el.ctxNum = h('span', { class: 'ctxnum', 'aria-hidden': 'true' });
   el.ctxName = h('span', { class: 'ctxname' });
   el.ctxRoute = h('span', { class: 'ctxroute', hidden: true }, el.ctxNum, el.ctxName);
   el.ctxActs = h('div', { class: 'ctxacts', id: 'f-ctxbar', role: 'group', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
-    el.extendBtn, el.nodeBar, el.removePtBtn, el.magnetSlot = h('span', { class: 'magnetslot' }), h('span', { class: 'kebabbox' }, el.ctxMore));
+    el.extendBtn, el.nodeBar, el.removePtBtn, el.magnetSlot = h('span', { class: 'magnetslot' }));
   el.toolbar.append(el.calBox, el.ctxRoute, el.toolExtra, el.ctxActs, el.sharedGrp);
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
@@ -422,12 +489,12 @@ function initDom() {
   el.sname = h('input', { type: 'text', id: 'f-sname', maxlength: 200, oninput: ev => field(() => { S.name = ev.target.value; }) });
   el.sabbr = h('input', { type: 'text', id: 'f-sabbr', maxlength: 4, size: 5, 'aria-describedby': 'f-sabbr-note', oninput: ev => field(() => { S.abbr = ev.target.value.trim(); }) });
   el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: 'ex. 5 min depuis le parking', oninput: ev => field(() => { S.approach = ev.target.value; }) });
-  el.sorient = h('input', { type: 'text', id: 'f-orientation', maxlength: 40, list: 'orientations', placeholder: 'ex. S, NE…', 'aria-describedby': 'f-orient-note', oninput: ev => { field(() => { S.orientation = ev.target.value; }); syncOrient(); } });
   el.orientRose = buildOrientRose();
-  el.orientNote = h('p', { class: 'note', id: 'f-orient-note' });
+  el.orientNote = h('p', { class: 'note', id: 'f-orient-note', 'aria-live': 'polite' });
+  el.orientClear = h('button', { class: 'btn sm', type: 'button', id: 'f-orient-clear', hidden: true, title: 'Retirer l\'orientation du secteur',
+    onclick: () => { if (!S.orientation) return; field(() => { S.orientation = ''; }); S.typing = false; syncOrient(); } }, 'Effacer');
   // mise en page du PDF (disposition en vignettes, photos multiples, sauts de page) : rempli par renderPhotoPdf
   el.photoPdf = h('div', { class: 'photopdf', id: 'f-pdf-layout' });
-  el.orientList = h('datalist', { id: 'orientations' }, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(v => h('option', { value: v })));
   el.swarn = h('input', { type: 'text', id: 'f-swarn', maxlength: WARN_MAX, placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-swarn-note', oninput: ev => field(() => { S.warning = ev.target.value; }) });
   // même éditeur que les pages, en version compacte (gras, italique, liste, lien ; « Markdown » montre les symboles)
   const sdescEd = docEditor({ value: '', label: 'Description du secteur', id: 'f-sdesc', compact: true, placeholder: 'Le rocher, l\'ambiance, les conseils…',
@@ -458,19 +525,8 @@ function initDom() {
   el.borderBox = h('section', { class: 'borderbox', id: 'f-borders', 'aria-labelledby': 'f-borders-title' });
   el.dPill = h('span', { class: 'pill' });
   el.dName = h('span', { class: 'nm' });
-  el.routeMenu = kebab('Autres actions de la voie', () => {
-    const i = S.routes.findIndex(r => r.id === S.sel);
-    return [
-      { label: '+ Voie après celle-ci', note: 'prend le numéro suivant ; décale les suivantes si besoin', onclick: () => addRoute() },
-      { label: '+ Variante de cette voie', note: 'numéro à suffixe (23b, 23c…) : les autres numéros ne bougent pas', disabled: i < 0 || !Renum.parse(S.routes[i].num), onclick: () => addVariant() },
-      '-',
-      { label: '↑ Monter dans la liste', disabled: i <= 0, onclick: () => moveRoute(-1) },
-      { label: '↓ Descendre dans la liste', disabled: i < 0 || i >= S.routes.length - 1, onclick: () => moveRoute(1) },
-      { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, onclick: () => renumberInOrder() },
-      '-',
-      { label: 'Supprimer la voie…', danger: true, onclick: () => deleteRoute() },
-    ];
-  }, { title: 'Ajouter une voie ou une variante après celle-ci, monter, descendre, renuméroter, supprimer' });
+  // le menu ⋯ de la voie, seul et toujours au même endroit (en tête de la fiche) : liste et tracé (routeMenuItems)
+  el.routeMenu = kebab('Actions de la voie', () => routeMenuItems(), { id: 'f-routemenu', title: 'Actions de la voie : ajouter après, variante, monter, descendre, renuméroter ; simplifier, départ commun, effacer le tracé ; supprimer' });
   el.listMenu = kebab('Autres actions sur la liste des voies', () => [
     { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, note: 'toute la liste, avec un aperçu', onclick: () => renumberInOrder() },
   ], { id: 'f-listmenu', title: 'Renuméroter dans l\'ordre de la liste' });
@@ -504,7 +560,8 @@ function initDom() {
   infoPanel = [
     h('label', null, 'Nom du secteur', el.sname),
     h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach),
-      h('div', { class: 'orientfield' }, h('label', null, 'Orientation', el.sorient), h('div', { class: 'orientrow' }, el.orientRose, el.orientNote))),
+      h('div', { class: 'orientfield', role: 'group', 'aria-labelledby': 'f-orient-k', 'aria-describedby': 'f-orient-note' }, h('span', { class: 'k', id: 'f-orient-k' }, 'Orientation'),
+        h('div', { class: 'orientrow' }, el.orientRose, h('div', { class: 'orientout' }, el.orientNote, el.orientClear)))),
     h('div', { class: 'docfield' }, h('span', { class: 'k' }, 'Description'), el.sdesc.root),
     // interdiction propre au secteur (en plus de celles du site et des voies) ; sa portée (PDF, page web) en infobulle
     h('label', { class: 'warnfield', title: WARN_HELP }, 'Interdiction / avertissement du secteur', el.swarn),
@@ -512,8 +569,7 @@ function initDom() {
     h('div', { class: 'abbrrow' }, h('label', null, 'Abréviation', el.sabbr),
       h('p', { class: 'note', id: 'f-sabbr-note' }, 'Écrite devant le numéro des voies de ce secteur tracées dans un secteur voisin (« P12 ») ; vide : l\'initiale du nom.')),
     h('p', { class: 'note secmgmt', id: 'f-secmgmt' }, 'Ordre, ajout et suppression des secteurs : ',
-      h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave(siteURL(site))) ev.preventDefault(); } }, 'page du site'), ' (menu ⋯ de chaque secteur).'),
-    el.orientList];
+      h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave(siteURL(site))) ev.preventDefault(); } }, 'page du site'), ' (menu ⋯ de chaque secteur).')];
   // onglet PDF : l'aperçu des pages (vignette cliquable qui ouvre « Mise en page PDF ») et ses avertissements, la
   // disposition, les sauts de page, les illustrations
   pdfPanel = [
@@ -545,17 +601,41 @@ function initDom() {
   try { sideH = +sessionStorage.getItem(SIDE_KEY) || 0; } catch (e) { /* stockage indisponible */ }
   el.sideToggle = h('button', { type: 'button', id: 'f-side-toggle', class: 'btn sm sidetoggle', 'aria-controls': 'f-side',
     onclick: () => setSideH(sideH > SIDE_MIN + 8 ? SIDE_MIN : Math.round(el.editor.getBoundingClientRect().height * 0.45)) });
-  el.sideGrip = h('div', { class: 'sidegrip' },
-    h('div', { class: 'gripbar', role: 'separator', 'aria-orientation': 'horizontal', tabindex: 0, 'aria-label': 'Hauteur du panneau : glisser, ou flèches haut et bas',
-      onkeydown: ev => { if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); setSideH(sideH + (ev.key === 'ArrowUp' ? 40 : -40)); } },
-      onpointerdown: ev => {
-        ev.preventDefault(); const g = ev.currentTarget; g.setPointerCapture(ev.pointerId);
-        const y0 = ev.clientY, h0 = sideH;
-        const mv = e => setSideH(h0 + (y0 - e.clientY), true);
-        const up = () => { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); setSideH(sideH); };
-        g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
-      } }, h('span', { 'aria-hidden': 'true' })),
-    el.sideToggle);
+  // feuille du téléphone : ‹ voie › et le nom de la voie (un toucher ouvre ou ferme la feuille)
+  el.sheetPrev = h('button', { class: 'btn sm icon', type: 'button', id: 'f-sheet-prev', title: 'Voie précédente', 'aria-label': 'Voie précédente', onclick: () => stepRoute(-1) }, '‹');
+  el.sheetNext = h('button', { class: 'btn sm icon', type: 'button', id: 'f-sheet-next', title: 'Voie suivante', 'aria-label': 'Voie suivante', onclick: () => stepRoute(1) }, '›');
+  el.sheetTitle = h('button', { class: 'sheettitle', type: 'button', id: 'f-sheet-title', 'aria-controls': 'f-side', 'aria-expanded': 'false', title: 'Ouvrir ou fermer le panneau',
+    onclick: () => setSheet(sheetStop === 'ferme' ? 'apercu' : 'ferme') });
+  el.sheetHead = h('div', { class: 'sheethead' }, el.sheetPrev, el.sheetTitle, el.sheetNext);
+  el.sheetGrip = h('div', { class: 'gripbar', role: 'separator', 'aria-orientation': 'horizontal', tabindex: 0,
+    'aria-label': 'Hauteur du panneau : glisser, toucher, ou flèches haut et bas',
+    onkeydown: ev => {
+      if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+      ev.preventDefault(); ev.stopPropagation(); // pas la voie précédente / suivante (↑ ↓ de la page)
+      if (!phone()) { setSideH(sideH + (ev.key === 'ArrowUp' ? 40 : -40)); return; }
+      const i = SHEETS.indexOf(sheetStop) + (ev.key === 'ArrowUp' ? 1 : -1);
+      setSheet(SHEETS[Math.max(0, Math.min(SHEETS.length - 1, i))]);
+    },
+    onpointerdown: ev => {
+      ev.preventDefault(); const g = ev.currentTarget; g.setPointerCapture(ev.pointerId);
+      const y0 = ev.clientY, h0 = phone() ? sheetPx()[sheetStop] : sideH;
+      let moved = false;
+      el.side.classList.add('sheetdrag'); // suit le doigt, sans l'animation des crans
+      const mv = e => {
+        if (Math.abs(e.clientY - y0) > 6) moved = true;
+        if (phone()) applySheet(h0 + (y0 - e.clientY)); else setSideH(h0 + (y0 - e.clientY), true);
+      };
+      const up = e => {
+        g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+        el.side.classList.remove('sheetdrag');
+        if (!phone()) { setSideH(sideH); return; }
+        // toucher sans tirer : cran suivant (du complet, on referme) ; tirer : le cran le plus proche
+        if (!moved) setSheet(SHEETS[(SHEETS.indexOf(sheetStop) + 1) % SHEETS.length]);
+        else setSheet(nearestSheet(h0 + (y0 - e.clientY)));
+      };
+      g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+    } }, h('span', { 'aria-hidden': 'true' }));
+  el.sideGrip = h('div', { class: 'sidegrip' }, el.sheetGrip, el.sideToggle, el.sheetHead);
   el.side = h('aside', { class: 'side', id: 'f-side', 'aria-label': 'Voies et réglages du secteur' },
     el.sideGrip,
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
@@ -564,7 +644,10 @@ function initDom() {
   el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, el.toolHelp, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn, el.photosPanel), el.bar), el.side);
   el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
   app.replaceChildren(el.editor);
-  setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * (window.innerWidth <= 600 ? 0.36 : 0.42)) || 300, true);
+  setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * 0.42) || 300, true);
+  applySheet(); syncSheetHead();
+  // rotation, fenêtre redimensionnée : passage entre téléphone (feuille à crans) et tablette (glissière)
+  window.addEventListener('resize', () => { if (phone()) applySheet(); else setSideH(sideH, true); });
   el.editor.addEventListener('dragenter', ev => { if (hasFiles(ev)) { ev.preventDefault(); dragDepth++; el.dropHint.hidden = false; el.stage.classList.add('dropping'); } });
   el.editor.addEventListener('dragover', ev => { if (hasFiles(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
   el.editor.addEventListener('dragleave', ev => { if (hasFiles(ev) && --dragDepth <= 0) { dragDepth = 0; el.dropHint.hidden = true; el.stage.classList.remove('dropping'); } });

@@ -66,6 +66,7 @@ function showTool(t, title, ...kids) {
   el.toolBox.setAttribute('aria-label', title);
   el.toolBox.replaceChildren(h('h3', null, title), ...kids);
   el.toolBox.hidden = false;
+  if (phone() && !S.fs && sheetStop === 'ferme') setSheet('apercu'); // téléphone : le panneau de l'outil est dans la feuille
   el.tabPanel.routes.scrollTop = 0;
   renderSvg();
   if (t.focus) t.focus.focus();
@@ -303,6 +304,7 @@ function initNodeBar() {
 // (types différents : état « mixed »). « Prolonger depuis le pied / le sommet » : quand le premier ou le dernier nœud
 // est le seul sélectionné.
 function syncCtxBar() {
+  syncSheetHead();
   const r = selRoute(), l = r && r.line, idx = S.selPts;
   const on = !!(l && l.photo === S.photoId && l.points.length >= 2 && photo() && !S.hideLines && S.mode === 'select' && !S.tool && !S.align && !S.calib);
   el.ctxRoute.hidden = !r || !photo();

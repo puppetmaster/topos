@@ -366,6 +366,7 @@ function stepBack() {
   if (S.buf) { setBuf(''); return true; }
   if (S.mode !== 'select') { setMode('select'); return true; }
   if (S.selPts.length) { setSelPts([]); S.selPt = null; renderSvg(); updateHint(); return true; }
+  if (phone() && !S.fs && sheetStop !== 'ferme') { setSheet('ferme'); return true; } // téléphone : la feuille se referme d'abord
   if (S.sel != null) { deselect(); return true; }
   if (S.fs) { setFullscreen(false); return true; }
   return false;

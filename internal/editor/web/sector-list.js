@@ -218,7 +218,7 @@ function syncRoutesView() {
   el.dPill.textContent = r.num; el.dPill.style.background = r.color; el.dPill.style.color = r.text;
   el.dName.textContent = r.name || '(sans nom)';
   el.dPill.classList.toggle('border', !!r.ext); if (r.ext) { el.dPill.style.background = '#fff'; el.dPill.style.color = r.color; el.dPill.style.borderColor = r.color; }
-  el.routeMenu.closest('.kebabbox').hidden = !!r.ext; // ajouter après, monter, renuméroter, supprimer : pas pour une voie voisine
+  // voie voisine : le menu ⋯ ne garde que son tracé (routeMenuItems)
 }
 
 // ----- voies des secteurs voisins (S.borders) -----
