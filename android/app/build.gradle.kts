@@ -1,11 +1,13 @@
 // Application Android de topo : l'éditeur (croquis serve, binaire Go embarqué) dans une WebView.
-// Le binaire est attendu dans src/main/jniLibs/arm64-v8a/libtopo.so (voir README.md) : le nommer
-// « lib….so » est ce qui permet à Android de l'installer comme fichier exécutable.
+// Le binaire est attendu dans src/main/jniLibs/arm64-v8a/libtopo.so (voir README.md et native-libs.sh) :
+// le nommer « lib….so » est ce qui permet à Android de l'installer comme fichier exécutable.
 plugins {
     id("com.android.application")
 }
 
 val keystore = System.getenv("TOPO_KEYSTORE")
+// ABI de l'APK : arm64-v8a (téléphones, APK publié) ; x86_64 pour l'émulateur des essais de la CI
+val abi = System.getenv("TOPO_ABI") ?: "arm64-v8a"
 
 android {
     namespace = "fr.topos.app"
@@ -17,7 +19,7 @@ android {
         targetSdk = 35
         versionCode = (System.getenv("TOPO_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("TOPO_VERSION") ?: "dev"
-        ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters += abi }
     }
 
     signingConfigs {
