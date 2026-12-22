@@ -310,6 +310,7 @@ async function send(snap, o) {
     if (res.issues && res.issues.length) toast('Attention : ' + res.issues.slice(0, 3).join(' ; '), 'warn');
     renderList(); renderSvg();
     pdfThumbSchedule(); // l'aperçu du PDF montre le secteur enregistré
+    setTimeout(maybeMontage, 0); // sous-secteurs sans vue d'ensemble : la vue assemblée se (re)fait
   } finally { S.sending = false; S.seq++; }
 }
 

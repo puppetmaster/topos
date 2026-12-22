@@ -328,6 +328,13 @@ chacun ; le relais du point choisi y est ouvert), **Simplifier**, **Départ comm
   pas ; un clic sur l'une ouvre le zoom où elle est tracée. Les voies tracées ensuite sur le zoom apparaissent aussi
   sur la vue d'ensemble. Les images de référence de la vue d'ensemble suivent : chacune est ajoutée au zoom, recalée
   pour tomber au même endroit (même fichier, pas de copie).
+- **Pas de photo d'ensemble** : chargez une photo par zone et donnez-lui son nom de sous-secteur. Dès qu'aucune photo
+  ne reste sans nom, l'éditeur assemble lui-même la vue d'ensemble : les photos des zones côte à côte, à la même
+  hauteur, séparées par une petite marge. Elle s'ajoute en tête des photos (`<secteur>-ensemble.jpg`), chaque photo
+  de zone devient le zoom de son emplacement, et la vue montre cadres et tracés comme une vraie photo d'ensemble.
+  Une photo ajoutée plus tard à une zone refait la vue ; après un changement d'ordre ou d'image, **Recomposer la vue
+  d'ensemble** (réglages de la vue ou d'une de ses photos) la refait. Une vraie photo d'ensemble, sans nom de zone,
+  arrête l'assemblage : retirez la vue assemblée et créez les zones par cadres si vous en avez une.
 
 ### Ce que vous voyez est ce qui sera imprimé
 
