@@ -84,4 +84,7 @@ func TestFixOfDataRepo(t *testing.T) {
 	if fixOf(history.ErrUnrelated) != fixDataRepo || fixOf(&history.NoBranchError{Branch: "main", Branches: []string{"master"}}) != fixDataRepo {
 		t.Error("dépôt de données sans lien : remède")
 	}
+	if f := fixOf(&history.NoBranchError{Branch: "essai", Branches: []string{"main"}, Related: []string{"main"}}); f != fixBranch {
+		t.Errorf("même topo, autre branche : %q", f)
+	}
 }
