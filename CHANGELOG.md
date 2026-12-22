@@ -32,6 +32,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   « Effacer ».
 
 ### Corrigé
+- Éditeur, gros secteur : glisser une étiquette, une pastille ou un nœud ne redessine plus que la voie touchée, au lieu
+  de toutes les voies et de toutes les annotations à chaque mouvement. Sur tablette (mesure avec le processeur ralenti
+  quatre fois, 150 voies et 200 annotations), le glisser passe de 18 à plus de 40 images par seconde.
 - Appli de bureau : au changement de dossier (ou retour à l'accueil), l'écran de chargement s'affiche tout de suite
   au lieu de l'ancien éditeur figé pendant son arrêt ; la page enregistre d'abord ce qui attendait, si bien que la
   modification faite juste avant n'est pas perdue.

@@ -63,15 +63,29 @@ function scheduleZoomSvg() {
 }
 
 
-// calque des annotations de la photo : éditable avec l'outil Annoter, sinon inerte
+// calque des annotations de la photo : éditable avec l'outil Annoter, sinon inerte. Inerte, il est gardé tant que
+// les annotations, la taille et le zoom ne changent pas : glisser un nœud ou une étiquette ne le refait pas (des
+// centaines d'éléments sur une photo très annotée).
+let annotsMemo = { key: '', node: null };
 function annotsLayer(k) {
   if (S.mode === 'annot') return annotC().layer(S.W, S.H, k);
   const anns = photo().annotations || [];
   if (!anns.length) return null;
+  const key = JSON.stringify([anns, S.W, S.H, k, fontsKey()]);
+  if (annotsMemo.key === key) return annotsMemo.node;
   const a = annotLayer(anns, S.W, S.H, k);
   a.setAttribute('pointer-events', 'none');
+  annotsMemo = { key, node: a };
   return a;
 }
+
+// Polices prêtes ou non : les mesures de texte (pastilles, cotations) en dépendent.
+const fontsKey = () => (document.fonts ? document.fonts.status : '');
+
+// Rendu par voie gardé d'une image à l'autre (renderSvg) : une voie qui n'est ni choisie ni en aperçu n'est refaite
+// que si elle-même, sa géométrie (serveur), sa pastille ou les réglages communs changent. Sur un gros secteur, glisser
+// une étiquette ou un nœud ne refait plus que la voie touchée au lieu de toutes (plusieurs milliers d'éléments).
+const routeMemo = new Map();
 
 function renderSvg() {
   syncBelayBox(); syncCtxBar(); syncShared();
@@ -115,6 +129,11 @@ function renderSvg() {
   const P = pdfGeom(), u = P.u, pk = P.k;
   const lw = Math.max(1.8, Math.min(2.9 * pk * P.rel, 3.3)) * u; // épaisseur du trait
   const bsc = badgeScale(), bw = 5.4 * MM * pk * bsc * u;          // côté d'une pastille
+  const narrow = el.stage.clientWidth < 600; // lu une fois : chaque lecture après un changement du DOM force une mise en page
+  // tout ce dont dépend le dessin d'une voie, hors la voie elle-même (routeMemo)
+  const common = JSON.stringify([k, S.W, S.H, S.photoId, sel != null, narrow, lw, bw, bsc, P, S.belayDefault, S.pitchPieces, S.pitchHalo,
+    S.warning, S.siteWarning, unknownBand().color, effScale(photo(), 'grade'), fontsKey(), tool && tool.rid]);
+  const seen = new Set();
   for (const r of routes) {
     const l = r.line, isSel = r.id === sel, dim = sel != null && !isSel, lay = layout.get(String(r.id));
     const plabels = (lay && lay.pitch_labels) || []; // grande voie : étiquettes des longueurs à la place de la cotation
@@ -123,7 +142,12 @@ function renderSvg() {
     const w = lw / k, wh = (lw + (own ? 4.8 : 1.8) * u) / k;
     const previewing = !!(tool && tool.rid === r.id);
     // photo petite (tablette, téléphone) : une voie choisie met les autres presque en retrait, pour que ses pastilles et sa cotation se lisent
-    const g = sv('g', { opacity: dim ? (el.stage.clientWidth < 600 ? 0.12 : 0.4) : previewing ? 0.3 : 1 });
+    seen.add(r.id);
+    const mkey = isSel || previewing ? null : JSON.stringify([r, lay || null, badgeAt.get(r.id), pathOf(r), effGrade(r), badgeRange(r)]);
+    const memo = mkey && routeMemo.get(r.id);
+    if (memo && memo.common === common && memo.key === mkey) { out.push(memo.g); leaders.push(...memo.leaders); tags.push(...memo.tags); continue; }
+    const tags0 = tags.length, leaders0 = leaders.length;
+    const g = sv('g', { opacity: dim ? (narrow ? 0.12 : 0.4) : previewing ? 0.3 : 1 });
     // grande voie : morceaux colorés par cotation + halo continu (comme le PDF et la page web) ;
     // pg sert aussi aux étiquettes et au surlignage d'une longueur de la voie choisie
     const pgAll = S.pitchPieces ? pitchGeom(r) : null, pg = isSel ? pgAll : null;
@@ -295,11 +319,26 @@ function renderSvg() {
       }
     }
     out.push(g);
+    if (mkey) routeMemo.set(r.id, { common, key: mkey, g, leaders: leaders.slice(leaders0), tags: tags.slice(tags0) });
+    else routeMemo.delete(r.id);
   }
+  for (const id of routeMemo.keys()) if (!seen.has(id)) routeMemo.delete(id);
   if (S.magnet) top.push(...magnetMarks(S.magnet, k));
   const annots = annotsLayer(k);
   if (S.mode === 'annot') { el.ov.replaceChildren(...leaders, ...out, ...tags, ...(annots ? [annots] : []), ...calibMarkers(k)); return; }
-  el.ov.replaceChildren(...(annots ? [annots] : []), ...ghosts, ...leaders, ...out, ...tags, ...top, ...calibMarkers(k));
+  setKids(el.ov, [...(annots ? [annots] : []), ...ghosts, ...leaders, ...out, ...tags, ...top, ...calibMarkers(k)]);
+}
+
+// Met kids dans parent, dans l'ordre, en laissant en place les éléments déjà au bon endroit (rendus gardés par
+// routeMemo, calque des annotations) : retirer puis remettre des milliers d'éléments obligerait le navigateur à
+// recalculer leur style et leur mise en page à chaque image.
+function setKids(parent, kids) {
+  let cur = parent.firstChild;
+  for (const k of kids) {
+    if (k === cur) { cur = cur.nextSibling; continue; }
+    parent.insertBefore(k, cur);
+  }
+  while (cur) { const n = cur.nextSibling; cur.remove(); cur = n; }
 }
 
 
