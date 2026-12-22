@@ -31,26 +31,10 @@ jobs:
       - name: Version
         id: v
         run: scripts/ci-version.sh
-      - name: topo pour Android (arm64, sans cgo)
+      - name: "Programmes embarqués : topo (arm64, sans cgo), typst et git statiques"
         env:
           VERSION: ${{ steps.v.outputs.version }}
-        run: |
-          mkdir -p android/app/src/main/jniLibs/arm64-v8a
-          CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath \
-            -ldflags "-s -w -X main.version=$VERSION" \
-            -o android/app/src/main/jniLibs/arm64-v8a/libtopo.so ./cmd/croquis
-      - name: "Typst (linux-arm64, statique : s'exécute sous Android)"
-        run: |
-          scripts/fetch-typst.sh linux-arm64 "$RUNNER_TEMP/typst"
-          cp "$RUNNER_TEMP/typst/typst" android/app/src/main/jniLibs/arm64-v8a/libtypst.so
-          mkdir -p android/app/src/main/assets
-          cp "$RUNNER_TEMP/typst/typst-LICENSE.txt" "$RUNNER_TEMP/typst/typst-NOTICE.txt" android/app/src/main/assets/
-      - name: "git (statique, compilé par le workflow git-static)"
-        run: |
-          scripts/fetch-git.sh "$RUNNER_TEMP/git"
-          cp "$RUNNER_TEMP/git/git" android/app/src/main/jniLibs/arm64-v8a/libgit.so
-          cp "$RUNNER_TEMP/git/git-remote-https" android/app/src/main/jniLibs/arm64-v8a/libgit-remote-https.so
-          cp "$RUNNER_TEMP/git/git-COPYING.txt" android/app/src/main/assets/
+        run: android/native-libs.sh arm64-v8a "$VERSION"
       - name: Gradle ${{ env.GRADLE_VERSION }}
         run: |
           cd "$RUNNER_TEMP"

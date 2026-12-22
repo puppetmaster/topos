@@ -85,17 +85,40 @@ installer des applications quand Android le propose.
 
 ### Construire à la main
 
-Il faut Go, un JDK 17, le SDK Android (plateforme 35) et Gradle 8.9 ou plus :
+Il faut Go, un JDK 17, le SDK Android (plateforme 35) et Gradle 8.9 à 8.x (le greffon Android 8.7 ne suit pas
+Gradle 9) :
 
 ```sh
-mkdir -p android/app/src/main/jniLibs/arm64-v8a
-CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags '-s -w' \
-  -o android/app/src/main/jniLibs/arm64-v8a/libtopo.so ./cmd/croquis
-scripts/fetch-typst.sh linux-arm64 /tmp/typst && cp /tmp/typst/typst android/app/src/main/jniLibs/arm64-v8a/libtypst.so
-scripts/fetch-git.sh /tmp/git && cp /tmp/git/git android/app/src/main/jniLibs/arm64-v8a/libgit.so \
-  && cp /tmp/git/git-remote-https android/app/src/main/jniLibs/arm64-v8a/libgit-remote-https.so
+android/native-libs.sh arm64-v8a     # topo, typst et git dans app/src/main/jniLibs/arm64-v8a/
 gradle -p android assembleRelease    # android/app/build/outputs/apk/release/app-release.apk
 ```
+
+### Vérifié sur chaque PR
+
+Le workflow `android` tourne sur chaque PR (et chaque push sur `main`) qui touche `android/`, le code Go ou les
+programmes embarqués :
+
+- **apk** : l'APK arm64 construit comme la release (`assembleRelease`, clé de débogage) et le lint Android
+  (`lintRelease`, ses erreurs font échouer le job) ; l'APK est dans les artefacts du run (*android-arm64-essai*, 7
+  jours), pour l'essayer avant la publication.
+- **emulateur** : un APK de débogage x86_64 lancé sur l'émulateur x86_64 d'Android 14 (les runners Linux ont KVM ;
+  pas l'émulateur arm64). Dans cet APK, topo est compilé pour linux/amd64 (statique, Go refuse android/amd64 sans
+  cgo) et git est absent (statique en arm64 seulement). `android/test/test-emulator.sh` vérifie que l'éditeur
+  démarre (ligne `TOPO_READY`, page de l'éditeur affichée dans la WebView) et que la page revient quand son moteur
+  plante (`Page.crash` par DevTools : `onRenderProcessGone` recrée la WebView, sans redémarrer l'application ni
+  l'éditeur). Journal `adb logcat` et captures d'écran dans les artefacts (*android-emulateur*).
+
+Les mêmes essais, sur un émulateur x86_64 local (ou un appareil, avec un APK de son ABI) :
+
+```sh
+android/native-libs.sh x86_64
+TOPO_ABI=x86_64 gradle -p android assembleDebug
+android/test/test-emulator.sh android/app/build/outputs/apk/debug/app-debug.apk /tmp/android-test
+```
+
+Le script réinstalle l'application (ses réglages sont effacés, pas les topos d'un autre dossier) et choisit pour elle
+le dossier `Documents/croquis-essai-ci` de l'appareil, propre aux essais et vidé à chaque lancement. Le journal de
+l'éditeur (Retour › Journal) est aussi dans `adb logcat -s croquis`.
 
 ### Versions publiées et signature
 

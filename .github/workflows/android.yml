@@ -1,0 +1,131 @@
+name: android
+
+# Application Android (android/) vérifiée sur chaque PR et chaque push sur main touchant ce qui entre
+# dans l'APK : sans cela, une erreur Java ou Gradle ne se verrait qu'à la publication (android-release).
+#   apk       : APK arm64 construit comme la release (assembleRelease, clé de débogage) et lint Android ;
+#               APK en artefact du run, pour essai.
+#   emulateur : APK de débogage x86_64 (topo linux/amd64 statique, sans git) lancé sur l'émulateur x86_64
+#               (KVM des runners Linux) : démarrage de l'éditeur et reprise après plantage du moteur de la
+#               page (android/test/test-emulator.sh). L'émulateur arm64 n'a pas de KVM sur les runners.
+on:
+  pull_request:
+    paths: &paths
+      - "android/**"
+      - "cmd/**"
+      - "internal/**"
+      - "go.mod"
+      - "go.sum"
+      - "scripts/fetch-typst.sh"
+      - "scripts/typst-release.env"
+      - "scripts/fetch-git.sh"
+      - "scripts/git-release.env"
+      - ".github/workflows/android.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GRADLE_VERSION: "8.10.2" # celle d'android-release
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Version
+        id: v
+        run: scripts/ci-version.sh
+      - name: "Programmes embarqués (arm64 : topo, typst, git)"
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: android/native-libs.sh arm64-v8a "$VERSION"
+      - name: APK (comme la release) et lint Android
+        env:
+          TOPO_VERSION: ${{ steps.v.outputs.version }}
+          TOPO_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          gradle -p android assembleRelease lintRelease
+          mkdir -p dist-android
+          cp android/app/build/outputs/apk/release/app-release.apk "dist-android/croquis-${TOPO_VERSION}-android-arm64.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-arm64-essai
+          path: dist-android/*
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-lint
+          path: android/app/build/reports/lint-results-release.*
+          retention-days: 7
+          if-no-files-found: ignore
+
+  emulateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22 # fetch et WebSocket intégrés (android/test/cdp.mjs)
+      - name: "Programmes embarqués (x86_64 : topo, typst)"
+        run: android/native-libs.sh x86_64
+      - name: APK de débogage x86_64
+        env:
+          TOPO_ABI: x86_64
+        run: gradle -p android assembleDebug
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Essais sur l'émulateur (Android 14, x86_64)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: android/test/test-emulator.sh android/app/build/outputs/apk/debug/app-debug.apk android-test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-emulateur
+          path: android-test/
+          retention-days: 7
+          if-no-files-found: ignore
