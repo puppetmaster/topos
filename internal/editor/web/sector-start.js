@@ -148,5 +148,5 @@ function initStart() {
     if (r && r.id !== S.sel) selectRoute(r.id);
   });
   if (r0) selectRoute(r0.id); else syncSelMemo(); // voie de l'adresse (#voie-12) ou de l'onglet
-  window.__topoEditor = { S, payload, snapshot, AS, selectRoute, setPhoto, flush: () => AS.flush(), RefMath, curRef, undo, redo, showTab, setMode, grades, renderAll }; // pour les tests automatisés
+  window.__topoEditor = { S, payload, snapshot, AS, selectRoute, setPhoto, flush: () => AS.flush(), RefMath, curRef, undo, redo, showTab, setMode, grades, renderAll, deselect, addRoute, toggleChain }; // pour les tests automatisés
 }

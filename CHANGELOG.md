@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Éditeur, secteur : interrupteur « À la chaîne » dans la barre de l'outil Tracer. Une voie terminée (Entrée,
+  double-clic ou « Terminer »), l'outil reste actif et passe à la voie suivante de la liste qui n'est pas encore
+  tracée ; s'il n'en reste pas, le clic suivant crée une voie. Le bandeau rappelle la voie tracée et celle à suivre ;
+  Ctrl+Z défait le dernier tracé, Échap arrête. Réglage retenu d'une visite à l'autre.
+
 ## [0.20.0] - 2026-12-22
 
 ### Ajouté
