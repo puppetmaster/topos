@@ -521,7 +521,7 @@ function initDom() {
     set: s => { const p = photo(); if (p) field(() => { p.line_style = s; }); },
     disabled: () => !photo() });
   el.lineBox = h('div', { class: 'textbox linebox' }, h('h3', null, 'Tracés'), el.lineCtl.el,
-    h('p', { class: 'note' }, 'Pour toutes les voies de la photo ; chaque voie peut avoir le sien (fiche de la voie, « Sur la photo »).'));
+    h('p', { class: 'note' }, 'Pour toutes les voies de la photo ; chaque voie peut avoir le sien (fiche de la voie, « Sur la photo »). Vue d\'ensemble (photo qui a des zooms) : en tirets tant que le trait est « Hérité ».'));
   el.sname = h('input', { type: 'text', id: 'f-sname', maxlength: 200, oninput: ev => field(() => { S.name = ev.target.value; }) });
   el.sabbr = h('input', { type: 'text', id: 'f-sabbr', maxlength: 4, size: 5, 'aria-describedby': 'f-sabbr-note', oninput: ev => field(() => { S.abbr = ev.target.value.trim(); }) });
   el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: 'ex. 5 min depuis le parking', oninput: ev => field(() => { S.approach = ev.target.value; }) });

@@ -41,6 +41,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   tracé, porte le texte « Relais de la voie » à côté de son icône et se masque quand l'outil Relais (`R`) est actif
   (son menu « Type » fait alors le même travail) ; dans l'outil Annoter, le type d'annotation s'appelle « Relais hors
   voie ».
+- Vue d'ensemble (photo qui a des zooms) : tracés en tirets par défaut, dans le PDF et sur le site comme dans
+  l'éditeur, qui les dessine désormais au style effectif (épaisseur, trait, liseré). Le trait se rechoisit dans les
+  réglages de la photo (Tracés) ou par voie.
 - Voies fermées (`status: closed`) : bien visibles. Sur la photo, tracé gris en tirets et pastille grise barrée
   d'une croix rouge ; dans les listes, mention « Fermée » en rouge et nom barré (PDF, page web, éditeur).
 - Éditeur, tracé des voies : chaque commande a une seule place, près de la photo. Dans la barre au-dessus de la photo,

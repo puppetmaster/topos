@@ -30,9 +30,32 @@ func TestEffLineStyle(t *testing.T) {
 		{"projet", &model.Line{}, true, 1.8, "dotted", "none"},
 		{"projet en tirets", &model.Line{Style: &model.LineStyle{Dash: model.DashDashed}}, true, 1.8, "dashed", "none"},
 	} {
-		w, d, h := render.EffLineStyle(th, ph, c.l, c.project)
+		w, d, h := render.EffLineStyle(th, ph, c.l, c.project, false)
 		if w < c.w-1e-9 || w > c.w+1e-9 || d != c.dash || h != c.halo {
 			t.Errorf("%s : %v %q %q, attendu %v %q %q", c.name, w, d, h, c.w, c.dash, c.halo)
+		}
+	}
+}
+
+// Vue d'ensemble : tirets par défaut, même si le thème dit plein ; la photo ou le tracé
+// rechoisissent ; un projet reste en pointillés.
+func TestEffLineStyleOverview(t *testing.T) {
+	th := &theme.Theme{Lines: model.LineStyle{Dash: model.DashSolid}}
+	bare, solid := &model.Photo{}, &model.Photo{LineStyle: &model.LineStyle{Dash: model.DashSolid}}
+	for _, c := range []struct {
+		name    string
+		p       *model.Photo
+		l       *model.Line
+		project bool
+		dash    string
+	}{
+		{"défaut", bare, &model.Line{}, false, "dashed"},
+		{"photo en plein", solid, &model.Line{}, false, "solid"},
+		{"voie en pointillés", bare, &model.Line{Style: &model.LineStyle{Dash: model.DashDotted}}, false, "dotted"},
+		{"projet", bare, &model.Line{}, true, "dotted"},
+	} {
+		if _, d, _ := render.EffLineStyle(th, c.p, c.l, c.project, true); d != c.dash {
+			t.Errorf("%s : %q, attendu %q", c.name, d, c.dash)
 		}
 	}
 }
