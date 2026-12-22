@@ -16,6 +16,7 @@ import (
 //	GET  /                      page
 //	GET  /action/places         Places
 //	POST /action/{open,clone,new,forget}  mêmes corps que /api/switch/…
+//	POST /action/example        copie du topo d'exemple, ouverte (example.go) -> {url}
 //	GET  /action/openrepo.{js,css}  assistant « Ouvrir depuis un compte en ligne » (web/openrepo.*)
 //	GET  /action/home.{js,css}      script et styles de l'accueil (web/home.*) : aucun script ni style en ligne (CSP)
 //	GET  /action/github, /action/forge/topos, POST /action/github/login…  connexion du compte
@@ -64,6 +65,14 @@ func HomeHandler(o HomeOptions) http.Handler {
 	for _, a := range []string{"open", "clone", "new", "forget", "home", "root"} {
 		mux.HandleFunc("POST /action/"+a, srv.handleSwitchAct(a))
 	}
+	mux.HandleFunc("POST /action/example", func(w http.ResponseWriter, r *http.Request) {
+		url, err := o.Switcher.Example(r.Context())
+		if err != nil {
+			apiError(w, 400, "%s", scrubPaths(err.Error()))
+			return
+		}
+		writeJSON(w, 200, map[string]any{"url": url})
+	})
 	// compte (celui de « Publier ») et projets topo : l'assistant d'ouverture
 	srv.gh.cfg = githubConfig(srv.opts, log.Printf)
 	mux.HandleFunc("GET /action/github", srv.handleGitHubGet)
@@ -119,12 +128,20 @@ func hostIn(h string, hosts []string) bool {
 
 var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 <html lang="fr" data-desktop="{{.Desktop}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Croquis</title>
-<link rel="stylesheet" href="/action/home.css"><link rel="stylesheet" href="/action/openrepo.css"></head>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/action/home.css"><link rel="stylesheet" href="/action/openrepo.css"></head>
 <body><main>
 <div class="top"><h1>Croquis</h1><button class="acct" id="acct" data-panel="account" hidden><span class="dot" aria-hidden="true"></span><span class="who"></span></button></div>
 <p class="sub">Topos d'escalade : photos et tracés des voies, PDF à imprimer et site web.</p>
 <p class="note" id="root" hidden></p>
+<section id="first" hidden><h2>Bienvenue !</h2><p class="note">Par où commencer ? Aucun compte n'est demandé : tout reste sur cette machine tant que vous ne publiez pas.</p>
 <div class="acts">
+  <button class="act primary" data-panel="topo" data-first><strong>Créer mon premier topo</strong><small>Une falaise, ses secteurs et ses voies, prêts à remplir</small></button>
+  <button class="act" id="example"><strong>Explorer l'exemple</strong><small>Un petit topo de démonstration, à modifier sans rien casser</small></button>
+  <button class="act" data-panel="clone" data-first><strong>J'ai déjà un topo en ligne</strong><small>Le retrouver sur GitHub, Codeberg ou votre serveur</small></button>
+</div>
+<p class="more">Autres choix : <button class="link" id="firstOpen">ouvrir un dossier</button> · <button class="link" id="firstLib">nouvelle bibliothèque</button></p>
+</section>
+<div class="acts" id="acts">
   <button class="act primary" data-panel="topo"><strong>Nouveau topo</strong><small>Une falaise, ses secteurs et ses voies</small></button>
   <button class="act" id="openDir"><strong>Ouvrir un dossier</strong><small>Un topo ou une bibliothèque sur cette machine</small></button>
   <button class="act" data-panel="clone"><strong>Ouvrir depuis un compte en ligne</strong><small>Un topo sauvegardé sur GitHub, Codeberg ou votre serveur</small></button>
@@ -132,6 +149,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 </div>
 <div id="panel"></div>
 <p id="err" role="alert"></p>
+<section id="online" hidden><h2>Vos topos en ligne</h2><p class="note" id="onlineWho"></p><ul id="onlineList"></ul><p class="note" id="onlineMore"></p></section>
 <section id="recents" hidden><h2>Récemment ouverts</h2><ul id="list"></ul></section>
 <footer>croquis {{.Version}} · logiciel libre (AGPL v3)</footer>
 </main>

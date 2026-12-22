@@ -1139,6 +1139,8 @@ details.sect details.sect { border-top-style: dashed; }
 .pubbody .note { margin: .2rem 0 .8rem; }
 .pubcheck { display: flex; align-items: center; gap: .4rem; margin: .4rem 0; }
 .pubacts { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1rem 0 .5rem; }
+.puboffline { border-top: 1px solid var(--border); margin-top: 1rem; }
+.puboffline .pubacts { margin: .5rem 0 0; }
 .pubstatus { border-top: 1px solid var(--border); margin-top: .6rem; padding-top: .4rem; }
 .pubstatus:empty { display: none; }
 .pubok { color: var(--ok); }
