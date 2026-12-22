@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.19.1] - 2026-12-22
+
 ### Corrigé
 - Android : quand Android coupe le moteur de la page faute de mémoire (grosses photos, tablette chargée), la page
   est recréée et rouverte où l'on était, au lieu d'arrêter toute l'application. Si elle retombe sans cesse, un message
@@ -841,7 +843,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.19.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.19.1...HEAD
+[0.19.1]: https://github.com/puppetmaster/topos/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/puppetmaster/topos/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/puppetmaster/topos/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/puppetmaster/topos/compare/v0.16.0...v0.17.0
