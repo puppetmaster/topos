@@ -327,7 +327,7 @@ PAGES.topos = async function toposPage(focus) {
   };
 
   const empty = () => h('div', { class: 'emptystate steps' },
-    h('div', { class: 'big', 'aria-hidden': 'true' }, '▤'),
+    h('div', { class: 'big', 'aria-hidden': 'true' }, icon('doc', 40)),
     h('h2', null, 'Aucun topo pour l\'instant'),
     h('p', null, 'Un topo est le document que vous publiez : il réunit un ou plusieurs sites d\'escalade. Trois étapes :'),
     h('ol', { class: 'stepslist' },

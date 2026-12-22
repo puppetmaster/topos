@@ -305,7 +305,7 @@ du site, « Composer… ») :
 - **des images posées** (logo, photo, dessin) : choisies parmi celles du topo ou envoyées depuis la fenêtre, elles
   se redimensionnent par leurs coins sans se déformer. L'image de fond se choisit aussi depuis la fenêtre ;
 - **l'alignement** : un élément choisi se centre ou se cale sur un bord de la page ; plusieurs (Maj + clic, ou le
-  bouton ⊕ sur tablette) s'alignent entre eux. En glissant, un élément s'aimante au centre de la page, repère à
+  bouton « Sélection multiple » sur tablette) s'alignent entre eux. En glissant, un élément s'aimante au centre de la page, repère à
   l'appui ;
 - **les polices** sont celles du thème et toutes celles installées sur l'ordinateur ; l'aperçu utilise les mêmes
   fichiers que le PDF ;
