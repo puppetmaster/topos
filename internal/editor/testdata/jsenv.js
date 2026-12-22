@@ -41,8 +41,9 @@ function pageScripts() {
   return [...html.matchAll(/\/_edit\/([a-z-]+\.js)/g)].map(m => m[1]);
 }
 
-// load(files) : bac à sable avec ces scripts chargés (par défaut, tous ceux de la page, dans son ordre).
-function load(files) {
+// load(files, over) : bac à sable avec ces scripts chargés (par défaut, tous ceux de la page, dans son ordre) ;
+// over remplace des objets du navigateur (ex. { navigator: { deviceMemory: 4 }, devicePixelRatio: 2 }).
+function load(files, over) {
   const sandbox = {
     console, setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
     requestAnimationFrame: () => 0, cancelAnimationFrame: () => {}, queueMicrotask: () => {},
@@ -59,6 +60,7 @@ function load(files) {
     // pour les tests : un faux objet du navigateur (ex. remplacer les éléments d'une page non construite)
     __fake: fake,
   };
+  Object.assign(sandbox, over || {});
   sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
   const ctx = vm.createContext(sandbox);
   for (const f of files || pageScripts()) {

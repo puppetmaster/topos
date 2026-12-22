@@ -257,15 +257,18 @@ func (s *Server) waitGitHub(ctx context.Context, l *ghLogin, d github.DeviceCode
 			fail(err.Error())
 			return
 		}
-		if err := g.cfg.Store.Save(github.Account{Login: u.Login, Name: u.Name, Token: tok}); err != nil {
-			fail("enregistrement du compte : " + scrubPaths(err.Error()))
-			return
-		}
+		// compte enregistré et connexion en cours effacée sous le même verrou : info (qui lit le compte
+		// puis la connexion) ne voit jamais les deux à la fois
 		g.mu.Lock()
-		if g.login == l {
+		err = g.cfg.Store.Save(github.Account{Login: u.Login, Name: u.Name, Token: tok})
+		if err == nil && g.login == l {
 			g.login = nil
 		}
 		g.mu.Unlock()
+		if err != nil {
+			fail("enregistrement du compte : " + scrubPaths(err.Error()))
+			return
+		}
 		s.logf("GitHub : compte %s connecté", u.Login)
 		s.broadcast("github")
 		return
@@ -433,11 +436,12 @@ func (s *Server) handleForgeToken(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 502, "%v", err)
 		return
 	}
+	s.gh.mu.Lock() // compte et connexion en cours changent ensemble (voir info)
 	if err := s.gh.cfg.Store.Save(github.Account{Forge: forge.KindForgejo, URL: base, Login: u.Login, Name: u.Name, Token: tok}); err != nil {
+		s.gh.mu.Unlock()
 		apiError(w, 500, "enregistrement du compte : %s", scrubPaths(err.Error()))
 		return
 	}
-	s.gh.mu.Lock()
 	if l := s.gh.login; l != nil && l.cancel != nil { // connexion GitHub commencée : abandonnée
 		l.cancel()
 	}
