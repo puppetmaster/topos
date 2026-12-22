@@ -67,7 +67,7 @@ func PlaceNums(lvs []LineView, aspect, scale float64) {
 		foot, top := lv.Segs[0].P0, lv.Segs[len(lv.Segs)-1].P1
 		gx, gy := 0.3*hh/aspect, 0.3*hh // écart au tracé
 		cands := []geom.Point{
-			foot,                                       // sur le pied (point 0 du tracé), comme une pastille
+			{X: foot.X, Y: foot.Y + 0.9*hh},            // sur le pied (point 0 du tracé), un peu plus bas
 			{X: foot.X, Y: foot.Y + gy + hh},           // sous le pied
 			{X: foot.X - gx - hw, Y: foot.Y - hh},      // à gauche du pied
 			{X: foot.X + gx + hw, Y: foot.Y - hh},      // à droite du pied
