@@ -178,7 +178,7 @@ partager des sites entre plusieurs topos, « **Convertir en bibliothèque…** �
 nouveau dossier, après vous avoir montré le plan. Les sources ne sont jamais modifiées.
 
 Les très anciens topos (dossier `sectors/` à la racine, sans `sites/`) restent lus tels quels. L'éditeur ne les
-convertit jamais de lui-même : « + Créer un site » montre d'abord le plan de conversion (comme `croquis migrate
+convertit jamais de lui-même : « + Site » montre d'abord le plan de conversion (comme `croquis migrate
 --dry-run`) et attend votre accord.
 
 ### Gestion des secteurs
