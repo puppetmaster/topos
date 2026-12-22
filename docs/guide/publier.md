@@ -24,7 +24,7 @@ croquis s'occupe de tout le reste.
 
 Un appareil a **un seul compte** à la fois, GitHub ou Codeberg : c'est là que croquis sauvegarde vos topos et publie
 leur page web. Le bouton **Compte**, en haut à droite de l'éditeur et de l'accueil (dans le menu ⋯ sur un petit
-écran), dit qui est connecté : une pastille verte et votre identifiant, ou « Se connecter ». Il ouvre la fenêtre
+écran), dit qui est connecté : une pastille verte et votre identifiant, ou « Compte ». Il ouvre la fenêtre
 **Compte** :
 
 - **sans compte**, le choix de l'hébergeur, chacun avec ce qu'il permet :
@@ -125,7 +125,7 @@ existant… », à côté des données ou du site. La liste montre les dépôts 
 
 ## Ouvrir un topo depuis GitHub ou Codeberg
 
-Sur une nouvelle machine, ou pour travailler sur le topo d'un ami : **Ouvrir depuis GitHub ou Codeberg** (accueil, ou
+Sur une nouvelle machine, ou pour travailler sur le topo d'un ami : **Ouvrir depuis un compte en ligne** (accueil, ou
 menu « Mes topos »). Un assistant connecte votre compte s'il ne l'est pas encore (le même que pour Publier), puis
 liste **vos topos** :
 

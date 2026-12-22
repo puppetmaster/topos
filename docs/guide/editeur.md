@@ -55,7 +55,7 @@ C'est la première page quand aucun topo n'est ouvert : `croquis serve` lancé h
 au premier lancement. Elle propose :
 
 - **Nouveau topo** : il suffit d'un titre. croquis crée le dossier, un premier site et un premier secteur, puis l'ouvre ;
-- **Ouvrir depuis GitHub ou Codeberg** : reprendre un topo déjà sauvegardé en ligne (voir
+- **Ouvrir depuis un compte en ligne** (GitHub, Codeberg ou votre serveur) : reprendre un topo déjà sauvegardé en ligne (voir
   [Publier](publier.md#ouvrir-un-topo-depuis-github-ou-codeberg)) ;
 - **Ouvrir un dossier** : un topo ou une bibliothèque déjà sur la machine ;
 - **Nouvelle bibliothèque** : pour plusieurs topos qui partagent leurs sites ;
@@ -86,7 +86,10 @@ Au clavier : ↑ et ↓ parcourent les lignes, → déplie un groupe (« Plus »
 Avec `croquis serve`, le changement se fait sans redémarrer : même adresse, même accès.
 
 Dans le service hébergé, le bouton devient « Mes espaces » : le menu liste vos espaces (votre rôle à droite de chacun)
-et « Tous mes espaces » mène à la page de votre compte.
+et « Tous mes espaces » mène à la page de votre compte. Le logo Croquis y ramène aussi ; le bouton **Compte** dit qui
+est connecté et propose « Vos espaces » et « Se déconnecter… ». Page **Membres** : la portée d'une invitation se
+choisit dans la liste des topos et des sites de l'espace ; « Retirer… » demande confirmation, et le seul propriétaire
+de l'espace ne peut pas être retiré.
 
 > **Sur le réseau** (`croquis serve --addr 192.168.1.10:8080`, pour travailler depuis un téléphone ou une tablette) :
 > on ne peut ouvrir et créer que dans le dossier des topos, jamais ailleurs sur le disque, et l'accueil n'est pas
@@ -178,7 +181,7 @@ partager des sites entre plusieurs topos, « **Convertir en bibliothèque…** �
 nouveau dossier, après vous avoir montré le plan. Les sources ne sont jamais modifiées.
 
 Les très anciens topos (dossier `sectors/` à la racine, sans `sites/`) restent lus tels quels. L'éditeur ne les
-convertit jamais de lui-même : « + Créer un site » montre d'abord le plan de conversion (comme `croquis migrate
+convertit jamais de lui-même : « + Site » montre d'abord le plan de conversion (comme `croquis migrate
 --dry-run`) et attend votre accord.
 
 ### Gestion des secteurs
@@ -302,7 +305,9 @@ est en couleur.
 ### Infos, PDF et Photos
 
 - L'onglet **Infos** : nom, approche, orientation, description et interdiction du secteur, et un lien vers la page du
-  site pour réordonner, ajouter ou supprimer des secteurs.
+  site pour réordonner, ajouter ou supprimer des secteurs. La description s'écrit mise en forme, avec le même éditeur
+  que les pages en plus petit (gras, italique, liste, lien ; « Markdown » montre les symboles) ; celle d'une voie
+  aussi, sur une seule ligne (gras, italique, lien).
 - L'onglet **PDF** : la mise en page du secteur dans le PDF et ses **illustrations** (voir [Le PDF et la page
   web](contenu.md#mise-en-page-dun-secteur-dans-le-pdf)).
 - Le bouton **Photos**, sous la photo, ouvre par-dessus elle le panneau des photos : ajouter, réordonner, légende,

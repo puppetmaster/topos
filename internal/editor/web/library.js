@@ -327,7 +327,7 @@ PAGES.topos = async function toposPage(focus) {
   };
 
   const empty = () => h('div', { class: 'emptystate steps' },
-    h('div', { class: 'big', 'aria-hidden': 'true' }, '▤'),
+    h('div', { class: 'big', 'aria-hidden': 'true' }, icon('doc', 40)),
     h('h2', null, 'Aucun topo pour l\'instant'),
     h('p', null, 'Un topo est le document que vous publiez : il réunit un ou plusieurs sites d\'escalade. Trois étapes :'),
     h('ol', { class: 'stepslist' },
@@ -510,7 +510,7 @@ PAGES.topo = async function topoPage(key, focus) {
   };
 
   const addBtn = stand
-    ? h('button', { class: 'btn accent', id: 'add-site', onclick: addNew, title: legacy ? 'Ajouter un second site (propose d\'abord de convertir le topo au format à sites)' : 'Créer un site dans ce topo' }, '+ Créer un site')
+    ? h('button', { class: 'btn accent', id: 'add-site', onclick: addNew, title: legacy ? 'Ajouter un second site (propose d\'abord de convertir le topo au format à sites)' : 'Créer un site dans ce topo' }, '+ Site')
     : h('button', { class: 'btn accent', id: 'add-site', onclick: addExisting }, '+ Ajouter un site');
 
   app.replaceChildren(h('div', { class: 'shell' },

@@ -314,6 +314,12 @@ function renderForm() {
   if (!r) { el.form.replaceChildren(); return; }
   if (r.ext) return borderForm(r);
   const bind = (prop, conv) => ev => field(() => { r[prop] = conv ? conv(ev.target.value) : ev.target.value; });
+  // description : l'éditeur des pages, compact et sur une ligne (le site et le PDF n'en montrent que gras, italique, liens)
+  const descField = rr => {
+    const ed = docEditor({ value: rr.description || '', label: 'Description de la voie', id: 'f-desc', compact: true, inline: true,
+      placeholder: 'Le pas clé, le rocher, la protection…', oninput: () => field(() => { rr.description = ed.value(); }) });
+    return h('div', { class: 'docfield' }, h('span', { class: 'k' }, 'Description'), ed.root);
+  };
   let numBefore = r.num;
   let numColor = () => {}; // couleur du numéro (titre) quand la cotation change ; fixée plus bas
   const gbadge = h('span', { class: 'gradebadge', style: { background: r.color } });
@@ -391,7 +397,7 @@ function renderForm() {
     gradePad(gradeIn),
     el.calc = h('p', { class: 'note calc', id: 'f-calc', hidden: true }),
     h('label', null, 'Ouvreur(s)', h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: 'séparés par des virgules', oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
-    h('label', null, 'Description', h('textarea', { rows: 2, id: 'f-desc', value: r.description, oninput: bind('description') })),
+    descField(r),
     warnBox,
     // « Tracer cette voie » juste sous la description : l'étape suivante d'une voie neuve reste en vue
     // voie tracée sur une autre photo seulement : on peut la tracer aussi sur celle-ci (une voie à la jonction de deux photos)
