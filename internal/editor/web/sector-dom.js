@@ -117,7 +117,11 @@ function showTab(id, focus) {
   if (id === 'photos' || id === 'ref') { showPhotos(true, id === 'ref' ? 'ref' : null); return; }
   if (id === 'ill') { id = 'pdf'; openSect('ill'); }
   if (id === 'sector') id = 'infos';
+  const was = S.tab;
   S.tab = id;
+  // quitter l'onglet Annotations rend l'outil Sélection : un clic sur la photo choisit de nouveau une voie (sans cela,
+  // il traçait un chemin depuis Infos ou PDF)
+  if (was === 'annots' && id !== 'annots' && S.mode === 'annot') setMode('select');
   if (id === 'annots') { if (S.mode !== 'annot' && photo()) setMode('annot'); annotPanelSync(); }
   if (id === 'pdf' && PT.stale) pdfThumbSchedule(150); // aperçu du PDF : recalculé à l'ouverture de l'onglet
   for (const [tid] of TABS) {
@@ -308,7 +312,12 @@ function initDom() {
     onclick: () => pickBelay(b.id),
   })), { text: '…', cls: 'btn sm ib belaymenu', title: 'Choisir le type de relais' });
   el.belayMenuBox = h('span', { class: 'kebabbox' }, el.belayMenu);
-  el.toolHelp = h('span', { class: 'toolhelp', id: 'f-toolhelp', 'aria-live': 'polite' });
+  // consigne de l'outil : bandeau sous la barre d'outils, au-dessus de la photo (là où l'on regarde)
+  el.toolHelp = h('div', { class: 'toolhelp', id: 'f-toolhelp', 'aria-live': 'polite' });
+  // aimant : un réglage, pas une action sur une voie ; interrupteur près des outils qui posent des points
+  el.magnetBtn = h('button', { class: 'btn sm ib magnetbtn', type: 'button', id: 'f-magnet', 'aria-pressed': String(!!S.magnetOn),
+    title: 'Aimant : un point posé ou déplacé près d\'un nœud d\'une autre voie s\'y accroche (Maj : sans aimant)', onclick: () => toggleMagnet() },
+    svgIco([sv('path', { d: 'M4 2.5v5a4 4 0 0 0 8 0v-5' }), sv('path', { d: 'M4 5h2.5M9.5 5H12M6.5 2.5v5a1.5 1.5 0 0 0 3 0v-5' })]), h('span', { class: 'lb' }, 'Aimant'));
   el.toolExtra = h('div', { class: 'toolextra' });
   // calage d'une image de référence (barre bleue) : ce qu'on fait et comment en sortir, en vue (pas seulement Échap)
   el.calTitle = h('span', { class: 'caltitle' });
@@ -328,7 +337,7 @@ function initDom() {
   el.removePtBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-removept', onclick: () => removeSelPts() },
     svgIco([sv('path', { d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5' })]), h('span', { class: 'lb' }, 'Retirer'));
   // menu « Tracé » : les actions moins fréquentes (simplifier, départ commun, aimant, positions, effacer)
-  el.ctxMore = kebab('Actions sur le tracé', () => ctxMoreItems(), { id: 'f-ctxmore', cls: 'btn sm menubtn', text: 'Tracé', title: 'Simplifier, départ commun, aimant, positions automatiques, effacer le tracé…' });
+  el.ctxMore = kebab('Actions sur le tracé', () => ctxMoreItems(), { id: 'f-ctxmore', cls: 'btn sm menubtn', text: 'Tracé', title: 'Simplifier, départ commun, positions automatiques, effacer le tracé…' });
   el.ctxMore.append(h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
   // voie choisie dans la barre d'outils (une seule barre au-dessus de la photo, jamais sur la photo) : pastille, nom et
   // cotation après les outils, puis à droite les actions sur le tracé (outil Sélection) et le nœud partagé
@@ -336,7 +345,7 @@ function initDom() {
   el.ctxName = h('span', { class: 'ctxname' });
   el.ctxRoute = h('span', { class: 'ctxroute', hidden: true }, el.ctxNum, el.ctxName);
   el.ctxActs = h('div', { class: 'ctxacts', id: 'f-ctxbar', role: 'group', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
-    el.extendBtn, el.nodeBar, el.removePtBtn, h('span', { class: 'kebabbox' }, el.ctxMore));
+    el.extendBtn, el.nodeBar, el.removePtBtn, el.magnetSlot = h('span', { class: 'magnetslot' }), h('span', { class: 'kebabbox' }, el.ctxMore));
   el.toolbar.append(el.calBox, el.ctxRoute, el.toolExtra, el.ctxActs, el.sharedGrp);
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
@@ -345,12 +354,12 @@ function initDom() {
   // deux modes, reçoit en plus Infos et Annuler / Rétablir. Le bouton est une icône dans le coin de la photo, comme sur une
   // carte ou une vidéo ; il y reste pour sortir du plein écran.
   el.fsBtn = h('button', { class: 'btn ib fsbtn', type: 'button', id: 'f-fs', 'aria-pressed': 'false', 'aria-keyshortcuts': 'E', onclick: () => toggleFullscreen() });
-  el.fsRoute = h('select', { id: 'f-fsroute', 'aria-label': 'Voie choisie', title: 'Voie choisie (○ : pas encore tracée)', onchange: ev => {
+  el.fsRoute = h('select', { id: 'f-fsroute', class: 'fsnav', 'aria-label': 'Voie choisie', title: 'Voie choisie (○ : pas encore tracée)', onchange: ev => {
     const r = S.routes[+ev.target.value]; ev.target.blur();
     if (r) selectRoute(r.id); else if (S.sel != null) deselect();
   } });
-  el.fsPrev = h('button', { class: 'btn sm', type: 'button', title: 'Voie précédente (↑)', 'aria-label': 'Voie précédente', onclick: () => stepRoute(-1) }, '‹');
-  el.fsNext = h('button', { class: 'btn sm', type: 'button', title: 'Voie suivante (↓)', 'aria-label': 'Voie suivante', onclick: () => stepRoute(1) }, '›');
+  el.fsPrev = h('button', { class: 'btn sm fsnav', type: 'button', title: 'Voie précédente (↑)', 'aria-label': 'Voie précédente', onclick: () => stepRoute(-1) }, '‹');
+  el.fsNext = h('button', { class: 'btn sm fsnav', type: 'button', title: 'Voie suivante (↓)', 'aria-label': 'Voie suivante', onclick: () => stepRoute(1) }, '›');
   // Annuler / Rétablir du plein écran : les mêmes icônes que dans l'en-tête (masqué en plein écran)
   el.fsUndo = undoBtn(() => undo()); el.fsUndo.classList.add('sm', 'fsonly'); el.fsUndo.type = 'button';
   el.fsRedo = redoBtn(() => redo()); el.fsRedo.classList.add('sm', 'fsonly'); el.fsRedo.type = 'button';
@@ -379,7 +388,7 @@ function initDom() {
     el.photosBtn,
     h('div', { class: 'zoomgrp', role: 'group', 'aria-label': 'Zoom de la photo' }, el.zoomRange, el.zoom,
       h('button', { class: 'btn sm', id: 'f-fit', title: 'Tout voir (F)', onclick: fit }, 'Ajuster')),
-    el.fsGrp, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote, el.toolHelp);
+    el.fsGrp, el.multiBtn, el.penBtn, el.photoBox, el.bufbox, el.hidden, el.stageNote);
 
   // superposition de la photo courante : ce que le PDF et le site dessinent (l'éditeur trace toujours tout)
   el.overlay = h('select', { title: 'Ce que le PDF et le site dessinent sur la photo', onchange: ev => {
@@ -549,7 +558,7 @@ function initDom() {
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
 
-  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn, el.photosPanel), el.bar), el.side);
+  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, el.toolHelp, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn, el.photosPanel), el.bar), el.side);
   el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
   app.replaceChildren(el.editor);
   setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * (window.innerWidth <= 600 ? 0.36 : 0.42)) || 300, true);

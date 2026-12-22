@@ -94,13 +94,12 @@ try {
   await P.click('#f-ctxmore'); await sleep(200);
   ok('menu « Tracé » : Simplifier… et Départ commun…', await P.ev(`[...document.querySelectorAll('.menu .mlabel')].map(e=>e.textContent).join('|').startsWith('Simplifier…|Départ commun…')`));
   await P.press('Escape', 0, 'Escape'); await sleep(150);
-  ok('consigne dans la barre du bas', await P.ev(`!!document.querySelector('.stagebar > #f-toolhelp') && document.querySelector('#f-toolhelp').textContent.length > 0`));
-  // mode normal : ‹ voie › dans la barre du bas, sans Infos ni Annuler (l'en-tête et la colonne les portent)
-  ok('normal : choix de la voie dans la barre du bas', await shown('#f-fsroute') && await P.ev(`document.querySelector('#f-fsroute').selectedOptions[0].textContent.startsWith('3 ·')`));
+  ok('consigne en bandeau sous la barre d\'outils', await P.ev(`!!document.querySelector('.toolbar + #f-toolhelp') && document.querySelector('#f-toolhelp').textContent.length > 0`));
+  ok('Aimant : interrupteur avec les actions du tracé, plus dans le menu', await P.ev(`!!document.querySelector('#f-ctxbar #f-magnet')`));
+  // mode normal : la liste et ‹ › de la fiche choisissent la voie ; pas de ‹ voie › en double sous la photo, ni Infos
+  // ni Annuler (l'en-tête et la colonne les portent)
+  ok('normal : pas de choix de la voie dans la barre du bas', !await shown('#f-fsroute') && !await shown('.fsgrp .fsnav'));
   ok('normal : Infos et Annuler du bas masqués', !await shown('#f-fsinfo') && !await shown('.fsgrp .fsonly'));
-  await P.click('.fsgrp .btn[aria-label="Voie suivante"]'); await sleep(200);
-  ok('normal : › passe à la voie 4', await P.ev(`${E}.S.routes.find(r=>r.id===${E}.S.sel).num`) === '4');
-  await P.ev(`${E}.selectRoute(${r3}.id)`); await sleep(200);
   // zoom de l'utilisateur, puis plein écran : le zoom reste, la voie choisie reste dans la vue
   const st = await box('#stage');
   const [cx, cy] = await P.ev(`(()=>{const S=${E}.S, r=S.routes.find(x=>x.id===S.sel), st=document.querySelector('#stage').getBoundingClientRect(), p=r.line.points[1]; return [st.x+S.view.tx+p[0]*S.W*S.view.s, st.y+S.view.ty+p[1]*S.H*S.view.s];})()`);

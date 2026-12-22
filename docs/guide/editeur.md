@@ -219,7 +219,8 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
   de relais se choisit dans la barre.
 - **Annoter** (`D`) : sentiers, flèches, descentes en rappel, textes, pictogrammes, relais hors des voies et zones
   dessinés sur la photo. La barre choisit le type (Chemin, Texte, Picto, Relais, Zone) et ce que le prochain clic pose ;
-  l'onglet **Annotations** de la colonne s'ouvre avec l'outil (voir plus bas).
+  l'onglet **Annotations** de la colonne s'ouvre avec l'outil (voir plus bas) ; quitter cet onglet rend l'outil
+  Sélection.
 
 **Retirer un point** : clic droit ou `Suppr` ; au doigt, le sélectionner puis « Retirer ». Une voie garde au moins
 deux points ; effacer tout le tracé est dans le menu **Tracé** de la barre.
@@ -292,9 +293,10 @@ sous-secteurs, le menu des zones ne montre que les voies de l'une d'elles et aff
 
 Une seule barre au-dessus de la photo, la même en plein écran : les outils, puis la voie choisie (pastille, nom,
 cotation), et à droite, dans l'outil Sélection, les actions sur le tracé ; rien n'est posé sur la photo. La consigne de
-l'outil (« Glissez un point… ») est dans la barre du bas. Les actions sur le tracé, discrètes : le **type des nœuds**
+l'outil (« Glissez un point… ») est en bandeau juste dessous. Les actions sur le tracé, discrètes : le **type des nœuds**
 sélectionnés (un bouton qui montre le type actuel et ouvre la liste), « Retirer », « + Prolonger le pied / le sommet »,
-et le menu **Tracé** (Simplifier…, Départ commun…, aimant, positions automatiques, effacer le tracé). Seul l'outil actif
+l'interrupteur **Aimant** et le menu **Tracé** (Simplifier…, Départ commun…, positions automatiques, effacer le
+tracé). Seul l'outil actif
 est en couleur.
 
 ### Infos, PDF et Photos
@@ -355,7 +357,7 @@ rectangle de sélection, `Ctrl+A` prend tous les nœuds de la voie. On peut alor
 Départ commun, traversée, relais partagé au sommet : les voies d'une même photo peuvent avoir des points exactement
 confondus.
 
-- L'**aimant** (actif par défaut, dans le menu **Tracé** de la barre) accroche un point déplacé à moins de 10 px d'un
+- L'**aimant** (actif par défaut, interrupteur **Aimant** de la barre, avec Tracer ou les actions du tracé) accroche un point déplacé à moins de 10 px d'un
   point d'une autre voie ; maintenir `M` le coupe le temps d'un geste.
 - Un point partagé est marqué d'un anneau pointillé. Sélectionné, il propose « Déplacer ensemble » : le glisser
   déplace aussi les points confondus des autres voies. `Alt`+glisser ne déplace que la voie choisie.
@@ -384,7 +386,7 @@ de la caler :
 
 Le panneau Photos se ferme pendant le calage pour libérer la photo. La barre d'outils, en bleu, dit quel calage est
 en cours ; **✓ Terminer** (ou `Échap`) garde le calage et revient à l'édition, **Annuler** quitte un calage sur
-2 points inachevé. La consigne détaillée est dans la barre du bas. Le bouton ⟲ annule le calage. **Réglages précis** donne le libellé, les décalages (en % de la photo), la taille
+2 points inachevé. La consigne détaillée est dans le bandeau sous les outils. Le bouton ⟲ annule le calage. **Réglages précis** donne le libellé, les décalages (en % de la photo), la taille
 et la rotation au chiffre près. `V` masque ou affiche la référence ; `C` (maintenu) la montre à 100 % pour comparer.
 
 ## Au doigt et au stylet
@@ -394,8 +396,8 @@ et la rotation au chiffre près. `V` masque ou affiche la référence ; `C` (mai
 - **Au stylet** : dès le premier contact, la paume est ignorée et le doigt ne sert plus qu'à déplacer et zoomer (le
   bouton à main de la barre rend l'édition au doigt). Dans l'outil Tracer, glisser le stylet trace la voie d'un trait :
   au lever, il est simplifié en points ordinaires. La gomme du stylet retire un point.
-- **Plein écran** (`E`) : la photo seule. La barre du bas est la même qu'en mode normal (zoom, ‹ voie ›), avec en plus
-  Annuler, Rétablir et **Infos**, qui ouvre la fiche à côté de la photo (en dessous sur téléphone) sans cacher la voie.
+- **Plein écran** (`E`) : la photo seule. La barre du bas reprend celle du mode normal (Photos, zoom), avec en plus
+  ‹ voie › (sur téléphone, il y est toujours : la liste est sous la photo), Annuler, Rétablir et **Infos**, qui ouvre la fiche à côté de la photo (en dessous sur téléphone) sans cacher la voie.
   Le zoom est gardé d'un mode à l'autre ; une photo vue en entier est réajustée en douceur.
 - **Pavé de cotation** : sur écran tactile, des pastilles composent la cotation (chiffre, lettre, signe) et rappellent
   celles déjà utilisées dans le secteur.

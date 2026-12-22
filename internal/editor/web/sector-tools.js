@@ -11,7 +11,10 @@ function syncMode() {
   el.finishBtn.disabled = n < 2; el.finishBtn.title = n < 2 ? 'Posez au moins 2 points (pied, puis sommet)' : 'Terminer le tracé (Entrée)';
   const t = S.belayPick || S.belayDefault;
   el.belayMenu.replaceChildren(sv('svg', { class: 'belayico', width: 18, height: 18, viewBox: '0 0 22 22', 'aria-hidden': 'true' }, belaySymbol(t, 1, 1, 20)), h('span', null, 'Type : ' + belayLabel(t) + ' ▾'));
-  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotC().toolbar()] : []).filter(Boolean));
+  // Aimant : avec Tracer (après Terminer), sinon avec les actions du tracé de la voie choisie
+  if (S.mode !== 'draw') el.magnetSlot.replaceChildren(el.magnetBtn);
+  el.magnetBtn.setAttribute('aria-pressed', String(!!S.magnetOn));
+  el.toolExtra.replaceChildren(...(S.mode === 'draw' ? [n ? el.restartBtn : null, el.finishBtn, el.magnetBtn] : S.mode === 'belay' ? [el.belayMenuBox] : S.mode === 'annot' && photo() ? [annotC().toolbar()] : []).filter(Boolean));
   updateHint();
 }
 
@@ -174,8 +177,6 @@ function ctxMoreItems() {
   return [
     { label: 'Simplifier…', note: few ? 'au moins 3 points' : 'moins de points, même courbe', disabled: few, onclick: () => openSimplify() },
     { label: 'Départ commun…', note: 'reprendre le début d\'une autre voie', disabled: !l, onclick: () => openCommon() },
-    '-',
-    { label: 'Aimant (s\'accrocher aux autres voies)', checked: S.magnetOn, onclick: toggleMagnet },
     '-',
     { label: 'Cotation : position automatique', note: 'et les étiquettes des longueurs', disabled: !l || (!l.grade_pos && !hasPitchPos(l)), onclick: resetGradePos },
     { label: 'Pastille : retour au pied de la voie', disabled: !l || !l.label, onclick: resetLabel },

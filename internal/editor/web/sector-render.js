@@ -365,6 +365,7 @@ function toggleTogether() { S.moveTogether = !S.moveTogether; syncShared(); toas
 function toggleMagnet() {
   S.magnetOn = !S.magnetOn; S.magnet = null;
   try { localStorage.setItem('topo.edit.magnet', S.magnetOn ? '1' : '0'); } catch (e) { /* ignoré */ }
+  el.magnetBtn.setAttribute('aria-pressed', String(S.magnetOn));
   renderSvg(); toast(S.magnetOn ? 'Aimant actif' : 'Aimant désactivé');
 }
 
