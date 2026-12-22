@@ -804,7 +804,7 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .btn.tool[aria-pressed="true"] { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
 .toolhelp { padding: .3rem var(--s3); font-size: 13px; line-height: 1.35; color: var(--fg); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-bottom: 1px solid var(--border); } /* bandeau sous la barre d'outils */
 .toolhelp:empty { display: none; }
-.magnetbtn[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); color: var(--fg); }
+.magnetbtn[aria-pressed=true], .chainbtn[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); color: var(--fg); }
 .magnetslot { display: contents; }
 /* ‹ voie › sous la photo : en plein écran (pas de liste) et sur téléphone (liste sous la photo) ; ailleurs la liste et
    ‹ › de la fiche suffisent */

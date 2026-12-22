@@ -340,6 +340,7 @@ function pushHistory() {
 function undo() {
   if (!S.undo.length) return toast('Rien à annuler');
   S.redo.push(snap()); restore(S.undo.pop());
+  if (S.drawMark != null && S.drawMark > S.undo.length) S.drawMark = S.undo.length; // à la chaîne : tracé précédent défait
 }
 
 function redo() {
@@ -351,7 +352,7 @@ function initState() {
   S = {
     site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file,
     photoId: null, sel: null, selPts: [], hoverPt: null,
-    magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null, startDraw: null,
+    magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null, chain: false, chainDone: null, startDraw: null,
     // outil de la photo : select (défaut) | draw (Tracer) | belay (Relais) | annot (Annoter) ; belayPick : type posé par l'outil Relais ('' = défaut du thème)
     mode: 'select', belayPick: '', adv: false, more: false, insHover: null, extendEnd: null, lastAdd: null, sending: false, seq: 0,
     view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedP: null, savedKey: '',
@@ -367,6 +368,7 @@ function initState() {
     set(v) { this.selPts = v == null ? [] : [v]; },
   });
   try { S.magnetOn = localStorage.getItem('topo.edit.magnet') !== '0'; } catch (e) { /* stockage indisponible : actif */ }
+  try { S.chain = localStorage.getItem('topo.edit.chain') === '1'; } catch (e) { /* stockage indisponible : désactivé */ }
   try { S.onphoto = localStorage.getItem('topo.edit.onphoto') === '1'; S.quick = localStorage.getItem('topo.edit.quick') === '1'; } catch (e) { /* stockage indisponible : repliés */ }
   loadFrom(data);
   S.savedP = structuredClone(payload()); S.savedKey = keyOf(S.savedP); // copie : voir send()
