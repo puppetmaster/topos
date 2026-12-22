@@ -14,6 +14,33 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   en version compacte (gras, italique, liste, lien ; « Markdown » montre les symboles). Avant : du Markdown brut, avec
   une autre barre pour le secteur et aucune pour la voie. Sur téléphone, la barre des pages passe à la ligne au lieu
   de cacher ses derniers boutons.
+- Éditeur : icônes dessinées à la place des caractères ⌂ ▭ ⇣ ＋ ↶ ↷ ⊕ ↖ ✎ 🖼…, qui manquaient dans certaines polices ou
+  changeaient d'allure d'un système à l'autre (menu des topos, éditeur de couverture, pages, crédits). Toutes les
+  sections repliables ont le même chevron ; titres des panneaux en casse normale ; textes d'aide en 13 px au moins.
+- Éditeur, barre du haut : annuler et rétablir sont à la même place sur toutes les pages (grisés là où rien ne
+  s'annule) ; quand la barre est étroite (aperçu PDF ouvert, tablette), les boutons restent sur une ligne et le fil
+  d'Ariane passe sur la seconde, au lieu de trois lignes mélangées. Plus de doublons : « Compte… » et « Aperçu PDF à
+  côté » ne sont dans les menus que si leur bouton est caché (téléphone). « Pour l'imprimerie… » est séparé des
+  aperçus. L'historique désactivé dit « désactivé », sans parler de dépôt Git.
+
+### Corrigé
+- Éditeur, thème clair : le bouton PDF de l'aperçu ouvert était blanc sur blanc. Son icône est dessinée (le caractère
+  ▤ manque dans certaines polices).
+- Accueil et menu « Mes topos » : mêmes actions dans le même ordre (Nouveau topo, Ouvrir un dossier, Ouvrir depuis un
+  compte en ligne, Nouvelle bibliothèque). « Ouvrir depuis GitHub ou Codeberg » devient « Ouvrir depuis un compte en
+  ligne » (Forgejo compris). Le bouton du compte dit « Compte » partout, plus « Se connecter » d'un côté seulement.
+  Sur téléphone, le formulaire ouvert depuis l'accueil vient à l'écran au lieu de rester sous les cartes.
+- Éditeur : une seule place pour chaque action. Un site se supprime par le menu ⋯ de sa carte (page du topo ou liste
+  des sites), comme un secteur depuis la page du site : la carte « Supprimer le site » quitte ses Informations, qui ne
+  répètent plus non plus l'onglet Pages. Le sélecteur de secteur du fil d'Ariane rétrécit avec la barre au lieu d'être
+  coupé avec sa flèche.
+- Éditeur, topo : le format du PDF (papier, orientation) a sa carte visible sous « Identité » dans Informations, au
+  lieu d'être replié avec la couverture et les crédits. Apparence renvoie à cette carte par un lien (elle parlait d'une
+  « page Topo » qui n'existe pas). Le bouton de création d'un site s'appelle « + Site », comme « + Secteur » et
+  « + Voie ».
+- Page web : une voie sans ouvreur n'affiche plus « Inconnu » (le PDF le garde). L'index des voies s'appelle
+  « Toutes les voies » partout ; sur téléphone, ses filtres (secteur, longueur, cotation, cases) sont repliés derrière
+  « Filtres (n) », qui compte ceux qui sont actifs.
 
 ## [0.18.0] - 2026-12-21
 

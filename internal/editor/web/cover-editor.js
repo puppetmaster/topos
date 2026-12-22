@@ -148,12 +148,12 @@ function coverView(o) {
 }
 
 // ----- éditeur -----
-// Outils : sélection (déplacer, régler ; Maj ou « ⊕ » pour en choisir plusieurs), texte, rectangle, ellipse, trait,
+// Outils : sélection (déplacer, régler ; Maj ou le bouton « Sélection multiple » pour en choisir plusieurs), texte, rectangle, ellipse, trait,
 // flèche, crayon (main levée), image posée. Chaque forme garde les réglages du dernier dessin de son outil.
 const COVER_TOOLS = [
-  ['select', '↖', 'Sélectionner et déplacer'], ['text', 'T', 'Texte'], ['rect', '▭', 'Rectangle ou bandeau'],
-  ['ellipse', '◯', 'Ellipse ou pastille'], ['line', '╱', 'Trait'], ['arrow', '→', 'Flèche'], ['path', '✎', 'Dessin à main levée'],
-  ['image', '🖼', 'Poser une image (logo, photo)'],
+  ['select', 'pointer', 'Sélectionner et déplacer'], ['text', 'T', 'Texte'], ['rect', 'rect', 'Rectangle ou bandeau'],
+  ['ellipse', 'ellipse', 'Ellipse ou pastille'], ['line', 'line', 'Trait'], ['arrow', 'arrow', 'Flèche'], ['path', 'pencil', 'Dessin à main levée'],
+  ['image', 'image', 'Poser une image (logo, photo)'],
 ];
 const coverToolStyle = {
   rect: { fill: '#000000', opacity: 0.4, radius: 1 }, ellipse: { fill: '#8e1b1b' },
@@ -228,8 +228,8 @@ async function coverEditor(o) {
     const prev = document.activeElement;
     const stage = h('div', { class: 'cvstage' });
     const panel = h('div', { class: 'cvpanel' });
-    const undoB = h('button', { class: 'btn sm', title: 'Annuler (Ctrl+Z)', 'aria-label': 'Annuler le dernier geste', onclick: doUndo }, '↶');
-    const redoB = h('button', { class: 'btn sm', title: 'Rétablir (Ctrl+Maj+Z)', 'aria-label': 'Rétablir le geste annulé', onclick: doRedo }, '↷');
+    const undoB = h('button', { class: 'btn sm', title: 'Annuler (Ctrl+Z)', 'aria-label': 'Annuler le dernier geste', onclick: doUndo }, icon('undo'));
+    const redoB = h('button', { class: 'btn sm', title: 'Rétablir (Ctrl+Maj+Z)', 'aria-label': 'Rétablir le geste annulé', onclick: doRedo }, icon('redo'));
     const toolBar = h('div', { class: 'cvtoolbar', role: 'toolbar', 'aria-label': 'Outils' });
     const box = h('div', { class: 'modal dlg coved' },
       h('div', { class: 'box', role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title },
@@ -242,10 +242,10 @@ async function coverEditor(o) {
     const setTool = k => { tool = k; stage.dataset.tool = k; syncTools(); };
     function syncTools() {
       toolBar.replaceChildren(...COVER_TOOLS.map(([k, ic, label]) => h('button', { class: 'btn sm' + (tool === k ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(tool === k),
-        onclick: () => { if (k === 'text') addText(); else if (k === 'image') addImage(); else setTool(k); } }, ic)),
+        onclick: () => { if (k === 'text') addText(); else if (k === 'image') addImage(); else setTool(k); } }, ICONS[ic] ? icon(ic) : h('span', { class: 'cvtxt' }, ic))),
         h('span', { class: 'cvsep' }),
         h('button', { class: 'btn sm' + (multi ? ' on' : ''), title: 'Choisir plusieurs éléments (comme Maj + clic)', 'aria-label': 'Sélection multiple', 'aria-pressed': String(multi),
-          onclick: () => { multi = !multi; syncTools(); } }, '⊕'),
+          onclick: () => { multi = !multi; syncTools(); } }, icon('multi')),
         h('button', { class: 'btn sm', title: bg ? 'Changer l\'image de fond' : 'Choisir une image de fond', onclick: pickBackground }, bg ? 'Image de fond…' : '+ Image de fond'));
     }
     async function pickBackground() {
@@ -389,7 +389,7 @@ async function coverEditor(o) {
       if (s0.points) sh.points = s0.points.map(p => [clampP(p[0] + dx), clampP(p[1] + dy)]);
       else { sh.x = clampP((s0.x || 0) + dx); sh.y = clampP((s0.y || 0) + dy); }
     }
-    // déplacement de la sélection (Maj, ou « ⊕ » : ajoute ou retire l'élément) ; repères et aimant au centre de la page
+    // déplacement de la sélection (Maj, ou le bouton Sélection multiple : ajoute ou retire l'élément) ; repères et aimant au centre de la page
     function startMove(ev, x) {
       if (ev.target.classList.contains('cvgrip')) return;
       ev.stopPropagation();
@@ -515,8 +515,8 @@ async function coverEditor(o) {
         kids.push(...(x.k === 't' ? textPanel(D.texts[x.i]) : shapePanel(D.shapes[x.i], x.i)));
         kids.splice(kids.length - 1, 0, alignBar());
       } else {
-        kids.push(h('p', { class: 'note' }, 'Choisissez un outil pour dessiner (Maj : carré, cercle) ; « ↖ » pour choisir un élément, le déplacer, le régler ; ' +
-          'Maj + clic ou « ⊕ » pour en choisir plusieurs et les aligner. ' +
+        kids.push(h('p', { class: 'note' }, 'Choisissez un outil pour dessiner (Maj : carré, cercle) ; la flèche (Sélectionner) pour choisir un élément, le déplacer, le régler ; ' +
+          'Maj + clic ou le bouton Sélection multiple pour en choisir plusieurs et les aligner. ' +
           (D.texts.length || D.shapes.length ? '' : bg ? 'Sans rien de plus, l\'image seule fait la couverture.' : 'Ajoutez un titre avec « T ».')));
       }
       panel.replaceChildren(...kids);

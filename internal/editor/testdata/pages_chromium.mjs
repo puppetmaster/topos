@@ -506,9 +506,9 @@ try {
   // de texte, aperçu PDF de la page seule, deuxième page, ordre, suppression
   const pg = await P.ev(`jsonPost('/api/site/demo/pages', { title: 'Histoire' }).then(r => r.slug)`);
   await P.goto(BASE + '/edit/site/demo/_infos');
-  await P.waitFor(`!!document.querySelector('#open-pages')`); await sleep(300);
-  ok('fiche du site : lien vers l\'onglet Pages, page listée', await P.ev(`document.querySelector('.pg-sum a')?.textContent === 'Histoire' && !!document.querySelector('.tabs a[href$="/_pages"], [role=tablist] a[href$="/_pages"], a[href$="/_pages"]')`));
-  await P.click('#open-pages');
+  await P.waitFor(`!!document.querySelector('.tabnav a[href$="/_pages"]')`); await sleep(300);
+  ok('fiche du site : les pages ont leur onglet, pas de carte en double', await P.ev(`!document.querySelector('#open-pages') && !document.querySelector('.pg-sum')`));
+  await P.click('.tabnav a[href$="/_pages"]');
   await P.waitFor(`!!document.querySelector('.pg-main .docvis')`); await sleep(400);
   ok('onglet Pages : la page s\'ouvre en pleine largeur, adresse de la page', await P.ev(`location.pathname === '/edit/site/demo/_pages/${pg}' && document.querySelector('.pg-item.on a').textContent === 'Histoire' && !document.querySelector('.modal')`));
   const pageFile = path.join(TOPO_DIR, 'sites/demo/pages', pg + '.md');

@@ -4,7 +4,7 @@
 // 1. Téléphone (375 et 320 × 812) : chaque écran principal (topo, Informations, Pages, Apparence, site, secteur, fiche d'une
 //    voie) s'ouvre sans erreur, ne déborde pas sur le côté, et son en-tête tient sur une ligne.
 // 2. Ordinateur : Apparence (style, taille des textes, rotation automatique : theme/theme.yaml), fenêtre Publier,
-//    assistant « Ouvrir depuis GitHub ou Codeberg » (sans connexion : écran d'adresse), sans erreur console.
+//    assistant « Ouvrir depuis un compte en ligne » (sans connexion : écran d'adresse), sans erreur console.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -257,19 +257,19 @@ try {
 
   // assistant : sans compte connecté (configuration du test vide), il mène à une adresse de dépôt ou à « Mon propre serveur »
   await P.ev(`cloneDialog({}, () => {})`);
-  await P.waitFor(`!!document.querySelector('.modal [aria-label="Ouvrir depuis GitHub ou Codeberg"] button')`, 15000);
+  await P.waitFor(`!!document.querySelector('.modal [aria-label="Ouvrir depuis un compte en ligne"] button')`, 15000);
   await sleep(300);
   const other = await P.ev(`(()=>{const b=[...document.querySelectorAll('.modal button')].find(b => /Mon propre serveur/.test(b.textContent)); if (b) b.click(); return !!b;})()`);
   await sleep(300);
   ok('assistant : un champ d\'adresse (dépôt ou hébergeur)' + (other ? ' après « Mon propre serveur »' : ''), await P.ev(`!!document.querySelector('.modal input[type=text], .modal input[type=url], .modal input:not([type])')`),
     await P.ev(`document.querySelector('.modal').textContent.slice(0, 200)`));
   await P.press('Escape'); await sleep(200);
-  ok('assistant : Échap ferme la fenêtre', await P.ev(`!document.querySelector('[aria-label="Ouvrir depuis GitHub ou Codeberg"]')`));
+  ok('assistant : Échap ferme la fenêtre', await P.ev(`!document.querySelector('[aria-label="Ouvrir depuis un compte en ligne"]')`));
 
-  // bouton Compte de l'en-tête : « Se connecter » sans compte ; la fenêtre propose les trois hébergeurs en cartes
+  // bouton Compte de l'en-tête : « Compte » sans compte ; la fenêtre propose les trois hébergeurs en cartes
   const hasAcct = await P.ev(`(() => { const b = document.querySelector('.apphead .acctbtn'); return b && !b.hidden; })()`);
   if (hasAcct) {
-    ok('compte : « Se connecter » sans compte', await P.ev(`document.querySelector('.apphead .acctbtn .lb').textContent === 'Se connecter' && !document.querySelector('.apphead .acctbtn').classList.contains('on')`));
+    ok('compte : « Compte » sans compte', await P.ev(`document.querySelector('.apphead .acctbtn .lb').textContent === 'Compte' && !document.querySelector('.apphead .acctbtn').classList.contains('on')`));
     await P.ev(`document.querySelector('.apphead .acctbtn').click()`);
     await P.waitFor(`document.querySelectorAll('.modal [aria-label="Compte"] .orp-host').length === 3`, 15000);
     ok('compte : trois cartes (GitHub, Codeberg, Mon propre serveur)', await P.ev(`[...document.querySelectorAll('.modal .orp-host strong')].map(e => e.textContent).join('|')`) === 'GitHub|Codeberg|Mon propre serveur');
