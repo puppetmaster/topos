@@ -30,7 +30,14 @@ func runChromium(t *testing.T, script, dir, work string) {
 // Au retour, l'éditeur est arrêté.
 func runChromiumWith(t *testing.T, script, dir, work string, opts Options) {
 	t.Helper()
-	node, chromium := chromiumTools(t)
+	runChromiumScript(t, script, dir, work, opts, true)
+}
+
+// runChromiumScript : runChromiumWith, en parallèle des autres tests ou non (parallel faux : le test tourne seul,
+// avant les tests parallèles du paquet, pour les mesures de temps).
+func runChromiumScript(t *testing.T, script, dir, work string, opts Options, parallel bool) {
+	t.Helper()
+	node, chromium := chromiumToolsOpt(t, parallel)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan string, 1)
@@ -62,10 +69,18 @@ func runChromiumWith(t *testing.T, script, dir, work string, opts Options) {
 // Le test passe en parallèle : navigateur et serveur à soi (port, dossier, cache) ; XDG : TestMain.
 func chromiumTools(t *testing.T) (node, chromium string) {
 	t.Helper()
+	return chromiumToolsOpt(t, true)
+}
+
+// chromiumToolsOpt : chromiumTools, en parallèle des autres tests ou non (voir runChromiumScript).
+func chromiumToolsOpt(t *testing.T, parallel bool) (node, chromium string) {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("-short : parcours Chromium ignoré")
 	}
-	t.Parallel()
+	if parallel {
+		t.Parallel()
+	}
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node absent : parcours Chromium ignoré")

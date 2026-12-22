@@ -41,6 +41,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   calques de référence ne chargent plus jamais l'original. Sous la limite de mémoire de l'appli Android, les
   réductions de photos simultanées la respectent : quatre réductions d'une photo de 6500×4349 montaient à 504 Mo
   sous une limite de 256 Mo, 207 Mo maintenant. Rien ne change sur ordinateur.
+- Éditeur : un fichier modifié sur le disque juste après l'ouverture de l'éditeur (autre logiciel, synchronisation)
+  pouvait passer inaperçu jusqu'au changement suivant ; il est désormais toujours vu.
 
 ## [0.19.1] - 2026-12-22
 

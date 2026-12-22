@@ -355,7 +355,8 @@ func Serve(ctx context.Context, opts Options) error {
 	}
 	s.startPresence()
 	s.wg.Add(3)
-	go func() { defer s.wg.Done(); s.watch(runCtx) }()
+	sig := s.signature()
+	go func() { defer s.wg.Done(); s.watch(runCtx, sig) }()
 	go func() { defer s.wg.Done(); s.buildLoop(runCtx) }()
 	go func() { defer s.wg.Done(); s.autoVersionLoop(runCtx) }()
 	if opts.AutoPull >= 0 {
