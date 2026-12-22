@@ -9,6 +9,17 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Accueil, premier lancement : sans rien à rouvrir, trois choix simples, « Créer mon premier topo », « Explorer
+  l'exemple » (une copie du topo de démonstration dans le dossier des topos, à modifier sans rien casser) et « J'ai
+  déjà un topo en ligne », sans demander de compte.
+- Accueil : une fois connecté à un compte (GitHub, Codeberg, Forgejo), « Vos topos en ligne » liste ses topos ; un
+  clic copie et ouvre un topo (ou rouvre la copie déjà sur la machine), sans passer par l'assistant.
+- Choix de l'hébergeur (Publier, Compte, ouvrir un topo en ligne) : une ligne présente le service hébergé
+  croquis-host pour les clubs et fédérations (comptes sur invitation) et renvoie vers son guide.
+- Éditeur : « Télécharger le site… » (menu Aperçu, et Publier sans compte) construit le site web du topo dans une
+  archive zip, PDF joint au choix, sans compte ni publication ; Publier sans compte propose aussi le PDF complet.
+
 ### Corrigé
 - Appli de bureau : au changement de dossier (ou retour à l'accueil), l'écran de chargement s'affiche tout de suite
   au lieu de l'ancien éditeur figé pendant son arrêt ; la page enregistre d'abord ce qui attendait, si bien que la

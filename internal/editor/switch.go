@@ -61,6 +61,8 @@ type Places struct {
 	Browse   bool `json:"browse"`
 	New      bool `json:"new"`
 	Clone    bool `json:"clone"`
+	// Example : l'accueil peut copier le topo d'exemple (LocalSwitcher.Example).
+	Example bool `json:"example,omitempty"`
 	// Parent : dossier proposé pour ranger une copie ou une nouvelle bibliothèque (vide :
 	// dialogue du système).
 	Parent string `json:"parent,omitempty"`
@@ -167,6 +169,7 @@ func (l *LocalSwitcher) Places(*http.Request) (Places, error) {
 		p.Parent = l.Parent
 	}
 	p.HomePage = l.GoHome != nil
+	p.Example = l.exampleBase() != ""
 	seen := map[string]bool{}
 	add := func(dir string) {
 		if seen[dir] {

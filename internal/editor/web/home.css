@@ -40,3 +40,12 @@ footer { margin-top: 2.5rem; color: var(--muted); font-size: .85rem; }
 .acct.on .dot { background: #2e9e5b; }
 .acct .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct:not(.on) .who { color: var(--muted); }
+/* premier lancement (accueil vide) : trois choix */
+#first h2 { font-size: 1.3rem; color: var(--fg); margin: .4rem 0 .1rem; }
+#first > .note { margin: 0 0 .9rem; }
+.more { color: var(--muted); font-size: .9rem; margin: -.5rem 0 1rem; }
+/* vos topos en ligne (compte connecté) */
+#online .note { margin: 0 0 .5rem; }
+#online #onlineMore { margin: .6rem 0 0; }
+li .go .tag { font-size: .75rem; font-weight: 400; color: var(--muted); border: 1px solid var(--border); border-radius: 99px; padding: 0 .45rem; margin-left: .35rem; }
+li .go .gonote { color: var(--accent); }
