@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Sous-secteurs : la vue d'ensemble montre chaque zone zoomée à sa place, un cadre en tirets et son nom (sur le site,
+  un lien vers la zone, avec ses numéros de voies), dans le PDF comme sur le site.
+
 ## [0.20.0] - 2026-12-22
 
 ### Ajouté

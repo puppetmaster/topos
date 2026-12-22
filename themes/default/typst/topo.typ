@@ -389,6 +389,18 @@
   box(width: w, height: h, radius: st-corners * k0, clip: true, {
     image(ph.file, width: w, height: h)
     draw-annots(ph.at("annots", default: ()), w, h, "shapes")
+    // sous-secteurs de la vue d'ensemble : cadre en tirets, sans trait sur le bord de la photo
+    let zones = ph.at("zones", default: ())
+    for z in zones {
+      let (x, y, zw, zh) = z.rect
+      let e = 0.001
+      let dash = (paint: white, thickness: 1.2pt * k, dash: (3pt * k, 2pt * k))
+      let side(on, a, b) = if not on { place(top + left, line(start: pt(..a), end: pt(..b), stroke: (paint: black.transparentize(50%), thickness: 2pt * k))); place(top + left, line(start: pt(..a), end: pt(..b), stroke: dash)) }
+      side(y < e, (x, y), (x + zw, y))
+      side(y + zh > 1 - e, (x, y + zh), (x + zw, y + zh))
+      side(x < e, (x, y), (x, y + zh))
+      side(x + zw > 1 - e, (x + zw, y), (x + zw, y + zh))
+    }
     // overlay : full (tout) | badges (pastilles seules) | none (photo nue) ;
     // absent = full (anciens data.json)
     let ov = ph.at("overlay", default: "full")
@@ -534,6 +546,14 @@
       }
     } }
     draw-annots(ph.at("annots", default: ()), w, h, "marks")
+    // nom de chaque sous-secteur, en haut de son cadre, par-dessus les tracés
+    for z in zones {
+      let (x, y, zw, zh) = z.rect
+      let fs = calc.max(6.5pt, calc.min(11pt, 9pt * k * (w / cw)))
+      let lab = box(fill: black.transparentize(32%), radius: fs * 0.8, inset: (x: fs * 0.6, y: fs * 0.25),
+        text(font: f-title, weight: "bold", size: fs, fill: white, z.name))
+      place(top + left, dx: x * w, dy: y * h + 2mm * k, box(width: zw * w, align(center, lab)))
+    }
     if title != none {
       place(top + center, dy: 3mm * k,
         text(font: f-title, weight: "bold", size: 26pt * k, fill: black, stroke: 0.9pt + white, title))

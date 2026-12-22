@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -101,4 +102,63 @@ func (s *Sector) Parts() (overview []*Photo, parts []Part) {
 		}
 	}
 	return overview, parts
+}
+
+// PartZone : la place d'un sous-secteur sur une photo de la vue d'ensemble. Rect : [x, y, w, h]
+// en fractions de la photo, le cadre qui couvre tous les zooms du sous-secteur pris sur elle.
+type PartZone struct {
+	Part string
+	Rect [4]float64
+}
+
+// PartZones : les sous-secteurs dont une photo est un zoom de la photo of, dans l'ordre de
+// Parts ; nil s'il n'y en a pas. Les zooms d'un même sous-secteur se fondent en un cadre ; deux
+// cadres voisins qui se recouvrent un peu sont recoupés (voir splitZones), pour le dessin.
+func (s *Sector) PartZones(of string) []PartZone {
+	var out []PartZone
+	at := map[string]int{}
+	for i := range s.Photos {
+		p := &s.Photos[i]
+		if p.Part == "" || p.Zoom == nil || p.Zoom.Of != of || !p.Zoom.ValidRect() {
+			continue
+		}
+		r := p.Zoom.Rect
+		n, ok := at[p.Part]
+		if !ok {
+			at[p.Part] = len(out)
+			out = append(out, PartZone{Part: p.Part, Rect: r})
+			continue
+		}
+		o := out[n].Rect
+		x0, y0 := min(o[0], r[0]), min(o[1], r[1])
+		x1, y1 := max(o[0]+o[2], r[0]+r[2]), max(o[1]+o[3], r[1]+r[3])
+		out[n].Rect = [4]float64{x0, y0, x1 - x0, y1 - y0}
+	}
+	splitZones(out)
+	return out
+}
+
+// splitZones recoupe les cadres pour les dessiner sur la vue d'ensemble : deux zooms
+// voisins qui se recouvrent un peu (moins de la moitié du plus étroit) se partagent la bande
+// commune en son milieu : un seul trait les sépare.
+func splitZones(out []PartZone) {
+	order := make([]int, len(out))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(out[a].Rect[0], out[b].Rect[0]) })
+	for k, i := range order {
+		for _, j := range order[k+1:] {
+			a, b := &out[i].Rect, &out[j].Rect
+			over := a[0] + a[2] - b[0]
+			vert := min(a[1]+a[3], b[1]+b[3]) - max(a[1], b[1])
+			if over <= 0 || vert <= 0 || b[0]+b[2] <= a[0]+a[2] || over >= min(a[2], b[2])/2 {
+				continue
+			}
+			mid := b[0] + over/2
+			a[2] = mid - a[0]
+			b[2] = b[0] + b[2] - mid
+			b[0] = mid
+		}
+	}
 }

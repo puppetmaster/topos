@@ -118,3 +118,41 @@ func TestPartSave(t *testing.T) {
 		t.Error("nom sur deux lignes accepté")
 	}
 }
+
+// Les cadres des sous-secteurs sur la vue d'ensemble : les zooms d'une zone fondus en un cadre,
+// deux cadres voisins qui se recouvrent un peu recoupés au milieu de la bande commune.
+func TestPartZones(t *testing.T) {
+	s := &Sector{Photos: []Photo{
+		{ID: "tout"},
+		{ID: "o", Part: "Ouest", Zoom: &Zoom{Of: "tout", Rect: [4]float64{0, 0, 0.4, 1}}},
+		{ID: "e1", Part: "Est", Zoom: &Zoom{Of: "tout", Rect: [4]float64{0.36, 0, 0.3, 1}}},
+		{ID: "e2", Part: "Est", Zoom: &Zoom{Of: "tout", Rect: [4]float64{0.6, 0.2, 0.4, 0.5}}},
+		{ID: "x", Part: "Ailleurs", Zoom: &Zoom{Of: "autre", Rect: [4]float64{0, 0, 1, 1}}},
+		{ID: "n", Part: "Sans zoom"},
+	}}
+	got := s.PartZones("tout")
+	want := []PartZone{{"Ouest", [4]float64{0, 0, 0.38, 1}}, {"Est", [4]float64{0.38, 0, 0.62, 1}}}
+	if len(got) != len(want) {
+		t.Fatalf("zones %v, attendu %v", got, want)
+	}
+	for i := range want {
+		if got[i].Part != want[i].Part {
+			t.Errorf("zone %d : %q, attendu %q", i, got[i].Part, want[i].Part)
+		}
+		for k := range 4 {
+			if d := got[i].Rect[k] - want[i].Rect[k]; d > 1e-9 || d < -1e-9 {
+				t.Errorf("zone %s : cadre %v, attendu %v", want[i].Part, got[i].Rect, want[i].Rect)
+				break
+			}
+		}
+	}
+	if z := s.PartZones("o"); z != nil {
+		t.Errorf("zones d'une photo sans zoom : %v", z)
+	}
+	// recouvrement large : chaque cadre garde sa place
+	s.Photos[2].Zoom.Rect = [4]float64{0.1, 0, 0.5, 1}
+	s.Photos[3].Zoom = nil
+	if z := s.PartZones("tout"); z[0].Rect[2] != 0.4 || z[1].Rect[0] != 0.1 {
+		t.Errorf("recouvrement large recoupé : %v", z)
+	}
+}

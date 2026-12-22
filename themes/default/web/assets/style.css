@@ -561,6 +561,15 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 }
 
 /* Vue agrandie d'une photo (topo.js) : plein écran, photo élargie dans une zone défilante */
+/* Sous-secteurs sur la vue d'ensemble : cadre de chaque zoom (sous les pastilles) et son nom,
+   lien vers sa section (au-dessus de tout) */
+.zone { position: absolute; box-sizing: border-box; border: 2px dashed rgb(255 255 255 / .85); border-radius: 6px; filter: drop-shadow(0 0 1px rgb(0 0 0 / .7)); pointer-events: none; }
+.zone.e-t { border-top-color: transparent; } .zone.e-b { border-bottom-color: transparent; } .zone.e-l { border-left-color: transparent; } .zone.e-r { border-right-color: transparent; }
+.zone-name { position: absolute; box-sizing: border-box; transform: translate(-50%, clamp(4px, 1.2cqw, 12px)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .15em .7em; border-radius: 999px; background: rgb(0 0 0 / .68); color: #fff; font: 700 clamp(.72rem, 1.7cqw, 1.25rem)/1.3 var(--font-title); text-decoration: none; box-shadow: 0 1px 4px rgb(0 0 0 / .35); transition: background-color .15s; }
+.zone-name:hover, .zone-name:focus-visible { background: rgb(0 0 0 / .88); color: #fff; }
+.zone-range { font: 400 .75em var(--font-body); opacity: .85; }
+.zoom-copy .zone-name { pointer-events: none; }
+@container (max-width: 40rem) { .zone-range { display: none; } .zone-name { white-space: normal; text-align: center; width: max-content; padding: .1em .5em; line-height: 1.15; } }
 .zoom-btn { position: absolute; right: .5rem; top: .5rem; z-index: 3; width: 2.4rem; height: 2.4rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(0 0 0 / .55); color: #fff; cursor: zoom-in; padding: 0; }
 .zoom-btn svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .zoom-btn:hover, .zoom-btn:focus-visible { background: rgb(0 0 0 / .75); }

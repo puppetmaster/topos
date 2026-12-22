@@ -335,6 +335,14 @@ type Photo struct {
 	// Annots, AnnotLegend : annotations libres de la photo et leur légende.
 	Annots      []Annot           `json:"annots"`
 	AnnotLegend []AnnotLegendItem `json:"annot_legend"`
+	// Zones : sous-secteurs zoomés sur cette photo de la vue d'ensemble (cadre et nom).
+	Zones []PhotoZone `json:"zones,omitempty"`
+}
+
+// PhotoZone : un sous-secteur sur la vue d'ensemble ; Rect : [x, y, w, h] en fractions de la photo.
+type PhotoZone struct {
+	Name string     `json:"name"`
+	Rect [4]float64 `json:"rect"`
 }
 
 // TextScale : facteurs de taille du texte d'une photo.
