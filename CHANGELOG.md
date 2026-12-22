@@ -10,6 +10,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Éditeur, image de référence : un zoom (sous-secteur) qui n'en a pas peut reprendre celle de la vue d'ensemble,
+  recalée sur son cadre (« Reprendre celle de la vue d'ensemble »). Jusqu'ici, seul un zoom créé dans l'éditeur la
+  recevait.
 - Style des tracés : épaisseur, trait (plein, pointillés, tirets) et couleur du liseré (automatique, aucun, ou une
   couleur au choix). Réglé pour tout le topo dans le thème (page Apparence, carte « Tracés » ; `lines`), puis par
   photo (« Affichage sur la photo » ; `line_style`) et par voie (fiche de la voie, « Sur la photo » ; `line.style`).
