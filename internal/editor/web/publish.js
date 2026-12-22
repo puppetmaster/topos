@@ -165,7 +165,7 @@ async function publishDialog() {
     const gh = info.github || {};
     const job = info.job && info.job.all ? info.job : (info.job && info.job.state === 'running' ? info.job : null);
     let kids;
-    if (!gh.available) kids = [h('p', null, 'La publication n\'est pas disponible dans cette version de croquis.')];
+    if (!gh.available) kids = [h('p', null, 'La publication n\'est pas disponible dans cette version de croquis.'), offline()];
     else if (!info.git) kids = needGit();
     else if (job && job.state === 'running') kids = progress(job);
     else if (!gh.account) kids = other ? connectOther() : connect(gh);
@@ -183,6 +183,15 @@ async function publishDialog() {
     const names = ['Connexion', 'Publication'];
     return h('ol', { class: 'pubsteps' }, names.map((t, i) => h('li', { class: i + 1 < n ? 'done' : i + 1 === n ? 'cur' : '' }, t)));
   }
+  // sans compte (ni git) : le PDF et le site s'obtiennent quand même, en fichiers (common.js : fullPDF, siteExport)
+  function offline() {
+    const pdf = fullPDFAvailable() ? h('button', { class: 'btn', onclick: () => { close(); fullPDF(); } }, 'PDF complet') : null;
+    const site = siteExportAvailable() ? h('button', { class: 'btn', onclick: () => { close(); siteExport(); } }, 'Télécharger le site') : null;
+    if (!pdf && !site) return null;
+    return h('div', { class: 'puboffline' }, h('h3', { class: 'dlgsub' }, 'Sans compte'),
+      h('p', { class: 'note' }, 'Juste le PDF ou le site web en fichiers, à imprimer ou à déposer chez l\'hébergeur de votre choix ? Rien n\'est publié.'),
+      h('p', { class: 'pubacts' }, pdf, pdf && site ? ' ' : null, site));
+  }
   function needGit() {
     const os = /Win/.test(navigator.platform) ? 'win' : /Mac/.test(navigator.platform) ? 'mac' : 'linux';
     const how = {
@@ -193,7 +202,8 @@ async function publishDialog() {
     }[os];
     return [h('p', null, 'Pour publier, croquis a besoin du logiciel libre ', h('strong', null, 'git'), ', qui n\'est pas installé sur cette machine.'),
       ...how,
-      h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: async () => { await reload(); paint(); if (!info.git) toast('git est toujours introuvable : redémarrez topo après l\'installation', 'err'); } }, 'C\'est installé, continuer'))];
+      h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: async () => { await reload(); paint(); if (!info.git) toast('git est toujours introuvable : redémarrez topo après l\'installation', 'err'); } }, 'C\'est installé, continuer')),
+      offline()];
   }
   function connect(gh) {
     const l = gh.login;
@@ -216,7 +226,8 @@ async function publishDialog() {
       h('p', { class: 'note' }, 'Pas encore de compte ? Il se crée gratuitement : ',
         h('a', { href: 'https://github.com/signup', target: '_blank', rel: 'noopener noreferrer' }, 'GitHub ↗'), ' · ',
         h('a', { href: 'https://codeberg.org/user/sign_up', target: '_blank', rel: 'noopener noreferrer' }, 'Codeberg ↗'),
-        ', puis revenez ici.')];
+        ', puis revenez ici.'),
+      offline()];
   }
   // autre forge : l'instance (Codeberg par défaut), puis un jeton créé sur sa page
   function connectOther() {

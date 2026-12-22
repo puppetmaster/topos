@@ -23,9 +23,15 @@
     const root = $('#root');
     root.hidden = !P.root;
     root.replaceChildren('Vos topos sont rangés dans ', el('strong', null, P.root || ''), ...(P.root_set ? [' · ', el('button', { class: 'link', onclick: changeRoot }, 'Changer…')] : []));
-    $('#openDir').hidden = !(P.browse || P.open_path);
-    if (!P.new) document.querySelectorAll('[data-panel=topo],[data-panel=library]').forEach(b => { b.hidden = true; });
-    if (!P.clone) document.querySelector('[data-panel=clone]').hidden = true;
+    $('#openDir').hidden = $('#firstOpen').hidden = !(P.browse || P.open_path);
+    if (!P.new) document.querySelectorAll('[data-panel=topo],[data-panel=library],#firstLib').forEach(b => { b.hidden = true; });
+    if (!P.clone) document.querySelectorAll('[data-panel=clone]').forEach(b => { b.hidden = true; });
+    $('#example').hidden = !P.example;
+    // premier lancement (rien à rouvrir) : trois choix simples à la place des quatre cartes
+    const first = !P.items.length && !!(P.new || P.clone || P.example);
+    $('#first').hidden = !first;
+    $('#acts').hidden = first;
+    $('#first .more').hidden = $('#firstOpen').hidden && $('#firstLib').hidden;
   }
   async function post(a, body) {
     const r = await fetch('/action/' + a, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify(body) });
@@ -115,6 +121,48 @@
     b.querySelector('.who').textContent = a ? a.login + ' · ' + (a.forge || 'GitHub') : 'Compte';
     b.title = a ? 'Compte ' + (a.forge || 'GitHub') + ' de cet appareil : publication, sauvegarde, topos en ligne' : 'Connecter un compte GitHub ou Codeberg';
     b.setAttribute('aria-label', a ? 'Compte ' + (a.forge || 'GitHub') + ' : ' + a.login : 'Compte : pas connecté');
+    online(a);
+  }
+  // « Vos topos en ligne » : les projets topo du compte connecté (GET /action/forge/topos, comme l'assistant
+  // d'ouverture), à copier et ouvrir en un clic ; rien sans compte
+  const ONLINE_MAX = 6;
+  let onlineSeq = 0, onlineFor = '';
+  async function online(a, refresh) {
+    const sec = $('#online'), list = $('#onlineList'), more = $('#onlineMore'), who = $('#onlineWho');
+    const key = a ? (a.forge || '') + ' ' + a.login : '';
+    if (!a) { onlineSeq++; onlineFor = ''; sec.hidden = true; return; }
+    if (key === onlineFor && !refresh) return; // déjà affichés (account() repasse après chaque fenêtre Compte)
+    onlineFor = key;
+    const my = ++onlineSeq;
+    sec.hidden = false;
+    who.textContent = 'Compte ' + (a.forge || 'GitHub') + ' : ' + a.login + ' · recherche de vos topos en ligne…';
+    list.replaceChildren(); more.replaceChildren();
+    let j = null, e = '';
+    try {
+      const r = await fetch('/action/forge/topos' + (refresh ? '?refresh=1' : ''), { headers: H });
+      j = await r.json();
+      if (!r.ok) e = j.error || ('erreur ' + r.status);
+    } catch (x) { e = String(x.message || x); }
+    if (my !== onlineSeq) return;
+    if (!e && j && !j.account) { onlineFor = ''; sec.hidden = true; return; }
+    const again = el('button', { class: 'link', onclick: () => online(a, true) }, 'Actualiser');
+    if (e) { who.replaceChildren('Vos topos en ligne n\'ont pas pu être lus (' + e + '). ', again); return; }
+    const all = j.projects || [];
+    who.textContent = 'Compte ' + (a.forge || 'GitHub') + ' : ' + a.login;
+    if (!all.length) { who.append(' · aucun topo pour l\'instant : un topo y apparaît après sa première publication (bouton « Publier » de l\'éditeur). '); who.append(again); return; }
+    list.replaceChildren(...all.slice(0, ONLINE_MAX).map(p => el('li', null,
+      el('button', { class: 'go', title: p.local || p.repo, onclick: () => openOnline(p) },
+        el('strong', null, p.title, el('span', { class: 'tag' }, p.kind === 'library' ? 'bibliothèque' : 'topo'), p.private ? el('span', { class: 'tag' }, 'privé') : null),
+        el('small', null, p.local ? 'Déjà sur cette machine : ' + p.local : 'Sauvegarde : ' + p.repo + (P && P.clone ? ' · copier et ouvrir' : ''))))));
+    more.replaceChildren(...(all.length > ONLINE_MAX ? [el('button', { class: 'link', onclick: () => panel('clone') }, 'Voir les ' + all.length + ' topos'), ' · '] : []), again);
+  }
+  // un topo en ligne : sa copie s'ouvre si elle est déjà là ; sinon copiée dans le dossier des topos (sans dossier
+  // des topos ni dialogue : l'assistant demande où la ranger)
+  function openOnline(p) {
+    if (p.local) { act('open', { path: p.local }, 'Ouverture de « ' + p.title + ' »…'); return; }
+    if (!P || !P.clone) { err('La copie d\'un topo en ligne a besoin de git, introuvable ici.'); return; }
+    if (P.browse || P.root) act('clone', { repo: p.repo, parent: '' }, 'Copie de « ' + p.title + ' »…');
+    else panel('clone');
   }
   account();
   /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-panel]')).forEach(b => b.addEventListener('click', () => panel(b.dataset.panel)));
@@ -130,6 +178,9 @@
     reveal();
     path.focus({ preventScroll: true });
   });
+  $('#example').addEventListener('click', () => act('example', {}, 'Copie du topo d\'exemple…'));
+  $('#firstOpen').addEventListener('click', () => $('#openDir').click());
+  $('#firstLib').addEventListener('click', () => panel('library'));
   places().then(() => { if (new URLSearchParams(location.search).has('clone') && P.clone) panel('clone'); }).catch(e => err(String(e)));
   // application de bureau : Ctrl+Maj+M rétablit la barre de menu (route absente ailleurs : sans effet)
   document.addEventListener('keydown', ev => {

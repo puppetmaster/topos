@@ -675,6 +675,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET "+p+"/fonts", sc((*scope).handleFonts))
 		mux.HandleFunc("GET "+p+"/font/{id}", sc((*scope).handleFontFile))
 		mux.HandleFunc("GET "+p+"/print.zip", sc((*scope).handlePrintZip))
+		mux.HandleFunc("POST "+p+"/export-site", jsonOnly(sc((*scope).handleSiteExport)))
+		mux.HandleFunc("GET "+p+"/site.zip", sc((*scope).handleSiteZip))
 		mux.HandleFunc("GET "+p+"/pdf-preview/{site}/{sector}", sc((*scope).handlePDFPreview))
 	}
 	// médias : confinés au dossier d'un site, ou d'un topo (jamais l'un dans l'autre) ;
