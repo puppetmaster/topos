@@ -398,7 +398,8 @@ line:
 
 #### Types de relais
 
-`relais` (défaut), `moulinette`, `rappel`, `chaine`, `non_relie`, `arbre`, `sommet`, `a_equiper`. Le défaut se règle
+`relais` (défaut), `moulinette`, `rappel`, `chaine`, `non_relie`, `arbre`, `sommet`, `a_equiper`, `aucun` (pas de
+relais : rien n'est dessiné, le tracé continue ; le point reste une fin de longueur). Le défaut se règle
 dans le thème (`belay: { default: … }`).
 
 #### Nœud

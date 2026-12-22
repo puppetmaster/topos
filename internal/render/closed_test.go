@@ -48,3 +48,16 @@ routes:
 		t.Errorf("voie ouverte : closed %v color %s", o.Closed, o.Color)
 	}
 }
+
+// Un relais « pas de relais » (aucun) n'est pas dessiné, au milieu comme au sommet ;
+// les autres relais restent.
+func TestResolveRelaysNone(t *testing.T) {
+	pts := [][2]float64{{0, 1}, {0, 0.6}, {0, 0.3}, {0, 0}}
+	rel := render.ResolveRelays(pts, []model.Belay{{At: 1, Type: "aucun"}, {At: 2}}, "aucun", "")
+	if len(rel) != 1 || rel[0].Pos.Y != 0.3 || rel[0].Type != "relais" {
+		t.Errorf("relais dessinés : %+v", rel)
+	}
+	if got := render.ResolveRelays(pts, nil, "", "aucun"); len(got) != 0 {
+		t.Errorf("défaut aucun : %+v", got)
+	}
+}

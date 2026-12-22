@@ -263,6 +263,8 @@
       poly(((12, 3), (21.4, 20.4), (2.6, 20.4)))
     } else if t == "a_equiper" {
       disc(12, 12, 10, stroke: (paint: bel-ink, thickness: sw, dash: (array: (3.6 * u, 2.9 * u), phase: 0pt)))
+    } else if t == "aucun" {
+      // pas de relais : rien (le Go ne transmet déjà pas ces relais)
     } else {
       disc(12, 12, 10)
     }

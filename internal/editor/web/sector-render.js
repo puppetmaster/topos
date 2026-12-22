@@ -216,6 +216,11 @@ function renderSvg() {
     const bsz = 4.4 * MM * pk * bsc * u;
     for (const [i, t] of rel) {
       const p = l.points[i]; if (!p) continue;
+      // pas de relais (aucun) : rien dans le PDF ni sur le site ; ici, un repère discret sur la voie choisie seulement
+      if ((t || S.belayDefault) === 'aucun') {
+        if (isSel) g.append(sv('circle', { class: 'nobelay', cx: p[0] * S.W, cy: p[1] * S.H, r: bsz * 0.42, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.9, 'stroke-width': 1.4 * u, 'stroke-dasharray': `${2.4 * u} ${2 * u}`, 'pointer-events': 'none' }));
+        continue;
+      }
       g.append(belaySymbol(t || S.belayDefault, p[0] * S.W - bsz / 2, p[1] * S.H - bsz / 2, bsz));
     }
     // pastille numérotée : carré blanc arrondi, bord de la couleur de la voie, numéro noir (comme le PDF)

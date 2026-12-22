@@ -418,12 +418,24 @@ function initDom() {
   el.guide = h('div', { class: 'guide', hidden: true });
 
   // actions sur le tracé de la voie choisie (outil Sélection), à droite de la barre d'outils. Type du ou des nœuds
-  // sélectionnés (un menu), prolonger un bout, retirer ; le reste dans la boîte à outils du tracé, dans sa fiche.
+  // sélectionnés (un menu), prolonger un bout, retirer ; les outils du tracé suivent (el.traceGrp).
   el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true });
   el.extendBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-extend', hidden: true, 'aria-pressed': 'false', onclick: () => startExtend(el.extendBtn.dataset.end) });
   el.removePtBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-removept', onclick: () => removeSelPts() },
     svgIco([sv('path', { d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5' })]), h('span', { class: 'lb' }, 'Retirer'));
-  // les actions plus rares sur le tracé (simplifier, départ commun, positions, effacer) : boîte à outils du tracé, dans la fiche
+  // outils du tracé de la voie choisie, dans la barre au-dessus de la photo (tous les outils) : type des relais (un menu
+  // qui les liste tous), simplifier, départ commun, autre départ en icônes ; le reste (positions automatiques, retirer
+  // les autres départs, effacer) dans un menu ⋯. Contenu et état : syncTraceBar.
+  el.relayMenu = kebab('Relais de la voie', () => relayMenuItems(), { id: 'f-relaymenu', cls: 'btn sm ib menubtn',
+    title: 'Relais de la voie et leur type (point choisi : B relais oui/non, Maj+B type suivant)' });
+  const traceBtn = (id, label, ico) => h('button', { class: 'btn sm ib', type: 'button', id, 'aria-label': label, onclick: () => runTraceItem(label) }, svgIco(ico));
+  el.simplifyBtn = traceBtn('f-simplify', 'Simplifier…', [sv('path', { d: 'M2 11c2-6 4-6 6 0s4 6 6 0' }), sv('circle', { cx: 2, cy: 11, r: 1, fill: 'currentColor' }), sv('circle', { cx: 14, cy: 11, r: 1, fill: 'currentColor' })]);
+  el.commonBtn = traceBtn('f-common', 'Départ commun…', [sv('path', { d: 'M5 14V9l5-6M5 9l-3-6' }), sv('circle', { cx: 5, cy: 9, r: 1.3, fill: 'currentColor' })]);
+  el.startBtn = traceBtn('f-addstart', '+ Autre départ', [sv('path', { d: 'M9 14V7l3-5M9 7L4 12' }), sv('path', { d: 'M2 3h4M4 1v4' })]);
+  el.traceMore = kebab('Autres actions sur le tracé', () => traceItems(selRoute()).filter(it => !TRACE_ICONS.includes(it.label)).flatMap(it => it.danger ? ['-', it] : [it]),
+    { id: 'f-tracemore', cls: 'btn sm icon kebab', title: 'Autres actions sur le tracé : positions automatiques, autres départs, effacer le tracé' });
+  el.traceGrp = h('div', { class: 'tracegrp', id: 'f-tracegrp', role: 'group', 'aria-label': 'Outils du tracé de la voie choisie', hidden: true },
+    el.relayMenu, el.simplifyBtn, el.commonBtn, el.startBtn, el.traceMore);
   // voie choisie dans la barre d'outils (une seule barre au-dessus de la photo, jamais sur la photo) : pastille, nom et
   // cotation après les outils, puis à droite les actions sur le tracé (outil Sélection) et le nœud partagé
   el.ctxNum = h('span', { class: 'ctxnum', 'aria-hidden': 'true' });
@@ -431,7 +443,7 @@ function initDom() {
   el.ctxRoute = h('span', { class: 'ctxroute', hidden: true }, el.ctxNum, el.ctxName);
   el.ctxActs = h('div', { class: 'ctxacts', id: 'f-ctxbar', role: 'group', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
     el.extendBtn, el.nodeBar, el.removePtBtn, el.magnetSlot = h('span', { class: 'magnetslot' }));
-  el.toolbar.append(el.calBox, el.ctxRoute, el.toolExtra, el.ctxActs, el.sharedGrp, el.toolHelp);
+  el.toolbar.append(el.calBox, el.ctxRoute, el.toolExtra, el.ctxActs, el.traceGrp, el.sharedGrp, el.toolHelp);
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
   el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);

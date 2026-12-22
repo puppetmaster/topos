@@ -7,7 +7,7 @@ import (
 )
 
 func TestTypes(t *testing.T) {
-	want := []string{"relais", "moulinette", "rappel", "chaine", "non_relie", "arbre", "sommet", "a_equiper"}
+	want := []string{"relais", "moulinette", "rappel", "chaine", "non_relie", "arbre", "sommet", "a_equiper", "aucun"}
 	got := IDs()
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("IDs = %v", got)

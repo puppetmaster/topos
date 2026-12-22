@@ -283,11 +283,9 @@ sous-secteurs, le menu des zones ne montre que les voies de l'une d'elles et aff
 
 - **+ Voie** ajoute une voie au numéro suivant, curseur sur le nom, puis propose « Tracer cette voie ».
 - La **fiche** d'une voie a son numéro et son nom en titre, puis ses données (cotation, longueur, statut, ouvreurs,
-  description, interdiction). Pour une voie tracée, viennent ensuite :
-  - la **Boîte à outils du tracé**, ouverte par défaut : le type du relais choisi sur la photo, puis Simplifier…,
-    Départ commun…, + Autre départ, positions automatiques et, à part, Effacer le tracé ;
-  - les cartes repliables **Départ** (au pied ou depuis une autre voie), **Grande voie** (longueurs) et **Sur la
-    photo** (étiquettes, nom écrit le long du tracé, style du trait).
+  description, interdiction), puis les cartes repliables **Départ** (au pied ou depuis une autre voie), **Grande
+  voie** (longueurs) et **Sur la photo** (étiquettes, nom écrit le long du tracé, style du trait). Les outils du tracé
+  sont dans la barre au-dessus de la photo (voir plus bas).
   
   Son menu ⋯ ne sert qu'à la liste : voie après, variante, monter, descendre, renuméroter, supprimer.
 - **Secteurs voisins**, sous la liste : les voies d'autres secteurs tracées ici en tirets, à titre indicatif, et
@@ -303,8 +301,11 @@ Une seule barre au-dessus de la photo, la même en plein écran : les outils, pu
 cotation), puis ce qui sert à l'outil en cours ; rien n'est posé sur la photo. La consigne de l'outil (« Glissez un
 point… ») est au bout de la barre, sur une ligne (le texte entier en infobulle). Dans l'outil Sélection : le **type des
 nœuds** sélectionnés (un bouton qui montre le type actuel et ouvre la liste), « Retirer », « + Prolonger le pied / le
-sommet » et l'interrupteur **Aimant** ; dans l'outil Tracer : « Terminer », **Aimant** et **À la chaîne**. Les actions
-plus rares sur le tracé sont dans la **Boîte à outils du tracé**, dans la fiche. Seul l'outil actif est en couleur.
+sommet » et l'interrupteur **Aimant** ; dans l'outil Tracer : « Terminer », **Aimant** et **À la chaîne**. Suivent,
+dans tous les outils, ceux du tracé de la voie choisie : le menu **Relais** (tous les relais de la voie et le type de
+chacun ; le relais du point choisi y est ouvert), **Simplifier**, **Départ commun** et **Autre départ** en icônes
+(infobulle), puis un menu ⋯ : positions automatiques de la cotation et de la pastille, retirer les autres départs,
+**Effacer le tracé**. Seul l'outil actif est en couleur.
 
 ### Infos, PDF et Photos
 

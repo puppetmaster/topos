@@ -464,7 +464,7 @@ func TestThemeBelayDefaultAPI(t *testing.T) {
 	if got := m["effective"].(map[string]any)["belay"].(map[string]any)["default"]; got != "relais" {
 		t.Fatalf("défaut : %v", got)
 	}
-	if ch := m["belays"].([]any); len(ch) != 8 || ch[1].(map[string]any)["id"] != "moulinette" || ch[3].(map[string]any)["label"] != "Relais chaîné" {
+	if ch := m["belays"].([]any); len(ch) != 9 || ch[1].(map[string]any)["id"] != "moulinette" || ch[3].(map[string]any)["label"] != "Relais chaîné" {
 		t.Errorf("choix : %v", ch)
 	}
 	// inconnu : refusé, rien n'est écrit
