@@ -41,6 +41,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   photos et en pied de page), un encadré sous la table des secteurs dans le PDF global et dans le PDF de chaque
   site. Chaque symbole n'y figure qu'une fois : un relais posé en annotation et celui d'une voie ont le même
   symbole et la même entrée. Elle explique aussi les projets et les voies fermées.
+- Vue d'ensemble (photo qui a des zooms) : tracés en tirets par défaut, dans le PDF et sur le site comme dans
+  l'éditeur, qui les dessine désormais au style effectif (épaisseur, trait, liseré). Le trait se rechoisit dans les
+  réglages de la photo (Tracés) ou par voie.
 - Voies fermées (`status: closed`) : bien visibles. Sur la photo, tracé gris en tirets et pastille grise barrée
   d'une croix rouge ; dans les listes, mention « Fermée » en rouge et nom barré (PDF, page web, éditeur).
 - Éditeur, tracé des voies : chaque commande a une seule place, près de la photo. Dans la barre au-dessus de la photo,

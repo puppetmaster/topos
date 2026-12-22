@@ -142,6 +142,17 @@ func (s *Sector) DerivedLine(r *Route, id string) *Line {
 	return nil
 }
 
+// IsOverview indique si la photo id est une vue d'ensemble : une autre photo du secteur en est
+// un zoom (cadre valide). Ses tracés sont alors en tirets par défaut (render.EffLineStyle).
+func (s *Sector) IsOverview(id string) bool {
+	for i := range s.Photos {
+		if z := s.Photos[i].Zoom; z != nil && z.Of == id && z.ValidRect() {
+			return true
+		}
+	}
+	return false
+}
+
 // RoutesOn renvoie la vue des voies sur la photo id, comme RoutesOnPhoto, avec en plus les
 // tracés déduits de ses zooms (DerivedLine) pour les voies qui n'y sont pas tracées à la main.
 // Derived dit lesquels (indices dans la vue).
