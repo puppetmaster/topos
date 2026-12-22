@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.19.0] - 2026-12-22
+
 ### Ajouté
 - Écran de chargement : le logo de Croquis, sa voie qui se trace et « Ouverture de « dossier »… ». L'application de
   bureau l'affiche au lancement (plus d'accueil entrevu avant le dernier dossier ouvert) et à chaque ouverture d'un
@@ -829,7 +831,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.18.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/puppetmaster/topos/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/puppetmaster/topos/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/puppetmaster/topos/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/puppetmaster/topos/compare/v0.15.0...v0.16.0
