@@ -269,6 +269,8 @@ function updateHint() {
     long = !r ? 'Le premier clic crée la voie (ou choisissez dans la liste une voie à tracer), puis montez vers le sommet ; Entrée, double-clic ou « Terminer ».'
       : n >= 2 && !S.extendEnd ? 'Clic au-delà du sommet ou du pied : prolonger le bout le plus proche · clic sur le tracé : insérer un point · Entrée, Échap ou « Terminer ».'
       : S.extendEnd ? 'Échap : quitter.' : 'Du pied vers le sommet ; Entrée, double-clic ou « Terminer » ; Échap avec un seul point : le retirer.';
+    if (S.chain && n < 2) long = 'À la chaîne : Entrée, double-clic ou « Terminer » passe à la voie suivante sans tracé · Ctrl+Z : défaire le dernier tracé · Échap : arrêter.';
+    if (S.chain && S.chainDone && !n) t = S.chainDone + ' · ' + (r ? t : 'cliquez le pied d\'une nouvelle voie.');
   }
   else if (S.mode === 'belay') { t = !r ? 'Cliquez une voie, puis un point.' : 'Cliquez un point : relais oui/non.'; long = 'Clic sur un point : relais ou non (type choisi dans la barre) · clic sur le tracé : nouveau point relais.'; }
   else if (S.mode === 'annot') {
