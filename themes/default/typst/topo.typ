@@ -328,7 +328,7 @@
       })
       let b = if bg == "contour" {
         let ow = (paint: halo, thickness: sz * 0.2, join: "round")
-        box(inset: (x: 0.12em, y: 0.1em), { place(top + left, dx: 0.12em, dy: 0.1em, body(halo, ow)); body(col, none) })
+        box(inset: (x: 0.12em, y: 0.1em), { place(top + left, body(halo, ow)); body(col, none) })
       } else if bg == "aucun" {
         box(body(col, none))
       } else {

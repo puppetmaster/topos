@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- PDF : un texte d'annotation en « contour » avait son liseré blanc décalé vers la droite et le bas, qui rongeait les
+  lettres ; il est de nouveau centré sur elles.
+
 ### Ajouté
 - Éditeur, secteur : interrupteur « À la chaîne » dans la barre de l'outil Tracer. Une voie terminée (Entrée,
   double-clic ou « Terminer »), l'outil reste actif et passe à la voie suivante de la liste qui n'est pas encore
