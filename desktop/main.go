@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -70,13 +71,23 @@ func main() {
 	})
 	d.menuBar = d.menu()
 	d.app.Menu.Set(d.menuBar)
+	start := ""
+	if len(os.Args) > 1 {
+		start = os.Args[1]
+	} else if rec := d.cfg.recent(); len(rec) > 0 {
+		start = rec[0]
+	}
+	first := "/" // accueil ; avec un dossier à rouvrir, l'écran de chargement (pas d'accueil entrevu)
+	if start != "" {
+		first = loadingURL(start)
+	}
 	d.win = d.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "Croquis",
 		Width:     1400,
 		Height:    900,
 		MinWidth:  800,
 		MinHeight: 560,
-		URL:       "/",
+		URL:       first,
 	})
 	// barre de menu masquée au dernier lancement : retirée une fois la fenêtre construite
 	d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
@@ -84,18 +95,12 @@ func main() {
 			d.showMenuBar(false)
 		}
 	})
-	start := ""
-	if len(os.Args) > 1 {
-		start = os.Args[1]
-	} else if rec := d.cfg.recent(); len(rec) > 0 {
-		start = rec[0]
-	}
 	if start != "" {
 		d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 			go func() {
 				if err := d.openDir(start); err != nil {
 					log.Printf("%s : %v", start, err)
-					d.win.SetURL("/") // accueil : le dossier n'est plus là, ou n'est pas un topo
+					d.goHome() // accueil : le dossier n'est plus là, ou n'est pas un topo
 				}
 			}()
 		})
@@ -250,8 +255,10 @@ func (d *desk) openDir(dir string) error {
 		return fmt.Errorf("%s n'est ni un topo (topo.yaml) ni une bibliothèque (library.yaml)", abs)
 	}
 	if prev := d.stop(); prev == abs || d.busy(abs) {
+		d.goHome() // l'éditeur affiché est arrêté : sa page ne répondrait plus
 		return errors.New("l'éditeur précédent de ce dossier n'a pas fini de s'arrêter : réessayez dans un instant")
 	}
+	d.win.SetURL(loadingURL(abs))
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &session{dir: abs, cancel: cancel, done: make(chan error, 1)}
 	ready := make(chan string, 1)
@@ -283,11 +290,17 @@ func (d *desk) openDir(dir string) error {
 		return nil
 	case err := <-s.done:
 		cancel()
+		d.goHome()
 		if err == nil {
 			err = errors.New("l'éditeur s'est arrêté au démarrage")
 		}
 		return err
 	}
+}
+
+// loadingURL : l'écran de chargement (editor.LoadingHandler) pendant l'ouverture de dir.
+func loadingURL(dir string) string {
+	return "/loading?n=" + url.QueryEscape(filepath.Base(filepath.Clean(dir)))
 }
 
 func (d *desk) chooseAndOpen() {

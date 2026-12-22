@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Écran de chargement : le logo de Croquis, sa voie qui se trace et « Ouverture de « dossier »… ». L'application de
+  bureau l'affiche au lancement (plus d'accueil entrevu avant le dernier dossier ouvert) et à chaque ouverture d'un
+  dossier ; l'éditeur, tant qu'une page se charge. Il n'apparaît qu'après un court délai : un chargement rapide ne
+  clignote pas.
+
 ### Modifié
 - Éditeur, secteur : quitter l'onglet Annotations rend l'outil Sélection (un clic sur la photo traçait un chemin
   depuis Infos ou PDF). La consigne de l'outil passe en bandeau sous la barre d'outils, au lieu d'en petit gris en
