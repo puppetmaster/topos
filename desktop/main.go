@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -47,6 +48,9 @@ type desk struct {
 	cur     *session
 	stuck   *session   // éditeur arrêté trop lentement (voir stop)
 	open    sync.Mutex // une ouverture à la fois (dialogues, démarrage de l'éditeur)
+	jsReady atomic.Bool // runtime de Wails annoncé (écran de chargement) : ExecJS atteint les pages
+	execJS  func(js string) // win.ExecJS (remplacé dans les tests)
+	flushed chan bool   // flushPage attend la réponse de la page (sous mu)
 }
 
 // session : l'éditeur d'un dossier ; stop l'arrête et attend la fin (dernière version
@@ -89,6 +93,10 @@ func main() {
 		MinHeight: 560,
 		URL:       first,
 	})
+	// l'écran de chargement charge le runtime de Wails ; une fois annoncé, ExecJS exécute le
+	// script dans la page affichée, quelle qu'elle soit (sinon il le garde en attente)
+	d.execJS = d.win.ExecJS
+	d.win.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) { d.jsReady.Store(true) })
 	// barre de menu masquée au dernier lancement : retirée une fois la fenêtre construite
 	d.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		if d.cfg.menuHidden() {
@@ -233,13 +241,79 @@ func (d *desk) busy(dir string) bool {
 	}
 }
 
+// leaveGrace : délai laissé à la requête de départ de la page quand elle n'a pas pu vider
+// ses enregistrements (flushPage).
+const leaveGrace = 500 * time.Millisecond
+
+// flushTimeout : attente maximale de la page qui vide ses enregistrements (variable : tests).
+var flushTimeout = 8 * time.Second
+
+// flushPage demande à la page de l'éditeur affiché d'enregistrer tout ce qui attend
+// (croquisFlush, voir internal/editor/desktop_api.go) et attend sa réponse, flushTimeout au
+// plus. Faux : pas de réponse (runtime de Wails pas encore là, page sans le script, délai).
+func (d *desk) flushPage() bool {
+	if !d.jsReady.Load() {
+		return false
+	}
+	ch := make(chan bool, 1)
+	d.mu.Lock()
+	d.flushed = ch
+	d.mu.Unlock()
+	defer func() {
+		d.mu.Lock()
+		d.flushed = nil
+		d.mu.Unlock()
+	}()
+	d.execJS("window.croquisFlush && window.croquisFlush()")
+	select {
+	case ok := <-ch:
+		if !ok {
+			log.Print("changement de dossier : une partie des modifications n'a pas pu être enregistrée")
+		}
+		return true
+	case <-time.After(flushTimeout):
+		log.Print("changement de dossier : la page n'a pas confirmé ses enregistrements")
+		return false
+	}
+}
+
+// pageFlushed : réponse de la page à flushPage (Options.Flushed de l'éditeur).
+func (d *desk) pageFlushed(ok bool) {
+	d.mu.Lock()
+	ch := d.flushed
+	d.mu.Unlock()
+	if ch != nil {
+		select {
+		case ch <- ok:
+		default:
+		}
+	}
+}
+
+// leave quitte l'éditeur affiché pour l'adresse u (accueil, écran de chargement) : sa page
+// enregistre d'abord ce qui attend (flushPage), puis u s'affiche tout de suite, pendant que
+// l'éditeur s'arrête (dernière version de l'historique, caches : jusqu'à 20 s). Afficher u
+// avant le vidage confierait la dernière modification à la requête de départ de la page,
+// qui pourrait n'arriver qu'après l'arrêt. Renvoie ce que renvoie stop.
+func (d *desk) leave(u, title string) (stillRunning string) {
+	running := d.current() != nil
+	flushed := running && d.flushPage()
+	d.win.SetTitle(title)
+	d.win.SetURL(u)
+	if running && !flushed {
+		time.Sleep(leaveGrace) // sans réponse de la page : sa requête de départ (keepalive) a le temps de partir
+	}
+	return d.stop()
+}
+
 func (d *desk) goHome() { d.goHomeTo("/") }
 
-// goHomeTo : l'accueil (u : son adresse, « /?clone=1 » ouvre le choix d'un dépôt).
+// goHomeTo : l'accueil (u : son adresse, « /?clone=1 » ouvre le choix d'un dépôt). Une
+// ouverture de dossier depuis l'accueil attend la fin de l'arrêt de l'éditeur (open).
 func (d *desk) goHomeTo(u string) {
-	_ = d.stop()
-	d.win.SetTitle("Croquis")
-	d.win.SetURL(u)
+	d.open.Lock()
+	defer d.open.Unlock()
+	_ = d.leave(u, "Croquis")
 }
 
 // openDir ouvre un dossier (topo, bibliothèque, ou topo et site d'une bibliothèque)
@@ -254,11 +328,10 @@ func (d *desk) openDir(dir string) error {
 	if !isTopoDir(abs) {
 		return fmt.Errorf("%s n'est ni un topo (topo.yaml) ni une bibliothèque (library.yaml)", abs)
 	}
-	if prev := d.stop(); prev == abs || d.busy(abs) {
-		d.goHome() // l'éditeur affiché est arrêté : sa page ne répondrait plus
+	if prev := d.leave(loadingURL(abs), "Croquis — "+filepath.Base(abs)); prev == abs || d.busy(abs) {
+		_ = d.leave("/", "Croquis") // accueil à la place de l'écran de chargement
 		return errors.New("l'éditeur précédent de ce dossier n'a pas fini de s'arrêter : réessayez dans un instant")
 	}
-	d.win.SetURL(loadingURL(abs))
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &session{dir: abs, cancel: cancel, done: make(chan error, 1)}
 	ready := make(chan string, 1)
@@ -270,6 +343,7 @@ func (d *desk) openDir(dir string) error {
 			RequireToken: true,
 			OpenURL:      d.app.Browser.OpenURL,
 			MenuBar:      d.menuBarFunc(),
+			Flushed:      d.pageFlushed,
 			Switcher:     d.switcher(),
 			BuildQuiet:   time.Second,
 			Logf:         log.Printf,
@@ -285,12 +359,11 @@ func (d *desk) openDir(dir string) error {
 		d.cur = s
 		d.mu.Unlock()
 		d.cfg.remember(abs)
-		d.win.SetTitle("Croquis — " + filepath.Base(abs))
 		d.win.SetURL(u)
 		return nil
 	case err := <-s.done:
 		cancel()
-		d.goHome()
+		_ = d.leave("/", "Croquis") // aucun éditeur en cours : l'accueil tout de suite
 		if err == nil {
 			err = errors.New("l'éditeur s'est arrêté au démarrage")
 		}
