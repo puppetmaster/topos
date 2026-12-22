@@ -174,6 +174,18 @@ try {
   ok('autre départ : envoyé à l\'enregistrement', await P.ev(`(${E}.payload().routes.find(r=>r.num==='3').line.starts||[]).length`) === 1);
   await P.press('z', 2, 'KeyZ'); await sleep(200); await P.press('z', 2, 'KeyZ'); await sleep(300);
   ok('autre départ : Ctrl+Z le retire', !(await P.ev(`(${r3}.line.starts||[]).length`)));
+  // style du tracé (fiche de la voie, « Sur la photo ») : tirets, liseré, épaisseur ; une étape d'annulation par réglage
+  await P.ev(`${E}.selectRoute(${r3}.id)`); await sleep(200);
+  await P.ev(`(()=>{const d=document.querySelector('#f-onphoto'); if (d && !d.open) d.open = true;})()`); await sleep(300);
+  const us = await P.ev(`${E}.S.undo.length`);
+  await P.ev(`document.querySelector('#f-ls-dash button[data-dash="dashed"]').click()`); await sleep(200);
+  ok('style : tirets enregistrés sur la voie', await P.ev(`JSON.stringify(${E}.payload().routes.find(r=>r.num==='3').line.style)`) === '{"dash":"dashed"}');
+  ok('style : tirets dessinés', await P.ev(`!!document.querySelector('#ov [data-line="'+${r3}.id+'"]').getAttribute('stroke-dasharray')`));
+  await P.ev(`(()=>{const s=document.querySelector('#f-ls-halo'); s.value='none'; s.dispatchEvent(new Event('change'));})()`); await sleep(200);
+  ok('style : sans liseré', await P.ev(`${r3}.line.style.halo`) === 'none');
+  ok('style : une étape d\'annulation', await P.ev(`${E}.S.undo.length`) >= us + 1);
+  await P.ev(`document.querySelector('#f-ls-dash button[data-dash=""]').click(); (()=>{const s=document.querySelector('#f-ls-halo'); s.value=''; s.dispatchEvent(new Event('change'));})()`); await sleep(200);
+  ok('style : « Hérité » partout retire le style', !(await P.ev(`${r3}.line.style`)));
   // à la chaîne : après chaque tracé, l'outil reste actif et passe à la voie suivante sans tracé, puis crée des voies
   await P.ev(`${E}.setMode('select'); ${E}.deselect()`); await sleep(200);
   const [ca, cb] = await P.ev(`(()=>{const ids=[]; for (let i=0;i<2;i++){ ${E}.addRoute(); ids.push(${E}.S.sel); } document.activeElement.blur(); ${E}.deselect(); return ids;})()`);

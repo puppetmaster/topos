@@ -11,6 +11,14 @@ text:
   grade: 1.0   # cotations sur les tracés
   name: 1.0    # noms le long des tracés
   badge: 1.0   # pastilles numérotées
+# Style des tracés, ajustable par photo (line_style) et par voie (line.style) :
+# width : épaisseur (facteur, 0,3 à 3) ; dash : solid (plein) | dotted (pointillés) |
+# dashed (tirets) ; halo : liseré autour du trait, auto (blanc, presque noir sous une
+# couleur claire) | none | "#rrggbb".
+lines:
+  width: 1.0
+  dash: solid
+  halo: auto
 # Relais : type des relais que la voie ne précise pas (line.belays, line.top).
 # relais | moulinette | rappel | chaine | non_relie | arbre | sommet | a_equiper
 belay:

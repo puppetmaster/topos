@@ -132,14 +132,16 @@ function renderSvg() {
   const narrow = el.stage.clientWidth < 600; // lu une fois : chaque lecture après un changement du DOM force une mise en page
   // tout ce dont dépend le dessin d'une voie, hors la voie elle-même (routeMemo)
   const common = JSON.stringify([k, S.W, S.H, S.photoId, sel != null, narrow, lw, bw, bsc, P, S.belayDefault, S.pitchPieces, S.pitchHalo,
-    S.warning, S.siteWarning, unknownBand().color, effScale(photo(), 'grade'), fontsKey(), tool && tool.rid]);
+    S.warning, S.siteWarning, unknownBand().color, effScale(photo(), 'grade'), fontsKey(), tool && tool.rid, topo.lines || null, (photo() || {}).line_style || null]);
   const seen = new Set();
   for (const r of routes) {
     const l = r.line, isSel = r.id === sel, dim = sel != null && !isSel, lay = layout.get(String(r.id));
     const plabels = (lay && lay.pitch_labels) || []; // grande voie : étiquettes des longueurs à la place de la cotation
     const col = r.color || unknownBand().color;
     const own = !!(r.warning || '').trim(); // interdiction propre : liseré rouge entre le halo et le trait
-    const w = lw / k, wh = (lw + (own ? 4.8 : 1.8) * u) / k;
+    const ls = effLineStyle(r, photo()), lwr = lw * ls.w; // style du tracé (thème × photo × voie)
+    const w = lwr / k, wh = (lwr + (own ? 4.8 : 1.8) * u * ls.w) / k;
+    const haloCol = c => ls.halo === 'none' ? 'none' : ls.halo === 'auto' ? haloOf(c) : ls.halo;
     const previewing = !!(tool && tool.rid === r.id);
     // photo petite (tablette, téléphone) : une voie choisie met les autres presque en retrait, pour que ses pastilles et sa cotation se lisent
     seen.add(r.id);
@@ -151,7 +153,9 @@ function renderSvg() {
     // grande voie : morceaux colorés par cotation + halo continu (comme le PDF et la page web) ;
     // pg sert aussi aux étiquettes et au surlignage d'une longueur de la voie choisie
     const pgAll = S.pitchPieces ? pitchGeom(r) : null, pg = isSel ? pgAll : null;
-    const dashed = r.status === 'project' ? `0 ${lw * 2.4}` : r.ext ? `${lw * 2.6} ${lw * 1.8}` : null; // en projet : pointillé de points ronds, comme le PDF ; voie voisine : tirets
+    // pointillé de points ronds (dotted, projets), comme le PDF ; tirets (dashed, voies voisines)
+    // tirets : les bouts ronds mangent une épaisseur de chaque espace, d'où un espace plus long que le tiret
+    const dashed = r.ext ? `${lwr * 2.6} ${lwr * 1.8}` : ls.dash === 'dashed' ? `${lwr * 2.6} ${lwr * 2.8}` : ls.dash === 'dotted' ? `0 ${lwr * 2.4}` : null;
     const pieces = pgAll ? pgAll.filter(x => x && !x.common) : [];
     if (l.points.length >= 2 && pieces.length && S.pitchHalo) {
       const hh = S.pitchHalo;
@@ -177,11 +181,11 @@ function renderSvg() {
       // autres départs (line.starts) : halos sous celui du tracé, traits par-dessus, à la couleur de la première longueur
       const sds = r.ext ? [] : startDs(r), scol = (pieces[0] && pieces[0].color) || col;
       for (const sd of sds) g.append(sv('path', { class: 'hit', 'data-route': r.id, d: sd, 'stroke-width': 16 * k, 'stroke-linecap': 'round' }),
-        sv('path', { class: 'starthalo', d: sd, fill: 'none', stroke: haloOf(scol), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
+        sv('path', { class: 'starthalo', d: sd, fill: 'none', stroke: haloCol(scol), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
       g.append(
         sv('path', { class: 'hit', 'data-route': r.id, d, 'stroke-width': 16 * k, 'stroke-linecap': 'round' }),
-        sv('path', { d, fill: 'none', stroke: haloOf(col), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
-      if (own) for (const x of [...sds, d]) g.append(sv('path', { class: 'warnline', d: x, fill: 'none', stroke: WARN_COLOR, 'stroke-width': lw + 3 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
+        sv('path', { d, fill: 'none', stroke: haloCol(col), 'stroke-width': wh * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
+      if (own) for (const x of [...sds, d]) g.append(sv('path', { class: 'warnline', d: x, fill: 'none', stroke: WARN_COLOR, 'stroke-width': lwr + 3 * u * ls.w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed, 'pointer-events': 'none' }));
       for (const sd of sds) g.append(sv('path', { class: 'startline', 'data-start-line': r.id, d: sd, fill: 'none', stroke: scol, 'stroke-width': w * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dashed }));
       // longueurs sans morceau (plus de longueurs que de relais, ou l'inverse) : le tracé garde la couleur de la voie
       const covered = pieces.length && pieces.length === belayEnds(l).length;

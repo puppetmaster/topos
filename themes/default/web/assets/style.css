@@ -207,7 +207,8 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 /* Épaisseur des tracés proportionnelle à la largeur affichée de la photo (cqw : la photo est
    un conteneur), plafonnée aux valeurs d'un grand écran : sur téléphone, le trait garde la
    même finesse par rapport au rocher. --lw : trait ; les autres épaisseurs en dérivent. */
-.photo-wrap { --lw: clamp(1.3px, .26cqw, 3.2px); }
+.photo-wrap { --lw0: clamp(1.3px, .26cqw, 3.2px); --lw: var(--lw0); }
+.photo-wrap .line { --lw: calc(var(--lw0) * var(--lwf, 1)); } /* épaisseur propre au tracé (style) */
 .photo-wrap { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; position: relative; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); background: #888; container-type: inline-size; }
 .photo-wrap img { width: 100%; height: 100%; object-fit: cover; }
 .overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -227,11 +228,14 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 /* départ commun : copie de la partie commune (dessinée par la référence), visible seulement quand la voie dérivée est active */
 .line.common { visibility: hidden; }
 .photo-wrap .line.common.is-active { visibility: visible; }
-.line .halo.dotted { stroke-dasharray: 0.1 9; stroke-width: calc(var(--lw) * 2.5); }
-.line .stroke.dotted { stroke-dasharray: 0.1 9; stroke-width: calc(var(--lw) * 1.56); }
+.line .halo.dotted { stroke-dasharray: 0.1 calc(var(--lw) * 3.6); stroke-width: calc(var(--lw) * 2.5); }
+.line .stroke.dotted { stroke-dasharray: 0.1 calc(var(--lw) * 3.6); stroke-width: calc(var(--lw) * 1.56); }
 /* voie d'un secteur voisin : tirets, plus discrète ; pastille au numéro de sa couleur */
 .line.border { opacity: .85; }
 .line.border .stroke, .line.border .halo { stroke-dasharray: 9 6; }
+/* tirets (style) : les bouts ronds mangent une épaisseur de chaque espace */
+.line.dashed:not(.border) .stroke, .line.dashed:not(.border) .halo { stroke-dasharray: calc(var(--lw) * 2.6) calc(var(--lw) * 2.8); }
+.line.nohalo:not(.warn) .halo { display: none; }
 .badge.border { color: var(--c); }
 .neighbors { margin: .3rem 0 0; font-size: .85rem; color: var(--muted, #666); }
 .belay-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }

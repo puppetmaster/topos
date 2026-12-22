@@ -142,13 +142,15 @@ type Overridden struct {
 	Belay  []string `json:"belay"`
 	// Pitches : réglages des grandes voies écrits (labels).
 	Pitches []string `json:"pitches"`
+	// Lines : réglages du style des tracés écrits (width, dash, halo).
+	Lines []string `json:"lines"`
 	// PDF : réglages de l'allure du PDF écrits.
 	PDF []string `json:"pdf"`
 }
 
 // EmptyOverridden : aucune surcharge (listes vides, jamais nulles en JSON).
 func EmptyOverridden() Overridden {
-	return Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}, Pitches: []string{}, PDF: []string{}}
+	return Overridden{Colors: []string{}, Bands: []string{}, Text: []string{}, Fonts: []string{}, Belay: []string{}, Pitches: []string{}, PDF: []string{}, Lines: []string{}}
 }
 
 // ReadOverriddenAt est ReadOverridden et renvoie la date de modification (ns) du
@@ -170,6 +172,7 @@ func ReadOverriddenAt(file string) (Overridden, int64, error) {
 		Colors map[string]any `yaml:"colors"`
 		Belay  map[string]any `yaml:"belay"`
 		Pitch  map[string]any `yaml:"pitches"`
+		Lines  map[string]any `yaml:"lines"`
 		PDF    map[string]any `yaml:"pdf"`
 	}
 	if err := yaml.Unmarshal(b, &d); err != nil {
@@ -183,7 +186,7 @@ func ReadOverriddenAt(file string) (Overridden, int64, error) {
 		slices.Sort(out)
 		return out
 	}
-	o.Fonts, o.Text, o.Belay, o.Pitches, o.PDF = keys(d.Fonts), keys(d.Text), keys(d.Belay), keys(d.Pitch), keys(d.PDF)
+	o.Fonts, o.Text, o.Belay, o.Pitches, o.PDF, o.Lines = keys(d.Fonts), keys(d.Text), keys(d.Belay), keys(d.Pitch), keys(d.PDF), keys(d.Lines)
 	if bm, ok := d.Colors["bands"].(map[string]any); ok {
 		o.Bands = keys(bm)
 	}
@@ -250,6 +253,31 @@ func checkOverrides(ov *model.ThemeOverrides, families []string) error {
 		if k != "labels" {
 			return bad("réglage de grande voie inconnu %q", k)
 		}
+	}
+	var ls model.LineStyle
+	for k, v := range ov.Lines {
+		if v == nil {
+			continue
+		}
+		num, isNum := v.(float64)
+		str, isStr := v.(string)
+		switch {
+		case k == "width" && isNum:
+			num = math.Round(num*100) / 100
+			ov.Lines[k], ls.Width = num, num
+		case k == "dash" && isStr:
+			ls.Dash = str
+		case k == "halo" && isStr:
+			str = strings.ToLower(str)
+			ov.Lines[k], ls.Halo = str, str
+		case k == "width" || k == "dash" || k == "halo":
+			return bad("lines.%s : valeur de mauvais type", k)
+		default:
+			return bad("réglage des tracés inconnu %q", k)
+		}
+	}
+	if err := ls.Validate(); err != nil {
+		return bad("tracés : %v", err)
 	}
 	if ov.Base != nil && *ov.Base != "" && *ov.Base != "default" && !IsVariant(*ov.Base) {
 		return bad("thème de base %q inconnu (%s)", *ov.Base, strings.Join(VariantNames(), ", "))
@@ -538,10 +566,10 @@ func Draft(topoDir, name string, allowExternal bool, ov model.ThemeOverrides) (*
 	if err != nil {
 		return fail(err)
 	}
-	th.Fonts, th.Colors, th.Text, th.Belay, th.Pitches, th.PDF, th.Base = d.Fonts, d.Colors, d.Text, d.Belay, d.Pitches, d.PDF, d.Base
+	th.Fonts, th.Colors, th.Text, th.Lines, th.Belay, th.Pitches, th.PDF, th.Base = d.Fonts, d.Colors, d.Text, d.Lines, d.Belay, d.Pitches, d.PDF, d.Base
 	return th, nil
 }
 
 func hasNulls(ov model.ThemeOverrides) bool {
-	return len(ov.Colors)+len(ov.Bands)+len(ov.Text)+len(ov.Fonts)+len(ov.Belay)+len(ov.Pitches)+len(ov.PDF) > 0 || ov.Base != nil
+	return len(ov.Colors)+len(ov.Bands)+len(ov.Text)+len(ov.Fonts)+len(ov.Belay)+len(ov.Pitches)+len(ov.PDF)+len(ov.Lines) > 0 || ov.Base != nil
 }

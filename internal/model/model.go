@@ -340,6 +340,8 @@ type Photo struct {
 	// TextScale : facteurs de taille du texte écrit sur les tracés de cette
 	// photo (cotations, noms, pastilles), multipliés par ceux du thème. Nil = 1.
 	TextScale *TextScale `yaml:"text_scale,omitempty"`
+	// LineStyle : style des tracés de cette photo (nil : celui du thème), ajustable par voie.
+	LineStyle *LineStyle `yaml:"line_style,omitempty"`
 	// References : images de calque (tracés d'un autre ouvreur…), réservées à
 	// l'éditeur. Jamais utilisées par le PDF ni par le site.
 	References []Reference `yaml:"references,omitempty"`
@@ -602,6 +604,8 @@ type Line struct {
 	// NameSize : facteur de taille du nom de cette voie (nil = 1), multiplié par
 	// ceux du thème et de la photo.
 	NameSize *float64 `yaml:"name_size,omitempty"`
+	// Style : épaisseur, trait et liseré de ce tracé (nil : ceux de la photo et du thème).
+	Style *LineStyle `yaml:"style,omitempty"`
 }
 
 // Belay : un relais intermédiaire, au point At du tracé. Type vide : type par

@@ -183,6 +183,7 @@ const photoPayload = p => ({
   overlay: p.overlay || '',
   pdf_side: p.pdf_side || '',
   text_scale: tscale(p),
+  line_style: p.line_style || {},
   annotations: annotClean(p.annotations),
   references: p.references.map(r => ({
     orig: S.refOrig.has(r.rid) ? S.refOrig.get(r.rid) : -1,
@@ -223,6 +224,22 @@ const tscale = p => { const t = p.text_scale || {}; return { grade: r2(t.grade |
 
 // facteurs effectifs : thème (topo.text) × photo
 const effScale = (p, k) => ((topo.text && topo.text[k]) || 1) * (p ? tscale(p)[k] : 1);
+
+// style effectif d'un tracé (render.EffLineStyle) : épaisseur = thème (topo.lines) × photo
+// (line_style) × tracé (line.style) ; trait et liseré du niveau le plus précis ; un projet
+// sans trait choisi sur son tracé reste en pointillés
+function effLineStyle(r, p) {
+  let w = 1, dash = 'solid', halo = 'auto';
+  const own = r.line && r.line.style;
+  for (const s of [topo.lines, p && p.line_style, own]) {
+    if (!s) continue;
+    w *= s.width || 1;
+    if (s.dash) dash = s.dash;
+    if (s.halo) halo = s.halo;
+  }
+  if (r.status === 'project' && !(own && own.dash)) dash = 'dotted';
+  return { w: Math.max(0.3, Math.min(3, w)), dash, halo };
+}
 
 // ----- enregistrement automatique : ce qui s'écrit, et quand (voir autosave.js) -----
 // clé de comparaison : ce qui serait écrit, sans les positions dans le fichier (orig), qui changent à chaque enregistrement

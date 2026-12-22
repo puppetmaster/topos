@@ -101,7 +101,7 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		"title": t.Title, "subtitle": t.Subtitle, "grading": t.System.Name(),
 		// premiers pas : auteurs encore ceux du squelette, publication réglée
 		"authorsDefault": authorsDefault(t), "publishSet": t.Publish != nil && t.Publish.Git != "",
-		"fonts": th.Fonts, "text": th.Text, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": scrubPaths(berr),
+		"fonts": th.Fonts, "text": th.Text, "lines": th.Lines, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": scrubPaths(berr),
 		"pdf": s.opts.PDF, "pdfReady": hasPDF, "typst": typstAvailable(), "gs": ghostscriptAvailable(), "previewPort": s.previewPort, "previewOrigin": s.previewOrigin(),
 	})
 }
@@ -206,7 +206,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	// fait maintenant : une écriture entre-temps associerait l'ancien contenu à une date neuve.
 	v.MTime = sec.MTime
 	for _, p := range sec.Photos {
-		pj := photoJSON{ID: p.ID, File: p.File, Caption: p.Caption, Credit: p.Credit, NoTitle: p.NoTitle, Part: p.Part, Zoom: p.Zoom, URL: s.mediaURL(p.Abs), W: p.Width, H: p.Height, Overlay: p.Overlay, PDFSide: p.PDFSide, TextScale: p.TextScale.Eff(), References: []refJSON{}, Annotations: p.Annotations}
+		pj := photoJSON{ID: p.ID, File: p.File, Caption: p.Caption, Credit: p.Credit, NoTitle: p.NoTitle, Part: p.Part, Zoom: p.Zoom, URL: s.mediaURL(p.Abs), W: p.Width, H: p.Height, Overlay: p.Overlay, PDFSide: p.PDFSide, TextScale: p.TextScale.Eff(), LineStyle: lineStyleOf(p.LineStyle), References: []refJSON{}, Annotations: p.Annotations}
 		if pj.Annotations == nil {
 			pj.Annotations = []model.Annotation{}
 		}
@@ -319,4 +319,12 @@ func authorsDefault(t *model.Topo) bool {
 		}
 	}
 	return true
+}
+
+// lineStyleOf : style de photo, vide si absent.
+func lineStyleOf(s *model.LineStyle) model.LineStyle {
+	if s == nil {
+		return model.LineStyle{}
+	}
+	return *s
 }

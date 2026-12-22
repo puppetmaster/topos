@@ -467,6 +467,11 @@ func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, id
 	if l.NameSize != nil && !ValidTextScale(*l.NameSize) {
 		errf(rw, "%s.name_size %v hors de [%v, %v]", key, *l.NameSize, MinTextScale, MaxTextScale)
 	}
+	if l.Style != nil {
+		if err := l.Style.Validate(); err != nil {
+			errf(rw, "%s.style : %v", key, err)
+		}
+	}
 	if !ValidNameSide(l.NameSide) {
 		errf(rw, "%s.name_side %q inconnu (left|right|on)", key, l.NameSide)
 	}
@@ -563,6 +568,11 @@ func checkPhoto(c *checker, where string, p *Photo, ids map[string]bool, aspects
 			if !ValidTextScale(f.v) {
 				errf(where, "photo %q : text_scale.%s %v hors de [%v, %v]", p.ID, f.k, f.v, MinTextScale, MaxTextScale)
 			}
+		}
+	}
+	if p.LineStyle != nil {
+		if err := p.LineStyle.Validate(); err != nil {
+			errf(where, "photo %q : line_style : %v", p.ID, err)
 		}
 	}
 	checkPhotoRefs(c, where, p)

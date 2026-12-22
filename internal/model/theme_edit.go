@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -25,6 +26,8 @@ type ThemeOverrides struct {
 	Pitches map[string]*bool `json:"pitches"`
 	// PDF : allure du PDF ; scale, margin, corners (nombres), titles, footer (chaînes).
 	PDF map[string]any `json:"pdf"`
+	// Lines : style des tracés ; width (nombre), dash, halo (chaînes).
+	Lines map[string]any `json:"lines"`
 	// Base : variante embarquée de départ ; nil = ne pas toucher, "" = retirer (thème par défaut).
 	Base *string `json:"base"`
 }
@@ -72,11 +75,17 @@ func (o ThemeOverrides) HasValues() bool {
 			return true
 		}
 	}
+	for _, v := range o.Lines {
+		if v != nil {
+			return true
+		}
+	}
 	return o.Base != nil && *o.Base != ""
 }
 
 var (
-	themeKeyOrder   = []string{"name", "base", "fonts", "text", "belay", "pitches", "pdf", "colors"}
+	themeKeyOrder   = []string{"name", "base", "fonts", "text", "lines", "belay", "pitches", "pdf", "colors"}
+	themeLinesOrder = []string{"width", "dash", "halo"}
 	themePDFOrder   = []string{"scale", "margin", "corners", "illustration_corners", "titles", "footer", "portrait"}
 	themeColorOrder = []string{"text", "muted", "background", "accent", "badge", "bands"}
 	themeFontOrder  = []string{"title", "body"}
@@ -246,7 +255,31 @@ func ApplyThemeOverrides(root *yaml.Node, ov ThemeOverrides) {
 			mapSet(s, k, seq, themePDFOrder)
 		}
 	}
-	for _, k := range []string{"fonts", "text", "belay", "pitches", "pdf", "colors"} {
+	for k, v := range ov.Lines {
+		if v == nil {
+			if s := themeSection(root, "lines", themeKeyOrder, false); s != nil {
+				mapDel(s, k)
+			}
+			continue
+		}
+		s := themeSection(root, "lines", themeKeyOrder, true)
+		switch x := v.(type) {
+		case float64:
+			if _, cur := mapGet(s, k); cur != nil && cur.Kind == yaml.ScalarNode {
+				if f, err := strconv.ParseFloat(cur.Value, 64); err == nil && f == x {
+					continue
+				}
+			}
+			mapSet(s, k, floatNode(x), themeLinesOrder)
+		case string:
+			if strings.HasPrefix(x, "#") {
+				setQuoted(s, k, x, themeLinesOrder)
+			} else {
+				setStr(s, k, x, false, themeLinesOrder)
+			}
+		}
+	}
+	for _, k := range []string{"fonts", "text", "lines", "belay", "pitches", "pdf", "colors"} {
 		dropIfEmpty(root, k)
 	}
 }

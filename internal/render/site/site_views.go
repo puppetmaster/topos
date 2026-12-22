@@ -5,6 +5,7 @@ package site
 import (
 	"html/template"
 	"strconv"
+	"strings"
 
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
@@ -322,8 +323,12 @@ type LineView struct {
 	// StartPath : autres départs de la voie (un sous-chemin chacun, vide sans) ; StartColor : leur couleur.
 	StartPath, StartColor string
 	Dotted                bool
-	Relays                []RelayView
-	LabelPos              PctPoint
+	// LineWidth, Dash, LineHalo : style du tracé (render.EffLineStyle).
+	LineWidth float64
+	Dash      string
+	LineHalo  string
+	Relays    []RelayView
+	LabelPos  PctPoint
 	// Recalls : étiquettes de rappel posées sur le tracé (même pastille que LabelPos).
 	Recalls []PctPoint
 	// Border : voie d'un secteur voisin (tirets) ; Href : sa fiche, sur la page de ce secteur.
@@ -421,4 +426,32 @@ type RouteView struct {
 	// PitchDetails : une longueur au moins dit autre chose que sa cotation (mètres,
 	// dégaines, nom, description) ; sinon pas de tableau, les cotations étant sur la ligne du nom.
 	PitchDetails bool
+}
+
+// StyleClass : classes du groupe du tracé pour son style (tirets, sans liseré).
+func (l *LineView) StyleClass() string {
+	c := ""
+	if l.Dash == model.DashDashed {
+		c += " dashed"
+	}
+	if l.LineHalo == model.HaloNone {
+		c += " nohalo"
+	}
+	return c
+}
+
+// LineWidthFactor : facteur d'épaisseur à poser en variable CSS (--lwf), vide pour 1.
+func (l *LineView) LineWidthFactor() string {
+	if l.LineWidth == 0 || l.LineWidth == 1 {
+		return ""
+	}
+	return strconv.FormatFloat(l.LineWidth, 'f', 2, 64)
+}
+
+// HaloColor : couleur imposée du liseré (#rrggbb), vide si automatique ou absent.
+func (l *LineView) HaloColor() string {
+	if strings.HasPrefix(l.LineHalo, "#") {
+		return l.LineHalo
+	}
+	return ""
 }

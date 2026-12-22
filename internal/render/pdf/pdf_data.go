@@ -387,12 +387,17 @@ type LegendItem struct {
 
 // Line : tracé d'une voie (coordonnées normalisées ; segments = c1x c1y c2x c2y x y).
 type Line struct {
-	Num    string       `json:"num"`
-	Color  string       `json:"color"`
-	Text   string       `json:"text"`
-	Dotted bool         `json:"dotted"`
-	Start  [2]float64   `json:"start"`
-	Segs   [][6]float64 `json:"segs"`
+	Num    string `json:"num"`
+	Color  string `json:"color"`
+	Text   string `json:"text"`
+	Dotted bool   `json:"dotted"`
+	// Width : facteur d'épaisseur du trait ; Dash : solid | dotted | dashed ; Halo : liseré
+	// auto | none | #rrggbb (render.EffLineStyle).
+	Width float64      `json:"width"`
+	Dash  string       `json:"dash"`
+	Halo  string       `json:"halo"`
+	Start [2]float64   `json:"start"`
+	Segs  [][6]float64 `json:"segs"`
 	// Starts : autres départs de la voie (même forme qu'un morceau : couleur, départ, segments).
 	Starts []Piece    `json:"starts,omitempty"`
 	Relays []Relay    `json:"relays"`

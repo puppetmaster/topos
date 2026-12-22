@@ -43,6 +43,8 @@ type lineJSON struct {
 	NameSide string   `json:"name_side"`
 	// NameSize : facteur de taille du nom (nil = 1), voir model.Line.
 	NameSize *float64 `json:"name_size"`
+	// Style : épaisseur, trait et liseré du tracé (absent : ceux de la photo et du thème).
+	Style *model.LineStyle `json:"style,omitempty"`
 }
 
 type routeJSON struct {
@@ -135,7 +137,9 @@ type photoJSON struct {
 	PDFSide string `json:"pdf_side"`
 	// TextScale : facteurs de taille du texte de la photo (1 par défaut), à
 	// multiplier par ceux du thème (/api/topo : text).
-	TextScale  model.TextScale `json:"text_scale"`
+	TextScale model.TextScale `json:"text_scale"`
+	// LineStyle : style des tracés de la photo (vide : celui du thème, /api/topo : lines).
+	LineStyle  model.LineStyle `json:"line_style"`
 	References []refJSON       `json:"references"`
 	// Annotations : tracés libres, textes, pictogrammes et zones de la photo.
 	Annotations []model.Annotation `json:"annotations"`
@@ -275,7 +279,7 @@ func lineToJSON(l *model.Line) *lineJSON {
 		starts = append(starts, model.Start{At: s.At, Points: append([][2]float64{}, s.Points...)})
 	}
 	return &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Starts: starts, Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, Labels: append([]float64(nil), l.Labels...), GradePos: l.GradePos, PitchPos: l.PitchPos,
-		Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize}
+		Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize, Style: l.Style}
 }
 
 // lineFromJSON vérifie un tracé reçu de la voie num et le convertit (points ramenés dans [0,1]).
@@ -374,5 +378,13 @@ func lineFromJSON(num string, lj *lineJSON, photoIDs map[string]bool) (*model.Li
 		return nil, badReqf("voie %q : name_size doit être dans [%v, %v]", num, model.MinTextScale, model.MaxTextScale)
 	}
 	l.NameOnLine, l.NameAt, l.NameSide, l.NameSize = lj.Name, lj.NameAt, lj.NameSide, lj.NameSize
+	if st := lj.Style; st != nil {
+		if err := st.Validate(); err != nil {
+			return nil, badReqf("voie %q : style : %v", num, err)
+		}
+		if n := st.Normalized(); !n.IsZero() {
+			l.Style = &n
+		}
+	}
 	return l, nil
 }

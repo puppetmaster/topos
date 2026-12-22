@@ -287,6 +287,11 @@ func applyPhotos(root *yaml.Node, photos []PhotoEdit) error {
 			}
 			setStr(pn, "pdf_side", *pe.PDFSide, true, photoKeyOrder)
 		}
+		if pe.LineStyle != nil {
+			if err := setLineStyle(pn, "line_style", pe.LineStyle, photoKeyOrder); err != nil {
+				return fmt.Errorf("photo %q : %w", pe.ID, err)
+			}
+		}
 		if pe.TextScale != nil {
 			if err := setTextScale(pn, *pe.TextScale); err != nil {
 				return fmt.Errorf("photo %q : %w", pe.ID, err)

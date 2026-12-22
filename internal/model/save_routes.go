@@ -225,6 +225,9 @@ func applyLine(ln *yaml.Node, l *Line, implicitPhoto bool) error {
 	} else {
 		setScalar(ln, "name_size", fmtNum(*l.NameSize), "!!float", lineKeyOrder)
 	}
+	if err := setLineStyle(ln, "style", l.Style, lineKeyOrder); err != nil {
+		return err
+	}
 	if l.NameSide == "" || l.NameSide == DefaultNameSide {
 		mapDel(ln, "name_side")
 	} else {

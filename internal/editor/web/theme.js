@@ -84,7 +84,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   function shape(v) {
     const bands = {};
     for (const [k, b] of Object.entries(v.bands)) bands[k] = { bg: b.bg, text: b.explicit_text ? b.text : '' };
-    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay }, pitches: { ...v.pitches }, pdf: { ...v.pdf, portrait: (v.pdf.portrait || []).join(',') }, base: meta.base || 'default' };
+    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay }, pitches: { ...v.pitches }, lines: { width: 1, dash: 'solid', halo: 'auto', ...v.lines }, pdf: { ...v.pdf, portrait: (v.pdf.portrait || []).join(',') }, base: meta.base || 'default' };
   }
   function adopt(m) {
     meta = m;
@@ -153,7 +153,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   function overrides(f) {
     const F = f || FF();
     const S = JSON.parse(savedJSON);
-    const o = { colors: {}, bands: {}, text: {}, fonts: {}, belay: {}, pitches: {}, pdf: {} };
+    const o = { colors: {}, bands: {}, text: {}, fonts: {}, belay: {}, pitches: {}, pdf: {}, lines: {} };
     for (const [k] of COLOR_KEYS) if (F.colors[k] !== S.colors[k]) o.colors[k] = ThemeColor.norm(F.colors[k]) === D.colors[k] ? null : ThemeColor.norm(F.colors[k]);
     for (const k of Object.keys(F.bands)) {
       if (same(F.bands[k], S.bands[k])) continue;
@@ -163,6 +163,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     for (const [k] of FONT_KEYS) if (F.fonts[k] !== S.fonts[k]) o.fonts[k] = F.fonts[k] === D.fonts[k] ? null : F.fonts[k];
     if (F.belay.default !== S.belay.default) o.belay.default = F.belay.default === D.belay.default ? null : F.belay.default;
     if (F.pitches.labels !== S.pitches.labels) o.pitches.labels = F.pitches.labels === D.pitches.labels ? null : F.pitches.labels;
+    for (const k of ['width', 'dash', 'halo']) if (F.lines[k] !== S.lines[k]) o.lines[k] = F.lines[k] === D.lines[k] ? null : F.lines[k];
     for (const k of PDF_KEYS) if (F.pdf[k] !== S.pdf[k]) o.pdf[k] = F.pdf[k] === D.pdf[k] ? null : F.pdf[k];
     if (typeof o.pdf.portrait === 'string') o.pdf.portrait = o.pdf.portrait.split(',').filter(Boolean);
     if (F.base !== S.base) o.base = F.base === 'default' ? '' : F.base;
@@ -441,6 +442,16 @@ PAGES['topo-theme'] = async function themePage(key) {
       h('div', { class: 'cfield' }, resetBtn('les étiquettes des longueurs', () => F.pitches.labels === D.pitches.labels, () => { F.pitches.labels = D.pitches.labels; })));
   }
 
+  // tracés : épaisseur, trait et liseré (thème : lines), ajustables par photo et par voie
+  function linesCard() {
+    const ctl = LineStyleCtl({ idp: 'th-lines', get: () => F.lines, disabled: readOnly,
+      set: s => { F.lines = { width: 1, dash: 'solid', halo: 'auto', ...s }; changed(true); } });
+    syncers.push(ctl.refresh);
+    return card('Tracés', ctl.el,
+      h('p', { class: 'note' }, 'Pour toutes les photos du topo ; chaque photo, puis chaque voie, peut avoir le sien.'),
+      h('div', { class: 'cfield' }, resetBtn('le style des tracés', () => same(F.lines, D.lines), () => { F.lines = { ...D.lines }; })));
+  }
+
   // ----- style du PDF : variante de départ (base) et allure -----
   // Changer de style enregistre aussitôt puis relit le thème : les valeurs « d'origine » (D) deviennent
   // celles du nouveau style ; vos réglages personnels restent appliqués par-dessus.
@@ -684,7 +695,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     try { detail.open = sessionStorage.getItem('topo.theme.detail') === '1'; } catch (e) { /* stockage indisponible */ }
     detail.addEventListener('toggle', () => { try { sessionStorage.setItem('topo.theme.detail', detail.open ? '1' : '0'); } catch (e) { /* ignoré */ } });
     el.body.replaceChildren(
-      h('div', { class: 'tcol' }, styleCard(), pdfCard(), paletteCard(), sizeCard(), fontChoiceCard(), belayCard(), pitchesCard(), detail),
+      h('div', { class: 'tcol' }, styleCard(), pdfCard(), paletteCard(), sizeCard(), fontChoiceCard(), belayCard(), pitchesCard(), linesCard(), detail),
       previewWrap);
     sync();
     realPreview(true);

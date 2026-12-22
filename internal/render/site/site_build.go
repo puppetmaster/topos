@@ -414,7 +414,7 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	d.WriteString(segPath(lv.Segs))
 	v := &LineView{
 		RouteID: routeID(lv.Route.Num), Num: lv.Route.Num, Label: lv.Route.Name, Band: lv.Route.Parsed.Band,
-		Color: lv.Color, TextColor: lv.TextColor, Path: d.String(), Dotted: lv.Dotted, Warned: lv.Warned, WarnSide: lv.WarnSide, WarnOwn: lv.WarnOwn,
+		Color: lv.Color, TextColor: lv.TextColor, Path: d.String(), Dotted: lv.Dotted, LineWidth: lv.Width, Dash: lv.Dash, LineHalo: lv.Halo, Warned: lv.Warned, WarnSide: lv.WarnSide, WarnOwn: lv.WarnOwn,
 		LabelPos:  PctPoint{lv.Label.X * 100, lv.Label.Y * 100},
 		BadgeEasy: lv.BadgeEasy, BadgeHard: lv.BadgeHard,
 		Grade: lv.Grade, GradePos: PctPoint{lv.GradePos.X * 100, lv.GradePos.Y * 100},

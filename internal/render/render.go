@@ -4,6 +4,7 @@ package render
 
 import (
 	"context"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -70,8 +71,13 @@ type LineView struct {
 	Route     *model.Route
 	Color     string
 	TextColor string
-	Dotted    bool
-	Segs      []geom.Bezier
+	Dotted    bool // trait en pointillés (Dash == dotted)
+	// Width, Dash, Halo : style effectif du tracé (EffLineStyle) : facteur d'épaisseur,
+	// solid | dotted | dashed, liseré auto | none | #rrggbb.
+	Width float64
+	Dash  string
+	Halo  string
+	Segs  []geom.Bezier
 	// Starts : autres départs de la voie (model.Line.Starts), chacun de son pied à la
 	// jonction avec Segs ; dessinés comme le tracé, sans pastille ni relais.
 	Starts [][]geom.Bezier
@@ -130,6 +136,33 @@ type LineView struct {
 	// de l'endroit de départ dans le tracé effectif de la référence.
 	Ref     *model.Route
 	FromIdx int
+}
+
+// EffLineStyle renvoie le style effectif d'un tracé l de la photo p : épaisseur = thème × photo ×
+// tracé ; trait et liseré : ceux du tracé, sinon de la photo, sinon du thème. Un projet sans
+// trait choisi sur son tracé reste en pointillés.
+func EffLineStyle(th *theme.Theme, p *model.Photo, l *model.Line, project bool) (width float64, dash, halo string) {
+	levels := []*model.LineStyle{&th.Lines, p.LineStyle}
+	if l != nil {
+		levels = append(levels, l.Style)
+	}
+	width, dash, halo = 1, model.DashSolid, model.HaloAuto
+	for _, s := range levels {
+		if s == nil {
+			continue
+		}
+		width *= one(s.Width)
+		if s.Dash != "" {
+			dash = s.Dash
+		}
+		if s.Halo != "" {
+			halo = s.Halo
+		}
+	}
+	if project && (l == nil || l.Style == nil || l.Style.Dash == "") {
+		dash = model.DashDotted
+	}
+	return math.Max(model.MinLineWidth, math.Min(width, model.MaxLineWidth)), dash, halo
 }
 
 // StartColor : couleur des autres départs d'une voie : celle de sa première longueur
@@ -710,20 +743,22 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	var out []LineView
 	for i, g := range Layout(in, p.Aspect(), PhotoScales(rc.Theme, p)) {
 		r := routes[i]
+		w, dash, halo := EffLineStyle(rc.Theme, p, r.Line, r.IsProject())
 		lv := LineView{
 			Route:     r,
 			Color:     rc.Theme.BandColor(r.Parsed.Band),
 			TextColor: rc.Theme.BandText(r.Parsed.Band),
-			Dotted:    r.IsProject(),
-			Segs:      g.Segs,
-			Starts:    g.Starts,
-			Label:     g.Label,
-			Recalls:   g.Recalls,
-			Leader:    g.Leader,
-			Foot:      g.Foot,
-			Grade:     g.Grade,
-			GradePos:  g.GradePos,
-			NameText:  g.NameText, NamePath: g.NamePath, NameScale: g.NameScale, NameFactor: g.NameFactor,
+			Dotted:    dash == model.DashDotted,
+			Width:     w, Dash: dash, Halo: halo,
+			Segs:     g.Segs,
+			Starts:   g.Starts,
+			Label:    g.Label,
+			Recalls:  g.Recalls,
+			Leader:   g.Leader,
+			Foot:     g.Foot,
+			Grade:    g.Grade,
+			GradePos: g.GradePos,
+			NameText: g.NameText, NamePath: g.NamePath, NameScale: g.NameScale, NameFactor: g.NameFactor,
 			GradeScale: g.GradeScale, BadgeScale: g.BadgeScale,
 		}
 		lv.Relays, lv.PitchLabels, lv.PitchPieces, lv.PointSegs = g.Relays, g.PitchLabels, g.PitchPieces, g.PointSegs
@@ -745,7 +780,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 			}
 		}
 		if br := borders[r]; br != nil {
-			lv.Border, lv.Dotted = br, false
+			lv.Border, lv.Dotted, lv.Dash = br, false, model.DashDashed
 			out = append(out, lv)
 			continue
 		}
