@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private static final int REQ_DIR = 1;
     private static final int REQ_FILE = 2;
     private static final int LOG_LINES = 200;
+    static final String TAG = "croquis";
 
     // L'éditeur (processus libtopo.so) appartient au processus de l'application, pas à la fenêtre : Android peut
     // détruire puis recréer l'activité (mémoire, retour depuis le navigateur après « Se connecter à GitHub ») sans
@@ -464,6 +465,8 @@ public class MainActivity extends Activity {
                         ready = true;
                         final String url = line.substring("TOPO_READY ".length()).trim();
                         readyURL = url;
+                        // sans le jeton : adresse seule (essais sur émulateur de la CI, adb logcat)
+                        android.util.Log.i(TAG, "éditeur prêt : " + Uri.parse(url).getAuthority());
                         final MainActivity a = current;
                         if (a != null) a.runOnUiThread(() -> {
                             a.web.clearHistory();
@@ -511,6 +514,7 @@ public class MainActivity extends Activity {
     }
 
     static void addLog(String line) {
+        android.util.Log.i(TAG, line); // aussi dans adb logcat (développeurs, essais de la CI)
         synchronized (log) {
             log.addLast(line);
             while (log.size() > LOG_LINES) log.removeFirst();

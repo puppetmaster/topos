@@ -23,32 +23,22 @@ func TestScreensChromium(t *testing.T) {
 // Ignoré sans node ou Chromium (CHROMIUM : chemin du navigateur), et avec -short.
 func runChromium(t *testing.T, script, dir, work string) {
 	t.Helper()
-	if testing.Short() {
-		t.Skip("-short : parcours Chromium ignoré")
-	}
-	t.Parallel() // navigateur et serveur à soi (port, dossier, cache) ; XDG : TestMain
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("node absent : parcours Chromium ignoré")
-	}
-	chromium := os.Getenv("CHROMIUM")
-	if chromium == "" {
-		for _, name := range []string{"chromium", "chromium-browser", "google-chrome", "google-chrome-stable"} {
-			if p, err := exec.LookPath(name); err == nil {
-				chromium = p
-				break
-			}
-		}
-	}
-	if chromium == "" {
-		t.Skip("Chromium absent : parcours ignoré")
-	}
+	runChromiumWith(t, script, dir, work, Options{})
+}
+
+// runChromiumWith : runChromium avec des options de l'éditeur (Dir, Addr et Ready imposés).
+// Au retour, l'éditeur est arrêté.
+func runChromiumWith(t *testing.T, script, dir, work string, opts Options) {
+	t.Helper()
+	node, chromium := chromiumTools(t)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan string, 1)
 	done := make(chan error, 1)
 	go func() {
-		done <- Serve(ctx, Options{Dir: dir, Addr: "127.0.0.1:0", Ready: func(editorAddr, _, _ string) { ready <- editorAddr }})
+		opts.Dir, opts.Addr = dir, "127.0.0.1:0"
+		opts.Ready = func(editorAddr, _, _ string) { ready <- editorAddr }
+		done <- Serve(ctx, opts)
 	}()
 	defer func() {
 		cancel()
@@ -65,10 +55,43 @@ func runChromium(t *testing.T, script, dir, work string) {
 		t.Fatal("serveur non démarré")
 	}
 
+	runNodeScript(ctx, t, node, script, "BASE=http://"+addr, "CHROMIUM="+chromium, "TOPO_DIR="+dir, "WORK="+filepath.Join(work, "chromium"))
+}
+
+// chromiumTools : node et Chromium (CHROMIUM : chemin du navigateur) ; le test est ignoré sans eux, et avec -short.
+// Le test passe en parallèle : navigateur et serveur à soi (port, dossier, cache) ; XDG : TestMain.
+func chromiumTools(t *testing.T) (node, chromium string) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("-short : parcours Chromium ignoré")
+	}
+	t.Parallel()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node absent : parcours Chromium ignoré")
+	}
+	chromium = os.Getenv("CHROMIUM")
+	if chromium == "" {
+		for _, name := range []string{"chromium", "chromium-browser", "google-chrome", "google-chrome-stable"} {
+			if p, err := exec.LookPath(name); err == nil {
+				chromium = p
+				break
+			}
+		}
+	}
+	if chromium == "" {
+		t.Skip("Chromium absent : parcours ignoré")
+	}
+	return node, chromium
+}
+
+// runNodeScript lance le scénario testdata/script avec les variables env ; un échec fait échouer le test.
+func runNodeScript(ctx context.Context, t *testing.T, node, script string, env ...string) {
+	t.Helper()
 	cctx, ccancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer ccancel()
 	cmd := exec.CommandContext(cctx, node, filepath.Join("testdata", script))
-	cmd.Env = append(os.Environ(), "BASE=http://"+addr, "CHROMIUM="+chromium, "TOPO_DIR="+dir, "WORK="+filepath.Join(work, "chromium"))
+	cmd.Env = append(os.Environ(), env...)
 	out, err := cmd.CombinedOutput()
 	t.Logf("%s", out)
 	if err != nil {

@@ -252,8 +252,13 @@ function orpHostChoice(act) {
     card('GitHub', 'le plus courant', 'Page web gratuite. Publication automatique quand vous êtes plusieurs.', act.github),
     card('Codeberg', null, 'Association à but non lucratif, en Europe. Page web gratuite.', act.codeberg),
     card('Mon propre serveur', null, 'Forgejo ou Gitea : sauvegarde seulement, pas de page web.', act.other),
-    orpEl('p', { class: 'orp-hostnote' }, 'Un seul compte par appareil, pour publier comme pour retrouver vos topos ; vous pourrez en changer.'));
+    orpEl('p', { class: 'orp-hostnote' }, 'Un seul compte par appareil, pour publier comme pour retrouver vos topos ; vous pourrez en changer.'),
+    // le service hébergé (croquis-host) a ses propres comptes, sur invitation : il reste à part, une ligne y renvoie
+    orpEl('p', { class: 'orp-hostnote orp-hosted' }, 'Un club ou une fédération ? Le service hébergé croquis-host s\'utilise dans le navigateur, avec ses propres comptes sur invitation : ',
+      orpEl('button', { type: 'button', class: 'orp-link', onclick: () => window.open(ORP_HOSTED_DOC, '_blank', 'noopener') }, 'en savoir plus'), '.'));
 }
+// guide du service hébergé (docs/guide/service-heberge.md), ouvert dans le navigateur (application : celui du système)
+const ORP_HOSTED_DOC = 'https://github.com/puppetmaster/topos/blob/main/docs/guide/service-heberge.md';
 
 /** @returns {any} */
 function orpEl(tag, attrs, ...kids) {

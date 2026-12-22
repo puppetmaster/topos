@@ -222,8 +222,19 @@ try {
   await P.ev(`document.querySelector('.pubbtn').click()`);
   await P.waitFor(`!!document.querySelector('.modal.pub .pubbody') && document.querySelector('.modal.pub .pubbody').textContent.length > 20`, 15000);
   ok('Publier : la fenêtre s\'ouvre et propose un hébergeur', await P.ev(`/GitHub|Codeberg|hébergeur/i.test(document.querySelector('.modal.pub').textContent)`), await P.ev(`document.querySelector('.modal.pub').textContent.slice(0, 200)`));
+  ok('Publier sans compte : PDF et site en fichiers', await P.ev(`/PDF complet/.test(document.querySelector('.modal.pub .puboffline').textContent) && /Télécharger le site/.test(document.querySelector('.modal.pub .puboffline').textContent)`));
   await P.press('Escape'); await sleep(200);
   ok('Publier : Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.pub')`));
+
+  // Télécharger le site, sans compte : construit puis téléchargé (archive zip), écran « Site prêt »
+  await P.ev(`document.querySelector('.pubbtn').click()`);
+  await P.waitFor(`!!document.querySelector('.modal.pub .puboffline')`, 15000);
+  await P.ev(`[...document.querySelectorAll('.modal.pub .puboffline button')].find(b => /site/.test(b.textContent)).click()`);
+  await P.waitFor(`!document.querySelector('.modal.pub') && !!document.querySelector('.modal.dlg [aria-label="Télécharger le site"]')`, 5000);
+  await P.ev(`(() => { const c = document.querySelector('.modal.dlg .dlgcheck input'); if (c.checked) c.click(); document.querySelector('.modal.dlg .dlgactions .primary').click(); })()`);
+  await P.waitFor(`!!document.querySelector('.modal.dlg [aria-label="Site prêt"]')`, 60000);
+  ok('site : archive prête et téléchargeable', await P.ev(`fetch('/api/site.zip').then(r => r.ok && r.headers.get('Content-Type') === 'application/zip')`));
+  await P.ev(`document.querySelector('.modal.dlg .dlgactions .primary').click()`); await sleep(200);
 
   // Pour l'imprimerie : papier dans une liste, dos calculé (son champ n'apparaît que si l'imprimeur a donné sa valeur),
   // une valeur illisible bloque le bouton

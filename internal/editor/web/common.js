@@ -60,6 +60,20 @@ async function api(url, opts) {
   return j;
 }
 
+// Enregistrements en attente de la page (Autosave, pages d'un site), vidés à la demande de l'application de bureau avant
+// un changement de dossier : la fenêtre appelle croquisFlush(), qui enregistre tout puis le signale à l'éditeur
+// (POST /api/desktop/flushed, attendu par la fenêtre avant d'afficher l'écran de chargement et d'arrêter l'éditeur).
+// Sans cela, la modification de la dernière seconde ne partirait qu'au départ de la page, vers un éditeur qui s'arrête.
+const flushHooks = [];
+/** @param {() => Promise<boolean>} fn : enregistre tout ; vrai si tout est enregistré */
+function onFlush(fn) { flushHooks.push(fn); }
+window.croquisFlush = async () => {
+  const rs = await Promise.allSettled(flushHooks.map(f => f()));
+  const ok = rs.every(r => r.status === 'fulfilled' && r.value !== false);
+  try { await api('/api/desktop/flushed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok }) }); } catch (e) { /* hors application de bureau : route absente */ }
+  return ok;
+};
+
 // action (facultative) : { label, onclick } : un bouton dans le message (« Annuler »), qui le laisse plus longtemps.
 function toast(msg, kind, action) {
   let box = $('#toasts');
@@ -446,14 +460,47 @@ async function printDialog() {
     ] });
   } catch (e) { toast('Imprimerie : ' + e.message, 'err'); }
 }
+// Site à télécharger, sans compte ni publication : construit comme « Publier » (POST /api/export-site), puis
+// téléchargé d'un coup (archive zip) ; on dépose son contenu chez l'hébergeur web de son choix.
+let exportRun = null;
+const siteExportAvailable = () => !!(topo && CTX.topo && !(WS && WS.hosted));
+async function siteExport() {
+  if (exportRun) { toast('Préparation du site déjà en cours…'); return; }
+  const withPDF = h('input', { type: 'checkbox', checked: !!topo.typst, disabled: !topo.typst });
+  const v = await dialog({
+    title: 'Télécharger le site', confirm: 'Préparer et télécharger',
+    body: [
+      h('p', null, 'Le site web du topo, prêt à mettre en ligne, dans une archive zip. Pas besoin de compte : rien n\'est publié.'),
+      h('label', { class: 'dlgcheck' }, withPDF, ' Joindre le PDF du topo (lien de téléchargement sur le site ; plus long)'),
+      topo.typst ? null : h('p', { class: 'note' }, 'typst est introuvable sur cette machine : le site sera sans PDF.'),
+    ],
+  });
+  if (!v) return;
+  const t0 = Date.now();
+  const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, 'Préparation du site… 0 s'));
+  document.body.append(bar);
+  const tick = setInterval(() => { bar.lastChild.textContent = 'Préparation du site… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
+  exportRun = api('/api/export-site', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pdf: withPDF.checked }) })
+    .finally(() => { clearInterval(tick); bar.remove(); exportRun = null; });
+  try {
+    const res = await exportRun;
+    const a = h('a', { href: ctxURL(res.url), download: res.name, hidden: true });
+    document.body.append(a); a.click(); a.remove();
+    await dialog({ title: 'Site prêt', confirm: 'Fermer', hideCancel: true, body: [
+      h('p', null, 'L\'archive ' + res.name + ' est téléchargée (' + plural(res.files, 'fichier', 'fichiers') + ').'),
+      h('p', { class: 'note' }, 'Décompressez-la, puis déposez le contenu de son dossier chez n\'importe quel hébergeur web : index.html est la page d\'accueil du topo. Pour le mettre en ligne en un clic et le sauvegarder, utilisez plutôt « Publier ».'),
+    ] });
+  } catch (e) { toast('Site : ' + e.message, 'err'); }
+}
 function previewMenu(o, web) {
   const items = () => [
     // le bouton « PDF » de la barre fait la même chose : l'entrée ne sert que s'il est caché (téléphone)
     o.pv && !o.pv.offsetParent ? { label: PV.isOpen() ? 'Masquer l\'aperçu PDF' : 'Aperçu PDF à côté de la page', note: 'raccourci : P', onclick: () => PV.toggle() } : null,
     web == null ? null : { label: 'Voir la page web', note: 'dans un nouvel onglet', onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
     fullPDFAvailable() ? { label: 'PDF complet', note: topo.pdf ? 'toutes les pages' : 'construit à la demande', onclick: () => fullPDF() } : null,
-    fullPDFAvailable() && topo.typst ? '-' : null,
+    (fullPDFAvailable() && topo.typst) || siteExportAvailable() ? '-' : null,
     fullPDFAvailable() && topo.typst ? { label: 'Pour l\'imprimerie…', note: 'fichiers à télécharger', onclick: () => printDialog() } : null,
+    siteExportAvailable() ? { label: 'Télécharger le site…', note: 'archive zip, sans compte', onclick: () => siteExport() } : null,
     ...(o.previewItems ? ['-', ...o.previewItems()] : []),
   ].filter(Boolean);
   if (!items().length) return null;
