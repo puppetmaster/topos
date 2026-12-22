@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Éditeur : icônes dessinées à la place des caractères ⌂ ▭ ⇣ ＋ ↶ ↷ ⊕ ↖ ✎ 🖼…, qui manquaient dans certaines polices ou
+  changeaient d'allure d'un système à l'autre (menu des topos, éditeur de couverture, pages, crédits). Toutes les
+  sections repliables ont le même chevron ; titres des panneaux en casse normale ; textes d'aide en 13 px au moins.
+
 ## [0.18.0] - 2026-12-21
 
 ### Ajouté

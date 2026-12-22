@@ -465,7 +465,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
           h('div', { class: 'creditrow' }, role,
             h('button', { class: 'btn sm icon', title: 'Monter', 'aria-label': 'Monter le rôle ' + (i + 1), disabled: i === 0, onclick: () => move(-1) }, '↑'),
             h('button', { class: 'btn sm icon', title: 'Descendre', 'aria-label': 'Descendre le rôle ' + (i + 1), disabled: i === F.authors.length - 1, onclick: () => move(1) }, '↓'),
-            h('button', { class: 'btn sm icon danger', title: 'Retirer ce rôle', 'aria-label': 'Retirer le rôle ' + (i + 1), onclick: () => { F.authors.splice(i, 1); changed(true); el.credits.update(); } }, '✕')),
+            h('button', { class: 'btn sm icon danger', title: 'Retirer ce rôle', 'aria-label': 'Retirer le rôle ' + (i + 1), onclick: () => { F.authors.splice(i, 1); changed(true); el.credits.update(); } }, icon('close', 14))),
           errSlot('role' + i, role), names, errSlot('names' + i, names), chips);
       });
       return [

@@ -322,8 +322,8 @@ function docEditor(o) {
     center: tb('↔', 'Centrer', () => align('center'), { state: 1 }),
     right: tb('⇥', 'Aligner à droite', () => align('right'), { state: 1 }),
     justify: tb('☰', 'Justifier', () => align('justify'), { state: 1 }),
-    undo: tb('↶', 'Annuler (Ctrl+Z)', () => exec('undo')),
-    redo: tb('↷', 'Rétablir (Ctrl+Maj+Z)', () => exec('redo')),
+    undo: tb(icon('undo', 14), 'Annuler (Ctrl+Z)', () => exec('undo')),
+    redo: tb(icon('redo', 14), 'Rétablir (Ctrl+Maj+Z)', () => exec('redo')),
   };
   function syncTools() {
     if (mode !== 'visual' || !vis.contains(getSelection().anchorNode)) return;

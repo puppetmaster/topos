@@ -171,6 +171,31 @@ function lvIcon(level) {
   return sv('svg', { class: 'lvico', viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' },
     LEVELS[level].paths.map(d => sv('path', { d })));
 }
+// Icônes de l'interface, dessinées (16 × 16, trait) : les caractères ⌂ ▭ ⇣ ＋ ↶… manquent dans bien des polices ou
+// changent d'allure d'un système à l'autre. icon(nom) : <svg> à mettre dans un bouton ou une ligne de menu.
+const ICONS = {
+  plus: ['M8 3v10M3 8h10'],
+  folder: ['M2 4.5h4l1.5 1.5H14v6.5H2z'],
+  download: ['M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10'],
+  home: ['M2.5 7.5 8 3l5.5 4.5', 'M4 6.5v6.5h8V6.5'],
+  close: ['M4 4l8 8M12 4l-8 8'],
+  doc: ['M3.5 1.8h6l3 3v9.4h-9z', 'M9.5 1.8v3h3M5.5 8h5M5.5 10.5h5'],
+  undo: ['M5.5 3.5 2.5 6.5l3 3', 'M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7'],
+  redo: ['M10.5 3.5l3 3-3 3', 'M13.5 6.5h-7a3.5 3.5 0 0 0 0 7H9'],
+  pointer: ['M3.5 2.5l9 4.5-4 1.2-1.6 4.3z'],
+  rect: ['M2.5 4h11v8h-11z'],
+  ellipse: ['M8 3.5c3 0 5.5 2 5.5 4.5S11 12.5 8 12.5 2.5 10.5 2.5 8 5 3.5 8 3.5z'],
+  line: ['M3 13 13 3'],
+  arrow: ['M3 13 13 3', 'M7 3h6v6'],
+  pencil: ['M3 13l1-3.5L11 2.5l2.5 2.5L6.5 12z', 'M9.5 4l2.5 2.5'],
+  image: ['M2 3h12v10H2z', 'M2 11l3.5-3.5 3 3 2-2L14 12', 'M10.5 5.5h.01'],
+  multi: ['M2 5h6v6H2z', 'M8 2.5h5.5V8H11', 'M5 5V2.5h3'],
+};
+function icon(name, size) {
+  const s = size || 16;
+  return sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: s, height: s, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
+    ICONS[name].map(d => sv('path', { d })));
+}
 // Pastille de niveau : icône + mot (« Topo », « Site », « Secteur »).
 const lvChip = level => h('span', { class: 'lvchip lv-' + level }, lvIcon(level), h('span', { class: 'lvword' }, LEVELS[level].word));
 // Logo de l'application (desktop/build/appicon.svg, sans les traits fins illisibles à cette taille ; comme l'icône
@@ -543,14 +568,14 @@ function placesButton(guard) {
     // 4. actions : d'abord celles qu'on veut presque toujours, le reste sous « Plus »
     const acts = [], more = [];
     const lib = WS && !WS.standalone && typeof createTopoFlow === 'function';
-    if (lib) acts.push({ mrow: true, ic: '＋', cls: 'strong', label: 'Nouveau topo dans « ' + (WS.name || 'cette bibliothèque') + ' »…', onclick: async () => { const sl = await createTopoFlow(); if (sl) location.href = topoURL(sl); } });
-    if (p.new) (lib ? more : acts).push({ mrow: true, ic: lib ? '' : '＋', cls: lib ? '' : 'strong', label: lib ? 'Nouveau topo à part…' : 'Nouveau topo…', onclick: () => create('topo', 'Nouveau topo') });
-    if (p.browse) acts.push({ mrow: true, ic: '▭', label: 'Ouvrir un dossier…', onclick: () => go('open', { path: '' }) });
-    else if (p.open_path) acts.push({ mrow: true, ic: '▭', label: 'Ouvrir un dossier…', onclick: async () => {
+    if (lib) acts.push({ mrow: true, ic: 'plus', cls: 'strong', label: 'Nouveau topo dans « ' + (WS.name || 'cette bibliothèque') + ' »…', onclick: async () => { const sl = await createTopoFlow(); if (sl) location.href = topoURL(sl); } });
+    if (p.new) (lib ? more : acts).push({ mrow: true, ic: lib ? '' : 'plus', cls: lib ? '' : 'strong', label: lib ? 'Nouveau topo à part…' : 'Nouveau topo…', onclick: () => create('topo', 'Nouveau topo') });
+    if (p.browse) acts.push({ mrow: true, ic: 'folder', label: 'Ouvrir un dossier…', onclick: () => go('open', { path: '' }) });
+    else if (p.open_path) acts.push({ mrow: true, ic: 'folder', label: 'Ouvrir un dossier…', onclick: async () => {
       const v = await dialog({ title: 'Ouvrir un dossier', confirm: 'Ouvrir', fields: [{ label: 'Chemin du topo ou de la bibliothèque', value: p.parent ? p.parent + '/' : '' }], valid: v => !!v[0].trim() });
       if (v) go('open', { path: v[0] });
     } });
-    if (p.clone) acts.push({ mrow: true, ic: '⇣', label: 'Ouvrir depuis GitHub ou Codeberg…', onclick: () => cloneDialog(p, go) });
+    if (p.clone) acts.push({ mrow: true, ic: 'download', label: 'Ouvrir depuis GitHub ou Codeberg…', onclick: () => cloneDialog(p, go) });
     if (p.new) more.push({ mrow: true, label: 'Nouvelle bibliothèque…', onclick: () => create('library', 'Nouvelle bibliothèque') });
     if (p.root_set) more.push({ mrow: true, label: 'Dossier des topos…', title: 'Actuellement : ' + p.root, onclick: async () => {
       let path = '';
@@ -565,8 +590,8 @@ function placesButton(guard) {
     if (acts.length) out.push('-', ...acts);
     // 5. ligne du bas : accueil et « Plus » ; hébergé : la page du compte
     const foot = [];
-    if (p.home_page) foot.push({ mrow: true, ic: '⌂', label: 'Accueil', onclick: () => go('home', {}, 'Retour à l\'accueil…') });
-    if (p.home) foot.push({ mrow: true, ic: '⌂', label: 'Tous mes espaces', hint: '↗', onclick: () => { location.href = p.home; } });
+    if (p.home_page) foot.push({ mrow: true, ic: 'home', label: 'Accueil', onclick: () => go('home', {}, 'Retour à l\'accueil…') });
+    if (p.home) foot.push({ mrow: true, ic: 'home', label: 'Tous mes espaces', hint: '↗', onclick: () => { location.href = p.home; } });
     if (more.length >= 2) foot.push({ group: { label: 'Plus', trail: true, items: more }, label: 'Plus' });
     if (foot.length) out.push('-', foot.length > 1 ? { row: foot } : foot[0]);
     return out;
@@ -754,7 +779,7 @@ function menuEntry(it, btn, menu) {
     },
   });
   if (it.checked != null) el.append(h('span', { class: 'mcheck', 'aria-hidden': 'true' }, it.checked ? '✓' : ''));
-  if (mrow) el.append(h('span', { class: 'mic', 'aria-hidden': 'true' }, g && !g.trail ? '▸' : it.ic || ''));
+  if (mrow) el.append(h('span', { class: 'mic', 'aria-hidden': 'true' }, g && !g.trail ? '▸' : ICONS[it.ic] ? icon(it.ic, 14) : it.ic || ''));
   if (it.icon) el.append(it.icon);
   el.append(h('span', { class: 'mlabel' }, it.label));
   if (mrow) {
