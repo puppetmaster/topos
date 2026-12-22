@@ -155,6 +155,25 @@ try {
   await P.press('Escape', 0, 'Escape'); await sleep(200);
   await P.press('z', 2, 'KeyZ'); await sleep(300);
   ok('prolongement annulé d\'un coup : tracé d\'origine', await P.ev(`JSON.stringify(${r3}.line.points)`) === orig);
+  // un autre départ : un clic pose son pied, un clic sur un point de la voie la rejoint ; une étape d'annulation
+  await P.ev(`${E}.setMode('select'); ${E}.selectRoute(${r3}.id)`); await sleep(200);
+  const u0 = await P.ev(`${E}.S.undo.length`);
+  await P.ev(`${E}.openStart()`); await sleep(150);
+  ok('autre départ : consigne dans le bandeau', /cliquez son pied/.test(await P.ev(`document.querySelector('#f-toolhelp').textContent`)));
+  const j1 = await P.ev(`${r3}.line.points[1]`);
+  await at(Math.min(0.95, j1[0] + 0.12), 0.97);
+  await at(j1[0], j1[1]);
+  ok('autre départ : ajouté, il rejoint le point 1', await P.ev(`JSON.stringify((${r3}.line.starts||[]).map(s=>[s.at,s.points.length]))`) === '[[1,1]]', await P.ev(`JSON.stringify(${r3}.line.starts)`));
+  ok('autre départ : une étape d\'annulation', await P.ev(`${E}.S.undo.length`) === u0 + 1 && await P.ev(`!${E}.S.startDraw`));
+  await P.waitFor(`!!document.querySelector('#ov path.startline') && !!document.querySelector('#ov [data-spt="0:0"]')`);
+  ok('autre départ : dessiné, avec son point déplaçable', true);
+  const sp = await P.center('#ov circle.spt[data-spt="0:0"]');
+  const before = await P.ev(`JSON.stringify(${r3}.line.starts[0].points)`);
+  await P.drag(sp[0], sp[1], sp[0] - 30, sp[1] - 10);
+  ok('autre départ : son point se déplace', await P.ev(`JSON.stringify(${r3}.line.starts[0].points)`) !== before);
+  ok('autre départ : envoyé à l\'enregistrement', await P.ev(`(${E}.payload().routes.find(r=>r.num==='3').line.starts||[]).length`) === 1);
+  await P.press('z', 2, 'KeyZ'); await sleep(200); await P.press('z', 2, 'KeyZ'); await sleep(300);
+  ok('autre départ : Ctrl+Z le retire', !(await P.ev(`(${r3}.line.starts||[]).length`)));
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));

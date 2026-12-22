@@ -1,0 +1,83 @@
+package render_test
+
+import (
+	"context"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/puppetmaster/topos/internal/render"
+	"github.com/puppetmaster/topos/internal/render/pdf"
+	"github.com/puppetmaster/topos/internal/render/site"
+)
+
+// startsSector : la voie 1 a un second pied, qui la rejoint en son point 1.
+const startsSector = `name: A
+photos:
+  - { id: p, file: ../images/p.jpg }
+routes:
+  - num: "1"
+    name: Deux pieds
+    grade: 6a
+    line:
+      photo: p
+      points: [[0.3, 0.9], [0.3, 0.6], [0.32, 0.2]]
+      starts: [{ at: 1, points: [[0.45, 0.92], [0.4, 0.75]] }]
+  - num: "2"
+    name: Autre
+    grade: 5c
+    line: { photo: p, points: [[0.7, 0.9], [0.7, 0.2]] }
+`
+
+// Un autre départ va de son pied à la jonction, et n'ajoute pas de pastille.
+func TestLinesStarts(t *testing.T) {
+	rc, _ := topoWith(t, startsSector, "title: T\n")
+	s := rc.Topo.Sites[0].Sectors[0]
+	lvs := render.Lines(rc, s, &s.Photos[0])
+	if len(lvs) != 2 || len(lvs[0].Starts) != 1 || len(lvs[1].Starts) != 0 {
+		t.Fatalf("départs : %+v", lvs)
+	}
+	st := lvs[0].Starts[0]
+	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+	if p := st[0].P0; !near(p.X, 0.45) || !near(p.Y, 0.92) {
+		t.Errorf("pied de l'autre départ : %+v", p)
+	}
+	if p := st[len(st)-1].P1; !near(p.X, 0.3) || !near(p.Y, 0.6) {
+		t.Errorf("jonction : %+v", p)
+	}
+	if p := lvs[0].Segs[0].P0; p.X != 0.3 || p.Y != 0.9 {
+		t.Errorf("tracé principal changé : %+v", p)
+	}
+}
+
+func TestPDFStarts(t *testing.T) {
+	rc, _ := topoWith(t, startsSector, "title: T\n")
+	d, err := pdf.BuildData(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := d.Sectors[0].Photos[0].Lines[0]
+	if len(l.Starts) != 1 || math.Abs(l.Starts[0].Start[0]-0.45) > 1e-9 || len(l.Starts[0].Segs) == 0 || l.Starts[0].Color != l.Color {
+		t.Fatalf("PDF, autres départs : %+v", l.Starts)
+	}
+	if len(d.Sectors[0].Photos[0].Lines[1].Starts) != 0 {
+		t.Error("PDF : départ en trop sur la voie 2")
+	}
+}
+
+func TestSiteStarts(t *testing.T) {
+	rc, out := topoWith(t, startsSector, "title: T\n")
+	if err := (site.Renderer{}).Render(context.Background(), rc); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(out, "secteurs", "a.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// le second pied : halo, trait et zone de clic de la voie 1, dans son groupe
+	if n := strings.Count(string(b), `d="M450.0 690.0 `); n < 3 {
+		t.Errorf("site : %d chemins pour l'autre départ :\n%s", n, b)
+	}
+}

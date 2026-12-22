@@ -161,6 +161,11 @@ const endPointer = ev => {
   if (!d) return;
   if (d.block) return;
   if (d.type === 'noop') return;
+  // autre départ en cours (« + Autre départ ») : un clic pose un point, ou rejoint la voie sur un de ses points
+  if (S.startDraw && !d.moved && d.type !== 'handle') {
+    if (d.type === 'pt' && d.idx >= 1) joinStart(d.idx); else startClick(d.ev);
+    return;
+  }
   if (d.type === 'rect') {
     if (d.moved) { endSelRect(d, ev); return; }
     // Ctrl + clic sans glisser : sur le tracé d'une autre voie, la sélectionne ; ailleurs, vide la sélection de nœuds
@@ -184,6 +189,7 @@ const endPointer = ev => {
     return;
   }
   if (d.type === 'handle') { S.dragHandle = false; renderSvg(); updateHint(); return; }
+  if (d.type === 'spt') { renderSvg(); return; }
   if (d.type === 'badge' || d.type === 'gtag' || d.type === 'pltag' || d.type === 'ntag') {
     if (!d.moved) selectRoute(d.id); else { renderForm(); renderSvg(); }
     return;
@@ -298,6 +304,8 @@ function initPointer() {
     if (S.align || S.calib || S.tool) return;
     if (ev.ctrlKey && ev.button === 0) return; // Ctrl + clic (macOS) : sélection multiple, pas un clic droit
     if (lastDown.type === 'touch' || (lastDown.type === 'pen' && lastDown.button !== 2)) return; // appui long : ne retire rien (bouton latéral du stylet : si)
+    const spt = ev.target.closest && ev.target.closest('[data-spt]');
+    if (spt) { const [sk, sj] = spt.dataset.spt.split(':').map(Number); removeStartPoint(sk, sj); return; }
     const pt = ev.target.closest && ev.target.closest('[data-pt]');
     if (pt) deletePoint(+pt.dataset.pt);
   });
@@ -319,7 +327,7 @@ function initPointer() {
     if (S.align && curRef()) { down.type = 'align'; down.t0 = curRef().transform.slice(); down.p0 = toNorm(ev); return; }
     if (S.mode === 'annot') { down = null; annotC().down(ev); return; } // outil Annoter : les voies ne se modifient pas
     const t = ev.target.closest ? ev.target : ev.target.parentNode;
-    const pt = t.closest('[data-pt]'), hd = t.closest('[data-handle]');
+    const pt = t.closest('[data-pt]'), hd = t.closest('[data-handle]'), spt = t.closest('[data-spt]');
     let bd = t.closest('[data-badge]'), gt = t.closest('[data-gtag]') || t.closest('[data-pltag]'), nt = t.closest('[data-ntag]');
     const m = S.mode;
     // outil Tracer, une voie en cours : les étiquettes (numéro, nom, cotation) des autres voies, souvent juste à côté
@@ -332,6 +340,7 @@ function initPointer() {
     if (hd && m !== 'belay') { down.type = 'handle'; down.h = startHandle(hd.dataset.handle); if (!down.h) down = null; }
     else if ((nt || bd || gt) && m !== 'select') { down.type = 'pick'; down.id = +(nt ? nt.dataset.ntag : bd ? bd.dataset.badge : gt.dataset.gtag || gt.dataset.pltag); }
     else if (nt) { down.type = 'ntag'; down.id = +nt.dataset.ntag; }
+    else if (spt && m === 'select' && !S.startDraw) { down.type = 'spt'; [down.sk, down.sj] = spt.dataset.spt.split(':').map(Number); } // point d'un autre départ
     else if (pt && m === 'belay') { down.type = 'belay-pt'; down.idx = +pt.dataset.pt; }
     else if (pt) {
       // Ctrl / Cmd + clic : ajoute le nœud à la sélection ou l'en retire (puis, s'il en fait partie, glisser déplace le groupe).
@@ -382,7 +391,7 @@ function initPointer() {
     const dx = ev.clientX - down.x, dy = ev.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) > (!down.ev ? 3 : down.ev.pointerType === 'touch' ? 9 : down.ev.pointerType === 'pen' ? 5 : 3)) {
       down.moved = true;
-      if (down.type === 'pt' || down.type === 'badge' || down.type === 'recall' || down.type === 'gtag' || down.type === 'pltag' || down.type === 'ntag' || down.type === 'align' || down.type === 'handle') { pushHistory(); S.refKey = null; }
+      if (down.type === 'pt' || down.type === 'spt' || down.type === 'badge' || down.type === 'recall' || down.type === 'gtag' || down.type === 'pltag' || down.type === 'ntag' || down.type === 'align' || down.type === 'handle') { pushHistory(); S.refKey = null; }
       if (down.type === 'pt') down.drag = startPtDrag(down, ev);
     }
     if (!down.moved) return;
@@ -403,6 +412,12 @@ function initPointer() {
       dragHandle(down.h, ev);
     } else if (down.type === 'pt') {
       dragPoints(down.drag, ev);
+    } else if (down.type === 'spt') {
+      const r = selRoute(), st = r && r.line && r.line.starts && r.line.starts[down.sk];
+      if (!st || !st.points[down.sj]) return;
+      const [x, y] = toNorm(ev);
+      st.points[down.sj] = [r4(clamp01(x)), r4(clamp01(y))];
+      scheduleSvg(); updateStatus();
     } else if (down.type === 'free') {
       freeMove(down, ev);
     } else if (down.type === 'rect') {
@@ -476,6 +491,7 @@ function initPointer() {
     if (k === '/') { ev.preventDefault(); if (S.sel != null) deselect(); showTab('routes'); el.filter.focus(); el.filter.select(); return; }
     if (k === 'Escape') { if (stepBack()) ev.preventDefault(); return; } // même ordre que Retour (sector-view.js)
     if (k === 'Enter') {
+      if (S.startDraw) { joinStart(null); return; }
       if (S.buf) {
         const q = S.buf.toLowerCase();
         const r = S.routes.find(x => String(x.num).toLowerCase() === q);

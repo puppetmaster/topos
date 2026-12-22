@@ -266,7 +266,7 @@ func lineChanges(la, lb *Line, suffix string) []string {
 	case la != nil && lb == nil:
 		w = append(w, "tracé retiré"+suffix)
 	case la != nil && lb != nil:
-		if !reflect.DeepEqual(roundPts(la.Points), roundPts(lb.Points)) || !reflect.DeepEqual(la.Nodes, lb.Nodes) || la.Photo != lb.Photo || !reflect.DeepEqual(la.From, lb.From) {
+		if !reflect.DeepEqual(roundPts(la.Points), roundPts(lb.Points)) || !reflect.DeepEqual(la.Nodes, lb.Nodes) || la.Photo != lb.Photo || !reflect.DeepEqual(la.From, lb.From) || !sameStarts(la.Starts, lb.Starts) {
 			w = append(w, "tracé"+suffix)
 		}
 		if !reflect.DeepEqual(la.Belays, lb.Belays) || la.Top != lb.Top {
@@ -278,6 +278,19 @@ func lineChanges(la, lb *Line, suffix string) []string {
 		}
 	}
 	return w
+}
+
+// sameStarts : mêmes autres départs, aux arrondis près.
+func sameStarts(a, b []Start) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].At != b[i].At || !reflect.DeepEqual(roundPts(a[i].Points), roundPts(b[i].Points)) {
+			return false
+		}
+	}
+	return true
 }
 
 func orDash(s string) string {

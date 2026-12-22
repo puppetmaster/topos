@@ -9,6 +9,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Voie à deux départs : une voie peut avoir jusqu'à 3 autres pieds (`line.starts`), qui la rejoignent chacun en un
+  point de son tracé. Même numéro, même cotation ; dessinés comme le tracé dans le PDF, le site et l'éditeur, sans
+  pastille ni relais. Dans l'éditeur, menu ⋯ de la voie, « + Autre départ » : un clic pose son pied, les suivants
+  montent, un clic sur un point de la voie la rejoint (Entrée : le point le plus proche ; Échap : annuler). Ses points
+  se déplacent au glisser, un clic droit en retire un ; « Retirer l'autre départ » dans le même menu.
+
 ## [0.20.0] - 2026-12-22
 
 ### Ajouté

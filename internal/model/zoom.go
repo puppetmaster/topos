@@ -45,7 +45,7 @@ func (z *Zoom) Contains(p [2]float64) bool {
 }
 
 // mapLine renvoie une copie du tracé l, sur la photo photo, dont chaque position passe par pt
-// et chaque décalage de poignée par vec. Relais, étiquettes (fractions de la longueur), nom et
+// et chaque décalage de poignée par vec (autres départs compris). Relais, étiquettes (fractions de la longueur), nom et
 // départ commun sont gardés. Les positions de pastille, cotation et longueurs sont ramenées
 // dans [0,1] ; les points ne le sont pas (voir MoveLineToZoom).
 func mapLine(l *Line, photo string, pt func([2]float64) [2]float64, vec func([2]float64) [2]float64) *Line {
@@ -63,6 +63,15 @@ func mapLine(l *Line, photo string, pt func([2]float64) [2]float64, vec func([2]
 		return &q
 	}
 	c.Label, c.GradePos = pos(l.Label), pos(l.GradePos)
+	if l.Starts != nil {
+		c.Starts = make([]Start, len(l.Starts))
+		for i, s := range l.Starts {
+			c.Starts[i] = Start{At: s.At, Points: make([][2]float64, len(s.Points))}
+			for j, p := range s.Points {
+				c.Starts[i].Points[j] = round4(pt(p))
+			}
+		}
+	}
 	if l.PitchPos != nil {
 		c.PitchPos = make(map[int][2]float64, len(l.PitchPos))
 		for k, p := range l.PitchPos {
