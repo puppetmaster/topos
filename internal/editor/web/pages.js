@@ -9,7 +9,6 @@
      seule (1,5 s après la frappe, au changement de page, Ctrl+S), aperçu PDF de la page (P).
      Conflit (page modifiée ailleurs) : bandeau « Garder ma version » / « Reprendre la version du disque » ; jamais de
      texte perdu sans le demander.
-   - sitePagesCard : résumé dans la fiche du site, avec le lien vers l'onglet.
    Une image se place seule sur sa ligne : ![légende](images/photo.jpg), chemin relatif au dossier du site. */
 
 // La fiche du site suit la date de site.yaml (conflits) : créer, ordonner, supprimer ou renommer une page la change ;
@@ -28,7 +27,9 @@ const pagesURL = (slug, page) => siteURL(slug, '_pages' + (page ? '/' + enc(page
 // depuis le mode visuel, dans le sous-ensemble que le site et le PDF affichent). Le mode choisi se garde.
 // o : { value, label, placeholder, oninput(), images (chemin -> adresse, pour montrer les images ; absent : pas
 // d'images), insertImage (async () => chemin relatif ou null ; absent : pas de bouton), readOnly (texte montré,
-// non modifiable : pas de barre de mise en forme) }.
+// non modifiable : pas de barre de mise en forme), compact (champ court d'une fiche : gras, italique, liste, lien ;
+// ni plein écran, ni titres, ni compte des mots), inline (avec compact : un seul paragraphe, sans liste, comme la
+// description d'une voie), id (de la zone d'écriture) }.
 // Renvoie { root, value(), set(text), preview(), exitFS(), mode() }.
 const DOC_MODE_KEY = 'topo.docmode';
 function docEditor(o) {
@@ -39,7 +40,7 @@ function docEditor(o) {
   const ta = h('textarea', { class: 'mdedit docta', spellcheck: true, 'aria-label': o.label + ' (Markdown)', placeholder: o.placeholder || '' });
   const prev = h('div', { class: 'mdprev docprev', 'aria-label': 'Aperçu : ' + o.label });
   // ----- mode visuel : zone éditable -----
-  const vis = h('div', { class: 'docvis', role: 'textbox', 'aria-multiline': 'true', 'aria-label': o.label, spellcheck: 'true', 'data-placeholder': 'Écrivez ici…' });
+  const vis = h('div', { class: 'docvis', id: o.id, role: 'textbox', 'aria-multiline': String(!o.inline), 'aria-label': o.label, spellcheck: 'true', 'data-placeholder': o.compact && o.placeholder ? o.placeholder : 'Écrivez ici…' });
   // la feuille (page claire, comme le PDF) posée sur un fond : ses bords se voient, quel que soit le thème
   const desk = h('div', { class: 'docdesk' }, vis);
   desk.addEventListener('mousedown', ev => { if (ev.target === desk) { ev.preventDefault(); vis.focus(); } }); // clic à côté de la feuille : on écrit
@@ -322,8 +323,8 @@ function docEditor(o) {
     center: tb('↔', 'Centrer', () => align('center'), { state: 1 }),
     right: tb('⇥', 'Aligner à droite', () => align('right'), { state: 1 }),
     justify: tb('☰', 'Justifier', () => align('justify'), { state: 1 }),
-    undo: tb('↶', 'Annuler (Ctrl+Z)', () => exec('undo')),
-    redo: tb('↷', 'Rétablir (Ctrl+Maj+Z)', () => exec('redo')),
+    undo: tb(icon('undo', 14), 'Annuler (Ctrl+Z)', () => exec('undo')),
+    redo: tb(icon('redo', 14), 'Rétablir (Ctrl+Maj+Z)', () => exec('redo')),
   };
   function syncTools() {
     if (mode !== 'visual' || !vis.contains(getSelection().anchorNode)) return;
@@ -363,6 +364,7 @@ function docEditor(o) {
   vis.addEventListener('keydown', ev => {
     const mod = ev.ctrlKey || ev.metaKey;
     if (mod && !ev.altKey && ev.key.toLowerCase() === 'k') { ev.preventDefault(); link(); }
+    if (o.inline && ev.key === 'Enter') ev.preventDefault(); // description d'une voie : une seule ligne de texte
     // un clic sur un lien ne l'ouvre pas : Ctrl+clic l'ouvre dans un onglet
   });
   vis.addEventListener('click', ev => {
@@ -389,14 +391,15 @@ function docEditor(o) {
   ], { cls: 'btn sm icon mdbtn', title: 'Sous-titre, liste numérotée, citation, alignement, annuler…' });
   more.addEventListener('mousedown', saveSel);
   more.addEventListener('touchstart', saveSel, { passive: true });
-  const visTools = h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, tools.h2, tools.ul, tools.link,
-    o.insertImage ? tb('Image…', 'Insérer une image du site', insertImg) : null, more);
+  const visTools = o.compact ? h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, o.inline ? null : tools.ul, tools.link)
+    : h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, tools.h2, tools.ul, tools.link,
+      o.insertImage ? tb('Image…', 'Insérer une image du site', insertImg) : null, more);
   // une image choisie (clic, Tab) prend la barre ; le texte (ou ailleurs dans la page) la rend
   vis.addEventListener('focusin', ev => {
     const f = ev.target.closest && ev.target.closest('.docimg');
     if (f && vis.contains(f)) showImgBar(f); else hideImgBar();
   });
-  document.addEventListener('pointerdown', ev => {
+  if (o.images) document.addEventListener('pointerdown', ev => { // fiche refaite à chaque voie : pas d'écouteur sans images
     if (curFig && !curFig.contains(ev.target) && !imgBar.contains(ev.target) && !(ev.target.closest && ev.target.closest('.modal'))) hideImgBar();
   });
   imgBar.addEventListener('keydown', ev => { if (ev.key === 'Escape' && curFig) { ev.preventDefault(); ev.stopPropagation(); const f = curFig; hideImgBar(); f.focus(); } });
@@ -410,7 +413,7 @@ function docEditor(o) {
     ta.setRangeText((cur === want ? '' : want) + (line || 'Titre'), st, e, 'select');
     ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  const srcTools = h('div', { class: 'doctools-src' }, mdToolbar(ta, () => {}),
+  const srcTools = o.compact ? h('div', { class: 'doctools-src' }, mdToolbar(ta, () => {})) : h('div', { class: 'doctools-src' }, mdToolbar(ta, () => {}),
     h('button', { class: 'btn sm mdbtn', type: 'button', title: 'Grand titre (## en début de ligne)', onclick: () => heading(2) }, 'Titre'),
     h('button', { class: 'btn sm mdbtn', type: 'button', title: 'Sous-titre (### en début de ligne)', onclick: () => heading(3) }, 'Sous-titre'),
     o.insertImage ? h('button', { class: 'btn sm', type: 'button', onclick: async () => {
@@ -457,8 +460,8 @@ function docEditor(o) {
   };
   fsBtn.addEventListener('click', () => setFS(!root.classList.contains('docfs')));
   if (o.readOnly) { ta.readOnly = true; visTools.hidden = true; srcTools.hidden = true; }
-  root = h('div', { class: 'doced' + (o.readOnly ? ' docro' : '') },
-    h('div', { class: 'doctools', role: 'toolbar', 'aria-label': 'Mise en forme' }, visTools, imgBar, srcTools, h('span', { class: 'sp' }), words, modeBtn, fsBtn),
+  root = h('div', { class: 'doced' + (o.readOnly ? ' docro' : '') + (o.compact ? ' doccompact' : '') },
+    h('div', { class: 'doctools', role: 'toolbar', 'aria-label': 'Mise en forme' }, visTools, imgBar, srcTools, h('span', { class: 'sp' }), o.compact ? null : words, modeBtn, o.compact ? null : fsBtn),
     desk, split);
   root.addEventListener('keydown', ev => { if (ev.key === 'Escape' && root.classList.contains('docfs') && !$('.modal')) { ev.preventDefault(); ev.stopPropagation(); setFS(false); } });
   ta.value = md;
@@ -469,19 +472,6 @@ function docEditor(o) {
     set(text) { md = text; ta.value = text; if (mode === 'visual') loadVisual(text); else renderPreview(); countWords(); },
     preview: renderPreview, exitFS: () => { if (root.classList.contains('docfs')) setFS(false); },
   };
-}
-
-// ---------- fiche du site : résumé des pages ----------
-function sitePagesCard(slug) {
-  const list = h('ul', { class: 'pg-sum' }, h('li', { class: 'note' }, 'Chargement…'));
-  (async () => {
-    let pages;
-    try { pages = (await api(siteAPI(slug) + '/pages')).pages; } catch (e) { list.replaceChildren(h('li', { class: 'note' }, e.message)); return; }
-    list.replaceChildren(...(pages.length ? pages.map(p => h('li', null, h('a', { href: pagesURL(slug, p.slug) }, p.title)))
-      : [h('li', { class: 'note' }, 'Aucune page pour l\'instant.')]));
-  })();
-  return card('Pages', h('p', { class: 'note' }, 'Histoire du site, anecdotes, conseils… Chaque page est publiée sur le site web (lien « À lire » de la page du site) et dans les PDF, avant les secteurs du site.'),
-    list, h('p', null, h('a', { class: 'btn accent', id: 'open-pages', href: pagesURL(slug) }, 'Écrire les pages →')));
 }
 
 // ---------- espace des pages : onglet Pages d'un topo (introduction + pages de ses sites) ou d'un site ----------

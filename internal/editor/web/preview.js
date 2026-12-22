@@ -199,7 +199,10 @@ const PV = (function () {
       el.scope.textContent = SCOPE_NOTE[kind] || '';
       el.title.textContent = kind === 'front' ? 'Aperçu des premières pages' : 'Aperçu PDF';
       el.full.hidden = !fullPDFAvailable();
-      btn = ibtn('▤', 'PDF', { c: 'c3 pvtoggle', aria: 'Aperçu PDF à côté', title: 'Aperçu PDF fidèle du brouillon, à côté de la page (P)', onclick: () => open(!st.open) });
+      // icône dessinée (le caractère ▤ manque dans bien des polices : bouton vide)
+      const ico = sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
+        sv('path', { d: 'M3.5 1.8h6l3 3v9.4h-9z' }), sv('path', { d: 'M9.5 1.8v3h3M5.5 8h5M5.5 10.5h5' }));
+      btn = ibtn(ico, 'PDF', { c: 'c3 pvtoggle', aria: 'Aperçu PDF à côté', title: 'Aperçu PDF fidèle du brouillon, à côté de la page (P)', onclick: () => open(!st.open) });
       btn.setAttribute('aria-pressed', String(st.open));
       layout();
       // un secteur encore vide (ni photo ni voie) ne s'ouvre jamais sur l'aperçu tout seul

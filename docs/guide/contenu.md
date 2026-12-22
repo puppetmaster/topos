@@ -258,7 +258,7 @@ foot:     { lat: 47.09934, lon: 4.77705 }   # pied de la falaise
 
 ### Recherche
 
-L'**Index des voies** de la page web cherche dans tout le topo par nom, numéro, secteur, cotation, ouvreur, et par
+La page **Toutes les voies** du site web cherche dans tout le topo par nom, numéro, secteur, cotation, ouvreur, et par
 mot-clé dans les descriptions, les avertissements et les longueurs (« dalle », « dévers », « réglette » ; accents et
 majuscules ignorés). Il filtre par couleur de cotation, par fourchette de cotation (de 6a+ à 7a), par site, secteur et
 longueur, et peut ne garder que les grandes voies, les voies sous avertissement, ou masquer projets et voies fermées
@@ -305,7 +305,7 @@ du site, « Composer… ») :
 - **des images posées** (logo, photo, dessin) : choisies parmi celles du topo ou envoyées depuis la fenêtre, elles
   se redimensionnent par leurs coins sans se déformer. L'image de fond se choisit aussi depuis la fenêtre ;
 - **l'alignement** : un élément choisi se centre ou se cale sur un bord de la page ; plusieurs (Maj + clic, ou le
-  bouton ⊕ sur tablette) s'alignent entre eux. En glissant, un élément s'aimante au centre de la page, repère à
+  bouton « Sélection multiple » sur tablette) s'alignent entre eux. En glissant, un élément s'aimante au centre de la page, repère à
   l'appui ;
 - **les polices** sont celles du thème et toutes celles installées sur l'ordinateur ; l'aperçu utilise les mêmes
   fichiers que le PDF ;

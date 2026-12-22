@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Accueil : l'accueil commun (nouveau topo, ouvrir depuis GitHub ou Codeberg…) ; la liste
+// Accueil : l'accueil commun (nouveau topo, ouvrir depuis un compte en ligne…) ; la liste
 // des projets topo sans compte connecté est vide ; une action sans l'en-tête de l'accueil est refusée.
 func TestHomeForge(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // aucun compte, aucun dossier récent
@@ -20,8 +20,8 @@ func TestHomeForge(t *testing.T) {
 		h.ServeHTTP(w, httptest.NewRequest("GET", u, nil))
 		return w
 	}
-	if w := get("/"); w.Code != 200 || !strings.Contains(w.Body.String(), "Ouvrir depuis GitHub ou Codeberg") || !strings.Contains(w.Body.String(), "Nouveau topo") {
-		t.Fatalf("accueil : %d", w.Code)
+	if w := get("/"); w.Code != 200 || !strings.Contains(w.Body.String(), "Ouvrir depuis un compte en ligne") || !strings.Contains(w.Body.String(), "Nouveau topo") {
+		t.Fatalf("accueil : %d, cartes « Ouvrir depuis un compte en ligne » et « Nouveau topo » attendues", w.Code)
 	}
 	w := get("/action/forge/topos")
 	var j struct {

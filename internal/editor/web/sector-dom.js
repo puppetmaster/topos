@@ -420,7 +420,11 @@ function initDom() {
   el.photoPdf = h('div', { class: 'photopdf', id: 'f-pdf-layout' });
   el.orientList = h('datalist', { id: 'orientations' }, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(v => h('option', { value: v })));
   el.swarn = h('input', { type: 'text', id: 'f-swarn', maxlength: WARN_MAX, placeholder: WARN_EXAMPLE, 'aria-describedby': 'f-swarn-note', oninput: ev => field(() => { S.warning = ev.target.value; }) });
-  el.sdesc = h('textarea', { rows: 3, id: 'f-sdesc', oninput: ev => field(() => { S.description = ev.target.value; }) });
+  // même éditeur que les pages, en version compacte (gras, italique, liste, lien ; « Markdown » montre les symboles)
+  const sdescEd = docEditor({ value: '', label: 'Description du secteur', id: 'f-sdesc', compact: true, placeholder: 'Le rocher, l\'ambiance, les conseils…',
+    oninput: () => field(() => { S.description = sdescEd.value(); }) });
+  // el.sdesc.value : lu et écrit comme un champ (rechargement, annuler) ; ne réécrit pas un texte identique (curseur gardé)
+  el.sdesc = { root: sdescEd.root, get value() { return sdescEd.value(); }, set value(v) { if (v !== sdescEd.value()) sdescEd.set(v || ''); } };
   el.list = h('ul', { id: 'routes', role: 'listbox', 'aria-label': 'Voies' });
   sortable(el.list, { itemSel: 'li', key: e => e.dataset.id, label: e => 'Voie ' + ((S.routes.find(r => String(r.id) === e.dataset.id) || {}).num || ''),
     enabled: () => !!el.listDnD, undo: false, onMove: (from, to) => moveRouteTo(from, to) });
@@ -492,8 +496,7 @@ function initDom() {
     h('label', null, 'Nom du secteur', el.sname),
     h('div', { class: 'row2' }, h('label', null, 'Approche', el.sapproach),
       h('div', { class: 'orientfield' }, h('label', null, 'Orientation', el.sorient), h('div', { class: 'orientrow' }, el.orientRose, el.orientNote))),
-    mdToolbar(el.sdesc, () => {}),
-    h('label', null, 'Description', el.sdesc),
+    h('div', { class: 'docfield' }, h('span', { class: 'k' }, 'Description'), el.sdesc.root),
     // interdiction propre au secteur (en plus de celles du site et des voies) ; sa portée (PDF, page web) en infobulle
     h('label', { class: 'warnfield', title: WARN_HELP }, 'Interdiction / avertissement du secteur', el.swarn),
     h('p', { class: 'note', id: 'f-swarn-note' }, 'Vaut pour tout le secteur, en plus de celui du site et de ceux des voies.'),
