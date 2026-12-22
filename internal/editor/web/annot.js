@@ -8,7 +8,7 @@ const ANNOT_KINDS = [
   { id: 'path', label: 'Chemin', tip: 'tracé libre (sentier, flèche, limite) : cliquez les points, Entrée pour terminer' },
   { id: 'text', label: 'Texte', tip: 'texte d\'indication : cliquez où le poser' },
   { id: 'picto', label: 'Picto', tip: 'pictogramme : cliquez où le poser' },
-  { id: 'belay', label: 'Relais', tip: 'relais hors des voies (rappel, arbre, sortie…) : cliquez où le poser' },
+  { id: 'belay', label: 'Relais hors voie', tip: 'relais hors des voies (rappel, arbre, sortie…) : cliquez où le poser' },
   { id: 'zone', label: 'Zone', tip: 'zone hachurée (interdiction) : cliquez les sommets, Entrée pour fermer' },
 ];
 const ANNOT_STYLES = [['sentier', 'Sentier (pointillés)'], ['fleche', 'Flèche'], ['double', 'Double flèche'], ['rappel', 'Descente en rappel'], ['limite', 'Limite (tirets)']];
