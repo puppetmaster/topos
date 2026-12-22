@@ -552,7 +552,7 @@ function placesButton(guard) {
       const v = await dialog({ title: 'Ouvrir un dossier', confirm: 'Ouvrir', fields: [{ label: 'Chemin du topo ou de la bibliothèque', value: p.parent ? p.parent + '/' : '' }], valid: v => !!v[0].trim() });
       if (v) go('open', { path: v[0] });
     } });
-    if (p.clone) acts.push({ mrow: true, ic: '⇣', label: 'Ouvrir depuis GitHub ou Codeberg…', onclick: () => cloneDialog(p, go) });
+    if (p.clone) acts.push({ mrow: true, ic: '⇣', label: 'Ouvrir depuis un compte en ligne…', title: 'Un topo sauvegardé sur GitHub, Codeberg ou votre serveur Forgejo', onclick: () => cloneDialog(p, go) });
     if (p.new) more.push({ mrow: true, label: 'Nouvelle bibliothèque…', onclick: () => create('library', 'Nouvelle bibliothèque') });
     if (p.root_set) more.push({ mrow: true, label: 'Dossier des topos…', title: 'Actuellement : ' + p.root, onclick: async () => {
       let path = '';
@@ -584,7 +584,7 @@ function placesButton(guard) {
 // slugOf : nom de dossier tiré d'un titre (« Les Dentelles » : les-dentelles).
 const slugOf = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'topo';
 // Copie d'un dépôt (compte connecté : sa liste ; sinon une adresse), puis ouverture.
-// « Ouvrir depuis GitHub ou Codeberg » : l'assistant partagé (openrepo.js) dans une fenêtre de l'éditeur.
+// « Ouvrir depuis un compte en ligne » : l'assistant partagé (openrepo.js) dans une fenêtre de l'éditeur.
 function cloneDialog(p, go) {
   const named = !!p.root; // dossier des topos : la copie s'y range, au nom du dépôt
   const prev = document.activeElement;
@@ -599,15 +599,15 @@ function cloneDialog(p, go) {
     onOpenLocal: path => { close(); go('open', { path }, 'Ouverture…'); },
   });
   const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) close(); } },
-    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ouvrir depuis GitHub ou Codeberg' },
-      h('h2', null, 'Ouvrir depuis GitHub ou Codeberg'), w.el,
+    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ouvrir depuis un compte en ligne' },
+      h('h2', null, 'Ouvrir depuis un compte en ligne'), w.el,
       h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, 'Fermer'))));
   document.addEventListener('keydown', onkey, true);
   document.body.append(box);
 }
 // Bouton « Compte » de l'en-tête (pas dans le service hébergé, qui a ses propres comptes) : le compte GitHub ou
 // Codeberg de cet appareil, celui de Publier et des topos en ligne. Pastille verte et identifiant une fois connecté,
-// « Se connecter » sinon ; un clic ouvre la fenêtre Compte. Caché si croquis n'a pas de connexion aux hébergeurs.
+// « Compte » sinon ; un clic ouvre la fenêtre Compte. Caché si croquis n'a pas de connexion aux hébergeurs.
 /** @type {any} */ let ACCOUNT = null; // GET /api/github
 const accountBtns = new Set();
 function accountPaint() {
@@ -616,7 +616,7 @@ function accountPaint() {
     if (!b.isConnected) { accountBtns.delete(b); continue; }
     b.hidden = !gh.available;
     b.classList.toggle('on', !!a);
-    b.querySelector('.lb').textContent = a ? a.login : 'Se connecter';
+    b.querySelector('.lb').textContent = a ? a.login : 'Compte';
     b.title = a ? 'Compte ' + (a.forge || 'GitHub') + ' : ' + a.login + ' (sauvegarde, publication, topos en ligne)' : 'Connecter un compte GitHub ou Codeberg pour publier et sauvegarder';
     b.setAttribute('aria-label', a ? 'Compte ' + (a.forge || 'GitHub') + ' : ' + a.login : 'Compte : pas connecté');
   }
@@ -933,7 +933,7 @@ function pageHelp() {
   if (helpSector) return 'Choisissez une voie, puis l\'outil Tracer : touchez la photo du pied au sommet ; « + Voie » insère après la voie choisie et décale les numéros suivants si besoin. Tout s\'enregistre tout seul.';
   if (/\/edit\/topo\/[^/]+\/_apparence$/.test(p)) return 'Choisissez une palette, une taille de texte et une écriture : l\'aperçu se met à jour tout de suite.';
   if (/\/edit\/topo\/[^/]+\/_infos$/.test(p)) return 'Titre, introduction et réglages du topo. Tout s\'enregistre tout seul.';
-  if (/\/edit\/topo\/[^/]+$/.test(p)) return 'Les sites de ce topo, dans l\'ordre de publication : glissez la poignée pour changer l\'ordre.';
+  if (/\/edit\/topo\/[^/]+$/.test(p)) return 'Les sites de ce topo, dans l\'ordre de publication : pour changer l\'ordre, glissez la poignée d\'une carte ou passez par son menu ⋯ (Monter, Descendre).';
   if (/\/edit\/site\/[^/]+\/_infos$/.test(p)) return 'Nom, description et accès du site. Tout s\'enregistre tout seul.';
   if (/\/edit\/site\/[^/]+$/.test(p)) return 'Les secteurs de ce site : ouvrez-en un pour tracer ses voies.';
   if (p === '/edit/sites') return 'Un site est une falaise, partagée entre vos topos. « + Site » en crée un.';

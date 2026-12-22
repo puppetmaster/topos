@@ -222,17 +222,6 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     });
     return card('Panorama', el.pano);
   }
-  function dangerCard() {
-    const sc = WS.sites.find(x => x.slug === slug) || { slug, name: meta.name, sectors: meta.sectors.length, routes: meta.routes, used_by: [] };
-    const used = !WS.standalone && sc.used_by.length > 0;
-    return card('Supprimer le site',
-      h('p', { class: 'note' }, 'Le site va à la corbeille avec ses secteurs, photos et voies : rien n\'est effacé.'),
-      h('button', { class: 'btn danger', id: 'site-del', disabled: !WS.standalone ? false : WS.sites.length <= 1, onclick: async () => {
-        if (await deleteSiteFlow(sc)) { dropGuard(); location.href = '/edit/sites'; }
-      } }, 'Supprimer ce site…'),
-      used ? h('p', { class: 'note' }, 'Ce site est utilisé dans ' + plural(sc.used_by.length, 'topo', 'topos') + ' : la suppression sera refusée tant qu\'il y figure (« Retirer du topo », onglet Sites du topo).') : null,
-      WS.standalone && WS.sites.length <= 1 ? h('p', { class: 'note' }, 'Un topo contient au moins un site : créez-en un autre pour pouvoir supprimer celui-ci.') : null);
-  }
   function convertCard() {
     return h('section', { class: 'tcard convert' }, h('h2', null, 'Format du topo'),
       h('p', null, 'Ce topo est dans l\'ancien format : il n\'a qu\'un seul site. Pour en décrire plusieurs, convertissez-le.'),
@@ -257,8 +246,11 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   function buildBody() {
     FE.clear();
     el.body.replaceChildren(
-      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), implicit() ? null : sitePagesCard(slug), implicit() ? null : thumbCard(), implicit() ? null : coverCard(),
-        moreFold('Position, accès, panorama, suppression…', 'site.more', 'Lieu sur la carte, parking et pied de la falaise, vue d\'ensemble et suppression du site.', locationCard(), accessCard(), panoramaCard(), dangerCard())),
+      // les pages ont leur onglet ; ordre et suppression du site : menu ⋯ de sa carte (page du topo, ou liste des sites)
+      h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), implicit() ? null : thumbCard(), implicit() ? null : coverCard(),
+        moreFold('Position, accès et panorama…', 'site.more', 'Lieu sur la carte, parking et pied de la falaise, vue d\'ensemble.', locationCard(), accessCard(), panoramaCard()),
+        h('p', { class: 'note secmgmt', id: 'site-mgmt' }, 'Ordre et suppression du site : ',
+          h('a', { href: WS.standalone ? topoURL(CTX.topo) : '/edit/sites' }, WS.standalone ? 'page du topo' : 'liste des sites'), ' (menu ⋯ de sa carte).')),
       descriptionCard());
   }
 

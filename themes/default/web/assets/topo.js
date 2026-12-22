@@ -405,6 +405,8 @@
     var onlyMulti = $('[data-only-multi]');
     var onlyWarn = $('[data-only-warn]');
     var hideClosed = $('[data-hide-closed]');
+    var more = $('[data-more]');
+    var moreCount = $('[data-more-count]');
     var unit = count.textContent.replace(/^\d+\s*/, '');
     var bands = {};
     rows.forEach(function (r) {
@@ -497,6 +499,10 @@
       });
       count.textContent = n + ' ' + unit;
       empty.hidden = n > 0;
+      // filtres repliés (petit écran) : leur nombre reste visible sur le bouton
+      var act = [site, sec, lo, hi, glo, ghi].filter(function (v) { return v !== null && v !== ''; }).length +
+        [onlyMulti, onlyWarn, hideClosed].filter(function (el) { return el && el.checked; }).length;
+      if (moreCount) moreCount.textContent = act ? ' (' + act + ')' : '';
       if (!keep) saveState();
     };
     var cmp = {
@@ -575,6 +581,8 @@
     if (onlyWarn) onlyWarn.checked = params.get('warn') === '1';
     if (hideClosed) hideClosed.checked = params.get('open') === '1';
     update(true);
+    // grand écran, ou filtre déjà actif (lien partagé) : filtres dépliés d'emblée
+    if (more && (moreCount.textContent || !window.matchMedia || window.matchMedia('(min-width: 700px)').matches)) more.open = true;
     // arrivée par le bouton de recherche de l'en-tête sans texte : le curseur est dans la recherche
     if (params.get('q') === '' && document.activeElement === document.body) { q.focus(); }
   }
