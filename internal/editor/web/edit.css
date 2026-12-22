@@ -559,7 +559,14 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .bandrow > .bandname, .bandrow > .bandctl, .bandrow > .fielderr { grid-column: 1 / -1; }
 .kebab { font-size: 1.15rem; font-weight: 700; line-height: 1; padding-bottom: .25rem; }
 /* bandeau très étroit (aperçu PDF ouvert sur une petite fenêtre) : l'en-tête passe sur deux lignes plutôt que de déborder */
-@container (max-width: 760px) { .apphead { flex-wrap: wrap; padding-top: var(--s1); padding-bottom: var(--s1); } .apphead > .sp { flex-basis: 0; } }
+/* bandeau étroit (aperçu PDF ouvert, tablette) : comme sur téléphone, les boutons restent sur une ligne et le fil
+   d'Ariane passe sur la seconde, pleine largeur ; noms de la marque et du dossier repliés */
+@container (max-width: 760px) {
+  .apphead { flex-wrap: wrap; row-gap: 0; padding-top: var(--s1); padding-bottom: var(--s1); }
+  .apphead > .crumbs { order: 10; flex: 1 0 100%; padding: 0 0 var(--s1); }
+  .apphead > .sp { flex: 1 1 0; }
+  .apphead .brand .brandname, .apphead .placesbtn .placesname, .apphead .placesbtn .caret { display: none; }
+}
 @container (max-width: 800px) { .main { grid-template-columns: minmax(0, 1fr) 340px; } .tab { padding-left: .25rem; padding-right: .25rem; font-size: 12px; } }
 
 /* sites : blocs de l'accueil, page d'un site */
@@ -1033,7 +1040,7 @@ details.sect details.sect { border-top-style: dashed; }
 /* icônes de l'en-tête (annuler, rétablir, historique, aperçu) */
 .hico { flex: none; display: block; }
 .histbtn, .previewbtn { gap: .4rem; }
-.pvtoggle[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); }
+.pvtoggle[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); color: var(--fg); } /* sans color : texte blanc de [aria-pressed] sur fond clair */
 @media (max-width: 600px) { .btn.tool { padding: 0 var(--s2); gap: .25rem; } .toolgrp { gap: 4px; } .toolbar { padding-left: var(--s2); padding-right: var(--s2); } }
 @media (max-width: 900px), (pointer: coarse) {
   .apphead .brand, .crumb > a, .crumb > span, .crumbbar a, .tabbar a { min-height: 40px; }

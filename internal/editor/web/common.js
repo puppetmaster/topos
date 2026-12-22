@@ -423,9 +423,11 @@ async function printDialog() {
 }
 function previewMenu(o, web) {
   const items = () => [
-    o.pv ? { label: PV.isOpen() ? 'Masquer l\'aperçu PDF' : 'Aperçu PDF à côté de la page', note: 'raccourci : P', onclick: () => PV.toggle() } : null,
+    // le bouton « PDF » de la barre fait la même chose : l'entrée ne sert que s'il est caché (téléphone)
+    o.pv && !o.pv.offsetParent ? { label: PV.isOpen() ? 'Masquer l\'aperçu PDF' : 'Aperçu PDF à côté de la page', note: 'raccourci : P', onclick: () => PV.toggle() } : null,
     web == null ? null : { label: 'Voir la page web', note: 'dans un nouvel onglet', onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
     fullPDFAvailable() ? { label: 'PDF complet', note: topo.pdf ? 'toutes les pages' : 'construit à la demande', onclick: () => fullPDF() } : null,
+    fullPDFAvailable() && topo.typst ? '-' : null,
     fullPDFAvailable() && topo.typst ? { label: 'Pour l\'imprimerie…', note: 'fichiers à télécharger', onclick: () => printDialog() } : null,
     ...(o.previewItems ? ['-', ...o.previewItems()] : []),
   ].filter(Boolean);
@@ -670,12 +672,20 @@ function appHeader(o) {
     WS && !WS.standalone ? navBar(o.active, o.guard) : null,
     crumbs.length ? crumbNav(crumbs, o.guard) : h('span', { class: 'sp' }),
     presenceBadge(),
-    hgroup('hg-edit', o.status, o.undo, o.redo),
+    // annuler / rétablir à la même place sur toutes les pages : grisés là où rien ne s'annule (la barre ne bouge pas)
+    hgroup('hg-edit', o.status, o.undo || idleUndo(undoBtn), o.redo || idleUndo(redoBtn)),
     hgroup('hg-view hseg', o.pv || null, previewMenu(o, web)), // pv : bouton à bascule de l'aperçu PDF (PV.attach)
     publishButton(),
     accountButton(o.guard),
     moreMenu()),
     o.tabs ? tabBar(o.tabs, o.tabsLabel, o.guard, o.crumbExtra) : (o.crumbExtra ? h('div', { class: 'tabbar' }, h('span', { class: 'sp' }), o.crumbExtra) : null));
+}
+// Annuler ou rétablir grisé : page sans modification à annuler (liste des sites, des secteurs…).
+function idleUndo(make) {
+  const b = make(null);
+  b.disabled = true;
+  b.title += ' : rien à annuler sur cette page';
+  return b;
 }
 // Menu ⋯ de l'en-tête : historique des versions (ou, service hébergé, membres et espaces) et aide.
 function moreMenu() {
@@ -685,10 +695,11 @@ function moreMenu() {
     hosted ? null : { label: 'Historique', note: histNote(), onclick: () => histDialog() },
     hosted && hosted.members ? { label: 'Membres', onclick: () => { location.href = hosted.members; } } : null,
     hosted && hosted.home ? { label: 'Mes espaces', onclick: () => { location.href = hosted.home; } } : null,
-    !hosted && ACCOUNT && ACCOUNT.available ? { label: 'Compte…', note: ACCOUNT.account ? (ACCOUNT.account.forge || 'GitHub') + ' : ' + ACCOUNT.account.login : 'pas connecté', onclick: () => accountDialog() } : null,
+    // « Compte… » seulement quand le bouton Compte de la barre est caché (téléphone) : pas de doublon
+    !hosted && ACCOUNT && ACCOUNT.available && ![...accountBtns].some(b => b.isConnected && b.offsetParent) ? { label: 'Compte…', note: ACCOUNT.account ? (ACCOUNT.account.forge || 'GitHub') + ' : ' + ACCOUNT.account.login : 'pas connecté', onclick: () => accountDialog() } : null,
     { label: 'Aide et raccourcis', note: 'touche ?', onclick: () => toggleHelp() },
   ].filter(Boolean);
-  return kebab('Historique et aide', items, { cls: 'btn icon morebtn', title: 'Historique, compte, aide et raccourcis' });
+  return kebab('Historique et aide', items, { cls: 'btn icon morebtn', title: hosted ? 'Membres, espaces, aide et raccourcis' : 'Historique, aide et raccourcis' });
 }
 
 // Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title, note (explication visible sous le libellé),
