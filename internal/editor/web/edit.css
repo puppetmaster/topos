@@ -1964,3 +1964,12 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 @media (max-width: 600px) { .doccompact .docvis { padding: .4rem .6rem; box-shadow: none; } }
 .doccompact .docvis:is(:empty, :has(> p:only-child > br:only-child))::before { content: attr(data-placeholder); position: absolute; color: var(--muted); pointer-events: none; }
 .doccompact .docvis { position: relative; }
+
+/* style d'un tracé (thème, photo, voie) : épaisseur, trait, liseré */
+.linestyle { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2) var(--s3); align-items: center; margin-top: var(--s2); }
+.linestyle .k { font-size: 12px; color: var(--muted); }
+.linestyle .seg { flex-wrap: wrap; }
+.linestyle select { min-width: 0; max-width: 100%; }
+.linestyle input[type=color] { width: 36px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: var(--r1, 6px); background: none; }
+.linestyle input[type=color][hidden] { display: none; }
+.linectl > .k { font-size: 12px; color: var(--muted); }

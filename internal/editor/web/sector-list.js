@@ -363,7 +363,10 @@ function renderForm() {
   const elsewhere = !ln && tp.length ? (tp.length > 1 ? 'les photos ' : 'la photo ') + tp.join(', ') : '';
   // rendu sur la photo (nom le long du tracé, relais) : carte repliable, seulement avec un tracé ; son contenu n'est
   // construit qu'à l'ouverture (rien de caché ne reste dans la page) ; l'en-tête résume le réglage, même replié
-  const onphotoBody = () => h('div', { class: 'cardbody' }, recallControls(r), nameControls(r), (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })));
+  const lineCtl = () => h('div', { class: 'namectl linectl' }, h('span', { class: 'k' }, 'Style du tracé'), LineStyleCtl({ idp: 'f-ls', inherit: 'la photo',
+    get: () => (r.line && r.line.style) || {},
+    set: s => field(() => { if (Object.keys(s).length) r.line.style = s; else delete r.line.style; }) }).el);
+  const onphotoBody = () => h('div', { class: 'cardbody' }, recallControls(r), nameControls(r), lineCtl(), (el.belayBox = h('div', { class: 'namebox belaybox', hidden: true })));
   let onphoto = null;
   if (r.line) {
     onphoto = h('details', { class: 'card', id: 'f-onphoto', open: S.onphoto || null, ontoggle: ev => {

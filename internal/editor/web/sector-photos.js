@@ -237,7 +237,7 @@ function renderPhotoPdf() {
 
 function renderAll() {
   el.sname.value = S.name; el.sdesc.value = S.description; el.sapproach.value = S.approach; el.swarn.value = S.warning; el.sabbr.value = S.abbr || ''; el.sabbr.placeholder = S.short || ''; syncOrient();
-  refSync(); syncOverlay(); syncText(); renderPhotosPanel(); renderPhotoPdf(); renderPdfThumb(); renderIllPanel(); syncSectorSel();
+  refSync(); syncOverlay(); syncText(); syncLineStyle(); renderPhotosPanel(); renderPhotoPdf(); renderPdfThumb(); renderIllPanel(); syncSectorSel();
   renderList(); renderForm(); renderSvg(); syncMode(); updateStatus();
 }
 

@@ -10,6 +10,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Style des tracés : épaisseur, trait (plein, pointillés, tirets) et couleur du liseré (automatique, aucun, ou une
+  couleur au choix). Réglé pour tout le topo dans le thème (page Apparence, carte « Tracés » ; `lines`), puis par
+  photo (« Affichage sur la photo » ; `line_style`) et par voie (fiche de la voie, « Sur la photo » ; `line.style`).
+  L'épaisseur se multiplie d'un niveau à l'autre, le trait et le liseré du niveau le plus précis l'emportent. Même
+  rendu dans le PDF, la page web et l'éditeur.
 - Éditeur, secteur : interrupteur « À la chaîne » dans la barre de l'outil Tracer. Une voie terminée (Entrée,
   double-clic ou « Terminer »), l'outil reste actif et passe à la voie suivante de la liste qui n'est pas encore
   tracée ; s'il n'en reste pas, le clic suivant crée une voie. Le bandeau rappelle la voie tracée et celle à suivre ;

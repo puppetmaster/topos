@@ -405,33 +405,47 @@
     // absent = full (anciens data.json)
     let ov = ph.at("overlay", default: "full")
     if ov == "full" {
-      let dots = (array: (0pt, lw * 2.4), phase: 0pt)
+      // style du tracé (thème × photo × voie) : facteur d'épaisseur, trait, liseré
+      let lw-of(ln) = lw * ln.at("width", default: 1.0)
       let warned(ln) = ln.at("warn_own", default: false)
       // grande voie : halo translucide continu (du pied au sommet) sous les contours
       // blancs, donc sans jamais masquer un trait voisin ; réglé par le thème (pitch_halo)
       let ph-halo = data.at("pitch_halo", default: none)
       if ph-halo != none {
         for ln in ph.lines.filter(l => l.at("pieces", default: ()).len() > 0) {
-          path(ln, (paint: rgb(ph-halo.color).transparentize((1 - ph-halo.opacity) * 100%), thickness: lw * ph-halo.width, cap: "round", join: "round"))
+          path(ln, (paint: rgb(ph-halo.color).transparentize((1 - ph-halo.opacity) * 100%), thickness: lw-of(ln) * ph-halo.width, cap: "round", join: "round"))
         }
       }
       // voies concernées par un avertissement : liseré rouge entre le halo blanc et le trait
       // voie d'un secteur voisin (border) : tirets
-      let dash-of(ln) = if ln.dotted { dots } else if ln.at("border", default: false) { (3pt * k, 2pt * k) } else { none }
+      // pointillés (dotted, projets) ; tirets (dashed, voies d'un secteur voisin)
+      let dash-of(ln) = {
+        let f = ln.at("width", default: 1.0)
+        let d = ln.at("dash", default: if ln.dotted { "dotted" } else { "solid" })
+        if d == "dotted" { (array: (0pt, lw-of(ln) * 2.4), phase: 0pt) } else if ln.at("border", default: false) { (3pt * k * f, 2pt * k * f) } else if d == "dashed" { (array: (lw-of(ln) * 2.6, lw-of(ln) * 2.8), phase: 0pt) } else { none }
+      }
+      // liseré : auto (blanc, presque noir sous une couleur claire) | none | #rrggbb
+      let halo-paint(ln) = {
+        let h = ln.at("halo", default: "auto")
+        if h == "none" { none } else if h == "auto" { halo-of(ln.color) } else { rgb(h) }
+      }
       // autres départs d'une voie (starts) : chacun de son pied à la jonction, dessiné comme le tracé
       let starts-of(ln) = ln.at("starts", default: ())
       for ln in ph.lines {
-        let hs = (paint: halo-of(ln.color), thickness: lw + if warned(ln) { 4.8pt } else { 1.8pt }, cap: "round", join: "round", dash: dash-of(ln))
+        let hp = halo-paint(ln)
+        if hp == none and not warned(ln) { continue }
+        let f = ln.at("width", default: 1.0)
+        let hs = (paint: if hp == none { white } else { hp }, thickness: lw-of(ln) + if warned(ln) { 4.8pt * f } else { 1.8pt * f }, cap: "round", join: "round", dash: dash-of(ln))
         for s in starts-of(ln) { path(s, hs) }
         path(ln, hs)
       }
       for ln in ph.lines.filter(warned) {
-        let ws = (paint: c-warn, thickness: lw + 3pt, cap: "round", join: "round", dash: dash-of(ln))
+        let ws = (paint: c-warn, thickness: lw-of(ln) + 3pt * ln.at("width", default: 1.0), cap: "round", join: "round", dash: dash-of(ln))
         for s in starts-of(ln) { path(s, ws) }
         path(ln, ws)
       }
       for ln in ph.lines {
-        let st(c) = (paint: rgb(c), thickness: lw, cap: "round", join: "round", dash: dash-of(ln))
+        let st(c) = (paint: rgb(c), thickness: lw-of(ln), cap: "round", join: "round", dash: dash-of(ln))
         for s in starts-of(ln) { path(s, st(s.color)) }
         // grande voie : chaque morceau (entre deux relais) à la couleur de sa cotation
         let pcs = ln.at("pieces", default: ())

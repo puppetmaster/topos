@@ -42,7 +42,9 @@ type Theme struct {
 	Fonts  Fonts  `yaml:"fonts"`
 	Colors Colors `yaml:"colors"`
 	Text   Text   `yaml:"text"`
-	Belay  Belay  `yaml:"belay"`
+	// Lines : style des tracés (épaisseur, trait, liseré), ajustable par photo et par voie.
+	Lines model.LineStyle `yaml:"lines"`
+	Belay Belay           `yaml:"belay"`
 	// Pitches : réglages des grandes voies.
 	Pitches Pitches `yaml:"pitches"`
 	// PDF : allure du PDF (le format papier et l'orientation sont des réglages du topo).
@@ -371,6 +373,9 @@ func (t *Theme) validate() error {
 	}
 	if !(h.Opacity >= 0 && h.Opacity <= 1) {
 		return fmt.Errorf("thème : pitches.halo.opacity = %v hors de [0, 1]", h.Opacity)
+	}
+	if err := t.Lines.Validate(); err != nil {
+		return fmt.Errorf("thème : lines.%w", err)
 	}
 	for n, v := range map[string]float64{"grade": t.Text.Grade, "name": t.Text.Name, "badge": t.Text.Badge} {
 		if !model.ValidTextScale(v) { // NaN refusé aussi

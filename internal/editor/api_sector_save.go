@@ -52,7 +52,9 @@ type photoSaveJSON struct {
 	// PDFSide : left | right | "" (au choix) ; absent = inchangé.
 	PDFSide *string `json:"pdf_side"`
 	// TextScale : facteurs de taille du texte de la photo ; absent = inchangé.
-	TextScale  *model.TextScale `json:"text_scale"`
+	TextScale *model.TextScale `json:"text_scale"`
+	// LineStyle : style des tracés de la photo (vide : celui du thème) ; absent = inchangé.
+	LineStyle  *model.LineStyle `json:"line_style"`
 	References []refSaveJSON    `json:"references"`
 	// Annotations : liste complète ; absent = inchangé.
 	Annotations *[]model.Annotation `json:"annotations"`
@@ -165,6 +167,13 @@ func (s *scope) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mod
 			}
 			ts := *pj.TextScale
 			pe.TextScale = &ts
+		}
+		if pj.LineStyle != nil {
+			if err := pj.LineStyle.Validate(); err != nil {
+				return nil, fmt.Errorf("photo %q : line_style : %w", pj.ID, err)
+			}
+			ls := *pj.LineStyle
+			pe.LineStyle = &ls
 		}
 		if pj.Annotations != nil {
 			if err := model.ValidateAnnotations(*pj.Annotations); err != nil {

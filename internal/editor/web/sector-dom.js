@@ -257,6 +257,13 @@ function syncText() {
   el.textNote.textContent = mult.length ? 'Multipliés par le thème : ' + mult.join(', ') : '';
 }
 
+// style des tracés de la photo (line_style) : hérité du thème, ajustable ensuite par voie
+function syncLineStyle() {
+  const p = photo();
+  el.lineBox.hidden = !p;
+  if (p) el.lineCtl.refresh();
+}
+
 // H : masque tous les tracés, pastilles et cotations, pas les annotations (affichage seulement, jamais enregistré)
 function toggleHideLines() {
   S.hideLines = !S.hideLines;
@@ -490,6 +497,12 @@ function initDom() {
       return h('label', null, label + ' ', val, h('span', { class: 'rangerow' }, inp, reset));
     }),
     el.textNote = h('p', { class: 'note', hidden: true }));
+  el.lineCtl = LineStyleCtl({ idp: 'f-pls', inherit: 'le thème',
+    get: () => { const p = photo(); return (p && p.line_style) || {}; },
+    set: s => { const p = photo(); if (p) field(() => { p.line_style = s; }); },
+    disabled: () => !photo() });
+  el.lineBox = h('div', { class: 'textbox linebox' }, h('h3', null, 'Tracés'), el.lineCtl.el,
+    h('p', { class: 'note' }, 'Pour toutes les voies de la photo ; chaque voie peut avoir le sien (fiche de la voie, « Sur la photo »).'));
   el.sname = h('input', { type: 'text', id: 'f-sname', maxlength: 200, oninput: ev => field(() => { S.name = ev.target.value; }) });
   el.sabbr = h('input', { type: 'text', id: 'f-sabbr', maxlength: 4, size: 5, 'aria-describedby': 'f-sabbr-note', oninput: ev => field(() => { S.abbr = ev.target.value.trim(); }) });
   el.sapproach = h('input', { type: 'text', id: 'f-approach', maxlength: 300, placeholder: 'ex. 5 min depuis le parking', oninput: ev => field(() => { S.approach = ev.target.value; }) });
@@ -586,7 +599,7 @@ function initDom() {
       h('h2', { id: 'f-photos-title' }, 'Photos du secteur'),
       h('button', { class: 'btn sm icon', type: 'button', id: 'f-photos-close', title: 'Fermer (Échap)', 'aria-label': 'Fermer les photos', onclick: () => { showPhotos(false); el.photosBtn.focus(); } }, '×')),
     el.photosBody, el.replaceFile,
-    section('display', 'Affichage sur la photo', [el.overlayBox, el.textBox]),
+    section('display', 'Affichage sur la photo', [el.overlayBox, el.textBox, el.lineBox]),
     section('ref', 'Image de référence', [buildRefPanel()]));
   el.annotPanel = h('div', { class: 'annotpanelwrap', id: 'f-annots' });
   TABS = [

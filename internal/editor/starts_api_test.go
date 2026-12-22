@@ -3,6 +3,7 @@ package editor
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/puppetmaster/topos/internal/model"
 	"strings"
 	"testing"
 )
@@ -74,6 +75,32 @@ func TestLineFromJSONStarts(t *testing.T) {
 		lj, _ := parse(bad)
 		if _, err := lineFromJSON("1", lj, ids); err == nil {
 			t.Errorf("accepté : %s", bad)
+		}
+	}
+}
+
+func TestLineFromJSONStyle(t *testing.T) {
+	ids := map[string]bool{"p": true}
+	parse := func(style string) (*model.Line, error) {
+		var lj lineJSON
+		if err := json.Unmarshal(fmt.Appendf(nil, `{"photo":"p","points":[[0.1,0.9],[0.2,0.1]],"style":%s}`, style), &lj); err != nil {
+			t.Fatal(err)
+		}
+		return lineFromJSON("1", &lj, ids)
+	}
+	l, err := parse(`{"width":1.456,"dash":"dotted","halo":"#AABBCC"}`)
+	if err != nil || l.Style == nil || *l.Style != (model.LineStyle{Width: 1.46, Dash: "dotted", Halo: "#aabbcc"}) {
+		t.Fatalf("style valide : %+v %v", l, err)
+	}
+	if back := lineToJSON(l); back.Style == nil || back.Style.Dash != "dotted" {
+		t.Errorf("relecture : %+v", back.Style)
+	}
+	if l, err = parse(`{}`); err != nil || l.Style != nil {
+		t.Errorf("style vide : %+v %v", l.Style, err)
+	}
+	for _, bad := range []string{`{"width":9}`, `{"dash":"x"}`, `{"halo":"red"}`} {
+		if _, err := parse(bad); err == nil {
+			t.Errorf("%s accepté", bad)
 		}
 	}
 }

@@ -38,6 +38,8 @@ type themeValues struct {
 	Pitches themePitches `json:"pitches"`
 	// PDF : allure du PDF (valeurs effectives).
 	PDF theme.PDFStyle `json:"pdf"`
+	// Lines : style des tracés (épaisseur, trait, liseré).
+	Lines model.LineStyle `json:"lines"`
 }
 
 type themePitches struct {
@@ -47,7 +49,7 @@ type themePitches struct {
 func valuesOf(th *theme.Theme, bands []string) themeValues {
 	c := th.Colors
 	v := themeValues{
-		Fonts: th.Fonts, Text: th.Text, Belay: theme.Belay{Default: th.BelayDefault()}, Pitches: themePitches{Labels: th.PitchLabels()}, PDF: th.PDF, Bands: map[string]themeBandJSON{},
+		Fonts: th.Fonts, Text: th.Text, Belay: theme.Belay{Default: th.BelayDefault()}, Pitches: themePitches{Labels: th.PitchLabels()}, PDF: th.PDF, Lines: th.Lines, Bands: map[string]themeBandJSON{},
 		Colors: map[string]string{"text": c.Text, "muted": c.Muted, "background": c.Background, "accent": c.Accent, "badge": c.Badge},
 	}
 	for _, b := range bands {

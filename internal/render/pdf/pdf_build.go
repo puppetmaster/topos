@@ -406,7 +406,7 @@ func pdfRoute(rc *render.Context, st *model.Site, s *model.Sector, r *model.Rout
 // pdfLine : un tracé calculé (render.LineView) dans la forme de data.json : segments de Bézier, relais,
 // morceaux et étiquettes des longueurs, nom le long du tracé.
 func pdfLine(lv render.LineView) Line {
-	l := Line{Num: lv.Route.Num, Color: lv.Color, Text: lv.TextColor, Dotted: lv.Dotted,
+	l := Line{Num: lv.Route.Num, Color: lv.Color, Text: lv.TextColor, Dotted: lv.Dotted, Width: lv.Width, Dash: lv.Dash, Halo: lv.Halo,
 		Label: [2]float64{lv.Label.X, lv.Label.Y}, Segs: [][6]float64{}, Relays: []Relay{},
 		Grade: lv.Grade, GradePos: [2]float64{lv.GradePos.X, lv.GradePos.Y}}
 	l.Start = [2]float64{lv.Segs[0].P0.X, lv.Segs[0].P0.Y}

@@ -256,6 +256,7 @@ borders:
 | `pdf_side` | `left` \| `right` | au choix de la mise en page | Côté de la photo posée à côté de sa liste. |
 | `part` | texte (60 caractères, une ligne) | vide (vue d'ensemble) | Nom du [sous-secteur](#sous-secteurs) dont la photo est la vue zoomée (format 3). |
 | `text_scale` | nombre ou `{ grade, name, badge }` | 1 | Taille du texte sur les tracés de cette photo, de 0,3 à 3. Un nombre vaut pour les trois. |
+| `line_style` | `{ width, dash, halo }` | celui du thème | Style des tracés de cette photo : `width` épaisseur (facteur de 0,3 à 3, multiplié par celui du thème), `dash` trait `solid` (plein) \| `dotted` (pointillés) \| `dashed` (tirets), `halo` liseré `auto` \| `none` \| `"#rrggbb"`. Chaque clé absente est héritée du thème. |
 | `references` | liste de [Référence](#référence) | | Calques de l'éditeur, jamais publiés. |
 | `annotations` | liste d'[Annotation](#annotation) | | Sentiers, textes, pictogrammes et zones dessinés sur la photo. |
 
@@ -391,6 +392,7 @@ line:
 | `name_at` | nombre dans ]0, 1[ | 0,62 | Centre du nom, en fraction de la longueur du tracé. |
 | `name_side` | `left` \| `right` \| `on` | `left` | Nom à gauche du trait, à droite, ou dessus. |
 | `name_size` | nombre de 0,3 à 3 | 1 | Taille du nom de cette voie. |
+| `style` | `{ width, dash, halo }` | celui de la photo | Style de ce tracé, mêmes clés que `line_style` de la photo : l'épaisseur se multiplie, le trait et le liseré remplacent. Une voie en projet reste en pointillés sauf `dash` choisi ici. |
 
 `croquis check` refuse un indice hors des points ou en double, et un type inconnu.
 
@@ -511,6 +513,7 @@ est fusionné clé par clé avec le thème embarqué qu'il nomme par `base:`. La
 [`themes/default/theme.yaml`](../themes/default/theme.yaml) :
 - `fonts` : polices ;
 - `text` : tailles sur les tracés ;
+- `lines` : style des tracés (`width`, `dash`, `halo`, voir `line_style` des photos), ajustable par photo et par voie ;
 - `belay` : relais par défaut ;
 - `pitches` : étiquettes et halo des grandes voies ;
 - `pdf` : échelle, marges, coins, titres, pied de page, pages portrait (`portrait` : par défaut toutes sauf les
