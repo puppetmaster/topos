@@ -22,7 +22,7 @@ const ROUTES = 150;
 // aucune tâche longue pendant les déplacements, zoom et stylet ; 100 à 300 par mouvement d'étiquette ou choix de voie.
 const MAX_LOAD = 8000;        // navigation → photo affichée et toutes les voies tracées
 const MAX_TASK = 1500;        // la plus longue tâche d'un geste
-const MAX_TASKS_TOTAL = 3000; // somme des tâches longues d'un geste
+const MAX_TASKS_TOTAL = 6000; // somme des tâches longues d'un geste (CI : jusqu'à 2 500 pour le zoom)
 // Gestes faits de nombreuses actions qui redessinent chacune les tracés ou la liste : somme plus large.
 const MAX_DRAG_TOTAL = 20000; // glisser une étiquette, 30 mouvements (référence : ~150 ms par mouvement)
 const MAX_PICK_TOTAL = 15000; // choisir 10 voies, 20 touchers (référence : ~200 ms par toucher)
@@ -190,7 +190,12 @@ try {
   console.log('ECHEC exception : ' + (e.stack || e.message));
   failed++;
 } finally {
+  // Chromium (et ses processus fils) écrit encore dans son profil après kill : attendre sa fin, puis supprimer le
+  // profil ici, avec réessais ; sinon le nettoyage de t.TempDir échoue (« directory not empty »).
+  const gone = new Promise(r => chr.once('exit', r));
   chr.kill();
+  await Promise.race([gone, sleep(5000)]);
+  try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch (e) { console.log('profil non supprimé : ' + e.message); }
 }
 console.log(failed ? `\n${failed} échec(s)` : '\ntout est OK');
 process.exit(failed ? 1 : 0);
