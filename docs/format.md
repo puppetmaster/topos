@@ -308,6 +308,12 @@ Les proportions du zoom doivent être celles de son cadre (à 3 % près, sinon `
 déduits seraient déformés). L'éditeur crée ces vues lui-même (« Créer un sous-secteur… »), en découpant l'image
 d'origine, et y recale les [références](#référence) de la vue d'ensemble.
 
+Un secteur à sous-secteurs sans photo d'ensemble peut en recevoir une assemblée par l'éditeur : les photos des
+zones posées côte à côte à la même hauteur, séparées et bordées d'une petite marge. C'est une photo ordinaire
+(identifiant `<secteur>-ensemble`, image `images/<secteur>-ensemble.jpg`), placée en tête, et chaque photo de zone
+en devient un `zoom` ; le format n'a rien de nouveau. L'éditeur la refait quand une photo de zone n'est encore placée
+nulle part, tant que le secteur n'a pas d'autre photo sans `part` ni `zoom`.
+
 ### Référence
 
 Image de calque (tracés d'un autre ouvreur…) superposée à la photo dans l'éditeur seulement.

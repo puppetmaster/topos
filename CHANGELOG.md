@@ -10,6 +10,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Éditeur, sous-secteurs sans photo d'ensemble : l'éditeur assemble la vue d'ensemble avec les photos des zones,
+  côte à côte à la même hauteur, avec une petite marge. Chaque photo de zone en devient un zoom : cadres des zones et
+  tracés déduits comme avec une vraie photo large. Une photo ajoutée à une zone refait la vue ; « Recomposer la vue
+  d'ensemble » la refait à la demande.
 - Type de relais « Pas de relais » (`aucun`) : rien n'est dessiné sur la photo ni dans la légende, le tracé continue ;
   le point sépare toujours deux longueurs. Dans l'éditeur, un repère discret le signale sur la voie choisie.
 - Éditeur, image de référence : un zoom (sous-secteur) qui n'en a pas peut reprendre celle de la vue d'ensemble,

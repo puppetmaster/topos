@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -250,15 +249,8 @@ func AddPhoto(path string, p Photo, modTimeNano int64) (int64, error) {
 	setStr(m, "caption", p.Caption, true, photoKeyOrder)
 	setStr(m, "credit", p.Credit, true, photoKeyOrder)
 	setStr(m, "part", p.Part, true, photoKeyOrder)
-	if z := p.Zoom; z != nil {
-		zn := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
-		setStr(zn, "of", z.Of, false, nil)
-		rect := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
-		for _, v := range z.Rect {
-			rect.Content = append(rect.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: strconv.FormatFloat(math.Round(v*1e4)/1e4, 'f', -1, 64)})
-		}
-		mapSet(zn, "rect", rect, nil)
-		mapSet(m, "zoom", zn, photoKeyOrder)
+	if p.Zoom != nil {
+		mapSet(m, "zoom", zoomNode(p.Zoom), photoKeyOrder)
 	}
 	if len(p.References) > 0 {
 		refs := make([]RefEdit, len(p.References))

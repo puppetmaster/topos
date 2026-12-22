@@ -295,6 +295,49 @@ function updateHint() {
 // ----- outils de la photo -----
 const cursorOf = { select: 'm-select', draw: 'm-draw', belay: 'm-belay', annot: 'm-annot' };
 
+// ----- vue d'ensemble assemblée : un secteur à sous-secteurs sans photo d'ensemble reçoit les photos des zones côte à côte -----
+// Le serveur pose les photos à la même hauteur avec une petite marge, ajoute la vue en tête du secteur et fait de chaque photo
+// le zoom de son emplacement : cadres des zones et tracés déduits comme avec une vraie photo d'ensemble.
+const montageId = () => slug + '-ensemble';
+
+// ce qu'assemblerait la vue (même règle que model.PlanMontage) ; null : vraie vue d'ensemble, ou rien à poser
+function montagePlan() {
+  const mid = montageId();
+  if (S.photos.some(p => !(p.part || '').trim() && !p.zoom && p.id !== mid)) return null;
+  const src = S.photos.filter(p => (p.part || '').trim() && (!p.zoom || p.zoom.of === mid));
+  return src.length ? { mid, src, needed: src.some(p => !p.zoom) } : null;
+}
+
+let montageBusy = false;
+
+// après un enregistrement : une photo de sous-secteur placée nulle part (secteur sans vue d'ensemble) fait (re)faire la vue,
+// sauf pendant la saisie d'un nom de sous-secteur (le changement de champ relance)
+function maybeMontage() {
+  const pl = montagePlan();
+  if (!pl || !pl.needed || montageBusy) return;
+  const a = document.activeElement;
+  if (a && a.classList && a.classList.contains('f-photo-part')) return;
+  runMontage();
+}
+
+async function runMontage() {
+  if (montageBusy) return;
+  montageBusy = true;
+  try {
+    await withUpload('Assemblage de la vue d\'ensemble', async () => {
+      const had = S.photos.some(p => p.id === montageId());
+      toast(had ? 'Recomposition de la vue d\'ensemble…' : 'Assemblage de la vue d\'ensemble…');
+      const d = await api(API + '/montage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mtime: String(S.mtime) }) });
+      const keep = S.photoId;
+      loadFrom(d);
+      S.savedP = structuredClone(payload()); S.savedKey = keyOf(S.savedP); S.undo = []; S.redo = []; S.sel = null; S.selPt = null;
+      S.photoId = S.photos.some(p => p.id === keep) ? keep : (S.photos[0] ? S.photos[0].id : null);
+      loadPhoto(); renderAll();
+      toast(had ? 'Vue d\'ensemble recomposée' : 'Vue d\'ensemble assemblée avec les photos des sous-secteurs');
+    });
+  } finally { montageBusy = false; }
+}
+
 // ----- sous-secteur découpé : un cadre tiré sur une vue d'ensemble devient une photo zoom nommée -----
 // Le serveur découpe l'image d'origine (pleine résolution), ajoute la photo (part, zoom) et y déplace les tracés
 // qui tiennent dans le cadre ; la vue d'ensemble les retrouve par déduction (derivedLine). « Toute la hauteur »
