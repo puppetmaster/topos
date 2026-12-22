@@ -9,6 +9,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Corrigé
+- Tablette et téléphone : l'éditeur prend beaucoup moins de mémoire avec les grosses photos. Sur un appareil d'au
+  plus 4 Go, une photo zoomée se charge au plus en 2048 px (environ 12 Mo au lieu de 45) ; la mémoire de la page
+  après cinq secteurs zoomés passe de 460 à 300 Mo. Les images de couverture, les vignettes des secteurs et les
+  calques de référence ne chargent plus jamais l'original. Sous la limite de mémoire de l'appli Android, les
+  réductions de photos simultanées la respectent : quatre réductions d'une photo de 6500×4349 montaient à 504 Mo
+  sous une limite de 256 Mo, 207 Mo maintenant. Rien ne change sur ordinateur.
+
 ## [0.19.1] - 2026-12-22
 
 ### Corrigé

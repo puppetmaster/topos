@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"image"
 	"image/jpeg"
+	"math"
 	"runtime"
 	"strings"
 	"testing"
@@ -22,18 +23,24 @@ func TestParseMeminfo(t *testing.T) {
 }
 
 func TestBudgetFor(t *testing.T) {
+	const none = math.MaxInt64 // sans GOMEMLIMIT
 	for _, c := range []struct {
-		env, avail, want int64
+		env, avail, gc, want int64
 	}{
-		{0, 0, BudgetBytes},            // mémoire inconnue : plafond
-		{0, 1 << 30, 256 << 20},        // téléphone : quart du disponible
-		{0, 100 << 20, MinBudgetBytes}, // plancher
-		{0, 16 << 30, BudgetBytes},     // grosse machine : plafond
-		{300, 16 << 30, 300 << 20},     // variable d'environnement prioritaire
-		{4000, 0, 4000 << 20},          // même au-dessus du plafond
+		{0, 0, none, BudgetBytes},                // mémoire inconnue : plafond
+		{0, 1 << 30, none, 256 << 20},            // téléphone : quart du disponible
+		{0, 100 << 20, none, MinBudgetBytes},     // plancher
+		{0, 16 << 30, none, BudgetBytes},         // grosse machine : plafond
+		{300, 16 << 30, none, 300 << 20},         // variable d'environnement prioritaire
+		{4000, 0, none, 4000 << 20},              // même au-dessus du plafond
+		{0, 16 << 30, 256 << 20, MinBudgetBytes}, // GOMEMLIMIT de l'appli Android : sous la limite, marge comprise
+		{0, 0, 512 << 20, 384 << 20},             // mémoire inconnue, limite du GC
+		{0, 1 << 30, 1 << 30, 256 << 20},         // limite large : le quart du disponible reste plus petit
+		{0, 16 << 30, 64 << 20, MinBudgetBytes},  // limite minuscule : le plancher (un calcul plus gros passe seul)
+		{300, 16 << 30, 256 << 20, 300 << 20},    // variable d'environnement toujours prioritaire
 	} {
-		if got := budgetFor(c.env, c.avail); got != c.want {
-			t.Errorf("budgetFor(%d, %d) = %d, attendu %d", c.env, c.avail, got, c.want)
+		if got := budgetFor(c.env, c.avail, c.gc); got != c.want {
+			t.Errorf("budgetFor(%d, %d, %d) = %d, attendu %d", c.env, c.avail, c.gc, got, c.want)
 		}
 	}
 }

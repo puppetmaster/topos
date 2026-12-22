@@ -26,7 +26,11 @@ function h(tag, attrs, ...kids) {
 // cache d'images du serveur ; les largeurs vont par paliers fixes pour que ce cache serve à tous les écrans.
 // cssW : largeur affichée en pixels CSS ; la densité de l'écran est comptée jusqu'à 2 (au-delà, l'œil ne voit
 // pas la différence et la mémoire double encore). natW : largeur de l'original quand on la connaît.
-const MEDIA_TIERS = [320, 640, 1024, 2048, 4096];
+// Appareil d'au plus 4 Go (navigator.deviceMemory, Chromium, donc la WebView Android ; absent ailleurs) : pas de
+// palier 4096, qui décodé occupe environ 45 Mo (sur tablette, Android coupait alors le moteur de la page) ; 2048
+// suffit à zoomer une photo sur un écran de tablette. Un ordinateur (8 Go et plus, ou valeur inconnue) garde 4096.
+const MEDIA_MAX = (gb => (gb > 0 && gb <= 4 ? 2048 : 4096))(/** @type {any} */ (navigator).deviceMemory);
+const MEDIA_TIERS = [320, 640, 1024, 2048, 4096].filter(t => t <= MEDIA_MAX);
 const mediaTier = cssW => {
   const need = cssW * Math.min(window.devicePixelRatio || 1, 2);
   return MEDIA_TIERS.find(t => t >= need) || MEDIA_TIERS[MEDIA_TIERS.length - 1];

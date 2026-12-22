@@ -115,7 +115,7 @@ function pickImage(kind, current, site) {
       upBtn.disabled = true; msg.textContent = 'Envoi…';
       try {
         const r = await api('/api/topo/upload', { method: 'POST', body: fd });
-        done({ path: r.path, url: r.url });
+        done({ path: r.path, url: r.url, w: r.w, h: r.h });
       } catch (e) { msg.textContent = 'Envoi impossible : ' + e.message; msg.classList.add('warn'); upBtn.disabled = false; }
     }
     document.addEventListener('keydown', onkey, true);
@@ -124,7 +124,7 @@ function pickImage(kind, current, site) {
     api('/api/images' + (site ? '?site=' + encodeURIComponent(site) : '')).then(r => {
       if (!r.images.length) { grid.replaceChildren(h('p', { class: 'note' }, 'Aucune image dans images/ : envoyez-en une.')); return; }
       grid.replaceChildren(...r.images.map(im => h('button', { class: 'imgcell' + (im.path === current ? ' cur' : ''), role: 'option', 'aria-selected': im.path === current,
-        title: im.path, onclick: () => done({ path: im.path, url: im.url }) },
+        title: im.path, onclick: () => done({ path: im.path, url: im.url, w: im.w, h: im.h }) },
         h('img', { src: im.thumb, alt: '', loading: 'lazy', decoding: 'async' }),
         h('span', { class: 'imgname' }, im.path.replace(/^images\//, '')),
         h('span', { class: 'imgmeta' }, `${im.w}×${im.h} · ${fmtSize(im.size)}`))));
