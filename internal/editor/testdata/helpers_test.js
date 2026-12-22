@@ -101,4 +101,18 @@ eq(delta(b, [0.05, 0.1, 0.5, 0.9], 'bottom').map(v => +v.toFixed(6)), [0, 0.5]);
 assert.strictEqual(fn('safeDecode')('Mur%20est'), 'Mur est');
 assert.strictEqual(fn('safeDecode')('%E0'), '%E0', 'mal formé : tel quel');
 
+
+// ----- paliers des images (common.js) : pas de 4096 sur un appareil d'au plus 4 Go -----
+{
+  const at = over => load(['common.js'], { devicePixelRatio: 2, ...over }).get('mediaAt');
+  const tablet = at({ navigator: { deviceMemory: 4 } }), pc = at({ navigator: { deviceMemory: 8 } }), unknown = at({ navigator: {} });
+  assert.strictEqual(tablet('/media/a.jpg', 3000), '/media/a.jpg?w=2048', 'tablette 4 Go : plafond 2048');
+  assert.strictEqual(at({ navigator: { deviceMemory: 2 } })('/media/a.jpg', 3000), '/media/a.jpg?w=2048', '2 Go');
+  assert.strictEqual(tablet('/media/a.jpg', 3000, 1800), '/media/a.jpg', 'original plus petit que le plafond');
+  assert.strictEqual(tablet('/media/a.jpg', 3000, 3400), '/media/a.jpg?w=2048', 'original plus grand : réduit');
+  assert.strictEqual(tablet('/media/a.jpg', 400), '/media/a.jpg?w=1024', 'paliers inférieurs inchangés');
+  assert.strictEqual(pc('/media/a.jpg', 3000), '/media/a.jpg?w=4096', 'ordinateur : 4096');
+  assert.strictEqual(unknown('/media/a.jpg', 3000), '/media/a.jpg?w=4096', 'mémoire inconnue (WebKit) : 4096');
+}
+
 console.log('helpers_test.js : ok');

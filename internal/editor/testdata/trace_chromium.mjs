@@ -90,9 +90,13 @@ try {
   const tb = await box('.toolbar'), sb0 = await box('#stage');
   ok('voie et actions dans la barre d\'outils, une seule ligne au-dessus de la photo', await P.ev(`!!document.querySelector('.toolbar > .ctxroute:not([hidden])') && !!document.querySelector('.toolbar > #f-ctxbar:not([hidden])')`) && tb.b <= sb0.y + 1 && tb.h < 60, JSON.stringify([tb, sb0]));
   ok('barre : nom et cotation de la voie 3', await P.ev(`document.querySelector('.ctxname').textContent`) === 'La fissure5c', await P.ev(`document.querySelector('.ctxname').textContent`));
-  ok('barre sobre : actions rares dans le menu « Tracé », pas de Simplifier ni Départ commun en boutons', await P.ev(`!document.querySelector('#f-simplify') && !document.querySelector('#f-common') && document.querySelector('#f-ctxmore').textContent.startsWith('Tracé')`));
-  await P.click('#f-ctxmore'); await sleep(200);
-  ok('menu « Tracé » : Simplifier… et Départ commun…', await P.ev(`[...document.querySelectorAll('.menu .mlabel')].map(e=>e.textContent).join('|').startsWith('Simplifier…|Départ commun…')`));
+  ok('barre sobre : plus de menu « Tracé » dans la barre, pas de Simplifier ni Départ commun en boutons', await P.ev(`!document.querySelector('#f-simplify') && !document.querySelector('#f-common') && !document.querySelector('#f-ctxmore') && !document.querySelector('.toolbar [aria-haspopup="menu"]:not(.belaymenu):not(#f-nodetype)')`));
+  // un seul menu ⋯ par voie, en tête de sa fiche : la voie dans la liste, puis son tracé, puis Supprimer
+  ok('un seul menu ⋯ de la voie, dans la fiche', await P.ev(`document.querySelectorAll('button[aria-label="Actions de la voie"]').length===1 && !!document.querySelector('#detailview .detailhead #f-routemenu')`));
+  await P.click('#f-routemenu'); await sleep(200);
+  const menuTxt = await P.ev(`[...document.querySelectorAll('.menu .menutitle, .menu .mlabel')].map(e=>e.textContent).join('|')`);
+  ok('menu ⋯ : groupes « Dans la liste » puis « Tracé sur la photo » (Simplifier…, Départ commun…, Effacer le tracé), Supprimer en dernier',
+    /^Dans la liste\|\+ Voie après celle-ci\|.*\|Tracé sur la photo\|Simplifier…\|Départ commun…\|.*Effacer le tracé\|Supprimer la voie…$/.test(menuTxt), menuTxt);
   await P.press('Escape', 0, 'Escape'); await sleep(150);
   ok('consigne en bandeau sous la barre d\'outils', await P.ev(`!!document.querySelector('.toolbar + #f-toolhelp') && document.querySelector('#f-toolhelp').textContent.length > 0`));
   ok('Aimant : interrupteur avec les actions du tracé, plus dans le menu', await P.ev(`!!document.querySelector('#f-ctxbar #f-magnet')`));

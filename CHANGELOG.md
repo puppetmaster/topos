@@ -20,10 +20,27 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Éditeur : « Télécharger le site… » (menu Aperçu, et Publier sans compte) construit le site web du topo dans une
   archive zip, PDF joint au choix, sans compte ni publication ; Publier sans compte propose aussi le PDF complet.
 
+### Modifié
+- Éditeur, secteur : un seul menu ⋯ par voie, en tête de sa fiche, partout : la voie dans la liste (ajouter après,
+  variante, monter, descendre, renuméroter), son tracé sur la photo (simplifier, départ commun, positions, effacer) et
+  Supprimer. Le menu « Tracé ▾ » de la barre d'outils disparaît.
+- Éditeur, secteur sur téléphone : la photo prend l'écran ; le panneau devient une feuille posée dessus, à trois crans
+  (fermé : la voie choisie entre ‹ et › ; aperçu : la moitié de l'écran ; complet). On la tire, on touche sa poignée
+  ou le nom de la voie ; Retour la referme d'abord. Plus de rangée « ‹ Voie… › » sous la photo.
+- Éditeur, secteur : l'orientation ne se saisit plus qu'une fois, sur la rose des vents ; le résultat s'écrit à côté
+  (« S, SE · Sud / Sud-Est »). Le champ texte en double disparaît ; un ancien texte libre reste affiché, avec
+  « Effacer ».
+
 ### Corrigé
 - Appli de bureau : au changement de dossier (ou retour à l'accueil), l'écran de chargement s'affiche tout de suite
   au lieu de l'ancien éditeur figé pendant son arrêt ; la page enregistre d'abord ce qui attendait, si bien que la
   modification faite juste avant n'est pas perdue.
+- Tablette et téléphone : l'éditeur prend beaucoup moins de mémoire avec les grosses photos. Sur un appareil d'au
+  plus 4 Go, une photo zoomée se charge au plus en 2048 px (environ 12 Mo au lieu de 45) ; la mémoire de la page
+  après cinq secteurs zoomés passe de 460 à 300 Mo. Les images de couverture, les vignettes des secteurs et les
+  calques de référence ne chargent plus jamais l'original. Sous la limite de mémoire de l'appli Android, les
+  réductions de photos simultanées la respectent : quatre réductions d'une photo de 6500×4349 montaient à 504 Mo
+  sous une limite de 256 Mo, 207 Mo maintenant. Rien ne change sur ordinateur.
 - Éditeur : un fichier modifié sur le disque juste après l'ouverture de l'éditeur (autre logiciel, synchronisation)
   pouvait passer inaperçu jusqu'au changement suivant ; il est désormais toujours vu.
 

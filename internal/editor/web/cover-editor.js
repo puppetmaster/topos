@@ -94,7 +94,8 @@ function coverShapesSVG(shapes, aspect, front) {
     const g = svgEl('g', { 'data-s': i });
     const X = x => x * A, Y = y => y * 1000;
     if (sh.kind === 'image') {
-      if (sh.url) g.append(svgEl('image', { href: sh.url, x: X(sh.x || 0), y: Y(sh.y || 0), width: X(sh.w), height: Y(sh.h), preserveAspectRatio: 'none' }));
+      // réduction (mediaAt) : un original de 14 Mo décodé dans la page pèserait 60 Mo pour une vignette de couverture
+      if (sh.url) g.append(svgEl('image', { href: mediaAt(sh.url, 800), x: X(sh.x || 0), y: Y(sh.y || 0), width: X(sh.w), height: Y(sh.h), preserveAspectRatio: 'none' }));
     } else if (sh.kind === 'rect') {
       const r = (sh.radius || 0) * 10;
       g.append(svgEl('rect', { x: X(sh.x || 0), y: Y(sh.y || 0), width: X(sh.w), height: Y(sh.h), rx: r, ry: r, ...fill, ...stroke }));
@@ -194,7 +195,13 @@ function coverAlignDelta(b, ref, how) {
   return [0, 0];
 }
 // taille d'une image (pixels), pour la poser à ses proportions
-const coverImgSize = url => new Promise(res => { const im = new Image(); im.onload = () => res([im.naturalWidth, im.naturalHeight]); im.onerror = () => res(null); im.src = url; });
+// taille d'une image, l'image de mesure vidée aussitôt (son décodage ne reste pas en mémoire)
+const coverImgSize = url => new Promise(res => {
+  const im = new Image();
+  im.onload = () => { res([im.naturalWidth, im.naturalHeight]); im.removeAttribute('src'); };
+  im.onerror = () => res(null);
+  im.src = url;
+});
 
 // coverEditor(o) : fenêtre de composition. o = { title, image: { path, url } | null, aspect, design, defaultText,
 // site (images du site : choix et envois) }. Résout { design, image } (image de fond choisie, ou null) ou null (annulé).
@@ -258,7 +265,8 @@ async function coverEditor(o) {
     async function addImage(replace) {
       const r = await pickImage('cover', replace ? replace.file : '', o.site);
       if (r === null || r === 'none') return;
-      const n = await coverImgSize(r.url);
+      // proportions : celles de la liste d'images, sinon mesurées sur une petite réduction (jamais l'original)
+      const n = r.w > 0 && r.h > 0 ? [r.w, r.h] : await coverImgSize(coverImgURL(r.url, 320));
       const ratio = n ? n[0] / n[1] : 1;
       if (replace) {
         // même largeur, hauteur aux proportions de la nouvelle image

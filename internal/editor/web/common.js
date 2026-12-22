@@ -26,7 +26,11 @@ function h(tag, attrs, ...kids) {
 // cache d'images du serveur ; les largeurs vont par paliers fixes pour que ce cache serve à tous les écrans.
 // cssW : largeur affichée en pixels CSS ; la densité de l'écran est comptée jusqu'à 2 (au-delà, l'œil ne voit
 // pas la différence et la mémoire double encore). natW : largeur de l'original quand on la connaît.
-const MEDIA_TIERS = [320, 640, 1024, 2048, 4096];
+// Appareil d'au plus 4 Go (navigator.deviceMemory, Chromium, donc la WebView Android ; absent ailleurs) : pas de
+// palier 4096, qui décodé occupe environ 45 Mo (sur tablette, Android coupait alors le moteur de la page) ; 2048
+// suffit à zoomer une photo sur un écran de tablette. Un ordinateur (8 Go et plus, ou valeur inconnue) garde 4096.
+const MEDIA_MAX = (gb => (gb > 0 && gb <= 4 ? 2048 : 4096))(/** @type {any} */ (navigator).deviceMemory);
+const MEDIA_TIERS = [320, 640, 1024, 2048, 4096].filter(t => t <= MEDIA_MAX);
 const mediaTier = cssW => {
   const need = cssW * Math.min(window.devicePixelRatio || 1, 2);
   return MEDIA_TIERS.find(t => t >= need) || MEDIA_TIERS[MEDIA_TIERS.length - 1];
@@ -818,6 +822,7 @@ function placeMenu(btn, menu) {
 // Un item du modèle (voir plus haut) : la liste des nœuds qu'il ajoute au menu (un groupe déplié vient après sa ligne).
 function menuEntry(it, btn, menu) {
   if (it === '-') return [h('hr', { role: 'separator' })];
+  if (it.title) return [h('div', { class: 'menutitle', role: 'presentation' }, it.title)]; // titre d'un groupe de lignes
   if (it.head) {
     const hd = it.head;
     return [h('div', { class: 'menuhead', role: 'presentation', title: hd.title }, h('span', { class: 'mic', 'aria-hidden': 'true' }, '✓'), h('span', { class: 'mhname' }, hd.name), hd.sub ? h('span', { class: 'mhsub' }, hd.sub) : null)];
@@ -947,10 +952,10 @@ const HELP_SECTOR = [
     ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur), Retour arrière retire le dernier point ; Entrée, Échap, double-clic ou « Terminer » (un Ctrl+Z juste après retire tout le tracé) ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable) ; les numéros, noms et cotations des autres voies ne détournent pas le tracé (Alt / Ctrl + clic, la liste ou ◀ ▶ en plein écran : changer de voie)'],
     ['Prolonger depuis le pied / le sommet', 'sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton de la barre de la voie passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : « Au pied » dans la carte Départ de la fiche'],
     ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
-    ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : menu Tracé de la barre de la voie)'],
+    ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : menu ⋯ de la voie)'],
   ]],
   ['Tracé', [
-    ['Barre de la voie', 'dans la barre des outils, après eux : la voie choisie, et en outil Sélection : type du nœud (menu), prolonger un bout, retirer ; menu Tracé : Simplifier…, Départ commun…, aimant, positions automatiques, effacer le tracé'],
+    ['Barre de la voie', 'dans la barre des outils, après eux : la voie choisie, et en outil Sélection : type du nœud (menu), prolonger un bout, retirer ; interrupteur Aimant. Le reste dans le menu ⋯ de la voie, en tête de sa fiche'],
     ['Maj + clic', 'outil Sélection : insérer un point au milieu du tracé, aussi près du premier et du dernier segment : près de la courbe sans la déformer (le nouveau nœud est lisse), ailleurs sur le segment le plus proche'],
     ['Glisser un point', 'le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)'],
     ['Glisser une poignée', 'courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante'],
@@ -973,13 +978,13 @@ const HELP_SECTOR = [
     ['Poignées', 'affichées seulement quand un seul nœud est sélectionné'],
   ]],
   ['Voies communes', [
-    ['Aimant (menu Tracé de la barre, actif par défaut)', 'un nœud posé ou déplacé seul s\'accroche à un nœud d\'une autre voie de la photo à moins de 10 px (anneau et numéro de la voie) ; réglage mémorisé'],
+    ['Aimant (interrupteur de la barre, actif par défaut)', 'un nœud posé ou déplacé seul s\'accroche à un nœud d\'une autre voie de la photo à moins de 10 px (anneau et numéro de la voie) ; réglage mémorisé'],
     ['M (maintenu)', 'sans aimant, le temps du geste (Ctrl, Alt et Maj ont déjà un autre rôle)'],
     ['Nœud partagé', 'nœud confondu (4 décimales) avec des nœuds d\'autres voies : « Partagé avec 10, 11 » ; relais communs au sommet compris'],
     ['Déplacer ensemble (bouton, actif par défaut)', 'glisser un nœud partagé déplace aussi ceux des autres voies, poignées relatives comprises ; une seule entrée d\'annulation'],
     ['Alt + glisser un nœud', 'ne déplace que cette voie (Alt + clic sur un tracé change toujours de voie ; un clic n\'est pas un glisser)'],
-    ['Départ commun avec…', 'menu Tracé de la barre : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée (ou amener un point de la voie d\'origine sur son pied), la fait partir de ce point'],
-    ['Simplifier…', 'menu Tracé de la barre : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
+    ['Départ commun avec…', 'menu ⋯ de la voie : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée (ou amener un point de la voie d\'origine sur son pied), la fait partir de ce point'],
+    ['Simplifier…', 'menu ⋯ de la voie : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
   ]],
   ['Voies', [
     ['Numéro puis Entrée', 'sélectionner une voie (ex. 12 ↵)'],

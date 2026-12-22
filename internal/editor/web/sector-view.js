@@ -27,7 +27,17 @@ function applyView() {
 // et monte quand on zoome (sans jamais redescendre pour la même photo : pas de rechargements en va-et-vient). La
 // géométrie ne bouge pas : l'image remplit #world, qui garde les dimensions de l'original (p.w × p.h).
 // Dimensions inconnues : l'original, dont naturalWidth donne alors la géométrie.
-let photoRes = { id: null, tier: 0 }, photoResT = 0;
+// Mémoire : une seule image de préchargement à la fois, vidée (src retiré) dès qu'elle a servi ou qu'elle est
+// dépassée (autre photo, palier plus fin) ; sans cela, chaque palier décodé restait tenu jusqu'au ramasse-miettes,
+// et sur tablette Android plusieurs photos de 45 Mo faisaient couper le moteur de la page.
+let photoRes = { id: null, tier: 0 }, photoResT = 0, photoPre = null;
+
+function dropPreload() {
+  if (!photoPre) return;
+  photoPre.onload = photoPre.onerror = null;
+  photoPre.removeAttribute('src'); // abandonne le chargement et libère l'image décodée
+  photoPre = null;
+}
 
 function photoSrc(p) {
   if (!(p.w && p.h)) return { url: p.url, tier: Infinity };
@@ -46,10 +56,19 @@ function photoResCheck() {
     if (src.tier <= photoRes.tier) return;
     photoRes.tier = src.tier;
     // préchargée et décodée hors de la page, puis échangée d'un coup : pas d'image vide pendant le chargement
-    const im = new Image();
+    dropPreload();
+    const im = photoPre = new Image();
     im.src = src.url;
-    const swap = () => { const c = photo(); if (c && c.id === q.id && photoRes.id === q.id && photoRes.tier === src.tier) el.img.src = src.url; };
-    (im.decode ? im.decode() : new Promise((ok, ko) => { im.onload = ok; im.onerror = ko; })).then(swap, () => {});
+    const swap = () => {
+      if (photoPre !== im) return; // dépassée entre-temps (et déjà vidée)
+      const c = photo();
+      if (c && c.id === q.id && photoRes.id === q.id && photoRes.tier === src.tier) {
+        // la préchargée n'est vidée qu'une fois la page servie : l'image reste dans le cache mémoire jusque-là
+        el.img.addEventListener('load', () => { if (photoPre === im) dropPreload(); }, { once: true });
+        el.img.src = src.url;
+      } else dropPreload();
+    };
+    (im.decode ? im.decode() : new Promise((ok, ko) => { im.onload = ok; im.onerror = ko; })).then(swap, () => { if (photoPre === im) dropPreload(); });
   }, 250);
 }
 
@@ -163,6 +182,7 @@ function loadPhoto() {
   const p = photo();
   el.empty.hidden = !!p;
   renderPhotoSel();
+  clearTimeout(photoResT); dropPreload(); // le palier en cours de l'ancienne photo ne sert plus
   if (!p) { photoRes = { id: null, tier: 0 }; el.img.removeAttribute('src'); return; }
   S.W = p.w || 1000; S.H = p.h || 1000;
   sizeWorld();
@@ -366,6 +386,7 @@ function stepBack() {
   if (S.buf) { setBuf(''); return true; }
   if (S.mode !== 'select') { setMode('select'); return true; }
   if (S.selPts.length) { setSelPts([]); S.selPt = null; renderSvg(); updateHint(); return true; }
+  if (phone() && !S.fs && sheetStop !== 'ferme') { setSheet('ferme'); return true; } // téléphone : la feuille se referme d'abord
   if (S.sel != null) { deselect(); return true; }
   if (S.fs) { setFullscreen(false); return true; }
   return false;
