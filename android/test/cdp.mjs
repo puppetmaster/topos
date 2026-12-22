@@ -34,13 +34,15 @@ function open(page) {
   });
 }
 
-// La page est l'éditeur, scripts chargés et interface affichée dans #app (edit.html).
+// La page est l'éditeur, scripts chargés et interface affichée dans #app (edit.html), écran de chargement
+// (.boot, boot.css) remplacé.
 const probe = `JSON.stringify({
   path: location.pathname,
   ready: document.readyState,
   title: document.title,
   app: (document.getElementById("app") || {childElementCount: 0}).childElementCount,
   back: typeof topoBack === "function",
+  boot: !!document.querySelector(".boot"),
 })`;
 
 async function waitPage(seconds) {
@@ -54,7 +56,7 @@ async function waitPage(seconds) {
           const r = await call(ws, "Runtime.evaluate", { expression: probe, returnByValue: true });
           const s = JSON.parse(r.result.value);
           last = JSON.stringify(s);
-          if (s.ready === "complete" && s.path.startsWith("/edit") && s.app > 0 && s.back) {
+          if (s.ready === "complete" && s.path.startsWith("/edit") && s.app > 0 && s.back && !s.boot) {
             console.log(`page de l'éditeur affichée : ${last}`);
             console.log(`id=${p.id}`);
             return;

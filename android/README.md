@@ -101,8 +101,8 @@ programmes embarqués :
 - **apk** : l'APK arm64 construit comme la release (`assembleRelease`, clé de débogage) et le lint Android
   (`lintRelease`, ses erreurs font échouer le job) ; l'APK est dans les artefacts du run (*android-arm64-essai*, 7
   jours), pour l'essayer avant la publication.
-- **emulateur** : un APK de débogage x86_64 (construit par le job apk) lancé sur l'émulateur x86_64 d'Android 14 (les runners Linux ont KVM ;
-  pas l'émulateur arm64). Dans cet APK, topo est compilé pour linux/amd64 (statique, Go refuse android/amd64 sans
+- **emulateur** : un APK de débogage x86_64 (construit par le job apk) lancé sur l'émulateur x86_64 d'Android 14
+  (les runners Linux ont KVM ; pas l'émulateur arm64). Dans cet APK, topo est compilé pour linux/amd64 (statique, Go refuse android/amd64 sans
   cgo) et git est absent (statique en arm64 seulement). `android/test/test-emulator.sh` vérifie que l'éditeur
   démarre (ligne `TOPO_READY`, page de l'éditeur affichée dans la WebView) et que la page revient quand son moteur
   plante (`Page.crash` par DevTools : `onRenderProcessGone` recrée la WebView, sans redémarrer l'application ni
