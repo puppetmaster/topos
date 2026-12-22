@@ -27,7 +27,9 @@ const pagesURL = (slug, page) => siteURL(slug, '_pages' + (page ? '/' + enc(page
 // depuis le mode visuel, dans le sous-ensemble que le site et le PDF affichent). Le mode choisi se garde.
 // o : { value, label, placeholder, oninput(), images (chemin -> adresse, pour montrer les images ; absent : pas
 // d'images), insertImage (async () => chemin relatif ou null ; absent : pas de bouton), readOnly (texte montré,
-// non modifiable : pas de barre de mise en forme) }.
+// non modifiable : pas de barre de mise en forme), compact (champ court d'une fiche : gras, italique, liste, lien ;
+// ni plein écran, ni titres, ni compte des mots), inline (avec compact : un seul paragraphe, sans liste, comme la
+// description d'une voie), id (de la zone d'écriture) }.
 // Renvoie { root, value(), set(text), preview(), exitFS(), mode() }.
 const DOC_MODE_KEY = 'topo.docmode';
 function docEditor(o) {
@@ -38,7 +40,7 @@ function docEditor(o) {
   const ta = h('textarea', { class: 'mdedit docta', spellcheck: true, 'aria-label': o.label + ' (Markdown)', placeholder: o.placeholder || '' });
   const prev = h('div', { class: 'mdprev docprev', 'aria-label': 'Aperçu : ' + o.label });
   // ----- mode visuel : zone éditable -----
-  const vis = h('div', { class: 'docvis', role: 'textbox', 'aria-multiline': 'true', 'aria-label': o.label, spellcheck: 'true', 'data-placeholder': 'Écrivez ici…' });
+  const vis = h('div', { class: 'docvis', id: o.id, role: 'textbox', 'aria-multiline': String(!o.inline), 'aria-label': o.label, spellcheck: 'true', 'data-placeholder': o.compact && o.placeholder ? o.placeholder : 'Écrivez ici…' });
   // la feuille (page claire, comme le PDF) posée sur un fond : ses bords se voient, quel que soit le thème
   const desk = h('div', { class: 'docdesk' }, vis);
   desk.addEventListener('mousedown', ev => { if (ev.target === desk) { ev.preventDefault(); vis.focus(); } }); // clic à côté de la feuille : on écrit
@@ -362,6 +364,7 @@ function docEditor(o) {
   vis.addEventListener('keydown', ev => {
     const mod = ev.ctrlKey || ev.metaKey;
     if (mod && !ev.altKey && ev.key.toLowerCase() === 'k') { ev.preventDefault(); link(); }
+    if (o.inline && ev.key === 'Enter') ev.preventDefault(); // description d'une voie : une seule ligne de texte
     // un clic sur un lien ne l'ouvre pas : Ctrl+clic l'ouvre dans un onglet
   });
   vis.addEventListener('click', ev => {
@@ -388,14 +391,15 @@ function docEditor(o) {
   ], { cls: 'btn sm icon mdbtn', title: 'Sous-titre, liste numérotée, citation, alignement, annuler…' });
   more.addEventListener('mousedown', saveSel);
   more.addEventListener('touchstart', saveSel, { passive: true });
-  const visTools = h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, tools.h2, tools.ul, tools.link,
-    o.insertImage ? tb('Image…', 'Insérer une image du site', insertImg) : null, more);
+  const visTools = o.compact ? h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, o.inline ? null : tools.ul, tools.link)
+    : h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, tools.h2, tools.ul, tools.link,
+      o.insertImage ? tb('Image…', 'Insérer une image du site', insertImg) : null, more);
   // une image choisie (clic, Tab) prend la barre ; le texte (ou ailleurs dans la page) la rend
   vis.addEventListener('focusin', ev => {
     const f = ev.target.closest && ev.target.closest('.docimg');
     if (f && vis.contains(f)) showImgBar(f); else hideImgBar();
   });
-  document.addEventListener('pointerdown', ev => {
+  if (o.images) document.addEventListener('pointerdown', ev => { // fiche refaite à chaque voie : pas d'écouteur sans images
     if (curFig && !curFig.contains(ev.target) && !imgBar.contains(ev.target) && !(ev.target.closest && ev.target.closest('.modal'))) hideImgBar();
   });
   imgBar.addEventListener('keydown', ev => { if (ev.key === 'Escape' && curFig) { ev.preventDefault(); ev.stopPropagation(); const f = curFig; hideImgBar(); f.focus(); } });
@@ -409,7 +413,7 @@ function docEditor(o) {
     ta.setRangeText((cur === want ? '' : want) + (line || 'Titre'), st, e, 'select');
     ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  const srcTools = h('div', { class: 'doctools-src' }, mdToolbar(ta, () => {}),
+  const srcTools = o.compact ? h('div', { class: 'doctools-src' }, mdToolbar(ta, () => {})) : h('div', { class: 'doctools-src' }, mdToolbar(ta, () => {}),
     h('button', { class: 'btn sm mdbtn', type: 'button', title: 'Grand titre (## en début de ligne)', onclick: () => heading(2) }, 'Titre'),
     h('button', { class: 'btn sm mdbtn', type: 'button', title: 'Sous-titre (### en début de ligne)', onclick: () => heading(3) }, 'Sous-titre'),
     o.insertImage ? h('button', { class: 'btn sm', type: 'button', onclick: async () => {
@@ -456,8 +460,8 @@ function docEditor(o) {
   };
   fsBtn.addEventListener('click', () => setFS(!root.classList.contains('docfs')));
   if (o.readOnly) { ta.readOnly = true; visTools.hidden = true; srcTools.hidden = true; }
-  root = h('div', { class: 'doced' + (o.readOnly ? ' docro' : '') },
-    h('div', { class: 'doctools', role: 'toolbar', 'aria-label': 'Mise en forme' }, visTools, imgBar, srcTools, h('span', { class: 'sp' }), words, modeBtn, fsBtn),
+  root = h('div', { class: 'doced' + (o.readOnly ? ' docro' : '') + (o.compact ? ' doccompact' : '') },
+    h('div', { class: 'doctools', role: 'toolbar', 'aria-label': 'Mise en forme' }, visTools, imgBar, srcTools, h('span', { class: 'sp' }), o.compact ? null : words, modeBtn, o.compact ? null : fsBtn),
     desk, split);
   root.addEventListener('keydown', ev => { if (ev.key === 'Escape' && root.classList.contains('docfs') && !$('.modal')) { ev.preventDefault(); ev.stopPropagation(); setFS(false); } });
   ta.value = md;

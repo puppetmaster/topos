@@ -1396,11 +1396,11 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .docvis [data-align="justify"], .md-align-justify { text-align: justify; }
 .docvis [data-align="left"], .md-align-left { text-align: left; }
 .docvis ul[data-align="center"], .docvis ol[data-align="center"], .docvis ul[data-align="right"], .docvis ol[data-align="right"] { list-style-position: inside; padding-left: 0; }
-/* barre de texte d'une seule rangée sur téléphone (défile de côté) ; la barre de l'image, elle, en bas de l'écran */
+/* barre de texte sur téléphone : elle passe à la ligne (défilant de côté, sans barre visible, ses derniers boutons
+   restaient cachés) ; la barre de l'image, elle, en bas de l'écran */
 @media (max-width: 600px) {
-  .doctools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .doctools { row-gap: var(--s1); }
   .doctools .docwords { display: none; }
-  .doctools-vis { flex-wrap: nowrap; }
   .docimgbar:not([hidden]) { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; padding: var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom));
     background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -4px 16px rgb(0 0 0 / .2); }
   .docimgbar { gap: var(--s2); }
@@ -1901,3 +1901,21 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .menurow .menuitem.mrow .mic { grid-column: 1; }
 .menurow .menuitem.mrow[aria-expanded] { flex: 0 0 auto; }
 .menurow .menuitem.mrow[aria-expanded] .mlabel { color: var(--fg); }
+
+/* éditeur compact (description d'un secteur, d'une voie) : un champ aux couleurs de l'éditeur, pas la feuille d'une page */
+.docfield { margin-top: var(--s3); }
+.docfield > .k { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.doccompact { gap: var(--s1); }
+.doccompact .doctools { gap: var(--s1); }
+.doccompact .docdesk, .doccompact .docdesk:is(*) { height: auto; min-height: 0; padding: 0; border: 0; background: none; resize: none; overflow: visible; }
+.doccompact .docvis { --bg: inherit; --surface: inherit; --surface2: inherit; --fg: inherit; --muted: inherit; --border: inherit; --input-border: inherit; --link: inherit;
+  color-scheme: inherit; max-width: none; min-height: 4.8em; margin: 0; padding: .4rem .6rem; border: 1px solid var(--input-border); border-radius: var(--r);
+  background: var(--surface); color: var(--fg); box-shadow: none; font-size: 14px; line-height: 1.5; }
+.doccompact .docvis:focus { box-shadow: 0 0 0 2px var(--focus); }
+#f-desc.docvis { min-height: 2.4em; }
+.doccompact .docsplit { grid-template-columns: minmax(0, 1fr); }
+.doccompact .docta { min-height: 5em; height: 6em; }
+.doccompact .docprev { display: none; }
+@media (max-width: 600px) { .doccompact .docvis { padding: .4rem .6rem; box-shadow: none; } }
+.doccompact .docvis:is(:empty, :has(> p:only-child > br:only-child))::before { content: attr(data-placeholder); position: absolute; color: var(--muted); pointer-events: none; }
+.doccompact .docvis { position: relative; }
