@@ -880,7 +880,7 @@ details.sect details.sect { border-top-style: dashed; }
 .renumlist .was { color: var(--muted, inherit); text-decoration: line-through; }
 .renumlist .nm { color: var(--muted, inherit); }
 @media (max-height: 800px) { .form .metarow, .form .row { margin-top: var(--s2); } .form > label { margin-top: var(--s2); } }
-.stagecol > .guide { grid-row: 1; } .stagecol > .toolbar { grid-row: 2; } .stagecol > .toolhelp { grid-row: 3; } .stagecol > .stagewrap { grid-row: 4; } .stagecol > .stagebar { grid-row: 5; }
+.stagecol > .guide { grid-row: 1; } .stagecol > .toolbar { grid-row: 2; } .stagecol > .stagewrap { grid-row: 4; } .stagecol > .stagebar { grid-row: 5; }
 
 .menu { min-width: 14rem; max-width: 21rem; }
 .menuitem { white-space: normal; }
@@ -1974,3 +1974,15 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .linestyle input[type=color] { width: 36px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: var(--r1, 6px); background: none; }
 .linestyle input[type=color][hidden] { display: none; }
 .linectl > .k { font-size: 12px; color: var(--muted); }
+
+/* consigne de l'outil, au bout de la barre d'outils : une ligne, le texte entier en infobulle */
+.toolbar .toolhelp { order: 99; flex: 1 1 12rem; min-width: 0; margin-left: auto; padding: 0 var(--s2); background: none; border: 0; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toolbar .toolhelp.mode { color: var(--link); }
+/* fiche de la voie : onglets Infos / Tracé, actions du tracé */
+.formtabs { display: flex; width: 100%; margin: var(--s1) 0 var(--s2); }
+.formtabs > .btn { flex: 1; }
+.formtabs > .btn[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.traceacts { display: grid; gap: var(--s1); margin-top: var(--s2); }
+.traceact { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
+.traceact.danger { margin-top: var(--s2); }
+.traceact > .note { margin: 0; }

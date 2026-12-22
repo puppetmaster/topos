@@ -393,7 +393,7 @@ function initDom() {
     onclick: () => pickBelay(b.id),
   })), { text: '…', cls: 'btn sm ib belaymenu', title: 'Choisir le type de relais' });
   el.belayMenuBox = h('span', { class: 'kebabbox' }, el.belayMenu);
-  // consigne de l'outil : bandeau sous la barre d'outils, au-dessus de la photo (là où l'on regarde)
+  // consigne de l'outil : au bout de la barre d'outils, au-dessus de la photo (là où l'on regarde) ; une ligne, le texte entier en infobulle
   el.toolHelp = h('div', { class: 'toolhelp', id: 'f-toolhelp', 'aria-live': 'polite' });
   // aimant : un réglage, pas une action sur une voie ; interrupteur près des outils qui posent des points
   el.magnetBtn = h('button', { class: 'btn sm ib magnetbtn', type: 'button', id: 'f-magnet', 'aria-pressed': String(!!S.magnetOn),
@@ -416,12 +416,12 @@ function initDom() {
   el.guide = h('div', { class: 'guide', hidden: true });
 
   // actions sur le tracé de la voie choisie (outil Sélection), à droite de la barre d'outils. Type du ou des nœuds
-  // sélectionnés (un menu), prolonger un bout, retirer ; le reste dans le menu ⋯ de la voie (sa fiche).
+  // sélectionnés (un menu), prolonger un bout, retirer ; le reste dans l'onglet « Tracé » de sa fiche.
   el.nodeBar = h('div', { class: 'nodegrp', role: 'group', 'aria-label': 'Type du ou des nœuds sélectionnés', hidden: true });
   el.extendBtn = h('button', { class: 'btn sm', type: 'button', id: 'f-extend', hidden: true, 'aria-pressed': 'false', onclick: () => startExtend(el.extendBtn.dataset.end) });
   el.removePtBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-removept', onclick: () => removeSelPts() },
     svgIco([sv('path', { d: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5' })]), h('span', { class: 'lb' }, 'Retirer'));
-  // les actions plus rares sur le tracé (simplifier, départ commun, positions, effacer) : menu ⋯ de la voie, dans sa fiche
+  // les actions plus rares sur le tracé (simplifier, départ commun, positions, effacer) : onglet « Tracé » de la fiche
   // voie choisie dans la barre d'outils (une seule barre au-dessus de la photo, jamais sur la photo) : pastille, nom et
   // cotation après les outils, puis à droite les actions sur le tracé (outil Sélection) et le nœud partagé
   el.ctxNum = h('span', { class: 'ctxnum', 'aria-hidden': 'true' });
@@ -429,7 +429,7 @@ function initDom() {
   el.ctxRoute = h('span', { class: 'ctxroute', hidden: true }, el.ctxNum, el.ctxName);
   el.ctxActs = h('div', { class: 'ctxacts', id: 'f-ctxbar', role: 'group', 'aria-label': 'Actions sur le tracé de la voie choisie', hidden: true },
     el.extendBtn, el.nodeBar, el.removePtBtn, el.magnetSlot = h('span', { class: 'magnetslot' }));
-  el.toolbar.append(el.calBox, el.ctxRoute, el.toolExtra, el.ctxActs, el.sharedGrp);
+  el.toolbar.append(el.calBox, el.ctxRoute, el.toolExtra, el.ctxActs, el.sharedGrp, el.toolHelp);
 
   // barre sous la photo : zoom, Ajuster, photo affichée ; elle ne recouvre jamais la photo
   el.photoBox = h('label', { class: 'photobox', hidden: true }, 'Photo ', el.photoSel);
@@ -547,7 +547,7 @@ function initDom() {
   el.borderBox = h('section', { class: 'borderbox', id: 'f-borders', 'aria-labelledby': 'f-borders-title' });
   el.dPill = h('span', { class: 'pill' });
   el.dName = h('span', { class: 'nm' });
-  // le menu ⋯ de la voie, seul et toujours au même endroit (en tête de la fiche) : liste et tracé (routeMenuItems)
+  // le menu ⋯ de la voie, seul et toujours au même endroit (en tête de la fiche) : la voie dans la liste (routeMenuItems)
   el.routeMenu = kebab('Actions de la voie', () => routeMenuItems(), { id: 'f-routemenu', title: 'Actions de la voie : ajouter après, variante, monter, descendre, renuméroter ; simplifier, départ commun, effacer le tracé ; supprimer' });
   el.listMenu = kebab('Autres actions sur la liste des voies', () => [
     { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, note: 'toute la liste, avec un aperçu', onclick: () => renumberInOrder() },
@@ -663,7 +663,7 @@ function initDom() {
     h('div', { class: 'tablist', role: 'tablist', 'aria-label': 'Sections du secteur' }, ...TABS.map(t => el.tabBtn[t[0]])),
     ...TABS.map(t => el.tabPanel[t[0]]));
 
-  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, el.toolHelp, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn, el.photosPanel), el.bar), el.side);
+  el.main = h('div', { class: 'main' }, h('div', { class: 'stagecol' }, el.guide, el.toolbar, h('div', { class: 'stagewrap' }, el.stage, el.fsBtn, el.photosPanel), el.bar), el.side);
   el.editor = h('div', { class: 'editor' }, el.top, el.banner, el.main);
   app.replaceChildren(el.editor);
   setSideH(sideH || Math.round(el.editor.getBoundingClientRect().height * 0.42) || 300, true);

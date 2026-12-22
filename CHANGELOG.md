@@ -30,6 +30,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - Sous-secteurs : la vue d'ensemble montre chaque zone zoomée à sa place, un cadre en tirets et son nom (sur le site,
   un lien vers la zone, avec ses numéros de voies), dans le PDF comme sur le site.
 
+### Modifié
+- Éditeur, tracé des voies : chaque commande a une seule place. La fiche de la voie a deux onglets, « Infos »
+  (cotation, longueur, statut, ouvreurs, description, interdiction) et « Tracé » (départ, grande voie, « Sur la
+  photo », puis Simplifier, Départ commun, Autre départ, positions automatiques, Effacer le tracé) ; l'onglet choisi
+  est retenu. Le menu ⋯ de la voie ne garde que la liste (voie après, variante, monter, descendre, renuméroter) et
+  Supprimer. La consigne de l'outil passe au bout de la barre d'outils : une ligne de moins au-dessus de la photo.
+
 ### Corrigé
 - Sous-secteurs : en petit, sur la vue d'ensemble, cotations, pastilles, relais et tracés se chevauchaient. Elle ne
   dessine plus que les tracés, chacun avec son numéro écrit seul (couleur de la voie, liseré blanc), posé juste sous

@@ -282,9 +282,13 @@ sous-secteurs, le menu des zones ne montre que les voies de l'une d'elles et aff
 (`#voie-12`) : un rechargement ou un lien la rouvre.
 
 - **+ Voie** ajoute une voie au numéro suivant, curseur sur le nom, puis propose « Tracer cette voie ».
-- La **fiche** d'une voie contient ses données (numéro, nom, cotation, ouvreurs, description, statut, longueur,
-  interdiction, longueurs d'une grande voie) et, pour une voie tracée, **Sur la photo** : nom écrit le long du tracé
-  (côté, position, taille) et type de relais.
+- La **fiche** d'une voie a son numéro et son nom en titre, puis deux onglets (le dernier choisi est retenu) :
+  - **Infos** : cotation, longueur, statut, ouvreurs, description, interdiction ;
+  - **Tracé** : départ (au pied ou depuis une autre voie), grande voie (longueurs), **Sur la photo** (étiquettes, nom
+    écrit le long du tracé, style du trait, type de relais), puis les actions sur le tracé : Simplifier…, Départ
+    commun…, + Autre départ, positions automatiques, Effacer le tracé.
+  
+  Son menu ⋯ ne sert qu'à la liste : voie après, variante, monter, descendre, renuméroter, supprimer.
 - **Secteurs voisins**, sous la liste : les voies d'autres secteurs tracées ici en tirets, à titre indicatif, et
   « + Voie d'un secteur voisin… » pour en ajouter une (secteur, voie, « Ajouter et tracer »). Voir
   [Voies des secteurs voisins](contenu.md#voies-des-secteurs-voisins).
@@ -295,12 +299,11 @@ sous-secteurs, le menu des zones ne montre que les voies de l'une d'elles et aff
 ### La barre de la voie
 
 Une seule barre au-dessus de la photo, la même en plein écran : les outils, puis la voie choisie (pastille, nom,
-cotation), et à droite, dans l'outil Sélection, les actions sur le tracé ; rien n'est posé sur la photo. La consigne de
-l'outil (« Glissez un point… ») est en bandeau juste dessous. Les actions sur le tracé, discrètes : le **type des nœuds**
-sélectionnés (un bouton qui montre le type actuel et ouvre la liste), « Retirer », « + Prolonger le pied / le sommet »,
-l'interrupteur **Aimant** et le menu **Tracé** (Simplifier…, Départ commun…, positions automatiques, effacer le
-tracé). Seul l'outil actif
-est en couleur.
+cotation), puis ce qui sert à l'outil en cours ; rien n'est posé sur la photo. La consigne de l'outil (« Glissez un
+point… ») est au bout de la barre, sur une ligne (le texte entier en infobulle). Dans l'outil Sélection : le **type des
+nœuds** sélectionnés (un bouton qui montre le type actuel et ouvre la liste), « Retirer », « + Prolonger le pied / le
+sommet » et l'interrupteur **Aimant** ; dans l'outil Tracer : « Terminer », **Aimant** et **À la chaîne**. Les actions
+plus rares sur le tracé sont dans l'onglet **Tracé** de la fiche. Seul l'outil actif est en couleur.
 
 ### Infos, PDF et Photos
 

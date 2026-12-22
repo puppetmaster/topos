@@ -386,7 +386,7 @@ function initState() {
   });
   try { S.magnetOn = localStorage.getItem('topo.edit.magnet') !== '0'; } catch (e) { /* stockage indisponible : actif */ }
   try { S.chain = localStorage.getItem('topo.edit.chain') === '1'; } catch (e) { /* stockage indisponible : désactivé */ }
-  try { S.onphoto = localStorage.getItem('topo.edit.onphoto') === '1'; S.quick = localStorage.getItem('topo.edit.quick') === '1'; } catch (e) { /* stockage indisponible : repliés */ }
+  try { S.onphoto = localStorage.getItem('topo.edit.onphoto') === '1'; S.traceTab = localStorage.getItem('topo.edit.tracetab') === '1'; S.quick = localStorage.getItem('topo.edit.quick') === '1'; } catch (e) { /* stockage indisponible : repliés */ }
   loadFrom(data);
   S.savedP = structuredClone(payload()); S.savedKey = keyOf(S.savedP); // copie : voir send()
   AS = Autosave.create({
