@@ -18,7 +18,7 @@
     list.replaceChildren(...P.items.map(it => el('li', { class: it.missing ? 'missing' : null },
       el('button', { class: 'go', title: it.id, disabled: it.missing, onclick: () => act('open', { path: it.id }, 'Ouverture de « ' + it.name + ' »…') },
         el('strong', null, it.name), el('small', null, it.detail + (it.missing ? ' — introuvable' : ''))),
-      el('button', { class: 'x', title: 'Retirer de la liste', 'aria-label': 'Retirer ' + it.name + ' de la liste', onclick: async () => { await post('forget', { path: it.id }); places(); } }, '✕'))));
+      el('button', { class: 'x', title: 'Retirer de la liste (le dossier reste sur le disque)', 'aria-label': 'Retirer ' + it.name + ' de la liste', onclick: async () => { await post('forget', { path: it.id }); places(); } }, '✕'))));
     $('#recents').hidden = !P.items.length;
     const root = $('#root');
     root.hidden = !P.root;
@@ -60,9 +60,12 @@
       field('Dossier', path),
       el('div', { class: 'row' }, el('button', { onclick: () => { box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler'),
         el('button', { class: 'primary', onclick: async () => { try { await post('root', { path: path.value.trim() }); box.replaceChildren(); box.dataset.kind = ''; places(); } catch (e) { err(e.message); } } }, 'Choisir'))));
-    path.focus();
+    reveal();
+    path.focus({ preventScroll: true });
   }
   function field(label, input) { return [el('label', null, label), input]; }
+  // le panneau s'ouvre sous les cartes : sur téléphone, hors de vue sans ce défilement
+  const reveal = () => { const b = $('#panel'); if (b.firstChild && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   function panel(kind) {
     const box = $('#panel');
     if (box.closeWizard) { box.closeWizard(); box.closeWizard = null; } // l'assistant d'ouverture cesse d'attendre
@@ -86,7 +89,8 @@
         field(kind === 'topo' ? 'Titre du topo' : 'Nom de la bibliothèque', title),
         P.new_named ? el('p', { class: 'note' }, 'Rangé dans ' + (P.root || P.parent) + ', dans un dossier nommé d\'après le titre.') : P.browse ? null : field('Dossier (créé s\'il n\'existe pas)', dir),
         el('div', { class: 'row' }, cancel, go)));
-      title.focus();
+      reveal();
+      title.focus({ preventScroll: true });
       return;
     }
     // clone, account : l'assistant partagé (openrepo.js) ; account : le compte d'abord, ses topos sur demande
@@ -99,7 +103,8 @@
       onOpenLocal: path => act('open', { path }, 'Ouverture…'),
     });
     box.closeWizard = () => w.destroy();
-    box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, kind === 'account' ? 'Compte' : 'Ouvrir depuis GitHub ou Codeberg'), w.el, el('div', { class: 'row' }, cancel)));
+    box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, kind === 'account' ? 'Compte' : 'Ouvrir depuis un compte en ligne'), w.el, el('div', { class: 'row' }, cancel)));
+    reveal();
   }
   // bouton Compte : le compte GitHub ou Codeberg de cet appareil (celui de Publier), caché sans connexion possible
   async function account(gh) {
@@ -107,7 +112,7 @@
     const b = $('#acct'), a = gh.account;
     b.hidden = !gh.available;
     b.classList.toggle('on', !!a);
-    b.querySelector('.who').textContent = a ? a.login + ' · ' + (a.forge || 'GitHub') : 'Se connecter';
+    b.querySelector('.who').textContent = a ? a.login + ' · ' + (a.forge || 'GitHub') : 'Compte';
     b.title = a ? 'Compte ' + (a.forge || 'GitHub') + ' de cet appareil : publication, sauvegarde, topos en ligne' : 'Connecter un compte GitHub ou Codeberg';
     b.setAttribute('aria-label', a ? 'Compte ' + (a.forge || 'GitHub') + ' : ' + a.login : 'Compte : pas connecté');
   }
@@ -122,7 +127,8 @@
     box.replaceChildren(el('div', { class: 'panel' }, el('h3', null, 'Ouvrir un dossier'), field('Chemin du topo ou de la bibliothèque', path),
       el('div', { class: 'row' }, el('button', { onclick: () => { box.replaceChildren(); box.dataset.kind = ''; } }, 'Annuler'),
         el('button', { class: 'primary', onclick: () => act('open', { path: path.value.trim() }) }, 'Ouvrir'))));
-    path.focus();
+    reveal();
+    path.focus({ preventScroll: true });
   });
   places().then(() => { if (new URLSearchParams(location.search).has('clone') && P.clone) panel('clone'); }).catch(e => err(String(e)));
   // application de bureau : Ctrl+Maj+M rétablit la barre de menu (route absente ailleurs : sans effet)

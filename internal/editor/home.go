@@ -16,7 +16,7 @@ import (
 //	GET  /                      page
 //	GET  /action/places         Places
 //	POST /action/{open,clone,new,forget}  mêmes corps que /api/switch/…
-//	GET  /action/openrepo.{js,css}  assistant « Ouvrir depuis GitHub ou Codeberg » (web/openrepo.*)
+//	GET  /action/openrepo.{js,css}  assistant « Ouvrir depuis un compte en ligne » (web/openrepo.*)
 //	GET  /action/home.{js,css}      script et styles de l'accueil (web/home.*) : aucun script ni style en ligne (CSP)
 //	GET  /action/github, /action/forge/topos, POST /action/github/login…  connexion du compte
 //	     et projets topo du compte, comme /api/… dans l'éditeur (forge_topos.go)
@@ -126,8 +126,8 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 <p class="note" id="root" hidden></p>
 <div class="acts">
   <button class="act primary" data-panel="topo"><strong>Nouveau topo</strong><small>Une falaise, ses secteurs et ses voies</small></button>
-  <button class="act" data-panel="clone"><strong>Ouvrir depuis GitHub ou Codeberg</strong><small>Reprendre un topo déjà sauvegardé</small></button>
   <button class="act" id="openDir"><strong>Ouvrir un dossier</strong><small>Un topo ou une bibliothèque sur cette machine</small></button>
+  <button class="act" data-panel="clone"><strong>Ouvrir depuis un compte en ligne</strong><small>Un topo sauvegardé sur GitHub, Codeberg ou votre serveur</small></button>
   <button class="act" data-panel="library"><strong>Nouvelle bibliothèque</strong><small>Plusieurs topos qui partagent leurs sites</small></button>
 </div>
 <div id="panel"></div>
