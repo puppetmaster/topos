@@ -232,6 +232,8 @@ try {
   await P.ev(`(()=>{const i=document.querySelector('.modal.dlg input'); i.value='Avertissement'; i.dispatchEvent(new Event('input'));})()`);
   await P.click('.modal.dlg .btn.primary');
   await waitFile(path.join(TOPO_DIR, 'topo.yaml'), t => /annot_styles/.test(t));
+  // le fichier est écrit avant que la page ait reçu la réponse (style retenu, choisi pour la suite) : on attend son message
+  await P.waitFor(`document.body.textContent.includes('Style « Avertissement » enregistré')`);
   const topoYml = fs.readFileSync(path.join(TOPO_DIR, 'topo.yaml'), 'utf8');
   ok('topo.yaml : style enregistré', /annot_styles:\n\s+- \{name: Avertissement, kind: text, font: Open Sans, weight: regular, italic: true, bg: contour\}/.test(topoYml), topoYml);
   await desel();
