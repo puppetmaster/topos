@@ -16,7 +16,7 @@ import (
 //	GET  /                      page
 //	GET  /action/places         Places
 //	POST /action/{open,clone,new,forget}  mêmes corps que /api/switch/…
-//	GET  /action/openrepo.{js,css}  assistant « Ouvrir depuis GitHub ou Codeberg » (web/openrepo.*)
+//	GET  /action/openrepo.{js,css}  assistant « Ouvrir depuis un compte en ligne » (web/openrepo.*)
 //	GET  /action/home.{js,css}      script et styles de l'accueil (web/home.*) : aucun script ni style en ligne (CSP)
 //	GET  /action/github, /action/forge/topos, POST /action/github/login…  connexion du compte
 //	     et projets topo du compte, comme /api/… dans l'éditeur (forge_topos.go)
