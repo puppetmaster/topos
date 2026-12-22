@@ -558,6 +558,22 @@
         place(top + left, dx: dx, dy: dy, no-entry(wd, ring: true))
       }
     } }
+    // tracés seuls : le numéro de chaque voie écrit seul, à la couleur de la voie, liseré blanc,
+    // posé par le Go (num_pos) sans chevaucher un autre numéro ni déborder de la photo
+    if ov == "lines" {
+      let ns = ph.at("num_size", default: 0.012) * w
+      for ln in ph.lines {
+        let at = ln.at("num_pos", default: none)
+        if at == none { continue }
+        let g(fill, stroke) = text(font: f-title, weight: "bold", size: ns, fill: fill, stroke: stroke,
+          top-edge: "cap-height", bottom-edge: "baseline", ln.num)
+        let halo = g(halo-of(ln.color), (paint: halo-of(ln.color), thickness: ns * 0.24, join: "round"))
+        let sz = measure(halo)
+        let put(body) = place(top + left, dx: at.at(0) * w - sz.width / 2, dy: at.at(1) * h - sz.height / 2, body)
+        put(halo)
+        put(g(rgb(ln.color), none))
+      }
+    }
     draw-annots(ph.at("annots", default: ()), w, h, "marks")
     // nom de chaque sous-secteur, en haut de son cadre, par-dessus les tracés
     for z in zones {

@@ -241,7 +241,7 @@ function syncOverlay() {
   // automatique : tracés seuls sur une vue d'ensemble qui porte des cadres de sous-secteurs
   const eff = ov || (p && !p.part && S.photos.some(q => q.part && q.zoom && q.zoom.of === p.id) ? 'lines' : 'full');
   el.overlay.options[0].textContent = 'automatique (' + (eff === 'lines' ? 'tracés seuls' : 'tout') + ')';
-  const note = { lines: 'Cotations, numéros et relais masqués dans le PDF et la page web', badges: 'Tracés masqués dans le PDF et la page web', none: 'Tracés et numéros masqués dans le PDF et la page web' }[eff];
+  const note = { lines: 'Cotations, pastilles et relais masqués dans le PDF et la page web (numéros seuls)', badges: 'Tracés masqués dans le PDF et la page web', none: 'Tracés et numéros masqués dans le PDF et la page web' }[eff];
   el.overlayNote.hidden = el.stageNote.hidden = !note;
   if (note) el.overlayNote.textContent = el.stageNote.textContent = note;
 }
@@ -472,7 +472,7 @@ function initDom() {
     pushHistory(); p.overlay = ev.target.value; ev.target.blur();
     syncOverlay(); updateStatus();
   } },
-    [['', 'automatique'], ['full', 'tout : tracés, cotations, pastilles'], ['lines', 'tracés seuls'], ['badges', 'pastilles seules'], ['none', 'rien']].map(([v, t]) => h('option', { value: v }, t)));
+    [['', 'automatique'], ['full', 'tout : tracés, cotations, pastilles'], ['lines', 'tracés et numéros seuls'], ['badges', 'pastilles seules'], ['none', 'rien']].map(([v, t]) => h('option', { value: v }, t)));
   el.overlayNote = h('p', { class: 'note', hidden: true }, 'Tracés masqués dans le PDF et la page web');
   el.overlayBox = h('div', { class: 'overlaybox' }, h('label', null, 'Montrer dans le PDF et la page web : ', el.overlay), el.overlayNote);
   el.tsRows = {};

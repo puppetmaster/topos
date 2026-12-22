@@ -252,7 +252,7 @@ borders:
 | `caption` | Markdown en ligne | | Légende. |
 | `credit` | texte | | Crédit photo. |
 | `no_title` | booléen | `false` | La photo contient déjà son titre (aucun titre incrusté dans le PDF). |
-| `overlay` | `full` \| `lines` \| `badges` \| `none` | automatique | Ce que le PDF et le site dessinent : tout, les tracés seuls (sans cotation, numéro ni relais), les pastilles seules, rien (photo aux tracés peints). Absent : `lines` pour une vue d'ensemble qui porte des cadres de sous-secteurs, `full` sinon. |
+| `overlay` | `full` \| `lines` \| `badges` \| `none` | automatique | Ce que le PDF et le site dessinent : tout, les tracés seuls (numéros écrits seuls, sans pastille, cotation ni relais), les pastilles seules, rien (photo aux tracés peints). Absent : `lines` pour une vue d'ensemble qui porte des cadres de sous-secteurs, `full` sinon. |
 | `pdf_side` | `left` \| `right` | au choix de la mise en page | Côté de la photo posée à côté de sa liste. |
 | `part` | texte (60 caractères, une ligne) | vide (vue d'ensemble) | Nom du [sous-secteur](#sous-secteurs) dont la photo est la vue zoomée (format 3). |
 | `text_scale` | nombre ou `{ grade, name, badge }` | 1 | Taille du texte sur les tracés de cette photo, de 0,3 à 3. Un nombre vaut pour les trois. |

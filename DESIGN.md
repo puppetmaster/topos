@@ -847,7 +847,7 @@ Au plus 500 annotations par image (`MaxAnnotations`).
 | valeur | PDF (Typst) | site | éditeur |
 |---|---|---|---|
 | `full` | tracés, relais, cotations, pastilles | idem | tout, modifiable |
-| `lines` | tracés seuls | tracés seuls ; relais, cotations et pastilles révélés pour la voie active | tout (avec avertissement) |
+| `lines` | tracés et numéros écrits seuls (liseré blanc, placés par `render.PlaceNums`) | idem ; relais, cotations et pastille révélés pour la voie active | tout (avec avertissement) |
 | `badges` | pastilles seules | pastilles seules ; tracés masqués, révélés pour la voie active | tout (avec avertissement) |
 | `none` | photo nue | rien de visible ; tracés et pastilles révélés pour la voie active | tout (avec avertissement) |
 

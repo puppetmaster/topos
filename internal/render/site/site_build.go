@@ -276,6 +276,10 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 		sv.Thumb = th
 	}
 	lvs := render.Lines(rc, s, ph)
+	if pv.Overlay == model.OverlayLines {
+		render.PlaceNums(lvs, ph.Aspect(), sc.Badge)
+		pv.NumSize = render.NumSize * render.One(sc.Badge) * 100
+	}
 	for _, lv := range lvs {
 		lw := lineView(lv, pv)
 		lw.Halo = len(lw.Pieces) > 0 && rc.Theme.Pitches.Halo.Visible()
@@ -414,6 +418,7 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 		LabelPos:  PctPoint{lv.Label.X * 100, lv.Label.Y * 100},
 		BadgeEasy: lv.BadgeEasy, BadgeHard: lv.BadgeHard,
 		Grade: lv.Grade, GradePos: PctPoint{lv.GradePos.X * 100, lv.GradePos.Y * 100},
+		HasNum: lv.NumPos != (geom.Point{}), NumPos: PctPoint{lv.NumPos.X * 100, lv.NumPos.Y * 100},
 	}
 	if lv.Leader {
 		v.Leader = "M" + f(lv.Foot) + " L" + f(lv.Label)

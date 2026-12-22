@@ -46,6 +46,9 @@ routes:
 	if n := strings.Count(page, `overlay-lines`); n != 1 {
 		t.Errorf("overlay-lines %d fois, attendu 1 (vue d'ensemble)", n)
 	}
+	if !strings.Contains(page, `<span class="num-tag" data-route=`) {
+		t.Error("vue d'ensemble : numéros seuls absents")
+	}
 	if strings.Contains(page, `href="#sous-secteur-annee-lumiere" style`) {
 		t.Error("zone sans zoom dessinée sur la vue d'ensemble")
 	}
