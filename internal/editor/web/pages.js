@@ -677,6 +677,7 @@ async function pagesWorkspace(o) {
   const leave = () => { if (document.body.contains(el.nav)) save(false, true); }; // rien en attente, ou en conflit : save() ne fait rien
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
   window.addEventListener('pagehide', leave);
+  onFlush(async () => { clearTimeout(timer); return !document.body.contains(el.nav) || await save(); }); // application de bureau (common.js)
   window.addEventListener('beforeunload', ev => { if (document.body.contains(el.nav) && unsaved()) { save(false, true); ev.preventDefault(); } });
 
   app.replaceChildren(h('div', { class: 'shell' }, o.header({ pv, status: el.status, guard }),

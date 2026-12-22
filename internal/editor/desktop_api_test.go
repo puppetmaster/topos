@@ -87,3 +87,25 @@ func TestDesktopMenuBar(t *testing.T) {
 		t.Error("barre de menu non annoncée")
 	}
 }
+
+// Enregistrements vidés (changement de dossier dans l'application de bureau) : route absente
+// sans Options.Flushed ; sinon le résultat de la page est transmis.
+func TestDesktopFlushed(t *testing.T) {
+	s, _ := newTestServer(t)
+	if w := do(s, "POST", "/api/desktop/flushed", nil, `{"ok":true}`); w.Code != 404 {
+		t.Fatalf("route sans Flushed : %d", w.Code)
+	}
+	var got []bool
+	s.opts.Flushed = func(ok bool) { got = append(got, ok) }
+	s2, _ := newTestServer(t)
+	s2.opts.Flushed = s.opts.Flushed
+	var r struct{}
+	histJSON(t, s2, "POST", "/api/desktop/flushed", `{"ok":true}`, &r)
+	histJSON(t, s2, "POST", "/api/desktop/flushed", `{"ok":false}`, &r)
+	if len(got) != 2 || !got[0] || got[1] {
+		t.Fatalf("résultats transmis : %v", got)
+	}
+	if w := do(s2, "POST", "/api/desktop/flushed", nil, `pas du json`); w.Code != 400 {
+		t.Errorf("corps invalide : %d", w.Code)
+	}
+}

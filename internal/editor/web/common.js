@@ -60,6 +60,20 @@ async function api(url, opts) {
   return j;
 }
 
+// Enregistrements en attente de la page (Autosave, pages d'un site), vidés à la demande de l'application de bureau avant
+// un changement de dossier : la fenêtre appelle croquisFlush(), qui enregistre tout puis le signale à l'éditeur
+// (POST /api/desktop/flushed, attendu par la fenêtre avant d'afficher l'écran de chargement et d'arrêter l'éditeur).
+// Sans cela, la modification de la dernière seconde ne partirait qu'au départ de la page, vers un éditeur qui s'arrête.
+const flushHooks = [];
+/** @param {() => Promise<boolean>} fn : enregistre tout ; vrai si tout est enregistré */
+function onFlush(fn) { flushHooks.push(fn); }
+window.croquisFlush = async () => {
+  const rs = await Promise.allSettled(flushHooks.map(f => f()));
+  const ok = rs.every(r => r.status === 'fulfilled' && r.value !== false);
+  try { await api('/api/desktop/flushed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok }) }); } catch (e) { /* hors application de bureau : route absente */ }
+  return ok;
+};
+
 // action (facultative) : { label, onclick } : un bouton dans le message (« Annuler »), qui le laisse plus longtemps.
 function toast(msg, kind, action) {
   let box = $('#toasts');

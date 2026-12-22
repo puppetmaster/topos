@@ -34,6 +34,7 @@ interface ChildNode {
 interface Window {
   __topoEditor: any;
   __topoTheme: any;
+  croquisFlush: () => Promise<boolean>;
 }
 
 // API Network Information (Chromium) : lue si présente pour économiser les données.
