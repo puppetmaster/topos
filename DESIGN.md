@@ -169,7 +169,7 @@ routes:
     name: Turlututu
     grade: 6c+           # "?" ou absent = inconnu ; "7a+/b" accepté
     description: Petit pilier ardu.     # Markdown inline
-    openers: [Luc Pillet]               # vide = « Inconnu »
+    openers: [Luc Pillet]               # vide = « Inconnu » dans le PDF, rien sur la page web
     warning: Escalade interdite du 15/02 au 15/06.   # optionnel : interdiction de cette voie
     status: project                     # optionnel : project | closed
     length: 25                          # m, optionnel
@@ -1274,11 +1274,12 @@ précache (~9 Mo sur l'exemple) est téléchargé une fois par visiteur.
   `data-status`, `data-multi` (grande voie) et `data-warn` sur chaque ligne ; `Page.GradeSteps` (une cotation par rang
   présent, `gradeSteps`) remplit la fourchette de cotation. `topo.js` filtre (texte, bandes, fourchette sur le rang —
   voie non cotée écartée dès qu'on s'en sert —, site/secteur, longueur, grandes voies, avertissement, projets et voies
-  fermées masqués) sans dépendance ; une case qui ne changerait rien (aucune voie ou toutes) est retirée. État dans
+  fermées masqués) sans dépendance ; hors recherche et bandes, les filtres sont dans `<details data-more>` « Filtres (n) »,
+  replié sous 700 px sauf si l'adresse en active un ; une case qui ne changerait rien (aucune voie ou toutes) est retirée. État dans
   l'adresse (`history.replaceState`) : `q`, `b`, `site`, `sec`, `min`, `max`, `gmin`/`gmax` (la cotation écrite, pas le
   rang), `gv`, `warn`, `open`. Recherche de l'en-tête (`base.html.tmpl`, toutes les pages sauf l'index) : un formulaire
   `data-nav-search` que `topo.js` transforme en navigation vers `voies.html?q=…` — la CSP garde `form-action 'none'` ;
-  sans JS il est masqué (`.js-only`) et le lien « Index des voies » reste. `?q=` vide (la loupe seule, sur téléphone)
+  sans JS il est masqué (`.js-only`) et le lien « Toutes les voies » reste. `?q=` vide (la loupe seule, sur téléphone)
   place le curseur dans la recherche. Test navigateur : `TestRouteIndexChromium` (`testdata/index_chromium.mjs`).
 - Hors ligne (`render/site/offline.go`, `sw.js` embarqué) : après l'écriture des pages, `writeOffline` publie
   `manifest.webmanifest`, `assets/icon-{180,192,512}.png` (dessinées en Go) et `sw.js` dont `__VERSION__` (SHA-256 du

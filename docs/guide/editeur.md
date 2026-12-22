@@ -55,7 +55,7 @@ C'est la première page quand aucun topo n'est ouvert : `croquis serve` lancé h
 au premier lancement. Elle propose :
 
 - **Nouveau topo** : il suffit d'un titre. croquis crée le dossier, un premier site et un premier secteur, puis l'ouvre ;
-- **Ouvrir depuis GitHub ou Codeberg** : reprendre un topo déjà sauvegardé en ligne (voir
+- **Ouvrir depuis un compte en ligne** (GitHub, Codeberg ou votre serveur) : reprendre un topo déjà sauvegardé en ligne (voir
   [Publier](publier.md#ouvrir-un-topo-depuis-github-ou-codeberg)) ;
 - **Ouvrir un dossier** : un topo ou une bibliothèque déjà sur la machine ;
 - **Nouvelle bibliothèque** : pour plusieurs topos qui partagent leurs sites ;
@@ -178,7 +178,7 @@ partager des sites entre plusieurs topos, « **Convertir en bibliothèque…** �
 nouveau dossier, après vous avoir montré le plan. Les sources ne sont jamais modifiées.
 
 Les très anciens topos (dossier `sectors/` à la racine, sans `sites/`) restent lus tels quels. L'éditeur ne les
-convertit jamais de lui-même : « + Créer un site » montre d'abord le plan de conversion (comme `croquis migrate
+convertit jamais de lui-même : « + Site » montre d'abord le plan de conversion (comme `croquis migrate
 --dry-run`) et attend votre accord.
 
 ### Gestion des secteurs

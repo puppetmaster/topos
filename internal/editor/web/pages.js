@@ -9,7 +9,6 @@
      seule (1,5 s après la frappe, au changement de page, Ctrl+S), aperçu PDF de la page (P).
      Conflit (page modifiée ailleurs) : bandeau « Garder ma version » / « Reprendre la version du disque » ; jamais de
      texte perdu sans le demander.
-   - sitePagesCard : résumé dans la fiche du site, avec le lien vers l'onglet.
    Une image se place seule sur sa ligne : ![légende](images/photo.jpg), chemin relatif au dossier du site. */
 
 // La fiche du site suit la date de site.yaml (conflits) : créer, ordonner, supprimer ou renommer une page la change ;
@@ -469,19 +468,6 @@ function docEditor(o) {
     set(text) { md = text; ta.value = text; if (mode === 'visual') loadVisual(text); else renderPreview(); countWords(); },
     preview: renderPreview, exitFS: () => { if (root.classList.contains('docfs')) setFS(false); },
   };
-}
-
-// ---------- fiche du site : résumé des pages ----------
-function sitePagesCard(slug) {
-  const list = h('ul', { class: 'pg-sum' }, h('li', { class: 'note' }, 'Chargement…'));
-  (async () => {
-    let pages;
-    try { pages = (await api(siteAPI(slug) + '/pages')).pages; } catch (e) { list.replaceChildren(h('li', { class: 'note' }, e.message)); return; }
-    list.replaceChildren(...(pages.length ? pages.map(p => h('li', null, h('a', { href: pagesURL(slug, p.slug) }, p.title)))
-      : [h('li', { class: 'note' }, 'Aucune page pour l\'instant.')]));
-  })();
-  return card('Pages', h('p', { class: 'note' }, 'Histoire du site, anecdotes, conseils… Chaque page est publiée sur le site web (lien « À lire » de la page du site) et dans les PDF, avant les secteurs du site.'),
-    list, h('p', null, h('a', { class: 'btn accent', id: 'open-pages', href: pagesURL(slug) }, 'Écrire les pages →')));
 }
 
 // ---------- espace des pages : onglet Pages d'un topo (introduction + pages de ses sites) ou d'un site ----------

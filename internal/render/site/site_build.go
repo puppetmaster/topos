@@ -68,7 +68,6 @@ func (b *builder) build() (*Page, error) {
 		p.PanoramaAnnots = annotSet(pano.Annotations, imgAspect(p.Panorama), t.Lang)
 		p.PanoramaSprite = annotSprite(p.PanoramaAnnots)
 	}
-	unknown := p.Labels["unknown"]
 	for _, st := range t.Sites {
 		if !model.ValidSlug(st.Slug) {
 			return nil, fmt.Errorf("identifiant de site invalide %q", st.Slug)
@@ -131,7 +130,7 @@ func (b *builder) build() (*Page, error) {
 		}
 		siteCounts := map[string]int{}
 		for _, s := range st.Sectors {
-			if err := b.sectorView(p, st, stv, s, siteCounts, unknown); err != nil {
+			if err := b.sectorView(p, st, stv, s, siteCounts); err != nil {
 				return nil, err
 			}
 		}
@@ -159,7 +158,7 @@ func (b *builder) build() (*Page, error) {
 // sectorView : un secteur pour le site, ajouté à la page (p.Sectors, p.Routes) et à son site (stv) : présentation,
 // avertissement, histogramme, photos et tracés, sprites des relais et annotations, illustrations, voies. Ses
 // cotations s'ajoutent à siteCounts.
-func (b *builder) sectorView(p *Page, st *model.Site, stv *SiteView, s *model.Sector, siteCounts map[string]int, unknown string) error {
+func (b *builder) sectorView(p *Page, st *model.Site, stv *SiteView, s *model.Sector, siteCounts map[string]int) error {
 	rc := b.rc
 	t := rc.Topo
 	if !model.ValidSlug(s.Slug) {
@@ -221,7 +220,7 @@ func (b *builder) sectorView(p *Page, st *model.Site, stv *SiteView, s *model.Se
 	}
 	byRoute := map[*model.Route]*RouteView{}
 	for _, r := range s.Routes {
-		rv := b.routeView(st, s, sv, r, photoByID, unknown, p.Multi)
+		rv := b.routeView(st, s, sv, r, photoByID, p.Multi)
 		sv.Routes = append(sv.Routes, rv)
 		p.Routes = append(p.Routes, rv)
 		byRoute[r] = rv
@@ -304,7 +303,7 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 
 // routeView : une voie pour le site : cotation et couleur de son niveau, ouvreurs, tracée sur une photo du
 // secteur ou non, longueurs, avertissement, texte de recherche ; clé de secteur préfixée du site si multi.
-func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *model.Route, photoByID map[string]*PhotoView, unknownOpener string, multi bool) *RouteView {
+func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *model.Route, photoByID map[string]*PhotoView, multi bool) *RouteView {
 	rc := b.rc
 	t := rc.Topo
 	color := rc.Theme.BandColor(r.Parsed.Band)
@@ -312,7 +311,7 @@ func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *
 	if g == "" {
 		g = "?"
 	}
-	op := unknownOpener
+	op := "" // pas d'ouvreur : rien (« Inconnu » sur chaque ligne n'était que du bruit) ; le PDF garde « Inconnu »
 	if len(r.Openers) > 0 {
 		op = strings.Join(r.Openers, ", ")
 	}
@@ -529,10 +528,11 @@ var siteLabels = map[string]render.Label{
 	"prev":              {"Secteur précédent", "Previous sector"},
 	"published":         {"Parution", "Published"},
 	"read_more":         {"À lire", "Read more"},
+	"more_filters":      {"Filtres", "Filters"},
 	"reset":             {"Effacer les filtres", "Clear filters"},
 	"route":             {"voie", "route"},
 	"route_foot":        {"Itinéraire vers le pied de la falaise", "Directions to the foot of the cliff"},
-	"route_index":       {"Index des voies", "Route index"},
+	"route_index":       {"Toutes les voies", "All routes"},
 	"route_parking":     {"Itinéraire vers le parking", "Directions to the parking"},
 	"route_short":       {"Itinéraire", "Directions"},
 	"route_site":        {"Itinéraire vers le site", "Directions to the site"},
@@ -556,7 +556,6 @@ var siteLabels = map[string]render.Label{
 	"sort":              {"Trier", "Sort"},
 	"tap_hint":          {"Touchez une voie pour voir ses infos, appui long pour la retrouver dans la liste.", "Tap a route to see its info, long-press to find it in the list."},
 	"parts":             {"Sous-secteurs", "Sub-sectors"},
-	"unknown":           {"Inconnu", "Unknown"},
 	"view_routes":       {"Toutes les voies", "All routes"},
 	"warning":           {"Attention", "Warning"},
 	"zoom":              {"Agrandir la photo", "Enlarge the photo"},

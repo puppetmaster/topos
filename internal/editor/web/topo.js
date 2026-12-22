@@ -509,14 +509,14 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
           textField('date', 'Date de parution', { placeholder: 'AAAA-MM', max: 10, spell: false }),
           selectField('lang', 'Langue', meta.langs.map(l => [l, l === 'fr' ? 'Français' : 'English']))),
         grading, el.gradeWarn),
-      moreFold('Couverture, crédits, licence, PDF…', 'topo.more', 'Couverture, panorama, lieu, format du PDF, licence et crédits.',
+      Object.assign(card('Format du PDF',
+        h('div', { class: 'row2' },
+          selectField('pdfPaper', 'Papier', meta.papers.map(p => [p, p.toUpperCase()])),
+          selectField('pdfOri', 'Orientation', meta.orientations.map(o => [o, o === 'landscape' ? 'Paysage' : 'Portrait'])))), { id: 'card-pdf' }),
+      moreFold('Couverture, lieu, licence et crédits…', 'topo.more', 'Couverture, panorama, lieu, licence et crédits.',
         imagesCard(),
         meta.multi ? sitesNoteCard() : locationCard(),
         meta.multi ? null : accessCard(),
-        card('PDF',
-          h('div', { class: 'row2' },
-            selectField('pdfPaper', 'Papier', meta.papers.map(p => [p, p.toUpperCase()])),
-            selectField('pdfOri', 'Orientation', meta.orientations.map(o => [o, o === 'landscape' ? 'Paysage' : 'Portrait'])))),
         licenseCard(),
         creditsCard()));
     el.body.replaceChildren(left, introCard());
@@ -639,4 +639,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       el.body))));
   buildBody(); validate(); refreshUI();
   setTitle(false, 'Informations', topo.title, 'Topos');
+  // lien d'une autre page vers une carte (#card-pdf, depuis Apparence) : la page est construite après le chargement
+  const target = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+  if (target) target.scrollIntoView({ block: 'start' });
 };

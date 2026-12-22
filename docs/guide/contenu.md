@@ -258,7 +258,7 @@ foot:     { lat: 47.09934, lon: 4.77705 }   # pied de la falaise
 
 ### Recherche
 
-L'**Index des voies** de la page web cherche dans tout le topo par nom, numéro, secteur, cotation, ouvreur, et par
+La page **Toutes les voies** du site web cherche dans tout le topo par nom, numéro, secteur, cotation, ouvreur, et par
 mot-clé dans les descriptions, les avertissements et les longueurs (« dalle », « dévers », « réglette » ; accents et
 majuscules ignorés). Il filtre par couleur de cotation, par fourchette de cotation (de 6a+ à 7a), par site, secteur et
 longueur, et peut ne garder que les grandes voies, les voies sous avertissement, ou masquer projets et voies fermées
