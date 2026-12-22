@@ -60,7 +60,7 @@ import java.util.concurrent.TimeUnit;
 public class MainActivity extends Activity {
     private static final int REQ_DIR = 1;
     private static final int REQ_FILE = 2;
-    private static final int LOG_LINES = 40;
+    private static final int LOG_LINES = 200;
 
     // L'éditeur (processus libtopo.so) appartient au processus de l'application, pas à la fenêtre : Android peut
     // détruire puis recréer l'activité (mémoire, retour depuis le navigateur après « Se connecter à GitHub ») sans
@@ -77,6 +77,10 @@ public class MainActivity extends Activity {
     private static volatile MainActivity current; // fenêtre affichée (null entre deux)
 
     private WebView web;
+    private FrameLayout root;
+    private String lastPage; // dernière page de l'éditeur affichée : rouverte si le moteur de la page tombe
+    private long goneAt;     // dernière perte du moteur de la page
+    private int goneCount;   // pertes rapprochées (moins d'une minute d'écart)
     private SharedPreferences prefs;
     private ValueCallback<Uri[]> fileCallback;
     private AlertDialog dialog;
@@ -89,9 +93,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("topo", MODE_PRIVATE);
         current = this;
 
-        FrameLayout root = new FrameLayout(this);
-        web = new WebView(this);
-        root.addView(web);
+        root = new FrameLayout(this);
         setContentView(root);
         // clavier : la page se resserre au-dessus de lui (les barres système sont masquées)
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -100,6 +102,22 @@ public class MainActivity extends Activity {
             return insets;
         });
 
+        newWeb();
+        hideBars();
+        String crash = CrashLog.take(this);
+        if (crash != null) {
+            showCrash(crash);
+        } else if (server != null && readyURL != null) {
+            web.loadUrl(readyURL); // fenêtre recréée : l'éditeur tourne toujours
+        } else {
+            showMessage("Croquis", "Démarrage…");
+        }
+    }
+
+    /** Crée la WebView et la met dans la fenêtre (au démarrage, et quand son moteur est tombé). */
+    private void newWeb() {
+        web = new WebView(this);
+        root.addView(web);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -130,6 +148,43 @@ public class MainActivity extends Activity {
                 }
                 return true;
             }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
+                if (url != null && isOwnOrigin(Uri.parse(url))) lastPage = url;
+            }
+
+            // Le moteur de la page (processus à part) a planté ou Android l'a arrêté pour reprendre de la mémoire
+            // (grosses photos, tablette chargée). Sans cette méthode, Android arrête toute l'application, éditeur
+            // compris. On recrée la WebView et on rouvre la page : l'éditeur, lui, tourne toujours, et le travail
+            // est déjà enregistré (enregistrement au fil de l'eau).
+            @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                addLog("moteur de la page arrêté (" + (d.didCrash() ? "plantage" : "manque de mémoire") + ")");
+                if (v != web) {
+                    v.destroy();
+                    return true;
+                }
+                root.removeView(web);
+                web.destroy();
+                long now = System.currentTimeMillis();
+                goneCount = now - goneAt < 60_000 ? goneCount + 1 : 1;
+                goneAt = now;
+                newWeb();
+                if (goneCount > 3) { // la page retombe aussitôt : pas de boucle de rechargements
+                    showMessage("La page de l'éditeur s'arrête sans cesse",
+                            "Android l'arrête, sans doute faute de mémoire. Fermez d'autres applications, puis Retour.");
+                    return true;
+                }
+                String u = lastPage != null ? lastPage : readyURL;
+                if (server != null && u != null) {
+                    web.loadUrl(u);
+                    toast("La page a été rechargée (mémoire du téléphone pleine)");
+                } else {
+                    showMessage("Croquis", "Démarrage…");
+                }
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             // ajout de photos : le sélecteur de fichiers d'Android
@@ -150,15 +205,6 @@ public class MainActivity extends Activity {
         // dans Téléchargements (requête faite avec le cookie du jeton d'accès)
         web.setDownloadListener((url, agent, disposition, mime, length) ->
                 new Thread(() -> download(url, disposition, mime), "topo-download").start());
-        hideBars();
-        String crash = CrashLog.take(this);
-        if (crash != null) {
-            showCrash(crash);
-        } else if (server != null && readyURL != null) {
-            web.loadUrl(readyURL); // fenêtre recréée : l'éditeur tourne toujours
-        } else {
-            showMessage("Croquis", "Démarrage…");
-        }
     }
 
     /** u est l'éditeur ou ses pages web (origines annoncées par TOPO_ORIGINS). */
@@ -172,6 +218,14 @@ public class MainActivity extends Activity {
     private static boolean isLocal(Uri u) {
         String h = u.getHost();
         return "127.0.0.1".equals(h) || "localhost".equals(h) || "[::1]".equals(h) || "::1".equals(h);
+    }
+
+    static long memLimitMiB(android.content.Context c) {
+        android.app.ActivityManager am = c.getSystemService(android.app.ActivityManager.class);
+        android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+        if (am != null) am.getMemoryInfo(mi);
+        long mib = mi.totalMem / 4 / (1024 * 1024);
+        return Math.max(256, Math.min(1024, mib));
     }
 
     private void download(String url, String disposition, String mime) {
@@ -268,8 +322,9 @@ public class MainActivity extends Activity {
         String title = serverDir != null ? "Dossier des topos : " + serverDir : "Croquis";
         dialog = new AlertDialog.Builder(this)
                 .setTitle(title)
-                .setItems(new String[]{"Changer de dossier…", "Quitter"}, (d, which) -> {
+                .setItems(new String[]{"Changer de dossier…", "Journal (pour signaler un problème)…", "Quitter"}, (d, which) -> {
                     if (which == 0) chooseDir();
+                    else if (which == 1) showLog();
                     else finish();
                 })
                 .setNegativeButton("Annuler", null)
@@ -357,6 +412,7 @@ public class MainActivity extends Activity {
     private void startServer(final String dir) {
         serverDir = dir;
         readyURL = null;
+        lastPage = null;
         synchronized (log) {
             log.clear();
         }
@@ -369,6 +425,10 @@ public class MainActivity extends Activity {
         env.put("HOME", getFilesDir().getPath());
         env.put("TMPDIR", getCacheDir().getPath());
         env.put("TOPO_CACHE_DIR", new File(getCacheDir(), "img").getPath());
+        // mémoire de l'éditeur : limite douce (le ramasse-miettes travaille plus près d'elle) d'un quart de la
+        // mémoire de l'appareil, entre 256 Mo et 1 Go ; réduire de grosses photos ne fait plus grossir le processus
+        // jusqu'à ce qu'Android le tue
+        env.put("GOMEMLIMIT", memLimitMiB(this) + "MiB");
         // Typst (PDF) : binaire statique installé avec l'application, comme topo
         File typst = new File(getApplicationInfo().nativeLibraryDir, "libtypst.so");
         if (typst.canExecute()) env.put("TOPO_TYPST", typst.getPath());
@@ -600,6 +660,27 @@ public class MainActivity extends Activity {
     }
 
     // ----- affichage -----
+
+    /** Dernières lignes de l'éditeur et pertes du moteur de la page, à copier pour signaler un problème. */
+    private void showLog() {
+        String lines;
+        synchronized (log) {
+            lines = String.join("\n", log);
+        }
+        final String text = "Croquis " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                + ", Android " + android.os.Build.VERSION.RELEASE + ", limite mémoire de l'éditeur " + memLimitMiB(this) + " Mo\n\n"
+                + (lines.isEmpty() ? "(journal vide)" : lines);
+        dialog = new AlertDialog.Builder(this)
+                .setTitle("Journal de l'éditeur")
+                .setMessage(text)
+                .setPositiveButton("Copier", (d, w) -> {
+                    android.content.ClipboardManager cb = getSystemService(android.content.ClipboardManager.class);
+                    if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("Croquis", text));
+                    toast("Journal copié");
+                })
+                .setNegativeButton("Fermer", null)
+                .show();
+    }
 
     private void showFailure(int code) {
         String lines;
