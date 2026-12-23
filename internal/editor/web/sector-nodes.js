@@ -58,7 +58,8 @@ function relayMenuItems() {
 }
 
 // barre des outils du tracé (el.traceGrp) : visible quand la voie choisie est tracée sur la photo affichée, hors
-// panneau d'outil, calage et alignement. Le bouton Relais (icône) prend le type du relais du point choisi ; son infobulle le nomme, à défaut leur nombre.
+// panneau d'outil, calage et alignement. Le menu « Relais de la voie » (icône et texte, pour ne pas le confondre avec l'outil
+// Relais) prend le type du relais du point choisi ; son infobulle le nomme, à défaut leur nombre. Masqué avec l'outil Relais.
 function syncBelayBox() {
   const g = el.traceGrp;
   if (!g) return;
@@ -66,12 +67,14 @@ function syncBelayBox() {
   const on = !!(r && !r.ext && l && l.photo === S.photoId && l.points.length >= 2 && photo() && !S.hideLines && !S.tool && !S.align && !S.calib);
   g.hidden = !on;
   if (!on) return;
+  // outil Relais actif : son menu « Type » règle déjà le relais du point choisi ; pas deux menus de type côte à côte
+  el.relayMenu.hidden = S.mode === 'belay';
   const rel = relayList(l), cur = rel.find(b => b.at === S.selPt);
   const key = [r.id, S.selPt, rel.map(b => b.at + '=' + b.t).join(','), S.belayDefault].join(':');
   if (el.relayMenu.dataset.key !== key) {
     el.relayMenu.dataset.key = key;
     const lab = cur ? cur.name + ' : ' + (cur.t ? belayLabel(cur.t) : 'par défaut') : rel.length > 1 ? rel.length + ' relais' : '1 relais';
-    el.relayMenu.replaceChildren(belayIco(cur ? cur.t : ''), h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
+    el.relayMenu.replaceChildren(belayIco(cur ? cur.t : ''), h('span', { class: 'lb' }, 'Relais de la voie'), h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
     el.relayMenu.setAttribute('aria-label', 'Relais de la voie — ' + lab);
     el.relayMenu.title = 'Relais de la voie (' + lab + ') : type de chaque relais. Point choisi : B relais oui/non, Maj+B type suivant';
     el.relayMenu.classList.toggle('cur', !!cur);

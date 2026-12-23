@@ -251,6 +251,23 @@ try {
   await P.clickText('.annotbar button', 'Oublier');
   await waitFile(path.join(TOPO_DIR, 'topo.yaml'), t => !/annot_styles/.test(t));
   ok('style oublié', !/annot_styles/.test(fs.readFileSync(path.join(TOPO_DIR, 'topo.yaml'), 'utf8')) && !(await P.ev(`!!document.querySelector('.annotbar select[aria-label^="Style enregistré"]')`)));
+  // relais : posé au type de la barre, puis le type choisi dans la barre change le relais posé (choisi), pas seulement le prochain
+  await desel();
+  await P.ev(`AN.setKind('belay')`); await sleep(200);
+  const pickBar = v => P.ev(`(()=>{const s=document.querySelector('.annotbar select'); s.value=${JSON.stringify(v)}; s.dispatchEvent(new Event('change',{bubbles:true})); return s.getAttribute('aria-label');})()`);
+  ok('barre Relais : prochain relais', await pickBar('arbre') === 'Prochain relais');
+  const nb = await P.ev(`${AL}.length`);
+  await at(0.6, 0.3); await sleep(200);
+  ok('relais posé au type de la barre, choisi', await P.ev(`${AL}[${nb}]?.belay`) === 'arbre' && await sels() === `[${nb}]`, await P.ev(`JSON.stringify(${AL}[${nb}])`));
+  ok('barre : type du relais choisi', await P.ev(`document.querySelector('.annotbar select').getAttribute('aria-label')`) === 'Type du relais choisi');
+  await pickBar('moulinette'); await sleep(200);
+  ok('barre : le relais choisi change de type', await P.ev(`${AL}[${nb}].belay`) === 'moulinette' && await P.ev(`document.querySelector('#f-annots .anprops select[aria-label="Type de relais"]').value`) === 'moulinette',
+    await P.ev(`JSON.stringify(${AL}[${nb}])`));
+  await P.press('z', 2, 'KeyZ'); await sleep(300);
+  ok('Ctrl+Z : type du relais rétabli', await P.ev(`${AL}[${nb}]?.belay`) === 'arbre', await P.ev(`JSON.stringify(${AL}[${nb}])`));
+  await desel();
+  await pickBar('rappel'); await sleep(200);
+  ok('sans sélection : seul le prochain relais change', await P.ev(`${AL}[${nb}]?.belay`) === 'arbre' && await P.ev('AN.belay') === 'rappel');
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));

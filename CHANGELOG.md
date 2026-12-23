@@ -37,6 +37,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   un lien vers la zone, avec ses numéros de voies), dans le PDF comme sur le site.
 
 ### Modifié
+- Éditeur, secteur : les boutons « Relais » ne se confondent plus. Le menu des relais de la voie, dans la barre du
+  tracé, porte le texte « Relais de la voie » à côté de son icône et se masque quand l'outil Relais (`R`) est actif
+  (son menu « Type » fait alors le même travail) ; dans l'outil Annoter, le type d'annotation s'appelle « Relais hors
+  voie ».
 - Vue d'ensemble (photo qui a des zooms) : tracés en tirets par défaut, dans le PDF et sur le site comme dans
   l'éditeur, qui les dessine désormais au style effectif (épaisseur, trait, liseré). Le trait se rechoisit dans les
   réglages de la photo (Tracés) ou par voie.
@@ -50,6 +54,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   barre d'outils : une ligne de moins au-dessus de la photo.
 
 ### Corrigé
+- Éditeur, outil Annoter : le choix du type dans la barre (type de relais, pictogramme, style de chemin) ne réglait
+  que la prochaine annotation ; l'annotation choisie, celle qu'on vient de poser par exemple, gardait l'ancien type.
+  Il s'applique maintenant aussi aux annotations choisies de ce type (Ctrl+Z pour revenir).
+- Éditeur, outil Relais : le type « Pas de relais » avait une icône vide dans le menu « Type ».
 - Accueil, premier lancement : les trois choix simples remplacent bien les quatre cartes habituelles, au lieu de s'y
   ajouter. Entrée valide « Nouveau topo », « Nouvelle bibliothèque », « Ouvrir un dossier » et « Dossier des topos ».
 - Nouveau secteur : plus de description factice (« Description du secteur (Markdown). »), qui était publiée telle quelle
