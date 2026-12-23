@@ -280,7 +280,7 @@ try {
   ok('imprimerie : épaisseur de l\'imprimeur illisible, bouton bloqué', await P.ev(`document.querySelector('.modal.dlg .dlgactions .primary').disabled`));
   await P.ev(`(() => { const i = document.querySelector('.modal.dlg [aria-label="Épaisseur du dos en mm"]'); i.value = '8,4'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   ok('imprimerie : « 8,4 » accepté', await P.ev(`!document.querySelector('.modal.dlg .dlgactions .primary').disabled`));
-  await P.ev(`(() => { const s = document.querySelector('.modal.dlg select'); s.value = 'other'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await P.ev(`(() => { const s = document.querySelector('.modal.dlg select[aria-label="Papier des pages intérieures"]'); s.value = 'other'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   ok('imprimerie : « Autre papier » demande l\'épaisseur d\'une feuille', await P.ev(`!document.querySelector('.modal.dlg [aria-label="Épaisseur d\\'une feuille en mm"]').closest('label').hidden`));
   await P.press('Escape'); await sleep(200);
   ok('imprimerie : Échap ferme la fenêtre', await P.ev(`!document.querySelector('.modal.dlg')`));

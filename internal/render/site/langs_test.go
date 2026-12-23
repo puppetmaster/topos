@@ -223,7 +223,6 @@ func TestSitePDFLangsFallback(t *testing.T) {
 	}
 }
 
-
 // monolingual ramène une copie de la démo (bilingue) à sa seule langue principale : sans langs, sans « format: 5 »
 // ajouté pour elle, sans fichiers de traduction.
 func monolingual(t *testing.T, dir string) {
