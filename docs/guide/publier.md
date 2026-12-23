@@ -184,6 +184,13 @@ Réglages conseillés du serveur : HTTPS ; `Cache-Control: no-cache` pour `sw.js
 `.html` ; un cache court (10 minutes à 1 jour) pour `assets/` et les images ; compression gzip ou brotli pour HTML,
 CSS, JS et JSON.
 
+**Aperçu quand on partage le lien.** Collée dans une messagerie ou sur un réseau social, l'adresse d'une page du site
+affiche une carte : titre, description, photo (la photo du secteur pour une page de secteur). Pour la photo et le lien,
+le site doit connaître son adresse complète : celle de GitHub Pages est devinée ; pour un domaine à vous, Codeberg ou
+votre serveur, renseignez-la dans **Informations › Adresse du site publié** (clé `url:` de `topo.yaml`). Le site
+publie alors aussi `sitemap.xml`, la liste de ses pages pour les moteurs de recherche, et, à la racine d'un domaine,
+`robots.txt` qui l'indique.
+
 **Limites de GitHub Pages** : un fichier de plus de 100 Mo est refusé (un PDF trop lourd : réduisez la taille des
 photos), un site ne devrait pas dépasser 1 Go, et tout ce qui est publié est public, PDF compris.
 

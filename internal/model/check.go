@@ -218,6 +218,13 @@ func (t *Topo) checkTopoMeta(c *checker) {
 			usesCover = usesCover || !st.CoverDesign.Empty()
 		}
 	}
+	if t.URL != "" {
+		if err := ValidSiteURL(t.URL); err != nil {
+			errf("topo.yaml", "%v", err)
+		} else if max(t.Format, 1) < FormatURL {
+			warnf("topo.yaml", "url demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatURL)
+		}
+	}
 	if usesCover && max(t.Format, 1) < FormatCoverDesign {
 		warnf("topo.yaml", "cover_design demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatCoverDesign)
 	}

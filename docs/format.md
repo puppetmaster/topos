@@ -62,6 +62,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`) abréviation (`abbr:`) et [sous-secteurs](#sous-secteurs) (`part:` d'une photo). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
 | 4 | 0.19 | Place d'une vue zoomée dans sa vue d'ensemble (`zoom:` d'une photo, voir [Sous-secteurs](#sous-secteurs)). L'éditeur écrit `format: 4` dès qu'un secteur enregistré en a une. |
 | 5 | 0.22 | Langues publiées en plus de la langue principale (`langs:` de `topo.yaml`, voir [Traductions](#traductions)). Les fichiers de traduction eux-mêmes ne demandent aucun format : une version plus ancienne les ignore. |
+| 6 | 0.23 | Adresse du site publié (`url:` de `topo.yaml`) : aperçus de partage complets et `sitemap.xml`. |
 
 ## Organisation des dossiers
 
@@ -142,6 +143,7 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `license` | texte | | Licence (`CC BY-NC-SA 4.0`). |
 | `intro` | chemin | | Fichier Markdown de l'introduction ([Markdown](#textes-markdown)). |
 | `pdf` | `{ paper, orientation }` | `a4`, `landscape` | Papier : `a4` \| `a5` ; orientation : `landscape` \| `portrait`. |
+| `url` | adresse | adresse GitHub Pages devinée de `publish` | Adresse du site publié (`https://topo.exemple.org/`), format 6. Sert aux aperçus quand on partage un lien (image et adresse complètes) et à `sitemap.xml`. Sans elle, ni l'un ni l'autre. |
 | `publish` | [Publication](#publication) | | Où l'éditeur publie le site (bouton « Publier »). |
 | `sites` | liste d'identifiants | ordre alphabétique | Ordre des sites. **Obligatoire** dans une bibliothèque (au moins un, sans doublon). |
 

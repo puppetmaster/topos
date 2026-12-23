@@ -107,6 +107,38 @@ func (p *Publish) Validate() error {
 	return ValidPagesBranch(p.BranchName())
 }
 
+// FormatURL : premier format qui connaît `url:` (topo.yaml).
+const FormatURL = 6
+
+// ValidSiteURL : adresse complète d'un site (http ou https, sans identifiant, requête ni ancre).
+func ValidSiteURL(s string) error {
+	u, err := url.Parse(s)
+	switch {
+	case len(s) > 500 || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
+		return i18n.Errorf("adresse du site %q : adresse complète attendue (https://…)", s)
+	case u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.ContainsAny(s, " \t\n"):
+		return i18n.Errorf("adresse du site %q : ni identifiant, ni « ? », ni « # »", s)
+	}
+	return nil
+}
+
+// SiteURL : adresse du site publié, terminée par « / » : `url:` de topo.yaml, sinon celle que devine
+// Publish (GitHub Pages) ; vide si elle est inconnue ou invalide. Les aperçus de partage (image, lien) et le
+// sitemap en ont besoin : sans elle, le site n'a que des liens relatifs.
+func (t *Topo) SiteURL() string {
+	u := strings.TrimSpace(t.URL)
+	if u == "" {
+		u = t.Publish.PagesURL()
+	}
+	if u == "" || ValidSiteURL(u) != nil {
+		return ""
+	}
+	if !strings.HasSuffix(u, "/") {
+		u += "/"
+	}
+	return u
+}
+
 // PagesURL devine l'adresse du site publié pour un dépôt GitHub
 // (https://<compte>.github.io/<dépôt>/) ; vide sinon (autre hébergeur, domaine
 // personnalisé : l'adresse se règle dans le dépôt).

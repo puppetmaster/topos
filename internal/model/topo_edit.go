@@ -205,6 +205,8 @@ type TopoEdit struct {
 	// valeur fournie (nil retire la clé) ; faux = clé non touchée.
 	Parking, Foot       *Location
 	ParkingSet, FootSet bool
+	// URL : adresse du site publié (voir Topo.URL). Nil = ne pas toucher ; vide = clé retirée.
+	URL *string
 	// Authors : liste complète des crédits.
 	Authors        []CreditEdit
 	License        string
@@ -283,6 +285,13 @@ func (e *TopoEdit) validate() error {
 	}{{"titre", e.Title, MaxTitle}, {"sous-titre", e.Subtitle, MaxSubtitle}, {"licence", e.License, MaxLicense}} {
 		if err := oneLineField(f.what, f.v, f.max); err != nil {
 			return err
+		}
+	}
+	if e.URL != nil {
+		if u := strings.TrimSpace(*e.URL); u != "" {
+			if err := ValidSiteURL(u); err != nil {
+				return err
+			}
 		}
 	}
 	if !ValidDate(e.Date) {
@@ -582,6 +591,13 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 	}
 	setDefaulted(root, "grading", strings.ToLower(e.Grading), DefaultGrading)
 	setStr(root, "license", strings.TrimSpace(e.License), true, topoKeyOrder)
+	if e.URL != nil {
+		u := strings.TrimSpace(*e.URL)
+		setStr(root, "url", u, true, topoKeyOrder)
+		if u != "" {
+			raiseFormat(root, FormatURL)
+		}
+	}
 
 	// Une image n'est contrôlée sur le disque que si elle change : un topo dont la
 	// couverture est déjà fautive reste enregistrable.

@@ -169,12 +169,19 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if page.Multi && tpl.Lookup("site") == nil {
 		return fmt.Errorf("le thème ne fournit pas le gabarit web/site.html.tmpl, nécessaire pour un topo à plusieurs sites")
 	}
+	base := t.SiteURL()
+	var sitemap []sitemapEntry
 	for _, p := range pages {
 		p.Offline = !r.NoOffline
 		if len(langs) > 1 {
 			p.langs = langs
 		}
-		if err := writePages(rc, tpl, root, p); err != nil {
+		if err := writePages(rc, tpl, root, p, base, &sitemap); err != nil {
+			return err
+		}
+	}
+	if base != "" {
+		if err := writeSitemap(root, base, sitemap); err != nil {
 			return err
 		}
 	}
@@ -301,8 +308,9 @@ func (r Renderer) publishPDFs(root *os.Root, page *Page, pages []*Page) error {
 }
 
 // writePages écrit les pages d'une langue (dans p.Dir) : accueil, index des voies, légende, sites, pages libres
-// et secteurs.
-func writePages(rc *render.Context, tpl *template.Template, root *os.Root, page *Page) error {
+// et secteurs. base : adresse du site (model.Topo.SiteURL), vide si inconnue ; chaque page écrite s'ajoute
+// alors au sitemap.
+func writePages(rc *render.Context, tpl *template.Template, root *os.Root, page *Page, base string, sitemap *[]sitemapEntry) error {
 	t := page.Topo
 	if !page.Multi {
 		if err := safefs.MkdirAll(root, page.Dir+"secteurs", 0o755); err != nil {
@@ -311,6 +319,18 @@ func writePages(rc *render.Context, tpl *template.Template, root *os.Root, page 
 	}
 	write := func(name string, tplName string, p *Page) error {
 		p.Alternates = alternates(p, name)
+		p.Share = shareView(p, base, page.Dir+name)
+		if base != "" {
+			e := sitemapEntry{Loc: p.Share.URL}
+			for i, l := range p.langs {
+				href := base + name
+				if i > 0 {
+					href = base + l + "/" + name
+				}
+				e.Langs = append(e.Langs, LangLink{Lang: l, Href: href})
+			}
+			*sitemap = append(*sitemap, e)
+		}
 		var buf bytes.Buffer
 		if err := tpl.ExecuteTemplate(&buf, tplName, p); err != nil {
 			return fmt.Errorf("gabarit %s : %w", tplName, err)
