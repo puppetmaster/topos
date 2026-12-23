@@ -338,6 +338,15 @@ func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *
 		}
 	}
 	rv.Warn, rv.WarnText = render.RouteWarned(st, s, r), mdInline(render.WarningText(r.Warning))
+	if c := r.Choice; r.Chosen() {
+		rv.Draws, rv.DrawsLabel = c.Draws, i18n.T(t.Lang, model.ChoiceLabels[c.Draws])
+		lb := labels(t.Lang)
+		for _, x := range []struct{ key, text string }{{"choice_why", c.Why}, {"choice_crux", c.Crux}, {"choice_tips", c.Tips}} {
+			if strings.TrimSpace(x.text) != "" {
+				rv.Choice = append(rv.Choice, ChoiceTextView{lb[x.key], mdBlock(x.text)})
+			}
+		}
+	}
 	rv.Text = searchText(r)
 	return rv
 }
@@ -537,6 +546,9 @@ var siteLabels = map[string]string{
 	"choices":           i18n.K("Voies choisies"),
 	"choices_lc":        i18n.K("voies choisies"),
 	"download_booklet":  i18n.K("Fascicule des voies choisies"),
+	"choice_why":        i18n.K("Pourquoi on l'aime"),
+	"choice_crux":       i18n.K("Le pas clé"),
+	"choice_tips":       i18n.K("Conseils"),
 	"photo":             i18n.K("Photo"),
 	"neighbors":         i18n.K("Voies voisines"),
 	"pitches":           i18n.K("Longueurs"),

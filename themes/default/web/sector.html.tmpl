@@ -145,10 +145,11 @@
     <li class="route{{if .HasLine}} has-line{{end}}{{if eq .Status "project"}} is-project{{end}}{{if eq .Status "closed"}} is-closed{{end}}" {{if not $dup}}id="{{.ID}}" {{end}}data-route="{{.ID}}" data-band="{{.Band}}" style="--c:{{.Color}};--t:{{.TextColor}}">
       <div class="route-head">
         <span class="route-num">{{.Num}}</span>{{if .Warn}}{{template "warnsign" $pg.Labels.warning}}{{end}}
-        <h2 class="route-name">{{.Name}}</h2>{{if eq .Status "closed"}}<span class="closed-tag">{{$pg.Labels.closed}}</span>{{end}}
+        <h2 class="route-name">{{.Name}}</h2>{{if .Draws}}{{template "draws" .}}{{end}}{{if eq .Status "closed"}}<span class="closed-tag">{{$pg.Labels.closed}}</span>{{end}}
         {{if .Pitches}}{{$r := .}}<span class="pitch-grades">{{range $i, $p := .Pitches}}{{if $i}}<span class="pg-sep" aria-hidden="true">→</span>{{end}}<span class="pitch pg" tabindex="0" data-pr="{{$r.ID}}" data-pitch="{{.N}}"><span class="pg-n">{{.N}}</span>{{if .Grade}} <span class="grade" style="--c:{{.Color}};--t:{{.TextColor}}">{{.Grade}}</span>{{end}}</span>{{end}}</span>{{else}}{{template "gradebadge" .}}{{end}}
       </div>{{if .WarnText}}<p class="route-warn">{{.WarnText}}</p>{{end}}
       {{if .Desc}}<p class="route-desc">{{.Desc}}</p>{{end}}
+      {{with .Choice}}<dl class="route-choice">{{range .}}<dt>{{.Title}}</dt><dd>{{.Text}}</dd>{{end}}</dl>{{end}}
       {{if .PitchDetails}}{{$r := .}}<table class="pitches"><caption class="sr-only">{{$pg.Labels.pitches}}</caption><tbody>
         {{range .Pitches}}{{if or .Length .Bolts .Name .Desc}}<tr class="pitch" tabindex="0" data-pr="{{$r.ID}}" data-pitch="{{.N}}">
           <th scope="row">{{.N}}</th>

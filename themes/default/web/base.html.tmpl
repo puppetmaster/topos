@@ -69,6 +69,8 @@
 
 {{define "warnsign"}}<span class="warn-sign" role="img" aria-label="{{.}}" title="{{.}}"></span>{{end}}
 
+{{/* note d'une voie choisie : trois dégaines (mousquetons, sangle), grisées au-delà de la note */}}
+{{define "draws"}}<span class="draws" role="img" aria-label="{{.DrawsLabel}}" title="{{.DrawsLabel}}">{{range .DrawSlots}}<svg class="qd{{if .}} on{{end}}" viewBox="0 0 10 40" aria-hidden="true"><rect class="qd-band" x="2.9" y="11" width="4.4" height="18" rx="1.4"/><rect class="qd-end" x="2.4" y="11" width="5.4" height="3.4" rx="1.6"/><rect class="qd-end" x="2.4" y="25.6" width="5.4" height="3.4" rx="1.6"/><g class="qd-metal"><path d="M7.6 1.3C4.8-.4 1.8.6 1.7 4.4V9.6C1.8 13.2 5.6 13.9 8.2 12.5 9.3 11.9 9.5 10.8 9.2 9.9M8.9 9.4 8.3 2.1"/><path d="M7.6 38.7C4.8 40.4 1.8 39.4 1.7 35.6V30.4C1.8 26.8 5.6 26.1 8.2 27.5 9.3 28.1 9.5 29.2 9.2 30.1M8.9 30.6C7 32.8 7.2 35.8 8.3 37.9"/></g></svg>{{end}}</span>{{end}}
 {{define "gradebadge"}}<span class="grade" style="--c:{{.Color}};--t:{{.TextColor}}">{{.Grade}}</span>{{end}}
 
 {{define "access"}}<details class="access" open data-access>

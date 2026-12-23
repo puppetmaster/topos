@@ -445,6 +445,26 @@ type RouteView struct {
 	// PitchDetails : une longueur au moins dit autre chose que sa cotation (mètres,
 	// dégaines, nom, description) ; sinon pas de tableau, les cotations étant sur la ligne du nom.
 	PitchDetails bool
+	// Draws : voie choisie, 1 à 3 dégaines (0 sinon) ; DrawsLabel : nom de la note ; Choice : ses textes
+	// (pourquoi, pas clé, conseils), vides s'il n'y en a pas.
+	Draws      int
+	DrawsLabel string
+	Choice     []ChoiceTextView
+}
+
+// ChoiceTextView : un texte de la fiche d'une voie choisie (titre, HTML du Markdown).
+type ChoiceTextView struct {
+	Title string
+	Text  template.HTML
+}
+
+// DrawSlots : les trois dégaines de la note (vrai : comptée), pour le gabarit.
+func (r *RouteView) DrawSlots() []bool {
+	out := make([]bool, model.MaxDraws)
+	for i := range out {
+		out[i] = i < r.Draws
+	}
+	return out
 }
 
 // StyleClass : classes du groupe du tracé pour son style (tirets, sans liseré).
