@@ -57,6 +57,9 @@ func load() {
 			if err != nil {
 				panic(err)
 			}
+			// web.json d'abord : ses clés (éditeur, lu par File) cèdent la place à celles du code Go quand un même
+			// texte se traduit autrement (« Légende » : « Caption » d'une photo dans l'éditeur, « Legend » du site)
+			sort.SliceStable(ents, func(i, j int) bool { return ents[i].Name() == "web.json" && ents[j].Name() != "web.json" })
 			for _, e := range ents {
 				if !strings.HasSuffix(e.Name(), ".json") {
 					continue

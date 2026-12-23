@@ -48,6 +48,9 @@ const MaxTranslationBytes = 4 << 20
 // langCodeRe : forme d'un code de langue (fr, en, de…), qui nomme les fichiers de traduction.
 var langCodeRe = regexp.MustCompile(`^[a-z]{2,3}$`)
 
+// ValidLangCode : s a la forme d'un code de langue (fr, en, de…).
+func ValidLangCode(s string) bool { return langCodeRe.MatchString(s) }
+
 // Translation : la traduction d'un texte. Review : le texte d'origine a changé depuis (traduction à revoir).
 type Translation struct {
 	Text   string `yaml:"text"`

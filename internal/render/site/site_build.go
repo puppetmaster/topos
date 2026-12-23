@@ -510,6 +510,7 @@ var siteLabels = map[string]string{
 	"illustrations":     i18n.K("Illustrations"),
 	"intro":             i18n.K("Présentation"),
 	"key_figures":       i18n.K("En chiffres"),
+	"language":          i18n.K("Langue"),
 	"length":            i18n.K("Longueur (m)"),
 	"license":           i18n.K("Licence"),
 	"made_with":         i18n.K("Réalisé avec"),

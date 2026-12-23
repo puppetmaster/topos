@@ -56,6 +56,14 @@ type Page struct {
 	Site   *SiteView    // page de site, et site du secteur d'une page de secteur
 	Routes []*RouteView // page voies.html
 	Body   string       // classe du <body>
+	// Dir : dossier de la langue de la page ("" : langue principale, à la racine ; "en/" : une autre langue).
+	// Root reste relatif à ce dossier : les images et les fichiers communs remontent d'un dossier de plus.
+	Dir string
+	// Alternates : la même page dans chaque langue du site, la langue principale d'abord (sélecteur de langue,
+	// liens hreflang) ; nil pour un site dans une seule langue.
+	Alternates []LangLink
+	// langs : les langues du site (siteLangs), nil pour une seule.
+	langs []string
 	// Offline : le site publie manifeste et service worker (lecture hors ligne) ;
 	// ThemeColor : couleur de la barre du navigateur (manifeste).
 	Offline    bool
@@ -460,4 +468,39 @@ func (l *LineView) HaloColor() string {
 		return l.LineHalo
 	}
 	return ""
+}
+
+// LangLink : la page courante dans une langue du site.
+type LangLink struct {
+	Lang    string // code (« en »)
+	Name    string // nom de la langue dans cette langue (« English »)
+	Href    string // adresse relative à la page courante
+	Current bool   // langue de la page courante
+}
+
+// alternates : la page name (relative au dossier de sa langue) dans chaque langue du site.
+func alternates(p *Page, name string) []LangLink {
+	if len(p.langs) < 2 {
+		return nil
+	}
+	up := strings.Repeat("../", strings.Count(p.Dir+name, "/")) // jusqu'à la racine du site
+	out := make([]LangLink, len(p.langs))
+	for i, l := range p.langs {
+		href := up + name
+		if i > 0 {
+			href = up + l + "/" + name
+		}
+		out[i] = LangLink{Lang: l, Name: langName(l), Href: href, Current: l == p.Lang}
+	}
+	return out
+}
+
+// langName : le nom d'une langue dans cette langue (« Français », « English ») ; son code en capitales si
+// croquis n'a pas de catalogue pour elle.
+func langName(l string) string {
+	if !i18n.Supported(l) {
+		return strings.ToUpper(l)
+	}
+	n := []rune(i18n.T(l, "français"))
+	return strings.ToUpper(string(n[:1])) + string(n[1:])
 }
