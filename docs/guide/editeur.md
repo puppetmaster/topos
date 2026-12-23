@@ -219,9 +219,11 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
   (et la voie qu'il a créée). Une voie créée en traçant a son nom prêt à être saisi. Sur une voie déjà tracée, cliquer sur le
   trait insère un point sans déformer la courbe, et cliquer au-delà d'un bout **prolonge** le sommet ou le pied.
 - **Relais** (`R`) : cliquer un point en fait un relais (ou plus), cliquer sur le trait ajoute un point relais. Le type
-  de relais se choisit dans la barre.
+  posé se choisit dans le menu « Type » de la barre, qui change aussi le relais du point choisi.
 - **Annoter** (`D`) : sentiers, flèches, descentes en rappel, textes, pictogrammes, relais hors des voies et zones
-  dessinés sur la photo. La barre choisit le type (Chemin, Texte, Picto, Relais, Zone) et ce que le prochain clic pose ;
+  dessinés sur la photo. La barre choisit le type (Chemin, Texte, Picto, Relais hors voie, Zone) et ce que le prochain clic pose ;
+  quand une annotation de ce type est choisie (celle qu'on vient de poser, par exemple), le style, le pictogramme ou
+  le type de relais choisi dans la barre s'applique aussi à elle ;
   l'onglet **Annotations** de la colonne s'ouvre avec l'outil (voir plus bas) ; quitter cet onglet rend l'outil
   Sélection.
 
@@ -236,7 +238,7 @@ choisie :
 - **Chemin** : style (sentier en pointillés, flèche, double flèche, descente en rappel, limite en tirets), couleur,
   épaisseur, et un libellé facultatif (« Sentier d'accès ») : le chemin entre alors dans la légende, avec son trait.
   Une descente en rappel y entre toujours.
-- **Relais** : un relais posé hors des voies (relais de rappel, arbre, sortie au sommet…), avec les symboles des
+- **Relais hors voie** : un relais posé hors des voies (relais de rappel, arbre, sortie au sommet…), avec les symboles des
   voies, et une précision (« 2 × 30 m ») montrée au survol sur la page web.
 - **Picto** : danger, chute de pierres, rocher instable, faune, escalade interdite, accès, descente, abri, point de
   vue, point d'eau, parking, information.
@@ -302,8 +304,9 @@ cotation), puis ce qui sert à l'outil en cours ; rien n'est posé sur la photo.
 point… ») est au bout de la barre, sur une ligne (le texte entier en infobulle). Dans l'outil Sélection : le **type des
 nœuds** sélectionnés (un bouton qui montre le type actuel et ouvre la liste), « Retirer », « + Prolonger le pied / le
 sommet » et l'interrupteur **Aimant** ; dans l'outil Tracer : « Terminer », **Aimant** et **À la chaîne**. Suivent,
-dans tous les outils, ceux du tracé de la voie choisie : le menu **Relais** (tous les relais de la voie et le type de
-chacun ; le relais du point choisi y est ouvert), **Simplifier**, **Départ commun** et **Autre départ** en icônes
+dans tous les outils, ceux du tracé de la voie choisie : le menu **Relais de la voie** (tous les relais de la voie et le
+type de chacun ; le relais du point choisi y est ouvert ; masqué avec l'outil Relais, dont le menu « Type » change déjà
+le relais du point choisi), **Simplifier**, **Départ commun** et **Autre départ** en icônes
 (infobulle), puis un menu ⋯ : positions automatiques de la cotation et de la pastille, retirer les autres départs,
 **Effacer le tracé**. Seul l'outil actif est en couleur.
 

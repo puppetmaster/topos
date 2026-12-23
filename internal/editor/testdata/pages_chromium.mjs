@@ -151,7 +151,9 @@ try {
   await P.click('[data-tool="belay"]'); await sleep(200);
   const [bx, by] = await ptPos(2);
   await P.clickAt(bx, by); await sleep(500);
+  ok('outil Relais : menu « Relais de la voie » masqué (le menu Type suffit)', await P.ev(`(()=>{const b=document.querySelector('#f-relaymenu'); return !!b && b.getClientRects().length===0 && !!document.querySelector('.toolbar .belaymenu')?.getClientRects().length;})()`));
   await P.click('[data-tool="select"]'); await sleep(200);
+  ok('menu « Relais de la voie » : texte à côté de l\'icône', await P.ev(`document.querySelector('#f-relaymenu .lb')?.textContent`) === 'Relais de la voie');
   ok('relais posé sur la voie 5', await P.ev(`document.querySelectorAll('#ov use').length`) > 0);
   // relais de la voie : menu Relais de la barre, qui les liste tous sans choisir de point (intermédiaire puis sommet)
   ok('barre : bouton Relais visible', await P.ev(`(()=>{const b=document.querySelector('.toolbar #f-relaymenu'); return !!b && b.getClientRects().length>0 && /relais/i.test(b.getAttribute('aria-label'));})()`));
