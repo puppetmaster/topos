@@ -1,7 +1,9 @@
+format: 5
 title: Topo de démonstration
 subtitle: Falaise de démonstration
 date: 2026-01
 lang: fr
+langs: [en]
 grading: french
 authors:
   - {role: Auteur, names: [Équipe Topo]}

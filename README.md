@@ -82,6 +82,7 @@ navigateur.
 - [Utiliser l'éditeur](docs/guide/editeur.md) : tracer finement, raccourcis, tactile et stylet, historique, apparence.
 - [Le PDF et la page web](docs/guide/contenu.md) : mise en page, grandes voies, interdictions, accès, thèmes.
 - [Faire imprimer le topo](docs/guide/impression.md) : fichiers pour une imprimerie, fond perdu, dos, CMJN.
+- [Traduire un topo](docs/guide/traduire.md) : une page web et un PDF par langue, traductions à revoir.
 - [Bibliothèques](docs/guide/bibliotheque.md) : plusieurs topos qui partagent leurs sites.
 - [Publier et sauvegarder](docs/guide/publier.md) : GitHub, Codeberg, travail à plusieurs, hébergement.
 - [Sécurité](docs/guide/securite.md) : ce que croquis protège, et comment.

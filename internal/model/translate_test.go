@@ -3,11 +3,13 @@ package model
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
 
-// demoCopy : une copie de examples/demo (jamais l'original).
+// demoCopy : une copie de examples/demo (jamais l'original), ramenée à sa seule langue principale : sans langs ni
+// fichiers de traduction (les tests ajoutent ceux dont ils ont besoin).
 func demoCopy(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "demo")
@@ -15,6 +17,7 @@ func demoCopy(t *testing.T) string {
 		t.Fatal(err)
 	}
 	_ = os.RemoveAll(filepath.Join(dir, "build"))
+	monolingual(t, dir)
 	return dir
 }
 
@@ -268,5 +271,45 @@ func TestTranslatedFile(t *testing.T) {
 	writeFile(t, TranslatedPath(orig, "de"), "Hallo\n") // sans empreinte : à revoir
 	if f, _, _ := readTranslatedFile(dir, orig, "de", "intro.de.md"); f.Text != "Hallo\n" || !f.Stale("Bonjour\n") {
 		t.Errorf("fichier sans empreinte : %+v", f)
+	}
+}
+
+
+// monolingual ramène une copie de la démo (bilingue) à sa seule langue principale : sans langs, sans « format: 5 »
+// ajouté pour elle, sans fichiers de traduction.
+func monolingual(t *testing.T, dir string) {
+	t.Helper()
+	yml := filepath.Join(dir, "topo.yaml")
+	b, err := os.ReadFile(yml)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.Replace(strings.TrimPrefix(string(b), "format: 5\n"), "langs: [en]\n", "", 1)
+	if err := os.WriteFile(yml, []byte(s), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"i18n", "intro.en.md", "sites/demo/i18n"} {
+		if err := os.RemoveAll(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// La démo livrée est bilingue (français, anglais) et entièrement traduite : la vérification ne signale ni texte à
+// traduire, ni traduction à revoir ou orpheline.
+func TestDemoBilingual(t *testing.T) {
+	topo, err := Load(filepath.Join("..", "..", "examples", "demo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := topo.PublishedLangs(); !slices.Equal(got, []string{"fr", "en"}) {
+		t.Fatalf("langues publiées : %v", got)
+	}
+	out := issuesText(topo.Check())
+	if !strings.Contains(out, "(100 %), 0 à revoir") || strings.Contains(out, "avertissement") || strings.Contains(out, "erreur") {
+		t.Errorf("vérification :\n%s", out)
+	}
+	if en := topo.Localized("en"); en.Title != "Demo topo" || en.Sites[0].Sectors[1].Name != "Lookout pillar" {
+		t.Errorf("anglais : %q, %q", en.Title, en.Sites[0].Sectors[1].Name)
 	}
 }

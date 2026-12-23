@@ -9,7 +9,7 @@ import (
 
 // Fichiers listés un à un : pas le dossier build/ qu'une construction locale laisse dans demo/.
 //
-//go:embed demo/topo.yaml demo/intro.md demo/sites
+//go:embed demo/topo.yaml demo/intro.md demo/intro.en.md demo/i18n demo/sites
 var files embed.FS
 
 // Demo : le topo de démonstration (examples/demo), à la racine du système de fichiers.
