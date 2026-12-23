@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"errors"
 	"fmt"
 	"os"
@@ -140,10 +142,10 @@ func (st *Site) loadPages(root, where, scope string, draft map[string]string) er
 		p := &st.Pages[i]
 		field := fmt.Sprintf("pages[%d].file", i)
 		if strings.TrimSpace(p.Title) == "" {
-			return fmt.Errorf("%s : pages[%d] : titre manquant", where, i)
+			return i18n.Errorf("%s : pages[%d] : titre manquant", where, i)
 		}
 		if !strings.EqualFold(filepath.Ext(p.File), ".md") {
-			return fmt.Errorf("%s : %s %q : fichier Markdown (.md) attendu", where, field, p.File)
+			return i18n.Errorf("%s : %s %q : fichier Markdown (.md) attendu", where, field, p.File)
 		}
 		abs, err := safefs.Resolve(root, st.Dir, p.File)
 		if err != nil {
@@ -152,10 +154,10 @@ func (st *Site) loadPages(root, where, scope string, draft map[string]string) er
 		p.Abs = abs
 		p.Slug = pageSlug(p.File)
 		if !ValidSlug(p.Slug) {
-			return fmt.Errorf("%s : %s %q : nom de fichier inutilisable (lettres et chiffres)", where, field, p.File)
+			return i18n.Errorf("%s : %s %q : nom de fichier inutilisable (lettres et chiffres)", where, field, p.File)
 		}
 		if seen[p.Slug] {
-			return fmt.Errorf("%s : deux pages ont le même nom de fichier %q", where, p.Slug)
+			return i18n.Errorf("%s : deux pages ont le même nom de fichier %q", where, p.Slug)
 		}
 		seen[p.Slug] = true
 		b, mt, err := []byte(nil), int64(0), error(nil)
@@ -170,7 +172,7 @@ func (st *Site) loadPages(root, where, scope string, draft map[string]string) er
 		case err != nil:
 			return fmt.Errorf("%s : %s : %w", where, p.File, err)
 		case len(b) > MaxPageBytes || !utf8.Valid(b):
-			return fmt.Errorf("%s : %s : texte invalide ou trop long (%d Ko au plus)", where, p.File, MaxPageBytes>>10)
+			return i18n.Errorf("%s : %s : texte invalide ou trop long (%d Ko au plus)", where, p.File, MaxPageBytes>>10)
 		}
 		p.Text, p.MTime = string(b), mt
 		p.Images = map[string]string{}

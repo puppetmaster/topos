@@ -1,6 +1,8 @@
 package forge
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
@@ -115,7 +117,7 @@ func (f forgejo) call(ctx context.Context, token, method, path string, in, out a
 	}
 	resp, err := f.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s injoignable : %w", f.Name(), err)
+		return i18n.Errorf("%s injoignable : %w", f.Name(), err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -154,7 +156,7 @@ func Check(ctx context.Context, f Forge) error {
 		Version string `json:"version"`
 	}
 	if err := fj.call(ctx, "", "GET", "/version", nil, &v); err != nil || v.Version == "" {
-		return fmt.Errorf("%s ne répond pas comme un hébergeur Forgejo ou Gitea : vérifiez l'adresse", fj.base)
+		return i18n.Errorf("%s ne répond pas comme un hébergeur Forgejo ou Gitea : vérifiez l'adresse", fj.base)
 	}
 	return nil
 }
@@ -170,7 +172,7 @@ func (f forgejo) User(ctx context.Context, token string) (User, error) {
 
 func (f forgejo) GetRepo(ctx context.Context, token, owner, name string) (Repo, error) {
 	if !ValidRepoName(owner) || !ValidRepoName(name) {
-		return Repo{}, errors.New("nom de dépôt invalide")
+		return Repo{}, i18n.New("nom de dépôt invalide")
 	}
 	var r fjRepo
 	err := f.call(ctx, token, "GET", "/repos/"+owner+"/"+name, nil, &r)
@@ -197,7 +199,7 @@ func (f forgejo) ListRepos(ctx context.Context, token string) ([]Repo, error) {
 
 func (f forgejo) Contents(ctx context.Context, token, owner, name, path string) ([]byte, []Entry, error) {
 	if !ValidRepoName(owner) || !ValidRepoName(name) {
-		return nil, nil, errors.New("nom de dépôt invalide")
+		return nil, nil, i18n.New("nom de dépôt invalide")
 	}
 	p, err := github.ContentsPath(path)
 	if err != nil {
@@ -212,7 +214,7 @@ func (f forgejo) Contents(ctx context.Context, token, owner, name, path string) 
 
 func (f forgejo) CreateRepo(ctx context.Context, token, org, name, desc string, private bool) (Repo, error) {
 	if !ValidRepoName(name) || (org != "" && !ValidRepoName(org)) {
-		return Repo{}, errors.New("nom de dépôt invalide : lettres, chiffres, . _ - seulement")
+		return Repo{}, i18n.New("nom de dépôt invalide : lettres, chiffres, . _ - seulement")
 	}
 	path := "/user/repos"
 	if org != "" {
@@ -303,16 +305,16 @@ func (f forgejo) UploadPages(ctx context.Context, token, owner, name, dir string
 	req.Header.Set("Forge-Authorization", "token "+token)
 	resp, err := keepTokenHome(f.http).Do(req)
 	if err != nil {
-		return fmt.Errorf("%s Pages injoignable : %w", f.Name(), err)
+		return i18n.Errorf("%s Pages injoignable : %w", f.Name(), err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode/100 != 2 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 		msg := strings.TrimSpace(string(b))
 		if resp.StatusCode == 401 || resp.StatusCode == 403 {
-			return fmt.Errorf("%w (%s Pages : %s)", &authError{forge: f.Name()}, f.Name(), firstLine(msg))
+			return i18n.Errorf("%w (%s Pages : %s)", &authError{forge: f.Name()}, f.Name(), firstLine(msg))
 		}
-		return fmt.Errorf("%s Pages a refusé le site (%d) : %s", f.Name(), resp.StatusCode, firstLine(msg))
+		return i18n.Errorf("%s Pages a refusé le site (%d) : %s", f.Name(), resp.StatusCode, firstLine(msg))
 	}
 	return nil
 }
@@ -331,7 +333,7 @@ func keepTokenHome(h *http.Client) *http.Client {
 			return prev(req, via)
 		}
 		if len(via) >= 10 {
-			return errors.New("trop de redirections")
+			return i18n.New("trop de redirections")
 		}
 		return nil
 	}

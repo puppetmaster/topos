@@ -1,8 +1,9 @@
 package history
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 )
@@ -27,7 +28,7 @@ func (r *Repo) Pull(ctx context.Context, o SyncOptions) (PullResult, error) {
 		o.Lock = func() func() { return func() {} }
 	}
 	if r.Remote() == "" {
-		return res, errors.New("aucun dépôt distant réglé")
+		return res, i18n.New("aucun dépôt distant réglé")
 	}
 	b, err := r.Branch()
 	if err != nil {
@@ -51,7 +52,7 @@ func (r *Repo) Pull(ctx context.Context, o SyncOptions) (PullResult, error) {
 	}
 	var ahead int
 	if _, err := fmt.Sscanf(strings.TrimSpace(string(out)), "%d %d", &ahead, &res.Behind); err != nil {
-		return res, fmt.Errorf("git rev-list : %q", out)
+		return res, i18n.Errorf("git rev-list : %q", out)
 	}
 	if res.Behind == 0 {
 		return res, nil

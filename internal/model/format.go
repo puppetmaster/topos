@@ -1,8 +1,8 @@
 package model
 
 import (
-	"errors"
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"strconv"
 
 	"gopkg.in/yaml.v3"
@@ -62,7 +62,7 @@ func (s *Sector) FormatNeeded() int {
 }
 
 // ErrNewerFormat : fichier d'un format plus récent que FormatVersion (mettre topo à jour).
-var ErrNewerFormat = errors.New("format plus récent que cette version de croquis")
+var ErrNewerFormat = i18n.New("format plus récent que cette version de croquis")
 
 // FormatBase : format des fichiers racine créés par topo. Un topo n'est écrit dans un format plus récent
 // que lorsqu'il en utilise une nouveauté (raiseFormat) : les versions plus anciennes de topo lisent tous les
@@ -84,10 +84,10 @@ func checkFormat(file string, data []byte) error {
 	}
 	n, err := strconv.Atoi(v.Format.Value)
 	if v.Format.Kind != yaml.ScalarNode || err != nil || n < 1 {
-		return fmt.Errorf("%s : format %q invalide (entier, 1 ou plus)", file, v.Format.Value)
+		return i18n.Errorf("%s : format %q invalide (entier, 1 ou plus)", file, v.Format.Value)
 	}
 	if n > FormatVersion {
-		return fmt.Errorf("%s est au format %d, plus récent que celui que lit cette version de croquis (format %d) : mettez croquis à jour : %w",
+		return i18n.Errorf("%s est au format %d, plus récent que celui que lit cette version de croquis (format %d) : mettez croquis à jour : %w",
 			file, n, FormatVersion, ErrNewerFormat)
 	}
 	return nil

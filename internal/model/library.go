@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"errors"
 	"fmt"
 	"io/fs"
@@ -97,7 +99,7 @@ func Classify(dir string) (kind DirKind, lib string, err error) {
 	hasTopo := isRegular(filepath.Join(dir, "topo.yaml"))
 	switch {
 	case hasLib && hasTopo:
-		return KindUnknown, "", fmt.Errorf("%s contient à la fois %s et topo.yaml : une bibliothèque et un topo ne partagent pas le même dossier", dir, LibraryFile)
+		return KindUnknown, "", i18n.Errorf("%s contient à la fois %s et topo.yaml : une bibliothèque et un topo ne partagent pas le même dossier", dir, LibraryFile)
 	case hasLib:
 		return KindLibrary, dir, nil
 	case hasTopo:
@@ -221,7 +223,7 @@ func (l *Library) UsedBy(site string) []string {
 func ValidLibraryName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return "", errors.New("le nom de la bibliothèque est vide")
+		return "", i18n.New("le nom de la bibliothèque est vide")
 	}
 	if err := oneLineField("nom de la bibliothèque", name, MaxLibraryName); err != nil {
 		return "", err
@@ -273,7 +275,7 @@ func readLibraryMeta(dir string) (*LibraryMeta, error) {
 			if hint := WrongDirHint(dir); hint != "" {
 				return nil, errors.New(hint)
 			}
-			return nil, fmt.Errorf("%s n'est pas une bibliothèque (%s introuvable)", dir, LibraryFile)
+			return nil, i18n.Errorf("%s n'est pas une bibliothèque (%s introuvable)", dir, LibraryFile)
 		}
 		return nil, err
 	}
@@ -285,7 +287,7 @@ func readLibraryMeta(dir string) (*LibraryMeta, error) {
 		return nil, fmt.Errorf("%s : %w", LibraryFile, err)
 	}
 	if strings.TrimSpace(meta.Name) == "" {
-		return nil, fmt.Errorf("%s : name est obligatoire", LibraryFile)
+		return nil, i18n.Errorf("%s : name est obligatoire", LibraryFile)
 	}
 	if meta.Name, err = ValidLibraryName(meta.Name); err != nil {
 		return nil, fmt.Errorf("%s : %w", LibraryFile, err)
@@ -355,7 +357,7 @@ func loadTopoSummary(lib, slug string) *TopoSummary {
 		return ts
 	}
 	if !isRegular(filepath.Join(dir, "topo.yaml")) {
-		ts.Err = fmt.Errorf("topos/%s : topo.yaml introuvable (dossier qui n'est pas un topo ?)", slug)
+		ts.Err = i18n.Errorf("topos/%s : topo.yaml introuvable (dossier qui n'est pas un topo ?)", slug)
 		return ts
 	}
 	t, err := Load(dir)
@@ -385,13 +387,13 @@ func loadSiteSummary(lib, slug string) *SiteSummary {
 		return ss
 	}
 	if !ValidSlug(slug) {
-		ss.Err = fmt.Errorf("sites/%s : nom de dossier de site invalide (a-z, 0-9 et « - » : renommez le dossier)", slug)
+		ss.Err = i18n.Errorf("sites/%s : nom de dossier de site invalide (a-z, 0-9 et « - » : renommez le dossier)", slug)
 		return ss
 	}
 	if st, err := os.Stat(filepath.Join(dir, SiteFile)); err == nil {
 		ss.MTime = st.ModTime().UnixNano()
 	} else {
-		ss.Err = fmt.Errorf("sites/%s : %s introuvable (dossier qui n'est pas un site ?)", slug, SiteFile)
+		ss.Err = i18n.Errorf("sites/%s : %s introuvable (dossier qui n'est pas un site ?)", slug, SiteFile)
 		return ss
 	}
 	st, err := loadLibrarySite(lib, slug, nil, &Draft{})
@@ -413,15 +415,15 @@ func loadSiteSummary(lib, slug string) *SiteSummary {
 func loadLibrarySite(lib, slug string, t *Topo, d *Draft) (*Site, error) {
 	rel := SitesDir + "/" + slug + "/" + SiteFile
 	if !ValidSlug(slug) {
-		return nil, fmt.Errorf("%s : identifiant de site %q invalide", rel, slug)
+		return nil, i18n.Errorf("%s : identifiant de site %q invalide", rel, slug)
 	}
 	siteDir := filepath.Join(lib, SitesDir, slug)
 	// le dossier du site est la racine de confinement : ni lui ni sites/ ne sont des liens
 	for _, p := range []string{filepath.Join(lib, SitesDir), siteDir} {
 		if st, err := os.Lstat(p); err != nil {
-			return nil, fmt.Errorf("site %q : %w", slug, err)
+			return nil, i18n.Errorf("site %q : %w", slug, err)
 		} else if st.Mode()&fs.ModeSymlink != 0 {
-			return nil, fmt.Errorf("site %q : %w : %s", slug, safefs.ErrSymlink, p)
+			return nil, i18n.Errorf("site %q : %w : %s", slug, safefs.ErrSymlink, p)
 		}
 	}
 	sp, err := safefs.Resolve(siteDir, siteDir, SiteFile)
@@ -439,29 +441,29 @@ func loadLibrarySite(lib, slug string, t *Topo, d *Draft) (*Site, error) {
 // sectors/ à lui, et tout fichier d'un site reste dans le dossier de CE site.
 func (t *Topo) loadLibrarySites(dir string, d *Draft) error {
 	if _, err := os.Lstat(filepath.Join(dir, SitesDir)); err == nil {
-		return fmt.Errorf("un topo de bibliothèque n'a pas de dossier %s/ : ses sites sont ceux de la bibliothèque (%s) et se listent dans « sites: » de topo.yaml",
+		return i18n.Errorf("un topo de bibliothèque n'a pas de dossier %s/ : ses sites sont ceux de la bibliothèque (%s) et se listent dans « sites: » de topo.yaml",
 			SitesDir, filepath.Join(t.LibDir, SitesDir))
 	}
 	if len(globYAML(dir, SectorsDir)) > 0 || len(t.LegacyOrder) > 0 {
-		return errors.New("un topo de bibliothèque n'a pas de secteurs à lui (sectors/, « sectors: ») : les secteurs sont dans les sites de la bibliothèque")
+		return i18n.New("un topo de bibliothèque n'a pas de secteurs à lui (sectors/, « sectors: ») : les secteurs sont dans les sites de la bibliothèque")
 	}
 	if ks := legacyGeoKeys(t); len(ks) > 0 {
-		return fmt.Errorf("topo.yaml : « %s » appartient à un site de la bibliothèque (sites/<site>/site.yaml)", ks[0])
+		return i18n.Errorf("topo.yaml : « %s » appartient à un site de la bibliothèque (sites/<site>/site.yaml)", ks[0])
 	}
 	if len(t.SiteOrder) == 0 {
-		return fmt.Errorf("topo.yaml : « sites: » est obligatoire dans une bibliothèque (au moins un site parmi %s)", librarySiteNames(t.LibDir))
+		return i18n.Errorf("topo.yaml : « sites: » est obligatoire dans une bibliothèque (au moins un site parmi %s)", librarySiteNames(t.LibDir))
 	}
 	seen := map[string]bool{}
 	for _, slug := range t.SiteOrder {
 		switch {
 		case !ValidSlug(slug) || ReservedSiteSlug(slug):
-			return fmt.Errorf("topo.yaml : sites : %q n'est pas un identifiant de site (a-z, 0-9 et « - »)", slug)
+			return i18n.Errorf("topo.yaml : sites : %q n'est pas un identifiant de site (a-z, 0-9 et « - »)", slug)
 		case seen[slug]:
-			return fmt.Errorf("topo.yaml : sites : %q en double", slug)
+			return i18n.Errorf("topo.yaml : sites : %q en double", slug)
 		}
 		seen[slug] = true
 		if !isRegular(filepath.Join(t.LibDir, SitesDir, slug, SiteFile)) {
-			return fmt.Errorf("topo.yaml : sites : site inconnu %q (la bibliothèque a : %s)", slug, librarySiteNames(t.LibDir))
+			return i18n.Errorf("topo.yaml : sites : site inconnu %q (la bibliothèque a : %s)", slug, librarySiteNames(t.LibDir))
 		}
 		st, err := loadLibrarySite(t.LibDir, slug, t, d)
 		if err != nil {
@@ -506,9 +508,7 @@ func (l *Library) Check() []Issue {
 		}
 		return out
 	}
-	add := func(where, f string, a ...any) {
-		out = append(out, Issue{Where: where, Msg: fmt.Sprintf(f, a...)})
-	}
+	addIssue := func(where, f string, a ...any) { out = append(out, newIssue(false, "", where, f, a...)) }
 	for _, ts := range l.Topos {
 		where := "topos/" + ts.Slug
 		if ts.Err != nil {
@@ -516,24 +516,24 @@ func (l *Library) Check() []Issue {
 			refs := 0
 			if ts.peekOK {
 				if len(ts.SiteSlugs) == 0 {
-					add(where+"/topo.yaml", "topo sans site : « sites: » est obligatoire (au moins un site de la bibliothèque)")
+					addIssue(where+"/topo.yaml", "topo sans site : « sites: » est obligatoire (au moins un site de la bibliothèque)")
 					refs++
 				}
 				seen := map[string]bool{}
 				for _, s := range ts.SiteSlugs {
 					switch {
 					case seen[s]:
-						add(where+"/topo.yaml", "site %q en double dans « sites: »", s)
+						addIssue(where+"/topo.yaml", "site %q en double dans « sites: »", s)
 						refs++
 					case l.Site(s) == nil:
-						add(where+"/topo.yaml", "site inconnu %q (la bibliothèque a : %s)", s, l.siteList())
+						addIssue(where+"/topo.yaml", "site inconnu %q (la bibliothèque a : %s)", s, l.siteList())
 						refs++
 					}
 					seen[s] = true
 				}
 			}
 			if refs == 0 {
-				add(where, "%v", ts.Err)
+				addIssue(where, "%v", ts.Err)
 			}
 		}
 		if ts.Topo != nil {
@@ -548,13 +548,13 @@ func (l *Library) Check() []Issue {
 	var loaded []*Site
 	for _, ss := range l.Sites {
 		if ss.Err != nil {
-			add("sites/"+ss.Slug, "%v", ss.Err)
+			addIssue("sites/"+ss.Slug, "%v", ss.Err)
 			continue
 		}
 		loaded = append(loaded, ss.Site)
 		if len(ss.UsedBy) == 0 {
 			out = append(out, Issue{Warning: true, Info: true, Where: "sites/" + ss.Slug,
-				Msg: "site utilisé par aucun topo"})
+				Msg: i18n.K("site utilisé par aucun topo")})
 		}
 	}
 	view := &Topo{Title: l.Name, LibDir: l.Dir, Sites: loaded}

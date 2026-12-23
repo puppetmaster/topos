@@ -9,6 +9,8 @@
 package github
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -32,12 +34,12 @@ const Scope = "repo workflow"
 
 // Erreurs de l'attente de la connexion (PollDevice).
 var (
-	ErrPending  = errors.New("en attente de la validation sur GitHub")
-	ErrSlowDown = errors.New("trop de demandes : ralentir")
-	ErrExpired  = errors.New("le code a expiré : recommencez")
-	ErrDenied   = errors.New("connexion refusée sur GitHub")
-	ErrNotFound = errors.New("introuvable sur GitHub")
-	ErrAuth     = errors.New("accès GitHub refusé : reconnectez-vous")
+	ErrPending  = i18n.New("en attente de la validation sur GitHub")
+	ErrSlowDown = i18n.New("trop de demandes : ralentir")
+	ErrExpired  = i18n.New("le code a expiré : recommencez")
+	ErrDenied   = i18n.New("connexion refusée sur GitHub")
+	ErrNotFound = i18n.New("introuvable sur GitHub")
+	ErrAuth     = i18n.New("accès GitHub refusé : reconnectez-vous")
 )
 
 // Client : adresses de GitHub (remplaçables pour les tests) et client HTTP.
@@ -69,7 +71,7 @@ func (c *Client) StartDevice(ctx context.Context, clientID string) (DeviceCode, 
 		return d, err
 	}
 	if d.DeviceCode == "" || d.UserCode == "" || !strings.HasPrefix(d.VerificationURI, "https://") {
-		return d, errors.New("réponse de GitHub inattendue")
+		return d, i18n.New("réponse de GitHub inattendue")
 	}
 	if d.Interval < 1 {
 		d.Interval = 5
@@ -93,7 +95,7 @@ func (c *Client) PollDevice(ctx context.Context, clientID, deviceCode string) (s
 	switch r.Error {
 	case "":
 		if r.AccessToken == "" {
-			return "", errors.New("réponse de GitHub sans jeton")
+			return "", i18n.New("réponse de GitHub sans jeton")
 		}
 		return r.AccessToken, nil
 	case "authorization_pending":
@@ -105,7 +107,7 @@ func (c *Client) PollDevice(ctx context.Context, clientID, deviceCode string) (s
 	case "access_denied":
 		return "", ErrDenied
 	default:
-		return "", fmt.Errorf("GitHub : %s", firstNonEmpty(r.Desc, r.Error))
+		return "", i18n.Errorf("GitHub : %s", firstNonEmpty(r.Desc, r.Error))
 	}
 }
 
@@ -118,15 +120,15 @@ func (c *Client) form(ctx context.Context, path string, v url.Values, out any) e
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("GitHub injoignable : %w", err)
+		return i18n.Errorf("GitHub injoignable : %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if resp.StatusCode == 404 && path == "/login/device/code" {
-		return errors.New("GitHub ne connaît pas l'application de topo (identifiant TOPO_GITHUB_CLIENT_ID erroné, ou connexion par code non activée)")
+		return i18n.New("GitHub ne connaît pas l'application de topo (identifiant TOPO_GITHUB_CLIENT_ID erroné, ou connexion par code non activée)")
 	}
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("GitHub : réponse %d", resp.StatusCode)
+		return i18n.Errorf("GitHub : réponse %d", resp.StatusCode)
 	}
 	return json.Unmarshal(b, out)
 }
@@ -181,7 +183,7 @@ func (c *Client) call(ctx context.Context, token, method, path string, in, out a
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("GitHub injoignable : %w", err)
+		return i18n.Errorf("GitHub injoignable : %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -223,7 +225,7 @@ func (c *Client) User(ctx context.Context, token string) (User, error) {
 func (c *Client) GetRepo(ctx context.Context, token, owner, name string) (Repo, error) {
 	var r Repo
 	if !ValidRepoName(owner) || !ValidRepoName(name) {
-		return r, errors.New("nom de dépôt invalide")
+		return r, i18n.New("nom de dépôt invalide")
 	}
 	err := c.call(ctx, token, "GET", "/repos/"+owner+"/"+name, nil, &r)
 	return r, err
@@ -242,7 +244,7 @@ func (c *Client) ListRepos(ctx context.Context, token string) ([]Repo, error) {
 func (c *Client) CreateRepo(ctx context.Context, token, org, name, description string, private bool) (Repo, error) {
 	var r Repo
 	if !ValidRepoName(name) || (org != "" && !ValidRepoName(org)) {
-		return r, errors.New("nom de dépôt invalide : lettres, chiffres, . _ - seulement")
+		return r, i18n.New("nom de dépôt invalide : lettres, chiffres, . _ - seulement")
 	}
 	path := "/user/repos"
 	if org != "" {
@@ -258,7 +260,7 @@ func (c *Client) CreateRepo(ctx context.Context, token, org, name, description s
 // fait, et renvoie l'adresse du site.
 func (c *Client) EnablePages(ctx context.Context, token, owner, name, branch string) (string, error) {
 	if !ValidRepoName(owner) || !ValidRepoName(name) {
-		return "", errors.New("nom de dépôt invalide")
+		return "", i18n.New("nom de dépôt invalide")
 	}
 	var p struct {
 		HTMLURL string `json:"html_url"`
@@ -288,7 +290,7 @@ type PagesBuild struct {
 func (c *Client) LatestPagesBuild(ctx context.Context, token, owner, name string) (PagesBuild, error) {
 	var b PagesBuild
 	if !ValidRepoName(owner) || !ValidRepoName(name) {
-		return b, errors.New("nom de dépôt invalide")
+		return b, i18n.New("nom de dépôt invalide")
 	}
 	err := c.call(ctx, token, "GET", "/repos/"+owner+"/"+name+"/pages/builds/latest", nil, &b)
 	return b, err
@@ -347,7 +349,7 @@ func (c *Client) Scopes(ctx context.Context, token string) ([]string, error) {
 	req.Header.Set("Accept", "application/vnd.github+json")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("GitHub injoignable : %w", err)
+		return nil, i18n.Errorf("GitHub injoignable : %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
@@ -386,7 +388,7 @@ func (c *Client) AddDeployKey(ctx context.Context, token, owner, name, title, pu
 // DeleteDeployKey retire les clés de déploiement du dépôt qui portent ce titre.
 func (c *Client) DeleteDeployKey(ctx context.Context, token, owner, name, title string) error {
 	if !ValidRepoName(owner) || !ValidRepoName(name) {
-		return errors.New("nom de dépôt invalide")
+		return i18n.New("nom de dépôt invalide")
 	}
 	var keys []struct {
 		ID    int64  `json:"id"`
@@ -411,7 +413,7 @@ var secretNameRe = regexp.MustCompile(`^[A-Z_][A-Z0-9_]{0,99}$`)
 // (boîte scellée de libsodium, comme l'exige GitHub).
 func (c *Client) SetSecret(ctx context.Context, token, owner, name, secret string, value []byte) error {
 	if !ValidRepoName(owner) || !ValidRepoName(name) || !secretNameRe.MatchString(secret) {
-		return errors.New("nom de dépôt ou de secret invalide")
+		return i18n.New("nom de dépôt ou de secret invalide")
 	}
 	var pk struct {
 		KeyID string `json:"key_id"`
@@ -423,7 +425,7 @@ func (c *Client) SetSecret(ctx context.Context, token, owner, name, secret strin
 	}
 	raw, err := base64.StdEncoding.DecodeString(pk.Key)
 	if err != nil || len(raw) != 32 {
-		return errors.New("clé publique des secrets du dépôt illisible")
+		return i18n.New("clé publique des secrets du dépôt illisible")
 	}
 	var recipient [32]byte
 	copy(recipient[:], raw)
@@ -439,7 +441,7 @@ func (c *Client) SetSecret(ctx context.Context, token, owner, name, secret strin
 // DeleteSecret retire un secret d'Actions (absent : sans erreur).
 func (c *Client) DeleteSecret(ctx context.Context, token, owner, name, secret string) error {
 	if !ValidRepoName(owner) || !ValidRepoName(name) || !secretNameRe.MatchString(secret) {
-		return errors.New("nom de dépôt ou de secret invalide")
+		return i18n.New("nom de dépôt ou de secret invalide")
 	}
 	err := c.call(ctx, token, "DELETE", "/repos/"+owner+"/"+name+"/actions/secrets/"+secret, nil, nil)
 	if errors.Is(err, ErrNotFound) {
@@ -458,7 +460,7 @@ type Entry struct {
 // chemin path du dépôt ; path vide : la racine. ErrNotFound s'il n'existe pas (ou dépôt vide).
 func (c *Client) Contents(ctx context.Context, token, owner, name, path string) ([]byte, []Entry, error) {
 	if !ValidRepoName(owner) || !ValidRepoName(name) {
-		return nil, nil, errors.New("nom de dépôt invalide")
+		return nil, nil, i18n.New("nom de dépôt invalide")
 	}
 	p, err := ContentsPath(path)
 	if err != nil {
@@ -507,7 +509,7 @@ func DecodeContents(raw json.RawMessage) ([]byte, []Entry, error) {
 		return nil, nil, err
 	}
 	if f.Type != "file" || f.Encoding != "base64" {
-		return nil, nil, errors.New("pas un fichier lisible")
+		return nil, nil, i18n.New("pas un fichier lisible")
 	}
 	b, err := base64.StdEncoding.DecodeString(strings.NewReplacer("\n", "", "\r", "").Replace(f.Content))
 	return b, nil, err

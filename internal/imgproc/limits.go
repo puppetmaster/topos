@@ -1,8 +1,8 @@
 package imgproc
 
 import (
-	"errors"
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"image"
 	"image/color"
 	"io"
@@ -48,19 +48,19 @@ func EstimateDecodeBytes(cfg image.Config) int64 {
 }
 
 // ErrTooLarge : les dimensions de l'image dépassent les plafonds.
-var ErrTooLarge = errors.New("image trop grande")
+var ErrTooLarge = i18n.New("image trop grande")
 
 // CheckConfig refuse une image dont les dimensions dépassent les plafonds.
 func CheckConfig(cfg image.Config) error {
 	if cfg.Width <= 0 || cfg.Height <= 0 {
-		return errors.New("dimensions d'image invalides")
+		return i18n.New("dimensions d'image invalides")
 	}
 	if cfg.Width > MaxSide || cfg.Height > MaxSide || int64(cfg.Width)*int64(cfg.Height) > MaxPixels {
-		return fmt.Errorf("%w : %d×%d px (maximum %d Mpx, %d px par côté)",
+		return i18n.Errorf("%w : %d×%d px (maximum %d Mpx, %d px par côté)",
 			ErrTooLarge, cfg.Width, cfg.Height, MaxPixels/1_000_000, MaxSide)
 	}
 	if est := EstimateDecodeBytes(cfg); est > MaxDecodeBytes {
-		return fmt.Errorf("%w : %d×%d px décodés occuperaient environ %d Mo (maximum %d Mo) ; réduisez l'image ou enregistrez-la en 8 bits par canal",
+		return i18n.Errorf("%w : %d×%d px décodés occuperaient environ %d Mo (maximum %d Mo) ; réduisez l'image ou enregistrez-la en 8 bits par canal",
 			ErrTooLarge, cfg.Width, cfg.Height, est>>20, MaxDecodeBytes>>20)
 	}
 	return nil

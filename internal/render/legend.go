@@ -1,6 +1,8 @@
 package render
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/picto"
@@ -52,7 +54,6 @@ func (l *Legend) AddAnnots(items []AnnotLegendItem) {
 // annotation), grande voie, projet, voie fermée, pictogrammes (ordre canonique), chemins
 // et zones, chacun une fois. Les précisions propres à une image (Detail) n'y sont pas.
 func (l *Legend) Items(lang string) []AnnotLegendItem {
-	fr := lang == "fr"
 	var out []AnnotLegendItem
 	for _, id := range belay.IDs() {
 		if l.belays[id] {
@@ -63,10 +64,10 @@ func (l *Legend) Items(lang string) []AnnotLegendItem {
 		out = append(out, AnnotLegendItem{Kind: HaloLegendType, Label: HaloLegendLabel(lang)})
 	}
 	if l.marks[LegendProject] {
-		out = append(out, AnnotLegendItem{Kind: LegendProject, Label: map[bool]string{true: "Projet", false: "Project"}[fr]})
+		out = append(out, AnnotLegendItem{Kind: LegendProject, Label: i18n.T(lang, "Projet")})
 	}
 	if l.marks[LegendClosed] {
-		out = append(out, AnnotLegendItem{Kind: LegendClosed, Label: map[bool]string{true: "Voie fermée", false: "Closed route"}[fr]})
+		out = append(out, AnnotLegendItem{Kind: LegendClosed, Label: i18n.T(lang, "Voie fermée")})
 	}
 	pictos := map[string]bool{}
 	for _, it := range l.annots {

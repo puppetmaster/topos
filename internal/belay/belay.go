@@ -6,6 +6,8 @@
 package belay
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"slices"
 	"strings"
 )
@@ -30,21 +32,20 @@ const (
 // Type : un type de relais, avec ses libellés de légende.
 type Type struct {
 	ID string
-	FR string
-	EN string
+	FR string // libellé de légende (clé du catalogue)
 }
 
 // types dans l'ordre canonique (celui des légendes et des listes de choix).
 var types = []Type{
-	{Relais, "Relais", "Belay"},
-	{Moulinette, "Moulinette", "Top rope"},
-	{Rappel, "Rappel", "Abseil"},
-	{Chaine, "Relais chaîné", "Chained belay"},
-	{NonRelie, "Points non reliés", "Unlinked bolts"},
-	{Arbre, "Arbre", "Tree"},
-	{Sommet, "Sortie au sommet", "Top out"},
-	{AEquiper, "Relais à équiper", "Belay to equip"},
-	{Aucun, "Pas de relais", "No belay"},
+	{Relais, i18n.K("Relais")},
+	{Moulinette, i18n.K("Moulinette")},
+	{Rappel, i18n.K("Rappel")},
+	{Chaine, i18n.K("Relais chaîné")},
+	{NonRelie, i18n.K("Points non reliés")},
+	{Arbre, i18n.K("Arbre")},
+	{Sommet, i18n.K("Sortie au sommet")},
+	{AEquiper, i18n.K("Relais à équiper")},
+	{Aucun, i18n.K("Pas de relais")},
 }
 
 // IDs renvoie les identifiants dans l'ordre canonique.
@@ -61,14 +62,11 @@ func Valid(id string) bool {
 	return slices.ContainsFunc(types, func(t Type) bool { return t.ID == id })
 }
 
-// Label renvoie le libellé de légende de id (français pour « fr », anglais sinon).
+// Label renvoie le libellé de légende de id dans lang.
 func Label(id, lang string) string {
 	for _, t := range types {
 		if t.ID == id {
-			if lang == "fr" {
-				return t.FR
-			}
-			return t.EN
+			return i18n.T(lang, t.FR)
 		}
 	}
 	return id

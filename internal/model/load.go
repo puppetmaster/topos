@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"errors"
 	"fmt"
@@ -54,7 +56,7 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 		topoPath, err = filepath.Join(dir, "topo.yaml"), nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("topo.yaml : %w", err)
+		return nil, i18n.Errorf("topo.yaml : %w", err)
 	}
 	data := d.TopoYAML
 	var topoMTime int64
@@ -65,7 +67,7 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 					return nil, errors.New(hint)
 				}
 			}
-			return nil, fmt.Errorf("lecture de topo.yaml : %w", err)
+			return nil, i18n.Errorf("lecture de topo.yaml : %w", err)
 		}
 	}
 	if err := checkFormat("topo.yaml", data); err != nil {
@@ -73,7 +75,7 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 	}
 	t := &Topo{}
 	if err := strictUnmarshal(data, t); err != nil {
-		return nil, fmt.Errorf("topo.yaml : %w", err)
+		return nil, i18n.Errorf("topo.yaml : %w", err)
 	}
 	t.Dir = dir
 	t.MTime = topoMTime
@@ -82,7 +84,7 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 		t.LibDir = libDir
 		t.Slug = filepath.Base(dir)
 		if !ValidSlug(t.Slug) {
-			return nil, fmt.Errorf("nom de dossier de topo %q invalide (a-z, 0-9 et « - » : renommez le dossier)", t.Slug)
+			return nil, i18n.Errorf("nom de dossier de topo %q invalide (a-z, 0-9 et « - » : renommez le dossier)", t.Slug)
 		}
 	} else {
 		t.Slug = Slugify(t.Title)
@@ -117,7 +119,7 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 		} else {
 			b, mt, err := ReadFileStable(p)
 			if err != nil {
-				return nil, fmt.Errorf("intro : %w", err)
+				return nil, i18n.Errorf("intro : %w", err)
 			}
 			t.Intro, t.IntroMTime = string(b), mt
 		}
@@ -215,7 +217,7 @@ func (t *Topo) loadSites(dir, topoPath string, d *Draft) error {
 		return t.loadImplicitSite(dir, topoPath, d, legacyFiles)
 	}
 	if ks := legacyGeoKeys(t); len(ks) > 0 {
-		return fmt.Errorf("topo.yaml : « %s » appartient à sites/<site>/site.yaml dans le format à sites (« croquis migrate » convertit un topo hérité)", ks[0])
+		return i18n.Errorf("topo.yaml : « %s » appartient à sites/<site>/site.yaml dans le format à sites (« croquis migrate » convertit un topo hérité)", ks[0])
 	}
 	if len(legacyFiles) > 0 {
 		return errors.New("format mixte : sites/ contient des sites et sectors/ (ou « sectors: » de topo.yaml) des secteurs ; " +
@@ -227,10 +229,10 @@ func (t *Topo) loadSites(dir, topoPath string, d *Draft) error {
 		seen := map[string]bool{}
 		for _, e := range t.SiteOrder {
 			if e == "" || strings.ContainsAny(e, "/\\") || e == "." || e == ".." {
-				return fmt.Errorf("topo.yaml : sites : %q n'est pas un nom de dossier de site", e)
+				return i18n.Errorf("topo.yaml : sites : %q n'est pas un nom de dossier de site", e)
 			}
 			if seen[e] {
-				return fmt.Errorf("topo.yaml : sites : %q en double", e)
+				return i18n.Errorf("topo.yaml : sites : %q en double", e)
 			}
 			seen[e] = true
 			slugs = append(slugs, e)
@@ -282,7 +284,7 @@ func (t *Topo) readSite(root, sp, slug, rel string, d *Draft, scope string) (*Si
 	if !ok {
 		var err error
 		if data, siteMTime, err = ReadFileStable(sp); err != nil {
-			return nil, fmt.Errorf("site %q : %s introuvable ou illisible : %w", slug, rel, err)
+			return nil, i18n.Errorf("site %q : %s introuvable ou illisible : %w", slug, rel, err)
 		}
 	}
 	st := &Site{}
@@ -379,7 +381,7 @@ func refErrScope(scope, where, field, value string, err error) error {
 		if scope == "site" {
 			extra = " ; un site de bibliothèque ne lit que ses propres fichiers (copiez l'image dans son dossier images/)"
 		}
-		return fmt.Errorf("%s : %s %q sort du dossier du %s (chemin absolu, « .. » ou lien symbolique refusés)%s", where, field, value, scope, extra)
+		return i18n.Errorf("%s : %s %q sort du dossier du %s (chemin absolu, « .. » ou lien symbolique refusés)%s", where, field, value, scope, extra)
 	}
 	return fmt.Errorf("%s : %s %q : %w", where, field, value, err)
 }

@@ -1,9 +1,10 @@
 package github
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -56,12 +57,12 @@ func (s *Store) Load() (*Account, error) {
 	}
 	if runtime.GOOS != "windows" {
 		if st, err := os.Stat(s.Path); err == nil && st.Mode().Perm()&0o077 != 0 {
-			return nil, fmt.Errorf("%s est lisible par d'autres utilisateurs : supprimez-le puis reconnectez-vous", s.Path)
+			return nil, i18n.Errorf("%s est lisible par d'autres utilisateurs : supprimez-le puis reconnectez-vous", s.Path)
 		}
 	}
 	var a Account
 	if err := json.Unmarshal(b, &a); err != nil || a.Token == "" {
-		return nil, fmt.Errorf("%s illisible : supprimez-le puis reconnectez-vous", s.Path)
+		return nil, i18n.Errorf("%s illisible : supprimez-le puis reconnectez-vous", s.Path)
 	}
 	return &a, nil
 }

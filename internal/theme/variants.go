@@ -1,9 +1,10 @@
 package theme
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"slices"
@@ -82,7 +83,7 @@ func (t *Theme) addVariant(name string) error {
 	}
 	t.layers = append([]fs.FS{sub}, t.layers...)
 	if err := t.overlayYAML(sub); err != nil {
-		return fmt.Errorf("variante %q : %w", name, err)
+		return i18n.Errorf("variante %q : %w", name, err)
 	}
 	t.Base = ""
 	return nil
@@ -98,7 +99,7 @@ func readBase(f fs.FS) (string, error) {
 		Base string `yaml:"base"`
 	}
 	if err := yaml.NewDecoder(bytes.NewReader(b)).Decode(&d); err != nil && !errors.Is(err, io.EOF) {
-		return "", fmt.Errorf("theme.yaml : %w", err)
+		return "", i18n.Errorf("theme.yaml : %w", err)
 	}
 	return d.Base, nil
 }

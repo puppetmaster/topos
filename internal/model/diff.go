@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"fmt"
 	"reflect"
 	"slices"
@@ -99,11 +101,11 @@ func parseSectorLoose(b []byte) (*Sector, error) {
 func DiffSector(old, new []byte) (SectorDiff, error) {
 	a, err := parseSectorLoose(old)
 	if err != nil {
-		return SectorDiff{}, fmt.Errorf("ancienne version : %w", err)
+		return SectorDiff{}, i18n.Errorf("ancienne version : %w", err)
 	}
 	b, err := parseSectorLoose(new)
 	if err != nil {
-		return SectorDiff{}, fmt.Errorf("nouvelle version : %w", err)
+		return SectorDiff{}, i18n.Errorf("nouvelle version : %w", err)
 	}
 	d := SectorDiff{}
 	for _, f := range []struct {

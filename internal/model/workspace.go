@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"fmt"
 	"path/filepath"
 )
@@ -46,14 +48,14 @@ func OpenWorkspace(dir string) (*Workspace, error) {
 		}
 		return &Workspace{Standalone: true, Dir: dir, Library: virtualLibrary(t)}, nil
 	case KindLibraryTopo:
-		return nil, fmt.Errorf("%s est un topo de la bibliothèque %s : ouvrez la bibliothèque (%s)", dir, lib, lib)
+		return nil, i18n.Errorf("%s est un topo de la bibliothèque %s : ouvrez la bibliothèque (%s)", dir, lib, lib)
 	case KindLibrarySite:
-		return nil, fmt.Errorf("%s est un site de la bibliothèque %s : ouvrez la bibliothèque (%s)", dir, lib, lib)
+		return nil, i18n.Errorf("%s est un site de la bibliothèque %s : ouvrez la bibliothèque (%s)", dir, lib, lib)
 	}
 	if hint := WrongDirHint(dir); hint != "" {
 		return nil, fmt.Errorf("%s", hint)
 	}
-	return nil, fmt.Errorf("%s n'est ni un topo (topo.yaml) ni une bibliothèque (%s)", dir, LibraryFile)
+	return nil, i18n.Errorf("%s n'est ni un topo (topo.yaml) ni une bibliothèque (%s)", dir, LibraryFile)
 }
 
 // virtualLibrary présente le topo autonome t comme une bibliothèque d'un topo.

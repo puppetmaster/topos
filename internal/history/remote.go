@@ -1,6 +1,8 @@
 package history
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"errors"
 	"fmt"
@@ -23,12 +25,12 @@ const netTimeout = 15 * time.Minute
 
 // ErrConflict : les versions locales et distantes touchent les mêmes lignes ; rien n'a
 // été modifié (la fusion est annulée).
-var ErrConflict = errors.New("des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : rien n'a été fusionné")
+var ErrConflict = i18n.New("des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : rien n'a été fusionné")
 
 // ErrUnrelated : le dépôt distant a ses propres versions, sans lien avec celles de ce
 // dossier, et elles se contredisent ; rien n'a été modifié. Pour reprendre ce dépôt,
 // l'ouvrir dans un dossier vide (clone).
-var ErrUnrelated = errors.New("le dépôt contient déjà d'autres données que celles de ce dossier (mêmes fichiers, contenus différents) : rien n'a été fusionné")
+var ErrUnrelated = i18n.New("le dépôt contient déjà d'autres données que celles de ce dossier (mêmes fichiers, contenus différents) : rien n'a été fusionné")
 
 // NoBranchError : le dépôt distant a des versions, mais pas sur la branche locale.
 // Related : celles de ses branches qui partagent l'historique du dossier (même topo, le
@@ -62,7 +64,7 @@ func (r *Repo) Remote() string {
 // SetRemote règle l'adresse d'origin (créé s'il n'existe pas).
 func (r *Repo) SetRemote(url string) error {
 	if url == "" || strings.HasPrefix(url, "-") || strings.ContainsAny(url, " \t\r\n") {
-		return errors.New("adresse de dépôt invalide")
+		return i18n.New("adresse de dépôt invalide")
 	}
 	ctx := context.Background()
 	if r.Remote() == "" {
@@ -80,7 +82,7 @@ func (r *Repo) Branch() (string, error) {
 	out, err := r.run(context.Background(), nil, "symbolic-ref", "--short", "-q", "HEAD")
 	b := strings.TrimSpace(string(out))
 	if err != nil || !branchRe.MatchString(b) || strings.HasPrefix(b, "-") {
-		return "", errors.New("aucune branche courante (HEAD détaché) : envoi impossible")
+		return "", i18n.New("aucune branche courante (HEAD détaché) : envoi impossible")
 	}
 	return b, nil
 }
@@ -137,7 +139,7 @@ func (r *Repo) Sync(ctx context.Context, o SyncOptions) (SyncResult, error) {
 		o.Lock = func() func() { return func() {} }
 	}
 	if r.Remote() == "" {
-		return res, errors.New("aucun dépôt distant réglé")
+		return res, i18n.New("aucun dépôt distant réglé")
 	}
 	b, err := r.Branch()
 	if err != nil {
@@ -145,7 +147,7 @@ func (r *Repo) Sync(ctx context.Context, o SyncOptions) (SyncResult, error) {
 	}
 	res.Branch = b
 	if !r.hasCommit() {
-		return res, errors.New("rien à envoyer : aucune version")
+		return res, i18n.New("rien à envoyer : aucune version")
 	}
 	env := r.netEnv(ctx, o)
 	net := func(args ...string) ([]byte, error) {
@@ -166,7 +168,7 @@ func (r *Repo) Sync(ctx context.Context, o SyncOptions) (SyncResult, error) {
 		}
 		var ahead, behind int
 		if _, err := fmt.Sscanf(strings.TrimSpace(string(out)), "%d %d", &ahead, &behind); err != nil {
-			return res, fmt.Errorf("git rev-list : %q", out)
+			return res, i18n.Errorf("git rev-list : %q", out)
 		}
 		if behind > 0 {
 			o.Step("Fusion des modifications faites ailleurs")
@@ -276,13 +278,13 @@ func netError(err error) error {
 	switch {
 	case strings.Contains(m, "Authentication failed") || strings.Contains(m, "could not read Username") ||
 		strings.Contains(m, "Permission denied") || strings.Contains(m, "403"):
-		return errors.New("accès au dépôt refusé : reconnectez votre compte GitHub (ou vérifiez la clé SSH de cette machine)")
+		return i18n.New("accès au dépôt refusé : reconnectez votre compte GitHub (ou vérifiez la clé SSH de cette machine)")
 	case strings.Contains(m, "Could not resolve host") || strings.Contains(m, "unable to access"):
-		return errors.New("dépôt injoignable : vérifiez la connexion à Internet")
+		return i18n.New("dépôt injoignable : vérifiez la connexion à Internet")
 	case strings.Contains(m, "rejected"):
-		return errors.New("envoi refusé : le dépôt a changé pendant l'envoi, recommencez")
+		return i18n.New("envoi refusé : le dépôt a changé pendant l'envoi, recommencez")
 	case strings.Contains(m, "not found") || strings.Contains(m, "does not appear to be a git repository"):
-		return errors.New("dépôt introuvable : vérifiez son nom et vos droits")
+		return i18n.New("dépôt introuvable : vérifiez son nom et vos droits")
 	}
 	return err
 }

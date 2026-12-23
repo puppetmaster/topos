@@ -3,7 +3,8 @@
 package grade
 
 import (
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"sort"
 	"strings"
 )
@@ -42,7 +43,7 @@ func Get(name string) (System, error) {
 	}
 	s, ok := systems[strings.ToLower(name)]
 	if !ok {
-		return nil, fmt.Errorf("système de cotation inconnu %q (disponibles : %s)", name, strings.Join(Names(), ", "))
+		return nil, i18n.Errorf("système de cotation inconnu %q (disponibles : %s)", name, strings.Join(Names(), ", "))
 	}
 	return s, nil
 }

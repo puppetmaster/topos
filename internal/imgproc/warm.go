@@ -1,6 +1,8 @@
 package imgproc
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"errors"
 	"fmt"
@@ -145,7 +147,7 @@ func protect(fn func() error) (err error) {
 }
 
 // ErrPanic : traitement d'image interrompu par une panique (fichier corrompu, décodeur défaillant).
-var ErrPanic = errors.New("image illisible (erreur interne du décodeur)")
+var ErrPanic = i18n.New("image illisible (erreur interne du décodeur)")
 
 // BudgetBytes borne la mémoire estimée des redimensionnements simultanés
 // (bitmap décodé + images réduites). Un calcul plus gros que le budget

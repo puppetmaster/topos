@@ -1,6 +1,8 @@
 package render
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"io/fs"
 	"path/filepath"
@@ -58,10 +60,7 @@ func (w WarningItem) Prefix(lang string) string {
 // WarningLabels : libellés des avertissements. « warning » est le mot affiché
 // avec le symbole (le sens du bandeau ne repose pas sur la couleur seule).
 func WarningLabels(lang string) map[string]string {
-	if lang == "fr" {
-		return map[string]string{"warning": "Attention", "route": "Voie", "routes": "Voies", "zone": "Zone interdite"}
-	}
-	return map[string]string{"warning": "Warning", "route": "Route", "routes": "Routes", "zone": "No-climbing zone"}
+	return Labels(map[string]string{"warning": i18n.K("Attention"), "route": i18n.K("Voie"), "routes": i18n.K("Voies"), "zone": i18n.K("Zone interdite")}, lang)
 }
 
 // SiteWarnings renvoie l'avertissement du site seul (liste vide sans texte).

@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -123,7 +125,7 @@ func defaultLibraryName(dir string) string {
 // RenameSite / RenameTopo), thème hors du topo.
 func PlanConvert(target string, sources []string, opt ConvertOptions) (_ *ConvertPlan, err error) {
 	if len(sources) == 0 {
-		return nil, errors.New("aucun topo à convertir")
+		return nil, i18n.New("aucun topo à convertir")
 	}
 	target, err = filepath.Abs(target)
 	if err != nil {
@@ -167,11 +169,11 @@ func absSources(target string, sources []string) ([]string, error) {
 		}
 		real := realPath(abs)
 		if seenSrc[real] {
-			return nil, fmt.Errorf("%s est donné deux fois", s)
+			return nil, i18n.Errorf("%s est donné deux fois", s)
 		}
 		seenSrc[real] = true
 		if safefs.Within(real, realTarget) || safefs.Within(realTarget, real) {
-			return nil, fmt.Errorf("la cible %s et la source %s ne doivent pas s'emboîter : la cible doit être hors des sources", target, s)
+			return nil, i18n.Errorf("la cible %s et la source %s ne doivent pas s'emboîter : la cible doit être hors des sources", target, s)
 		}
 		absSrc[i] = abs
 	}
@@ -191,12 +193,12 @@ func (p *ConvertPlan) planTarget(opt ConvertOptions) (err error) {
 		}
 		p.Name = meta.Name
 	case kind == KindLibraryTopo || kind == KindLibrarySite:
-		return fmt.Errorf("%s est dans la bibliothèque %s : donnez la racine de la bibliothèque comme cible", target, lib)
+		return i18n.Errorf("%s est dans la bibliothèque %s : donnez la racine de la bibliothèque comme cible", target, lib)
 	case kind == KindStandalone:
-		return fmt.Errorf("%s est un topo autonome, pas une bibliothèque : choisissez un autre dossier cible", target)
+		return i18n.Errorf("%s est un topo autonome, pas une bibliothèque : choisissez un autre dossier cible", target)
 	default:
 		if ents, rerr := os.ReadDir(target); rerr == nil && len(ents) > 0 {
-			return fmt.Errorf("%s n'est pas une bibliothèque (pas de %s) et n'est pas vide : choisissez un dossier neuf ou une bibliothèque", target, LibraryFile)
+			return i18n.Errorf("%s n'est pas une bibliothèque (pas de %s) et n'est pas vide : choisissez un dossier neuf ou une bibliothèque", target, LibraryFile)
 		} else if rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
 			return rerr
 		}
@@ -229,12 +231,12 @@ func (p *ConvertPlan) loadSources(sources, absSrc []string) (srcs []convertSrc, 
 		case kerr != nil:
 			return nil, nil, kerr
 		case kind == KindLibraryTopo:
-			return nil, nil, fmt.Errorf("%s est déjà un topo de la bibliothèque %s", s, lib)
+			return nil, nil, i18n.Errorf("%s est déjà un topo de la bibliothèque %s", s, lib)
 		case kind != KindStandalone:
 			if hint := WrongDirHint(abs); hint != "" {
 				return nil, nil, errors.New(hint)
 			}
-			return nil, nil, fmt.Errorf("%s n'est pas un topo autonome (topo.yaml introuvable)", s)
+			return nil, nil, i18n.Errorf("%s n'est pas un topo autonome (topo.yaml introuvable)", s)
 		}
 		ct := &ConvertTopo{Source: abs, dir: abs}
 		t, lerr := Load(abs)
@@ -253,7 +255,7 @@ func (p *ConvertPlan) loadSources(sources, absSrc []string) (srcs []convertSrc, 
 		}
 		for _, is := range t.Check() {
 			if !is.Warning {
-				return nil, nil, fmt.Errorf("%s est invalide, corrigez-le avant de le convertir (croquis check) : %s", s, is)
+				return nil, nil, i18n.Errorf("%s est invalide, corrigez-le avant de le convertir (croquis check) : %s", s, is)
 			}
 		}
 		if err := checkThemeInside(ct.dir, t.Theme); err != nil {
@@ -296,7 +298,7 @@ func (p *ConvertPlan) migrateCopy(abs, s string) (string, error) {
 	}
 	dir := filepath.Join(tmp, "topo")
 	if _, merr := Migrate(dir, false); merr != nil {
-		return "", fmt.Errorf("%s : conversion préalable au format à sites : %w", s, merr)
+		return "", i18n.Errorf("%s : conversion préalable au format à sites : %w", s, merr)
 	}
 	return dir, nil
 }
@@ -312,19 +314,19 @@ func renameTopos(target string, srcs []convertSrc, opt ConvertOptions) error {
 			ct.Slug, topoRen[old] = nv, true
 		}
 		if !ValidSlug(ct.Slug) {
-			return fmt.Errorf("identifiant de topo %q invalide (a-z, 0-9 et « - »)", ct.Slug)
+			return i18n.Errorf("identifiant de topo %q invalide (a-z, 0-9 et « - »)", ct.Slug)
 		}
 		if prev, dup := usedTopo[ct.Slug]; dup {
-			return fmt.Errorf("deux topos sources donnent l'identifiant %q (%s et %s) : utilisez --rename-topo %s=<autre>", ct.Slug, prev, ct.Source, ct.Slug)
+			return i18n.Errorf("deux topos sources donnent l'identifiant %q (%s et %s) : utilisez --rename-topo %s=<autre>", ct.Slug, prev, ct.Source, ct.Slug)
 		}
 		usedTopo[ct.Slug] = ct.Source
 		if _, err := os.Lstat(filepath.Join(target, ToposDir, ct.Slug)); err == nil {
-			return fmt.Errorf("la bibliothèque a déjà un topo %q : utilisez --rename-topo %s=<autre> (rien n'est écrasé)", ct.Slug, old)
+			return i18n.Errorf("la bibliothèque a déjà un topo %q : utilisez --rename-topo %s=<autre> (rien n'est écrasé)", ct.Slug, old)
 		}
 	}
 	for k := range opt.RenameTopo {
 		if !topoRen[k] {
-			return fmt.Errorf("--rename-topo %s=… : aucun topo source n'a cet identifiant", k)
+			return i18n.Errorf("--rename-topo %s=… : aucun topo source n'a cet identifiant", k)
 		}
 	}
 	return nil
@@ -347,20 +349,20 @@ func (p *ConvertPlan) planSites(srcs []convertSrc, siteOwners map[string][]strin
 				}
 			}
 			if !ValidSlug(newSlug) || ReservedSiteSlug(newSlug) {
-				return fmt.Errorf("identifiant de site %q invalide ou réservé (a-z, 0-9 et « - »)", newSlug)
+				return i18n.Errorf("identifiant de site %q invalide ou réservé (a-z, 0-9 et « - »)", newSlug)
 			}
 			if _, dup := usedSite[newSlug]; dup {
-				return fmt.Errorf("le site %q existe dans plusieurs topos sources (%s) : utilisez --rename-site %s/%s=<autre> (ou %s=<autre>)",
+				return i18n.Errorf("le site %q existe dans plusieurs topos sources (%s) : utilisez --rename-site %s/%s=<autre> (ou %s=<autre>)",
 					newSlug, strings.Join(siteOwners[st.Slug], ", "), srcTopoSlug, st.Slug, st.Slug)
 			}
 			usedSite[newSlug] = srcTopoSlug
 			if _, err := os.Lstat(filepath.Join(target, SitesDir, newSlug)); err == nil {
-				return fmt.Errorf("la bibliothèque a déjà un site %q : utilisez --rename-site %s=<autre> (rien n'est écrasé)", newSlug, st.Slug)
+				return i18n.Errorf("la bibliothèque a déjà un site %q : utilisez --rename-site %s=<autre> (rien n'est écrasé)", newSlug, st.Slug)
 			}
 			cs := &ConvertSite{Topo: ct.Slug, OldSlug: st.Slug, Slug: newSlug, Name: st.Name, Routes: st.NumRoutes(),
 				srcDir: st.Dir, topoDir: ct.dir}
 			if err := planSiteRefs(ct.dir, st, cs); err != nil {
-				return fmt.Errorf("site %q de %s : %w", st.Slug, ct.Source, err)
+				return i18n.Errorf("site %q de %s : %w", st.Slug, ct.Source, err)
 			}
 			ct.Sites = append(ct.Sites, newSlug)
 			ct.Routes += cs.Routes
@@ -370,7 +372,7 @@ func (p *ConvertPlan) planSites(srcs []convertSrc, siteOwners map[string][]strin
 	}
 	for k := range opt.RenameSite {
 		if !siteRen[k] {
-			return fmt.Errorf("--rename-site %s=… : aucun site source ne correspond", k)
+			return i18n.Errorf("--rename-site %s=… : aucun site source ne correspond", k)
 		}
 	}
 	return nil
@@ -390,7 +392,7 @@ func checkThemeInside(dir, theme string) error {
 		return nil // thème embarqué (ou absent : build le dira)
 	}
 	if !safefs.Within(realPath(dir), realPath(td)) {
-		return fmt.Errorf("le thème %q est hors du dossier du topo : copiez-le dans le topo avant de convertir", theme)
+		return i18n.Errorf("le thème %q est hors du dossier du topo : copiez-le dans le topo avant de convertir", theme)
 	}
 	return nil
 }
@@ -413,7 +415,7 @@ func checkNoLinks(dir string) error {
 			return nil
 		}
 		if d.Type()&fs.ModeSymlink != 0 {
-			return fmt.Errorf("%w : %s (conversion refusée : la copie ne suit pas les liens)", safefs.ErrSymlink, filepath.Join(dir, filepath.FromSlash(p)))
+			return i18n.Errorf("%w : %s (conversion refusée : la copie ne suit pas les liens)", safefs.ErrSymlink, filepath.Join(dir, filepath.FromSlash(p)))
 		}
 		return nil
 	})
@@ -625,17 +627,17 @@ func (p *ConvertPlan) Apply() (err error) {
 	}
 	for _, s := range p.Sites {
 		if err := p.stageSite(root, stage, s); err != nil {
-			return fmt.Errorf("site %q : %w", s.OldSlug, err)
+			return i18n.Errorf("site %q : %w", s.OldSlug, err)
 		}
 	}
 	for _, t := range p.Topos {
 		if err := p.stageTopo(root, stage, t); err != nil {
-			return fmt.Errorf("topo %q : %w", t.Source, err)
+			return i18n.Errorf("topo %q : %w", t.Source, err)
 		}
 	}
 	// 2. contrôle de la préparation : se charge, Check sans erreur, mêmes voies
 	if err := p.verify(filepath.Join(target, stage)); err != nil {
-		return fmt.Errorf("contrôle avant mise en place : %w (conversion annulée, rien n'a été créé)", err)
+		return i18n.Errorf("contrôle avant mise en place : %w (conversion annulée, rien n'a été créé)", err)
 	}
 	if convertHooks.afterStage != nil {
 		if err := convertHooks.afterStage(); err != nil {
@@ -646,7 +648,7 @@ func (p *ConvertPlan) Apply() (err error) {
 	if p.NewLibrary {
 		for _, d := range []string{SitesDir, ToposDir} {
 			if _, e := root.Lstat(d); e == nil {
-				return fmt.Errorf("%s existe déjà dans la cible : conversion refusée", d)
+				return i18n.Errorf("%s existe déjà dans la cible : conversion refusée", d)
 			}
 		}
 	}
@@ -665,10 +667,10 @@ func (p *ConvertPlan) Apply() (err error) {
 		for _, sl := range grp.slugs {
 			dst := path.Join(grp.dir, sl)
 			if _, e := root.Lstat(dst); e == nil {
-				return fmt.Errorf("%s existe déjà : conversion refusée (rien n'est écrasé)", dst)
+				return i18n.Errorf("%s existe déjà : conversion refusée (rien n'est écrasé)", dst)
 			}
 			if err := root.Rename(path.Join(stage, dst), dst); err != nil {
-				return fmt.Errorf("mise en place de %s : %w", dst, err)
+				return i18n.Errorf("mise en place de %s : %w", dst, err)
 			}
 			placed = append(placed, dst)
 		}
@@ -686,7 +688,7 @@ func (p *ConvertPlan) Apply() (err error) {
 	}
 	// 4. contrôle final, en place
 	if err := p.verify(target); err != nil {
-		return fmt.Errorf("contrôle après conversion : %w (conversion annulée)", err)
+		return i18n.Errorf("contrôle après conversion : %w (conversion annulée)", err)
 	}
 	return nil
 }
@@ -736,11 +738,11 @@ func (p *ConvertPlan) stageSite(dst *os.Root, stage string, s *ConvertSite) erro
 			st, err := f.Stat()
 			if err != nil || !st.Mode().IsRegular() {
 				_ = f.Close() // lecture seule
-				return fmt.Errorf("image partagée %s : fichier ordinaire attendu", c.from)
+				return i18n.Errorf("image partagée %s : fichier ordinaire attendu", c.from)
 			}
 			if _, e := dst.Lstat(path.Join(rel, c.to)); e == nil {
 				_ = f.Close() // lecture seule
-				return fmt.Errorf("%s existe déjà dans le site", c.to)
+				return i18n.Errorf("%s existe déjà dans le site", c.to)
 			}
 			err = safefs.CopyFrom(dst, path.Join(rel, c.to), f, st.Mode().Perm())
 			_ = f.Close() // lecture seule
@@ -762,12 +764,12 @@ func (p *ConvertPlan) stageSite(dst *os.Root, stage string, s *ConvertSite) erro
 		}
 		var doc yaml.Node
 		if err := yaml.Unmarshal(data, &doc); err != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
-			return fmt.Errorf("%s illisible", f)
+			return i18n.Errorf("%s illisible", f)
 		}
 		nodes := siteRefNodes(doc.Content[0], f == SiteFile)
 		for i, v := range s.edits[f] {
 			if i >= len(nodes) {
-				return fmt.Errorf("%s : référence %d introuvable", f, i)
+				return i18n.Errorf("%s : référence %d introuvable", f, i)
 			}
 			nodes[i].Value = v
 		}
@@ -805,7 +807,7 @@ func (p *ConvertPlan) stageTopo(dst *os.Root, stage string, t *ConvertTopo) erro
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
-		return errors.New("topo.yaml illisible")
+		return i18n.New("topo.yaml illisible")
 	}
 	seq := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
 	for _, s := range t.Sites {
@@ -827,11 +829,11 @@ func (p *ConvertPlan) verify(lib string) error {
 		dir := filepath.Join(lib, ToposDir, t.Slug)
 		nt, err := Load(dir)
 		if err != nil {
-			return fmt.Errorf("topo %q : %w", t.Slug, err)
+			return i18n.Errorf("topo %q : %w", t.Slug, err)
 		}
 		for _, is := range nt.Check() {
 			if !is.Warning {
-				return fmt.Errorf("topo %q : %s", t.Slug, is)
+				return i18n.Errorf("topo %q : %s", t.Slug, is)
 			}
 		}
 		n := 0
@@ -839,13 +841,13 @@ func (p *ConvertPlan) verify(lib string) error {
 			n += len(s.Routes)
 		}
 		if n != t.Routes || len(nt.Sites) != len(t.Sites) {
-			return fmt.Errorf("topo %q : %d site(s) et %d voie(s) au lieu de %d et %d", t.Slug, len(nt.Sites), n, len(t.Sites), t.Routes)
+			return i18n.Errorf("topo %q : %d site(s) et %d voie(s) au lieu de %d et %d", t.Slug, len(nt.Sites), n, len(t.Sites), t.Routes)
 		}
 		for i, st := range nt.Sites {
 			for _, cs := range p.Sites {
 				//nolint:gocritic // badCond : faux positif (égalité à deux valeurs voulues)
 				if cs.Slug == t.Sites[i] && cs.Slug == st.Slug && st.NumRoutes() != cs.Routes {
-					return fmt.Errorf("site %q : %d voie(s) au lieu de %d", cs.Slug, st.NumRoutes(), cs.Routes)
+					return i18n.Errorf("site %q : %d voie(s) au lieu de %d", cs.Slug, st.NumRoutes(), cs.Routes)
 				}
 			}
 		}

@@ -3,8 +3,8 @@
 package model
 
 import (
-	"errors"
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"math"
 	"strconv"
 
@@ -114,10 +114,10 @@ func applyLines(n *yaml.Node, lines []*Line) error {
 	seen := map[string]bool{}
 	for i, l := range lines {
 		if l == nil || l.Photo == "" {
-			return fmt.Errorf("lines %d : photo manquante", i+1)
+			return i18n.Errorf("lines %d : photo manquante", i+1)
 		}
 		if seen[l.Photo] {
-			return fmt.Errorf("lines : deux tracés sur la photo %q", l.Photo)
+			return i18n.Errorf("lines : deux tracés sur la photo %q", l.Photo)
 		}
 		seen[l.Photo] = true
 		ln := old[l.Photo]
@@ -125,7 +125,7 @@ func applyLines(n *yaml.Node, lines []*Line) error {
 			ln = &yaml.Node{Kind: yaml.MappingNode}
 		}
 		if err := applyLine(ln, l, false); err != nil {
-			return fmt.Errorf("lines (photo %q) : %w", l.Photo, err)
+			return i18n.Errorf("lines (photo %q) : %w", l.Photo, err)
 		}
 		seq.Content = append(seq.Content, ln)
 	}
@@ -138,7 +138,7 @@ func applyLines(n *yaml.Node, lines []*Line) error {
 func applyLine(ln *yaml.Node, l *Line, implicitPhoto bool) error {
 	for _, p := range l.Points {
 		if math.IsNaN(p[0]) || math.IsNaN(p[1]) || math.IsInf(p[0], 0) || math.IsInf(p[1], 0) {
-			return errors.New("point invalide")
+			return i18n.New("point invalide")
 		}
 	}
 	if !implicitPhoto {
@@ -156,7 +156,7 @@ func applyLine(ln *yaml.Node, l *Line, implicitPhoto bool) error {
 			continue
 		}
 		if b.Type != "" && !belay.Valid(b.Type) {
-			return fmt.Errorf("type de relais %q inconnu", b.Type)
+			return i18n.Errorf("type de relais %q inconnu", b.Type)
 		}
 		seenAt[b.At] = true
 		belays = append(belays, b)
@@ -190,7 +190,7 @@ func applyLine(ln *yaml.Node, l *Line, implicitPhoto bool) error {
 		return err
 	}
 	if l.Top != "" && !belay.Valid(l.Top) {
-		return fmt.Errorf("type de relais %q inconnu", l.Top)
+		return i18n.Errorf("type de relais %q inconnu", l.Top)
 	}
 	setStr(ln, "top", l.Top, true, lineKeyOrder)
 	if l.Label == nil {
@@ -217,7 +217,7 @@ func applyLine(ln *yaml.Node, l *Line, implicitPhoto bool) error {
 	}
 	if l.NameSize != nil {
 		if !ValidTextScale(*l.NameSize) {
-			return fmt.Errorf("name_size %v hors de [%v, %v]", *l.NameSize, MinTextScale, MaxTextScale)
+			return i18n.Errorf("name_size %v hors de [%v, %v]", *l.NameSize, MinTextScale, MaxTextScale)
 		}
 	}
 	if l.NameSize == nil || Round2(*l.NameSize) == 1 {
@@ -242,7 +242,7 @@ func applyLine(ln *yaml.Node, l *Line, implicitPhoto bool) error {
 func setTextScale(pn *yaml.Node, ts TextScale) error {
 	for _, v := range []float64{ts.Grade, ts.Name, ts.Badge} {
 		if !finite(v) || !ValidTextScale(v) {
-			return fmt.Errorf("text_scale %v hors de [%v, %v]", v, MinTextScale, MaxTextScale)
+			return i18n.Errorf("text_scale %v hors de [%v, %v]", v, MinTextScale, MaxTextScale)
 		}
 	}
 	ts = ts.round2()

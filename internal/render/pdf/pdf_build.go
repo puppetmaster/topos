@@ -3,6 +3,8 @@
 package pdf
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"cmp"
 	"errors"
 	"fmt"
@@ -475,54 +477,44 @@ func meta(r *model.Route) string {
 	return strings.Join(parts, " · ")
 }
 
-var monthsFR = []string{"Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"}
-var monthsEN = []string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
-
-func formatDate(s, lang string) string {
-	var y, m int
-	if _, err := fmt.Sscanf(s, "%d-%d", &y, &m); err != nil || m < 1 || m > 12 {
-		return s
-	}
-	names := monthsEN
-	if lang == "fr" {
-		names = monthsFR
-	}
-	return fmt.Sprintf("%s %d", names[m-1], y)
-}
+// formatDate : « Janvier 2026 » d'une date AAAA-MM ; telle quelle si illisible.
+func formatDate(s, lang string) string { return i18n.MonthYear(lang, s, true) }
 
 // multiLabels : libellés des pages d'ouverture de site et de l'index par site.
 func multiLabels(lang string) map[string]string {
-	if lang == "fr" {
-		return map[string]string{"sites": "Sites", "access": "Accès", "position": "Position", "sector_table": "Secteurs du site"}
-	}
-	return map[string]string{"sites": "Sites", "access": "Access", "position": "Position", "sector_table": "Sectors of the site"}
+	return render.Labels(map[string]string{"sites": i18n.K("Sites"), "access": i18n.K("Accès"), "position": i18n.K("Position"), "sector_table": i18n.K("Secteurs du site")}, lang)
 }
 
 // pdfLabels : libellés du PDF (data.json, clé labels ; lus par topo.typ).
-var pdfLabels = map[string]render.Label{
-	"bolts":     {"dég.", "bolts"},
-	"closed":    {"Fermée", "Closed"},
-	"continued": {"(suite)", "(continued)"},
-	"credits":   {"Crédits", "Credits"},
-	"draft":     {"En construction", "Under construction"},
-	"index":     {"Index des voies", "Route index"},
-	"license":   {"Document sous licence", "Licensed under"},
-	"made_with": {"Réalisé avec", "Made with"},
-	"openers":   {"Les voies ont été ouvertes par :", "Routes opened by:"},
-	"page":      {"p.", "p."},
-	"parts":     {"Sous-secteurs", "Sub-sectors"},
-	"photo":     {"Photo", "Photo"},
-	"neighbors": {"Voies voisines", "Neighbouring routes"},
-	"legend":    {"Légende", "Legend"},
-	"preview":   {"aperçu", "preview"},
-	"published": {"Parution", "Published"},
-	"routes":    {"voies", "routes"},
-	"sectors":   {"Secteurs", "Sectors"},
-	"topo_of":   {"Topo de", "Topo of"},
-	"unknown":   {"Inconnu", "Unknown"},
+var pdfLabels = map[string]string{
+	"approach":  i18n.K("Approche"),
+	"bolts":     i18n.K("dég."),
+	"closed":    i18n.K("Fermée"),
+	"continued": i18n.K("(suite)"),
+	"credits":   i18n.K("Crédits"),
+	"draft":     i18n.K("En construction"),
+	"index":     i18n.K("Index des voies"),
+	"license":   i18n.K("Document sous licence"),
+	"made_with": i18n.K("Réalisé avec"),
+	"openers":   i18n.K("Les voies ont été ouvertes par :"),
+	"page":      i18n.K("p."),
+	"parts":     i18n.K("Sous-secteurs"),
+	"photo":     i18n.K("Photo"),
+	"neighbors": i18n.K("Voies voisines"),
+	"legend":    i18n.K("Légende"),
+	"preview":   i18n.K("aperçu"),
+	"published": i18n.K("Parution"),
+	"routes":    i18n.K("voies"),
+	"sectors":   i18n.K("Secteurs"),
+	"topo_of":   i18n.K("Topo de"),
+	"unknown":   i18n.K("Inconnu"),
 }
 
-func labels(lang string) map[string]string { return render.Labels(pdfLabels, lang) }
+func labels(lang string) map[string]string {
+	l := render.Labels(pdfLabels, lang)
+	l["colon"] = i18n.Colon(lang)
+	return l
+}
 
 // coverArt choisit les images de la couverture générée : une mosaïque de photos prises
 // dans des secteurs différents (la première photo de chacun, quatre au plus, trois au

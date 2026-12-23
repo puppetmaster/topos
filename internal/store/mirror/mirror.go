@@ -9,6 +9,8 @@
 package mirror
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"errors"
 	"fmt"
@@ -28,7 +30,7 @@ import (
 
 // ErrClock : le système de fichiers du miroir ne garde pas les dates à la nanoseconde
 // (version et date ne coïncideraient plus) ou la version distante n'est pas une date.
-var ErrClock = errors.New("miroir : date de modification inexacte (système de fichiers sans nanosecondes ?)")
+var ErrClock = i18n.New("miroir : date de modification inexacte (système de fichiers sans nanosecondes ?)")
 
 // localOnly : dossiers de la racine propres à l'instance (sorties, Git), jamais
 // synchronisés ni effacés par Sync.
@@ -91,7 +93,7 @@ func New(remote store.Store, dir string) (*Mirror, error) {
 func nano(v store.Version) (int64, error) {
 	n, err := strconv.ParseInt(string(v), 10, 64)
 	if err != nil || n <= 0 {
-		return 0, fmt.Errorf("%w : version %q", ErrClock, v)
+		return 0, i18n.Errorf("%w : version %q", ErrClock, v)
 	}
 	return n, nil
 }

@@ -1,9 +1,9 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"cmp"
-	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"unicode"
@@ -23,17 +23,17 @@ const MaxPartLen = 60
 // MaxPartLen caractères, sans caractère de contrôle ni espace autour.
 func ValidPart(s string) error {
 	if !utf8.ValidString(s) {
-		return errors.New("texte invalide (UTF-8 attendu)")
+		return i18n.New("texte invalide (UTF-8 attendu)")
 	}
 	if utf8.RuneCountInString(s) > MaxPartLen {
-		return fmt.Errorf("%d caractères au plus", MaxPartLen)
+		return i18n.Errorf("%d caractères au plus", MaxPartLen)
 	}
 	if strings.TrimSpace(s) != s {
-		return errors.New("espaces en trop au début ou à la fin")
+		return i18n.New("espaces en trop au début ou à la fin")
 	}
 	for _, r := range s {
 		if unicode.IsControl(r) {
-			return errors.New("une seule ligne, sans caractère de contrôle")
+			return i18n.New("une seule ligne, sans caractère de contrôle")
 		}
 	}
 	return nil

@@ -1,6 +1,10 @@
 package site
 
 import (
+	"github.com/puppetmaster/topos/internal/render"
+
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"fmt"
 	"html/template"
 	"math"
@@ -11,12 +15,9 @@ import (
 // compassDirs : les huit directions de la rose des vents, dans le sens horaire depuis le nord.
 var compassDirs = []string{"n", "ne", "e", "se", "s", "sw", "w", "nw"}
 
-// compassLetters : lettres des quatre points cardinaux (N, E, S, O ou W) selon la langue.
+// compassLetters : lettres des quatre points cardinaux (N, E, S, O) dans la langue du topo.
 func compassLetters(lang string) [4]string {
-	if strings.HasPrefix(lang, "fr") {
-		return [4]string{"N", "E", "S", "O"}
-	}
-	return [4]string{"N", "E", "S", "W"}
+	return [4]string{i18n.T(lang, "N"), i18n.T(lang, "E"), i18n.T(lang, "S"), i18n.T(lang, "O")}
 }
 
 var (
@@ -64,12 +65,8 @@ func parseOrientation(s string) []string {
 
 // dirNames : les directions en clair (« Sud-Est », « Sud / Sud-Est »).
 func dirNames(dirs []string, lang string) string {
-	fr := map[string]string{"n": "Nord", "ne": "Nord-Est", "e": "Est", "se": "Sud-Est", "s": "Sud", "sw": "Sud-Ouest", "w": "Ouest", "nw": "Nord-Ouest"}
-	en := map[string]string{"n": "North", "ne": "North-East", "e": "East", "se": "South-East", "s": "South", "sw": "South-West", "w": "West", "nw": "North-West"}
-	names := en
-	if strings.HasPrefix(lang, "fr") {
-		names = fr
-	}
+	names := render.Labels(map[string]string{"n": i18n.K("Nord"), "ne": i18n.K("Nord-Est"), "e": i18n.K("Est"), "se": i18n.K("Sud-Est"),
+		"s": i18n.K("Sud"), "sw": i18n.K("Sud-Ouest"), "w": i18n.K("Ouest"), "nw": i18n.K("Nord-Ouest")}, lang)
 	out := make([]string, len(dirs))
 	for i, d := range dirs {
 		out[i] = names[d]

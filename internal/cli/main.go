@@ -3,8 +3,9 @@
 package cli
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -33,7 +34,7 @@ import (
 // donnée à Main.
 var version = "dev"
 
-const usage = `croquis — topos d'escalade en données (ancien nom : topo)
+var usageText = i18n.K(`croquis — topos d'escalade en données (ancien nom : topo)
 
 Usage :
   croquis init <dir>                 squelette de topo autonome (un site, un secteur) ; alias : croquis new
@@ -69,7 +70,34 @@ Usage :
 
 Un thème est du code (gabarits HTML, JS, Typst) : n'utilisez que des thèmes de confiance.
 Un thème situé hors du dossier du topo est refusé sauf avec --allow-external-theme.
-`
+`)
+
+// usage : l'aide de la commande, dans la langue de l'interface.
+func usage() string { return i18n.S(usageText) }
+
+// newFlagSet : les options d'une sous-commande ; l'aide (-h) est dans la langue de l'interface.
+func newFlagSet(name string) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.Usage = func() {
+		w := fs.Output()
+		fmt.Fprint(w, i18n.S("Options de croquis %s :\n", name))
+		fs.VisitAll(func(f *flag.Flag) {
+			typ, help := flag.UnquoteUsage(f)
+			line := "  -" + f.Name
+			if typ != "" {
+				line += " " + typ
+			}
+			line += "\n    \t" + strings.ReplaceAll(help, "\n", "\n    \t")
+			switch f.DefValue {
+			case "", "false", "0", "0s", "[]", "map[]":
+			default:
+				line += i18n.S(" (défaut : %s)", f.DefValue)
+			}
+			fmt.Fprintln(w, line)
+		})
+	}
+	return fs
+}
 
 // Main : la commande croquis (os.Args), version v ; cmd/croquis et l'ancien nom cmd/topo
 // (gardé pour les workflows de publication déjà installés, qui compilent ./cmd/topo).
@@ -78,9 +106,10 @@ func Main(v string) {
 		version = v
 		render.Version = v
 	}
+	i18n.SetLang(i18n.FromEnv())
 	sysdns.Setup() // Android : serveurs DNS donnés par l'application
 	if len(os.Args) < 2 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(os.Stderr, usage())
 		os.Exit(2)
 	}
 	var err error
@@ -104,15 +133,15 @@ func Main(v string) {
 	case "clone":
 		err = cmdClone(args)
 	case "version", "--version":
-		fmt.Printf("croquis %s (format des fichiers : %d)\n", version, model.FormatVersion)
+		fmt.Print(i18n.S("croquis %s (format des fichiers : %d)\n", version, model.FormatVersion))
 	case "help", "-h", "--help":
-		fmt.Print(usage)
+		fmt.Print(usage())
 	default:
-		fmt.Fprintf(os.Stderr, "commande inconnue %q\n\n%s", cmd, usage)
+		fmt.Fprint(os.Stderr, i18n.S("commande inconnue %q\n\n%s", cmd, usage()))
 		os.Exit(2)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "croquis:", err)
+		fmt.Fprintln(os.Stderr, "croquis:", i18n.Localize(err, i18n.Lang()))
 		os.Exit(1)
 	}
 }
@@ -148,7 +177,7 @@ func (k kvFlag) String() string { return fmt.Sprint(map[string]string(k)) }
 func (k kvFlag) Set(v string) error {
 	a, b, ok := strings.Cut(v, "=")
 	if !ok || strings.TrimSpace(a) == "" || strings.TrimSpace(b) == "" {
-		return fmt.Errorf("%q : attendu « ancien=nouveau »", v)
+		return i18n.Errorf("%q : attendu « ancien=nouveau »", v)
 	}
 	k[strings.TrimSpace(a)] = strings.TrimSpace(b)
 	return nil
@@ -162,7 +191,7 @@ func loadChecked(dir string) (*model.Topo, error) {
 	}
 	for _, is := range t.Check() {
 		if !is.Warning {
-			return nil, fmt.Errorf("le topo %s est invalide (lancez `croquis check`) : %s", t.Slug, is)
+			return nil, i18n.Errorf("le topo %s est invalide (lancez `croquis check`) : %s", t.Slug, is.Line(i18n.Lang()))
 		}
 	}
 	return t, nil
@@ -171,14 +200,14 @@ func loadChecked(dir string) (*model.Topo, error) {
 // wrongSite refuse un dossier de site de bibliothèque donné à la place d'un topo ou d'une bibliothèque.
 func wrongSite(dir string, kind model.DirKind, lib string) error {
 	if kind == model.KindLibrarySite {
-		return fmt.Errorf("%s est un site de la bibliothèque %s : donnez la bibliothèque (%s) ou l'un de ses topos (%s)",
+		return i18n.Errorf("%s est un site de la bibliothèque %s : donnez la bibliothèque (%s) ou l'un de ses topos (%s)",
 			dir, lib, lib, filepath.Join(lib, model.ToposDir, "<topo>"))
 	}
 	return nil
 }
 
 func cmdCheck(args []string) error {
-	fs := flag.NewFlagSet("check", flag.ContinueOnError)
+	fs := newFlagSet("check")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
@@ -200,7 +229,7 @@ func cmdCheck(args []string) error {
 	}
 	nerr := 0
 	for _, is := range t.Check() {
-		fmt.Println(is)
+		fmt.Println(is.Line(i18n.Lang()))
 		if !is.Warning {
 			nerr++
 		}
@@ -210,9 +239,9 @@ func cmdCheck(args []string) error {
 		routes += len(s.Routes)
 	}
 	if nerr > 0 {
-		return fmt.Errorf("%d erreur(s)", nerr)
+		return i18n.Errorf("%d erreur(s)", nerr)
 	}
-	fmt.Printf("ok : %q, %d site(s), %d secteur(s), %d voie(s)\n", t.Title, len(t.Sites), t.NumSectors(), routes)
+	fmt.Print(i18n.S("ok : %q, %d site(s), %d secteur(s), %d voie(s)\n", t.Title, len(t.Sites), t.NumSectors(), routes))
 	return nil
 }
 
@@ -224,7 +253,7 @@ func checkLibrary(dir string) error {
 	}
 	nerr := 0
 	for _, is := range l.Check() {
-		fmt.Println(is)
+		fmt.Println(is.Line(i18n.Lang()))
 		if !is.Warning {
 			nerr++
 		}
@@ -234,9 +263,9 @@ func checkLibrary(dir string) error {
 		routes += s.Routes
 	}
 	if nerr > 0 {
-		return fmt.Errorf("%d erreur(s)", nerr)
+		return i18n.Errorf("%d erreur(s)", nerr)
 	}
-	fmt.Printf("ok : bibliothèque %q, %d topo(s), %d site(s), %d voie(s)\n", l.Name, len(l.Topos), len(l.Sites), routes)
+	fmt.Print(i18n.S("ok : bibliothèque %q, %d topo(s), %d site(s), %d voie(s)\n", l.Name, len(l.Topos), len(l.Sites), routes))
 	return nil
 }
 
@@ -251,21 +280,21 @@ type buildOpts struct {
 }
 
 func cmdBuild(args []string) error {
-	fs := flag.NewFlagSet("build", flag.ContinueOnError)
-	doPDF := fs.Bool("pdf", false, "générer le PDF")
-	doSite := fs.Bool("site", false, "générer le site")
-	sitePDF := fs.Bool("site-pdf", false, "joindre le PDF au site (lien de téléchargement sur l'accueil ; implique -pdf et -site)")
-	out := fs.String("o", "", "dossier de sortie (défaut : <topo>/build ; bibliothèque : <topo>/build de chaque topo, ou <dossier>/<topo> avec -o) ; <dossier>/site et <dossier>/pdf sont recréés à chaque génération (refusé s'ils existent, non vides, sans avoir été créés par topo)")
-	only := fs.String("topo", "", "bibliothèque : ne générer que ce topo (identifiant du dossier dans topos/)")
-	allowExt := fs.Bool("allow-external-theme", false, "autorise un thème situé hors du dossier du topo (thème de confiance seulement)")
-	typstTimeout := fs.Duration("typst-timeout", 0, "durée maximale de typst (défaut : TOPO_TYPST_TIMEOUT ou 5m)")
-	doPrint := fs.Bool("print", false, "PDF pour une imprimerie, reliure dos carré collé (<sortie>/print) : pages intérieures avec fond perdu et marge de reliure, couverture à plat avec le dos")
-	bleed := fs.Float64("bleed", render.PrintBleed, "--print : fond perdu, en mm")
-	binding := fs.Float64("binding", render.PrintBinding, "--print : marge ajoutée côté dos, en mm")
-	spine := fs.Float64("spine", 0, "--print : épaisseur du dos en mm, donnée par l'imprimeur (défaut : nombre de feuilles × --paper)")
-	paper := fs.Float64("paper", render.PrintPaper, "--print : épaisseur d'une feuille en mm (calcul du dos)")
-	pdfx := fs.Bool("pdfx", false, "--print : aussi en PDF/X-4 CMJN (fichiers -x4 ; Ghostscript nécessaire)")
-	icc := fs.String("icc", "", "--print --pdfx : profil CMJN (défaut : FOGRA39 s'il est installé, sinon celui de Ghostscript)")
+	fs := newFlagSet("build")
+	doPDF := fs.Bool("pdf", false, i18n.S("générer le PDF"))
+	doSite := fs.Bool("site", false, i18n.S("générer le site"))
+	sitePDF := fs.Bool("site-pdf", false, i18n.S("joindre le PDF au site (lien de téléchargement sur l'accueil ; implique -pdf et -site)"))
+	out := fs.String("o", "", i18n.S("dossier de sortie (défaut : <topo>/build ; bibliothèque : <topo>/build de chaque topo, ou <dossier>/<topo> avec -o) ; <dossier>/site et <dossier>/pdf sont recréés à chaque génération (refusé s'ils existent, non vides, sans avoir été créés par topo)"))
+	only := fs.String("topo", "", i18n.S("bibliothèque : ne générer que ce topo (identifiant du dossier dans topos/)"))
+	allowExt := fs.Bool("allow-external-theme", false, i18n.S("autorise un thème situé hors du dossier du topo (thème de confiance seulement)"))
+	typstTimeout := fs.Duration("typst-timeout", 0, i18n.S("durée maximale de typst (défaut : TOPO_TYPST_TIMEOUT ou 5m)"))
+	doPrint := fs.Bool("print", false, i18n.S("PDF pour une imprimerie, reliure dos carré collé (<sortie>/print) : pages intérieures avec fond perdu et marge de reliure, couverture à plat avec le dos"))
+	bleed := fs.Float64("bleed", render.PrintBleed, i18n.S("--print : fond perdu, en mm"))
+	binding := fs.Float64("binding", render.PrintBinding, i18n.S("--print : marge ajoutée côté dos, en mm"))
+	spine := fs.Float64("spine", 0, i18n.S("--print : épaisseur du dos en mm, donnée par l'imprimeur (défaut : nombre de feuilles × --paper)"))
+	paper := fs.Float64("paper", render.PrintPaper, i18n.S("--print : épaisseur d'une feuille en mm (calcul du dos)"))
+	pdfx := fs.Bool("pdfx", false, i18n.S("--print : aussi en PDF/X-4 CMJN (fichiers -x4 ; Ghostscript nécessaire)"))
+	icc := fs.String("icc", "", i18n.S("--print --pdfx : profil CMJN (défaut : FOGRA39 s'il est installé, sinon celui de Ghostscript)"))
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
@@ -279,11 +308,11 @@ func cmdBuild(args []string) error {
 	o := buildOpts{pdf: *doPDF, site: *doSite, sitePDF: *sitePDF, out: *out, allowExt: *allowExt, typstTimeout: *typstTimeout}
 	if *doPrint {
 		if *bleed < 0 || *bleed > 10 || *binding < 0 || *binding > 20 || *spine < 0 || *spine > 100 || *paper <= 0 || *paper > 1 {
-			return errors.New("--print : --bleed de 0 à 10 mm, --binding de 0 à 20, --spine de 0 à 100, --paper de 0 à 1")
+			return i18n.New("--print : --bleed de 0 à 10 mm, --binding de 0 à 20, --spine de 0 à 100, --paper de 0 à 1")
 		}
 		o.print = &render.Print{Bleed: *bleed, Binding: *binding, Spine: *spine, Paper: *paper, PDFX: *pdfx, ICC: *icc}
 	} else if *pdfx || *icc != "" {
-		return errors.New("--pdfx et --icc s'utilisent avec --print")
+		return i18n.New("--pdfx et --icc s'utilisent avec --print")
 	}
 	dir := dirArg(pos)
 	kind, lib, err := model.Classify(dir)
@@ -297,7 +326,7 @@ func cmdBuild(args []string) error {
 	defer stop()
 	if kind != model.KindLibrary {
 		if *only != "" {
-			return fmt.Errorf("--topo ne s'applique qu'à une bibliothèque (%s n'en est pas une)", dir)
+			return i18n.Errorf("--topo ne s'applique qu'à une bibliothèque (%s n'en est pas une)", dir)
 		}
 		t, err := loadChecked(dir)
 		if err != nil {
@@ -321,16 +350,16 @@ func cmdBuild(args []string) error {
 	}
 	switch {
 	case *only != "" && len(todo) == 0:
-		return fmt.Errorf("topo %q inconnu dans la bibliothèque %q", *only, l.Name)
+		return i18n.Errorf("topo %q inconnu dans la bibliothèque %q", *only, l.Name)
 	case len(todo) == 0:
-		return fmt.Errorf("la bibliothèque %q n'a aucun topo : créez-en un avec `croquis new-topo %s <titre>`", l.Name, dir)
+		return i18n.Errorf("la bibliothèque %q n'a aucun topo : créez-en un avec `croquis new-topo %s <titre>`", l.Name, dir)
 	}
 	// tout est vérifié avant de générer quoi que ce soit
 	topos := make([]*model.Topo, 0, len(todo))
 	var bad []string
 	for _, ts := range todo {
 		if ts.Err != nil {
-			bad = append(bad, fmt.Sprintf("topo %s : %v", ts.Slug, ts.Err))
+			bad = append(bad, i18n.S("topo %s : %v", ts.Slug, ts.Err))
 			continue
 		}
 		t, err := loadChecked(ts.Dir)
@@ -341,16 +370,16 @@ func cmdBuild(args []string) error {
 		topos = append(topos, t)
 	}
 	if len(bad) > 0 {
-		return fmt.Errorf("rien n'a été généré : %s", strings.Join(bad, " ; "))
+		return i18n.Errorf("rien n'a été généré : %s", strings.Join(bad, " ; "))
 	}
 	for _, t := range topos {
 		outDir := filepath.Join(t.Dir, "build")
 		if o.out != "" {
 			outDir = filepath.Join(o.out, t.Slug)
 		}
-		fmt.Printf("topo %s\n", t.Slug)
+		fmt.Print(i18n.S("topo %s\n", t.Slug))
 		if err := buildTopo(ctx, t, o, outDir); err != nil {
-			return fmt.Errorf("topo %s : %w", t.Slug, err)
+			return i18n.Errorf("topo %s : %w", t.Slug, err)
 		}
 	}
 	return nil
@@ -411,11 +440,11 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 	cache := &imgproc.Cache{Dir: cacheDir}
 	defer func() {
 		if err := cache.Close(); err != nil { // enregistre l'index des sources
-			fmt.Fprintln(os.Stderr, "croquis : cache d'images :", err)
+			fmt.Fprintln(os.Stderr, i18n.S("croquis : cache d'images :"), err)
 		}
 	}()
 	limitMemory()
-	logf := func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) }
+	logf := func(f string, a ...any) { fmt.Println(strings.TrimRight(i18n.S(f, a...), "\n")) }
 
 	rcFor := func(tt *model.Topo, dir string) *render.Context {
 		return &render.Context{Topo: tt, Theme: th, OutDir: dir, Cache: cache, Logf: logf, TypstTimeout: o.typstTimeout}
@@ -425,7 +454,7 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 	if o.pdf {
 		// la miniature ne sert qu'au site web (PDF joint) : pas de seconde passe sinon
 		if err := (pdf.Renderer{Cover: o.sitePDF}).Render(ctx, rcFor(t, filepath.Join(outDir, "pdf"))); err != nil {
-			return fmt.Errorf("pdf : %w", err)
+			return i18n.Errorf("pdf : %w", err)
 		}
 		covers[""] = pdf.CoverPath(filepath.Join(outDir, "pdf"), t.Slug)
 		// topo à plusieurs sites : aussi le PDF de chaque site seul (pdf-sites/<site>/)
@@ -443,7 +472,7 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 		rc := rcFor(t, filepath.Join(outDir, "print"))
 		rc.Print = o.print
 		if err := (pdf.Renderer{}).Render(ctx, rc); err != nil {
-			return fmt.Errorf("pdf (imprimerie) : %w", err)
+			return i18n.Errorf("pdf (imprimerie) : %w", err)
 		}
 	}
 	if o.site {
@@ -454,12 +483,12 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			sr.Covers = covers
 		}
 		if err := sr.Render(ctx, rcFor(t, filepath.Join(outDir, "site"))); err != nil {
-			return fmt.Errorf("site : %w", err)
+			return i18n.Errorf("site : %w", err)
 		}
 	}
 	// purge légère (au plus une fois par jour) : sans conséquence si elle échoue
 	if res, ran, err := cache.AutoPurge(); err != nil {
-		fmt.Fprintln(os.Stderr, "croquis : purge du cache d'images :", err)
+		fmt.Fprintln(os.Stderr, i18n.S("croquis : purge du cache d'images :"), err)
 	} else if ran && res.Removed > 0 {
 		logf("cache d'images purgé : %s", res)
 	}
@@ -489,7 +518,7 @@ func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, r
 		}
 		ts := t.ForSite(st.Slug)
 		if err := (pdf.Renderer{Cover: cover}).Render(ctx, rcFor(ts, filepath.Join(dir, st.Slug))); err != nil {
-			return nil, fmt.Errorf("PDF du site %s : %w", st.Name, err)
+			return nil, i18n.Errorf("PDF du site %s : %w", st.Name, err)
 		}
 		out[st.Slug] = filepath.Join(dir, st.Slug, ts.Slug+".pdf")
 	}
@@ -507,7 +536,7 @@ func limitMemory() {
 
 func cmdClone(args []string) error {
 	if len(args) < 1 || len(args) > 2 || strings.HasPrefix(args[0], "-") {
-		return errors.New("usage : croquis clone <compte/dépôt | adresse> [dossier]")
+		return i18n.New("usage : croquis clone <compte/dépôt | adresse> [dossier]")
 	}
 	dest := editor.CloneName(args[0])
 	if len(args) == 2 {
@@ -517,23 +546,23 @@ func cmdClone(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("copié dans %s ; pour l'ouvrir : croquis serve %s\n", dir, dir)
+	fmt.Print(i18n.S("copié dans %s ; pour l'ouvrir : croquis serve %s\n", dir, dir))
 	return nil
 }
 
 func cmdServe(args []string) error {
 	limitMemory()
-	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	addr := fs.String("addr", "127.0.0.1:8080", "adresse d'écoute")
-	doPDF := fs.Bool("pdf", false, "reconstruire aussi le PDF (servi sur /topo.pdf)")
-	allowExt := fs.Bool("allow-external-theme", false, "autorise un thème situé hors du dossier du topo (thème de confiance seulement)")
-	allowHost := fs.String("allow-host", "", "noms d'hôte supplémentaires acceptés dans l'en-tête Host (séparés par des virgules)")
-	typstTimeout := fs.Duration("typst-timeout", 0, "durée maximale de typst (défaut : TOPO_TYPST_TIMEOUT ou 5m)")
+	fs := newFlagSet("serve")
+	addr := fs.String("addr", "127.0.0.1:8080", i18n.S("adresse d'écoute"))
+	doPDF := fs.Bool("pdf", false, i18n.S("reconstruire aussi le PDF (servi sur /topo.pdf)"))
+	allowExt := fs.Bool("allow-external-theme", false, i18n.S("autorise un thème situé hors du dossier du topo (thème de confiance seulement)"))
+	allowHost := fs.String("allow-host", "", i18n.S("noms d'hôte supplémentaires acceptés dans l'en-tête Host (séparés par des virgules)"))
+	typstTimeout := fs.Duration("typst-timeout", 0, i18n.S("durée maximale de typst (défaut : TOPO_TYPST_TIMEOUT ou 5m)"))
 	// --app : lancé par l'application Android (android/) : jeton exigé même sur 127.0.0.1 (les autres applications
 	// du téléphone peuvent joindre ce port), ligne « TOPO_READY <adresse> » que l'application lit pour ouvrir l'éditeur,
 	// et « TOPO_ORIGINS <éditeur> <pages web> » : les seules origines locales que sa WebView peut charger.
-	app := fs.Bool("app", false, "mode application (Android) : jeton exigé, ligne TOPO_READY sur la sortie standard")
-	root := fs.String("root", "", "dossier des topos (accueil, menu « Mes topos » : listés, nouveaux topos et copies rangés dedans) ; défaut : ~/Topos")
+	app := fs.Bool("app", false, i18n.S("mode application (Android) : jeton exigé, ligne TOPO_READY sur la sortie standard"))
+	root := fs.String("root", "", i18n.S("dossier des topos (accueil, menu « Mes topos » : listés, nouveaux topos et copies rangés dedans) ; défaut : ~/Topos"))
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
@@ -549,7 +578,7 @@ func cmdServe(args []string) error {
 	if *app && len(pos) == 0 {
 		// Android : --root est le dossier choisi dans l'application ; on y ouvre un topo
 		if *root == "" {
-			return errors.New("croquis serve --app : donnez un dossier, ou le dossier des topos (--root)")
+			return i18n.New("croquis serve --app : donnez un dossier, ou le dossier des topos (--root)")
 		}
 		if startDir, *root, err = appFolders(*root, recent.Default().Paths()); err != nil {
 			return err
@@ -574,7 +603,7 @@ func cmdServe(args []string) error {
 	opts := editor.Options{
 		Dir: startDir, Addr: *addr, PDF: *doPDF, BuildQuiet: 5 * time.Second, Version: version,
 		AllowExternalTheme: *allowExt, AllowedHosts: hosts, TypstTimeout: *typstTimeout, RequireToken: *app,
-		Logf: func(f string, a ...any) { fmt.Println(strings.TrimRight(fmt.Sprintf(f, a...), "\n")) },
+		Logf: func(f string, a ...any) { fmt.Println(strings.TrimRight(i18n.S(f, a...), "\n")) },
 		Ready: func(editorAddr, previewAddr, token string) {
 			if *app {
 				// à chaque (re)lancement : les origines que la WebView peut charger (éditeur, pages web) ;
@@ -597,7 +626,7 @@ func cmdServe(args []string) error {
 			if first {
 				path, first = editor.EditPath(startDir), false
 			}
-			fmt.Printf("croquis serve : éditeur http://%s%s%s  ·  pages web http://%s/%s  (Ctrl+C pour arrêter)\n", fix(editorAddr), path, q, fix(previewAddr), q)
+			fmt.Print(i18n.S("croquis serve : éditeur http://%s%s%s  ·  pages web http://%s/%s  (Ctrl+C pour arrêter)\n", fix(editorAddr), path, q, fix(previewAddr), q))
 		},
 	}
 	if home {
@@ -634,35 +663,35 @@ func dirTitle(dir string) string {
 }
 
 func cmdInit(args []string) error {
-	fs := flag.NewFlagSet("init", flag.ContinueOnError)
-	lib := fs.Bool("library", false, "crée une bibliothèque (sites partagés + topos) au lieu d'un topo autonome")
-	name := fs.String("name", "", "nom de la bibliothèque (avec --library ; défaut : nom du dossier)")
+	fs := newFlagSet("init")
+	lib := fs.Bool("library", false, i18n.S("crée une bibliothèque (sites partagés + topos) au lieu d'un topo autonome"))
+	name := fs.String("name", "", i18n.S("nom de la bibliothèque (avec --library ; défaut : nom du dossier)"))
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(pos) != 1 {
-		return fmt.Errorf("usage : croquis init [--library [--name n]] <dir>")
+		return i18n.Errorf("usage : croquis init [--library [--name n]] <dir>")
 	}
 	dir := pos[0]
 	if *lib {
 		return initLibrary(dir, *name)
 	}
 	if *name != "" {
-		return fmt.Errorf("--name n'a de sens qu'avec --library")
+		return i18n.Errorf("--name n'a de sens qu'avec --library")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "topo.yaml")); err == nil {
-		return fmt.Errorf("%s/topo.yaml existe déjà", dir)
+		return i18n.Errorf("%s/topo.yaml existe déjà", dir)
 	}
 	if _, err := os.Stat(filepath.Join(dir, model.LibraryFile)); err == nil {
-		return fmt.Errorf("%s est une bibliothèque : `croquis new-topo` y crée un topo", dir)
+		return i18n.Errorf("%s est une bibliothèque : `croquis new-topo` y crée un topo", dir)
 	}
 	slug, err := model.CreateTopo(dir, dirTitle(dir), true)
 	if err != nil {
 		return err
 	}
 	site := path.Join(model.SitesDir, slug)
-	fmt.Printf("topo créé dans %s (site %s) : ajoutez des photos dans %s/images/ puis `croquis check %s`\n", dir, slug, site, dir)
+	fmt.Print(i18n.S("topo créé dans %s (site %s) : ajoutez des photos dans %s/images/ puis `croquis check %s`\n", dir, slug, site, dir))
 	return nil
 }
 
@@ -673,19 +702,19 @@ func initLibrary(dir, name string) error {
 	if err := model.CreateLibrary(dir, name); err != nil {
 		return err
 	}
-	fmt.Printf("bibliothèque %q créée dans %s : `croquis new-site %s <nom>` puis `croquis new-topo %s <titre> --sites <site>`\n", name, dir, dir, dir)
+	fmt.Print(i18n.S("bibliothèque %q créée dans %s : `croquis new-site %s <nom>` puis `croquis new-topo %s <titre> --sites <site>`\n", name, dir, dir, dir))
 	return nil
 }
 
 func cmdNewTopo(args []string) error {
-	fs := flag.NewFlagSet("new-topo", flag.ContinueOnError)
-	sites := fs.String("sites", "", "sites du topo, séparés par des virgules (défaut : l'unique site de la bibliothèque)")
+	fs := newFlagSet("new-topo")
+	sites := fs.String("sites", "", i18n.S("sites du topo, séparés par des virgules (défaut : l'unique site de la bibliothèque)"))
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(pos) < 2 {
-		return fmt.Errorf("usage : croquis new-topo <biblio> <titre> [--sites a,b]")
+		return i18n.Errorf("usage : croquis new-topo <biblio> <titre> [--sites a,b]")
 	}
 	dir, title := pos[0], strings.Join(pos[1:], " ")
 	l, err := openLibraryArg(dir)
@@ -703,31 +732,31 @@ func cmdNewTopo(args []string) error {
 		case 1:
 			list = []string{l.Sites[0].Slug}
 		case 0:
-			return fmt.Errorf("la bibliothèque n'a aucun site : créez-en un avec `croquis new-site %s <nom>`", dir)
+			return i18n.Errorf("la bibliothèque n'a aucun site : créez-en un avec `croquis new-site %s <nom>`", dir)
 		default:
 			var names []string
 			for _, s := range l.Sites {
 				names = append(names, s.Slug)
 			}
-			return fmt.Errorf("la bibliothèque a %d sites (%s) : précisez --sites a,b", len(l.Sites), strings.Join(names, ", "))
+			return i18n.Errorf("la bibliothèque a %d sites (%s) : précisez --sites a,b", len(l.Sites), strings.Join(names, ", "))
 		}
 	}
 	slug, err := l.CreateTopo(title, list)
 	if err != nil {
 		return err
 	}
-	fmt.Println("créé", filepath.Join(l.Dir, model.ToposDir, slug), "(sites :", strings.Join(list, ", ")+")")
+	fmt.Println(i18n.S("créé"), filepath.Join(l.Dir, model.ToposDir, slug), i18n.S("(sites :"), strings.Join(list, ", ")+")")
 	return nil
 }
 
 func cmdNewSite(args []string) error {
-	fs := flag.NewFlagSet("new-site", flag.ContinueOnError)
+	fs := newFlagSet("new-site")
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(pos) < 2 {
-		return fmt.Errorf("usage : croquis new-site <biblio> <nom>")
+		return i18n.Errorf("usage : croquis new-site <biblio> <nom>")
 	}
 	l, err := openLibraryArg(pos[0])
 	if err != nil {
@@ -737,7 +766,7 @@ func cmdNewSite(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Println("créé", filepath.Join(l.Dir, model.SitesDir, slug), "(ajoutez-le à un topo : `croquis new-topo` ou « sites: » de son topo.yaml)")
+	fmt.Println(i18n.S("créé"), filepath.Join(l.Dir, model.SitesDir, slug), i18n.S("(ajoutez-le à un topo : `croquis new-topo` ou « sites: » de son topo.yaml)"))
 	return nil
 }
 
@@ -751,21 +780,21 @@ func openLibraryArg(dir string) (*model.Library, error) {
 	case model.KindLibrary:
 		return model.OpenLibrary(dir)
 	case model.KindLibraryTopo, model.KindLibrarySite:
-		return nil, fmt.Errorf("%s est dans la bibliothèque %s : donnez la racine de la bibliothèque", dir, lib)
+		return nil, i18n.Errorf("%s est dans la bibliothèque %s : donnez la racine de la bibliothèque", dir, lib)
 	case model.KindStandalone:
-		return nil, fmt.Errorf("%s est un topo autonome, pas une bibliothèque (%s) : `croquis init --library <dir>` en crée une, `croquis migrate --library <dir> %s` y copie ce topo", dir, model.LibraryFile, dir)
+		return nil, i18n.Errorf("%s est un topo autonome, pas une bibliothèque (%s) : `croquis init --library <dir>` en crée une, `croquis migrate --library <dir> %s` y copie ce topo", dir, model.LibraryFile, dir)
 	}
-	return nil, fmt.Errorf("%s n'est pas une bibliothèque (%s introuvable) : `croquis init --library %s` en crée une", dir, model.LibraryFile, dir)
+	return nil, i18n.Errorf("%s n'est pas une bibliothèque (%s introuvable) : `croquis init --library %s` en crée une", dir, model.LibraryFile, dir)
 }
 
 func cmdMigrate(args []string) error {
-	fs := flag.NewFlagSet("migrate", flag.ContinueOnError)
-	dry := fs.Bool("dry-run", false, "affiche le plan sans rien modifier")
-	library := fs.String("library", "", "copie les topos autonomes donnés dans cette bibliothèque (créée si besoin) au lieu de convertir sur place")
-	name := fs.String("name", "", "avec --library : nom d'une bibliothèque nouvelle (défaut : nom du dossier)")
+	fs := newFlagSet("migrate")
+	dry := fs.Bool("dry-run", false, i18n.S("affiche le plan sans rien modifier"))
+	library := fs.String("library", "", i18n.S("copie les topos autonomes donnés dans cette bibliothèque (créée si besoin) au lieu de convertir sur place"))
+	name := fs.String("name", "", i18n.S("avec --library : nom d'une bibliothèque nouvelle (défaut : nom du dossier)"))
 	renSite, renTopo := kvFlag{}, kvFlag{}
-	fs.Var(renSite, "rename-site", "avec --library : renomme un site (a=b, ou topo/a=b) en cas de conflit ; répétable")
-	fs.Var(renTopo, "rename-topo", "avec --library : renomme un topo (a=b) en cas de conflit ; répétable")
+	fs.Var(renSite, "rename-site", i18n.S("avec --library : renomme un site (a=b, ou topo/a=b) en cas de conflit ; répétable"))
+	fs.Var(renTopo, "rename-topo", i18n.S("avec --library : renomme un topo (a=b) en cas de conflit ; répétable"))
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
@@ -774,10 +803,10 @@ func cmdMigrate(args []string) error {
 		return migrateToLibrary(*library, pos, model.ConvertOptions{Name: *name, RenameSite: renSite, RenameTopo: renTopo}, *dry)
 	}
 	if *name != "" || len(renSite) > 0 || len(renTopo) > 0 {
-		return fmt.Errorf("--name, --rename-site et --rename-topo ne servent qu'avec --library")
+		return i18n.Errorf("--name, --rename-site et --rename-topo ne servent qu'avec --library")
 	}
 	if len(pos) != 1 {
-		return fmt.Errorf("usage : croquis migrate [--dry-run] <dir>   ou   croquis migrate --library <cible> <topo> [<topo> …]")
+		return i18n.Errorf("usage : croquis migrate [--dry-run] <dir>   ou   croquis migrate --library <cible> <topo> [<topo> …]")
 	}
 	p, err := model.Migrate(pos[0], *dry)
 	if err != nil {
@@ -785,16 +814,16 @@ func cmdMigrate(args []string) error {
 	}
 	fmt.Print(p.Describe())
 	if *dry {
-		fmt.Println("--dry-run : rien n'a été modifié")
+		fmt.Println(i18n.S("--dry-run : rien n'a été modifié"))
 	} else {
-		fmt.Printf("topo converti : site %q dans %s ; lancez `croquis check %s`\n", p.Slug, filepath.Join(p.Dir, model.SitesDir, p.Slug), pos[0])
+		fmt.Print(i18n.S("topo converti : site %q dans %s ; lancez `croquis check %s`\n", p.Slug, filepath.Join(p.Dir, model.SitesDir, p.Slug), pos[0]))
 	}
 	return nil
 }
 
 func migrateToLibrary(target string, sources []string, opt model.ConvertOptions, dry bool) error {
 	if len(sources) == 0 {
-		return fmt.Errorf("usage : croquis migrate --library <cible> <topo>... (aucun topo à convertir)")
+		return i18n.Errorf("usage : croquis migrate --library <cible> <topo>... (aucun topo à convertir)")
 	}
 	p, err := model.ConvertToLibrary(target, sources, opt, dry)
 	if err != nil {
@@ -802,22 +831,22 @@ func migrateToLibrary(target string, sources []string, opt model.ConvertOptions,
 	}
 	fmt.Print(p.Describe())
 	if dry {
-		fmt.Println("--dry-run : rien n'a été créé ni modifié")
+		fmt.Println(i18n.S("--dry-run : rien n'a été créé ni modifié"))
 	} else {
-		fmt.Printf("bibliothèque %s : %d topo(s), %d site(s) créés ; sources inchangées ; lancez `croquis check %s`\n", p.Target, len(p.Topos), len(p.Sites), target)
+		fmt.Print(i18n.S("bibliothèque %s : %d topo(s), %d site(s) créés ; sources inchangées ; lancez `croquis check %s`\n", p.Target, len(p.Topos), len(p.Sites), target))
 	}
 	return nil
 }
 
 func cmdNewSector(args []string) error {
-	fs := flag.NewFlagSet("new-sector", flag.ContinueOnError)
-	siteSlug := fs.String("site", "", "site du nouveau secteur (obligatoire s'il y en a plusieurs)")
+	fs := newFlagSet("new-sector")
+	siteSlug := fs.String("site", "", i18n.S("site du nouveau secteur (obligatoire s'il y en a plusieurs)"))
 	pos, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(pos) < 2 {
-		return fmt.Errorf("usage : croquis new-sector <dir> [--site s] <nom>")
+		return i18n.Errorf("usage : croquis new-sector <dir> [--site s] <nom>")
 	}
 	dir, name := pos[0], strings.Join(pos[1:], " ")
 	kind, lib, err := model.Classify(dir)
@@ -841,13 +870,13 @@ func cmdNewSector(args []string) error {
 		}
 		switch {
 		case *siteSlug != "" && len(cands) == 0:
-			return fmt.Errorf("site %q inconnu (ou cassé) dans la bibliothèque %q", *siteSlug, l.Name)
+			return i18n.Errorf("site %q inconnu (ou cassé) dans la bibliothèque %q", *siteSlug, l.Name)
 		case len(cands) == 1:
 			st = cands[0].Site
 		case len(cands) == 0:
-			return fmt.Errorf("la bibliothèque n'a aucun site : `croquis new-site %s <nom>`", dir)
+			return i18n.Errorf("la bibliothèque n'a aucun site : `croquis new-site %s <nom>`", dir)
 		default:
-			return fmt.Errorf("cette bibliothèque a %d sites : précisez --site", len(cands))
+			return i18n.Errorf("cette bibliothèque a %d sites : précisez --site", len(cands))
 		}
 	} else {
 		t, err := model.Load(dir)
@@ -857,21 +886,21 @@ func cmdNewSector(args []string) error {
 		switch {
 		case *siteSlug != "":
 			if st = t.Site(*siteSlug); st == nil {
-				return fmt.Errorf("site %q inconnu", *siteSlug)
+				return i18n.Errorf("site %q inconnu", *siteSlug)
 			}
 		case len(t.Sites) == 1:
 			st = t.Sites[0]
 		default:
-			return fmt.Errorf("ce topo a %d sites : précisez --site", len(t.Sites))
+			return i18n.Errorf("ce topo a %d sites : précisez --site", len(t.Sites))
 		}
 	}
 	rel, err := model.CreateSectorIn(st.Dir, name, true)
 	if err != nil {
 		return err
 	}
-	fmt.Println("créé", filepath.Join(st.Dir, filepath.FromSlash(rel)))
+	fmt.Println(i18n.S("créé"), filepath.Join(st.Dir, filepath.FromSlash(rel)))
 	if len(st.Order) > 0 {
-		fmt.Printf("attention : %s liste les secteurs (`sectors:`) : ajoutez-y %s\n", filepath.Base(st.Path), filepath.Base(rel))
+		fmt.Print(i18n.S("attention : %s liste les secteurs (`sectors:`) : ajoutez-y %s\n", filepath.Base(st.Path), filepath.Base(rel)))
 	}
 	return nil
 }

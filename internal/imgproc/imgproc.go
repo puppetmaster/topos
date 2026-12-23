@@ -13,6 +13,8 @@
 package imgproc
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -208,7 +210,7 @@ func (c *Cache) compute(root *os.Root, src string, info srcInfo, quality int, st
 	}
 	srcW := img.Bounds().Dx()
 	if srcW != info.W || img.Bounds().Dy() != info.H {
-		return fmt.Errorf("%s : dimensions changées pendant la génération", src)
+		return i18n.Errorf("%s : dimensions changées pendant la génération", src)
 	}
 	cur := img
 	for i := 0; i <= last; i++ {

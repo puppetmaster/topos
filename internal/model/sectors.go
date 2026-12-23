@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"errors"
 	"fmt"
 	"io/fs"
@@ -52,18 +54,18 @@ func SectorFileRel(entry string) string {
 func ValidSectorName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return "", errors.New("le nom du secteur est vide")
+		return "", i18n.New("le nom du secteur est vide")
 	}
 	if len([]rune(name)) > MaxSectorName {
-		return "", fmt.Errorf("nom trop long (%d caractères au plus)", MaxSectorName)
+		return "", i18n.Errorf("nom trop long (%d caractères au plus)", MaxSectorName)
 	}
 	for _, r := range name {
 		if unicode.IsControl(r) {
-			return "", errors.New("le nom contient un caractère de contrôle")
+			return "", i18n.New("le nom contient un caractère de contrôle")
 		}
 	}
 	if s := Slugify(name); s == "" || !ValidSlug(s) {
-		return "", errors.New("nom de secteur invalide : il doit contenir au moins une lettre ou un chiffre")
+		return "", i18n.New("nom de secteur invalide : il doit contenir au moins une lettre ou un chiffre")
 	}
 	return name, nil
 }
@@ -80,7 +82,7 @@ func SectorTemplate(name string, example bool) string {
 	if !example {
 		return "name: " + n + "\nroutes: []\n"
 	}
-	return fmt.Sprintf(`name: %s
+	return i18n.S(`name: %s
 # description: le rocher, l'ambiance, les conseils (Markdown)
 photos:
   - id: main
@@ -113,7 +115,7 @@ func CreateSectorIn(siteDir, name string, example bool) (string, error) {
 	for _, f := range existing {
 		b := filepath.Base(f)
 		if SectorSlug(b) == slug {
-			return "", fmt.Errorf("un secteur « %s » existe déjà (%s)", slug, b)
+			return "", i18n.Errorf("un secteur « %s » existe déjà (%s)", slug, b)
 		}
 		if m := numPrefixRe.FindString(b); m != "" {
 			if n, err := strconv.Atoi(m[:len(m)-1]); err == nil && n > maxNum {
@@ -128,7 +130,7 @@ func CreateSectorIn(siteDir, name string, example bool) (string, error) {
 	}
 	defer func() { _ = root.Close() }() // rien en attente d'écriture
 	if _, err := root.Lstat(rel); err == nil {
-		return "", fmt.Errorf("%s existe déjà", rel)
+		return "", i18n.Errorf("%s existe déjà", rel)
 	}
 	if err := mount.WriteFile(root, rel, []byte(SectorTemplate(name, example)), 0o644); err != nil {
 		return "", err
@@ -142,7 +144,7 @@ func CreateSectorIn(siteDir, name string, example bool) (string, error) {
 func TrashSector(topoDir, rel string) (string, error) {
 	rel = path.Clean(filepath.ToSlash(rel))
 	if ext := strings.ToLower(path.Ext(rel)); ext != ".yaml" && ext != ".yml" {
-		return "", fmt.Errorf("%s n'est pas un fichier YAML", rel)
+		return "", i18n.Errorf("%s n'est pas un fichier YAML", rel)
 	}
 	root, err := os.OpenRoot(topoDir)
 	if err != nil {
@@ -157,7 +159,7 @@ func TrashSector(topoDir, rel string) (string, error) {
 		return "", err
 	}
 	if !st.Mode().IsRegular() {
-		return "", fmt.Errorf("%s n'est pas un fichier", rel)
+		return "", i18n.Errorf("%s n'est pas un fichier", rel)
 	}
 	if err := mount.MkdirAll(root, TrashDir, 0o755); err != nil {
 		return "", err
@@ -173,7 +175,7 @@ func TrashSector(topoDir, rel string) (string, error) {
 			break
 		}
 		if n > 1000 {
-			return "", errors.New("aucun nom libre dans la corbeille")
+			return "", i18n.New("aucun nom libre dans la corbeille")
 		}
 		name = fmt.Sprintf("%s-%d-%s", stamp, n, base)
 	}

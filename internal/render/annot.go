@@ -1,6 +1,8 @@
 package render
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"math"
 	"strings"
 
@@ -170,7 +172,7 @@ func AnnotLegend(gs []AnnotGeom, lang string) []AnnotLegendItem {
 		case model.AnnotPath:
 			label := g.Text
 			if label == "" && g.Style == model.StyleAbsei {
-				label = map[bool]string{true: "Descente en rappel", false: "Abseil descent"}[lang == "fr"]
+				label = i18n.T(lang, "Descente en rappel")
 			}
 			if k := g.Style + "\x00" + g.Color + "\x00" + label; label != "" && !pathSeen[k] {
 				pathSeen[k] = true
@@ -213,15 +215,10 @@ func zoneNoClimb(g AnnotGeom) bool {
 }
 
 func zoneLabel(g AnnotGeom, lang string) string {
-	switch {
-	case zoneNoClimb(g) && lang == "fr":
-		return "Zone interdite"
-	case zoneNoClimb(g):
-		return "No-climbing zone"
-	case lang == "fr":
-		return "Zone"
+	if zoneNoClimb(g) {
+		return i18n.T(lang, "Zone interdite")
 	}
-	return "Area"
+	return i18n.T(lang, "Zone")
 }
 
 // AnnotZoneWarnings renvoie le texte d'avertissement de chaque zone qui porte
