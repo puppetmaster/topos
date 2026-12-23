@@ -81,6 +81,9 @@ type RouteEdit struct {
 	// LinesSet : Route.Lines est la liste à écrire (vide : clé `lines` retirée). Faux =
 	// ne pas toucher aux tracés des autres photos (un client qui les ignore ne les efface pas).
 	LinesSet bool `json:"-"`
+	// ChoiceSet : Route.Choice est la voie choisie à écrire (nil : clé `choice` retirée). Faux = ne
+	// pas y toucher (un client qui l'ignore ne l'efface pas).
+	ChoiceSet bool `json:"-"`
 }
 
 // PitchEdit est une longueur à écrire. Orig est sa position dans la liste
@@ -190,7 +193,7 @@ type RefEdit struct {
 var (
 	sectorKeyOrder = []string{"name", "abbr", "warning", "description", "approach", "orientation", "pdf_layout", "pdf_photos", "page_breaks", "photos", "illustrations", "routes", "borders"}
 	borderKeyOrder = []string{"sector", "route", "line"}
-	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "line", "lines"}
+	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "choice", "line", "lines"}
 	lineKeyOrder   = []string{"photo", "from", "points", "starts", "belays", "nodes", "top", "label", "labels", "grade_pos", "pitch_pos", "name", "name_at", "name_side", "name_size", "style"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "part", "zoom", "overlay", "pdf_side", "text_scale", "line_style", "references", "annotations"}
 	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width", "side"}
@@ -533,6 +536,11 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 		}
 		if re.LinesSet {
 			if err := applyLines(n, re.Lines); err != nil {
+				return i18n.Errorf("voie %q : %w", re.Num, err)
+			}
+		}
+		if re.ChoiceSet {
+			if err := applyChoice(n, re.Choice); err != nil {
 				return i18n.Errorf("voie %q : %w", re.Num, err)
 			}
 		}

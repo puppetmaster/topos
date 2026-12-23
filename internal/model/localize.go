@@ -120,6 +120,9 @@ func (s *Sector) localized(tx func(string) string) *Sector {
 					rc.Pitches[j] = p
 				}
 			}
+			if ch := r.Choice; ch != nil {
+				rc.Choice = &Choice{Draws: ch.Draws, Why: tx(ch.Why), Crux: tx(ch.Crux), Tips: tx(ch.Tips), Frame: ch.Frame}
+			}
 			c.Routes[i] = &rc
 		}
 	}

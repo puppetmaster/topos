@@ -447,6 +447,15 @@ func routeEdit(t *model.Topo, rj routeJSON, photoIDs map[string]bool) (model.Rou
 		}
 		re.Lines, re.LinesSet = lines, true
 	}
+	if c := rj.Choice; c != nil {
+		re.ChoiceSet = true
+		if c.Draws != 0 {
+			re.Choice = model.NormChoice(c)
+			if err := re.Choice.Validate(); err != nil {
+				return re, badReqf("voie %q : %v", rj.Num, err)
+			}
+		}
+	}
 	return re, nil
 }
 

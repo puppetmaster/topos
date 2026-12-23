@@ -85,6 +85,8 @@ func annotsFrom(p *panoJSON) []model.Annotation {
 type pdfJSON struct {
 	Paper       string `json:"paper"`
 	Orientation string `json:"orientation"`
+	// Booklet : fascicule des voies choisies ; à l'enregistrement, absent = inchangé.
+	Booklet *bool `json:"booklet,omitempty"`
 }
 
 type introJSON struct {
@@ -135,7 +137,7 @@ func (s *scope) topoMeta() (map[string]any, error) {
 		"url": t.URL, "pages_url": t.Publish.PagesURL(),
 		"cover": t.Cover, "cover_url": "", "cover_title": t.ShowCoverTitle(), "banner": t.Banner, "banner_url": "",
 		"cover_design": s.coverDesignView(t.CoverDesign, nil), "cover_aspect": coverAspect(t, th),
-		"pdf":      pdfJSON{Paper: t.PDF.Paper, Orientation: t.PDF.Orientation},
+		"pdf":      pdfJSON{Paper: t.PDF.Paper, Orientation: t.PDF.Orientation, Booklet: &t.PDF.Booklet},
 		"gradings": grade.Names(), "licenses": model.CommonLicenses,
 		"langs": model.Langs, "papers": model.Papers, "orientations": model.Orientations,
 		"limits": map[string]int{"title": model.MaxTitle, "subtitle": model.MaxSubtitle, "license": model.MaxLicense,
@@ -284,7 +286,7 @@ func topoEditFrom(req *topoSaveRequest) model.TopoEdit {
 	e := model.TopoEdit{
 		Title: req.Title, Subtitle: req.Subtitle, Date: req.Date, Lang: req.Lang, Langs: req.Langs, Grading: req.Grading,
 		Cover: req.Cover, Banner: req.Banner, CoverTitle: req.CoverTitle == nil || *req.CoverTitle, CoverDesign: req.CoverDesign,
-		License: req.License, URL: req.URL, PDFPaper: req.PDF.Paper, PDFOrientation: req.PDF.Orientation,
+		License: req.License, URL: req.URL, PDFPaper: req.PDF.Paper, PDFOrientation: req.PDF.Orientation, PDFBooklet: req.PDF.Booklet,
 	}
 	if p := req.Panorama; p != nil {
 		e.Panorama = &model.Panorama{Image: p.Image, Caption: p.Caption, Annotations: annotsFrom(p)}

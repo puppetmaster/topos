@@ -225,6 +225,9 @@ func (t *Topo) checkTopoMeta(c *checker) {
 			warnf("topo.yaml", "url demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatURL)
 		}
 	}
+	if t.PDF.Booklet && max(t.Format, 1) < FormatChoice {
+		warnf("topo.yaml", "pdf.booklet demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatChoice)
+	}
 	if usesCover && max(t.Format, 1) < FormatCoverDesign {
 		warnf("topo.yaml", "cover_design demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", FormatCoverDesign)
 	}
@@ -238,7 +241,10 @@ func (t *Topo) checkTopoMeta(c *checker) {
 		}
 		if need > max(t.Format, 1) {
 			what := "labels, borders, abbr et part demandent"
-			if need >= FormatZoom {
+			switch {
+			case need >= FormatChoice:
+				what = "choice (et zoom, labels, borders, abbr, part) demande"
+			case need >= FormatZoom:
 				what = "zoom (et labels, borders, abbr, part) demande"
 			}
 			warnf("topo.yaml", "%s « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", what, need)
@@ -327,6 +333,11 @@ func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]str
 			errf(rw, "status %q inconnu (project|closed)", r.Status)
 		}
 		checkRouteLines(c, rw, s, r, ids, aspects)
+		if err := r.Choice.Validate(); err != nil {
+			errf(rw, "%v", err)
+		} else if r.Choice != nil && r.Choice.Frame != nil && (r.Line == nil || len(r.Line.Points) < 2) {
+			c.warnf(rw, "choice.frame ignoré : la voie n'a pas de tracé principal (line)")
+		}
 	}
 	checkBorders(c, where, st, s, ids)
 }

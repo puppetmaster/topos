@@ -45,6 +45,11 @@ const FormatBorders = 3
 
 // FormatNeeded : format qu'exige le contenu du secteur (1 s'il n'utilise aucune nouveauté).
 func (s *Sector) FormatNeeded() int {
+	for _, r := range s.Routes {
+		if r.Choice != nil {
+			return FormatChoice
+		}
+	}
 	for i := range s.Photos {
 		if s.Photos[i].Zoom != nil {
 			return FormatZoom
