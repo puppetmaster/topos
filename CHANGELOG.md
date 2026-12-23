@@ -9,6 +9,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Site : aperçu quand on partage le lien d'une page (balises Open Graph : titre, description, photo du secteur ou du
+  site, langue) et `sitemap.xml` avec les pages de chaque langue (plus `robots.txt` à la racine d'un domaine). L'image
+  et le lien demandent l'adresse du site : devinée pour GitHub Pages, sinon nouvelle clé `url:` de topo.yaml
+  (format 6), réglable dans Informations › Adresse du site publié. `croquis check` vérifie l'adresse.
+
 ## [0.22.0] - 2026-12-23
 
 ### Ajouté

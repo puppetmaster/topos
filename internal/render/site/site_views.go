@@ -62,6 +62,8 @@ type Page struct {
 	// Alternates : la même page dans chaque langue du site, la langue principale d'abord (sélecteur de langue,
 	// liens hreflang) ; nil pour un site dans une seule langue.
 	Alternates []LangLink
+	// Share : aperçu de la page quand on partage son lien (balises Open Graph).
+	Share ShareView
 	// langs : les langues du site (model.Topo.PublishedLangs), nil pour une seule.
 	langs []string
 	// Offline : le site publie manifeste et service worker (lecture hors ligne) ;
