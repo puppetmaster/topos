@@ -1015,8 +1015,9 @@
   let intro-body = {
   let head = {
     warn-top(data.at("warnings", default: ()), iw)
-    // pas de préfixe quand le titre commence déjà par « Topo » ou « Topos » (« Topos du pays Beaunois »)
-    title-rule(if data.title.contains(regex("(?i)^\\s*topos?\\b")) { data.title } else { L.topo_of + " " + data.title }, size: 18pt)
+    // pas de préfixe quand le titre commence ou finit déjà par « Topo » ou « Topos » (« Topos du pays Beaunois »,
+    // « Burgundy topo »)
+    title-rule(if data.title.contains(regex("(?i)^\\s*topos?\\b|\\btopos?\\s*$")) { data.title } else { L.topo_of + " " + data.title }, size: 18pt)
     if data.subtitle != "" { align(center, text(size: 9pt * k, fill: c-muted, style: "italic", data.subtitle)) }
     v(4mm * k)
     align(center, block(width: 88%, text(size: 9pt * k, style: "italic", md(data.intro))))

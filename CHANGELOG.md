@@ -19,13 +19,18 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   langue principale ; les traductions sont rangées à côté des données (`i18n/<langue>.yaml` du topo et de chaque site,
   `intro.<langue>.md`, `pages/<nom>.<langue>.md`), la clé d'une traduction étant le texte d'origine. `croquis check`
   signale les traductions à revoir et celles devenues inutiles, et donne le taux de traduction de chaque langue. Le
-  PDF et l'éditeur ne s'en servent pas encore (étapes suivantes) ; voir docs/format.md, « Traductions ».
+  l'éditeur ne s'en sert pas encore (étape suivante) ; voir docs/format.md, « Traductions ».
 - Topos multilingues, le site : chaque langue de `langs` a son site, sous `<langue>/` (`en/index.html`,
   `en/secteurs/…`), la langue principale restant à la racine (aucune adresse ne change). Textes traduits, libellés
   dans la langue de la page, et ce qui n'est pas traduit dans la langue principale. Un sélecteur de langue dans
   l'en-tête mène à la même page dans l'autre langue (liens `hreflang` pour les moteurs de recherche) ; les images et
   les feuilles ne sont publiées qu'une fois, et la lecture hors ligne garde toutes les langues. Un topo monolingue
   donne le même site qu'avant.
+- Topos multilingues, le PDF : chaque langue de `langs` a ses PDF, mis en page à part (`build/en/pdf/<topo>.en.pdf`,
+  le PDF de chaque site seul et les fichiers de l'imprimerie sous `build/en/`) ; le site propose dans chaque langue
+  ses propres PDF, et la publication depuis l'éditeur les construit aussi. Ceux de la langue principale ne changent
+  ni de nom ni de place. Le titre du PDF ne reçoit plus « Topo de » quand il finit déjà par « topo »
+  (« Burgundy topo »).
 
 ## [0.21.0] - 2026-12-23
 

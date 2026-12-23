@@ -31,10 +31,12 @@ type Topo struct {
 	Date     string `yaml:"date,omitempty"`
 	Lang     string `yaml:"lang,omitempty"`
 	// Langs : langues dans lesquelles le topo est publié en plus de Lang (format 5, voir translate.go).
-	Langs   []string `yaml:"langs,omitempty"`
-	Grading string   `yaml:"grading,omitempty"`
-	Theme   string   `yaml:"theme,omitempty"`
-	Cover   string   `yaml:"cover,omitempty"`
+	Langs []string `yaml:"langs,omitempty"`
+	// mainLang : langue principale d'une copie traduite (voir Localized), vide sinon.
+	mainLang string
+	Grading  string `yaml:"grading,omitempty"`
+	Theme    string `yaml:"theme,omitempty"`
+	Cover    string `yaml:"cover,omitempty"`
 	// CoverTitle : superposer titre et auteurs sur la couverture (défaut : oui).
 	// À désactiver si l\'image de couverture contient déjà son titre.
 	CoverTitle *bool `yaml:"cover_title,omitempty"`
