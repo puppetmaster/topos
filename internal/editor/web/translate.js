@@ -189,6 +189,25 @@ PAGES['topo-translations'] = async function translationsPage(key) {
     el2.stats = h('div', { class: 'sumstats' });
     el2.bar = h('span');
     el2.none = h('p', { class: 'note trnone', hidden: true }, tr('Aucun texte ne correspond.'));
+    // catalogue gettext (.po) : pour un traducteur et ses outils (Poedit, Weblate…)
+    const poFile = h('input', { type: 'file', accept: '.po,text/x-gettext-translation', hidden: true, onchange: async e => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      try {
+        await flushAll();
+        const r = await jsonPost('/api/translations/po', { lang, po: await f.text() });
+        const parts = [trn(r.written, '{0} traduction écrite', '{0} traductions écrites', r.written)];
+        if (r.obsolete) parts.push(trn(r.obsolete, '{0} texte d\'origine changé depuis l\'export, ignoré', '{0} textes d\'origine changés depuis l\'export, ignorés', r.obsolete));
+        toast(tr('Catalogue importé : ') + parts.join(' ; '), r.obsolete ? 'info' : '');
+        load();
+      } catch (err) { toast(tr('Import impossible : ') + err.message, 'err'); }
+    } });
+    const poTools = h('div', { class: 'trtools' },
+      h('a', { class: 'btn small', href: ctxURL('/api/translations/po?lang=' + encodeURIComponent(lang)), download: '',
+        title: tr('Tous les textes et leurs traductions, au format gettext (Poedit, Weblate, Lokalize…), pour un traducteur') }, tr('Exporter (.po)')),
+      h('button', { class: 'btn small', type: 'button', title: tr('Écrire les traductions d\'un catalogue .po traduit'), onclick: () => poFile.click() }, tr('Importer un .po…')),
+      poFile);
     const kindLabel = g => g.key === 'topo' ? tr('Topo') : g.sector ? tr('Secteur') : tr('Site');
     const groups = data.groups.filter(g => g.entries.length).map(g => h('section', { class: 'tcard trgroup', id: 'tr-' + g.key },
       h('h2', null, h('span', { class: 'trkind' }, kindLabel(g)), ' ', g.title),
@@ -200,7 +219,7 @@ PAGES['topo-translations'] = async function translationsPage(key) {
           h('h1', null, tr('Traductions')),
           h('p', { class: 'subtitle' }, langName(data.main) + ' → ' + langName(lang) + '. ' + tr('Ce qui n\'est pas traduit paraît en ') + langName(data.main) + tr(' sur le site et dans le PDF.')),
           el2.stats, h('div', { class: 'trbar', 'aria-hidden': 'true' }, el2.bar)),
-        langPick),
+        h('div', { class: 'trside' }, langPick, poTools)),
       filterBar,
       h('p', { class: 'note' }, tr('Les noms (sites, secteurs, voies) sont des noms propres : ils restent tels quels, sauf si vous leur donnez une traduction. Quand un texte d\'origine change, sa traduction le suit, marquée « à revoir ».')),
       ...groups,

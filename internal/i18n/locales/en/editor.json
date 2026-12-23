@@ -124,6 +124,7 @@
   "cadre hors de la photo": "frame outside the photo",
   "cadre trop petit (%d×%d px)": "frame too small (%d×%d px)",
   "calage impossible : les deux points sont confondus": "cannot align: the two points are the same",
+  "catalogue invalide ou trop gros (%d Mo au plus)": "invalid or too large catalog (%d MB at most)",
   "ce dossier est déjà une bibliothèque": "this folder is already a library",
   "ce dossier est un topo autonome : il n'a qu'un topo. Convertissez-le en bibliothèque pour en créer d'autres et partager des sites.": "this folder is a standalone topo: it has only one topo. Convert it into a library to create others and share sites.",
   "ce site n'est dans aucun topo : il n'y a pas de page du topo à prévisualiser": "this site is in no topo: there is no topo page to preview",

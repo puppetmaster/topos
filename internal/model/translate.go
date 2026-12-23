@@ -582,13 +582,19 @@ func editTranslations(dir, lang string, edit func(texts *yaml.Node) bool) (int64
 // WriteTranslatedFile écrit le fichier frère traduit de abs (fichier Markdown d'origine) dans lang, précédé de
 // l'empreinte de l'original (SourceLine) : la traduction est alors à jour. Renvoie la date du fichier écrit.
 func WriteTranslatedFile(abs, lang, original, text string) (int64, error) {
+	return writeTranslatedFile(abs, lang, SourceHash(original), text)
+}
+
+// writeTranslatedFile : le fichier traduit, avec l'empreinte source du texte d'origine traduit (celle du texte
+// actuel : à jour ; une autre : à revoir).
+func writeTranslatedFile(abs, lang, source, text string) (int64, error) {
 	if !langCodeRe.MatchString(lang) {
 		return 0, invalidf("langue %q invalide", lang)
 	}
 	if len(text) > MaxPageBytes || !utf8.ValidString(text) {
 		return 0, invalidf("texte invalide ou trop long (%d Ko au plus)", MaxPageBytes>>10)
 	}
-	return writeBytes(TranslatedPath(abs, lang), []byte(SourceLine(original)+text), 0)
+	return writeBytes(TranslatedPath(abs, lang), []byte("<!-- source: "+source+" -->\n"+text), 0)
 }
 
 // RemoveTranslatedFile retire le fichier frère traduit de abs dans lang (absent : rien à faire).

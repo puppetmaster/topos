@@ -475,6 +475,7 @@
   "Caler : glisser = déplacer · Maj+molette = échelle · Alt+molette ou , . = rotation · Échap : quitter": "Align: drag = move · Shift+wheel = scale · Alt+wheel or , . = rotation · Esc: quit",
   "Carte : glisser pour déplacer, cliquer pour poser le repère ; au clavier, flèches, + et −, Entrée pose le repère au centre": "Map: drag to move, click to place the marker; with the keyboard, arrows, + and −, Enter places the marker at the centre",
   "Carte indisponible (hors ligne ?) : saisissez les coordonnées à la main.": "Map unavailable (offline?): type the coordinates by hand.",
+  "Catalogue importé : ": "Catalog imported: ",
   "Ce dossier n'est pas sur la même branche que le dépôt des données :": "This folder is not on the same branch as the data repository:",
   "Ce dépôt est public : les données du topo (photos, textes) y seraient visibles par tous.": "This repository is public: the topo's data (photos, texts) would be visible to everyone.",
   "Ce point n'est pas un relais (B : en faire un relais)": "This point is not a belay (B: make it a belay)",
@@ -870,6 +871,7 @@
   "Escalade interdite": "Climbing forbidden",
   "Espace": "Space",
   "Ex. : Le pilier": "E.g.: The pillar",
+  "Exporter (.po)": "Export (.po)",
   "F · + · −": "F · + · −",
   "Facteurs de taille (1 = taille normale, de {0} à {1}). Chaque photo et chaque voie peut encore ajuster le sien : les facteurs se multiplient.": "Size factors (1 = normal size, from {0} to {1}). Each photo and each route can still adjust its own: the factors multiply.",
   "Faune protégée": "Protected wildlife",
@@ -980,6 +982,8 @@
   "Images partagées copiées dans leur site (": "Shared images copied into their site (",
   "Images que rien ne référence": "Images nothing refers to",
   "Image…": "Image…",
+  "Import impossible : ": "Import failed: ",
+  "Importer un .po…": "Import a .po…",
   "Importer une image…": "Import an image…",
   "Impossible d'annuler : ": "Cannot undo: ",
   "Impossible d'ouvrir ce dossier : ": "Cannot open this folder: ",
@@ -1856,6 +1860,7 @@
   "Topos, sites et secteurs": "Topos, sites and sectors",
   "Tous les raccourcis": "All the shortcuts",
   "Tous les sites de la bibliothèque sont déjà dans ce topo.": "All the library's sites are already in this topo.",
+  "Tous les textes et leurs traductions, au format gettext (Poedit, Weblate, Lokalize…), pour un traducteur": "All the texts and their translations, in gettext format (Poedit, Weblate, Lokalize…), for a translator",
   "Tous mes espaces": "All my spaces",
   "Tous mes topos…": "All my topos…",
   "Tout": "All",
@@ -2436,6 +2441,10 @@
     "{0} site",
     "{0} sites"
   ],
+  "{0} texte d'origine changé depuis l'export, ignoré": [
+    "{0} original text changed since the export, ignored",
+    "{0} original texts changed since the export, ignored"
+  ],
   "{0} topo": [
     "{0} topo",
     "{0} topos"
@@ -2443,6 +2452,10 @@
   "{0} tracé": [
     "{0} line",
     "{0} lines"
+  ],
+  "{0} traduction écrite": [
+    "{0} translation written",
+    "{0} translations written"
   ],
   "{0} voie": [
     "{0} route",
@@ -2505,6 +2518,7 @@
   "Échec de la publication": "Publishing failed",
   "Écrire en plein écran (Échap pour sortir)": "Write in full screen (Esc to leave)",
   "Écrire l'introduction →": "Write the introduction →",
+  "Écrire les traductions d'un catalogue .po traduit": "Write the translations of a translated .po catalog",
   "Écrire une introduction →": "Write an introduction →",
   "Écrite devant le numéro des voies de ce secteur tracées dans un secteur voisin (« P12 ») ; vide : l'initiale du nom.": "Written before the number of this sector's routes drawn in a neighbouring sector (“P12”); empty: the name's initial.",
   "Écriture": "Typeface",

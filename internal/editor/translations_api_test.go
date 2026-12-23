@@ -2,6 +2,7 @@ package editor
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -149,4 +150,27 @@ func TestAPILangPDF(t *testing.T) {
 	if w := do(s, "GET", "/api/pdf/de", nil, ""); w.Code != 404 {
 		t.Errorf("langue non publiée : %d", w.Code)
 	}
+}
+
+// Catalogue gettext depuis l'éditeur : téléchargé, traduit, réimporté ; une langue non publiée est refusée.
+func TestAPITranslationsPO(t *testing.T) {
+	s, dir := trServer(t)
+	w := do(s, "GET", "/api/translations/po?lang=en", nil, "")
+	po := w.Body.String()
+	if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Disposition"), `.en.po"`) || !strings.Contains(po, "msgid \"Falaise calcaire.\"\nmsgstr \"\"\n") {
+		t.Fatalf("export : %d %v\n%s", w.Code, w.Header(), po)
+	}
+	po = strings.Replace(po, "msgid \"Falaise calcaire.\"\nmsgstr \"\"", "msgid \"Falaise calcaire.\"\nmsgstr \"Limestone crag.\"", 1)
+	body, _ := json.Marshal(map[string]string{"lang": "en", "po": po})
+	m := post(t, s, "/api/translations/po", string(body), 200)
+	if m["written"] != float64(1) {
+		t.Errorf("import : %v", m)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "sites", "a", "i18n", "en.yaml")); !strings.Contains(string(b), "Falaise calcaire.: Limestone crag.") {
+		t.Errorf("en.yaml :\n%s", b)
+	}
+	if w := do(s, "GET", "/api/translations/po?lang=de", nil, ""); w.Code != 400 {
+		t.Errorf("langue non publiée : %d", w.Code)
+	}
+	post(t, s, "/api/translations/po", `{"lang":"en","po":"msgid \"x\nmsgstr \"y\"\n"}`, 400)
 }

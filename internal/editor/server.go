@@ -644,6 +644,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET "+p+"/translations", sc((*scope).handleTranslations))
 		mux.HandleFunc("POST "+p+"/translations", jsonOnly(s.shared(sc((*scope).handleTranslationSave))))
 		mux.HandleFunc("POST "+p+"/translations/file", jsonOnly(s.shared(sc((*scope).handleTranslationFileSave))))
+		mux.HandleFunc("GET "+p+"/translations/po", sc((*scope).handlePOExport))
+		mux.HandleFunc("POST "+p+"/translations/po", jsonOnly(s.shared(sc((*scope).handlePOImport))))
 		mux.HandleFunc("GET "+p+"/theme", sc((*scope).handleThemeGet))
 		mux.HandleFunc("POST "+p+"/theme", jsonOnly(s.shared(sc((*scope).handleThemeSave))))
 		mux.HandleFunc("GET "+p+"/theme/font/{name}", sc((*scope).handleThemeFont))

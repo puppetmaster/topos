@@ -66,6 +66,10 @@ Usage :
                                   copie le dépôt des données d'un topo ou d'une bibliothèque (accès du
                                   compte connecté par « Publier », sinon de git sur la machine) ;
                                   dossier par défaut : le nom du dépôt sans « -donnees »
+  croquis translations export [dir] [-lang l] [-o fichier.po]
+  croquis translations import [-lang l] <fichier.po> [dir]
+                                  textes du topo à traduire, en catalogue gettext (.po) pour un traducteur ;
+                                  l'import écrit ses traductions (les « fuzzy » restent à revoir)
   croquis version                    affiche la version
 
 Un thème est du code (gabarits HTML, JS, Typst) : n'utilisez que des thèmes de confiance.
@@ -132,6 +136,8 @@ func Main(v string) {
 		err = cmdServe(args)
 	case "clone":
 		err = cmdClone(args)
+	case "translations":
+		err = cmdTranslations(args)
 	case "version", "--version":
 		fmt.Print(i18n.S("croquis %s (format des fichiers : %d)\n", version, model.FormatVersion))
 	case "help", "-h", "--help":

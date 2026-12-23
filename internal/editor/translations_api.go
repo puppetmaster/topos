@@ -1,8 +1,10 @@
 package editor
 
 import (
+	"bytes"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"unicode/utf8"
 
@@ -292,4 +294,57 @@ func (s *scope) handleTranslationFileSave(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// maxPO : taille d'un catalogue importé.
+const maxPO = 16 << 20
+
+// handlePOExport : le catalogue gettext (.po) du topo dans une langue publiée, à télécharger.
+func (s *scope) handlePOExport(w http.ResponseWriter, r *http.Request) {
+	t, _, err := s.loadTopo()
+	if err != nil {
+		s.failLoad(w, err)
+		return
+	}
+	lang := r.URL.Query().Get("lang")
+	if err := trLang(t, lang); err != nil {
+		apiError(w, 400, "%v", err)
+		return
+	}
+	var b bytes.Buffer
+	if err := t.ExportPO(&b, lang, i18n.WriterLang(w)); err != nil {
+		apiWriteError(w, err, "")
+		return
+	}
+	w.Header().Set("Content-Type", "text/x-gettext-translation; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+t.Slug+"."+lang+`.po"`)
+	_, _ = w.Write(b.Bytes())
+}
+
+// handlePOImport : les traductions d'un catalogue gettext, écrites comme dans l'éditeur.
+func (s *scope) handlePOImport(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Lang string `json:"lang"`
+		PO   string `json:"po"`
+	}
+	if !decodeStrict(w, r, 2*maxPO, &req) || s.provisional(w) {
+		return
+	}
+	if len(req.PO) > maxPO || !utf8.ValidString(req.PO) {
+		apiError(w, 400, "catalogue invalide ou trop gros (%d Mo au plus)", maxPO>>20)
+		return
+	}
+	t, _, ok := s.trTarget(w, req.Lang, "")
+	if !ok {
+		return
+	}
+	trMu.Lock()
+	_, res, err := t.ImportPO(strings.NewReader(req.PO), req.Lang)
+	trMu.Unlock()
+	s.invalidateLoad()
+	if err != nil {
+		apiWriteError(w, err, "rechargez la page")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"written": res.Written, "unchanged": res.Unchanged, "empty": res.Empty, "obsolete": len(res.Obsolete)})
 }
