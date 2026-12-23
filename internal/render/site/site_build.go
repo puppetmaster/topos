@@ -148,6 +148,8 @@ func (b *builder) build() (*Page, error) {
 		}
 		p.Sites = append(p.Sites, stv)
 	}
+	p.Legend = render.TopoLegend(rc)
+	p.LegendSprite = legendSprite(p.Legend)
 	p.Stats, p.HeroArt = homeStats(p, t.System.Bands()), heroArt(p)
 	sort.SliceStable(p.Routes, func(i, j int) bool {
 		return model.Slugify(p.Routes[i].Name) < model.Slugify(p.Routes[j].Name)
@@ -294,14 +296,9 @@ func (b *builder) photoView(s *model.Sector, ph *model.Photo, sv *SectorView, im
 			usedBelays[r.Type] = true
 		}
 	}
-	if pv.Overlay == model.OverlayFull {
-		for _, id := range render.LegendTypes(lvs) {
-			pv.Legend = append(pv.Legend, LegendItem{Type: id, Label: belay.Label(id, t.Lang)})
-		}
-		if rc.Theme.Pitches.Halo.Visible() && render.HasPitchHalo(lvs) {
-			pv.Legend = append(pv.Legend, LegendItem{Type: render.HaloLegendType, Label: render.HaloLegendLabel(t.Lang)})
-		}
-	}
+	pv.HasLegend = (len(pv.Lines) > 0 && (pv.Overlay == model.OverlayFull || pv.Overlay == model.OverlayLines)) ||
+		(pv.Annots != nil && len(pv.Annots.Legend) > 0)
+
 	return nil
 }
 
@@ -478,6 +475,7 @@ var siteLabels = map[string]render.Label{
 	"all_sites":         {"Tous les sites", "All sites"},
 	"approach":          {"Approche", "Approach"},
 	"belay_legend":      {"Légende", "Legend"},
+	"legend_intro":      {"Les symboles dessinés sur les photos de ce topo.", "The symbols drawn on this guide's photos."},
 	"bolts":             {"dég.", "bolts"},
 	"breadcrumb":        {"Fil d'Ariane", "Breadcrumb"},
 	"by_grade":          {"Cotation", "Grade"},

@@ -37,6 +37,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   un lien vers la zone, avec ses numéros de voies), dans le PDF comme sur le site.
 
 ### Modifié
+- Légende unique au lieu d'une légende sous chaque photo : une page « Légende » sur le site web (lien sous les
+  photos et en pied de page), un encadré sous la table des secteurs dans le PDF global et dans le PDF de chaque
+  site. Chaque symbole n'y figure qu'une fois : un relais posé en annotation et celui d'une voie ont le même
+  symbole et la même entrée. Elle explique aussi les projets et les voies fermées.
 - Éditeur, secteur : les boutons « Relais » ne se confondent plus. Le menu des relais de la voie, dans la barre du
   tracé, porte le texte « Relais de la voie » à côté de son icône et se masque quand l'outil Relais (`R`) est actif
   (son menu « Type » fait alors le même travail) ; dans l'outil Annoter, le type d'annotation s'appelle « Relais hors

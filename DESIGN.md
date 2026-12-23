@@ -357,11 +357,15 @@ lettre « R »).
   au rendu par `render.ResolveRelays` : le dernier point prend `top`, sinon le type d'un relais écrit sur ce point,
   sinon le défaut. `Check` : type inconnu, indice hors des points, doublon.
 - Rendu : `Layout` renvoie des `Relay{Pos, Type}` par tracé ; leur boîte (`relaySize` × facteur `badge`) est un
-  obstacle du placement des cotations. `LegendTypes` donne les types à légender (rien si seul `relais` est
-  utilisé) ; `data.json` porte `relays[{x,y,type}]` et `legend[{type,label}]` (vide hors `overlay: full`).
-- PDF : légende centrée sous la photo, dans la zone de légende ; sa hauteur (`legend-h`) est réservée dans les
-  trois dispositions (photo + liste, photo seule, photos suivantes). Site : `<ul class="belay-legend">` sous la
-  figure, absente hors `overlay: full`.
+  obstacle du placement des cotations ; `data.json` porte `relays[{x,y,type}]`.
+- Légende unique (`internal/render/legend.go`, `TopoLegend`) : plus de légende sous les photos. Elle rassemble ce
+  que dessinent toutes les photos du document : relais des voies (habillage complet) et des annotations, fondus en
+  un symbole par type ; grande voie (halo) ; projet (pointillés) et voie fermée (habillage complet ou tracés seuls) ;
+  pictogrammes, chemins à libellé et zones, une fois chacun, sans les précisions propres à une image. PDF :
+  `legend` de `data.json`, encadré « Légende » sous la table des secteurs (`doc-legend`), sur la page de
+  présentation pour un petit topo ; le PDF d'un site seul (`Topo.ForSite`) n'a que ses symboles. Site : page
+  `legende.html` (gabarit `legende`, absente si le thème ne le fournit pas), liens sous chaque photo qui montre des
+  symboles (`HasLegend`) et en pied de page.
 - Éditeur : `B` bascule le relais, `Maj+B` fait défiler les types (le défaut du thème s'écrit « vide »), liste
   « Type de relais » pour un relais ou le dernier point ; le thème se règle dans la page Apparence
   (`overrides.belay.default`). Tout passe par l'historique et `Ctrl+S`, l'aperçu PDF suit.
@@ -438,10 +442,9 @@ longueur reste valide et se rend comme avant.
   `--pitch-halo-w`, `--pitch-halo-o` dans `theme.css`, chemin `.grand-halo` sous `.halo`, un `.stroke` par morceau avec
   sa couleur ; la voie surlignée garde ses couleurs et son halo s'élargit ; le morceau surligné `.pitch-seg` prend la
   couleur de la longueur) et éditeur (`pitch_pieces`, `pitch_halo` envoyés avec le secteur ; `.grandhalo` et
-  `.pitchseg` dans le SVG ; la longueur sélectionnée garde son surlignage blanc/coloré par-dessus). Légende : sous une
-  photo (overlay complet) qui porte une grande voie, une entrée « Grande voie » avec un échantillon du halo
-  (`legend` de `data.json` : type `halo`) s'ajoute aux types de relais, ou forme seule la légende ; absente si le halo
-  est supprimé.
+  `.pitchseg` dans le SVG ; la longueur sélectionnée garde son surlignage blanc/coloré par-dessus). Légende : dès qu'une
+  photo (overlay complet) porte une grande voie, la légende unique a une entrée « Grande voie » avec un échantillon
+  du halo (kind `halo`) ; absente si le halo est supprimé.
 - Site : mêmes cotations sur la ligne du nom (`.pitch-grades`, chaque `.pg` porte `data-pr`/`data-pitch` comme les
   lignes du tableau) et même tableau réduit (`table.pitches`, `RouteView.PitchDetails`), étiquettes `.pitch-tag` (`.pt-n` « L2 », `.pt-g` cotation ; couleur de la cotation) sur la photo et morceaux `.pitch-seg`
   (SVG) liés aux lignes par `data-pr` (voie) et `data-pitch` (L1…) ; survoler, mettre au point ou cliquer une ligne
@@ -815,7 +818,7 @@ annotations:
   réponse donne `topo_mtime`, propagé par l'évènement `topo-mtime` pour éviter un faux conflit sur la page Topo). Un
   style n'est qu'un raccourci de l'éditeur : appliqué, il copie ses réglages dans l'annotation ; le rendu ne le lit
   jamais. Clés retenues par type : `ANNOT_SAVED_KEYS` (annot.js). Contrôle : celui d'une annotation du même type.
-- Légende (`AnnotLegend`) : pictogrammes, relais, puis chaque chemin qui porte un libellé (`text`) ou une descente en
+- Entrées de légende d'une image (`AnnotLegend`, reprises par la légende unique) : pictogrammes, relais, puis chaque chemin qui porte un libellé (`text`) ou une descente en
   rappel, une fois par style, couleur et libellé, avec son trait, puis les zones.
 
 Au plus 500 annotations par image (`MaxAnnotations`).
@@ -824,8 +827,8 @@ Au plus 500 annotations par image (`MaxAnnotations`).
   selon la tangente finale. Zone : polygone fermé, hachuré rouge, contour en tirets.
 - Pictogrammes : `internal/picto` (identifiants, libellés fr/en, SVG 24 × 24 dessinés pour le projet). Le site les pose
   par `<use href="#pic-…">`, l'éditeur par `/_edit/pictos.svg`, le PDF lit le SVG de chacun dans `data.json` (`pictos`).
-- Géométrie et légende communes : `internal/render/annot.go` (`AnnotLayout`, `AnnotLegend`). Légende sous l'image :
-  un pictogramme par type utilisé (avec la précision du premier qui en a une), puis chaque zone (motif — période).
+- Géométrie et légende communes : `internal/render/annot.go` (`AnnotLayout`, `AnnotLegend`). Leurs entrées vont
+  dans la légende unique du document (`TopoLegend`) ; les précisions restent au survol sur la page web.
 - Une zone qui a un motif ou une période ajoute une ligne « Zone interdite : … » au bandeau d'avertissement du
   secteur (`ScopeZone` dans `SectorWarnings`) ; le secteur est alors signalé comme les autres avertissements.
 - Dessinées quel que soit `overlay` ; tracés et zones sous les voies, textes et pictogrammes au-dessus.

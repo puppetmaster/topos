@@ -324,27 +324,6 @@ func ResolveRelays(pts [][2]float64, belays []model.Belay, top, def string) []Re
 	return out
 }
 
-// LegendTypes renvoie, dans l'ordre canonique, les types de relais à légender
-// pour ces tracés : ceux qui sont utilisés, rien si seul le relais simple l'est.
-func LegendTypes(lines []LineView) []string {
-	used := map[string]bool{}
-	for _, lv := range lines {
-		for _, r := range lv.Relays {
-			used[r.Type] = true
-		}
-	}
-	var out []string
-	for _, id := range belay.IDs() {
-		if used[id] {
-			out = append(out, id)
-		}
-	}
-	if len(out) == 1 && out[0] == belay.Default {
-		return nil
-	}
-	return out
-}
-
 // LineGeom est la géométrie d'un tracé : béziers lissés, centre de la
 // pastille et de la cotation.
 type LineGeom struct {

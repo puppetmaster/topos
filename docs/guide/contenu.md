@@ -127,7 +127,10 @@ symbole :
 | `a_equiper` | cercle en pointillés |
 | `aucun` | rien : « pas de relais », le tracé continue (le point sépare toujours deux longueurs) |
 
-Une légende sous la photo liste les types utilisés (rien si seul le relais simple l'est).
+Les symboles sont expliqués dans une **légende unique** : une page « Légende » sur le site web (lien sous chaque
+photo et en pied de page), un encadré sous la table des secteurs dans le PDF, et de même dans le PDF de chaque site
+(ses seuls symboles). Elle liste, une fois chacun, ce que dessinent les photos : types de relais (ceux des voies et
+des annotations), grande voie, projet, voie fermée, pictogrammes, chemins et zones.
 
 ### Grandes voies
 

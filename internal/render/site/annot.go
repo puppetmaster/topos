@@ -247,6 +247,34 @@ func annotSprite(sets ...*AnnotSet) template.HTML {
 	return template.HTML(b.String()) // SVG constant (internal/picto, internal/belay) et couleurs validées
 }
 
+// legendSprite : symboles de la page Légende : relais (bel-<type>, comme sur les photos),
+// pictogrammes et motifs des zones hachurées (SVG constant, couleurs validées #rrggbb).
+func legendSprite(items []render.AnnotLegendItem) template.HTML {
+	var b strings.Builder
+	var bids, pids []string
+	hatch := map[string]bool{}
+	for _, it := range items {
+		switch it.Kind {
+		case model.AnnotBelay:
+			bids = append(bids, it.Belay)
+		case model.AnnotPicto:
+			pids = append(pids, it.Picto)
+		case model.AnnotZone:
+			if c := strings.TrimPrefix(it.Color, "#"); it.Fill == model.FillHatch && model.ColorOK("#"+c) && !hatch[c] {
+				hatch[c] = true
+				b.WriteString("<defs>" + annotHatch(c) + "</defs>")
+			}
+		}
+	}
+	if len(bids) > 0 {
+		b.WriteString(belay.Symbols(bids...))
+	}
+	if len(pids) > 0 {
+		b.WriteString(picto.Symbols(pids...))
+	}
+	return template.HTML(b.String()) // SVG constant (internal/picto, internal/belay) et couleurs validées
+}
+
 // imgAspect : rapport largeur / hauteur d'une image (1 si inconnu).
 func imgAspect(im *Image) float64 {
 	if im == nil || im.W <= 0 || im.H <= 0 {

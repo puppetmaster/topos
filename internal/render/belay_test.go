@@ -75,28 +75,30 @@ func TestLayoutRelayTypesAndObstacles(t *testing.T) {
 	}
 }
 
-func TestLegendTypes(t *testing.T) {
-	lv := func(ts ...string) render.LineView {
-		var rs []render.Relay
-		for _, x := range ts {
-			rs = append(rs, render.Relay{Type: x})
-		}
-		return render.LineView{Relays: rs}
+// Légende unique : relais des voies et des annotations fondus (un symbole par type, ordre
+// canonique, « Pas de relais » absent), grande voie, projet, voie fermée, puis pictogrammes,
+// chemins et zones sans doublon ni précision propre à une image.
+func TestLegendItems(t *testing.T) {
+	var l render.Legend
+	l.AddLines([]render.LineView{
+		{Route: &model.Route{}, Relays: []render.Relay{{Type: "arbre"}, {Type: "relais"}}},
+		{Route: &model.Route{Status: "project"}, Dotted: true},
+		{Route: &model.Route{Status: "closed"}, Relays: []render.Relay{{Type: "aucun"}}},
+	}, model.OverlayFull, true)
+	l.AddLines([]render.LineView{{Route: &model.Route{}, Relays: []render.Relay{{Type: "rappel"}}}}, model.OverlayLines, true) // relais non montrés
+	l.AddAnnots([]render.AnnotLegendItem{
+		{Kind: model.AnnotBelay, Belay: "chaine"}, {Kind: model.AnnotBelay, Belay: "arbre"},
+		{Kind: model.AnnotPicto, Picto: "parking", Detail: "20 places"},
+		{Kind: model.AnnotZone, Label: "Zone interdite", Color: "#d40000", Fill: "hachures", Detail: "nidification"},
+		{Kind: model.AnnotZone, Label: "Zone interdite", Color: "#d40000", Fill: "hachures", Detail: "autre"},
+	})
+	var got []string
+	for _, it := range l.Items("fr") {
+		got = append(got, it.Kind+":"+it.Belay+it.Picto+"="+it.Label+"/"+it.Detail)
 	}
-	for _, tc := range []struct {
-		lines []render.LineView
-		want  string
-	}{
-		{nil, ""},
-		{[]render.LineView{lv("relais", "relais")}, ""},                                 // relais simple seul : pas de légende
-		{[]render.LineView{lv("relais", "rappel")}, "relais,rappel"},                    // le relais simple accompagne les autres
-		{[]render.LineView{lv("arbre"), lv("moulinette", "arbre")}, "moulinette,arbre"}, // ordre canonique, sans doublon
-		{[]render.LineView{lv("rappel")}, "rappel"},                                     // un seul type non simple : légendé
-		{[]render.LineView{lv("a_equiper", "sommet", "non_relie", "chaine")}, "chaine,non_relie,sommet,a_equiper"},
-	} {
-		if got := strings.Join(render.LegendTypes(tc.lines), ","); got != tc.want {
-			t.Errorf("%v : %q, attendu %q", tc.lines, got, tc.want)
-		}
+	want := "belay:relais=Relais/,belay:chaine=Relais chaîné/,belay:arbre=Arbre/,project:=Projet/,closed:=Voie fermée/,picto:parking=Parking/,zone:=Zone interdite/"
+	if strings.Join(got, ",") != want {
+		t.Errorf("légende :\n%s\n%s", strings.Join(got, ","), want)
 	}
 }
 
@@ -146,11 +148,7 @@ func TestPDFDataCarriesBelayTypesAndLegend(t *testing.T) {
 	var back struct {
 		Sectors []struct {
 			Photos []struct {
-				ID     string `json:"id"`
-				Legend []struct {
-					Type  string `json:"type"`
-					Label string `json:"label"`
-				} `json:"legend"`
+				ID    string `json:"id"`
 				Lines []struct {
 					Num    string `json:"num"`
 					Relays []struct {
@@ -172,22 +170,17 @@ func TestPDFDataCarriesBelayTypesAndLegend(t *testing.T) {
 	if strings.Join(got, ",") != "relais,rappel,moulinette" {
 		t.Errorf("relais de la voie 1 : %v", got)
 	}
+	// légende unique du document : chaque type tracé une fois, le relais simple compris
 	var legend []string
-	for _, e := range ph[0].Legend {
-		legend = append(legend, e.Type+"="+e.Label)
+	for _, e := range d.Legend {
+		legend = append(legend, e.Kind+":"+e.Belay+"="+e.Label)
 	}
-	want := "relais=Relais,moulinette=Moulinette,rappel=Rappel,chaine=Relais chaîné,non_relie=Points non reliés,arbre=Arbre,sommet=Sortie au sommet,a_equiper=Relais à équiper"
+	want := "belay:relais=Relais,belay:moulinette=Moulinette,belay:rappel=Rappel,belay:chaine=Relais chaîné,belay:non_relie=Points non reliés,belay:arbre=Arbre,belay:sommet=Sortie au sommet,belay:a_equiper=Relais à équiper"
 	if strings.Join(legend, ",") != want {
 		t.Errorf("légende :\n%s\n%s", strings.Join(legend, ","), want)
 	}
-	if len(ph[1].Legend) != 0 {
-		t.Errorf("légende hors overlay full : %v", ph[1].Legend)
-	}
-	if len(ph[2].Legend) != 0 {
-		t.Errorf("relais simple seul : légende %v", ph[2].Legend)
-	}
-	if !strings.Contains(string(js), `"legend":[]`) {
-		t.Error("legend doit être une liste (jamais null) pour le gabarit")
+	if strings.Contains(string(js), `"annot_legend"`) {
+		t.Error("plus de légende par photo")
 	}
 }
 
@@ -225,17 +218,24 @@ func TestSiteBelaySymbolsAndLegend(t *testing.T) {
 	if !strings.Contains(html, `<svg class="relay" data-route="voie-1" data-band="`) || !strings.Contains(html, `data-belay="moulinette"`) {
 		t.Error("relais typés absents")
 	}
-	_, full := wrap(t, html, 0)
-	if !strings.Contains(full, `<ul class="belay-legend"`) || !strings.Contains(full, "Relais à équiper") || !strings.Contains(full, "Sortie au sommet") {
-		t.Errorf("légende absente de la photo full :\n%s", full)
+	// plus de légende sous les photos : un lien vers la page Légende, la seule du site
+	if strings.Contains(html, "belay-legend") || strings.Contains(html, "annot-legend") {
+		t.Error("légende sous une photo")
 	}
-	if strings.Index(full, `</div>`) > strings.Index(full, `class="belay-legend"`) {
-		t.Error("la légende doit suivre le cadre de la photo")
+	if _, full := wrap(t, html, 0); !strings.Contains(full, `<p class="legend-link"><a href="../legende.html">Légende</a></p>`) {
+		t.Errorf("lien vers la légende absent :\n%s", full)
 	}
-	for i := 1; i <= 2; i++ {
-		if _, body := wrap(t, html, i); strings.Contains(body, "belay-legend") {
-			t.Errorf("photo %d : légende inattendue (overlay badges ou relais simple seul)", i)
+	lg, err := os.ReadFile(filepath.Join(out, "legende.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`<ul class="doc-legend">`, `<symbol id="bel-a_equiper"`, `<use href="#bel-a_equiper"/>`, "Relais à équiper", "Sortie au sommet", "<span>Relais</span>"} {
+		if !strings.Contains(string(lg), want) {
+			t.Errorf("legende.html sans %q", want)
 		}
+	}
+	if !strings.Contains(html, `href="../legende.html"`) {
+		t.Error("pied de page sans lien vers la légende")
 	}
 	if strings.Contains(html, "<script>") || strings.Contains(html, "innerHTML") {
 		t.Error("script en ligne")

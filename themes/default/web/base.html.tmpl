@@ -45,6 +45,7 @@
 
 {{define "footer"}}<footer class="site-footer">
   <p>{{.Topo.Title}}{{if .Date}} · {{.Date}}{{end}}{{if .Topo.License}} · {{if .LicenseURL}}<a href="{{.LicenseURL}}" rel="license">{{.Topo.License}}</a>{{else}}{{.Topo.License}}{{end}}{{end}}</p>
+  {{if .Legend}}<p><a href="{{.Root}}legende.html"{{if eq .Body "legend"}} aria-current="page"{{end}}>{{.Labels.belay_legend}}</a></p>{{end}}
   <p class="made-with">{{.Labels.made_with}} <a href="https://github.com/puppetmaster/topos">{{or .MadeWith "croquis"}}</a></p>
   {{if .Offline}}<p class="offline" role="status" hidden data-offline data-wait="{{.Labels.offline_wait}}" data-ready="{{.Labels.offline_ready}}"></p>{{end}}
 </footer>
@@ -83,13 +84,14 @@
 {{define "annot-marks"}}{{range .Marks}}{{if eq .Kind "picto"}}<svg class="annot-picto" style="left:{{pct .X}}%;top:{{pct .Y}}%;--s:{{.Size}}" role="img" aria-label="{{.Label}}" focusable="false"><title>{{.Label}}</title><use href="#pic-{{.Picto}}"/></svg>{{else if eq .Kind "belay"}}<svg class="annot-picto annot-belay" style="left:{{pct .X}}%;top:{{pct .Y}}%;--s:{{.Size}}" role="img" aria-label="{{.Label}}" focusable="false"><title>{{.Label}}</title><use href="#anbel-{{.Belay}}"/></svg>{{else}}<span class="annot-text{{.TextClass}}" style="left:{{pct .X}}%;top:{{pct .Y}}%;--s:{{.Size}};--c:{{.Color}}{{if .Rotate}};--r:{{.Rotate}}deg{{end}}{{if .FontCSS}};{{.FontCSS}}{{end}}">{{.Text}}</span>{{end}}
 {{end}}{{end}}
 
-{{define "annot-legend"}}{{if .Legend}}<ul class="annot-legend">{{range .Legend}}<li>{{if eq .Kind "zone"}}<svg class="annot-sym" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="2" width="20" height="20" fill="{{legendFill .}}"{{if eq .Fill "teinte"}} fill-opacity=".28"{{end}} stroke="{{.Color}}" stroke-width="2" stroke-dasharray="4 2.5"/></svg>{{else if eq .Kind "belay"}}<svg class="annot-sym" aria-hidden="true" focusable="false"><use href="#anbel-{{.Belay}}"/></svg>{{else if eq .Kind "path"}}<svg class="annot-sym" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g class="annot-path s-{{.Style}}" style="--c:{{.Color}};--s:.55"><path class="ap" d="M2 17C9 17 11 7 22 7"/></g></svg>{{else}}<svg class="annot-sym" aria-hidden="true" focusable="false"><use href="#pic-{{.Picto}}"/></svg>{{end}}<span><strong>{{.Label}}</strong>{{if .Detail}} : {{.Detail}}{{end}}</span></li>{{end}}</ul>{{end}}{{end}}
+{{/* Légende unique du site (page legende.html) : relais, grande voie, projet, voie fermée, pictogrammes, chemins, zones. */}}
+{{define "doc-legend"}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.LegendSprite}}</svg>
+<ul class="doc-legend">{{range .Legend}}<li>{{if eq .Kind "belay"}}<svg class="belay-sym" aria-hidden="true" focusable="false"><use href="#bel-{{.Belay}}"/></svg>{{else if eq .Kind "halo"}}<svg class="halo-sym" viewBox="0 0 40 20" aria-hidden="true" focusable="false"><path class="hs-halo" d="M5 10H35"/><path class="hs-white" d="M5 10H35"/><path d="M5 10H15" stroke="#008000"/><path d="M15 10H25" stroke="#0055d4"/><path d="M25 10H35" stroke="#f1d750"/></svg>{{else if eq .Kind "project"}}<svg class="line-sym ls-project" viewBox="0 0 40 20" aria-hidden="true" focusable="false"><path d="M5 10H35"/></svg>{{else if eq .Kind "closed"}}<svg class="line-sym ls-closed" viewBox="0 0 40 20" aria-hidden="true" focusable="false"><path d="M5 10H35"/></svg>{{else if eq .Kind "zone"}}<svg class="annot-sym" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="2" width="20" height="20" fill="{{legendFill .}}"{{if eq .Fill "teinte"}} fill-opacity=".28"{{end}} stroke="{{.Color}}" stroke-width="2" stroke-dasharray="4 2.5"/></svg>{{else if eq .Kind "path"}}<svg class="annot-sym" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g class="annot-path s-{{.Style}}" style="--c:{{.Color}};--s:.55"><path class="ap" d="M2 17C9 17 11 7 22 7"/></g></svg>{{else}}<svg class="annot-sym" aria-hidden="true" focusable="false"><use href="#pic-{{.Picto}}"/></svg>{{end}}<span>{{.Label}}</span></li>{{end}}</ul>{{end}}
 
 {{define "panorama"}}<figure class="panorama">
     <div class="pano-wrap"><img src="{{rel .Root .Img.Src}}" srcset="{{relset .Root .Img.Srcset}}" sizes="(min-width: 1100px) 1100px, 100vw" width="{{.Img.W}}" height="{{.Img.H}}" alt="{{.Img.Alt}}" loading="lazy">{{with .Annots}}
       <svg class="overlay" viewBox="0 0 {{.VBW}} {{.VBH}}" preserveAspectRatio="none" aria-hidden="true" focusable="false">{{template "annot-shapes" .}}</svg>
       {{template "annot-marks" .}}{{end}}</div>
-    {{with .Annots}}{{template "annot-legend" .}}{{end}}
     {{if .Caption}}<figcaption>{{.Caption}}</figcaption>{{end}}
   </figure>{{if .Sprite}}<svg class="belay-sprite" aria-hidden="true" focusable="false">{{.Sprite}}</svg>{{end}}{{end}}
 

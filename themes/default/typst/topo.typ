@@ -356,22 +356,6 @@
     }
   }
 }
-// Légende des annotations : un pictogramme par type, chaque zone (motif, période).
-#let annot-legend-items(lg, d) = lg.map(e => box(baseline: 25%, if e.kind == "zone" {
-    let col = annot-col(e, annot-red)
-    box(width: d, height: d, rect(width: d, height: d, fill: annot-fill(col, e.at("fill", default: "hachures")), stroke: (paint: col, thickness: 0.6pt, dash: (array: (1.6pt, 1pt), phase: 0pt))))
-  } else if e.kind == "belay" { relay-symbol(e.belay, d) } else if e.kind == "path" {
-    // trait du chemin, à son style
-    let st = e.at("style", default: "sentier")
-    let col = annot-col(e, rgb("#7a4a12"))
-    let t = 0.9pt
-    let dash = if st == "sentier" { (array: (t * 2.4, t * 1.8), phase: 0pt) } else if st == "limite" { (array: (t * 3.4, t * 1.8), phase: 0pt) } else if st == "rappel" { (array: (t * 3.6, t * 1.4, t * 0.6, t * 1.4), phase: 0pt) } else { none }
-    box(width: d, height: d, place(top + left, curve(stroke: (paint: col, thickness: t, cap: "round", dash: dash),
-      curve.move((0pt, d * 0.7)), curve.cubic((d * 0.35, d * 0.7), (d * 0.45, d * 0.3), (d, d * 0.3)))))
-  } else { picto-img(e.picto, d) }) + h(1mm) + text(weight: "bold", e.label) + if e.at("detail", default: "") != "" { [ : ] + e.detail })
-#let annot-legend(lg) = if lg != none and lg.len() > 0 {
-  align(center, block(width: cw, text(size: 6.8pt * k, fill: c-muted, annot-legend-items(lg, 3.6mm * k).join(h(3.5mm)))))
-}
 // Panorama w de large, arrondi, avec ses annotations.
 #let pano-box(pano, w) = box(width: w, radius: st-corners * k0, clip: true, {
   image(pano.file, width: w)
@@ -640,22 +624,38 @@
   })
 }
 
-// Légende des types de relais utilisés sur la photo (absente : rien).
-#let has-legend(p) = p.at("legend", default: ()).len() + p.at("annot_legend", default: ()).len() > 0
-#let photo-legend(p) = {
-  let lg = p.at("legend", default: ())
-  let d = 3.6mm * k
-  let items = lg.map(e => box(baseline: 25%, if e.type == "halo" { halo-sample(d) } else { relay-symbol(e.type, d) }) + h(if e.type == "halo" { 2mm } else { 1mm }) + e.label)
-  items += annot-legend-items(p.at("annot_legend", default: ()), d)
-  if items.len() > 0 {
-    align(center, block(width: cw, text(size: 6.8pt * k, fill: c-muted, items.join(h(3.5mm)))))
+// Entrées de la légende (data.legend) : symbole, centré dans une case de même largeur, et libellé.
+#let annot-legend-items(lg, d) = lg.map(e => box(baseline: 25%, width: d * 1.6, align(center, if e.kind == "zone" {
+    let col = annot-col(e, annot-red)
+    box(width: d, height: d, rect(width: d, height: d, fill: annot-fill(col, e.at("fill", default: "hachures")), stroke: (paint: col, thickness: 0.6pt, dash: (array: (1.6pt, 1pt), phase: 0pt))))
+  } else if e.kind == "belay" { relay-symbol(e.belay, d) } else if e.kind == "halo" { halo-sample(d) } else if e.kind == "project" or e.kind == "closed" {
+    // bout de tracé : pointillés d'un projet, tirets gris d'une voie fermée (ClosedColor)
+    let t = d * 0.2
+    let (col, dash) = if e.kind == "project" { (c-accent, (array: (0pt, t * 2.4), phase: 0pt)) } else { (rgb("#8c8c8c"), (array: (t * 2.6, t * 2.8), phase: 0pt)) }
+    box(width: d * 1.6, height: d, place(top + left, curve(stroke: (paint: col, thickness: t, cap: "round", dash: dash), curve.move((d * 0.15, d * 0.5)), curve.line((d * 1.45, d * 0.5)))))
+  } else if e.kind == "path" {
+    // trait du chemin, à son style
+    let st = e.at("style", default: "sentier")
+    let col = annot-col(e, rgb("#7a4a12"))
+    let t = 0.9pt
+    let dash = if st == "sentier" { (array: (t * 2.4, t * 1.8), phase: 0pt) } else if st == "limite" { (array: (t * 3.4, t * 1.8), phase: 0pt) } else if st == "rappel" { (array: (t * 3.6, t * 1.4, t * 0.6, t * 1.4), phase: 0pt) } else { none }
+    box(width: d, height: d, place(top + left, curve(stroke: (paint: col, thickness: t, cap: "round", dash: dash),
+      curve.move((0pt, d * 0.7)), curve.cubic((d * 0.35, d * 0.7), (d * 0.45, d * 0.3), (d, d * 0.3)))))
+  } else { picto-img(e.picto, d) })) + h(1.2mm) + text(weight: "bold", e.label) + if e.at("detail", default: "") != "" { [ : ] + e.detail })
+// Légende unique du document (data.legend), sous la table des secteurs : titre, puis les
+// entrées en colonnes, w de large.
+#let doc-legend(w) = {
+  let lg = data.at("legend", default: ())
+  if lg.len() > 0 {
+    v(8mm * k)
+    title-rule(L.legend, size: 14pt)
+    v(3mm * k)
+    block(width: w, text(size: 7.8pt * k, grid(columns: (1fr,) * (if w > 160mm { 4 } else { 3 }), column-gutter: 4mm * k, row-gutter: 2.6mm * k,
+      ..annot-legend-items(lg, 4mm * k))))
   }
 }
-// Hauteur réservée par la légende (0 sans légende), à lire dans un contexte.
-#let legend-h(p) = if has-legend(p) { measure(photo-legend(p)).height + 1.5mm } else { 0pt }
 
 #let photo-caption(p) = {
-  if has-legend(p) { v(1.5mm); photo-legend(p) }
   if p.caption != "" or p.credit != "" {
     v(1.2mm)
     align(right, text(size: 7pt * k, style: "italic", fill: c-muted)[#md(p.caption)#if p.caption != "" and p.credit != "" [ — ]#if p.credit != "" [#L.photo : #p.credit]])
@@ -1035,10 +1035,9 @@
   if data.panorama != none {
     // tout ce qui entoure le panorama, légende comprise (sans elle, la dernière ligne des ouvreurs passait seule sur une page)
     let cap = if data.panorama.caption != "" { measure(block(width: iw, align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))))).height } else { 0pt }
-    let used = measure(block(width: iw, head)).height + measure(block(width: iw, openers)).height + 12mm + cap + measure(block(width: iw, annot-legend(data.panorama.at("annot_legend", default: ())))).height
+    let used = measure(block(width: iw, head)).height + measure(block(width: iw, openers)).height + 12mm + cap
     let w = calc.min(iw, (ih - used) * data.panorama.w / data.panorama.h)
     align(center, pano-box(data.panorama, w))
-    if data.panorama.at("annot_legend", default: ()).len() > 0 { v(1mm); annot-legend(data.panorama.annot_legend) }
     if data.panorama.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(data.panorama.caption))) }
   }
   openers
@@ -1047,12 +1046,14 @@
     let cr = measure(block(width: iw, credits-block)).height
     let th = measure(block(width: iw, table-title)).height + 4mm * k + table-h()
     // table sur la page de présentation seulement si les deux ont le même format (portrait ou paysage)
-    if stats-p == intro-p and used + 8mm + th + 10mm + cr <= ih {
-      // petit topo : présentation, table et crédits sur une seule page
+    let lgh = measure(block(width: iw, doc-legend(iw))).height
+    if stats-p == intro-p and used + 8mm + th + lgh + 10mm + cr <= ih {
+      // petit topo : présentation, table, légende et crédits sur une seule page
       v(8mm)
       table-title
       v(4mm * k)
       table-balanced(1.0)
+      doc-legend(iw)
       v(1fr)
       credits-block
       credits-on-intro.update(true)
@@ -1097,6 +1098,7 @@
       if n < best.at(1) { (s, n) } else { best }
     }).at(0)
     table-body(s)
+    doc-legend(tbl-w)
   }
   if stats-p { portrait-pages(stats-body) } else { stats-body }
 } } }
@@ -1307,7 +1309,7 @@
   // page de photo seule : bandeau en haut, photo réduite pour lui laisser la place, centrée dans le reste
   let photo-page(p, title: none) = {
     let ratio = p.w / p.h
-    let w = calc.min(cw, (ch - cap-h - legend-h(p) - wb-h) * ratio)
+    let w = calc.min(cw, (ch - cap-h - wb-h) * ratio)
     block(width: cw, height: ch, {
       warn-top(wi, cw)
       block(width: cw, height: ch - wb-h, above: 0pt, align(center + horizon, photo-block(p, w, title: title)))
@@ -1518,13 +1520,13 @@
   let lay = sec.at("layout", default: "auto")
   let fit-scale = if mainp == none or lay == "split" { none } else {
     let ratio = mainp.w / mainp.h
-    (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5).find(s => cw * s / ratio + head-h + cap-h + legend-h(mainp) + desc-h + l1.h + wb-h + 4mm <= ch)
+    (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5).find(s => cw * s / ratio + head-h + cap-h + desc-h + l1.h + wb-h + 4mm <= ch)
   }
   // sinon, photo et liste côte à côte : liste en une colonne à droite, photo aussi grande que possible
   // « above » : photo au-dessus de la liste seulement (jamais côte à côte)
   let side = if mainp == none or lay == "split" or lay == "above" { none } else {
     let ratio = mainp.w / mainp.h
-    let ph-room = ch - head-h - desc-h - wb-h - cap-h - legend-h(mainp) - 2mm
+    let ph-room = ch - head-h - desc-h - wb-h - cap-h - 2mm
     let opts = (0.30, 0.34, 0.38, 0.42, 0.46, 0.5).map(f => {
       let lw = cw * f
       let sc = (1.0, 0.95, 0.9, 0.85).find(sc => one-col-h(sec, sc, lw) <= ch - head-h - desc-h - wb-h - 2mm)
@@ -1550,7 +1552,7 @@
   }
   // une page commune n'est retenue que si la photo y garde au moins 65 % de sa largeur sur une page seule
   // (50 % avec « compact »)
-  let alone-w = if mainp == none { 0pt } else { calc.min(cw, (ch - cap-h - legend-h(mainp) - wb-h) * mainp.w / mainp.h) }
+  let alone-w = if mainp == none { 0pt } else { calc.min(cw, (ch - cap-h - wb-h) * mainp.w / mainp.h) }
   let shared-w = if side != none { side.pw } else if fit-scale != none { cw * fit-scale } else { 0pt }
   // (50 % avec « compact » ou un côté voulu)
   if shared-w < alone-w * (if lay in ("compact", "above") or want-side != "" { 0.5 } else { 0.65 }) { side = none; fit-scale = none }
@@ -1562,11 +1564,11 @@
   if (want-k == "above" and fit-scale == none) or (want-k in ("left", "right") and side == none) {
     let ratio = mainp.w / mainp.h
     if want-k == "above" {
-      let w = calc.min(cw, (ch * 0.65 - head-h - cap-h - legend-h(mainp)) * ratio)
+      let w = calc.min(cw, (ch * 0.65 - head-h - cap-h) * ratio)
       if w >= alone-w * 0.5 { over = (kind: "above", pw: w) }
     } else {
       let lw = cw * 0.38
-      let pw = calc.min(cw - lw - gut, (ch - head-h - desc-h - wb-h - cap-h - legend-h(mainp) - 2mm) * ratio)
+      let pw = calc.min(cw - lw - gut, (ch - head-h - desc-h - wb-h - cap-h - 2mm) * ratio)
       if pw >= alone-w * 0.5 { over = (kind: "side", pw: pw, lw: lw) }
     }
     if over != none { fit-scale = none } else { layout-mark(sec, want-k, if fit-scale != none { "above" } else { "split" }) }
@@ -1764,7 +1766,7 @@
   let each-h = room / calc.max(1, photos.len()) - 9mm
   head
   for p in photos {
-    let w = calc.min(cw, (each-h - legend-h(p)) * p.w / p.h)
+    let w = calc.min(cw, (each-h) * p.w / p.h)
     align(center, { tag-box(sec, "photo", p.id, draw-photo(p, w, w * p.h / p.w, title: none)); photo-caption(p) })
     v(2mm)
   }
@@ -1870,8 +1872,7 @@
         ..site-sectors(st).map(sec => sector-row(sec, pad: 0pt)))
     }
     let pano = st.panorama
-    let cap = if pano != none and (pano.caption != "" or pano.at("annot_legend", default: ()).len() > 0) {
-      if pano.at("annot_legend", default: ()).len() > 0 { v(1mm); annot-legend(pano.annot_legend) }
+    let cap = if pano != none and pano.caption != "" {
       if pano.caption != "" { align(center, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(pano.caption))) }
     }
     let fixed = measure(block(width: ow, head)).height + measure(block(width: ow, table)).height

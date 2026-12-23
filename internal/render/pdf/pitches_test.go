@@ -3,6 +3,8 @@ package pdf_test
 import (
 	"strings"
 	"testing"
+
+	"github.com/puppetmaster/topos/internal/render/pdf"
 )
 
 const gvPDFSector = `name: X
@@ -84,12 +86,11 @@ func TestPDFDataGrandeVoie(t *testing.T) {
 	if n != len(lines[0].Segs) || len(lines[1].Pieces) != 0 {
 		t.Errorf("segments des morceaux : %d sur %d ; voie simple : %d", n, len(lines[0].Segs), len(lines[1].Pieces))
 	}
-	// halo du thème dans data.json, entrée « Grande voie » dans la légende de la photo
+	// halo du thème dans data.json, entrée « Grande voie » dans la légende du document
 	if d.PitchHalo == nil || d.PitchHalo.Color != "#1c1c1c" || d.PitchHalo.Width != 2.3 || d.PitchHalo.Opacity != 0.9 {
 		t.Errorf("halo : %+v", d.PitchHalo)
 	}
-	lg := d.Sectors[0].Photos[0].Legend
-	if len(lg) != 1 || lg[0].Type != "halo" || lg[0].Label != "Grande voie" {
+	if lg := d.Legend; !hasHalo(lg) || lg[len(lg)-1].Label != "Grande voie" {
 		t.Errorf("légende : %+v", lg)
 	}
 	if !strings.Contains(string(js), `"pitch_labels"`) || !strings.Contains(string(js), `"pitches"`) {
@@ -108,7 +109,7 @@ func TestPDFDataPitchLabelsOption(t *testing.T) {
 	if len(d.Sectors[0].Routes[0].Pitches) != 3 {
 		t.Error("le tableau doit rester affiché")
 	}
-	if strings.Contains(string(js), `"pieces"`) || d.PitchHalo == nil || len(d.Sectors[0].Photos[0].Legend) != 0 {
+	if strings.Contains(string(js), `"pieces"`) || d.PitchHalo == nil || hasHalo(d.Legend) {
 		t.Error("voie simple : ni morceaux ni légende du halo")
 	}
 	// comme une voie simple : cotation effective (max des longueurs), aucune étiquette L
@@ -134,11 +135,21 @@ func TestPDFDataPitchHaloOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.PitchHalo != nil || strings.Contains(string(js), "pitch_halo") || len(d.Sectors[0].Photos[0].Legend) != 0 {
+	if d.PitchHalo != nil || strings.Contains(string(js), "pitch_halo") || hasHalo(d.Legend) {
 		t.Error("halo présent malgré width: 0")
 	}
 	// les morceaux colorés restent
 	if len(d.Sectors[0].Photos[0].Lines[0].Pieces) != 3 {
 		t.Error("morceaux colorés attendus sans halo")
 	}
+}
+
+// hasHalo : la légende du document a l'entrée « Grande voie ».
+func hasHalo(lg []pdf.AnnotLegendItem) bool {
+	for _, e := range lg {
+		if e.Kind == "halo" {
+			return true
+		}
+	}
+	return false
 }

@@ -189,6 +189,9 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 		}
 		return safefs.WriteFile(root, name, withSecurityMeta(buf.Bytes()), 0o644)
 	}
+	if tpl.Lookup("legende") == nil { // thème personnalisé sans la page Légende : ni page ni liens
+		page.Legend = nil
+	}
 	page.Body = "home"
 	if err := write("index.html", "index", page); err != nil {
 		return err
@@ -199,6 +202,14 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	vp.Title = page.Labels["route_index"] + " — " + t.Title
 	if err := write("voies.html", "voies", &vp); err != nil {
 		return err
+	}
+	if len(page.Legend) > 0 {
+		lp := *page
+		lp.Body = "legend"
+		lp.Title = page.Labels["belay_legend"] + " — " + t.Title
+		if err := write("legende.html", "legende", &lp); err != nil {
+			return err
+		}
 	}
 	for _, sv := range page.Sites {
 		if page.Multi {

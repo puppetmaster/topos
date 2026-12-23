@@ -135,8 +135,7 @@
       {{end}}
       <button type="button" class="zoom-btn js-only" data-zoom hidden aria-label="{{$pg.Labels.zoom}}" title="{{$pg.Labels.zoom}}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
-    {{if $p.Legend}}<ul class="belay-legend" aria-label="{{$pg.Labels.belay_legend}}">{{range $p.Legend}}<li>{{if eq .Type "halo"}}<svg class="halo-sym" viewBox="0 0 40 20" aria-hidden="true" focusable="false"><path class="hs-halo" d="M5 10H35"/><path class="hs-white" d="M5 10H35"/><path d="M5 10H15" stroke="#008000"/><path d="M15 10H25" stroke="#0055d4"/><path d="M25 10H35" stroke="#f1d750"/></svg>{{else}}<svg class="belay-sym" aria-hidden="true" focusable="false"><use href="#bel-{{.Type}}"/></svg>{{end}}{{.Label}}</li>{{end}}</ul>{{end}}
-    {{with $p.Annots}}{{template "annot-legend" .}}{{end}}
+    {{if and $p.HasLegend $pg.Legend}}<p class="legend-link"><a href="{{$pg.Root}}legende.html">{{$pg.Labels.belay_legend}}</a></p>{{end}}
     {{if or $p.Caption $p.Credit}}<figcaption>{{$p.Caption}}{{if and $p.Caption $p.Credit}} — {{end}}{{if $p.Credit}}{{$pg.Labels.photo}} : {{$p.Credit}}{{end}}</figcaption>{{end}}
     {{with $p.Neighbors}}<p class="neighbors">{{$pg.Labels.neighbors}} : {{range $i, $n := .}}{{if $i}} ; {{end}}<a href="{{$n.Href}}">{{$n.Text}}</a>{{end}}</p>{{end}}
   </figure>

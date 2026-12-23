@@ -67,6 +67,9 @@ type Data struct {
 	Access   *Access    `json:"access,omitempty"`
 	// Pictos : SVG autonome de chaque pictogramme (internal/picto).
 	Pictos map[string]string `json:"pictos"`
+	// Legend : légende unique du document (render.TopoLegend), sur la page de la table des
+	// secteurs : relais, grande voie, projet, voie fermée, pictogrammes, chemins, zones.
+	Legend []AnnotLegendItem `json:"legend"`
 }
 
 // CoverData : couverture composée : image (cadrée sur Focus), fond sans image, textes.
@@ -250,9 +253,8 @@ type Panorama struct {
 	Width   int    `json:"w"`
 	Height  int    `json:"h"`
 	Caption string `json:"caption"`
-	// Annots, AnnotLegend : annotations libres du panorama (absentes sans).
-	Annots      []Annot           `json:"annots,omitempty"`
-	AnnotLegend []AnnotLegendItem `json:"annot_legend,omitempty"`
+	// Annots : annotations libres du panorama (absentes sans).
+	Annots []Annot `json:"annots,omitempty"`
 }
 
 // Credit rôle + noms.
@@ -331,12 +333,8 @@ type Photo struct {
 	// facteur après les bornes min/max de la taille de base.
 	TextScale TextScale `json:"text_scale"`
 	Lines     []Line    `json:"lines"`
-	// Legend : types de relais à légender sous la photo (vide : aucune légende,
-	// toujours le cas hors overlay full).
-	Legend []LegendItem `json:"legend"`
-	// Annots, AnnotLegend : annotations libres de la photo et leur légende.
-	Annots      []Annot           `json:"annots"`
-	AnnotLegend []AnnotLegendItem `json:"annot_legend"`
+	// Annots : annotations libres de la photo (leur légende est dans Data.Legend).
+	Annots []Annot `json:"annots"`
 	// Zones : sous-secteurs zoomés sur cette photo de la vue d'ensemble (cadre et nom).
 	Zones []PhotoZone `json:"zones,omitempty"`
 }
@@ -377,12 +375,6 @@ type Relay struct {
 	X    float64 `json:"x"`
 	Y    float64 `json:"y"`
 	Type string  `json:"type"`
-}
-
-// LegendItem : un type de relais utilisé sur la photo, avec son libellé.
-type LegendItem struct {
-	Type  string `json:"type"`
-	Label string `json:"label"`
 }
 
 // Line : tracé d'une voie (coordonnées normalisées ; segments = c1x c1y c2x c2y x y).
