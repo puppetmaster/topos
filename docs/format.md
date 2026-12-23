@@ -508,7 +508,8 @@ aucune logique de date : c'est à l'auteur de le retirer.
 ## Traductions
 
 Un topo s'écrit dans sa langue principale (`lang`) et peut être publié dans d'autres langues (`langs`). Les traductions
-sont rangées à côté des données, jamais mêlées à elles : un topo sans traduction reste exactement le même.
+sont rangées à côté des données, jamais mêlées à elles : un topo sans traduction reste exactement le même. L'usage
+(éditeur, page web, PDF) est expliqué dans le guide [Traduire un topo](guide/traduire.md).
 
 - **Textes courts** (titre, noms, descriptions, approches, avertissements, légendes des photos et des illustrations,
   textes des annotations et de la couverture, rôles des crédits, titres des pages) : un fichier `i18n/<langue>.yaml`

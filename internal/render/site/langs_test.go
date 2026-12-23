@@ -17,6 +17,7 @@ func demoTree(t *testing.T, langs bool) string {
 		t.Fatal(err)
 	}
 	_ = os.RemoveAll(filepath.Join(dir, "build"))
+	monolingual(t, dir)
 	if !langs {
 		return dir
 	}
@@ -218,6 +219,26 @@ func TestSitePDFLangsFallback(t *testing.T) {
 	for name := range fileList(t, out) {
 		if strings.Contains(name, ".en.pdf") {
 			t.Errorf("%s : PDF traduit inventé", name)
+		}
+	}
+}
+
+// monolingual ramène une copie de la démo (bilingue) à sa seule langue principale : sans langs, sans « format: 5 »
+// ajouté pour elle, sans fichiers de traduction.
+func monolingual(t *testing.T, dir string) {
+	t.Helper()
+	yml := filepath.Join(dir, "topo.yaml")
+	b, err := os.ReadFile(yml)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.Replace(strings.TrimPrefix(string(b), "format: 5\n"), "langs: [en]\n", "", 1)
+	if err := os.WriteFile(yml, []byte(s), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"i18n", "intro.en.md", "sites/demo/i18n"} {
+		if err := os.RemoveAll(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

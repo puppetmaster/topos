@@ -38,6 +38,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   revoir » ; annuler la rend à jour. Le panneau d'un secteur indique ce qui reste à traduire, avec un lien vers ses
   lignes ; le menu Aperçu ouvre la page web et le PDF complet dans chaque langue, et la fenêtre « Pour l'imprimerie »
   demande la langue.
+- Topos multilingues, finitions : un guide, [Traduire un topo](docs/guide/traduire.md), et le topo de démonstration
+  (`examples/demo`, « Explorer l'exemple ») publié en français et en anglais.
 
 ## [0.21.0] - 2026-12-23
 
