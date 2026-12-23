@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.21.0] - 2026-12-23
+
 ### Ajouté
 - Éditeur, sous-secteurs sans photo d'ensemble : l'éditeur assemble la vue d'ensemble avec les photos des zones,
   côte à côte à la même hauteur, avec une petite marge. Chaque photo de zone en devient un zoom : cadres des zones et
@@ -951,7 +953,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.20.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/puppetmaster/topos/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/puppetmaster/topos/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/puppetmaster/topos/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/puppetmaster/topos/compare/v0.18.0...v0.19.0
