@@ -65,7 +65,7 @@ adb exec-out screencap -p > "$out/demarrage.png"
 
 step "reprise après plantage du moteur de la page"
 node "$here/cdp.mjs" "$port" crash
-wait_log "croquis.*moteur de la page arrêté" 30 || fail "onRenderProcessGone non appelé"
+wait_log "croquis.*\(moteur de la page arrêté\|page engine stopped\)" 30 || fail "onRenderProcessGone non appelé"
 grep "croquis.*moteur de la page arrêté" "$out/logcat.txt"
 second=$(node "$here/cdp.mjs" "$port" page 60) || fail "page non rouverte après le plantage"
 echo "$second"
