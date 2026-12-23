@@ -40,4 +40,9 @@
     <string name="notif_channel_desc">Shown while the topo editor is running.</string>
     <string name="notif_title">Croquis is open</string>
     <string name="notif_text">The editor is running: your changes are saved as you go.</string>
+    <string name="log_page_engine_gone">page engine stopped (%1$s)</string>
+    <string name="log_crash">crash</string>
+    <string name="log_low_memory">low memory</string>
+    <string name="log_not_written">%1$s: %2$s not written</string>
+    <string name="log_certificates">certificates</string>
 </resources>
