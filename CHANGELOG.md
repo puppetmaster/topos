@@ -15,6 +15,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   dans l'éditeur, le choix de la langue est dans l'aide (« ? ») et en pied de l'accueil. Le français reste la langue
   par défaut. Le PDF et le site suivent toujours la langue du topo (`lang` dans topo.yaml). Une langue de plus :
   un dossier `internal/i18n/locales/<langue>/` (mode d'emploi dans CONTRIBUTING.md).
+- Topos multilingues, première étape (format 5) : `langs:` dans topo.yaml liste les langues publiées en plus de la
+  langue principale ; les traductions sont rangées à côté des données (`i18n/<langue>.yaml` du topo et de chaque site,
+  `intro.<langue>.md`, `pages/<nom>.<langue>.md`), la clé d'une traduction étant le texte d'origine. `croquis check`
+  signale les traductions à revoir et celles devenues inutiles, et donne le taux de traduction de chaque langue. Le
+  site, le PDF et l'éditeur ne s'en servent pas encore (étapes suivantes) ; voir docs/format.md, « Traductions ».
 
 ## [0.21.0] - 2026-12-23
 

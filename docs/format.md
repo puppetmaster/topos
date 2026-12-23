@@ -61,6 +61,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 2 | 0.11 | Couvertures composées : clé `cover_design:` de `topo.yaml` et de `site.yaml`. L'éditeur écrit `format: 2` dans `topo.yaml` (ou dans `library.yaml` pour un site de bibliothèque) dès qu'une couverture composée est enregistrée ; un topo qui n'en a pas reste au format 1, lisible par les versions précédentes. |
 | 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`) abréviation (`abbr:`) et [sous-secteurs](#sous-secteurs) (`part:` d'une photo). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
 | 4 | 0.19 | Place d'une vue zoomée dans sa vue d'ensemble (`zoom:` d'une photo, voir [Sous-secteurs](#sous-secteurs)). L'éditeur écrit `format: 4` dès qu'un secteur enregistré en a une. |
+| 5 | 0.22 | Langues publiées en plus de la langue principale (`langs:` de `topo.yaml`, voir [Traductions](#traductions)). Les fichiers de traduction eux-mêmes ne demandent aucun format : une version plus ancienne les ignore. |
 
 ## Organisation des dossiers
 
@@ -70,11 +71,15 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 mon-topo/
   topo.yaml                         le topo (obligatoire)
   intro.md                          introduction (nom libre, cité par intro:)
+  intro.<langue>.md                 introduction traduite (facultatif, voir Traductions)
+  i18n/<langue>.yaml                traductions des textes de topo.yaml (facultatif)
   images/                           couverture, bannière, panorama du topo
   theme/theme.yaml                  thème propre au topo (facultatif)
   sites/<site>/site.yaml            un site (obligatoire pour chaque dossier de sites/)
   sites/<site>/sectors/<nn-xxx>.yaml  un secteur par fichier
   sites/<site>/pages/<nom>.md       pages libres du site
+  sites/<site>/pages/<nom>.<langue>.md  page traduite (facultatif)
+  sites/<site>/i18n/<langue>.yaml   traductions des textes du site, de ses secteurs et de ses voies (facultatif)
   sites/<site>/images/              photos du site
   build/                            sorties de croquis build (pdf/, site/, pdf-sites/) : jamais lues
   .corbeille/                       fichiers supprimés depuis l'éditeur : jamais lus
@@ -124,7 +129,8 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `title` | texte | **obligatoire** | Titre du topo. |
 | `subtitle` | texte | | Sous-titre (couverture, en-tête du site). |
 | `date` | texte | | Date d'édition, libre (`2026-01`). |
-| `lang` | `fr` \| `en` | `fr` | Langue des textes générés (libellés du PDF et du site) : une des langues traduites (`internal/i18n/locales/`). Toute autre valeur est refusée. |
+| `lang` | `fr` \| `en` | `fr` | Langue principale : celle dans laquelle le topo est écrit, et celle des textes générés (libellés du PDF et du site). Une des langues traduites (`internal/i18n/locales/`) ; toute autre valeur est refusée. |
+| `langs` | liste de langues | | Langues dans lesquelles le topo est publié en plus de `lang` (format 5), voir [Traductions](#traductions). `croquis check` signale une langue sans catalogue, en double ou égale à `lang`. |
 | `grading` | `french` \| `uiaa` \| `yds` \| `font` | `french` | Système de cotation de toutes les voies du topo. |
 | `theme` | texte | `default` | Thème : nom d'un thème embarqué, ou thème du dossier `theme/` du topo. |
 | `cover` | chemin | | Image de couverture du PDF, imprimée telle quelle (rien n'y est écrit). Sans elle ni `cover_design`, couverture générée (titre, auteurs et date sur une mosaïque de photos, sinon le panorama, sinon un aplat). |
@@ -498,6 +504,42 @@ la police des titres, avec un avertissement.
 `warning:` d'un site, d'un secteur ou d'une voie : une phrase de 200 caractères au plus, sur une ligne, sans caractère
 de contrôle, Markdown en ligne permis. À guillemeter dès qu'elle contient « : ». Le texte est toujours affiché, sans
 aucune logique de date : c'est à l'auteur de le retirer.
+
+## Traductions
+
+Un topo s'écrit dans sa langue principale (`lang`) et peut être publié dans d'autres langues (`langs`). Les traductions
+sont rangées à côté des données, jamais mêlées à elles : un topo sans traduction reste exactement le même.
+
+- **Textes courts** (titre, noms, descriptions, approches, avertissements, légendes des photos et des illustrations,
+  textes des annotations et de la couverture, rôles des crédits, titres des pages) : un fichier `i18n/<langue>.yaml`
+  dans le dossier du topo (textes de `topo.yaml`) et dans celui de chaque site (`site.yaml`, ses secteurs et leurs
+  voies). Dans une bibliothèque, les traductions d'un site vivent avec le site : tous les topos qui le reprennent en
+  profitent.
+- **Textes longs** (introduction, pages libres) : un fichier frère traduit en entier, `intro.<langue>.md` à côté de
+  `intro.md`, `pages/<nom>.<langue>.md` à côté de `pages/<nom>.md`. Sa première ligne garde l'empreinte de l'original
+  traduit, `<!-- source: sha256:… -->` : quand l'original change, la traduction est à revoir.
+
+```yaml
+# sites/<site>/i18n/en.yaml
+lang: en                      # facultatif ; s'il est là, égal au nom du fichier
+texts:
+  "Dalle facile aux bonnes prises.": "Easy slab with good holds."
+  "Suit une fissure évidente.": {text: "Follows an obvious crack.", review: true}
+```
+
+| Clé | Type | Description |
+|---|---|---|
+| `lang` | code de langue | Langue du fichier (`en`, `de`…) : celle de son nom. |
+| `texts` | table | Texte d'origine -> traduction. La traduction s'écrit seule, ou `{text, review}` ; `review: true` : le texte d'origine a changé depuis, traduction à revoir. |
+
+- La clé d'une traduction est le **texte d'origine**, tel qu'il est écrit dans les données : elle survit aux
+  renumérotations et aux déplacements, et un texte répété se traduit une seule fois. Quand le texte d'origine change,
+  l'éditeur reporte la traduction sous le nouveau texte et la marque `review: true`.
+- Un texte sans traduction est publié dans la langue principale.
+- Les **noms** (topo, sites, secteurs, voies, longueurs) sont des noms propres : ils restent tels quels, sauf s'ils
+  ont une entrée dans `texts`.
+- `croquis check` signale, sans bloquer, les traductions à revoir, les entrées dont le texte d'origine n'existe plus,
+  et donne pour chaque langue de `langs` le nombre de textes traduits.
 
 ## Textes Markdown
 

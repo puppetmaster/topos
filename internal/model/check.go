@@ -164,6 +164,12 @@ func (t *Topo) check(want issueScope) []Issue {
 			t.checkSector(c, st, s, slugs)
 		}
 	}
+	for _, st := range t.Sites {
+		t.checkSiteTranslations(c, st)
+	}
+	c.sc = scopeMeta
+	t.checkTranslations(c)
+	t.checkLangs(c)
 	return c.out
 }
 
