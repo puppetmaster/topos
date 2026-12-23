@@ -3,7 +3,8 @@
 // r.choice : { draws, why, crux, tips, frame } ou null ; r.autoFrame : cadre automatique donné par le serveur (lecture
 // seule). Le cadre du zoom est sur la photo du tracé principal (r.lines[0]) ; tiré à la souris, « Automatique » le retire.
 
-const CHOICE_LABELS = ['', 'Belle voie', 'Très belle voie', 'Incontournable']; // model.ChoiceLabels
+// nom de chaque note (1 à 3 dégaines), model.ChoiceLabels
+const choiceLabel = d => ['', tr('Belle voie'), tr('Très belle voie'), tr('Incontournable')][d];
 const CHOICE_FULL = 3; // model.FullPageDraws
 const CHOICE_TEXT_MAX = 2000; // model.MaxChoiceText
 
@@ -29,7 +30,7 @@ function choiceCard(r) {
   const c = r.choice;
   const card = h('details', { class: 'card', id: 'f-choice-card', open: c ? true : null },
     h('summary', null, h('span', { class: 'cardtitle' }, tr('Voie choisie')),
-      h('span', { class: 'cardsum', id: 'f-choice-sum' }, c ? [drawsIcons(c.draws), ' ', tr(CHOICE_LABELS[c.draws])] : tr('non'))));
+      h('span', { class: 'cardsum', id: 'f-choice-sum' }, c ? [drawsIcons(c.draws), ' ', choiceLabel(c.draws)] : tr('non'))));
   const set = fn => { field(fn); renderForm(); };
   const body = h('div', { class: 'cardbody' },
     h('label', { class: 'inline' }, h('input', { type: 'checkbox', id: 'f-choice', checked: !!c, onchange: ev => set(() => {
@@ -38,8 +39,8 @@ function choiceCard(r) {
   if (c) {
     body.append(
       h('div', { class: 'seg choiceseg', id: 'f-draws', role: 'group', 'aria-label': tr('Note') }, [1, 2, 3].map(d =>
-        h('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(c.draws === d), id: 'f-draws-' + d, title: tr(CHOICE_LABELS[d]),
-          onclick: () => set(() => { c.draws = d; }) }, drawsIcons(d), h('span', null, tr(CHOICE_LABELS[d]))))),
+        h('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(c.draws === d), id: 'f-draws-' + d, title: choiceLabel(d),
+          onclick: () => set(() => { c.draws = d; }) }, drawsIcons(d), h('span', null, choiceLabel(d))))),
       h('p', { class: 'note', id: 'f-choice-page' }, c.draws >= CHOICE_FULL ? tr('Fiche sur une page entière.') : tr('Fiche sur une demi-page.')),
       ...[['why', tr('Pourquoi on l\'aime')], ['crux', tr('Le pas clé')], ['tips', tr('Conseils, descente')]].map(([k, lab]) =>
         h('label', null, lab, h('textarea', { id: 'f-choice-' + k, rows: 3, maxlength: CHOICE_TEXT_MAX, value: c[k] || '',

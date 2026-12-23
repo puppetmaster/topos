@@ -179,7 +179,7 @@ func ChoiceFrame(routes []*Route, r *Route) (photo string, frame [4]float64, ok 
 }
 
 // FramePoints : points du tracé principal de la voie à garder dans le zoom : tracé effectif
-// (départ commun compris, à défaut le tracé propre) et autres départs.
+// (départ commun compris, à défaut le tracé propre), autres départs et pastille placée à la main.
 func (r *Route) FramePoints(routes []*Route) [][2]float64 {
 	if r.Line == nil {
 		return nil
@@ -191,6 +191,9 @@ func (r *Route) FramePoints(routes []*Route) [][2]float64 {
 	pts := slices.Clone(l.Points)
 	for _, s := range r.Line.Starts {
 		pts = append(pts, s.Points...)
+	}
+	if r.Line.Label != nil {
+		pts = append(pts, *r.Line.Label)
 	}
 	return pts
 }

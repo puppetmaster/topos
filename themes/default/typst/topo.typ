@@ -2083,42 +2083,40 @@
   v(1.4mm * k)
   text(font: f-title, weight: "bold", size: (if full { 8.5pt } else { 7.5pt }) * k, fill: c-accent, upper(c.label))
 }))
-// gros plan fondu dans la page : la photo, sans bord ni coin, se dissout dans le fond de la page, largement du côté
-// des textes (à droite), à peine sur les autres bords ; le cadre (fractions de la photo) tient dans la partie nette,
-// centré, et la photo remplit la boîte quand elle le peut
-#let fade-l = 0.05
-#let fade-r = 0.28
-#let fade-y = 0.06
-#let choice-zoom(z, zw, zh) = {
+// gros plan à fond perdu : la photo couvre toute sa place (w × h, des bords du papier jusqu'aux textes) et se fond
+// dans la page du côté des textes seulement. Le cadre (fractions de la photo) tient, centré, dans la partie nette :
+// hors du fondu et en retrait de inset (l, t, b) le long des bords du papier ; la photo y est agrandie au besoin.
+#let fade-r = 0.32
+#let choice-zoom(z, w, h, inset: (0pt, 0pt, 0pt)) = {
   let ph = z.photo
   let (fx, fy, fw, fh) = z.frame
+  let (il, it, ib) = inset
   let ar = ph.w / ph.h
-  // partie nette de la boîte, où tient le cadre
-  let (nx, nw) = (zw * fade-l, zw * (1 - fade-l - fade-r))
-  let (ny, nh) = (zh * fade-y, zh * (1 - 2 * fade-y))
-  let pw = calc.min(nw / fw, nh * ar / fh)
+  let fd = w * fade-r                 // largeur du fondu
+  let (sw, sh) = (w - fd / 2 - il, h - it - ib)
+  let pw = calc.max(w, h * ar, calc.min(sw / fw, sh * ar / fh))
   let phh = pw / ar
-  let dx = nx + nw / 2 - (fx + fw / 2) * pw
-  let dy = ny + nh / 2 - (fy + fh / 2) * phh
-  if pw >= zw { dx = calc.min(0pt, calc.max(zw - pw, dx)) } else { dx = (zw - pw) / 2 }
-  if phh >= zh { dy = calc.min(0pt, calc.max(zh - phh, dy)) } else { dy = (zh - phh) / 2 }
-  // la partie visible de la photo, dont les bords se fondent
-  let (vx0, vx1) = (calc.max(0pt, dx), calc.min(zw, dx + pw))
-  let (vy0, vy1) = (calc.max(0pt, dy), calc.min(zh, dy + phh))
-  let (vw, vh) = (vx1 - vx0, vy1 - vy0)
+  let dx = calc.min(0pt, calc.max(w - pw, il + sw / 2 - (fx + fw / 2) * pw))
+  let dy = calc.min(0pt, calc.max(h - phh, it + sh / 2 - (fy + fh / 2) * phh))
   let bg = rgb(data.colors.background)
-  let clear = bg.transparentize(100%)
-  let fade(x, y, w, h, g) = place(top + left, dx: x, dy: y, rect(width: w, height: h, stroke: none, fill: g))
-  box(width: zw, height: zh, clip: true, {
+  let g = gradient.linear((bg.transparentize(100%), 0%), (bg.transparentize(55%), 45%), (bg, 100%))
+  box(width: w, height: h, clip: true, {
     place(top + left, dx: dx, dy: dy, draw-photo(ph, pw, phh, meta: false, corners: false))
-    // chaque fondu déborde d'un point au-delà du bord : pas de filet laissé par l'anticrénelage
-    let e = 1pt
-    fade(vx0 - e, vy0 - e, vw * fade-l * 2 + e, vh + 2 * e, gradient.linear(bg, clear))
-    fade(vx1 - vw * fade-r, vy0 - e, vw * fade-r + e, vh + 2 * e, gradient.linear(clear, bg))
-    fade(vx0 - e, vy0 - e, vw + 2 * e, vh * fade-y + e, gradient.linear(bg, clear, angle: 90deg))
-    fade(vx0 - e, vy1 - vh * fade-y, vw + 2 * e, vh * fade-y + e, gradient.linear(clear, bg, angle: 90deg))
+    // déborde d'un point : pas de filet laissé par l'anticrénelage
+    place(top + left, dx: w - fd, dy: -1pt, rect(width: fd + 1pt, height: h + 2pt, stroke: none, fill: g))
   })
 }
+// le gros plan d'une fiche placé à fond perdu : du bord gauche du papier jusqu'à zw dans la fiche ; jusqu'au bord
+// haut du papier si la fiche ouvre sa page (to-top), jusqu'au bord bas si elle la finit (to-bottom). Le tracé
+// garde la marge de la page le long de ces bords.
+#let choice-bleed(z, zw, hh, to-top, to-bottom) = context {
+  let p = here().position()
+  let x0 = p.x + bleed
+  let y0 = if to-top { p.y + bleed } else { 0pt }
+  let y1 = if to-bottom { ph - p.y - hh + bleed } else { 0pt }
+  place(top + left, dx: -x0, dy: -y0, choice-zoom(z, x0 + zw, y0 + hh + y1, inset: (x0, y0, y1)))
+}
+
 // vignette de la photo entière, le cadre du gros plan dessiné dessus
 #let choice-thumb(z, tw) = {
   let ph = z.photo
@@ -2159,8 +2157,16 @@
   if c.at("pitches", default: 0) > 0 { items.push([#str(c.pitches) #L.choice_pitches]) }
   if c.at("bolts", default: 0) > 0 { items.push([#str(c.bolts) #L.bolts]) }
   if c.orientation != "" { items.push([#strong(L.choice_orientation) #c.orientation]) }
-  items.push([#strong(L.choice_openers) #c.route.openers])
   text(size: 8.5pt * k, fill: c-muted, items.join([ #h(1mm)·#h(1mm) ]))
+}
+// les ouvreurs, mis en avant sous le nom : leur nom en gras, précédé d'un libellé discret
+#let choice-openers(c, full) = {
+  let o = c.route.at("openers", default: "")
+  if o != "" {
+    text(size: 7.5pt * k, weight: "bold", tracking: 0.6pt, fill: c-accent, upper(L.choice_openers))
+    h(2mm * k)
+    text(size: (if full { 12pt } else { 10.5pt }) * k, weight: "bold", style: "italic", o)
+  }
 }
 #let choice-head(c, full) = {
   let big = if full { 20pt } else { 15pt }
@@ -2173,6 +2179,8 @@
     grade-badge(c.route, size: if full { 14pt } else { 11pt }))
   v(1.2mm * k, weak: true)
   line(length: 100%, stroke: 0.8pt + c-accent)
+  v(1.6mm * k, weak: true)
+  choice-openers(c, full)
   v(1mm * k, weak: true)
   choice-facts(c)
 }
@@ -2183,35 +2191,33 @@
     ..if c.at("zoom", default: none) != none { (choice-thumb(c.zoom, w * 0.36),) },
     [#strong(L.choice_sector) \ #c.sector · #c.sector_routes #L.routes#if scope == "" [ \ #L.choice_see #L.page #context counter(page).at(label("sec-" + c.sector_key)).first()]])
 })
-// une fiche : i, indice dans data.choices (ancre) ; n, m : rang et nombre de fiches du chapitre
-#let choice-sheet(c, i, n, m) = {
+// une fiche : le gros plan à gauche, à fond perdu ; à droite, l'en-tête (numéro, nom, cotation), les textes, la note
+// (dégaines) en haut à droite des textes et, en pleine page, l'encadré du secteur. opens, closes : la fiche ouvre ou
+// finit sa page (la photo va alors jusqu'au bord du papier). Sans tracé, la fiche n'a que ses textes.
+#let choice-sheet(c, i, n, m, opens: true, closes: true) = {
   let full = c.full
   let hh = if full { ch } else { (ch - 7mm) / 2 }
   let zoom = c.at("zoom", default: none)
-  block(width: cw, height: hh, breakable: false, above: 0pt, below: if full { 0pt } else { 6mm }, {
+  let zw = if zoom == none { 0pt } else if full { cw * 0.55 } else { cw * 0.42 }
+  let gap = if zoom == none { 0pt } else { 2mm * k }
+  let tw = cw - zw - gap
+  block(width: cw, height: hh, breakable: false, above: 0pt, below: if full { 0pt } else { 7mm }, {
     [#metadata(none)#label("choice-" + str(i))]
-    grid(columns: (cw,), rows: (auto, 1fr, auto), row-gutter: 3mm * k,
+    if zoom != none { choice-bleed(zoom, zw, hh, opens or full, closes or full) }
+    pad(left: zw + gap, block(width: tw, height: hh, grid(columns: (tw,), rows: (auto, 1fr, auto), row-gutter: 3mm * k,
       choice-head(c, full),
       layout(sz => {
-        let gap = 1mm * k // le fondu de la photo fait la gouttière
-        // la photo à gauche (plus large en pleine page), les textes à droite ; sans tracé, les textes seuls
-        let zw = if zoom == none { 0pt } else if full { sz.width * 0.6 } else { sz.width * 0.45 }
-        let tw = sz.width - zw - (if zoom == none { 0pt } else { gap })
-        // textes à gauche, la note (cotation et dégaines) en haut à droite
         let rating = choice-rating(c, full)
         let rw = measure(rating).width
-        let xw = tw - rw - 5mm * k
+        let xw = sz.width - rw - 5mm * k
         let texts(h) = grid(columns: (xw, rw), column-gutter: 5mm * k, choice-fit(c, xw, h), rating)
-        let side = if full {
-          let box-h = measure(choice-sector(c, tw)).height
-          block(width: tw, height: sz.height, grid(rows: (1fr, auto), row-gutter: 3mm,
-            texts(sz.height - box-h - 3mm), choice-sector(c, tw)))
+        if full {
+          let box-h = measure(choice-sector(c, sz.width)).height
+          block(width: sz.width, height: sz.height, grid(rows: (1fr, auto), row-gutter: 3mm,
+            texts(sz.height - box-h - 3mm), choice-sector(c, sz.width)))
         } else { texts(sz.height) }
-        if zoom == none { side } else {
-          grid(columns: (zw, tw), column-gutter: gap, choice-zoom(zoom, zw, sz.height), side)
-        }
       }),
-      align(right, text(size: 7.5pt * k, fill: c-muted, L.choice_sheet.replace("{0}", str(n)).replace("{1}", str(m)))))
+      align(right, text(size: 7.5pt * k, fill: c-muted, L.choice_sheet.replace("{0}", str(n)).replace("{1}", str(m)))))))
   })
 }
 // le chapitre : titre, légende des dégaines, table (n°, voie, secteur, cotation, dégaines, page),
@@ -2235,10 +2241,12 @@
     ..list.map(((i, c)) => (choice-num(c, 8pt * k), link(label("choice-" + str(i)), strong(c.route.name)), c.sector,
       grade-badge(c.route), draws-icons(c.draws, 7mm * k), link(label("choice-" + str(i)), choice-page(i)))).flatten())
   let m = list.len()
+  let run = 0 // rang de la demi-page dans sa suite : paire en haut de page, impaire en bas
   for (n, (i, c)) in list.enumerate() {
     // une fiche pleine page sur sa page ; les demi-pages commencent en haut d'une page, puis se suivent deux par deux
-    if c.full or n == 0 or list.at(n - 1).at(1).full { pagebreak(weak: true) }
-    choice-sheet(c, i, n + 1, m)
+    if c.full or n == 0 or list.at(n - 1).at(1).full { pagebreak(weak: true); run = 0 }
+    choice-sheet(c, i, n + 1, m, opens: calc.even(run), closes: calc.odd(run))
+    if not c.full { run += 1 }
   }
 }
 #let site-choices(slug) = choices.enumerate().filter(((i, c)) => c.at("site", default: "") == slug)

@@ -497,7 +497,7 @@ const pullWho = by => (by && by.length ? (by.length > 2 ? by.slice(0, 2).join(',
 // stepText : l'étape envoyée par le serveur (en français, comparée à STEPS) dans la langue de l'interface
 const STEP_TEXT = [['Préparation des dépôts', tr('Préparation des dépôts')], ['Sauvegarde des données', tr('Sauvegarde des données')],
   ['Mise en ligne par ', tr('Mise en ligne par ')], ['Envoi vers le dépôt', tr('Envoi vers le dépôt')], ['Envoi du site à ', tr('Envoi du site à ')],
-  ['Activation du site sur ', tr('Activation du site sur ')], ['Construction du PDF', tr('Construction du PDF')], ['PDF du site ', tr('PDF du site ')],
+  ['Activation du site sur ', tr('Activation du site sur ')], ['Construction du PDF', tr('Construction du PDF')], ['PDF du site ', tr('PDF du site ')], ['Fascicule des voies choisies ', tr('Fascicule des voies choisies ')],
   ['Construction du site', tr('Construction du site')]];
 const stepText = s => { for (const [fr, x] of STEP_TEXT) if (s.startsWith(fr)) return x + s.slice(fr.length); return s; };
 
