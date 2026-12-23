@@ -3,13 +3,14 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
 	"encoding/hex"
-	"fmt"
 	"html"
 	"io/fs"
 	"mime"
@@ -246,10 +247,10 @@ func New(opts Options) (*Server, error) {
 	if standalone {
 		topoPath, err := safefs.Resolve(dir, dir, "topo.yaml")
 		if err != nil {
-			return nil, fmt.Errorf("%s ne contient pas de topo.yaml : %w", dir, err)
+			return nil, i18n.Errorf("%s ne contient pas de topo.yaml : %w", dir, err)
 		}
 		if st, err := os.Stat(topoPath); err != nil || st.IsDir() {
-			return nil, fmt.Errorf("%s ne contient pas de topo.yaml", dir)
+			return nil, i18n.Errorf("%s ne contient pas de topo.yaml", dir)
 		}
 	} else if _, err := model.OpenLibrary(dir); err != nil {
 		return nil, err
@@ -258,6 +259,9 @@ func New(opts Options) (*Server, error) {
 	logf := opts.Logf
 	if logf == nil {
 		logf = func(string, ...any) {}
+	}
+	if out := logf; true {
+		logf = func(f string, a ...any) { out(i18n.S(f), a...) } // journal dans la langue du processus
 	}
 	// Le cache vit dans le dossier de cache de l'utilisateur ; à défaut, sous
 	// <dossier>/build (jamais dans /tmp, partagé entre utilisateurs).
@@ -529,6 +533,7 @@ func (s *Server) Handler() http.Handler {
 	m := http.NewServeMux()
 	mux := routes{s, m}
 	web, _ := fs.Sub(webFS, "web")
+	mux.HandleFunc("GET /_edit/i18n.js", serveI18nJS)
 	mux.HandleFunc("GET /_edit/belays.svg", handleBelaySprite)
 	mux.HandleFunc("GET /_edit/pictos.svg", handlePictoSprite)
 	mux.HandleFunc("GET /_edit/about.json", func(w http.ResponseWriter, r *http.Request) {
@@ -545,7 +550,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /_edit/", http.StripPrefix("/_edit/", noCache(editorCSP(http.FileServerFS(web)))))
 	page := func(w http.ResponseWriter, r *http.Request) {
 		b, _ := fs.ReadFile(web, "edit.html")
-		b = editPage(b)
+		b = editPage(b, i18n.ReqLang(r))
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("Content-Security-Policy", editorCSPValue)
@@ -686,7 +691,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /media/site/{site}/{path...}", s.handleMediaSite)
 	mux.HandleFunc("GET /media/topo/{topo}/{path...}", s.handleMediaTopo)
 	mux.HandleFunc("GET /media/{path...}", s.handleMedia)
-	return s.active(s.guard(m, s.allowedHosts, s.editorPort, false))
+	return i18n.Middleware(s.active(s.guard(m, s.allowedHosts, s.editorPort, false)))
 }
 
 // PreviewHandler renvoie le routeur de l'aperçu : les pages web des topos (avec le
@@ -788,7 +793,7 @@ func (s *Server) guard(next http.Handler, hosts map[string]bool, port string, pr
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Content-Security-Policy", "frame-ancestors 'none'")
 		if !hosts[r.Host] {
-			http.Error(w, "hôte non autorisé", http.StatusForbidden)
+			http.Error(w, i18n.T(i18n.WriterLang(w), "hôte non autorisé"), http.StatusForbidden)
 			return
 		}
 		// retour de l'hébergeur (connexion OAuth) : dans le navigateur du système, sans le cookie de
@@ -798,7 +803,7 @@ func (s *Server) guard(next http.Handler, hosts map[string]bool, port string, pr
 			return
 		}
 		if crossSiteRead(r) {
-			http.Error(w, "requête d'un autre site refusée", http.StatusForbidden)
+			http.Error(w, i18n.T(i18n.WriterLang(w), "requête d'un autre site refusée"), http.StatusForbidden)
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -806,11 +811,11 @@ func (s *Server) guard(next http.Handler, hosts map[string]bool, port string, pr
 			// Origin, seul Sec-Fetch-Site: same-origin est accepté.
 			if o := r.Header.Get("Origin"); o != "" {
 				if o != s.expectedOrigin(r, preview) {
-					http.Error(w, "origine non autorisée", http.StatusForbidden)
+					http.Error(w, i18n.T(i18n.WriterLang(w), "origine non autorisée"), http.StatusForbidden)
 					return
 				}
 			} else if r.Header.Get("Sec-Fetch-Site") != "same-origin" {
-				http.Error(w, "origine absente", http.StatusForbidden)
+				http.Error(w, i18n.T(i18n.WriterLang(w), "origine absente"), http.StatusForbidden)
 				return
 			}
 		}
@@ -866,7 +871,7 @@ func (s *Server) authorized(w http.ResponseWriter, r *http.Request, port string)
 			`"><title>Croquis</title><p><a href="` + target + `">Ouvrir Croquis</a></p>`))
 		return false
 	}
-	http.Error(w, "jeton d'accès manquant ou invalide (ouvrez l'adresse affichée au démarrage, avec ?token=…)", http.StatusForbidden)
+	http.Error(w, i18n.T(i18n.WriterLang(w), "jeton d'accès manquant ou invalide (ouvrez l'adresse affichée au démarrage, avec ?token=…)"), http.StatusForbidden)
 	return false
 }
 

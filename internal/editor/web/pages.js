@@ -37,17 +37,17 @@ function docEditor(o) {
   try { if (localStorage.getItem(DOC_MODE_KEY) === 'source') mode = 'source'; } catch (e) { /* stockage indisponible */ }
   let md = o.value || '', visDirty = false, loading = 0;
   // ----- mode avancé : Markdown + aperçu -----
-  const ta = h('textarea', { class: 'mdedit docta', spellcheck: true, 'aria-label': o.label + ' (Markdown)', placeholder: o.placeholder || '' });
-  const prev = h('div', { class: 'mdprev docprev', 'aria-label': 'Aperçu : ' + o.label });
+  const ta = h('textarea', { class: 'mdedit docta', spellcheck: true, 'aria-label': o.label + tr(' (Markdown)'), placeholder: o.placeholder || '' });
+  const prev = h('div', { class: 'mdprev docprev', 'aria-label': tr('Aperçu : ') + o.label });
   // ----- mode visuel : zone éditable -----
-  const vis = h('div', { class: 'docvis', id: o.id, role: 'textbox', 'aria-multiline': String(!o.inline), 'aria-label': o.label, spellcheck: 'true', 'data-placeholder': o.compact && o.placeholder ? o.placeholder : 'Écrivez ici…' });
+  const vis = h('div', { class: 'docvis', id: o.id, role: 'textbox', 'aria-multiline': String(!o.inline), 'aria-label': o.label, spellcheck: 'true', 'data-placeholder': o.compact && o.placeholder ? o.placeholder : tr('Écrivez ici…') });
   // la feuille (page claire, comme le PDF) posée sur un fond : ses bords se voient, quel que soit le thème
   const desk = h('div', { class: 'docdesk' }, vis);
   desk.addEventListener('mousedown', ev => { if (ev.target === desk) { ev.preventDefault(); vis.focus(); } }); // clic à côté de la feuille : on écrit
   const words = h('span', { class: 'note docwords', 'aria-live': 'off' });
-  const fsBtn = h('button', { class: 'btn sm icon docfsbtn', type: 'button', 'aria-pressed': 'false', 'aria-label': 'Plein écran', title: 'Écrire en plein écran (Échap pour sortir)' });
+  const fsBtn = h('button', { class: 'btn sm icon docfsbtn', type: 'button', 'aria-pressed': 'false', 'aria-label': tr('Plein écran'), title: tr('Écrire en plein écran (Échap pour sortir)') });
   fsBtn.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>';
-  const modeBtn = h('button', { class: 'btn sm docmode', type: 'button', 'aria-pressed': 'false', title: 'Mode avancé : les symboles Markdown (**gras**, ## titre…), avec l\'aperçu à côté' }, 'Markdown');
+  const modeBtn = h('button', { class: 'btn sm docmode', type: 'button', 'aria-pressed': 'false', title: tr('Mode avancé : les symboles Markdown (**gras**, ## titre…), avec l\'aperçu à côté') }, tr('Markdown'));
   let root;
   const value = () => {
     if (mode === 'source') return ta.value;
@@ -90,10 +90,10 @@ function docEditor(o) {
   // Image (pages des sites) : bloc non éditable, déplaçable à la souris (glisser-déposer entre deux blocs). Choisie
   // (clic, Tab), elle remplace la barre de texte par la sienne (imgBar) : taille, position, légende, monter, descendre,
   // retirer. Taille et position : comme sur le site (fig-*).
-  const SIZES = [['small', 'Petite', 'Un tiers de la largeur'], ['medium', 'Moyenne', 'La moitié de la largeur'], ['large', 'Grande', 'Toute la largeur']];
+  const SIZES = [['small', tr('Petite'), tr('Un tiers de la largeur')], ['medium', tr('Moyenne'), tr('La moitié de la largeur')], ['large', tr('Grande'), tr('Toute la largeur')]];
   // positions, chacune avec un petit schéma (l'image en plein, le texte en traits) et ce qu'elle fait dans le PDF
-  const POSES = [['left', 'Gauche', 'À gauche : le texte qui suit l\'habille à droite (petite ou moyenne)'], ['center', 'Centre', 'Centrée, seule sur sa ligne'],
-    ['middle', 'Milieu', 'Au milieu : dans le PDF, le texte qui suit l\'entoure (petite ou moyenne)'], ['right', 'Droite', 'À droite : le texte qui suit l\'habille à gauche (petite ou moyenne)']];
+  const POSES = [['left', tr('Gauche'), tr('À gauche : le texte qui suit l\'habille à droite (petite ou moyenne)')], ['center', tr('Centre'), tr('Centrée, seule sur sa ligne')],
+    ['middle', tr('Milieu'), tr('Au milieu : dans le PDF, le texte qui suit l\'entoure (petite ou moyenne)')], ['right', tr('Droite'), tr('À droite : le texte qui suit l\'habille à gauche (petite ou moyenne)')]];
   const POSE_ICON = {
     left: '<rect x="1" y="2" width="7" height="7" rx="1"/><path d="M10 3h9M10 6h9M10 9h9M1 12h18"/>',
     center: '<path d="M1 2h18"/><rect x="6" y="4" width="8" height="6" rx="1"/><path d="M1 12h18"/>',
@@ -107,13 +107,13 @@ function docEditor(o) {
   }
   function imgBlock(src, cap, size, pos) {
     const fig = h('figure', { class: 'docimg', contenteditable: 'false', draggable: 'true', 'data-src': src, 'data-cap': cap || '', 'data-size': size || '', 'data-pos': pos || '',
-      tabindex: 0, 'aria-label': 'Image ' + (cap || src) + ' : glisser pour la déplacer' });
-    const caption = h('figcaption', null, cap || 'Sans légende');
+      tabindex: 0, 'aria-label': tr('Image ') + (cap || src) + tr(' : glisser pour la déplacer') });
+    const caption = h('figcaption', null, cap || tr('Sans légende'));
     const touch = () => { figClass(fig); visDirty = true; changed(); };
     const editCap = async () => {
-      const r = await dialog({ title: 'Légende de l\'image', confirm: 'OK', fields: [{ label: 'Légende', value: fig.dataset.cap, maxlength: 300 }] });
+      const r = await dialog({ title: tr('Légende de l\'image'), confirm: 'OK', fields: [{ label: tr('Légende'), value: fig.dataset.cap, maxlength: 300 }] });
       if (!r) return;
-      fig.dataset.cap = r[0].trim(); caption.textContent = fig.dataset.cap || 'Sans légende'; touch();
+      fig.dataset.cap = r[0].trim(); caption.textContent = fig.dataset.cap || tr('Sans légende'); touch();
     };
     // monter / descendre : passe de l'autre côté du bloc voisin
     const move = d => {
@@ -123,12 +123,12 @@ function docEditor(o) {
       touch(); fig.scrollIntoView({ block: 'nearest' }); fig.focus();
     };
     const url = o.images && o.images[src];
-    fig.append(url ? h('img', { src: mediaAt(url, 800), alt: cap || '', draggable: 'false', decoding: 'async' }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + src), caption,
-      h('span', { class: 'docimg-pdf', 'aria-hidden': 'true' }, 'PDF : entourée'));
+    fig.append(url ? h('img', { src: mediaAt(url, 800), alt: cap || '', draggable: 'false', decoding: 'async' }) : h('p', { class: 'note warn' }, tr('Image introuvable dans le site : ') + src), caption,
+      h('span', { class: 'docimg-pdf', 'aria-hidden': 'true' }, tr('PDF : entourée')));
     // actions de la barre de l'image (imgBar)
     fig._img = {
       set: (k, v) => { fig.dataset[k] = fig.dataset[k] === v ? '' : v; touch(); },
-      cap: t => { fig.dataset.cap = t; caption.textContent = t || 'Sans légende'; visDirty = true; changed(); },
+      cap: t => { fig.dataset.cap = t; caption.textContent = t || tr('Sans légende'); visDirty = true; changed(); },
       move, editCap,
       remove: () => { const next = fig.nextElementSibling; fig.remove(); visDirty = true; changed(); hideImgBar(); if (next && next.focus) vis.focus(); },
     };
@@ -153,7 +153,7 @@ function docEditor(o) {
     const seq = ++loading;
     vis.contentEditable = 'false'; vis.classList.add('loading');
     let tree = [];
-    try { tree = await parse(text); } catch (e) { toast('Mise en forme impossible : ' + e.message, 'err'); }
+    try { tree = await parse(text); } catch (e) { toast(tr('Mise en forme impossible : ') + e.message, 'err'); }
     if (seq !== loading) return;
     const nodes = tree.flatMap(visNode).filter(Boolean);
     vis.replaceChildren(...(nodes.length ? nodes : [h('p', null, h('br'))]));
@@ -169,9 +169,9 @@ function docEditor(o) {
     try { tree = await parse(ta.value); } catch (e) { prev.replaceChildren(h('p', { class: 'note warn' }, e.message)); return; }
     if (seq !== pseq) return;
     const out = tree.map(n => n.t === 'img'
-      ? h('figure', { class: 'pagefig' + (n.size ? ' fig-' + n.size : '') + (n.pos ? ' fig-' + n.pos : '') }, o.images && o.images[n.src] ? h('img', { src: mediaAt(o.images[n.src], 800), alt: n.cap, decoding: 'async' }) : h('p', { class: 'note warn' }, 'Image introuvable dans le site : ' + n.src), n.cap ? h('figcaption', null, n.cap) : null)
+      ? h('figure', { class: 'pagefig' + (n.size ? ' fig-' + n.size : '') + (n.pos ? ' fig-' + n.pos : '') }, o.images && o.images[n.src] ? h('img', { src: mediaAt(o.images[n.src], 800), alt: n.cap, decoding: 'async' }) : h('p', { class: 'note warn' }, tr('Image introuvable dans le site : ') + n.src), n.cap ? h('figcaption', null, n.cap) : null)
       : mdNode(n)).filter(Boolean);
-    prev.replaceChildren(...(out.length ? out : [h('p', { class: 'note' }, 'L\'aperçu apparaît ici.')]));
+    prev.replaceChildren(...(out.length ? out : [h('p', { class: 'note' }, tr('L\'aperçu apparaît ici.'))]));
   }
   const schedulePreview = () => { clearTimeout(ptimer); ptimer = setTimeout(renderPreview, 250); };
   ta.addEventListener('input', () => { md = ta.value; schedulePreview(); changed(); });
@@ -238,15 +238,15 @@ function docEditor(o) {
     const sel = getSelection();
     const range = sel && sel.rangeCount && vis.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
     const a = inTag('A');
-    const r = await dialog({ title: a ? 'Modifier le lien' : 'Ajouter un lien', confirm: 'OK', fields: [{ label: 'Adresse (https://…)', value: a ? a.dataset.href : 'https://', maxlength: 500 }],
-      body: a ? [h('p', { class: 'note' }, 'Videz l\'adresse pour retirer le lien.')] : [] });
+    const r = await dialog({ title: a ? tr('Modifier le lien') : tr('Ajouter un lien'), confirm: 'OK', fields: [{ label: tr('Adresse (https://…)'), value: a ? a.dataset.href : 'https://', maxlength: 500 }],
+      body: a ? [h('p', { class: 'note' }, tr('Videz l\'adresse pour retirer le lien.'))] : [] });
     if (!r) return;
     vis.focus();
     if (range) { sel.removeAllRanges(); sel.addRange(range); }
     const href = r[0].trim();
     if (a) { if (href) { a.dataset.href = href; a.title = href; } else a.replaceWith(...a.childNodes); visDirty = true; changed(); return; }
     if (!href || href === 'https://') return;
-    if (!/^(https?:|mailto:)/i.test(href)) { toast('Adresse en http://, https:// ou mailto: seulement', 'err'); return; }
+    if (!/^(https?:|mailto:)/i.test(href)) { toast(tr('Adresse en http://, https:// ou mailto: seulement'), 'err'); return; }
     if (range && !range.collapsed) {
       const el = h('a', { 'data-href': href, title: href });
       el.append(range.extractContents()); range.insertNode(el);
@@ -261,29 +261,29 @@ function docEditor(o) {
     const after = blockOf() || vis.lastElementChild;
     const rel = await o.insertImage();
     if (!rel) return;
-    const fig = imgBlock(rel, 'Légende de la photo');
+    const fig = imgBlock(rel, tr('Légende de la photo'));
     if (after && after.parentNode === vis) after.after(fig); else if (after) after.closest('ul,ol,blockquote').after(fig); else vis.append(fig);
     if (!fig.nextElementSibling) fig.after(h('p', null, h('br')));
     visDirty = true; changed(); vis.focus(); if (sel) sel.collapse(fig.nextElementSibling, 0);
   }
   // ----- barre de l'image choisie : à la place de la barre de texte (sur téléphone, en bas de l'écran) -----
   let curFig = null;
-  const imgBar = h('div', { class: 'docimgbar', role: 'toolbar', 'aria-label': 'Image choisie', hidden: true });
+  const imgBar = h('div', { class: 'docimgbar', role: 'toolbar', 'aria-label': tr('Image choisie'), hidden: true });
   const segBtn = (label, title, k, v) => h('button', { class: 'btn sm', type: 'button', title, 'aria-label': title, 'data-k': k, 'data-v': v, onmousedown: ev => ev.preventDefault(),
     onclick: () => { if (curFig) curFig._img.set(k, v); } }, label);
-  const capIn = h('input', { type: 'text', class: 'docimgcap', placeholder: 'Légende', maxlength: 300, 'aria-label': 'Légende de l\'image',
+  const capIn = h('input', { type: 'text', class: 'docimgcap', placeholder: tr('Légende'), maxlength: 300, 'aria-label': tr('Légende de l\'image'),
     oninput: () => { if (curFig) curFig._img.cap(capIn.value.trim()); } });
   const barBtn = (label, title, fn, cls) => h('button', { class: 'btn sm' + (cls ? ' ' + cls : ''), type: 'button', title, 'aria-label': title, onmousedown: ev => ev.preventDefault(), onclick: () => { if (curFig) fn(curFig); } }, label);
   imgBar.append(
-    h('div', { class: 'imggrp' }, h('span', { class: 'imglbl' }, 'Taille'),
+    h('div', { class: 'imggrp' }, h('span', { class: 'imglbl' }, tr('Taille')),
       h('div', { class: 'seg' }, ...SIZES.map(([v, l, t]) => segBtn(l, t, 'size', v)))),
-    h('div', { class: 'imggrp' }, h('span', { class: 'imglbl' }, 'Position'),
+    h('div', { class: 'imggrp' }, h('span', { class: 'imglbl' }, tr('Position')),
       h('div', { class: 'seg' }, ...POSES.map(([v, l, t]) => { const b = segBtn('', t, 'pos', v); b.append(poseIcon(v), h('span', null, l)); return b; }))),
     h('div', { class: 'imggrp imgcapgrp' }, capIn),
     h('div', { class: 'imggrp' },
-      barBtn('↑ Monter', 'Monter l\'image (avant le bloc précédent)', f => f._img.move(-1)),
-      barBtn('↓ Descendre', 'Descendre l\'image (après le bloc suivant)', f => f._img.move(1)),
-      barBtn('Retirer', 'Retirer l\'image du texte (le fichier reste dans le site)', f => f._img.remove(), 'danger')));
+      barBtn('↑ Monter', tr('Monter l\'image (avant le bloc précédent)'), f => f._img.move(-1)),
+      barBtn('↓ Descendre', tr('Descendre l\'image (après le bloc suivant)'), f => f._img.move(1)),
+      barBtn(tr('Retirer'), tr('Retirer l\'image du texte (le fichier reste dans le site)'), f => f._img.remove(), 'danger')));
   function syncImgBar() {
     if (!curFig) return;
     for (const b of imgBar.querySelectorAll('[data-k]')) b.setAttribute('aria-pressed', String(curFig.dataset[b.dataset.k] === b.dataset.v));
@@ -310,21 +310,21 @@ function docEditor(o) {
     return b;
   };
   const tools = {
-    bold: tb(h('b', null, 'G'), 'Gras (Ctrl+B)', () => exec('bold'), { state: 1 }),
-    italic: tb(h('i', null, 'I'), 'Italique (Ctrl+I)', () => exec('italic'), { state: 1 }),
-    h2: tb('Titre', 'Titre de partie', () => fmt('H2'), { state: 1 }),
-    h3: tb('Sous-titre', 'Sous-titre', () => fmt('H3'), { state: 1 }),
-    ul: tb('• Liste', 'Liste à puces', () => exec('insertUnorderedList'), { state: 1 }),
-    ol: tb('1. Liste', 'Liste numérotée', () => exec('insertOrderedList'), { state: 1 }),
-    bq: tb('« Citation »', 'Citation', () => fmt('BLOCKQUOTE'), { state: 1 }),
-    link: tb('Lien', 'Lien (Ctrl+K)', link),
-    hr: tb('—', 'Séparateur', () => exec('insertHorizontalRule')),
-    left: tb('⇤', 'Aligner à gauche', () => align('left'), { state: 1 }),
-    center: tb('↔', 'Centrer', () => align('center'), { state: 1 }),
-    right: tb('⇥', 'Aligner à droite', () => align('right'), { state: 1 }),
-    justify: tb('☰', 'Justifier', () => align('justify'), { state: 1 }),
-    undo: tb(icon('undo', 14), 'Annuler (Ctrl+Z)', () => exec('undo')),
-    redo: tb(icon('redo', 14), 'Rétablir (Ctrl+Maj+Z)', () => exec('redo')),
+    bold: tb(h('b', null, tr('G')), tr('Gras (Ctrl+B)'), () => exec('bold'), { state: 1 }),
+    italic: tb(h('i', null, 'I'), tr('Italique (Ctrl+I)'), () => exec('italic'), { state: 1 }),
+    h2: tb(tr('Titre'), tr('Titre de partie'), () => fmt('H2'), { state: 1 }),
+    h3: tb('Sous-titre', tr('Sous-titre'), () => fmt('H3'), { state: 1 }),
+    ul: tb('• Liste', tr('Liste à puces'), () => exec('insertUnorderedList'), { state: 1 }),
+    ol: tb('1. Liste', tr('Liste numérotée'), () => exec('insertOrderedList'), { state: 1 }),
+    bq: tb(tr('« Citation »'), tr('Citation'), () => fmt('BLOCKQUOTE'), { state: 1 }),
+    link: tb(tr('Lien'), tr('Lien (Ctrl+K)'), link),
+    hr: tb('—', tr('Séparateur'), () => exec('insertHorizontalRule')),
+    left: tb('⇤', tr('Aligner à gauche'), () => align('left'), { state: 1 }),
+    center: tb('↔', tr('Centrer'), () => align('center'), { state: 1 }),
+    right: tb('⇥', tr('Aligner à droite'), () => align('right'), { state: 1 }),
+    justify: tb('☰', tr('Justifier'), () => align('justify'), { state: 1 }),
+    undo: tb(icon('undo', 14), tr('Annuler (Ctrl+Z)'), () => exec('undo')),
+    redo: tb(icon('redo', 14), tr('Rétablir (Ctrl+Maj+Z)'), () => exec('redo')),
   };
   function syncTools() {
     if (mode !== 'visual' || !vis.contains(getSelection().anchorNode)) return;
@@ -375,25 +375,25 @@ function docEditor(o) {
   let savedRange = null;
   const saveSel = () => { const sl = getSelection(); savedRange = sl.rangeCount && vis.contains(sl.anchorNode) ? sl.getRangeAt(0).cloneRange() : null; };
   const withSel = fn => () => { vis.focus(); if (savedRange) { const sl = getSelection(); sl.removeAllRanges(); sl.addRange(savedRange); } fn(); };
-  const more = kebab('Autres mises en forme', () => [
-    { label: 'Sous-titre', onclick: withSel(() => fmt('H3')) },
-    { label: 'Liste numérotée', onclick: withSel(() => exec('insertOrderedList')) },
-    { label: 'Citation', onclick: withSel(() => fmt('BLOCKQUOTE')) },
-    { label: 'Séparateur', onclick: withSel(() => exec('insertHorizontalRule')) },
+  const more = kebab(tr('Autres mises en forme'), () => [
+    { label: tr('Sous-titre'), onclick: withSel(() => fmt('H3')) },
+    { label: tr('Liste numérotée'), onclick: withSel(() => exec('insertOrderedList')) },
+    { label: tr('Citation'), onclick: withSel(() => fmt('BLOCKQUOTE')) },
+    { label: tr('Séparateur'), onclick: withSel(() => exec('insertHorizontalRule')) },
     '-',
-    { label: 'Aligner à gauche', checked: tools.left.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('left')) },
-    { label: 'Centrer', checked: tools.center.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('center')) },
-    { label: 'Aligner à droite', checked: tools.right.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('right')) },
-    { label: 'Justifier', checked: tools.justify.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('justify')) },
+    { label: tr('Aligner à gauche'), checked: tools.left.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('left')) },
+    { label: tr('Centrer'), checked: tools.center.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('center')) },
+    { label: tr('Aligner à droite'), checked: tools.right.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('right')) },
+    { label: tr('Justifier'), checked: tools.justify.getAttribute('aria-pressed') === 'true', onclick: withSel(() => align('justify')) },
     '-',
-    { label: 'Annuler', note: 'Ctrl+Z', onclick: withSel(() => exec('undo')) },
-    { label: 'Rétablir', note: 'Ctrl+Maj+Z', onclick: withSel(() => exec('redo')) },
-  ], { cls: 'btn sm icon mdbtn', title: 'Sous-titre, liste numérotée, citation, alignement, annuler…' });
+    { label: tr('Annuler'), note: 'Ctrl+Z', onclick: withSel(() => exec('undo')) },
+    { label: tr('Rétablir'), note: tr('Ctrl+Maj+Z'), onclick: withSel(() => exec('redo')) },
+  ], { cls: 'btn sm icon mdbtn', title: tr('Sous-titre, liste numérotée, citation, alignement, annuler…') });
   more.addEventListener('mousedown', saveSel);
   more.addEventListener('touchstart', saveSel, { passive: true });
   const visTools = o.compact ? h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, o.inline ? null : tools.ul, tools.link)
     : h('div', { class: 'doctools-vis' }, tools.bold, tools.italic, tools.h2, tools.ul, tools.link,
-      o.insertImage ? tb('Image…', 'Insérer une image du site', insertImg) : null, more);
+      o.insertImage ? tb(tr('Image…'), tr('Insérer une image du site'), insertImg) : null, more);
   // une image choisie (clic, Tab) prend la barre ; le texte (ou ailleurs dans la page) la rend
   vis.addEventListener('focusin', ev => {
     const f = ev.target.closest && ev.target.closest('.docimg');
@@ -410,20 +410,20 @@ function docEditor(o) {
     const line = ta.value.slice(st, e).replace(/^#{1,6}\s*/, '');
     const want = '#'.repeat(lvl) + ' ';
     const cur = (ta.value.slice(st, e).match(/^#{1,6}\s/) || [''])[0];
-    ta.setRangeText((cur === want ? '' : want) + (line || 'Titre'), st, e, 'select');
+    ta.setRangeText((cur === want ? '' : want) + (line || tr('Titre')), st, e, 'select');
     ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true }));
   };
   const srcTools = o.compact ? h('div', { class: 'doctools-src' }, mdToolbar(ta, () => {})) : h('div', { class: 'doctools-src' }, mdToolbar(ta, () => {}),
-    h('button', { class: 'btn sm mdbtn', type: 'button', title: 'Grand titre (## en début de ligne)', onclick: () => heading(2) }, 'Titre'),
-    h('button', { class: 'btn sm mdbtn', type: 'button', title: 'Sous-titre (### en début de ligne)', onclick: () => heading(3) }, 'Sous-titre'),
+    h('button', { class: 'btn sm mdbtn', type: 'button', title: tr('Grand titre (## en début de ligne)'), onclick: () => heading(2) }, tr('Titre')),
+    h('button', { class: 'btn sm mdbtn', type: 'button', title: tr('Sous-titre (### en début de ligne)'), onclick: () => heading(3) }, tr('Sous-titre')),
     o.insertImage ? h('button', { class: 'btn sm', type: 'button', onclick: async () => {
       const rel = await o.insertImage();
       if (!rel) return;
       const st = ta.selectionStart, before = ta.value.slice(0, st);
-      const line = (before && !before.endsWith('\n') ? '\n\n' : before.endsWith('\n\n') || !before ? '' : '\n') + '![Légende de la photo](' + rel + ')\n\n';
+      const line = (before && !before.endsWith('\n') ? '\n\n' : before.endsWith('\n\n') || !before ? '' : '\n') + tr('![Légende de la photo](') + rel + ')\n\n';
       ta.setRangeText(line, st, ta.selectionEnd, 'end');
       ta.focus(); ta.dispatchEvent(new Event('input', { bubbles: true }));
-    } }, 'Insérer une image…') : null);
+    } }, tr('Insérer une image…')) : null);
 
   // ----- bascule visuel / avancé -----
   const split = h('div', { class: 'docsplit' }, ta, prev);
@@ -455,13 +455,13 @@ function docEditor(o) {
   const setFS = on => {
     if (on && !root.classList.contains('docfs')) { root.replaceWith(spot); document.body.append(root); }
     if (!on && root.classList.contains('docfs') && spot.parentNode) spot.replaceWith(root);
-    root.classList.toggle('docfs', on); fsBtn.setAttribute('aria-pressed', String(on)); fsBtn.setAttribute('aria-label', on ? 'Quitter le plein écran' : 'Plein écran');
+    root.classList.toggle('docfs', on); fsBtn.setAttribute('aria-pressed', String(on)); fsBtn.setAttribute('aria-label', on ? tr('Quitter le plein écran') : tr('Plein écran'));
     document.body.classList.toggle('docfs-on', on); (mode === 'source' ? ta : vis).focus();
   };
   fsBtn.addEventListener('click', () => setFS(!root.classList.contains('docfs')));
   if (o.readOnly) { ta.readOnly = true; visTools.hidden = true; srcTools.hidden = true; }
   root = h('div', { class: 'doced' + (o.readOnly ? ' docro' : '') + (o.compact ? ' doccompact' : '') },
-    h('div', { class: 'doctools', role: 'toolbar', 'aria-label': 'Mise en forme' }, visTools, imgBar, srcTools, h('span', { class: 'sp' }), o.compact ? null : words, modeBtn, o.compact ? null : fsBtn),
+    h('div', { class: 'doctools', role: 'toolbar', 'aria-label': tr('Mise en forme') }, visTools, imgBar, srcTools, h('span', { class: 'sp' }), o.compact ? null : words, modeBtn, o.compact ? null : fsBtn),
     desk, split);
   root.addEventListener('keydown', ev => { if (ev.key === 'Escape' && root.classList.contains('docfs') && !$('.modal')) { ev.preventDefault(); ev.stopPropagation(); setFS(false); } });
   ta.value = md;
@@ -486,13 +486,13 @@ async function pagesWorkspace(o) {
   const groups = []; // [{ site, name, entries }]
   async function loadAll() {
     groups.length = 0;
-    if (o.intro) groups.push({ site: null, name: 'Topo', entries: [{ key: 'intro', kind: 'intro', title: 'Introduction' }] });
+    if (o.intro) groups.push({ site: null, name: tr('Topo'), entries: [{ key: 'intro', kind: 'intro', title: tr('Introduction') }] });
     for (const st of o.sites) {
       const ps = (await api(siteAPI(st.slug) + '/pages')).pages;
       groups.push({ site: st.slug, name: st.name, entries: ps.map(p => ({ key: st.slug + '/' + p.slug, kind: 'page', site: st.slug, slug: p.slug, title: p.title, file: p.file })) });
     }
   }
-  try { await loadAll(); } catch (e) { errorPage('Pages indisponibles', e.message); return; }
+  try { await loadAll(); } catch (e) { errorPage(tr('Pages indisponibles'), e.message); return; }
   const all = () => groups.flatMap(g => g.entries);
   const find = key => all().find(e => e.key === key) || null;
   let cur = null; // entrée ouverte : { entry, url, mtime, saved, conflict, error }
@@ -512,9 +512,9 @@ async function pagesWorkspace(o) {
   const unsaved = () => !!(cur && ed && JSON.stringify([titleVal(), ed.value()]) !== cur.saved);
   function showStatus() {
     if (!cur) { setStatus(el.status, 'ok'); return; }
-    if (cur.conflict) setStatus(el.status, 'conflict', 'Conflit : la page a été modifiée ailleurs');
+    if (cur.conflict) setStatus(el.status, 'conflict', tr('Conflit : la page a été modifiée ailleurs'));
     else if (saving) setStatus(el.status, 'saving');
-    else if (cur.error) setStatus(el.status, 'blocked', 'Non enregistré : ' + cur.error);
+    else if (cur.error) setStatus(el.status, 'blocked', tr('Non enregistré : ') + cur.error);
     else setStatus(el.status, unsaved() ? 'dirty' : 'ok');
   }
   // force : écrase la version du disque (après conflit) ; leaving : départ de la page (arrière-plan, fermeture) : requête
@@ -547,19 +547,19 @@ async function pagesWorkspace(o) {
   // quitter la page ouverte (autre page, autre écran) : jamais de texte perdu sans le demander
   async function leaveOK() {
     if (await save() || !unsaved()) return true;
-    return !!await dialog({ title: 'Quitter sans enregistrer ?', confirm: 'Quitter et perdre mon texte', danger: true,
-      body: [h('p', null, cur.conflict ? 'La page a été modifiée ailleurs : votre texte n\'est pas enregistré. Choisissez « Garder ma version » pour l\'enregistrer.'
-        : 'Votre texte n\'a pas pu être enregistré (' + (cur.error || 'erreur') + ').')] });
+    return !!await dialog({ title: tr('Quitter sans enregistrer ?'), confirm: tr('Quitter et perdre mon texte'), danger: true,
+      body: [h('p', null, cur.conflict ? tr('La page a été modifiée ailleurs : votre texte n\'est pas enregistré. Choisissez « Garder ma version » pour l\'enregistrer.')
+        : tr('Votre texte n\'a pas pu être enregistré (') + (cur.error || 'erreur') + ').')] });
   }
   function showConflict() {
     el.banner.replaceChildren(
-      h('strong', null, 'Cette page a été modifiée ailleurs'), ' (autre onglet, autre éditeur). Votre texte est toujours ici. ',
-      h('button', { class: 'btn sm primary', type: 'button', id: 'page-keep-mine', onclick: () => save(true) }, 'Garder ma version'), ' ',
+      h('strong', null, tr('Cette page a été modifiée ailleurs')), tr(' (autre onglet, autre éditeur). Votre texte est toujours ici. '),
+      h('button', { class: 'btn sm primary', type: 'button', id: 'page-keep-mine', onclick: () => save(true) }, tr('Garder ma version')), ' ',
       h('button', { class: 'btn sm', type: 'button', id: 'page-take-disk', onclick: async () => {
-        const ok = await dialog({ title: 'Reprendre la version du disque ?', confirm: 'Reprendre et perdre mon texte', danger: true,
-          body: [h('p', null, 'Votre texte non enregistré sera remplacé. Copiez-le d\'abord si vous voulez en garder une partie.')] });
+        const ok = await dialog({ title: tr('Reprendre la version du disque ?'), confirm: tr('Reprendre et perdre mon texte'), danger: true,
+          body: [h('p', null, tr('Votre texte non enregistré sera remplacé. Copiez-le d\'abord si vous voulez en garder une partie.'))] });
         if (ok) await open(cur.entry.key, true);
-      } }, 'Reprendre la version du disque'));
+      } }, tr('Reprendre la version du disque')));
     el.banner.hidden = false;
   }
 
@@ -567,12 +567,12 @@ async function pagesWorkspace(o) {
   const multi = groups.length > 1;
   function paintNav() {
     el.nav.replaceChildren(...groups.map(g => {
-      const ol = h('ol', { class: 'pg-nav', 'aria-label': g.site ? 'Pages du site ' + g.name : 'Pages du topo' });
+      const ol = h('ol', { class: 'pg-nav', 'aria-label': g.site ? tr('Pages du site ') + g.name : tr('Pages du topo') });
       ol.replaceChildren(...g.entries.map(e => h('li', { class: 'pg-item' + (e.kind === 'intro' ? ' pg-intro' : '') + (cur && cur.entry.key === e.key ? ' on' : ''), 'data-key': e.key },
-        e.kind === 'page' && g.entries.length > 1 ? sortHandle('la page ' + e.title) : null,
+        e.kind === 'page' && g.entries.length > 1 ? sortHandle(tr('la page ') + e.title) : null,
         h('a', { href: o.urlOf(e.key), 'aria-current': cur && cur.entry.key === e.key ? 'page' : null, onclick: ev => { ev.preventDefault(); goPage(e.key); } }, e.title),
-        e.kind === 'page' ? kebab('Actions de la page ' + e.title, [{ label: 'Supprimer…', danger: true, onclick: () => del(e) }]) : null)));
-      if (g.site && !g.entries.length) ol.append(h('li', { class: 'note' }, 'Aucune page pour l\'instant.'));
+        e.kind === 'page' ? kebab(tr('Actions de la page ') + e.title, [{ label: tr('Supprimer…'), danger: true, onclick: () => del(e) }]) : null)));
+      if (g.site && !g.entries.length) ol.append(h('li', { class: 'note' }, tr('Aucune page pour l\'instant.')));
       if (g.site && g.entries.length > 1) sortable(ol, {
         itemSel: '.pg-item', key: x => x.dataset.key, label: x => (find(x.dataset.key) || {}).title || '',
         onMove: async (from, to) => {
@@ -582,12 +582,12 @@ async function pagesWorkspace(o) {
         },
       });
       return h('section', { class: 'pg-group' },
-        multi || !g.site ? h('h3', null, g.site ? g.name : 'Topo') : null, ol,
-        g.site ? h('button', { class: 'btn sm pg-add', 'data-site': g.site, onclick: () => add(g) }, '+ Nouvelle page') : null);
+        multi || !g.site ? h('h3', null, g.site ? g.name : tr('Topo')) : null, ol,
+        g.site ? h('button', { class: 'btn sm pg-add', 'data-site': g.site, onclick: () => add(g) }, tr('+ Nouvelle page')) : null);
     }));
   }
   async function add(g) {
-    const r = await dialog({ title: 'Nouvelle page' + (multi ? ' (' + g.name + ')' : ''), confirm: 'Créer', fields: [{ label: 'Titre', placeholder: 'ex. Histoire du site', maxlength: 120 }], valid: v => v[0].trim() !== '' });
+    const r = await dialog({ title: tr('Nouvelle page') + (multi ? ' (' + g.name + ')' : ''), confirm: tr('Créer'), fields: [{ label: tr('Titre'), placeholder: tr('ex. Histoire du site'), maxlength: 120 }], valid: v => v[0].trim() !== '' });
     if (!r || !await leaveOK()) return;
     try {
       const c = await jsonPost(siteAPI(g.site) + '/pages', { title: r[0].trim() }); siteMTimeFrom(c);
@@ -595,12 +595,12 @@ async function pagesWorkspace(o) {
     } catch (e) { toast(e.message, 'err'); }
   }
   async function del(e) {
-    const ok = await dialog({ title: 'Supprimer la page ?', confirm: 'Supprimer', danger: true, body: [
-      h('p', null, 'La page « ', h('strong', null, e.title), ' » ne sera plus publiée (site web et PDF).'),
-      h('p', { class: 'note' }, 'Son fichier (' + e.file + ') est mis dans la corbeille du site, d\'où il peut être récupéré.')] });
+    const ok = await dialog({ title: tr('Supprimer la page ?'), confirm: tr('Supprimer'), danger: true, body: [
+      h('p', null, tr('La page « '), h('strong', null, e.title), tr(' » ne sera plus publiée (site web et PDF).')),
+      h('p', { class: 'note' }, tr('Son fichier (') + e.file + tr(') est mis dans la corbeille du site, d\'où il peut être récupéré.'))] });
     if (!ok) return;
     try {
-      siteMTimeFrom(await jsonPost(siteAPI(e.site) + '/page/' + enc(e.slug) + '/delete', {})); toast('Page supprimée');
+      siteMTimeFrom(await jsonPost(siteAPI(e.site) + '/page/' + enc(e.slug) + '/delete', {})); toast(tr('Page supprimée'));
       await loadAll();
       if (cur && cur.entry.key === e.key) { cur = null; await open((all()[0] || {}).key || null); } else paintNav();
     } catch (err) { toast(err.message, 'err'); }
@@ -613,49 +613,49 @@ async function pagesWorkspace(o) {
     const e = key ? find(key) : null;
     if (!e) {
       cur = null; ed = null; el.title = null; paintNav(); showStatus();
-      el.main.replaceChildren(h('div', { class: 'pg-empty' }, h('h2', null, 'Pages'),
-        h('p', null, 'Racontez l\'histoire du site, ses anecdotes, vos conseils… Chaque page est publiée sur le site web et dans les PDF, avant les secteurs du site.')));
+      el.main.replaceChildren(h('div', { class: 'pg-empty' }, h('h2', null, tr('Pages')),
+        h('p', null, tr('Racontez l\'histoire du site, ses anecdotes, vos conseils… Chaque page est publiée sur le site web et dans les PDF, avant les secteurs du site.'))));
       history.replaceState(null, '', o.urlOf(null)); return;
     }
     const url = e.kind === 'intro' ? '/api/topo/intro' : siteAPI(e.site) + '/page/' + enc(e.slug);
     let p;
     try { p = await api(url); } catch (err) { toast(err.message, 'err'); return; }
-    const title0 = e.kind === 'intro' ? 'Introduction' : p.title;
+    const title0 = e.kind === 'intro' ? tr('Introduction') : p.title;
     if (e.kind === 'intro') {
       el.title = null;
     } else {
-      el.title = h('input', { type: 'text', class: 'pg-title-in', value: p.title, maxlength: 120, 'aria-label': 'Titre de la page', oninput: schedule });
+      el.title = h('input', { type: 'text', class: 'pg-title-in', value: p.title, maxlength: 120, 'aria-label': tr('Titre de la page'), oninput: schedule });
     }
     cur = { entry: e, url, mtime: p.mtime, saved: JSON.stringify([e.kind === 'intro' ? '' : p.title, p.text]), conflict: false, error: '' };
     el.banner = h('div', { class: 'banner warn pageconflict', role: 'alert', hidden: true });
     const images = Object.assign({}, p.images || {});
     ed = docEditor(e.kind === 'intro'
-      ? { value: p.text, label: 'Introduction', placeholder: 'Présentez votre topo : la région, l\'esprit, les conseils…', oninput: schedule }
-      : { value: p.text, label: 'Texte de la page', images,
-        placeholder: 'Racontez… Titres, listes, **gras**, *italique*, liens. Une image se place seule sur sa ligne.', oninput: schedule,
+      ? { value: p.text, label: tr('Introduction'), placeholder: tr('Présentez votre topo : la région, l\'esprit, les conseils…'), oninput: schedule }
+      : { value: p.text, label: tr('Texte de la page'), images,
+        placeholder: tr('Racontez… Titres, listes, **gras**, *italique*, liens. Une image se place seule sur sa ligne.'), oninput: schedule,
         insertImage: async () => {
           const r = await pickImage('page', '', e.site);
           if (!r || r === 'none') return null;
           const dir = (p.site_dir || '').replace(/\/$/, '');
           let rel = r.path;
           if (dir && rel.startsWith(dir + '/')) rel = rel.slice(dir.length + 1);
-          else if (dir) { toast('Choisissez une image du dossier du site', 'err'); return null; }
+          else if (dir) { toast(tr('Choisissez une image du dossier du site'), 'err'); return null; }
           images[rel] = r.url;
           return rel;
         } });
     // téléphone : la liste des pages passe sous l'éditeur ; ce menu, en haut, change de page
-    const pick = h('select', { class: 'pg-pick', 'aria-label': 'Page à modifier', onchange: ev => { const k = ev.target.value; ev.target.value = e.key; goPage(k); } },
-      ...groups.map(g => h('optgroup', { label: g.site ? g.name : 'Topo' }, ...g.entries.map(x => h('option', { value: x.key, selected: x.key === e.key }, x.title)))));
+    const pick = h('select', { class: 'pg-pick', 'aria-label': tr('Page à modifier'), onchange: ev => { const k = ev.target.value; ev.target.value = e.key; goPage(k); } },
+      ...groups.map(g => h('optgroup', { label: g.site ? g.name : tr('Topo') }, ...g.entries.map(x => h('option', { value: x.key, selected: x.key === e.key }, x.title)))));
     el.main.replaceChildren(pick, el.banner,
       e.kind === 'intro'
-        ? h('div', { class: 'pg-title-lbl' }, h('h2', { class: 'pg-title-fixed' }, title0), h('p', { class: 'note' }, 'Au début du topo, sur la page web et dans le PDF (page de présentation).'))
-        : h('label', { class: 'pg-title-lbl' }, h('span', { class: 'lbl' }, 'Titre'), el.title),
+        ? h('div', { class: 'pg-title-lbl' }, h('h2', { class: 'pg-title-fixed' }, title0), h('p', { class: 'note' }, tr('Au début du topo, sur la page web et dans le PDF (page de présentation).')))
+        : h('label', { class: 'pg-title-lbl' }, h('span', { class: 'lbl' }, tr('Titre')), el.title),
       ed.root,
-      h('p', { class: 'note' }, (p.file ? 'Fichier : ' + p.file + ' · ' : e.kind === 'intro' ? 'Le fichier intro.md sera créé au premier enregistrement · ' : '') +
-        'enregistré tout seul (Ctrl+S pour tout de suite) · P : aperçu PDF' + (e.kind === 'intro' ? ' des premières pages.' : ' de la page.')));
+      h('p', { class: 'note' }, (p.file ? tr('Fichier : ') + p.file + ' · ' : e.kind === 'intro' ? tr('Le fichier intro.md sera créé au premier enregistrement · ') : '') +
+        tr('enregistré tout seul (Ctrl+S pour tout de suite) · P : aperçu PDF') + (e.kind === 'intro' ? tr(' des premières pages.') : tr(' de la page.'))));
     paintNav(); showStatus();
     history.replaceState(null, '', o.urlOf(e.key));
-    if (discard) toast('Version du disque reprise');
+    if (discard) toast(tr('Version du disque reprise'));
     PV.notify();
   }
   async function goPage(key) {
@@ -668,7 +668,7 @@ async function pagesWorkspace(o) {
   document.addEventListener('keydown', ev => {
     if (!document.body.contains(el.nav) || $('.modal')) return;
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 's') {
-      ev.preventDefault(); save().then(ok => { if (ok) toast('Page enregistrée'); });
+      ev.preventDefault(); save().then(ok => { if (ok) toast(tr('Page enregistrée')); });
     }
   });
   const guard = href => { if (!unsaved()) return true; leaveOK().then(ok => { if (ok) { cur = null; location.href = href; } }); return false; };
@@ -682,8 +682,8 @@ async function pagesWorkspace(o) {
 
   app.replaceChildren(h('div', { class: 'shell' }, o.header({ pv, status: el.status, guard }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pgwrap' },
-      h('nav', { class: 'pg-side', 'aria-label': 'Pages' }, h('h2', null, 'Pages'), el.nav,
-        h('p', { class: 'note pgorder' }, 'Glissez ⠿ pour changer l\'ordre : c\'est celui du site web et du PDF.')),
+      h('nav', { class: 'pg-side', 'aria-label': tr('Pages') }, h('h2', null, tr('Pages')), el.nav,
+        h('p', { class: 'note pgorder' }, tr('Glissez ⠿ pour changer l\'ordre : c\'est celui du site web et du PDF.'))),
       el.main))));
   paintNav();
   await open(first);
@@ -697,7 +697,7 @@ PAGES['site-pages'] = async function sitePagesPage(slug, want) {
     intro: false, sites: [{ slug, name }], want: want ? slug + '/' + want : '',
     urlOf: key => pagesURL(slug, key ? key.split('/')[1] : ''),
     header: ({ pv, status, guard }) => appHeader({ active: 'sites', guard, status, web: previewSitePath(slug), pv,
-      crumbs: siteCrumbs(slug, name, 'Pages'), crumbExtra: previewWith(slug, guard), tabs: siteTabs(slug, 'pages'), tabsLabel: 'Sections du site' }),
+      crumbs: siteCrumbs(slug, name, tr('Pages')), crumbExtra: previewWith(slug, guard), tabs: siteTabs(slug, 'pages'), tabsLabel: tr('Sections du site') }),
   });
 };
 
@@ -709,6 +709,6 @@ PAGES['topo-pages'] = async function topoPagesPage(key, want) {
     intro: true, sites, want: want || 'intro',
     urlOf: k => topoURL(key, '_pages' + (k ? '/' + k.split('/').map(enc).join('/') : '')),
     header: ({ pv, status, guard }) => appHeader({ active: 'topos', guard, status, pv,
-      crumbs: [{ label: 'Topos', href: '/edit' }, { label: topo.title, href: topoURL(key), level: 'topo' }, { label: 'Pages' }], tabs: topoTabs(key, 'pages'), tabsLabel: 'Sections du topo' }),
+      crumbs: [{ label: tr('Topos'), href: '/edit' }, { label: topo.title, href: topoURL(key), level: 'topo' }, { label: tr('Pages') }], tabs: topoTabs(key, 'pages'), tabsLabel: tr('Sections du topo') }),
   });
 };

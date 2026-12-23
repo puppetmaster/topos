@@ -38,7 +38,7 @@ function memStorage() {
 // Les scripts de edit.html, dans l'ordre de la page.
 function pageScripts() {
   const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'edit.html'), 'utf8');
-  return [...html.matchAll(/\/_edit\/([a-z-]+\.js)/g)].map(m => m[1]);
+  return [...html.matchAll(/\/_edit\/([a-z0-9-]+\.js)/g)].map(m => m[1]);
 }
 
 // load(files, over) : bac à sable avec ces scripts chargés (par défaut, tous ceux de la page, dans son ordre) ;
@@ -63,7 +63,9 @@ function load(files, over) {
   Object.assign(sandbox, over || {});
   sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
   const ctx = vm.createContext(sandbox);
-  for (const f of files || pageScripts()) {
+  const list = files || pageScripts();
+  if (!list.includes('i18n.js')) list.unshift('i18n.js'); // tr() et trn(), sans catalogue : le français
+  for (const f of list) {
     const src = fs.readFileSync(path.join(__dirname, '..', 'web', f), 'utf8');
     vm.runInContext(src, ctx, { filename: f });
   }

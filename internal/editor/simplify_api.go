@@ -79,7 +79,7 @@ func (s *scope) handleSimplify(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, is := range model.CheckNodes(req.Nodes, len(req.Points), 0) {
 		if !is.Warning {
-			apiError(w, 400, "%s", is.Msg)
+			apiError(w, 400, "%v", is.Err)
 			return
 		}
 	}

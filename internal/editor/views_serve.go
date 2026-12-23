@@ -3,6 +3,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"fmt"
 	"html"
 	"net/http"
@@ -283,7 +285,7 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, root, rel st
 	}
 	full, err := SafeJoin(root, rel)
 	if err != nil {
-		http.Error(w, "chemin refusé", http.StatusForbidden)
+		http.Error(w, i18n.T(i18n.WriterLang(w), "chemin refusé"), http.StatusForbidden)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-cache")
@@ -292,12 +294,12 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, root, rel st
 	if ws := r.URL.Query().Get("w"); ws != "" {
 		n, err := strconv.Atoi(ws)
 		if err != nil || n < 32 || n > maxMediaWidth {
-			http.Error(w, "largeur invalide", http.StatusBadRequest)
+			http.Error(w, i18n.T(i18n.WriterLang(w), "largeur invalide"), http.StatusBadRequest)
 			return
 		}
 		v, err := s.cache.Resize(full, n, 75)
 		if err != nil {
-			http.Error(w, "vignette impossible", http.StatusUnprocessableEntity)
+			http.Error(w, i18n.T(i18n.WriterLang(w), "vignette impossible"), http.StatusUnprocessableEntity)
 			return
 		}
 		http.ServeFile(w, r, v.Path)

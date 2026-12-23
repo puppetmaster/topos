@@ -38,7 +38,7 @@ function relayList(l) {
   if (!l || l.points.length < 2) return [];
   const last = l.points.length - 1;
   let n = 0;
-  return [...relayTypes(l)].sort((a, b) => a[0] - b[0]).map(([at, t]) => ({ at, t, name: at === last ? 'Sommet' : 'Relais ' + (++n) }));
+  return [...relayTypes(l)].sort((a, b) => a[0] - b[0]).map(([at, t]) => ({ at, t, name: at === last ? tr('Sommet') : tr('Relais ') + (++n) }));
 }
 
 // icône d'un type de relais ; « pas de relais » (aucun, rien dessiné sur la photo) : un cercle barré en pointillés
@@ -51,10 +51,10 @@ const belayIco = t => (t || S.belayDefault) === 'aucun'
 function relayMenuItems() {
   const r = selRoute(), l = r && r.line, rel = relayList(l);
   const set = (at, t) => { const rr = selRoute(); if (!rr || !rr.line) return; pushHistory(); S.typing = false; setBelayType(rr.line, at, t); renderList(); renderSvg(); updateStatus(); };
-  return [...rel.map(b => ({ label: b.name + ' : ' + (b.t ? belayLabel(b.t) : 'par défaut'), icon: belayIco(b.t), cls: 'belayrow', group: { label: b.name, open: b.at === S.selPt || rel.length === 1, items: [
-    { label: 'Par défaut du thème (' + belayLabel(S.belayDefault) + ')', icon: belayIco(''), checked: !b.t, onclick: () => set(b.at, '') },
+  return [...rel.map(b => ({ label: b.name + ' : ' + (b.t ? belayLabel(b.t) : tr('par défaut')), icon: belayIco(b.t), cls: 'belayrow', group: { label: b.name, open: b.at === S.selPt || rel.length === 1, items: [
+    { label: tr('Par défaut du thème (') + belayLabel(S.belayDefault) + ')', icon: belayIco(''), checked: !b.t, onclick: () => set(b.at, '') },
     ...S.belayTypes.map(x => ({ label: x.label, icon: belayIco(x.id), checked: b.t === x.id, onclick: () => set(b.at, x.id) }))] } })),
-    '-', { label: 'Poser ou retirer un relais…', note: 'outil Relais, puis clic sur un point', onclick: () => setMode('belay') }];
+    '-', { label: tr('Poser ou retirer un relais…'), note: tr('outil Relais, puis clic sur un point'), onclick: () => setMode('belay') }];
 }
 
 // barre des outils du tracé (el.traceGrp) : visible quand la voie choisie est tracée sur la photo affichée, hors
@@ -73,14 +73,14 @@ function syncBelayBox() {
   const key = [r.id, S.selPt, rel.map(b => b.at + '=' + b.t).join(','), S.belayDefault].join(':');
   if (el.relayMenu.dataset.key !== key) {
     el.relayMenu.dataset.key = key;
-    const lab = cur ? cur.name + ' : ' + (cur.t ? belayLabel(cur.t) : 'par défaut') : rel.length > 1 ? rel.length + ' relais' : '1 relais';
-    el.relayMenu.replaceChildren(belayIco(cur ? cur.t : ''), h('span', { class: 'lb' }, 'Relais de la voie'), h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
-    el.relayMenu.setAttribute('aria-label', 'Relais de la voie — ' + lab);
-    el.relayMenu.title = 'Relais de la voie (' + lab + ') : type de chaque relais. Point choisi : B relais oui/non, Maj+B type suivant';
+    const lab = cur ? cur.name + ' : ' + (cur.t ? belayLabel(cur.t) : tr('par défaut')) : rel.length > 1 ? tr('{0} relais', rel.length) : tr('1 relais');
+    el.relayMenu.replaceChildren(belayIco(cur ? cur.t : ''), h('span', { class: 'lb' }, tr('Relais de la voie')), h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
+    el.relayMenu.setAttribute('aria-label', tr('Relais de la voie — ') + lab);
+    el.relayMenu.title = tr('Relais de la voie (') + lab + tr(') : type de chaque relais. Point choisi : B relais oui/non, Maj+B type suivant');
     el.relayMenu.classList.toggle('cur', !!cur);
   }
   for (const it of traceItems(r)) {
-    const b = { 'Simplifier…': el.simplifyBtn, 'Départ commun…': el.commonBtn, '+ Autre départ': el.startBtn }[it.label];
+    const b = { [tr('Simplifier…')]: el.simplifyBtn, [tr('Départ commun…')]: el.commonBtn, [tr('+ Autre départ')]: el.startBtn }[it.label];
     if (b) { b.title = it.label.replace('…', '').replace('+ ', '') + (it.note ? ' : ' + it.note : ''); b.classList.toggle('soft', !!it.disabled); }
   }
 }
@@ -93,7 +93,7 @@ function syncBelayBox() {
 // Les alignements se calculent en PIXELS (S.W, S.H), jamais en normalisé : la photo n'est pas carrée.
 const NODE_TYPES = ['auto', 'smooth', 'symmetric', 'corner'];
 
-const NODE_LABEL = { auto: 'Auto', smooth: 'Lisse', symmetric: 'Symétrique', corner: 'Angle' };
+const NODE_LABEL = { auto: tr('Auto'), smooth: tr('Lisse'), symmetric: tr('Symétrique'), corner: tr('Angle') };
 
 const samePt = (a, b) => a[0] === b[0] && a[1] === b[1];
 

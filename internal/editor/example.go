@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"errors"
 	"io/fs"
@@ -29,7 +31,7 @@ func (l *LocalSwitcher) exampleBase() string {
 func (l *LocalSwitcher) Example(context.Context) (string, error) {
 	base := l.exampleBase()
 	if base == "" {
-		return "", errors.New("aucun dossier des topos où copier l'exemple")
+		return "", i18n.New("aucun dossier des topos où copier l'exemple")
 	}
 	dir := filepath.Join(base, ExampleDir)
 	if !isWorkspaceDir(dir) {

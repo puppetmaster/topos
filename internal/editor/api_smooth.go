@@ -217,7 +217,7 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, is := range model.CheckNodes(l.Nodes, len(l.Points), 0) {
 			if !is.Warning {
-				apiError(w, 400, "%s", is.Msg)
+				apiError(w, 400, "%v", is.Err)
 				return
 			}
 		}

@@ -5,17 +5,17 @@
    par le serveur : ici, un aperçu fidèle (même lissage Catmull-Rom centripète que internal/geom). */
 
 const ANNOT_KINDS = [
-  { id: 'path', label: 'Chemin', tip: 'tracé libre (sentier, flèche, limite) : cliquez les points, Entrée pour terminer' },
-  { id: 'text', label: 'Texte', tip: 'texte d\'indication : cliquez où le poser' },
-  { id: 'picto', label: 'Picto', tip: 'pictogramme : cliquez où le poser' },
-  { id: 'belay', label: 'Relais hors voie', tip: 'relais hors des voies (rappel, arbre, sortie…) : cliquez où le poser' },
-  { id: 'zone', label: 'Zone', tip: 'zone hachurée (interdiction) : cliquez les sommets, Entrée pour fermer' },
+  { id: 'path', label: tr('Chemin'), tip: tr('tracé libre (sentier, flèche, limite) : cliquez les points, Entrée pour terminer') },
+  { id: 'text', label: tr('Texte'), tip: tr('texte d\'indication : cliquez où le poser') },
+  { id: 'picto', label: tr('Picto'), tip: tr('pictogramme : cliquez où le poser') },
+  { id: 'belay', label: tr('Relais hors voie'), tip: tr('relais hors des voies (rappel, arbre, sortie…) : cliquez où le poser') },
+  { id: 'zone', label: tr('Zone'), tip: tr('zone hachurée (interdiction) : cliquez les sommets, Entrée pour fermer') },
 ];
-const ANNOT_STYLES = [['sentier', 'Sentier (pointillés)'], ['fleche', 'Flèche'], ['double', 'Double flèche'], ['rappel', 'Descente en rappel'], ['limite', 'Limite (tirets)']];
-const ANNOT_PICTOS = [['interdit', 'Escalade interdite'], ['faune', 'Faune protégée'], ['chute_pierres', 'Chute de pierres'], ['danger', 'Danger'], ['info', 'Information'], ['eau', 'Point d\'eau'], ['parking', 'Parking'],
-  ['acces', 'Accès'], ['descente', 'Descente'], ['instable', 'Rocher instable'], ['abri', 'Abri'], ['vue', 'Point de vue']];
-const ANNOT_BELAYS = [['relais', 'Relais'], ['moulinette', 'Moulinette'], ['rappel', 'Rappel'], ['chaine', 'Relais chaîné'], ['non_relie', 'Points non reliés'], ['arbre', 'Arbre'], ['sommet', 'Sortie au sommet'], ['a_equiper', 'Relais à équiper']];
-const ANNOT_FILLS = [['hachures', 'Hachures'], ['teinte', 'Teinte'], ['contour', 'Contour seul']];
+const ANNOT_STYLES = [['sentier', tr('Sentier (pointillés)')], ['fleche', tr('Flèche')], ['double', tr('Double flèche')], ['rappel', tr('Descente en rappel')], ['limite', tr('Limite (tirets)')]];
+const ANNOT_PICTOS = [['interdit', tr('Escalade interdite')], ['faune', tr('Faune protégée')], ['chute_pierres', tr('Chute de pierres')], ['danger', tr('Danger')], ['info', tr('Information')], ['eau', tr('Point d\'eau')], ['parking', tr('Parking')],
+  ['acces', tr('Accès')], ['descente', tr('Descente')], ['instable', tr('Rocher instable')], ['abri', tr('Abri')], ['vue', tr('Point de vue')]];
+const ANNOT_BELAYS = [['relais', tr('Relais')], ['moulinette', tr('Moulinette')], ['rappel', tr('Rappel')], ['chaine', tr('Relais chaîné')], ['non_relie', tr('Points non reliés')], ['arbre', tr('Arbre')], ['sommet', tr('Sortie au sommet')], ['a_equiper', tr('Relais à équiper')]];
+const ANNOT_FILLS = [['hachures', tr('Hachures')], ['teinte', tr('Teinte')], ['contour', tr('Contour seul')]];
 // couleurs par défaut (internal/model annotDefaultColor) et nuancier proposé
 const ANNOT_COLORS = { sentier: '#7a4a12', fleche: '#111111', double: '#111111', rappel: '#1565c0', limite: '#d40000', zone: '#d40000', text: '#111111' };
 const ANNOT_PALETTE = [['#d40000', 'rouge'], ['#ef6c00', 'orange'], ['#f9a825', 'jaune'], ['#2e7d32', 'vert'], ['#1565c0', 'bleu'], ['#6a1b9a', 'violet'], ['#7a4a12', 'brun'], ['#111111', 'noir'], ['#ffffff', 'blanc']];
@@ -404,7 +404,7 @@ function annotController(o) {
     } else if (C.kind === 'belay') {
       o.commit(); L.push(born({ kind: 'belay', belay: C.belay, at: q, size: 1 })); C.sel = L.length - 1; o.changed(true);
     } else if (C.kind === 'text') {
-      const s = await o.ask('Texte d\'indication', '');
+      const s = await o.ask(tr('Texte d\'indication'), '');
       if (s && s.trim()) { o.commit(); list().push(born({ kind: 'text', at: q, text: s.trim().slice(0, ANNOT_TEXT_MAX), size: 1 })); C.sel = list().length - 1; o.changed(true); }
     }
     return true;
@@ -496,7 +496,7 @@ function annotController(o) {
   // barre d'outils : les types, et le réglage de ce que le prochain clic pose
   C.toolbar = () => {
     const box = h('div', { class: 'annotbar' });
-    box.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Type d\'annotation' }, ANNOT_KINDS.map(t =>
+    box.append(h('div', { class: 'seg', role: 'group', 'aria-label': tr('Type d\'annotation') }, ANNOT_KINDS.map(t =>
       h('button', { class: 'btn small', type: 'button', title: t.tip, 'aria-pressed': String(C.kind === t.id), onclick: () => C.setKind(t.id) }, t.label))));
     // choix du type (style, pictogramme, relais) : il vaut pour le prochain clic ET pour les annotations choisies de ce
     // type (juste après la pose, l'annotation posée est choisie : changer le type la change, comme dans le panneau)
@@ -510,20 +510,20 @@ function annotController(o) {
         o.commit(); sel.forEach(i => { LL[i][key] = v; }); o.changed(true);
       }, on.length ? cur + (on.length > 1 ? ' (' + on.length + ' choisis)' : '') : next));
     };
-    if (C.kind === 'path') typeSel('style', ANNOT_STYLES, 'Style du prochain chemin', 'Style du chemin choisi');
-    if (C.kind === 'picto') typeSel('picto', ANNOT_PICTOS, 'Prochain pictogramme', 'Pictogramme choisi');
-    if (C.kind === 'belay') typeSel('belay', ANNOT_BELAYS, 'Prochain relais', 'Type du relais choisi');
+    if (C.kind === 'path') typeSel('style', ANNOT_STYLES, tr('Style du prochain chemin'), tr('Style du chemin choisi'));
+    if (C.kind === 'picto') typeSel('picto', ANNOT_PICTOS, tr('Prochain pictogramme'), tr('Pictogramme choisi'));
+    if (C.kind === 'belay') typeSel('belay', ANNOT_BELAYS, tr('Prochain relais'), tr('Type du relais choisi'));
     const mine = savedOf(C.kind);
     if (mine.length) {
       if (C.preset[C.kind] && !mine.some(s => s.name === C.preset[C.kind])) delete C.preset[C.kind];
       const kind = C.kind;
-      box.append(annotSelect([['', 'Sans style enregistré'], ...mine.map(s => [s.name, '★ ' + s.name])], C.preset[kind] || '', v => { if (v) C.preset[kind] = v; else delete C.preset[kind]; o.changed(true); }, 'Style enregistré de la prochaine annotation'));
+      box.append(annotSelect([['', tr('Sans style enregistré')], ...mine.map(s => [s.name, '★ ' + s.name])], C.preset[kind] || '', v => { if (v) C.preset[kind] = v; else delete C.preset[kind]; o.changed(true); }, tr('Style enregistré de la prochaine annotation')));
       const cur = C.preset[kind];
-      if (cur) box.append(h('button', { class: 'btn small', type: 'button', title: 'Oublier ce style pour tout le topo (les annotations déjà posées gardent leurs réglages)', onclick: async () => {
-        try { await annotSavedWrite((await annotSaved()).filter(s => !(s.kind === kind && s.name === cur))); delete C.preset[kind]; toast('Style « ' + cur + ' » oublié'); } catch (e) { toast(e.message, 'error'); }
-      } }, 'Oublier'));
+      if (cur) box.append(h('button', { class: 'btn small', type: 'button', title: tr('Oublier ce style pour tout le topo (les annotations déjà posées gardent leurs réglages)'), onclick: async () => {
+        try { await annotSavedWrite((await annotSaved()).filter(s => !(s.kind === kind && s.name === cur))); delete C.preset[kind]; toast(tr('Style « ') + cur + tr(' » oublié')); } catch (e) { toast(e.message, 'error'); }
+      } }, tr('Oublier')));
     }
-    if (C.draft != null) box.append(h('button', { class: 'btn small primary', type: 'button', onclick: () => C.finish() }, 'Terminer'));
+    if (C.draft != null) box.append(h('button', { class: 'btn small primary', type: 'button', onclick: () => C.finish() }, tr('Terminer')));
     return box;
   };
 
@@ -531,82 +531,82 @@ function annotController(o) {
   C.panel = () => {
     const L = list();
     const box = h('div', { class: 'annotpanel' });
-    const head = h('div', { class: 'anhead' }, h('strong', null, L.length ? L.length + (L.length > 1 ? ' annotations' : ' annotation') : 'Aucune annotation'));
+    const head = h('div', { class: 'anhead' }, h('strong', null, L.length ? L.length + (L.length > 1 ? ' annotations' : ' annotation') : tr('Aucune annotation')));
     if (o.routes) {
       const hid = o.routes.hidden();
-      head.append(h('button', { class: 'btn small', type: 'button', 'aria-pressed': String(hid), title: 'Masquer les voies pour mieux voir la photo (H)', onclick: () => o.routes.toggle() }, hid ? 'Afficher les voies' : 'Masquer les voies'));
+      head.append(h('button', { class: 'btn small', type: 'button', 'aria-pressed': String(hid), title: tr('Masquer les voies pour mieux voir la photo (H)'), onclick: () => o.routes.toggle() }, hid ? tr('Afficher les voies') : tr('Masquer les voies')));
     }
     box.append(head);
     if (!L.length) {
-      box.append(h('p', { class: 'note' }, 'Choisissez un type dans la barre (Chemin, Texte, Picto, Zone), puis cliquez sur la photo.'));
+      box.append(h('p', { class: 'note' }, tr('Choisissez un type dans la barre (Chemin, Texte, Picto, Zone), puis cliquez sur la photo.')));
       return box;
     }
-    const ol = h('ol', { class: 'anlist', 'aria-label': 'Annotations, de la plus haute à la plus basse' });
+    const ol = h('ol', { class: 'anlist', 'aria-label': tr('Annotations, de la plus haute à la plus basse') });
     for (let i = L.length - 1; i >= 0; i--) {
       const a = L[i], on = C.isSel(i);
       const pick = ev => { if (a.locked || a._hid) return; C.select(i, ev.shiftKey || ev.ctrlKey || ev.metaKey); };
       ol.append(h('li', { class: 'anitem' + (on ? ' on' : '') + (a._hid ? ' hid' : '') + (a.locked ? ' locked' : '') },
-        h('button', { type: 'button', class: 'anpick', 'aria-pressed': String(on), title: a.locked ? 'Verrouillée : déverrouillez-la pour la modifier' : 'Choisir (Maj : ajouter à la sélection)', onclick: pick },
+        h('button', { type: 'button', class: 'anpick', 'aria-pressed': String(on), title: a.locked ? tr('Verrouillée : déverrouillez-la pour la modifier') : tr('Choisir (Maj : ajouter à la sélection)'), onclick: pick },
           annotIcon(a, o.sprite), h('span', { class: 'anlabel' }, annotLabel(a))),
-        h('button', { type: 'button', class: 'anicon', 'aria-pressed': String(!!a._hid), title: a._hid ? 'Afficher' : 'Masquer (le temps de la séance)', 'aria-label': (a._hid ? 'Afficher ' : 'Masquer ') + annotLabel(a), onclick: () => C.toggleHide(i) }, annotGlyph(a._hid ? 'eyeoff' : 'eye')),
-        h('button', { type: 'button', class: 'anicon', 'aria-pressed': String(!!a.locked), title: a.locked ? 'Déverrouiller' : 'Verrouiller : ne se choisit plus sur la photo', 'aria-label': (a.locked ? 'Déverrouiller ' : 'Verrouiller ') + annotLabel(a), onclick: () => C.toggleLock(i) }, annotGlyph(a.locked ? 'lock' : 'unlock'))));
+        h('button', { type: 'button', class: 'anicon', 'aria-pressed': String(!!a._hid), title: a._hid ? tr('Afficher') : tr('Masquer (le temps de la séance)'), 'aria-label': (a._hid ? tr('Afficher ') : tr('Masquer ')) + annotLabel(a), onclick: () => C.toggleHide(i) }, annotGlyph(a._hid ? 'eyeoff' : 'eye')),
+        h('button', { type: 'button', class: 'anicon', 'aria-pressed': String(!!a.locked), title: a.locked ? tr('Déverrouiller') : tr('Verrouiller : ne se choisit plus sur la photo'), 'aria-label': (a.locked ? tr('Déverrouiller ') : tr('Verrouiller ')) + annotLabel(a), onclick: () => C.toggleLock(i) }, annotGlyph(a.locked ? 'lock' : 'unlock'))));
     }
     box.append(ol);
     const n = C.sels.length;
     if (n) {
       box.append(h('div', { class: 'anacts' },
-        h('button', { class: 'btn small', type: 'button', title: 'Dupliquer (Ctrl+D)', onclick: () => C.duplicate() }, 'Dupliquer'),
-        h('button', { class: 'btn small', type: 'button', title: 'Copier, pour coller sur une autre photo (Ctrl+C, puis Ctrl+V)', onclick: () => { if (C.copy() && typeof toast === 'function') toast(n > 1 ? n + ' annotations copiées : Ctrl+V pour les coller' : 'Annotation copiée : Ctrl+V pour la coller'); } }, 'Copier'),
-        h('button', { class: 'btn small', type: 'button', title: 'Passer devant', onclick: () => C.reorder(1) }, 'Avancer'),
-        h('button', { class: 'btn small', type: 'button', title: 'Passer derrière', onclick: () => C.reorder(-1) }, 'Reculer'),
-        h('button', { class: 'btn small danger', type: 'button', title: 'Supprimer (Suppr)', onclick: () => C.remove() }, 'Supprimer')));
+        h('button', { class: 'btn small', type: 'button', title: tr('Dupliquer (Ctrl+D)'), onclick: () => C.duplicate() }, tr('Dupliquer')),
+        h('button', { class: 'btn small', type: 'button', title: tr('Copier, pour coller sur une autre photo (Ctrl+C, puis Ctrl+V)'), onclick: () => { if (C.copy() && typeof toast === 'function') toast(n > 1 ? n + tr(' annotations copiées : Ctrl+V pour les coller') : tr('Annotation copiée : Ctrl+V pour la coller')); } }, tr('Copier')),
+        h('button', { class: 'btn small', type: 'button', title: tr('Passer devant'), onclick: () => C.reorder(1) }, tr('Avancer')),
+        h('button', { class: 'btn small', type: 'button', title: tr('Passer derrière'), onclick: () => C.reorder(-1) }, tr('Reculer')),
+        h('button', { class: 'btn small danger', type: 'button', title: tr('Supprimer (Suppr)'), onclick: () => C.remove() }, tr('Supprimer'))));
     }
     if (n === 1) box.append(C.props(L[C.sel]));
-    else if (n > 1) box.append(h('p', { class: 'note' }, n + ' annotations choisies : glissez-en une pour déplacer le groupe, flèches du clavier pour l\'ajuster.'));
+    else if (n > 1) box.append(h('p', { class: 'note' }, n + tr(' annotations choisies : glissez-en une pour déplacer le groupe, flèches du clavier pour l\'ajuster.')));
     return box;
   };
   // réglages d'un texte : lignes, police, gras, italique, alignement, fond, taille, couleur, rotation, rappel
   C.textProps = (a, row, size, set, touch) => {
-    const area = h('textarea', { rows: Math.min(6, Math.max(2, (a.text || '').split('\n').length)), maxlength: ANNOT_TEXT_MAX, 'aria-label': 'Texte', class: 'antext',
+    const area = h('textarea', { rows: Math.min(6, Math.max(2, (a.text || '').split('\n').length)), maxlength: ANNOT_TEXT_MAX, 'aria-label': tr('Texte'), class: 'antext',
       oninput: e => { touch(); a.text = e.target.value.split('\n').slice(0, 8).join('\n'); o.changed(false); } }, a.text || '');
     const fonts = h('datalist', { id: 'anfonts' });
-    const font = h('input', { type: 'text', list: 'anfonts', value: a.font || '', placeholder: 'Police des titres', 'aria-label': 'Police', autocomplete: 'off',
+    const font = h('input', { type: 'text', list: 'anfonts', value: a.font || '', placeholder: tr('Police des titres'), 'aria-label': tr('Police'), autocomplete: 'off',
       onchange: e => set('font', e.target.value.trim()) });
     if (typeof coverFonts === 'function') {
       coverFonts().then(list => {
-        fonts.replaceChildren(...(list ? list.fonts : []).map(f => h('option', { value: f.name }, f.source === 'theme' ? 'thème' : 'machine')));
-        if (list && !a.font) font.placeholder = (list.title || 'Police des titres') + ' (titres)';
+        fonts.replaceChildren(...(list ? list.fonts : []).map(f => h('option', { value: f.name }, f.source === 'theme' ? tr('thème') : 'machine')));
+        if (list && !a.font) font.placeholder = (list.title || tr('Police des titres')) + ' (titres)';
       }).catch(() => { /* liste indisponible : saisie libre */ });
     }
     const tog = (label, key, on, off, tip) => h('button', { type: 'button', class: 'btn small', 'aria-pressed': String(key === 'weight' ? a.weight !== 'regular' : !!a[key]), title: tip,
       onclick: () => set(key, key === 'weight' ? (a.weight === 'regular' ? null : 'regular') : (a[key] ? null : on)) }, label);
-    const rot = h('input', { type: 'range', min: -90, max: 90, step: 1, value: a.rotate || 0, 'aria-label': 'Rotation (degrés)',
+    const rot = h('input', { type: 'range', min: -90, max: 90, step: 1, value: a.rotate || 0, 'aria-label': tr('Rotation (degrés)'),
       oninput: e => { touch(); const v = +e.target.value; if (v) a.rotate = v; else delete a.rotate; out.textContent = v + '°'; o.changed(false); } });
     const out = h('output', null, (a.rotate || 0) + '°');
     const lead = h('label', { class: 'anck' }, h('input', { type: 'checkbox', checked: !!a.leader,
-      onchange: e => set('leader', e.target.checked ? annotPt([a.at[0] + 0.06, a.at[1] + 0.08]) : null) }), 'Trait de rappel (glissez son bout)');
-    return [row('Texte', area), row('Police', h('span', { class: 'anrow' }, font, fonts)),
-      row('Style', h('span', { class: 'anrow' }, tog('G', 'weight', null, null, 'Gras'), tog('I', 'italic', true, null, 'Italique'),
-        annotSelect([['center', 'Centré'], ['left', 'À gauche'], ['right', 'À droite']], a.align || 'center', v => set('align', v === 'center' ? null : v), 'Alignement des lignes'))),
-      row('Fond', annotSelect([['etiquette', 'Étiquette'], ['contour', 'Contour'], ['aucun', 'Aucun']], a.bg || 'etiquette', v => set('bg', v === 'etiquette' ? null : v), 'Fond du texte')),
-      row('Taille', size()), row('Couleur', annotSwatches(a, set)), row('Rotation', h('span', { class: 'anrow' }, rot, out)), lead];
+      onchange: e => set('leader', e.target.checked ? annotPt([a.at[0] + 0.06, a.at[1] + 0.08]) : null) }), tr('Trait de rappel (glissez son bout)'));
+    return [row(tr('Texte'), area), row(tr('Police'), h('span', { class: 'anrow' }, font, fonts)),
+      row(tr('Style'), h('span', { class: 'anrow' }, tog(tr('G'), 'weight', null, null, tr('Gras')), tog('I', 'italic', true, null, tr('Italique')),
+        annotSelect([['center', tr('Centré')], ['left', tr('À gauche')], ['right', tr('À droite')]], a.align || 'center', v => set('align', v === 'center' ? null : v), tr('Alignement des lignes')))),
+      row(tr('Fond'), annotSelect([['etiquette', tr('Étiquette')], ['contour', tr('Contour')], ['aucun', tr('Aucun')]], a.bg || 'etiquette', v => set('bg', v === 'etiquette' ? null : v), tr('Fond du texte'))),
+      row(tr('Taille'), size()), row(tr('Couleur'), annotSwatches(a, set)), row(tr('Rotation'), h('span', { class: 'anrow' }, rot, out)), lead];
   };
   // styles enregistrés : appliquer l'un d'eux à a, enregistrer les réglages de a, en oublier un
   C.savedRow = a => {
     const mine = savedOf(a.kind);
     const apply = v => { const s = mine.find(x => x.name === v); if (!s) return; o.commit(); annotSavedApply(a, s); if (a.kind === 'path') C.style = a.style; o.changed(true); };
     const save = async () => {
-      const name = await o.ask('Nom du style (pour tout le topo)', '');
+      const name = await o.ask(tr('Nom du style (pour tout le topo)'), '');
       const n = (name || '').trim().slice(0, 40);
       if (!n) return;
       const all = (await annotSaved()).filter(s => !(s.kind === a.kind && s.name.toLowerCase() === n.toLowerCase()));
-      if (all.length >= ANNOT_SAVED_MAX) { toast('Trop de styles enregistrés (' + ANNOT_SAVED_MAX + ' au plus)', 'error'); return; }
-      try { await annotSavedWrite([...all, annotSavedFrom(a, n)]); C.preset[a.kind] = n; toast('Style « ' + n + ' » enregistré : choisissez-le dans la barre pour vos prochaines annotations'); } catch (e) { toast(e.message, 'error'); }
+      if (all.length >= ANNOT_SAVED_MAX) { toast(tr('Trop de styles enregistrés ({0} au plus)', ANNOT_SAVED_MAX), 'error'); return; }
+      try { await annotSavedWrite([...all, annotSavedFrom(a, n)]); C.preset[a.kind] = n; toast(tr('Style « ') + n + tr(' » enregistré : choisissez-le dans la barre pour vos prochaines annotations')); } catch (e) { toast(e.message, 'error'); }
     };
     const ctl = h('span', { class: 'anrow' });
-    if (mine.length) ctl.append(annotSelect([['', 'Appliquer…'], ...mine.map(s => [s.name, '★ ' + s.name])], '', apply, 'Appliquer un style enregistré'));
-    ctl.append(h('button', { class: 'btn small', type: 'button', title: 'Enregistrer ces réglages sous un nom, pour toutes les photos du topo', onclick: save }, 'Enregistrer…'));
-    return h('div', { class: 'anfield' }, h('span', null, 'Style enregistré'), ctl);
+    if (mine.length) ctl.append(annotSelect([['', tr('Appliquer…')], ...mine.map(s => [s.name, '★ ' + s.name])], '', apply, tr('Appliquer un style enregistré')));
+    ctl.append(h('button', { class: 'btn small', type: 'button', title: tr('Enregistrer ces réglages sous un nom, pour toutes les photos du topo'), onclick: save }, tr('Enregistrer…')));
+    return h('div', { class: 'anfield' }, h('span', null, tr('Style enregistré')), ctl);
   };
   // réglages de l'annotation a
   C.props = a => {
@@ -616,16 +616,16 @@ function annotController(o) {
     const touch = () => { if (!once) { once = true; o.commit(); } };
     const row = (label, ctl) => h('label', { class: 'anfield' }, h('span', null, label), ctl);
     const txt = (val, label, on, ph) => h('input', { type: 'text', value: val || '', maxlength: ANNOT_TEXT_MAX, placeholder: ph || '', 'aria-label': label, oninput: e => { touch(); on(e.target.value); o.changed(false); } });
-    const size = label => h('input', { type: 'range', min: 0.5, max: 3, step: 0.1, value: a.size || 1, 'aria-label': label || 'Taille', oninput: e => { touch(); a.size = +e.target.value; o.changed(false); } });
+    const size = label => h('input', { type: 'range', min: 0.5, max: 3, step: 0.1, value: a.size || 1, 'aria-label': label || tr('Taille'), oninput: e => { touch(); a.size = +e.target.value; o.changed(false); } });
     const set = (key, v) => { o.commit(); if (v == null || v === '') delete a[key]; else a[key] = v; o.changed(true); };
-    if (a.kind === 'path') box.append(row('Style', annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, 'Style du chemin')), row('Couleur', annotSwatches(a, set)), row('Épaisseur', size('Épaisseur')),
-      row('Légende', txt(a.text, 'Libellé dans la légende', v => { a.text = v; }, 'ex. Sentier d\'accès (facultatif)')));
+    if (a.kind === 'path') box.append(row(tr('Style'), annotSelect(ANNOT_STYLES, a.style || 'sentier', v => { o.commit(); a.style = v; C.style = v; o.changed(true); }, tr('Style du chemin'))), row(tr('Couleur'), annotSwatches(a, set)), row(tr('Épaisseur'), size(tr('Épaisseur'))),
+      row(tr('Légende'), txt(a.text, tr('Libellé dans la légende'), v => { a.text = v; }, tr('ex. Sentier d\'accès (facultatif)'))));
     if (a.kind === 'text') box.append(...C.textProps(a, row, size, set, touch));
-    if (a.kind === 'belay') box.append(row('Relais', annotSelect(ANNOT_BELAYS, a.belay, v => { o.commit(); a.belay = v; C.belay = v; o.changed(true); }, 'Type de relais')), row('Taille', size()), row('Précision', txt(a.text, 'Précision (légende)', v => { a.text = v; }, 'ex. 2 × 30 m, dans la légende')));
-    if (a.kind === 'picto') box.append(row('Pictogramme', annotSelect(ANNOT_PICTOS, a.picto, v => { o.commit(); a.picto = v; C.picto = v; o.changed(true); }, 'Pictogramme')), row('Taille', size()), row('Précision', txt(a.text, 'Précision (légende)', v => { a.text = v; }, 'facultatif, dans la légende')));
-    if (a.kind === 'zone') box.append(row('Motif', txt(a.text, 'Motif', v => { a.text = v; }, 'ex. nidification du faucon')), row('Période', txt(a.period, 'Période', v => { a.period = v; }, 'ex. 15 fév. – 30 juin')),
-      row('Remplissage', annotSelect(ANNOT_FILLS, a.fill || 'hachures', v => set('fill', v === 'hachures' ? null : v), 'Remplissage de la zone')), row('Couleur', annotSwatches(a, set)),
-      h('p', { class: 'note' }, 'Une zone rouge hachurée est une zone interdite : son motif et sa période s\'affichent avec les avertissements du secteur.'));
+    if (a.kind === 'belay') box.append(row(tr('Relais'), annotSelect(ANNOT_BELAYS, a.belay, v => { o.commit(); a.belay = v; C.belay = v; o.changed(true); }, tr('Type de relais'))), row(tr('Taille'), size()), row(tr('Précision'), txt(a.text, tr('Précision (légende)'), v => { a.text = v; }, tr('ex. 2 × 30 m, dans la légende'))));
+    if (a.kind === 'picto') box.append(row(tr('Pictogramme'), annotSelect(ANNOT_PICTOS, a.picto, v => { o.commit(); a.picto = v; C.picto = v; o.changed(true); }, tr('Pictogramme'))), row(tr('Taille'), size()), row(tr('Précision'), txt(a.text, tr('Précision (légende)'), v => { a.text = v; }, tr('facultatif, dans la légende'))));
+    if (a.kind === 'zone') box.append(row(tr('Motif'), txt(a.text, tr('Motif'), v => { a.text = v; }, tr('ex. nidification du faucon'))), row(tr('Période'), txt(a.period, tr('Période'), v => { a.period = v; }, tr('ex. 15 fév. – 30 juin'))),
+      row(tr('Remplissage'), annotSelect(ANNOT_FILLS, a.fill || 'hachures', v => set('fill', v === 'hachures' ? null : v), tr('Remplissage de la zone'))), row(tr('Couleur'), annotSwatches(a, set)),
+      h('p', { class: 'note' }, tr('Une zone rouge hachurée est une zone interdite : son motif et sa période s\'affichent avec les avertissements du secteur.')));
     return box;
   };
   return C;
@@ -634,12 +634,12 @@ function annotController(o) {
 // nuancier : couleurs proposées, couleur libre, retour à celle du style
 function annotSwatches(a, set) {
   const cur = annotColor(a);
-  const box = h('div', { class: 'answatches', role: 'group', 'aria-label': 'Couleur' });
+  const box = h('div', { class: 'answatches', role: 'group', 'aria-label': tr('Couleur') });
   for (const [c, name] of ANNOT_PALETTE) {
     box.append(h('button', { type: 'button', class: 'answatch', style: `--sw:${c}`, title: name, 'aria-label': name, 'aria-pressed': String(cur === c), onclick: () => set('color', c) }));
   }
-  box.append(h('input', { type: 'color', value: cur, title: 'Autre couleur', 'aria-label': 'Autre couleur', onchange: e => set('color', e.target.value.toLowerCase()) }));
-  if (a.color) box.append(h('button', { type: 'button', class: 'btn small', title: 'Couleur par défaut du style', onclick: () => set('color', null) }, 'Défaut'));
+  box.append(h('input', { type: 'color', value: cur, title: tr('Autre couleur'), 'aria-label': tr('Autre couleur'), onchange: e => set('color', e.target.value.toLowerCase()) }));
+  if (a.color) box.append(h('button', { type: 'button', class: 'btn small', title: tr('Couleur par défaut du style'), onclick: () => set('color', null) }, tr('Défaut')));
   return box;
 }
 
@@ -649,11 +649,11 @@ const annotSelect = (opts, val, on, label) => h('select', { 'aria-label': label,
 // libellé d'une annotation dans la liste
 function annotLabel(a) {
   const kind = (ANNOT_KINDS.find(k => k.id === a.kind) || { label: a.kind }).label;
-  if (a.kind === 'text') return a.text || 'Texte';
-  if (a.kind === 'picto') { const p = ANNOT_PICTOS.find(x => x[0] === a.picto); return (p ? p[1] : 'Picto') + (a.text ? ' — ' + a.text : ''); }
+  if (a.kind === 'text') return a.text || tr('Texte');
+  if (a.kind === 'picto') { const p = ANNOT_PICTOS.find(x => x[0] === a.picto); return (p ? p[1] : tr('Picto')) + (a.text ? ' — ' + a.text : ''); }
   if (a.kind === 'path') { const s = ANNOT_STYLES.find(x => x[0] === (a.style || 'sentier')); return a.text ? a.text : s ? s[1] : kind; }
-  if (a.kind === 'zone') return 'Zone' + (a.text ? ' — ' + a.text : '');
-  if (a.kind === 'belay') { const b = ANNOT_BELAYS.find(x => x[0] === a.belay); return (b ? b[1] : 'Relais') + (a.text ? ' — ' + a.text : ''); }
+  if (a.kind === 'zone') return tr('Zone') + (a.text ? ' — ' + a.text : '');
+  if (a.kind === 'belay') { const b = ANNOT_BELAYS.find(x => x[0] === a.belay); return (b ? b[1] : tr('Relais')) + (a.text ? ' — ' + a.text : ''); }
   return kind;
 }
 // icône d'une annotation dans la liste (pictogramme : son dessin)
@@ -714,17 +714,17 @@ function annotPanoramaDialog(url, list) {
     const undo = [], redo = [];
     let W = 1000, H = 500;
     const svg = sv('svg', { 'aria-hidden': 'true' });
-    const img = h('img', { src: mediaAt(url, Math.min(window.innerWidth, 1400)), alt: 'Panorama', draggable: false });
+    const img = h('img', { src: mediaAt(url, Math.min(window.innerWidth, 1400)), alt: tr('Panorama'), draggable: false });
     const stage = h('div', { class: 'anstage' }, img, svg);
     const bar = h('div', { class: 'annotbarwrap' });
     const side = h('div', { class: 'anside' });
-    const help = h('p', { class: 'note' }, 'Choisissez un type puis cliquez sur l\'image. Cliquez une annotation pour la modifier ou la déplacer (Maj : en choisir plusieurs, Maj + glisser : un cadre) ; Suppr la retire.');
+    const help = h('p', { class: 'note' }, tr('Choisissez un type puis cliquez sur l\'image. Cliquez une annotation pour la modifier ou la déplacer (Maj : en choisir plusieurs, Maj + glisser : un cadre) ; Suppr la retire.'));
     const C = annotController({
       list: () => L,
       commit: () => { undo.push(JSON.stringify(L)); if (undo.length > 200) undo.shift(); redo.length = 0; },
       changed: full => { draw(); if (full) { bar.replaceChildren(C.toolbar()); side.replaceChildren(C.panel()); } },
       norm: ev => { const r = stage.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; },
-      ask: (title, value) => dialog({ title, confirm: 'Poser', fields: [{ label: 'Texte', value, maxlength: ANNOT_TEXT_MAX }], valid: v => !!v[0].trim() }).then(r => r ? r[0] : null),
+      ask: (title, value) => dialog({ title, confirm: tr('Poser'), fields: [{ label: tr('Texte'), value, maxlength: ANNOT_TEXT_MAX }], valid: v => !!v[0].trim() }).then(r => r ? r[0] : null),
       noSnap: () => noSnap,
     });
     let noSnap = false;
@@ -752,9 +752,9 @@ function annotPanoramaDialog(url, list) {
     document.addEventListener('keydown', onkey, true);
     document.addEventListener('annot-font', draw); // police d'un texte arrivée : redessiner
     const box = h('div', { class: 'modal dlg' },
-      h('div', { class: 'box wide annotdlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Annoter le panorama' },
-        h('h2', null, 'Annoter le panorama'), bar, h('div', { class: 'anlayout' }, h('div', null, stage, help), side),
-        h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'),
+      h('div', { class: 'box wide annotdlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Annoter le panorama') },
+        h('h2', null, tr('Annoter le panorama')), bar, h('div', { class: 'anlayout' }, h('div', null, stage, help), side),
+        h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: () => done(null) }, tr('Annuler')),
           h('button', { class: 'btn primary', onclick: () => { C.finish(); done(annotClean(L)); } }, 'OK'))));
     function done(v) { document.removeEventListener('keydown', onkey, true); document.removeEventListener('annot-font', draw); C.dispose(); box.remove(); resolve(v); }
     document.body.append(box);
@@ -766,8 +766,8 @@ function annotPanoramaDialog(url, list) {
 // Bouton « Annoter… » d'une carte de panorama : ouvre l'éditeur, puis set(liste) si OK.
 function annotPanoramaButton(url, list, set) {
   const n = (list || []).length;
-  return h('button', { class: 'btn sm', type: 'button', title: 'Chemins, textes, pictogrammes et zones interdites sur le panorama', onclick: async () => {
+  return h('button', { class: 'btn sm', type: 'button', title: tr('Chemins, textes, pictogrammes et zones interdites sur le panorama'), onclick: async () => {
     const r = await annotPanoramaDialog(url, list);
     if (r) set(r);
-  } }, n ? `Annoter… (${n})` : 'Annoter…');
+  } }, n ? tr('Annoter… ({0})', n) : tr('Annoter…'));
 }

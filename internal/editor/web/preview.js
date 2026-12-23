@@ -52,7 +52,7 @@ const PV = (function () {
   }
   function setError(msg) { el.err.textContent = msg || ''; el.err.hidden = !msg; }
   function setNote(msg) { el.note.textContent = msg || ''; el.note.hidden = !msg; }
-  function setStats(pages, ms) { el.stats.textContent = pages == null ? '' : `${pages} page${pages > 1 ? 's' : ''} · ${(ms / 1000).toFixed(1)} s`; }
+  function setStats(pages, ms) { el.stats.textContent = pages == null ? '' : trn(pages, '{0} page', '{0} pages', pages) + ` · ${(ms / 1000).toFixed(1)} s`; }
 
   function applyZoom() {
     el.zoomLabel.textContent = Math.round(st.zoom * 100) + ' %';
@@ -71,7 +71,7 @@ const PV = (function () {
   async function render(force) {
     if (!st.open || !cfg) return;
     const d = cfg.draft();
-    if (d === null) { setNote('L\'aperçu se met à jour dès que la page est complète et sans erreur.'); return; }
+    if (d === null) { setNote(tr('L\'aperçu se met à jour dès que la page est complète et sans erreur.')); return; }
     setNote('');
     const key = JSON.stringify({ scope: cfg.scope(), ppi: ppiFor(), ...d });
     if (!force && key === lastKey) return;
@@ -85,10 +85,10 @@ const PV = (function () {
       // charge toutes les images avant de remplacer les pages : pas de clignotement
       // (événement load plutôt que decode() : celui-ci peut ne jamais aboutir dans un onglet masqué)
       const imgs = res.pages.map((u, i) => {
-        const im = h('img', { alt: 'Page ' + (i + 1) + ' de l\'aperçu', draggable: false });
+        const im = h('img', { alt: tr('Page ') + (i + 1) + tr(' de l\'aperçu'), draggable: false });
         im.loaded = new Promise((ok, ko) => {
           im.addEventListener('load', ok, { once: true });
-          im.addEventListener('error', () => ko(new Error('image d\'aperçu illisible')), { once: true });
+          im.addEventListener('error', () => ko(new Error(tr('image d\'aperçu illisible'))), { once: true });
         });
         im.src = u;
         return im;
@@ -98,7 +98,7 @@ const PV = (function () {
       el.pages.replaceChildren(...imgs.map(im => h('figure', { class: 'pvpage' }, im)));
       applyZoom();
       setStats(res.pages.length, res.ms);
-      setNote(res.truncated ? 'Aperçu limité aux premières pages : « PDF complet » donne le document entier.' : '');
+      setNote(res.truncated ? tr('Aperçu limité aux premières pages : « PDF complet » donne le document entier.') : '');
       setBusy(false);
     } catch (e) {
       if (my !== seq) return; // remplacée par une requête plus récente
@@ -106,7 +106,7 @@ const PV = (function () {
       if (e.status === 409) { lastKey = ''; setBusy(false); return; } // annulée côté serveur
       lastKey = ''; // à réessayer au prochain changement
       setBusy(false);
-      if (e.status === 429) { setError('Trop de demandes : nouvel essai dans un instant…'); schedule(true, 2500); return; }
+      if (e.status === 429) { setError(tr('Trop de demandes : nouvel essai dans un instant…')); schedule(true, 2500); return; }
       setError(e.message);
     }
   }
@@ -124,7 +124,7 @@ const PV = (function () {
   }
 
   function grip() {
-    const g = h('div', { class: 'pvgrip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Largeur de l\'aperçu (flèches gauche / droite)', tabindex: 0 });
+    const g = h('div', { class: 'pvgrip', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': tr('Largeur de l\'aperçu (flèches gauche / droite)'), tabindex: 0 });
     const set = w => { st.w = Math.round(Math.min(Math.max(w, MIN_W), maxW())); layout(); };
     g.addEventListener('pointerdown', ev => {
       ev.preventDefault();
@@ -147,23 +147,23 @@ const PV = (function () {
 
   function build() {
     el.stats = h('span', { class: 'pvstats', 'aria-live': 'polite' });
-    el.refresh = h('button', { class: 'btn sm', title: 'Refaire le rendu maintenant', onclick: () => { clearTimeout(timer); render(true); } }, 'Rafraîchir');
-    el.zoomOut = h('button', { class: 'btn sm icon', title: 'Dézoomer', 'aria-label': 'Dézoomer', onclick: () => zoomBy(-1) }, '−');
-    el.zoomIn = h('button', { class: 'btn sm icon', title: 'Zoomer', 'aria-label': 'Zoomer', onclick: () => zoomBy(1) }, '+');
-    el.zoomLabel = h('button', { class: 'btn sm', title: 'Ajuster à la largeur', onclick: () => { if (st.zoom !== 1) { st.zoom = 1; persist(); applyZoom(); schedule(true); } } }, '100 %');
-    el.spin = h('div', { class: 'pvspin', role: 'status', hidden: true }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), 'Rendu en cours…');
+    el.refresh = h('button', { class: 'btn sm', title: tr('Refaire le rendu maintenant'), onclick: () => { clearTimeout(timer); render(true); } }, tr('Rafraîchir'));
+    el.zoomOut = h('button', { class: 'btn sm icon', title: tr('Dézoomer'), 'aria-label': tr('Dézoomer'), onclick: () => zoomBy(-1) }, '−');
+    el.zoomIn = h('button', { class: 'btn sm icon', title: tr('Zoomer'), 'aria-label': tr('Zoomer'), onclick: () => zoomBy(1) }, '+');
+    el.zoomLabel = h('button', { class: 'btn sm', title: tr('Ajuster à la largeur'), onclick: () => { if (st.zoom !== 1) { st.zoom = 1; persist(); applyZoom(); schedule(true); } } }, '100 %');
+    el.spin = h('div', { class: 'pvspin', role: 'status', hidden: true }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), tr('Rendu en cours…'));
     el.err = h('pre', { class: 'pverr', role: 'alert', hidden: true });
     el.note = h('p', { class: 'pvnote', hidden: true });
     el.pages = h('div', { class: 'pvpages' });
     el.scope = h('p', { class: 'pvscope' });
-    el.title = h('strong', null, 'Aperçu PDF');
-    el.full = h('button', { class: 'btn sm', title: 'Construire et ouvrir le PDF de tout le topo', hidden: true, onclick: () => fullPDF() }, 'PDF complet');
-    pane = h('aside', { class: 'pvpane', 'aria-label': 'Aperçu PDF', hidden: true },
+    el.title = h('strong', null, tr('Aperçu PDF'));
+    el.full = h('button', { class: 'btn sm', title: tr('Construire et ouvrir le PDF de tout le topo'), hidden: true, onclick: () => fullPDF() }, tr('PDF complet'));
+    pane = h('aside', { class: 'pvpane', 'aria-label': tr('Aperçu PDF'), hidden: true },
       grip(),
       h('div', { class: 'pvhead' },
         el.title, el.stats, h('span', { class: 'sp' }),
         el.full, el.zoomOut, el.zoomLabel, el.zoomIn, el.refresh,
-        h('button', { class: 'btn sm pvclose', title: 'Fermer l\'aperçu (P ou Échap)', 'aria-label': 'Fermer l\'aperçu', onclick: () => open(false) }, h('span', { 'aria-hidden': 'true' }, '×'), ' Fermer')),
+        h('button', { class: 'btn sm pvclose', title: tr('Fermer l\'aperçu (P ou Échap)'), 'aria-label': tr('Fermer l\'aperçu'), onclick: () => open(false) }, h('span', { 'aria-hidden': 'true' }, '×'), tr(' Fermer'))),
       el.scope, el.note, el.err,
       h('div', { class: 'pvbody' }, el.pages, el.spin));
     document.body.append(pane);
@@ -171,10 +171,10 @@ const PV = (function () {
   }
 
   const SCOPE_NOTE = {
-    sector: 'Pages de ce secteur seul (brouillon non enregistré), sans numérotation.',
-    front: 'Aperçu des premières pages seulement : couverture, présentation, crédits et table des sites (brouillon non enregistré). Le PDF complet est le bouton « PDF complet ».',
-    sample: 'Un secteur du topo avec les valeurs en cours (brouillon non enregistré).',
-    page: 'Cette page seule, telle qu\'elle sera dans le PDF (texte en cours, même non enregistré).',
+    sector: tr('Pages de ce secteur seul (brouillon non enregistré), sans numérotation.'),
+    front: tr('Aperçu des premières pages seulement : couverture, présentation, crédits et table des sites (brouillon non enregistré). Le PDF complet est le bouton « PDF complet ».'),
+    sample: tr('Un secteur du topo avec les valeurs en cours (brouillon non enregistré).'),
+    page: tr('Cette page seule, telle qu\'elle sera dans le PDF (texte en cours, même non enregistré).'),
   };
 
   // superposé à la page : Échap le referme (à côté de la page, Échap garde son sens habituel dans l'éditeur)
@@ -197,12 +197,12 @@ const PV = (function () {
       if (!pane) build();
       const kind = c.scope().split(':')[0];
       el.scope.textContent = SCOPE_NOTE[kind] || '';
-      el.title.textContent = kind === 'front' ? 'Aperçu des premières pages' : 'Aperçu PDF';
+      el.title.textContent = kind === 'front' ? tr('Aperçu des premières pages') : tr('Aperçu PDF');
       el.full.hidden = !fullPDFAvailable();
       // icône dessinée (le caractère ▤ manque dans bien des polices : bouton vide)
       const ico = sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
         sv('path', { d: 'M3.5 1.8h6l3 3v9.4h-9z' }), sv('path', { d: 'M9.5 1.8v3h3M5.5 8h5M5.5 10.5h5' }));
-      btn = ibtn(ico, 'PDF', { c: 'c3 pvtoggle', aria: 'Aperçu PDF à côté', title: 'Aperçu PDF fidèle du brouillon, à côté de la page (P)', onclick: () => open(!st.open) });
+      btn = ibtn(ico, 'PDF', { c: 'c3 pvtoggle', aria: tr('Aperçu PDF à côté'), title: tr('Aperçu PDF fidèle du brouillon, à côté de la page (P)'), onclick: () => open(!st.open) });
       btn.setAttribute('aria-pressed', String(st.open));
       layout();
       // un secteur encore vide (ni photo ni voie) ne s'ouvre jamais sur l'aperçu tout seul

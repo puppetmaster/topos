@@ -8,7 +8,7 @@
  * @param {{ idp: string, get: () => any, set: (s: any) => void, inherit?: string, disabled?: () => boolean }} o
  */
 function LineStyleCtl({ idp, get, set, inherit = '', disabled = undefined }) {
-  const DASHES = [['solid', 'Plein'], ['dotted', 'Pointillés'], ['dashed', 'Tirets']];
+  const DASHES = [['solid', tr('Plein')], ['dotted', tr('Pointillés')], ['dashed', tr('Tirets')]];
   const r2 = x => Math.round(x * 100) / 100;
   const put = patch => {
     const s = { ...get(), ...patch };
@@ -17,18 +17,18 @@ function LineStyleCtl({ idp, get, set, inherit = '', disabled = undefined }) {
     refresh();
   };
   const wVal = h('span', { class: 'val' });
-  const width = h('input', { type: 'range', id: idp + '-width', min: 0.3, max: 3, step: 0.05, 'aria-label': 'Épaisseur du trait',
+  const width = h('input', { type: 'range', id: idp + '-width', min: 0.3, max: 3, step: 0.05, 'aria-label': tr('Épaisseur du trait'),
     oninput: ev => put({ width: r2(+ev.target.value) }) });
-  const wReset = h('button', { type: 'button', class: 'btn sm icon', id: idp + '-widthr', title: inherit ? 'Comme ' + inherit : 'Épaisseur normale', 'aria-label': inherit ? 'Épaisseur comme ' + inherit : 'Épaisseur normale',
+  const wReset = h('button', { type: 'button', class: 'btn sm icon', id: idp + '-widthr', title: inherit ? tr('Comme ') + inherit : tr('Épaisseur normale'), 'aria-label': inherit ? tr('Épaisseur comme ') + inherit : tr('Épaisseur normale'),
     onclick: () => put({ width: inherit ? null : 1 }) }, '⟲');
-  const dashBtns = (inherit ? [['', 'Hérité']] : []).concat(DASHES).map(([v, t]) => h('button', { type: 'button', class: 'btn sm', 'data-dash': v,
-    title: v === '' ? 'Comme ' + inherit : t, onclick: () => put({ dash: v }) }, t));
-  const dash = h('div', { class: 'seg', id: idp + '-dash', role: 'group', 'aria-label': 'Trait' }, dashBtns);
-  const color = h('input', { type: 'color', id: idp + '-halocolor', 'aria-label': 'Couleur du liseré', oninput: ev => put({ halo: ev.target.value.toLowerCase() }) });
-  const halo = h('select', { id: idp + '-halo', 'aria-label': 'Liseré', onchange: ev => {
+  const dashBtns = (inherit ? [['', tr('Hérité')]] : []).concat(DASHES).map(([v, t]) => h('button', { type: 'button', class: 'btn sm', 'data-dash': v,
+    title: v === '' ? tr('Comme ') + inherit : t, onclick: () => put({ dash: v }) }, t));
+  const dash = h('div', { class: 'seg', id: idp + '-dash', role: 'group', 'aria-label': tr('Trait') }, dashBtns);
+  const color = h('input', { type: 'color', id: idp + '-halocolor', 'aria-label': tr('Couleur du liseré'), oninput: ev => put({ halo: ev.target.value.toLowerCase() }) });
+  const halo = h('select', { id: idp + '-halo', 'aria-label': tr('Liseré'), onchange: ev => {
     const v = ev.target.value;
     put({ halo: v === '#' ? (color.value || '#ffffff').toLowerCase() : v });
-  } }, (inherit ? [['', 'comme ' + inherit]] : []).concat([['auto', 'automatique (blanc, ou sombre sous une couleur claire)'], ['none', 'aucun'], ['#', 'couleur…']]).map(([v, t]) => h('option', { value: v }, t)));
+  } }, (inherit ? [['', 'comme ' + inherit]] : []).concat([['auto', tr('automatique (blanc, ou sombre sous une couleur claire)')], ['none', 'aucun'], ['#', tr('couleur…')]]).map(([v, t]) => h('option', { value: v }, t)));
   function refresh() {
     const s = get() || {}, off = !!(disabled && disabled());
     const w = s.width || 1;
@@ -44,8 +44,8 @@ function LineStyleCtl({ idp, get, set, inherit = '', disabled = undefined }) {
   }
   refresh();
   const el = h('div', { class: 'linestyle', id: idp },
-    h('span', { class: 'k' }, 'Épaisseur'), h('span', { class: 'rangerow' }, width, wVal, wReset),
-    h('span', { class: 'k' }, 'Trait'), dash,
-    h('span', { class: 'k' }, 'Liseré'), h('span', { class: 'rangerow' }, halo, color));
+    h('span', { class: 'k' }, tr('Épaisseur')), h('span', { class: 'rangerow' }, width, wVal, wReset),
+    h('span', { class: 'k' }, tr('Trait')), dash,
+    h('span', { class: 'k' }, tr('Liseré')), h('span', { class: 'rangerow' }, halo, color));
   return { el, refresh };
 }

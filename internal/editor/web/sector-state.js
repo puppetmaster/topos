@@ -96,7 +96,7 @@ let inflight = false, queued = false;
 // annotations libres de la photo courante (outil Annoter) : contrôleur partagé (annot.js)
 let AN = null;
 const annotList = () => { const p = photo(); if (!p.annotations) p.annotations = []; return p.annotations; };
-const annotAsk = async (title, value) => { const r = await dialog({ title, confirm: 'Poser', fields: [{ label: 'Texte', value, maxlength: ANNOT_TEXT_MAX }], valid: v => !!v[0].trim() }); return r ? r[0] : null; };
+const annotAsk = async (title, value) => { const r = await dialog({ title, confirm: tr('Poser'), fields: [{ label: tr('Texte'), value, maxlength: ANNOT_TEXT_MAX }], valid: v => !!v[0].trim() }); return r ? r[0] : null; };
 const annotPanelSync = () => { if (el.annotPanel && AN) el.annotPanel.replaceChildren(AN.panel()); if (el.tabBadge && el.tabBadge.annots) { const n = photo() ? annotList().length : 0; el.tabBadge.annots.hidden = !n; el.tabBadge.annots.textContent = n; } };
 // police d'un texte d'annotation arrivée (annot.js) : redessiner, sans rien marquer comme modifié
 document.addEventListener('annot-font', () => { if (S && photo()) renderSvg(); });
@@ -258,15 +258,15 @@ function snapshot() {
   const full = payload(), probs = [], sv = S.savedP, pitchSubst = [];
   const savedRoute = r => (r.orig >= 0 && sv.routes[r.orig]) || null;
   const routes = full.routes.map((r, i) => {
-    let out = r; const sr = savedRoute(r), lab = 'voie ' + r.num;
+    let out = r; const sr = savedRoute(r), lab = tr('voie {0}', r.num);
     const fix = (patch, why) => { out = { ...out, ...patch }; probs.push(why); };
-    if ([r.line, ...r.lines].some(l => l && l.points.length === 1)) fix({ line: sr ? sr.line : null, lines: sr ? sr.lines : [] }, 'le tracé de la ' + lab + ' n\'a qu\'un point (il en faut 2 au moins)');
+    if ([r.line, ...r.lines].some(l => l && l.points.length === 1)) fix({ line: sr ? sr.line : null, lines: sr ? sr.lines : [] }, tr('le tracé de la ') + lab + tr(' n\'a qu\'un point (il en faut 2 au moins)'));
     const gs = gradeState(r.grade);
-    if (gs !== 'ok') fix({ grade: sr ? sr.grade : '' }, gs === 'bad' ? 'cotation illisible « ' + r.grade + ' » (' + lab + ')' : 'cotation de la ' + lab + ' en cours de vérification');
-    if ((r.warning || '').length > WARN_MAX) fix({ warning: sr ? sr.warning : '' }, 'interdiction trop longue (' + lab + ' : ' + WARN_MAX + ' signes au plus)');
+    if (gs !== 'ok') fix({ grade: sr ? sr.grade : '' }, gs === 'bad' ? tr('cotation illisible « ') + r.grade + ' » (' + lab + ')' : tr('cotation de la ') + lab + tr(' en cours de vérification'));
+    if ((r.warning || '').length > WARN_MAX) fix({ warning: sr ? sr.warning : '' }, tr('interdiction trop longue ({0} : {1} signes au plus)', lab, WARN_MAX));
     if (r.pitches.some(pi => !pi.grade.trim() || gradeState(pi.grade) !== 'ok')) {
       pitchSubst[i] = true;
-      fix({ pitches: sr ? sr.pitches.map((pi, j) => ({ ...pi, orig: j })) : [] }, 'cotation illisible dans une longueur (' + lab + ')');
+      fix({ pitches: sr ? sr.pitches.map((pi, j) => ({ ...pi, orig: j })) : [] }, tr('cotation illisible dans une longueur (') + lab + ')');
     }
     return out;
   });
@@ -274,8 +274,8 @@ function snapshot() {
   const borderList = full.borders.map(b => (b.line && b.line.points.length < 2
     ? ((sv.borders || []).find(x => x.sector === b.sector && x.route === b.route) || { ...b, line: null }) : b));
   const body = { ...full, routes, borders: borderList };
-  if (!full.name.trim()) { body.name = sv.name; probs.push('le nom du secteur est vide'); }
-  if (full.warning.length > WARN_MAX) { body.warning = sv.warning; probs.push('interdiction du secteur trop longue (' + WARN_MAX + ' signes au plus)'); }
+  if (!full.name.trim()) { body.name = sv.name; probs.push(tr('le nom du secteur est vide')); }
+  if (full.warning.length > WARN_MAX) { body.warning = sv.warning; probs.push(tr('interdiction du secteur trop longue ({0} signes au plus)', WARN_MAX)); }
   return {
     key: keyOf(body), body, problems: probs, pitchSubst,
     // l'état tel qu'envoyé : l'utilisateur continue à modifier pendant la requête, les positions dans le fichier s'en déduisent
@@ -312,7 +312,7 @@ async function send(snap, o) {
     // dernier état enregistré, qui sert de repli à snapshot(), ne doit pas les suivre
     S.savedP = structuredClone(snap.body); S.savedKey = snap.key;
     if (el.banner) el.banner.replaceChildren();
-    if (res.issues && res.issues.length) toast('Attention : ' + res.issues.slice(0, 3).join(' ; '), 'warn');
+    if (res.issues && res.issues.length) toast(tr('Attention : ') + res.issues.slice(0, 3).join(' ; '), 'warn');
     renderList(); renderSvg();
     pdfThumbSchedule(); // l'aperçu du PDF montre le secteur enregistré
     setTimeout(maybeMontage, 0); // sous-secteurs sans vue d'ensemble : la vue assemblée se (re)fait
@@ -361,13 +361,13 @@ function pushHistory() {
 }
 
 function undo() {
-  if (!S.undo.length) return toast('Rien à annuler');
+  if (!S.undo.length) return toast(tr('Rien à annuler'));
   S.redo.push(snap()); restore(S.undo.pop());
   if (S.drawMark != null && S.drawMark > S.undo.length) S.drawMark = S.undo.length; // à la chaîne : tracé précédent défait
 }
 
 function redo() {
-  if (!S.redo.length) return toast('Rien à rétablir');
+  if (!S.redo.length) return toast(tr('Rien à rétablir'));
   S.undo.push(snap()); restore(S.redo.pop());
 }
 
@@ -400,7 +400,7 @@ function initState() {
     onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); titleOf(i.state !== 'ok'); } },
     onConflict: () => showConflict(),
   });
-  guardLeave = Autosave.guardFor(AS, 'de ce secteur');
+  guardLeave = Autosave.guardFor(AS, tr('de ce secteur'));
   S.photoId = (() => {
     const first = S.routes.map(r => r.lines.find(l => S.photos.some(p => p.id === l.photo))).find(Boolean);
     return first ? first.photo : (S.photos[0] && S.photos[0].id) || null;

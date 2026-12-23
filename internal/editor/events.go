@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -265,12 +267,12 @@ func (s *Server) requester(r *http.Request) string {
 func (s *Server) handleAPIEvents(w http.ResponseWriter, r *http.Request) {
 	fl, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "flux non supporté", http.StatusInternalServerError)
+		http.Error(w, i18n.T(i18n.WriterLang(w), "flux non supporté"), http.StatusInternalServerError)
 		return
 	}
 	where := r.URL.Query().Get("where")
 	if !validWhere(where) {
-		http.Error(w, "page invalide", http.StatusBadRequest)
+		http.Error(w, i18n.T(i18n.WriterLang(w), "page invalide"), http.StatusBadRequest)
 		return
 	}
 	c := &evClient{ch: make(chan string, 8), where: where}
@@ -282,7 +284,7 @@ func (s *Server) handleAPIEvents(w http.ResponseWriter, r *http.Request) {
 	s.pres.mu.Lock()
 	if len(s.pres.clients) >= maxSubscribers || (c.who.ID != "" && s.pres.count(c.who.ID) >= maxSubscribersPerAccount) {
 		s.pres.mu.Unlock()
-		http.Error(w, "trop de connexions", http.StatusServiceUnavailable)
+		http.Error(w, i18n.T(i18n.WriterLang(w), "trop de connexions"), http.StatusServiceUnavailable)
 		return
 	}
 	s.pres.clients[c] = struct{}{}

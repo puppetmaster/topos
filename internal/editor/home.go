@@ -1,6 +1,9 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+	"io"
+
 	"html/template"
 	"log"
 	"net/http"
@@ -43,32 +46,35 @@ const HomeHeader = "X-Topo-Home"
 // HomeHandler : l'accueil.
 func HomeHandler(o HomeOptions) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /action/i18n.js", serveI18nJS)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-		if err := homeTmpl.Execute(w, map[string]any{"Version": o.Version, "Desktop": o.OpenURL != nil}); err != nil {
+		var b strings.Builder
+		if err := homeTmpl.Execute(&b, map[string]any{"Version": o.Version, "Desktop": o.OpenURL != nil}); err != nil {
 			log.Print(err)
 		}
+		_, _ = io.WriteString(w, i18n.TranslateHTML(b.String(), i18n.WriterLang(w)))
 	})
 	mux.HandleFunc("GET /action/places", func(w http.ResponseWriter, r *http.Request) {
 		p, err := o.Switcher.Places(r)
 		if err != nil {
-			apiError(w, 500, "%s", err.Error())
+			apiError(w, 500, "%v", err)
 			return
 		}
 		writeJSON(w, 200, p)
 	})
 	// logf : les connexions de compte (waitGitHub, OAuth) écrivent dans le journal ; sans lui,
 	// la fin d'une connexion arrêtait l'application (pointeur nul)
-	srv := &Server{opts: Options{Switcher: o.Switcher, OpenURL: o.OpenURL, GitHub: o.GitHub}, logf: log.Printf}
+	srv := &Server{opts: Options{Switcher: o.Switcher, OpenURL: o.OpenURL, GitHub: o.GitHub}, logf: func(f string, a ...any) { log.Printf(i18n.S(f), a...) }}
 	for _, a := range []string{"open", "clone", "new", "forget", "home", "root"} {
 		mux.HandleFunc("POST /action/"+a, srv.handleSwitchAct(a))
 	}
 	mux.HandleFunc("POST /action/example", func(w http.ResponseWriter, r *http.Request) {
 		url, err := o.Switcher.Example(r.Context())
 		if err != nil {
-			apiError(w, 400, "%s", scrubPaths(err.Error()))
+			apiError(w, 400, "%v", err)
 			return
 		}
 		writeJSON(w, 200, map[string]any{"url": url})
@@ -104,17 +110,17 @@ func HomeHandler(o HomeOptions) http.Handler {
 	for p, h := range o.Extra {
 		mux.HandleFunc(p, h)
 	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return i18n.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if len(o.Hosts) > 0 && !hostIn(r.Host, o.Hosts) {
-			http.Error(w, "hôte refusé", http.StatusForbidden)
+			http.Error(w, i18n.T(i18n.WriterLang(w), "hôte refusé"), http.StatusForbidden)
 			return
 		}
 		if r.Method != http.MethodGet && r.Header.Get(HomeHeader) != "1" {
-			http.Error(w, "requête refusée", http.StatusForbidden)
+			http.Error(w, i18n.T(i18n.WriterLang(w), "requête refusée"), http.StatusForbidden)
 			return
 		}
 		mux.ServeHTTP(w, r)
-	})
+	}))
 }
 
 func hostIn(h string, hosts []string) bool {
@@ -131,28 +137,29 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/action/home.css"><link rel="stylesheet" href="/action/openrepo.css"></head>
 <body><main>
 <div class="top"><h1>Croquis</h1><button class="acct" id="acct" data-panel="account" hidden><span class="dot" aria-hidden="true"></span><span class="who"></span></button></div>
-<p class="sub">Topos d'escalade : photos et tracés des voies, PDF à imprimer et site web.</p>
+<p class="sub" data-t>Topos d'escalade : photos et tracés des voies, PDF à imprimer et site web.</p>
 <p class="note" id="root" hidden></p>
-<section id="first" hidden><h2>Bienvenue !</h2><p class="note">Par où commencer ? Aucun compte n'est demandé : tout reste sur cette machine tant que vous ne publiez pas.</p>
+<section id="first" hidden><h2 data-t>Bienvenue !</h2><p class="note" data-t>Par où commencer ? Aucun compte n'est demandé : tout reste sur cette machine tant que vous ne publiez pas.</p>
 <div class="acts">
-  <button class="act primary" data-panel="topo" data-first><strong>Créer mon premier topo</strong><small>Une falaise, ses secteurs et ses voies, prêts à remplir</small></button>
-  <button class="act" id="example"><strong>Explorer l'exemple</strong><small>Un petit topo de démonstration, à modifier sans rien casser</small></button>
-  <button class="act" data-panel="clone" data-first><strong>J'ai déjà un topo en ligne</strong><small>Le retrouver sur GitHub, Codeberg ou votre serveur</small></button>
+  <button class="act primary" data-panel="topo" data-first><strong data-t>Créer mon premier topo</strong><small data-t>Une falaise, ses secteurs et ses voies, prêts à remplir</small></button>
+  <button class="act" id="example"><strong data-t>Explorer l'exemple</strong><small data-t>Un petit topo de démonstration, à modifier sans rien casser</small></button>
+  <button class="act" data-panel="clone" data-first><strong data-t>J'ai déjà un topo en ligne</strong><small data-t>Le retrouver sur GitHub, Codeberg ou votre serveur</small></button>
 </div>
-<p class="more">Autres choix : <button class="link" id="firstOpen">ouvrir un dossier</button> · <button class="link" id="firstLib">nouvelle bibliothèque</button></p>
+<p class="more" data-t>Autres choix : <button class="link" id="firstOpen" data-t>ouvrir un dossier</button> · <button class="link" id="firstLib" data-t>nouvelle bibliothèque</button></p>
 </section>
 <div class="acts" id="acts">
-  <button class="act primary" data-panel="topo"><strong>Nouveau topo</strong><small>Une falaise, ses secteurs et ses voies</small></button>
-  <button class="act" id="openDir"><strong>Ouvrir un dossier</strong><small>Un topo ou une bibliothèque sur cette machine</small></button>
-  <button class="act" data-panel="clone"><strong>Ouvrir depuis un compte en ligne</strong><small>Un topo sauvegardé sur GitHub, Codeberg ou votre serveur</small></button>
-  <button class="act" data-panel="library"><strong>Nouvelle bibliothèque</strong><small>Plusieurs topos qui partagent leurs sites</small></button>
+  <button class="act primary" data-panel="topo"><strong data-t>Nouveau topo</strong><small data-t>Une falaise, ses secteurs et ses voies</small></button>
+  <button class="act" id="openDir"><strong data-t>Ouvrir un dossier</strong><small data-t>Un topo ou une bibliothèque sur cette machine</small></button>
+  <button class="act" data-panel="clone"><strong data-t>Ouvrir depuis un compte en ligne</strong><small data-t>Un topo sauvegardé sur GitHub, Codeberg ou votre serveur</small></button>
+  <button class="act" data-panel="library"><strong data-t>Nouvelle bibliothèque</strong><small data-t>Plusieurs topos qui partagent leurs sites</small></button>
 </div>
 <div id="panel"></div>
 <p id="err" role="alert"></p>
-<section id="online" hidden><h2>Vos topos en ligne</h2><p class="note" id="onlineWho"></p><ul id="onlineList"></ul><p class="note" id="onlineMore"></p></section>
-<section id="recents" hidden><h2>Récemment ouverts</h2><ul id="list"></ul></section>
-<footer>croquis {{.Version}} · logiciel libre (AGPL v3)</footer>
+<section id="online" hidden><h2 data-t>Vos topos en ligne</h2><p class="note" id="onlineWho"></p><ul id="onlineList"></ul><p class="note" id="onlineMore"></p></section>
+<section id="recents" hidden><h2 data-t>Récemment ouverts</h2><ul id="list"></ul></section>
+<footer>croquis {{.Version}} · logiciel libre (AGPL v3) <span data-langbox></span></footer>
 </main>
+<script src="/action/i18n.js"></script>
 <script src="/action/openrepo.js"></script>
 <script src="/action/home.js"></script>
 </body></html>`))

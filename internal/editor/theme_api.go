@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -168,7 +170,7 @@ func (s *scope) themeState() (map[string]any, error) {
 	}, nil
 }
 
-var errThemeMoved = errors.New("le thème a changé pendant la lecture : réessayez")
+var errThemeMoved = i18n.New("le thème a changé pendant la lecture : réessayez")
 
 // themeStateRetry : themeState, avec quelques essais si le fichier du thème change pendant la lecture.
 func (s *scope) themeStateRetry() (map[string]any, error) {

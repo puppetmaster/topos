@@ -1,10 +1,11 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"net/url"
@@ -96,14 +97,14 @@ func CloneName(repo string) string {
 // la copie est retirée. Renvoie le dossier (absolu).
 func Clone(ctx context.Context, o CloneOptions) (string, error) {
 	if _, err := exec.LookPath("git"); err != nil {
-		return "", errors.New("git est introuvable : installez-le pour copier un dépôt")
+		return "", i18n.New("git est introuvable : installez-le pour copier un dépôt")
 	}
 	dest, err := filepath.Abs(o.Dest)
 	if err != nil {
 		return "", err
 	}
 	if ents, err := os.ReadDir(dest); err == nil && len(ents) > 0 {
-		return "", fmt.Errorf("%s existe déjà et n'est pas vide : choisissez un autre dossier", dest)
+		return "", i18n.Errorf("%s existe déjà et n'est pas vide : choisissez un autre dossier", dest)
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
@@ -143,7 +144,7 @@ func Clone(ctx context.Context, o CloneOptions) (string, error) {
 		if created {
 			_ = os.RemoveAll(dest)
 		}
-		return "", fmt.Errorf("%s n'est pas un dépôt de données de croquis (ni topo.yaml ni library.yaml) : rien n'a été gardé", cleanRemote(remote))
+		return "", i18n.Errorf("%s n'est pas un dépôt de données de croquis (ni topo.yaml ni library.yaml) : rien n'a été gardé", cleanRemote(remote))
 	}
 	return dest, nil
 }
@@ -162,13 +163,13 @@ func PublicRepoURL(ctx context.Context, raw string) (*url.URL, error) {
 func publicRepo(ctx context.Context, raw string) (*url.URL, []net.IP, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return nil, nil, errors.New("adresse du dépôt : https://hôte/compte/dépôt(.git) attendue")
+		return nil, nil, i18n.New("adresse du dépôt : https://hôte/compte/dépôt(.git) attendue")
 	}
 	if p := u.Port(); p != "" && p != "443" {
-		return nil, nil, errors.New("adresse du dépôt : port 443 seulement")
+		return nil, nil, i18n.New("adresse du dépôt : port 443 seulement")
 	}
 	if strings.ContainsAny(u.Hostname(), ":,' \\") && net.ParseIP(u.Hostname()) == nil {
-		return nil, nil, errors.New("adresse du dépôt : nom d'hôte invalide")
+		return nil, nil, i18n.New("adresse du dépôt : nom d'hôte invalide")
 	}
 	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, u.Hostname())
 	if err != nil || len(addrs) == 0 {
@@ -178,7 +179,7 @@ func publicRepo(ctx context.Context, raw string) (*url.URL, []net.IP, error) {
 	for _, ip := range addrs {
 		a := ip.IP
 		if !publicIP(a) {
-			return nil, nil, errors.New("hôte du dépôt refusé : adresse non publique")
+			return nil, nil, i18n.New("hôte du dépôt refusé : adresse non publique")
 		}
 		ips = append(ips, a)
 	}
@@ -237,20 +238,20 @@ func isReserved(ip net.IP) bool {
 func cloneSource(repo string, a *github.Account, f forge.Forge) (string, []string, error) {
 	repo = strings.TrimSpace(repo)
 	if repo == "" {
-		return "", nil, errors.New("dépôt à copier vide")
+		return "", nil, i18n.New("dépôt à copier vide")
 	}
 	if !strings.Contains(repo, ":") && strings.Count(repo, "/") == 1 { // compte/dépôt
 		if a == nil {
-			return "", nil, errors.New("aucun compte connecté : donnez l'adresse complète du dépôt, ou connectez un compte depuis « Publier »")
+			return "", nil, i18n.New("aucun compte connecté : donnez l'adresse complète du dépôt, ou connectez un compte depuis « Publier »")
 		}
 		owner, name, _ := strings.Cut(strings.TrimSuffix(repo, ".git"), "/")
 		if !forge.ValidRepoName(owner) || !forge.ValidRepoName(name) {
-			return "", nil, errors.New("dépôt attendu sous la forme compte/nom")
+			return "", nil, i18n.New("dépôt attendu sous la forme compte/nom")
 		}
 		return f.Remote(owner, name), f.GitEnv(*a), nil
 	}
 	if strings.HasPrefix(repo, "-") || strings.ContainsAny(repo, " \t\n") {
-		return "", nil, errors.New("adresse de dépôt invalide")
+		return "", nil, i18n.New("adresse de dépôt invalide")
 	}
 	if a != nil {
 		if _, _, ok := f.RepoOf(repo); ok {
@@ -268,11 +269,11 @@ func cloneError(out string, f forge.Forge) error {
 	}
 	switch {
 	case strings.Contains(low, "not found") || strings.Contains(low, "does not exist"):
-		return errors.New("dépôt introuvable (ou ce compte n'y a pas accès)")
+		return i18n.New("dépôt introuvable (ou ce compte n'y a pas accès)")
 	case strings.Contains(low, "authentication") || strings.Contains(low, "could not read username") || strings.Contains(low, "permission denied") || strings.Contains(low, "403"):
-		return fmt.Errorf("accès refusé par %s : reconnectez votre compte depuis « Publier », ou vérifiez l'accès de git sur cette machine", name)
+		return i18n.Errorf("accès refusé par %s : reconnectez votre compte depuis « Publier », ou vérifiez l'accès de git sur cette machine", name)
 	case strings.Contains(low, "could not resolve host") || strings.Contains(low, "unable to access"):
-		return errors.New("dépôt injoignable : vérifiez la connexion à Internet")
+		return i18n.New("dépôt injoignable : vérifiez la connexion à Internet")
 	}
 	if out == "" {
 		out = "échec de git clone"

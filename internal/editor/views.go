@@ -1,7 +1,8 @@
 package editor
 
 import (
-	"errors"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"net/http"
 	"os"
 	"path/filepath"
@@ -328,6 +329,8 @@ func (s *Server) soleView() *topoView { return s.view(s.soleKey) }
 type scope struct {
 	*Server
 	v *topoView
+	// lang : langue de l'interface de la requête (messages renvoyés à l'éditeur).
+	lang string
 	// dir : dossier du topo (topo.yaml, introduction, thème, images du topo).
 	dir string
 	// root : racine des chemins des sites. Topo autonome : le dossier du topo (comme
@@ -393,7 +396,7 @@ func (s *Server) scoped(h func(*scope, http.ResponseWriter, *http.Request)) http
 			apiError(w, 404, "topo introuvable")
 			return
 		}
-		sc := &scope{Server: s, v: s.view(key), dir: s.topoDirOf(key), root: s.dir, lib: !s.standalone}
+		sc := &scope{Server: s, v: s.view(key), lang: i18n.ReqLang(r), dir: s.topoDirOf(key), root: s.dir, lib: !s.standalone}
 		h(sc, w, r)
 	}
 }
@@ -407,7 +410,7 @@ func (s *scope) provisional(w http.ResponseWriter) bool {
 	return true
 }
 
-var errNotFound = errors.New("introuvable")
+var errNotFound = i18n.New("introuvable")
 
 // failLoad répond à un topo (ou un site) qui ne se charge pas : une donnée à corriger, pas une panne du serveur
 // (422, message du modèle : il dit quel fichier et pourquoi).

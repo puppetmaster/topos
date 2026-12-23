@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -371,7 +373,7 @@ func (s *Server) handleTopoSites(w http.ResponseWriter, r *http.Request) {
 		} else {
 			for _, is := range t.Check() {
 				if !is.Warning {
-					issues = append(issues, is.String())
+					issues = append(issues, is.Line(i18n.ReqLang(r)))
 				}
 			}
 		}

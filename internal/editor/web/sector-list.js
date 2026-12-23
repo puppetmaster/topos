@@ -10,13 +10,13 @@ function lineTag(r) {
   const tp = tracedPhotos(r);
   if (!tp.length) {
     const one = r.lines.some(l => l.points.length);
-    return h('span', { class: 'tag noline', title: one ? 'tracé incomplet (< 2 points)' : 'pas de tracé' }, one ? '1 pt' : '∅ pas de tracé');
+    return h('span', { class: 'tag noline', title: one ? tr('tracé incomplet (< 2 points)') : tr('pas de tracé') }, one ? '1 pt' : tr('∅ pas de tracé'));
   }
   if (tp.length === 1 && tp[0] === S.photoId) return null;
   const n = id => S.photos.findIndex(p => p.id === id) + 1;
   const many = tp.length > 1;
-  return h('span', { class: 'tag photos', title: many ? 'tracée sur plusieurs photos' : 'tracée sur une autre photo' },
-    (many ? 'photos ' : 'photo '), ...tp.flatMap((id, i) => [i ? ', ' : '', id === S.photoId ? h('strong', null, String(n(id))) : String(n(id))]));
+  return h('span', { class: 'tag photos', title: many ? tr('tracée sur plusieurs photos') : tr('tracée sur une autre photo') },
+    (many ? tr('photos ') : tr('photo ')), ...tp.flatMap((id, i) => [i ? ', ' : '', id === S.photoId ? h('strong', null, String(n(id))) : String(n(id))]));
 }
 
 // filtre de la liste : numéro, nom ou cotation, sans tenir compte de la casse ni des accents
@@ -38,7 +38,7 @@ function syncTodo() {
   const n = S.routes.filter(untraced).length;
   if (S.untraced && !n) S.untraced = false; // plus rien à tracer : le filtre s'efface de lui-même
   el.todoBtn.hidden = !n;
-  el.todoBtn.textContent = 'À tracer (' + n + ')';
+  el.todoBtn.textContent = tr('À tracer (') + n + ')';
   el.todoBtn.setAttribute('aria-pressed', String(!!S.untraced));
 }
 
@@ -66,9 +66,9 @@ function syncPartSel() {
   const parts = sectorParts(), src = zoneSource();
   if (S.part && !parts.some(p => p.name === S.part)) S.part = '';
   el.partBox.hidden = !parts.length && !src;
-  el.partSel.replaceChildren(h('option', { value: '', selected: !S.part }, parts.length ? 'Tout le secteur' : 'Zones…'),
+  el.partSel.replaceChildren(h('option', { value: '', selected: !S.part }, parts.length ? tr('Tout le secteur') : tr('Zones…')),
     ...parts.map(p => h('option', { value: p.name, selected: p.name === S.part }, `${p.name} (${p.routes.size})`)),
-    ...(src ? [h('option', { value: NEW_ZONE }, '+ Nouvelle zone…')] : []));
+    ...(src ? [h('option', { value: NEW_ZONE }, tr('+ Nouvelle zone…'))] : []));
 }
 
 // choisir un sous-secteur : la liste n'en montre que les voies, et sa photo s'affiche si la photo courante n'en est pas une
@@ -99,21 +99,21 @@ function renderList() {
       onclick: () => selectRoute(r.id),
       onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); selectRoute(r.id); } },
     },
-      canSort ? sortHandle('la voie ' + (r.num || r.name || '')) : null,
+      canSort ? sortHandle(tr('la voie ') + (r.num || r.name || '')) : null,
       h('span', { class: 'pill', style: { background: r.color, color: r.text } }, r.num),
-      h('span', { class: 'nm' }, r.name || '(sans nom)'),
+      h('span', { class: 'nm' }, r.name || tr('(sans nom)')),
       warned(r) ? warnSign() : null,
       lineTag(r),
-      r.status === 'project' ? h('span', { class: 'tag', title: 'projet' }, 'projet') : null,
-      r.status === 'closed' ? h('span', { class: 'tag closed', title: 'voie fermée' }, 'Fermée') : null,
+      r.status === 'project' ? h('span', { class: 'tag', title: tr('projet') }, tr('projet')) : null,
+      r.status === 'closed' ? h('span', { class: 'tag closed', title: tr('voie fermée') }, tr('Fermée')) : null,
       h('span', { class: 'gr' }, effGrade(r) || ''))));
     el.listDnD = canSort;
   }
   renderBorders();
   el.count.hidden = !filtered;
-  el.count.textContent = `${vis.length} voie${vis.length > 1 ? 's' : ''} sur ${S.routes.length}` + (curPart() ? ' : ' + S.part : '') + (S.untraced ? ' : à tracer' : '');
+  el.count.textContent = trn(vis.length, '{0} voie sur {1}', '{0} voies sur {1}', vis.length, S.routes.length) + (curPart() ? ' : ' + S.part : '') + (S.untraced ? tr(' : à tracer') : '');
   el.listEmpty.hidden = vis.length > 0;
-  el.listEmpty.textContent = S.routes.length ? (q ? `Aucune voie${S.untraced ? ' à tracer' : ''} ne correspond à « ${q} ».` : 'Toutes les voies sont tracées.') : 'Ce secteur n\'a pas encore de voie : « + Voie » pour en ajouter une.';
+  el.listEmpty.textContent = S.routes.length ? (q ? tr('Aucune voie{0} ne correspond à « {1} ».', S.untraced ? tr(' à tracer') : '', q) : tr('Toutes les voies sont tracées.')) : tr('Ce secteur n\'a pas encore de voie : « + Voie » pour en ajouter une.');
   syncRoutesView();
 }
 
@@ -138,10 +138,10 @@ function renderQuick(vis) {
     const nm = li.querySelector('.qname'), gr = li.querySelector('.qgrade');
     if (document.activeElement !== nm && nm.value !== r.name) nm.value = r.name;
     if (document.activeElement !== gr && gr.value !== r.grade) gr.value = r.grade;
-    nm.setAttribute('aria-label', 'Nom de la voie ' + r.num); gr.setAttribute('aria-label', 'Cotation de la voie ' + r.num);
+    nm.setAttribute('aria-label', tr('Nom de la voie ') + r.num); gr.setAttribute('aria-label', tr('Cotation de la voie ') + r.num);
     const bad = gradeState(r.grade) === 'bad';
     gr.classList.toggle('bad', bad);
-    gr.title = bad ? 'Cotation illisible : elle ne sera pas enregistrée tant qu\'elle n\'est pas corrigée.' : '';
+    gr.title = bad ? tr('Cotation illisible : elle ne sera pas enregistrée tant qu\'elle n\'est pas corrigée.') : '';
     const tag = lineTag(r), old = li.querySelector('.tag');
     if (old) old.remove();
     if (tag) li.append(tag);
@@ -216,7 +216,7 @@ function syncRoutesView() {
   el.listView.hidden = detail; el.detailView.hidden = !detail;
   if (!detail) return;
   el.dPill.textContent = r.num; el.dPill.style.background = r.color; el.dPill.style.color = r.text;
-  el.dName.textContent = r.name || '(sans nom)';
+  el.dName.textContent = r.name || tr('(sans nom)');
   el.dPill.classList.toggle('border', !!r.ext); if (r.ext) { el.dPill.style.background = '#fff'; el.dPill.style.color = r.color; el.dPill.style.borderColor = r.color; }
   // voie voisine : le menu ⋯ ne garde que son tracé (routeMenuItems)
 }
@@ -234,32 +234,32 @@ function renderBorders() {
   const items = list.map(r => h('li', { class: r.id === S.sel ? 'sel' : '', role: 'option', tabindex: 0, 'aria-selected': String(r.id === S.sel), 'data-border': r.id,
     onclick: () => selectRoute(r.id), onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectRoute(r.id); } } },
   h('span', { class: 'pill border', style: { color: r.color, borderColor: r.color } }, r.num),
-  h('span', { class: 'nm' }, r.name || '(voie disparue)'), lineTag(r), h('span', { class: 'tag' }, r.ext.sectorName), h('span', { class: 'gr' }, r.grade || '')));
+  h('span', { class: 'nm' }, r.name || tr('(voie disparue)')), lineTag(r), h('span', { class: 'tag' }, r.ext.sectorName), h('span', { class: 'gr' }, r.grade || '')));
   let pick;
   if (borderPick) {
     const sec = nbs.find(n => n.slug === borderPick.sector) || nbs[0];
     const taken = new Set(list.filter(b => b.ext.sector === sec.slug && b.line).map(b => b.ext.route));
-    const ssel = h('select', { id: 'f-border-sector', 'aria-label': 'Secteur voisin', onchange: ev => { borderPick = { sector: ev.target.value, route: '' }; renderBorders(); $('#f-border-route').focus(); } },
+    const ssel = h('select', { id: 'f-border-sector', 'aria-label': tr('Secteur voisin'), onchange: ev => { borderPick = { sector: ev.target.value, route: '' }; renderBorders(); $('#f-border-route').focus(); } },
       nbs.filter(n => n.routes.length).map(n => h('option', { value: n.slug, selected: n.slug === sec.slug }, n.name)));
-    const rsel = h('select', { id: 'f-border-route', 'aria-label': 'Voie du secteur voisin', onchange: ev => { borderPick.route = ev.target.value; } },
-      h('option', { value: '' }, 'Choisir une voie…'),
-      sec.routes.map(rt => h('option', { value: rt.num, disabled: taken.has(rt.num) || null, selected: rt.num === borderPick.route }, `${rt.num} · ${rt.name}${rt.grade ? ' (' + rt.grade + ')' : ''}${taken.has(rt.num) ? ' — déjà ici' : ''}`)));
+    const rsel = h('select', { id: 'f-border-route', 'aria-label': tr('Voie du secteur voisin'), onchange: ev => { borderPick.route = ev.target.value; } },
+      h('option', { value: '' }, tr('Choisir une voie…')),
+      sec.routes.map(rt => h('option', { value: rt.num, disabled: taken.has(rt.num) || null, selected: rt.num === borderPick.route }, `${rt.num} · ${rt.name}${rt.grade ? ' (' + rt.grade + ')' : ''}${taken.has(rt.num) ? tr(' — déjà ici') : ''}`)));
     borderPick.sector = sec.slug;
-    pick = h('div', { class: 'borderpick' }, h('label', null, 'Secteur', ssel), h('label', null, 'Voie', rsel),
+    pick = h('div', { class: 'borderpick' }, h('label', null, tr('Secteur'), ssel), h('label', null, tr('Voie'), rsel),
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn sm primary', id: 'f-border-add', onclick: () => addBorder(sec, borderPick.route) }, 'Ajouter et tracer'),
-        h('button', { type: 'button', class: 'btn sm', onclick: () => { borderPick = null; renderBorders(); } }, 'Annuler')));
+        h('button', { type: 'button', class: 'btn sm primary', id: 'f-border-add', onclick: () => addBorder(sec, borderPick.route) }, tr('Ajouter et tracer')),
+        h('button', { type: 'button', class: 'btn sm', onclick: () => { borderPick = null; renderBorders(); } }, tr('Annuler'))));
   } else {
-    pick = nbs.some(n => n.routes.length) ? h('button', { type: 'button', class: 'linkbtn', id: 'f-border-new', onclick: () => { borderPick = { sector: '', route: '' }; renderBorders(); } }, '+ Voie d\'un secteur voisin…') : null;
+    pick = nbs.some(n => n.routes.length) ? h('button', { type: 'button', class: 'linkbtn', id: 'f-border-new', onclick: () => { borderPick = { sector: '', route: '' }; renderBorders(); } }, tr('+ Voie d\'un secteur voisin…')) : null;
   }
-  box.replaceChildren(h('h3', { class: 'subhead', id: 'f-borders-title' }, 'Secteurs voisins'),
-    list.length ? h('ul', { class: 'borderlist', role: 'listbox', 'aria-labelledby': 'f-borders-title' }, items) : h('p', { class: 'note' }, 'Une voie à la frontière, décrite dans un autre secteur, peut être tracée ici à titre indicatif (tirets, sans cotation).'),
+  box.replaceChildren(h('h3', { class: 'subhead', id: 'f-borders-title' }, tr('Secteurs voisins')),
+    list.length ? h('ul', { class: 'borderlist', role: 'listbox', 'aria-labelledby': 'f-borders-title' }, items) : h('p', { class: 'note' }, tr('Une voie à la frontière, décrite dans un autre secteur, peut être tracée ici à titre indicatif (tirets, sans cotation).')),
     pick);
 }
 
 function addBorder(sec, num) {
   const rt = sec.routes.find(x => x.num === num);
-  if (!rt) { toast('Choisissez une voie du secteur ' + sec.name, 'warn'); const s = $('#f-border-route'); if (s) s.focus(); return; }
+  if (!rt) { toast(tr('Choisissez une voie du secteur ') + sec.name, 'warn'); const s = $('#f-border-route'); if (s) s.focus(); return; }
   pushHistory(); S.typing = false;
   const b = mkBorder({ sector: sec.slug, route: rt.num, num: sec.short + rt.num, name: rt.name, grade: rt.grade, color: rt.color, text: rt.text, sector_name: sec.name });
   S.borders = borders().concat(b); borderPick = null;
@@ -270,16 +270,16 @@ function addBorder(sec, num) {
 function borderForm(r) {
   const x = r.ext, url = secURL(site, x.sector) + '#voie-' + encodeURIComponent(x.route), n = r.line ? r.line.points.length : 0;
   el.form.replaceChildren(...[
-    h('div', { class: 'titlerow bordertitle' }, h('span', { class: 'pill border', style: { color: r.color, borderColor: r.color } }, r.num), h('strong', null, r.name || '(voie disparue)')),
-    h('p', { class: 'note', id: 'f-border-note' }, r.name ? `Voie du secteur ${x.sectorName}${r.grade ? ' (' + r.grade + ')' : ''} : nom, cotation et description se modifient dans ce secteur. Ici, seul son tracé, en tirets, à titre indicatif.`
-      : `La voie ${x.route} n'existe plus dans le secteur ${x.sectorName} : retirez-la, ou recréez-la là-bas.`),
-    h('p', null, h('a', { href: url, id: 'f-border-open', onclick: ev => { if (!guardLeave(url)) ev.preventDefault(); } }, 'Ouvrir dans le secteur ' + x.sectorName + ' ›')),
-    n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé' : 'Tracer sur cette photo'),
-      h('span', { class: 'note' }, 'Cliquez sur la photo, du pied au sommet.')) : null,
-    r.line && n >= 2 ? h('details', { class: 'card', open: true }, h('summary', null, h('span', { class: 'cardtitle' }, 'Sur la photo')), h('div', { class: 'cardbody' }, recallControls(r))) : null,
+    h('div', { class: 'titlerow bordertitle' }, h('span', { class: 'pill border', style: { color: r.color, borderColor: r.color } }, r.num), h('strong', null, r.name || tr('(voie disparue)'))),
+    h('p', { class: 'note', id: 'f-border-note' }, r.name ? tr('Voie du secteur {0}{1} : nom, cotation et description se modifient dans ce secteur. Ici, seul son tracé, en tirets, à titre indicatif.', x.sectorName, r.grade ? ' (' + r.grade + ')' : '')
+      : tr('La voie {0} n\'existe plus dans le secteur {1} : retirez-la, ou recréez-la là-bas.', x.route, x.sectorName)),
+    h('p', null, h('a', { href: url, id: 'f-border-open', onclick: ev => { if (!guardLeave(url)) ev.preventDefault(); } }, tr('Ouvrir dans le secteur ') + x.sectorName + ' ›')),
+    n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? tr('Continuer le tracé') : tr('Tracer sur cette photo')),
+      h('span', { class: 'note' }, tr('Cliquez sur la photo, du pied au sommet.'))) : null,
+    r.line && n >= 2 ? h('details', { class: 'card', open: true }, h('summary', null, h('span', { class: 'cardtitle' }, tr('Sur la photo'))), h('div', { class: 'cardbody' }, recallControls(r))) : null,
     h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn sm danger', id: 'f-border-del', onclick: () => {
-      pushHistory(); S.borders = borders().filter(b => b !== r); deselect(); updateStatus(); toast('Voie voisine retirée de ce secteur (Ctrl+Z pour annuler)');
-    } }, 'Retirer de ce secteur'))].filter(Boolean));
+      pushHistory(); S.borders = borders().filter(b => b !== r); deselect(); updateStatus(); toast(tr('Voie voisine retirée de ce secteur (Ctrl+Z pour annuler)'));
+    } }, tr('Retirer de ce secteur')))].filter(Boolean));
 }
 
 
@@ -316,9 +316,9 @@ function renderForm() {
   const bind = (prop, conv) => ev => field(() => { r[prop] = conv ? conv(ev.target.value) : ev.target.value; });
   // description : l'éditeur des pages, compact et sur une ligne (le site et le PDF n'en montrent que gras, italique, liens)
   const descField = rr => {
-    const ed = docEditor({ value: rr.description || '', label: 'Description de la voie', id: 'f-desc', compact: true, inline: true,
-      placeholder: 'Le pas clé, le rocher, la protection…', oninput: () => field(() => { rr.description = ed.value(); }) });
-    return h('div', { class: 'docfield' }, h('span', { class: 'k' }, 'Description'), ed.root);
+    const ed = docEditor({ value: rr.description || '', label: tr('Description de la voie'), id: 'f-desc', compact: true, inline: true,
+      placeholder: tr('Le pas clé, le rocher, la protection…'), oninput: () => field(() => { rr.description = ed.value(); }) });
+    return h('div', { class: 'docfield' }, h('span', { class: 'k' }, tr('Description')), ed.root);
   };
   let numBefore = r.num;
   let numColor = () => {}; // couleur du numéro (titre) quand la cotation change ; fixée plus bas
@@ -341,29 +341,29 @@ function renderForm() {
     const bad = gradeState(r.grade) === 'bad';
     gradeIn.classList.toggle('bad', bad);
     gradeErr.hidden = !bad;
-    gradeErr.textContent = bad ? 'Cotation illisible : « ' + r.grade + ' » n\'est pas reconnue. Elle ne sera pas enregistrée tant qu\'elle n\'est pas corrigée.' : '';
+    gradeErr.textContent = bad ? tr('Cotation illisible : « ') + r.grade + tr(' » n\'est pas reconnue. Elle ne sera pas enregistrée tant qu\'elle n\'est pas corrigée.') : '';
   }
   showGradeState();
   // interdiction : un lien tant qu'elle est vide (champ affiché d'office si elle est remplie ; un clic l'ouvre et y met le
   // curseur) ; la portée (PDF et page web) en infobulle, la note seulement quand le secteur ou le site en a déjà une
   const inherited = !!(S.warning || S.siteWarning);
   const warnField = () => [
-    h('label', { class: 'warnfield', title: WARN_HELP }, 'Interdiction ou avertissement', h('input', { type: 'text', id: 'f-warning', maxlength: WARN_MAX, value: r.warning || '', placeholder: WARN_EXAMPLE, title: WARN_HELP, 'aria-describedby': inherited ? 'f-warning-note' : null, oninput: bind('warning') })),
-    inherited ? h('p', { class: 'note', id: 'f-warning-note' }, 'Le secteur ou le site a déjà un avertissement : cette voie le porte aussi.') : null,
+    h('label', { class: 'warnfield', title: WARN_HELP }, tr('Interdiction ou avertissement'), h('input', { type: 'text', id: 'f-warning', maxlength: WARN_MAX, value: r.warning || '', placeholder: WARN_EXAMPLE, title: WARN_HELP, 'aria-describedby': inherited ? 'f-warning-note' : null, oninput: bind('warning') })),
+    inherited ? h('p', { class: 'note', id: 'f-warning-note' }, tr('Le secteur ou le site a déjà un avertissement : cette voie le porte aussi.')) : null,
   ].filter(Boolean);
   const warnBox = h('div', { class: 'warnbox' });
   if (r.warning || S.warnOpen === r.id) warnBox.append(...warnField());
   else {
     warnBox.append(h('button', { type: 'button', class: 'linkbtn', id: 'f-warn-add', onclick: () => {
       S.warnOpen = r.id; warnBox.replaceChildren(...warnField()); $('#f-warning').focus();
-    } }, '+ Interdiction ou avertissement'));
+    } }, tr('+ Interdiction ou avertissement')));
   }
   const ln = r.line, n = ln ? ln.points.length : 0;
   const tp = tracedPhotos(r).filter(id => id !== S.photoId).map(id => S.photos.findIndex(p => p.id === id) + 1);
-  const elsewhere = !ln && tp.length ? (tp.length > 1 ? 'les photos ' : 'la photo ') + tp.join(', ') : '';
+  const elsewhere = !ln && tp.length ? (tp.length > 1 ? tr('les photos ') : tr('la photo ')) + tp.join(', ') : '';
   // rendu sur la photo (nom le long du tracé, relais) : carte repliable, seulement avec un tracé ; son contenu n'est
   // construit qu'à l'ouverture (rien de caché ne reste dans la page) ; l'en-tête résume le réglage, même replié
-  const lineCtl = () => h('div', { class: 'namectl linectl' }, h('span', { class: 'k' }, 'Style du tracé'), LineStyleCtl({ idp: 'f-ls', inherit: 'la photo',
+  const lineCtl = () => h('div', { class: 'namectl linectl' }, h('span', { class: 'k' }, tr('Style du tracé')), LineStyleCtl({ idp: 'f-ls', inherit: tr('la photo'),
     get: () => (r.line && r.line.style) || {},
     set: s => field(() => { if (Object.keys(s).length) r.line.style = s; else delete r.line.style; }) }).el);
   const onphotoBody = () => h('div', { class: 'cardbody' }, recallControls(r), nameControls(r), lineCtl());
@@ -372,29 +372,29 @@ function renderForm() {
     onphoto = h('details', { class: 'card', id: 'f-onphoto', open: S.onphoto || null, ontoggle: ev => {
       S.onphoto = ev.target.open; pref('onphoto', S.onphoto);
       if (S.onphoto && ev.target.children.length < 2) ev.target.append(onphotoBody());
-    } }, h('summary', null, h('span', { class: 'cardtitle' }, 'Sur la photo'), h('span', { class: 'cardsum', id: 'f-onphoto-sum' }, nameSummary(r.line))));
+    } }, h('summary', null, h('span', { class: 'cardtitle' }, tr('Sur la photo')), h('span', { class: 'cardsum', id: 'f-onphoto-sum' }, nameSummary(r.line))));
     if (S.onphoto) onphoto.append(onphotoBody());
   }
   const nameIn = h('input', { type: 'text', value: r.name, id: 'f-name', oninput: bind('name'), onkeydown: ev => {
     if (ev.key === 'Enter' && !r.line) { ev.preventDefault(); const b = $('#f-draw-route'); if (b) b.focus(); }
   } });
   // numéro et nom : le titre de la fiche, modifiables directement (le numéro aux couleurs de la cotation)
-  const numIn = h('input', { type: 'text', value: r.num, id: 'f-num', 'aria-label': 'Numéro', title: 'Numéro de la voie', oninput: bind('num'),
+  const numIn = h('input', { type: 'text', value: r.num, id: 'f-num', 'aria-label': tr('Numéro'), title: tr('Numéro de la voie'), oninput: bind('num'),
     style: { background: r.color, color: r.text },
     // numéro d'avant la saisie ; la renumérotation des voisines se décide à la validation (change), jamais à chaque frappe
     onfocus: () => { numBefore = r.num; }, onchange: () => { const b = numBefore; numBefore = r.num; numTyped(r, b); } });
-  nameIn.setAttribute('aria-label', 'Nom'); nameIn.placeholder = 'Nom de la voie';
+  nameIn.setAttribute('aria-label', tr('Nom')); nameIn.placeholder = tr('Nom de la voie');
   numColor = () => { numIn.style.background = r.color; numIn.style.color = r.text; };
   // cotation, longueur et statut sur une ligne : la pastille de couleur dans le champ de la cotation, « m » dans celui de la longueur
   const metaRow = h('div', { class: 'metarow' },
-    h('label', null, 'Cotation', h('span', { class: 'inbox gradein' }, gbadge, gradeIn)),
-    h('label', null, 'Longueur', h('span', { class: 'inbox unitin' },
+    h('label', null, tr('Cotation'), h('span', { class: 'inbox gradein' }, gbadge, gradeIn)),
+    h('label', null, tr('Longueur'), h('span', { class: 'inbox unitin' },
       h('input', { type: 'number', id: 'f-length', min: 0, step: 1, value: r.length || '', oninput: bind('length', v => parseInt(v, 10) || 0) }),
       h('span', { class: 'unit', 'aria-hidden': 'true' }, 'm'))),
-    h('label', null, 'Statut', h('select', { id: 'f-status', onchange: bind('status') },
-      [['', 'normale'], ['project', 'projet'], ['closed', 'fermée']].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))));
-  const drawcall = n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? 'Continuer le tracé de cette voie' : elsewhere ? 'Tracer aussi sur cette photo' : 'Tracer cette voie'),
-    h('span', { class: 'note' }, n ? 'Un seul point posé pour l\'instant.' : elsewhere ? 'Elle est tracée sur ' + elsewhere + ' ; cliquez sur celle-ci, du pied au sommet.' : 'Cliquez ensuite sur la photo, du pied au sommet.')) : null;
+    h('label', null, tr('Statut'), h('select', { id: 'f-status', onchange: bind('status') },
+      [['', tr('normale')], ['project', tr('projet')], ['closed', tr('fermée')]].map(([v, t]) => h('option', { value: v, selected: v === (r.status || '') }, t)))));
+  const drawcall = n < 2 ? h('div', { class: 'drawcall' }, h('button', { class: 'btn primary', id: 'f-draw-route', onclick: () => startDraw(r) }, n ? tr('Continuer le tracé de cette voie') : elsewhere ? tr('Tracer aussi sur cette photo') : tr('Tracer cette voie')),
+    h('span', { class: 'note' }, n ? tr('Un seul point posé pour l\'instant.') : elsewhere ? tr('Elle est tracée sur {0} ; cliquez sur celle-ci, du pied au sommet.', elsewhere) : tr('Cliquez ensuite sur la photo, du pied au sommet.'))) : null;
   el.form.replaceChildren(...[
     h('div', { class: 'titlerow' }, numIn, nameIn),
     // « Tracer cette voie » juste sous le titre : l'étape suivante d'une voie neuve reste en vue
@@ -404,7 +404,7 @@ function renderForm() {
     gradeErr,
     gradePad(gradeIn),
     el.calc = h('p', { class: 'note calc', id: 'f-calc', hidden: true }),
-    h('label', null, 'Ouvreur(s)', h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: 'séparés par des virgules', oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
+    h('label', null, tr('Ouvreur(s)'), h('input', { type: 'text', id: 'f-openers', value: r.openers.join(', '), placeholder: tr('séparés par des virgules'), oninput: bind('openers', v => v.split(',').map(x => x.trim()).filter(Boolean)) })),
     descField(r),
     warnBox,
     startCard(r),
@@ -416,10 +416,10 @@ function renderForm() {
 // résumé de « Sur la photo » (en-tête de la carte) : nom masqué, ou son côté et sa taille
 const NAME_SIDES = [['left', 'gauche'], ['on', 'sur'], ['right', 'droite']];
 function nameSummary(l) {
-  const n = (l.labels || []).length, rec = n ? ` · ${n + 1} étiquettes` : '';
-  if (!l.name) return 'nom masqué' + rec;
+  const n = (l.labels || []).length, rec = n ? tr(' · {0} étiquettes', n + 1) : '';
+  if (!l.name) return tr('nom masqué') + rec;
   const side = NAME_SIDES.find(s => s[0] === (l.name_side || 'left'));
-  return 'nom ' + (side[0] === 'on' ? 'sur le trait' : 'à ' + side[1]) + (l.name_size ? ' · ×' + l.name_size.toFixed(2) : '') + rec;
+  return 'nom ' + (side[0] === 'on' ? tr('sur le trait') : tr('à ') + side[1]) + (l.name_size ? ' · ×' + l.name_size.toFixed(2) : '') + rec;
 }
 
 // étiquettes de la voie : la pastille du pied, puis les rappels posés sur le tracé (line.labels, fractions de sa
@@ -427,22 +427,22 @@ function nameSummary(l) {
 // sur la photo (elle reste sur le trait)
 const MAX_RECALLS = 6; // model.MaxLabels
 function recallControls(r) {
-  const l = r.line, box = h('div', { class: 'recalls', id: 'f-recalls', role: 'group', 'aria-label': 'Étiquettes de la voie' });
+  const l = r.line, box = h('div', { class: 'recalls', id: 'f-recalls', role: 'group', 'aria-label': tr('Étiquettes de la voie') });
   const pill = () => h('span', { class: 'recallpill', style: { borderColor: r.color } }, String(r.num));
   const sum = () => { const s = $('#f-onphoto-sum'); if (s) s.textContent = nameSummary(l); };
   const paint = () => {
     const ls = l.labels || [];
     box.replaceChildren(
-      h('span', { class: 'k' }, 'Étiquettes'),
-      h('div', { class: 'recallrow' }, pill(), h('span', null, 'Au pied'), h('span', { class: 'note' }, l.label ? 'placée à la main' : 'placée automatiquement')),
-      ...ls.map((f, i) => h('div', { class: 'recallrow', 'data-recall-row': i }, pill(), h('span', null, `Rappel à ${Math.round(f * 100)} % du tracé`),
-        h('button', { type: 'button', class: 'btn sm icon', title: 'Retirer ce rappel', 'aria-label': 'Retirer le rappel ' + (i + 1), onclick: () => {
+      h('span', { class: 'k' }, tr('Étiquettes')),
+      h('div', { class: 'recallrow' }, pill(), h('span', null, tr('Au pied')), h('span', { class: 'note' }, l.label ? tr('placée à la main') : tr('placée automatiquement'))),
+      ...ls.map((f, i) => h('div', { class: 'recallrow', 'data-recall-row': i }, pill(), h('span', null, tr('Rappel à {0} % du tracé', Math.round(f * 100))),
+        h('button', { type: 'button', class: 'btn sm icon', title: tr('Retirer ce rappel'), 'aria-label': tr('Retirer le rappel ') + (i + 1), onclick: () => {
           field(() => { l.labels.splice(i, 1); if (!l.labels.length) delete l.labels; }); paint(); sum();
         } }, '×'))),
       ls.length < MAX_RECALLS ? h('button', { type: 'button', class: 'linkbtn', id: 'f-recall-add', onclick: () => {
         field(() => { l.labels = (l.labels || []).concat(freeFraction(l.labels || [])).sort((a, b) => a - b); }); paint(); sum();
-      } }, '+ Étiquette sur le tracé') : null,
-      h('p', { class: 'note' }, ls.length ? 'Glissez une étiquette sur la photo : elle reste sur le trait.' : 'Un rappel du numéro sur le tracé, là où la voie croise ou longe d\'autres voies.'));
+      } }, tr('+ Étiquette sur le tracé')) : null,
+      h('p', { class: 'note' }, ls.length ? tr('Glissez une étiquette sur la photo : elle reste sur le trait.') : tr('Un rappel du numéro sur le tracé, là où la voie croise ou longe d\'autres voies.')));
   };
   el.recallPaint = paint;
   paint();
@@ -476,19 +476,19 @@ function nameControls(r) {
     } }, t));
   const side = h('div', { class: 'seg', id: 'f-nameside', role: 'group', 'aria-labelledby': 'f-nameside-l' }, sideBtns);
   const at = h('input', { type: 'range', id: 'f-nameat', min: 0.05, max: 0.95, step: 0.01, value: l.name_at || 0.62, 'aria-labelledby': 'f-nameat-l',
-    title: 'Le nom se glisse aussi directement sur la photo', oninput: ev => field(() => { l.name_at = r4(+ev.target.value); }) });
+    title: tr('Le nom se glisse aussi directement sur la photo'), oninput: ev => field(() => { l.name_at = r4(+ev.target.value); }) });
   // taille du nom : facteur propre à la voie (1 = pas de réglage), multiplié par thème et photo
   const sizeVal = h('span', { class: 'val' }, '×' + (l.name_size || 1).toFixed(2));
-  const size = h('input', { type: 'range', id: 'f-namesize', min: 0.3, max: 3, step: 0.05, value: l.name_size || 1, 'aria-label': 'Taille du nom',
+  const size = h('input', { type: 'range', id: 'f-namesize', min: 0.3, max: 3, step: 0.05, value: l.name_size || 1, 'aria-label': tr('Taille du nom'),
     oninput: ev => field(() => { const v = r2(+ev.target.value); l.name_size = v === 1 ? null : v; sizeVal.textContent = '×' + v.toFixed(2); sizeReset.disabled = !l.name_size; sync(); }) });
-  const sizeReset = h('button', { class: 'btn sm icon', id: 'f-namesizer', title: 'Revenir à la taille normale', 'aria-label': 'Revenir à la taille normale', disabled: !l.name_size, onclick: () => {
+  const sizeReset = h('button', { class: 'btn sm icon', id: 'f-namesizer', title: tr('Revenir à la taille normale'), 'aria-label': tr('Revenir à la taille normale'), disabled: !l.name_size, onclick: () => {
     pushHistory(); S.typing = false; l.name_size = null; size.value = 1; sizeVal.textContent = '×1.00'; sizeReset.disabled = true; sync(); renderSvg(); updateStatus();
   } }, '⟲');
   const opts = h('div', { class: 'nameopts', hidden: !l.name },
-    h('span', { class: 'k', id: 'f-nameside-l' }, 'Côté'), side,
-    h('span', { class: 'k', id: 'f-nameat-l' }, 'Position'), h('span', { class: 'rangerow' }, at),
-    h('span', { class: 'k' }, 'Taille'), h('span', { class: 'rangerow' }, size, sizeVal, sizeReset));
-  return h('div', { class: 'namectl' }, h('label', { class: 'inline switchrow' }, on, 'Nom le long du tracé'), opts);
+    h('span', { class: 'k', id: 'f-nameside-l' }, tr('Côté')), side,
+    h('span', { class: 'k', id: 'f-nameat-l' }, tr('Position')), h('span', { class: 'rangerow' }, at),
+    h('span', { class: 'k' }, tr('Taille')), h('span', { class: 'rangerow' }, size, sizeVal, sizeReset));
+  return h('div', { class: 'namectl' }, h('label', { class: 'inline switchrow' }, on, tr('Nom le long du tracé')), opts);
 }
 
 // ----- pavé de cotation (écran tactile) -----
@@ -504,7 +504,7 @@ const GRADE_PADS = {
 
 function gradePad(inp) {
   const pad = GRADE_PADS[(topo && topo.grading) || 'french'] || GRADE_PADS.french;
-  const box = h('div', { class: 'gradepad', role: 'group', 'aria-label': 'Composer la cotation' });
+  const box = h('div', { class: 'gradepad', role: 'group', 'aria-label': tr('Composer la cotation') });
   const set = v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); draw(); };
   const chip = (label, on, onclick, title) => h('button', { type: 'button', class: 'gchip' + (on ? ' on' : ''), 'aria-pressed': String(!!on), title, onclick }, label);
   function draw() {
@@ -516,10 +516,10 @@ function gradePad(inp) {
     box.replaceChildren(
       h('div', { class: 'grow bases' }, pad.bases.map(x => chip(pad.label ? pad.label(x) : x, x === b, () => set(pad.fmt(x, '', ''))))),
       pad.letters.length || pad.mods.length ? h('div', { class: 'grow marks' },
-        pad.letters.map(x => chip(x, l.toLowerCase() === x.toLowerCase(), () => b && set(pad.fmt(b, l.toLowerCase() === x.toLowerCase() ? '' : x, md)), b ? null : 'choisir d\'abord le chiffre')),
-        pad.mods.map(x => chip(x === '-' ? '−' : x, md === x, () => b && set(pad.fmt(b, l, md === x ? '' : x)), b ? null : 'choisir d\'abord le chiffre')),
-        inp.value ? h('button', { type: 'button', class: 'gclear', onclick: () => set('') }, 'Effacer') : null) : null,
-      recent.length ? h('div', { class: 'grow recent' }, h('span', { class: 'note' }, 'Du secteur :'), recent.map(x => chip(x, false, () => set(x)))) : null);
+        pad.letters.map(x => chip(x, l.toLowerCase() === x.toLowerCase(), () => b && set(pad.fmt(b, l.toLowerCase() === x.toLowerCase() ? '' : x, md)), b ? null : tr('choisir d\'abord le chiffre'))),
+        pad.mods.map(x => chip(x === '-' ? '−' : x, md === x, () => b && set(pad.fmt(b, l, md === x ? '' : x)), b ? null : tr('choisir d\'abord le chiffre'))),
+        inp.value ? h('button', { type: 'button', class: 'gclear', onclick: () => set('') }, tr('Effacer')) : null) : null,
+      recent.length ? h('div', { class: 'grow recent' }, h('span', { class: 'note' }, tr('Du secteur :')), recent.map(x => chip(x, false, () => set(x)))) : null);
   }
   inp.addEventListener('input', ev => { if (ev.isTrusted) draw(); });
   // replié tant qu'on ne touche pas la cotation : il s'ouvre avec le champ, reste ouvert tant qu'on touche le champ ou

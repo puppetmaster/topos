@@ -6,7 +6,7 @@
 
 const HIST = { path: '', beforeRestore: null, status: null, btn: null, timer: 0 };
 
-const histDate = iso => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+const histDate = iso => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 
 async function histRefresh() {
   try { HIST.status = await api('/api/history/status'); } catch (e) { HIST.status = null; }
@@ -21,10 +21,10 @@ function histPaint() {
   const b = HIST.btn;
   if (!b) return;
   const st = HIST.status, n = st && st.enabled ? st.changes.length : 0;
-  b.replaceChildren(...[histIco(), h('span', { class: 'lb' }, 'Historique'), n ? h('span', { class: 'histbadge', title: n + ' fichier(s) modifié(s) depuis la dernière version' }, String(n)) : null].filter(Boolean));
-  b.title = !st ? 'Historique' : !st.enabled ? 'Historique désactivé : ' + st.reason
-    : n ? n + ' modification(s) pas encore versionnée(s) — une version est créée automatiquement après quelques minutes de calme'
-      : 'Tout est versionné' + (st.last ? ' (dernière version : ' + histDate(st.last.time) + ')' : '');
+  b.replaceChildren(...[histIco(), h('span', { class: 'lb' }, tr('Historique')), n ? h('span', { class: 'histbadge', title: n + tr(' fichier(s) modifié(s) depuis la dernière version') }, String(n)) : null].filter(Boolean));
+  b.title = !st ? tr('Historique') : !st.enabled ? tr('Historique désactivé : ') + st.reason
+    : n ? n + tr(' modification(s) pas encore versionnée(s) — une version est créée automatiquement après quelques minutes de calme')
+      : tr('Tout est versionné') + (st.last ? tr(' (dernière version : ') + histDate(st.last.time) + ')' : '');
 }
 
 // État de l'historique, lu toutes les 20 s et au retour sur la page (menu ⋯ de l'en-tête : histNote).
@@ -37,10 +37,10 @@ function histStart() {
 // Une ligne sous « Historique » dans le menu ⋯.
 function histNote() {
   const st = HIST.status, n = st && st.enabled ? st.changes.length : 0;
-  if (!st) return 'versions du topo';
-  if (!st.enabled) return st.can_init || !st.reason ? 'désactivé' : st.reason;
-  if (n) return n + (n > 1 ? ' modifications' : ' modification') + ' pas encore versionnée' + (n > 1 ? 's' : '');
-  return 'tout est versionné' + (st.last ? ' · ' + histDate(st.last.time) : '');
+  if (!st) return tr('versions du topo');
+  if (!st.enabled) return st.can_init || !st.reason ? tr('désactivé') : st.reason;
+  if (n) return trn(n, '{0} modification pas encore versionnée', '{0} modifications pas encore versionnées', n);
+  return tr('tout est versionné') + (st.last ? ' · ' + histDate(st.last.time) : '');
 }
 
 function histDiffList(d) {
@@ -50,10 +50,10 @@ function histDiffList(d) {
   for (const r of d.removed || []) li('del', '−', r.num + ' – ' + r.name);
   for (const r of d.renumbered || []) li('mod', '↦', r.from + ' → ' + r.to + ' – ' + r.name);
   for (const r of d.changed || []) li('mod', '~', r.num + ' – ' + r.name + ' : ' + r.what.join(', '));
-  if ((d.fields || []).length) li('mod', '~', 'secteur : ' + d.fields.join(', '));
-  if ((d.photos || []).length) li('mod', '~', 'photos : ' + d.photos.join(', '));
+  if ((d.fields || []).length) li('mod', '~', tr('secteur : ') + d.fields.join(', '));
+  if ((d.photos || []).length) li('mod', '~', tr('photos : ') + d.photos.join(', '));
   if ((d.annotations || []).length) li('mod', '~', 'annotations : ' + d.annotations.join(', '));
-  if (!ul.children.length) ul.append(h('li', { class: 'note' }, 'Aucun changement de contenu (mise en forme seulement).'));
+  if (!ul.children.length) ul.append(h('li', { class: 'note' }, tr('Aucun changement de contenu (mise en forme seulement).')));
   return ul;
 }
 
@@ -64,46 +64,46 @@ async function histDialog() {
   const close = () => { box.remove(); document.removeEventListener('keydown', onkey, true); };
   const onkey = ev => { if (ev.key === 'Escape' && !$('.modal.dlg:not(.hist)')) { ev.preventDefault(); ev.stopPropagation(); close(); } };
   const box = h('div', { class: 'modal dlg hist', onclick: ev => { if (ev.target === box) close(); } },
-    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Historique' }, h('h2', null, 'Historique'), body,
-      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, 'Fermer'))));
+    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Historique') }, h('h2', null, tr('Historique')), body,
+      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, tr('Fermer')))));
   document.addEventListener('keydown', onkey, true);
   document.body.append(box);
 
   if (!st || !st.enabled) {
-    body.append(h('p', null, st ? (st.can_init ? 'L\'historique n\'est pas activé pour ce dossier.' : 'Historique indisponible : ' + st.reason + '.') : 'Historique indisponible.'));
+    body.append(h('p', null, st ? (st.can_init ? tr('L\'historique n\'est pas activé pour ce dossier.') : tr('Historique indisponible : ') + st.reason + '.') : tr('Historique indisponible.')));
     if (st && st.can_init) {
-      body.append(h('p', { class: 'note' }, 'Chaque modification sera conservée : qui a changé quoi et quand, avec retour possible à une version précédente (dépôt Git créé dans le dossier).'),
+      body.append(h('p', { class: 'note' }, tr('Chaque modification sera conservée : qui a changé quoi et quand, avec retour possible à une version précédente (dépôt Git créé dans le dossier).')),
         h('button', { class: 'btn primary', onclick: async () => {
-          try { await api('/api/history/init', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); close(); toast('Historique activé'); histRefresh(); } catch (e) { toast(e.message, 'err'); }
-        } }, 'Activer l\'historique'));
+          try { await api('/api/history/init', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); close(); toast(tr('Historique activé')); histRefresh(); } catch (e) { toast(e.message, 'err'); }
+        } }, tr('Activer l\'historique')));
     }
     return;
   }
 
   // enregistrer une version
-  const msg = h('input', { type: 'text', maxlength: 500, placeholder: 'ex. Ajout des voies de La Cloche', 'aria-label': 'Message de la version' });
+  const msg = h('input', { type: 'text', maxlength: 500, placeholder: tr('ex. Ajout des voies de La Cloche'), 'aria-label': tr('Message de la version') });
   const n = st.changes.length;
   body.append(h('div', { class: 'histsave' },
-    h('p', null, n ? h('strong', null, n + ' fichier' + (n > 1 ? 's' : '') + ' modifié' + (n > 1 ? 's' : '') + ' depuis la dernière version.') : 'Tout est versionné.',
-      ' ', h('span', { class: 'note' }, 'Une version est aussi créée automatiquement après quelques minutes sans modification.')),
+    h('p', null, n ? h('strong', null, trn(n, '{0} fichier modifié depuis la dernière version.', '{0} fichiers modifiés depuis la dernière version.', n)) : tr('Tout est versionné.'),
+      ' ', h('span', { class: 'note' }, tr('Une version est aussi créée automatiquement après quelques minutes sans modification.'))),
     n ? h('div', { class: 'histsaverow' }, msg, h('button', { class: 'btn primary', onclick: async () => {
       if (HIST.beforeRestore) { try { await HIST.beforeRestore(); } catch (e) { /* enregistrement : signalé par la page */ } }
       try {
         const r = await api('/api/history/version', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg.value.trim() }) });
-        toast(r.version ? 'Version enregistrée : ' + r.version.subject : 'Rien à versionner');
+        toast(r.version ? tr('Version enregistrée : ') + r.version.subject : tr('Rien à versionner'));
         close(); histRefresh();
       } catch (e) { toast(e.message, 'err'); }
-    } }, 'Enregistrer une version')) : null));
+    } }, tr('Enregistrer une version'))) : null));
 
   // journal : le secteur ouvert, ou tout l'espace
-  const tabs = h('div', { class: 'seg histtabs', role: 'group', 'aria-label': 'Portée' });
+  const tabs = h('div', { class: 'seg histtabs', role: 'group', 'aria-label': tr('Portée') });
   const list = h('ol', { class: 'histlist' });
   const show = async (path, label) => {
     for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.label === label));
-    list.replaceChildren(h('li', { class: 'note' }, 'Chargement…'));
+    list.replaceChildren(h('li', { class: 'note' }, tr('Chargement…')));
     let r;
     try { r = await api('/api/history/log?limit=100&path=' + encodeURIComponent(path)); } catch (e) { list.replaceChildren(h('li', { class: 'note' }, e.message)); return; }
-    if (!r.versions.length) { list.replaceChildren(h('li', { class: 'note' }, 'Aucune version pour l\'instant.')); return; }
+    if (!r.versions.length) { list.replaceChildren(h('li', { class: 'note' }, tr('Aucune version pour l\'instant.'))); return; }
     list.replaceChildren(...r.versions.map((v, i) => {
       const det = h('div', { class: 'histdet', hidden: true });
       return h('li', null,
@@ -113,23 +113,23 @@ async function histDialog() {
           h('button', { class: 'btn sm', onclick: async () => {
             if (!det.hidden) { det.hidden = true; return; }
             try { const d = await api('/api/history/diff?path=' + encodeURIComponent(path) + '&hash=' + v.hash); det.replaceChildren(histDiffList(d.diff)); det.hidden = false; } catch (e) { toast(e.message, 'err'); }
-          } }, 'Détails'),
+          } }, tr('Détails')),
           i > 0 ? h('button', { class: 'btn sm', onclick: async () => {
-            const ok = await dialog({ title: 'Revenir à cette version ?', confirm: 'Revenir', danger: true, body: [
-              h('p', null, 'Le secteur reprend son contenu du ' + histDate(v.time) + ' (« ' + v.subject + ' »).'),
-              h('p', { class: 'note' }, 'Rien n\'est perdu : l\'état actuel est d\'abord versionné, et ce retour devient lui-même une version (annulable de la même façon).')] });
+            const ok = await dialog({ title: tr('Revenir à cette version ?'), confirm: tr('Revenir'), danger: true, body: [
+              h('p', null, tr('Le secteur reprend son contenu du ') + histDate(v.time) + ' (« ' + v.subject + ' »).'),
+              h('p', { class: 'note' }, tr('Rien n\'est perdu : l\'état actuel est d\'abord versionné, et ce retour devient lui-même une version (annulable de la même façon).'))] });
             if (!ok) return;
             try {
               if (HIST.beforeRestore) await HIST.beforeRestore();
               await api('/api/history/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hash: v.hash, path }) });
               location.reload();
             } catch (e) { toast(e.message, 'err'); }
-          } }, 'Revenir à cette version') : null) : null,
+          } }, tr('Revenir à cette version')) : null) : null,
         det);
     }));
   };
-  if (HIST.path) tabs.append(h('button', { class: 'btn sm', 'data-label': 'sec', onclick: () => show(HIST.path, 'sec') }, 'Ce secteur'));
-  tabs.append(h('button', { class: 'btn sm', 'data-label': 'all', onclick: () => show('', 'all') }, 'Tout'));
+  if (HIST.path) tabs.append(h('button', { class: 'btn sm', 'data-label': 'sec', onclick: () => show(HIST.path, 'sec') }, tr('Ce secteur')));
+  tabs.append(h('button', { class: 'btn sm', 'data-label': 'all', onclick: () => show('', 'all') }, tr('Tout')));
   body.append(tabs, list);
   show(HIST.path || '', HIST.path ? 'sec' : 'all');
 }

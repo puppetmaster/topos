@@ -290,7 +290,7 @@ func (s *Server) handleGitHubCancel(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGitHubLogout(w http.ResponseWriter, r *http.Request) {
 	if err := s.gh.cfg.Store.Delete(); err != nil {
-		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	s.broadcast("github")
@@ -439,7 +439,7 @@ func (s *Server) handleForgeToken(w http.ResponseWriter, r *http.Request) {
 	s.gh.mu.Lock() // compte et connexion en cours changent ensemble (voir info)
 	if err := s.gh.cfg.Store.Save(github.Account{Forge: forge.KindForgejo, URL: base, Login: u.Login, Name: u.Name, Token: tok}); err != nil {
 		s.gh.mu.Unlock()
-		apiError(w, 500, "enregistrement du compte : %s", scrubPaths(err.Error()))
+		apiError(w, 500, "enregistrement du compte : %v", err)
 		return
 	}
 	if l := s.gh.login; l != nil && l.cancel != nil { // connexion GitHub commencée : abandonnée

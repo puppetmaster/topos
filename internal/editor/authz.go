@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"errors"
 	"net/http"
@@ -61,7 +63,7 @@ func originHost(o string) (string, error) {
 // écouteur : l'appelant sert Handler() et PreviewHandler(). Close l'arrête.
 func Start(ctx context.Context, opts Options) (*Server, error) {
 	if opts.Hosted == nil {
-		return nil, errors.New("Start : Options.Hosted requis (sinon Serve)")
+		return nil, i18n.New("Start : Options.Hosted requis (sinon Serve)")
 	}
 	eh, err := originHost(opts.Hosted.EditorOrigin)
 	if err != nil {
@@ -211,7 +213,7 @@ func (s *Server) authz(pattern string, h http.Handler) http.Handler {
 			if strings.HasPrefix(r.URL.Path, "/api/") {
 				writeJSON(w, http.StatusForbidden, map[string]string{"error": "accès refusé : votre rôle ne permet pas cette action"})
 			} else {
-				http.Error(w, "accès refusé", http.StatusForbidden)
+				http.Error(w, i18n.T(i18n.WriterLang(w), "accès refusé"), http.StatusForbidden)
 			}
 			return
 		}

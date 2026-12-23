@@ -461,7 +461,7 @@ func (s *scope) previewModel(req *previewRequest, kind, slug string) (*model.Top
 	}
 	t, err := model.LoadDraft(s.dir, d)
 	if err != nil {
-		return nil, nil, &badRequest{msg: err.Error()}
+		return nil, nil, &badRequest{err: err}
 	}
 	var ov model.ThemeOverrides
 	if req.Theme != nil {

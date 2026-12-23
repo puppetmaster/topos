@@ -1,10 +1,11 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -116,7 +117,7 @@ func (s *scope) publishInfo() (map[string]any, error) {
 		d := s.dataInfo()
 		m["data"] = d
 		m["pending"] = pendingOf(d)
-		if errs := topoErrors(t); len(errs) > 0 {
+		if errs := topoErrors(t, s.lang); len(errs) > 0 {
 			m["topo_errors"] = errs[:min(len(errs), 10)]
 		}
 		if a := s.gh.account(); a != nil {
@@ -376,7 +377,7 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 		return "", nil, err
 	}
 	if o.EmbeddedThemeOnly && t.Theme != "" && t.Theme != "default" { // « default » : le thème intégré lui-même
-		return "", nil, fmt.Errorf("thème « %s » refusé : le service hébergé n'utilise que le thème intégré (réglable par la page Apparence)", t.Theme)
+		return "", nil, i18n.Errorf("thème « %s » refusé : le service hébergé n'utilise que le thème intégré (réglable par la page Apparence)", t.Theme)
 	}
 	th, err := theme.Load(t.Dir, t.Theme, o.AllowExternalTheme)
 	if err != nil {
@@ -385,7 +386,7 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 	defer func() { _ = th.Close() }()
 	for _, is := range t.Check() {
 		if !is.Warning {
-			return "", nil, fmt.Errorf("le topo a des erreurs à corriger avant de publier : %s", is)
+			return "", nil, i18n.Errorf("le topo a des erreurs à corriger avant de publier : %s : %v", is.Where, is.Err)
 		}
 	}
 	// sites en construction : publiés seulement nommés (grisés), sans aucune de leurs pages
@@ -410,7 +411,7 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 			return fail(err)
 		}
 		if err := (pdf.Renderer{Cover: true}).Render(ctx, c); err != nil {
-			return fail(fmt.Errorf("PDF : %w", err))
+			return fail(i18n.Errorf("PDF : %w", err))
 		}
 		sr.PDF = filepath.Join(c.OutDir, t.Slug+".pdf")
 		sr.Covers = map[string]string{"": pdf.CoverPath(c.OutDir, t.Slug)}
@@ -425,7 +426,7 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 					return fail(err)
 				}
 				if err := (pdf.Renderer{Cover: true}).Render(ctx, cs); err != nil {
-					return fail(fmt.Errorf("PDF du site %s : %w", st.Name, err))
+					return fail(i18n.Errorf("PDF du site %s : %w", st.Name, err))
 				}
 				sr.SitePDFs[st.Slug] = filepath.Join(cs.OutDir, ts.Slug+".pdf")
 				sr.Covers[st.Slug] = pdf.CoverPath(cs.OutDir, ts.Slug)
@@ -438,7 +439,7 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 		return fail(err)
 	}
 	if err := sr.Render(ctx, c); err != nil {
-		return fail(fmt.Errorf("site : %w", err))
+		return fail(i18n.Errorf("site : %w", err))
 	}
 	return c.OutDir, cleanup, nil
 }
@@ -461,7 +462,7 @@ type HostedPublication struct {
 }
 
 // ErrPublishBusy : une publication du topo est déjà en attente ou en cours.
-var ErrPublishBusy = errors.New("une publication de ce topo est déjà en cours")
+var ErrPublishBusy = i18n.New("une publication de ce topo est déjà en cours")
 
 // Publisher : publication dans le service hébergé (croquis-host) ; nil : publication Git.
 type Publisher interface {

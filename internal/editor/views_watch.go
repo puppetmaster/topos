@@ -3,6 +3,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"fmt"
 	"io/fs"
@@ -212,7 +214,7 @@ func (s *Server) broadcast(msg string) {
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	fl, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "flux non supporté", http.StatusInternalServerError)
+		http.Error(w, i18n.T(i18n.WriterLang(w), "flux non supporté"), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -221,7 +223,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	s.subMu.Lock()
 	if len(s.subs) >= maxSubscribers {
 		s.subMu.Unlock()
-		http.Error(w, "trop de connexions", http.StatusServiceUnavailable)
+		http.Error(w, i18n.T(i18n.WriterLang(w), "trop de connexions"), http.StatusServiceUnavailable)
 		return
 	}
 	s.subs[ch] = struct{}{}

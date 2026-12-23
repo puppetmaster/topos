@@ -3,8 +3,9 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"time"
@@ -122,7 +123,7 @@ func (s *Server) rebuildSite(ctx context.Context, v *topoView) error {
 	defer v.loadMu.Unlock()
 	v.setThemeText(th.Text) // le thème a pu changer : on rafraîchit le cache
 	if issues := previewIssues(t); len(issues) > 0 {
-		return fmt.Errorf("topo invalide : %s", issues[0])
+		return i18n.Errorf("topo invalide : %s", issues[0])
 	}
 	v.mu.Lock()
 	v.gen++
@@ -165,7 +166,7 @@ func (s *Server) rebuildPDF(ctx context.Context, v *topoView) error {
 	v.loadMu.Lock()
 	defer v.loadMu.Unlock()
 	if issues := previewIssues(t); len(issues) > 0 {
-		return fmt.Errorf("topo invalide : %s", issues[0])
+		return i18n.Errorf("topo invalide : %s", issues[0])
 	}
 	rc := &render.Context{NoSystemFonts: s.noSystemFonts(),
 		Topo: t, Theme: th, OutDir: filepath.Join(s.cacheDir, "pdf-"+v.key),
@@ -232,7 +233,7 @@ func (s *Server) ensurePDF(ctx context.Context, v *topoView) error {
 	return errPDFChanging
 }
 
-var errPDFChanging = errors.New("les fichiers ont changé pendant la construction du PDF : réessayez")
+var errPDFChanging = i18n.New("les fichiers ont changé pendant la construction du PDF : réessayez")
 
 func (s *Server) buildLoop(ctx context.Context) {
 	for {

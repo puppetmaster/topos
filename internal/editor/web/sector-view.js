@@ -174,7 +174,7 @@ function setPhoto(id) {
 }
 
 function renderPhotoSel() {
-  el.photoSel.replaceChildren(...S.photos.map((q, i) => h('option', { value: q.id, selected: q.id === S.photoId }, (q.part ? `${i + 1}. ${q.part}` : q.caption ? `${i + 1}. ${q.caption}` : `Photo ${i + 1} (${q.id})`) + (q.part && q.caption ? ' — ' + q.caption : ''))));
+  el.photoSel.replaceChildren(...S.photos.map((q, i) => h('option', { value: q.id, selected: q.id === S.photoId }, (q.part ? `${i + 1}. ${q.part}` : q.caption ? `${i + 1}. ${q.caption}` : tr('Photo {0} ({1})', i + 1, q.id)) + (q.part && q.caption ? ' — ' + q.caption : ''))));
   el.photoBox.hidden = S.photos.length < 2;
 }
 
@@ -278,7 +278,7 @@ function ensurePaths() {
       layout = new Map(Object.entries(res)); layoutKeys = keys; layoutStartKeys = skeys; layoutSig = sig;
       if (S.local && keys.get(String(S.local.id)) === S.local.key) S.local = null;
     })
-    .catch(e => toast('Lissage : ' + e.message, 'err'))
+    .catch(e => toast(tr('Lissage : ') + e.message, 'err'))
     .finally(() => { inflight = false; renderSvg(); if (queued) { queued = false; ensurePaths(); } });
 }
 
@@ -303,7 +303,7 @@ async function segsOf(r) {
     const res = await api('/api/smooth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w: S.W, h: S.H, lines: [item], text_scale: tscale(photo()) }) });
     const g = res[item.key];
     return g && r.line === l && lineKey(l) === key ? g.segs : null;
-  } catch (e) { toast('Lissage : ' + e.message, 'err'); return null; }
+  } catch (e) { toast(tr('Lissage : ') + e.message, 'err'); return null; }
 }
 
 function polyD(l) { return 'M' + l.points.map(p => `${p[0] * S.W} ${p[1] * S.H}`).join(' L'); }
@@ -342,8 +342,8 @@ const fsIco = on => svgIco([sv('path', { d: on ? 'M6 2.5V6H2.5M13.5 6H10V2.5M10 
 function renderFsBtn() {
   const on = !!S.fs;
   el.fsBtn.setAttribute('aria-pressed', String(on));
-  el.fsBtn.title = on ? 'Quitter le plein écran (E)' : 'Plein écran (E) : la photo seule, avec ses outils';
-  el.fsBtn.setAttribute('aria-label', on ? 'Quitter le plein écran' : 'Plein écran');
+  el.fsBtn.title = on ? tr('Quitter le plein écran (E)') : tr('Plein écran (E) : la photo seule, avec ses outils');
+  el.fsBtn.setAttribute('aria-label', on ? tr('Quitter le plein écran') : tr('Plein écran'));
   el.fsBtn.replaceChildren(fsIco(on));
 }
 
@@ -376,9 +376,9 @@ const toggleFsSide = () => setFsSide(!S.fsSide);
 // choix de la voie de la barre du bas, dans les deux modes (rendu avec la liste des voies)
 function syncFsBar() {
   const i = S.routes.findIndex(r => r.id === S.sel);
-  el.fsRoute.replaceChildren(h('option', { value: '' }, S.routes.length ? 'Voie…' : 'Aucune voie'),
+  el.fsRoute.replaceChildren(h('option', { value: '' }, S.routes.length ? tr('Voie…') : tr('Aucune voie')),
     ...S.routes.map((r, j) => h('option', { value: j, selected: j === i },
-      (r.num || '?') + ' · ' + (r.name || '(sans nom)') + (r.line && r.line.points.length ? '' : ' ○'))));
+      (r.num || '?') + ' · ' + (r.name || tr('(sans nom)')) + (r.line && r.line.points.length ? '' : ' ○'))));
   el.fsPrev.disabled = i <= 0;
   el.fsNext.disabled = !S.routes.length || i >= S.routes.length - 1;
 }

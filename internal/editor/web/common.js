@@ -104,7 +104,7 @@ function presenceBadge() {
 function showPresence(people) {
   const el = presenceBadge(), others = (people || []).filter(p => p.id && p.id !== LIVE.you), names = others.map(p => p.name);
   el.hidden = !names.length;
-  el.textContent = names.length === 1 ? names[0] + ' est aussi sur cette page' : names.length + ' personnes sont aussi sur cette page';
+  el.textContent = names.length === 1 ? names[0] + tr(' est aussi sur cette page') : names.length + tr(' personnes sont aussi sur cette page');
   el.title = names.join(', ');
 }
 function liveEvents(where, onChange) {
@@ -163,8 +163,8 @@ function openExternal(url) {
 // = le site Internet généré d'un topo. Navigation principale : Topos | Sites ; sous l'en-tête, un fil d'Ariane
 // (chaque niveau cliquable) ; un niveau a une icône, une couleur et un mot constants (LEVELS).
 const NAV = [
-  { id: 'topos', label: 'Topos', href: '/edit' },
-  { id: 'sites', label: 'Sites', href: '/edit/sites' },
+  { id: 'topos', label: tr('Topos'), href: '/edit' },
+  { id: 'sites', label: tr('Sites'), href: '/edit/sites' },
 ];
 // Les pages sont des fichiers web/*.js chargés APRÈS common.js (voir edit.html) qui s'inscrivent ici, de façon
 // synchrone, à leur chargement (library.js : PAGES.topos, PAGES.sites, PAGES.topo, PAGES.site ; topo.js :
@@ -173,7 +173,7 @@ const PAGES = {};
 // guard (facultatif) : appelée avec l'adresse visée avant de quitter la page ; false
 // annule la navigation (la page peut alors proposer de quitter, puis naviguer elle-même).
 function navBar(active, guard) {
-  return h('nav', { class: 'mainnav', 'aria-label': 'Sections de l\'éditeur' }, NAV.map(n => h('a', {
+  return h('nav', { class: 'mainnav', 'aria-label': tr('Sections de l\'éditeur') }, NAV.map(n => h('a', {
     class: 'navlink', href: n.href, 'aria-current': n.id === active ? 'page' : null,
     onclick: guard ? ev => { if (!guard(n.href)) ev.preventDefault(); } : null,
   }, n.label)));
@@ -181,9 +181,9 @@ function navBar(active, guard) {
 
 // Niveaux : mot, icône (SVG, jamais la couleur seule) et couleur (--lv-…, AA en clair et en sombre) constants.
 const LEVELS = {
-  topo: { word: 'Topo', paths: ['M3 3.5h6a2 2 0 0 1 2 2V13a1.5 1.5 0 0 0-1.5-1.5H3z', 'M13 3.5H7'] },
-  site: { word: 'Site', paths: ['M1.5 13 6 4.5 8.5 9 10 7l4.5 6z'] },
-  sector: { word: 'Secteur', paths: ['M2 3.5h12v9H2z', 'M2 10l3.5-3 3 2.5 2-1.5L14 11'] },
+  topo: { word: tr('Topo'), paths: ['M3 3.5h6a2 2 0 0 1 2 2V13a1.5 1.5 0 0 0-1.5-1.5H3z', 'M13 3.5H7'] },
+  site: { word: tr('Site'), paths: ['M1.5 13 6 4.5 8.5 9 10 7l4.5 6z'] },
+  sector: { word: tr('Secteur'), paths: ['M2 3.5h12v9H2z', 'M2 10l3.5-3 3 2.5 2-1.5L14 11'] },
 };
 function lvIcon(level) {
   return sv('svg', { class: 'lvico', viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' },
@@ -242,7 +242,7 @@ function headCrumbs(items, tabs) {
   if (standalone) {
     if (items.length && items[0].level === 'topo') items = items.slice(1);
     const t = WS.topos && WS.topos[0];
-    if (items.length && t) items = [{ label: t.title || 'Topo', href: topoURL(t.slug), level: 'topo', compact: true }, ...items];
+    if (items.length && t) items = [{ label: t.title || tr('Topo'), href: topoURL(t.slug), level: 'topo', compact: true }, ...items];
   }
   return items;
 }
@@ -253,11 +253,11 @@ function crumbNav(items, guard) {
     return h('li', { class: 'crumb' + (it.level ? ' lv-' + it.level : '') + (it.compact ? ' compact' : '') }, last || !it.href ? h('span', { 'aria-current': last ? 'page' : null }, ...inner)
       : h('a', { href: it.href, title: it.compact ? it.label : null, 'aria-label': it.compact ? it.label : null, onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, ...inner));
   });
-  return h('nav', { class: 'crumbs', 'aria-label': 'Fil d\'Ariane' }, h('ol', null, ...lis));
+  return h('nav', { class: 'crumbs', 'aria-label': tr('Fil d\'Ariane') }, h('ol', null, ...lis));
 }
 // Onglets d'une page : { items: [{ id, label, href }], active } ; extra : contrôle à droite (aperçu d'un site partagé).
 function tabBar(t, label, guard, extra) {
-  return h('div', { class: 'tabbar' }, h('nav', { class: 'tabnav', 'aria-label': label || 'Sections de la page' }, t.items.map(it => h('a', {
+  return h('div', { class: 'tabbar' }, h('nav', { class: 'tabnav', 'aria-label': label || tr('Sections de la page') }, t.items.map(it => h('a', {
     class: 'ptab', href: it.href, 'aria-current': it.id === t.active ? 'page' : null,
     onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, it.label))), extra || null);
 }
@@ -273,7 +273,7 @@ function mdToolbar(ta, after) {
     t.setSelectionRange(s + a.length, s + a.length + sel.length);
   });
   const link = () => apply(t => {
-    const s = t.selectionStart, e = t.selectionEnd, sel = t.value.slice(s, e) || 'texte du lien';
+    const s = t.selectionStart, e = t.selectionEnd, sel = t.value.slice(s, e) || tr('texte du lien');
     const url = 'https://';
     t.setRangeText('[' + sel + '](' + url + ')', s, e, 'end');
     const u = s + sel.length + 3; t.setSelectionRange(u, u + url.length);
@@ -289,17 +289,17 @@ function mdToolbar(ta, after) {
     const k = ev.key.toLowerCase();
     if (k === 'b') { ev.preventDefault(); wrap('**', '**', 'texte en gras'); } else if (k === 'i') { ev.preventDefault(); wrap('*', '*', 'texte en italique'); }
   });
-  return h('div', { class: 'mdtools', role: 'toolbar', 'aria-label': 'Mise en forme du texte' },
-    btn('Gras', 'Gras (Ctrl+B)', () => wrap('**', '**', 'texte en gras'), 'b'), btn('Italique', 'Italique (Ctrl+I)', () => wrap('*', '*', 'texte en italique'), 'i'),
-    btn('Lien', 'Insérer un lien', link), btn('Liste', 'Mettre en liste à puces', list),
-    infoTip('Écrivez comme dans un message. Choisissez un mot puis cliquez sur Gras, Italique ou Lien ; Liste met une puce devant chaque ligne. Seuls les liens http, https et mailto sont gardés ; le reste du code est ignoré.', 'Aide sur la mise en forme'));
+  return h('div', { class: 'mdtools', role: 'toolbar', 'aria-label': tr('Mise en forme du texte') },
+    btn(tr('Gras'), tr('Gras (Ctrl+B)'), () => wrap('**', '**', 'texte en gras'), 'b'), btn(tr('Italique'), tr('Italique (Ctrl+I)'), () => wrap('*', '*', 'texte en italique'), 'i'),
+    btn(tr('Lien'), tr('Insérer un lien'), link), btn(tr('Liste'), tr('Mettre en liste à puces'), list),
+    infoTip(tr('Écrivez comme dans un message. Choisissez un mot puis cliquez sur Gras, Italique ou Lien ; Liste met une puce devant chaque ligne. Seuls les liens http, https et mailto sont gardés ; le reste du code est ignoré.'), tr('Aide sur la mise en forme')));
 }
 
 // Petit « i » : un clic (ou Entrée) montre une phrase de détail technique, un autre clic ou Échap la referme.
 // Sert à garder les noms de fichiers et de champs hors de l'écran principal.
 function infoTip(text, label) {
   const pop = h('span', { class: 'tip', role: 'note', hidden: true }, text);
-  const b = h('button', { type: 'button', class: 'infobtn', 'aria-label': label || 'Détail technique', 'aria-expanded': 'false',
+  const b = h('button', { type: 'button', class: 'infobtn', 'aria-label': label || tr('Détail technique'), 'aria-expanded': 'false',
     onclick: ev => { ev.stopPropagation(); const opening = pop.hidden; closeTips(); pop.hidden = !opening; b.setAttribute('aria-expanded', String(opening)); } }, 'i');
   return h('span', { class: 'tipwrap' }, b, pop);
 }
@@ -324,14 +324,14 @@ function ilink(ico, label, href, o) {
 // Indicateur d'état : texte complet, version courte et simple pastille selon la largeur (CSS) ; lu en entier par les lecteurs d'écran.
 // Enregistrement automatique : « Enregistré », « Enregistrement… », « Non enregistré : raison » (voir autosave.js).
 const STATUS_TEXT = {
-  dirty: ['●', 'Modifications non enregistrées', 'À enregistrer'],
-  ok: ['✓', 'Enregistré', 'Enregistré'],
-  saving: ['…', 'Enregistrement…', 'Envoi…'],
-  pending: ['…', 'Enregistrement…', 'Envoi…'],
-  blocked: ['⚠', 'Non enregistré', 'Non enregistré'],
-  offline: ['⚠', 'Non enregistré', 'Non enregistré'],
-  conflict: ['⚠', 'Conflit', 'Conflit'],
-  ro: ['⊘', 'Lecture seule', 'Lecture seule'],
+  dirty: ['●', tr('Modifications non enregistrées'), tr('À enregistrer')],
+  ok: ['✓', tr('Enregistré'), tr('Enregistré')],
+  saving: ['…', tr('Enregistrement…'), tr('Envoi…')],
+  pending: ['…', tr('Enregistrement…'), tr('Envoi…')],
+  blocked: ['⚠', tr('Non enregistré'), tr('Non enregistré')],
+  offline: ['⚠', tr('Non enregistré'), tr('Non enregistré')],
+  conflict: ['⚠', tr('Conflit'), tr('Conflit')],
+  ro: ['⊘', tr('Lecture seule'), tr('Lecture seule')],
 };
 function statusEl() {
   return h('span', { class: 'status', role: 'status' }, h('span', { class: 'sd', 'aria-hidden': 'true' }), h('span', { class: 'sl', 'aria-hidden': 'true' }),
@@ -350,8 +350,8 @@ function setStatus(el, kind, text) {
 // (flèches dessinées en SVG : les caractères ↶ ↷ sont minuscules dans la plupart des polices)
 const arrowIco = d => sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 18, height: 18, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
   sv('path', { d: d[0] }), sv('path', { d: d[1] }));
-const undoBtn = fn => ibtn(arrowIco(['M5.5 3.5L2.5 6.5l3 3', 'M2.8 6.5H9.5a3.5 3.5 0 0 1 0 7H7']), 'Annuler', { c: 'c0', title: 'Annuler (Ctrl+Z)', onclick: fn });
-const redoBtn = fn => ibtn(arrowIco(['M10.5 3.5l3 3-3 3', 'M13.2 6.5H6.5a3.5 3.5 0 0 0 0 7H9']), 'Rétablir', { c: 'c0', title: 'Rétablir (Ctrl+Maj+Z)', onclick: fn });
+const undoBtn = fn => ibtn(arrowIco(['M5.5 3.5L2.5 6.5l3 3', 'M2.8 6.5H9.5a3.5 3.5 0 0 1 0 7H7']), tr('Annuler'), { c: 'c0', title: tr('Annuler (Ctrl+Z)'), onclick: fn });
+const redoBtn = fn => ibtn(arrowIco(['M10.5 3.5l3 3-3 3', 'M13.2 6.5H6.5a3.5 3.5 0 0 0 0 7H9']), tr('Rétablir'), { c: 'c0', title: tr('Rétablir (Ctrl+Maj+Z)'), onclick: fn });
 
 // En-tête commun à toutes les pages, toujours dans le même ordre : marque « Topo », navigation Topos | Sites, contrôles
 // de la page (o.controls), ressort, état d'enregistrement, annuler / rétablir, « Aperçu » (menu), aide ;
@@ -373,12 +373,12 @@ function fullPDF() {
     return Promise.resolve();
   }
   if (tab) tab.opener = null;
-  say('Construction du PDF…');
+  say(tr('Construction du PDF…'));
   if (!pdfRun) {
     const t0 = Date.now();
-    const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, 'Construction du PDF… 0 s'));
+    const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, tr('Construction du PDF… 0 s')));
     document.body.append(bar);
-    const tick = setInterval(() => { bar.lastChild.textContent = 'Construction du PDF… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
+    const tick = setInterval(() => { bar.lastChild.textContent = tr('Construction du PDF… ') + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
     pdfRun = api('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .finally(() => { clearInterval(tick); bar.remove(); pdfRun = null; });
   }
@@ -386,7 +386,7 @@ function fullPDF() {
     if (tab && !tab.closed) tab.location.href = previewURL(res.url); else window.open(previewURL(res.url), '_blank', 'noopener');
   }, e => {
     try { if (tab) tab.close(); } catch (x) { /* ignoré */ }
-    toast('PDF : ' + e.message, 'err');
+    toast(tr('PDF : ') + e.message, 'err');
   });
 }
 // PDF pour une imprimerie (reliure dos carré collé) : pages intérieures et couverture à plat, construites à la demande
@@ -396,59 +396,59 @@ const mmVal = s => { const t = String(s).trim().replace(',', '.'); return t === 
 let printRun = null;
 // papiers intérieurs courants : épaisseur d'une feuille (mm, valeurs moyennes ; l'imprimeur donne la sienne)
 const PRINT_PAPERS = [
-  [0.1, 'Couché mat 115 g — le plus courant pour un topo en couleurs'],
-  [0.09, 'Couché brillant 115 g'],
-  [0.12, 'Couché mat 135 g'],
-  [0.13, 'Couché mat 150 g'],
-  [0.11, 'Offset 90 g (papier non couché)'],
-  [0.14, 'Offset 120 g'],
+  [0.1, tr('Couché mat 115 g — le plus courant pour un topo en couleurs')],
+  [0.09, tr('Couché brillant 115 g')],
+  [0.12, tr('Couché mat 135 g')],
+  [0.13, tr('Couché mat 150 g')],
+  [0.11, tr('Offset 90 g (papier non couché)')],
+  [0.14, tr('Offset 120 g')],
 ];
 async function printDialog() {
-  if (printRun) { toast('Préparation pour l\'imprimerie déjà en cours…'); return; }
+  if (printRun) { toast(tr('Préparation pour l\'imprimerie déjà en cours…')); return; }
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(PRINT_KEY + CTX.topo) || '{}') || {}; } catch (e) { /* stockage indisponible */ }
   const x4 = h('input', { type: 'checkbox', checked: !!(saved.pdfx && topo.gs), disabled: !topo.gs });
   const known = PRINT_PAPERS.some(([v]) => v === saved.paper);
   // papier : une liste, ou « Autre » et l'épaisseur d'une feuille
-  const paperSel = h('select', { 'aria-label': 'Papier des pages intérieures' },
+  const paperSel = h('select', { 'aria-label': tr('Papier des pages intérieures') },
     ...PRINT_PAPERS.map(([v, label]) => h('option', { value: String(v), selected: (saved.paper || 0.1) === v }, label)),
-    h('option', { value: 'other', selected: !!saved.paper && !known }, 'Autre papier…'));
-  const paperMM = h('input', { type: 'text', value: saved.paper && !known ? String(saved.paper).replace('.', ',') : '0,1', autocomplete: 'off', 'aria-label': 'Épaisseur d\'une feuille en mm' });
-  const paperOther = h('label', { class: 'dlgfield', hidden: known || !saved.paper }, 'Épaisseur d\'une feuille, en mm', paperMM);
+    h('option', { value: 'other', selected: !!saved.paper && !known }, tr('Autre papier…')));
+  const paperMM = h('input', { type: 'text', value: saved.paper && !known ? decimal(saved.paper) : decimal('0.1'), autocomplete: 'off', 'aria-label': tr('Épaisseur d\'une feuille en mm') });
+  const paperOther = h('label', { class: 'dlgfield', hidden: known || !saved.paper }, tr('Épaisseur d\'une feuille, en mm'), paperMM);
   // dos : calculé, sauf si l'imprimeur a donné sa valeur
   const hasSpine = h('input', { type: 'checkbox', checked: !!saved.spine });
-  const spineIn = h('input', { type: 'text', value: saved.spine ? String(saved.spine).replace('.', ',') : '', placeholder: 'par exemple 8,4', autocomplete: 'off', 'aria-label': 'Épaisseur du dos en mm' });
-  const spineBox = h('label', { class: 'dlgfield', hidden: !saved.spine }, 'Épaisseur du dos donnée par l\'imprimeur, en mm', spineIn);
+  const spineIn = h('input', { type: 'text', value: saved.spine ? decimal(saved.spine) : '', placeholder: tr('par exemple 8,4'), autocomplete: 'off', 'aria-label': tr('Épaisseur du dos en mm') });
+  const spineBox = h('label', { class: 'dlgfield', hidden: !saved.spine }, tr('Épaisseur du dos donnée par l\'imprimeur, en mm'), spineIn);
   const paperVal = () => (paperSel.value === 'other' ? mmVal(paperMM.value) : +paperSel.value);
   const spineVal = () => (hasSpine.checked ? mmVal(spineIn.value) : 0);
   const v = await dialog({
-    title: 'Fichiers pour l\'imprimerie', confirm: 'Préparer et télécharger', wide: true,
+    title: tr('Fichiers pour l\'imprimerie'), confirm: tr('Préparer et télécharger'), wide: true,
     body: ctl => {
       const sync = () => { paperOther.hidden = paperSel.value !== 'other'; spineBox.hidden = !hasSpine.checked; ctl.sync(); };
       paperSel.onchange = sync; paperMM.oninput = sync; hasSpine.onchange = () => { sync(); if (hasSpine.checked) spineIn.focus(); }; spineIn.oninput = sync;
       return [
-        h('p', null, 'Pour une reliure dos carré collé : les pages intérieures (fond perdu de 3 mm, marge de reliure, nombre de pages pair, images en haute définition) et la couverture à plat (4e de couverture, dos, 1re), avec un récapitulatif à transmettre à l\'imprimeur. Une archive zip, rien n\'est publié.'),
-        h('h3', { class: 'dlgsub' }, 'Le dos du livre'),
-        h('p', { class: 'note' }, 'Sa largeur dépend du nombre de pages et du papier : choisissez le papier prévu, topo calcule le dos. Si vous ne savez pas, gardez le premier choix. ' +
-          'Quand l\'imprimeur vous annonce l\'épaisseur exacte (dans son devis ou son gabarit de couverture), donnez-la : seule la couverture change.'),
-        h('label', { class: 'dlgfield' }, 'Papier des pages intérieures', paperSel),
+        h('p', null, tr('Pour une reliure dos carré collé : les pages intérieures (fond perdu de 3 mm, marge de reliure, nombre de pages pair, images en haute définition) et la couverture à plat (4e de couverture, dos, 1re), avec un récapitulatif à transmettre à l\'imprimeur. Une archive zip, rien n\'est publié.')),
+        h('h3', { class: 'dlgsub' }, tr('Le dos du livre')),
+        h('p', { class: 'note' }, tr('Sa largeur dépend du nombre de pages et du papier : choisissez le papier prévu, topo calcule le dos. Si vous ne savez pas, gardez le premier choix. ') +
+          tr('Quand l\'imprimeur vous annonce l\'épaisseur exacte (dans son devis ou son gabarit de couverture), donnez-la : seule la couverture change.')),
+        h('label', { class: 'dlgfield' }, tr('Papier des pages intérieures'), paperSel),
         paperOther,
-        h('label', { class: 'dlgcheck' }, hasSpine, ' L\'imprimeur m\'a donné l\'épaisseur du dos'),
+        h('label', { class: 'dlgcheck' }, hasSpine, tr(' L\'imprimeur m\'a donné l\'épaisseur du dos')),
         spineBox,
       ];
     },
-    after: () => [h('h3', { class: 'dlgsub' }, 'Couleurs'),
-      h('label', { class: 'dlgcheck' }, x4, ' Aussi en PDF/X-4 CMJN (seulement si l\'imprimerie l\'exige)'),
-      topo.gs ? null : h('p', { class: 'note' }, 'Ghostscript est introuvable sur cette machine : seulement en RVB (la plupart des imprimeurs le convertissent eux-mêmes).')],
+    after: () => [h('h3', { class: 'dlgsub' }, tr('Couleurs')),
+      h('label', { class: 'dlgcheck' }, x4, tr(' Aussi en PDF/X-4 CMJN (seulement si l\'imprimerie l\'exige)')),
+      topo.gs ? null : h('p', { class: 'note' }, tr('Ghostscript est introuvable sur cette machine : seulement en RVB (la plupart des imprimeurs le convertissent eux-mêmes).'))],
     valid: () => { const sp = spineVal(), pa = paperVal(); return (!hasSpine.checked || (sp > 0 && sp <= 100)) && pa >= 0.03 && pa <= 1; },
   });
   if (!v) return;
   const req = { spine: spineVal(), paper: paperVal(), pdfx: x4.checked };
   try { localStorage.setItem(PRINT_KEY + CTX.topo, JSON.stringify(req)); } catch (e) { /* stockage indisponible */ }
   const t0 = Date.now();
-  const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, 'Préparation pour l\'imprimerie… 0 s'));
+  const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, tr('Préparation pour l\'imprimerie… 0 s')));
   document.body.append(bar);
-  const tick = setInterval(() => { bar.lastChild.textContent = 'Préparation pour l\'imprimerie… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
+  const tick = setInterval(() => { bar.lastChild.textContent = tr('Préparation pour l\'imprimerie… ') + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
   printRun = api('/api/print', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) })
     .finally(() => { clearInterval(tick); bar.remove(); printRun = null; });
   try {
@@ -456,60 +456,60 @@ async function printDialog() {
     const a = h('a', { href: ctxURL(res.url), download: res.name, hidden: true });
     document.body.append(a); a.click(); a.remove();
     // le récapitulatif : ce que l'imprimeur demandera (format, pages, dos, taille de la couverture)
-    await dialog({ title: 'Fichiers prêts', confirm: 'Fermer', hideCancel: true, wide: true, body: [
-      h('p', null, 'L\'archive ' + res.name + ' est téléchargée : ' + plural(res.pages, 'page intérieure', 'pages intérieures') + ', dos de ' + String(res.spine).replace('.', ',') + ' mm.'),
+    await dialog({ title: tr('Fichiers prêts'), confirm: tr('Fermer'), hideCancel: true, wide: true, body: [
+      h('p', null, tr('L\'archive {0} est téléchargée : ', res.name) + trn(res.pages, '{0} page intérieure', '{0} pages intérieures', res.pages) + tr(', dos de ') + Number(res.spine).toLocaleString(LOCALE) + ' mm.'),
       h('pre', { class: 'printspec' }, res.spec || ''),
-      h('p', { class: 'note' }, req.spine ? 'Le dos a l\'épaisseur que vous avez donnée.'
-        : 'Le dos est calculé d\'après le papier choisi. Si l\'imprimeur annonce une autre épaisseur, refaites les fichiers avec sa valeur : seule la couverture change.'),
+      h('p', { class: 'note' }, req.spine ? tr('Le dos a l\'épaisseur que vous avez donnée.')
+        : tr('Le dos est calculé d\'après le papier choisi. Si l\'imprimeur annonce une autre épaisseur, refaites les fichiers avec sa valeur : seule la couverture change.')),
     ] });
-  } catch (e) { toast('Imprimerie : ' + e.message, 'err'); }
+  } catch (e) { toast(tr('Imprimerie : ') + e.message, 'err'); }
 }
 // Site à télécharger, sans compte ni publication : construit comme « Publier » (POST /api/export-site), puis
 // téléchargé d'un coup (archive zip) ; on dépose son contenu chez l'hébergeur web de son choix.
 let exportRun = null;
 const siteExportAvailable = () => !!(topo && CTX.topo && !(WS && WS.hosted));
 async function siteExport() {
-  if (exportRun) { toast('Préparation du site déjà en cours…'); return; }
+  if (exportRun) { toast(tr('Préparation du site déjà en cours…')); return; }
   const withPDF = h('input', { type: 'checkbox', checked: !!topo.typst, disabled: !topo.typst });
   const v = await dialog({
-    title: 'Télécharger le site', confirm: 'Préparer et télécharger',
+    title: tr('Télécharger le site'), confirm: tr('Préparer et télécharger'),
     body: [
-      h('p', null, 'Le site web du topo, prêt à mettre en ligne, dans une archive zip. Pas besoin de compte : rien n\'est publié.'),
-      h('label', { class: 'dlgcheck' }, withPDF, ' Joindre le PDF du topo (lien de téléchargement sur le site ; plus long)'),
-      topo.typst ? null : h('p', { class: 'note' }, 'typst est introuvable sur cette machine : le site sera sans PDF.'),
+      h('p', null, tr('Le site web du topo, prêt à mettre en ligne, dans une archive zip. Pas besoin de compte : rien n\'est publié.')),
+      h('label', { class: 'dlgcheck' }, withPDF, tr(' Joindre le PDF du topo (lien de téléchargement sur le site ; plus long)')),
+      topo.typst ? null : h('p', { class: 'note' }, tr('typst est introuvable sur cette machine : le site sera sans PDF.')),
     ],
   });
   if (!v) return;
   const t0 = Date.now();
-  const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, 'Préparation du site… 0 s'));
+  const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, tr('Préparation du site… 0 s')));
   document.body.append(bar);
-  const tick = setInterval(() => { bar.lastChild.textContent = 'Préparation du site… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
+  const tick = setInterval(() => { bar.lastChild.textContent = tr('Préparation du site… ') + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
   exportRun = api('/api/export-site', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pdf: withPDF.checked }) })
     .finally(() => { clearInterval(tick); bar.remove(); exportRun = null; });
   try {
     const res = await exportRun;
     const a = h('a', { href: ctxURL(res.url), download: res.name, hidden: true });
     document.body.append(a); a.click(); a.remove();
-    await dialog({ title: 'Site prêt', confirm: 'Fermer', hideCancel: true, body: [
-      h('p', null, 'L\'archive ' + res.name + ' est téléchargée (' + plural(res.files, 'fichier', 'fichiers') + ').'),
-      h('p', { class: 'note' }, 'Décompressez-la, puis déposez le contenu de son dossier chez n\'importe quel hébergeur web : index.html est la page d\'accueil du topo. Pour le mettre en ligne en un clic et le sauvegarder, utilisez plutôt « Publier ».'),
+    await dialog({ title: tr('Site prêt'), confirm: tr('Fermer'), hideCancel: true, body: [
+      h('p', null, 'L\'archive ' + res.name + tr(' est téléchargée (') + trn(res.files, '{0} fichier', '{0} fichiers', res.files) + ').'),
+      h('p', { class: 'note' }, tr('Décompressez-la, puis déposez le contenu de son dossier chez n\'importe quel hébergeur web : index.html est la page d\'accueil du topo. Pour le mettre en ligne en un clic et le sauvegarder, utilisez plutôt « Publier ».')),
     ] });
-  } catch (e) { toast('Site : ' + e.message, 'err'); }
+  } catch (e) { toast(tr('Site : ') + e.message, 'err'); }
 }
 function previewMenu(o, web) {
   const items = () => [
     // le bouton « PDF » de la barre fait la même chose : l'entrée ne sert que s'il est caché (téléphone)
-    o.pv && !o.pv.offsetParent ? { label: PV.isOpen() ? 'Masquer l\'aperçu PDF' : 'Aperçu PDF à côté de la page', note: 'raccourci : P', onclick: () => PV.toggle() } : null,
-    web == null ? null : { label: 'Voir la page web', note: 'dans un nouvel onglet', onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
-    fullPDFAvailable() ? { label: 'PDF complet', note: topo.pdf ? 'toutes les pages' : 'construit à la demande', onclick: () => fullPDF() } : null,
+    o.pv && !o.pv.offsetParent ? { label: PV.isOpen() ? tr('Masquer l\'aperçu PDF') : tr('Aperçu PDF à côté de la page'), note: tr('raccourci : P'), onclick: () => PV.toggle() } : null,
+    web == null ? null : { label: tr('Voir la page web'), note: tr('dans un nouvel onglet'), onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
+    fullPDFAvailable() ? { label: tr('PDF complet'), note: topo.pdf ? tr('toutes les pages') : tr('construit à la demande'), onclick: () => fullPDF() } : null,
     (fullPDFAvailable() && topo.typst) || siteExportAvailable() ? '-' : null,
-    fullPDFAvailable() && topo.typst ? { label: 'Pour l\'imprimerie…', note: 'fichiers à télécharger', onclick: () => printDialog() } : null,
-    siteExportAvailable() ? { label: 'Télécharger le site…', note: 'archive zip, sans compte', onclick: () => siteExport() } : null,
+    fullPDFAvailable() && topo.typst ? { label: tr('Pour l\'imprimerie…'), note: tr('fichiers à télécharger'), onclick: () => printDialog() } : null,
+    siteExportAvailable() ? { label: tr('Télécharger le site…'), note: tr('archive zip, sans compte'), onclick: () => siteExport() } : null,
     ...(o.previewItems ? ['-', ...o.previewItems()] : []),
   ].filter(Boolean);
   if (!items().length) return null;
-  return h('span', { class: 'kebabbox' }, kebab('Aperçu', items, { text: [sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
-    sv('path', { d: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z' }), sv('circle', { cx: 8, cy: 8, r: 2 })), h('span', { class: 'lb' }, 'Aperçu'), h('span', { class: 'caret' }, ' ▾')], cls: 'btn ib previewbtn', title: 'Voir le résultat : aperçu PDF, page web, PDF complet' }));
+  return h('span', { class: 'kebabbox' }, kebab(tr('Aperçu'), items, { text: [sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
+    sv('path', { d: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z' }), sv('circle', { cx: 8, cy: 8, r: 2 })), h('span', { class: 'lb' }, tr('Aperçu')), h('span', { class: 'caret' }, ' ▾')], cls: 'btn ib previewbtn', title: tr('Voir le résultat : aperçu PDF, page web, PDF complet') }));
 }
 // Groupe de l'en-tête : rien s'il est vide.
 function hgroup(cls, ...kids) {
@@ -521,7 +521,7 @@ function publishButton() {
   if (!CTX.topo) return null;
   const hosted = !!(WS && WS.hosted);
   if (!hosted) setTimeout(pubBadgeRefresh, 0); // pastille : modifications pas encore publiées
-  return h('button', { class: 'btn primary pubbtn', type: 'button', title: hosted ? 'Publier le site en ligne' : 'Publier le site et sauvegarder les données', onclick: () => publishDialog() }, 'Publier');
+  return h('button', { class: 'btn primary pubbtn', type: 'button', title: hosted ? tr('Publier le site en ligne') : tr('Publier le site et sauvegarder les données'), onclick: () => publishDialog() }, tr('Publier'));
 }
 // Erreur de construction de la page web, en clair : « topo invalide : erreur: 01-x.yaml: image introuvable: sites/a/images/p.jpg »
 // devient « Image introuvable dans le secteur 01-x : sites/a/images/p.jpg », avec un lien vers le secteur. Le texte brut
@@ -532,15 +532,15 @@ function buildMessage(raw) {
   const img = /^(?:([a-z0-9-]+)\/)?([^\s:/]+)\.yaml\s*:\s*image introuvable\s*:\s*(\S+)/i.exec(m);
   if (img) {
     const site = img[1] || (/sites\/([a-z0-9-]+)\//.exec(img[3]) || [])[1];
-    short = 'Image introuvable dans le secteur « ' + img[2] + ' »';
-    m = 'Une image est introuvable dans le secteur « ' + img[2] + ' » : ' + img[3] + '. Ajoutez le fichier, ou changez la photo dans le secteur.';
-    if (site) link = { label: 'Ouvrir le secteur', href: secURL(site, img[2]) };
+    short = tr('Image introuvable dans le secteur « ') + img[2] + ' »';
+    m = tr('Une image est introuvable dans le secteur « ') + img[2] + ' » : ' + img[3] + '. Ajoutez le fichier, ou changez la photo dans le secteur.';
+    if (site) link = { label: tr('Ouvrir le secteur'), href: secURL(site, img[2]) };
   } else if (/introuvable/i.test(m)) {
-    short = 'Un fichier est introuvable';
-    m = 'Un fichier est introuvable : ' + m;
+    short = tr('Un fichier est introuvable');
+    m = tr('Un fichier est introuvable : ') + m;
   } else {
-    short = 'La page web ne peut pas être construite';
-    m = 'La page web ne peut pas être construite : ' + m;
+    short = tr('La page web ne peut pas être construite');
+    m = tr('La page web ne peut pas être construite : ') + m;
   }
   return { text: m, short, link };
 }
@@ -549,7 +549,7 @@ function buildBanner(raw) {
   const b = buildMessage(raw);
   return h('details', { class: 'banner buildbanner', title: String(raw) },
     h('summary', null, h('span', { class: 'bbico', 'aria-hidden': 'true' }, '⚠'), h('span', { class: 'bbtext' }, b.short),
-      b.link ? h('a', { class: 'bblink', href: b.link.href }, b.link.label + ' ›') : null, h('span', { class: 'bbmore' }, 'Détails')),
+      b.link ? h('a', { class: 'bblink', href: b.link.href }, b.link.label + ' ›') : null, h('span', { class: 'bbmore' }, tr('Détails'))),
     h('p', null, b.text));
 }
 // Menu « Mes topos » (GET /api/switch) : passer à un autre dossier (application, croquis serve) ou à un
@@ -559,7 +559,7 @@ function loadPlaces() { return api('/api/switch').then(p => { PLACES = p; return
 // Passer à un autre dossier (menu « Mes topos », fenêtre Compte) : POST /api/switch/<act>, puis la page suivante.
 async function switchGo(guard, act, body, label) {
   if (guard && !guard('/edit')) return;
-  const veil = h('div', { class: 'switchveil', role: 'status' }, h('p', null, label || 'Ouverture…'));
+  const veil = h('div', { class: 'switchveil', role: 'status' }, h('p', null, label || tr('Ouverture…')));
   document.body.append(veil);
   let r;
   try { r = await jsonPost('/api/switch/' + act, body); } catch (e) { veil.remove(); toast(e.message, 'err'); return; }
@@ -583,76 +583,75 @@ function placesButton(guard) {
   if (!PLACES) loadPlaces();
   const go = (act, body, label) => switchGo(guard, act, body, label);
   const MAX_RECENT = 5; // lignes de dossiers sous l'en-tête ; le reste va à l'accueil, ou sous « N autres »
-  const plural = (n, one, many) => n + ' ' + (n > 1 ? many : one);
   const hosted = !!(WS && WS.hosted);
   const items = () => {
     const p = PLACES || { items: [] };
     // dossier à part : titre, puis dossier (dialogue du système, ou chemin proposé sous le dossier parent)
     const create = async (kind, what) => {
       const base = p.parent ? p.parent.replace(/\/+$/, '') + '/' : '';
-      const fields = [{ label: kind === 'topo' ? 'Titre du topo' : 'Nom de la bibliothèque', value: '' }];
-      if (!p.browse && !p.new_named) fields.push({ label: 'Dossier (vide ou absent ; par défaut : d\'après le titre)', value: base });
-      const v = await dialog({ title: what, confirm: p.browse && !p.new_named ? 'Choisir le dossier…' : 'Créer', fields, valid: v => !!v[0].trim(),
-        body: p.root ? [h('p', { class: 'note' }, 'Rangé dans ' + p.root + ', dans un dossier nommé d\'après le titre.')] : [] });
+      const fields = [{ label: kind === 'topo' ? tr('Titre du topo') : tr('Nom de la bibliothèque'), value: '' }];
+      if (!p.browse && !p.new_named) fields.push({ label: tr('Dossier (vide ou absent ; par défaut : d\'après le titre)'), value: base });
+      const v = await dialog({ title: what, confirm: p.browse && !p.new_named ? tr('Choisir le dossier…') : tr('Créer'), fields, valid: v => !!v[0].trim(),
+        body: p.root ? [h('p', { class: 'note' }, tr('Rangé dans ') + p.root + tr(', dans un dossier nommé d\'après le titre.'))] : [] });
       if (!v) return;
       let path = p.browse || p.new_named ? '' : v[1].trim();
       if (!p.browse && !p.new_named && (path === '' || path === base || path.endsWith('/'))) path = (path || base) + slugOf(v[0]);
-      go('new', { kind, path, title: v[0].trim() }, 'Création de « ' + v[0].trim() + ' »…');
+      go('new', { kind, path, title: v[0].trim() }, tr('Création de « ') + v[0].trim() + ' »…');
     };
     // une ligne de dossier : le nom seul ; le chemin (ou, hébergé, le rôle) n'est qu'en infobulle (en indice, le rôle)
     const place = it => ({ mrow: true, label: it.name, title: hosted ? null : it.detail, hint: hosted ? it.detail : null,
-      onclick: () => (it.url ? (location.href = it.url) : go('open', { path: it.id }, 'Ouverture de « ' + it.name + ' »…')) });
+      onclick: () => (it.url ? (location.href = it.url) : go('open', { path: it.id }, tr('Ouverture de « ') + it.name + ' »…')) });
     const cur = p.items.find(it => it.current);
     const live = p.items.filter(it => !it.current && !it.missing), missing = p.items.filter(it => it.missing && !it.current);
     const out = [];
     // 1. le dossier ouvert, en tête, pour mémoire
-    const kind = hosted ? 'Espace' + (cur && cur.detail ? ' · ' + cur.detail : '') : WS && WS.standalone ? 'Topo' : 'Bibliothèque';
-    out.push({ head: { name: (cur && cur.name) || (WS && WS.name) || 'Topos', sub: kind, title: cur && !hosted ? cur.detail : null } }, '-');
+    const kind = hosted ? tr('Espace') + (cur && cur.detail ? ' · ' + cur.detail : '') : WS && WS.standalone ? tr('Topo') : tr('Bibliothèque');
+    out.push({ head: { name: (cur && cur.name) || (WS && WS.name) || tr('Topos'), sub: kind, title: cur && !hosted ? cur.detail : null } }, '-');
     // 2. les 5 premiers récents ; au-delà : l'accueil, ou à défaut un groupe replié
     live.slice(0, MAX_RECENT).forEach(it => out.push(place(it)));
     const rest = live.slice(MAX_RECENT);
-    if (rest.length && p.home_page) out.push({ mrow: true, cls: 'link', label: 'Tous mes topos…', onclick: () => go('home', {}, 'Retour à l\'accueil…') });
-    else if (rest.length) out.push({ group: { label: 'Autres ' + (hosted ? 'espaces' : 'topos'), items: rest.map(place) }, label: plural(rest.length, 'autre', 'autres') });
+    if (rest.length && p.home_page) out.push({ mrow: true, cls: 'link', label: tr('Tous mes topos…'), onclick: () => go('home', {}, tr('Retour à l\'accueil…')) });
+    else if (rest.length) out.push({ group: { label: tr('Autres ') + (hosted ? 'espaces' : 'topos'), items: rest.map(place) }, label: trn(rest.length, '{0} autre', '{0} autres', rest.length) });
     // 3. dossiers disparus : repliés, avec de quoi les retirer de la liste
-    if (missing.length) out.push({ group: { label: 'Dossiers introuvables', items: [
+    if (missing.length) out.push({ group: { label: tr('Dossiers introuvables'), items: [
       ...missing.map(it => ({ soft: true, label: it.name, title: it.detail })),
-      { mrow: true, label: 'Les retirer de la liste', onclick: async () => { for (const it of missing) await jsonPost('/api/switch/forget', { path: it.id }).catch(() => {}); loadPlaces(); } },
-    ] }, label: plural(missing.length, 'dossier introuvable', 'dossiers introuvables') });
+      { mrow: true, label: tr('Les retirer de la liste'), onclick: async () => { for (const it of missing) await jsonPost('/api/switch/forget', { path: it.id }).catch(() => {}); loadPlaces(); } },
+    ] }, label: trn(missing.length, '{0} dossier introuvable', '{0} dossiers introuvables', missing.length) });
     // 4. actions : d'abord celles qu'on veut presque toujours, le reste sous « Plus »
     const acts = [], more = [];
     const lib = WS && !WS.standalone && typeof createTopoFlow === 'function';
-    if (lib) acts.push({ mrow: true, ic: 'plus', cls: 'strong', label: 'Nouveau topo dans « ' + (WS.name || 'cette bibliothèque') + ' »…', onclick: async () => { const sl = await createTopoFlow(); if (sl) location.href = topoURL(sl); } });
-    if (p.new) (lib ? more : acts).push({ mrow: true, ic: lib ? '' : 'plus', cls: lib ? '' : 'strong', label: lib ? 'Nouveau topo à part…' : 'Nouveau topo…', onclick: () => create('topo', 'Nouveau topo') });
-    if (p.browse) acts.push({ mrow: true, ic: 'folder', label: 'Ouvrir un dossier…', onclick: () => go('open', { path: '' }) });
-    else if (p.open_path) acts.push({ mrow: true, ic: 'folder', label: 'Ouvrir un dossier…', onclick: async () => {
-      const v = await dialog({ title: 'Ouvrir un dossier', confirm: 'Ouvrir', fields: [{ label: 'Chemin du topo ou de la bibliothèque', value: p.parent ? p.parent + '/' : '' }], valid: v => !!v[0].trim() });
+    if (lib) acts.push({ mrow: true, ic: 'plus', cls: 'strong', label: tr('Nouveau topo dans « ') + (WS.name || tr('cette bibliothèque')) + ' »…', onclick: async () => { const sl = await createTopoFlow(); if (sl) location.href = topoURL(sl); } });
+    if (p.new) (lib ? more : acts).push({ mrow: true, ic: lib ? '' : 'plus', cls: lib ? '' : 'strong', label: lib ? tr('Nouveau topo à part…') : tr('Nouveau topo…'), onclick: () => create('topo', tr('Nouveau topo')) });
+    if (p.browse) acts.push({ mrow: true, ic: 'folder', label: tr('Ouvrir un dossier…'), onclick: () => go('open', { path: '' }) });
+    else if (p.open_path) acts.push({ mrow: true, ic: 'folder', label: tr('Ouvrir un dossier…'), onclick: async () => {
+      const v = await dialog({ title: tr('Ouvrir un dossier'), confirm: tr('Ouvrir'), fields: [{ label: tr('Chemin du topo ou de la bibliothèque'), value: p.parent ? p.parent + '/' : '' }], valid: v => !!v[0].trim() });
       if (v) go('open', { path: v[0] });
     } });
-    if (p.clone) acts.push({ mrow: true, ic: 'download', label: 'Ouvrir depuis un compte en ligne…', title: 'Un topo sauvegardé sur GitHub, Codeberg ou votre serveur Forgejo', onclick: () => cloneDialog(p, go) });
-    if (p.new) more.push({ mrow: true, label: 'Nouvelle bibliothèque…', onclick: () => create('library', 'Nouvelle bibliothèque') });
-    if (p.root_set) more.push({ mrow: true, label: 'Dossier des topos…', title: 'Actuellement : ' + p.root, onclick: async () => {
+    if (p.clone) acts.push({ mrow: true, ic: 'download', label: tr('Ouvrir depuis un compte en ligne…'), title: tr('Un topo sauvegardé sur GitHub, Codeberg ou votre serveur Forgejo'), onclick: () => cloneDialog(p, go) });
+    if (p.new) more.push({ mrow: true, label: tr('Nouvelle bibliothèque…'), onclick: () => create('library', tr('Nouvelle bibliothèque')) });
+    if (p.root_set) more.push({ mrow: true, label: tr('Dossier des topos…'), title: tr('Actuellement : ') + p.root, onclick: async () => {
       let path = '';
       if (!p.browse) {
-        const v = await dialog({ title: 'Dossier des topos', confirm: 'Choisir', fields: [{ label: 'Dossier où sont rangés vos topos (créé s\'il n\'existe pas)', value: p.parent || '' }], valid: v => !!v[0].trim() });
+        const v = await dialog({ title: tr('Dossier des topos'), confirm: tr('Choisir'), fields: [{ label: tr('Dossier où sont rangés vos topos (créé s\'il n\'existe pas)'), value: p.parent || '' }], valid: v => !!v[0].trim() });
         if (!v) return;
         path = v[0].trim();
       }
-      try { PLACES = await jsonPost('/api/switch/root', { path }); toast('Dossier des topos : ' + PLACES.root); } catch (e) { toast(e.message, 'err'); }
+      try { PLACES = await jsonPost('/api/switch/root', { path }); toast(tr('Dossier des topos : ') + PLACES.root); } catch (e) { toast(e.message, 'err'); }
     } });
     if (more.length < 2) acts.push(...more); // « Plus » pour au moins deux actions ; une seule s'affiche directement
     if (acts.length) out.push('-', ...acts);
     // 5. ligne du bas : accueil et « Plus » ; hébergé : la page du compte
     const foot = [];
-    if (p.home_page) foot.push({ mrow: true, ic: 'home', label: 'Accueil', onclick: () => go('home', {}, 'Retour à l\'accueil…') });
-    if (p.home) foot.push({ mrow: true, ic: 'home', label: 'Tous mes espaces', hint: '↗', onclick: () => { location.href = p.home; } });
-    if (more.length >= 2) foot.push({ group: { label: 'Plus', trail: true, items: more }, label: 'Plus' });
+    if (p.home_page) foot.push({ mrow: true, ic: 'home', label: tr('Accueil'), onclick: () => go('home', {}, tr('Retour à l\'accueil…')) });
+    if (p.home) foot.push({ mrow: true, ic: 'home', label: tr('Tous mes espaces'), hint: '↗', onclick: () => { location.href = p.home; } });
+    if (more.length >= 2) foot.push({ group: { label: tr('Plus'), trail: true, items: more }, label: tr('Plus') });
     if (foot.length) out.push('-', foot.length > 1 ? { row: foot } : foot[0]);
     return out;
   };
-  const name = (WS && WS.name) || 'Topos';
+  const name = (WS && WS.name) || tr('Topos');
   const folder = sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
     sv('path', { d: 'M1.8 4.2a1 1 0 0 1 1-1h3.4l1.4 1.6h5.6a1 1 0 0 1 1 1v6.9a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1z' }));
-  const btn = kebab(hosted ? 'Mes espaces' : 'Mes topos', items, { cls: 'btn ib placesbtn', menuCls: 'placesmenu', title: (hosted ? 'Mes espaces : ' : 'Mes topos : ') + name + ' (changer de dossier ou d\'espace)', text: [folder, h('span', { class: 'lb placesname' }, name), h('span', { class: 'caret' }, ' ▾')] });
+  const btn = kebab(hosted ? tr('Mes espaces') : tr('Mes topos'), items, { cls: 'btn ib placesbtn', menuCls: 'placesmenu', title: (hosted ? tr('Mes espaces : ') : tr('Mes topos : ')) + name + tr(' (changer de dossier ou d\'espace)'), text: [folder, h('span', { class: 'lb placesname' }, name), h('span', { class: 'caret' }, ' ▾')] });
   btn.addEventListener('pointerenter', () => loadPlaces(), { once: true });
   btn.addEventListener('focus', () => loadPlaces(), { once: true });
   return h('span', { class: 'kebabbox placesbox' }, btn);
@@ -670,14 +669,14 @@ function cloneDialog(p, go) {
   w = topoOpenRepo({
     base: '/api', cls: { btn: 'btn', primary: 'btn primary', note: 'note', err: 'puberr', link: 'linkbtn' },
     parent: { need: !named && !p.browse, value: p.parent || '' },
-    rootNote: named ? 'La copie sera rangée dans ' + p.root + '.' : '',
-    onClone: (repo, parent) => { close(); go('clone', { repo, parent: p.browse || named ? '' : parent }, 'Copie de ' + repo + '…'); },
-    onOpenLocal: path => { close(); go('open', { path }, 'Ouverture…'); },
+    rootNote: named ? tr('La copie sera rangée dans ') + p.root + '.' : '',
+    onClone: (repo, parent) => { close(); go('clone', { repo, parent: p.browse || named ? '' : parent }, tr('Copie de ') + repo + '…'); },
+    onOpenLocal: path => { close(); go('open', { path }, tr('Ouverture…')); },
   });
   const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) close(); } },
-    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ouvrir depuis un compte en ligne' },
-      h('h2', null, 'Ouvrir depuis un compte en ligne'), w.el,
-      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, 'Fermer'))));
+    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Ouvrir depuis un compte en ligne') },
+      h('h2', null, tr('Ouvrir depuis un compte en ligne')), w.el,
+      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, tr('Fermer')))));
   document.addEventListener('keydown', onkey, true);
   document.body.append(box);
 }
@@ -692,9 +691,9 @@ function accountPaint() {
     if (!b.isConnected) { accountBtns.delete(b); continue; }
     b.hidden = !gh.available;
     b.classList.toggle('on', !!a);
-    b.querySelector('.lb').textContent = a ? a.login : 'Compte';
-    b.title = a ? 'Compte ' + (a.forge || 'GitHub') + ' : ' + a.login + ' (sauvegarde, publication, topos en ligne)' : 'Connecter un compte GitHub ou Codeberg pour publier et sauvegarder';
-    b.setAttribute('aria-label', a ? 'Compte ' + (a.forge || 'GitHub') + ' : ' + a.login : 'Compte : pas connecté');
+    b.querySelector('.lb').textContent = a ? a.login : tr('Compte');
+    b.title = a ? tr('Compte ') + (a.forge || 'GitHub') + tr(' : {0} (sauvegarde, publication, topos en ligne)', a.login) : tr('Connecter un compte GitHub ou Codeberg pour publier et sauvegarder');
+    b.setAttribute('aria-label', a ? tr('Compte ') + (a.forge || 'GitHub') + ' : ' + a.login : tr('Compte : pas connecté'));
   }
 }
 function accountRefresh() {
@@ -705,11 +704,11 @@ function hostedAccountButton(hs) {
   const ico = sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'aria-hidden': 'true', focusable: 'false' },
     sv('circle', { cx: 8, cy: 5.5, r: 2.8 }), sv('path', { d: 'M2.5 14.5c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6' }));
   const items = () => [
-    hs.user ? { head: { name: hs.user, sub: 'Compte connecté' } } : null, hs.user ? '-' : null,
-    hs.home ? { label: 'Vos espaces', onclick: () => { location.href = hs.home; } } : null,
-    hs.logout ? { label: 'Se déconnecter…', onclick: () => { location.href = hs.logout; } } : null,
+    hs.user ? { head: { name: hs.user, sub: tr('Compte connecté') } } : null, hs.user ? '-' : null,
+    hs.home ? { label: tr('Vos espaces'), onclick: () => { location.href = hs.home; } } : null,
+    hs.logout ? { label: tr('Se déconnecter…'), onclick: () => { location.href = hs.logout; } } : null,
   ].filter(Boolean);
-  return kebab('Compte' + (hs.user ? ' : ' + hs.user : ''), items, { cls: 'btn ib c1 acctbtn on hostacct', title: hs.user ? 'Connecté : ' + hs.user : 'Compte', text: [ico, h('span', { class: 'lb' }, 'Compte')] });
+  return kebab(tr('Compte') + (hs.user ? ' : ' + hs.user : ''), items, { cls: 'btn ib c1 acctbtn on hostacct', title: hs.user ? tr('Connecté : ') + hs.user : tr('Compte'), text: [ico, h('span', { class: 'lb' }, tr('Compte'))] });
 }
 function accountButton(guard) {
   if (WS && WS.hosted) return hostedAccountButton(WS.hosted);
@@ -734,15 +733,15 @@ async function accountDialog(guard) {
   w = topoOpenRepo({
     base: '/api', account: true, cls: { btn: 'btn', primary: 'btn primary', note: 'note', err: 'puberr', link: 'linkbtn' },
     parent: { need: !named && !p.browse, value: p.parent || '' },
-    rootNote: named ? 'La copie sera rangée dans ' + p.root + '.' : '',
-    onClone: p.clone ? (repo, parent) => { close(); switchGo(guard, 'clone', { repo, parent: p.browse || named ? '' : parent }, 'Copie de ' + repo + '…'); } : null,
-    onOpenLocal: path => { close(); switchGo(guard, 'open', { path }, 'Ouverture…'); },
+    rootNote: named ? tr('La copie sera rangée dans ') + p.root + '.' : '',
+    onClone: p.clone ? (repo, parent) => { close(); switchGo(guard, 'clone', { repo, parent: p.browse || named ? '' : parent }, tr('Copie de ') + repo + '…'); } : null,
+    onOpenLocal: path => { close(); switchGo(guard, 'open', { path }, tr('Ouverture…')); },
     onAccount: gh => { ACCOUNT = gh; accountPaint(); },
   });
   const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) close(); } },
-    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Compte' },
-      h('h2', null, 'Compte'), w.el,
-      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, 'Fermer'))));
+    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Compte') },
+      h('h2', null, tr('Compte')), w.el,
+      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, tr('Fermer')))));
   document.addEventListener('keydown', onkey, true);
   document.body.append(box);
 }
@@ -755,8 +754,8 @@ function appHeader(o) {
   const crumbs = o.crumbs ? headCrumbs(o.crumbs, o.tabs) : [];
   return h('div', { class: 'appbar' }, h('header', { class: 'apphead' },
     // hébergé : le logo ramène à « Vos espaces » (la liste des espaces du compte), comme sur les pages du service
-    ((home, label) => h('a', { class: 'brand', href: home, title: label, 'aria-label': label, onclick: o.guard ? ev => { if (!o.guard(home)) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, 'Croquis')))(
-      WS && WS.hosted && WS.hosted.home ? WS.hosted.home : '/edit', WS && WS.hosted && WS.hosted.home ? 'Croquis : vos espaces' : 'Croquis : accueil'),
+    ((home, label) => h('a', { class: 'brand', href: home, title: label, 'aria-label': label, onclick: o.guard ? ev => { if (!o.guard(home)) ev.preventDefault(); } : null }, logo(), h('span', { class: 'brandname' }, tr('Croquis'))))(
+      WS && WS.hosted && WS.hosted.home ? WS.hosted.home : '/edit', WS && WS.hosted && WS.hosted.home ? tr('Croquis : vos espaces') : tr('Croquis : accueil')),
     placesButton(o.guard),
     WS && !WS.standalone ? navBar(o.active, o.guard) : null,
     crumbs.length ? crumbNav(crumbs, o.guard) : h('span', { class: 'sp' }),
@@ -773,7 +772,7 @@ function appHeader(o) {
 function idleUndo(make) {
   const b = make(null);
   b.disabled = true;
-  b.title += ' : rien à annuler sur cette page';
+  b.title += tr(' : rien à annuler sur cette page');
   return b;
 }
 // Menu ⋯ de l'en-tête : historique des versions (ou, service hébergé, membres et espaces) et aide.
@@ -781,14 +780,14 @@ function moreMenu() {
   const hosted = WS && WS.hosted;
   if (!hosted) histStart();
   const items = () => [
-    hosted ? null : { label: 'Historique', note: histNote(), onclick: () => histDialog() },
-    hosted && hosted.members ? { label: 'Membres', onclick: () => { location.href = hosted.members; } } : null,
-    hosted && hosted.home ? { label: 'Vos espaces', note: 'compte, déconnexion', onclick: () => { location.href = hosted.home; } } : null,
+    hosted ? null : { label: tr('Historique'), note: histNote(), onclick: () => histDialog() },
+    hosted && hosted.members ? { label: tr('Membres'), onclick: () => { location.href = hosted.members; } } : null,
+    hosted && hosted.home ? { label: tr('Vos espaces'), note: tr('compte, déconnexion'), onclick: () => { location.href = hosted.home; } } : null,
     // « Compte… » seulement quand le bouton Compte de la barre est caché (téléphone) : pas de doublon
-    !hosted && ACCOUNT && ACCOUNT.available && ![...accountBtns].some(b => b.isConnected && b.offsetParent) ? { label: 'Compte…', note: ACCOUNT.account ? (ACCOUNT.account.forge || 'GitHub') + ' : ' + ACCOUNT.account.login : 'pas connecté', onclick: () => accountDialog() } : null,
-    { label: 'Aide et raccourcis', note: 'touche ?', onclick: () => toggleHelp() },
+    !hosted && ACCOUNT && ACCOUNT.available && ![...accountBtns].some(b => b.isConnected && b.offsetParent) ? { label: tr('Compte…'), note: ACCOUNT.account ? (ACCOUNT.account.forge || 'GitHub') + ' : ' + ACCOUNT.account.login : tr('pas connecté'), onclick: () => accountDialog() } : null,
+    { label: tr('Aide et raccourcis'), note: 'touche ?', onclick: () => toggleHelp() },
   ].filter(Boolean);
-  return kebab('Historique et aide', items, { cls: 'btn icon morebtn', title: hosted ? 'Membres, espaces, aide et raccourcis' : 'Historique, aide et raccourcis' });
+  return kebab(tr('Historique et aide'), items, { cls: 'btn icon morebtn', title: hosted ? tr('Membres, espaces, aide et raccourcis') : tr('Historique, aide et raccourcis') });
 }
 
 // Menu contextuel « ⋯ » : items [{ label, onclick, disabled, danger, title, note (explication visible sous le libellé),
@@ -913,141 +912,141 @@ document.addEventListener('keydown', ev => {
 
 // Aide : raccourcis. Commune à toutes les pages (touche ?), complétée par ceux du secteur quand une page de secteur est ouverte.
 let helpSector = false;
-const HELP_COMMON = ['Général', [
-  ['Ctrl+Z · Ctrl+Maj+Z', 'annuler · rétablir (hors d\'un champ de texte)'],
-  ['Ctrl+S', 'enregistrer tout de suite (sinon, c\'est automatique, une seconde après la dernière modification)'],
-  ['P', 'afficher / masquer l\'aperçu PDF fidèle du brouillon (rendu Typst, sans enregistrer)'],
-  ['?', 'afficher / masquer cette aide'],
-  ['Ctrl+Maj+M', 'application de bureau : masquer / rétablir la barre de menu de la fenêtre'],
+const HELP_COMMON = [tr('Général'), [
+  [tr('Ctrl+Z · Ctrl+Maj+Z'), tr('annuler · rétablir (hors d\'un champ de texte)')],
+  ['Ctrl+S', tr('enregistrer tout de suite (sinon, c\'est automatique, une seconde après la dernière modification)')],
+  ['P', tr('afficher / masquer l\'aperçu PDF fidèle du brouillon (rendu Typst, sans enregistrer)')],
+  ['?', tr('afficher / masquer cette aide')],
+  [tr('Ctrl+Maj+M'), tr('application de bureau : masquer / rétablir la barre de menu de la fenêtre')],
 ]];
-const HELP_SITES = ['Topos, sites et secteurs', [
-  ['Topos · Sites', 'un topo choisit un ou plusieurs sites d\'escalade de la bibliothèque ; un site (une falaise) peut servir à plusieurs topos et n\'est corrigé qu\'une fois'],
-  ['Fil d\'Ariane', 'sous l\'en-tête : Topos › topo › onglet, ou Sites › site › secteur ; chaque niveau est un lien (le niveau courant est en gras)'],
-  ['+ Topo · + Site · + Secteur', 'créer un topo (titre et sites choisis), un site d\'escalade ou un secteur ; un topo hérité propose d\'abord de passer au format à sites'],
-  ['Retirer du topo', 'ôte un site d\'un topo sans le supprimer (il reste dans la bibliothèque et dans les autres topos) ; un topo garde au moins un site'],
-  ['⋯ d\'une carte', 'monter, descendre, renommer, dupliquer, supprimer (déplacé dans la corbeille : rien n\'est effacé) ; un site utilisé par un topo ne se supprime pas'],
-  ['Aperçu avec', 'un site partagé s\'affiche avec le thème, la cotation et la mise en page d\'un des topos qui l\'utilisent (à choisir) ; sans topo : un topo provisoire en mémoire'],
-  ['Voir la page web', 'la page web du topo (générée à la demande, rechargée toute seule), dans un nouvel onglet'],
+const HELP_SITES = [tr('Topos, sites et secteurs'), [
+  [tr('Topos · Sites'), tr('un topo choisit un ou plusieurs sites d\'escalade de la bibliothèque ; un site (une falaise) peut servir à plusieurs topos et n\'est corrigé qu\'une fois')],
+  [tr('Fil d\'Ariane'), tr('sous l\'en-tête : Topos › topo › onglet, ou Sites › site › secteur ; chaque niveau est un lien (le niveau courant est en gras)')],
+  [tr('+ Topo · + Site · + Secteur'), tr('créer un topo (titre et sites choisis), un site d\'escalade ou un secteur ; un topo hérité propose d\'abord de passer au format à sites')],
+  [tr('Retirer du topo'), tr('ôte un site d\'un topo sans le supprimer (il reste dans la bibliothèque et dans les autres topos) ; un topo garde au moins un site')],
+  [tr('⋯ d\'une carte'), tr('monter, descendre, renommer, dupliquer, supprimer (déplacé dans la corbeille : rien n\'est effacé) ; un site utilisé par un topo ne se supprime pas')],
+  [tr('Aperçu avec'), tr('un site partagé s\'affiche avec le thème, la cotation et la mise en page d\'un des topos qui l\'utilisent (à choisir) ; sans topo : un topo provisoire en mémoire')],
+  [tr('Voir la page web'), tr('la page web du topo (générée à la demande, rechargée toute seule), dans un nouvel onglet')],
 ]];
 // Les 8 lignes essentielles (aide du secteur) ; le reste est replié sous « Tous les raccourcis ».
 const HELP_ESSENTIAL_SECTOR = [
-  ['T · Tracer', 'cliquer du pied au sommet (le premier clic crée la voie), puis « Terminer » (Entrée ou double-clic) ; sur une voie déjà tracée, un clic au-delà d\'un bout la prolonge (pied ou sommet)'],
-  ['S · Sélection', 'cliquer une voie pour la choisir ; glisser un point, une pastille ou une cotation pour le déplacer'],
-  ['R · Relais', 'cliquer un point du tracé : relais oui ou non (le type se choisit dans la barre)'],
-  ['Suppr · clic droit', 'retirer le point sélectionné (au doigt : « Retirer » dans la barre de la voie)'],
-  ['Molette · glisser le fond', 'zoomer · déplacer la photo ; F : tout voir'],
-  ['Ctrl+Z · Ctrl+Maj+Z', 'annuler · rétablir (même après l\'enregistrement)'],
-  ['Enregistrement', 'automatique ; Ctrl+S pour le faire tout de suite'],
-  ['P · ?', 'aperçu PDF · cette aide'],
+  [tr('T · Tracer'), tr('cliquer du pied au sommet (le premier clic crée la voie), puis « Terminer » (Entrée ou double-clic) ; sur une voie déjà tracée, un clic au-delà d\'un bout la prolonge (pied ou sommet)')],
+  [tr('S · Sélection'), tr('cliquer une voie pour la choisir ; glisser un point, une pastille ou une cotation pour le déplacer')],
+  [tr('R · Relais'), tr('cliquer un point du tracé : relais oui ou non (le type se choisit dans la barre)')],
+  [tr('Suppr · clic droit'), tr('retirer le point sélectionné (au doigt : « Retirer » dans la barre de la voie)')],
+  [tr('Molette · glisser le fond'), tr('zoomer · déplacer la photo ; F : tout voir')],
+  [tr('Ctrl+Z · Ctrl+Maj+Z'), tr('annuler · rétablir (même après l\'enregistrement)')],
+  [tr('Enregistrement'), tr('automatique ; Ctrl+S pour le faire tout de suite')],
+  [tr('P · ?'), tr('aperçu PDF · cette aide')],
 ];
 const HELP_ESSENTIAL_PAGE = [
-  ['Enregistrement', 'automatique, une seconde après la dernière modification ; Ctrl+S pour le faire tout de suite'],
-  ['Ctrl+Z · Ctrl+Maj+Z', 'annuler · rétablir (même après l\'enregistrement ; hors d\'un champ de texte)'],
-  ['P', 'aperçu PDF du brouillon'],
-  ['?', 'cette aide'],
+  [tr('Enregistrement'), tr('automatique, une seconde après la dernière modification ; Ctrl+S pour le faire tout de suite')],
+  [tr('Ctrl+Z · Ctrl+Maj+Z'), tr('annuler · rétablir (même après l\'enregistrement ; hors d\'un champ de texte)')],
+  ['P', tr('aperçu PDF du brouillon')],
+  ['?', tr('cette aide')],
 ];
 const HELP_SECTOR = [
-  ['Outils', [
-    ['S · T · R · D', 'outil Sélection (par défaut) · Tracer · Relais · Annoter ; la photo ne reçoit un point que dans l\'outil Tracer'],
-    ['Tracer', 'sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur), Retour arrière retire le dernier point ; Entrée, Échap, double-clic ou « Terminer » (un Ctrl+Z juste après retire tout le tracé) ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable) ; les numéros, noms et cotations des autres voies ne détournent pas le tracé (Alt / Ctrl + clic, la liste ou ◀ ▶ en plein écran : changer de voie)'],
-    ['Prolonger depuis le pied / le sommet', 'sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton de la barre de la voie passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : « Au pied » dans la carte Départ de la fiche'],
-    ['Relais', 'clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais'],
-    ['Retirer un point', 'clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : menu ⋯ de la barre › Effacer le tracé)'],
+  [tr('Outils'), [
+    [tr('S · T · R · D'), tr('outil Sélection (par défaut) · Tracer · Relais · Annoter ; la photo ne reçoit un point que dans l\'outil Tracer')],
+    [tr('Tracer'), tr('sans voie choisie (ou voie choisie déjà tracée) : le premier clic crée une nouvelle voie, nommée à la fin du tracé, avec « Numéroter N (à sa place) » si les numéros suivent l\'ordre des pieds ; clics du pied au sommet (trait provisoire jusqu\'au pointeur), Retour arrière retire le dernier point ; Entrée, Échap, double-clic ou « Terminer » (un Ctrl+Z juste après retire tout le tracé) ; clic sur le tracé existant : insérer un point ; clic au-delà : prolonger le bout le plus proche, le sommet ou le pied (le trait provisoire part de ce bout) ; l\'aimant joue aux deux bouts ; « Recommencer » (annulable) ; les numéros, noms et cotations des autres voies ne détournent pas le tracé (Alt / Ctrl + clic, la liste ou ◀ ▶ en plein écran : changer de voie)')],
+    [tr('Prolonger depuis le pied / le sommet'), tr('sélectionner le premier ou le dernier nœud (outil Sélection) : le bouton de la barre de la voie passe en Tracer et prolonge ce bout. Une voie à départ commun ne se prolonge pas par le pied : « Au pied » dans la carte Départ de la fiche')],
+    [tr('Relais'), tr('clic sur un point : relais oui/non, avec le type choisi dans la barre ; clic ailleurs sur le tracé : nouveau point relais')],
+    [tr('Retirer un point'), tr('clic droit ou Suppr ; au doigt : sélectionner le point puis « Retirer » dans la barre de la voie (une voie garde au moins 2 points ; pour tout effacer : menu ⋯ de la barre › Effacer le tracé)')],
   ]],
-  ['Tracé', [
-    ['Barre de la voie', 'dans la barre des outils, après eux : la voie choisie, et en outil Sélection : type du nœud (menu), prolonger un bout, retirer ; interrupteur Aimant ; puis les outils du tracé : menu Relais (type de chaque relais), Simplifier, Départ commun, Autre départ, et un menu ⋯ (positions automatiques, effacer le tracé) ; au bout, la consigne de l\'outil'],
-    ['Maj + clic', 'outil Sélection : insérer un point au milieu du tracé, aussi près du premier et du dernier segment : près de la courbe sans la déformer (le nouveau nœud est lisse), ailleurs sur le segment le plus proche'],
-    ['Glisser un point', 'le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)'],
-    ['Glisser une poignée', 'courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante'],
-    ['Alt + glisser une poignée', 'poignée indépendante : le nœud devient un angle'],
-    ['N · Maj + N', 'type du ou des nœuds sélectionnés suivant · précédent (auto, lisse, symétrique, angle) ; même choix dans le menu du type de nœud de la barre, avec « Retirer les poignées » ; plusieurs nœuds de types différents : boutons « mixtes »'],
-    ['Clic droit · Suppr · Retour arrière', 'retirer le point survolé (ou sélectionné) ; plusieurs nœuds sélectionnés : Suppr les retire tous (clic droit : celui visé)'],
-    ['B', 'relais (oui/non) sur le point survolé ou sélectionné ; plusieurs nœuds : si tous sont déjà des relais on les retire, sinon ils le deviennent tous'],
-    ['Maj + B', 'type de relais suivant (relais, moulinette, rappel, chaîné, non reliés, arbre, sommet, à équiper) ; le dernier point est toujours un relais ; plusieurs : le type qui suit celui du premier relais sélectionné, pour tous'],
-    ['Glisser la pastille', 'déplacer le numéro (label)'],
-    ['Glisser la cotation', 'déplacer la cotation écrite sur le tracé (grade_pos), ou l\'étiquette d\'une longueur d\'une grande voie (pitch_pos)'],
-    ['Glisser le nom', 'faire glisser le nom écrit le long du tracé (name_at)'],
-    ['Glisser une étiquette de rappel', 'la pastille posée sur le tracé (« + Étiquette sur le tracé », carte Sur la photo) glisse le long du trait (labels)'],
-    ['G', 'cotation (et étiquettes des longueurs) de la voie sélectionnée : retour à la position automatique'],
+  [tr('Tracé'), [
+    [tr('Barre de la voie'), tr('dans la barre des outils, après eux : la voie choisie, et en outil Sélection : type du nœud (menu), prolonger un bout, retirer ; interrupteur Aimant ; puis les outils du tracé : menu Relais (type de chaque relais), Simplifier, Départ commun, Autre départ, et un menu ⋯ (positions automatiques, effacer le tracé) ; au bout, la consigne de l\'outil')],
+    [tr('Maj + clic'), tr('outil Sélection : insérer un point au milieu du tracé, aussi près du premier et du dernier segment : près de la courbe sans la déformer (le nouveau nœud est lisse), ailleurs sur le segment le plus proche')],
+    [tr('Glisser un point'), tr('le déplacer (ses poignées le suivent) ; s\'il est sélectionné avec d\'autres, tous bougent ensemble (bornés dans la photo)')],
+    [tr('Glisser une poignée'), tr('courbe du nœud sélectionné : un nœud auto devient lisse ; lisse : l\'autre poignée reste alignée ; symétrique : en miroir ; angle : indépendante')],
+    [tr('Alt + glisser une poignée'), tr('poignée indépendante : le nœud devient un angle')],
+    [tr('N · Maj + N'), tr('type du ou des nœuds sélectionnés suivant · précédent (auto, lisse, symétrique, angle) ; même choix dans le menu du type de nœud de la barre, avec « Retirer les poignées » ; plusieurs nœuds de types différents : boutons « mixtes »')],
+    [tr('Clic droit · Suppr · Retour arrière'), tr('retirer le point survolé (ou sélectionné) ; plusieurs nœuds sélectionnés : Suppr les retire tous (clic droit : celui visé)')],
+    ['B', tr('relais (oui/non) sur le point survolé ou sélectionné ; plusieurs nœuds : si tous sont déjà des relais on les retire, sinon ils le deviennent tous')],
+    [tr('Maj + B'), tr('type de relais suivant (relais, moulinette, rappel, chaîné, non reliés, arbre, sommet, à équiper) ; le dernier point est toujours un relais ; plusieurs : le type qui suit celui du premier relais sélectionné, pour tous')],
+    [tr('Glisser la pastille'), tr('déplacer le numéro (label)')],
+    [tr('Glisser la cotation'), tr('déplacer la cotation écrite sur le tracé (grade_pos), ou l\'étiquette d\'une longueur d\'une grande voie (pitch_pos)')],
+    [tr('Glisser le nom'), tr('faire glisser le nom écrit le long du tracé (name_at)')],
+    [tr('Glisser une étiquette de rappel'), tr('la pastille posée sur le tracé (« + Étiquette sur le tracé », carte Sur la photo) glisse le long du trait (labels)')],
+    ['G', tr('cotation (et étiquettes des longueurs) de la voie sélectionnée : retour à la position automatique')],
   ]],
-  ['Plusieurs nœuds', [
-    ['Ctrl + clic · Cmd + clic', 'ajouter un nœud à la sélection ou l\'en retirer (un clic simple sur un nœud non sélectionné le sélectionne seul)'],
-    ['Ctrl + glisser sur la photo', 'rectangle de sélection : remplace la sélection ; avec Maj, s\'y ajoute'],
-    ['Ctrl + A', 'sélectionner tous les nœuds de la voie sélectionnée'],
-    ['Échap', 'vider la sélection de nœuds (puis, au second appui, désélectionner la voie)'],
-    ['Poignées', 'affichées seulement quand un seul nœud est sélectionné'],
+  [tr('Plusieurs nœuds'), [
+    [tr('Ctrl + clic · Cmd + clic'), tr('ajouter un nœud à la sélection ou l\'en retirer (un clic simple sur un nœud non sélectionné le sélectionne seul)')],
+    [tr('Ctrl + glisser sur la photo'), tr('rectangle de sélection : remplace la sélection ; avec Maj, s\'y ajoute')],
+    [tr('Ctrl + A'), tr('sélectionner tous les nœuds de la voie sélectionnée')],
+    [tr('Échap'), tr('vider la sélection de nœuds (puis, au second appui, désélectionner la voie)')],
+    [tr('Poignées'), tr('affichées seulement quand un seul nœud est sélectionné')],
   ]],
-  ['Voies communes', [
-    ['Aimant (interrupteur de la barre, actif par défaut)', 'un nœud posé ou déplacé seul s\'accroche à un nœud d\'une autre voie de la photo à moins de 10 px (anneau et numéro de la voie) ; réglage mémorisé'],
-    ['M (maintenu)', 'sans aimant, le temps du geste (Ctrl, Alt et Maj ont déjà un autre rôle)'],
-    ['Nœud partagé', 'nœud confondu (4 décimales) avec des nœuds d\'autres voies : « Partagé avec 10, 11 » ; relais communs au sommet compris'],
-    ['Déplacer ensemble (bouton, actif par défaut)', 'glisser un nœud partagé déplace aussi ceux des autres voies, poignées relatives comprises ; une seule entrée d\'annulation'],
-    ['Alt + glisser un nœud', 'ne déplace que cette voie (Alt + clic sur un tracé change toujours de voie ; un clic n\'est pas un glisser)'],
-    ['Départ commun avec…', 'barre au-dessus de la photo, icône : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée (ou amener un point de la voie d\'origine sur son pied), la fait partir de ce point'],
-    ['Simplifier…', 'barre au-dessus de la photo, icône : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique'],
+  [tr('Voies communes'), [
+    [tr('Aimant (interrupteur de la barre, actif par défaut)'), tr('un nœud posé ou déplacé seul s\'accroche à un nœud d\'une autre voie de la photo à moins de 10 px (anneau et numéro de la voie) ; réglage mémorisé')],
+    [tr('M (maintenu)'), tr('sans aimant, le temps du geste (Ctrl, Alt et Maj ont déjà un autre rôle)')],
+    [tr('Nœud partagé'), tr('nœud confondu (4 décimales) avec des nœuds d\'autres voies : « Partagé avec 10, 11 » ; relais communs au sommet compris')],
+    [tr('Déplacer ensemble (bouton, actif par défaut)'), tr('glisser un nœud partagé déplace aussi ceux des autres voies, poignées relatives comprises ; une seule entrée d\'annulation')],
+    [tr('Alt + glisser un nœud'), tr('ne déplace que cette voie (Alt + clic sur un tracé change toujours de voie ; un clic n\'est pas un glisser)')],
+    [tr('Départ commun avec…'), tr('barre au-dessus de la photo, icône : reprend le début du tracé d\'une autre voie de la photo, avec aperçu avant d\'appliquer. Variante : commencer son tracé sur un point de la voie d\'origine (aimant), ou y glisser le premier point d\'une voie déjà tracée (ou amener un point de la voie d\'origine sur son pied), la fait partir de ce point')],
+    [tr('Simplifier…'), tr('barre au-dessus de la photo, icône : même courbe avec moins de points, tolérance réglable et aperçu ; Échap annule, Entrée applique')],
   ]],
-  ['Voies', [
-    ['Numéro puis Entrée', 'sélectionner une voie (ex. 12 ↵)'],
-    ['+ Voie · numéro saisi · ⋯', '⋯ › « + Voie après celle-ci » prend le numéro suivant la voie choisie et décale les suivantes s\'il est pris (« Plutôt 10b » : sans décalage) ; « + Variante de cette voie » ajoute 10b, 10c… sans rien décaler (une variante ne compte pas, même renommée « 10bis ») ; supprimer une voie referme le trou (« Garder les numéros ») ; saisir un numéro déjà pris déplace la voie (« Annuler ») ; monter ou descendre une voie dans la liste lui donne le numéro de celle qu\'elle dépasse (« Garder les numéros ») ; ⋯ › Renuméroter dans l\'ordre de la liste'],
-    ['/', 'filtrer la liste des voies (par numéro, nom ou cotation)'],
-    ['✎ Saisie rapide', 'nom et cotation dans chaque ligne de la liste ; Tab : champ suivant ; Entrée : même champ de la voie suivante (Maj : précédente) ; sur la dernière voie : nouvelle voie'],
-    ['↑ / ↓', 'voie précédente / suivante'],
-    ['Alt + clic sur un tracé', 'sélectionner cette voie'],
-    ['Échap', 'refermer un cran à la fois : panneau d\'outil ou Infos, tracé (terminé), outil, nœuds, voie, puis plein écran'],
+  [tr('Voies'), [
+    [tr('Numéro puis Entrée'), tr('sélectionner une voie (ex. 12 ↵)')],
+    [tr('+ Voie · numéro saisi · ⋯'), tr('⋯ › « + Voie après celle-ci » prend le numéro suivant la voie choisie et décale les suivantes s\'il est pris (« Plutôt 10b » : sans décalage) ; « + Variante de cette voie » ajoute 10b, 10c… sans rien décaler (une variante ne compte pas, même renommée « 10bis ») ; supprimer une voie referme le trou (« Garder les numéros ») ; saisir un numéro déjà pris déplace la voie (« Annuler ») ; monter ou descendre une voie dans la liste lui donne le numéro de celle qu\'elle dépasse (« Garder les numéros ») ; ⋯ › Renuméroter dans l\'ordre de la liste')],
+    ['/', tr('filtrer la liste des voies (par numéro, nom ou cotation)')],
+    [tr('✎ Saisie rapide'), tr('nom et cotation dans chaque ligne de la liste ; Tab : champ suivant ; Entrée : même champ de la voie suivante (Maj : précédente) ; sur la dernière voie : nouvelle voie')],
+    ['↑ / ↓', tr('voie précédente / suivante')],
+    [tr('Alt + clic sur un tracé'), tr('sélectionner cette voie')],
+    [tr('Échap'), tr('refermer un cran à la fois : panneau d\'outil ou Infos, tracé (terminé), outil, nœuds, voie, puis plein écran')],
   ]],
-  ['Photo', [
-    ['Molette', 'zoom autour du curseur'],
-    ['glisser sur la photo · Maj + molette', 'déplacer la photo (aussi Espace + glisser, bouton du milieu)'],
-    ['F · + · −', 'ajuster · zoomer · dézoomer'],
-    ['E', 'plein écran : la photo et ses outils seuls, zoom gardé ; barre du bas : ‹ voie ›, Infos (la fiche à côté de la photo), Annuler, Rétablir (stylet : il édite, les doigts déplacent et zooment)'],
-    ['Stylet · Tracer', 'glisser le stylet trace la voie à main levée (simplifiée en points au lever) ; un toucher pose un point'],
-    ['Multi (écran tactile)', 'outil Sélection : bouton Multi enfoncé, toucher un nœud l\'ajoute à la sélection ou l\'en retire, glisser sur la photo encadre plusieurs nœuds ; relâcher Multi pour déplacer le groupe'],
-    ['Cotation (écran tactile)', 'sous le champ, des pastilles composent la cotation dans l\'échelle du topo (chiffre, lettre, signe) et rappellent celles du secteur'],
-    ['Retour (application Android)', 'ferme d\'abord ce qui est ouvert (menu, boîte, panneau Infos), puis termine l\'outil, désélectionne et quitte le plein écran ; ensuite seulement, la page précédente'],
-    ['H', 'masquer / afficher tous les tracés, pastilles et cotations (comparer avec la photo ; non enregistré)'],
+  [tr('Photo'), [
+    [tr('Molette'), tr('zoom autour du curseur')],
+    [tr('glisser sur la photo · Maj + molette'), tr('déplacer la photo (aussi Espace + glisser, bouton du milieu)')],
+    [tr('F · + · −'), tr('ajuster · zoomer · dézoomer')],
+    ['E', tr('plein écran : la photo et ses outils seuls, zoom gardé ; barre du bas : ‹ voie ›, Infos (la fiche à côté de la photo), Annuler, Rétablir (stylet : il édite, les doigts déplacent et zooment)')],
+    [tr('Stylet · Tracer'), tr('glisser le stylet trace la voie à main levée (simplifiée en points au lever) ; un toucher pose un point')],
+    [tr('Multi (écran tactile)'), tr('outil Sélection : bouton Multi enfoncé, toucher un nœud l\'ajoute à la sélection ou l\'en retire, glisser sur la photo encadre plusieurs nœuds ; relâcher Multi pour déplacer le groupe')],
+    [tr('Cotation (écran tactile)'), tr('sous le champ, des pastilles composent la cotation dans l\'échelle du topo (chiffre, lettre, signe) et rappellent celles du secteur')],
+    [tr('Retour (application Android)'), tr('ferme d\'abord ce qui est ouvert (menu, boîte, panneau Infos), puis termine l\'outil, désélectionne et quitte le plein écran ; ensuite seulement, la page précédente')],
+    ['H', tr('masquer / afficher tous les tracés, pastilles et cotations (comparer avec la photo ; non enregistré)')],
   ]],
-  ['Référence (onglet « Référence »)', [
-    ['V', 'afficher / masquer l\'image de référence'],
-    ['C', 'maintenu : référence à 100 % d\'opacité (comparer)'],
-    ['[ · ]', 'opacité de la référence −0,1 · +0,1'],
-    ['A', 'mode Caler : glisser déplace la référence'],
-    ['Maj + molette', 'mode Caler : échelle autour du curseur'],
-    ['Alt + molette · , · .', 'mode Caler : rotation par pas de 0,25°'],
-    ['Échap', 'quitter le mode Caler / le calage 2 points'],
+  [tr('Référence (onglet « Référence »)'), [
+    ['V', tr('afficher / masquer l\'image de référence')],
+    ['C', tr('maintenu : référence à 100 % d\'opacité (comparer)')],
+    ['[ · ]', tr('opacité de la référence −0,1 · +0,1')],
+    ['A', tr('mode Caler : glisser déplace la référence')],
+    [tr('Maj + molette'), tr('mode Caler : échelle autour du curseur')],
+    [tr('Alt + molette · , · .'), tr('mode Caler : rotation par pas de 0,25°')],
+    [tr('Échap'), tr('quitter le mode Caler / le calage 2 points')],
   ]],
 ];
 function closeHelp() { const m = $('.modal.help'); if (m) { m.remove(); if (m._prev && m._prev.focus) m._prev.focus(); } }
 // Une phrase d'aide pour la page ouverte (en tête de l'aide « ? »).
 function pageHelp() {
   const p = location.pathname.replace(/\/+$/, '');
-  if (helpSector) return 'Choisissez une voie, puis l\'outil Tracer : touchez la photo du pied au sommet ; « + Voie » insère après la voie choisie et décale les numéros suivants si besoin. Tout s\'enregistre tout seul.';
-  if (/\/edit\/topo\/[^/]+\/_apparence$/.test(p)) return 'Choisissez une palette, une taille de texte et une écriture : l\'aperçu se met à jour tout de suite.';
-  if (/\/edit\/topo\/[^/]+\/_infos$/.test(p)) return 'Titre, introduction et réglages du topo. Tout s\'enregistre tout seul.';
-  if (/\/edit\/topo\/[^/]+$/.test(p)) return 'Les sites de ce topo, dans l\'ordre de publication : pour changer l\'ordre, glissez la poignée d\'une carte ou passez par son menu ⋯ (Monter, Descendre).';
-  if (/\/edit\/site\/[^/]+\/_infos$/.test(p)) return 'Nom, description et accès du site. Tout s\'enregistre tout seul.';
-  if (/\/edit\/site\/[^/]+$/.test(p)) return 'Les secteurs de ce site : ouvrez-en un pour tracer ses voies.';
-  if (p === '/edit/sites') return 'Un site est une falaise, partagée entre vos topos. « + Site » en crée un.';
-  if (p === '/edit') return 'Chaque carte est un topo : le document que vous publiez. « + Topo » en crée un.';
+  if (helpSector) return tr('Choisissez une voie, puis l\'outil Tracer : touchez la photo du pied au sommet ; « + Voie » insère après la voie choisie et décale les numéros suivants si besoin. Tout s\'enregistre tout seul.');
+  if (/\/edit\/topo\/[^/]+\/_apparence$/.test(p)) return tr('Choisissez une palette, une taille de texte et une écriture : l\'aperçu se met à jour tout de suite.');
+  if (/\/edit\/topo\/[^/]+\/_infos$/.test(p)) return tr('Titre, introduction et réglages du topo. Tout s\'enregistre tout seul.');
+  if (/\/edit\/topo\/[^/]+$/.test(p)) return tr('Les sites de ce topo, dans l\'ordre de publication : pour changer l\'ordre, glissez la poignée d\'une carte ou passez par son menu ⋯ (Monter, Descendre).');
+  if (/\/edit\/site\/[^/]+\/_infos$/.test(p)) return tr('Nom, description et accès du site. Tout s\'enregistre tout seul.');
+  if (/\/edit\/site\/[^/]+$/.test(p)) return tr('Les secteurs de ce site : ouvrez-en un pour tracer ses voies.');
+  if (p === '/edit/sites') return tr('Un site est une falaise, partagée entre vos topos. « + Site » en crée un.');
+  if (p === '/edit') return tr('Chaque carte est un topo : le document que vous publiez. « + Topo » en crée un.');
   return '';
 }
 function toggleHelp() {
   if ($('.modal.help')) return closeHelp();
   // version et code source (AGPL v3 : tout utilisateur de l'éditeur peut obtenir le code)
-  const about = h('p', { class: 'note helpabout' }, 'topo — logiciel libre (GNU AGPL v3).');
+  const about = h('p', { class: 'note helpabout' }, tr('topo — logiciel libre (GNU AGPL v3).'));
   fetch('/_edit/about.json').then(r => r.json()).then(a => about.replaceChildren(
     'croquis ' + a.version + ' — logiciel libre (GNU AGPL v3) · ',
-    h('a', { href: a.source, target: '_blank', rel: 'noopener noreferrer' }, 'Code source'))).catch(() => {});
+    h('a', { href: a.source, target: '_blank', rel: 'noopener noreferrer' }, tr('Code source')))).catch(() => {});
   const keys = a => a.split(' · ').flatMap((x, i) => [i ? ' ' : '', h('kbd', null, x)]);
   const rowsOf = list => list.map(([a, b]) => h('tr', null, h('td', null, ...keys(a)), h('td', null, b)));
   const all = [...(helpSector ? HELP_SECTOR : []), HELP_COMMON, HELP_SITES];
   const allRows = all.flatMap(([title, list]) => [h('tr', { class: 'helpsec' }, h('th', { colspan: 2, scope: 'colgroup' }, title)), ...rowsOf(list)]);
-  const box = h('div', { class: 'box', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Aide', tabindex: -1 }, h('h2', null, 'Aide'),
+  const box = h('div', { class: 'box', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Aide'), tabindex: -1 }, h('h2', null, tr('Aide')),
     pageHelp() ? h('p', { class: 'helplead' }, pageHelp()) : null,
     h('table', { class: 'helpmain' }, rowsOf(helpSector ? HELP_ESSENTIAL_SECTOR : HELP_ESSENTIAL_PAGE)),
-    h('details', { class: 'helpall' }, h('summary', null, 'Tous les raccourcis'), h('table', null, allRows)),
+    h('details', { class: 'helpall' }, h('summary', null, tr('Tous les raccourcis')), h('table', null, allRows)),
     about,
-    h('p', { class: 'helpacts' }, WS && WS.menubar ? h('button', { class: 'btn helpmenubar', title: 'Ctrl+Maj+M', onclick: () => toggleMenuBar() }, 'Barre de menu : afficher / masquer') : null,
-      h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: closeHelp }, 'Fermer')));
+    h('p', { class: 'helpacts' }, WS && WS.menubar ? h('button', { class: 'btn helpmenubar', title: tr('Ctrl+Maj+M'), onclick: () => toggleMenuBar() }, tr('Barre de menu : afficher / masquer')) : null,
+      langSelect(), h('span', { class: 'sp' }), h('button', { class: 'btn', onclick: closeHelp }, tr('Fermer'))));
   const m = h('div', { class: 'modal help', onclick: ev => { if (ev.target === m) closeHelp(); } }, box);
   m._prev = document.activeElement;
   document.body.append(m);
@@ -1058,8 +1057,8 @@ function toggleHelp() {
 async function toggleMenuBar() {
   try {
     const r = await api('/api/desktop/menubar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"toggle":true}' });
-    toast(r.shown ? 'Barre de menu affichée' : 'Barre de menu masquée : Ctrl+Maj+M pour la rétablir');
-    const b = $('.helpmenubar'); if (b) b.textContent = r.shown ? 'Masquer la barre de menu' : 'Afficher la barre de menu';
+    toast(r.shown ? tr('Barre de menu affichée') : tr('Barre de menu masquée : Ctrl+Maj+M pour la rétablir'));
+    const b = $('.helpmenubar'); if (b) b.textContent = r.shown ? tr('Masquer la barre de menu') : tr('Afficher la barre de menu');
   } catch (e) { toast(e.message, 'err'); }
 }
 document.addEventListener('keydown', ev => {
@@ -1091,7 +1090,7 @@ function dialog(o) {
         h('h2', null, o.title), ...bodyNodes,
         ...(o.fields || []).map((f, i) => h('label', { class: 'dlgfield' }, f.label, inputs[i])),
         ...(o.after ? [].concat(o.after(ctl)) : []),
-        h('p', { class: 'dlgactions' }, o.hideCancel ? null : h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'), okBtn)));
+        h('p', { class: 'dlgactions' }, o.hideCancel ? null : h('button', { class: 'btn', onclick: () => done(null) }, tr('Annuler')), okBtn)));
     function sync() { okBtn.disabled = !!(o.valid && !o.valid(vals(), ctl)); }
     function ok() { if (!okBtn.disabled) done(vals()); }
     function onkey(ev) {
@@ -1139,7 +1138,7 @@ const nameOf = (slug, list) => ((list || []).find(x => x.slug === slug) || { nam
 
 // Sens interdit (disque rouge, barre blanche : dessiné en CSS) qui marque une voie, un secteur ou un site concerné
 // par une interdiction ou un avertissement ; le texte alternatif porte le sens, pas la couleur seule.
-const warnSign = (label) => h('span', { class: 'wsign', role: 'img', 'aria-label': label || 'Interdiction ou avertissement', title: label || 'Interdiction ou avertissement' });
+const warnSign = (label) => h('span', { class: 'wsign', role: 'img', 'aria-label': label || tr('Interdiction ou avertissement'), title: label || tr('Interdiction ou avertissement') });
 
 // ----- bouton Retour (application Android) -----
 // L'éditeur ne met pas ses états internes (menu, boîte de dialogue, panneau, plein écran, voie choisie) dans

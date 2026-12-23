@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -157,20 +159,20 @@ func cropImage(root *os.Root, src string, rect [4]float64) ([]byte, [4]float64, 
 	defer func() { _ = f.Close() }() // lecture seule
 	cfg, _, err := imgproc.Probe(f)
 	if err != nil {
-		return nil, rect, fmt.Errorf("image d'origine : %w", err)
+		return nil, rect, i18n.Errorf("image d'origine : %w", err)
 	}
 	if _, err := f.Seek(0, 0); err != nil {
 		return nil, rect, err
 	}
 	img, _, err := image.Decode(f)
 	if err != nil {
-		return nil, rect, fmt.Errorf("image d'origine : %w", err)
+		return nil, rect, i18n.Errorf("image d'origine : %w", err)
 	}
 	W, H := cfg.Width, cfg.Height
 	x0, y0 := int(math.Round(rect[0]*float64(W))), int(math.Round(rect[1]*float64(H)))
 	x1, y1 := min(W, int(math.Round((rect[0]+rect[2])*float64(W)))), min(H, int(math.Round((rect[1]+rect[3])*float64(H))))
 	if x1-x0 < 16 || y1-y0 < 16 {
-		return nil, rect, fmt.Errorf("cadre trop petit (%d×%d px)", x1-x0, y1-y0)
+		return nil, rect, i18n.Errorf("cadre trop petit (%d×%d px)", x1-x0, y1-y0)
 	}
 	b := img.Bounds()
 	sub := image.NewRGBA(image.Rect(0, 0, x1-x0, y1-y0))

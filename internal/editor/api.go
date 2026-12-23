@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"errors"
 	"fmt"
 	_ "image/jpeg" // décodeurs pour la validation des envois
@@ -145,7 +147,7 @@ func (s *scope) sectorPath(t *model.Topo, site, slug string) (*model.Site, *mode
 		return nil, nil, err
 	}
 	if ext := strings.ToLower(filepath.Ext(sec.Path)); ext != ".yaml" && ext != ".yml" {
-		return nil, nil, fmt.Errorf("%s n'est pas un fichier YAML", sec.Path)
+		return nil, nil, i18n.Errorf("%s n'est pas un fichier YAML", sec.Path)
 	}
 	return st, sec, nil
 }
@@ -273,7 +275,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 	base := t.SiteWhere(site, filepath.Base(sec.Path))
 	for _, is := range s.v.check(t) {
 		if !is.Warning && strings.HasPrefix(is.Where, base) {
-			v.Issues = append(v.Issues, is.Where+" : "+is.Msg)
+			v.Issues = append(v.Issues, is.Where+i18n.Colon(s.lang)+" "+is.Text(s.lang))
 		}
 	}
 	return v
@@ -309,11 +311,21 @@ func (s *scope) handleGrade(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, gradeInfo(t, th, r.URL.Query().Get("g")))
 }
 
+// placeholderName : le nom du squelette d'un nouveau topo (« Votre nom », dans l'une des langues).
+func placeholderName(n string) bool {
+	for _, l := range i18n.Langs() {
+		if n == i18n.T(l, "Votre nom") {
+			return true
+		}
+	}
+	return false
+}
+
 // authorsDefault : auteurs absents, ou encore « Votre nom » (squelette d'un nouveau topo).
 func authorsDefault(t *model.Topo) bool {
 	for _, c := range t.Authors {
 		for _, n := range c.Names {
-			if n != "" && n != "Votre nom" {
+			if n != "" && !placeholderName(n) {
 				return false
 			}
 		}

@@ -3,9 +3,10 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/puppetmaster/topos/internal/belay"
@@ -244,8 +245,10 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// apiError : réponse d'erreur, le message traduit dans la langue de la requête
+// (format : clé du catalogue ; les erreurs en argument sont traduites aussi).
 func apiError(w http.ResponseWriter, code int, format string, a ...any) {
-	writeJSON(w, code, map[string]string{"error": scrubPaths(fmt.Sprintf(format, a...))})
+	writeJSON(w, code, map[string]string{"error": scrubPaths(i18n.T(i18n.WriterLang(w), format, a...))})
 }
 
 // apiWriteError traduit l'erreur d'une écriture du modèle : conflit 409,
@@ -336,7 +339,7 @@ func lineFromJSON(num string, lj *lineJSON, photoIDs map[string]bool) (*model.Li
 		}
 		for _, is := range model.CheckNodes(lj.Nodes, len(lj.Points), 0) {
 			if !is.Warning {
-				return nil, badReqf("voie %q : %s", num, is.Msg)
+				return nil, badReqf("voie %q : %s", num, is.Err)
 			}
 		}
 		l.Nodes = lj.Nodes

@@ -55,12 +55,12 @@ function pickOnMap(o) {
   const tilesEl = h('div', { class: 'gm-tiles' });
   const pins = h('div', { class: 'gm-pins' });
   const status = h('p', { class: 'note gm-status', 'aria-live': 'polite' });
-  const offline = h('p', { class: 'note gm-off', hidden: true }, 'Carte indisponible (hors ligne ?) : saisissez les coordonnées à la main.');
+  const offline = h('p', { class: 'note gm-off', hidden: true }, tr('Carte indisponible (hors ligne ?) : saisissez les coordonnées à la main.'));
   const zoomBtn = (d, label) => h('button', { class: 'btn sm', type: 'button', 'aria-label': label, onclick: () => zoomAt(v.z + d) }, d > 0 ? '+' : '−');
-  const box = h('div', { class: 'gmap', id: 'gmap', tabindex: 0, role: 'application', 'aria-label': 'Carte : glisser pour déplacer, cliquer pour poser le repère ; au clavier, flèches, + et −, Entrée pose le repère au centre' },
+  const box = h('div', { class: 'gmap', id: 'gmap', tabindex: 0, role: 'application', 'aria-label': tr('Carte : glisser pour déplacer, cliquer pour poser le repère ; au clavier, flèches, + et −, Entrée pose le repère au centre') },
     tilesEl, pins, h('span', { class: 'gm-cross', 'aria-hidden': 'true' }),
-    h('div', { class: 'gm-zoom' }, zoomBtn(1, 'Zoomer'), zoomBtn(-1, 'Dézoomer')),
-    h('div', { class: 'gm-attr' }, '© ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer' }, 'contributeurs OpenStreetMap')));
+    h('div', { class: 'gm-zoom' }, zoomBtn(1, tr('Zoomer')), zoomBtn(-1, tr('Dézoomer'))),
+    h('div', { class: 'gm-attr' }, '© ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener noreferrer' }, tr('contributeurs OpenStreetMap'))));
   const dims = () => ({ w: box.clientWidth || 600, h: box.clientHeight || 380 });
   // pixel de la fenêtre <-> point
   const toPoint = (px, py) => { const { w, h: hh } = dims(), c = GeoMath.project(v.lat, v.lon, v.z); return GeoMath.unproject(c.x - w / 2 + px, c.y - hh / 2 + py, v.z); };
@@ -85,8 +85,8 @@ function pickOnMap(o) {
     for (const [id, img] of imgs) if (!want.has(id)) { img.remove(); imgs.delete(id); }
     pins.replaceChildren(
       ...near.map(p => pin(p, 'gm-near', p.label)),
-      pick ? pin(pick, 'gm-pick', 'Point choisi') : null);
-    status.textContent = pick ? `Point choisi : ${GeoMath.round5(pick.lat)}, ${GeoMath.round5(pick.lon)}` : 'Cliquez sur la carte pour poser le repère.';
+      pick ? pin(pick, 'gm-pick', tr('Point choisi')) : null);
+    status.textContent = pick ? tr('Point choisi : {0}, {1}', GeoMath.round5(pick.lat), GeoMath.round5(pick.lon)) : tr('Cliquez sur la carte pour poser le repère.');
     if (ctl) ctl.sync();
   }
   function pin(p, cls, label) {
@@ -157,7 +157,7 @@ function pickOnMap(o) {
     else if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); pick = { lat: v.lat, lon: v.lon }; render(); }
   });
   const done = dialog({
-    title: o.title || 'Choisir sur la carte', confirm: 'Utiliser ce point', wide: true,
+    title: o.title || tr('Choisir sur la carte'), confirm: tr('Utiliser ce point'), wide: true,
     body: c => { ctl = c; return [box, status, offline]; },
     valid: () => !!pick,
   });
@@ -175,5 +175,5 @@ function mapButton(o) {
   return h('button', { class: 'btn sm', type: 'button', id: o.id, disabled: !!o.disabled, onclick: async () => {
     const p = await pickOnMap({ title: o.title, point: o.point(), near: o.near ? o.near() : [] });
     if (p) o.set(p);
-  } }, 'Choisir sur la carte…');
+  } }, tr('Choisir sur la carte…'));
 }

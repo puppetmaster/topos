@@ -5,15 +5,15 @@
    dans l'ordre des fichiers. */
 
 async function reloadFromDisk() {
-  if (AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
-    body: [h('p', null, 'Vos modifications de ce secteur qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
+  if (AS.hasUnsaved() && !await dialog({ title: tr('Recharger depuis le disque ?'), confirm: tr('Abandonner mes modifications'), danger: true,
+    body: [h('p', null, tr('Vos modifications de ce secteur qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.'))] })) return;
   try {
     const d = await api(API);
     loadFrom(d);
     S.savedP = structuredClone(payload()); S.savedKey = keyOf(S.savedP); S.undo = []; S.redo = []; S.sel = null; S.selPt = null; S.guideDone = false;
     if (!S.photos.some(p => p.id === S.photoId)) S.photoId = S.photos[0] && S.photos[0].id;
-    el.banner.replaceChildren(); AS.clearConflict(); loadPhoto(); renderAll(); toast('Secteur rechargé');
-  } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
+    el.banner.replaceChildren(); AS.clearConflict(); loadPhoto(); renderAll(); toast(tr('Secteur rechargé'));
+  } catch (e) { toast(tr('Rechargement impossible : ') + e.message, 'err'); }
 }
 
 // ce qui est sur le disque et que « Garder ma version » remplacerait (voie par voie, par identité : nom puis tracé)
@@ -21,7 +21,7 @@ function diffWithDisk(d) {
   const lines = Autosave.diffFields(
     { name: d.name, description: d.description || '', approach: d.approach || '', orientation: d.orientation || '', warning: d.warning || '' },
     { name: S.name, description: S.description, approach: S.approach, orientation: S.orientation, warning: S.warning },
-    { name: 'Nom du secteur', description: 'Description du secteur', approach: 'Approche', orientation: 'Orientation', warning: 'Interdiction du secteur' });
+    { name: tr('Nom du secteur'), description: tr('Description du secteur'), approach: tr('Approche'), orientation: tr('Orientation'), warning: tr('Interdiction du secteur') });
   // appariement par identité de voie (nom, puis tracé), pas par numéro : après une renumérotation, comparer par numéro
   // listerait presque toutes les voies. En dernier recours seulement, le même numéro.
   const labels = { name: 'nom', grade: 'cotation', description: 'description', status: 'statut', length: 'longueur', warning: 'interdiction' };
@@ -40,18 +40,18 @@ function diffWithDisk(d) {
   for (const f of steps) { todo = todo.filter(dr => !take(dr, m => f(dr, m))); }
   lost.push(...todo);
   const renum = pairs.filter(([dr, m]) => String(dr.num) !== String(m.num)).length;
-  if (renum) lines.push(renum > 1 ? renum + ' voies renumérotées (même voie, autre numéro sur le disque)' : '1 voie renumérotée (même voie, autre numéro sur le disque)');
+  if (renum) lines.push(renum > 1 ? renum + tr(' voies renumérotées (même voie, autre numéro sur le disque)') : tr('1 voie renumérotée (même voie, autre numéro sur le disque)'));
   for (const [dr, m] of pairs) {
     const ch = Object.entries(labels).filter(([k]) => String(dr[k] == null ? '' : dr[k]) !== String(m[k] == null ? '' : m[k])).map(([, l]) => l);
     if (JSON.stringify(dr.openers || []) !== JSON.stringify(m.openers || [])) ch.push('ouvreurs');
-    if (JSON.stringify([dr.line, ...(dr.lines || [])].filter(Boolean)) !== JSON.stringify(m.lines)) ch.push('tracé');
+    if (JSON.stringify([dr.line, ...(dr.lines || [])].filter(Boolean)) !== JSON.stringify(m.lines)) ch.push(tr('tracé'));
     if (JSON.stringify((dr.pitches || []).map(p => [p.grade, p.length])) !== JSON.stringify((m.pitches || []).map(p => [p.grade, p.length]))) ch.push('longueurs');
-    if (ch.length) lines.push('Voie ' + m.num + ' « ' + (m.name || dr.name || 'sans nom') + ' » : ' + (ch.length > 1 ? 'différences' : 'différence') + ' (' + ch.join(', ') + ')');
+    if (ch.length) lines.push(tr('Voie ') + m.num + ' « ' + (m.name || dr.name || tr('sans nom')) + ' » : ' + (ch.length > 1 ? tr('différences') : tr('différence')) + ' (' + ch.join(', ') + ')');
   }
-  for (const dr of lost) lines.push('Voie ' + dr.num + ' « ' + (dr.name || 'sans nom') + ' » : sur le disque seulement, elle sera supprimée');
-  for (const r of free) lines.push('Voie ' + r.num + ' « ' + (r.name || 'sans nom') + ' » : ajoutée chez vous, elle sera créée');
+  for (const dr of lost) lines.push(tr('Voie ') + dr.num + ' « ' + (dr.name || tr('sans nom')) + tr(' » : sur le disque seulement, elle sera supprimée'));
+  for (const r of free) lines.push(tr('Voie ') + r.num + ' « ' + (r.name || tr('sans nom')) + tr(' » : ajoutée chez vous, elle sera créée'));
   const dp = new Set(d.photos.map(p => p.id)), mp = new Set(S.photos.map(p => p.id));
-  for (const id of dp) if (!mp.has(id)) lines.push('Photo « ' + id + ' » : sur le disque seulement, elle sera retirée du secteur');
+  for (const id of dp) if (!mp.has(id)) lines.push(tr('Photo « ') + id + tr(' » : sur le disque seulement, elle sera retirée du secteur'));
   return lines;
 }
 
@@ -64,12 +64,12 @@ function adoptExternal(d) {
   loadPhoto(); renderAll();
   const r = selNum != null && S.routes.find(x => x.num === selNum);
   if (r) selectRoute(r.id);
-  toast('Secteur mis à jour : modifié ailleurs', 'info');
+  toast(tr('Secteur mis à jour : modifié ailleurs'), 'info');
 }
 
 async function keepMine() {
   let d;
-  try { d = await api(API); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
+  try { d = await api(API); } catch (e) { return toast(tr('Lecture du disque impossible : ') + e.message, 'err'); }
   if (!await Autosave.keepDialog(diffWithDisk(d))) return;
   // les positions des voies dans le fichier ont pu changer : on ne garde que celles qui désignent encore la même voie
   const sameAt = (list, i, key, val) => list[i] && String(list[i][key]) === String(val);
@@ -83,7 +83,7 @@ async function keepMine() {
     for (const rf of p.references) { const o = S.refOrig.get(rf.rid); if (!dp || o == null || !sameAt(dp.references || [], o, 'file', rf.file)) S.refOrig.delete(rf.rid); }
   }
   S.mtime = d.mtime; S.savedKey = ''; // tout est renvoyé
-  el.banner.replaceChildren(); AS.clearConflict(); toast('Votre version remplace celle du disque');
+  el.banner.replaceChildren(); AS.clearConflict(); toast(tr('Votre version remplace celle du disque'));
 }
 
 // modification externe : surveillance légère de la date du fichier (sans jamais confondre avec nos propres enregistrements)
@@ -96,7 +96,7 @@ async function pollExternal() {
     if (S.sending || S.seq !== seq || AS.inConflict()) return; // un enregistrement a eu lieu pendant la lecture
     if (!d || d.mtime === S.mtime) return;
     // rien en attente ici : on prend la version d'ailleurs sans rien demander ; sinon, choix habituel (conflit)
-    if (!AS.hasUnsaved()) adoptExternal(d); else AS.setConflict('Le secteur a été modifié en dehors de cet écran.');
+    if (!AS.hasUnsaved()) adoptExternal(d); else AS.setConflict(tr('Le secteur a été modifié en dehors de cet écran.'));
   } catch (e) { /* serveur arrêté ou fichier en cours d'écriture */ }
 }
 
@@ -104,11 +104,11 @@ async function pollExternal() {
 // Ajout d'une photo (bouton, zone de dépôt, glisser-déposer) : elle est tout de suite dans le fichier du secteur
 async function uploadPhotoFile(f) {
   if (!f) return;
-  if (!/^image\/(jpeg|png)$/.test(f.type) && !/\.(jpe?g|png)$/i.test(f.name)) return toast('« ' + f.name + ' » n\'est pas une photo JPEG ou PNG.', 'warn');
-  await withUpload('Ajout de la photo', async () => {
+  if (!/^image\/(jpeg|png)$/.test(f.type) && !/\.(jpe?g|png)$/i.test(f.name)) return toast('« ' + f.name + tr(' » n\'est pas une photo JPEG ou PNG.'), 'warn');
+  await withUpload(tr('Ajout de la photo'), async () => {
     const fd = new FormData();
     fd.append('mtime', String(S.mtime)); fd.append('file', f);
-    toast('Envoi de ' + f.name + '…');
+    toast(tr('Envoi de ') + f.name + '…');
     const res = await api(API + '/photo', { method: 'POST', body: fd });
     const have = new Set(S.photos.map(p => p.id));
     const added = wrapPhotos(res.photos.filter(p => !have.has(p.id)));
@@ -124,7 +124,7 @@ async function uploadPhotoFile(f) {
     S.refSel = null; S.align = false; S.calib = null;
     if (S.sel != null) { S.sel = null; S.selPt = null; }
     loadPhoto(); renderAll();
-    toast('Photo ajoutée');
+    toast(tr('Photo ajoutée'));
   });
 }
 

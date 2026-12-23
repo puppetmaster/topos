@@ -1,9 +1,10 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -195,7 +196,7 @@ func buildMontage(root *os.Root, srcs []string) ([]byte, [][4]float64, error) {
 	}
 	w, h, place := montageLayout(sizes)
 	if err := imgproc.CheckConfig(image.Config{Width: w, Height: h, ColorModel: color.RGBAModel}); err != nil {
-		return nil, nil, fmt.Errorf("vue d'ensemble trop grande : %w", err)
+		return nil, nil, i18n.Errorf("vue d'ensemble trop grande : %w", err)
 	}
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
 	xdraw.Draw(out, out.Bounds(), image.NewUniform(montageBG), image.Point{}, xdraw.Src)
@@ -222,14 +223,14 @@ func decodeImage(root *os.Root, src string) (image.Image, error) {
 	}
 	defer func() { _ = f.Close() }() // lecture seule
 	if _, _, err := imgproc.Probe(f); err != nil {
-		return nil, fmt.Errorf("image %s : %w", path.Base(src), err)
+		return nil, i18n.Errorf("image %s : %w", path.Base(src), err)
 	}
 	if _, err := f.Seek(0, 0); err != nil {
 		return nil, err
 	}
 	img, _, err := image.Decode(f)
 	if err != nil {
-		return nil, fmt.Errorf("image %s : %w", path.Base(src), err)
+		return nil, i18n.Errorf("image %s : %w", path.Base(src), err)
 	}
 	return img, nil
 }
