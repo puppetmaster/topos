@@ -364,7 +364,8 @@ function renderSvg() {
   if (S.startDraw) top.push(...startDrawMarks(k));
   const annots = annotsLayer(k);
   if (S.mode === 'annot') { el.ov.replaceChildren(...leaders, ...out, ...tags, ...(annots ? [annots] : []), ...calibMarkers(k)); return; }
-  setKids(el.ov, [...(annots ? [annots] : []), ...ghosts, ...leaders, ...out, ...tags, ...top, ...calibMarkers(k)]);
+  const cf = choiceFrameSvg(k); // cadre du zoom de la fiche (voie choisie sélectionnée)
+  setKids(el.ov, [...(annots ? [annots] : []), ...ghosts, ...(cf ? [cf] : []), ...leaders, ...out, ...tags, ...top, ...calibMarkers(k)]);
 }
 
 // Met kids dans parent, dans l'ordre, en laissant en place les éléments déjà au bon endroit (rendus gardés par

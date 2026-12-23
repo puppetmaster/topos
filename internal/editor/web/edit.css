@@ -2041,3 +2041,14 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 
 .trpage .trside { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .trpage .trtools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* voie choisie : dégaines (même dessin que le PDF et le site), note 1 à 3 */
+.draws { display: inline-flex; gap: 1px; vertical-align: middle; }
+.draws .qd { width: 7px; height: 26px; }
+.qd .qd-band { fill: #cfcfcf; } .qd .qd-end { fill: #bdbdbd; }
+.qd .qd-metal { fill: none; stroke: #c8c8c8; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.qd.on .qd-band { fill: var(--accent, #1f6fb5); } .qd.on .qd-end { fill: color-mix(in srgb, var(--accent, #1f6fb5) 75%, #000); }
+.qd.on .qd-metal { stroke: #7d858f; }
+.choiceseg { display: flex; gap: .3rem; flex-wrap: wrap; }
+.choiceseg .btn { display: inline-flex; align-items: center; gap: .35rem; }
+.cardsum .draws .qd { width: 5px; height: 18px; }

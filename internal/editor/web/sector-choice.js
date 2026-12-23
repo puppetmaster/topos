@@ -1,0 +1,110 @@
+'use strict';
+// ----- voie choisie (model.Choice) : la note en dégaines, les textes de la fiche et le cadre de son zoom -----
+// r.choice : { draws, why, crux, tips, frame } ou null ; r.autoFrame : cadre automatique donné par le serveur (lecture
+// seule). Le cadre du zoom est sur la photo du tracé principal (r.lines[0]) ; tiré à la souris, « Automatique » le retire.
+
+const CHOICE_LABELS = ['', 'Belle voie', 'Très belle voie', 'Incontournable']; // model.ChoiceLabels
+const CHOICE_FULL = 3; // model.FullPageDraws
+const CHOICE_TEXT_MAX = 2000; // model.MaxChoiceText
+
+// une dégaine (même dessin que le PDF et le site) ; on : comptée
+function quickdrawSvg(on) {
+  return sv('svg', { class: 'qd' + (on ? ' on' : ''), viewBox: '0 0 10 40', 'aria-hidden': 'true' }, [
+    sv('rect', { class: 'qd-band', x: 2.9, y: 11, width: 4.4, height: 18, rx: 1.4 }),
+    sv('rect', { class: 'qd-end', x: 2.4, y: 11, width: 5.4, height: 3.4, rx: 1.6 }),
+    sv('rect', { class: 'qd-end', x: 2.4, y: 25.6, width: 5.4, height: 3.4, rx: 1.6 }),
+    sv('g', { class: 'qd-metal' }, [
+      sv('path', { d: 'M7.6 1.3C4.8-.4 1.8.6 1.7 4.4V9.6C1.8 13.2 5.6 13.9 8.2 12.5 9.3 11.9 9.5 10.8 9.2 9.9M8.9 9.4 8.3 2.1' }),
+      sv('path', { d: 'M7.6 38.7C4.8 40.4 1.8 39.4 1.7 35.6V30.4C1.8 26.8 5.6 26.1 8.2 27.5 9.3 28.1 9.5 29.2 9.2 30.1M8.9 30.6C7 32.8 7.2 35.8 8.3 37.9' })])]);
+}
+function drawsIcons(n) {
+  return h('span', { class: 'draws', 'aria-hidden': 'true' }, [0, 1, 2].map(i => quickdrawSvg(i < n)));
+}
+
+// cadre du zoom en vigueur : réglé, sinon automatique ; null sans tracé principal
+const choiceFrame = r => (r.choice && r.choice.frame) || r.autoFrame || null;
+
+// la carte « Voie choisie » de la fiche
+function choiceCard(r) {
+  const c = r.choice;
+  const card = h('details', { class: 'card', id: 'f-choice-card', open: c ? true : null },
+    h('summary', null, h('span', { class: 'cardtitle' }, tr('Voie choisie')),
+      h('span', { class: 'cardsum', id: 'f-choice-sum' }, c ? [drawsIcons(c.draws), ' ', tr(CHOICE_LABELS[c.draws])] : tr('non'))));
+  const set = fn => { field(fn); renderForm(); };
+  const body = h('div', { class: 'cardbody' },
+    h('label', { class: 'inline' }, h('input', { type: 'checkbox', id: 'f-choice', checked: !!c, onchange: ev => set(() => {
+      r.choice = ev.target.checked ? { draws: 1, why: '', crux: '', tips: '', frame: null } : null;
+    }) }), tr('Mettre cette voie en avant (fiche détaillée dans le PDF)')));
+  if (c) {
+    body.append(
+      h('div', { class: 'seg choiceseg', id: 'f-draws', role: 'group', 'aria-label': tr('Note') }, [1, 2, 3].map(d =>
+        h('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(c.draws === d), id: 'f-draws-' + d, title: tr(CHOICE_LABELS[d]),
+          onclick: () => set(() => { c.draws = d; }) }, drawsIcons(d), h('span', null, tr(CHOICE_LABELS[d]))))),
+      h('p', { class: 'note', id: 'f-choice-page' }, c.draws >= CHOICE_FULL ? tr('Fiche sur une page entière.') : tr('Fiche sur une demi-page.')),
+      ...[['why', tr('Pourquoi on l\'aime')], ['crux', tr('Le pas clé')], ['tips', tr('Conseils, descente')]].map(([k, lab]) =>
+        h('label', null, lab, h('textarea', { id: 'f-choice-' + k, rows: 3, maxlength: CHOICE_TEXT_MAX, value: c[k] || '',
+          oninput: ev => field(() => { c[k] = ev.target.value; }) }))),
+      choiceFrameRow(r));
+  }
+  card.append(body);
+  return card;
+}
+
+// cadre du zoom : automatique ou réglé ; « Régler sur la photo » le fait tirer sur la photo du tracé
+function choiceFrameRow(r) {
+  const c = r.choice, l = r.lines[0];
+  if (!l || l.points.length < 2) return h('p', { class: 'note', id: 'f-choice-frame' }, tr('Tracez la voie : sa fiche montrera un zoom sur son tracé.'));
+  return h('div', { class: 'row', id: 'f-choice-frame' },
+    h('span', { class: 'k' }, tr('Zoom')),
+    h('span', { class: 'note' }, c.frame ? tr('cadre réglé') : tr('cadre automatique, autour du tracé')),
+    h('button', { type: 'button', class: 'btn sm', id: 'f-choice-frame-set', onclick: () => startChoiceFrame(r) }, tr('Régler sur la photo')),
+    c.frame ? h('button', { type: 'button', class: 'btn sm', id: 'f-choice-frame-auto', onclick: () => { field(() => { c.frame = null; }); renderForm(); } }, tr('Automatique')) : null);
+}
+
+// tirer le cadre du zoom sur la photo du tracé principal (Échap : annuler)
+function startChoiceFrame(r) {
+  const pid = r.lines[0].photo;
+  if (S.photoId !== pid) setPhoto(pid);
+  freeStage();
+  const cover = h('div', { class: 'zoomframe-cover', id: 'choice-frame-cover', title: tr('Tirez le cadre du zoom de la fiche (Échap : annuler)') });
+  const box = h('div', { class: 'zoomframe-box', hidden: true });
+  cover.append(box);
+  el.stage.append(cover);
+  toast(tr('Tirez le cadre du zoom de la fiche (Échap : annuler)'), 'info');
+  let a = null, b = null;
+  const sr = () => el.stage.getBoundingClientRect(), wr = () => el.world.getBoundingClientRect();
+  const norm = ev => { const q = wr(); return [clamp01((ev.clientX - q.left) / q.width), clamp01((ev.clientY - q.top) / q.height)]; };
+  const draw = () => {
+    const q = wr(), s = sr();
+    const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    Object.assign(box.style, { left: (q.left - s.left + x0 * q.width) + 'px', top: (q.top - s.top + y0 * q.height) + 'px',
+      width: ((x1 - x0) * q.width) + 'px', height: ((y1 - y0) * q.height) + 'px' });
+    box.hidden = false;
+  };
+  const end = () => { cover.remove(); document.removeEventListener('keydown', esc, true); };
+  const esc = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); end(); } };
+  document.addEventListener('keydown', esc, true);
+  cover.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); cover.setPointerCapture(ev.pointerId); a = norm(ev); b = a; draw(); });
+  cover.addEventListener('pointermove', ev => { ev.stopPropagation(); if (a) { b = norm(ev); draw(); } });
+  cover.addEventListener('pointerup', ev => {
+    ev.stopPropagation();
+    if (!a) return;
+    b = norm(ev); end();
+    const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    if (x1 - x0 < 0.05 || y1 - y0 < 0.05) { toast(tr('Cadre trop petit'), 'warn'); return; } // model.MinFrameSide
+    field(() => { r.choice.frame = [x0, y0, x1 - x0, y1 - y0].map(r4); });
+    renderForm();
+  });
+}
+
+// le cadre du zoom sur la photo (voie choisie sélectionnée, sur la photo de son tracé) : tirets, non cliquable
+function choiceFrameSvg(k) {
+  const r = selRoute();
+  if (!r || !r.choice || !r.lines[0] || r.lines[0].photo !== S.photoId) return null;
+  const f = choiceFrame(r);
+  if (!f) return null;
+  const a = { x: f[0] * S.W, y: f[1] * S.H, width: f[2] * S.W, height: f[3] * S.H, fill: 'none', 'pointer-events': 'none' };
+  return sv('g', { class: 'choice-frame', id: 'choice-frame' }, [
+    sv('rect', Object.assign({ stroke: 'rgba(0,0,0,.55)', 'stroke-width': 3 * k }, a)),
+    sv('rect', Object.assign({ stroke: '#fff', 'stroke-width': 1.5 * k, 'stroke-dasharray': `${6 * k} ${4 * k}` }, a))]);
+}
