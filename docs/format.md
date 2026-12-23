@@ -62,7 +62,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`) abréviation (`abbr:`) et [sous-secteurs](#sous-secteurs) (`part:` d'une photo). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
 | 4 | 0.19 | Place d'une vue zoomée dans sa vue d'ensemble (`zoom:` d'une photo, voir [Sous-secteurs](#sous-secteurs)). L'éditeur écrit `format: 4` dès qu'un secteur enregistré en a une. |
 | 5 | 0.22 | Langues publiées en plus de la langue principale (`langs:` de `topo.yaml`, voir [Traductions](#traductions)). Les fichiers de traduction eux-mêmes ne demandent aucun format : une version plus ancienne les ignore. |
-| 6 | 0.23 | Adresse du site publié (`url:` de `topo.yaml`) : aperçus de partage complets et `sitemap.xml`. |
+| 6 | 0.23 | Adresse du site publié (`url:` de `topo.yaml`) : aperçus de partage complets et `sitemap.xml`. [Voies choisies](#voie-choisie) (`choice:` d'une voie) et fascicule (`booklet:` de `pdf`). L'éditeur écrit `format: 6` dès qu'il enregistre l'un d'eux. |
 
 ## Organisation des dossiers
 
@@ -142,7 +142,7 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `authors` | liste de [Crédit](#crédit) | | Auteurs, photographes, etc. |
 | `license` | texte | | Licence (`CC BY-NC-SA 4.0`). |
 | `intro` | chemin | | Fichier Markdown de l'introduction ([Markdown](#textes-markdown)). |
-| `pdf` | `{ paper, orientation }` | `a4`, `landscape` | Papier : `a4` \| `a5` ; orientation : `landscape` \| `portrait`. |
+| `pdf` | `{ paper, orientation, booklet }` | `a4`, `landscape` | Papier : `a4` \| `a5` ; orientation : `landscape` \| `portrait` ; `booklet: true` (format 6) : un fascicule des [voies choisies](#voie-choisie) par site, PDF à part. |
 | `url` | adresse | adresse GitHub Pages devinée de `publish` | Adresse du site publié (`https://topo.exemple.org/`), format 6. Sert aux aperçus quand on partage un lien (image et adresse complètes) et à `sitemap.xml`. Sans elle, ni l'un ni l'autre. |
 | `publish` | [Publication](#publication) | | Où l'éditeur publie le site (bouton « Publier »). |
 | `sites` | liste d'identifiants | ordre alphabétique | Ordre des sites. **Obligatoire** dans une bibliothèque (au moins un, sans doublon). |
@@ -360,8 +360,31 @@ Image de calque (tracés d'un autre ouvreur…) superposée à la photo dans l'�
 | `pitches` | liste de [Longueur](#longueur) | | Longueurs d'une grande voie, du pied au sommet. |
 | `line` | [Tracé](#tracé) | | Tracé principal. |
 | `lines` | liste de [Tracé](#tracé) | | Tracés sur d'autres photos du secteur : un au plus par photo, jamais celle de `line`, `photo` obligatoire. |
+| `choice` | [Voie choisie](#voie-choisie) | | Voie mise en avant (format 6). |
 
 `grade` et `length` absents sont calculés à partir des longueurs pour l'affichage, et jamais écrits.
+
+### Voie choisie
+
+Une voie mise en avant : une fiche détaillée dans le chapitre « Voies choisies » du site (PDF du site et PDF complet),
+et dans le fascicule quand `pdf.booklet` est vrai.
+
+```yaml
+choice:
+  draws: 3
+  why: Une fissure franche du pied au relais.
+  crux: Le pas clé est au **deuxième point**.
+  tips: Descente en rappel depuis le relais (25 m).
+  frame: [0.30, 0.10, 0.22, 0.60]
+```
+
+| Clé | Type | Description |
+|---|---|---|
+| `draws` | entier | **Obligatoire.** Note, de 1 à 3 dégaines : belle voie, très belle voie, incontournable. 3 : fiche sur une page entière ; 1 ou 2 : sur une demi-page. |
+| `why` | Markdown | Pourquoi on l'aime (2000 caractères au plus, comme `crux` et `tips`). |
+| `crux` | Markdown | Le pas clé. |
+| `tips` | Markdown | Conseils, descente. |
+| `frame` | `[x, y, largeur, hauteur]` | Cadre du gros plan sur la photo du tracé principal (`line`), en fractions de la photo, côtés de 0,05 au moins. Absent : cadre calculé autour du tracé. Ignoré (avec un avertissement de `croquis check`) sans `line`. |
 
 ### Longueur
 

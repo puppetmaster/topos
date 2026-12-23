@@ -28,6 +28,8 @@ type ChoiceSheet struct {
 	Orientation  string `json:"orientation"`
 	SectorRoutes int    `json:"sector_routes"`
 	Route        Route  `json:"route"`
+	// Openers : ouvreurs de la voie, en signature sous son nom ; vide : inconnus, rien d'écrit.
+	Openers []string `json:"openers"`
 	// Draws : 1 à 3 dégaines ; Label : leur nom (« Incontournable ») ; Full : fiche sur une page
 	// entière (une demi-page sinon).
 	Draws int    `json:"draws"`
@@ -74,7 +76,7 @@ func choiceLabels(lang string) map[string]string {
 		"choice_why": i18n.K("Pourquoi on l'aime"), "choice_crux": i18n.K("Le pas clé"), "choice_tips": i18n.K("Conseils"),
 		"choice_sector": i18n.K("Dans le secteur"), "choice_route": i18n.K("Voie"), "choice_grade": i18n.K("Cotation"),
 		"choice_draws": i18n.K("Dégaines"), "choice_length": i18n.K("Longueur"), "choice_pitches": i18n.K("longueurs"),
-		"choice_orientation": i18n.K("Orientation"), "choice_openers": i18n.K("Ouvreurs"), "choice_sheet": i18n.K("Fiche {0} sur {1}"),
+		"choice_orientation": i18n.K("Orientation"), "choice_by": i18n.K("ouverte par"), "choice_and": i18n.K("et"), "choice_sheet": i18n.K("Fiche {0} sur {1}"),
 		"choice_see": i18n.K("Voir la page du secteur"),
 	}, lang)
 	for d := model.MinDraws; d <= model.MaxDraws; d++ {
@@ -96,7 +98,7 @@ func choiceSheets(rc *render.Context, st *model.Site, s *model.Sector, key, imgP
 			Sector: s.Name, SectorKey: key, Orientation: s.Orientation, SectorRoutes: len(s.Routes),
 			Route: pdfRoute(rc, st, s, r, unknownOpener), Draws: c.Draws, Label: i18n.T(rc.Topo.Lang, model.ChoiceLabels[c.Draws]),
 			Full: c.FullPage(), Why: mdtypst.Blocks(c.Why), Crux: mdtypst.Blocks(c.Crux), Tips: mdtypst.Blocks(c.Tips),
-			Length: r.EffLength(),
+			Length: r.EffLength(), Openers: append([]string{}, r.Openers...),
 		}
 		if r.MultiPitch() {
 			sh.Pitches = len(r.Pitches)

@@ -2159,13 +2159,12 @@
   if c.orientation != "" { items.push([#strong(L.choice_orientation) #c.orientation]) }
   text(size: 8.5pt * k, fill: c-muted, items.join([ #h(1mm)·#h(1mm) ]))
 }
-// les ouvreurs, mis en avant sous le nom : leur nom en gras, précédé d'un libellé discret
-#let choice-openers(c, full) = {
-  let o = c.route.at("openers", default: "")
-  if o != "" {
-    text(size: 7.5pt * k, weight: "bold", tracking: 0.6pt, fill: c-accent, upper(L.choice_openers))
-    h(2mm * k)
-    text(size: (if full { 12pt } else { 10.5pt }) * k, weight: "bold", style: "italic", o)
+// les ouvreurs en signature sous le nom, comme dans les fiches de voie classiques : « ouverte par A, B et C »
+#let choice-byline(c, full) = {
+  let o = c.at("openers", default: ())
+  if o.len() > 0 {
+    text(size: (if full { 10.5pt } else { 9.5pt }) * k, style: "italic", fill: c-muted,
+      [#L.choice_by #o.join(", ", last: " " + L.choice_and + " ")])
   }
 }
 #let choice-head(c, full) = {
@@ -2175,14 +2174,14 @@
     {
       text(font: f-title, weight: "bold", size: big * k, c.route.name)
       if not full { h(2mm); text(size: 9pt * k, fill: c-muted, c.sector) }
+      if c.at("openers", default: ()).len() > 0 { linebreak(); choice-byline(c, full) }
     },
     grade-badge(c.route, size: if full { 14pt } else { 11pt }))
-  v(1.2mm * k, weak: true)
+  v(2.2mm * k, weak: true)
   line(length: 100%, stroke: 0.8pt + c-accent)
-  v(1.6mm * k, weak: true)
-  choice-openers(c, full)
-  v(1mm * k, weak: true)
+  v(1.8mm * k, weak: true)
   choice-facts(c)
+  v(1.5mm * k, weak: true)
 }
 // encadré du secteur (fiche pleine page) : vignette et cadre du gros plan, renvoi à la page du secteur
 #let choice-sector(c, w) = block(width: w, fill: c-accent.transparentize(92%), radius: 1.5mm, inset: 2.5mm * k, {
