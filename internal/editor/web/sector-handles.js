@@ -48,7 +48,7 @@ function dragHandle(d, ev) {
 // ----- outils sur le tracé : Simplifier…, Départ commun avec… -----
 // Un panneau (S.tool, el.toolBox en tête de la fiche) montre un aperçu sur la photo (S.tool.preview) avant d'appliquer ;
 // Échap annule, Entrée applique, un seul pas d'annulation. Pendant qu'il est ouvert la photo n'est plus modifiable.
-const fmt1 = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+const fmt1 = x => x.toLocaleString(LOCALE, { maximumFractionDigits: 1 });
 
 function closeTool(refocus) {
   const t = S.tool; if (!t) return;
@@ -72,18 +72,18 @@ function showTool(t, title, ...kids) {
   if (t.focus) t.focus.focus();
 }
 
-const toolButtons = (apply, label) => h('div', { class: 'actions' }, apply, h('button', { class: 'btn', type: 'button', id: 'f-tool-cancel', onclick: () => closeTool(true) }, 'Annuler'));
+const toolButtons = (apply, label) => h('div', { class: 'actions' }, apply, h('button', { class: 'btn', type: 'button', id: 'f-tool-cancel', onclick: () => closeTool(true) }, tr('Annuler')));
 
 
 function openSimplify() {
   const r = selRoute(); if (!r || !r.line) return;
-  if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+  if (S.hideLines) return toast(tr('Tracés masqués (H) : appuyez sur H pour les afficher'), 'warn');
   const l = r.line;
-  if (l.points.length < 3) return toast('Il faut au moins 3 points pour simplifier', 'warn');
-  const val = h('span', { class: 'val' }), res = h('p', { class: 'toolres', 'aria-live': 'polite' }, 'Calcul…');
-  const slider = h('input', { type: 'range', id: 'f-simpl-tol', min: 0.5, max: 30, step: 0.5, value: S.simplifyTol || 3, 'aria-label': 'Tolérance de simplification, en pixels de la photo',
+  if (l.points.length < 3) return toast(tr('Il faut au moins 3 points pour simplifier'), 'warn');
+  const val = h('span', { class: 'val' }), res = h('p', { class: 'toolres', 'aria-live': 'polite' }, tr('Calcul…'));
+  const slider = h('input', { type: 'range', id: 'f-simpl-tol', min: 0.5, max: 30, step: 0.5, value: S.simplifyTol || 3, 'aria-label': tr('Tolérance de simplification, en pixels de la photo'),
     oninput: () => { tool.preview = null; apply.disabled = true; val.textContent = fmt1(+slider.value) + ' px'; clearTimeout(tool.timer); tool.timer = setTimeout(run, 120); } });
-  const apply = h('button', { class: 'btn primary', type: 'button', id: 'f-simpl-apply', disabled: true, onclick: () => tool.apply() }, 'Appliquer');
+  const apply = h('button', { class: 'btn primary', type: 'button', id: 'f-simpl-apply', disabled: true, onclick: () => tool.apply() }, tr('Appliquer'));
   const tool = { kind: 'simplify', rid: r.id, preview: null, opener: '#f-simplify', seq: 0, timer: 0, focus: slider, apply: () => {
     const d = tool.res; if (S.tool !== tool || !d || d.points.length >= l.points.length || r.line !== l) return;
     pushHistory();
@@ -91,7 +91,7 @@ function openSimplify() {
     if (l.starts) l.starts = l.starts.map((s, k) => ({ ...s, at: d.keep[k] })).filter(s => s.at >= 1); // jonctions gardées par le serveur
     const n0 = tool.n0;
     closeTool(); S.selPt = null;
-    renderAll(); toast(`Tracé simplifié : ${n0} → ${d.points.length} points`);
+    renderAll(); toast(tr('Tracé simplifié : {0} → {1} points', n0, d.points.length));
     const b = $('#f-simplify'); if (b) b.focus();
   } };
   tool.n0 = l.points.length;
@@ -100,20 +100,20 @@ function openSimplify() {
     S.simplifyTol = t; val.textContent = fmt1(t) + ' px';
     let d;
     try { d = await jsonPost('/api/simplify', { w: S.W, h: S.H, points: l.points, nodes: l.nodes || [], belays: l.belays, keep: (l.starts || []).map(s => s.at), tolerance: t }); } catch (e) {
-      if (S.tool === tool && my === tool.seq) res.textContent = 'Simplification impossible : ' + e.message;
+      if (S.tool === tool && my === tool.seq) res.textContent = tr('Simplification impossible : ') + e.message;
       return;
     }
     if (S.tool !== tool || my !== tool.seq) return; // périmé
     tool.res = d; tool.preview = { segs: d.segs, points: d.points, nodes: d.nodes };
     const fewer = d.points.length < l.points.length;
-    res.textContent = `${l.points.length} → ${d.points.length} points, écart max ${fmt1(d.max_error)} px photo` + (fewer ? '' : ' : rien à simplifier à cette tolérance');
+    res.textContent = tr('{0} → {1} points, écart max {2} px photo', l.points.length, d.points.length, fmt1(d.max_error)) + (fewer ? '' : tr(' : rien à simplifier à cette tolérance'));
     apply.disabled = !fewer;
     renderSvg();
   }
-  showTool(tool, 'Simplifier le tracé',
-    h('label', null, 'Tolérance ', val, slider),
+  showTool(tool, tr('Simplifier le tracé'),
+    h('label', null, tr('Tolérance '), val, slider),
     res,
-    h('p', { class: 'note' }, 'Même courbe avec moins de points : l\'écart ne dépasse jamais la tolérance (en pixels de la photo). Extrémités, relais et angles sont conservés ; pastille et cotation ne bougent pas. Aperçu sur la photo : nouveau tracé plein, ancien atténué.'),
+    h('p', { class: 'note' }, tr('Même courbe avec moins de points : l\'écart ne dépasse jamais la tolérance (en pixels de la photo). Extrémités, relais et angles sont conservés ; pastille et cotation ne bougent pas. Aperçu sur la photo : nouveau tracé plein, ancien atténué.')),
     toolButtons(apply));
   val.textContent = fmt1(+slider.value) + ' px';
   run();
@@ -125,15 +125,15 @@ function openSimplify() {
 // Renvoie { line, nPre, off (écart pied -> point repris, px photo), joint } ou { error }.
 function buildCommon(r, o, segsO, segsR) {
   const lo = o.line, lr = r.line, foot = lr.points[0];
-  if (lr.points.length >= 2 && !segsR) return { error: 'Impossible de calculer la courbe de cette voie.' };
+  if (lr.points.length >= 2 && !segsR) return { error: tr('Impossible de calculer la courbe de cette voie.') };
   const hit = nearestOnCurve(segsO, foot[0] * S.W, foot[1] * S.H);
-  if (!hit) return { error: `La voie ${o.num} n'a pas de tracé exploitable.` };
+  if (!hit) return { error: tr('La voie {0} n\'a pas de tracé exploitable.', o.num) };
   const q = segsO[hit.k], t = hit.t;
   const lerp = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   const A = lerp(q.p0, q.c1), B = lerp(q.c1, q.c2), C = lerp(q.c2, q.p1), D = lerp(A, B), E = lerp(B, C), P = lerp(D, E);
   const Pr = [r4(P[0]), r4(P[1])];
   const dpx = (a, b) => Math.hypot((a[0] - b[0]) * S.W, (a[1] - b[1]) * S.H);
-  if (dpx(Pr, lo.points[0]) < 2) return { error: `Le pied de la voie ${r.num} est au plus près du pied de la voie ${o.num} : il n'y a rien à reprendre.` };
+  if (dpx(Pr, lo.points[0]) < 2) return { error: tr('Le pied de la voie {0} est au plus près du pied de la voie {1} : il n\'y a rien à reprendre.', r.num, o.num) };
   const rel = (a, c) => fromPx(toPx([a[0] - c[0], a[1] - c[1]]));
   // coupe : au point d'une extrémité du segment si on y tombe (< 0,5 px), sinon de Casteljau au milieu du segment
   let e, split = false;
@@ -171,20 +171,20 @@ function buildCommon(r, o, segsO, segsR) {
 
 function openCommon() {
   const r = selRoute(); if (!r || !r.line) return;
-  if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
-  if (!r.line.points.length) return toast('Posez d\'abord le pied de la voie (un clic sur la photo) : le départ commun part de là', 'warn');
+  if (S.hideLines) return toast(tr('Tracés masqués (H) : appuyez sur H pour les afficher'), 'warn');
+  if (!r.line.points.length) return toast(tr('Posez d\'abord le pied de la voie (un clic sur la photo) : le départ commun part de là'), 'warn');
   const cands = S.routes.filter(o => o.id !== r.id && o.line && o.line.photo === S.photoId && o.line.points.length);
   const msg = h('p', { class: 'toolres', 'aria-live': 'polite' });
-  const apply = h('button', { class: 'btn primary', type: 'button', id: 'f-common-apply', disabled: true, onclick: () => tool.apply() }, 'Appliquer');
-  const sel = h('select', { id: 'f-common-sel', 'aria-label': 'Voie avec laquelle partager le départ', onchange: () => compute(+sel.value) },
-    h('option', { value: '' }, cands.length ? 'Choisir une voie…' : 'Aucune autre voie tracée sur cette photo'),
-    cands.map(o => h('option', { value: o.id, disabled: o.line.points.length < 2 }, `${o.num} — ${o.name || '(sans nom)'}` + (o.line.points.length < 2 ? ' (tracé incomplet)' : ''))));
+  const apply = h('button', { class: 'btn primary', type: 'button', id: 'f-common-apply', disabled: true, onclick: () => tool.apply() }, tr('Appliquer'));
+  const sel = h('select', { id: 'f-common-sel', 'aria-label': tr('Voie avec laquelle partager le départ'), onchange: () => compute(+sel.value) },
+    h('option', { value: '' }, cands.length ? tr('Choisir une voie…') : tr('Aucune autre voie tracée sur cette photo')),
+    cands.map(o => h('option', { value: o.id, disabled: o.line.points.length < 2 }, `${o.num} — ${o.name || tr('(sans nom)')}` + (o.line.points.length < 2 ? tr(' (tracé incomplet)') : ''))));
   const tool = { kind: 'common', rid: r.id, preview: null, opener: '#f-common', seq: 0, timer: 0, focus: sel, apply: () => {
     const c = tool.cand; if (S.tool !== tool || !c || r.line !== tool.line) return;
     pushHistory();
     Object.assign(r.line, { points: c.line.points, nodes: c.line.nodes, belays: c.line.belays, starts: c.line.starts, label: c.line.label });
     closeTool(); S.selPt = null;
-    renderAll(); toast('Départ commun appliqué');
+    renderAll(); toast(tr('Départ commun appliqué'));
     const b = $('#f-common'); if (b) b.focus();
   } };
   tool.line = r.line;
@@ -192,32 +192,32 @@ function openCommon() {
     const my = ++tool.seq, o = S.routes.find(x => x.id === id);
     tool.preview = null; tool.cand = null; apply.disabled = true; msg.removeAttribute('role');
     if (!o) { msg.textContent = ''; renderSvg(); return; }
-    msg.textContent = 'Calcul…';
+    msg.textContent = tr('Calcul…');
     const segsO = o.line && o.line.points.length >= 2 ? await segsOf(o) : null;
     const segsR = r.line.points.length >= 2 ? await segsOf(r) : null;
     if (S.tool !== tool || my !== tool.seq) return;
-    const c = segsO ? buildCommon(r, o, segsO, segsR) : { error: `La voie ${o.num} n'a pas de tracé : rien à reprendre.` };
+    const c = segsO ? buildCommon(r, o, segsO, segsR) : { error: tr('La voie {0} n\'a pas de tracé : rien à reprendre.', o.num) };
     if (c.error) { msg.textContent = c.error; msg.setAttribute('role', 'alert'); renderSvg(); return; }
     let segs;
     try {
       const item = { ...lineItem({ ...r, line: c.line }), key: 'preview' };
       const sm = await api('/api/smooth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w: S.W, h: S.H, lines: [item], text_scale: tscale(photo()) }) });
       segs = sm.preview && sm.preview.segs;
-    } catch (e) { msg.textContent = 'Aperçu impossible : ' + e.message; return; }
+    } catch (e) { msg.textContent = tr('Aperçu impossible : ') + e.message; return; }
     if (S.tool !== tool || my !== tool.seq) return;
     tool.cand = c;
     tool.preview = { segs, points: c.line.points, nodes: c.line.nodes, joint: c.joint };
     const n0 = r.line.points.length;
-    msg.textContent = `${plural(c.nPre, 'point repris', 'points repris')} de la voie ${o.num}, du pied jusqu'au point le plus proche du pied de la voie ${r.num} (à ${fmt1(c.off)} px), puis le tracé actuel : ${n0} → ${c.line.points.length} points. Les relais de la voie ${o.num} ne sont pas copiés.`;
+    msg.textContent = tr('{0} de la voie {1}, du pied jusqu\'au point le plus proche du pied de la voie {2} (à {3} px), puis le tracé actuel : {4} → {5} points. Les relais de la voie {6} ne sont pas copiés.', trn(c.nPre, '{0} point repris', '{0} points repris', c.nPre), o.num, r.num, fmt1(c.off), n0, c.line.points.length, o.num);
     apply.disabled = false;
     renderSvg();
   }
-  showTool(tool, 'Départ commun',
-    h('label', null, 'Partager le départ avec', sel),
+  showTool(tool, tr('Départ commun'),
+    h('label', null, tr('Partager le départ avec'), sel),
     msg,
-    h('p', { class: 'note' }, 'Le début du tracé de l\'autre voie est repris à l\'identique (découpe exacte de la courbe), puis le tracé de la voie continue depuis ce point ; son pied est remplacé. La pastille reste où elle est.'),
+    h('p', { class: 'note' }, tr('Le début du tracé de l\'autre voie est repris à l\'identique (découpe exacte de la courbe), puis le tracé de la voie continue depuis ce point ; son pied est remplacé. La pastille reste où elle est.')),
     toolButtons(apply));
-  if (!cands.length) msg.textContent = 'Aucune autre voie n\'a de tracé sur cette photo : rien à reprendre.';
+  if (!cands.length) msg.textContent = tr('Aucune autre voie n\'a de tracé sur cette photo : rien à reprendre.');
 }
 
 
@@ -248,10 +248,10 @@ function nodeFor(l, i, type, segs) {
 // Applique un type à tous les nœuds idxs (une entrée d'annulation) ; removeHandles : angle sans poignée.
 async function setNodeTypes(idxs, type, removeHandles) {
   const r = selRoute();
-  if (!r || !r.line || !idxs.length || idxs.some(i => !r.line.points[i])) return toast('Sélectionnez un point de la voie');
+  if (!r || !r.line || !idxs.length || idxs.some(i => !r.line.points[i])) return toast(tr('Sélectionnez un point de la voie'));
   const l = r.line;
-  if (l.points.length < 2) return toast('Un nœud demande au moins deux points', 'warn');
-  if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+  if (l.points.length < 2) return toast(tr('Un nœud demande au moins deux points'), 'warn');
+  if (S.hideLines) return toast(tr('Tracés masqués (H) : appuyez sur H pour les afficher'), 'warn');
   const segs = await segsOf(r);
   if (r.line !== l || selRoute() !== r || JSON.stringify(S.selPts) !== JSON.stringify(idxs)) return; // l'état a changé pendant l'attente du serveur
   const ch = [];
@@ -270,9 +270,9 @@ async function setNodeTypes(idxs, type, removeHandles) {
 // N : type suivant, à partir du type du premier nœud sélectionné, appliqué à tous
 function cycleNodeType(d) {
   const r = selRoute(), idx = S.selPts.slice();
-  if (!r || !r.line || !idx.length || !r.line.points[idx[0]]) return toast('Sélectionnez un point de la voie');
+  if (!r || !r.line || !idx.length || !r.line.points[idx[0]]) return toast(tr('Sélectionnez un point de la voie'));
   const t = nodeType(r.line, idx[0]), nt = NODE_TYPES[(NODE_TYPES.indexOf(t) + d + NODE_TYPES.length) % NODE_TYPES.length];
-  setNodeTypes(idx, nt).then(() => { if (idx.every(i => nodeType(r.line || {}, i) === nt)) toast((idx.length > 1 ? idx.length + ' nœuds : ' : 'Nœud : ') + NODE_LABEL[nt].toLowerCase()); });
+  setNodeTypes(idx, nt).then(() => { if (idx.every(i => nodeType(r.line || {}, i) === nt)) toast((idx.length > 1 ? idx.length + tr(' nœuds : ') : tr('Nœud : ')) + NODE_LABEL[nt].toLowerCase()); });
 }
 
 // icônes de la barre (SVG en trait, couleur du texte)
@@ -287,15 +287,15 @@ const NODE_ICONS = {
 const nodeIco = key => sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' }, ...NODE_ICONS[key]());
 
 function initNodeBar() {
-  const hintTxt = { auto: 'tangente automatique', smooth: 'poignées alignées', symmetric: 'poignées alignées et de même longueur', corner: 'poignées indépendantes' };
+  const hintTxt = { auto: 'tangente automatique', smooth: tr('poignées alignées'), symmetric: tr('poignées alignées et de même longueur'), corner: tr('poignées indépendantes') };
   // un seul bouton : le type actuel (icône et nom), qui ouvre la liste des types (N : type suivant au clavier)
   const types = () => { const r = selRoute(), l = r && r.line; return l ? new Set(S.selPts.filter(i => l.points[i]).map(i => nodeType(l, i))) : new Set(); };
-  el.nodeMenu = kebab('Type du nœud', () => {
+  el.nodeMenu = kebab(tr('Type du nœud'), () => {
     const r = selRoute(), l = r && r.line, ts = types(), idx = S.selPts.slice();
     return [...NODE_TYPES.map(t => ({ label: NODE_LABEL[t], note: hintTxt[t], icon: nodeIco(t), checked: ts.size === 1 && ts.has(t), onclick: () => setNodeTypes(idx, t) })), '-',
-      { label: 'Retirer les poignées', note: 'angle, segments droits', icon: nodeIco('none'), onclick: () => setNodeTypes(idx, 'corner', true),
+      { label: tr('Retirer les poignées'), note: 'angle, segments droits', icon: nodeIco('none'), onclick: () => setNodeTypes(idx, 'corner', true),
         disabled: !l || idx.every(i => { const nd = getNode(l, i); return nd && nd.type === 'corner' && !(nd.in || nd.out); }) }];
-  }, { id: 'f-nodetype', cls: 'btn sm ib menubtn', title: 'Type du ou des nœuds sélectionnés (N : type suivant)' });
+  }, { id: 'f-nodetype', cls: 'btn sm ib menubtn', title: tr('Type du ou des nœuds sélectionnés (N : type suivant)') });
   el.nodeCount = h('span', { class: 'sr', 'aria-live': 'polite' }); // lu par les lecteurs d'écran ; le nombre est visible dans l'indication de la barre
   el.nodeBar.replaceChildren(el.nodeCount, el.nodeMenu);
 }
@@ -314,8 +314,8 @@ function syncCtxBar() {
     el.ctxNum.textContent = r.num || '?';
     el.ctxNum.style.background = r.color || unknownBand().color;
     el.ctxNum.style.color = r.text || '#fff';
-    el.ctxName.replaceChildren(h('b', null, r.name || '(sans nom)'), r.grade ? h('span', { class: 'ctxgrade' }, r.grade) : '');
-    el.ctxName.title = (r.num || '?') + ' · ' + (r.name || '(sans nom)') + (r.grade ? ' · ' + r.grade : '');
+    el.ctxName.replaceChildren(h('b', null, r.name || tr('(sans nom)')), r.grade ? h('span', { class: 'ctxgrade' }, r.grade) : '');
+    el.ctxName.title = (r.num || '?') + ' · ' + (r.name || tr('(sans nom)')) + (r.grade ? ' · ' + r.grade : '');
   }
   el.ctxActs.hidden = !on;
   if (!on) return;
@@ -324,30 +324,30 @@ function syncCtxBar() {
   el.extendBtn.hidden = !endSel;
   if (endSel) {
     el.extendBtn.dataset.end = endSel;
-    el.extendBtn.textContent = endSel === 'foot' ? '+ Prolonger le pied' : '+ Prolonger le sommet';
-    el.extendBtn.title = endSel === 'foot' ? 'Passer en Tracer : les clics ajoutent des points sous le pied (Échap : quitter)' : 'Passer en Tracer : les clics ajoutent des points au-dessus du sommet (Échap : quitter)';
+    el.extendBtn.textContent = endSel === 'foot' ? tr('+ Prolonger le pied') : tr('+ Prolonger le sommet');
+    el.extendBtn.title = endSel === 'foot' ? tr('Passer en Tracer : les clics ajoutent des points sous le pied (Échap : quitter)') : tr('Passer en Tracer : les clics ajoutent des points au-dessus du sommet (Échap : quitter)');
     el.extendBtn.setAttribute('aria-pressed', 'false');
   }
   el.nodeBar.hidden = !nodes;
   el.removePtBtn.hidden = !nodes;
   if (nodes) {
-    const many = idx.length > 1, lab = many ? 'Retirer les ' + idx.length + ' points' : 'Retirer le point';
+    const many = idx.length > 1, lab = many ? tr('Retirer les ') + idx.length + ' points' : tr('Retirer le point');
     el.removePtBtn.setAttribute('aria-label', lab);
-    el.removePtBtn.title = lab + ' (Suppr, ou clic droit sur un point)';
+    el.removePtBtn.title = lab + tr(' (Suppr, ou clic droit sur un point)');
   }
   if (nodes) {
     const types = new Set(idx.map(i => nodeType(l, i)));
     const one = types.size === 1 ? [...types][0] : null;
-    el.nodeMenu.replaceChildren(nodeIco(one || 'auto'), h('span', { class: 'lb' }, one ? NODE_LABEL[one] : 'Types mêlés'), h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
-    el.nodeMenu.setAttribute('aria-label', 'Type du nœud : ' + (one ? NODE_LABEL[one] : 'types mêlés'));
-    el.nodeCount.textContent = idx.length > 1 ? idx.length + ' nœuds sélectionnés' : '';
+    el.nodeMenu.replaceChildren(nodeIco(one || 'auto'), h('span', { class: 'lb' }, one ? NODE_LABEL[one] : tr('Types mêlés')), h('span', { class: 'caret', 'aria-hidden': 'true' }, '▾'));
+    el.nodeMenu.setAttribute('aria-label', tr('Type du nœud : ') + (one ? NODE_LABEL[one] : tr('types mêlés')));
+    el.nodeCount.textContent = idx.length > 1 ? idx.length + tr(' nœuds sélectionnés') : '';
   }
 }
 
 function toggleBelay(i) {
   const r = selRoute();
-  if (!r || !r.line || i == null || !r.line.points[i]) return toast('Survolez ou sélectionnez un point de la voie');
-  if (i === r.line.points.length - 1) return toast('Le dernier point est toujours un relais (Maj+B : changer son type)');
+  if (!r || !r.line || i == null || !r.line.points[i]) return toast(tr('Survolez ou sélectionnez un point de la voie'));
+  if (i === r.line.points.length - 1) return toast(tr('Le dernier point est toujours un relais (Maj+B : changer son type)'));
   pushHistory();
   const l = r.line;
   l.belays = l.belays.some(b => b.at === i) ? l.belays.filter(b => b.at !== i) : [...l.belays, { at: i, type: '' }].sort((a, b) => a.at - b.at);
@@ -359,34 +359,34 @@ function toggleBelay(i) {
 function toggleBelaySel() {
   const r = selRoute(); if (!r || !r.line) return;
   const l = r.line, last = l.points.length - 1, idx = S.selPts.filter(i => l.points[i] && i !== last);
-  if (!idx.length) return toast('Le dernier point est toujours un relais (Maj+B : changer son type)');
+  if (!idx.length) return toast(tr('Le dernier point est toujours un relais (Maj+B : changer son type)'));
   const all = idx.every(i => l.belays.some(b => b.at === i));
   pushHistory();
   l.belays = all ? l.belays.filter(b => !idx.includes(b.at)) : [...l.belays, ...idx.filter(i => !l.belays.some(b => b.at === i)).map(i => ({ at: i, type: '' }))].sort((a, b) => a.at - b.at);
   renderSvg(); updateStatus();
-  toast(all ? idx.length + ' relais retirés' : 'Relais sur ' + idx.length + ' nœuds');
+  toast(all ? idx.length + tr(' relais retirés') : tr('Relais sur ') + idx.length + tr(' nœuds'));
 }
 
 // Maj+B sur plusieurs nœuds : tous les relais sélectionnés prennent le type qui suit celui du premier d'entre eux
 function cycleBelaySel() {
   const r = selRoute(); if (!r || !r.line) return;
   const l = r.line, rel = S.selPts.filter(i => l.points[i] && belayAt(l, i) !== null);
-  if (!rel.length) return toast('Aucun relais dans la sélection (B : en faire des relais)');
+  if (!rel.length) return toast(tr('Aucun relais dans la sélection (B : en faire des relais)'));
   const ids = S.belayTypes.map(b => b.id), eff = belayAt(l, rel[0]) || S.belayDefault;
   const next = ids[(ids.indexOf(eff) + 1) % ids.length];
   pushHistory();
   for (const i of rel) setBelayType(l, i, next === S.belayDefault ? '' : next);
   renderSvg(); updateStatus();
-  toast('Relais : ' + belayLabel(next));
+  toast(tr('Relais : ') + belayLabel(next));
 }
 
 // Maj+B : type de relais suivant (dans l'ordre de la légende) sur le point survolé ou sélectionné ;
 // le type par défaut du thème s'écrit « vide », jamais en dur.
 function cycleBelay(i) {
   const r = selRoute();
-  if (!r || !r.line || i == null || !r.line.points[i]) return toast('Survolez ou sélectionnez un point de la voie');
+  if (!r || !r.line || i == null || !r.line.points[i]) return toast(tr('Survolez ou sélectionnez un point de la voie'));
   const cur = belayAt(r.line, i);
-  if (cur === null) return toast('Ce point n\'est pas un relais (B : en faire un relais)');
+  if (cur === null) return toast(tr('Ce point n\'est pas un relais (B : en faire un relais)'));
   const ids = S.belayTypes.map(b => b.id);
   const eff = cur || S.belayDefault;
   const next = ids[(ids.indexOf(eff) + 1) % ids.length];
@@ -394,7 +394,7 @@ function cycleBelay(i) {
   setBelayType(r.line, i, next === S.belayDefault ? '' : next);
   S.selPt = i;
   renderSvg(); updateStatus();
-  toast('Relais : ' + belayLabel(next));
+  toast(tr('Relais : ') + belayLabel(next));
 }
 
 

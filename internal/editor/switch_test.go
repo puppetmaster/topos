@@ -93,7 +93,7 @@ func TestLocalSwitcher(t *testing.T) {
 		t.Errorf("nouveau topo invalide : %v", err)
 	}
 	if tp, err := model.Load(nt); err == nil {
-		if errs := topoErrors(tp); len(errs) != 0 {
+		if errs := topoErrors(tp, "fr"); len(errs) != 0 {
 			t.Errorf("nouveau topo avec des erreurs : %v", errs)
 		}
 	}

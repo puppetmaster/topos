@@ -138,7 +138,7 @@
     qr-draw(a.qr, 22mm * k),
     stack(spacing: 1.6mm * k,
       text(size: 9pt * k, weight: "bold", a.route_label),
-      ..a.points.map(p => text(size: 8.5pt * k)[#strong(p.label + " :") #p.coords]),
+      ..a.points.map(p => text(size: 8.5pt * k)[#strong(p.label + L.colon) #p.coords]),
       text(size: 7.5pt * k, fill: c-muted, style: "italic", a.hint))))
 
 // ---- interdictions et avertissements ------------------------------------
@@ -160,7 +160,7 @@
         set par(leading: 0.42em, spacing: 0pt)
         stack(spacing: 1.1mm,
           text(size: warn-size * 0.9, tracking: 0.06em, upper(warn-word)),
-          ..items.map(it => [#if it.at("prefix", default: "") != "" [#it.prefix : ]#md(it.text)]))
+          ..items.map(it => [#if it.at("prefix", default: "") != "" [#it.prefix#L.colon ]#md(it.text)]))
       })))
 }
 #let warn-gap = 2.5mm
@@ -641,7 +641,7 @@
     let dash = if st == "sentier" { (array: (t * 2.4, t * 1.8), phase: 0pt) } else if st == "limite" { (array: (t * 3.4, t * 1.8), phase: 0pt) } else if st == "rappel" { (array: (t * 3.6, t * 1.4, t * 0.6, t * 1.4), phase: 0pt) } else { none }
     box(width: d, height: d, place(top + left, curve(stroke: (paint: col, thickness: t, cap: "round", dash: dash),
       curve.move((0pt, d * 0.7)), curve.cubic((d * 0.35, d * 0.7), (d * 0.45, d * 0.3), (d, d * 0.3)))))
-  } else { picto-img(e.picto, d) })) + h(1.2mm) + text(weight: "bold", e.label) + if e.at("detail", default: "") != "" { [ : ] + e.detail })
+  } else { picto-img(e.picto, d) })) + h(1.2mm) + text(weight: "bold", e.label) + if e.at("detail", default: "") != "" { [#L.colon ] + e.detail })
 // Légende unique du document (data.legend), sous la table des secteurs : titre, puis les
 // entrées en colonnes, w de large.
 #let doc-legend(w) = {
@@ -658,7 +658,7 @@
 #let photo-caption(p) = {
   if p.caption != "" or p.credit != "" {
     v(1.2mm)
-    align(right, text(size: 7pt * k, style: "italic", fill: c-muted)[#md(p.caption)#if p.caption != "" and p.credit != "" [ — ]#if p.credit != "" [#L.photo : #p.credit]])
+    align(right, text(size: 7pt * k, style: "italic", fill: c-muted)[#md(p.caption)#if p.caption != "" and p.credit != "" [ — ]#if p.credit != "" [#L.photo#L.colon #p.credit]])
   }
 }
 
@@ -796,7 +796,7 @@
       grid(columns: (1fr, 1fr), rows: (half, half), gutter: g, ..art.map(tile))
     })
     if art.len() > 0 { bg(rect(width: bw, height: bh, fill: black.transparentize(62%))) }
-    let by = data.authors.filter(a => a.role == "Auteur").map(a => a.names.join(", ")).join(", ")
+    let by = data.authors.filter(a => a.role in ("Auteur", "Author")).map(a => a.names.join(", ")).join(", ")
     place(center + horizon, block(width: calc.min(fw * 0.78, 190mm), fill: rgb(data.colors.background),
       radius: 5mm * k, inset: (x: 14mm * k, y: 12mm * k), {
         set align(center)
@@ -828,7 +828,7 @@
     str(nroutes) + " " + L.routes,
   ).filter(x => x != none).join(" · ")
   let intro = data.intro.split("\n\n").map(p => p.trim()).find(p => p != "" and not p.starts-with("#") and not p.starts-with("!"))
-  let by = data.authors.filter(a => a.role == "Auteur").map(a => a.names.join(", ")).join(", ")
+  let by = data.authors.filter(a => a.role in ("Auteur", "Author")).map(a => a.names.join(", ")).join(", ")
   place(center + horizon, block(width: calc.min(fw * 0.74, 160mm), fill: rgb(data.colors.background),
     radius: 4mm * k, inset: (x: 11mm * k, y: 10mm * k), {
       set align(center)
@@ -890,8 +890,8 @@
   v(3mm * k)
   grid(columns: (1fr, 1fr), column-gutter: 14mm * k, align: (left + top, center + top),
     grid(columns: (auto, 1fr), column-gutter: 5mm, row-gutter: 2.5mm, align: (right + top, left + top),
-      ..data.authors.map(a => (strong(a.role + (if a.role in ("Auteur", "Author") and a.names.len() > 1 { "s" }) + " :"), a.names.join(", "))).flatten(),
-      ..if data.date != "" { (strong(L.published + " :"), data.date) } else { () }),
+      ..data.authors.map(a => (strong(a.role + (if a.role in ("Auteur", "Author") and a.names.len() > 1 { "s" }) + L.colon), a.names.join(", "))).flatten(),
+      ..if data.date != "" { (strong(L.published + L.colon), data.date) } else { () }),
     if data.license != "" [
       #L.license \
       #strong(data.license) \
@@ -1275,7 +1275,7 @@
   let desc-in = if sec.description != "" or sec.approach != "" {
     {
       if sec.description != "" { text(size: 8.5pt * k, md(sec.description)) }
-      if sec.approach != "" { text(size: 8pt * k, fill: c-muted)[ #strong[Approche :] #md(sec.approach)] }
+      if sec.approach != "" { text(size: 8pt * k, fill: c-muted)[ #strong(L.approach + L.colon) #md(sec.approach)] }
     }
   }
   let desc = if desc-in == none { none } else {
@@ -1752,12 +1752,12 @@
     title-rule(sec.name, size: 17pt, mark: el-mark(sec, "title", sec.slug, cw, h, x: mg))
     v(3mm)
     if sec.description != "" { block(width: cw, text(size: 8.5pt * k, md(sec.description))) }
-    if sec.approach != "" { block(width: cw, text(size: 8pt * k, fill: c-muted)[#strong[Approche :] #md(sec.approach)]) }
+    if sec.approach != "" { block(width: cw, text(size: 8pt * k, fill: c-muted)[#strong(L.approach + L.colon) #md(sec.approach)]) }
   }
   let parts = sec.parts
   let nums(pt) = pt.routes.map(i => sec.routes.at(i).num)
   let table = block(width: cw, above: 3mm, align(center, text(size: 9pt * k)[
-    #strong(L.at("parts", default: "Sous-secteurs") + " :")
+    #strong(L.at("parts", default: "Sous-secteurs") + L.colon)
     #parts.map(pt => {
       let n = nums(pt)
       if n.len() == 0 { pt.name } else if n.len() == 1 { [#pt.name (#n.first())] } else { [#pt.name (#n.first()–#n.last())] }
@@ -1858,7 +1858,7 @@
       v(3mm * k)
       if st.approach != "" or st.position != "" {
         align(center, text(size: 8.5pt * k, fill: c-muted)[
-          #if st.approach != "" [#strong(L.access + " :") #md(st.approach)]#if st.approach != "" and st.position != "" [ · ]#if st.position != "" [#L.position : #st.position]])
+          #if st.approach != "" [#strong(L.access + L.colon) #md(st.approach)]#if st.approach != "" and st.position != "" [ · ]#if st.position != "" [#L.position#L.colon #st.position]])
         v(2mm * k)
       }
       if st.description != "" { block(width: ow, text(size: 9pt * k, md(st.description))) }

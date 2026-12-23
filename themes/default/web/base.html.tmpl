@@ -51,7 +51,7 @@
 </footer>
 {{end}}
 
-{{define "warnbanner"}}<div class="warning" role="note" aria-label="{{.Label}}"><span class="warn-sign" aria-hidden="true"></span><div class="warn-body"><strong class="warn-word">{{.Label}}</strong><ul>{{range .Items}}<li>{{if .Prefix}}<strong>{{.Prefix}} :</strong> {{end}}{{.Text}}</li>{{end}}</ul></div></div>{{end}}
+{{define "warnbanner"}}<div class="warning" role="note" aria-label="{{.Label}}"><span class="warn-sign" aria-hidden="true"></span><div class="warn-body"><strong class="warn-word">{{.Label}}</strong><ul>{{range .Items}}<li>{{if .Prefix}}<strong>{{.Prefix}}{{$.Colon}}</strong> {{end}}{{.Text}}</li>{{end}}</ul></div></div>{{end}}
 
 {{define "warnsign"}}<span class="warn-sign" role="img" aria-label="{{.}}" title="{{.}}"></span>{{end}}
 
@@ -63,10 +63,10 @@
     {{range .Points}}
     <li class="point">
       <strong class="point-name">{{.Title}}</strong>
-      <button type="button" class="coords" data-copy="{{.Coords}}" data-done="{{$.Labels.copied}}" aria-label="{{$.Labels.copy}} : {{.Title}}" title="{{$.Labels.copy}}">{{.Coords}}</button>
+      <button type="button" class="coords" data-copy="{{.Coords}}" data-done="{{$.Labels.copied}}" aria-label="{{$.Labels.copy}}{{$.Labels.colon}} {{.Title}}" title="{{$.Labels.copy}}">{{.Coords}}</button>
       <a class="button point-go" href="{{.OSM}}" rel="noopener noreferrer" aria-label="{{.RouteLabel}}">{{$.Labels.route_short}}</a>
       <details class="point-more" data-pop>
-        <summary aria-label="{{$.Labels.more_links}} : {{.Title}}" title="{{$.Labels.more_links}}"><span aria-hidden="true">⋯</span></summary>
+        <summary aria-label="{{$.Labels.more_links}}{{$.Labels.colon}} {{.Title}}" title="{{$.Labels.more_links}}"><span aria-hidden="true">⋯</span></summary>
         <div class="point-menu">
           <a href="{{.Geo}}">{{$.Labels.maps_app}}</a>
           <a href="{{.Google}}" rel="noopener noreferrer">{{$.Labels.google_maps}}</a>

@@ -5,23 +5,23 @@
 // ---------- routage ----------
 const errorPage = (title, msg, file, back) => {
   document.title = title + ' · Croquis';
-  $('#app').replaceChildren(h('div', { class: 'shell' }, appHeader({ active: back && back.active || 'topos', web: null, crumbs: [{ label: back && back.label || 'Topos', href: back && back.href || '/edit' }, { label: title }] }),
+  $('#app').replaceChildren(h('div', { class: 'shell' }, appHeader({ active: back && back.active || 'topos', web: null, crumbs: [{ label: back && back.label || tr('Topos'), href: back && back.href || '/edit' }, { label: title }] }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       h('div', { class: 'banner', role: 'alert' }, h('div', null, h('strong', null, title), h('p', { class: 'errmsg' }, msg),
-        file ? h('p', { class: 'note' }, 'Fichier à corriger : ', h('code', null, file)) : null)),
-      h('p', null, h('a', { class: 'btn', href: back && back.href || '/edit' }, '← ' + (back && back.label || 'Topos')))))));
+        file ? h('p', { class: 'note' }, tr('Fichier à corriger : '), h('code', null, file)) : null)),
+      h('p', null, h('a', { class: 'btn', href: back && back.href || '/edit' }, '← ' + (back && back.label || tr('Topos'))))))));
 };
 
 const RESERVED_TOP = new Set(['sites', 'topo', 'site']);
 async function main() {
   const app = $('#app');
   try { WS = await api('/api/workspace'); } catch (e) {
-    app.replaceChildren(h('p', { style: { padding: '2rem' } }, 'Impossible d\'ouvrir ce dossier : ' + e.message));
+    app.replaceChildren(h('p', { style: { padding: '2rem' } }, tr('Impossible d\'ouvrir ce dossier : ') + e.message));
     return;
   }
   if (WS.standalone) { // topo autonome : un seul topo, son identifiant est stable ; il doit se charger
     CTX.topo = WS.topos[0].slug;
-    try { topo = await api('/api/topo'); } catch (e) { errorPage('Ce topo ne peut pas s\'ouvrir', WS.topos[0].error || e.message, WS.topos[0].error_file || null); return; }
+    try { topo = await api('/api/topo'); } catch (e) { errorPage(tr('Ce topo ne peut pas s\'ouvrir'), WS.topos[0].error || e.message, WS.topos[0].error_file || null); return; }
   }
   const parts = location.pathname.replace(/^\/edit\/?/, '').split('/').filter(Boolean).map(safeDecode);
   const go = href => location.replace(href);
@@ -41,30 +41,30 @@ async function main() {
   if (parts[0] === 'sites' && parts.length === 1) { await PAGES.sites(); return; }
   if (parts[0] === 'topo' && parts.length >= 2 && (parts.length <= 3 || (parts[2] === '_pages' && parts.length <= 5))) {
     const tab = { undefined: '', _infos: '-infos', _apparence: '-theme', _pages: '-pages' }[parts[2]];
-    if (tab === undefined) { errorPage('Page inconnue', 'Cette adresse ne mène à aucune page de l\'éditeur.'); return; }
+    if (tab === undefined) { errorPage(tr('Page inconnue'), tr('Cette adresse ne mène à aucune page de l\'éditeur.')); return; }
     const ts = WS.topos.find(x => x.slug === parts[1]);
-    if (!ts) { errorPage('Topo introuvable', 'Aucun topo « ' + parts[1] + ' » dans ce dossier.'); return; }
-    if (ts.error) { errorPage('Ce topo ne peut pas s\'ouvrir', ts.error, ts.error_file || null); return; } // déjà connu : pas de requête vouée à l'échec
+    if (!ts) { errorPage(tr('Topo introuvable'), tr('Aucun topo « ') + parts[1] + tr(' » dans ce dossier.')); return; }
+    if (ts.error) { errorPage(tr('Ce topo ne peut pas s\'ouvrir'), ts.error, ts.error_file || null); return; } // déjà connu : pas de requête vouée à l'échec
     CTX.topo = ts.slug;
-    try { topo = await api('/api/topo'); } catch (e) { errorPage('Ce topo ne peut pas s\'ouvrir', e.message, ts.error_file || null); return; }
+    try { topo = await api('/api/topo'); } catch (e) { errorPage(tr('Ce topo ne peut pas s\'ouvrir'), e.message, ts.error_file || null); return; }
     await PAGES['topo' + tab](ts.slug, parts.slice(3).join('/'));
     return;
   }
   if (parts[0] === 'site' && parts.length >= 2 && (parts.length <= 3 || (parts.length === 4 && parts[2] === '_pages'))) {
     const sc = WS.sites.find(x => x.slug === parts[1]);
-    const back = { active: 'sites', label: 'Sites', href: '/edit/sites' };
-    if (!sc) { errorPage('Site introuvable', 'Aucun site « ' + parts[1] + ' » dans ce dossier.', null, back); return; }
-    if (sc.error) { errorPage('Ce site ne peut pas s\'ouvrir', sc.error, sc.error_file, back); return; }
+    const back = { active: 'sites', label: tr('Sites'), href: '/edit/sites' };
+    if (!sc) { errorPage(tr('Site introuvable'), tr('Aucun site « ') + parts[1] + tr(' » dans ce dossier.'), null, back); return; }
+    if (sc.error) { errorPage(tr('Ce site ne peut pas s\'ouvrir'), sc.error, sc.error_file, back); return; }
     CTX.topo = chooseTopoFor(sc);
-    try { topo = await api('/api/topo'); } catch (e) { errorPage('Aperçu impossible', 'Le topo « ' + CTX.topo + ' » qui sert à l\'aperçu de ce site ne se charge pas : ' + e.message, null, back); return; }
+    try { topo = await api('/api/topo'); } catch (e) { errorPage(tr('Aperçu impossible'), tr('Le topo « ') + CTX.topo + tr(' » qui sert à l\'aperçu de ce site ne se charge pas : ') + e.message, null, back); return; }
     if (parts.length === 2) await PAGES.site(parts[1]);
     else if (parts[2] === '_infos') await PAGES['site-infos'](parts[1]);
     else if (parts[2] === '_pages') await PAGES['site-pages'](parts[1], parts[3] || '');
-    else if (parts[2].startsWith('_')) errorPage('Page inconnue', 'Cette adresse ne mène à aucune page de l\'éditeur.', null, back);
+    else if (parts[2].startsWith('_')) errorPage(tr('Page inconnue'), tr('Cette adresse ne mène à aucune page de l\'éditeur.'), null, back);
     else await editorPage(parts[1], parts[2]);
     return;
   }
-  errorPage('Page inconnue', 'Cette adresse ne mène à aucune page de l\'éditeur.');
+  errorPage(tr('Page inconnue'), tr('Cette adresse ne mène à aucune page de l\'éditeur.'));
 }
 // les pages (library.js, topo.js, site.js, theme.js) sont chargées après ce fichier : on démarre quand tout est là
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', main); else main();
@@ -96,19 +96,19 @@ async function legacySector(slug) {
   CTX.topo = WS.standalone ? WS.topos[0].slug : null;
   if (found.length === 1) { location.replace('/edit/site/' + enc(found[0].site) + '/' + enc(found[0].slug)); return; }
   if (found.length > 1) { choicePage(slug, found); return; }
-  errorPage('Secteur introuvable', 'Aucun secteur « ' + slug + ' ».', null, { active: 'sites', label: 'Sites', href: '/edit/sites' });
+  errorPage(tr('Secteur introuvable'), tr('Aucun secteur « ') + slug + ' ».', null, { active: 'sites', label: tr('Sites'), href: '/edit/sites' });
 }
 
 // Page de choix : l'adresse /edit/<secteur> désigne des secteurs de même identifiant dans plusieurs sites.
 function choicePage(slug, found) {
-  setTitle(false, 'Quel secteur ?');
+  setTitle(false, tr('Quel secteur ?'));
   const app = $('#app');
   app.className = '';
-  app.replaceChildren(h('div', { class: 'shell' }, appHeader({ active: 'sites', web: null, crumbs: [{ label: 'Sites', href: '/edit/sites' }, { label: 'Quel secteur ?' }] }),
+  app.replaceChildren(h('div', { class: 'shell' }, appHeader({ active: 'sites', web: null, crumbs: [{ label: tr('Sites'), href: '/edit/sites' }, { label: tr('Quel secteur ?') }] }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
-      h('h1', null, 'Quel secteur ouvrir ?'),
-      h('p', { class: 'helpline' }, 'Plusieurs sites ont un secteur « ' + slug + ' » : cette ancienne adresse ne suffit plus. Choisissez le site.'),
-      h('ul', { class: 'choicelist' }, found.map(x => h('li', null, h('a', { class: 'btn', href: '/edit/site/' + enc(x.site) + '/' + enc(x.slug) }, h('strong', null, x.name), h('span', { class: 'muted' }, ' — site ' + nameOf(x.site, WS.sites))))))))));
+      h('h1', null, tr('Quel secteur ouvrir ?')),
+      h('p', { class: 'helpline' }, tr('Plusieurs sites ont un secteur « ') + slug + tr(' » : cette ancienne adresse ne suffit plus. Choisissez le site.')),
+      h('ul', { class: 'choicelist' }, found.map(x => h('li', null, h('a', { class: 'btn', href: '/edit/site/' + enc(x.site) + '/' + enc(x.slug) }, h('strong', null, x.name), h('span', { class: 'muted' }, tr(' — site ') + nameOf(x.site, WS.sites))))))))));
 }
 
 // ---------- éditeur de secteur ----------
@@ -120,7 +120,7 @@ async function editorPage(siteArg, slugArg) {
   site = siteArg; slug = slugArg;
   API = secAPI(site, slug); // toutes les requêtes du secteur passent par la route de son site
   try { data = await api(API); } catch (e) {
-    $('#app').replaceChildren(h('p', { style: { padding: '2rem' } }, 'Secteur introuvable : ' + site + '/' + slug + ' — ', h('a', { href: '/edit' }, 'retour')));
+    $('#app').replaceChildren(h('p', { style: { padding: '2rem' } }, tr('Secteur introuvable : ') + site + '/' + slug + ' — ', h('a', { href: '/edit' }, tr('retour'))));
     return;
   }
   setTitle(false, data.name, siteName());

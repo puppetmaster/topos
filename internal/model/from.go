@@ -1,8 +1,7 @@
 package model
 
 import (
-	"errors"
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
 )
 
 // From : départ commun d'une voie avec une autre (une variante, par exemple).
@@ -40,7 +39,7 @@ func RouteByNum(routes []*Route, num string) *Route {
 func (s *Sector) RouteByNum(num string) *Route { return RouteByNum(s.Routes, num) }
 
 // ErrFrom décrit un départ commun inutilisable.
-var ErrFrom = errors.New("départ commun invalide")
+var ErrFrom = i18n.New("départ commun invalide")
 
 // EffectiveLine renvoie le tracé complet de r parmi routes : celui de la
 // référence du pied au relais de départ, puis le tracé propre de r (le premier
@@ -59,20 +58,20 @@ func effLine(routes []*Route, r *Route, depth int, seen map[*Route]bool) (*Line,
 		return l, nil
 	}
 	if seen[r] || depth > MaxFromDepth {
-		return nil, fmt.Errorf("%w : chaîne circulaire ou trop longue (voie %s)", ErrFrom, r.Num)
+		return nil, i18n.Errorf("%w : chaîne circulaire ou trop longue (voie %s)", ErrFrom, r.Num)
 	}
 	seen[r] = true
 	defer delete(seen, r)
 	ref := RouteByNum(routes, l.From.Route)
 	switch {
 	case ref == r:
-		return nil, fmt.Errorf("%w : la voie %q part d'elle-même", ErrFrom, l.From.Route)
+		return nil, i18n.Errorf("%w : la voie %q part d'elle-même", ErrFrom, l.From.Route)
 	case ref == nil:
-		return nil, fmt.Errorf("%w : la voie %q n'existe pas", ErrFrom, l.From.Route)
+		return nil, i18n.Errorf("%w : la voie %q n'existe pas", ErrFrom, l.From.Route)
 	case ref.Line == nil || len(ref.Line.Points) < 2:
-		return nil, fmt.Errorf("%w : la voie %q n'a pas de tracé", ErrFrom, ref.Num)
+		return nil, i18n.Errorf("%w : la voie %q n'a pas de tracé", ErrFrom, ref.Num)
 	case ref.Line.Photo != l.Photo:
-		return nil, fmt.Errorf("%w : la voie %q est sur une autre photo", ErrFrom, ref.Num)
+		return nil, i18n.Errorf("%w : la voie %q est sur une autre photo", ErrFrom, ref.Num)
 	}
 	re, err := effLine(routes, ref, depth+1, seen)
 	if err != nil {
@@ -102,11 +101,11 @@ func junction(re *Line, ref *Route, f *From) (idx, k int, err error) {
 	ends := re.PitchEnds()
 	switch {
 	case f.Belay != 0 && f.Point != 0:
-		return 0, 0, fmt.Errorf("%w : belay ou point, pas les deux", ErrFrom)
+		return 0, 0, i18n.Errorf("%w : belay ou point, pas les deux", ErrFrom)
 	case f.Point != 0:
 		own := len(ref.Line.Points)
 		if f.Point < 1 || f.Point > own-1 {
-			return 0, 0, fmt.Errorf("%w : la voie %q n'a pas de point %d (points 1 à %d)", ErrFrom, ref.Num, f.Point, own-1)
+			return 0, 0, i18n.Errorf("%w : la voie %q n'a pas de point %d (points 1 à %d)", ErrFrom, ref.Num, f.Point, own-1)
 		}
 		idx = len(re.Points) - own + f.Point
 		for _, e := range ends[:len(ends)-1] {
@@ -118,7 +117,7 @@ func junction(re *Line, ref *Route, f *From) (idx, k int, err error) {
 	}
 	k = f.Belay
 	if k < 1 || k > len(ends)-1 {
-		return 0, 0, fmt.Errorf("%w : la voie %q n'a pas de relais %d (%d relais intermédiaire(s))", ErrFrom, ref.Num, k, len(ends)-1)
+		return 0, 0, i18n.Errorf("%w : la voie %q n'a pas de relais %d (%d relais intermédiaire(s))", ErrFrom, ref.Num, k, len(ends)-1)
 	}
 	return ends[k-1], k, nil
 }

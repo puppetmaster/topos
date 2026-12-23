@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"errors"
 	"fmt"
 	"io/fs"
@@ -97,16 +99,16 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 		return nil, err
 	}
 	if len(t.Sites) != 1 || !t.Sites[0].Implicit {
-		return nil, errors.New("ce topo est déjà au format à sites : rien à convertir")
+		return nil, i18n.New("ce topo est déjà au format à sites : rien à convertir")
 	}
 	for _, is := range t.Check() {
 		if !is.Warning {
-			return nil, fmt.Errorf("le topo est invalide, corrigez-le avant de le convertir (croquis check) : %s", is)
+			return nil, i18n.Errorf("le topo est invalide, corrigez-le avant de le convertir (croquis check) : %s", is)
 		}
 	}
 	slug := Slugify(t.Title)
 	if !ValidSlug(slug) || ReservedSiteSlug(slug) {
-		return nil, fmt.Errorf("le titre %q ne donne pas un identifiant de site utilisable (%q) ; modifiez le titre", t.Title, slug)
+		return nil, i18n.Errorf("le titre %q ne donne pas un identifiant de site utilisable (%q) ; modifiez le titre", t.Title, slug)
 	}
 	siteRel := path.Join(SitesDir, slug)
 	root, err := os.OpenRoot(dir)
@@ -115,7 +117,7 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 	}
 	defer func() { _ = root.Close() }() // lecture seule
 	if _, err := root.Lstat(SitesDir); err == nil {
-		return nil, fmt.Errorf("%s existe déjà : conversion refusée (rien n'est écrasé)", SitesDir)
+		return nil, i18n.Errorf("%s existe déjà : conversion refusée (rien n'est écrasé)", SitesDir)
 	}
 	p := &MigratePlan{Dir: dir, Slug: slug, Name: t.Title, siteRel: siteRel, sectorOut: map[string][]byte{}}
 	for _, s := range t.Sites[0].Sectors {
@@ -188,7 +190,7 @@ func PlanMigrate(dir string) (*MigratePlan, error) {
 			return nil, err
 		}
 		if st, err := root.Lstat(r); err != nil || !st.Mode().IsRegular() {
-			return nil, fmt.Errorf("image %s introuvable ou irrégulière : conversion refusée", r)
+			return nil, i18n.Errorf("image %s introuvable ou irrégulière : conversion refusée", r)
 		}
 		moved[r] = true
 		imgs = append(imgs, r)
@@ -341,7 +343,7 @@ func unreferencedImages(dir string, rel func(string) string, used func(string) b
 // migrateHook : point d'arrêt des tests (échec simulé après les déplacements).
 var migrateHook func() error
 
-var errChanged = errors.New("chemin réécrit")
+var errChanged = i18n.New("chemin réécrit")
 
 // Describe décrit le plan (sortie de --dry-run).
 func (p *MigratePlan) Describe() string {
@@ -400,7 +402,7 @@ func (p *MigratePlan) Apply() (err error) {
 		return nil
 	}
 	if _, e := root.Lstat(p.siteRel); e == nil {
-		return fmt.Errorf("%s existe déjà : conversion refusée", p.siteRel)
+		return i18n.Errorf("%s existe déjà : conversion refusée", p.siteRel)
 	}
 	if err := mkdirs(p.siteRel); err != nil {
 		return err
@@ -411,13 +413,13 @@ func (p *MigratePlan) Apply() (err error) {
 	undo = append(undo, func() { _ = root.Remove(path.Join(p.siteRel, SiteFile)) })
 	for _, m := range p.Moves {
 		if _, e := root.Lstat(m.To); e == nil {
-			return fmt.Errorf("%s existe déjà : conversion refusée", m.To)
+			return i18n.Errorf("%s existe déjà : conversion refusée", m.To)
 		}
 		if err := mkdirs(path.Dir(m.To)); err != nil {
 			return err
 		}
 		if err := root.Rename(m.From, m.To); err != nil {
-			return fmt.Errorf("déplacement de %s : %w", m.From, err)
+			return i18n.Errorf("déplacement de %s : %w", m.From, err)
 		}
 		from, to := m.From, m.To
 		undo = append(undo, func() { _ = root.Rename(to, from) })
@@ -451,11 +453,11 @@ func (p *MigratePlan) Apply() (err error) {
 	// le résultat doit se charger, valider, et contenir les mêmes voies
 	t, err := Load(p.Dir)
 	if err != nil {
-		return fmt.Errorf("contrôle après conversion : %w (conversion annulée)", err)
+		return i18n.Errorf("contrôle après conversion : %w (conversion annulée)", err)
 	}
 	for _, is := range t.Check() {
 		if !is.Warning {
-			return fmt.Errorf("contrôle après conversion : %s (conversion annulée)", is)
+			return i18n.Errorf("contrôle après conversion : %s (conversion annulée)", is)
 		}
 	}
 	n := 0
@@ -463,7 +465,7 @@ func (p *MigratePlan) Apply() (err error) {
 		n += len(s.Routes)
 	}
 	if len(t.Sites) != 1 || t.Sites[0].Implicit || n != p.Routes {
-		return fmt.Errorf("contrôle après conversion : %d site(s), %d voie(s) au lieu de %d (conversion annulée)", len(t.Sites), n, p.Routes)
+		return i18n.Errorf("contrôle après conversion : %d site(s), %d voie(s) au lieu de %d (conversion annulée)", len(t.Sites), n, p.Routes)
 	}
 	return nil
 }

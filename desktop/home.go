@@ -1,10 +1,10 @@
 package main
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/puppetmaster/topos/internal/editor"
+	"github.com/puppetmaster/topos/internal/i18n"
 )
 
 // home : page d'accueil servie dans la fenêtre (assets Wails) : l'accueil commun de topo
@@ -26,7 +26,7 @@ func (d *desk) home() http.Handler {
 // GitHub ou Codeberg, sites publiés).
 func (d *desk) openURL(u string) error {
 	if d.app == nil {
-		return errors.New("application pas encore prête")
+		return i18n.New("application pas encore prête")
 	}
 	return d.app.Browser.OpenURL(u)
 }

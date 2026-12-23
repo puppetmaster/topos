@@ -1,8 +1,9 @@
 package cli
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -36,9 +37,9 @@ func serveLoop(ctx context.Context, base editor.Options, root string, app bool) 
 			return err
 		}
 	case app:
-		return errors.New("croquis serve --app : dossier manquant")
+		return i18n.New("croquis serve --app : dossier manquant")
 	case !loopbackAddr(base.Addr):
-		return errors.New("l'accueil (croquis serve sans dossier) n'est servi que sur cette machine : donnez un dossier, ou --addr 127.0.0.1:…")
+		return i18n.New("l'accueil (croquis serve sans dossier) n'est servi que sur cette machine : donnez un dossier, ou --addr 127.0.0.1:…")
 	}
 	recents := recent.Default()
 	next := make(chan string, 1)
@@ -55,7 +56,7 @@ func serveLoop(ctx context.Context, base editor.Options, root string, app bool) 
 			select {
 			case next <- d:
 			default:
-				return "", errors.New("un changement de dossier est déjà en cours")
+				return "", i18n.New("un changement de dossier est déjà en cours")
 			}
 			mu.Lock()
 			q := ""
@@ -71,7 +72,7 @@ func serveLoop(ctx context.Context, base editor.Options, root string, app bool) 
 			select {
 			case next <- "":
 			default:
-				return "", errors.New("un changement de dossier est déjà en cours")
+				return "", i18n.New("un changement de dossier est déjà en cours")
 			}
 			return "/", nil
 		}
@@ -117,14 +118,14 @@ func serveLoop(ctx context.Context, base editor.Options, root string, app bool) 
 			time.Sleep(300 * time.Millisecond) // la réponse part avant l'arrêt
 			cancel()
 			if err := <-done; err != nil {
-				fmt.Println("croquis serve :", err)
+				fmt.Println(i18n.S("croquis serve :"), err)
 			}
 			mu.Lock()
 			cur = d
 			mu.Unlock()
 			if d != "" {
 				sw.Parent = parentOf(d)
-				fmt.Println("croquis serve : ouverture de", d)
+				fmt.Println(i18n.S("croquis serve : ouverture de"), d)
 			}
 		}
 	}
@@ -142,7 +143,7 @@ func serveHome(ctx context.Context, addr string, sw *editor.LocalSwitcher, versi
 	srv := &http.Server{Handler: editor.HomeHandler(editor.HomeOptions{Switcher: sw, Version: version, Hosts: hosts}), ReadHeaderTimeout: 10 * time.Second}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
-	fmt.Printf("croquis serve : accueil http://%s/  (Ctrl+C pour arrêter)\n", ln.Addr())
+	fmt.Print(i18n.S("croquis serve : accueil http://%s/  (Ctrl+C pour arrêter)\n", ln.Addr()))
 	stop := func() {
 		sh, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -196,7 +197,7 @@ func appFolders(chosen string, recents []string) (open, root string, err error) 
 		}
 	}
 	d := filepath.Join(chosen, "mon-topo")
-	if _, err := model.CreateTopo(d, "Mon topo", false); err != nil {
+	if _, err := model.CreateTopo(d, i18n.S("Mon topo"), false); err != nil {
 		return "", "", err
 	}
 	return d, chosen, nil

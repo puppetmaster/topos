@@ -39,15 +39,15 @@ const Autosave = (function () {
     const inert = () => !!(cfg.readOnly && cfg.readOnly());
 
     function info(snap0) {
-      if (inert()) return { state: 'ro', text: 'Lecture seule' };
-      if (conflict) return { state: 'conflict', text: 'Conflit : modifié ailleurs' };
-      if (saving) return { state: 'saving', text: 'Enregistrement…' };
+      if (inert()) return { state: 'ro', text: tr('Lecture seule') };
+      if (conflict) return { state: 'conflict', text: tr('Conflit : modifié ailleurs') };
+      if (saving) return { state: 'saving', text: tr('Enregistrement…') };
       const snap = snap0 || cfg.snapshot();
-      if (offline) return { state: 'offline', text: 'Non enregistré : serveur injoignable (nouvel essai dans ' + Math.ceil(offline.in / 1000) + ' s)' };
-      if (refused && refused.key === snap.key) return { state: 'blocked', text: 'Non enregistré : ' + refused.msg };
-      if (snap.problems.length) return { state: 'blocked', text: 'Non enregistré : ' + snap.problems[0] };
-      if (snap.key !== cfg.saved()) return { state: 'pending', text: 'Enregistrement…' };
-      return { state: 'ok', text: 'Enregistré' };
+      if (offline) return { state: 'offline', text: tr('Non enregistré : serveur injoignable (nouvel essai dans ') + Math.ceil(offline.in / 1000) + ' s)' };
+      if (refused && refused.key === snap.key) return { state: 'blocked', text: tr('Non enregistré : ') + refused.msg };
+      if (snap.problems.length) return { state: 'blocked', text: tr('Non enregistré : ') + snap.problems[0] };
+      if (snap.key !== cfg.saved()) return { state: 'pending', text: tr('Enregistrement…') };
+      return { state: 'ok', text: tr('Enregistré') };
     }
     const emit = snap => { const i = info(snap); api.state = i; if (cfg.onState) cfg.onState(i); return i; };
 
@@ -68,8 +68,8 @@ const Autosave = (function () {
         await cfg.send(snap, { keepalive: exiting });
         offline = null; refused = null;
       } catch (e) {
-        if (e && e.status === 409) { conflict = e.message || 'Le fichier a changé ailleurs.'; if (cfg.onConflict) cfg.onConflict(conflict); }
-        else if (e && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) refused = { key: snap.key, msg: (e.message || 'refusé par le serveur') };
+        if (e && e.status === 409) { conflict = e.message || tr('Le fichier a changé ailleurs.'); if (cfg.onConflict) cfg.onConflict(conflict); }
+        else if (e && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) refused = { key: snap.key, msg: (e.message || tr('refusé par le serveur')) };
         else {
           const n = offline ? offline.n + 1 : 1, wait = RETRY[Math.min(n - 1, RETRY.length - 1)];
           if (offline) clearInterval(offline.tick);
@@ -89,7 +89,7 @@ const Autosave = (function () {
     }
 
     const api = {
-      state: { state: 'ok', text: 'Enregistré' }, stats,
+      state: { state: 'ok', text: tr('Enregistré') }, stats,
       /* la page a changé (ou peut-être changé) : planifie l'enregistrement et met l'état à jour */
       touch() {
         if (inert() || dropped) return emit();
@@ -122,7 +122,7 @@ const Autosave = (function () {
         return snap.key !== cfg.saved() || snap.problems.length > 0 || saving;
       },
       /* raison lisible de ce qui ne s'enregistre pas (chaîne vide si rien) */
-      reason() { const i = info(); return i.state === 'ok' || i.state === 'pending' || i.state === 'saving' ? '' : i.text.replace(/^Non enregistré : /, ''); },
+      reason() { const i = info(); return i.state === 'ok' || i.state === 'pending' || i.state === 'saving' ? '' : i.text.replace(tr('Non enregistré : '), ''); },
       /* au départ : reste-t-il du non enregistrable (à signaler) ? Lance l'envoi de ce qui peut l'être. */
       leaving() {
         if (inert() || dropped) return false;
@@ -140,7 +140,7 @@ const Autosave = (function () {
       clearConflict() { conflict = null; refused = null; if (offline) { clearInterval(offline.tick); offline = null; } api.touch(); },
       inConflict: () => !!conflict,
       /* un conflit découvert ailleurs qu'à l'enregistrement (le fichier a changé pendant l'édition) */
-      setConflict(msg) { if (conflict) return; clearTimeout(timer); conflict = msg || 'Le fichier a changé ailleurs.'; if (cfg.onConflict) cfg.onConflict(conflict); emit(); },
+      setConflict(msg) { if (conflict) return; clearTimeout(timer); conflict = msg || tr('Le fichier a changé ailleurs.'); if (cfg.onConflict) cfg.onConflict(conflict); emit(); },
       /* plus aucun avertissement ni envoi (navigation décidée par l'utilisateur) */
       drop() { dropped = true; clearTimeout(timer); },
     };
@@ -162,8 +162,8 @@ const Autosave = (function () {
       as.flush().then(async ok => {
         if (ok) { as.drop(); location.href = href; return; }
         const why = as.reason();
-        const r = await dialog({ title: 'Quitter sans tout enregistrer ?', confirm: 'Quitter quand même', danger: true,
-          body: [h('p', null, 'Une partie des modifications ' + what + ' n\'est pas enregistrée' + (why ? ' : ' + why + '.' : '.'))] });
+        const r = await dialog({ title: tr('Quitter sans tout enregistrer ?'), confirm: tr('Quitter quand même'), danger: true,
+          body: [h('p', null, tr('Une partie des modifications ') + what + tr(' n\'est pas enregistrée') + (why ? ' : ' + why + '.' : '.'))] });
         if (r) { as.drop(); location.href = href; }
       });
       return false;
@@ -173,17 +173,17 @@ const Autosave = (function () {
   /* Bandeau de conflit : « Ce <quoi> a changé ailleurs » + Recharger / Garder ma version. */
   function conflictBar(what, onReload, onKeep) {
     return h('div', { class: 'banner conflict', role: 'alert' },
-      h('span', null, h('strong', null, 'Ce ' + what + ' a changé ailleurs.'), ' L\'enregistrement automatique est suspendu : rien n\'est écrasé tant que vous n\'avez pas choisi.'),
-      h('button', { class: 'btn sm', id: 'conflict-reload', onclick: onReload }, 'Recharger'),
-      h('button', { class: 'btn sm', id: 'conflict-keep', onclick: onKeep }, 'Garder ma version'));
+      h('span', null, h('strong', null, tr('Ce {0} a changé ailleurs.', what)), tr(' L\'enregistrement automatique est suspendu : rien n\'est écrasé tant que vous n\'avez pas choisi.')),
+      h('button', { class: 'btn sm', id: 'conflict-reload', onclick: onReload }, tr('Recharger')),
+      h('button', { class: 'btn sm', id: 'conflict-keep', onclick: onKeep }, tr('Garder ma version')));
   }
 
   /* « Garder ma version » : montre ce que le disque contient de différent (lignes) et demande confirmation. */
   async function keepDialog(lines) {
-    return dialog({ title: 'Garder votre version ?', confirm: 'Remplacer par ma version', danger: true, wide: true,
-      body: [h('p', null, 'La version qui est sur le disque sera remplacée par la vôtre. Voici ce qui est différent :'),
-        lines.length ? h('ul', { class: 'difflist' }, lines.slice(0, 40).map(x => h('li', null, x))) : h('p', { class: 'note' }, 'Aucune différence visible : seule la date du fichier a changé.'),
-        lines.length > 40 ? h('p', { class: 'note' }, '… et ' + (lines.length - 40) + ' autres différences.') : null].filter(Boolean) });
+    return dialog({ title: tr('Garder votre version ?'), confirm: tr('Remplacer par ma version'), danger: true, wide: true,
+      body: [h('p', null, tr('La version qui est sur le disque sera remplacée par la vôtre. Voici ce qui est différent :')),
+        lines.length ? h('ul', { class: 'difflist' }, lines.slice(0, 40).map(x => h('li', null, x))) : h('p', { class: 'note' }, tr('Aucune différence visible : seule la date du fichier a changé.')),
+        lines.length > 40 ? h('p', { class: 'note' }, tr('… et ') + (lines.length - 40) + tr(' autres différences.')) : null].filter(Boolean) });
   }
 
   /* Différences champ par champ entre deux objets simples (disque, ma version), libellés dans labels. */
@@ -193,7 +193,7 @@ const Autosave = (function () {
       const a = JSON.stringify(disk[k]), b = JSON.stringify(mine[k]);
       if (a === b) continue;
       const show = v => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s == null || s === '' ? '(vide)' : (s.length > 60 ? s.slice(0, 57) + '…' : s); };
-      out.push(label + ' : sur le disque « ' + show(disk[k]) + ' », chez vous « ' + show(mine[k]) + ' »');
+      out.push(label + tr(' : sur le disque « ') + show(disk[k]) + tr(' », chez vous « ') + show(mine[k]) + ' »');
     }
     return out;
   }
@@ -240,19 +240,19 @@ const Autosave = (function () {
      Rend show(), à appeler par onConflict, et poll() (surveillance, aussi sur événement). */
   function conflicts(o) {
     async function reloadFromDisk() {
-      if (o.AS.hasUnsaved() && !await dialog({ title: 'Recharger depuis le disque ?', confirm: 'Abandonner mes modifications', danger: true,
-        body: [h('p', null, 'Vos modifications ' + o.mine + ' qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.')] })) return;
+      if (o.AS.hasUnsaved() && !await dialog({ title: tr('Recharger depuis le disque ?'), confirm: tr('Abandonner mes modifications'), danger: true,
+        body: [h('p', null, tr('Vos modifications ') + o.mine + tr(' qui ne sont pas enregistrées seront perdues : c\'est la version qui est sur le disque qui sera affichée.'))] })) return;
       try {
         await o.reload(await o.load());
         o.banner().replaceChildren(); o.AS.clearConflict(); o.rebuild(); toast(o.reloaded);
-      } catch (e) { toast('Rechargement impossible : ' + e.message, 'err'); }
+      } catch (e) { toast(tr('Rechargement impossible : ') + e.message, 'err'); }
     }
     async function keepMine() {
       let m;
-      try { m = await o.load(); } catch (e) { return toast('Lecture du disque impossible : ' + e.message, 'err'); }
+      try { m = await o.load(); } catch (e) { return toast(tr('Lecture du disque impossible : ') + e.message, 'err'); }
       if (!await keepDialog(o.diff(m))) return;
       o.keep(m);
-      o.banner().replaceChildren(); o.AS.clearConflict(); toast('Votre version remplace celle du disque');
+      o.banner().replaceChildren(); o.AS.clearConflict(); toast(tr('Votre version remplace celle du disque'));
     }
     async function poll() {
       if (document.hidden || o.idle() || o.AS.inConflict()) return;

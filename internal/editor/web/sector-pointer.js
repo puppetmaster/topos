@@ -41,9 +41,9 @@ function setPen(on) {
   S.pen = on;
   el.penBtn.hidden = !on;
   el.penBtn.setAttribute('aria-pressed', String(!!S.fingerEdit));
-  el.penBtn.lastChild.textContent = S.fingerEdit ? 'Doigts : édition' : 'Doigts : vue';
-  el.penBtn.title = S.fingerEdit ? 'Les doigts éditent aussi la photo (toucher : revenir aux doigts qui ne font que déplacer et zoomer)'
-    : 'Stylet : il édite, les doigts déplacent et zooment seulement (toucher : éditer aussi au doigt)';
+  el.penBtn.lastChild.textContent = S.fingerEdit ? tr('Doigts : édition') : tr('Doigts : vue');
+  el.penBtn.title = S.fingerEdit ? tr('Les doigts éditent aussi la photo (toucher : revenir aux doigts qui ne font que déplacer et zoomer)')
+    : tr('Stylet : il édite, les doigts déplacent et zooment seulement (toucher : éditer aussi au doigt)');
 }
 
 // filtre posé avant tous les autres écouteurs de la photo (phase de capture)
@@ -52,7 +52,7 @@ function penFilter(ev) {
     penSeen = performance.now();
     if (ev.type === 'pointerdown') {
       penId = ev.pointerId; lastDown = { type: 'pen', button: ev.button };
-      if (!S.pen) { setPen(true); toast('Stylet : il édite la photo, les doigts la déplacent et la zooment'); }
+      if (!S.pen) { setPen(true); toast(tr('Stylet : il édite la photo, les doigts la déplacent et la zooment')); }
       if (ev.button === 5 || (ev.buttons & 32)) { // gomme
         ev.stopImmediatePropagation(); ev.preventDefault();
         const pt = ev.target.closest && ev.target.closest('[data-pt]');
@@ -206,10 +206,10 @@ const endPointer = ev => {
   // clic sur le fond ou sur un tracé
   const t = d.target.closest ? d.target : d.target.parentNode;
   const hit = t.closest('[data-route]'), hitId = hit ? +hit.dataset.route : null;
-  if (S.hideLines && S.mode !== 'select') return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+  if (S.hideLines && S.mode !== 'select') return toast(tr('Tracés masqués (H) : appuyez sur H pour les afficher'), 'warn');
   switch (S.mode) {
     case 'draw': {
-      if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+      if (S.hideLines) return toast(tr('Tracés masqués (H) : appuyez sur H pour les afficher'), 'warn');
       addPoint(d.ev, false, true).then(res => { if (res === 'dbl') finishDraw(); });
       return;
     }
@@ -225,7 +225,7 @@ const endPointer = ev => {
         insertOnCurve(r, segs, h2);
         const at = S.selPt;
         if (at != null && at < r.line.points.length - 1) { r.line.belays = [...r.line.belays, { at, type: S.belayPick }].sort((a, b) => a.at - b.at); }
-        renderSvg(); renderForm(); updateStatus(); toast('Point relais posé');
+        renderSvg(); renderForm(); updateStatus(); toast(tr('Point relais posé'));
       });
       return;
     }
@@ -241,7 +241,7 @@ const endPointer = ev => {
 
 // Maj+clic (outil Sélection) : insère un point sur la voie choisie
 function shiftInsert(d) {
-  if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+  if (S.hideLines) return toast(tr('Tracés masqués (H) : appuyez sur H pour les afficher'), 'warn');
   if (S.sel == null) return;
   addPoint(d.ev, true, false);
 }
@@ -264,10 +264,10 @@ function setNoMagnet(v) { if (S.noMagnet === v) return; S.noMagnet = v; if (v &&
 
 // ----- images de référence (calques de calage) -----
 const CALIB_STEPS = [
-  'Calage 2 points (1/4) : cliquez le point A sur la RÉFÉRENCE',
-  'Calage 2 points (2/4) : cliquez le MÊME point A sur la PHOTO',
-  'Calage 2 points (3/4) : cliquez le point B sur la RÉFÉRENCE',
-  'Calage 2 points (4/4) : cliquez le MÊME point B sur la PHOTO',
+  tr('Calage 2 points (1/4) : cliquez le point A sur la RÉFÉRENCE'),
+  tr('Calage 2 points (2/4) : cliquez le MÊME point A sur la PHOTO'),
+  tr('Calage 2 points (3/4) : cliquez le point B sur la RÉFÉRENCE'),
+  tr('Calage 2 points (4/4) : cliquez le MÊME point B sur la PHOTO'),
 ];
 
 function initPointer() {
@@ -475,7 +475,7 @@ function initPointer() {
       const r = selRoute();
       if (!r || !r.line || !r.line.points.length) return;
       ev.preventDefault();
-      if (S.hideLines) return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+      if (S.hideLines) return toast(tr('Tracés masqués (H) : appuyez sur H pour les afficher'), 'warn');
       if (!selectableRoute()) return;
       setSelPts(r.line.points.map((_, i) => i)); renderSvg(); updateHint();
       return;
@@ -496,13 +496,13 @@ function initPointer() {
         const q = S.buf.toLowerCase();
         const r = S.routes.find(x => String(x.num).toLowerCase() === q);
         setBuf('');
-        if (r) selectRoute(r.id); else toast('Pas de voie numéro ' + q);
+        if (r) selectRoute(r.id); else toast(tr('Pas de voie numéro ') + q);
       } else if (S.mode === 'draw') finishDraw();
       return;
     }
     if (k === 'Backspace' && S.buf) { ev.preventDefault(); setBuf(S.buf.slice(0, -1)); return; }
     if (S.hideLines && (k === 'Delete' || k === 'Backspace' || k === 'b' || k === 'B' || k === 'g' || k === 'G' || k === 'n' || k === 'N')) {
-      ev.preventDefault(); return toast('Tracés masqués (H) : appuyez sur H pour les afficher', 'warn');
+      ev.preventDefault(); return toast(tr('Tracés masqués (H) : appuyez sur H pour les afficher'), 'warn');
     }
     if (k === 'Delete' || k === 'Backspace') {
       ev.preventDefault();

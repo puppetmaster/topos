@@ -1,6 +1,8 @@
 package hosting
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"encoding/json"
 	"net/http"
@@ -116,8 +118,8 @@ func (h *Host) search(w http.ResponseWriter, r *http.Request) {
 	}
 	hits, err := h.Search(r.Context(), u, q)
 	if err != nil {
-		http.Error(w, "erreur interne", http.StatusInternalServerError)
+		http.Error(w, i18n.R(r, "erreur interne"), http.StatusInternalServerError)
 		return
 	}
-	h.page(w, r, 200, "Recherche", tplSearch, map[string]any{"User": u, "Q": q, "Hits": hits, "Searched": q != ""})
+	h.page(w, r, 200, i18n.K("Recherche"), tplSearch, map[string]any{"User": u, "Q": q, "Hits": hits, "Searched": q != ""})
 }

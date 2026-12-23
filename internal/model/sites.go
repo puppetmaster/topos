@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"errors"
 	"fmt"
 	"io/fs"
@@ -57,7 +59,7 @@ type SiteEdit struct {
 
 func (e *SiteEdit) validate() error {
 	if strings.TrimSpace(e.Name) == "" {
-		return errors.New("le nom du site est obligatoire")
+		return i18n.New("le nom du site est obligatoire")
 	}
 	if err := e.CoverDesign.Validate(); err != nil {
 		return err
@@ -69,11 +71,11 @@ func (e *SiteEdit) validate() error {
 		return err
 	}
 	if len(e.Description) > MaxSiteDescription || !utf8.ValidString(e.Description) || strings.ContainsRune(e.Description, 0) {
-		return fmt.Errorf("description : texte invalide ou trop long (%d Ko au plus)", MaxSiteDescription>>10)
+		return i18n.Errorf("description : texte invalide ou trop long (%d Ko au plus)", MaxSiteDescription>>10)
 	}
 	if e.Warning != nil {
 		if err := ValidWarning(strings.TrimSpace(*e.Warning)); err != nil {
-			return fmt.Errorf("avertissement : %w", err)
+			return i18n.Errorf("avertissement : %w", err)
 		}
 	}
 	if err := checkGeo(e.Location, e.Parking, e.Foot); err != nil {
@@ -84,7 +86,7 @@ func (e *SiteEdit) validate() error {
 			return err
 		}
 		if e.Panorama.Image == "" && strings.TrimSpace(e.Panorama.Caption) != "" {
-			return errors.New("panorama : une légende exige une image")
+			return i18n.New("panorama : une légende exige une image")
 		}
 	}
 	return nil
@@ -171,7 +173,7 @@ func applySite(topoDir, siteDir string, root *yaml.Node, e SiteEdit) error {
 	setStr(pm, "caption", strings.TrimSpace(e.Panorama.Caption), true, []string{"image", "caption"})
 	if e.Panorama.Annotations != nil { // nil : annotations non touchées
 		if err := setAnnotations(pm, e.Panorama.Annotations, []string{"image", "caption", "annotations"}); err != nil {
-			return invalid(fmt.Errorf("panorama : %w", err))
+			return invalid(i18n.Errorf("panorama : %w", err))
 		}
 	}
 	return nil
@@ -236,22 +238,22 @@ func SiteYAML(topoDir string, st *Site, e SiteEdit) ([]byte, error) {
 func ValidSiteName(name string) (clean, slug string, err error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return "", "", errors.New("le nom du site est vide")
+		return "", "", i18n.New("le nom du site est vide")
 	}
 	if len([]rune(name)) > MaxSiteName {
-		return "", "", fmt.Errorf("nom trop long (%d caractères au plus)", MaxSiteName)
+		return "", "", i18n.Errorf("nom trop long (%d caractères au plus)", MaxSiteName)
 	}
 	for _, r := range name {
 		if unicode.IsControl(r) {
-			return "", "", errors.New("le nom contient un caractère de contrôle")
+			return "", "", i18n.New("le nom contient un caractère de contrôle")
 		}
 	}
 	slug = Slugify(name)
 	if !ValidSlug(slug) {
-		return "", "", errors.New("nom de site invalide : il doit contenir au moins une lettre ou un chiffre")
+		return "", "", i18n.New("nom de site invalide : il doit contenir au moins une lettre ou un chiffre")
 	}
 	if ReservedSiteSlug(slug) {
-		return "", "", fmt.Errorf("nom de site réservé (%q désigne un dossier du site généré)", slug)
+		return "", "", i18n.Errorf("nom de site réservé (%q désigne un dossier du site généré)", slug)
 	}
 	return name, slug, nil
 }
@@ -286,7 +288,7 @@ func CreateSite(topoDir, name, firstSector string, example bool) (slug, sectorRe
 		return "", "", err
 	}
 	if len(globYAML(topoDir, SectorsDir)) > 0 {
-		return "", "", errors.New("ce topo est au format hérité (sectors/ à la racine) : convertissez-le d'abord (croquis migrate)")
+		return "", "", i18n.New("ce topo est au format hérité (sectors/ à la racine) : convertissez-le d'abord (croquis migrate)")
 	}
 	rel := path.Join(SitesDir, slug)
 	root, err := safefs.OpenDir(topoDir)
@@ -295,7 +297,7 @@ func CreateSite(topoDir, name, firstSector string, example bool) (slug, sectorRe
 	}
 	defer func() { _ = root.Close() }() // rien en attente d'écriture
 	if _, err := root.Lstat(rel); err == nil {
-		return "", "", fmt.Errorf("un site « %s » existe déjà (%s)", slug, rel)
+		return "", "", i18n.Errorf("un site « %s » existe déjà (%s)", slug, rel)
 	}
 	if err := mount.WriteFile(root, path.Join(rel, SiteFile), []byte(SiteTemplate(name)), 0o644); err != nil {
 		return "", "", err
@@ -314,7 +316,7 @@ func CreateSite(topoDir, name, firstSector string, example bool) (slug, sectorRe
 // DeleteSite. Renvoie le chemin relatif du dossier dans la corbeille.
 func TrashSite(topoDir, slug string) (string, error) {
 	if !ValidSlug(slug) {
-		return "", fmt.Errorf("identifiant de site %q invalide", slug)
+		return "", i18n.Errorf("identifiant de site %q invalide", slug)
 	}
 	rel := path.Join(SitesDir, slug)
 	root, err := os.OpenRoot(topoDir)
@@ -330,7 +332,7 @@ func TrashSite(topoDir, slug string) (string, error) {
 		return "", err
 	}
 	if !st.IsDir() {
-		return "", fmt.Errorf("%s n'est pas un dossier", rel)
+		return "", i18n.Errorf("%s n'est pas un dossier", rel)
 	}
 	if err := mount.MkdirAll(root, TrashDir, 0o755); err != nil {
 		return "", err
@@ -342,7 +344,7 @@ func TrashSite(topoDir, slug string) (string, error) {
 			break
 		}
 		if n > 1000 {
-			return "", errors.New("aucun nom libre dans la corbeille")
+			return "", i18n.New("aucun nom libre dans la corbeille")
 		}
 		name = fmt.Sprintf("%s-site-%d-%s", stamp, n, slug)
 	}

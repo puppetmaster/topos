@@ -3,6 +3,8 @@
 package site
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"html/template"
 	"strconv"
 	"strings"
@@ -80,6 +82,7 @@ type Page struct {
 // BannerView : bandeau d'interdiction (div role="note") d'une page ; nil sans avertissement.
 type BannerView struct {
 	Label string // mot affiché avec le symbole, nom accessible du bandeau
+	Colon string // deux-points de la langue (i18n.Colon)
 	Items []WarnView
 }
 
@@ -95,7 +98,7 @@ func banner(items []render.WarningItem, lang string, labels map[string]string) *
 	if len(items) == 0 {
 		return nil
 	}
-	b := &BannerView{Label: labels["warning"]}
+	b := &BannerView{Label: labels["warning"], Colon: i18n.Colon(lang)}
 	for _, w := range items {
 		b.Items = append(b.Items, WarnView{Scope: w.Scope, Prefix: w.Prefix(lang), Text: mdInline(w.Text)})
 	}

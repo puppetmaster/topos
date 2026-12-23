@@ -8,9 +8,9 @@ function syncMode() {
   const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
   for (const t of TOOLS) { const b = el.toolBtns[t.id]; b.setAttribute('aria-pressed', String(S.mode === t.id)); b.disabled = !photo(); }
   for (const [m, c] of Object.entries(cursorOf)) el.stage.classList.toggle(c, S.mode === m || (m === 'draw' && !!S.startDraw));
-  el.finishBtn.disabled = n < 2; el.finishBtn.title = n < 2 ? 'Posez au moins 2 points (pied, puis sommet)' : 'Terminer le tracé (Entrée)';
+  el.finishBtn.disabled = n < 2; el.finishBtn.title = n < 2 ? tr('Posez au moins 2 points (pied, puis sommet)') : tr('Terminer le tracé (Entrée)');
   const t = S.belayPick || S.belayDefault;
-  el.belayMenu.replaceChildren(belayIco(t), h('span', null, 'Type : ' + belayLabel(t) + ' ▾'));
+  el.belayMenu.replaceChildren(belayIco(t), h('span', null, tr('Type : ') + belayLabel(t) + ' ▾'));
   // Aimant : avec Tracer (après Terminer), sinon avec les actions du tracé de la voie choisie
   if (S.mode !== 'draw') el.magnetSlot.replaceChildren(el.magnetBtn);
   el.magnetBtn.setAttribute('aria-pressed', String(!!S.magnetOn));
@@ -87,7 +87,7 @@ function startDraw(r) {
 // Outil Tracer sans voie choisie : le premier clic crée la voie (numéro suivant), dans la même étape d'annulation
 // que son premier point. Son nom se saisit à la fin du tracé.
 function newDrawnRoute() {
-  const nr = mkRoute({ id: uid++, num: nextNum(), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
+  const nr = mkRoute({ id: uid++, num: nextNum(), name: tr('Nouvelle voie'), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
   applyGrade(nr);
   S.routes.push(nr);
   selectRoute(nr.id);
@@ -123,20 +123,20 @@ function placeNum(r) {
 function finishDraw(force) {
   const r = selRoute(), n = r && r.line ? r.line.points.length : 0;
   if (S.mode !== 'draw') return;
-  if (n === 1 && !force) { toast('Posez au moins 2 points : le pied, puis le sommet.', 'warn'); return; }
+  if (n === 1 && !force) { toast(tr('Posez au moins 2 points : le pied, puis le sommet.'), 'warn'); return; }
   const fresh = n >= 2 && r.id === S.drawnNew;
   if (S.chain && !force && n >= 2) { chainNext(r, fresh); return; }
   setMode('select');
-  if (!fresh) { if (n >= 2) toast('Tracé terminé (Ctrl+Z pour le défaire)'); return; }
+  if (!fresh) { if (n >= 2) toast(tr('Tracé terminé (Ctrl+Z pour le défaire)')); return; }
   const inp = $('#f-name'); if (inp) { inp.focus(); inp.select(); }
   const sug = placeNum(r);
-  toast(`Voie ${r.num} créée : donnez-lui un nom (Ctrl+Z pour la retirer).`, '', !sug ? null : { label: `Numéroter ${sug.num} (à sa place)`, onclick: () => {
+  toast(tr('Voie {0} créée : donnez-lui un nom (Ctrl+Z pour la retirer).', r.num), '', !sug ? null : { label: tr('Numéroter {0} (à sa place)', sug.num), onclick: () => {
     const s2 = S.routes.includes(r) ? placeNum(r) : null;
-    if (!s2) return toast('Le numéro de cette voie n\'est plus à changer.', 'warn');
+    if (!s2) return toast(tr('Le numéro de cette voie n\'est plus à changer.'), 'warn');
     const avant = r.num;
     pushHistory(); S.typing = false; // une étape à part : Ctrl+Z rend les numéros, le tracé reste
     applyNums(s2.changes); r.num = s2.num; refreshNums();
-    toast(withCheck(`Voie ${avant} passée en ${r.num} : ${Renum.describe(s2.changes)} (Ctrl+Z pour revenir).`, s2.changes));
+    toast(withCheck(tr('Voie {0} passée en {1} : {2} (Ctrl+Z pour revenir).', avant, r.num, Renum.describe(s2.changes)), s2.changes));
   } });
 }
 
@@ -151,7 +151,7 @@ function chainNext(r, fresh) {
   S.selPt = null; S.selPts = []; S.hoverPt = null; S.insHover = null; S.lastAdd = null; S.extendEnd = null; S.magnet = null;
   const i = S.routes.indexOf(r), todo = x => !x.line && !(x.lines && x.lines.length);
   const next = S.routes.slice(i + 1).find(todo) || S.routes.slice(0, Math.max(i, 0)).find(todo) || null;
-  S.chainDone = `Voie ${r.num} ${fresh ? 'créée' : 'tracée'}`;
+  S.chainDone = tr('Voie {0} {1}', r.num, fresh ? tr('créée') : tr('tracée'));
   if (next) selectRoute(next.id); else { S.sel = null; renderList(); renderForm(); }
   syncMode(); renderSvg(); syncGuide(); updateStatus();
 }
@@ -160,13 +160,13 @@ function toggleChain() {
   S.chain = !S.chain;
   try { localStorage.setItem('topo.edit.chain', S.chain ? '1' : '0'); } catch (e) { /* ignoré */ }
   syncMode();
-  toast(S.chain ? 'À la chaîne : après chaque tracé, l\'outil passe à la voie suivante (Échap pour arrêter)' : 'À la chaîne : désactivé');
+  toast(S.chain ? tr('À la chaîne : après chaque tracé, l\'outil passe à la voie suivante (Échap pour arrêter)') : tr('À la chaîne : désactivé'));
 }
 
 function restartLine() {
   const r = selRoute(); if (!r || !r.line) return;
   closeTool(); pushHistory(); r.line = null; S.selPt = null; S.insHover = null;
-  renderAll(); toast('Tracé effacé : vous pouvez le refaire (Ctrl+Z pour le retrouver)');
+  renderAll(); toast(tr('Tracé effacé : vous pouvez le refaire (Ctrl+Z pour le retrouver)'));
 }
 
 // outil Relais : clic sur un point = relais ou non ; le type posé est choisi dans la barre
@@ -181,9 +181,9 @@ function belayClick(i) {
   const r = selRoute(); if (!r || !r.line || !r.line.points[i]) return;
   const l = r.line, last = l.points.length - 1;
   pushHistory();
-  if (i === last) { l.top = S.belayPick; toast('Relais du sommet : ' + belayLabel(S.belayPick || S.belayDefault)); }
-  else if (l.belays.some(b => b.at === i)) { l.belays = l.belays.filter(b => b.at !== i); toast('Relais retiré'); }
-  else { l.belays = [...l.belays, { at: i, type: S.belayPick }].sort((a, b) => a.at - b.at); toast('Relais posé : ' + belayLabel(S.belayPick || S.belayDefault)); }
+  if (i === last) { l.top = S.belayPick; toast(tr('Relais du sommet : ') + belayLabel(S.belayPick || S.belayDefault)); }
+  else if (l.belays.some(b => b.at === i)) { l.belays = l.belays.filter(b => b.at !== i); toast(tr('Relais retiré')); }
+  else { l.belays = [...l.belays, { at: i, type: S.belayPick }].sort((a, b) => a.at - b.at); toast(tr('Relais posé : ') + belayLabel(S.belayPick || S.belayDefault)); }
   S.selPt = i; renderSvg(); renderForm(); updateStatus(); updateHint();
 }
 
@@ -192,7 +192,7 @@ function belayClick(i) {
 function removeSelPts() {
   const r = selRoute(), l = r && r.line, idx = l ? S.selPts.filter(i => l.points[i]) : [];
   if (!idx.length) return;
-  if (l.points.length - idx.length < 2) return toast('Une voie garde au moins 2 points. Pour effacer tout le tracé : barre au-dessus de la photo, menu ⋯ › Effacer le tracé.', 'warn');
+  if (l.points.length - idx.length < 2) return toast(tr('Une voie garde au moins 2 points. Pour effacer tout le tracé : barre au-dessus de la photo, menu ⋯ › Effacer le tracé.'), 'warn');
   if (idx.length > 1) deleteSelection(); else deletePoint(idx[0]);
 }
 
@@ -203,18 +203,18 @@ function traceItems(r) {
   // les panneaux d'outil (simplifier, départ commun) s'ouvrent depuis l'outil Sélection
   const sel = fn => () => { if (S.mode !== 'select') setMode('select'); fn(); };
   return [
-    { label: 'Simplifier…', note: !l ? 'pas tracée sur cette photo' : few ? 'au moins 3 points' : 'moins de points, même courbe', disabled: few, onclick: sel(openSimplify) },
-    { label: 'Départ commun…', note: 'reprendre le début d\'une autre voie', disabled: !l, onclick: sel(openCommon) },
-    { label: '+ Autre départ', note: !l || l.points.length < 2 ? 'tracez d\'abord la voie' : (l.starts || []).length >= START_MAX ? START_MAX + ' au plus' : 'un second pied, qui rejoint la voie', disabled: !l || l.points.length < 2 || (l.starts || []).length >= START_MAX, onclick: openStart },
-    ...(l && (l.starts || []).length ? [{ label: 'Retirer ' + (l.starts.length > 1 ? 'les autres départs' : 'l\'autre départ'), onclick: clearStarts }] : []),
-    { label: 'Cotation : position automatique', note: 'et les étiquettes des longueurs', disabled: !l || (!l.grade_pos && !hasPitchPos(l)), onclick: resetGradePos },
-    { label: 'Pastille : retour au pied de la voie', disabled: !l || !l.label, onclick: resetLabel },
-    { label: 'Effacer le tracé', danger: true, disabled: !l, onclick: clearLine },
+    { label: tr('Simplifier…'), note: !l ? tr('pas tracée sur cette photo') : few ? tr('au moins 3 points') : tr('moins de points, même courbe'), disabled: few, onclick: sel(openSimplify) },
+    { label: tr('Départ commun…'), note: tr('reprendre le début d\'une autre voie'), disabled: !l, onclick: sel(openCommon) },
+    { label: tr('+ Autre départ'), note: !l || l.points.length < 2 ? tr('tracez d\'abord la voie') : (l.starts || []).length >= START_MAX ? tr('{0} au plus', START_MAX) : tr('un second pied, qui rejoint la voie'), disabled: !l || l.points.length < 2 || (l.starts || []).length >= START_MAX, onclick: openStart },
+    ...(l && (l.starts || []).length ? [{ label: tr('Retirer ') + (l.starts.length > 1 ? tr('les autres départs') : tr('l\'autre départ')), onclick: clearStarts }] : []),
+    { label: tr('Cotation : position automatique'), note: tr('et les étiquettes des longueurs'), disabled: !l || (!l.grade_pos && !hasPitchPos(l)), onclick: resetGradePos },
+    { label: tr('Pastille : retour au pied de la voie'), disabled: !l || !l.label, onclick: resetLabel },
+    { label: tr('Effacer le tracé'), danger: true, disabled: !l, onclick: clearLine },
   ];
 }
 
 // actions du tracé en icônes dans la barre (les autres : son menu ⋯) ; une action indisponible dit pourquoi
-const TRACE_ICONS = ['Simplifier…', 'Départ commun…', '+ Autre départ'];
+const TRACE_ICONS = [tr('Simplifier…'), tr('Départ commun…'), tr('+ Autre départ')];
 function runTraceItem(label) {
   const it = traceItems(selRoute()).find(x => x.label === label);
   if (!it) return;
@@ -229,13 +229,13 @@ function routeMenuItems() {
   const r = selRoute(), i = S.routes.findIndex(x => x.id === S.sel), ext = !!(r && r.ext);
   if (ext) return traceItems(r);
   return [
-    { label: '+ Voie après celle-ci', note: 'prend le numéro suivant ; décale les suivantes si besoin', onclick: () => addRoute() },
-    { label: '+ Variante de cette voie', note: 'numéro à suffixe (23b, 23c…) : les autres numéros ne bougent pas', disabled: i < 0 || !Renum.parse(S.routes[i].num), onclick: () => addVariant() },
-    { label: '↑ Monter dans la liste', disabled: i <= 0, onclick: () => moveRoute(-1) },
-    { label: '↓ Descendre dans la liste', disabled: i < 0 || i >= S.routes.length - 1, onclick: () => moveRoute(1) },
-    { label: 'Renuméroter dans l\'ordre de la liste…', disabled: S.routes.length < 2, onclick: () => renumberInOrder() },
+    { label: tr('+ Voie après celle-ci'), note: tr('prend le numéro suivant ; décale les suivantes si besoin'), onclick: () => addRoute() },
+    { label: tr('+ Variante de cette voie'), note: tr('numéro à suffixe (23b, 23c…) : les autres numéros ne bougent pas'), disabled: i < 0 || !Renum.parse(S.routes[i].num), onclick: () => addVariant() },
+    { label: tr('↑ Monter dans la liste'), disabled: i <= 0, onclick: () => moveRoute(-1) },
+    { label: tr('↓ Descendre dans la liste'), disabled: i < 0 || i >= S.routes.length - 1, onclick: () => moveRoute(1) },
+    { label: tr('Renuméroter dans l\'ordre de la liste…'), disabled: S.routes.length < 2, onclick: () => renumberInOrder() },
     '-',
-    { label: 'Supprimer la voie…', danger: true, onclick: () => deleteRoute() },
+    { label: tr('Supprimer la voie…'), danger: true, onclick: () => deleteRoute() },
   ];
 }
 
@@ -249,8 +249,8 @@ const START_MAX = 3; // model.MaxStarts
 
 function openStart() {
   const r = selRoute(), l = r && r.line;
-  if (!l || l.photo !== S.photoId || l.points.length < 2) return toast('Tracez d\'abord la voie (2 points au moins)', 'warn');
-  if ((l.starts || []).length >= START_MAX) return toast(START_MAX + ' autres départs au plus', 'warn');
+  if (!l || l.photo !== S.photoId || l.points.length < 2) return toast(tr('Tracez d\'abord la voie (2 points au moins)'), 'warn');
+  if ((l.starts || []).length >= START_MAX) return toast(START_MAX + tr(' autres départs au plus'), 'warn');
   if (S.mode !== 'select') setMode('select');
   closeTool(); setSelPts([]); S.selPt = null;
   S.startDraw = { rid: r.id, pts: [] };
@@ -289,14 +289,14 @@ function startClick(ev) {
 function joinStart(j) {
   const sd = S.startDraw, r = sd && route(sd.rid);
   if (!r || !r.line || r !== selRoute()) return cancelStart();
-  if (!sd.pts.length) return toast('Cliquez d\'abord le pied de cet autre départ', 'warn');
+  if (!sd.pts.length) return toast(tr('Cliquez d\'abord le pied de cet autre départ'), 'warn');
   if (j == null) j = startJoinAt(r.line, sd.pts[sd.pts.length - 1]);
-  if (j < 1) return toast('La voie n\'a pas de point où le rejoindre', 'warn');
+  if (j < 1) return toast(tr('La voie n\'a pas de point où le rejoindre'), 'warn');
   pushHistory();
   r.line.starts = [...(r.line.starts || []), { at: j, points: sd.pts }];
   S.startDraw = null;
   syncMode(); renderSvg(); updateStatus(); updateHint();
-  toast(`Voie ${r.num} : autre départ ajouté (Ctrl+Z pour le retirer)`);
+  toast(tr('Voie {0} : autre départ ajouté (Ctrl+Z pour le retirer)', r.num));
 }
 
 // l'autre départ en cours : points posés, reliés en tirets
@@ -317,7 +317,7 @@ function removeStartPoint(sk, j) {
   l.starts = st.points.length <= 1 ? l.starts.filter((_, i) => i !== sk) : l.starts.map((s, i) => (i === sk ? { ...s, points: s.points.filter((_, q) => q !== j) } : s));
   if (!l.starts.length) delete l.starts;
   renderSvg(); updateStatus();
-  toast(st.points.length <= 1 ? 'Autre départ retiré (Ctrl+Z pour le retrouver)' : 'Point de l\'autre départ retiré');
+  toast(st.points.length <= 1 ? tr('Autre départ retiré (Ctrl+Z pour le retrouver)') : tr('Point de l\'autre départ retiré'));
 }
 
 function clearStarts() {
@@ -326,7 +326,7 @@ function clearStarts() {
   const n = l.starts.length;
   pushHistory(); delete l.starts;
   renderSvg(); updateStatus();
-  toast((n > 1 ? 'Autres départs retirés' : 'Autre départ retiré') + ' (Ctrl+Z pour les retrouver)');
+  toast((n > 1 ? tr('Autres départs retirés') : tr('Autre départ retiré')) + tr(' (Ctrl+Z pour les retrouver)'));
 }
 
 // ----- actions sur les voies -----
@@ -388,7 +388,7 @@ function citesNums(changes) {
   return Renum.citesChanged([S.description, S.warning, ...S.routes.flatMap(r => [r.description, r.warning])], changes);
 }
 
-const CHECK_TEXTS = 'Vérifiez les textes qui citent des numéros.';
+const CHECK_TEXTS = tr('Vérifiez les textes qui citent des numéros.');
 
 const withCheck = (msg, changes) => msg + (citesNums(changes) ? ' ' + CHECK_TEXTS : '');
 
@@ -403,7 +403,7 @@ function addRoute(keepMode) {
   let plan = i >= 0 && i < S.routes.length - 1 ? Renum.planInsert(S.routes, S.routes[i].num) : null;
   if (plan && Renum.conflicts(S.routes, plan.changes)) plan = null; // jamais de doublon : numéro suivant, sans décalage
   const changes = plan ? plan.changes : [];
-  const nr = mkRoute({ id: uid++, num: plan ? plan.num : nextNum(), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
+  const nr = mkRoute({ id: uid++, num: plan ? plan.num : nextNum(), name: tr('Nouvelle voie'), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
   applyNums(changes);
   applyGrade(nr);
   S.routes.splice(i >= 0 ? i + 1 : S.routes.length, 0, nr);
@@ -413,14 +413,14 @@ function addRoute(keepMode) {
   const inp = S.quick ? quickInput(nr.id) : $('#f-name'); if (inp) { inp.focus(); inp.select(); }
   if (!changes.length) return;
   const alt = plan.alt;
-  toast(withCheck(`Voie ${nr.num} insérée : ${Renum.describe(changes)}.`, changes), '', !alt ? null : { label: 'Plutôt ' + alt, onclick: () => {
-    if (!S.routes.includes(nr)) return toast('La voie insérée n\'existe plus.', 'warn');
+  toast(withCheck(tr('Voie {0} insérée : {1}.', nr.num, Renum.describe(changes)), changes), '', !alt ? null : { label: tr('Plutôt ') + alt, onclick: () => {
+    if (!S.routes.includes(nr)) return toast(tr('La voie insérée n\'existe plus.'), 'warn');
     amend(tok, () => {
       applyNums(changes, true);
       const b = Renum.parse(alt).base, s = Renum.freeVariant(S.routes.filter(r => r !== nr), b);
       nr.num = s == null ? nr.num : Renum.fmt(b, s);
     });
-    toast(`Voie ${nr.num} insérée, les autres numéros sont inchangés.`);
+    toast(tr('Voie {0} insérée, les autres numéros sont inchangés.', nr.num));
   } });
 }
 
@@ -431,18 +431,18 @@ function addVariant() {
   const r = selRoute(), p = r && Renum.parse(r.num);
   if (!p) return;
   const s = Renum.freeVariant(S.routes, p.base);
-  if (s == null) return toast('Plus de suffixe libre pour cette voie.', 'warn');
+  if (s == null) return toast(tr('Plus de suffixe libre pour cette voie.'), 'warn');
   dropLonePoint();
   pushHistory();
   let at = S.routes.indexOf(r);
   for (let j = at + 1; j < S.routes.length; j++) { const q = Renum.parse(S.routes[j].num); if (q && q.base === p.base && q.suffix) at = j; else break; }
-  const nr = mkRoute({ id: uid++, num: Renum.fmt(p.base, s), name: 'Nouvelle voie', grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
+  const nr = mkRoute({ id: uid++, num: Renum.fmt(p.base, s), name: tr('Nouvelle voie'), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
   applyGrade(nr);
   S.routes.splice(at + 1, 0, nr);
   selectRoute(nr.id);
   updateStatus();
   const inp = S.quick ? quickInput(nr.id) : $('#f-name'); if (inp) { inp.focus(); inp.select(); }
-  toast(`Variante ${nr.num} ajoutée : les autres numéros ne bougent pas.`);
+  toast(tr('Variante {0} ajoutée : les autres numéros ne bougent pas.', nr.num));
 }
 
 async function deleteRoute() {
@@ -450,9 +450,9 @@ async function deleteRoute() {
   // voies qui partent d'un relais de celle-ci, sur l'une ou l'autre photo
   const depOn = x => S.photos.some(p => withPhoto(p.id, () => x.line && x.line.from && (fromRef(x) || {}).ref === r));
   const deps = S.routes.filter(x => x !== r && depOn(x));
-  const ok = await dialog({ title: 'Supprimer cette voie ?', confirm: 'Supprimer', danger: true,
-    body: [h('p', null, 'La voie ', h('strong', null, `${r.num} — ${r.name || '(sans nom)'}`), ' et son tracé seront supprimés. Vous pouvez annuler (Ctrl+Z).'),
-      deps.length ? h('p', { class: 'note', id: 'del-from-note' }, `${deps.length > 1 ? 'Les voies' : 'La voie'} ${deps.map(x => x.num).join(', ')} ${deps.length > 1 ? 'perdent' : 'perd'} leur départ commun avec elle : leur tracé propre est conservé, mais ne part plus de la voie supprimée.`) : null] });
+  const ok = await dialog({ title: tr('Supprimer cette voie ?'), confirm: tr('Supprimer'), danger: true,
+    body: [h('p', null, tr('La voie '), h('strong', null, `${r.num} — ${r.name || tr('(sans nom)')}`), tr(' et son tracé seront supprimés. Vous pouvez annuler (Ctrl+Z).')),
+      deps.length ? h('p', { class: 'note', id: 'del-from-note' }, tr('{0} {1} {2} leur départ commun avec elle : leur tracé propre est conservé, mais ne part plus de la voie supprimée.', deps.length > 1 ? tr('Les voies') : tr('La voie'), deps.map(x => x.num).join(', '), deps.length > 1 ? 'perdent' : 'perd')) : null] });
   if (!ok || selRoute() !== r) return;
   pushHistory();
   // une voie « 11 » sans variante restante : les bases suivantes remontent d'un cran ; supprimer « 11b » ne décale rien
@@ -463,7 +463,7 @@ async function deleteRoute() {
   deselect(); updateStatus();
   if (!changes.length) return;
   const tok = histTop();
-  toast(withCheck(`Voie ${r.num} supprimée : ${Renum.describe(changes)}.`, changes), '', { label: 'Garder les numéros', onclick: () => amend(tok, () => applyNums(changes, true)) });
+  toast(withCheck(tr('Voie {0} supprimée : {1}.', r.num, Renum.describe(changes)), changes), '', { label: tr('Garder les numéros'), onclick: () => amend(tok, () => applyNums(changes, true)) });
 }
 
 // Numéro saisi à la main (validé : Entrée ou sortie du champ), `avant` : numéro d'avant la saisie. Vers une base déjà
@@ -476,7 +476,7 @@ function numTyped(r, avant) {
   S.typing = false;
   const tok = histTop(), now = r.num;
   renderList(); renderSvg(); updateStatus();
-  toast(withCheck(`Voie ${avant} passée en ${now} : ${Renum.describe(changes)}.`, changes), '', { label: 'Annuler', onclick: () => undoOp(tok, () => {
+  toast(withCheck(tr('Voie {0} passée en {1} : {2}.', avant, now, Renum.describe(changes)), changes), '', { label: tr('Annuler'), onclick: () => undoOp(tok, () => {
     applyNums(changes, true); if (r.num === now) r.num = avant;
   }) });
 }
@@ -485,20 +485,20 @@ function numTyped(r, avant) {
 async function renumberInOrder() {
   const changes = Renum.planOrder(S.routes);
   const byId = new Map(S.routes.map(r => [r.id, r]));
-  const ok = await dialog({ title: 'Renuméroter dans l\'ordre de la liste', wide: true, confirm: changes.length ? 'Renuméroter' : 'Fermer', hideCancel: !changes.length,
+  const ok = await dialog({ title: tr('Renuméroter dans l\'ordre de la liste'), wide: true, confirm: changes.length ? tr('Renuméroter') : tr('Fermer'), hideCancel: !changes.length,
     body: changes.length ? [
-      h('p', null, `${changes.length} voie${changes.length > 1 ? 's changent' : ' change'} de numéro. Les numéros commencent à la plus petite base actuelle ; une voie à suffixe (b, bis, ') suit celle qui la précède ; les numéros sans chiffre en tête restent. Vous pouvez annuler (Ctrl+Z).`),
+      h('p', null, trn(changes.length, '{0} voie change de numéro. Les numéros commencent à la plus petite base actuelle ; une voie à suffixe (b, bis, \') suit celle qui la précède ; les numéros sans chiffre en tête restent. Vous pouvez annuler (Ctrl+Z).', '{0} voies changent de numéro. Les numéros commencent à la plus petite base actuelle ; une voie à suffixe (b, bis, \') suit celle qui la précède ; les numéros sans chiffre en tête restent. Vous pouvez annuler (Ctrl+Z).', changes.length)),
       h('ul', { class: 'renumlist', id: 'renum-preview' }, changes.map(c => h('li', null,
-        h('span', { class: 'was' }, c.avant), ' → ', h('strong', null, c.apres), ' ', h('span', { class: 'nm' }, (byId.get(c.id) || {}).name || '(sans nom)'))))]
-      : [h('p', null, 'Aucun changement : les numéros suivent déjà l\'ordre de la liste.')] });
+        h('span', { class: 'was' }, c.avant), ' → ', h('strong', null, c.apres), ' ', h('span', { class: 'nm' }, (byId.get(c.id) || {}).name || tr('(sans nom)')))))]
+      : [h('p', null, tr('Aucun changement : les numéros suivent déjà l\'ordre de la liste.'))] });
   if (!ok || !changes.length) return;
   // la liste n'a pas pu changer pendant le dialogue (modal) ; on le vérifie quand même
-  if (changes.some(c => (byId.get(c.id) || {}).num !== c.avant)) return toast('La liste a changé : recommencez.', 'warn');
+  if (changes.some(c => (byId.get(c.id) || {}).num !== c.avant)) return toast(tr('La liste a changé : recommencez.'), 'warn');
   pushHistory();
   applyNums(changes);
   refreshNums();
   const tok = histTop();
-  toast(withCheck(`${changes.length} voie${changes.length > 1 ? 's renumérotées' : ' renumérotée'}.`, changes), '', { label: 'Annuler', onclick: () => undoOp(tok, () => applyNums(changes, true)) });
+  toast(withCheck(trn(changes.length, '{0} voie renumérotée.', '{0} voies renumérotées.', changes.length), changes), '', { label: tr('Annuler'), onclick: () => undoOp(tok, () => applyNums(changes, true)) });
 }
 
 function moveRoute(d) {
@@ -520,13 +520,13 @@ function moveRouteTo(from, to) {
   renderList(); renderForm(); renderSvg(); updateStatus();
   if (!plan) return;
   const tok = histTop(), now = r.num, changes = plan.changes;
-  toast(withCheck(`Voie ${avant} devenue ${now} : ${Renum.describe(changes)}.`, changes), '', { label: 'Garder les numéros', onclick: () => {
+  toast(withCheck(tr('Voie {0} devenue {1} : {2}.', avant, now, Renum.describe(changes)), changes), '', { label: tr('Garder les numéros'), onclick: () => {
     if (!S.routes.includes(r)) return;
     amend(tok, () => { applyNums(changes, true); if (r.num === now) r.num = avant; });
   } });
 }
 
-function clearLine() { const r = selRoute(); if (!r) return; closeTool(); pushHistory(); r.line = null; S.selPt = null; renderAll(); toast('Tracé effacé (Ctrl+Z pour le retrouver)'); }
+function clearLine() { const r = selRoute(); if (!r) return; closeTool(); pushHistory(); r.line = null; S.selPt = null; renderAll(); toast(tr('Tracé effacé (Ctrl+Z pour le retrouver)')); }
 
 const hasPitchPos = l => !!l.pitch_pos && Object.keys(l.pitch_pos).length > 0;
 // cotation et étiquettes des longueurs (grande voie) : retour au placement automatique
@@ -563,8 +563,8 @@ function drawEnd(l, pos) {
 function footLocked(r) { return !!(r.line && r.line.from); }
 
 function footLockedMsg(r) {
-  const f = r.line.from, fr = fromRef(r), ref = fr ? 'de la voie ' + fr.ref.num : f.route ? 'de la voie ' + f.route : 'd\'une autre voie';
-  return 'Le pied de cette voie est le ' + fromWhere(f) + ' ' + ref + ' (départ commun) : il ne se prolonge pas. Choisissez « Au pied » dans la carte Départ de la fiche pour la détacher, ou prolongez par le sommet.';
+  const f = r.line.from, fr = fromRef(r), ref = fr ? tr('de la voie ') + fr.ref.num : f.route ? tr('de la voie ') + f.route : tr('d\'une autre voie');
+  return tr('Le pied de cette voie est le ') + fromWhere(f) + ' ' + ref + tr(' (départ commun) : il ne se prolonge pas. Choisissez « Au pied » dans la carte Départ de la fiche pour la détacher, ou prolongez par le sommet.');
 }
 
 // « Prolonger depuis le pied / le sommet » (bouton sous la photo) : passe en Tracer, les clics prolongent ce bout
@@ -575,12 +575,12 @@ function startExtend(end) {
   if (S.mode !== 'draw') setMode('draw', true);
   S.extendEnd = end;
   syncMode(); renderSvg();
-  toast(end === 'foot' ? 'Cliquez pour prolonger le tracé vers le bas (depuis le pied)' : 'Cliquez pour prolonger le tracé vers le haut (depuis le sommet)');
+  toast(end === 'foot' ? tr('Cliquez pour prolonger le tracé vers le bas (depuis le pied)') : tr('Cliquez pour prolonger le tracé vers le haut (depuis le sommet)'));
 }
 
 async function addPoint(ev, shift, draw) {
   let r = selRoute();
-  if (!r && !draw) return toast('Sélectionnez d\'abord une voie');
+  if (!r && !draw) return toast(tr('Sélectionnez d\'abord une voie'));
   const [x, y] = toNorm(ev);
   if (x < 0 || x > 1 || y < 0 || y > 1) return;
   const created = !r;
@@ -588,8 +588,8 @@ async function addPoint(ev, shift, draw) {
   const l = r.line;
   // voie tracée ailleurs seulement : l'outil Tracer lui ajoute un tracé sur cette photo (Maj+clic n'insère que sur un tracé)
   if (!l && !created && r.lines.length) {
-    if (!draw) return toast('La voie ' + r.num + ' n\'est pas tracée sur cette photo : outil Tracer pour l\'y tracer aussi', 'warn');
-    toast('Voie ' + r.num + ' : nouveau tracé sur cette photo (elle reste tracée sur ' + (r.lines.length > 1 ? 'les autres' : 'l\'autre') + ')');
+    if (!draw) return toast(tr('La voie ') + r.num + tr(' n\'est pas tracée sur cette photo : outil Tracer pour l\'y tracer aussi'), 'warn');
+    toast(tr('Voie ') + r.num + tr(' : nouveau tracé sur cette photo (elle reste tracée sur ') + (r.lines.length > 1 ? tr('les autres') : 'l\'autre') + ')');
   }
   const end = draw && l && l.points.length >= 2 ? drawEnd(l, [x, y]) : 'top';
   // double-clic : le second clic tombe sur le premier point, on ne pose pas de doublon (l'appelant termine)
@@ -703,7 +703,7 @@ function deleteSelection() {
   if (!r.line.points.length) { r.line = null; renderForm(); }
   S.selPt = null; S.hoverPt = null;
   renderList(); renderSvg(); updateStatus(); updateHint();
-  toast(idx.length + ' points retirés');
+  toast(idx.length + tr(' points retirés'));
 }
 
 // ----- tracé à main levée (stylet) -----

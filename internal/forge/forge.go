@@ -13,8 +13,9 @@
 package forge
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
-	"errors"
 	"net"
 	"net/http"
 	"net/url"
@@ -160,17 +161,17 @@ func repoOfHost(remote, host, prefix string) (owner, name string, ok bool) {
 func NormalizeURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return "", errors.New("adresse de l'hébergeur vide")
+		return "", i18n.New("adresse de l'hébergeur vide")
 	}
 	if !strings.Contains(raw, "://") {
 		raw = "https://" + raw
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return "", errors.New("adresse de l'hébergeur invalide (ex. codeberg.org)")
+		return "", i18n.New("adresse de l'hébergeur invalide (ex. codeberg.org)")
 	}
 	if u.Scheme == "http" && !loopback(u.Hostname()) {
-		return "", errors.New("adresse de l'hébergeur en http refusée : le jeton circulerait en clair (utilisez https)")
+		return "", i18n.New("adresse de l'hébergeur en http refusée : le jeton circulerait en clair (utilisez https)")
 	}
 	u.Path = strings.TrimRight(u.Path, "/")
 	return u.String(), nil
@@ -192,4 +193,4 @@ func cleartext(base string) bool {
 }
 
 // errCleartext : refus d'envoyer un jeton sans chiffrement.
-var errCleartext = errors.New("hébergeur en http : jeton jamais envoyé en clair (utilisez une adresse https)")
+var errCleartext = i18n.New("hébergeur en http : jeton jamais envoyé en clair (utilisez une adresse https)")

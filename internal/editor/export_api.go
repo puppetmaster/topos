@@ -65,7 +65,7 @@ func (s *scope) handleSiteExport(w http.ResponseWriter, r *http.Request) {
 			apiError(w, http.StatusNotImplemented, "typst est introuvable : installez-le pour joindre le PDF")
 		default:
 			s.logf("site à télécharger de %s : %v", s.v.key, err)
-			apiError(w, http.StatusUnprocessableEntity, "%s", scrubPaths(err.Error()))
+			apiError(w, http.StatusUnprocessableEntity, "%v", err)
 		}
 		return
 	}
@@ -73,12 +73,12 @@ func (s *scope) handleSiteExport(w http.ResponseWriter, r *http.Request) {
 	slug := s.exportSlug()
 	dir := s.exportDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		apiError(w, 500, "%v", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	files, size, err := writeTreeZip(filepath.Join(dir, "site.zip"), out, slug+"-site")
 	if err != nil {
-		apiError(w, 500, "%v", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	s.logf("site à télécharger de %s : %d fichiers en %s", s.v.key, files, time.Since(start).Round(time.Millisecond))

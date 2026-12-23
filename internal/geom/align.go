@@ -1,7 +1,8 @@
 package geom
 
 import (
-	"errors"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"math"
 )
 
@@ -19,7 +20,7 @@ import (
 // internal/editor/web/align.js ; les deux sont testées avec les mêmes vecteurs.
 
 // ErrAlign : calage impossible (points confondus).
-var ErrAlign = errors.New("calage impossible : les deux points sont confondus")
+var ErrAlign = i18n.New("calage impossible : les deux points sont confondus")
 
 // ReferenceToPhoto renvoie la position, en coordonnées normalisées de la photo,
 // du point ref (normalisé dans l'image de référence, 0..1) pour le calage t.
@@ -43,7 +44,7 @@ func ReferenceToPhoto(t [4]float64, photoW, photoH, refAspect float64, ref [2]fl
 // (normalisés dans la photo).
 func AlignReference(refA, refB, photoA, photoB [2]float64, photoW, photoH, refAspect float64) ([4]float64, error) {
 	if photoW <= 0 || photoH <= 0 || refAspect <= 0 {
-		return [4]float64{}, errors.New("dimensions invalides")
+		return [4]float64{}, i18n.New("dimensions invalides")
 	}
 	h := photoW / refAspect
 	// nombres complexes : q = point de la référence relatif à son centre,

@@ -1,6 +1,8 @@
 package hosting
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"crypto/subtle"
 	"errors"
@@ -72,7 +74,7 @@ func (h *Host) admin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !u.ServiceAdmin {
-		h.page(w, r, http.StatusForbidden, "Accès refusé", tplMessage, map[string]any{"Text": "Réservé aux administrateurs du service.", "Back": h.origin("") + "/"})
+		h.page(w, r, http.StatusForbidden, i18n.K("Accès refusé"), tplMessage, map[string]any{"Text": i18n.K("Réservé aux administrateurs du service."), "Back": h.origin("") + "/"})
 		return
 	}
 	data := map[string]any{"User": u}
@@ -84,7 +86,7 @@ func (h *Host) admin(w http.ResponseWriter, r *http.Request) {
 		case "/admin/quota":
 			mo, err := strconv.ParseInt(strings.TrimSpace(r.PostFormValue("quota")), 10, 64)
 			if err != nil || mo < 1 || mo > 1<<20 {
-				data["Error"] = "quota invalide (en Mo, de 1 à 1048576)"
+				data["Error"] = i18n.New("quota invalide (en Mo, de 1 à 1048576)")
 				break
 			}
 			if err := pgstore.SetQuota(ctx, h.cfg.Pool, r.PostFormValue("slug"), mo<<20); err != nil {
@@ -92,18 +94,18 @@ func (h *Host) admin(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			h.auth.Audit(ctx, "", u.ID, "quota", r.PostFormValue("slug")+" "+strconv.FormatInt(mo, 10)+" Mo")
-			data["Info"] = "Quota de « " + r.PostFormValue("slug") + " » : " + strconv.FormatInt(mo, 10) + " Mo."
+			data["Info"] = i18n.Errorf("Quota de « %s » : %d Mo.", r.PostFormValue("slug"), mo)
 		case "/admin/compte":
 			id, off := r.PostFormValue("user"), r.PostFormValue("disable") == "1"
 			if id == u.ID {
-				data["Error"] = "vous ne pouvez pas désactiver votre propre compte"
+				data["Error"] = i18n.New("vous ne pouvez pas désactiver votre propre compte")
 				break
 			}
 			if err := h.auth.SetDisabled(ctx, id, off, u.ID); err != nil {
 				data["Error"] = h.userError("compte", err)
 				break
 			}
-			data["Info"] = map[bool]string{true: "Compte désactivé (ses sessions sont fermées).", false: "Compte réactivé."}[off]
+			data["Info"] = map[bool]error{true: i18n.New("Compte désactivé (ses sessions sont fermées)."), false: i18n.New("Compte réactivé.")}[off]
 		default:
 			http.NotFound(w, r)
 			return
@@ -114,12 +116,12 @@ func (h *Host) admin(w http.ResponseWriter, r *http.Request) {
 	}
 	sp, err := h.spaces(r.Context())
 	if err != nil {
-		http.Error(w, "erreur interne", http.StatusInternalServerError)
+		http.Error(w, i18n.R(r, "erreur interne"), http.StatusInternalServerError)
 		return
 	}
 	us, err := h.auth.Users(r.Context())
 	if err != nil {
-		http.Error(w, "erreur interne", http.StatusInternalServerError)
+		http.Error(w, i18n.R(r, "erreur interne"), http.StatusInternalServerError)
 		return
 	}
 	data["Spaces"], data["Users"] = sp, us
@@ -127,7 +129,7 @@ func (h *Host) admin(w http.ResponseWriter, r *http.Request) {
 	if data["Error"] != nil {
 		code = http.StatusBadRequest
 	}
-	h.page(w, r, code, "Administration", tplAdmin, data)
+	h.page(w, r, code, i18n.K("Administration"), tplAdmin, data)
 }
 
 // adminCreate : nouvel espace et son premier propriétaire (compte existant : rôle
@@ -140,7 +142,7 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 		return
 	}
 	if name == "" {
-		data["Error"] = "nom de l'espace manquant"
+		data["Error"] = i18n.New("nom de l'espace manquant")
 		return
 	}
 	// dépôt de données à importer (facultatif) : copié avant de créer l'espace (une adresse
@@ -149,7 +151,7 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 	if repo := strings.TrimSpace(r.PostFormValue("repo")); repo != "" {
 		tmp, err := os.MkdirTemp(h.cfg.CacheDir, "import-")
 		if err != nil {
-			data["Error"] = "import : " + h.userError("import", err)
+			data["Error"] = i18n.Errorf("import : %w", h.userError("import", err))
 			return
 		}
 		defer func() { _ = os.RemoveAll(tmp) }()
@@ -157,15 +159,15 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 		src, err = editor.Clone(cctx, editor.CloneOptions{Repo: repo, Dest: filepath.Join(tmp, "depot"), Server: true, Token: strings.TrimSpace(r.PostFormValue("repo_token"))})
 		cancel()
 		if err != nil {
-			data["Error"] = "import du dépôt : " + err.Error()
+			data["Error"] = i18n.Errorf("import du dépôt : %w", err)
 			return
 		}
 	}
 	if err := pgstore.CreateWorkspace(ctx, h.cfg.Pool, slug, name); err != nil {
 		if errors.Is(err, store.ErrExists) {
-			data["Error"] = "un espace « " + slug + " » existe déjà"
+			data["Error"] = i18n.Errorf("un espace « %s » existe déjà", slug)
 		} else {
-			data["Error"] = "nom d'espace invalide (minuscules, chiffres, tirets ; pas de « -- » ni de nom réservé)"
+			data["Error"] = i18n.New("nom d'espace invalide (minuscules, chiffres, tirets ; pas de « -- » ni de nom réservé)")
 		}
 		return
 	}
@@ -183,7 +185,7 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 		_, err = st.Write(ctx, "topo.yaml", []byte("title: "+yamlString(name)+"\n"), store.Absent)
 	}
 	if err != nil {
-		data["Error"] = "espace créé, mais pas son topo : " + h.userError("nouvel espace", err)
+		data["Error"] = i18n.Errorf("espace créé, mais pas son topo : %w", h.userError("nouvel espace", err))
 		return
 	}
 	wsID, _, _ := h.auth.WorkspaceID(ctx, slug)
@@ -199,15 +201,19 @@ func (h *Host) adminCreate(ctx context.Context, u auth.User, r *http.Request, da
 		return
 	}
 	link := h.origin("") + "/invitation?t=" + t
+	lang := i18n.ReqLang(r)
+	var info string
 	if h.cfg.Mailer != nil {
-		h.mail(email, "Votre espace "+name+" sur Croquis", "Bonjour,\n\nL'espace « "+name+" » vient d'être créé pour vous sur Topo.\n\nPour en devenir propriétaire (lien valable 7 jours) :\n"+link+"\n")
-		data["Info"] = "Espace « " + name + " » créé ; invitation envoyée à " + email + "."
+		h.mail(email, i18n.T(lang, "Votre espace %s sur Croquis", name),
+			i18n.T(lang, "Bonjour,\n\nL'espace « %s » vient d'être créé pour vous sur Croquis.\n\nPour en devenir propriétaire (lien valable 7 jours) :\n%s\n", name, link))
+		info = i18n.T(lang, "Espace « %s » créé ; invitation envoyée à %s.", name, email)
 	} else {
-		data["Info"] = "Espace « " + name + " » créé. Transmettez ce lien à " + email + " (valable 7 jours) : " + link
+		info = i18n.T(lang, "Espace « %s » créé. Transmettez ce lien à %s (valable 7 jours) : %s", name, email, link)
 	}
 	if n, ok := data["Imported"].(int); ok {
-		data["Info"] = data["Info"].(string) + " " + strconv.Itoa(n) + " fichiers importés du dépôt."
+		info += " " + i18n.T(lang, "%d fichiers importés du dépôt.", n)
 	}
+	data["Info"] = info
 }
 
 // yamlString : chaîne YAML entre guillemets (échappement JSON, compatible YAML).

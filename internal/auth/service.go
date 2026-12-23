@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -26,16 +28,16 @@ const (
 
 // Erreurs.
 var (
-	ErrBadLogin     = errors.New("adresse ou mot de passe incorrect")
-	ErrNoSession    = errors.New("session absente ou expirée")
-	ErrBadToken     = errors.New("lien invalide, expiré ou déjà utilisé")
-	ErrExists       = errors.New("ce compte existe déjà")
-	ErrNotFound     = errors.New("introuvable")
-	ErrBadEmail     = errors.New("adresse e-mail invalide")
-	ErrBadName      = errors.New("nom invalide (1 à 80 caractères)")
-	ErrLastOwner    = errors.New("l'espace doit garder au moins un propriétaire")
-	ErrBadRole      = errors.New("rôle ou portée invalide")
-	ErrWrongAccount = errors.New("cette invitation est destinée à une autre adresse")
+	ErrBadLogin     = i18n.New("adresse ou mot de passe incorrect")
+	ErrNoSession    = i18n.New("session absente ou expirée")
+	ErrBadToken     = i18n.New("lien invalide, expiré ou déjà utilisé")
+	ErrExists       = i18n.New("ce compte existe déjà")
+	ErrNotFound     = i18n.New("introuvable")
+	ErrBadEmail     = i18n.New("adresse e-mail invalide")
+	ErrBadName      = i18n.New("nom invalide (1 à 80 caractères)")
+	ErrLastOwner    = i18n.New("l'espace doit garder au moins un propriétaire")
+	ErrBadRole      = i18n.New("rôle ou portée invalide")
+	ErrWrongAccount = i18n.New("cette invitation est destinée à une autre adresse")
 )
 
 // User : un compte.

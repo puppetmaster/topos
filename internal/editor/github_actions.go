@@ -263,7 +263,7 @@ func (s *scope) handlePublishAuto(w http.ResponseWriter, r *http.Request) {
 			errs = append(errs, err)
 		}
 		if err := errors.Join(errs...); err != nil {
-			apiError(w, 502, "%s", scrubPaths(err.Error()))
+			apiError(w, 502, "%v", err)
 			return
 		}
 		s.broadcast("history")
@@ -287,7 +287,7 @@ func (s *scope) handlePublishAuto(w http.ResponseWriter, r *http.Request) {
 	}
 	rel, err := filepath.Rel(repo.Root, s.dir)
 	if err != nil {
-		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	topoPath := "data"
@@ -330,15 +330,15 @@ func (s *scope) handlePublishAuto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := os.MkdirAll(filepath.Dir(wfAbs), 0o755); err != nil {
-		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	if err := os.WriteFile(wfAbs, wf, 0o644); err != nil {
-		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	if _, err := repo.Commit(fmt.Sprintf("Publication automatique du site (%s)", sOwner+"/"+sName), s.author(), wfAbs); err != nil && !errors.Is(err, history.ErrNothing) {
-		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	s.logf("publication automatique de %s vers %s/%s activée", s.v.key, sOwner, sName)

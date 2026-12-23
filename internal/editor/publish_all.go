@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -51,8 +53,8 @@ const (
 	pagesTimeout = 5 * time.Minute
 )
 
-func apiFix(w http.ResponseWriter, code int, fix, msg string) {
-	writeJSON(w, code, map[string]string{"error": msg, "fix": fix})
+func apiFix(w http.ResponseWriter, code int, fix, format string, a ...any) {
+	writeJSON(w, code, map[string]string{"error": scrubPaths(i18n.T(i18n.WriterLang(w), format, a...)), "fix": fix})
 }
 
 // fixOf : remède d'un échec de la publication.
@@ -118,14 +120,14 @@ func (s *Server) foreignHost(remote string) string {
 	return u.Host
 }
 
-var errTopoInvalid = errors.New("le topo a des erreurs à corriger avant de publier")
+var errTopoInvalid = i18n.New("le topo a des erreurs à corriger avant de publier")
 
 // topoErrors : erreurs bloquantes du topo (jamais les avertissements).
-func topoErrors(t *model.Topo) []string {
+func topoErrors(t *model.Topo, lang string) []string {
 	var out []string
 	for _, is := range t.Check() {
 		if !is.Warning {
-			out = append(out, is.String())
+			out = append(out, is.Line(lang))
 		}
 	}
 	return out
@@ -161,12 +163,12 @@ func (s *Server) freeRepo(ctx context.Context, acct *github.Account, base, desc 
 		}
 		repo, err := c.CreateRepo(ctx, acct.Token, "", name, desc, private)
 		if err != nil {
-			return repo, fmt.Errorf("création du dépôt %s : %w", name, err)
+			return repo, i18n.Errorf("création du dépôt %s : %w", name, err)
 		}
 		s.logf("%s : dépôt %s créé", c.Name(), repo.FullName())
 		return repo, nil
 	}
-	return forge.Repo{}, fmt.Errorf("aucun nom libre pour le dépôt %s", base)
+	return forge.Repo{}, i18n.Errorf("aucun nom libre pour le dépôt %s", base)
 }
 
 func (s *scope) handlePublishAll(w http.ResponseWriter, r *http.Request) {
@@ -203,12 +205,12 @@ func (s *scope) handlePublishAll(w http.ResponseWriter, r *http.Request) {
 		apiFix(w, 400, fixTypst, "typst est introuvable : le PDF ne peut pas être joint")
 		return
 	}
-	if errs := topoErrors(t); site && len(errs) > 0 {
-		msg := errTopoInvalid.Error() + " : " + errs[0]
-		if len(errs) > 1 {
-			msg += fmt.Sprintf(" (et %d autres)", len(errs)-1)
+	if errs := topoErrors(t, s.lang); site && len(errs) > 0 {
+		if n := len(errs) - 1; n > 0 {
+			apiFix(w, 400, fixTopo, "%v : %s%s", errTopoInvalid, errs[0], i18n.N(i18n.WriterLang(w), n, " (et %d autre)", " (et %d autres)", n))
+		} else {
+			apiFix(w, 400, fixTopo, "%v : %s", errTopoInvalid, errs[0])
 		}
-		apiFix(w, 400, fixTopo, msg)
 		return
 	}
 	if s.dataRunning() {
@@ -309,7 +311,7 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 	}
 	s.gh.mu.Unlock()
 	if running {
-		return errors.New("un envoi des données est déjà en cours")
+		return i18n.New("un envoi des données est déjà en cours")
 	}
 	res, err := s.syncData(ctx, func(t string) { step("Sauvegarde des données · " + t) })
 	now := time.Now()
@@ -335,7 +337,7 @@ func (s *scope) publishAll(ctx context.Context, key string, withPDF bool, step f
 	if err != nil {
 		return err
 	}
-	if errs := topoErrors(t); len(errs) > 0 {
+	if errs := topoErrors(t, s.lang); len(errs) > 0 {
 		return fmt.Errorf("%w : %s", errTopoInvalid, errs[0])
 	}
 	if t.Publish != nil && t.Publish.Git == cfg.Git { // réglages éventuellement venus d'ailleurs (branche)
@@ -519,7 +521,7 @@ func (s *scope) markerOnline(ctx context.Context, u, marker string) bool {
 	return resp.StatusCode == 200 && strings.TrimSpace(string(b)) == marker
 }
 
-var errNoPages = errors.New("cet hébergeur ne publie pas de site web")
+var errNoPages = i18n.New("cet hébergeur ne publie pas de site web")
 
 // pagesPoll : rythme du suivi de la mise en ligne (les tests le raccourcissent).
 var pagesPoll = 5 * time.Second

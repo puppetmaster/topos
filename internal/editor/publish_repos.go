@@ -32,7 +32,7 @@ func (s *Server) handleForgeRepos(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	rs, err := s.gh.forge(acct).ListRepos(ctx, acct.Token)
 	if err != nil {
-		apiFix(w, 502, fixOf(err), err.Error())
+		apiFix(w, 502, fixOf(err), "%v", err)
 		return
 	}
 	type item struct {
@@ -91,7 +91,7 @@ func (s *scope) handlePublishSite(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "le dépôt %s/%s n'existe pas sur %s", owner, name, f.Name())
 		return
 	case err != nil:
-		apiFix(w, 502, fixOf(err), err.Error())
+		apiFix(w, 502, fixOf(err), "%v", err)
 		return
 	case !repo.CanPush:
 		apiError(w, 400, "le compte %s ne peut pas écrire dans %s", acct.Login, repo.FullName())
@@ -113,7 +113,7 @@ func (s *scope) handlePublishSite(w http.ResponseWriter, r *http.Request) {
 		cfg.Branch = b
 	}
 	if err := s.savePublish(&cfg, s.v.key); err != nil {
-		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	s.logf("%s : site de %s publié dans %s", f.Name(), s.v.key, repo.FullName())

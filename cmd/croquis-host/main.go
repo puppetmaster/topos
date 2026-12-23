@@ -7,6 +7,8 @@
 package main
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bufio"
 	"context"
 	"errors"
@@ -35,7 +37,7 @@ import (
 
 var version = "dev"
 
-const usage = `croquis-host — topo en service hébergé (PostgreSQL + S3)
+var usage = i18n.K(`croquis-host — topo en service hébergé (PostgreSQL + S3)
 
 Usage :
   croquis-host migrate-db                      crée ou met à jour le schéma de la base
@@ -78,19 +80,20 @@ Configuration (variables d'environnement) :
   TOPO_HOST_SMTP        envoi d'e-mails (smtp://utilisateur:motdepasse@hôte:587 ou smtps://…:465) ;
                         absent : les liens d'invitation s'affichent pour être transmis à la main
   TOPO_HOST_MAIL_FROM   expéditeur (« Topo <topo@exemple.org> »)
-`
+`)
 
 func main() {
 	render.Version = version
+	i18n.SetLang(i18n.FromEnv())
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "croquis-host :", err)
+		fmt.Fprintln(os.Stderr, i18n.S("croquis-host :"), i18n.Localize(err, i18n.Lang()))
 		os.Exit(1)
 	}
 }
 
 func run(args []string) error {
 	if len(args) == 0 {
-		fmt.Print(usage)
+		fmt.Print(i18n.S(usage))
 		return nil
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -100,7 +103,7 @@ func run(args []string) error {
 		fmt.Println("croquis-host", version)
 		return nil
 	case "help", "-h", "--help":
-		fmt.Print(usage)
+		fmt.Print(i18n.S(usage))
 		return nil
 	}
 	pool, err := connect(ctx)
@@ -114,26 +117,26 @@ func run(args []string) error {
 			return err
 		}
 		if err := hosting.MigrateJobs(ctx, hosting.Config{Pool: pool}); err != nil {
-			return fmt.Errorf("file de tâches : %w", err)
+			return i18n.Errorf("file de tâches : %w", err)
 		}
 		if _, err := pgstore.Reindex(ctx, pool); err != nil {
-			return fmt.Errorf("résumés des documents : %w", err)
+			return i18n.Errorf("résumés des documents : %w", err)
 		}
-		fmt.Println("schéma à jour")
+		fmt.Println(i18n.S("schéma à jour"))
 		return nil
 	case "create":
 		if len(args) != 3 {
-			return errors.New("usage : croquis-host create <espace> <nom>")
+			return i18n.New("usage : croquis-host create <espace> <nom>")
 		}
 		return pgstore.CreateWorkspace(ctx, pool, args[1], args[2])
 	case "import":
 		if len(args) != 3 {
-			return errors.New("usage : croquis-host import <espace> <dossier>")
+			return i18n.New("usage : croquis-host import <espace> <dossier>")
 		}
 		return cmdImport(ctx, pool, args[1], args[2])
 	case "export":
 		if len(args) != 3 {
-			return errors.New("usage : croquis-host export <espace> <dossier>")
+			return i18n.New("usage : croquis-host export <espace> <dossier>")
 		}
 		return cmdExport(ctx, pool, args[1], args[2])
 	case "serve":
@@ -144,7 +147,7 @@ func run(args []string) error {
 		return cmdDomain(ctx, pool, args[1:])
 	case "backup":
 		if len(args) != 2 {
-			return errors.New("usage : croquis-host backup <dossier>")
+			return i18n.New("usage : croquis-host backup <dossier>")
 		}
 		return cmdBackup(ctx, pool, args[1])
 	case "user":
@@ -152,13 +155,13 @@ func run(args []string) error {
 	case "member", "invite":
 		return cmdMember(ctx, pool, args[0], args[1:])
 	}
-	return fmt.Errorf("commande inconnue %q\n\n%s", args[0], usage)
+	return i18n.Errorf("commande inconnue %q\n\n%s", args[0], usage)
 }
 
 func connect(ctx context.Context) (*pgxpool.Pool, error) {
 	dsn := os.Getenv("TOPO_HOST_DB")
 	if dsn == "" {
-		return nil, errors.New("TOPO_HOST_DB absent (adresse de la base PostgreSQL)")
+		return nil, i18n.New("TOPO_HOST_DB absent (adresse de la base PostgreSQL)")
 	}
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
@@ -166,7 +169,7 @@ func connect(ctx context.Context) (*pgxpool.Pool, error) {
 	}
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
-		return nil, fmt.Errorf("base PostgreSQL : %w", err)
+		return nil, i18n.Errorf("base PostgreSQL : %w", err)
 	}
 	return pool, nil
 }
@@ -218,13 +221,13 @@ func cmdImport(ctx context.Context, pool *pgxpool.Pool, slug, dir string) error 
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%d fichiers importés dans l'espace %s\n", n, slug)
+	fmt.Print(i18n.S("%d fichiers importés dans l'espace %s\n", n, slug))
 	return nil
 }
 
 func cmdExport(ctx context.Context, pool *pgxpool.Pool, slug, dir string) error {
 	if es, err := os.ReadDir(dir); err == nil && len(es) > 0 {
-		return fmt.Errorf("%s n'est pas vide : rien n'est écrasé", dir)
+		return i18n.Errorf("%s n'est pas vide : rien n'est écrasé", dir)
 	}
 	st, err := open(ctx, pool, slug)
 	if err != nil {
@@ -238,7 +241,7 @@ func cmdExport(ctx context.Context, pool *pgxpool.Pool, slug, dir string) error 
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%d fichiers écrits dans %s\n", n, dir)
+	fmt.Print(i18n.S("%d fichiers écrits dans %s\n", n, dir))
 	return nil
 }
 
@@ -257,7 +260,7 @@ func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string, web bool) 
 		return err
 	}
 	if fs.NArg() > 0 || *workers < 0 || (!web && *workers == 0) {
-		return fmt.Errorf("usage : croquis-host %s [--addr a] [--cache d] [--workers n]", name)
+		return i18n.Errorf("usage : croquis-host %s [--addr a] [--cache d] [--workers n]", name)
 	}
 	if *cache == "" {
 		base, err := os.UserCacheDir()
@@ -286,7 +289,7 @@ func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string, web bool) 
 	}
 	defer h.Close()
 	if err := h.StartJobs(ctx, *workers); err != nil {
-		return fmt.Errorf("file de tâches (croquis-host migrate-db ?) : %w", err)
+		return i18n.Errorf("file de tâches (croquis-host migrate-db ?) : %w", err)
 	}
 	if !web {
 		logf("croquis-host worker : %d publication(s) en parallèle (Ctrl+C pour arrêter)", *workers)
@@ -326,7 +329,7 @@ func cmdUser(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 	case len(args) >= 3 && args[0] == "add":
 		admin := len(args) == 4 && args[3] == "--admin"
 		if len(args) > 4 || (len(args) == 4 && !admin) {
-			return errors.New("usage : croquis-host user add <adresse> <nom> [--admin]")
+			return i18n.New("usage : croquis-host user add <adresse> <nom> [--admin]")
 		}
 		u, err := a.CreateUser(ctx, args[1], args[2], admin)
 		if err != nil {
@@ -341,12 +344,12 @@ func cmdUser(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 		}
 		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 		if err != nil && line == "" {
-			return errors.New("mot de passe attendu sur l'entrée standard")
+			return i18n.New("mot de passe attendu sur l'entrée standard")
 		}
 		if err := a.SetPassword(ctx, u.ID, strings.TrimRight(line, "\r\n")); err != nil {
 			return err
 		}
-		fmt.Printf("mot de passe de %s changé\n", u.Email)
+		fmt.Print(i18n.S("mot de passe de %s changé\n", u.Email))
 		return nil
 	case len(args) == 2 && args[0] == "reset":
 		u, err := a.UserByEmail(ctx, args[1])
@@ -355,7 +358,7 @@ func cmdUser(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 		}
 		return printReset(ctx, a, u)
 	}
-	return errors.New("usage : croquis-host user add <adresse> <nom> [--admin] | user reset <adresse> | user password <adresse> (mot de passe sur l'entrée standard)")
+	return i18n.New("usage : croquis-host user add <adresse> <nom> [--admin] | user reset <adresse> | user password <adresse> (mot de passe sur l'entrée standard)")
 }
 
 func printReset(ctx context.Context, a *auth.Service, u auth.User) error {
@@ -363,12 +366,12 @@ func printReset(ctx context.Context, a *auth.Service, u auth.User) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("compte %s <%s> : choisir le mot de passe (valable %s) :\n%s/compte/mot-de-passe?t=%s\n", u.Name, u.Email, human(auth.ResetTTL), publicURL(), t)
+	fmt.Print(i18n.S("compte %s <%s> : choisir le mot de passe (valable %s) :\n%s/compte/mot-de-passe?t=%s\n", u.Name, u.Email, human(auth.ResetTTL), publicURL(), t))
 	return nil
 }
 
 func cmdMember(ctx context.Context, pool *pgxpool.Pool, cmd string, args []string) error {
-	use := fmt.Errorf("usage : croquis-host %s <espace> <adresse> <rôle> [--topo t | --site s]", map[string]string{"member": "member add", "invite": "invite"}[cmd])
+	use := i18n.Errorf("usage : croquis-host %s <espace> <adresse> <rôle> [--topo t | --site s]", map[string]string{"member": "member add", "invite": "invite"}[cmd])
 	if cmd == "member" {
 		if len(args) == 0 || args[0] != "add" {
 			return use
@@ -393,24 +396,24 @@ func cmdMember(ctx context.Context, pool *pgxpool.Pool, cmd string, args []strin
 	a := auth.New(pool)
 	wsID, _, err := a.WorkspaceID(ctx, args[0])
 	if err != nil {
-		return fmt.Errorf("espace %q : %w", args[0], err)
+		return i18n.Errorf("espace %q : %w", args[0], err)
 	}
 	if cmd == "member" {
 		u, err := a.UserByEmail(ctx, args[1])
 		if err != nil {
-			return fmt.Errorf("compte %q : %w (créez-le : croquis-host user add, ou invitez-le)", args[1], err)
+			return i18n.Errorf("compte %q : %w (créez-le : croquis-host user add, ou invitez-le)", args[1], err)
 		}
 		if err := a.Grant(ctx, wsID, u.ID, g, ""); err != nil {
 			return err
 		}
-		fmt.Printf("%s : %s de %s\n", u.Email, g.Role.Label(), args[0])
+		fmt.Print(i18n.S("%s : %s de %s\n", u.Email, g.Role.LabelIn(i18n.Lang()), args[0]))
 		return nil
 	}
 	t, err := a.Invite(ctx, wsID, args[1], g, "")
 	if err != nil {
 		return err
 	}
-	fmt.Printf("invitation de %s (%s, valable %s) :\n%s/invitation?t=%s\n", args[1], g.Role.Label(), human(auth.InvitationTTL), publicURL(), t)
+	fmt.Print(i18n.S("invitation de %s (%s, valable %s) :\n%s/invitation?t=%s\n", args[1], g.Role.LabelIn(i18n.Lang()), human(auth.InvitationTTL), publicURL(), t))
 	return nil
 }
 
@@ -434,19 +437,19 @@ func cmdDomain(ctx context.Context, pool *pgxpool.Pool, args []string) error {
 		if err := h.AddDomain(ctx, dom, ws, topo); err != nil {
 			return err
 		}
-		fmt.Printf("%s sert le site de %s/%s (DNS : %s doit pointer vers ce service ; certificat obtenu à la première visite)\n", dom, ws, topo, dom)
+		fmt.Print(i18n.S("%s sert le site de %s/%s (DNS : %s doit pointer vers ce service ; certificat obtenu à la première visite)\n", dom, ws, topo, dom))
 		return nil
 	}
 	if len(args) == 2 && args[0] == "remove" { //nolint:gosec // G602
 		return h.RemoveDomain(ctx, args[1]) //nolint:gosec // G602
 	}
-	return errors.New("usage : croquis-host domain add <domaine> <espace> <topo> | domain remove <domaine>")
+	return i18n.New("usage : croquis-host domain add <domaine> <espace> <topo> | domain remove <domaine>")
 }
 
 // cmdBackup : chaque espace écrit dans <dossier>/<espace>/ (dossier neuf ou vide).
 func cmdBackup(ctx context.Context, pool *pgxpool.Pool, dir string) error {
 	if es, err := os.ReadDir(dir); err == nil && len(es) > 0 {
-		return fmt.Errorf("%s n'est pas vide : rien n'est écrasé", dir)
+		return i18n.Errorf("%s n'est pas vide : rien n'est écrasé", dir)
 	}
 	rows, err := pool.Query(ctx, `SELECT slug FROM workspaces ORDER BY slug`)
 	if err != nil {
@@ -460,16 +463,16 @@ func cmdBackup(ctx context.Context, pool *pgxpool.Pool, dir string) error {
 	for _, slug := range slugs {
 		n, err := backupOne(ctx, pool, slug, filepath.Join(dir, slug))
 		if err != nil { // un espace abîmé n'empêche pas de sauver les autres
-			fmt.Fprintf(os.Stderr, "%s : ÉCHEC : %v\n", slug, err)
+			fmt.Fprint(os.Stderr, i18n.S("%s : ÉCHEC : %v\n", slug, err))
 			failed++
 			continue
 		}
-		fmt.Printf("%s : %d fichiers\n", slug, n)
+		fmt.Print(i18n.S("%s : %d fichiers\n", slug, n))
 		total += n
 	}
-	fmt.Printf("%d espaces, %d fichiers dans %s\n", len(slugs)-failed, total, dir)
+	fmt.Print(i18n.S("%d espaces, %d fichiers dans %s\n", len(slugs)-failed, total, dir))
 	if failed > 0 {
-		return fmt.Errorf("%d espace(s) non sauvegardé(s)", failed)
+		return i18n.Errorf("%d espace(s) non sauvegardé(s)", failed)
 	}
 	return nil
 }

@@ -13,11 +13,11 @@ const joinNames = names => names.join(', ');
 const statsLine = (...parts) => parts.filter(Boolean).join(' · ');
 // Avancement du tracé d'une carte : la barre tant qu'il reste des voies à tracer, puis une simple coche.
 function progBlock(drawn, routes) {
-  if (!routes) return h('div', { class: 'prog proglabel' }, 'Aucune voie pour l\'instant');
-  if (drawn >= routes) return h('div', { class: 'prog proglabel done' }, h('span', null, '✓ Tout est tracé'));
+  if (!routes) return h('div', { class: 'prog proglabel' }, tr('Aucune voie pour l\'instant'));
+  if (drawn >= routes) return h('div', { class: 'prog proglabel done' }, h('span', null, tr('✓ Tout est tracé')));
   return h('div', { class: 'prog' },
-    h('div', { class: 'proglabel' }, h('span', null, `${drawn}/${routes} ${routes > 1 ? 'voies tracées' : 'voie tracée'}`), h('span', null, `${routes - drawn} à tracer`)),
-    h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Voies tracées', 'aria-valuemin': 0, 'aria-valuemax': routes, 'aria-valuenow': drawn },
+    h('div', { class: 'proglabel' }, h('span', null, `${drawn}/${routes} ${routes > 1 ? tr('voies tracées') : tr('voie tracée')}`), h('span', null, tr('{0} à tracer', routes - drawn))),
+    h('div', { class: 'bar', role: 'progressbar', 'aria-label': tr('Voies tracées'), 'aria-valuemin': 0, 'aria-valuemax': routes, 'aria-valuenow': drawn },
       h('i', { style: { width: 100 * drawn / routes + '%' } })));
 }
 
@@ -26,9 +26,9 @@ function progBlock(drawn, routes) {
 // ---------------------------------------------------------------------------
 
 // Sens interdit : voir warnSign (common.js). Pastille « Interdiction » avec son mot.
-const warnBadge = label => h('span', { class: 'warnbadge' }, warnSign(label), h('span', { class: 'warntxt' }, 'Interdiction'));
+const warnBadge = label => h('span', { class: 'warnbadge' }, warnSign(label), h('span', { class: 'warntxt' }, tr('Interdiction')));
 // site en construction (draft) : publié seulement nommé, grisé
-const draftBadge = () => h('span', { class: 'draftbadge', title: 'Publié seulement nommé, grisé, sans ses pages' }, 'En construction');
+const draftBadge = () => h('span', { class: 'draftbadge', title: tr('Publié seulement nommé, grisé, sans ses pages') }, tr('En construction'));
 
 // Vignette de repli d'un topo ou d'un site sans image : icône du niveau et initiale.
 const noCover = (level, name) => h('div', { class: 'nocover lv-' + level, 'aria-hidden': 'true' }, lvIcon(level), h('span', null, (name || '?').trim().charAt(0).toUpperCase()));
@@ -62,10 +62,10 @@ function refreshOnFocus(render) {
 }
 
 // Bloc d'erreur d'un topo ou d'un site qui ne se charge pas : message lisible, fichier à corriger, le reste reste utilisable.
-const errorBlock = (what, msg, file) => h('div', { class: 'cerr', role: 'group', 'aria-label': 'Erreur' },
-  h('strong', null, '⚠ Ce ' + what + ' ne peut pas s\'ouvrir'),
+const errorBlock = (what, msg, file) => h('div', { class: 'cerr', role: 'group', 'aria-label': tr('Erreur') },
+  h('strong', null, tr('⚠ Ce ') + what + tr(' ne peut pas s\'ouvrir')),
   h('p', { class: 'errmsg' }, msg),
-  file ? h('p', { class: 'note' }, 'Fichier à corriger : ', h('code', null, file)) : null);
+  file ? h('p', { class: 'note' }, tr('Fichier à corriger : '), h('code', null, file)) : null);
 
 // ---------------------------------------------------------------------------
 // Dialogues et actions : topos
@@ -85,10 +85,10 @@ function sitePicker(sites, chosen, onChange, legend) {
       const move = d => { const j = chosen.indexOf(sc.slug) + d; [chosen[j - d], chosen[j]] = [chosen[j], chosen[j - d]]; draw(); onChange(); const b = $('[data-mv="' + CSS.escape(sc.slug + (d < 0 ? 'u' : 'd')) + '"]', box) || $('#pick-' + CSS.escape(sc.slug), box); if (b) b.focus(); };
       return h('div', { class: 'pickrow' + (on ? ' on' : '') },
         h('label', { for: 'pick-' + sc.slug }, cb, h('span', { class: 'pickname' }, sc.name),
-          h('span', { class: 'muted' }, ' ' + statsLine(plural(sc.sectors, 'secteur', 'secteurs'), plural(sc.routes, 'voie', 'voies')))),
-        on ? h('span', { class: 'pickorder' }, h('span', { class: 'ordnum', title: 'Place dans le topo' }, 'n° ' + (i + 1)),
-          h('button', { class: 'btn sm icon', 'data-mv': sc.slug + 'u', title: 'Monter', 'aria-label': 'Monter ' + sc.name, disabled: i === 0, onclick: () => move(-1) }, '↑'),
-          h('button', { class: 'btn sm icon', 'data-mv': sc.slug + 'd', title: 'Descendre', 'aria-label': 'Descendre ' + sc.name, disabled: i === chosen.length - 1, onclick: () => move(1) }, '↓')) : null);
+          h('span', { class: 'muted' }, ' ' + statsLine(trn(sc.sectors, '{0} secteur', '{0} secteurs', sc.sectors), trn(sc.routes, '{0} voie', '{0} voies', sc.routes)))),
+        on ? h('span', { class: 'pickorder' }, h('span', { class: 'ordnum', title: tr('Place dans le topo') }, 'n° ' + (i + 1)),
+          h('button', { class: 'btn sm icon', 'data-mv': sc.slug + 'u', title: tr('Monter'), 'aria-label': tr('Monter ') + sc.name, disabled: i === 0, onclick: () => move(-1) }, '↑'),
+          h('button', { class: 'btn sm icon', 'data-mv': sc.slug + 'd', title: tr('Descendre'), 'aria-label': tr('Descendre ') + sc.name, disabled: i === chosen.length - 1, onclick: () => move(1) }, '↓')) : null);
     }));
   };
   draw();
@@ -99,54 +99,54 @@ function sitePicker(sites, chosen, onChange, legend) {
 async function createTopoFlow() {
   const sites = WS.sites.filter(s => !s.error);
   if (!sites.length) {
-    const r = await dialog({ title: 'Créez d\'abord un site', confirm: 'Aller aux sites', wide: true,
-      body: [h('p', null, 'Un topo se compose d\'un ou plusieurs sites d\'escalade de la bibliothèque, et elle n\'en a pas encore. Créez un site (une falaise, avec son premier secteur), puis revenez ici.')] });
+    const r = await dialog({ title: tr('Créez d\'abord un site'), confirm: tr('Aller aux sites'), wide: true,
+      body: [h('p', null, tr('Un topo se compose d\'un ou plusieurs sites d\'escalade de la bibliothèque, et elle n\'en a pas encore. Créez un site (une falaise, avec son premier secteur), puis revenez ici.'))] });
     if (r) location.href = '/edit/sites';
     return null;
   }
   const chosen = [];
   const r = await dialog({
-    title: 'Nouveau topo', confirm: 'Créer le topo', wide: true,
-    body: [h('p', { class: 'note' }, 'Un topo est le document que vous publiez : titre, informations, apparence et sites d\'escalade choisis dans la bibliothèque. Vous pourrez ajouter, retirer et réordonner ses sites ensuite.')],
-    fields: [{ label: 'Titre du topo', placeholder: 'ex. Côte-d\'Or', maxlength: WS.limits.title }],
+    title: tr('Nouveau topo'), confirm: tr('Créer le topo'), wide: true,
+    body: [h('p', { class: 'note' }, tr('Un topo est le document que vous publiez : titre, informations, apparence et sites d\'escalade choisis dans la bibliothèque. Vous pourrez ajouter, retirer et réordonner ses sites ensuite.'))],
+    fields: [{ label: tr('Titre du topo'), placeholder: tr('ex. Côte-d\'Or'), maxlength: WS.limits.title }],
     valid: v => v[0].trim() !== '' && chosen.length > 0,
-    after: ctl => sitePicker(sites, chosen, ctl.sync, 'Sites du topo (cochez ; ↑ ↓ pour l\'ordre)'),
+    after: ctl => sitePicker(sites, chosen, ctl.sync, tr('Sites du topo (cochez ; ↑ ↓ pour l\'ordre)')),
   });
   if (!r) return null;
   try {
     const res = await jsonPost('/api/library/topos', { title: r[0].trim(), sites: chosen });
-    toast('Topo créé');
+    toast(tr('Topo créé'));
     return res.slug;
-  } catch (e) { toast('Création impossible : ' + e.message, 'err'); return null; }
+  } catch (e) { toast(tr('Création impossible : ') + e.message, 'err'); return null; }
 }
 
 async function renameTopoFlow(t) {
-  const r = await dialog({ title: 'Renommer le topo', confirm: 'Renommer', fields: [{ label: 'Titre du topo', value: t.title, maxlength: WS.limits.title }],
-    body: [h('p', { class: 'note' }, 'Seul le titre change : le dossier du topo et son adresse restent les mêmes.')],
+  const r = await dialog({ title: tr('Renommer le topo'), confirm: tr('Renommer'), fields: [{ label: tr('Titre du topo'), value: t.title, maxlength: WS.limits.title }],
+    body: [h('p', { class: 'note' }, tr('Seul le titre change : le dossier du topo et son adresse restent les mêmes.'))],
     valid: v => v[0].trim() !== '' && v[0].trim() !== t.title });
   if (!r) return false;
-  try { await jsonPost('/api/library/topos/' + enc(t.slug) + '/rename', { title: r[0].trim(), mtime: t.mtime }); toast('Topo renommé'); return true; } catch (e) { toast('Renommage impossible : ' + e.message, 'err'); return false; }
+  try { await jsonPost('/api/library/topos/' + enc(t.slug) + '/rename', { title: r[0].trim(), mtime: t.mtime }); toast(tr('Topo renommé')); return true; } catch (e) { toast(tr('Renommage impossible : ') + e.message, 'err'); return false; }
 }
 
 async function duplicateTopoFlow(t) {
-  const r = await dialog({ title: 'Dupliquer le topo', confirm: 'Dupliquer', fields: [{ label: 'Titre de la copie', value: t.title + ' (copie)', maxlength: WS.limits.title }],
-    body: [h('p', { class: 'note' }, 'La copie reprend les informations, l\'apparence et les images du topo, et choisit les mêmes sites (ils restent partagés : un site n\'est pas copié).')],
+  const r = await dialog({ title: tr('Dupliquer le topo'), confirm: tr('Dupliquer'), fields: [{ label: tr('Titre de la copie'), value: t.title + ' (copie)', maxlength: WS.limits.title }],
+    body: [h('p', { class: 'note' }, tr('La copie reprend les informations, l\'apparence et les images du topo, et choisit les mêmes sites (ils restent partagés : un site n\'est pas copié).'))],
     valid: v => v[0].trim() !== '' });
   if (!r) return null;
-  try { const res = await jsonPost('/api/library/topos/' + enc(t.slug) + '/duplicate', { title: r[0].trim() }); toast('Topo dupliqué'); return res.slug; } catch (e) { toast('Duplication impossible : ' + e.message, 'err'); return null; }
+  try { const res = await jsonPost('/api/library/topos/' + enc(t.slug) + '/duplicate', { title: r[0].trim() }); toast(tr('Topo dupliqué')); return res.slug; } catch (e) { toast(tr('Duplication impossible : ') + e.message, 'err'); return null; }
 }
 
 async function deleteTopoFlow(t) {
   const r = await dialog({
-    title: 'Supprimer le topo', confirm: 'Supprimer', danger: true,
+    title: tr('Supprimer le topo'), confirm: tr('Supprimer'), danger: true,
     body: [
-      h('p', null, 'Le topo « ', h('strong', null, t.title), ' » (informations, apparence, images) sera déplacé dans la corbeille de la bibliothèque (', h('code', null, WS.trashDir + '/'), ') : rien n\'est effacé.'),
-      h('p', null, 'Ses sites ne sont pas touchés : ils restent dans la bibliothèque et dans les autres topos.'),
-      h('p', null, 'Pour confirmer, tapez le titre du topo : ', h('strong', null, t.title)),
+      h('p', null, tr('Le topo « '), h('strong', null, t.title), tr(' » (informations, apparence, images) sera déplacé dans la corbeille de la bibliothèque ('), h('code', null, WS.trashDir + '/'), tr(') : rien n\'est effacé.')),
+      h('p', null, tr('Ses sites ne sont pas touchés : ils restent dans la bibliothèque et dans les autres topos.')),
+      h('p', null, tr('Pour confirmer, tapez le titre du topo : '), h('strong', null, t.title)),
     ],
-    fields: [{ label: 'Titre du topo', maxlength: 200 }], valid: v => v[0] === t.title });
+    fields: [{ label: tr('Titre du topo'), maxlength: 200 }], valid: v => v[0] === t.title });
   if (!r) return false;
-  try { const res = await jsonPost('/api/library/topos/' + enc(t.slug) + '/delete', { title: r[0] }); toast('Topo déplacé dans ' + res.trashed); return true; } catch (e) { toast('Suppression impossible : ' + e.message, 'err'); return false; }
+  try { const res = await jsonPost('/api/library/topos/' + enc(t.slug) + '/delete', { title: r[0] }); toast(tr('Topo déplacé dans ') + res.trashed); return true; } catch (e) { toast(tr('Suppression impossible : ') + e.message, 'err'); return false; }
 }
 
 // Conversion d'un topo autonome en bibliothèque (copie vers un dossier frère ; les sources ne sont jamais modifiées).
@@ -154,53 +154,53 @@ async function convertLibraryFlow() {
   let name = WS.folder + '-bibliotheque';
   for (;;) {
     const r = await dialog({
-      title: 'Convertir en bibliothèque', confirm: 'Voir le plan', wide: true,
+      title: tr('Convertir en bibliothèque'), confirm: tr('Voir le plan'), wide: true,
       body: [
-        h('p', null, 'Une bibliothèque réunit des sites partagés et plusieurs topos qui les choisissent. Ce topo et ses sites sont ', h('strong', null, 'copiés'), ' dans un nouveau dossier, à côté de celui-ci : ', h('strong', null, 'rien n\'est modifié ni supprimé ici'), '.'),
-        h('p', { class: 'note' }, 'Choisissez le nom du nouveau dossier (un simple nom, pas un chemin). Le plan est montré avant toute copie.'),
+        h('p', null, tr('Une bibliothèque réunit des sites partagés et plusieurs topos qui les choisissent. Ce topo et ses sites sont '), h('strong', null, tr('copiés')), tr(' dans un nouveau dossier, à côté de celui-ci : '), h('strong', null, tr('rien n\'est modifié ni supprimé ici')), '.'),
+        h('p', { class: 'note' }, tr('Choisissez le nom du nouveau dossier (un simple nom, pas un chemin). Le plan est montré avant toute copie.')),
       ],
-      fields: [{ label: 'Nom du dossier de la bibliothèque', value: name, maxlength: 64 }], valid: v => v[0].trim() !== '' });
+      fields: [{ label: tr('Nom du dossier de la bibliothèque'), value: name, maxlength: 64 }], valid: v => v[0].trim() !== '' });
     if (!r) return;
     name = r[0].trim();
     let plan;
     try { plan = await jsonPost('/api/library/convert', { name, dry_run: true }); } catch (e) {
-      await dialog({ title: 'Conversion impossible', confirm: 'OK', hideCancel: true, body: [h('p', null, e.message)] });
+      await dialog({ title: tr('Conversion impossible'), confirm: 'OK', hideCancel: true, body: [h('p', null, e.message)] });
       continue;
     }
     const ext = plan.sites.flatMap(s => s.external);
     const go = await dialog({
-      title: 'Plan de la conversion', confirm: 'Copier en bibliothèque', wide: true,
+      title: tr('Plan de la conversion'), confirm: tr('Copier en bibliothèque'), wide: true,
       body: [
-        h('p', null, 'Une bibliothèque « ', h('strong', null, plan.name), ' » sera créée dans le dossier ', h('code', null, plan.folder), ', à côté de celui-ci.'),
-        h('h3', null, plural(plan.topos.length, 'topo', 'topos')),
-        h('ul', null, plan.topos.map(t => h('li', null, h('strong', null, t.title), ' : ' + plural(t.routes, 'voie', 'voies') + ', ' + plural(t.sites.length, 'site', 'sites') + ' (' + joinNames(t.sites.map(sl => nameOf(sl, plan.sites))) + ')'))),
-        h('h3', null, plural(plan.sites.length, 'site', 'sites')),
-        h('ul', null, plan.sites.map(s => h('li', null, h('strong', null, s.name), ' : ' + plural(s.routes, 'voie', 'voies')))),
-        ext.length ? h('details', { class: 'plan' }, h('summary', null, 'Images partagées copiées dans leur site (' + ext.length + ')'), h('ul', null, ext.map(x => h('li', null, h('code', null, x))))) : null,
-        h('p', { class: 'note' }, 'Les voies, les tracés, la page web et le PDF restent identiques. Le dossier actuel reste intact et continue de fonctionner.'),
+        h('p', null, tr('Une bibliothèque « '), h('strong', null, plan.name), tr(' » sera créée dans le dossier '), h('code', null, plan.folder), tr(', à côté de celui-ci.')),
+        h('h3', null, trn(plan.topos.length, '{0} topo', '{0} topos', plan.topos.length)),
+        h('ul', null, plan.topos.map(t => h('li', null, h('strong', null, t.title), ' : ' + trn(t.routes, '{0} voie', '{0} voies', t.routes) + ', ' + trn(t.sites.length, '{0} site', '{0} sites', t.sites.length) + ' (' + joinNames(t.sites.map(sl => nameOf(sl, plan.sites))) + ')'))),
+        h('h3', null, trn(plan.sites.length, '{0} site', '{0} sites', plan.sites.length)),
+        h('ul', null, plan.sites.map(s => h('li', null, h('strong', null, s.name), ' : ' + trn(s.routes, '{0} voie', '{0} voies', s.routes)))),
+        ext.length ? h('details', { class: 'plan' }, h('summary', null, tr('Images partagées copiées dans leur site (') + ext.length + ')'), h('ul', null, ext.map(x => h('li', null, h('code', null, x))))) : null,
+        h('p', { class: 'note' }, tr('Les voies, les tracés, la page web et le PDF restent identiques. Le dossier actuel reste intact et continue de fonctionner.')),
       ].filter(Boolean) });
     if (!go) continue;
     try {
       const res = await jsonPost('/api/library/convert', { name });
       await dialog({
-        title: 'Bibliothèque créée', confirm: 'OK', hideCancel: true, wide: true,
+        title: tr('Bibliothèque créée'), confirm: 'OK', hideCancel: true, wide: true,
         body: [
-          h('p', null, 'La bibliothèque « ', h('strong', null, res.name), ' » est prête, à côté de ce dossier. Ce dossier-ci n\'a pas été modifié.'),
-          h('p', null, 'Pour l\'ouvrir, arrêtez ce serveur (Ctrl+C) puis lancez dans un terminal :'),
+          h('p', null, tr('La bibliothèque « '), h('strong', null, res.name), tr(' » est prête, à côté de ce dossier. Ce dossier-ci n\'a pas été modifié.')),
+          h('p', null, tr('Pour l\'ouvrir, arrêtez ce serveur (Ctrl+C) puis lancez dans un terminal :')),
           h('pre', { class: 'cmd' }, res.command),
           h('p', { class: 'note' }, h('button', { class: 'btn sm', onclick: async ev => {
-            try { await navigator.clipboard.writeText(res.command); ev.target.textContent = 'Copié'; } catch (e) { toast('Copie impossible : sélectionnez la commande', 'err'); }
-          } }, 'Copier la commande')),
+            try { await navigator.clipboard.writeText(res.command); ev.target.textContent = tr('Copié'); } catch (e) { toast(tr('Copie impossible : sélectionnez la commande'), 'err'); }
+          } }, tr('Copier la commande'))),
         ] });
-    } catch (e) { toast('Conversion impossible : ' + e.message, 'err'); }
+    } catch (e) { toast(tr('Conversion impossible : ') + e.message, 'err'); }
     return;
   }
 }
 
 // Liste des topos d'un topo autonome : pourquoi « + Topo » est désactivé, en une ligne, et la conversion.
 function standaloneNote() {
-  return h('p', { class: 'standalonenote' }, h('strong', null, 'Topo autonome'), ' : un seul topo, des sites qui ne sont pas partagés. ',
-    h('button', { class: 'linkbtn', id: 'convert-lib', onclick: convertLibraryFlow }, 'Convertir en bibliothèque…'));
+  return h('p', { class: 'standalonenote' }, h('strong', null, tr('Topo autonome')), tr(' : un seul topo, des sites qui ne sont pas partagés. '),
+    h('button', { class: 'linkbtn', id: 'convert-lib', onclick: convertLibraryFlow }, tr('Convertir en bibliothèque…')));
 }
 
 // ---------------------------------------------------------------------------
@@ -211,14 +211,14 @@ function standaloneNote() {
 // (un topo hérité propose d'abord de passer au format à sites : jamais automatiquement). Renvoie le slug, ou null.
 async function createSiteFlow(o) {
   o = o || {};
-  if (WS.standalone && topo && isLegacy() && !await convertFlow({ isDirty: o.isDirty, why: 'Pour ajouter un site, ce topo doit d\'abord passer au format à sites.' })) return null;
+  if (WS.standalone && topo && isLegacy() && !await convertFlow({ isDirty: o.isDirty, why: tr('Pour ajouter un site, ce topo doit d\'abord passer au format à sites.') })) return null;
   const r = await dialog({
-    title: 'Nouveau site', confirm: 'Créer', wide: true,
-    body: [h('p', { class: 'note' }, 'Un site d\'escalade (falaise, massif) regroupe des secteurs, avec leurs photos et leurs voies.' + (WS.standalone
-      ? ' Il est créé dans le dossier du topo.'
-      : ' Il est créé dans la bibliothèque' + (o.addTo ? ' et ajouté à ce topo' : ' ; il ne figure dans aucun topo tant que vous ne l\'ajoutez pas à un topo') + '.')
-      + ' Description, accès, position et panorama se règlent ensuite sur la page du site.')],
-    fields: [{ label: 'Nom du site', placeholder: 'ex. Falaise du Moulin', maxlength: WS.limits.site_name }, { label: 'Premier secteur (facultatif)', placeholder: 'Premier secteur', maxlength: 120 }],
+    title: tr('Nouveau site'), confirm: tr('Créer'), wide: true,
+    body: [h('p', { class: 'note' }, tr('Un site d\'escalade (falaise, massif) regroupe des secteurs, avec leurs photos et leurs voies.') + (WS.standalone
+      ? tr(' Il est créé dans le dossier du topo.')
+      : tr(' Il est créé dans la bibliothèque') + (o.addTo ? tr(' et ajouté à ce topo') : tr(' ; il ne figure dans aucun topo tant que vous ne l\'ajoutez pas à un topo')) + '.')
+      + tr(' Description, accès, position et panorama se règlent ensuite sur la page du site.'))],
+    fields: [{ label: tr('Nom du site'), placeholder: tr('ex. Falaise du Moulin'), maxlength: WS.limits.site_name }, { label: tr('Premier secteur (facultatif)'), placeholder: tr('Premier secteur'), maxlength: 120 }],
     valid: v => v[0].trim() !== '',
   });
   if (!r) return null;
@@ -226,9 +226,9 @@ async function createSiteFlow(o) {
     let res;
     if (WS.standalone) { await refreshTopo(); res = await jsonPost('/api/sites', { name: r[0].trim(), sector: r[1].trim(), topo_mtime: topo.topoMTime }); }
     else res = await jsonPost('/api/library/sites', { name: r[0].trim(), sector: r[1].trim(), add_to: o.addTo || '', mtime: o.addTo ? String(topo.topoMTime) : '0' });
-    toast('Site créé');
+    toast(tr('Site créé'));
     return res.site;
-  } catch (e) { toast('Création impossible : ' + e.message, 'err'); return null; }
+  } catch (e) { toast(tr('Création impossible : ') + e.message, 'err'); return null; }
 }
 
 // Supprime un site (dossier entier déplacé dans la corbeille) après saisie de son nom ; renvoie true si fait.
@@ -236,33 +236,33 @@ async function createSiteFlow(o) {
 async function deleteSiteFlow(sc) {
   const name = sc.name;
   if (!WS.standalone && sc.used_by && sc.used_by.length) {
-    await dialog({ title: 'Suppression impossible', confirm: 'OK', hideCancel: true, wide: true, body: [
-      h('p', null, 'Le site « ', h('strong', null, name), ' » est utilisé dans ' + (sc.used_by.length > 1 ? 'ces topos' : 'ce topo') + ' :'),
+    await dialog({ title: tr('Suppression impossible'), confirm: 'OK', hideCancel: true, wide: true, body: [
+      h('p', null, tr('Le site « '), h('strong', null, name), tr(' » est utilisé dans ') + (sc.used_by.length > 1 ? tr('ces topos') : tr('ce topo')) + ' :'),
       h('ul', null, sc.used_by.map(t => h('li', null, h('a', { href: topoURL(t.slug) }, t.title)))),
-      h('p', null, 'Retirez-le d\'abord de ' + (sc.used_by.length > 1 ? 'chacun d\'eux' : 'ce topo') + ' (bouton « Retirer du topo » de l\'onglet Sites du topo) : il ne sera alors plus utilisé et pourra être supprimé.')] });
+      h('p', null, tr('Retirez-le d\'abord de ') + (sc.used_by.length > 1 ? 'chacun d\'eux' : tr('ce topo')) + tr(' (bouton « Retirer du topo » de l\'onglet Sites du topo) : il ne sera alors plus utilisé et pourra être supprimé.'))] });
     return false;
   }
   if (WS.standalone && WS.sites.length <= 1) {
-    await dialog({ title: 'Suppression impossible', confirm: 'OK', hideCancel: true, body: [h('p', null, 'Un topo contient au moins un site : créez-en un autre avant de supprimer « ' + name + ' ».')] });
+    await dialog({ title: tr('Suppression impossible'), confirm: 'OK', hideCancel: true, body: [h('p', null, tr('Un topo contient au moins un site : créez-en un autre avant de supprimer « ') + name + ' ».')] });
     return false;
   }
   const r = await dialog({
-    title: 'Supprimer le site', confirm: 'Supprimer', danger: true,
+    title: tr('Supprimer le site'), confirm: tr('Supprimer'), danger: true,
     body: [
-      h('p', null, 'Le site « ', h('strong', null, name), ' » (' + plural(sc.sectors, 'secteur', 'secteurs') + ', ' + plural(sc.routes || 0, 'voie', 'voies') + ', photos) sera déplacé dans la corbeille (', h('code', null, WS.trashDir + '/'), ') : rien n\'est effacé, vous pouvez le remettre à la main.'),
-      h('p', null, 'Pour confirmer, tapez le nom du site : ', h('strong', null, name)),
+      h('p', null, tr('Le site « '), h('strong', null, name), ' » (' + trn(sc.sectors, '{0} secteur', '{0} secteurs', sc.sectors) + ', ' + trn(sc.routes || 0, '{0} voie', '{0} voies', sc.routes || 0) + tr(', photos) sera déplacé dans la corbeille ('), h('code', null, WS.trashDir + '/'), tr(') : rien n\'est effacé, vous pouvez le remettre à la main.')),
+      h('p', null, tr('Pour confirmer, tapez le nom du site : '), h('strong', null, name)),
     ],
-    fields: [{ label: 'Nom du site', maxlength: 200 }], valid: v => v[0] === name });
+    fields: [{ label: tr('Nom du site'), maxlength: 200 }], valid: v => v[0] === name });
   if (!r) return false;
   try {
     let res;
     if (WS.standalone) { await refreshTopo(); res = await jsonPost(siteAPI(sc.slug) + '/delete', { name: r[0], topo_mtime: topo.topoMTime }); }
     else res = await jsonPost('/api/library/sites/' + enc(sc.slug) + '/delete', { name: r[0] });
-    toast('Site déplacé dans ' + res.trashed);
+    toast(tr('Site déplacé dans ') + res.trashed);
     return true;
   } catch (e) {
-    if (e.status === 400 && /utilisé/.test(e.message)) await dialog({ title: 'Suppression refusée', confirm: 'OK', hideCancel: true, wide: true, body: [h('p', null, e.message)] });
-    else toast('Suppression impossible : ' + e.message, 'err');
+    if (e.status === 400 && /utilisé/.test(e.message)) await dialog({ title: tr('Suppression refusée'), confirm: 'OK', hideCancel: true, wide: true, body: [h('p', null, e.message)] });
+    else toast(tr('Suppression impossible : ') + e.message, 'err');
     return false;
   }
 }
@@ -276,11 +276,11 @@ function previewWith(site, guard) {
   const used = sc ? sc.used_by : [];
   const wrap = (...kids) => h('div', { class: 'pwith' }, ...kids);
   if (!used.length) {
-    return wrap(h('span', { class: 'pwlabel' }, 'Aperçu avec :'), h('span', { class: 'pwval' }, 'un topo provisoire'),
-      h('span', { class: 'pwnote', title: 'Aucun topo n\'utilise ce site : l\'aperçu (thème, cotations, PDF, page web) utilise un topo provisoire créé en mémoire, avec le thème par défaut. Ajoutez le site à un topo pour voir son vrai rendu.' }, '(aucun topo ne l\'utilise ; thème par défaut)'));
+    return wrap(h('span', { class: 'pwlabel' }, tr('Aperçu avec :')), h('span', { class: 'pwval' }, tr('un topo provisoire')),
+      h('span', { class: 'pwnote', title: tr('Aucun topo n\'utilise ce site : l\'aperçu (thème, cotations, PDF, page web) utilise un topo provisoire créé en mémoire, avec le thème par défaut. Ajoutez le site à un topo pour voir son vrai rendu.') }, tr('(aucun topo ne l\'utilise ; thème par défaut)')));
   }
-  if (used.length === 1) return wrap(h('span', { class: 'pwlabel' }, 'Aperçu avec :'), h('a', { class: 'pwval', href: topoURL(used[0].slug) }, used[0].title));
-  const sel = h('select', { id: 'pwith', 'aria-label': 'Topo qui sert à l\'aperçu de ce site', onchange: ev => {
+  if (used.length === 1) return wrap(h('span', { class: 'pwlabel' }, tr('Aperçu avec :')), h('a', { class: 'pwval', href: topoURL(used[0].slug) }, used[0].title));
+  const sel = h('select', { id: 'pwith', 'aria-label': tr('Topo qui sert à l\'aperçu de ce site'), onchange: ev => {
     const k = ev.target.value;
     if (k === CTX.topo) return;
     const u = new URL(location.href); u.searchParams.set('topo', k);
@@ -289,7 +289,7 @@ function previewWith(site, guard) {
     try { localStorage.setItem(pvKey(site), k); } catch (e) { /* stockage indisponible */ }
     location.href = href;
   } }, used.map(t => h('option', { value: t.slug, selected: t.slug === CTX.topo }, t.title)));
-  return wrap(h('label', { class: 'pwlabel', for: 'pwith' }, 'Aperçu avec :'), sel);
+  return wrap(h('label', { class: 'pwlabel', for: 'pwith' }, tr('Aperçu avec :')), sel);
 }
 
 // ---------------------------------------------------------------------------
@@ -298,7 +298,7 @@ function previewWith(site, guard) {
 PAGES.topos = async function toposPage(focus) {
   const app = $('#app');
   app.className = '';
-  setTitle(false, 'Topos');
+  setTitle(false, tr('Topos'));
   const redraw = f => PAGES.topos(f);
   const reload = async f => { WS = await api('/api/workspace'); if (WS.standalone) topo = await api('/api/topo'); redraw(f); };
   const add = async () => { const slug = await createTopoFlow(); if (slug) location.href = topoURL(slug); };
@@ -307,10 +307,10 @@ PAGES.topos = async function toposPage(focus) {
   const card = t => {
     const href = topoURL(t.slug);
     const actions = [
-      { label: 'Dupliquer…', disabled: stand, note: stand ? 'Un topo autonome n\'a qu\'un topo' : null, onclick: async () => { const s = await duplicateTopoFlow(t); if (s) location.href = topoURL(s); } },
-      { label: 'Renommer…', onclick: async () => { if (await renameTopoFlow(t)) reload({ topo: t.slug }); } },
+      { label: tr('Dupliquer…'), disabled: stand, note: stand ? tr('Un topo autonome n\'a qu\'un topo') : null, onclick: async () => { const s = await duplicateTopoFlow(t); if (s) location.href = topoURL(s); } },
+      { label: tr('Renommer…'), onclick: async () => { if (await renameTopoFlow(t)) reload({ topo: t.slug }); } },
       '-',
-      { label: 'Supprimer…', danger: true, disabled: stand, note: stand ? 'Un topo autonome n\'a qu\'un topo' : null, onclick: async () => { if (await deleteTopoFlow(t)) reload(); } },
+      { label: tr('Supprimer…'), danger: true, disabled: stand, note: stand ? tr('Un topo autonome n\'a qu\'un topo') : null, onclick: async () => { if (await deleteTopoFlow(t)) reload(); } },
     ];
     return h('article', { class: 'tcardx lv-topo' + (t.error ? ' bad' : ''), 'data-topo': t.slug, 'aria-labelledby': 'tt-' + t.slug },
       h('div', { class: 'tcover', 'aria-hidden': 'true', style: bgStyle(t.cover, 640) }, t.cover ? null : noCover('topo', t.title)),
@@ -319,37 +319,37 @@ PAGES.topos = async function toposPage(focus) {
         h('h2', { class: 'ttitle', id: 'tt-' + t.slug }, t.title),
         t.subtitle ? h('p', { class: 'tsub' }, t.subtitle) : null,
         t.error ? errorBlock('topo', t.error, t.error_file)
-          : [h('p', { class: 'tlabel' }, t.sites.length > 1 ? 'Sites :' : 'Site :'),
-            h('ul', { class: 'tsites' }, t.sites.map(s => h('li', { class: s.missing ? 'missing' : '' }, s.name, s.missing ? h('span', { class: 'warntxt' }, ' (site introuvable)') : null))),
-            h('p', { class: 'tstats' }, statsLine(plural(t.sectors, 'secteur', 'secteurs'), plural(t.routes, 'voie', 'voies')))]),
-      h('div', { class: 'cardfoot' }, h('a', { class: 'btn sm stretch' + (t.error ? '' : ' primary'), href, 'aria-describedby': 'tt-' + t.slug }, t.error ? 'Voir le problème' : 'Ouvrir'),
-        h('span', { class: 'kebabbox' }, kebab('Actions du topo ' + t.title, actions))));
+          : [h('p', { class: 'tlabel' }, t.sites.length > 1 ? tr('Sites :') : tr('Site :')),
+            h('ul', { class: 'tsites' }, t.sites.map(s => h('li', { class: s.missing ? 'missing' : '' }, s.name, s.missing ? h('span', { class: 'warntxt' }, tr(' (site introuvable)')) : null))),
+            h('p', { class: 'tstats' }, statsLine(trn(t.sectors, '{0} secteur', '{0} secteurs', t.sectors), trn(t.routes, '{0} voie', '{0} voies', t.routes)))]),
+      h('div', { class: 'cardfoot' }, h('a', { class: 'btn sm stretch' + (t.error ? '' : ' primary'), href, 'aria-describedby': 'tt-' + t.slug }, t.error ? tr('Voir le problème') : tr('Ouvrir')),
+        h('span', { class: 'kebabbox' }, kebab(tr('Actions du topo ') + t.title, actions))));
   };
 
   const empty = () => h('div', { class: 'emptystate steps' },
     h('div', { class: 'big', 'aria-hidden': 'true' }, icon('doc', 40)),
-    h('h2', null, 'Aucun topo pour l\'instant'),
-    h('p', null, 'Un topo est le document que vous publiez : il réunit un ou plusieurs sites d\'escalade. Trois étapes :'),
+    h('h2', null, tr('Aucun topo pour l\'instant')),
+    h('p', null, tr('Un topo est le document que vous publiez : il réunit un ou plusieurs sites d\'escalade. Trois étapes :')),
     h('ol', { class: 'stepslist' },
-      h('li', null, h('strong', null, 'Créez un site'), ' d\'escalade (une falaise, avec ses secteurs, ses photos et ses voies) ', h('a', { href: '/edit/sites' }, 'dans « Sites »'), '.'),
-      h('li', null, h('strong', null, 'Créez un topo'), ' avec « + Topo » : un titre, et les sites à y inclure (un site peut servir à plusieurs topos).'),
-      h('li', null, h('strong', null, 'Générez'), ' sa page web (« Voir la page web », sur la page du topo) et son PDF (« Aperçu PDF » ; « Télécharger le PDF » avec ', h('code', null, 'croquis serve --pdf'), '), ou en ligne de commande avec ', h('code', null, 'croquis build'), '.')),
-    h('button', { class: 'btn accent', onclick: add }, '+ Topo'));
+      h('li', null, h('strong', null, tr('Créez un site')), tr(' d\'escalade (une falaise, avec ses secteurs, ses photos et ses voies) '), h('a', { href: '/edit/sites' }, tr('dans « Sites »')), '.'),
+      h('li', null, h('strong', null, tr('Créez un topo')), tr(' avec « + Topo » : un titre, et les sites à y inclure (un site peut servir à plusieurs topos).')),
+      h('li', null, h('strong', null, tr('Générez')), tr(' sa page web (« Voir la page web », sur la page du topo) et son PDF (« Aperçu PDF » ; « Télécharger le PDF » avec '), h('code', null, 'croquis serve --pdf'), tr('), ou en ligne de commande avec '), h('code', null, 'croquis build'), '.')),
+    h('button', { class: 'btn accent', onclick: add }, tr('+ Topo')));
 
   app.replaceChildren(h('div', { class: 'shell' },
-    appHeader({ active: 'topos', web: stand ? '/' : null, crumbs: [{ label: 'Topos' }] }),
+    appHeader({ active: 'topos', web: stand ? '/' : null, crumbs: [{ label: tr('Topos') }] }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
-      h('section', { class: 'summary', 'aria-label': 'Résumé' },
+      h('section', { class: 'summary', 'aria-label': tr('Résumé') },
         h('div', null,
-          h('h1', { class: 'libname' }, stand ? 'Topos' : WS.name),
-          h('p', { class: 'subtitle' }, stand ? 'Topo autonome : un topo et ses sites.' : 'Bibliothèque : les topos que vous publiez, et les sites d\'escalade qu\'ils partagent.'),
+          h('h1', { class: 'libname' }, stand ? tr('Topos') : WS.name),
+          h('p', { class: 'subtitle' }, stand ? tr('Topo autonome : un topo et ses sites.') : tr('Bibliothèque : les topos que vous publiez, et les sites d\'escalade qu\'ils partagent.')),
           h('div', { class: 'sumstats' },
             h('span', { class: 'stat' }, h('b', null, WS.topos.length), WS.topos.length > 1 ? 'topos' : 'topo'),
             h('span', { class: 'stat' }, h('b', null, WS.sites.length), WS.sites.length > 1 ? 'sites' : 'site'))),
         h('div', { class: 'sumlinks' },
-          h('a', { class: 'btn', href: '/edit/sites' }, 'Voir les sites'),
+          h('a', { class: 'btn', href: '/edit/sites' }, tr('Voir les sites')),
           h('button', { class: 'btn accent', id: 'add-topo', onclick: add, disabled: stand, 'aria-describedby': stand ? 'standalone-why' : null,
-            title: stand ? 'Un topo autonome n\'a qu\'un topo : convertissez-le en bibliothèque' : 'Créer un topo' }, '+ Topo'))),
+            title: stand ? tr('Un topo autonome n\'a qu\'un topo : convertissez-le en bibliothèque') : tr('Créer un topo') }, tr('+ Topo')))),
       stand && !(WS && WS.hosted) ? h('div', { id: 'standalone-why' }, standaloneNote()) : null,
       WS.topos.length ? h('div', { class: 'tgrid' }, WS.topos.map(card)) : empty()))));
   if (focus && focus.topo) { const k = $(`.tcardx[data-topo="${CSS.escape(focus.topo)}"] .kebab`); if (k) k.focus(); }
@@ -362,7 +362,7 @@ PAGES.topos = async function toposPage(focus) {
 PAGES.sites = async function sitesPage(focus) {
   const app = $('#app');
   app.className = '';
-  setTitle(false, 'Sites');
+  setTitle(false, tr('Sites'));
   const stand = WS.standalone;
   const redraw = f => PAGES.sites(f);
   const reload = async f => { WS = await api('/api/workspace'); if (stand) topo = await api('/api/topo'); redraw(f); };
@@ -377,33 +377,33 @@ PAGES.sites = async function sitesPage(focus) {
         lvChip('site'),
         h('h2', { class: 'ttitle', id: 'st-' + sc.slug }, sc.name),
         sc.error ? errorBlock('site', sc.error, sc.error_file) : [
-          h('p', { class: 'tstats' }, statsLine(plural(sc.sectors, 'secteur', 'secteurs'), plural(sc.routes, 'voie', 'voies'), sc.routes ? `${sc.drawn}/${sc.routes} tracées` : null)),
-          sc.warn ? h('p', null, warnBadge('Interdiction ou avertissement sur ce site')) : null,
-          used.length ? h('p', { class: 'usedin' }, h('span', { class: 'tlabel' }, stand ? 'Topo : ' : 'Utilisé dans : '), ...topoLinks(used))
-            : h('p', { class: 'usedin none' }, 'Dans aucun topo')]),
-      h('div', { class: 'cardfoot' }, h('a', { class: 'btn sm stretch' + (sc.error ? '' : ' primary'), href, 'aria-describedby': 'st-' + sc.slug }, sc.error ? 'Voir le problème' : 'Ouvrir'),
-        h('span', { class: 'kebabbox' }, kebab('Actions du site ' + sc.name, [
-          { label: 'Informations du site', disabled: !!sc.error, onclick: () => { location.href = siteURL(sc.slug, '_infos'); } },
+          h('p', { class: 'tstats' }, statsLine(trn(sc.sectors, '{0} secteur', '{0} secteurs', sc.sectors), trn(sc.routes, '{0} voie', '{0} voies', sc.routes), sc.routes ? tr('{0}/{1} tracées', sc.drawn, sc.routes) : null)),
+          sc.warn ? h('p', null, warnBadge(tr('Interdiction ou avertissement sur ce site'))) : null,
+          used.length ? h('p', { class: 'usedin' }, h('span', { class: 'tlabel' }, stand ? tr('Topo : ') : tr('Utilisé dans : ')), ...topoLinks(used))
+            : h('p', { class: 'usedin none' }, tr('Dans aucun topo'))]),
+      h('div', { class: 'cardfoot' }, h('a', { class: 'btn sm stretch' + (sc.error ? '' : ' primary'), href, 'aria-describedby': 'st-' + sc.slug }, sc.error ? tr('Voir le problème') : tr('Ouvrir')),
+        h('span', { class: 'kebabbox' }, kebab(tr('Actions du site ') + sc.name, [
+          { label: tr('Informations du site'), disabled: !!sc.error, onclick: () => { location.href = siteURL(sc.slug, '_infos'); } },
           '-',
-          { label: 'Supprimer…', danger: true, note: !stand && used.length ? 'Utilisé dans ' + plural(used.length, 'topo', 'topos') + ' : retirez-le d\'abord' : null,
+          { label: tr('Supprimer…'), danger: true, note: !stand && used.length ? tr('Utilisé dans ') + trn(used.length, '{0} topo', '{0} topos', used.length) + tr(' : retirez-le d\'abord') : null,
             onclick: async () => { if (await deleteSiteFlow(sc)) reload(); } },
         ]))));
   };
   const empty = () => h('div', { class: 'emptystate' },
     h('div', { class: 'big', 'aria-hidden': 'true' }, '⛰'),
-    h('h2', null, 'Aucun site pour l\'instant'),
-    h('p', null, 'Un site d\'escalade (une falaise, un massif) regroupe des secteurs, leurs photos et leurs voies. Les topos choisissent leurs sites parmi ceux-ci.'),
-    h('button', { class: 'btn primary', onclick: add }, 'Créer votre premier site'));
+    h('h2', null, tr('Aucun site pour l\'instant')),
+    h('p', null, tr('Un site d\'escalade (une falaise, un massif) regroupe des secteurs, leurs photos et leurs voies. Les topos choisissent leurs sites parmi ceux-ci.')),
+    h('button', { class: 'btn primary', onclick: add }, tr('Créer votre premier site')));
 
   app.replaceChildren(h('div', { class: 'shell' },
-    appHeader({ active: 'sites', web: stand ? '/' : null, crumbs: [{ label: 'Sites' }] }),
+    appHeader({ active: 'sites', web: stand ? '/' : null, crumbs: [{ label: tr('Sites') }] }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
-      h('section', { class: 'summary', 'aria-label': 'Résumé' },
+      h('section', { class: 'summary', 'aria-label': tr('Résumé') },
         h('div', null,
-          h('h1', null, 'Sites d\'escalade'),
-          h('p', { class: 'subtitle' }, stand ? 'Les sites de ce topo.' : 'Les falaises de la bibliothèque. Un site peut servir à plusieurs topos et n\'est corrigé qu\'une fois.'),
+          h('h1', null, tr('Sites d\'escalade')),
+          h('p', { class: 'subtitle' }, stand ? tr('Les sites de ce topo.') : tr('Les falaises de la bibliothèque. Un site peut servir à plusieurs topos et n\'est corrigé qu\'une fois.')),
           h('div', { class: 'sumstats' }, h('span', { class: 'stat' }, h('b', null, WS.sites.length), WS.sites.length > 1 ? 'sites' : 'site'))),
-        h('div', { class: 'sumlinks' }, h('button', { class: 'btn accent', id: 'add-site', onclick: add }, '+ Site'))),
+        h('div', { class: 'sumlinks' }, h('button', { class: 'btn accent', id: 'add-site', onclick: add }, tr('+ Site')))),
       WS.sites.length ? h('div', { class: 'sgrid' }, WS.sites.map(card)) : empty()))));
   if (!focus) refreshOnFocus(() => redraw());
 };
@@ -412,17 +412,17 @@ PAGES.sites = async function sitesPage(focus) {
 // Page d'un topo : onglet « Sites »
 // ---------------------------------------------------------------------------
 const topoTabs = (key, active) => ({ active, items: [
-  { id: 'sites', label: 'Sites', href: topoURL(key) },
-  { id: 'infos', label: 'Informations', href: topoURL(key, '_infos') },
-  { id: 'pages', label: 'Pages', href: topoURL(key, '_pages') },
-  { id: 'theme', label: 'Apparence', href: topoURL(key, '_apparence') },
+  { id: 'sites', label: tr('Sites'), href: topoURL(key) },
+  { id: 'infos', label: tr('Informations'), href: topoURL(key, '_infos') },
+  { id: 'pages', label: tr('Pages'), href: topoURL(key, '_pages') },
+  { id: 'theme', label: tr('Apparence'), href: topoURL(key, '_apparence') },
 ] });
 
 PAGES.topo = async function topoPage(key, focus) {
   const app = $('#app');
   app.className = '';
   const stand = WS.standalone;
-  setTitle(false, topo.title, 'Topos');
+  setTitle(false, topo.title, tr('Topos'));
   const nSites = topo.sites.length;
   const tot = topo.sites.reduce((a, s) => ({ sec: a.sec + s.sectors.length, routes: a.routes + s.routes, drawn: a.drawn + s.drawn }), { sec: 0, routes: 0, drawn: 0 });
   const redraw = async f => { WS = await api('/api/workspace'); await refreshTopo(); PAGES.topo(key, f); };
@@ -443,37 +443,37 @@ PAGES.topo = async function topoPage(key, focus) {
   };
   const move = async (st, d) => {
     const i = topo.sites.findIndex(s => s.slug === st.slug);
-    try { await moveTo(st.slug, i + d); } catch (e) { toast('Réordonnancement impossible : ' + e.message, 'err'); }
+    try { await moveTo(st.slug, i + d); } catch (e) { toast(tr('Réordonnancement impossible : ') + e.message, 'err'); }
   };
   const remove = async st => {
-    const r = await dialog({ title: 'Retirer le site du topo', confirm: 'Retirer du topo', wide: true, body: [
-      h('p', null, 'Le site « ', h('strong', null, st.name), ' » ne figurera plus dans le topo « ', h('strong', null, topo.title), ' ».'),
-      h('p', null, h('strong', null, 'Le site n\'est pas supprimé'), ' : il reste dans la bibliothèque (et dans les autres topos qui l\'utilisent). Vous pourrez le rajouter avec « + Ajouter un site ».')] });
+    const r = await dialog({ title: tr('Retirer le site du topo'), confirm: tr('Retirer du topo'), wide: true, body: [
+      h('p', null, tr('Le site « '), h('strong', null, st.name), tr(' » ne figurera plus dans le topo « '), h('strong', null, topo.title), ' ».'),
+      h('p', null, h('strong', null, tr('Le site n\'est pas supprimé')), tr(' : il reste dans la bibliothèque (et dans les autres topos qui l\'utilisent). Vous pourrez le rajouter avec « + Ajouter un site ».'))] });
     if (!r) return;
-    try { await setSites(topo.sites.filter(s => s.slug !== st.slug).map(s => s.slug)); toast('Site retiré du topo'); await redraw(); } catch (e) { toast('Retrait impossible : ' + e.message, 'err'); }
+    try { await setSites(topo.sites.filter(s => s.slug !== st.slug).map(s => s.slug)); toast(tr('Site retiré du topo')); await redraw(); } catch (e) { toast(tr('Retrait impossible : ') + e.message, 'err'); }
   };
   const addExisting = async () => {
     const taken = new Set(topo.sites.map(s => s.slug));
     const avail = WS.sites.filter(s => !taken.has(s.slug) && !s.error);
     const chosen = [];
     const r = await dialog({
-      title: 'Ajouter un site au topo', confirm: 'Ajouter', wide: true,
-      body: [h('p', { class: 'note' }, 'Un site de la bibliothèque est partagé : le corriger ici le corrige dans tous les topos qui l\'utilisent.')],
+      title: tr('Ajouter un site au topo'), confirm: tr('Ajouter'), wide: true,
+      body: [h('p', { class: 'note' }, tr('Un site de la bibliothèque est partagé : le corriger ici le corrige dans tous les topos qui l\'utilisent.'))],
       valid: () => chosen.length > 0,
       after: ctl => [
-        avail.length ? sitePicker(avail, chosen, ctl.sync, 'Choisir dans la bibliothèque')
-          : h('p', { class: 'note' }, 'Tous les sites de la bibliothèque sont déjà dans ce topo.'),
-        h('div', { class: 'orcreate' }, h('span', null, 'Ou '), h('button', { class: 'btn', id: 'new-site-from-topo', onclick: () => ctl.close('__new__') }, 'Créer un nouveau site…')),
+        avail.length ? sitePicker(avail, chosen, ctl.sync, tr('Choisir dans la bibliothèque'))
+          : h('p', { class: 'note' }, tr('Tous les sites de la bibliothèque sont déjà dans ce topo.')),
+        h('div', { class: 'orcreate' }, h('span', null, tr('Ou ')), h('button', { class: 'btn', id: 'new-site-from-topo', onclick: () => ctl.close('__new__') }, tr('Créer un nouveau site…'))),
       ],
     });
     if (!r) return;
     if (r === '__new__') { const slug = await createSiteFlow({ addTo: key }); if (slug) { location.href = siteURL(slug); } return; }
     try {
       const res = await setSites([...topo.sites.map(s => s.slug), ...chosen]);
-      toast(chosen.length > 1 ? 'Sites ajoutés au topo' : 'Site ajouté au topo');
-      if (res.issues && res.issues.length) await dialog({ title: 'À vérifier', confirm: 'OK', hideCancel: true, wide: true, body: [h('p', null, 'Le topo est enregistré, mais il a maintenant des erreurs :'), h('ul', null, res.issues.map(x => h('li', null, x)))] });
+      toast(chosen.length > 1 ? tr('Sites ajoutés au topo') : tr('Site ajouté au topo'));
+      if (res.issues && res.issues.length) await dialog({ title: tr('À vérifier'), confirm: 'OK', hideCancel: true, wide: true, body: [h('p', null, tr('Le topo est enregistré, mais il a maintenant des erreurs :')), h('ul', null, res.issues.map(x => h('li', null, x)))] });
       await redraw();
-    } catch (e) { toast('Ajout impossible : ' + e.message, 'err'); }
+    } catch (e) { toast(tr('Ajout impossible : ') + e.message, 'err'); }
   };
   const addNew = async () => {
     const slug = await createSiteFlow({ addTo: stand ? null : key });
@@ -491,46 +491,46 @@ PAGES.topo = async function topoPage(key, focus) {
     const href = siteURL(st.slug);
     const only = nSites <= 1;
     return h('article', { class: 'cardwrap sitecard lv-site', 'data-site': st.slug },
-      h('a', { class: 'card', href, 'aria-label': 'Ouvrir le site ' + st.name },
+      h('a', { class: 'card', href, 'aria-label': tr('Ouvrir le site ') + st.name },
         h('div', { class: 'thumb', style: bgStyle(sc.cover, 640) }, sc.cover ? null : noCover('site', st.name)),
         h('div', { class: 'body' },
           h('h3', null, st.name),
-          h('div', { class: 'meta' }, statsLine(plural(st.sectors.length, 'secteur', 'secteurs'), plural(st.routes, 'voie', 'voies')),
-            st.warn ? [' ', warnSign('Interdiction ou avertissement sur ce site')] : null, st.draft ? [' ', draftBadge()] : null),
-          !stand && others.length ? h('div', { class: 'meta shared' }, 'Aussi dans : ' + others.map(t => t.title).join(', ')) : null,
+          h('div', { class: 'meta' }, statsLine(trn(st.sectors.length, '{0} secteur', '{0} secteurs', st.sectors.length), trn(st.routes, '{0} voie', '{0} voies', st.routes)),
+            st.warn ? [' ', warnSign(tr('Interdiction ou avertissement sur ce site'))] : null, st.draft ? [' ', draftBadge()] : null),
+          !stand && others.length ? h('div', { class: 'meta shared' }, tr('Aussi dans : ') + others.map(t => t.title).join(', ')) : null,
           progBlock(st.drawn, st.routes))),
-      h('div', { class: 'cardfoot' }, nSites > 1 && !st.implicit ? sortHandle('le site ' + st.name, 'x') : null, h('span', { class: 'footnum' }),
-        kebab('Actions du site ' + st.name, [
-          { label: 'Monter', disabled: i === 0 || st.implicit, onclick: () => move(st, -1) },
-          { label: 'Descendre', disabled: i === nSites - 1 || st.implicit, onclick: () => move(st, 1) },
+      h('div', { class: 'cardfoot' }, nSites > 1 && !st.implicit ? sortHandle(tr('le site ') + st.name, 'x') : null, h('span', { class: 'footnum' }),
+        kebab(tr('Actions du site ') + st.name, [
+          { label: tr('Monter'), disabled: i === 0 || st.implicit, onclick: () => move(st, -1) },
+          { label: tr('Descendre'), disabled: i === nSites - 1 || st.implicit, onclick: () => move(st, 1) },
           '-',
-          stand ? { label: 'Supprimer le site…', danger: true, disabled: only, note: only ? 'Un topo garde au moins un site : créez-en un autre d\'abord' : null, onclick: () => deleteOwn(st) }
-            : { label: 'Retirer du topo', disabled: only, note: only ? 'Un topo garde au moins un site : ajoutez-en un autre d\'abord' : 'Le site n\'est pas supprimé', onclick: () => remove(st) },
+          stand ? { label: tr('Supprimer le site…'), danger: true, disabled: only, note: only ? tr('Un topo garde au moins un site : créez-en un autre d\'abord') : null, onclick: () => deleteOwn(st) }
+            : { label: tr('Retirer du topo'), disabled: only, note: only ? tr('Un topo garde au moins un site : ajoutez-en un autre d\'abord') : tr('Le site n\'est pas supprimé'), onclick: () => remove(st) },
         ])));
   };
 
   const addBtn = stand
-    ? h('button', { class: 'btn accent', id: 'add-site', onclick: addNew, title: legacy ? 'Ajouter un second site (propose d\'abord de convertir le topo au format à sites)' : 'Créer un site dans ce topo' }, '+ Site')
-    : h('button', { class: 'btn accent', id: 'add-site', onclick: addExisting }, '+ Ajouter un site');
+    ? h('button', { class: 'btn accent', id: 'add-site', onclick: addNew, title: legacy ? tr('Ajouter un second site (propose d\'abord de convertir le topo au format à sites)') : tr('Créer un site dans ce topo') }, tr('+ Site'))
+    : h('button', { class: 'btn accent', id: 'add-site', onclick: addExisting }, tr('+ Ajouter un site'));
 
   app.replaceChildren(h('div', { class: 'shell' },
     appHeader({ active: 'topos', web: '/', pv: PV.attach({ scope: () => 'front', draft: () => ({}) }),
-      crumbs: [{ label: 'Topos', href: '/edit' }, { label: topo.title, level: 'topo' }], tabs: topoTabs(key, 'sites'), tabsLabel: 'Sections du topo' }),
+      crumbs: [{ label: tr('Topos'), href: '/edit' }, { label: topo.title, level: 'topo' }], tabs: topoTabs(key, 'sites'), tabsLabel: tr('Sections du topo') }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       topo.buildError ? buildBanner(topo.buildError) : null,
       firstSteps(key),
-      h('section', { class: 'summary', 'aria-label': 'Résumé du topo' },
+      h('section', { class: 'summary', 'aria-label': tr('Résumé du topo') },
         h('div', null,
           pageTitle('topo', topo.title, topo.subtitle),
-          h('p', { class: 'sumline' }, statsLine(plural(nSites, 'site', 'sites'), plural(tot.sec, 'secteur', 'secteurs'), plural(tot.routes, 'voie', 'voies'),
-            tot.routes ? `${tot.drawn}/${tot.routes} tracées` : null))),
-        h('div', { class: 'sumlinks' }, addBtn, stand && !(WS && WS.hosted) ? kebab('Autres actions du topo', [
-          { label: 'Convertir en bibliothèque…', note: 'pour plusieurs topos qui partagent leurs sites ; rien n\'est modifié ici', onclick: convertLibraryFlow },
+          h('p', { class: 'sumline' }, statsLine(trn(nSites, '{0} site', '{0} sites', nSites), trn(tot.sec, '{0} secteur', '{0} secteurs', tot.sec), trn(tot.routes, '{0} voie', '{0} voies', tot.routes),
+            tot.routes ? tr('{0}/{1} tracées', tot.drawn, tot.routes) : null))),
+        h('div', { class: 'sumlinks' }, addBtn, stand && !(WS && WS.hosted) ? kebab(tr('Autres actions du topo'), [
+          { label: tr('Convertir en bibliothèque…'), note: tr('pour plusieurs topos qui partagent leurs sites ; rien n\'est modifié ici'), onclick: convertLibraryFlow },
         ]) : null)),
-      stand ? null : h('p', { class: 'helpline' }, 'Corriger un site le corrige dans tous les topos qui l\'utilisent.'),
-      h('h2', { class: 'sr', id: 'sitelist-h' }, 'Sites du topo'),
+      stand ? null : h('p', { class: 'helpline' }, tr('Corriger un site le corrige dans tous les topos qui l\'utilisent.')),
+      h('h2', { class: 'sr', id: 'sitelist-h' }, tr('Sites du topo')),
       h('div', { class: 'cards sitecards sitelist', role: 'list', 'aria-labelledby': 'sitelist-h' }, topo.sites.map(siteItem))))));
-  sortable($('.sitelist'), { itemSel: '.cardwrap', axis: 'x', key: e => e.dataset.site, label: e => 'Site ' + nameOf(e.dataset.site, topo.sites),
+  sortable($('.sitelist'), { itemSel: '.cardwrap', axis: 'x', key: e => e.dataset.site, label: e => tr('Site ') + nameOf(e.dataset.site, topo.sites),
     enabled: () => nSites > 1, onMove: (from, to) => moveTo(topo.sites[from].slug, to) });
   if (focus && focus.site) {
     const it = $(`.sitelist .cardwrap[data-site="${CSS.escape(focus.site)}"]`);
@@ -550,12 +550,12 @@ function firstSteps(key) {
   const sec = st.sectors[0];
   const secHref = sec ? secURL(st.slug, sec.slug) : siteURL(st.slug);
   const steps = [
-    { done: topo.sites.some(x => x.photos > 0), label: 'Ajouter une photo de la falaise', note: 'dans un secteur, la photo sur laquelle on trace les voies', href: secHref, onclick: null },
-    { done: topo.sites.some(x => x.drawn > 0), label: 'Tracer une première voie', note: 'cliquez sur la photo, du pied au sommet', href: secHref },
-    { done: topo.sites.some(x => x.access), label: 'Indiquer l\'accès', note: 'position de la falaise, parking : itinéraire sur la page web et QR code dans le PDF', href: siteURL(st.slug, '_infos') },
-    { done: !topo.authorsDefault, label: 'Compléter les informations', note: 'auteurs, date, licence', href: topoURL(key, '_infos') },
+    { done: topo.sites.some(x => x.photos > 0), label: tr('Ajouter une photo de la falaise'), note: tr('dans un secteur, la photo sur laquelle on trace les voies'), href: secHref, onclick: null },
+    { done: topo.sites.some(x => x.drawn > 0), label: tr('Tracer une première voie'), note: tr('cliquez sur la photo, du pied au sommet'), href: secHref },
+    { done: topo.sites.some(x => x.access), label: tr('Indiquer l\'accès'), note: tr('position de la falaise, parking : itinéraire sur la page web et QR code dans le PDF'), href: siteURL(st.slug, '_infos') },
+    { done: !topo.authorsDefault, label: tr('Compléter les informations'), note: 'auteurs, date, licence', href: topoURL(key, '_infos') },
   ];
-  if (!(WS && WS.hosted)) steps.push({ done: topo.publishSet, label: 'Publier', note: 'le site web et le PDF en ligne, les données sauvegardées', href: null, onclick: () => publishDialog() });
+  if (!(WS && WS.hosted)) steps.push({ done: topo.publishSet, label: tr('Publier'), note: tr('le site web et le PDF en ligne, les données sauvegardées'), href: null, onclick: () => publishDialog() });
   const left = steps.filter(x => !x.done).length;
   if (!left) return null;
   // une ligne : l'avancement et la prochaine étape ; la liste complète se déplie
@@ -569,11 +569,11 @@ function firstSteps(key) {
         x.done ? h('span', { class: 'sr' }, ' (fait)') : null))));
   const toggle = h('button', { class: 'fstoggle', 'aria-expanded': 'false', 'aria-controls': 'fs-list', onclick: () => {
     const open = list.hidden; list.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
-  } }, h('strong', null, 'Premiers pas'), ' ', h('span', { class: 'muted' }, (steps.length - left) + '/' + steps.length), h('span', { class: 'caret', 'aria-hidden': 'true' }, ' ▾'));
-  const box = h('section', { class: 'firststeps', 'aria-label': 'Premiers pas' },
+  } }, h('strong', null, tr('Premiers pas')), ' ', h('span', { class: 'muted' }, (steps.length - left) + '/' + steps.length), h('span', { class: 'caret', 'aria-hidden': 'true' }, ' ▾'));
+  const box = h('section', { class: 'firststeps', 'aria-label': tr('Premiers pas') },
     h('div', { class: 'fshead' }, toggle,
-      h('span', { class: 'fsnext' }, h('span', { class: 'muted' }, 'Prochaine étape : '), action(next, 'fsnextlink'), h('span', { class: 'muted fsnote' }, ' — ' + next.note)),
-      h('button', { class: 'linkbtn fshide', onclick: () => { try { localStorage.setItem(dismissKey, '1'); } catch (e) { /* ignoré */ } box.remove(); } }, 'Masquer')),
+      h('span', { class: 'fsnext' }, h('span', { class: 'muted' }, tr('Prochaine étape : ')), action(next, 'fsnextlink'), h('span', { class: 'muted fsnote' }, ' — ' + next.note)),
+      h('button', { class: 'linkbtn fshide', onclick: () => { try { localStorage.setItem(dismissKey, '1'); } catch (e) { /* ignoré */ } box.remove(); } }, tr('Masquer'))),
     list);
   return box;
 }
@@ -582,69 +582,69 @@ function firstSteps(key) {
 // Page d'un site : onglet « Secteurs »
 // ---------------------------------------------------------------------------
 const siteTabs = (slug, active) => ({ active, items: [
-  { id: 'secteurs', label: 'Secteurs', href: siteURL(slug) },
-  { id: 'infos', label: 'Informations', href: siteURL(slug, '_infos') },
-  { id: 'pages', label: 'Pages', href: siteURL(slug, '_pages') },
+  { id: 'secteurs', label: tr('Secteurs'), href: siteURL(slug) },
+  { id: 'infos', label: tr('Informations'), href: siteURL(slug, '_infos') },
+  { id: 'pages', label: tr('Pages'), href: siteURL(slug, '_pages') },
 ] });
 
 // Fil d'Ariane d'un site : Sites › Arcenant [› onglet].
-const siteCrumbs = (slug, name, tabLabel) => [{ label: 'Sites', href: '/edit/sites' }, tabLabel ? { label: name, href: siteURL(slug), level: 'site' } : { label: name, level: 'site' }, tabLabel ? { label: tabLabel } : null].filter(Boolean);
+const siteCrumbs = (slug, name, tabLabel) => [{ label: tr('Sites'), href: '/edit/sites' }, tabLabel ? { label: name, href: siteURL(slug), level: 'site' } : { label: name, level: 'site' }, tabLabel ? { label: tabLabel } : null].filter(Boolean);
 
 // Bandeau discret : un site partagé se modifie pour tous ses topos.
 function sharedBanner(slug) {
   if (WS.standalone) return null;
   const sc = WS.sites.find(x => x.slug === slug);
   if (!sc || sc.used_by.length < 2) return null;
-  return h('p', { class: 'sharedbar', role: 'note' }, h('span', { class: 'sharedico', 'aria-hidden': 'true' }, '⇄'), 'Modifié ici, changé dans : ', ...topoLinks(sc.used_by));
+  return h('p', { class: 'sharedbar', role: 'note' }, h('span', { class: 'sharedico', 'aria-hidden': 'true' }, '⇄'), tr('Modifié ici, changé dans : '), ...topoLinks(sc.used_by));
 }
 
 PAGES.site = async function sitePage(slug, focus) {
   const app = $('#app');
   app.className = '';
   const st = siteOf(slug);
-  if (!st) { errorPage('Site introuvable', 'Ce site ne fait pas partie du topo qui sert à l\'aperçu.', null, { active: 'sites', label: 'Sites', href: '/edit/sites' }); return; }
-  setTitle(false, st.name, 'Sites');
+  if (!st) { errorPage(tr('Site introuvable'), tr('Ce site ne fait pas partie du topo qui sert à l\'aperçu.'), null, { active: 'sites', label: tr('Sites'), href: '/edit/sites' }); return; }
+  setTitle(false, st.name, tr('Sites'));
   const redraw = async f => { await refreshTopo(); WS = await api('/api/workspace'); PAGES.site(slug, f); };
   const addSector = async () => { const s = await createSectorFlow(st); if (s) location.href = secURL(st.slug, s); };
   const reorder = async (s, d) => { if (await moveSectorFlow(st, s.slug, d)) redraw({ slug: s.slug }); };
   const nSec = st.sectors.length;
   const sc = WS.sites.find(x => x.slug === slug);
   const card = (s, i) => h('article', { class: 'cardwrap', 'data-site': st.slug, 'data-slug': s.slug },
-    h('a', { class: 'card', href: secURL(st.slug, s.slug), 'aria-label': 'Ouvrir le secteur ' + s.name + ' du site ' + st.name },
+    h('a', { class: 'card', href: secURL(st.slug, s.slug), 'aria-label': tr('Ouvrir le secteur ') + s.name + tr(' du site ') + st.name },
       h('div', { class: 'thumb', style: bgStyle(s.cover) }),
       h('div', { class: 'body' },
         h('h3', null, s.name),
-        h('div', { class: 'meta' }, plural(s.routes, 'voie', 'voies') + ' · ' + plural(s.photos, 'photo', 'photos'), s.warn ? [' ', warnSign('Interdiction ou avertissement sur ce secteur'), h('span', { class: 'warntxt' }, ' Interdiction')] : null),
+        h('div', { class: 'meta' }, trn(s.routes, '{0} voie', '{0} voies', s.routes) + ' · ' + trn(s.photos, '{0} photo', '{0} photos', s.photos), s.warn ? [' ', warnSign(tr('Interdiction ou avertissement sur ce secteur')), h('span', { class: 'warntxt' }, tr(' Interdiction'))] : null),
         progBlock(s.drawn, s.routes))),
-    h('div', { class: 'cardfoot' }, nSec > 1 ? sortHandle('le secteur ' + s.name, 'x') : null, h('span', { class: 'footnum' }),
+    h('div', { class: 'cardfoot' }, nSec > 1 ? sortHandle(tr('le secteur ') + s.name, 'x') : null, h('span', { class: 'footnum' }),
       // des voies sans tracé : ouvre le secteur sur la première (l'éditeur rouvre la voie de l'adresse)
       s.first_untraced && s.drawn < s.routes ? h('a', { class: 'btn sm accent f-trace', href: secURL(st.slug, s.slug) + '#voie-' + encodeURIComponent(s.first_untraced),
-        title: 'Ouvrir le secteur sur la voie ' + s.first_untraced + ', la première sans tracé', 'aria-label': `Tracer les ${s.routes - s.drawn} voies sans tracé du secteur ${s.name}, en commençant par la voie ${s.first_untraced}` }, `Tracer (${s.routes - s.drawn})`) : null,
-      kebab('Actions du secteur ' + s.name, [
-        { label: 'Monter', disabled: i === 0, onclick: () => reorder(s, -1) },
-        { label: 'Descendre', disabled: i === nSec - 1, onclick: () => reorder(s, 1) },
+        title: tr('Ouvrir le secteur sur la voie ') + s.first_untraced + tr(', la première sans tracé'), 'aria-label': tr('Tracer les {0} voies sans tracé du secteur {1}, en commençant par la voie {2}', s.routes - s.drawn, s.name, s.first_untraced) }, tr('Tracer ({0})', s.routes - s.drawn)) : null,
+      kebab(tr('Actions du secteur ') + s.name, [
+        { label: tr('Monter'), disabled: i === 0, onclick: () => reorder(s, -1) },
+        { label: tr('Descendre'), disabled: i === nSec - 1, onclick: () => reorder(s, 1) },
         '-',
-        { label: 'Supprimer…', danger: true, disabled: nSec <= 1, note: nSec <= 1 ? 'Un site garde au moins un secteur' : null, onclick: async () => { if (await deleteSectorFlow(st, s)) redraw(); } },
+        { label: tr('Supprimer…'), danger: true, disabled: nSec <= 1, note: nSec <= 1 ? tr('Un site garde au moins un secteur') : null, onclick: async () => { if (await deleteSectorFlow(st, s)) redraw(); } },
       ])));
   app.replaceChildren(h('div', { class: 'shell' },
-    appHeader({ active: 'sites', web: previewSitePath(slug), crumbs: siteCrumbs(slug, st.name), crumbExtra: previewWith(slug), tabs: siteTabs(slug, 'secteurs'), tabsLabel: 'Sections du site' }),
+    appHeader({ active: 'sites', web: previewSitePath(slug), crumbs: siteCrumbs(slug, st.name), crumbExtra: previewWith(slug), tabs: siteTabs(slug, 'secteurs'), tabsLabel: tr('Sections du site') }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       topo.buildError ? buildBanner(topo.buildError) : null,
       sharedBanner(slug),
-      h('section', { class: 'summary', 'aria-label': 'Résumé du site' },
+      h('section', { class: 'summary', 'aria-label': tr('Résumé du site') },
         h('div', null,
           pageTitle('site', st.name, null),
           h('p', { class: 'sumline' },
-            statsLine(plural(nSec, 'secteur', 'secteurs'), plural(st.routes, 'voie', 'voies'), st.routes ? `${st.drawn}/${st.routes} tracées` : null),
-            st.warn ? warnBadge('Interdiction ou avertissement sur ce site') : null,
+            statsLine(trn(nSec, '{0} secteur', '{0} secteurs', nSec), trn(st.routes, '{0} voie', '{0} voies', st.routes), st.routes ? tr('{0}/{1} tracées', st.drawn, st.routes) : null),
+            st.warn ? warnBadge(tr('Interdiction ou avertissement sur ce site')) : null,
             st.draft ? draftBadge() : null,
-            !WS.standalone && sc && sc.used_by.length < 2 ? h('span', { class: 'usedin' + (sc.used_by.length ? '' : ' none') }, sc.used_by.length ? ['Utilisé dans : ', ...topoLinks(sc.used_by)] : 'Dans aucun topo') : null)),
-        h('div', { class: 'sumlinks' }, h('button', { class: 'btn accent', id: 'add-sector', onclick: addSector }, '+ Secteur'))),
+            !WS.standalone && sc && sc.used_by.length < 2 ? h('span', { class: 'usedin' + (sc.used_by.length ? '' : ' none') }, sc.used_by.length ? [tr('Utilisé dans : '), ...topoLinks(sc.used_by)] : tr('Dans aucun topo')) : null)),
+        h('div', { class: 'sumlinks' }, h('button', { class: 'btn accent', id: 'add-sector', onclick: addSector }, tr('+ Secteur')))),
       nSec ? h('div', { class: 'cards sitecards' }, st.sectors.map(card))
-        : h('div', { class: 'emptystate' }, h('h3', null, 'Aucun secteur dans ce site'), h('p', null, 'Un secteur regroupe une ou plusieurs photos de falaise et leurs voies.'),
-          h('button', { class: 'btn primary', onclick: addSector }, 'Créer le premier secteur'))))));
+        : h('div', { class: 'emptystate' }, h('h3', null, tr('Aucun secteur dans ce site')), h('p', null, tr('Un secteur regroupe une ou plusieurs photos de falaise et leurs voies.')),
+          h('button', { class: 'btn primary', onclick: addSector }, tr('Créer le premier secteur')))))));
   const cardsBox = $('.cards');
-  if (cardsBox) sortable(cardsBox, { itemSel: '.cardwrap', axis: 'x', key: e => e.dataset.slug, label: e => 'Secteur ' + nameOf(e.dataset.slug, st.sectors),
+  if (cardsBox) sortable(cardsBox, { itemSel: '.cardwrap', axis: 'x', key: e => e.dataset.slug, label: e => tr('Secteur ') + nameOf(e.dataset.slug, st.sectors),
     enabled: () => nSec > 1, onMove: async (from, to) => { await moveSectorTo(st, st.sectors[from].slug, to); await redraw({ slug: st.sectors[to].slug, handle: true }); } });
   if (focus && focus.slug) { const w = $(`.cardwrap[data-slug="${CSS.escape(focus.slug)}"]`); const k = w && (focus.handle ? $('.draghandle', w) : $('.kebab', w)); if (k) k.focus(); }
 };

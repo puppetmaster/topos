@@ -1,6 +1,10 @@
 package editor
 
 import (
+	"encoding/json"
+	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"encoding/base64"
 	"html/template"
@@ -34,12 +38,36 @@ func bootHTML(msg string) string {
 
 // editPage : edit.html avec l'écran de chargement dans #app (la page le remplace une fois
 // affichée).
-func editPage(raw []byte) []byte {
-	return bytes.Replace(raw, []byte(`<div id="app"></div>`), []byte(`<div id="app">`+bootHTML("Chargement…")+`</div>`), 1)
+func editPage(raw []byte, lang string) []byte {
+	b := bytes.Replace(raw, []byte(`<div id="app"></div>`), []byte(`<div id="app">`+bootHTML(i18n.T(lang, "Chargement…"))+`</div>`), 1)
+	return []byte(i18n.TranslateHTML(string(b), lang))
+}
+
+// serveI18nJS : web/i18n.js précédé du catalogue de l'interface dans la langue de la requête.
+func serveI18nJS(w http.ResponseWriter, r *http.Request) {
+	lang := i18n.ReqLang(r)
+	type langName struct {
+		Code string `json:"code"`
+		Name string `json:"name"`
+	}
+	var langs []langName
+	for _, l := range i18n.Langs() {
+		langs = append(langs, langName{l, i18n.T(l, "français")}) // nom de chaque langue dans cette langue
+	}
+	cat, err := json.Marshal(map[string]any{"lang": lang, "langs": langs, "cat": i18n.File(lang, "web")})
+	if err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	src, _ := webFS.ReadFile("web/i18n.js")
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Vary", "Cookie, Accept-Language")
+	_, _ = fmt.Fprintf(w, "window.I18N = %s;\n%s", cat, src)
 }
 
 var loadingTmpl = template.Must(template.New("loading").Parse(`<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Croquis</title>
+<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Croquis</title>
 <style>:root { color-scheme: light dark; } body { margin: 0; } {{.CSS}}</style>
 </head><body>{{.Boot}}<script type="module" src="/wails/runtime.js"></script></body></html>`))
 
@@ -61,14 +89,16 @@ var loadingCSS = sync.OnceValue(func() template.CSS {
 // l'éditeur comprises (vidage des enregistrements avant un changement de dossier, voir
 // desktop_api.go).
 func LoadingHandler(w http.ResponseWriter, r *http.Request) {
-	msg := "Ouverture…"
+	lang := i18n.ReqLang(r)
+	msg := i18n.T(lang, "Ouverture…")
 	if n := strings.TrimSpace(r.URL.Query().Get("n")); n != "" {
-		msg = "Ouverture de « " + n + " »…"
+		msg = i18n.T(lang, "Ouverture de « %s »…", n)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'none'")
 	if err := loadingTmpl.Execute(w, map[string]any{
+		"Lang": lang,
 		"CSS":  loadingCSS(),
 		"Boot": template.HTML(bootHTML(msg)), //nolint:gosec // échappé par bootTmpl
 	}); err != nil {

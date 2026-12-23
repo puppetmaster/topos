@@ -1,9 +1,10 @@
 package theme
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"math"
@@ -92,7 +93,7 @@ func newDefault() (*Theme, error) {
 	}
 	t := &Theme{}
 	if err := yaml.Unmarshal(mustRead(def, "theme.yaml"), t); err != nil {
-		return nil, fmt.Errorf("theme.yaml embarqué : %w", err)
+		return nil, i18n.Errorf("theme.yaml embarqué : %w", err)
 	}
 	t.layers = []fs.FS{def}
 	return t, nil
@@ -119,7 +120,7 @@ func FromYAML(b []byte) (*Theme, error) {
 	_ = yaml.Unmarshal(b, &hd)
 	if hd.Base != "" && hd.Base != "default" {
 		if !IsVariant(hd.Base) {
-			return nil, fmt.Errorf("thème : base %q inconnue (%s)", hd.Base, strings.Join(VariantNames(), ", "))
+			return nil, i18n.Errorf("thème : base %q inconnue (%s)", hd.Base, strings.Join(VariantNames(), ", "))
 		}
 		if err := t.addVariant(hd.Base); err != nil {
 			return nil, err
@@ -200,7 +201,7 @@ func ReadOverriddenAt(file string) (Overridden, int64, error) {
 
 var colorKeys = []string{"text", "muted", "background", "accent", "badge"}
 
-func bad(format string, a ...any) error { return &model.InvalidError{Err: fmt.Errorf(format, a...)} }
+func bad(format string, a ...any) error { return &model.InvalidError{Err: i18n.Errorf(format, a...)} }
 
 // checkOverrides valide et normalise ov ; families : polices acceptées.
 func checkOverrides(ov *model.ThemeOverrides, families []string) error {
@@ -379,7 +380,7 @@ const newThemeHeader = "Thème local de ce topo : seules les valeurs modifiées 
 func Save(topoDir, themeName, expectMode string, ov model.ThemeOverrides, topoMTime, themeMTime int64) (SaveResult, error) {
 	tg := Resolve(topoDir, themeName)
 	if tg.Mode != expectMode {
-		return SaveResult{}, fmt.Errorf("%w : le thème a changé (mode %s au lieu de %s)", model.ErrConflict, tg.Mode, expectMode)
+		return SaveResult{}, i18n.Errorf("%w : le thème a changé (mode %s au lieu de %s)", model.ErrConflict, tg.Mode, expectMode)
 	}
 	if tg.Mode == ModeExternal {
 		return SaveResult{}, bad("thème en lecture seule : %s", tg.Reason)

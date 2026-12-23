@@ -1,11 +1,12 @@
 package hosting
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -118,7 +119,7 @@ type publisher struct{ h *Host }
 func (p publisher) Status(ctx context.Context, r *http.Request, topo string) (editor.HostedPublication, error) {
 	v, ok := viewerOf(r)
 	if !ok {
-		return editor.HostedPublication{}, errors.New("session absente")
+		return editor.HostedPublication{}, i18n.New("session absente")
 	}
 	return p.h.publication(ctx, v.ws, topo)
 }
@@ -147,11 +148,11 @@ func (h *Host) publication(ctx context.Context, sp *space, topo string) (editor.
 func (p publisher) Publish(ctx context.Context, r *http.Request, topo string, pdf bool) error {
 	v, ok := viewerOf(r)
 	if !ok {
-		return errors.New("session absente")
+		return i18n.New("session absente")
 	}
 	h := p.h
 	if h.jobs == nil {
-		return errors.New("file de tâches indisponible")
+		return i18n.New("file de tâches indisponible")
 	}
 	return pgx.BeginFunc(ctx, h.cfg.Pool, func(tx pgx.Tx) error {
 		res, err := h.jobs.InsertTx(ctx, tx, PublishArgs{WS: v.ws.id, Topo: topo, PDF: pdf}, &river.InsertOpts{
@@ -194,7 +195,7 @@ func (h *Host) runPublish(ctx context.Context, a PublishArgs) (err error) {
 	h.setStep(ctx, a, "running", "Copie de l'espace")
 	var slug string
 	if err := h.cfg.Pool.QueryRow(ctx, `SELECT slug FROM workspaces WHERE id = $1`, a.WS).Scan(&slug); err != nil {
-		return fmt.Errorf("espace %s : %w", a.WS, err)
+		return i18n.Errorf("espace %s : %w", a.WS, err)
 	}
 	st, err := pgstore.Open(ctx, h.cfg.Pool, slug, h.cfg.Blobs)
 	if err != nil {
@@ -206,7 +207,7 @@ func (h *Host) runPublish(ctx context.Context, a PublishArgs) (err error) {
 		return err
 	}
 	if _, err := m.Sync(ctx); err != nil {
-		return fmt.Errorf("copie de l'espace : %w", err)
+		return i18n.Errorf("copie de l'espace : %w", err)
 	}
 	ws, err := model.OpenWorkspace(m.Dir)
 	if err != nil {
@@ -217,7 +218,7 @@ func (h *Host) runPublish(ctx context.Context, a PublishArgs) (err error) {
 		ts = ws.Library.Topos[0] // espace autonome : son unique topo (la clé de l'éditeur vient du dossier)
 	}
 	if ts == nil {
-		return fmt.Errorf("topo %q introuvable", a.Topo)
+		return i18n.Errorf("topo %q introuvable", a.Topo)
 	}
 	tmp := filepath.Join(h.cfg.CacheDir, "tmp")
 	if err := os.MkdirAll(tmp, 0o755); err != nil {
@@ -291,7 +292,7 @@ func (h *Host) runPublish(ctx context.Context, a PublishArgs) (err error) {
 // aucun script en ligne) ; il n'est construit qu'avec le thème intégré (EmbeddedThemeOnly).
 func (h *Host) serveSite(w http.ResponseWriter, r *http.Request, wsSlug, topo, rel string) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		http.Error(w, "méthode non autorisée", http.StatusMethodNotAllowed)
+		http.Error(w, i18n.R(r, "méthode non autorisée"), http.StatusMethodNotAllowed)
 		return
 	}
 	if rel == "" || strings.HasSuffix(rel, "/") {
@@ -335,7 +336,7 @@ func (h *Host) serveSite(w http.ResponseWriter, r *http.Request, wsSlug, topo, r
 	}
 	f, _, err := h.cfg.Blobs.Open(r.Context(), key)
 	if err != nil {
-		http.Error(w, "fichier indisponible", http.StatusServiceUnavailable)
+		http.Error(w, i18n.R(r, "fichier indisponible"), http.StatusServiceUnavailable)
 		return
 	}
 	defer func() { _ = f.Close() }()
@@ -417,7 +418,7 @@ func (h *Host) tlsAsk(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	http.Error(w, "domaine inconnu", http.StatusNotFound)
+	http.Error(w, i18n.R(r, "domaine inconnu"), http.StatusNotFound)
 }
 
 // ---- domaines propres (ligne de commande) ----
@@ -426,7 +427,7 @@ func (h *Host) tlsAsk(w http.ResponseWriter, r *http.Request) {
 func (h *Host) AddDomain(ctx context.Context, domain, wsSlug, topo string) error {
 	id, _, err := h.auth.WorkspaceID(ctx, wsSlug)
 	if err != nil {
-		return fmt.Errorf("espace %q : %w", wsSlug, err)
+		return i18n.Errorf("espace %q : %w", wsSlug, err)
 	}
 	_, err = h.cfg.Pool.Exec(ctx, `INSERT INTO domains (domain, workspace_id, topo) VALUES ($1, $2, $3)`, strings.ToLower(domain), id, topo)
 	return err
@@ -436,7 +437,7 @@ func (h *Host) AddDomain(ctx context.Context, domain, wsSlug, topo string) error
 func (h *Host) RemoveDomain(ctx context.Context, domain string) error {
 	ct, err := h.cfg.Pool.Exec(ctx, `DELETE FROM domains WHERE domain = $1`, strings.ToLower(domain))
 	if err == nil && ct.RowsAffected() == 0 {
-		return errors.New("domaine inconnu")
+		return i18n.New("domaine inconnu")
 	}
 	return err
 }

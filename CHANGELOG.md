@@ -9,6 +9,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- croquis en anglais : éditeur, commandes, application de bureau, application Android et service hébergé
+  (`croquis-host` : pages, messages, e-mails). La langue suit celle du système (`LANG`, ou `CROQUIS_LANG=en`) ;
+  dans l'éditeur, le choix de la langue est dans l'aide (« ? ») et en pied de l'accueil. Le français reste la langue
+  par défaut. Le PDF et le site suivent toujours la langue du topo (`lang` dans topo.yaml). Une langue de plus :
+  un dossier `internal/i18n/locales/<langue>/` (mode d'emploi dans CONTRIBUTING.md).
+
 ## [0.21.0] - 2026-12-23
 
 ### Ajouté

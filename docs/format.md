@@ -124,7 +124,7 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `title` | texte | **obligatoire** | Titre du topo. |
 | `subtitle` | texte | | Sous-titre (couverture, en-tête du site). |
 | `date` | texte | | Date d'édition, libre (`2026-01`). |
-| `lang` | `fr` \| `en` | `fr` | Langue des textes générés (libellés du PDF et du site). Toute autre valeur est refusée. |
+| `lang` | `fr` \| `en` | `fr` | Langue des textes générés (libellés du PDF et du site) : une des langues traduites (`internal/i18n/locales/`). Toute autre valeur est refusée. |
 | `grading` | `french` \| `uiaa` \| `yds` \| `font` | `french` | Système de cotation de toutes les voies du topo. |
 | `theme` | texte | `default` | Thème : nom d'un thème embarqué, ou thème du dossier `theme/` du topo. |
 | `cover` | chemin | | Image de couverture du PDF, imprimée telle quelle (rien n'y est écrit). Sans elle ni `cover_design`, couverture générée (titre, auteurs et date sur une mosaïque de photos, sinon le panorama, sinon un aplat). |

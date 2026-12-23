@@ -67,7 +67,7 @@ const Renum = (() => {
     const a = [...new Set(changes.map(c => baseOf(c.avant)))].sort((x, y) => x - y);
     const b = [...new Set(changes.map(c => baseOf(c.apres)))].sort((x, y) => x - y);
     if (!a.length) return '';
-    const span = v => (v.length === 1 ? String(v[0]) : v[0] + ' à ' + v[v.length - 1]);
+    const span = v => (v.length === 1 ? String(v[0]) : v[0] + (typeof tr === 'function' ? tr(' à ') : ' à ') + v[v.length - 1]);
     return span(a) + (a.length === 1 ? ' devient ' : ' deviennent ') + span(b);
   }
 

@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -41,7 +43,7 @@ func (s *Server) ensureRepo(ctx context.Context, acct *github.Account, input, de
 		owner, name = name[:i], name[i+1:]
 	}
 	if !forge.ValidRepoName(owner) || !forge.ValidRepoName(name) {
-		return forge.Repo{}, false, errors.New("nom de dépôt invalide : lettres, chiffres, . _ - seulement (ou compte/nom)")
+		return forge.Repo{}, false, i18n.New("nom de dépôt invalide : lettres, chiffres, . _ - seulement (ou compte/nom)")
 	}
 	c := s.gh.forge(acct)
 	repo, err := c.GetRepo(ctx, acct.Token, owner, name)
@@ -140,11 +142,11 @@ func (s *Server) handleDataConnect(w http.ResponseWriter, r *http.Request) {
 	}
 	lr, err := history.Init(s.dir)
 	if err != nil {
-		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	if err := lr.SetRemote(s.gh.remote(s.gh.forge(acct), repo.Owner, repo.Name)); err != nil {
-		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	s.broadcast("history")
@@ -258,7 +260,7 @@ func (s *Server) handleDataConflicts(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	files, err := repo.Conflicts(ctx, s.syncOptions(repo, nil))
 	if err != nil {
-		apiError(w, 502, "%s", scrubPaths(err.Error()))
+		apiError(w, 502, "%v", err)
 		return
 	}
 	if files == nil {
@@ -297,7 +299,7 @@ func (s *Server) handleDataResolve(w http.ResponseWriter, r *http.Request) {
 	_, err = s.versionAll("")
 	s.migMu.RUnlock()
 	if err != nil {
-		apiError(w, 500, "%s", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Minute)
@@ -309,7 +311,7 @@ func (s *Server) handleDataResolve(w http.ResponseWriter, r *http.Request) {
 		s.gh.setPull(pullState{At: time.Now()})
 	}
 	if err != nil {
-		apiError(w, 400, "%s", scrubPaths(err.Error()))
+		apiError(w, 400, "%v", err)
 		return
 	}
 	s.broadcast("history")

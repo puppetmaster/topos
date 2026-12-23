@@ -12,10 +12,11 @@
 package hosting
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"net/url"
@@ -101,7 +102,7 @@ const SessionCookie = "topo_session"
 func New(ctx context.Context, cfg Config) (*Host, error) {
 	u, err := url.Parse(strings.TrimRight(cfg.BaseURL, "/"))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != "" {
-		return nil, errors.New("adresse publique invalide (https://domaine)")
+		return nil, i18n.New("adresse publique invalide (https://domaine)")
 	}
 	if cfg.Logf == nil {
 		cfg.Logf = func(string, ...any) {}
@@ -113,7 +114,7 @@ func New(ctx context.Context, cfg Config) (*Host, error) {
 	if cfg.SitesURL != "" {
 		s, err := url.Parse(strings.TrimRight(cfg.SitesURL, "/"))
 		if err != nil || (s.Scheme != "http" && s.Scheme != "https") || s.Host == "" || s.Path != "" || s.Host == u.Host {
-			return nil, errors.New("adresse des sites invalide (https://domaine, distinct de l'adresse du service)")
+			return nil, i18n.New("adresse des sites invalide (https://domaine, distinct de l'adresse du service)")
 		}
 		sites = s
 	}
@@ -224,7 +225,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, h.origin("")+r.URL.RequestURI(), http.StatusFound) //nolint:gosec // G710 : origine fixe (TOPO_HOST_URL), seul le chemin vient de la requête
 			return
 		}
-		http.Error(w, "hôte inconnu", http.StatusNotFound)
+		http.Error(w, i18n.R(r, "hôte inconnu"), http.StatusNotFound)
 		return
 	}
 	if slug == "" {
@@ -238,32 +239,32 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	wsID, wsName, err := h.auth.WorkspaceID(r.Context(), slug)
 	if errors.Is(err, pgstore.ErrNoWorkspace) || errors.Is(err, auth.ErrNotFound) {
-		http.Error(w, "espace inconnu", http.StatusNotFound)
+		http.Error(w, i18n.R(r, "espace inconnu"), http.StatusNotFound)
 		return
 	}
 	if err != nil {
 		h.cfg.Logf("espace %s : %v", slug, err)
-		http.Error(w, "espace indisponible", http.StatusServiceUnavailable)
+		http.Error(w, i18n.R(r, "espace indisponible"), http.StatusServiceUnavailable)
 		return
 	}
 	grants, err := h.auth.Grants(r.Context(), u.ID, wsID)
 	if err != nil {
-		http.Error(w, "erreur interne", http.StatusInternalServerError)
+		http.Error(w, i18n.R(r, "erreur interne"), http.StatusInternalServerError)
 		return
 	}
 	if !u.ServiceAdmin && len(grants) == 0 {
-		h.page(w, r, http.StatusForbidden, "Accès refusé", tplMessage, map[string]any{
-			"Text": "Votre compte (" + u.Email + ") n'est pas membre de l'espace « " + wsName + " ».", "Back": h.origin("")})
+		h.page(w, r, http.StatusForbidden, i18n.K("Accès refusé"), tplMessage, map[string]any{
+			"Text": i18n.Errorf("Votre compte (%s) n'est pas membre de l'espace « %s ».", u.Email, wsName), "Back": h.origin("")})
 		return
 	}
 	sp, err := h.space(slug)
 	if errors.Is(err, pgstore.ErrNoWorkspace) || errors.Is(err, auth.ErrNotFound) {
-		http.Error(w, "espace inconnu", http.StatusNotFound)
+		http.Error(w, i18n.R(r, "espace inconnu"), http.StatusNotFound)
 		return
 	}
 	if err != nil {
 		h.cfg.Logf("espace %s : %v", slug, err)
-		http.Error(w, "espace indisponible", http.StatusServiceUnavailable)
+		http.Error(w, i18n.R(r, "espace indisponible"), http.StatusServiceUnavailable)
 		return
 	}
 	r = r.WithContext(withViewer(r.Context(), viewer{user: u, grants: grants, ws: sp}))
@@ -333,7 +334,7 @@ func (h *Host) space(slug string) (*space, error) {
 		return nil, err
 	}
 	if _, err := m.Sync(ctx); err != nil {
-		return nil, fmt.Errorf("synchronisation : %w", err)
+		return nil, i18n.Errorf("synchronisation : %w", err)
 	}
 	unmount, err := mount.Mount(m.Dir, m)
 	if err != nil {

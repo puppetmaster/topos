@@ -1,6 +1,8 @@
 package render
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"fmt"
 	"math"
 	"unicode/utf8"
@@ -233,8 +235,5 @@ const HaloLegendType = "halo"
 
 // HaloLegendLabel : libellé de l'entrée de légende du halo.
 func HaloLegendLabel(lang string) string {
-	if lang == "fr" {
-		return "Grande voie"
-	}
-	return "Multi-pitch route"
+	return i18n.T(lang, "Grande voie")
 }

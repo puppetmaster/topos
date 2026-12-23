@@ -7,6 +7,8 @@
 package picto
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"slices"
 	"strings"
 )
@@ -30,23 +32,22 @@ const (
 // Type : un pictogramme et ses libellés de légende.
 type Type struct {
 	ID string
-	FR string
-	EN string
+	FR string // libellé de légende (clé du catalogue)
 }
 
 var types = []Type{
-	{Interdit, "Escalade interdite", "No climbing"},
-	{Faune, "Faune protégée", "Protected wildlife"},
-	{ChutePierres, "Chute de pierres", "Falling rocks"},
-	{Danger, "Danger", "Danger"},
-	{Info, "Information", "Information"},
-	{Eau, "Point d'eau", "Water"},
-	{Parking, "Parking", "Parking"},
-	{Acces, "Accès", "Access"},
-	{Descente, "Descente", "Descent"},
-	{Instable, "Rocher instable", "Loose rock"},
-	{Abri, "Abri", "Shelter"},
-	{Vue, "Point de vue", "Viewpoint"},
+	{Interdit, i18n.K("Escalade interdite")},
+	{Faune, i18n.K("Faune protégée")},
+	{ChutePierres, i18n.K("Chute de pierres")},
+	{Danger, i18n.K("Danger")},
+	{Info, i18n.K("Information")},
+	{Eau, i18n.K("Point d'eau")},
+	{Parking, i18n.K("Parking")},
+	{Acces, i18n.K("Accès")},
+	{Descente, i18n.K("Descente")},
+	{Instable, i18n.K("Rocher instable")},
+	{Abri, i18n.K("Abri")},
+	{Vue, i18n.K("Point de vue")},
 }
 
 // Types renvoie les pictogrammes dans l'ordre canonique.
@@ -66,14 +67,11 @@ func Valid(id string) bool {
 	return slices.ContainsFunc(types, func(t Type) bool { return t.ID == id })
 }
 
-// Label renvoie le libellé de légende de id (français pour « fr », anglais sinon).
+// Label renvoie le libellé de légende de id dans lang.
 func Label(id, lang string) string {
 	for _, t := range types {
 		if t.ID == id {
-			if lang == "fr" {
-				return t.FR
-			}
-			return t.EN
+			return i18n.T(lang, t.FR)
 		}
 	}
 	return id

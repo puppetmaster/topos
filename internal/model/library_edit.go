@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -39,7 +41,7 @@ func LockLibrary(dir string) (unlock func()) {
 }
 
 // ErrStandalone : l'opération n'a de sens que dans une bibliothèque.
-var ErrStandalone = errors.New("un topo autonome n'a qu'un seul topo : convertissez-le en bibliothèque (croquis migrate --library)")
+var ErrStandalone = i18n.New("un topo autonome n'a qu'un seul topo : convertissez-le en bibliothèque (croquis migrate --library)")
 
 // SiteInUseError : suppression d'un site refusée parce que des topos l'utilisent.
 type SiteInUseError struct {
@@ -75,7 +77,7 @@ func CreateLibrary(dir, name string) error {
 	}
 	for _, n := range []string{LibraryFile, "topo.yaml", SitesDir, ToposDir} {
 		if _, err := os.Lstat(filepath.Join(dir, n)); err == nil {
-			return fmt.Errorf("%s contient déjà %s : bibliothèque non créée", dir, n)
+			return i18n.Errorf("%s contient déjà %s : bibliothèque non créée", dir, n)
 		}
 	}
 	root, err := safefs.OpenDir(dir)
@@ -105,14 +107,14 @@ func CreateLibrary(dir, name string) error {
 func ValidTopoTitle(title string) (clean, slug string, err error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
-		return "", "", errors.New("le titre du topo est vide")
+		return "", "", i18n.New("le titre du topo est vide")
 	}
 	if err := oneLineField("titre", title, MaxTitle); err != nil {
 		return "", "", err
 	}
 	slug = Slugify(title)
 	if !ValidSlug(slug) {
-		return "", "", errors.New("titre de topo invalide : il doit contenir au moins une lettre ou un chiffre")
+		return "", "", i18n.New("titre de topo invalide : il doit contenir au moins une lettre ou un chiffre")
 	}
 	return title, slug, nil
 }
@@ -124,9 +126,9 @@ func TopoTemplate(title string, sites []string) string {
 	if err != nil {
 		t = fmt.Sprintf("%q", title)
 	}
-	return FormatLine() + fmt.Sprintf(`title: %s
+	return FormatLine() + i18n.S(`title: %s
 date: %s
-lang: fr
+lang: %s
 grading: french        # french | uiaa | yds | font
 theme: default
 # cover: images/cover.jpg
@@ -136,7 +138,7 @@ license: CC BY-NC-SA 4.0
 intro: intro.md
 pdf: { paper: a4, orientation: landscape }
 sites: [%s]       # sites de la bibliothèque, dans l'ordre
-`, t, time.Now().Format("2006-01"), strings.Join(sites, ", "))
+`, t, time.Now().Format("2006-01"), i18n.Lang(), strings.Join(sites, ", "))
 }
 
 // librarySites vérifie une liste de sites pour un topo : au moins un, sans
@@ -199,7 +201,7 @@ func (l *Library) CreateTopo(title string, sites []string) (slug string, err err
 		return fail(err)
 	}
 	if err := verifyTopo(filepath.Join(l.Dir, filepath.FromSlash(rel))); err != nil {
-		return fail(fmt.Errorf("contrôle après création : %w (création annulée)", err))
+		return fail(i18n.Errorf("contrôle après création : %w (création annulée)", err))
 	}
 	return slug, nil
 }
@@ -302,7 +304,7 @@ func trashDir(lib, rel, kind, slug string) (string, error) {
 	if st, err := root.Lstat(rel); err != nil {
 		return "", err
 	} else if !st.IsDir() {
-		return "", fmt.Errorf("%s n'est pas un dossier", rel)
+		return "", i18n.Errorf("%s n'est pas un dossier", rel)
 	}
 	if err := mount.MkdirAll(root, TrashDir, 0o755); err != nil {
 		return "", err
@@ -314,7 +316,7 @@ func trashDir(lib, rel, kind, slug string) (string, error) {
 			break
 		}
 		if n > 1000 {
-			return "", errors.New("aucun nom libre dans la corbeille")
+			return "", i18n.New("aucun nom libre dans la corbeille")
 		}
 		name = fmt.Sprintf("%s-%s-%d-%s", stamp, kind, n, slug)
 	}
@@ -372,7 +374,7 @@ func (l *Library) DuplicateTopo(slug, title string) (string, error) {
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
-		return fail(fmt.Errorf("topo.yaml de %s illisible", slug))
+		return fail(i18n.Errorf("topo.yaml de %s illisible", slug))
 	}
 	setStr(doc.Content[0], "title", title, false, topoKeyOrder)
 	out, err := encodeDoc(&doc, func(b []byte) error { return strictUnmarshal(b, &Topo{}) })
@@ -390,7 +392,7 @@ func (l *Library) DuplicateTopo(slug, title string) (string, error) {
 	}
 	if err := verifyTopo(filepath.Join(l.Dir, filepath.FromSlash(dst))); err != nil {
 		_ = mount.RemoveAll(root, dst)
-		return "", fmt.Errorf("contrôle après duplication : %w (duplication annulée)", err)
+		return "", i18n.Errorf("contrôle après duplication : %w (duplication annulée)", err)
 	}
 	return newSlug, nil
 }
@@ -415,7 +417,7 @@ func skipTopoCopy(rel string, _ fs.DirEntry) bool {
 // modes sont conservés.
 func copyTree(src, dst *os.Root, dstRel string, skip func(rel string, d fs.DirEntry) bool) error {
 	if _, err := dst.Lstat(dstRel); err == nil {
-		return fmt.Errorf("%s existe déjà : rien n'est écrasé", dstRel)
+		return i18n.Errorf("%s existe déjà : rien n'est écrasé", dstRel)
 	}
 	if err := mount.MkdirAll(dst, dstRel, 0o755); err != nil {
 		return err
@@ -436,7 +438,7 @@ func copyTree(src, dst *os.Root, dstRel string, skip func(rel string, d fs.DirEn
 		target := path.Join(dstRel, p)
 		switch {
 		case d.Type()&fs.ModeSymlink != 0:
-			return fmt.Errorf("%w : %s (copie refusée)", safefs.ErrSymlink, filepath.Join(src.Name(), filepath.FromSlash(p)))
+			return i18n.Errorf("%w : %s (copie refusée)", safefs.ErrSymlink, filepath.Join(src.Name(), filepath.FromSlash(p)))
 		case d.IsDir():
 			return mount.MkdirAll(dst, target, 0o755)
 		case d.Type().IsRegular():
@@ -451,7 +453,7 @@ func copyTree(src, dst *os.Root, dstRel string, skip func(rel string, d fs.DirEn
 			}
 			return mount.CopyFrom(dst, target, f, st.Mode().Perm())
 		}
-		return fmt.Errorf("%s : ni fichier ordinaire ni dossier", p)
+		return i18n.Errorf("%s : ni fichier ordinaire ni dossier", p)
 	})
 }
 

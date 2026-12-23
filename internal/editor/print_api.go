@@ -1,9 +1,10 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"archive/zip"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -52,13 +53,13 @@ func (q printReq) printOpts() (*render.Print, error) {
 	}
 	switch {
 	case p.Bleed < 0 || p.Bleed > 10:
-		return nil, errors.New("fond perdu : de 0 à 10 mm")
+		return nil, i18n.New("fond perdu : de 0 à 10 mm")
 	case p.Binding < 0 || p.Binding > 20:
-		return nil, errors.New("marge de reliure : de 0 à 20 mm")
+		return nil, i18n.New("marge de reliure : de 0 à 20 mm")
 	case p.Spine < 0 || p.Spine > 100:
-		return nil, errors.New("épaisseur du dos : de 0 à 100 mm")
+		return nil, i18n.New("épaisseur du dos : de 0 à 100 mm")
 	case p.Paper < 0.03 || p.Paper > 1:
-		return nil, errors.New("épaisseur d'une feuille : de 0,03 à 1 mm")
+		return nil, i18n.New("épaisseur d'une feuille : de 0,03 à 1 mm")
 	}
 	return p, nil
 }
@@ -126,7 +127,7 @@ func (s *scope) handlePrintBuild(w http.ResponseWriter, r *http.Request) {
 			return // le client est parti
 		}
 		s.logf("PDF (imprimerie) de %s : %v", s.v.key, err)
-		apiError(w, http.StatusUnprocessableEntity, "%v", scrubPaths(err.Error()))
+		apiError(w, http.StatusUnprocessableEntity, "%v", err)
 		return
 	}
 	spec, err := os.ReadFile(filepath.Join(dir, t.Slug+pdf.PrintSpecs))

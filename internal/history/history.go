@@ -12,6 +12,8 @@
 package history
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"context"
 	"errors"
@@ -26,14 +28,14 @@ import (
 
 // Erreurs.
 var (
-	ErrNoGit   = errors.New("git n'est pas installé")
-	ErrNotRepo = errors.New("pas de dépôt Git (historique désactivé)")
+	ErrNoGit   = i18n.New("git n'est pas installé")
+	ErrNotRepo = i18n.New("pas de dépôt Git (historique désactivé)")
 	// ErrNothing : rien à versionner (aucune modification).
-	ErrNothing = errors.New("aucune modification à versionner")
+	ErrNothing = i18n.New("aucune modification à versionner")
 	// ErrOutside : chemin hors du dépôt.
-	ErrOutside = errors.New("chemin hors du dépôt")
+	ErrOutside = i18n.New("chemin hors du dépôt")
 	// ErrUnsafeConfig : la configuration locale du dépôt lance des commandes.
-	ErrUnsafeConfig = errors.New("configuration Git du dossier refusée")
+	ErrUnsafeConfig = i18n.New("configuration Git du dossier refusée")
 )
 
 // Timeout d'une commande git.
@@ -156,7 +158,7 @@ func (r *Repo) checkLocalConfig() error {
 	if len(bad) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w : %s lance des commandes (%s) ; si vous faites confiance à ce dossier, retirez ces réglages (git config --local --unset <clé>)",
+	return i18n.Errorf("%w : %s lance des commandes (%s) ; si vous faites confiance à ce dossier, retirez ces réglages (git config --local --unset <clé>)",
 		ErrUnsafeConfig, filepath.Join(r.Root, ".git", "config"), strings.Join(bad, ", "))
 }
 
@@ -243,7 +245,7 @@ func (r *Repo) runT(ctx context.Context, env []string, args ...string) ([]byte, 
 		if msg == "" {
 			msg = err.Error()
 		}
-		return stdout.Bytes(), fmt.Errorf("git %s : %s", args[0], msg)
+		return stdout.Bytes(), i18n.Errorf("git %s : %s", args[0], msg)
 	}
 	return stdout.Bytes(), nil
 }
@@ -295,7 +297,7 @@ func (r *Repo) Commit(msg string, a Author, paths ...string) (string, error) {
 		return "", err
 	}
 	if strings.TrimSpace(msg) == "" {
-		return "", errors.New("message de version vide")
+		return "", i18n.New("message de version vide")
 	}
 	ctx := context.Background()
 	if len(rels) == 0 {
@@ -399,7 +401,7 @@ func validHash(h string) bool {
 // existait pas).
 func (r *Repo) Show(hash, path string) ([]byte, error) {
 	if !validHash(hash) {
-		return nil, fmt.Errorf("version invalide %q", hash)
+		return nil, i18n.Errorf("version invalide %q", hash)
 	}
 	rp, err := r.rel(path)
 	if err != nil {
@@ -418,7 +420,7 @@ func (r *Repo) Show(hash, path string) ([]byte, error) {
 // Files liste les fichiers touchés par la version hash.
 func (r *Repo) Files(hash string) ([]string, error) {
 	if !validHash(hash) {
-		return nil, fmt.Errorf("version invalide %q", hash)
+		return nil, i18n.Errorf("version invalide %q", hash)
 	}
 	out, err := r.run(context.Background(), nil, "show", "--format=", "--name-only", "-z", hash)
 	if err != nil {
@@ -437,7 +439,7 @@ func (r *Repo) Files(hash string) ([]string, error) {
 // une nouvelle version est à créer ensuite pour garder la trace du retour).
 func (r *Repo) Restore(hash, path string) error {
 	if !validHash(hash) {
-		return fmt.Errorf("version invalide %q", hash)
+		return i18n.Errorf("version invalide %q", hash)
 	}
 	rp, err := r.rel(path)
 	if err != nil {
@@ -450,7 +452,7 @@ func (r *Repo) Restore(hash, path string) error {
 // Parent renvoie la version précédant hash ("" pour la première version du dépôt).
 func (r *Repo) Parent(hash string) (string, error) {
 	if !validHash(hash) {
-		return "", fmt.Errorf("version invalide %q", hash)
+		return "", i18n.Errorf("version invalide %q", hash)
 	}
 	out, err := r.run(context.Background(), nil, "rev-parse", "--verify", "-q", hash+"^")
 	if err != nil {

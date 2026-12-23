@@ -1,7 +1,8 @@
 package model
 
 import (
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"math"
 	"reflect"
 	"slices"
@@ -211,13 +212,13 @@ func annotText(field, s string, required bool) error {
 func annotTextN(field, s string, required bool, lines int) error {
 	t := strings.TrimSpace(s)
 	if required && t == "" {
-		return fmt.Errorf("%s vide", field)
+		return i18n.Errorf("%s vide", field)
 	}
 	if utf8.RuneCountInString(t) > MaxAnnotText || !utf8.ValidString(t) || strings.ContainsAny(t, "\x00\r") || strings.Count(t, "\n") >= lines {
 		if lines > 1 {
-			return fmt.Errorf("%s invalide (%d lignes, %d caractères au plus)", field, lines, MaxAnnotText)
+			return i18n.Errorf("%s invalide (%d lignes, %d caractères au plus)", field, lines, MaxAnnotText)
 		}
-		return fmt.Errorf("%s invalide (une ligne, %d caractères au plus)", field, MaxAnnotText)
+		return i18n.Errorf("%s invalide (une ligne, %d caractères au plus)", field, MaxAnnotText)
 	}
 	return nil
 }
@@ -225,96 +226,96 @@ func annotTextN(field, s string, required bool, lines int) error {
 // Validate contrôle une annotation (type, géométrie, textes).
 func (a Annotation) Validate() error {
 	if a.Size != 0 && !(a.Size >= MinAnnotSize && a.Size <= MaxAnnotSize) {
-		return fmt.Errorf("size %v hors de [%v, %v]", a.Size, MinAnnotSize, MaxAnnotSize)
+		return i18n.Errorf("size %v hors de [%v, %v]", a.Size, MinAnnotSize, MaxAnnotSize)
 	}
 	if len(a.Points) > MaxAnnotPoints {
-		return fmt.Errorf("trop de points (%d au plus)", MaxAnnotPoints)
+		return i18n.Errorf("trop de points (%d au plus)", MaxAnnotPoints)
 	}
 	for i, p := range a.Points {
 		if !coordOK(p) {
-			return fmt.Errorf("point %d hors de la photo", i+1)
+			return i18n.Errorf("point %d hors de la photo", i+1)
 		}
 	}
 	if a.At != nil && !coordOK(*a.At) {
-		return fmt.Errorf("position hors de la photo")
+		return i18n.Errorf("position hors de la photo")
 	}
 	if err := annotText("period", a.Period, false); err != nil {
 		return err
 	}
 	if a.Color != "" && !ColorOK(a.Color) {
-		return fmt.Errorf("couleur %q invalide (#rrggbb)", a.Color)
+		return i18n.Errorf("couleur %q invalide (#rrggbb)", a.Color)
 	}
 	if a.Fill != "" && (a.Kind != AnnotZone || !slices.Contains(AnnotFills(), a.Fill)) {
-		return fmt.Errorf("remplissage %q invalide (zone : %s)", a.Fill, strings.Join(AnnotFills(), "|"))
+		return i18n.Errorf("remplissage %q invalide (zone : %s)", a.Fill, strings.Join(AnnotFills(), "|"))
 	}
 	if (a.Font != "" || a.Weight != "" || a.Italic || a.Bg != "" || a.Align != "" || a.Rotate != 0 || a.Leader != nil) && a.Kind != AnnotText {
-		return fmt.Errorf("police, graisse, fond, alignement, rotation et trait de rappel : texte seulement")
+		return i18n.Errorf("police, graisse, fond, alignement, rotation et trait de rappel : texte seulement")
 	}
 	if !FontNameOK(a.Font) {
-		return fmt.Errorf("police %q invalide", a.Font)
+		return i18n.Errorf("police %q invalide", a.Font)
 	}
 	if a.Weight != "" && a.Weight != "regular" && a.Weight != "bold" {
-		return fmt.Errorf("graisse %q inconnue (regular|bold)", a.Weight)
+		return i18n.Errorf("graisse %q inconnue (regular|bold)", a.Weight)
 	}
 	if a.Bg != "" && a.Bg != BgLabel && a.Bg != BgOutline && a.Bg != BgNone {
-		return fmt.Errorf("fond %q inconnu (%s|%s|%s)", a.Bg, BgLabel, BgOutline, BgNone)
+		return i18n.Errorf("fond %q inconnu (%s|%s|%s)", a.Bg, BgLabel, BgOutline, BgNone)
 	}
 	if a.Align != "" && a.Align != "left" && a.Align != "center" && a.Align != "right" {
-		return fmt.Errorf("alignement %q inconnu (left|center|right)", a.Align)
+		return i18n.Errorf("alignement %q inconnu (left|center|right)", a.Align)
 	}
 	if math.IsNaN(a.Rotate) || math.Abs(a.Rotate) > MaxAnnotRotate {
-		return fmt.Errorf("rotation %v hors de [-%d, %d]", a.Rotate, MaxAnnotRotate, MaxAnnotRotate)
+		return i18n.Errorf("rotation %v hors de [-%d, %d]", a.Rotate, MaxAnnotRotate, MaxAnnotRotate)
 	}
 	if a.Leader != nil && !coordOK(*a.Leader) {
-		return fmt.Errorf("trait de rappel hors de la photo")
+		return i18n.Errorf("trait de rappel hors de la photo")
 	}
 	switch a.Kind {
 	case AnnotPath:
 		if len(a.Points) < 2 {
-			return fmt.Errorf("tracé : 2 points au moins")
+			return i18n.Errorf("tracé : 2 points au moins")
 		}
 		if !slices.Contains(AnnotStyles(), a.EffStyle()) {
-			return fmt.Errorf("style %q inconnu (%s)", a.Style, strings.Join(AnnotStyles(), "|"))
+			return i18n.Errorf("style %q inconnu (%s)", a.Style, strings.Join(AnnotStyles(), "|"))
 		}
 		return annotText("text", a.Text, false)
 	case AnnotZone:
 		if len(a.Points) < 3 {
-			return fmt.Errorf("zone : 3 points au moins")
+			return i18n.Errorf("zone : 3 points au moins")
 		}
 		return annotText("text", a.Text, false)
 	case AnnotText:
 		if a.At == nil {
-			return fmt.Errorf("texte sans position (at)")
+			return i18n.Errorf("texte sans position (at)")
 		}
 		return annotTextN("text", a.Text, true, MaxAnnotLines)
 	case AnnotPicto:
 		if a.At == nil {
-			return fmt.Errorf("pictogramme sans position (at)")
+			return i18n.Errorf("pictogramme sans position (at)")
 		}
 		if !picto.Valid(a.Picto) {
-			return fmt.Errorf("pictogramme %q inconnu (%s)", a.Picto, strings.Join(picto.IDs(), "|"))
+			return i18n.Errorf("pictogramme %q inconnu (%s)", a.Picto, strings.Join(picto.IDs(), "|"))
 		}
 		return annotText("text", a.Text, false)
 	case AnnotBelay:
 		if a.At == nil {
-			return fmt.Errorf("relais sans position (at)")
+			return i18n.Errorf("relais sans position (at)")
 		}
 		if !belay.Valid(a.Belay) {
-			return fmt.Errorf("relais %q inconnu (%s)", a.Belay, strings.Join(belay.IDs(), "|"))
+			return i18n.Errorf("relais %q inconnu (%s)", a.Belay, strings.Join(belay.IDs(), "|"))
 		}
 		return annotText("text", a.Text, false)
 	}
-	return fmt.Errorf("type %q inconnu (path|text|picto|zone|belay)", a.Kind)
+	return i18n.Errorf("type %q inconnu (path|text|picto|zone|belay)", a.Kind)
 }
 
 // ValidateAnnotations contrôle une liste d'annotations.
 func ValidateAnnotations(list []Annotation) error {
 	if len(list) > MaxAnnotations {
-		return fmt.Errorf("trop d'annotations (%d au plus)", MaxAnnotations)
+		return i18n.Errorf("trop d'annotations (%d au plus)", MaxAnnotations)
 	}
 	for i, a := range list {
 		if err := a.Validate(); err != nil {
-			return fmt.Errorf("annotation %d : %w", i+1, err)
+			return i18n.Errorf("annotation %d : %w", i+1, err)
 		}
 	}
 	return nil

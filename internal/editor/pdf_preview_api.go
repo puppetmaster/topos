@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -117,7 +119,7 @@ func (s *scope) handlePDFPreview(w http.ResponseWriter, r *http.Request) {
 		case errors.As(err, &amb), errors.As(err, &bad):
 			apiError(w, 409, "%v", err)
 		default:
-			apiError(w, 500, "%v", scrubPaths(err.Error()))
+			apiError(w, 500, "%v", err)
 		}
 		return
 	}
@@ -134,7 +136,7 @@ func (s *scope) handlePDFPreview(w http.ResponseWriter, r *http.Request) {
 
 	base := s.pdfPreviewBase()
 	if err := os.MkdirAll(base, 0o755); err != nil {
-		apiError(w, 500, "%v", scrubPaths(err.Error()))
+		apiError(w, 500, "%v", err)
 		return
 	}
 	s.prunePDFPreview()
@@ -177,7 +179,7 @@ func (s *scope) handlePDFPreview(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, exec.ErrNotFound):
 			apiError(w, http.StatusNotImplemented, "typst est introuvable : installez-le pour voir l'aperçu PDF")
 		default:
-			apiError(w, 422, "%v", scrubPaths(err.Error()))
+			apiError(w, 422, "%v", err)
 		}
 		return
 	}
@@ -201,7 +203,7 @@ func (s *scope) handlePDFPreview(w http.ResponseWriter, r *http.Request) {
 	} else {
 		if meta, err = s.finishPDFPreview(r, rc, sub, site, dir); err != nil {
 			if r.Context().Err() == nil {
-				apiError(w, 422, "%v", scrubPaths(err.Error()))
+				apiError(w, 422, "%v", err)
 			}
 			return
 		}
@@ -222,7 +224,7 @@ func (s *scope) finishPDFPreview(r *http.Request, rc *render.Context, sub *model
 	var meta pdfPreviewMeta
 	names, err := listPreviewPages(rc.OutDir)
 	if err != nil || len(names) == 0 {
-		return meta, errors.New("aucune page rendue")
+		return meta, i18n.New("aucune page rendue")
 	}
 	els, err := pdf.QueryElements(r.Context(), rc)
 	if err != nil {
@@ -238,7 +240,7 @@ func (s *scope) finishPDFPreview(r *http.Request, rc *render.Context, sub *model
 		}
 		cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
 		if err != nil {
-			return meta, fmt.Errorf("page %s illisible : %w", n, err)
+			return meta, i18n.Errorf("page %s illisible : %w", n, err)
 		}
 		if err := os.WriteFile(filepath.Join(dir, n), b, 0o644); err != nil {
 			return meta, err

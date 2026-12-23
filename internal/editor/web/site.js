@@ -10,10 +10,10 @@
 PAGES['site-infos'] = async function siteInfosPage(slug) {
   const app = $('#app');
   app.className = '';
-  const fail = msg => errorPage('Site indisponible', msg, null, { active: 'sites', label: 'Sites', href: '/edit/sites' });
-  if (!slug) { fail('Site non précisé'); return; }
+  const fail = msg => errorPage(tr('Site indisponible'), msg, null, { active: 'sites', label: tr('Sites'), href: '/edit/sites' });
+  if (!slug) { fail(tr('Site non précisé')); return; }
   let meta;
-  try { meta = await api(siteAPI(slug)); } catch (e) { fail('Site introuvable : ' + slug + ' (' + e.message + ')'); return; }
+  try { meta = await api(siteAPI(slug)); } catch (e) { fail(tr('Site introuvable : ') + slug + ' (' + e.message + ')'); return; }
 
   // ----- état -----
   let F, savedJSON = '', savedKey = '', savedF = null, sending = false, seq = 0;
@@ -68,13 +68,13 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   // ----- validation (miroir de model.SiteEdit ; le serveur reste l'autorité) -----
   function validate() {
     for (const k of Object.keys(errs)) delete errs[k];
-    if (F.name.trim() === '') errs.name = 'Le nom du site est obligatoire.';
+    if (F.name.trim() === '') errs.name = tr('Le nom du site est obligatoire.');
     const la = F.lat.trim(), lo = F.lon.trim();
     if (la !== '' || lo !== '') {
       const a = parseCoord(la), b = parseCoord(lo);
-      if (la === '' || lo === '') errs.lat = 'Renseignez la latitude et la longitude, ou videz les deux.';
-      else if (!(a >= -90 && a <= 90)) errs.lat = 'Latitude : un nombre entre −90 et 90.';
-      else if (!(b >= -180 && b <= 180)) errs.lon = 'Longitude : un nombre entre −180 et 180.';
+      if (la === '' || lo === '') errs.lat = tr('Renseignez la latitude et la longitude, ou videz les deux.');
+      else if (!(a >= -90 && a <= 90)) errs.lat = tr('Latitude : un nombre entre −90 et 90.');
+      else if (!(b >= -180 && b <= 180)) errs.lon = tr('Longitude : un nombre entre −180 et 180.');
     }
     for (const k of ['parking', 'foot']) { const e = geoErr(F[k]); if (e) errs[k] = e; }
     FE.paint(errs);
@@ -88,28 +88,28 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   }
 
   // ----- cartes -----
-  const convertNote = () => h('p', { class: 'note' }, 'Disponible après la conversion au format à sites.');
+  const convertNote = () => h('p', { class: 'note' }, tr('Disponible après la conversion au format à sites.'));
   // Site en construction : publié seulement nommé, grisé, sans aucune de ses pages (l'aperçu le montre en entier)
   function draftField() {
     if (implicit()) return null;
     const cb = h('input', { type: 'checkbox', id: 'site-draft', checked: !!F.draft, onchange: () => { F.draft = cb.checked; changed(true); el.draftNote.update(); } });
     el.draftNote = mount(() => h('p', { class: 'note' + (F.draft ? ' warn' : '') }, F.draft
-      ? 'Ce site est en construction : le site web et les PDF publiés le nomment, grisé, sans lien ni aucune de ses pages. L\'aperçu de l\'éditeur le montre en entier.'
-      : 'Cochez pour préparer ce site sans le publier : il reste nommé, grisé et non consultable.'));
-    return h('div', { class: 'draftfield' }, h('label', { class: 'chk' }, cb, ' Site en construction (brouillon)'), el.draftNote);
+      ? tr('Ce site est en construction : le site web et les PDF publiés le nomment, grisé, sans lien ni aucune de ses pages. L\'aperçu de l\'éditeur le montre en entier.')
+      : tr('Cochez pour préparer ce site sans le publier : il reste nommé, grisé et non consultable.')));
+    return h('div', { class: 'draftfield' }, h('label', { class: 'chk' }, cb, tr(' Site en construction (brouillon)')), el.draftNote);
   }
   function identityCard() {
-    return card('Identité', draftField(),
+    return card(tr('Identité'), draftField(),
       implicit()
-        ? h('div', null, fld('Nom du site', h('input', { type: 'text', value: F.name, disabled: true })),
-          h('p', { class: 'note' }, 'Un topo de l\'ancien format n\'a qu\'un site, qui porte le titre du topo : ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'le modifier dans les informations du topo'), '.'))
-        : textField('name', 'Nom du site', { max: lim.name, tip: 'Le nom change à l\'écran, pas l\'adresse de la page.' }),
+        ? h('div', null, fld(tr('Nom du site'), h('input', { type: 'text', value: F.name, disabled: true })),
+          h('p', { class: 'note' }, tr('Un topo de l\'ancien format n\'a qu\'un site, qui porte le titre du topo : '), h('a', { href: topoURL(CTX.topo, '_infos') }, tr('le modifier dans les informations du topo')), '.'))
+        : textField('name', tr('Nom du site'), { max: lim.name, tip: tr('Le nom change à l\'écran, pas l\'adresse de la page.') }),
       implicit()
-        ? h('div', null, fld('Accès', h('input', { type: 'text', disabled: true })), convertNote())
-        : textField('approach', 'Accès', { max: lim.approach, placeholder: 'ex. 5 min depuis le parking du Moulin', tip: 'Marche d\'approche, parking.' }),
+        ? h('div', null, fld(tr('Accès'), h('input', { type: 'text', disabled: true })), convertNote())
+        : textField('approach', tr('Accès'), { max: lim.approach, placeholder: tr('ex. 5 min depuis le parking du Moulin'), tip: tr('Marche d\'approche, parking.') }),
       implicit()
-        ? h('div', null, fld('Interdiction / avertissement', h('input', { type: 'text', disabled: true })), h('p', { class: 'note' }, 'Ce topo est dans l\'ancien format : l\'avertissement du site est disponible après la conversion. Écrivez-le en attendant sur le secteur.'))
-        : textField('warning', 'Interdiction / avertissement', { max: lim.warning, placeholder: 'ex. Falaise fermée pour travaux jusqu\'au 30/06.', note: 'Affiché en rouge en haut de chaque secteur, dans le PDF et la page web.' }));
+        ? h('div', null, fld(tr('Interdiction / avertissement'), h('input', { type: 'text', disabled: true })), h('p', { class: 'note' }, tr('Ce topo est dans l\'ancien format : l\'avertissement du site est disponible après la conversion. Écrivez-le en attendant sur le secteur.')))
+        : textField('warning', tr('Interdiction / avertissement'), { max: lim.warning, placeholder: tr('ex. Falaise fermée pour travaux jusqu\'au 30/06.'), note: tr('Affiché en rouge en haut de chaque secteur, dans le PDF et la page web.') }));
   }
   function locationCard() {
     const mk = (key, label, ph) => {
@@ -117,27 +117,27 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
         oninput: () => { F[key] = i.value; changed(); el.osm.update(); } });
       return i;
     };
-    const lat = mk('lat', 'Latitude', 'ex. 47.10'), lon = mk('lon', 'Longitude', 'ex. 4.78');
+    const lat = mk('lat', tr('Latitude'), 'ex. 47.10'), lon = mk('lon', tr('Longitude'), 'ex. 4.78');
     el.osm = mount(() => {
       const a = parseCoord(F.lat), b = parseCoord(F.lon);
-      if (errs.lat || errs.lon || !(a >= -90 && a <= 90) || !(b >= -180 && b <= 180)) return h('span', { class: 'note' }, 'Renseignez les deux coordonnées pour voir le lieu.');
-      return h('a', { class: 'btn sm', href: `https://www.openstreetmap.org/?mlat=${a.toFixed(5)}&mlon=${b.toFixed(5)}#map=14/${a.toFixed(5)}/${b.toFixed(5)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Voir sur OpenStreetMap ↗');
+      if (errs.lat || errs.lon || !(a >= -90 && a <= 90) || !(b >= -180 && b <= 180)) return h('span', { class: 'note' }, tr('Renseignez les deux coordonnées pour voir le lieu.'));
+      return h('a', { class: 'btn sm', href: `https://www.openstreetmap.org/?mlat=${a.toFixed(5)}&mlon=${b.toFixed(5)}#map=14/${a.toFixed(5)}/${b.toFixed(5)}`, target: '_blank', rel: 'noopener noreferrer' }, tr('Voir sur OpenStreetMap ↗'));
     });
-    return card('Position',
-      h('div', { class: 'row2' }, fld('Latitude (°)', lat), fld('Longitude (°)', lon)),
+    return card(tr('Position'),
+      h('div', { class: 'row2' }, fld(tr('Latitude (°)'), lat), fld(tr('Longitude (°)'), lon)),
       errSlot('lat', lat), errSlot('lon', lon),
       implicit()
-        ? h('p', { class: 'note' }, 'La position de ce topo se règle dans la ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.')
-        : h('p', { class: 'note' }, 'Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer la position.'),
+        ? h('p', { class: 'note' }, tr('La position de ce topo se règle dans la '), h('a', { href: topoURL(CTX.topo, '_infos') }, tr('informations du topo')), '.')
+        : h('p', { class: 'note' }, tr('Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer la position.')),
       h('div', { class: 'geobtns' }, latLonMapButton(() => F, lat, lon, changed, () => el.osm.update(), implicit()), el.osm));
   }
   // accès : parking de départ et pied de la falaise (un champ « latitude, longitude » chacun)
   function accessCard() {
     const mk = (key, label, note) => geoField({ get: () => F, key, label, changed, errSlot, disabled: implicit(), note, near: () => knownPoints(F, key) });
-    return card('Accès',
-      mk('parking', 'Parking', 'Point de départ de l\'approche : « latitude, longitude », choisi sur la carte ou collé. Videz le champ pour le retirer.'),
-      mk('foot', 'Pied de la falaise', 'Point d\'accès au pied de la falaise ; même format. Le PDF et la page web en tirent un itinéraire.'),
-      implicit() ? h('p', { class: 'note' }, 'Le parking et le pied de ce topo se règlent dans les ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.') : null);
+    return card(tr('Accès'),
+      mk('parking', tr('Parking'), tr('Point de départ de l\'approche : « latitude, longitude », choisi sur la carte ou collé. Videz le champ pour le retirer.')),
+      mk('foot', tr('Pied de la falaise'), tr('Point d\'accès au pied de la falaise ; même format. Le PDF et la page web en tirent un itinéraire.')),
+      implicit() ? h('p', { class: 'note' }, tr('Le parking et le pied de ce topo se règlent dans les '), h('a', { href: topoURL(CTX.topo, '_infos') }, tr('informations du topo')), '.') : null);
   }
   // Vignette : l'image des cartes du site (accueil du topo) ; aucune = la première photo de ses secteurs
   function thumbCard() {
@@ -145,21 +145,21 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       const has = F.thumbImage !== '';
       return [
         h('div', { class: 'imgrow' },
-          h('div', { class: 'imgprev' }, has && F.thumbURL ? h('img', { src: thumb(F.thumbURL), alt: 'Vignette du site' }) : h('span', { class: 'note' }, 'automatique')),
+          h('div', { class: 'imgprev' }, has && F.thumbURL ? h('img', { src: thumb(F.thumbURL), alt: tr('Vignette du site') }) : h('span', { class: 'note' }, tr('automatique'))),
           h('div', { class: 'imginfo' },
-            h('strong', null, 'Vignette'),
+            h('strong', null, tr('Vignette')),
             h('div', { class: 'imgbtns' },
               h('button', { class: 'btn sm', id: 'thumb-pick', onclick: async () => {
                 const r = await pickImage('thumb', F.thumbImage, slug);
                 if (r === null) return;
                 if (r === 'none') { F.thumbImage = ''; F.thumbURL = ''; } else { F.thumbImage = r.path; F.thumbURL = r.url; }
                 changed(true); el.thumb.update();
-              } }, has ? 'Changer…' : 'Choisir…'),
-              has ? h('button', { class: 'btn sm', onclick: () => { F.thumbImage = ''; F.thumbURL = ''; changed(true); el.thumb.update(); } }, 'Automatique') : null))),
-        h('p', { class: 'note' }, has ? 'Image des cartes du site sur l\'accueil du topo et dans son en-tête.' : 'Sans choix, la première photo de ses secteurs. Choisissez n\'importe quelle image du site (photo, illustration, panorama…).'),
+              } }, has ? tr('Changer…') : tr('Choisir…')),
+              has ? h('button', { class: 'btn sm', onclick: () => { F.thumbImage = ''; F.thumbURL = ''; changed(true); el.thumb.update(); } }, tr('Automatique')) : null))),
+        h('p', { class: 'note' }, has ? tr('Image des cartes du site sur l\'accueil du topo et dans son en-tête.') : tr('Sans choix, la première photo de ses secteurs. Choisissez n\'importe quelle image du site (photo, illustration, panorama…).')),
       ];
     });
-    return card('Vignette', el.thumb);
+    return card(tr('Vignette'), el.thumb);
   }
   // Couverture du site : image (rien n'y est écrit) et textes composés (coverEditor). Elle ouvre le site dans le PDF du
   // topo complet et fait la couverture du PDF du site seul ; sans elle, le PDF du site a une couverture générée.
@@ -168,7 +168,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       const d = F.coverDesign || {};
       const has = F.coverImage !== '' || (d.texts || []).length > 0 || !!d.color;
       const compose = async () => {
-        const r = await coverEditor({ title: 'Couverture du site', image: F.coverImage ? { path: F.coverImage, url: coverImgURL(F.coverURL, 1600) } : null,
+        const r = await coverEditor({ title: tr('Couverture du site'), image: F.coverImage ? { path: F.coverImage, url: coverImgURL(F.coverURL, 1600) } : null,
           aspect: meta.cover_aspect, design: F.coverDesign, defaultText: F.name, site: slug });
         if (r === null) return;
         F.coverDesign = r.design;
@@ -177,69 +177,69 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       };
       return [
         h('div', { class: 'imgrow covrow' },
-          h('button', { class: 'cvprevbtn', title: 'Composer la couverture', 'aria-label': 'Composer la couverture du site', onclick: compose },
-            coverThumb({ design: d, image: coverImgURL(F.coverURL, 480), aspect: meta.cover_aspect, generated: h('span', { class: 'note' }, 'aucune') })),
+          h('button', { class: 'cvprevbtn', title: tr('Composer la couverture'), 'aria-label': tr('Composer la couverture du site'), onclick: compose },
+            coverThumb({ design: d, image: coverImgURL(F.coverURL, 480), aspect: meta.cover_aspect, generated: h('span', { class: 'note' }, tr('aucune')) })),
           h('div', { class: 'imginfo' },
-            h('strong', null, 'Couverture du site'),
+            h('strong', null, tr('Couverture du site')),
             h('div', { class: 'imgbtns' },
-              h('button', { class: 'btn sm primary', onclick: compose }, 'Composer…'),
+              h('button', { class: 'btn sm primary', onclick: compose }, tr('Composer…')),
               h('button', { class: 'btn sm', id: 'cover-pick', onclick: async () => {
                 const r = await pickImage('cover', F.coverImage, slug);
                 if (r === null) return;
                 if (r === 'none') { F.coverImage = ''; F.coverURL = ''; } else { F.coverImage = r.path; F.coverURL = r.url; }
                 changed(true); el.cover.update();
-              } }, F.coverImage ? 'Changer l\'image…' : 'Image…'),
-              has ? h('button', { class: 'btn sm danger', onclick: () => { F.coverImage = ''; F.coverURL = ''; F.coverDesign = {}; changed(true); el.cover.update(); } }, 'Aucune') : null))),
-        h('p', { class: 'note' }, has ? 'Elle ouvre le site dans le PDF du topo complet (une page pleine) et fait la couverture du PDF du site seul. Rien n\'est écrit sur l\'image : vos textes s\'ajoutent avec « Composer… ».'
-          : 'Aucune : le site s\'ouvre directement sur sa page de présentation ; son PDF à part a une couverture générée (ses photos et son nom).'),
+              } }, F.coverImage ? tr('Changer l\'image…') : tr('Image…')),
+              has ? h('button', { class: 'btn sm danger', onclick: () => { F.coverImage = ''; F.coverURL = ''; F.coverDesign = {}; changed(true); el.cover.update(); } }, tr('Aucune')) : null))),
+        h('p', { class: 'note' }, has ? tr('Elle ouvre le site dans le PDF du topo complet (une page pleine) et fait la couverture du PDF du site seul. Rien n\'est écrit sur l\'image : vos textes s\'ajoutent avec « Composer… ».')
+          : tr('Aucune : le site s\'ouvre directement sur sa page de présentation ; son PDF à part a une couverture générée (ses photos et son nom).')),
       ];
     });
-    return card('Couverture', el.cover);
+    return card(tr('Couverture'), el.cover);
   }
   function panoramaCard() {
     el.pano = mount(() => {
       const has = F.panoImage !== '';
-      const cap = h('input', { type: 'text', value: F.panoCaption, maxlength: lim.caption, disabled: !has || implicit(), placeholder: 'Légende du panorama', autocomplete: 'off', 'aria-label': 'Légende du panorama',
+      const cap = h('input', { type: 'text', value: F.panoCaption, maxlength: lim.caption, disabled: !has || implicit(), placeholder: tr('Légende du panorama'), autocomplete: 'off', 'aria-label': tr('Légende du panorama'),
         oninput: () => { F.panoCaption = cap.value; changed(); } });
       const clear = () => { F.panoImage = ''; F.panoURL = ''; F.panoCaption = ''; F.panoAnnots = []; changed(true); el.pano.update(); };
       return [
         h('div', { class: 'imgrow' },
-          h('div', { class: 'imgprev' }, has && F.panoURL ? h('img', { src: thumb(F.panoURL), alt: 'Panorama du site' }) : h('span', { class: 'note' }, 'aucune')),
+          h('div', { class: 'imgprev' }, has && F.panoURL ? h('img', { src: thumb(F.panoURL), alt: tr('Panorama du site') }) : h('span', { class: 'note' }, tr('aucune'))),
           h('div', { class: 'imginfo' },
-            h('strong', null, 'Panorama'),
+            h('strong', null, tr('Panorama')),
             implicit() ? null : h('div', { class: 'imgbtns' },
               h('button', { class: 'btn sm', id: 'pano-pick', onclick: async () => {
                 const r = await pickImage('panorama', F.panoImage, slug);
                 if (r === null) return;
                 if (r === 'none') { clear(); return; }
                 F.panoImage = r.path; F.panoURL = r.url; changed(true); el.pano.update();
-              } }, has ? 'Changer…' : 'Choisir…'),
+              } }, has ? tr('Changer…') : tr('Choisir…')),
               has && F.panoURL ? annotPanoramaButton(F.panoURL, F.panoAnnots, l => { F.panoAnnots = l; changed(true); el.pano.update(); }) : null,
-              has ? h('button', { class: 'btn sm danger', onclick: clear }, 'Aucune') : null))),
-        fld('Légende', cap),
-        implicit() ? h('p', { class: 'note' }, 'Le panorama de ce topo se règle dans la ', h('a', { href: topoURL(CTX.topo, '_infos') }, 'informations du topo'), '.') : null,
+              has ? h('button', { class: 'btn sm danger', onclick: clear }, tr('Aucune')) : null))),
+        fld(tr('Légende'), cap),
+        implicit() ? h('p', { class: 'note' }, tr('Le panorama de ce topo se règle dans la '), h('a', { href: topoURL(CTX.topo, '_infos') }, tr('informations du topo')), '.') : null,
       ];
     });
-    return card('Panorama', el.pano);
+    return card(tr('Panorama'), el.pano);
   }
   function convertCard() {
-    return h('section', { class: 'tcard convert' }, h('h2', null, 'Format du topo'),
-      h('p', null, 'Ce topo est dans l\'ancien format : il n\'a qu\'un seul site. Pour en décrire plusieurs, convertissez-le.'),
+    return h('section', { class: 'tcard convert' }, h('h2', null, tr('Format du topo')),
+      h('p', null, tr('Ce topo est dans l\'ancien format : il n\'a qu\'un seul site. Pour en décrire plusieurs, convertissez-le.')),
       h('div', { class: 'convertacts' },
         h('button', { class: 'btn primary', id: 'convert', onclick: async () => {
           const sl = await convertFlow({ isDirty: () => false });
           if (sl) { dropGuard(); location.href = siteURL(sl); }
-        } }, 'Convertir au format à sites'),
-        h('span', { class: 'note' }, 'Le plan est montré avant toute modification ; rien n\'est converti sans votre accord.')));
+        } }, tr('Convertir au format à sites')),
+        h('span', { class: 'note' }, tr('Le plan est montré avant toute modification ; rien n\'est converti sans votre accord.'))));
   }
 
   // ----- description : même éditeur que les pages (mode visuel, mode avancé ; pages.js : docEditor) -----
   function descriptionCard() {
-    el.desc = docEditor({ value: F.description, label: 'Description du site', readOnly: implicit(),
-      placeholder: 'Présentez le site : l\'ambiance, le rocher, les conseils…',
+    el.desc = docEditor({ value: F.description, label: tr('Description du site'), readOnly: implicit(),
+      placeholder: tr('Présentez le site : l\'ambiance, le rocher, les conseils…'),
       oninput: () => { F.description = el.desc.value(); changed(); } });
-    return h('section', { class: 'tcard intro sitedesc' }, h('h2', null, 'Description'),
-      implicit() ? convertNote() : h('p', { class: 'note' }, 'Affichée sur la page du site et dans le PDF. Même éditeur que les pages : « Mode avancé » montre le Markdown.'),
+    return h('section', { class: 'tcard intro sitedesc' }, h('h2', null, tr('Description')),
+      implicit() ? convertNote() : h('p', { class: 'note' }, tr('Affichée sur la page du site et dans le PDF. Même éditeur que les pages : « Mode avancé » montre le Markdown.')),
       el.desc.root);
   }
 
@@ -248,9 +248,9 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     el.body.replaceChildren(
       // les pages ont leur onglet ; ordre et suppression du site : menu ⋯ de sa carte (page du topo, ou liste des sites)
       h('div', { class: 'tcol' }, implicit() ? convertCard() : null, identityCard(), implicit() ? null : thumbCard(), implicit() ? null : coverCard(),
-        moreFold('Position, accès et panorama…', 'site.more', 'Lieu sur la carte, parking et pied de la falaise, vue d\'ensemble.', locationCard(), accessCard(), panoramaCard()),
-        h('p', { class: 'note secmgmt', id: 'site-mgmt' }, 'Ordre et suppression du site : ',
-          h('a', { href: WS.standalone ? topoURL(CTX.topo) : '/edit/sites' }, WS.standalone ? 'page du topo' : 'liste des sites'), ' (menu ⋯ de sa carte).')),
+        moreFold(tr('Position, accès et panorama…'), 'site.more', tr('Lieu sur la carte, parking et pied de la falaise, vue d\'ensemble.'), locationCard(), accessCard(), panoramaCard()),
+        h('p', { class: 'note secmgmt', id: 'site-mgmt' }, tr('Ordre et suppression du site : '),
+          h('a', { href: WS.standalone ? topoURL(CTX.topo) : '/edit/sites' }, WS.standalone ? tr('page du topo') : tr('liste des sites')), tr(' (menu ⋯ de sa carte).'))),
       descriptionCard());
   }
 
@@ -279,7 +279,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   }
   const AS = Autosave.create({
     readOnly: implicit, snapshot, saved: () => savedKey, send,
-    onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok' && i.state !== 'ro', 'Informations', meta.name, 'Sites'); } },
+    onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok' && i.state !== 'ro', tr('Informations'), meta.name, tr('Sites')); } },
     onConflict: () => CF.show(),
   });
 
@@ -298,16 +298,16 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (ni écrasement, ni boucle)
   const rebuild = () => { buildBody(); validate(); refreshUI(); };
   const CF = Autosave.conflicts({
-    AS, banner: () => el.banner, name: 'site', mine: 'de ce site', reloaded: 'Site rechargé',
+    AS, banner: () => el.banner, name: 'site', mine: tr('de ce site'), reloaded: tr('Site rechargé'),
     load: () => api(siteAPI(slug)),
     reload: async m => { await refreshTopo(); adopt(m); },
     rebuild,
-    diff: m => Autosave.diffFields(formFrom(m), F, { name: 'Nom', approach: 'Accès', warning: 'Interdiction', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', description: 'Description', panoImage: 'Image du panorama', panoCaption: 'Légende du panorama', thumbImage: 'Vignette' }),
+    diff: m => Autosave.diffFields(formFrom(m), F, { name: tr('Nom'), approach: tr('Accès'), warning: tr('Interdiction'), lat: tr('Latitude'), lon: tr('Longitude'), parking: tr('Parking'), foot: tr('Pied de la falaise'), description: tr('Description'), panoImage: tr('Image du panorama'), panoCaption: tr('Légende du panorama'), thumbImage: tr('Vignette') }),
     keep: m => { mtime = m.mtime; savedKey = ''; },
     // sans modification en cours, la page suit le disque ; sinon l'utilisateur choisit
     external: async m => {
       if (m.mtime === mtime) return;
-      if (!AS.hasUnsaved()) { await refreshTopo(); adopt(m); rebuild(); toast('Site mis à jour : modifié ailleurs', 'info'); } else AS.setConflict('Le site a été modifié en dehors de cet écran.');
+      if (!AS.hasUnsaved()) { await refreshTopo(); adopt(m); rebuild(); toast(tr('Site mis à jour : modifié ailleurs'), 'info'); } else AS.setConflict(tr('Le site a été modifié en dehors de cet écran.'));
     },
     token: () => (sending ? null : seq), idle: implicit, refresh: () => refreshUI(),
   });
@@ -321,13 +321,13 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   }
 
   // ----- navigation et clavier -----
-  const leave = Autosave.guardFor(AS, 'de ce site');
+  const leave = Autosave.guardFor(AS, tr('de ce site'));
   const guard = href => { commit(); return leave(href); };
   const dropGuard = () => AS.drop();
   document.addEventListener('keydown', ev => {
     if (document.querySelector('.modal')) return;
     const mod = ev.ctrlKey || ev.metaKey;
-    if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); commit(); AS.flush().then(ok => toast(ok ? 'Enregistré' : 'Pas enregistré : ' + (AS.reason() || 'voir le bandeau'), ok ? '' : 'warn')); return; }
+    if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); commit(); AS.flush().then(ok => toast(ok ? tr('Enregistré') : tr('Pas enregistré : ') + (AS.reason() || tr('voir le bandeau')), ok ? '' : 'warn')); return; }
     if (mod && !isTyping(ev.target) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
     if (mod && !isTyping(ev.target) && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); }
   });
@@ -340,7 +340,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   el.body = h('div', { class: 'topobody sitebody' });
   app.replaceChildren(h('div', { class: 'shell' },
     appHeader({ active: 'sites', guard, status: el.status, undo: el.undo, redo: el.redo, web: previewSitePath(slug),
-      crumbs: siteCrumbs(slug, meta.name, 'Informations'), crumbExtra: previewWith(slug, guard), tabs: siteTabs(slug, 'infos'), tabsLabel: 'Sections du site',
+      crumbs: siteCrumbs(slug, meta.name, tr('Informations')), crumbExtra: previewWith(slug, guard), tabs: siteTabs(slug, 'infos'), tabsLabel: tr('Sections du site'),
       pv: PV.attach({ scope: () => 'front', draft: pvDraft }) }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,
@@ -349,5 +349,5 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
       h('div', { class: 'pagehead lv-site sr' }, h('h1', null, el.titleName = h('span', { class: 'ptitle' }, meta.name))),
       el.body))));
   buildBody(); validate(); refreshUI();
-  setTitle(false, 'Informations', meta.name, 'Sites');
+  setTitle(false, tr('Informations'), meta.name, tr('Sites'));
 };

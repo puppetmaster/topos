@@ -1,8 +1,9 @@
 package hosting
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
-	"errors"
 	"net/http"
 
 	"github.com/puppetmaster/topos/internal/editor"
@@ -16,7 +17,7 @@ type switcher struct {
 	slug string
 }
 
-var errHostedSwitch = errors.New("indisponible dans le service hébergé")
+var errHostedSwitch = i18n.New("indisponible dans le service hébergé")
 
 func (s switcher) Places(r *http.Request) (editor.Places, error) {
 	p := editor.Places{Current: s.slug, Home: s.h.origin("") + "/", Items: []editor.Place{}}

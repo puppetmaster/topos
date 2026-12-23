@@ -8,7 +8,7 @@ const curRef = () => { const p = photo(); return (p && S.refSel != null && p.ref
 
 const refG = r => ({ W: S.W, H: S.H, aspect: (r.w && r.h) ? r.w / r.h : 1 });
 
-const refName = (r, i) => r.label || (r.file.split('/').pop() || `Référence ${i + 1}`);
+const refName = (r, i) => r.label || (r.file.split('/').pop() || tr('Référence {0}', i + 1));
 
 
 // dessine la référence sous les tracés, dans le même conteneur zoom/pan (la photo)
@@ -66,39 +66,39 @@ function buildRefPanel() {
     return h('label', null, label, h('span', { class: 'inbox unitin' }, inp, h('span', { class: 'unit', 'aria-hidden': 'true' }, unit)));
   };
   const pick = (cls, label, id, title, onclick) => h('button', { class: 'btn sm ' + cls, type: 'button', id, title, onclick }, label);
-  el.refSel = h('select', { id: 'f-ref-sel', 'aria-label': 'Image de référence affichée', onchange: ev => { S.refSel = ev.target.value === '' ? null : +ev.target.value; if (S.refSel != null) S.refVisible = true; ev.target.blur(); refChanged(); } });
-  el.refShow = h('button', { class: 'btn sm icon refeye', type: 'button', id: 'f-ref-show', 'aria-pressed': 'true', 'aria-label': 'Afficher la référence',
-    title: 'Afficher ou masquer la référence (V) ; maintenir C : à 100 %', onclick: () => { S.refVisible = !S.refVisible; refChanged(); } },
+  el.refSel = h('select', { id: 'f-ref-sel', 'aria-label': tr('Image de référence affichée'), onchange: ev => { S.refSel = ev.target.value === '' ? null : +ev.target.value; if (S.refSel != null) S.refVisible = true; ev.target.blur(); refChanged(); } });
+  el.refShow = h('button', { class: 'btn sm icon refeye', type: 'button', id: 'f-ref-show', 'aria-pressed': 'true', 'aria-label': tr('Afficher la référence'),
+    title: tr('Afficher ou masquer la référence (V) ; maintenir C : à 100 %'), onclick: () => { S.refVisible = !S.refVisible; refChanged(); } },
     svgIco([sv('path', { d: 'M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z' }), sv('circle', { cx: 8, cy: 8, r: 2 })]));
-  el.refLabel = h('input', { type: 'text', id: 'f-ref-label', placeholder: 'ex. topo de 1998', oninput: ev => refEdit('label', r => { r.label = ev.target.value; }) });
-  el.refOp = h('input', { type: 'range', id: 'f-ref-op', min: 0, max: 1, step: 0.05, 'aria-label': 'Opacité', title: 'Opacité ([ et ])', oninput: ev => refEdit('opacity', r => { r.opacity = Math.round(ev.target.value * 100) / 100; }), onchange: ev => ev.target.blur() });
+  el.refLabel = h('input', { type: 'text', id: 'f-ref-label', placeholder: tr('ex. topo de 1998'), oninput: ev => refEdit('label', r => { r.label = ev.target.value; }) });
+  el.refOp = h('input', { type: 'range', id: 'f-ref-op', min: 0, max: 1, step: 0.05, 'aria-label': tr('Opacité'), title: tr('Opacité ([ et ])'), oninput: ev => refEdit('opacity', r => { r.opacity = Math.round(ev.target.value * 100) / 100; }), onchange: ev => ev.target.blur() });
   el.refOpVal = h('span', { class: 'val' });
-  el.refAlign = pick('', '✥ À la main', 'f-ref-align', 'Glisser la référence sur la photo ; Maj+molette : taille ; Alt+molette : rotation (A)', toggleAlign);
-  el.refCalib = pick('', '⌖ Sur 2 points', 'f-ref-calib', 'Cliquer deux points sur la référence et les mêmes sur la photo : croquis la cale', startCalib);
-  el.refReset = pick('icon', svgIco([sv('path', { d: 'M3 8a5 5 0 1 0 1.6-3.7' }), sv('path', { d: 'M3 2.5V5h2.5' })]), 'f-ref-reset', 'Annuler le calage (position, taille et rotation d\'origine)', resetRef);
-  el.refReset.setAttribute('aria-label', 'Annuler le calage');
-  el.refDel = h('button', { class: 'linkbtn danger', type: 'button', id: 'f-ref-del', title: 'Retirer cette référence du secteur (le fichier image est conservé)', onclick: removeRef }, 'Retirer');
+  el.refAlign = pick('', tr('✥ À la main'), 'f-ref-align', tr('Glisser la référence sur la photo ; Maj+molette : taille ; Alt+molette : rotation (A)'), toggleAlign);
+  el.refCalib = pick('', tr('⌖ Sur 2 points'), 'f-ref-calib', tr('Cliquer deux points sur la référence et les mêmes sur la photo : croquis la cale'), startCalib);
+  el.refReset = pick('icon', svgIco([sv('path', { d: 'M3 8a5 5 0 1 0 1.6-3.7' }), sv('path', { d: 'M3 2.5V5h2.5' })]), 'f-ref-reset', tr('Annuler le calage (position, taille et rotation d\'origine)'), resetRef);
+  el.refReset.setAttribute('aria-label', tr('Annuler le calage'));
+  el.refDel = h('button', { class: 'linkbtn danger', type: 'button', id: 'f-ref-del', title: tr('Retirer cette référence du secteur (le fichier image est conservé)'), onclick: removeRef }, tr('Retirer'));
   el.refFile = h('input', { type: 'file', accept: 'image/jpeg,image/png', hidden: true, onchange: uploadRef });
-  const importRef = () => { if (!photo()) return toast('Ce secteur n\'a pas de photo', 'warn'); el.refFile.click(); };
-  el.refImport = h('button', { class: 'btn sm', type: 'button', id: 'f-ref-import', onclick: importRef }, 'Importer une image…');
-  el.refMore = h('button', { class: 'linkbtn', type: 'button', id: 'f-ref-add', onclick: importRef }, '+ Autre image');
-  el.refInherit = h('button', { class: 'btn sm', type: 'button', id: 'f-ref-inherit', title: 'Les images de référence de la vue d\'ensemble, recalées sur ce zoom', onclick: inheritRefs }, 'Reprendre celle de la vue d\'ensemble');
+  const importRef = () => { if (!photo()) return toast(tr('Ce secteur n\'a pas de photo'), 'warn'); el.refFile.click(); };
+  el.refImport = h('button', { class: 'btn sm', type: 'button', id: 'f-ref-import', onclick: importRef }, tr('Importer une image…'));
+  el.refMore = h('button', { class: 'linkbtn', type: 'button', id: 'f-ref-add', onclick: importRef }, tr('+ Autre image'));
+  el.refInherit = h('button', { class: 'btn sm', type: 'button', id: 'f-ref-inherit', title: tr('Les images de référence de la vue d\'ensemble, recalées sur ce zoom'), onclick: inheritRefs }, tr('Reprendre celle de la vue d\'ensemble'));
   el.refEmpty = h('div', { class: 'refempty' },
-    h('p', { class: 'note' }, 'Une autre image (ancien topo, croquis) posée sur la photo, pour retracer les voies par-dessus. Jamais dans le PDF ni la page web.'),
+    h('p', { class: 'note' }, tr('Une autre image (ancien topo, croquis) posée sur la photo, pour retracer les voies par-dessus. Jamais dans le PDF ni la page web.')),
     h('div', { class: 'refemptybtns' }, el.refInherit, el.refImport));
   el.refHead = h('div', { class: 'refhead' }, el.refSel, el.refShow);
   el.refBody = h('div', { class: 'refbody' },
-    h('label', { class: 'refop' }, 'Opacité', h('span', { class: 'rangerow' }, el.refOp, el.refOpVal)),
-    h('div', { class: 'refcal' }, h('span', { class: 'k', id: 'f-ref-cal-l' }, 'Caler'),
+    h('label', { class: 'refop' }, tr('Opacité'), h('span', { class: 'rangerow' }, el.refOp, el.refOpVal)),
+    h('div', { class: 'refcal' }, h('span', { class: 'k', id: 'f-ref-cal-l' }, tr('Caler')),
       h('div', { class: 'refcalbtns', role: 'group', 'aria-labelledby': 'f-ref-cal-l' }, el.refAlign, el.refCalib, el.refReset)),
-    h('details', { class: 'refexact' }, h('summary', null, 'Réglages précis'),
-      h('label', null, 'Libellé', el.refLabel),
+    h('details', { class: 'refexact' }, h('summary', null, tr('Réglages précis')),
+      h('label', null, tr('Libellé'), el.refLabel),
       h('div', { class: 'refgrid' },
-        num(0, 'Décalage →', '%', 0.1, null), num(1, 'Décalage ↓', '%', 0.1, null),
-        num(2, 'Taille', '×', 0.01, 0.02), num(3, 'Rotation', '°', 0.25, null))));
+        num(0, tr('Décalage →'), '%', 0.1, null), num(1, tr('Décalage ↓'), '%', 0.1, null),
+        num(2, tr('Taille'), '×', 0.01, 0.02), num(3, tr('Rotation'), '°', 0.25, null))));
   el.refFoot = h('div', { class: 'reffoot' }, el.refMore, el.refDel);
   el.refBox = h('div', { class: 'refpanel' }, el.refEmpty, el.refHead, el.refBody, el.refFoot,
-    el.refKeys = h('p', { class: 'note refkeys' }, h('kbd', null, 'V'), ' afficher · ', h('kbd', null, 'C'), ' maintenu : 100 % · ', h('kbd', null, '['), ' ', h('kbd', null, ']'), ' opacité · ', h('kbd', null, 'A'), ' caler'),
+    el.refKeys = h('p', { class: 'note refkeys' }, h('kbd', null, 'V'), ' afficher · ', h('kbd', null, 'C'), ' maintenu : 100 % · ', h('kbd', null, '['), ' ', h('kbd', null, ']'), tr(' opacité · '), h('kbd', null, 'A'), tr(' caler')),
     el.refFile);
   return el.refBox;
 }
@@ -107,7 +107,7 @@ function renderRefPanel() {
   const p = photo(), r = curRef(), refs = p ? p.references : [];
   const sig = refs.map(x => x.rid + ':' + refName(x, 0)).join('|') + '#' + S.refSel;
   if (el.refSel.dataset.sig !== sig) {
-    el.refSel.replaceChildren(h('option', { value: '' }, 'Aucune'), ...refs.map((x, i) => h('option', { value: x.rid }, refName(x, i))));
+    el.refSel.replaceChildren(h('option', { value: '' }, tr('Aucune')), ...refs.map((x, i) => h('option', { value: x.rid }, refName(x, i))));
     el.refSel.dataset.sig = sig;
   }
   el.refSel.value = S.refSel == null ? '' : String(S.refSel);
@@ -151,15 +151,15 @@ function parentRefs(p) {
 // zoom sans référence : reprend celles de la vue d'ensemble (une étape d'annulation)
 function inheritRefs() {
   const p = photo(), refs = parentRefs(p).map(r => ({ ...r, rid: uid++ }));
-  if (!refs.length) return toast('La vue d\'ensemble n\'a pas de référence sur ce cadre', 'warn');
+  if (!refs.length) return toast(tr('La vue d\'ensemble n\'a pas de référence sur ce cadre'), 'warn');
   pushHistory(); S.refKey = null;
   p.references.push(...refs);
   S.refSel = refs[0].rid; S.refVisible = true;
   refChanged();
-  toast(refs.length > 1 ? `${refs.length} références reprises de la vue d'ensemble` : 'Référence reprise de la vue d\'ensemble');
+  toast(refs.length > 1 ? tr('{0} références reprises de la vue d\'ensemble', refs.length) : tr('Référence reprise de la vue d\'ensemble'));
 }
 
-function needRef() { if (curRef()) return true; toast('Choisissez ou importez d\'abord une image de référence (bouton Photos › Image de référence)', 'warn'); return false; }
+function needRef() { if (curRef()) return true; toast(tr('Choisissez ou importez d\'abord une image de référence (bouton Photos › Image de référence)'), 'warn'); return false; }
 
 function toggleAlign() {
   if (S.align) { S.align = false; refChanged(); return; }
@@ -182,7 +182,7 @@ function resetRef() { if (!curRef()) return; pushHistory(); S.refKey = null; cur
 
 function removeRef() {
   const r = curRef(); if (!r) return;
-  if (!confirm(`Retirer la référence « ${refName(r, 0)} » de ce secteur ?\nLe fichier image n'est pas supprimé.`)) return;
+  if (!confirm(tr('Retirer la référence « {0} » de ce secteur ?\nLe fichier image n\'est pas supprimé.', refName(r, 0)))) return;
   pushHistory(); S.refKey = null;
   const p = photo(); p.references = p.references.filter(x => x.rid !== r.rid);
   S.refSel = null; refChanged();
@@ -196,7 +196,7 @@ function stepOpacity(d) {
 
 function toggleRefVisible() {
   const p = photo();
-  if (!p || !p.references.length) return toast('Aucune référence pour cette photo : bouton Photos › Image de référence › « Importer une image »', 'warn');
+  if (!p || !p.references.length) return toast(tr('Aucune référence pour cette photo : bouton Photos › Image de référence › « Importer une image »'), 'warn');
   if (!curRef()) { S.refSel = p.references[0].rid; S.refVisible = true; } else S.refVisible = !S.refVisible;
   refChanged();
 }
@@ -239,11 +239,11 @@ function calibClick(ev) {
   st.step++;
   if (st.step < 4) { refChanged(); return; }
   const t = RefMath.align(st.pts[0].ref, st.pts[2].ref, st.pts[1].photo, st.pts[3].photo, refG(r));
-  if (!t) { S.calib = { step: 0, pts: [] }; refChanged(); return toast('Calage impossible : les deux points sont confondus', 'err'); }
+  if (!t) { S.calib = { step: 0, pts: [] }; refChanged(); return toast(tr('Calage impossible : les deux points sont confondus'), 'err'); }
   pushHistory(); S.refKey = null;
   setTransform(r, t);
   S.calib = null; refChanged();
-  toast(`Calage appliqué : échelle ${r.transform[2]}, rotation ${r.transform[3]}°`);
+  toast(tr('Calage appliqué : échelle {0}, rotation {1}°', r.transform[2], r.transform[3]));
 }
 
 
@@ -251,17 +251,17 @@ async function uploadRef(ev) {
   const f = ev.target.files[0]; ev.target.value = '';
   const p = photo();
   if (!f || !p) return;
-  await withUpload('Envoi de la référence', async () => {
+  await withUpload(tr('Envoi de la référence'), async () => {
     const fd = new FormData();
     fd.append('kind', 'reference'); fd.append('mtime', String(S.mtime)); fd.append('file', f);
-    toast('Envoi de ' + f.name + '…');
+    toast(tr('Envoi de ') + f.name + '…');
     const res = await api(API + '/photo', { method: 'POST', body: fd });
     pushHistory(); S.refKey = null;
     const r = { rid: uid++, file: res.file, label: f.name.replace(/\.[^.]+$/, ''), url: res.url, w: res.w, h: res.h, opacity: res.opacity, transform: res.transform.slice() };
     p.references.push(r);
     S.refSel = r.rid; S.refVisible = true;
     refChanged();
-    toast('Référence ajoutée');
+    toast(tr('Référence ajoutée'));
   });
 }
 

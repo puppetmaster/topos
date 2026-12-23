@@ -9,8 +9,9 @@
 package store
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
-	"errors"
 	"strings"
 )
 
@@ -29,13 +30,13 @@ const (
 
 // Erreurs communes à toutes les implémentations.
 var (
-	ErrNotFound = errors.New("document introuvable")
+	ErrNotFound = i18n.New("document introuvable")
 	// ErrConflict : le document a changé depuis la version donnée (ou change pendant la lecture).
-	ErrConflict = errors.New("le fichier a été modifié en dehors de l'éditeur")
-	ErrExists   = errors.New("le document existe déjà")
-	ErrBadPath  = errors.New("chemin de document invalide")
+	ErrConflict = i18n.New("le fichier a été modifié en dehors de l'éditeur")
+	ErrExists   = i18n.New("le document existe déjà")
+	ErrBadPath  = i18n.New("chemin de document invalide")
 	// ErrQuota : l'écriture dépasserait l'espace alloué (service hébergé).
-	ErrQuota = errors.New("espace de stockage plein : supprimez des photos ou demandez plus de place à l'administrateur du service")
+	ErrQuota = i18n.New("espace de stockage plein : supprimez des photos ou demandez plus de place à l'administrateur du service")
 )
 
 // Entry : une entrée d'un dossier logique.

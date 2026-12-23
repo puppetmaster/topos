@@ -1,7 +1,8 @@
 package model
 
 import (
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"os"
 	"path"
 	"path/filepath"
@@ -25,9 +26,9 @@ func CreateTopo(dir, title string, example bool) (string, error) {
 	for _, n := range []string{"topo.yaml", LibraryFile, SitesDir, SectorsDir} {
 		if _, err := os.Lstat(filepath.Join(dir, n)); err == nil {
 			if n == LibraryFile {
-				return "", fmt.Errorf("%s est une bibliothèque : créez-y le topo depuis l'onglet Topos (ou `croquis new-topo`)", dir)
+				return "", i18n.Errorf("%s est une bibliothèque : créez-y le topo depuis l'onglet Topos (ou `croquis new-topo`)", dir)
 			}
-			return "", fmt.Errorf("%s contient déjà %s : topo non créé", dir, n)
+			return "", i18n.Errorf("%s contient déjà %s : topo non créé", dir, n)
 		}
 	}
 	title = strings.TrimSpace(title)
@@ -35,7 +36,7 @@ func CreateTopo(dir, title string, example bool) (string, error) {
 		title = titleCase(strings.ReplaceAll(filepath.Base(dir), "-", " "))
 	}
 	if strings.ContainsAny(title, "\n\r") || len([]rune(title)) > MaxTitle {
-		return "", fmt.Errorf("titre invalide (une ligne, %d caractères au plus)", MaxTitle)
+		return "", i18n.Errorf("titre invalide (une ligne, %d caractères au plus)", MaxTitle)
 	}
 	slug := Slugify(title)
 	if !ValidSlug(slug) || ReservedSiteSlug(slug) {
@@ -47,11 +48,12 @@ func CreateTopo(dir, title string, example bool) (string, error) {
 	}
 	t := strings.TrimSpace(string(q))
 	site := path.Join(SitesDir, slug)
+	first := i18n.S("Premier secteur")
 	files := map[string]string{
-		"topo.yaml": FormatLine() + fmt.Sprintf(`title: %s
+		"topo.yaml": FormatLine() + i18n.S(`title: %s
 subtitle: Falaise
 date: %s
-lang: fr
+lang: %s
 grading: french        # french | uiaa | yds | font
 theme: default
 # cover: images/cover.jpg
@@ -61,17 +63,17 @@ license: CC BY-NC-SA 4.0
 intro: intro.md
 pdf: { paper: a4, orientation: landscape }
 # sites: [%s]          # ordre des sites (sinon : ordre alphabétique des dossiers de sites/)
-`, t, time.Now().Format("2006-01"), slug),
-		"intro.md": "Présentation du topo : accès, conseils.\n",
-		path.Join(site, SiteFile): fmt.Sprintf(`name: %s
+`, t, time.Now().Format("2006-01"), i18n.Lang(), slug),
+		"intro.md": i18n.S("Présentation du topo : accès, conseils.\n"),
+		path.Join(site, SiteFile): i18n.S(`name: %s
 description: |
   Présentation du site (Markdown).
 approach: Accès depuis le parking
 # location: { lat: 45.0, lon: 5.0 }
 # panorama: { image: images/panorama.jpg, caption: Vue d'ensemble }
 `, t),
-		path.Join(site, "sectors/01-premier-secteur.yaml"): SectorTemplate("Premier secteur", example),
-		path.Join(site, "images/.gitkeep"):                 "",
+		path.Join(site, "sectors/01-"+Slugify(first)+".yaml"): SectorTemplate(first, example),
+		path.Join(site, "images/.gitkeep"):                    "",
 	}
 	root, err := safefs.OpenDir(dir)
 	if err != nil {

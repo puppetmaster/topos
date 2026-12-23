@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"fmt"
 	"math"
 	"slices"
@@ -245,10 +247,10 @@ func zoomMoves(routes []*Route, z *Zoom, zoomID string) map[int][2]*Line {
 func CreateZoom(s *Sector, p Photo, modTimeNano int64) (int64, []string, error) {
 	z := p.Zoom
 	if z == nil || !z.ValidRect() || s.Photo(z.Of) == nil || s.Photo(z.Of).Zoom != nil || s.Photo(p.ID) != nil {
-		return 0, nil, fmt.Errorf("zoom invalide")
+		return 0, nil, i18n.Errorf("zoom invalide")
 	}
 	if err := ValidPart(p.Part); err != nil {
-		return 0, nil, fmt.Errorf("sous-secteur : %w", err)
+		return 0, nil, i18n.Errorf("sous-secteur : %w", err)
 	}
 	if p.References == nil { // calques de la vue d'ensemble, recalés sur le zoom
 		of := s.Photo(z.Of)

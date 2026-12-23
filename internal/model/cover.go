@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"fmt"
 	"math"
 	"regexp"
@@ -102,52 +104,52 @@ func (d *CoverDesign) Validate() error {
 		return nil
 	}
 	if len(d.Focus) != 0 && (len(d.Focus) != 2 || !in01(d.Focus[0]) || !in01(d.Focus[1])) {
-		return fmt.Errorf("cover_design.focus : deux nombres de 0 à 1 attendus")
+		return i18n.Errorf("cover_design.focus : deux nombres de 0 à 1 attendus")
 	}
 	if d.Color != "" && !hexColor.MatchString(d.Color) {
-		return fmt.Errorf("cover_design.color : couleur #rrggbb attendue (reçu %q)", d.Color)
+		return i18n.Errorf("cover_design.color : couleur #rrggbb attendue (reçu %q)", d.Color)
 	}
 	if len(d.Texts) > MaxCoverTexts {
-		return fmt.Errorf("cover_design : %d textes au plus", MaxCoverTexts)
+		return i18n.Errorf("cover_design : %d textes au plus", MaxCoverTexts)
 	}
 	for i, t := range d.Texts {
 		w := fmt.Sprintf("cover_design.texts[%d]", i)
 		switch {
 		case strings.TrimSpace(t.Text) == "":
-			return fmt.Errorf("%s : texte vide", w)
+			return i18n.Errorf("%s : texte vide", w)
 		case len([]rune(t.Text)) > MaxCoverTextLen:
-			return fmt.Errorf("%s : %d caractères au plus", w, MaxCoverTextLen)
+			return i18n.Errorf("%s : %d caractères au plus", w, MaxCoverTextLen)
 		case !in01(t.X) || !in01(t.Y):
-			return fmt.Errorf("%s : x et y de 0 à 1", w)
+			return i18n.Errorf("%s : x et y de 0 à 1", w)
 		case t.W != 0 && (t.W < 0.05 || t.W > 1 || math.IsNaN(t.W)):
-			return fmt.Errorf("%s : largeur (w) de 0,05 à 1", w)
+			return i18n.Errorf("%s : largeur (w) de 0,05 à 1", w)
 		case !(t.Size >= 0.5 && t.Size <= 40):
-			return fmt.Errorf("%s : taille de 0,5 à 40 (pour cent de la hauteur de la page)", w)
+			return i18n.Errorf("%s : taille de 0,5 à 40 (pour cent de la hauteur de la page)", w)
 		case t.Align != "" && indexOf(CoverAligns, t.Align) < 0:
-			return fmt.Errorf("%s : alignement left, center ou right", w)
+			return i18n.Errorf("%s : alignement left, center ou right", w)
 		case t.Color != "" && !hexColor.MatchString(t.Color), t.Outline != "" && !hexColor.MatchString(t.Outline):
-			return fmt.Errorf("%s : couleurs #rrggbb attendues", w)
+			return i18n.Errorf("%s : couleurs #rrggbb attendues", w)
 		case len(t.Font) > MaxCoverFontName || strings.IndexFunc(t.Font, unicode.IsControl) >= 0 || strings.ContainsAny(t.Font, `"\`):
-			return fmt.Errorf("%s : nom de police invalide", w)
+			return i18n.Errorf("%s : nom de police invalide", w)
 		}
 		for _, r := range t.Text {
 			if unicode.IsControl(r) && r != '\n' {
-				return fmt.Errorf("%s : caractère de contrôle", w)
+				return i18n.Errorf("%s : caractère de contrôle", w)
 			}
 		}
 	}
 	if len(d.Shapes) > MaxCoverShapes {
-		return fmt.Errorf("cover_design : %d formes au plus", MaxCoverShapes)
+		return i18n.Errorf("cover_design : %d formes au plus", MaxCoverShapes)
 	}
 	npts := 0
 	for i, sh := range d.Shapes {
 		npts += len(sh.Points)
 		if err := sh.validate(); err != nil {
-			return fmt.Errorf("cover_design.shapes[%d] : %w", i, err)
+			return i18n.Errorf("cover_design.shapes[%d] : %w", i, err)
 		}
 	}
 	if npts > MaxCoverPoints {
-		return fmt.Errorf("cover_design : %d points de tracé au plus", MaxCoverPoints)
+		return i18n.Errorf("cover_design : %d points de tracé au plus", MaxCoverPoints)
 	}
 	return nil
 }
@@ -158,54 +160,54 @@ func inPage(x float64) bool { return x >= -0.5 && x <= 1.5 }
 func (sh *CoverShape) validate() error {
 	for _, c := range []string{sh.Fill, sh.Stroke} {
 		if c != "" && !hexColor.MatchString(c) {
-			return fmt.Errorf("couleur #rrggbb attendue (reçu %q)", c)
+			return i18n.Errorf("couleur #rrggbb attendue (reçu %q)", c)
 		}
 	}
 	switch {
 	case !(sh.Width >= 0 && sh.Width <= 5):
-		return fmt.Errorf("épaisseur de 0 à 5")
+		return i18n.Errorf("épaisseur de 0 à 5")
 	case sh.Opacity != 0 && !(sh.Opacity >= 0.05 && sh.Opacity <= 1):
-		return fmt.Errorf("opacité de 0,05 à 1")
+		return i18n.Errorf("opacité de 0,05 à 1")
 	case !(sh.Radius >= 0 && sh.Radius <= 50):
-		return fmt.Errorf("rayon de 0 à 50")
+		return i18n.Errorf("rayon de 0 à 50")
 	}
 	stroked := sh.Stroke != "" && sh.Width > 0
 	switch sh.Kind {
 	case "rect", "ellipse":
 		switch {
 		case !inPage(sh.X) || !inPage(sh.Y) || !(sh.W > 0 && sh.W <= 2) || !(sh.H > 0 && sh.H <= 2):
-			return fmt.Errorf("position ou taille hors de la page")
+			return i18n.Errorf("position ou taille hors de la page")
 		case len(sh.Points) != 0:
-			return fmt.Errorf("points inattendus pour un %s", sh.Kind)
+			return i18n.Errorf("points inattendus pour un %s", sh.Kind)
 		case sh.Fill == "" && !stroked:
-			return fmt.Errorf("ni remplissage ni trait : forme invisible")
+			return i18n.Errorf("ni remplissage ni trait : forme invisible")
 		}
 	case "image":
 		switch {
 		case len(sh.File) > 512 || !IsRaster(sh.File):
-			return fmt.Errorf("image JPEG, PNG, WebP ou GIF attendue (reçu %q)", sh.File)
+			return i18n.Errorf("image JPEG, PNG, WebP ou GIF attendue (reçu %q)", sh.File)
 		case !inPage(sh.X) || !inPage(sh.Y) || !(sh.W > 0 && sh.W <= 2) || !(sh.H > 0 && sh.H <= 2):
-			return fmt.Errorf("position ou taille hors de la page")
+			return i18n.Errorf("position ou taille hors de la page")
 		case len(sh.Points) != 0 || sh.Fill != "" || sh.Stroke != "" || sh.Radius != 0 || sh.Arrow:
-			return fmt.Errorf("une image n'a ni points, ni remplissage, ni trait")
+			return i18n.Errorf("une image n'a ni points, ni remplissage, ni trait")
 		}
 	case "line", "path":
 		n := len(sh.Points)
 		switch {
 		case sh.Kind == "line" && n != 2, sh.Kind == "path" && n < 2:
-			return fmt.Errorf("%d point(s) : un trait en a deux, un tracé deux au moins", n)
+			return i18n.Errorf("%d point(s) : un trait en a deux, un tracé deux au moins", n)
 		case !stroked:
-			return fmt.Errorf("trait sans couleur ni épaisseur : invisible")
+			return i18n.Errorf("trait sans couleur ni épaisseur : invisible")
 		case sh.Fill != "":
-			return fmt.Errorf("un trait n'a pas de remplissage")
+			return i18n.Errorf("un trait n'a pas de remplissage")
 		}
 		for _, p := range sh.Points {
 			if !inPage(p[0]) || !inPage(p[1]) {
-				return fmt.Errorf("point hors de la page")
+				return i18n.Errorf("point hors de la page")
 			}
 		}
 	default:
-		return fmt.Errorf("forme %q inconnue (rect, ellipse, image, line, path)", sh.Kind)
+		return i18n.Errorf("forme %q inconnue (rect, ellipse, image, line, path)", sh.Kind)
 	}
 	return nil
 }

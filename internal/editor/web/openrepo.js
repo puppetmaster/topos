@@ -34,7 +34,7 @@ function topoOpenRepo(o) {
   /** @type {any} */ let other = null;    // autre hébergeur : { url, probe, waiting, token }
   let mode = 'loading';                   // loading | connect | other | account | list | url | logout
   let error = '', filter = '';
-  const parentIn = o.parent && o.parent.need ? orpEl('input', { type: 'text', value: o.parent.value || '', spellcheck: 'false', 'aria-label': 'Dossier où ranger la copie' }) : null;
+  const parentIn = o.parent && o.parent.need ? orpEl('input', { type: 'text', value: o.parent.value || '', spellcheck: 'false', 'aria-label': tr('Dossier où ranger la copie') }) : null;
 
   async function call(method, path, body) {
     const opt = { method, headers: Object.assign({ Accept: 'application/json' }, o.headers || {}) };
@@ -42,7 +42,7 @@ function topoOpenRepo(o) {
     const r = await fetch(o.base + path, opt);
     let j = null;
     try { j = await r.json(); } catch (e) { /* réponse vide */ }
-    if (!r.ok) throw new Error((j && j.error) || ('erreur ' + r.status));
+    if (!r.ok) throw new Error((j && j.error) || tr('erreur {0}', r.status));
     return j;
   }
   const later = (fn, ms) => { clearTimeout(timer); if (!dead) timer = setTimeout(fn, ms); };
@@ -120,7 +120,7 @@ function topoOpenRepo(o) {
   // ---- écrans ----
   function paint() {
     if (dead) return;
-    const kids = mode === 'loading' ? [note(orpEl('span', { class: 'orp-dot', 'aria-hidden': 'true' }), ' Un instant…')]
+    const kids = mode === 'loading' ? [note(orpEl('span', { class: 'orp-dot', 'aria-hidden': 'true' }), tr(' Un instant…'))]
       : mode === 'connect' ? connect()
         : mode === 'other' ? connectOther()
           : mode === 'logout' ? confirmLogout()
@@ -133,109 +133,109 @@ function topoOpenRepo(o) {
     const l = gh && gh.login;
     if (l && l.state === 'pending') {
       return [
-        orpEl('p', null, 'Sur la page de GitHub qui s\'ouvre, collez ce code puis cliquez sur ', orpEl('strong', null, 'Authorize'), ' :'),
-        orpEl('p', { class: 'orp-code', 'aria-label': 'Code de connexion' }, l.user_code),
-        orpEl('p', { class: 'orp-acts' }, btn('Copier le code et ouvrir GitHub', () => {
+        orpEl('p', null, tr('Sur la page de GitHub qui s\'ouvre, collez ce code puis cliquez sur '), orpEl('strong', null, tr('Authorize')), ' :'),
+        orpEl('p', { class: 'orp-code', 'aria-label': tr('Code de connexion') }, l.user_code),
+        orpEl('p', { class: 'orp-acts' }, btn(tr('Copier le code et ouvrir GitHub'), () => {
           if (navigator.clipboard) navigator.clipboard.writeText(l.user_code).catch(() => {});
           window.open(l.verification_uri, '_blank', 'noopener');
         }, true)),
-        note(orpEl('span', { class: 'orp-dot', 'aria-hidden': 'true' }), ' En attente de votre accord sur GitHub : cette fenêtre continue toute seule. ',
-          link('Annuler', async () => { try { gh = await call('POST', '/github/login/cancel', {}); } catch (e) { /* déjà fini */ } paint(); }))];
+        note(orpEl('span', { class: 'orp-dot', 'aria-hidden': 'true' }), tr(' En attente de votre accord sur GitHub : cette fenêtre continue toute seule. '),
+          link(tr('Annuler'), async () => { try { gh = await call('POST', '/github/login/cancel', {}); } catch (e) { /* déjà fini */ } paint(); }))];
     }
     return [
-      l && l.state === 'error' ? orpEl('p', { class: cls.err }, 'La connexion n\'a pas abouti (' + l.error + ').') : null,
-      orpEl('p', null, o.account ? 'Connectez le compte où croquis sauvegarde vos topos et publie leur page web :' : 'Connectez le compte où vos topos sont sauvegardés : croquis y retrouve vos topos.'),
+      l && l.state === 'error' ? orpEl('p', { class: cls.err }, tr('La connexion n\'a pas abouti (') + l.error + ').') : null,
+      orpEl('p', null, o.account ? tr('Connectez le compte où croquis sauvegarde vos topos et publie leur page web :') : tr('Connectez le compte où vos topos sont sauvegardés : croquis y retrouve vos topos.')),
       orpHostChoice({ github: githubLogin, codeberg: () => probe('codeberg.org'), other: () => { other = { url: '' }; mode = 'other'; paint(); } }),
-      o.onClone && !o.account ? note(link('Copier un topo par son adresse', () => { mode = 'url'; paint(); })) : null];
+      o.onClone && !o.account ? note(link(tr('Copier un topo par son adresse'), () => { mode = 'url'; paint(); })) : null];
   }
   function connectOther() {
-    const back = link('Retour', () => { other = null; mode = 'connect'; paint(); });
+    const back = link(tr('Retour'), () => { other = null; mode = 'connect'; paint(); });
     if (!other.probe) {
-      const inp = orpEl('input', { type: 'text', value: other.url, placeholder: 'git.exemple.org', spellcheck: 'false', 'aria-label': 'Adresse de l\'hébergeur',
+      const inp = orpEl('input', { type: 'text', value: other.url, placeholder: 'git.exemple.org', spellcheck: 'false', 'aria-label': tr('Adresse de l\'hébergeur'),
         onkeydown: ev => { if (ev.key === 'Enter') probe(inp.value); } });
       setTimeout(() => inp.focus());
-      return [orpEl('p', null, 'Adresse de votre serveur Forgejo ou Gitea :'), inp,
-        orpEl('p', { class: 'orp-acts' }, btn('Continuer', () => probe(inp.value), true)), note(back)];
+      return [orpEl('p', null, tr('Adresse de votre serveur Forgejo ou Gitea :')), inp,
+        orpEl('p', { class: 'orp-acts' }, btn(tr('Continuer'), () => probe(inp.value), true)), note(back)];
     }
     const p = other.probe;
     if (p.oauth && !other.token) {
-      const useToken = link('utiliser un jeton d\'accès', () => { other.token = true; other.waiting = 0; paint(); });
+      const useToken = link(tr('utiliser un jeton d\'accès'), () => { other.token = true; other.waiting = 0; paint(); });
       if (other.waiting) return [
-        orpEl('p', null, 'La page de ', orpEl('strong', null, p.name), ' s\'est ouverte dans le navigateur : connectez-vous si besoin, puis cliquez sur « Autoriser ». Revenez ensuite ici : la suite est automatique.'),
-        note(orpEl('span', { class: 'orp-dot', 'aria-hidden': 'true' }), ' En attente…'),
-        orpEl('p', { class: 'orp-acts' }, btn('Rouvrir la page', oauth)),
-        note('Ça ne marche pas ? Vous pouvez aussi ', useToken, '. ', back)];
-      return [orpEl('p', null, 'croquis va ouvrir la page de ', orpEl('strong', null, p.name), ' : connectez-vous, puis autorisez croquis. Aucun jeton à créer.'),
-        orpEl('p', { class: 'orp-acts' }, btn('Se connecter à ' + p.name, oauth, true)),
-        note('Ou ', useToken, '. ', back)];
+        orpEl('p', null, tr('La page de '), orpEl('strong', null, p.name), tr(' s\'est ouverte dans le navigateur : connectez-vous si besoin, puis cliquez sur « Autoriser ». Revenez ensuite ici : la suite est automatique.')),
+        note(orpEl('span', { class: 'orp-dot', 'aria-hidden': 'true' }), tr(' En attente…')),
+        orpEl('p', { class: 'orp-acts' }, btn(tr('Rouvrir la page'), oauth)),
+        note(tr('Ça ne marche pas ? Vous pouvez aussi '), useToken, '. ', back)];
+      return [orpEl('p', null, tr('croquis va ouvrir la page de '), orpEl('strong', null, p.name), tr(' : connectez-vous, puis autorisez croquis. Aucun jeton à créer.')),
+        orpEl('p', { class: 'orp-acts' }, btn(tr('Se connecter à ') + p.name, oauth, true)),
+        note(tr('Ou '), useToken, '. ', back)];
     }
-    const tok = orpEl('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Jeton', onkeydown: ev => { if (ev.key === 'Enter') tokenLogin(tok.value); } });
+    const tok = orpEl('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-label': tr('Jeton'), onkeydown: ev => { if (ev.key === 'Enter') tokenLogin(tok.value); } });
     return [
-      orpEl('p', null, '1. Sur ', orpEl('strong', null, p.name), ', créez un jeton d\'accès pour croquis :'),
-      orpEl('p', { class: 'orp-acts' }, btn('Ouvrir la page des jetons', () => window.open(p.token_url, '_blank', 'noopener'))),
+      orpEl('p', null, tr('1. Sur '), orpEl('strong', null, p.name), tr(', créez un jeton d\'accès pour croquis :')),
+      orpEl('p', { class: 'orp-acts' }, btn(tr('Ouvrir la page des jetons'), () => window.open(p.token_url, '_blank', 'noopener'))),
       note(p.token_help),
-      orpEl('p', null, '2. Collez le jeton ici :'), tok,
-      orpEl('p', { class: 'orp-acts' }, btn('Connecter', () => tokenLogin(tok.value), true)),
-      note('Le jeton reste sur cet appareil. ', back)];
+      orpEl('p', null, tr('2. Collez le jeton ici :')), tok,
+      orpEl('p', { class: 'orp-acts' }, btn(tr('Connecter'), () => tokenLogin(tok.value), true)),
+      note(tr('Le jeton reste sur cet appareil. '), back)];
   }
   // le compte connecté : à qui il est, à quoi il sert, et les deux gestes possibles
   function account() {
     const a = acct() || {};
     return [
-      orpEl('p', { class: 'orp-who' }, orpEl('span', { class: 'orp-dot on', 'aria-hidden': 'true' }), ' Connecté à ' + (a.forge || 'GitHub') + ' : ', orpEl('strong', null, a.login || '')),
-      note('C\'est le compte de cet appareil : croquis y sauvegarde vos topos et publie leur page web. Un seul compte à la fois ; pour en utiliser un autre, déconnectez celui-ci.'),
+      orpEl('p', { class: 'orp-who' }, orpEl('span', { class: 'orp-dot on', 'aria-hidden': 'true' }), tr(' Connecté à ') + (a.forge || 'GitHub') + ' : ', orpEl('strong', null, a.login || '')),
+      note(tr('C\'est le compte de cet appareil : croquis y sauvegarde vos topos et publie leur page web. Un seul compte à la fois ; pour en utiliser un autre, déconnectez celui-ci.')),
       orpEl('p', { class: 'orp-acts' },
-        o.onClone ? btn('Mes topos en ligne', () => load(false), true) : null,
-        btn('Se déconnecter', () => { mode = 'logout'; paint(); }))];
+        o.onClone ? btn(tr('Mes topos en ligne'), () => load(false), true) : null,
+        btn(tr('Se déconnecter'), () => { mode = 'logout'; paint(); }))];
   }
   function confirmLogout() {
     const a = acct() || {};
-    return [orpEl('p', null, 'Se déconnecter du compte ' + (a.forge || '') + ' ', orpEl('strong', null, a.login || ''), ' ?'),
-      note('Le compte est oublié sur cet appareil ; « Publier » demandera de se reconnecter. Rien n\'est supprimé en ligne : vos topos et leur page web restent.'),
-      orpEl('p', { class: 'orp-acts' }, btn('Annuler', () => { mode = o.account ? 'account' : 'list'; paint(); }), btn('Se déconnecter', logout, true))];
+    return [orpEl('p', null, tr('Se déconnecter du compte ') + (a.forge || '') + ' ', orpEl('strong', null, a.login || ''), ' ?'),
+      note(tr('Le compte est oublié sur cet appareil ; « Publier » demandera de se reconnecter. Rien n\'est supprimé en ligne : vos topos et leur page web restent.')),
+      orpEl('p', { class: 'orp-acts' }, btn(tr('Annuler'), () => { mode = o.account ? 'account' : 'list'; paint(); }), btn(tr('Se déconnecter'), logout, true))];
   }
   function byURL() {
-    const url = orpEl('input', { type: 'text', placeholder: 'https://codeberg.org/compte/mon-topo-donnees', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Adresse du dépôt des données',
+    const url = orpEl('input', { type: 'text', placeholder: 'https://codeberg.org/compte/mon-topo-donnees', spellcheck: 'false', autocomplete: 'off', 'aria-label': tr('Adresse du dépôt des données'),
       onkeydown: ev => { if (ev.key === 'Enter' && url.value.trim()) clone(url.value.trim()); } });
     setTimeout(() => url.focus());
     return [
-      orpEl('p', null, 'Adresse de la ', orpEl('strong', null, 'sauvegarde'), ' du topo (le dépôt qui contient topo.yaml ou library.yaml, pas celui de la page web) :'),
+      orpEl('p', null, tr('Adresse de la '), orpEl('strong', null, 'sauvegarde'), tr(' du topo (le dépôt qui contient topo.yaml ou library.yaml, pas celui de la page web) :')),
       url, parentField(),
       o.rootNote ? note(o.rootNote) : null,
-      orpEl('p', { class: 'orp-acts' }, gh && gh.available ? btn('Retour', () => start()) : null, btn('Copier et ouvrir', () => { if (url.value.trim()) clone(url.value.trim()); }, true)),
-      gh && gh.available && !gh.account ? null : note('Un dépôt public, ou un dépôt auquel git a accès sur cet appareil.')];
+      orpEl('p', { class: 'orp-acts' }, gh && gh.available ? btn(tr('Retour'), () => start()) : null, btn(tr('Copier et ouvrir'), () => { if (url.value.trim()) clone(url.value.trim()); }, true)),
+      gh && gh.available && !gh.account ? null : note(tr('Un dépôt public, ou un dépôt auquel git a accès sur cet appareil.'))];
   }
   function parentField() {
-    return parentIn ? orpEl('label', { class: 'orp-field' }, 'Ranger la copie dans (un dossier au nom du dépôt y sera créé)', parentIn) : null;
+    return parentIn ? orpEl('label', { class: 'orp-field' }, tr('Ranger la copie dans (un dossier au nom du dépôt y sera créé)'), parentIn) : null;
   }
   function projects() {
     const a = acct() || (list && list.account) || {};
-    const head = orpEl('p', { class: 'orp-acct' }, 'Compte ' + (a.forge || '') + ' : ', orpEl('strong', null, a.login || ''), ' · ',
-      o.account ? link('Retour au compte', () => { mode = 'account'; paint(); }) : link('Se déconnecter', () => { mode = 'logout'; paint(); }));
-    if (!list) return [head, note(orpEl('span', { class: 'orp-dot', 'aria-hidden': 'true' }), ' Recherche de vos topos en ligne…')];
+    const head = orpEl('p', { class: 'orp-acct' }, tr('Compte ') + (a.forge || '') + ' : ', orpEl('strong', null, a.login || ''), ' · ',
+      o.account ? link(tr('Retour au compte'), () => { mode = 'account'; paint(); }) : link(tr('Se déconnecter'), () => { mode = 'logout'; paint(); }));
+    if (!list) return [head, note(orpEl('span', { class: 'orp-dot', 'aria-hidden': 'true' }), tr(' Recherche de vos topos en ligne…'))];
     const all = list.projects || [];
     const q = filter.trim().toLowerCase();
     const shown = q ? all.filter(p => (p.title + ' ' + p.repo).toLowerCase().includes(q)) : all;
-    const search = all.length > 6 ? orpEl('input', { type: 'search', value: filter, placeholder: 'Chercher un topo', 'aria-label': 'Chercher un topo',
+    const search = all.length > 6 ? orpEl('input', { type: 'search', value: filter, placeholder: tr('Chercher un topo'), 'aria-label': tr('Chercher un topo'),
       oninput: ev => { filter = ev.target.value; const pos = ev.target.selectionStart; paint(); const s = root.querySelector('input[type=search]'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } } }) : null;
     const items = shown.map(p => orpEl('li', { class: 'orp-item' },
       orpEl('div', { class: 'orp-main' },
-        orpEl('strong', null, p.title), ' ', orpEl('span', { class: 'orp-tag' }, p.kind === 'library' ? 'bibliothèque' : 'topo'),
-        p.private ? orpEl('span', { class: 'orp-tag' }, 'privé') : null,
-        orpEl('small', null, 'Sauvegarde : ' + p.repo),
-        ...(p.sites.length ? p.sites.map(s => orpEl('small', null, 'Page web' + (s.topo ? ' (' + s.topo + ')' : '') + ' : ' + s.repo + (s.url ? ' — ' : ''),
+        orpEl('strong', null, p.title), ' ', orpEl('span', { class: 'orp-tag' }, p.kind === 'library' ? tr('bibliothèque') : 'topo'),
+        p.private ? orpEl('span', { class: 'orp-tag' }, tr('privé')) : null,
+        orpEl('small', null, tr('Sauvegarde : ') + p.repo),
+        ...(p.sites.length ? p.sites.map(s => orpEl('small', null, tr('Page web') + (s.topo ? ' (' + s.topo + ')' : '') + ' : ' + s.repo + (s.url ? ' — ' : ''),
           s.url ? orpEl('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.url.replace(/^https?:\/\//, '')) : null))
-          : [orpEl('small', null, 'Page web : pas encore publiée')]),
-        p.local ? orpEl('small', null, 'Déjà sur cet appareil : ' + p.local) : null),
-      p.local ? btn('Ouvrir', () => o.onOpenLocal(p.local), true) : btn('Copier et ouvrir', () => clone(p.repo), true)));
+          : [orpEl('small', null, tr('Page web : pas encore publiée'))]),
+        p.local ? orpEl('small', null, tr('Déjà sur cet appareil : ') + p.local) : null),
+      p.local ? btn(tr('Ouvrir'), () => o.onOpenLocal(p.local), true) : btn(tr('Copier et ouvrir'), () => clone(p.repo), true)));
     return [head,
-      all.length ? null : orpEl('p', null, 'Aucun topo sur ce compte pour l\'instant : un topo y apparaît après sa première publication (bouton « Publier »).'),
+      all.length ? null : orpEl('p', null, tr('Aucun topo sur ce compte pour l\'instant : un topo y apparaît après sa première publication (bouton « Publier »).')),
       search,
-      shown.length ? orpEl('ul', { class: 'orp-list' }, ...items) : (all.length ? note('Aucun topo ne correspond.') : null),
+      shown.length ? orpEl('ul', { class: 'orp-list' }, ...items) : (all.length ? note(tr('Aucun topo ne correspond.')) : null),
       parentField(),
       o.rootNote && all.length ? note(o.rootNote) : null,
-      list.skipped ? note(list.skipped + ' dépôt' + (list.skipped > 1 ? 's' : '') + ' n\'ont pas pu être lus (droits, limite de l\'hébergeur).') : null,
-      note(link('Actualiser', () => load(true)), ' · ', link('Copier un autre topo par son adresse', () => { mode = 'url'; paint(); }))];
+      list.skipped ? note(trn(list.skipped, '{0} dépôt n\'a pas pu être lu (droits, limite de l\'hébergeur).', '{0} dépôts n\'ont pas pu être lus (droits, limite de l\'hébergeur).', list.skipped)) : null,
+      note(link(tr('Actualiser'), () => load(true)), ' · ', link(tr('Copier un autre topo par son adresse'), () => { mode = 'url'; paint(); }))];
   }
 
   start();
@@ -249,12 +249,12 @@ function orpHostChoice(act) {
   const card = (name, tag, text, onclick) => orpEl('button', { type: 'button', class: 'orp-host', onclick },
     orpEl('strong', null, name), tag ? orpEl('span', { class: 'orp-tag' }, tag) : null, orpEl('small', null, text));
   return orpEl('div', { class: 'orp-hosts' },
-    card('GitHub', 'le plus courant', 'Page web gratuite. Publication automatique quand vous êtes plusieurs.', act.github),
-    card('Codeberg', null, 'Association à but non lucratif, en Europe. Page web gratuite.', act.codeberg),
-    card('Mon propre serveur', null, 'Forgejo ou Gitea : sauvegarde seulement, pas de page web.', act.other),
-    orpEl('p', { class: 'orp-hostnote' }, 'Un seul compte par appareil, pour publier comme pour retrouver vos topos ; vous pourrez en changer.'),
+    card('GitHub', tr('le plus courant'), tr('Page web gratuite. Publication automatique quand vous êtes plusieurs.'), act.github),
+    card(tr('Codeberg'), null, tr('Association à but non lucratif, en Europe. Page web gratuite.'), act.codeberg),
+    card(tr('Mon propre serveur'), null, tr('Forgejo ou Gitea : sauvegarde seulement, pas de page web.'), act.other),
+    orpEl('p', { class: 'orp-hostnote' }, tr('Un seul compte par appareil, pour publier comme pour retrouver vos topos ; vous pourrez en changer.')),
     // le service hébergé (croquis-host) a ses propres comptes, sur invitation : il reste à part, une ligne y renvoie
-    orpEl('p', { class: 'orp-hostnote orp-hosted' }, 'Un club ou une fédération ? Le service hébergé croquis-host s\'utilise dans le navigateur, avec ses propres comptes sur invitation : ',
+    orpEl('p', { class: 'orp-hostnote orp-hosted' }, tr('Un club ou une fédération ? Le service hébergé croquis-host s\'utilise dans le navigateur, avec ses propres comptes sur invitation : '),
       orpEl('button', { type: 'button', class: 'orp-link', onclick: () => window.open(ORP_HOSTED_DOC, '_blank', 'noopener') }, 'en savoir plus'), '.'));
 }
 // guide du service hébergé (docs/guide/service-heberge.md), ouvert dans le navigateur (application : celui du système)

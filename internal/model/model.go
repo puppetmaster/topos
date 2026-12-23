@@ -6,7 +6,8 @@
 package model
 
 import (
-	"errors"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"fmt"
 	"iter"
 	"math"
@@ -200,7 +201,7 @@ func (t *Topo) WithoutDrafts() (*Topo, error) {
 		return t, nil
 	}
 	if len(keep) == 0 {
-		return nil, fmt.Errorf("tous les sites de « %s » sont en construction : rien à publier (retirez « draft » d'au moins un site)", t.Title)
+		return nil, i18n.Errorf("tous les sites de « %s » sont en construction : rien à publier (retirez « draft » d'au moins un site)", t.Title)
 	}
 	c := *t
 	c.Sites, c.DraftSites = keep, append(append([]*Site(nil), t.DraftSites...), drafts...)
@@ -621,7 +622,7 @@ func (b *Belay) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind == yaml.ScalarNode {
 		var at int
 		if err := n.Decode(&at); err != nil {
-			return fmt.Errorf("ligne %d : relais attendu (entier ou { at, type }) : %w", n.Line, err)
+			return i18n.Errorf("ligne %d : relais attendu (entier ou { at, type }) : %w", n.Line, err)
 		}
 		*b = Belay{At: at}
 		return nil
@@ -632,10 +633,10 @@ func (b *Belay) UnmarshalYAML(n *yaml.Node) error {
 	}
 	// strict comme Node : une clé mal orthographiée (« typo: rappel ») n'est pas ignorée en silence
 	if err := strictDecode(n, &full); err != nil {
-		return fmt.Errorf("ligne %d : relais : %w", n.Line, err)
+		return i18n.Errorf("ligne %d : relais : %w", n.Line, err)
 	}
 	if full.At == nil {
-		return fmt.Errorf("ligne %d : relais sans « at »", n.Line)
+		return i18n.Errorf("ligne %d : relais sans « at »", n.Line)
 	}
 	*b = Belay{At: *full.At, Type: full.Type}
 	return nil
@@ -690,7 +691,7 @@ type Node struct {
 // obligatoire, toute autre clé est refusée.
 func (nd *Node) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind != yaml.MappingNode {
-		return fmt.Errorf("ligne %d : nœud attendu ({ at, type, in, out })", n.Line)
+		return i18n.Errorf("ligne %d : nœud attendu ({ at, type, in, out })", n.Line)
 	}
 	var full struct {
 		At   *int        `yaml:"at"`
@@ -699,10 +700,10 @@ func (nd *Node) UnmarshalYAML(n *yaml.Node) error {
 		Out  *[2]float64 `yaml:"out"`
 	}
 	if err := strictDecode(n, &full); err != nil {
-		return fmt.Errorf("ligne %d : nœud : %w", n.Line, err)
+		return i18n.Errorf("ligne %d : nœud : %w", n.Line, err)
 	}
 	if full.At == nil {
-		return fmt.Errorf("ligne %d : nœud sans « at »", n.Line)
+		return i18n.Errorf("ligne %d : nœud sans « at »", n.Line)
 	}
 	*nd = Node{At: *full.At, Type: full.Type, In: full.In, Out: full.Out}
 	return nil
@@ -847,14 +848,14 @@ const MaxWarningLen = 200
 // texte vide est valide (aucun avertissement). Du Markdown en ligne est permis.
 func ValidWarning(s string) error {
 	if !utf8.ValidString(s) {
-		return errors.New("texte invalide (UTF-8 attendu)")
+		return i18n.New("texte invalide (UTF-8 attendu)")
 	}
 	if utf8.RuneCountInString(s) > MaxWarningLen {
-		return fmt.Errorf("%d caractères au plus", MaxWarningLen)
+		return i18n.Errorf("%d caractères au plus", MaxWarningLen)
 	}
 	for _, r := range s {
 		if unicode.IsControl(r) {
-			return errors.New("une seule ligne, sans caractère de contrôle")
+			return i18n.New("une seule ligne, sans caractère de contrôle")
 		}
 	}
 	return nil

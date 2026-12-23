@@ -136,7 +136,7 @@ function renderSvg() {
     const t = sv('text', { x: fx * S.W, y: fy * S.H + 16 * k, 'font-size': 13 * k, 'text-anchor': 'middle', fill: col, stroke: '#fff', 'stroke-width': 3 * k, 'paint-order': 'stroke', 'font-weight': 700, 'pointer-events': 'none' });
     t.textContent = r.num;
     g.append(t);
-    const ttl = sv('title', {}); ttl.textContent = `Voie ${r.num} : tracée sur le zoom (cliquer pour l'y modifier)`; g.append(ttl);
+    const ttl = sv('title', {}); ttl.textContent = tr('Voie {0} : tracée sur le zoom (cliquer pour l\'y modifier)', r.num); g.append(ttl);
     g.addEventListener('pointerdown', ev => { ev.stopPropagation(); ev.preventDefault(); selectRoute(r.id); });
     ghosts.push(g);
   }
@@ -401,7 +401,7 @@ function previewMarks(tool, col, w, k) {
 
 // aimant : anneau sur le nœud visé et numéro de la ou des voies qui le portent
 function magnetMarks(m, k) {
-  const x = m.pos[0] * S.W, y = m.pos[1] * S.H, label = (m.nums.length > 1 ? 'voies ' : 'voie ') + m.nums.join(', ');
+  const x = m.pos[0] * S.W, y = m.pos[1] * S.H, label = (m.nums.length > 1 ? tr('voies {0}', m.nums.join(', ')) : tr('voie {0}', m.nums.join(', ')));
   return [
     sv('circle', { cx: x, cy: y, r: 11 * k, fill: 'none', stroke: '#111', 'stroke-width': 5 * k, 'stroke-opacity': 0.7, 'pointer-events': 'none' }),
     sv('circle', { cx: x, cy: y, r: 11 * k, fill: 'none', stroke: '#ffd43b', 'stroke-width': 3 * k, 'pointer-events': 'none' }),
@@ -432,18 +432,18 @@ function syncShared() {
   }
   el.sharedGrp.hidden = !nums.length;
   if (!nums.length) return;
-  const txt = (S.selPts.length > 1 ? 'Partagés avec ' : 'Partagé avec ') + nums.join(', ');
+  const txt = (S.selPts.length > 1 ? tr('Partagés avec ') : tr('Partagé avec ')) + nums.join(', ');
   el.sharedTxt.textContent = txt; el.sharedTxt.title = txt;
   el.togetherBtn.setAttribute('aria-pressed', String(S.moveTogether));
 }
 
-function toggleTogether() { S.moveTogether = !S.moveTogether; syncShared(); toast(S.moveTogether ? 'Déplacer ensemble : actif' : 'Déplacer ensemble : cette voie seulement'); }
+function toggleTogether() { S.moveTogether = !S.moveTogether; syncShared(); toast(S.moveTogether ? tr('Déplacer ensemble : actif') : tr('Déplacer ensemble : cette voie seulement')); }
 
 function toggleMagnet() {
   S.magnetOn = !S.magnetOn; S.magnet = null;
   try { localStorage.setItem('topo.edit.magnet', S.magnetOn ? '1' : '0'); } catch (e) { /* ignoré */ }
   el.magnetBtn.setAttribute('aria-pressed', String(S.magnetOn));
-  renderSvg(); toast(S.magnetOn ? 'Aimant actif' : 'Aimant désactivé');
+  renderSvg(); toast(S.magnetOn ? tr('Aimant actif') : tr('Aimant désactivé'));
 }
 
 const MAGNET_PX = 10; // portée de l'aimant, en pixels d'écran

@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -81,7 +83,7 @@ type Place struct {
 	Current bool   `json:"current"`
 }
 
-var errNoSwitch = errors.New("indisponible ici")
+var errNoSwitch = i18n.New("indisponible ici")
 
 // LocalSwitcher : dossiers de la machine (application de bureau, croquis serve).
 type LocalSwitcher struct {
@@ -231,7 +233,7 @@ func (l *LocalSwitcher) Clone(ctx context.Context, repo, parent string) (string,
 func (l *LocalSwitcher) New(_ context.Context, kind, path, title string) (string, error) {
 	what := map[string]string{"topo": "du nouveau topo", "library": "de la nouvelle bibliothèque"}[kind]
 	if what == "" {
-		return "", errors.New("création inconnue : topo ou library")
+		return "", i18n.New("création inconnue : topo ou library")
 	}
 	var dir string
 	var err error
@@ -243,7 +245,7 @@ func (l *LocalSwitcher) New(_ context.Context, kind, path, title string) (string
 		}
 		slug := model.Slugify(title)
 		if base == "" || slug == "" {
-			return "", errors.New("titre manquant")
+			return "", i18n.New("titre manquant")
 		}
 		if err := os.MkdirAll(base, 0o755); err != nil {
 			return "", err
@@ -315,7 +317,7 @@ func (l *LocalSwitcher) pick(path, title string) (string, error) {
 	path = strings.TrimSpace(path)
 	if path == "" {
 		if l.Browse == nil {
-			return "", errors.New("chemin du dossier manquant")
+			return "", i18n.New("chemin du dossier manquant")
 		}
 		return l.Browse(title)
 	}
@@ -399,7 +401,7 @@ func yamlKey(b []byte, key string) string {
 func (s *Server) handleSwitchGet(w http.ResponseWriter, r *http.Request) {
 	p, err := s.opts.Switcher.Places(r)
 	if err != nil {
-		apiError(w, 500, "%s", err.Error())
+		apiError(w, 500, "%v", err)
 		return
 	}
 	writeJSON(w, 200, p)
@@ -448,7 +450,7 @@ func (s *Server) handleSwitchAct(act string) http.HandlerFunc {
 		case errors.Is(err, errNoSwitch):
 			apiError(w, 403, "ouvrir un dossier par son chemin n'est permis que sur cette machine")
 		case err != nil:
-			apiError(w, 400, "%s", scrubPaths(err.Error()))
+			apiError(w, 400, "%v", err)
 		default:
 			writeJSON(w, 200, map[string]any{"url": url})
 		}

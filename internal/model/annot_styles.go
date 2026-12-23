@@ -1,7 +1,8 @@
 package model
 
 import (
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -44,7 +45,7 @@ var annotStyleKeyOrder = []string{"name", "kind", "style", "picto", "belay", "si
 func (s AnnotStyle) Validate() error {
 	n := strings.TrimSpace(s.Name)
 	if n == "" || utf8.RuneCountInString(n) > MaxAnnotStyleName || strings.IndexFunc(n, unicode.IsControl) >= 0 {
-		return fmt.Errorf("nom de style %q invalide (1 à %d caractères)", s.Name, MaxAnnotStyleName)
+		return i18n.Errorf("nom de style %q invalide (1 à %d caractères)", s.Name, MaxAnnotStyleName)
 	}
 	at := [2]float64{0.5, 0.5}
 	a := Annotation{Kind: s.Kind, Style: s.Style, Picto: s.Picto, Belay: s.Belay, Size: s.Size, Color: s.Color, Fill: s.Fill,
@@ -60,7 +61,7 @@ func (s AnnotStyle) Validate() error {
 		a.At = &at
 	}
 	if err := a.Validate(); err != nil {
-		return fmt.Errorf("style « %s » : %w", n, err)
+		return i18n.Errorf("style « %s » : %w", n, err)
 	}
 	return nil
 }
@@ -68,7 +69,7 @@ func (s AnnotStyle) Validate() error {
 // ValidateAnnotStyles contrôle une liste de styles (noms uniques sans égard à la casse).
 func ValidateAnnotStyles(list []AnnotStyle) error {
 	if len(list) > MaxAnnotStyles {
-		return fmt.Errorf("trop de styles d'annotation (%d au plus)", MaxAnnotStyles)
+		return i18n.Errorf("trop de styles d'annotation (%d au plus)", MaxAnnotStyles)
 	}
 	seen := map[string]bool{}
 	for _, s := range list {
@@ -77,7 +78,7 @@ func ValidateAnnotStyles(list []AnnotStyle) error {
 		}
 		k := strings.ToLower(strings.TrimSpace(s.Name))
 		if seen[k] {
-			return fmt.Errorf("style « %s » en double", strings.TrimSpace(s.Name))
+			return i18n.Errorf("style « %s » en double", strings.TrimSpace(s.Name))
 		}
 		seen[k] = true
 	}

@@ -152,9 +152,9 @@ function coverView(o) {
 // Outils : sélection (déplacer, régler ; Maj ou le bouton « Sélection multiple » pour en choisir plusieurs), texte, rectangle, ellipse, trait,
 // flèche, crayon (main levée), image posée. Chaque forme garde les réglages du dernier dessin de son outil.
 const COVER_TOOLS = [
-  ['select', 'pointer', 'Sélectionner et déplacer'], ['text', 'T', 'Texte'], ['rect', 'rect', 'Rectangle ou bandeau'],
-  ['ellipse', 'ellipse', 'Ellipse ou pastille'], ['line', 'line', 'Trait'], ['arrow', 'arrow', 'Flèche'], ['path', 'pencil', 'Dessin à main levée'],
-  ['image', 'image', 'Poser une image (logo, photo)'],
+  ['select', 'pointer', tr('Sélectionner et déplacer')], ['text', 'T', tr('Texte')], ['rect', 'rect', tr('Rectangle ou bandeau')],
+  ['ellipse', 'ellipse', tr('Ellipse ou pastille')], ['line', 'line', tr('Trait')], ['arrow', 'arrow', tr('Flèche')], ['path', 'pencil', tr('Dessin à main levée')],
+  ['image', 'image', tr('Poser une image (logo, photo)')],
 ];
 const coverToolStyle = {
   rect: { fill: '#000000', opacity: 0.4, radius: 1 }, ellipse: { fill: '#8e1b1b' },
@@ -207,7 +207,7 @@ const coverImgSize = url => new Promise(res => {
 // site (images du site : choix et envois) }. Résout { design, image } (image de fond choisie, ou null) ou null (annulé).
 async function coverEditor(o) {
   let list = null;
-  try { list = await coverFonts(); } catch (e) { toast('Polices : ' + e.message, 'err'); }
+  try { list = await coverFonts(); } catch (e) { toast(tr('Polices : ') + e.message, 'err'); }
   const defFont = list ? list.title : '';
   const aspect = o.aspect || 210 / 297;
   let bg = o.image && o.image.path ? { ...o.image } : null; // image de fond
@@ -235,14 +235,14 @@ async function coverEditor(o) {
     const prev = document.activeElement;
     const stage = h('div', { class: 'cvstage' });
     const panel = h('div', { class: 'cvpanel' });
-    const undoB = h('button', { class: 'btn sm', title: 'Annuler (Ctrl+Z)', 'aria-label': 'Annuler le dernier geste', onclick: doUndo }, icon('undo'));
-    const redoB = h('button', { class: 'btn sm', title: 'Rétablir (Ctrl+Maj+Z)', 'aria-label': 'Rétablir le geste annulé', onclick: doRedo }, icon('redo'));
-    const toolBar = h('div', { class: 'cvtoolbar', role: 'toolbar', 'aria-label': 'Outils' });
+    const undoB = h('button', { class: 'btn sm', title: tr('Annuler (Ctrl+Z)'), 'aria-label': tr('Annuler le dernier geste'), onclick: doUndo }, icon('undo'));
+    const redoB = h('button', { class: 'btn sm', title: tr('Rétablir (Ctrl+Maj+Z)'), 'aria-label': tr('Rétablir le geste annulé'), onclick: doRedo }, icon('redo'));
+    const toolBar = h('div', { class: 'cvtoolbar', role: 'toolbar', 'aria-label': tr('Outils') });
     const box = h('div', { class: 'modal dlg coved' },
       h('div', { class: 'box', role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title },
         h('div', { class: 'cvhead' }, h('h2', null, o.title), undoB, redoB, h('span', { class: 'sp' }),
-          h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'),
-          h('button', { class: 'btn primary', onclick: () => done({ design: clean(), image: bg }) }, 'Valider')),
+          h('button', { class: 'btn', onclick: () => done(null) }, tr('Annuler')),
+          h('button', { class: 'btn primary', onclick: () => done({ design: clean(), image: bg }) }, tr('Valider'))),
         toolBar,
         h('div', { class: 'cvbody' }, h('div', { class: 'cvwrap' }, stage), panel)));
     function syncHead() { undoB.disabled = !undo.length && snap() === last; redoB.disabled = !redo.length; }
@@ -251,9 +251,9 @@ async function coverEditor(o) {
       toolBar.replaceChildren(...COVER_TOOLS.map(([k, ic, label]) => h('button', { class: 'btn sm' + (tool === k ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(tool === k),
         onclick: () => { if (k === 'text') addText(); else if (k === 'image') addImage(); else setTool(k); } }, ICONS[ic] ? icon(ic) : h('span', { class: 'cvtxt' }, ic))),
         h('span', { class: 'cvsep' }),
-        h('button', { class: 'btn sm' + (multi ? ' on' : ''), title: 'Choisir plusieurs éléments (comme Maj + clic)', 'aria-label': 'Sélection multiple', 'aria-pressed': String(multi),
+        h('button', { class: 'btn sm' + (multi ? ' on' : ''), title: tr('Choisir plusieurs éléments (comme Maj + clic)'), 'aria-label': tr('Sélection multiple'), 'aria-pressed': String(multi),
           onclick: () => { multi = !multi; syncTools(); } }, icon('multi')),
-        h('button', { class: 'btn sm', title: bg ? 'Changer l\'image de fond' : 'Choisir une image de fond', onclick: pickBackground }, bg ? 'Image de fond…' : '+ Image de fond'));
+        h('button', { class: 'btn sm', title: bg ? tr('Changer l\'image de fond') : tr('Choisir une image de fond'), onclick: pickBackground }, bg ? tr('Image de fond…') : tr('+ Image de fond')));
     }
     async function pickBackground() {
       const r = await pickImage('cover', bg ? bg.path : '', o.site);
@@ -298,7 +298,7 @@ async function coverEditor(o) {
         const i = +n.dataset.i;
         if (isSel('t', i)) {
           n.classList.add('sel');
-          if (sels.length === 1) n.append(h('span', { class: 'cvgrip', title: 'Largeur du texte', 'aria-hidden': 'true', onpointerdown: ev => startResizeText(ev, i) }));
+          if (sels.length === 1) n.append(h('span', { class: 'cvgrip', title: tr('Largeur du texte'), 'aria-hidden': 'true', onpointerdown: ev => startResizeText(ev, i) }));
         }
         n.addEventListener('pointerdown', ev => { if (tool === 'select') startMove(ev, { k: 't', i }); });
         n.addEventListener('dblclick', () => { const ta = panel.querySelector('textarea'); if (ta) ta.focus(); });
@@ -477,7 +477,7 @@ async function coverEditor(o) {
       draw();
     }
     function addText() {
-      D.texts.push(coverText({ text: o.defaultText || 'Titre', x: 0.5, y: 0.4, size: 8, bold: true, shadow: !!bg }));
+      D.texts.push(coverText({ text: o.defaultText || tr('Titre'), x: 0.5, y: 0.4, size: 8, bold: true, shadow: !!bg }));
       sels = [{ k: 't', i: D.texts.length - 1 }];
       setTool('select'); commit(); draw(); syncPanel();
       const ta = panel.querySelector('textarea'); if (ta) { ta.focus(); ta.select(); }
@@ -492,75 +492,75 @@ async function coverEditor(o) {
     }
     const segBtns = (cur, opts, set) => h('span', { class: 'seg' }, opts.map(([v, label, title]) =>
       h('button', { class: 'btn sm' + (cur === v ? ' on' : ''), 'aria-pressed': String(cur === v), title, 'aria-label': title, onclick: () => set(v) }, label)));
-    const fmtPct = v => String(v).replace('.', ',') + ' %';
+    const fmtPct = v => decimal(v) + ' %';
     // un réglage du panneau : redessine à chaque mouvement, compte pour l'historique à la fin du geste
     const live = (input, apply) => { input.addEventListener('input', () => { apply(); draw(); }); input.addEventListener('change', commit); return input; };
     function alignBar() {
       const many = sels.length > 1;
       const b = (how, ic, label) => h('button', { class: 'btn sm', title: label, 'aria-label': label, onclick: () => align(how) }, ic);
-      return h('div', { class: 'cvfield' }, many ? 'Aligner les éléments choisis' : 'Placer sur la page',
+      return h('div', { class: 'cvfield' }, many ? tr('Aligner les éléments choisis') : tr('Placer sur la page'),
         h('div', { class: 'cvrow cvalign' },
-          b('left', '⇤', many ? 'Aligner à gauche' : 'Au bord gauche'), b('hcenter', '↔', many ? 'Centrer horizontalement entre eux' : 'Centrer horizontalement sur la page'),
-          b('right', '⇥', many ? 'Aligner à droite' : 'Au bord droit'),
-          b('top', '⤒', many ? 'Aligner en haut' : 'En haut'), b('vcenter', '↕', many ? 'Centrer verticalement entre eux' : 'Centrer verticalement sur la page'),
-          b('bottom', '⤓', many ? 'Aligner en bas' : 'En bas')));
+          b('left', '⇤', many ? tr('Aligner à gauche') : tr('Au bord gauche')), b('hcenter', '↔', many ? tr('Centrer horizontalement entre eux') : tr('Centrer horizontalement sur la page')),
+          b('right', '⇥', many ? tr('Aligner à droite') : tr('Au bord droit')),
+          b('top', '⤒', many ? tr('Aligner en haut') : tr('En haut')), b('vcenter', '↕', many ? tr('Centrer verticalement entre eux') : tr('Centrer verticalement sur la page')),
+          b('bottom', '⤓', many ? tr('Aligner en bas') : tr('En bas'))));
     }
     function syncPanel() {
       const kids = [];
       if (!bg) {
-        kids.push(h('label', { class: 'cvrow' }, 'Fond ',
-          live(h('input', { type: 'color', value: D.color || '#1f6fb5', 'aria-label': 'Couleur du fond' }), function () { D.color = this.value; }),
-          D.color ? h('button', { class: 'btn sm', onclick: () => { D.color = ''; commit(); draw(); syncPanel(); } }, 'Couleur du thème') : null));
+        kids.push(h('label', { class: 'cvrow' }, tr('Fond '),
+          live(h('input', { type: 'color', value: D.color || '#1f6fb5', 'aria-label': tr('Couleur du fond') }), function () { D.color = this.value; }),
+          D.color ? h('button', { class: 'btn sm', onclick: () => { D.color = ''; commit(); draw(); syncPanel(); } }, tr('Couleur du thème')) : null));
       } else {
-        kids.push(h('div', { class: 'cvrow' }, h('span', { class: 'note' }, 'Glissez l\'image de fond pour la cadrer.'),
-          h('button', { class: 'btn sm danger', onclick: () => { bg = null; loadNatural(); commit(); draw(); syncPanel(); syncTools(); } }, 'Retirer l\'image de fond')));
+        kids.push(h('div', { class: 'cvrow' }, h('span', { class: 'note' }, tr('Glissez l\'image de fond pour la cadrer.')),
+          h('button', { class: 'btn sm danger', onclick: () => { bg = null; loadNatural(); commit(); draw(); syncPanel(); syncTools(); } }, tr('Retirer l\'image de fond'))));
       }
       if (sels.length > 1) {
-        kids.push(h('strong', null, plural(sels.length, 'élément choisi', 'éléments choisis')), alignBar(),
-          h('div', { class: 'cvrow' }, h('button', { class: 'btn sm danger', onclick: remove }, 'Supprimer')));
+        kids.push(h('strong', null, trn(sels.length, '{0} élément choisi', '{0} éléments choisis', sels.length)), alignBar(),
+          h('div', { class: 'cvrow' }, h('button', { class: 'btn sm danger', onclick: remove }, tr('Supprimer'))));
       } else if (sels.length === 1) {
         const x = sels[0];
         kids.push(...(x.k === 't' ? textPanel(D.texts[x.i]) : shapePanel(D.shapes[x.i], x.i)));
         kids.splice(kids.length - 1, 0, alignBar());
       } else {
-        kids.push(h('p', { class: 'note' }, 'Choisissez un outil pour dessiner (Maj : carré, cercle) ; la flèche (Sélectionner) pour choisir un élément, le déplacer, le régler ; ' +
-          'Maj + clic ou le bouton Sélection multiple pour en choisir plusieurs et les aligner. ' +
-          (D.texts.length || D.shapes.length ? '' : bg ? 'Sans rien de plus, l\'image seule fait la couverture.' : 'Ajoutez un titre avec « T ».')));
+        kids.push(h('p', { class: 'note' }, tr('Choisissez un outil pour dessiner (Maj : carré, cercle) ; la flèche (Sélectionner) pour choisir un élément, le déplacer, le régler ; ') +
+          tr('Maj + clic ou le bouton Sélection multiple pour en choisir plusieurs et les aligner. ') +
+          (D.texts.length || D.shapes.length ? '' : bg ? tr('Sans rien de plus, l\'image seule fait la couverture.') : tr('Ajoutez un titre avec « T ».'))));
       }
       panel.replaceChildren(...kids);
     }
     function textPanel(t) {
-      const ta = h('textarea', { rows: 3, maxlength: 300, 'aria-label': 'Texte' });
+      const ta = h('textarea', { rows: 3, maxlength: 300, 'aria-label': tr('Texte') });
       ta.value = t.text;
       live(ta, () => { t.text = ta.value; });
       const fonts = list ? list.fonts : [];
-      const dl = h('datalist', { id: 'cvfonts' }, fonts.map(f => h('option', { value: f.name }, f.source === 'theme' ? 'thème' : '')));
-      const fin = h('input', { type: 'text', list: 'cvfonts', value: t.font || '', placeholder: defFont ? defFont + ' (titres)' : 'police des titres', 'aria-label': 'Police', autocomplete: 'off',
+      const dl = h('datalist', { id: 'cvfonts' }, fonts.map(f => h('option', { value: f.name }, f.source === 'theme' ? tr('thème') : '')));
+      const fin = h('input', { type: 'text', list: 'cvfonts', value: t.font || '', placeholder: defFont ? defFont + ' (titres)' : tr('police des titres'), 'aria-label': tr('Police'), autocomplete: 'off',
         onchange: () => {
           const v = fin.value.trim();
           const f = fonts.find(x => x.name.toLowerCase() === v.toLowerCase());
-          if (v && !f) { toast('Police inconnue : ' + v, 'err'); fin.value = t.font || ''; return; }
+          if (v && !f) { toast(tr('Police inconnue : ') + v, 'err'); fin.value = t.font || ''; return; }
           t.font = f ? f.name : ''; commit(); draw();
         } });
       const sv = h('output', null, fmtPct(t.size));
-      const size = live(h('input', { type: 'range', min: 1, max: 30, step: 0.5, value: t.size, 'aria-label': 'Taille' }), () => { t.size = +size.value; sv.textContent = fmtPct(t.size); });
-      const width = live(h('input', { type: 'range', min: 5, max: 100, step: 1, value: Math.round(t.w * 100), 'aria-label': 'Largeur' }), () => {
+      const size = live(h('input', { type: 'range', min: 1, max: 30, step: 0.5, value: t.size, 'aria-label': tr('Taille') }), () => { t.size = +size.value; sv.textContent = fmtPct(t.size); });
+      const width = live(h('input', { type: 'range', min: 5, max: 100, step: 1, value: Math.round(t.w * 100), 'aria-label': tr('Largeur') }), () => {
         const left = t.x - coverAx(t.align) * t.w; t.w = +width.value / 100; t.x = clamp01(left + coverAx(t.align) * t.w); });
-      const col = live(h('input', { type: 'color', value: t.color, 'aria-label': 'Couleur du texte' }), () => { t.color = col.value; });
-      const oc = live(h('input', { type: 'color', value: t.outline || '#222222', disabled: !t.outline, 'aria-label': 'Couleur du contour' }), () => { t.outline = oc.value; });
+      const col = live(h('input', { type: 'color', value: t.color, 'aria-label': tr('Couleur du texte') }), () => { t.color = col.value; });
+      const oc = live(h('input', { type: 'color', value: t.outline || '#222222', disabled: !t.outline, 'aria-label': tr('Couleur du contour') }), () => { t.outline = oc.value; });
       const ob = live(h('input', { type: 'checkbox', checked: !!t.outline }), () => { t.outline = ob.checked ? oc.value : ''; oc.disabled = !ob.checked; });
       const shd = live(h('input', { type: 'checkbox', checked: t.shadow }), () => { t.shadow = shd.checked; });
       const rerender = () => { commit(); draw(); syncPanel(); };
       return [
-        h('label', { class: 'cvfield' }, 'Texte', ta),
-        h('label', { class: 'cvfield' }, 'Police' + (list && list.system ? ' (thème et ordinateur)' : ' (thème)'), fin, dl),
-        h('div', { class: 'cvrow' }, segBtns(t.bold, [[true, 'G', 'Gras']], () => { t.bold = !t.bold; rerender(); }),
-          segBtns(t.italic, [[true, 'I', 'Italique']], () => { t.italic = !t.italic; rerender(); }),
-          segBtns(t.align, [['left', '⇤', 'Texte aligné à gauche'], ['center', '↔', 'Texte centré'], ['right', '⇥', 'Texte aligné à droite']], v => {
+        h('label', { class: 'cvfield' }, tr('Texte'), ta),
+        h('label', { class: 'cvfield' }, tr('Police') + (list && list.system ? tr(' (thème et ordinateur)') : tr(' (thème)')), fin, dl),
+        h('div', { class: 'cvrow' }, segBtns(t.bold, [[true, tr('G'), tr('Gras')]], () => { t.bold = !t.bold; rerender(); }),
+          segBtns(t.italic, [[true, 'I', tr('Italique')]], () => { t.italic = !t.italic; rerender(); }),
+          segBtns(t.align, [['left', '⇤', tr('Texte aligné à gauche')], ['center', '↔', tr('Texte centré')], ['right', '⇥', tr('Texte aligné à droite')]], v => {
             const left = t.x - coverAx(t.align) * t.w; t.align = v; t.x = clamp01(left + coverAx(v) * t.w); rerender(); })),
-        h('label', { class: 'cvfield' }, h('span', null, 'Taille ', sv), size),
-        h('label', { class: 'cvfield' }, 'Largeur du bloc', width),
-        h('div', { class: 'cvrow' }, h('label', null, 'Couleur ', col), h('label', null, ob, ' Contour ', oc), h('label', null, shd, ' Ombre')),
+        h('label', { class: 'cvfield' }, h('span', null, tr('Taille '), sv), size),
+        h('label', { class: 'cvfield' }, tr('Largeur du bloc'), width),
+        h('div', { class: 'cvrow' }, h('label', null, tr('Couleur '), col), h('label', null, ob, tr(' Contour '), oc), h('label', null, shd, tr(' Ombre'))),
         actions(() => ({ ...t, y: clamp01(t.y + 0.06) }), D.texts, 't'),
       ];
     }
@@ -568,55 +568,55 @@ async function coverEditor(o) {
       const box = sh.kind === 'rect' || sh.kind === 'ellipse';
       const rerender = () => { commit(); draw(); syncPanel(); };
       const remember = () => { const k = sh.kind === 'line' && sh.arrow ? 'arrow' : sh.kind; coverToolStyle[k] = { ...coverToolStyle[k], ...(box ? { fill: sh.fill } : {}), stroke: sh.stroke, width: sh.width, opacity: sh.opacity, ...(sh.kind === 'rect' ? { radius: sh.radius } : {}) }; };
-      const kids = [h('strong', null, { rect: 'Rectangle', ellipse: 'Ellipse', image: 'Image', line: sh.arrow ? 'Flèche' : 'Trait', path: 'Dessin à main levée' }[sh.kind])];
+      const kids = [h('strong', null, { rect: tr('Rectangle'), ellipse: tr('Ellipse'), image: tr('Image'), line: sh.arrow ? tr('Flèche') : tr('Trait'), path: tr('Dessin à main levée') }[sh.kind])];
       if (sh.kind === 'image') {
-        kids.push(h('div', { class: 'cvrow' }, h('button', { class: 'btn sm', onclick: () => addImage(sh) }, 'Remplacer l\'image…')),
-          h('p', { class: 'note' }, 'Ses coins la redimensionnent sans la déformer.'));
+        kids.push(h('div', { class: 'cvrow' }, h('button', { class: 'btn sm', onclick: () => addImage(sh) }, tr('Remplacer l\'image…'))),
+          h('p', { class: 'note' }, tr('Ses coins la redimensionnent sans la déformer.')));
       } else {
         if (box) {
-          const fc = live(h('input', { type: 'color', value: sh.fill || '#000000', disabled: !sh.fill, 'aria-label': 'Couleur du remplissage' }), () => { sh.fill = fc.value; remember(); });
+          const fc = live(h('input', { type: 'color', value: sh.fill || '#000000', disabled: !sh.fill, 'aria-label': tr('Couleur du remplissage') }), () => { sh.fill = fc.value; remember(); });
           const fb = live(h('input', { type: 'checkbox', checked: !!sh.fill }), () => {
-            if (!fb.checked && !(sh.stroke && sh.width > 0)) { fb.checked = true; toast('Une forme sans remplissage a besoin d\'un contour', 'err'); return; }
+            if (!fb.checked && !(sh.stroke && sh.width > 0)) { fb.checked = true; toast(tr('Une forme sans remplissage a besoin d\'un contour'), 'err'); return; }
             sh.fill = fb.checked ? fc.value : ''; fc.disabled = !fb.checked; remember(); });
-          kids.push(h('div', { class: 'cvrow' }, h('label', null, fb, ' Remplissage ', fc)));
+          kids.push(h('div', { class: 'cvrow' }, h('label', null, fb, tr(' Remplissage '), fc)));
         }
         const stroked = !!(sh.stroke && sh.width > 0);
-        const sc = live(h('input', { type: 'color', value: sh.stroke || '#ffffff', disabled: box && !stroked, 'aria-label': 'Couleur du trait' }), () => { sh.stroke = sc.value; if (!sh.width) sh.width = 0.5; remember(); });
+        const sc = live(h('input', { type: 'color', value: sh.stroke || '#ffffff', disabled: box && !stroked, 'aria-label': tr('Couleur du trait') }), () => { sh.stroke = sc.value; if (!sh.width) sh.width = 0.5; remember(); });
         const wv = h('output', null, fmtPct(sh.width || 0));
-        const wr = live(h('input', { type: 'range', min: 0.05, max: 5, step: 0.05, value: sh.width || 0.5, disabled: box && !stroked, 'aria-label': 'Épaisseur du trait' }), () => { sh.width = +wr.value; wv.textContent = fmtPct(sh.width); remember(); });
+        const wr = live(h('input', { type: 'range', min: 0.05, max: 5, step: 0.05, value: sh.width || 0.5, disabled: box && !stroked, 'aria-label': tr('Épaisseur du trait') }), () => { sh.width = +wr.value; wv.textContent = fmtPct(sh.width); remember(); });
         if (box) {
           const sb = live(h('input', { type: 'checkbox', checked: stroked }), () => {
-            if (!sb.checked && !sh.fill) { sb.checked = true; toast('Une forme sans contour a besoin d\'un remplissage', 'err'); return; }
+            if (!sb.checked && !sh.fill) { sb.checked = true; toast(tr('Une forme sans contour a besoin d\'un remplissage'), 'err'); return; }
             if (sb.checked) { sh.stroke = sc.value; sh.width = +wr.value; } else { sh.stroke = ''; sh.width = 0; }
             sc.disabled = wr.disabled = !sb.checked; remember(); });
-          kids.push(h('div', { class: 'cvrow' }, h('label', null, sb, ' Contour ', sc)));
+          kids.push(h('div', { class: 'cvrow' }, h('label', null, sb, tr(' Contour '), sc)));
         } else {
-          kids.push(h('div', { class: 'cvrow' }, h('label', null, 'Couleur ', sc)));
+          kids.push(h('div', { class: 'cvrow' }, h('label', null, tr('Couleur '), sc)));
         }
-        kids.push(h('label', { class: 'cvfield' }, h('span', null, 'Épaisseur ', wv), wr));
+        kids.push(h('label', { class: 'cvfield' }, h('span', null, tr('Épaisseur '), wv), wr));
         const ov = h('output', null, Math.round((sh.opacity || 1) * 100) + ' %');
-        const op = live(h('input', { type: 'range', min: 5, max: 100, step: 5, value: Math.round((sh.opacity || 1) * 100), 'aria-label': 'Opacité' }), () => { sh.opacity = +op.value / 100; ov.textContent = op.value + ' %'; remember(); });
-        kids.push(h('label', { class: 'cvfield' }, h('span', null, 'Opacité ', ov), op));
+        const op = live(h('input', { type: 'range', min: 5, max: 100, step: 5, value: Math.round((sh.opacity || 1) * 100), 'aria-label': tr('Opacité') }), () => { sh.opacity = +op.value / 100; ov.textContent = op.value + ' %'; remember(); });
+        kids.push(h('label', { class: 'cvfield' }, h('span', null, tr('Opacité '), ov), op));
         if (sh.kind === 'rect') {
           const rv = h('output', null, fmtPct(sh.radius || 0));
-          const rr = live(h('input', { type: 'range', min: 0, max: 15, step: 0.5, value: sh.radius || 0, 'aria-label': 'Coins arrondis' }), () => { sh.radius = +rr.value; rv.textContent = fmtPct(sh.radius); remember(); });
-          kids.push(h('label', { class: 'cvfield' }, h('span', null, 'Coins arrondis ', rv), rr));
+          const rr = live(h('input', { type: 'range', min: 0, max: 15, step: 0.5, value: sh.radius || 0, 'aria-label': tr('Coins arrondis') }), () => { sh.radius = +rr.value; rv.textContent = fmtPct(sh.radius); remember(); });
+          kids.push(h('label', { class: 'cvfield' }, h('span', null, tr('Coins arrondis '), rv), rr));
         }
         if (sh.kind === 'line') {
-          kids.push(h('div', { class: 'cvrow' }, h('label', null, live(h('input', { type: 'checkbox', checked: !!sh.arrow }), function () { sh.arrow = this.checked; }), ' Pointe de flèche')));
+          kids.push(h('div', { class: 'cvrow' }, h('label', null, live(h('input', { type: 'checkbox', checked: !!sh.arrow }), function () { sh.arrow = this.checked; }), tr(' Pointe de flèche'))));
         }
       }
-      kids.push(h('div', { class: 'cvrow' }, h('label', null, h('input', { type: 'checkbox', checked: !!sh.front, onchange: ev => { sh.front = ev.target.checked; rerender(); } }), ' Devant les textes')));
+      kids.push(h('div', { class: 'cvrow' }, h('label', null, h('input', { type: 'checkbox', checked: !!sh.front, onchange: ev => { sh.front = ev.target.checked; rerender(); } }), tr(' Devant les textes'))));
       kids.push(h('div', { class: 'cvrow' },
-        h('button', { class: 'btn sm', title: 'Dessinée par-dessus les autres formes', onclick: () => { D.shapes.push(...D.shapes.splice(idx, 1)); sels = [{ k: 's', i: D.shapes.length - 1 }]; rerender(); } }, 'Au-dessus'),
-        h('button', { class: 'btn sm', title: 'Dessinée sous les autres formes', onclick: () => { D.shapes.unshift(...D.shapes.splice(idx, 1)); sels = [{ k: 's', i: 0 }]; rerender(); } }, 'En dessous')));
+        h('button', { class: 'btn sm', title: tr('Dessinée par-dessus les autres formes'), onclick: () => { D.shapes.push(...D.shapes.splice(idx, 1)); sels = [{ k: 's', i: D.shapes.length - 1 }]; rerender(); } }, tr('Au-dessus')),
+        h('button', { class: 'btn sm', title: tr('Dessinée sous les autres formes'), onclick: () => { D.shapes.unshift(...D.shapes.splice(idx, 1)); sels = [{ k: 's', i: 0 }]; rerender(); } }, tr('En dessous'))));
       kids.push(actions(() => { const c = JSON.parse(JSON.stringify(sh)); moveShape(c, sh, 0.03, 0.03); return c; }, D.shapes, 's'));
       return kids;
     }
     function actions(copy, arr, k) {
       return h('div', { class: 'cvrow' },
-        h('button', { class: 'btn sm', onclick: () => { arr.push(copy()); sels = [{ k, i: arr.length - 1 }]; commit(); draw(); syncPanel(); } }, 'Dupliquer'),
-        h('button', { class: 'btn sm danger', onclick: remove }, 'Supprimer'));
+        h('button', { class: 'btn sm', onclick: () => { arr.push(copy()); sels = [{ k, i: arr.length - 1 }]; commit(); draw(); syncPanel(); } }, tr('Dupliquer')),
+        h('button', { class: 'btn sm danger', onclick: remove }, tr('Supprimer')));
     }
     function onkey(ev) {
       if ([...document.querySelectorAll('.modal')].pop() !== box) return; // une fenêtre par-dessus (choix d'image) : à elle les touches

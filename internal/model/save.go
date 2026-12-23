@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"context"
 	"errors"
@@ -61,7 +63,7 @@ func invalid(err error) error {
 	return &InvalidError{Err: err}
 }
 
-func invalidf(format string, a ...any) error { return &InvalidError{Err: fmt.Errorf(format, a...)} }
+func invalidf(format string, a ...any) error { return &InvalidError{Err: i18n.Errorf(format, a...)} }
 
 // RouteEdit est une voie à écrire. Orig est la position de la voie dans le
 // fichier chargé (-1 pour une voie nouvelle) : la voie réutilise alors son
@@ -283,7 +285,7 @@ func ReplacePhotoFile(path, id, file string, modTimeNano int64) (int64, error) {
 			}
 		}
 	}
-	return 0, fmt.Errorf("photo %q inconnue", id)
+	return 0, i18n.Errorf("photo %q inconnue", id)
 }
 
 // ReadFileStable lit path et renvoie son contenu avec la date de modification (ns)
@@ -301,7 +303,7 @@ func ReadFileStable(path string) ([]byte, int64, error) {
 const MaxFileSize = 16 << 20
 
 // ErrFileTooLarge : fichier plus gros que MaxFileSize.
-var ErrFileTooLarge = fmt.Errorf("fichier trop gros (%d Mio au plus)", MaxFileSize>>20)
+var ErrFileTooLarge = i18n.Errorf("fichier trop gros (%d Mio au plus)", MaxFileSize>>20)
 
 // readCapped lit name en entier (ouvert par open), au plus MaxFileSize octets (ErrFileTooLarge au-delà).
 func readCapped[F io.ReadCloser](open func(string) (F, error), name string) ([]byte, error) {
@@ -354,7 +356,7 @@ func readDoc(path string, modTimeNano int64) (*yaml.Node, int64, error) {
 		return nil, 0, fmt.Errorf("%s : %w", filepath.Base(path), err)
 	}
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
-		return nil, 0, fmt.Errorf("%s : doit être une table YAML", filepath.Base(path))
+		return nil, 0, i18n.Errorf("%s : doit être une table YAML", filepath.Base(path))
 	}
 	return &doc, mt, nil
 }
@@ -461,7 +463,7 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 			lay = ""
 		}
 		if lay != "" && !slices.Contains(SectorLayouts, lay) {
-			return fmt.Errorf("disposition PDF %q inconnue", lay)
+			return i18n.Errorf("disposition PDF %q inconnue", lay)
 		}
 		setStr(root, "pdf_layout", lay, true, sectorKeyOrder)
 	}
@@ -471,7 +473,7 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 			pp = ""
 		}
 		if pp != "" && !slices.Contains(SectorPhotoLayouts, pp) {
-			return fmt.Errorf("mise en page des photos %q inconnue", pp)
+			return i18n.Errorf("mise en page des photos %q inconnue", pp)
 		}
 		setStr(root, "pdf_photos", pp, true, sectorKeyOrder)
 	}
@@ -489,7 +491,7 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 	if e.Warning != nil {
 		w := strings.TrimSpace(*e.Warning)
 		if err := ValidWarning(w); err != nil {
-			return fmt.Errorf("warning du secteur : %w", err)
+			return i18n.Errorf("warning du secteur : %w", err)
 		}
 		setStr(root, "warning", w, true, sectorKeyOrder)
 	}
@@ -516,7 +518,7 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 		var n *yaml.Node
 		if re.Orig >= 0 {
 			if re.Orig >= len(old) || used[re.Orig] {
-				return fmt.Errorf("voie %d : référence d'origine %d invalide", i+1, re.Orig)
+				return i18n.Errorf("voie %d : référence d'origine %d invalide", i+1, re.Orig)
 			}
 			used[re.Orig] = true
 			n = old[re.Orig]
@@ -524,30 +526,30 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 			n = &yaml.Node{Kind: yaml.MappingNode}
 		}
 		if n.Kind != yaml.MappingNode {
-			return fmt.Errorf("voie %d : n'est pas une table YAML", i+1)
+			return i18n.Errorf("voie %d : n'est pas une table YAML", i+1)
 		}
 		if err := applyRoute(n, re.Route, nphotos); err != nil {
-			return fmt.Errorf("voie %q : %w", re.Num, err)
+			return i18n.Errorf("voie %q : %w", re.Num, err)
 		}
 		if re.LinesSet {
 			if err := applyLines(n, re.Lines); err != nil {
-				return fmt.Errorf("voie %q : %w", re.Num, err)
+				return i18n.Errorf("voie %q : %w", re.Num, err)
 			}
 		}
 		if re.WarningText != nil {
 			w := strings.TrimSpace(*re.WarningText)
 			if err := ValidWarning(w); err != nil {
-				return fmt.Errorf("voie %q : warning : %w", re.Num, err)
+				return i18n.Errorf("voie %q : warning : %w", re.Num, err)
 			}
 			setStr(n, "warning", w, true, routeKeyOrder)
 		}
 		if re.PitchList != nil {
 			if err := applyPitches(n, *re.PitchList); err != nil {
-				return fmt.Errorf("voie %q : %w", re.Num, err)
+				return i18n.Errorf("voie %q : %w", re.Num, err)
 			}
 		}
 		if id := lineRef(n, removed, before); id != "" {
-			return fmt.Errorf("voie %q : son tracé est sur la photo %q, qui est retirée (retirez d'abord le tracé)", re.Num, id)
+			return i18n.Errorf("voie %q : son tracé est sur la photo %q, qui est retirée (retirez d'abord le tracé)", re.Num, id)
 		}
 		content = append(content, n)
 	}
@@ -555,7 +557,7 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 	if e.Abbr != nil {
 		a := strings.TrimSpace(*e.Abbr)
 		if utf8.RuneCountInString(a) > MaxAbbr {
-			return fmt.Errorf("abréviation du secteur %q trop longue (%d caractères au plus)", a, MaxAbbr)
+			return i18n.Errorf("abréviation du secteur %q trop longue (%d caractères au plus)", a, MaxAbbr)
 		}
 		setStr(root, "abbr", a, true, sectorKeyOrder)
 	}
@@ -566,7 +568,7 @@ func applySector(root *yaml.Node, e SectorEdit) error {
 	} else if _, cur := mapGet(root, "borders"); cur != nil {
 		for _, n := range cur.Content {
 			if id := lineRef(n, removed, before); id != "" {
-				return fmt.Errorf("une voie voisine est tracée sur la photo %q, qui est retirée (retirez d'abord son tracé)", id)
+				return i18n.Errorf("une voie voisine est tracée sur la photo %q, qui est retirée (retirez d'abord son tracé)", id)
 			}
 		}
 	}
@@ -594,7 +596,7 @@ func applyBorders(root *yaml.Node, bs []Border, removed map[string]bool, before 
 	for i, b := range bs {
 		b.Sector, b.Route = strings.TrimSpace(b.Sector), strings.TrimSpace(b.Route)
 		if !ValidSlug(b.Sector) || b.Route == "" || b.Line == nil || b.Line.Photo == "" {
-			return fmt.Errorf("voie voisine %d : secteur, numéro et tracé (avec sa photo) obligatoires", i+1)
+			return i18n.Errorf("voie voisine %d : secteur, numéro et tracé (avec sa photo) obligatoires", i+1)
 		}
 		n := old[key(b.Sector, b.Route, b.Line.Photo)]
 		if n == nil {
@@ -609,11 +611,11 @@ func applyBorders(root *yaml.Node, bs []Border, removed map[string]bool, before 
 		l := *b.Line
 		l.From, l.Belays, l.PitchPos, l.NameOnLine, l.NameAt, l.NameSide, l.NameSize, l.GradePos, l.Starts = nil, nil, nil, false, nil, "", nil, nil, nil
 		if err := applyLine(ln, &l, false); err != nil {
-			return fmt.Errorf("voie voisine %s/%s : %w", b.Sector, b.Route, err)
+			return i18n.Errorf("voie voisine %s/%s : %w", b.Sector, b.Route, err)
 		}
 		mapSet(n, "line", ln, borderKeyOrder)
 		if id := lineRef(n, removed, before); id != "" {
-			return fmt.Errorf("voie voisine %s/%s : son tracé est sur la photo %q, qui est retirée", b.Sector, b.Route, id)
+			return i18n.Errorf("voie voisine %s/%s : son tracé est sur la photo %q, qui est retirée", b.Sector, b.Route, id)
 		}
 		seq.Content = append(seq.Content, n)
 	}

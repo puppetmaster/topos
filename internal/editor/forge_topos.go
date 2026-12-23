@@ -216,7 +216,7 @@ func (s *Server) handleForgeTopos(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		repos, err := f.ListRepos(ctx, acct.Token)
 		if err != nil {
-			apiFix(w, 502, fixOf(err), err.Error())
+			apiFix(w, 502, fixOf(err), "%v", err)
 			return
 		}
 		projects, skipped = scanTopoProjects(ctx, f, acct.Token, repos)

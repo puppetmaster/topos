@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"errors"
 	"fmt"
 	"io/fs"
@@ -328,7 +330,7 @@ func EncodeDoc(doc *yaml.Node, valid func([]byte) error) ([]byte, error) {
 }
 
 // ErrSymlinkTarget : le fichier à modifier est un lien symbolique.
-var ErrSymlinkTarget = errors.New("le fichier est un lien symbolique : modification refusée")
+var ErrSymlinkTarget = i18n.New("le fichier est un lien symbolique : modification refusée")
 
 // EditYAMLFile modifie un fichier YAML existant (table) avec edit : commentaires
 // et ordre conservés, ancienne version dans .bak, écriture atomique. modTime doit

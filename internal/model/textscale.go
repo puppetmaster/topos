@@ -1,7 +1,8 @@
 package model
 
 import (
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"math"
 
 	"gopkg.in/yaml.v3"
@@ -33,7 +34,7 @@ func (s *TextScale) UnmarshalYAML(n *yaml.Node) error {
 	case yaml.ScalarNode:
 		var v float64
 		if err := n.Decode(&v); err != nil {
-			return fmt.Errorf("ligne %d : text_scale doit être un nombre ou une table { grade, name, badge }", n.Line)
+			return i18n.Errorf("ligne %d : text_scale doit être un nombre ou une table { grade, name, badge }", n.Line)
 		}
 		*s = TextScale{v, v, v}
 	case yaml.MappingNode:
@@ -49,14 +50,14 @@ func (s *TextScale) UnmarshalYAML(n *yaml.Node) error {
 			case "badge":
 				dst = &s.Badge
 			default:
-				return fmt.Errorf("ligne %d : text_scale : clé inconnue %q (grade|name|badge)", k.Line, k.Value)
+				return i18n.Errorf("ligne %d : text_scale : clé inconnue %q (grade|name|badge)", k.Line, k.Value)
 			}
 			if err := vn.Decode(dst); err != nil {
-				return fmt.Errorf("ligne %d : text_scale.%s doit être un nombre", vn.Line, k.Value)
+				return i18n.Errorf("ligne %d : text_scale.%s doit être un nombre", vn.Line, k.Value)
 			}
 		}
 	default:
-		return fmt.Errorf("ligne %d : text_scale doit être un nombre ou une table { grade, name, badge }", n.Line)
+		return i18n.Errorf("ligne %d : text_scale doit être un nombre ou une table { grade, name, badge }", n.Line)
 	}
 	return nil
 }

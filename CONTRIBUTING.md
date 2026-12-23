@@ -134,7 +134,7 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
 ## Conventions
 
 - **Langue** : documentation, commentaires, messages d'erreur, interface et messages de commit en **français**
-  (accents compris) ; identifiants de code en anglais ou en français selon le paquet, comme l'existant.
+  (accents compris ; l'interface est traduite, voir « Traductions ») ; identifiants de code en anglais ou en français selon le paquet, comme l'existant.
 - **Commits** : un titre court à l'impératif ou nominal (« Éditeur : prolonger un tracé par le pied »), préfixé du
   domaine quand c'est utile (`PDF :`, `Site :`, `Éditeur :`, `CI :`), puis un corps qui explique le pourquoi.
 - **Go** : `gofmt`, `go vet` et `golangci-lint` propres ; erreurs enveloppées avec `%w` ; pas de dépendance nouvelle
@@ -148,6 +148,14 @@ contient que `examples/demo`, à garder petit et représentatif (il sert aux tes
   publié garde le style ES5 (`var`).
   Sous Termux (Android), ESLint tourne mais pas TypeScript (pas de binaire natif pour Android) : `task js` s'arrête après
   ESLint ; `node --check` sur chaque fichier de `internal/editor/web/` vérifie au moins la syntaxe.
+- **Traductions** : le texte français sert de clé. En Go, `i18n.T(lang, "…")` (ou `i18n.S` pour la langue du
+  processus, `i18n.R(r, …)` pour celle d'une requête) et `i18n.Errorf` / `i18n.New` pour les erreurs, traduites à
+  l'affichage ; en JavaScript, `tr('…')` et `trn(n, 'singulier', 'pluriel')` ; dans le HTML statique, l'attribut
+  `data-t`. Les catalogues sont dans `internal/i18n/locales/<langue>/*.json` (`{"français": "traduction"}`, un
+  tableau de formes pour un pluriel). `go test ./internal/i18n` échoue sur une clé manquante, inutilisée ou dont les
+  paramètres diffèrent ; `I18N_DUMP=fichier.json go test ./internal/i18n -run TestKeys` écrit les clés manquantes.
+  Ajouter une langue : copier `locales/en/` sous son code (`de`, `es`…), traduire les valeurs, puis
+  `values-<code>/strings.xml` pour Android ; elle apparaît alors dans le choix de la langue et dans `lang`.
 - **Rendus** : un calcul partagé entre PDF, site et éditeur vit une seule fois en Go (`internal/render`,
   `internal/geom`) ; l'éditeur le demande au serveur plutôt que de le refaire.
 - **Format des fichiers** : une clé ou une valeur nouvelle, qu'une version plus ancienne de croquis ne saurait pas lire,

@@ -29,8 +29,8 @@ public class TopoService extends Service {
         super.onCreate();
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "Éditeur ouvert", NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription("Affichée tant que l'éditeur de topos tourne.");
+            NotificationChannel ch = new NotificationChannel(CHANNEL, getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW);
+            ch.setDescription(getString(R.string.notif_channel_desc));
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         }
@@ -39,8 +39,8 @@ public class TopoService extends Service {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle("Croquis est ouvert")
-                .setContentText("L'éditeur tourne : vos modifications sont enregistrées au fil de l'eau.")
+                .setContentTitle(getString(R.string.notif_title))
+                .setContentText(getString(R.string.notif_text))
                 .setContentIntent(open)
                 .setOngoing(true)
                 .setShowWhen(false)

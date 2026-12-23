@@ -3,6 +3,8 @@
 package pdf
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"fmt"
 	"strings"
 
@@ -165,18 +167,11 @@ func buildAccess(st *model.Site, lang string) (*Access, error) {
 
 // accessLabels : libellés du bloc d'accès (data.json sans coordonnées : inchangé).
 func accessLabels(lang string) map[string]string {
-	if lang == "fr" {
-		return map[string]string{
-			"parking": "Parking", "foot": "Pied de la falaise", "site": "Site",
-			"route_parking": "Itinéraire vers le parking", "route_foot": "Itinéraire vers le pied de la falaise",
-			"route_site": "Itinéraire vers le site", "qr_hint": "Scannez pour ouvrir l'itinéraire",
-		}
-	}
-	return map[string]string{
-		"parking": "Parking", "foot": "Foot of the cliff", "site": "Site",
-		"route_parking": "Directions to the parking", "route_foot": "Directions to the foot of the cliff",
-		"route_site": "Directions to the site", "qr_hint": "Scan to open the directions",
-	}
+	return render.Labels(map[string]string{
+		"parking": i18n.K("Parking"), "foot": i18n.K("Pied de la falaise"), "site": i18n.K("Site"),
+		"route_parking": i18n.K("Itinéraire vers le parking"), "route_foot": i18n.K("Itinéraire vers le pied de la falaise"),
+		"route_site": i18n.K("Itinéraire vers le site"), "qr_hint": i18n.K("Scannez pour ouvrir l'itinéraire"),
+	}, lang)
 }
 
 // WarnItem : une ligne de bandeau d'interdiction. Prefix (« Voies 11, 12 », texte

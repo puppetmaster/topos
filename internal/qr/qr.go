@@ -5,8 +5,7 @@
 package qr
 
 import (
-	"errors"
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
 )
 
 // MaxBytes : longueur maximale du texte (version 10, niveau M).
@@ -25,7 +24,7 @@ var (
 func Encode(text string) ([][]bool, error) {
 	data := []byte(text)
 	if len(data) == 0 {
-		return nil, errors.New("qr : texte vide")
+		return nil, i18n.New("qr : texte vide")
 	}
 	ver := 0
 	for v := 1; v <= maxVersion; v++ {
@@ -39,7 +38,7 @@ func Encode(text string) ([][]bool, error) {
 		}
 	}
 	if ver == 0 {
-		return nil, fmt.Errorf("qr : texte trop long (%d octets, %d au plus)", len(data), MaxBytes)
+		return nil, i18n.Errorf("qr : texte trop long (%d octets, %d au plus)", len(data), MaxBytes)
 	}
 	cw := interleave(ver, dataBits(ver, data))
 

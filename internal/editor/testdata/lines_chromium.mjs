@@ -21,7 +21,7 @@ const profile = path.join(WORK, 'profile');
 fs.mkdirSync(profile, { recursive: true });
 // CI (runner GitHub Ubuntu 24.04) : AppArmor interdit le bac à sable de Chromium ; les pages chargées sont celles
 // de l'éditeur local du test, seules à s'ouvrir.
-const flags = ['--headless', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--disable-gpu'];
+const flags = ['--headless', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--disable-gpu', '--lang=fr', '--accept-lang=fr'];
 if (process.env.CI) flags.push('--no-sandbox');
 const chr = spawn(CHROMIUM, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 let chrErr = '';

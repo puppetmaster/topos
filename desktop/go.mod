@@ -7,6 +7,7 @@ go 1.27.5
 require (
 	github.com/puppetmaster/topos v0.0.0
 	github.com/wailsapp/wails/v3 v3.1.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
@@ -17,7 +18,6 @@ require (
 	github.com/yuin/goldmark v1.8.8 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/image v0.49.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/term v0.49.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

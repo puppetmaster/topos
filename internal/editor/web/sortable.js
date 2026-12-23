@@ -19,7 +19,7 @@ function sortable(container, o) {
   const items = () => [...container.children].filter(c => c.matches(o.itemSel));
   let drag = null, busy = false;
   const live = (() => { let n = document.getElementById('sortlive'); if (!n) { n = h('div', { id: 'sortlive', class: 'sr', 'aria-live': 'polite', role: 'status' }); document.body.append(n); } return n; })();
-  const say = (el, i, n) => { live.textContent = ''; setTimeout(() => { live.textContent = (o.label ? o.label(el) : 'Élément') + ' : position ' + (i + 1) + ' sur ' + n; }, 30); };
+  const say = (el, i, n) => { live.textContent = ''; setTimeout(() => { live.textContent = (o.label ? o.label(el) : tr('Élément')) + tr(' : position {0} sur {1}', i + 1, n); }, 30); };
   const on = () => !o.enabled || o.enabled();
 
   async function apply(from, to, snapshot) {
@@ -30,12 +30,12 @@ function sortable(container, o) {
       await o.onMove(from, to);
       const list = items();
       if (el) say(el, to, list.length);
-      if (o.undo !== false && o.onMove.length >= 2) toast((o.label && el ? o.label(el) + ' déplacé' : 'Ordre modifié') + ' (position ' + (to + 1) + ')', '', { label: 'Annuler', onclick: async () => {
-        try { await o.onMove(to, from); } catch (e) { toast('Impossible d\'annuler : ' + e.message, 'err'); }
+      if (o.undo !== false && o.onMove.length >= 2) toast((o.label && el ? o.label(el) + tr(' déplacé') : tr('Ordre modifié')) + ' (position ' + (to + 1) + ')', '', { label: tr('Annuler'), onclick: async () => {
+        try { await o.onMove(to, from); } catch (e) { toast(tr('Impossible d\'annuler : ') + e.message, 'err'); }
       } });
     } catch (e) {
       if (snapshot) container.replaceChildren(...snapshot.concat([...container.children].filter(c => !c.matches(o.itemSel))));
-      toast('Ordre inchangé : ' + (e && e.message ? e.message : 'échec'), 'err');
+      toast(tr('Ordre inchangé : ') + (e && e.message ? e.message : tr('échec')), 'err');
     } finally { busy = false; }
   }
   const focusKey = k => requestAnimationFrame(() => {
@@ -129,7 +129,7 @@ function sortable(container, o) {
 }
 
 /* Poignée de déplacement : bouton avec son nom (lu par les lecteurs d'écran) ; les flèches la déplacent. */
-const sortHandle = (what, axis) => h('button', { type: 'button', class: 'draghandle', title: 'Glisser pour déplacer, ou flèches ' + (axis === 'x' ? '← →' : '↑ ↓'),
-  'aria-label': 'Déplacer ' + what + ' : glisser, ou flèches ' + (axis === 'x' ? 'gauche et droite' : 'haut et bas'), onclick: ev => ev.stopPropagation() },
+const sortHandle = (what, axis) => h('button', { type: 'button', class: 'draghandle', title: tr('Glisser pour déplacer, ou flèches ') + (axis === 'x' ? '← →' : '↑ ↓'),
+  'aria-label': tr('Déplacer ') + what + tr(' : glisser, ou flèches ') + (axis === 'x' ? tr('gauche et droite') : tr('haut et bas')), onclick: ev => ev.stopPropagation() },
   sv('svg', { width: 14, height: 18, viewBox: '0 0 14 18', 'aria-hidden': 'true', fill: 'currentColor' },
     ...[3, 9, 15].flatMap(y => [sv('circle', { cx: 4, cy: y, r: 1.6 }), sv('circle', { cx: 10, cy: y, r: 1.6 })])));

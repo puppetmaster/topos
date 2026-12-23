@@ -1,10 +1,10 @@
 package hosting
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"crypto/tls"
-	"errors"
-	"fmt"
 	"mime"
 	"net"
 	"net/smtp"
@@ -29,17 +29,17 @@ type SMTP struct {
 func NewSMTP(rawURL, from string) (*SMTP, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || (u.Scheme != "smtp" && u.Scheme != "smtps") || u.Hostname() == "" || u.Port() == "" {
-		return nil, errors.New("SMTP : adresse invalide (smtp://utilisateur:motdepasse@hôte:587 ou smtps://…:465)")
+		return nil, i18n.New("SMTP : adresse invalide (smtp://utilisateur:motdepasse@hôte:587 ou smtps://…:465)")
 	}
 	if from == "" || strings.ContainsAny(from, "\r\n") {
-		return nil, errors.New("SMTP : expéditeur manquant ou invalide")
+		return nil, i18n.New("SMTP : expéditeur manquant ou invalide")
 	}
 	return &SMTP{u: u, from: from}, nil
 }
 
 func (m *SMTP) Send(ctx context.Context, to, subject, body string) error {
 	if strings.ContainsAny(to+subject, "\r\n") {
-		return errors.New("en-tête invalide")
+		return i18n.New("en-tête invalide")
 	}
 	msg := "From: " + m.from + "\r\nTo: " + to + "\r\nSubject: " + mime.QEncoding.Encode("utf-8", subject) +
 		"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\nDate: " +
@@ -64,7 +64,7 @@ func (m *SMTP) Send(ctx context.Context, to, subject, body string) error {
 	defer func() { _ = c.Close() }()
 	if m.u.Scheme == "smtp" {
 		if ok, _ := c.Extension("STARTTLS"); !ok {
-			return errors.New("SMTP : le serveur ne propose pas STARTTLS")
+			return i18n.New("SMTP : le serveur ne propose pas STARTTLS")
 		}
 		if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
 			return err
@@ -73,7 +73,7 @@ func (m *SMTP) Send(ctx context.Context, to, subject, body string) error {
 	if m.u.User != nil {
 		pw, _ := m.u.User.Password()
 		if err := c.Auth(smtp.PlainAuth("", m.u.User.Username(), pw, host)); err != nil {
-			return fmt.Errorf("SMTP : authentification : %w", err)
+			return i18n.Errorf("SMTP : authentification : %w", err)
 		}
 	}
 	addr := m.from

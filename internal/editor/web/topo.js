@@ -10,7 +10,7 @@ const parseCoord = s => { s = s.trim().replace(',', '.'); return /^-?\d+(\.\d+)?
 // Point géographique saisi dans un seul champ « latitude, longitude » (collé depuis une carte : « 47.0987, 4.7763 »).
 // Séparateurs admis : virgule, point-virgule ou espace (virgule décimale comprise : « 47,0987 4,7763 »).
 // parseGeo : null si vide, { lat, lon } si valide, { err } sinon (message clair).
-const GEO_FORMAT = 'Format attendu : latitude, longitude (ex. 47.0987, 4.7763).';
+const GEO_FORMAT = tr('Format attendu : latitude, longitude (ex. 47.0987, 4.7763).');
 function parseGeo(s) {
   s = (s || '').replace(/[°()[\]]/g, ' ').trim();
   if (s === '') return null;
@@ -22,8 +22,8 @@ function parseGeo(s) {
   if (!parts) return { err: GEO_FORMAT };
   const lat = parseCoord(parts[0]), lon = parseCoord(parts[1]);
   if (Number.isNaN(lat) || Number.isNaN(lon)) return { err: GEO_FORMAT };
-  if (!(lat >= -90 && lat <= 90)) return { err: 'Latitude : un nombre entre −90 et 90 (la latitude se donne en premier).' };
-  if (!(lon >= -180 && lon <= 180)) return { err: 'Longitude : un nombre entre −180 et 180.' };
+  if (!(lat >= -90 && lat <= 90)) return { err: tr('Latitude : un nombre entre −90 et 90 (la latitude se donne en premier).') };
+  if (!(lon >= -180 && lon <= 180)) return { err: tr('Longitude : un nombre entre −180 et 180.') };
   return { lat, lon };
 }
 const geoText = l => l ? l.lat + ', ' + l.lon : '';
@@ -37,12 +37,12 @@ function geoField(o) {
     'aria-label': o.label, disabled: !!o.disabled });
   const link = mount(() => {
     const g = parseGeo(o.get()[o.key]);
-    if (!g) return h('span', { class: 'note' }, 'Collez « latitude, longitude » depuis une carte pour vérifier le lieu.');
+    if (!g) return h('span', { class: 'note' }, tr('Collez « latitude, longitude » depuis une carte pour vérifier le lieu.'));
     if (g.err) return null;
-    return h('a', { class: 'btn sm', href: osmLinkURL(g.lat, g.lon), target: '_blank', rel: 'noopener noreferrer' }, 'Voir sur OpenStreetMap ↗');
+    return h('a', { class: 'btn sm', href: osmLinkURL(g.lat, g.lon), target: '_blank', rel: 'noopener noreferrer' }, tr('Voir sur OpenStreetMap ↗'));
   });
   inp.addEventListener('input', () => { o.get()[o.key] = inp.value; o.changed(); link.update(); });
-  const pickBtn = mapButton({ id: 'map-' + o.key, title: o.label + ' : choisir sur la carte', disabled: o.disabled,
+  const pickBtn = mapButton({ id: 'map-' + o.key, title: o.label + tr(' : choisir sur la carte'), disabled: o.disabled,
     point: () => { const g = parseGeo(o.get()[o.key]); return g && !g.err ? g : null; }, near: o.near,
     set: p => { inp.value = geoText(p); o.get()[o.key] = inp.value; o.changed(true); link.update(); } });
   inp.addEventListener('change', () => { // valeur valide : écriture normalisée « lat, lon »
@@ -55,8 +55,8 @@ function geoField(o) {
 function knownPoints(F, skip) {
   const out = [];
   const a = parseCoord(F.lat || ''), b = parseCoord(F.lon || '');
-  if (skip !== 'location' && a >= -90 && a <= 90 && b >= -180 && b <= 180) out.push({ lat: a, lon: b, label: 'Position du site' });
-  for (const [k, label] of [['parking', 'Parking'], ['foot', 'Pied de la falaise']]) {
+  if (skip !== 'location' && a >= -90 && a <= 90 && b >= -180 && b <= 180) out.push({ lat: a, lon: b, label: tr('Position du site') });
+  for (const [k, label] of [['parking', tr('Parking')], ['foot', tr('Pied de la falaise')]]) {
     const g = k !== skip ? parseGeo(F[k]) : null;
     if (g && !g.err) out.push({ lat: g.lat, lon: g.lon, label });
   }
@@ -64,7 +64,7 @@ function knownPoints(F, skip) {
 }
 // Bouton de carte des champs Latitude / Longitude séparés (position du site ou du topo hérité).
 function latLonMapButton(getF, latInp, lonInp, changed, after, disabled) {
-  return mapButton({ id: 'map-location', title: 'Position : choisir sur la carte', disabled,
+  return mapButton({ id: 'map-location', title: tr('Position : choisir sur la carte'), disabled,
     point: () => { const F = getF(), a = parseCoord(F.lat), b = parseCoord(F.lon); return a >= -90 && a <= 90 && b >= -180 && b <= 180 ? { lat: a, lon: b } : null; },
     near: () => knownPoints(getF(), 'location'),
     set: p => { const F = getF(); F.lat = latInp.value = String(p.lat); F.lon = lonInp.value = String(p.lon); changed(true); after(); } });
@@ -95,16 +95,16 @@ const fmtSize = n => n > 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' Mo' : Math.max
 function pickImage(kind, current, site) {
   return new Promise(resolve => {
     const prev = document.activeElement;
-    const grid = h('div', { class: 'imggrid', role: 'listbox', 'aria-label': 'Images disponibles' }, h('p', { class: 'note' }, 'Chargement…'));
+    const grid = h('div', { class: 'imggrid', role: 'listbox', 'aria-label': tr('Images disponibles') }, h('p', { class: 'note' }, tr('Chargement…')));
     const msg = h('p', { class: 'note', 'aria-live': 'polite' });
     const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', hidden: true, onchange: upload });
-    const upBtn = h('button', { class: 'btn primary', onclick: () => file.click() }, 'Envoyer une image…');
+    const upBtn = h('button', { class: 'btn primary', onclick: () => file.click() }, tr('Envoyer une image…'));
     const box = h('div', { class: 'modal dlg', onclick: ev => { if (ev.target === box) done(null); } },
-      h('div', { class: 'box wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': kind === 'page' ? 'Choisir une image' : kind === 'cover' ? 'Choisir la couverture' : kind === 'thumb' ? 'Choisir la vignette' : kind === 'banner' ? 'Choisir la bannière' : 'Choisir le panorama' },
-        h('h2', null, kind === 'page' ? 'Image de la page' : kind === 'cover' ? 'Image de couverture' : kind === 'thumb' ? 'Vignette du site' : kind === 'banner' ? 'Bannière du site web' : 'Image de panorama'),
-        h('p', { class: 'note' }, (site ? 'Images du site et du dossier images/ du topo. Un envoi les ajoute à celles du site' : 'Images du dossier images/. Un envoi les y ajoute') + ' (JPEG, PNG, WebP ou GIF ; plafonds de taille habituels).'),
+      h('div', { class: 'box wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': kind === 'page' ? tr('Choisir une image') : kind === 'cover' ? tr('Choisir la couverture') : kind === 'thumb' ? tr('Choisir la vignette') : kind === 'banner' ? tr('Choisir la bannière') : tr('Choisir le panorama') },
+        h('h2', null, kind === 'page' ? tr('Image de la page') : kind === 'cover' ? tr('Image de couverture') : kind === 'thumb' ? tr('Vignette du site') : kind === 'banner' ? tr('Bannière du site web') : tr('Image de panorama')),
+        h('p', { class: 'note' }, (site ? tr('Images du site et du dossier images/ du topo. Un envoi les ajoute à celles du site') : tr('Images du dossier images/. Un envoi les y ajoute')) + tr(' (JPEG, PNG, WebP ou GIF ; plafonds de taille habituels).')),
         grid, msg,
-        h('p', { class: 'dlgactions' }, upBtn, file, h('button', { class: 'btn', onclick: () => done('none') }, 'Aucune image'), h('button', { class: 'btn', onclick: () => done(null) }, 'Annuler'))));
+        h('p', { class: 'dlgactions' }, upBtn, file, h('button', { class: 'btn', onclick: () => done('none') }, tr('Aucune image')), h('button', { class: 'btn', onclick: () => done(null) }, tr('Annuler')))));
     function onkey(ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(null); } }
     function done(v) { document.removeEventListener('keydown', onkey, true); box.remove(); if (prev && prev.focus) prev.focus(); resolve(v); }
     async function upload() {
@@ -112,23 +112,23 @@ function pickImage(kind, current, site) {
       if (!f) return;
       const fd = new FormData();
       fd.append('kind', kind); fd.append('file', f); if (site) fd.append('site', site);
-      upBtn.disabled = true; msg.textContent = 'Envoi…';
+      upBtn.disabled = true; msg.textContent = tr('Envoi…');
       try {
         const r = await api('/api/topo/upload', { method: 'POST', body: fd });
         done({ path: r.path, url: r.url, w: r.w, h: r.h });
-      } catch (e) { msg.textContent = 'Envoi impossible : ' + e.message; msg.classList.add('warn'); upBtn.disabled = false; }
+      } catch (e) { msg.textContent = tr('Envoi impossible : ') + e.message; msg.classList.add('warn'); upBtn.disabled = false; }
     }
     document.addEventListener('keydown', onkey, true);
     document.body.append(box);
     upBtn.focus();
     api('/api/images' + (site ? '?site=' + encodeURIComponent(site) : '')).then(r => {
-      if (!r.images.length) { grid.replaceChildren(h('p', { class: 'note' }, 'Aucune image dans images/ : envoyez-en une.')); return; }
+      if (!r.images.length) { grid.replaceChildren(h('p', { class: 'note' }, tr('Aucune image dans images/ : envoyez-en une.'))); return; }
       grid.replaceChildren(...r.images.map(im => h('button', { class: 'imgcell' + (im.path === current ? ' cur' : ''), role: 'option', 'aria-selected': im.path === current,
         title: im.path, onclick: () => done({ path: im.path, url: im.url, w: im.w, h: im.h }) },
         h('img', { src: im.thumb, alt: '', loading: 'lazy', decoding: 'async' }),
         h('span', { class: 'imgname' }, im.path.replace(/^images\//, '')),
         h('span', { class: 'imgmeta' }, `${im.w}×${im.h} · ${fmtSize(im.size)}`))));
-    }).catch(e => { grid.replaceChildren(h('p', { class: 'note warn' }, 'Liste impossible : ' + e.message)); });
+    }).catch(e => { grid.replaceChildren(h('p', { class: 'note warn' }, tr('Liste impossible : ') + e.message)); });
   });
 }
 
@@ -152,7 +152,7 @@ function mdNode(n) {
     case 'code': return h('code', null, n.x || '');
     case 'a':
       if (n.href && HREF_OK.test(n.href)) return h('a', { href: n.href, target: '_blank', rel: 'noopener noreferrer' }, kids());
-      return h('span', { class: 'lnk', title: n.to ? 'Lien relatif : ' + n.to : '' }, kids());
+      return h('span', { class: 'lnk', title: n.to ? tr('Lien relatif : ') + n.to : '' }, kids());
     default: return null; // type inconnu : ignoré
   }
 }
@@ -169,8 +169,8 @@ function orderList(items, onOrder) {
       ondrop: ev => { ev.preventDefault(); const from = dragFrom; dragFrom = -1; ev.currentTarget.classList.remove('over'); if (from < 0 || from === i) return; const k = items.map(x => x.key); const [m] = k.splice(from, 1); k.splice(i, 0, m); onOrder(k); },
       ondragend: () => { dragFrom = -1; } },
       h('span', { class: 'grip', 'aria-hidden': 'true' }, '⠿'), h('span', { class: 'secname' }, s.name),
-      h('button', { class: 'btn sm icon', title: 'Monter', 'aria-label': 'Monter ' + s.name, disabled: i === 0, onclick: () => move(-1) }, '↑'),
-      h('button', { class: 'btn sm icon', title: 'Descendre', 'aria-label': 'Descendre ' + s.name, disabled: i === items.length - 1, onclick: () => move(1) }, '↓'));
+      h('button', { class: 'btn sm icon', title: tr('Monter'), 'aria-label': tr('Monter ') + s.name, disabled: i === 0, onclick: () => move(-1) }, '↑'),
+      h('button', { class: 'btn sm icon', title: tr('Descendre'), 'aria-label': tr('Descendre ') + s.name, disabled: i === items.length - 1, onclick: () => move(1) }, '↓'));
   }));
 }
 PAGES['topo-infos'] = async function topoInfosPage(key) {
@@ -178,7 +178,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   app.className = '';
   let meta;
   try { meta = await api('/api/topo/meta'); } catch (e) {
-    errorPage('Informations indisponibles', 'Impossible de charger les informations de ce topo : ' + e.message, null, { label: 'Topos', href: '/edit' });
+    errorPage(tr('Informations indisponibles'), tr('Impossible de charger les informations de ce topo : ') + e.message, null, { label: tr('Topos'), href: '/edit' });
     return;
   }
 
@@ -264,19 +264,19 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   }
   function validate() {
     for (const k of Object.keys(errs)) delete errs[k];
-    if (F.title.trim() === '') errs.title = 'Le titre est obligatoire.';
-    if (!validDate(F.date)) errs.date = 'Format AAAA-MM ou AAAA-MM-JJ (date existante).';
+    if (F.title.trim() === '') errs.title = tr('Le titre est obligatoire.');
+    if (!validDate(F.date)) errs.date = tr('Format AAAA-MM ou AAAA-MM-JJ (date existante).');
     const la = F.lat.trim(), lo = F.lon.trim();
     if (la !== '' || lo !== '') {
       const a = parseCoord(la), b = parseCoord(lo);
-      if (la === '' || lo === '') errs.lat = 'Renseignez la latitude et la longitude, ou videz les deux.';
-      else if (!(a >= -90 && a <= 90)) errs.lat = 'Latitude : un nombre entre −90 et 90.';
-      else if (!(b >= -180 && b <= 180)) errs.lon = 'Longitude : un nombre entre −180 et 180.';
+      if (la === '' || lo === '') errs.lat = tr('Renseignez la latitude et la longitude, ou videz les deux.');
+      else if (!(a >= -90 && a <= 90)) errs.lat = tr('Latitude : un nombre entre −90 et 90.');
+      else if (!(b >= -180 && b <= 180)) errs.lon = tr('Longitude : un nombre entre −180 et 180.');
     }
     if (!meta.multi) for (const k of ['parking', 'foot']) { const e = geoErr(F[k]); if (e) errs[k] = e; }
     F.authors.forEach((a, i) => {
-      if (a.role.trim() === '') errs['role' + i] = 'Rôle vide.';
-      else if (splitNames(a.names).length === 0) errs['names' + i] = 'Au moins un nom.';
+      if (a.role.trim() === '') errs['role' + i] = tr('Rôle vide.');
+      else if (splitNames(a.names).length === 0) errs['names' + i] = tr('Au moins un nom.');
     });
     FE.paint(errs);
   }
@@ -311,11 +311,11 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   }
   function gradeWarning() {
     if (F.grading === grading0()) return [];
-    const out = [h('p', { class: 'note warn' }, 'Changer de système réinterprète toutes les cotations des voies : elles ne sont pas converties, seule leur lecture change.')];
-    if (!impact) out.push(h('p', { class: 'note' }, 'Vérification…'));
+    const out = [h('p', { class: 'note warn' }, tr('Changer de système réinterprète toutes les cotations des voies : elles ne sont pas converties, seule leur lecture change.'))];
+    if (!impact) out.push(h('p', { class: 'note' }, tr('Vérification…')));
     else if (impact.error) out.push(h('p', { class: 'note warn' }, impact.error));
-    else if (impact.unreadable === 0) out.push(h('p', { class: 'note ok' }, `Les ${impact.total} cotations existantes restent lisibles.`));
-    else out.push(h('p', { class: 'note warn strong' }, `${impact.unreadable} cotation${impact.unreadable > 1 ? 's' : ''} sur ${impact.total} ne seraient plus lisibles (la page web et le PDF refuseraient de se construire tant qu'elles ne sont pas corrigées).`),
+    else if (impact.unreadable === 0) out.push(h('p', { class: 'note ok' }, tr('Les {0} cotations existantes restent lisibles.', impact.total)));
+    else out.push(h('p', { class: 'note warn strong' }, trn(impact.unreadable, '{0} cotation sur {1} ne serait plus lisible (la page web et le PDF refuseraient de se construire tant qu\'elle n\'est pas corrigée).', '{0} cotations sur {1} ne seraient plus lisibles (la page web et le PDF refuseraient de se construire tant qu\'elles ne sont pas corrigées).', impact.unreadable, impact.total)),
       h('ul', { class: 'exlist' }, impact.examples.map(x => h('li', null, x))));
     return out;
   }
@@ -333,22 +333,22 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   }
   function licenseCard() {
     const mode = () => F.license === '' && !licOther ? 'none' : (meta.licenses.includes(F.license) && !licOther ? F.license : 'other');
-    const sel = h('select', { 'aria-label': 'Licence', onchange: () => {
+    const sel = h('select', { 'aria-label': tr('Licence'), onchange: () => {
       if (sel.value === 'none') { F.license = ''; licOther = false; } else if (sel.value === 'other') { licOther = true; if (meta.licenses.includes(F.license)) F.license = ''; } else { F.license = sel.value; licOther = false; }
       changed(true); el.licBox.update(); scheduleLicense();
-    } }, [h('option', { value: 'none' }, 'Aucune'), ...meta.licenses.map(l => h('option', { value: l }, l)), h('option', { value: 'other' }, 'Autre (texte libre)…')]);
+    } }, [h('option', { value: 'none' }, tr('Aucune')), ...meta.licenses.map(l => h('option', { value: l }, l)), h('option', { value: 'other' }, tr('Autre (texte libre)…'))]);
     el.licBox = mount(() => {
       sel.value = mode();
-      const txt = h('input', { type: 'text', value: F.license, maxlength: lim.license, placeholder: 'ex. Tous droits réservés', 'aria-label': 'Texte de la licence', autocomplete: 'off',
+      const txt = h('input', { type: 'text', value: F.license, maxlength: lim.license, placeholder: tr('ex. Tous droits réservés'), 'aria-label': tr('Texte de la licence'), autocomplete: 'off',
         oninput: () => { F.license = txt.value; changed(); scheduleLicense(); } });
-      return [fld('Licence', sel), mode() === 'other' ? fld('Texte de la licence', txt) : null];
+      return [fld(tr('Licence'), sel), mode() === 'other' ? fld(tr('Texte de la licence'), txt) : null];
     });
     el.licInfo = mount(() => {
-      if (F.license.trim() === '') return h('p', { class: 'note' }, 'Aucune licence affichée.');
-      if (!licURL) return h('p', { class: 'note' }, 'Texte libre : affiché tel quel, sans lien.');
-      return h('p', { class: 'note' }, 'Adresse utilisée dans la page web et le PDF : ', h('a', { href: licURL, target: '_blank', rel: 'noopener noreferrer' }, licURL));
+      if (F.license.trim() === '') return h('p', { class: 'note' }, tr('Aucune licence affichée.'));
+      if (!licURL) return h('p', { class: 'note' }, tr('Texte libre : affiché tel quel, sans lien.'));
+      return h('p', { class: 'note' }, tr('Adresse utilisée dans la page web et le PDF : '), h('a', { href: licURL, target: '_blank', rel: 'noopener noreferrer' }, licURL));
     });
-    return card('Licence', el.licBox, el.licInfo);
+    return card(tr('Licence'), el.licBox, el.licInfo);
   }
 
   // ----- localisation -----
@@ -360,29 +360,29 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function locationCard() {
     const mk = (key, label, ph) => { const i = h('input', { type: 'text', inputMode: 'decimal', value: F[key], placeholder: ph, autocomplete: 'off', 'aria-label': label,
       oninput: () => { F[key] = i.value; changed(); el.osm.update(); } }); return i; };
-    const lat = mk('lat', 'Latitude', 'ex. 47.10'), lon = mk('lon', 'Longitude', 'ex. 4.78');
-    el.osm = mount(() => { const u = osmURL(); return u ? h('a', { class: 'btn sm', href: u, target: '_blank', rel: 'noopener noreferrer' }, 'Voir sur OpenStreetMap ↗') : h('span', { class: 'note' }, 'Renseignez les deux coordonnées pour voir le lieu.'); });
-    return card('Lieu',
-      h('div', { class: 'row2' }, fld('Latitude (°)', lat), fld('Longitude (°)', lon)),
+    const lat = mk('lat', tr('Latitude'), 'ex. 47.10'), lon = mk('lon', tr('Longitude'), 'ex. 4.78');
+    el.osm = mount(() => { const u = osmURL(); return u ? h('a', { class: 'btn sm', href: u, target: '_blank', rel: 'noopener noreferrer' }, tr('Voir sur OpenStreetMap ↗')) : h('span', { class: 'note' }, tr('Renseignez les deux coordonnées pour voir le lieu.')); });
+    return card(tr('Lieu'),
+      h('div', { class: 'row2' }, fld(tr('Latitude (°)'), lat), fld(tr('Longitude (°)'), lon)),
       errSlot('lat', lat), errSlot('lon', lon),
-      h('p', { class: 'note' }, 'Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer le lieu.'),
+      h('p', { class: 'note' }, tr('Degrés décimaux (ex. 47.10). Videz les deux champs pour retirer le lieu.')),
       h('div', { class: 'geobtns' }, latLonMapButton(() => F, lat, lon, changed, () => el.osm.update()), el.osm));
   }
   // accès : parking de départ et pied de la falaise (un champ « latitude, longitude » chacun)
   function accessCard() {
     const mk = (key, label, note) => geoField({ get: () => F, key, label, changed, errSlot, note, near: () => knownPoints(F, key) });
-    return card('Accès',
-      mk('parking', 'Parking', 'Point de départ de l\'approche : « latitude, longitude », choisi sur la carte ou collé. Videz le champ pour le retirer.'),
-      mk('foot', 'Pied de la falaise', 'Point d\'accès au pied de la falaise ; même format. Le PDF et la page web en tirent un itinéraire.'));
+    return card(tr('Accès'),
+      mk('parking', tr('Parking'), tr('Point de départ de l\'approche : « latitude, longitude », choisi sur la carte ou collé. Videz le champ pour le retirer.')),
+      mk('foot', tr('Pied de la falaise'), tr('Point d\'accès au pied de la falaise ; même format. Le PDF et la page web en tirent un itinéraire.')));
   }
 
   // ----- images (couverture, panorama) -----
-  const GRADING_LABEL = { french: 'Française (6a, 7b+…)', uiaa: 'UIAA (V, VII+…)', yds: 'Américaine YDS (5.10a…)', font: 'Fontainebleau (6A, 7B+…)' };
+  const GRADING_LABEL = { french: tr('Française (6a, 7b+…)'), uiaa: tr('UIAA (V, VII+…)'), yds: tr('Américaine YDS (5.10a…)'), font: tr('Fontainebleau (6A, 7B+…)') };
   function imageRow(kind, pathKey, urlKey, label) {
     return mount(() => {
       const has = F[pathKey] !== '';
       return h('div', { class: 'imgrow' },
-        h('div', { class: 'imgprev' }, has && F[urlKey] ? h('img', { src: thumb(F[urlKey]), alt: label }) : h('span', { class: 'note' }, 'aucune')),
+        h('div', { class: 'imgprev' }, has && F[urlKey] ? h('img', { src: thumb(F[urlKey]), alt: label }) : h('span', { class: 'note' }, tr('aucune'))),
         h('div', { class: 'imginfo' },
           h('strong', null, label),
           h('div', { class: 'imgbtns' },
@@ -391,27 +391,27 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
               if (r === null) return;
               if (r === 'none') { F[pathKey] = ''; F[urlKey] = ''; if (kind === 'panorama') { F.panoCaption = ''; F.panoAnnots = []; } } else { F[pathKey] = r.path; F[urlKey] = r.url; }
               changed(true); el.images.update();
-            } }, has ? 'Changer…' : 'Choisir…'),
+            } }, has ? tr('Changer…') : tr('Choisir…')),
             has && kind === 'panorama' && F[urlKey] ? annotPanoramaButton(F[urlKey], F.panoAnnots, l => { F.panoAnnots = l; changed(true); el.images.update(); }) : null,
-            has ? h('button', { class: 'btn sm danger', onclick: () => { F[pathKey] = ''; F[urlKey] = ''; if (kind === 'panorama') { F.panoCaption = ''; F.panoAnnots = []; } changed(true); el.images.update(); } }, 'Aucune') : null)));
+            has ? h('button', { class: 'btn sm danger', onclick: () => { F[pathKey] = ''; F[urlKey] = ''; if (kind === 'panorama') { F.panoCaption = ''; F.panoAnnots = []; } changed(true); el.images.update(); } }, tr('Aucune')) : null)));
     });
   }
   // Plusieurs sites (ou bibliothèque) : la position et le panorama d'un site se règlent sur sa page ; le panorama d'ici est celui du topo entier.
   function sitesNoteCard() {
-    return card('Lieu',
-      h('p', { class: 'note' }, (topo.inLibrary ? 'Les sites sont partagés entre topos : ' : 'Ce topo a plusieurs sites : ') + 'la position (latitude, longitude), le panorama, la description et l\'accès de chaque site se règlent sur sa page' + (topo.inLibrary ? ' (le changement vaut dans tous les topos qui utilisent le site).' : '.')),
+    return card(tr('Lieu'),
+      h('p', { class: 'note' }, (topo.inLibrary ? tr('Les sites sont partagés entre topos : ') : tr('Ce topo a plusieurs sites : ')) + tr('la position (latitude, longitude), le panorama, la description et l\'accès de chaque site se règlent sur sa page') + (topo.inLibrary ? tr(' (le changement vaut dans tous les topos qui utilisent le site).') : '.')),
       h('ul', { class: 'sitelinks' }, topo.sites.map(st => h('li', null, h('a', { href: siteURL(st.slug), onclick: ev => { if (!guard(siteURL(st.slug))) ev.preventDefault(); } }, st.name)))));
   }
   function imagesCard() {
     el.images = mount(() => {
       // Couverture du PDF : une image (rien n'est écrit dessus) et/ou des textes composés (coverEditor) ; sans
       // rien, la couverture générée (titre, sous-titre, auteurs et date sur une mosaïque de photos du topo).
-      const cap = h('input', { type: 'text', value: F.panoCaption, maxlength: lim.caption, disabled: F.panoImage === '', placeholder: 'Légende du panorama', autocomplete: 'off', 'aria-label': 'Légende du panorama',
+      const cap = h('input', { type: 'text', value: F.panoCaption, maxlength: lim.caption, disabled: F.panoImage === '', placeholder: tr('Légende du panorama'), autocomplete: 'off', 'aria-label': tr('Légende du panorama'),
         oninput: () => { F.panoCaption = cap.value; changed(); } });
       const d = F.coverDesign || {};
       const composed = F.cover !== '' || (d.texts || []).length > 0 || !!d.color;
       const compose = async () => {
-        const r = await coverEditor({ title: 'Couverture du topo', image: F.cover ? { path: F.cover, url: coverImgURL(F.coverURL, 1600) } : null,
+        const r = await coverEditor({ title: tr('Couverture du topo'), image: F.cover ? { path: F.cover, url: coverImgURL(F.coverURL, 1600) } : null,
           aspect: meta.cover_aspect, design: F.coverDesign, defaultText: F.title });
         if (r === null) return;
         F.coverDesign = r.design;
@@ -420,67 +420,67 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       };
       return [
         h('div', { class: 'imgrow covrow' },
-          h('button', { class: 'cvprevbtn', title: 'Composer la couverture', 'aria-label': 'Composer la couverture', onclick: compose },
+          h('button', { class: 'cvprevbtn', title: tr('Composer la couverture'), 'aria-label': tr('Composer la couverture'), onclick: compose },
             coverThumb({ design: d, image: coverImgURL(F.coverURL, 480), aspect: meta.cover_aspect,
-              generated: h('span', { class: 'note' }, 'générée') })),
+              generated: h('span', { class: 'note' }, tr('générée')) })),
           h('div', { class: 'imginfo' },
-            h('strong', null, 'Couverture du PDF'),
+            h('strong', null, tr('Couverture du PDF')),
             h('div', { class: 'imgbtns' },
-              h('button', { class: 'btn sm primary', onclick: compose }, 'Composer…'),
+              h('button', { class: 'btn sm primary', onclick: compose }, tr('Composer…')),
               h('button', { class: 'btn sm', onclick: async () => {
                 const r = await pickImage('cover', F.cover);
                 if (r === null) return;
                 if (r === 'none') { F.cover = ''; F.coverURL = ''; } else { F.cover = r.path; F.coverURL = r.url; }
                 changed(true); el.images.update();
-              } }, F.cover ? 'Changer l\'image…' : 'Image…'),
-              F.cover ? h('button', { class: 'btn sm danger', onclick: () => { F.cover = ''; F.coverURL = ''; changed(true); el.images.update(); } }, 'Sans image') : null,
-              composed && !F.cover ? h('button', { class: 'btn sm', onclick: () => { F.coverDesign = {}; changed(true); el.images.update(); } }, 'Couverture générée') : null),
-            h('p', { class: 'note' }, F.cover ? 'L\'image est imprimée telle quelle, rien n\'y est écrit : ajoutez vos textes avec « Composer… ».'
-              : composed ? 'Couverture composée sur un aplat de couleur.'
-              : 'Générée : titre, sous-titre, auteurs et date sur une mosaïque de vos photos. « Composer… » pour la faire vous-même.'))),
+              } }, F.cover ? tr('Changer l\'image…') : tr('Image…')),
+              F.cover ? h('button', { class: 'btn sm danger', onclick: () => { F.cover = ''; F.coverURL = ''; changed(true); el.images.update(); } }, tr('Sans image')) : null,
+              composed && !F.cover ? h('button', { class: 'btn sm', onclick: () => { F.coverDesign = {}; changed(true); el.images.update(); } }, tr('Couverture générée')) : null),
+            h('p', { class: 'note' }, F.cover ? tr('L\'image est imprimée telle quelle, rien n\'y est écrit : ajoutez vos textes avec « Composer… ».')
+              : composed ? tr('Couverture composée sur un aplat de couleur.')
+              : tr('Générée : titre, sous-titre, auteurs et date sur une mosaïque de vos photos. « Composer… » pour la faire vous-même.')))),
         h('hr'),
-        imageRow('banner', 'banner', 'bannerURL', 'Bannière du site web'),
-        h('p', { class: 'note' }, F.banner ? 'Grande image en tête de l\'accueil du site web, titre et chiffres clés par-dessus.'
-          : 'Aucune : l\'accueil du site web montre ' + (F.cover ? 'l\'image de couverture.' : 'une mosaïque des photos des sites (ou le panorama).')),
+        imageRow('banner', 'banner', 'bannerURL', tr('Bannière du site web')),
+        h('p', { class: 'note' }, F.banner ? tr('Grande image en tête de l\'accueil du site web, titre et chiffres clés par-dessus.')
+          : tr('Aucune : l\'accueil du site web montre ') + (F.cover ? tr('l\'image de couverture.') : tr('une mosaïque des photos des sites (ou le panorama).'))),
         h('hr'),
-        imageRow('panorama', 'panoImage', 'panoURL', meta.multi ? 'Panorama du topo' : 'Panorama'),
-        fld('Légende', cap),
-        meta.multi ? h('p', { class: 'note' }, 'Vue générale du topo entier. Chaque site a son propre panorama, sur sa page.') : null,
+        imageRow('panorama', 'panoImage', 'panoURL', meta.multi ? tr('Panorama du topo') : tr('Panorama')),
+        fld(tr('Légende'), cap),
+        meta.multi ? h('p', { class: 'note' }, tr('Vue générale du topo entier. Chaque site a son propre panorama, sur sa page.')) : null,
       ];
     });
-    return card('Images', el.images);
+    return card(tr('Images'), el.images);
   }
 
   // ----- crédits -----
   function creditsCard() {
     el.credits = mount(() => {
       const rows = F.authors.map((a, i) => {
-        const role = h('input', { type: 'text', value: a.role, maxlength: lim.credit_text, placeholder: 'Rôle (ex. Photos)', 'aria-label': 'Rôle ' + (i + 1), autocomplete: 'off',
+        const role = h('input', { type: 'text', value: a.role, maxlength: lim.credit_text, placeholder: tr('Rôle (ex. Photos)'), 'aria-label': tr('Rôle ') + (i + 1), autocomplete: 'off',
           oninput: () => { a.role = role.value; changed(); } });
-        const names = h('input', { type: 'text', value: a.names, placeholder: 'Noms, séparés par des virgules', 'aria-label': 'Noms du rôle ' + (i + 1), autocomplete: 'off',
+        const names = h('input', { type: 'text', value: a.names, placeholder: tr('Noms, séparés par des virgules'), 'aria-label': tr('Noms du rôle ') + (i + 1), autocomplete: 'off',
           oninput: () => { a.names = names.value; changed(); chips.update(); } });
         const chips = mount(() => h('div', { class: 'chips' }, splitNames(a.names).map(n => h('span', { class: 'chip' }, n))));
         const move = d => { const j = i + d; [F.authors[i], F.authors[j]] = [F.authors[j], F.authors[i]]; changed(true); el.credits.update(); };
         return h('div', { class: 'credit' },
           h('div', { class: 'creditrow' }, role,
-            h('button', { class: 'btn sm icon', title: 'Monter', 'aria-label': 'Monter le rôle ' + (i + 1), disabled: i === 0, onclick: () => move(-1) }, '↑'),
-            h('button', { class: 'btn sm icon', title: 'Descendre', 'aria-label': 'Descendre le rôle ' + (i + 1), disabled: i === F.authors.length - 1, onclick: () => move(1) }, '↓'),
-            h('button', { class: 'btn sm icon danger', title: 'Retirer ce rôle', 'aria-label': 'Retirer le rôle ' + (i + 1), onclick: () => { F.authors.splice(i, 1); changed(true); el.credits.update(); } }, icon('close', 14))),
+            h('button', { class: 'btn sm icon', title: tr('Monter'), 'aria-label': tr('Monter le rôle ') + (i + 1), disabled: i === 0, onclick: () => move(-1) }, '↑'),
+            h('button', { class: 'btn sm icon', title: tr('Descendre'), 'aria-label': tr('Descendre le rôle ') + (i + 1), disabled: i === F.authors.length - 1, onclick: () => move(1) }, '↓'),
+            h('button', { class: 'btn sm icon danger', title: tr('Retirer ce rôle'), 'aria-label': tr('Retirer le rôle ') + (i + 1), onclick: () => { F.authors.splice(i, 1); changed(true); el.credits.update(); } }, icon('close', 14))),
           errSlot('role' + i, role), names, errSlot('names' + i, names), chips);
       });
       return [
         ...rows,
-        h('button', { class: 'btn sm', disabled: F.authors.length >= lim.credits, onclick: () => { F.authors.push({ orig: -1, role: '', names: '' }); changed(true); el.credits.update(); validate(); } }, '+ Ajouter un rôle'),
+        h('button', { class: 'btn sm', disabled: F.authors.length >= lim.credits, onclick: () => { F.authors.push({ orig: -1, role: '', names: '' }); changed(true); el.credits.update(); validate(); } }, tr('+ Ajouter un rôle')),
       ];
     });
     const ops = meta.openers.length
-      ? h('div', { class: 'chips' }, meta.openers.map(o => h('span', { class: 'chip', title: o.count + ' voie' + (o.count > 1 ? 's' : '') }, o.name, h('b', null, ' ' + o.count))))
-      : h('p', { class: 'note' }, 'Aucun ouvreur renseigné sur les voies.');
-    return card('Crédits',
-      h('p', { class: 'note' }, 'Chaque rôle apparaît sur la page de crédits du PDF et du site, dans cet ordre.'),
+      ? h('div', { class: 'chips' }, meta.openers.map(o => h('span', { class: 'chip', title: trn(o.count, '{0} voie', '{0} voies', o.count) }, o.name, h('b', null, ' ' + o.count))))
+      : h('p', { class: 'note' }, tr('Aucun ouvreur renseigné sur les voies.'));
+    return card(tr('Crédits'),
+      h('p', { class: 'note' }, tr('Chaque rôle apparaît sur la page de crédits du PDF et du site, dans cet ordre.')),
       el.credits,
-      h('h3', null, 'Ouvreurs des voies (information)'),
-      h('p', { class: 'note' }, 'Calculés à partir des voies de tous les secteurs, comme la page web et le PDF le font ; à modifier dans l\'éditeur de secteur.'),
+      h('h3', null, tr('Ouvreurs des voies (information)')),
+      h('p', { class: 'note' }, tr('Calculés à partir des voies de tous les secteurs, comme la page web et le PDF le font ; à modifier dans l\'éditeur de secteur.')),
       ops);
   }
 
@@ -489,10 +489,10 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function introCard() {
     const words = (F.intro.match(/[\p{L}\p{N}]+/gu) || []).length;
     const start = F.intro.trim().split('\n').filter(l => l.trim()).slice(0, 3).join(' ').replace(/[*_#>`]/g, '');
-    return h('section', { class: 'tcard intro' }, h('h2', null, 'Introduction'),
-      h('p', { class: 'note' }, 'Texte affiché au début du topo, sur la page web et dans le PDF. Elle s\'écrit dans l\'onglet Pages, comme les pages des sites.'),
-      F.intro.trim() ? h('blockquote', { class: 'introsum' }, start.length > 280 ? start.slice(0, 280) + '…' : start) : h('p', { class: 'note' }, 'Pas encore d\'introduction.'),
-      h('p', null, h('a', { class: 'btn accent', id: 'open-intro', href: topoURL(key, '_pages/intro') }, F.intro.trim() ? 'Écrire l\'introduction →' : 'Écrire une introduction →'),
+    return h('section', { class: 'tcard intro' }, h('h2', null, tr('Introduction')),
+      h('p', { class: 'note' }, tr('Texte affiché au début du topo, sur la page web et dans le PDF. Elle s\'écrit dans l\'onglet Pages, comme les pages des sites.')),
+      F.intro.trim() ? h('blockquote', { class: 'introsum' }, start.length > 280 ? start.slice(0, 280) + '…' : start) : h('p', { class: 'note' }, tr('Pas encore d\'introduction.')),
+      h('p', null, h('a', { class: 'btn accent', id: 'open-intro', href: topoURL(key, '_pages/intro') }, F.intro.trim() ? tr('Écrire l\'introduction →') : tr('Écrire une introduction →')),
         F.intro.trim() ? h('span', { class: 'note' }, ' ' + words + (words > 1 ? ' mots' : ' mot')) : null));
   }
 
@@ -500,20 +500,20 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function buildBody() {
     FE.clear();
     el.gradeWarn = mount(gradeWarning);
-    const grading = selectField('grading', 'Système de cotation', meta.gradings.map(g => [g, GRADING_LABEL[g] || g]), () => { scheduleImpact(); el.gradeWarn.update(); }, confirmGrading);
+    const grading = selectField('grading', tr('Système de cotation'), meta.gradings.map(g => [g, GRADING_LABEL[g] || g]), () => { scheduleImpact(); el.gradeWarn.update(); }, confirmGrading);
     const left = h('div', { class: 'tcol' },
-      card('Identité',
-        textField('title', 'Titre', { max: lim.title }),
-        textField('subtitle', 'Sous-titre', { max: lim.subtitle }),
+      card(tr('Identité'),
+        textField('title', tr('Titre'), { max: lim.title }),
+        textField('subtitle', tr('Sous-titre'), { max: lim.subtitle }),
         h('div', { class: 'row2' },
-          textField('date', 'Date de parution', { placeholder: 'AAAA-MM', max: 10, spell: false }),
-          selectField('lang', 'Langue', meta.langs.map(l => [l, l === 'fr' ? 'Français' : 'English']))),
+          textField('date', tr('Date de parution'), { placeholder: 'AAAA-MM', max: 10, spell: false }),
+          selectField('lang', tr('Langue'), meta.langs.map(l => [l, langName(l)]))),
         grading, el.gradeWarn),
-      Object.assign(card('Format du PDF',
+      Object.assign(card(tr('Format du PDF'),
         h('div', { class: 'row2' },
-          selectField('pdfPaper', 'Papier', meta.papers.map(p => [p, p.toUpperCase()])),
-          selectField('pdfOri', 'Orientation', meta.orientations.map(o => [o, o === 'landscape' ? 'Paysage' : 'Portrait'])))), { id: 'card-pdf' }),
-      moreFold('Couverture, lieu, licence et crédits…', 'topo.more', 'Couverture, panorama, lieu, licence et crédits.',
+          selectField('pdfPaper', tr('Papier'), meta.papers.map(p => [p, p.toUpperCase()])),
+          selectField('pdfOri', tr('Orientation'), meta.orientations.map(o => [o, o === 'landscape' ? tr('Paysage') : tr('Portrait')])))), { id: 'card-pdf' }),
+      moreFold(tr('Couverture, lieu, licence et crédits…'), 'topo.more', tr('Couverture, panorama, lieu, licence et crédits.'),
         imagesCard(),
         meta.multi ? sitesNoteCard() : locationCard(),
         meta.multi ? null : accessCard(),
@@ -529,9 +529,9 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     let im;
     try { im = await api('/api/topo/grading-impact?grading=' + encodeURIComponent(v)); } catch (e) { toast(e.message, 'err'); return false; }
     return !!await dialog({
-      title: 'Changer le système de cotation ?', confirm: 'Changer', danger: im.unreadable > 0,
-      body: [h('p', null, `Toutes les cotations seront relues comme « ${v} » (sans conversion).`),
-        h('p', { class: im.unreadable ? 'note warn strong' : 'note' }, im.unreadable ? `${im.unreadable} cotation(s) sur ${im.total} ne seront plus lisibles : la page web et le PDF ne se construiront plus tant qu'elles ne sont pas corrigées.` : `Les ${im.total} cotations existantes restent lisibles.`)],
+      title: tr('Changer le système de cotation ?'), confirm: tr('Changer'), danger: im.unreadable > 0,
+      body: [h('p', null, tr('Toutes les cotations seront relues comme « {0} » (sans conversion).', v)),
+        h('p', { class: im.unreadable ? 'note warn strong' : 'note' }, im.unreadable ? tr('{0} cotation(s) sur {1} ne seront plus lisibles : la page web et le PDF ne se construiront plus tant qu\'elles ne sont pas corrigées.', im.unreadable, im.total) : tr('Les {0} cotations existantes restent lisibles.', im.total))],
     });
   }
 
@@ -567,7 +567,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   }
   const AS = Autosave.create({
     snapshot, saved: () => savedKey, send,
-    onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok', 'Informations', topo.title, 'Topos'); } },
+    onState: i => { if (el.status) { setStatus(el.status, i.state, i.text); setTitle(i.state !== 'ok', tr('Informations'), topo.title, tr('Topos')); } },
     onConflict: () => CF.show(),
   });
 
@@ -583,18 +583,18 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   }
   // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (ni écrasement, ni boucle)
   const CF = Autosave.conflicts({
-    AS, banner: () => el.banner, name: 'topo', mine: 'de ce topo', reloaded: 'Topo rechargé',
+    AS, banner: () => el.banner, name: 'topo', mine: tr('de ce topo'), reloaded: tr('Topo rechargé'),
     load: () => api('/api/topo/meta'),
     reload: async m => { await refreshTopo(); adopt(m); },
     rebuild: () => { buildBody(); validate(); refreshUI(); },
-    diff: m => Autosave.diffFields(formFrom(m), F, { title: 'Titre', subtitle: 'Sous-titre', date: 'Date', lang: 'Langue', grading: 'Système de cotation', license: 'Licence', cover: 'Couverture', coverDesign: 'Couverture composée',
-      panoImage: 'Panorama', panoCaption: 'Légende du panorama', banner: 'Bannière du site web', lat: 'Latitude', lon: 'Longitude', parking: 'Parking', foot: 'Pied de la falaise', pdfPaper: 'Papier', pdfOri: 'Orientation du PDF', authors: 'Auteurs', intro: 'Introduction' }),
+    diff: m => Autosave.diffFields(formFrom(m), F, { title: tr('Titre'), subtitle: tr('Sous-titre'), date: tr('Date'), lang: tr('Langue'), grading: tr('Système de cotation'), license: tr('Licence'), cover: tr('Couverture'), coverDesign: tr('Couverture composée'),
+      panoImage: tr('Panorama'), panoCaption: tr('Légende du panorama'), banner: tr('Bannière du site web'), lat: tr('Latitude'), lon: tr('Longitude'), parking: tr('Parking'), foot: tr('Pied de la falaise'), pdfPaper: tr('Papier'), pdfOri: tr('Orientation du PDF'), authors: tr('Auteurs'), intro: tr('Introduction') }),
     keep: m => {
       mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text; savedKey = '';
       // les auteurs sont reconnus par leur position dans le fichier : on ne garde que celle qui désigne le même auteur
       for (const a of F.authors) { const da = m.authors.find(x => x.orig === a.orig); if (!da || da.role !== (savedF.authors.find(x => x.orig === a.orig) || {}).role) a.orig = -1; }
     },
-    external: m => { if (m.topo_mtime !== mtime || m.intro.mtime !== introMTime) AS.setConflict('Le topo a été modifié en dehors de cet écran.'); },
+    external: m => { if (m.topo_mtime !== mtime || m.intro.mtime !== introMTime) AS.setConflict(tr('Le topo a été modifié en dehors de cet écran.')); },
     token: () => (sending ? null : seq), idle: () => false, refresh: () => refreshUI(),
   });
 
@@ -614,12 +614,12 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   }
 
   // ----- navigation et clavier -----
-  const leave = Autosave.guardFor(AS, 'de ce topo');
+  const leave = Autosave.guardFor(AS, tr('de ce topo'));
   const guard = href => { commit(); return leave(href); };
   document.addEventListener('keydown', ev => {
     if (document.querySelector('.modal')) return;
     const mod = ev.ctrlKey || ev.metaKey;
-    if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); commit(); AS.flush().then(ok => toast(ok ? 'Enregistré' : 'Pas enregistré : ' + (AS.reason() || 'voir le bandeau'), ok ? '' : 'warn')); return; }
+    if (mod && ev.key.toLowerCase() === 's') { ev.preventDefault(); commit(); AS.flush().then(ok => toast(ok ? tr('Enregistré') : tr('Pas enregistré : ') + (AS.reason() || tr('voir le bandeau')), ok ? '' : 'warn')); return; }
     if (mod && !isTyping(ev.target) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
     if (mod && !isTyping(ev.target) && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); }
   });
@@ -632,13 +632,13 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   el.body = h('div', { class: 'topobody' });
   app.replaceChildren(h('div', { class: 'shell' },
     appHeader({ active: 'topos', guard, status: el.status, undo: el.undo, redo: el.redo, pv: PV.attach({ scope: () => 'front', draft: pvDraft }),
-      crumbs: [{ label: 'Topos', href: '/edit' }, { label: topo.title, href: topoURL(key), level: 'topo' }, { label: 'Informations' }], tabs: topoTabs(key, 'infos'), tabsLabel: 'Sections du topo' }),
+      crumbs: [{ label: tr('Topos'), href: '/edit' }, { label: topo.title, href: topoURL(key), level: 'topo' }, { label: tr('Informations') }], tabs: topoTabs(key, 'infos'), tabsLabel: tr('Sections du topo') }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,
       topo.buildError ? buildBanner(topo.buildError) : null,
       el.body))));
   buildBody(); validate(); refreshUI();
-  setTitle(false, 'Informations', topo.title, 'Topos');
+  setTitle(false, tr('Informations'), topo.title, tr('Topos'));
   // lien d'une autre page vers une carte (#card-pdf, depuis Apparence) : la page est construite après le chargement
   const target = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
   if (target) target.scrollIntoView({ block: 'start' });

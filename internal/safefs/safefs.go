@@ -9,6 +9,8 @@
 package safefs
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -25,15 +27,15 @@ import (
 )
 
 // ErrSymlink : un composant du chemin est un lien symbolique.
-var ErrSymlink = errors.New("lien symbolique refusé")
+var ErrSymlink = i18n.New("lien symbolique refusé")
 
 // ErrEscape : le chemin demandé sort du dossier du topo.
-var ErrEscape = errors.New("chemin hors du dossier du topo")
+var ErrEscape = i18n.New("chemin hors du dossier du topo")
 
 // ErrReserved : nom de composant interdit (périphérique réservé de Windows,
 // point ou espace final, caractère < > : " | ? *). Refusé sur toutes les plateformes : un topo partagé
 // doit rester utilisable partout, et lire « CON » bloquerait sous Windows.
-var ErrReserved = errors.New("nom de fichier réservé ou invalide")
+var ErrReserved = i18n.New("nom de fichier réservé ou invalide")
 
 var reservedDevices = map[string]bool{"CON": true, "PRN": true, "AUX": true, "NUL": true, "CONIN$": true, "CONOUT$": true}
 
@@ -47,17 +49,17 @@ func checkComponents(rel string) error {
 			continue
 		}
 		if strings.HasSuffix(c, ".") || strings.HasSuffix(c, " ") {
-			return fmt.Errorf("%w : %q (point ou espace final)", ErrReserved, c)
+			return i18n.Errorf("%w : %q (point ou espace final)", ErrReserved, c)
 		}
 		// caractères interdits par Windows (« : » ouvrirait un flux NTFS caché : a.yaml:x)
 		if i := strings.IndexAny(c, `<>:"|?*`); i >= 0 {
-			return fmt.Errorf("%w : %q (caractère %q interdit)", ErrReserved, c, c[i])
+			return i18n.Errorf("%w : %q (caractère %q interdit)", ErrReserved, c, c[i])
 		}
 		stem, _, _ := strings.Cut(c, ".")
 		stem = strings.ToUpper(strings.TrimRight(stem, " "))
 		if reservedDevices[stem] || (len([]rune(stem)) == 4 && (strings.HasPrefix(stem, "COM") || strings.HasPrefix(stem, "LPT")) &&
 			strings.ContainsRune("123456789¹²³", []rune(stem)[3])) {
-			return fmt.Errorf("%w : %q (périphérique Windows)", ErrReserved, c)
+			return i18n.Errorf("%w : %q (périphérique Windows)", ErrReserved, c)
 		}
 	}
 	return nil
@@ -198,7 +200,7 @@ func RemoveAll(root *os.Root, name string) error {
 		return err
 	}
 	if n == "." {
-		return errors.New("refus de supprimer la racine")
+		return i18n.New("refus de supprimer la racine")
 	}
 	return root.RemoveAll(n)
 }
@@ -247,7 +249,7 @@ func Create(root *os.Root, name string, mode fs.FileMode) (*Writer, error) {
 		}
 		return &Writer{root: root, f: f, tmp: tmp, dst: n, mode: mode}, nil
 	}
-	return nil, errors.New("création du fichier temporaire impossible")
+	return nil, i18n.New("création du fichier temporaire impossible")
 }
 
 // Write implémente io.Writer.
@@ -275,7 +277,7 @@ func (w *Writer) CommitAt(t time.Time) (int64, error) { return w.commit(&t) }
 
 func (w *Writer) commit(at *time.Time) (int64, error) {
 	if w.f == nil {
-		return 0, errors.New("écriture déjà terminée")
+		return 0, i18n.New("écriture déjà terminée")
 	}
 	f := w.f
 	w.f = nil
@@ -450,7 +452,7 @@ func Reserve(root *os.Root, dir, stem, ext string) (string, error) {
 		}
 		name = fmt.Sprintf("%s-%d%s", stem, n, ext)
 	}
-	return "", errors.New("aucun nom libre")
+	return "", i18n.New("aucun nom libre")
 }
 
 // CheckOutputDir vérifie qu'un dossier de sortie n'est pas détourné par un
@@ -478,10 +480,10 @@ func CheckOutputDir(trusted, dir string) error {
 			return err
 		}
 		if st.Mode()&fs.ModeSymlink != 0 {
-			return fmt.Errorf("%w : %s (dossier de sortie)", ErrSymlink, p)
+			return i18n.Errorf("%w : %s (dossier de sortie)", ErrSymlink, p)
 		}
 		if !st.IsDir() {
-			return fmt.Errorf("%s n'est pas un dossier", p)
+			return i18n.Errorf("%s n'est pas un dossier", p)
 		}
 	}
 	return nil
@@ -520,7 +522,7 @@ func MarkerPath(dir string) string {
 }
 
 // ErrNotOwned : le dossier existe, n'est pas vide et n'a pas été créé par topo.
-var ErrNotOwned = errors.New("dossier non vide qui n'a pas été créé par topo")
+var ErrNotOwned = i18n.New("dossier non vide qui n'a pas été créé par topo")
 
 func isRegular(p string) bool {
 	st, err := os.Lstat(p)
@@ -586,14 +588,14 @@ func ResetDirKeep(dir string, keep ...string) (*os.Root, error) {
 	case st.Mode()&fs.ModeSymlink != 0:
 		return nil, fmt.Errorf("%w : %s", ErrSymlink, dir)
 	case !st.IsDir():
-		return nil, fmt.Errorf("%s n'est pas un dossier", dir)
+		return nil, i18n.Errorf("%s n'est pas un dossier", dir)
 	default:
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			return nil, err
 		}
 		if len(entries) > 0 && !hasMarker(dir) {
-			return nil, fmt.Errorf("%w : %s contient déjà des fichiers ; topo ne supprime que ce qu'il a créé. Choisissez un dossier de sortie neuf ou vide (option -o)", ErrNotOwned, dir)
+			return nil, i18n.Errorf("%w : %s contient déjà des fichiers ; topo ne supprime que ce qu'il a créé. Choisissez un dossier de sortie neuf ou vide (option -o)", ErrNotOwned, dir)
 		}
 		// os.RemoveAll ne suit pas les liens rencontrés dessous : il les supprime.
 		if len(keep) == 0 {

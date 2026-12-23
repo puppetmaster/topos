@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"errors"
 	"fmt"
@@ -48,7 +50,7 @@ const (
 var (
 	Papers       = []string{"a4", "a5"}
 	Orientations = []string{"landscape", "portrait"}
-	Langs        = []string{"fr", "en"}
+	Langs        = i18n.Langs() // langues des textes générés : celles des catalogues (internal/i18n/locales)
 )
 
 // CommonLicenses : licences proposées par l'éditeur (le champ reste libre).
@@ -101,10 +103,10 @@ func ValidOrientation(s string) bool { return s == "" || inList(Orientations, s)
 // CheckLocation vérifie des coordonnées WGS 84.
 func CheckLocation(lat, lon float64) error {
 	if math.IsNaN(lat) || math.IsInf(lat, 0) || lat < -90 || lat > 90 {
-		return fmt.Errorf("latitude %v hors de [-90, 90]", lat)
+		return i18n.Errorf("latitude %v hors de [-90, 90]", lat)
 	}
 	if math.IsNaN(lon) || math.IsInf(lon, 0) || lon < -180 || lon > 180 {
-		return fmt.Errorf("longitude %v hors de [-180, 180]", lon)
+		return i18n.Errorf("longitude %v hors de [-180, 180]", lon)
 	}
 	return nil
 }
@@ -226,11 +228,11 @@ type IntroEdit struct {
 
 func oneLineField(what, v string, max int) error {
 	if utf8.RuneCountInString(v) > max {
-		return fmt.Errorf("%s : %d caractères au plus", what, max)
+		return i18n.Errorf("%s : %d caractères au plus", what, max)
 	}
 	for _, r := range v {
 		if unicode.IsControl(r) {
-			return fmt.Errorf("%s : une seule ligne, sans caractère de contrôle", what)
+			return i18n.Errorf("%s : une seule ligne, sans caractère de contrôle", what)
 		}
 	}
 	return nil
@@ -246,20 +248,20 @@ func checkImageFile(topoDir, what, rel string) error {
 // (le dossier du fichier YAML qui la contient, dans le topo).
 func checkImageFileIn(topoDir, baseDir, what, rel string) error {
 	if len(rel) > 512 || !IsRaster(rel) {
-		return fmt.Errorf("%s : image JPEG, PNG, WebP ou GIF attendue", what)
+		return i18n.Errorf("%s : image JPEG, PNG, WebP ou GIF attendue", what)
 	}
 	abs, err := safefs.Resolve(topoDir, baseDir, rel)
 	if err != nil {
 		return fmt.Errorf("%s %q : %w", what, rel, err)
 	}
 	if st, err := os.Stat(abs); err != nil || !st.Mode().IsRegular() {
-		return fmt.Errorf("%s %q : fichier introuvable", what, rel)
+		return i18n.Errorf("%s %q : fichier introuvable", what, rel)
 	}
 	if _, _, err := imgproc.ProbeFile(abs); err != nil {
 		if errors.Is(err, imgproc.ErrTooLarge) {
 			return fmt.Errorf("%s %q : %w", what, rel, err)
 		}
-		return fmt.Errorf("%s %q : image illisible", what, rel)
+		return i18n.Errorf("%s %q : image illisible", what, rel)
 	}
 	return nil
 }
@@ -267,7 +269,7 @@ func checkImageFileIn(topoDir, baseDir, what, rel string) error {
 // validate vérifie les champs qui ne dépendent pas du disque.
 func (e *TopoEdit) validate() error {
 	if strings.TrimSpace(e.Title) == "" {
-		return errors.New("le titre est obligatoire")
+		return i18n.New("le titre est obligatoire")
 	}
 	if err := e.CoverDesign.Validate(); err != nil {
 		return err
@@ -281,10 +283,10 @@ func (e *TopoEdit) validate() error {
 		}
 	}
 	if !ValidDate(e.Date) {
-		return fmt.Errorf("date %q invalide (AAAA-MM ou AAAA-MM-JJ)", e.Date)
+		return i18n.Errorf("date %q invalide (AAAA-MM ou AAAA-MM-JJ)", e.Date)
 	}
 	if !ValidLang(e.Lang) {
-		return fmt.Errorf("langue %q inconnue (%s)", e.Lang, strings.Join(Langs, "|"))
+		return i18n.Errorf("langue %q inconnue (%s)", e.Lang, strings.Join(Langs, "|"))
 	}
 	if e.Grading != "" {
 		if _, err := grade.Get(e.Grading); err != nil {
@@ -292,10 +294,10 @@ func (e *TopoEdit) validate() error {
 		}
 	}
 	if !ValidPaper(e.PDFPaper) {
-		return fmt.Errorf("pdf.paper %q inconnu (%s)", e.PDFPaper, strings.Join(Papers, "|"))
+		return i18n.Errorf("pdf.paper %q inconnu (%s)", e.PDFPaper, strings.Join(Papers, "|"))
 	}
 	if !ValidOrientation(e.PDFOrientation) {
-		return fmt.Errorf("pdf.orientation %q inconnue (%s)", e.PDFOrientation, strings.Join(Orientations, "|"))
+		return i18n.Errorf("pdf.orientation %q inconnue (%s)", e.PDFOrientation, strings.Join(Orientations, "|"))
 	}
 	if err := checkGeo(e.Location, e.Parking, e.Foot); err != nil {
 		return err
@@ -305,26 +307,26 @@ func (e *TopoEdit) validate() error {
 			return err
 		}
 		if e.Panorama.Image == "" && strings.TrimSpace(e.Panorama.Caption) != "" {
-			return errors.New("panorama : une légende exige une image")
+			return i18n.New("panorama : une légende exige une image")
 		}
 	}
 	if len(e.Authors) > MaxCredits {
-		return fmt.Errorf("trop de rôles dans les crédits (%d au plus)", MaxCredits)
+		return i18n.Errorf("trop de rôles dans les crédits (%d au plus)", MaxCredits)
 	}
 	for i, c := range e.Authors {
 		where := fmt.Sprintf("crédit %d", i+1)
 		if strings.TrimSpace(c.Role) == "" {
-			return fmt.Errorf("%s : le rôle est vide", where)
+			return i18n.Errorf("%s : le rôle est vide", where)
 		}
 		if err := oneLineField(where+" : rôle", c.Role, MaxCreditText); err != nil {
 			return err
 		}
 		if len(c.Names) == 0 || len(c.Names) > MaxCreditNames {
-			return fmt.Errorf("%s (%s) : entre 1 et %d noms", where, strings.TrimSpace(c.Role), MaxCreditNames)
+			return i18n.Errorf("%s (%s) : entre 1 et %d noms", where, strings.TrimSpace(c.Role), MaxCreditNames)
 		}
 		for _, n := range c.Names {
 			if strings.TrimSpace(n) == "" {
-				return fmt.Errorf("%s (%s) : un nom est vide", where, strings.TrimSpace(c.Role))
+				return i18n.Errorf("%s (%s) : un nom est vide", where, strings.TrimSpace(c.Role))
 			}
 			if err := oneLineField(where+" : nom", n, MaxCreditText); err != nil {
 				return err
@@ -609,7 +611,7 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 		setStr(pm, "caption", strings.TrimSpace(e.Panorama.Caption), true, []string{"image", "caption"})
 		if e.Panorama.Annotations != nil { // nil : annotations non touchées
 			if err := setAnnotations(pm, e.Panorama.Annotations, []string{"image", "caption", "annotations"}); err != nil {
-				return invalid(fmt.Errorf("panorama : %w", err))
+				return invalid(i18n.Errorf("panorama : %w", err))
 			}
 		}
 	}
@@ -664,7 +666,7 @@ func applyCredits(root *yaml.Node, list []CreditEdit) error {
 		var n *yaml.Node
 		if c.Orig >= 0 {
 			if c.Orig >= len(old) || used[c.Orig] || old[c.Orig].Kind != yaml.MappingNode {
-				return fmt.Errorf("crédit %d : référence d'origine %d invalide", i+1, c.Orig)
+				return i18n.Errorf("crédit %d : référence d'origine %d invalide", i+1, c.Orig)
 			}
 			used[c.Orig] = true
 			n = old[c.Orig]
@@ -702,7 +704,7 @@ func FreeIntroName(topoDir string) (string, error) {
 			return name, nil
 		}
 	}
-	return "", errors.New("aucun nom libre pour le fichier d'introduction")
+	return "", i18n.New("aucun nom libre pour le fichier d'introduction")
 }
 
 // planIntro contrôle l'écriture de l'introduction et renvoie ce qu'il faut
@@ -712,10 +714,10 @@ func planIntro(topoDir string, root *yaml.Node, in *IntroEdit) (*introWrite, err
 		return nil, nil
 	}
 	if len(in.Text) > MaxIntroBytes {
-		return nil, fmt.Errorf("introduction trop longue (%d Ko au plus)", MaxIntroBytes>>10)
+		return nil, i18n.Errorf("introduction trop longue (%d Ko au plus)", MaxIntroBytes>>10)
 	}
 	if !utf8.ValidString(in.Text) || strings.ContainsRune(in.Text, 0) {
-		return nil, errors.New("introduction : texte invalide")
+		return nil, i18n.New("introduction : texte invalide")
 	}
 	text := strings.ReplaceAll(in.Text, "\r\n", "\n")
 	if strings.TrimSpace(text) != "" && !strings.HasSuffix(text, "\n") {
@@ -738,22 +740,22 @@ func planIntro(topoDir string, root *yaml.Node, in *IntroEdit) (*introWrite, err
 	switch strings.ToLower(path.Ext(rel)) {
 	case ".md", ".markdown", ".txt":
 	default:
-		return nil, fmt.Errorf("intro %q : un fichier .md est attendu", rel)
+		return nil, i18n.Errorf("intro %q : un fichier .md est attendu", rel)
 	}
 	abs, err := safefs.Resolve(topoDir, topoDir, rel)
 	if err != nil {
-		return nil, fmt.Errorf("intro %q : %w", rel, err)
+		return nil, i18n.Errorf("intro %q : %w", rel, err)
 	}
 	iw := &introWrite{abs: abs, data: []byte(text), setKey: !exists, base: in.ModTime}
 	st, err := os.Lstat(abs)
 	switch {
 	case err == nil && st.Mode()&os.ModeSymlink != 0:
-		return nil, fmt.Errorf("intro %q est un lien symbolique : l'éditeur ne l'écrit pas (modifiez le fichier cible à la main)", rel)
+		return nil, i18n.Errorf("intro %q est un lien symbolique : l'éditeur ne l'écrit pas (modifiez le fichier cible à la main)", rel)
 	case err == nil && !st.Mode().IsRegular():
-		return nil, fmt.Errorf("intro %q n'est pas un fichier", rel)
+		return nil, i18n.Errorf("intro %q n'est pas un fichier", rel)
 	case err == nil:
 		if !exists {
-			return nil, fmt.Errorf("%s existe déjà", rel)
+			return nil, i18n.Errorf("%s existe déjà", rel)
 		}
 		if in.ModTime != 0 && st.ModTime().UnixNano() != in.ModTime {
 			return nil, ErrConflict
@@ -764,7 +766,7 @@ func planIntro(topoDir string, root *yaml.Node, in *IntroEdit) (*introWrite, err
 	case !errors.Is(err, os.ErrNotExist):
 		return nil, err
 	case exists:
-		return nil, fmt.Errorf("intro %q introuvable", rel)
+		return nil, i18n.Errorf("intro %q introuvable", rel)
 	}
 	if !exists {
 		mapSet(root, "intro", scalarNode(rel, "!!str"), topoKeyOrder)

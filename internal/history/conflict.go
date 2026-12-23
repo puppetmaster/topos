@@ -1,10 +1,10 @@
 package history
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"context"
-	"errors"
-	"fmt"
 	"strings"
 )
 
@@ -106,7 +106,7 @@ func (r *Repo) resolveMerge(ctx context.Context, ref string, choices map[string]
 		}
 		side := map[string]string{KeepMine: "--ours", KeepTheirs: "--theirs"}[choices[p]]
 		if side == "" {
-			return abort(fmt.Errorf("aucun choix pour %s : rien n'a été fusionné", p))
+			return abort(i18n.Errorf("aucun choix pour %s : rien n'a été fusionné", p))
 		}
 		if _, err := r.run(ctx, nil, "checkout", side, "--", p); err != nil {
 			// supprimé d'un côté : garder la suppression ou le fichier
@@ -128,7 +128,7 @@ func (r *Repo) resolveMerge(ctx context.Context, ref string, choices map[string]
 // fetchRemote récupère les versions du dépôt ; renvoie la référence de la branche distante.
 func (r *Repo) fetchRemote(ctx context.Context, o SyncOptions) (string, error) {
 	if r.Remote() == "" {
-		return "", errors.New("aucun dépôt distant réglé")
+		return "", i18n.New("aucun dépôt distant réglé")
 	}
 	b, err := r.Branch()
 	if err != nil {
@@ -141,7 +141,7 @@ func (r *Repo) fetchRemote(ctx context.Context, o SyncOptions) (string, error) {
 	}
 	ref := "refs/remotes/origin/" + b
 	if _, err := r.run(ctx, nil, "rev-parse", "-q", "--verify", ref); err != nil {
-		return "", errors.New("le dépôt n'a pas encore de versions : rien à fusionner")
+		return "", i18n.New("le dépôt n'a pas encore de versions : rien à fusionner")
 	}
 	return ref, nil
 }

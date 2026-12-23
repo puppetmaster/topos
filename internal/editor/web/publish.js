@@ -5,9 +5,9 @@
    restent dans topo.yaml (publish:) et les tâches publish:pages / publish:rsync.
    Service hébergé : hostedPublishDialog. */
 
-const pubDate = iso => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+const pubDate = iso => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 let pubWatch = 0; // minuterie du suivi de la publication (service hébergé, voir poll)
-const pubSize = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1e3)) + ' ko';
+const pubSize = n => n >= 1e6 ? decimal((n / 1e6).toFixed(1)) + tr(' Mo') : Math.max(1, Math.round(n / 1e3)) + tr(' ko');
 
 // Publier (bouton de l'en-tête) : un assistant qui mène toujours à une seule action.
 //   1. pas de git : comment l'installer ;
@@ -26,8 +26,8 @@ async function publishDialog() {
   const close = () => { closed = true; clearTimeout(wait); box.remove(); document.removeEventListener('keydown', onkey, true); pubBadgeRefresh(); };
   const onkey = ev => { if (ev.key === 'Escape' && !$('.modal.dlg:not(.pub)')) { ev.preventDefault(); ev.stopPropagation(); close(); } };
   const box = h('div', { class: 'modal dlg pub', onclick: ev => { if (ev.target === box) close(); } },
-    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Publier' }, h('h2', null, 'Publier'), body,
-      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, 'Fermer'))));
+    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Publier') }, h('h2', null, tr('Publier')), body,
+      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, tr('Fermer')))));
   document.addEventListener('keydown', onkey, true);
   document.body.append(box);
   let pdfOn = info.config ? !!info.config.pdf : !!info.typst;
@@ -51,7 +51,7 @@ async function publishDialog() {
     wait = setTimeout(async () => {
       const was = !!(info.github && info.github.account);
       await reload();
-      if (info.github && info.github.account && !was) { check = true; toast('Compte ' + FN() + ' connecté'); accountRefresh(); }
+      if (info.github && info.github.account && !was) { check = true; toast(tr('Compte ') + FN() + tr(' connecté')); accountRefresh(); }
       if (running && info.job && info.job.state !== 'running') {
         justDone = info.job.state === 'done';
         if (info.job.topo_mtime) { // topo.yaml a reçu les réglages : pas de faux conflit sur la page Topo
@@ -95,7 +95,7 @@ async function publishDialog() {
     const tick = async () => {
       if (closed || !other || !other.waiting) return;
       await reload();
-      if (info.github && info.github.account) { other = null; check = true; toast('Compte ' + FN() + ' connecté'); accountRefresh(); paint(); return; }
+      if (info.github && info.github.account) { other = null; check = true; toast(tr('Compte ') + FN() + tr(' connecté')); accountRefresh(); paint(); return; }
       if (Date.now() - other.waiting > 10 * 60 * 1000) { other.waiting = 0; paint(); return; }
       setTimeout(tick, 2000);
     };
@@ -105,13 +105,13 @@ async function publishDialog() {
   async function resolveConflicts() {
     let files;
     try { files = (await api('/api/github/data/conflicts')).files || []; } catch (e) { toast(e.message, 'err'); return; }
-    if (!files.length) { toast('Plus de conflit : publication'); publish(); return; }
+    if (!files.length) { toast(tr('Plus de conflit : publication')); publish(); return; }
     const choice = {};
     const label = p => {
       const m = /^(?:sites\/([^/]+)\/)?sectors\/([^/]+)\.ya?ml$/.exec(p);
-      if (m) return 'Secteur « ' + m[2] + ' »' + (m[1] ? ' (site ' + m[1] + ')' : '');
-      if (/site\.yaml$/.test(p)) return 'Informations du site ' + (p.split('/')[1] || '');
-      if (/(^|\/)topo\.yaml$/.test(p)) return 'Informations du topo';
+      if (m) return tr('Secteur « ') + m[2] + ' »' + (m[1] ? tr(' (site {0})', m[1]) : '');
+      if (/site\.yaml$/.test(p)) return tr('Informations du site ') + (p.split('/')[1] || '');
+      if (/(^|\/)topo\.yaml$/.test(p)) return tr('Informations du topo');
       return p;
     };
     const pane = (txt, other) => {
@@ -120,32 +120,32 @@ async function publishDialog() {
     };
     const rows = files.map(f => {
       const pick = v => { choice[f.path] = v; mine.classList.toggle('on', v === 'mine'); theirs.classList.toggle('on', v === 'theirs'); ctl && ctl.sync(); };
-      const mine = h('button', { class: 'btn cfpick', onclick: () => pick('mine') }, 'Garder ma version');
-      const theirs = h('button', { class: 'btn cfpick', onclick: () => pick('theirs') }, 'Garder l\'autre version');
+      const mine = h('button', { class: 'btn cfpick', onclick: () => pick('mine') }, tr('Garder ma version'));
+      const theirs = h('button', { class: 'btn cfpick', onclick: () => pick('theirs') }, tr('Garder l\'autre version'));
       return { f, pick, node: h('section', { class: 'cffile' }, h('h3', null, label(f.path)), h('p', { class: 'note' }, f.path),
-        f.binary ? h('p', { class: 'note' }, 'Fichier image : pas d\'aperçu.') : h('div', { class: 'cfcols' },
-          h('div', null, h('p', { class: 'cfh' }, 'Ma version'), pane(f.mine, f.theirs)),
-          h('div', null, h('p', { class: 'cfh' }, 'L\'autre version (dépôt)'), pane(f.theirs, f.mine))),
+        f.binary ? h('p', { class: 'note' }, tr('Fichier image : pas d\'aperçu.')) : h('div', { class: 'cfcols' },
+          h('div', null, h('p', { class: 'cfh' }, tr('Ma version')), pane(f.mine, f.theirs)),
+          h('div', null, h('p', { class: 'cfh' }, tr('L\'autre version (dépôt)')), pane(f.theirs, f.mine))),
         h('p', { class: 'pubacts' }, mine, ' ', theirs)) };
     });
     let ctl = null;
-    const ok = await dialog({ title: 'Choisir les versions à garder', confirm: 'Appliquer et publier', wide: true,
+    const ok = await dialog({ title: tr('Choisir les versions à garder'), confirm: tr('Appliquer et publier'), wide: true,
       body: c => { ctl = c; return [
-        h('p', null, plural(files.length, 'fichier a été modifié', 'fichiers ont été modifiés') + ' ici et ailleurs. Les lignes qui diffèrent sont surlignées.'),
-        h('p', { class: 'pubacts' }, h('button', { class: 'btn small', onclick: () => rows.forEach(r => r.pick('mine')) }, 'Tout garder de mon côté'), ' ',
-          h('button', { class: 'btn small', onclick: () => rows.forEach(r => r.pick('theirs')) }, 'Tout prendre de l\'autre côté')),
+        h('p', null, trn(files.length, '{0} fichier a été modifié', '{0} fichiers ont été modifiés', files.length) + tr(' ici et ailleurs. Les lignes qui diffèrent sont surlignées.')),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn small', onclick: () => rows.forEach(r => r.pick('mine')) }, tr('Tout garder de mon côté')), ' ',
+          h('button', { class: 'btn small', onclick: () => rows.forEach(r => r.pick('theirs')) }, tr('Tout prendre de l\'autre côté'))),
         ...rows.map(r => r.node)]; },
       valid: () => files.every(f => choice[f.path]) });
     if (!ok) return;
     try { await jsonPost('/api/github/data/resolve', { choices: choice }); } catch (e) { toast(e.message, 'err'); return; }
-    toast('Versions fusionnées');
+    toast(tr('Versions fusionnées'));
     publish();
   }
   async function tokenLogin(tok) {
     let r;
     try { r = await jsonPost('/api/forge/token', { url: other.url, token: tok }); } catch (e) { toast(e.message, 'err'); return; }
     info.github = r; other = null; check = true;
-    toast('Compte ' + FN() + ' connecté'); accountRefresh();
+    toast(tr('Compte ') + FN() + tr(' connecté')); accountRefresh();
     await reload(); paint();
   }
   async function publish() {
@@ -165,7 +165,7 @@ async function publishDialog() {
     const gh = info.github || {};
     const job = info.job && info.job.all ? info.job : (info.job && info.job.state === 'running' ? info.job : null);
     let kids;
-    if (!gh.available) kids = [h('p', null, 'La publication n\'est pas disponible dans cette version de croquis.'), offline()];
+    if (!gh.available) kids = [h('p', null, tr('La publication n\'est pas disponible dans cette version de croquis.')), offline()];
     else if (!info.git) kids = needGit();
     else if (job && job.state === 'running') kids = progress(job);
     else if (!gh.account) kids = other ? connectOther() : connect(gh);
@@ -180,186 +180,186 @@ async function publishDialog() {
 
   // ---- étapes ----
   function stepper(n) {
-    const names = ['Connexion', 'Publication'];
+    const names = [tr('Connexion'), tr('Publication')];
     return h('ol', { class: 'pubsteps' }, names.map((t, i) => h('li', { class: i + 1 < n ? 'done' : i + 1 === n ? 'cur' : '' }, t)));
   }
   // sans compte (ni git) : le PDF et le site s'obtiennent quand même, en fichiers (common.js : fullPDF, siteExport)
   function offline() {
-    const pdf = fullPDFAvailable() ? h('button', { class: 'btn', onclick: () => { close(); fullPDF(); } }, 'PDF complet') : null;
-    const site = siteExportAvailable() ? h('button', { class: 'btn', onclick: () => { close(); siteExport(); } }, 'Télécharger le site') : null;
+    const pdf = fullPDFAvailable() ? h('button', { class: 'btn', onclick: () => { close(); fullPDF(); } }, tr('PDF complet')) : null;
+    const site = siteExportAvailable() ? h('button', { class: 'btn', onclick: () => { close(); siteExport(); } }, tr('Télécharger le site')) : null;
     if (!pdf && !site) return null;
-    return h('div', { class: 'puboffline' }, h('h3', { class: 'dlgsub' }, 'Sans compte'),
-      h('p', { class: 'note' }, 'Juste le PDF ou le site web en fichiers, à imprimer ou à déposer chez l\'hébergeur de votre choix ? Rien n\'est publié.'),
+    return h('div', { class: 'puboffline' }, h('h3', { class: 'dlgsub' }, tr('Sans compte')),
+      h('p', { class: 'note' }, tr('Juste le PDF ou le site web en fichiers, à imprimer ou à déposer chez l\'hébergeur de votre choix ? Rien n\'est publié.')),
       h('p', { class: 'pubacts' }, pdf, pdf && site ? ' ' : null, site));
   }
   function needGit() {
     const os = /Win/.test(navigator.platform) ? 'win' : /Mac/.test(navigator.platform) ? 'mac' : 'linux';
     const how = {
-      win: [h('a', { class: 'btn primary', href: 'https://git-scm.com/download/win', target: '_blank', rel: 'noopener noreferrer' }, 'Télécharger git pour Windows ↗'),
-        h('p', { class: 'note' }, 'Lancez l\'installateur et gardez les choix proposés, puis revenez ici.')],
-      mac: [h('p', null, 'Ouvrez l\'application Terminal, tapez ', h('code', null, 'xcode-select --install'), ' puis validez. Revenez ici une fois l\'installation finie.')],
-      linux: [h('p', null, 'Installez le paquet ', h('code', null, 'git'), ' de votre distribution, par exemple ', h('code', null, 'sudo apt install git'), '.')],
+      win: [h('a', { class: 'btn primary', href: 'https://git-scm.com/download/win', target: '_blank', rel: 'noopener noreferrer' }, tr('Télécharger git pour Windows ↗')),
+        h('p', { class: 'note' }, tr('Lancez l\'installateur et gardez les choix proposés, puis revenez ici.'))],
+      mac: [h('p', null, tr('Ouvrez l\'application Terminal, tapez '), h('code', null, 'xcode-select --install'), tr(' puis validez. Revenez ici une fois l\'installation finie.'))],
+      linux: [h('p', null, tr('Installez le paquet '), h('code', null, tr('git')), tr(' de votre distribution, par exemple '), h('code', null, 'sudo apt install git'), '.')],
     }[os];
-    return [h('p', null, 'Pour publier, croquis a besoin du logiciel libre ', h('strong', null, 'git'), ', qui n\'est pas installé sur cette machine.'),
+    return [h('p', null, tr('Pour publier, croquis a besoin du logiciel libre '), h('strong', null, tr('git')), tr(', qui n\'est pas installé sur cette machine.')),
       ...how,
-      h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: async () => { await reload(); paint(); if (!info.git) toast('git est toujours introuvable : redémarrez topo après l\'installation', 'err'); } }, 'C\'est installé, continuer')),
+      h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: async () => { await reload(); paint(); if (!info.git) toast(tr('git est toujours introuvable : redémarrez topo après l\'installation'), 'err'); } }, tr('C\'est installé, continuer'))),
       offline()];
   }
   function connect(gh) {
     const l = gh.login;
     if (l && l.state === 'pending') {
       const open = h('a', { class: 'btn primary', href: l.verification_uri, target: '_blank', rel: 'noopener noreferrer',
-        onclick: () => { if (navigator.clipboard) navigator.clipboard.writeText(l.user_code).catch(() => {}); } }, 'Copier le code et ouvrir GitHub ↗');
+        onclick: () => { if (navigator.clipboard) navigator.clipboard.writeText(l.user_code).catch(() => {}); } }, tr('Copier le code et ouvrir GitHub ↗'));
       return [stepper(1),
-        h('p', null, 'Sur la page de GitHub qui s\'ouvre, collez ce code puis cliquez sur ', h('strong', null, 'Authorize'), ' :'),
-        h('p', { class: 'ghcode', 'aria-label': 'Code de connexion' }, l.user_code),
+        h('p', null, tr('Sur la page de GitHub qui s\'ouvre, collez ce code puis cliquez sur '), h('strong', null, tr('Authorize')), ' :'),
+        h('p', { class: 'ghcode', 'aria-label': tr('Code de connexion') }, l.user_code),
         h('p', { class: 'pubacts' }, open),
-        h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' croquis attend votre accord sur GitHub, cette fenêtre continuera toute seule. ',
-          h('button', { class: 'linkbtn', onclick: async () => { const r = await post('/api/github/login/cancel'); if (r) info.github = r; paint(); } }, 'Annuler'))];
+        h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), tr(' croquis attend votre accord sur GitHub, cette fenêtre continuera toute seule. '),
+          h('button', { class: 'linkbtn', onclick: async () => { const r = await post('/api/github/login/cancel'); if (r) info.github = r; paint(); } }, tr('Annuler')))];
     }
     // même choix que l'assistant d'ouverture (openrepo.js) : l'hébergeur en un bouton
     return [stepper(1),
       gh.error ? h('p', { class: 'puberr' }, gh.error) : null,
-      l && l.state === 'error' ? h('p', { class: 'puberr' }, 'La connexion n\'a pas abouti (' + l.error + '). Recommencez :') : null,
-      h('p', null, 'Où mettre votre topo en ligne ? Connectez votre compte une seule fois : ensuite, un clic suffit.'),
+      l && l.state === 'error' ? h('p', { class: 'puberr' }, tr('La connexion n\'a pas abouti (') + l.error + tr('). Recommencez :')) : null,
+      h('p', null, tr('Où mettre votre topo en ligne ? Connectez votre compte une seule fois : ensuite, un clic suffit.')),
       orpHostChoice({ github: login, codeberg: () => probe('codeberg.org'), other: () => { other = { url: '' }; paint(); } }),
-      h('p', { class: 'note' }, 'Pas encore de compte ? Il se crée gratuitement : ',
-        h('a', { href: 'https://github.com/signup', target: '_blank', rel: 'noopener noreferrer' }, 'GitHub ↗'), ' · ',
-        h('a', { href: 'https://codeberg.org/user/sign_up', target: '_blank', rel: 'noopener noreferrer' }, 'Codeberg ↗'),
+      h('p', { class: 'note' }, tr('Pas encore de compte ? Il se crée gratuitement : '),
+        h('a', { href: 'https://github.com/signup', target: '_blank', rel: 'noopener noreferrer' }, tr('GitHub ↗')), ' · ',
+        h('a', { href: 'https://codeberg.org/user/sign_up', target: '_blank', rel: 'noopener noreferrer' }, tr('Codeberg ↗')),
         ', puis revenez ici.'),
       offline()];
   }
   // autre forge : l'instance (Codeberg par défaut), puis un jeton créé sur sa page
   function connectOther() {
-    const back = h('button', { class: 'linkbtn', onclick: () => { other = null; paint(); } }, 'Retour');
+    const back = h('button', { class: 'linkbtn', onclick: () => { other = null; paint(); } }, tr('Retour'));
     if (!other.probe) {
-      const inp = h('input', { type: 'text', value: other.url, placeholder: 'git.exemple.org', autocomplete: 'off', spellcheck: false, 'aria-label': 'Adresse de l\'hébergeur', onkeydown: ev => { if (ev.key === 'Enter') probe(inp.value); } });
+      const inp = h('input', { type: 'text', value: other.url, placeholder: 'git.exemple.org', autocomplete: 'off', spellcheck: false, 'aria-label': tr('Adresse de l\'hébergeur'), onkeydown: ev => { if (ev.key === 'Enter') probe(inp.value); } });
       setTimeout(() => inp.focus());
       return [stepper(1),
-        h('p', null, 'Adresse de votre serveur Forgejo ou Gitea : croquis y sauvegarde les données du topo (et y publie le site si elle le permet).'),
-        h('label', { class: 'dlgfield' }, 'Adresse de l\'hébergeur', inp),
-        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => probe(inp.value) }, 'Continuer')),
+        h('p', null, tr('Adresse de votre serveur Forgejo ou Gitea : croquis y sauvegarde les données du topo (et y publie le site si elle le permet).')),
+        h('label', { class: 'dlgfield' }, tr('Adresse de l\'hébergeur'), inp),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => probe(inp.value) }, tr('Continuer'))),
         h('p', { class: 'note' }, back)];
     }
     const p = other.probe;
     if (p.oauth && !other.token) {
-      const useToken = h('button', { class: 'linkbtn', onclick: () => { other.token = true; other.waiting = 0; paint(); } }, 'utiliser un jeton d\'accès');
+      const useToken = h('button', { class: 'linkbtn', onclick: () => { other.token = true; other.waiting = 0; paint(); } }, tr('utiliser un jeton d\'accès'));
       if (other.waiting) return [stepper(1),
-        h('p', { class: 'pubbig' }, 'Autorisez croquis sur ' + p.name + '…'),
-        h('p', null, 'La page de ' + p.name + ' s\'est ouverte dans le navigateur : connectez-vous si besoin, puis cliquez sur « Autoriser ». Cette fenêtre continue toute seule.'),
-        h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: () => oauthLogin() }, 'Rouvrir la page')),
-        h('p', { class: 'note' }, 'Ça ne marche pas ? Vous pouvez aussi ', useToken, '. ', back)];
+        h('p', { class: 'pubbig' }, tr('Autorisez croquis sur ') + p.name + '…'),
+        h('p', null, tr('La page de ') + p.name + tr(' s\'est ouverte dans le navigateur : connectez-vous si besoin, puis cliquez sur « Autoriser ». Cette fenêtre continue toute seule.')),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: () => oauthLogin() }, tr('Rouvrir la page'))),
+        h('p', { class: 'note' }, tr('Ça ne marche pas ? Vous pouvez aussi '), useToken, '. ', back)];
       return [stepper(1),
-        h('p', null, 'croquis va ouvrir la page de ', h('strong', null, p.name), ' : connectez-vous, puis autorisez croquis. Aucun jeton à créer.'),
-        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary big', onclick: () => oauthLogin() }, 'Se connecter à ' + p.name)),
-        p.pages ? null : h('p', { class: 'note' }, p.name + ' ne publie pas de site web : croquis y sauvegardera les données du topo.'),
-        h('p', { class: 'note' }, 'Ou ', useToken, '. Le compte reste sur cette machine. ', back)];
+        h('p', null, tr('croquis va ouvrir la page de '), h('strong', null, p.name), tr(' : connectez-vous, puis autorisez croquis. Aucun jeton à créer.')),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary big', onclick: () => oauthLogin() }, tr('Se connecter à ') + p.name)),
+        p.pages ? null : h('p', { class: 'note' }, p.name + tr(' ne publie pas de site web : croquis y sauvegardera les données du topo.')),
+        h('p', { class: 'note' }, tr('Ou '), useToken, tr('. Le compte reste sur cette machine. '), back)];
     }
-    const tok = h('input', { type: 'password', autocomplete: 'off', spellcheck: false, 'aria-label': 'Jeton', onkeydown: ev => { if (ev.key === 'Enter') tokenLogin(tok.value); } });
+    const tok = h('input', { type: 'password', autocomplete: 'off', spellcheck: false, 'aria-label': tr('Jeton'), onkeydown: ev => { if (ev.key === 'Enter') tokenLogin(tok.value); } });
     return [stepper(1),
-      h('p', null, '1. Sur ', h('strong', null, p.name), ', créez un jeton d\'accès pour croquis :'),
-      h('p', { class: 'pubacts' }, h('a', { class: 'btn primary', href: p.token_url, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir la page des jetons ↗')),
+      h('p', null, tr('1. Sur '), h('strong', null, p.name), tr(', créez un jeton d\'accès pour croquis :')),
+      h('p', { class: 'pubacts' }, h('a', { class: 'btn primary', href: p.token_url, target: '_blank', rel: 'noopener noreferrer' }, tr('Ouvrir la page des jetons ↗'))),
       h('p', { class: 'note' }, p.token_help),
-      h('p', null, '2. Copiez le jeton affiché et collez-le ici :'),
-      h('label', { class: 'dlgfield' }, 'Jeton', tok),
-      h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => tokenLogin(tok.value) }, 'Connecter')),
-      p.pages ? null : h('p', { class: 'note' }, p.name + ' ne publie pas de site web : croquis y sauvegardera les données du topo.'),
-      h('p', { class: 'note' }, 'Le jeton reste sur cette machine. ', back)];
+      h('p', null, tr('2. Copiez le jeton affiché et collez-le ici :')),
+      h('label', { class: 'dlgfield' }, tr('Jeton'), tok),
+      h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => tokenLogin(tok.value) }, tr('Connecter'))),
+      p.pages ? null : h('p', { class: 'note' }, p.name + tr(' ne publie pas de site web : croquis y sauvegardera les données du topo.')),
+      h('p', { class: 'note' }, tr('Le jeton reste sur cette machine. '), back)];
   }
   function expired() {
-    return [h('p', null, 'La connexion de croquis à votre compte ' + FN() + ' ', h('strong', null, acc().login), ' n\'est plus valable (accès retiré ou expiré).'),
-      h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Se reconnecter'))];
+    return [h('p', null, tr('La connexion de croquis à votre compte ') + FN() + ' ', h('strong', null, acc().login), tr(' n\'est plus valable (accès retiré ou expiré).')),
+      h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, tr('Se reconnecter')))];
   }
   const siteURL = () => info.pages_url || info.pages_preview || '';
   function pdfBox() {
     const box = h('input', { type: 'checkbox', checked: pdfOn && !!info.typst, disabled: !info.typst, onchange: () => { pdfOn = box.checked; } });
-    return [h('label', { class: 'pubcheck' }, box, ' Proposer aussi le PDF du topo en téléchargement'),
-      info.typst ? null : h('p', { class: 'note' }, 'typst est introuvable sur cette machine : le PDF ne peut pas être joint.')];
+    return [h('label', { class: 'pubcheck' }, box, tr(' Proposer aussi le PDF du topo en téléchargement')),
+      info.typst ? null : h('p', { class: 'note' }, tr('typst est introuvable sur cette machine : le PDF ne peut pas être joint.'))];
   }
   function ready() {
     const errs = info.topo_errors || [];
     const kids = [];
     if (info.pages === false) { // hébergeur sans site : sauvegarde des données seulement
       const n = info.pending;
-      kids.push(h('p', null, 'Les données du topo (secteurs, photos, textes) sont sauvegardées sur ', h('strong', null, FN()), ', dans une sauvegarde privée.'),
-        h('p', { class: n ? '' : 'pubok' }, n > 0 ? n + (n > 1 ? ' modifications ne sont pas encore sauvegardées.' : ' modification n\'est pas encore sauvegardée.') : n < 0 ? 'Pas encore sauvegardé.' : '✓ Tout est sauvegardé.'),
-        h('p', { class: 'note' }, FN() + ' ne publie pas de site web.'),
-        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary big', onclick: publish }, 'Sauvegarder')), options());
+      kids.push(h('p', null, tr('Les données du topo (secteurs, photos, textes) sont sauvegardées sur '), h('strong', null, FN()), tr(', dans une sauvegarde privée.')),
+        h('p', { class: n ? '' : 'pubok' }, n > 0 ? n + (n > 1 ? tr(' modifications ne sont pas encore sauvegardées.') : tr(' modification n\'est pas encore sauvegardée.')) : n < 0 ? tr('Pas encore sauvegardé.') : tr('✓ Tout est sauvegardé.')),
+        h('p', { class: 'note' }, FN() + tr(' ne publie pas de site web.')),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary big', onclick: publish }, tr('Sauvegarder'))), options());
       return kids;
     }
     const first = !info.site_on_github;
     if (first) {
       kids.push(stepper(2),
-        h('p', null, 'Votre topo sera en ligne à l\'adresse ', h('strong', null, siteURL()), ', visible par tous.'),
-        h('p', { class: 'note' }, 'Vos fichiers de travail (secteurs, photos, textes) sont sauvegardés à part, dans une sauvegarde privée que vous seul voyez. croquis crée et nomme tout pour vous.'));
+        h('p', null, tr('Votre topo sera en ligne à l\'adresse '), h('strong', null, siteURL()), tr(', visible par tous.')),
+        h('p', { class: 'note' }, tr('Vos fichiers de travail (secteurs, photos, textes) sont sauvegardés à part, dans une sauvegarde privée que vous seul voyez. croquis crée et nomme tout pour vous.')));
     } else {
-      kids.push(h('p', { class: 'publive' }, 'En ligne : ', h('a', { href: siteURL(), target: '_blank', rel: 'noopener noreferrer' }, siteURL() + ' ↗')));
+      kids.push(h('p', { class: 'publive' }, tr('En ligne : '), h('a', { href: siteURL(), target: '_blank', rel: 'noopener noreferrer' }, siteURL() + ' ↗')));
       const n = info.pending;
-      kids.push(h('p', { class: n ? '' : 'pubok' }, n > 0 ? (n + (n > 1 ? ' modifications ne sont pas encore publiées.' : ' modification n\'est pas encore publiée.')) : n < 0 ? 'Les données n\'ont pas encore été sauvegardées.' : '✓ Tout est publié et sauvegardé.'));
+      kids.push(h('p', { class: n ? '' : 'pubok' }, n > 0 ? (n + (n > 1 ? tr(' modifications ne sont pas encore publiées.') : tr(' modification n\'est pas encore publiée.'))) : n < 0 ? tr('Les données n\'ont pas encore été sauvegardées.') : tr('✓ Tout est publié et sauvegardé.')));
     }
     if (!first) kids.push(pullLine(info.data && info.data.pull));
     if (errs.length) {
-      kids.push(h('div', { class: 'puberrs' }, h('p', null, h('strong', null, 'À corriger avant de publier :')), h('ul', null, errs.map(e => h('li', null, e)))));
+      kids.push(h('div', { class: 'puberrs' }, h('p', null, h('strong', null, tr('À corriger avant de publier :'))), h('ul', null, errs.map(e => h('li', null, e)))));
     }
     kids.push(...pdfBox());
-    kids.push(h('p', { class: 'pubacts' }, h('button', { class: 'btn primary big', disabled: errs.length > 0, onclick: publish }, first ? 'Publier' : (info.pending ? 'Publier les modifications' : 'Publier à nouveau'))));
+    kids.push(h('p', { class: 'pubacts' }, h('button', { class: 'btn primary big', disabled: errs.length > 0, onclick: publish }, first ? tr('Publier') : (info.pending ? tr('Publier les modifications') : tr('Publier à nouveau')))));
     if (!first || info.data) kids.push(options());
     return kids;
   }
-  const STEPS = [['Préparation', 'Préparation'], ['Sauvegarde', 'Sauvegarde des données'], ['Construction', 'Construction du site'], ['Envoi', 'Envoi du site'], ['Mise en ligne', 'Mise en ligne']];
+  const STEPS = [['Préparation', tr('Préparation')], ['Sauvegarde', tr('Sauvegarde des données')], ['Construction', tr('Construction du site')], ['Envoi', tr('Envoi du site')], ['Mise en ligne', tr('Mise en ligne')]];
   function progress(j) {
     const cur = j.step || '';
     let at = STEPS.findIndex(([k]) => cur.startsWith(k) || (k === 'Construction' && /^(PDF|Construction)/.test(cur)) || (k === 'Envoi' && /^(Envoi|Activation)/.test(cur)));
     if (!j.all) at = -1;
     const s = Math.round((Date.now() - new Date(j.started).getTime()) / 1000);
     // détail sous l'étape (« PDF du site … », sous-étape de la sauvegarde), jamais une redite de son nom
-    const detail = (k, t) => { const d = cur.replace(/^Sauvegarde des données( · )?/, ''); return d && d !== cur ? d : d && !d.startsWith(k) && d !== t ? d : ''; };
+    const detail = (k, t) => { const d = cur.replace(/^Sauvegarde des données( · )?/, ''); return stepText(d && d !== cur ? d : d && !d.startsWith(k) && d !== t ? d : ''); };
     return [
-      j.all ? h('ol', { class: 'pubprog' }, STEPS.map(([k, t], i) => { const d = i === at ? detail(k, t) : ''; return h('li', { class: i < at ? 'done' : i === at ? 'cur' : '' }, t, d ? h('span', { class: 'note' }, ' · ' + d) : null); })) : h('p', null, cur + '…'),
+      j.all ? h('ol', { class: 'pubprog' }, STEPS.map(([k, t], i) => { const d = i === at ? detail(k, t) : ''; return h('li', { class: i < at ? 'done' : i === at ? 'cur' : '' }, t, d ? h('span', { class: 'note' }, ' · ' + d) : null); })) : h('p', null, stepText(cur) + '…'),
       // dernière étape : le site est envoyé, l'hébergeur le met en ligne ; il est souvent déjà visible
-      j.all && at === STEPS.length - 1 && j.pages_url ? h('p', null, 'Le site est envoyé : ', h('a', { href: j.pages_url, target: '_blank', rel: 'noopener noreferrer' }, 'le voir ↗'), h('span', { class: 'note' }, ' (l\'ancienne version peut encore s\'afficher quelques instants)')) : null,
-      h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' ' + s + ' s. ', pdfOn ? 'Le PDF peut prendre quelques minutes. ' : '', 'Vous pouvez fermer cette fenêtre et continuer à travailler : la publication se poursuit.')];
+      j.all && at === STEPS.length - 1 && j.pages_url ? h('p', null, tr('Le site est envoyé : '), h('a', { href: j.pages_url, target: '_blank', rel: 'noopener noreferrer' }, tr('le voir ↗')), h('span', { class: 'note' }, ' (l\'ancienne version peut encore s\'afficher quelques instants)')) : null,
+      h('p', { class: 'note' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' ' + s + ' s. ', pdfOn ? tr('Le PDF peut prendre quelques minutes. ') : '', tr('Vous pouvez fermer cette fenêtre et continuer à travailler : la publication se poursuit.'))];
   }
   function success(j) {
     if (j.no_site) {
-      return [h('p', { class: 'pubbig' }, '✓ Données sauvegardées'),
-        h('p', null, 'Dans le dépôt privé ', h('strong', null, j.data_repo || ''), ' sur ' + FN() + '.'),
+      return [h('p', { class: 'pubbig' }, tr('✓ Données sauvegardées')),
+        h('p', null, tr('Dans le dépôt privé '), h('strong', null, j.data_repo || ''), tr(' sur {0}.', FN())),
         h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: () => { justDone = false; paint(); } }, 'OK'))];
     }
     const url = j.pages_url || siteURL();
     const r = j.result || {};
-    return [h('p', { class: 'pubbig' }, j.live ? '✓ C\'est en ligne !' : '✓ Publié !'),
-      h('p', null, h('a', { class: 'btn primary', href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Voir le site ↗'), ' ', h('code', null, url)),
-      j.live ? null : h('p', { class: 'note' }, FN() + ' met le site à jour : la nouvelle version est visible d\'ici une à deux minutes.'),
-      h('p', { class: 'note' }, 'Vos données sont sauvegardées' + (j.data_repo ? ' dans le dépôt privé ' + j.data_repo : '') + '.' + (j.data && j.data.pulled ? ' ' + j.data.pulled + (j.data.pulled > 1 ? ' modifications faites ailleurs ont été récupérées.' : ' modification faite ailleurs a été récupérée.') : '')),
+    return [h('p', { class: 'pubbig' }, j.live ? tr('✓ C\'est en ligne !') : tr('✓ Publié !')),
+      h('p', null, h('a', { class: 'btn primary', href: url, target: '_blank', rel: 'noopener noreferrer' }, tr('Voir le site ↗')), ' ', h('code', null, url)),
+      j.live ? null : h('p', { class: 'note' }, FN() + tr(' met le site à jour : la nouvelle version est visible d\'ici une à deux minutes.')),
+      h('p', { class: 'note' }, tr('Vos données sont sauvegardées') + (j.data_repo ? tr(' dans le dépôt privé ') + j.data_repo : '') + '.' + (j.data && j.data.pulled ? ' ' + j.data.pulled + (j.data.pulled > 1 ? tr(' modifications faites ailleurs ont été récupérées.') : tr(' modification faite ailleurs a été récupérée.')) : '')),
       ...(r.warnings || []).map(w => h('p', { class: 'note' }, '⚠ ' + w)),
       h('p', { class: 'pubacts' }, h('button', { class: 'btn', onclick: () => { justDone = false; paint(); } }, 'OK'))];
   }
   function failure(j) {
-    const again = h('button', { class: 'btn primary', onclick: publish }, 'Réessayer');
+    const again = h('button', { class: 'btn primary', onclick: publish }, tr('Réessayer'));
     const what = {
-      connect: [h('p', null, FN() + ' a refusé l\'accès : la connexion de croquis à votre compte n\'est plus valable.'), h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Se reconnecter'))],
-      datarepo: [h('p', null, 'Le dépôt choisi pour les données ne correspond pas à ce dossier :'), h('p', { class: 'puberr' }, j.error),
-        h('p', { class: 'note' }, 'Choisissez un autre dépôt (ou un dépôt vide). Pour reprendre sur cette machine un topo déjà sauvegardé, ouvrez plutôt une copie du dépôt (git clone) dans un dossier vide.'),
-        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => chooseRepo('data') }, 'Choisir un autre dépôt'))],
-      branch: [h('p', null, 'Ce dossier n\'est pas sur la même branche que le dépôt des données :'), h('p', { class: 'puberr' }, j.error),
-        h('p', { class: 'note' }, 'Le dépôt est le bon : ne le changez pas. Vos modifications sont dans ce dossier, rien n\'est perdu.')],
-      scope: [h('p', null, 'Le jeton donné à croquis n\'a pas tous les droits nécessaires :'), h('p', { class: 'puberr' }, j.error),
-        h('p', { class: 'note' }, 'Créez un nouveau jeton en cochant les droits indiqués, puis collez-le à la place de l\'ancien.'),
-        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, 'Créer un nouveau jeton'))],
+      connect: [h('p', null, FN() + tr(' a refusé l\'accès : la connexion de croquis à votre compte n\'est plus valable.')), h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, tr('Se reconnecter')))],
+      datarepo: [h('p', null, tr('Le dépôt choisi pour les données ne correspond pas à ce dossier :')), h('p', { class: 'puberr' }, j.error),
+        h('p', { class: 'note' }, tr('Choisissez un autre dépôt (ou un dépôt vide). Pour reprendre sur cette machine un topo déjà sauvegardé, ouvrez plutôt une copie du dépôt (git clone) dans un dossier vide.')),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => chooseRepo('data') }, tr('Choisir un autre dépôt')))],
+      branch: [h('p', null, tr('Ce dossier n\'est pas sur la même branche que le dépôt des données :')), h('p', { class: 'puberr' }, j.error),
+        h('p', { class: 'note' }, tr('Le dépôt est le bon : ne le changez pas. Vos modifications sont dans ce dossier, rien n\'est perdu.'))],
+      scope: [h('p', null, tr('Le jeton donné à croquis n\'a pas tous les droits nécessaires :')), h('p', { class: 'puberr' }, j.error),
+        h('p', { class: 'note' }, tr('Créez un nouveau jeton en cochant les droits indiqués, puis collez-le à la place de l\'ancien.')),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: relogin }, tr('Créer un nouveau jeton')))],
       git: needGit(),
-      typst: [h('p', null, 'Le PDF n\'a pas pu être construit sur cette machine :'), h('p', { class: 'puberr' }, j.error),
-        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => { pdfOn = false; publish(); } }, 'Publier sans le PDF'))],
+      typst: [h('p', null, tr('Le PDF n\'a pas pu être construit sur cette machine :')), h('p', { class: 'puberr' }, j.error),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => { pdfOn = false; publish(); } }, tr('Publier sans le PDF')))],
       forge: [h('p', null, j.error + '.'),
-        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: async () => { const r = await post('/api/github/logout'); if (r) info.github = r; accountRefresh(); info.job = null; check = null; paint(); } }, 'Changer de compte'))],
-      topo: [h('p', null, 'Le topo a des erreurs à corriger avant d\'être publié :'), h('p', { class: 'puberr' }, j.error), h('p', { class: 'note' }, 'Corrigez-les dans l\'éditeur, puis publiez à nouveau.')],
-      conflict: [h('p', null, 'Quelqu\'un d\'autre a modifié les mêmes fichiers que vous, ailleurs : topo n\'a rien mélangé et rien n\'a été perdu.'),
-        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => resolveConflicts() }, 'Choisir les versions à garder…')),
-        h('p', { class: 'note' }, 'Pour chaque fichier, vous gardez votre version ou celle de l\'autre personne ; puis croquis publie. Le site n\'a pas encore été publié.')],
-      network: [h('p', null, FN() + ' ne répond pas : vérifiez la connexion à Internet de cette machine.'), h('p', { class: 'pubacts' }, again)],
-    }[j.fix] || [h('p', null, 'La publication n\'a pas abouti :'), h('p', { class: 'puberr' }, j.error), h('p', { class: 'pubacts' }, again)];
-    return [h('p', null, h('strong', { class: 'puberr' }, 'Pas publié.')), ...what,
-      h('p', { class: 'note' }, h('button', { class: 'linkbtn', onclick: () => { info.job = null; paint(); } }, 'Retour'))];
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: async () => { const r = await post('/api/github/logout'); if (r) info.github = r; accountRefresh(); info.job = null; check = null; paint(); } }, tr('Changer de compte')))],
+      topo: [h('p', null, tr('Le topo a des erreurs à corriger avant d\'être publié :')), h('p', { class: 'puberr' }, j.error), h('p', { class: 'note' }, tr('Corrigez-les dans l\'éditeur, puis publiez à nouveau.'))],
+      conflict: [h('p', null, tr('Quelqu\'un d\'autre a modifié les mêmes fichiers que vous, ailleurs : topo n\'a rien mélangé et rien n\'a été perdu.')),
+        h('p', { class: 'pubacts' }, h('button', { class: 'btn primary', onclick: () => resolveConflicts() }, tr('Choisir les versions à garder…'))),
+        h('p', { class: 'note' }, tr('Pour chaque fichier, vous gardez votre version ou celle de l\'autre personne ; puis croquis publie. Le site n\'a pas encore été publié.'))],
+      network: [h('p', null, FN() + tr(' ne répond pas : vérifiez la connexion à Internet de cette machine.')), h('p', { class: 'pubacts' }, again)],
+    }[j.fix] || [h('p', null, tr('La publication n\'a pas abouti :')), h('p', { class: 'puberr' }, j.error), h('p', { class: 'pubacts' }, again)];
+    return [h('p', null, h('strong', { class: 'puberr' }, tr('Pas publié.'))), ...what,
+      h('p', { class: 'note' }, h('button', { class: 'linkbtn', onclick: () => { info.job = null; paint(); } }, tr('Retour')))];
   }
   function options() {
     const d = info.data || {};
@@ -367,20 +367,20 @@ async function publishDialog() {
     const web = acct.kind === 'forgejo' ? (acct.url || '') : 'https://github.com'; // pages des dépôts
     const cfgRepo = (() => { const m = /\/([^/]+)\/([^/]+?)(?:\.git)?$/.exec(info.site_on_github && info.config ? info.config.git : ''); return m ? m[1] + '/' + m[2] : ''; })();
     const link = r => h('a', { href: web + '/' + r, target: '_blank', rel: 'noopener noreferrer' }, r + ' ↗');
-    const kids = [h('summary', null, 'Options')];
-    kids.push(h('p', null, 'Compte ' + FN() + ' : ', h('strong', null, acct.login || '?'), ' ',
-      h('button', { class: 'btn small', onclick: async () => { if (await dialog({ title: 'Se déconnecter de ' + FN() + ' ?', confirm: 'Se déconnecter', body: [h('p', null, 'Le compte est oublié sur cet appareil. La page web et la sauvegarde déjà publiées restent en ligne.')] })) { const r = await post('/api/github/logout'); if (r) info.github = r; accountRefresh(); paint(); } } }, 'Se déconnecter')));
-    const pick = kind => h('button', { class: 'linkbtn', onclick: () => chooseRepo(kind) }, 'Utiliser un dépôt existant…');
-    if (d.repo) kids.push(h('p', null, 'Sauvegarde (privée) : ', link(d.repo), ' ', pick('data')));
-    else if (d.remote) kids.push(h('p', null, 'Sauvegarde : ', h('code', null, d.remote), ' ', pick('data')));
-    else kids.push(h('p', null, 'Sauvegarde : privée, créée par croquis à la première publication. ', pick('data')));
-    if (cfgRepo) kids.push(h('p', null, 'Page web (publique) : ', link(cfgRepo), info.pages === false ? null : [' ', pick('site')]));
-    else if (info.config) kids.push(h('p', null, 'Page web : ', h('code', null, info.config.git), info.pages === false ? null : [' ', pick('site')]));
-    else if (info.pages !== false) kids.push(h('p', null, 'Page web : publique, créée par croquis à la première publication. ', pick('site')));
+    const kids = [h('summary', null, tr('Options'))];
+    kids.push(h('p', null, tr('Compte ') + FN() + ' : ', h('strong', null, acct.login || '?'), ' ',
+      h('button', { class: 'btn small', onclick: async () => { if (await dialog({ title: tr('Se déconnecter de ') + FN() + ' ?', confirm: tr('Se déconnecter'), body: [h('p', null, tr('Le compte est oublié sur cet appareil. La page web et la sauvegarde déjà publiées restent en ligne.'))] })) { const r = await post('/api/github/logout'); if (r) info.github = r; accountRefresh(); paint(); } } }, tr('Se déconnecter'))));
+    const pick = kind => h('button', { class: 'linkbtn', onclick: () => chooseRepo(kind) }, tr('Utiliser un dépôt existant…'));
+    if (d.repo) kids.push(h('p', null, tr('Sauvegarde (privée) : '), link(d.repo), ' ', pick('data')));
+    else if (d.remote) kids.push(h('p', null, tr('Sauvegarde : '), h('code', null, d.remote), ' ', pick('data')));
+    else kids.push(h('p', null, tr('Sauvegarde : privée, créée par croquis à la première publication. '), pick('data')));
+    if (cfgRepo) kids.push(h('p', null, tr('Page web (publique) : '), link(cfgRepo), info.pages === false ? null : [' ', pick('site')]));
+    else if (info.config) kids.push(h('p', null, tr('Page web : '), h('code', null, info.config.git), info.pages === false ? null : [' ', pick('site')]));
+    else if (info.pages !== false) kids.push(h('p', null, tr('Page web : publique, créée par croquis à la première publication. '), pick('site')));
     if (cfgRepo && d.repo && acct.kind === 'github') {
       const box = h('input', { type: 'checkbox', checked: !!info.auto, onchange: () => setAuto(box, cfgRepo) });
-      kids.push(h('label', { class: 'pubcheck' }, box, ' Publication automatique à plusieurs'),
-        h('p', { class: 'note' }, 'Chaque fois que quelqu\'un sauvegarde les données de ce topo, GitHub remet le site à jour tout seul, même si cette machine est éteinte.'));
+      kids.push(h('label', { class: 'pubcheck' }, box, tr(' Publication automatique à plusieurs')),
+        h('p', { class: 'note' }, tr('Chaque fois que quelqu\'un sauvegarde les données de ce topo, GitHub remet le site à jour tout seul, même si cette machine est éteinte.')));
     }
     return h('details', { class: 'pubadv' }, ...kids);
   }
@@ -389,30 +389,30 @@ async function publishDialog() {
     let list;
     try { list = (await api('/api/forge/repos')).repos || []; } catch (e) { toast(e.message, 'err'); return; }
     if (kind === 'site') list = list.filter(r => !r.private);
-    const sel = h('select', { size: 8, class: 'publist', 'aria-label': 'Dépôts' });
+    const sel = h('select', { size: 8, class: 'publist', 'aria-label': tr('Dépôts') });
     const fill = q => {
       sel.replaceChildren(...list.filter(r => r.repo.toLowerCase().includes(q.toLowerCase()))
-        .map(r => h('option', { value: r.repo }, r.repo + (r.private ? ' (privé)' : ' (public)'))));
+        .map(r => h('option', { value: r.repo }, r.repo + (r.private ? tr(' (privé)') : tr(' (public)')))));
     };
     fill('');
-    const filter = h('input', { type: 'search', placeholder: 'Filtrer…', 'aria-label': 'Filtrer les dépôts', oninput: () => fill(filter.value) });
+    const filter = h('input', { type: 'search', placeholder: tr('Filtrer…'), 'aria-label': tr('Filtrer les dépôts'), oninput: () => fill(filter.value) });
     const warn = h('p', { class: 'note puberr' });
     const branch = FN() === 'GitHub' ? 'gh-pages' : 'pages';
     let ctl;
     sel.onchange = () => {
       const r = list.find(x => x.repo === sel.value);
-      warn.textContent = kind === 'data' && r && !r.private ? 'Ce dépôt est public : les données du topo (photos, textes) y seraient visibles par tous.' : '';
+      warn.textContent = kind === 'data' && r && !r.private ? tr('Ce dépôt est public : les données du topo (photos, textes) y seraient visibles par tous.') : '';
       ctl.sync();
     };
     sel.ondblclick = () => { if (sel.value) ctl.close([]); };
     const ok = await dialog({
-      title: kind === 'data' ? 'Dépôt des données' : 'Dépôt du site', confirm: 'Utiliser ce dépôt', wide: true,
+      title: kind === 'data' ? tr('Dépôt des données') : tr('Dépôt du site'), confirm: tr('Utiliser ce dépôt'), wide: true,
       body: c => {
         ctl = c;
         return [h('p', null, kind === 'data'
-          ? 'Les données de ce dossier seront envoyées dans le dépôt choisi. S\'il contient déjà des données de topo, elles seront réunies avec les vôtres à la prochaine publication ; si elles se contredisent, rien n\'est changé.'
-          : ['Le site sera publié dans le dépôt choisi, sur la branche ', h('code', null, branch), ' : son contenu y est remplacé à chaque publication. Les autres branches ne sont pas touchées.']),
-        list.length ? filter : h('p', { class: 'note' }, kind === 'site' ? 'Aucun dépôt public où ce compte peut écrire.' : 'Aucun dépôt où ce compte peut écrire.'),
+          ? tr('Les données de ce dossier seront envoyées dans le dépôt choisi. S\'il contient déjà des données de topo, elles seront réunies avec les vôtres à la prochaine publication ; si elles se contredisent, rien n\'est changé.')
+          : [tr('Le site sera publié dans le dépôt choisi, sur la branche '), h('code', null, branch), tr(' : son contenu y est remplacé à chaque publication. Les autres branches ne sont pas touchées.')]),
+        list.length ? filter : h('p', { class: 'note' }, kind === 'site' ? tr('Aucun dépôt public où ce compte peut écrire.') : tr('Aucun dépôt où ce compte peut écrire.')),
         list.length ? sel : null, warn];
       },
       valid: () => !!sel.value,
@@ -422,20 +422,20 @@ async function publishDialog() {
     if (!r) return;
     await reload();
     info.job = null;
-    toast(kind === 'data' ? 'Données reliées à ' + sel.value : 'Site relié à ' + sel.value);
+    toast(kind === 'data' ? tr('Données reliées à ') + sel.value : tr('Site relié à ') + sel.value);
     paint();
   }
   async function setAuto(box, cfgRepo) {
     const on = box.checked;
-    const ok = await dialog(on ? { title: 'Publication automatique ?', confirm: 'Activer', wide: true, body: [
-      h('p', null, 'Après chaque sauvegarde des données, GitHub reconstruira le site et le publiera dans ', h('code', null, cfgRepo), '.'),
-      h('p', { class: 'note' }, 'croquis crée une clé qui ne donne accès qu\'au dépôt du site et la range dans le dépôt des données.')] }
-      : { title: 'Arrêter la publication automatique ?', confirm: 'Arrêter', body: [h('p', null, 'Le site déjà publié reste en ligne.')] });
+    const ok = await dialog(on ? { title: tr('Publication automatique ?'), confirm: tr('Activer'), wide: true, body: [
+      h('p', null, tr('Après chaque sauvegarde des données, GitHub reconstruira le site et le publiera dans '), h('code', null, cfgRepo), '.'),
+      h('p', { class: 'note' }, tr('croquis crée une clé qui ne donne accès qu\'au dépôt du site et la range dans le dépôt des données.'))] }
+      : { title: tr('Arrêter la publication automatique ?'), confirm: tr('Arrêter'), body: [h('p', null, tr('Le site déjà publié reste en ligne.'))] });
     if (!ok) { box.checked = !on; return; }
     const r = await post('/api/publish/auto', { enabled: on });
     if (!r) { box.checked = !on; return; }
     info.auto = r.auto;
-    toast(on ? 'Publication automatique activée' : 'Publication automatique arrêtée');
+    toast(on ? tr('Publication automatique activée') : tr('Publication automatique arrêtée'));
     publish(); // la sauvegarde qui suit met le fichier de publication en service
   }
 
@@ -463,25 +463,25 @@ async function pubBadgeRefresh() {
     const running = info.job && info.job.state === 'running';
     btn.classList.toggle('haspending', n > 0 || running);
     btn.dataset.pending = running ? '…' : n > 0 ? (n > 99 ? '99+' : String(n)) : '';
-    btn.title = running ? 'Publication en cours' : n > 0 ? n + (n > 1 ? ' modifications pas encore publiées' : ' modification pas encore publiée') + ' : publier' : 'Publier le site et sauvegarder les données';
+    btn.title = running ? tr('Publication en cours') : n > 0 ? n + (n > 1 ? tr(' modifications pas encore publiées') : tr(' modification pas encore publiée')) + tr(' : publier') : tr('Publier le site et sauvegarder les données');
     const pull = info.data && info.data.pull;
     if (pull && pull.conflict && !running) {
       btn.classList.add('haspending');
       btn.dataset.pending = '!';
-      btn.title = 'Des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : publier pour choisir quoi garder';
+      btn.title = tr('Des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : publier pour choisir quoi garder');
     } else if (pull && pull.behind > 0 && !running) {
       // versions faites ailleurs qui attendent que vos modifications soient enregistrées : Publier les prend tout de suite
       btn.classList.add('haspending');
       btn.dataset.pending = '↓' + (n > 0 ? ' ' + btn.dataset.pending : '');
-      btn.title = pullWaiting(pull) + ' Publier ' + (pull.behind > 1 ? 'les' : 'la') + ' récupère tout de suite' + (n > 0 ? ' et envoie vos ' + n + ' modification' + (n > 1 ? 's' : '') : '') + '.';
+      btn.title = pullWaiting(pull) + tr(' Publier ') + trn(pull.behind, 'la récupère tout de suite', 'les récupère tout de suite') + (n > 0 ? trn(n, ' et envoie votre modification', ' et envoie vos {0} modifications', n) : '') + '.';
     }
     const synced = (info.site_on_github || info.pages === false) && info.pending === 0;
     const upToDate = synced && !running && !(pull && (pull.conflict || pull.behind > 0));
     btn.classList.toggle('uptodate', upToDate);
     if (upToDate) {
-      const at = pull && pull.at && !pull.error ? new Date(pull.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-      btn.title = 'À jour : ' + (info.pages === false ? 'tout est sauvegardé' : 'tout est publié et sauvegardé') + (at ? ' (sauvegarde en ligne vérifiée à ' + at + ')' : '') + '. Publier à nouveau';
-      if (pubBadge.pending > 0 && !pubBadge.self) toast('Sauvegarde en ligne à jour : plus rien à envoyer.', 'info');
+      const at = pull && pull.at && !pull.error ? new Date(pull.at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : '';
+      btn.title = tr('À jour : ') + (info.pages === false ? tr('tout est sauvegardé') : tr('tout est publié et sauvegardé')) + (at ? tr(' (sauvegarde en ligne vérifiée à ') + at + ')' : '') + '. Publier à nouveau';
+      if (pubBadge.pending > 0 && !pubBadge.self) toast(tr('Sauvegarde en ligne à jour : plus rien à envoyer.'), 'info');
     }
     if (!running) { pubBadge.pending = synced ? 0 : n; pubBadge.self = false; }
     if (pull) pullNotice(pull);
@@ -493,10 +493,17 @@ async function pubBadgeRefresh() {
 // qui l'a faite, même si elle a eu lieu avant l'ouverture de la page (au démarrage, la première récupération a lieu
 // au bout de 5 s) ; une fois par conflit. La fusion déjà annoncée est mémorisée pour l'appareil (localStorage) : changer
 // de page ou ouvrir un autre onglet ne répète rien. Le serveur prévient les pages (« github:data », liveEvents).
-const pullWho = by => (by && by.length ? (by.length > 2 ? by.slice(0, 2).join(', ') + ' et ' + (by.length - 2) + ' autre' + (by.length > 3 ? 's' : '') : by.join(' et ')) : '');
+const pullWho = by => (by && by.length ? (by.length > 2 ? by.slice(0, 2).join(', ') + trn(by.length - 2, ' et {0} autre', ' et {0} autres', by.length - 2) : by.join(tr(' et '))) : '');
+// stepText : l'étape envoyée par le serveur (en français, comparée à STEPS) dans la langue de l'interface
+const STEP_TEXT = [['Préparation des dépôts', tr('Préparation des dépôts')], ['Sauvegarde des données', tr('Sauvegarde des données')],
+  ['Mise en ligne par ', tr('Mise en ligne par ')], ['Envoi vers le dépôt', tr('Envoi vers le dépôt')], ['Envoi du site à ', tr('Envoi du site à ')],
+  ['Activation du site sur ', tr('Activation du site sur ')], ['Construction du PDF', tr('Construction du PDF')], ['PDF du site ', tr('PDF du site ')],
+  ['Construction du site', tr('Construction du site')]];
+const stepText = s => { for (const [fr, x] of STEP_TEXT) if (s.startsWith(fr)) return x + s.slice(fr.length); return s; };
+
 function pullWaiting(pull) {
   const who = pullWho(pull.by);
-  return pull.behind + (pull.behind > 1 ? ' versions faites ailleurs' : ' version faite ailleurs') + (who ? ' (' + who + ')' : '') + ' en attente : ' + (pull.behind > 1 ? 'elles arrivent' : 'elle arrive') + ' dès que vos modifications sont enregistrées.';
+  return pull.behind + (pull.behind > 1 ? ' versions faites ailleurs' : ' version faite ailleurs') + (who ? ' (' + who + ')' : '') + ' en attente : ' + (pull.behind > 1 ? 'elles arrivent' : 'elle arrive') + tr(' dès que vos modifications sont enregistrées.');
 }
 function pullNotice(pull) {
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* stockage indisponible */ } return null; };
@@ -504,26 +511,26 @@ function pullNotice(pull) {
   if (merged && store('croquis-pull-seen') !== merged) {
     store('croquis-pull-seen', merged);
     const n = pull.last_merged || 0, who = pullWho(pull.merged_by);
-    toast('Topo mis à jour : ' + (n > 1 ? n + ' versions faites ailleurs' : 'une version faite ailleurs') + (who ? ' par ' + who : '') + ' récupérée' + (n > 1 ? 's' : '') + '.', '',
-      typeof histDialog === 'function' ? { label: 'Historique', onclick: () => histDialog() } : undefined);
+    toast(tr('Topo mis à jour : ') + trn(n, 'une version faite ailleurs récupérée', '{0} versions faites ailleurs récupérées', n) + (who ? tr(' (par {0})', who) : '') + '.', '',
+      typeof histDialog === 'function' ? { label: tr('Historique'), onclick: () => histDialog() } : undefined);
   }
   let conflict = '';
   try { conflict = sessionStorage.getItem('croquis-pull-conflict') || ''; } catch (e) { /* idem */ }
   if (pull.conflict && !conflict) {
-    toast('Des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : rien n\'a été fusionné.', 'err',
-      { label: 'Publier', onclick: () => publishDialog() });
+    toast(tr('Des modifications faites ailleurs touchent les mêmes fichiers que les vôtres : rien n\'a été fusionné.'), 'err',
+      { label: tr('Publier'), onclick: () => publishDialog() });
   }
   try { sessionStorage.setItem('croquis-pull-conflict', pull.conflict ? '1' : ''); } catch (e) { /* idem */ }
 }
 // Publier : où en est la récupération automatique (une ligne)
 function pullLine(pull) {
   if (!pull || !pull.at) return null;
-  const hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  if (pull.error) return h('p', { class: 'note' }, 'Récupération des modifications faites ailleurs impossible (' + hm(pull.at) + ') : ' + pull.error);
+  const hm = t => new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+  if (pull.error) return h('p', { class: 'note' }, tr('Récupération des modifications faites ailleurs impossible (') + hm(pull.at) + ') : ' + pull.error);
   if (pull.conflict) return null; // dit plus haut
   if (pull.behind > 0) return h('p', { class: 'note' }, pullWaiting(pull));
-  const last = pull.merged_at ? ' Dernière mise à jour reçue à ' + hm(pull.merged_at) + (pullWho(pull.merged_by) ? ', de ' + pullWho(pull.merged_by) : '') + '.' : '';
-  return h('p', { class: 'note' }, '✓ À jour avec la sauvegarde en ligne (vérifié à ' + hm(pull.at) + ').' + last);
+  const last = pull.merged_at ? tr(' Dernière mise à jour reçue à ') + hm(pull.merged_at) + (pullWho(pull.merged_by) ? tr(', de ') + pullWho(pull.merged_by) : '') + '.' : '';
+  return h('p', { class: 'note' }, tr('✓ À jour avec la sauvegarde en ligne (vérifié à ') + hm(pull.at) + ').' + last);
 }
 
 // Service hébergé (croquis-host) : le site est construit par la file de tâches du service puis servi à son adresse
@@ -534,13 +541,13 @@ function hostedPublishDialog(info) {
   const close = () => { clearTimeout(pubWatch); box.remove(); document.removeEventListener('keydown', onkey, true); };
   const onkey = ev => { if (ev.key === 'Escape' && !$('.modal.dlg:not(.pub)')) { ev.preventDefault(); ev.stopPropagation(); close(); } };
   const box = h('div', { class: 'modal dlg pub', onclick: ev => { if (ev.target === box) close(); } },
-    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Publier le site' }, h('h2', null, 'Publier le site'), body,
-      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, 'Fermer'))));
+    h('div', { class: 'box medium', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Publier le site') }, h('h2', null, tr('Publier le site')), body,
+      h('p', { class: 'dlgactions' }, h('button', { class: 'btn', onclick: close }, tr('Fermer')))));
   document.addEventListener('keydown', onkey, true);
   document.body.append(box);
   const withPDF = h('input', { type: 'checkbox', checked: st.state ? !!st.pdf : !!info.typst, disabled: !info.typst });
   const status = h('div', { class: 'pubstatus', role: 'status' });
-  const pubBtn = h('button', { class: 'btn primary', onclick: () => go() }, 'Publier maintenant');
+  const pubBtn = h('button', { class: 'btn primary', onclick: () => go() }, tr('Publier maintenant'));
   const busy = () => st.state === 'queued' || st.state === 'running';
   async function go() {
     try {
@@ -556,33 +563,33 @@ function hostedPublishDialog(info) {
     try { st = (await api('/api/publish')).hosted; } catch (e) { /* réessai */ }
     paint();
     if (busy()) pubWatch = setTimeout(poll, 1500);
-    else if (st.state === 'done') toast('Site publié');
-    else if (st.state === 'error') toast('Publication échouée : ' + st.error, 'err');
+    else if (st.state === 'done') toast(tr('Site publié'));
+    else if (st.state === 'error') toast(tr('Publication échouée : ') + st.error, 'err');
   }
   function paint() {
     pubBtn.disabled = busy();
     const kids = [];
     if (busy()) {
       const s = st.started ? Math.round((Date.now() - new Date(st.started).getTime()) / 1000) : 0;
-      kids.push(h('p', null, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' ', (st.state === 'queued' ? 'En attente' : (st.step || 'Publication')) + '… ', h('span', { class: 'note' }, s + ' s')));
+      kids.push(h('p', null, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), ' ', (st.state === 'queued' ? tr('En attente') : (stepText(st.step || '') || tr('Publication'))) + '… ', h('span', { class: 'note' }, s + ' s')));
     } else if (st.state === 'error') {
-      kids.push(h('p', { class: 'puberr' }, h('strong', null, 'Échec de la publication'), st.finished ? ' (' + pubDate(st.finished) + ')' : '', ' : ', st.error));
+      kids.push(h('p', { class: 'puberr' }, h('strong', null, tr('Échec de la publication')), st.finished ? ' (' + pubDate(st.finished) + ')' : '', ' : ', st.error));
     } else if (st.state === 'done') {
-      kids.push(h('p', { class: 'pubok' }, h('strong', null, 'Publié'), ' le ' + pubDate(st.finished) + ' : ' + st.files + ' fichiers, ' + pubSize(st.bytes) + '.'));
+      kids.push(h('p', { class: 'pubok' }, h('strong', null, tr('Publié')), tr(' le {0} : {1} fichiers, {2}.', pubDate(st.finished), st.files, pubSize(st.bytes))));
     }
     if (st.published) {
-      kids.push(h('p', null, h('a', { href: st.url, target: '_blank', rel: 'noopener noreferrer' }, 'Voir le site publié ↗'), ' ', h('code', null, st.url)));
+      kids.push(h('p', null, h('a', { href: st.url, target: '_blank', rel: 'noopener noreferrer' }, tr('Voir le site publié ↗')), ' ', h('code', null, st.url)));
       for (const d of st.domains || []) kids.push(h('p', null, h('a', { href: 'https://' + d + '/', target: '_blank', rel: 'noopener noreferrer' }, d + ' ↗')));
     } else {
-      kids.push(h('p', { class: 'note' }, 'Pas encore publié. Adresse du site : ', h('code', null, st.url)));
+      kids.push(h('p', { class: 'note' }, tr('Pas encore publié. Adresse du site : '), h('code', null, st.url)));
     }
     status.replaceChildren(...kids);
   }
   body.append(...[
-    h('p', null, 'Le site du topo est construit à neuf puis mis en ligne : la version publiée ne change qu\'à la prochaine publication.'),
-    h('label', { class: 'pubcheck' }, withPDF, ' Joindre le PDF (lien de téléchargement sur l\'accueil du site)'),
-    !info.typst ? h('p', { class: 'note' }, 'typst est introuvable sur le service : le PDF ne peut pas être joint.') : null,
-    h('p', { class: 'note' }, 'La construction du PDF peut prendre quelques minutes ; vous pouvez fermer cette fenêtre.'),
+    h('p', null, tr('Le site du topo est construit à neuf puis mis en ligne : la version publiée ne change qu\'à la prochaine publication.')),
+    h('label', { class: 'pubcheck' }, withPDF, tr(' Joindre le PDF (lien de téléchargement sur l\'accueil du site)')),
+    !info.typst ? h('p', { class: 'note' }, tr('typst est introuvable sur le service : le PDF ne peut pas être joint.')) : null,
+    h('p', { class: 'note' }, tr('La construction du PDF peut prendre quelques minutes ; vous pouvez fermer cette fenêtre.')),
     h('p', { class: 'pubacts' }, pubBtn),
     status].filter(Boolean));
   paint();

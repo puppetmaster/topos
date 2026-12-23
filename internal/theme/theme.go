@@ -3,6 +3,8 @@
 package theme
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"bytes"
 	"errors"
 	"fmt"
@@ -226,7 +228,7 @@ func (b *BandStyle) UnmarshalYAML(n *yaml.Node) error {
 		return err
 	}
 	if full.BG == "" {
-		return fmt.Errorf("ligne %d : couleur de bande sans « bg »", n.Line)
+		return i18n.Errorf("ligne %d : couleur de bande sans « bg »", n.Line)
 	}
 	b.BG, b.Text = NormalizeHex(full.BG), NormalizeHex(full.Text)
 	return nil
@@ -273,7 +275,7 @@ func Load(baseDir, name string, allowExternal bool) (*Theme, error) {
 		dir = filepath.Join(baseDir, dir)
 	}
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-		return nil, fmt.Errorf("thème %q introuvable (%s)", name, dir)
+		return nil, i18n.Errorf("thème %q introuvable (%s)", name, dir)
 	}
 	if !allowExternal {
 		realDir, err1 := filepath.EvalSymlinks(dir)
@@ -299,7 +301,7 @@ func Load(baseDir, name string, allowExternal bool) (*Theme, error) {
 	} else if base != "" && base != "default" {
 		if !IsVariant(base) {
 			_ = t.Close()
-			return nil, fmt.Errorf("thème : base %q inconnue (%s)", base, strings.Join(VariantNames(), ", "))
+			return nil, i18n.Errorf("thème : base %q inconnue (%s)", base, strings.Join(VariantNames(), ", "))
 		}
 		if err := t.addVariant(base); err != nil {
 			_ = t.Close()
@@ -326,7 +328,7 @@ func (t *Theme) validate() error {
 			return nil
 		}
 		if !colorRe.MatchString(v) {
-			return fmt.Errorf("thème : couleur %s invalide %q (attendu #rrggbb ou #rrggbbaa)", what, v)
+			return i18n.Errorf("thème : couleur %s invalide %q (attendu #rrggbb ou #rrggbbaa)", what, v)
 		}
 		return nil
 	}
@@ -346,15 +348,15 @@ func (t *Theme) validate() error {
 			return err
 		}
 		if len(c.Warning) != 7 {
-			return fmt.Errorf("thème : colors.warning %q doit être opaque (#rrggbb)", c.Warning)
+			return i18n.Errorf("thème : colors.warning %q doit être opaque (#rrggbb)", c.Warning)
 		}
 		if cr := Contrast("#ffffff", c.Warning); cr < WarningMinContrast {
-			return fmt.Errorf("thème : colors.warning %q : contraste %.1f avec le texte blanc, %.1f au moins attendu (WCAG AA)", c.Warning, cr, WarningMinContrast)
+			return i18n.Errorf("thème : colors.warning %q : contraste %.1f avec le texte blanc, %.1f au moins attendu (WCAG AA)", c.Warning, cr, WarningMinContrast)
 		}
 	}
 	for k, b := range c.Bands {
 		if !bandRe.MatchString(k) {
-			return fmt.Errorf("thème : nom de bande invalide %q", k)
+			return i18n.Errorf("thème : nom de bande invalide %q", k)
 		}
 		if err := color("bands."+k+".bg", b.BG, false); err != nil {
 			return err
@@ -366,24 +368,24 @@ func (t *Theme) validate() error {
 	h := &t.Pitches.Halo
 	h.Color = NormalizeHex(h.Color)
 	if h.Color != "" && (!colorRe.MatchString(h.Color) || len(h.Color) != 7) {
-		return fmt.Errorf("thème : pitches.halo.color invalide %q (attendu #rrggbb ; l'opacité se règle à part)", h.Color)
+		return i18n.Errorf("thème : pitches.halo.color invalide %q (attendu #rrggbb ; l'opacité se règle à part)", h.Color)
 	}
 	if !(h.Width >= 0 && h.Width <= MaxHaloWidth) {
-		return fmt.Errorf("thème : pitches.halo.width = %v hors de [0, %v]", h.Width, MaxHaloWidth)
+		return i18n.Errorf("thème : pitches.halo.width = %v hors de [0, %v]", h.Width, MaxHaloWidth)
 	}
 	if !(h.Opacity >= 0 && h.Opacity <= 1) {
-		return fmt.Errorf("thème : pitches.halo.opacity = %v hors de [0, 1]", h.Opacity)
+		return i18n.Errorf("thème : pitches.halo.opacity = %v hors de [0, 1]", h.Opacity)
 	}
 	if err := t.Lines.Validate(); err != nil {
-		return fmt.Errorf("thème : lines.%w", err)
+		return i18n.Errorf("thème : lines.%w", err)
 	}
 	for n, v := range map[string]float64{"grade": t.Text.Grade, "name": t.Text.Name, "badge": t.Text.Badge} {
 		if !model.ValidTextScale(v) { // NaN refusé aussi
-			return fmt.Errorf("thème : text.%s = %v hors de [%v, %v]", n, v, model.MinTextScale, model.MaxTextScale)
+			return i18n.Errorf("thème : text.%s = %v hors de [%v, %v]", n, v, model.MinTextScale, model.MaxTextScale)
 		}
 	}
 	if !belay.Valid(t.Belay.Default) {
-		return fmt.Errorf("thème : belay.default %q inconnu (%s)", t.Belay.Default, strings.Join(belay.IDs(), "|"))
+		return i18n.Errorf("thème : belay.default %q inconnu (%s)", t.Belay.Default, strings.Join(belay.IDs(), "|"))
 	}
 	for n, f := range map[string]string{"title": t.Fonts.Title, "body": t.Fonts.Body} {
 		if !fontRe.MatchString(f) {
@@ -397,21 +399,21 @@ func (t *Theme) validate() error {
 func (p PDFStyle) Validate() error {
 	switch {
 	case !(p.Scale >= MinPDFScale && p.Scale <= MaxPDFScale):
-		return fmt.Errorf("thème : pdf.scale = %v hors de [%v, %v]", p.Scale, MinPDFScale, MaxPDFScale)
+		return i18n.Errorf("thème : pdf.scale = %v hors de [%v, %v]", p.Scale, MinPDFScale, MaxPDFScale)
 	case !(p.Margin >= MinPDFMargin && p.Margin <= MaxPDFMargin):
-		return fmt.Errorf("thème : pdf.margin = %v hors de [%v, %v] mm", p.Margin, MinPDFMargin, MaxPDFMargin)
+		return i18n.Errorf("thème : pdf.margin = %v hors de [%v, %v] mm", p.Margin, MinPDFMargin, MaxPDFMargin)
 	case !(p.Corners >= 0 && p.Corners <= MaxPDFCorners):
-		return fmt.Errorf("thème : pdf.corners = %v hors de [0, %v] mm", p.Corners, MaxPDFCorners)
+		return i18n.Errorf("thème : pdf.corners = %v hors de [0, %v] mm", p.Corners, MaxPDFCorners)
 	case !(p.IllustrationCorners >= 0 && p.IllustrationCorners <= MaxPDFCorners):
-		return fmt.Errorf("thème : pdf.illustration_corners = %v hors de [0, %v] mm", p.IllustrationCorners, MaxPDFCorners)
+		return i18n.Errorf("thème : pdf.illustration_corners = %v hors de [0, %v] mm", p.IllustrationCorners, MaxPDFCorners)
 	case !slices.Contains(PDFTitleStyles, p.Titles):
-		return fmt.Errorf("thème : pdf.titles %q inconnu (%s)", p.Titles, strings.Join(PDFTitleStyles, "|"))
+		return i18n.Errorf("thème : pdf.titles %q inconnu (%s)", p.Titles, strings.Join(PDFTitleStyles, "|"))
 	case !slices.Contains(PDFFooters, p.Footer):
-		return fmt.Errorf("thème : pdf.footer %q inconnu (%s)", p.Footer, strings.Join(PDFFooters, "|"))
+		return i18n.Errorf("thème : pdf.footer %q inconnu (%s)", p.Footer, strings.Join(PDFFooters, "|"))
 	}
 	for _, r := range p.Portrait {
 		if !slices.Contains(PDFPortraits, r) {
-			return fmt.Errorf("thème : pdf.portrait %q inconnu (%s)", r, strings.Join(PDFPortraits, "|"))
+			return i18n.Errorf("thème : pdf.portrait %q inconnu (%s)", r, strings.Join(PDFPortraits, "|"))
 		}
 	}
 	return nil
@@ -444,10 +446,10 @@ func (t *Theme) ReadFile(name string) ([]byte, error) {
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
 			// p. ex. lien symbolique sortant du dossier du thème : refusé, sans repli
-			return nil, fmt.Errorf("fichier de thème %s refusé : %w", name, err)
+			return nil, i18n.Errorf("fichier de thème %s refusé : %w", name, err)
 		}
 	}
-	return nil, fmt.Errorf("fichier de thème introuvable : %s", name)
+	return nil, i18n.Errorf("fichier de thème introuvable : %s", name)
 }
 
 // Files liste les fichiers (chemins relatifs, séparateur "/") sous prefix, union des couches.

@@ -9,6 +9,8 @@
 package mount
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"errors"
 	"io"
@@ -167,7 +169,7 @@ func Rename(root *os.Root, from, to string) error {
 	if st, rel, ok := under(root, from); ok {
 		_, relTo, ok2 := under(root, to)
 		if !ok2 {
-			return errors.New("renommage hors de l'espace monté")
+			return i18n.New("renommage hors de l'espace monté")
 		}
 		return asFS(st.Rename(bg, rel, relTo))
 	}
@@ -205,7 +207,7 @@ func Reserve(root *os.Root, dir, stem, ext string) (string, error) {
 		}
 		name = stemN(stem, n, ext)
 	}
-	return "", errors.New("aucun nom libre")
+	return "", i18n.New("aucun nom libre")
 }
 
 func stemN(stem string, n int, ext string) string { return stem + "-" + strconv.Itoa(n) + ext }

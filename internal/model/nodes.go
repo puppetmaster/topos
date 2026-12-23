@@ -1,7 +1,8 @@
 package model
 
 import (
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"math"
 	"strings"
 )
@@ -18,7 +19,8 @@ const (
 // NodeIssue est un problème d'un nœud ; Warning : simple avertissement.
 type NodeIssue struct {
 	Warning bool
-	Msg     string
+	Msg     string // en français
+	Err     error  // le message traduisible (i18n.Localize)
 }
 
 // CheckNodes valide les nœuds d'un tracé de npoints points : indice hors des
@@ -31,21 +33,25 @@ type NodeIssue struct {
 // dimensions de la photo indisponibles) : ces deux contrôles sont omis.
 func CheckNodes(nodes []Node, npoints int, aspect float64) []NodeIssue {
 	var out []NodeIssue
-	errf := func(f string, a ...any) { out = append(out, NodeIssue{Msg: fmt.Sprintf(f, a...)}) }
-	warnf := func(f string, a ...any) { out = append(out, NodeIssue{Warning: true, Msg: fmt.Sprintf(f, a...)}) }
+	nodeIssue := func(warn bool, f string, a ...any) {
+		e := i18n.Errorf(f, a...)
+		out = append(out, NodeIssue{Warning: warn, Msg: e.Error(), Err: e})
+	}
+	nodeErrf := func(f string, a ...any) { nodeIssue(false, f, a...) }
+	nodeWarnf := func(f string, a ...any) { nodeIssue(true, f, a...) }
 	seen := map[int]bool{}
 	for _, nd := range nodes {
 		if nd.At < 0 || nd.At >= npoints {
-			errf("nœud %d hors des points", nd.At)
+			nodeErrf("nœud %d hors des points", nd.At)
 			continue
 		}
 		if seen[nd.At] {
-			errf("nœud %d en double", nd.At)
+			nodeErrf("nœud %d en double", nd.At)
 			continue
 		}
 		seen[nd.At] = true
 		if !ValidNodeType(nd.Type) {
-			errf("nœud %d : type %q inconnu (%s)", nd.At, nd.Type, strings.Join(NodeTypes(), "|"))
+			nodeErrf("nœud %d : type %q inconnu (%s)", nd.At, nd.Type, strings.Join(NodeTypes(), "|"))
 			continue
 		}
 		valid := true
@@ -58,7 +64,7 @@ func CheckNodes(nodes []Node, npoints int, aspect float64) []NodeIssue {
 			}
 			for _, c := range h.v {
 				if !finite(c) || math.Abs(c) > 1 {
-					errf("nœud %d : %s %v : valeurs finies dans [-1, 1] attendues", nd.At, h.name, *h.v)
+					nodeErrf("nœud %d : %s %v : valeurs finies dans [-1, 1] attendues", nd.At, h.name, *h.v)
 					valid = false
 					break
 				}
@@ -67,15 +73,15 @@ func CheckNodes(nodes []Node, npoints int, aspect float64) []NodeIssue {
 		if nd.Type != NodeCorner {
 			last := npoints - 1
 			if nd.At != 0 && nd.At != last && (nd.In == nil || nd.Out == nil) {
-				errf("nœud %d (%s) : « in » et « out » sont obligatoires", nd.At, nd.Type)
+				nodeErrf("nœud %d (%s) : « in » et « out » sont obligatoires", nd.At, nd.Type)
 				valid = false
 			}
 			if nd.At == 0 && nd.Out == nil {
-				errf("nœud %d (%s, premier point) : « out » est obligatoire", nd.At, nd.Type)
+				nodeErrf("nœud %d (%s, premier point) : « out » est obligatoire", nd.At, nd.Type)
 				valid = false
 			}
 			if nd.At == last && nd.At != 0 && nd.In == nil {
-				errf("nœud %d (%s, dernier point) : « in » est obligatoire", nd.At, nd.Type)
+				nodeErrf("nœud %d (%s, dernier point) : « in » est obligatoire", nd.At, nd.Type)
 				valid = false
 			}
 		}
@@ -91,11 +97,11 @@ func CheckNodes(nodes []Node, npoints int, aspect float64) []NodeIssue {
 			dot := a[0]*b[0] + a[1]*b[1]
 			perp := math.Abs(cross) / math.Max(la, lb)
 			if dot > 0 || (math.Abs(cross)/(la*lb) > nodeAlignSin && perp > nodeAlignSlack) {
-				warnf("nœud %d (%s) : poignées non alignées et opposées", nd.At, nd.Type)
+				nodeWarnf("nœud %d (%s) : poignées non alignées et opposées", nd.At, nd.Type)
 			}
 		}
 		if nd.Type == NodeSymmetric && math.Abs(la-lb) > nodeLenSlack && math.Abs(la-lb) > nodeLenRel*math.Max(la, lb) {
-			warnf("nœud %d (symmetric) : poignées de longueurs différentes", nd.At)
+			nodeWarnf("nœud %d (symmetric) : poignées de longueurs différentes", nd.At)
 		}
 	}
 	return out

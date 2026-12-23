@@ -113,10 +113,17 @@ Il est le même sur toutes les pages, toujours dans le même ordre :
 3. **Historique** ;
 4. **PDF** (l'aperçu PDF à côté de la page, touche `P`) et le menu **Aperçu ▾** : aperçu PDF, page web, PDF complet, fichiers pour l'imprimerie ([Faire imprimer le topo](impression.md)) ;
 5. **Publier** (sur les pages d'un topo) ;
-6. **?** : l'aide et les raccourcis.
+6. **?** : l'aide et les raccourcis ; on y choisit aussi la langue de l'interface (français ou anglais).
 
 Il n'y a pas de bouton Enregistrer : tout s'enregistre tout seul (voir
 [Enregistrement](#enregistrement-conflits-et-historique)).
+
+### La langue
+
+L'interface suit la langue de l'ordinateur ou du navigateur : en anglais si c'est la sienne, en français sinon. Pour
+la changer, ouvrez l'aide (**?**) ou regardez en bas de l'accueil : la liste des langues s'y trouve, et le choix est
+gardé. En ligne de commande, `CROQUIS_LANG=en croquis serve` force l'anglais. Le PDF et la page web du topo ne
+changent pas : ils suivent la langue du topo, réglée dans ses informations.
 
 ### Le fil d'Ariane
 

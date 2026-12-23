@@ -1,6 +1,8 @@
 package forge
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -95,7 +97,7 @@ func (f forgejo) oauthToken(ctx context.Context, form url.Values) (OAuthToken, e
 	req.Header.Set("Accept", "application/json")
 	resp, err := f.http.Do(req)
 	if err != nil {
-		return OAuthToken{}, fmt.Errorf("%s injoignable : %w", f.Name(), err)
+		return OAuthToken{}, i18n.Errorf("%s injoignable : %w", f.Name(), err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
@@ -118,7 +120,7 @@ func (f forgejo) oauthToken(ctx context.Context, form url.Values) (OAuthToken, e
 		if resp.StatusCode == 400 || resp.StatusCode == 401 {
 			return OAuthToken{}, fmt.Errorf("%w (%s : %s)", &authError{forge: f.Name()}, f.Name(), msg)
 		}
-		return OAuthToken{}, fmt.Errorf("%s : connexion refusée (%s)", f.Name(), msg)
+		return OAuthToken{}, i18n.Errorf("%s : connexion refusée (%s)", f.Name(), msg)
 	}
 	t := OAuthToken{Access: v.Access, Refresh: v.Refresh}
 	if v.ExpiresIn > 0 {

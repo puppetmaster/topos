@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
         } else if (server != null && readyURL != null) {
             web.loadUrl(readyURL); // fenêtre recréée : l'éditeur tourne toujours
         } else {
-            showMessage("Croquis", "Démarrage…");
+            showMessage("Croquis", getString(R.string.starting));
         }
     }
 
@@ -173,14 +173,13 @@ public class MainActivity extends Activity {
                 goneAt = now;
                 newWeb();
                 if (goneCount > 3) { // la page retombe aussitôt : pas de boucle de rechargements
-                    showMessage("La page de l'éditeur s'arrête sans cesse",
-                            "Android l'arrête, sans doute faute de mémoire. Fermez d'autres applications, puis Retour.");
+                    showMessage(getString(R.string.page_crash_title), getString(R.string.page_crash_text));
                     return true;
                 }
                 String u = lastPage != null ? lastPage : readyURL;
                 if (server != null && u != null) {
                     web.loadUrl(u);
-                    toast("La page a été rechargée (mémoire du téléphone pleine)");
+                    toast(getString(R.string.page_reloaded));
                 } else {
                     showMessage("Croquis", "Démarrage…");
                 }
@@ -232,12 +231,12 @@ public class MainActivity extends Activity {
     private void download(String url, String disposition, String mime) {
         String name = URLUtil.guessFileName(url, disposition, mime);
         if (!isOwnOrigin(Uri.parse(url))) { // le cookie du jeton ne part que vers l'éditeur
-            toast("Téléchargement refusé : " + name);
+            toast(getString(R.string.download_refused, name));
             return;
         }
         try {
             File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-            if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("dossier Téléchargements introuvable");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception(getString(R.string.downloads_missing));
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10_000);
@@ -253,9 +252,9 @@ public class MainActivity extends Activity {
             } finally {
                 c.disconnect();
             }
-            toast("Enregistré dans Téléchargements : " + name);
+            toast(getString(R.string.downloaded, name));
         } catch (Exception e) {
-            toast("Téléchargement de " + name + " impossible : " + e.getMessage());
+            toast(getString(R.string.download_failed, name, e.getMessage()));
         }
     }
 
@@ -320,15 +319,15 @@ public class MainActivity extends Activity {
             web.goBack();
             return;
         }
-        String title = serverDir != null ? "Dossier des topos : " + serverDir : "Croquis";
+        String title = serverDir != null ? getString(R.string.topos_folder_is, serverDir) : "Croquis";
         dialog = new AlertDialog.Builder(this)
                 .setTitle(title)
-                .setItems(new String[]{"Changer de dossier…", "Journal (pour signaler un problème)…", "Quitter"}, (d, which) -> {
+                .setItems(new String[]{getString(R.string.change_folder), getString(R.string.log_menu), getString(R.string.quit)}, (d, which) -> {
                     if (which == 0) chooseDir();
                     else if (which == 1) showLog();
                     else finish();
                 })
-                .setNegativeButton("Annuler", null)
+                .setNegativeButton(getString(R.string.cancel), null)
                 .show();
     }
 
@@ -345,7 +344,7 @@ public class MainActivity extends Activity {
         if (req != REQ_DIR || result != RESULT_OK || data == null || data.getData() == null) return;
         String path = treeToPath(data.getData());
         if (path == null) {
-            showMessage("Dossier non pris en charge", "Choisissez un dossier de la mémoire du téléphone ou d'une carte SD (pas un dossier en ligne).");
+            showMessage(getString(R.string.folder_unsupported), getString(R.string.folder_unsupported_text));
             return;
         }
         prefs.edit().putString("dir", path).apply();
@@ -356,12 +355,10 @@ public class MainActivity extends Activity {
 
     private void askAllFiles() {
         dialog = new AlertDialog.Builder(this)
-                .setTitle("Accès aux fichiers")
-                .setMessage("Croquis lit et écrit vos topos (fichiers YAML et photos) dans un dossier du téléphone que vous "
-                        + "choisirez, par exemple Documents/topos, où d'autres applications peuvent aussi les lire "
-                        + "(sauvegarde, git, partage). Android demande pour cela l'accès à tous les fichiers.")
+                .setTitle(getString(R.string.files_access))
+                .setMessage(getString(R.string.files_access_text))
                 .setCancelable(false)
-                .setPositiveButton("Autoriser…", (d, w) -> {
+                .setPositiveButton(getString(R.string.allow), (d, w) -> {
                     try {
                         startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                                 Uri.parse("package:" + getPackageName())));
@@ -369,18 +366,17 @@ public class MainActivity extends Activity {
                         startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
                     }
                 })
-                .setNegativeButton("Quitter", (d, w) -> finish())
+                .setNegativeButton(getString(R.string.quit), (d, w) -> finish())
                 .show();
     }
 
     private void askDir() {
         dialog = new AlertDialog.Builder(this)
-                .setTitle("Dossier des topos")
-                .setMessage("Choisissez le dossier où ranger vos topos, par exemple Documents/topos (vide : "
-                        + "un premier topo y est créé). Le menu « Mes topos » de l'éditeur passe de l'un à l'autre.")
+                .setTitle(getString(R.string.topos_folder))
+                .setMessage(getString(R.string.topos_folder_text))
                 .setCancelable(false)
-                .setPositiveButton("Choisir…", (d, w) -> chooseDir())
-                .setNegativeButton("Quitter", (d, w) -> finish())
+                .setPositiveButton(getString(R.string.choose), (d, w) -> chooseDir())
+                .setNegativeButton(getString(R.string.quit), (d, w) -> finish())
                 .show();
     }
 
@@ -391,7 +387,7 @@ public class MainActivity extends Activity {
         try {
             startActivityForResult(i, REQ_DIR);
         } catch (Exception e) {
-            showMessage("Sélecteur de dossier indisponible", e.toString());
+            showMessage(getString(R.string.picker_unavailable), e.toString());
         }
     }
 
@@ -418,7 +414,7 @@ public class MainActivity extends Activity {
             log.clear();
         }
         askNotifications();
-        showMessage("Croquis", "Ouverture de " + dir + "…");
+        showMessage("Croquis", getString(R.string.opening, dir));
         final String exe = getApplicationInfo().nativeLibraryDir + "/libtopo.so";
         final ProcessBuilder pb = new ProcessBuilder(exe, "serve", "--app", "--addr", "127.0.0.1:0", "--root", dir);
         pb.redirectErrorStream(true);
@@ -426,6 +422,8 @@ public class MainActivity extends Activity {
         env.put("HOME", getFilesDir().getPath());
         env.put("TMPDIR", getCacheDir().getPath());
         env.put("TOPO_CACHE_DIR", new File(getCacheDir(), "img").getPath());
+        // langue de l'éditeur : celle du téléphone (le français si elle n'est pas traduite)
+        env.put("CROQUIS_LANG", java.util.Locale.getDefault().getLanguage());
         // mémoire de l'éditeur : limite douce (le ramasse-miettes travaille plus près d'elle) d'un quart de la
         // mémoire de l'appareil, entre 256 Mo et 1 Go ; réduire de grosses photos ne fait plus grossir le processus
         // jusqu'à ce qu'Android le tue
@@ -645,17 +643,17 @@ public class MainActivity extends Activity {
 
     /** Plantage de la fois précédente : le texte, à copier pour le signaler ; puis démarrage normal. */
     private void showCrash(String text) {
-        showMessage("Croquis s'est arrêté la dernière fois", text);
+        showMessage(getString(R.string.crashed_last_time), text);
         dialog = new AlertDialog.Builder(this)
-                .setTitle("Croquis s'est arrêté la dernière fois")
-                .setMessage("Le détail est affiché. Copiez-le pour le signaler, puis continuez.")
-                .setPositiveButton("Copier et continuer", (d, w) -> {
+                .setTitle(getString(R.string.crashed_last_time))
+                .setMessage(getString(R.string.crash_text))
+                .setPositiveButton(getString(R.string.copy_and_continue), (d, w) -> {
                     android.content.ClipboardManager cb = getSystemService(android.content.ClipboardManager.class);
                     if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("Croquis", text));
                     dialog = null;
                     maybeStart();
                 })
-                .setNegativeButton("Continuer", (d, w) -> {
+                .setNegativeButton(getString(R.string.continue_), (d, w) -> {
                     dialog = null;
                     maybeStart();
                 })
@@ -672,17 +670,17 @@ public class MainActivity extends Activity {
             lines = String.join("\n", log);
         }
         final String text = "Croquis " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
-                + ", Android " + android.os.Build.VERSION.RELEASE + ", limite mémoire de l'éditeur " + memLimitMiB(this) + " Mo\n\n"
-                + (lines.isEmpty() ? "(journal vide)" : lines);
+                + ", Android " + android.os.Build.VERSION.RELEASE + getString(R.string.mem_limit, memLimitMiB(this)) + "\n\n"
+                + (lines.isEmpty() ? getString(R.string.log_empty) : lines);
         dialog = new AlertDialog.Builder(this)
-                .setTitle("Journal de l'éditeur")
+                .setTitle(getString(R.string.log_title))
                 .setMessage(text)
-                .setPositiveButton("Copier", (d, w) -> {
+                .setPositiveButton(getString(R.string.copy), (d, w) -> {
                     android.content.ClipboardManager cb = getSystemService(android.content.ClipboardManager.class);
                     if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("Croquis", text));
-                    toast("Journal copié");
+                    toast(getString(R.string.log_copied));
                 })
-                .setNegativeButton("Fermer", null)
+                .setNegativeButton(getString(R.string.close), null)
                 .show();
     }
 
@@ -691,8 +689,8 @@ public class MainActivity extends Activity {
         synchronized (log) {
             lines = String.join("\n", log);
         }
-        showMessage("L'éditeur s'est arrêté" + (code >= 0 ? " (code " + code + ")" : ""),
-                "Dossier des topos : " + serverDir + "\n\n" + lines + "\n\nRetour : changer de dossier ou quitter.");
+        showMessage(getString(R.string.editor_stopped) + (code >= 0 ? " (code " + code + ")" : ""),
+                getString(R.string.topos_folder_is, serverDir) + "\n\n" + lines + "\n\n" + getString(R.string.back_hint));
     }
 
     private void showMessage(String title, String text) {

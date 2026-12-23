@@ -1,7 +1,8 @@
 package model
 
 import (
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"math"
 	"strconv"
 
@@ -37,7 +38,7 @@ func (s *Sector) PlanMontage() (MontagePlan, error) {
 		case p.ID == pl.ID && p.Part == "" && p.Zoom == nil:
 			pl.Existing = p
 		case p.Part == "" && p.Zoom == nil:
-			return MontagePlan{}, fmt.Errorf("le secteur a déjà une vue d'ensemble (photo %q)", p.ID)
+			return MontagePlan{}, i18n.Errorf("le secteur a déjà une vue d'ensemble (photo %q)", p.ID)
 		}
 	}
 	for i := range s.Photos {
@@ -47,7 +48,7 @@ func (s *Sector) PlanMontage() (MontagePlan, error) {
 		}
 	}
 	if len(pl.Sources) == 0 {
-		return MontagePlan{}, fmt.Errorf("aucune photo de sous-secteur à assembler")
+		return MontagePlan{}, i18n.Errorf("aucune photo de sous-secteur à assembler")
 	}
 	return pl, nil
 }

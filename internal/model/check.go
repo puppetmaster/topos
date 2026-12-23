@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"fmt"
 	"maps"
 	"os"
@@ -61,7 +63,9 @@ type Issue struct {
 	Info  bool
 	Code  string
 	Where string
-	Msg   string
+	Msg   string // en français (Text : dans une autre langue)
+	// Err : le message traduisible (i18n.Errorf) ; nil : Msg est une clé du catalogue.
+	Err error
 
 	scope issueScope
 }
@@ -78,15 +82,32 @@ const (
 	scopeAll   = scopeMeta | scopeData | scopeGrade
 )
 
-func (i Issue) String() string {
-	lvl := "erreur"
+func (i Issue) String() string { return i.Line(i18n.Default) }
+
+// Text : le message dans lang.
+func (i Issue) Text(lang string) string {
+	if i.Err != nil {
+		return i18n.Localize(i.Err, lang)
+	}
+	return i18n.T(lang, i.Msg)
+}
+
+// Line : la ligne affichée par croquis check, dans lang.
+func (i Issue) Line(lang string) string {
+	lvl := i18n.T(lang, "erreur")
 	switch {
 	case i.Info:
-		lvl = "information"
+		lvl = i18n.T(lang, "information")
 	case i.Warning:
-		lvl = "avertissement"
+		lvl = i18n.T(lang, "avertissement")
 	}
-	return fmt.Sprintf("%s: %s: %s", lvl, i.Where, i.Msg)
+	return fmt.Sprintf("%s: %s: %s", lvl, i.Where, i.Text(lang))
+}
+
+// newIssue : un problème au message traduisible.
+func newIssue(warning bool, code, where, f string, a ...any) Issue {
+	e := i18n.Errorf(f, a...)
+	return Issue{Warning: warning, Code: code, Where: where, Msg: e.Error(), Err: e}
 }
 
 // Check valide le topo : numéros en double, images manquantes, cotations
@@ -109,13 +130,13 @@ func (c *checker) emit(is Issue) {
 }
 
 func (c *checker) errfC(code, where, f string, a ...any) {
-	c.emit(Issue{Code: code, Where: where, Msg: fmt.Sprintf(f, a...)})
+	c.emit(newIssue(false, code, where, f, a...))
 }
 
 func (c *checker) errf(where, f string, a ...any) { c.errfC("", where, f, a...) }
 
 func (c *checker) warnf(where, f string, a ...any) {
-	c.emit(Issue{Warning: true, Where: where, Msg: fmt.Sprintf(f, a...)})
+	c.emit(newIssue(true, "", where, f, a...))
 }
 
 // checkImage vérifie la présence puis le format et les plafonds (le rendu décode l'image : un fichier renommé
@@ -157,7 +178,7 @@ func (t *Topo) checkTopoMeta(c *checker) {
 		errf("topo.yaml", "date %q invalide (AAAA-MM ou AAAA-MM-JJ)", t.Date)
 	}
 	if !ValidLang(t.Lang) {
-		errf("topo.yaml", "lang %q inconnue (fr|en)", t.Lang)
+		errf("topo.yaml", "langue %q inconnue (%s)", t.Lang, strings.Join(Langs, "|"))
 	}
 	if t.Publish != nil {
 		if err := t.Publish.Validate(); err != nil {

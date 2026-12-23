@@ -3,8 +3,8 @@
 package model
 
 import (
-	"errors"
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"maps"
 	"math"
 	"reflect"
@@ -123,18 +123,18 @@ func setPitchPos(ln *yaml.Node, pos map[int][2]float64) {
 // même aux arrondis près. Erreur pour une jonction hors du tracé de npoints points.
 func setStarts(ln *yaml.Node, starts []Start, npoints int) error {
 	if len(starts) > MaxStarts {
-		return fmt.Errorf("%d autres départs, %d au plus", len(starts), MaxStarts)
+		return i18n.Errorf("%d autres départs, %d au plus", len(starts), MaxStarts)
 	}
 	for i, s := range starts {
 		if s.At < 1 || s.At >= npoints {
-			return fmt.Errorf("autre départ %d : jonction au point %d, hors du tracé", i+1, s.At)
+			return i18n.Errorf("autre départ %d : jonction au point %d, hors du tracé", i+1, s.At)
 		}
 		if len(s.Points) == 0 {
-			return fmt.Errorf("autre départ %d : aucun point", i+1)
+			return i18n.Errorf("autre départ %d : aucun point", i+1)
 		}
 		for _, p := range s.Points {
 			if math.IsNaN(p[0]) || math.IsNaN(p[1]) || math.IsInf(p[0], 0) || math.IsInf(p[1], 0) {
-				return errors.New("point invalide")
+				return i18n.New("point invalide")
 			}
 		}
 	}

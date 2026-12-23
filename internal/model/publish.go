@@ -1,8 +1,8 @@
 package model
 
 import (
-	"errors"
-	"fmt"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -47,13 +47,13 @@ func ValidPagesBranch(b string) error {
 	l := strings.ToLower(b)
 	switch {
 	case !pagesBranchRe.MatchString(b):
-		return fmt.Errorf("branche %q : lettres, chiffres, . _ / - seulement", b)
+		return i18n.Errorf("branche %q : lettres, chiffres, . _ / - seulement", b)
 	case l == "main" || l == "master" || l == "head" || strings.HasPrefix(l, "refs/") || strings.HasPrefix(l, "heads/"):
-		return fmt.Errorf("branche %q interdite : choisissez une branche dédiée au site (gh-pages)", b)
+		return i18n.Errorf("branche %q interdite : choisissez une branche dédiée au site (gh-pages)", b)
 	case strings.HasPrefix(b, "-") || strings.HasPrefix(b, "/") || strings.HasPrefix(b, ".") ||
 		strings.HasSuffix(b, "/") || strings.HasSuffix(b, ".") || strings.HasSuffix(b, ".lock") ||
 		strings.Contains(b, "..") || strings.Contains(b, "//") || strings.Contains(b, "/.") || strings.Contains(b, "@{"):
-		return fmt.Errorf("branche %q : nom refusé par git", b)
+		return i18n.Errorf("branche %q : nom refusé par git", b)
 	}
 	return nil
 }
@@ -63,30 +63,30 @@ func ValidPagesBranch(b string) error {
 // utilisateur@hôte:chemin (forme courte de ssh) et un chemin absolu local (dépôt nu).
 func ValidPagesRemote(raw string) error {
 	if raw == "" {
-		return errors.New("adresse du dépôt vide")
+		return i18n.New("adresse du dépôt vide")
 	}
 	if len(raw) > 500 || strings.ContainsAny(raw, " \t\r\n\x00\\") || strings.HasPrefix(raw, "-") {
-		return errors.New("adresse du dépôt invalide")
+		return i18n.New("adresse du dépôt invalide")
 	}
 	if strings.Contains(raw, "://") {
 		u, err := url.Parse(raw)
 		if err != nil || u.Host == "" || u.Path == "" || u.Path == "/" {
-			return errors.New("adresse du dépôt invalide (ex. https://github.com/moi/mon-topo.git)")
+			return i18n.New("adresse du dépôt invalide (ex. https://github.com/moi/mon-topo.git)")
 		}
 		switch u.Scheme {
 		case "https", "http":
 			if u.User != nil {
-				return errors.New("l'adresse du dépôt ne doit contenir ni identifiant ni jeton : git utilise ceux de la machine")
+				return i18n.New("l'adresse du dépôt ne doit contenir ni identifiant ni jeton : git utilise ceux de la machine")
 			}
 		case "ssh":
 			if _, hasPw := u.User.Password(); hasPw {
-				return errors.New("l'adresse du dépôt ne doit pas contenir de mot de passe")
+				return i18n.New("l'adresse du dépôt ne doit pas contenir de mot de passe")
 			}
 		default:
-			return fmt.Errorf("adresse du dépôt : protocole %q non pris en charge (https ou ssh)", u.Scheme)
+			return i18n.Errorf("adresse du dépôt : protocole %q non pris en charge (https ou ssh)", u.Scheme)
 		}
 		if u.RawQuery != "" || u.Fragment != "" {
-			return errors.New("adresse du dépôt invalide")
+			return i18n.New("adresse du dépôt invalide")
 		}
 		return nil
 	}
@@ -96,7 +96,7 @@ func ValidPagesRemote(raw string) error {
 	if scpLikeRe.MatchString(raw) {
 		return nil
 	}
-	return errors.New("adresse du dépôt invalide (ex. https://github.com/moi/mon-topo.git ou git@github.com:moi/mon-topo.git)")
+	return i18n.New("adresse du dépôt invalide (ex. https://github.com/moi/mon-topo.git ou git@github.com:moi/mon-topo.git)")
 }
 
 // Validate contrôle les réglages de publication.

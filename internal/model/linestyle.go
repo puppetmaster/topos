@@ -1,6 +1,8 @@
 package model
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"fmt"
 	"math"
 	"slices"
@@ -52,13 +54,13 @@ func (s LineStyle) IsZero() bool { return s == LineStyle{} }
 // Validate vérifie les valeurs (vides admises).
 func (s LineStyle) Validate() error {
 	if s.Width != 0 && !(s.Width >= MinLineWidth && s.Width <= MaxLineWidth) {
-		return fmt.Errorf("width %v hors de [%v, %v]", s.Width, MinLineWidth, MaxLineWidth)
+		return i18n.Errorf("width %v hors de [%v, %v]", s.Width, MinLineWidth, MaxLineWidth)
 	}
 	if s.Dash != "" && !slices.Contains(Dashes, s.Dash) {
-		return fmt.Errorf("dash %q inconnu (%s)", s.Dash, strings.Join(Dashes, "|"))
+		return i18n.Errorf("dash %q inconnu (%s)", s.Dash, strings.Join(Dashes, "|"))
 	}
 	if s.Halo != "" && s.Halo != HaloAuto && s.Halo != HaloNone && !isHexColor(s.Halo) {
-		return fmt.Errorf("halo %q invalide (auto | none | #rrggbb)", s.Halo)
+		return i18n.Errorf("halo %q invalide (auto | none | #rrggbb)", s.Halo)
 	}
 	return nil
 }

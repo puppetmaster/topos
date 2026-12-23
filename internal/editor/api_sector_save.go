@@ -3,8 +3,9 @@
 package editor
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -94,10 +95,10 @@ const (
 // oneLine vérifie un champ texte sur une ligne, de longueur bornée.
 func oneLine(what, v string, max int) error {
 	if len([]rune(v)) > max {
-		return fmt.Errorf("%s : %d caractères au plus", what, max)
+		return i18n.Errorf("%s : %d caractères au plus", what, max)
 	}
 	if strings.ContainsAny(v, "\r\n") {
-		return fmt.Errorf("%s : une seule ligne", what)
+		return i18n.Errorf("%s : une seule ligne", what)
 	}
 	return nil
 }
@@ -123,7 +124,7 @@ func (s *scope) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mod
 	var out []model.PhotoEdit
 	for _, pj := range photos {
 		if !known[pj.ID] {
-			return nil, fmt.Errorf("photo %q inconnue", pj.ID)
+			return nil, i18n.Errorf("photo %q inconnue", pj.ID)
 		}
 		pe := model.PhotoEdit{ID: pj.ID, NoTitle: pj.NoTitle}
 		if pj.Caption != nil {
@@ -143,41 +144,41 @@ func (s *scope) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mod
 		if pj.Part != nil {
 			v := strings.TrimSpace(*pj.Part)
 			if err := model.ValidPart(v); err != nil {
-				return nil, fmt.Errorf("sous-secteur de la photo %s : %w", pj.ID, err)
+				return nil, i18n.Errorf("sous-secteur de la photo %s : %w", pj.ID, err)
 			}
 			pe.Part = &v
 		}
 		if pj.Overlay != nil {
 			if !model.ValidOverlay(*pj.Overlay) {
-				return nil, fmt.Errorf("photo %q : overlay %q inconnu (full|lines|badges|none)", pj.ID, *pj.Overlay)
+				return nil, i18n.Errorf("photo %q : overlay %q inconnu (full|lines|badges|none)", pj.ID, *pj.Overlay)
 			}
 			o := *pj.Overlay
 			pe.Overlay = &o
 		}
 		if pj.PDFSide != nil {
 			if *pj.PDFSide != "" && !slices.Contains(model.PhotoSides, *pj.PDFSide) {
-				return nil, fmt.Errorf("photo %q : pdf_side %q inconnu (left|right)", pj.ID, *pj.PDFSide)
+				return nil, i18n.Errorf("photo %q : pdf_side %q inconnu (left|right)", pj.ID, *pj.PDFSide)
 			}
 			v := *pj.PDFSide
 			pe.PDFSide = &v
 		}
 		if pj.TextScale != nil {
 			if !pj.TextScale.Valid() {
-				return nil, fmt.Errorf("photo %q : text_scale hors de [%v, %v]", pj.ID, model.MinTextScale, model.MaxTextScale)
+				return nil, i18n.Errorf("photo %q : text_scale hors de [%v, %v]", pj.ID, model.MinTextScale, model.MaxTextScale)
 			}
 			ts := *pj.TextScale
 			pe.TextScale = &ts
 		}
 		if pj.LineStyle != nil {
 			if err := pj.LineStyle.Validate(); err != nil {
-				return nil, fmt.Errorf("photo %q : line_style : %w", pj.ID, err)
+				return nil, i18n.Errorf("photo %q : line_style : %w", pj.ID, err)
 			}
 			ls := *pj.LineStyle
 			pe.LineStyle = &ls
 		}
 		if pj.Annotations != nil {
 			if err := model.ValidateAnnotations(*pj.Annotations); err != nil {
-				return nil, fmt.Errorf("photo %q : %w", pj.ID, err)
+				return nil, i18n.Errorf("photo %q : %w", pj.ID, err)
 			}
 			pe.Annotations = pj.Annotations
 		}
@@ -187,22 +188,22 @@ func (s *scope) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mod
 				return nil, fmt.Errorf("%s : %w", where, err)
 			}
 			if !(rj.Opacity >= 0 && rj.Opacity <= 1) {
-				return nil, fmt.Errorf("%s : opacité hors [0,1]", where)
+				return nil, i18n.Errorf("%s : opacité hors [0,1]", where)
 			}
 			t := model.IdentityTransform
 			if len(rj.Transform) != 0 {
 				if len(rj.Transform) != 4 {
-					return nil, fmt.Errorf("%s : le calage doit avoir 4 valeurs", where)
+					return nil, i18n.Errorf("%s : le calage doit avoir 4 valeurs", where)
 				}
 				copy(t[:], rj.Transform)
 			}
 			for _, v := range t {
 				if math.IsNaN(v) || math.IsInf(v, 0) {
-					return nil, fmt.Errorf("%s : calage invalide", where)
+					return nil, i18n.Errorf("%s : calage invalide", where)
 				}
 			}
 			if !(t[2] > 0) {
-				return nil, fmt.Errorf("%s : l'échelle doit être > 0", where)
+				return nil, i18n.Errorf("%s : l'échelle doit être > 0", where)
 			}
 			op := rj.Opacity
 			pe.References = append(pe.References, model.RefEdit{Orig: rj.Orig, Reference: model.Reference{
@@ -219,7 +220,7 @@ func (s *scope) referenceEdits(sec *model.Sector, photos []photoSaveJSON) ([]mod
 // compris) et, avec mustExist, fichier ordinaire existant.
 func (s *scope) checkImageRef(sec *model.Sector, file string, mustExist bool) error {
 	if file == "" || len(file) > 512 || !model.IsRaster(file) {
-		return errors.New("fichier image invalide")
+		return i18n.New("fichier image invalide")
 	}
 	abs := filepath.Join(filepath.Dir(sec.Path), filepath.FromSlash(file))
 	base := s.siteBaseOf(sec.Path)
@@ -233,7 +234,7 @@ func (s *scope) checkImageRef(sec *model.Sector, file string, mustExist bool) er
 	}
 	if mustExist {
 		if st, err := os.Stat(full); err != nil || !st.Mode().IsRegular() {
-			return errors.New("fichier image introuvable")
+			return i18n.New("fichier image introuvable")
 		}
 	}
 	return nil
@@ -247,11 +248,12 @@ func clamp(x float64) float64 {
 }
 
 // badRequest : entrée refusée par la validation (réponse 400).
-type badRequest struct{ msg string }
+type badRequest struct{ err error }
 
-func (e *badRequest) Error() string { return e.msg }
+func (e *badRequest) Error() string { return e.err.Error() }
+func (e *badRequest) Unwrap() error { return e.err }
 
-func badReqf(format string, a ...any) error { return &badRequest{msg: fmt.Sprintf(format, a...)} }
+func badReqf(format string, a ...any) error { return &badRequest{err: i18n.Errorf(format, a...)} }
 
 // sectorEdit valide une requête d'enregistrement de secteur et la traduit en
 // SectorEdit (enregistrement et aperçu PDF partagent cette validation). Les
