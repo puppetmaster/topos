@@ -62,7 +62,8 @@ information: topo.yaml: en: 17 text(s) translated out of 17 (100 %), 0 to review
 ## Avec un traducteur : le catalogue `.po`
 
 Un traducteur travaille souvent avec ses propres outils (Poedit, Weblate, Lokalize, OmegaT…), qui lisent les
-catalogues gettext. croquis exporte les textes du topo dans ce format, et en importe les traductions :
+catalogues gettext. croquis exporte les textes du topo dans ce format, et en importe les traductions : dans
+l'éditeur, boutons « Exporter (.po) » et « Importer un .po… » de l'onglet Traductions ; en ligne de commande :
 
 ```bash
 croquis translations export mon-topo
@@ -80,7 +81,7 @@ croquis translations import mon-topo.en.po mon-topo
 ```
 
 écrit les traductions qui ont changé, comme si elles avaient été tapées dans l'éditeur. Une traduction laissée
-« fuzzy » reste à revoir (un texte long marqué « fuzzy » n'est pas importé). Une traduction vide ne retire rien.
+« fuzzy » est importée à revoir. Une traduction vide ne retire rien.
 Un texte modifié dans le topo depuis l'export est ignoré, et signalé : exportez un nouveau catalogue, l'outil du
 traducteur y reportera ses traductions.
 

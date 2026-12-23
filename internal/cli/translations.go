@@ -116,9 +116,6 @@ func translationsImport(args []string) error {
 		return err
 	}
 	fmt.Print(i18n.S("%s : %d traduction(s) écrite(s), %d inchangée(s), %d sans traduction\n", l, res.Written, res.Unchanged, res.Empty))
-	if res.Fuzzy > 0 {
-		fmt.Print(i18n.S("%d texte(s) long(s) marqué(s) « fuzzy » non importé(s) : relisez-les, puis retirez la marque\n", res.Fuzzy))
-	}
 	if len(res.Obsolete) > 0 {
 		fmt.Print(i18n.S("%d texte(s) d'origine changé(s) depuis l'export, ignoré(s) : exportez de nouveau\n", len(res.Obsolete)))
 	}

@@ -42,8 +42,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   (`examples/demo`, « Explorer l'exemple ») publié en français et en anglais.
 - Topos multilingues, catalogue gettext : `croquis translations export` écrit les textes d'un topo à traduire dans un
   fichier `.po` (pour Poedit, Weblate, Lokalize…), avec les traductions actuelles, l'introduction et les pages ; les
-  traductions à revoir y sont « fuzzy ». `croquis translations import` en écrit les traductions changées ; voir
-  [Traduire un topo](docs/guide/traduire.md).
+  traductions à revoir y sont « fuzzy ». `croquis translations import` en écrit les traductions changées (une
+  traduction « fuzzy » reste à revoir) ; dans l'éditeur, boutons « Exporter (.po) » et « Importer un .po… » de
+  l'onglet Traductions. Voir [Traduire un topo](docs/guide/traduire.md).
 
 ## [0.21.0] - 2026-12-23
 

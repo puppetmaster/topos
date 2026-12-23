@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/puppetmaster/topos/internal/i18n"
 )
@@ -117,7 +118,8 @@ func (t *Topo) ExportPO(w io.Writer, lang, ui string) error {
 	fmt.Fprintf(b, "# %s\n", i18n.T(ui, "%s : textes à traduire (langue : %s), exportés par croquis.", t.Title, lang))
 	fmt.Fprintf(b, "# %s\n", i18n.T(ui, "Les traductions marquées « fuzzy » sont à revoir : le texte d'origine a changé."))
 	b.WriteString("msgid \"\"\nmsgstr \"\"\n")
-	for _, h := range []string{"Project-Id-Version: " + t.Title, "Language: " + lang, "MIME-Version: 1.0",
+	for _, h := range []string{"Project-Id-Version: " + t.Title, "PO-Revision-Date: " + time.Now().Format("2006-01-02 15:04-0700"),
+		"Last-Translator: ", "Language-Team: ", "Language: " + lang, "MIME-Version: 1.0",
 		"Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: 8bit", "X-Generator: croquis"} {
 		fmt.Fprintf(b, "%s\n", poQuote(h+"\n"))
 	}
@@ -163,11 +165,10 @@ type POImport struct {
 	Unchanged int      // déjà les mêmes
 	Empty     int      // sans traduction dans le catalogue : rien n'est retiré
 	Obsolete  []string // textes d'origine qui n'existent plus (changés depuis l'export) : ignorés
-	Fuzzy     int      // textes longs marqués « fuzzy » : ignorés (leur traduction reste à revoir)
 }
 
 // ImportPO lit un catalogue gettext et écrit ses traductions dans lang (vide : la langue de l'en-tête).
-// Une traduction « fuzzy » d'un texte court est écrite à revoir ; celle d'un texte long n'est pas écrite.
+// Une traduction « fuzzy » est écrite à revoir.
 func (t *Topo) ImportPO(r io.Reader, lang string) (string, POImport, error) {
 	var res POImport
 	es, header, err := parsePO(r)
@@ -200,12 +201,19 @@ func (t *Topo) ImportPO(r io.Reader, lang string) (string, POImport, error) {
 			switch {
 			case strings.TrimSpace(e.id) != strings.TrimSpace(tg.orig):
 				res.Obsolete = append(res.Obsolete, e.ctx)
-			case e.fuzzy:
-				res.Fuzzy++
-			case tg.current != nil && strings.TrimSpace(tg.current.Text) == strings.TrimSpace(str) && !tg.current.Stale(tg.orig):
+			case tg.current != nil && strings.TrimSpace(tg.current.Text) == strings.TrimSpace(str) && tg.current.Stale(tg.orig) == e.fuzzy:
 				res.Unchanged++
 			default:
-				if _, err := WriteTranslatedFile(tg.file, lang, tg.orig, strings.TrimSpace(str)+"\n"); err != nil {
+				// à revoir : l'empreinte d'un autre texte que l'original actuel (celle de la traduction en place si
+				// elle était déjà à revoir)
+				source := SourceHash(tg.orig)
+				if e.fuzzy {
+					source = SourceHash("")
+					if tg.current != nil && tg.current.Stale(tg.orig) {
+						source = tg.current.Source
+					}
+				}
+				if _, err := writeTranslatedFile(tg.file, lang, source, strings.TrimSpace(str)+"\n"); err != nil {
 					return lang, res, err
 				}
 				res.Written++

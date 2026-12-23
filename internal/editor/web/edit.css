@@ -2038,3 +2038,6 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .trbadges .trbadge { font-weight: 600; text-decoration: none; }
 .trbadges .trbadge.ok { color: var(--ok); }
 .trbadges .trbadge.todo { color: var(--warn); }
+
+.trpage .trside { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.trpage .trtools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }

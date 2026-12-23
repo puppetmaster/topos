@@ -2,7 +2,6 @@
   " (défaut : %s)": " (default: %s)",
   "%d erreur(s)": "%d error(s)",
   "%d texte(s) d'origine changé(s) depuis l'export, ignoré(s) : exportez de nouveau\n": "%d original text(s) changed since the export, ignored: export again\n",
-  "%d texte(s) long(s) marqué(s) « fuzzy » non importé(s) : relisez-les, puis retirez la marque\n": "%d long text(s) marked “fuzzy” not imported: review them, then remove the mark\n",
   "%q : attendu « ancien=nouveau »": "%q: expected “old=new”",
   "%s : %d traduction(s) écrite(s), %d inchangée(s), %d sans traduction\n": "%s: %d translation(s) written, %d unchanged, %d untranslated\n",
   "%s est dans la bibliothèque %s : donnez la racine de la bibliothèque": "%s is inside the library %s: give the library root",
