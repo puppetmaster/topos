@@ -3,6 +3,8 @@
 // ni rôle, son éditeur reste protégé par son jeton d'accès.
 package auth
 
+import "github.com/puppetmaster/topos/internal/i18n"
+
 // Role : rôle d'un membre, du plus fort au plus faible.
 type Role string
 
@@ -36,17 +38,20 @@ func (r Role) Valid() bool { return r.rank() > 0 }
 // AtLeast : r vaut au moins min.
 func (r Role) AtLeast(min Role) bool { return r.rank() >= min.rank() && min.rank() > 0 }
 
-// Label : nom français du rôle.
+// LabelIn : le nom du rôle dans lang.
+func (r Role) LabelIn(lang string) string { return i18n.T(lang, r.Label()) }
+
+// Label : le nom du rôle en français (clé de traduction : LabelIn).
 func (r Role) Label() string {
 	switch r {
 	case Owner:
-		return "propriétaire"
+		return i18n.K("propriétaire")
 	case Admin:
-		return "administrateur"
+		return i18n.K("administrateur")
 	case Editor:
-		return "éditeur"
+		return i18n.K("éditeur")
 	case Viewer:
-		return "lecteur"
+		return i18n.K("lecteur")
 	}
 	return string(r)
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/puppetmaster/topos/internal/i18n"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/recent"
 )
@@ -50,7 +51,7 @@ func loadConfig() *config {
 	c.path = filepath.Join(base, "topo", "desktop.json")
 	if b, err := os.ReadFile(c.path); err == nil {
 		if err := json.Unmarshal(b, c); err != nil {
-			log.Printf("%s illisible, ignoré : %v", c.path, err)
+			log.Print(i18n.S("%s illisible, ignoré : %v", c.path, err))
 		}
 	}
 	c.rec = recent.Default(c.path)

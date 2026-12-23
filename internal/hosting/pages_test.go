@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/puppetmaster/topos/internal/auth"
+	"github.com/puppetmaster/topos/internal/i18n"
 )
 
 func renderHome(t *testing.T, user auth.User, spaces any) string {
@@ -17,10 +18,18 @@ func renderHome(t *testing.T, user auth.User, spaces any) string {
 
 func render(t *testing.T, body string, data map[string]any) string {
 	t.Helper()
+	return renderLang(t, i18n.Default, body, data)
+}
+
+// renderLang : la page dans une langue (comme page(), qui la tire de la requête).
+func renderLang(t *testing.T, lang, body string, data map[string]any) string {
+	t.Helper()
 	tpl, err := tpls.Clone()
 	if err != nil {
 		t.Fatal(err)
 	}
+	tpl.Funcs(funcs(lang))
+	data["Lang"] = lang
 	if _, err := tpl.New("body").Parse(`{{template "` + body + `" .}}`); err != nil {
 		t.Fatal(err)
 	}
@@ -76,6 +85,29 @@ func TestHomeWorkspaceCards(t *testing.T) {
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("accueil des espaces sans %q", want)
+		}
+	}
+}
+
+// En anglais : textes, rôle et portée traduits, langue de la page déclarée.
+func TestHomeEnglish(t *testing.T) {
+	spaces := []struct {
+		Name, URL string
+		Grants    []auth.Grant
+		Manage    bool
+	}{{
+		Name: "Club des grimpeurs", URL: "https://club.croquis.test",
+		Grants: []auth.Grant{{Role: auth.Owner, ScopeKind: auth.ScopeWorkspace}}, Manage: true,
+	}}
+	page := renderLang(t, "en", "home", map[string]any{"Title": "Your spaces", "Base": "https://croquis.test", "User": auth.User{Name: "Camille"}, "Spaces": spaces})
+	for _, want := range []string{`<html lang="en">`, "Open the space", "Manage members", "owner", "the whole space", "Sign out"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("accueil en anglais sans %q", want)
+		}
+	}
+	for _, fr := range []string{"Ouvrir l’espace", "Gérer les membres", "propriétaire", "Se déconnecter"} {
+		if strings.Contains(page, fr) {
+			t.Errorf("accueil en anglais avec %q", fr)
 		}
 	}
 }

@@ -1,10 +1,11 @@
 package auth
 
 import (
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"runtime"
 	"strings"
@@ -28,7 +29,7 @@ const (
 )
 
 // ErrWeakPassword : mot de passe trop court ou trop long.
-var ErrWeakPassword = fmt.Errorf("le mot de passe doit compter de %d à %d caractères", MinPassword, MaxPassword)
+var ErrWeakPassword = i18n.Errorf("le mot de passe doit compter de %d à %d caractères", MinPassword, MaxPassword)
 
 // hashSlots borne les calculs argon2id simultanés (19 Mio de mémoire chacun) : une rafale
 // de connexions attend son tour au lieu d'épuiser la mémoire du serveur.
@@ -56,7 +57,7 @@ func HashPassword(pw string) (string, error) {
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, argonMem, argonTime, argonThreads, b.EncodeToString(salt), b.EncodeToString(k)), nil
 }
 
-var errHash = errors.New("empreinte de mot de passe illisible")
+var errHash = i18n.New("empreinte de mot de passe illisible")
 
 // CheckPassword compare pw à l'empreinte (temps constant) ; les paramètres sont ceux
 // de l'empreinte, pour que des paramètres plus forts à l'avenir restent compatibles.

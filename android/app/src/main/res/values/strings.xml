@@ -1,4 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Textes de l'application (français, langue par défaut) ; anglais : values-en. -->
 <resources>
     <string name="app_name">Croquis</string>
+    <string name="page_crash_title">La page de l\'éditeur s\'arrête sans cesse</string>
+    <string name="page_crash_text">Android l\'arrête, sans doute faute de mémoire. Fermez d\'autres applications, puis Retour.</string>
+    <string name="page_reloaded">La page a été rechargée (mémoire du téléphone pleine)</string>
+    <string name="starting">Démarrage…</string>
+    <string name="download_refused">Téléchargement refusé : %1$s</string>
+    <string name="downloads_missing">dossier Téléchargements introuvable</string>
+    <string name="downloaded">Enregistré dans Téléchargements : %1$s</string>
+    <string name="download_failed">Téléchargement de %1$s impossible : %2$s</string>
+    <string name="topos_folder_is">Dossier des topos : %1$s</string>
+    <string name="change_folder">Changer de dossier…</string>
+    <string name="log_menu">Journal (pour signaler un problème)…</string>
+    <string name="quit">Quitter</string>
+    <string name="cancel">Annuler</string>
+    <string name="folder_unsupported">Dossier non pris en charge</string>
+    <string name="folder_unsupported_text">Choisissez un dossier de la mémoire du téléphone ou d\'une carte SD (pas un dossier en ligne).</string>
+    <string name="files_access">Accès aux fichiers</string>
+    <string name="files_access_text">Croquis lit et écrit vos topos (fichiers YAML et photos) dans un dossier du téléphone que vous choisirez, par exemple Documents/topos, où d\'autres applications peuvent aussi les lire (sauvegarde, git, partage). Android demande pour cela l\'accès à tous les fichiers.</string>
+    <string name="allow">Autoriser…</string>
+    <string name="topos_folder">Dossier des topos</string>
+    <string name="topos_folder_text">Choisissez le dossier où ranger vos topos, par exemple Documents/topos (vide : un premier topo y est créé). Le menu « Mes topos » de l\'éditeur passe de l\'un à l\'autre.</string>
+    <string name="choose">Choisir…</string>
+    <string name="picker_unavailable">Sélecteur de dossier indisponible</string>
+    <string name="opening">Ouverture de %1$s…</string>
+    <string name="crashed_last_time">Croquis s\'est arrêté la dernière fois</string>
+    <string name="crash_text">Le détail est affiché. Copiez-le pour le signaler, puis continuez.</string>
+    <string name="copy_and_continue">Copier et continuer</string>
+    <string name="continue_">Continuer</string>
+    <string name="mem_limit">, limite mémoire de l\'éditeur %1$d Mo</string>
+    <string name="log_empty">(journal vide)</string>
+    <string name="log_title">Journal de l\'éditeur</string>
+    <string name="copy">Copier</string>
+    <string name="log_copied">Journal copié</string>
+    <string name="close">Fermer</string>
+    <string name="editor_stopped">L\'éditeur s\'est arrêté</string>
+    <string name="back_hint">Retour : changer de dossier ou quitter.</string>
+    <string name="notif_channel">Éditeur ouvert</string>
+    <string name="notif_channel_desc">Affichée tant que l\'éditeur de topos tourne.</string>
+    <string name="notif_title">Croquis est ouvert</string>
+    <string name="notif_text">L\'éditeur tourne : vos modifications sont enregistrées au fil de l\'eau.</string>
 </resources>

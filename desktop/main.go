@@ -14,8 +14,6 @@ package main
 import (
 	"context"
 	_ "embed"
-	"errors"
-	"fmt"
 	"log"
 	"net/url"
 	"os"
@@ -29,6 +27,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/puppetmaster/topos/internal/editor"
+	"github.com/puppetmaster/topos/internal/i18n"
 	"github.com/puppetmaster/topos/internal/render"
 )
 
@@ -46,11 +45,11 @@ type desk struct {
 	cfg     *config
 	mu      sync.Mutex
 	cur     *session
-	stuck   *session   // éditeur arrêté trop lentement (voir stop)
-	open    sync.Mutex // une ouverture à la fois (dialogues, démarrage de l'éditeur)
-	jsReady atomic.Bool // runtime de Wails annoncé (écran de chargement) : ExecJS atteint les pages
+	stuck   *session        // éditeur arrêté trop lentement (voir stop)
+	open    sync.Mutex      // une ouverture à la fois (dialogues, démarrage de l'éditeur)
+	jsReady atomic.Bool     // runtime de Wails annoncé (écran de chargement) : ExecJS atteint les pages
 	execJS  func(js string) // win.ExecJS (remplacé dans les tests)
-	flushed chan bool   // flushPage attend la réponse de la page (sous mu)
+	flushed chan bool       // flushPage attend la réponse de la page (sous mu)
 }
 
 // session : l'éditeur d'un dossier ; stop l'arrête et attend la fin (dernière version
@@ -64,10 +63,11 @@ type session struct {
 func main() {
 	render.Version = version
 	log.SetFlags(log.Ltime)
+	i18n.SetLang(systemLang())
 	d := &desk{cfg: loadConfig()}
 	d.app = application.New(application.Options{
 		Name:        "Croquis",
-		Description: "Topos d'escalade : édition, PDF et site web",
+		Description: i18n.S("Topos d'escalade : édition, PDF et site web"),
 		Icon:        icon,
 		Assets:      application.AssetOptions{Handler: d.home()},
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
@@ -123,19 +123,19 @@ func (d *desk) menu() *application.Menu {
 	if runtime.GOOS == "darwin" {
 		m.AddRole(application.AppMenu)
 	}
-	f := m.AddSubmenu("Fichier")
-	f.Add("Ouvrir un dossier…").SetAccelerator("CmdOrCtrl+O").OnClick(func(*application.Context) { go d.chooseAndOpen() })
-	f.Add("Nouvelle bibliothèque…").SetAccelerator("CmdOrCtrl+N").OnClick(func(*application.Context) { go d.createAndOpen() })
-	f.Add("Ouvrir depuis GitHub ou Codeberg…").OnClick(func(*application.Context) { go d.goHomeTo("/?clone=1") })
-	f.Add("Accueil (dossiers récents)").OnClick(func(*application.Context) { go d.goHome() })
+	f := m.AddSubmenu(i18n.S("Fichier"))
+	f.Add(i18n.S("Ouvrir un dossier…")).SetAccelerator("CmdOrCtrl+O").OnClick(func(*application.Context) { go d.chooseAndOpen() })
+	f.Add(i18n.S("Nouvelle bibliothèque…")).SetAccelerator("CmdOrCtrl+N").OnClick(func(*application.Context) { go d.createAndOpen() })
+	f.Add(i18n.S("Ouvrir depuis GitHub ou Codeberg…")).OnClick(func(*application.Context) { go d.goHomeTo("/?clone=1") })
+	f.Add(i18n.S("Accueil (dossiers récents)")).OnClick(func(*application.Context) { go d.goHome() })
 	f.AddSeparator()
-	f.Add("Ouvrir le dossier dans le gestionnaire de fichiers").OnClick(func(*application.Context) {
+	f.Add(i18n.S("Ouvrir le dossier dans le gestionnaire de fichiers")).OnClick(func(*application.Context) {
 		if s := d.current(); s != nil {
 			_ = d.app.Browser.OpenFile(s.dir)
 		}
 	})
 	f.AddSeparator()
-	f.Add("Quitter").SetAccelerator("CmdOrCtrl+Q").OnClick(func(*application.Context) { d.app.Quit() })
+	f.Add(i18n.S("Quitter")).SetAccelerator("CmdOrCtrl+Q").OnClick(func(*application.Context) { d.app.Quit() })
 	// Menu Édition : macOS seulement, où il fait marcher Cmd+C, Cmd+V… dans la page. Sous Linux et Windows, celui de
 	// Wails prend Retour arrière, Ctrl+Z, Ctrl+X, Ctrl+C, Ctrl+V et Ctrl+A comme raccourcis de menu, avant la page :
 	// Retour arrière n'effaçait plus rien dans les champs et Ctrl+Z n'atteignait pas l'annulation de l'éditeur. Sans
@@ -143,16 +143,16 @@ func (d *desk) menu() *application.Menu {
 	if runtime.GOOS == "darwin" {
 		m.AddRole(application.EditMenu)
 	}
-	v := m.AddSubmenu("Affichage")
-	v.Add("Recharger").SetAccelerator("CmdOrCtrl+R").OnClick(func(*application.Context) { d.win.Reload() })
+	v := m.AddSubmenu(i18n.S("Affichage"))
+	v.Add(i18n.S("Recharger")).SetAccelerator("CmdOrCtrl+R").OnClick(func(*application.Context) { d.win.Reload() })
 	if menuBarHideable() {
 		// sans raccourci de menu : la barre masquée n'en a plus ; Ctrl+Maj+M est lu par la page (les deux basculeraient)
-		v.Add("Masquer la barre de menu (Ctrl+Maj+M)").OnClick(func(*application.Context) { go d.showMenuBar(false) })
+		v.Add(i18n.S("Masquer la barre de menu (Ctrl+Maj+M)")).OnClick(func(*application.Context) { go d.showMenuBar(false) })
 	}
 	m.AddRole(application.WindowMenu)
-	h := m.AddSubmenu("Aide")
-	h.Add("Code source et licence (AGPL v3)").OnClick(func(*application.Context) { _ = d.app.Browser.OpenURL(editor.SourceURL) })
-	h.Add("Version " + version).SetEnabled(false)
+	h := m.AddSubmenu(i18n.S("Aide"))
+	h.Add(i18n.S("Code source et licence (AGPL v3)")).OnClick(func(*application.Context) { _ = d.app.Browser.OpenURL(editor.SourceURL) })
+	h.Add(i18n.S("Version %s", version)).SetEnabled(false)
 	return m
 }
 
@@ -214,7 +214,7 @@ func (d *desk) stop() (stillRunning string) {
 	case <-s.done:
 		return ""
 	case <-time.After(20 * time.Second):
-		log.Printf("%s : arrêt de l'éditeur trop long", s.dir)
+		log.Print(i18n.S("%s : arrêt de l'éditeur trop long", s.dir))
 		d.mu.Lock()
 		d.stuck = s
 		d.mu.Unlock()
@@ -268,11 +268,11 @@ func (d *desk) flushPage() bool {
 	select {
 	case ok := <-ch:
 		if !ok {
-			log.Print("changement de dossier : une partie des modifications n'a pas pu être enregistrée")
+			log.Print(i18n.S("changement de dossier : une partie des modifications n'a pas pu être enregistrée"))
 		}
 		return true
 	case <-time.After(flushTimeout):
-		log.Print("changement de dossier : la page n'a pas confirmé ses enregistrements")
+		log.Print(i18n.S("changement de dossier : la page n'a pas confirmé ses enregistrements"))
 		return false
 	}
 }
@@ -326,11 +326,11 @@ func (d *desk) openDir(dir string) error {
 		return err
 	}
 	if !isTopoDir(abs) {
-		return fmt.Errorf("%s n'est ni un topo (topo.yaml) ni une bibliothèque (library.yaml)", abs)
+		return i18n.Errorf("%s n'est ni un topo (topo.yaml) ni une bibliothèque (library.yaml)", abs)
 	}
 	if prev := d.leave(loadingURL(abs), "Croquis — "+filepath.Base(abs)); prev == abs || d.busy(abs) {
 		_ = d.leave("/", "Croquis") // accueil à la place de l'écran de chargement
-		return errors.New("l'éditeur précédent de ce dossier n'a pas fini de s'arrêter : réessayez dans un instant")
+		return i18n.New("l'éditeur précédent de ce dossier n'a pas fini de s'arrêter : réessayez dans un instant")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &session{dir: abs, cancel: cancel, done: make(chan error, 1)}
@@ -365,7 +365,7 @@ func (d *desk) openDir(dir string) error {
 		cancel()
 		_ = d.leave("/", "Croquis") // aucun éditeur en cours : l'accueil tout de suite
 		if err == nil {
-			err = errors.New("l'éditeur s'est arrêté au démarrage")
+			err = i18n.New("l'éditeur s'est arrêté au démarrage")
 		}
 		return err
 	}
@@ -379,7 +379,7 @@ func loadingURL(dir string) string {
 func (d *desk) chooseAndOpen() {
 	dir, err := d.app.Dialog.OpenFile().
 		CanChooseDirectories(true).CanChooseFiles(false).
-		SetTitle("Ouvrir un topo ou une bibliothèque").
+		SetTitle(i18n.S("Ouvrir un topo ou une bibliothèque")).
 		SetButtonText("Ouvrir").
 		AttachToWindow(d.win).
 		PromptForSingleSelection()
@@ -394,8 +394,8 @@ func (d *desk) chooseAndOpen() {
 func (d *desk) createAndOpen() {
 	dir, err := d.app.Dialog.OpenFile().
 		CanChooseDirectories(true).CanChooseFiles(false).CanCreateDirectories(true).
-		SetTitle("Dossier de la nouvelle bibliothèque (vide)").
-		SetButtonText("Créer ici").
+		SetTitle(i18n.S("Dossier de la nouvelle bibliothèque (vide)")).
+		SetButtonText(i18n.S("Créer ici")).
 		AttachToWindow(d.win).
 		PromptForSingleSelection()
 	if err != nil || dir == "" {
@@ -443,5 +443,5 @@ func (d *desk) switcher() *editor.LocalSwitcher {
 }
 
 func (d *desk) errorBox(title string, err error) {
-	d.app.Dialog.Error().SetTitle(title).SetMessage(err.Error()).AttachToWindow(d.win).Show()
+	d.app.Dialog.Error().SetTitle(title).SetMessage(i18n.Localize(err, i18n.Lang())).AttachToWindow(d.win).Show()
 }

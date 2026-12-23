@@ -1,13 +1,14 @@
 package auth
 
 import (
-	"errors"
+	"github.com/puppetmaster/topos/internal/i18n"
+
 	"sync"
 	"time"
 )
 
 // ErrTooManyAttempts : trop d'échecs de connexion récents (adresse IP ou compte).
-var ErrTooManyAttempts = errors.New("trop de tentatives de connexion : patientez quelques minutes avant de réessayer")
+var ErrTooManyAttempts = i18n.New("trop de tentatives de connexion : patientez quelques minutes avant de réessayer")
 
 // Limiter compte les échecs par clé (adresse IP, adresse e-mail) sur une fenêtre
 // glissante : au-delà de Max échecs dans la fenêtre, la clé est bloquée jusqu'à ce que

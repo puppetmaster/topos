@@ -37,14 +37,14 @@ func TestClientIP(t *testing.T) {
 func TestUserError(t *testing.T) {
 	var logged []string
 	h := &Host{base: &url.URL{Scheme: "https", Host: "topos.test"}, cfg: Config{Logf: func(f string, a ...any) { logged = append(logged, f) }}}
-	if got := h.userError("x", auth.ErrWrongAccount); got != auth.ErrWrongAccount.Error() {
+	if got := h.userError("x", auth.ErrWrongAccount).Error(); got != auth.ErrWrongAccount.Error() {
 		t.Errorf("erreur prévue : %q", got)
 	}
-	if got := h.userError("x", pgstore.ErrNoWorkspace); got != pgstore.ErrNoWorkspace.Error() {
+	if got := h.userError("x", pgstore.ErrNoWorkspace).Error(); got != pgstore.ErrNoWorkspace.Error() {
 		t.Errorf("espace inconnu : %q", got)
 	}
 	pg := errors.New(`ERROR: invalid input syntax for type uuid: "abc" (SQLSTATE 22P02)`)
-	if got := h.userError("compte", pg); strings.Contains(got, "uuid") || strings.Contains(got, "SQLSTATE") || len(logged) != 1 {
+	if got := h.userError("compte", pg).Error(); strings.Contains(got, "uuid") || strings.Contains(got, "SQLSTATE") || len(logged) != 1 {
 		t.Errorf("erreur de la base montrée : %q (journal %v)", got, logged)
 	}
 }
