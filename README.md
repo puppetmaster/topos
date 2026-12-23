@@ -1,5 +1,7 @@
 # croquis — des topos d'escalade, du terrain à l'imprimé
 
+*[English version](README.en.md)*
+
 **croquis** sert à fabriquer des topos d'escalade : vous ajoutez les photos de la falaise, vous tracez les voies à la
 souris, au doigt ou au stylet, vous remplissez les informations, et croquis produit en même temps :
 

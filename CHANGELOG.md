@@ -9,6 +9,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- README en anglais (`README.en.md`) : présentation, installation, premier topo, commandes ; il renvoie aux guides,
+  encore en français.
+
 ## [0.22.0] - 2026-12-23
 
 ### Ajouté

@@ -601,7 +601,7 @@ tasks:
     cmds:
       - mkdir -p {{.DIST}}/{{.NAME}}
       - go build -trimpath -ldflags '{{.LDFLAGS}}' -o {{.DIST}}/{{.NAME}}/croquis{{.EXE}} {{.PKG}}
-      - cp README.md DESIGN.md LICENSE CHANGELOG.md {{.DIST}}/{{.NAME}}/
+      - cp README.md README.en.md DESIGN.md LICENSE CHANGELOG.md {{.DIST}}/{{.NAME}}/
       - |
         cd {{.DIST}}
         {{if eq .GOOS "windows"}}zip -qr {{.NAME}}.zip {{.NAME}}{{else}}tar czf {{.NAME}}.tar.gz {{.NAME}}{{end}}
