@@ -156,6 +156,9 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 	if err := t.loadSites(dir, topoPath, d); err != nil {
 		return nil, err
 	}
+	if err := t.loadTranslations(); err != nil {
+		return nil, err
+	}
 	return t, nil
 }
 

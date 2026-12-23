@@ -30,9 +30,11 @@ type Topo struct {
 	Subtitle string `yaml:"subtitle,omitempty"`
 	Date     string `yaml:"date,omitempty"`
 	Lang     string `yaml:"lang,omitempty"`
-	Grading  string `yaml:"grading,omitempty"`
-	Theme    string `yaml:"theme,omitempty"`
-	Cover    string `yaml:"cover,omitempty"`
+	// Langs : langues dans lesquelles le topo est publié en plus de Lang (format 5, voir translate.go).
+	Langs   []string `yaml:"langs,omitempty"`
+	Grading string   `yaml:"grading,omitempty"`
+	Theme   string   `yaml:"theme,omitempty"`
+	Cover   string   `yaml:"cover,omitempty"`
 	// CoverTitle : superposer titre et auteurs sur la couverture (défaut : oui).
 	// À désactiver si l\'image de couverture contient déjà son titre.
 	CoverTitle *bool `yaml:"cover_title,omitempty"`
@@ -74,6 +76,10 @@ type Topo struct {
 	// PDF) ; topo de bibliothèque : nom de son dossier.
 	Slug  string `yaml:"-"`
 	Intro string `yaml:"-"` // Markdown de intro.md
+	// Tr : traductions des textes de topo.yaml, par langue (i18n/<langue>.yaml) ; IntroTr : introduction
+	// traduite, par langue (intro.<langue>.md). Voir translate.go.
+	Tr      map[string]*Translations  `yaml:"-"`
+	IntroTr map[string]TranslatedFile `yaml:"-"`
 	// MTime : date de modification (ns) de topo.yaml TEL QU'IL A ÉTÉ LU, relevée
 	// avant la lecture (0 : topo en mémoire). IntroMTime : idem pour l'introduction
 	// (IntroAbs). Les éditeurs renvoient ces dates, jamais une date relue après :
@@ -140,6 +146,9 @@ type Site struct {
 	// Implicit : site du format hérité (aucun site.yaml ; métadonnées dans topo.yaml).
 	Implicit bool      `yaml:"-"`
 	Sectors  []*Sector `yaml:"-"`
+	// Tr : traductions des textes du site, de ses secteurs et de leurs voies, par langue (i18n/<langue>.yaml du
+	// dossier du site). Voir translate.go.
+	Tr map[string]*Translations `yaml:"-"`
 }
 
 // SectorRef désigne un secteur avec son site.

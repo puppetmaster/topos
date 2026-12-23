@@ -42,6 +42,8 @@ type SitePage struct {
 	MTime int64  `yaml:"-"`
 	// Images : chemin écrit dans le texte -> chemin résolu (confiné au site).
 	Images map[string]string `yaml:"-"`
+	// Tr : la page traduite, par langue (pages/<nom>.<langue>.md). Voir translate.go.
+	Tr map[string]TranslatedFile `yaml:"-"`
 }
 
 // PageBlock : morceau d'une page, du texte Markdown ou une image (Image : chemin résolu ;

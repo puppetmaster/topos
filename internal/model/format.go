@@ -30,7 +30,8 @@ import (
 // Format 3 : étiquettes de rappel (`labels:` d'un tracé), voies voisines (`borders:`),
 // abréviation d'un secteur (`abbr:`) et sous-secteurs (`part:` d'une photo).
 // Format 4 : place d'une vue zoomée dans sa vue d'ensemble (`zoom:` d'une photo).
-const FormatVersion = 4
+// Format 5 : langues publiées en plus de la langue principale (`langs:` de topo.yaml, voir translate.go).
+const FormatVersion = 5
 
 // FormatZoom : premier format qui connaît `zoom:` (photos).
 const FormatZoom = 4

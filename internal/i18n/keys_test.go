@@ -29,7 +29,7 @@ var i18nFuncs = map[string]int{"T": 1, "S": 0, "R": 1, "Errorf": 0, "New": 0, "K
 
 var localFuncs = map[string]int{
 	"errfC": 2, "errf": 1, "warnf": 1, "addIssue": 1, "nodeErrf": 0, "nodeWarnf": 0, "invalidf": 0, "bad": 0,
-	"badReqf": 0, "Logf": 0, "logf": 0, "apiError": 2, "apiFix": 3,
+	"badReqf": 0, "Logf": 0, "logf": 0, "apiError": 2, "apiFix": 3, "newIssue": 3,
 }
 
 type use struct {
