@@ -566,6 +566,9 @@ func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, r
 		rc := rcFor(ts, filepath.Join(dir, st.Slug))
 		rc.PDFScope = scope
 		if err := (pdf.Renderer{Cover: cover}).Render(ctx, rc); err != nil {
+			if scope == pdf.ScopeChoices {
+				return nil, i18n.Errorf("fascicule du site %s : %w", st.Name, err)
+			}
 			return nil, i18n.Errorf("PDF du site %s : %w", st.Name, err)
 		}
 		if out == nil {

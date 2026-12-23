@@ -242,3 +242,33 @@ func monolingual(t *testing.T, dir string) {
 		}
 	}
 }
+
+// Fascicule des voies choisies : joint dans le dossier de son site, sous son nom de fichier suivi du suffixe de
+// langue (deux langues au même nom de fichier ne s'écrasent pas), proposé à l'accueil et sur la page du site.
+func TestSiteBooklets(t *testing.T) {
+	fr, en := fakeFile(t, "livret.pdf", "%PDF fr"), fakeFile(t, "livret.pdf", "%PDF english")
+	r := Renderer{Booklets: map[string]string{"alpha": fr},
+		LangPDFs: map[string]PDFSet{"en": {PDF: fakeFile(t, "topo.pdf", "%PDF topo en"), Booklets: map[string]string{"alpha": en}}}}
+	r.PDF = fakeFile(t, "topo.pdf", "%PDF topo")
+	out, _ := renderDirWith(t, multiSiteTree(t), r)
+	files := fileList(t, out)
+	checkLinks(t, out, files)
+	for name, want := range map[string]string{"alpha/livret.pdf": "%PDF fr", "alpha/livret.en.pdf": "%PDF english"} {
+		if got := string(files[name]); got != want {
+			t.Errorf("%s : %q, attendu %q", name, got, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"index.html": `href="alpha/livret.pdf"`, "alpha/index.html": `href="../alpha/livret.pdf"`,
+		"en/index.html": `href="../alpha/livret.en.pdf"`, "en/alpha/index.html": `href="../../alpha/livret.en.pdf"`,
+	} {
+		if h := readOut(t, out, name); !strings.Contains(h, want) {
+			t.Errorf("%s : manque %s", name, want)
+		}
+	}
+	for name := range files {
+		if strings.HasPrefix(name, "beta/") && strings.Contains(name, "livret") {
+			t.Errorf("%s : fascicule d'un site qui n'en a pas", name)
+		}
+	}
+}

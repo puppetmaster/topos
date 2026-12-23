@@ -244,13 +244,14 @@ func publishSet(root *os.Root, page *Page, set PDFSet, suffix string) (*publishe
 			}
 		}
 	}
-	// fascicules : dans le dossier du site (plusieurs sites), sinon à la racine, sous leur nom de fichier
+	// fascicules : dans le dossier du site (plusieurs sites), sinon à la racine, sous leur nom de fichier suivi
+	// du suffixe de langue (comme les autres PDF : jamais celui d'une langue écrasé par une autre)
 	for _, st := range t.Sites {
 		src := set.Booklets[st.Slug]
 		if src == "" {
 			continue
 		}
-		dest := filepath.Base(src)
+		dest := strings.TrimSuffix(filepath.Base(src), ".pdf") + suffix + ".pdf"
 		if page.Multi {
 			dest = st.Slug + "/" + dest
 		}
