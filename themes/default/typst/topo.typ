@@ -368,7 +368,8 @@
 // Photo arrondie avec tracés : contour blanc sous le trait coloré, relais
 // (symbole selon leur type), pastille numérotée au pied de chaque ligne.
 // meta : publier la largeur de la photo (faux pour un gros plan, plus large que la photo dans la page)
-#let draw-photo(ph, w, h, title: none, meta: true) = {
+// corners : coins arrondis du thème (faux : photo à angles vifs, pour un gros plan fondu)
+#let draw-photo(ph, w, h, title: none, meta: true, corners: true) = {
   let pt(x, y) = (x * w, y * h)
   let path(ln, stroke) = place(top + left, curve(
     stroke: stroke,
@@ -379,7 +380,7 @@
   let lw = calc.max(1.8pt, calc.min(lw, 3.3pt))
   // largeur de la photo dans le document, lue par l'éditeur (typst query) pour dessiner aux mêmes tailles
   if meta { [#metadata((id: ph.at("id", default: ""), w: w / 1pt)) <topo-photo-w>] }
-  box(width: w, height: h, radius: st-corners * k0, clip: true, {
+  box(width: w, height: h, radius: if corners { st-corners * k0 } else { 0pt }, clip: true, {
     image(ph.file, width: w, height: h)
     draw-annots(ph.at("annots", default: ()), w, h, "shapes")
     // sous-secteurs de la vue d'ensemble : cadre en tirets, sans trait sur le bord de la photo
@@ -2082,20 +2083,41 @@
   v(1.4mm * k)
   text(font: f-title, weight: "bold", size: (if full { 8.5pt } else { 7.5pt }) * k, fill: c-accent, upper(c.label))
 }))
-// gros plan : le cadre (fractions de la photo) tient dans la boîte zw × zh, centré ; la photo la
-// remplit quand elle le peut (pas de vide sur les bords)
+// gros plan fondu dans la page : la photo, sans bord ni coin, se dissout dans le fond de la page, largement du côté
+// des textes (à droite), à peine sur les autres bords ; le cadre (fractions de la photo) tient dans la partie nette,
+// centré, et la photo remplit la boîte quand elle le peut
+#let fade-l = 0.05
+#let fade-r = 0.28
+#let fade-y = 0.06
 #let choice-zoom(z, zw, zh) = {
   let ph = z.photo
   let (fx, fy, fw, fh) = z.frame
   let ar = ph.w / ph.h
-  let pw = calc.min(zw / fw, zh * ar / fh)
+  // partie nette de la boîte, où tient le cadre
+  let (nx, nw) = (zw * fade-l, zw * (1 - fade-l - fade-r))
+  let (ny, nh) = (zh * fade-y, zh * (1 - 2 * fade-y))
+  let pw = calc.min(nw / fw, nh * ar / fh)
   let phh = pw / ar
-  let dx = zw / 2 - (fx + fw / 2) * pw
-  let dy = zh / 2 - (fy + fh / 2) * phh
+  let dx = nx + nw / 2 - (fx + fw / 2) * pw
+  let dy = ny + nh / 2 - (fy + fh / 2) * phh
   if pw >= zw { dx = calc.min(0pt, calc.max(zw - pw, dx)) } else { dx = (zw - pw) / 2 }
   if phh >= zh { dy = calc.min(0pt, calc.max(zh - phh, dy)) } else { dy = (zh - phh) / 2 }
-  box(width: zw, height: zh, radius: st-corners * k0, clip: true, fill: luma(235),
-    place(top + left, dx: dx, dy: dy, draw-photo(ph, pw, phh, meta: false)))
+  // la partie visible de la photo, dont les bords se fondent
+  let (vx0, vx1) = (calc.max(0pt, dx), calc.min(zw, dx + pw))
+  let (vy0, vy1) = (calc.max(0pt, dy), calc.min(zh, dy + phh))
+  let (vw, vh) = (vx1 - vx0, vy1 - vy0)
+  let bg = rgb(data.colors.background)
+  let clear = bg.transparentize(100%)
+  let fade(x, y, w, h, g) = place(top + left, dx: x, dy: y, rect(width: w, height: h, stroke: none, fill: g))
+  box(width: zw, height: zh, clip: true, {
+    place(top + left, dx: dx, dy: dy, draw-photo(ph, pw, phh, meta: false, corners: false))
+    // chaque fondu déborde d'un point au-delà du bord : pas de filet laissé par l'anticrénelage
+    let e = 1pt
+    fade(vx0 - e, vy0 - e, vw * fade-l * 2 + e, vh + 2 * e, gradient.linear(bg, clear))
+    fade(vx1 - vw * fade-r, vy0 - e, vw * fade-r + e, vh + 2 * e, gradient.linear(clear, bg))
+    fade(vx0 - e, vy0 - e, vw + 2 * e, vh * fade-y + e, gradient.linear(bg, clear, angle: 90deg))
+    fade(vx0 - e, vy1 - vh * fade-y, vw + 2 * e, vh * fade-y + e, gradient.linear(clear, bg, angle: 90deg))
+  })
 }
 // vignette de la photo entière, le cadre du gros plan dessiné dessus
 #let choice-thumb(z, tw) = {
@@ -2171,9 +2193,9 @@
     grid(columns: (cw,), rows: (auto, 1fr, auto), row-gutter: 3mm * k,
       choice-head(c, full),
       layout(sz => {
-        let gap = 6mm * k
+        let gap = 1mm * k // le fondu de la photo fait la gouttière
         // la photo à gauche (plus large en pleine page), les textes à droite ; sans tracé, les textes seuls
-        let zw = if zoom == none { 0pt } else if full { sz.width * 0.56 } else { sz.width * 0.4 }
+        let zw = if zoom == none { 0pt } else if full { sz.width * 0.6 } else { sz.width * 0.45 }
         let tw = sz.width - zw - (if zoom == none { 0pt } else { gap })
         // textes à gauche, la note (cotation et dégaines) en haut à droite
         let rating = choice-rating(c, full)
