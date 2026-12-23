@@ -1,0 +1,160 @@
+package site
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// demoTree : une copie de examples/demo (jamais l'original), avec, si langs, la langue anglaise publiée et
+// quelques traductions.
+func demoTree(t *testing.T, langs bool) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "demo")
+	if err := os.CopyFS(dir, os.DirFS(filepath.Join("..", "..", "..", "examples", "demo"))); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.RemoveAll(filepath.Join(dir, "build"))
+	if !langs {
+		return dir
+	}
+	yml := filepath.Join(dir, "topo.yaml")
+	b, _ := os.ReadFile(yml)
+	files := map[string]string{
+		"topo.yaml":               "format: 5\n" + strings.Replace(string(b), "lang: fr\n", "lang: fr\nlangs: [en]\n", 1),
+		"i18n/en.yaml":            "lang: en\ntexts:\n  \"Topo de démonstration\": \"Demo topo\"\n",
+		"sites/demo/i18n/en.yaml": "lang: en\ntexts:\n  \"Mur d'échauffement\": \"Warm-up wall\"\n  \"Dalle facile aux bonnes prises.\": \"Easy slab with good holds.\"\n",
+		"intro.en.md":             "This topo is a fictitious example.\n",
+	}
+	for n, c := range files {
+		p := filepath.Join(dir, filepath.FromSlash(n))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func readOut(t *testing.T, out, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(name)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// Un topo dans une seule langue : ni dossier de langue, ni sélecteur, ni hreflang.
+func TestSiteMonolingual(t *testing.T) {
+	out, _ := renderDir(t, demoTree(t, false))
+	if _, err := os.Stat(filepath.Join(out, "en")); err == nil {
+		t.Error("dossier en/ pour un topo monolingue")
+	}
+	for name := range fileList(t, out) {
+		if !strings.HasSuffix(name, ".html") {
+			continue
+		}
+		if h := readOut(t, out, name); strings.Contains(h, "hreflang") || strings.Contains(h, "lang-switch") {
+			t.Errorf("%s : sélecteur de langue pour un topo monolingue", name)
+		}
+	}
+}
+
+func TestSiteLangs(t *testing.T) {
+	out, topo := renderDir(t, demoTree(t, true))
+	sector := topo.Sites[0].Sectors[0].Slug
+	files := fileList(t, out)
+	checkLinks(t, out, files)
+	for name := range files {
+		if strings.HasPrefix(name, "en/images/") || strings.HasPrefix(name, "en/assets/") {
+			t.Errorf("%s : les images et les feuilles ne sont publiées qu'une fois, à la racine", name)
+		}
+	}
+	for _, name := range []string{"en/index.html", "en/voies.html", "en/secteurs/" + sector + ".html"} {
+		if files[name] == nil {
+			t.Fatalf("%s absent", name)
+		}
+	}
+
+	home := readOut(t, out, "index.html")
+	for _, want := range []string{`<html lang="fr">`, `hreflang="en" href="en/index.html"`, `hreflang="fr" href="index.html"`,
+		`class="lang-switch"`, `href="en/index.html" hreflang="en" lang="en" title="English"`, "Topo de démonstration"} {
+		if !strings.Contains(home, want) {
+			t.Errorf("accueil français sans %q", want)
+		}
+	}
+	en := readOut(t, out, "en/index.html")
+	for _, want := range []string{`<html lang="en">`, `hreflang="fr" href="../index.html"`, `href="../assets/style.css"`,
+		`href="../manifest.webmanifest"`, "Demo topo", "This topo is a fictitious example.", `aria-current="page" lang="en"`} {
+		if !strings.Contains(en, want) {
+			t.Errorf("accueil anglais sans %q", want)
+		}
+	}
+	if strings.Contains(en, "Présentation") {
+		t.Error("accueil anglais : libellé resté en français")
+	}
+	sec := readOut(t, out, "en/secteurs/"+sector+".html")
+	for _, want := range []string{"Warm-up wall", "Easy slab with good holds.", `src="../../assets/topo.js"`,
+		`hreflang="fr" href="../../secteurs/` + sector + `.html"`, `href="../index.html"`} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("secteur anglais sans %q", want)
+		}
+	}
+	// chaque image d'une page anglaise est un fichier publié à la racine
+	imgRe := regexp.MustCompile(`(?:src|srcset)="\.\./\.\./(images/[^" ]+)`)
+	ms := imgRe.FindAllStringSubmatch(sec, -1)
+	if len(ms) == 0 {
+		t.Fatal("secteur anglais sans image")
+	}
+	for _, m := range ms {
+		if files[m[1]] == nil {
+			t.Errorf("image %s absente du site", m[1])
+		}
+	}
+	if sw := readOut(t, out, "sw.js"); !strings.Contains(sw, `"en/index.html"`) {
+		t.Error("lecture hors ligne : pages anglaises non préchargées")
+	}
+	// la page française du secteur reste celle d'un topo monolingue, au sélecteur près
+	if fr := readOut(t, out, "secteurs/"+sector+".html"); !strings.Contains(fr, "Mur d&#39;échauffement") || strings.Contains(fr, "Warm-up wall") {
+		t.Error("secteur français : texte traduit")
+	}
+}
+
+// Plusieurs sites, une page libre traduite : chaque page anglaise existe, tous ses liens aussi.
+func TestSiteLangsMultiSite(t *testing.T) {
+	dir := writeTree(t, map[string]string{
+		"topo.yaml": "format: 5\ntitle: Topo\nlang: fr\nlangs: [en]\ncover: images/c.jpg\n", "images/c.jpg": "",
+		"sites/alpha/site.yaml":         "name: Alpha\ndescription: Texte alpha.\nlocation: { lat: 1, lon: 2 }\npanorama: { image: images/p.jpg, caption: Pano }\npages:\n  - { title: Histoire, file: pages/histoire.md }\n",
+		"sites/alpha/pages/histoire.md": "Il était une fois.\n", "sites/alpha/pages/histoire.en.md": "Once upon a time.\n",
+		"sites/alpha/i18n/en.yaml": "lang: en\ntexts:\n  Histoire: History\n  Texte alpha.: Alpha text.\n",
+		"sites/alpha/images/p.jpg": "", "sites/alpha/sectors/01-x.yaml": sectorFor("X Alpha"),
+		"sites/beta/site.yaml": "name: Bêta\n", "sites/beta/images/p.jpg": "", "sites/beta/sectors/01-x.yaml": sectorFor("X Bêta"),
+	})
+	out, _ := renderDir(t, dir)
+	files := fileList(t, out)
+	for _, want := range []string{"en/index.html", "en/voies.html", "en/alpha/index.html", "en/alpha/x.html", "en/alpha/page-histoire.html", "en/beta/x.html"} {
+		if files[want] == nil {
+			t.Errorf("manque %s", want)
+		}
+	}
+	checkLinks(t, out, files)
+	if h := readOut(t, out, "en/alpha/index.html"); !strings.Contains(h, "Alpha text.") || !strings.Contains(h, ">History<") {
+		t.Error("page de site anglaise non traduite")
+	}
+	if h := readOut(t, out, "en/alpha/page-histoire.html"); !strings.Contains(h, "Once upon a time.") || !strings.Contains(h, `hreflang="fr" href="../../alpha/page-histoire.html"`) {
+		t.Error("page libre anglaise : texte ou lien vers la page française")
+	}
+}
+
+// Une clé que l'éditeur traduit autrement (web.json) garde, sur le site, la traduction du rendu.
+func TestSiteLabelsEnglish(t *testing.T) {
+	l := labels("en")
+	if l["belay_legend"] != "Legend" || l["bolts"] != "bolts" {
+		t.Errorf("libellés anglais : %q, %q", l["belay_legend"], l["bolts"])
+	}
+}

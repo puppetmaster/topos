@@ -540,6 +540,10 @@ texts:
   ont une entrée dans `texts`.
 - `croquis check` signale, sans bloquer, les traductions à revoir, les entrées dont le texte d'origine n'existe plus,
   et donne pour chaque langue de `langs` le nombre de textes traduits.
+- **Site web** : la langue principale est à la racine du site, chaque langue de `langs` dans son dossier, avec la
+  même arborescence (`en/index.html`, `en/secteurs/<secteur>.html`, `en/<site>/…`). Les images, les feuilles et les
+  polices sont celles de la racine. Un sélecteur de langue, dans l'en-tête, mène à la même page dans chaque langue.
+  Le navigateur n'est jamais redirigé d'office.
 
 ## Textes Markdown
 

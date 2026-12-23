@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -124,53 +125,30 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	defer func() { _ = root.Close() }() // rien en attente d'écriture
 	render.WarnUserTheme(rc)
 	render.CheckWarningTemplates(rc, "web/sector.html.tmpl")
-	if !t.MultiSite() {
-		if err := safefs.MkdirAll(root, "secteurs", 0o755); err != nil {
-			return err
-		}
-	}
-	b := &builder{rc: rc, root: root, written: map[string]bool{}}
+	langs := siteLangs(t)
+	b := &builder{rc: rc, root: root, written: map[string]bool{}, published: map[string]string{}}
 	page, err := b.build()
 	if err != nil {
 		return err
 	}
+	// les autres langues : mêmes images (déjà publiées), pages sous <langue>/
+	pages := []*Page{page}
+	for _, lang := range langs[1:] {
+		lrc := *rc
+		lrc.Topo = t.Localized(lang)
+		lb := &builder{rc: &lrc, root: root, written: b.written, published: b.published, imgPrefix: "../"}
+		lp, err := lb.build()
+		if err != nil {
+			return err
+		}
+		lp.Dir = lang + "/"
+		pages = append(pages, lp)
+	}
 	if err := safefs.Prune(root, "images", b.written); err != nil {
 		return err
 	}
-	page.Offline = !r.NoOffline
-	if r.PDF != "" {
-		if page.PDFHref, page.PDFSize, err = publishPDF(root, r.PDF, t.Slug+".pdf"); err != nil {
-			return err
-		}
-	}
-	for _, sv := range page.Sites {
-		if src := r.SitePDFs[sv.Slug]; src != "" && page.Multi {
-			if sv.PDFHref, sv.PDFSize, err = publishPDF(root, src, sv.Slug+"/"+t.Slug+"-"+sv.Slug+".pdf"); err != nil {
-				return err
-			}
-		}
-	}
-	// fenêtre de choix de l'accueil : le topo complet puis chaque site seul, avec leur couverture
-	if page.PDFHref != "" {
-		d := &DownloadView{Title: t.Title, Href: page.PDFHref, Size: page.PDFSize, Caption: page.Labels["pdf_full"]}
-		if page.Multi {
-			d.Caption = fmt.Sprintf("%s · %d %s · %d %s", page.Labels["pdf_full"], len(page.Sites), page.Labels["sites_lc"], page.Stats.Routes, page.Labels["routes"])
-		}
-		if d.Cover, err = publishCover(root, r.Covers[""], "pdf-couverture"); err != nil {
-			return err
-		}
-		page.Downloads = append(page.Downloads, d)
-		for _, sv := range page.Sites {
-			if sv.PDFHref == "" {
-				continue
-			}
-			sd := &DownloadView{Title: sv.Name, Href: sv.PDFHref, Size: sv.PDFSize,
-				Caption: fmt.Sprintf("%s · %d %s · %d %s", page.Labels["pdf_site"], sv.NumSectors, page.Labels["sectors_lc"], sv.NumRoutes, page.Labels["routes"])}
-			if sd.Cover, err = publishCover(root, r.Covers[sv.Slug], "pdf-couverture-"+sv.Slug); err != nil {
-				return err
-			}
-			page.Downloads = append(page.Downloads, sd)
-		}
+	if err := r.publishPDFs(root, page, pages); err != nil {
+		return err
 	}
 	if err := b.copyAssets(string(page.ThemeCSS), page.Multi); err != nil {
 		return err
@@ -182,12 +160,138 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if page.Multi && tpl.Lookup("site") == nil {
 		return fmt.Errorf("le thème ne fournit pas le gabarit web/site.html.tmpl, nécessaire pour un topo à plusieurs sites")
 	}
+	for _, p := range pages {
+		p.Offline = !r.NoOffline
+		if len(langs) > 1 {
+			p.langs = langs
+		}
+		if err := writePages(rc, tpl, root, p); err != nil {
+			return err
+		}
+	}
+	if page.Offline {
+		if err := b.writeOffline(page); err != nil {
+			return err
+		}
+	}
+	if page.Multi {
+		rc.Logf("site : %s (%d sites, %d secteurs)", filepath.Join(out, "index.html"), len(page.Sites), len(page.Sectors))
+	} else {
+		rc.Logf("site : %s (%d secteurs)", filepath.Join(out, "index.html"), len(page.Sectors))
+	}
+	if len(langs) > 1 {
+		rc.Logf("site : langues %s", strings.Join(langs, ", "))
+	}
+	return nil
+}
+
+// siteLangs : les langues du site, la principale d'abord, puis celles de langs (codes valides, sans doublon).
+func siteLangs(t *model.Topo) []string {
+	out := []string{t.Lang}
+	for _, l := range t.Langs {
+		if model.ValidLangCode(l) && !slices.Contains(out, l) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// publishPDFs joint au site le PDF du topo et ceux de chaque site seul, puis prépare la fenêtre de choix de
+// l'accueil (le topo complet puis chaque site seul, avec leur couverture), dans chaque langue. Les PDF sont
+// ceux de la langue principale : les pages des autres langues pointent vers les mêmes fichiers.
+func (r Renderer) publishPDFs(root *os.Root, page *Page, pages []*Page) error {
+	t := page.Topo
+	var err error
+	var href string
+	var size int64
+	if r.PDF != "" {
+		if href, size, err = publishPDF(root, r.PDF, t.Slug+".pdf"); err != nil {
+			return err
+		}
+	}
+	type sitePDF struct {
+		href string
+		size int64
+	}
+	sites := map[string]sitePDF{}
+	if page.Multi {
+		for _, sv := range page.Sites {
+			if src := r.SitePDFs[sv.Slug]; src != "" {
+				h, s, err := publishPDF(root, src, sv.Slug+"/"+t.Slug+"-"+sv.Slug+".pdf")
+				if err != nil {
+					return err
+				}
+				sites[sv.Slug] = sitePDF{h, s}
+			}
+		}
+	}
+	covers := map[string]*Image{}
+	if href != "" {
+		if covers[""], err = publishCover(root, r.Covers[""], "pdf-couverture"); err != nil {
+			return err
+		}
+		for slug := range sites {
+			if covers[slug], err = publishCover(root, r.Covers[slug], "pdf-couverture-"+slug); err != nil {
+				return err
+			}
+		}
+	}
+	for _, p := range pages {
+		up := strings.Repeat("../", strings.Count(p.Dir, "/")) // pages d'une autre langue : un dossier plus bas
+		cover := func(key string) *Image {
+			c := covers[key]
+			if c == nil || up == "" {
+				return c
+			}
+			cc := *c
+			cc.Src, cc.Srcset = up+c.Src, up+c.Srcset
+			return &cc
+		}
+		for _, sv := range p.Sites {
+			if sp, ok := sites[sv.Slug]; ok {
+				sv.PDFHref, sv.PDFSize = up+sp.href, humanSize(sp.size, p.Lang)
+			}
+		}
+		if href == "" {
+			continue
+		}
+		p.PDFHref, p.PDFSize = up+href, humanSize(size, p.Lang)
+		d := &DownloadView{Title: p.Topo.Title, Href: p.PDFHref, Size: p.PDFSize, Caption: p.Labels["pdf_full"], Cover: cover("")}
+		if p.Multi {
+			d.Caption = fmt.Sprintf("%s · %d %s · %d %s", p.Labels["pdf_full"], len(p.Sites), p.Labels["sites_lc"], p.Stats.Routes, p.Labels["routes"])
+		}
+		p.Downloads = append(p.Downloads, d)
+		for _, sv := range p.Sites {
+			if sv.PDFHref == "" {
+				continue
+			}
+			p.Downloads = append(p.Downloads, &DownloadView{Title: sv.Name, Href: sv.PDFHref, Size: sv.PDFSize, Cover: cover(sv.Slug),
+				Caption: fmt.Sprintf("%s · %d %s · %d %s", p.Labels["pdf_site"], sv.NumSectors, p.Labels["sectors_lc"], sv.NumRoutes, p.Labels["routes"])})
+		}
+	}
+	return nil
+}
+
+// writePages écrit les pages d'une langue (dans p.Dir) : accueil, index des voies, légende, sites, pages libres
+// et secteurs.
+func writePages(rc *render.Context, tpl *template.Template, root *os.Root, page *Page) error {
+	t := page.Topo
+	if !page.Multi {
+		if err := safefs.MkdirAll(root, page.Dir+"secteurs", 0o755); err != nil {
+			return err
+		}
+	}
 	write := func(name string, tplName string, p *Page) error {
+		p.Alternates = alternates(p, name)
 		var buf bytes.Buffer
 		if err := tpl.ExecuteTemplate(&buf, tplName, p); err != nil {
 			return fmt.Errorf("gabarit %s : %w", tplName, err)
 		}
-		return safefs.WriteFile(root, name, withSecurityMeta(buf.Bytes()), 0o644)
+		html := buf.Bytes()
+		if page.Dir != "" {
+			html = sharedFiles(html, p.Root, page.Dir)
+		}
+		return safefs.WriteFile(root, page.Dir+name, withSecurityMeta(html), 0o644)
 	}
 	if tpl.Lookup("legende") == nil { // thème personnalisé sans la page Légende : ni page ni liens
 		page.Legend = nil
@@ -261,17 +365,25 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 			}
 		}
 	}
-	if page.Offline {
-		if err := b.writeOffline(page); err != nil {
-			return err
-		}
-	}
-	if page.Multi {
-		rc.Logf("site : %s (%d sites, %d secteurs)", filepath.Join(out, "index.html"), len(page.Sites), len(page.Sectors))
-	} else {
-		rc.Logf("site : %s (%d secteurs)", filepath.Join(out, "index.html"), len(page.Sectors))
-	}
 	return nil
+}
+
+// sharedRe : adresse d'un fichier commun à toutes les langues (feuilles, scripts, polices, icônes, manifeste),
+// que les gabarits écrivent depuis la racine de la langue.
+var sharedRe = regexp.MustCompile(`(href|src)="((?:\.\./)*)(assets/|manifest\.webmanifest")`)
+
+// sharedFiles : dans une page d'une autre langue (dossier dir), les fichiers communs restent ceux de la racine
+// du site : leurs adresses, écrites relativement à la racine de la langue (root), remontent d'un dossier de plus.
+// Les images, elles, portent déjà ce préfixe (builder.imgPrefix).
+func sharedFiles(html []byte, root, dir string) []byte {
+	up := strings.Repeat("../", strings.Count(dir, "/"))
+	return sharedRe.ReplaceAllFunc(html, func(m []byte) []byte {
+		sm := sharedRe.FindSubmatch(m)
+		if string(sm[2]) != root {
+			return m // adresse d'une autre forme : laissée telle quelle
+		}
+		return []byte(string(sm[1]) + `="` + root + up + string(sm[3]))
+	})
 }
 
 type builder struct {
@@ -283,6 +395,8 @@ type builder struct {
 	published map[string]string
 	// written : fichiers d'images/ de cette génération (les autres sont élagués).
 	written map[string]bool
+	// imgPrefix : préfixe des adresses d'images (pages d'une autre langue, un dossier plus bas : "../").
+	imgPrefix string
 }
 
 func routeID(num string) string {
@@ -319,7 +433,7 @@ func mdInline(s string) template.HTML {
 func (b *builder) publish(name string, v imgproc.Variant) (string, error) {
 	key := filepath.Base(v.Path) // nom dans le cache : empreinte de la source, largeur et qualité
 	if p, ok := b.published[key]; ok {
-		return p, nil
+		return b.imgPrefix + p, nil
 	}
 	rel := fmt.Sprintf("images/%s-%d%s", name, v.Width, filepath.Ext(key)) // .jpg, ou .png détouré
 	if err := b.rc.Cache.CopyTo(b.root, rel, v); err != nil {
@@ -330,7 +444,7 @@ func (b *builder) publish(name string, v imgproc.Variant) (string, error) {
 	}
 	b.published[key] = rel
 	b.written[rel] = true
-	return rel, nil
+	return b.imgPrefix + rel, nil
 }
 
 func (b *builder) images(src, name string) (*Image, error) {

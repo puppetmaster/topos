@@ -1,4 +1,7 @@
 {
+  "%d Ko": "%d kB",
+  "%d Mo": "%d MB",
+  "%d o": "%d B",
   "(suite)": "(continued)",
   "ATTENTION : le gabarit %s du thème n'affiche pas les interdictions (warning) de ce topo ; mettez-le à jour": "WARNING: the theme template %s does not show this topo's restrictions (warning); update it",
   "Abri": "Shelter",
@@ -52,6 +55,7 @@
   "Itinéraire vers le parking": "Directions to the parking",
   "Itinéraire vers le pied de la falaise": "Directions to the foot of the cliff",
   "Itinéraire vers le site": "Directions to the site",
+  "Langue": "Language",
   "Les symboles dessinés sur les photos de ce topo.": "The symbols drawn on this guide's photos.",
   "Les voies ont été ouvertes par": "Routes opened by",
   "Les voies ont été ouvertes par :": "Routes opened by:",
@@ -159,6 +163,7 @@
   "septembre": "September",
   "site : %s (%d secteurs)": "site: %s (%d sectors)",
   "site : %s (%d sites, %d secteurs)": "site: %s (%d sites, %d sectors)",
+  "site : langues %s": "site: languages %s",
   "site : le thème ne fournit pas le gabarit « sitepage » (web/site.html.tmpl) : pages du site non publiées": "site: the theme has no “sitepage” template (web/site.html.tmpl): site pages not published",
   "sites": "sites",
   "typst : %s": "typst: %s",
