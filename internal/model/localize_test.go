@@ -59,3 +59,27 @@ texts:
 		t.Error("ForSite d'un topo traduit : langue perdue")
 	}
 }
+
+func TestPublishedLangsFileBase(t *testing.T) {
+	tp := &Topo{Slug: "demo", Lang: "fr", Langs: []string{"en", "fr", "en", "zz", "EN!"}}
+	if got := strings.Join(tp.PublishedLangs(), ","); got != "fr,en" {
+		t.Errorf("PublishedLangs = %s (la principale, puis les langues à catalogue, sans doublon)", got)
+	}
+	if tp.FileBase() != "demo" || tp.Localized("fr").FileBase() != "demo" {
+		t.Error("FileBase de la langue principale : le slug")
+	}
+	en := tp.Localized("en")
+	if en.FileBase() != "demo.en" {
+		t.Errorf("FileBase anglais = %s", en.FileBase())
+	}
+	if en.ForSite("x") != nil {
+		t.Error("site inconnu")
+	}
+	tp.Sites = []*Site{{Slug: "alpha", Name: "Alpha"}}
+	if got := tp.Localized("en").ForSite("alpha").FileBase(); got != "demo-alpha.en" {
+		t.Errorf("FileBase du PDF du site anglais = %s", got)
+	}
+	if got := tp.ForSite("alpha").FileBase(); got != "demo-alpha" {
+		t.Errorf("FileBase du PDF du site = %s", got)
+	}
+}

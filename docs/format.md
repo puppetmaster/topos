@@ -81,7 +81,7 @@ mon-topo/
   sites/<site>/pages/<nom>.<langue>.md  page traduite (facultatif)
   sites/<site>/i18n/<langue>.yaml   traductions des textes du site, de ses secteurs et de ses voies (facultatif)
   sites/<site>/images/              photos du site
-  build/                            sorties de croquis build (pdf/, site/, pdf-sites/) : jamais lues
+  build/                            sorties de croquis build (pdf/, site/, pdf-sites/, <langue>/) : jamais lues
   .corbeille/                       fichiers supprimés depuis l'éditeur : jamais lus
 ```
 
@@ -544,6 +544,13 @@ texts:
   même arborescence (`en/index.html`, `en/secteurs/<secteur>.html`, `en/<site>/…`). Les images, les feuilles et les
   polices sont celles de la racine. Un sélecteur de langue, dans l'en-tête, mène à la même page dans chaque langue.
   Le navigateur n'est jamais redirigé d'office.
+- **PDF** : chaque langue publiée a ses PDF, mis en page à part : `build/pdf/<topo>.pdf` pour la langue principale
+  (inchangé), `build/en/pdf/<topo>.en.pdf` pour l'anglais ; de même pour le PDF de chaque site seul
+  (`build/en/pdf-sites/<site>/<topo>-<site>.en.pdf`) et les fichiers de l'imprimerie (`build/en/print/`). Joints au
+  site, ils gardent ces noms (`<topo>.en.pdf`, `<site>/<topo>-<site>.en.pdf`) et chaque page propose ceux de sa
+  langue.
+- Une langue de `langs` est publiée seulement si croquis sait écrire ses libellés (`internal/i18n/locales/`) ; sinon,
+  `croquis check` le signale.
 
 ## Textes Markdown
 

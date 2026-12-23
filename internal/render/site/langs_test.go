@@ -127,14 +127,7 @@ func TestSiteLangs(t *testing.T) {
 
 // Plusieurs sites, une page libre traduite : chaque page anglaise existe, tous ses liens aussi.
 func TestSiteLangsMultiSite(t *testing.T) {
-	dir := writeTree(t, map[string]string{
-		"topo.yaml": "format: 5\ntitle: Topo\nlang: fr\nlangs: [en]\ncover: images/c.jpg\n", "images/c.jpg": "",
-		"sites/alpha/site.yaml":         "name: Alpha\ndescription: Texte alpha.\nlocation: { lat: 1, lon: 2 }\npanorama: { image: images/p.jpg, caption: Pano }\npages:\n  - { title: Histoire, file: pages/histoire.md }\n",
-		"sites/alpha/pages/histoire.md": "Il était une fois.\n", "sites/alpha/pages/histoire.en.md": "Once upon a time.\n",
-		"sites/alpha/i18n/en.yaml": "lang: en\ntexts:\n  Histoire: History\n  Texte alpha.: Alpha text.\n",
-		"sites/alpha/images/p.jpg": "", "sites/alpha/sectors/01-x.yaml": sectorFor("X Alpha"),
-		"sites/beta/site.yaml": "name: Bêta\n", "sites/beta/images/p.jpg": "", "sites/beta/sectors/01-x.yaml": sectorFor("X Bêta"),
-	})
+	dir := multiSiteTree(t)
 	out, _ := renderDir(t, dir)
 	files := fileList(t, out)
 	for _, want := range []string{"en/index.html", "en/voies.html", "en/alpha/index.html", "en/alpha/x.html", "en/alpha/page-histoire.html", "en/beta/x.html"} {
@@ -156,5 +149,75 @@ func TestSiteLabelsEnglish(t *testing.T) {
 	l := labels("en")
 	if l["belay_legend"] != "Legend" || l["bolts"] != "bolts" {
 		t.Errorf("libellés anglais : %q, %q", l["belay_legend"], l["bolts"])
+	}
+}
+
+// multiSiteTree : deux sites, le topo publié aussi en anglais.
+func multiSiteTree(t *testing.T) string {
+	return writeTree(t, map[string]string{
+		"topo.yaml": "format: 5\ntitle: Topo\nlang: fr\nlangs: [en]\ncover: images/c.jpg\n", "images/c.jpg": "",
+		"sites/alpha/site.yaml":         "name: Alpha\ndescription: Texte alpha.\nlocation: { lat: 1, lon: 2 }\npanorama: { image: images/p.jpg, caption: Pano }\npages:\n  - { title: Histoire, file: pages/histoire.md }\n",
+		"sites/alpha/pages/histoire.md": "Il était une fois.\n", "sites/alpha/pages/histoire.en.md": "Once upon a time.\n",
+		"sites/alpha/i18n/en.yaml": "lang: en\ntexts:\n  Histoire: History\n  Texte alpha.: Alpha text.\n",
+		"sites/alpha/images/p.jpg": "", "sites/alpha/sectors/01-x.yaml": sectorFor("X Alpha"),
+		"sites/beta/site.yaml": "name: Bêta\n", "sites/beta/images/p.jpg": "", "sites/beta/sectors/01-x.yaml": sectorFor("X Bêta"),
+	})
+}
+
+// fakeFile écrit un faux PDF (ou une fausse miniature) de contenu c et renvoie son chemin.
+func fakeFile(t *testing.T, name, c string) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(p, []byte(c), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// Chaque langue propose ses PDF : le topo complet et chaque site seul, sous <nom>.en.pdf.
+func TestSitePDFLangs(t *testing.T) {
+	fr, en := fakeFile(t, "fr.pdf", "%PDF fr"), fakeFile(t, "en.pdf", "%PDF english")
+	r := Renderer{PDF: fr, SitePDFs: map[string]string{"alpha": fr, "beta": fr},
+		LangPDFs: map[string]PDFSet{"en": {PDF: en, SitePDFs: map[string]string{"alpha": en, "beta": en}}}}
+	out, topo := renderDirWith(t, multiSiteTree(t), r)
+	files := fileList(t, out)
+	checkLinks(t, out, files)
+	s := topo.Slug
+	for name, want := range map[string]string{
+		s + ".pdf": "%PDF fr", s + ".en.pdf": "%PDF english",
+		"alpha/" + s + "-alpha.pdf": "%PDF fr", "alpha/" + s + "-alpha.en.pdf": "%PDF english",
+	} {
+		if got := string(files[name]); got != want {
+			t.Errorf("%s : %q, attendu %q", name, got, want)
+		}
+	}
+	for name, want := range map[string][]string{
+		"index.html":          {`href="` + s + `.pdf"`, `href="alpha/` + s + `-alpha.pdf"`},
+		"en/index.html":       {`href="../` + s + `.en.pdf"`, `href="../alpha/` + s + `-alpha.en.pdf"`, "12 B"},
+		"en/alpha/index.html": {`href="../../alpha/` + s + `-alpha.en.pdf"`},
+	} {
+		h := readOut(t, out, name)
+		for _, w := range want {
+			if !strings.Contains(h, w) {
+				t.Errorf("%s : manque %s", name, w)
+			}
+		}
+		if strings.HasPrefix(name, "en/") && strings.Contains(h, `-alpha.pdf"`) {
+			t.Errorf("%s : lien vers le PDF français", name)
+		}
+	}
+}
+
+// Sans PDF traduit, les pages d'une autre langue proposent ceux de la langue principale.
+func TestSitePDFLangsFallback(t *testing.T) {
+	fr := fakeFile(t, "fr.pdf", "%PDF fr")
+	out, topo := renderDirWith(t, multiSiteTree(t), Renderer{PDF: fr, LangPDFs: map[string]PDFSet{"en": {}}})
+	if h := readOut(t, out, "en/index.html"); !strings.Contains(h, `href="../`+topo.Slug+`.pdf"`) {
+		t.Error("page anglaise sans lien vers le PDF de la langue principale")
+	}
+	for name := range fileList(t, out) {
+		if strings.Contains(name, ".en.pdf") {
+			t.Errorf("%s : PDF traduit inventé", name)
+		}
 	}
 }

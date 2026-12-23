@@ -423,7 +423,16 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			return err
 		}
 	}
-	for _, r := range []string{"site", "pdf", "pdf-sites", "print"} {
+	// dossiers produits : site/, puis pdf/, pdf-sites/ et print/ de la langue principale et, pour chaque
+	// autre langue publiée, <langue>/pdf/, <langue>/pdf-sites/ et <langue>/print/
+	langs := t.PublishedLangs()
+	outs := []string{"site"}
+	for _, l := range langs {
+		for _, r := range []string{"pdf", "pdf-sites", "print"} {
+			outs = append(outs, filepath.Join(langDir(t, l), r))
+		}
+	}
+	for _, r := range outs {
 		if err := safefs.CheckOutputDir(outDir, filepath.Join(outDir, r)); err != nil {
 			return err
 		}
@@ -431,7 +440,7 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 	if defaultOut {
 		// <topo>/build est le dossier de sortie de topo : on adopte celui d'une
 		// version antérieure (sans marqueur). Un dossier -o n'est jamais adopté.
-		for _, r := range []string{"site", "pdf", "pdf-sites", "print"} {
+		for _, r := range outs {
 			if err := safefs.Adopt(filepath.Join(outDir, r)); err != nil {
 				return err
 			}
@@ -449,39 +458,44 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 	rcFor := func(tt *model.Topo, dir string) *render.Context {
 		return &render.Context{Topo: tt, Theme: th, OutDir: dir, Cache: cache, Logf: logf, TypstTimeout: o.typstTimeout}
 	}
-	var sitePDFs map[string]string
-	covers := map[string]string{} // miniatures de couverture (fenêtre de choix des PDF du site web)
-	if o.pdf {
-		// la miniature ne sert qu'au site web (PDF joint) : pas de seconde passe sinon
-		if err := (pdf.Renderer{Cover: o.sitePDF}).Render(ctx, rcFor(t, filepath.Join(outDir, "pdf"))); err != nil {
-			return i18n.Errorf("pdf : %w", err)
-		}
-		covers[""] = pdf.CoverPath(filepath.Join(outDir, "pdf"), t.Slug)
-		// topo à plusieurs sites : aussi le PDF de chaque site seul (pdf-sites/<site>/)
-		if t.MultiSite() {
-			sitePDFs, err = buildSitePDFs(ctx, t, filepath.Join(outDir, "pdf-sites"), o.sitePDF, rcFor)
-			if err != nil {
-				return err
+	sr := site.Renderer{LangPDFs: map[string]site.PDFSet{}}
+	for _, l := range langs {
+		tl, dir := t.Localized(l), filepath.Join(outDir, langDir(t, l))
+		set := site.PDFSet{Covers: map[string]string{}} // miniatures de couverture (fenêtre de choix des PDF du site web)
+		if o.pdf {
+			// la miniature ne sert qu'au site web (PDF joint) : pas de seconde passe sinon
+			if err := (pdf.Renderer{Cover: o.sitePDF}).Render(ctx, rcFor(tl, filepath.Join(dir, "pdf"))); err != nil {
+				return i18n.Errorf("pdf : %w", err)
 			}
-			for slug, p := range sitePDFs {
-				covers[slug] = pdf.CoverPath(filepath.Dir(p), strings.TrimSuffix(filepath.Base(p), ".pdf"))
+			set.PDF = filepath.Join(dir, "pdf", tl.FileBase()+".pdf")
+			set.Covers[""] = pdf.CoverPath(filepath.Join(dir, "pdf"), tl.FileBase())
+			// topo à plusieurs sites : aussi le PDF de chaque site seul (pdf-sites/<site>/)
+			if t.MultiSite() {
+				if set.SitePDFs, err = buildSitePDFs(ctx, tl, filepath.Join(dir, "pdf-sites"), o.sitePDF, rcFor); err != nil {
+					return err
+				}
+				for slug, p := range set.SitePDFs {
+					set.Covers[slug] = pdf.CoverPath(filepath.Dir(p), strings.TrimSuffix(filepath.Base(p), ".pdf"))
+				}
 			}
 		}
-	}
-	if o.print != nil {
-		rc := rcFor(t, filepath.Join(outDir, "print"))
-		rc.Print = o.print
-		if err := (pdf.Renderer{}).Render(ctx, rc); err != nil {
-			return i18n.Errorf("pdf (imprimerie) : %w", err)
+		if o.print != nil {
+			rc := rcFor(tl, filepath.Join(dir, "print"))
+			rc.Print = o.print
+			if err := (pdf.Renderer{}).Render(ctx, rc); err != nil {
+				return i18n.Errorf("pdf (imprimerie) : %w", err)
+			}
+		}
+		if !o.sitePDF || !o.pdf {
+			continue
+		}
+		if l == t.Lang {
+			sr.PDF, sr.SitePDFs, sr.Covers = set.PDF, set.SitePDFs, set.Covers // générés juste avant
+		} else {
+			sr.LangPDFs[l] = set
 		}
 	}
 	if o.site {
-		sr := site.Renderer{}
-		if o.sitePDF {
-			sr.PDF = filepath.Join(outDir, "pdf", t.Slug+".pdf") // généré juste avant
-			sr.SitePDFs = sitePDFs
-			sr.Covers = covers
-		}
 		if err := sr.Render(ctx, rcFor(t, filepath.Join(outDir, "site"))); err != nil {
 			return i18n.Errorf("site : %w", err)
 		}
@@ -493,6 +507,15 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 		logf("cache d'images purgé : %s", res)
 	}
 	return nil
+}
+
+// langDir : dossier de sortie des PDF d'une langue, relatif au dossier de sortie : "" pour la langue principale
+// (pdf/, pdf-sites/, print/), la langue pour une autre (en/pdf/…).
+func langDir(t *model.Topo, lang string) string {
+	if lang == t.Lang {
+		return ""
+	}
+	return lang
 }
 
 // buildSitePDFs génère le PDF de chaque site seul (model.Topo.ForSite) dans
@@ -520,7 +543,7 @@ func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, r
 		if err := (pdf.Renderer{Cover: cover}).Render(ctx, rcFor(ts, filepath.Join(dir, st.Slug))); err != nil {
 			return nil, i18n.Errorf("PDF du site %s : %w", st.Name, err)
 		}
-		out[st.Slug] = filepath.Join(dir, st.Slug, ts.Slug+".pdf")
+		out[st.Slug] = filepath.Join(dir, st.Slug, ts.FileBase()+".pdf")
 	}
 	return out, nil
 }

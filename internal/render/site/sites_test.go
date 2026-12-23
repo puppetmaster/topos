@@ -50,6 +50,12 @@ func writeTree(t *testing.T, files map[string]string) string {
 
 func renderDir(t *testing.T, dir string) (string, *model.Topo) {
 	t.Helper()
+	return renderDirWith(t, dir, Renderer{})
+}
+
+// renderDirWith : comme renderDir, avec le rendu r (PDF joints).
+func renderDirWith(t *testing.T, dir string, r Renderer) (string, *model.Topo) {
+	t.Helper()
 	topo, err := model.Load(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +74,7 @@ func renderDir(t *testing.T, dir string) (string, *model.Topo) {
 	defer func() { _ = cache.Close() }()
 	out := filepath.Join(t.TempDir(), "site")
 	rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, Logf: func(string, ...any) {}}
-	if err := (Renderer{}).Render(context.Background(), rc); err != nil {
+	if err := r.Render(context.Background(), rc); err != nil {
 		t.Fatal(err)
 	}
 	return out, topo

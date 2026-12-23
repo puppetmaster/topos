@@ -10,7 +10,7 @@ func (t *Topo) Localized(lang string) *Topo {
 		return t
 	}
 	c := *t
-	c.Lang = lang
+	c.Lang, c.mainLang = lang, t.Lang
 	tx := func(s string) string { return t.Text(lang, s) }
 	c.Title, c.Subtitle = tx(t.Title), tx(t.Subtitle)
 	c.Intro = t.IntroIn(lang)
@@ -38,6 +38,28 @@ func (t *Topo) Localized(lang string) *Topo {
 	}
 	c.Sites, c.DraftSites = loc(t.Sites), loc(t.DraftSites)
 	return &c
+}
+
+// PublishedLangs : les langues dans lesquelles le topo est publié (site, PDF), la principale d'abord, puis celles
+// de langs qui ont un catalogue de libellés générés (voir Langs), sans doublon. Les autres sont signalées par
+// croquis check.
+func (t *Topo) PublishedLangs() []string {
+	out := []string{t.Lang}
+	for _, l := range t.Langs {
+		if ValidLangCode(l) && inList(Langs, l) && !inList(out, l) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// FileBase : nom des fichiers produits pour le topo, sans extension (PDF, miniature, fichiers de l'imprimerie) :
+// le slug, suivi de la langue pour une copie traduite (« demo.en »).
+func (t *Topo) FileBase() string {
+	if t.mainLang != "" && t.Lang != t.mainLang {
+		return t.Slug + "." + t.Lang
+	}
+	return t.Slug
 }
 
 // localized : copie du site dans lang (voir Topo.Localized).

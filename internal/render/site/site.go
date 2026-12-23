@@ -10,7 +10,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -97,6 +96,16 @@ type Renderer struct {
 	// Covers : miniatures de couverture des PDF (clé "" : le topo complet, sinon le slug
 	// du site), proposées dans la fenêtre de choix des PDF de l'accueil.
 	Covers map[string]string
+	// LangPDFs : les mêmes fichiers dans chaque autre langue (langue -> PDF traduits), joints sous
+	// <slug>.<langue>.pdf. Une langue absente ou sans PDF reprend ceux de la langue principale.
+	LangPDFs map[string]PDFSet
+}
+
+// PDFSet : les PDF d'une langue à joindre au site (voir Renderer.PDF, SitePDFs et Covers).
+type PDFSet struct {
+	PDF      string
+	SitePDFs map[string]string
+	Covers   map[string]string
 }
 
 // Name implémente render.Renderer.
@@ -125,7 +134,7 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	defer func() { _ = root.Close() }() // rien en attente d'écriture
 	render.WarnUserTheme(rc)
 	render.CheckWarningTemplates(rc, "web/sector.html.tmpl")
-	langs := siteLangs(t)
+	langs := t.PublishedLangs()
 	b := &builder{rc: rc, root: root, written: map[string]bool{}, published: map[string]string{}}
 	page, err := b.build()
 	if err != nil {
@@ -185,61 +194,80 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	return nil
 }
 
-// siteLangs : les langues du site, la principale d'abord, puis celles de langs (codes valides, sans doublon).
-func siteLangs(t *model.Topo) []string {
-	out := []string{t.Lang}
-	for _, l := range t.Langs {
-		if model.ValidLangCode(l) && !slices.Contains(out, l) {
-			out = append(out, l)
-		}
-	}
-	return out
+// publishedPDFs : les PDF d'une langue une fois joints au site (liens, tailles, miniatures).
+type publishedPDFs struct {
+	href   string
+	size   int64
+	sites  map[string]sitePDF
+	covers map[string]*Image
 }
 
-// publishPDFs joint au site le PDF du topo et ceux de chaque site seul, puis prépare la fenêtre de choix de
-// l'accueil (le topo complet puis chaque site seul, avec leur couverture), dans chaque langue. Les PDF sont
-// ceux de la langue principale : les pages des autres langues pointent vers les mêmes fichiers.
-func (r Renderer) publishPDFs(root *os.Root, page *Page, pages []*Page) error {
+type sitePDF struct {
+	href string
+	size int64
+}
+
+// publishSet joint au site les PDF d'une langue : suffix est vide pour la langue principale, « .en » pour une
+// autre (demo.en.pdf, alpha/demo-alpha.en.pdf, images/pdf-couverture.en.jpg).
+func publishSet(root *os.Root, page *Page, set PDFSet, suffix string) (*publishedPDFs, error) {
 	t := page.Topo
+	out := &publishedPDFs{sites: map[string]sitePDF{}, covers: map[string]*Image{}}
 	var err error
-	var href string
-	var size int64
-	if r.PDF != "" {
-		if href, size, err = publishPDF(root, r.PDF, t.Slug+".pdf"); err != nil {
-			return err
+	if set.PDF != "" {
+		if out.href, out.size, err = publishPDF(root, set.PDF, t.Slug+suffix+".pdf"); err != nil {
+			return nil, err
 		}
 	}
-	type sitePDF struct {
-		href string
-		size int64
-	}
-	sites := map[string]sitePDF{}
 	if page.Multi {
 		for _, sv := range page.Sites {
-			if src := r.SitePDFs[sv.Slug]; src != "" {
-				h, s, err := publishPDF(root, src, sv.Slug+"/"+t.Slug+"-"+sv.Slug+".pdf")
+			if src := set.SitePDFs[sv.Slug]; src != "" {
+				h, s, err := publishPDF(root, src, sv.Slug+"/"+t.Slug+"-"+sv.Slug+suffix+".pdf")
 				if err != nil {
-					return err
+					return nil, err
 				}
-				sites[sv.Slug] = sitePDF{h, s}
+				out.sites[sv.Slug] = sitePDF{h, s}
 			}
 		}
 	}
-	covers := map[string]*Image{}
-	if href != "" {
-		if covers[""], err = publishCover(root, r.Covers[""], "pdf-couverture"); err != nil {
-			return err
+	if out.href != "" {
+		if out.covers[""], err = publishCover(root, set.Covers[""], "pdf-couverture"+suffix); err != nil {
+			return nil, err
 		}
-		for slug := range sites {
-			if covers[slug], err = publishCover(root, r.Covers[slug], "pdf-couverture-"+slug); err != nil {
-				return err
+		for slug := range out.sites {
+			if out.covers[slug], err = publishCover(root, set.Covers[slug], "pdf-couverture-"+slug+suffix); err != nil {
+				return nil, err
 			}
+		}
+	}
+	return out, nil
+}
+
+// publishPDFs joint au site le PDF du topo et ceux de chaque site seul, dans chaque langue, puis prépare la
+// fenêtre de choix de l'accueil (le topo complet puis chaque site seul, avec leur couverture). Une langue sans
+// PDF traduit propose ceux de la langue principale.
+func (r Renderer) publishPDFs(root *os.Root, page *Page, pages []*Page) error {
+	main, err := publishSet(root, page, PDFSet{PDF: r.PDF, SitePDFs: r.SitePDFs, Covers: r.Covers}, "")
+	if err != nil {
+		return err
+	}
+	byLang := map[string]*publishedPDFs{}
+	for _, p := range pages[1:] {
+		set, ok := r.LangPDFs[p.Lang]
+		if !ok || set.PDF == "" || byLang[p.Lang] != nil {
+			continue
+		}
+		if byLang[p.Lang], err = publishSet(root, page, set, "."+p.Lang); err != nil {
+			return err
 		}
 	}
 	for _, p := range pages {
+		pub := main
+		if l := byLang[p.Lang]; l != nil && p != page {
+			pub = l
+		}
 		up := strings.Repeat("../", strings.Count(p.Dir, "/")) // pages d'une autre langue : un dossier plus bas
 		cover := func(key string) *Image {
-			c := covers[key]
+			c := pub.covers[key]
 			if c == nil || up == "" {
 				return c
 			}
@@ -248,14 +276,14 @@ func (r Renderer) publishPDFs(root *os.Root, page *Page, pages []*Page) error {
 			return &cc
 		}
 		for _, sv := range p.Sites {
-			if sp, ok := sites[sv.Slug]; ok {
+			if sp, ok := pub.sites[sv.Slug]; ok {
 				sv.PDFHref, sv.PDFSize = up+sp.href, humanSize(sp.size, p.Lang)
 			}
 		}
-		if href == "" {
+		if pub.href == "" {
 			continue
 		}
-		p.PDFHref, p.PDFSize = up+href, humanSize(size, p.Lang)
+		p.PDFHref, p.PDFSize = up+pub.href, humanSize(pub.size, p.Lang)
 		d := &DownloadView{Title: p.Topo.Title, Href: p.PDFHref, Size: p.PDFSize, Caption: p.Labels["pdf_full"], Cover: cover("")}
 		if p.Multi {
 			d.Caption = fmt.Sprintf("%s · %d %s · %d %s", p.Labels["pdf_full"], len(p.Sites), p.Labels["sites_lc"], p.Stats.Routes, p.Labels["routes"])

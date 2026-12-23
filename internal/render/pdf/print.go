@@ -31,7 +31,7 @@ const (
 // couverture à plat ; data.json et les fichiers de Typst sont déjà écrits.
 func renderPrint(ctx context.Context, rc *render.Context, root *os.Root, data *Data, typst string) error {
 	p := rc.Print
-	slug := rc.Topo.Slug
+	slug := rc.Topo.FileBase()
 	data.Print = &PrintData{Part: "interior", Bleed: p.Bleed, Binding: p.Binding}
 	if err := writeData(root, data); err != nil {
 		return err

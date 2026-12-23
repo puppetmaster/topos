@@ -268,7 +268,7 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 			return err
 		}
 	}
-	out := rc.Topo.Slug + ".pdf"
+	out := rc.Topo.FileBase() + ".pdf"
 	if r.BeforeCompile != nil {
 		if err := r.BeforeCompile(rc); errors.Is(err, ErrSkipCompile) {
 			return nil
@@ -330,7 +330,7 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	if r.Cover && rc.PreviewPPI == 0 {
 		// miniature : la première page seulement, en PNG (deuxième passe de Typst)
 		cargs := append(append([]string{}, args[:len(args)-2]...), "--format", "png", "--pages", "1",
-			"--ppi", strconv.Itoa(CoverPPI), "topo.typ", rc.Topo.Slug+"-cover.png")
+			"--ppi", strconv.Itoa(CoverPPI), "topo.typ", rc.Topo.FileBase()+"-cover.png")
 		cctx, ccancel := context.WithTimeout(ctx, typstTimeout(rc))
 		defer ccancel()
 		cc := exec.CommandContext(cctx, typst, cargs...)

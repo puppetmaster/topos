@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -403,33 +404,44 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 		return &render.Context{NoSystemFonts: o.EmbeddedThemeOnly, Topo: t, Theme: th, OutDir: filepath.Join(out, sub), Cache: o.Cache, TypstTimeout: o.TypstTimeout,
 			Logf: func(string, ...any) {}}
 	}
-	sr := site.Renderer{}
+	sr := site.Renderer{LangPDFs: map[string]site.PDFSet{}}
 	if o.PDF {
-		step("Construction du PDF")
-		c := rc("pdf")
-		if err := safefs.Adopt(c.OutDir); err != nil {
-			return fail(err)
-		}
-		if err := (pdf.Renderer{Cover: true}).Render(ctx, c); err != nil {
-			return fail(i18n.Errorf("PDF : %w", err))
-		}
-		sr.PDF = filepath.Join(c.OutDir, t.Slug+".pdf")
-		sr.Covers = map[string]string{"": pdf.CoverPath(c.OutDir, t.Slug)}
-		if t.MultiSite() { // et le PDF de chaque site seul (lien sur sa page)
-			sr.SitePDFs = map[string]string{}
-			for _, st := range t.Sites {
-				step("PDF du site " + st.Name)
-				ts := t.ForSite(st.Slug)
-				cs := rc("pdf-" + st.Slug)
-				cs.Topo = ts
-				if err := safefs.Adopt(cs.OutDir); err != nil {
-					return fail(err)
+		for _, l := range t.PublishedLangs() {
+			tl, sub := t.Localized(l), "pdf"
+			if l != t.Lang {
+				sub = "pdf." + l
+			}
+			step("Construction du PDF" + langStep(t, l))
+			c := rc(sub)
+			c.Topo = tl
+			if err := safefs.Adopt(c.OutDir); err != nil {
+				return fail(err)
+			}
+			if err := (pdf.Renderer{Cover: true}).Render(ctx, c); err != nil {
+				return fail(i18n.Errorf("PDF : %w", err))
+			}
+			set := site.PDFSet{PDF: filepath.Join(c.OutDir, tl.FileBase()+".pdf"), Covers: map[string]string{"": pdf.CoverPath(c.OutDir, tl.FileBase())}}
+			if t.MultiSite() { // et le PDF de chaque site seul (lien sur sa page)
+				set.SitePDFs = map[string]string{}
+				for _, st := range tl.Sites {
+					step("PDF du site " + st.Name + langStep(t, l))
+					ts := tl.ForSite(st.Slug)
+					cs := rc(sub + "-" + st.Slug)
+					cs.Topo = ts
+					if err := safefs.Adopt(cs.OutDir); err != nil {
+						return fail(err)
+					}
+					if err := (pdf.Renderer{Cover: true}).Render(ctx, cs); err != nil {
+						return fail(i18n.Errorf("PDF du site %s : %w", st.Name, err))
+					}
+					set.SitePDFs[st.Slug] = filepath.Join(cs.OutDir, ts.FileBase()+".pdf")
+					set.Covers[st.Slug] = pdf.CoverPath(cs.OutDir, ts.FileBase())
 				}
-				if err := (pdf.Renderer{Cover: true}).Render(ctx, cs); err != nil {
-					return fail(i18n.Errorf("PDF du site %s : %w", st.Name, err))
-				}
-				sr.SitePDFs[st.Slug] = filepath.Join(cs.OutDir, ts.Slug+".pdf")
-				sr.Covers[st.Slug] = pdf.CoverPath(cs.OutDir, ts.Slug)
+			}
+			if l == t.Lang {
+				sr.PDF, sr.SitePDFs, sr.Covers = set.PDF, set.SitePDFs, set.Covers
+			} else {
+				sr.LangPDFs[l] = set
 			}
 		}
 	}
@@ -502,4 +514,13 @@ func (s *scope) hostedPublish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.hostedPublishGet(w, r)
+}
+
+// langStep : suffixe d'une étape de publication dans une autre langue que la principale (« (EN) ») ; l'éditeur
+// traduit l'étape par son début, le suffixe reste tel quel.
+func langStep(t *model.Topo, lang string) string {
+	if lang == t.Lang {
+		return ""
+	}
+	return " (" + strings.ToUpper(lang) + ")"
 }
