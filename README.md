@@ -71,6 +71,7 @@ navigateur.
 | `croquis check [dossier]` | vérifier un topo ou une bibliothèque : numéros, images, cotations, tracés |
 | `croquis build [dossier]` | générer le PDF et la page web dans `build/` (`--pdf`, `--site`, `--site-pdf`, `-o`) |
 | `croquis build --print [dossier]` | PDF pour une imprimerie dans `build/print/` : pages intérieures et couverture à plat (`--spine`, `--pdfx`) |
+| `croquis translations export\|import` | les textes d'un topo à traduire, en catalogue gettext (`.po`) pour un traducteur |
 | `croquis clone <compte/dépôt>` | récupérer un topo sauvegardé sur GitHub ou Codeberg |
 | `croquis migrate` | convertir un ancien topo, ou réunir des topos en bibliothèque |
 | `croquis version` | la version de croquis et du format de fichiers |
