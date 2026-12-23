@@ -161,7 +161,7 @@ public class MainActivity extends Activity {
             // est déjà enregistré (enregistrement au fil de l'eau).
             @Override
             public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
-                addLog("moteur de la page arrêté (" + (d.didCrash() ? "plantage" : "manque de mémoire") + ")");
+                addLog(getString(R.string.log_page_engine_gone, getString(d.didCrash() ? R.string.log_crash : R.string.log_low_memory)));
                 if (v != web) {
                     v.destroy();
                     return true;
@@ -543,7 +543,7 @@ public class MainActivity extends Activity {
             addLog("DNS : " + e);
             return;
         }
-        if (!tmp.renameTo(f)) addLog("DNS : " + f + " non écrit");
+        if (!tmp.renameTo(f)) addLog(c.getString(R.string.log_not_written, "DNS", f));
     }
 
     /**
@@ -618,11 +618,11 @@ public class MainActivity extends Activity {
                     o.write('\n');
                 }
             } catch (Exception e) {
-                addLog("certificats : " + e);
+                addLog(getString(R.string.log_certificates) + " : " + e);
                 continue;
             }
             if (!tmp.renameTo(out)) {
-                addLog("certificats : " + out + " non écrit");
+                addLog(getString(R.string.log_not_written, getString(R.string.log_certificates), out));
                 return null;
             }
             prefs.edit().putString("cacerts", stamp).apply();
