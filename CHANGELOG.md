@@ -13,6 +13,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 - README en anglais (`README.en.md`) : présentation, installation, premier topo, commandes ; il renvoie aux guides,
   encore en français.
 
+### Corrigé
+- croquis en anglais : le journal de l'application Android (« Journal » du menu) suit la langue du téléphone ;
+  « Licence » s'écrit comme dans le reste de l'interface anglaise, dans le PDF et sur le site.
+
 ## [0.22.0] - 2026-12-23
 
 ### Ajouté
