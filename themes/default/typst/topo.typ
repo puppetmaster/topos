@@ -2076,10 +2076,8 @@
   quickdraw(sz, i < n)
   if i < 2 { h(sz * 0.1) }
 })
-// la note de la fiche, en haut à droite de ses textes : cotation, dégaines, nom de la note
+// la note de la fiche, en haut à droite de ses textes : dégaines, nom de la note
 #let choice-rating(c, full) = block(breakable: false, align(center, {
-  grade-badge(c.route, size: if full { 14pt } else { 11pt })
-  v(2.2mm * k)
   draws-icons(c.draws, (if full { 20mm } else { 15mm }) * k)
   v(1.4mm * k)
   text(font: f-title, weight: "bold", size: (if full { 8.5pt } else { 7.5pt }) * k, fill: c-accent, upper(c.label))
@@ -2144,12 +2142,13 @@
 }
 #let choice-head(c, full) = {
   let big = if full { 20pt } else { 15pt }
-  grid(columns: (auto, 1fr), column-gutter: 3.5mm * k, align: horizon,
+  grid(columns: (auto, 1fr, auto), column-gutter: 3.5mm * k, align: (horizon, horizon, right + horizon),
     choice-num(c, big * k * 0.62),
     {
       text(font: f-title, weight: "bold", size: big * k, c.route.name)
       if not full { h(2mm); text(size: 9pt * k, fill: c-muted, c.sector) }
-    })
+    },
+    grade-badge(c.route, size: if full { 14pt } else { 11pt }))
   v(1.2mm * k, weak: true)
   line(length: 100%, stroke: 0.8pt + c-accent)
   v(1mm * k, weak: true)
