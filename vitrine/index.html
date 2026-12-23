@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>croquis — le topo de ta falaise, sans y passer l'hiver</title>
+<meta name="description" content="Tu traces les voies sur tes photos de falaise, croquis te sort un PDF à imprimer et un site qui marche sans réseau au pied de la voie. Libre et gratuit.">
+<meta property="og:title" content="croquis — le topo de ta falaise, sans y passer l'hiver">
+<meta property="og:description" content="Tu traces les voies sur tes photos, croquis fait le PDF et le site pour le téléphone. Libre et gratuit.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://puppetmaster.github.io/topos/img/editeur.webp">
+<meta name="theme-color" content="#faf8f5">
+<link rel="alternate" hreflang="fr" href="https://puppetmaster.github.io/topos/">
+<link rel="alternate" hreflang="en" href="https://puppetmaster.github.io/topos/en/">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Kalam-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#"><img src="img/logo.svg" alt="" width="36" height="36"> croquis</a>
+    <nav aria-label="Sections">
+      <ul>
+        <li class="sec"><a href="#apercu">Aperçu</a></li>
+        <li class="sec"><a href="#fonctions">Fonctions</a></li>
+        <li class="sec"><a href="#exemple">Exemple</a></li>
+        <li><a class="lang" href="en/" hreflang="en" lang="en" title="English version">EN</a></li>
+        <li><a href="#telecharger" class="btn btn-sm">Télécharger</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div class="wrap hero-in">
+    <div class="hero-txt">
+      <p class="kicker">Libre · gratuit · v0.21.0</p>
+      <h1>Le topo de ta falaise, <span class="hand">sans y passer l'hiver</span></h1>
+      <p class="lead">Tu prends la falaise en photo, tu traces les voies au doigt, à la souris ou au stylet, tu ajoutes
+        cotes et petits mots. croquis te sort <strong>un PDF qui a de l'allure</strong> et <strong>un site</strong> qui
+        marche au pied de la voie, même quand le réseau a pris le large.</p>
+      <p class="cta">
+        <a class="btn" href="#telecharger">Récupérer croquis</a>
+        <a class="btn btn-ghost" href="https://topos.dijon-escalade.org/">Voir un vrai topo</a>
+      </p>
+      <p class="small">Gratuit, sans compte, sans pub. Windows, macOS, Linux, Android.</p>
+    </div>
+    <figure class="hero-shot">
+      <img src="img/editeur.webp" width="1440" height="900"
+           alt="L'éditeur de croquis : la photo du secteur Johnny Clogg, au Châtelet, avec ses 21 voies tracées en couleur et leurs cotations, et à droite la liste des voies.">
+    </figure>
+  </div>
+</section>
+
+<section class="steps" aria-labelledby="steps-t">
+  <div class="wrap">
+    <h2 id="steps-t" class="sr">Comment ça marche</h2>
+    <ol class="steps-list">
+      <li><span class="num">1</span><h3>Clic-clac</h3><p>Une photo par secteur, quelques zooms sur les coins touffus : croquis remet chaque morceau à sa place.</p></li>
+      <li><span class="num">2</span><h3>Trace</h3><p>Du pied au relais, point par point. Longueurs, départs communs, variantes : ça se dessine sur la photo, comme au crayon.</p></li>
+      <li><span class="num">3</span><h3>Partage</h3><p>PDF et site sortent ensemble. Un clic, c'est en ligne, gratuit. Reste plus qu'à aller grimper.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="apercu" class="band" aria-labelledby="apercu-t">
+  <div class="wrap">
+    <h2 id="apercu-t">Un outil, trois topos</h2>
+    <p class="intro">Le site dans la poche, le PDF à faire tourner, le topo papier dans le sac. Mêmes voies, mêmes photos : tu décotes une voie (oui, ce 6b était un 6a+), les trois suivent.</p>
+
+    <div class="duo">
+      <figure class="paper">
+        <img src="img/pdf-secteur.webp" width="1287" height="910" loading="lazy"
+             alt="Une page du PDF : la photo du secteur avec les voies numérotées, et à côté la liste des voies avec cotation, longueur et description.">
+        <figcaption class="sr">Une page du PDF.</figcaption>
+      </figure>
+      <figure class="phones">
+        <div class="phone"><img src="img/site-accueil.webp" width="780" height="1688" loading="lazy"
+             alt="Le site web sur téléphone : l'accueil du topo, avec ses 4 sites, 46 secteurs et 819 voies."></div>
+        <div class="phone"><img src="img/site-secteur.webp" width="780" height="1688" loading="lazy"
+             alt="Le site web sur téléphone : le secteur Johnny Clogg, sa photo avec les voies tracées et la liste des voies en dessous."></div>
+        <figcaption class="sr">Le site sur téléphone.</figcaption>
+      </figure>
+    </div>
+
+    <ul class="trio">
+      <li><h3>Le site</h3><p>Taillé pour le téléphone, il tient sans réseau une fois ouvert. On y cherche une voie par son nom ou sa cote, et il t'emmène jusqu'au parking.</p></li>
+      <li><h3>Le PDF</h3><p>Mis en page tout seul, à envoyer aux copains, à poster sur le site du club ou à imprimer à la maison.</p></li>
+      <li><h3>Le topo papier</h3><p>Les fichiers pour l'imprimeur, prêts : couverture à plat avec le dos, fond perdu, CMJN. Plus qu'à passer commande.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="editor" aria-labelledby="editor-t">
+  <div class="wrap split">
+    <div>
+      <h2 id="editor-t">Trace où tu veux</h2>
+      <p>Sur l'ordi, une vraie appli. Sur tablette, le doigt bouge la photo et le stylet trace. Sur Android, tu corriges une voie au pied de la falaise, entre deux essais.</p>
+      <ul class="ticks">
+        <li>Ça s'enregistre tout seul, et <kbd>Ctrl</kbd>+<kbd>Z</kbd> fait office de corde : chaque étape se défait.</li>
+        <li>Mode « à la chaîne » : une voie tracée, hop, la suivante.</li>
+        <li>L'aperçu du PDF et du site juste à côté de la photo.</li>
+        <li>Pour ton premier topo, une carte « Premiers pas » te donne la méthode.</li>
+      </ul>
+    </div>
+    <figure class="phone phone-solo">
+      <img src="img/editeur-tel.webp" width="780" height="1688" loading="lazy"
+           alt="L'éditeur de croquis sur téléphone : le secteur Mur Bowie, une voie choisie avec ses points de tracé, et la barre d'outils.">
+    </figure>
+  </div>
+</section>
+
+<section id="fonctions" class="band" aria-labelledby="fonctions-t">
+  <div class="wrap">
+    <h2 id="fonctions-t">Dans le sac</h2>
+    <ul class="cards">
+      <li><h3>Grandes voies</h3><p>Longueurs, relais (chaîne, anneau, rappel… ou pas de relais du tout), une cote par longueur.</p></li>
+      <li><h3>Sous-secteurs</h3><p>Une vue d'ensemble et des zooms ; chaque zone garde sa place et ses numéros.</p></li>
+      <li><h3>Interdictions bien en vue</h3><p>Voie fermée, nidification, accès réglementé : en rouge, impossible de passer à côté. Les faucons disent merci.</p></li>
+      <li><h3>Zéro réseau ? Pas grave</h3><p>Le site s'installe sur le téléphone et marche au fond de la combe, recherche comprise.</p></li>
+      <li><h3>Accès et parking</h3><p>Où est la falaise, où se garer, et l'itinéraire en un geste. Fini l'approche en mode exploration.</p></li>
+      <li><h3>Cotes à ta sauce</h3><p>Française, UIAA, YDS ou Fontainebleau, une cote par longueur, et les projets bien marqués.</p></li>
+      <li><h3>Bibliothèques</h3><p>Plusieurs topos qui partagent les mêmes falaises : tu corriges une fois, tout le monde suit.</p></li>
+      <li><h3>En ligne en un clic</h3><p>Sur GitHub ou Codeberg, gratuit. À plusieurs, avec l'historique de qui a touché quoi.</p></li>
+      <li><h3>Tes fichiers, à toi</h3><p>Du texte, du Markdown et des photos : lisibles sans croquis, faciles à sauvegarder. Aucun enfermement.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section id="exemple" aria-labelledby="exemple-t">
+  <div class="wrap split split-rev">
+    <figure class="paper tilt">
+      <img src="img/pdf-couverture.webp" width="910" height="1287" loading="lazy"
+           alt="Une page de couverture du PDF : le site de Bouilland, une cabane accrochée à la falaise, illustration.">
+    </figure>
+    <div>
+      <h2 id="exemple-t">Pour de vrai : les topos du PNCC</h2>
+      <p><strong>Le pays beaunois</strong> : 4 falaises en Côte-d'Or, 46 secteurs, 819 voies, toutes tracées avec
+        croquis. À l'arrivée, un PDF de 111 pages et un site à garder dans la poche. Toutes les images de cette page
+        viennent de là.</p>
+      <p class="cta">
+        <a class="btn" href="https://topos.dijon-escalade.org/">Aller voir le site</a>
+        <a class="btn btn-ghost" href="https://topos.dijon-escalade.org/les-topos-du-pncc.pdf">Feuilleter le PDF</a>
+      </p>
+      <p class="small">Topo de Jean-Yves Salin et Philippe Caseiro ; photos de Jean-Yves Salin, Sébastien Estivalet,
+        Philippe Caseiro, Caroline Loine et Matthias Paré. Sous licence
+        <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr">CC BY-NC-SA 4.0</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="telecharger" class="band dl" aria-labelledby="dl-t">
+  <div class="wrap">
+    <h2 id="dl-t">Embarque croquis</h2>
+    <p class="intro">Version 0.21.0. Typst, qui fabrique le PDF, est déjà dans le sac : rien d'autre à installer.</p>
+    <ul class="dl-grid">
+      <li class="dl-card">
+        <h3>Windows</h3>
+        <p>Tu décompresses, tu lances <code>Croquis.exe</code>.</p>
+        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.21.0/Croquis-v0.21.0-windows-x86_64.zip">Windows x64</a>
+      </li>
+      <li class="dl-card">
+        <h3>macOS</h3>
+        <p>Tu glisses <code>Croquis.app</code> dans Applications.</p>
+        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.21.0/Croquis-v0.21.0-macos-arm64.zip">Apple Silicon</a>
+        <a class="link" href="https://github.com/puppetmaster/topos/releases/download/v0.21.0/Croquis-v0.21.0-macos-x86_64.zip">Mac Intel</a>
+      </li>
+      <li class="dl-card">
+        <h3>Linux</h3>
+        <p>Tu décompresses, tu lances <code>./install.sh</code> (GTK 4, WebKitGTK 6).</p>
+        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.21.0/croquis-desktop-v0.21.0-linux-x86_64.tar.gz">Linux x86_64</a>
+      </li>
+      <li class="dl-card">
+        <h3>Android</h3>
+        <p>Téléphone ou tablette arm64, Android 11 ou plus.</p>
+        <a class="btn" href="https://github.com/puppetmaster/topos/releases/download/v0.21.0/croquis-v0.21.0-android-arm64.apk">Fichier APK</a>
+      </li>
+    </ul>
+
+    <details class="more">
+      <summary>Arch Linux : dépôt pacman signé</summary>
+      <p>Importe la clé et vérifie son empreinte <code>9B9D 39EE E8E9 5AA4 D890 00E6 C10D 4A18 2956 4783</code> :</p>
+<pre><code>curl -LO https://github.com/puppetmaster/topos/releases/download/arch/topos.asc
+sudo pacman-key --add topos.asc
+sudo pacman-key --lsign-key 9B9D39EEE8E95AA4D89000E6C10D4A1829564783</code></pre>
+      <p>Puis ajoute le dépôt à la fin de <code>/etc/pacman.conf</code> et installe :</p>
+<pre><code>[topos]
+Server = https://github.com/puppetmaster/topos/releases/download/arch
+
+sudo pacman -Syu croquis</code></pre>
+    </details>
+    <details class="more">
+      <summary>Ligne de commande, Docker</summary>
+      <p>Avec Go (et <a href="https://typst.app">Typst</a> pour le PDF) :</p>
+<pre><code>go install github.com/puppetmaster/topos/cmd/croquis@latest
+croquis serve        # l'éditeur sur http://127.0.0.1:8080</code></pre>
+      <p>Avec Docker, Typst compris :</p>
+<pre><code>docker run --rm -p 8080:8080 -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/croquis</code></pre>
+      <p>Archives du binaire seul pour Linux, macOS et Windows : <a href="https://github.com/puppetmaster/topos/releases/tag/v0.21.0">page de la version</a>.</p>
+    </details>
+    <p class="small">Les applis ne sont pas encore signées : Windows et macOS te demanderont confirmation au premier lancement
+      (<a href="https://github.com/puppetmaster/topos/blob/main/desktop/README.md">mode d'emploi</a>).
+      <a href="https://github.com/puppetmaster/topos/releases">Toutes les versions</a> ·
+      <a href="https://github.com/puppetmaster/topos/blob/main/CHANGELOG.md">Nouveautés</a></p>
+  </div>
+</section>
+
+<section class="libre" aria-labelledby="libre-t">
+  <div class="wrap split">
+    <div>
+      <h2 id="libre-t">Libre, et ton topo reste à toi</h2>
+      <p>Le code de croquis est sous licence <a href="https://www.gnu.org/licenses/agpl-3.0.fr.html">GNU AGPL v3</a> :
+        tu peux l'utiliser, regarder sous le capot, le modifier et le partager. Le thème glissé dans chaque PDF et chaque
+        site est sous MIT : ton topo, tu le publies comme tu veux, sous la licence de ton choix.</p>
+      <p>Pas de compte, pas d'abonnement, pas de pub. Juste du caillou.</p>
+    </div>
+    <div class="gh">
+      <a class="btn btn-dark" href="https://github.com/puppetmaster/topos">
+        <svg aria-hidden="true" viewBox="0 0 16 16" width="20" height="20"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        Le code sur GitHub</a>
+      <p class="small"><a href="https://github.com/puppetmaster/topos/tree/main/docs/guide">Le guide</a> ·
+        <a href="https://github.com/puppetmaster/topos/blob/main/CONTRIBUTING.md">Filer un coup de main</a> ·
+        <a href="https://github.com/puppetmaster/topos/issues">Signaler un bug</a></p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><img src="img/logo.svg" alt="" width="24" height="24"> croquis — © 2026 Philippe Caseiro et les contributeurs.
+      Code sous AGPL v3. Polices Kalam (SIL OFL) et Open Sans (Apache 2.0).
+      Captures tirées des <a href="https://topos.dijon-escalade.org/">Topos du PNCC</a> (CC BY-NC-SA 4.0).</p>
+  </div>
+</footer>
+</body>
+</html>
