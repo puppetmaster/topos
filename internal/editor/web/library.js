@@ -416,6 +416,7 @@ const topoTabs = (key, active) => ({ active, items: [
   { id: 'infos', label: tr('Informations'), href: topoURL(key, '_infos') },
   { id: 'pages', label: tr('Pages'), href: topoURL(key, '_pages') },
   { id: 'theme', label: tr('Apparence'), href: topoURL(key, '_apparence') },
+  { id: 'translations', label: tr('Traductions'), href: topoURL(key, '_traductions') },
 ] });
 
 PAGES.topo = async function topoPage(key, focus) {

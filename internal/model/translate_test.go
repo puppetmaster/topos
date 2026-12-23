@@ -181,7 +181,7 @@ func TestTranslationsInvalid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tr := topo.Tr["en"].Texts; tr["a"] != (Translation{"b", true}) || tr["c"] != (Translation{"d", false}) {
+	if tr := topo.Tr["en"].Texts; tr["a"] != (Translation{Text: "b", Review: true}) || tr["c"] != (Translation{Text: "d"}) {
 		t.Errorf("traductions lues : %v", tr)
 	}
 }
@@ -201,11 +201,11 @@ func TestSetAndMoveTranslations(t *testing.T) {
 	if _, err := SetTranslation(dir, "en", "Pilier", Translation{Text: "Pillar"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := MoveTranslations(dir, "Dalle", "Dalle facile"); err != nil {
+	if err := MoveTranslations(dir, "Dalle", "Dalle facile", false); err != nil {
 		t.Fatal(err)
 	}
 	b, _ = os.ReadFile(p)
-	want := "# traductions anglaises\nlang: en\ntexts:\n  Dalle facile: {text: Slab, review: true} # court\n  Fissure: Crack\n  Pilier: Pillar\n"
+	want := "# traductions anglaises\nlang: en\ntexts:\n  Dalle facile: {text: Slab, review: true, from: Dalle} # court\n  Fissure: Crack\n  Pilier: Pillar\n"
 	if got := string(b); got != want {
 		t.Errorf("après Set et Move :\n%s\nattendu :\n%s", got, want)
 	}
@@ -213,7 +213,7 @@ func TestSetAndMoveTranslations(t *testing.T) {
 	if _, err := SetTranslation(dir, "en", "Pilier", Translation{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := MoveTranslations(dir, "Fissure", "Dalle facile"); err != nil {
+	if err := MoveTranslations(dir, "Fissure", "Dalle facile", false); err != nil {
 		t.Fatal(err)
 	}
 	trs, err := readTranslations(dir, dir, ".")
@@ -223,6 +223,25 @@ func TestSetAndMoveTranslations(t *testing.T) {
 	texts := trs["en"].Texts
 	if _, ok := texts["Pilier"]; ok || len(texts) != 1 || texts["Dalle facile"].Text != "Slab" {
 		t.Errorf("traductions : %v", texts)
+	}
+	// annuler : retour au texte traduit, la traduction est de nouveau à jour ; un second changement garde l'original
+	if err := MoveTranslations(dir, "Dalle facile", "Dalle très facile", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := MoveTranslations(dir, "Dalle très facile", "Dalle", false); err != nil {
+		t.Fatal(err)
+	}
+	trs, _ = readTranslations(dir, dir, ".")
+	if got := trs["en"].Texts["Dalle"]; got != (Translation{Text: "Slab"}) {
+		t.Errorf("après retour au texte traduit : %+v", got)
+	}
+	// keep : le texte d'origine reste employé ailleurs, sa traduction aussi
+	if err := MoveTranslations(dir, "Dalle", "Dalle raide", true); err != nil {
+		t.Fatal(err)
+	}
+	trs, _ = readTranslations(dir, dir, ".")
+	if a, b := trs["en"].Texts["Dalle"], trs["en"].Texts["Dalle raide"]; a.Text != "Slab" || a.Review || !b.Review || b.From != "Dalle" {
+		t.Errorf("keep : %+v, %+v", a, b)
 	}
 	if _, err := SetTranslation(dir, "EN", "x", Translation{Text: "y"}); err == nil {
 		t.Error("langue invalide acceptée")

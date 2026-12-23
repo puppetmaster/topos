@@ -605,7 +605,9 @@ function initDom() {
     h('div', { class: 'abbrrow' }, h('label', null, tr('Abréviation'), el.sabbr),
       h('p', { class: 'note', id: 'f-sabbr-note' }, tr('Écrite devant le numéro des voies de ce secteur tracées dans un secteur voisin (« P12 ») ; vide : l\'initiale du nom.'))),
     h('p', { class: 'note secmgmt', id: 'f-secmgmt' }, tr('Ordre, ajout et suppression des secteurs : '),
-      h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave(siteURL(site))) ev.preventDefault(); } }, tr('page du site')), tr(' (menu ⋯ de chaque secteur).'))];
+      h('a', { href: siteURL(site), onclick: ev => { if (!guardLeave(siteURL(site))) ev.preventDefault(); } }, tr('page du site')), tr(' (menu ⋯ de chaque secteur).')),
+    el.trNote = h('p', { class: 'note trbadges', id: 'f-tr', hidden: true })];
+  fillTrNote(el.trNote);
   // onglet PDF : l'aperçu des pages (vignette cliquable qui ouvre « Mise en page PDF ») et ses avertissements, la
   // disposition, les sauts de page, les illustrations
   pdfPanel = [
@@ -691,5 +693,31 @@ function initDom() {
     if (!hasFiles(ev)) return;
     ev.preventDefault(); dragDepth = 0; el.dropHint.hidden = true; el.stage.classList.remove('dropping');
     for (const f of [...ev.dataTransfer.files]) await uploadPhotoFile(f);
+  });
+}
+
+// Repère des traductions du secteur (topo publié en plusieurs langues) : pour chaque autre langue, « EN ✓ » ou ce qui
+// reste à traduire et à revoir, avec un lien vers ses lignes de la page Traductions. Compté à l'ouverture du secteur.
+function fillTrNote(box) {
+  const langs = topoLangs().slice(1);
+  if (!langs.length || !CTX.topo || !topo || topo.provisional) return;
+  const key = 'sector/' + site + '/' + slug;
+  const href = topoURL(CTX.topo, '_traductions') + '#' + key;
+  Promise.all(langs.map(l => api('/api/translations?lang=' + encodeURIComponent(l)).then(d => {
+    const g = d.groups.find(x => x.key === key);
+    let todo = 0, review = 0;
+    for (const e of g ? g.entries : []) {
+      if (e.translation === '' && !e.name) todo++;
+      else if (e.translation !== '' && e.review) review++;
+    }
+    const parts = [todo ? trn(todo, '{0} à traduire', '{0} à traduire', todo) : '', review ? trn(review, '{0} à revoir', '{0} à revoir', review) : ''].filter(Boolean);
+    return h('a', { class: 'trbadge' + (parts.length ? ' todo' : ' ok'), href, lang: l, title: tr('Traductions du secteur : ') + langName(l),
+      onclick: ev => { try { localStorage.setItem('topo.trlang.' + CTX.topo, l); } catch (x) { /* ignoré */ } if (!guardLeave(href)) ev.preventDefault(); } },
+    l.toUpperCase() + ' ' + (parts.length ? parts.join(', ') : '✓'));
+  }, () => null))).then(links => {
+    links = links.filter(Boolean);
+    if (!links.length) return;
+    box.replaceChildren(tr('Traductions : '), ...links.flatMap((a, i) => (i ? [' · ', a] : [a])));
+    box.hidden = false;
   });
 }

@@ -101,6 +101,8 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		"legacy":    len(t.Sites) == 1 && t.Sites[0].Implicit,
 		"topoMTime": strconv.FormatInt(topoMTime, 10), "manualOrder": manualOrder(t), "trashDir": model.TrashDir,
 		"title": t.Title, "subtitle": t.Subtitle, "grading": t.System.Name(),
+		// langues publiées : la principale d'abord (aperçu, imprimerie et page Traductions dans chaque langue)
+		"lang": t.Lang, "langs": t.PublishedLangs(),
 		// premiers pas : auteurs encore ceux du squelette, publication réglée
 		"authorsDefault": authorsDefault(t), "publishSet": t.Publish != nil && t.Publish.Git != "",
 		"fonts": th.Fonts, "text": th.Text, "lines": th.Lines, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": scrubPaths(berr),

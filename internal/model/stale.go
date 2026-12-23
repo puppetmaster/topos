@@ -17,9 +17,37 @@ func (t *Topo) Stale() bool {
 	if changed(t.Dir+"/topo.yaml", t.MTime) || changed(t.IntroAbs, t.IntroMTime) {
 		return true
 	}
+	// traductions : fichiers i18n/<langue>.yaml et Markdown traduits lus au chargement
+	trChanged := func(trs map[string]*Translations) bool {
+		for _, tr := range trs {
+			if changed(tr.Path, tr.MTime) {
+				return true
+			}
+		}
+		return false
+	}
+	filesChanged := func(fs map[string]TranslatedFile) bool {
+		for _, f := range fs {
+			if changed(f.Abs, f.MTime) {
+				return true
+			}
+		}
+		return false
+	}
+	if trChanged(t.Tr) || filesChanged(t.IntroTr) {
+		return true
+	}
 	for _, st := range t.Sites {
 		if !st.Implicit && changed(st.Path, st.MTime) {
 			return true
+		}
+		if trChanged(st.Tr) {
+			return true
+		}
+		for i := range st.Pages {
+			if filesChanged(st.Pages[i].Tr) {
+				return true
+			}
 		}
 		for _, s := range st.Sectors {
 			if changed(s.Path, s.MTime) {

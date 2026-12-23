@@ -40,7 +40,7 @@ async function main() {
   if (!parts.length) { if (WS.standalone) { go(topoURL(CTX.topo)); return; } await PAGES.topos(); return; }
   if (parts[0] === 'sites' && parts.length === 1) { await PAGES.sites(); return; }
   if (parts[0] === 'topo' && parts.length >= 2 && (parts.length <= 3 || (parts[2] === '_pages' && parts.length <= 5))) {
-    const tab = { undefined: '', _infos: '-infos', _apparence: '-theme', _pages: '-pages' }[parts[2]];
+    const tab = { undefined: '', _infos: '-infos', _apparence: '-theme', _pages: '-pages', _traductions: '-translations' }[parts[2]];
     if (tab === undefined) { errorPage(tr('Page inconnue'), tr('Cette adresse ne mène à aucune page de l\'éditeur.')); return; }
     const ts = WS.topos.find(x => x.slug === parts[1]);
     if (!ts) { errorPage(tr('Topo introuvable'), tr('Aucun topo « ') + parts[1] + tr(' » dans ce dossier.')); return; }

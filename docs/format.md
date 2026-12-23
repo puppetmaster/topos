@@ -524,17 +524,23 @@ sont rangées à côté des données, jamais mêlées à elles : un topo sans tr
 lang: en                      # facultatif ; s'il est là, égal au nom du fichier
 texts:
   "Dalle facile aux bonnes prises.": "Easy slab with good holds."
-  "Suit une fissure évidente.": {text: "Follows an obvious crack.", review: true}
+  "Suit une fissure nette.": {text: "Follows an obvious crack.", review: true, from: "Suit une fissure évidente."}
 ```
 
 | Clé | Type | Description |
 |---|---|---|
 | `lang` | code de langue | Langue du fichier (`en`, `de`…) : celle de son nom. |
-| `texts` | table | Texte d'origine -> traduction. La traduction s'écrit seule, ou `{text, review}` ; `review: true` : le texte d'origine a changé depuis, traduction à revoir. |
+| `texts` | table | Texte d'origine -> traduction. La traduction s'écrit seule, ou `{text, review, from}` ; `review: true` : le texte d'origine a changé depuis, traduction à revoir ; `from` : le texte d'origine qui a été traduit (revenir à ce texte, par exemple en annulant, efface la marque). |
 
-- La clé d'une traduction est le **texte d'origine**, tel qu'il est écrit dans les données : elle survit aux
-  renumérotations et aux déplacements, et un texte répété se traduit une seule fois. Quand le texte d'origine change,
-  l'éditeur reporte la traduction sous le nouveau texte et la marque `review: true`.
+- La clé d'une traduction est le **texte d'origine**, tel qu'il est écrit dans les données (sans les espaces et les
+  sauts de ligne de début et de fin) : elle survit aux renumérotations et aux déplacements, et un texte répété se
+  traduit une seule fois. Quand le texte d'origine change dans l'éditeur, la traduction suit le nouveau texte, marquée
+  `review: true`.
+- **Dans l'éditeur** : les langues publiées se cochent dans Informations (« Publier aussi en ») ; l'onglet
+  Traductions du topo réunit tous les textes (groupés par site et par secteur, avec les filtres « à traduire » et
+  « à revoir ») et les textes longs côte à côte ; le panneau Infos d'un secteur indique ce qui reste à traduire. Le
+  menu Aperçu ouvre la page web et le PDF complet dans chaque langue, et la fenêtre « Pour l'imprimerie » demande la
+  langue.
 - Un texte sans traduction est publié dans la langue principale.
 - Les **noms** (topo, sites, secteurs, voies, longueurs) sont des noms propres : ils restent tels quels, sauf s'ils
   ont une entrée dans `texts`.

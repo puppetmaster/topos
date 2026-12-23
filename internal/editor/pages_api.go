@@ -140,12 +140,14 @@ func (s *scope) handlePageSave(w http.ResponseWriter, r *http.Request) {
 	if st == nil {
 		return
 	}
+	before, _, _ := s.loadTopo() // déjà chargé par sitePageScope
 	mt, smt, err := model.SaveSitePage(st, r.PathValue("page"), req.Title, req.Text, req.MTime)
 	s.invalidateLoad()
 	if err != nil {
 		apiWriteError(w, err, "la page a été modifiée ailleurs : rechargez-la (votre texte non enregistré serait perdu ; copiez-le d'abord)")
 		return
 	}
+	s.carryTranslations(before)
 	out := map[string]string{"mtime": strconv.FormatInt(mt, 10)}
 	if smt != 0 {
 		out["site_mtime"] = strconv.FormatInt(smt, 10)

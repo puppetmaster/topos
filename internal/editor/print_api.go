@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -37,6 +38,7 @@ type printReq struct {
 	Spine   float64  `json:"spine"`
 	Paper   float64  `json:"paper"`
 	PDFX    bool     `json:"pdfx"`
+	Lang    string   `json:"lang"` // langue publiée autre que la principale (vide : la principale)
 }
 
 // printOpts : réglages de la demande, valeurs par défaut comprises ; erreur si hors bornes.
@@ -110,6 +112,13 @@ func (s *scope) handlePrintBuild(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusUnprocessableEntity, "%v", err)
 		return
 	}
+	if q.Lang != "" {
+		if !slices.Contains(t.PublishedLangs()[1:], q.Lang) {
+			apiError(w, 400, "langue %q non publiée par ce topo", q.Lang)
+			return
+		}
+		t = t.Localized(q.Lang)
+	}
 	dir := s.printDir()
 	if err := safefs.Adopt(dir); err != nil {
 		apiError(w, 500, "%v", err)
@@ -130,19 +139,19 @@ func (s *scope) handlePrintBuild(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusUnprocessableEntity, "%v", err)
 		return
 	}
-	spec, err := os.ReadFile(filepath.Join(dir, t.Slug+pdf.PrintSpecs))
+	spec, err := os.ReadFile(filepath.Join(dir, t.FileBase()+pdf.PrintSpecs))
 	if err != nil {
 		apiError(w, 500, "%v", err)
 		return
 	}
-	files := []string{t.Slug + pdf.PrintInterior, t.Slug + pdf.PrintCover}
+	files := []string{t.FileBase() + pdf.PrintInterior, t.FileBase() + pdf.PrintCover}
 	if opts.PDFX {
 		for _, f := range files[:2] {
 			files = append(files, strings.TrimSuffix(f, ".pdf")+pdf.PrintX4+".pdf")
 		}
 	}
-	files = append(files, t.Slug+pdf.PrintSpecs)
-	if err := writePrintZip(filepath.Join(dir, "imprimerie.zip"), dir, t.Slug+"-imprimerie", files); err != nil {
+	files = append(files, t.FileBase()+pdf.PrintSpecs)
+	if err := writePrintZip(filepath.Join(dir, "imprimerie.zip"), dir, t.FileBase()+"-imprimerie", files); err != nil {
 		apiError(w, 500, "%v", err)
 		return
 	}
@@ -150,8 +159,11 @@ func (s *scope) handlePrintBuild(w http.ResponseWriter, r *http.Request) {
 	s.logf("PDF (imprimerie) de %s en %s", s.v.key, time.Since(start).Round(time.Millisecond))
 	// adresse relative au topo courant : l'éditeur y ajoute /t/<topo> (ctxURL)
 	url := "/api/print.zip?v=" + strconv.FormatInt(time.Now().UnixMilli(), 36)
+	if q.Lang != "" {
+		url += "&lang=" + q.Lang
+	}
 	writeJSON(w, 200, map[string]any{
-		"url": url, "name": t.Slug + "-imprimerie.zip", "pages": pages, "spine": pdf.SpineWidth(pages, opts),
+		"url": url, "name": t.FileBase() + "-imprimerie.zip", "pages": pages, "spine": pdf.SpineWidth(pages, opts),
 		"spec": string(spec), "ms": time.Since(start).Milliseconds(),
 	})
 }
@@ -215,13 +227,18 @@ func (s *scope) handlePrintZip(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusUnprocessableEntity, "%v", err)
 		return
 	}
+	if lang := r.URL.Query().Get("lang"); lang != "" {
+		if _, tl, err := s.langTopo(lang); err == nil {
+			t = tl
+		}
+	}
 	p := filepath.Join(s.printDir(), "imprimerie.zip")
 	if _, err := os.Stat(p); err != nil {
 		apiError(w, http.StatusNotFound, "aucun fichier pour l'imprimerie : préparez-les d'abord (Aperçu ▾, « Pour l'imprimerie »)")
 		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+t.Slug+`-imprimerie.zip"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+t.FileBase()+`-imprimerie.zip"`)
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeFile(w, r, p)
 }

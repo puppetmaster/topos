@@ -28,7 +28,7 @@ const TrashDir = ".corbeille"
 // MaxSectorName borne le nom d'un nouveau secteur.
 const MaxSectorName = 120
 
-var topoKeyOrder = []string{"title", "subtitle", "date", "lang", "grading", "theme", "cover", "cover_title", "cover_design", "banner",
+var topoKeyOrder = []string{"title", "subtitle", "date", "lang", "langs", "grading", "theme", "cover", "cover_title", "cover_design", "banner",
 	"panorama", "location", "parking", "foot", "authors", "license", "intro", "pdf", "sites", "sectors", "publish", "annot_styles"}
 
 var numPrefixRe = regexp.MustCompile(`^\d+[-_]`)

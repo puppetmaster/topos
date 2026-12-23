@@ -51,10 +51,12 @@ var langCodeRe = regexp.MustCompile(`^[a-z]{2,3}$`)
 // ValidLangCode : s a la forme d'un code de langue (fr, en, de…).
 func ValidLangCode(s string) bool { return langCodeRe.MatchString(s) }
 
-// Translation : la traduction d'un texte. Review : le texte d'origine a changé depuis (traduction à revoir).
+// Translation : la traduction d'un texte. Review : le texte d'origine a changé depuis (traduction à revoir) ;
+// From : le texte d'origine traduit, avant ce changement (un retour à ce texte efface la marque).
 type Translation struct {
 	Text   string `yaml:"text"`
 	Review bool   `yaml:"review,omitempty"`
+	From   string `yaml:"from,omitempty"`
 }
 
 // UnmarshalYAML lit une traduction écrite seule ("texte") ou avec sa marque ({text: …, review: true}).
@@ -170,10 +172,11 @@ func readTranslationsFile(abs, rel, lang string) (*Translations, error) {
 	if f.Lang != "" && f.Lang != lang {
 		return nil, i18n.Errorf("%s : lang %q ne correspond pas au nom du fichier (%s)", rel, f.Lang, lang)
 	}
-	if f.Texts == nil {
-		f.Texts = map[string]Translation{}
+	texts := make(map[string]Translation, len(f.Texts))
+	for k, v := range f.Texts {
+		texts[TranslationKey(k)] = v
 	}
-	return &Translations{Lang: lang, Texts: f.Texts, Path: abs, MTime: mt}, nil
+	return &Translations{Lang: lang, Texts: texts, Path: abs, MTime: mt}, nil
 }
 
 // readTranslatedFile lit le fichier frère traduit de abs dans lang (absent : ok = false).
@@ -273,13 +276,18 @@ func (t *Topo) loadTranslations() error {
 	return nil
 }
 
+// TranslationKey : la clé d'un texte d'origine dans i18n/<langue>.yaml : le texte, sans les espaces ni les sauts de
+// ligne de début et de fin (une description se termine souvent par un saut de ligne, qui n'en fait pas un autre
+// texte).
+func TranslationKey(s string) string { return strings.TrimSpace(s) }
+
 // translate : s dans lang d'après trs (s lui-même sans traduction).
 func translate(trs map[string]*Translations, lang, s string) string {
 	if s == "" {
 		return s
 	}
 	if tr := trs[lang]; tr != nil {
-		if v, ok := tr.Texts[s]; ok && v.Text != "" {
+		if v, ok := tr.Texts[TranslationKey(s)]; ok && v.Text != "" {
 			return v.Text
 		}
 	}
@@ -316,11 +324,13 @@ func (p *SitePage) TextIn(lang string) string {
 }
 
 // TextToTranslate : un texte d'origine que les traductions doivent couvrir. Where : où il se trouve (fichier,
-// pour les messages) ; Name : c'est un nom propre (traduit seulement s'il a une entrée).
+// pour les messages) ; Sector : le secteur où il paraît d'abord (vide hors des secteurs) ; Name : c'est un nom
+// propre (traduit seulement s'il a une entrée).
 type TextToTranslate struct {
-	Text  string
-	Where string
-	Name  bool
+	Text   string
+	Where  string
+	Sector string
+	Name   bool
 }
 
 // TopoTexts : les textes de topo.yaml à traduire, dans l'ordre du fichier (sans doublon).
@@ -357,6 +367,7 @@ func (st *Site) SiteTexts(where string) []TextToTranslate {
 	c.panorama(sf, st.Panorama)
 	for _, s := range st.Sectors {
 		f := path.Join(where, s.relPath(st))
+		c.sector = s.Slug
 		c.add(f, s.Name, true)
 		c.add(f, s.Warning, false)
 		c.add(f, s.Description, false)
@@ -390,8 +401,9 @@ func (s *Sector) relPath(st *Site) string {
 }
 
 type textCollector struct {
-	out  []TextToTranslate
-	seen map[string]int
+	out    []TextToTranslate
+	seen   map[string]int
+	sector string // secteur en cours
 }
 
 func (c *textCollector) add(where, s string, name bool) {
@@ -406,7 +418,7 @@ func (c *textCollector) add(where, s string, name bool) {
 		return
 	}
 	c.seen[s] = len(c.out)
-	c.out = append(c.out, TextToTranslate{Text: s, Where: where, Name: name})
+	c.out = append(c.out, TextToTranslate{Text: s, Where: where, Sector: c.sector, Name: name})
 }
 
 func (c *textCollector) cover(where string, d *CoverDesign) {
@@ -441,7 +453,7 @@ func SetTranslation(dir, lang, src string, tr Translation) (int64, error) {
 	if !langCodeRe.MatchString(lang) {
 		return 0, invalidf("langue %q invalide", lang)
 	}
-	if src == "" {
+	if src = TranslationKey(src); src == "" {
 		return 0, invalidf("texte d'origine vide")
 	}
 	return editTranslations(dir, lang, func(texts *yaml.Node) bool {
@@ -456,8 +468,10 @@ func SetTranslation(dir, lang, src string, tr Translation) (int64, error) {
 }
 
 // MoveTranslations reporte, dans chaque fichier i18n/*.yaml de dir, la traduction de old sous la clé new et la
-// marque à revoir : le texte d'origine a changé. Une traduction qui existe déjà pour new est gardée.
-func MoveTranslations(dir, old, new string) error {
+// marque à revoir : le texte d'origine a changé. Revenir au texte traduit (annuler) efface la marque. Une traduction
+// qui existe déjà pour new est gardée ; keep garde aussi celle de old (texte encore employé ailleurs).
+func MoveTranslations(dir, old, new string, keep bool) error {
+	old, new = TranslationKey(old), TranslationKey(new)
 	if old == new || old == "" || new == "" {
 		return nil
 	}
@@ -477,6 +491,9 @@ func MoveTranslations(dir, old, new string) error {
 				return false
 			}
 			if j, _ := mapGet(texts, new); j >= 0 {
+				if keep {
+					return false
+				}
 				mapDel(texts, old)
 				return true
 			}
@@ -484,10 +501,20 @@ func MoveTranslations(dir, old, new string) error {
 			if v.Decode(&tr) != nil || tr.Text == "" {
 				return false
 			}
-			tr.Review = true
-			texts.Content[i].Value = new
+			switch {
+			case tr.Review && tr.From == new: // retour au texte traduit : la traduction est de nouveau à jour
+				tr.Review, tr.From = false, ""
+			case tr.Review && tr.From != "": // l'original traduit reste le même
+			default:
+				tr.Review, tr.From = true, old
+			}
 			n := translationNode(tr)
 			n.HeadComment, n.LineComment, n.FootComment = v.HeadComment, v.LineComment, v.FootComment
+			if keep {
+				mapSet(texts, new, n, nil)
+				return true
+			}
+			texts.Content[i].Value = new
 			texts.Content[i+1] = n
 			return true
 		})
@@ -502,10 +529,14 @@ func translationNode(tr Translation) *yaml.Node {
 	if !tr.Review {
 		return scalarNode(tr.Text, "!!str")
 	}
-	return &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle, Content: []*yaml.Node{
+	n := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle, Content: []*yaml.Node{
 		scalarNode("text", "!!str"), scalarNode(tr.Text, "!!str"),
 		scalarNode("review", "!!str"), scalarNode("true", "!!bool"),
 	}}
+	if tr.From != "" {
+		n.Content = append(n.Content, scalarNode("from", "!!str"), scalarNode(tr.From, "!!str"))
+	}
+	return n
 }
 
 // editTranslations applique edit à la table texts: de i18n/<lang>.yaml (créé s'il manque) et écrit le fichier si
@@ -558,6 +589,17 @@ func WriteTranslatedFile(abs, lang, original, text string) (int64, error) {
 		return 0, invalidf("texte invalide ou trop long (%d Ko au plus)", MaxPageBytes>>10)
 	}
 	return writeBytes(TranslatedPath(abs, lang), []byte(SourceLine(original)+text), 0)
+}
+
+// RemoveTranslatedFile retire le fichier frère traduit de abs dans lang (absent : rien à faire).
+func RemoveTranslatedFile(abs, lang string) error {
+	if !langCodeRe.MatchString(lang) {
+		return invalidf("langue %q invalide", lang)
+	}
+	if err := mount.RemoveFile(TranslatedPath(abs, lang)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // mkdirIn crée dir/sub (et ses parents), confiné à dir.
@@ -653,7 +695,7 @@ func (t *Topo) textTranslation(tx TextToTranslate, lang string) (Translation, bo
 		}
 	}
 	if tr := trs[lang]; tr != nil {
-		v, ok := tr.Texts[tx.Text]
+		v, ok := tr.Texts[TranslationKey(tx.Text)]
 		return v, ok && v.Text != ""
 	}
 	return Translation{}, false
@@ -716,7 +758,7 @@ func (t *Topo) checkSiteTranslations(c *checker, st *Site) {
 func checkTranslationFiles(c *checker, dir string, trs map[string]*Translations, texts []TextToTranslate) {
 	known := make(map[string]bool, len(texts))
 	for _, tx := range texts {
-		known[tx.Text] = true
+		known[TranslationKey(tx.Text)] = true
 	}
 	langs := make([]string, 0, len(trs))
 	for l := range trs {

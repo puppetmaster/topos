@@ -1,13 +1,23 @@
 package editor
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
+	"github.com/puppetmaster/topos/internal/i18n"
+	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/render"
 	"github.com/puppetmaster/topos/internal/render/pdf"
+	"github.com/puppetmaster/topos/internal/safefs"
 )
 
 // PDF complet à la demande : POST /api/pdf (ou /api/t/{topo}/pdf).
@@ -28,6 +38,14 @@ func typstAvailable() bool {
 func (s *scope) handlePDFBuild(w http.ResponseWriter, r *http.Request) {
 	if s.v.provisional != "" {
 		apiError(w, 400, "aperçu provisoire : aucun topo n'utilise ce site ; créez un topo pour obtenir son PDF")
+		return
+	}
+	var q struct {
+		Lang string `json:"lang"` // langue publiée autre que la principale (vide : la principale)
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&q) // corps vide ou ancien client : la principale
+	if q.Lang != "" {
+		s.handleLangPDFBuild(w, r, q.Lang)
 		return
 	}
 	start := time.Now()
@@ -51,4 +69,101 @@ func (s *scope) handlePDFBuild(w http.ResponseWriter, r *http.Request) {
 		"url": "/topo.pdf?v=" + strconv.FormatInt(gen, 36) + strconv.FormatInt(time.Now().UnixMilli(), 36),
 		"ms":  time.Since(start).Milliseconds(),
 	})
+}
+
+// PDF complet dans une autre langue publiée (POST /api/pdf {lang}) : construit à la demande dans le cache, servi
+// par GET /api/pdf/{lang} (en lecture seule). Une construction à la fois par topo, comme pour l'imprimerie.
+
+func (s *scope) langPDFDir(lang string) string {
+	return filepath.Join(s.cacheDir, "pdf-"+s.v.key+"."+lang)
+}
+
+// langTopo : le topo de la vue, sans ses brouillons, dans lang (une langue publiée autre que la principale).
+func (s *scope) langTopo(lang string) (*model.Topo, *model.Topo, error) {
+	t, _, err := s.loadView(s.v)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !slices.Contains(t.PublishedLangs()[1:], lang) {
+		return nil, nil, i18n.Errorf("langue %q non publiée par ce topo", lang)
+	}
+	return t, t.Localized(lang), nil
+}
+
+func (s *scope) handleLangPDFBuild(w http.ResponseWriter, r *http.Request, lang string) {
+	if !typstAvailable() && s.renderPDF == nil {
+		apiError(w, http.StatusNotImplemented, "typst est introuvable : installez-le pour obtenir le PDF")
+		return
+	}
+	t, th, err := s.loadView(s.v)
+	if err != nil {
+		apiError(w, http.StatusUnprocessableEntity, "%v", err)
+		return
+	}
+	if !slices.Contains(t.PublishedLangs()[1:], lang) {
+		apiError(w, 400, "langue %q non publiée par ce topo", lang)
+		return
+	}
+	if issues := previewIssues(t); len(issues) > 0 {
+		apiError(w, http.StatusUnprocessableEntity, "topo invalide : %s", issues[0])
+		return
+	}
+	if t, err = t.WithoutDrafts(); err != nil {
+		apiError(w, http.StatusUnprocessableEntity, "%v", err)
+		return
+	}
+	if !s.v.printMu.TryLock() {
+		apiError(w, http.StatusConflict, "une construction de PDF est déjà en cours pour ce topo")
+		return
+	}
+	defer s.v.printMu.Unlock()
+	start := time.Now()
+	dir := s.langPDFDir(lang)
+	if err := safefs.Adopt(dir); err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	var logs []string
+	rc := &render.Context{NoSystemFonts: s.noSystemFonts(), Topo: t.Localized(lang), Theme: th, OutDir: dir, Cache: s.cache, TypstTimeout: s.opts.TypstTimeout,
+		Logf: func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }}
+	renderFn := s.renderPDF
+	if renderFn == nil {
+		renderFn = (pdf.Renderer{}).Render
+	}
+	if err := renderFn(r.Context(), rc); err != nil {
+		if r.Context().Err() != nil {
+			return // le client est parti
+		}
+		s.logf("PDF (%s) de %s : %v", lang, s.v.key, err)
+		apiError(w, http.StatusUnprocessableEntity, "%v", err)
+		return
+	}
+	s.logf("PDF (%s) de %s en %s", lang, s.v.key, time.Since(start).Round(time.Millisecond))
+	// adresse relative au topo courant : l'éditeur y ajoute /t/<topo> (ctxURL)
+	writeJSON(w, 200, map[string]any{
+		"url": "/api/pdf/" + lang + "?v=" + strconv.FormatInt(time.Now().UnixMilli(), 36),
+		"api": true, "ms": time.Since(start).Milliseconds(),
+	})
+}
+
+func (s *scope) handleLangPDF(w http.ResponseWriter, r *http.Request) {
+	lang := r.PathValue("lang")
+	if !model.ValidLangCode(lang) {
+		apiError(w, 404, "PDF introuvable")
+		return
+	}
+	_, tl, err := s.langTopo(lang)
+	if err != nil {
+		apiError(w, 404, "%v", err)
+		return
+	}
+	p := filepath.Join(s.langPDFDir(lang), tl.FileBase()+".pdf")
+	if _, err := os.Stat(p); err != nil {
+		apiError(w, http.StatusNotFound, "PDF introuvable : construisez-le d'abord (Aperçu ▾)")
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `inline; filename="`+tl.FileBase()+`.pdf"`)
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeFile(w, r, p)
 }

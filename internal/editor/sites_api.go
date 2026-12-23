@@ -206,6 +206,9 @@ func (s *scope) handleSiteSave(w http.ResponseWriter, r *http.Request) {
 		_, err = model.RaiseFormatFile(root, model.FormatCoverDesign)
 	}
 	s.invalidateLoad()
+	if err == nil {
+		s.carryTranslations(t)
+	}
 	if err != nil {
 		apiWriteError(w, err, "rechargez le site pour récupérer ses modifications (vos changements non enregistrés seraient perdus)")
 		return
