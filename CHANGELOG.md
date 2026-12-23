@@ -14,6 +14,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   site, langue) et `sitemap.xml` avec les pages de chaque langue (plus `robots.txt` à la racine d'un domaine). L'image
   et le lien demandent l'adresse du site : devinée pour GitHub Pages, sinon nouvelle clé `url:` de topo.yaml
   (format 6), réglable dans Informations › Adresse du site publié. `croquis check` vérifie l'adresse.
+- README en anglais (`README.en.md`) : présentation, installation, premier topo, commandes ; il renvoie aux guides,
+  encore en français.
+
+### Corrigé
+- croquis en anglais : le journal de l'application Android (« Journal » du menu) suit la langue du téléphone ;
+  « Licence » s'écrit comme dans le reste de l'interface anglaise, dans le PDF et sur le site.
 
 ## [0.22.0] - 2026-12-23
 

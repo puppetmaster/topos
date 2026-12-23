@@ -41,4 +41,9 @@
     <string name="notif_channel_desc">Affichée tant que l\'éditeur de topos tourne.</string>
     <string name="notif_title">Croquis est ouvert</string>
     <string name="notif_text">L\'éditeur tourne : vos modifications sont enregistrées au fil de l\'eau.</string>
+    <string name="log_page_engine_gone">moteur de la page arrêté (%1$s)</string>
+    <string name="log_crash">plantage</string>
+    <string name="log_low_memory">manque de mémoire</string>
+    <string name="log_not_written">%1$s : %2$s non écrit</string>
+    <string name="log_certificates">certificats</string>
 </resources>
