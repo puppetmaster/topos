@@ -98,7 +98,7 @@ func NormChoice(c *Choice) *Choice {
 func (r *Route) Chosen() bool { return r.Choice != nil && r.Choice.Draws > 0 }
 
 // AutoFrame : cadre du zoom autour de points (fractions de la photo), avec une marge, au moins
-// minSide de côté, gardé dans la photo. Sans point : la photo entière.
+// un quart de la photo de côté, gardé dans la photo. Sans point : la photo entière.
 func AutoFrame(pts [][2]float64) [4]float64 {
 	if len(pts) == 0 {
 		return [4]float64{0, 0, 1, 1}
@@ -114,15 +114,14 @@ func AutoFrame(pts [][2]float64) [4]float64 {
 		if d := minSide - (b - a); d > 0 {
 			a, b = a-d/2, b+d/2
 		}
-		a, b = math.Max(0, a), math.Min(1, b)
-		if b-a < minSide { // collé à un bord : on élargit de l'autre côté
-			if a == 0 {
-				b = minSide
-			} else {
-				a = 1 - minSide
-			}
+		// gardé dans la photo en le décalant (sa taille reste), rogné seulement s'il la dépasse
+		if a < 0 {
+			a, b = 0, b-a
 		}
-		return a, b
+		if b > 1 {
+			a, b = a-(b-1), 1
+		}
+		return math.Max(0, a), b
 	}
 	x0, x1 = fit(x0, x1)
 	y0, y1 = fit(y0, y1)
@@ -194,4 +193,20 @@ func (r *Route) FramePoints(routes []*Route) [][2]float64 {
 		pts = append(pts, s.Points...)
 	}
 	return pts
+}
+
+// HasChoices : une voie au moins du site est choisie.
+func (st *Site) HasChoices() bool { return st.NumChoices() > 0 }
+
+// NumChoices : nombre de voies choisies du site.
+func (st *Site) NumChoices() int {
+	n := 0
+	for _, s := range st.Sectors {
+		for _, r := range s.Routes {
+			if r.Chosen() {
+				n++
+			}
+		}
+	}
+	return n
 }

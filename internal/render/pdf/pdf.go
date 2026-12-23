@@ -48,7 +48,7 @@ const (
 	ScopePage = "page"
 )
 
-// ParseScope décode rc.PDFScope : "" (complet), "front", "sample", "sector:<slug>"
+// ParseScope décode rc.PDFScope : "" (complet), "front", "sample", "choices", "sector:<slug>"
 // ou "sector:<site>/<slug>" (identifiants valides ; le site est facultatif tant
 // que le slug du secteur est unique dans le topo). Pour ce dernier, slug vaut
 // « <site>/<slug> ».
@@ -56,7 +56,7 @@ func ParseScope(s string) (kind, slug string, err error) {
 	switch {
 	case s == "":
 		return "", "", nil
-	case s == ScopeFront || s == ScopeSample:
+	case s == ScopeFront || s == ScopeSample || s == ScopeChoices:
 		return s, "", nil
 	case strings.HasPrefix(s, "sector:"):
 		slug = strings.TrimPrefix(s, "sector:")
@@ -74,7 +74,7 @@ func ParseScope(s string) (kind, slug string, err error) {
 		}
 		return ScopePage, rest, nil
 	}
-	return "", "", fmt.Errorf("périmètre inconnu %q (front, sample, sector:<slug>, sector:<site>/<slug> ou page:<site>/<page>)", s)
+	return "", "", fmt.Errorf("périmètre inconnu %q (front, sample, choices, sector:<slug>, sector:<site>/<slug> ou page:<site>/<page>)", s)
 }
 
 // sampleSector choisit le secteur le plus représentatif du thème : parmi ceux

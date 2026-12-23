@@ -438,8 +438,29 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 					set.Covers[st.Slug] = pdf.CoverPath(cs.OutDir, ts.FileBase())
 				}
 			}
+			// fascicule des voies choisies de chaque site qui en a (lien à l'accueil et sur la page du site)
+			for _, st := range tl.Sites {
+				tb := pdf.BookletTopo(tl, st.Slug)
+				if tb == nil {
+					continue
+				}
+				step("Fascicule des voies choisies " + st.Name + langStep(t, l))
+				cb := rc(sub + "-choix-" + st.Slug)
+				cb.Topo, cb.PDFScope = tb, pdf.ScopeChoices
+				if err := safefs.Adopt(cb.OutDir); err != nil {
+					return fail(err)
+				}
+				if err := (pdf.Renderer{Cover: true}).Render(ctx, cb); err != nil {
+					return fail(i18n.Errorf("fascicule du site %s : %w", st.Name, err))
+				}
+				if set.Booklets == nil {
+					set.Booklets = map[string]string{}
+				}
+				set.Booklets[st.Slug] = filepath.Join(cb.OutDir, tb.FileBase()+".pdf")
+				set.Covers[site.BookletCoverKey(st.Slug)] = pdf.CoverPath(cb.OutDir, tb.FileBase())
+			}
 			if l == t.Lang {
-				sr.PDF, sr.SitePDFs, sr.Covers = set.PDF, set.SitePDFs, set.Covers
+				sr.PDF, sr.SitePDFs, sr.Booklets, sr.Covers = set.PDF, set.SitePDFs, set.Booklets, set.Covers
 			} else {
 				sr.LangPDFs[l] = set
 			}

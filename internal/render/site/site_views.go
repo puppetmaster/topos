@@ -168,6 +168,9 @@ type SiteView struct {
 	Pages []*PageView
 	// PDFHref, PDFSize : PDF du site seul (lien de sa page), relatif à la racine du site.
 	PDFHref, PDFSize string
+	// BookletHref, BookletSize : fascicule des voies choisies du site (bouton de sa page), relatif à la
+	// racine du site ; vides sans fascicule.
+	BookletHref, BookletSize string
 	// Hero : photo de l'en-tête de la page du site : sa vignette, sinon sa couverture,
 	// la première photo de ses secteurs ou son panorama ; nil : aplat.
 	Hero *Image

@@ -26,7 +26,7 @@
         <li><strong>{{.NumRoutes}}</strong> {{$.Labels.routes}}</li>
         {{with .GradeRange}}<li><strong>{{.}}</strong></li>{{end}}
       </ul>
-      {{if or .MapURL .PDFHref}}<p class="hero-actions">{{if .PDFHref}}<a class="button" href="{{$.Root}}{{.PDFHref}}" download type="application/pdf">{{$.Labels.download_site_pdf}} <span class="pdf-size">({{.PDFSize}})</span></a>{{end}}{{if .MapURL}}
+      {{if or .MapURL .PDFHref .BookletHref}}<p class="hero-actions">{{if .PDFHref}}<a class="button" href="{{$.Root}}{{.PDFHref}}" download type="application/pdf">{{$.Labels.download_site_pdf}} <span class="pdf-size">({{.PDFSize}})</span></a>{{end}}{{if .BookletHref}}<a class="button ghost" href="{{$.Root}}{{.BookletHref}}" download type="application/pdf">{{$.Labels.download_booklet}} <span class="pdf-size">({{.BookletSize}})</span></a>{{end}}{{if .MapURL}}
         <a class="button ghost" href="{{.MapURL}}" rel="noopener noreferrer">{{$.Labels.map}}</a>{{end}}</p>{{end}}
     </div>
   </section>

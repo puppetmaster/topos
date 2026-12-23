@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -46,6 +47,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 	}
 	multi := t.MultiSite()
 	front := kind == "" || kind == ScopeFront // couverture, présentation, crédits
+	booklet := kind == ScopeChoices           // fascicule des voies choisies : couverture et fiches seules
 	root := rc.Out
 	if root == nil {
 		var err error
@@ -141,7 +143,10 @@ func BuildData(rc *render.Context) (*Data, error) {
 		d.Panorama.Annots = annots(pano.Annotations, float64(w)/float64(h))
 		d.annotFonts = append(d.annotFonts, render.AnnotFonts(pano.Annotations)...)
 	}
-	if front && d.CoverDesign == nil {
+	if booklet { // couverture générée : « Voies choisies », le site (ou le topo) en sous-titre
+		d.Title, d.Subtitle = choiceLabels(t.Lang)["choices"], t.Title
+	}
+	if (front && d.CoverDesign == nil) || booklet {
 		art, err := coverArt(t, pano, prep)
 		if err != nil {
 			return nil, err
@@ -183,6 +188,26 @@ func BuildData(rc *render.Context) (*Data, error) {
 			}
 			continue
 		}
+		if kind == "" || booklet {
+			var cs []ChoiceSheet
+			for _, s := range st.Sectors {
+				key, imgPrefix := s.Slug, s.Slug
+				if multi {
+					key = st.Slug + "-" + s.Slug
+					imgPrefix = key
+				}
+				sh, err := choiceSheets(rc, st, s, key, imgPrefix, unknownOpener, prep)
+				if err != nil {
+					return nil, err
+				}
+				cs = append(cs, sh...)
+			}
+			sortChoices(cs)
+			d.Choices = append(d.Choices, cs...)
+		}
+		if booklet {
+			continue
+		}
 		var ds0 *Site
 		if multi {
 			if ds0, err = d.siteData(st, kind, front, prep); err != nil {
@@ -213,6 +238,12 @@ func BuildData(rc *render.Context) (*Data, error) {
 	}
 	if kind == ScopePage && len(d.Pages) == 0 {
 		return nil, errors.New("page vide ou introuvable : rien à montrer")
+	}
+	if booklet && len(d.Choices) == 0 {
+		return nil, errors.New("aucune voie choisie : pas de fascicule")
+	}
+	if len(d.Choices) > 0 {
+		maps.Copy(d.Labels, choiceLabels(t.Lang))
 	}
 	if front {
 		d.Legend = legendItems(render.TopoLegend(rc))

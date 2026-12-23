@@ -29,8 +29,12 @@ func TestAutoFrame(t *testing.T) {
 		{nil, [4]float64{0, 0, 1, 1}},
 		// tracé étroit au milieu : marge, puis côté minimal centré
 		{[][2]float64{{0.5, 0.3}, {0.52, 0.7}}, [4]float64{0.385, 0.24, 0.25, 0.52}},
-		// collé au bord gauche : élargi vers la droite, gardé dans la photo
+		// collé aux bords : décalé dans la photo, taille gardée
 		{[][2]float64{{0, 0.9}, {0.02, 1}}, [4]float64{0, 0.75, 0.25, 0.25}},
+		// largeur minimale à un arrondi près (0,585 - 0,335 < 0,25 en flottants)
+		{[][2]float64{{0.45, 0.92}, {0.47, 0.3}}, [4]float64{0.335, 0.24, 0.25, 0.74}},
+		// toute la photo
+		{[][2]float64{{0, 0}, {1, 1}}, [4]float64{0, 0, 1, 1}},
 	} {
 		got := AutoFrame(c.pts)
 		if got != c.want {

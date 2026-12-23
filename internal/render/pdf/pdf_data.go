@@ -72,6 +72,9 @@ type Data struct {
 	// Legend : légende unique du document (render.TopoLegend), sur la page de la table des
 	// secteurs : relais, grande voie, projet, voie fermée, pictogrammes, chemins, zones.
 	Legend []AnnotLegendItem `json:"legend"`
+	// Choices : fiches des voies choisies (voir choices.go), site par site, de la plus notée à la
+	// moins notée ; absentes sans voie choisie (data.json inchangé).
+	Choices []ChoiceSheet `json:"choices,omitempty"`
 }
 
 // CoverData : couverture composée : image (cadrée sur Focus), fond sans image, textes.
