@@ -94,15 +94,17 @@ type introJSON struct {
 
 // topoSaveRequest : état complet de la page (voir model.TopoEdit).
 type topoSaveRequest struct {
-	TopoMTime  int64  `json:"topo_mtime,string"`
-	Title      string `json:"title"`
-	Subtitle   string `json:"subtitle"`
-	Date       string `json:"date"`
-	Lang       string `json:"lang"`
-	Grading    string `json:"grading"`
-	License    string `json:"license"`
-	Cover      string `json:"cover"`
-	CoverTitle *bool  `json:"cover_title"` // absent = oui
+	TopoMTime int64  `json:"topo_mtime,string"`
+	Title     string `json:"title"`
+	Subtitle  string `json:"subtitle"`
+	Date      string `json:"date"`
+	Lang      string `json:"lang"`
+	// Langs : langues publiées en plus de Lang ; absent = inchangées.
+	Langs      *[]string `json:"langs"`
+	Grading    string    `json:"grading"`
+	License    string    `json:"license"`
+	Cover      string    `json:"cover"`
+	CoverTitle *bool     `json:"cover_title"` // absent = oui
 	// CoverDesign : couverture composée ; absent = inchangée, objet vide = retirée.
 	CoverDesign *model.CoverDesign `json:"cover_design"`
 	Banner      *string            `json:"banner"` // absent = inchangée, "" = aucune
@@ -126,7 +128,7 @@ func (s *scope) topoMeta() (map[string]any, error) {
 	}
 	m := map[string]any{
 		"topo_mtime": strconv.FormatInt(t.MTime, 10),
-		"title":      t.Title, "subtitle": t.Subtitle, "date": t.Date, "lang": t.Lang,
+		"title":      t.Title, "subtitle": t.Subtitle, "date": t.Date, "lang": t.Lang, "publish_langs": append([]string{}, t.Langs...),
 		"grading": t.System.Name(), "theme": t.Theme,
 		"license": t.License, "license_url": model.LicenseURL(t.License),
 		"cover": t.Cover, "cover_url": "", "cover_title": t.ShowCoverTitle(), "banner": t.Banner, "banner_url": "",
@@ -278,7 +280,7 @@ func (s *scope) handleTopoMeta(w http.ResponseWriter, r *http.Request) {
 // topoEditFrom traduit la requête de la page Topo en TopoEdit (validé ensuite par le modèle).
 func topoEditFrom(req *topoSaveRequest) model.TopoEdit {
 	e := model.TopoEdit{
-		Title: req.Title, Subtitle: req.Subtitle, Date: req.Date, Lang: req.Lang, Grading: req.Grading,
+		Title: req.Title, Subtitle: req.Subtitle, Date: req.Date, Lang: req.Lang, Langs: req.Langs, Grading: req.Grading,
 		Cover: req.Cover, Banner: req.Banner, CoverTitle: req.CoverTitle == nil || *req.CoverTitle, CoverDesign: req.CoverDesign,
 		License: req.License, PDFPaper: req.PDF.Paper, PDFOrientation: req.PDF.Orientation,
 	}
@@ -342,6 +344,9 @@ func (s *scope) handleTopoSave(w http.ResponseWriter, r *http.Request) {
 	}
 	unlock()
 	s.invalidateLoad()
+	if err == nil {
+		s.carryTranslations(t)
+	}
 	if err != nil {
 		apiWriteError(w, err, "rechargez la page pour récupérer les modifications (vos changements non enregistrés seraient perdus)")
 		return

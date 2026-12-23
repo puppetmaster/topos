@@ -19,7 +19,7 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   langue principale ; les traductions sont rangées à côté des données (`i18n/<langue>.yaml` du topo et de chaque site,
   `intro.<langue>.md`, `pages/<nom>.<langue>.md`), la clé d'une traduction étant le texte d'origine. `croquis check`
   signale les traductions à revoir et celles devenues inutiles, et donne le taux de traduction de chaque langue. Le
-  l'éditeur ne s'en sert pas encore (étape suivante) ; voir docs/format.md, « Traductions ».
+  voir docs/format.md, « Traductions ».
 - Topos multilingues, le site : chaque langue de `langs` a son site, sous `<langue>/` (`en/index.html`,
   `en/secteurs/…`), la langue principale restant à la racine (aucune adresse ne change). Textes traduits, libellés
   dans la langue de la page, et ce qui n'est pas traduit dans la langue principale. Un sélecteur de langue dans
@@ -31,6 +31,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   ses propres PDF, et la publication depuis l'éditeur les construit aussi. Ceux de la langue principale ne changent
   ni de nom ni de place. Le titre du PDF ne reçoit plus « Topo de » quand il finit déjà par « topo »
   (« Burgundy topo »).
+- Topos multilingues, l'éditeur : les langues publiées se cochent dans Informations (« Publier aussi en »). Un onglet
+  Traductions réunit tous les textes du topo, groupés par site et par secteur : le texte d'origine, la traduction
+  (enregistrée pendant la frappe), des filtres « à traduire » et « à revoir », le taux de traduction, et
+  l'introduction et les pages côte à côte. Quand un texte d'origine change, sa traduction le suit, marquée « à
+  revoir » ; annuler la rend à jour. Le panneau d'un secteur indique ce qui reste à traduire, avec un lien vers ses
+  lignes ; le menu Aperçu ouvre la page web et le PDF complet dans chaque langue, et la fenêtre « Pour l'imprimerie »
+  demande la langue.
 
 ## [0.21.0] - 2026-12-23
 

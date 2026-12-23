@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"github.com/puppetmaster/topos/internal/i18n"
 
 	"bytes"
@@ -187,7 +188,9 @@ func (t *Topo) GradeImpact(sys grade.System) GradeImpact {
 // défaut retire la clé du YAML.
 type TopoEdit struct {
 	Title, Subtitle, Date, Lang, Grading string
-	Cover                                string
+	// Langs : langues publiées en plus de Lang (voir Topo.Langs). Nil = ne pas toucher ; vide = clé retirée.
+	Langs *[]string
+	Cover string
 	// Banner : image de l'en-tête du site web. Nil = ne pas toucher ; vide = clé retirée.
 	Banner *string
 	// CoverTitle : superposer titre et auteurs à la couverture (défaut : oui, clé retirée).
@@ -287,6 +290,21 @@ func (e *TopoEdit) validate() error {
 	}
 	if !ValidLang(e.Lang) {
 		return i18n.Errorf("langue %q inconnue (%s)", e.Lang, strings.Join(Langs, "|"))
+	}
+	if e.Langs != nil {
+		main := cmp.Or(e.Lang, DefaultLang)
+		seen := map[string]bool{}
+		for _, l := range *e.Langs {
+			switch {
+			case !inList(Langs, l):
+				return i18n.Errorf("langue %q inconnue (%s)", l, strings.Join(Langs, "|"))
+			case l == main:
+				return i18n.Errorf("langs : %s est déjà la langue principale (lang)", l)
+			case seen[l]:
+				return i18n.Errorf("langs : %s en double", l)
+			}
+			seen[l] = true
+		}
 	}
 	if e.Grading != "" {
 		if _, err := grade.Get(e.Grading); err != nil {
@@ -550,6 +568,18 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 	setStr(root, "subtitle", strings.TrimSpace(e.Subtitle), true, topoKeyOrder)
 	setStr(root, "date", strings.TrimSpace(e.Date), true, topoKeyOrder)
 	setDefaulted(root, "lang", e.Lang, DefaultLang)
+	if e.Langs != nil {
+		if len(*e.Langs) == 0 {
+			mapDel(root, "langs")
+		} else {
+			seq := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+			for _, l := range *e.Langs {
+				seq.Content = append(seq.Content, scalarNode(l, "!!str"))
+			}
+			mapSet(root, "langs", seq, topoKeyOrder)
+			raiseFormat(root, FormatLangs)
+		}
+	}
 	setDefaulted(root, "grading", strings.ToLower(e.Grading), DefaultGrading)
 	setStr(root, "license", strings.TrimSpace(e.License), true, topoKeyOrder)
 

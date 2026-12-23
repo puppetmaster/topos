@@ -537,6 +537,9 @@ func (s *scope) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = s.raiseSectorFormat(st.Slug, sec.Slug)
 	}
+	if err == nil {
+		s.carryTranslations(t)
+	}
 	if err != nil {
 		apiWriteError(w, err, "rechargez le secteur pour récupérer ses modifications (vos changements non enregistrés seraient perdus)")
 		return

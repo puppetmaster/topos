@@ -194,7 +194,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
 
   function formFrom(m) {
     return {
-      title: m.title, subtitle: m.subtitle || '', date: m.date || '', lang: m.lang, grading: m.grading,
+      title: m.title, subtitle: m.subtitle || '', date: m.date || '', lang: m.lang, langs: m.publish_langs || [], grading: m.grading,
       license: m.license || '',
       cover: m.cover || '', coverURL: m.cover_url || '', coverDesign: m.cover_design || {},
       banner: m.banner || '', bannerURL: m.banner_url || '',
@@ -211,7 +211,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
   function bodyFrom(f) {
     return {
       ...(meta.multi ? {} : { parking: geoBody(f.parking), foot: geoBody(f.foot) }), // à plusieurs sites : propres à chaque site
-      title: f.title, subtitle: f.subtitle, date: f.date, lang: f.lang, grading: f.grading, license: f.license,
+      title: f.title, subtitle: f.subtitle, date: f.date, lang: f.lang, langs: f.langs, grading: f.grading, license: f.license,
       cover: f.cover, cover_design: f.coverDesign || {}, banner: f.banner,
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
@@ -295,6 +295,21 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     } },
       options.map(([v, t]) => h('option', { value: v, selected: v === F[key] }, t)));
     return fld(label, sel);
+  }
+  // Langues publiées en plus de la langue principale : un site et un PDF par langue ; les textes se traduisent dans
+  // l'onglet Traductions.
+  function langsField() {
+    const others = meta.langs.filter(l => l !== F.lang);
+    if (!others.length) return null;
+    const box = l => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: F.langs.includes(l), onchange: e => {
+      F.langs = e.target.checked ? [...F.langs, l] : F.langs.filter(x => x !== l);
+      changed(true); buildBody();
+    } }), ' ' + langName(l));
+    return h('div', { class: 'fld', id: 'fld-langs' }, h('span', { class: 'lbl' }, tr('Publier aussi en')),
+      h('div', { class: 'chks' }, others.map(box)),
+      h('p', { class: 'note' }, F.langs.length
+        ? [tr('Un site et un PDF dans chaque langue. Les textes se traduisent dans '), h('a', { href: topoURL(key, '_traductions') }, tr('Traductions')), '.']
+        : tr('Le topo reste dans sa seule langue.')));
   }
   // ----- système de cotation : essai à blanc -----
   let impact = null, impactSeq = 0, impactTimer = 0;
@@ -507,7 +522,12 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
         textField('subtitle', tr('Sous-titre'), { max: lim.subtitle }),
         h('div', { class: 'row2' },
           textField('date', tr('Date de parution'), { placeholder: 'AAAA-MM', max: 10, spell: false }),
-          selectField('lang', tr('Langue'), meta.langs.map(l => [l, langName(l)]))),
+          selectField('lang', tr('Langue'), meta.langs.map(l => [l, langName(l)]), () => {
+            // la langue principale n'est pas une traduction : retirée des langues publiées en plus
+            if (F.langs.includes(F.lang)) { F.langs = F.langs.filter(l => l !== F.lang); changed(true); }
+            buildBody();
+          })),
+        langsField(),
         grading, el.gradeWarn),
       Object.assign(card(tr('Format du PDF'),
         h('div', { class: 'row2' },
@@ -587,7 +607,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
     load: () => api('/api/topo/meta'),
     reload: async m => { await refreshTopo(); adopt(m); },
     rebuild: () => { buildBody(); validate(); refreshUI(); },
-    diff: m => Autosave.diffFields(formFrom(m), F, { title: tr('Titre'), subtitle: tr('Sous-titre'), date: tr('Date'), lang: tr('Langue'), grading: tr('Système de cotation'), license: tr('Licence'), cover: tr('Couverture'), coverDesign: tr('Couverture composée'),
+    diff: m => Autosave.diffFields(formFrom(m), F, { title: tr('Titre'), subtitle: tr('Sous-titre'), date: tr('Date'), lang: tr('Langue'), langs: tr('Publier aussi en'), grading: tr('Système de cotation'), license: tr('Licence'), cover: tr('Couverture'), coverDesign: tr('Couverture composée'),
       panoImage: tr('Panorama'), panoCaption: tr('Légende du panorama'), banner: tr('Bannière du site web'), lat: tr('Latitude'), lon: tr('Longitude'), parking: tr('Parking'), foot: tr('Pied de la falaise'), pdfPaper: tr('Papier'), pdfOri: tr('Orientation du PDF'), authors: tr('Auteurs'), intro: tr('Introduction') }),
     keep: m => {
       mtime = m.topo_mtime; introMTime = m.intro.mtime; introLoaded = m.intro.text; savedKey = '';

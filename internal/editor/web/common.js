@@ -363,7 +363,27 @@ const redoBtn = fn => ibtn(arrowIco(['M10.5 3.5l3 3-3 3', 'M13.2 6.5H6.5a3.5 3.5
 // PDF complet du topo. Avec --pdf, le serveur le tient à jour : on l'ouvre. Sinon il est construit à la demande
 // (POST /api/pdf, 10 à 30 s) ; une seule construction à la fois, un deuxième clic attend la même.
 const fullPDFAvailable = () => !!(topo && CTX.topo && (topo.pdf || topo.typst));
+// langues publiées du topo, la principale d'abord (une seule : topo monolingue)
+const topoLangs = () => (topo && topo.langs && topo.langs.length ? topo.langs : [topo && topo.lang || 'fr']);
 let pdfRun = null;
+// PDF complet dans une autre langue publiée : toujours construit à la demande (POST /api/pdf {lang})
+function langPDF(lang) {
+  const tab = window.open('', '_blank');
+  if (tab) { tab.opener = null; try { tab.document.title = 'PDF'; tab.document.body.textContent = tr('Construction du PDF…'); } catch (e) { /* onglet fermé */ } }
+  if (pdfRun) { toast(tr('Une construction de PDF est déjà en cours…')); if (tab) tab.close(); return Promise.resolve(); }
+  const t0 = Date.now();
+  const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, tr('Construction du PDF… 0 s')));
+  document.body.append(bar);
+  const tick = setInterval(() => { bar.lastChild.textContent = tr('Construction du PDF… ') + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
+  pdfRun = api('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang }) })
+    .finally(() => { clearInterval(tick); bar.remove(); pdfRun = null; });
+  return pdfRun.then(res => {
+    if (tab && !tab.closed) tab.location.href = ctxURL(res.url); else window.open(ctxURL(res.url), '_blank', 'noopener');
+  }, e => {
+    try { if (tab) tab.close(); } catch (x) { /* ignoré */ }
+    toast(tr('PDF : ') + e.message, 'err');
+  });
+}
 function fullPDF() {
   // l'onglet s'ouvre tout de suite (un clic ; après la construction le navigateur pourrait bloquer l'ouverture)
   const tab = window.open('', '_blank');
@@ -421,6 +441,10 @@ async function printDialog() {
   const spineBox = h('label', { class: 'dlgfield', hidden: !saved.spine }, tr('Épaisseur du dos donnée par l\'imprimeur, en mm'), spineIn);
   const paperVal = () => (paperSel.value === 'other' ? mmVal(paperMM.value) : +paperSel.value);
   const spineVal = () => (hasSpine.checked ? mmVal(spineIn.value) : 0);
+  // topo publié en plusieurs langues : les fichiers d'une seule, mis en page à part
+  const langs = topoLangs();
+  const langSel = langs.length > 1 ? h('select', { 'aria-label': tr('Langue') },
+    langs.map(l => h('option', { value: l, selected: l === (saved.lang || langs[0]) }, langName(l)))) : null;
   const v = await dialog({
     title: tr('Fichiers pour l\'imprimerie'), confirm: tr('Préparer et télécharger'), wide: true,
     body: ctl => {
@@ -428,6 +452,7 @@ async function printDialog() {
       paperSel.onchange = sync; paperMM.oninput = sync; hasSpine.onchange = () => { sync(); if (hasSpine.checked) spineIn.focus(); }; spineIn.oninput = sync;
       return [
         h('p', null, tr('Pour une reliure dos carré collé : les pages intérieures (fond perdu de 3 mm, marge de reliure, nombre de pages pair, images en haute définition) et la couverture à plat (4e de couverture, dos, 1re), avec un récapitulatif à transmettre à l\'imprimeur. Une archive zip, rien n\'est publié.')),
+        langSel ? h('label', { class: 'dlgfield' }, tr('Langue'), langSel) : null,
         h('h3', { class: 'dlgsub' }, tr('Le dos du livre')),
         h('p', { class: 'note' }, tr('Sa largeur dépend du nombre de pages et du papier : choisissez le papier prévu, topo calcule le dos. Si vous ne savez pas, gardez le premier choix. ') +
           tr('Quand l\'imprimeur vous annonce l\'épaisseur exacte (dans son devis ou son gabarit de couverture), donnez-la : seule la couverture change.')),
@@ -444,6 +469,7 @@ async function printDialog() {
   });
   if (!v) return;
   const req = { spine: spineVal(), paper: paperVal(), pdfx: x4.checked };
+  if (langSel && langSel.value !== langs[0]) req.lang = langSel.value;
   try { localStorage.setItem(PRINT_KEY + CTX.topo, JSON.stringify(req)); } catch (e) { /* stockage indisponible */ }
   const t0 = Date.now();
   const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, tr('Préparation pour l\'imprimerie… 0 s')));
@@ -501,7 +527,11 @@ function previewMenu(o, web) {
     // le bouton « PDF » de la barre fait la même chose : l'entrée ne sert que s'il est caché (téléphone)
     o.pv && !o.pv.offsetParent ? { label: PV.isOpen() ? tr('Masquer l\'aperçu PDF') : tr('Aperçu PDF à côté de la page'), note: tr('raccourci : P'), onclick: () => PV.toggle() } : null,
     web == null ? null : { label: tr('Voir la page web'), note: tr('dans un nouvel onglet'), onclick: () => window.open(previewURL(web), '_blank', 'noopener') },
+    // topo publié en plusieurs langues : la même page dans chaque autre langue (sous /<langue>/)
+    ...(web == null ? [] : topoLangs().slice(1).map(l => ({ label: tr('Voir la page web en ') + langName(l), note: tr('dans un nouvel onglet'),
+      onclick: () => window.open(previewURL('/' + l + (web.startsWith('/') ? web : '/' + web)), '_blank', 'noopener') }))),
     fullPDFAvailable() ? { label: tr('PDF complet'), note: topo.pdf ? tr('toutes les pages') : tr('construit à la demande'), onclick: () => fullPDF() } : null,
+    ...(fullPDFAvailable() && topo.typst ? topoLangs().slice(1).map(l => ({ label: tr('PDF complet en ') + langName(l), note: tr('construit à la demande'), onclick: () => langPDF(l) })) : []),
     (fullPDFAvailable() && topo.typst) || siteExportAvailable() ? '-' : null,
     fullPDFAvailable() && topo.typst ? { label: tr('Pour l\'imprimerie…'), note: tr('fichiers à télécharger'), onclick: () => printDialog() } : null,
     siteExportAvailable() ? { label: tr('Télécharger le site…'), note: tr('archive zip, sans compte'), onclick: () => siteExport() } : null,
