@@ -96,7 +96,7 @@ func choiceSheets(rc *render.Context, st *model.Site, s *model.Sector, key, imgP
 		c := r.Choice
 		sh := ChoiceSheet{
 			Sector: s.Name, SectorKey: key, Orientation: s.Orientation, SectorRoutes: len(s.Routes),
-			Route: pdfRoute(rc, st, s, r, unknownOpener), Draws: c.Draws, Label: i18n.T(rc.Topo.Lang, model.ChoiceLabels[c.Draws]),
+			Route: pdfRoute(rc, st, s, r, unknownOpener), Draws: c.Draws, Label: i18n.T(rc.Topo.Lang, model.ChoiceLabel(c.Draws)),
 			Full: c.FullPage(), Why: mdtypst.Blocks(c.Why), Crux: mdtypst.Blocks(c.Crux), Tips: mdtypst.Blocks(c.Tips),
 			Length: r.EffLength(), Openers: append([]string{}, r.Openers...),
 		}

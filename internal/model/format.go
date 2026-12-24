@@ -31,7 +31,8 @@ import (
 // abréviation d'un secteur (`abbr:`) et sous-secteurs (`part:` d'une photo).
 // Format 4 : place d'une vue zoomée dans sa vue d'ensemble (`zoom:` d'une photo).
 // Format 5 : langues publiées en plus de la langue principale (`langs:` de topo.yaml, voir translate.go).
-// Format 6 : adresse du site publié (`url:` de topo.yaml, voir publish.go).
+// Format 6 : adresse du site publié (`url:` de topo.yaml, voir publish.go) et voies choisies (`choice:` d'une voie :
+// dégaines, pourquoi, pas clé, conseils, cadre de la fiche ; voir choice.go) et fascicule (`booklet:` de `pdf`).
 const FormatVersion = 6
 
 // FormatZoom : premier format qui connaît `zoom:` (photos).
