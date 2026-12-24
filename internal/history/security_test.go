@@ -122,6 +122,11 @@ func TestAllowedKey(t *testing.T) {
 		"include.path": false, "includeif.gitdir:/x.path": false, "includeif.onbranch:main.path": false,
 		"remote.origin.vcs": false, "core.alternaterefscommand": false, "core.attributesfile": false,
 		"core.worktree": false, "extensions.worktreeconfig": false,
+		// réglages inoffensifs écrits par d'autres outils : un dépôt qui les porte s'ouvre
+		"branch.main.vscode-merge-base": true, "branch.x.gh-merge-base": true, "gc.auto": true,
+		"maintenance.auto": true, "maintenance.gc.enabled": true, "core.excludesfile": true,
+		"extensions.objectformat": true, "color.ui": true, "color.diff.meta": true,
+		"submodule.x.url": false, "commit.gpgsign": false,
 		// refusées : inconnues, ou forme anormale
 		"truc.machin": false, "core.inconnue": false, "remote.url": false, "user.x.name": false, "core": false, "": false,
 	} {

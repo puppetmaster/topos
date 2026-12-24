@@ -125,17 +125,34 @@ var permitted = map[string]map[string]bool{
 	"core": set("repositoryformatversion", "filemode", "bare", "logallrefupdates", "ignorecase",
 		"precomposeunicode", "symlinks", "autocrlf", "eol", "safecrlf", "quotepath", "trustctime",
 		"checkstat", "untrackedcache", "protectntfs", "protecthfs", "longpaths", "abbrev", "compression",
+		// fichiers lus (motifs d'exclusion, attributs) ou optimisations : rien n'est lancé
+		"excludesfile", "sparsecheckout", "sparsecheckoutcone", "whitespace",
+		"commentchar", "commentstring", "splitindex", "preloadindex", "fscache", "multipackindex",
+		"commitgraph", "packedgitlimit", "packedgitwindowsize", "deltabasecachelimit", "bigfilethreshold",
+		"warnambiguousrefs", "fsyncmethod", "fsync", "checkroundtripencoding", "notesref",
 		// neutralisés par run (option -c, environnement) : tolérés
 		"hookspath", "fsmonitor", "editor", "pager"),
-	"remote": set("url", "pushurl", "fetch", "push", "tagopt", "prune", "mirror"),
-	"branch": set("remote", "merge", "rebase", "pushremote", "description"),
-	"user":   set("name", "email", "signingkey"),
-	"pull":   set("rebase", "ff"),
-	"push":   set("default", "autosetupremote", "followtags"),
-	"fetch":  set("prune", "prunetags"),
-	"merge":  set("ff"),
-	"diff":   set("renames"),
-	"init":   set("defaultbranch"),
+	"remote": set("url", "pushurl", "fetch", "push", "tagopt", "prune", "mirror", "promisor",
+		"partialclonefilter", "skipdefaultupdate", "skipfetchall", "prunetags"),
+	// branch.<nom>.* : aucune variable de branche ne lance de programme ; des outils en
+	// ajoutent (VS Code : vscode-merge-base, GitHub CLI : gh-merge-base…)
+	"branch": set("*"),
+	"user":   set("name", "email", "signingkey", "useconfigonly"),
+	// entretien automatique (gc.auto, maintenance.<tâche>.enabled…) : aucun programme nommé
+	"gc":          set("*"),
+	"maintenance": set("*"),
+	// extensions du format de dépôt ; pas worktreeconfig, qui fait lire un second fichier
+	// de configuration (config.worktree) que cette vérification ne voit pas
+	"extensions": set("objectformat", "refstorage", "partialclone", "preciousobjects", "noop"),
+	// affichage seulement
+	"color": set("*"),
+	"gui":   set("*"),
+	"pull":  set("rebase", "ff"),
+	"push":  set("default", "autosetupremote", "followtags"),
+	"fetch": set("prune", "prunetags"),
+	"merge": set("ff"),
+	"diff":  set("renames"),
+	"init":  set("defaultbranch"),
 	// git-lfs : le filtre lui-même (filter.lfs.*) reste refusé ; ici seulement des constats
 	"lfs": set("repositoryformatversion"),
 }
@@ -151,6 +168,10 @@ func set(names ...string) map[string]bool {
 // subsectioned : sections dont la clé porte un sous-nom (remote.<nom>.url, branch.<nom>.merge).
 var subsectioned = map[string]bool{"remote": true, "branch": true}
 
+// optionalSub : sections dont la clé peut porter un sous-nom ou non (maintenance.auto et
+// maintenance.gc.enabled, color.ui et color.diff.meta).
+var optionalSub = map[string]bool{"maintenance": true, "color": true, "gc": true}
+
 // allowedKey : la clé de configuration (nom tel que git le liste) fait-elle partie des
 // réglages permis ?
 func allowedKey(k string) bool {
@@ -165,14 +186,14 @@ func allowedKey(k string) bool {
 	}
 	name := rest
 	if i := strings.LastIndexByte(rest, '.'); i >= 0 {
-		if !subsectioned[section] || i == 0 {
+		if !(subsectioned[section] || optionalSub[section]) || i == 0 {
 			return false // sous-nom là où il n'y en a pas : inconnu
 		}
 		name = rest[i+1:]
 	} else if subsectioned[section] {
 		return false
 	}
-	return names[name]
+	return names[name] || names["*"]
 }
 
 // checkLocalConfig refuse un dépôt dont la configuration locale sort de la liste blanche.
