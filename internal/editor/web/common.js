@@ -82,10 +82,24 @@ window.croquisFlush = async () => {
 function toast(msg, kind, action) {
   let box = $('#toasts');
   if (!box) { box = h('div', { id: 'toasts', 'aria-live': 'polite' }); document.body.append(box); }
-  const t = h('div', { class: 'toast ' + (kind || '') }, msg);
+  // le même message déjà affiché n'est pas répété
+  if (!action && [...box.children].some(c => c.dataset.msg === msg && c.dataset.kind === (kind || ''))) return;
+  const t = h('div', { class: 'toast ' + (kind || ''), 'data-msg': msg, 'data-kind': kind || '' }, msg);
   if (action) t.append(' ', h('button', { type: 'button', class: 'toastbtn', onclick: () => { t.remove(); action.onclick(); } }, action.label));
   box.append(t);
   setTimeout(() => t.remove(), kind === 'err' ? 7000 : action || kind === 'info' ? 8000 : 2600);
+}
+
+// Bandeau persistant « serveur injoignable » (un seul, quel que soit le nombre de requêtes qui échouent) : chaque
+// fonction qui détecte la coupure l'allume sous sa clé et l'éteint à sa première réussite.
+const netFails = new Set();
+function netDown(key, on) {
+  if (on) netFails.add(key); else netFails.delete(key);
+  let b = $('#netbanner');
+  if (!netFails.size) { if (b) b.remove(); return; }
+  if (b) return;
+  b = h('div', { id: 'netbanner', class: 'netbanner', role: 'status' }, tr('Serveur injoignable : nouvel essai en cours…'));
+  document.body.append(b);
 }
 
 const isTyping = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -367,7 +381,10 @@ const fullPDFAvailable = () => !!(topo && CTX.topo && (topo.pdf || topo.typst));
 const topoLangs = () => (topo && topo.langs && topo.langs.length ? topo.langs : [topo && topo.lang || 'fr']);
 let pdfRun = null;
 // PDF complet dans une autre langue publiée : toujours construit à la demande (POST /api/pdf {lang})
-function langPDF(lang) {
+function langPDF(lang) { return builtPDF({ lang }); }
+// fascicule des voies choisies d'un site : construit à la demande (POST /api/pdf {booklet}), sans publication
+function bookletPDF(site) { return builtPDF({ booklet: site }); }
+function builtPDF(req) {
   const tab = window.open('', '_blank');
   if (tab) { tab.opener = null; try { tab.document.title = 'PDF'; tab.document.body.textContent = tr('Construction du PDF…'); } catch (e) { /* onglet fermé */ } }
   if (pdfRun) { toast(tr('Une construction de PDF est déjà en cours…')); if (tab) tab.close(); return Promise.resolve(); }
@@ -375,7 +392,7 @@ function langPDF(lang) {
   const bar = h('div', { class: 'pdfbusy', role: 'status' }, h('span', { class: 'pvdot', 'aria-hidden': 'true' }), h('span', null, tr('Construction du PDF… 0 s')));
   document.body.append(bar);
   const tick = setInterval(() => { bar.lastChild.textContent = tr('Construction du PDF… ') + Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
-  pdfRun = api('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang }) })
+  pdfRun = api('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req) })
     .finally(() => { clearInterval(tick); bar.remove(); pdfRun = null; });
   return pdfRun.then(res => {
     if (tab && !tab.closed) tab.location.href = ctxURL(res.url); else window.open(ctxURL(res.url), '_blank', 'noopener');
@@ -522,6 +539,9 @@ async function siteExport() {
     ] });
   } catch (e) { toast(tr('Site : ') + e.message, 'err'); }
 }
+// fascicules des voies choisies : une entrée par site qui en a
+const bookletSites = () => (fullPDFAvailable() && topo.typst ? (topo.sites || []).filter(st => st.booklet) : []);
+const bookletItems = () => bookletSites().map(st => ({ label: tr('Fascicule (site {0})', st.name), note: tr('voies choisies, construit à la demande'), onclick: () => bookletPDF(st.slug) }));
 function previewMenu(o, web) {
   const items = () => [
     // le bouton « PDF » de la barre fait la même chose : l'entrée ne sert que s'il est caché (téléphone)
@@ -532,6 +552,7 @@ function previewMenu(o, web) {
       onclick: () => window.open(previewURL('/' + l + (web.startsWith('/') ? web : '/' + web)), '_blank', 'noopener') }))),
     fullPDFAvailable() ? { label: tr('PDF complet'), note: topo.pdf ? tr('toutes les pages') : tr('construit à la demande'), onclick: () => fullPDF() } : null,
     ...(fullPDFAvailable() && topo.typst ? topoLangs().slice(1).map(l => ({ label: tr('PDF complet en ') + langName(l), note: tr('construit à la demande'), onclick: () => langPDF(l) })) : []),
+    ...bookletItems(),
     (fullPDFAvailable() && topo.typst) || siteExportAvailable() ? '-' : null,
     fullPDFAvailable() && topo.typst ? { label: tr('Pour l\'imprimerie…'), note: tr('fichiers à télécharger'), onclick: () => printDialog() } : null,
     siteExportAvailable() ? { label: tr('Télécharger le site…'), note: tr('archive zip, sans compte'), onclick: () => siteExport() } : null,

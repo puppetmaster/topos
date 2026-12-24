@@ -87,6 +87,7 @@ const pref = (k, v) => { try { localStorage.setItem('topo.edit.' + k, v ? '1' : 
 const WARN_MAX = 200, WARN_COLOR = '#b3001b';
 
 const grades = new Map(); // cotation -> {band,color,text}
+const gradesLate = new Set(); // cotations dont la vérification a échoué faute de réseau (relancée : sector-list.js)
 
 // dernière géométrie calculée par le serveur pour la photo affichée : id de voie -> {d, grade_pos}
 let layout = new Map(), layoutSig = '';
@@ -264,7 +265,7 @@ function snapshot() {
     const fix = (patch, why) => { out = { ...out, ...patch }; probs.push(why); };
     if ([r.line, ...r.lines].some(l => l && l.points.length === 1)) fix({ line: sr ? sr.line : null, lines: sr ? sr.lines : [] }, tr('le tracé de la ') + lab + tr(' n\'a qu\'un point (il en faut 2 au moins)'));
     const gs = gradeState(r.grade);
-    if (gs !== 'ok') fix({ grade: sr ? sr.grade : '' }, gs === 'bad' ? tr('cotation illisible « {0} » ({1})', r.grade, lab) : tr('cotation de la ') + lab + tr(' en cours de vérification'));
+    if (gs !== 'ok') fix({ grade: sr ? sr.grade : '' }, gs === 'bad' ? tr('cotation illisible « {0} » ({1})', r.grade, lab) : gradesLate.has(r.grade.trim()) ? tr('cotation non vérifiée : serveur injoignable ({0})', lab) : tr('cotation de la ') + lab + tr(' en cours de vérification'));
     if ((r.warning || '').length > WARN_MAX) fix({ warning: sr ? sr.warning : '' }, tr('interdiction trop longue ({0} : {1} signes au plus)', lab, WARN_MAX));
     if (r.pitches.some(pi => !pi.grade.trim() || gradeState(pi.grade) !== 'ok')) {
       pitchSubst[i] = true;

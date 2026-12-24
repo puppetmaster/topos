@@ -161,3 +161,38 @@ func TestDefaultDir(t *testing.T) {
 		t.Errorf("TOPO_CACHE_DIR ignoré : %q", d)
 	}
 }
+
+// TestPurgeCutouts : les PNG détourés et les marqueurs -nocut sont purgés comme les variantes JPEG, et comptés
+// dans le plafond de taille.
+func TestPurgeCutouts(t *testing.T) {
+	const (
+		cutOld = "dddddddddddddddddddddddd-400.png"
+		cutNew = "eeeeeeeeeeeeeeeeeeeeeeee-400.png"
+		noCut  = "ffffffffffffffffffffffff-nocut"
+	)
+	dir := t.TempDir()
+	fakeVariant(t, dir, cutOld, 10, 90*24*time.Hour)
+	fakeVariant(t, dir, noCut, 1, 90*24*time.Hour)
+	fakeVariant(t, dir, cutNew, 100, time.Hour)
+	fakeVariant(t, dir, nOther, 10, 400*24*time.Hour)
+	c := &Cache{Dir: dir}
+	defer func() { _ = c.Close() }()
+	res, err := c.Purge(DefaultMaxAge, 0)
+	if err != nil || res.Removed != 2 || res.Kept != 1 {
+		t.Fatalf("par âge : %+v %v", res, err)
+	}
+	for name, want := range map[string]bool{cutOld: false, noCut: false, cutNew: true, nOther: true} {
+		if _, err := os.Stat(filepath.Join(dir, name)); (err == nil) != want {
+			t.Errorf("%s : présent=%v ; attendu %v", name, err == nil, want)
+		}
+	}
+	// par taille : le PNG détouré compte dans le total
+	fakeVariant(t, dir, nOld, 100, 10*24*time.Hour)
+	res, err = c.Purge(0, 150)
+	if err != nil || res.Removed != 1 || res.KeptBytes != 100 {
+		t.Fatalf("par taille : %+v %v", res, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, nOld)); err == nil {
+		t.Error("le plus ancien (jpg) devait partir")
+	}
+}

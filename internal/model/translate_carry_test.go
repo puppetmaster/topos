@@ -102,3 +102,29 @@ func TestTopoEditLangs(t *testing.T) {
 		}
 	}
 }
+
+// Invariant : chaque texte de SiteTexts a un emplacement dans TextSlots, y compris why, crux et tips d'une voie choisie.
+func TestTextSlotsCoverSiteTexts(t *testing.T) {
+	dir := demoCopy(t)
+	tp, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := tp.Sites[0]
+	r := st.Sectors[0].Routes[0]
+	r.Choice = &Choice{Draws: 2, Why: "Pourquoi choisie ZZ1", Crux: "Le pas clé ZZ2", Tips: "Conseils ZZ3"}
+	slots := map[string]bool{}
+	for _, v := range st.TextSlots() {
+		slots[v] = true
+	}
+	for _, tx := range st.SiteTexts(".") {
+		if !slots[tx.Text] {
+			t.Errorf("texte sans emplacement : %q (%s)", tx.Text, tx.Where)
+		}
+	}
+	for _, w := range []string{"Pourquoi choisie ZZ1", "Le pas clé ZZ2", "Conseils ZZ3"} {
+		if !slots[w] {
+			t.Errorf("fiche choisie sans emplacement : %q", w)
+		}
+	}
+}

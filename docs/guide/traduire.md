@@ -48,6 +48,13 @@ Pour l'introduction et les pages, c'est pareil : un changement de l'original mar
 - Le PDF de chaque langue porte le code de la langue dans son nom (`mon-topo.en.pdf`) ; s'il est joint au site,
   chaque langue a le sien.
 
+## Publier un topo traduit
+
+Le bouton **Publier** (et `croquis build`) construit et met en ligne **toutes** les langues publiées (`langs:`, case
+« Publier aussi en » de l'onglet Informations) : la page web dans la langue principale à la racine, les autres sous
+`/<langue>/` (par exemple `https://moi.github.io/mon-topo/en/`), et les PDF de chaque langue (`mon-topo.en.pdf`) quand
+le PDF est joint au site. Rien d'autre à faire : la traduction part en ligne avec le reste.
+
 ## En ligne de commande
 
 `croquis build` construit toutes les langues publiées : la page web dans `build/site/` (et `build/site/en/`), les PDF
@@ -56,7 +63,7 @@ dans `build/pdf/` et `build/en/pdf/`, les fichiers d'imprimerie dans `build/prin
 `croquis check` donne l'avancement de chaque langue et ce qui est à revoir :
 
 ```text
-information: topo.yaml: en: 17 text(s) translated out of 17 (100 %), 0 to review
+information: topo.yaml: en : 17 texte(s) traduit(s) sur 17 (100 %), 0 à revoir
 ```
 
 ## Avec un traducteur : le catalogue `.po`
@@ -69,7 +76,8 @@ l'éditeur, boutons « Exporter (.po) » et « Importer un .po… » de l'onglet
 croquis translations export mon-topo
 ```
 
-écrit `mon-topo.en.po` dans le dossier courant (`-o` pour un autre nom, `-lang` si le topo est publié en
+écrit `<identifiant du titre du topo>.en.po` dans le dossier courant (par exemple `topo-de-demonstration.en.po` pour
+le topo `demo`, dont le titre est « Topo de démonstration » ; `-o mon-topo.en.po` pour un autre nom, `-lang` si le topo est publié en
 plusieurs langues). Le catalogue contient chaque texte avec sa traduction actuelle, l'introduction et les pages (en
 Markdown, à garder tel quel), une note pour les noms propres et pour le secteur de chaque texte ; les traductions à
 revoir y sont « fuzzy », avec le texte qui avait été traduit.
@@ -77,7 +85,7 @@ revoir y sont « fuzzy », avec le texte qui avait été traduit.
 Une fois le catalogue traduit :
 
 ```bash
-croquis translations import mon-topo.en.po mon-topo
+croquis translations import topo-de-demonstration.en.po mon-topo
 ```
 
 écrit les traductions qui ont changé, comme si elles avaient été tapées dans l'éditeur. Une traduction laissée

@@ -68,6 +68,9 @@ public class MainActivity extends Activity {
     // que l'éditeur s'arrête ni perde une connexion en cours. TopoService (service au premier plan) garde le
     // processus en vie tant que l'éditeur tourne.
     private static volatile Process server;
+    // arrêt demandé, ancien processus pas encore terminé : on ne relance qu'après (deux éditeurs sur un même
+    // dossier se disputeraient ses fichiers) ; le fil d'arrêt relance alors lui-même
+    private static volatile boolean stopping;
     private static volatile String serverDir;
     private static volatile String readyURL; // adresse annoncée par TOPO_READY (avec le jeton)
     private static final ArrayDeque<String> log = new ArrayDeque<>();
@@ -234,6 +237,7 @@ public class MainActivity extends Activity {
             toast(getString(R.string.download_refused, name));
             return;
         }
+        File part = null;
         try {
             File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
             if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception(getString(R.string.downloads_missing));
@@ -244,16 +248,22 @@ public class MainActivity extends Activity {
             String cookie = CookieManager.getInstance().getCookie(url);
             if (cookie != null) c.setRequestProperty("Cookie", cookie);
             if (c.getResponseCode() != HttpURLConnection.HTTP_OK) throw new Exception("HTTP " + c.getResponseCode());
+            // écrit dans « .part » puis renomme : un téléchargement interrompu ne laisse jamais un fichier
+            // tronqué sous le vrai nom, ni n'écrase un fichier déjà complet
             File out = new File(dir, name);
-            try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(out)) {
+            part = new File(dir, name + ".part");
+            try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(part)) {
                 byte[] buf = new byte[64 * 1024];
                 int n;
                 while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
             } finally {
                 c.disconnect();
             }
+            if (!part.renameTo(out)) throw new Exception(getString(R.string.downloads_missing));
+            part = null;
             toast(getString(R.string.downloaded, name));
         } catch (Exception e) {
+            if (part != null) part.delete();
             toast(getString(R.string.download_failed, name, e.getMessage()));
         }
     }
@@ -274,7 +284,7 @@ public class MainActivity extends Activity {
 
     /** Démarre l'éditeur s'il ne tourne pas et que rien n'attend une réponse (autorisation, dossier). */
     private void maybeStart() {
-        if (server != null || (dialog != null && dialog.isShowing())) return;
+        if (server != null || stopping || (dialog != null && dialog.isShowing())) return;
         if (!Environment.isExternalStorageManager()) {
             askAllFiles();
             return;
@@ -495,13 +505,20 @@ public class MainActivity extends Activity {
         readyURL = null;
         c.getApplicationContext().stopService(new Intent(c.getApplicationContext(), TopoService.class));
         if (p == null) return;
+        stopping = true;
         p.destroy(); // SIGTERM : arrêt propre
         new Thread(() -> {
             try {
-                if (!p.waitFor(10, TimeUnit.SECONDS)) p.destroyForcibly();
+                if (!p.waitFor(10, TimeUnit.SECONDS)) {
+                    p.destroyForcibly();
+                    p.waitFor();
+                }
             } catch (InterruptedException ignored) {
                 p.destroyForcibly();
             }
+            stopping = false;
+            final MainActivity a = current; // fenêtre toujours là (changement de dossier) : démarrer le nouvel éditeur
+            if (a != null && !a.isFinishing()) a.runOnUiThread(a::maybeStart);
         }, "topo-stop").start();
     }
 

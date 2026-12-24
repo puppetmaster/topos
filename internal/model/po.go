@@ -189,10 +189,21 @@ func (t *Topo) ImportPO(r io.Reader, lang string) (string, POImport, error) {
 		return "", res, err
 	}
 	_, targets := t.poCatalog(lang, i18n.Default)
+	// Première passe : tout est vérifié et classé, rien n'est écrit. Un contexte de forme inconnue refuse le catalogue
+	// entier ; un contexte connu mais disparu (page, site ou introduction supprimés depuis l'export) est obsolète.
+	var writes []func() error
 	for _, e := range es {
 		tg := targets[e.ctx]
 		if tg == nil {
-			return lang, res, invalidf("msgctxt %q inconnu : ce catalogue n'a pas été exporté de ce topo", e.ctx)
+			if poKnownCtx(e.ctx) {
+				if strings.TrimSpace(e.str) != "" {
+					res.Obsolete = append(res.Obsolete, e.ctx)
+				} else {
+					res.Empty++
+				}
+				continue
+			}
+			return lang, res, invalidf("msgctxt %q inconnu : ce catalogue n'a pas été exporté de ce topo (rien n'est écrit)", e.ctx)
 		}
 		str := e.str
 		if strings.TrimSpace(str) == "" {
@@ -215,9 +226,11 @@ func (t *Topo) ImportPO(r io.Reader, lang string) (string, POImport, error) {
 						source = tg.current.Source
 					}
 				}
-				if _, err := writeTranslatedFile(tg.file, lang, source, strings.TrimSpace(str)+"\n"); err != nil {
-					return lang, res, err
-				}
+				file, text := tg.file, strings.TrimSpace(str)+"\n"
+				writes = append(writes, func() error {
+					_, err := writeTranslatedFile(file, lang, source, text)
+					return err
+				})
 				res.Written++
 			}
 			continue
@@ -239,12 +252,25 @@ func (t *Topo) ImportPO(r io.Reader, lang string) (string, POImport, error) {
 			res.Unchanged++
 			continue
 		}
-		if _, err := SetTranslation(tg.dir, lang, key, tr); err != nil {
-			return lang, res, err
-		}
+		dir := tg.dir
+		writes = append(writes, func() error {
+			_, err := SetTranslation(dir, lang, key, tr)
+			return err
+		})
 		res.Written++
 	}
+	// Seconde passe : les écritures.
+	for _, w := range writes {
+		if err := w(); err != nil {
+			return lang, res, err
+		}
+	}
 	return lang, res, nil
+}
+
+// poKnownCtx : un msgctxt de forme connue (site, page ou introduction) dont la cible a disparu depuis l'export.
+func poKnownCtx(ctx string) bool {
+	return ctx == "file/intro" || strings.HasPrefix(ctx, "site/") || strings.HasPrefix(ctx, "file/page/")
 }
 
 // poHeader : un champ de l'en-tête (msgstr de msgid "").

@@ -1,8 +1,8 @@
 # Import des anciens topos (shiroa)
 
 Scripts de migration d'un secteur des anciens topos Typst/Inkscape (« shiroa ») vers un
-secteur YAML de `topo`. Python 3, bibliothèque standard seulement ; l'export de la photo
-utilise `inkscape`.
+secteur YAML de `croquis`. Python 3, bibliothèque standard seulement ; l'export de la photo
+utilise `inkscape`, et les images (panorama, illustrations) `magick` (ImageMagick) ; `sector --nodes` lance `go run`.
 
 Un secteur ancien se compose :
 
@@ -148,6 +148,12 @@ SH=… python3 -I tools/shiroa/import_arcenant.py --topo <dossier du topo> [--on
 
 Les textes (descriptions, interdiction de nidification) viennent de `arcenant.typ`, de `src/arcenant/*.typ` et du texte
 peint dans le SVG ; rien n'est écrit qui ne soit pas dans les sources.
+
+Les autres sites ont chacun leur script, sur le même modèle (`SH=… python3 -I tools/shiroa/import_<site>.py --topo <dossier du topo>`) :
+
+- `import_bouilland.py` : les secteurs restants de Bouilland (photos propres et secteurs, avec des secteurs en plusieurs « parties » ; un secteur sans SVG est écrit à partir du seul CSV) ;
+- `import_chatelet.py` : les 11 secteurs du Châtelet (photo propre et secteur YAML) ;
+- `import_combe.py` : les 9 secteurs de la Combe à la Vieille, **sans photo ni tracé** (à ajouter dans l'éditeur).
 
 ## Sécurité
 

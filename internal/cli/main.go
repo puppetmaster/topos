@@ -1,5 +1,5 @@
-// Commande topo : écrit des topos d'escalade (YAML + Markdown + photos) et
-// produit un PDF (Typst) et un site web statique.
+// Package cli : la ligne de commande croquis (ancien nom : topo). Elle écrit des topos d'escalade
+// (YAML + Markdown + photos) et produit un PDF (Typst) et un site web statique.
 package cli
 
 import (
@@ -71,10 +71,11 @@ Usage :
                                   copie le dépôt des données d'un topo ou d'une bibliothèque (accès du
                                   compte connecté par « Publier », sinon de git sur la machine) ;
                                   dossier par défaut : le nom du dépôt sans « -donnees »
-  croquis translations export [dir] [-lang l] [-o fichier.po]
+  croquis translations export [dir] [-lang l] [-o fichier.po] [--force]
   croquis translations import [-lang l] <fichier.po> [dir]
                                   textes du topo à traduire, en catalogue gettext (.po) pour un traducteur ;
-                                  l'import écrit ses traductions (les « fuzzy » restent à revoir)
+                                  l'import écrit ses traductions (les « fuzzy » restent à revoir) ;
+                                  l'export n'écrase un fichier existant qu'avec --force
   croquis version                    affiche la version
 
 Toutes les options : croquis <commande> -h
@@ -588,9 +589,14 @@ func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, r
 	topoFor func(string) *model.Topo, scope string) (map[string]string, error) {
 	// dossier recréé, sauf les sous-dossiers des sites actuels (leurs images servent de
 	// cache) ; celui d'un site retiré du topo disparaît
+	// (un site sans fascicule ne garde rien : un ancien PDF ne reste pas dans la sortie)
 	var slugs []string
+	tops := map[string]*model.Topo{}
 	for _, st := range t.Sites {
-		slugs = append(slugs, st.Slug)
+		if ts := topoFor(st.Slug); ts != nil {
+			tops[st.Slug] = ts
+			slugs = append(slugs, st.Slug)
+		}
 	}
 	root, err := safefs.ResetDirKeep(dir, slugs...)
 	if err != nil {
@@ -599,7 +605,7 @@ func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, r
 	_ = root.Close() // rien en attente d'écriture
 	var out map[string]string
 	for _, st := range t.Sites {
-		ts := topoFor(st.Slug)
+		ts := tops[st.Slug]
 		if ts == nil {
 			continue
 		}

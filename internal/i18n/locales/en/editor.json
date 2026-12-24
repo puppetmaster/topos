@@ -69,6 +69,11 @@
   "PDF de %s : %v": "PDF of %s: %v",
   "PDF de %s reconstruit en %s": "PDF of %s rebuilt in %s",
   "PDF introuvable": "PDF not found",
+  "fascicule introuvable": "booklet not found",
+  "fascicule (%s) de %s en %s": "booklet (%s) of %s in %s",
+  "fascicule (%s) de %s : %v": "booklet (%s) of %s: %v",
+  "aucun fascicule pour le site %q : cochez « Fascicule des voies choisies » et choisissez des voies": "no booklet for site %q: tick \"Selected routes booklet\" and choose routes",
+  "fascicule introuvable : construisez-le d'abord (Aperçu ▾)": "booklet not found: build it first (Preview ▾)",
   "PDF introuvable : construisez-le d'abord (Aperçu ▾)": "PDF not found: build it first (Preview ▾)",
   "PDF/X-4 : Ghostscript (gs) est introuvable sur cette machine": "PDF/X-4: Ghostscript (gs) is not installed on this machine",
   "Par où commencer ? Aucun compte n'est demandé : tout reste sur cette machine tant que vous ne publiez pas.": "Where to start? No account is needed: everything stays on this machine until you publish.",
@@ -321,7 +326,7 @@
   "text_scale hors de [%v, %v]": "text_scale outside [%v, %v]",
   "texte trop long": "text too long",
   "texte trop long (%d Ko au plus)": "text too long (%d KB at most)",
-  "thème « %s » refusé : le service hébergé n'utilise que le thème intégré (réglable par la page Apparence)": "theme “%s” refused: the hosted service only uses the built-in theme (adjustable on the Appearance page)",
+  "thème « %s » refusé : le service hébergé n'accepte que le thème intégré, ses variantes et les réglages de la page Apparence (réglable par la page Apparence)": "theme “%s” refused: the hosted service only accepts the built-in theme, its variants and the settings of the Appearance page (adjustable on the Appearance page)",
   "titre manquant": "missing title",
   "tolérance hors de [%v, %v] px": "tolerance outside [%v, %v] px",
   "topo autonome : ses sites se créent depuis son propre dossier (/api/sites)": "standalone topo: its sites are created from its own folder (/api/sites)",
@@ -401,5 +406,6 @@
   "vue d'ensemble trop grande : %w": "overview too large: %w",
   "écriture déjà terminée": "write already finished",
   "épaisseur d'une feuille : de 0,03 à 1 mm": "sheet thickness: from 0.03 to 1 mm",
-  "épaisseur du dos : de 0 à 100 mm": "spine thickness: from 0 to 100 mm"
+  "épaisseur du dos : de 0 à 100 mm": "spine thickness: from 0 to 100 mm",
+  "envoi dans un site : utilisez /api/site/<site>/upload": "uploading into a site: use /api/site/<site>/upload"
 }

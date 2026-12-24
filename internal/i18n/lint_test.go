@@ -18,9 +18,10 @@ import (
 
 // jsFrenchOK : littéraux accentués volontairement hors tr() (fichier → extraits de littéraux tolérés).
 var jsFrenchOK = map[string][]string{
-	"mdser.js":   {"centrée"},                                                                                 // synonyme d'alignement lu dans le Markdown
-	"publish.js": {"Préparation", "Sauvegarde des données", "Envoi vers", "Envoi du site"},                    // débuts des messages d'étape du serveur (clés)
-	"renum.js":   {" à "},                                                                                     // motif de reconnaissance « 12 à 14 »
+	"mdser.js":   {"centrée"},                                                              // synonyme d'alignement lu dans le Markdown
+	"publish.js": {"Préparation", "Sauvegarde des données", "Envoi vers", "Envoi du site"}, // débuts des messages d'étape du serveur (clés)
+	"renum.js":   {" à "},
+	"history.js": {"accès", "abréviation"},                                                                    // libellés de champs envoyés par l'API (clés de histFieldLabels)                                                                                     // motif de reconnaissance « 12 à 14 »
 	"orient.js":  {"àâäçéèêëîïôöùûüÿœ", "è", "ê", "ë", "à", "â", "ô", "ö", "ù", "û", "ü", "î", "ï", "é", "ç"}, // table de dé-accentuation
 }
 

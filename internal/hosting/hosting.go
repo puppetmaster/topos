@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -74,6 +75,10 @@ type Host struct {
 
 	// échecs de connexion récents, par adresse IP et par adresse e-mail (voir login)
 	loginIP, loginEmail *auth.Limiter
+	// demandes récentes sur les pages qui coûtent (argon2id, e-mails, lignes en base) :
+	// réinitialisation et invitation par adresse IP, « mot de passe oublié » par IP et par compte.
+	// Compteurs en mémoire, propres à chaque instance (voir docs/hebergement.md § 9).
+	resetIP, inviteIP, forgotIP, forgotEmail *auth.Limiter
 }
 
 // Limites des échecs de connexion sur loginWindow : par adresse IP (plusieurs personnes
@@ -82,6 +87,15 @@ const (
 	loginWindow   = 15 * time.Minute
 	loginMaxIP    = 30
 	loginMaxEmail = 10
+
+	// pages à coût : demandes (réussies ou non) par fenêtre
+	costWindow     = 15 * time.Minute
+	resetMaxIP     = 20 // POST /compte/mot-de-passe et /invitation, par adresse IP
+	forgotMaxIP    = 10 // POST /mot-de-passe-oublie, par adresse IP
+	forgotMaxEmail = 3  // POST /mot-de-passe-oublie, par adresse e-mail (pas d'inondation d'un compte)
+
+	// purgeEvery : période de suppression des jetons expirés (liens, invitations, sessions)
+	purgeEvery = time.Hour
 )
 
 // space : un espace ouvert sur cette instance.
@@ -119,9 +133,38 @@ func New(ctx context.Context, cfg Config) (*Host, error) {
 		sites = s
 	}
 	c, cancel := context.WithCancel(ctx)
-	return &Host{cfg: cfg, auth: auth.New(cfg.Pool), base: u, sites: sites, ctx: c, cancel: cancel, wss: map[string]*space{},
+	h := &Host{cfg: cfg, auth: auth.New(cfg.Pool), base: u, sites: sites, ctx: c, cancel: cancel, wss: map[string]*space{},
 		loginIP: auth.NewLimiter(loginMaxIP, loginWindow), loginEmail: auth.NewLimiter(loginMaxEmail, loginWindow),
-		images: &imgproc.Cache{Dir: filepath.Join(cfg.CacheDir, "images")}}, nil
+		resetIP: auth.NewLimiter(resetMaxIP, costWindow), inviteIP: auth.NewLimiter(resetMaxIP, costWindow),
+		forgotIP: auth.NewLimiter(forgotMaxIP, costWindow), forgotEmail: auth.NewLimiter(forgotMaxEmail, costWindow),
+		images: &imgproc.Cache{Dir: filepath.Join(cfg.CacheDir, "images")}}
+	go h.purgeLoop()
+	return h, nil
+}
+
+// purgeLoop supprime périodiquement les jetons morts jusqu'à l'arrêt du service.
+func (h *Host) purgeLoop() {
+	t := time.NewTicker(purgeEvery)
+	defer t.Stop()
+	for {
+		if n, err := h.auth.Purge(h.ctx); err != nil && h.ctx.Err() == nil {
+			h.cfg.Logf("purge des jetons : %v", err)
+		} else if n > 0 {
+			h.cfg.Logf("purge des jetons : %d supprimés", n)
+		}
+		select {
+		case <-h.ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// tooMany répond 429 (avec Retry-After) à une page à coût trop sollicitée.
+func (h *Host) tooMany(w http.ResponseWriter, r *http.Request, title, tpl string, data map[string]any) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(costWindow/time.Second)))
+	data["Error"] = auth.ErrTooManyRequests
+	h.page(w, r, http.StatusTooManyRequests, title, tpl, data)
 }
 
 // Auth : le service des comptes.
@@ -464,7 +507,7 @@ func (authorizer) Allow(r *http.Request, a editor.Access) bool {
 	case editor.ActManage:
 		act = auth.Manage
 	}
-	return auth.Allow(v.user.ServiceAdmin, v.grants, auth.Access{Action: act, Topo: a.Topo, Site: a.Site})
+	return auth.Allow(v.user.ServiceAdmin, v.grants, auth.Access{Action: act, Topo: a.Topo, Site: a.Site, Shared: a.Shared})
 }
 
 // identify : le compte de la requête, pour la présence de l'éditeur.

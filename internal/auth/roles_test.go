@@ -29,6 +29,9 @@ func TestAllow(t *testing.T) {
 		{"éditeur d'un topo : ce topo", []Grant{topo(Editor, "t1")}, Access{Action: Edit, Topo: "t1", Site: "x"}, true},
 		{"éditeur d'un topo : pas un autre", []Grant{topo(Editor, "t1")}, Access{Action: Edit, Topo: "t2"}, false},
 		{"lecteur d'un site n'écrit pas ce site", []Grant{site(Viewer, "vigie")}, Access{Action: Edit, Site: "vigie"}, false},
+		{"éditeur d'un topo : pas un site partagé", []Grant{topo(Editor, "t1")}, Access{Action: Edit, Topo: "t1", Site: "x", Shared: true}, false},
+		{"éditeur d'un site : un site partagé", []Grant{site(Editor, "x")}, Access{Action: Edit, Topo: "t1", Site: "x", Shared: true}, true},
+		{"éditeur de l'espace : un site partagé", []Grant{ws(Editor)}, Access{Action: Edit, Topo: "t1", Site: "x", Shared: true}, true},
 		{"portée restreinte ne gère pas", []Grant{topo(Editor, "t1")}, Access{Action: Manage, Topo: "t1"}, false},
 	}
 	for _, c := range cases {
