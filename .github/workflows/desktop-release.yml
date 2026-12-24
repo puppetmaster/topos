@@ -18,10 +18,13 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest, target: linux-x86_64 }
-          - { os: macos-latest, target: darwin-arm64 }
-          - { os: macos-latest, target: darwin-x86_64 }
+          # un seul job macOS : le paquet Intel est compilé en croisé (GOARCH=amd64, clang -arch
+          # x86_64) sur le runner arm64. Un second job macos-latest restait sans runner (15 min,
+          # puis annulé) à chaque release.
+          - { os: macos-latest, target: darwin-arm64, extra: darwin-x86_64 }
           - { os: windows-latest, target: windows-x86_64 }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -47,6 +50,27 @@ jobs:
         with:
           name: desktop-${{ matrix.target }}
           path: dist-desktop/*
+          if-no-files-found: error
+      - name: Paquet (compilation croisée)
+        if: matrix.extra != ''
+        env:
+          TARGET: ${{ matrix.extra }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: scripts/package-desktop.sh "$TARGET" "$VERSION" dist-desktop-extra
+      - name: Contrôle de l'architecture
+        if: matrix.extra == 'darwin-x86_64'
+        run: |
+          set -e
+          d=$(mktemp -d)
+          unzip -q dist-desktop-extra/Croquis-*-macos-x86_64.zip -d "$d"
+          for f in "$d"/Croquis.app/Contents/MacOS/croquis-desktop "$d"/Croquis.app/Contents/Resources/typst; do
+            lipo -archs "$f" | grep -qx x86_64 || { echo "::error::$f n'est pas x86_64 : $(lipo -archs "$f")"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v7
+        if: matrix.extra != ''
+        with:
+          name: desktop-${{ matrix.extra }}
+          path: dist-desktop-extra/*
           if-no-files-found: error
 
   # Paquet Arch Linux (packaging/arch/PKGBUILD) : construit par makepkg dans le conteneur
