@@ -22,6 +22,7 @@ import (
 	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -46,31 +47,25 @@ type Variant struct {
 
 // Cache de redimensionnements. La valeur zéro (avec Dir) est utilisable ; le
 // dossier est créé à la première utilisation. Close libère la racine ouverte
-// (et enregistre l'index des sources).
+// .
 type Cache struct {
 	Dir string
 
-	mu    sync.Mutex
-	root  *os.Root
-	index map[string]srcInfo
-	dirty bool
+	mu   sync.Mutex
+	root *os.Root
 
 	flights flights
 }
 
-// Close enregistre l'index des sources puis libère le descripteur du dossier de cache.
+// Close libère le descripteur du dossier de cache.
 func (c *Cache) Close() error {
-	ferr := c.Flush()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.root == nil {
-		return ferr
+		return nil
 	}
 	err := c.root.Close()
 	c.root = nil
-	if err == nil {
-		err = ferr
-	}
 	return err
 }
 
@@ -118,7 +113,7 @@ func (c *Cache) Variants(src string, widths []int, quality int) ([]Variant, erro
 	if err != nil {
 		return nil, err
 	}
-	info, err := c.source(root, src)
+	info, err := c.source(src)
 	if err != nil {
 		return nil, err
 	}
@@ -179,6 +174,35 @@ func hasVariant(root *os.Root, name string) bool {
 	return true
 }
 
+// decodeChecked décode src après avoir relu ses dimensions sur le descripteur même qui sert au décodage : le
+// fichier a pu être remplacé depuis source() (par une image géante, ou de dimensions autres) ; il est alors
+// refusé avant d'allouer le bitmap.
+func decodeChecked(src string, info srcInfo) (image.Image, error) {
+	f, err := os.Open(src)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }() // lecture seule
+	cfg, _, err := Probe(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s : %w", src, err)
+	}
+	if cfg.Width != info.W || cfg.Height != info.H {
+		return nil, i18n.Errorf("%s : dimensions changées pendant la génération", src)
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+	img, _, err := image.Decode(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s : %w", src, err)
+	}
+	if b := img.Bounds(); b.Dx() != info.W || b.Dy() != info.H {
+		return nil, i18n.Errorf("%s : dimensions changées pendant la génération", src)
+	}
+	return img, nil
+}
+
 // compute décode src et écrit les variantes manquantes de steps, en cascade :
 // de la plus large à la plus étroite, chacune est tirée de la précédente (déjà
 // réduite, en mémoire, sans repasser par du JPEG), la plus large de la source.
@@ -199,19 +223,11 @@ func (c *Cache) compute(root *os.Root, src string, info srcInfo, quality int, st
 	release := memBudget.acquire(estimateCost(src, info, order))
 	defer release()
 
-	f, err := os.Open(src)
+	img, err := decodeChecked(src, info)
 	if err != nil {
 		return err
 	}
-	img, _, err := image.Decode(f)
-	_ = f.Close() // lecture seule
-	if err != nil {
-		return fmt.Errorf("%s : %w", src, err)
-	}
-	srcW := img.Bounds().Dx()
-	if srcW != info.W || img.Bounds().Dy() != info.H {
-		return i18n.Errorf("%s : dimensions changées pendant la génération", src)
-	}
+	srcW := info.W
 	cur := img
 	for i := 0; i <= last; i++ {
 		s := order[i]

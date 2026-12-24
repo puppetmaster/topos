@@ -3,6 +3,7 @@ package editor
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http/httptest"
 	"os"
@@ -251,6 +252,37 @@ func TestImagesListingConfined(t *testing.T) {
 	}
 	if got := list(); len(got) != 0 {
 		t.Errorf("liste via un lien : %v", got)
+	}
+}
+
+// TestMediaWidthTiers : /media/…?w=N sert la plus petite largeur de palier qui couvre N : un lecteur ne peut
+// pas remplir le cache d'images de variantes à largeur libre.
+func TestMediaWidthTiers(t *testing.T) {
+	cases := map[int]int{32: 240, 64: 240, 240: 240, 241: 320, 700: 1024, 1025: 1600, 3000: 4096, 4096: 4096}
+	for n, want := range cases {
+		if got := mediaWidth(n); got != want {
+			t.Errorf("mediaWidth(%d) = %d, attendu %d", n, got, want)
+		}
+	}
+	s, dir := newTestServer(t)
+	_ = os.WriteFile(filepath.Join(dir, "images", "big.jpg"), jpegBytes(t, 4000, 100), 0o644)
+	// deux largeurs voisines tombent sur le même palier : la même variante
+	var first []byte
+	for _, n := range []int{250, 300, 320} {
+		w := do(s, "GET", fmt.Sprintf("/media/images/big.jpg?w=%d", n), nil, "")
+		if w.Code != 200 {
+			t.Fatalf("w=%d : %d", n, w.Code)
+		}
+		if first == nil {
+			first = w.Body.Bytes()
+		} else if !bytes.Equal(first, w.Body.Bytes()) {
+			t.Errorf("w=%d : variante différente de celle du palier 320", n)
+		}
+	}
+	for _, q := range []string{"w=0", "w=31", "w=4097", "w=abc"} {
+		if w := do(s, "GET", "/media/images/big.jpg?"+q, nil, ""); w.Code != 400 {
+			t.Errorf("%s : %d", q, w.Code)
+		}
 	}
 }
 

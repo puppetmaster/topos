@@ -1135,10 +1135,11 @@ en italique ; filet de 1 pt de la couleur de bande.
 - **Clés** : `sha256(version de l'algorithme | sha256 du contenu | largeur demandée | qualité)` ; fichier
   `<24 hexa>-<largeur>.jpg`. `algoVersion` s'incrémente dès que le calcul des pixels change. Écritures atomiques (`safefs.Create`
   + renommage) : deux processus peuvent calculer la même variante, le dernier renommage gagne, jamais de fichier partiel.
-- **Index des sources** (`index.json` dans le cache) : par chemin absolu, sha256 + dimensions déjà contrôlées contre les
-  plafonds, repris seulement si taille, mtime **et ctime** n'ont pas bougé (le ctime ne se pose pas à la main ; pas
-  d'index sur les plateformes sans ctime). Un build à chaud ne hache ni ne sonde donc plus les sources, et ne rouvre pas
-  les variantes (leurs dimensions se déduisent de celles de la source). Écrit à `Close`/`Flush`, fusionné avec le disque.
+- **Sources** : le sha256 et les dimensions d'une source sont recalculés à chaque appel (le contenu fait foi, pas la date
+  ni la taille : correctif #49) ; aucun index n'est gardé sur disque. Les dimensions sont relues sur le fichier juste
+  avant le décodage (`decodeChecked`) : une source remplacée entre-temps est refusée avant toute allocation.
+- **Purge** : elle ne touche que les variantes JPEG, les PNG détourés et les marqueurs `-nocut` (nom reconnu strictement).
+  `?w=N` de l'éditeur est arrondi au palier supérieur (`mediaWidths`) : le nombre de variantes par image est borné.
 - **Cascade** : pour une image, la plus large variante vient de la source, chacune des autres de la précédente (en mémoire,
   RGBA, sans repasser par du JPEG) : 2400 → 1600 → 800. Mesuré sur 3 photos réelles (3000 px) : SSIM direct/cascade
   ≥ 0,9994, PSNR ≥ 49 dB (sous le bruit de JPEG q80). Le résultat ne dépend pas de ce qui est déjà en cache (une largeur
