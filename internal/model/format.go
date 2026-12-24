@@ -33,7 +33,11 @@ import (
 // Format 5 : langues publiées en plus de la langue principale (`langs:` de topo.yaml, voir translate.go).
 // Format 6 : adresse du site publié (`url:` de topo.yaml, voir publish.go) et voies choisies (`choice:` d'une voie :
 // dégaines, pourquoi, pas clé, conseils, cadre de la fiche ; voir choice.go) et fascicule (`booklet:` de `pdf`).
-const FormatVersion = 6
+// Format 7 : arrivée commune d'un tracé (`join:`, un départ variant qui rejoint une voie ; voir from.go).
+const FormatVersion = 7
+
+// FormatJoin : premier format qui connaît `join:` (tracés).
+const FormatJoin = 7
 
 // FormatZoom : premier format qui connaît `zoom:` (photos).
 const FormatZoom = 4
@@ -46,6 +50,13 @@ const FormatBorders = 3
 
 // FormatNeeded : format qu'exige le contenu du secteur (1 s'il n'utilise aucune nouveauté).
 func (s *Sector) FormatNeeded() int {
+	for _, r := range s.Routes {
+		for _, l := range r.AllLines() {
+			if l != nil && l.Join != nil {
+				return FormatJoin
+			}
+		}
+	}
 	for _, r := range s.Routes {
 		if r.Choice != nil {
 			return FormatChoice

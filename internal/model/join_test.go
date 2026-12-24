@@ -84,10 +84,16 @@ func TestJoinEffectiveLine(t *testing.T) {
 	if ref, idx, pos, ok := JoinAt(rs, rs[1]); !ok || ref != rs[0] || idx != 2 || pos != [2]float64{0.31, 0.5} {
 		t.Errorf("JoinAt : %v %d %v %v", ref, idx, pos, ok)
 	}
-	if out := issues(topo); out != "" {
+	// join demande le format 7 : check le signale, l'éditeur l'écrit à l'enregistrement
+	if n := topo.Sites[0].Sectors[0].FormatNeeded(); n != FormatJoin {
+		t.Errorf("format demandé : %d", n)
+	}
+	if out := issues(topo); out != formatJoinWarning {
 		t.Errorf("contrôle :\n%s", out)
 	}
 }
+
+const formatJoinWarning = "avertissement: topo.yaml: les arrivées communes (join) demandent « format: 7 » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)"
 
 // Une arrivée commune et un départ commun dans la même voie ; la référence d'un départ
 // commun qui rejoint elle-même une autre voie.
@@ -129,7 +135,7 @@ func TestJoinWithFrom(t *testing.T) {
 	if len(l.Points) != 3 || l.Points[1] != [2]float64{0.42, 0.7} {
 		t.Errorf("depuis la variante : %v", l.Points)
 	}
-	if out := issues(topo); out != "" {
+	if out := issues(topo); out != formatJoinWarning {
 		t.Errorf("contrôle :\n%s", out)
 	}
 }

@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.25.0] - 2026-12-24
+
 ### Modifié
 - Interdictions : celle d'un secteur ou d'un site n'est plus répétée par un sens interdit à côté de chaque voie, sur la
   photo et dans la liste ; son bandeau suffit. Le sens interdit reste sur les voies qui portent leur propre
@@ -19,7 +21,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   se fondre dans la voie comme une variante qui la quitte. Elle a maintenant une arrivée commune (`join: { route, point }`
   ou `{ route, belay }`) : pas de relais à la jonction, la voie continue par le tracé de l'autre jusqu'à son sommet,
   dans le PDF, sur la page web et dans l'éditeur. L'éditeur la pose seul quand le tracé finit sur un point d'une autre
-  voie (dernier clic, fin d'un trait ou dernier point glissé avec l'aimant) ; le menu ⋯ du tracé la retire.
+  voie (dernier clic, fin d'un trait ou dernier point glissé avec l'aimant) ; le menu ⋯ du tracé la retire. Format 7 :
+  l'éditeur écrit `format: 7` dès qu'un secteur enregistré en a une ; un topo sans arrivée commune reste lisible par
+  les versions précédentes.
 
 ## [0.24.0] - 2026-12-24
 
@@ -1111,7 +1115,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.24.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/puppetmaster/topos/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/puppetmaster/topos/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/puppetmaster/topos/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/puppetmaster/topos/compare/v0.21.0...v0.22.0
