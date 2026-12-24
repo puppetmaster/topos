@@ -32,7 +32,7 @@ fournisseur DNS un enregistrement `CNAME` vers `puppetmaster.github.io`, puis re
 Les liens de téléchargement visent les fichiers d'une version précise (leurs noms la contiennent). À chaque version :
 
 ```sh
-sed -i 's/0\.21\.0/0.22.0/g' vitrine/index.html vitrine/en/index.html
+sed -i 's/0\.22\.0/0.23.0/g' vitrine/index.html vitrine/en/index.html
 ```
 
 puis vérifier que les cinq liens de chaque page répondent (`curl -sIL -o /dev/null -w '%{http_code}\n' <lien>`).
