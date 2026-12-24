@@ -84,7 +84,7 @@ func (r *Repo) Resolve(ctx context.Context, o SyncOptions, choices map[string]st
 
 func (r *Repo) resolveMerge(ctx context.Context, ref string, choices map[string]string, a Author) error {
 	env := authorEnv(r, a)
-	_, mergeErr := r.run(ctx, env, "merge", "-q", "--no-commit", "--no-ff", "--allow-unrelated-histories", "--no-verify", ref)
+	_, mergeErr := r.run(ctx, env, "merge", "-q", "--no-commit", "--no-ff", "--allow-unrelated-histories", "--no-verify", "--no-verify-signatures", ref)
 	if mergeErr == nil {
 		_, err := r.run(ctx, env, "commit", "-q", "--no-verify", "-m", "Fusion des modifications faites ailleurs")
 		return err
