@@ -2527,7 +2527,7 @@
     "{0} route out of {1}",
     "{0} routes out of {1}"
   ],
-  "{0} {1} {2} leur départ commun avec elle : leur tracé propre est conservé, mais ne part plus de la voie supprimée.": "{0} {1} {2} their shared start with it: their own line is kept, but no longer starts from the deleted route.",
+  "{0} {1} {2} leur départ ou leur arrivée commune avec elle : leur tracé propre est conservé, mais n'est plus relié à la voie supprimée.": "{0} {1} {2} their shared start or finish with it: their own line is kept, but no longer connected to the deleted route.",
   "{0} à revoir": [
     "{0} to review",
     "{0} to review"
@@ -2642,5 +2642,9 @@
   "Restauration impossible : ": "Restore failed: ",
   "Annuler la suppression": "Undo deletion",
   "Aucun secteur « {0} » dans ce site.": "No sector “{0}” in this site.",
-  " (rien n'est effacé : « Annuler la suppression », dans le message qui suit, le remet en place).": " (nothing is erased: “Undo deletion”, in the message that follows, puts it back)."
+  " (rien n'est effacé : « Annuler la suppression », dans le message qui suit, le remet en place).": " (nothing is erased: “Undo deletion”, in the message that follows, puts it back).",
+  "Arrivée commune : la voie {0} rejoint la voie {1} au point {2}, sans relais à cet endroit (menu ⋯ du tracé pour la retirer).": "Shared finish: route {0} joins route {1} at point {2}, with no belay there (line ⋯ menu to remove it).",
+  "Arrivée commune retirée : le tracé finit sur son propre relais (Ctrl+Z pour annuler).": "Shared finish removed: the line ends at its own belay (Ctrl+Z to undo).",
+  "le tracé finit sur son propre relais": "the line ends at its own belay",
+  "Ne plus rejoindre la voie {0}": "Stop joining route {0}"
 }

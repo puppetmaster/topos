@@ -180,11 +180,11 @@ const Renum = (() => {
         détaché (from = null, le tracé propre reste). Modifie les voies en place ; renvoie les numéros des voies détachées. */
   function followFrom(routes) {
     const by = new Map(routes.map(r => [r.id, r])), detached = [];
-    for (const r of routes) {
-      const f = r.line && r.line.from;
+    for (const r of routes) for (const key of ['from', 'join']) { // départ et arrivée commune
+      const f = r.line && r.line[key];
       if (!f || f.rid == null) continue;
       const ref = by.get(f.rid);
-      if (ref) f.route = ref.num; else { r.line.from = null; detached.push(r.num); }
+      if (ref) f.route = ref.num; else { r.line[key] = null; if (!detached.includes(r.num)) detached.push(r.num); }
     }
     return detached;
   }

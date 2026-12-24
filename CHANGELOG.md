@@ -14,6 +14,13 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   photo et dans la liste ; son bandeau suffit. Le sens interdit reste sur les voies qui portent leur propre
   interdiction, et l'index des voies marque toujours toutes les voies concernées.
 
+### Corrigé
+- Départ variant : une variante qui part à côté d'une voie et la rejoint plus haut finissait sur un relais, au lieu de
+  se fondre dans la voie comme une variante qui la quitte. Elle a maintenant une arrivée commune (`join: { route, point }`
+  ou `{ route, belay }`) : pas de relais à la jonction, la voie continue par le tracé de l'autre jusqu'à son sommet,
+  dans le PDF, sur la page web et dans l'éditeur. L'éditeur la pose seul quand le tracé finit sur un point d'une autre
+  voie (dernier clic, fin d'un trait ou dernier point glissé avec l'aimant) ; le menu ⋯ du tracé la retire.
+
 ## [0.24.0] - 2026-12-24
 
 ### Ajouté

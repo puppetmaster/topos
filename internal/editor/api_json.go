@@ -21,6 +21,9 @@ type lineJSON struct {
 	// dont le premier point est recollé sur le relais de la référence à l'enregistrement.
 	From   *model.From  `json:"from"`
 	Points [][2]float64 `json:"points"`
+	// Join : arrivée commune (voir model.Line.Join) ; le dernier point est recollé sur
+	// le point de jonction à l'enregistrement.
+	Join *model.From `json:"join"`
 	// Starts : autres départs (voir model.Start) ; absent : aucun.
 	Starts []model.Start `json:"starts,omitempty"`
 	// Belays : relais intermédiaires ; type vide = défaut du thème. Top : type du
@@ -297,7 +300,7 @@ func lineToJSON(l *model.Line) *lineJSON {
 	for _, s := range l.Starts {
 		starts = append(starts, model.Start{At: s.At, Points: append([][2]float64{}, s.Points...)})
 	}
-	return &lineJSON{Photo: l.Photo, From: l.From, Points: append([][2]float64{}, l.Points...), Starts: starts, Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, Labels: append([]float64(nil), l.Labels...), GradePos: l.GradePos, PitchPos: l.PitchPos,
+	return &lineJSON{Photo: l.Photo, From: l.From, Join: l.Join, Points: append([][2]float64{}, l.Points...), Starts: starts, Belays: append([]model.Belay{}, l.Belays...), Nodes: append([]model.Node{}, l.Nodes...), Top: l.Top, Label: l.Label, Labels: append([]float64(nil), l.Labels...), GradePos: l.GradePos, PitchPos: l.PitchPos,
 		Name: l.NameOnLine, NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize, Style: l.Style}
 }
 
@@ -317,6 +320,17 @@ func lineFromJSON(num string, lj *lineJSON, photoIDs map[string]bool) (*model.Li
 			return nil, badReqf("voie %q : une voie ne peut pas partir de son propre tracé", num)
 		}
 		l.From = &model.From{Route: f.Route, Belay: f.Belay, Point: f.Point}
+	}
+	if f := lj.Join; f != nil {
+		belayOK := f.Belay >= 1 && f.Belay <= model.MaxPitches && f.Point == 0
+		pointOK := f.Point >= 1 && f.Point <= 100000 && f.Belay == 0
+		if f.Route == "" || len(f.Route) > 64 || (!belayOK && !pointOK) {
+			return nil, badReqf("voie %q : arrivée commune invalide (voie de référence, et relais ou point ≥ 1 attendus)", num)
+		}
+		if f.Route == num {
+			return nil, badReqf("voie %q : une voie ne peut pas se rejoindre elle-même", num)
+		}
+		l.Join = &model.From{Route: f.Route, Belay: f.Belay, Point: f.Point}
 	}
 	for _, p := range lj.Points {
 		l.Points = append(l.Points, [2]float64{clamp(p[0]), clamp(p[1])})

@@ -131,7 +131,8 @@ function finishDraw(force) {
   const fresh = n >= 2 && r.id === S.drawnNew;
   if (S.chain && !force && n >= 2) { chainNext(r, fresh); return; }
   setMode('select');
-  if (!fresh) { if (n >= 2) toast(tr('Tracé terminé (Ctrl+Z pour le défaire)')); return; }
+  const joined = n >= 2 && !r.line.join && autoJoin(r, ptKey(r.line.points[n - 1])); // fini sur un point d'une autre voie : il la rejoint
+  if (!fresh) { if (n >= 2 && !joined) toast(tr('Tracé terminé (Ctrl+Z pour le défaire)')); return; }
   focusField($('#f-name'));
   const sug = placeNum(r);
   toast(tr('Voie {0} créée : donnez-lui un nom (Échap pour passer, Ctrl+Z pour la retirer).', r.num), '', !sug ? null : { label: tr('Numéroter {0} (à sa place)', sug.num), onclick: () => {
@@ -211,6 +212,7 @@ function traceItems(r) {
     { label: tr('Départ commun…'), note: tr('reprendre le début d\'une autre voie'), disabled: !l, onclick: sel(openCommon) },
     { label: tr('+ Autre départ'), note: !l || l.points.length < 2 ? tr('tracez d\'abord la voie') : (l.starts || []).length >= START_MAX ? tr('{0} au plus', START_MAX) : tr('un second pied, qui rejoint la voie'), disabled: !l || l.points.length < 2 || (l.starts || []).length >= START_MAX, onclick: openStart },
     ...(l && (l.starts || []).length ? [{ label: tr('Retirer ') + (l.starts.length > 1 ? tr('les autres départs') : tr('l\'autre départ')), onclick: clearStarts }] : []),
+    ...(l && l.join ? [{ label: tr('Ne plus rejoindre la voie {0}', l.join.route), note: tr('le tracé finit sur son propre relais'), onclick: clearJoin }] : []),
     { label: tr('Cotation : position automatique'), note: tr('et les étiquettes des longueurs'), disabled: !l || (!l.grade_pos && !hasPitchPos(l)), onclick: resetGradePos },
     { label: tr('Pastille : retour au pied de la voie'), disabled: !l || !l.label, onclick: resetLabel },
     { label: tr('Effacer le tracé'), danger: true, disabled: !l, onclick: clearLine },
@@ -477,17 +479,17 @@ function addVariant() {
 async function deleteRoute() {
   const r = selRoute(); if (!r) return;
   // voies qui partent d'un relais de celle-ci, sur l'une ou l'autre photo
-  const depOn = x => S.photos.some(p => withPhoto(p.id, () => x.line && x.line.from && (fromRef(x) || {}).ref === r));
+  const depOn = x => S.photos.some(p => withPhoto(p.id, () => x.line && ((x.line.from && (fromRef(x) || {}).ref === r) || (x.line.join && (joinRef(x) || {}).ref === r))));
   const deps = S.routes.filter(x => x !== r && depOn(x));
   const ok = await dialog({ title: tr('Supprimer cette voie ?'), confirm: tr('Supprimer'), danger: true,
     body: [h('p', null, tr('La voie '), h('strong', null, `${r.num} — ${r.name || tr('(sans nom)')}`), tr(' et son tracé seront supprimés. Vous pouvez annuler (Ctrl+Z).')),
-      deps.length ? h('p', { class: 'note', id: 'del-from-note' }, tr('{0} {1} {2} leur départ commun avec elle : leur tracé propre est conservé, mais ne part plus de la voie supprimée.', deps.length > 1 ? tr('Les voies') : tr('La voie'), deps.map(x => x.num).join(', '), deps.length > 1 ? tr('perdent') : tr('perd'))) : null] });
+      deps.length ? h('p', { class: 'note', id: 'del-from-note' }, tr('{0} {1} {2} leur départ ou leur arrivée commune avec elle : leur tracé propre est conservé, mais n\'est plus relié à la voie supprimée.', deps.length > 1 ? tr('Les voies') : tr('La voie'), deps.map(x => x.num).join(', '), deps.length > 1 ? tr('perdent') : tr('perd'))) : null] });
   if (!ok || selRoute() !== r) return;
   pushHistory();
   // une voie « 11 » sans variante restante : les bases suivantes remontent d'un cran ; supprimer « 11b » ne décale rien
   const changes = Renum.planDelete(S.routes, r);
   S.routes = S.routes.filter(x => x.id !== r.id);
-  for (const x of deps) for (const l of x.lines) if (l.from && (l.from.rid === r.id || String(l.from.route) === String(r.num))) l.from = null; // départ commun détaché, tracé propre conservé
+  for (const x of deps) for (const l of x.lines) for (const key of ['from', 'join']) if (l[key] && (l[key].rid === r.id || String(l[key].route) === String(r.num))) l[key] = null; // départ ou arrivée commune détachée, tracé propre conservé
   applyNums(changes);
   deselect(); updateStatus();
   if (!changes.length) return;
@@ -811,13 +813,15 @@ function freeFinish(d) {
   const line = ensureLine(r);
   line.photo = S.photoId;
   const fresh = !line.points.length;
-  let mkey = null;
+  let mkey = null, ekey = null;
   if (fresh && magnetActive()) { const m = magnetFind(simp[0]); if (m) { simp[0] = m.pos; mkey = m.key; } }
+  if (magnetActive()) { const m = magnetFind(simp[simp.length - 1]); if (m) { simp[simp.length - 1] = m.pos; ekey = m.key; } } // fin du trait sur une autre voie
   // trait qui repart du sommet : son premier point est ce sommet, pas un doublon
   const last = line.points[line.points.length - 1];
   if (last && Math.hypot((last[0] - simp[0][0]) * S.W, (last[1] - simp[0][1]) * S.H) * S.view.s < 12) simp.shift();
   for (const p of simp) insertPoint(line, line.points.length, p);
   if (mkey) autoFrom(r, mkey); // trait commencé sur une autre voie : la variante en part
+  if (ekey && !line.join) autoJoin(r, ekey); // trait fini sur une autre voie : la variante la rejoint
   S.selPt = line.points.length - 1; S.lastAdd = 0; S.magnet = null; S.insHover = null;
   renderForm(); renderList(); renderSvg(); updateStatus(); syncMode();
 }

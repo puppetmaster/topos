@@ -395,6 +395,9 @@ confondus.
   (un relais, ou un point de son tracé). Une voie déjà tracée qui suit le début d'une autre devient sa **variante** :
   croquis propose le point où elle s'en sépare et retire la partie tracée en double (`Ctrl`+`Z` annule).
   « Au pied » la détache.
+- Un tracé qui **finit** sur un point d'une autre voie (dernier clic, fin d'un trait, ou dernier point glissé avec
+  l'aimant) la rejoint : c'est un départ variant. Pas de relais à la jonction ; la voie continue par le tracé de l'autre
+  jusqu'à son sommet. Menu ⋯ du tracé : « Ne plus rejoindre la voie… » la détache.
 
 ### Simplifier un tracé
 

@@ -282,7 +282,7 @@
   "ligne %d : text_scale : clé inconnue %q (grade|name|badge)": "line %d: text_scale: unknown key %q (grade|name|badge)",
   "ligne %d : text_scale doit être un nombre ou une table { grade, name, badge }": "line %d: text_scale must be a number or a mapping { grade, name, badge }",
   "ligne %d : text_scale.%s doit être un nombre": "line %d: text_scale.%s must be a number",
-  "line : from, starts, belays, pitch_pos et name sont ignorés pour une voie voisine": "line: from, starts, belays, pitch_pos and name are ignored for a neighbouring route",
+  "line : from, join, starts, belays, pitch_pos et name sont ignorés pour une voie voisine": "line: from, join, starts, belays, pitch_pos and name are ignored for a neighbouring route",
   "line.labels : %d étiquettes de rappel, %d au plus": "line.labels: %d abseil labels, at most %d",
   "line.labels : %v hors de ]0,1[": "line.labels: %v outside ]0,1[",
   "line.photo %q inconnue": "line.photo %q unknown",
@@ -534,5 +534,9 @@
   "même nom de secteur « %s » que %s : les deux se confondent dans le site et dans le livret": "same sector name “%s” as %s: the two get mixed up in the site and the booklet",
   "les voies choisies (choice) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "selected routes (choice) require “format: %d” (add the line at the top of the file; the editor writes it for you)",
   "zoom demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "zoom requires “format: %d” (add the line at the top of the file; the editor writes it for you)",
-  "labels, borders, abbr et part demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "labels, borders, abbr and part require “format: %d” (add the line at the top of the file; the editor writes it for you)"
+  "labels, borders, abbr et part demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "labels, borders, abbr and part require “format: %d” (add the line at the top of the file; the editor writes it for you)",
+  "%s.join : la voie %q est sur une autre photo (tracez-la aussi sur celle-ci)": "%s.join: route %q is on another photo (draw it on this one too)",
+  "%s.join : %s": "%s.join: %s",
+  "arrivée commune invalide": "invalid shared finish",
+  "%w : la voie %q se rejoint elle-même": "%w: route %q joins itself"
 }

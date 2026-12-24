@@ -300,7 +300,7 @@ func lineChanges(la, lb *Line, suffix string) []string {
 	case la != nil && lb == nil:
 		w = append(w, "tracé retiré"+suffix)
 	case la != nil && lb != nil:
-		if !reflect.DeepEqual(roundPts(la.Points), roundPts(lb.Points)) || !reflect.DeepEqual(la.Nodes, lb.Nodes) || la.Photo != lb.Photo || !reflect.DeepEqual(la.From, lb.From) || !sameStarts(la.Starts, lb.Starts) || !reflect.DeepEqual(la.Style, lb.Style) {
+		if !reflect.DeepEqual(roundPts(la.Points), roundPts(lb.Points)) || !reflect.DeepEqual(la.Nodes, lb.Nodes) || la.Photo != lb.Photo || !reflect.DeepEqual(la.From, lb.From) || !reflect.DeepEqual(la.Join, lb.Join) || !sameStarts(la.Starts, lb.Starts) || !reflect.DeepEqual(la.Style, lb.Style) {
 			w = append(w, "tracé"+suffix)
 		}
 		if !reflect.DeepEqual(la.Belays, lb.Belays) || la.Top != lb.Top {

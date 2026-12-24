@@ -593,6 +593,11 @@ type Line struct {
 	// le tracé propre, à partir du relais de la référence.
 	From   *From        `yaml:"from,omitempty"`
 	Points [][2]float64 `yaml:"points"`
+	// Join : arrivée commune avec une autre voie (voir From) : un départ variant, qui
+	// commence à côté de la voie et la rejoint. Le dernier point coïncide avec cet
+	// endroit de la référence ; la voie continue ensuite par le tracé de la référence,
+	// qui la dessine (pas de relais au point de jonction).
+	Join *From `yaml:"join,omitempty"`
 	// Starts : autres départs de la même voie (même numéro, même cotation), chacun
 	// de son propre pied jusqu'à un point du tracé (voir Start).
 	Starts []Start `yaml:"starts,omitempty"`
