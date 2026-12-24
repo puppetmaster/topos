@@ -38,7 +38,12 @@ func TestConfigSaveAtomic(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	c := loadConfig()
 	c.setMenuHidden(true)
-	before, err := os.Stat(c.path)
+	old, err := os.Open(c.path) // garde l'ancien fichier ouvert : son numéro d'inode ne peut pas être réattribué
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = old.Close() }()
+	before, err := old.Stat()
 	if err != nil {
 		t.Fatal(err)
 	}
