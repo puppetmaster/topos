@@ -531,11 +531,15 @@ func MoveTranslations(dir, old, new string, keep bool) error {
 }
 
 func translationNode(tr Translation) *yaml.Node {
+	txt := scalarNode(tr.Text, "!!str")
+	if tabBlockStart(tr.Text) {
+		txt.Style = yaml.DoubleQuotedStyle
+	}
 	if !tr.Review {
-		return scalarNode(tr.Text, "!!str")
+		return txt
 	}
 	n := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle, Content: []*yaml.Node{
-		scalarNode("text", "!!str"), scalarNode(tr.Text, "!!str"),
+		scalarNode("text", "!!str"), txt,
 		scalarNode("review", "!!str"), scalarNode("true", "!!bool"),
 	}}
 	if tr.From != "" {
