@@ -545,9 +545,14 @@ func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, r
 	topoFor func(string) *model.Topo, scope string) (map[string]string, error) {
 	// dossier recréé, sauf les sous-dossiers des sites actuels (leurs images servent de
 	// cache) ; celui d'un site retiré du topo disparaît
+	// (un site sans fascicule ne garde rien : un ancien PDF ne reste pas dans la sortie)
 	var slugs []string
+	tops := map[string]*model.Topo{}
 	for _, st := range t.Sites {
-		slugs = append(slugs, st.Slug)
+		if ts := topoFor(st.Slug); ts != nil {
+			tops[st.Slug] = ts
+			slugs = append(slugs, st.Slug)
+		}
 	}
 	root, err := safefs.ResetDirKeep(dir, slugs...)
 	if err != nil {
@@ -556,7 +561,7 @@ func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, r
 	_ = root.Close() // rien en attente d'écriture
 	var out map[string]string
 	for _, st := range t.Sites {
-		ts := topoFor(st.Slug)
+		ts := tops[st.Slug]
 		if ts == nil {
 			continue
 		}

@@ -445,7 +445,7 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 					continue
 				}
 				step("Fascicule des voies choisies " + st.Name + langStep(t, l))
-				cb := rc(sub + "-choix-" + st.Slug)
+				cb := rc(sub + "_choix_" + st.Slug)
 				cb.Topo, cb.PDFScope = tb, pdf.ScopeChoices
 				if err := safefs.Adopt(cb.OutDir); err != nil {
 					return fail(err)
