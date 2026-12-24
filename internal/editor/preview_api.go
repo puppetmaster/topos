@@ -177,6 +177,11 @@ func (s *scope) handlePreview(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "un brouillon de page exige le périmètre page:<site>/<page>")
 		return
 	}
+	// l'introduction n'est rendue que par le périmètre front : ailleurs, le brouillon sauterait la vérification des secteurs
+	if req.Intro != nil && kind != pdf.ScopeFront {
+		apiError(w, 400, "un brouillon d'introduction exige le périmètre front")
+		return
+	}
 	ppi := req.PPI
 	if ppi == 0 {
 		ppi = defaultPreviewPPI
