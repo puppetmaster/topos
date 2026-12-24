@@ -82,10 +82,24 @@ window.croquisFlush = async () => {
 function toast(msg, kind, action) {
   let box = $('#toasts');
   if (!box) { box = h('div', { id: 'toasts', 'aria-live': 'polite' }); document.body.append(box); }
-  const t = h('div', { class: 'toast ' + (kind || '') }, msg);
+  // le même message déjà affiché n'est pas répété
+  if (!action && [...box.children].some(c => c.dataset.msg === msg && c.dataset.kind === (kind || ''))) return;
+  const t = h('div', { class: 'toast ' + (kind || ''), 'data-msg': msg, 'data-kind': kind || '' }, msg);
   if (action) t.append(' ', h('button', { type: 'button', class: 'toastbtn', onclick: () => { t.remove(); action.onclick(); } }, action.label));
   box.append(t);
   setTimeout(() => t.remove(), kind === 'err' ? 7000 : action || kind === 'info' ? 8000 : 2600);
+}
+
+// Bandeau persistant « serveur injoignable » (un seul, quel que soit le nombre de requêtes qui échouent) : chaque
+// fonction qui détecte la coupure l'allume sous sa clé et l'éteint à sa première réussite.
+const netFails = new Set();
+function netDown(key, on) {
+  if (on) netFails.add(key); else netFails.delete(key);
+  let b = $('#netbanner');
+  if (!netFails.size) { if (b) b.remove(); return; }
+  if (b) return;
+  b = h('div', { id: 'netbanner', class: 'netbanner', role: 'status' }, tr('Serveur injoignable : nouvel essai en cours…'));
+  document.body.append(b);
 }
 
 const isTyping = el => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
