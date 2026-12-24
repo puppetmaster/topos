@@ -57,9 +57,13 @@ func TestSiteWarningBanners(t *testing.T) {
 	if n := strings.Count(page, `class="warn-sign" aria-hidden="true"`); n != 1 { // le bandeau
 		t.Errorf("%d symboles de bandeau", n)
 	}
-	// les trois voies sont concernées (avertissement de site et de secteur), la 3e sans tracé
-	if n := strings.Count(page, `role="img" aria-label="Attention"`); n != 3 {
-		t.Errorf("%d symboles de voie, attendu 3", n)
+	// seule la voie 1 porte sa propre interdiction : celles du site et du secteur ont leur
+	// bandeau, sans sens interdit répété sur chaque voie
+	if n := strings.Count(page, `role="img" aria-label="Attention"`); n != 1 {
+		t.Errorf("%d symboles de voie, attendu 1", n)
+	}
+	if n := strings.Count(page, `data-warn="`); n != 1 {
+		t.Errorf("%d pastilles marquées, attendu 1", n)
 	}
 	// page du site (bandeau du site seul), cartes, index des voies
 	if sp := string(files["a/index.html"]); !strings.Contains(sp, `role="note"`) || strings.Contains(sp, "Voie 1 :") || !strings.Contains(sp, `class="card-warn"`) {
@@ -72,6 +76,7 @@ func TestSiteWarningBanners(t *testing.T) {
 	if strings.Contains(string(files["b/index.html"]), "warning") || strings.Contains(string(files["b/y.html"]), `role="note"`) {
 		t.Error("avertissement chez un autre site")
 	}
+	// l'index des voies, loin du bandeau : les trois voies concernées gardent le symbole
 	idx := string(files["voies.html"])
 	if strings.Count(idx, `role="img" aria-label="Attention"`) != 3 {
 		t.Errorf("index des voies : %d symboles", strings.Count(idx, `role="img" aria-label="Attention"`))

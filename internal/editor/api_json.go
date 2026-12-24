@@ -59,8 +59,8 @@ type routeJSON struct {
 	Length      int      `json:"length"`
 	// Warning : interdiction ou avertissement propre à la voie. À l'enregistrement,
 	// absent (ou null) = inchangé, "" = retiré ; la lecture le renvoie toujours.
-	// Warned (lecture seule) : la voie est concernée par un avertissement, le sien
-	// ou celui de son secteur ou de son site.
+	// Warned (lecture seule) : la voie porte son propre avertissement (sens interdit ;
+	// celui du secteur ou du site n'est pas répété voie par voie).
 	Warning *string `json:"warning"`
 	Warned  bool    `json:"warned"`
 	// Pitches : longueurs (grandes voies). À l'enregistrement, absent = inchangé,

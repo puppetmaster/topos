@@ -366,8 +366,8 @@ type LineView struct {
 	// corps du texte (unités du viewBox). NamePath vide : pas de nom.
 	NameText, NamePath string
 	NameFont           float64
-	// Warned : la voie est concernée par un avertissement (le sien, celui du
-	// secteur ou du site) ; WarnSide : côté de la pastille du sens interdit (r|l|t|b).
+	// Warned : la voie porte son propre avertissement (celui du secteur
+	// ou du site a son bandeau) ; WarnSide : côté de la pastille du sens interdit (r|l|t|b).
 	Warned   bool
 	WarnSide string
 	// WarnOwn : la voie porte son propre avertissement (liseré rouge du tracé).
@@ -430,10 +430,12 @@ type RouteView struct {
 	Sector                                       *SectorView
 	HasLine                                      bool
 	Rank                                         int
-	// Warn : voie concernée par un avertissement (symbole) ; WarnText : son
-	// avertissement propre (HTML du Markdown en ligne).
-	Warn     bool
-	WarnText template.HTML
+	// Warn : la voie porte son propre avertissement (symbole dans la liste du secteur) ;
+	// WarnText : ce texte (HTML du Markdown en ligne). Concerned : la voie est concernée
+	// par un avertissement, le sien, celui du secteur ou du site (symbole de l'index des voies).
+	Warn      bool
+	WarnText  template.HTML
+	Concerned bool
 	// SectorKey et SectorLabel : le secteur dans l'index des voies ; avec
 	// plusieurs sites, précédé du nom du site (recherche et tri par site).
 	SectorKey, SectorLabel string

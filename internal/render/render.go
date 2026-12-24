@@ -104,8 +104,8 @@ type LineView struct {
 	// GradeScale, BadgeScale : facteurs effectifs (thème × photo) de la taille
 	// des cotations et des pastilles numérotées.
 	GradeScale, BadgeScale float64
-	// Warned : la voie est concernée par un avertissement (le sien, celui du
-	// secteur ou du site). WarnSide : côté de la pastille où poser le petit sens
+	// Warned : la voie porte elle-même un avertissement (voir RouteWarned ; celui du
+	// secteur ou du site n'est pas répété voie par voie). WarnSide : côté de la pastille où poser le petit sens
 	// interdit (SideRight…), vide si Warned est faux.
 	Warned   bool
 	WarnSide string
@@ -113,8 +113,7 @@ type LineView struct {
 	// barrée d'une croix à la couleur des avertissements.
 	Closed bool
 	// WarnOwn : la voie porte elle-même un `warning` (le tracé reçoit alors un
-	// liseré rouge ; les voies concernées par le seul avertissement de leur secteur
-	// ou de leur site n'ont que le sens interdit, pour ne pas noyer la photo).
+	// liseré rouge, en plus du sens interdit).
 	WarnOwn bool
 	// PitchLabels : étiquettes des longueurs d'une grande voie (voir PitchLabel).
 	PitchLabels []PitchLabel
@@ -256,7 +255,7 @@ type LineInput struct {
 	Belays       []model.Belay
 	Top          string
 	DefaultBelay string
-	// Warn : la voie est concernée par un avertissement (voir RouteWarned) ; Layout
+	// Warn : la voie porte son propre avertissement (voir RouteWarned) ; Layout
 	// choisit alors le côté de sa pastille où poser le sens interdit.
 	Warn bool
 	// PitchGrades : cotation de chaque longueur de la voie (« » : sans cotation).
@@ -715,7 +714,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		}
 		in = append(in, LineInput{Points: l.Points, Starts: starts, Nodes: l.Nodes, Label: label, Labels: l.Labels, LabelHint: hint, Num: r.Num, Grade: r.EffGrade(), GradePos: l.GradePos, PitchPos: l.PitchPos,
 			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize(),
-			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault(), Warn: RouteWarned(st, s, r),
+			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault(), Warn: RouteWarned(r),
 			PitchGrades: pitchGrades, PitchFirst: first})
 	}
 	// voies des secteurs voisins (borders) : après celles du secteur ; Route est une copie de la voie d'origine

@@ -54,7 +54,7 @@ func TestRouteWarnedAndFlags(t *testing.T) {
 	st := &model.Site{}
 	sec := &model.Sector{Routes: []*model.Route{wr("1", ""), wr("2", "Non.")}}
 	st.Sectors = []*model.Sector{sec}
-	if RouteWarned(st, sec, sec.Routes[0]) || !RouteWarned(st, sec, sec.Routes[1]) {
+	if RouteWarned(sec.Routes[0]) || !RouteWarned(sec.Routes[1]) {
 		t.Error("voie concernée mal détectée")
 	}
 	if !SectorHasWarning(st, sec) || !SiteHasWarning(st) {
@@ -65,9 +65,15 @@ func TestRouteWarnedAndFlags(t *testing.T) {
 		t.Error("avertissement fantôme")
 	}
 	sec.Warning = "Tout le secteur."
-	if !RouteWarned(st, sec, sec.Routes[0]) || !SiteHasWarning(st) {
-		t.Error("avertissement de secteur : voies non concernées")
+	// interdiction du secteur : son bandeau suffit, pas de sens interdit voie par voie
+	if RouteWarned(sec.Routes[0]) || !SectorHasWarning(st, sec) || !SiteHasWarning(st) {
+		t.Error("avertissement de secteur : voie marquée, ou secteur non signalé")
 	}
+	st.Warning, sec.Warning = "Tout le site.", ""
+	if RouteWarned(sec.Routes[0]) || !SiteHasWarning(st) {
+		t.Error("avertissement de site : voie marquée, ou site non signalé")
+	}
+	st.Warning, sec.Warning = "", "Tout le secteur."
 	// rien ne dépend de la date : le texte est toujours renvoyé tel quel
 	if got := SectorWarnings(st, sec); len(got) != 1 || got[0].Text != "Tout le secteur." {
 		t.Errorf("%+v", got)
