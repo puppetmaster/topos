@@ -79,6 +79,11 @@ func scanTopoProjects(ctx context.Context, f forge.Forge, token string, repos []
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			defer func() {
+				if r := recover(); r != nil {
+					errs[i] = true // ce dépôt est ignoré, le balayage continue
+				}
+			}()
 			select {
 			case sem <- struct{}{}:
 			case <-ctx.Done():

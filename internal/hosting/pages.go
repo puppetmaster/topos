@@ -459,6 +459,7 @@ func (h *Host) forgot(w http.ResponseWriter, r *http.Request) {
 // mail envoie en arrière-plan (l'échec est journalisé, jamais montré : pas d'indice sur les comptes).
 func (h *Host) mail(to, subject, body string) {
 	go func() {
+		defer h.recoverTask("envoi d'e-mail")
 		ctx, cancel := context.WithTimeout(h.ctx, 30*time.Second)
 		defer cancel()
 		if err := h.cfg.Mailer.Send(ctx, to, subject, body); err != nil {

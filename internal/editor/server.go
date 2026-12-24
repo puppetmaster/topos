@@ -155,7 +155,7 @@ type Server struct {
 	wg         sync.WaitGroup
 
 	subMu sync.Mutex
-	subs  map[chan string]struct{}
+	subs  map[chan string]string // flux de l'aperçu : identifiant du compte (vide hors service hébergé)
 
 	prev previewState // aperçu PDF du brouillon (voir preview_api.go)
 	// renderPDF : moteur du PDF complet (typst par défaut ; remplaçable dans les tests)
@@ -290,7 +290,7 @@ func New(opts Options) (*Server, error) {
 		wake:       make(chan struct{}, 1),
 		done:       make(chan struct{}),
 		pres:       newPresence(),
-		subs:       map[chan string]struct{}{},
+		subs:       map[chan string]string{},
 	}
 	if standalone {
 		s.soleKey = model.Slugify(filepath.Base(dir))
@@ -362,12 +362,12 @@ func Serve(ctx context.Context, opts Options) error {
 	s.startPresence()
 	s.wg.Add(3)
 	sig := s.signature()
-	go func() { defer s.wg.Done(); s.watch(runCtx, sig) }()
-	go func() { defer s.wg.Done(); s.buildLoop(runCtx) }()
-	go func() { defer s.wg.Done(); s.autoVersionLoop(runCtx) }()
+	go func() { defer s.wg.Done(); defer s.recoverTask("watch"); s.watch(runCtx, sig) }()
+	go func() { defer s.wg.Done(); defer s.recoverTask("buildLoop"); s.buildLoop(runCtx) }()
+	go func() { defer s.wg.Done(); defer s.recoverTask("autoVersionLoop"); s.autoVersionLoop(runCtx) }()
 	if opts.AutoPull >= 0 {
 		s.wg.Add(1)
-		go func() { defer s.wg.Done(); s.autoPullLoop(runCtx) }()
+		go func() { defer s.wg.Done(); defer s.recoverTask("autoPullLoop"); s.autoPullLoop(runCtx) }()
 	}
 
 	newSrv := func(h http.Handler) *http.Server {

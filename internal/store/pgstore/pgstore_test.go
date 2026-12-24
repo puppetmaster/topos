@@ -219,3 +219,68 @@ func TestFailedWriteKeepsRevisionBlob(t *testing.T) {
 		t.Errorf("binaire de la révision supprimé : %d binaires", bs.Len())
 	}
 }
+
+// L'historique est borné : l'élagage garde les dernières révisions de chaque document, et
+// supprime du stockage objet la photo remplacée (A-05 de l'audit).
+func TestRevisionsPruned(t *testing.T) {
+	p := pool(t)
+	ctx := context.Background()
+	bs := blob.NewMem()
+	s := workspace(t, p, bs)
+	count := func(path string) int {
+		t.Helper()
+		var n int
+		if err := p.QueryRow(ctx, `SELECT count(*) FROM revisions WHERE workspace_id = $1 AND path = $2`, s.ID(), path).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for i := range 50 {
+		if _, err := s.Write(ctx, "a.yaml", []byte(fmt.Sprintf("n: %d\n", i)), store.Any); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 3 { // trois photos successives : seule la dernière doit rester
+		if _, err := s.Write(ctx, "images/p.jpg", []byte{0xff, 0xd8, 0xff, byte(i)}, store.Any); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := count("a.yaml"); n != 50 {
+		t.Fatalf("avant : %d révisions", n)
+	}
+	if bs.Len() != 3 {
+		t.Fatalf("avant : %d binaires", bs.Len())
+	}
+	// révisions récentes : rien ne part tant que minAge n'est pas atteint
+	if r, err := pgstore.PruneRevisions(ctx, p, bs, 5, time.Hour); err != nil || r.Revisions != 0 || r.Blobs != 0 {
+		t.Fatalf("révisions récentes élaguées : %+v %v", r, err)
+	}
+	if _, err := pgstore.PruneRevisions(ctx, p, bs, 5, 0); err != nil {
+		t.Fatal(err)
+	}
+	if n := count("a.yaml"); n != 5 {
+		t.Errorf("après : %d révisions de a.yaml (5 attendues)", n)
+	}
+	if n := count("images/p.jpg"); n != 3 {
+		t.Errorf("après : %d révisions de la photo (3 attendues, sous le plancher)", n)
+	}
+	if bs.Len() != 3 {
+		t.Errorf("binaires encore désignés par une révision supprimés : %d", bs.Len())
+	}
+	if _, err := pgstore.PruneRevisions(ctx, p, bs, 1, 0); err != nil {
+		t.Fatal(err)
+	}
+	if bs.Len() != 1 {
+		t.Errorf("binaires après élagage : %d (1 attendu : la photo en place)", bs.Len())
+	}
+	if b, _, err := s.Read(ctx, "images/p.jpg"); err != nil || len(b) != 4 || b[3] != 2 {
+		t.Errorf("photo en place : %v %v", b, err)
+	}
+	// une écriture identique à une photo élaguée la recrée
+	if _, err := s.Write(ctx, "images/p.jpg", []byte{0xff, 0xd8, 0xff, 0}, store.Any); err != nil {
+		t.Fatal(err)
+	}
+	if b, _, err := s.Read(ctx, "images/p.jpg"); err != nil || b[3] != 0 {
+		t.Errorf("photo réécrite : %v %v", b, err)
+	}
+}

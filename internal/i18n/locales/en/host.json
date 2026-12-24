@@ -204,5 +204,10 @@
   "échec": "failed",
   "écoute des modifications interrompue, reprise : %v": "change listener interrupted, resuming: %v",
   "éditeur": "editor",
-  "← Retour à l'éditeur": "← Back to the editor"
+  "espace indisponible : ouverture interrompue": "space unavailable: opening interrupted",
+  "← Retour à l'éditeur": "← Back to the editor",
+  "panique dans %s : %v\n%s": "panic in %s: %v\n%s",
+  "%d espace(s) inactif(s) refermé(s)": "%d idle space(s) closed",
+  "historique élagué : %d révisions, %d binaires": "history pruned: %d revisions, %d binaries",
+  "panique dans la publication de %s/%s : %v\n%s": "panic in the publication of %s/%s: %v\n%s"
 }

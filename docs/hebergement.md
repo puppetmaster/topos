@@ -239,6 +239,14 @@ RETURNING version;          -- aucune ligne : ErrConflict
 La révision est insérée dans la même transaction, puis `NOTIFY topo_doc, '<workspace>:<path>:<version>'` part au
 commit. Migrations : goose. Requêtes : sqlc.
 
+L'historique est borné : une tâche récurrente (River, toutes les 6 h, `PruneRevisions`) garde les 30 dernières
+révisions de chaque document (`Config.RevisionsKeep`) et supprime les plus anciennes après 30 jours
+(`Config.RevisionsMaxAge`), puis les binaires du stockage objet que ni un document ni une révision ne désigne plus
+(photo remplacée). Un espace ouvert sur une instance et sans requête depuis 30 minutes (`Config.IdleSpaceTTL`) est
+refermé (éditeur, goroutines, miroir) ; il se rouvre à la demande. L'ouverture d'un espace ne tient aucun verrou
+commun : les autres espaces répondent pendant la synchronisation, et deux demandes simultanées n'en font qu'une.
+Une panique dans une tâche de fond (rendu, publication, notification) est journalisée et n'arrête pas le service.
+
 ## 5. Comptes, rôles, droits
 
 **Authentification** (intégrée au départ) :

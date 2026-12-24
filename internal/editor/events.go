@@ -171,7 +171,7 @@ func (s *Server) presenceChanged(where string, ask bool) {
 	s.pres.pushWhere(where)
 	if b := s.opts.Presence; b != nil {
 		u := PresenceUpdate{Instance: s.pres.instance, Where: where, People: s.pres.local(where), Ask: ask}
-		go b.Publish(u)
+		go func() { defer s.recoverTask("présence"); b.Publish(u) }()
 	}
 }
 
@@ -202,6 +202,7 @@ func (s *Server) startPresence() {
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
+		defer s.recoverTask("rappel de présence")
 		t := time.NewTicker(30 * time.Second)
 		defer t.Stop()
 		for {

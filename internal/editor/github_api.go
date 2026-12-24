@@ -212,7 +212,7 @@ func (s *Server) handleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 	g.login = l
 	g.mu.Unlock()
 	s.wg.Add(1)
-	go func() { defer s.wg.Done(); s.waitGitHub(pctx, l, d) }()
+	go func() { defer s.wg.Done(); defer s.recoverTask("waitGitHub"); s.waitGitHub(pctx, l, d) }()
 	writeJSON(w, 200, g.info())
 }
 

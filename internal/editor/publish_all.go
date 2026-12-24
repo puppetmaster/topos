@@ -235,7 +235,7 @@ func (s *scope) handlePublishAll(w http.ResponseWriter, r *http.Request) {
 		bg = context.Background()
 	}
 	s.wg.Add(1)
-	go func() { defer s.wg.Done(); s.runPublishAll(bg, key, req.PDF) }()
+	go func() { defer s.wg.Done(); defer s.recoverTask("runPublishAll"); s.runPublishAll(bg, key, req.PDF) }()
 	writeJSON(w, 202, map[string]any{"job": s.pub.get(key)})
 }
 
@@ -244,7 +244,7 @@ func (s *scope) runPublishAll(ctx context.Context, key string, withPDF bool) {
 		s.pub.update(key, func(j *pubJob) { j.Step = txt })
 		s.broadcast("publish:" + key)
 	}
-	err := s.publishAll(ctx, key, withPDF, step)
+	err := s.safely("la publication", func() error { return s.publishAll(ctx, key, withPDF, step) })
 	now := time.Now()
 	s.pub.update(key, func(j *pubJob) {
 		j.Finished, j.Step = &now, ""

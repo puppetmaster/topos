@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"runtime/debug"
 	"time"
 
 	"github.com/puppetmaster/topos/internal/model"
@@ -194,6 +195,26 @@ func (s *Server) rebuildPDF(ctx context.Context, v *topoView) error {
 	return nil
 }
 
+// recoverTask : à différer en tête d'une goroutine de fond. Une panique (un rendu qui échoue sur
+// une donnée inattendue) est journalisée : sans cela, elle ferait tomber tout le processus, donc
+// tous les espaces du service hébergé.
+func (s *Server) recoverTask(task string) {
+	if r := recover(); r != nil {
+		s.logf("panique dans la tâche « %s » : %v\n%s", task, r, debug.Stack())
+	}
+}
+
+// safely exécute fn et transforme une panique en erreur (construction d'un aperçu ou d'un PDF).
+func (s *Server) safely(task string, fn func() error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			s.logf("panique dans la tâche « %s » : %v\n%s", task, r, debug.Stack())
+			err = fmt.Errorf("panique pendant %s : %v", task, r)
+		}
+	}()
+	return fn()
+}
+
 // ensurePDF garantit un PDF à jour pour la vue : le renvoie tel quel s'il l'est, sinon le
 // construit (rebuildPDF, le même moteur que --pdf) ou attend la construction déjà en cours
 // (une seule par topo). La construction ne dépend pas de la requête : un client qui se
@@ -213,7 +234,7 @@ func (s *Server) ensurePDF(ctx context.Context, v *topoView) error {
 				bg = context.Background()
 			}
 			go func() {
-				f.err = s.rebuildPDF(bg, v)
+				f.err = s.safely("la construction du PDF", func() error { return s.rebuildPDF(bg, v) })
 				v.mu.Lock()
 				v.flight = nil
 				v.mu.Unlock()
@@ -287,7 +308,7 @@ func (s *Server) buildLoop(ctx context.Context) {
 				continue
 			}
 			v := s.view(key)
-			if err := s.rebuild(bctx, v); err != nil {
+			if err := s.safely("la construction de l'aperçu", func() error { return s.rebuild(bctx, v) }); err != nil {
 				if bctx.Err() != nil {
 					s.markDirtySoft(keys[i:]...)
 					break
@@ -295,7 +316,7 @@ func (s *Server) buildLoop(ctx context.Context) {
 				s.logf("construction de %s : %v", key, err)
 			}
 			if s.opts.PDF && bctx.Err() == nil {
-				_ = s.rebuildPDF(bctx, v)
+				_ = s.safely("la construction du PDF", func() error { return s.rebuildPDF(bctx, v) })
 			}
 		}
 		close(stop)
