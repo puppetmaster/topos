@@ -177,9 +177,9 @@ function renderSvg() {
       g.append(sv('path', { class: 'grandhalo', d: pathOf(r), fill: 'none', stroke: hh.color, 'stroke-opacity': hh.opacity, 'stroke-width': w * hh.width * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
     }
     // départ commun : la partie commune (dessinée par la référence) en pointillé discret sur la voie choisie
-    const fj = isSel && l.from && fromAt(r);
-    if (fj) {
-      const cs = commonSegs(r, fj.idx);
+    const fj = isSel && l.from && fromAt(r), ja = isSel && l.join && joinAt(r);
+    if (fj || ja) {
+      const cs = [...(fj && commonSegs(r, fj.idx) || []), ...(ja && tailSegs(ja.ref, ja.idx) || [])];
       if (cs && cs.length) {
         const cd = segsD(cs);
         g.append(sv('path', { class: 'commonpath', d: cd, fill: 'none', stroke: '#111', 'stroke-opacity': 0.45, 'stroke-width': 4.2 * k, 'stroke-linecap': 'round', 'stroke-dasharray': `0.1 ${7 * k}`, 'pointer-events': 'none' }),
@@ -213,6 +213,7 @@ function renderSvg() {
     // taille proportionnelle à celle des pastilles. Le relais final prend line.top, à défaut le
     // type d'un relais écrit sur ce point, à défaut le type par défaut du thème.
     const rel = r.ext ? new Map() : relayTypes(l);
+    if (!r.ext && joinAt(r)) rel.delete(l.points.length - 1); // arrivée commune : pas de relais à la jonction, la référence continue
     const bsz = 4.4 * MM * pk * bsc * u;
     for (const [i, t] of rel) {
       const p = l.points[i]; if (!p) continue;

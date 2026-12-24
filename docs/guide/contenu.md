@@ -159,6 +159,13 @@ d'un point de son tracé : la partie commune n'est dessinée qu'une fois. Valabl
 Dans l'éditeur : carte « Départ » de la fiche, « Part d'une autre voie ». Pour une voie déjà tracée, croquis propose
 l'endroit où son tracé quitte l'autre voie et retire la partie tracée en double ; elle devient ainsi une variante.
 
+### Départ variant
+
+À l'inverse, une variante peut partir à côté d'une voie et la rejoindre plus haut (un départ direct, par exemple) :
+son tracé finit sur un point de l'autre voie, sans relais à cet endroit, et la voie continue par le tracé de l'autre
+jusqu'à son sommet (`join` dans le YAML). Dans l'éditeur, il suffit de finir le tracé sur un point de l'autre voie, ou
+d'y glisser son dernier point (aimant) ; le menu ⋯ du tracé, « Ne plus rejoindre la voie… », la détache.
+
 ### Plusieurs étiquettes sur une voie
 
 Là où une voie croise ou longe d'autres voies, son numéro au pied ne suffit pas toujours. « + Étiquette sur le

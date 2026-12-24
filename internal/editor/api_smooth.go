@@ -50,6 +50,8 @@ type smoothLine struct {
 	PitchGrades []string `json:"pitch_grades"`
 	PitchFirst  int      `json:"pitch_first"`
 	Warn        bool     `json:"warn"`
+	// Joined : arrivée commune (render.LineInput) : pas de relais au dernier point.
+	Joined bool `json:"joined"`
 }
 
 // pitchLabelJSON : étiquette d'une longueur (« L2 » et sa cotation), centre normalisé.
@@ -243,7 +245,7 @@ func (s *scope) handleSmooth(w http.ResponseWriter, r *http.Request) {
 		in[i] = render.LineInput{Points: pts, Starts: starts, Nodes: l.Nodes, Label: clampPair(l.Label), Labels: l.Labels, Border: l.Border, LabelHint: clampPair(l.LabelHint), Num: l.Num, Grade: l.Grade, GradePos: clampPair(l.GradePos),
 			Belays: l.Belays, Top: l.Top,
 			NameText: strings.TrimSpace(l.Name), NameAt: l.NameAt, NameSide: l.NameSide, NameSize: l.NameSize,
-			PitchGrades: l.PitchGrades, PitchFirst: l.PitchFirst, PitchPos: clampPitchPos(l.PitchPos), Warn: l.Warn}
+			PitchGrades: l.PitchGrades, PitchFirst: l.PitchFirst, PitchPos: clampPitchPos(l.PitchPos), Warn: l.Warn, Joined: l.Joined}
 	}
 	out := make(map[string]smoothResult, len(in))
 	for i, g := range render.Layout(in, req.W/req.H, sc) {

@@ -222,7 +222,7 @@ const r4 = x => Math.round(x * 1e4) / 1e4;
 function lineItem(r) {
   return { key: String(r.id), points: r.line.points, starts: r.ext ? [] : startPaths(r.line), nodes: r.line.nodes || [], label: r.line.label || null, labels: r.line.labels || [], grade: effGrade(r), grade_pos: r.line.grade_pos || null, pitch_pos: r.line.pitch_pos || null,
     name: r.line.name ? (r.name || '') : '', name_at: r.line.name_at || 0, name_side: r.line.name_side || '', name_size: r.line.name_size || 0,
-    belays: r.line.belays, top: r.line.top || '', num: String(r.num), label_hint: badgeHint(r), warn: warned(r), ...pitchInput(r),
+    belays: r.line.belays, top: r.line.top || '', num: String(r.num), label_hint: badgeHint(r), joined: !!joinAt(r), warn: warned(r), ...pitchInput(r),
     ...(r.ext ? { border: true, grade: '', name: '', belays: [], warn: false, label_hint: null } : {}) };
 }
 
@@ -323,7 +323,8 @@ async function segsOf(r) {
 
 function polyD(l) { return 'M' + l.points.map(p => `${p[0] * S.W} ${p[1] * S.H}`).join(' L'); }
 
-const segsD = segs => segs.map((q, i) => (i ? '' : `M${q.p0[0] * S.W} ${q.p0[1] * S.H} `) + `C${q.c1[0] * S.W} ${q.c1[1] * S.H} ${q.c2[0] * S.W} ${q.c2[1] * S.H} ${q.p1[0] * S.W} ${q.p1[1] * S.H}`).join(' ');
+// un saut entre deux segments (partie commune de départ puis d'arrivée) reprend par un M
+const segsD = segs => segs.map((q, i) => (i && q.p0[0] === segs[i - 1].p1[0] && q.p0[1] === segs[i - 1].p1[1] ? '' : `M${q.p0[0] * S.W} ${q.p0[1] * S.H} `) + `C${q.c1[0] * S.W} ${q.c1[1] * S.H} ${q.c2[0] * S.W} ${q.c2[1] * S.H} ${q.p1[0] * S.W} ${q.p1[1] * S.H}`).join(' ');
 
 function pathOf(r) {
   const l = r.line;

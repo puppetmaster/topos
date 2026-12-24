@@ -409,7 +409,7 @@ func lineView(lv render.LineView, pv *PhotoView) *LineView {
 	segPath := func(segs []geom.Bezier) string {
 		var b strings.Builder
 		for i, s := range segs {
-			if i == 0 {
+			if i == 0 || s.P0 != segs[i-1].P1 { // partie commune de départ puis d'arrivée : deux morceaux
 				b.WriteString("M" + f(s.P0))
 			}
 			b.WriteString(" C" + f(s.C1) + " " + f(s.C2) + " " + f(s.P1))

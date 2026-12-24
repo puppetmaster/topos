@@ -125,8 +125,10 @@ type LineView struct {
 	// PointSegs : voir LineGeom.
 	PointSegs []int
 	// Common : la partie commune d'une voie qui part d'une autre (relais ou point ; nil
-	// sinon) ; la voie ne la dessine pas elle-même (c'est la référence qui le
-	// fait), elle ne sert qu'à la mettre en évidence.
+	// sinon), suivie de celle d'une voie qui en rejoint une autre (arrivée commune :
+	// le tracé de la référence après la jonction) ; la voie ne la dessine pas
+	// elle-même (c'est la référence qui le fait), elle ne sert qu'à la mettre en
+	// évidence. Ses Segs ne sont pas continus quand les deux parties existent.
 	Common *CommonPart
 	// BadgeEasy, BadgeHard : grande voie dont les longueurs tombent dans des tranches
 	// de couleur différentes : couleurs de la plus facile et de la plus dure ; le
@@ -139,6 +141,10 @@ type LineView struct {
 	// de l'endroit de départ dans le tracé effectif de la référence.
 	Ref     *model.Route
 	FromIdx int
+	// JoinRef : voie de référence d'une arrivée commune (nil sinon) et JoinIdx : indice
+	// du point de jonction dans son tracé effectif.
+	JoinRef *model.Route
+	JoinIdx int
 }
 
 // ClosedColor, ClosedText : couleur du tracé et de la pastille d'une voie fermée, et
@@ -256,6 +262,9 @@ type LineInput struct {
 	Belays       []model.Belay
 	Top          string
 	DefaultBelay string
+	// Joined : le dernier point rejoint une autre voie (arrivée commune, model.Line.Join) :
+	// pas de relais à ce point, la voie continue par le tracé de la référence.
+	Joined bool
 	// Warn : la voie est concernée par un avertissement (voir RouteWarned) ; Layout
 	// choisit alors le côté de sa pastille où poser le sens interdit.
 	Warn bool
@@ -449,6 +458,9 @@ func Layout(in []LineInput, aspect float64, sc Scales) []LineGeom {
 		}
 		if !l.Border {
 			lv.Relays = ResolveRelays(l.Points, l.Belays, l.Top, l.DefaultBelay)
+			if end := pts[len(pts)-1]; l.Joined && len(lv.Relays) > 0 && lv.Relays[len(lv.Relays)-1].Pos == end {
+				lv.Relays = lv.Relays[:len(lv.Relays)-1] // la référence porte la suite et ses relais
+			}
 		}
 		for _, r := range lv.Relays {
 			obs = append(obs, relayBox(r.Pos, aspect, sc.Badge))
@@ -637,6 +649,62 @@ func commonPrefix(routes []*model.Route, by map[*model.Route]*LineView, r *model
 	return segs, pieces, true
 }
 
+// commonSuffix renvoie le chemin dessiné de r à partir du point e de son tracé effectif
+// jusqu'à son sommet (suite comprise, si r rejoint elle-même une autre voie), avec ses
+// morceaux colorés (Index -1 : les longueurs de la référence ne sont pas celles de la
+// voie qui la rejoint). ok faux si e tombe dans la partie commune de r avec sa
+// propre référence de départ.
+func commonSuffix(routes []*model.Route, by map[*model.Route]*LineView, r *model.Route, e, depth int) ([]geom.Bezier, []PitchPiece, bool) {
+	lv := by[r]
+	if lv == nil || depth > model.MaxFromDepth {
+		return nil, nil, false
+	}
+	if lv.Ref != nil {
+		e -= lv.FromIdx
+	}
+	if e < 0 || e >= len(lv.PointSegs) {
+		return nil, nil, false
+	}
+	start := lv.PointSegs[e]
+	segs := append([]geom.Bezier{}, lv.Segs[start:]...)
+	var pieces []PitchPiece
+	for _, pc := range lv.PitchPieces {
+		if pc.Seg1 > start {
+			pc.Seg0 = max(pc.Seg0, start) - start
+			pc.Seg1 -= start
+			pc.Index = -1
+			pieces = append(pieces, pc)
+		}
+	}
+	if lv.JoinRef != nil {
+		if more, mp, ok := commonSuffix(routes, by, lv.JoinRef, lv.JoinIdx, depth+1); ok {
+			segs, pieces = joinPieces(segs, pieces, lv.Color, more, mp, by[lv.JoinRef].Color)
+		}
+	}
+	return segs, pieces, true
+}
+
+// joinPieces met bout à bout deux chemins et leurs morceaux colorés. Les morceaux
+// couvrent tout le chemin ou sont absents (voie d'une seule couleur) : si un seul des
+// deux en a, l'autre reçoit un morceau de raccord à sa couleur (ca, cb).
+func joinPieces(a []geom.Bezier, pa []PitchPiece, ca string, b []geom.Bezier, pb []PitchPiece, cb string) ([]geom.Bezier, []PitchPiece) {
+	if len(pa) > 0 || len(pb) > 0 {
+		if len(pa) == 0 && len(a) > 0 {
+			pa = []PitchPiece{{Index: -1, Color: ca, Seg1: len(a)}}
+		}
+		if len(pb) == 0 && len(b) > 0 {
+			pb = []PitchPiece{{Index: -1, Color: cb, Seg1: len(b)}}
+		}
+	}
+	out := append([]PitchPiece{}, pa...)
+	for _, pc := range pb {
+		pc.Seg0 += len(a)
+		pc.Seg1 += len(a)
+		out = append(out, pc)
+	}
+	return append(append([]geom.Bezier{}, a...), b...), out
+}
+
 // Lines calcule les tracés des voies du secteur portés par la photo : pour chaque voie,
 // son tracé sur cette photo (line ou lines, voir model.RoutesOnPhoto).
 //
@@ -668,6 +736,8 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 	sc := PhotoScales(rc.Theme, p)
 	refs := map[*model.Route]*model.Route{}
 	idxs := map[*model.Route]int{}
+	jrefs := map[*model.Route]*model.Route{}
+	jidxs := map[*model.Route]int{}
 	seats := map[[2]float64]int{} // pied -> nombre de voies déjà posées à ce pied
 	// vue de la photo : Line est le tracé de chaque voie sur cette photo ; les LineView
 	// renvoyées désignent les voies d'origine (orig)
@@ -697,6 +767,10 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 				hint = &[2]float64{foot[0] + float64(n)*badgeSize*sc.Badge*1.08, foot[1]} // à droite de la pastille de la référence
 			}
 		}
+		joined := false
+		if ref, idx, _, ok := model.JoinAt(view, r); ok {
+			jrefs[r], jidxs[r], joined = ref, idx, true
+		}
 		if rc.Theme.PitchLabels() && r.MultiPitch() {
 			for _, pt := range r.Pitches {
 				pitchGrades = append(pitchGrades, pt.Grade)
@@ -715,7 +789,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		}
 		in = append(in, LineInput{Points: l.Points, Starts: starts, Nodes: l.Nodes, Label: label, Labels: l.Labels, LabelHint: hint, Num: r.Num, Grade: r.EffGrade(), GradePos: l.GradePos, PitchPos: l.PitchPos,
 			NameText: nameText(r), NameAt: l.EffNameAt(), NameSide: l.EffNameSide(), NameSize: l.EffNameSize(),
-			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault(), Warn: RouteWarned(st, s, r),
+			Belays: l.Belays, Top: l.Top, DefaultBelay: rc.Theme.BelayDefault(), Joined: joined, Warn: RouteWarned(st, s, r),
 			PitchGrades: pitchGrades, PitchFirst: first})
 	}
 	// voies des secteurs voisins (borders) : après celles du secteur ; Route est une copie de la voie d'origine
@@ -759,6 +833,7 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		}
 		lv.Relays, lv.PitchLabels, lv.PitchPieces, lv.PointSegs = g.Relays, g.PitchLabels, g.PitchPieces, g.PointSegs
 		lv.Ref, lv.FromIdx = refs[r], idxs[r]
+		lv.JoinRef, lv.JoinIdx = jrefs[r], jidxs[r]
 		for k := range lv.PitchPieces {
 			pp := &lv.PitchPieces[k]
 			pp.Color = lv.Color
@@ -799,9 +874,19 @@ func Lines(rc *Context, s *model.Sector, p *model.Photo) []LineView {
 		by[out[i].Route] = &out[i]
 	}
 	for i := range out {
-		if lv := &out[i]; lv.Ref != nil {
+		lv := &out[i]
+		if lv.Ref != nil {
 			if segs, pieces, ok := commonPrefix(view, by, lv.Ref, lv.FromIdx, 0); ok {
 				lv.Common = &CommonPart{Color: by[lv.Ref].Color, Segs: segs, Pieces: pieces}
+			}
+		}
+		if lv.JoinRef != nil {
+			if segs, pieces, ok := commonSuffix(view, by, lv.JoinRef, lv.JoinIdx, 0); ok && len(segs) > 0 {
+				if lv.Common == nil {
+					lv.Common = &CommonPart{Color: by[lv.JoinRef].Color}
+				}
+				c := lv.Common
+				c.Segs, c.Pieces = joinPieces(c.Segs, c.Pieces, c.Color, segs, pieces, by[lv.JoinRef].Color)
 			}
 		}
 	}

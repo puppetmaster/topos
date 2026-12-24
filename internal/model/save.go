@@ -191,7 +191,7 @@ var (
 	sectorKeyOrder = []string{"name", "abbr", "warning", "description", "approach", "orientation", "pdf_layout", "pdf_photos", "page_breaks", "photos", "illustrations", "routes", "borders"}
 	borderKeyOrder = []string{"sector", "route", "line"}
 	routeKeyOrder  = []string{"num", "name", "grade", "warning", "description", "openers", "status", "length", "pitches", "choice", "line", "lines"}
-	lineKeyOrder   = []string{"photo", "from", "points", "starts", "belays", "nodes", "top", "label", "labels", "grade_pos", "pitch_pos", "name", "name_at", "name_side", "name_size", "style"}
+	lineKeyOrder   = []string{"photo", "from", "points", "join", "starts", "belays", "nodes", "top", "label", "labels", "grade_pos", "pitch_pos", "name", "name_at", "name_side", "name_size", "style"}
 	photoKeyOrder  = []string{"id", "file", "caption", "credit", "no_title", "part", "zoom", "overlay", "pdf_side", "text_scale", "line_style", "references", "annotations"}
 	illKeyOrder    = []string{"file", "caption", "credit", "place", "route", "width", "side"}
 	pitchKeyOrder  = []string{"grade", "length", "bolts", "name", "description"}
@@ -424,12 +424,15 @@ func writeBytesV(path string, data []byte, base store.Version) (int64, error) {
 
 // setFrom écrit line.from en style flux ({route: "20", belay: 1}) ; clé retirée sans départ commun,
 // inchangée (style et commentaires conservés) si la valeur est la même.
-func setFrom(ln *yaml.Node, f *From) {
+func setFrom(ln *yaml.Node, f *From) { setRef(ln, "from", f) }
+
+// setRef écrit sous key (from ou join) un départ ou une arrivée commune, ou retire la clé (f nil).
+func setRef(ln *yaml.Node, key string, f *From) {
 	if f == nil || f.Route == "" {
-		mapDel(ln, "from")
+		mapDel(ln, key)
 		return
 	}
-	if _, cur := mapGet(ln, "from"); cur != nil {
+	if _, cur := mapGet(ln, key); cur != nil {
 		var old From
 		if err := cur.Decode(&old); err == nil && old == *f {
 			return
@@ -445,7 +448,7 @@ func setFrom(ln *yaml.Node, f *From) {
 		scalarNode("route", "!!str"), route,
 		scalarNode(at, "!!str"), scalarNode(strconv.Itoa(n), "!!int"),
 	}}
-	mapSet(ln, "from", m, lineKeyOrder)
+	mapSet(ln, key, m, lineKeyOrder)
 }
 
 func applySector(root *yaml.Node, e SectorEdit) error {
@@ -620,7 +623,7 @@ func applyBorders(root *yaml.Node, bs []Border, removed map[string]bool, before 
 			ln = cur
 		}
 		l := *b.Line
-		l.From, l.Belays, l.PitchPos, l.NameOnLine, l.NameAt, l.NameSide, l.NameSize, l.GradePos, l.Starts = nil, nil, nil, false, nil, "", nil, nil, nil
+		l.From, l.Join, l.Belays, l.PitchPos, l.NameOnLine, l.NameAt, l.NameSide, l.NameSize, l.GradePos, l.Starts = nil, nil, nil, nil, false, nil, "", nil, nil, nil
 		if err := applyLine(ln, &l, false); err != nil {
 			return i18n.Errorf("voie voisine %s/%s : %w", b.Sector, b.Route, err)
 		}

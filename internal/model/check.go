@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"github.com/puppetmaster/topos/internal/i18n"
 
 	"fmt"
@@ -405,8 +406,8 @@ func checkBorders(c *checker, where string, st *Site, s *Sector, ids map[string]
 				c.errf(bw, "point %d hors [0,1] : %v", i, p)
 			}
 		}
-		if l.From != nil || len(l.Belays) > 0 || len(l.PitchPos) > 0 || l.NameOnLine || len(l.Starts) > 0 {
-			c.warnf(bw, "line : from, starts, belays, pitch_pos et name sont ignorés pour une voie voisine")
+		if l.From != nil || l.Join != nil || len(l.Belays) > 0 || len(l.PitchPos) > 0 || l.NameOnLine || len(l.Starts) > 0 {
+			c.warnf(bw, "line : from, join, starts, belays, pitch_pos et name sont ignorés pour une voie voisine")
 		}
 		if len(l.Labels) > MaxLabels {
 			c.errf(bw, "line.labels : %d étiquettes de rappel, %d au plus", len(l.Labels), MaxLabels)
@@ -485,7 +486,22 @@ func checkRouteLine(c *checker, rw, key string, s *Sector, r *Route, l *Line, id
 		}
 	}
 	n := len(l.PitchEnds())
-	if l.From != nil {
+	joinErr := false
+	if l.Join != nil {
+		eff, err := EffectiveLine(view, rv)
+		// le départ commun est vérifié avant l'arrivée : sans lui, toute erreur vient de l'arrivée
+		joinErr = err != nil && (l.From == nil || errors.Is(err, ErrJoin))
+		if ref := s.RouteByNum(l.Join.Route); joinErr && ref != nil && ref != r && ref.LineOn(l.Photo) == nil && len(ref.AllLines()) > 0 {
+			errf(rw, "%s.join : la voie %q est sur une autre photo (tracez-la aussi sur celle-ci)", key, ref.Num)
+		} else if joinErr {
+			msg := strings.TrimPrefix(strings.TrimPrefix(err.Error(), ErrJoin.Error()+" : "), ErrFrom.Error()+" : ")
+			errf(rw, "%s.join : %s", key, msg)
+		}
+		if err == nil && l.From == nil {
+			n = len(eff.PitchEnds())
+		}
+	}
+	if l.From != nil && !joinErr {
 		eff, err := EffectiveLine(view, rv)
 		if ref := s.RouteByNum(l.From.Route); err != nil && ref != nil && ref != r && ref.LineOn(l.Photo) == nil && len(ref.AllLines()) > 0 {
 			errf(rw, "%s.from : la voie %q est sur une autre photo (tracez-la aussi sur celle-ci)", key, ref.Num)

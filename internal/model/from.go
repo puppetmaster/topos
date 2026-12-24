@@ -1,6 +1,9 @@
 package model
 
 import (
+	"errors"
+	"slices"
+
 	"github.com/puppetmaster/topos/internal/i18n"
 )
 
@@ -41,73 +44,115 @@ func (s *Sector) RouteByNum(num string) *Route { return RouteByNum(s.Routes, num
 // ErrFrom décrit un départ commun inutilisable.
 var ErrFrom = i18n.New("départ commun invalide")
 
+// ErrJoin décrit une arrivée commune inutilisable.
+var ErrJoin = i18n.New("arrivée commune invalide")
+
 // EffectiveLine renvoie le tracé complet de r parmi routes : celui de la
 // référence du pied au relais de départ, puis le tracé propre de r (le premier
-// point propre remplace le relais). Sans départ commun, c'est r.Line elle-même.
+// point propre remplace le relais), puis, avec une arrivée commune (Join), la
+// suite du tracé de la référence après le point de jonction (le dernier point
+// propre le remplace). Sans départ ni arrivée commune, c'est r.Line elle-même.
 // Les relais du résultat sont ceux de la référence jusqu'au relais commun inclus
-// (types compris), puis les relais propres décalés ; Top est celui de r.
-// Erreur (enveloppe ErrFrom) : référence absente ou sur une autre photo, relais
-// inexistant, chaîne circulaire ou trop longue. Nodes n'est pas repris.
+// (types compris), puis les relais propres décalés, puis ceux de la référence
+// d'arrivée à partir de la jonction ; Top est celui de r, ou celui de la
+// référence d'arrivée. Erreur (enveloppe ErrFrom ou ErrJoin) : référence absente
+// ou sur une autre photo, relais ou point inexistant, chaîne circulaire ou trop
+// longue. Nodes n'est pas repris.
 func EffectiveLine(routes []*Route, r *Route) (*Line, error) {
-	return effLine(routes, r, 0, map[*Route]bool{})
+	l, _, err := effLine(routes, r, 0, map[*Route]bool{})
+	return l, err
 }
 
-func effLine(routes []*Route, r *Route, depth int, seen map[*Route]bool) (*Line, error) {
+// effLine renvoie aussi off, l'indice du premier point propre de r dans le tracé effectif.
+func effLine(routes []*Route, r *Route, depth int, seen map[*Route]bool) (*Line, int, error) {
 	l := r.Line
-	if l == nil || l.From == nil {
-		return l, nil
+	if l == nil || (l.From == nil && l.Join == nil) {
+		return l, 0, nil
 	}
 	if seen[r] || depth > MaxFromDepth {
-		return nil, i18n.Errorf("%w : chaîne circulaire ou trop longue (voie %s)", ErrFrom, r.Num)
+		return nil, 0, i18n.Errorf("%w : chaîne circulaire ou trop longue (voie %s)", ErrFrom, r.Num)
 	}
 	seen[r] = true
 	defer delete(seen, r)
-	ref := RouteByNum(routes, l.From.Route)
-	switch {
-	case ref == r:
-		return nil, i18n.Errorf("%w : la voie %q part d'elle-même", ErrFrom, l.From.Route)
-	case ref == nil:
-		return nil, i18n.Errorf("%w : la voie %q n'existe pas", ErrFrom, l.From.Route)
-	case ref.Line == nil || len(ref.Line.Points) < 2:
-		return nil, i18n.Errorf("%w : la voie %q n'a pas de tracé", ErrFrom, ref.Num)
-	case ref.Line.Photo != l.Photo:
-		return nil, i18n.Errorf("%w : la voie %q est sur une autre photo", ErrFrom, ref.Num)
-	}
-	re, err := effLine(routes, ref, depth+1, seen)
-	if err != nil {
-		return nil, err
-	}
-	idx, _, err := junction(re, ref, l.From)
-	if err != nil {
-		return nil, err
-	}
-	out := &Line{Photo: l.Photo, Top: l.Top}
-	out.Points = append(append([][2]float64{}, re.Points[:idx]...), l.Points...)
-	for _, b := range re.Belays {
-		if b.At <= idx {
-			out.Belays = append(out.Belays, b)
+	out := &Line{Photo: l.Photo, Top: l.Top, Points: slices.Clone(l.Points), Belays: slices.Clone(l.Belays)}
+	off := 0
+	if l.From != nil {
+		_, re, idx, err := refJunction(routes, r, l.From, ErrFrom, depth, seen)
+		if err != nil {
+			return nil, 0, err
 		}
+		out.Points = append(slices.Clone(re.Points[:idx]), l.Points...)
+		out.Belays = nil
+		for _, b := range re.Belays {
+			if b.At <= idx {
+				out.Belays = append(out.Belays, b)
+			}
+		}
+		for _, b := range l.Belays {
+			out.Belays = append(out.Belays, Belay{At: b.At + idx, Type: b.Type})
+		}
+		off = idx
 	}
-	for _, b := range l.Belays {
-		out.Belays = append(out.Belays, Belay{At: b.At + idx, Type: b.Type})
+	if l.Join != nil {
+		_, re, idx, err := refJunction(routes, r, l.Join, ErrJoin, depth, seen)
+		if err != nil {
+			return nil, 0, err
+		}
+		last := len(out.Points) - 1
+		out.Points = append(out.Points, re.Points[idx+1:]...)
+		for _, b := range re.Belays {
+			if b.At >= idx && b.At < len(re.Points)-1 && b.At-idx+last > 0 {
+				out.Belays = append(out.Belays, Belay{At: b.At - idx + last, Type: b.Type})
+			}
+		}
+		out.Top = re.Top
 	}
-	return out, nil
+	return out, off, nil
 }
 
-// junction renvoie l'indice idx, dans le tracé effectif re de la référence ref,
-// de l'endroit d'où part la voie (f), et le nombre k de relais intermédiaires de
-// re jusque-là inclus : les longueurs que la voie partage avec sa référence.
-func junction(re *Line, ref *Route, f *From) (idx, k int, err error) {
+// refJunction vérifie la référence de f (départ ou arrivée commune de r, erreur enveloppant
+// kind) et renvoie son tracé effectif re et l'indice idx, dans re, de l'endroit désigné.
+func refJunction(routes []*Route, r *Route, f *From, kind error, depth int, seen map[*Route]bool) (*Route, *Line, int, error) {
+	ref := RouteByNum(routes, f.Route)
+	switch {
+	case ref == r:
+		if errors.Is(kind, ErrJoin) {
+			return nil, nil, 0, i18n.Errorf("%w : la voie %q se rejoint elle-même", kind, f.Route)
+		}
+		return nil, nil, 0, i18n.Errorf("%w : la voie %q part d'elle-même", kind, f.Route)
+	case ref == nil:
+		return nil, nil, 0, i18n.Errorf("%w : la voie %q n'existe pas", kind, f.Route)
+	case ref.Line == nil || len(ref.Line.Points) < 2:
+		return nil, nil, 0, i18n.Errorf("%w : la voie %q n'a pas de tracé", kind, ref.Num)
+	case ref.Line.Photo != r.Line.Photo:
+		return nil, nil, 0, i18n.Errorf("%w : la voie %q est sur une autre photo", kind, ref.Num)
+	}
+	re, roff, err := effLine(routes, ref, depth+1, seen)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	idx, _, err := junction(re, roff, ref, f, kind)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	return ref, re, idx, nil
+}
+
+// junction renvoie l'indice idx, dans le tracé effectif re de la référence ref
+// (dont le premier point propre est à l'indice off), de l'endroit désigné par f,
+// et le nombre k de relais intermédiaires de re jusque-là inclus : pour un départ
+// commun, les longueurs que la voie partage avec sa référence.
+func junction(re *Line, off int, ref *Route, f *From, kind error) (idx, k int, err error) {
 	ends := re.PitchEnds()
 	switch {
 	case f.Belay != 0 && f.Point != 0:
-		return 0, 0, i18n.Errorf("%w : belay ou point, pas les deux", ErrFrom)
+		return 0, 0, i18n.Errorf("%w : belay ou point, pas les deux", kind)
 	case f.Point != 0:
 		own := len(ref.Line.Points)
 		if f.Point < 1 || f.Point > own-1 {
-			return 0, 0, i18n.Errorf("%w : la voie %q n'a pas de point %d (points 1 à %d)", ErrFrom, ref.Num, f.Point, own-1)
+			return 0, 0, i18n.Errorf("%w : la voie %q n'a pas de point %d (points 1 à %d)", kind, ref.Num, f.Point, own-1)
 		}
-		idx = len(re.Points) - own + f.Point
+		idx = off + f.Point
 		for _, e := range ends[:len(ends)-1] {
 			if e <= idx {
 				k++
@@ -117,7 +162,7 @@ func junction(re *Line, ref *Route, f *From) (idx, k int, err error) {
 	}
 	k = f.Belay
 	if k < 1 || k > len(ends)-1 {
-		return 0, 0, i18n.Errorf("%w : la voie %q n'a pas de relais %d (%d relais intermédiaire(s))", ErrFrom, ref.Num, k, len(ends)-1)
+		return 0, 0, i18n.Errorf("%w : la voie %q n'a pas de relais %d (%d relais intermédiaire(s))", kind, ref.Num, k, len(ends)-1)
 	}
 	return ends[k-1], k, nil
 }
@@ -130,18 +175,30 @@ func Junction(routes []*Route, r *Route) (ref *Route, idx, k int, pos [2]float64
 	if r.Line == nil || r.Line.From == nil {
 		return nil, 0, 0, pos, false
 	}
-	if _, err := EffectiveLine(routes, r); err != nil {
+	ref, re, idx, err := refJunction(routes, r, r.Line.From, ErrFrom, 0, map[*Route]bool{r: true})
+	if err != nil {
 		return nil, 0, 0, pos, false
 	}
-	ref = RouteByNum(routes, r.Line.From.Route)
-	re, err := EffectiveLine(routes, ref)
-	if err != nil || re == nil {
-		return nil, 0, 0, pos, false
+	for _, e := range re.PitchEnds() {
+		if e <= idx && e < len(re.Points)-1 {
+			k++
+		}
 	}
-	if idx, k, err = junction(re, ref, r.Line.From); err != nil {
-		return nil, 0, 0, pos, false
+	return ref, idx, k, re.Points[idx], true // k : relais intermédiaires de re jusqu'à idx inclus
+}
+
+// JoinAt décrit l'arrivée commune utilisable de r : sa voie de référence ref,
+// l'indice idx du point de jonction dans le tracé effectif de ref et sa position
+// pos. ok faux sans arrivée commune ou si elle est inutilisable.
+func JoinAt(routes []*Route, r *Route) (ref *Route, idx int, pos [2]float64, ok bool) {
+	if r.Line == nil || r.Line.Join == nil {
+		return nil, 0, pos, false
 	}
-	return ref, idx, k, re.Points[idx], true
+	ref, re, idx, err := refJunction(routes, r, r.Line.Join, ErrJoin, 0, map[*Route]bool{r: true})
+	if err != nil {
+		return nil, 0, pos, false
+	}
+	return ref, idx, re.Points[idx], true
 }
 
 // FromRef renvoie la voie de référence de r et le nombre k de longueurs qu'elle
@@ -154,9 +211,10 @@ func FromRef(routes []*Route, r *Route) (ref *Route, k int, ok bool) {
 
 // AlignFrom ramène le premier point du tracé propre de chaque voie à départ
 // commun sur son point de départ (relais ou point de la référence ; au
-// chargement et à l'enregistrement : un tracé légèrement décalé est recollé). Les voies dont le départ commun est
-// inutilisable ne sont pas touchées (Check les signale). Renvoie le nombre de
-// voies déplacées.
+// chargement et à l'enregistrement : un tracé légèrement décalé est recollé), et
+// le dernier point de chaque voie à arrivée commune sur son point de jonction.
+// Les voies dont le départ ou l'arrivée commune est inutilisable ne sont pas
+// touchées (Check les signale). Renvoie le nombre de points déplacés.
 func AlignFrom(routes []*Route) int {
 	done := map[*Route]bool{}
 	n := 0
@@ -177,6 +235,26 @@ func AlignFrom(routes []*Route) int {
 	}
 	for _, r := range routes {
 		align(r, 0)
+	}
+	// arrivées communes : le dernier point propre recollé sur le point de jonction (la
+	// référence d'abord, son propre dernier point pouvant bouger)
+	joined := map[*Route]bool{}
+	var join func(r *Route, depth int)
+	join = func(r *Route, depth int) {
+		if joined[r] || depth > MaxFromDepth || r.Line == nil || r.Line.Join == nil {
+			return
+		}
+		joined[r] = true
+		if ref := RouteByNum(routes, r.Line.Join.Route); ref != nil && ref != r {
+			join(ref, depth+1)
+		}
+		if _, _, p, ok := JoinAt(routes, r); ok && len(r.Line.Points) > 1 && r.Line.Points[len(r.Line.Points)-1] != p {
+			r.Line.Points[len(r.Line.Points)-1] = p
+			n++
+		}
+	}
+	for _, r := range routes {
+		join(r, 0)
 	}
 	return n
 }

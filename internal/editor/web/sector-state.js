@@ -168,12 +168,12 @@ function mkBorder(b) {
 }
 const borders = () => S.borders || [];
 
-// départ commun : on retient aussi l'identifiant (interne) de la voie de référence, pour suivre ses changements de numéro
+// départ et arrivée commune : on retient aussi l'identifiant (interne) de la voie de référence, pour suivre ses
+// changements de numéro
 function linkFrom() {
   for (const r of S.routes) {
     for (const l of r.lines) {
-      const f = l.from;
-      if (f) { const ref = S.routes.find(x => String(x.num) === String(f.route)); if (ref) f.rid = ref.id; }
+      for (const f of [l.from, l.join]) if (f) { const ref = S.routes.find(x => String(x.num) === String(f.route)); if (ref) f.rid = ref.id; }
     }
   }
 }
