@@ -190,6 +190,9 @@ eq(pageBreakList(null), []);
   eq(e.run(`visibleRoutes().length`), 0, 'filtre texte combiné : aucune');
   e.run(`S.filter = ''; S.chosen = false`);
   e.run(`S.routes[0].choice = null; S.routes[1].choice = null; S.sel = S.routes[1].id; S.untraced = false`);
+  // la fiche d'une voie choisie ne se rend pas dans ce faux DOM (attente sans fin, déjà sur main) :
+  // le parcours Chromium (pages_chromium.mjs) la couvre
+  e.run(`renderForm = () => {}`);
   const n = e.run(`S.undo.length`);
   e.run(`chooseRoute(S.routes[1])`);
   eq(e.run(`S.routes[1].choice`), { draws: 1, why: '', crux: '', tips: '', frame: null }, 'Voie choisie… : une dégaine');
