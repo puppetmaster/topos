@@ -39,7 +39,7 @@
   "%w : %q (périphérique Windows)": "%w: %q (Windows device)",
   "%w : %s (dossier de sortie)": "%w: %s (output folder)",
   "%w : %s contient déjà des fichiers ; topo ne supprime que ce qu'il a créé. Choisissez un dossier de sortie neuf ou vide (option -o)": "%w: %s already contains files; topo only deletes what it created. Choose a new or empty output folder (option -o)",
-  "%w : %s lance des commandes (%s) ; si vous faites confiance à ce dossier, retirez ces réglages (git config --local --unset <clé>)": "%w: %s runs commands (%s); if you trust this folder, remove these settings (git config --local --unset <key>)",
+  "%w : %s contient des réglages non permis (%s) ; si vous faites confiance à ce dossier, retirez-les (git config --local --unset <clé>)": "%w: %s contains settings that are not allowed (%s); if you trust this folder, remove them (git config --local --unset <key>)",
   "Autres choix :": "Other choices:",
   "Bienvenue !": "Welcome!",
   "Chargement…": "Loading…",
