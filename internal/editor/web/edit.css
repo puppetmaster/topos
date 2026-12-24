@@ -303,7 +303,8 @@ button.chip.warnchip { cursor: pointer; }
 .quickbar .note { margin: 0; font-size: 13px; color: var(--muted); }
 #f-quick[aria-pressed=false] + .note { display: none; }
 #f-todo { margin-left: auto; }
-#f-todo[aria-pressed=true], #f-quick[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); color: var(--fg); }
+#f-todo[hidden] + #f-chosen { margin-left: auto; }
+#f-todo[aria-pressed=true], #f-chosen[aria-pressed=true], #f-quick[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); color: var(--fg); }
 #routes[data-quick] li { cursor: default; gap: var(--s1); }
 #routes[data-quick] .pill { cursor: pointer; }
 #routes[data-quick] input { min-width: 0; min-height: var(--ctl-h-sm); padding: .15rem .45rem; border: 1px solid var(--input-border); border-radius: var(--r); background: var(--bg); color: var(--fg); font: inherit; font-size: 13px; }
