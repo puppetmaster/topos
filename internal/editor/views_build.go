@@ -200,7 +200,7 @@ func (s *Server) rebuildPDF(ctx context.Context, v *topoView) error {
 // tous les espaces du service hébergé.
 func (s *Server) recoverTask(task string) {
 	if r := recover(); r != nil {
-		s.logf("panique dans %s : %v\n%s", task, r, debug.Stack())
+		s.logf("panique dans la tâche « %s » : %v\n%s", task, r, debug.Stack())
 	}
 }
 
@@ -208,7 +208,7 @@ func (s *Server) recoverTask(task string) {
 func (s *Server) safely(task string, fn func() error) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			s.logf("panique dans %s : %v\n%s", task, r, debug.Stack())
+			s.logf("panique dans la tâche « %s » : %v\n%s", task, r, debug.Stack())
 			err = fmt.Errorf("panique pendant %s : %v", task, r)
 		}
 	}()
