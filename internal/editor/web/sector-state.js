@@ -148,7 +148,7 @@ function loadFrom(d) {
     S.origById.set(id, i);
     if (r.grade) grades.set(r.grade, { band: r.band, color: r.color, text: r.text }); // grande voie sans cotation : la couleur vient des longueurs
     return mkRoute({ id, num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers, status: r.status, length: r.length, pitches: wrapPitches(r.pitches, S.pitchOrig), band: r.band, color: r.color, text: r.text,
-      lines: [r.line, ...(r.lines || [])].filter(Boolean) });
+      lines: [r.line, ...(r.lines || [])].filter(Boolean), choice: r.choice || null, autoFrame: r.auto_frame || null });
   });
   linkFrom();
   S.abbr = d.abbr || ''; S.short = d.short || '?'; S.neighbors = d.neighbors || [];
@@ -208,6 +208,8 @@ const payload = () => (syncFrom(), {
     orig: S.origById.has(r.id) ? S.origById.get(r.id) : -1,
     num: r.num, name: r.name, grade: r.grade, description: r.description, warning: r.warning || '', openers: r.openers,
     status: r.status, length: r.length || 0, line: r.lines[0] || null, lines: r.lines.slice(1),
+    // voie choisie : toujours envoyée (draws 0 : retirée) ; le cadre réglé, sinon aucun (automatique)
+    choice: r.choice ? { draws: r.choice.draws, why: r.choice.why || '', crux: r.choice.crux || '', tips: r.choice.tips || '', frame: r.choice.frame || null } : { draws: 0 },
     pitches: (r.pitches || []).map(pi => ({ orig: S.pitchOrig.has(pi.pid) ? S.pitchOrig.get(pi.pid) : -1, grade: pi.grade, length: pi.length || 0, bolts: pi.bolts || 0, name: pi.name || '', description: pi.description || '' })),
   })),
   abbr: S.abbr || '',

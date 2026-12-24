@@ -73,6 +73,12 @@ type routeJSON struct {
 	// Lines : tracés sur les autres photos (voir model.Route.Lines). La lecture renvoie
 	// toujours une liste ; à l'enregistrement, absent (ou null) = inchangés, [] = retirés.
 	Lines *[]lineJSON `json:"lines"`
+	// Choice : voie choisie (model.Choice). La lecture le renvoie (null : voie non choisie) ; à
+	// l'enregistrement, absent ou null = inchangé, draws 0 = retirée.
+	Choice *model.Choice `json:"choice"`
+	// AutoFrame (lecture seule) : cadre automatique du zoom de la fiche (model.ChoiceFrame sans
+	// cadre réglé) ; absent sans tracé principal.
+	AutoFrame *[4]float64 `json:"auto_frame,omitempty"`
 }
 
 // pitchJSON est une longueur d'une grande voie ; Band, Color et Text (lecture

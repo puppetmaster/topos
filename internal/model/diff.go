@@ -233,6 +233,9 @@ func routeChanges(a, b *Route) []string {
 	if !reflect.DeepEqual(a.Pitches, b.Pitches) {
 		w = append(w, "longueurs")
 	}
+	if !reflect.DeepEqual(a.Choice, b.Choice) {
+		w = append(w, "voie choisie")
+	}
 	w = append(w, lineChanges(a.Line, b.Line, "")...)
 	// tracés sur les autres photos, comparés photo par photo
 	extra := func(r *Route) map[string]*Line {

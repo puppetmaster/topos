@@ -15,6 +15,7 @@ servent les réglages.
 - [Interdictions et avertissements](#interdictions-et-avertissements)
 - [Les voies sur la photo](#les-voies-sur-la-photo)
 - [Mise en page d'un secteur dans le PDF](#mise-en-page-dun-secteur-dans-le-pdf)
+- [Voies choisies](#voies-choisies)
 - [Accès, recherche et lecture hors ligne](#accès-recherche-et-lecture-hors-ligne)
 - [Thèmes](#thèmes)
 
@@ -242,6 +243,26 @@ peut économiser une page. Les photos, elles, ne sont jamais réduites pour fair
 
 Pour forcer la liste à changer de page avant une voie : « Couper ici » au survol du début d'une voie dans l'aperçu.
 Les sauts s'accrochent aux voies, pas aux numéros de page : ils survivent à l'ajout d'une voie.
+
+## Voies choisies
+
+Les voies que les auteurs veulent mettre en avant. Dans l'éditeur, carte « Voie choisie » d'une voie : cochez
+« Mettre cette voie en avant », puis donnez sa note, d'une à trois dégaines (belle voie, très belle voie,
+incontournable). Trois textes facultatifs la présentent : pourquoi on l'aime, le pas clé, conseils et descente
+(Markdown, traduits comme les autres textes).
+
+Chaque voie choisie a sa fiche dans le PDF : une page entière pour trois dégaines, une demi-page pour une ou deux.
+La fiche montre un gros plan de la voie, à fond perdu, fondu dans la page du côté des textes. Elle donne aussi son
+nom, sa cotation, ses ouvreurs, ses dégaines et ses textes. En pleine page s'ajoute le secteur, avec le gros plan
+situé dans la photo entière. Le gros plan se cadre tout seul autour du tracé ; « Régler sur la photo » le tire à la
+main, « Automatique » revient au cadre calculé.
+
+Les fiches forment le chapitre « Voies choisies » de chaque site, après ses secteurs, dans le PDF du site et dans
+le PDF complet : une table (numéro, voie, secteur, cotation, dégaines, page), puis les fiches, des plus notées aux
+moins notées. Sur le site web, la voie porte ses dégaines et ses textes dans la liste du secteur.
+
+Le fascicule des voies choisies est un PDF à part par site : sa couverture, puis le chapitre seul. Il se règle dans
+Topo › Format du PDF (« Fascicule des voies choisies ») et apparaît alors dans les téléchargements du site.
 
 ## Accès, recherche et lecture hors ligne
 

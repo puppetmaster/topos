@@ -105,6 +105,26 @@ try {
   ok('Annuler : second tracé retiré', await P.ev(`${r1}.lines.length===1 && ${r1}.lines[0].photo==='main'`));
   await P.ev(`${E}.flush()`); await sleep(500);
   ok('YAML : lines retiré', !/lines:/.test(readYaml().split('- num: "2"')[0]));
+  // Voie choisie : carte cochée, note 3 (page entière), texte, cadre tiré sur la photo ; YAML choice ; décochée : retirée
+  const v1yaml = () => readYaml().split('- num: "2"')[0];
+  await P.ev(`document.querySelector('#f-choice-card').open=true`); await sleep(100);
+  await P.click('#f-choice'); await sleep(300);
+  ok('voie choisie : note 1 par défaut, demi-page', await P.ev(`${r1}.choice?.draws===1 && /demi-page/.test(document.querySelector('#f-choice-page').textContent)`), await P.ev(`JSON.stringify(${r1}.choice)`));
+  await P.click('#f-draws-3'); await sleep(300);
+  ok('voie choisie : 3 dégaines, page entière, résumé', await P.ev(`${r1}.choice.draws===3 && /page entière/.test(document.querySelector('#f-choice-page').textContent) && document.querySelectorAll('#f-choice-sum .qd.on').length===3`));
+  await P.ev(`(()=>{const t=document.querySelector('#f-choice-why'); t.value='Une **belle** ligne'; t.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(200);
+  ok('cadre automatique dessiné sur la photo', await P.ev(`!!document.querySelector('#choice-frame')`));
+  await P.click('#f-choice-frame-set'); await sleep(200);
+  const [fx0, fy0] = await P.ev(`(()=>{const b=document.querySelector('#world img').getBoundingClientRect(); return [b.x+b.width*0.2, b.y+b.height*0.15];})()`);
+  const [fx1, fy1] = await P.ev(`(()=>{const b=document.querySelector('#world img').getBoundingClientRect(); return [b.x+b.width*0.5, b.y+b.height*0.9];})()`);
+  await P.drag(fx0, fy0, fx1, fy1); await sleep(300);
+  const fr = await P.ev(`JSON.stringify(${r1}.choice.frame)`);
+  ok('cadre tiré : environ [0.2, 0.15, 0.3, 0.75]', await P.ev(`(f=>!!f && Math.abs(f[0]-0.2)<0.03 && Math.abs(f[1]-0.15)<0.03 && Math.abs(f[2]-0.3)<0.03 && Math.abs(f[3]-0.75)<0.03)(${r1}.choice.frame)`), fr);
+  await P.ev(`${E}.flush()`); await sleep(500);
+  ok('YAML : choice (draws 3, why, frame)', /choice:\s*\n\s*draws: 3\s*\n\s*why: Une \*\*belle\*\* ligne\s*\n\s*frame: \[/.test(v1yaml()), v1yaml().slice(v1yaml().indexOf('- num: "1"')));
+  await P.click('#f-choice'); await sleep(300);
+  await P.ev(`${E}.flush()`); await sleep(500);
+  ok('décochée : choice retiré du YAML', await P.ev(`${r1}.choice===null`) && !/choice:/.test(v1yaml()));
   await P.ev(`${E}.showTab('infos')`); await sleep(300);
   // Orientation : saisie une seule fois, par la rose des vents (souris, clavier) ; le résultat en texte à côté, pas de champ
   const orient = () => (readYaml().split('routes:')[0].match(/^orientation: (.*)$/m) || [])[1] || '';

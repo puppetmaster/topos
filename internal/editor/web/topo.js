@@ -202,7 +202,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       panoAnnots: m.panorama ? m.panorama.annotations || [] : [],
       lat: m.location ? String(m.location.lat) : '', lon: m.location ? String(m.location.lon) : '',
       parking: geoText(m.parking), foot: geoText(m.foot),
-      pdfPaper: m.pdf.paper, pdfOri: m.pdf.orientation,
+      pdfPaper: m.pdf.paper, pdfOri: m.pdf.orientation, pdfBooklet: !!m.pdf.booklet,
       authors: m.authors.map(a => ({ orig: a.orig, role: a.role, names: a.names.join(', ') })),
       intro: m.intro.text,
     };
@@ -216,7 +216,7 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       panorama: f.panoImage ? { image: f.panoImage, caption: f.panoCaption, annotations: annotClean(f.panoAnnots) } : null,
       location: f.lat.trim() !== '' ? { lat: parseCoord(f.lat), lon: parseCoord(f.lon) } : null,
       authors: f.authors.map(a => ({ orig: a.orig, role: a.role, names: splitNames(a.names) })),
-      pdf: { paper: f.pdfPaper, orientation: f.pdfOri },
+      pdf: { paper: f.pdfPaper, orientation: f.pdfOri, booklet: !!f.pdfBooklet },
     };
   }
   const splitNames = s => s.split(',').map(x => x.trim()).filter(Boolean);
@@ -542,7 +542,10 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       Object.assign(card(tr('Format du PDF'),
         h('div', { class: 'row2' },
           selectField('pdfPaper', tr('Papier'), meta.papers.map(p => [p, p.toUpperCase()])),
-          selectField('pdfOri', tr('Orientation'), meta.orientations.map(o => [o, o === 'landscape' ? tr('Paysage') : tr('Portrait')])))), { id: 'card-pdf' }),
+          selectField('pdfOri', tr('Orientation'), meta.orientations.map(o => [o, o === 'landscape' ? tr('Paysage') : tr('Portrait')]))),
+        // fascicule des voies choisies : un PDF à part par site (pdf.booklet)
+        h('label', { class: 'inline' }, h('input', { type: 'checkbox', id: 't-booklet', checked: !!F.pdfBooklet, onchange: ev => { F.pdfBooklet = ev.target.checked; changed(true); } }),
+          tr('Fascicule des voies choisies (un PDF à part par site)'))), { id: 'card-pdf' }),
       moreFold(tr('Couverture, lieu, licence et crédits…'), 'topo.more', tr('Couverture, panorama, lieu, licence et crédits.'),
         imagesCard(),
         meta.multi ? sitesNoteCard() : locationCard(),

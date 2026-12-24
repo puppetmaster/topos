@@ -14,6 +14,12 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   site, langue) et `sitemap.xml` avec les pages de chaque langue (plus `robots.txt` à la racine d'un domaine). L'image
   et le lien demandent l'adresse du site : devinée pour GitHub Pages, sinon nouvelle clé `url:` de topo.yaml
   (format 6), réglable dans Informations › Adresse du site publié. `croquis check` vérifie l'adresse.
+- Voies choisies : une voie mise en avant, notée d'une à trois dégaines, avec trois textes (pourquoi on l'aime, le pas
+  clé, conseils). Chacune a sa fiche dans le PDF (page entière à trois dégaines, demi-page sinon), avec un gros plan
+  de son tracé à fond perdu. Les fiches forment le chapitre « Voies choisies » de chaque site, dans le PDF du site et
+  dans le PDF complet. Un fascicule à part par site se règle dans Topo › Format du PDF ; il est publié avec le site.
+  Sur le site, dégaines et textes s'affichent dans la liste du secteur. Clés `choice:` d'une voie et `pdf.booklet`
+  (format 6).
 - README en anglais (`README.en.md`) : présentation, installation, premier topo, commandes ; il renvoie aux guides,
   encore en français.
 

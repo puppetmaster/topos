@@ -429,12 +429,12 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			return err
 		}
 	}
-	// dossiers produits : site/, puis pdf/, pdf-sites/ et print/ de la langue principale et, pour chaque
-	// autre langue publiée, <langue>/pdf/, <langue>/pdf-sites/ et <langue>/print/
+	// dossiers produits : site/, puis pdf/, pdf-sites/, pdf-choices/ et print/ de la langue principale et, pour
+	// chaque autre langue publiée, <langue>/pdf/, <langue>/pdf-sites/, <langue>/pdf-choices/ et <langue>/print/
 	langs := t.PublishedLangs()
 	outs := []string{"site"}
 	for _, l := range langs {
-		for _, r := range []string{"pdf", "pdf-sites", "print"} {
+		for _, r := range []string{"pdf", "pdf-sites", "pdf-choices", "print"} {
 			outs = append(outs, filepath.Join(langDir(t, l), r))
 		}
 	}
@@ -477,11 +477,23 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			set.Covers[""] = pdf.CoverPath(filepath.Join(dir, "pdf"), tl.FileBase())
 			// topo à plusieurs sites : aussi le PDF de chaque site seul (pdf-sites/<site>/)
 			if t.MultiSite() {
-				if set.SitePDFs, err = buildSitePDFs(ctx, tl, filepath.Join(dir, "pdf-sites"), o.sitePDF, rcFor); err != nil {
+				if set.SitePDFs, err = buildSitePDFs(ctx, tl, filepath.Join(dir, "pdf-sites"), o.sitePDF, rcFor, tl.ForSite, ""); err != nil {
 					return err
 				}
 				for slug, p := range set.SitePDFs {
 					set.Covers[slug] = pdf.CoverPath(filepath.Dir(p), strings.TrimSuffix(filepath.Base(p), ".pdf"))
+				}
+			}
+			// fascicule des voies choisies de chaque site qui en a (pdf-choices/<site>/) ; sans fascicule, un
+			// dossier d'une génération précédente est vidé
+			bdir := filepath.Join(dir, "pdf-choices")
+			if _, statErr := os.Lstat(bdir); t.PDF.Booklet || statErr == nil {
+				forBooklet := func(slug string) *model.Topo { return pdf.BookletTopo(tl, slug) }
+				if set.Booklets, err = buildSitePDFs(ctx, tl, bdir, o.sitePDF, rcFor, forBooklet, pdf.ScopeChoices); err != nil {
+					return err
+				}
+				for slug, p := range set.Booklets {
+					set.Covers[site.BookletCoverKey(slug)] = pdf.CoverPath(filepath.Dir(p), strings.TrimSuffix(filepath.Base(p), ".pdf"))
 				}
 			}
 		}
@@ -496,7 +508,7 @@ func buildTopo(ctx context.Context, t *model.Topo, o buildOpts, outDir string) e
 			continue
 		}
 		if l == t.Lang {
-			sr.PDF, sr.SitePDFs, sr.Covers = set.PDF, set.SitePDFs, set.Covers // générés juste avant
+			sr.PDF, sr.SitePDFs, sr.Booklets, sr.Covers = set.PDF, set.SitePDFs, set.Booklets, set.Covers // générés juste avant
 		} else {
 			sr.LangPDFs[l] = set
 		}
@@ -524,10 +536,12 @@ func langDir(t *model.Topo, lang string) string {
 	return lang
 }
 
-// buildSitePDFs génère le PDF de chaque site seul (model.Topo.ForSite) dans
-// dir/<site>/ et renvoie leurs chemins par site. dir est recréé : il appartient à topo
-// (marqueur voisin, comme pdf/ et site/).
-func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, rcFor func(*model.Topo, string) *render.Context) (map[string]string, error) {
+// buildSitePDFs génère un PDF par site dans dir/<site>/ : le topo de chaque site est topoFor(slug)
+// (model.Topo.ForSite pour le PDF du site seul, pdf.BookletTopo pour le fascicule des voies
+// choisies ; nil : rien pour ce site), rendu avec le périmètre scope. Il renvoie leurs chemins par
+// site (nil sans aucun). dir est recréé : il appartient à topo (marqueur voisin, comme pdf/ et site/).
+func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, rcFor func(*model.Topo, string) *render.Context,
+	topoFor func(string) *model.Topo, scope string) (map[string]string, error) {
 	// dossier recréé, sauf les sous-dossiers des sites actuels (leurs images servent de
 	// cache) ; celui d'un site retiré du topo disparaît
 	var slugs []string
@@ -539,15 +553,26 @@ func buildSitePDFs(ctx context.Context, t *model.Topo, dir string, cover bool, r
 		return nil, err
 	}
 	_ = root.Close() // rien en attente d'écriture
-	out := map[string]string{}
+	var out map[string]string
 	for _, st := range t.Sites {
+		ts := topoFor(st.Slug)
+		if ts == nil {
+			continue
+		}
 		// le marqueur du sous-dossier (fichier voisin) a été supprimé avec le reste : on le remet
 		if err := safefs.Adopt(filepath.Join(dir, st.Slug)); err != nil {
 			return nil, err
 		}
-		ts := t.ForSite(st.Slug)
-		if err := (pdf.Renderer{Cover: cover}).Render(ctx, rcFor(ts, filepath.Join(dir, st.Slug))); err != nil {
+		rc := rcFor(ts, filepath.Join(dir, st.Slug))
+		rc.PDFScope = scope
+		if err := (pdf.Renderer{Cover: cover}).Render(ctx, rc); err != nil {
+			if scope == pdf.ScopeChoices {
+				return nil, i18n.Errorf("fascicule du site %s : %w", st.Name, err)
+			}
 			return nil, i18n.Errorf("PDF du site %s : %w", st.Name, err)
+		}
+		if out == nil {
+			out = map[string]string{}
 		}
 		out[st.Slug] = filepath.Join(dir, st.Slug, ts.FileBase()+".pdf")
 	}

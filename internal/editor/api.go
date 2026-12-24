@@ -249,6 +249,11 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 			}
 		}
 		rj.Lines = &lines
+		rj.Choice = r.Choice
+		if pts := r.FramePoints(sec.Routes); len(pts) >= 2 {
+			f := model.AutoFrame(pts)
+			rj.AutoFrame = &f
+		}
 		v.Routes = append(v.Routes, rj)
 	}
 	v.Abbr, v.Short, v.Borders, v.Neighbors = sec.Abbr, sec.Short(), []borderJSON{}, []neighborJSON{}

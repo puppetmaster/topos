@@ -298,6 +298,8 @@ type Credit struct {
 type PDFOptions struct {
 	Paper       string `yaml:"paper,omitempty"`       // a4 | a5
 	Orientation string `yaml:"orientation,omitempty"` // landscape | portrait
+	// Booklet : fascicule des voies choisies, un PDF à part par site (format 6, voir choice.go).
+	Booklet bool `yaml:"booklet,omitempty"`
 }
 
 // Sector est un secteur (sectors/<slug>.yaml).
@@ -539,6 +541,8 @@ type Route struct {
 	// Lines : tracés de la voie sur d'autres photos du secteur (un au plus par photo, jamais
 	// celle de Line), pour une voie visible sur plusieurs photos. Voir AllLines et RoutesOnPhoto.
 	Lines []*Line `yaml:"lines,omitempty"`
+	// Choice : voie choisie (fiche détaillée, voir choice.go) ; nil sinon.
+	Choice *Choice `yaml:"choice,omitempty"`
 
 	Parsed grade.Grade `yaml:"-"`
 	// GradeAuto, LengthAuto : valeurs calculées à partir des longueurs (cotation

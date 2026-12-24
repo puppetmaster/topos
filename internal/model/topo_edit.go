@@ -212,6 +212,8 @@ type TopoEdit struct {
 	License        string
 	PDFPaper       string
 	PDFOrientation string
+	// PDFBooklet : fascicule des voies choisies (pdf.booklet) ; nil = ne pas toucher, faux = clé retirée.
+	PDFBooklet *bool
 	// Intro : texte de l'introduction (nil = ne pas toucher).
 	Intro *IntroEdit
 }
@@ -673,6 +675,14 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 	pm := subMap(root, "pdf", topoKeyOrder)
 	setDefaulted(pm, "paper", e.PDFPaper, DefaultPaper)
 	setDefaulted(pm, "orientation", e.PDFOrientation, DefaultOrientation)
+	if e.PDFBooklet != nil {
+		if *e.PDFBooklet {
+			setBool(pm, "booklet", true)
+			raiseFormat(root, FormatChoice)
+		} else {
+			mapDel(pm, "booklet")
+		}
+	}
 	if len(pm.Content) == 0 {
 		mapDel(root, "pdf")
 	}

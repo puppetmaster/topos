@@ -409,6 +409,7 @@ function renderForm() {
     warnBox,
     startCard(r),
     bigwall(r),
+    choiceCard(r),
     onphoto].filter(Boolean));
   syncBelayBox(); syncCalc();
 }

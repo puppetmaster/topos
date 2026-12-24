@@ -387,6 +387,11 @@ func (st *Site) SiteTexts(where string) []TextToTranslate {
 				c.add(f, p.Name, true)
 				c.add(f, p.Description, false)
 			}
+			if ch := r.Choice; ch != nil {
+				c.add(f, ch.Why, false)
+				c.add(f, ch.Crux, false)
+				c.add(f, ch.Tips, false)
+			}
 		}
 	}
 	return c.out
