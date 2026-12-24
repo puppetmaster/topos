@@ -7,12 +7,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io/fs"
 	"mime"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -61,6 +63,52 @@ func (w *publishWorker) Work(ctx context.Context, job *river.Job[PublishArgs]) e
 	return nil
 }
 
+// PruneArgs : élagage périodique de l'historique des documents (table revisions) et des
+// binaires que plus rien ne désigne. Tâche récurrente, exécutée par un seul worker à la fois.
+type PruneArgs struct{}
+
+// Kind : nom de la tâche dans la file.
+func (PruneArgs) Kind() string { return "revisions_prune" }
+
+type pruneWorker struct {
+	river.WorkerDefaults[PruneArgs]
+	h *Host
+}
+
+func (w *pruneWorker) Timeout(*river.Job[PruneArgs]) time.Duration { return 30 * time.Minute }
+
+func (w *pruneWorker) Work(ctx context.Context, _ *river.Job[PruneArgs]) error {
+	r, err := w.h.PruneRevisions(ctx)
+	if err != nil {
+		return err // relancée par la file, sinon à la prochaine échéance
+	}
+	if r.Revisions > 0 || r.Blobs > 0 {
+		w.h.cfg.Logf("historique élagué : %d révisions, %d binaires", r.Revisions, r.Blobs)
+	}
+	return nil
+}
+
+// Valeurs par défaut de l'élagage (Config.RevisionsKeep, Config.RevisionsMaxAge).
+const (
+	defaultRevisionsKeep   = 30
+	defaultRevisionsMaxAge = 30 * 24 * time.Hour
+	pruneEvery             = 6 * time.Hour
+)
+
+// PruneRevisions élague l'historique de tous les espaces : les Config.RevisionsKeep dernières
+// révisions de chaque document restent toujours, les plus anciennes partent après
+// Config.RevisionsMaxAge ; les binaires orphelins sont supprimés du stockage objet.
+func (h *Host) PruneRevisions(ctx context.Context) (pgstore.PruneResult, error) {
+	keep, age := h.cfg.RevisionsKeep, h.cfg.RevisionsMaxAge
+	if keep <= 0 {
+		keep = defaultRevisionsKeep
+	}
+	if age <= 0 {
+		age = defaultRevisionsMaxAge
+	}
+	return pgstore.PruneRevisions(ctx, h.cfg.Pool, h.cfg.Blobs, keep, age)
+}
+
 // MigrateJobs crée ou met à jour les tables de la file de tâches (River).
 func MigrateJobs(ctx context.Context, cfg Config) error {
 	m, err := rivermigrate.New(riverpgxv5.New(cfg.Pool), nil)
@@ -76,9 +124,12 @@ func MigrateJobs(ctx context.Context, cfg Config) error {
 func (h *Host) StartJobs(ctx context.Context, workers int) error {
 	ws := river.NewWorkers()
 	river.AddWorker(ws, &publishWorker{h: h})
+	river.AddWorker(ws, &pruneWorker{h: h})
 	conf := &river.Config{Workers: ws, Logger: nil}
 	if workers > 0 {
 		conf.Queues = map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: workers}}
+		conf.PeriodicJobs = []*river.PeriodicJob{river.NewPeriodicJob(river.PeriodicInterval(pruneEvery),
+			func() (river.JobArgs, *river.InsertOpts) { return PruneArgs{}, nil }, &river.PeriodicJobOpts{ID: "revisions_prune"})}
 	}
 	c, err := river.NewClient(riverpgxv5.New(h.cfg.Pool), conf)
 	if err != nil {
@@ -190,6 +241,12 @@ func (h *Host) runPublish(ctx context.Context, a PublishArgs) (err error) {
 		if err != nil {
 			_, _ = h.cfg.Pool.Exec(context.WithoutCancel(ctx), `UPDATE publications SET state = 'error', step = '', error = $3, finished_at = now()
 				WHERE workspace_id = $1 AND topo = $2`, a.WS, a.Topo, err.Error())
+		}
+	}()
+	defer func() { // un rendu qui panique échoue la publication, il ne fait pas tomber le service
+		if r := recover(); r != nil {
+			h.cfg.Logf("panique dans la publication de %s/%s : %v\n%s", a.WS, a.Topo, r, debug.Stack())
+			err = fmt.Errorf("panique pendant la construction : %v", r)
 		}
 	}()
 	h.setStep(ctx, a, "running", "Copie de l'espace")

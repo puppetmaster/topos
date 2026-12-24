@@ -86,15 +86,15 @@ func Start(ctx context.Context, opts Options) (*Server, error) {
 	s.startPresence()
 	s.wg.Add(2)
 	sig := s.signature()
-	go func() { defer s.wg.Done(); s.watch(runCtx, sig) }()
-	go func() { defer s.wg.Done(); s.buildLoop(runCtx) }()
+	go func() { defer s.wg.Done(); defer s.recoverTask("watch"); s.watch(runCtx, sig) }()
+	go func() { defer s.wg.Done(); defer s.recoverTask("buildLoop"); s.buildLoop(runCtx) }()
 	if opts.AutoVersion >= 0 {
 		s.wg.Add(1)
-		go func() { defer s.wg.Done(); s.autoVersionLoop(runCtx) }()
+		go func() { defer s.wg.Done(); defer s.recoverTask("autoVersionLoop"); s.autoVersionLoop(runCtx) }()
 	}
 	if opts.AutoPull >= 0 {
 		s.wg.Add(1)
-		go func() { defer s.wg.Done(); s.autoPullLoop(runCtx) }()
+		go func() { defer s.wg.Done(); defer s.recoverTask("autoPullLoop"); s.autoPullLoop(runCtx) }()
 	}
 	return s, nil
 }

@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/puppetmaster/topos/internal/model"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func newTestServer(t *testing.T) (*Server, string) {
@@ -418,11 +420,44 @@ func TestLoopbackAndHostnameHosts(t *testing.T) {
 func TestEventsSubscriberCap(t *testing.T) {
 	s, _ := newTestServer(t)
 	for i := 0; i < maxSubscribers; i++ {
-		s.subs[make(chan string)] = struct{}{}
+		s.subs[make(chan string)] = ""
 	}
 	w := doPreview(s, "GET", "/_events", nil, "")
 	if w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("%d", w.Code)
+	}
+}
+
+// Flux d'événements de l'aperçu : un compte n'occupe pas toutes les places (A-21 de l'audit) ;
+// un autre compte passe encore, et une requête sans compte n'est pas plafonnée par compte.
+func TestPreviewEventsPerAccountCap(t *testing.T) {
+	s, _ := newTestServerOpts(t, Options{Identify: func(r *http.Request) (string, string, bool) {
+		id := r.Header.Get("X-User")
+		return id, id, id != ""
+	}})
+	for range maxSubscribersPerAccount {
+		s.subs[make(chan string)] = "u1"
+	}
+	if w := doPreview(s, "GET", "/_events", map[string]string{"X-User": "u1"}, ""); w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("compte au plafond : %d", w.Code)
+	}
+	stream := func(user string) int {
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+		r := httptest.NewRequest("GET", "/_events", nil).WithContext(ctx)
+		r.Host = "127.0.0.1:8081"
+		if user != "" {
+			r.Header.Set("X-User", user)
+		}
+		w := httptest.NewRecorder()
+		s.PreviewHandler().ServeHTTP(w, r) // le flux dure jusqu'à l'annulation
+		return w.Code
+	}
+	if code := stream("u2"); code != 200 {
+		t.Errorf("autre compte : %d", code)
+	}
+	if code := stream(""); code != 200 {
+		t.Errorf("sans compte : %d", code)
 	}
 }
 

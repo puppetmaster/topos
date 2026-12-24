@@ -269,7 +269,7 @@ func (s *scope) startPublish(w http.ResponseWriter, cfg model.Publish, topoMTime
 		bg = context.Background()
 	}
 	s.wg.Add(1)
-	go func() { defer s.wg.Done(); s.runPublish(bg, key, cfg) }()
+	go func() { defer s.wg.Done(); defer s.recoverTask("runPublish"); s.runPublish(bg, key, cfg) }()
 	resp := map[string]any{"job": s.pub.get(key)}
 	if topoMTime != 0 {
 		resp["topo_mtime"] = strconv.FormatInt(topoMTime, 10)
@@ -280,7 +280,8 @@ func (s *scope) startPublish(w http.ResponseWriter, cfg model.Publish, topoMTime
 // runPublish construit le site (et le PDF) dans le cache du serveur, puis le publie.
 func (s *scope) runPublish(ctx context.Context, key string, cfg model.Publish) {
 	step := func(txt string) { s.pub.update(key, func(j *pubJob) { j.Step = txt }) }
-	res, err := s.buildAndPublish(ctx, cfg, step, nil)
+	var res pages.Result
+	err := s.safely("la publication", func() (e error) { res, e = s.buildAndPublish(ctx, cfg, step, nil); return })
 	now := time.Now()
 	s.pub.update(key, func(j *pubJob) {
 		j.Finished = &now

@@ -190,7 +190,7 @@ func (s *Server) handleDataSync(w http.ResponseWriter, r *http.Request) {
 		bg = context.Background()
 	}
 	s.wg.Add(1)
-	go func() { defer s.wg.Done(); s.runDataSync(bg, job) }()
+	go func() { defer s.wg.Done(); defer s.recoverTask("runDataSync"); s.runDataSync(bg, job) }()
 	writeJSON(w, 202, map[string]any{"job": s.dataInfo()["job"]})
 }
 

@@ -201,5 +201,6 @@
   "échec": "failed",
   "écoute des modifications interrompue, reprise : %v": "change listener interrupted, resuming: %v",
   "éditeur": "editor",
+  "espace indisponible : ouverture interrompue": "space unavailable: opening interrupted",
   "← Retour à l'éditeur": "← Back to the editor"
 }

@@ -220,13 +220,24 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	ch := make(chan string, 4)
+	// un compte ne prend pas toutes les places (onglets d'aperçu ouverts en nombre) : plafond par compte
+	var acct string
+	if s.opts.Identify != nil {
+		acct, _, _ = s.opts.Identify(r)
+	}
 	s.subMu.Lock()
-	if len(s.subs) >= maxSubscribers {
+	n := 0
+	for _, a := range s.subs {
+		if acct != "" && a == acct {
+			n++
+		}
+	}
+	if len(s.subs) >= maxSubscribers || n >= maxSubscribersPerAccount {
 		s.subMu.Unlock()
 		http.Error(w, i18n.T(i18n.WriterLang(w), "trop de connexions"), http.StatusServiceUnavailable)
 		return
 	}
-	s.subs[ch] = struct{}{}
+	s.subs[ch] = acct
 	s.subMu.Unlock()
 	defer func() {
 		s.subMu.Lock()

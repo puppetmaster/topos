@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +29,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/puppetmaster/topos/internal/auth"
 	"github.com/puppetmaster/topos/internal/editor"
@@ -55,6 +57,13 @@ type Config struct {
 	// MetricsToken : jeton de /metrics (en-tête Authorization: Bearer …) ; vide : /metrics désactivé.
 	MetricsToken string
 	Logf         func(format string, a ...any)
+	// IdleSpaceTTL : un espace ouvert sur cette instance et sans requête depuis ce délai est
+	// refermé (éditeur, goroutines, miroir) ; 0 : 30 minutes. Il se rouvre à la demande suivante.
+	IdleSpaceTTL time.Duration
+	// RevisionsKeep, RevisionsMaxAge : élagage de l'historique (voir PruneRevisions) ; 0 : 30
+	// révisions par document, 30 jours.
+	RevisionsKeep   int
+	RevisionsMaxAge time.Duration
 }
 
 // Host : le service.
@@ -71,6 +80,10 @@ type Host struct {
 
 	mu  sync.Mutex
 	wss map[string]*space // par slug
+
+	// ouvertures en cours (une par espace, sans tenir mu) et échecs récents (voir space)
+	opening singleflight.Group
+	failed  map[string]openFailure
 
 	// échecs de connexion récents, par adresse IP et par adresse e-mail (voir login)
 	loginIP, loginEmail *auth.Limiter
@@ -93,7 +106,21 @@ type space struct {
 	editorH        http.Handler
 	previewH       http.Handler
 	unmount        func()
+
+	// busy : requêtes en cours ; last : dernière activité (ns). Lus et posés sous Host.mu
+	// pour l'éviction (reapIdle), jamais refermé tant que busy > 0.
+	busy int
+	last time.Time
 }
+
+// openFailure : l'ouverture d'un espace a échoué il y a peu ; la même erreur est renvoyée
+// pendant openRetry, au lieu de refaire (et de bloquer) une synchronisation qui échouera encore.
+type openFailure struct {
+	err error
+	at  time.Time
+}
+
+const openRetry = 5 * time.Second
 
 // SessionCookie : nom du cookie de session (domaine de base et ses sous-domaines).
 const SessionCookie = "topo_session"
@@ -119,9 +146,11 @@ func New(ctx context.Context, cfg Config) (*Host, error) {
 		sites = s
 	}
 	c, cancel := context.WithCancel(ctx)
-	return &Host{cfg: cfg, auth: auth.New(cfg.Pool), base: u, sites: sites, ctx: c, cancel: cancel, wss: map[string]*space{},
+	h := &Host{cfg: cfg, auth: auth.New(cfg.Pool), base: u, sites: sites, ctx: c, cancel: cancel, wss: map[string]*space{}, failed: map[string]openFailure{},
 		loginIP: auth.NewLimiter(loginMaxIP, loginWindow), loginEmail: auth.NewLimiter(loginMaxEmail, loginWindow),
-		images: &imgproc.Cache{Dir: filepath.Join(cfg.CacheDir, "images")}}, nil
+		images: &imgproc.Cache{Dir: filepath.Join(cfg.CacheDir, "images")}}
+	go h.reapLoop()
+	return h, nil
 }
 
 // Auth : le service des comptes.
@@ -257,7 +286,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"Text": i18n.Errorf("Votre compte (%s) n'est pas membre de l'espace « %s ».", u.Email, wsName), "Back": h.origin("")})
 		return
 	}
-	sp, err := h.space(slug)
+	sp, release, err := h.space(slug)
 	if errors.Is(err, pgstore.ErrNoWorkspace) || errors.Is(err, auth.ErrNotFound) {
 		http.Error(w, i18n.R(r, "espace inconnu"), http.StatusNotFound)
 		return
@@ -267,6 +296,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, i18n.R(r, "espace indisponible"), http.StatusServiceUnavailable)
 		return
 	}
+	defer release()
 	r = r.WithContext(withViewer(r.Context(), viewer{user: u, grants: grants, ws: sp}))
 	if pages {
 		sp.previewH.ServeHTTP(w, r)
@@ -312,35 +342,74 @@ func (h *Host) safeNext(next string) string {
 	return u.String()
 }
 
-// space : l'espace slug, ouvert à la première demande (miroir synchronisé, éditeur).
-func (h *Host) space(slug string) (*space, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if s, ok := h.wss[slug]; ok {
-		return s, nil
+// space : l'espace slug, ouvert à la première demande (miroir synchronisé, éditeur). L'espace
+// reste ouvert tant que release n'est pas appelée (fin de la requête) : il n'est jamais refermé
+// pour inactivité pendant ce temps. L'ouverture d'un espace (base, synchronisation du miroir :
+// jusqu'à 2 minutes) ne bloque ni les autres espaces, ni la même ouverture demandée deux
+// fois (une seule, partagée) ; un échec est gardé quelques secondes.
+func (h *Host) space(slug string) (sp *space, release func(), err error) {
+	for range 3 {
+		h.mu.Lock()
+		if s, ok := h.wss[slug]; ok {
+			s.busy++
+			h.mu.Unlock()
+			return s, func() { h.release(s) }, nil
+		}
+		if f, ok := h.failed[slug]; ok {
+			if time.Since(f.at) < openRetry {
+				h.mu.Unlock()
+				return nil, nil, f.err
+			}
+			delete(h.failed, slug)
+		}
+		h.mu.Unlock()
+		if _, err, _ := h.opening.Do(slug, func() (any, error) {
+			if err := h.openSpace(slug); err != nil {
+				h.mu.Lock()
+				h.failed[slug] = openFailure{err: err, at: time.Now()}
+				h.mu.Unlock()
+				return nil, err
+			}
+			return nil, nil
+		}); err != nil {
+			return nil, nil, err
+		}
+		// l'espace ouvert est pris sous mu à la boucle suivante (refermé entre-temps : on le rouvre)
 	}
+	return nil, nil, i18n.New("espace indisponible : ouverture interrompue")
+}
+
+func (h *Host) release(s *space) {
+	h.mu.Lock()
+	s.busy--
+	s.last = time.Now()
+	h.mu.Unlock()
+}
+
+// openSpace ouvre l'espace slug et l'inscrit dans h.wss (sans tenir h.mu pendant l'ouverture).
+func (h *Host) openSpace(slug string) error {
 	ctx, cancel := context.WithTimeout(h.ctx, 2*time.Minute)
 	defer cancel()
 	st, err := pgstore.Open(ctx, h.cfg.Pool, slug, h.cfg.Blobs)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	_, name, err := h.auth.WorkspaceID(ctx, slug)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	m, err := mirror.New(st, filepath.Join(h.cfg.CacheDir, "workspaces", slug))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if _, err := m.Sync(ctx); err != nil {
-		return nil, i18n.Errorf("synchronisation : %w", err)
+		return i18n.Errorf("synchronisation : %w", err)
 	}
 	unmount, err := mount.Mount(m.Dir, m)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	sp := &space{id: st.ID(), slug: slug, name: name, mirror: m, unmount: unmount, bus: &presenceBus{pool: h.cfg.Pool, ws: st.ID()}}
+	sp := &space{id: st.ID(), slug: slug, name: name, mirror: m, unmount: unmount, bus: &presenceBus{pool: h.cfg.Pool, ws: st.ID()}, last: time.Now()}
 	ed, err := editor.Start(h.ctx, editor.Options{
 		Dir: m.Dir, Version: "host-" + h.cfg.Version, BuildQuiet: 5 * time.Second, AutoVersion: -1,
 		Authorizer: authorizer{}, Logf: h.cfg.Logf, Identify: identify, Presence: sp.bus, Publisher: publisher{h},
@@ -350,11 +419,63 @@ func (h *Host) space(slug string) (*space, error) {
 	})
 	if err != nil {
 		unmount()
-		return nil, err
+		return err
 	}
 	sp.ed, sp.editorH, sp.previewH = ed, ed.Handler(), ed.PreviewHandler()
+	h.mu.Lock()
 	h.wss[slug] = sp
-	return sp, nil
+	h.mu.Unlock()
+	return nil
+}
+
+// reapIdle referme les espaces sans requête en cours ni activité depuis ttl (libère l'éditeur, ses
+// goroutines et le montage du miroir ; le dossier du miroir reste dans le cache) et renvoie leur nombre.
+func (h *Host) reapIdle(ttl time.Duration) int {
+	h.mu.Lock()
+	var gone []*space
+	for slug, s := range h.wss {
+		if s.busy == 0 && time.Since(s.last) >= ttl {
+			delete(h.wss, slug)
+			gone = append(gone, s)
+		}
+	}
+	h.mu.Unlock()
+	for _, s := range gone {
+		s.ed.Close()
+		s.unmount()
+	}
+	return len(gone)
+}
+
+// reapLoop : éviction périodique des espaces inactifs, jusqu'à l'arrêt du service.
+func (h *Host) reapLoop() {
+	ttl := h.cfg.IdleSpaceTTL
+	if ttl <= 0 {
+		ttl = 30 * time.Minute
+	}
+	t := time.NewTicker(max(ttl/4, time.Second))
+	defer t.Stop()
+	for {
+		select {
+		case <-h.ctx.Done():
+			return
+		case <-t.C:
+			func() {
+				defer h.recoverTask("éviction des espaces")
+				if n := h.reapIdle(ttl); n > 0 {
+					h.cfg.Logf("%d espace(s) inactif(s) refermé(s)", n)
+				}
+			}()
+		}
+	}
+}
+
+// recoverTask : à différer en tête d'une goroutine de fond. Une panique (un rendu qui échoue,
+// une donnée inattendue) est journalisée au lieu de faire tomber tout le service.
+func (h *Host) recoverTask(task string) {
+	if r := recover(); r != nil {
+		h.cfg.Logf("panique dans %s : %v\n%s", task, r, debug.Stack())
+	}
 }
 
 // Follow suit les écritures des autres instances (NOTIFY) et resynchronise le miroir
@@ -376,6 +497,7 @@ func (h *Host) Follow(ctx context.Context) {
 		}
 		pending[wsID] = true
 		time.AfterFunc(200*time.Millisecond, func() {
+			defer h.recoverTask("synchronisation des espaces")
 			mu.Lock()
 			delete(pending, wsID)
 			mu.Unlock()
@@ -411,6 +533,7 @@ func (h *Host) Follow(ctx context.Context) {
 	}
 	for ctx.Err() == nil {
 		err := listen(ctx, h.cfg.Pool, func(channel, payload string) {
+			defer h.recoverTask("notification " + channel)
 			switch channel {
 			case pgstore.Channel:
 				var n pgstore.Notice
