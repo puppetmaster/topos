@@ -9,6 +9,7 @@ import (
 
 	"github.com/puppetmaster/topos/internal/safefs"
 
+	"github.com/puppetmaster/topos/internal/i18n"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
@@ -235,5 +236,47 @@ func TestSectorTooltipMarkup(t *testing.T) {
 		if l["see_in_list"] == "" || l["tap_hint"] == "" {
 			t.Errorf("labels %s : see_in_list ou tap_hint manquant", lang)
 		}
+	}
+}
+
+// Audit A-26, A-29 : date de parution en toutes lettres (comme le PDF), « cotations 4 à 7 » au lieu de « du 4 au 7 »,
+// libellé visible des filtres de cotation et consigne adaptée au pointeur précis.
+func TestIndexDateGradesAndFilterLabel(t *testing.T) {
+	topo, err := model.Load(filepath.Join("..", "..", "..", "examples", "demo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(topo.Sites) != 1 {
+		t.Fatalf("l'exemple demo doit compter un seul site : %d", len(topo.Sites))
+	}
+	th, err := theme.Load(topo.Dir, topo.Theme, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "site")
+	cache := &imgproc.Cache{Dir: filepath.Join(t.TempDir(), "cache")}
+	defer func() { _ = cache.Close() }()
+	rc := &render.Context{Topo: topo, Theme: th, OutDir: out, Cache: cache, Logf: func(string, ...any) {}}
+	if err := (Renderer{}).Render(context.Background(), rc); err != nil {
+		t.Fatal(err)
+	}
+	idx, _ := os.ReadFile(filepath.Join(out, "index.html"))
+	s := string(idx)
+	if strings.Contains(s, "<dd>"+topo.Date+"</dd>") {
+		t.Errorf("date brute %q dans l'index", topo.Date)
+	}
+	if !strings.Contains(s, i18n.MonthYear(topo.Lang, topo.Date, true)) {
+		t.Errorf("date localisée absente de l'index")
+	}
+	if strings.Contains(s, "du <strong>") || !strings.Contains(s, "cotations <strong>") {
+		t.Errorf("décompte des cotations : « cotations 4 à 7 » attendu")
+	}
+	pages, _ := filepath.Glob(filepath.Join(out, "secteurs", "*.html"))
+	if len(pages) == 0 {
+		t.Fatal("aucune page secteur")
+	}
+	b, _ := os.ReadFile(pages[0])
+	if !strings.Contains(string(b), `class="chips-label"`) || !strings.Contains(string(b), `class="hint-fine"`) {
+		t.Error("libellé des filtres ou consigne au pointeur précis absents")
 	}
 }

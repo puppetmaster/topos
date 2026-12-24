@@ -31,9 +31,12 @@ type imageUpload struct {
 }
 
 // readImageUpload lit le champ « file » : taille bornée, dimensions lues avant
-// tout décodage (plafonds de imgproc), format JPEG ou PNG. Écrit la réponse
-// d'erreur et renvoie false en cas de refus. Commun à tous les envois d'images.
-func readImageUpload(w http.ResponseWriter, r *http.Request) (imageUpload, bool) {
+// tout décodage (plafonds de imgproc). Formats : JPEG, PNG, WebP et GIF (couverture,
+// bannière, pages) ; photosOnly : JPEG et PNG seulement (photos, illustrations et
+// images de référence d'un secteur, comme le sélecteur de fichier de l'éditeur), avec
+// un message qui nomme les formats de l'usage. Écrit la réponse d'erreur et renvoie
+// false en cas de refus.
+func readImageUpload(w http.ResponseWriter, r *http.Request, photosOnly bool) (imageUpload, bool) {
 	f, hdr, err := r.FormFile("file")
 	if err != nil {
 		apiError(w, 400, "fichier manquant")
@@ -58,8 +61,15 @@ func readImageUpload(w http.ResponseWriter, r *http.Request) (imageUpload, bool)
 	case "png", "gif", "webp":
 		ext = "." + format
 	}
+	if photosOnly && (format == "gif" || format == "webp") {
+		ext = ""
+	}
 	if err != nil || ext == "" {
-		apiError(w, 400, "format d'image non pris en charge (JPEG, PNG, WebP ou GIF)")
+		if photosOnly {
+			apiError(w, 400, "format d'image non pris en charge pour une photo (JPEG ou PNG)")
+		} else {
+			apiError(w, 400, "format d'image non pris en charge (JPEG, PNG, WebP ou GIF)")
+		}
 		return imageUpload{}, false
 	}
 	stem := model.Slugify(strings.TrimSuffix(filepath.Base(hdr.Filename), filepath.Ext(hdr.Filename)))
@@ -117,7 +127,7 @@ func (s *scope) handlePhotoUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "mtime manquant")
 		return
 	}
-	up, ok := readImageUpload(w, r)
+	up, ok := readImageUpload(w, r, true)
 	if !ok {
 		return
 	}

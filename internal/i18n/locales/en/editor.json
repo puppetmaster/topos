@@ -401,5 +401,10 @@
   "vue d'ensemble trop grande : %w": "overview too large: %w",
   "écriture déjà terminée": "write already finished",
   "épaisseur d'une feuille : de 0,03 à 1 mm": "sheet thickness: from 0.03 to 1 mm",
-  "épaisseur du dos : de 0 à 100 mm": "spine thickness: from 0 to 100 mm"
+  "épaisseur du dos : de 0 à 100 mm": "spine thickness: from 0 to 100 mm",
+  "format d'image non pris en charge pour une photo (JPEG ou PNG)": "unsupported image format for a photo (JPEG or PNG)",
+  "port de l'aperçu invalide : %q": "invalid preview port: %q",
+  "aperçu : %v": "preview: %v",
+  "adresse de l'aperçu invalide %q : attendu hôte:port, :port ou port": "invalid preview address %q: expected host:port, :port or port",
+  "l'aperçu et l'éditeur ne peuvent pas partager la même adresse": "the preview and the editor cannot share the same address"
 }

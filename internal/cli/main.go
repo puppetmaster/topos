@@ -56,7 +56,7 @@ Usage :
                                   (par défaut les deux ; dossier = <dir>/build) ; bibliothèque : tous ses
                                   topos (<biblio>/topos/<t>/build, ou <dossier>/<t> avec -o), --topo t pour
                                   un seul ; <biblio>/topos/<t> en construit un seul
-  croquis serve [dir] [--addr a] [--root d] [--pdf] [--allow-external-theme] [--allow-host h,…] [--typst-timeout d]
+  croquis serve [dir] [--addr a] [--preview-addr a] [--root d] [--pdf] [--allow-external-theme] [--allow-host h,…] [--typst-timeout d]
                                   éditeur sur /edit (topos, sites, secteurs, tracés) + pages web des topos
                                   avec rechargement auto ; dir : une bibliothèque, un de ses topos
                                   (<biblio>/topos/x) ou sites (<biblio>/sites/y : la bibliothèque s'ouvre
@@ -608,6 +608,7 @@ func cmdServe(args []string) error {
 	limitMemory()
 	fs := newFlagSet("serve")
 	addr := fs.String("addr", "127.0.0.1:8080", i18n.S("adresse d'écoute"))
+	previewAddr := fs.String("preview-addr", "", i18n.S("adresse d'écoute des pages web (hôte:port, :port ou port) ; défaut : le port de l'éditeur + 1, ou un port libre s'il est pris"))
 	doPDF := fs.Bool("pdf", false, i18n.S("reconstruire aussi le PDF (servi sur /topo.pdf)"))
 	allowExt := fs.Bool("allow-external-theme", false, i18n.S("autorise un thème situé hors du dossier du topo (thème de confiance seulement)"))
 	allowHost := fs.String("allow-host", "", i18n.S("noms d'hôte supplémentaires acceptés dans l'en-tête Host (séparés par des virgules)"))
@@ -655,7 +656,7 @@ func cmdServe(args []string) error {
 	defer stop()
 	first := true
 	opts := editor.Options{
-		Dir: startDir, Addr: *addr, PDF: *doPDF, BuildQuiet: 5 * time.Second, Version: version,
+		Dir: startDir, Addr: *addr, PreviewAddr: *previewAddr, PDF: *doPDF, BuildQuiet: 5 * time.Second, Version: version,
 		AllowExternalTheme: *allowExt, AllowedHosts: hosts, TypstTimeout: *typstTimeout, RequireToken: *app,
 		Logf: func(f string, a ...any) { fmt.Println(strings.TrimRight(i18n.S(f, a...), "\n")) },
 		Ready: func(editorAddr, previewAddr, token string) {
