@@ -246,7 +246,8 @@ func monolingual(t *testing.T, dir string) {
 // Fascicule des voies choisies : joint dans le dossier de son site, sous son nom de fichier suivi du suffixe de
 // langue (deux langues au même nom de fichier ne s'écrasent pas), proposé à l'accueil et sur la page du site.
 func TestSiteBooklets(t *testing.T) {
-	fr, en := fakeFile(t, "livret.pdf", "%PDF fr"), fakeFile(t, "livret.pdf", "%PDF english")
+	// noms produits par le rendu : la copie traduite porte déjà sa langue (model.Topo.FileBase)
+	fr, en := fakeFile(t, "livret.pdf", "%PDF fr"), fakeFile(t, "livret.en.pdf", "%PDF english")
 	r := Renderer{Booklets: map[string]string{"alpha": fr},
 		LangPDFs: map[string]PDFSet{"en": {PDF: fakeFile(t, "topo.pdf", "%PDF topo en"), Booklets: map[string]string{"alpha": en}}}}
 	r.PDF = fakeFile(t, "topo.pdf", "%PDF topo")
@@ -267,6 +268,9 @@ func TestSiteBooklets(t *testing.T) {
 		}
 	}
 	for name := range files {
+		if strings.Contains(name, ".en.en.") {
+			t.Errorf("%s : langue doublée", name)
+		}
 		if strings.HasPrefix(name, "beta/") && strings.Contains(name, "livret") {
 			t.Errorf("%s : fascicule d'un site qui n'en a pas", name)
 		}

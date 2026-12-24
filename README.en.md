@@ -74,9 +74,9 @@ The demo is published in French and English.
 | Command | What it does |
 |---|---|
 | `croquis serve [folder]` | the editor; with no folder, the home page |
-| `croquis init <folder>` | a new topo (one site, one example sector) |
+| `croquis init <folder>` | a new topo (one site, one example sector: add a photo, `sites/<site>/images/photo.jpg`, before `croquis check`) |
 | `croquis init --library <folder>` | a new library |
-| `croquis new-site`, `new-topo`, `new-sector` | add a site, a topo or a sector |
+| `croquis new-site`, `new-topo`, `new-sector` | add a site, a topo or a sector (the example sector cites a photo to add before `croquis check`) |
 | `croquis check [folder]` | check a topo or a library: numbers, images, grades, lines |
 | `croquis build [folder]` | build the PDF and the web page into `build/` (`--pdf`, `--site`, `--site-pdf`, `-o`) |
 | `croquis build --print [folder]` | PDF for a print shop in `build/print/`: inner pages and flat cover (`--spine`, `--pdfx`) |
@@ -85,7 +85,7 @@ The demo is published in French and English.
 | `croquis migrate` | convert an old topo, or gather topos into a library |
 | `croquis version` | the version of croquis and of the file format |
 
-`croquis help` lists every option.
+`croquis help` summarises the commands; `croquis <command> -h` (for example `croquis build -h`) lists all their options.
 
 ## Going further
 

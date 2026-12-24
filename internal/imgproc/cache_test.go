@@ -1,13 +1,18 @@
 package imgproc
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
+	"errors"
 	"fmt"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -332,58 +337,80 @@ func TestTwoCachesSameDir(t *testing.T) {
 	}
 }
 
-// L'index des sources survit au processus : au second passage la source n'est
-// ni relue ni hachée ; il est refusé dès que le fichier est réécrit.
-func TestIndexPersists(t *testing.T) {
+// Le hachage d'une source suit toujours son contenu : une image réécrite à taille et date identiques change
+// de hachage, et aucun index n'est écrit dans le cache (correctif #49).
+func TestSourceRehashesAndNoIndex(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "a.jpg")
 	photo(t, src, 100, 80, 1)
 	cdir := filepath.Join(dir, "cache")
-	c1 := &Cache{Dir: cdir}
-	if _, err := c1.Variants(src, []int{50}, 80); err != nil {
+	c := &Cache{Dir: cdir}
+	if _, err := c.Variants(src, []int{50}, 80); err != nil {
 		t.Fatal(err)
 	}
-	if err := c1.Close(); err != nil {
+	e, err := c.source(src)
+	if err != nil || e.W != 100 || e.H != 80 || e.Sum == "" {
+		t.Fatalf("source : %+v %v", e, err)
+	}
+	if err := c.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(cdir, indexFile)); err != nil {
-		t.Fatal("index non écrit : ", err)
+	if _, err := os.Stat(filepath.Join(cdir, "index.json")); err == nil {
+		t.Error("index.json écrit : il n'est jamais lu")
 	}
-	c2 := &Cache{Dir: cdir}
-	root, _ := c2.open()
-	fi, _ := os.Stat(src)
-	ct, ok := ctimeNS(fi)
-	if !ok {
-		t.Skip("pas de ctime sur cette plateforme")
-	}
-	// un index qui fait foi : même sans lire le fichier, on retrouve hachage et dimensions
-	e, err := c2.source(root, src)
-	if err != nil || e.W != 100 || e.H != 80 || e.CTime != ct || e.Sum == "" {
-		t.Fatalf("index non repris : %+v %v", e, err)
-	}
-	c2.mu.Lock()
-	dirty := c2.dirty
-	c2.mu.Unlock()
-	if dirty && e.Used != time.Now().Truncate(24*time.Hour).Unix() {
-		t.Error("entrée reprise mais modifiée")
-	}
-	_ = c2.Close()
-	// réécriture à taille et date de modification identiques : le hachage change
 	st, _ := os.Stat(src)
-	before := e.Sum
 	photo(t, src, 100, 80, 9)
 	if st2, _ := os.Stat(src); st2.Size() == st.Size() {
-		_ = os.Chtimes(src, time.Now(), st.ModTime())
+		_ = os.Chtimes(src, st.ModTime(), st.ModTime())
 	}
-	c3 := &Cache{Dir: cdir}
-	defer func() { _ = c3.Close() }()
-	root, _ = c3.open()
-	e3, err := c3.source(root, src)
+	c2 := &Cache{Dir: cdir}
+	defer func() { _ = c2.Close() }()
+	e2, err := c2.source(src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e3.Sum == before {
-		t.Error("image réécrite : index périmé réutilisé")
+	if e2.Sum == e.Sum {
+		t.Error("image réécrite : empreinte périmée")
+	}
+}
+
+// compute relit les dimensions du fichier avant de le décoder : une source remplacée depuis source() est refusée.
+func TestComputeRechecksDims(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "a.jpg")
+	photo(t, src, 100, 80, 1)
+	c := &Cache{Dir: filepath.Join(dir, "cache")}
+	defer func() { _ = c.Close() }()
+	root, err := c.open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := c.source(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := []*step{{name: key(info.Sum, 50, 80), tw: 50, th: 40}}
+	// remplacée par une image d'autres dimensions
+	photo(t, src, 120, 90, 2)
+	if err := c.compute(root, src, info, 80, steps); err == nil || !strings.Contains(err.Error(), "dimensions changées") {
+		t.Errorf("autres dimensions : %v", err)
+	}
+	// remplacée par une image qui dépasse les plafonds (en-tête PNG seul : rien n'est alloué ni décodé)
+	var png bytes.Buffer
+	png.WriteString("\x89PNG\r\n\x1a\n")
+	ihdr := make([]byte, 13)
+	binary.BigEndian.PutUint32(ihdr[0:], 30000)
+	binary.BigEndian.PutUint32(ihdr[4:], 30000)
+	ihdr[8], ihdr[9] = 8, 2
+	chunk := append([]byte("IHDR"), ihdr...)
+	_ = binary.Write(&png, binary.BigEndian, uint32(13))
+	png.Write(chunk)
+	_ = binary.Write(&png, binary.BigEndian, crc32.ChecksumIEEE(chunk))
+	if err := os.WriteFile(src, png.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.compute(root, src, info, 80, steps); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("image géante : %v", err)
 	}
 }
 

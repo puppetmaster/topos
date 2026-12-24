@@ -1,7 +1,7 @@
 # Croquis, l'application de bureau
 
 L'éditeur de topos dans une vraie fenêtre, sur Windows, macOS et Linux : rien à lancer à côté, pas de navigateur à
-ouvrir. C'est la façon la plus simple d'utiliser topo.
+ouvrir. C'est la façon la plus simple d'utiliser croquis.
 
 ## Installer
 

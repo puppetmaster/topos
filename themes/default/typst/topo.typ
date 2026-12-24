@@ -214,9 +214,19 @@
     text(weight: "bold", style: "italic", size: 9.4pt * k * s)[#if r.at("warn", default: false) { inline-no-entry(3.4mm * k * s); h(1mm) }#r.num - #if r.status == "closed" { strike(r.name) } else { r.name }#if r.status == "closed" { h(1.2mm); closed-tag(s) }#if r.meta != "" { text(weight: "regular", size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }],
     if r.at("pitches", default: ()).len() > 0 { pitch-grades(r, s) } else { grade-badge(r, size: 7.8pt * s) })
   v(0.8mm * s)
-  grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + top, right + bottom),
-    text(size: 7.9pt * k * s, style: "italic", md(r.desc)),
-    text(size: 7.9pt * k * s, style: "italic", weight: "bold", r.openers))
+  // ouvreurs à droite de la description ; s'ils prennent plus de 40 % de la largeur (plusieurs noms longs),
+  // la description garde toute la largeur et ils passent dessous, à droite, sur autant de lignes qu'il faut
+  let desc = text(size: 7.9pt * k * s, style: "italic", md(r.desc))
+  let ops = text(size: 7.9pt * k * s, style: "italic", weight: "bold", r.openers)
+  if r.openers != "" {
+    layout(sz => if measure(ops).width <= sz.width * 0.4 {
+      grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + top, right + bottom), desc, ops)
+    } else {
+      desc
+      v(0.6mm * s)
+      align(right, ops)
+    })
+  } else { desc }
   if r.at("warn_text", default: "") != "" {
     v(0.8mm * s)
     text(size: 8.4pt * k * s, weight: "bold", fill: c-warn, md(r.warn_text))
@@ -878,10 +888,17 @@
 #set page(margin: if print == none { (x: mg, top: mg, bottom: mg-bottom) } else { (inside: mg + bind, outside: mg, top: mg, bottom: mg-bottom) },
   binding: left, footer-descent: 3mm,
   footer: if scope in ("", "front", "choices") {
-    if st-footer == "none" { none } else if st-footer == "number" {
-      context align(outer(here().page()), text(size: 8pt * k, fill: c-muted, counter(page).display()))
-    } else {
-      context align(outer(here().page()), text(size: 8pt * k, fill: c-muted)[#counter(page).display() / #counter(page).final().first()])
+    if st-footer == "none" { none } else {
+      context {
+        // une seule ligne : les fiches de la page (si elle en porte), puis le numéro de page
+        let sheets = query(<choice-sheet>).filter(m => m.location().page() == here().page()).map(m => m.value)
+        let sh = if sheets.len() == 0 { "" } else {
+          let (a, b) = (sheets.first().n, sheets.last().n)
+          (if a == b { L.choice_sheet.replace("{0}", str(a)) } else { L.choice_sheets.replace("{0}", str(a) + "-" + str(b)) }).replace("{1}", str(sheets.first().m)) + " · "
+        }
+        let num = if st-footer == "number" { counter(page).display() } else { [#counter(page).display() / #counter(page).final().first()] }
+        align(outer(here().page()), text(size: 8pt * k, fill: c-muted, [#sh#num]))
+      }
     }
   } else {
     align(right, text(size: 8pt * k, fill: c-muted, L.at("preview", default: "aperçu")))
@@ -2221,9 +2238,9 @@
   let gap = if zoom == none { 0pt } else { 2mm * k }
   let tw = cw - zw - gap
   block(width: cw, height: hh, breakable: false, above: 0pt, below: if full { 0pt } else { 7mm }, {
-    [#metadata(none)#label("choice-" + str(i))]
+    [#metadata(none)#label("choice-" + str(i))#metadata((n: n, m: m))<choice-sheet>]
     if zoom != none { choice-bleed(zoom, zw, hh, opens or full, closes or full, cover-h: full) }
-    pad(left: zw + gap, block(width: tw, height: hh, grid(columns: (tw,), rows: (auto, 1fr, auto), row-gutter: 3mm * k,
+    pad(left: zw + gap, block(width: tw, height: hh, grid(columns: (tw,), rows: (auto, 1fr), row-gutter: 3mm * k,
       choice-head(c, full),
       layout(sz => {
         let rating = choice-rating(c, full)
@@ -2235,8 +2252,7 @@
           block(width: sz.width, height: sz.height, grid(rows: (1fr, auto), row-gutter: 3mm,
             texts(sz.height - box-h - 3mm), choice-sector(c, sz.width)))
         } else { texts(sz.height) }
-      }),
-      align(right, text(size: 7.5pt * k, fill: c-muted, L.choice_sheet.replace("{0}", str(n)).replace("{1}", str(m)))))))
+      }))))
   })
 }
 // le chapitre : titre, légende des dégaines, table (n°, voie, secteur, cotation, dégaines, page),

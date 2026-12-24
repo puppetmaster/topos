@@ -91,13 +91,17 @@ type Access struct {
 	Action Action
 	Topo   string
 	Site   string
+	// Shared : le site visé est utilisé par plusieurs topos ; un droit limité à un topo
+	// ne le modifie pas (il faut un droit sur le site, ou sur l'espace entier).
+	Shared bool
 }
 
 // Allow décide d'un accès. serviceAdmin : administrateur du service (tout est permis).
 //
 // Règles :
 //   - Read : tout membre de l'espace, quelle que soit la portée de son rôle ;
-//   - Edit : éditeur ou plus, sur l'espace entier, ou sur le topo ou le site visés ;
+//   - Edit : éditeur ou plus, sur l'espace entier, ou sur le topo ou le site visés (un site
+//     partagé entre plusieurs topos : l'espace entier ou le site, pas un seul topo) ;
 //   - Manage : administrateur ou plus, sur l'espace entier ;
 //   - Members : administrateur ou plus, sur l'espace entier (seul un propriétaire
 //     nomme ou retire un propriétaire : voir CanGrant).
@@ -119,7 +123,7 @@ func Allow(serviceAdmin bool, grants []Grant, a Access) bool {
 			case ScopeWorkspace:
 				return true
 			case ScopeTopo:
-				if a.Topo != "" && g.ScopeSlug == a.Topo {
+				if a.Topo != "" && g.ScopeSlug == a.Topo && !a.Shared {
 					return true
 				}
 			case ScopeSite:

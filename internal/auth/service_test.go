@@ -218,3 +218,47 @@ func TestAcceptDisabledAccount(t *testing.T) {
 		t.Errorf("compte désactivé : %v", err)
 	}
 }
+
+// Un jeton invalide ne doit déclencher aucun calcul argon2id.
+func TestResetBadTokenNoHash(t *testing.T) {
+	s, _, _ := setup(t)
+	ctx := context.Background()
+	before := auth.HashCalls()
+	for i := 0; i < 5; i++ {
+		if _, _, err := s.ResetPassword(ctx, fmt.Sprintf("jeton-inventé-%d", i), "un-mot-de-passe-solide"); !errors.Is(err, auth.ErrBadToken) {
+			t.Fatalf("jeton inventé : %v", err)
+		}
+	}
+	if n := auth.HashCalls() - before; n != 0 {
+		t.Fatalf("%d hachages pour des jetons invalides", n)
+	}
+}
+
+// Une réinitialisation révoque les autres liens encore valides du compte ; la purge
+// supprime les jetons morts.
+func TestResetRevokesOtherLinks(t *testing.T) {
+	s, p, _ := setup(t)
+	ctx := context.Background()
+	u, err := s.CreateUser(ctx, mail("Revoque"), "Rémi", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := s.ResetToken(ctx, u.ID)
+	b, _ := s.ResetToken(ctx, u.ID)
+	if _, _, err := s.ResetPassword(ctx, a, "un-mot-de-passe-solide"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.ResetPassword(ctx, b, "un-autre-mot-de-passe"); !errors.Is(err, auth.ErrBadToken) {
+		t.Fatalf("second lien encore valide : %v", err)
+	}
+	if _, err := p.Exec(ctx, `UPDATE password_resets SET expires_at = now() - interval '1 hour' WHERE user_id = $1`, u.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Purge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := p.QueryRow(ctx, `SELECT count(*) FROM password_resets WHERE user_id = $1`, u.ID).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("liens restants après purge : %d %v", n, err)
+	}
+}
