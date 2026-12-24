@@ -378,6 +378,10 @@ page web (`web/*.html.tmpl`), feuille de style, script, polices (`fonts/`, en `.
 est repris du thème par défaut. Le plus simple : copier `themes/default` et ne garder que ce que l'on modifie. La
 référence commentée de toutes les clés est [themes/default/theme.yaml](../../themes/default/theme.yaml).
 
+La mention « Réalisé avec croquis » (lien vers le site de croquis) est sur chaque document : sous les crédits du PDF,
+dans le fascicule des voies choisies et en pied de chaque page web. Un gabarit à vous qui l'omet la reçoit quand même :
+croquis l'ajoute à la fin du PDF et avant `</body>` dans chaque page web.
+
 > **Un thème est du code** (gabarits, JavaScript, Typst) : n'utilisez que des thèmes de confiance. Un thème situé
 > hors du dossier du topo est refusé, sauf avec `--allow-external-theme`.
 

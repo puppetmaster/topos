@@ -48,6 +48,19 @@ const (
 	ScopePage = "page"
 )
 
+// madeWithTypst : mention « Réalisé avec croquis », ajoutée à la fin du gabarit d'un thème utilisateur
+// (les gabarits embarqués la placent dans les crédits) : tout document complet ou fascicule la porte.
+// std.json : la fonction d'origine, même si le gabarit a défini un « json » à lui.
+const madeWithTypst = `// ---- ajouté par croquis : mention de l'outil, obligatoire ----
+#{
+  let d = std.json("data.json")
+  if d.at("scope", default: "") in ("", "choices") {
+    std.v(4mm)
+    std.align(std.center, std.text(size: 7pt, fill: std.luma(100))[#d.labels.at("made_with", default: "Réalisé avec") #std.link(d.at("made_with_url", default: "` + render.MadeWithURL + `"), d.at("made_with", default: "croquis"))])
+  }
+}
+`
+
 // ParseScope décode rc.PDFScope : "" (complet), "front", "sample", "choices", "sector:<slug>"
 // ou "sector:<site>/<slug>" (identifiants valides ; le site est facultatif tant
 // que le slug du secteur est unique dans le topo). Pour ce dernier, slug vaut
@@ -247,6 +260,9 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 			return err
 		}
 		rel := strings.TrimPrefix(path.Clean(f), "typst/")
+		if rel == "topo.typ" && !rc.Theme.Builtin(f) {
+			b = append(append(b, '\n'), madeWithTypst...)
+		}
 		if err := safefs.WriteFile(root, rel, b, 0o644); err != nil {
 			return err
 		}

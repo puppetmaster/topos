@@ -25,7 +25,7 @@ func (b *builder) build() (*Page, error) {
 	p := &Page{
 		Topo: t, Lang: t.Lang, Title: t.Title, Date: i18n.MonthYear(t.Lang, t.Date, true), Authors: t.Authors,
 		Labels: labels(t.Lang), CoverTitle: t.ShowCoverTitle(),
-		Intro: mdBlock(t.Intro), LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(),
+		Intro: mdBlock(t.Intro), LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(), MadeWithURL: render.MadeWithURL,
 		Openers: t.OpenerCredits(), ThemeColor: rc.Theme.Colors.Accent,
 	}
 	if t.Title != "" && t.Subtitle != "" {

@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Mention « Réalisé avec croquis » : sur tous les documents, le fascicule des voies choisies compris, avec un lien vers
+  le site de croquis (au lieu du dépôt GitHub). Un thème à vous dont le gabarit l'omet la reçoit quand même, en fin de
+  PDF et en bas de chaque page web.
+
 ## [0.25.1] - 2026-12-24
 
 ### Ajouté

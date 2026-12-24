@@ -40,6 +40,7 @@ type Page struct {
 	Authors        []model.Credit
 	LicenseURL     string
 	MadeWith       string // outil et version (« croquis v1.2.3 ») pour le pied de page
+	MadeWithURL    string // adresse de la mention (render.MadeWithURL)
 	MapURL         string
 	Date           string
 	Sector         *SectorView // page de secteur

@@ -31,6 +31,7 @@ type Data struct {
 	LicenseURL string     `json:"license_url"`
 	// MadeWith : outil et version pour la mention sous les crédits (« croquis v1.2.3 »).
 	MadeWith    string            `json:"made_with"`
+	MadeWithURL string            `json:"made_with_url"`
 	Paper       string            `json:"paper"`
 	Orientation string            `json:"orientation"`
 	Labels      map[string]string `json:"labels"`

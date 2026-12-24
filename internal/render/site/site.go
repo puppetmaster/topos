@@ -51,6 +51,30 @@ func withSecurityMeta(html []byte) []byte {
 	return append(out, html[loc[1]:]...)
 }
 
+// withMadeWith garantit la mention « Réalisé avec croquis » sur chaque page : le thème par défaut la
+// met dans le pied de page ; une page qui n'a pas de lien vers render.MadeWithURL (gabarit d'un thème
+// utilisateur) la reçoit juste avant </body>.
+func withMadeWith(html []byte, p *Page) []byte {
+	if bytes.Contains(html, []byte(`href="`+render.MadeWithURL+`"`)) {
+		return html
+	}
+	label := p.Labels["made_with"]
+	if label == "" {
+		label = "Réalisé avec"
+	}
+	tag := []byte(`<p class="made-with" style="text-align:center;font-size:.75rem;margin:1rem 0">` +
+		template.HTMLEscapeString(label) + ` <a href="` + render.MadeWithURL + `">` +
+		template.HTMLEscapeString(render.MadeWith()) + "</a></p>\n")
+	i := bytes.LastIndex(bytes.ToLower(html), []byte("</body>"))
+	if i < 0 {
+		return append(html, tag...)
+	}
+	out := make([]byte, 0, len(html)+len(tag))
+	out = append(out, html[:i]...)
+	out = append(out, tag...)
+	return append(out, html[i:]...)
+}
+
 // extensions de fichiers que le thème peut publier dans assets/.
 var assetExts = map[string]bool{
 	".css": true, ".js": true, ".woff2": true, ".woff": true, ".ttf": true, ".otf": true,
@@ -385,7 +409,7 @@ func writePages(rc *render.Context, tpl *template.Template, root *os.Root, page 
 		if page.Dir != "" {
 			html = sharedFiles(html, p.Root, page.Dir)
 		}
-		return safefs.WriteFile(root, page.Dir+name, withSecurityMeta(html), 0o644)
+		return safefs.WriteFile(root, page.Dir+name, withSecurityMeta(withMadeWith(html, p)), 0o644)
 	}
 	if tpl.Lookup("legende") == nil { // thème personnalisé sans la page Légende : ni page ni liens
 		page.Legend = nil

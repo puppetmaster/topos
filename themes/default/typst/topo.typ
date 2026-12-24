@@ -917,6 +917,9 @@
     align(right, text(size: 8pt * k, fill: c-muted, L.at("preview", default: "aperçu")))
   })
 
+// Mention de l'outil (« Réalisé avec croquis »), dans les crédits et dans le fascicule des voies choisies.
+// Obligatoire : un gabarit qui l'omet la reçoit en fin de document (internal/render/pdf, madeWithTypst).
+#let made-with-line = align(center, text(size: 7pt * k, fill: c-muted)[#L.at("made_with", default: "Réalisé avec") #link(data.at("made_with_url", default: "https://puppetmaster.github.io/topos/"), data.at("made_with", default: "croquis"))])
 // Crédits : rôles et noms à gauche, parution et licence à droite (bloc bas, en largeur).
 #let credits-block = {
   title-rule(L.credits, size: 15pt)
@@ -932,7 +935,7 @@
     ])
   // Mention discrète de l'outil, sous les crédits.
   v(3mm * k)
-  align(center, text(size: 7pt * k, fill: c-muted)[#L.at("made_with", default: "Réalisé avec") #link("https://github.com/puppetmaster/topos", data.at("made_with", default: "croquis"))])
+  made-with-line
 }
 // Les crédits rejoignent la présentation quand il reste la place (sinon : en tête de la table des sites).
 #let credits-on-intro = state("credits-on-intro", false)
@@ -2298,6 +2301,8 @@
   title-rule(if site == none { L.choices } else { L.choices + " – " + site.name }, size: 22pt)
   v(2mm * k)
   align(center, text(size: 9.5pt * k, fill: c-muted, style: "italic", L.choices_intro))
+  // fascicule seul : pas de crédits, la mention de l'outil sous l'introduction
+  if booklet { v(1.5mm * k); made-with-line }
   v(3mm * k)
   align(center, for d in (3, 2, 1) {
     box(baseline: 30%)[#draws-icons(d, 9mm * k) #h(1.5mm) #text(size: 9pt * k, L.at("draws_" + str(d)))]
