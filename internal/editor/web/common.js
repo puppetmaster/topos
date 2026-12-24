@@ -260,11 +260,30 @@ function headCrumbs(items, tabs) {
   }
   return items;
 }
+// Choix du site dans le fil d'Ariane, comme celui du secteur : une liste quand la bibliothèque a plusieurs sites
+// (null sinon). hrefOf(slug) : la page où aller ; guard : modifications pas encore enregistrées.
+function siteSelect(cur, hrefOf, guard) {
+  const sites = ((WS && WS.sites) || []).filter(x => !x.error);
+  if (sites.length < 2 || !sites.some(x => x.slug === cur)) return null;
+  const sel = h('select', { class: 'sitesel', title: tr('Changer de site'), 'aria-label': tr('Site affiché : en choisir un autre'), onchange: () => {
+    if (sel.value === cur) return;
+    const href = hrefOf(sel.value);
+    if (guard && !guard(href)) sel.value = cur;
+    else location.href = href;
+  } }, sites.map(x => h('option', { value: x.slug, selected: x.slug === cur }, x.name)));
+  return sel;
+}
+// Même onglet (Informations, Pages…) d'un autre site.
+const sameSiteTab = other => location.pathname.replace(/^\/edit\/site\/[^/]+/, '/edit/site/' + enc(other)) + location.search;
 function crumbNav(items, guard) {
   const lis = items.map((it, i) => {
     const last = i === items.length - 1;
     const inner = it.compact ? [lvIcon(it.level)] : [it.level ? h('span', { class: 'lvico-wrap', title: LEVELS[it.level].word }, lvIcon(it.level)) : null, it.node || h('span', { class: 'cname' }, it.label)];
-    return h('li', { class: 'crumb' + (it.level ? ' lv-' + it.level : '') + (it.compact ? ' compact' : '') }, last || !it.href ? h('span', { 'aria-current': last ? 'page' : null }, ...inner)
+    const cls = 'crumb' + (it.level ? ' lv-' + it.level : '') + (it.compact ? ' compact' : '');
+    // liste de choix (site d'un secteur) avec un lien : l'icône remonte, la liste change de site
+    if (it.node && it.href && !last && it.level) return h('li', { class: cls }, h('a', { class: 'lvico-wrap', href: it.href, title: it.label, 'aria-label': it.label,
+      onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, lvIcon(it.level)), it.node);
+    return h('li', { class: cls }, last || !it.href ? h('span', { 'aria-current': last ? 'page' : null }, ...inner)
       : h('a', { href: it.href, title: it.compact ? it.label : null, 'aria-label': it.compact ? it.label : null, onclick: guard ? ev => { if (!guard(it.href)) ev.preventDefault(); } : null }, ...inner));
   });
   return h('nav', { class: 'crumbs', 'aria-label': tr('Fil d\'Ariane') }, h('ol', null, ...lis));

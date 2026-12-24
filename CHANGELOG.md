@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Éditeur, fil d'Ariane : le site se choisit dans une liste, comme le secteur, quand la bibliothèque en a plusieurs.
+  Depuis un onglet du site (Informations, Pages…), on passe au même onglet de l'autre site ; depuis un secteur, à la
+  page de l'autre site, et l'icône du site remonte toujours à sa page.
+
 ### Corrigé
 - Éditeur, menu « Mes topos » (à côté du logo) : les topos récents s'affichaient en chemins gris qu'on ne pouvait pas
   ouvrir. Le menu liste maintenant les topos disponibles, chacun par son titre avec son dossier abrégé dessous ; un

@@ -3,7 +3,8 @@
 //   BASE=http://127.0.0.1:8080 CHROMIUM=chromium TOPO_DIR=<copie de examples/demo> WORK=<dossier vide> node switch_chromium.mjs
 // Le topo ouvert est coché ; les autres topos sont des lignes cliquables (titre, dossier abrégé dessous) ; un dossier
 // disparu se retire d'un clic ; flèches, Début, Fin et Échap ; Entrée sur un topo l'ouvre (POST /api/switch/open,
-// puis la page renvoyée) ; sur téléphone, le menu tient dans l'écran.
+// puis la page renvoyée) ; sur téléphone, le menu tient dans l'écran. Fil d'Ariane : le site se choisit dans une
+// liste, comme le secteur (même onglet d'un autre site ; depuis un secteur, la page de l'autre site).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -117,6 +118,22 @@ try {
   await P.waitFor(`location.search === '?ouvert=falaise'`, 20000);
   ok('Entrée sur « Falaise du Lointain » : le topo s\'ouvre', true);
   ok('aucune exception', P.errs.every(e => !/^exception/.test(e)), JSON.stringify(P.errs));
+
+  // fil d'Ariane : liste des sites, onglet gardé ; depuis un secteur, la page de l'autre site
+  await P.goto(BASE + '/edit/site/demo/_infos');
+  await P.waitFor(`!!document.querySelector('.crumbs select.sitesel')`);
+  const opts = await P.ev(`[...document.querySelector('.crumbs select.sitesel').options].map(o=>o.textContent)`);
+  ok('fil d\'Ariane : le site se choisit dans une liste', opts.includes('Falaise de démonstration') && opts.includes('Rocher des Essais'), JSON.stringify(opts));
+  await P.ev(`(()=>{const s=document.querySelector('.crumbs select.sitesel'); s.value='rocher'; s.dispatchEvent(new Event('change'));})()`);
+  await P.waitFor(`location.pathname === '/edit/site/rocher/_infos'`);
+  ok('fil d\'Ariane : un autre site, même onglet', true);
+  await P.goto(BASE + '/edit/site/rocher/mur-echauffement');
+  await P.waitFor(`!!document.querySelector('.crumbs select.sitesel') && !!document.querySelector('#f-sectorsel')`);
+  ok('secteur : l\'icône du site remonte à sa page', await P.ev(`document.querySelector('.crumbs li.lv-site a').getAttribute('href').startsWith('/edit/site/rocher')`));
+  await P.ev(`(()=>{const s=document.querySelector('.crumbs select.sitesel'); s.value='demo'; s.dispatchEvent(new Event('change'));})()`);
+  await P.waitFor(`location.pathname === '/edit/site/demo'`);
+  ok('secteur : la liste des sites ouvre la page de l\'autre site', true);
+  ok('aucune exception (fil d\'Ariane)', P.errs.every(e => !/^exception/.test(e)), JSON.stringify(P.errs));
   await P.close(); P = null;
 
   // téléphone : le menu tient dans l'écran, un clic sur un topo l'ouvre aussi

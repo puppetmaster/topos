@@ -10,13 +10,19 @@ import (
 	"github.com/puppetmaster/topos/internal/recent"
 )
 
-// TestSwitchChromium : menu « Mes topos » de l'en-tête dans Chromium, voir testdata/switch_chromium.mjs. Le topo
+// TestSwitchChromium : menu « Mes topos » de l'en-tête et liste des sites du fil d'Ariane dans Chromium, voir
+// testdata/switch_chromium.mjs. Le topo
 // ouvert (copie de la démo), un autre topo dans un dossier au long chemin, un dossier disparu ; un clic ou Entrée
 // sur l'autre topo doit le faire ouvrir (Switch), un clic sur le dossier disparu le retirer des récents.
 func TestSwitchChromium(t *testing.T) {
 	work := t.TempDir()
 	demo := filepath.Join(work, "demo")
 	copyTree(t, filepath.Join("..", "..", "examples", "demo"), demo)
+	// second site dans la démo : le fil d'Ariane propose alors la liste des sites
+	copyTree(t, filepath.Join(demo, "sites", "demo"), filepath.Join(demo, "sites", "rocher"))
+	if err := os.WriteFile(filepath.Join(demo, "sites", "rocher", "site.yaml"), []byte("name: Rocher des Essais\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	other := filepath.Join(work, "ailleurs", "un", "assez", "long", "chemin", "falaise")
 	copyTree(t, filepath.Join("..", "..", "examples", "demo"), other)
 	b, err := os.ReadFile(filepath.Join(other, "topo.yaml"))
