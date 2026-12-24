@@ -2165,6 +2165,25 @@
 #let choice-page(i) = context counter(page).at(label("choice-" + str(i))).first()
 #let choice-num(c, sz) = box(fill: rgb(c.route.color), radius: 50%, inset: sz * 0.32, baseline: 18%,
   text(font: f-title, weight: "bold", size: sz, fill: rgb(c.route.text), c.route.num))
+// tableau des longueurs d'une grande voie : n°, cotation, hauteur, nom et commentaire (comme les voies du secteur)
+#let choice-pitches(c, s) = {
+  let ps = c.route.at("pitches", default: ())
+  if ps.len() > 0 {
+    block(above: 0.9em, below: 0.35em, sticky: true, text(font: f-title, weight: "bold", size: s * 1.2, fill: c-accent, L.choice_pitches_head))
+    set par(justify: false)
+    grid(columns: (auto, auto, auto, 1fr), column-gutter: 2.5mm * k, row-gutter: 0.6em,
+      align: (left + horizon, center + horizon, right + horizon, left + horizon),
+      ..ps.map(p => (
+        text(weight: "bold", p.n),
+        if p.grade != "" { grade-badge((color: p.color, text: p.text, grade: p.grade), size: s * 0.95) } else [],
+        if p.at("length", default: 0) > 0 [#p.length#sym.space.nobreak m] else [],
+        {
+          if p.at("name", default: "") != "" { strong(p.name); if p.at("desc", default: "") != "" [ — ] }
+          text(style: "italic", md(p.at("desc", default: "")))
+        },
+      )).flatten())
+  }
+}
 // textes de la fiche (description, pourquoi, pas clé, conseils) au corps s
 #let choice-texts(c, s) = {
   set text(size: s)
@@ -2175,6 +2194,7 @@
   for (k, t) in (("choice_why", c.why), ("choice_crux", c.crux), ("choice_tips", c.tips)) {
     if t != "" { head(L.at(k)); md(t) }
   }
+  choice-pitches(c, s)
 }
 // le plus grand corps (de 9,5 à 6,5 pt) auquel les textes tiennent dans w × h ; au-delà, coupés
 #let choice-fit(c, w, h) = {

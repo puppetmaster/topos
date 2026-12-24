@@ -148,3 +148,51 @@ routes:
 		}
 	}
 }
+
+// Une grande voie choisie passe ses longueurs (numéro, cotation, hauteur, nom) au gabarit de sa fiche ;
+// une voie simple n'en a pas.
+func TestPDFDataChoicePitches(t *testing.T) {
+	sector := `name: X
+orientation: Sud
+photos:
+  - { id: main, file: ../images/p.jpg }
+routes:
+  - num: "1"
+    name: Grande
+    choice: { draws: 2, why: Belle }
+    pitches:
+      - { grade: 5b, length: 30, name: Entrée }
+      - { grade: 6a, length: 35, description: Dévers }
+    line: { photo: main, points: [[0.2, 0.9], [0.3, 0.2]] }
+  - { num: "2", name: Simple, grade: 6b, choice: { draws: 1 }, line: { photo: main, points: [[0.5, 0.9], [0.5, 0.2]] } }
+`
+	dir := writeSites(t, map[string]string{"topo.yaml": "format: 6\ntitle: T\n", "sites/a/site.yaml": "name: Alpha\n",
+		"sites/a/images/p.jpg": "", "sites/a/sectors/01-x.yaml": sector})
+	d, _, _, err := buildData(t, dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var grande, simple *pdf.ChoiceSheet
+	for i := range d.Choices {
+		switch d.Choices[i].Route.Name {
+		case "Grande":
+			grande = &d.Choices[i]
+		case "Simple":
+			simple = &d.Choices[i]
+		}
+	}
+	if grande == nil || simple == nil {
+		t.Fatalf("fiches : %+v", d.Choices)
+	}
+	ps := grande.Route.Pitches
+	if len(ps) != 2 || ps[0].N != "L1" || ps[0].Grade != "5b" || ps[0].Length != 30 || ps[0].Name != "Entrée" ||
+		ps[1].N != "L2" || ps[1].Grade != "6a" || ps[1].Length != 35 || !strings.Contains(ps[1].Desc, "Dévers") || ps[0].Color == "" {
+		t.Errorf("longueurs : %+v", ps)
+	}
+	if grande.Pitches != 2 || len(simple.Route.Pitches) != 0 {
+		t.Errorf("grande %d, simple %+v", grande.Pitches, simple.Route.Pitches)
+	}
+	if d.Labels["choice_pitches_head"] != "Longueurs" {
+		t.Errorf("libellé : %q", d.Labels["choice_pitches_head"])
+	}
+}
