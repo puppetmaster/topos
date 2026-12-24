@@ -1,10 +1,10 @@
-# Conception : topo en service hébergé
+# Conception : croquis en service hébergé
 
 > Statut : **réalisé** (`cmd/croquis-host`, `internal/hosting`, `internal/store`). Ce document garde la conception et
 > ses choix ; le mode d'emploi, pour les membres et les administrateurs, est le guide
 > [Le service hébergé](guide/service-heberge.md). Les questions encore ouvertes sont au § 13.
 
-Objectif : proposer topo comme service en ligne (édition à plusieurs, comptes, rôles, hébergement des topos publiés)
+Objectif : proposer croquis comme service en ligne (édition à plusieurs, comptes, rôles, hébergement des topos publiés)
 **sans rien retirer au fonctionnement autonome** : `croquis` (ligne de commande, `croquis serve`, application de bureau)
 continue de travailler sur un dossier de fichiers, sans base de données, sans compte, sans réseau.
 
@@ -16,7 +16,8 @@ Contraintes :
 - **Un seul format** : le YAML d'aujourd'hui reste la forme canonique d'un topo, en ligne comme sur disque. Exporter un
   espace hébergé donne un dossier que `croquis serve` ouvre tel quel, et inversement.
 - Licence du projet : AGPL-3.0. Un service en ligne doit offrir son code source à ses utilisateurs (lien « Code
-  source » dans l'interface, vers la version exacte déployée).
+  source » dans l'interface ; il vise aujourd'hui le dépôt du projet (`SourceURL`, `internal/editor/server.go`), sans
+  numéro de version : le lien vers la version exacte déployée reste à faire).
 
 ## 1. Choix du modèle de stockage
 
@@ -447,12 +448,12 @@ partagent pourtant l'origine des pages de comptes : en production, donnez-leur u
 | Besoin | Choix | Licence | Écrit en |
 |---|---|---|---|
 | Base | PostgreSQL ≥ 15 | PostgreSQL | C (service) |
-| Pilote, requêtes, migrations | pgx, sqlc, goose | MIT | Go |
+| Pilote, migrations | pgx, goose (sqlc : envisagé, non utilisé) | MIT | Go |
 | Stockage objet | SeaweedFS (Garage en alternative) | Apache-2.0 (AGPL) | Go (Rust) |
 | Client S3 | minio-go | Apache-2.0 | Go |
-| Sessions | scs + pgxstore | MIT | Go |
+| Sessions | sessions maison dans PostgreSQL (scs + pgxstore : envisagé, non utilisé) | MIT | Go |
 | Mots de passe | golang.org/x/crypto (argon2id) | BSD-3 | Go |
-| OIDC | coreos/go-oidc | Apache-2.0 | Go |
+| OIDC | coreos/go-oidc : envisagé, non utilisé (aucun OIDC dans le service) | Apache-2.0 | Go |
 | Tâches | River | MPL-2.0 | Go |
 | Frontal, TLS | Caddy | Apache-2.0 | Go |
 | Autorisation avancée (plus tard) | OpenFGA | Apache-2.0 | Go |

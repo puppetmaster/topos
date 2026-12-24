@@ -1,5 +1,5 @@
-// Commande topo : écrit des topos d'escalade (YAML + Markdown + photos) et
-// produit un PDF (Typst) et un site web statique.
+// Package cli : la ligne de commande croquis (ancien nom : topo). Elle écrit des topos d'escalade
+// (YAML + Markdown + photos) et produit un PDF (Typst) et un site web statique.
 package cli
 
 import (

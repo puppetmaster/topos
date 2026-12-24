@@ -17,6 +17,7 @@ croquis init --library mes-topos                       # library.yaml + sites/ +
 croquis new-site mes-topos "Bouilland"                 # un site, avec son premier secteur
 croquis new-topo mes-topos "Bouilland seul" --sites bouilland
 croquis new-sector mes-topos --site bouilland "Petit mur"
+# avant check : déposez une vraie photo dans sites/bouilland/images/photo.jpg (ou changez `file:` dans le secteur)
 croquis check mes-topos                                # tous les topos et tous les sites
 croquis build mes-topos                                # tous les topos ; --topo x pour un seul
 ```
@@ -41,7 +42,7 @@ Ce qui change par rapport à un topo seul :
 - le **système de cotation** reste propre à chaque topo. Si un site contient une cotation illisible dans le système
   d'un topo, `croquis check` le dit avec le nom de ce topo ;
 - **chacun chez soi** : les fichiers d'un site (photos, secteurs, panorama) restent dans le dossier de ce site, et un
-  croquis ne lit que son propre dossier. Un site ne dépend jamais d'un autre site ni d'un topo.
+  topo ne lit que son propre dossier. Un site ne dépend jamais d'un autre site ni d'un topo.
 
 ## Au quotidien
 
