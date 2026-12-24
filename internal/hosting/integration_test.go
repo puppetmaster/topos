@@ -233,7 +233,7 @@ func TestHostedAppearanceToPublish(t *testing.T) {
 	if m["mode"] != "embedded" {
 		t.Fatalf("état initial : %v", m["mode"])
 	}
-	m = save(m, "embedded", `{"base":"compact","colors":{"accent":"#112233"}}`)
+	_ = save(m, "embedded", `{"base":"compact","colors":{"accent":"#112233"}}`)
 
 	// une écriture venue d'ailleurs (autre instance) : NOTIFY, puis synchronisation du miroir
 	other, err := pgstore.Open(f.ctx, f.pool, f.slug, pgstore.NewBlobs(f.pool))
