@@ -14,6 +14,7 @@ import (
 
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
+	"github.com/puppetmaster/topos/internal/render/pdf"
 	"github.com/puppetmaster/topos/internal/theme"
 )
 
@@ -60,12 +61,15 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		Warn     bool   `json:"warn"`   // un avertissement touche le site
 		Draft    bool   `json:"draft"`  // site en construction (publié seulement nommé, grisé)
 		Access   bool   `json:"access"` // position, parking ou pied de la falaise renseignés
+		// Booklet : le site a un fascicule des voies choisies (pdf.booklet et au moins une voie choisie)
+		Booklet bool `json:"booklet,omitempty"`
 	}
 	secs := []sec{}
 	sites := []siteEntry{}
 	for _, st := range t.Sites {
 		se := siteEntry{Slug: st.Slug, Name: st.Name, Implicit: st.Implicit, MTime: siteMTime(st), Sectors: []sec{}, Warn: render.SiteHasWarning(st), Draft: st.Draft,
-			Access: st.Location != nil || st.Parking != nil || st.Foot != nil}
+			Access:  st.Location != nil || st.Parking != nil || st.Foot != nil,
+			Booklet: pdf.BookletTopo(t, st.Slug) != nil}
 		for _, x := range st.Sectors {
 			e := sec{Site: st.Slug, Slug: x.Slug, File: filepath.Base(x.Path), Name: x.Name, Routes: len(x.Routes), Warn: render.SectorHasWarning(st, x)}
 			for _, ph := range x.Photos {

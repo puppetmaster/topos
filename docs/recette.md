@@ -11,7 +11,7 @@ Notez pour chaque point : OK, ou ce qui coince avec le message exact affiché.
 - **Comptes** : un compte GitHub et un compte Codeberg de test (pas ceux d'un vrai topo).
 - **Binaire** à jour :
   ```sh
-  go build -o /tmp/topo ./cmd/croquis
+  go build -o /tmp/croquis ./cmd/croquis
   ```
 - **Éditeur isolé** (compte rangé à part, pas dans votre configuration) :
   ```sh
@@ -139,10 +139,10 @@ Avec un compte connecté dans `~/.config/topo/` :
 
 ## 6. Version du format des fichiers
 
-1. `/tmp/croquis version` : « (format des fichiers : 1) ».
-2. `/tmp/croquis init /tmp/nouveau` : `topo.yaml` commence par `format: 1`.
+1. `/tmp/croquis version` : « (format des fichiers : N) », N étant le format courant (`FormatVersion` de `internal/model/format.go`).
+2. `/tmp/croquis init /tmp/nouveau` : `topo.yaml` commence par `format: 1` (un fichier ne passe à un format plus récent que s'il en utilise une nouveauté).
 3. Dans une copie d'un topo, `format: 99` en tête de `topo.yaml`, puis `croquis check` : « au format 99, plus récent que
-   celui que lit cette version de topo (format 1) : mettez topo à jour ». Même chose dans l'éditeur.
+   celui que lit cette version de croquis (format N) : mettez croquis à jour : … ». Même chose dans l'éditeur.
 4. `format: 0` ou `format: deux` : erreur « format … invalide ».
 
 ## 7. Site web sur téléphone : section Accès
@@ -183,6 +183,31 @@ par-dessus l'ancien). Un compte de test GitHub ou Codeberg.
 7. **Liens** : dans les informations d'un topo, un lien `https://…` s'ouvre dans le navigateur ; le PDF complet
    arrive dans Téléchargements.
 8. En cas d'échec, Retour (tout en haut) affiche les dernières lignes du journal : notez-les.
+
+## 10. Topos multilingues
+
+Un topo avec `langs: [en]` (onglet Informations › « Publier aussi en »), au moins une traduction faite.
+
+1. Page web sur téléphone : le sélecteur FR | EN en haut de chaque page passe à la même page dans l'autre langue ;
+   `/en/` est servi.
+2. `croquis build --pdf` : un PDF par langue (`build/pdf/`, `build/en/pdf/`) ; l'anglais porte les textes traduits.
+3. `croquis translations export <topo>` : le `.po` s'ouvre dans Poedit ; une traduction faite là, puis
+   `translations import`, apparaît dans l'onglet Traductions.
+
+## 11. Voies choisies et fascicule
+
+Un topo dont au moins une voie est mise en avant (carte « Voie choisie », 1 à 3 dégaines) et `pdf.booklet: true`.
+
+1. PDF imprimé ou à l'écran : fiches « Voies choisies » (page entière pour 3 dégaines, demi-page sinon), gros plan
+   lisible, textes sans débord.
+2. `build/pdf-choices/<site>/` contient le fascicule ; avec le PDF joint au site, il est dans les téléchargements.
+
+## 12. Aperçus de partage
+
+Un topo publié avec une adresse de site (`url:`, ou GitHub Pages devinée).
+
+1. Coller le lien d'une page de secteur dans une vraie messagerie : titre, description et photo s'affichent.
+2. `<adresse>/sitemap.xml` répond et liste les pages (et les langues).
 
 ## Après la recette
 

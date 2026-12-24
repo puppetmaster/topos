@@ -18,6 +18,9 @@ permissions:
 
 env:
   GRADLE_VERSION: "8.10.2"
+  # somme SHA-256 de gradle-8.10.2-bin.zip, versionnée ici (publiée par services.gradle.org) : une somme
+  # téléchargée du même serveur que l'archive ne prouve rien ; à changer avec GRADLE_VERSION
+  GRADLE_SHA256: "31c55713e40233a8303827ceb42ca48a47267a0ad4bab9177123121e71524c26"
 
 jobs:
   apk:
@@ -40,7 +43,7 @@ jobs:
           cd "$RUNNER_TEMP"
           base=https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip
           curl --fail --silent --show-error --location --retry 3 -o gradle.zip "$base"
-          echo "$(curl --fail --silent --show-error --location --retry 3 "$base.sha256")  gradle.zip" | sha256sum -c -
+          echo "$GRADLE_SHA256  gradle.zip" | sha256sum -c -
           unzip -q gradle.zip
           echo "$RUNNER_TEMP/gradle-${GRADLE_VERSION}/bin" >> "$GITHUB_PATH"
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"

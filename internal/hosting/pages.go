@@ -380,6 +380,10 @@ func (h *Host) invitation(w http.ResponseWriter, r *http.Request) {
 	}
 	data := map[string]any{"Inv": in, "Exists": exists, "Token": tok, "Self": url.QueryEscape(h.origin("") + "/invitation?t=" + tok)}
 	if r.Method == http.MethodPost {
+		if !h.inviteIP.Hit(clientIP(r)) {
+			h.tooMany(w, r, i18n.K("Invitation"), tplInvite, data)
+			return
+		}
 		sess, _, err := h.auth.Accept(r.Context(), tok, cur, r.PostFormValue("name"), r.PostFormValue("password"))
 		if err != nil {
 			data["Error"] = h.userError("invitation", err)
@@ -398,6 +402,10 @@ func (h *Host) invitation(w http.ResponseWriter, r *http.Request) {
 func (h *Host) reset(w http.ResponseWriter, r *http.Request) {
 	tok := r.FormValue("t")
 	if r.Method == http.MethodPost {
+		if !h.resetIP.Hit(clientIP(r)) {
+			h.tooMany(w, r, i18n.K("Mot de passe"), tplReset, map[string]any{"Token": tok})
+			return
+		}
 		sess, _, err := h.auth.ResetPassword(r.Context(), tok, r.PostFormValue("password"))
 		if err != nil {
 			h.page(w, r, http.StatusBadRequest, i18n.K("Mot de passe"), tplReset, map[string]any{"Error": h.userError("mot de passe", err), "Token": tok})
@@ -419,6 +427,21 @@ func (h *Host) forgot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost {
+		emailKey := ""
+		if e, err := auth.NormEmail(r.PostFormValue("email")); err == nil {
+			emailKey = e
+		}
+		if !h.forgotIP.Hit(clientIP(r)) {
+			h.tooMany(w, r, i18n.K("Mot de passe oublié"), tplForgot, map[string]any{})
+			return
+		}
+		// trop de demandes pour ce compte : réponse identique, mais ni lien ni e-mail
+		// (pas d'inondation de la boîte, pas d'indice sur l'existence du compte)
+		if !h.forgotEmail.Hit(emailKey) {
+			h.page(w, r, 200, i18n.K("Mot de passe oublié"), tplMessage, map[string]any{
+				"Text": i18n.K("Si un compte existe pour cette adresse, un lien vient d'y être envoyé."), "Back": h.origin("") + "/connexion"})
+			return
+		}
 		if u, err := h.auth.UserByEmail(r.Context(), r.PostFormValue("email")); err == nil {
 			if t, err := h.auth.ResetToken(r.Context(), u.ID); err == nil {
 				lang := i18n.ReqLang(r)

@@ -294,9 +294,38 @@ function borderForm(r) {
 
 async function fetchGrade(g) {
   if (grades.has(g) && grades.get(g).rank !== undefined) return grades.get(g);
-  const info = await api('/api/grade?g=' + encodeURIComponent(g));
+  let info;
+  try { info = await api('/api/grade?g=' + encodeURIComponent(g)); } catch (e) {
+    if (!e.status) gradeRetryLater(g); // serveur injoignable : la cotation sera vérifiée dès son retour
+    throw e;
+  }
+  gradesLate.delete(g);
   grades.set(g, info);
   return info;
+}
+
+// Cotations dont la vérification a échoué faute de réseau (gradesLate, lu par snapshot) : relancées avec un délai
+// croissant (1 s… 15 s) jusqu'à la réponse du serveur ; les voies concernées sont alors recalculées et l'enregistrement
+// automatique reprend. Sans cela, la cotation restait « en cours de vérification » et n'était jamais enregistrée.
+let gradeRetryTimer = 0, gradeRetryDelay = 0;
+function gradeRetryLater(g) {
+  gradesLate.add(g);
+  netDown('grade', true);
+  if (gradeRetryTimer) return;
+  gradeRetryDelay = Math.min(15000, gradeRetryDelay ? gradeRetryDelay * 2 : 1000);
+  gradeRetryTimer = setTimeout(retryGrades, gradeRetryDelay);
+}
+async function retryGrades() {
+  gradeRetryTimer = 0;
+  let again = false;
+  for (const g of [...gradesLate]) {
+    try { grades.set(g, await api('/api/grade?g=' + encodeURIComponent(g))); gradesLate.delete(g); } catch (e) { if (e.status) gradesLate.delete(g); else again = true; }
+  }
+  if (again) { gradeRetryLater([...gradesLate][0]); return; }
+  gradeRetryDelay = 0; netDown('grade', false);
+  for (const r of S.routes) applyGrade(r);
+  renderList(); renderSvg(); updateStatus();
+  if (selRoute()) renderForm();
 }
 
 function applyGrade(r) {

@@ -43,6 +43,16 @@ function histNote() {
   return tr('tout est versionné') + (st.last ? ' · ' + histDate(st.last.time) : '');
 }
 
+// Libellés de champs envoyés par l'API (français), traduits ici.
+function histFieldLabels() {
+  return {
+    'nom': tr('nom'), 'description': tr('description'), 'accès': tr('accès'), 'orientation': tr('orientation'),
+    'avertissement': tr('avertissement'), 'illustrations': tr('illustrations'), 'abréviation': tr('abréviation'),
+    'mise en page PDF': tr('mise en page PDF'), 'photos du PDF': tr('photos du PDF'), 'sauts de page': tr('sauts de page'),
+    'voies voisines': tr('voies voisines'), 'ordre des photos': tr('ordre des photos'), 'autres changements': tr('autres changements'),
+  };
+}
+
 function histDiffList(d) {
   const ul = h('ul', { class: 'histdiff' });
   const li = (cls, label, text) => ul.append(h('li', { class: cls }, h('strong', null, label), ' ', text));
@@ -50,7 +60,7 @@ function histDiffList(d) {
   for (const r of d.removed || []) li('del', '−', r.num + ' – ' + r.name);
   for (const r of d.renumbered || []) li('mod', '↦', r.from + ' → ' + r.to + ' – ' + r.name);
   for (const r of d.changed || []) li('mod', '~', r.num + ' – ' + r.name + ' : ' + r.what.join(', '));
-  if ((d.fields || []).length) li('mod', '~', tr('secteur : ') + d.fields.join(', '));
+  if ((d.fields || []).length) li('mod', '~', tr('secteur : ') + d.fields.map(f => histFieldLabels()[f] || f).join(', '));
   if ((d.photos || []).length) li('mod', '~', tr('photos : ') + d.photos.join(', '));
   if ((d.annotations || []).length) li('mod', '~', 'annotations : ' + d.annotations.join(', '));
   if (!ul.children.length) ul.append(h('li', { class: 'note' }, tr('Aucun changement de contenu (mise en forme seulement).')));

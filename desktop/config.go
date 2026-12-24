@@ -11,6 +11,7 @@ import (
 	"github.com/puppetmaster/topos/internal/i18n"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/recent"
+	"github.com/puppetmaster/topos/internal/safefs"
 )
 
 const maxRecent = recent.Max
@@ -74,24 +75,29 @@ func (c *config) remember(dir string) {
 	}
 }
 
-// forget retire dir des dossiers récents.
-func (c *config) forget(dir string) {
-	if c.rec != nil {
-		c.rec.Forget(dir)
-	}
-}
-
 func (c *config) saveLocked() {
 	if c.path == "" {
 		return
 	}
 	b, _ := json.MarshalIndent(c, "", "  ")
-	if err := os.MkdirAll(filepath.Dir(c.path), 0o700); err == nil {
-		err = os.WriteFile(c.path, append(b, '\n'), 0o600)
-		if err != nil {
-			log.Printf("%s : %v", c.path, err)
-		}
+	if err := writeConfigFile(c.path, append(b, '\n')); err != nil {
+		log.Printf("%s : %v", c.path, err)
 	}
+}
+
+// writeConfigFile écrit path de façon atomique (fichier temporaire puis renommage) : un arrêt en cours d'écriture
+// ne laisse jamais un desktop.json tronqué, que loadConfig ignorerait en perdant les préférences.
+func writeConfigFile(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	root, err := safefs.OpenDir(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }() // écriture terminée
+	return safefs.WriteFile(root, filepath.Base(path), data, 0o600)
 }
 
 // isTopoDir : dossier que l'éditeur sait ouvrir (topo autonome, bibliothèque, topo

@@ -60,3 +60,42 @@ func TestTranslationsCommand(t *testing.T) {
 		t.Error("sous-commande inconnue acceptée")
 	}
 }
+
+// TestTranslationsExportNoClobber : un catalogue déjà là n'est jamais écrasé sans --force ; avec --force il
+// est remplacé en entier.
+func TestTranslationsExportNoClobber(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "topo")
+	for n, c := range map[string]string{
+		"topo.yaml":                   "format: 5\ntitle: Falaises\nlang: fr\nlangs: [en]\n",
+		"sites/alpha/site.yaml":       "name: Alpha\ndescription: Belle falaise.\n",
+		"sites/alpha/sectors/01.yaml": "name: A\nroutes:\n  - { num: \"1\", name: V, grade: 6a }\n",
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(n))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	po := filepath.Join(t.TempDir(), "f.po")
+	if err := os.WriteFile(po, []byte("traduction en cours\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := cmdTranslations([]string{"export", dir, "-o", po})
+	if err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Fatalf("fichier existant écrasé sans --force : %v", err)
+	}
+	if b, _ := os.ReadFile(po); string(b) != "traduction en cours\n" {
+		t.Errorf("fichier modifié malgré le refus : %q", b)
+	}
+	if err := cmdTranslations([]string{"export", dir, "-o", po, "--force"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(po); !strings.Contains(string(b), "msgid \"Belle falaise.\"") {
+		t.Errorf("--force : fichier non remplacé :\n%s", b)
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(po), ".croquis-po-*")); len(left) != 0 {
+		t.Errorf("temporaire laissé : %v", left)
+	}
+}

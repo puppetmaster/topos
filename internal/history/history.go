@@ -124,8 +124,14 @@ func unsafeKey(k string) bool {
 	if i := strings.LastIndexByte(rest, '.'); i >= 0 {
 		last = rest[i+1:]
 	}
+	// Programmes nommés par la configuration, quelle que soit la section : un
+	// programme de signature, un assistant, une commande de gabarit (trailer.*.cmd).
+	switch last {
+	case "program", "cmd", "textconv", "driver", "helper", "askpass", "sshcommand":
+		return true
+	}
 	switch section {
-	case "filter", "credential", "protocol":
+	case "filter", "credential", "protocol", "gpg":
 		return true
 	case "core":
 		// hooksPath, fsmonitor, editor, pager : neutralisés par run (option -c, environnement)
@@ -136,7 +142,10 @@ func unsafeKey(k string) bool {
 	case "diff":
 		return last == "external" || last == "textconv" || last == "command"
 	case "merge":
-		return last == "driver"
+		// verifysignatures : fait appeler gpg (ou gpg.program) à chaque fusion
+		return last == "driver" || k == "merge.verifysignatures"
+	case "sequence", "web", "man", "trailer", "difftool", "mergetool", "sendemail":
+		return last == "editor" || last == "browser" || last == "cmd" || last == "path"
 	case "remote":
 		return last == "uploadpack" || last == "receivepack"
 	}
@@ -229,7 +238,10 @@ func (r *Repo) run(ctx context.Context, env []string, args ...string) ([]byte, e
 // runT : comme run, borné par ctx seul (commandes réseau, voir remote.go).
 func (r *Repo) runT(ctx context.Context, env []string, args ...string) ([]byte, error) {
 	full := append([]string{"-C", r.Root, "-c", "core.quotepath=off", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
-		"-c", "commit.gpgsign=false", "-c", "log.showSignature=false"}, args...)
+		"-c", "commit.gpgsign=false", "-c", "log.showSignature=false",
+		// aucune signature vérifiée : git lancerait gpg.program, ou un exécutable du dossier reçu
+		"-c", "merge.verifySignatures=false", "-c", "gpg.program=false", "-c", "gpg.ssh.program=false",
+		"-c", "gpg.x509.program=false", "-c", "gpg.openpgp.program=false"}, args...)
 	// r.git : chemin trouvé par LookPath ; les arguments sont des options fixes, des
 	// identifiants contrôlés (validHash) et des chemins confinés passés après « -- ».
 	cmd := exec.CommandContext(ctx, r.git, full...) //nolint:gosec // voir ci-dessus

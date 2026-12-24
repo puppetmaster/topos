@@ -43,9 +43,13 @@ echo "· topo (android/arm64)"
   -ldflags "-s -w -X main.version=$version" -o "$w/apk/lib/arm64-v8a/libtopo.so" ./cmd/croquis)
 
 echo "· typst"
-if [ ! -x "$cache/typst/typst" ]; then "$root/scripts/fetch-typst.sh" linux-arm64 "$cache/typst" >/dev/null; fi
-cp "$cache/typst/typst" "$w/apk/lib/arm64-v8a/libtypst.so"
-cp "$cache/typst/typst-LICENSE.txt" "$cache/typst/typst-NOTICE.txt" "$w/assets/"
+# dossier du cache nommé d'après la version : changer TYPST_VERSION ne réutilise jamais un Typst périmé
+# shellcheck source=../scripts/typst-release.env
+. "$root/scripts/typst-release.env"
+typst_dir=$cache/typst-$TYPST_VERSION
+if [ ! -x "$typst_dir/typst" ]; then "$root/scripts/fetch-typst.sh" linux-arm64 "$typst_dir" >/dev/null; fi
+cp "$typst_dir/typst" "$w/apk/lib/arm64-v8a/libtypst.so"
+cp "$typst_dir/typst-LICENSE.txt" "$typst_dir/typst-NOTICE.txt" "$w/assets/"
 
 echo "· git"
 # shellcheck source=../scripts/git-release.env

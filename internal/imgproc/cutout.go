@@ -52,7 +52,7 @@ func (c *Cache) Cutout(src string, widths []int) (vs []Variant, ok bool, err err
 	if err != nil {
 		return nil, false, err
 	}
-	info, err := c.source(root, src)
+	info, err := c.source(src)
 	if err != nil {
 		return nil, false, err
 	}
@@ -103,14 +103,9 @@ func (c *Cache) computeCutout(root *os.Root, src string, info srcInfo, steps []*
 	// source décodée + masque + image détourée (RGBA) + variantes
 	release := memBudget.acquire(estimateCost(src, info, order) + int64(info.W)*int64(info.H)*5)
 	defer release()
-	f, err := os.Open(src)
+	img, err := decodeChecked(src, info)
 	if err != nil {
 		return err
-	}
-	img, _, err := image.Decode(f)
-	_ = f.Close() // lecture seule
-	if err != nil {
-		return fmt.Errorf("%s : %w", src, err)
 	}
 	cut, ok := CutoutImage(img)
 	if !ok {

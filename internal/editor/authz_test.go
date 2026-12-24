@@ -27,6 +27,8 @@ func (f *fakeAuthz) Allow(r *http.Request, a Access) bool {
 		return true
 	case role == "editor":
 		return a.Action <= ActEdit
+	case strings.HasPrefix(role, "editor-topo:"): // comme auth.Allow : un site partagé exige un droit sur le site
+		return a.Action == ActRead || (a.Action == ActEdit && a.Topo == strings.TrimPrefix(role, "editor-topo:") && !a.Shared)
 	case strings.HasPrefix(role, "editor-site:"):
 		return a.Action == ActRead || (a.Action == ActEdit && a.Site == strings.TrimPrefix(role, "editor-site:"))
 	case role == "viewer":
@@ -205,6 +207,39 @@ func TestBuildSiteEmbeddedThemeOnly(t *testing.T) {
 	}
 }
 
+// Service hébergé : les variantes intégrées (sobre, compact) et un thème local réduit à des
+// réglages sont acceptés à la publication, comme à l'aperçu ; un thème local avec des
+// gabarits ou des scripts reste refusé.
+func TestBuildSiteEmbeddedAcceptsVariants(t *testing.T) {
+	build := func(files map[string]string) error {
+		dir := t.TempDir()
+		for n, c := range files {
+			p := filepath.Join(dir, filepath.FromSlash(n))
+			_ = os.MkdirAll(filepath.Dir(p), 0o755)
+			if err := os.WriteFile(p, []byte(c), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, cleanup, err := BuildSite(context.Background(), BuildOptions{Dir: dir, TmpDir: t.TempDir(), EmbeddedThemeOnly: true})
+		if err == nil {
+			cleanup()
+		}
+		return err
+	}
+	sec := "name: A\nroutes:\n  - num: \"1\"\n    name: V\n"
+	for _, name := range []string{"sobre", "compact"} {
+		if err := build(map[string]string{"topo.yaml": "title: T\ntheme: " + name + "\n", "sectors/01-a.yaml": sec}); err != nil {
+			t.Errorf("variante %s refusée : %v", name, err)
+		}
+	}
+	if err := build(map[string]string{"topo.yaml": "title: T\ntheme: theme\n", "theme/theme.yaml": "colors:\n  accent: \"#112233\"\n", "sectors/01-a.yaml": sec}); err != nil {
+		t.Errorf("thème local réduit à theme.yaml refusé : %v", err)
+	}
+	if err := build(map[string]string{"topo.yaml": "title: T\ntheme: theme\n", "theme/theme.yaml": "name: x\n", "theme/web/assets/evil.js": "alert(1)\n", "sectors/01-a.yaml": sec}); err == nil {
+		t.Error("thème local avec du code accepté")
+	}
+}
+
 // Service hébergé : un thème du topo (du code) n'est jamais chargé, ni pour l'éditeur ni
 // pour l'aperçu (sous-domaine du service) ; le thème intégré le remplace.
 func TestHostedIgnoresTopoTheme(t *testing.T) {
@@ -228,5 +263,37 @@ func TestHostedIgnoresTopoTheme(t *testing.T) {
 	tp.Theme = "default"
 	if s.themeName(tp) != "default" {
 		t.Error("thème intégré refusé")
+	}
+}
+
+// Un éditeur de portée « topo » ne modifie pas un site partagé avec un autre topo : ni par
+// les routes du site, ni par les routes de secteur qui ne le nomment pas, ni par l'envoi
+// d'image. Il garde ses sites propres ; un droit sur le site suffit partout (A-03, A-19).
+func TestScopedEditorSharedSite(t *testing.T) {
+	s, _ := hostedServer(t, libFiles()) // site a : topos t1 et t2 ; site b : t2 seul
+	const o = "https://club.topos.test"
+	sector := `{"mtime":"0","name":"X","description":"","routes":[]}`
+	for _, c := range []struct {
+		role, url string
+		forbid    bool
+	}{
+		{"editor-topo:t1", "/api/t/t1/site/a/sector/x", true},
+		{"editor-topo:t1", "/api/t/t1/sector/x", true},
+		{"editor-topo:t1", "/api/t/t1/site/a/upload", true},
+		{"editor-topo:t2", "/api/t/t2/site/a/sector/x", true},
+		{"editor-topo:t2", "/api/t/t2/site/b/sector/y", false},
+		{"editor-topo:t2", "/api/t/t2/sector/y", false},
+		{"editor-topo:t2", "/api/t/t2/site/b/upload", false},
+		{"editor-site:a", "/api/t/t1/site/a/sector/x", false},
+		{"editor-site:a", "/api/t/t1/sector/x", false},
+		{"editor-site:a", "/api/t/t1/site/a/upload", false},
+		{"editor-site:b", "/api/t/t2/site/a/upload", true},
+		{"editor-site:b", "/api/t/t2/sector/x", true},
+		{"admin", "/api/t/t1/sector/x", false},
+	} {
+		w := hreq(s, c.role, "POST", c.url, sector, o)
+		if got := w.Code == 403; got != c.forbid {
+			t.Errorf("%s sur %s : %d (refus attendu : %v) %s", c.role, c.url, w.Code, c.forbid, w.Body)
+		}
 	}
 }
