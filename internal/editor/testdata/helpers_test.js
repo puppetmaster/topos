@@ -115,4 +115,14 @@ assert.strictEqual(fn('safeDecode')('%E0'), '%E0', 'mal formé : tel quel');
   assert.strictEqual(unknown('/media/a.jpg', 3000), '/media/a.jpg?w=4096', 'mémoire inconnue (WebKit) : 4096');
 }
 
+// ----- noms de secteur : confirmation de suppression et doublons (manage.js) -----
+{
+  const sameName = fn('sameName');
+  assert.ok(sameName("Mur d'échauffement", 'Mur d’échauffement'), 'apostrophe typographique');
+  assert.ok(sameName('  Mur   d\'échauffement ', "mur d'echauffement"), 'espaces, casse, accents');
+  assert.ok(sameName('E\u0301cho', '\u00c9cho'), 'NFC');
+  assert.ok(!sameName('Grand mur', 'Grand mur 2'));
+  assert.ok(!sameName('', 'x'));
+}
+
 console.log('helpers_test.js : ok');

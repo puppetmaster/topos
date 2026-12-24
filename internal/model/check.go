@@ -160,8 +160,17 @@ func (t *Topo) check(want issueScope) []Issue {
 	}
 	for _, st := range t.Sites {
 		slugs := map[string]string{}
+		names := map[string]string{}
 		for _, s := range st.Sectors {
 			t.checkSector(c, st, s, slugs)
+			if k := SectorNameKey(s.Name); k != "" {
+				where := t.SiteWhere(st, filepath.Base(s.Path))
+				if prev, dup := names[k]; dup {
+					c.warnf(where, "même nom de secteur « %s » que %s : les deux se confondent dans le site et dans le livret", s.Name, prev)
+				} else {
+					names[k] = where
+				}
+			}
 		}
 	}
 	for _, st := range t.Sites {

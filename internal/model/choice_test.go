@@ -198,3 +198,22 @@ func TestChoiceTallFrame(t *testing.T) {
 		t.Errorf("avertissement absent :\n%s", issues(tp))
 	}
 }
+
+// Un nombre de dégaines hors bornes (fichier non vérifié) : la voie n'est pas choisie, aucun index hors tableau.
+func TestChosenOutOfRange(t *testing.T) {
+	for _, d := range []int{-1, 0, 4, 7} {
+		r := &Route{Choice: &Choice{Draws: d}}
+		if r.Chosen() {
+			t.Errorf("draws %d : choisie", d)
+		}
+		if got := ChoiceLabel(d); got != "" {
+			t.Errorf("draws %d : libellé %q", d, got)
+		}
+	}
+	for d := MinDraws; d <= MaxDraws; d++ {
+		r := &Route{Choice: &Choice{Draws: d}}
+		if !r.Chosen() || ChoiceLabel(d) == "" {
+			t.Errorf("draws %d : non choisie", d)
+		}
+	}
+}

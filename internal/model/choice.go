@@ -95,7 +95,10 @@ func NormChoice(c *Choice) *Choice {
 }
 
 // Chosen : la voie est choisie.
-func (r *Route) Chosen() bool { return r.Choice != nil && r.Choice.Draws > 0 }
+// Hors de MinDraws à MaxDraws (fichier non vérifié, brouillon), la voie n'est pas choisie : ChoiceLabels n'est jamais indexé hors bornes.
+func (r *Route) Chosen() bool {
+	return r.Choice != nil && r.Choice.Draws >= MinDraws && r.Choice.Draws <= MaxDraws
+}
 
 // AutoFrame : cadre du zoom autour de points (fractions de la photo), avec une marge, au moins
 // un quart de la photo de côté, gardé dans la photo. Sans point : la photo entière.
@@ -130,6 +133,14 @@ func AutoFrame(pts [][2]float64) [4]float64 {
 
 // ChoiceLabels : nom de chaque nombre de dégaines (index 1 à 3), pour le PDF, le site et l'éditeur.
 var ChoiceLabels = [MaxDraws + 1]string{"", i18n.K("Belle voie"), i18n.K("Très belle voie"), i18n.K("Incontournable")}
+
+// ChoiceLabel : le nom de n dégaines, vide hors de MinDraws à MaxDraws.
+func ChoiceLabel(n int) string {
+	if n < MinDraws || n > MaxDraws {
+		return ""
+	}
+	return ChoiceLabels[n]
+}
 
 // choiceKeyOrder : ordre des clés de `choice:`.
 var choiceKeyOrder = []string{"draws", "why", "crux", "tips", "frame"}

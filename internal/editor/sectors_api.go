@@ -28,6 +28,11 @@ func (s *scope) topoLock() func() {
 type sectorsReq struct {
 	Name  string   `json:"name"`
 	Slugs []string `json:"slugs"`
+	// Restauration d'un secteur supprimé : Trashed (chemin renvoyé par la suppression), File (chemin du
+	// secteur dans son site, « sectors/NN-x.yaml »), Index (rang dans `sectors:`, -1 : à la fin).
+	Trashed string `json:"trashed"`
+	File    string `json:"file"`
+	Index   int    `json:"index"`
 	// TopoMTime : date de modification (ns, chaîne) du fichier qui porte la liste
 	// des secteurs. Pour un topo hérité ou un site implicite, c'est topo.yaml ;
 	// SiteMTime (site.yaml) la remplace pour un site de sites/ (à défaut, TopoMTime).
@@ -181,6 +186,10 @@ func (s *scope) handleSectorCreate(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "un secteur « %s » existe déjà", model.Slugify(name))
 		return
 	}
+	if other := st.SectorByName(name); other != nil {
+		apiError(w, 400, "un secteur nommé « %s » existe déjà dans ce site (%s)", other.Name, filepath.Base(other.Path))
+		return
+	}
 	rel, err := model.CreateSectorIn(st.Dir, name, false)
 	if err != nil {
 		apiError(w, 400, "%v", err)
@@ -293,7 +302,73 @@ func (s *scope) handleSectorDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.invalidateLoad()
-	s.sectorsOK(w, t, st, wrote, map[string]any{"trashed": trashed})
+	s.sectorsOK(w, t, st, wrote, map[string]any{"trashed": trashed, "file": filepath.ToSlash(mustRelTo(st.Dir, sec.Path)), "index": sectorIndex(st, sec)})
+}
+
+func mustRelTo(base, abs string) string {
+	rel, err := filepath.Rel(base, abs)
+	if err != nil {
+		return filepath.Base(abs)
+	}
+	return rel
+}
+
+func sectorIndex(st *model.Site, sec *model.Sector) int {
+	for i, x := range st.Sectors {
+		if x == sec {
+			return i
+		}
+	}
+	return -1
+}
+
+// handleSectorRestore : POST /api/sectors/restore {trashed, file, index} (ou /api/site/{site}/sectors/restore)
+// — annule une suppression : remet le fichier de la corbeille à sa place dans le site et le replace dans
+// `sectors:` (au rang index, ou à la fin) si le site a une liste.
+func (s *scope) handleSectorRestore(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeSectorsReq(w, r)
+	if !ok {
+		return
+	}
+	defer s.topoLock()()
+	t, _, err := s.loadTopo()
+	if err != nil {
+		s.failLoad(w, err)
+		return
+	}
+	st := targetSite(w, t, r)
+	if st == nil {
+		return
+	}
+	file := path.Clean(req.File)
+	if !filepath.IsLocal(file) || path.Dir(file) != model.SectorsDir {
+		apiError(w, 400, "fichier de secteur invalide : %s", req.File)
+		return
+	}
+	dst := path.Join(s.mustRelRoot(st.Dir), file)
+	if err := model.RestoreSector(s.root, req.Trashed, dst); err != nil {
+		apiError(w, 400, "%v", err)
+		return
+	}
+	var wrote int64
+	if len(st.Order) > 0 {
+		files, err := s.sectorRels(st, st.Sectors)
+		if err == nil {
+			i := req.Index
+			if i < 0 || i > len(files) {
+				i = len(files)
+			}
+			files = append(files[:i:i], append([]string{file}, files[i:]...)...)
+			wrote, err = model.SaveSiteOrder(st, files, req.listMTime(st))
+		}
+		if err != nil { // retour arrière : le fichier repart dans la corbeille
+			_, _ = model.TrashSector(s.root, dst)
+			s.failSectors(w, err)
+			return
+		}
+	}
+	s.invalidateLoad()
+	s.sectorsOK(w, t, st, wrote, map[string]any{"slug": model.SectorSlug(path.Base(file))})
 }
 
 // handleSectorOrder : POST /api/sectors/order {slugs} (ou /api/site/{site}/sectors/order)

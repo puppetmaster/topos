@@ -339,7 +339,7 @@ func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *
 	}
 	rv.Warn, rv.WarnText = render.RouteWarned(st, s, r), mdInline(render.WarningText(r.Warning))
 	if c := r.Choice; r.Chosen() {
-		rv.Draws, rv.DrawsLabel = c.Draws, i18n.T(t.Lang, model.ChoiceLabels[c.Draws])
+		rv.Draws, rv.DrawsLabel = c.Draws, i18n.T(t.Lang, model.ChoiceLabel(c.Draws))
 		lb := labels(t.Lang)
 		for _, x := range []struct{ key, text string }{{"choice_why", c.Why}, {"choice_crux", c.Crux}, {"choice_tips", c.Tips}} {
 			if strings.TrimSpace(x.text) != "" {
