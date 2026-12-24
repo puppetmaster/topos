@@ -314,6 +314,13 @@ commit. Migrations : goose. Requêtes : sqlc.
 - **Chemins** : les chemins logiques sont validés à l'entrée de `Store` (pas de `..`, pas d'absolu, liste blanche de
   caractères). La garde `os.Root`/`safefs` reste pour `fsstore` et les dossiers matérialisés.
 - **Limites** : débit par compte et par adresse, quotas d'espace et de rendus, taille des corps (déjà bornée).
+  - Échecs de connexion : par adresse IP (30) et par compte (10) sur 15 minutes. Réinitialisation et invitation : 20
+    demandes par adresse IP sur 15 minutes. « Mot de passe oublié » : 10 par adresse IP et 3 envois par compte.
+  - **Limite connue** : ces compteurs sont en mémoire et propres à chaque instance. Avec N instances derrière Caddy,
+    le plafond réel est au plus N fois plus haut (et repart à zéro au redémarrage). Pour un plafond strict, limiter
+    aussi au frontal (Caddy) ou, plus tard, partager les compteurs en base.
+  - Le jeton d'un lien de réinitialisation est contrôlé avant tout calcul argon2id. Une réinitialisation réussie
+    révoque les autres liens du compte. Les liens, invitations et sessions expirés sont purgés chaque heure.
 - CSRF : contrôle d'`Origin` déjà en place sur les écritures. Le jeton d'URL disparaît au profit de la session.
 - Sauvegardes : `pg_dump` et réplication S3 ; l'export d'un espace en archive est aussi une sauvegarde utilisateur.
 
