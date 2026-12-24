@@ -31,11 +31,14 @@ function lineTag(r) {
 const fold = x => String(x == null ? '' : x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 const untraced = r => !tracedPhotos(r).length;
+// voie choisie (fiche détaillée) : une note d'au moins une dégaine
+const chosen = r => !!(r.choice && r.choice.draws > 0);
 
 // filtre texte (numéro, nom, cotation) et, avec « À tracer », les seules voies sans tracé complet
 function visibleRoutes() {
   const q = fold(S.filter.trim());
   let rs = S.untraced ? S.routes.filter(untraced) : S.routes;
+  if (S.chosen) rs = rs.filter(chosen);
   const pt = curPart();
   if (pt) rs = rs.filter(r => pt.routes.has(r.id));
   return q ? rs.filter(r => fold(r.num).includes(q) || fold(r.name).includes(q) || fold(effGrade(r)).includes(q)) : rs;
@@ -51,6 +54,18 @@ function syncTodo() {
 }
 
 function toggleTodo() { S.untraced = !S.untraced; renderList(); }
+
+// « Voies choisies (n) » : n'affiche que les voies à fiche détaillée (bouton absent sans voie choisie)
+function syncChosen() {
+  if (!el.chosenBtn) return;
+  const n = S.routes.filter(chosen).length;
+  if (S.chosen && !n) S.chosen = false; // plus aucune voie choisie : le filtre s'efface de lui-même
+  el.chosenBtn.hidden = !n;
+  el.chosenBtn.textContent = tr('◆ Voies choisies (') + n + ')';
+  el.chosenBtn.setAttribute('aria-pressed', String(!!S.chosen));
+}
+
+function toggleChosen() { S.chosen = !S.chosen; renderList(); }
 
 // sous-secteur choisi dans la liste (S.part, son nom) ; null : toutes les voies (ou plus de tel sous-secteur)
 function curPart() { return S.part ? sectorParts().find(p => p.name === S.part) || null : null; }
@@ -95,8 +110,9 @@ function choosePart(name) {
 function renderList() {
   syncFsBar(); // choix de la voie de la barre du bas
   syncTodo();
+  syncChosen();
   syncPartSel();
-  const vis = visibleRoutes(), q = S.filter.trim(), filtered = !!q || !!S.untraced || !!curPart();
+  const vis = visibleRoutes(), q = S.filter.trim(), filtered = !!q || !!S.untraced || !!S.chosen || !!curPart();
   if (S.quick) renderQuick(vis);
   else {
     delete el.list.dataset.quick;
@@ -120,9 +136,9 @@ function renderList() {
   }
   renderBorders();
   el.count.hidden = !filtered;
-  el.count.textContent = trn(vis.length, '{0} voie sur {1}', '{0} voies sur {1}', vis.length, S.routes.length) + (curPart() ? ' : ' + S.part : '') + (S.untraced ? tr(' : à tracer') : '');
+  el.count.textContent = trn(vis.length, '{0} voie sur {1}', '{0} voies sur {1}', vis.length, S.routes.length) + (curPart() ? ' : ' + S.part : '') + (S.untraced ? tr(' : à tracer') : '') + (S.chosen ? tr(' : voies choisies') : '');
   el.listEmpty.hidden = vis.length > 0;
-  el.listEmpty.textContent = S.routes.length ? (q ? tr('Aucune voie{0} ne correspond à « {1} ».', S.untraced ? tr(' à tracer') : '', q) : tr('Toutes les voies sont tracées.')) : tr('Ce secteur n\'a pas encore de voie : « + Voie » pour en ajouter une.');
+  el.listEmpty.textContent = S.routes.length ? (q ? tr('Aucune voie{0} ne correspond à « {1} ».', (S.untraced ? tr(' à tracer') : '') + (S.chosen ? tr(' choisie') : ''), q) : S.chosen && !S.untraced ? tr('Aucune voie choisie ici : retirez un filtre.') : tr('Toutes les voies sont tracées.')) : tr('Ce secteur n\'a pas encore de voie : « + Voie » pour en ajouter une.');
   syncRoutesView();
 }
 
@@ -186,7 +202,7 @@ function quickKey(ev) {
   const col = ev.target.classList.contains('qgrade') ? '.qgrade' : '.qname';
   const li = ev.target.closest('li'), nx = ev.shiftKey ? li.previousElementSibling : li.nextElementSibling;
   if (nx) { const i = nx.querySelector(col); i.focus(); i.select(); return; }
-  if (ev.shiftKey || S.filter.trim() || S.untraced) return;
+  if (ev.shiftKey || S.filter.trim() || S.untraced || S.chosen) return;
   addRoute(); // après la dernière voie : numéro suivant ; addRoute place le curseur sur son nom
 }
 

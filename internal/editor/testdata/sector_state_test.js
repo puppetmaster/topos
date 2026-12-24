@@ -179,4 +179,27 @@ eq(pageBreakList(null), []);
   eq(e.get('payload')().photos.map(p => p.part), ['', 'Droite']);
 }
 
+// Filtre « Voies choisies » et entrée « Voie choisie… » du menu ⋯ : visibleRoutes, chooseRoute, unchooseRoute
+{
+  const e = sector();
+  e.run(`S.routes[0].choice = { draws: 2, why: '', crux: '', tips: '', frame: null }; S.routes[1].choice = { draws: 0 };`);
+  eq(e.run(`visibleRoutes().map(r => r.num)`), ['1', '2'], 'sans filtre : toutes');
+  e.run(`S.chosen = true`);
+  eq(e.run(`visibleRoutes().map(r => r.num)`), ['1'], 'filtre : la seule voie à dégaine');
+  e.run(`S.filter = 'deux'`);
+  eq(e.run(`visibleRoutes().length`), 0, 'filtre texte combiné : aucune');
+  e.run(`S.filter = ''; S.chosen = false`);
+  e.run(`S.routes[0].choice = null; S.routes[1].choice = null; S.sel = S.routes[1].id; S.untraced = false`);
+  const n = e.run(`S.undo.length`);
+  e.run(`chooseRoute(S.routes[1])`);
+  eq(e.run(`S.routes[1].choice`), { draws: 1, why: '', crux: '', tips: '', frame: null }, 'Voie choisie… : une dégaine');
+  assert.strictEqual(e.run(`S.undo.length`), n + 1, 'une étape d\'annulation');
+  eq(e.run(`routeMenuItems().some(it => it.label === 'Retirer des voies choisies')`), true, 'choisie : l\'entrée devient « Retirer »');
+  e.run(`unchooseRoute(S.routes[1])`);
+  assert.strictEqual(e.run(`S.routes[1].choice`), null);
+  eq(e.run(`routeMenuItems().some(it => it.label === 'Voie choisie…')`), true);
+  e.run(`undo()`);
+  assert.strictEqual(e.run(`S.routes[1].choice.draws`), 1, 'Annuler rend la voie choisie');
+}
+
 console.log('sector_state_test.js : ok');

@@ -239,8 +239,33 @@ function routeMenuItems() {
     { label: tr('↓ Descendre dans la liste'), disabled: i < 0 || i >= S.routes.length - 1, onclick: () => moveRoute(1) },
     { label: tr('Renuméroter dans l\'ordre de la liste…'), disabled: S.routes.length < 2, onclick: () => renumberInOrder() },
     '-',
+    r && r.choice && r.choice.draws > 0
+      ? { label: tr('Retirer des voies choisies'), note: tr('la fiche détaillée n\'est plus au PDF'), onclick: () => unchooseRoute(r) }
+      : { label: tr('Voie choisie…'), note: tr('fiche détaillée dans le PDF'), onclick: () => chooseRoute(r) },
+    '-',
     { label: tr('Supprimer la voie…'), danger: true, onclick: () => deleteRoute() },
   ];
+}
+
+// « Voie choisie… » : la voie prend une dégaine et sa carte s'ouvre, prête à être remplie (une étape d'annulation)
+function chooseRoute(r) {
+  if (!r || r.choice) return;
+  pushHistory();
+  r.choice = { draws: 1, why: '', crux: '', tips: '', frame: null };
+  renderList(); renderForm(); renderSvg(); updateStatus();
+  const card = $('#f-choice-card');
+  if (card) { card.open = true; card.scrollIntoView({ block: 'nearest' }); }
+  const why = $('#f-choice-why');
+  if (why) why.focus();
+}
+
+// « Retirer des voies choisies » : la fiche et ses textes partent ; « Annuler » les rend
+function unchooseRoute(r) {
+  if (!r || !r.choice) return;
+  pushHistory();
+  r.choice = null;
+  renderList(); renderForm(); renderSvg(); updateStatus();
+  toast(tr('Voie {0} retirée des voies choisies.', r.num || r.name || ''), '', { label: tr('Annuler'), onclick: () => undo() });
 }
 
 
