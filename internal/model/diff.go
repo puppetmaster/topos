@@ -124,7 +124,7 @@ func DiffSector(old, new []byte) (SectorDiff, error) {
 	if !reflect.DeepEqual(illFiles(a), illFiles(b)) {
 		d.Fields = append(d.Fields, "illustrations")
 	}
-	if !reflect.DeepEqual(a.Borders, b.Borders) && !(len(a.Borders) == 0 && len(b.Borders) == 0) {
+	if yamlOf(a.Borders) != yamlOf(b.Borders) {
 		d.Fields = append(d.Fields, "voies voisines")
 	}
 	// photos et annotations
