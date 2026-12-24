@@ -4,7 +4,7 @@ Référence du modèle de données : chaque fichier, chaque clé, son type, sa v
 guides expliquent l'usage : [l'éditeur](guide/editeur.md), et [le PDF et la page web](guide/contenu.md) pour ce que
 font les réglages, avec des exemples commentés. Ce document dit ce qu'un fichier peut contenir.
 
-**Format actuel : 1.** `croquis version` affiche la version de topo et celle du format qu'il lit.
+**Format actuel : 6.** `croquis version` affiche la version de croquis et celle du format qu'il lit.
 
 ## Principes
 
@@ -31,7 +31,8 @@ title: Bouilland
 ```
 
 - Un fichier d'un **format plus récent** que celui de la version installée est refusé avec un message clair : « topo.yaml
-  est au format 2, plus récent que celui que lit cette version de topo (format 1) : mettez topo à jour ». Sans ce
+  est au format 99, plus récent que celui que lit cette version de croquis (format 6) : mettez croquis à jour : … » (le message
+  se termine par la cause : format plus récent que cette version de croquis). Sans ce
   contrôle, l'ancienne version buterait sur la première clé nouvelle avec une erreur obscure.
 - Une valeur qui n'est pas un entier de 1 ou plus est une erreur.
 - Les fichiers racine que croquis crée portent `format: 1`, et ne passent à un format plus récent que lorsqu'ils en
@@ -60,7 +61,7 @@ Corriger un défaut de lecture, ou ajouter un contrôle à `croquis check`, ne c
 | 1 | décembre 2026 (0.x) | Première version numérotée : le format décrit dans ce document. Les topos écrits avant, sans `format:`, sont au format 1. |
 | 2 | 0.11 | Couvertures composées : clé `cover_design:` de `topo.yaml` et de `site.yaml`. L'éditeur écrit `format: 2` dans `topo.yaml` (ou dans `library.yaml` pour un site de bibliothèque) dès qu'une couverture composée est enregistrée ; un topo qui n'en a pas reste au format 1, lisible par les versions précédentes. |
 | 3 | 0.18 | Secteurs : étiquettes de rappel (`labels:` d'un [tracé](#tracé)), [voies voisines](#voie-voisine) (`borders:`) abréviation (`abbr:`) et [sous-secteurs](#sous-secteurs) (`part:` d'une photo). L'éditeur écrit `format: 3` dans le fichier racine dès qu'un secteur enregistré en utilise une. |
-| 4 | 0.19 | Place d'une vue zoomée dans sa vue d'ensemble (`zoom:` d'une photo, voir [Sous-secteurs](#sous-secteurs)). L'éditeur écrit `format: 4` dès qu'un secteur enregistré en a une. |
+| 4 | 0.18 | Place d'une vue zoomée dans sa vue d'ensemble (`zoom:` d'une photo, voir [Sous-secteurs](#sous-secteurs)). L'éditeur écrit `format: 4` dès qu'un secteur enregistré en a une. |
 | 5 | 0.22 | Langues publiées en plus de la langue principale (`langs:` de `topo.yaml`, voir [Traductions](#traductions)). Les fichiers de traduction eux-mêmes ne demandent aucun format : une version plus ancienne les ignore. |
 | 6 | 0.23 | Adresse du site publié (`url:` de `topo.yaml`) : aperçus de partage complets et `sitemap.xml`. [Voies choisies](#voie-choisie) (`choice:` d'une voie) et fascicule (`booklet:` de `pdf`). L'éditeur écrit `format: 6` dès qu'il enregistre l'un d'eux. |
 
@@ -82,7 +83,7 @@ mon-topo/
   sites/<site>/pages/<nom>.<langue>.md  page traduite (facultatif)
   sites/<site>/i18n/<langue>.yaml   traductions des textes du site, de ses secteurs et de ses voies (facultatif)
   sites/<site>/images/              photos du site
-  build/                            sorties de croquis build (pdf/, site/, pdf-sites/, <langue>/) : jamais lues
+  build/                            sorties de croquis build (pdf/, site/, pdf-sites/, pdf-choices/, print/, <langue>/) : jamais lues
   .corbeille/                       fichiers supprimés depuis l'éditeur : jamais lus
 ```
 
@@ -130,10 +131,10 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `title` | texte | **obligatoire** | Titre du topo. |
 | `subtitle` | texte | | Sous-titre (couverture, en-tête du site). |
 | `date` | texte | | Date d'édition, libre (`2026-01`). |
-| `lang` | `fr` \| `en` | `fr` | Langue principale : celle dans laquelle le topo est écrit, et celle des textes générés (libellés du PDF et du site). Une des langues traduites (`internal/i18n/locales/`) ; toute autre valeur est refusée. |
+| `lang` | `fr` \| `en` | `fr` (clé absente) | Langue principale : celle dans laquelle le topo est écrit, et celle des textes générés (libellés du PDF et du site). Une des langues traduites (`internal/i18n/locales/`) ; toute autre valeur est refusée. Un topo créé (`croquis init`, `new-topo`, éditeur) reçoit la langue de l'**interface** : `lang: en` si elle est en anglais. |
 | `langs` | liste de langues | | Langues dans lesquelles le topo est publié en plus de `lang` (format 5), voir [Traductions](#traductions). `croquis check` signale une langue sans catalogue, en double ou égale à `lang`. |
 | `grading` | `french` \| `uiaa` \| `yds` \| `font` | `french` | Système de cotation de toutes les voies du topo. |
-| `theme` | texte | `default` | Thème : nom d'un thème embarqué, ou thème du dossier `theme/` du topo. |
+| `theme` | texte | `default` | Thème : `default` \| `sobre` \| `compact` (thèmes embarqués), ou chemin d'un dossier de thème (dans le topo ; hors du topo : `--allow-external-theme`). |
 | `cover` | chemin | | Image de couverture du PDF, imprimée telle quelle (rien n'y est écrit). Sans elle ni `cover_design`, couverture générée (titre, auteurs et date sur une mosaïque de photos, sinon le panorama, sinon un aplat). |
 | `cover_design` | [Couverture composée](#couverture-composée) | | Cadrage de l'image, fond sans image et textes de la couverture. |
 | `cover_title` | booléen | | Ancienne clé, sans effet : rien n'est écrit sur une image de couverture. L'éditeur la retire. |
@@ -145,6 +146,7 @@ topo et ses métadonnées viennent de `topo.yaml`. Un site implicite n'a ni `war
 | `pdf` | `{ paper, orientation, booklet }` | `a4`, `landscape` | Papier : `a4` \| `a5` ; orientation : `landscape` \| `portrait` ; `booklet: true` (format 6) : un fascicule des [voies choisies](#voie-choisie) par site, PDF à part. |
 | `url` | adresse | adresse GitHub Pages devinée de `publish` | Adresse du site publié (`https://topo.exemple.org/`), format 6. Sert aux aperçus quand on partage un lien (image et adresse complètes) et à `sitemap.xml`. Sans elle, ni l'un ni l'autre. |
 | `publish` | [Publication](#publication) | | Où l'éditeur publie le site (bouton « Publier »). |
+| `annot_styles` | liste de [styles d'annotation](#styles-dannotation-enregistrés) | | Styles d'annotation enregistrés, partagés par tout le topo (50 au plus). |
 | `sites` | liste d'identifiants | ordre alphabétique | Ordre des sites. **Obligatoire** dans une bibliothèque (au moins un, sans doublon). |
 
 Format hérité seulement (refusées dès que le topo a des sites) : `location`, `parking`, `foot` (voir
@@ -366,7 +368,7 @@ Image de calque (tracés d'un autre ouvreur…) superposée à la photo dans l'�
 
 ### Voie choisie
 
-Une voie mise en avant : une fiche détaillée dans le chapitre « Voies choisies » du site (PDF du site et PDF complet),
+Une voie mise en avant : une fiche détaillée dans le chapitre « Voies choisies » du site (PDF complet et, pour un topo à plusieurs sites, PDF de chaque site seul),
 et dans le fascicule quand `pdf.booklet` est vrai.
 
 ```yaml
@@ -511,18 +513,40 @@ la police des titres, avec un avertissement.
 
 ## Annotation
 
-Élément libre dessiné sur une photo de secteur ou un panorama, hors des voies. Au plus 200 par image.
+Élément libre dessiné sur une photo de secteur ou un panorama, hors des voies. Au plus 500 par image.
 
 | Clé | Type | Pour | Description |
 |---|---|---|---|
-| `kind` | `path` \| `text` \| `picto` \| `zone` | tous | **Obligatoire.** |
+| `kind` | `path` \| `text` \| `picto` \| `zone` \| `belay` | tous | **Obligatoire.** `belay` : relais posé hors des voies. |
 | `points` | liste de `[x, y]` | `path` (2 au moins), `zone` (3 au moins) | Tracé lissé, ou polygone fermé. 500 points au plus. |
-| `style` | `sentier` \| `fleche` \| `limite` | `path` | Pointillés (défaut), trait terminé par une pointe, ou tirets rouges. |
-| `at` | `[x, y]` | `text`, `picto` | Position. |
-| `text` | texte (200 caractères au plus) | `text`, `picto`, `zone` | Texte, précision du pictogramme, ou motif de la zone. |
-| `picto` | `interdit` \| `faune` \| `chute_pierres` \| `danger` \| `info` \| `eau` \| `parking` | `picto` | Pictogramme. |
+| `style` | `sentier` \| `fleche` \| `double` \| `rappel` \| `limite` | `path` | Pointillés (défaut), trait terminé par une pointe, trait avec une pointe à chaque bout, descente en rappel (trait mixte, pointe au bout), ou tirets rouges. |
+| `at` | `[x, y]` | `text`, `picto`, `belay` | Position. |
+| `text` | texte (200 caractères au plus ; 8 lignes au plus pour un `text`) | tous | Texte, précision du pictogramme ou du relais, libellé du tracé, ou motif de la zone. |
+| `picto` | `interdit` \| `faune` \| `chute_pierres` \| `danger` \| `info` \| `eau` \| `parking` \| `acces` \| `descente` \| `instable` \| `abri` \| `vue` | `picto` | Pictogramme. |
+| `belay` | `relais` \| `moulinette` \| `rappel` \| `chaine` \| `non_relie` \| `arbre` \| `sommet` \| `a_equiper` \| `aucun` | `belay` | Type de relais. |
 | `period` | texte | `zone` | Période (« du 15/02 au 15/06 »). |
-| `size` | nombre de 0,25 à 4 | `text`, `picto` | Taille (défaut 1). |
+| `size` | nombre de 0,25 à 4 | `text`, `picto`, `belay` | Taille (défaut 1). |
+| `color` | `#rrggbb` | `path`, `zone`, `text` | Couleur (défaut : celle du style). |
+| `fill` | `hachures` \| `teinte` \| `contour` | `zone` | Remplissage : hachures (défaut), aplat transparent, contour seul. |
+| `font` | texte (80 caractères au plus) | `text` | Famille de police (défaut : celle des titres du thème). |
+| `weight` | `bold` \| `regular` | `text` | Graisse (défaut : gras). |
+| `italic` | booléen | `text` | Italique. |
+| `bg` | `etiquette` \| `contour` \| `aucun` | `text` | Fond : étiquette blanche arrondie (défaut), lettres cernées de blanc, ou lettres seules. |
+| `align` | `left` \| `center` \| `right` | `text` | Alignement (défaut : centré). |
+| `rotate` | nombre de -180 à 180 | `text` | Rotation, en degrés. |
+| `leader` | `[x, y]` | `text` | Bout d'un trait de rappel, de l'étiquette à ce point. |
+| `locked` | booléen | tous | Verrouillée dans l'éditeur (ne se sélectionne plus sur la photo) ; sans effet sur le rendu. |
+
+### Styles d'annotation enregistrés
+
+`annot_styles:` de `topo.yaml` : des réglages nommés, partagés par toutes les photos et tous les panoramas du topo
+(« Sentier d'accès », « Avertissement »…). Un style porte le type et ses réglages, jamais de position ni de texte.
+
+| Clé | Type | Description |
+|---|---|---|
+| `name` | texte (40 caractères au plus) | **Obligatoire.** Nom, unique sans égard à la casse. |
+| `kind` | `path` \| `text` \| `picto` \| `belay` \| `zone` | **Obligatoire.** |
+| `style`, `picto`, `belay`, `size`, `color`, `fill`, `font`, `weight`, `italic`, `bg`, `align` | | Comme une [annotation](#annotation) du même type. |
 
 ## Avertissement
 

@@ -1,4 +1,4 @@
-// Package imgproc redimensionne les images (PDF : ≤ 3000 px ; web : srcset) avec
+// Package imgproc redimensionne les images (PDF : ≤ 2000 px, imprimerie : 3600 px ; web : srcset) avec
 // un cache durable indexé sur le contenu de la source (sha256), la largeur, la
 // qualité et la version de l'algorithme.
 //

@@ -12,7 +12,11 @@ souris, au doigt ou au stylet, vous remplissez les informations, et croquis prod
 et les publie en ligne d'un clic, gratuitement, sur GitHub ou Codeberg.
 
 Vos topos restent des fichiers à vous (texte, Markdown et photos), lisibles sans croquis, faciles à sauvegarder et à
-partager. Plusieurs topos peuvent partager les mêmes falaises : une correction se fait une seule fois.
+partager. Plusieurs topos peuvent partager les mêmes falaises : une correction se fait une seule fois. Un topo peut être
+publié en plusieurs langues, avec une page web et un PDF par langue.
+
+croquis parle français et anglais : il suit la langue du système (`LANG`, ou `CROQUIS_LANG=en`), et l'éditeur a un
+changement de langue dans son aide (« ? »).
 
 ## Installer
 
@@ -38,6 +42,9 @@ docker run --rm -p 8080:8080 -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/croqu
 docker run --rm -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/croquis build /topo
 ```
 
+Des binaires prêts à l'emploi, les paquets de bureau et l'APK Android sont sur la
+[page des versions](https://github.com/puppetmaster/topos/releases).
+
 ## Votre premier topo
 
 1. Ouvrez l'application, ou lancez `croquis serve` puis ouvrez <http://127.0.0.1:8080>.
@@ -52,7 +59,7 @@ docker run --rm -v "$PWD/mon-topo:/topo" ghcr.io/puppetmaster/croquis build /top
 Tout s'enregistre tout seul, et chaque étape s'annule avec `Ctrl+Z`.
 
 Pour voir un topo complet : `croquis build examples/demo`, puis ouvrez `examples/demo/build/site/index.html` dans un
-navigateur.
+navigateur. La démo est publiée en français et en anglais.
 
 ## Les mots de croquis
 
@@ -67,9 +74,9 @@ navigateur.
 | Commande | Rôle |
 |---|---|
 | `croquis serve [dossier]` | l'éditeur ; sans dossier, l'accueil |
-| `croquis init <dossier>` | un nouveau topo (un site, un secteur d'exemple) |
+| `croquis init <dossier>` | un nouveau topo (un site, un secteur d'exemple : déposez-y une photo, `sites/<site>/images/photo.jpg`, avant `croquis check`) |
 | `croquis init --library <dossier>` | une nouvelle bibliothèque |
-| `croquis new-site`, `new-topo`, `new-sector` | ajouter un site, un topo ou un secteur |
+| `croquis new-site`, `new-topo`, `new-sector` | ajouter un site, un topo ou un secteur (le secteur d'exemple cite une photo à déposer avant `croquis check`) |
 | `croquis check [dossier]` | vérifier un topo ou une bibliothèque : numéros, images, cotations, tracés |
 | `croquis build [dossier]` | générer le PDF et la page web dans `build/` (`--pdf`, `--site`, `--site-pdf`, `-o`) |
 | `croquis build --print [dossier]` | PDF pour une imprimerie dans `build/print/` : pages intérieures et couverture à plat (`--spine`, `--pdfx`) |
@@ -78,7 +85,7 @@ navigateur.
 | `croquis migrate` | convertir un ancien topo, ou réunir des topos en bibliothèque |
 | `croquis version` | la version de croquis et du format de fichiers |
 
-`croquis help` donne toutes les options.
+`croquis help` résume les commandes ; `croquis <commande> -h` (par exemple `croquis build -h`) donne toutes leurs options.
 
 ## Pour aller plus loin
 
