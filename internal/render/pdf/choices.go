@@ -75,7 +75,7 @@ func choiceLabels(lang string) map[string]string {
 		"choices": i18n.K("Voies choisies"), "choice_sector_col": i18n.K("Secteur"), "choices_intro": i18n.K("Les voies que nous préférons, notées d'une à trois dégaines."),
 		"choice_why": i18n.K("Pourquoi on l'aime"), "choice_crux": i18n.K("Le pas clé"), "choice_tips": i18n.K("Conseils"),
 		"choice_sector": i18n.K("Dans le secteur"), "choice_route": i18n.K("Voie"), "choice_grade": i18n.K("Cotation"),
-		"choice_draws": i18n.K("Dégaines"), "choice_length": i18n.K("Hauteur"), "choice_pitches": i18n.K("longueurs"),
+		"choice_draws": i18n.K("Dégaines"), "choice_length": i18n.K("Hauteur"), "choice_pitches": i18n.K("longueurs"), "choice_pitches_head": i18n.K("Longueurs"),
 		"choice_orientation": i18n.K("Orientation"), "choice_by": i18n.K("ouverte par"), "choice_and": i18n.K("et"), "choice_sheet": i18n.K("Fiche {0} sur {1}"), "choice_sheets": i18n.K("Fiches {0} sur {1}"),
 		"choice_see": i18n.K("Voir la page du secteur"),
 	}, lang)
