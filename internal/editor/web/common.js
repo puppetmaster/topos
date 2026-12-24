@@ -383,7 +383,7 @@ let pdfRun = null;
 // PDF complet dans une autre langue publiée : toujours construit à la demande (POST /api/pdf {lang})
 function langPDF(lang) { return builtPDF({ lang }); }
 // fascicule des voies choisies d'un site : construit à la demande (POST /api/pdf {booklet}), sans publication
-function bookletPDF(site) { return builtPDF({ booklet: site }); }
+function bookletPDF(site, lang) { return builtPDF(lang ? { booklet: site, lang } : { booklet: site }); }
 function builtPDF(req) {
   const tab = window.open('', '_blank');
   if (tab) { tab.opener = null; try { tab.document.title = 'PDF'; tab.document.body.textContent = tr('Construction du PDF…'); } catch (e) { /* onglet fermé */ } }
@@ -541,7 +541,10 @@ async function siteExport() {
 }
 // fascicules des voies choisies : une entrée par site qui en a
 const bookletSites = () => (fullPDFAvailable() && topo.typst ? (topo.sites || []).filter(st => st.booklet) : []);
-const bookletItems = () => bookletSites().map(st => ({ label: tr('Fascicule (site {0})', st.name), note: tr('voies choisies, construit à la demande'), onclick: () => bookletPDF(st.slug) }));
+// un fascicule par site et par langue publiée (la principale d'abord)
+const bookletLangs = () => topoLangs().map((l, i) => i ? l : '');
+const bookletLabel = (st, l) => l ? tr('Fascicule (site {0}) en {1}', st.name, langName(l)) : tr('Fascicule (site {0})', st.name);
+const bookletItems = () => bookletSites().flatMap(st => bookletLangs().map(l => ({ label: bookletLabel(st, l), note: tr('voies choisies, construit à la demande'), onclick: () => bookletPDF(st.slug, l) })));
 function previewMenu(o, web) {
   const items = () => [
     // le bouton « PDF » de la barre fait la même chose : l'entrée ne sert que s'il est caché (téléphone)

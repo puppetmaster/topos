@@ -21,7 +21,7 @@ func TestBookletOnDemand(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	dir := t.TempDir()
 	files := map[string]string{
-		"topo.yaml":                 "format: 6\ntitle: T\npdf: { booklet: true }\n",
+		"topo.yaml":                 "format: 6\ntitle: T\nlangs: [en]\npdf: { booklet: true }\n",
 		"sites/a/site.yaml":         "name: Alpha\n",
 		"sites/a/sectors/01-x.yaml": "name: X\nroutes:\n  - { num: \"1\", name: Belle, grade: 6a, choice: { draws: 2 } }\n",
 		"sites/b/site.yaml":         "name: Beta\n",
@@ -79,6 +79,66 @@ func TestBookletOnDemand(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Content-Type") != "application/pdf" || !strings.HasPrefix(w.Body.String(), "%PDF") ||
 		!strings.Contains(w.Header().Get("Content-Disposition"), "-voies-choisies.pdf") {
 		t.Fatalf("service : %d %v %s", w.Code, w.Header(), w.Body)
+	}
+	// dans une autre langue publiée : fichier à part, la langue une seule fois dans le nom
+	if w := do(s, "GET", "/api/booklet/a?lang=en", nil, ""); w.Code != 404 {
+		t.Fatalf("en avant : %d", w.Code)
+	}
+	post(t, s, "/api/pdf", `{"booklet":"a","lang":"de"}`, 400) // langue non publiée
+	post(t, s, "/api/pdf", `{"booklet":"b","lang":"en"}`, 400) // aucune voie choisie
+	m = post(t, s, "/api/pdf", `{"booklet":"a","lang":"en"}`, 200)
+	if u, _ := m["url"].(string); !strings.HasPrefix(u, "/api/booklet/a?lang=en&v=") || calls.Load() != 2 || scope != "choices" {
+		t.Fatalf("réponse en %v, appels %d, périmètre %q", m, calls.Load(), scope)
+	}
+	w = do(s, "GET", "/api/booklet/a?lang=en", nil, "")
+	cd := w.Header().Get("Content-Disposition")
+	if w.Code != 200 || !strings.Contains(cd, "-selected-routes.en.pdf") || strings.Contains(cd, ".en.en.") {
+		t.Fatalf("service en : %d %s", w.Code, cd)
+	}
+	if w := do(s, "GET", "/api/booklet/a?lang=de", nil, ""); w.Code != 404 {
+		t.Fatalf("de : %d", w.Code)
+	}
+	if w := do(s, "GET", "/api/booklet/a", nil, ""); w.Code != 200 || strings.Contains(w.Header().Get("Content-Disposition"), "selected") {
+		t.Fatalf("principale touchée : %d", w.Code)
+	}
+}
+
+// Fascicule vide : message clair (réglage décoché, ou aucune voie choisie), jamais un PDF vide ni une erreur Typst.
+func TestBookletEmptyMessage(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"topo.yaml":                 "format: 6\ntitle: T\npdf: { booklet: true }\n",
+		"sites/a/site.yaml":         "name: Alpha\n",
+		"sites/a/sectors/01-x.yaml": "name: X\nroutes:\n  - { num: \"1\", name: Banale, grade: 5a }\n",
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := New(Options{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.setAllowedHosts("127.0.0.1:8080")
+	s.setPreviewHosts("127.0.0.1:8081")
+	s.renderPDF = func(context.Context, *render.Context) error {
+		t.Error("rendu lancé pour un fascicule vide")
+		return nil
+	}
+	m := post(t, s, "/api/pdf", `{"booklet":"a"}`, 400)
+	if e, _ := m["error"].(string); !strings.Contains(e, "choisissez d'abord des voies") {
+		t.Errorf("message : %v", m)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "topo.yaml"), []byte("format: 6\ntitle: T\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m = post(t, s, "/api/pdf", `{"booklet":"a"}`, 400)
+	if e, _ := m["error"].(string); !strings.Contains(e, "n'est pas activé") {
+		t.Errorf("message réglage : %v", m)
 	}
 }
 
