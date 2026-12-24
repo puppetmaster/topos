@@ -9,6 +9,40 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.24.0] - 2026-12-24
+
+### Ajouté
+- Voies choisies : la fiche d'une grande voie liste ses longueurs (numéro, cotation, hauteur, nom et commentaire),
+  dans le style des voies du secteur.
+- Éditeur : filtre « ◆ Voies choisies » dans la liste du secteur, et entrée « Voie choisie… » / « Retirer des voies
+  choisies » dans le menu « ⋯ » de la voie (annulable).
+- Éditeur : vignette « Zone imprimée » dans la carte « Voie choisie » : la partie de la photo que la fiche imprime,
+  le cadre du zoom et le tracé ; elle suit le cadre, la note et le passage automatique en pleine page.
+- Fascicule des voies choisies dans chaque langue publiée (`langs`), depuis le menu Aperçu et « Sans compte » de la
+  fenêtre Publier.
+- Service hébergé : plafond global de rendus Typst simultanés, tous espaces confondus (`--typst-max` de `serve` et
+  `worker`, ou `TOPO_TYPST_MAX` ; par défaut le nombre de processeurs).
+- `task fuzz` : fuzzing des fichiers .po, du YAML des secteurs, des cotations et du Markdown, aussi lancé par la CI.
+- Paquet de l'application de bureau pour Mac Intel, construit sur la machine Apple Silicon de la CI.
+
+### Modifié
+- Fascicule vide : deux messages clairs, fascicule pas activé ou aucune voie choisie, sans lancer le rendu.
+- Aperçu d'une introduction : topo.yaml est vérifié (message clair au lieu d'une erreur de Typst) ; les erreurs des
+  secteurs n'empêchent toujours pas l'aperçu du texte.
+- PDF : titres balisés (signets) et texte alternatif des photos et illustrations.
+- Éditeur sur téléphone : après un tracé au doigt, la feuille s'ouvre sur le champ Nom, qui reste visible au-dessus
+  du clavier.
+
+### Corrigé
+- Un secteur qui contient une voie vide (`-` seul sous `routes:`) faisait planter le chargement ; c'est maintenant une
+  erreur claire.
+- Site : libellés des voies choisies peu lisibles en mode sombre.
+
+### Sécurité
+- Configuration git d'un dossier reçu : liste des seuls réglages permis au lieu d'une liste de réglages interdits.
+  `include.path`, `includeIf.*`, `remote.*.vcs` et toute clé inconnue sont refusés ; les réglages inoffensifs écrits
+  par d'autres outils (VS Code, entretien automatique de git) restent acceptés.
+
 ## [0.23.0] - 2026-12-24
 
 ### Ajouté
@@ -1065,7 +1099,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.23.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/puppetmaster/topos/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/puppetmaster/topos/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/puppetmaster/topos/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/puppetmaster/topos/compare/v0.20.0...v0.21.0
