@@ -4,11 +4,13 @@ import (
 	"github.com/puppetmaster/topos/internal/i18n"
 
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"io/fs"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,6 +21,9 @@ import (
 	"github.com/puppetmaster/topos/internal/belay"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/store"
+	"github.com/puppetmaster/topos/internal/store/fsstore"
+	"github.com/puppetmaster/topos/internal/store/mount"
 	"github.com/puppetmaster/topos/themes"
 )
 
@@ -480,6 +485,9 @@ func writeNewThemeFile(topoDir, rel string, data []byte) (func(), int64, error) 
 	if _, err := root.Lstat(file); err == nil {
 		return nil, 0, bad("%s existe déjà", file)
 	}
+	if st, srel, ok := mount.Of(filepath.Join(topoDir, filepath.FromSlash(file))); ok {
+		return writeNewMounted(st, srel, rel, createdDir, data)
+	}
 	mtime, err := writeNew(root, file, data)
 	if err != nil {
 		if errors.Is(err, safefs.ErrSymlink) || errors.Is(err, safefs.ErrEscape) {
@@ -500,6 +508,33 @@ func writeNewThemeFile(topoDir, rel string, data []byte) (func(), int64, error) 
 		}
 	}
 	return undo, mtime, nil
+}
+
+// writeNewMounted : création de <rel>/theme.yaml dans l'espace monté (service hébergé).
+// Passer par le Store (et non par le disque) garde le fichier dans la base : une
+// synchronisation du miroir ne l'efface pas. srel : chemin logique du fichier.
+func writeNewMounted(st store.Store, srel, rel string, createdDir bool, data []byte) (func(), int64, error) {
+	ctx := context.Background()
+	if d := path.Dir(srel); d != "." {
+		if err := st.Mkdir(ctx, d); err != nil {
+			return nil, 0, err
+		}
+	}
+	v, err := st.Write(ctx, srel, data, store.Absent)
+	if err != nil {
+		if errors.Is(err, store.ErrExists) {
+			return nil, 0, bad("%s existe déjà", srel)
+		}
+		return nil, 0, err
+	}
+	undo := func() { // annulation au mieux
+		if createdDir {
+			_ = st.RemoveAll(ctx, path.Dir(srel))
+		} else {
+			_ = st.Delete(ctx, srel, store.Any)
+		}
+	}
+	return undo, fsstore.Nano(v), nil
 }
 
 // writeNew écrit un nouveau fichier et renvoie la date posée avant le renommage.

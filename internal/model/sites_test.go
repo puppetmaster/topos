@@ -8,6 +8,7 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -760,5 +761,58 @@ func TestSaveSiteThumb(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(st.Path); strings.Contains(string(b), "thumb") {
 		t.Errorf("vignette non retirée :\n%s", b)
+	}
+}
+
+// TestMigrateKeepsSharedImage : une image de secteur que la bannière, une forme de couverture ou une
+// introduction traduite utilise aussi reste en place ; la conversion réussit.
+func TestMigrateKeepsSharedImage(t *testing.T) {
+	cases := map[string]func(files map[string]string){
+		"banniere": func(f map[string]string) {
+			f["topo.yaml"] = strings.Replace(legacyTopo, "intro: intro.md\n", "intro: intro.md\nbanner: images/a.jpg\n", 1)
+		},
+		"forme de couverture": func(f map[string]string) {
+			f["topo.yaml"] = "format: 2\n" + strings.Replace(legacyTopo, "intro: intro.md\n",
+				"intro: intro.md\ncover_design:\n  shapes:\n    - {kind: image, file: images/a.jpg, x: 0.1, y: 0.1, w: 0.5, h: 0.5}\n", 1)
+		},
+		"introduction traduite": func(f map[string]string) {
+			f["topo.yaml"] = "format: 5\n" + strings.Replace(legacyTopo, "intro: intro.md\n", "intro: intro.md\nlangs: [en]\n", 1)
+			f["intro.en.md"] = "Hello ![x](images/a.jpg)\n"
+		},
+	}
+	for name, mod := range cases {
+		t.Run(name, func(t *testing.T) {
+			files := legacyFiles()
+			mod(files)
+			dir := tree(t, files)
+			plan, err := Migrate(dir, false)
+			if err != nil {
+				t.Fatalf("Migrate : %v", err)
+			}
+			if !slices.Contains(plan.Kept, "images/a.jpg") {
+				t.Errorf("images/a.jpg devrait rester en place : %v", plan.Kept)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "images", "a.jpg")); err != nil {
+				t.Errorf("image déplacée : %v", err)
+			}
+		})
+	}
+}
+
+// TestMigrateUndoErrorsReported : si l'annulation échoue elle-même, l'erreur le dit.
+func TestMigrateUndoErrorsReported(t *testing.T) {
+	dir := tree(t, legacyFiles())
+	plan, err := PlanMigrate(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrateHook = func() error {
+		_ = os.Remove(filepath.Join(dir, "sites", "ma-falaise", SiteFile)) // l'annulation ne le retrouvera pas
+		return errors.New("panne simulée")
+	}
+	defer func() { migrateHook = nil }()
+	err = plan.Apply()
+	if err == nil || !strings.Contains(err.Error(), "panne simulée") || !strings.Contains(err.Error(), "annulation incomplète") {
+		t.Fatalf("Apply : %v", err)
 	}
 }

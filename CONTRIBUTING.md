@@ -193,6 +193,7 @@ La tâche reprend le résultat de la CI GitHub du commit (elle attend sa fin si 
 pour ce commit, ou avec `LOCAL_CI=1`, elle lance `task ci` en local. Puis elle crée le tag, construit les binaires
 (Linux, macOS, Windows) et la release GitHub ; les paquets de l'application de bureau, l'APK Android et le dépôt
 pacman suivent dans les workflows lancés par le tag.
+Après la release, mettre à jour les liens de téléchargement de la vitrine (`sed` de [vitrine/README.md](vitrine/README.md#nouvelle-version-de-croquis)) : certaines archives (Mac Intel) ne sont pas toujours produites, vérifiez les liens.
 Versionnage sémantique ; en 0.x, un changement de format YAML est permis d'une version mineure à l'autre s'il
 s'accompagne d'une conversion (`croquis migrate`).
 

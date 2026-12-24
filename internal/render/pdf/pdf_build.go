@@ -168,7 +168,6 @@ func BuildData(rc *render.Context) (*Data, error) {
 	}
 	d.Openers = append(d.Openers, t.OpenerCredits()...)
 
-	unknownOpener := labels(t.Lang)["unknown"]
 	siteRank := map[string]int{}
 	for si, st := range t.Sites {
 		siteRank[st.Slug] = si
@@ -196,7 +195,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 					key = st.Slug + "-" + s.Slug
 					imgPrefix = key
 				}
-				sh, err := choiceSheets(rc, st, s, key, imgPrefix, unknownOpener, prep)
+				sh, err := choiceSheets(rc, st, s, key, imgPrefix, prep)
 				if err != nil {
 					return nil, err
 				}
@@ -216,7 +215,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 			d.Sites = append(d.Sites, *ds0)
 		}
 		for _, s := range st.Sectors {
-			if err := d.sectorData(rc, st, s, kind, chosen, prep, unknownOpener); err != nil {
+			if err := d.sectorData(rc, st, s, kind, chosen, prep); err != nil {
 				return nil, err
 			}
 		}
@@ -254,7 +253,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 // sectorData : un secteur dans la forme de data.json, ajouté à d.Sectors (et ses voies à d.Index) : présentation,
 // avertissements, histogramme ; photos, illustrations et voies sauf pour la table des secteurs seule (front) ou un
 // autre secteur que celui choisi (chosen). Les polices de ses annotations s'ajoutent à d.annotFonts.
-func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, kind string, chosen *model.Sector, prep func(src, name string) (string, int, int, error), unknownOpener string) error {
+func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, kind string, chosen *model.Sector, prep func(src, name string) (string, int, int, error)) error {
 	t := rc.Topo
 	multi := t.MultiSite()
 	if !model.ValidSlug(s.Slug) {
@@ -316,7 +315,7 @@ func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, k
 		ds.Illustrations = append(ds.Illustrations, Illustration{f, w, h, mdtypst.Inline(il.Caption), il.Credit, place, il.Route, il.EffWidth() / 100, il.EffSide()})
 	}
 	for _, r := range s.Routes {
-		dr := pdfRoute(rc, st, s, r, unknownOpener)
+		dr := pdfRoute(rc, st, s, r)
 		ds.Routes = append(ds.Routes, dr)
 		d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, dr.Color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, dr.Warn})
 	}
@@ -399,17 +398,14 @@ func pdfPhoto(rc *render.Context, s *model.Sector, p *model.Photo, f string, w, 
 
 // pdfRoute : une voie dans la forme de data.json : cotation, couleur de son niveau, ouvreurs, photos où elle est
 // tracée, avertissement, longueurs.
-func pdfRoute(rc *render.Context, st *model.Site, s *model.Sector, r *model.Route, unknownOpener string) Route {
+func pdfRoute(rc *render.Context, st *model.Site, s *model.Sector, r *model.Route) Route {
 	t := rc.Topo
 	color := rc.Theme.BandColor(r.Parsed.Band)
 	g := r.EffGrade()
 	if g == "" {
 		g = "?"
 	}
-	op := unknownOpener
-	if len(r.Openers) > 0 {
-		op = strings.Join(r.Openers, ", ")
-	}
+	op := strings.Join(r.Openers, ", ") // sans ouvreur : rien, comme sur le site et la fiche
 	dr := Route{
 		Num: r.Num, Name: r.Name, Grade: g,
 		Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
@@ -538,7 +534,6 @@ var pdfLabels = map[string]string{
 	"routes":    i18n.K("voies"),
 	"sectors":   i18n.K("Secteurs"),
 	"topo_of":   i18n.K("Topo de"),
-	"unknown":   i18n.K("Inconnu"),
 }
 
 func labels(lang string) map[string]string {

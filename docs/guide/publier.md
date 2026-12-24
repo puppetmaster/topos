@@ -47,7 +47,7 @@ Publier se sert du même compte, et le demande s'il n'y en a pas encore.
 4. La fenêtre montre l'adresse qu'aura votre site, par exemple `https://moi.github.io/bouilland/`. Cochez « Proposer
    aussi le PDF » si vous voulez qu'il soit téléchargeable, puis **Publier**.
 
-En un geste, topo :
+En un geste, croquis :
 
 1. crée deux dépôts sur votre compte : la **sauvegarde**, privée, pour vos données (`bouilland-donnees`), et la
    **page web**, publique (`bouilland`). Vous n'avez aucun nom à choisir ; si un nom est déjà pris, croquis en prend un libre (`-2`, `-3`…),
@@ -105,7 +105,7 @@ Compte, choisissez **Codeberg** ; pour une autre instance, **Mon propre serveur*
 
 **Ce qui est publié** :
 
-- sur **Codeberg**, le site va sur **Codeberg Pages**, à l'adresse `https://moi.codeberg.page/bouilland/`. topo
+- sur **Codeberg**, le site va sur **Codeberg Pages**, à l'adresse `https://moi.codeberg.page/bouilland/`. croquis
   l'envoie directement au serveur de Codeberg Pages : aucun réglage à faire sur Codeberg ;
 - une autre instance **Forgejo ou Gitea** n'héberge pas de site : le bouton devient **Sauvegarder** et range vos
   données dans un dépôt privé.
@@ -117,8 +117,8 @@ La publication automatique à plusieurs n'existe que sur GitHub.
 Par défaut, croquis crée ses dépôts. Pour en utiliser d'autres : **Options** de la fenêtre Publier, « Utiliser un dépôt
 existant… », à côté des données ou du site. La liste montre les dépôts où votre compte peut écrire.
 
-- **Pour le site** : un dépôt public. Sa branche du site (`gh-pages`, ou `pages` sur Codeberg) est **remplacée** à
-  chaque publication ; ses autres branches ne sont pas touchées.
+- **Pour le site** : un dépôt public. Le **contenu** de sa branche du site (`gh-pages`, ou `pages` sur Codeberg) est remplacé à
+  chaque publication, son historique est gardé ; ses autres branches ne sont pas touchées.
 - **Pour les données** : un dépôt privé, de préférence (un dépôt public est signalé : vos photos y seraient visibles
   par tous). S'il contient déjà des données de topo, elles sont réunies avec les vôtres à la publication suivante ; si
   elles se contredisent, rien ne change et croquis propose d'en choisir un autre.
@@ -170,6 +170,7 @@ La page web générée (`build/site/`, ou `croquis build --site`) est un simple 
 n'importe quel hébergement statique.
 
 - **GitHub Pages ou Codeberg Pages** : le bouton Publier s'en charge.
+- **Sans compte, à la main** : menu **Aperçu ▾ › Télécharger le site…** de l'éditeur : le site complet, en archive zip, à déposer chez n'importe quel hébergeur.
 - **Votre serveur** : `task publish:rsync DEST=moi@serveur:/var/www/topo`.
 - **La branche d'un dépôt git** : `task publish:pages PAGES_REMOTE=<remote>` (voir
   [publication manuelle](publication-manuelle.md)).
