@@ -882,6 +882,8 @@
   "Facteurs de taille (1 = taille normale, de {0} à {1}). Chaque photo et chaque voie peut encore ajuster le sien : les facteurs se multiplient.": "Size factors (1 = normal size, from {0} to {1}). Each photo and each route can still adjust its own: the factors multiply.",
   "Fascicule des voies choisies ": "Selected routes booklet ",
   "Fascicule des voies choisies (un PDF à part par site)": "Selected routes booklet (a separate PDF per site)",
+  "Fascicule (site {0})": "Booklet (site {0})",
+  "voies choisies, construit à la demande": "selected routes, built on demand",
   "Faune protégée": "Protected wildlife",
   "Fermer": "Close",
   "Fermer (Échap)": "Close (Esc)",
