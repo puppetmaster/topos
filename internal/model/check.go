@@ -257,6 +257,8 @@ func (t *Topo) checkTopoMeta(c *checker) {
 		if need > max(t.Format, 1) {
 			// une phrase entière par cas : chacune se traduit d'un bloc
 			switch {
+			case need >= FormatJoin:
+				warnf("topo.yaml", "les arrivées communes (join) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
 			case need >= FormatChoice:
 				warnf("topo.yaml", "les voies choisies (choice) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
 			case need >= FormatZoom:

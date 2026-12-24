@@ -538,5 +538,6 @@
   "%s.join : la voie %q est sur une autre photo (tracez-la aussi sur celle-ci)": "%s.join: route %q is on another photo (draw it on this one too)",
   "%s.join : %s": "%s.join: %s",
   "arrivée commune invalide": "invalid shared finish",
-  "%w : la voie %q se rejoint elle-même": "%w: route %q joins itself"
+  "%w : la voie %q se rejoint elle-même": "%w: route %q joins itself",
+  "les arrivées communes (join) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "shared finishes (join) require “format: %d” (add the line at the top of the file; the editor writes it for you)"
 }

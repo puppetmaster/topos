@@ -557,7 +557,7 @@ func (s *scope) handleSectorSave(w http.ResponseWriter, r *http.Request) {
 }
 
 // raiseSectorFormat : un secteur qui vient d'utiliser une nouveauté du format 3 (étiquettes de rappel, voies
-// voisines, abréviation, sous-secteurs) ou 4 (zoom) fait passer le fichier racine dont il dépend à ce format (jamais d'abaissement).
+// voisines, abréviation, sous-secteurs), 4 (zoom), 6 (voies choisies) ou 7 (arrivée commune) fait passer le fichier racine dont il dépend à ce format (jamais d'abaissement).
 func (s *scope) raiseSectorFormat(site, slug string) error {
 	t, _, err := s.loadTopo()
 	if err != nil {
