@@ -114,6 +114,14 @@ try {
   ok('voie choisie : 3 dégaines, page entière, résumé', await P.ev(`${r1}.choice.draws===3 && /page entière/.test(document.querySelector('#f-choice-page').textContent) && document.querySelectorAll('#f-choice-sum .qd.on').length===3`));
   await P.ev(`(()=>{const t=document.querySelector('#f-choice-why'); t.value='Une **belle** ligne'; t.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(200);
   ok('cadre automatique dessiné sur la photo', await P.ev(`!!document.querySelector('#choice-frame')`));
+  // vignette « Zone imprimée » : photo, zone assombrie autour, cadre en tirets ; suit le cadre et la note
+  const thumb = () => P.ev(`(()=>{const s=document.querySelector('#f-choice-thumb-shade'); return s ? s.dataset.rect : null;})()`);
+  const t3 = await thumb();
+  ok('vignette de la zone imprimée (page entière)', !!t3 && !!await P.ev(`!!document.querySelector('#f-choice-thumb .frame') && !!document.querySelector('#f-choice-thumb-route') && !!document.querySelector('#f-choice-thumb img')`), t3);
+  await P.click('#f-draws-1'); await sleep(300);
+  const t1 = await thumb();
+  ok('vignette : change avec la note (demi-page)', !!t1 && t1 !== t3, t1 + ' / ' + t3);
+  await P.click('#f-draws-3'); await sleep(300);
   await P.click('#f-choice-frame-set'); await sleep(200);
   const [fx0, fy0] = await P.ev(`(()=>{const b=document.querySelector('#world img').getBoundingClientRect(); return [b.x+b.width*0.2, b.y+b.height*0.15];})()`);
   const [fx1, fy1] = await P.ev(`(()=>{const b=document.querySelector('#world img').getBoundingClientRect(); return [b.x+b.width*0.5, b.y+b.height*0.9];})()`);
@@ -121,6 +129,7 @@ try {
   const fr = await P.ev(`JSON.stringify(${r1}.choice.frame)`);
   // le cadre garde son coin de départ et prend les proportions de la zone nette imprimée (page entière : /api choice_zone.full)
   ok('cadre tiré : coin de départ gardé, proportions de la fiche', await P.ev(`(f=>{const s=${E}.S, z=s.choiceZone.full, W=s.W, H=s.H; return !!f && Math.abs(f[0]-0.2)<0.01 && Math.abs(f[1]-0.15)<0.01 && Math.abs((f[2]*W)/(f[3]*H) - z[0]/z[1]) < 0.02 && f[0]+f[2]<=1.0001 && f[1]+f[3]<=1.0001 && f[2]>0.2;})(${r1}.choice.frame)`), fr);
+  ok('vignette : suit le cadre tiré', await thumb() !== t3);
   await P.ev(`${E}.flush()`); await sleep(500);
   ok('YAML : choice (draws 3, why, frame)', /choice:\s*\n\s*draws: 3\s*\n\s*why: Une \*\*belle\*\* ligne\s*\n\s*frame: \[/.test(v1yaml()), v1yaml().slice(v1yaml().indexOf('- num: "1"')));
   await P.click('#f-choice'); await sleep(300);

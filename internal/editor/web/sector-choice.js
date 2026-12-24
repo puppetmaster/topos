@@ -41,14 +41,53 @@ function choiceCard(r) {
       h('div', { class: 'seg choiceseg', id: 'f-draws', role: 'group', 'aria-label': tr('Note') }, [1, 2, 3].map(d =>
         h('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(c.draws === d), id: 'f-draws-' + d, title: choiceLabel(d),
           onclick: () => set(() => { c.draws = d; }) }, drawsIcons(d), h('span', null, choiceLabel(d))))),
-      h('p', { class: 'note', id: 'f-choice-page' }, c.draws >= CHOICE_FULL ? tr('Fiche sur une page entière.') : tr('Fiche sur une demi-page.')),
+      h('p', { class: 'note', id: 'f-choice-page' }, choicePageNote(r)),
       ...[['why', tr('Pourquoi on l\'aime')], ['crux', tr('Le pas clé')], ['tips', tr('Conseils')]].map(([k, lab]) =>
         h('label', null, lab, h('textarea', { id: 'f-choice-' + k, rows: 3, maxlength: CHOICE_TEXT_MAX, value: c[k] || '',
           oninput: ev => field(() => { c[k] = ev.target.value; }) }))),
-      choiceFrameRow(r));
+      choiceFrameRow(r), h('div', { class: 'choicethumb', id: 'f-choice-thumb' }, choiceThumbKids(r)));
   }
   card.append(body);
   return card;
+}
+
+// ce que la fiche imprime de la photo du tracé principal de r (ChoiceZoom.printed) ; null sans tracé ni zone
+function choicePrinted(r) {
+  const l = r.lines[0], f = choiceFrame(r), p = l && S.photos.find(q => q.id === l.photo);
+  if (!r.choice || !f || !p || !(p.w > 0 && p.h > 0) || l.points.length < 2) return null;
+  const q = ChoiceZoom.printed(r.choice.draws, p.w / p.h, f, S.choiceZone);
+  return q && { p, f, ...q };
+}
+
+// la page de la fiche : celle de la note, ou la page entière que prend une demi-page dont le cadre ne tient pas
+function choicePageNote(r) {
+  if (r.choice.draws >= CHOICE_FULL) return tr('Fiche sur une page entière.');
+  const q = choicePrinted(r);
+  return q && q.full ? tr('Fiche sur une page entière : le cadre ne tient pas sur une demi-page.') : tr('Fiche sur une demi-page.');
+}
+
+// vignette « Zone imprimée » : la photo du tracé, ce que la fiche n'imprime pas assombri, le cadre du zoom en tirets
+function choiceThumbKids(r) {
+  const q = choicePrinted(r);
+  if (!q) return [];
+  const { p, f, rect: z } = q, W = p.w, H = p.h;
+  const rc = (x, y, w, hh) => `M${x * W} ${y * H}h${w * W}v${hh * H}h${-w * W}z`;
+  return [
+    h('div', { class: 'k' }, tr('Zone imprimée')),
+    h('div', { class: 'thumbbox', style: { aspectRatio: `${W} / ${H}` } },
+      h('img', { src: p.url, alt: '', draggable: 'false' }),
+      sv('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, [
+        sv('path', { class: 'shade', id: 'f-choice-thumb-shade', d: rc(0, 0, 1, 1) + rc(z.x, z.y, z.w, z.h), 'fill-rule': 'evenodd', 'data-rect': z.x.toFixed(4) + ',' + z.y.toFixed(4) + ',' + z.w.toFixed(4) + ',' + z.h.toFixed(4) }),
+        sv('rect', { class: 'edge', x: z.x * W, y: z.y * H, width: z.w * W, height: z.h * H }),
+        // le tracé (points bruts, sans lissage) : situe la voie dans la zone
+        sv('path', { class: 'route', id: 'f-choice-thumb-route', d: 'M' + r.lines[0].points.map(pt => `${pt[0] * W} ${pt[1] * H}`).join(' L') }),
+        sv('rect', { class: 'frame', x: f[0] * W, y: f[1] * H, width: f[2] * W, height: f[3] * H })])),
+    h('p', { class: 'note' }, tr('Ce que la fiche montre de la photo ; le cadre du zoom est en tirets.'))];
+}
+// remet la vignette à jour (cadre ou tracé modifié)
+function refreshChoiceThumb() {
+  const box = document.getElementById('f-choice-thumb'), r = selRoute();
+  if (box && r && r.choice) box.replaceChildren(...choiceThumbKids(r));
 }
 
 // cadre du zoom : automatique ou réglé ; « Régler sur la photo » le fait tirer sur la photo du tracé
