@@ -503,8 +503,9 @@ func (s *scope) handleImages(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"images": out})
 }
 
-// handleTopoUpload : POST /api/topo/upload (multipart : file, kind=cover|panorama|banner|thumb,
-// site=<slug> facultatif : l'image va dans le dossier images/ de ce site)
+// handleTopoUpload : POST /api/topo/upload (multipart : file, kind=cover|panorama|banner|thumb|page)
+// ou POST /api/site/<site>/upload (l'image va dans le dossier images/ de ce site ; le site est
+// dans le chemin pour que le droit sur le site soit contrôlé, jamais dans le formulaire)
 // — même chemin de réception que les photos de secteur (mêmes plafonds, nom
 // réservé par création exclusive, écriture par safefs) ; l'image est copiée dans
 // images/ et le YAML n'est pas touché : la page l'écrit avec « Enregistrer ».
@@ -520,8 +521,13 @@ func (s *scope) handleTopoUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "type d'envoi inconnu")
 		return
 	}
+	site := r.PathValue("site")
+	if site == "" && r.FormValue("site") != "" {
+		apiError(w, 400, "envoi dans un site : utilisez /api/site/<site>/upload")
+		return
+	}
 	// image d'une page libre : toujours dans le dossier de son site (le texte la cite par un chemin relatif au site)
-	if kind == "page" && r.FormValue("site") == "" {
+	if kind == "page" && site == "" {
 		apiError(w, 400, "image de page : site manquant")
 		return
 	}
@@ -534,7 +540,7 @@ func (s *scope) handleTopoUpload(w http.ResponseWriter, r *http.Request) {
 		stem = kind
 	}
 	base, imgDir := s.dir, model.ImagesDir
-	if site := r.FormValue("site"); site != "" {
+	if site != "" {
 		b, dirs := s.imageDirs(site)
 		if (s.lib && (len(dirs) != 1 || dirs[0] == model.ImagesDir)) || len(dirs) < 1 || (!s.lib && len(dirs) < 2) {
 			apiError(w, 400, "site inconnu, ou topo au format hérité (images/ à la racine)")

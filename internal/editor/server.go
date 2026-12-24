@@ -30,6 +30,7 @@ import (
 	"github.com/puppetmaster/topos/internal/history"
 	"github.com/puppetmaster/topos/internal/imgproc"
 	"github.com/puppetmaster/topos/internal/model"
+	"github.com/puppetmaster/topos/internal/pathlock"
 	"github.com/puppetmaster/topos/internal/picto"
 	"github.com/puppetmaster/topos/internal/render"
 	"github.com/puppetmaster/topos/internal/safefs"
@@ -165,8 +166,8 @@ type Server struct {
 	previewHosts map[string]bool // aperçu : idem
 	editorPort   string          // ports d'écoute (l'aperçu et l'API n'ont pas la même origine)
 	previewPort  string
-	token        string   // non vide : écoute non-loopback, jeton exigé sur toute requête
-	secMu        sync.Map // chemin du secteur -> *sync.Mutex
+	token        string       // non vide : écoute non-loopback, jeton exigé sur toute requête
+	secMu        pathlock.Set // un verrou par chemin de secteur
 	// migMu : toute écriture (secteur, photo, site, topo, thème) tient le verrou
 	// partagé du début à la fin, y compris la lecture du topo qui désigne ses
 	// fichiers ; les opérations structurelles (conversion au format à sites ou en
@@ -192,10 +193,7 @@ func tokenCookieName(port string) string { return tokenCookiePrefix + port }
 
 // lockSector sérialise « contrôle de conflit + écriture » d'un secteur.
 func (s *Server) lockSector(path string) func() {
-	m, _ := s.secMu.LoadOrStore(filepath.Clean(path), &sync.Mutex{})
-	mu := m.(*sync.Mutex)
-	mu.Lock()
-	return mu.Unlock
+	return s.secMu.Lock(path)
 }
 
 // shared enveloppe une route d'écriture : verrou partagé de migMu (voir ce champ).
@@ -697,6 +695,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST "+p+"/sites/order", jsonOnly(s.shared(sc((*scope).handleSiteOrder))))
 		mux.HandleFunc("GET "+p+"/site/{site}", sc((*scope).handleSiteGet))
 		mux.HandleFunc("POST "+p+"/site/{site}", jsonOnly(s.shared(sc((*scope).handleSiteSave))))
+		mux.HandleFunc("POST "+p+"/site/{site}/upload", s.shared(sc((*scope).handleTopoUpload)))
 		mux.HandleFunc("POST "+p+"/site/{site}/delete", jsonOnly(s.shared(sc((*scope).handleSiteDelete))))
 		mux.HandleFunc("GET "+p+"/site/{site}/pages", sc((*scope).handlePagesList))
 		mux.HandleFunc("POST "+p+"/site/{site}/pages", jsonOnly(s.shared(sc((*scope).handlePageCreate))))
@@ -713,6 +712,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST "+p+"/pdf", jsonOnly(sc((*scope).handlePDFBuild)))
 		mux.HandleFunc("POST "+p+"/print", jsonOnly(sc((*scope).handlePrintBuild)))
 		mux.HandleFunc("GET "+p+"/pdf/{lang}", sc((*scope).handleLangPDF))
+		mux.HandleFunc("GET "+p+"/booklet/{site}", sc((*scope).handleBooklet))
 		mux.HandleFunc("GET "+p+"/fonts", sc((*scope).handleFonts))
 		mux.HandleFunc("GET "+p+"/font/{id}", sc((*scope).handleFontFile))
 		mux.HandleFunc("GET "+p+"/print.zip", sc((*scope).handlePrintZip))

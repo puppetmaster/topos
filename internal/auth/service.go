@@ -193,6 +193,15 @@ func (s *Service) ResetToken(ctx context.Context, userID string) (string, error)
 // ResetPassword applique un lien de réinitialisation : nouveau mot de passe, toutes
 // les sessions du compte fermées, nouvelle session ouverte (jeton renvoyé).
 func (s *Service) ResetPassword(ctx context.Context, tok, pw string) (string, User, error) {
+	// le jeton est contrôlé avant le calcul argon2id (coûteux) : un jeton inventé ne coûte qu'une lecture
+	var ok bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM password_resets WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now())`,
+		digest(tok)).Scan(&ok); err != nil {
+		return "", User{}, err
+	}
+	if !ok {
+		return "", User{}, ErrBadToken
+	}
 	hash, err := HashPassword(pw)
 	if err != nil {
 		return "", User{}, err
@@ -212,6 +221,10 @@ func (s *Service) ResetPassword(ctx context.Context, tok, pw string) (string, Us
 			Scan(&u.ID, &u.Email, &u.Name, &u.ServiceAdmin); err != nil {
 			return ErrBadToken
 		}
+		// les autres liens de réinitialisation encore valides du compte tombent avec celui-ci
+		if _, err := tx.Exec(ctx, `UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, uid); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, uid)
 		return err
 	})
@@ -221,6 +234,24 @@ func (s *Service) ResetPassword(ctx context.Context, tok, pw string) (string, Us
 	t, err := s.openSession(ctx, u.ID)
 	s.Audit(ctx, "", u.ID, "password", "")
 	return t, u, err
+}
+
+// Purge supprime les jetons morts : liens de réinitialisation et invitations expirés ou
+// utilisés, sessions expirées. Renvoie le nombre de lignes supprimées.
+func (s *Service) Purge(ctx context.Context) (int64, error) {
+	var n int64
+	for _, q := range []string{
+		`DELETE FROM password_resets WHERE used_at IS NOT NULL OR expires_at < now()`,
+		`DELETE FROM invitations WHERE used_at IS NOT NULL OR expires_at < now()`,
+		`DELETE FROM sessions WHERE expires_at < now()`,
+	} {
+		tag, err := s.pool.Exec(ctx, q)
+		if err != nil {
+			return n, err
+		}
+		n += tag.RowsAffected()
+	}
+	return n, nil
 }
 
 // ---- espaces et rôles ----

@@ -111,7 +111,7 @@ Il est le même sur toutes les pages, toujours dans le même ordre :
 2. l'état d'enregistrement (« Enregistré », « Enregistrement… », ou « Non enregistré : » et la raison), Annuler et
    Rétablir ;
 3. **Historique** ;
-4. **PDF** (l'aperçu PDF à côté de la page, touche `P`) et le menu **Aperçu ▾** : aperçu PDF, page web, PDF complet, fichiers pour l'imprimerie ([Faire imprimer le topo](impression.md)) ;
+4. **PDF** (l'aperçu PDF à côté de la page, touche `P`) et le menu **Aperçu ▾** : aperçu PDF, page web, PDF complet, fichiers pour l'imprimerie ([Faire imprimer le topo](impression.md)), et **Télécharger le site…** (le site en archive zip, sans compte : voir [Héberger la page web soi-même](publier.md#héberger-la-page-web-soi-même)) ;
 5. **Publier** (sur les pages d'un topo) ;
 6. **?** : l'aide et les raccourcis ; on y choisit aussi la langue de l'interface (français ou anglais).
 
@@ -149,22 +149,23 @@ Un topo qui ne se charge pas est présenté en erreur, avec le fichier à corrig
 
 ### Un topo
 
-La page d'un topo a quatre onglets :
+La page d'un topo a cinq onglets :
 
 - **Sites** : ses sites, dans l'ordre de publication, en grandes cartes (panorama, secteurs, interdictions, autres
   topos qui les utilisent). On les réordonne, on en ajoute (« + Ajouter un site » : un site de la bibliothèque ou un
   nouveau), on en retire (« Retirer du topo » ne supprime jamais le site ; un topo garde au moins un site) ;
-- **Informations** : titre, sous-titre, date, langue, **système de cotation**, papier et orientation du PDF, licence,
+- **Informations** : titre, sous-titre, date, langue, **système de cotation**, papier et orientation du PDF (carte « Format du PDF », avec le fascicule des [voies choisies](contenu.md#voies-choisies)), « Publier aussi en » (les langues du topo, voir [Traduire un topo](traduire.md)), « Adresse du site publié » (voir [Publier](publier.md)), licence,
   couverture (« Composer… » : image, textes et polices, voir [Couvertures](contenu.md#couvertures)), panorama, crédits et introduction (Markdown, avec un aperçu à droite). Changer le système de cotation
   ne convertit rien : croquis compte d'abord les cotations qui deviendraient illisibles et demande confirmation ;
 - **Pages** : l'introduction du topo et les pages libres de ses sites (histoire, conseils…), écrites directement mises
   en forme comme dans un traitement de texte (« Mode avancé » : le Markdown et son aperçu) ;
-- **Apparence** : voir [Apparence](#apparence).
+- **Apparence** : voir [Apparence](#apparence) ;
+- **Traductions** : les textes du topo dans chaque langue publiée, voir [Traduire un topo](traduire.md).
 
 ### Sites
 
 `/edit/sites` montre une carte par site, avec les topos qui l'utilisent. Un site ne peut pas être supprimé tant qu'un
-croquis l'utilise : la liste de ces topos est donnée.
+topo l'utilise : la liste de ces topos est donnée.
 
 ### Un site
 
@@ -220,7 +221,7 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
 - **Sélection** (`S`, par défaut) : cliquer une voie (tracé, pastille ou nom) la choisit ; glisser un point, une
   pastille, une cotation ou un nom le déplace ; glisser le fond déplace la vue. Un clic n'ajoute **jamais** de point
   dans cet outil.
-- **Tracer** (`T`) : crée et trace une voie. Sans voie choisie, le premier clic crée une voie au numéro suivant ; on
+- **Tracer** (`T`) : crée et trace une voie. Sans voie sélectionnée, le premier clic crée une voie au numéro suivant ; on
   clique ensuite du pied au sommet ; `Retour arrière` retire le dernier point posé. On termine par le bouton Terminer,
   `Entrée`, `Échap`, un double-clic ou un clic sur le dernier point. Un seul `Ctrl+Z` juste après retire tout le tracé
   (et la voie qu'il a créée). Une voie créée en traçant a son nom prêt à être saisi. Sur une voie déjà tracée, cliquer sur le
@@ -235,12 +236,12 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
   Sélection.
 
 **Retirer un point** : clic droit ou `Suppr` ; au doigt, le sélectionner puis « Retirer ». Une voie garde au moins
-deux points ; effacer tout le tracé est dans le menu **Tracé** de la barre.
+deux points ; effacer tout le tracé : menu ⋯ de la barre au-dessus de la photo › Effacer le tracé.
 
 ### L'onglet Annotations
 
 Il liste les annotations de la photo, la plus haute (dessinée au-dessus des autres) en tête, et règle celle qui est
-choisie :
+sélectionnée :
 
 - **Chemin** : style (sentier en pointillés, flèche, double flèche, descente en rappel, limite en tirets), couleur,
   épaisseur, et un libellé facultatif (« Sentier d'accès ») : le chemin entre alors dans la légende, avec son trait.
@@ -287,13 +288,14 @@ annotations déjà posées gardent leurs réglages.
 ### L'onglet Voies
 
 La liste se filtre (`/`). « **À tracer (n)** » ne montre que les voies sans tracé. Dans un secteur découpé en
-sous-secteurs, le menu des zones ne montre que les voies de l'une d'elles et affiche sa photo. La voie choisie est dans l'adresse
+sous-secteurs, le menu des zones ne montre que les voies de l'une d'elles et affiche sa photo. La voie sélectionnée est dans l'adresse
 (`#voie-12`) : un rechargement ou un lien la rouvre.
 
 - **+ Voie** ajoute une voie au numéro suivant, curseur sur le nom, puis propose « Tracer cette voie ».
 - La **fiche** d'une voie a son numéro et son nom en titre, puis ses données (cotation, longueur, statut, ouvreurs,
   description, interdiction), puis les cartes repliables **Départ** (au pied ou depuis une autre voie), **Grande
-  voie** (longueurs) et **Sur la photo** (étiquettes, nom écrit le long du tracé, style du trait). Les outils du tracé
+  voie** (longueurs), **Sur la photo** (étiquettes, nom écrit le long du tracé, style du trait) et **Voie choisie**
+  (mise en avant, voir [Voies choisies](contenu.md#voies-choisies)). Les outils du tracé
   sont dans la barre au-dessus de la photo (voir plus bas).
   
   Son menu ⋯ ne sert qu'à la liste : voie après, variante, monter, descendre, renuméroter, supprimer.
@@ -306,12 +308,12 @@ sous-secteurs, le menu des zones ne montre que les voies de l'une d'elles et aff
 
 ### La barre de la voie
 
-Une seule barre au-dessus de la photo, la même en plein écran : les outils, puis la voie choisie (pastille, nom,
+Une seule barre au-dessus de la photo, la même en plein écran : les outils, puis la voie sélectionnée (pastille, nom,
 cotation), puis ce qui sert à l'outil en cours ; rien n'est posé sur la photo. La consigne de l'outil (« Glissez un
 point… ») est au bout de la barre, sur une ligne (le texte entier en infobulle). Dans l'outil Sélection : le **type des
 nœuds** sélectionnés (un bouton qui montre le type actuel et ouvre la liste), « Retirer », « + Prolonger le pied / le
 sommet » et l'interrupteur **Aimant** ; dans l'outil Tracer : « Terminer », **Aimant** et **À la chaîne**. Suivent,
-dans tous les outils, ceux du tracé de la voie choisie : le menu **Relais de la voie** (tous les relais de la voie et le
+dans tous les outils, ceux du tracé de la voie sélectionnée : le menu **Relais de la voie** (tous les relais de la voie et le
 type de chacun ; le relais du point choisi y est ouvert ; masqué avec l'outil Relais, dont le menu « Type » change déjà
 le relais du point choisi), **Simplifier**, **Départ commun** et **Autre départ** en icônes
 (infobulle), puis un menu ⋯ : positions automatiques de la cotation et de la pastille, retirer les autres départs,
@@ -374,7 +376,7 @@ angle net.
 
 ### Plusieurs nœuds à la fois
 
-Sur la voie choisie : `Ctrl`+clic ajoute ou retire un nœud de la sélection, `Ctrl`+glisser sur le fond trace un
+Sur la voie sélectionnée : `Ctrl`+clic ajoute ou retire un nœud de la sélection, `Ctrl`+glisser sur le fond trace un
 rectangle de sélection, `Ctrl+A` prend tous les nœuds de la voie. On peut alors les déplacer ensemble, les supprimer
 (`Suppr`), changer leur type, ou en faire des relais (`B`). Au doigt, le bouton **Multi** de la barre fait office de
 `Ctrl`.
@@ -387,7 +389,7 @@ confondus.
 - L'**aimant** (actif par défaut, interrupteur **Aimant** de la barre, avec Tracer ou les actions du tracé) accroche un point déplacé à moins de 10 px d'un
   point d'une autre voie ; maintenir `M` le coupe le temps d'un geste.
 - Un point partagé est marqué d'un anneau pointillé. Sélectionné, il propose « Déplacer ensemble » : le glisser
-  déplace aussi les points confondus des autres voies. `Alt`+glisser ne déplace que la voie choisie.
+  déplace aussi les points confondus des autres voies. `Alt`+glisser ne déplace que la voie sélectionnée.
 - **Départ commun…** fait partir la voie d'un relais d'une autre voie : la partie commune n'est dessinée qu'une fois.
 - La carte **Départ** de la fiche fait de même pour toute voie : « Part d'une autre voie », puis la voie et l'endroit
   (un relais, ou un point de son tracé). Une voie déjà tracée qui suit le début d'une autre devient sa **variante** :

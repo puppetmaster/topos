@@ -377,8 +377,8 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 	if err != nil {
 		return "", nil, err
 	}
-	if o.EmbeddedThemeOnly && t.Theme != "" && t.Theme != "default" { // « default » : le thème intégré lui-même
-		return "", nil, i18n.Errorf("thème « %s » refusé : le service hébergé n'utilise que le thème intégré (réglable par la page Apparence)", t.Theme)
+	if o.EmbeddedThemeOnly && !theme.HostedOK(t.Dir, t.Theme) {
+		return "", nil, i18n.Errorf("thème « %s » refusé : le service hébergé n'accepte que le thème intégré, ses variantes et les réglages de la page Apparence (réglable par la page Apparence)", t.Theme)
 	}
 	th, err := theme.Load(t.Dir, t.Theme, o.AllowExternalTheme)
 	if err != nil {
@@ -445,7 +445,7 @@ func BuildSite(ctx context.Context, o BuildOptions) (siteDir string, cleanup fun
 					continue
 				}
 				step("Fascicule des voies choisies " + st.Name + langStep(t, l))
-				cb := rc(sub + "-choix-" + st.Slug)
+				cb := rc(sub + "_choix_" + st.Slug)
 				cb.Topo, cb.PDFScope = tb, pdf.ScopeChoices
 				if err := safefs.Adopt(cb.OutDir); err != nil {
 					return fail(err)
