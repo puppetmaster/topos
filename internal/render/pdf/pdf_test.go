@@ -1,6 +1,7 @@
 package pdf_test
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"os/exec"
@@ -232,5 +233,35 @@ func TestPhotoWidths(t *testing.T) {
 	}
 	if m, _ := filepath.Glob(filepath.Join(out, "*.png")); len(m) > 0 {
 		t.Errorf("mesure : pages rendues %v", m)
+	}
+}
+
+// Accessibilité du PDF : les titres sont de vrais titres (signets dans le PDF), les photos ont un
+// texte alternatif et la langue du document est déclarée.
+func TestPDFAccessibility(t *testing.T) {
+	if _, err := exec.LookPath("typst"); err != nil {
+		t.Skip("typst absent")
+	}
+	topo, err := model.Load(filepath.Join("..", "..", "..", "examples", "demo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, err := theme.Load(topo.Dir, topo.Theme, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = th.Close() }()
+	out := filepath.Join(t.TempDir(), "pdf")
+	if err := render1(t, topo, th, out); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(out, topo.FileBase()+".pdf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"/Outlines", "/Alt", "/Lang"} {
+		if !bytes.Contains(b, []byte(want)) {
+			t.Errorf("le PDF ne contient pas %s (titres, texte alternatif ou langue manquants)", want)
+		}
 	}
 }

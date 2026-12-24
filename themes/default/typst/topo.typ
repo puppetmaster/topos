@@ -88,16 +88,22 @@
 
 // mark : repère de position (voir el-mark), posé au début du texte du titre.
 // Style (pdf.titles) : rule, filets de part et d'autre ; plain, texte seul ; band, bandeau d'accent.
+// Le titre est un vrai titre (balisé H1 dans le PDF, signet) ; son aspect reste celui du thème.
+#let title-text(title, size, fill: none) = {
+  show heading: it => it.body
+  let t = text(font: f-title, weight: "bold", size: size * k, title)
+  heading(level: 1, numbering: none, if fill == none { t } else { text(fill: fill, t) })
+}
 #let title-rule(title, size: 20pt, mark: none) = if st-titles == "plain" {
-  align(center, { mark; text(font: f-title, weight: "bold", size: size * k, title) })
+  align(center, { mark; title-text(title, size) })
 } else if st-titles == "band" {
   block(width: 100%, fill: c-accent, radius: calc.min(st-corners, 2mm), inset: (x: 4mm * k, y: 1.6mm * k),
-    align(center, { mark; text(font: f-title, weight: "bold", size: size * k, fill: white, title) }))
+    align(center, { mark; title-text(title, size, fill: white) }))
 } else {
   grid(
     columns: (1fr, auto, 1fr), column-gutter: 4mm, align: horizon,
     line(length: 100%, stroke: 0.9pt + c-accent),
-    { mark; text(font: f-title, weight: "bold", size: size * k, title) },
+    { mark; title-text(title, size) },
     line(length: 100%, stroke: 0.9pt + c-accent),
   )
 }
@@ -369,17 +375,24 @@
 }
 // Panorama w de large, arrondi, avec ses annotations.
 #let pano-box(pano, w) = box(width: w, radius: st-corners * k0, clip: true, {
-  image(pano.file, width: w)
+  image(pano.file, width: w, alt: if pano.at("caption", default: "") != "" { pano.caption } else { data.title })
   let hh = w * pano.h / pano.w
   let an = pano.at("annots", default: ())
   if an.len() > 0 { place(top + left, box(width: w, height: hh, { draw-annots(an, w, hh, "shapes"); draw-annots(an, w, hh, "marks") })) }
 })
 
+// texte alternatif d'une photo de secteur : le nom du secteur, suivi de la légende s'il y en a une
+#let photo-alt(sec, p) = {
+  let c = p.at("caption", default: "")
+  if c == "" { sec.name } else { sec.name + " : " + c }
+}
+
 // Photo arrondie avec tracés : contour blanc sous le trait coloré, relais
 // (symbole selon leur type), pastille numérotée au pied de chaque ligne.
 // meta : publier la largeur de la photo (faux pour un gros plan, plus large que la photo dans la page)
 // corners : coins arrondis du thème (faux : photo à angles vifs, pour un gros plan fondu)
-#let draw-photo(ph, w, h, title: none, meta: true, corners: true) = {
+// alt : texte alternatif de la photo (accessibilité du PDF) ; vide, la photo reste sans texte
+#let draw-photo(ph, w, h, title: none, meta: true, corners: true, alt: none) = {
   let pt(x, y) = (x * w, y * h)
   let path(ln, stroke) = place(top + left, curve(
     stroke: stroke,
@@ -391,7 +404,7 @@
   // largeur de la photo dans le document, lue par l'éditeur (typst query) pour dessiner aux mêmes tailles
   if meta { [#metadata((id: ph.at("id", default: ""), w: w / 1pt)) <topo-photo-w>] }
   box(width: w, height: h, radius: if corners { st-corners * k0 } else { 0pt }, clip: true, {
-    image(ph.file, width: w, height: h)
+    image(ph.file, width: w, height: h, alt: alt)
     draw-annots(ph.at("annots", default: ()), w, h, "shapes")
     // sous-secteurs de la vue d'ensemble : cadre en tirets, sans trait sur le bord de la photo
     let zones = ph.at("zones", default: ())
@@ -1246,7 +1259,7 @@
 }
 #let il-place(il) = il.at("place", default: "auto")
 // image d'une illustration à la largeur w, coins arrondis selon le thème (illustration_corners ; 0 : carrés)
-#let ill-img(il, w) = if st-ill-corners > 0pt { box(width: w, radius: st-ill-corners * k0, clip: true, image(il.file, width: w)) } else { image(il.file, width: w) }
+#let ill-img(il, w) = if st-ill-corners > 0pt { box(width: w, radius: st-ill-corners * k0, clip: true, image(il.file, width: w, alt: il.at("caption", default: ""))) } else { image(il.file, width: w, alt: il.at("caption", default: "")) }
 // Repère d'une disposition voulue (want : above | left | right) que la mise en page n'a pas pu suivre (got : above |
 // split) : la photo y serait trop petite. Même étiquette que les blocs (<topo-el>), sans cadre ni taille.
 #let layout-mark(sec, want, got) = context {
@@ -1321,12 +1334,12 @@
   } else { sec.photos.first() }
   // la photo p (ou la rangée) à la largeur w, avec sa légende
   let photo-block(p, w, title: none) = if p.at("group", default: none) == none {
-    tag-box(sec, "photo", p.id, draw-photo(p, w, w * p.h / p.w, title: title))
+    tag-box(sec, "photo", p.id, draw-photo(p, w, w * p.h / p.w, title: title, alt: photo-alt(sec, p)))
     photo-caption(p)
   } else {
     let hh = (w - gap * (p.group.len() - 1)) / p.group.map(q => q.w / q.h).sum()
     stack(dir: ltr, spacing: gap, ..p.group.map(q => box(width: hh * q.w / q.h, {
-      tag-box(sec, "photo", q.id, draw-photo(q, hh * q.w / q.h, hh))
+      tag-box(sec, "photo", q.id, draw-photo(q, hh * q.w / q.h, hh, alt: photo-alt(sec, q)))
       photo-caption(q)
     })))
   }
@@ -1791,7 +1804,7 @@
   head
   for p in photos {
     let w = calc.min(cw, (each-h) * p.w / p.h)
-    align(center, { tag-box(sec, "photo", p.id, draw-photo(p, w, w * p.h / p.w, title: none)); photo-caption(p) })
+    align(center, { tag-box(sec, "photo", p.id, draw-photo(p, w, w * p.h / p.w, title: none, alt: photo-alt(sec, p))); photo-caption(p) })
     v(2mm)
   }
   table
@@ -1958,7 +1971,7 @@
           let w = if size == "" { calc.min(colw, bh * 0.45 * b.w / b.h) } else { calc.min(colw * frac, bh * 0.6 * b.w / b.h) }
           let cap-align = if pos == "left" { left } else if pos == "right" { right } else { center } // center, middle : centrée
           let fig = {
-            image(b.file, width: w)
+            image(b.file, width: w, alt: b.at("caption", default: ""))
             if b.at("caption", default: "") != "" {
               v(1mm)
               block(width: w, align(cap-align, text(size: 7.5pt * k, fill: c-muted, style: "italic", md(b.caption))))
