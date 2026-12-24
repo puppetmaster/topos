@@ -464,7 +464,7 @@ func (authorizer) Allow(r *http.Request, a editor.Access) bool {
 	case editor.ActManage:
 		act = auth.Manage
 	}
-	return auth.Allow(v.user.ServiceAdmin, v.grants, auth.Access{Action: act, Topo: a.Topo, Site: a.Site})
+	return auth.Allow(v.user.ServiceAdmin, v.grants, auth.Access{Action: act, Topo: a.Topo, Site: a.Site, Shared: a.Shared})
 }
 
 // identify : le compte de la requête, pour la présence de l'éditeur.

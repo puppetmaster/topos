@@ -27,6 +27,8 @@ func (f *fakeAuthz) Allow(r *http.Request, a Access) bool {
 		return true
 	case role == "editor":
 		return a.Action <= ActEdit
+	case strings.HasPrefix(role, "editor-topo:"): // comme auth.Allow : un site partagé exige un droit sur le site
+		return a.Action == ActRead || (a.Action == ActEdit && a.Topo == strings.TrimPrefix(role, "editor-topo:") && !a.Shared)
 	case strings.HasPrefix(role, "editor-site:"):
 		return a.Action == ActRead || (a.Action == ActEdit && a.Site == strings.TrimPrefix(role, "editor-site:"))
 	case role == "viewer":
@@ -228,5 +230,37 @@ func TestHostedIgnoresTopoTheme(t *testing.T) {
 	tp.Theme = "default"
 	if s.themeName(tp) != "default" {
 		t.Error("thème intégré refusé")
+	}
+}
+
+// Un éditeur de portée « topo » ne modifie pas un site partagé avec un autre topo : ni par
+// les routes du site, ni par les routes de secteur qui ne le nomment pas, ni par l'envoi
+// d'image. Il garde ses sites propres ; un droit sur le site suffit partout (A-03, A-19).
+func TestScopedEditorSharedSite(t *testing.T) {
+	s, _ := hostedServer(t, libFiles()) // site a : topos t1 et t2 ; site b : t2 seul
+	const o = "https://club.topos.test"
+	sector := `{"mtime":"0","name":"X","description":"","routes":[]}`
+	for _, c := range []struct {
+		role, url string
+		forbid    bool
+	}{
+		{"editor-topo:t1", "/api/t/t1/site/a/sector/x", true},
+		{"editor-topo:t1", "/api/t/t1/sector/x", true},
+		{"editor-topo:t1", "/api/t/t1/site/a/upload", true},
+		{"editor-topo:t2", "/api/t/t2/site/a/sector/x", true},
+		{"editor-topo:t2", "/api/t/t2/site/b/sector/y", false},
+		{"editor-topo:t2", "/api/t/t2/sector/y", false},
+		{"editor-topo:t2", "/api/t/t2/site/b/upload", false},
+		{"editor-site:a", "/api/t/t1/site/a/sector/x", false},
+		{"editor-site:a", "/api/t/t1/sector/x", false},
+		{"editor-site:a", "/api/t/t1/site/a/upload", false},
+		{"editor-site:b", "/api/t/t2/site/a/upload", true},
+		{"editor-site:b", "/api/t/t2/sector/x", true},
+		{"admin", "/api/t/t1/sector/x", false},
+	} {
+		w := hreq(s, c.role, "POST", c.url, sector, o)
+		if got := w.Code == 403; got != c.forbid {
+			t.Errorf("%s sur %s : %d (refus attendu : %v) %s", c.role, c.url, w.Code, c.forbid, w.Body)
+		}
 	}
 }
