@@ -205,6 +205,39 @@ func TestBuildSiteEmbeddedThemeOnly(t *testing.T) {
 	}
 }
 
+// Service hébergé : les variantes intégrées (sobre, compact) et un thème local réduit à des
+// réglages sont acceptés à la publication, comme à l'aperçu ; un thème local avec des
+// gabarits ou des scripts reste refusé.
+func TestBuildSiteEmbeddedAcceptsVariants(t *testing.T) {
+	build := func(files map[string]string) error {
+		dir := t.TempDir()
+		for n, c := range files {
+			p := filepath.Join(dir, filepath.FromSlash(n))
+			_ = os.MkdirAll(filepath.Dir(p), 0o755)
+			if err := os.WriteFile(p, []byte(c), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, cleanup, err := BuildSite(context.Background(), BuildOptions{Dir: dir, TmpDir: t.TempDir(), EmbeddedThemeOnly: true})
+		if err == nil {
+			cleanup()
+		}
+		return err
+	}
+	sec := "name: A\nroutes:\n  - num: \"1\"\n    name: V\n"
+	for _, name := range []string{"sobre", "compact"} {
+		if err := build(map[string]string{"topo.yaml": "title: T\ntheme: " + name + "\n", "sectors/01-a.yaml": sec}); err != nil {
+			t.Errorf("variante %s refusée : %v", name, err)
+		}
+	}
+	if err := build(map[string]string{"topo.yaml": "title: T\ntheme: theme\n", "theme/theme.yaml": "colors:\n  accent: \"#112233\"\n", "sectors/01-a.yaml": sec}); err != nil {
+		t.Errorf("thème local réduit à theme.yaml refusé : %v", err)
+	}
+	if err := build(map[string]string{"topo.yaml": "title: T\ntheme: theme\n", "theme/theme.yaml": "name: x\n", "theme/web/assets/evil.js": "alert(1)\n", "sectors/01-a.yaml": sec}); err == nil {
+		t.Error("thème local avec du code accepté")
+	}
+}
+
 // Service hébergé : un thème du topo (du code) n'est jamais chargé, ni pour l'éditeur ni
 // pour l'aperçu (sous-domaine du service) ; le thème intégré le remplace.
 func TestHostedIgnoresTopoTheme(t *testing.T) {
