@@ -107,6 +107,8 @@ func (s *scope) handleTopo(w http.ResponseWriter, r *http.Request) {
 		"title": t.Title, "subtitle": t.Subtitle, "grading": t.System.Name(),
 		// langues publiées : la principale d'abord (aperçu, imprimerie et page Traductions dans chaque langue)
 		"lang": t.Lang, "langs": t.PublishedLangs(),
+		// nom d'une voie neuve : dans la langue du topo (c'est une donnée), non dans celle de l'interface
+		"newRouteName": i18n.T(t.Lang, "Nouvelle voie"),
 		// premiers pas : auteurs encore ceux du squelette, publication réglée
 		"authorsDefault": authorsDefault(t), "publishSet": t.Publish != nil && t.Publish.Git != "",
 		"fonts": th.Fonts, "text": th.Text, "lines": th.Lines, "bands": bands, "sectors": secs, "sites": sites, "multi": t.MultiSite(), "buildError": scrubPaths(berr),

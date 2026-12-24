@@ -1293,7 +1293,6 @@
   "Nouvelle bibliothèque": "New library",
   "Nouvelle bibliothèque…": "New library…",
   "Nouvelle page": "New page",
-  "Nouvelle voie": "New route",
   "Numéro": "Number",
   "Numéro de la voie": "Route number",
   "Numéro et total (6 / 37)": "Number and total (6 / 37)",
@@ -2029,7 +2028,7 @@
   "Voie {0} : autre départ ajouté (Ctrl+Z pour le retirer)": "Route {0}: other start added (Ctrl+Z to remove it)",
   "Voie {0} : cliquez le pied.": "Route {0}: click the foot.",
   "Voie {0} : tracée sur le zoom (cliquer pour l'y modifier)": "Route {0}: drawn on the zoom (click to edit it there)",
-  "Voie {0} créée : donnez-lui un nom (Ctrl+Z pour la retirer).": "Route {0} created: give it a name (Ctrl+Z to remove it).",
+  "Voie {0} créée : donnez-lui un nom (Échap pour passer, Ctrl+Z pour la retirer).": "Route {0} created: give it a name (Esc to skip, Ctrl+Z to remove it).",
   "Voie {0} devenue {1} : {2}.": "Route {0} became {1}: {2}.",
   "Voie {0} insérée : {1}.": "Route {0} inserted: {1}.",
   "Voie {0} insérée, les autres numéros sont inchangés.": "Route {0} inserted, the other numbers are unchanged.",
@@ -2495,6 +2494,10 @@
   "{0} voie renumérotée.": [
     "{0} route renumbered.",
     "{0} routes renumbered."
+  ],
+  "Voie choisie : fiche détaillée, {0} dégaine": [
+    "Chosen route: detailed sheet, {0} quickdraw",
+    "Chosen route: detailed sheet, {0} quickdraws"
   ],
   "{0} voie sur {1}": [
     "{0} route out of {1}",

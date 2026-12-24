@@ -225,6 +225,21 @@ try {
   await P.press('Escape', 0, 'Escape'); await sleep(200);
   ok('à la chaîne : Échap arrête', await P.ev(`${E}.S.mode`) === 'select');
   await P.ev(`${E}.toggleChain()`);
+  // voie choisie : sa dégaine et son nombre de dégaines dans la ligne de la liste
+  await P.ev(`${E}.deselect()`); await sleep(200);
+  ok('liste : aucune voie marquée « choisie » sans fiche détaillée', await P.ev(`document.querySelectorAll('#routes li .tag.choice').length`) === 0);
+  await P.ev(`(${r3}).choice = { draws: 3 }; ${E}.renderAll()`); await sleep(300);
+  ok('liste : la voie choisie porte sa dégaine (3 dégaines)', await P.ev(`[...document.querySelectorAll('#routes li .tag.choice')].map(t => t.textContent).join()`) === '◆ 3');
+  // nom d'une voie neuve : dans la langue du topo (français), même quand l'interface est en anglais
+  await P.ev(`document.cookie = 'croquis-lang=en; path=/'`);
+  await P.goto(BASE + '/edit/site/demo/mur-echauffement');
+  await P.waitFor(`!!(window.__topoEditor && document.querySelector('#routes'))`); await sleep(800);
+  await P.press('f'); await sleep(300);
+  await P.press('t');
+  await at(0.3, 0.9); await at(0.31, 0.5); await P.press('Enter', 0, 'Enter'); await sleep(300);
+  const newName = await P.ev(`(${E}.S.routes.find(r => r.id === ${E}.S.sel) || {}).name`);
+  ok('interface anglaise : la voie neuve porte le nom de la langue du topo', newName === 'Nouvelle voie', String(newName));
+  await P.ev(`document.cookie = 'croquis-lang=; path=/; max-age=0'`);
   ok('aucune erreur console', P.errs.length === 0, JSON.stringify(P.errs));
 } catch (e) {
   ok('exécution', false, e.stack || String(e));

@@ -346,7 +346,6 @@
   "typst est introuvable : le PDF ne peut pas être joint": "typst cannot be found: the PDF cannot be included",
   "typst est introuvable : nécessaire pour joindre le PDF (ou décochez « Joindre le PDF »)": "typst is not installed: needed to attach the PDF (or untick “Attach the PDF”)",
   "un brouillon de page exige le périmètre page:<site>/<page>": "a page draft requires the scope page:<site>/<page>",
-  "un brouillon d'introduction exige le périmètre front": "an introduction draft requires the front scope",
   "un brouillon de secteur exige le périmètre sector:<slug>": "a sector draft requires the scope sector:<slug>",
   "un envoi des données est déjà en cours": "a data push is already in progress",
   "un envoi est déjà en cours": "a push is already in progress",
@@ -402,13 +401,15 @@
   "écriture déjà terminée": "write already finished",
   "épaisseur d'une feuille : de 0,03 à 1 mm": "sheet thickness: from 0.03 to 1 mm",
   "épaisseur du dos : de 0 à 100 mm": "spine thickness: from 0 to 100 mm",
-  "un secteur nommé « %s » existe déjà dans ce site (%s)": "a sector named “%s” already exists in this site (%s)",
-  "fichier de secteur invalide : %s": "invalid sector file: %s",
+  "Nouvelle voie": "New route",
   "fascicule introuvable": "booklet not found",
   "fascicule (%s) de %s en %s": "booklet (%s) of %s in %s",
   "fascicule (%s) de %s : %v": "booklet (%s) of %s: %v",
   "aucun fascicule pour le site %q : cochez « Fascicule des voies choisies » et choisissez des voies": "no booklet for site %q: tick \"Selected routes booklet\" and choose routes",
   "fascicule introuvable : construisez-le d'abord (Aperçu ▾)": "booklet not found: build it first (Preview ▾)",
   "thème « %s » refusé : le service hébergé n'accepte que le thème intégré, ses variantes et les réglages de la page Apparence (réglable par la page Apparence)": "theme “%s” refused: the hosted service only accepts the built-in theme, its variants and the settings of the Appearance page (adjustable on the Appearance page)",
-  "envoi dans un site : utilisez /api/site/<site>/upload": "uploading into a site: use /api/site/<site>/upload"
+  "envoi dans un site : utilisez /api/site/<site>/upload": "uploading into a site: use /api/site/<site>/upload",
+  "un brouillon d'introduction exige le périmètre front": "an introduction draft requires the front scope",
+  "un secteur nommé « %s » existe déjà dans ce site (%s)": "a sector named “%s” already exists in this site (%s)",
+  "fichier de secteur invalide : %s": "invalid sector file: %s"
 }
