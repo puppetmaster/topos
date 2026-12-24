@@ -187,7 +187,7 @@ async function publishDialog() {
   function offline() {
     const pdf = fullPDFAvailable() ? h('button', { class: 'btn', onclick: () => { close(); fullPDF(); } }, tr('PDF complet')) : null;
     const site = siteExportAvailable() ? h('button', { class: 'btn', onclick: () => { close(); siteExport(); } }, tr('Télécharger le site')) : null;
-    const books = bookletSites().map(st => h('button', { class: 'btn', onclick: () => { close(); bookletPDF(st.slug); } }, tr('Fascicule (site {0})', st.name)));
+    const books = bookletSites().flatMap(st => bookletLangs().map(l => h('button', { class: 'btn', onclick: () => { close(); bookletPDF(st.slug, l); } }, bookletLabel(st, l))));
     if (!pdf && !site && !books.length) return null;
     return h('div', { class: 'puboffline' }, h('h3', { class: 'dlgsub' }, tr('Sans compte')),
       h('p', { class: 'note' }, tr('Juste le PDF ou le site web en fichiers, à imprimer ou à déposer chez l\'hébergeur de votre choix ? Rien n\'est publié.')),

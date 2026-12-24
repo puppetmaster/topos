@@ -46,7 +46,7 @@ func (s *scope) handlePDFBuild(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&q) // corps vide ou ancien client : la principale
 	if q.Booklet != "" {
-		s.handleBookletBuild(w, r, q.Booklet)
+		s.handleBookletBuild(w, r, q.Booklet, q.Lang)
 		return
 	}
 	if q.Lang != "" {
@@ -176,11 +176,24 @@ func (s *scope) handleLangPDF(w http.ResponseWriter, r *http.Request) {
 // Fascicule des voies choisies d'un site (POST /api/pdf {booklet: <site>}) : construit à la demande dans le cache,
 // servi par GET /api/booklet/{site}. Sans publication ni compte.
 
-func (s *scope) bookletDir(site string) string {
-	return filepath.Join(s.cacheDir, "booklet-"+s.v.key+"_"+site)
+func (s *scope) bookletDir(site, lang string) string {
+	d := "booklet-" + s.v.key + "_" + site
+	if lang != "" {
+		d += "." + lang
+	}
+	return filepath.Join(s.cacheDir, d)
 }
 
-func (s *scope) handleBookletBuild(w http.ResponseWriter, r *http.Request, site string) {
+// bookletLang : langue demandée du fascicule, "" pour la principale (ou si lang est la principale) ;
+// ok faux si le topo ne publie pas cette langue.
+func bookletLang(t *model.Topo, lang string) (string, bool) {
+	if lang == "" || lang == t.Lang {
+		return "", true
+	}
+	return lang, slices.Contains(t.PublishedLangs()[1:], lang)
+}
+
+func (s *scope) handleBookletBuild(w http.ResponseWriter, r *http.Request, site, lang string) {
 	if !typstAvailable() && s.renderPDF == nil {
 		apiError(w, http.StatusNotImplemented, "typst est introuvable : installez-le pour obtenir le PDF")
 		return
@@ -198,9 +211,18 @@ func (s *scope) handleBookletBuild(w http.ResponseWriter, r *http.Request, site 
 		apiError(w, http.StatusUnprocessableEntity, "%v", err)
 		return
 	}
-	tb := pdf.BookletTopo(t, site)
+	lang, ok := bookletLang(t, lang)
+	if !ok {
+		apiError(w, 400, "langue %q non publiée par ce topo", lang)
+		return
+	}
+	if !t.PDF.Booklet {
+		apiError(w, 400, "le fascicule des voies choisies n'est pas activé : cochez « Fascicule des voies choisies » dans les réglages du topo")
+		return
+	}
+	tb := pdf.BookletTopo(t.Localized(lang), site)
 	if tb == nil {
-		apiError(w, 400, "aucun fascicule pour le site %q : cochez « Fascicule des voies choisies » et choisissez des voies", site)
+		apiError(w, 400, "aucun fascicule pour le site %q : choisissez d'abord des voies (« Voie choisie » dans la fiche d'une voie)", site)
 		return
 	}
 	if !s.v.printMu.TryLock() {
@@ -209,7 +231,7 @@ func (s *scope) handleBookletBuild(w http.ResponseWriter, r *http.Request, site 
 	}
 	defer s.v.printMu.Unlock()
 	start := time.Now()
-	dir := s.bookletDir(site)
+	dir := s.bookletDir(site, lang)
 	if err := safefs.Adopt(dir); err != nil {
 		apiError(w, 500, "%v", err)
 		return
@@ -225,13 +247,17 @@ func (s *scope) handleBookletBuild(w http.ResponseWriter, r *http.Request, site 
 		if r.Context().Err() != nil {
 			return // le client est parti
 		}
-		s.logf("fascicule (%s) de %s : %v", site, s.v.key, err)
+		s.logf("fascicule (%s) de %s : %v", site+langSuffix(lang), s.v.key, err)
 		apiError(w, http.StatusUnprocessableEntity, "%v", err)
 		return
 	}
-	s.logf("fascicule (%s) de %s en %s", site, s.v.key, time.Since(start).Round(time.Millisecond))
+	s.logf("fascicule (%s) de %s en %s", site+langSuffix(lang), s.v.key, time.Since(start).Round(time.Millisecond))
+	u := "/api/booklet/" + site + "?"
+	if lang != "" {
+		u += "lang=" + lang + "&"
+	}
 	writeJSON(w, 200, map[string]any{
-		"url": "/api/booklet/" + site + "?v=" + strconv.FormatInt(time.Now().UnixMilli(), 36),
+		"url": u + "v=" + strconv.FormatInt(time.Now().UnixMilli(), 36),
 		"api": true, "ms": time.Since(start).Milliseconds(),
 	})
 }
@@ -247,12 +273,17 @@ func (s *scope) handleBooklet(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 404, "%v", err)
 		return
 	}
-	tb := pdf.BookletTopo(t, site)
+	lang, ok := bookletLang(t, r.URL.Query().Get("lang"))
+	if !ok {
+		apiError(w, 404, "fascicule introuvable")
+		return
+	}
+	tb := pdf.BookletTopo(t.Localized(lang), site)
 	if tb == nil {
 		apiError(w, 404, "fascicule introuvable")
 		return
 	}
-	p := filepath.Join(s.bookletDir(site), tb.FileBase()+".pdf")
+	p := filepath.Join(s.bookletDir(site, lang), tb.FileBase()+".pdf")
 	if _, err := os.Stat(p); err != nil {
 		apiError(w, http.StatusNotFound, "fascicule introuvable : construisez-le d'abord (Aperçu ▾)")
 		return
@@ -261,4 +292,12 @@ func (s *scope) handleBooklet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `inline; filename="`+tb.FileBase()+`.pdf"`)
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeFile(w, r, p)
+}
+
+// langSuffix : " en" après le site, pour les journaux ("" : langue principale).
+func langSuffix(lang string) string {
+	if lang == "" {
+		return ""
+	}
+	return ", " + lang
 }
