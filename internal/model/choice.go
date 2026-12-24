@@ -223,9 +223,9 @@ const (
 	choiceZoomHalf  = 0.42 // idem : demi-page
 	choiceMargin    = 12.0 // marge de la page, mm (A4)
 	choiceGap       = 7.0  // espace entre deux demi-pages, mm
-	// ChoiceMinFill : en deçà, la photo réduite pour montrer tout le cadre couvre moins de cette part de la largeur
-	// de la boîte du gros plan : la fiche montre une petite photo cernée de blanc.
-	ChoiceMinFill = 0.75
+	// ChoiceMinFill : en deçà, la photo réduite pour montrer tout le cadre d'une demi-page couvre moins de cette part
+	// de la largeur de la boîte du gros plan : la fiche passe en pleine page (cadres aux proportions de l'éditeur : jamais).
+	ChoiceMinFill = 0.7
 )
 
 // ChoiceZone : la partie nette du gros plan d'une fiche (largeur, hauteur en mm : hors du fondu et des marges de la
@@ -258,3 +258,7 @@ func (t *Topo) ChoiceFill(full bool, aspect float64, frame [4]float64) float64 {
 	sw, sh, w := t.ChoiceZone(full)
 	return math.Min(sw/frame[2], sh*aspect/frame[3]) / w
 }
+
+// ChoiceTallFrame : le cadre occupe presque toute la hauteur de la photo, même en pleine page (photo à fond perdu
+// sur toute la hauteur du papier) : le tracé frôlerait les bords haut et bas de la page.
+func ChoiceTallFrame(frame [4]float64) bool { return frame[3] > 0.94 }

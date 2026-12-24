@@ -1,10 +1,6 @@
 package model
 
 import (
-	"bytes"
-	"image"
-	"image/jpeg"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -186,33 +182,19 @@ func TestChoiceZoneFill(t *testing.T) {
 	}
 }
 
-func TestCheckChoiceFrameTooTall(t *testing.T) {
-	sector := func(draws int) string {
-		return "name: S\nphotos:\n  - { id: main, file: ../images/p.jpg }\nroutes:\n  - { num: \"1\", name: V, grade: 6a, choice: { draws: " + string(rune('0'+draws)) + " },\n      line: { photo: main, points: [[0.5, 0.95], [0.52, 0.5], [0.5, 0.05]] } }\n"
+// Une demi-page au zoom trop haut passe d'elle-même en pleine page (voir le PDF) : le contrôle ne signale plus que
+// le cadre de toute la hauteur de la photo, mal rendu même en pleine page.
+func TestChoiceTallFrame(t *testing.T) {
+	if !ChoiceTallFrame([4]float64{0.3, 0.01, 0.3, 0.97}) || ChoiceTallFrame([4]float64{0.3, 0.05, 0.35, 0.9}) {
+		t.Error("cadre de toute la hauteur mal reconnu")
 	}
-	for _, c := range []struct {
-		draws int
-		warn  bool
-	}{{1, true}, {3, false}} {
-		dir := tree(t, map[string]string{"topo.yaml": "format: 6\ntitle: T\n", "sites/a/site.yaml": "name: A\n", "sites/a/sectors/01-s.yaml": sector(c.draws)})
-		// photo portrait 30×40
-		img := image.NewRGBA(image.Rect(0, 0, 30, 40))
-		var b bytes.Buffer
-		if err := jpeg.Encode(&b, img, nil); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.MkdirAll(filepath.Join(dir, "sites/a/images"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "sites/a/images/p.jpg"), b.Bytes(), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		tp, err := Load(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := strings.Contains(issues(tp), "cadre du zoom est trop haut"); got != c.warn {
-			t.Errorf("%d dégaines : avertissement %v, attendu %v\n%s", c.draws, got, c.warn, issues(tp))
-		}
+	sector := "name: S\nroutes:\n  - { num: \"1\", name: V, grade: 6a, choice: { draws: 1, frame: [0.3, 0.0, 0.3, 1.0] },\n      line: { photo: main, points: [[0.5, 0.95], [0.5, 0.05]] } }\nphotos:\n  - { id: main, file: ../images/p.jpg }\n"
+	dir := tree(t, map[string]string{"topo.yaml": "format: 6\ntitle: T\n", "sites/a/site.yaml": "name: A\n", "sites/a/sectors/01-s.yaml": sector, "sites/a/images/p.jpg": ""})
+	tp, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(issues(tp), "presque toute la hauteur") {
+		t.Errorf("avertissement absent :\n%s", issues(tp))
 	}
 }

@@ -114,6 +114,11 @@ func choiceSheets(rc *render.Context, st *model.Site, s *model.Sector, key, imgP
 			return nil, err
 		}
 		sh.Zoom = z
+		// une demi-page dont la photo, réduite pour montrer tout le cadre, ne couvrirait pas sa boîte : pleine page
+		if z != nil && !sh.Full && z.Photo.Width > 0 && z.Photo.Height > 0 &&
+			rc.Topo.ChoiceFill(false, float64(z.Photo.Width)/float64(z.Photo.Height), z.Frame) < model.ChoiceMinFill {
+			sh.Full = true
+		}
 		out = append(out, sh)
 	}
 	return out, nil
@@ -148,7 +153,15 @@ func choiceZoom(rc *render.Context, s *model.Sector, r *model.Route, imgPrefix s
 }
 
 // sortChoices : les fiches d'un site, de la plus notée à la moins notée, dans l'ordre du topo à
-// égalité ; les pleines pages d'abord, les demi-pages ensuite se suivent deux par deux.
+// égalité ; les pleines pages d'abord (dont les demi-pages passées en pleine page faute de place pour leur zoom), les demi-pages ensuite se suivent deux par deux.
 func sortChoices(cs []ChoiceSheet) {
-	slices.SortStableFunc(cs, func(a, b ChoiceSheet) int { return cmp.Compare(b.Draws, a.Draws) })
+	slices.SortStableFunc(cs, func(a, b ChoiceSheet) int {
+		if a.Full != b.Full {
+			if a.Full {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Compare(b.Draws, a.Draws)
+	})
 }
