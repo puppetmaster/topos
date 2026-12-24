@@ -317,7 +317,7 @@ func (d *Data) sectorData(rc *render.Context, st *model.Site, s *model.Sector, k
 	for _, r := range s.Routes {
 		dr := pdfRoute(rc, st, s, r)
 		ds.Routes = append(ds.Routes, dr)
-		d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, dr.Color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, dr.Warn})
+		d.Index = append(d.Index, IndexEntry{dr.Name, dr.Num, dr.Grade, dr.Color, dr.Text, ds.Name, s.Slug, ds.Site, ds.Key, render.RouteConcerned(st, s, r)})
 	}
 	ds.Overview, ds.Parts = pdfParts(st, s, t.Lang)
 	d.Sectors = append(d.Sectors, ds)
@@ -416,7 +416,7 @@ func pdfRoute(rc *render.Context, st *model.Site, s *model.Sector, r *model.Rout
 			dr.Photos = append(dr.Photos, l.Photo)
 		}
 	}
-	dr.Warn = render.RouteWarned(st, s, r)
+	dr.Warn = render.RouteWarned(r)
 	if w := render.WarningText(r.Warning); w != "" {
 		dr.WarnText = mdtypst.Inline(w)
 	}

@@ -485,4 +485,5 @@ function magnetFind(pos, skip) {
 
 // ----- liste & formulaire -----
 // voie concernée par une interdiction : la sienne, celle du secteur ou celle du site
-function warned(r) { return !!((r.warning || '').trim() || (S.warning || '').trim() || (S.siteWarning || '').trim()); }
+// sens interdit : seulement la voie qui porte sa propre interdiction ; celle du secteur ou du site a son bandeau
+function warned(r) { return !!(r.warning || '').trim(); }

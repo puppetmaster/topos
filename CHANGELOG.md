@@ -9,6 +9,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Modifié
+- Interdictions : celle d'un secteur ou d'un site n'est plus répétée par un sens interdit à côté de chaque voie, sur la
+  photo et dans la liste ; son bandeau suffit. Le sens interdit reste sur les voies qui portent leur propre
+  interdiction, et l'index des voies marque toujours toutes les voies concernées.
+
 ### Corrigé
 - Départ variant : une variante qui part à côté d'une voie et la rejoint plus haut finissait sur un relais, au lieu de
   se fondre dans la voie comme une variante qui la quitte. Elle a maintenant une arrivée commune (`join: { route, point }`

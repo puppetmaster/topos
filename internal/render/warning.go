@@ -123,10 +123,17 @@ func sectorZoneTexts(s *model.Sector) []string {
 	return out
 }
 
-// RouteWarned indique que la voie est concernée par un avertissement : le sien,
-// celui de son secteur ou celui de son site.
-func RouteWarned(st *model.Site, s *model.Sector, r *model.Route) bool {
-	return (st != nil && WarningText(st.Warning) != "") || WarningText(s.Warning) != "" || WarningText(r.Warning) != ""
+// RouteWarned indique que la voie porte elle-même un avertissement : elle reçoit alors le
+// petit sens interdit, sur la photo et dans les listes. Celui de son secteur ou de son site
+// ne marque pas chaque voie : le bandeau du secteur (ou du site) suffit.
+func RouteWarned(r *model.Route) bool {
+	return WarningText(r.Warning) != ""
+}
+
+// RouteConcerned indique que la voie est concernée par un avertissement : le sien, celui de
+// son secteur ou celui de son site. Sert aux index des voies, loin du bandeau du secteur.
+func RouteConcerned(st *model.Site, s *model.Sector, r *model.Route) bool {
+	return (st != nil && WarningText(st.Warning) != "") || WarningText(s.Warning) != "" || RouteWarned(r)
 }
 
 // SectorHasWarning indique qu'au moins un avertissement touche le secteur (site, secteur ou une voie).
