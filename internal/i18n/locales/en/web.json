@@ -2595,5 +2595,18 @@
   "✓ Tout est sauvegardé.": "✓ Everything is backed up.",
   "✓ Tout est tracé": "✓ Everything is drawn",
   "✓ À jour avec la sauvegarde en ligne (vérifié à ": "✓ Up to date with the online backup (checked at ",
-  "✥ À la main": "✥ By hand"
+  "✥ À la main": "✥ By hand",
+  "nom": "name",
+  "description": "description",
+  "accès": "approach",
+  "orientation": "orientation",
+  "avertissement": "warning",
+  "illustrations": "illustrations",
+  "abréviation": "abbreviation",
+  "mise en page PDF": "PDF layout",
+  "photos du PDF": "PDF photo layout",
+  "sauts de page": "page breaks",
+  "voies voisines": "neighbouring routes",
+  "ordre des photos": "photo order",
+  "autres changements": "other changes"
 }

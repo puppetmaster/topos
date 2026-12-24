@@ -114,6 +114,8 @@ func DiffSector(old, new []byte) (SectorDiff, error) {
 	}{
 		{"nom", a.Name, b.Name}, {"description", a.Description, b.Description}, {"accès", a.Approach, b.Approach},
 		{"orientation", a.Orientation, b.Orientation}, {"avertissement", a.Warning, b.Warning},
+		{"abréviation", a.Abbr, b.Abbr}, {"mise en page PDF", a.PDFLayout, b.PDFLayout}, {"photos du PDF", a.PDFPhotos, b.PDFPhotos},
+		{"sauts de page", strings.Join(a.PageBreaks, ","), strings.Join(b.PageBreaks, ",")},
 	} {
 		if strings.TrimSpace(f.va) != strings.TrimSpace(f.vb) {
 			d.Fields = append(d.Fields, f.label)
@@ -121,6 +123,9 @@ func DiffSector(old, new []byte) (SectorDiff, error) {
 	}
 	if !reflect.DeepEqual(illFiles(a), illFiles(b)) {
 		d.Fields = append(d.Fields, "illustrations")
+	}
+	if yamlOf(a.Borders) != yamlOf(b.Borders) {
+		d.Fields = append(d.Fields, "voies voisines")
 	}
 	// photos et annotations
 	pa, pb := map[string]*Photo{}, map[string]*Photo{}
@@ -140,11 +145,22 @@ func DiffSector(old, new []byte) (SectorDiff, error) {
 			d.Photos = append(d.Photos, "− "+id)
 			continue
 		}
-		if p2.File != a.Photos[i].File {
+		// fichier, légende, crédit, sous-secteur, zoom… : tout sauf les annotations, comptées à part
+		x, y := a.Photos[i], *p2
+		x.Annotations, y.Annotations = nil, nil
+		if yamlOf(x) != yamlOf(y) {
 			d.Photos = append(d.Photos, "≠ "+id)
 		}
 		if !reflect.DeepEqual(cleanAnnotations(a.Photos[i].Annotations), cleanAnnotations(p2.Annotations)) {
 			d.Annotations = append(d.Annotations, id)
+		}
+	}
+	if len(d.Photos) == 0 && len(a.Photos) == len(b.Photos) {
+		for i := range a.Photos {
+			if a.Photos[i].ID != b.Photos[i].ID {
+				d.Fields = append(d.Fields, "ordre des photos")
+				break
+			}
 		}
 	}
 	// voies
@@ -195,7 +211,20 @@ func DiffSector(old, new []byte) (SectorDiff, error) {
 			d.Removed = append(d.Removed, RouteRef{r.Num, r.Name})
 		}
 	}
+	// repli : une différence que les rubriques ci-dessus ne nomment pas (mise en forme du YAML exclue)
+	if d.Empty() && yamlOf(a) != yamlOf(b) {
+		d.Fields = append(d.Fields, "autres changements")
+	}
 	return d, nil
+}
+
+// yamlOf : la forme canonique d'une valeur (champs vides omis), pour comparer sans tenir compte de nil ou vide.
+func yamlOf(v any) string {
+	b, err := yaml.Marshal(v)
+	if err != nil {
+		return fmt.Sprintf("%#v", v)
+	}
+	return string(b)
 }
 
 func illFiles(s *Sector) []string {

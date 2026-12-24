@@ -78,3 +78,37 @@ routes:
 		t.Error("YAML invalide accepté")
 	}
 }
+
+// Les champs que le diff ne nommait pas (abréviation, mise en page PDF, légendes, ordre des photos…) sont relevés ;
+// à défaut, « autres changements » : jamais « aucun changement » pour un contenu qui a changé.
+func TestDiffSectorOtherFields(t *testing.T) {
+	base := `name: S
+photos:
+  - { id: a, file: ../images/a.jpg }
+  - { id: b, file: ../images/b.jpg }
+routes: []
+`
+	for name, c := range map[string]struct{ new, want string }{
+		"abréviation":   {strings.Replace(base, "name: S\n", "name: S\nabbr: Pil\n", 1), "abréviation"},
+		"mise en page":  {strings.Replace(base, "name: S\n", "name: S\npdf_layout: wide\n", 1), "mise en page PDF"},
+		"photos du PDF": {strings.Replace(base, "name: S\n", "name: S\npdf_photos: row\n", 1), "photos du PDF"},
+		"sauts":         {strings.Replace(base, "routes: []", "page_breaks: [\"3\"]\nroutes: []", 1), "sauts de page"},
+		"ordre":         {"name: S\nphotos:\n  - { id: b, file: ../images/b.jpg }\n  - { id: a, file: ../images/a.jpg }\nroutes: []\n", "ordre des photos"},
+		"légende":       {strings.Replace(base, "{ id: a, file: ../images/a.jpg }", "{ id: a, file: ../images/a.jpg, caption: Vue }", 1), ""},
+	} {
+		d, err := DiffSector([]byte(base), []byte(c.new))
+		if err != nil {
+			t.Fatalf("%s : %v", name, err)
+		}
+		if d.Empty() {
+			t.Errorf("%s : aucun changement relevé", name)
+			continue
+		}
+		if c.want != "" && !strings.Contains(strings.Join(d.Fields, ","), c.want) {
+			t.Errorf("%s : champs %v, attendu %q", name, d.Fields, c.want)
+		}
+	}
+	if same, _ := DiffSector([]byte(base), []byte(base+"# commentaire\n")); !same.Empty() {
+		t.Errorf("commentaire seul : %+v", same)
+	}
+}
