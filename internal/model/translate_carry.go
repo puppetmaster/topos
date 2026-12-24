@@ -50,6 +50,9 @@ func (st *Site) TextSlots() map[string]string {
 				pk := rk + "pitch/" + strconv.Itoa(j) + "/"
 				m[pk+"name"], m[pk+"description"] = p.Name, p.Description
 			}
+			if ch := r.Choice; ch != nil {
+				m[rk+"choice/why"], m[rk+"choice/crux"], m[rk+"choice/tips"] = ch.Why, ch.Crux, ch.Tips
+			}
 		}
 	}
 	return m
