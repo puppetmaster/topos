@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.23.0] - 2026-12-24
+
 ### Ajouté
 - Site : aperçu quand on partage le lien d'une page (balises Open Graph : titre, description, photo du secteur ou du
   site, langue) et `sitemap.xml` avec les pages de chaque langue (plus `robots.txt` à la racine d'un domaine). L'image
@@ -1063,7 +1065,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.22.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/puppetmaster/topos/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/puppetmaster/topos/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/puppetmaster/topos/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/puppetmaster/topos/compare/v0.19.1...v0.20.0
