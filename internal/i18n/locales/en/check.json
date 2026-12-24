@@ -155,6 +155,7 @@
   "choice.%s : %d caractères, %d au plus": "choice.%s: %d characters, %d at most",
   "choice.draws %d : de %d à %d dégaines": "choice.draws %d: from %d to %d quickdraws",
   "choice.frame %v : cadre hors de la photo ([x, y, largeur, hauteur] en fractions, côtés de %g au moins)": "choice.frame %v: frame outside the photo ([x, y, width, height] as fractions, sides of %g at least)",
+  "le nom « %s » est celui d'une voie neuve en %s, et le topo est en %s : renommez la voie": "the name “%s” is the default name of a new route in %s, and the topo is in %s: rename the route",
   "choice.frame ignoré : la voie n'a pas de tracé principal (line)": "choice.frame ignored: the route has no main line (line)",
   "contrôle après conversion : %d site(s), %d voie(s) au lieu de %d (conversion annulée)": "check after conversion: %d site(s), %d route(s) instead of %d (conversion cancelled)",
   "contrôle après conversion : %s (conversion annulée)": "check after conversion: %s (conversion cancelled)",

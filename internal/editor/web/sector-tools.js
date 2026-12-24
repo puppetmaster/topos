@@ -84,10 +84,14 @@ function startDraw(r) {
   el.stage.focus && el.stage.focus();
 }
 
+// Nom d'une voie neuve : écrit dans le fichier, donc dans la langue du topo (le serveur la traduit : newRouteName de
+// /api/topo), non dans celle de l'interface.
+const newRouteName = () => (topo && topo.newRouteName) || 'Nouvelle voie';
+
 // Outil Tracer sans voie choisie : le premier clic crée la voie (numéro suivant), dans la même étape d'annulation
 // que son premier point. Son nom se saisit à la fin du tracé.
 function newDrawnRoute() {
-  const nr = mkRoute({ id: uid++, num: nextNum(), name: tr('Nouvelle voie'), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
+  const nr = mkRoute({ id: uid++, num: nextNum(), name: newRouteName(), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
   applyGrade(nr);
   S.routes.push(nr);
   selectRoute(nr.id);
@@ -130,7 +134,7 @@ function finishDraw(force) {
   if (!fresh) { if (n >= 2) toast(tr('Tracé terminé (Ctrl+Z pour le défaire)')); return; }
   const inp = $('#f-name'); if (inp) { inp.focus(); inp.select(); }
   const sug = placeNum(r);
-  toast(tr('Voie {0} créée : donnez-lui un nom (Ctrl+Z pour la retirer).', r.num), '', !sug ? null : { label: tr('Numéroter {0} (à sa place)', sug.num), onclick: () => {
+  toast(tr('Voie {0} créée : donnez-lui un nom (Échap pour passer, Ctrl+Z pour la retirer).', r.num), '', !sug ? null : { label: tr('Numéroter {0} (à sa place)', sug.num), onclick: () => {
     const s2 = S.routes.includes(r) ? placeNum(r) : null;
     if (!s2) return toast(tr('Le numéro de cette voie n\'est plus à changer.'), 'warn');
     const avant = r.num;
@@ -403,7 +407,7 @@ function addRoute(keepMode) {
   let plan = i >= 0 && i < S.routes.length - 1 ? Renum.planInsert(S.routes, S.routes[i].num) : null;
   if (plan && Renum.conflicts(S.routes, plan.changes)) plan = null; // jamais de doublon : numéro suivant, sans décalage
   const changes = plan ? plan.changes : [];
-  const nr = mkRoute({ id: uid++, num: plan ? plan.num : nextNum(), name: tr('Nouvelle voie'), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
+  const nr = mkRoute({ id: uid++, num: plan ? plan.num : nextNum(), name: newRouteName(), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
   applyNums(changes);
   applyGrade(nr);
   S.routes.splice(i >= 0 ? i + 1 : S.routes.length, 0, nr);
@@ -436,7 +440,7 @@ function addVariant() {
   pushHistory();
   let at = S.routes.indexOf(r);
   for (let j = at + 1; j < S.routes.length; j++) { const q = Renum.parse(S.routes[j].num); if (q && q.base === p.base && q.suffix) at = j; else break; }
-  const nr = mkRoute({ id: uid++, num: Renum.fmt(p.base, s), name: tr('Nouvelle voie'), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
+  const nr = mkRoute({ id: uid++, num: Renum.fmt(p.base, s), name: newRouteName(), grade: '', description: '', warning: '', openers: [], status: '', length: 0, pitches: [], band: '?', color: unknownBand().color, text: unknownBand().text, lines: [] });
   applyGrade(nr);
   S.routes.splice(at + 1, 0, nr);
   selectRoute(nr.id);

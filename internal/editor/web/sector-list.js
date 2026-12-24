@@ -6,6 +6,14 @@
 
 // photos de la voie : rien si elle n'est tracée que sur la photo affichée ; « photo 2 » si elle l'est ailleurs
 // seulement ; « photos 1, 2 » si elle l'est sur plusieurs (la photo affichée en gras)
+// voie choisie (fiche détaillée au PDF et au fascicule) : sa dégaine et le nombre de dégaines, dans la ligne de la liste
+function choiceTag(r) {
+  const n = r.choice && r.choice.draws > 0 ? r.choice.draws : 0;
+  if (!n) return null;
+  const t = trn(n, 'Voie choisie : fiche détaillée, {0} dégaine', 'Voie choisie : fiche détaillée, {0} dégaines', n);
+  return h('span', { class: 'tag choice', title: t, 'aria-label': t }, '◆ ' + n);
+}
+
 function lineTag(r) {
   const tp = tracedPhotos(r);
   if (!tp.length) {
@@ -103,6 +111,7 @@ function renderList() {
       h('span', { class: 'pill', style: { background: r.color, color: r.text } }, r.num),
       h('span', { class: 'nm' }, r.name || tr('(sans nom)')),
       warned(r) ? warnSign() : null,
+      choiceTag(r),
       lineTag(r),
       r.status === 'project' ? h('span', { class: 'tag', title: tr('projet') }, tr('projet')) : null,
       r.status === 'closed' ? h('span', { class: 'tag closed', title: tr('voie fermée') }, tr('Fermée')) : null,
