@@ -83,11 +83,16 @@ var assetExts = map[string]bool{
 
 // fontLicense : licence d'une police (web/assets/fonts/OFL*.txt, LICENSE*.txt),
 // seul texte publié avec les polices, comme l'exigent l'OFL et la licence Apache.
-var fontLicense = regexp.MustCompile(`^web/assets/fonts/(OFL|LICENSE)[A-Za-z0-9._-]*\.txt$`)
+// Celles des polices ajoutées (fonts/, variante ou thème utilisateur) partent avec elles dans assets/fonts/.
+var fontLicense = regexp.MustCompile(`^(web/assets/)?fonts/(OFL|LICENSE)[A-Za-z0-9._-]*\.txt$`)
 
 // multiOnlyAssets : feuilles du thème que seuls les topos à plusieurs sites utilisent ;
 // leur contenu est ajouté à assets/theme.css.
 var multiOnlyAssets = map[string]bool{"sites.css": true}
+
+// variantCSS : feuille propre à une variante (palette, tailles, dans web/assets/) ; son contenu est ajouté à
+// assets/theme.css, après les variables du thème, pour l'emporter sur style.css.
+const variantCSS = "variant.css"
 
 // Largeurs du srcset et qualité JPEG du site.
 var (
@@ -701,6 +706,9 @@ func (b *builder) copyAssets(css string, multi bool) error {
 			}
 		}
 	}
+	if data, err := th.ReadFile("web/assets/" + variantCSS); err == nil {
+		css += "\n" + string(data)
+	}
 	if err := safefs.WriteFile(b.root, "assets/theme.css", []byte(minifyCSS(css)), 0o644); err != nil {
 		return err
 	}
@@ -719,6 +727,9 @@ func (b *builder) copyAssets(css string, multi bool) error {
 		return safefs.WriteFile(b.root, dst, data, 0o644)
 	}
 	for _, f := range th.Files("web/assets") {
+		if f == "web/assets/"+variantCSS {
+			continue // fusionnée dans theme.css
+		}
 		if multiOnlyAssets[path.Base(f)] && (!multi || !legacySites) {
 			continue // fusionnée dans theme.css (topos à plusieurs sites seulement)
 		}
@@ -737,6 +748,15 @@ func (b *builder) copyAssets(css string, multi bool) error {
 		}
 	}
 	for _, f := range th.Files("fonts") {
+		if fontLicense.MatchString(f) {
+			// licence d'une police ajoutée ; celles du thème embarqué sont déjà dans web/assets/fonts/
+			if _, err := th.ReadFile("web/assets/" + f); err != nil {
+				if err := copyOne(f, path.Join("assets", f)); err != nil {
+					return err
+				}
+			}
+			continue
+		}
 		if ext := strings.ToLower(path.Ext(f)); ext != ".ttf" && ext != ".woff2" && ext != ".woff" && ext != ".otf" {
 			continue
 		}

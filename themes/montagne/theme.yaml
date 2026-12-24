@@ -1,0 +1,16 @@
+# Variante « Montagne » : posée sur le thème par défaut, tons de terre et vert sapin,
+# titres à empattements carrés (Arvo), à la manière des guides alpins.
+name: montagne
+label: Montagne
+description: Vert sapin et terre de sienne, titres à empattements carrés ; l'allure d'un guide alpin.
+fonts:
+  title: Arvo
+  body: Open Sans
+pdf:
+  corners: 2
+  titles: band
+colors:
+  text: "#1f2a1f"
+  muted: "#5b6152"
+  accent: "#2f5d3a"
+  badge: "#8a4b22"

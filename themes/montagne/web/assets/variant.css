@@ -1,0 +1,9 @@
+/* Variante « Montagne » : palette du site (ajoutée à theme.css, après style.css). */
+:root {
+  --bg: #f1eee4; --surface: #fbf9f3; --fg: #1f2a1f; --muted: #5b6152; --border: #d9d3c1;
+  --ocre: #8a4b22; --ink-hero: #12190f;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #121611; --surface: #1a2019; --fg: #e9e8df; --muted: #a2a796; --border: #2b3328; --ocre: #c98a5a; }
+}
+h1, h2, h3 { letter-spacing: .01em; }

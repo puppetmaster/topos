@@ -1,0 +1,24 @@
+# Variante « Contraste » : posée sur le thème par défaut, pour la lecture difficile (soleil
+# au pied des voies, vue basse) : police Atkinson Hyperlegible, noir et blanc francs,
+# textes et tracés plus gros.
+name: contraste
+label: Contraste
+description: Police très lisible (Atkinson Hyperlegible), noir sur blanc, textes et tracés plus gros ; pour le soleil au pied des voies.
+fonts:
+  title: Atkinson Hyperlegible
+  body: Atkinson Hyperlegible
+text:
+  grade: 1.2
+  name: 1.2
+  badge: 1.2
+lines:
+  width: 1.3
+pdf:
+  scale: 1.1
+  corners: 0
+  titles: band
+colors:
+  text: "#000000"
+  muted: "#333333"
+  accent: "#003d80"
+  badge: "#000000"

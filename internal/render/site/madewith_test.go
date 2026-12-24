@@ -1,6 +1,8 @@
 package site
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -23,5 +25,32 @@ func TestWithMadeWith(t *testing.T) {
 	has := `<body><a href="` + render.MadeWithURL + `">croquis</a></body>`
 	if got := string(withMadeWith([]byte(has), p)); got != has {
 		t.Errorf("mention en double : %s", got)
+	}
+}
+
+// web/assets/variant.css rejoint assets/theme.css (pas de fichier à part) ; la licence d'une police ajoutée
+// (fonts/OFL*.txt) est publiée avec elle ; chaque page porte la mention une seule fois.
+func TestVariantCSSAndFontLicense(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "site")
+	if _, err := buildSite(t, map[string]string{
+		"theme.yaml":             "name: th\n",
+		"web/assets/variant.css": ".variante-x{color:red}",
+		"fonts/OFL-X.txt":        "licence",
+	}, out); err != nil {
+		t.Fatal(err)
+	}
+	css, err := os.ReadFile(filepath.Join(out, "assets", "theme.css"))
+	if err != nil || !strings.Contains(string(css), ".variante-x") {
+		t.Errorf("variant.css absente de theme.css : %v %s", err, css)
+	}
+	if _, err := os.Stat(filepath.Join(out, "assets", "variant.css")); err == nil {
+		t.Error("variant.css publiée à part")
+	}
+	if b, err := os.ReadFile(filepath.Join(out, "assets", "fonts", "OFL-X.txt")); err != nil || string(b) != "licence" {
+		t.Errorf("licence de police : %v %q", err, b)
+	}
+	html, err := os.ReadFile(filepath.Join(out, "index.html"))
+	if err != nil || strings.Count(string(html), `href="`+render.MadeWithURL+`"`) != 1 {
+		t.Errorf("mention sur index.html : %v", err)
 	}
 }

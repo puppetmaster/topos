@@ -318,13 +318,19 @@ Codeberg Pages).
 Un thème décide de l'allure du PDF et de la page web : polices, couleurs, marges, coins des photos. Le plus simple est
 de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md#apparence)).
 
-### Trois styles de PDF
+### Six styles
 
 | Style | Nom | Allure |
 |---|---|---|
 | Classique | `default` | titres manuscrits, couleurs vives, photos aux coins arrondis (par défaut) |
 | Sobre | `sobre` | une seule police, gris foncé au lieu des couleurs, coins carrés ; pensé pour l'impression |
 | Compact | `compact` | textes et marges resserrés, titres en bandeau : plus de voies par page |
+| Montagne | `montagne` | vert sapin et terre de sienne, titres à empattements carrés (Arvo) : l'allure d'un guide alpin |
+| Contraste | `contraste` | police très lisible (Atkinson Hyperlegible), noir sur blanc, textes et tracés plus gros : pour le soleil au pied des voies |
+| Vintage | `vintage` | encre sépia, titres et textes façon machine à écrire (Special Elite, Courier Prime), coins carrés : l'allure d'un vieux topo |
+
+Chaque style vaut pour le PDF et pour la page web (polices, couleurs ; Montagne, Contraste et Vintage changent aussi le
+fond et le texte du site, en clair comme en sombre).
 
 Le format du papier (A4 ou A5) et l'orientation sont des réglages du topo : un topo de poche combine par exemple le
 style Compact et le format A5.
@@ -374,7 +380,9 @@ pdf:
 ```
 
 On peut aller plus loin en ajoutant au thème ses propres fichiers : gabarit Typst (`typst/topo.typ`), gabarits de la
-page web (`web/*.html.tmpl`), feuille de style, script, polices (`fonts/`, en `.ttf` ou `.otf`). Tout fichier absent
+page web (`web/*.html.tmpl`), feuille de style, script, polices (`fonts/`, en `.ttf` ou `.otf`, avec leur licence
+`OFL*.txt` ou `LICENSE*.txt`, publiée avec elles). `web/assets/variant.css` s'ajoute à la feuille du thème par défaut
+au lieu de la remplacer : de quoi changer la palette du site sans recopier `style.css`. Tout fichier absent
 est repris du thème par défaut. Le plus simple : copier `themes/default` et ne garder que ce que l'on modifie. La
 référence commentée de toutes les clés est [themes/default/theme.yaml](../../themes/default/theme.yaml).
 

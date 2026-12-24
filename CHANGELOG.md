@@ -9,6 +9,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+### Ajouté
+- Trois nouveaux styles, pour le PDF et la page web : **Montagne** (vert sapin et terre de sienne, titres Arvo),
+  **Contraste** (Atkinson Hyperlegible, noir sur blanc, textes et tracés plus gros, pour le soleil au pied des voies)
+  et **Vintage** (encre sépia, Special Elite et Courier Prime, façon vieux topo tapé à la machine). Ils se choisissent
+  dans l'onglet Apparence ou par `theme:` dans topo.yaml.
+- Thèmes : `web/assets/variant.css` s'ajoute à la feuille de style du site au lieu de la remplacer ; les licences des
+  polices ajoutées (`fonts/OFL*.txt`, `LICENSE*.txt`) sont publiées avec elles.
+
 ### Modifié
 - Mention « Réalisé avec croquis » : sur tous les documents, le fascicule des voies choisies compris, avec un lien vers
   le site de croquis (au lieu du dépôt GitHub). Un thème à vous dont le gabarit l'omet la reçoit quand même, en fin de
