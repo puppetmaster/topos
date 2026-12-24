@@ -159,6 +159,7 @@
   "contrôle après conversion : %d site(s), %d voie(s) au lieu de %d (conversion annulée)": "check after conversion: %d site(s), %d route(s) instead of %d (conversion cancelled)",
   "contrôle après conversion : %s (conversion annulée)": "check after conversion: %s (conversion cancelled)",
   "contrôle après conversion : %w (conversion annulée)": "check after conversion: %w (conversion cancelled)",
+  "%w ; annulation incomplète, vérifiez le dossier : %w": "%w; rollback incomplete, check the folder: %w",
   "contrôle après création : %w (création annulée)": "check after creation: %w (creation cancelled)",
   "contrôle après duplication : %w (duplication annulée)": "check after duplication: %w (duplication cancelled)",
   "contrôle avant mise en place : %w (conversion annulée, rien n'a été créé)": "check before installing: %w (conversion cancelled, nothing was created)",
