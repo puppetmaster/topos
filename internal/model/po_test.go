@@ -128,7 +128,7 @@ func TestPORefused(t *testing.T) {
 	head := "msgid \"\"\nmsgstr \"Language: en\\n\"\n\n"
 	for name, c := range map[string]struct{ po, lang string }{
 		"autre langue": {head, "de"},
-		"msgctxt":      {head + "msgctxt \"site/ailleurs\"\nmsgid \"x\"\nmsgstr \"y\"\n", ""},
+		"msgctxt":      {head + "msgctxt \"bogus\"\nmsgid \"x\"\nmsgstr \"y\"\n", ""},
 		"pluriel":      {head + "msgid \"x\"\nmsgid_plural \"xs\"\nmsgstr[0] \"y\"\n", ""},
 		"illisible":    {head + "msgid \"x\nmsgstr \"y\"\n", ""},
 		"sans langue":  {"msgctxt \"topo\"\nmsgid \"x\"\nmsgstr \"y\"\n", ""},
@@ -203,5 +203,48 @@ func TestPOImportFuzzyFile(t *testing.T) {
 	}
 	if topo, _ = Load(dir); topo.IntroTr["en"].Stale(topo.Intro) {
 		t.Error("intro revue toujours à revoir")
+	}
+}
+
+// Un contexte de forme inconnue à la fin du catalogue : rien n'est écrit, même pour les entrées valides avant lui.
+func TestImportPOAtomic(t *testing.T) {
+	dir := bilingualDemo(t)
+	po := exportPO(t, dir)
+	po = strings.Replace(po, "msgstr \"A small roof halfway up.\"", "msgstr \"A small roof at mid-height.\"", 1)
+	po += "\nmsgctxt \"bogus\"\nmsgid \"x\"\nmsgstr \"y\"\n"
+	before := snapshot(t, dir)
+	topo, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := topo.ImportPO(strings.NewReader(po), ""); err == nil {
+		t.Fatal("contexte inconnu accepté")
+	}
+	if after := snapshot(t, dir); after != before {
+		t.Error("écriture partielle malgré l'erreur")
+	}
+}
+
+// Une page ou un site supprimé depuis l'export : son contexte est obsolète, le reste du catalogue est importé.
+func TestImportPODeletedPage(t *testing.T) {
+	dir := bilingualDemo(t)
+	po := exportPO(t, dir)
+	po = strings.Replace(po, "msgstr \"A small roof halfway up.\"", "msgstr \"A small roof at mid-height.\"", 1)
+	po += "\nmsgctxt \"file/page/demo/disparue\"\nmsgid \"x\"\nmsgstr \"y\"\n"
+	po += "\nmsgctxt \"site/disparu\"\nmsgid \"x\"\nmsgstr \"y\"\n"
+	topo, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, res, err := topo.ImportPO(strings.NewReader(po), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Written != 1 || len(res.Obsolete) != 2 {
+		t.Errorf("bilan : %+v", res)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "sites", "demo", "i18n", "en.yaml"))
+	if !strings.Contains(string(b), "A small roof at mid-height.") {
+		t.Errorf("traduction non écrite :\n%s", b)
 	}
 }

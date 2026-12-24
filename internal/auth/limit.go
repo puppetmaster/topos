@@ -10,6 +10,9 @@ import (
 // ErrTooManyAttempts : trop d'échecs de connexion récents (adresse IP ou compte).
 var ErrTooManyAttempts = i18n.New("trop de tentatives de connexion : patientez quelques minutes avant de réessayer")
 
+// ErrTooManyRequests : trop de demandes récentes sur une page à coût (réinitialisation, invitation).
+var ErrTooManyRequests = i18n.New("trop de demandes : patientez quelques minutes avant de réessayer")
+
 // Limiter compte les échecs par clé (adresse IP, adresse e-mail) sur une fenêtre
 // glissante : au-delà de Max échecs dans la fenêtre, la clé est bloquée jusqu'à ce que
 // le plus ancien sorte de la fenêtre. Sûr pour un usage concurrent.
@@ -83,4 +86,23 @@ func (l *Limiter) Reset(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	delete(l.fails, key)
+}
+
+// Hit compte une demande pour key et dit si elle passe : faux quand la clé a déjà Max
+// demandes dans la fenêtre (la demande refusée n'est pas comptée). Test et inscription
+// sont atomiques. Clé vide : toujours acceptée.
+func (l *Limiter) Hit(key string) bool {
+	if key == "" {
+		return true
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	l.prune(now)
+	fs := l.recent(key, now)
+	if len(fs) >= l.max {
+		return false
+	}
+	l.fails[key] = append(fs, now)
+	return true
 }

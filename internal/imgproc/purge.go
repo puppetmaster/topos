@@ -40,8 +40,9 @@ const (
 	staleTmp        = time.Hour // un fichier temporaire abandonné depuis aussi longtemps est supprimé
 )
 
-// variantName reconnaît les seuls fichiers que la purge a le droit de supprimer.
-var variantName = regexp.MustCompile(`^[0-9a-f]{24}-[0-9]+\.jpg$`)
+// variantName reconnaît les seuls fichiers que la purge a le droit de supprimer : variantes JPEG, variantes
+// détourées (PNG) et marqueurs « ne se détoure pas » (-nocut).
+var variantName = regexp.MustCompile(`^[0-9a-f]{24}-([0-9]+\.(jpg|png)|nocut)$`)
 
 // PurgeResult : bilan d'une purge.
 type PurgeResult struct {

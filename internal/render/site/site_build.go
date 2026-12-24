@@ -314,7 +314,7 @@ func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *
 	if g == "" {
 		g = "?"
 	}
-	op := "" // pas d'ouvreur : rien (« Inconnu » sur chaque ligne n'était que du bruit) ; le PDF garde « Inconnu »
+	op := "" // pas d'ouvreur : rien (« Inconnu » sur chaque ligne n'était que du bruit)
 	if len(r.Openers) > 0 {
 		op = strings.Join(r.Openers, ", ")
 	}

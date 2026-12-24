@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -326,5 +327,66 @@ func TestLoginLimit(t *testing.T) {
 	}
 	if c := login("198.51.100.10", "autre-"+mail, "mauvais-mot-de-passe"); c != 401 {
 		t.Errorf("autre adresse : %d", c)
+	}
+}
+
+type fakeMailer struct{ n atomic.Int64 }
+
+func (m *fakeMailer) Send(context.Context, string, string, string) error { m.n.Add(1); return nil }
+
+func TestForgotRateLimited(t *testing.T) {
+	dsn := os.Getenv("TOPO_TEST_PG")
+	if dsn == "" {
+		t.Skip("TOPO_TEST_PG absent")
+	}
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err := pgstore.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	mm := &fakeMailer{}
+	h, err := hosting.New(ctx, hosting.Config{Pool: pool, BaseURL: "https://" + base, CacheDir: t.TempDir(), Mailer: mm})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	email := fmt.Sprintf("oubli%d@exemple.org", time.Now().UnixNano()%1e9)
+	if _, err := auth.New(pool).CreateUser(ctx, email, "Oubli", false); err != nil {
+		t.Fatal(err)
+	}
+	post := func(ip, addr string) int {
+		r := httptest.NewRequest("POST", "https://"+base+"/mot-de-passe-oublie", strings.NewReader(url.Values{"email": {addr}}.Encode()))
+		r.Host = base
+		r.RemoteAddr = ip + ":4000"
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", "https://"+base)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	// par adresse e-mail : réponse identique, mais au plus 3 envois
+	for i := 0; i < 6; i++ {
+		if c := post(fmt.Sprintf("203.0.113.%d", i+1), email); c != 200 {
+			t.Fatalf("demande %d : %d", i, c)
+		}
+	}
+	time.Sleep(200 * time.Millisecond) // envoi en arrière-plan
+	if n := mm.n.Load(); n != 3 {
+		t.Fatalf("%d e-mails envoyés (attendu 3)", n)
+	}
+	// par adresse IP : 429 après 10 demandes
+	got429 := false
+	for i := 0; i < 15; i++ {
+		if post("198.51.100.9", fmt.Sprintf("x%d@exemple.org", i)) == http.StatusTooManyRequests {
+			got429 = true
+		}
+	}
+	if !got429 {
+		t.Fatal("aucun 429 après une rafale depuis la même adresse")
 	}
 }

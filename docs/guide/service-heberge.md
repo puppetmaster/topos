@@ -23,12 +23,12 @@ Un **espace** est une bibliothèque en ligne : ses topos et ses sites, avec sa p
 
 | Rôle | Peut… |
 |---|---|
-| **lecteur** | tout consulter : topos, aperçu PDF, historique |
-| **éditeur** | modifier les secteurs, photos, tracés et pages des sites |
-| **administrateur** | créer, renommer, supprimer topos et sites ; régler l'apparence ; publier ; gérer les membres |
-| **propriétaire** | tout, y compris les administrateurs et la suppression de l'espace |
+| **lecteur** (`viewer`) | tout consulter : topos, aperçu PDF, historique |
+| **éditeur** (`editor`) | modifier les secteurs, photos, tracés et pages des sites |
+| **administrateur** (`admin`) | créer, renommer, supprimer topos et sites ; régler l'apparence ; publier ; gérer les membres |
+| **propriétaire** (`owner`) | tout, y compris les administrateurs et la suppression de l'espace |
 
-Un rôle peut ne valoir que pour **un topo ou un site** : un équipeur peut être éditeur du seul site qu'il équipe.
+Un rôle peut ne valoir que pour **un topo ou un site** : un équipeur peut être éditeur du seul site qu'il équipe. En ligne de commande, le rôle s'écrit `viewer`, `editor`, `admin` ou `owner`, et `--topo t` ou `--site s` le restreint.
 
 ### Travailler à plusieurs
 
@@ -80,7 +80,7 @@ L'espace peut partir de zéro, ou d'un topo existant :
 
 | Besoin | Comment |
 |---|---|
-| inviter quelqu'un | page Membres de l'espace, ou `croquis-host invite <espace> <adresse> <rôle>` |
+| inviter quelqu'un | page Membres de l'espace, ou `croquis-host invite <espace> <adresse> <rôle> [--topo t \| --site s]` (rôle : `viewer`, `editor`, `admin`, `owner`) |
 | redonner un mot de passe | `croquis-host user reset <adresse>` (nouveau lien) |
 | changer le quota d'un espace | page Administration |
 | désactiver un compte | page Administration |

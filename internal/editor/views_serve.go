@@ -274,9 +274,20 @@ func (s *Server) handleMediaTopo(w http.ResponseWriter, r *http.Request) {
 	s.serveMedia(w, r, filepath.Join(s.dir, model.ToposDir, topo), rel)
 }
 
-// maxMediaWidth : plus grande réduction servie par /media/…?w=N (dernier palier de
-// MEDIA_TIERS, common.js : la photo d'un secteur zoomée).
-const maxMediaWidth = 4096
+// mediaWidths : réductions servies par /media/…?w=N : les paliers de MEDIA_TIERS (common.js, jusqu'à 4096 : la
+// photo d'un secteur zoomée), les vignettes (240, 480) et les aperçus de couverture (1600). Une largeur
+// demandée est arrondie au palier supérieur : une largeur libre laisserait un lecteur remplir le cache d'images.
+var mediaWidths = []int{240, 320, 480, 640, 1024, 1600, 2048, 4096}
+
+// mediaWidth : plus petit palier d'au moins n (n est déjà borné à 4096).
+func mediaWidth(n int) int {
+	for _, t := range mediaWidths {
+		if t >= n {
+			return t
+		}
+	}
+	return mediaWidths[len(mediaWidths)-1]
+}
 
 func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, root, rel string) {
 	if !model.IsRaster(rel) {
@@ -293,11 +304,11 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, root, rel st
 	// l'éditeur n'affiche jamais un original (mediaAt, common.js), trop lourd pour un téléphone.
 	if ws := r.URL.Query().Get("w"); ws != "" {
 		n, err := strconv.Atoi(ws)
-		if err != nil || n < 32 || n > maxMediaWidth {
+		if err != nil || n < 32 || n > mediaWidths[len(mediaWidths)-1] {
 			http.Error(w, i18n.T(i18n.WriterLang(w), "largeur invalide"), http.StatusBadRequest)
 			return
 		}
-		v, err := s.cache.Resize(full, n, 75)
+		v, err := s.cache.Resize(full, mediaWidth(n), 75)
 		if err != nil {
 			http.Error(w, i18n.T(i18n.WriterLang(w), "vignette impossible"), http.StatusUnprocessableEntity)
 			return

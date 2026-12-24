@@ -41,9 +41,14 @@ func (s *scope) handlePDFBuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var q struct {
-		Lang string `json:"lang"` // langue publiée autre que la principale (vide : la principale)
+		Lang    string `json:"lang"`    // langue publiée autre que la principale (vide : la principale)
+		Booklet string `json:"booklet"` // site dont on veut le fascicule des voies choisies (vide : le PDF complet)
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&q) // corps vide ou ancien client : la principale
+	if q.Booklet != "" {
+		s.handleBookletBuild(w, r, q.Booklet)
+		return
+	}
 	if q.Lang != "" {
 		s.handleLangPDFBuild(w, r, q.Lang)
 		return
@@ -164,6 +169,96 @@ func (s *scope) handleLangPDF(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("Content-Disposition", `inline; filename="`+tl.FileBase()+`.pdf"`)
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeFile(w, r, p)
+}
+
+// Fascicule des voies choisies d'un site (POST /api/pdf {booklet: <site>}) : construit à la demande dans le cache,
+// servi par GET /api/booklet/{site}. Sans publication ni compte.
+
+func (s *scope) bookletDir(site string) string {
+	return filepath.Join(s.cacheDir, "booklet-"+s.v.key+"_"+site)
+}
+
+func (s *scope) handleBookletBuild(w http.ResponseWriter, r *http.Request, site string) {
+	if !typstAvailable() && s.renderPDF == nil {
+		apiError(w, http.StatusNotImplemented, "typst est introuvable : installez-le pour obtenir le PDF")
+		return
+	}
+	t, th, err := s.loadView(s.v)
+	if err != nil {
+		apiError(w, http.StatusUnprocessableEntity, "%v", err)
+		return
+	}
+	if issues := previewIssues(t); len(issues) > 0 {
+		apiError(w, http.StatusUnprocessableEntity, "topo invalide : %s", issues[0])
+		return
+	}
+	if t, err = t.WithoutDrafts(); err != nil {
+		apiError(w, http.StatusUnprocessableEntity, "%v", err)
+		return
+	}
+	tb := pdf.BookletTopo(t, site)
+	if tb == nil {
+		apiError(w, 400, "aucun fascicule pour le site %q : cochez « Fascicule des voies choisies » et choisissez des voies", site)
+		return
+	}
+	if !s.v.printMu.TryLock() {
+		apiError(w, http.StatusConflict, "une construction de PDF est déjà en cours pour ce topo")
+		return
+	}
+	defer s.v.printMu.Unlock()
+	start := time.Now()
+	dir := s.bookletDir(site)
+	if err := safefs.Adopt(dir); err != nil {
+		apiError(w, 500, "%v", err)
+		return
+	}
+	var logs []string
+	rc := &render.Context{NoSystemFonts: s.noSystemFonts(), Topo: tb, Theme: th, OutDir: dir, Cache: s.cache, TypstTimeout: s.opts.TypstTimeout,
+		PDFScope: pdf.ScopeChoices, Logf: func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }}
+	renderFn := s.renderPDF
+	if renderFn == nil {
+		renderFn = (pdf.Renderer{}).Render
+	}
+	if err := renderFn(r.Context(), rc); err != nil {
+		if r.Context().Err() != nil {
+			return // le client est parti
+		}
+		s.logf("fascicule (%s) de %s : %v", site, s.v.key, err)
+		apiError(w, http.StatusUnprocessableEntity, "%v", err)
+		return
+	}
+	s.logf("fascicule (%s) de %s en %s", site, s.v.key, time.Since(start).Round(time.Millisecond))
+	writeJSON(w, 200, map[string]any{
+		"url": "/api/booklet/" + site + "?v=" + strconv.FormatInt(time.Now().UnixMilli(), 36),
+		"api": true, "ms": time.Since(start).Milliseconds(),
+	})
+}
+
+func (s *scope) handleBooklet(w http.ResponseWriter, r *http.Request) {
+	site := r.PathValue("site")
+	if !model.ValidSlug(site) {
+		apiError(w, 404, "fascicule introuvable")
+		return
+	}
+	t, _, err := s.loadView(s.v)
+	if err != nil {
+		apiError(w, 404, "%v", err)
+		return
+	}
+	tb := pdf.BookletTopo(t, site)
+	if tb == nil {
+		apiError(w, 404, "fascicule introuvable")
+		return
+	}
+	p := filepath.Join(s.bookletDir(site), tb.FileBase()+".pdf")
+	if _, err := os.Stat(p); err != nil {
+		apiError(w, http.StatusNotFound, "fascicule introuvable : construisez-le d'abord (Aperçu ▾)")
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `inline; filename="`+tb.FileBase()+`.pdf"`)
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeFile(w, r, p)
 }

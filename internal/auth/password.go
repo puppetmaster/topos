@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
@@ -42,9 +43,13 @@ func argon2id(pw, salt []byte, t, m uint32, p uint8, n uint32) []byte {
 	return argon2.IDKey(pw, salt, t, m, p, n)
 }
 
+// hashCalls compte les appels à HashPassword (crochet des tests : un jeton invalide ne doit rien coûter).
+var hashCalls atomic.Int64
+
 // HashPassword renvoie l'empreinte argon2id de pw au format PHC
 // ($argon2id$v=19$m=…,t=…,p=…$sel$empreinte).
 func HashPassword(pw string) (string, error) {
+	hashCalls.Add(1)
 	if n := utf8.RuneCountInString(pw); n < MinPassword || len(pw) > MaxPassword {
 		return "", ErrWeakPassword
 	}

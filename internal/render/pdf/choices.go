@@ -76,7 +76,7 @@ func choiceLabels(lang string) map[string]string {
 		"choice_why": i18n.K("Pourquoi on l'aime"), "choice_crux": i18n.K("Le pas clé"), "choice_tips": i18n.K("Conseils"),
 		"choice_sector": i18n.K("Dans le secteur"), "choice_route": i18n.K("Voie"), "choice_grade": i18n.K("Cotation"),
 		"choice_draws": i18n.K("Dégaines"), "choice_length": i18n.K("Longueur"), "choice_pitches": i18n.K("longueurs"),
-		"choice_orientation": i18n.K("Orientation"), "choice_by": i18n.K("ouverte par"), "choice_and": i18n.K("et"), "choice_sheet": i18n.K("Fiche {0} sur {1}"),
+		"choice_orientation": i18n.K("Orientation"), "choice_by": i18n.K("ouverte par"), "choice_and": i18n.K("et"), "choice_sheet": i18n.K("Fiche {0} sur {1}"), "choice_sheets": i18n.K("Fiches {0} sur {1}"),
 		"choice_see": i18n.K("Voir la page du secteur"),
 	}, lang)
 	for d := model.MinDraws; d <= model.MaxDraws; d++ {
@@ -87,7 +87,7 @@ func choiceLabels(lang string) map[string]string {
 
 // choiceSheets : fiches des voies choisies du secteur s (vide sans voie choisie). prep prépare la
 // photo du zoom (même nom que dans les pages du secteur : une seule image dans le PDF).
-func choiceSheets(rc *render.Context, st *model.Site, s *model.Sector, key, imgPrefix, unknownOpener string, prep func(src, name string) (string, int, int, error)) ([]ChoiceSheet, error) {
+func choiceSheets(rc *render.Context, st *model.Site, s *model.Sector, key, imgPrefix string, prep func(src, name string) (string, int, int, error)) ([]ChoiceSheet, error) {
 	var out []ChoiceSheet
 	for _, r := range s.Routes {
 		if !r.Chosen() {
@@ -96,7 +96,7 @@ func choiceSheets(rc *render.Context, st *model.Site, s *model.Sector, key, imgP
 		c := r.Choice
 		sh := ChoiceSheet{
 			Sector: s.Name, SectorKey: key, Orientation: s.Orientation, SectorRoutes: len(s.Routes),
-			Route: pdfRoute(rc, st, s, r, unknownOpener), Draws: c.Draws, Label: i18n.T(rc.Topo.Lang, model.ChoiceLabel(c.Draws)),
+			Route: pdfRoute(rc, st, s, r), Draws: c.Draws, Label: i18n.T(rc.Topo.Lang, model.ChoiceLabel(c.Draws)),
 			Full: c.FullPage(), Why: mdtypst.Blocks(c.Why), Crux: mdtypst.Blocks(c.Crux), Tips: mdtypst.Blocks(c.Tips),
 			Length: r.EffLength(), Openers: append([]string{}, r.Openers...),
 		}
