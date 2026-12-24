@@ -667,6 +667,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST "+p+"/sites/order", jsonOnly(s.shared(sc((*scope).handleSiteOrder))))
 		mux.HandleFunc("GET "+p+"/site/{site}", sc((*scope).handleSiteGet))
 		mux.HandleFunc("POST "+p+"/site/{site}", jsonOnly(s.shared(sc((*scope).handleSiteSave))))
+		mux.HandleFunc("POST "+p+"/site/{site}/upload", s.shared(sc((*scope).handleTopoUpload)))
 		mux.HandleFunc("POST "+p+"/site/{site}/delete", jsonOnly(s.shared(sc((*scope).handleSiteDelete))))
 		mux.HandleFunc("GET "+p+"/site/{site}/pages", sc((*scope).handlePagesList))
 		mux.HandleFunc("POST "+p+"/site/{site}/pages", jsonOnly(s.shared(sc((*scope).handlePageCreate))))

@@ -31,6 +31,11 @@ type Access struct {
 	Action Action
 	Topo   string
 	Site   string
+	// Shared : le site visé est utilisé par plusieurs topos de la bibliothèque. Un droit
+	// limité à un topo ne suffit alors pas à le modifier : il faut un droit sur le site
+	// (ou sur tout l'espace). Site est aussi renseigné pour les routes de secteur qui ne
+	// nomment pas le site (/sector/{slug}) : le site du secteur.
+	Shared bool
 }
 
 // Authorizer décide de chaque requête (le compte est dans r, posé par le service).
@@ -209,6 +214,9 @@ func (s *Server) authz(pattern string, h http.Handler) http.Handler {
 		if a.Topo == "" && s.standalone {
 			a.Topo = s.soleKey
 		}
+		if act == ActEdit {
+			s.resolveShared(r, &a)
+		}
 		if !s.opts.Authorizer.Allow(r, a) {
 			if strings.HasPrefix(r.URL.Path, "/api/") {
 				writeJSON(w, http.StatusForbidden, map[string]string{"error": "accès refusé : votre rôle ne permet pas cette action"})
@@ -236,4 +244,36 @@ func (rt routes) Handle(pattern string, h http.Handler) {
 	rt.s.patterns = append(rt.s.patterns, pattern)
 	rt.s.patternsMu.Unlock()
 	rt.mux.Handle(pattern, rt.s.authz(pattern, h))
+}
+
+// resolveShared complète a pour une écriture : le site d'une route de secteur qui ne le nomme
+// pas (le secteur appartient à un seul site du topo), et si ce site est partagé entre
+// plusieurs topos (docs/hebergement.md § 5 : un site partagé se modifie avec un droit sur le
+// site). Topo autonome : rien n'est partagé. Une ressource introuvable est laissée telle
+// quelle : le gestionnaire répond lui-même 404.
+func (s *Server) resolveShared(r *http.Request, a *Access) {
+	if s.standalone || a.Topo == "" {
+		return
+	}
+	ws, err := s.workspace()
+	if err != nil {
+		return
+	}
+	if a.Site == "" {
+		ts := s.topoSummary(ws, a.Topo)
+		if ts == nil || ts.Topo == nil {
+			return
+		}
+		switch slug := r.PathValue("slug"); {
+		case slug != "":
+			if refs := ts.Topo.FindSectors(slug); len(refs) == 1 {
+				a.Site = refs[0].Site.Slug
+			}
+		case strings.Contains(r.URL.Path, "/sectors") && len(ts.Topo.Sites) == 1:
+			a.Site = ts.Topo.Sites[0].Slug // création et ordre des secteurs : le site unique du topo
+		}
+	}
+	if a.Site != "" {
+		a.Shared = len(ws.Library.UsedBy(a.Site)) > 1
+	}
 }

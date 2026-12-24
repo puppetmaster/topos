@@ -261,7 +261,10 @@ commit. Migrations : goose. Requêtes : sqlc.
 - Un rôle restreint (`scope_kind = topo|site`) ne vaut que pour ce topo ou ce site. Exemple : un équipeur `editor` du
   seul site « Vigie ».
 - Un site partagé entre deux topos se modifie avec un droit sur le **site** : le modèle « bibliothèque » s'y prête
-  déjà.
+  déjà. L'éditeur le fait respecter : pour chaque écriture, il résout le site visé (celui de l'adresse, ou celui du
+  secteur pour `/api/t/<topo>/sector/<secteur>`) et signale à l'`Authorizer` s'il est utilisé par plusieurs topos
+  (`Access.Shared`) ; un droit limité à un topo n'y suffit alors pas. L'envoi d'une image de site passe par
+  `/api/t/<topo>/site/<site>/upload` (le site est dans l'adresse, jamais dans le formulaire).
 - Mise en œuvre : une interface `Authorizer` interrogée par un intermédiaire HTTP qui associe chaque route à une action
   et une ressource. Le serveur autonome reçoit un `Authorizer` « jeton », qui reprend le comportement actuel (jeton =
   tous les droits) : aucun changement pour `croquis serve`.
