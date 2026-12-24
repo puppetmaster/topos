@@ -347,6 +347,12 @@ func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]str
 		} else if r.Choice != nil && r.Choice.Frame != nil && (r.Line == nil || len(r.Line.Points) < 2) {
 			c.warnf(rw, "choice.frame ignoré : la voie n'a pas de tracé principal (line)")
 		}
+		if r.Chosen() && r.Line != nil && len(r.Line.Points) >= 2 {
+			// une demi-page au zoom trop haut passe d'elle-même en pleine page ; seul un cadre de toute la hauteur reste mal rendu
+			if _, frame, _ := ChoiceFrame(s.Routes, r); ChoiceTallFrame(frame) {
+				c.warnf(rw, "choice : le cadre du zoom occupe presque toute la hauteur de la photo : le tracé frôlera le bord de la page ; élargissez le cadre")
+			}
+		}
 	}
 	checkBorders(c, where, st, s, ids)
 }

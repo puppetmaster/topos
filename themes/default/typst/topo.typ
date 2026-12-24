@@ -2100,38 +2100,52 @@
   v(1.4mm * k)
   text(font: f-title, weight: "bold", size: (if full { 8.5pt } else { 7.5pt }) * k, fill: c-accent, upper(c.label))
 }))
-// gros plan à fond perdu : la photo couvre toute sa place (w × h, des bords du papier jusqu'aux textes) et se fond
-// dans la page du côté des textes seulement. Le cadre (fractions de la photo) tient, centré, dans la partie nette :
-// hors du fondu et en retrait de inset (l, t, b) le long des bords du papier ; la photo y est agrandie au besoin.
+// gros plan à fond perdu : la photo part des bords du papier et se fond dans la page du côté des textes seulement
+// (w × h : des bords du papier jusqu'aux textes). Le cadre (fractions de la photo) tient en entier, centré, dans la
+// partie nette : hors du fondu et en retrait de inset (l, t, b) le long des bords du papier ; la photo est agrandie
+// ou réduite pour cela. Réduite (cadre haut sur une photo portrait, dans une boîte large et basse), elle ne couvre
+// plus toute la boîte : le fondu suit alors son bord droit, et les marges haute et basse se fondent aussi. cover-h
+// (pleine page) : la photo n'est jamais plus basse que la boîte (fond perdu haut et bas) ; plus large que la boîte,
+// elle est décalée pour centrer le cadre dans la partie nette.
 #let fade-r = 0.32
-#let choice-zoom(z, w, h, inset: (0pt, 0pt, 0pt)) = {
+#let choice-zoom(z, w, h, inset: (0pt, 0pt, 0pt), cover-h: false) = {
   let ph = z.photo
   let (fx, fy, fw, fh) = z.frame
   let (il, it, ib) = inset
   let ar = ph.w / ph.h
-  let fd = w * fade-r                 // largeur du fondu
-  let (sw, sh) = (w - fd / 2 - il, h - it - ib)
-  let pw = calc.max(w, h * ar, calc.min(sw / fw, sh * ar / fh))
+  let (sw, sh) = (w - w * fade-r / 2 - il, h - it - ib)
+  let pw = calc.min(sw / fw, sh * ar / fh)
+  // la photo va jusqu'aux bords haut et bas du papier (pleine page : toujours ; demi-page : tant que la largeur du cadre le permet)
+  pw = calc.max(pw, if cover-h { h * ar } else { calc.min(h * ar, sw / fw) })
   let phh = pw / ar
-  let dx = calc.min(0pt, calc.max(w - pw, il + sw / 2 - (fx + fw / 2) * pw))
-  let dy = calc.min(0pt, calc.max(h - phh, it + sh / 2 - (fy + fh / 2) * phh))
+  let fd = fade-r * calc.min(w, pw)   // largeur du fondu, au bord droit de la photo ou de la boîte
+  let dx = if pw <= w { 0pt } else { calc.min(0pt, calc.max(w - pw, il + sw / 2 - (fx + fw / 2) * pw)) }
+  let dy = if phh >= h { calc.min(0pt, calc.max(h - phh, it + sh / 2 - (fy + fh / 2) * phh)) } else {
+    calc.max(0pt, calc.min(h - phh, it + sh / 2 - (fy + fh / 2) * phh))
+  }
   let bg = rgb(data.colors.background)
   let g = gradient.linear((bg.transparentize(100%), 0%), (bg.transparentize(55%), 45%), (bg, 100%))
+  let edge = 5mm * k
+  let gv = gradient.linear(dir: ttb, (bg, 0%), (bg.transparentize(100%), 100%))
+  let gb = gradient.linear(dir: btt, (bg, 0%), (bg.transparentize(100%), 100%))
   box(width: w, height: h, clip: true, {
     place(top + left, dx: dx, dy: dy, draw-photo(ph, pw, phh, meta: false, corners: false))
     // déborde d'un point : pas de filet laissé par l'anticrénelage
-    place(top + left, dx: w - fd, dy: -1pt, rect(width: fd + 1pt, height: h + 2pt, stroke: none, fill: g))
+    place(top + left, dx: calc.min(w, dx + pw) - fd, dy: -1pt, rect(width: fd + 1pt, height: h + 2pt, stroke: none, fill: g))
+    // photo plus basse que la boîte : ses bords haut et bas se fondent dans les marges
+    if dy > 0.5pt { place(top + left, dy: dy - 0.5pt, rect(width: w, height: edge, stroke: none, fill: gv)) }
+    if dy + phh < h - 0.5pt { place(top + left, dy: dy + phh - edge + 0.5pt, rect(width: w, height: edge, stroke: none, fill: gb)) }
   })
 }
 // le gros plan d'une fiche placé à fond perdu : du bord gauche du papier jusqu'à zw dans la fiche ; jusqu'au bord
 // haut du papier si la fiche ouvre sa page (to-top), jusqu'au bord bas si elle la finit (to-bottom). Le tracé
 // garde la marge de la page le long de ces bords.
-#let choice-bleed(z, zw, hh, to-top, to-bottom) = context {
+#let choice-bleed(z, zw, hh, to-top, to-bottom, cover-h: false) = context {
   let p = here().position()
   let x0 = p.x + bleed
   let y0 = if to-top { p.y + bleed } else { 0pt }
   let y1 = if to-bottom { ph - p.y - hh + bleed } else { 0pt }
-  place(top + left, dx: -x0, dy: -y0, choice-zoom(z, x0 + zw, y0 + hh + y1, inset: (x0, y0, y1)))
+  place(top + left, dx: -x0, dy: -y0, choice-zoom(z, x0 + zw, y0 + hh + y1, inset: (x0, y0, y1), cover-h: cover-h))
 }
 
 // vignette de la photo entière, le cadre du gros plan dessiné dessus
@@ -2190,7 +2204,7 @@
     choice-num(c, big * k * 0.62),
     {
       text(font: f-title, weight: "bold", size: big * k, c.route.name)
-      if not full { h(2mm); text(size: 9pt * k, fill: c-muted, c.sector) }
+      if not full { h(2mm); box(text(size: 9pt * k, fill: c-muted, c.sector)) } // insécable : à la ligne en entier, jamais coupé
       if c.at("openers", default: ()).len() > 0 { linebreak(); choice-byline(c, full) }
     },
     grade-badge(c.route, size: if full { 14pt } else { 11pt }))
@@ -2215,11 +2229,17 @@
   let hh = if full { ch } else { (ch - 7mm) / 2 }
   let zoom = c.at("zoom", default: none)
   let zw = if zoom == none { 0pt } else if full { cw * 0.55 } else { cw * 0.42 }
+  // pleine page : la photo couvre toute la hauteur du papier ; si elle est trop étroite pour la place du gros plan,
+  // celle-ci se rétrécit à sa largeur (le fondu au bord de la photo) et les textes remontent contre elle
+  if zoom != none and full {
+    let x0 = mg + bleed
+    zw = calc.max(calc.min(zw, (ph + 2 * bleed) * zoom.photo.w / zoom.photo.h - x0), cw * 0.25)
+  }
   let gap = if zoom == none { 0pt } else { 2mm * k }
   let tw = cw - zw - gap
   block(width: cw, height: hh, breakable: false, above: 0pt, below: if full { 0pt } else { 7mm }, {
     [#metadata(none)#label("choice-" + str(i))#metadata((n: n, m: m))<choice-sheet>]
-    if zoom != none { choice-bleed(zoom, zw, hh, opens or full, closes or full) }
+    if zoom != none { choice-bleed(zoom, zw, hh, opens or full, closes or full, cover-h: full) }
     pad(left: zw + gap, block(width: tw, height: hh, grid(columns: (tw,), rows: (auto, 1fr), row-gutter: 3mm * k,
       choice-head(c, full),
       layout(sz => {

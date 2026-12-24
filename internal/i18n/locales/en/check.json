@@ -152,6 +152,7 @@
   "chaîne illisible après %s": "unreadable string after %s",
   "chaîne sans mot-clé": "string without a keyword",
   "chemin réécrit": "path rewritten",
+  "choice : le cadre du zoom occupe presque toute la hauteur de la photo : le tracé frôlera le bord de la page ; élargissez le cadre": "choice: the zoom frame takes almost the whole photo height: the line will touch the page edge; widen the frame",
   "choice.%s : %d caractères, %d au plus": "choice.%s: %d characters, %d at most",
   "choice.draws %d : de %d à %d dégaines": "choice.draws %d: from %d to %d quickdraws",
   "choice.frame %v : cadre hors de la photo ([x, y, largeur, hauteur] en fractions, côtés de %g au moins)": "choice.frame %v: frame outside the photo ([x, y, width, height] as fractions, sides of %g at least)",

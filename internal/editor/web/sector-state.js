@@ -139,6 +139,7 @@ function loadFrom(d) {
   S.approach = d.approach || ''; S.orientation = d.orientation || ''; S.pdfLayout = d.pdf_layout || 'auto'; S.pdfPhotos = d.pdf_photos || 'auto';
   S.pageBreaks = (d.page_breaks || []).join(', '); // « Sauts de page avant les voies » : numéros séparés par des virgules
   S.warning = d.warning || ''; S.siteWarning = d.site_warning || '';
+  S.choiceZone = d.choice_zone || null; // zone nette imprimée du zoom des fiches (mm), pour les proportions du cadre
   S.illOrig = new Map(); S.pitchOrig = new Map();
   S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', place: il.place || 'auto', route: il.route || '', width: il.width || 0, side: il.side === 'left' ? 'left' : 'right', url: il.url, w: il.w, h: il.h }; });
   S.refOrig = new Map(); S.photos = wrapPhotos(d.photos);
@@ -376,7 +377,7 @@ function redo() {
 
 function initState() {
   S = {
-    site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file,
+    site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file, choiceZone: null,
     photoId: null, sel: null, selPts: [], hoverPt: null,
     magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null, chain: false, chainDone: null, startDraw: null,
     // outil de la photo : select (défaut) | draw (Tracer) | belay (Relais) | annot (Annoter) ; belayPick : type posé par l'outil Relais ('' = défaut du thème)
