@@ -189,6 +189,46 @@ func TrashSector(topoDir, rel string) (string, error) {
 	return dst, nil
 }
 
+// RestoreSector remet dans dst (chemin relatif à root) un secteur mis à la corbeille par TrashSector :
+// trashed est le chemin renvoyé par TrashSector (directement sous .corbeille/), .bak compris. Refuse
+// d'écraser un fichier existant. Rien n'est supprimé.
+func RestoreSector(root, trashed, dst string) error {
+	trashed, dst = path.Clean(filepath.ToSlash(trashed)), path.Clean(filepath.ToSlash(dst))
+	if path.Dir(trashed) != TrashDir {
+		return i18n.Errorf("%s n'est pas dans la corbeille", trashed)
+	}
+	if !filepath.IsLocal(dst) || strings.HasPrefix(dst, TrashDir+"/") {
+		return i18n.Errorf("destination invalide : %s", dst)
+	}
+	if ext := strings.ToLower(path.Ext(dst)); ext != ".yaml" && ext != ".yml" {
+		return i18n.Errorf("%s n'est pas un fichier YAML", dst)
+	}
+	r, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }() // pas d'écriture en attente
+	if err := safefs.CheckNoSymlinks(r, trashed); err != nil {
+		return err
+	}
+	if st, err := r.Lstat(trashed); err != nil || !st.Mode().IsRegular() {
+		return i18n.Errorf("%s n'est pas un fichier", trashed)
+	}
+	if _, err := r.Lstat(dst); err == nil {
+		return i18n.Errorf("%s existe déjà", dst)
+	}
+	if err := mount.MkdirAll(r, path.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	if err := mount.Rename(r, trashed, dst); err != nil {
+		return err
+	}
+	if _, err := r.Lstat(trashed + ".bak"); err == nil {
+		_ = mount.Rename(r, trashed+".bak", dst+".bak")
+	}
+	return nil
+}
+
 // SaveSiteOrder écrit `sectors:` du fichier de métadonnées du site (site.yaml,
 // ou topo.yaml pour un site implicite) : files = chemins relatifs au dossier du
 // site (« sectors/NN-x.yaml »), dans l'ordre voulu. L'arbre yaml.v3 est édité :
