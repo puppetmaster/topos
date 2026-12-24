@@ -58,8 +58,25 @@ function choiceFrameRow(r) {
   return h('div', { class: 'row', id: 'f-choice-frame' },
     h('span', { class: 'k' }, tr('Zoom')),
     h('span', { class: 'note' }, c.frame ? tr('cadre réglé') : tr('cadre automatique, autour du tracé')),
-    h('button', { type: 'button', class: 'btn sm', id: 'f-choice-frame-set', onclick: () => startChoiceFrame(r) }, tr('Régler sur la photo')),
+    h('button', { type: 'button', class: 'btn sm', id: 'f-choice-frame-set', title: tr('Le cadre prend les proportions de la fiche : ce qu\'il entoure est ce que la fiche montre'), onclick: () => startChoiceFrame(r) }, tr('Régler sur la photo')),
     c.frame ? h('button', { type: 'button', class: 'btn sm', id: 'f-choice-frame-auto', onclick: () => { field(() => { c.frame = null; }); renderForm(); } }, tr('Automatique')) : null);
+}
+
+// proportions (largeur / hauteur) de la zone nette imprimée du zoom de la fiche de r : le cadre les prend, pour que ce
+// qu'il entoure soit ce que la fiche montre ; null : libre (zone inconnue)
+function choiceFrameRatio(r) {
+  const z = S.choiceZone && (r.choice.draws >= CHOICE_FULL ? S.choiceZone.full : S.choiceZone.half);
+  return z && z[0] > 0 && z[1] > 0 ? z[0] / z[1] : null;
+}
+// le coin b du cadre tiré depuis a, ramené aux proportions ratio (en pixels de la photo) : le cadre contient le tirage,
+// réduit au besoin pour rester dans la photo
+function fitChoiceFrame(a, b, ratio) {
+  if (!ratio) return b;
+  const sx = b[0] >= a[0] ? 1 : -1, sy = b[1] >= a[1] ? 1 : -1;
+  let w = Math.abs(b[0] - a[0]) * S.W, hh = Math.abs(b[1] - a[1]) * S.H;
+  if (w < hh * ratio) w = hh * ratio; else hh = w / ratio;
+  const k = Math.min(1, (sx > 0 ? 1 - a[0] : a[0]) * S.W / (w || 1), (sy > 0 ? 1 - a[1] : a[1]) * S.H / (hh || 1));
+  return [a[0] + sx * w * k / S.W, a[1] + sy * hh * k / S.H];
 }
 
 // tirer le cadre du zoom sur la photo du tracé principal (Échap : annuler)
@@ -73,6 +90,7 @@ function startChoiceFrame(r) {
   el.stage.append(cover);
   toast(tr('Tirez le cadre du zoom de la fiche (Échap : annuler)'), 'info');
   let a = null, b = null;
+  const ratio = choiceFrameRatio(r);
   const sr = () => el.stage.getBoundingClientRect(), wr = () => el.world.getBoundingClientRect();
   const norm = ev => { const q = wr(); return [clamp01((ev.clientX - q.left) / q.width), clamp01((ev.clientY - q.top) / q.height)]; };
   const draw = () => {
@@ -86,11 +104,11 @@ function startChoiceFrame(r) {
   const esc = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); end(); } };
   document.addEventListener('keydown', esc, true);
   cover.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); cover.setPointerCapture(ev.pointerId); a = norm(ev); b = a; draw(); });
-  cover.addEventListener('pointermove', ev => { ev.stopPropagation(); if (a) { b = norm(ev); draw(); } });
+  cover.addEventListener('pointermove', ev => { ev.stopPropagation(); if (a) { b = fitChoiceFrame(a, norm(ev), ratio); draw(); } });
   cover.addEventListener('pointerup', ev => {
     ev.stopPropagation();
     if (!a) return;
-    b = norm(ev); end();
+    b = fitChoiceFrame(a, norm(ev), ratio); end();
     const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
     if (x1 - x0 < 0.05 || y1 - y0 < 0.05) { toast(tr('Cadre trop petit'), 'warn'); return; } // model.MinFrameSide
     field(() => { r.choice.frame = [x0, y0, x1 - x0, y1 - y0].map(r4); });

@@ -2083,27 +2083,37 @@
   v(1.4mm * k)
   text(font: f-title, weight: "bold", size: (if full { 8.5pt } else { 7.5pt }) * k, fill: c-accent, upper(c.label))
 }))
-// gros plan à fond perdu : la photo couvre toute sa place (w × h, des bords du papier jusqu'aux textes) et se fond
-// dans la page du côté des textes seulement. Le cadre (fractions de la photo) tient, centré, dans la partie nette :
-// hors du fondu et en retrait de inset (l, t, b) le long des bords du papier ; la photo y est agrandie au besoin.
+// gros plan à fond perdu : la photo part des bords du papier et se fond dans la page du côté des textes seulement
+// (w × h : des bords du papier jusqu'aux textes). Le cadre (fractions de la photo) tient en entier, centré, dans la
+// partie nette : hors du fondu et en retrait de inset (l, t, b) le long des bords du papier ; la photo est agrandie
+// ou réduite pour cela. Réduite (cadre haut sur une photo portrait, dans une boîte large et basse), elle ne couvre
+// plus toute la boîte : le fondu suit alors son bord droit, et les marges haute et basse se fondent aussi.
 #let fade-r = 0.32
 #let choice-zoom(z, w, h, inset: (0pt, 0pt, 0pt)) = {
   let ph = z.photo
   let (fx, fy, fw, fh) = z.frame
   let (il, it, ib) = inset
   let ar = ph.w / ph.h
-  let fd = w * fade-r                 // largeur du fondu
-  let (sw, sh) = (w - fd / 2 - il, h - it - ib)
-  let pw = calc.max(w, h * ar, calc.min(sw / fw, sh * ar / fh))
+  let (sw, sh) = (w - w * fade-r / 2 - il, h - it - ib)
+  let pw = calc.min(sw / fw, sh * ar / fh)
   let phh = pw / ar
-  let dx = calc.min(0pt, calc.max(w - pw, il + sw / 2 - (fx + fw / 2) * pw))
-  let dy = calc.min(0pt, calc.max(h - phh, it + sh / 2 - (fy + fh / 2) * phh))
+  let fd = fade-r * calc.min(w, pw)   // largeur du fondu, au bord droit de la photo ou de la boîte
+  let dx = if pw <= w { 0pt } else { calc.min(0pt, calc.max(w - pw, il + sw / 2 - (fx + fw / 2) * pw)) }
+  let dy = if phh >= h { calc.min(0pt, calc.max(h - phh, it + sh / 2 - (fy + fh / 2) * phh)) } else {
+    calc.max(0pt, calc.min(h - phh, it + sh / 2 - (fy + fh / 2) * phh))
+  }
   let bg = rgb(data.colors.background)
   let g = gradient.linear((bg.transparentize(100%), 0%), (bg.transparentize(55%), 45%), (bg, 100%))
+  let edge = 5mm * k
+  let gv = gradient.linear(dir: ttb, (bg, 0%), (bg.transparentize(100%), 100%))
+  let gb = gradient.linear(dir: btt, (bg, 0%), (bg.transparentize(100%), 100%))
   box(width: w, height: h, clip: true, {
     place(top + left, dx: dx, dy: dy, draw-photo(ph, pw, phh, meta: false, corners: false))
     // déborde d'un point : pas de filet laissé par l'anticrénelage
-    place(top + left, dx: w - fd, dy: -1pt, rect(width: fd + 1pt, height: h + 2pt, stroke: none, fill: g))
+    place(top + left, dx: calc.min(w, dx + pw) - fd, dy: -1pt, rect(width: fd + 1pt, height: h + 2pt, stroke: none, fill: g))
+    // photo plus basse que la boîte : ses bords haut et bas se fondent dans les marges
+    if dy > 0.5pt { place(top + left, dy: dy - 0.5pt, rect(width: w, height: edge, stroke: none, fill: gv)) }
+    if dy + phh < h - 0.5pt { place(top + left, dy: dy + phh - edge + 0.5pt, rect(width: w, height: edge, stroke: none, fill: gb)) }
   })
 }
 // le gros plan d'une fiche placé à fond perdu : du bord gauche du papier jusqu'à zw dans la fiche ; jusqu'au bord
@@ -2173,7 +2183,7 @@
     choice-num(c, big * k * 0.62),
     {
       text(font: f-title, weight: "bold", size: big * k, c.route.name)
-      if not full { h(2mm); text(size: 9pt * k, fill: c-muted, c.sector) }
+      if not full { h(2mm); box(text(size: 9pt * k, fill: c-muted, c.sector)) } // insécable : à la ligne en entier, jamais coupé
       if c.at("openers", default: ()).len() > 0 { linebreak(); choice-byline(c, full) }
     },
     grade-badge(c.route, size: if full { 14pt } else { 11pt }))

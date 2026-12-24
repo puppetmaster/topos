@@ -338,6 +338,12 @@ func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]str
 		} else if r.Choice != nil && r.Choice.Frame != nil && (r.Line == nil || len(r.Line.Points) < 2) {
 			c.warnf(rw, "choice.frame ignoré : la voie n'a pas de tracé principal (line)")
 		}
+		if r.Chosen() && r.Line != nil && len(r.Line.Points) >= 2 && aspects[r.Line.Photo] > 0 {
+			_, frame, _ := ChoiceFrame(s.Routes, r)
+			if fill := t.ChoiceFill(r.Choice.FullPage(), aspects[r.Line.Photo], frame); fill < ChoiceMinFill {
+				c.warnf(rw, "choice : le cadre du zoom est trop haut pour la fiche : la photo y est réduite à %d %% de sa place, cernée de blanc ; mettez 3 dégaines (page entière) ou élargissez le cadre", int(fill*100))
+			}
+		}
 	}
 	checkBorders(c, where, st, s, ids)
 }

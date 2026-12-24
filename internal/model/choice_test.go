@@ -1,6 +1,10 @@
 package model
 
 import (
+	"bytes"
+	"image"
+	"image/jpeg"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -154,6 +158,61 @@ func TestChoiceTexts(t *testing.T) {
 	for _, w := range []string{"Pourquoi", "Pas", "Conseil"} {
 		if !strings.Contains(strings.Join(texts, "|"), w) {
 			t.Errorf("%q absent de %v", w, texts)
+		}
+	}
+}
+
+// La place du gros plan : la page entière montre plus large et plus haut que la demi-page ; une photo portrait
+// avec un cadre haut y est réduite (demi-page), pas en page entière, et le contrôle le signale.
+func TestChoiceZoneFill(t *testing.T) {
+	tp := &Topo{}
+	hw, hh, hbox := tp.ChoiceZone(false)
+	fw, fh, fbox := tp.ChoiceZone(true)
+	if hw <= 0 || hh <= 0 || fw <= hw || fh <= hh || hbox >= fbox {
+		t.Fatalf("zones : demi %.0f×%.0f (boîte %.0f), pleine %.0f×%.0f (boîte %.0f)", hw, hh, hbox, fw, fh, fbox)
+	}
+	tall := [4]float64{0.3, 0.05, 0.35, 0.9}
+	if f := tp.ChoiceFill(false, 0.75, tall); f >= ChoiceMinFill {
+		t.Errorf("demi-page, portrait, cadre haut : la photo couvre %.2f de la boîte", f)
+	}
+	if f := tp.ChoiceFill(true, 0.75, tall); f < ChoiceMinFill {
+		t.Errorf("page entière, portrait, cadre haut : la photo couvre %.2f de la boîte", f)
+	}
+	if f := tp.ChoiceFill(false, 1.5, tall); f < ChoiceMinFill {
+		t.Errorf("demi-page, paysage, cadre haut : la photo couvre %.2f de la boîte", f)
+	}
+	if f := tp.ChoiceFill(false, 0, tall); f != 1 {
+		t.Errorf("proportions inconnues : %.2f", f)
+	}
+}
+
+func TestCheckChoiceFrameTooTall(t *testing.T) {
+	sector := func(draws int) string {
+		return "name: S\nphotos:\n  - { id: main, file: ../images/p.jpg }\nroutes:\n  - { num: \"1\", name: V, grade: 6a, choice: { draws: " + string(rune('0'+draws)) + " },\n      line: { photo: main, points: [[0.5, 0.95], [0.52, 0.5], [0.5, 0.05]] } }\n"
+	}
+	for _, c := range []struct {
+		draws int
+		warn  bool
+	}{{1, true}, {3, false}} {
+		dir := tree(t, map[string]string{"topo.yaml": "format: 6\ntitle: T\n", "sites/a/site.yaml": "name: A\n", "sites/a/sectors/01-s.yaml": sector(c.draws)})
+		// photo portrait 30×40
+		img := image.NewRGBA(image.Rect(0, 0, 30, 40))
+		var b bytes.Buffer
+		if err := jpeg.Encode(&b, img, nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(dir, "sites/a/images"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "sites/a/images/p.jpg"), b.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		tp, err := Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(issues(tp), "cadre du zoom est trop haut"); got != c.warn {
+			t.Errorf("%d dégaines : avertissement %v, attendu %v\n%s", c.draws, got, c.warn, issues(tp))
 		}
 	}
 }

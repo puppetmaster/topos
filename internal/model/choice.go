@@ -213,3 +213,48 @@ func (st *Site) NumChoices() int {
 	}
 	return n
 }
+
+// Place du gros plan d'une fiche, comme le gabarit du PDF (choice-zoom, themes/default/typst/topo.typ) la
+// calcule. Valeurs du thème par défaut (marge de 12 mm) : un thème qui change la marge ou l'échelle
+// ne les déplace que de peu.
+const (
+	choiceFadeRatio = 0.32 // largeur du fondu, en fraction de la boîte du gros plan
+	choiceZoomFull  = 0.55 // largeur du gros plan, en fraction de la largeur utile : fiche pleine page
+	choiceZoomHalf  = 0.42 // idem : demi-page
+	choiceMargin    = 12.0 // marge de la page, mm (A4)
+	choiceGap       = 7.0  // espace entre deux demi-pages, mm
+	// ChoiceMinFill : en deçà, la photo réduite pour montrer tout le cadre couvre moins de cette part de la largeur
+	// de la boîte du gros plan : la fiche montre une petite photo cernée de blanc.
+	ChoiceMinFill = 0.75
+)
+
+// ChoiceZone : la partie nette du gros plan d'une fiche (largeur, hauteur en mm : hors du fondu et des marges de la
+// page), et la largeur de sa boîte entière (jusqu'aux bords du papier). Le cadre du zoom y est affiché en entier.
+func (t *Topo) ChoiceZone(full bool) (sharpW, sharpH, boxW float64) {
+	pw, ph := 210.0, 297.0
+	k0 := 1.0
+	if t.PDF.Paper == "a5" {
+		pw, ph, k0 = 148, 210, 0.78
+	}
+	if t.PDF.Orientation != "portrait" {
+		pw, ph = ph, pw
+	}
+	mg := choiceMargin * k0
+	cw, ch := pw-2*mg, ph-mg-(mg+3)
+	zw, hh := cw*choiceZoomHalf, (ch-choiceGap)/2
+	if full {
+		zw, hh = cw*choiceZoomFull, ch
+	}
+	boxW = mg + zw
+	return boxW - boxW*choiceFadeRatio/2 - mg, hh, boxW
+}
+
+// ChoiceFill : la part de la largeur de la boîte du gros plan que couvre la photo (de proportions aspect) quand la
+// fiche montre le cadre en entier ; 1 ou plus : la photo couvre la boîte.
+func (t *Topo) ChoiceFill(full bool, aspect float64, frame [4]float64) float64 {
+	if aspect <= 0 || frame[2] <= 0 || frame[3] <= 0 {
+		return 1
+	}
+	sw, sh, w := t.ChoiceZone(full)
+	return math.Min(sw/frame[2], sh*aspect/frame[3]) / w
+}

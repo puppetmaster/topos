@@ -256,6 +256,12 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		}
 		v.Routes = append(v.Routes, rj)
 	}
+	v.ChoiceZone = &struct {
+		Half [2]float64 `json:"half"`
+		Full [2]float64 `json:"full"`
+	}{}
+	v.ChoiceZone.Half[0], v.ChoiceZone.Half[1], _ = t.ChoiceZone(false)
+	v.ChoiceZone.Full[0], v.ChoiceZone.Full[1], _ = t.ChoiceZone(true)
 	v.Abbr, v.Short, v.Borders, v.Neighbors = sec.Abbr, sec.Short(), []borderJSON{}, []neighborJSON{}
 	for _, b := range sec.Borders {
 		bj := borderJSON{Sector: b.Sector, Route: b.Route}
