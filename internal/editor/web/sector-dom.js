@@ -137,6 +137,30 @@ function setSheet(stop) {
   if (Math.abs(to.tx - S.view.tx) > 0.5 || Math.abs(to.ty - S.view.ty) > 0.5) animateView(to, false);
 }
 let sheetFit = false; // la photo était vue en entier quand la feuille s'est ouverte
+// Téléphone : mettre le curseur dans un champ de la feuille (Nom d'une voie neuve…). Fermée, la feuille le cache : on
+// l'ouvre au cran aperçu ; puis on le garde à l'écran, le clavier virtuel pouvant le recouvrir (voir keepFieldVisible).
+let lastPointer = 'mouse'; // type du dernier appui (mouse, touch, pen)
+window.addEventListener('pointerdown', ev => { lastPointer = ev.pointerType; }, true);
+function focusField(inp, select = true, late = false) {
+  if (!inp) return;
+  if (phone() && !S.fs && sheetStop === 'ferme') setSheet('apercu');
+  // un doigt vient de se lever : la souris simulée qui le suit (mousedown) retirerait aussitôt le curseur du champ (et
+  // refermerait le clavier) ; on attend qu'elle soit passée, en retrouvant le champ si le formulaire a été refait
+  if (lastPointer === 'touch' && !late) { setTimeout(() => focusField(inp.isConnected || !inp.id ? inp : document.getElementById(inp.id), select, true), 350); return; }
+  if (!inp) return;
+  inp.focus({ preventScroll: true });
+  if (select && inp.select) inp.select();
+  keepFieldVisible();
+}
+// Le clavier virtuel rétrécit la fenêtre (Android : adjustResize) ou la seule zone visible (visualViewport) : le champ en
+// cours de saisie, dans la feuille, reste à l'écran. Un aperçu trop bas pour le montrer passe au cran complet.
+function keepFieldVisible() {
+  const a = document.activeElement;
+  if (!phone() || !a || !el.side || !el.side.contains(a) || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  if (sheetStop === 'apercu' && vh < 600) setSheet('complet');
+  a.scrollIntoView({ block: 'nearest' });
+}
 const nearestSheet = px => { const st = sheetPx(); return SHEETS.reduce((a, b) => (Math.abs(st[b] - px) < Math.abs(st[a] - px) ? b : a)); };
 // ligne de la feuille fermée : la voie choisie (pastille, nom, cotation) ou, sans voie, le nombre de voies
 function syncSheetHead() {
@@ -686,6 +710,9 @@ function initDom() {
   applySheet(); syncSheetHead();
   // rotation, fenêtre redimensionnée : passage entre téléphone (feuille à crans) et tablette (glissière)
   window.addEventListener('resize', () => { if (phone()) applySheet(); else setSideH(sideH, true); });
+  window.addEventListener('resize', keepFieldVisible);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', keepFieldVisible);
+  el.side.addEventListener('focusin', keepFieldVisible);
   el.editor.addEventListener('dragenter', ev => { if (hasFiles(ev)) { ev.preventDefault(); dragDepth++; el.dropHint.hidden = false; el.stage.classList.add('dropping'); } });
   el.editor.addEventListener('dragover', ev => { if (hasFiles(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
   el.editor.addEventListener('dragleave', ev => { if (hasFiles(ev) && --dragDepth <= 0) { dragDepth = 0; el.dropHint.hidden = true; el.stage.classList.remove('dropping'); } });

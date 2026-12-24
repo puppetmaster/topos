@@ -132,7 +132,7 @@ function finishDraw(force) {
   if (S.chain && !force && n >= 2) { chainNext(r, fresh); return; }
   setMode('select');
   if (!fresh) { if (n >= 2) toast(tr('Tracé terminé (Ctrl+Z pour le défaire)')); return; }
-  const inp = $('#f-name'); if (inp) { inp.focus(); inp.select(); }
+  focusField($('#f-name'));
   const sug = placeNum(r);
   toast(tr('Voie {0} créée : donnez-lui un nom (Échap pour passer, Ctrl+Z pour la retirer).', r.num), '', !sug ? null : { label: tr('Numéroter {0} (à sa place)', sug.num), onclick: () => {
     const s2 = S.routes.includes(r) ? placeNum(r) : null;
@@ -414,7 +414,7 @@ function addRoute(keepMode) {
   const tok = histTop();
   selectRoute(nr.id);
   updateStatus();
-  const inp = S.quick ? quickInput(nr.id) : $('#f-name'); if (inp) { inp.focus(); inp.select(); }
+  focusField(S.quick ? quickInput(nr.id) : $('#f-name'));
   if (!changes.length) return;
   const alt = plan.alt;
   toast(withCheck(tr('Voie {0} insérée : {1}.', nr.num, Renum.describe(changes)), changes), '', !alt ? null : { label: tr('Plutôt ') + alt, onclick: () => {
@@ -445,7 +445,7 @@ function addVariant() {
   S.routes.splice(at + 1, 0, nr);
   selectRoute(nr.id);
   updateStatus();
-  const inp = S.quick ? quickInput(nr.id) : $('#f-name'); if (inp) { inp.focus(); inp.select(); }
+  focusField(S.quick ? quickInput(nr.id) : $('#f-name'));
   toast(tr('Variante {0} ajoutée : les autres numéros ne bougent pas.', nr.num));
 }
 
