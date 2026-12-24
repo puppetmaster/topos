@@ -27,6 +27,7 @@
   "%s : deux pages ont le même nom de fichier %q": "%s: two pages have the same file name %q",
   "%s : deux tracés sur la même photo": "%s: two lines on the same photo",
   "%s : doit être une table YAML": "%s: must be a YAML mapping",
+  "%s : une voie est vide (« - » sans contenu dans routes)": "%s: a route is empty (a bare \"-\" with no content in routes)",
   "%s : entrée qui n'est pas un nom de fichier": "%s: entry that is not a file name",
   "%s : fichier trop gros (%d Mo au plus)": "%s: file too big (%d MB at most)",
   "%s : format %q invalide (entier, 1 ou plus)": "%s: invalid format %q (integer, 1 or more)",

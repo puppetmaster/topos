@@ -409,6 +409,11 @@ func loadSectorData(topoDir, path string, data []byte, sys grade.System, scope s
 	if err := strictUnmarshal(data, s); err != nil {
 		return nil, fmt.Errorf("%s : %w", filepath.Base(path), err)
 	}
+	for _, r := range s.Routes {
+		if r == nil {
+			return nil, i18n.Errorf("%s : une voie est vide (« - » sans contenu dans routes)", filepath.Base(path))
+		}
+	}
 	s.Path = path
 	s.Slug = SectorSlug(filepath.Base(path))
 	if s.Slug == "" {
