@@ -14,3 +14,5 @@ colors:
   muted: "#5b6152"
   accent: "#2f5d3a"
   badge: "#8a4b22"
+routes:
+  layout: grouped

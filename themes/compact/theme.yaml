@@ -8,3 +8,5 @@ pdf:
   corners: 2
   titles: band
   footer: number
+routes:
+  layout: table

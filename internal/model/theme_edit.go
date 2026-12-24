@@ -24,6 +24,7 @@ type ThemeOverrides struct {
 	Text   map[string]*float64   `json:"text"`   // grade, name, badge
 	Fonts  map[string]*string    `json:"fonts"`  // title, body
 	Belay  map[string]*string    `json:"belay"`  // default : type de relais par défaut
+	Routes map[string]*string    `json:"routes"` // layout : disposition de la liste des voies
 	// Pitches : réglages des grandes voies ; labels : étiquettes « L1 », « L2 »… sur les tracés.
 	Pitches map[string]*bool `json:"pitches"`
 	// PDF : allure du PDF ; scale, margin, corners (nombres), titles, footer (chaînes).
@@ -67,6 +68,11 @@ func (o ThemeOverrides) HasValues() bool {
 			return true
 		}
 	}
+	for _, v := range o.Routes {
+		if v != nil {
+			return true
+		}
+	}
 	for _, v := range o.Pitches {
 		if v != nil {
 			return true
@@ -86,13 +92,14 @@ func (o ThemeOverrides) HasValues() bool {
 }
 
 var (
-	themeKeyOrder   = []string{"name", "base", "fonts", "text", "lines", "belay", "pitches", "pdf", "colors"}
+	themeKeyOrder   = []string{"name", "base", "fonts", "text", "lines", "belay", "routes", "pitches", "pdf", "colors"}
 	themeLinesOrder = []string{"width", "dash", "halo"}
 	themePDFOrder   = []string{"scale", "margin", "corners", "illustration_corners", "titles", "footer", "portrait"}
 	themeColorOrder = []string{"text", "muted", "background", "accent", "badge", "bands"}
 	themeFontOrder  = []string{"title", "body"}
 	themeTextOrder  = []string{"grade", "name", "badge"}
 	themeBelayOrder = []string{"default"}
+	themeRouteOrder = []string{"layout"}
 	themePitchOrder = []string{"labels"}
 	themeBandOrder  = []string{"2", "3", "4", "5", "6", "7", "8", "9", "?"}
 )
@@ -169,6 +176,15 @@ func ApplyThemeOverrides(root *yaml.Node, ov ThemeOverrides) {
 			continue
 		}
 		setStr(themeSection(root, "belay", themeKeyOrder, true), k, *v, false, themeBelayOrder)
+	}
+	for k, v := range ov.Routes {
+		if v == nil {
+			if s := themeSection(root, "routes", themeKeyOrder, false); s != nil {
+				mapDel(s, k)
+			}
+			continue
+		}
+		setStr(themeSection(root, "routes", themeKeyOrder, true), k, *v, false, themeRouteOrder)
 	}
 	for k, v := range ov.Pitches {
 		if v == nil {
@@ -281,7 +297,7 @@ func ApplyThemeOverrides(root *yaml.Node, ov ThemeOverrides) {
 			}
 		}
 	}
-	for _, k := range []string{"fonts", "text", "lines", "belay", "pitches", "pdf", "colors"} {
+	for _, k := range []string{"fonts", "text", "lines", "belay", "routes", "pitches", "pdf", "colors"} {
 		dropIfEmpty(root, k)
 	}
 }

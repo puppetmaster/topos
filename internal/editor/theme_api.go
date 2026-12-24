@@ -36,6 +36,8 @@ type themeValues struct {
 	Bands  map[string]themeBandJSON `json:"bands"`
 	Text   theme.Text               `json:"text"`
 	Belay  theme.Belay              `json:"belay"`
+	// Routes : disposition de la liste des voies (valeur effective, jamais vide).
+	Routes theme.Routes `json:"routes"`
 	// Pitches : étiquettes L1, L2… affichées (valeur effective, jamais nulle).
 	Pitches themePitches `json:"pitches"`
 	// PDF : allure du PDF (valeurs effectives).
@@ -51,7 +53,7 @@ type themePitches struct {
 func valuesOf(th *theme.Theme, bands []string) themeValues {
 	c := th.Colors
 	v := themeValues{
-		Fonts: th.Fonts, Text: th.Text, Belay: theme.Belay{Default: th.BelayDefault()}, Pitches: themePitches{Labels: th.PitchLabels()}, PDF: th.PDF, Lines: th.Lines, Bands: map[string]themeBandJSON{},
+		Fonts: th.Fonts, Text: th.Text, Belay: theme.Belay{Default: th.BelayDefault()}, Routes: theme.Routes{Layout: th.RouteLayout()}, Pitches: themePitches{Labels: th.PitchLabels()}, PDF: th.PDF, Lines: th.Lines, Bands: map[string]themeBandJSON{},
 		Colors: map[string]string{"text": c.Text, "muted": c.Muted, "background": c.Background, "accent": c.Accent, "badge": c.Badge},
 	}
 	for _, b := range bands {
@@ -159,6 +161,8 @@ func (s *scope) themeState() (map[string]any, error) {
 		"bands": bs, "fonts": fontFamilies(th, s.v.key),
 		"limits": map[string]float64{"text_min": model.MinTextScale, "text_max": model.MaxTextScale},
 		"belays": belayChoices(),
+		// route_layouts : dispositions de la liste des voies (theme.RouteLayouts)
+		"route_layouts": theme.RouteLayouts,
 		// base : variante de départ du thème local ; variants : variantes embarquées proposées ;
 		// pdf_limits : bornes et choix de l'allure du PDF
 		"base": base, "variants": theme.Variants(),

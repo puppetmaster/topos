@@ -211,9 +211,22 @@
 #let closed-tag(s) = box(fill: c-warn, radius: 0.6mm, inset: (x: 1mm * k * s, y: 0.5mm * k * s), baseline: 0.5mm * k * s,
   text(font: f-title, style: "normal", weight: "bold", size: 6.2pt * k * s, fill: white, upper(L.closed)))
 
+// ---- liste des voies : dispositions (thème, routes.layout) -----------------------
+// classic | table | bands | grouped | infographic | guide ; voir theme.RouteLayouts.
+#let route-layout = data.at("route_layout", default: "classic")
+// Nom de la voie : sens interdit, « numéro - nom » (barré si fermée), étiquette « Fermée ».
+// num: false : sans le numéro (dispositions qui le mettent dans sa colonne).
+#let route-title(r, s, sep: " - ", num: true) = [#if r.at("warn", default: false) { inline-no-entry(3.4mm * k * s); h(1mm) }#if num [#r.num#sep]#if r.status == "closed" { strike(r.name) } else { r.name }#if r.status == "closed" { h(1.2mm); closed-tag(s) }]
+// Cotation de la voie (cotations des longueurs pour une grande voie).
+#let route-grade(r, s) = if r.at("pitches", default: ()).len() > 0 { pitch-grades(r, s) } else { grade-badge(r, size: 7.8pt * s) }
+// Avertissement propre à la voie, en rouge.
+#let route-warn(r, s) = if r.at("warn_text", default: "") != "" {
+  v(0.8mm * s)
+  text(size: 8.4pt * k * s, weight: "bold", fill: c-warn, md(r.warn_text))
+}
 // Entrée de voie : numéro - nom, pastille de cotation, description, ouvreur à
 // droite en italique, filet de la couleur de bande. `s` = échelle du texte.
-#let route-entry(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1mm * k * s), {
+#let route-entry-classic(r, s) = block(width: 100%, breakable: false, inset: (bottom: 1mm * k * s), {
   set par(spacing: 0pt, leading: 0.5em)
   set block(spacing: 0pt)
   grid(columns: (1fr, auto), column-gutter: 2mm, align: (left + horizon, right + horizon),
@@ -241,7 +254,120 @@
   v(1.1mm * s)
   line(length: 100%, stroke: 0.9pt + rgb(r.color))
 })
-#let route-gap = 2.4mm * k
+// table : une ligne par voie (numéro, voie et description, cotation, longueur) ; en-tête au-dessus de la
+// première voie de la liste. Une grande voie n'y montre que sa cotation (la plus dure).
+#let route-cols = (6mm * k, 1fr, auto, 11mm * k)
+#let route-entry-table(r, s, first) = block(width: 100%, breakable: false, {
+  set par(spacing: 0pt, leading: 0.45em)
+  set block(spacing: 0pt)
+  if first {
+    let th(t) = text(size: 6.4pt * k * s, weight: "bold", fill: c-muted, upper(t))
+    grid(columns: route-cols, column-gutter: 2mm, align: (left, left, center, right),
+      th("N°"), th(L.at("choice_route", default: "Voie")), th(L.at("choice_grade", default: "Cotation")), th(L.at("route_length", default: "Long.")))
+    v(0.8mm * s)
+    line(length: 100%, stroke: 0.6pt + c-muted)
+    v(1mm * s)
+  }
+  grid(columns: route-cols, column-gutter: 2mm, align: (left + top, left + top, center + top, right + top),
+    text(weight: "bold", size: 8.6pt * k * s, r.num),
+    {
+      text(weight: "bold", size: 8.6pt * k * s, route-title(r, s, num: false))
+      if r.desc != "" or r.openers != "" {
+        v(0.5mm * s)
+        text(size: 7.2pt * k * s, style: "italic", fill: c-muted, [#md(r.desc)#if r.desc != "" and r.openers != "" [ · ]#r.openers])
+      }
+      route-warn(r, s)
+    },
+    grade-badge(r, size: 7.8pt * s),
+    text(size: 7.8pt * k * s, fill: c-muted, if r.at("length", default: 0) > 0 [#r.length#sym.space.nobreak m]))
+  v(1mm * s)
+  line(length: 100%, stroke: 0.4pt + c-muted.transparentize(60%))
+})
+// bands : la cotation en grand dans un pavé de la couleur du niveau, à gauche ; nom, description et
+// ouvreurs à droite.
+#let route-entry-bands(r, s) = block(width: 100%, breakable: false, {
+  set par(spacing: 0pt, leading: 0.5em)
+  set block(spacing: 0pt)
+  let body = {
+    text(weight: "bold", size: 9.4pt * k * s, route-title(r, s))
+    if r.meta != "" { text(size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }
+    if r.at("pitches", default: ()).len() > 0 { v(0.7mm * s); pitch-grades(r, s) }
+    if r.desc != "" { v(0.7mm * s); text(size: 7.9pt * k * s, style: "italic", md(r.desc)) }
+    if r.openers != "" { v(0.6mm * s); text(size: 7.6pt * k * s, style: "italic", weight: "bold", fill: c-muted, r.openers) }
+    route-warn(r, s)
+    pitch-table(r, s)
+  }
+  layout(sz => {
+    let pad = 13mm * k * s
+    let h = calc.max(measure(block(width: sz.width - pad - 2.5mm, body)).height, 9mm * k * s)
+    grid(columns: (pad, 1fr), column-gutter: 2.5mm, align: (center + horizon, left + horizon),
+      box(width: pad, height: h, fill: rgb(r.color), radius: 1.4mm,
+        align(center + horizon, text(fill: rgb(r.text), weight: "bold", size: 11.5pt * k * s, r.grade))),
+      body)
+  })
+})
+// grouped : comme classic, la première voie de chaque niveau précédée d'un bandeau « Niveau 5 » de sa
+// couleur (les voies sont rangées par niveau, voir pdf_build).
+#let route-entry-grouped(r, s, prev) = {
+  if prev == none or prev.band != r.band {
+    block(width: 100%, breakable: false, sticky: true, fill: rgb(r.color), radius: 1mm, inset: (x: 2mm, y: 1mm * s), below: 1.8mm * s,
+      text(fill: rgb(r.text), weight: "bold", size: 8.4pt * k * s,
+        if r.band == "?" { L.at("level_unknown", default: "Cotation inconnue") } else { L.at("level", default: "Niveau {0}").replace("{0}", r.band) }))
+  }
+  route-entry-classic(r, s)
+}
+// infographic : une ligne par voie ; la longueur en barre (rapportée à la plus longue du secteur),
+// la cotation, et la note d'une voie choisie en points (une à trois dégaines).
+#let route-entry-infographic(r, s, maxlen) = block(width: 100%, breakable: false, {
+  set par(spacing: 0pt, leading: 0.45em)
+  set block(spacing: 0pt)
+  let bw = 20mm * k * s
+  let bar = box(width: bw, height: 1.6mm * s, radius: 0.8mm * s, fill: c-muted.transparentize(80%),
+    if r.at("length", default: 0) > 0 and maxlen > 0 { box(width: bw * calc.min(1, r.length / maxlen), height: 1.6mm * s, radius: 0.8mm * s, fill: rgb(r.color)) })
+  let dots = box(for i in range(3) {
+    box(baseline: -0.2mm, circle(radius: 0.9mm * s, fill: if i < r.at("draws", default: 0) { c-accent } else { none }, stroke: 0.5pt + c-accent))
+    if i < 2 { h(0.6mm) }
+  })
+  grid(columns: (5mm * k, 1fr, bw, auto, 9mm * k), column-gutter: 1.8mm, align: (left + horizon, left + horizon, left + horizon, center + horizon, right + horizon),
+    text(weight: "bold", size: 8.6pt * k * s, r.num),
+    {
+      text(weight: "bold", size: 8.6pt * k * s, route-title(r, s, num: false))
+      if r.meta != "" { text(size: 7pt * k * s, fill: c-muted)[ #h(1mm) #r.meta] }
+      if r.desc != "" { v(0.5mm * s); text(size: 7.2pt * k * s, style: "italic", fill: c-muted, md(r.desc)) }
+      route-warn(r, s)
+    },
+    bar, grade-badge(r, size: 7.8pt * s), if r.at("draws", default: 0) > 0 { dots })
+  v(1mm * s)
+  line(length: 100%, stroke: 0.4pt + c-muted.transparentize(60%))
+})
+// guide : texte suivi, la cotation dans la marge, comme les vieux topos.
+#let route-entry-guide(r, s) = block(width: 100%, breakable: false, {
+  set par(spacing: 0pt, leading: 0.55em, justify: true)
+  set block(spacing: 0pt)
+  grid(columns: (10mm * k, 1fr), column-gutter: 2mm, align: (left + top, left + top),
+    text(weight: "bold", size: 9pt * k * s, fill: rgb(r.color).darken(25%), r.grade),
+    {
+      text(size: 8.4pt * k * s)[#text(weight: "bold", route-title(r, s, sep: ". "))#if r.meta != "" [, #r.meta]. #md(r.desc)#if r.openers != "" [ #text(style: "italic")[(#r.openers)]]]
+      route-warn(r, s)
+      pitch-table(r, s)
+    })
+})
+// Entrée de voie selon la disposition du thème. prev : voie précédente de la liste (none pour la
+// première) ; maxlen : longueur de la plus longue voie de la liste (infographic).
+#let route-entry(r, s, prev: none, maxlen: 0) = {
+  if route-layout == "table" { route-entry-table(r, s, prev == none) }
+  else if route-layout == "bands" { route-entry-bands(r, s) }
+  else if route-layout == "grouped" { route-entry-grouped(r, s, prev) }
+  else if route-layout == "infographic" { route-entry-infographic(r, s, maxlen) }
+  else if route-layout == "guide" { route-entry-guide(r, s) }
+  else { route-entry-classic(r, s) }
+}
+// Entrées d'une liste de voies, chacune avec sa voie précédente.
+#let route-entries(routes, s) = {
+  let maxlen = calc.max(0, ..routes.map(r => r.at("length", default: 0)))
+  routes.enumerate().map(((i, r)) => route-entry(r, s, prev: if i > 0 { routes.at(i - 1) } else { none }, maxlen: maxlen))
+}
+#let route-gap = (if route-layout in ("table", "infographic") { 1.2mm } else if route-layout == "guide" { 1.8mm } else { 2.4mm }) * k
 
 // Symboles de relais (types de internal/belay) : boîte d × d, géométrie en
 // unités de 1/24 comme les symboles SVG du site et de l'éditeur ; trait noir,
@@ -1160,7 +1286,7 @@
 // Liste de voies mise en forme à l'échelle s dans des colonnes de largeur w :
 // renvoie les entrées, l'indice de coupure entre les deux colonnes et la hauteur.
 #let list-layout(sec, s, w) = {
-  let plain = sec.routes.map(r => route-entry(r, s))
+  let plain = route-entries(sec.routes, s)
   let gap = route-gap * s
   let hs = plain.map(it => measure(block(width: w, it)).height + gap)
   // repère de chaque voie (kind route, id = numéro) à l'origine de son entrée : sans taille, il ne change pas la mise en page
@@ -1171,7 +1297,7 @@
 // Liste en une colonne de largeur w (hauteur totale, sans coupure).
 #let one-col-h(sec, s, w) = {
   let gap = route-gap * s
-  sec.routes.map(r => measure(block(width: w, route-entry(r, s))).height + gap).sum(default: 0pt)
+  route-entries(sec.routes, s).map(it => measure(block(width: w, it)).height + gap).sum(default: 0pt)
 }
 // Évalue les variantes dans l'ordre et s'arrête à la première qui convient.
 #let first-fit(values, make) = {
@@ -1300,6 +1426,8 @@
 // une tranche « cont » reprend la liste sur sa propre page, sans photo ni description.
 #let sector-segment(sec) = context {
   pagebreak(weak: true)
+  // disposition « grouped » : voies rangées par niveau (tri stable, cotation inconnue à la fin)
+  let sec = if route-layout == "grouped" { sec + (routes: sec.routes.sorted(key: r => if r.band == "?" { "~" } else { r.band })) } else { sec }
   let cont = sec.at("cont", default: false)
   // part : nom du sous-secteur (voir sector-pages) ; head : la partie qui ouvre le secteur (sans vue d'ensemble)
   let part = sec.at("part", default: none)

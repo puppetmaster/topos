@@ -22,3 +22,5 @@ colors:
   muted: "#333333"
   accent: "#003d80"
   badge: "#000000"
+routes:
+  layout: bands

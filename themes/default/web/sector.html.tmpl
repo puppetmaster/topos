@@ -42,8 +42,8 @@
   </div>
   <div class="sector-list">
   <div class="routes-area{{if and (eq $n 0) $.Sector.Illustrations}} with-ill{{end}}">
-  <ol class="routes">
-    {{range $pt.Routes}}{{template "sector-route" (routectx $ .RouteView .Dup)}}{{end}}
+  <ol class="routes routes-{{or $.RouteLayout "classic"}}">{{template "routes-head" $}}
+    {{$list := $pt.Routes}}{{range $i, $r := $pt.Routes}}{{with groupstart $.RouteLayout $list $i}}<li class="route-group" style="--c:{{.Color}};--t:{{.TextColor}}">{{if eq .Band "?"}}{{$.Labels.level_unknown}}{{else}}{{printf $.Labels.level_fmt .Band}}{{end}}</li>{{end}}{{template "sector-route" (routectx $ $r.RouteView $r.Dup)}}{{end}}
   </ol>
   {{if eq $n 0}}{{with $.Sector}}
   {{if .Illustrations}}
@@ -72,8 +72,8 @@
   {{if .HasReveal}}<p class="hint js-only"><span class="hint-touch">{{$.Labels.tap_hint}}</span><span class="hint-fine">{{$.Labels.hover_hint}}</span></p>{{end}}
 
   <div class="routes-area{{if .Illustrations}} with-ill{{end}}">
-  <ol class="routes">
-    {{range .Routes}}{{template "sector-route" (routectx $ . false)}}{{end}}
+  <ol class="routes routes-{{or $.RouteLayout "classic"}}">{{template "routes-head" $}}
+    {{$list := .Routes}}{{range $i, $r := .Routes}}{{with groupstart $.RouteLayout $list $i}}<li class="route-group" style="--c:{{.Color}};--t:{{.TextColor}}">{{if eq .Band "?"}}{{$.Labels.level_unknown}}{{else}}{{printf $.Labels.level_fmt .Band}}{{end}}</li>{{end}}{{template "sector-route" (routectx $ $r false)}}{{end}}
   </ol>
 
   {{if .Illustrations}}
@@ -142,8 +142,10 @@
   </figure>
 {{end}}
 
+{{/* En-tête de la disposition « table » (colonnes) ; bandeau de niveau de la disposition « grouped ». */}}
+{{define "routes-head"}}{{if eq .RouteLayout "table"}}<li class="routes-thead" aria-hidden="true"><span>N°</span><span>{{.Labels.route_col}}</span><span>{{.Labels.grade}}</span><span>{{.Labels.length_col}}</span></li>{{end}}{{end}}
 {{define "sector-route"}}{{$pg := .Page}}{{$dup := .Dup}}{{with .R}}
-    <li class="route{{if .HasLine}} has-line{{end}}{{if eq .Status "project"}} is-project{{end}}{{if eq .Status "closed"}} is-closed{{end}}" {{if not $dup}}id="{{.ID}}" {{end}}data-route="{{.ID}}" data-band="{{.Band}}" style="--c:{{.Color}};--t:{{.TextColor}}">
+    <li class="route{{if .HasLine}} has-line{{end}}{{if eq .Status "project"}} is-project{{end}}{{if eq .Status "closed"}} is-closed{{end}}" {{if not $dup}}id="{{.ID}}" {{end}}data-route="{{.ID}}" data-band="{{.Band}}" style="--c:{{.Color}};--t:{{.TextColor}}{{if .LenPct}};--len:{{.LenPct}}%{{end}}">
       <div class="route-head">
         <span class="route-num">{{.Num}}</span>{{if .Warn}}{{template "warnsign" $pg.Labels.warning}}{{end}}
         <h2 class="route-name">{{.Name}}</h2>{{if .Draws}}{{template "draws" .}}{{end}}{{if eq .Status "closed"}}<span class="closed-tag">{{$pg.Labels.closed}}</span>{{end}}

@@ -186,5 +186,9 @@
   "À lire": "Read more",
   "cotations": "grades",
   "à": "to",
-  "Survolez une voie pour voir ses infos, cliquez pour la mettre en évidence.": "Hover a route to see its info, click to highlight it."
+  "Survolez une voie pour voir ses infos, cliquez pour la mettre en évidence.": "Hover a route to see its info, click to highlight it.",
+  "Niveau {0}": "Level {0}",
+  "Cotation inconnue": "Unknown grade",
+  "Long.": "Len.",
+  "Niveau %s": "Level %s"
 }

@@ -47,6 +47,8 @@ type Theme struct {
 	// Lines : style des tracés (épaisseur, trait, liseré), ajustable par photo et par voie.
 	Lines model.LineStyle `yaml:"lines"`
 	Belay Belay           `yaml:"belay"`
+	// Routes : présentation de la liste des voies (PDF et site).
+	Routes Routes `yaml:"routes"`
 	// Pitches : réglages des grandes voies.
 	Pitches Pitches `yaml:"pitches"`
 	// PDF : allure du PDF (le format papier et l'orientation sont des réglages du topo).
@@ -99,6 +101,29 @@ type Text struct {
 // précise pas (voir internal/belay).
 type Belay struct {
 	Default string `yaml:"default" json:"default"`
+}
+
+// Routes : présentation de la liste des voies d'un secteur, dans le PDF et sur le site. Layout : une de
+// RouteLayouts (vide : classic).
+type Routes struct {
+	Layout string `yaml:"layout" json:"layout"`
+}
+
+// RouteLayouts : dispositions de la liste des voies.
+//   - classic : une entrée par voie, nom et cotation sur une ligne, description dessous, filet de couleur
+//   - table : tableau serré (numéro, voie, cotation, longueur), plus de voies par page
+//   - bands : fiches, la cotation en grand dans un pavé de couleur à gauche
+//   - grouped : voies rangées par niveau, un bandeau de couleur par niveau
+//   - infographic : longueur en barre, note des voies choisies en dégaines
+//   - guide : texte suivi, cotation dans la marge, à la manière des vieux topos
+var RouteLayouts = []string{"classic", "table", "bands", "grouped", "infographic", "guide"}
+
+// RouteLayout renvoie la disposition de la liste des voies (classic si vide).
+func (t *Theme) RouteLayout() string {
+	if t.Routes.Layout == "" {
+		return "classic"
+	}
+	return t.Routes.Layout
 }
 
 // Pitches : réglages des grandes voies. Labels : écrire « L1 », « L2 »… sur la
@@ -383,6 +408,9 @@ func (t *Theme) validate() error {
 		if !model.ValidTextScale(v) { // NaN refusé aussi
 			return i18n.Errorf("thème : text.%s = %v hors de [%v, %v]", n, v, model.MinTextScale, model.MaxTextScale)
 		}
+	}
+	if t.Routes.Layout != "" && !slices.Contains(RouteLayouts, t.Routes.Layout) {
+		return i18n.Errorf("thème : routes.layout %q inconnu (%s)", t.Routes.Layout, strings.Join(RouteLayouts, "|"))
 	}
 	if !belay.Valid(t.Belay.Default) {
 		return i18n.Errorf("thème : belay.default %q inconnu (%s)", t.Belay.Default, strings.Join(belay.IDs(), "|"))

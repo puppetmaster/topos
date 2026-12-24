@@ -41,6 +41,7 @@ type Page struct {
 	LicenseURL     string
 	MadeWith       string // outil et version (« croquis v1.2.3 ») pour le pied de page
 	MadeWithURL    string // adresse de la mention (render.MadeWithURL)
+	RouteLayout    string // disposition de la liste des voies (theme.RouteLayouts)
 	MapURL         string
 	Date           string
 	Sector         *SectorView // page de secteur
@@ -453,6 +454,8 @@ type RouteView struct {
 	Draws      int
 	DrawsLabel string
 	Choice     []ChoiceTextView
+	// LenPct : longueur en pour cent de la plus longue voie du secteur (barre de la disposition infographic).
+	LenPct int
 }
 
 // ChoiceTextView : un texte de la fiche d'une voie choisie (titre, HTML du Markdown).

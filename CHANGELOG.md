@@ -10,6 +10,11 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ## [Non publié]
 
 ### Ajouté
+- Liste des voies : six dispositions au choix, dans le PDF et sur la page web (onglet Apparence, ou `routes.layout`
+  dans le thème) : Classique, Tableau (une ligne par voie en colonnes), Fiches à bande (cotation en grand dans un pavé
+  de couleur), Par niveau (voies rangées sous un bandeau par niveau), Infographie (longueur en barre, note des voies
+  choisies) et Guide à l'ancienne (texte suivi, cotation dans la marge). Chaque style a la sienne : Tableau pour
+  Compact, Fiches à bande pour Contraste, Par niveau pour Montagne, Guide pour Vintage.
 - Trois nouveaux styles, pour le PDF et la page web : **Montagne** (vert sapin et terre de sienne, titres Arvo),
   **Contraste** (Atkinson Hyperlegible, noir sur blanc, textes et tracés plus gros, pour le soleil au pied des voies)
   et **Vintage** (encre sépia, Special Elite et Courier Prime, façon vieux topo tapé à la machine). Ils se choisissent

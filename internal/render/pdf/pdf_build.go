@@ -83,7 +83,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 		Scope:   kind,
 		Title:   t.Title, Subtitle: t.Subtitle, Lang: t.Lang, License: t.License,
 		LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(), MadeWithURL: render.MadeWithURL, Paper: t.PDF.Paper, Orientation: t.PDF.Orientation,
-		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF,
+		Date: formatDate(t.Date, t.Lang), Labels: labels(t.Lang), Fonts: rc.Theme.Fonts, Style: rc.Theme.PDF, RouteLayout: rc.Theme.RouteLayout(),
 		CoverTitle: false, CoverArt: []Panorama{}, Pictos: pictoSVGs(), Authors: []Credit{}, Openers: []string{}, Sectors: []Sector{}, Index: []IndexEntry{},
 		Colors: map[string]string{
 			"text": rc.Theme.Colors.Text, "muted": rc.Theme.Colors.Muted,
@@ -410,6 +410,10 @@ func pdfRoute(rc *render.Context, st *model.Site, s *model.Sector, r *model.Rout
 		Num: r.Num, Name: r.Name, Grade: g,
 		Band: r.Parsed.Band, Color: color, Text: rc.Theme.BandText(r.Parsed.Band),
 		Desc: mdtypst.Inline(r.Description), Openers: op, Meta: meta(r), Status: r.Status, Photos: []string{},
+		Length: r.EffLength(),
+	}
+	if r.Chosen() {
+		dr.Draws = r.Choice.Draws
 	}
 	for _, l := range r.AllLines() {
 		if len(l.Points) >= 2 && !slices.Contains(dr.Photos, l.Photo) && slices.ContainsFunc(s.Photos, func(p model.Photo) bool { return p.ID == l.Photo }) {
@@ -530,10 +534,14 @@ var pdfLabels = map[string]string{
 	"neighbors": i18n.K("Voies voisines"),
 	"legend":    i18n.K("Légende"),
 	"preview":   i18n.K("aperçu"),
-	"published": i18n.K("Parution"),
-	"routes":    i18n.K("voies"),
-	"sectors":   i18n.K("Secteurs"),
-	"topo_of":   i18n.K("Topo de"),
+	// liste des voies : bandeaux de la disposition « grouped », en-tête de « table »
+	"level":         i18n.K("Niveau {0}"),
+	"level_unknown": i18n.K("Cotation inconnue"),
+	"route_length":  i18n.K("Long."),
+	"published":     i18n.K("Parution"),
+	"routes":        i18n.K("voies"),
+	"sectors":       i18n.K("Secteurs"),
+	"topo_of":       i18n.K("Topo de"),
 }
 
 func labels(lang string) map[string]string {

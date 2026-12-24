@@ -84,7 +84,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   function shape(v) {
     const bands = {};
     for (const [k, b] of Object.entries(v.bands)) bands[k] = { bg: b.bg, text: b.explicit_text ? b.text : '' };
-    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay }, pitches: { ...v.pitches }, lines: { width: 1, dash: 'solid', halo: 'auto', ...v.lines }, pdf: { ...v.pdf, portrait: (v.pdf.portrait || []).join(',') }, base: meta.base || 'default' };
+    return { colors: { ...v.colors }, bands, text: { ...v.text }, fonts: { ...v.fonts }, belay: { ...v.belay }, routes: { ...v.routes }, pitches: { ...v.pitches }, lines: { width: 1, dash: 'solid', halo: 'auto', ...v.lines }, pdf: { ...v.pdf, portrait: (v.pdf.portrait || []).join(',') }, base: meta.base || 'default' };
   }
   function adopt(m) {
     meta = m;
@@ -153,7 +153,7 @@ PAGES['topo-theme'] = async function themePage(key) {
   function overrides(f) {
     const F = f || FF();
     const S = JSON.parse(savedJSON);
-    const o = { colors: {}, bands: {}, text: {}, fonts: {}, belay: {}, pitches: {}, pdf: {}, lines: {} };
+    const o = { colors: {}, bands: {}, text: {}, fonts: {}, belay: {}, routes: {}, pitches: {}, pdf: {}, lines: {} };
     for (const [k] of COLOR_KEYS) if (F.colors[k] !== S.colors[k]) o.colors[k] = ThemeColor.norm(F.colors[k]) === D.colors[k] ? null : ThemeColor.norm(F.colors[k]);
     for (const k of Object.keys(F.bands)) {
       if (same(F.bands[k], S.bands[k])) continue;
@@ -162,6 +162,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     for (const [k] of TEXT_KEYS) if (F.text[k] !== S.text[k]) o.text[k] = F.text[k] === D.text[k] ? null : F.text[k];
     for (const [k] of FONT_KEYS) if (F.fonts[k] !== S.fonts[k]) o.fonts[k] = F.fonts[k] === D.fonts[k] ? null : F.fonts[k];
     if (F.belay.default !== S.belay.default) o.belay.default = F.belay.default === D.belay.default ? null : F.belay.default;
+    if (F.routes.layout !== S.routes.layout) o.routes.layout = F.routes.layout === D.routes.layout ? null : F.routes.layout;
     if (F.pitches.labels !== S.pitches.labels) o.pitches.labels = F.pitches.labels === D.pitches.labels ? null : F.pitches.labels;
     for (const k of ['width', 'dash', 'halo']) if (F.lines[k] !== S.lines[k]) o.lines[k] = F.lines[k] === D.lines[k] ? null : F.lines[k];
     for (const k of PDF_KEYS) if (F.pdf[k] !== S.pdf[k]) o.pdf[k] = F.pdf[k] === D.pdf[k] ? null : F.pdf[k];
@@ -427,6 +428,26 @@ PAGES['topo-theme'] = async function themePage(key) {
         resetBtn(tr('le type de relais'), () => F.belay.default === D.belay.default, () => { F.belay.default = D.belay.default; }),
         errSlot('r.default')),
       swatches);
+  }
+
+  // liste des voies d'un secteur, dans le PDF et sur la page web (thème : routes.layout)
+  const ROUTE_LAYOUTS = {
+    classic: [tr('Classique'), tr('Nom et cotation sur une ligne, description dessous.')],
+    table: [tr('Tableau'), tr('Une ligne par voie, en colonnes : plus de voies par page.')],
+    bands: [tr('Fiches à bande'), tr('La cotation en grand dans un pavé de couleur.')],
+    grouped: [tr('Par niveau'), tr('Les voies rangées par niveau, un bandeau par niveau.')],
+    infographic: [tr('Infographie'), tr('Longueur en barre, note des voies choisies.')],
+    guide: [tr('Guide à l\'ancienne'), tr('Texte suivi, cotation dans la marge.')],
+  };
+  function routesCard() {
+    const btns = (meta.route_layouts || Object.keys(ROUTE_LAYOUTS)).map(k => {
+      const [name, desc] = ROUTE_LAYOUTS[k] || [k, ''];
+      return choiceBtn([h('strong', null, name), h('span', { class: 'note' }, desc)],
+        { id: 'routes-' + k, cls: 'basechoice', on: () => F.routes.layout === k, onclick: () => { if (F.routes.layout !== k) { F.routes.layout = k; changed(true); } } });
+    });
+    return card(tr('Liste des voies'), h('div', { class: 'choices bases' }, ...btns),
+      h('p', { class: 'note' }, tr('Présentation des voies de chaque secteur, sur la page web et dans le PDF ; chaque style propose la sienne.')),
+      h('div', { class: 'cfield' }, resetBtn(tr('la liste des voies'), () => F.routes.layout === D.routes.layout, () => { F.routes.layout = D.routes.layout; })));
   }
 
   // grandes voies : étiquettes « L1 », « L2 »… au milieu de chaque longueur, sur la photo (thème : pitches.labels)
@@ -695,7 +716,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     try { detail.open = sessionStorage.getItem('topo.theme.detail') === '1'; } catch (e) { /* stockage indisponible */ }
     detail.addEventListener('toggle', () => { try { sessionStorage.setItem('topo.theme.detail', detail.open ? '1' : '0'); } catch (e) { /* ignoré */ } });
     el.body.replaceChildren(
-      h('div', { class: 'tcol' }, styleCard(), pdfCard(), paletteCard(), sizeCard(), fontChoiceCard(), belayCard(), pitchesCard(), linesCard(), detail),
+      h('div', { class: 'tcol' }, styleCard(), routesCard(), pdfCard(), paletteCard(), sizeCard(), fontChoiceCard(), belayCard(), pitchesCard(), linesCard(), detail),
       previewWrap);
     sync();
     realPreview(true);

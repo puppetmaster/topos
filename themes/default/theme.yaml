@@ -23,6 +23,12 @@ lines:
 # relais | moulinette | rappel | chaine | non_relie | arbre | sommet | a_equiper
 belay:
   default: relais
+# Liste des voies d'un secteur, dans le PDF et sur le site :
+# classic (nom et cotation sur une ligne, description dessous) | table (tableau serré) |
+# bands (fiches, cotation en grand dans un pavé de couleur) | grouped (rangées par niveau) |
+# infographic (longueur en barre, note des voies choisies) | guide (texte suivi, cotation en marge).
+routes:
+  layout: classic
 # Grandes voies : étiquettes « L1 », « L2 »… sur la photo, au milieu de chaque
 # longueur ; false les masque (le tableau des longueurs reste affiché).
 pitches:

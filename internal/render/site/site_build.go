@@ -26,7 +26,7 @@ func (b *builder) build() (*Page, error) {
 		Topo: t, Lang: t.Lang, Title: t.Title, Date: i18n.MonthYear(t.Lang, t.Date, true), Authors: t.Authors,
 		Labels: labels(t.Lang), CoverTitle: t.ShowCoverTitle(),
 		Intro: mdBlock(t.Intro), LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(), MadeWithURL: render.MadeWithURL,
-		Openers: t.OpenerCredits(), ThemeColor: rc.Theme.Colors.Accent,
+		RouteLayout: rc.Theme.RouteLayout(), Openers: t.OpenerCredits(), ThemeColor: rc.Theme.Colors.Accent,
 	}
 	if t.Title != "" && t.Subtitle != "" {
 		p.Title = t.Title + " — " + t.Subtitle
@@ -229,7 +229,18 @@ func (b *builder) sectorView(p *Page, st *model.Site, stv *SiteView, s *model.Se
 		p.Routes = append(p.Routes, rv)
 		byRoute[r] = rv
 	}
+	if maxLen := maxRouteLength(s); maxLen > 0 {
+		for _, rv := range sv.Routes {
+			rv.LenPct = rv.Length * 100 / maxLen
+		}
+	}
 	sv.Overview, sv.Parts = partViews(s, photoByID, byRoute)
+	if p.RouteLayout == "grouped" { // voies rangées par niveau, chaque niveau sous son bandeau (groupStart)
+		sortByBand(sv.Routes, func(r *RouteView) string { return r.Band })
+		for _, pv := range sv.Parts {
+			sortByBand(pv.Routes, func(r PartRoute) string { return r.Band })
+		}
+	}
 	if len(sv.Parts) > 0 {
 		placeIllustrations(sv.Illustrations, len(sv.Parts[0].Routes)) // avec le premier sous-secteur
 	} else {
@@ -384,6 +395,59 @@ func (b *builder) themeCSS() (template.CSS, error) {
 	return template.CSS(css.String()), nil
 }
 
+// maxRouteLength : longueur de la plus longue voie du secteur, en mètres (0 : aucune connue).
+func maxRouteLength(s *model.Sector) int {
+	m := 0
+	for _, r := range s.Routes {
+		m = max(m, r.EffLength())
+	}
+	return m
+}
+
+// sortByBand range des voies par niveau (tri stable : l'ordre du secteur dans un niveau), la cotation
+// inconnue (« ? ») à la fin.
+func sortByBand[T any](list []T, band func(T) string) {
+	key := func(b string) string {
+		if b == "?" {
+			return "~"
+		}
+		return b
+	}
+	slices.SortStableFunc(list, func(a, b T) int { return strings.Compare(key(band(a)), key(band(b))) })
+}
+
+// groupStart : la voie i de list (disposition grouped) ouvre un niveau : elle-même, pour le bandeau ; nil sinon.
+func groupStart(layout string, list any, i int) *RouteView {
+	if layout != "grouped" {
+		return nil
+	}
+	var cur, prev *RouteView
+	switch l := list.(type) {
+	case []*RouteView:
+		if i < 0 || i >= len(l) {
+			return nil
+		}
+		cur = l[i]
+		if i > 0 {
+			prev = l[i-1]
+		}
+	case []PartRoute:
+		if i < 0 || i >= len(l) {
+			return nil
+		}
+		cur = l[i].RouteView
+		if i > 0 {
+			prev = l[i-1].RouteView
+		}
+	default:
+		return nil
+	}
+	if prev != nil && prev.Band == cur.Band {
+		return nil
+	}
+	return cur
+}
+
 func cssKey(k string) string {
 	if k == "?" {
 		return "unknown"
@@ -524,6 +588,10 @@ var siteLabels = map[string]string{
 	"length":            i18n.K("Longueur (m)"),
 	"license":           i18n.K("Licence"),
 	"made_with":         i18n.K("Réalisé avec"),
+	"level_fmt":         i18n.K("Niveau %s"),
+	"level_unknown":     i18n.K("Cotation inconnue"),
+	"route_col":         i18n.K("Voie"),
+	"length_col":        i18n.K("Long."),
 	"map":               i18n.K("Voir sur la carte"),
 	"maps_app":          i18n.K("Application de cartes"),
 	"max":               i18n.K("maxi"),

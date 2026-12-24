@@ -539,5 +539,8 @@
   "%s.join : %s": "%s.join: %s",
   "arrivée commune invalide": "invalid shared finish",
   "%w : la voie %q se rejoint elle-même": "%w: route %q joins itself",
-  "les arrivées communes (join) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "shared finishes (join) require “format: %d” (add the line at the top of the file; the editor writes it for you)"
+  "les arrivées communes (join) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)": "shared finishes (join) require “format: %d” (add the line at the top of the file; the editor writes it for you)",
+  "thème : routes.layout %q inconnu (%s)": "theme: unknown routes.layout %q (%s)",
+  "réglage de la liste des voies inconnu %q": "unknown route list setting %q",
+  "disposition de la liste des voies %q inconnue (%s)": "unknown route list layout %q (%s)"
 }

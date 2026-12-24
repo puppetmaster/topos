@@ -332,6 +332,28 @@ de passer par l'onglet **Apparence** de l'éditeur (voir [l'éditeur](editeur.md
 Chaque style vaut pour le PDF et pour la page web (polices, couleurs ; Montagne, Contraste et Vintage changent aussi le
 fond et le texte du site, en clair comme en sombre).
 
+### Liste des voies
+
+Chaque style range aussi la liste des voies d'un secteur à sa façon, dans le PDF et sur la page web. On en change
+dans l'onglet Apparence, ou dans `theme/theme.yaml` :
+
+```yaml
+routes:
+  layout: grouped
+```
+
+| Disposition | Nom | Allure | Style qui la prend |
+|---|---|---|---|
+| Classique | `classic` | nom et cotation sur une ligne, description dessous, filet de la couleur du niveau | Classique, Sobre |
+| Tableau | `table` | une ligne par voie en colonnes (numéro, voie, cotation, longueur) : plus de voies par page | Compact |
+| Fiches à bande | `bands` | la cotation en grand dans un pavé de couleur, à gauche : lisible de loin | Contraste |
+| Par niveau | `grouped` | les voies rangées par niveau, sous un bandeau de sa couleur (les numéros restent ceux de la photo) | Montagne |
+| Infographie | `infographic` | la longueur en barre, rapportée à la plus longue voie du secteur ; la note des [voies choisies](#voies-choisies) | — |
+| Guide à l'ancienne | `guide` | texte suivi, la cotation dans la marge | Vintage |
+
+Dans le tableau et l'infographie, une grande voie ne montre que sa cotation la plus dure (le détail de ses longueurs
+est sur sa page web et dans les autres dispositions).
+
 Le format du papier (A4 ou A5) et l'orientation sont des réglages du topo : un topo de poche combine par exemple le
 style Compact et le format A5.
 

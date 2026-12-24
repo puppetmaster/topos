@@ -640,3 +640,51 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .md-align-justify { text-align: justify; hyphens: auto; }
 .md-align-left { text-align: left; }
 .md-align-center ul, .md-align-center ol, .md-align-right ul, .md-align-right ol { list-style-position: inside; padding-left: 0; }
+
+/* ---- dispositions de la liste des voies (thème : routes.layout ; classic = règles ci-dessus) ---- */
+/* table : une ligne par voie, en colonnes (numéro, voie, cotation, longueur) */
+ol.routes-table { display: block; }
+.routes-table .routes-thead, .routes-table .route { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto 3.6rem; column-gap: .8rem; align-items: baseline; }
+.routes-thead { padding: 0 .6rem .3rem; border-bottom: 2px solid var(--muted); color: var(--muted); font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.routes-thead span:nth-child(3) { text-align: center; } .routes-thead span:nth-child(4) { text-align: right; }
+.routes-table .route { background: none; box-shadow: none; border-radius: 0; border-bottom: 1px solid var(--border); padding: .45rem .6rem; }
+.routes-table .route.is-active, .routes-table .route:target { box-shadow: none; background: color-mix(in srgb, var(--c) 16%, transparent); }
+.routes-table .route-head, .routes-table .route-foot { display: contents; }
+.routes-table .route-num { grid-column: 1; grid-row: 1; font-size: 1rem; }
+.routes-table .route-name { grid-column: 2; grid-row: 1; font-style: normal; font-size: 1rem; }
+.routes-table .route-head > .grade, .routes-table .pitch-grades { grid-column: 3; grid-row: 1; justify-self: center; }
+.routes-table .route-head > .warn-sign, .routes-table .route-head > .draws, .routes-table .route-head > .closed-tag { grid-column: 2; grid-row: 2; justify-self: start; margin: .15rem 0 0; }
+.routes-table .route-meta { grid-column: 4; grid-row: 1; text-align: right; }
+.routes-table .route-desc, .routes-table .route-warn, .routes-table .route-choice, .routes-table .pitches, .routes-table .route-opener { grid-column: 2 / -1; margin: .15rem 0 0; font-size: .85rem; text-align: left; }
+/* bands : la cotation en grand dans un pavé de couleur, à gauche */
+.routes-bands .route { position: relative; min-height: 4.2rem; padding-left: 5rem; border-bottom: none; }
+.routes-bands .route::before { content: ""; position: absolute; left: .6rem; top: .6rem; bottom: .6rem; width: 3.6rem; border-radius: .55rem; background: var(--c); }
+.routes-bands .route-head > .grade { position: absolute; left: .6rem; top: .6rem; bottom: .6rem; width: 3.6rem; display: flex; align-items: center; justify-content: center; padding: 0; background: none; font-size: 1.3rem; }
+.routes-bands .route-num { min-width: 0; }
+.routes-bands .route-name { font-style: normal; }
+/* grouped : bandeau de couleur à chaque niveau (voies rangées par niveau) */
+.route-group { grid-column: 1 / -1; margin-top: .4rem; padding: .3rem .85rem; border-radius: .5rem; background: var(--c); color: var(--t); font: 700 .98rem/1.4 var(--font-title); }
+/* infographic : longueur en barre (rapportée à la plus longue voie du secteur), note en dégaines */
+.routes-infographic .route { padding: .5rem .85rem; border-bottom-width: 0; }
+.routes-infographic .route-name { font-size: 1rem; }
+.routes-infographic .route-desc { font-size: .85rem; }
+.routes-infographic .route-foot { align-items: center; }
+.routes-infographic .route-foot::before { content: ""; flex: 0 0 7rem; height: .5rem; border-radius: .25rem;
+  background: linear-gradient(var(--c), var(--c)) left / var(--len, 0%) 100% no-repeat, color-mix(in srgb, var(--muted) 22%, transparent); }
+/* guide : texte suivi, la cotation dans la marge, comme les vieux topos */
+ol.routes-guide { display: block; columns: 2 22rem; column-gap: 2.5rem; }
+.routes-guide .route { position: relative; margin: 0 0 .7rem; padding: 0 0 0 3.2rem; background: none; box-shadow: none; border: 0; border-radius: 0; break-inside: avoid; line-height: 1.55; }
+.routes-guide .route.is-active, .routes-guide .route:target { box-shadow: none; background: color-mix(in srgb, var(--c) 14%, transparent); }
+.routes-guide .route-head { display: inline; }
+.routes-guide .route-num { min-width: 0; font: 700 1rem var(--font-body); }
+.routes-guide .route-num::after { content: "."; }
+.routes-guide .route-name { display: inline; font: 700 1rem/1.55 var(--font-body); }
+.routes-guide .route-head > .grade { position: absolute; left: 0; top: .1rem; min-width: 0; padding: 0; background: none; color: color-mix(in srgb, var(--c) 65%, var(--fg)); font-size: 1rem; }
+.routes-guide .route-desc { display: inline; margin: 0; font-style: normal; font-size: 1rem; color: var(--fg); }
+.routes-guide .route-desc::before { content: " — "; }
+.routes-guide .route-foot { display: inline; margin: 0; font-size: .9rem; }
+.routes-guide .route-meta::before { content: " · "; }
+.routes-guide .route-opener { margin-left: .4em; font-weight: 400; }
+.routes-guide .route-opener:not(:empty)::before { content: "("; } .routes-guide .route-opener:not(:empty)::after { content: ")"; }
+/* table, guide : pas de trait décoratif sous le nom (titre h2) */
+.routes-table .route-name::after, .routes-guide .route-name::after { display: none; }
