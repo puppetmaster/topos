@@ -120,7 +120,9 @@ async function editorPage(siteArg, slugArg) {
   site = siteArg; slug = slugArg;
   API = secAPI(site, slug); // toutes les requêtes du secteur passent par la route de son site
   try { data = await api(API); } catch (e) {
-    $('#app').replaceChildren(h('p', { style: { padding: '2rem' } }, tr('Secteur introuvable : ') + site + '/' + slug + ' — ', h('a', { href: '/edit' }, tr('retour'))));
+    const known = (typeof topo !== 'undefined' && topo && (topo.sites || []).find(x => x.slug === site)) || null;
+    errorPage(tr('Secteur introuvable'), tr('Aucun secteur « {0} » dans ce site.', slug) + ' (' + e.message + ')', null,
+      known ? { active: 'sites', label: known.name || site, href: siteURL(site) } : { active: 'sites', label: tr('Sites'), href: '/edit/sites' });
     return;
   }
   setTitle(false, data.name, siteName());

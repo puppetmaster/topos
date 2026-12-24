@@ -625,7 +625,7 @@ PAGES.site = async function sitePage(slug, focus) {
         { label: tr('Monter'), disabled: i === 0, onclick: () => reorder(s, -1) },
         { label: tr('Descendre'), disabled: i === nSec - 1, onclick: () => reorder(s, 1) },
         '-',
-        { label: tr('Supprimer…'), danger: true, disabled: nSec <= 1, note: nSec <= 1 ? tr('Un site garde au moins un secteur') : null, onclick: async () => { if (await deleteSectorFlow(st, s)) redraw(); } },
+        { label: tr('Supprimer…'), danger: true, disabled: nSec <= 1, note: nSec <= 1 ? tr('Un site garde au moins un secteur') : null, onclick: async () => { if (await deleteSectorFlow(st, s, () => redraw({ slug: s.slug }))) redraw(); } },
       ])));
   app.replaceChildren(h('div', { class: 'shell' },
     appHeader({ active: 'sites', web: previewSitePath(slug), crumbs: siteCrumbs(slug, st.name), crumbExtra: previewWith(slug), tabs: siteTabs(slug, 'secteurs'), tabsLabel: tr('Sections du site') }),

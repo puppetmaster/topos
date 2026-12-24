@@ -430,3 +430,19 @@ func TestPreviewStatePerAccount(t *testing.T) {
 		t.Error("rendu fini encore enregistré")
 	}
 }
+
+// Un brouillon d'introduction n'a de sens que pour le périmètre front : ailleurs, il contournerait la vérification.
+func TestPreviewIntroScopeFrontOnly(t *testing.T) {
+	s, _ := newTestServer(t)
+	var rcs []*render.Context
+	var mu sync.Mutex
+	s.prev.render = fakeRender(&rcs, &mu)
+	for _, sc := range []string{"choices", "sample", "sector:a"} {
+		if w := do(s, "POST", "/api/preview", nil, `{"scope":"`+sc+`","intro":"x"}`); w.Code != 400 {
+			t.Errorf("scope %s : %d %s", sc, w.Code, w.Body)
+		}
+	}
+	if w := do(s, "POST", "/api/preview", nil, `{"scope":"front","intro":"x"}`); w.Code != 200 {
+		t.Errorf("front : %d %s", w.Code, w.Body)
+	}
+}

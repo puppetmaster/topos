@@ -335,3 +335,36 @@ func TestInPhoto(t *testing.T) {
 		t.Error("inPhoto : NaN ou infini accepté, ou bornes refusées")
 	}
 }
+
+func TestCheckSameSectorName(t *testing.T) {
+	dir := t.TempDir()
+	for rel, s := range map[string]string{
+		"topo.yaml":         "title: T\n",
+		"sectors/01-a.yaml": "name: Mur d'échauffement\nroutes: []\n",
+		"sectors/02-b.yaml": "name: Mur d’échauffement\nroutes: []\n",
+		"sectors/03-c.yaml": "name: Autre\nroutes: []\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, rel)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, rel), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	topo, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, is := range topo.Check() {
+		if strings.Contains(is.Msg, "même nom de secteur") {
+			n++
+			if !is.Warning || !strings.Contains(is.Where, "02-b") {
+				t.Errorf("avertissement attendu sur 02-b : %+v", is)
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d avertissements de nom en double", n)
+	}
+}

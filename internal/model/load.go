@@ -500,6 +500,26 @@ func Slugify(s string) string {
 	return strings.Trim(b.String(), "-")
 }
 
+// SectorNameKey : clé de comparaison des noms de secteur : casse, accents, apostrophes (' ou ’), espaces et
+// ponctuation n'y comptent pas. Deux secteurs d'un même site ne devraient pas partager la même clé.
+func SectorNameKey(name string) string {
+	return Slugify(strings.NewReplacer("’", " ", "‘", " ", "ʼ", " ", "'", " ").Replace(name))
+}
+
+// SectorByName renvoie le secteur du site de même nom (selon SectorNameKey), ou nil.
+func (st *Site) SectorByName(name string) *Sector {
+	k := SectorNameKey(name)
+	if k == "" {
+		return nil
+	}
+	for _, s := range st.Sectors {
+		if SectorNameKey(s.Name) == k {
+			return s
+		}
+	}
+	return nil
+}
+
 var accents = strings.NewReplacer(
 	"à", "a", "â", "a", "ä", "a", "á", "a", "ç", "c", "é", "e", "è", "e", "ê", "e", "ë", "e",
 	"î", "i", "ï", "i", "í", "i", "ô", "o", "ö", "o", "ó", "o", "ù", "u", "û", "u", "ü", "u",
