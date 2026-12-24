@@ -186,7 +186,7 @@ func allowedKey(k string) bool {
 	}
 	name := rest
 	if i := strings.LastIndexByte(rest, '.'); i >= 0 {
-		if !(subsectioned[section] || optionalSub[section]) || i == 0 {
+		if (!subsectioned[section] && !optionalSub[section]) || i == 0 {
 			return false // sous-nom là où il n'y en a pas : inconnu
 		}
 		name = rest[i+1:]
