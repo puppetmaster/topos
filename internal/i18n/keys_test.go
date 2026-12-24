@@ -29,7 +29,7 @@ var i18nFuncs = map[string]int{"T": 1, "S": 0, "R": 1, "Errorf": 0, "New": 0, "K
 
 var localFuncs = map[string]int{
 	"errfC": 2, "errf": 1, "warnf": 1, "addIssue": 1, "nodeErrf": 0, "nodeWarnf": 0, "invalidf": 0, "bad": 0,
-	"badReqf": 0, "Logf": 0, "logf": 0, "apiError": 2, "apiFix": 3, "newIssue": 3,
+	"badReqf": 0, "errorBox": 0, "Logf": 0, "logf": 0, "apiError": 2, "apiFix": 3, "newIssue": 3,
 }
 
 type use struct {
@@ -154,7 +154,7 @@ var tmplT = regexp.MustCompile(`\{\{\s*t\s+"((?:[^"\\\n]|\\.)*)"`)
 
 // jsCall : tr('…') et trn(n, '…', '…') (guillemets simples ou doubles, ou `…` sans ${}).
 var (
-	jsT  = regexp.MustCompile(`\btr\(\s*('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|` + "`[^`$]*`" + `)`)
+	jsT  = regexp.MustCompile(`\b(?:tr|trh)\(\s*('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|` + "`[^`$]*`" + `)`)
 	jsTn = regexp.MustCompile(`\btrn\(\s*[^,()]+(?:\([^()]*\))?\s*,\s*('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")`)
 )
 

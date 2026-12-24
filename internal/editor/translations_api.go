@@ -93,10 +93,13 @@ type trFile struct {
 	Stale       bool   `json:"stale,omitempty"`
 }
 
-type trStats struct {
-	Total  int `json:"total"`  // textes à traduire (hors noms propres) et fichiers
-	Done   int `json:"done"`   // traduits et à jour
-	Review int `json:"review"` // traduits, à revoir
+// trSaved : la réponse d'un enregistrement : ok, et le décompte de la langue (même règle que croquis check).
+func (s *scope) trSaved(lang string) map[string]any {
+	out := map[string]any{"ok": true}
+	if t, _, err := s.loadTopo(); err == nil {
+		out["stats"] = t.TranslationStats(lang)
+	}
+	return out
 }
 
 // trLang : la langue demandée, si croquis sait en écrire les libellés et qu'elle n'est pas la principale.
@@ -129,7 +132,6 @@ func (s *scope) handleTranslations(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "%v", err)
 		return
 	}
-	var stats trStats
 	entries := func(trs map[string]*model.Translations, texts []model.TextToTranslate) []trEntry {
 		var es []trEntry
 		for _, tx := range texts {
@@ -138,15 +140,6 @@ func (s *scope) handleTranslations(w http.ResponseWriter, r *http.Request) {
 				if v, ok := tr.Texts[model.TranslationKey(tx.Text)]; ok {
 					e.Translation, e.Review, e.From = v.Text, v.Review, v.From
 				}
-			}
-			if !tx.Name {
-				stats.Total++
-			}
-			switch {
-			case e.Translation != "" && e.Review:
-				stats.Review++
-			case e.Translation != "" && !tx.Name:
-				stats.Done++
 			}
 			es = append(es, e)
 		}
@@ -184,16 +177,7 @@ func (s *scope) handleTranslations(w http.ResponseWriter, r *http.Request) {
 			files = append(files, f)
 		}
 	}
-	for _, f := range files {
-		stats.Total++
-		switch {
-		case f.Exists && f.Stale:
-			stats.Review++
-		case f.Exists:
-			stats.Done++
-		}
-	}
-	out["lang"], out["groups"], out["files"], out["stats"] = lang, groups, files, stats
+	out["lang"], out["groups"], out["files"], out["stats"] = lang, groups, files, t.TranslationStats(lang)
 	writeJSON(w, 200, out)
 }
 
@@ -250,7 +234,7 @@ func (s *scope) handleTranslationSave(w http.ResponseWriter, r *http.Request) {
 		apiWriteError(w, err, "rechargez la page")
 		return
 	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	writeJSON(w, 200, s.trSaved(req.Lang))
 }
 
 func (s *scope) handleTranslationFileSave(w http.ResponseWriter, r *http.Request) {
@@ -293,7 +277,7 @@ func (s *scope) handleTranslationFileSave(w http.ResponseWriter, r *http.Request
 		apiWriteError(w, err, "rechargez la page")
 		return
 	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	writeJSON(w, 200, s.trSaved(req.Lang))
 }
 
 // maxPO : taille d'un catalogue importé.

@@ -75,7 +75,7 @@ func choiceLabels(lang string) map[string]string {
 		"choices": i18n.K("Voies choisies"), "choice_sector_col": i18n.K("Secteur"), "choices_intro": i18n.K("Les voies que nous préférons, notées d'une à trois dégaines."),
 		"choice_why": i18n.K("Pourquoi on l'aime"), "choice_crux": i18n.K("Le pas clé"), "choice_tips": i18n.K("Conseils"),
 		"choice_sector": i18n.K("Dans le secteur"), "choice_route": i18n.K("Voie"), "choice_grade": i18n.K("Cotation"),
-		"choice_draws": i18n.K("Dégaines"), "choice_length": i18n.K("Longueur"), "choice_pitches": i18n.K("longueurs"),
+		"choice_draws": i18n.K("Dégaines"), "choice_length": i18n.K("Hauteur"), "choice_pitches": i18n.K("longueurs"),
 		"choice_orientation": i18n.K("Orientation"), "choice_by": i18n.K("ouverte par"), "choice_and": i18n.K("et"), "choice_sheet": i18n.K("Fiche {0} sur {1}"), "choice_sheets": i18n.K("Fiches {0} sur {1}"),
 		"choice_see": i18n.K("Voir la page du secteur"),
 	}, lang)
@@ -114,6 +114,11 @@ func choiceSheets(rc *render.Context, st *model.Site, s *model.Sector, key, imgP
 			return nil, err
 		}
 		sh.Zoom = z
+		// une demi-page dont la photo, réduite pour montrer tout le cadre, ne couvrirait pas sa boîte : pleine page
+		if z != nil && !sh.Full && z.Photo.Width > 0 && z.Photo.Height > 0 &&
+			rc.Topo.ChoiceFill(false, float64(z.Photo.Width)/float64(z.Photo.Height), z.Frame) < model.ChoiceMinFill {
+			sh.Full = true
+		}
 		out = append(out, sh)
 	}
 	return out, nil
@@ -148,7 +153,15 @@ func choiceZoom(rc *render.Context, s *model.Sector, r *model.Route, imgPrefix s
 }
 
 // sortChoices : les fiches d'un site, de la plus notée à la moins notée, dans l'ordre du topo à
-// égalité ; les pleines pages d'abord, les demi-pages ensuite se suivent deux par deux.
+// égalité ; les pleines pages d'abord (dont les demi-pages passées en pleine page faute de place pour leur zoom), les demi-pages ensuite se suivent deux par deux.
 func sortChoices(cs []ChoiceSheet) {
-	slices.SortStableFunc(cs, func(a, b ChoiceSheet) int { return cmp.Compare(b.Draws, a.Draws) })
+	slices.SortStableFunc(cs, func(a, b ChoiceSheet) int {
+		if a.Full != b.Full {
+			if a.Full {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Compare(b.Draws, a.Draws)
+	})
 }

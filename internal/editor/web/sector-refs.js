@@ -269,6 +269,6 @@ async function uploadRef(ev) {
 // ----- enregistrement automatique : conflit, rechargement, envoi de photos (l'envoi lui-même : snapshot() et send(), plus haut) -----
 // Fichier modifié ailleurs : plus aucun enregistrement tant que l'utilisateur n'a pas choisi (jamais d'écrasement, jamais de boucle).
 function showConflict() {
-  el.banner.replaceChildren(Autosave.conflictBar('secteur', reloadFromDisk, keepMine));
+  el.banner.replaceChildren(Autosave.conflictBar(tr('secteur'), reloadFromDisk, keepMine));
   updateStatus();
 }

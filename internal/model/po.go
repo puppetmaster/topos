@@ -117,6 +117,8 @@ func (t *Topo) ExportPO(w io.Writer, lang, ui string) error {
 	b := &strings.Builder{}
 	fmt.Fprintf(b, "# %s\n", i18n.T(ui, "%s : textes à traduire (langue : %s), exportés par croquis.", t.Title, lang))
 	fmt.Fprintf(b, "# %s\n", i18n.T(ui, "Les traductions marquées « fuzzy » sont à revoir : le texte d'origine a changé."))
+	st := t.TranslationStats(lang)
+	fmt.Fprintf(b, "# %s\n", i18n.T(ui, "Avancement : %d texte(s) traduit(s) sur %d (%d %%), %d à revoir.", st.Translated(), st.Total, st.Percent(), st.Review))
 	b.WriteString("msgid \"\"\nmsgstr \"\"\n")
 	for _, h := range []string{"Project-Id-Version: " + t.Title, "PO-Revision-Date: " + time.Now().Format("2006-01-02 15:04-0700"),
 		"Last-Translator: ", "Language-Team: ", "Language: " + lang, "MIME-Version: 1.0",

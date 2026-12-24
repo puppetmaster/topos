@@ -182,6 +182,13 @@ type sectorJSON struct {
 	Borders   []borderJSON   `json:"borders"`
 	Neighbors []neighborJSON `json:"neighbors"`
 	Issues    []string       `json:"issues"`
+	// ChoiceZone (lecture seule) : partie nette du gros plan d'une fiche de voie choisie, en mm (largeur, hauteur),
+	// pour une demi-page et pour une page entière (model.Topo.ChoiceZone). Le cadre du zoom y a les proportions
+	// de la zone imprimée.
+	ChoiceZone *struct {
+		Half [2]float64 `json:"half"`
+		Full [2]float64 `json:"full"`
+	} `json:"choice_zone,omitempty"`
 	// BelayDefault : type des relais sans type propre (belay.default du thème).
 	BelayDefault string `json:"belay_default"`
 	// PitchPieces : une grande voie se dessine en morceaux colorés par cotation

@@ -158,6 +158,47 @@ func TestChoiceTexts(t *testing.T) {
 	}
 }
 
+// La place du gros plan : la page entière montre plus large et plus haut que la demi-page ; une photo portrait
+// avec un cadre haut y est réduite (demi-page), pas en page entière, et le contrôle le signale.
+func TestChoiceZoneFill(t *testing.T) {
+	tp := &Topo{}
+	hw, hh, hbox := tp.ChoiceZone(false)
+	fw, fh, fbox := tp.ChoiceZone(true)
+	if hw <= 0 || hh <= 0 || fw <= hw || fh <= hh || hbox >= fbox {
+		t.Fatalf("zones : demi %.0f×%.0f (boîte %.0f), pleine %.0f×%.0f (boîte %.0f)", hw, hh, hbox, fw, fh, fbox)
+	}
+	tall := [4]float64{0.3, 0.05, 0.35, 0.9}
+	if f := tp.ChoiceFill(false, 0.75, tall); f >= ChoiceMinFill {
+		t.Errorf("demi-page, portrait, cadre haut : la photo couvre %.2f de la boîte", f)
+	}
+	if f := tp.ChoiceFill(true, 0.75, tall); f < ChoiceMinFill {
+		t.Errorf("page entière, portrait, cadre haut : la photo couvre %.2f de la boîte", f)
+	}
+	if f := tp.ChoiceFill(false, 1.5, tall); f < ChoiceMinFill {
+		t.Errorf("demi-page, paysage, cadre haut : la photo couvre %.2f de la boîte", f)
+	}
+	if f := tp.ChoiceFill(false, 0, tall); f != 1 {
+		t.Errorf("proportions inconnues : %.2f", f)
+	}
+}
+
+// Une demi-page au zoom trop haut passe d'elle-même en pleine page (voir le PDF) : le contrôle ne signale plus que
+// le cadre de toute la hauteur de la photo, mal rendu même en pleine page.
+func TestChoiceTallFrame(t *testing.T) {
+	if !ChoiceTallFrame([4]float64{0.3, 0.01, 0.3, 0.97}) || ChoiceTallFrame([4]float64{0.3, 0.05, 0.35, 0.9}) {
+		t.Error("cadre de toute la hauteur mal reconnu")
+	}
+	sector := "name: S\nroutes:\n  - { num: \"1\", name: V, grade: 6a, choice: { draws: 1, frame: [0.3, 0.0, 0.3, 1.0] },\n      line: { photo: main, points: [[0.5, 0.95], [0.5, 0.05]] } }\nphotos:\n  - { id: main, file: ../images/p.jpg }\n"
+	dir := tree(t, map[string]string{"topo.yaml": "format: 6\ntitle: T\n", "sites/a/site.yaml": "name: A\n", "sites/a/sectors/01-s.yaml": sector, "sites/a/images/p.jpg": ""})
+	tp, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(issues(tp), "presque toute la hauteur") {
+		t.Errorf("avertissement absent :\n%s", issues(tp))
+	}
+}
+
 // Un nombre de dégaines hors bornes (fichier non vérifié) : la voie n'est pas choisie, aucun index hors tableau.
 func TestChosenOutOfRange(t *testing.T) {
 	for _, d := range []int{-1, 0, 4, 7} {

@@ -164,7 +164,6 @@
   "dimensions invalides": "invalid dimensions",
   "disposition PDF %q inconnue": "unknown PDF layout %q",
   "dossier images refusé": "images folder refused",
-  "dossier non vide qui n'a pas été créé par topo": "non-empty folder that was not created by topo",
   "dépôt attendu sous la forme compte/nom": "repository expected as account/name",
   "dépôt injoignable : vérifiez la connexion à Internet": "repository unreachable: check the Internet connection",
   "dépôt introuvable (ou ce compte n'y a pas accès)": "repository not found (or this account has no access to it)",
@@ -415,5 +414,7 @@
   "envoi dans un site : utilisez /api/site/<site>/upload": "uploading into a site: use /api/site/<site>/upload",
   "un brouillon d'introduction exige le périmètre front": "an introduction draft requires the front scope",
   "un secteur nommé « %s » existe déjà dans ce site (%s)": "a sector named “%s” already exists in this site (%s)",
-  "fichier de secteur invalide : %s": "invalid sector file: %s"
+  "fichier de secteur invalide : %s": "invalid sector file: %s",
+  "dossier non vide qui n'a pas été créé par croquis": "non-empty folder that was not created by croquis",
+  "Nouvelle voie": "New route"
 }

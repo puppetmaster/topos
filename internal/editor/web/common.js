@@ -364,7 +364,7 @@ function setStatus(el, kind, text) {
 // (flèches dessinées en SVG : les caractères ↶ ↷ sont minuscules dans la plupart des polices)
 const arrowIco = d => sv('svg', { class: 'hico', viewBox: '0 0 16 16', width: 18, height: 18, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' },
   sv('path', { d: d[0] }), sv('path', { d: d[1] }));
-const undoBtn = fn => ibtn(arrowIco(['M5.5 3.5L2.5 6.5l3 3', 'M2.8 6.5H9.5a3.5 3.5 0 0 1 0 7H7']), tr('Annuler'), { c: 'c0', title: tr('Annuler (Ctrl+Z)'), onclick: fn });
+const undoBtn = fn => ibtn(arrowIco(['M5.5 3.5L2.5 6.5l3 3', 'M2.8 6.5H9.5a3.5 3.5 0 0 1 0 7H7']), tr('Annuler'), { c: 'c0', aria: tr('Annuler la dernière modification'), title: tr('Annuler (Ctrl+Z)'), onclick: fn });
 const redoBtn = fn => ibtn(arrowIco(['M10.5 3.5l3 3-3 3', 'M13.2 6.5H6.5a3.5 3.5 0 0 0 0 7H9']), tr('Rétablir'), { c: 'c0', title: tr('Rétablir (Ctrl+Maj+Z)'), onclick: fn });
 
 // En-tête commun à toutes les pages, toujours dans le même ordre : marque « Topo », navigation Topos | Sites, contrôles
@@ -583,8 +583,8 @@ function buildMessage(raw) {
   const img = /^(?:([a-z0-9-]+)\/)?([^\s:/]+)\.yaml\s*:\s*image introuvable\s*:\s*(\S+)/i.exec(m);
   if (img) {
     const site = img[1] || (/sites\/([a-z0-9-]+)\//.exec(img[3]) || [])[1];
-    short = tr('Image introuvable dans le secteur « ') + img[2] + ' »';
-    m = tr('Une image est introuvable dans le secteur « ') + img[2] + ' » : ' + img[3] + '. Ajoutez le fichier, ou changez la photo dans le secteur.';
+    short = tr('Image introuvable dans le secteur « {0} »', img[2]);
+    m = tr('Une image est introuvable dans le secteur « {0} » : {1}. Ajoutez le fichier, ou changez la photo dans le secteur.', img[2], img[3]);
     if (site) link = { label: tr('Ouvrir le secteur'), href: secURL(site, img[2]) };
   } else if (/introuvable/i.test(m)) {
     short = tr('Un fichier est introuvable');
@@ -647,11 +647,11 @@ function placesButton(guard) {
       if (!v) return;
       let path = p.browse || p.new_named ? '' : v[1].trim();
       if (!p.browse && !p.new_named && (path === '' || path === base || path.endsWith('/'))) path = (path || base) + slugOf(v[0]);
-      go('new', { kind, path, title: v[0].trim() }, tr('Création de « ') + v[0].trim() + ' »…');
+      go('new', { kind, path, title: v[0].trim() }, tr('Création de « {0} »…', v[0].trim()));
     };
     // une ligne de dossier : le nom seul ; le chemin (ou, hébergé, le rôle) n'est qu'en infobulle (en indice, le rôle)
     const place = it => ({ mrow: true, label: it.name, title: hosted ? null : it.detail, hint: hosted ? it.detail : null,
-      onclick: () => (it.url ? (location.href = it.url) : go('open', { path: it.id }, tr('Ouverture de « ') + it.name + ' »…')) });
+      onclick: () => (it.url ? (location.href = it.url) : go('open', { path: it.id }, tr('Ouverture de « {0} »…', it.name))) });
     const cur = p.items.find(it => it.current);
     const live = p.items.filter(it => !it.current && !it.missing), missing = p.items.filter(it => it.missing && !it.current);
     const out = [];
@@ -671,7 +671,7 @@ function placesButton(guard) {
     // 4. actions : d'abord celles qu'on veut presque toujours, le reste sous « Plus »
     const acts = [], more = [];
     const lib = WS && !WS.standalone && typeof createTopoFlow === 'function';
-    if (lib) acts.push({ mrow: true, ic: 'plus', cls: 'strong', label: tr('Nouveau topo dans « ') + (WS.name || tr('cette bibliothèque')) + ' »…', onclick: async () => { const sl = await createTopoFlow(); if (sl) location.href = topoURL(sl); } });
+    if (lib) acts.push({ mrow: true, ic: 'plus', cls: 'strong', label: tr('Nouveau topo dans « {0} »…', WS.name || tr('cette bibliothèque')), onclick: async () => { const sl = await createTopoFlow(); if (sl) location.href = topoURL(sl); } });
     if (p.new) (lib ? more : acts).push({ mrow: true, ic: lib ? '' : 'plus', cls: lib ? '' : 'strong', label: lib ? tr('Nouveau topo à part…') : tr('Nouveau topo…'), onclick: () => create('topo', tr('Nouveau topo')) });
     if (p.browse) acts.push({ mrow: true, ic: 'folder', label: tr('Ouvrir un dossier…'), onclick: () => go('open', { path: '' }) });
     else if (p.open_path) acts.push({ mrow: true, ic: 'folder', label: tr('Ouvrir un dossier…'), onclick: async () => {
@@ -1013,7 +1013,7 @@ const HELP_SECTOR = [
     [tr('N · Maj + N'), tr('type du ou des nœuds sélectionnés suivant · précédent (auto, lisse, symétrique, angle) ; même choix dans le menu du type de nœud de la barre, avec « Retirer les poignées » ; plusieurs nœuds de types différents : boutons « mixtes »')],
     [tr('Clic droit · Suppr · Retour arrière'), tr('retirer le point survolé (ou sélectionné) ; plusieurs nœuds sélectionnés : Suppr les retire tous (clic droit : celui visé)')],
     ['B', tr('relais (oui/non) sur le point survolé ou sélectionné ; plusieurs nœuds : si tous sont déjà des relais on les retire, sinon ils le deviennent tous')],
-    [tr('Maj + B'), tr('type de relais suivant (relais, moulinette, rappel, chaîné, non reliés, arbre, sommet, à équiper) ; le dernier point est toujours un relais ; plusieurs : le type qui suit celui du premier relais sélectionné, pour tous')],
+    [tr('Maj + B'), tr('type de relais suivant (pas de relais, relais, moulinette, rappel, chaîné, non reliés, arbre, sommet, à équiper) ; le dernier point est toujours un relais ; plusieurs : le type qui suit celui du premier relais sélectionné, pour tous')],
     [tr('Glisser la pastille'), tr('déplacer le numéro (label)')],
     [tr('Glisser la cotation'), tr('déplacer la cotation écrite sur le tracé (grade_pos), ou l\'étiquette d\'une longueur d\'une grande voie (pitch_pos)')],
     [tr('Glisser le nom'), tr('faire glisser le nom écrit le long du tracé (name_at)')],
@@ -1056,7 +1056,7 @@ const HELP_SECTOR = [
     [tr('Retour (application Android)'), tr('ferme d\'abord ce qui est ouvert (menu, boîte, panneau Infos), puis termine l\'outil, désélectionne et quitte le plein écran ; ensuite seulement, la page précédente')],
     ['H', tr('masquer / afficher tous les tracés, pastilles et cotations (comparer avec la photo ; non enregistré)')],
   ]],
-  [tr('Référence (onglet « Référence »)'), [
+  [tr('Référence (panneau Photos › Image de référence)'), [
     ['V', tr('afficher / masquer l\'image de référence')],
     ['C', tr('maintenu : référence à 100 % d\'opacité (comparer)')],
     ['[ · ]', tr('opacité de la référence −0,1 · +0,1')],

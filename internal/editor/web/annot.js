@@ -520,7 +520,7 @@ function annotController(o) {
       box.append(annotSelect([['', tr('Sans style enregistré')], ...mine.map(s => [s.name, '★ ' + s.name])], C.preset[kind] || '', v => { if (v) C.preset[kind] = v; else delete C.preset[kind]; o.changed(true); }, tr('Style enregistré de la prochaine annotation')));
       const cur = C.preset[kind];
       if (cur) box.append(h('button', { class: 'btn small', type: 'button', title: tr('Oublier ce style pour tout le topo (les annotations déjà posées gardent leurs réglages)'), onclick: async () => {
-        try { await annotSavedWrite((await annotSaved()).filter(s => !(s.kind === kind && s.name === cur))); delete C.preset[kind]; toast(tr('Style « ') + cur + tr(' » oublié')); } catch (e) { toast(e.message, 'error'); }
+        try { await annotSavedWrite((await annotSaved()).filter(s => !(s.kind === kind && s.name === cur))); delete C.preset[kind]; toast(tr('Style « {0} » oublié', cur)); } catch (e) { toast(e.message, 'error'); }
       } }, tr('Oublier')));
     }
     if (C.draft != null) box.append(h('button', { class: 'btn small primary', type: 'button', onclick: () => C.finish() }, tr('Terminer')));
@@ -601,7 +601,7 @@ function annotController(o) {
       if (!n) return;
       const all = (await annotSaved()).filter(s => !(s.kind === a.kind && s.name.toLowerCase() === n.toLowerCase()));
       if (all.length >= ANNOT_SAVED_MAX) { toast(tr('Trop de styles enregistrés ({0} au plus)', ANNOT_SAVED_MAX), 'error'); return; }
-      try { await annotSavedWrite([...all, annotSavedFrom(a, n)]); C.preset[a.kind] = n; toast(tr('Style « ') + n + tr(' » enregistré : choisissez-le dans la barre pour vos prochaines annotations')); } catch (e) { toast(e.message, 'error'); }
+      try { await annotSavedWrite([...all, annotSavedFrom(a, n)]); C.preset[a.kind] = n; toast(tr('Style « {0} » enregistré : choisissez-le dans la barre pour vos prochaines annotations', n)); } catch (e) { toast(e.message, 'error'); }
     };
     const ctl = h('span', { class: 'anrow' });
     if (mine.length) ctl.append(annotSelect([['', tr('Appliquer…')], ...mine.map(s => [s.name, '★ ' + s.name])], '', apply, tr('Appliquer un style enregistré')));

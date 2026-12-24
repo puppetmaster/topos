@@ -380,7 +380,7 @@ func (d *desk) chooseAndOpen() {
 	dir, err := d.app.Dialog.OpenFile().
 		CanChooseDirectories(true).CanChooseFiles(false).
 		SetTitle(i18n.S("Ouvrir un topo ou une bibliothèque")).
-		SetButtonText("Ouvrir").
+		SetButtonText(i18n.S("Ouvrir")).
 		AttachToWindow(d.win).
 		PromptForSingleSelection()
 	if err != nil || dir == "" {
@@ -424,7 +424,7 @@ func (d *desk) switcher() *editor.LocalSwitcher {
 		},
 		Browse: func(title string) (string, error) {
 			return d.app.Dialog.OpenFile().CanChooseDirectories(true).CanChooseFiles(false).CanCreateDirectories(true).
-				SetTitle(title).SetButtonText("Choisir").AttachToWindow(d.win).PromptForSingleSelection()
+				SetTitle(title).SetButtonText(i18n.S("Choisir")).AttachToWindow(d.win).PromptForSingleSelection()
 		},
 		Switch: func(dir string) (string, error) {
 			go func() {
@@ -443,5 +443,5 @@ func (d *desk) switcher() *editor.LocalSwitcher {
 }
 
 func (d *desk) errorBox(title string, err error) {
-	d.app.Dialog.Error().SetTitle(title).SetMessage(i18n.Localize(err, i18n.Lang())).AttachToWindow(d.win).Show()
+	d.app.Dialog.Error().SetTitle(i18n.S(title)).SetMessage(i18n.Localize(err, i18n.Lang())).AttachToWindow(d.win).Show()
 }

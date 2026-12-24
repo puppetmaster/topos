@@ -335,6 +335,9 @@ func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]str
 		if r.Name == "" {
 			errf(rw, "name est obligatoire")
 		}
+		if l := foreignDefaultName(t.Lang, r.Name); l != "" {
+			c.warnf(rw, "le nom « %s » est celui d'une voie neuve en %s, et le topo est en %s : renommez la voie", r.Name, l, t.Lang)
+		}
 		t.checkRouteGrades(c, rw, r)
 		switch r.Status {
 		case "", "project", "closed":
@@ -346,6 +349,12 @@ func (t *Topo) checkSector(c *checker, st *Site, s *Sector, slugs map[string]str
 			errf(rw, "%v", err)
 		} else if r.Choice != nil && r.Choice.Frame != nil && (r.Line == nil || len(r.Line.Points) < 2) {
 			c.warnf(rw, "choice.frame ignoré : la voie n'a pas de tracé principal (line)")
+		}
+		if r.Chosen() && r.Line != nil && len(r.Line.Points) >= 2 {
+			// une demi-page au zoom trop haut passe d'elle-même en pleine page ; seul un cadre de toute la hauteur reste mal rendu
+			if _, frame, _ := ChoiceFrame(s.Routes, r); ChoiceTallFrame(frame) {
+				c.warnf(rw, "choice : le cadre du zoom occupe presque toute la hauteur de la photo : le tracé frôlera le bord de la page ; élargissez le cadre")
+			}
 		}
 	}
 	checkBorders(c, where, st, s, ids)
@@ -773,4 +782,17 @@ func (t *Topo) checkSiteMeta(c *checker, st *Site) {
 	if len(st.Sectors) == 0 {
 		errf(sw, "aucun secteur")
 	}
+}
+
+// foreignDefaultName : la langue (autre que lang) dont name est le nom d'une voie neuve, ou "".
+func foreignDefaultName(lang, name string) string {
+	if name == i18n.T(lang, "Nouvelle voie") {
+		return ""
+	}
+	for _, l := range append([]string{i18n.Default}, Langs...) {
+		if l != lang && name == i18n.T(l, "Nouvelle voie") {
+			return l
+		}
+	}
+	return ""
 }
