@@ -340,8 +340,9 @@ button.chip.warnchip { cursor: pointer; }
 .gradebadge { display: inline-block; width: .9rem; height: .9rem; border-radius: 50%; vertical-align: -2px; margin-left: .3rem; border: 1px solid var(--input-border); }
 
 /* toasts, aide */
-#toasts { position: fixed; left: 50%; top: calc(var(--head-h) + var(--s3)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--s2); z-index: 70; pointer-events: none; width: max-content; max-width: min(34rem, 92vw); }
-.netbanner { position: fixed; left: 50%; bottom: var(--s3); transform: translateX(-50%); z-index: 71; background: var(--danger); color: var(--on-danger); padding: var(--s2) var(--s4); border-radius: var(--r); box-shadow: var(--shadow); max-width: 92vw; }
+#toasts { position: fixed; right: var(--s4); bottom: var(--s4); display: flex; flex-direction: column; align-items: center; gap: var(--s2); z-index: 70; pointer-events: none; width: max-content; max-width: min(34rem, 92vw); }
+/* bandeau réseau en haut : les toasts sont en bas, ils ne se chevauchent pas */
+.netbanner { position: fixed; left: 50%; top: calc(var(--head-h) + var(--s3)); transform: translateX(-50%); z-index: 71; background: var(--danger); color: var(--on-danger); padding: var(--s2) var(--s4); border-radius: var(--r); box-shadow: var(--shadow); max-width: 92vw; }
 .toast { background: var(--fg); color: var(--bg); padding: var(--s2) var(--s4); border-radius: var(--r); box-shadow: var(--shadow); border-left: 4px solid var(--accent); animation: pop .15s; }
 .toast.err { background: var(--danger); color: var(--on-danger); border-left-color: var(--on-danger); }
 .toast.warn { background: var(--warn); color: var(--on-warn); border-left-color: var(--on-warn); }
@@ -677,7 +678,7 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .tabbar > .tabnav { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--s1); }
 .tabbar > .sp { flex: 1 1 auto; }
 /* fil d'Ariane dans l'en-tête : il prend la place libre et s'abrège (ellipse) plutôt que de passer à la ligne */
-.apphead > .crumbs { flex: 1 1 auto; min-width: 0; overflow: hidden; padding-left: var(--s2); }
+.apphead > .crumbs { flex: 1 1 auto; min-width: 10rem; overflow: hidden; padding-left: var(--s2); }
 .apphead > .crumbs ol { flex-wrap: nowrap; }
 .crumb .lvico-wrap { display: inline-flex; color: var(--lvc); }
 .crumb.compact > a { padding: 4px 6px; color: var(--lvc); }
@@ -773,10 +774,9 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 .apphead .ib.c0 { min-width: var(--ctl-h); padding: 0 var(--s2); }
 .status.busy { color: var(--accent); }
 .status.warn { color: var(--warn); font-weight: 600; }
-.status.warn .sl { display: inline !important; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; }
-.status.warn .ss { display: none !important; }
+.status.warn .sl { display: none !important; }
+.status.warn .ss { display: inline !important; }
 @container (min-width: 480px) and (max-width: 1120px) { .status.dirty .ss, .status.busy .ss { display: inline !important; } }
-@container (max-width: 1100px) { .status.warn .sl { max-width: 11rem; } }
 .btn.previewbtn { font-weight: 600; }
 .menu.right { right: 0; left: auto; }
 .menuitem { display: grid; grid-template-columns: auto auto 1fr; align-items: center; column-gap: var(--s2); }
@@ -984,7 +984,6 @@ details.sect details.sect { border-top-style: dashed; }
 .cardfoot .draghandle { min-height: 2rem; width: 1.8rem; margin-left: calc(var(--s1) * -1); }
 .cardfoot .footnum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cards .cardfoot { padding: 2px var(--s2); }
-.toast { pointer-events: auto; }
 .sitewide.dragging, .cardwrap.dragging { transform: none; }
 
 /* un seul lien par carte : le lien principal s'étend à toute la carte (« lien étendu ») ; poignée, menus et liens des secteurs restent au-dessus */
@@ -2053,3 +2052,22 @@ h2.pg-title-fixed { margin: 0; font-size: 1.35rem; }
 .choiceseg { display: flex; gap: .3rem; flex-wrap: wrap; }
 .choiceseg .btn { display: inline-flex; align-items: center; gap: .35rem; }
 .cardsum .draws .qd { width: 5px; height: 18px; }
+
+/* Barre d'outils : juste après un tracé, voie, actions, outils du tracé et nœud partagé dépassent en 1280 px. Chaque
+   groupe cède de la place (et défile) ; rien ne déborde de la barre sur les onglets du panneau. */
+@media (min-width: 601px) {
+  .toolbar { overflow-x: clip; }
+  .toolbar .tracegrp, .toolbar .ctxacts { flex-shrink: 1; }
+  .toolbar > .sharedgrp { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+}
+/* écran de portable : les outils d'une voie choisie passent en icônes (infobulle et nom accessible gardés) */
+@media (min-width: 601px) and (max-width: 1440px) {
+  .toolbar:has(> .ctxacts:not([hidden])) .btn.tool .lb, .toolbar:has(> .tracegrp:not([hidden])) .btn.tool .lb { display: none; }
+}
+/* messages éphémères : en bas à droite (au-dessus du panneau), ni sur la barre d'outils ni sur le fil d'Ariane ; sur
+   téléphone, centrés en bas. Seuls ceux qui portent une action reçoivent le pointeur : les autres laissent passer
+   les clics vers la photo. */
+.toast { pointer-events: none; }
+.toast:has(.toastbtn) { pointer-events: auto; }
+#toasts { align-items: flex-end; }
+@media (max-width: 900px) { #toasts { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--s4) + 2.5rem); align-items: center; } }

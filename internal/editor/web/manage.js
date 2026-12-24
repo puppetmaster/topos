@@ -6,13 +6,26 @@ const jsonPost = (url, body) => api(url, { method: 'POST', headers: { 'Content-T
 async function refreshTopo() { topo = await api('/api/topo'); }
 const inSite = (st, text) => topo.multi ? text + tr(' (site {0})', st.name) : text;
 
+// Forme comparable d'un nom de secteur : NFC, apostrophes typographiques ramenées à ', espaces regroupés, casse
+// et accents ignorés (les claviers iOS et macOS tapent ’ ; le serveur compare de la même façon).
+const nameKey = n => String(n || '').normalize('NFC').replace(/[’‘ʼ]/g, "'").replace(/\s+/g, ' ').trim().toLocaleLowerCase()
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const sameName = (a, b) => nameKey(a) === nameKey(b);
+
 // Crée un secteur vide dans le site st ; renvoie son identifiant, ou null (annulé / échec).
 async function createSectorFlow(st) {
+  const dupNote = h('p', { class: 'note warn', role: 'alert', hidden: true });
   const r = await dialog({
     title: tr('Nouveau secteur'), confirm: tr('Créer'),
     body: [h('p', { class: 'note' }, tr('Un secteur vide est créé') + (topo.multi ? tr(' dans le site « ') + st.name + ' »' : '') + tr(' : ajoutez-y ensuite des photos et des voies.'))],
     fields: [{ label: tr('Nom du secteur'), placeholder: tr('ex. Grand mur'), maxlength: 120 }],
-    valid: v => v[0].trim() !== '',
+    after: () => dupNote,
+    valid: v => {
+      const twin = v[0].trim() === '' ? null : st.sectors.find(x => sameName(x.name, v[0]));
+      dupNote.hidden = !twin;
+      dupNote.textContent = twin ? tr('Un secteur « {0} » existe déjà dans ce site : choisissez un autre nom.', twin.name) : '';
+      return v[0].trim() !== '' && !twin;
+    },
   });
   if (!r) return null;
   try {
@@ -24,7 +37,7 @@ async function createSectorFlow(st) {
 }
 
 // Supprime (déplace dans .corbeille/) après saisie du nom ; renvoie true si fait.
-async function deleteSectorFlow(st, sec) {
+async function deleteSectorFlow(st, sec, onRestore) {
   const last = st.sectors.length <= 1;
   if (last) {
     await dialog({ title: tr('Suppression impossible'), confirm: 'OK', hideCancel: true,
@@ -38,13 +51,22 @@ async function deleteSectorFlow(st, sec) {
       h('p', null, tr('Pour confirmer, tapez le nom du secteur : '), h('strong', null, sec.name)),
     ],
     fields: [{ label: tr('Nom du secteur'), maxlength: 200 }],
-    valid: v => v[0] === sec.name,
+    valid: v => sameName(v[0], sec.name),
   });
   if (!r) return false;
   try {
-    const res = await jsonPost(secAPI(st.slug, sec.slug) + '/delete', { name: r[0], ...listTimes(st) });
+    const index = st.sectors.findIndex(x => x.slug === sec.slug);
+    // le serveur compare le nom exact : on envoie celui du secteur, que l'utilisateur a confirmé à la normalisation près
+    const res = await jsonPost(secAPI(st.slug, sec.slug) + '/delete', { name: sec.name, ...listTimes(st) });
     await refreshTopo();
-    toast(tr('Secteur déplacé dans ') + res.trashed);
+    toast(tr('Secteur supprimé : ') + sec.name, null, { label: tr('Annuler la suppression'), onclick: async () => {
+      try {
+        await jsonPost(siteAPI(st.slug) + '/sectors/restore', { trashed: res.trashed, file: res.file, index: res.index >= 0 ? res.index : index, ...listTimes(siteOf(st.slug) || st) });
+        await refreshTopo();
+        toast(tr('Secteur remis : ') + sec.name);
+        if (onRestore) onRestore();
+      } catch (e) { toast(tr('Restauration impossible : ') + e.message, 'err'); }
+    } });
     return true;
   } catch (e) { toast(tr('Suppression impossible : ') + e.message, 'err'); return false; }
 }
