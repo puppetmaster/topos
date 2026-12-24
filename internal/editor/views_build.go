@@ -84,9 +84,14 @@ func (s *Server) takeDirty() []string {
 // moins de 2 points (brouillon en cours d'édition) n'en est pas une : le
 // rendu l'ignore. Les images de référence ne servent qu'à l'éditeur : un
 // problème à leur sujet ne bloque pas l'aperçu.
-func previewIssues(t *model.Topo) []model.Issue {
+func previewIssues(t *model.Topo) []model.Issue { return blockingIssues(t.Check()) }
+
+// previewIssuesMeta : previewIssues limité à topo.yaml (aperçu de l'introduction).
+func previewIssuesMeta(t *model.Topo) []model.Issue { return blockingIssues(t.CheckMeta()) }
+
+func blockingIssues(all []model.Issue) []model.Issue {
 	var out []model.Issue
-	for _, is := range t.Check() {
+	for _, is := range all {
 		if is.Warning || is.Code == model.IssueCodeLinePoints || is.Code == model.IssueCodeReference {
 			continue
 		}

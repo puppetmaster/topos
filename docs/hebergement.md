@@ -297,8 +297,13 @@ Une panique dans une tâche de fond (rendu, publication, notification) est journ
 - Typst et le cache d'images lisent des fichiers locaux : ceux du miroir (§ 3). Un worker de rendu synchronise le
   miroir de l'espace à la version demandée avant de lancer Typst.
 - `pdf.Renderer` et `site` ne changent pas : ils lisent le miroir et écrivent dans un dossier de sortie.
-- Aperçu et mesure (`/api/preview`, `/api/photo-widths`) restent synchrones, avec un sémaphore global (N Typst à la
-  fois par instance) en plus de la limite par client.
+- Aperçu et mesure (`/api/preview`, `/api/photo-widths`) restent synchrones. Chaque espace garde son verrou (un aperçu
+  à la fois) et la limite de débit par compte. En plus, un **plafond global** borne les appels à Typst de tout le
+  processus, tous espaces confondus : N Typst à la fois, N étant `--typst-max` (de `serve` et `worker`), sinon
+  `TOPO_TYPST_MAX`, sinon le nombre de processeurs. Les aperçus, les mesures, les PDF et les publications passent tous
+  par lui. Le jeton ne se garde que le temps d'un appel à Typst, jamais en attendant un autre : pas d'interblocage. Une
+  requête qui attend son tour s'en va si le client part ; le délai de Typst ne compte que l'exécution, pas l'attente.
+  Une publication longue occupe un jeton à la fois, donc ralentit les aperçus sans les bloquer.
 - Construction complète (PDF, site publié) : tâche **River** (Go, MPL-2.0, file dans PostgreSQL, sans Redis). Une
   construction à la fois par topo, relances, délai maximal. Le résultat va dans S3, la progression est poussée par SSE.
 - Photos : envoi direct au serveur (pas d'URL présignée au départ), quota par espace, contrôle du type réel. Les

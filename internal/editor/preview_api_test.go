@@ -446,3 +446,35 @@ func TestPreviewIntroScopeFrontOnly(t *testing.T) {
 		t.Errorf("front : %d %s", w.Code, w.Body)
 	}
 }
+
+// Un brouillon d'introduction ne dépend que de topo.yaml : les erreurs des secteurs
+// n'empêchent pas son aperçu, mais un topo.yaml invalide donne un 400 lisible, sans Typst.
+func TestPreviewIntroValidatesTopoOnly(t *testing.T) {
+	s, dir := newTestServer(t)
+	var rcs []*render.Context
+	var mu sync.Mutex
+	s.prev.render = fakeRender(&rcs, &mu)
+	// secteur invalide (numéro de voie en double) : l'aperçu du texte passe, celui du front non
+	bad := "name: A\nroutes:\n  - num: \"1\"\n    name: V\n  - num: \"1\"\n    name: W\n"
+	if err := os.WriteFile(filepath.Join(dir, "sectors", "01-a.yaml"), []byte(bad), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if w := do(s, "POST", "/api/preview", nil, `{"scope":"front"}`); w.Code != 400 {
+		t.Fatalf("front sans intro, secteur invalide : %d %s", w.Code, w.Body)
+	}
+	if w := do(s, "POST", "/api/preview", nil, `{"scope":"front","intro":"Un mot."}`); w.Code != 200 {
+		t.Fatalf("intro, secteur invalide : %d %s", w.Code, w.Body)
+	}
+	// topo.yaml invalide : 400 clair, rien n'est rendu
+	if err := os.WriteFile(filepath.Join(dir, "topo.yaml"), []byte("title: T\nlang: xx\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	n := len(rcs)
+	w := do(s, "POST", "/api/preview", nil, `{"scope":"front","intro":"Un mot."}`)
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "brouillon invalide") || !strings.Contains(w.Body.String(), "xx") {
+		t.Fatalf("topo.yaml invalide : %d %s", w.Code, w.Body)
+	}
+	if len(rcs) != n {
+		t.Error("rendu lancé malgré le 400")
+	}
+}
