@@ -456,7 +456,7 @@ async function deleteRoute() {
   const deps = S.routes.filter(x => x !== r && depOn(x));
   const ok = await dialog({ title: tr('Supprimer cette voie ?'), confirm: tr('Supprimer'), danger: true,
     body: [h('p', null, tr('La voie '), h('strong', null, `${r.num} — ${r.name || tr('(sans nom)')}`), tr(' et son tracé seront supprimés. Vous pouvez annuler (Ctrl+Z).')),
-      deps.length ? h('p', { class: 'note', id: 'del-from-note' }, tr('{0} {1} {2} leur départ commun avec elle : leur tracé propre est conservé, mais ne part plus de la voie supprimée.', deps.length > 1 ? tr('Les voies') : tr('La voie'), deps.map(x => x.num).join(', '), deps.length > 1 ? 'perdent' : 'perd')) : null] });
+      deps.length ? h('p', { class: 'note', id: 'del-from-note' }, tr('{0} {1} {2} leur départ commun avec elle : leur tracé propre est conservé, mais ne part plus de la voie supprimée.', deps.length > 1 ? tr('Les voies') : tr('La voie'), deps.map(x => x.num).join(', '), deps.length > 1 ? tr('perdent') : tr('perd'))) : null] });
   if (!ok || selRoute() !== r) return;
   pushHistory();
   // une voie « 11 » sans variante restante : les bases suivantes remontent d'un cran ; supprimer « 11b » ne décale rien

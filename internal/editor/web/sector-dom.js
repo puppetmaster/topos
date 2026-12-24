@@ -15,7 +15,7 @@ const sectorOptions = () => {
   const st = siteOf(site);
   const others = (WS.sites || []).filter(x => x.slug !== site && !x.error);
   return [h('optgroup', { label: tr('Secteurs du site ') + siteName() }, (st ? st.sectors : []).map(x => h('option', { value: x.slug, selected: x.slug === slug }, x.name))),
-    h('optgroup', { label: tr('Ailleurs') }, h('option', { value: 'site:' + site }, tr('↑ Page du site « ') + siteName() + ' »'), others.map(x => h('option', { value: 'site:' + x.slug }, '→ ' + x.name)))];
+    h('optgroup', { label: tr('Ailleurs') }, h('option', { value: 'site:' + site }, tr('↑ Page du site « {0} »', siteName())), others.map(x => h('option', { value: 'site:' + x.slug }, '→ ' + x.name)))];
 };
 
 
@@ -23,7 +23,7 @@ const sectorOptions = () => {
 function previewItems() {
   const sc = libMode() ? (WS.sites || []).find(x => x.slug === site) : null;
   if (!sc || sc.used_by.length < 2) return [];
-  return sc.used_by.map(t => ({ label: tr('Avec le topo « ') + t.title + ' »', checked: t.slug === CTX.topo, onclick: () => {
+  return sc.used_by.map(t => ({ label: tr('Avec le topo « {0} »', t.title), checked: t.slug === CTX.topo, onclick: () => {
     if (t.slug === CTX.topo) return;
     const u = new URL(location.href); u.searchParams.set('topo', t.slug);
     try { localStorage.setItem(pvKey(site), t.slug); } catch (e) { /* stockage indisponible */ }
@@ -242,7 +242,7 @@ function syncOverlay() {
   el.overlay.value = ov;
   // automatique : tracés seuls sur une vue d'ensemble qui porte des cadres de sous-secteurs
   const eff = ov || (p && !p.part && S.photos.some(q => q.part && q.zoom && q.zoom.of === p.id) ? 'lines' : 'full');
-  el.overlay.options[0].textContent = 'automatique (' + (eff === 'lines' ? tr('tracés seuls') : 'tout') + ')';
+  el.overlay.options[0].textContent = tr('automatique ({0})', eff === 'lines' ? tr('tracés seuls') : tr('tout'));
   const note = { lines: tr('Cotations, pastilles et relais masqués dans le PDF et la page web (numéros seuls)'), badges: tr('Tracés masqués dans le PDF et la page web'), none: tr('Tracés et numéros masqués dans le PDF et la page web') }[eff];
   el.overlayNote.hidden = el.stageNote.hidden = !note;
   if (note) el.overlayNote.textContent = el.stageNote.textContent = note;
@@ -311,7 +311,7 @@ function syncOrient() {
   for (const [d, w] of Object.entries(el.orientWedges)) { const on = dirs.includes(d); w.classList.toggle('on', on); w.setAttribute('aria-checked', String(on)); }
   const unk = Orient.unknown(S.orientation);
   el.orientNote.replaceChildren(...(unk
-    ? [h('b', null, '« ' + S.orientation.trim() + ' »'), tr(' : non reconnue, affichée telle quelle sur le site, sans rose. Cliquez une direction pour la remplacer.')]
+    ? trh('{0} : non reconnue, affichée telle quelle sur le site, sans rose. Cliquez une direction pour la remplacer.', h('b', null, tr('« {0} »', S.orientation.trim())))
     : dirs.length ? [h('b', null, Orient.format(dirs)), ' · ' + Orient.DIRS.filter(d => dirs.includes(d)).map(d => Orient.NAME[d]).join(' / ')]
       : [tr('Cliquez les directions face auxquelles le secteur est tourné.')]));
   el.orientNote.classList.toggle('warn', unk);
@@ -493,7 +493,7 @@ function initDom() {
     pushHistory(); p.overlay = ev.target.value; ev.target.blur();
     syncOverlay(); updateStatus();
   } },
-    [['', 'automatique'], ['full', tr('tout : tracés, cotations, pastilles')], ['lines', tr('tracés et numéros seuls')], ['badges', 'pastilles seules'], ['none', 'rien']].map(([v, t]) => h('option', { value: v }, t)));
+    [['', tr('automatique')], ['full', tr('tout : tracés, cotations, pastilles')], ['lines', tr('tracés et numéros seuls')], ['badges', tr('pastilles seules')], ['none', tr('rien')]].map(([v, t]) => h('option', { value: v }, t)));
   el.overlayNote = h('p', { class: 'note', hidden: true }, tr('Tracés masqués dans le PDF et la page web'));
   el.overlayBox = h('div', { class: 'overlaybox' }, h('label', null, tr('Montrer dans le PDF et la page web : '), el.overlay), el.overlayNote);
   el.tsRows = {};

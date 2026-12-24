@@ -218,7 +218,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     const p = PALETTES.find(x => x.id === id);
     if (!p || readOnly() || currentPalette() === id) return;
     if (currentPalette() === 'custom' && !await dialog({ title: tr('Remplacer vos couleurs ?'), confirm: tr('Remplacer'), body: [
-      h('p', null, tr('Vos couleurs personnelles seront remplacées par la palette « ') + p.name + tr(' ». Le bouton Annuler (Ctrl+Z) les rétablit.'))] })) return;
+      h('p', null, tr('Vos couleurs personnelles seront remplacées par la palette « {0} ». Le bouton Annuler (Ctrl+Z) les rétablit.', p.name))] })) return;
     commit();
     F.bands = paletteBands(p);
     changed(true); buildBody();
@@ -310,7 +310,7 @@ PAGES['topo-theme'] = async function themePage(key) {
       const best = betterText(b.bg);
       fix.hidden = ok || readOnly();
       fix.textContent = tr('Utiliser des chiffres ') + (best === '#ffffff' ? 'blanc' : 'noir');
-      fix.title = tr('Fixe la couleur du texte de la bande ') + (k === '?' ? '« ? »' : k) + tr(' à ') + best + tr(' (contraste ') + decimal(ThemeColor.contrast(b.bg, best).toFixed(1)) + ':1)';
+      fix.title = tr('Fixe la couleur du texte de la bande {0} à {1} (contraste {2}:1)', k === '?' ? tr('« ? »') : k, best, decimal(ThemeColor.contrast(b.bg, best).toFixed(1)));
     };
     upd();
     syncers.push(upd);
@@ -408,11 +408,11 @@ PAGES['topo-theme'] = async function themePage(key) {
   const BELAY_SPRITE = '/_edit/belays.svg#bel-';
   function belayCard() {
     const sel = h('select', { 'aria-label': tr('Type de relais par défaut'), disabled: readOnly(), onchange: () => { F.belay.default = sel.value; changed(true); } },
-      meta.belays.map(b => h('option', { value: b.id, selected: b.id === F.belay.default }, b.label)));
+      meta.belays.map(b => h('option', { value: b.id, selected: b.id === F.belay.default }, tr(b.label))));
     const swatches = h('div', { class: 'belayswatches' }, meta.belays.map(b => {
-      const svg = sv('svg', { class: 'belayicon', width: 26, height: 26, viewBox: '0 0 26 26', role: 'img', 'aria-label': b.label },
+      const svg = sv('svg', { class: 'belayicon', width: 26, height: 26, viewBox: '0 0 26 26', role: 'img', 'aria-label': tr(b.label) },
         sv('use', { href: BELAY_SPRITE + b.id, x: 1, y: 1, width: 24, height: 24 }));
-      return h('span', { class: 'belayswatch', 'data-belay': b.id }, svg, b.label);
+      return h('span', { class: 'belayswatch', 'data-belay': b.id }, svg, tr(b.label));
     }));
     const upd = () => {
       sel.value = F.belay.default;
@@ -673,7 +673,7 @@ PAGES['topo-theme'] = async function themePage(key) {
     }
     const tech = meta.mode === 'embedded'
       ? tr('À la première modification, theme/theme.yaml est créé dans le topo (seules les valeurs modifiées y sont écrites) et « theme: theme » est ajouté à topo.yaml. Le thème d\'origine reste intact.')
-      : tr('Le fichier ') + meta.dir + '/theme.yaml est modifié sur place (commentaires conservés, ancienne version dans theme.yaml.bak). Seules les valeurs différentes du thème d\'origine y sont écrites.';
+      : tr('Le fichier {0}/theme.yaml est modifié sur place (commentaires conservés, ancienne version dans theme.yaml.bak). Seules les valeurs différentes du thème d\'origine y sont écrites.', meta.dir);
     return h('p', { class: 'note themenote' }, tr('Vos choix s\'enregistrent tout seuls, pour ce topo.'), infoTip(tech));
   }
 

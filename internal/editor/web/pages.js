@@ -55,7 +55,7 @@ function docEditor(o) {
     return md;
   };
   const changed = () => { countWords(); if (o.oninput) o.oninput(); };
-  const countWords = () => { const n = ((mode === 'source' ? ta.value : vis.textContent).match(/[\p{L}\p{N}]+/gu) || []).length; words.textContent = n + (n > 1 ? ' mots' : ' mot'); };
+  const countWords = () => { const n = ((mode === 'source' ? ta.value : vis.textContent).match(/[\p{L}\p{N}]+/gu) || []).length; words.textContent = trn(n, '{0} mot', '{0} mots', n); };
 
   // texte -> morceaux (images seules sur leur ligne à part) -> arbres (même analyseur que le site)
   async function parse(text) {

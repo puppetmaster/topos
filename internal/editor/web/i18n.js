@@ -27,6 +27,11 @@ function tr(key, ...args) {
   return i18nFill(typeof v === 'string' ? v : Array.isArray(v) ? v[0] : key, args);
 }
 
+// trh : comme tr, mais les arguments sont des nœuds DOM (ou du texte) ; renvoie un tableau à donner à h().
+function trh(key, ...args) {
+  return tr(key).split(/(\{\d+\})/).map(p => { const m = /^\{(\d+)\}$/.exec(p); return m && +m[1] < args.length ? args[+m[1]] : p; }).filter(p => p !== '');
+}
+
 function trn(n, one, other, ...args) {
   const v = I18N.cat[one];
   const s = Array.isArray(v) ? v[Math.min(i18nPlural(LANG, n), v.length - 1)] : (i18nPlural('fr', n) === 0 ? one : other);

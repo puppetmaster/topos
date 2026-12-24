@@ -379,7 +379,7 @@ function renderForm() {
     const bad = gradeState(r.grade) === 'bad';
     gradeIn.classList.toggle('bad', bad);
     gradeErr.hidden = !bad;
-    gradeErr.textContent = bad ? tr('Cotation illisible : « ') + r.grade + tr(' » n\'est pas reconnue. Elle ne sera pas enregistrée tant qu\'elle n\'est pas corrigée.') : '';
+    gradeErr.textContent = bad ? tr('Cotation illisible : « {0} » n\'est pas reconnue. Elle ne sera pas enregistrée tant qu\'elle n\'est pas corrigée.', r.grade) : '';
   }
   showGradeState();
   // interdiction : un lien tant qu'elle est vide (champ affiché d'office si elle est remplie ; un clic l'ouvre et y met le

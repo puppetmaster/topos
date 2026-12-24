@@ -109,7 +109,7 @@ async function publishDialog() {
     const choice = {};
     const label = p => {
       const m = /^(?:sites\/([^/]+)\/)?sectors\/([^/]+)\.ya?ml$/.exec(p);
-      if (m) return tr('Secteur « ') + m[2] + ' »' + (m[1] ? tr(' (site {0})', m[1]) : '');
+      if (m) return tr('Secteur « {0} »', m[2]) + (m[1] ? tr(' (site {0})', m[1]) : '');
       if (/site\.yaml$/.test(p)) return tr('Informations du site ') + (p.split('/')[1] || '');
       if (/(^|\/)topo\.yaml$/.test(p)) return tr('Informations du topo');
       return p;
@@ -481,7 +481,7 @@ async function pubBadgeRefresh() {
     btn.classList.toggle('uptodate', upToDate);
     if (upToDate) {
       const at = pull && pull.at && !pull.error ? new Date(pull.at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : '';
-      btn.title = tr('À jour : ') + (info.pages === false ? tr('tout est sauvegardé') : tr('tout est publié et sauvegardé')) + (at ? tr(' (sauvegarde en ligne vérifiée à ') + at + ')' : '') + '. Publier à nouveau';
+      btn.title = tr('À jour : ') + (info.pages === false ? tr('tout est sauvegardé') : tr('tout est publié et sauvegardé')) + (at ? tr(' (sauvegarde en ligne vérifiée à ') + at + ')' : '') + '. ' + tr('Publier à nouveau');
       if (pubBadge.pending > 0 && !pubBadge.self) toast(tr('Sauvegarde en ligne à jour : plus rien à envoyer.'), 'info');
     }
     if (!running) { pubBadge.pending = synced ? 0 : n; pubBadge.self = false; }

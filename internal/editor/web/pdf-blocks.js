@@ -106,7 +106,7 @@ async function pdfThumbLoad() {
 const PDF_LAYOUT_TXT = { above: tr('Photo dessus'), left: tr('Photo à gauche'), right: tr('Photo à droite') };
 function pdfLayoutNotes(list) {
   return (list || []).map(e => h('div', { class: 'banner warn pthwarn pthlayout', role: 'status' },
-    h('p', null, '« ' + (PDF_LAYOUT_TXT[e.want] || e.want) + tr(' » ne tient pas : la photo y serait trop petite. ') +
+    h('p', null, tr('« {0} » ne tient pas : la photo y serait trop petite.', PDF_LAYOUT_TXT[e.want] || e.want) + ' ' +
       (e.got === 'above' ? tr('Elle est au-dessus de la liste.') : tr('Elle est seule sur sa page, la liste sur la suivante.')))));
 }
 
@@ -248,7 +248,7 @@ async function pdfBlocksDialog(sel) {
     if (!await AS.flush()) {
       if (tok !== M.token || M.closed) return;
       done();
-      status.textContent = tr('Pas enregistré : ') + (AS.reason() || tr('voir le bandeau')) + '. L\'aperçu n\'est pas à jour.';
+      status.textContent = tr('Pas enregistré : ') + (AS.reason() || tr('voir le bandeau')) + '. ' + tr('L\'aperçu n\'est pas à jour.');
       status.classList.add('warn');
       if (M.d) renderBar();
       return;
@@ -310,7 +310,7 @@ async function pdfBlocksDialog(sel) {
     const here = d.elements.filter(x => x.page === i + 1);
     // blocs fixes : survol informatif seulement
     for (const e of here.filter(x => x.kind !== 'illustration' && x.kind !== 'route')) {
-      pbox.append(h('div', { class: 'pbel pb-' + e.kind, title: PDFB_KINDS[e.kind] + (e.kind === 'photo' ? ' « ' + e.id + ' »' : '') + ' : ' + Math.round(e.w) + ' × ' + Math.round(e.h) + tr(' mm (ne se déplace pas)'), style: frameStyle(e, d) },
+      pbox.append(h('div', { class: 'pbel pb-' + e.kind, title: tr('{0} : {1} × {2} mm (ne se déplace pas)', PDFB_KINDS[e.kind] + (e.kind === 'photo' ? tr(' « {0} »', e.id) : ''), Math.round(e.w), Math.round(e.h)), style: frameStyle(e, d) },
         h('span', { class: 'pbtag' }, PDFB_KINDS[e.kind] + (e.kind === 'photo' ? ' ' + e.id : ''))));
     }
     // voies : bouton « couper ici » au début de chacune (sauf la première de la liste)

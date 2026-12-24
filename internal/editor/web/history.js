@@ -126,7 +126,7 @@ async function histDialog() {
           } }, tr('Détails')),
           i > 0 ? h('button', { class: 'btn sm', onclick: async () => {
             const ok = await dialog({ title: tr('Revenir à cette version ?'), confirm: tr('Revenir'), danger: true, body: [
-              h('p', null, tr('Le secteur reprend son contenu du ') + histDate(v.time) + ' (« ' + v.subject + ' »).'),
+              h('p', null, tr('Le secteur reprend son contenu du {0} (« {1} »).', histDate(v.time), v.subject)),
               h('p', { class: 'note' }, tr('Rien n\'est perdu : l\'état actuel est d\'abord versionné, et ce retour devient lui-même une version (annulable de la même façon).'))] });
             if (!ok) return;
             try {

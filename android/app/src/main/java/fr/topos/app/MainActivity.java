@@ -184,7 +184,7 @@ public class MainActivity extends Activity {
                     web.loadUrl(u);
                     toast(getString(R.string.page_reloaded));
                 } else {
-                    showMessage("Croquis", "Démarrage…");
+                    showMessage("Croquis", getString(R.string.starting));
                 }
                 return true;
             }

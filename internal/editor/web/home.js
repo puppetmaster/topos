@@ -16,7 +16,7 @@
     P = await (await fetch('/action/places', { headers: H })).json();
     const list = $('#list');
     list.replaceChildren(...P.items.map(it => el('li', { class: it.missing ? 'missing' : null },
-      el('button', { class: 'go', title: it.id, disabled: it.missing, onclick: () => act('open', { path: it.id }, tr('Ouverture de « ') + it.name + ' »…') },
+      el('button', { class: 'go', title: it.id, disabled: it.missing, onclick: () => act('open', { path: it.id }, tr('Ouverture de « {0} »…', it.name)) },
         el('strong', null, it.name), el('small', null, it.detail + (it.missing ? ' — introuvable' : ''))),
       el('button', { class: 'x', title: tr('Retirer de la liste (le dossier reste sur le disque)'), 'aria-label': tr('Retirer ') + it.name + tr(' de la liste'), onclick: async () => { await post('forget', { path: it.id }); places(); } }, '✕'))));
     $('#recents').hidden = !P.items.length;
@@ -91,7 +91,7 @@
       dir.addEventListener('input', () => { dir.dataset.touched = '1'; });
       const create = () => {
         if (!title.value.trim()) { title.focus(); return; }
-        act('new', { kind, title: title.value.trim(), path: P.browse || P.new_named ? '' : dir.value.trim() }, tr('Création de « ') + title.value.trim() + ' »…');
+        act('new', { kind, title: title.value.trim(), path: P.browse || P.new_named ? '' : dir.value.trim() }, tr('Création de « {0} »…', title.value.trim()));
       };
       box.replaceChildren(formPanel(create,
         el('h3', null, kind === 'topo' ? tr('Nouveau topo') : tr('Nouvelle bibliothèque')),
@@ -163,9 +163,9 @@
   // un topo en ligne : sa copie s'ouvre si elle est déjà là ; sinon copiée dans le dossier des topos (sans dossier
   // des topos ni dialogue : l'assistant demande où la ranger)
   function openOnline(p) {
-    if (p.local) { act('open', { path: p.local }, tr('Ouverture de « ') + p.title + ' »…'); return; }
+    if (p.local) { act('open', { path: p.local }, tr('Ouverture de « {0} »…', p.title)); return; }
     if (!P || !P.clone) { err(tr('La copie d\'un topo en ligne a besoin de git, introuvable ici.')); return; }
-    if (P.browse || P.root) act('clone', { repo: p.repo, parent: '' }, tr('Copie de « ') + p.title + ' »…');
+    if (P.browse || P.root) act('clone', { repo: p.repo, parent: '' }, tr('Copie de « {0} »…', p.title));
     else panel('clone');
   }
   account();

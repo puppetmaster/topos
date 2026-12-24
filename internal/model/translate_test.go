@@ -1,6 +1,7 @@
 package model
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -310,5 +311,62 @@ func TestDemoBilingual(t *testing.T) {
 	}
 	if en := topo.Localized("en"); en.Title != "Demo topo" || en.Sites[0].Sectors[1].Name != "Lookout pillar" {
 		t.Errorf("anglais : %q, %q", en.Title, en.Sites[0].Sectors[1].Name)
+	}
+}
+
+// Une seule règle de décompte : croquis check, l'éditeur (API) et l'en-tête de l'export .po lisent
+// Topo.TranslationStats.
+func TestTranslationStatsOneRule(t *testing.T) {
+	dir := demoCopy(t)
+	yml := filepath.Join(dir, "topo.yaml")
+	b, _ := os.ReadFile(yml)
+	writeFile(t, yml, strings.Replace(string(b), "lang: fr\n", "lang: fr\nlangs: [fr, en]\n", 1))
+	first, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plain, names []TextToTranslate
+	for _, tx := range first.TopoTexts() {
+		if tx.Name {
+			names = append(names, tx)
+		} else {
+			plain = append(plain, tx)
+		}
+	}
+	if len(plain) < 2 {
+		t.Fatalf("textes du topo : %v", first.TopoTexts())
+	}
+	set := func(text string, tr Translation) {
+		if _, err := SetTranslation(dir, "en", text, tr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(plain[0].Text, Translation{Text: "One"})
+	set(plain[1].Text, Translation{Text: "Two", Review: true})
+	if len(names) > 0 {
+		set(names[0].Text, Translation{Text: "Name"}) // un nom traduit compte comme un texte
+	}
+	topo, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := topo.TranslationStats("en")
+	if s.Total == 0 || s.Done == 0 || s.Review == 0 {
+		t.Fatalf("décompte inattendu : %+v", s)
+	}
+	want := fmt.Sprintf("en : %d texte(s) traduit(s) sur %d (%d %%), %d à revoir", s.Translated(), s.Total, s.Percent(), s.Review)
+	if out := issuesText(topo.Check()); !strings.Contains(out, want) {
+		t.Errorf("check sans %q :\n%s", want, out)
+	}
+	var po strings.Builder
+	if err := topo.ExportPO(&po, "en", "fr"); err != nil {
+		t.Fatal(err)
+	}
+	if hd := fmt.Sprintf("# Avancement : %d texte(s) traduit(s) sur %d (%d %%), %d à revoir.", s.Translated(), s.Total, s.Percent(), s.Review); !strings.Contains(po.String(), hd) {
+		t.Errorf("export .po sans %q :\n%.300s", hd, po.String())
+	}
+	// un nom sans entrée ne compte pas ; une fois traduit, il compte
+	if s2 := topo.TranslationStats("de"); s2.Done != 0 || s2.Review != 0 {
+		t.Errorf("langue sans traduction : %+v", s2)
 	}
 }
