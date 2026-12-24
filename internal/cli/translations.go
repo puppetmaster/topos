@@ -113,6 +113,10 @@ func translationsImport(args []string) error {
 	}
 	l, res, err := t.ImportPO(io.LimitReader(r, 64<<20), *lang)
 	if err != nil {
+		// le bilan, même en cas d'échec : ce qui a été écrit avant l'erreur
+		if res.Written+res.Unchanged+res.Empty+len(res.Obsolete) > 0 {
+			fmt.Fprint(os.Stderr, i18n.S("avant l'erreur : %d écrite(s), %d inchangée(s), %d sans traduction, %d ignorée(s)\n", res.Written, res.Unchanged, res.Empty, len(res.Obsolete)))
+		}
 		return err
 	}
 	fmt.Print(i18n.S("%s : %d traduction(s) écrite(s), %d inchangée(s), %d sans traduction\n", l, res.Written, res.Unchanged, res.Empty))

@@ -3,6 +3,7 @@
   "%d erreur(s)": "%d error(s)",
   "%d texte(s) d'origine changé(s) depuis l'export, ignoré(s) : exportez de nouveau\n": "%d original text(s) changed since the export, ignored: export again\n",
   "%q : attendu « ancien=nouveau »": "%q: expected “old=new”",
+  "avant l'erreur : %d écrite(s), %d inchangée(s), %d sans traduction, %d ignorée(s)\n": "before the error: %d written, %d unchanged, %d untranslated, %d ignored\n",
   "%s : %d traduction(s) écrite(s), %d inchangée(s), %d sans traduction\n": "%s: %d translation(s) written, %d unchanged, %d untranslated\n",
   "%s est dans la bibliothèque %s : donnez la racine de la bibliothèque": "%s is inside the library %s: give the library root",
   "%s est un site de la bibliothèque %s : donnez la bibliothèque (%s) ou l'un de ses topos (%s)": "%s is a site of the library %s: give the library (%s) or one of its topos (%s)",
