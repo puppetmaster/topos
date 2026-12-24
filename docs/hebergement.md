@@ -306,7 +306,9 @@ commit. Migrations : goose. Requêtes : sqlc.
 
 - **Thèmes** : un thème est du code (gabarits HTML, JS, Typst). En hébergé, seul le thème embarqué est autorisé, avec
   les surcharges de la page Apparence (couleurs, polices du thème, tailles) : la publication refuse un topo qui
-  déclare un thème (`BuildOptions.EmbeddedThemeOnly`). Les fichiers de thème personnalisés sont
+  déclare un thème de code (`BuildOptions.EmbeddedThemeOnly`). Sont permis : le thème intégré, ses variantes
+  (`sobre`, `compact`) et le thème local créé par la page Apparence (`theme/theme.yaml`, sans gabarit ni script ;
+  règle commune `theme.HostedOK`). La page Apparence écrit ce fichier par le `Store`, comme tout le reste. Les fichiers de thème personnalisés sont
   refusés (en local, un thème hors du dossier du topo l'est déjà sans `--allow-external-theme`).
 - **Typst** : dans des workers sans réseau (déjà le cas), avec délai, mémoire et CPU limités (cgroups ou conteneur).
   Même règle pour l'aperçu.
