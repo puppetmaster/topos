@@ -86,16 +86,8 @@ PAGES['topo-translations'] = async function translationsPage(key) {
   const shown = st => filter === 'all' || filter === st;
   const matches = (...ss) => !query || ss.some(s => s && s.toLowerCase().includes(query));
 
-  function stats() {
-    let total = 0, done = 0, review = 0;
-    for (const g of data.groups) for (const e of g.entries) {
-      if (!e.name) total++;
-      const st = stateOf(e);
-      if (st === 'review') review++; else if (st === 'done' && !e.name) done++;
-    }
-    for (const f of data.files) { total++; const st = fileState(f); if (st === 'review') review++; else if (st === 'done') done++; }
-    return { total, done, review };
-  }
+  // décompte : celui du serveur (model.TranslationStats, comme croquis check), rafraîchi par chaque enregistrement
+  const stats = () => data.stats;
 
   function pill(st) {
     const txt = { todo: tr('à traduire'), review: tr('à revoir'), done: tr('traduit'), name: tr('nom propre') }[st];
@@ -109,7 +101,8 @@ PAGES['topo-translations'] = async function translationsPage(key) {
     ta.value = e.translation;
     const status = h('span', { class: 'trstate' }, pill(stateOf(e)));
     const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
-    const send = v => () => jsonPost('/api/translations', { lang, site: g.site, text: e.text, translation: v }).then(() => {
+    const send = v => () => jsonPost('/api/translations', { lang, site: g.site, text: e.text, translation: v }).then(r => {
+      if (r && r.stats) data.stats = r.stats;
       e.translation = v; e.review = false; e.from = '';
       status.replaceChildren(pill(stateOf(e))); from.hidden = true; revu.hidden = true; line.dataset.state = stateOf(e); summary();
     });
@@ -132,7 +125,8 @@ PAGES['topo-translations'] = async function translationsPage(key) {
     const ta = h('textarea', { rows: 12, lang, spellcheck: 'true', 'aria-label': tr('Traduction : ') + f.title });
     ta.value = f.translation;
     const status = h('span', { class: 'trstate' }, pill(fileState(f)));
-    const send = v => () => jsonPost('/api/translations/file', { lang, site: f.site || '', page: f.page || '', text: v }).then(() => {
+    const send = v => () => jsonPost('/api/translations/file', { lang, site: f.site || '', page: f.page || '', text: v }).then(r => {
+      if (r && r.stats) data.stats = r.stats;
       f.translation = v; f.exists = v !== ''; f.stale = false;
       status.replaceChildren(pill(fileState(f))); revu.hidden = true; staleNote.hidden = true; card.dataset.state = fileState(f); summary();
     });
@@ -155,10 +149,10 @@ PAGES['topo-translations'] = async function translationsPage(key) {
   function summary() {
     if (!el2.stats) return;
     const s = stats();
-    const pct = s.total ? Math.round(100 * s.done / s.total) : 100;
+    const got = s.done + s.review, pct = s.total ? Math.floor(100 * got / s.total) : 100;
     el2.stats.replaceChildren(...[
       h('span', { class: 'stat' }, h('b', null, pct + ' %'), tr('traduit')),
-      h('span', { class: 'stat' }, h('b', null, s.done + ' / ' + s.total), tr('textes')),
+      h('span', { class: 'stat' }, h('b', null, got + ' / ' + s.total), tr('textes')),
       s.review ? h('span', { class: 'stat warn' }, h('b', null, s.review), tr('à revoir')) : null].filter(Boolean));
     el2.bar.style.width = pct + '%';
   }

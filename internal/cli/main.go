@@ -6,12 +6,15 @@ import (
 	"github.com/puppetmaster/topos/internal/i18n"
 
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime/debug"
 	"strings"
 	"syscall"
@@ -56,7 +59,9 @@ Usage :
                                   (par défaut les deux ; dossier = <dir>/build) ; bibliothèque : tous ses
                                   topos (<biblio>/topos/<t>/build, ou <dossier>/<t> avec -o), --topo t pour
                                   un seul ; <biblio>/topos/<t> en construit un seul
-  croquis serve [dir] [--addr a] [--root d] [--pdf] [--allow-external-theme] [--allow-host h,…] [--typst-timeout d]
+                                  imprimerie : [--print [--bleed mm] [--binding mm] [--spine mm] [--paper mm]
+                                  [--pdfx [--icc profil]]] (PDF prêt à imprimer, dos carré collé)
+  croquis serve [dir] [--addr a] [--root d] [--pdf] [--allow-external-theme] [--allow-host h,…] [--app] [--typst-timeout d]
                                   éditeur sur /edit (topos, sites, secteurs, tracés) + pages web des topos
                                   avec rechargement auto ; dir : une bibliothèque, un de ses topos
                                   (<biblio>/topos/x) ou sites (<biblio>/sites/y : la bibliothèque s'ouvre
@@ -72,6 +77,8 @@ Usage :
                                   l'import écrit ses traductions (les « fuzzy » restent à revoir)
   croquis version                    affiche la version
 
+Toutes les options : croquis <commande> -h
+
 Un thème est du code (gabarits HTML, JS, Typst) : n'utilisez que des thèmes de confiance.
 Un thème situé hors du dossier du topo est refusé sauf avec --allow-external-theme.
 `)
@@ -82,6 +89,7 @@ func usage() string { return i18n.S(usageText) }
 // newFlagSet : les options d'une sous-commande ; l'aide (-h) est dans la langue de l'interface.
 func newFlagSet(name string) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(flagOut{os.Stderr})
 	fs.Usage = func() {
 		w := fs.Output()
 		fmt.Fprint(w, i18n.S("Options de croquis %s :\n", name))
@@ -152,11 +160,47 @@ func Main(v string) {
 	}
 }
 
+// flagOut : la sortie des options. Le paquet flag y écrit lui-même ses erreurs, en anglais ; elles sont
+// retraduites par flagError, qui les renvoie à Main : on ne les imprime pas deux fois.
+type flagOut struct{ w io.Writer }
+
+func (o flagOut) Write(p []byte) (int, error) {
+	if _, ok := flagError(errors.New(strings.TrimSpace(string(p)))); ok {
+		return len(p), nil
+	}
+	return o.w.Write(p)
+}
+
+var (
+	flagUndefined = regexp.MustCompile(`^flag provided but not defined: (-\S+)$`)
+	flagNeedsArg  = regexp.MustCompile(`^flag needs an argument: (-\S+)$`)
+	flagInvalid   = regexp.MustCompile(`^(?:invalid value (".*") for flag (-\S+): (.*)|invalid boolean value (".*") for (-\S+): (.*))$`)
+)
+
+// flagError : l'erreur du paquet flag (anglais) en message traduit ; ok est faux si err n'en est pas une.
+func flagError(err error) (error, bool) {
+	m := err.Error()
+	switch {
+	case flagUndefined.MatchString(m):
+		return i18n.Errorf("option inconnue : %s (liste : croquis help, ou -h après la commande)", flagUndefined.FindStringSubmatch(m)[1]), true
+	case flagNeedsArg.MatchString(m):
+		return i18n.Errorf("l'option %s demande une valeur", flagNeedsArg.FindStringSubmatch(m)[1]), true
+	case flagInvalid.MatchString(m):
+		g := flagInvalid.FindStringSubmatch(m)
+		if g[1] != "" {
+			return i18n.Errorf("valeur %s invalide pour l'option %s : %s", g[1], g[2], g[3]), true
+		}
+		return i18n.Errorf("valeur %s invalide pour l'option %s : %s", g[4], g[5], g[6]), true
+	}
+	return err, false
+}
+
 // parseArgs accepte options et arguments positionnels mélangés.
 func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 	var pos []string
 	for {
 		if err := fs.Parse(args); err != nil {
+			err, _ = flagError(err)
 			return nil, err
 		}
 		args = fs.Args()
@@ -290,7 +334,7 @@ func cmdBuild(args []string) error {
 	doPDF := fs.Bool("pdf", false, i18n.S("générer le PDF"))
 	doSite := fs.Bool("site", false, i18n.S("générer le site"))
 	sitePDF := fs.Bool("site-pdf", false, i18n.S("joindre le PDF au site (lien de téléchargement sur l'accueil ; implique -pdf et -site)"))
-	out := fs.String("o", "", i18n.S("dossier de sortie (défaut : <topo>/build ; bibliothèque : <topo>/build de chaque topo, ou <dossier>/<topo> avec -o) ; <dossier>/site et <dossier>/pdf sont recréés à chaque génération (refusé s'ils existent, non vides, sans avoir été créés par topo)"))
+	out := fs.String("o", "", i18n.S("dossier de sortie (défaut : <topo>/build ; bibliothèque : <topo>/build de chaque topo, ou <dossier>/<topo> avec -o) ; <dossier>/site et <dossier>/pdf sont recréés à chaque génération (refusé s'ils existent, non vides, sans avoir été créés par croquis)"))
 	only := fs.String("topo", "", i18n.S("bibliothèque : ne générer que ce topo (identifiant du dossier dans topos/)"))
 	allowExt := fs.Bool("allow-external-theme", false, i18n.S("autorise un thème situé hors du dossier du topo (thème de confiance seulement)"))
 	typstTimeout := fs.Duration("typst-timeout", 0, i18n.S("durée maximale de typst (défaut : TOPO_TYPST_TIMEOUT ou 5m)"))

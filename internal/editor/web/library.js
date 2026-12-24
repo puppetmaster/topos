@@ -140,7 +140,7 @@ async function deleteTopoFlow(t) {
   const r = await dialog({
     title: tr('Supprimer le topo'), confirm: tr('Supprimer'), danger: true,
     body: [
-      h('p', null, tr('Le topo « '), h('strong', null, t.title), tr(' » (informations, apparence, images) sera déplacé dans la corbeille de la bibliothèque ('), h('code', null, WS.trashDir + '/'), tr(') : rien n\'est effacé.')),
+      h('p', null, trh('Le topo « {0} » (informations, apparence, images) sera déplacé dans la corbeille de la bibliothèque ({1}) : rien n\'est effacé.', h('strong', null, t.title), h('code', null, WS.trashDir + '/'))),
       h('p', null, tr('Ses sites ne sont pas touchés : ils restent dans la bibliothèque et dans les autres topos.')),
       h('p', null, tr('Pour confirmer, tapez le titre du topo : '), h('strong', null, t.title)),
     ],
@@ -171,7 +171,7 @@ async function convertLibraryFlow() {
     const go = await dialog({
       title: tr('Plan de la conversion'), confirm: tr('Copier en bibliothèque'), wide: true,
       body: [
-        h('p', null, tr('Une bibliothèque « '), h('strong', null, plan.name), tr(' » sera créée dans le dossier '), h('code', null, plan.folder), tr(', à côté de celui-ci.')),
+        h('p', null, trh('Une bibliothèque « {0} » sera créée dans le dossier {1}, à côté de celui-ci.', h('strong', null, plan.name), h('code', null, plan.folder))),
         h('h3', null, trn(plan.topos.length, '{0} topo', '{0} topos', plan.topos.length)),
         h('ul', null, plan.topos.map(t => h('li', null, h('strong', null, t.title), ' : ' + trn(t.routes, '{0} voie', '{0} voies', t.routes) + ', ' + trn(t.sites.length, '{0} site', '{0} sites', t.sites.length) + ' (' + joinNames(t.sites.map(sl => nameOf(sl, plan.sites))) + ')'))),
         h('h3', null, trn(plan.sites.length, '{0} site', '{0} sites', plan.sites.length)),
@@ -185,7 +185,7 @@ async function convertLibraryFlow() {
       await dialog({
         title: tr('Bibliothèque créée'), confirm: 'OK', hideCancel: true, wide: true,
         body: [
-          h('p', null, tr('La bibliothèque « '), h('strong', null, res.name), tr(' » est prête, à côté de ce dossier. Ce dossier-ci n\'a pas été modifié.')),
+          h('p', null, trh('La bibliothèque « {0} » est prête, à côté de ce dossier. Ce dossier-ci n\'a pas été modifié.', h('strong', null, res.name))),
           h('p', null, tr('Pour l\'ouvrir, arrêtez ce serveur (Ctrl+C) puis lancez dans un terminal :')),
           h('pre', { class: 'cmd' }, res.command),
           h('p', { class: 'note' }, h('button', { class: 'btn sm', onclick: async ev => {
@@ -237,19 +237,19 @@ async function deleteSiteFlow(sc) {
   const name = sc.name;
   if (!WS.standalone && sc.used_by && sc.used_by.length) {
     await dialog({ title: tr('Suppression impossible'), confirm: 'OK', hideCancel: true, wide: true, body: [
-      h('p', null, tr('Le site « '), h('strong', null, name), tr(' » est utilisé dans ') + (sc.used_by.length > 1 ? tr('ces topos') : tr('ce topo')) + ' :'),
+      h('p', null, trh('Le site « {0} » est utilisé dans {1} :', h('strong', null, name), sc.used_by.length > 1 ? tr('ces topos') : tr('ce topo'))),
       h('ul', null, sc.used_by.map(t => h('li', null, h('a', { href: topoURL(t.slug) }, t.title)))),
-      h('p', null, tr('Retirez-le d\'abord de ') + (sc.used_by.length > 1 ? 'chacun d\'eux' : tr('ce topo')) + tr(' (bouton « Retirer du topo » de l\'onglet Sites du topo) : il ne sera alors plus utilisé et pourra être supprimé.'))] });
+      h('p', null, tr('Retirez-le d\'abord de {0} (bouton « Retirer du topo » de l\'onglet Sites du topo) : il ne sera alors plus utilisé et pourra être supprimé.', sc.used_by.length > 1 ? tr('chacun d\'eux') : tr('ce topo')))] });
     return false;
   }
   if (WS.standalone && WS.sites.length <= 1) {
-    await dialog({ title: tr('Suppression impossible'), confirm: 'OK', hideCancel: true, body: [h('p', null, tr('Un topo contient au moins un site : créez-en un autre avant de supprimer « ') + name + ' ».')] });
+    await dialog({ title: tr('Suppression impossible'), confirm: 'OK', hideCancel: true, body: [h('p', null, tr('Un topo contient au moins un site : créez-en un autre avant de supprimer « {0} ».', name))] });
     return false;
   }
   const r = await dialog({
     title: tr('Supprimer le site'), confirm: tr('Supprimer'), danger: true,
     body: [
-      h('p', null, tr('Le site « '), h('strong', null, name), ' » (' + trn(sc.sectors, '{0} secteur', '{0} secteurs', sc.sectors) + ', ' + trn(sc.routes || 0, '{0} voie', '{0} voies', sc.routes || 0) + tr(', photos) sera déplacé dans la corbeille ('), h('code', null, WS.trashDir + '/'), tr(') : rien n\'est effacé, vous pouvez le remettre à la main.')),
+      h('p', null, trh('Le site « {0} » ({1}, {2}, photos) sera déplacé dans la corbeille ({3}) : rien n\'est effacé, vous pouvez le remettre à la main.', h('strong', null, name), trn(sc.sectors, '{0} secteur', '{0} secteurs', sc.sectors), trn(sc.routes || 0, '{0} voie', '{0} voies', sc.routes || 0), h('code', null, WS.trashDir + '/'))),
       h('p', null, tr('Pour confirmer, tapez le nom du site : '), h('strong', null, name)),
     ],
     fields: [{ label: tr('Nom du site'), maxlength: 200 }], valid: v => v[0] === name });
@@ -448,7 +448,7 @@ PAGES.topo = async function topoPage(key, focus) {
   };
   const remove = async st => {
     const r = await dialog({ title: tr('Retirer le site du topo'), confirm: tr('Retirer du topo'), wide: true, body: [
-      h('p', null, tr('Le site « '), h('strong', null, st.name), tr(' » ne figurera plus dans le topo « '), h('strong', null, topo.title), ' ».'),
+      h('p', null, trh('Le site « {0} » ne figurera plus dans le topo « {1} ».', h('strong', null, st.name), h('strong', null, topo.title))),
       h('p', null, h('strong', null, tr('Le site n\'est pas supprimé')), tr(' : il reste dans la bibliothèque (et dans les autres topos qui l\'utilisent). Vous pourrez le rajouter avec « + Ajouter un site ».'))] });
     if (!r) return;
     try { await setSites(topo.sites.filter(s => s.slug !== st.slug).map(s => s.slug)); toast(tr('Site retiré du topo')); await redraw(); } catch (e) { toast(tr('Retrait impossible : ') + e.message, 'err'); }
@@ -567,7 +567,7 @@ function firstSteps(key) {
       h('span', { class: 'fstext' },
         x.done ? h('span', null, x.label) : (x.href ? h('a', { href: x.href }, x.label) : h('button', { class: 'linkbtn', onclick: x.onclick }, x.label)),
         h('span', { class: 'muted' }, ' — ' + x.note),
-        x.done ? h('span', { class: 'sr' }, ' (fait)') : null))));
+        x.done ? h('span', { class: 'sr' }, ' ' + tr('(fait)')) : null))));
   const toggle = h('button', { class: 'fstoggle', 'aria-expanded': 'false', 'aria-controls': 'fs-list', onclick: () => {
     const open = list.hidden; list.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
   } }, h('strong', null, tr('Premiers pas')), ' ', h('span', { class: 'muted' }, (steps.length - left) + '/' + steps.length), h('span', { class: 'caret', 'aria-hidden': 'true' }, ' ▾'));

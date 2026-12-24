@@ -42,7 +42,7 @@ function choiceCard(r) {
         h('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(c.draws === d), id: 'f-draws-' + d, title: choiceLabel(d),
           onclick: () => set(() => { c.draws = d; }) }, drawsIcons(d), h('span', null, choiceLabel(d))))),
       h('p', { class: 'note', id: 'f-choice-page' }, c.draws >= CHOICE_FULL ? tr('Fiche sur une page entière.') : tr('Fiche sur une demi-page.')),
-      ...[['why', tr('Pourquoi on l\'aime')], ['crux', tr('Le pas clé')], ['tips', tr('Conseils, descente')]].map(([k, lab]) =>
+      ...[['why', tr('Pourquoi on l\'aime')], ['crux', tr('Le pas clé')], ['tips', tr('Conseils')]].map(([k, lab]) =>
         h('label', null, lab, h('textarea', { id: 'f-choice-' + k, rows: 3, maxlength: CHOICE_TEXT_MAX, value: c[k] || '',
           oninput: ev => field(() => { c[k] = ev.target.value; }) }))),
       choiceFrameRow(r));

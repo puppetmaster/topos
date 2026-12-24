@@ -264,7 +264,7 @@ function snapshot() {
     const fix = (patch, why) => { out = { ...out, ...patch }; probs.push(why); };
     if ([r.line, ...r.lines].some(l => l && l.points.length === 1)) fix({ line: sr ? sr.line : null, lines: sr ? sr.lines : [] }, tr('le tracé de la ') + lab + tr(' n\'a qu\'un point (il en faut 2 au moins)'));
     const gs = gradeState(r.grade);
-    if (gs !== 'ok') fix({ grade: sr ? sr.grade : '' }, gs === 'bad' ? tr('cotation illisible « ') + r.grade + ' » (' + lab + ')' : tr('cotation de la ') + lab + tr(' en cours de vérification'));
+    if (gs !== 'ok') fix({ grade: sr ? sr.grade : '' }, gs === 'bad' ? tr('cotation illisible « {0} » ({1})', r.grade, lab) : tr('cotation de la ') + lab + tr(' en cours de vérification'));
     if ((r.warning || '').length > WARN_MAX) fix({ warning: sr ? sr.warning : '' }, tr('interdiction trop longue ({0} : {1} signes au plus)', lab, WARN_MAX));
     if (r.pitches.some(pi => !pi.grade.trim() || gradeState(pi.grade) !== 'ok')) {
       pitchSubst[i] = true;
@@ -383,7 +383,7 @@ function initState() {
     view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedP: null, savedKey: '',
     // références : sélection et affichage = interface seulement ; opacité, calage, ajout/retrait = données (historique, enregistrement)
     refOrig: new Map(), illOrig: new Map(), pitchOrig: new Map(), pitchSel: null, bw: new Map(), refSel: null, refVisible: true, refCompare: false, align: false, calib: null, refKey: null, refT: 0, ptr: null,
-    belayDefault: data.belay_default || 'relais', pitchPieces: data.pitch_pieces !== false, pitchHalo: data.pitch_halo || null, belayTypes: data.belay_types || [], pdfPage: data.pdf_page || {}, titleFont: data.title_font || null,
+    belayDefault: data.belay_default || 'relais', pitchPieces: data.pitch_pieces !== false, pitchHalo: data.pitch_halo || null, belayTypes: (data.belay_types || []).map(b => ({ ...b, label: tr(b.label) })), pdfPage: data.pdf_page || {}, titleFont: data.title_font || null,
     hideLines: false, drawnNew: null, drawMark: null, local: null, dragHandle: false, filter: '', part: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, W: 1, H: 1,
   };
   // S.selPts : indices (triés) des nœuds sélectionnés de la voie sélectionnée. S.selPt (un seul nœud, ou null s'il y en a 0

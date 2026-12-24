@@ -24,7 +24,10 @@ function diffWithDisk(d) {
     { name: tr('Nom du secteur'), description: tr('Description du secteur'), approach: tr('Approche'), orientation: tr('Orientation'), warning: tr('Interdiction du secteur') });
   // appariement par identité de voie (nom, puis tracé), pas par numéro : après une renumérotation, comparer par numéro
   // listerait presque toutes les voies. En dernier recours seulement, le même numéro.
-  const labels = { name: 'nom', grade: 'cotation', description: 'description', status: 'statut', length: 'longueur', warning: 'interdiction' };
+  const labels = { name: tr('nom'), grade: tr('cotation'), description: tr('description'), status: tr('statut'), length: tr('longueur'), warning: tr('interdiction'), openers: tr('ouvreurs'), pitches: tr('longueurs') };
+  // valeurs comparables d'une voie : texte tel qu'affiché (disque → vous, avec show() de diffFields)
+  const flat = r => ({ name: r.name, grade: r.grade, description: r.description, status: r.status, length: r.length, warning: r.warning,
+    openers: (r.openers || []).join(', '), pitches: (r.pitches || []).map(p => [p.grade, p.length].filter(x => x !== '' && x != null).join(' ')).join(', ') });
   const norm = v => String(v == null ? '' : v).trim().toLowerCase();
   // tracé principal : celui du disque (dr.line) ou le premier de la voie de l'éditeur (r.lines)
   const lineKey = r => { const l = r.lines ? r.lines[0] : r.line; return l && l.points ? JSON.stringify(l.points) : ''; };
@@ -42,16 +45,14 @@ function diffWithDisk(d) {
   const renum = pairs.filter(([dr, m]) => String(dr.num) !== String(m.num)).length;
   if (renum) lines.push(renum > 1 ? renum + tr(' voies renumérotées (même voie, autre numéro sur le disque)') : tr('1 voie renumérotée (même voie, autre numéro sur le disque)'));
   for (const [dr, m] of pairs) {
-    const ch = Object.entries(labels).filter(([k]) => String(dr[k] == null ? '' : dr[k]) !== String(m[k] == null ? '' : m[k])).map(([, l]) => l);
-    if (JSON.stringify(dr.openers || []) !== JSON.stringify(m.openers || [])) ch.push('ouvreurs');
-    if (JSON.stringify([dr.line, ...(dr.lines || [])].filter(Boolean)) !== JSON.stringify(m.lines)) ch.push(tr('tracé'));
-    if (JSON.stringify((dr.pitches || []).map(p => [p.grade, p.length])) !== JSON.stringify((m.pitches || []).map(p => [p.grade, p.length]))) ch.push('longueurs');
-    if (ch.length) lines.push(tr('Voie ') + m.num + ' « ' + (m.name || dr.name || tr('sans nom')) + ' » : ' + (ch.length > 1 ? tr('différences') : tr('différence')) + ' (' + ch.join(', ') + ')');
+    const num = String(m.num);
+    for (const l of Autosave.diffFields(flat(dr), flat(m), labels)) lines.push(tr('Voie {0}', num) + ' · ' + l);
+    if (JSON.stringify([dr.line, ...(dr.lines || [])].filter(Boolean)) !== JSON.stringify(m.lines)) lines.push(tr('Voie {0}', num) + ' · ' + tr('tracé : différent'));
   }
-  for (const dr of lost) lines.push(tr('Voie ') + dr.num + ' « ' + (dr.name || tr('sans nom')) + tr(' » : sur le disque seulement, elle sera supprimée'));
-  for (const r of free) lines.push(tr('Voie ') + r.num + ' « ' + (r.name || tr('sans nom')) + tr(' » : ajoutée chez vous, elle sera créée'));
+  for (const dr of lost) lines.push(tr('Voie {0} « {1} » : sur le disque seulement, elle sera supprimée', dr.num, dr.name || tr('sans nom')));
+  for (const r of free) lines.push(tr('Voie {0} « {1} » : ajoutée chez vous, elle sera créée', r.num, r.name || tr('sans nom')));
   const dp = new Set(d.photos.map(p => p.id)), mp = new Set(S.photos.map(p => p.id));
-  for (const id of dp) if (!mp.has(id)) lines.push(tr('Photo « ') + id + tr(' » : sur le disque seulement, elle sera retirée du secteur'));
+  for (const id of dp) if (!mp.has(id)) lines.push(tr('Photo « {0} » : sur le disque seulement, elle sera retirée du secteur', id));
   return lines;
 }
 
@@ -104,7 +105,7 @@ async function pollExternal() {
 // Ajout d'une photo (bouton, zone de dépôt, glisser-déposer) : elle est tout de suite dans le fichier du secteur
 async function uploadPhotoFile(f) {
   if (!f) return;
-  if (!/^image\/(jpeg|png)$/.test(f.type) && !/\.(jpe?g|png)$/i.test(f.name)) return toast('« ' + f.name + tr(' » n\'est pas une photo JPEG ou PNG.'), 'warn');
+  if (!/^image\/(jpeg|png)$/.test(f.type) && !/\.(jpe?g|png)$/i.test(f.name)) return toast(tr('« {0} » n\'est pas une photo JPEG ou PNG.', f.name), 'warn');
   await withUpload(tr('Ajout de la photo'), async () => {
     const fd = new FormData();
     fd.append('mtime', String(S.mtime)); fd.append('file', f);

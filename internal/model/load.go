@@ -56,6 +56,9 @@ func LoadDraft(dir string, d *Draft) (*Topo, error) {
 		topoPath, err = filepath.Join(dir, "topo.yaml"), nil
 	}
 	if err != nil {
+		if _, serr := os.Stat(dir); errors.Is(serr, fs.ErrNotExist) {
+			return nil, i18n.Errorf("dossier introuvable : %s", dir)
+		}
 		return nil, i18n.Errorf("topo.yaml : %w", err)
 	}
 	data := d.TopoYAML

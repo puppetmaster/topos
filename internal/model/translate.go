@@ -657,42 +657,72 @@ func (t *Topo) checkLangs(c *checker) {
 	if len(t.Langs) == 0 {
 		return
 	}
-	texts := t.TopoTexts()
-	for _, st := range t.Sites {
-		texts = append(texts, st.SiteTexts(t.siteDirWhere(st))...)
-	}
 	for _, l := range t.Langs {
 		if l == t.Lang || !inList(Langs, l) {
 			continue
 		}
-		total, done, review := 0, 0, 0
-		for _, tx := range texts {
-			tr, ok := t.textTranslation(tx, l)
-			if tx.Name && !ok {
-				continue // un nom sans entrée reste tel quel
-			}
-			total++
-			if ok {
-				done++
-				if tr.Review {
-					review++
-				}
-			}
-		}
-		for _, f := range t.markdownFiles() {
-			total++
-			if _, ok := f.tr[l]; ok {
-				done++
-			}
-		}
-		pct := 100
-		if total > 0 {
-			pct = done * 100 / total
-		}
-		is := newIssue(true, "", "topo.yaml", "%s : %d texte(s) traduit(s) sur %d (%d %%), %d à revoir", l, done, total, pct, review)
+		s := t.TranslationStats(l)
+		is := newIssue(true, "", "topo.yaml", "%s : %d texte(s) traduit(s) sur %d (%d %%), %d à revoir", l, s.Translated(), s.Total, s.Percent(), s.Review)
 		is.Info = true
 		c.emit(is)
 	}
+}
+
+// TranslationStats : l'avancement des traductions d'un topo dans une langue. Une seule règle pour croquis check,
+// l'onglet Traductions de l'éditeur et l'export .po.
+//   - un texte à traduire compte pour un ; un nom propre (site, secteur, voie) sans traduction reste tel quel et ne
+//     compte pas ; un nom traduit compte comme un texte ;
+//   - chaque fichier Markdown (introduction, pages) compte pour un ;
+//   - Done : traduits et à jour ; Review : traduits mais à revoir (le texte d'origine a changé) ; la part restante
+//     est à traduire.
+type TranslationStats struct {
+	Total  int `json:"total"`
+	Done   int `json:"done"`
+	Review int `json:"review"`
+}
+
+// Translated : les textes traduits, à jour ou non.
+func (s TranslationStats) Translated() int { return s.Done + s.Review }
+
+// Percent : la part traduite (à jour ou à revoir), 100 si rien n'est à traduire.
+func (s TranslationStats) Percent() int {
+	if s.Total == 0 {
+		return 100
+	}
+	return s.Translated() * 100 / s.Total
+}
+
+// TranslationStats compte les textes et fichiers de t traduits dans lang.
+func (t *Topo) TranslationStats(lang string) TranslationStats {
+	texts := t.TopoTexts()
+	for _, st := range t.Sites {
+		texts = append(texts, st.SiteTexts(t.siteDirWhere(st))...)
+	}
+	var s TranslationStats
+	for _, tx := range texts {
+		tr, ok := t.textTranslation(tx, lang)
+		if tx.Name && !ok {
+			continue // un nom sans entrée reste tel quel
+		}
+		s.Total++
+		switch {
+		case ok && tr.Review:
+			s.Review++
+		case ok:
+			s.Done++
+		}
+	}
+	for _, f := range t.markdownFiles() {
+		s.Total++
+		if tf, ok := f.tr[lang]; ok {
+			if tf.Stale(f.text) {
+				s.Review++
+			} else {
+				s.Done++
+			}
+		}
+	}
+	return s
 }
 
 // textTranslation : la traduction d'un texte relevé par TopoTexts ou SiteTexts (topo.yaml : traductions du topo ;

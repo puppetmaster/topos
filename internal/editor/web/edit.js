@@ -43,7 +43,7 @@ async function main() {
     const tab = { undefined: '', _infos: '-infos', _apparence: '-theme', _pages: '-pages', _traductions: '-translations' }[parts[2]];
     if (tab === undefined) { errorPage(tr('Page inconnue'), tr('Cette adresse ne mène à aucune page de l\'éditeur.')); return; }
     const ts = WS.topos.find(x => x.slug === parts[1]);
-    if (!ts) { errorPage(tr('Topo introuvable'), tr('Aucun topo « ') + parts[1] + tr(' » dans ce dossier.')); return; }
+    if (!ts) { errorPage(tr('Topo introuvable'), tr('Aucun topo « {0} » dans ce dossier.', parts[1])); return; }
     if (ts.error) { errorPage(tr('Ce topo ne peut pas s\'ouvrir'), ts.error, ts.error_file || null); return; } // déjà connu : pas de requête vouée à l'échec
     CTX.topo = ts.slug;
     try { topo = await api('/api/topo'); } catch (e) { errorPage(tr('Ce topo ne peut pas s\'ouvrir'), e.message, ts.error_file || null); return; }
@@ -53,10 +53,10 @@ async function main() {
   if (parts[0] === 'site' && parts.length >= 2 && (parts.length <= 3 || (parts.length === 4 && parts[2] === '_pages'))) {
     const sc = WS.sites.find(x => x.slug === parts[1]);
     const back = { active: 'sites', label: tr('Sites'), href: '/edit/sites' };
-    if (!sc) { errorPage(tr('Site introuvable'), tr('Aucun site « ') + parts[1] + tr(' » dans ce dossier.'), null, back); return; }
+    if (!sc) { errorPage(tr('Site introuvable'), tr('Aucun site « {0} » dans ce dossier.', parts[1]), null, back); return; }
     if (sc.error) { errorPage(tr('Ce site ne peut pas s\'ouvrir'), sc.error, sc.error_file, back); return; }
     CTX.topo = chooseTopoFor(sc);
-    try { topo = await api('/api/topo'); } catch (e) { errorPage(tr('Aperçu impossible'), tr('Le topo « ') + CTX.topo + tr(' » qui sert à l\'aperçu de ce site ne se charge pas : ') + e.message, null, back); return; }
+    try { topo = await api('/api/topo'); } catch (e) { errorPage(tr('Aperçu impossible'), tr('Le topo « {0} » qui sert à l\'aperçu de ce site ne se charge pas : {1}', CTX.topo, e.message), null, back); return; }
     if (parts.length === 2) await PAGES.site(parts[1]);
     else if (parts[2] === '_infos') await PAGES['site-infos'](parts[1]);
     else if (parts[2] === '_pages') await PAGES['site-pages'](parts[1], parts[3] || '');
@@ -96,7 +96,7 @@ async function legacySector(slug) {
   CTX.topo = WS.standalone ? WS.topos[0].slug : null;
   if (found.length === 1) { location.replace('/edit/site/' + enc(found[0].site) + '/' + enc(found[0].slug)); return; }
   if (found.length > 1) { choicePage(slug, found); return; }
-  errorPage(tr('Secteur introuvable'), tr('Aucun secteur « ') + slug + ' ».', null, { active: 'sites', label: tr('Sites'), href: '/edit/sites' });
+  errorPage(tr('Secteur introuvable'), tr('Aucun secteur « {0} ».', slug), null, { active: 'sites', label: tr('Sites'), href: '/edit/sites' });
 }
 
 // Page de choix : l'adresse /edit/<secteur> désigne des secteurs de même identifiant dans plusieurs sites.
@@ -107,7 +107,7 @@ function choicePage(slug, found) {
   app.replaceChildren(h('div', { class: 'shell' }, appHeader({ active: 'sites', web: null, crumbs: [{ label: tr('Sites'), href: '/edit/sites' }, { label: tr('Quel secteur ?') }] }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       h('h1', null, tr('Quel secteur ouvrir ?')),
-      h('p', { class: 'helpline' }, tr('Plusieurs sites ont un secteur « ') + slug + tr(' » : cette ancienne adresse ne suffit plus. Choisissez le site.')),
+      h('p', { class: 'helpline' }, tr('Plusieurs sites ont un secteur « {0} » : cette ancienne adresse ne suffit plus. Choisissez le site.', slug)),
       h('ul', { class: 'choicelist' }, found.map(x => h('li', null, h('a', { class: 'btn', href: '/edit/site/' + enc(x.site) + '/' + enc(x.slug) }, h('strong', null, x.name), h('span', { class: 'muted' }, tr(' — site ') + nameOf(x.site, WS.sites))))))))));
 }
 

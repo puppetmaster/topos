@@ -521,8 +521,8 @@ func MarkerPath(dir string) string {
 	return filepath.Join(filepath.Dir(dir), "."+filepath.Base(dir)+Marker)
 }
 
-// ErrNotOwned : le dossier existe, n'est pas vide et n'a pas été créé par topo.
-var ErrNotOwned = i18n.New("dossier non vide qui n'a pas été créé par topo")
+// ErrNotOwned : le dossier existe, n'est pas vide et n'a pas été créé par croquis.
+var ErrNotOwned = i18n.New("dossier non vide qui n'a pas été créé par croquis")
 
 func isRegular(p string) bool {
 	st, err := os.Lstat(p)
