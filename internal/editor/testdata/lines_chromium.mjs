@@ -117,7 +117,7 @@ try {
   // vignette « Zone imprimée » : photo, zone assombrie autour, cadre en tirets ; suit le cadre et la note
   const thumb = () => P.ev(`(()=>{const s=document.querySelector('#f-choice-thumb-shade'); return s ? s.dataset.rect : null;})()`);
   const t3 = await thumb();
-  ok('vignette de la zone imprimée (page entière)', !!t3 && !!await P.ev(`!!document.querySelector('#f-choice-thumb .frame') && !!document.querySelector('#f-choice-thumb img')`), t3);
+  ok('vignette de la zone imprimée (page entière)', !!t3 && !!await P.ev(`!!document.querySelector('#f-choice-thumb .frame') && !!document.querySelector('#f-choice-thumb-route') && !!document.querySelector('#f-choice-thumb img')`), t3);
   await P.click('#f-draws-1'); await sleep(300);
   const t1 = await thumb();
   ok('vignette : change avec la note (demi-page)', !!t1 && t1 !== t3, t1 + ' / ' + t3);

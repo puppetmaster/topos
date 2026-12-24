@@ -79,6 +79,8 @@ function choiceThumbKids(r) {
       sv('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, [
         sv('path', { class: 'shade', id: 'f-choice-thumb-shade', d: rc(0, 0, 1, 1) + rc(z.x, z.y, z.w, z.h), 'fill-rule': 'evenodd', 'data-rect': z.x.toFixed(4) + ',' + z.y.toFixed(4) + ',' + z.w.toFixed(4) + ',' + z.h.toFixed(4) }),
         sv('rect', { class: 'edge', x: z.x * W, y: z.y * H, width: z.w * W, height: z.h * H }),
+        // le tracé (points bruts, sans lissage) : situe la voie dans la zone
+        sv('path', { class: 'route', id: 'f-choice-thumb-route', d: 'M' + r.lines[0].points.map(pt => `${pt[0] * W} ${pt[1] * H}`).join(' L') }),
         sv('rect', { class: 'frame', x: f[0] * W, y: f[1] * H, width: f[2] * W, height: f[3] * H })])),
     h('p', { class: 'note' }, tr('Ce que la fiche montre de la photo ; le cadre du zoom est en tirets.'))];
 }
