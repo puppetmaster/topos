@@ -217,3 +217,21 @@ func TestChosenOutOfRange(t *testing.T) {
 		}
 	}
 }
+
+// La boîte du gros plan (ChoiceBox) : sa partie nette est celle de ChoiceZone, en pleine page elle couvre la
+// hauteur du papier ; le JavaScript de l'éditeur (choice-zoom.js) en dessine la zone imprimée.
+func TestChoiceBox(t *testing.T) {
+	for _, tp := range []*Topo{{}, {PDF: PDFOptions{Paper: "a5", Orientation: "portrait"}}} {
+		_, ph, mg, _, _ := tp.choiceGeom()
+		for _, full := range []bool{false, true} {
+			sw, sh, bw := tp.ChoiceZone(full)
+			w, h, il, it, ib := tp.ChoiceBox(full)
+			if w != bw || il != mg || it != mg || h-it-ib != sh || bw-bw*choiceFadeRatio/2-il != sw {
+				t.Errorf("full=%v : boîte %.1f×%.1f retraits %.1f %.1f %.1f, zone %.1f×%.1f", full, w, h, il, it, ib, sw, sh)
+			}
+			if full && h != ph {
+				t.Errorf("pleine page : hauteur %.1f, papier %.1f", h, ph)
+			}
+		}
+	}
+}

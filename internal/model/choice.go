@@ -239,10 +239,10 @@ const (
 	ChoiceMinFill = 0.7
 )
 
-// ChoiceZone : la partie nette du gros plan d'une fiche (largeur, hauteur en mm : hors du fondu et des marges de la
-// page), et la largeur de sa boîte entière (jusqu'aux bords du papier). Le cadre du zoom y est affiché en entier.
-func (t *Topo) ChoiceZone(full bool) (sharpW, sharpH, boxW float64) {
-	pw, ph := 210.0, 297.0
+// choiceGeom : dimensions utiles de la page du topo, comme le gabarit : largeur et hauteur du papier, marge, largeur
+// utile cw et hauteur utile ch (mm).
+func (t *Topo) choiceGeom() (pw, ph, mg, cw, ch float64) {
+	pw, ph = 210.0, 297.0
 	k0 := 1.0
 	if t.PDF.Paper == "a5" {
 		pw, ph, k0 = 148, 210, 0.78
@@ -250,14 +250,32 @@ func (t *Topo) ChoiceZone(full bool) (sharpW, sharpH, boxW float64) {
 	if t.PDF.Orientation != "portrait" {
 		pw, ph = ph, pw
 	}
-	mg := choiceMargin * k0
-	cw, ch := pw-2*mg, ph-mg-(mg+3)
+	mg = choiceMargin * k0
+	return pw, ph, mg, pw - 2*mg, ph - mg - (mg + 3)
+}
+
+// ChoiceZone : la partie nette du gros plan d'une fiche (largeur, hauteur en mm : hors du fondu et des marges de la
+// page), et la largeur de sa boîte entière (jusqu'aux bords du papier). Le cadre du zoom y est affiché en entier.
+func (t *Topo) ChoiceZone(full bool) (sharpW, sharpH, boxW float64) {
+	_, _, mg, cw, ch := t.choiceGeom()
 	zw, hh := cw*choiceZoomHalf, (ch-choiceGap)/2
 	if full {
 		zw, hh = cw*choiceZoomFull, ch
 	}
 	boxW = mg + zw
 	return boxW - boxW*choiceFadeRatio/2 - mg, hh, boxW
+}
+
+// ChoiceBox : la boîte entière du gros plan (choice-zoom du gabarit), en mm, pour montrer ce que la fiche imprime
+// de la photo : largeur, hauteur, retraits gauche, haut et bas de la partie nette. Demi-page : celle du haut de la
+// page (la boîte part du bord haut du papier) ; pleine page : toute la hauteur du papier. Sans fond perdu.
+func (t *Topo) ChoiceBox(full bool) (w, h, il, it, ib float64) {
+	_, ph, mg, _, ch := t.choiceGeom()
+	_, hh, w := t.ChoiceZone(full)
+	if full {
+		return w, ph, mg, mg, ph - mg - ch
+	}
+	return w, mg + hh, mg, mg, 0
 }
 
 // ChoiceFill : la part de la largeur de la boîte du gros plan que couvre la photo (de proportions aspect) quand la

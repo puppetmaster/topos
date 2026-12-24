@@ -184,10 +184,13 @@ type sectorJSON struct {
 	Issues    []string       `json:"issues"`
 	// ChoiceZone (lecture seule) : partie nette du gros plan d'une fiche de voie choisie, en mm (largeur, hauteur),
 	// pour une demi-page et pour une page entière (model.Topo.ChoiceZone). Le cadre du zoom y a les proportions
-	// de la zone imprimée.
+	// de la zone imprimée. HalfBox, FullBox : la boîte entière du gros plan (largeur, hauteur, retraits gauche, haut
+	// et bas de la partie nette, en mm : model.Topo.ChoiceBox), pour dessiner sur la photo ce que la fiche imprime.
 	ChoiceZone *struct {
-		Half [2]float64 `json:"half"`
-		Full [2]float64 `json:"full"`
+		Half    [2]float64 `json:"half"`
+		Full    [2]float64 `json:"full"`
+		HalfBox [5]float64 `json:"half_box"`
+		FullBox [5]float64 `json:"full_box"`
 	} `json:"choice_zone,omitempty"`
 	// BelayDefault : type des relais sans type propre (belay.default du thème).
 	BelayDefault string `json:"belay_default"`

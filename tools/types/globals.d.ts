@@ -5,6 +5,7 @@
 // TypeScript voit ces fichiers comme des modules CommonJS, le navigateur comme des scripts.
 declare const Renum: any;
 declare const Orient: any;
+declare const ChoiceZoom: any;
 declare const GeoMath: any;
 declare const MdSer: any;
 // geomap.js exporte GeoMath pour node : TypeScript y voit un module, ses fonctions de fenêtre sont déclarées ici.
