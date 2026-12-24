@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.25.1] - 2026-12-24
+
 ### Ajouté
 - Éditeur, fil d'Ariane : le site se choisit dans une liste, comme le secteur, quand la bibliothèque en a plusieurs.
   Depuis un onglet du site (Informations, Pages…), on passe au même onglet de l'autre site ; depuis un secteur, à la
@@ -1127,7 +1129,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.25.0...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.25.1...HEAD
+[0.25.1]: https://github.com/puppetmaster/topos/compare/v0.25.0...v0.25.1
 [0.25.0]: https://github.com/puppetmaster/topos/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/puppetmaster/topos/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/puppetmaster/topos/compare/v0.22.0...v0.23.0
