@@ -31,7 +31,7 @@
 
 {{define "header"}}<a class="skip" href="#main">{{.Labels.skip}}</a>
 <header class="site-header">
-  <a class="brand" href="{{.Root}}index.html">{{.Topo.Title}}</a>
+  <a class="brand" href="{{.Root}}index.html" title="{{.Topo.Title}}">{{.Topo.Title}}</a>
   <nav class="site-nav" aria-label="Navigation">
     <details class="nav-menu" data-nav-menu>
       <summary><span class="nav-current">{{if .Multi}}{{if .Site}}{{.Site.Name}}{{else}}{{.Labels.sites}}{{end}}{{else}}{{if .Sector}}{{.Sector.Name}}{{else}}{{.Labels.sectors}}{{end}}{{end}}</span><span class="nav-caret" aria-hidden="true"></span></summary>

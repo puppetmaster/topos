@@ -23,7 +23,7 @@ func (b *builder) build() (*Page, error) {
 	rc := b.rc
 	t := rc.Topo
 	p := &Page{
-		Topo: t, Lang: t.Lang, Title: t.Title, Date: t.Date, Authors: t.Authors,
+		Topo: t, Lang: t.Lang, Title: t.Title, Date: i18n.MonthYear(t.Lang, t.Date, true), Authors: t.Authors,
 		Labels: labels(t.Lang), CoverTitle: t.ShowCoverTitle(),
 		Intro: mdBlock(t.Intro), LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(),
 		Openers: t.OpenerCredits(), ThemeColor: rc.Theme.Colors.Accent,
@@ -511,8 +511,8 @@ var siteLabels = map[string]string{
 	"grade":             i18n.K("Cotation"),
 	"grade_range":       i18n.K("Cotation"),
 	"grades":            i18n.K("Cotations"),
-	"grades_from":       i18n.K("du"),
-	"grades_to":         i18n.K("au"),
+	"grades_lc":         i18n.K("cotations"),
+	"grades_to":         i18n.K("à"),
 	"closed":            i18n.K("Fermée"),
 	"hide_closed":       i18n.K("Masquer projets et voies fermées"),
 	"home":              i18n.K("Accueil"),
@@ -581,6 +581,7 @@ var siteLabels = map[string]string{
 	"sites_lc":          i18n.K("sites"),
 	"skip":              i18n.K("Aller au contenu"),
 	"sort":              i18n.K("Trier"),
+	"hover_hint":        i18n.K("Survolez une voie pour voir ses infos, cliquez pour la mettre en évidence."),
 	"tap_hint":          i18n.K("Touchez une voie pour voir ses infos, appui long pour la retrouver dans la liste."),
 	"parts":             i18n.K("Sous-secteurs"),
 	"view_routes":       i18n.K("Toutes les voies"),

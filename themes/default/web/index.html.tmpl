@@ -18,7 +18,7 @@
         {{if $.Multi}}<li><strong>{{.Sites}}</strong> {{$.Labels.sites_lc}}</li>{{end}}
         <li><strong>{{.Sectors}}</strong> {{$.Labels.sectors_lc}}</li>
         <li><strong>{{.Routes}}</strong> {{$.Labels.routes}}</li>
-        {{if .GradeMin}}<li>{{$.Labels.grades_from}} <strong>{{.GradeMin}}</strong> {{$.Labels.grades_to}} <strong>{{.GradeMax}}</strong></li>{{end}}
+        {{if .GradeMin}}<li>{{$.Labels.grades_lc}} <strong>{{.GradeMin}}</strong> {{$.Labels.grades_to}} <strong>{{.GradeMax}}</strong></li>{{end}}
       </ul>{{end}}{{end}}
       <p class="hero-actions"><a class="button" href="#{{if .Multi}}sites{{else}}sectors{{end}}-title">{{if .Multi}}{{.Labels.explore_sites}}{{else}}{{.Labels.explore_sectors}}{{end}}</a>{{if gt (len .Downloads) 1}}
         <a class="button ghost" href="{{$.Root}}{{.PDFHref}}" data-dialog="pdf-choice" type="application/pdf">{{.Labels.choose_pdf}}</a>{{else if .PDFHref}}

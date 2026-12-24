@@ -531,7 +531,7 @@ func (s *scope) handleTopoUpload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 400, "image de page : site manquant")
 		return
 	}
-	up, ok := readImageUpload(w, r)
+	up, ok := readImageUpload(w, r, false)
 	if !ok {
 		return
 	}

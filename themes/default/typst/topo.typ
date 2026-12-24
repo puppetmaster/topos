@@ -936,11 +936,14 @@
     if sec.at("warn", default: false) { text(size: 7.8pt * k, weight: "bold", fill: c-warn)[ · #inline-no-entry(3mm * k) #warn-word] }
   },
   if scope == "" { context text(fill: c-muted, size: 8pt * k)[#L.page #counter(page).at(label("sec-" + sec-key(sec))).first()] },
-  stack(dir: ltr, spacing: 0.8mm, ..sec.histogram.map(b => align(bottom,
-    if b.count > 0 { stack(dir: ttb, spacing: 0.3mm,
-      text(size: 5.5pt, fill: c-muted, str(b.count)),
-      rect(width: 3.4mm * k, height: 9mm * k * s * b.count / maxc, fill: rgb(b.color), radius: 0.4mm)) }
-    else { rect(width: 3.4mm * k, height: 0.6mm, fill: luma(225)) })))
+  stack(dir: ltr, spacing: 0.8mm, ..sec.histogram.map(b => align(bottom + center,
+    stack(dir: ttb, spacing: 0.3mm,
+      if b.count > 0 { stack(dir: ttb, spacing: 0.3mm,
+        text(size: 5.5pt, fill: c-muted, str(b.count)),
+        rect(width: 3.4mm * k, height: 9mm * k * s * b.count / maxc, fill: rgb(b.color), radius: 0.4mm)) }
+      else { rect(width: 3.4mm * k, height: 0.6mm, fill: luma(225)) },
+      // le niveau sous la barre : sans lui, les nombres ne disent pas de quelle cotation il s'agit
+      text(size: 5pt * k, fill: c-muted, b.band)))))
 ))
 // Sites : secteurs d'un site, dans data.sectors (seuls ceux présents : un aperçu partiel n'en a pas tous).
 #let site-sectors(st) = data.sectors.filter(sec => sec.at("site", default: "") == st.slug)
