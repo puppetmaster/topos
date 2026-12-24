@@ -295,21 +295,38 @@ func legacySectorFiles(dir string, sectors []*Sector, rel func(string) string) [
 }
 
 // imagesUsedElsewhere : images qu'un fichier autre qu'un secteur ou le panorama utilise (couverture,
-// introduction) ; elles restent en place.
+// bannière, formes images de cover_design, introduction et ses traductions) ; elles restent en place.
 func imagesUsedElsewhere(dir string, t *Topo, rel func(string) string) map[string]bool {
 	elsewhere := map[string]bool{}
-	if t.CoverAbs != "" {
-		elsewhere[rel(t.CoverAbs)] = true
+	for _, abs := range []string{t.CoverAbs, t.BannerAbs} {
+		if abs != "" {
+			elsewhere[rel(abs)] = true
+		}
 	}
-	if t.Intro != "" && t.IntroFile != "" {
+	if t.CoverDesign != nil {
+		for _, sh := range t.CoverDesign.Shapes {
+			if sh.Abs != "" {
+				elsewhere[rel(sh.Abs)] = true
+			}
+		}
+	}
+	mdImages := func(file, text string) {
 		idir := dir
-		if abs, err := safefs.Resolve(dir, dir, t.IntroFile); err == nil {
+		if abs, err := safefs.Resolve(dir, dir, file); err == nil {
 			idir = filepath.Dir(abs)
 		}
-		for _, m := range mdImageRe.FindAllStringSubmatch(t.Intro, -1) {
+		for _, m := range mdImageRe.FindAllStringSubmatch(text, -1) {
 			if abs, err := safefs.Resolve(dir, idir, m[1]); err == nil {
 				elsewhere[rel(abs)] = true
 			}
+		}
+	}
+	if t.Intro != "" && t.IntroFile != "" {
+		mdImages(t.IntroFile, t.Intro)
+	}
+	for lang, f := range t.IntroTr {
+		if t.IntroFile != "" {
+			mdImages(TranslatedPath(t.IntroFile, lang), f.Text)
 		}
 	}
 	return elsewhere
@@ -375,13 +392,19 @@ func (p *MigratePlan) Apply() (err error) {
 		return err
 	}
 	defer func() { _ = root.Close() }() // écritures terminées
-	var undo []func()
+	var undo []func() error
 	defer func() {
 		if err == nil {
 			return
 		}
+		var failed []error
 		for i := len(undo) - 1; i >= 0; i-- {
-			undo[i]()
+			if e := undo[i](); e != nil {
+				failed = append(failed, e)
+			}
+		}
+		if len(failed) > 0 { // l'annulation elle-même a échoué : le dossier peut rester à moitié converti
+			err = i18n.Errorf("%w ; annulation incomplète, vérifiez le dossier : %w", err, errors.Join(failed...))
 		}
 	}()
 	mkdirs := func(dir string) error { // crée dir, mémorise ce qui est nouveau
@@ -397,7 +420,7 @@ func (p *MigratePlan) Apply() (err error) {
 		}
 		for i := len(fresh) - 1; i >= 0; i-- { // l'annulation (en sens inverse) retire d'abord le plus profond
 			d := fresh[i]
-			undo = append(undo, func() { _ = root.Remove(d) })
+			undo = append(undo, func() error { return root.Remove(d) })
 		}
 		return nil
 	}
@@ -410,7 +433,7 @@ func (p *MigratePlan) Apply() (err error) {
 	if err := safefs.WriteFile(root, path.Join(p.siteRel, SiteFile), p.siteData, 0o644); err != nil {
 		return err
 	}
-	undo = append(undo, func() { _ = root.Remove(path.Join(p.siteRel, SiteFile)) })
+	undo = append(undo, func() error { return root.Remove(path.Join(p.siteRel, SiteFile)) })
 	for _, m := range p.Moves {
 		if _, e := root.Lstat(m.To); e == nil {
 			return i18n.Errorf("%s existe déjà : conversion refusée", m.To)
@@ -422,7 +445,7 @@ func (p *MigratePlan) Apply() (err error) {
 			return i18n.Errorf("déplacement de %s : %w", m.From, err)
 		}
 		from, to := m.From, m.To
-		undo = append(undo, func() { _ = root.Rename(to, from) })
+		undo = append(undo, func() error { return root.Rename(to, from) })
 		if b, ok := p.sectorOut[from]; ok {
 			orig, e := root.ReadFile(to)
 			if e != nil {
@@ -431,7 +454,7 @@ func (p *MigratePlan) Apply() (err error) {
 			if err := safefs.WriteFile(root, to, b, 0o644); err != nil {
 				return err
 			}
-			undo = append(undo, func() { _ = safefs.WriteFile(root, to, orig, 0o644) })
+			undo = append(undo, func() error { return safefs.WriteFile(root, to, orig, 0o644) })
 		}
 	}
 	if migrateHook != nil {
@@ -443,11 +466,11 @@ func (p *MigratePlan) Apply() (err error) {
 	if _, err := writeBytes(filepath.Join(p.Dir, "topo.yaml"), p.topoData, p.topoMTime); err != nil {
 		return err
 	}
-	undo = append(undo, func() { _ = safefs.WriteFile(root, "topo.yaml", p.topoOld, 0o644) })
+	undo = append(undo, func() error { return safefs.WriteFile(root, "topo.yaml", p.topoOld, 0o644) })
 	// sectors/ vide (hors .bak) : retiré, il ne sert plus à rien
 	if ents, e := fs.ReadDir(root.FS(), SectorsDir); e == nil && len(ents) == 0 {
 		if e := root.Remove(SectorsDir); e == nil {
-			undo = append(undo, func() { _ = root.Mkdir(SectorsDir, 0o755) })
+			undo = append(undo, func() error { return root.Mkdir(SectorsDir, 0o755) })
 		}
 	}
 	// le résultat doit se charger, valider, et contenir les mêmes voies

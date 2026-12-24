@@ -139,9 +139,9 @@ puis déclarez dans les secrets du dépôt `ANDROID_KEYSTORE_B64`, `ANDROID_KEYS
 
 ### git embarqué
 
-git est compilé en statique (musl, arm64) par le workflow `git-static`, lancé à la main, qui le publie dans la
+git est compilé en statique (musl, arm64) par le workflow `git-static`, lancé à la main (ou au push d'un changement de `scripts/git-release.env`), qui le publie dans la
 version `git-static-<version>` du dépôt ; `scripts/fetch-git.sh` le télécharge et vérifie son empreinte. Pour changer
 de version de git : modifier `GIT_VERSION` et `GIT_SRC_SHA256` dans `scripts/git-release.env` et vider
-`GIT_LINUX_ARM64_SHA256` ; le workflow se lance au push, compile, essaie git sans DNS ni git installé, publie ;
+`GIT_LINUX_ARM64_SHA256` ; le workflow se lance alors au push, compile, essaie git sans DNS ni git installé, publie ;
 reporter alors l'empreinte qu'il affiche dans `GIT_LINUX_ARM64_SHA256`. Une archive publiée n'est jamais remplacée. git est sous licence GPL v2 : sa licence est
 dans l'APK (`git-COPYING.txt`) et la version publiée indique ses sources.

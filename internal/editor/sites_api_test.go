@@ -647,13 +647,14 @@ func TestImagesAndUploadPerSite(t *testing.T) {
 		var body bytes.Buffer
 		mw := multipart.NewWriter(&body)
 		_ = mw.WriteField("kind", "panorama")
+		url := "/api/topo/upload"
 		if site != "" {
-			_ = mw.WriteField("site", site)
+			url = "/api/site/" + site + "/upload"
 		}
 		fw, _ := mw.CreateFormFile("file", "pano.jpg")
 		_, _ = fw.Write(jpegBytes(t, 40, 30))
 		_ = mw.Close()
-		return do(s, "POST", "/api/topo/upload", map[string]string{"Content-Type": mw.FormDataContentType(), "Origin": "http://127.0.0.1:8080"}, body.String())
+		return do(s, "POST", url, map[string]string{"Content-Type": mw.FormDataContentType(), "Origin": "http://127.0.0.1:8080"}, body.String())
 	}
 	if w := up("b"); w.Code != 200 || !strings.Contains(w.Body.String(), `"path":"sites/b/images/pano.jpg"`) {
 		t.Errorf("envoi dans le site : %d %s", w.Code, w.Body)
@@ -672,13 +673,14 @@ func TestImagesAndUploadPerSite(t *testing.T) {
 		var body bytes.Buffer
 		mw := multipart.NewWriter(&body)
 		_ = mw.WriteField("kind", "page")
+		url := "/api/topo/upload"
 		if site != "" {
-			_ = mw.WriteField("site", site)
+			url = "/api/site/" + site + "/upload"
 		}
 		fw, _ := mw.CreateFormFile("file", name)
 		_, _ = fw.Write(data)
 		_ = mw.Close()
-		return do(s, "POST", "/api/topo/upload", map[string]string{"Content-Type": mw.FormDataContentType(), "Origin": "http://127.0.0.1:8080"}, body.String())
+		return do(s, "POST", url, map[string]string{"Content-Type": mw.FormDataContentType(), "Origin": "http://127.0.0.1:8080"}, body.String())
 	}
 	img := image.NewRGBA(image.Rect(0, 0, 8, 6))
 	var pngB, gifB bytes.Buffer

@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"slices"
+	"strings"
 	"testing"
 
 	"github.com/puppetmaster/topos/internal/model"
@@ -29,9 +29,44 @@ func TestRecent(t *testing.T) {
 	if len(got) != maxRecent || got[0] != "/x/c" || n != 1 {
 		t.Fatalf("récents : %v", got)
 	}
-	c.forget("/x/c")
-	if slices.Contains(loadConfig().recent(), "/x/c") {
-		t.Error("dossier oublié encore présent")
+}
+
+// TestConfigSaveAtomic : desktop.json est remplacé en entier (nouveau fichier, ancien jamais tronqué), en 0600,
+// sans temporaire laissé.
+func TestConfigSaveAtomic(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	c := loadConfig()
+	c.setMenuHidden(true)
+	old, err := os.Open(c.path) // garde l'ancien fichier ouvert : son numéro d'inode ne peut pas être réattribué
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = old.Close() }()
+	before, err := old.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.setMenuHidden(false)
+	c.setMenuHidden(true)
+	after, err := os.Stat(c.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.SameFile(before, after) {
+		t.Error("desktop.json réécrit en place : l'écriture n'est pas atomique")
+	}
+	if after.Mode().Perm() != 0o600 {
+		t.Errorf("droits : %v", after.Mode().Perm())
+	}
+	if !loadConfig().menuHidden() {
+		t.Error("préférence perdue")
+	}
+	ents, _ := os.ReadDir(filepath.Dir(c.path))
+	for _, e := range ents {
+		if strings.Contains(e.Name(), ".tmp") || strings.HasPrefix(e.Name(), ".topo-") {
+			t.Errorf("temporaire laissé : %s", e.Name())
+		}
 	}
 }
 

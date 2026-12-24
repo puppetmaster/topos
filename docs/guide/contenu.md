@@ -47,8 +47,8 @@ Plusieurs topos qui partagent des sites forment une **bibliothèque** : voir [Bi
 - Avec **plusieurs sites**, l'accueil de la page web montre une carte par site ; chaque site a sa page (description,
   accès, carte, panorama, secteurs) et le PDF une page d'ouverture par site. La table des matières et l'index des
   voies sont groupés par site.
-- **Chaque site, un petit topo** : `croquis build --pdf` produit aussi le PDF de chaque site seul
-  (`build/pdf-sites/<site>/<topo>-<site>.pdf`), avec sa propre couverture (`cover:` du site). Publié avec le PDF
+- **Chaque site, un petit topo** : dans un topo à plusieurs sites, `croquis build --pdf` produit aussi le PDF de chaque
+  site seul (`build/pdf-sites/<site>/<topo>-<site>.pdf`), avec sa propre couverture (`cover:` du site). Publié avec le PDF
   (`--site-pdf`, ou la case « Proposer aussi le PDF » de Publier), il se télécharge depuis la page du site.
 - **Site en construction** : `draft: true` dans `site.yaml` (case « Site en construction » dans l'éditeur). Le PDF et
   la page web publiés le nomment, grisé, sans rien en montrer ; l'éditeur le montre en entier pour continuer à y
@@ -188,8 +188,9 @@ Une voie visible à la jonction de deux photos peut avoir un tracé sur chacune.
 
 ### Ce qui est dessiné sur une photo
 
-Certaines photos portent déjà des tracés peints. Le réglage **Superposition** de la photo choisit ce que topo y
-dessine : tout (par défaut), seulement les pastilles numérotées, ou rien. Sur la page web, les tracés masqués
+Certaines photos portent déjà des tracés peints. Le réglage **Montrer dans le PDF et la page web** de la photo
+choisit ce que croquis y dessine : automatique (par défaut : les tracés et numéros seuls sur une vue d'ensemble à
+sous-secteurs, tout sinon), tout (tracés, cotations, pastilles), tracés et numéros seuls, pastilles seules, ou rien. Sur la page web, les tracés masqués
 apparaissent au survol ou au toucher d'une voie de la liste.
 
 ### Taille du texte
@@ -257,12 +258,15 @@ nom, sa cotation, ses ouvreurs, ses dégaines et ses textes. En pleine page s'aj
 situé dans la photo entière. Le gros plan se cadre tout seul autour du tracé ; « Régler sur la photo » le tire à la
 main, « Automatique » revient au cadre calculé.
 
-Les fiches forment le chapitre « Voies choisies » de chaque site, après ses secteurs, dans le PDF du site et dans
-le PDF complet : une table (numéro, voie, secteur, cotation, dégaines, page), puis les fiches, des plus notées aux
+Les fiches forment le chapitre « Voies choisies » de chaque site, après ses secteurs, dans le PDF complet et, pour un
+topo à plusieurs sites, dans le PDF de chaque site seul : une table (numéro, voie, secteur, cotation, dégaines, page), puis les fiches, des plus notées aux
 moins notées. Sur le site web, la voie porte ses dégaines et ses textes dans la liste du secteur.
 
 Le fascicule des voies choisies est un PDF à part par site : sa couverture, puis le chapitre seul. Il se règle dans
-Topo › Format du PDF (« Fascicule des voies choisies ») et apparaît alors dans les téléchargements du site.
+l'onglet **Informations** du topo, carte « Format du PDF » (« Fascicule des voies choisies »). `croquis build` l'écrit
+dans `build/pdf-choices/<site>/<topo>-<site>-voies-choisies.pdf` (pour une langue traduite :
+`build/<langue>/pdf-choices/<site>/…`). Il apparaît dans les téléchargements du site seulement si le PDF est joint
+au site (`--site-pdf`, ou la case « Proposer aussi le PDF » de Publier).
 
 ## Accès, recherche et lecture hors ligne
 

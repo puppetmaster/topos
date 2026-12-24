@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/puppetmaster/topos/internal/safefs"
+	"github.com/puppetmaster/topos/internal/store"
 	"github.com/puppetmaster/topos/internal/store/mount"
 )
 
@@ -123,7 +125,7 @@ func AddSitePage(st *Site, title string) (slug string, siteMTime int64, err erro
 }
 
 // SaveSitePage écrit le texte de la page slug (modTimeNano : date du texte lu par le
-// client, 0 : sans contrôle) et son titre ; renvoie la nouvelle date du texte et, si le
+// client, 0 : fichier absent à la lecture, donc création exclusive) et son titre ; renvoie la nouvelle date du texte et, si le
 // titre a changé, celle de site.yaml (0 sinon).
 func SaveSitePage(st *Site, slug, title, text string, modTimeNano int64) (textMTime, siteMTime int64, err error) {
 	title, err = validPageTitle(title)
@@ -147,11 +149,15 @@ func SaveSitePage(st *Site, slug, title, text string, modTimeNano int64) (textMT
 		mt = 0
 	case err != nil:
 		return 0, 0, err
-	case modTimeNano != 0 && mt != modTimeNano:
-		return 0, 0, ErrConflict
+	case mt != modTimeNano && string(cur) != text:
+		return 0, 0, ErrConflict // 0 : le client n'a pas vu de fichier, il ne doit pas écraser celui d'un autre
 	}
 	if string(cur) != text {
-		if mt, err = writeBytes(pg.Abs, []byte(text), mt); err != nil {
+		base := store.Version(strconv.FormatInt(mt, 10))
+		if mt == 0 {
+			base = store.Absent // création exclusive
+		}
+		if mt, err = writeBytesV(pg.Abs, []byte(text), base); err != nil {
 			return 0, 0, err
 		}
 	}

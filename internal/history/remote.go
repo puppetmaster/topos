@@ -239,7 +239,7 @@ func (r *Repo) netEnv(ctx context.Context, o SyncOptions) []string {
 // en cas de conflit, la fusion est annulée (ErrConflict) et rien ne change.
 func (r *Repo) merge(ctx context.Context, ref string, ff bool, a Author, unrelated bool) error {
 	if ff {
-		_, err := r.run(ctx, nil, "merge", "-q", "--ff-only", ref)
+		_, err := r.run(ctx, nil, "merge", "-q", "--ff-only", "--no-verify-signatures", ref)
 		return err
 	}
 	name, email := a.Name, a.Email
@@ -257,7 +257,7 @@ func (r *Repo) merge(ctx context.Context, ref string, ff bool, a Author, unrelat
 	if name != "" {
 		env = []string{"GIT_AUTHOR_NAME=" + name, "GIT_AUTHOR_EMAIL=" + email, "GIT_COMMITTER_NAME=" + name, "GIT_COMMITTER_EMAIL=" + email}
 	}
-	args := []string{"merge", "-q", "--no-edit", "--no-verify", "-m", "Fusion des modifications faites ailleurs"}
+	args := []string{"merge", "-q", "--no-edit", "--no-verify", "--no-verify-signatures", "-m", "Fusion des modifications faites ailleurs"}
 	if unrelated {
 		args = append(args, "--allow-unrelated-histories")
 	}

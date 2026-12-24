@@ -251,7 +251,9 @@ func publishSet(root *os.Root, page *Page, set PDFSet, suffix string) (*publishe
 		if src == "" {
 			continue
 		}
-		dest := strings.TrimSuffix(filepath.Base(src), ".pdf") + suffix + ".pdf"
+		// le rendu d'une copie traduite porte déjà sa langue (« …-voies-choisies.en.pdf ») : on la retire avant
+		// de la remettre, pour ne pas la doubler
+		dest := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(src), ".pdf"), suffix) + suffix + ".pdf"
 		if page.Multi {
 			dest = st.Slug + "/" + dest
 		}
@@ -260,7 +262,7 @@ func publishSet(root *os.Root, page *Page, set PDFSet, suffix string) (*publishe
 			return nil, err
 		}
 		out.booklets[st.Slug] = sitePDF{h, s}
-		if out.covers[BookletCoverKey(st.Slug)], err = publishCover(root, set.Covers[BookletCoverKey(st.Slug)], "pdf-couverture-choix-"+st.Slug+suffix); err != nil {
+		if out.covers[BookletCoverKey(st.Slug)], err = publishCover(root, set.Covers[BookletCoverKey(st.Slug)], "pdf-couverture_choix_"+st.Slug+suffix); err != nil {
 			return nil, err
 		}
 	}
