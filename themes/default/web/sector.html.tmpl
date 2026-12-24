@@ -22,6 +22,7 @@
   </header>
 
   <div class="chips" role="group" aria-label="{{$.Labels.filter}}" data-chips>
+    <span class="chips-label" aria-hidden="true">{{$.Labels.grades}}{{$.Labels.colon}}</span>
     {{range $.Bands}}<button type="button" class="chip" data-band="{{.Key}}" aria-pressed="false" style="--c:{{.Color}};--t:{{.Text}}">{{.Key}}</button>
     {{end}}
   </div>
@@ -31,7 +32,7 @@
   {{range $i, $p := .Overview}}{{template "sector-photo" (photoctx $ $p $i)}}{{end}}
   </div>{{end}}
   <nav class="parts-nav" aria-label="{{$.Labels.parts}}"><span class="parts-label">{{$.Labels.parts}} :</span>{{range $i, $pt := .Parts}}{{if $i}} · {{end}}<a href="#{{$pt.Anchor}}">{{$pt.Name}}</a>{{if $pt.Range}} <span class="parts-range">({{$pt.Range}})</span>{{end}}{{end}}</nav>
-  {{if .HasReveal}}<p class="hint js-only">{{$.Labels.tap_hint}}</p>{{end}}
+  {{if .HasReveal}}<p class="hint js-only"><span class="hint-touch">{{$.Labels.tap_hint}}</span><span class="hint-fine">{{$.Labels.hover_hint}}</span></p>{{end}}
   {{range $n, $pt := .Parts}}
   <section class="part" id="{{$pt.Anchor}}" aria-labelledby="{{$pt.Anchor}}-t">
   <h2 class="part-title" id="{{$pt.Anchor}}-t"><a class="part-anchor" href="#{{$pt.Anchor}}">{{$pt.Name}}</a></h2>
@@ -68,7 +69,7 @@
 
   </div>
   <div class="sector-list">
-  {{if .HasReveal}}<p class="hint js-only">{{$.Labels.tap_hint}}</p>{{end}}
+  {{if .HasReveal}}<p class="hint js-only"><span class="hint-touch">{{$.Labels.tap_hint}}</span><span class="hint-fine">{{$.Labels.hover_hint}}</span></p>{{end}}
 
   <div class="routes-area{{if .Illustrations}} with-ill{{end}}">
   <ol class="routes">

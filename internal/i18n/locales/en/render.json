@@ -152,9 +152,7 @@
   "annotation : police %q introuvable, remplacée par celle des titres": "annotation: font %q not found, replaced with the title font",
   "août": "August",
   "aperçu": "preview",
-  "au": "to",
   "avril": "April",
-  "du": "from",
   "décembre": "December",
   "dég.": "bolts",
   "et": "and",
@@ -185,5 +183,8 @@
   "voie": "route",
   "voies": "routes",
   "voies choisies": "selected routes",
-  "À lire": "Read more"
+  "À lire": "Read more",
+  "cotations": "grades",
+  "à": "to",
+  "Survolez une voie pour voir ses infos, cliquez pour la mettre en évidence.": "Hover a route to see its info, click to highlight it."
 }

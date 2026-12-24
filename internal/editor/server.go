@@ -51,7 +51,11 @@ type Options struct {
 	// topo autonome.
 	Dir  string
 	Addr string // adresse d'écoute (défaut 127.0.0.1:8080)
-	PDF  bool   // reconstruire aussi le PDF (servi sur /topo.pdf, ou /<topo>/topo.pdf)
+	// PreviewAddr : adresse d'écoute des pages web (aperçu). Vide : le port suivant celui de
+	// l'éditeur, ou un port libre choisi par le système s'il est pris. Donnée (« hôte:port »,
+	// « :port » ou « port »), elle est exigée : le démarrage échoue si elle est occupée.
+	PreviewAddr string
+	PDF         bool // reconstruire aussi le PDF (servi sur /topo.pdf, ou /<topo>/topo.pdf)
 	// Version : version de topo, affichée dans l'aide avec le lien vers le code source.
 	Version string
 	// AutoVersion : calme avant une version automatique de l'historique Git
@@ -332,7 +336,7 @@ func Serve(ctx context.Context, opts Options) error {
 	defer s.clearPreview()                 // les pages d'aperçu ne survivent pas au serveur
 	// L'aperçu (la page web, dont le JavaScript du thème) est servi sur un autre port que
 	// l'éditeur : autre origine, donc ses scripts ne peuvent pas appeler l'API d'écriture.
-	pln, err := listenPreview(ln.Addr().String())
+	pln, err := listenPreview(ln.Addr().String(), opts.PreviewAddr)
 	if err != nil {
 		_ = ln.Close()
 		return err
@@ -402,12 +406,36 @@ func Serve(ctx context.Context, opts Options) error {
 	return serveErr
 }
 
-// listenPreview ouvre l'écouteur de l'aperçu : même hôte que l'éditeur, port
-// suivant, ou un port libre choisi par le système si celui-là est pris.
-func listenPreview(editorAddr string) (net.Listener, error) {
+// listenPreview ouvre l'écouteur de l'aperçu : à l'adresse demandée (want : « hôte:port »,
+// « :port » ou « port », l'hôte de l'éditeur par défaut ; occupée : erreur), sinon même hôte
+// que l'éditeur, port suivant, ou un port libre choisi par le système si celui-là est pris.
+func listenPreview(editorAddr, want string) (net.Listener, error) {
 	host, port, err := net.SplitHostPort(editorAddr)
 	if err != nil {
 		return nil, err
+	}
+	if want = strings.TrimSpace(want); want != "" {
+		if _, err := strconv.Atoi(want); err == nil {
+			want = ":" + want
+		}
+		wh, wp, err := net.SplitHostPort(want)
+		if err != nil {
+			return nil, i18n.Errorf("adresse de l'aperçu invalide %q : attendu hôte:port, :port ou port", want)
+		}
+		if wh == "" {
+			wh = host
+		}
+		if n, err := strconv.Atoi(wp); err != nil || n < 0 || n > 65535 {
+			return nil, i18n.Errorf("port de l'aperçu invalide : %q", wp)
+		}
+		if wh == host && wp == port && wp != "0" {
+			return nil, i18n.New("l'aperçu et l'éditeur ne peuvent pas partager la même adresse")
+		}
+		ln, err := net.Listen("tcp", net.JoinHostPort(wh, wp))
+		if err != nil {
+			return nil, i18n.Errorf("aperçu : %v", err)
+		}
+		return ln, nil
 	}
 	if n, err := strconv.Atoi(port); err == nil && n > 0 && n < 65535 {
 		if ln, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(n+1))); err == nil {

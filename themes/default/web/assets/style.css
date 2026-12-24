@@ -95,7 +95,7 @@ main h2::after { content: ""; display: block; width: 2.6rem; height: 3px; margin
   .lang-switch [aria-current] { display: none; } /* sur téléphone, les autres langues seules */
   .lang-switch a { min-width: 44px; height: 44px; }
   .site-header { flex-wrap: nowrap; }
-  .brand { font-size: 1.25rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .brand { font-size: 1.1rem; line-height: 1.15; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; } /* le titre passe sur deux lignes avant d'être coupé */
   .nav-menu > summary { max-width: 9rem; min-height: 44px; }
   .nav-link { display: none; } /* l'index des voies passe dans le menu */
   .nav-panel .nav-panel-index { display: block; }
@@ -207,6 +207,7 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .meta { color: var(--muted); margin: 0 0 .5rem; }
 .description { max-width: 48rem; }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 .75rem; }
+.chips-label { align-self: center; color: var(--muted); font-size: .85rem; font-weight: 600; margin-right: .1rem; }
 .chip { font: 700 .9rem var(--font-body); min-width: 2.6rem; padding: .3rem .8rem; border-radius: 99px; border: 2px solid var(--c); background: transparent; color: var(--fg); cursor: pointer; }
 .chip[aria-pressed="true"] { background: var(--c); color: var(--t); }
 .chip:focus-visible, .badge:focus-visible, .route:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
@@ -218,6 +219,8 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .photo-wrap .line { --lw: calc(var(--lw0) * var(--lwf, 1)); } /* épaisseur propre au tracé (style) */
 .photo-wrap { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; position: relative; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); background: #888; container-type: inline-size; }
 .photo-wrap img { width: 100%; height: 100%; object-fit: cover; }
+/* grand écran : une photo en portrait ne dépasse pas 85 % de la hauteur (sa largeur suit son rapport), centrée */
+@media (min-width: 1000px) { .photo-wrap { max-width: calc(85vh * var(--ar, 1.5)); margin-inline: auto; } }
 .overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .line path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: opacity .15s; }
 .line .halo, .line .stroke { pointer-events: none; }
@@ -251,7 +254,7 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 /* lien de chaque photo vers la page Légende, la seule du site */
 .legend-link { margin: .3rem 0 0; font-size: .82rem; text-align: right; }
 .legend-link a { color: var(--muted); }
-.badge { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: calc(clamp(15px, 2.7cqw, 30px) * var(--badge-scale, 1)); height: calc(clamp(15px, 2.7cqw, 30px) * var(--badge-scale, 1)); padding: 0 .15em; background: #fff; color: #111; border: clamp(1.5px, .17cqw, 2px) solid var(--c); border-radius: 22%; font: 700 calc(clamp(.58rem, 1.6cqw, 1.05rem) * var(--badge-scale, 1))/1 var(--font-title); text-decoration: none; transition: opacity .15s, transform .15s; }
+.badge { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: calc(clamp(18px, 2.7cqw, 30px) * var(--badge-scale, 1)); height: calc(clamp(18px, 2.7cqw, 30px) * var(--badge-scale, 1)); padding: 0 .15em; background: #fff; color: #111; border: clamp(1.5px, .17cqw, 2px) solid var(--c); border-radius: 22%; font: 700 calc(clamp(.6875rem, 1.6cqw, 1.05rem) * var(--badge-scale, 1))/1 var(--font-title); text-decoration: none; transition: opacity .15s, transform .15s; }
 .leader { pointer-events: none; transition: opacity .15s; }
 .leader path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .leader .lh { stroke: #fff; stroke-opacity: .85; stroke-width: calc(var(--lw) * 1.06); }
@@ -275,6 +278,8 @@ figcaption { color: var(--muted); font-size: .85rem; font-style: italic; margin-
 .photo-wrap.overlay-badges .is-active, .photo-wrap.overlay-none .is-active, .photo-wrap.overlay-lines .is-active { visibility: visible; }
 
 .hint { color: var(--muted); font-size: .85rem; margin: .25rem 0 1rem; }
+.hint-fine { display: none; }
+@media (hover: hover) and (pointer: fine) { .hint-touch { display: none; } .hint-fine { display: inline; } }
 ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8rem 2rem; }
 @media (min-width: 52rem) { ol.routes { grid-template-columns: 1fr 1fr; } }
 .route { background: var(--surface); border-radius: 12px; padding: .75rem 1rem .65rem; border-bottom: 3px solid var(--c); box-shadow: 0 1px 2px rgb(0 0 0 / .08); scroll-margin-top: 5rem; transition: box-shadow .15s, transform .15s, opacity .15s; }
@@ -429,7 +434,7 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .row-name .warn-sign { width: 1.05em; height: 1.05em; margin-left: .25em; }
 /* tracé de voie concernée : liseré rouge à la place du halo blanc ; sens interdit accolé à la pastille (côté choisi par le générateur) */
 .line.warn .halo { stroke: var(--warning); stroke-width: calc(var(--lw) * 2.66); }
-.badge { --bs: calc(clamp(15px, 2.7cqw, 30px) * var(--badge-scale, 1)); }
+.badge { --bs: calc(clamp(18px, 2.7cqw, 30px) * var(--badge-scale, 1)); }
 .badge[data-warn]::after { content: ""; position: absolute; width: calc(var(--bs) * .84); height: calc(var(--bs) * .84); border-radius: 50%; background: linear-gradient(#fff, #fff) center / 62% 20% no-repeat, var(--warning); box-shadow: 0 0 0 1.5px #fff; pointer-events: none; }
 .badge[data-warn="r"]::after { left: calc(100% + 4px); top: 50%; margin-top: calc(var(--bs) * -.42); }
 .badge[data-warn="l"]::after { right: calc(100% + 4px); top: 50%; margin-top: calc(var(--bs) * -.42); }
@@ -616,6 +621,7 @@ ol.routes { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .8
 .zoom-btn { position: absolute; right: .5rem; top: .5rem; z-index: 3; width: 2.4rem; height: 2.4rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(0 0 0 / .55); color: #fff; cursor: zoom-in; padding: 0; }
 .zoom-btn svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .zoom-btn:hover, .zoom-btn:focus-visible { background: rgb(0 0 0 / .75); }
+@media (max-width: 30rem) { .zoom-btn { background: rgb(0 0 0 / .4); top: .35rem; right: .35rem; } } /* sur téléphone : plus discret, il couvre le tracé de moins en moins */
 .zoom-open, .zoom-open body { overflow: hidden; }
 .zoomer { position: fixed; inset: 0; z-index: 900; background: #0d0f0c; }
 .zoom-scroll { position: absolute; inset: 0; overflow: auto; display: grid; touch-action: none; overscroll-behavior: contain; cursor: grab; scrollbar-width: none; }

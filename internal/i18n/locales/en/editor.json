@@ -412,5 +412,10 @@
   "un secteur nommé « %s » existe déjà dans ce site (%s)": "a sector named “%s” already exists in this site (%s)",
   "fichier de secteur invalide : %s": "invalid sector file: %s",
   "dossier non vide qui n'a pas été créé par croquis": "non-empty folder that was not created by croquis",
-  "Nouvelle voie": "New route"
+  "Nouvelle voie": "New route",
+  "format d'image non pris en charge pour une photo (JPEG ou PNG)": "unsupported image format for a photo (JPEG or PNG)",
+  "port de l'aperçu invalide : %q": "invalid preview port: %q",
+  "aperçu : %v": "preview: %v",
+  "adresse de l'aperçu invalide %q : attendu hôte:port, :port ou port": "invalid preview address %q: expected host:port, :port or port",
+  "l'aperçu et l'éditeur ne peuvent pas partager la même adresse": "the preview and the editor cannot share the same address"
 }
