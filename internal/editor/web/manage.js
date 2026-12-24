@@ -17,7 +17,7 @@ async function createSectorFlow(st) {
   const dupNote = h('p', { class: 'note warn', role: 'alert', hidden: true });
   const r = await dialog({
     title: tr('Nouveau secteur'), confirm: tr('Créer'),
-    body: [h('p', { class: 'note' }, tr('Un secteur vide est créé') + (topo.multi ? tr(' dans le site « ') + st.name + ' »' : '') + tr(' : ajoutez-y ensuite des photos et des voies.'))],
+    body: [h('p', { class: 'note' }, topo.multi ? tr('Un secteur vide est créé dans le site « {0} » : ajoutez-y ensuite des photos et des voies.', st.name) : tr('Un secteur vide est créé : ajoutez-y ensuite des photos et des voies.'))],
     fields: [{ label: tr('Nom du secteur'), placeholder: tr('ex. Grand mur'), maxlength: 120 }],
     after: () => dupNote,
     valid: v => {
@@ -41,7 +41,7 @@ async function deleteSectorFlow(st, sec, onRestore) {
   const last = st.sectors.length <= 1;
   if (last) {
     await dialog({ title: tr('Suppression impossible'), confirm: 'OK', hideCancel: true,
-      body: [h('p', null, (topo.multi ? tr('Le site « ') + st.name + ' »' : tr('Le topo')) + tr(' doit garder au moins un secteur : créez-en un autre avant de supprimer celui-ci.'))] });
+      body: [h('p', null, (topo.multi ? tr('Le site « {0} » doit garder au moins un secteur : créez-en un autre avant de supprimer celui-ci.', st.name) : tr('Le topo doit garder au moins un secteur : créez-en un autre avant de supprimer celui-ci.')))] });
     return false;
   }
   const r = await dialog({
@@ -108,8 +108,7 @@ async function convertFlow(o) {
     title: tr('Passer au format à sites'), confirm: tr('Convertir ce topo'), wide: true,
     body: [
       o.why ? h('p', null, o.why) : null,
-      h('p', null, tr('Les secteurs et leurs images seront rangés dans un site « '), h('strong', null, plan.name), tr(' » (dossier '), h('code', null, 'sites/' + plan.site + '/'),
-        tr('). Les voies, les tracés, la page web et le PDF restent identiques.')),
+      h('p', null, trh('Les secteurs et leurs images seront rangés dans un site « {0} » (dossier {1}). Les voies, les tracés, la page web et le PDF restent identiques.', h('strong', null, plan.name), h('code', null, 'sites/' + plan.site + '/'))),
       h('p', { class: 'note' }, trn(plan.moves.length, '{0} fichier déplacé', '{0} fichiers déplacés', plan.moves.length) + tr(' (dont ') + trn(sectors, '{0} secteur', '{0} secteurs', sectors) + ').'
         + tr(' Rien n\'est effacé ; si une étape échoue, tout est remis comme avant. Un enregistrement fait pendant la conversion n\'est pas perdu.')),
       list(tr('Fichiers déplacés'), plan.moves.map(m => m.from + ' → ' + m.to)),

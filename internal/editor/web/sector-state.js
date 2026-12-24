@@ -139,6 +139,7 @@ function loadFrom(d) {
   S.approach = d.approach || ''; S.orientation = d.orientation || ''; S.pdfLayout = d.pdf_layout || 'auto'; S.pdfPhotos = d.pdf_photos || 'auto';
   S.pageBreaks = (d.page_breaks || []).join(', '); // « Sauts de page avant les voies » : numéros séparés par des virgules
   S.warning = d.warning || ''; S.siteWarning = d.site_warning || '';
+  S.choiceZone = d.choice_zone || null; // zone nette imprimée du zoom des fiches (mm), pour les proportions du cadre
   S.illOrig = new Map(); S.pitchOrig = new Map();
   S.illustrations = d.illustrations.map((il, i) => { const iid = uid++; S.illOrig.set(iid, i); return { iid, file: il.file, caption: il.caption || '', credit: il.credit || '', place: il.place || 'auto', route: il.route || '', width: il.width || 0, side: il.side === 'left' ? 'left' : 'right', url: il.url, w: il.w, h: il.h }; });
   S.refOrig = new Map(); S.photos = wrapPhotos(d.photos);
@@ -265,7 +266,7 @@ function snapshot() {
     const fix = (patch, why) => { out = { ...out, ...patch }; probs.push(why); };
     if ([r.line, ...r.lines].some(l => l && l.points.length === 1)) fix({ line: sr ? sr.line : null, lines: sr ? sr.lines : [] }, tr('le tracé de la ') + lab + tr(' n\'a qu\'un point (il en faut 2 au moins)'));
     const gs = gradeState(r.grade);
-    if (gs !== 'ok') fix({ grade: sr ? sr.grade : '' }, gs === 'bad' ? tr('cotation illisible « ') + r.grade + ' » (' + lab + ')' : gradesLate.has(r.grade.trim()) ? tr('cotation non vérifiée : serveur injoignable ({0})', lab) : tr('cotation de la ') + lab + tr(' en cours de vérification'));
+    if (gs !== 'ok') fix({ grade: sr ? sr.grade : '' }, gs === 'bad' ? tr('cotation illisible « {0} » ({1})', r.grade, lab) : gradesLate.has(r.grade.trim()) ? tr('cotation non vérifiée : serveur injoignable ({0})', lab) : tr('cotation de la ') + lab + tr(' en cours de vérification'));
     if ((r.warning || '').length > WARN_MAX) fix({ warning: sr ? sr.warning : '' }, tr('interdiction trop longue ({0} : {1} signes au plus)', lab, WARN_MAX));
     if (r.pitches.some(pi => !pi.grade.trim() || gradeState(pi.grade) !== 'ok')) {
       pitchSubst[i] = true;
@@ -376,7 +377,7 @@ function redo() {
 
 function initState() {
   S = {
-    site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file,
+    site, slug, mtime: data.mtime, name: '', description: '', approach: '', orientation: '', warning: '', siteWarning: '', photos: data.photos, illustrations: [], routes: [], file: data.file, choiceZone: null,
     photoId: null, sel: null, selPts: [], hoverPt: null,
     magnetOn: true, noMagnet: false, magnet: null, moveTogether: true, tool: null, chain: false, chainDone: null, startDraw: null,
     // outil de la photo : select (défaut) | draw (Tracer) | belay (Relais) | annot (Annoter) ; belayPick : type posé par l'outil Relais ('' = défaut du thème)
@@ -384,7 +385,7 @@ function initState() {
     view: { s: 1, tx: 0, ty: 0 }, undo: [], redo: [], origById: new Map(), savedP: null, savedKey: '',
     // références : sélection et affichage = interface seulement ; opacité, calage, ajout/retrait = données (historique, enregistrement)
     refOrig: new Map(), illOrig: new Map(), pitchOrig: new Map(), pitchSel: null, bw: new Map(), refSel: null, refVisible: true, refCompare: false, align: false, calib: null, refKey: null, refT: 0, ptr: null,
-    belayDefault: data.belay_default || 'relais', pitchPieces: data.pitch_pieces !== false, pitchHalo: data.pitch_halo || null, belayTypes: data.belay_types || [], pdfPage: data.pdf_page || {}, titleFont: data.title_font || null,
+    belayDefault: data.belay_default || 'relais', pitchPieces: data.pitch_pieces !== false, pitchHalo: data.pitch_halo || null, belayTypes: (data.belay_types || []).map(b => ({ ...b, label: tr(b.label) })), pdfPage: data.pdf_page || {}, titleFont: data.title_font || null,
     hideLines: false, drawnNew: null, drawMark: null, local: null, dragHandle: false, filter: '', part: '', tab: 'routes', buf: '', bufTimer: 0, space: false, typing: false, W: 1, H: 1,
   };
   // S.selPts : indices (triés) des nœuds sélectionnés de la voie sélectionnée. S.selPt (un seul nœud, ou null s'il y en a 0

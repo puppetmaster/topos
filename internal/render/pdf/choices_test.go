@@ -1,6 +1,11 @@
 package pdf_test
 
 import (
+	"bytes"
+	"image"
+	"image/jpeg"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -100,6 +105,46 @@ func TestBooklet(t *testing.T) {
 		}
 		if got != c.want || pdf.BookletTopo(tp, "inconnu") != nil {
 			t.Errorf("booklet %v : %q, attendu %q", c.booklet, got, c.want)
+		}
+	}
+}
+
+// Une demi-page dont la photo (portrait), réduite pour montrer tout le cadre, ne couvrirait pas sa boîte passe en
+// pleine page, avant les demi-pages ; avec une photo paysage ou un cadre large, elle reste en demi-page.
+func TestChoiceHalfPageSwitchesToFull(t *testing.T) {
+	const sector = `name: X
+photos:
+  - { id: main, file: ../images/p.jpg }
+routes:
+  - { num: "1", name: Haute, grade: 6a, choice: { draws: 1, frame: [0.3, 0.05, 0.35, 0.9] }, line: { photo: main, points: [[0.45, 0.9], [0.45, 0.1]] } }
+  - { num: "2", name: Large, grade: 6b, choice: { draws: 2, frame: [0.05, 0.3, 0.9, 0.4] }, line: { photo: main, points: [[0.2, 0.5], [0.8, 0.5]] } }
+`
+	for _, c := range []struct {
+		w, h     int
+		tallFull bool
+	}{{30, 40, true}, {60, 40, false}} {
+		dir := writeSites(t, map[string]string{"topo.yaml": "format: 6\ntitle: T\n", "sites/a/site.yaml": "name: A\n", "sites/a/images/p.jpg": "", "sites/a/sectors/01-x.yaml": sector})
+		img := image.NewRGBA(image.Rect(0, 0, c.w, c.h))
+		var b bytes.Buffer
+		if err := jpeg.Encode(&b, img, nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "sites/a/images/p.jpg"), b.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		d, _, _, err := buildData(t, dir, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		full := map[string]bool{}
+		for _, ch := range d.Choices {
+			full[ch.Route.Name] = ch.Full
+		}
+		if full["Haute"] != c.tallFull || full["Large"] {
+			t.Errorf("photo %d×%d : pleine page %v, attendu Haute=%v, Large=false", c.w, c.h, full, c.tallFull)
+		}
+		if c.tallFull && d.Choices[0].Route.Name != "Haute" {
+			t.Errorf("la pleine page passe avant les demi-pages : %v", d.Choices[0].Route.Name)
 		}
 	}
 }

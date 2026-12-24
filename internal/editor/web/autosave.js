@@ -192,8 +192,8 @@ const Autosave = (function () {
     for (const [k, label] of Object.entries(labels)) {
       const a = JSON.stringify(disk[k]), b = JSON.stringify(mine[k]);
       if (a === b) continue;
-      const show = v => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s == null || s === '' ? '(vide)' : (s.length > 60 ? s.slice(0, 57) + '…' : s); };
-      out.push(label + tr(' : sur le disque « ') + show(disk[k]) + tr(' », chez vous « ') + show(mine[k]) + ' »');
+      const show = v => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s == null || s === '' ? tr('(vide)') : (s.length > 60 ? s.slice(0, 57) + '…' : s); };
+      out.push(tr('{0} : sur le disque « {1} », chez vous « {2} »', label, show(disk[k]), show(mine[k])));
     }
     return out;
   }

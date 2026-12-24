@@ -28,7 +28,7 @@ function LineStyleCtl({ idp, get, set, inherit = '', disabled = undefined }) {
   const halo = h('select', { id: idp + '-halo', 'aria-label': tr('Liseré'), onchange: ev => {
     const v = ev.target.value;
     put({ halo: v === '#' ? (color.value || '#ffffff').toLowerCase() : v });
-  } }, (inherit ? [['', 'comme ' + inherit]] : []).concat([['auto', tr('automatique (blanc, ou sombre sous une couleur claire)')], ['none', 'aucun'], ['#', tr('couleur…')]]).map(([v, t]) => h('option', { value: v }, t)));
+  } }, (inherit ? [['', tr('comme {0}', inherit)]] : []).concat([['auto', tr('automatique (blanc, ou sombre sous une couleur claire)')], ['none', tr('aucun')], ['#', tr('couleur…')]]).map(([v, t]) => h('option', { value: v }, t)));
   function refresh() {
     const s = get() || {}, off = !!(disabled && disabled());
     const w = s.width || 1;
