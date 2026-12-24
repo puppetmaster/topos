@@ -93,6 +93,10 @@ func QueryElements(ctx context.Context, rc *render.Context) ([]Element, error) {
 	}
 	args := append([]string{"query"}, typstCommon(rc.OutDir)...)
 	args = append(args, "topo.typ", elementLabel, "--field", "value")
+	release, err := acquireTypst(ctx)
+	if err != nil {
+		return nil, err
+	}
 	tctx, cancel := context.WithTimeout(ctx, typstTimeout(rc))
 	defer cancel()
 	cmd := exec.CommandContext(tctx, typst, args...)
@@ -100,7 +104,9 @@ func QueryElements(ctx context.Context, rc *render.Context) ([]Element, error) {
 	cmd.Env = typstEnv()
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
+	err = cmd.Run()
+	release()
+	if err != nil {
 		if tctx.Err() == context.DeadlineExceeded {
 			return nil, fmt.Errorf("typst query : délai dépassé (%s) ; TOPO_TYPST_TIMEOUT ou --typst-timeout pour l'allonger", typstTimeout(rc))
 		}

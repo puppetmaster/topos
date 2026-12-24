@@ -82,6 +82,10 @@ func writeData(root *os.Root, data *Data) error {
 
 // runTypst compile src en out (PDF) dans rc.OutDir.
 func runTypst(ctx context.Context, rc *render.Context, typst, src, out string) error {
+	release, err := acquireTypst(ctx)
+	if err != nil {
+		return err
+	}
 	tctx, cancel := context.WithTimeout(ctx, typstTimeout(rc))
 	defer cancel()
 	args := append(append([]string{"compile"}, typstCommon(rc.OutDir)...), src, out)
@@ -90,7 +94,9 @@ func runTypst(ctx context.Context, rc *render.Context, typst, src, out string) e
 	cmd.Env = typstEnv()
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	err = cmd.Run()
+	release()
+	if err != nil {
 		if tctx.Err() == context.DeadlineExceeded {
 			return fmt.Errorf("typst compile : délai dépassé (%s) ; TOPO_TYPST_TIMEOUT ou --typst-timeout pour l'allonger", typstTimeout(rc))
 		}

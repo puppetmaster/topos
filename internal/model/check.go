@@ -114,6 +114,11 @@ func newIssue(warning bool, code, where, f string, a ...any) Issue {
 // illisibles, points hors [0,1], photo inconnue…
 func (t *Topo) Check() []Issue { return t.check(scopeAll) }
 
+// CheckMeta : Check limité à topo.yaml (titre, date, langue, papier…), sans les sites ni
+// les secteurs. Pour l'aperçu d'un texte du topo (introduction), que les erreurs des
+// secteurs n'empêchent pas.
+func (t *Topo) CheckMeta() []Issue { return t.check(scopeMeta) }
+
 // check est Check limité aux problèmes de la catégorie want (voir issueScope).
 // checker : les problèmes relevés par check, rangés par portée. sc : portée des messages en cours (métadonnées,
 // données, cotations) ; seuls ceux de want sont gardés.

@@ -31,7 +31,8 @@ import (
 //	POST /api/preview            -> { pages: [url…], ms, truncated }
 //	GET  /api/preview/{id}/{p-NN.png}
 //
-// Un seul rendu à la fois : une requête plus récente annule la précédente (le
+// Un seul rendu à la fois par espace (et au plus N typst à la fois pour tout le processus,
+// voir pdf.SetTypstMax) : une requête plus récente annule la précédente (le
 // processus typst est tué) ; l'ancienne reçoit 409 {cancelled: true}.
 
 const (
@@ -214,8 +215,13 @@ func (s *scope) handlePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = th.Close() }()
-	// un texte (page libre seule, introduction) : les erreurs des secteurs n'empêchent pas son aperçu
-	if issues := previewIssues(t); len(issues) > 0 && kind != pdf.ScopePage && req.Intro == nil {
+	// un texte (page libre seule, introduction) : les erreurs des secteurs n'empêchent pas son aperçu.
+	// L'introduction ne dépend que de topo.yaml (titre, langue…) : on ne vérifie que cela.
+	issues := previewIssues(t)
+	if req.Intro != nil {
+		issues = previewIssuesMeta(t)
+	}
+	if len(issues) > 0 && kind != pdf.ScopePage {
 		apiError(w, 400, "brouillon invalide : %s", issues[0])
 		return
 	}
@@ -351,6 +357,9 @@ func (s *scope) handlePhotoWidths(w http.ResponseWriter, r *http.Request) {
 		Logf: func(string, ...any) {}, PDFScope: req.Scope, PreviewPPI: minPreviewPPI}
 	widths := map[string]float64{}
 	if err := (pdf.Renderer{PhotoWidths: widths}).Render(r.Context(), rc); err != nil {
+		if r.Context().Err() != nil {
+			return // client parti (ou attente du plafond abandonnée)
+		}
 		apiError(w, 422, "%v", err)
 		return
 	}

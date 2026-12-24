@@ -293,6 +293,10 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	} else {
 		args = append(args, "topo.typ", out)
 	}
+	release, err := acquireTypst(ctx)
+	if err != nil {
+		return err
+	}
 	tctx, cancel := context.WithTimeout(ctx, typstTimeout(rc))
 	defer cancel()
 	cmd := exec.CommandContext(tctx, typst, args...)
@@ -300,7 +304,9 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 	cmd.Env = typstEnv()
 	var stderr, stdout bytes.Buffer
 	cmd.Stderr, cmd.Stdout = &stderr, &stdout
-	if err := cmd.Run(); err != nil {
+	err = cmd.Run()
+	release()
+	if err != nil {
 		if tctx.Err() == context.DeadlineExceeded {
 			return fmt.Errorf("typst compile : délai dépassé (%s) ; TOPO_TYPST_TIMEOUT ou --typst-timeout pour l'allonger", typstTimeout(rc))
 		}
@@ -331,13 +337,19 @@ func (r Renderer) Render(ctx context.Context, rc *render.Context) error {
 		// miniature : la première page seulement, en PNG (deuxième passe de Typst)
 		cargs := append(append([]string{}, args[:len(args)-2]...), "--format", "png", "--pages", "1",
 			"--ppi", strconv.Itoa(CoverPPI), "topo.typ", rc.Topo.FileBase()+"-cover.png")
+		crelease, err := acquireTypst(ctx)
+		if err != nil {
+			return err
+		}
 		cctx, ccancel := context.WithTimeout(ctx, typstTimeout(rc))
 		defer ccancel()
 		cc := exec.CommandContext(cctx, typst, cargs...)
 		cc.Dir, cc.Env = rc.OutDir, cmd.Env
 		var cerr bytes.Buffer
 		cc.Stderr = &cerr
-		if err := cc.Run(); err != nil {
+		err = cc.Run()
+		crelease()
+		if err != nil {
 			return fmt.Errorf("typst (miniature de couverture) : %w\n%s", err, cerr.String())
 		}
 	}

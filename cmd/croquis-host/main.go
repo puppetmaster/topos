@@ -28,6 +28,7 @@ import (
 	"github.com/puppetmaster/topos/internal/hosting"
 	"github.com/puppetmaster/topos/internal/model"
 	"github.com/puppetmaster/topos/internal/render"
+	"github.com/puppetmaster/topos/internal/render/pdf"
 	"github.com/puppetmaster/topos/internal/store"
 	"github.com/puppetmaster/topos/internal/store/blob"
 	"github.com/puppetmaster/topos/internal/store/blob/s3blob"
@@ -44,10 +45,10 @@ Usage :
   croquis-host create <espace> <nom>           crée un espace vide (minuscules, chiffres, tirets)
   croquis-host import <espace> <dossier>       importe un topo ou une bibliothèque dans un espace (créé au besoin)
   croquis-host export <espace> <dossier>       écrit l'espace dans un dossier neuf (que croquis serve ouvre tel quel)
-  croquis-host serve [--addr a] [--cache d] [--workers n]
+  croquis-host serve [--addr a] [--cache d] [--workers n] [--typst-max n]
                                             le service : comptes sur TOPO_HOST_URL, chaque espace sur son
                                             sous-domaine, sites publiés ; n publications en parallèle (défaut 1)
-  croquis-host worker [--cache d] [--workers n]
+  croquis-host worker [--cache d] [--workers n] [--typst-max n]
                                             constructions et publications seulement (autre machine possible)
   croquis-host domain add <domaine> <espace> <topo> | domain remove <domaine>
                                             domaine propre d'un site publié (TLS : Caddy, on_demand_tls)
@@ -80,6 +81,8 @@ Configuration (variables d'environnement) :
   TOPO_HOST_SMTP        envoi d'e-mails (smtp://utilisateur:motdepasse@hôte:587 ou smtps://…:465) ;
                         absent : les liens d'invitation s'affichent pour être transmis à la main
   TOPO_HOST_MAIL_FROM   expéditeur (« Topo <topo@exemple.org> »)
+  TOPO_TYPST_MAX        typst simultanés pour tout le processus, tous espaces confondus (défaut : nombre de
+                        processeurs ; aussi --typst-max de serve et worker)
 `)
 
 func main() {
@@ -256,11 +259,16 @@ func cmdServe(ctx context.Context, pool *pgxpool.Pool, args []string, web bool) 
 		defWorkers = 2
 	}
 	workers := fs.Int("workers", defWorkers, "publications construites en parallèle par cette instance (0 : aucune)")
+	typstMax := fs.Int("typst-max", 0, "typst simultanés pour tout le processus, tous espaces confondus (défaut : TOPO_TYPST_MAX ou le nombre de processeurs)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if *typstMax < 0 {
+		return i18n.Errorf("--typst-max doit être positif")
+	}
+	pdf.SetTypstMax(*typstMax)
 	if fs.NArg() > 0 || *workers < 0 || (!web && *workers == 0) {
-		return i18n.Errorf("usage : croquis-host %s [--addr a] [--cache d] [--workers n]", name)
+		return i18n.Errorf("usage : croquis-host %s [--addr a] [--cache d] [--workers n] [--typst-max n]", name)
 	}
 	if *cache == "" {
 		base, err := os.UserCacheDir()
