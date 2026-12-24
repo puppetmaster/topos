@@ -63,6 +63,21 @@ jobs:
         with:
           version: v2.15.0
 
+  # Fuzzing Go natif (20 s par cible) des analyseurs d'entrées externes : catalogues .po, secteurs YAML,
+  # cotations, Markdown. Un plantage laisse son entrée dans testdata/fuzz/ (à commiter : non-régression).
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Installer Task
+        run: go install github.com/go-task/task/v3/cmd/task@v3.45.5
+      - name: Fuzzing
+        run: task fuzz
+
   # Mode hébergé (stockage, comptes, service, croquis-host) : ses tests demandent PostgreSQL et S3,
   # lancés jetables par task test:host (Docker) ; sans eux, ils sont ignorés dans le job ci.
   host:

@@ -139,6 +139,16 @@ tasks:
     cmds:
       - go test ./... {{.CLI_ARGS}}
 
+  fuzz:
+    desc: Fuzzing Go natif des analyseurs d'entrées externes (FUZZTIME=20s par cible ; plus long en local, ex. FUZZTIME=3m)
+    env:
+      TK_FUZZTIME: '{{.FUZZTIME | default "20s"}}'
+    cmds:
+      - go test ./internal/model -run '^$' -fuzz '^FuzzParsePO$' -fuzztime "$TK_FUZZTIME"
+      - go test ./internal/model -run '^$' -fuzz '^FuzzSectorYAML$' -fuzztime "$TK_FUZZTIME"
+      - go test ./internal/grade -run '^$' -fuzz '^FuzzParse$' -fuzztime "$TK_FUZZTIME"
+      - go test ./internal/mdtypst -run '^$' -fuzz '^FuzzBlocks$' -fuzztime "$TK_FUZZTIME"
+
   test:race:
     desc: Tests avec détecteur de concurrence (sans les tests lents, déjà passés par `task test`)
     env:
