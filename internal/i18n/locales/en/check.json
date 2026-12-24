@@ -523,5 +523,8 @@
   "width %v hors de [%v, %v]": "width %v outside [%v, %v]",
   "zone : 3 points au moins": "area: at least 3 points",
   "zoom invalide": "invalid zoom",
-  "épaisseur de 0 à 5": "width from 0 to 5"
+  "épaisseur de 0 à 5": "width from 0 to 5",
+  "%s n'est pas dans la corbeille": "%s is not in the trash",
+  "destination invalide : %s": "invalid destination: %s",
+  "même nom de secteur « %s » que %s : les deux se confondent dans le site et dans le livret": "same sector name “%s” as %s: the two get mixed up in the site and the booklet"
 }

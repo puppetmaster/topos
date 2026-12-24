@@ -661,6 +661,7 @@ func (s *Server) Handler() http.Handler {
 			mux.HandleFunc("POST "+sp+"/sector/{slug}/montage", jsonOnly(s.shared(sc((*scope).handleMontage))))
 			mux.HandleFunc("POST "+sp+"/sector/{slug}/delete", jsonOnly(s.shared(sc((*scope).handleSectorDelete))))
 			mux.HandleFunc("POST "+sp+"/sectors", jsonOnly(s.shared(sc((*scope).handleSectorCreate))))
+			mux.HandleFunc("POST "+sp+"/sectors/restore", jsonOnly(s.shared(sc((*scope).handleSectorRestore))))
 			mux.HandleFunc("POST "+sp+"/sectors/order", jsonOnly(s.shared(sc((*scope).handleSectorOrder))))
 		}
 		// sites du topo

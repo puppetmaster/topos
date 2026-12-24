@@ -401,5 +401,7 @@
   "vue d'ensemble trop grande : %w": "overview too large: %w",
   "écriture déjà terminée": "write already finished",
   "épaisseur d'une feuille : de 0,03 à 1 mm": "sheet thickness: from 0.03 to 1 mm",
-  "épaisseur du dos : de 0 à 100 mm": "spine thickness: from 0 to 100 mm"
+  "épaisseur du dos : de 0 à 100 mm": "spine thickness: from 0 to 100 mm",
+  "un secteur nommé « %s » existe déjà dans ce site (%s)": "a sector named “%s” already exists in this site (%s)",
+  "fichier de secteur invalide : %s": "invalid sector file: %s"
 }
