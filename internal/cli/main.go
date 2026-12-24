@@ -155,6 +155,9 @@ func Main(v string) {
 		fmt.Fprint(os.Stderr, i18n.S("commande inconnue %q\n\n%s", cmd, usage()))
 		os.Exit(2)
 	}
+	if errors.Is(err, flag.ErrHelp) {
+		return // -h d'une commande : l'aide est affichée, ce n'est pas une erreur
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "croquis:", i18n.Localize(err, i18n.Lang()))
 		os.Exit(1)

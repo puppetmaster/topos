@@ -75,6 +75,9 @@ approach: Accès depuis le parking
 		path.Join(site, "sectors/01-"+Slugify(first)+".yaml"): SectorTemplate(first, example),
 		path.Join(site, "images/.gitkeep"):                    "",
 	}
+	if example { // la photo citée par le secteur d'exemple : check passe tel quel
+		files[path.Join(site, PlaceholderPhotoFile)] = string(PlaceholderPhoto())
+	}
 	root, err := safefs.OpenDir(dir)
 	if err != nil {
 		return "", err

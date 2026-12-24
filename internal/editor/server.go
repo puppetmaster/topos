@@ -362,12 +362,15 @@ func Serve(ctx context.Context, opts Options) error {
 	s.startPresence()
 	s.wg.Add(3)
 	sig := s.signature()
-	go func() { defer s.wg.Done(); defer s.recoverTask("watch"); s.watch(runCtx, sig) }()
+	go func() {
+		defer s.wg.Done()
+		s.supervise(runCtx, "watch", func(ctx context.Context) { s.watch(ctx, sig) })
+	}()
 	go func() { defer s.wg.Done(); defer s.recoverTask("buildLoop"); s.buildLoop(runCtx) }()
-	go func() { defer s.wg.Done(); defer s.recoverTask("autoVersionLoop"); s.autoVersionLoop(runCtx) }()
+	go func() { defer s.wg.Done(); s.supervise(runCtx, "autoVersionLoop", s.autoVersionLoop) }()
 	if opts.AutoPull >= 0 {
 		s.wg.Add(1)
-		go func() { defer s.wg.Done(); defer s.recoverTask("autoPullLoop"); s.autoPullLoop(runCtx) }()
+		go func() { defer s.wg.Done(); s.supervise(runCtx, "autoPullLoop", s.autoPullLoop) }()
 	}
 
 	newSrv := func(h http.Handler) *http.Server {

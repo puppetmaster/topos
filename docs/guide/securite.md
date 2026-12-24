@@ -31,6 +31,11 @@ visite. Sur le réseau :
 - le trafic n'est pas chiffré (HTTP) : ne le faites que sur un **réseau de confiance** (chez vous), ou derrière un
   tunnel SSH (`ssh -L 8080:127.0.0.1:8080 machine`).
 
+L'aperçu des pages web (site, PDF, rechargement automatique) est servi à part, sur le port qui suit celui de
+l'éditeur (8081 pour `--addr …:8080`), ou sur un port libre s'il est pris. Pour le choisir, par exemple pour un
+pare-feu ou un tunnel : `--preview-addr 192.168.1.10:9090` (ou `:9090`, ou `9090`) ; croquis refuse alors de
+démarrer si ce port est occupé ou s'il est celui de l'éditeur.
+
 ### Les thèmes sont du code
 
 Un thème contient des gabarits, du JavaScript et du code Typst : n'utilisez que des thèmes de source sûre. Un thème

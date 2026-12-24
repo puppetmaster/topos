@@ -74,7 +74,7 @@ The demo is published in French and English.
 | Command | What it does |
 |---|---|
 | `croquis serve [folder]` | the editor; with no folder, the home page |
-| `croquis init <folder>` | a new topo (one site, one example sector: add a photo, `sites/<site>/images/photo.jpg`, before `croquis check`) |
+| `croquis init <folder>` | a new topo (one site, one example sector, with a placeholder photo `sites/<site>/images/photo.jpg` to replace) |
 | `croquis init --library <folder>` | a new library |
 | `croquis new-site`, `new-topo`, `new-sector` | add a site, a topo or a sector (the example sector cites a photo to add before `croquis check`) |
 | `croquis check [folder]` | check a topo or a library: numbers, images, grades, lines |

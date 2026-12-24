@@ -107,9 +107,10 @@ func TestInitLibraryAndNewCommands(t *testing.T) {
 	if err := cmdNewSector([]string{filepath.Join(lib, "sites", "falaise-nord"), "Mur"}); err == nil || !strings.Contains(err.Error(), "site de la bibliothèque") {
 		t.Errorf("new-sector sur un site : %v", err)
 	}
-	// le secteur d'exemple (comme pour un topo autonome) attend une photo : le check la réclame
+	// le secteur d'exemple (comme pour un topo autonome) arrive avec sa photo d'attente : check passe tel quel
+	mustExist(t, filepath.Join(lib, "sites/falaise-nord/images/photo.jpg"))
 	out, err := capture(t, func() error { return cmdCheck([]string{lib}) })
-	if err == nil || strings.Count(out, "image introuvable") != 2 || !strings.Contains(out, "sites/falaise-nord/images/photo.jpg") {
+	if err != nil || strings.Contains(out, "image introuvable") {
 		t.Errorf("check = %q, %v", out, err)
 	}
 }

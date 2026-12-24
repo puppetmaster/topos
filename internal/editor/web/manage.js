@@ -47,7 +47,7 @@ async function deleteSectorFlow(st, sec, onRestore) {
   const r = await dialog({
     title: tr('Supprimer le secteur'), confirm: tr('Supprimer'), danger: true,
     body: [
-      h('p', null, tr('Le fichier '), h('code', null, sec.file), tr(' sera déplacé dans '), h('code', null, topo.trashDir + '/'), tr(' (rien n\'est effacé : vous pouvez le remettre à la main).')),
+      h('p', null, tr('Le fichier '), h('code', null, sec.file), tr(' sera déplacé dans '), h('code', null, topo.trashDir + '/'), tr(' (rien n\'est effacé : « Annuler la suppression », dans le message qui suit, le remet en place).')),
       h('p', null, tr('Pour confirmer, tapez le nom du secteur : '), h('strong', null, sec.name)),
     ],
     fields: [{ label: tr('Nom du secteur'), maxlength: 200 }],
