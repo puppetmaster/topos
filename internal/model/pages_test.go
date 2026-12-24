@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -241,5 +242,51 @@ func TestPageImageOpts(t *testing.T) {
 	bl := tp.Site("a").Page("h").Blocks()
 	if len(bl) != 3 || bl[0].Size != "medium" || bl[0].Pos != "right" || bl[0].Caption != "Le mur" || bl[2].Size != "" || bl[2].Pos != "" {
 		t.Errorf("morceaux : %+v", bl)
+	}
+}
+
+// TestSavePageNoMTimeConflict : une page dont le fichier n'existait pas à la lecture (date 0) est créée en
+// exclusivité ; si quelqu'un l'a créé entre-temps, c'est un conflit et son texte reste.
+func TestSavePageNoMTimeConflict(t *testing.T) {
+	dir := twoSites(t, nil)
+	load := func() *Site {
+		tp, err := Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tp.Site("a")
+	}
+	slug, _, err := AddSitePage(load(), "Histoire")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := load()
+	file := st.Page(slug).Abs
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	st = load()
+	if mt := st.Page(slug).MTime; mt != 0 {
+		t.Fatalf("date d'un fichier absent : %d", mt)
+	}
+	// un autre membre crée le fichier avant notre enregistrement
+	if err := os.WriteFile(file, []byte("Texte de l'autre.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := SaveSitePage(st, slug, "Histoire", "Mon texte", 0); !errors.Is(err, ErrConflict) {
+		t.Fatalf("écrasement sans conflit : %v", err)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "Texte de l'autre.\n" {
+		t.Errorf("texte de l'autre écrasé : %q", b)
+	}
+	// fichier réellement absent : création normale
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if mt, _, err := SaveSitePage(load(), slug, "Histoire", "Mon texte", 0); err != nil || mt == 0 {
+		t.Fatalf("création : %v", err)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "Mon texte\n" {
+		t.Errorf("texte écrit : %q", b)
 	}
 }

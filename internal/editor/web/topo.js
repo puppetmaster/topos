@@ -111,10 +111,10 @@ function pickImage(kind, current, site) {
       const f = file.files[0];
       if (!f) return;
       const fd = new FormData();
-      fd.append('kind', kind); fd.append('file', f); if (site) fd.append('site', site);
+      fd.append('kind', kind); fd.append('file', f);
       upBtn.disabled = true; msg.textContent = tr('Envoi…');
       try {
-        const r = await api('/api/topo/upload', { method: 'POST', body: fd });
+        const r = await api(site ? '/api/site/' + encodeURIComponent(site) + '/upload' : '/api/topo/upload', { method: 'POST', body: fd });
         done({ path: r.path, url: r.url, w: r.w, h: r.h });
       } catch (e) { msg.textContent = tr('Envoi impossible : ') + e.message; msg.classList.add('warn'); upBtn.disabled = false; }
     }

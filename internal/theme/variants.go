@@ -7,6 +7,8 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"gopkg.in/yaml.v3"
@@ -111,4 +113,37 @@ func BaseDefaults(base string) (*Theme, error) {
 		return Load("", base, false)
 	}
 	return Defaults()
+}
+
+// HostedOK : le thème name du topo topoDir est permis dans le service hébergé. Un thème est
+// du code (gabarits, JavaScript, Typst) : seuls sont permis le thème intégré, ses variantes et
+// un thème local réduit à des réglages (theme.yaml, la sauvegarde .bak et un dossier fonts/),
+// tel que la page Apparence le crée. Règle commune à l'aperçu et à la publication.
+func HostedOK(topoDir, name string) bool {
+	if name == "" || name == "default" || IsVariant(name) {
+		return true
+	}
+	if Resolve(topoDir, name).Mode != ModeLocal {
+		return false
+	}
+	dir := name
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(topoDir, dir)
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range ents {
+		switch e.Name() {
+		case "theme.yaml", "theme.yaml.bak":
+			if !e.Type().IsRegular() {
+				return false
+			}
+		case "fonts":
+		default:
+			return false
+		}
+	}
+	return true
 }

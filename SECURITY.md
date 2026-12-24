@@ -14,7 +14,7 @@ Seule la dernière version publiée (et `main`) reçoit les correctifs de sécur
 
 ## Modèle de menace
 
-topo est un outil local mono-utilisateur : les topos et thèmes reçus d'autrui ne sont pas de confiance, l'éditeur
+croquis est un outil local mono-utilisateur : les topos et thèmes reçus d'autrui ne sont pas de confiance, l'éditeur
 `croquis serve` écoute sur `127.0.0.1` par défaut. Le détail (chemins confinés, CSP, jeton de l'éditeur hors loopback,
 limites des images, Typst sans réseau, connexion aux hébergeurs) est dans le guide
 [Sécurité](docs/guide/securite.md) ; les audits passés sont dans [docs/](docs/).

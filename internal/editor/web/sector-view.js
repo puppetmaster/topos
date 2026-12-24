@@ -261,24 +261,39 @@ function startDs(r) {
   return ps.map(p => 'M' + p.map(q => `${q[0] * S.W} ${q[1] * S.H}`).join(' L'));
 }
 
+// Lissage impossible : une erreur du serveur (réponse HTTP) se dit une fois par signature ; une coupure du réseau
+// (serveur injoignable) n'est dite que par le bandeau persistant, et la requête repart avec un délai croissant
+// (1 s, 2 s… 30 s). Sans cela, chaque échec relançait aussitôt la requête (renderSvg → ensurePaths) : des centaines de
+// requêtes et de messages par seconde.
+let failSig = '', failDelay = 0, failTimer = 0;
+function smoothFailed(e, sig) {
+  failSig = sig;
+  failDelay = Math.min(30000, failDelay ? failDelay * 2 : 1000);
+  if (e && e.status) toast(tr('Lissage : ') + e.message, 'err');
+  else netDown('smooth', true);
+  clearTimeout(failTimer);
+  failTimer = setTimeout(() => { failSig = ''; ensurePaths(); }, failDelay);
+}
+
 function ensurePaths() {
   // pendant le glisser d'une poignée la courbe est calculée localement (S.local) : aucune requête
   if (S.dragHandle) return;
   if (inflight) { queued = true; return; }
   const lines = layoutItems();
-  if (!lines.length) return;
+  if (!lines.length) { netDown('smooth', false); return; }
   const text_scale = tscale(photo());
   const sig = JSON.stringify([S.photoId, S.W, S.H, lines, text_scale]);
-  if (sig === layoutSig) return;
+  if (sig === layoutSig || sig === failSig) return; // à jour, ou échec en cours de nouvel essai (délai croissant)
   const keys = new Map(lines.map(li => [li.key, lineKey(li)])), skeys = new Map(lines.map(li => [li.key, JSON.stringify(li.starts || [])]));
   inflight = true;
   api('/api/smooth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w: S.W, h: S.H, lines, text_scale }) })
     .then(res => {
       if (S.dragHandle) return; // réponse périmée : un glisser de poignée a commencé entre-temps
       layout = new Map(Object.entries(res)); layoutKeys = keys; layoutStartKeys = skeys; layoutSig = sig;
+      failSig = ''; failDelay = 0; netDown('smooth', false);
       if (S.local && keys.get(String(S.local.id)) === S.local.key) S.local = null;
     })
-    .catch(e => toast(tr('Lissage : ') + e.message, 'err'))
+    .catch(e => smoothFailed(e, sig))
     .finally(() => { inflight = false; renderSvg(); if (queued) { queued = false; ensurePaths(); } });
 }
 

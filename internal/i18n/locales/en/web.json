@@ -2598,5 +2598,22 @@
   " » dans ce site.": "” in this site.",
   "Secteur remis : ": "Sector restored: ",
   "Restauration impossible : ": "Restore failed: ",
-  "Annuler la suppression": "Undo deletion"
+  "Annuler la suppression": "Undo deletion",
+  "Fascicule (site {0})": "Booklet (site {0})",
+  "voies choisies, construit à la demande": "selected routes, built on demand",
+  "Serveur injoignable : nouvel essai en cours…": "Server unreachable: retrying…",
+  "cotation non vérifiée : serveur injoignable ({0})": "grade not checked: server unreachable ({0})",
+  "nom": "name",
+  "description": "description",
+  "accès": "approach",
+  "orientation": "orientation",
+  "avertissement": "warning",
+  "illustrations": "illustrations",
+  "abréviation": "abbreviation",
+  "mise en page PDF": "PDF layout",
+  "photos du PDF": "PDF photo layout",
+  "sauts de page": "page breaks",
+  "voies voisines": "neighbouring routes",
+  "ordre des photos": "photo order",
+  "autres changements": "other changes"
 }

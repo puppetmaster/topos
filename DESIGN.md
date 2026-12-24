@@ -1,4 +1,4 @@
-# topo — conception
+# croquis — conception
 
 Outil en ligne de commande pour écrire des topos d'escalade sous forme de
 **données** (YAML + Markdown + photos) et produire, à partir de la même source :
@@ -7,9 +7,10 @@ Outil en ligne de commande pour écrire des topos d'escalade sous forme de
 - un **site web statique** (HTML/CSS/JS sans framework, hébergeable n'importe où) ;
 - un **éditeur local** dans le navigateur pour tracer les voies sur les photos.
 
-Référence visuelle : `misc/bouilland.a4.paysage.pdf` (A4 paysage, photos à bords
-arrondis, titres manuscrits Kalam, listes de voies en Open Sans, pastilles de
-cotation colorées par niveau, ouvreur aligné à droite, filet coloré sous chaque voie).
+Référence visuelle : le topo de Bouilland (A4 paysage, photos à bords arrondis, titres
+manuscrits Kalam, listes de voies en Open Sans, pastilles de cotation colorées par
+niveau, ouvreur aligné à droite, filet coloré sous chaque voie), dont `examples/demo`
+reprend l'esprit.
 
 ## Principes
 
@@ -25,7 +26,7 @@ cotation colorées par niveau, ouvreur aligné à droite, filet coloré sous cha
 ## Arborescence du dépôt
 
 ```
-internal/cli/main.go           CLI (cmd/croquis, ancien nom cmd/topo) : (init, new-topo, new-site, new-sector, migrate, check, build, serve)
+internal/cli/                   CLI (appelée par cmd/croquis, ancien nom cmd/topo) : init, new-topo, new-site, new-sector, migrate, check, build (--print), serve, clone, translations, version
 internal/model/             types, chargement YAML, validation (sites, secteurs), migrate ;
                             library*.go : bibliothèques de sites partagés, écritures, conversion ; workspace.go
 internal/grade/             systèmes de cotation (rang, bande de couleur)
@@ -515,7 +516,7 @@ lequel est posé le premier point propre (`followFromPoint`, à chaque `syncFrom
   intermédiaires des autres voies tracées sur la photo, hors cycle). Choisir : le premier point propre est recollé sur ce
   relais ; si le tracé existe déjà, les points d'avant le point le plus proche du relais (à moins de 4 % de la largeur)
   sont retirés (relais et nœuds réindexés) ; tracé vide : un point est posé. La partie commune apparaît en pointillé
-  discret sur la voie choisie ; les cartes des longueurs communes sont marquées « commune avec la voie 20 » (cotation
+  discret sur la voie sélectionnée ; les cartes des longueurs communes sont marquées « commune avec la voie 20 » (cotation
   éditable) et leurs relais ne se règlent que chez la référence. « Aucun » détache (le tracé repart de son premier point).
   La référence est suivie par un identifiant interne (`rid`, jamais écrit) : renumérotation (`Renum.followFrom`) suivie ;
   suppression de la référence : la voie est détachée, son tracé propre conservé (la confirmation le dit). API : `from`
@@ -616,7 +617,7 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
   d'une ligne choisit la voie (`selectRoute`) ; `syncRoutesView` garde alors la liste et `renderForm` ne touche pas au
   défilement. Une étape d'historique par champ (`field` + `focusout` qui remet `S.typing` à faux).
 - **Tracer crée la voie** (`sector-tools.js`) : `setMode('draw')` sans `keep` désélectionne une voie déjà tracée ;
-  `startDraw` et `startExtend` passent `keep`. Sans voie choisie, `addPoint` crée la voie (`newDrawnRoute`, numéro
+  `startDraw` et `startExtend` passent `keep`. Sans voie sélectionnée, `addPoint` crée la voie (`newDrawnRoute`, numéro
   `nextNum`, `S.drawnNew`) dans la même étape d'historique que son pied ; `dropLonePoint` retire la voie avec son point
   seul. `finishDraw` sélectionne le nom et propose `placeNum` : si les bases (sans suffixe) des autres voies de la photo
   suivent l'ordre des x de leur pied (croissant ou décroissant, strict), la base de la première voie qui suit le nouveau
@@ -659,7 +660,7 @@ gauche, celui d'arrivée comme `in` la moitié droite (poignées figées par la 
   panneau d'outil ni calage) : « Prolonger », le type des nœuds (`#f-nodetype`, un menu qui montre le type actuel),
   « Retirer », et le menu « Tracé » (`#f-ctxmore`, `ctxMoreItems` : Simplifier…, Départ commun…, aimant, positions,
   effacer) ; puis le nœud partagé (`.sharedgrp`). Avec des actions, la barre reste sur une ligne (`:has`) : le nom
-  s'abrège et les actions défilent. La consigne de l'outil (`#f-toolhelp`) est au bout de la barre d'outils, sur une ligne (texte entier en infobulle). Les outils du tracé de la voie choisie suivent dans la barre (`el.traceGrp`, tous les outils ; état : `syncBelayBox`) : menu Relais (`relayMenuItems`, un groupe par relais avec ses types), Simplifier, Départ commun, Autre départ en icônes (`runTraceItem` : une action indisponible dit pourquoi), puis un ⋯ avec le reste de `traceItems`. La fiche de la voie tient sur une page : ses données, puis les cartes « Départ », « Grande voie » et « Sur la photo » ; le menu ⋯ de la voie (`routeMenuItems`) ne garde que la liste et Supprimer.
+  s'abrège et les actions défilent. La consigne de l'outil (`#f-toolhelp`) est au bout de la barre d'outils, sur une ligne (texte entier en infobulle). Les outils du tracé de la voie sélectionnée suivent dans la barre (`el.traceGrp`, tous les outils ; état : `syncBelayBox`) : menu Relais (`relayMenuItems`, un groupe par relais avec ses types), Simplifier, Départ commun, Autre départ en icônes (`runTraceItem` : une action indisponible dit pourquoi), puis un ⋯ avec le reste de `traceItems`. La fiche de la voie tient sur une page : ses données, puis les cartes « Départ », « Grande voie » et « Sur la photo » ; le menu ⋯ de la voie (`routeMenuItems`) ne garde que la liste et Supprimer.
   Une seule famille de boutons dans la barre (fin d'`edit.css`) : outils en groupe segmenté, seul l'outil actif en
   couleur ; le reste sans cadre, même hauteur ; « Terminer » seul bouton plein ; enfoncé ou menu ouvert : teinte légère.
   Ctrl+Z dans `#f-name` pas encore modifié (`!S.typing`, le curseur y est posé à la fin d'un tracé) : annulation de
@@ -714,7 +715,7 @@ types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` :
   pendant qu'un stylet est proche (paume) ; une fois un stylet vu, `fingerPans` réserve le doigt au déplacement et au
   zoom (`S.fingerEdit`, bouton à main, le rend à l'édition). Bouton **Multi** (`S.multi`, `syncMulti` depuis
   `updateHint`, offert seulement dans Sélection sur une voie tracée de la photo, relâché sinon) : `down.ctrl` et
-  `down.add` vrais sans clavier ; un toucher à côté d'un nœud ne vide pas la sélection. Outil Tracer, voie choisie : les
+  `down.add` vrais sans clavier ; un toucher à côté d'un nœud ne vide pas la sélection. Outil Tracer, voie sélectionnée : les
   étiquettes (`data-badge`, `data-ntag`, `data-gtag`) des autres voies sont ignorées au `pointerdown` sauf Alt / Ctrl.
 - **Tracé à main levée** (`sector-tools.js`, `free*`) : stylet, outil Tracer ; une `polyline` dans `#free` créée au
   `pointerdown`, à laquelle chaque image (`requestAnimationFrame`) ajoute les seuls nouveaux points
@@ -730,7 +731,7 @@ types ; `top` n'est pas concerné : le dernier point reste le dernier). `segs` :
   `.fsonly` (Infos, Annuler, Rétablir avec les icônes de l'en-tête) n'apparaît qu'en plein écran.
 - **Recadrage** (`reframe`, `ResizeObserver` de `#stage`) : à tout changement de taille de la zone photo (plein écran,
   Infos, rotation, glissière), une vue « tout voir » (`nearFit`) est recalculée pour la nouvelle taille ; sinon zoom et
-  centre sont gardés et `keepSelVisible` décale juste assez pour que la voie choisie reste en vue. `animateView` passe de
+  centre sont gardés et `keepSelVisible` décale juste assez pour que la voie sélectionnée reste en vue. `animateView` passe de
   l'une à l'autre en 220 ms (échelle interpolée en logarithme ; immédiat avec `prefers-reduced-motion`) ; les étapes de
   taille successives (Android) repartent de la cible en cours. Zoom ou panoramique de l'utilisateur : `stopViewAnim`.
 - **Échap** et Retour partagent `stepBack` (`sector-view.js`) : outil, Infos, étalonnage, tracé, numéro tapé, outil
@@ -1135,10 +1136,11 @@ en italique ; filet de 1 pt de la couleur de bande.
 - **Clés** : `sha256(version de l'algorithme | sha256 du contenu | largeur demandée | qualité)` ; fichier
   `<24 hexa>-<largeur>.jpg`. `algoVersion` s'incrémente dès que le calcul des pixels change. Écritures atomiques (`safefs.Create`
   + renommage) : deux processus peuvent calculer la même variante, le dernier renommage gagne, jamais de fichier partiel.
-- **Index des sources** (`index.json` dans le cache) : par chemin absolu, sha256 + dimensions déjà contrôlées contre les
-  plafonds, repris seulement si taille, mtime **et ctime** n'ont pas bougé (le ctime ne se pose pas à la main ; pas
-  d'index sur les plateformes sans ctime). Un build à chaud ne hache ni ne sonde donc plus les sources, et ne rouvre pas
-  les variantes (leurs dimensions se déduisent de celles de la source). Écrit à `Close`/`Flush`, fusionné avec le disque.
+- **Sources** : le sha256 et les dimensions d'une source sont recalculés à chaque appel (le contenu fait foi, pas la date
+  ni la taille : correctif #49) ; aucun index n'est gardé sur disque. Les dimensions sont relues sur le fichier juste
+  avant le décodage (`decodeChecked`) : une source remplacée entre-temps est refusée avant toute allocation.
+- **Purge** : elle ne touche que les variantes JPEG, les PNG détourés et les marqueurs `-nocut` (nom reconnu strictement).
+  `?w=N` de l'éditeur est arrondi au palier supérieur (`mediaWidths`) : le nombre de variantes par image est borné.
 - **Cascade** : pour une image, la plus large variante vient de la source, chacune des autres de la précédente (en mémoire,
   RGBA, sans repasser par du JPEG) : 2400 → 1600 → 800. Mesuré sur 3 photos réelles (3000 px) : SSIM direct/cascade
   ≥ 0,9994, PSNR ≥ 49 dB (sous le bruit de JPEG q80). Le résultat ne dépend pas de ce qui est déjà en cache (une largeur
@@ -1668,9 +1670,17 @@ croquis check [dir]                validation : numéros en double, images manqu
                                 cotations illisibles, points hors [0,1], photo inconnue ;
                                 « ok : "T", N site(s), M secteur(s), K voie(s) » ; bibliothèque : tous les topos et
                                 tous les sites, « ok : bibliothèque "B", N topo(s), M site(s), K voie(s) »
-croquis build [dir] [--pdf] [--site] [-o build] [--topo t]   (par défaut les deux) ; bibliothèque : tous les topos
-croquis serve [dir] [--addr]       éditeur + aperçu (phase 2) ; topo autonome seulement
+croquis build [dir] [--pdf] [--site] [--site-pdf] [-o build] [--topo t]   (par défaut les deux) ; bibliothèque : tous les topos
+croquis build --print [dir] [--bleed mm] [--binding mm] [--spine mm] [--paper mm] [--pdfx [--icc profil]]
+                                   PDF pour une imprimerie dans build/print/
+croquis serve [dir] [--addr a] [--root d] [--app]   éditeur + aperçu ; dir : une bibliothèque, un de ses topos ou de ses
+                                   sites, ou un topo autonome
+croquis clone <compte/dépôt | adresse> [dossier]   copie le dépôt des données d'un topo
+croquis translations export|import   textes du topo en catalogue gettext (.po)
+croquis version
 ```
+
+Le détail de chaque option : `croquis <commande> -h`, ou `usageText` dans `internal/cli/main.go`.
 
 ## Extensibilité
 
@@ -1693,3 +1703,40 @@ croquis serve [dir] [--addr]       éditeur + aperçu (phase 2) ; topo autonome 
   panorama, sinon rien : aplat) ; `topo.typ` dessine le fond, un voile et un cartouche titre / sous-titre / auteurs / date.
 - Gabarit : le titre de l'introduction n'est pas préfixé par « Topo de » s'il commence déjà par « Topo(s) » ; le titre d'un site
   (table des sites, index) est `sticky`, donc jamais seul en bas de page.
+
+## Topos multilingues, voies choisies, partage
+
+Les détails d'implémentation des fonctions de format 5 et 6 (formats : [docs/format.md](docs/format.md)).
+
+### Topos multilingues (`langs:`, `i18n/<langue>.yaml`)
+
+- `Topo.Langs` liste les langues publiées en plus de `Lang` ; `PublishedLangs()` ne garde que celles qui ont un catalogue
+  de libellés générés (`internal/i18n/locales`). `croquis check` signale les autres.
+- `Topo.Localized(lang)` (`localize.go`) renvoie une copie dont les textes listés par `TopoTexts` et `SiteTexts` sont
+  ceux de `lang` (fichiers `i18n/<langue>.yaml`, pages `<nom>.<langue>.md`) ; les tracés, images et réglages sont partagés
+  en lecture seule. `FileBase()` suffixe le nom des fichiers (`demo.en`).
+- `croquis build` rend chaque langue : `site/` (langue principale) et `site/<langue>/`, `pdf/`, `pdf-sites/`,
+  `pdf-choices/` et `print/` (sous `<langue>/` pour les autres). Le sélecteur de langue du site vient de `render/site`.
+- Les traductions ont `{text, review, from}` ; `translate.go` et `translate_carry.go` reportent une traduction quand le texte
+  d'origine change (elle passe « à revoir »). `po.go` exporte et importe le catalogue gettext (`croquis translations`).
+
+### Voies choisies et fascicule (`choice:`, `pdf.booklet`)
+
+- `model.Choice` (`choice.go`) : de 1 à 3 dégaines, `why`, `crux`, `tips`, cadre du gros plan (`frame`). À partir de
+  `FullPageDraws` (3), la fiche occupe une page entière.
+- `render/pdf/choices.go` : chapitre « Voies choisies » après les secteurs de chaque site, et fascicule à part par site
+  (`BookletTopo`, périmètre `ScopeChoices`), écrit dans `pdf-choices/<site>/<topo>-<site>-voies-choisies.pdf`. Le fascicule
+  n'est joint au site (téléchargements) que si le PDF l'est (`--site-pdf`).
+
+### Aperçus de partage et sitemap (`url:`)
+
+- `Topo.SiteURL()` : `url:` de `topo.yaml`, sinon l'adresse GitHub Pages devinée de `publish` (`Publish.PagesURL`). Sans
+  adresse complète, le site n'a que des liens relatifs.
+- `render/site/share.go` : balises Open Graph de chaque page (`ShareView` : titre, description, image) et `sitemap.xml`
+  (`writeSitemap`), seulement si l'adresse est connue.
+
+### Couvertures composées (`cover_design:`)
+
+- `model.CoverDesign` (`cover.go`) : cadrage de l'image (`focus`), fond sans image (`color`) et textes de la couverture, dans
+  `topo.yaml` et `site.yaml` (format 2). L'éditeur de couverture est `cover-editor.js`. Les textes se traduisent
+  (`localizedCover`).

@@ -14,11 +14,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/puppetmaster/topos/internal/pathlock"
 	"github.com/puppetmaster/topos/internal/store"
 	"github.com/puppetmaster/topos/internal/store/fsstore"
 	"github.com/puppetmaster/topos/internal/store/mount"
@@ -26,17 +26,14 @@ import (
 
 // sectorLocks : un verrou par fichier secteur, pour que « contrôle de conflit
 // + écriture » soit atomique entre requêtes concurrentes.
-var sectorLocks sync.Map
+var sectorLocks pathlock.Set
 
 // LockSector verrouille le fichier secteur path et renvoie la fonction de
 // déverrouillage. SaveSector et AddPhoto prennent déjà ce verrou : les
 // appelants qui enchaînent plusieurs opérations (envoi d'une photo) l'utilisent
 // avec un verrou à eux (voir editor) ou s'en remettent à l'atomicité de chacune.
 func LockSector(path string) (unlock func()) {
-	m, _ := sectorLocks.LoadOrStore(filepath.Clean(path), &sync.Mutex{})
-	mu := m.(*sync.Mutex)
-	mu.Lock()
-	return mu.Unlock
+	return sectorLocks.Lock(path)
 }
 
 // ErrConflict : le fichier a été modifié depuis son chargement.
@@ -404,15 +401,21 @@ func encodeDoc(doc *yaml.Node, valid func([]byte) error) ([]byte, error) {
 // Espace monté (service hébergé) : l'écriture passe par son Store (base puis miroir,
 // date = version), voir store/mount.
 func writeBytes(path string, data []byte, base int64) (int64, error) {
+	return writeBytesV(path, data, fsstore.VersionOf(base))
+}
+
+// writeBytesV : comme writeBytes, avec une version de référence explicite (store.Absent : création
+// exclusive).
+func writeBytesV(path string, data []byte, base store.Version) (int64, error) {
 	if st, rel, ok := mount.Of(path); ok {
-		v, err := st.Write(context.Background(), rel, data, fsstore.VersionOf(base))
+		v, err := st.Write(context.Background(), rel, data, base)
 		if err != nil {
 			return 0, err
 		}
 		return fsstore.Nano(v), nil
 	}
 	root, name := fsstore.Split(path)
-	v, err := fsstore.New(root).Write(context.Background(), name, data, fsstore.VersionOf(base))
+	v, err := fsstore.New(root).Write(context.Background(), name, data, base)
 	if err != nil {
 		return 0, err
 	}

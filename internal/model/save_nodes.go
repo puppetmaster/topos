@@ -328,6 +328,12 @@ func setScalar(m *yaml.Node, key, val, tag string, order []string) {
 }
 
 // setStr écrit une chaîne. omitEmpty : une valeur vide supprime la clé.
+// tabBlockStart : vrai si un scalaire multiligne en bloc littéral commencerait par une tabulation (son
+// indentation ne peut alors plus être déduite : le YAML produit est illisible). Il faut le citer.
+func tabBlockStart(val string) bool {
+	return strings.Contains(val, "\n") && strings.HasPrefix(strings.TrimLeft(val, "\n"), "\t")
+}
+
 func setStr(m *yaml.Node, key, val string, omitEmpty bool, order []string) {
 	if val == "" && omitEmpty {
 		mapDel(m, key)
@@ -338,15 +344,21 @@ func setStr(m *yaml.Node, key, val string, omitEmpty bool, order []string) {
 			return
 		}
 		cur.Value, cur.Tag = val, "!!str"
-		if strings.Contains(val, "\n") && cur.Style&(yaml.LiteralStyle|yaml.FoldedStyle) == 0 {
+		multi := strings.Contains(val, "\n")
+		switch {
+		case tabBlockStart(val):
+			cur.Style = yaml.DoubleQuotedStyle
+		case multi && cur.Style&(yaml.LiteralStyle|yaml.FoldedStyle) == 0:
 			cur.Style = yaml.LiteralStyle
-		} else if !strings.Contains(val, "\n") && cur.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
+		case !multi && cur.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0:
 			cur.Style = 0
 		}
 		return
 	}
 	n := scalarNode(val, "!!str")
-	if strings.Contains(val, "\n") {
+	if tabBlockStart(val) {
+		n.Style = yaml.DoubleQuotedStyle
+	} else if strings.Contains(val, "\n") {
 		n.Style = yaml.LiteralStyle
 	}
 	mapSet(m, key, n, order)
