@@ -352,6 +352,7 @@
   "typst est introuvable : le PDF ne peut pas être joint": "typst cannot be found: the PDF cannot be included",
   "typst est introuvable : nécessaire pour joindre le PDF (ou décochez « Joindre le PDF »)": "typst is not installed: needed to attach the PDF (or untick “Attach the PDF”)",
   "un brouillon de page exige le périmètre page:<site>/<page>": "a page draft requires the scope page:<site>/<page>",
+  "un brouillon d'introduction exige le périmètre front": "an introduction draft requires the front scope",
   "un brouillon de secteur exige le périmètre sector:<slug>": "a sector draft requires the scope sector:<slug>",
   "un envoi des données est déjà en cours": "a data push is already in progress",
   "un envoi est déjà en cours": "a push is already in progress",
