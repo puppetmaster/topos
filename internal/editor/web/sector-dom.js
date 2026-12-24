@@ -373,7 +373,7 @@ function initDom() {
 
   el.top = appHeader({
     active: 'sites', guard: guardLeave, sector: true, web: previewSectorPath(site, slug),
-    crumbs: [{ label: siteName(), href: siteURL(site), level: 'site' }, { label: data.name, level: 'sector', node: el.sectorSel }],
+    crumbs: [{ label: siteName(), href: siteURL(site), level: 'site', node: siteSelect(site, s => siteURL(s), guardLeave) }, { label: data.name, level: 'sector', node: el.sectorSel }],
     previewItems,
     status: el.status, undo: el.undo, redo: el.redo,
     pv: PV.attach({ empty: () => !S.photos.length && !S.routes.length, scope: () => 'sector:' + site + '/' + slug, draft: () => (S.photos.length && S.routes.length ? { sector: snapshot().body } : null) }),

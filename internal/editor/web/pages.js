@@ -697,7 +697,7 @@ PAGES['site-pages'] = async function sitePagesPage(slug, want) {
     intro: false, sites: [{ slug, name }], want: want ? slug + '/' + want : '',
     urlOf: key => pagesURL(slug, key ? key.split('/')[1] : ''),
     header: ({ pv, status, guard }) => appHeader({ active: 'sites', guard, status, web: previewSitePath(slug), pv,
-      crumbs: siteCrumbs(slug, name, tr('Pages')), crumbExtra: previewWith(slug, guard), tabs: siteTabs(slug, 'pages'), tabsLabel: tr('Sections du site') }),
+      crumbs: siteCrumbs(slug, name, tr('Pages'), guard), crumbExtra: previewWith(slug, guard), tabs: siteTabs(slug, 'pages'), tabsLabel: tr('Sections du site') }),
   });
 };
 

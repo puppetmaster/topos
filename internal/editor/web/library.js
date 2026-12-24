@@ -589,7 +589,10 @@ const siteTabs = (slug, active) => ({ active, items: [
 ] });
 
 // Fil d'Ariane d'un site : Sites › Arcenant [› onglet].
-const siteCrumbs = (slug, name, tabLabel) => [{ label: tr('Sites'), href: '/edit/sites' }, tabLabel ? { label: name, href: siteURL(slug), level: 'site' } : { label: name, level: 'site' }, tabLabel ? { label: tabLabel } : null].filter(Boolean);
+// Le site : une liste pour passer à un autre site (même onglet), quand il y en a plusieurs.
+const siteCrumbs = (slug, name, tabLabel, guard) => [{ label: tr('Sites'), href: '/edit/sites' },
+  { label: name, href: tabLabel ? siteURL(slug) : null, level: 'site', node: siteSelect(slug, tabLabel ? sameSiteTab : s => siteURL(s), guard) },
+  tabLabel ? { label: tabLabel } : null].filter(Boolean);
 
 // Bandeau discret : un site partagé se modifie pour tous ses topos.
 function sharedBanner(slug) {

@@ -289,7 +289,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
     el.undo.disabled = implicit() || !hist.canUndo();
     el.redo.disabled = implicit() || !hist.canRedo();
     el.titleName.textContent = meta.name;
-    const cn = $('.crumbbar li.lv-site .cname'); if (cn) cn.textContent = meta.name;
+    const cn = $('.crumbs li.lv-site .cname, .crumbs li.lv-site select option:checked'); if (cn) cn.textContent = meta.name;
     AS.touch();
   }
   function setBanner(msg, ...buttons) {
@@ -340,7 +340,7 @@ PAGES['site-infos'] = async function siteInfosPage(slug) {
   el.body = h('div', { class: 'topobody sitebody' });
   app.replaceChildren(h('div', { class: 'shell' },
     appHeader({ active: 'sites', guard, status: el.status, undo: el.undo, redo: el.redo, web: previewSitePath(slug),
-      crumbs: siteCrumbs(slug, meta.name, tr('Informations')), crumbExtra: previewWith(slug, guard), tabs: siteTabs(slug, 'infos'), tabsLabel: tr('Sections du site'),
+      crumbs: siteCrumbs(slug, meta.name, tr('Informations'), guard), crumbExtra: previewWith(slug, guard), tabs: siteTabs(slug, 'infos'), tabsLabel: tr('Sections du site'),
       pv: PV.attach({ scope: () => 'front', draft: pvDraft }) }),
     h('div', { class: 'pagescroll' }, h('main', { class: 'pagewrap' },
       el.banner,
