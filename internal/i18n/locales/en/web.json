@@ -17,7 +17,6 @@
   " (par {0})": " (by {0})",
   " (privé)": " (private)",
   " (public)": " (public)",
-  " (rien n'est effacé : vous pouvez le remettre à la main).": " (nothing is erased: you can put it back by hand).",
   " (sauvegarde en ligne vérifiée à ": " (online backup checked at ",
   " (site introuvable)": " (site not found)",
   " (site {0})": " (site {0})",
@@ -2627,5 +2626,6 @@
   "Secteur remis : ": "Sector restored: ",
   "Restauration impossible : ": "Restore failed: ",
   "Annuler la suppression": "Undo deletion",
-  "Aucun secteur « {0} » dans ce site.": "No sector “{0}” in this site."
+  "Aucun secteur « {0} » dans ce site.": "No sector “{0}” in this site.",
+  " (rien n'est effacé : « Annuler la suppression », dans le message qui suit, le remet en place).": " (nothing is erased: “Undo deletion”, in the message that follows, puts it back)."
 }

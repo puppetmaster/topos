@@ -110,7 +110,7 @@ func TestChoiceFormat(t *testing.T) {
 		t.Errorf("FormatNeeded %d", n)
 	}
 	got := issues(tp)
-	for _, w := range []string{"choice (et zoom", "pdf.booklet demande « format: 6 »"} {
+	for _, w := range []string{"voies choisies (choice)", "pdf.booklet demande « format: 6 »"} {
 		if !strings.Contains(got, w) {
 			t.Errorf("check sans %q :\n%s", w, got)
 		}

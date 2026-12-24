@@ -22,10 +22,63 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   (format 6).
 - README en anglais (`README.en.md`) : présentation, installation, premier topo, commandes ; il renvoie aux guides,
   encore en français.
+- Fascicule des voies choisies sans publier : « Fascicule (site X) » dans le menu Aperçu et dans « Sans compte » de
+  la fenêtre Publier ; il est aussi dans le site exporté.
+- Éditeur : suppression d'un secteur annulable (« Annuler la suppression » le remet depuis la corbeille, à sa place) ;
+  les voies choisies sont marquées « ◆ » dans la liste ; « Garder ma version » montre les valeurs en conflit.
+- `croquis serve --preview-addr` : choisit l'adresse de l'aperçu des pages web (par défaut, le port qui suit celui de
+  l'éditeur).
+- `croquis check` signale deux secteurs du même nom dans un site, une voie qui porte le nom par défaut d'une autre
+  langue que celle du topo, et le cadre d'une voie choisie qui prend toute la hauteur de la photo.
+- Service hébergé : élagage de l'historique (30 révisions par document, rien au-delà de 30 jours), libération des
+  espaces inactifs, au plus 16 flux d'aperçu par compte, purge horaire des liens et sessions expirés.
+
+### Modifié
+- Fiches des voies choisies : le gros plan montre tout le tracé, départ compris ; une demi-page dont la photo serait
+  trop réduite (photo en hauteur) passe d'elle-même en page entière. Dans l'éditeur, le cadre du zoom prend les
+  proportions de la fiche : ce qu'on tire est ce qui s'imprime. « Longueur » devient « Hauteur ».
+- PDF : des ouvreurs longs passent sous la description au lieu de l'écraser ; plus de « Inconnu » ; un seul pied de
+  page sur les pages de fiches (« Fiches 3-4 sur 5 · 5 / 6 »).
+- Site : photo en hauteur limitée à la hauteur de l'écran sur ordinateur ; pastilles et textes plus lisibles sur
+  téléphone ; libellé des filtres de cotation ; dates et plages de cotations écrites en toutes lettres
+  (« Janvier 2026 », « cotations 4 à 7 ») ; histogramme du PDF avec ses cotations.
+- Éditeur : la barre d'outils ne recouvre plus les onglets sur un écran de portable ; les messages passent en bas à
+  droite ; le nom par défaut d'une voie suit la langue du topo ; un serveur injoignable affiche un seul bandeau au
+  lieu d'une rafale de messages, et les cotations saisies pendant la coupure sont vérifiées à son retour.
+- Taux de traduction : une seule règle de compte pour `croquis check`, l'onglet Traductions et l'export .po.
+- `croquis translations export` n'écrase plus un fichier existant sans `--force`.
+- `croquis init` et `new-sector` écrivent une photo d'attente pour le secteur d'exemple : le topo créé passe
+  `croquis check` tel quel.
 
 ### Corrigé
 - croquis en anglais : le journal de l'application Android (« Journal » du menu) suit la langue du téléphone ;
   « Licence » s'écrit comme dans le reste de l'interface anglaise, dans le PDF et sur le site.
+- Fascicule traduit nommé `….en.en.pdf` ; ancien fascicule laissé dans `build/pdf-choices/` ; dossier de rendu en
+  collision entre un site `choix-x` et le fascicule du site `x`.
+- Traductions : l'import .po n'écrit plus rien à moitié ; un contexte disparu (page ou site supprimé depuis l'export)
+  est classé obsolète au lieu de bloquer l'import. Corriger le pourquoi, le pas clé ou les conseils d'une voie choisie
+  ne perd plus leur traduction.
+- Enregistrement : un texte qui commence par une tabulation ne bloque plus l'enregistrement du secteur ; la migration
+  en bibliothèque ne s'annule plus sur une image partagée (bannière, couverture, intro traduite).
+- Historique : le résumé des changements relève aussi abréviation, mise en page, légendes et ordre des photos.
+- Cache des images : les PNG détourés sont purgés et comptés dans le plafond.
+- croquis en anglais : textes restés en français (éditeur, bureau, Android, types de relais, aide), typographie
+  anglaise, nom accessible du bouton Undo ; erreurs d'options de la ligne de commande traduites.
+- `croquis <commande> -h` ne sort plus en erreur.
+- Service hébergé : la page Apparence enregistre le thème dans l'espace (la synchronisation l'effaçait) et la
+  publication accepte les variantes `sobre` et `compact` ; l'ouverture d'un gros espace ne bloque plus les autres ;
+  une panique dans une tâche de fond est rattrapée (aperçu ou publication en erreur au lieu de rester « en cours »).
+- Éditeur : la surveillance des fichiers et les versions et récupérations automatiques reprennent après une panique.
+- Android : plus de second éditeur lancé pendant l'arrêt du premier ; téléchargement écrit en `.part` puis renommé.
+
+### Sécurité
+- Un dossier reçu (synchronisation, clone) ne peut plus faire lancer de programme par git via sa configuration
+  (`gpg.program`, `merge.verifySignatures`, clés `*.program`, `*.cmd`, `*.helper`…).
+- Service hébergé : la réinitialisation du mot de passe vérifie le lien avant tout calcul coûteux ; limites de débit
+  sur la réinitialisation, « mot de passe oublié » et les invitations ; une réinitialisation révoque les autres liens.
+- Service hébergé : un site partagé entre plusieurs topos ne se modifie qu'avec un droit sur ce site (ou sur
+  l'espace), comme le dit la documentation.
+- Android : trafic en clair limité à l'éditeur local (127.0.0.1). CI : actions tierces épinglées par empreinte.
 
 ## [0.22.0] - 2026-12-23
 

@@ -249,14 +249,15 @@ func (t *Topo) checkTopoMeta(c *checker) {
 			}
 		}
 		if need > max(t.Format, 1) {
-			what := "labels, borders, abbr et part demandent"
+			// une phrase entière par cas : chacune se traduit d'un bloc
 			switch {
 			case need >= FormatChoice:
-				what = "choice (et zoom, labels, borders, abbr, part) demande"
+				warnf("topo.yaml", "les voies choisies (choice) demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
 			case need >= FormatZoom:
-				what = "zoom (et labels, borders, abbr, part) demande"
+				warnf("topo.yaml", "zoom demande « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
+			default:
+				warnf("topo.yaml", "labels, borders, abbr et part demandent « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", need)
 			}
-			warnf("topo.yaml", "%s « format: %d » (ajoutez la ligne en tête du fichier ; l'éditeur l'écrit tout seul)", what, need)
 		}
 	}
 	if t.Banner != "" {

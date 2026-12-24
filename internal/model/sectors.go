@@ -135,6 +135,13 @@ func CreateSectorIn(siteDir, name string, example bool) (string, error) {
 	if err := mount.WriteFile(root, rel, []byte(SectorTemplate(name, example)), 0o644); err != nil {
 		return "", err
 	}
+	if example { // la photo citée par le secteur d'exemple, si le site ne l'a pas déjà
+		if _, err := root.Lstat(PlaceholderPhotoFile); err != nil {
+			if err := mount.WriteFile(root, PlaceholderPhotoFile, PlaceholderPhoto(), 0o644); err != nil {
+				return "", err
+			}
+		}
+	}
 	return rel, nil
 }
 

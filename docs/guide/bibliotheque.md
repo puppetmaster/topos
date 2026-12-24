@@ -17,7 +17,7 @@ croquis init --library mes-topos                       # library.yaml + sites/ +
 croquis new-site mes-topos "Bouilland"                 # un site, avec son premier secteur
 croquis new-topo mes-topos "Bouilland seul" --sites bouilland
 croquis new-sector mes-topos --site bouilland "Petit mur"
-# avant check : déposez une vraie photo dans sites/bouilland/images/photo.jpg (ou changez `file:` dans le secteur)
+# le secteur d'exemple cite une photo d'attente (sites/bouilland/images/photo.jpg) : remplacez-la par la vraie
 croquis check mes-topos                                # tous les topos et tous les sites
 croquis build mes-topos                                # tous les topos ; --topo x pour un seul
 ```

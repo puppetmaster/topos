@@ -74,7 +74,7 @@ navigateur. La démo est publiée en français et en anglais.
 | Commande | Rôle |
 |---|---|
 | `croquis serve [dossier]` | l'éditeur ; sans dossier, l'accueil |
-| `croquis init <dossier>` | un nouveau topo (un site, un secteur d'exemple : déposez-y une photo, `sites/<site>/images/photo.jpg`, avant `croquis check`) |
+| `croquis init <dossier>` | un nouveau topo (un site, un secteur d'exemple, avec une photo d'attente `sites/<site>/images/photo.jpg` à remplacer) |
 | `croquis init --library <dossier>` | une nouvelle bibliothèque |
 | `croquis new-site`, `new-topo`, `new-sector` | ajouter un site, un topo ou un secteur (le secteur d'exemple cite une photo à déposer avant `croquis check`) |
 | `croquis check [dossier]` | vérifier un topo ou une bibliothèque : numéros, images, cotations, tracés |

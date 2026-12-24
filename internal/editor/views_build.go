@@ -204,6 +204,30 @@ func (s *Server) recoverTask(task string) {
 	}
 }
 
+// loopRestartDelay : l'attente avant de relancer une boucle de fond tombée sur une panique.
+var loopRestartDelay = 5 * time.Second
+
+// supervise fait tourner la boucle de fond fn jusqu'à l'arrêt du serveur (ctx) : une panique est
+// journalisée et la boucle relancée après loopRestartDelay, au lieu de s'arrêter pour de bon
+// (surveillance des fichiers, versions et récupérations automatiques).
+func (s *Server) supervise(ctx context.Context, task string, fn func(context.Context)) {
+	for {
+		ended := func() bool {
+			defer s.recoverTask(task)
+			fn(ctx)
+			return true
+		}()
+		if ended || ctx.Err() != nil {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(loopRestartDelay):
+		}
+	}
+}
+
 // safely exécute fn et transforme une panique en erreur (construction d'un aperçu ou d'un PDF).
 func (s *Server) safely(task string, fn func() error) (err error) {
 	defer func() {
