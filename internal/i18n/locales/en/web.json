@@ -1173,6 +1173,8 @@
   "Limite (tirets)": "Boundary (dashes)",
   "Liseré": "Border",
   "Lissage : ": "Smoothing: ",
+  "Serveur injoignable : nouvel essai en cours…": "Server unreachable: retrying…",
+  "cotation non vérifiée : serveur injoignable ({0})": "grade not checked: server unreachable ({0})",
   "Lisse": "Smooth",
   "Liste": "List",
   "Liste des voies": "Route list",
