@@ -44,8 +44,8 @@ func TestAPISectorWarningRead(t *testing.T) {
 	if sec.Routes[0].Warning == nil || *sec.Routes[0].Warning != "Escalade interdite du 15/02 au 15/06." {
 		t.Errorf("voie 1 : %v", sec.Routes[0].Warning)
 	}
-	// une voie sans warning renvoie "" (jamais null) ; elle est concernée par celui du secteur
-	if sec.Routes[1].Warning == nil || *sec.Routes[1].Warning != "" || !sec.Routes[1].Warned {
+	// une voie sans warning renvoie "" (jamais null) ; celle du secteur ne la marque pas (bandeau)
+	if sec.Routes[1].Warning == nil || *sec.Routes[1].Warning != "" || sec.Routes[1].Warned {
 		t.Errorf("voie 2 : %v %v", sec.Routes[1].Warning, sec.Routes[1].Warned)
 	}
 	var other sectorJSON

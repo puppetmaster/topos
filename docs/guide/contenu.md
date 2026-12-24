@@ -97,9 +97,12 @@ routes:
 C'est une phrase (200 caractères au plus), toujours affichée : croquis ne lit pas les dates, c'est à vous de la retirer.
 
 - **Dans le PDF** : un bandeau rouge en haut des pages du secteur, avec un sens interdit et le mot « Attention »
-  (lisible même en noir et blanc) ; les voies concernées ont un petit sens interdit près de leur numéro.
-- **Sur la page web** : un bandeau en haut de la page et les mêmes marques sur les voies, dans l'index et sur les
-  cartes de secteur.
+  (lisible même en noir et blanc). Une voie qui porte sa propre interdiction a aussi un petit sens interdit près de
+  son numéro, sur la photo et dans la liste. L'interdiction d'un secteur ou d'un site n'est pas répétée sur chaque
+  voie : son bandeau suffit.
+- **Sur la page web** : un bandeau en haut de la page et les mêmes marques sur les voies qui portent leur propre
+  interdiction. L'index des voies, loin du bandeau, marque toutes les voies concernées, y compris par l'interdiction
+  du secteur ou du site ; les cartes de secteur aussi.
 
 La couleur se règle dans le thème (`colors.warning`) ; croquis refuse une couleur trop peu lisible avec du texte blanc.
 

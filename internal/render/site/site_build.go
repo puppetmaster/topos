@@ -337,7 +337,8 @@ func (b *builder) routeView(st *model.Site, s *model.Sector, sv *SectorView, r *
 			rv.PitchDetails = rv.PitchDetails || pt.Length > 0 || pt.Bolts > 0 || pt.Name != "" || pt.Description != ""
 		}
 	}
-	rv.Warn, rv.WarnText = render.RouteWarned(st, s, r), mdInline(render.WarningText(r.Warning))
+	rv.Warn, rv.WarnText = render.RouteWarned(r), mdInline(render.WarningText(r.Warning))
+	rv.Concerned = render.RouteConcerned(st, s, r)
 	if c := r.Choice; r.Chosen() {
 		rv.Draws, rv.DrawsLabel = c.Draws, i18n.T(t.Lang, model.ChoiceLabel(c.Draws))
 		lb := labels(t.Lang)

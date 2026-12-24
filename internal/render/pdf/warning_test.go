@@ -48,7 +48,8 @@ func TestPDFDataWarnings(t *testing.T) {
 	if w := x.Warnings[2]; w.Scope != "route" || w.Prefix != "Voies 11, 12" || w.Text != "Escalade interdite du 15/02 au 15/06." {
 		t.Errorf("voies regroupées : %+v", w)
 	}
-	if !x.Routes[0].Warn || x.Routes[0].WarnText == "" || !x.Routes[2].Warn || x.Routes[2].WarnText != "" {
+	// la voie 13 n'est touchée que par le site et le secteur : leur bandeau suffit, pas de symbole
+	if !x.Routes[0].Warn || x.Routes[0].WarnText == "" || x.Routes[2].Warn || x.Routes[2].WarnText != "" {
 		t.Errorf("voies : %+v", x.Routes)
 	}
 	for _, ph := range x.Photos {
@@ -61,11 +62,39 @@ func TestPDFDataWarnings(t *testing.T) {
 	if !d.Sites[0].Warn || len(d.Sites[0].Warnings) != 1 || d.Sites[1].Warn {
 		t.Errorf("sites : %+v", d.Sites)
 	}
-	if !d.Index[0].Warn {
+	// l'index des voies, loin du bandeau : toutes les voies concernées gardent le symbole
+	if !d.Index[0].Warn || !d.Index[2].Warn {
 		t.Errorf("index : %+v", d.Index)
 	}
 	if !strings.Contains(string(js), `"warn_side"`) {
 		t.Error("data.json sans warn_side")
+	}
+}
+
+// Interdiction du secteur seul : le bandeau, aucun sens interdit sur les pastilles ni dans la liste.
+func TestPDFDataSectorWarningNoRouteMarks(t *testing.T) {
+	d, _, _, err := buildData(t, writeSites(t, warnPDFFiles("", "warning: Secteur interdit.\n", "")), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := d.Sectors[0]
+	if !x.Warn || len(x.Warnings) != 1 {
+		t.Fatalf("bandeau : %+v", x.Warnings)
+	}
+	for _, r := range x.Routes {
+		if r.Warn {
+			t.Errorf("voie %s marquée", r.Num)
+		}
+	}
+	for _, ph := range x.Photos {
+		for _, l := range ph.Lines {
+			if l.Warn || l.WarnSide != "" {
+				t.Errorf("pastille %s marquée", l.Num)
+			}
+		}
+	}
+	if !d.Index[0].Warn {
+		t.Errorf("index : %+v", d.Index)
 	}
 }
 

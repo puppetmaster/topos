@@ -235,7 +235,7 @@ func (s *scope) sectorView(t *model.Topo, th *theme.Theme, site *model.Site, sec
 		g := gradeInfo(t, th, r.EffGrade()) // grande voie sans cotation : celle de ses longueurs (couleur, liste)
 		warning := r.Warning
 		rj := routeJSON{
-			Warning: &warning, Warned: render.RouteWarned(site, sec, r),
+			Warning: &warning, Warned: render.RouteWarned(r),
 			Orig: i, Num: r.Num, Name: r.Name, Grade: r.Grade, Description: r.Description,
 			Openers: append([]string{}, r.Openers...), Status: r.Status, Length: r.Length, Pitches: []pitchJSON{},
 			Band: g.Band, Color: g.Color, Text: g.Text,

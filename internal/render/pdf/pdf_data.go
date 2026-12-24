@@ -415,8 +415,8 @@ type Line struct {
 	NamePath   [][2]float64 `json:"name_path,omitempty"`
 	NameSize   float64      `json:"name_size,omitempty"`
 	NameFactor float64      `json:"name_factor,omitempty"`
-	// Warn : la voie est concernée par un avertissement (le sien, celui du secteur
-	// ou du site) ; WarnSide : côté de la pastille où poser le sens interdit.
+	// Warn : la voie porte son propre avertissement (celui du secteur
+	// ou du site a son bandeau) ; WarnSide : côté de la pastille où poser le sens interdit.
 	Warn     bool   `json:"warn,omitempty"`
 	WarnSide string `json:"warn_side,omitempty"`
 	// WarnOwn : la voie porte son propre avertissement (liseré rouge du tracé).
@@ -450,8 +450,7 @@ type Route struct {
 	Openers string `json:"openers"`
 	Meta    string `json:"meta"`
 	Status  string `json:"status"`
-	// Warn : voie concernée par un avertissement (le sien, celui du secteur ou du
-	// site) ; WarnText : son avertissement propre (balisage Typst). Absents sinon.
+	// Warn : la voie porte son propre avertissement (symbole) ; WarnText : son avertissement propre (balisage Typst). Absents sinon.
 	Warn     bool   `json:"warn,omitempty"`
 	WarnText string `json:"warn_text,omitempty"`
 	// Pitches : tableau des longueurs d'une grande voie (au moins deux), absent
