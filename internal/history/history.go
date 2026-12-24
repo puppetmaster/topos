@@ -7,7 +7,7 @@
 // Garde-fous : aucune invite (identifiants, éditeur, signature), aucun crochet
 // (hook) ni moniteur de fichiers (fsmonitor) exécuté, chemins toujours passés après
 // « -- » et confinés au dépôt. Un dépôt dont la configuration locale (.git/config)
-// lance des commandes (filtres, textconv, credential, sshCommand…) est refusé
+// sort de la liste des réglages permis (filtres, textconv, credential, sshCommand, include…) est refusé
 // (ErrUnsafeConfig) : un dossier reçu d'un tiers (zip, archive) ne doit rien exécuter.
 package history
 
@@ -34,7 +34,7 @@ var (
 	ErrNothing = i18n.New("aucune modification à versionner")
 	// ErrOutside : chemin hors du dépôt.
 	ErrOutside = i18n.New("chemin hors du dépôt")
-	// ErrUnsafeConfig : la configuration locale du dépôt lance des commandes.
+	// ErrUnsafeConfig : la configuration locale du dépôt sort de la liste des réglages permis.
 	ErrUnsafeConfig = i18n.New("configuration Git du dossier refusée")
 )
 
@@ -115,44 +115,88 @@ func Open(dir string) (*Repo, error) {
 // (impossible pour les filtres de .gitattributes), le dépôt est refusé avec le nom des
 // clés à retirer : l'utilisateur décide en connaissance de cause.
 
-// unsafeKey : clé de configuration (nom en minuscules, tel que git le liste) qui fait
-// lancer une commande par git.
-func unsafeKey(k string) bool {
-	k = strings.ToLower(k)
-	section, rest, _ := strings.Cut(k, ".")
-	last := rest
-	if i := strings.LastIndexByte(rest, '.'); i >= 0 {
-		last = rest[i+1:]
-	}
-	// Programmes nommés par la configuration, quelle que soit la section : un
-	// programme de signature, un assistant, une commande de gabarit (trailer.*.cmd).
-	switch last {
-	case "program", "cmd", "textconv", "driver", "helper", "askpass", "sshcommand":
-		return true
-	}
-	switch section {
-	case "filter", "credential", "protocol", "gpg":
-		return true
-	case "core":
-		// hooksPath, fsmonitor, editor, pager : neutralisés par run (option -c, environnement)
-		switch last {
-		case "sshcommand", "askpass", "gitproxy", "alternaterefscommand":
-			return true
-		}
-	case "diff":
-		return last == "external" || last == "textconv" || last == "command"
-	case "merge":
-		// verifysignatures : fait appeler gpg (ou gpg.program) à chaque fusion
-		return last == "driver" || k == "merge.verifysignatures"
-	case "sequence", "web", "man", "trailer", "difftool", "mergetool", "sendemail":
-		return last == "editor" || last == "browser" || last == "cmd" || last == "path"
-	case "remote":
-		return last == "uploadpack" || last == "receivepack"
-	}
-	return false
+// permitted : réglages locaux que croquis accepte, par section puis par nom de variable
+// (en minuscules). Liste blanche : tout le reste est refusé, y compris les clés inconnues
+// aujourd'hui et celles que git ajoutera demain. Voulu : ce que git écrit à l'init et au
+// clone (core.*, remote.*, branch.*), l'identité et quelques préférences inoffensives.
+// Refusés notamment : include.path et includeIf.*.path (ils feraient lire un autre fichier),
+// remote.*.vcs (lance git-remote-<vcs> du PATH), filtres, programmes, assistants, extensions.
+var permitted = map[string]map[string]bool{
+	"core": set("repositoryformatversion", "filemode", "bare", "logallrefupdates", "ignorecase",
+		"precomposeunicode", "symlinks", "autocrlf", "eol", "safecrlf", "quotepath", "trustctime",
+		"checkstat", "untrackedcache", "protectntfs", "protecthfs", "longpaths", "abbrev", "compression",
+		// fichiers lus (motifs d'exclusion, attributs) ou optimisations : rien n'est lancé
+		"excludesfile", "sparsecheckout", "sparsecheckoutcone", "whitespace",
+		"commentchar", "commentstring", "splitindex", "preloadindex", "fscache", "multipackindex",
+		"commitgraph", "packedgitlimit", "packedgitwindowsize", "deltabasecachelimit", "bigfilethreshold",
+		"warnambiguousrefs", "fsyncmethod", "fsync", "checkroundtripencoding", "notesref",
+		// neutralisés par run (option -c, environnement) : tolérés
+		"hookspath", "fsmonitor", "editor", "pager"),
+	"remote": set("url", "pushurl", "fetch", "push", "tagopt", "prune", "mirror", "promisor",
+		"partialclonefilter", "skipdefaultupdate", "skipfetchall", "prunetags"),
+	// branch.<nom>.* : aucune variable de branche ne lance de programme ; des outils en
+	// ajoutent (VS Code : vscode-merge-base, GitHub CLI : gh-merge-base…)
+	"branch": set("*"),
+	"user":   set("name", "email", "signingkey", "useconfigonly"),
+	// entretien automatique (gc.auto, maintenance.<tâche>.enabled…) : aucun programme nommé
+	"gc":          set("*"),
+	"maintenance": set("*"),
+	// extensions du format de dépôt ; pas worktreeconfig, qui fait lire un second fichier
+	// de configuration (config.worktree) que cette vérification ne voit pas
+	"extensions": set("objectformat", "refstorage", "partialclone", "preciousobjects", "noop"),
+	// affichage seulement
+	"color": set("*"),
+	"gui":   set("*"),
+	"pull":  set("rebase", "ff"),
+	"push":  set("default", "autosetupremote", "followtags"),
+	"fetch": set("prune", "prunetags"),
+	"merge": set("ff"),
+	"diff":  set("renames"),
+	"init":  set("defaultbranch"),
+	// git-lfs : le filtre lui-même (filter.lfs.*) reste refusé ; ici seulement des constats
+	"lfs": set("repositoryformatversion"),
 }
 
-// checkLocalConfig refuse un dépôt dont la configuration locale lance des commandes.
+func set(names ...string) map[string]bool {
+	m := make(map[string]bool, len(names))
+	for _, n := range names {
+		m[n] = true
+	}
+	return m
+}
+
+// subsectioned : sections dont la clé porte un sous-nom (remote.<nom>.url, branch.<nom>.merge).
+var subsectioned = map[string]bool{"remote": true, "branch": true}
+
+// optionalSub : sections dont la clé peut porter un sous-nom ou non (maintenance.auto et
+// maintenance.gc.enabled, color.ui et color.diff.meta).
+var optionalSub = map[string]bool{"maintenance": true, "color": true, "gc": true}
+
+// allowedKey : la clé de configuration (nom tel que git le liste) fait-elle partie des
+// réglages permis ?
+func allowedKey(k string) bool {
+	k = strings.ToLower(k)
+	section, rest, ok := strings.Cut(k, ".")
+	if !ok || rest == "" {
+		return false
+	}
+	names, known := permitted[section]
+	if !known {
+		return false
+	}
+	name := rest
+	if i := strings.LastIndexByte(rest, '.'); i >= 0 {
+		if (!subsectioned[section] && !optionalSub[section]) || i == 0 {
+			return false // sous-nom là où il n'y en a pas : inconnu
+		}
+		name = rest[i+1:]
+	} else if subsectioned[section] {
+		return false
+	}
+	return names[name] || names["*"]
+}
+
+// checkLocalConfig refuse un dépôt dont la configuration locale sort de la liste blanche.
 func (r *Repo) checkLocalConfig() error {
 	out, err := r.run(context.Background(), nil, "config", "--local", "--includes", "--name-only", "--list")
 	if err != nil {
@@ -160,14 +204,14 @@ func (r *Repo) checkLocalConfig() error {
 	}
 	var bad []string
 	for _, k := range strings.Split(string(out), "\n") {
-		if k = strings.TrimSpace(k); k != "" && unsafeKey(k) && !slices.Contains(bad, k) {
+		if k = strings.TrimSpace(k); k != "" && !allowedKey(k) && !slices.Contains(bad, k) {
 			bad = append(bad, k)
 		}
 	}
 	if len(bad) == 0 {
 		return nil
 	}
-	return i18n.Errorf("%w : %s lance des commandes (%s) ; si vous faites confiance à ce dossier, retirez ces réglages (git config --local --unset <clé>)",
+	return i18n.Errorf("%w : %s contient des réglages non permis (%s) ; si vous faites confiance à ce dossier, retirez-les (git config --local --unset <clé>)",
 		ErrUnsafeConfig, filepath.Join(r.Root, ".git", "config"), strings.Join(bad, ", "))
 }
 

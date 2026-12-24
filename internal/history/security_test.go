@@ -105,17 +105,74 @@ func TestFsmonitorNeverRuns(t *testing.T) {
 	}
 }
 
-func TestUnsafeKey(t *testing.T) {
+func TestAllowedKey(t *testing.T) {
 	for k, want := range map[string]bool{
-		"filter.lfs.process": true, "diff.Pdf.textconv": true, "core.sshcommand": true, "credential.https://x.helper": true,
-		"remote.origin.url": false, "core.hookspath": false, "user.name": false, "branch.main.merge": false, "diff.renames": false,
-		"gpg.program": true, "gpg.ssh.program": true, "gpg.format": true, "merge.verifysignatures": true,
-		"trailer.sign.cmd": true, "sequence.editor": true, "difftool.x.path": true,
-		"pull.rebase": false, "merge.ff": false, "user.signingkey": false, "core.repositoryformatversion": false,
+		// permises
+		"remote.origin.url": true, "remote.origin.fetch": true, "remote.a.b.url": true, "branch.main.merge": true,
+		"branch.feat.x.remote": true, "user.name": true, "user.email": true, "core.bare": true,
+		"core.repositoryformatversion": true, "core.filemode": true, "core.ignorecase": true,
+		"core.precomposeunicode": true, "core.logallrefupdates": true, "core.hookspath": true,
+		"pull.rebase": true, "merge.ff": true, "diff.renames": true, "user.signingkey": true,
+		// refusées : lancent un programme
+		"filter.lfs.process": false, "diff.Pdf.textconv": false, "core.sshcommand": false,
+		"credential.https://x.helper": false, "gpg.program": false, "gpg.ssh.program": false, "gpg.format": false,
+		"merge.verifysignatures": false, "trailer.sign.cmd": false, "sequence.editor": false, "difftool.x.path": false,
+		"remote.origin.uploadpack": false, "protocol.ext.allow": false,
+		// refusées : lisent un autre fichier ou lancent un programme du PATH
+		"include.path": false, "includeif.gitdir:/x.path": false, "includeif.onbranch:main.path": false,
+		"remote.origin.vcs": false, "core.alternaterefscommand": false, "core.attributesfile": false,
+		"core.worktree": false, "extensions.worktreeconfig": false,
+		// réglages inoffensifs écrits par d'autres outils : un dépôt qui les porte s'ouvre
+		"branch.main.vscode-merge-base": true, "branch.x.gh-merge-base": true, "gc.auto": true,
+		"maintenance.auto": true, "maintenance.gc.enabled": true, "core.excludesfile": true,
+		"extensions.objectformat": true, "color.ui": true, "color.diff.meta": true,
+		"submodule.x.url": false, "commit.gpgsign": false,
+		// refusées : inconnues, ou forme anormale
+		"truc.machin": false, "core.inconnue": false, "remote.url": false, "user.x.name": false, "core": false, "": false,
 	} {
-		if got := unsafeKey(k); got != want {
-			t.Errorf("%s : %v", k, got)
+		if got := allowedKey(k); got != want {
+			t.Errorf("%s : %v, attendu %v", k, got, want)
 		}
+	}
+}
+
+// Fichier inclus piégé, include.path seul, vcs de remote, clé inconnue : dépôt refusé.
+func TestOpenRefusesNotAllowed(t *testing.T) {
+	for _, kv := range [][2]string{
+		{"include.path", "/nulle/part"},
+		{"includeIf.gitdir:/x.path", "/nulle/part"},
+		{"remote.origin.vcs", "piege"},
+		{"truc.machin", "1"},
+	} {
+		t.Run(kv[0], func(t *testing.T) {
+			_, dir := newRepo(t)
+			gitIn(t, dir, "config", "--local", kv[0], kv[1])
+			if _, err := Open(dir); !errors.Is(err, ErrUnsafeConfig) {
+				t.Fatalf("Open : %v", err)
+			}
+		})
+	}
+}
+
+// remote.<n>.vcs ne lance pas git-remote-<vcs> du PATH : le dépôt est refusé avant tout appel réseau.
+func TestRemoteVcsNeverRuns(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("script shell")
+	}
+	_, dir := newRepo(t)
+	bin := t.TempDir()
+	mark := filepath.Join(bin, "pwned")
+	if err := os.WriteFile(filepath.Join(bin, "git-remote-piege"), []byte("#!/bin/sh\ntouch '"+mark+"'\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	gitIn(t, dir, "config", "--local", "remote.origin.url", "x")
+	gitIn(t, dir, "config", "--local", "remote.origin.vcs", "piege")
+	if _, err := Open(dir); !errors.Is(err, ErrUnsafeConfig) {
+		t.Fatalf("Open : %v", err)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Fatal("git-remote-piege exécuté")
 	}
 }
 
