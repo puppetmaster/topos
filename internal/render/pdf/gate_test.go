@@ -2,6 +2,7 @@ package pdf
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -55,7 +56,7 @@ func TestGateCancelWhileWaiting(t *testing.T) {
 	cancel()
 	select {
 	case err := <-res:
-		if err != context.Canceled {
+		if !errors.Is(err, context.Canceled) {
 			t.Errorf("err = %v", err)
 		}
 	case <-time.After(2 * time.Second):
