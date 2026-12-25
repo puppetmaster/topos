@@ -1123,9 +1123,52 @@ uniques dans le document) ; la table des matières (crédits) et l'index alphab�
 reste trié par nom dans chaque site). Libellés supplémentaires dans `labels` (`sites`, `access`, `position`). Les
 périmètres d'aperçu n'ajoutent pas de page d'ouverture.
 
-Entrée de voie : `num - Nom` (gras italique) … pastille de cotation (fond = couleur
+Entrée de voie (disposition `classic`) : `num - Nom` (gras italique) … pastille de cotation (fond = couleur
 de bande, texte blanc/noir selon contraste) ; description ; ouvreurs alignés à droite
-en italique ; filet de 1 pt de la couleur de bande.
+en italique ; filet de 1 pt de la couleur de bande. Les autres dispositions : voir « Styles ».
+
+## Styles (variantes embarquées)
+
+Six styles, tous des couches sur le thème par défaut (`themes/<nom>/theme.yaml`, plus `fonts/` et
+`web/assets/variant.css`), embarqués par `themes/embed.go` : `default` (Classique), `sobre`, `compact`, `balisage`,
+`relief`, `affiche`. Ils changent couleurs, polices et marges comme tout thème, et trois groupes de clés propres :
+
+- **`routes.layout`** (`theme.RouteLayouts`, `Theme.RouteLayout()`, `classic` par défaut) : disposition de la liste des
+  voies d'un secteur, la même dans le PDF (`route-entry` de `topo.typ`, d'après `data.route_layout`) et sur le site
+  (`data-layout` sur `<body>`, règles `[data-layout=…]` de `style.css`) :
+  `classic` (ci-dessus) ; `trail` (marque peinte de la couleur du niveau, reliée à la suivante par un pointillé ;
+  cotation soulignée) ; `legend` (pavé numéroté, points de conduite jusqu'à la cotation, et **profil de la paroi** sous
+  la photo) ; `poster` (cotation dans un grand disque de la couleur du niveau). Les entrées gardent l'ordre de
+  `sec.routes` (les illustrations du PDF s'y repèrent) ; le profil est posé dans la première entrée. Classique, Sobre et
+  Compact prennent `classic`, Balisage `trail`, Relief `legend`, Affiche `poster` ; l'onglet Apparence la change pour tout le topo.
+- **`look`** (`theme.Look`, validé par `Look.validate`) : `badge` (`theme.BadgeShapes` : `square` par défaut, `blaze`
+  marque peinte, `ring` anneau, `disc` disque plein ; `Theme.BadgeShape()`) pour les numéros sur les photos (`photo-badge`
+  de `topo.typ`, `data-badge` sur `<body>` côté site ; voisines et fermées gardent le carré) ; `pattern: contours`
+  (courbes de niveau en fond des pages du PDF, `page-pattern` ; fond SVG de `variant.css` côté site) ; `duotone:
+  [foncé, clair]` (photos des secteurs en deux tons).
+- **`pdf.titles`** (`theme.PDFTitleStyles`) : en plus de `rule`, `plain`, `band`, `trail` (marque blanc et rouge des GR
+  avant le titre), `map` (titre à gauche sur un filet), `poster` (bandeau d'accent et son soleil). Côté site, l'équivalent
+  est dans le `variant.css` de chaque style.
+
+**Profil de la paroi** (`render.Profile`) : une barre par voie tracée de la photo (ni voisine, ni fermée, cotation
+connue), au pied de la voie (`Foot.X`), de `MinProfileLevel` (la plus facile de la photo) à 1 (la plus dure), 0,6 si
+toutes se valent ; triées de gauche à droite. Calculé seulement pour `legend` et une photo dont l'overlay n'est pas `none`
+(`Photo.Profile` de `data.json`, `PhotoView.Profile` du site, positions en % côté site). `wall-profile` de `topo.typ`
+décale d'un cran les cotations de deux barres trop proches.
+
+**Deux tons** (`imgproc.Cache.Duotone`) : la variante JPEG prend, selon la luminance, une couleur entre les deux du
+thème (table de 256 entrées) ; résultat en cache sous une clé sha256 (`duo`, version de l'algorithme, variante source,
+couleurs, qualité), `singleflight` comme les autres variantes. Seules les photos de secteur le prennent : suffixe
+`photoMark` dans la préparation des images du PDF, `builder.photoImages` sur le site ; mêmes couleurs, même rendu.
+
+**Polices** des styles : instances statiques (Typst ne lit pas les axes variables), familles renommées quand Typst
+retirerait un mot de graisse ou de largeur (« Overpass Balise », « Barlow Relief », « Jost Affiche » ; licences OFL sans
+nom réservé), licences `OFL-*.txt` dans `fonts/`, publiées avec le site.
+
+**Éditeur** : `theme.Variants()` renvoie les styles dans l'ordre `variantOrder` avec un `VariantLook` (couleurs résolues
+par `FromYAML("base: <nom>")`, bandes 3 à 8, disposition, pastilles, titres, coins, deux tons, fond) : `theme.js` en
+dessine une vignette (`miniPage`). Noms et descriptions traduits par `VARIANT_TEXT` de `theme.js` (le `theme.yaml` reste
+en français).
 
 ## Cache d'images (`internal/imgproc`)
 
@@ -1519,6 +1562,13 @@ Principe : **tout ce que le YAML d'un secteur sait faire s'édite dans `/edit`**
 - *Client* (`web/theme.js`) : état `F` (valeurs effectives) + instantanés JSON ; le diff avec l'état enregistré donne les
   surcharges (valeur = défaut → `null`). `ThemeColor` reprend `NormalizeHex`, `TextOn` (seuil de luminance 0,30) et le rapport
   de contraste WCAG ; aperçu en SVG construit par `sv()` avec les valeurs en cours.
+- *Organisation* : quatre groupes (allure d'ensemble : style et liste des voies ; couleurs et écriture ; sur les photos ;
+  pages du PDF), puis « Réglages détaillés ». Style et liste des voies : boutons à vignette (`miniPage`, vignettes des
+  listes aux couleurs en cours, `currentLook`). Choisir un style (`chooseBase`) remet aussi `routes.layout` à celle du
+  style avant l'enregistrement : ce n'est donc pas une surcharge.
+- *Aperçu* : `POST /api/preview` au périmètre `sample`, ou `sector:<site>/<slug>` choisi dans « Secteur montré »
+  (secteurs de `/api/topo`, choix gardé dans `sessionStorage`), avec les surcharges en cours ; toutes les pages rendues
+  (4 au plus) sont affichées, photo et liste des voies comprises.
 
 ### Aperçu PDF en direct (étape 4)
 
@@ -1685,7 +1735,10 @@ Le détail de chaque option : `croquis <commande> -h`, ou `usageText` dans `inte
 ## Extensibilité
 
 - **Thèmes** : `theme: ./mon-theme` ; tout fichier absent du thème utilisateur
-  est pris dans le thème embarqué (surcharge fichier par fichier).
+  est pris dans le thème embarqué (surcharge fichier par fichier). `web/assets/variant.css` s'ajoute à `theme.css`
+  (après `style.css`) au lieu de le remplacer ; les licences des polices ajoutées (`fonts/OFL*.txt`, `LICENSE*.txt`)
+  sont publiées avec elles. La mention « Réalisé avec croquis » est sur chaque document ; un gabarit qui l'omet la
+  reçoit quand même (fin du PDF, avant `</body>` de chaque page web).
 - **Cotations** : ajouter un système = un fichier dans `internal/grade`
   implémentant l'interface `System`.
 - **Sorties** : `render.Renderer { Name() string; Render(ctx, *model.Topo, outDir) error }`

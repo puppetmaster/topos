@@ -489,7 +489,7 @@ publiiez (voir [Publier](publier.md)).
 
 Le bouton **PDF** de l'en-tête (ou `P`) ouvre à côté de la page le **vrai rendu** du PDF, page par page, avec vos
 modifications en cours, même pas encore enregistrées. Sur un secteur, ce sont les pages de ce secteur ; sur les
-informations d'un topo, la couverture et la présentation ; sur l'apparence, un secteur représentatif. L'aperçu se
+informations d'un topo, la couverture et la présentation ; sur l'apparence, toutes les pages d'un secteur (le plus représentatif, ou celui que vous choisissez dans l'aperçu). L'aperçu se
 rafraîchit tout seul moins d'une seconde après une modification. Il faut que Typst soit installé.
 
 « PDF complet » (menu Aperçu) construit le PDF de tout le topo et l'ouvre.
