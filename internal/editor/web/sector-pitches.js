@@ -683,7 +683,7 @@ function renderPhotosPanel() {
           oninput: ev => field(() => { p.caption = ev.target.value; renderPhotoSel(); }) }),
         h('input', { type: 'text', class: 'f-photo-part', placeholder: tr('Sous-secteur (vide : vue d\'ensemble)'), maxlength: 60, list: 'f-partnames',
           'aria-label': tr('Sous-secteur dont la photo ') + (i + 1) + tr(' est la vue'), title: tr('Nommer la zone que montre cette photo : le PDF et le site en font un sous-secteur, avec les voies tracées sur elle. Vide : vue d\'ensemble du secteur.'),
-          value: p.part || '', oninput: ev => field(() => { p.part = ev.target.value; renderPhotoSel(); syncPartSel(); }), onblur: () => setTimeout(maybeMontage, 0) }),
+          value: p.part || '', oninput: ev => field(() => { p.part = ev.target.value; renderPhotoSel(); syncZoneBar(); }), onblur: () => setTimeout(maybeMontage, 0) }),
         h('datalist', { id: 'f-partnames' }, [...new Set(S.photos.map(q => (q.part || '').trim()).filter(Boolean))].map(v => h('option', { value: v }))),
         h('input', { type: 'text', class: 'f-photo-credit', placeholder: tr('Crédit (auteur de la photo)'), maxlength: 200, 'aria-label': tr('Crédit de la photo ') + (i + 1), value: p.credit || '',
           oninput: ev => field(() => { p.credit = ev.target.value; }) }),

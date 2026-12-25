@@ -192,7 +192,6 @@
   "+ Interdiction ou avertissement": "+ Restriction or warning",
   "+ Longueur": "+ Pitch",
   "+ Nouvelle page": "+ New page",
-  "+ Nouvelle zone…": "+ New area…",
   "+ Prolonger le pied": "+ Extend the foot",
   "+ Prolonger le sommet": "+ Extend the top",
   "+ Saut de page avant…": "+ Page break before…",
@@ -1234,7 +1233,6 @@
   "Mètres": "Metres",
   "Même courbe avec moins de points : l'écart ne dépasse jamais la tolérance (en pixels de la photo). Extrémités, relais et angles sont conservés ; pastille et cotation ne bougent pas. Aperçu sur la photo : nouveau tracé plein, ancien atténué.": "Same curve with fewer points: the gap never exceeds the tolerance (in photo pixels). Ends, belays and corners are kept; badge and grade do not move. Preview on the photo: new line solid, old one faded.",
   "N · Maj + N": "N · Shift + N",
-  "Ne montrer que les voies d'un sous-secteur, ou en créer un (+ Nouvelle zone…)": "Show only the routes of a sub-sector, or create one (+ New area…)",
   "Ne montrer que les voies sans tracé (ou avec un seul point)": "Show only the routes without a line (or with a single point)",
   "Ne tient pas avec la liste : posée ": "Does not fit with the list: placed ",
   "Niveau ": "Level ",
@@ -1740,7 +1738,6 @@
   "Sommet": "Top",
   "Son fichier (": "Its file (",
   "Sortie au sommet": "Top out",
-  "Sous-secteur": "Sub-sector",
   "Sous-secteur (vide : vue d'ensemble)": "Sub-sector (empty: overview)",
   "Sous-secteur dont la photo ": "Sub-sector whose photo ",
   "Sous-secteur « {0} » créé": "Sub-sector “{0}” created",
@@ -2068,7 +2065,6 @@
   "Vérification…": "Checking…",
   "Vérifiez les textes qui citent des numéros.": "Check the texts that mention numbers.",
   "Zone": "Area",
-  "Zones…": "Areas…",
   "Zoom": "Close-up",
   "Zoom (molette de la souris, touches + et −)": "Zoom (mouse wheel, + and − keys)",
   "Zoom de la photo": "Photo zoom",
@@ -2679,5 +2675,47 @@
   "2. Couleurs et écriture": "2. Colours and lettering",
   "3. Sur les photos": "3. On the photos",
   "Tracés, numéros et cotations dessinés sur les photos des secteurs.": "Lines, numbers and grades drawn on the sector photos.",
-  "4. Pages du PDF": "4. PDF pages"
+  "4. Pages du PDF": "4. PDF pages",
+  "+ Zone": "+ Area",
+  "Actions de la zone « {0} »": "Actions for the area “{0}”",
+  "Découper en zones…": "Split into areas…",
+  "Déplacer vers la droite": "Move right",
+  "Déplacer vers la gauche": "Move left",
+  "Montrer la zone « {0} » (double-clic : renommer)": "Show the area “{0}” (double-click: rename)",
+  "Montrer tout le secteur": "Show the whole sector",
+  "Nouvelle zone : tirer un cadre sur la vue d'ensemble": "New area: drag a frame on the overview",
+  "Photos de la zone": "Photos of the area",
+  "Photos de la zone :": "Photos of the area:",
+  "Renommer, déplacer ou supprimer la zone": "Rename, move or delete the area",
+  "Renuméroter, découper en zones": "Renumber, split into areas",
+  "Sa photo, qui n'est pas un zoom, reste dans le secteur, sans nom de zone.": [
+    "Its photo, which is not a zoom, stays in the sector, without an area name.",
+    "Its {0} photos that are not zooms stay in the sector, without an area name."
+  ],
+  "Sa vue zoomée est retirée du secteur (l'image reste sur le disque).": [
+    "Its zoomed view is removed from the sector (the image stays on disk).",
+    "Its {0} zoomed views are removed from the sector (the images stay on disk)."
+  ],
+  "Supprimer la zone": "Delete the area",
+  "Supprimer la zone « {0} » ?": "Delete the area “{0}”?",
+  "Supprimer la zone…": "Delete the area…",
+  "Une zone s'appelle déjà « {0} »": "An area is already called “{0}”",
+  "Vous pouvez annuler (Ctrl+Z).": "You can undo (Ctrl+Z).",
+  "Zone renommée « {1} » (sa photo)": [
+    "Area renamed “{1}” (its photo)",
+    "Area renamed “{1}” (its {0} photos)"
+  ],
+  "Zone « {0} » supprimée": "Area “{0}” deleted",
+  "Zones du secteur": "Areas of the sector",
+  "double-clic": "double-click",
+  "ordre dans le PDF et la page web": "order in the PDF and the web page",
+  "une vue zoomée par zone, tirée sur la photo": "one zoomed view per area, framed on the photo",
+  "{0} annotation dessinée sur la zone est retirée avec elle.": [
+    "{0} annotation drawn on the area is removed with it.",
+    "{0} annotations drawn on the area are removed with it."
+  ],
+  "{0} voie tracée sur la zone revient sur la vue d'ensemble.": [
+    "{0} route drawn on the area goes back to the overview.",
+    "{0} routes drawn on the area go back to the overview."
+  ]
 }

@@ -302,6 +302,27 @@ button.chip.warnchip { cursor: pointer; }
 .quickbar { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s4) var(--s2); }
 .quickbar .note { margin: 0; font-size: 13px; color: var(--muted); }
 #f-quick[aria-pressed=false] + .note { display: none; }
+/* zones du secteur : onglets au-dessus des outils de la photo (syncZoneBar) ; la barre défile si elle déborde */
+.zonebar { display: flex; align-items: stretch; gap: var(--s3); min-height: 40px; padding: 0 var(--s3); background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.zonebar[hidden] { display: none; }
+.zonetabs { display: flex; align-items: stretch; gap: 2px; flex: none; }
+.zt { display: flex; align-items: center; gap: 2px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.zt.on { border-bottom-color: var(--accent); }
+.zt.all { padding-right: var(--s2); margin-right: var(--s1); border-right: 1px solid var(--border); }
+.ztab { display: inline-flex; align-items: center; gap: 7px; height: 100%; padding: 0 var(--s2); border: 0; background: none; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.ztab:hover, .zt.on .ztab { color: var(--fg); }
+.ztab .n { font-size: 11.5px; padding: 1px 7px; border-radius: 9px; background: var(--surface2); color: var(--muted); }
+.zt.on .ztab .n { background: var(--accent); color: var(--accent-fg); }
+.ztab.add { color: var(--link); font-weight: 600; }
+.zt .zmore { min-width: 26px; height: 26px; padding: 0 0 .25rem; border-color: transparent; background: none; opacity: 0; }
+.zt:hover .zmore, .zt.on .zmore, .zt .zmore:focus-visible, .zt .zmore[aria-expanded=true] { opacity: 1; }
+.zt .zname { align-self: center; width: 11rem; height: 28px; padding: 0 var(--s2); font-size: 13.5px; }
+.zphotos { display: flex; align-items: center; gap: var(--s1); margin-left: auto; flex: none; }
+.zphotos .note { margin: 0 var(--s1) 0 0; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.zph { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; height: 26px; padding: 0 var(--s3); border: 1px solid var(--border); border-radius: 13px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.zph:hover { color: var(--fg); }
+.zph.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+@media (hover: none) { .zt .zmore { opacity: 1; } }
 #f-todo { margin-left: auto; }
 #f-todo[hidden] + #f-chosen { margin-left: auto; }
 #f-todo[aria-pressed=true], #f-chosen[aria-pressed=true], #f-quick[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-color: var(--accent); color: var(--fg); }
