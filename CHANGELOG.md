@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.27.0] - 2026-12-25
+
 ### Ajouté
 - Éditeur, outil Annoter : une boîte à outils flottante montre tout ce qui se pose sur la photo (chemins, texte, zones,
   pictogrammes, relais, styles enregistrés), chaque chose avec son dessin. Elle se déplace et se ferme.
@@ -23,6 +25,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Modifié
 - Annotations : tous les pictogrammes sont redessinés, avec une couleur par famille (interdit, danger, service, nature et
   accès) et un liseré blanc qui les détache du rocher. Les topos existants les reçoivent à leur prochaine création.
+
+### Corrigé
+- Éditeur, tablette en portrait et fenêtres de 760 à 850 px : « Compte » et le menu ⋯ sortaient de l'en-tête.
+- Éditeur, téléphone : la barre de l'outil Annoter débordait de l'écran. Un seul bouton la remplace : il montre le dessin
+  choisi et ouvre la boîte à outils. La fenêtre « Annoter le panorama » tient aussi dans l'écran.
+- Zones : supprimer une zone pouvait déplacer le départ commun d'une voie, quand la voie de référence avait un autre
+  tracé sur la vue d'ensemble. La voie garde sa forme.
+- Zones : annuler un renommage laisse choisi l'onglet de la photo affichée.
 
 ## [0.26.2] - 2026-12-25
 
@@ -1207,7 +1217,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.26.2...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/puppetmaster/topos/compare/v0.26.2...v0.27.0
 [0.26.2]: https://github.com/puppetmaster/topos/compare/v0.26.1...v0.26.2
 [0.26.1]: https://github.com/puppetmaster/topos/compare/v0.26.0...v0.26.1
 [0.26.0]: https://github.com/puppetmaster/topos/compare/v0.25.1...v0.26.0

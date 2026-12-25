@@ -91,7 +91,7 @@ let zoneEdit = null; // nom de la zone en cours de renommage (son onglet est un 
 function syncZoneBar() {
   if (!el.zoneBar) return;
   const parts = sectorParts();
-  if (S.part && !parts.some(p => p.name === S.part)) S.part = '';
+  if (S.part && !parts.some(p => p.name === S.part)) followPhotoZone(); // zone renommée puis annulée : l'onglet reste celui de la photo
   el.zoneBar.hidden = !parts.length;
   if (!parts.length || zoneEdit != null) return;
   const total = S.routes.length;
@@ -221,11 +221,18 @@ async function deleteZone(name) {
   const ok = await dialog({ title: tr('Supprimer la zone « {0} » ?', name), body, danger: true, confirm: tr('Supprimer la zone') });
   if (!ok) return;
   pushHistory();
+  // voie déjà tracée sur la vue d'ensemble : elle garde ce tracé-là, dont les points n'ont pas les mêmes indices que ceux
+  // de son tracé sur la zone. Un départ ou une arrivée communs avec elle n'y désigneraient plus le même endroit : la
+  // voie reportée garde sa forme, sans ce lien.
+  const own = new Set(S.routes.flatMap(r => (r.lines || []).filter(l => l.points.length >= 2).map(l => l.photo + '\n' + r.num)));
   for (const r of S.routes) {
     const ls = r.lines || [];
     for (const l of ls.filter(x => zids.has(x.photo))) {
       const z = zooms.find(q => q.id === l.photo).zoom;
-      if (l.points.length >= 2 && !ls.some(x => x.photo === z.of)) ls.push(lineFromZoom(l, z.rect, z.of));
+      if (l.points.length < 2 || ls.some(x => x.photo === z.of)) continue;
+      const o = lineFromZoom(l, z.rect, z.of);
+      for (const k of ['from', 'join']) if (o[k] && own.has(z.of + '\n' + o[k].route)) o[k] = null;
+      ls.push(o);
     }
     r.lines = ls.filter(x => !zids.has(x.photo));
   }

@@ -602,7 +602,7 @@ body.pv-over .pvpane { box-shadow: -8px 0 28px rgb(0 0 0 / .35); }
 /* bandeau très étroit (aperçu PDF ouvert sur une petite fenêtre) : l'en-tête passe sur deux lignes plutôt que de déborder */
 /* bandeau étroit (aperçu PDF ouvert, tablette) : comme sur téléphone, les boutons restent sur une ligne et le fil
    d'Ariane passe sur la seconde, pleine largeur ; noms de la marque et du dossier repliés */
-@container (max-width: 760px) {
+@container (max-width: 900px) {
   .apphead { flex-wrap: wrap; row-gap: 0; padding-top: var(--s1); padding-bottom: var(--s1); }
   .apphead > .crumbs { order: 10; flex: 1 0 100%; padding: 0 0 var(--s1); }
   .apphead > .sp { flex: 1 1 0; }
@@ -1198,6 +1198,15 @@ details.sect details.sect { border-top-style: dashed; }
 .anfoot .btn { grid-column: 2; grid-row: 1 / span 2; }
 @media (pointer: coarse) { .annotbox { width: 22rem; } .antool { min-height: 40px; } .annotboxhead .btn { min-width: 40px; min-height: 40px; } }
 .annotbar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+/* photo étroite (téléphone) : la rangée des choix ne tient pas ; le bouton de la boîte à outils la remplace et nomme
+   l'outil choisi. « Terminer » reste, il n'y a pas de touche Entrée. */
+#f-annotbox .cur { display: none; }
+.toolbar.narrow .annotbar > :not(.primary) { display: none; }
+.toolbar.narrow .toolextra { max-width: 100%; }
+.toolbar.narrow #f-annotbox { min-width: 0; border-color: var(--input-border); }
+.toolbar.narrow #f-annotbox .lb { display: none; }
+.toolbar.narrow #f-annotbox .cur { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; }
+#f-annotbox .cur svg { width: 1.4rem; height: 1.4rem; }
 .annotbar .seg { display: inline-flex; }
 .annotbar .seg .btn { border-radius: 0; }
 .annotbar .seg .btn:first-child { border-radius: var(--r, 6px) 0 0 var(--r, 6px); }
@@ -1212,6 +1221,7 @@ details.sect details.sect { border-top-style: dashed; }
 .anstage text { font-weight: 700; }
 .modal .box.annotdlg { max-width: min(1400px, 96vw); width: 96vw; }
 .annotdlg .annotbarwrap { margin-bottom: var(--s2); }
+@media (max-width: 600px) { .annotdlg .annotbar .seg { flex-wrap: wrap; gap: 4px; } .annotdlg .annotbar .seg .btn { border-radius: var(--r); } }
 .annotdlg .anstage { max-height: 70vh; }
 
 /* ----- historique (history.js) ----- */

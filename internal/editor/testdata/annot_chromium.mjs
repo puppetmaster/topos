@@ -145,6 +145,11 @@ try {
   await P.ev(`${E}.setMode('select')`); await sleep(150);
   ok('boîte à outils : fermée hors de l\'outil Annoter', await P.ev(`document.querySelector('.annotbox').hidden`));
   await P.ev(`${E}.setMode('annot')`); await sleep(150);
+  // photo réduite pendant que la boîte est ouverte : elle se ferme, puis revient avec la place
+  await P.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 700, deviceScaleFactor: 1, mobile: false }); await sleep(400);
+  const shut = await P.ev(`document.querySelector('.annotbox').hidden && !!document.querySelector('.toolbar .annotbar')`);
+  await P.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(400);
+  ok('boîte à outils : fermée quand la photo devient petite, rouverte ensuite', shut && await P.ev(`!document.querySelector('.annotbox').hidden`));
   // fermée : la barre reprend ses choix (la suite du parcours passe par elle)
   await P.click('.annotboxhead button'); await sleep(150);
   ok('boîte à outils fermée : la barre reprend ses choix, réglage retenu', await P.ev(`document.querySelector('.annotbox').hidden && !!document.querySelector('.toolbar .annotbar') && localStorage.getItem('topo.edit.annotbox')==='0'`));
@@ -297,10 +302,15 @@ try {
   await P.click('.annotbox .antool.wide'); await P.click('.annotboxhead button'); await sleep(150);
   // petit écran : elle cacherait la photo, elle se referme dès l'outil choisi, sans changer le réglage retenu
   await P.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false }); await sleep(400);
+  ok('téléphone : barre d\'Annoter sans débordement, bouton de la boîte à l\'écran, avec l\'outil choisi', await P.ev(`(()=>{const b=document.querySelector('#f-annotbox'), r=b.getBoundingClientRect(); return document.documentElement.scrollWidth===innerWidth && r.width>40 && r.right<=innerWidth && b.innerText.includes(AN.next().label);})()`), await P.ev(`document.documentElement.scrollWidth+' '+document.querySelector('#f-annotbox').innerText`));
   await P.click('#f-annotbox'); await sleep(150);
   const small0 = await P.ev(`!document.querySelector('.annotbox').hidden`);
   await tool('belay:chaine');
   ok('boîte à outils, petit écran : refermée dès l\'outil choisi', small0 && await P.ev(`document.querySelector('.annotbox').hidden && AN.kind==='belay' && AN.belay==='chaine' && localStorage.getItem('topo.edit.annotbox')==='0'`));
+  await P.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(400);
+  // tablette en portrait : tous les boutons de l'en-tête à l'écran
+  await P.send('Emulation.setDeviceMetricsOverride', { width: 768, height: 1024, deviceScaleFactor: 1, mobile: false }); await sleep(400);
+  ok('tablette : en-tête sans débordement', await P.ev(`document.documentElement.scrollWidth===innerWidth && [...document.querySelectorAll('header button')].every(b=>!b.offsetWidth || b.getBoundingClientRect().right<=innerWidth)`), await P.ev(`document.documentElement.scrollWidth`));
   await P.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(400);
   await P.ev(`(()=>{AN.preset.text='Avertissement'; AN.setKind('text');})()`); await sleep(150);
   // oublier : la clé quitte topo.yaml

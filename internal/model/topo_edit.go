@@ -199,6 +199,9 @@ type TopoEdit struct {
 	CoverDesign *CoverDesign
 	// Panorama : nil retire la clé ; une légende sans image est refusée.
 	Panorama *Panorama
+	// MinFormat : format qu'exige ce qui est écrit ailleurs avec cette édition (panorama rangé dans site.yaml quand le
+	// topo n'a qu'un site) ; 0 : rien à relever.
+	MinFormat int
 	// Location : nil retire la clé.
 	Location *Location
 	// Parking, Foot (format hérité : clés de topo.yaml). ParkingSet / FootSet vrai =
@@ -665,6 +668,10 @@ func applyTopo(topoDir string, root *yaml.Node, e TopoEdit) error {
 				raiseFormat(root, f)
 			}
 		}
+	}
+
+	if e.MinFormat > 1 {
+		raiseFormat(root, e.MinFormat)
 	}
 
 	setGeo(root, "location", e.Location, topoKeyOrder)
