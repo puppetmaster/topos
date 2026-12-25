@@ -580,7 +580,12 @@ function addPitch(r) {
   const c = el.form.querySelector('.bwcard[data-pid="' + pi.pid + '"] .f-pitch-grade'); if (c) { c.focus(); c.select(); }
   const l = r.line, n = nPitches(r);
   if (l && l.points.length >= 2 && list.length > n) {
-    toast(tr('Longueur L{0} ajoutée : placez son relais sur le tracé (outil Relais).', list.length), '', { label: tr('Ajouter le relais'), onclick: () => addBelayForPitch(r) });
+    toast(tr('Longueur L{0} ajoutée : placez son relais sur le tracé (outil Relais).', list.length), '', { label: tr('Ajouter le relais'), onclick: () => {
+      const v = liveRoute(r);
+      if (!v) return;
+      if (S.sel !== v.id) selectRoute(v.id);
+      addBelayForPitch(v);
+    } });
   }
 }
 

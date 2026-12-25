@@ -288,11 +288,12 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
       oninput: () => { F[key] = inp.value; changed(); o.after && o.after(); } });
     return h('div', null, fld(label, inp), errSlot(key, inp), o.note ? h('p', { class: 'note' }, o.note) : null);
   }
-  function selectField(key, label, options, after, confirmFn) {
+  // adjust : ajuste d'autres champs dans la même étape d'annulation ; after : après l'enregistrement de l'étape
+  function selectField(key, label, options, after, confirmFn, adjust) {
     const sel = h('select', { onchange: async () => {
       const v = sel.value;
       if (confirmFn && !(await confirmFn(v))) { sel.value = F[key]; return; }
-      F[key] = v; changed(true); after && after();
+      F[key] = v; if (adjust) adjust(); changed(true); after && after();
     } },
       options.map(([v, t]) => h('option', { value: v, selected: v === F[key] }, t)));
     return fld(label, sel);
@@ -532,11 +533,9 @@ PAGES['topo-infos'] = async function topoInfosPage(key) {
         textField('subtitle', tr('Sous-titre'), { max: lim.subtitle }),
         h('div', { class: 'row2' },
           textField('date', tr('Date de parution'), { placeholder: 'AAAA-MM', max: 10, spell: false }),
-          selectField('lang', tr('Langue'), meta.langs.map(l => [l, langName(l)]), () => {
-            // la langue principale n'est pas une traduction : retirée des langues publiées en plus
-            if (F.langs.includes(F.lang)) { F.langs = F.langs.filter(l => l !== F.lang); changed(true); }
-            buildBody();
-          })),
+          selectField('lang', tr('Langue'), meta.langs.map(l => [l, langName(l)]), () => buildBody(), null,
+          // la langue principale n'est pas une traduction : retirée des langues publiées en plus
+          () => { F.langs = F.langs.filter(l => l !== F.lang); })),
         langsField(),
         grading, el.gradeWarn),
       Object.assign(card(tr('Format du PDF'),

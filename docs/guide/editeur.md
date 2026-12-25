@@ -221,11 +221,14 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
 - **Sélection** (`S`, par défaut) : cliquer une voie (tracé, pastille ou nom) la choisit ; glisser un point, une
   pastille, une cotation ou un nom le déplace ; glisser le fond déplace la vue. Un clic n'ajoute **jamais** de point
   dans cet outil.
-- **Tracer** (`T`) : crée et trace une voie. Sans voie sélectionnée, le premier clic crée une voie au numéro suivant ; on
+- **Tracer** (`T`) : crée et trace une voie. Le premier clic crée une voie au numéro suivant, même si une voie déjà
+  tracée était choisie ; si la voie choisie n'a pas encore de tracé, c'est elle qu'on trace. On
   clique ensuite du pied au sommet ; `Retour arrière` retire le dernier point posé. On termine par le bouton Terminer,
   `Entrée`, `Échap`, un double-clic ou un clic sur le dernier point. Un seul `Ctrl+Z` juste après retire tout le tracé
-  (et la voie qu'il a créée). Une voie créée en traçant a son nom prêt à être saisi. Sur une voie déjà tracée, cliquer sur le
-  trait insère un point sans déformer la courbe, et cliquer au-delà d'un bout **prolonge** le sommet ou le pied.
+  (et la voie qu'il a créée). Une voie créée en traçant a son nom prêt à être saisi.
+- **Corriger une voie déjà tracée** : choisissez-la avec l'outil Sélection. `Maj`+clic sur le trait insère un point sans
+  déformer la courbe. Pour aller plus haut (ou plus bas), choisissez le dernier (ou le premier) point, puis
+  « **+ Prolonger le sommet** » (ou « + Prolonger le pied ») dans la barre : les clics suivants ajoutent des points.
 - **Relais** (`R`) : cliquer un point en fait un relais (ou plus), cliquer sur le trait ajoute un point relais. Le type
   posé se choisit dans le menu « Type » de la barre, qui change aussi le relais du point choisi.
 - **Annoter** (`D`) : sentiers, flèches, descentes en rappel, textes, pictogrammes, relais hors des voies et zones
@@ -527,8 +530,8 @@ un bouton « Utiliser du texte noir / blanc »), couleurs du texte et de l'accen
 | Raccourci | Action |
 |---|---|
 | `S`, `T`, `R`, `D` | outils Sélection, Tracer, Relais, Annoter |
-| clic (outil Tracer) | ajouter un point, du pied au sommet ; au-delà d'un bout, prolonger la voie |
-| `Maj`+clic | insérer un point sur la courbe, sans la déformer |
+| clic (outil Tracer) | ajouter un point, du pied au sommet |
+| `Maj`+clic (outil Sélection) | insérer un point sur la courbe, sans la déformer |
 | clic droit, `Suppr` | retirer le point survolé ou sélectionné |
 | `B` / `Maj`+`B` | relais oui/non sur le point / type de relais suivant |
 | `N` / `Maj`+`N` | type de nœud suivant / précédent (auto, lisse, symétrique, angle) |

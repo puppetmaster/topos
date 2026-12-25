@@ -83,6 +83,21 @@ func TestHistoryAPI(t *testing.T) {
 		t.Errorf("après retour : %+v", st)
 	}
 
+	// retour à la dernière version quand le secteur a changé depuis : l'état actuel est versionné d'abord
+	histJSON(t, s, "GET", "/api/history/log?path=sectors/01-a.yaml", "", &log)
+	n, last := len(log.Versions), log.Versions[0].Hash
+	if err := os.WriteFile(sector, []byte("name: A\nroutes: []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	histJSON(t, s, "POST", "/api/history/restore", `{"hash":"`+last+`","path":"sectors/01-a.yaml"}`, nil)
+	if b, _ := os.ReadFile(sector); string(b) != string(orig) {
+		t.Errorf("après retour à la dernière version : %q", b)
+	}
+	histJSON(t, s, "GET", "/api/history/log?path=sectors/01-a.yaml", "", &log)
+	if len(log.Versions) != n+2 {
+		t.Errorf("retour à la dernière version : %d versions, attendu %d (état d'avant, puis retour)", len(log.Versions), n+2)
+	}
+
 	// garde-fous
 	if w := do(s, "GET", "/api/history/log?path=../../etc/passwd", nil, ""); w.Code != 403 {
 		t.Errorf("chemin hors espace : %d", w.Code)

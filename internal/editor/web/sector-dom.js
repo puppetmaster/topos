@@ -406,7 +406,7 @@ function initDom() {
   // indication des nœuds partagés : pastille posée sur le coin de la photo (la barre du bas garde une hauteur stable)
   el.sharedGrp = h('div', { class: 'sharedgrp', role: 'group', 'aria-label': tr('Nœud partagé avec d\'autres voies'), hidden: true },
       el.sharedTxt = h('span', { class: 'sharedtxt' }),
-      el.togetherBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-together', 'aria-pressed': 'true', onclick: toggleTogether,
+      el.togetherBtn = h('button', { class: 'btn sm ib', type: 'button', id: 'f-together', 'aria-pressed': 'true', onclick: toggleTogether, 'aria-label': tr('Déplacer ensemble'),
         title: tr('Déplacer ensemble : glisser ce nœud déplace aussi les nœuds confondus des autres voies (Alt + glisser : cette voie seulement)') },
         sv('svg', { class: 'ico', viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'aria-hidden': 'true' },
           sv('circle', { cx: 6, cy: 8, r: 3.6 }), sv('circle', { cx: 10, cy: 8, r: 3.6 })),
