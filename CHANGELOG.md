@@ -9,6 +9,8 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 
 ## [Non publié]
 
+## [0.26.2] - 2026-12-25
+
 ### Corrigé
 - Éditeur : après avoir changé un numéro de voie, puis annulé une autre modification (Ctrl+Z), le bouton « Annuler » du
   message pouvait donner le même numéro à deux voies.
@@ -1190,7 +1192,8 @@ Première version publiée : tout ce qui a été construit du 23 au 27 novembre 
 ### Licence
 - Code sous GNU AGPL v3 ou ultérieure, thème par défaut sous MIT, licences des polices publiées avec le site.
 
-[Non publié]: https://github.com/puppetmaster/topos/compare/v0.26.1...HEAD
+[Non publié]: https://github.com/puppetmaster/topos/compare/v0.26.2...HEAD
+[0.26.2]: https://github.com/puppetmaster/topos/compare/v0.26.1...v0.26.2
 [0.26.1]: https://github.com/puppetmaster/topos/compare/v0.26.0...v0.26.1
 [0.26.0]: https://github.com/puppetmaster/topos/compare/v0.25.1...v0.26.0
 [0.25.1]: https://github.com/puppetmaster/topos/compare/v0.25.0...v0.25.1
