@@ -74,7 +74,7 @@
       </details>
     </div>
   </form>
-  <p class="count" aria-live="polite" data-count data-one="{{.Labels.routes_one}}" data-other="{{.Labels.routes}}">{{len .Routes}} {{.Plural (len .Routes) "routes_one" "routes"}}</p>
+  <p class="count" aria-live="polite" data-count data-unit-one="{{.Labels.routes_one}}" data-unit-other="{{.Labels.routes}}">{{len .Routes}} {{.Plural (len .Routes) "routes_one" "routes"}}</p>
   <ul class="route-index" data-list>
     {{range .Routes}}
     <li class="row" data-name="{{.Name}}" data-num="{{.Num}}" data-sector="{{.SectorKey}}" data-grade="{{.Grade}}" data-rank="{{.Rank}}" data-opener="{{.Openers}}" data-band="{{.Band}}" data-length="{{.Length}}" data-text="{{.Text}}" data-status="{{.Status}}"{{if .Pitches}} data-multi{{end}}{{if .Concerned}} data-warn{{end}} data-site="{{.Sector.Site.Name}}">

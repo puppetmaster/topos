@@ -23,7 +23,7 @@ func (b *builder) build() (*Page, error) {
 	rc := b.rc
 	t := rc.Topo
 	p := &Page{
-		Topo: t, Lang: t.Lang, Title: t.Title, Date: i18n.MonthYear(t.Lang, t.Date, true), Authors: t.Authors,
+		Topo: t, Lang: t.Lang, Title: t.Title, Date: i18n.MonthYear(t.Lang, t.Date, true), Authors: t.CreditedAuthors(),
 		Labels: labels(t.Lang), CoverTitle: t.ShowCoverTitle(),
 		Intro: mdBlock(t.Intro), LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(),
 		Openers: t.OpenerCredits(), ThemeColor: rc.Theme.Colors.Accent,

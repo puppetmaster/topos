@@ -12,7 +12,9 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Corrigé
 - Nouveau topo, nouveau site : plus de texte factice (« Présentation du topo : accès, conseils. », « Présentation du
   site (Markdown). », « Accès depuis le parking »), qui était publié tel quel si on ne l'effaçait pas.
-- Page web : « 1 secteur », « 1 voie » au singulier (accueil, menu, cartes, index, téléchargements).
+- Crédits (PDF et page web) : « Votre nom », l'auteur à remplir d'un nouveau topo, n'est plus publié.
+- « 1 secteur », « 1 voie » au singulier, sur la page web (accueil, menu, cartes, index, téléchargements) et dans le PDF
+  (table des secteurs, fiches des voies choisies, quatrième de couverture, traduite aussi en anglais).
 
 ## [0.25.1] - 2026-12-24
 

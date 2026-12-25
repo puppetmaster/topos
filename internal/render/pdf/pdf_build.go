@@ -163,7 +163,7 @@ func BuildData(rc *render.Context) (*Data, error) {
 			return nil, err
 		}
 	}
-	for _, a := range t.Authors {
+	for _, a := range t.CreditedAuthors() {
 		d.Authors = append(d.Authors, Credit{Role: a.Role, Names: append([]string{}, a.Names...)})
 	}
 	d.Openers = append(d.Openers, t.OpenerCredits()...)
@@ -538,6 +538,11 @@ var pdfLabels = map[string]string{
 
 func labels(lang string) map[string]string {
 	l := render.Labels(pdfLabels, lang)
+	// noms accordés avec leur nombre (counted, dans topo.typ)
+	maps.Copy(l, render.Labels(map[string]string{
+		"route_one": i18n.K("voie"), "sector_one": i18n.K("secteur"), "sectors_word": i18n.K("secteurs"),
+		"site_one": i18n.K("site"), "sites_word": i18n.K("sites"),
+	}, lang))
 	l["colon"] = i18n.Colon(lang)
 	return l
 }

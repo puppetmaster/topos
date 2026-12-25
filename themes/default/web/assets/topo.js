@@ -409,7 +409,7 @@
     var moreCount = $('[data-more-count]');
     // libellé accordé : singulier à 1, et à 0 en français et en portugais (comme i18n.Plural)
     var zeroOne = /^(fr|pt)/.test(document.documentElement.lang);
-    var unitOf = function (n) { return n === 1 || (n === 0 && zeroOne) ? count.dataset.one : count.dataset.other; };
+    var unitOf = function (n) { return n === 1 || (n === 0 && zeroOne) ? count.dataset.unitOne : count.dataset.unitOther; };
     var bands = {};
     rows.forEach(function (r) {
       r.dataset.key = norm([r.dataset.name, r.dataset.num, r.dataset.sector, r.dataset.grade, r.dataset.opener, r.dataset.text || ''].join(' '));
