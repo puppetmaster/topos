@@ -173,12 +173,15 @@ function renderQuick(vis) {
   }
 }
 
-function quickRow(r) {
-  const nm = h('input', { type: 'text', class: 'qname', value: r.name, autocomplete: 'off', placeholder: 'nom',
-    oninput: ev => field(() => { r.name = ev.target.value; }) });
-  const gr = h('input', { type: 'text', class: 'qgrade', value: r.grade, autocomplete: 'off', placeholder: 'cot.', oninput: ev => quickGrade(r, ev.target) });
-  return h('li', { 'data-id': r.id, onkeydown: quickKey, onfocusin: () => quickFocus(r) },
-    h('span', { class: 'pill', style: { background: r.color, color: r.text }, onclick: () => nm.focus() }, r.num), nm, gr);
+// Annuler, rétablir et recharger recréent les voies (mêmes id) sans reconstruire les lignes : une ligne retrouve sa voie
+// au moment de la frappe. Garder l'objet r de sa création écrirait dans une voie qui n'est plus dans S.routes.
+function quickRow({ id, name, grade, num, color, text }) {
+  const onRoute = fn => { const r = S.routes.find(x => x.id === id); if (r) fn(r); };
+  const nm = h('input', { type: 'text', class: 'qname', value: name, autocomplete: 'off', placeholder: 'nom',
+    oninput: ev => onRoute(r => field(() => { r.name = ev.target.value; })) });
+  const gr = h('input', { type: 'text', class: 'qgrade', value: grade, autocomplete: 'off', placeholder: 'cot.', oninput: ev => onRoute(r => quickGrade(r, ev.target)) });
+  return h('li', { 'data-id': id, onkeydown: quickKey, onfocusin: () => onRoute(quickFocus) },
+    h('span', { class: 'pill', style: { background: color, color: text }, onclick: () => nm.focus() }, num), nm, gr);
 }
 
 async function quickGrade(r, inp) {
@@ -192,7 +195,7 @@ async function quickGrade(r, inp) {
 }
 
 // la voie dont on remplit la ligne est la voie choisie : son tracé ressort sur la photo
-function quickFocus(r) { if (S.sel !== r.id && S.routes.includes(r)) selectRoute(r.id); }
+function quickFocus(r) { if (S.sel !== r.id) selectRoute(r.id); }
 
 const quickInput = (id, col) => el.list.querySelector(`li[data-id="${id}"] ${col || '.qname'}`);
 

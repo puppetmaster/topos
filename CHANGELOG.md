@@ -16,6 +16,10 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
   secteur, la liste des voies comprise, et on y choisit le secteur à montrer. Choisir un style reprend aussi sa liste
   des voies.
 
+### Corrigé
+- Éditeur, saisie rapide : après une annulation (Ctrl+Z), un nom ou une cotation tapés dans la liste étaient perdus,
+  alors que l'éditeur affichait « Enregistré ».
+
 ## [0.26.0] - 2026-12-25
 
 ### Ajouté
