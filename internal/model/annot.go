@@ -32,6 +32,8 @@ const (
 	StyleLimit = "limite"  // tirets rouges
 	StyleBoth  = "double"  // trait plein, une pointe à chaque bout
 	StyleAbsei = "rappel"  // descente en rappel : trait mixte, pointe au bout
+	StyleLink  = "linkup"  // liaison possible d'une voie à une autre : points ronds, pointe au bout
+	StylePlain = "trait"   // trait plein sans pointe (vire, fissure, ruisseau, main courante…)
 )
 
 // Remplissages d'une zone (Annotation.Fill ; vide = hachures).
@@ -68,7 +70,7 @@ const (
 // y fraction de la hauteur), comme les tracés.
 //
 //   - path : Points (2 au moins, lissés au rendu), Style, Text (libellé facultatif : le
-//     chemin entre alors dans la légende, comme toute descente en rappel) ;
+//     chemin entre alors dans la légende, comme toute descente en rappel et tout linkup) ;
 //   - zone : Points (3 au moins, polygone fermé), Text (motif), Period ;
 //   - text : At, Text, Size ;
 //   - picto : At, Picto, Size, Text (précision facultative, légende) ;
@@ -106,7 +108,7 @@ type Annotation struct {
 
 // AnnotStyles liste les styles de tracé libre.
 func AnnotStyles() []string {
-	return []string{StyleTrail, StyleArrow, StyleBoth, StyleAbsei, StyleLimit}
+	return []string{StyleTrail, StyleArrow, StyleBoth, StyleAbsei, StyleLink, StyleLimit, StylePlain}
 }
 
 // AnnotFills liste les remplissages d'une zone.
@@ -115,6 +117,7 @@ func AnnotFills() []string { return []string{FillHatch, FillTint, FillOutline} }
 // Couleurs par défaut des annotations (tracé selon son style, zone, texte).
 var annotDefaultColor = map[string]string{
 	StyleTrail: "#7a4a12", StyleArrow: "#111111", StyleBoth: "#111111", StyleAbsei: "#1565c0", StyleLimit: "#d40000",
+	StyleLink: "#8e24aa", StylePlain: "#111111",
 	AnnotZone: "#d40000", AnnotText: "#111111",
 }
 

@@ -110,7 +110,7 @@ try {
   // boîte à outils flottante : ouverte avec l'outil, à la place des choix de la barre
   const tb = () => P.ev(`(()=>{const b=document.querySelector('.annotbox').getBoundingClientRect(), w=document.querySelector('.stagewrap').getBoundingClientRect(); return {x:b.x-w.x, y:b.y-w.y, w:b.width, h:b.height, in:b.left>=w.left&&b.top>=w.top&&b.right<=w.right+1&&b.bottom<=w.bottom+1};})()`);
   ok('boîte à outils : ouverte, choix de la barre retirés', await P.ev(`!document.querySelector('.annotbox').hidden && !document.querySelector('.toolbar .annotbar')`));
-  ok('boîte à outils : 5 chemins, texte, 3 zones, 12 pictos, 8 relais', await P.ev(`['path:','text','zone:','picto:','belay:'].map(k=>document.querySelectorAll('.annotbox [data-tool^="'+k+'"]').length).join()`) === '5,1,3,12,8');
+  ok('boîte à outils : 7 traits, texte, 3 zones, 16 panneaux et 12 dessins, 8 relais', await P.ev(`['path:','text','zone:','picto:','belay:'].map(k=>document.querySelectorAll('.annotbox [data-tool^="'+k+'"]').length).join()`) === '7,1,3,28,8');
   const pressed = () => P.ev(`[...document.querySelectorAll('.annotbox [aria-pressed="true"]')].map(b=>b.dataset.tool||b.dataset.name).join()`);
   const tool = async t => { await P.click(`.annotbox [data-tool="${t}"]`); await sleep(120); };
   await tool('picto:danger');
@@ -123,6 +123,13 @@ try {
   ok('boîte à outils : zone teintée, terminée par son bouton', await P.ev(`${AL}.at(-1).fill`) === 'teinte' && await P.ev(`${AL}.at(-1).points.length`) === 3 && await P.ev('AN.draft') === null);
   await tool('path:fleche'); await at(0.5, 0.8); await at(0.6, 0.8); await P.press('Enter', 0, 'Enter');
   ok('boîte à outils : flèche', await P.ev(`${AL}.at(-1).style`) === 'fleche');
+  // terrain et linkup : posés, dessinés, le linkup accroché aux nœuds de deux voies
+  await tool('picto:sapin'); await at(0.9, 0.7);
+  ok('boîte à outils : sapin', await P.ev(`${AL}.at(-1).picto`) === 'sapin' && await P.ev(`!!document.querySelector('#ov use[href="/_edit/pictos.svg#pic-sapin"]')`));
+  const [na, nz] = await P.ev(`['4','5'].map(n=>${E}.S.routes.find(r=>r.num===n).line.points[1])`);
+  await tool('path:linkup'); await at(na[0] + 0.004, na[1] + 0.004); await at(nz[0] + 0.004, nz[1] - 0.004); await P.press('Enter', 0, 'Enter');
+  const lk = await P.ev(`${AL}.at(-1)`), near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-3;
+  ok('boîte à outils : linkup accroché aux deux voies, points ronds', lk.style === 'linkup' && lk.points.length === 2 && near(lk.points[0], na) && near(lk.points[1], nz) && await P.ev(`!!document.querySelector('#ov path[stroke="#8e24aa"][stroke-dasharray^="0.1 "]')`), JSON.stringify([lk, na, nz]));
   const drag = async (dx, dy) => {
     const [x, y] = await P.ev(`(()=>{const r=document.querySelector('.annotboxhead strong').getBoundingClientRect(); return [r.x+10, r.y+r.height/2];})()`);
     await P.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });

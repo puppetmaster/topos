@@ -12,6 +12,14 @@ Chaque PR qui change le comportement visible (format, PDF, site, éditeur, comma
 ### Ajouté
 - Éditeur, outil Annoter : une boîte à outils flottante montre tout ce qui se pose sur la photo (chemins, texte, zones,
   pictogrammes, relais, styles enregistrés), chaque chose avec son dessin. Elle se déplace et se ferme.
+- Annotations : dessins du terrain (sapin, arbre, arbre mort, buisson, herbe, bloc, éboulis, grotte, cairn, échelle, corde
+  fixe, grimpeur) et quatre panneaux (passage interdit, point de secours, bivouac, plein soleil).
+- Annotations : deux traits, « Linkup possible » (d'une voie à l'autre, avec son entrée de légende) et « Trait simple »
+  (vire, fissure, ruisseau…).
+
+### Modifié
+- Annotations : tous les pictogrammes sont redessinés, avec une couleur par famille (interdit, danger, service, nature et
+  accès) et un liseré blanc qui les détache du rocher. Les topos existants les reçoivent à leur prochaine création.
 
 ### Corrigé
 - Éditeur : après avoir changé un numéro de voie, puis annulé une autre modification (Ctrl+Z), le bouton « Annuler » du

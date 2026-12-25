@@ -231,8 +231,8 @@ Un seul outil est actif à la fois ; une phrase d'aide sous la barre dit quoi fa
   « **+ Prolonger le sommet** » (ou « + Prolonger le pied ») dans la barre : les clics suivants ajoutent des points.
 - **Relais** (`R`) : cliquer un point en fait un relais (ou plus), cliquer sur le trait ajoute un point relais. Le type
   posé se choisit dans le menu « Type » de la barre, qui change aussi le relais du point choisi.
-- **Annoter** (`D`) : sentiers, flèches, descentes en rappel, textes, pictogrammes, relais hors des voies et zones
-  dessinés sur la photo. Une **boîte à outils** flottante montre tout ce qui se pose, chaque chose avec son dessin, ainsi
+- **Annoter** (`D`) : sentiers, flèches, descentes en rappel, linkups, textes, panneaux, arbres et autres dessins du
+  terrain, relais hors des voies et zones dessinés sur la photo. Une **boîte à outils** flottante montre tout ce qui se pose, chaque chose avec son dessin, ainsi
   que vos styles enregistrés : un clic choisit ce que le prochain clic sur la photo posera. On la déplace en la glissant
   par son titre ; sa place est retenue. × la ferme, « Boîte à outils » la rouvre ; sur un petit écran, elle s'ouvre
   à la demande et se referme dès l'outil choisi. Fermée, la barre au-dessus de la photo choisit le type (Chemin, Texte, Picto, Relais hors voie, Zone) et ce
@@ -249,13 +249,17 @@ deux points ; effacer tout le tracé : menu ⋯ de la barre au-dessus de la phot
 Il liste les annotations de la photo, la plus haute (dessinée au-dessus des autres) en tête, et règle celle qui est
 sélectionnée :
 
-- **Chemin** : style (sentier en pointillés, flèche, double flèche, descente en rappel, limite en tirets), couleur,
-  épaisseur, et un libellé facultatif (« Sentier d'accès ») : le chemin entre alors dans la légende, avec son trait.
-  Une descente en rappel y entre toujours.
+- **Chemin** : style (sentier en pointillés, flèche, double flèche, descente en rappel, linkup possible, limite en tirets, trait
+  simple), couleur, épaisseur, et un libellé facultatif (« Sentier d'accès ») : le chemin entre alors dans la légende, avec son trait.
+  Une descente en rappel et un linkup y entrent toujours.
+  **Linkup** : des points ronds et une pointe, d'une voie à l'autre ; cliquez près d'un nœud de chaque voie, le trait s'y
+  accroche. **Trait simple** : une vire, une fissure, un ruisseau (en bleu), une main courante.
 - **Relais hors voie** : un relais posé hors des voies (relais de rappel, arbre, sortie au sommet…), avec les symboles des
   voies, et une précision (« 2 × 30 m ») montrée au survol sur la page web.
 - **Picto** : danger, chute de pierres, rocher instable, faune, escalade interdite, accès, descente, abri, point de
-  vue, point d'eau, parking, information.
+  vue, point d'eau, parking, information, passage interdit, point de secours, bivouac, plein soleil. Et des dessins du
+  **terrain** : sapin, arbre, arbre mort, buisson, herbe, bloc, éboulis, grotte, cairn, échelle, corde fixe, grimpeur.
+  Les dessins qui se comprennent seuls (arbre, bloc, herbe…) n'entrent pas dans la légende.
 - **Zone** : motif, période, remplissage (hachures, teinte ou contour seul) et couleur. Une zone rouge hachurée est une
   **zone interdite** : son motif et sa période rejoignent les avertissements du secteur. Les autres zones (pied de voie
   glissant, éboulis…) n'apparaissent que dans la légende.

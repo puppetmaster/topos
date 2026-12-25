@@ -35,6 +35,9 @@ func TestAnnotationsCompile(t *testing.T) {
 	s.Photos[0].Annotations = []model.Annotation{
 		{Kind: model.AnnotPath, Style: model.StyleBoth, Color: "#2e7d32", Size: 2, Points: [][2]float64{{0.1, 0.5}, {0.3, 0.5}}},
 		{Kind: model.AnnotPath, Style: model.StyleAbsei, Points: [][2]float64{{0.1, 0.2}, {0.1, 0.6}}},
+		{Kind: model.AnnotPath, Style: model.StyleLink, Points: [][2]float64{{0.2, 0.2}, {0.4, 0.3}}},
+		{Kind: model.AnnotPath, Style: model.StylePlain, Points: [][2]float64{{0.2, 0.6}, {0.4, 0.7}}, Text: "Vire"},
+		{Kind: model.AnnotPicto, Picto: "sapin", At: &at},
 		{Kind: model.AnnotBelay, Belay: "rappel", At: &at, Text: "2 × 30 m"},
 		{Kind: model.AnnotZone, Points: z, Fill: model.FillTint, Color: "#1565c0"},
 		{Kind: model.AnnotZone, Points: z, Fill: model.FillOutline},
@@ -67,7 +70,7 @@ func TestAnnotationsCompile(t *testing.T) {
 		t.Fatal(err)
 	}
 	b = buf.Bytes()
-	for _, want := range []string{`"kind":"belay","at":`, `"arrow0":`, `"fill":"teinte"`, `"font":"Open Sans","bold":false,"italic":true`, `"leader":[0.3,0.6]`, `"rotate":20`} {
+	for _, want := range []string{`"kind":"belay","at":`, `"arrow0":`, `"style":"linkup"`, `"picto":"sapin"`, `"fill":"teinte"`, `"font":"Open Sans","bold":false,"italic":true`, `"leader":[0.3,0.6]`, `"rotate":20`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("data.json sans %s", want)
 		}

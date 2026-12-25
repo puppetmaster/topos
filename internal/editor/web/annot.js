@@ -11,13 +11,18 @@ const ANNOT_KINDS = [
   { id: 'belay', label: tr('Relais hors voie'), tip: tr('relais hors des voies (rappel, arbre, sortie…) : cliquez où le poser') },
   { id: 'zone', label: tr('Zone'), tip: tr('zone hachurée (interdiction) : cliquez les sommets, Entrée pour fermer') },
 ];
-const ANNOT_STYLES = [['sentier', tr('Sentier (pointillés)')], ['fleche', tr('Flèche')], ['double', tr('Double flèche')], ['rappel', tr('Descente en rappel')], ['limite', tr('Limite (tirets)')]];
+const ANNOT_STYLES = [['sentier', tr('Sentier (pointillés)')], ['fleche', tr('Flèche')], ['double', tr('Double flèche')], ['rappel', tr('Descente en rappel')], ['linkup', tr('Linkup possible')], ['limite', tr('Limite (tirets)')], ['trait', tr('Trait simple')]];
+const ANNOT_HEADS = ['fleche', 'double', 'rappel', 'linkup']; // styles terminés par une pointe
 const ANNOT_PICTOS = [['interdit', tr('Escalade interdite')], ['faune', tr('Faune protégée')], ['chute_pierres', tr('Chute de pierres')], ['danger', tr('Danger')], ['info', tr('Information')], ['eau', tr('Point d\'eau')], ['parking', tr('Parking')],
-  ['acces', tr('Accès')], ['descente', tr('Descente')], ['instable', tr('Rocher instable')], ['abri', tr('Abri')], ['vue', tr('Point de vue')]];
+  ['acces', tr('Accès')], ['descente', tr('Descente')], ['instable', tr('Rocher instable')], ['abri', tr('Abri')], ['vue', tr('Point de vue')], ['passage_interdit', tr('Passage interdit')], ['secours', tr('Point de secours')], ['bivouac', tr('Bivouac')], ['soleil', tr('Plein soleil')]];
+// dessins du terrain : pictogrammes sans cadre (internal/picto, Land)
+const ANNOT_LAND = [['sapin', tr('Sapin')], ['feuillu', tr('Arbre')], ['arbre_mort', tr('Arbre mort')], ['buisson', tr('Buisson')], ['herbe', tr('Herbe')], ['bloc', tr('Bloc')], ['eboulis', tr('Éboulis')],
+  ['grotte', tr('Grotte')], ['cairn', tr('Cairn')], ['echelle', tr('Échelle')], ['corde_fixe', tr('Corde fixe')], ['grimpeur', tr('Grimpeur')]];
+const ANNOT_PICTOS_ALL = [...ANNOT_PICTOS, ...ANNOT_LAND];
 const ANNOT_BELAYS = [['relais', tr('Relais')], ['moulinette', tr('Moulinette')], ['rappel', tr('Rappel')], ['chaine', tr('Relais chaîné')], ['non_relie', tr('Points non reliés')], ['arbre', tr('Arbre')], ['sommet', tr('Sortie au sommet')], ['a_equiper', tr('Relais à équiper')]];
 const ANNOT_FILLS = [['hachures', tr('Hachures')], ['teinte', tr('Teinte')], ['contour', tr('Contour seul')]];
 // couleurs par défaut (internal/model annotDefaultColor) et nuancier proposé
-const ANNOT_COLORS = { sentier: '#7a4a12', fleche: '#111111', double: '#111111', rappel: '#1565c0', limite: '#d40000', zone: '#d40000', text: '#111111' };
+const ANNOT_COLORS = { sentier: '#7a4a12', fleche: '#111111', double: '#111111', rappel: '#1565c0', linkup: '#8e24aa', limite: '#d40000', trait: '#111111', zone: '#d40000', text: '#111111' };
 const ANNOT_PALETTE = [['#d40000', 'rouge'], ['#ef6c00', 'orange'], ['#f9a825', 'jaune'], ['#2e7d32', 'vert'], ['#1565c0', 'bleu'], ['#6a1b9a', 'violet'], ['#7a4a12', 'brun'], ['#111111', 'noir'], ['#ffffff', 'blanc']];
 const annotColor = a => (a.color && /^#[0-9a-f]{6}$/i.test(a.color) && (a.kind === 'path' || a.kind === 'zone' || a.kind === 'text')) ? a.color.toLowerCase()
   : a.kind === 'path' ? (ANNOT_COLORS[a.style || 'sentier'] || ANNOT_COLORS.sentier) : (ANNOT_COLORS[a.kind] || '#111111');
@@ -129,13 +134,13 @@ function annotLayer(list, W, H, k, opt) {
     if (a.kind === 'path' && a.points && a.points.length) {
       const segs = annotSmooth(a.points.map(px)), st = a.style || 'sentier', col = annotColor(a);
       const d = segs.length ? annotD(segs) : `M${px(a.points[0]).join(' ')}`;
-      const w = (st === 'sentier' ? lw : lw * 1.15) * (a.size || 1);
-      const dash = st === 'sentier' ? `${w * 2.6} ${w * 2}` : st === 'limite' ? `${w * 3.6} ${w * 2}` : st === 'rappel' ? `${w * 4} ${w * 1.6} ${w * 0.6} ${w * 1.6}` : null;
+      const w = (st === 'sentier' ? lw : st === 'linkup' ? lw * 1.5 : lw * 1.15) * (a.size || 1);
+      const dash = st === 'sentier' ? `${w * 2.6} ${w * 2}` : st === 'limite' ? `${w * 3.6} ${w * 2}` : st === 'rappel' ? `${w * 4} ${w * 1.6} ${w * 0.6} ${w * 1.6}` : st === 'linkup' ? `0.1 ${w * 2.1}` : null;
       if (opt.edit && !a.locked) g.append(sv('path', { ...data, d, fill: 'none', stroke: 'transparent', 'stroke-width': 16 * k, 'stroke-linecap': 'round', class: 'an-hit' }));
       if (isSel) g.append(sv('path', { d, fill: 'none', stroke: '#2b7cff', 'stroke-opacity': 0.45, 'stroke-width': w * 2.1 + 8 * k, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }));
       g.append(sv('path', { d, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.85, 'stroke-width': w * 2.1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'pointer-events': 'none' }),
         sv('path', { d, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': dash, 'pointer-events': 'none' }));
-      if ((st === 'fleche' || st === 'double' || st === 'rappel') && segs.length) {
+      if (ANNOT_HEADS.includes(st) && segs.length) {
         const s0 = segs[0], heads = [annotArrow(segs[segs.length - 1], W)];
         if (st === 'double') heads.push(annotArrow({ p0: s0.p1, c1: s0.c2, c2: s0.c1, p1: s0.p0 }, W));
         for (const ad of heads) if (ad) g.append(sv('path', { ...data, d: ad, fill: col, stroke: '#fff', 'stroke-width': lw * 0.6, 'paint-order': 'stroke fill' }));
@@ -515,10 +520,11 @@ function annotController(o) {
     const group = (label, ...kids) => h('div', { class: 'angrp', role: 'group', 'aria-label': label }, h('div', { class: 'angrpt' }, label), h('div', { class: 'antools' }, ...kids));
     const mine = h('div', { class: 'angrp', role: 'group', 'aria-label': tr('Styles enregistrés') }, h('div', { class: 'angrpt' }, tr('Styles enregistrés')), saved);
     const node = h('div', { class: 'anpalette' }, h('div', { class: 'angrps' },
-      group(tr('Chemins'), ...ANNOT_STYLES.map(([v, l]) => tool('path', 'style', v, l, { kind: 'path', style: v }))),
+      group(tr('Chemins et traits'), ...ANNOT_STYLES.map(([v, l]) => tool('path', 'style', v, l, { kind: 'path', style: v }))),
       group(tr('Texte et zones'), tool('text', null, null, tr('Texte'), { kind: 'text' }),
         ...ANNOT_FILLS.map(([v, l]) => tool('zone', 'fill', v, tr('Zone') + ' : ' + l.toLowerCase(), { kind: 'zone', fill: v === 'hachures' ? null : v }))),
-      group(tr('Pictogrammes'), ...ANNOT_PICTOS.map(([v, l]) => tool('picto', 'picto', v, l, { kind: 'picto', picto: v }))),
+      group(tr('Panneaux'), ...ANNOT_PICTOS.map(([v, l]) => tool('picto', 'picto', v, l, { kind: 'picto', picto: v }))),
+      group(tr('Terrain'), ...ANNOT_LAND.map(([v, l]) => tool('picto', 'picto', v, l, { kind: 'picto', picto: v }))),
       group(tr('Relais hors voie'), ...ANNOT_BELAYS.map(([v, l]) => tool('belay', 'belay', v, l, { kind: 'belay', belay: v }))), mine), foot);
     const sync = () => {
       if (shown !== C.saved) {
@@ -558,7 +564,7 @@ function annotController(o) {
       }, on.length ? cur + (on.length > 1 ? ' (' + on.length + ' choisis)' : '') : next));
     };
     if (C.kind === 'path') typeSel('style', ANNOT_STYLES, tr('Style du prochain chemin'), tr('Style du chemin choisi'));
-    if (C.kind === 'picto') typeSel('picto', ANNOT_PICTOS, tr('Prochain pictogramme'), tr('Pictogramme choisi'));
+    if (C.kind === 'picto') typeSel('picto', ANNOT_PICTOS_ALL, tr('Prochain pictogramme'), tr('Pictogramme choisi'));
     if (C.kind === 'belay') typeSel('belay', ANNOT_BELAYS, tr('Prochain relais'), tr('Type du relais choisi'));
     const mine = savedOf(C.kind);
     if (mine.length) {
@@ -667,7 +673,7 @@ function annotController(o) {
       row(tr('Légende'), txt(a.text, tr('Libellé dans la légende'), v => { a.text = v; }, tr('ex. Sentier d\'accès (facultatif)'))));
     if (a.kind === 'text') box.append(...C.textProps(a, row, size, set, touch));
     if (a.kind === 'belay') box.append(row(tr('Relais'), annotSelect(ANNOT_BELAYS, a.belay, v => { o.commit(); a.belay = v; C.belay = v; o.changed(true); }, tr('Type de relais'))), row(tr('Taille'), size()), row(tr('Précision'), txt(a.text, tr('Précision (légende)'), v => { a.text = v; }, tr('ex. 2 × 30 m, dans la légende'))));
-    if (a.kind === 'picto') box.append(row(tr('Pictogramme'), annotSelect(ANNOT_PICTOS, a.picto, v => { o.commit(); a.picto = v; C.picto = v; o.changed(true); }, tr('Pictogramme'))), row(tr('Taille'), size()), row(tr('Précision'), txt(a.text, tr('Précision (légende)'), v => { a.text = v; }, tr('facultatif, dans la légende'))));
+    if (a.kind === 'picto') box.append(row(tr('Pictogramme'), annotSelect(ANNOT_PICTOS_ALL, a.picto, v => { o.commit(); a.picto = v; C.picto = v; o.changed(true); }, tr('Pictogramme'))), row(tr('Taille'), size()), row(tr('Précision'), txt(a.text, tr('Précision (légende)'), v => { a.text = v; }, tr('facultatif, au survol sur la page web'))));
     if (a.kind === 'zone') box.append(row(tr('Motif'), txt(a.text, tr('Motif'), v => { a.text = v; }, tr('ex. nidification du faucon'))), row(tr('Période'), txt(a.period, tr('Période'), v => { a.period = v; }, tr('ex. 15 fév. – 30 juin'))),
       row(tr('Remplissage'), annotSelect(ANNOT_FILLS, a.fill || 'hachures', v => set('fill', v === 'hachures' ? null : v), tr('Remplissage de la zone'))), row(tr('Couleur'), annotSwatches(a, set)),
       h('p', { class: 'note' }, tr('Une zone rouge hachurée est une zone interdite : son motif et sa période s\'affichent avec les avertissements du secteur.')));
@@ -695,7 +701,7 @@ const annotSelect = (opts, val, on, label) => h('select', { 'aria-label': label,
 function annotLabel(a) {
   const kind = (ANNOT_KINDS.find(k => k.id === a.kind) || { label: a.kind }).label;
   if (a.kind === 'text') return a.text || tr('Texte');
-  if (a.kind === 'picto') { const p = ANNOT_PICTOS.find(x => x[0] === a.picto); return (p ? p[1] : tr('Picto')) + (a.text ? ' — ' + a.text : ''); }
+  if (a.kind === 'picto') { const p = ANNOT_PICTOS_ALL.find(x => x[0] === a.picto); return (p ? p[1] : tr('Picto')) + (a.text ? ' — ' + a.text : ''); }
   if (a.kind === 'path') { const s = ANNOT_STYLES.find(x => x[0] === (a.style || 'sentier')); return a.text ? a.text : s ? s[1] : kind; }
   if (a.kind === 'zone') return tr('Zone') + (a.text ? ' — ' + a.text : '');
   if (a.kind === 'belay') { const b = ANNOT_BELAYS.find(x => x[0] === a.belay); return (b ? b[1] : tr('Relais')) + (a.text ? ' — ' + a.text : ''); }
@@ -710,8 +716,8 @@ function annotIcon(a, sprite) {
   if (a.kind === 'zone') return sv('svg', box, sv('path', { d: 'M4 6L18 3L21 17L7 21Z', fill: a.fill === 'teinte' ? annotColor(a) : 'none', 'fill-opacity': 0.3, stroke: annotColor(a), 'stroke-width': 2, 'stroke-dasharray': '3 2' }), a.fill ? null : sv('path', { d: 'M8 17L16 7M11 18L18 10', stroke: annotColor(a), 'stroke-width': 1.5 }));
   const st = a.style || 'sentier';
   const tip = d => sv('path', { d, fill: 'none', stroke: annotColor(a), 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-  return sv('svg', box, sv('path', { d: 'M3 18C8 18 9 7 14 7S19 12 21 6', fill: 'none', stroke: annotColor(a), 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-dasharray': st === 'sentier' ? '4 3' : st === 'limite' ? '6 3' : st === 'rappel' ? '6 2 1.5 2' : null }),
-    st === 'fleche' || st === 'double' || st === 'rappel' ? tip('M16.5 8L21 5L23 10') : null, st === 'double' ? tip('M7 14L3 18L7.5 21.5') : null);
+  return sv('svg', box, sv('path', { d: 'M3 18C8 18 9 7 14 7S19 12 21 6', fill: 'none', stroke: annotColor(a), 'stroke-width': st === 'linkup' ? 3 : 2.4, 'stroke-linecap': 'round', 'stroke-dasharray': st === 'sentier' ? '4 3' : st === 'limite' ? '6 3' : st === 'rappel' ? '6 2 1.5 2' : st === 'linkup' ? '0.1 4.4' : null }),
+    ANNOT_HEADS.includes(st) ? tip('M16.5 8L21 5L23 10') : null, st === 'double' ? tip('M7 14L3 18L7.5 21.5') : null);
 }
 // petites icônes des boutons de la liste
 function annotGlyph(name) {

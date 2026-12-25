@@ -187,5 +187,21 @@
   "cotations": "grades",
   "à": "to",
   "Survolez une voie pour voir ses infos, cliquez pour la mettre en évidence.": "Hover a route to see its info, click to highlight it.",
-  "Profil de la paroi : chaque voie à son pied, plus haute quand elle est plus dure.": "Wall profile: each route above its foot, taller when it is harder."
+  "Profil de la paroi : chaque voie à son pied, plus haute quand elle est plus dure.": "Wall profile: each route above its foot, taller when it is harder.",
+  "Passage interdit": "No entry",
+  "Point de secours": "First aid point",
+  "Bivouac": "Bivouac",
+  "Plein soleil": "Full sun",
+  "Sapin": "Conifer",
+  "Arbre mort": "Dead tree",
+  "Buisson": "Bush",
+  "Herbe": "Grass",
+  "Bloc": "Boulder",
+  "Éboulis": "Scree",
+  "Grotte": "Cave",
+  "Cairn": "Cairn",
+  "Échelle": "Ladder",
+  "Corde fixe": "Fixed rope",
+  "Grimpeur": "Climber",
+  "Linkup possible": "Possible link-up"
 }

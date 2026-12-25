@@ -482,7 +482,7 @@
         ..a.segs.map(s => curve.cubic(pt(s.at(0), s.at(1)), pt(s.at(2), s.at(3)), pt(s.at(4), s.at(5))))))
       let st = a.at("style", default: "sentier")
       let lw = lw * a.at("size", default: 1)
-      let (col, th, dash) = if st == "fleche" or st == "double" { (rgb("#111111"), lw * 1.15, none) } else if st == "limite" { (annot-red, lw * 1.15, (array: (lw * 3.6, lw * 2), phase: 0pt)) } else if st == "rappel" { (rgb("#1565c0"), lw * 1.15, (array: (lw * 4, lw * 1.6, lw * 0.6, lw * 1.6), phase: 0pt)) } else { (rgb("#7a4a12"), lw, (array: (lw * 2.6, lw * 2), phase: 0pt)) }
+      let (col, th, dash) = if st == "fleche" or st == "double" { (rgb("#111111"), lw * 1.15, none) } else if st == "limite" { (annot-red, lw * 1.15, (array: (lw * 3.6, lw * 2), phase: 0pt)) } else if st == "rappel" { (rgb("#1565c0"), lw * 1.15, (array: (lw * 4, lw * 1.6, lw * 0.6, lw * 1.6), phase: 0pt)) } else if st == "linkup" { (rgb("#8e24aa"), lw * 1.5, (array: (0pt, lw * 3.2), phase: 0pt)) } else if st == "trait" { (rgb("#111111"), lw * 1.15, none) } else { (rgb("#7a4a12"), lw, (array: (lw * 2.6, lw * 2), phase: 0pt)) }
       let col = annot-col(a, col)
       cv((paint: white.transparentize(15%), thickness: th * 2.1, cap: "round", join: "round"))
       cv((paint: col, thickness: th, cap: "round", join: "round", dash: dash))
@@ -850,7 +850,8 @@
     let st = e.at("style", default: "sentier")
     let col = annot-col(e, rgb("#7a4a12"))
     let t = 0.9pt
-    let dash = if st == "sentier" { (array: (t * 2.4, t * 1.8), phase: 0pt) } else if st == "limite" { (array: (t * 3.4, t * 1.8), phase: 0pt) } else if st == "rappel" { (array: (t * 3.6, t * 1.4, t * 0.6, t * 1.4), phase: 0pt) } else { none }
+    let dash = if st == "sentier" { (array: (t * 2.4, t * 1.8), phase: 0pt) } else if st == "limite" { (array: (t * 3.4, t * 1.8), phase: 0pt) } else if st == "rappel" { (array: (t * 3.6, t * 1.4, t * 0.6, t * 1.4), phase: 0pt) } else if st == "linkup" { (array: (0pt, t * 2.2), phase: 0pt) } else { none }
+    let t = if st == "linkup" { t * 1.4 } else { t }
     box(width: d, height: d, place(top + left, curve(stroke: (paint: col, thickness: t, cap: "round", dash: dash),
       curve.move((0pt, d * 0.7)), curve.cubic((d * 0.35, d * 0.7), (d * 0.45, d * 0.3), (d, d * 0.3)))))
   } else { picto-img(e.picto, d) })) + h(1.2mm) + text(weight: "bold", e.label) + if e.at("detail", default: "") != "" { [#L.colon ] + e.detail })

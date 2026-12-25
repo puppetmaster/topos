@@ -521,10 +521,10 @@ la police des titres, avec un avertissement.
 |---|---|---|---|
 | `kind` | `path` \| `text` \| `picto` \| `zone` \| `belay` | tous | **Obligatoire.** `belay` : relais posé hors des voies. |
 | `points` | liste de `[x, y]` | `path` (2 au moins), `zone` (3 au moins) | Tracé lissé, ou polygone fermé. 500 points au plus. |
-| `style` | `sentier` \| `fleche` \| `double` \| `rappel` \| `limite` | `path` | Pointillés (défaut), trait terminé par une pointe, trait avec une pointe à chaque bout, descente en rappel (trait mixte, pointe au bout), ou tirets rouges. |
+| `style` | `sentier` \| `fleche` \| `double` \| `rappel` \| `linkup` \| `limite` \| `trait` | `path` | Pointillés (défaut), trait terminé par une pointe, trait avec une pointe à chaque bout, descente en rappel (trait mixte, pointe au bout), linkup possible entre deux voies (points ronds, pointe au bout), tirets rouges, ou trait plein sans pointe. |
 | `at` | `[x, y]` | `text`, `picto`, `belay` | Position. |
 | `text` | texte (200 caractères au plus ; 8 lignes au plus pour un `text`) | tous | Texte, précision du pictogramme ou du relais, libellé du tracé, ou motif de la zone. |
-| `picto` | `interdit` \| `faune` \| `chute_pierres` \| `danger` \| `info` \| `eau` \| `parking` \| `acces` \| `descente` \| `instable` \| `abri` \| `vue` | `picto` | Pictogramme. |
+| `picto` | `interdit` \| `faune` \| `chute_pierres` \| `danger` \| `info` \| `eau` \| `parking` \| `acces` \| `descente` \| `instable` \| `abri` \| `vue` \| `passage_interdit` \| `secours` \| `bivouac` \| `soleil` \| `sapin` \| `feuillu` \| `arbre_mort` \| `buisson` \| `herbe` \| `bloc` \| `eboulis` \| `grotte` \| `cairn` \| `echelle` \| `corde_fixe` \| `grimpeur` | `picto` | Panneau, ou dessin du terrain (à partir de `sapin`). |
 | `belay` | `relais` \| `moulinette` \| `rappel` \| `chaine` \| `non_relie` \| `arbre` \| `sommet` \| `a_equiper` \| `aucun` | `belay` | Type de relais. |
 | `period` | texte | `zone` | Période (« du 15/02 au 15/06 »). |
 | `size` | nombre de 0,25 à 4 | `text`, `picto`, `belay` | Taille (défaut 1). |

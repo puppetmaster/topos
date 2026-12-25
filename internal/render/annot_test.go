@@ -92,3 +92,29 @@ func TestAnnotBelayDoubleAndZones(t *testing.T) {
 		t.Errorf("relais : %v", bs)
 	}
 }
+
+// Un linkup est toujours expliqué par la légende ; un arbre, jamais ; un trait simple, s'il porte un libellé.
+func TestAnnotLinkupAndLand(t *testing.T) {
+	at := [2]float64{0.5, 0.5}
+	seg := [][2]float64{{0.1, 0.5}, {0.3, 0.5}}
+	gs := AnnotLayout([]model.Annotation{
+		{Kind: model.AnnotPath, Style: model.StyleLink, Points: seg},
+		{Kind: model.AnnotPath, Style: model.StylePlain, Points: seg},
+		{Kind: model.AnnotPath, Style: model.StylePlain, Points: seg, Text: "Vire"},
+		{Kind: model.AnnotPicto, Picto: "sapin", At: &at, Text: "gros pin"},
+		{Kind: model.AnnotPicto, Picto: "echelle", At: &at},
+	}, 2)
+	if len(gs) != 5 || gs[0].Arrow == nil || gs[1].Arrow != nil || gs[0].Color != "#8e24aa" {
+		t.Fatalf("géométrie : %+v", gs)
+	}
+	var got []string
+	for _, it := range AnnotLegend(gs, "fr") {
+		got = append(got, it.Kind+":"+it.Style+it.Picto+":"+it.Label)
+	}
+	if want := "picto:echelle:Échelle|path:linkup:Linkup possible|path:trait:Vire"; strings.Join(got, "|") != want {
+		t.Errorf("légende :\n%s\nattendu\n%s", strings.Join(got, "|"), want)
+	}
+	if ps := AnnotPictos(gs); strings.Join(ps, ",") != "sapin,echelle" {
+		t.Errorf("dessins publiés : %v", ps)
+	}
+}
