@@ -23,7 +23,7 @@ func (b *builder) build() (*Page, error) {
 	rc := b.rc
 	t := rc.Topo
 	p := &Page{
-		Topo: t, Lang: t.Lang, Title: t.Title, Date: i18n.MonthYear(t.Lang, t.Date, true), Authors: t.Authors,
+		Topo: t, Lang: t.Lang, Title: t.Title, Date: i18n.MonthYear(t.Lang, t.Date, true), Authors: t.CreditedAuthors(),
 		Labels: labels(t.Lang), CoverTitle: t.ShowCoverTitle(),
 		Intro: mdBlock(t.Intro), LicenseURL: model.LicenseURL(t.License), MadeWith: render.MadeWith(),
 		Openers: t.OpenerCredits(), ThemeColor: rc.Theme.Colors.Accent,
@@ -565,6 +565,7 @@ var siteLabels = map[string]string{
 	"route_short":       i18n.K("Itinéraire"),
 	"route_site":        i18n.K("Itinéraire vers le site"),
 	"routes":            i18n.K("voies"),
+	"routes_one":        i18n.K("voie"),
 	"search":            i18n.K("Rechercher une voie…"),
 	"search_go":         i18n.K("Rechercher"),
 	"search_label":      i18n.K("Rechercher par nom, numéro, cotation ou mot-clé"),
@@ -580,6 +581,7 @@ var siteLabels = map[string]string{
 	"site_point":        i18n.K("Position du site"),
 	"sites":             i18n.K("Sites"),
 	"sites_lc":          i18n.K("sites"),
+	"sites_one":         i18n.K("site"),
 	"skip":              i18n.K("Aller au contenu"),
 	"sort":              i18n.K("Trier"),
 	"hover_hint":        i18n.K("Survolez une voie pour voir ses infos, cliquez pour la mettre en évidence."),
@@ -590,6 +592,11 @@ var siteLabels = map[string]string{
 	"zoom":              i18n.K("Agrandir la photo"),
 	"zoom_in":           i18n.K("Zoomer"),
 	"zoom_out":          i18n.K("Dézoomer"),
+}
+
+// Plural : libellé one ou other (clés de siteLabels) selon n et la langue de la page.
+func (p *Page) Plural(n int, one, other string) string {
+	return i18n.Plural(p.Lang, n, p.Labels[one], p.Labels[other])
 }
 
 func labels(lang string) map[string]string {

@@ -61,6 +61,9 @@
 #let f-title = data.fonts.title
 #let f-body = data.fonts.body
 #let L = data.labels
+// « 1 secteur », « 2 secteurs » : zéro est au singulier en français et en portugais (comme i18n.Plural).
+#let counted(n, one, many) = str(n) + " " + if n == 1 or (n == 0 and data.lang in ("fr", "pt")) { one } else { many }
+#let n-routes(n) = counted(n, L.at("route_one", default: "voie"), L.routes)
 
 // Périmètre : absent = document complet ; sinon aperçu partiel de l'éditeur
 // (`front` : couverture, présentation, crédits ; `sector` et `sample` : les
@@ -849,9 +852,9 @@
   place(top + left, dx: -ext.left, dy: -ext.top, rect(width: fw + ext.left + ext.right, height: fh + ext.top + ext.bottom, fill: c-accent))
   let nroutes = data.sectors.map(s => s.num_routes).sum(default: 0)
   let counts = (
-    if multi { str(sites.len()) + " " + L.at("sites_word", default: "sites") },
-    str(data.sectors.len()) + " " + L.at("sectors_word", default: "secteurs"),
-    str(nroutes) + " " + L.routes,
+    if multi { counted(sites.len(), L.at("site_one", default: "site"), L.at("sites_word", default: "sites")) },
+    counted(data.sectors.len(), L.at("sector_one", default: "secteur"), L.at("sectors_word", default: "secteurs")),
+    n-routes(nroutes),
   ).filter(x => x != none).join(" · ")
   let intro = data.intro.split("\n\n").map(p => p.trim()).find(p => p != "" and not p.starts-with("#") and not p.starts-with("!"))
   let by = data.authors.filter(a => a.role in ("Auteur", "Author")).map(a => a.names.join(", ")).join(", ")
@@ -945,7 +948,7 @@
   {
     if scope == "" { link(label("sec-" + sec-key(sec)), strong(sec.name)) } else { strong(sec.name) }
     linebreak()
-    text(size: 7.8pt * k, fill: c-muted)[#sec.num_routes #L.routes#if sec.orientation != "" [ · #sec.orientation]]
+    text(size: 7.8pt * k, fill: c-muted)[#n-routes(sec.num_routes)#if sec.orientation != "" [ · #sec.orientation]]
     if sec.at("warn", default: false) { text(size: 7.8pt * k, weight: "bold", fill: c-warn)[ · #inline-no-entry(3mm * k) #warn-word] }
   },
   if scope == "" { context text(fill: c-muted, size: 8pt * k)[#L.page #counter(page).at(label("sec-" + sec-key(sec))).first()] },
@@ -2255,7 +2258,7 @@
   set text(size: 8pt * k)
   grid(columns: if c.at("zoom", default: none) != none { (w * 0.36, 1fr) } else { (1fr,) }, column-gutter: 3mm,
     ..if c.at("zoom", default: none) != none { (choice-thumb(c.zoom, w * 0.36),) },
-    [#strong(L.choice_sector) \ #c.sector · #c.sector_routes #L.routes#if scope == "" [ \ #L.choice_see #L.page #context counter(page).at(label("sec-" + c.sector_key)).first()]])
+    [#strong(L.choice_sector) \ #c.sector · #n-routes(c.sector_routes)#if scope == "" [ \ #L.choice_see #L.page #context counter(page).at(label("sec-" + c.sector_key)).first()]])
 })
 // une fiche : le gros plan à gauche, à fond perdu ; à droite, l'en-tête (numéro, nom, cotation), les textes, la note
 // (dégaines) en haut à droite des textes et, en pleine page, l'encadré du secteur. opens, closes : la fiche ouvre ou
