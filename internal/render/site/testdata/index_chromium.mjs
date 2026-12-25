@@ -50,6 +50,7 @@ async function openTab(width, height, mobile = false) {
 
 // noms des voies visibles, dans l'ordre de la liste
 const VIS = `[...document.querySelectorAll('.row:not(.is-off)')].map(r => r.dataset.name).join(',')`;
+const COUNT = `document.querySelector('[data-count]').textContent`;
 const set = (sel, v) => `(() => { const e = document.querySelector('${sel}'); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input')); })()`;
 const pick = (sel, label) => `(() => { const e = document.querySelector('${sel}'); e.value = [...e.options].find(o => o.textContent === ${JSON.stringify(label)}).value; e.dispatchEvent(new Event('change')); })()`;
 const check = sel => `(() => { const e = document.querySelector('${sel}'); e.checked = true; e.dispatchEvent(new Event('change')); })()`;
@@ -65,8 +66,10 @@ try {
   await sleep(200);
   ok('en-tête : l\'index s\'ouvre avec la recherche', await P.ev(`location.search === '?q=grise' && document.querySelector('[data-search]').value === 'grise'`), await P.ev(`location.search`));
   ok('mot-clé de la description trouvé', await P.ev(VIS) === 'Dalle', await P.ev(VIS));
+  ok('compteur au singulier', await P.ev(COUNT) === '1 voie', await P.ev(COUNT));
   await P.ev(set('[data-search]', ''));
   ok('sans filtre : toutes les voies', await P.ev(VIS) === 'Dalle,Pilier,Projet', await P.ev(VIS));
+  ok('compteur au pluriel', await P.ev(COUNT) === '3 voies', await P.ev(COUNT));
   // fourchette : 6a à 6a ; la voie non cotée est écartée
   await P.ev(pick('[data-grade-min]', '6a')); await P.ev(pick('[data-grade-max]', '6a'));
   ok('fourchette de cotation', await P.ev(VIS) === 'Pilier', await P.ev(VIS));

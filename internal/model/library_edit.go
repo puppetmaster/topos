@@ -197,7 +197,7 @@ func (l *Library) CreateTopo(title string, sites []string) (slug string, err err
 	if err := mount.WriteFile(root, path.Join(rel, "topo.yaml"), []byte(TopoTemplate(title, sites)), 0o644); err != nil {
 		return fail(err)
 	}
-	if err := mount.WriteFile(root, path.Join(rel, "intro.md"), []byte("Présentation du topo : accès, conseils.\n"), 0o644); err != nil {
+	if err := mount.WriteFile(root, path.Join(rel, "intro.md"), nil, 0o644); err != nil {
 		return fail(err)
 	}
 	if err := verifyTopo(filepath.Join(l.Dir, filepath.FromSlash(rel))); err != nil {

@@ -238,7 +238,7 @@ func TestTwoSitesPagesAndLinks(t *testing.T) {
 	}
 	home, siteP, sec, voies := string(files["index.html"]), string(files["alpha/index.html"]), string(files["alpha/x.html"]), string(files["voies.html"])
 	for what, c := range map[string][]string{
-		"accueil":         {`href="alpha/index.html"`, `href="beta/index.html"`, "2 secteurs · 4 voies", "1 secteurs · 2 voies"},
+		"accueil":         {`href="alpha/index.html"`, `href="beta/index.html"`, "2 secteurs · 4 voies", "1 secteur · 2 voies"},
 		"page de site":    {`class="breadcrumb"`, "<h1>Alpha</h1>", "Texte <strong>alpha</strong>", `id="fact-approach">Approche</h2>`, "<p>5 min</p>", `class="hero site-hero`, `class="grade-cols"`, "openstreetmap", `href="../alpha/x.html"`, "Pano", `href="../assets/theme.css"`},
 		"secteur":         {`class="breadcrumb"`, `href="../alpha/index.html">Alpha</a>`, `aria-current="page">X Alpha`, `rel="next" href="y.html"`, `class="pager-top"`, `<a class="next" href="y.html"`},
 		"index des voies": {`data-sector="Alpha — X Alpha"`, `data-sector="Bêta — X Bêta"`, "Bêta · X Bêta · 1", `href="alpha/x.html#voie-1"`},

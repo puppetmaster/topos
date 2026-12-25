@@ -80,7 +80,7 @@ func TestSitePagesAndSitePDF(t *testing.T) {
 	// accueil : fenêtre de choix (topo complet, puis Alpha), miniatures en JPEG
 	home := string(files["index.html"])
 	for _, want := range []string{`data-dialog="pdf-choice"`, `<dialog id="pdf-choice"`, "<strong>Topo</strong>", "<strong>Alpha</strong>",
-		`src="images/pdf-couverture.jpg"`, `src="images/pdf-couverture-alpha.jpg"`, "Site seul · 1 secteurs"} {
+		`src="images/pdf-couverture.jpg"`, `src="images/pdf-couverture-alpha.jpg"`, "Site seul · 1 secteur"} {
 		if !strings.Contains(home, want) {
 			t.Errorf("accueil : manque %q", want)
 		}

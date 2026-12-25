@@ -183,6 +183,14 @@ func N(lang string, n int, one, other string, args ...any) string {
 	return fmt.Sprintf(s, localArgs(lang, args)...)
 }
 
+// Plural : one ou other, deux textes déjà traduits en lang, selon n et la règle de lang.
+func Plural(lang string, n int, one, other string) string {
+	if pluralForm(lang, n) == 0 {
+		return one
+	}
+	return other
+}
+
 // pluralForm : l'indice de la forme du pluriel pour n (règles CLDR simplifiées).
 func pluralForm(lang string, n int) int {
 	if n < 0 {

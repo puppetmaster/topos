@@ -38,9 +38,9 @@
       <div class="nav-panel">
         <p class="nav-panel-title">{{if .Multi}}{{.Labels.sites}}{{else}}{{.Labels.sectors}}{{end}}</p>
         <ul>
-          {{if .Multi}}{{range .Sites}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Site (eq $.Site.Slug .Slug)}} aria-current="page"{{end}}><span class="nav-name">{{.Name}}</span><span class="nav-meta">{{.NumSectors}} {{$.Labels.sectors_lc}} · {{.NumRoutes}} {{$.Labels.routes}}</span></a></li>
+          {{if .Multi}}{{range .Sites}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Site (eq $.Site.Slug .Slug)}} aria-current="page"{{end}}><span class="nav-name">{{.Name}}</span><span class="nav-meta">{{.NumSectors}} {{$.Plural .NumSectors "sectors_one" "sectors_lc"}} · {{.NumRoutes}} {{$.Plural .NumRoutes "routes_one" "routes"}}</span></a></li>
           {{end}}{{range .Drafts}}<li class="nav-draft" aria-disabled="true"><span class="nav-name">{{.}}</span><span class="nav-meta">{{$.Labels.draft}}</span></li>
-          {{end}}{{else}}{{range .Sectors}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Sector (eq $.Sector.Slug .Slug)}} aria-current="page"{{end}}><span class="nav-name">{{.Name}}</span><span class="nav-meta">{{.NumRoutes}} {{$.Labels.routes}}</span></a></li>
+          {{end}}{{else}}{{range .Sectors}}<li><a href="{{$.Root}}{{.URL}}"{{if and $.Sector (eq $.Sector.Slug .Slug)}} aria-current="page"{{end}}><span class="nav-name">{{.Name}}</span><span class="nav-meta">{{.NumRoutes}} {{$.Plural .NumRoutes "routes_one" "routes"}}</span></a></li>
           {{end}}{{end}}
         </ul>
         <a class="nav-panel-index" href="{{.Root}}voies.html">{{.Labels.route_index}} →</a>
