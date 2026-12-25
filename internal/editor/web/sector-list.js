@@ -80,38 +80,170 @@ function zoneSource() {
   return p ? p.id : null;
 }
 
-const NEW_ZONE = '\u0000nouvelle'; // valeur de l'entrée « + Nouvelle zone… » (jamais un nom de zone)
+// ----- zones (sous-secteurs) : une barre d'onglets au-dessus de la photo -----
+// « Tout le secteur », puis une zone par nom de photo (sectorParts, dans l'ordre des photos) avec son nombre de voies,
+// puis « + Zone » (cadre tiré sur la vue d'ensemble, startZoomFrame). Un onglet montre la photo de la zone et ne garde
+// que ses voies dans la liste ; son menu ⋯ la renomme (toutes ses photos), la déplace ou la supprime. Une zone de
+// plusieurs photos les propose à droite. Sans zone, la barre disparaît : « Découper en zones… » est dans le menu ⋯ de
+// la liste.
+let zoneEdit = null; // nom de la zone en cours de renommage (son onglet est un champ)
 
-// menu « Sous-secteur » de la liste : « Tout le secteur », chaque zone et son nombre de voies, puis « + Nouvelle
-// zone… » (cadre tiré sur la vue d'ensemble, startZoomFrame) ; absent sans zone ni photo où en découper une
-function syncPartSel() {
-  if (!el.partSel) return;
-  const parts = sectorParts(), src = zoneSource();
+function syncZoneBar() {
+  if (!el.zoneBar) return;
+  const parts = sectorParts();
   if (S.part && !parts.some(p => p.name === S.part)) S.part = '';
-  el.partBox.hidden = !parts.length && !src;
-  el.partSel.replaceChildren(h('option', { value: '', selected: !S.part }, parts.length ? tr('Tout le secteur') : tr('Zones…')),
-    ...parts.map(p => h('option', { value: p.name, selected: p.name === S.part }, `${p.name} (${p.routes.size})`)),
-    ...(src ? [h('option', { value: NEW_ZONE }, tr('+ Nouvelle zone…'))] : []));
+  el.zoneBar.hidden = !parts.length;
+  if (!parts.length || zoneEdit != null) return;
+  const total = S.routes.length;
+  const tab = (name, label, n, extra) => h('div', { class: 'zt' + (name === S.part ? ' on' : '') + (name ? '' : ' all'), role: 'presentation' },
+    h('button', { type: 'button', class: 'ztab', role: 'tab', 'aria-selected': String(name === S.part), 'data-zone': name,
+      title: name ? tr('Montrer la zone « {0} » (double-clic : renommer)', name) : tr('Montrer tout le secteur'),
+      onclick: () => choosePart(name), ondblclick: name ? () => startZoneRename(name) : null },
+    label, h('span', { class: 'n' }, String(n))), extra);
+  const cur = curPart();
+  el.zoneBar.replaceChildren(...[
+    h('div', { class: 'zonetabs', role: 'tablist', 'aria-label': tr('Zones du secteur') },
+      tab('', tr('Tout le secteur'), total),
+      ...parts.map((p, i) => tab(p.name, p.name, p.routes.size,
+        kebab(tr('Actions de la zone « {0} »', p.name), () => zoneMenu(p, i, parts.length), { cls: 'btn sm icon kebab zmore', title: tr('Renommer, déplacer ou supprimer la zone') }))),
+      zoneSource() ? h('button', { type: 'button', class: 'ztab add', id: 'f-zone-new', title: tr('Nouvelle zone : tirer un cadre sur la vue d\'ensemble'), onclick: () => newZone() }, tr('+ Zone')) : null),
+    cur && cur.photos.length > 1 ? h('div', { class: 'zphotos', role: 'group', 'aria-label': tr('Photos de la zone') },
+      h('span', { class: 'note' }, tr('Photos de la zone :')),
+      cur.photos.map((id, i) => { const q = S.photos.find(x => x.id === id);
+        return h('button', { type: 'button', class: 'zph' + (id === S.photoId ? ' on' : ''), 'aria-pressed': String(id === S.photoId), onclick: () => { if (id !== S.photoId) setPhoto(id); } },
+          (q && q.caption) || tr('Photo {0}', i + 1)); })) : null].filter(Boolean));
 }
 
-// choisir un sous-secteur : la liste n'en montre que les voies, et sa photo s'affiche si la photo courante n'en est pas une
+function zoneMenu(p, i, n) {
+  return [
+    { label: tr('Renommer…'), note: tr('double-clic'), onclick: () => startZoneRename(p.name) },
+    { label: tr('Déplacer vers la gauche'), disabled: i === 0, note: tr('ordre dans le PDF et la page web'), onclick: () => moveZone(p.name, -1) },
+    { label: tr('Déplacer vers la droite'), disabled: i === n - 1, onclick: () => moveZone(p.name, 1) },
+    '-',
+    { label: tr('Supprimer la zone…'), danger: true, onclick: () => deleteZone(p.name) },
+  ];
+}
+
+function newZone() { const src = zoneSource(); if (src) startZoomFrame(src); }
+
+// choisir une zone : la liste n'en montre que les voies, et sa photo s'affiche si la photo courante n'en est pas une ;
+// « Tout le secteur » revient à la vue d'ensemble si la photo affichée est celle d'une zone
 function choosePart(name) {
-  if (name === NEW_ZONE) {
-    el.partSel.value = S.part; // le menu garde la zone affichée
-    const src = zoneSource();
-    if (src) startZoomFrame(src);
-    return;
-  }
   S.part = name;
-  const pt = curPart();
-  if (pt && !pt.photos.includes(S.photoId)) setPhoto(pt.photos[0]); else renderList();
+  const pt = curPart(), cur = photo();
+  if (pt && !pt.photos.includes(S.photoId)) setPhoto(pt.photos[0]);
+  else if (!pt && cur && (cur.part || '').trim()) { const src = zoneSource(); if (src && src !== S.photoId) setPhoto(src); else renderList(); }
+  else renderList();
+}
+
+// une photo affichée (menu Photo, clic sur un tracé déduit…) choisit sa zone ; une vue d'ensemble garde la liste entière
+function followPhotoZone() {
+  const p = photo();
+  S.part = p ? (p.part || '').trim() : '';
+}
+
+// renommer : l'onglet devient un champ ; Entrée ou sortie du champ renomme toutes les photos de la zone, Échap annule
+function startZoneRename(name) {
+  closeMenu();
+  const btn = el.zoneBar.querySelector(`.ztab[data-zone="${CSS.escape(name)}"]`);
+  if (!btn) return;
+  zoneEdit = name;
+  let done = false;
+  const finish = ok => {
+    if (done) return; done = true;
+    const v = inp.value.replace(/\s+/g, ' ').trim();
+    zoneEdit = null;
+    if (ok && v && v !== name) renameZone(name, v); else syncZoneBar();
+  };
+  const inp = h('input', { type: 'text', class: 'zname', value: name, maxlength: 60, autocomplete: 'off', 'aria-label': tr('Nom de la zone'),
+    onkeydown: ev => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); finish(true); } else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); } },
+    onblur: () => finish(true) });
+  btn.replaceWith(inp);
+  inp.focus(); inp.select();
+}
+
+function renameZone(from, to) {
+  if (sectorParts().some(p => p.name === to)) { toast(tr('Une zone s\'appelle déjà « {0} »', to), 'warn'); syncZoneBar(); return; }
+  pushHistory();
+  let n = 0;
+  for (const q of S.photos) if ((q.part || '').trim() === from) { q.part = to; n++; }
+  if (S.part === from) S.part = to;
+  renderPhotoSel(); renderAll();
+  toast(trn(n, 'Zone renommée « {1} » (sa photo)', 'Zone renommée « {1} » (ses {0} photos)', n, to));
+}
+
+// déplacer une zone : ses photos passent, d'un bloc, avant la zone précédente ou après la suivante (l'ordre des zones
+// est celui de leur première photo)
+function moveZone(name, d) {
+  const parts = sectorParts(), i = parts.findIndex(p => p.name === name), j = i + d;
+  if (i < 0 || j < 0 || j >= parts.length) return;
+  pushHistory();
+  const mine = S.photos.filter(q => (q.part || '').trim() === name), rest = S.photos.filter(q => (q.part || '').trim() !== name);
+  const other = parts[j].photos;
+  const at = d < 0 ? rest.findIndex(q => q.id === other[0]) : rest.findIndex(q => q.id === other[other.length - 1]) + 1;
+  rest.splice(at, 0, ...mine);
+  S.photos = rest;
+  renderPhotoSel(); renderAll();
+}
+
+// Reporte un tracé d'un zoom sur la photo dont il est découpé (rect : [x, y, l, h] dans celle-ci) : positions
+// converties, poignées mises à l'échelle ; les fractions de longueur, indices de relais et renvois restent tels quels.
+function lineFromZoom(l, rect, of) {
+  const [x, y, w, hh] = rect, pt = q => [x + q[0] * w, y + q[1] * hh];
+  const o = structuredClone(l);
+  o.photo = of;
+  o.points = l.points.map(pt);
+  if (o.starts) o.starts = o.starts.map(s => ({ ...s, points: (s.points || []).map(pt) }));
+  if (o.label) o.label = pt(o.label);
+  if (o.grade_pos) o.grade_pos = pt(o.grade_pos);
+  if (o.pitch_pos) for (const k of Object.keys(o.pitch_pos)) o.pitch_pos[k] = pt(o.pitch_pos[k]);
+  if (o.nodes) o.nodes = o.nodes.map(nd => ({ ...nd, ...(nd.in ? { in: [nd.in[0] * w, nd.in[1] * hh] } : {}), ...(nd.out ? { out: [nd.out[0] * w, nd.out[1] * hh] } : {}) }));
+  return o;
+}
+
+// Supprimer une zone : ses vues zoomées sont retirées du secteur et leurs tracés reviennent sur la vue d'ensemble
+// d'où elles sont découpées (une voie déjà tracée là garde ce tracé) ; une photo de la zone qui n'est pas un zoom
+// reste dans le secteur, sans nom de zone. Les images ne sont jamais supprimées ; Ctrl+Z annule.
+async function deleteZone(name) {
+  const mine = S.photos.filter(q => (q.part || '').trim() === name);
+  if (!mine.length) return;
+  const zooms = mine.filter(q => q.zoom && S.photos.some(x => x.id === q.zoom.of && x.id !== q.id && (x.part || '').trim() !== name));
+  const kept = mine.filter(q => !zooms.includes(q));
+  const zids = new Set(zooms.map(q => q.id));
+  const moved = S.routes.filter(r => (r.lines || []).some(l => zids.has(l.photo) && l.points.length >= 2));
+  const lost = zooms.reduce((a, q) => a + ((q.annotations || []).length), 0);
+  const body = [];
+  if (zooms.length) body.push(h('p', null, trn(zooms.length, 'Sa vue zoomée est retirée du secteur (l\'image reste sur le disque).', 'Ses {0} vues zoomées sont retirées du secteur (les images restent sur le disque).', zooms.length)));
+  if (moved.length) body.push(h('p', null, trn(moved.length, '{0} voie tracée sur la zone revient sur la vue d\'ensemble.', '{0} voies tracées sur la zone reviennent sur la vue d\'ensemble.', moved.length)));
+  if (kept.length) body.push(h('p', null, trn(kept.length, 'Sa photo, qui n\'est pas un zoom, reste dans le secteur, sans nom de zone.', 'Ses {0} photos qui ne sont pas des zooms restent dans le secteur, sans nom de zone.', kept.length)));
+  if (lost) body.push(h('p', { class: 'warn' }, trn(lost, '{0} annotation dessinée sur la zone est retirée avec elle.', '{0} annotations dessinées sur la zone sont retirées avec elle.', lost)));
+  body.push(h('p', { class: 'note' }, tr('Vous pouvez annuler (Ctrl+Z).')));
+  const ok = await dialog({ title: tr('Supprimer la zone « {0} » ?', name), body, danger: true, confirm: tr('Supprimer la zone') });
+  if (!ok) return;
+  pushHistory();
+  for (const r of S.routes) {
+    const ls = r.lines || [];
+    for (const l of ls.filter(x => zids.has(x.photo))) {
+      const z = zooms.find(q => q.id === l.photo).zoom;
+      if (l.points.length >= 2 && !ls.some(x => x.photo === z.of)) ls.push(lineFromZoom(l, z.rect, z.of));
+    }
+    r.lines = ls.filter(x => !zids.has(x.photo));
+  }
+  for (const q of kept) q.part = '';
+  const back = zooms.length && zids.has(S.photoId) ? zooms.find(q => q.id === S.photoId).zoom.of : null;
+  S.photos = S.photos.filter(q => !zids.has(q.id));
+  if (S.part === name) S.part = '';
+  S.selPt = null; S.hoverPt = null;
+  if (back) setPhoto(back);
+  else { renderPhotoSel(); renderAll(); }
+  toast(tr('Zone « {0} » supprimée', name));
 }
 
 function renderList() {
   syncFsBar(); // choix de la voie de la barre du bas
   syncTodo();
   syncChosen();
-  syncPartSel();
+  syncZoneBar();
   const vis = visibleRoutes(), q = S.filter.trim(), filtered = !!q || !!S.untraced || !!S.chosen || !!curPart();
   if (S.quick) renderQuick(vis);
   else {

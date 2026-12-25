@@ -386,6 +386,28 @@ try {
   await P.click('#f-quick'); await sleep(300);
   ok('saisie rapide quittée : fiche de la voie choisie', await P.ev(`!S.quick && (S.sel==null ? !document.querySelector('#listview').hidden : document.querySelector('#listview').hidden && !document.querySelector('#detailview').hidden)`));
 
+  // ----- 5 bis. zones : barre d'onglets au-dessus de la photo (renommer, supprimer), report d'un tracé de zoom -----
+  ok('zones : pas de barre sans zone', await P.ev(`document.querySelector('#f-zones').hidden`));
+  await P.ev(`field(() => { S.photos[0].part = 'Essai'; }); renderAll()`); await sleep(300);
+  ok('zones : une photo nommée fait un onglet, avec son nombre de voies', await P.ev(`!document.querySelector('#f-zones').hidden && [...document.querySelectorAll('#f-zones .ztab[data-zone]')].map(b => b.dataset.zone).join('|') === '|Essai'`),
+    await P.ev(`[...document.querySelectorAll('#f-zones .ztab')].map(b => b.textContent).join('|')`));
+  await P.ev(`document.querySelector('#f-zones .ztab[data-zone="Essai"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`); await sleep(200);
+  ok('zones : double-clic, l\'onglet devient un champ', await P.ev(`document.activeElement && document.activeElement.classList.contains('zname')`));
+  await P.ev(`document.activeElement.select()`);
+  await P.send('Input.insertText', { text: 'Pilier' }); await P.press('Enter', 0, 'Enter'); await sleep(300);
+  ok('zones : renommée, sur toutes ses photos', await P.ev(`S.photos[0].part === 'Pilier' && !!document.querySelector('#f-zones .ztab[data-zone="Pilier"]')`), await P.ev(`S.photos[0].part`));
+  await undo();
+  ok('zones : renommage annulé', await P.ev(`S.photos[0].part === 'Essai'`), await P.ev(`S.photos[0].part`));
+  const dz = P.ev(`deleteZone('Essai')`); await sleep(300);
+  ok('zones : supprimer demande confirmation', await P.ev(`!!document.querySelector('.modal.dlg')`));
+  await P.ev(`[...document.querySelectorAll('.modal.dlg button')].find(b => b.textContent === 'Supprimer la zone').click()`); await dz; await sleep(300);
+  ok('zones : une photo qui n\'est pas un zoom reste, sans nom ; plus de barre', await P.ev(`!S.photos[0].part && document.querySelector('#f-zones').hidden`));
+  await undo(); await undo();
+  await P.ev(`field(() => { S.photos[0].part = ''; }); renderAll()`); await sleep(200);
+  ok('zones : tracé d\'un zoom reporté sur la vue d\'ensemble', await P.ev(`(() => { const o = lineFromZoom({ photo: 'z', points: [[0, 0], [1, 0.5]], label: [0.5, 0.5], nodes: [{ at: 0, type: 'corner', out: [0.1, 0.2] }], labels: [0.5] }, [0.2, 0.1, 0.5, 0.8], 'o');
+    const near = (a, b) => Math.abs(a - b) < 1e-9;
+    return o.photo === 'o' && near(o.points[1][0], 0.7) && near(o.points[1][1], 0.5) && near(o.label[0], 0.45) && near(o.nodes[0].out[1], 0.16) && o.labels[0] === 0.5; })()`));
+
   // ----- 6. filtre « À tracer », voie retenue (#voie-N, onglet), topo autonome ouvert directement -----
   await P.ev(`selectRoute(S.routes[0].id)`); await P.click('#f-back'); await sleep(200);
   await P.click('[data-tool="draw"]'); await sleep(200);

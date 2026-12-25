@@ -288,7 +288,7 @@ annotations déjà posées gardent leurs réglages.
 ### L'onglet Voies
 
 La liste se filtre (`/`). « **À tracer (n)** » ne montre que les voies sans tracé. Dans un secteur découpé en
-sous-secteurs, le menu des zones ne montre que les voies de l'une d'elles et affiche sa photo. La voie sélectionnée est dans l'adresse
+sous-secteurs, l'onglet d'une zone (au-dessus de la photo, voir [Zones](#zones)) ne garde dans la liste que ses voies. La voie sélectionnée est dans l'adresse
 (`#voie-12`) : un rechargement ou un lien la rouvre.
 
 - **+ Voie** ajoute une voie au numéro suivant, curseur sur le nom, puis propose « Tracer cette voie ».
@@ -332,8 +332,15 @@ le relais du point choisi), **Simplifier**, **Départ commun** et **Autre dépar
   **image de référence**. `Échap` ou × le ferme. Le champ **Sous-secteur** nomme la zone que montre la photo (vue
   zoomée d'un secteur très large) : le PDF et la page web en font une partie titrée, avec les voies tracées sur elle ;
   vide, la photo est la vue d'ensemble (voir [Sous-secteurs](../format.md#sous-secteurs)).
-- **Nouvelle zone** : choisissez « + Nouvelle zone… » dans le menu des zones, au-dessus de la liste des voies (ou
-  **Créer un sous-secteur…** dans les réglages d'une vue d'ensemble). Tirez un cadre sur la zone, puis donnez-lui un
+- <a id="zones"></a>**Zones** : un secteur découpé en sous-secteurs a, au-dessus des outils de la photo, une barre
+  d'onglets : « Tout le secteur », puis chaque zone avec son nombre de voies. Un onglet montre la photo de la zone et ne
+  garde que ses voies dans la liste ; une zone de plusieurs photos les propose à droite de la barre. Le menu ⋯ d'un
+  onglet **renomme** la zone (toutes ses photos d'un coup ; un double-clic sur l'onglet aussi), la **déplace** vers la
+  gauche ou la droite (l'ordre des parties dans le PDF et la page web) ou la **supprime** : ses vues zoomées sont
+  retirées et les tracés qu'elles portaient reviennent sur la vue d'ensemble (l'image reste sur le disque ; Ctrl+Z
+  annule). Sans zone, la barre n'apparaît pas.
+- **Nouvelle zone** : « + Zone » au bout de la barre des zones, ou « **Découper en zones…** » dans le menu ⋯ de la
+  liste des voies pour la première (ou **Créer un sous-secteur…** dans les réglages d'une vue d'ensemble). Tirez un cadre sur la zone, puis donnez-lui un
   nom (« Toute la hauteur de la photo », coché par défaut, en fait une bande verticale). L'éditeur découpe la zone dans
   l'image d'origine, en pleine résolution, l'ajoute comme vue zoomée nommée, et y déplace les tracés qui tiennent dans
   le cadre. La vue d'ensemble montre toujours ces voies, en tirets pâles, déduites du zoom : elles ne s'y modifient
